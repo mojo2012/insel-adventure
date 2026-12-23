@@ -4,8 +4,16 @@ A 3D browser survival game built with [Three.js](https://threejs.org/).
 You are stranded on a huge procedural island with steep cliffs, deep
 gorges, high plateaus, dense forests and giant trees. Gather coconuts,
 apples, berries, wood and stone, fell trees with your axe, plant your
-own apple trees, build anything from a sleeping mat to a proper house
-and a stone well, and survive the night.
+own apple trees, build anything from a sleeping mat to a proper house,
+a storage cabinet and a stone well, smash large boulders with your
+hammer, and survive the night. You start with an axe, a shovel and a
+hammer on your tool belt, and stone is plentiful: whole stone fields
+(Steinfelder) of scree, medium rocks, gatherable stone piles and
+hammer-smashable boulders lie at cliff feet, on mountain slopes, along
+river banks and gorges and on rocky coasts. The forest is organically varied:
+saplings, half-grown trees, mature trees and occasional huge old
+veterans grow in natural groves, and butterflies stay in their flower
+meadows instead of following you around.
 
 Watch your health, hunger, thirst and stamina. Drink directly from
 rivers, lakes and wells (seawater does not help), carry water in a
@@ -45,7 +53,9 @@ the exact key **`insel-adventure-save-v1`** (save format version 3).
 That is the only persistent storage; the island size is part of the
 save payload, so there is no separate configuration key. The save
 contains position, view direction, vitals, inventory, tools, day/time,
-buildings, planting holes, felled trees, depleted resource nodes and
+buildings (including each cabinet's contents), planting holes, felled
+trees, damaged/depleted boulders, the hand-crafting queue, an active
+construction site with its progress, depleted resource nodes and
 discovered landmarks.
 
 The **„Neu starten“** (restart) button at the top right of the HUD
@@ -75,6 +85,43 @@ the starting beach, in the island size chosen in the dialog.
   trees are **2×** the previous giants again — about 10× an old normal
   tree and about 5× a new normal tree. Felling hits and wood yield
   were raised to match.
+- **Tree ages:** normal forest trees are no longer uniform. A
+  continuous age distribution (about 16% saplings, 26% half-grown,
+  48% mature, 8% large, 2% huge veterans) is clustered by grove noise,
+  with saplings favouring clearings and forest edges. Height, trunk
+  thickness, crown width and branch count follow the age class;
+  collision, felling hits, wood yield and stump size scale with the
+  tree (tiny saplings give little or no wood). Apples keep their
+  original size.
+- **Butterflies** belong to fixed flower-meadow habitats derived from
+  the flower distribution. They flutter between flowers and rest
+  there by day; leaving a meadow leaves them behind, and dense forest,
+  beach and cliffs have no butterfly escort.
+
+## Stone and stone fields
+
+Stone is deliberately abundant. On top of the original scattered
+stone piles and boulders, geological stone fields are generated with
+their own seeded RNG and appended after the original world generation,
+so boulder ids and resource-node indices in older save games stay
+valid. Each field is an elongated scree apron (biased downhill) mixing
+small scree, medium rocks, several gatherable stone piles and
+hammer-smashable boulders; field centres are scored by slope, height,
+coastal and riverbank proximity, dryness and geology noise bands, so
+they cluster at cliff feet, on mountain slopes, along river banks and
+dry gorges and on rocky coasts instead of sprinkling evenly. Extra
+lone boulders and stone piles follow the same rocky weighting between
+the fields, and one field always lies inland from the starting beach.
+Flower meadows, trails, the spawn beach and landmark clearings stay
+clear, and every new collider keeps a corridor on the trails so
+routes through cliff country remain traversable. Scree and medium
+rocks are instanced in the chunk batcher; boulder groups are
+distance-culled. Gathered piles and damaged/depleted boulders persist
+in the autosave as before. On the normal island this adds 52 stone
+fields with about 345 extra smashable boulders, roughly 1,030 extra
+gatherable stone piles and about 3,850 scree/medium rocks on top of
+the original stone — around three times as many boulders and stone
+piles in total (counts scale with island area).
 
 ## How to run
 
@@ -91,14 +138,18 @@ A device with WebGL support is required. It runs on desktop and mobile.
 
 ## Tools and crafting
 
-You start with an axe on your tool belt. The recipes for all tools are
+You start with an axe, a shovel and a hammer on your tool belt (keys
+`1`, `2`, `3`); none of them has to be crafted first. Older save games
+are migrated by granting whichever starting tools are missing (tools
+are unique on the belt, so they can never duplicate; materials
+reserved for a queued tool craft are refunded). The recipes below stay
 known from the start (build menu, key `B`):
 
 | Item | Cost | Use |
 | --- | --- | --- |
 | Axe | 3 wood, 2 stone | Fell trees for wood |
 | Shovel | 2 wood, 3 stone | Dig holes; plant an apple and a small tree grows within 2 days, bearing apples after 4 days |
-| Hammer | 4 wood, 3 stone | Required for complex builds (bed, hut, house, well) |
+| Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes or wells (3 sips), drink on the go |
 
 ## Building
@@ -108,12 +159,42 @@ known from the start (build menu, key `B`):
 | Campfire | 5 wood, 3 stone | Warmth at night |
 | Small mat | 2 wood | Sleep/rest |
 | Bed | 10 wood | Hammer required; best rest |
+| Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
 | Hut | 10 wood, 4 stone | Hammer required; enterable |
 | House | 15 wood, 4 stone | Hammer required; enterable, windows, chimney, porch |
 | Well | 12 stone | Hammer and shovel required; drink and fill your vessel |
 
 Building placement rejects cliff faces, water and trees in the
 footprint; building clears streamed forest from the plot.
+
+## Crafting queue and construction
+
+Hand crafting works Factorio-style: small items (tools and the
+drinking vessel) can be queued one after another and are produced
+sequentially, with a progress bar and queue on the left, clearly
+above the slim tool belt.
+Materials are reserved when an item is queued and refunded when it
+is cancelled. Tools are unique on the belt, so an owned or queued
+tool cannot be queued again.
+
+Large placed builds cannot be queued: only one construction site at
+a time. The site appears as a scaffolded ghost that grows with
+progress and becomes usable when complete; starting another large
+build meanwhile is blocked, and cancelling refunds the materials.
+Queue, progress and the active site are part of the autosave.
+
+## Interface
+
+The HUD follows a Factorio-style layout. The slim bar at the bottom
+shows only your hand and tools (keys `0`–`3`); food and resources
+live in the inventory grid (key `I`) with icons, counts, empty slots
+and per-item actions (eat, equip, drink/fill, craft). The icon rail
+on the left opens the build menu (`B`), the inventory (`I`) and
+toggles the "Dein Plan" objectives panel (`P`, visibility is saved).
+The build menu has category tabs: Werkzeuge (tools), Bauen
+(buildings), Möbel (furniture) and Versorgung (supplies). Clickable
+shortcut buttons are shown on touch devices only; on desktop a small
+keyboard-hint bar is shown instead.
 
 ## Controls
 
@@ -122,21 +203,25 @@ footprint; building clears streamed forest from the plot.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Mouse wheel | Camera distance |
-| E | Context action: gather, chop, dig, plant, drink, sleep |
+| E | Context action: gather, chop, dig, plant, drink, open cabinet, smash boulder, sleep |
 | F | Eat |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
-| B | Build & crafting menu |
-| 1 / 2 / 3 | Equip axe / shovel / hammer |
+| B | Build & crafting menu (tabs: Werkzeuge, Bauen, Möbel, Versorgung) |
+| I | Inventory grid (open/close; Esc also closes) |
+| P | Show/hide the "Dein Plan" objectives panel |
+| 0 / 1 / 2 / 3 | Hand (no tool) / equip axe / shovel / hammer |
 | Q | Cycle owned tools |
-| 1–6 (in build menu) | Build fire, mat, bed, hut, house, well |
+| 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
 | M | Island map |
 | Shift | Sprint (uses stamina) |
 | Space | Jump |
 
 On touch devices: virtual joystick (bottom left) to move, swipe to look
-around, tap the tool belt to equip tools, and use the on-screen buttons
-for the context action, eating, building, lying down and jumping.
+around, tap the tool belt to equip hand/tools, use the left icon rail
+for building, inventory and the plan panel, and the on-screen shortcut
+buttons (right) for the context action, eating, lying down and jumping.
+Crafting progress sits on the left above the joystick and tool belt.
 
 ## Architecture
 
@@ -165,7 +250,8 @@ Three.js dependency and can be tested in Node.
 All scripts are classic scripts (no modules, no build step). A runtime
 summary is available in the browser console and as
 `window.InselAdventure.diagnostics` (island size, crossing time,
-registered/estimated/visible tree counts, density, save key).
+registered/estimated/visible tree counts, density, stone-field,
+boulder and stone-node counts, save key).
 
 ## License
 
