@@ -239,6 +239,9 @@ Three.js dependency and can be tested in Node.
   queries, forest-density mask and safe-position lookup for old saves
 - `assets/js/save-repository.js` — `SaveGameRepository`: localStorage
   persistence under `insel-adventure-save-v1`, versioned with migration
+- `assets/js/player-model.js` — `PlayerModel`: the player character,
+  sculpted from distance fields at boot, skinned to a small skeleton and
+  textured procedurally, plus the hand tools
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player

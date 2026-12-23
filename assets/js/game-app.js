@@ -9,6 +9,7 @@
  *   Three.js or DOM dependency.
  * - assets/js/save-repository.js: SaveGameRepository - the save game in
  *   browser localStorage under the key "insel-adventure-save-v1".
+ * - assets/js/player-model.js: PlayerModel - player character and tools.
  * - This file: Three.js scene, instanced vegetation, streamed forest,
  *   player view, HUD, input and wiring between domain state and view.
  *
@@ -116,7 +117,10 @@ sun.shadow.mapSize.set(innerWidth < 700 ? 1024 : 1536, innerWidth < 700 ? 1024 :
 sun.shadow.camera.left = -88; sun.shadow.camera.right = 88;
 sun.shadow.camera.top = 88; sun.shadow.camera.bottom = -88;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 760;
-sun.shadow.bias = -0.0006;
+// Bias scales with the 760 m depth range: keep it to about 8 cm so shadows
+// stay attached to the feet; normalBias prevents acne on the terrain.
+sun.shadow.bias = -0.0001;
+sun.shadow.normalBias = 0.08;
 scene.add(sun); scene.add(sun.target);
 var moonLight = new THREE.DirectionalLight(0x8fb2e8, 0);
 scene.add(moonLight); scene.add(moonLight.target);
@@ -4025,243 +4029,14 @@ var lavaMats = [], volcanoSmoke = null, volcanoEmbers = null, craterY = 0;
 })();
 
 /* ================= Player character =================
-   Realistic proportions (about 1.82 tall), equipped tool in the right hand, others on the belt. Feet stand exactly on the rendered ground, including on slopes. */
-var player = new THREE.Group();
-var pParts = {};
-function makeToolModel(type) {
-  var g = new THREE.Group();
-  var woodM = mat(0x9a6b3f, 0.85);
-  var steelM = new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.35, metalness: 0.75 });
-  var darkSteelM = new THREE.MeshStandardMaterial({ color: 0x6d767e, roughness: 0.45, metalness: 0.7 });
-  function add(geo, material, x, y, z, rx, ry, rz) {
-    var m = new THREE.Mesh(geo, material);
-    m.position.set(x, y, z);
-    m.rotation.set(rx || 0, ry || 0, rz || 0);
-    m.castShadow = true;
-    g.add(m);
-    return m;
-  }
-  if (type === "axe") {
-    add(new THREE.CylinderGeometry(0.028, 0.034, 0.78, 8), woodM, 0, 0.22, 0);
-    add(new THREE.CylinderGeometry(0.038, 0.038, 0.10, 8), mat(0x5f4128, 0.9), 0, -0.12, 0);
-    /* Axe head with the edge facing forward (+Z). */
-    var head = add(new THREE.BoxGeometry(0.07, 0.17, 0.30), steelM, 0, 0.56, 0.07);
-    head.scale.set(1, 1, 1);
-    add(new THREE.BoxGeometry(0.045, 0.21, 0.10), darkSteelM, 0, 0.56, 0.24, 0.18, 0, 0);
-    add(new THREE.BoxGeometry(0.08, 0.12, 0.09), darkSteelM, 0, 0.56, -0.10);
-  } else if (type === "shovel") {
-    add(new THREE.CylinderGeometry(0.026, 0.03, 0.92, 8), woodM, 0, 0.18, 0);
-    /* D-handle on top. */
-    add(new THREE.TorusGeometry(0.075, 0.022, 7, 14, Math.PI), mat(0x5f4128, 0.9), 0, 0.66, 0, 0, 0, 0);
-    add(new THREE.CylinderGeometry(0.024, 0.024, 0.15, 7), mat(0x5f4128, 0.9), 0, 0.66, 0, 0, 0, Math.PI / 2);
-    /* Blade at the bottom. */
-    var blade = add(new THREE.SphereGeometry(0.16, 12, 9), steelM, 0, -0.42, 0.01);
-    blade.scale.set(0.78, 1.25, 0.16);
-    add(new THREE.CylinderGeometry(0.045, 0.055, 0.16, 8), darkSteelM, 0, -0.24, 0);
-  } else {
-    add(new THREE.CylinderGeometry(0.026, 0.032, 0.46, 8), woodM, 0, 0.10, 0);
-    add(new THREE.CylinderGeometry(0.038, 0.038, 0.09, 8), mat(0x5f4128, 0.9), 0, -0.10, 0);
-    add(new THREE.BoxGeometry(0.09, 0.11, 0.30), steelM, 0, 0.36, 0.02);
-    add(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 10), darkSteelM, 0, 0.36, 0.19, Math.PI / 2, 0, 0);
-    var claw = add(new THREE.BoxGeometry(0.06, 0.07, 0.16), darkSteelM, 0, 0.40, -0.18, -0.5, 0, 0);
-    claw.scale.set(1, 1, 1);
-  }
-  return g;
-}
-(function buildPlayer() {
-  var skin = new THREE.MeshStandardMaterial({ color: 0xe0a878, roughness: 0.65 });
-  var skinShade = new THREE.MeshStandardMaterial({ color: 0xc98d5f, roughness: 0.7 });
-  var shirt = new THREE.MeshStandardMaterial({ color: 0xc4452f, roughness: 0.9 });
-  var shirtDark = new THREE.MeshStandardMaterial({ color: 0xa83a28, roughness: 0.92 });
-  var pants = new THREE.MeshStandardMaterial({ color: 0x33566e, roughness: 0.92 });
-  var hairM = new THREE.MeshStandardMaterial({ color: 0x3d2817, roughness: 0.95 });
-  var shoeM = new THREE.MeshStandardMaterial({ color: 0x6d4a2c, roughness: 0.85 });
-  var soleM = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.95 });
-  var leatherM = new THREE.MeshStandardMaterial({ color: 0x5f4128, roughness: 0.85 });
-  var packM = new THREE.MeshStandardMaterial({ color: 0x5d7247, roughness: 0.95 });
-  var packDarkM = new THREE.MeshStandardMaterial({ color: 0x485c38, roughness: 0.95 });
-
-  var body = new THREE.Group();
-  player.add(body);
-  pParts.body = body;
-  var hips = new THREE.Group();
-  hips.position.y = 0.96;
-  body.add(hips);
-  pParts.hips = hips;
-
-  function part(parent, geo, material, x, y, z) {
-    var m = new THREE.Mesh(geo, material);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    parent.add(m);
-    return m;
-  }
-  /* Pelvis and shorts. */
-  var pelvis = part(hips, new THREE.CylinderGeometry(0.175, 0.19, 0.24, 12), pants, 0, -0.02, 0);
-  pelvis.scale.set(1.12, 1, 0.78);
-  /* Belt with buckle. */
-  var belt = part(hips, new THREE.CylinderGeometry(0.185, 0.19, 0.075, 12), leatherM, 0, 0.115, 0);
-  belt.scale.set(1.12, 1, 0.78);
-  part(hips, new THREE.BoxGeometry(0.09, 0.06, 0.025),
-    new THREE.MeshStandardMaterial({ color: 0xc9a44a, roughness: 0.35, metalness: 0.7 }), 0, 0.115, 0.15);
-  /* Torso: narrow waist, broader chest, slightly flattened. */
-  var torso = part(hips, new THREE.CylinderGeometry(0.215, 0.165, 0.56, 14), shirt, 0, 0.42, 0);
-  torso.scale.set(1.18, 1, 0.74);
-  pParts.torso = torso;
-  var chest = part(hips, new THREE.SphereGeometry(0.215, 14, 10), shirt, 0, 0.66, 0);
-  chest.scale.set(1.18, 0.62, 0.74);
-  /* Collar and button placket. */
-  var collar = part(hips, new THREE.TorusGeometry(0.095, 0.028, 8, 16), shirtDark, 0, 0.755, 0.01);
-  collar.rotation.x = Math.PI / 2 - 0.25;
-  part(hips, new THREE.BoxGeometry(0.045, 0.34, 0.02), shirtDark, 0, 0.52, 0.155);
-  /* Backpack with flap and straps. */
-  var pack = part(hips, new THREE.BoxGeometry(0.36, 0.48, 0.20), packM, 0, 0.44, -0.24);
-  pack.scale.set(1, 1, 1);
-  part(hips, new THREE.BoxGeometry(0.38, 0.16, 0.22), packDarkM, 0, 0.66, -0.24);
-  part(hips, new THREE.BoxGeometry(0.24, 0.20, 0.05), packDarkM, 0, 0.34, -0.355);
-  [-0.13, 0.13].forEach(function (sx) {
-    var strap = part(hips, new THREE.BoxGeometry(0.07, 0.44, 0.025), packDarkM, sx, 0.50, 0.145);
-    strap.rotation.x = 0.06;
-  });
-  /* Belt tools (not equipped). */
-  pParts.beltTools = {};
-  var beltPos = {
-    axe: { x: -0.24, y: 0.02, z: -0.02, rz: 0.5, rx: 0.15 },
-    shovel: { x: 0.10, y: 0.30, z: -0.40, rz: -0.35, rx: -0.2 },
-    hammer: { x: 0.24, y: 0.04, z: 0.03, rz: -0.45, rx: 0.1 }
-  };
-  ["axe", "shovel", "hammer"].forEach(function (type) {
-    var holder = new THREE.Group();
-    var bp = beltPos[type];
-    holder.position.set(bp.x, bp.y, bp.z);
-    holder.rotation.set(bp.rx, 0, bp.rz);
-    holder.scale.setScalar(type === "shovel" ? 0.8 : 0.9);
-    holder.add(makeToolModel(type));
-    holder.visible = false;
-    hips.add(holder);
-    pParts.beltTools[type] = holder;
-  });
-
-  /* Neck and head. */
-  var neck = part(hips, new THREE.CylinderGeometry(0.055, 0.065, 0.14, 10), skinShade, 0, 0.80, 0);
-  neck.scale.set(1, 1, 1);
-  var headG = new THREE.Group();
-  headG.position.y = 0.86;
-  hips.add(headG);
-  pParts.head = headG;
-  var head = part(headG, new THREE.SphereGeometry(0.148, 20, 16), skin, 0, 0.13, 0);
-  head.scale.set(0.92, 1.12, 0.98);
-  var jaw = part(headG, new THREE.SphereGeometry(0.105, 14, 10), skin, 0, 0.015, 0.035);
-  jaw.scale.set(0.88, 0.78, 0.9);
-  /* Ears. */
-  [-1, 1].forEach(function (side) {
-    var ear = part(headG, new THREE.SphereGeometry(0.035, 8, 7), skinShade, side * 0.135, 0.12, 0);
-    ear.scale.set(0.45, 1, 0.7);
-  });
-  /* Nose, eyes with whites and pupils, brows, mouth. */
-  var nose = part(headG, new THREE.ConeGeometry(0.028, 0.085, 8), skinShade, 0, 0.095, 0.145);
-  nose.rotation.x = Math.PI / 2 + 0.35;
-  [-1, 1].forEach(function (side) {
-    var white = part(headG, new THREE.SphereGeometry(0.027, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 }), side * 0.056, 0.165, 0.128);
-    white.scale.set(1, 1.15, 0.55);
-    var pupil = part(headG, new THREE.SphereGeometry(0.0135, 8, 7),
-      new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.3 }), side * 0.056, 0.165, 0.148);
-    pupil.scale.set(1, 1.2, 0.5);
-    var brow = part(headG, new THREE.BoxGeometry(0.055, 0.013, 0.016), hairM, side * 0.058, 0.215, 0.132);
-    brow.rotation.z = side * -0.12;
-    var cheek = part(headG, new THREE.SphereGeometry(0.032, 8, 7),
-      new THREE.MeshStandardMaterial({ color: 0xd98d63, roughness: 0.8 }), side * 0.085, 0.075, 0.105);
-    cheek.scale.set(1, 0.7, 0.45);
-  });
-  var mouth = part(headG, new THREE.TorusGeometry(0.038, 0.009, 6, 12, Math.PI),
-    new THREE.MeshStandardMaterial({ color: 0x9a5540, roughness: 0.7 }), 0, 0.035, 0.128);
-  mouth.rotation.z = Math.PI;
-  mouth.rotation.x = -0.15;
-  /* Hair: cap at back/top, forehead free, light fringe. */
-  var hair = part(headG, new THREE.SphereGeometry(0.158, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM, 0, 0.155, -0.012);
-  hair.scale.set(0.96, 1.08, 1.0);
-  hair.rotation.x = -0.42;
-  var hairBack = part(headG, new THREE.SphereGeometry(0.152, 16, 12), hairM, 0, 0.13, -0.045);
-  hairBack.scale.set(0.95, 1.05, 0.82);
-  var fringe = part(headG, new THREE.SphereGeometry(0.15, 16, 10), hairM, 0, 0.245, 0.045);
-  fringe.scale.set(0.92, 0.42, 0.78);
-  fringe.rotation.x = 0.35;
-
-  function arm(side) {
-    var sh = new THREE.Group();
-    sh.position.set(0.255 * side, 0.66, 0);
-    hips.add(sh);
-    var delt = part(sh, new THREE.SphereGeometry(0.085, 11, 9), shirt, 0, -0.01, 0);
-    delt.scale.set(1, 1.15, 1);
-    var sleeve = part(sh, new THREE.CylinderGeometry(0.072, 0.064, 0.20, 10), shirt, 0, -0.13, 0);
-    sleeve.scale.set(1, 1, 1);
-    var upper = part(sh, new THREE.CylinderGeometry(0.055, 0.048, 0.20, 10), skin, 0, -0.26, 0);
-    upper.scale.set(1, 1, 1);
-    var elbow = new THREE.Group();
-    elbow.position.y = -0.35;
-    sh.add(elbow);
-    var fore = part(elbow, new THREE.CylinderGeometry(0.047, 0.040, 0.27, 10), skin, 0, -0.125, 0);
-    fore.scale.set(1, 1, 1);
-    var hand = new THREE.Group();
-    hand.position.y = -0.28;
-    elbow.add(hand);
-    var palm = part(hand, new THREE.SphereGeometry(0.052, 10, 8), skin, 0, -0.035, 0.005);
-    palm.scale.set(0.82, 1.25, 0.95);
-    var fingers = part(hand, new THREE.BoxGeometry(0.062, 0.075, 0.045), skin, 0, -0.105, 0.012);
-    fingers.rotation.x = 0.25;
-    var thumb = part(hand, new THREE.CylinderGeometry(0.016, 0.014, 0.07, 7), skin,
-      -side * 0.045, -0.055, 0.035);
-    thumb.rotation.z = side * 0.7;
-    thumb.rotation.x = -0.4;
-    sh.rotation.z = side * 0.10;
-    elbow.rotation.x = -0.18;
-    return { sh: sh, elbow: elbow, hand: hand };
-  }
-  function leg(side) {
-    var hip = new THREE.Group();
-    hip.position.set(0.115 * side, -0.06, 0);
-    hips.add(hip);
-    var shortsLeg = part(hip, new THREE.CylinderGeometry(0.095, 0.085, 0.26, 11), pants, 0, -0.13, 0);
-    shortsLeg.scale.set(1, 1, 0.9);
-    var thigh = part(hip, new THREE.CylinderGeometry(0.072, 0.058, 0.24, 11), skin, 0, -0.33, 0);
-    thigh.scale.set(1, 1, 0.92);
-    var knee = new THREE.Group();
-    knee.position.y = -0.44;
-    hip.add(knee);
-    var shin = part(knee, new THREE.CylinderGeometry(0.055, 0.042, 0.40, 11), skin, 0, -0.19, 0);
-    shin.scale.set(1, 1, 0.9);
-    var calf = part(knee, new THREE.SphereGeometry(0.062, 10, 8), skin, 0, -0.10, -0.025);
-    calf.scale.set(0.9, 1.5, 0.9);
-    var ankle = new THREE.Group();
-    ankle.position.y = -0.40;
-    knee.add(ankle);
-    var shoe = part(ankle, new THREE.BoxGeometry(0.095, 0.065, 0.24), shoeM, 0, -0.028, 0.045);
-    shoe.scale.set(1, 1, 1);
-    var toe = part(ankle, new THREE.SphereGeometry(0.052, 10, 8), shoeM, 0, -0.035, 0.16);
-    toe.scale.set(0.92, 0.62, 1);
-    part(ankle, new THREE.BoxGeometry(0.10, 0.028, 0.27), soleM, 0, -0.068, 0.05);
-    return { hip: hip, knee: knee, ankle: ankle };
-  }
-  var armL = arm(-1), armR = arm(1);
-  var legL = leg(-1), legR = leg(1);
-  pParts.armL = armL.sh; pParts.elbowL = armL.elbow; pParts.handL = armL.hand;
-  pParts.armR = armR.sh; pParts.elbowR = armR.elbow; pParts.handR = armR.hand;
-  pParts.legL = legL.hip; pParts.kneeL = legL.knee; pParts.footL = legL.ankle;
-  pParts.legR = legR.hip; pParts.kneeR = legR.knee; pParts.footR = legR.ankle;
-  /* Equipped tool in the right hand. */
-  pParts.handTools = {};
-  ["axe", "shovel", "hammer"].forEach(function (type) {
-    var holder = new THREE.Group();
-    holder.position.set(0, -0.06, 0.03);
-    holder.rotation.set(0.25, 0, 0.12);
-    holder.add(makeToolModel(type));
-    holder.visible = false;
-    armR.hand.add(holder);
-    pParts.handTools[type] = holder;
-  });
-  scene.add(player);
-})();
+   Sculpted and skinned in player-model.js; this file only poses the joints.
+   Feet stand exactly on the rendered ground, including on slopes. */
+var playerModel = IA.PlayerModel.create(THREE, {
+  detail: softwareRenderer || innerWidth < 700 ? 1.6 : 1.2
+});
+var player = playerModel.root;
+var pParts = playerModel.parts;
+scene.add(player);
 /* Show hand/belt tools by ownership and selection. */
 function refreshToolVisibility() {
   if (typeof S === "undefined" || !S || !S.tools) return;
@@ -4271,6 +4046,10 @@ function refreshToolVisibility() {
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
     if (pParts.beltTools[type]) pParts.beltTools[type].visible = owned && !equipped;
   });
+  /* Close the fist only around a tool. */
+  var holding = S.tools.equipped !== "hand" && !!S.tools[S.tools.equipped];
+  pParts.handGripMesh.visible = holding;
+  pParts.handOpenMesh.visible = !holding;
 }
 
 /* ================= Resource nodes =================
@@ -8737,9 +8516,9 @@ function idlePose(tNow) {
   pParts.body.rotation.set(0.02, 0, Math.sin(tNow * 0.45) * 0.015);
   pParts.hips.position.y = 0.96 + Math.sin(tNow * 1.7) * 0.008;
   pParts.hips.rotation.y = Math.sin(tNow * 0.4) * 0.04;
-  pParts.torso.scale.set(1.18 + br * 0.4, 1, 0.74 + br);
-  pParts.armL.rotation.set(br, 0, -0.10);
-  pParts.armR.rotation.set(-br - 0.06, 0, 0.10);
+  pParts.torso.scale.set(1 + br * 0.3, 1, 1 + br);
+  pParts.armL.rotation.set(br, 0, 0.10);
+  pParts.armR.rotation.set(-br - 0.06, 0, -0.10);
   pParts.elbowL.rotation.x = -0.22 + br;
   pParts.elbowR.rotation.x = -0.30;
   pParts.legL.rotation.x = 0.02; pParts.legR.rotation.x = -0.02;
@@ -8749,6 +8528,8 @@ function idlePose(tNow) {
   pParts.head.rotation.x = Math.sin(tNow * 0.8) * 0.04;
 }
 function animatePlayer(dt, tNow) {
+  pParts.spine.rotation.set(0, 0, 0);
+  pParts.hips.rotation.z = 0;
   /* Tool swing overrides other animation. */
   var swinging = S.toolSwing > 0;
   if (S.lying) {
@@ -8760,9 +8541,9 @@ function animatePlayer(dt, tNow) {
     pParts.body.position.y = 0.17;
     pParts.hips.position.y = 0.96;
     pParts.hips.rotation.y = 0;
-    pParts.torso.scale.set(1.18 + breath * 0.4, 1, 0.74 + breath);
-    pParts.armL.rotation.set(0.12, 0, -0.22);
-    pParts.armR.rotation.set(0.12, 0, 0.22);
+    pParts.torso.scale.set(1 + breath * 0.3, 1, 1 + breath);
+    pParts.armL.rotation.set(0.12, 0, 0.22);
+    pParts.armR.rotation.set(0.12, 0, -0.22);
     pParts.elbowL.rotation.x = -0.18;
     pParts.elbowR.rotation.x = -0.18;
     pParts.legL.rotation.set(0.03, 0, -0.05);
@@ -8780,8 +8561,8 @@ function animatePlayer(dt, tNow) {
     pParts.hips.position.y = 0.96;
     pParts.hips.rotation.y = 0;
     var stroke = tNow * 3.8;
-    pParts.armL.rotation.set(Math.sin(stroke) * 2.4 - 1.2, 0, -0.45);
-    pParts.armR.rotation.set(Math.sin(stroke + Math.PI) * 2.4 - 1.2, 0, 0.45);
+    pParts.armL.rotation.set(Math.sin(stroke) * 2.4 - 1.2, 0, 0.45);
+    pParts.armR.rotation.set(Math.sin(stroke + Math.PI) * 2.4 - 1.2, 0, -0.45);
     pParts.elbowL.rotation.x = -0.5 + Math.cos(stroke) * 0.4;
     pParts.elbowR.rotation.x = -0.5 + Math.cos(stroke + Math.PI) * 0.4;
     var kick = Math.sin(tNow * 7.5) * 0.5;
@@ -8801,8 +8582,8 @@ function animatePlayer(dt, tNow) {
     pParts.hips.position.y = 0.96;
     pParts.legL.rotation.x = -0.65; pParts.kneeL.rotation.x = 0.85;
     pParts.legR.rotation.x = 0.38; pParts.kneeR.rotation.x = 0.30;
-    pParts.armL.rotation.set(-2.5, 0, -0.55);
-    pParts.armR.rotation.set(swinging ? -1.4 : -2.3, 0, 0.55);
+    pParts.armL.rotation.set(-2.5, 0, 0.55);
+    pParts.armR.rotation.set(swinging ? -1.4 : -2.3, 0, -0.55);
     pParts.elbowL.rotation.x = -0.4; pParts.elbowR.rotation.x = -0.5;
     pParts.head.rotation.set(-0.15, 0, 0);
     return;
@@ -8821,19 +8602,22 @@ function animatePlayer(dt, tNow) {
     pParts.kneeR.rotation.x = 0.08 + Math.max(0, Math.cos(ph)) * (0.55 + run * 0.55 + kneeLift);
     pParts.footL.rotation.x = -slopeAng * 0.75 - swL * 0.28;
     pParts.footR.rotation.x = -slopeAng * 0.75 - swR * 0.28;
-    pParts.armL.rotation.set(-swL * amp * 0.8, 0, -0.12 - run * 0.08);
+    pParts.armL.rotation.set(-swL * amp * 0.8, 0, 0.12 + run * 0.08);
     pParts.elbowL.rotation.x = -0.35 - run * 0.75 + Math.max(0, swL) * 0.25;
     if (!swinging) {
       /* Right arm carries the tool: less swing. */
-      pParts.armR.rotation.set(-swR * amp * 0.42 - 0.10, 0, 0.12 + run * 0.06);
+      pParts.armR.rotation.set(-swR * amp * 0.42 - 0.10, 0, -0.12 - run * 0.06);
       pParts.elbowR.rotation.x = -0.48 - run * 0.35;
     }
     pParts.hips.position.y = 0.96 + Math.abs(Math.cos(ph)) * (0.045 + run * 0.035)
       - Math.abs(slopeAng) * 0.05;
-    pParts.hips.rotation.y = swL * 0.10;
+    /* Pelvis follows the legs, shoulders counter-rotate with the arms. */
+    pParts.hips.rotation.y = swL * 0.12;
+    pParts.hips.rotation.z = Math.cos(ph) * 0.035;
+    pParts.spine.rotation.set(0.02 + run * 0.05, -swL * (0.22 + run * 0.10), -Math.cos(ph) * 0.045);
     pParts.body.rotation.set(0.05 + run * 0.16 + slopeAng * 0.38, 0,
       Math.sin(ph) * 0.035);
-    pParts.head.rotation.set(-run * 0.08 - slopeAng * 0.25, 0, 0);
+    pParts.head.rotation.set(-run * 0.16 - slopeAng * 0.25, swL * (0.10 + run * 0.08), 0);
   } else if (!swinging) {
     idlePose(tNow);
     pParts.body.rotation.x += slopeAng * 0.35;
@@ -8844,7 +8628,7 @@ function animatePlayer(dt, tNow) {
   if (S.drinkAnim > 0 && !swinging) {
     /* Hand/vessel to the mouth, head slightly back. */
     var dProg = Math.sin(clamp(1 - S.drinkAnim / 0.95, 0, 1) * Math.PI);
-    pParts.armR.rotation.set(-1.15 - dProg * 0.75, 0, 0.16);
+    pParts.armR.rotation.set(-1.15 - dProg * 0.75, 0, -0.16);
     pParts.elbowR.rotation.x = -0.5 - dProg * 1.55;
     pParts.head.rotation.x = -dProg * 0.34;
     pParts.body.rotation.x += dProg * 0.06;
@@ -8856,10 +8640,11 @@ function animatePlayer(dt, tNow) {
     var chop = prog < 0.45
       ? -2.35 * (prog / 0.45)
       : -2.35 + 2.75 * Math.pow((prog - 0.45) / 0.55, 1.4);
-    pParts.armR.rotation.set(chop, 0, 0.18);
+    pParts.armR.rotation.set(chop, 0, -0.18);
     pParts.elbowR.rotation.x = -0.25 - raise * 0.85;
     pParts.armL.rotation.x = -0.35 - raise * 0.3;
-    pParts.hips.rotation.y = -raise * 0.28;
+    pParts.hips.rotation.y = -raise * 0.18;
+    pParts.spine.rotation.set(-0.10 * raise + 0.20 * smooth(0.45, 1, prog), -raise * 0.30, 0);
     pParts.body.rotation.x = 0.08 + raise * 0.22;
     pParts.head.rotation.x = raise * 0.12;
   }
@@ -8875,7 +8660,7 @@ function orbitCam(dt, tNow, slowOrbit) {
   var minY = Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;
   if (cy < minY) cy = minY;
   camera.position.set(cx, cy, cz);
-  camera.lookAt(S.px, S.py + 1.75, S.pz);
+  camera.lookAt(S.px, S.py + 1.55, S.pz);
 }
 
 /* ================= Main loop ================= */

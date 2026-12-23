@@ -44,8 +44,10 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Improve rock, cliff, ruin, hut, house, well, campfire, and tool models.
 - [ ] Improve sky, clouds, fog, water shading, sunlight, shadows, tone
       mapping, and color grading for a stronger Gothic-like atmosphere.
-- [ ] Improve the player character, clothing, tools in hand, and procedural
-      animations as far as practical without hand-authored studio assets.
+- [x] New player character with skinned body, clothing and hand tools
+      (`player-model.js`).
+- [ ] Player animations: second hand on the shovel and axe, foot placement on
+      slopes, softer transitions between poses.
 - [ ] Add or improve inventory, tool, and building icons if they support the
       overall visual quality.
 
