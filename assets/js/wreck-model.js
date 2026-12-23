@@ -194,11 +194,12 @@
 
   /* ---------- The boat ---------- */
   /** Intervals of t where one band of a strake is still in place. */
+  var HOLE_REACH = [0, 0, 0.035, 0.085, 0.125, 0.14, 0.12, 0.15, 0.19];
   function bandPieces(side, strake, r) {
     var gaps = [], jag = function () { return (r() - 0.5) * 0.045; };
     if (side < 0) {
       /* The big hole: widest in the middle strakes. */
-      var reach = [0, 0, 0.035, 0.085, 0.125, 0.14, 0.12, 0.15, 0.19][strake];
+      var reach = HOLE_REACH[strake];
       if (reach) gaps.push([0.60 - reach * 0.9 + jag(), 0.60 + reach * 0.75 + jag()]);
       if (strake === 8) gaps.push([0.20 + jag(), 0.31 + jag()]);
     } else {
@@ -254,7 +255,7 @@
       /* Frames: some snapped in the hole, others standing free. */
       for (i = 0; i < 13; i++) {
         t = 0.06 + i * 0.072;
-        var top = side < 0 && i >= 6 && i <= 8 ? [0.72, 0.98, 0.55][i - 6] : 1.0, last = null;
+        var top = side < 0 && i >= 6 && i <= 8 ? [0.72, 0.16, 0.20][i - 6] : 1.0, last = null;
         for (k = 0; k <= 10; k++) {
           var v = 0.02 + (top - 0.02) * k / 10, p = hullPoint(t, v, side, -0.075);
           if (last) b.beam(last, p, 0.10, 0.10, [0.70, 0.62, 0.54], k === 10 && top < 1 ? 0.16 : 0);
@@ -496,7 +497,62 @@
     metal.matrix.identity();
 
     root.add(gear.mesh(mats.wood), metal.mesh(mats.iron), rope.mesh(mats.wood));
+    root.userData.colliders = footprint(toRoot, ground, stump, onMast);
+    /** Height of the sand inside the hull, or -Infinity outside of it. */
+    root.userData.floorAt = function (x, z) {
+      var t = x / LENGTH + 0.5, sin = Math.sin(-0.27), cos = Math.cos(-0.27), lz = z, level = 0.6;
+      if (t < 0.03 || t > 0.87) return -Infinity;
+      for (var n = 0; n < 6; n++) {
+        lz = (z - 0.25 - level * sin) / cos;
+        level = 0.62 - lz * 0.27 - 0.25 * smooth(0.62, 0.9, t) - 0.3 * smooth(0.2, 0, t);
+      }
+      return Math.abs(lz) > widthAt(t, level) ? -Infinity : level * cos - lz * sin - 0.50;
+    };
     return root;
+  }
+  /**
+   * What the player bumps into, as capsules in the boat's level frame: the
+   * planks between knee and head height, benches, mast and flotsam. The hole
+   * in the low side stays open, so the boat can be entered there.
+   */
+  function footprint(toRoot, ground, stump, onMast) {
+    var list = [];
+    function bar(a, b, r, more) {
+      list.push(Object.assign({ ax: a[0], az: a[2], bx: b[0], bz: b[2], r: r }, more));
+    }
+    function inReach(p) { var h = p[1] - ground(p[0], p[2]); return h > 0.32 && h < 1.75; }
+    [-1, 1].forEach(function (side) {
+      [0.24, 0.36, 0.5, 0.64, 0.78, 0.9, 1].forEach(function (v) {
+        var reach = side < 0 ? Math.max(v < 0.6 ? 0.10 : 0, HOLE_REACH[Math.min(STRAKES - 1, Math.floor(v * STRAKES))]) : 0;
+        for (var i = 0; i < 20; i++) {
+          var t0 = i / 20, t1 = (i + 1) / 20, mid = (t0 + t1) / 2;
+          if (reach && mid > 0.60 - reach * 0.9 && mid < 0.60 + reach * 0.75) continue;
+          var a = toRoot(hullPoint(t0, v, side, 0)), b = toRoot(hullPoint(t1, v, side, 0));
+          if (inReach(a) || inReach(b)) bar(a, b, 0.06);
+        }
+      });
+    });
+    /* Transom, stem and whole benches; half of the snapped one still stands. */
+    [0.4, 0.8].forEach(function (v) { bar(toRoot(hullPoint(0, v, -1, 0)), toRoot(hullPoint(0, v, 1, 0)), 0.08); });
+    [[0.20, -0.93], [0.42, -0.93], [0.62, 0.15], [0.80, -0.93]].forEach(function (bench) {
+      var t = bench[0], y = keelHeight(t) + (railHeight(t) - keelHeight(t)) * 0.66, x = (t - 0.5) * LENGTH + 0.12;
+      bar(toRoot([x, y, halfBeam(t) * bench[1]]), toRoot([x, y, halfBeam(t) * 0.93]), 0.15);
+    });
+    bar(stump, stump, 0.15);
+    /* The mast can be stepped over where it lies near the sand. */
+    for (var f = 0; f < 1; f += 0.1) {
+      var a = onMast(f), b = onMast(f + 0.1);
+      if (b[1] - ground(b[0], b[2]) > 0.4) bar(a, b, 0.12);
+    }
+    var s0 = onMast(0.32), s1 = onMast(0.72);
+    bar([s0[0] - 0.5, 0, s0[2] + 0.2], [s1[0] - 0.4, 0, s1[2] + 0.15], 0.55, { soft: true });
+    /* Barrels, crates and the anchor. */
+    bar([2.2, 0, -4.7], [2.2, 0, -4.7], 0.40);
+    bar([-6.3, 0, -1.9], [-6.3 + 0.62, 0, -1.9 + 0.78], 0.36);
+    bar([3.5, 0, -4.2], [3.5, 0, -4.2], 0.55);
+    bar([0.9, 0, -5.7], [0.9, 0, -5.7], 0.45);
+    bar([6.7, 0, -2.5], [6.7, 0, -2.5], 0.30);
+    return list;
   }
   /** Shared normals for a triangle soup, for soft surfaces such as sand. */
   function smoothed(THREE, geo) {

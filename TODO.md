@@ -6,8 +6,8 @@
       below.
 - [x] Butterflies had a wingspan of over one meter; now about 30 cm.
 
-- [ ] Stumps of streamed forest trees are missing after loading a save; only
-      stumps of detailed trees are restored.
+- [x] Stumps of streamed forest trees were missing after loading a save; every
+      felled tree now comes back with stump and trunk.
 
 ## Code structure and tests
 
@@ -59,6 +59,10 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Add decorative stumps and small rocks to the undergrowth.
 - [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %
       more triangles at a forest edge on high quality.
+- [x] Palms with real leaflets, leaf-scar bark and coconut bunches, life-size
+      things to gather, dug pits, and felled trees that stay on the ground.
+- [ ] Measure palm groves on real GPUs: about 45 % more triangles at the
+      starting beach than before (forests need about 30 % fewer).
 - [ ] Improve rock, cliff, ruin, hut, house, well, campfire, and tool models.
 - [x] Sky, clouds, haze, water reflection, sunlight, tone mapping, color
       grading, ambient occlusion, sun shafts and bloom (`atmosphere.js`).

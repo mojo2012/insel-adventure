@@ -401,7 +401,7 @@
     this.pos.push(p[0], p[1], p[2]);
     this.nor.push(n[0] / l, n[1] / l, n[2] / l);
     this.uv.push(u, v);
-    this.col.push(shade, shade, shade);
+    if (shade.length) this.col.push(shade[0], shade[1], shade[2]); else this.col.push(shade, shade, shade);
     return this.pos.length / 3 - 1;
   };
   Builder.prototype.quad = function (a, b, c, d) { this.idx.push(a, b, c, a, c, d); };
@@ -513,6 +513,126 @@
     }
     return b.build(THREE);
   }
+  /* ---------- Palms ---------- */
+  /**
+   * Palm frond: base at the origin, grows toward +Y, unit length, and arches
+   * toward +Z. The game scales x by 0.46 of the length, so x is given wider.
+   * flat: stretched out for its photograph.
+   */
+  var FROND_BEND = 1.35;
+  function frondCurve(v, flat) {
+    var bend = flat ? 0.001 : FROND_BEND, a = v * bend;
+    return { y: Math.sin(a) / bend, z: (1 - Math.cos(a)) / bend, cos: Math.cos(a), sin: Math.sin(a) };
+  }
+  function frondGeometry(THREE, pairs, flat) {
+    var b = new Builder(), r = randomSource(611), i, side;
+    /* p: across, along the stalk, above it. */
+    function at(c, p) { return [p[0] / 0.46, c.y + p[1] * c.cos + p[2] * c.sin, c.z + p[1] * c.sin - p[2] * c.cos]; }
+    function up(c, tilt) { return [tilt, c.sin, -c.cos]; }
+    var last = null;
+    for (i = 0; i <= 6; i++) {
+      var c = frondCurve(i / 6, flat), w = mix(0.0085, 0.0015, Math.pow(i / 6, 0.7)), tone = [0.50 - i * 0.02, 0.52, 0.22];
+      var row = [b.vertex(at(c, [-w, 0, 0]), up(c, -0.8), 0.5, 0, tone), b.vertex(at(c, [0, 0, w]), up(c, 0), 0.5, 0, tone), b.vertex(at(c, [w, 0, 0]), up(c, 0.8), 0.5, 0, tone)];
+      if (last) { b.quad(last[0], last[1], row[1], row[0]); b.quad(last[1], last[2], row[2], row[1]); }
+      last = row;
+    }
+    for (i = 0; i < pairs; i++) {
+      for (side = -1; side <= 1; side += 2) {
+        var v = 0.13 + 0.86 * (i + 0.25 + side * 0.12 + (r() - 0.5) * 0.3) / pairs, k = frondCurve(v, flat);
+        /* Longest leaflets in the lower half, swept forward toward the tip. */
+        var len = 0.225 * Math.pow(Math.sin(Math.PI * clamp01(0.20 + v * 0.74)), 0.7) * (0.88 + r() * 0.24);
+        var sweep = mix(0.35, 1.15, v) + (r() - 0.5) * 0.12, out = Math.cos(sweep) * side, on = Math.sin(sweep);
+        var fold = flat ? 0 : 0.34, hang = flat ? 0 : 0.22 + r() * 0.30, wide = 0.0122 * (0.8 + r() * 0.4), hue = r();
+        var mid = [out * len * 0.5, on * len * 0.5, len * fold * 0.5], tip = [out * len * (flat ? 1 : 0.92), on * len, len * (fold - hang) * 0.9];
+        var low = [0.20 + hue * 0.06, 0.31 + hue * 0.05, 0.10], high = [0.31 + hue * 0.14, 0.44 + hue * 0.09, 0.16];
+        var n = up(k, side * 0.45), sx = -on * side * wide, sy = Math.abs(out) * wide;
+        var p0 = b.vertex(at(k, [-sx * 0.5, -sy * 0.5, 0]), n, 0.02, 0, low), p1 = b.vertex(at(k, [sx * 0.5, sy * 0.5, 0]), n, 0.98, 0, low);
+        var m0 = b.vertex(at(k, [mid[0] - sx, mid[1] - sy, mid[2]]), n, 0.02, 0.5, high), m1 = b.vertex(at(k, [mid[0] + sx, mid[1] + sy, mid[2]]), n, 0.98, 0.5, high);
+        var t = b.vertex(at(k, tip), n, 0.5, 1, high);
+        b.quad(p0, p1, m1, m0);
+        b.idx.push(m0, m1, t);
+      }
+    }
+    return b.build(THREE);
+  }
+  /** The same frond as a folded card that carries its photograph. */
+  function frondCard(THREE, along) {
+    var b = new Builder(), last = null;
+    for (var i = 0; i <= along; i++) {
+      var c = frondCurve(i / along), row = [-1, 0, 1].map(function (q) {
+        var sag = 0.012 * Math.abs(q);
+        return b.vertex([q * 0.56, c.y - sag * c.sin, c.z + sag * c.cos], [q * 0.3, c.sin, -c.cos], 0.5 + q * 0.5, (i / along + 0.02) / 1.08, 1);
+      });
+      if (last) { b.quad(last[0], last[1], row[1], row[0]); b.quad(last[1], last[2], row[2], row[1]); }
+      last = row;
+    }
+    return b.build(THREE);
+  }
+  /** Heart of the crown: sheaths of the fronds around a fibrous bud. */
+  function palmHeartGeometry(THREE) {
+    var b = new Builder(), r = randomSource(613), i, k;
+    for (i = 0; i < 13; i++) {
+      var a = i * 2.39996, f = i / 12, c = Math.cos(a), s = Math.sin(a), low = -0.75 + f * 0.7, out = mix(1.75, 0.55, f), top = low + mix(0.55, 1.35, f);
+      var brown = [0.36 + r() * 0.1, 0.25, 0.13], green = [0.40, 0.47, 0.17], rows = [];
+      [[0.72, low, 0.62, brown], [1.05, mix(low, top, 0.35), 0.42, brown.map(function (v, j) { return mix(v, green[j], f); })], [out + 0.35, top, 0.13, green]].forEach(function (q) {
+        rows.push([-1, 0, 1].map(function (e) {
+          return b.vertex([c * q[0] - s * e * q[2], q[1] - Math.abs(e) * 0.10, s * q[0] + c * e * q[2]], [c - s * e * 0.7, 0.35, s + c * e * 0.7], 0.5, 0.5, q[3].map(function (v) { return v * (e ? 0.72 : 1.05); }));
+        }));
+      });
+      for (k = 0; k < 2; k++) { b.quad(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1]); b.quad(rows[k][1], rows[k + 1][1], rows[k + 1][2], rows[k][2]); }
+    }
+    return b.build(THREE);
+  }
+  /** Coconut in its husk: egg-shaped with three blunt edges, 26 cm long. */
+  function coconutGeometry(THREE) {
+    var g = new THREE.SphereGeometry(0.115, 9, 7), p = g.attributes.position, col = [];
+    for (var i = 0; i < p.count; i++) {
+      var x = p.getX(i), y = p.getY(i) / 0.115, z = p.getZ(i), a = Math.atan2(z, x), k = (1 + 0.075 * Math.cos(a * 3)) * (1 - 0.10 * y);
+      p.setXYZ(i, x * k, y * 0.14, z * k);
+      var fibre = 0.80 + 0.22 * Math.sin(a * 11 + y * 2) * Math.sin(a * 7), cap = smooth(0.80, 0.96, y);
+      col.push(mix(fibre, 0.42, cap), mix(fibre, 0.36, cap), mix(fibre, 0.30, cap));
+    }
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+  /** Palm bark: grey-brown with uneven leaf scars and fine fibres. */
+  function palmBarkTextures(THREE) {
+    var w = 256, h = 512, rings = 11, color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var u = x / w, v = y / h, i = (y * w + x) * 4;
+        var wave = (tileFbm(u, v, 4, 5, 3, 901) - 0.5) * 0.9 + Math.sin(u * 6.28318 + 1) * 0.12;
+        var pos = v * rings + wave, cell = pos - Math.floor(pos), deep = 0.55 + 0.45 * hash(((Math.floor(pos) % rings) + rings) % rings, 3, 7);
+        var scar = smooth(0.16, 0.02, Math.abs(cell - 0.12)) * deep, lip = smooth(0.12, 0.0, Math.abs(cell - 0.30));
+        var fibre = tileFbm(u, v, 46, 14, 3, 911), blotch = tileFbm(u, v, 4, 6, 4, 921), split = smooth(0.05, 0, Math.abs(tileFbm(u, v, 22, 5, 2, 931) - 0.5)) * 0.35;
+        var height = clamp01(0.55 + (fibre - 0.5) * 0.45 - scar * 0.55 + lip * 0.22 - split);
+        var tone = 0.36 + height * 0.55 + (blotch - 0.5) * 0.34;
+        color[i] = 255 * clamp01(tone * 0.95); color[i + 1] = 255 * clamp01(tone * 0.90); color[i + 2] = 255 * clamp01(tone * 0.82);
+        bump[i] = bump[i + 1] = bump[i + 2] = 255 * height;
+        color[i + 3] = bump[i + 3] = 255;
+      }
+    }
+    var out = { map: dataTexture(THREE, color, w, h, true), bump: dataTexture(THREE, bump, w, h, false) };
+    out.map.repeat.set(1, 5); out.bump.repeat.set(1, 5);
+    return out;
+  }
+  /** One leaflet: pale midrib, darker blade, dry tip. */
+  function leafletTexture(THREE) {
+    var w = 16, h = 64, data = new Uint8Array(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var i = (y * w + x) * 4, u = Math.abs((x + 0.5) / w * 2 - 1), v = y / h, rib = smooth(0.22, 0.0, u), dry = smooth(0.86, 1, v);
+        var tone = 0.72 + 0.10 * hash(x, 1, 5) + rib * 0.22 - u * 0.08;
+        data[i] = 255 * clamp01(mix(tone * 0.80, 0.80, dry * 0.6)); data[i + 1] = 255 * clamp01(mix(tone * 0.86, 0.62, dry * 0.6));
+        data[i + 2] = 255 * clamp01(mix(tone * 0.62, 0.36, dry * 0.6)); data[i + 3] = 255;
+      }
+    }
+    var t = dataTexture(THREE, data, w, h, true);
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    return t;
+  }
+
   /** Upright crossed planes (plus one flat plane for crowns). */
   function standInGeometry(THREE, minY, maxY, flat) {
     var b = new Builder(), mid = (minY + maxY) / 2;
@@ -533,8 +653,8 @@
     return b.build(THREE);
   }
   /** Photograph a crown from the side: the picture for its stand-in. */
-  function bakeStandIn(THREE, renderer, geometry, map, minY, maxY) {
-    var size = 256, target = new THREE.WebGLRenderTarget(size, size, { samples: 4 });
+  function bakeStandIn(THREE, renderer, geometry, map, minY, maxY, pixels) {
+    var size = pixels || 256, target = new THREE.WebGLRenderTarget(size, size, { samples: 4 });
     var scene = new THREE.Scene();
     var material = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, vertexColors: true, uniforms: { tMap: { value: map } },
@@ -949,15 +1069,29 @@
     var maps = {
       foliage: atlas,
       canopyFar: bakeStandIn(THREE, renderer, geo.canopy, atlas, -1.02, 1.02),
-      pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12)
+      pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12),
+      leaflet: leafletTexture(THREE)
     };
+    geo.frond = frondGeometry(THREE, 23);
+    geo.frondFar = frondCard(THREE, 5);
+    geo.palmHeart = palmHeartGeometry(THREE);
+    geo.coconut = coconutGeometry(THREE);
+    var spread = frondGeometry(THREE, 23, true);
+    spread.scale(2, 1, 1);
+    maps.frond = bakeStandIn(THREE, renderer, spread, maps.leaflet, -0.02, 1.06, 512);
+    spread.dispose();
     function leaves(map, leafOptions, Kind) {
       return foliage(new (Kind || THREE.MeshLambertMaterial)(Object.assign({
         map: map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true
       }, leafOptions)));
     }
     return {
-      geo: geo, maps: maps, bark: bark,
+      frondMaterial: function (far) {
+        return foliage(new THREE.MeshLambertMaterial(far
+          ? { map: maps.frond, alphaTest: 0.5, side: THREE.DoubleSide }
+          : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
+      },
+      geo: geo, maps: maps, bark: bark, palmBark: palmBarkTextures(THREE),
       rockTexture: rockTex.surface,
       rockMaskTexture: rockTex.mask,
       rockTextures: rockTex,

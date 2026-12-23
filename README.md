@@ -70,16 +70,19 @@ the starting beach, in the island size chosen in the dialog.
   colouring marks steep faces, and the island map shows relief and
   cliff shading. Authored trails are grade-limited ramps through the
   cliff country, and fords/bridges keep rivers crossable.
-- **Forest density:** core forest biomes target about
-  **0.11 trees/m²**, which is **50×** the previous core-forest density
-  of about 0.0022 trees/m². Meadows, cliffs, water, trails, fords,
-  spawn and landmarks are carved out, so the island-wide estimate is
-  lower than a uniform fill: roughly **730,000 streamed forest trees**
-  on the normal island (about 192,000 / 1,390,000 / 2,280,000 on
-  Klein / Groß / Riesig). Only chunks near the camera are generated
-  (instanced low-poly trees, disposed when far away); detailed
-  registered trees with branches and fruit grow among them. Streamed
-  trees are solid and fellable and regrow after three game days.
+- **Forest density:** trees keep a realistic distance, which grows with
+  their height (`TreeSpacingRules`): about 5.5 m to the nearest neighbour
+  in a grown forest, less between young trees. Candidate spots lie on a
+  fine grid; the taller tree claims its ground and smaller ones too close
+  to it do not grow. Core forest ends up at roughly 150 trees per hectare,
+  about **145,000 streamed forest trees** on the normal island (about
+  38,000 / 280,000 / 460,000 on Klein / Groß / Riesig). Only chunks near
+  the camera are generated; detailed registered trees with branches and
+  fruit grow among them and follow the same distances.
+- **Felling:** a felled tree breaks off its stump, tips over away from the
+  player and stays on the ground with its crown until it regrows after
+  three game days. Trunk and stump are solid, are stored in the save game,
+  and are cleared away where something is built.
 - **Tree size:** normal trees are **2×** their previous size. Giant
   trees are **2×** the previous giants again — about 10× an old normal
   tree and about 5× a new normal tree. Felling hits and wood yield
@@ -263,13 +266,18 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it
 - `assets/js/nature-models.js` — `NatureModels`: crowns and pines from
-  leaf and needle cards, flat distant stand-ins photographed from them at
+  leaf and needle cards, palms with single leaflets, flat distant stand-ins photographed from them at
   boot, sculpted rocks, and the bark, foliage and procedural PBR-style rock
   textures (mineral albedo/height plus moss/lichen/slope masks); cliffs and
   all built stone use the same triplanar rock shader, driven by an
   island environment map baked in `game-app.js`
 - `assets/js/wreck-model.js` — `WreckModel`: the stranded boats, built plank
   by plank, with mast, sail and flotsam
+- `assets/js/collision.js` — `CollisionGrid`: solid circles and capsules
+  (rocks, trunks, every plank wall of the stranded boats) and soft bushes
+  that slow the player down and only have a solid core
+- `assets/js/pit-model.js` — `PitModel`: dug pits as real hollows with
+  heap, clods and roots; the terrain shader leaves out the ground there
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
@@ -278,7 +286,7 @@ Three.js dependency and can be tested in Node.
   scatters them around the player. Trees blend per pixel between their near,
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
-  scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
+  scene, `InstanceBatcher` (chunked instancing),
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player
   view/animation, HUD, island map, input, restart dialog and wiring
   between domain state and view

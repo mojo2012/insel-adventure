@@ -194,12 +194,13 @@
    * Terrain material. The geometry carries aGround: meadow, sand or gravel,
    * and forest-floor amounts per vertex.
    */
-  function surface(material, tex) {
+  function surface(material, tex, pits) {
     material.onBeforeCompile = function (shader) {
       shader.uniforms.uMeadow = { value: tex.meadow };
       shader.uniforms.uLitter = { value: tex.litter };
       shader.uniforms.uSand = { value: tex.sand };
       shader.uniforms.uGravel = { value: tex.gravel };
+      shader.uniforms.uPits = pits;
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = aGround;\nvSurface = position;\nvUp = normal.y;");
@@ -210,7 +211,19 @@
           "varying vec3 vGround;",
           "varying vec3 vSurface;",
           "varying float vUp;",
+          "uniform vec4 uPits[" + pits.value.length + "];",
           "float gSurfaceHeight = 0.0;"].join("\n"))
+        .replace("#include <clipping_planes_fragment>", [
+          "#include <clipping_planes_fragment>",
+          "/* Leave out the ground inside dug pits; PitModel fills the gap. */",
+          "for (int i = 0; i < " + pits.value.length + "; i++) {",
+          "  vec2 off = vSurface.xz - uPits[i].xy;",
+          "  if (dot(off, off) < 1.0) {",
+          "    float a = atan(off.y, off.x);",
+          "    float edge = " + InselAdventure.PitModel.RADIUS.toFixed(3) + " * (1.02 + 0.07 * sin(a * 3.0 + uPits[i].z) + 0.05 * sin(a * 5.0 + uPits[i].w));",
+          "    if (length(off) < edge) discard;",
+          "  }",
+          "}"].join("\n"))
         .replace("#include <color_fragment>", [
           "#include <color_fragment>",
           "{",

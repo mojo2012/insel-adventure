@@ -101,14 +101,16 @@
       this.ridgeHeightMultiplier = 1.95;
       this.plateauHeightMultiplier = 1.55;
 
-      // Forest balance. The previous clustered forests peaked at roughly
-      // 0.0022 trees/m2. A multiplier of 50 therefore targets about
-      // 0.11 trees/m2 in core forest biomes (about one tree per 3 m grid).
+      // Forest balance. targetForestDensity is the density of spots where a
+      // tree could grow (about one per 3 m grid cell). TreeSpacingRules then
+      // keeps only those with enough room, about a fifth of them. Changing
+      // this value changes the ids of felled trees in old save games.
       this.forestDensityMultiplier =
         options.forestDensityMultiplier == null ? 50 : options.forestDensityMultiplier;
       this.baselineForestDensity = 0.0022;
       this.targetForestDensity =
         this.baselineForestDensity * this.forestDensityMultiplier;
+      this.forestGrowthShare = 0.2;
 
       // Normal trees are twice their previous size. Giant trees are twice
       // their previous size again, i.e. roughly ten times an old normal tree
@@ -430,6 +432,20 @@
     }
   }
 
+  /**
+   * How much ground a tree needs. Two trees never stand closer than the sum
+   * of their radii: about 5.5 m between grown broadleaf trees, less between
+   * young ones, pines and palms.
+   */
+  class TreeSpacingRules {
+    static radiusFor(height, kind) {
+      var h = Math.min(height, 50);
+      if (kind === "pine") return 0.7 + 0.125 * h;
+      if (kind === "palm") return 0.6 + 0.09 * h;
+      return 0.8 + 0.17 * h;
+    }
+  }
+
   /** Day/night clock rules. One game day lasts 20 real minutes. */
   class TimeSystem {
     static isNight(state) {
@@ -568,6 +584,7 @@
   InselAdventure.CabinetStorage = CabinetStorage;
   InselAdventure.BoulderRules = BoulderRules;
   InselAdventure.TreeAgeRules = TreeAgeRules;
+  InselAdventure.TreeSpacingRules = TreeSpacingRules;
   InselAdventure.TimeSystem = TimeSystem;
   InselAdventure.SurvivalSystem = SurvivalSystem;
   InselAdventure.GameState = GameState;

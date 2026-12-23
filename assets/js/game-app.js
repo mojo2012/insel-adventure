@@ -209,6 +209,9 @@ var nature = IA.NatureModels.create(THREE, renderer, {
 });
 
 var groundTex = IA.GroundCover.textures(THREE);
+/* Nearest open pits: x, z and outline phases; unused slots lie far away. */
+var pitUniform = { value: [] };
+for (var pitSlot = 0; pitSlot < 6; pitSlot++) pitUniform.value.push(new THREE.Vector4(1e7, 1e7, 0, 0));
 /* Ground colours and cover per terrain vertex, filled by island(). */
 var groundColors, groundAttrs;
 
@@ -355,7 +358,7 @@ var groundColors, groundAttrs;
   var terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.98, metalness: 0, envMapIntensity: 0.10
   });
-  IA.GroundCover.surface(terrainMat, groundTex);
+  IA.GroundCover.surface(terrainMat, groundTex, pitUniform);
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTextures,
     "1.0 - smoothstep(0.80, 0.94, worldN.y)", H(118), { object: false });
@@ -572,103 +575,9 @@ LAKES.forEach(function (lk) {
 
 /* ================= Trees: textures and geometry =================
    Bark, leaves, pine needles and palm fronds are procedurally painted and applied to deformed geometry. All parts are unit geometries and instanced; canopies sit exactly on trunk ends. */
-function treeCanvas(size) {
-  var cv = document.createElement("canvas"); cv.width = cv.height = size; return cv;
-}
-function treeTexture(cv, rx, ry) {
-  var t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(rx || 1, ry || 1);
-  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-/* Wrap elements at the edges so the texture tiles seamlessly. */
-function tileDraw(size, x, y, margin, draw) {
-  for (var ox = -size; ox <= size; ox += size) {
-    for (var oy = -size; oy <= size; oy += size) {
-      if (x + ox > -margin && x + ox < size + margin &&
-          y + oy > -margin && y + oy < size + margin) draw(x + ox, y + oy);
-    }
-  }
-}
-function palmBarkTexture() {
-  var size = 256, cv = treeCanvas(size), ctx = cv.getContext("2d");
-  var r = mulberry(777001);
-  var i, px, py;
-  ctx.fillStyle = "#b7a586";
-  ctx.fillRect(0, 0, size, size);
-  /* Palm trunk: ring scars from old fronds plus fibres. */
-  for (i = 0; i < 12; i++) {
-    var ry = (i + r() * 0.35) * (size / 12);
-    ctx.fillStyle = "hsla(30,26%,30%,0.55)"; ctx.fillRect(0, ry, size, 3.2);
-    ctx.fillStyle = "hsla(40,30%,72%,0.5)"; ctx.fillRect(0, ry + 3.2, size, 2.4);
-  }
-  ctx.lineCap = "round";
-  for (i = 0; i < 420; i++) {
-    px = r() * size; py = r() * size;
-    var fl = 8 + r() * 22, fa = (r() - 0.5) * 0.5;
-    ctx.strokeStyle = "hsla(" + (28 + r() * 18) + ",26%," + (30 + r() * 34) + "%,0.5)";
-    ctx.lineWidth = 1 + r() * 1.2;
-    tileDraw(size, px, py, 30, function (x, y) {
-      ctx.beginPath(); ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.sin(fa) * fl, y + fl); ctx.stroke();
-    });
-  }
-  for (i = 0; i < 90; i++) {
-    px = r() * size; py = r() * size;
-    var sr = 3 + r() * 9, srot = r() * 3;
-    ctx.fillStyle = "hsla(28,24%," + (26 + r() * 16) + "%,0.35)";
-    tileDraw(size, px, py, 16, function (x, y) {
-      ctx.beginPath(); ctx.ellipse(x, y, sr, sr * 0.6, srot, 0, Math.PI * 2); ctx.fill();
-    });
-  }
-  return treeTexture(cv, 2, 7);
-}
-function quadPt(a, b, c, t) { var u = 1 - t; return u * u * a + 2 * u * t * b + t * t * c; }
-function frondTexture() {
-  var size = 256, cv = treeCanvas(size), ctx = cv.getContext("2d");
-  var r = mulberry(606060);
-  ctx.lineCap = "round";
-  /* Leaflets angled outward from the midrib, shorter toward the tip. */
-  for (var side = -1; side <= 1; side += 2) {
-    for (var i = 0; i < 46; i++) {
-      var t = i / 45;
-      var y = size - 6 - t * (size - 16);
-      var len = 116 * Math.pow(Math.sin(Math.PI * Math.min(0.14 + t * 0.92, 1)), 0.75) * (1 - t * 0.42);
-      len *= 0.9 + r() * 0.2;
-      var x0 = size / 2, y0 = y;
-      var cxp = size / 2 + side * len * 0.55, cyp = y - len * 0.10;
-      var x1 = size / 2 + side * len, y1 = y + len * (0.30 + r() * 0.14);
-      ctx.strokeStyle = "hsl(" + (96 + r() * 34) + "," + (42 + r() * 18) + "%," + (24 + r() * 18) + "%)";
-      for (var seg = 0; seg < 3; seg++) {
-        var t0 = seg / 3, t1 = (seg + 1) / 3;
-        ctx.lineWidth = 5.2 * (1 - t0 * 0.78);
-        ctx.beginPath();
-        ctx.moveTo(quadPt(x0, cxp, x1, t0), quadPt(y0, cyp, y1, t0));
-        ctx.lineTo(quadPt(x0, cxp, x1, t1), quadPt(y0, cyp, y1, t1));
-        ctx.stroke();
-      }
-    }
-  }
-  /* Midrib. */
-  for (var j = 0; j < 12; j++) {
-    var tt = j / 12;
-    ctx.strokeStyle = "hsl(" + (74 - tt * 14) + ",34%," + (30 - tt * 6) + "%)";
-    ctx.lineWidth = 7 * (1 - tt * 0.8);
-    ctx.beginPath();
-    ctx.moveTo(size / 2, size - tt * size);
-    ctx.lineTo(size / 2, size - (tt + 1 / 12) * size);
-    ctx.stroke();
-  }
-  var tex = treeTexture(cv, 1, 1);
-  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  return tex;
-}
 var treeTex = {
   bark: nature.bark.map,
-  palmBark: palmBarkTexture(),
-  frond: frondTexture()
+  palmBark: nature.palmBark.map
 };
 
 /* Average normals at identical positions so seams have no visible edge. */
@@ -720,63 +629,84 @@ function mergeGeos(parts) {
   out.setIndex(idx);
   return out;
 }
-/* Trunk/branch: unit height 1 from y=0, root flare, ribs, slight bend (tip at x = bend). */
-function makeTrunkGeo(rTop, rBot, radial, heightSegs, flare, bend, ridge) {
-  var g = new THREE.CylinderGeometry(rTop, rBot, 1, radial, heightSegs, true);
+/* Trunk shapes: radii at tip and base, root flare, sideways bend of the tip,
+   ribs. Unit height, base at y = 0. */
+var TRUNK_SHAPES = {
+  trunk: { top: 0.128, base: 0.24, flare: 0.45, bend: 0.06, ridge: 0.07 },
+  palmTrunk: { top: 0.078, base: 0.112, flare: 0.75, bend: 0.85, ridge: 0.03, palm: true },
+  branch: { top: 0.030, base: 0.085, flare: 0.3, bend: 0.16, ridge: 0.10 }
+};
+/* Sideways offset of the trunk axis. Palms lean out low and then grow
+   upright; other trunks curve toward the tip. */
+function trunkBend(shape, y) {
+  return shape.bend * (shape.palm ? y * (1.75 - 0.75 * y) : y * y);
+}
+/* Trunk/branch between two heights (fractions of the whole). A felled tree's
+   stump and trunk are pieces of exactly the shape that stood there. */
+function trunkPiece(shape, y0, y1, radial, heightSegs) {
+  var g = new THREE.CylinderGeometry(1, 1, 1, radial, heightSegs, true);
   g.translate(0, 0.5, 0);
-  var p = g.attributes.position;
+  var p = g.attributes.position, uv = g.attributes.uv;
   for (var i = 0; i < p.count; i++) {
-    var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    var ang = Math.atan2(z, x);
-    var f = 1 + ridge * Math.sin(ang * 5 + y * 3.1) + ridge * 0.6 * Math.sin(ang * 9 - y * 5.3);
-    f += flare * Math.pow(Math.max(0, 1 - y * 3.0), 2.2);
-    p.setXYZ(i, x * f + bend * y * y, y, z * f);
+    var x = p.getX(i), y = lerp(y0, y1, p.getY(i)), z = p.getZ(i), ang = Math.atan2(z, x);
+    var f = trunkRadius(shape, y) + lerp(shape.base, shape.top, y) *
+      (shape.ridge * Math.sin(ang * 5 + y * 3.1) + shape.ridge * 0.6 * Math.sin(ang * 9 - y * 5.3));
+    p.setXYZ(i, x * f + trunkBend(shape, y), y, z * f);
+    uv.setY(i, y);
   }
   return smoothNormals(g);
 }
-/* Palm frond: bent plane with V fold, base at origin, grows toward +Y and bends toward +Z. */
-function makeFrondGeo(across, along) {
-  var g = new THREE.PlaneGeometry(1, 1, across || 4, along || 6);
-  var p = g.attributes.position;
-  var bend = 1.25, R = 1 / bend;
-  for (var i = 0; i < p.count; i++) {
-    var x = p.getX(i), v = p.getY(i) + 0.5;
-    var w = (0.16 + 0.84 * Math.sin(Math.PI * Math.min(0.12 + v * 0.98, 1))) * (1 - v * v * 0.55);
-    var nx = x * w;
-    var th = v * bend;
-    var ny = R * Math.sin(th) + Math.abs(nx) * 0.38 * (1 - v * 0.6);
-    var nz = R * (1 - Math.cos(th));
-    p.setXYZ(i, nx, ny, nz);
-  }
-  g.computeVertexNormals();
-  return g;
+function trunkRadius(shape, y) {
+  return lerp(shape.base, shape.top, y) *
+    (1 + shape.flare * Math.pow(Math.max(0, 1 - y * (shape.palm ? 9 : 3)), 2.2));
 }
 /* Apple with stem; body tinted red per instance, stem brown via vertex colour. */
 function makeAppleGeo() {
-  var body = new THREE.SphereGeometry(0.17, 10, 8);
-  var p = body.attributes.position;
+  var R = 0.095, body = new THREE.SphereGeometry(R, 12, 9);
+  var p = body.attributes.position, col = [];
   for (var i = 0; i < p.count; i++) {
-    var y = p.getY(i);
-    if (y > 0.12) y -= (y - 0.12) * 0.55;   /* Dimple on top. */
-    p.setY(i, y * 0.94);
+    var x = p.getX(i), y = p.getY(i) / R, z = p.getZ(i), a = Math.atan2(z, x);
+    /* Dimples at both ends, broad shoulders, five faint lobes below. */
+    var out = Math.hypot(x, z) / R, wide = (1.06 + 0.10 * y) * (1 + 0.025 * Math.cos(a * 5) * (1 - y));
+    var dip = Math.pow(1 - Math.min(1, out * 1.6), 2);
+    p.setXYZ(i, x * wide, R * (y * 0.90 - Math.sign(y) * dip * 0.24), z * wide);
+    var streak = 0.90 + 0.10 * Math.sin(a * 13 + y * 3), pale = Math.pow(dip, 0.6) * 0.8;
+    col.push(streak, lerp(streak, 3.2, pale), lerp(streak, 1.2, pale));
   }
   smoothNormals(body);
-  var stem = new THREE.CylinderGeometry(0.012, 0.02, 0.15, 5);
+  var stem = new THREE.CylinderGeometry(0.005, 0.008, 0.075, 5);
   stem.rotateZ(0.22);
-  stem.translate(0.02, 0.19, 0);
-  return mergeGeos([
-    { geo: body, color: 0xffffff },
-    { geo: stem, color: 0x5a4028 }
-  ]);
-}
-function makeCoconutGeo() {
-  var g = new THREE.SphereGeometry(0.28, 9, 7);
-  g.scale(1, 1.12, 1);
+  stem.translate(0.008, 0.095, 0);
+  var g = mergeGeos([{ geo: body, color: 0xffffff }, { geo: stem, color: 0x5a4028 }]);
+  for (i = 0; i < col.length; i++) g.attributes.color.array[i] = col[i];
   return g;
 }
-function makeLogGeo() {
-  var g = new THREE.CylinderGeometry(0.24, 0.26, 2.2, 9);
+/* A few ripe berries hanging together, each one the size of a cherry. */
+function makeBerryGeo() {
+  var parts = [], spots = [[0, 0, 0], [0.034, -0.012, 0.010], [-0.026, -0.020, 0.022], [0.004, -0.030, -0.032], [0.012, -0.050, 0.012], [-0.018, 0.012, -0.024]];
+  spots.forEach(function (at, i) {
+    var ball = new THREE.SphereGeometry(0.021 - (i % 3) * 0.002, 7, 5);
+    parts.push({ geo: ball, matrix: new THREE.Matrix4().makeTranslation(at[0], at[1], at[2]), color: [0xd8283c, 0xb3162c, 0xe04a4c][i % 3] });
+  });
+  return mergeGeos(parts);
+}
+/* Fallen branch for the wood piles: crooked, with side twigs, along X. */
+function makeBranchwoodGeo() {
+  var shape = { top: 0.018, base: 0.046, flare: 0.12, bend: 0.13, ridge: 0.10 };
+  var parts = [{ geo: trunkPiece(shape, 0, 1, 7, 5), matrix: new THREE.Matrix4().makeScale(1, 1.25, 1) }];
+  [[0.42, 0.9, 0.42], [0.63, -0.8, 0.34], [0.78, 0.7, 0.22]].forEach(function (twig, i) {
+    var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(i % 2 ? 0.5 : -0.3, 0, -twig[1]));
+    parts.push({ geo: trunkPiece(shape, 0, 1, 5, 2), matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(trunkBend(shape, twig[0]), twig[0] * 1.25, 0), q, new THREE.Vector3(0.45, twig[2], 0.45)) });
+  });
+  /* Broken end, light wood. */
+  var end = new THREE.CircleGeometry(0.048, 7);
+  end.rotateX(Math.PI / 2);
+  parts.push({ geo: end, color: 0xffe2b4 });
+  var g = mergeGeos(parts);
+  g.translate(0, -0.6, 0);
   g.rotateZ(Math.PI / 2);
+  g.rotateX(Math.PI / 2);   // side twigs spread out flat
   return g;
 }
 var treeGeo = {
@@ -785,26 +715,28 @@ var treeGeo = {
   // kind (streamed, detailed, palm, apple, planted, giant, falling)
   // shares these geometries, so all of them slim down together while
   // heights, crown size and crown anchoring stay unchanged.
-  trunk: makeTrunkGeo(0.128, 0.24, 8, 4, 0.45, 0.06, 0.07),
-  palmTrunk: makeTrunkGeo(0.104, 0.168, 8, 6, 0.22, 0.12, 0.045),
-  branch: makeTrunkGeo(0.030, 0.085, 6, 2, 0.3, 0.16, 0.10),
+  trunk: trunkPiece(TRUNK_SHAPES.trunk, 0, 1, 8, 4),
+  palmTrunk: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 10, 12),
+  branch: trunkPiece(TRUNK_SHAPES.branch, 0, 1, 6, 2),
   canopy: nature.geo.canopy,
   canopyBig: nature.geo.canopyBig,
   pine: nature.geo.pine,
   // Far twins with the same bend, flare and outline, fewer triangles.
-  trunkFar: makeTrunkGeo(0.128, 0.24, 5, 1, 0.10, 0.06, 0.07),
-  palmTrunkFar: makeTrunkGeo(0.104, 0.168, 5, 2, 0.22, 0.12, 0.045),
-  branchFar: makeTrunkGeo(0.030, 0.085, 4, 1, 0.3, 0.16, 0.10),
+  trunkFar: trunkPiece(Object.assign({}, TRUNK_SHAPES.trunk, { flare: 0.10 }), 0, 1, 5, 1),
+  palmTrunkFar: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 6, 5),
+  branchFar: trunkPiece(TRUNK_SHAPES.branch, 0, 1, 4, 1),
   canopyMid: nature.geo.canopyMid,
   pineMid: nature.geo.pineMid,
   shrub: nature.geo.shrub,
   canopyFar: nature.geo.canopyFar,
   pineFar: nature.geo.pineFar,
-  frondFar: makeFrondGeo(2, 3),
-  frond: makeFrondGeo(),
+  frondFar: nature.geo.frondFar,
+  frond: nature.geo.frond,
+  palmHeart: nature.geo.palmHeart,
   apple: makeAppleGeo(),
-  coconut: makeCoconutGeo(),
-  log: makeLogGeo()
+  coconut: nature.geo.coconut,
+  berry: makeBerryGeo(),
+  log: makeBranchwoodGeo()
 };
 
 /* Log bridges at the fords. */
@@ -913,11 +845,8 @@ var PARTS = {};
   foamGeo.rotateX(-Math.PI / 2);
   var barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
   var barkFarMat = new THREE.MeshLambertMaterial({ map: treeTex.bark });
-  function palmMaterial() { return new THREE.MeshLambertMaterial({ map: treeTex.palmBark }); }
-  function frondMaterial() {
-    return IA.NatureModels.foliage(new THREE.MeshLambertMaterial({
-      map: treeTex.frond, alphaTest: 0.42, side: THREE.DoubleSide
-    }), true);
+  function palmMaterial(bump) {
+    return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
   }
   var crownMidMat = nature.leafMaterial();
   var crownFarMat = nature.farMaterial("canopyFar");
@@ -926,9 +855,10 @@ var PARTS = {};
      distance (see TREE_LOD). far: twin for whole distant chunks. */
   PARTS = {
     trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
-    palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial() }] },
+    palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial() }] },
     branch:   { geo: treeGeo.branch, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: barkFarMat }] },
-    frond:    { geo: treeGeo.frond, material: frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: frondMaterial() }] },
+    frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
+    palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
     canopy:   { geo: treeGeo.canopy, material: nature.leafMaterial(), cast: true, lods: [
       { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
     canopyBig:{ geo: treeGeo.canopyBig, material: nature.leafMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.canopy, material: nature.leafMaterial() }] },
@@ -938,9 +868,9 @@ var PARTS = {};
       { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
     apple:    { geo: treeGeo.apple, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0 }), cast: true },
     rock:     { geo: nature.geo.rock, material: rockMat, cast: true, receive: true, far: { geo: nature.geo.rockFar, material: rockMat } },
-    coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ color: 0xffffff }) },
-    berry:    { geo: new THREE.SphereGeometry(0.07, 8, 7), material: new THREE.MeshLambertMaterial({ color: 0xd93a4e }) },
-    log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, color: 0xb08a64 }), cast: true, receive: true },
+    coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
+    berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
+    log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, vertexColors: true, color: 0xc7a87f }), cast: true, receive: true },
     reed:     { geo: IA.GroundCover.reedGeometry(THREE), material: reedMat, receive: true, far: { geo: IA.GroundCover.reedGeometry(THREE, true), material: reedMat } },
     foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
   };
@@ -979,7 +909,7 @@ class InstanceBatcher {
       if (!bucket) bucket = this.buckets[key] = { part: part, cx: cx, cz: cz, entries: [] };
       this.lastKey = key; this.lastBucket = bucket;
     }
-    var entry = { x: x, y: y, z: z, q: quat, sx: sx, sy: sy, sz: sz, color: color, mesh: null, index: -1 };
+    var entry = { part: part, x: x, y: y, z: z, q: quat, sx: sx, sy: sy, sz: sz, color: color, mesh: null, index: -1 };
     bucket.entries.push(entry);
     if (ref) ref.entry = entry;
     return entry;
@@ -993,15 +923,24 @@ class InstanceBatcher {
     entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
     entry.mesh.instanceMatrix.needsUpdate = true;
   }
+  /** Take entries out before finalize(), e.g. of thinned-out trees. */
+  drop(entries) {
+    entries.forEach(function (entry) { entry.dropped = true; });
+  }
   finalize() {
     var self = this;
+    Object.keys(this.buckets).forEach(function (key) {
+      var bucket = self.buckets[key];
+      bucket.entries = bucket.entries.filter(function (entry) { return !entry.dropped; });
+      if (!bucket.entries.length) delete self.buckets[key];
+    });
     // View distances grew with the doubled tree size. Every part of a
     // tree (trunk, branches, crown/fronds, fruit) shares one distance,
     // so a tree can never lose its crown while its trunk stays visible.
     var viewDistances = {
-      shrub: 520, reed: 480, foam: 580, berry: 500, log: 620, rock: 840,
+      shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
       trunk: 980, palmTrunk: 980, branch: 980, canopy: 980, pine: 980,
-      canopyBig: 980, frond: 980, apple: 980, coconut: 980
+      canopyBig: 980, frond: 980, palmHeart: 980, apple: 980, coconut: 130
     };
     // One bounding sphere per chunk, shared by every part mesh in it:
     // frustum culling then makes a single coherent decision for the
@@ -1111,54 +1050,39 @@ var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
 var _dummy = new THREE.Object3D();
 var _tmpColor = new THREE.Color();
 function addInstance(part, x, y, z, quat, sx, sy, sz, color, ref) {
-  return instanceBatcher.add(part, x, y, z, quat, sx, sy, sz, color, ref);
+  var entry = instanceBatcher.add(part, x, y, z, quat, sx, sy, sz, color, ref);
+  if (part === "rock") addRockCollider(entry);
+  else if (part === "shrub") addBushCollider(entry);
+  return entry;
 }
 function writeEntry(entry, factor) { instanceBatcher.write(entry, factor); }
 function finalizeInstances() { instanceBatcher.finalize(); }
 function updateChunkVisibility(cx, cz) { instanceBatcher.updateVisibility(cx, cz); }
 
-/** Spatial hash for static colliders (trees, rocks, landmarks, buildings). */
-class CollisionGrid {
-  constructor(cellSize) {
-    this.cellSize = cellSize || 40;
-    this.colliders = [];
-    this.grid = {};
-  }
-  push(collider) {
-    var key = Math.floor(collider.x / this.cellSize) + "," +
-      Math.floor(collider.z / this.cellSize);
-    if (!this.grid[key]) this.grid[key] = [];
-    this.grid[key].push(collider);
-  }
-  add(x, z, r, built) {
-    var collider = { x: x, z: z, r: r, built: !!built };
-    this.colliders.push(collider);
-    this.push(collider);
-    return collider;
-  }
-  rebuild() {
-    this.grid = {};
-    this.colliders.forEach(this.push, this);
-  }
-  /** Drop building colliders on restart, keep world colliders. */
-  retainWorldColliders() {
-    this.colliders = this.colliders.filter(function (c) { return !c.built; });
-    this.rebuild();
-  }
+/* Everything solid on the ground; see collision.js. */
+var collisionGrid = new IA.CollisionGrid(40);
+function addCollider(x, z, r, built) { return collisionGrid.add(x, z, r, built); }
+/** Rocks are solid when they are too high to step over. */
+function addRockCollider(entry) {
+  var axes = [[1, 0, 0, entry.sx], [0, 1, 0, entry.sy * 0.9], [0, 0, 1, entry.sz]].map(function (a) {
+    return new THREE.Vector3(a[0], a[1], a[2]).applyQuaternion(entry.q).multiplyScalar(a[3] * 0.95).toArray();
+  });
+  var top = entry.y + 0.9 * Math.hypot(axes[0][1], axes[1][1], axes[2][1]) - groundH(entry.x, entry.z);
+  if (top < 0.42) return;
+  var f = IA.ellipsoidFootprint(entry.x, entry.z, axes);
+  collisionGrid.addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, { rock: true });
 }
-var collisionGrid = new CollisionGrid(40);
-var colliders = collisionGrid.colliders;
-var colliderGrid = collisionGrid.grid;
-function addCollider(x, z, r, built) {
-  var collider = collisionGrid.add(x, z, r, built);
-  colliders = collisionGrid.colliders;
-  colliderGrid = collisionGrid.grid;
-  return collider;
+/** Bushes give way: the player can wade in, only the middle is solid. */
+function addBushCollider(entry) {
+  collisionGrid.addShape({ x: entry.x, z: entry.z, r: entry.sx * 0.95, soft: true, core: entry.sx > 0.55 ? 0.40 : 0, entry: entry });
 }
-function rebuildColliders() {
-  collisionGrid.rebuild();
-  colliders = collisionGrid.colliders;
-  colliderGrid = collisionGrid.grid;
+/* Trees need room: collects what a spot in the forest has to keep clear of. */
+function rockWithin(x, z, r) {
+  var hit = false;
+  collisionGrid.near(x, z, function (c) {
+    if (c.rock && IA.CollisionGrid.distance(c, x, z) < r) hit = true;
+  });
+  return hit;
 }
 
 /**
@@ -1201,7 +1125,9 @@ class ForestStreamer {
     this.spacing = 1 / Math.sqrt(cfg.targetForestDensity);
     this.viewRadius = software ? 70 : (innerWidth < 700 ? 250 : 450);
     this.chunks = {};
-    this.felled = new Map();       // id -> felledAt (game hours)
+    // id -> { at: game hours, dir: direction the trunk lies in or null }
+    this.felled = new Map();
+    this.candidates = new Map();   // forest spots, see candidateAt()
     this.hits = new Map();         // id -> axe hits, survives chunk rebuilds
     this.exclusions = [];          // building clearings {x,z,r}
     this.visibleTrees = 0;
@@ -1349,68 +1275,108 @@ class ForestStreamer {
     }
     return false;
   }
+  /**
+   * The tree that wants to grow in one cell of the forest grid, or null.
+   * Only depends on the cell, so neighbouring chunks agree about it.
+   */
+  candidateAt(gx, gz) {
+    var key = (gx + 32768) * 65536 + gz + 32768;
+    var spot = this.candidates.get(key);
+    if (spot !== undefined) return spot;
+    spot = this.makeCandidate(gx, gz);
+    this.candidates.set(key, spot);
+    return spot;
+  }
+  maskAt(x, z) {
+    var mx = Math.round(x / 12), mz = Math.round(z / 12);
+    var key = -((mx + 32768) * 65536 + mz + 32768) - 1;
+    var mask = this.candidates.get(key);
+    if (mask === undefined) {
+      mask = this.terrain.forestMaskAt(mx * 12, mz * 12);
+      this.candidates.set(key, mask);
+    }
+    return mask;
+  }
+  makeCandidate(gx, gz) {
+    var steps = Math.floor(this.chunkSize / this.spacing);
+    var cx = Math.floor(gx / steps), cz = Math.floor(gz / steps);
+    var x = cx * this.chunkSize + (gx - cx * steps + 0.5 + (this.hash01(gx, gz, 1) - 0.5) * 0.92) * this.spacing;
+    var z = cz * this.chunkSize + (gz - cz * steps + 0.5 + (this.hash01(gx, gz, 2) - 0.5) * 0.92) * this.spacing;
+    var mask = this.maskAt(x, z);
+    if (this.hash01(gx, gz, 3) > mask) return null;
+    var y = this.terrain.groundHeightAt(x, z);
+    if (y < 2.2 || this.terrain.slopeAt(x, z) > 1.05) return null;
+    var isPine = y > H(52) || (z < D(-650) && this.hash01(gx, gz, 4) < 0.55);
+    /* Organic age distribution: per-tree roll mixed with grove
+       noise (age clusters) and a forest-edge bias (saplings near
+       clearings/edges where the forest mask is low). */
+    var grove = this.terrain.noise.value(
+      (x / this.config.scale) * 0.0038 + 13.7,
+      (z / this.config.scale) * 0.0038 + 7.1);
+    var ageRoll = this.hash01(gx, gz, 12) + grove * 0.22 - (mask < 0.45 ? 0.08 : 0);
+    var age = IA.TreeAgeRules.ageFor(ageRoll, this.hash01(gx, gz, 13));
+    var height = (isPine ? 14 : 11.5) * age.factor * (0.92 + this.hash01(gx, gz, 5) * 0.16);
+    var room = IA.TreeSpacingRules.radiusFor(height, isPine ? "pine" : "leafy");
+    return {
+      gx: gx, gz: gz, x: x, y: y, z: z, pine: isPine, age: age, height: height, room: room,
+      grows: treeRoomAt(x, z, room) && !rockWithin(x, z, 0.5 + height * 0.02) ? undefined : false
+    };
+  }
+  /**
+   * Does the candidate become a tree? Taller trees claim their ground first;
+   * a smaller one only grows where no growing taller tree is too close.
+   */
+  grows(spot) {
+    if (spot.grows !== undefined) return spot.grows;
+    var reach = Math.ceil((spot.room + 6.7) / this.spacing) + 1;
+    for (var dz = -reach; dz <= reach; dz++) {
+      for (var dx = -reach; dx <= reach; dx++) {
+        var other = dx || dz ? this.candidateAt(spot.gx + dx, spot.gz + dz) : null;
+        if (!other || other.height <= spot.height || other.grows === false) continue;
+        var min = spot.room + other.room, ox = other.x - spot.x, oz = other.z - spot.z;
+        if (ox * ox + oz * oz < min * min && this.grows(other)) return (spot.grows = false);
+      }
+    }
+    return (spot.grows = true);
+  }
   generateChunk(cx, cz) {
     var key = cx + "," + cz;
     if (this.chunks[key]) return this.chunks[key];
+    if (this.candidates.size > 150000) this.candidates.clear();
     var size = this.chunkSize;
-    var x0 = cx * size, z0 = cz * size;
     var steps = Math.floor(size / this.spacing);
-    var maskCache = {};
     var self = this;
-    function maskAt(x, z) {
-      var mx = Math.round(x / 12), mz = Math.round(z / 12);
-      var mk = mx + "," + mz;
-      if (maskCache[mk] == null) maskCache[mk] = self.terrain.forestMaskAt(mx * 12, mz * 12);
-      return maskCache[mk];
-    }
     var entries = [];
     var partLists = { trunk: [], branch: [], canopy: [], pine: [] };
     for (var iz = 0; iz < steps; iz++) {
       for (var ix = 0; ix < steps; ix++) {
         var gx = cx * steps + ix, gz = cz * steps + iz;
-        var jx = (this.hash01(gx, gz, 1) - 0.5) * this.spacing * 0.92;
-        var jz = (this.hash01(gx, gz, 2) - 0.5) * this.spacing * 0.92;
-        var x = x0 + (ix + 0.5) * this.spacing + jx;
-        var z = z0 + (iz + 0.5) * this.spacing + jz;
-        if (this.hash01(gx, gz, 3) > maskAt(x, z)) continue;
-        var id = gx + ":" + gz;
-        if (this.felled.has(id) || this.excluded(x, z)) continue;
-        var y = this.terrain.groundHeightAt(x, z);
-        if (y < 2.2 || this.terrain.slopeAt(x, z) > 1.05) continue;
-        var isPine = y > H(52) || (z < D(-650) && this.hash01(gx, gz, 4) < 0.55);
-        /* Organic age distribution: per-tree roll mixed with grove
-           noise (age clusters) and a forest-edge bias (saplings near
-           clearings/edges where the forest mask is low). */
-        var grove = this.terrain.noise.value(
-          (x / this.config.scale) * 0.0038 + 13.7,
-          (z / this.config.scale) * 0.0038 + 7.1);
-        var mask = maskAt(x, z);
-        var ageRoll = this.hash01(gx, gz, 12) + grove * 0.22 -
-          (mask < 0.45 ? 0.08 : 0);
-        var ageInfo = IA.TreeAgeRules.ageFor(ageRoll, this.hash01(gx, gz, 13));
-        var ageFactor = ageInfo.factor;
-        var baseHeight = isPine ? 14 : 11.5;
-        var height = baseHeight * ageFactor *
-          (0.92 + this.hash01(gx, gz, 5) * 0.16);
-        var matureHits = isPine ? 8 : 6;
-        var hp = IA.TreeAgeRules.hitsFor(ageFactor, matureHits);
+        var spot = this.candidateAt(gx, gz);
+        if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z)) continue;
+        var id = gx + ":" + gz, isPine = spot.pine, height = spot.height;
+        var ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
+        var hp = IA.TreeAgeRules.hitsFor(ageFactor, isPine ? 8 : 6);
+        var trunkShare = isPine ? this.pineVariants : this.leafyVariants;
+        var variant = Math.floor(this.hash01(gx, gz, 7) * 3);
         var entry = {
-          id: id, gx: gx, gz: gz, x: x, z: z, y: y - 0.12, height: height,
-          ageFactor: ageFactor, ageClass: ageInfo.ageClass,
+          id: id, gx: gx, gz: gz, x: spot.x, z: spot.z, y: spot.y - 0.12, height: height,
+          ageFactor: ageFactor, ageClass: ageClass,
           pine: isPine,
-          r: Math.max(0.12, Math.min(0.85, 0.10 + height * 0.022)),
+          r: Math.max(0.10, trunkShare[variant % 3].trunkWidth * height * IA.TreeAgeRules.trunkWidthFactor(ageFactor) * 0.25),
           hp: Math.max(1, hp - (this.hits.get(id) || 0)), maxHp: hp,
           wood: IA.TreeAgeRules.woodFor(ageFactor, isPine ? 12 : 10),
-          label: ageInfo.ageClass === "sapling"
+          label: ageClass === "sapling"
             ? (isPine ? "Junge Kiefer" : "Junger Baum")
-            : ageInfo.ageClass === "huge"
+            : ageClass === "huge"
               ? (isPine ? "Alte Kiefer" : "Alter Baum")
               : (isPine ? "Kiefer" : "Baum"),
-          streamed: true, felled: false,
+          streamed: true,
+          // Felled trees stay in the list: their stump and trunk lie here.
+          felled: this.felled.has(id),
           yaw: this.hash01(gx, gz, 6) * Math.PI * 2,
-          variant: Math.floor(this.hash01(gx, gz, 7) * 3),
+          variant: variant,
           tint: 0.82 + this.hash01(gx, gz, 11) * 0.36,
-          dry: this.terrain.moistureAt(x, z) < -0.3,
+          dry: this.terrain.moistureAt(spot.x, spot.z) < -0.3,
           parts: []
         };
         entries.push(entry);
@@ -1455,6 +1421,9 @@ class ForestStreamer {
     this.buildMeshes(chunk);
     this.chunks[key] = chunk;
     this.generatedChunks++;
+    entries.forEach(function (entry) {
+      if (entry.felled) layFelledTree(entry, self.felled.get(entry.id).dir, false);
+    });
     return chunk;
   }
   /** Distances of the nearest and farthest tree a chunk can hold. */
@@ -1540,6 +1509,7 @@ class ForestStreamer {
     var chunk = this.chunks[key];
     if (!chunk) return;
     this.removeMeshes(chunk);
+    chunk.entries.forEach(function (entry) { if (entry.felled) removeFelledTree(entry); });
     delete this.chunks[key];
   }
   /** Generate nearby chunks (bounded per call) and dispose far ones. */
@@ -1636,6 +1606,21 @@ class ForestStreamer {
     }
     return { x: nx, z: nz };
   }
+  /** Part instances of one tree: [{part, matrix, color}]. */
+  partsOf(entry) {
+    var chunk = this.chunks[Math.floor(entry.x / this.chunkSize) + "," + Math.floor(entry.z / this.chunkSize)];
+    var result = [];
+    Object.keys(chunk ? chunk.parts : {}).forEach(function (part) {
+      var data = chunk.parts[part];
+      data.entries.forEach(function (owner, i) {
+        if (owner === entry) result.push({
+          part: part, matrix: new THREE.Matrix4().fromArray(data.matrix, i * 16),
+          color: new THREE.Color().fromArray(data.color, i * 3)
+        });
+      });
+    });
+    return result;
+  }
   chop(entry, felledAt) {
     entry.hp--;
     if (entry.hp > 0) {
@@ -1644,7 +1629,7 @@ class ForestStreamer {
     }
     this.hits.delete(entry.id);
     entry.felled = true;
-    this.felled.set(entry.id, felledAt);
+    this.felled.set(entry.id, { at: felledAt, dir: null });
     // Hide every part instance of this tree (trunk, branches, crown).
     var self = this;
     (entry.parts || []).forEach(function (part) {
@@ -1659,26 +1644,27 @@ class ForestStreamer {
   }
   /** Regrow due trees and return their ids. */
   regrow(nowHours) {
-    var regrown = [];
-    var self = this;
-    this.felled.forEach(function (felledAt, id) {
-      if (nowHours - felledAt >= 72) {
-        self.felled.delete(id);
-        regrown.push(id);
-      }
-    });
-    if (regrown.length) this.rebuildLoaded();
+    var regrown = [], stale = {};
+    var steps = Math.floor(this.chunkSize / this.spacing);
+    this.felled.forEach(function (info, id) {
+      if (nowHours - info.at < 72) return;
+      this.felled.delete(id);
+      regrown.push(id);
+      var g = id.split(":");
+      stale[Math.floor(g[0] / steps) + "," + Math.floor(g[1] / steps)] = true;
+    }, this);
+    this.rebuild(Object.keys(stale));
     return regrown;
   }
-  rebuildLoaded() {
-    var keys = Object.keys(this.chunks);
-    var self = this;
+  rebuild(keys) {
     keys.forEach(function (key) {
-      var chunk = self.chunks[key];
-      self.disposeChunk(key);
-      self.generateChunk(chunk.cx, chunk.cz);
-    });
+      var chunk = this.chunks[key];
+      if (!chunk) return;
+      this.disposeChunk(key);
+      this.generateChunk(chunk.cx, chunk.cz);
+    }, this);
   }
+  rebuildLoaded() { this.rebuild(Object.keys(this.chunks)); }
   addExclusion(x, z, r) {
     this.exclusions.push({ x: x, z: z, r: r });
     var affected = [];
@@ -1689,15 +1675,13 @@ class ForestStreamer {
       var centerZ = (chunk.cz + 0.5) * self.chunkSize;
       if (Math.hypot(centerX - x, centerZ - z) < r + self.chunkSize) affected.push(key);
     });
-    affected.forEach(function (key) {
-      var chunk = self.chunks[key];
-      self.disposeChunk(key);
-      self.generateChunk(chunk.cx, chunk.cz);
-    });
+    this.rebuild(affected);
   }
   serializeFelled() {
     var result = [];
-    this.felled.forEach(function (felledAt, id) { result.push([id, felledAt]); });
+    this.felled.forEach(function (info, id) {
+      result.push([id, info.at, info.dir == null ? null : Math.round(info.dir * 100) / 100]);
+    });
     return result;
   }
   restoreFelled(list) {
@@ -1706,7 +1690,7 @@ class ForestStreamer {
     if (Array.isArray(list)) {
       list.slice(0, 20000).forEach(function (item) {
         if (Array.isArray(item) && typeof item[0] === "string" && isFinite(item[1])) {
-          this.felled.set(item[0], item[1]);
+          this.felled.set(item[0], { at: item[1], dir: typeof item[2] === "number" && isFinite(item[2]) ? item[2] : null });
         }
       }, this);
     }
@@ -1725,7 +1709,7 @@ forestStreamer.setShadows(atmosphere.quality === "high");
 /* ================= Vegetation ================= */
 /* Instance colours are bright tints over the textures. */
 var TRUNK_COLS = [0xc7a87f, 0xb08a64, 0xbd9a72, 0xa37f5c];
-var PALM_TRUNK_COLS = [0xcbb894, 0xbfae8c, 0xd4c2a0];
+var PALM_TRUNK_COLS = [0xe6d8c0, 0xd8cab2, 0xf0e4d0];
 var FROND_COLS = [0xe2f2c8, 0xd0eab2, 0xc6e4a6];
 var LEAF_COLS = [0xe8f4d2, 0xd6ecba, 0xc2e2a4, 0xf2f6d8, 0xbfe0ae];
 var PINE_COLS = [0xd8ecd2, 0xc4e2c0, 0xe4f0d4];
@@ -1784,6 +1768,38 @@ class TreeRegistry {
 var treeRegistryObject = new TreeRegistry();
 var treeRegistry = treeRegistryObject.trees;
 var treeGrid = treeRegistryObject.grid;
+/* Trees that stood too close to a larger one are taken out again after
+   planting. They keep their id, because save games refer to trees by it. */
+var plantedRoom = {};
+function treeRoomAt(x, z, room) {
+  var cx = Math.floor(x / 24), cz = Math.floor(z / 24);
+  for (var gx = cx - 1; gx <= cx + 1; gx++) {
+    for (var gz = cz - 1; gz <= cz + 1; gz++) {
+      var cell = plantedRoom[gx + "," + gz];
+      for (var i = 0; cell && i < cell.length; i++) {
+        if (Math.hypot(x - cell[i].x, z - cell[i].z) < room + cell[i].room) return false;
+      }
+    }
+  }
+  return true;
+}
+function thinTrees() {
+  function rank(tree) { return (tree.giant ? 1000 : tree.type === "apple" ? 500 : 0) + tree.height; }
+  treeRegistry.slice().sort(function (a, b) { return rank(b) - rank(a) || a.id - b.id; }).forEach(function (tree) {
+    var room = IA.TreeSpacingRules.radiusFor(tree.height, tree.type);
+    if (!treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, tree.collider.r + 0.2)) {
+      tree.removed = true;
+      instanceBatcher.drop(tree.entries);
+      collisionGrid.remove(tree.collider);
+      return;
+    }
+    var key = Math.floor(tree.x / 24) + "," + Math.floor(tree.z / 24);
+    (plantedRoom[key] = plantedRoom[key] || []).push({ x: tree.x, z: tree.z, room: room });
+  });
+  Object.keys(treeGrid).forEach(function (key) {
+    treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; });
+  });
+}
 function registerTree(type, x, z, s, entries, collider, height) {
   return treeRegistryObject.register(type, x, z, s, entries, collider, height);
 }
@@ -1822,45 +1838,44 @@ function addPalm(x, z, s) {
   var y = groundBaseY(x, z, 0.8 * s) - 0.10;
   var entries = [];
   var hgt = (6.0 + rng() * 2.8) * s;
-  var lean = (rng() - 0.5) * 0.30, dir = rng() * Math.PI * 2;
-  var tq = qEuler(Math.sin(dir) * lean, rng() * 3, -Math.cos(dir) * lean);
-  var tsx = 1.22 * s;
-  entries.push(addInstance("palmTrunk", x, y, z, tq, tsx, hgt, tsx, pick(PALM_TRUNK_COLS)));
-  /* Canopy anchor exactly at the bent trunk end (bend 0.12). */
-  var top = axisPoint(x, y, z, tq, tsx, hgt, tsx, 0.12, 1, 0);
-  entries.push(addInstance("coconut", top.x, top.y - 0.22 * s, top.z, qEuler(0, 0, 0),
-    1.55 * s / config.treeScale, 2.5 * s / config.treeScale, 1.55 * s / config.treeScale, 0x6f9a44));
-  var nuts = 3 + Math.floor(rng() * 3);
-  for (var n = 0; n < nuts; n++) {
-    var na = rng() * Math.PI * 2;
+  var lean = (rng() - 0.5) * 0.16, dir = rng() * Math.PI * 2;
+  var tq = qEuler(Math.sin(dir) * lean, rng() * 6.283, -Math.cos(dir) * lean);
+  var tsx = 1.22 * s, wide = tsx * (0.75 + 0.25 * hgt / (7.4 * s));
+  entries.push(addInstance("palmTrunk", x, y, z, tq, wide, hgt, wide, pick(PALM_TRUNK_COLS)));
+  /* Crown anchor exactly at the bent trunk end. */
+  var top = axisPoint(x, y, z, tq, wide, hgt, wide, TRUNK_SHAPES.palmTrunk.bend, 1, 0);
+  /* The number of rng() draws is part of the world: drawing more or fewer
+     would move everything that is placed later. */
+  var nuts = 3 + Math.floor(rng() * 3), draws = [], n;
+  for (n = 0; n < nuts * 4 + 57; n++) draws.push(rng());
+  function draw(i) { return draws[i % draws.length]; }
+  var heart = 0.105 * tsx;
+  entries.push(addInstance("palmHeart", top.x, top.y + heart, top.z, qEuler(0, draw(1) * 6, 0),
+    heart, heart * 2.6, heart, 0xffffff));
+  /* Coconuts in a bunch below the heart, green and ripe ones. */
+  for (n = 0; n < nuts + 4; n++) {
+    var na = n * 2.1 + draw(2 + n) * 0.8, size = (1.15 + draw(9 + n) * 0.35) * s / config.treeScale;
     entries.push(addInstance("coconut",
-      top.x + Math.cos(na) * 0.34 * s, top.y - (0.52 + rng() * 0.2) * s,
-      top.z + Math.sin(na) * 0.34 * s,
-      qEuler(0, rng() * 3, 0), 0.95 * s / config.treeScale, 0.95 * s / config.treeScale, 0.95 * s / config.treeScale,
-      rng() > 0.45 ? 0x7a5a34 : 0x5f8f3e));
+      top.x + Math.cos(na) * (heart * 1.05 + 0.10 * size), top.y - (0.02 + (n % 3) * 0.085 + draw(5 + n) * 0.05) * s,
+      top.z + Math.sin(na) * (heart * 1.05 + 0.10 * size),
+      qEuler(Math.sin(na) * 0.5, na, -Math.cos(na) * 0.5), size, size, size,
+      draw(n) > 0.55 ? 0x9a7348 : 0x86a044));
   }
-  var whorls = [
-    { n: 3, pitch: -0.38, len: 3.3 },
-    { n: 5, pitch: 0.02, len: 3.9 },
-    { n: 4, pitch: 0.42, len: 3.6 }
-  ];
-  whorls.forEach(function (w, wi) {
-    for (var f = 0; f < w.n; f++) {
-      var a = (f / w.n) * Math.PI * 2 + wi * 0.55 + rng() * 0.35;
-      var len = (w.len + rng() * 0.7) * s;
-      entries.push(addInstance("frond", top.x, top.y + 0.05 * s, top.z,
-        qYawPitch(a, w.pitch + (rng() - 0.5) * 0.16),
-        len * 0.46, len, len, pick(FROND_COLS)));
-    }
-  });
-  for (var d = 0; d < 3; d++) {
-    var da = (d / 3) * Math.PI * 2 + rng() * 0.6;
-    var dlen = (1.5 + rng() * 0.6) * s;
-    entries.push(addInstance("frond", top.x, top.y - 0.30 * s, top.z,
-      qYawPitch(da, 1.05 + rng() * 0.3),
-      dlen * 0.4, dlen, dlen, 0xd8b078));
+  /* Fronds from young and upright at the top to old and hanging. */
+  for (n = 0; n < 19; n++) {
+    var age = n / 18, len = (n < 4 ? 2.7 + age * 5 : 4.35 - age * 0.55 + draw(n * 3) * 0.6) * s;
+    entries.push(addInstance("frond", top.x, top.y + heart * (1.9 - age * 1.7), top.z,
+      qYawPitch(n * 2.39996 + draw(n * 3 + 1) * 0.55, -0.22 + Math.pow(age, 0.85) * 1.34 + (draw(n * 3 + 2) - 0.5) * 0.22),
+      len * 0.46, len, len, FROND_COLS[Math.floor(draw(n * 3 + 4) * FROND_COLS.length)]));
   }
-  var col = addCollider(x, z, s > 1.6 ? 0.4 * s : 0.44);
+  /* Dry fronds hang down along the trunk. */
+  for (n = 0; n < 3; n++) {
+    var dlen = (2.1 + draw(n + 40) * 0.9) * s;
+    entries.push(addInstance("frond", top.x, top.y - heart * 0.4, top.z,
+      qYawPitch(n * 2.1 + draw(n + 44) * 1.2, 1.55 + draw(n + 47) * 0.25),
+      dlen * 0.34, dlen, dlen, 0xe0b48c));
+  }
+  var col = addCollider(x, z, 0.17 * tsx);
   return registerTree("palm", x, z, s, entries, col, hgt + 2.2 * s);
 }
 function addLeafy(x, z, s, dry) {
@@ -1892,7 +1907,7 @@ function addLeafy(x, z, s, dry) {
     addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s * widthF, entries);
     crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : pick(LEAF_COLS), entries);
   }
-  var col = addCollider(x, z, Math.max(0.15, Math.min(1.2, 0.34 * s * widthF)));
+  var col = addCollider(x, z, Math.max(0.12, 0.25 * tsx));
   return registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
     th + mainRad * squash * 1.6);
 }
@@ -1945,7 +1960,7 @@ function addAppleTree(x, z, s) {
       qEuler((rng() - 0.5) * 0.5, rng() * 3, (rng() - 0.5) * 0.5),
       as, as, as, pick(APPLE_COLS)));
   }
-  var col = addCollider(x, z, 0.34 * s);
+  var col = addCollider(x, z, 0.25 * tsx);
   var tree = registerTree("apple", x, z, s, entries.concat(appleEntries), col,
     th + mainRad * 1.2);
   appleTrees.push({ x: x, z: z, entries: appleEntries, tree: tree });
@@ -1965,7 +1980,7 @@ function addPine(x, z, s) {
   var base = axisPoint(x, y, z, tq, 1.05 * s * widthF, th, 1.05 * s * widthF, 0.06 * 0.36, 0.6, 0);
   var ph = (4.7 + rng() * 1.7) * s, pr = (1.5 + rng() * 0.45) * s * crownF;
   entries.push(addInstance("pine", base.x, base.y, base.z, tq, pr, ph, pr, pick(PINE_COLS)));
-  var col = addCollider(x, z, Math.max(0.15, Math.min(1.1, 0.32 * s * widthF)));
+  var col = addCollider(x, z, Math.max(0.12, 0.25 * 1.05 * s * widthF));
   return registerTree("pine", x, z, s, entries, col, th * 0.6 + ph);
 }
 /* Giant trees: about five times the new normal tree, massive trunk and canopy. */
@@ -2026,7 +2041,6 @@ function addRock(x, z, s) {
     qEuler(rng() * 3, rng() * 3, rng() * 3),
     s * (0.8 + rng() * 0.7), s * (0.55 + rng() * 0.6), s * (0.8 + rng() * 0.7),
     Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r ? pick(BASALT_COLS) : pick(ROCK_COLS));
-  if (s > 1.35) addCollider(x, z, s * 0.85);
 }
 
 (function plantIsland() {
@@ -2474,7 +2488,7 @@ function addBoulder(x, z, s) {
     id: id, x: x, z: z, s: s, group: g, main: main, cracks: cracks,
     rubble: rubble, maxHits: maxHits, hitsLeft: maxHits, shake: 0,
     nearVisible: true,
-    collider: addCollider(x, z, s * 0.92)
+    collider: collisionGrid.addShape({ x: x, z: z, r: s * 0.92, rock: true })
   };
   boulders.push(b);
   updateBoulderVisual(b);
@@ -3241,7 +3255,7 @@ function sampleGround(x, z, out) {
   out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
   /* Marram grass in small clumps on the upper beach. */
   out.dune = 0;
-  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0) { out.meadow = 0; return; }
+  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z)) { out.meadow = 0; return; }
   if (at(groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
     var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
     /* Clumps between the stones, thicker away from the middle of a trail. */
@@ -3256,7 +3270,7 @@ function buildingClearings() {
   var list = huts.map(function (h) {
     return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return hutInside(h, x, z, 0.35); } };
   });
-  [[campfires, 1.6], [mats, 1.3], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 0.8]].forEach(function (kind) {
+  [[campfires, 1.6], [mats, 1.3], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35]].forEach(function (kind) {
     kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
   });
   return list;
@@ -3602,8 +3616,16 @@ function makeWreck(x, z, rotY, seed) {
   g.position.set(x, baseY, z);
   g.rotation.y = rotY;
   scene.add(g);
-  addCollider(x, z, 4.6);
-  wrecks.push({ x: x, z: z });
+  function toWorld(lx, lz) { return { x: x + lx * cos + lz * sin, z: z - lx * sin + lz * cos }; }
+  g.userData.colliders.forEach(function (c) {
+    var a = toWorld(c.ax, c.az), b = toWorld(c.bx, c.bz);
+    collisionGrid.addCapsule(a.x, a.z, b.x, b.z, c.r, { soft: c.soft, core: 0 });
+  });
+  wrecks.push({ x: x, z: z, floorAt: function (px, pz) {
+    var dx = px - x, dz = pz - z;
+    if (dx * dx + dz * dz > 36) return -Infinity;
+    return baseY + g.userData.floorAt(dx * cos - dz * sin, dx * sin + dz * cos);
+  } });
   return g;
 }
 /* Bow up the beach, torn side toward the starting point. */
@@ -3869,21 +3891,22 @@ function refreshToolVisibility() {
 /* ================= Resource nodes =================
    Spread over the whole island so food, wood and stone can be found inland too. */
 var ITEMS = IA.Catalogs.items;
-var nodes = [];
+var nodes = [], nodeCells = {};
 function addNode(type, x, z) {
   var y = groundH(x, z);
-  var refs = [];
+  var refs = [], bushes = [];
   var k, ref;
+  /* Sizes are close to life; grass keeps off the piles (see nodeCovers). */
   if (type === "coconut") {
     for (k = 0; k < 3; k++) {
       ref = { kind: "all" }; refs.push(ref);
       var cx2 = x + (rng() - 0.5) * 0.9, cz2 = z + (rng() - 0.5) * 0.9;
-      addInstance("coconut", cx2, groundH(cx2, cz2) + 0.27, cz2,
-        qEuler(0, rng() * 3, 0), 1, 1, 1, k ? 0x7a5a34 : 0x5f8f3e, ref);
+      addInstance("coconut", cx2, groundH(cx2, cz2) + 0.10, cz2,
+        qEuler(1.35, rng() * 6.283, 0.3 * k), 1.05, 1.05, 1.05, k ? 0x8a6a42 : 0x86a044, ref);
     }
   } else if (type === "berry") {
     for (k = 0; k < 2; k++) {
-      ref = { kind: "bush" }; refs.push(ref);
+      ref = { kind: "bush" }; refs.push(ref); bushes.push(ref);
       var rad = 0.78 + rng() * 0.3;
       var bx2 = x + (rng() - 0.5) * 0.8, bz2 = z + (rng() - 0.5) * 0.8;
       addInstance("shrub", bx2, groundH(bx2, bz2) + rad * 0.62, bz2,
@@ -3892,28 +3915,44 @@ function addNode(type, x, z) {
     for (k = 0; k < 10; k++) {
       ref = { kind: "berries" }; refs.push(ref);
       var a = rng() * Math.PI * 2, rr = 0.55 + rng() * 0.5;
-      addInstance("berry", x + Math.cos(a) * rr, y + 0.45 + rng() * 0.8, z + Math.sin(a) * rr,
-        qEuler(0, 0, 0), 1, 1, 1, null, ref);
+      /* On the outside of the foliage, in the upper half. */
+      var bush = bushes[k % 2].entry, high = rng() * 0.75, flat = Math.sqrt(1 - high * high) * bush.sx * (0.86 + (rr - 0.55) * 0.24);
+      addInstance("berry", bush.x + Math.cos(a) * flat, bush.y + high * bush.sy * 0.95, bush.z + Math.sin(a) * flat,
+        qEuler(0, a, 0), 1.25, 1.25, 1.25, null, ref);
     }
   } else if (type === "wood") {
     var baseRot = rng() * Math.PI * 2;
-    [[0, 0.24, 0, 0.2], [0.15, 0.24, 0.52, -0.15], [0.05, 0.68, 0.26, 0.1]].forEach(function (cfg) {
+    [[0, 0.06, -0.17, 0.10, 1.25], [0.10, 0.06, 0.03, -0.12, 1.2], [-0.05, 0.06, 0.21, 0.16, 1.1], [0.03, 0.15, -0.07, -0.20, 1.2], [0, 0.15, 0.12, 0.24, 1.05], [0.04, 0.23, 0.02, 0.02, 1]].forEach(function (cfg) {
       ref = { kind: "all" }; refs.push(ref);
       var ca = Math.cos(baseRot), sa = Math.sin(baseRot);
       var lx2 = x + cfg[0] * ca - cfg[2] * sa, lz2 = z + cfg[0] * sa + cfg[2] * ca;
       addInstance("log", lx2, groundH(lx2, lz2) + cfg[1], lz2,
-        qEuler(0, -baseRot - cfg[3], 0), 1, 1, 1, null, ref);
+        qEuler(cfg[3] * 1.2 + (cfg[4] === 1.2 ? Math.PI : 0), -baseRot - cfg[3], 0), cfg[4], cfg[4], cfg[4], null, ref);
     });
   } else {
     for (k = 0; k < 4; k++) {
       ref = { kind: "all" }; refs.push(ref);
-      var s = 0.36 + rng() * 0.32;
-      var rx2 = x + (rng() - 0.5) * 1.15, rz2 = z + (rng() - 0.5) * 1.15;
+      var s = 0.11 + rng() * 0.11;
+      var rx2 = x + (rng() - 0.5) * 0.75, rz2 = z + (rng() - 0.5) * 0.75;
       addInstance("rock", rx2, groundBaseY(rx2, rz2, s * 0.6) + s * 0.45, rz2,
         qEuler(rng() * 3, rng() * 3, rng() * 3), s, s * 0.8, s, pick(ROCK_COLS), ref);
     }
   }
-  nodes.push({ type: type, x: x, z: z, refs: refs, available: true, timer: 0, pop: 0 });
+  var cell = Math.floor(x / 4) + "," + Math.floor(z / 4);
+  (nodeCells[cell] = nodeCells[cell] || []).push(x, z);
+  nodes.push({ type: type, x: x, z: z, refs: refs, available: true, timer: 0 });
+}
+/** Is this spot covered by a pile of things to gather? */
+function nodeCovers(x, z) {
+  for (var gx = Math.floor((x - 0.8) / 4); gx <= Math.floor((x + 0.8) / 4); gx++) {
+    for (var gz = Math.floor((z - 0.8) / 4); gz <= Math.floor((z + 0.8) / 4); gz++) {
+      var cell = nodeCells[gx + "," + gz];
+      for (var i = 0; cell && i < cell.length; i += 2) {
+        if (Math.hypot(cell[i] - x, cell[i + 1] - z) < 0.75) return true;
+      }
+    }
+  }
+  return false;
 }
 function setNodeScale(node, factor, fruitOnly) {
   node.refs.forEach(function (ref) {
@@ -3969,7 +4008,7 @@ appleTrees.forEach(function (t) {
   nodes.push({
     type: "apple", x: t.x, z: t.z, tree: t.tree,
     refs: t.entries.map(function (e) { return { kind: "apples", entry: e }; }),
-    available: true, timer: 0, pop: 0
+    available: true, timer: 0
   });
 });
 
@@ -4066,6 +4105,7 @@ withStoneRng(function () {
   }
 });
 
+thinTrees();
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
 forestStreamer.update(SPAWN.x, SPAWN.z, true);
@@ -4418,6 +4458,17 @@ function hutGroundAt(px, pz, py) {
     if (cand > best) best = cand;
   }
   return best;
+}
+/* What the player's feet stand on: ground, pits and their heaps, hut floors
+   and the sand inside a stranded boat. */
+function standingHeight(x, z, y) {
+  var h = groundH(x, z);
+  for (var i = 0; i < holes.length; i++) {
+    var hole = holes[i], dx = x - hole.x, dz = z - hole.z;
+    if (hole.pit && dx * dx + dz * dz < 6) h += hole.pit.userData.heightAt(dx, dz);
+  }
+  wrecks.forEach(function (w) { h = Math.max(h, w.floorAt(x, z)); });
+  return Math.max(h, hutGroundAt(x, z, y));
 }
 /* Wall collision as segments with a door gap. */
 function hutWalls(h) {
@@ -5798,7 +5849,7 @@ function collect(node) {
   var item = ITEMS[node.type];
   node.available = false;
   node.timer = item.respawn;
-  node.pop = 1;
+  setNodeScale(node, 0.0001, node.type === "berry" || node.type === "apple");
   S.inv[node.type] += item.give;
   if (node.type === "coconut" || node.type === "apple" || node.type === "berry") S.totals.food += item.give;
   if (node.type === "wood") S.totals.wood += item.give;
@@ -5892,19 +5943,13 @@ function spotValid(spot, key) {
   if (activeBuild &&
       Math.hypot(spot.x - activeBuild.x, spot.z - activeBuild.z) <
         radius + (BUILD_RADIUS[activeBuild.key] || 2)) return false;
-  var cellX = Math.floor(spot.x / 40), cellZ = Math.floor(spot.z / 40);
-  for (var gx = cellX - 1; gx <= cellX + 1; gx++) {
-    for (var gz = cellZ - 1; gz <= cellZ + 1; gz++) {
-      var cell = colliderGrid[gx + "," + gz];
-      if (!cell) continue;
-      for (var ci = 0; ci < cell.length; ci++) {
-        var c = cell[ci];
-        if (c.dead || c.built) continue;
-        if (Math.hypot(spot.x - c.x, spot.z - c.z) < radius + c.r * 0.7) return false;
-      }
-    }
-  }
-  return true;
+  /* Lying trees do not count: building clears them away. */
+  var blocked = wrecks.some(function (w) { return Math.hypot(spot.x - w.x, spot.z - w.z) < radius + 4.8; });
+  collisionGrid.near(spot.x, spot.z, function (c) {
+    if (!c.built && !c.soft && !c.fallen &&
+        IA.CollisionGrid.distance(c, spot.x, spot.z) < radius - c.r * 0.3) blocked = true;
+  });
+  return !blocked;
 }
 function tryBuild(key) {
   if (S.mode !== "playing" || S.sleeping) return;
@@ -5940,6 +5985,7 @@ function tryBuild(key) {
     return;
   }
   payCost(b.cost);
+  clearFelledTrees(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.4);
   forestStreamer.addExclusion(spot.x, spot.z,
     key === "fire" ? 3.2 : key === "mat" ? 3.0 : key === "bed" ? 3.6 :
     key === "cabinet" ? 3.4 : key === "well" ? 3.8 : 8.6);
@@ -6121,9 +6167,12 @@ function updateBursts(dt) {
   }
 }
 
-/* ================= Felling trees (axe) ================= */
-var fallingTrees = [];
-var stumps = [];
+/* ================= Felling trees (axe) =================
+   A felled tree is split at stump height: the stump stays, and everything
+   above it - the very parts that stood there - tips over, slides off the
+   stump and stays on the ground until the tree has regrown. */
+var felledTrees = new Map();   // felledKey(tree) -> visible stump and trunk
+function felledKey(tree) { return (tree.streamed ? "s" : "r") + tree.id; }
 function setTreeVisible(tree, visible) {
   tree.entries.forEach(function (e) {
     e.ox = 0; e.oz = 0;
@@ -6131,171 +6180,240 @@ function setTreeVisible(tree, visible) {
   });
   if (tree.collider) tree.collider.dead = !visible;
 }
-/**
- * Bark material in exactly the felled tree's own trunk colour.
- * Standing trunks are instanced with a per-tree colour tint over the
- * bark texture (TRUNK_COLS / PALM_TRUNK_COLS, streamed trees also
- * multiplied by their tint); a plain untinted material looks pale
- * grey-brown next to them. So the stump (and the falling trunk)
- * reuse the same texture, the same tint and the same Lambert
- * lighting as the trunk they came from. Only the flat cut top of
- * the stump stays light with growth rings.
- */
-var _barkMats = {};
-function trunkBarkMaterial(tree) {
-  var palm = tree && tree.type === "palm";
-  var tint = null;
-  if (tree && tree.entries && tree.entries[0] &&
-      tree.entries[0].color != null) {
-    /* Detailed tree: first entry is its trunk instance. */
-    tint = tree.entries[0].color;
-  } else if (tree && tree.streamed && forestStreamer) {
-    /* Streamed tree: same deterministic tint buildEntryParts used. */
-    var cols = forestStreamer.trunkCols;
-    var idx = Math.floor(forestStreamer.hash01(tree.gx, tree.gz, 8) * cols.length);
-    tint = new THREE.Color(cols[Math.min(idx, cols.length - 1)])
-      .multiplyScalar(tree.tint || 1).getHex();
+function treePartsOf(tree) {
+  if (tree.streamed) return forestStreamer.partsOf(tree);
+  return tree.entries.map(function (e) {
+    return {
+      part: e.part, matrix: new THREE.Matrix4().compose(new THREE.Vector3(e.x, e.y, e.z), e.q, new THREE.Vector3(e.sx, e.sy, e.sz)),
+      color: new THREE.Color(e.color == null ? 0xffffff : e.color)
+    };
+  });
+}
+/* Same looks as the standing parts, but without wind, distance blending
+   and fading, which all expect upright instanced trees. */
+var _felledMats = {};
+function felledMaterial(part) {
+  if (_felledMats[part]) return _felledMats[part];
+  var made;
+  if (part === "trunk" || part === "branch") made = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
+  else if (part === "palmTrunk") made = new THREE.MeshLambertMaterial({ map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 });
+  else if (part === "frond") made = nature.frondMaterial();
+  else if (part === "cut") made = new THREE.MeshLambertMaterial({ map: cutWoodTexture() });
+  else if (FADE_PARTS[part]) made = nature.leafMaterial();
+  else made = PARTS[part].material;
+  return (_felledMats[part] = made);
+}
+/** End grain: growth rings, drying cracks and a rim of bark. */
+function cutWoodTexture() {
+  var cv = document.createElement("canvas"), ctx = cv.getContext("2d"), rand = mulberry(4711), i, k;
+  cv.width = cv.height = 256;
+  ctx.fillStyle = "#6b4e34"; ctx.fillRect(0, 0, 256, 256);
+  for (i = 0; i < 26; i++) {
+    ctx.fillStyle = "hsl(" + (31 + rand() * 5) + "," + (36 + rand() * 10) + "%," + (i % 2 ? 62 : 52 + rand() * 6) + "%)";
+    ctx.beginPath();
+    for (k = 0; k <= 40; k++) {
+      var a = k / 40 * Math.PI * 2, d = (118 - i * 4.5) * (1 + 0.025 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 5));
+      ctx.lineTo(128 + Math.cos(a) * d, 128 + Math.sin(a) * d);
+    }
+    ctx.fill();
   }
-  if (tint == null) tint = palm ? PALM_TRUNK_COLS[1] : TRUNK_COLS[1];
-  var key = (palm ? "palm" : "bark") + ":" + tint;
-  if (!_barkMats[key]) {
-    _barkMats[key] = new THREE.MeshLambertMaterial({
-      map: palm ? treeTex.palmBark : treeTex.bark, color: tint
+  ctx.strokeStyle = "rgba(70,45,25,.55)";
+  for (i = 0; i < 7; i++) {
+    var t = rand() * 6.283, from = rand() * 30, to = 60 + rand() * 50;
+    ctx.lineWidth = 0.8 + rand() * 1.6;
+    ctx.beginPath(); ctx.moveTo(128 + Math.cos(t) * from, 128 + Math.sin(t) * from);
+    ctx.lineTo(128 + Math.cos(t + 0.06) * to, 128 + Math.sin(t + 0.06) * to); ctx.stroke();
+  }
+  var tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function felledMesh(part, geo, matrices, colors) {
+  var mesh = new THREE.InstancedMesh(geo, felledMaterial(part), matrices.length);
+  matrices.forEach(function (m, i) {
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, colors[i]);
+  });
+  mesh.castShadow = true;
+  mesh.receiveShadow = part === "cut";
+  mesh.name = part;
+  return mesh;
+}
+/* Direction away from the player with the fewest standing trees in the way. */
+function fallDirection(tree) {
+  var away = Math.atan2(tree.x - S.px, tree.z - S.pz), length = tree.height * 0.8;
+  var others = forestStreamer.entriesNear(tree.x, tree.z, length);
+  [-1, 0, 1].forEach(function (gx) {
+    [-1, 0, 1].forEach(function (gz) {
+      others = others.concat((treeGrid[(Math.floor(tree.x / 40) + gx) + "," + (Math.floor(tree.z / 40) + gz)] || []).filter(function (t) { return !t.felled; }));
     });
+  });
+  var best = away, least = 1e9;
+  [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1].forEach(function (turn) {
+    var dx = Math.sin(away + turn), dz = Math.cos(away + turn), cost = Math.abs(turn) * 0.4;
+    others.forEach(function (o) {
+      if (o === tree || o.id === tree.id && o.streamed === tree.streamed) return;
+      var along = (o.x - tree.x) * dx + (o.z - tree.z) * dz, side = Math.abs((o.x - tree.x) * dz - (o.z - tree.z) * dx);
+      if (along > 0 && along < length && side < 1.3) cost++;
+    });
+    if (cost < least) { least = cost; best = away + turn; }
+  });
+  return best;
+}
+/**
+ * Show a felled tree's stump and, unless dir is null, its trunk: tipping
+ * over (animate) or already lying in direction dir.
+ */
+function layFelledTree(tree, dir, animate) {
+  removeFelledTree(tree);
+  var parts = treePartsOf(tree), trunk = parts.filter(function (p) { return /trunk/i.test(p.part); })[0];
+  if (!trunk) return;
+  var shape = TRUNK_SHAPES[trunk.part], size = new THREE.Vector3(), base = new THREE.Vector3(), turn = new THREE.Quaternion();
+  trunk.matrix.decompose(base, turn, size);
+  var cut = clamp(0.075 * size.y, 0.12, 1.3) / size.y, wide = Math.max(size.x, 0.01);
+  cut = Math.round(cut * 200) / 200 || 0.005;
+  var hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
+  var cutRadius = trunkRadius(shape, cut) * wide, rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0 };
+  function cutFace(up) {
+    var disc = new THREE.CircleGeometry(trunkRadius(shape, cut) * 0.99, 14);
+    disc.rotateX(up ? -Math.PI / 2 : Math.PI / 2);
+    disc.translate(trunkBend(shape, cut), cut, 0);
+    return disc;
   }
-  return _barkMats[key];
-}
-function makeStump(tree) {
-  var s = tree.s || (tree.height || 12) / 6;
-  var r = (tree.type === "palm" ? 0.24 : 0.29) * s;
-  var stumpH = clamp(0.31 * s, 0.28, 2.4);
-  var g = new THREE.Group();
-  var stump = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r * 1.15, stumpH * 2, 10),
-    trunkBarkMaterial(tree));
-  stump.position.y = stumpH * 0.78;
-  stump.castShadow = true;
-  g.add(stump);
-  var top = new THREE.Mesh(new THREE.CircleGeometry(r * 0.86, 12), mat(0xd9b98a, 1));
-  top.rotation.x = -Math.PI / 2;
-  top.position.y = stumpH * 1.8;
-  g.add(top);
-  var ringM = new THREE.Mesh(new THREE.RingGeometry(r * 0.38, r * 0.5, 14), mat(0xb08d57, 1));
-  ringM.rotation.x = -Math.PI / 2;
-  ringM.position.y = stumpH * 1.82;
-  g.add(ringM);
-  g.position.set(tree.x, groundBaseY(tree.x, tree.z, r) - 0.04, tree.z);
-  scene.add(g);
-  stumps.push({ tree: tree, group: g });
-}
-function removeStump(tree) {
-  for (var i = stumps.length - 1; i >= 0; i--) {
-    if (stumps[i].tree === tree) {
-      scene.remove(stumps[i].group);
-      stumps.splice(i, 1);
-    }
+  var radial = trunk.part === "palmTrunk" ? 10 : 9, white = new THREE.Color(0xffffff);
+  rec.stump.add(felledMesh(trunk.part, trunkPiece(shape, 0, cut, radial, 3), [trunk.matrix], [trunk.color]),
+    felledMesh("cut", cutFace(true), [trunk.matrix], [white]));
+  scene.add(rec.stump);
+  rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3 }));
+  felledTrees.set(felledKey(tree), rec);
+  if (dir == null) return;
+
+  /* The log frame has its origin at the cut and falls toward +Z. */
+  var intoLog = new THREE.Matrix4().makeRotationY(-dir).multiply(new THREE.Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
+  rec.log = new THREE.Group();
+  rec.log.rotation.order = "YXZ";
+  rec.log.rotation.y = dir;
+  rec.body = new THREE.Group();
+  rec.log.add(rec.body);
+  var inLog = intoLog.clone().multiply(trunk.matrix);
+  rec.body.add(felledMesh(trunk.part, trunkPiece(shape, cut, 1, radial, 6), [inLog], [trunk.color]),
+    felledMesh("cut", cutFace(false), [inLog], [white]));
+  var groups = {}, crown = 0, at = new THREE.Vector3(), scale = new THREE.Vector3();
+  parts.forEach(function (p) {
+    if (p === trunk || p.part === "apple") return;
+    var g = groups[p.part] = groups[p.part] || { m: [], c: [] };
+    g.m.push(intoLog.clone().multiply(p.matrix)); g.c.push(p.color);
+    p.matrix.decompose(at, turn, scale);
+    if (p.part === "frond" || p.part === "pine" || p.part.indexOf("canopy") === 0) crown = Math.max(crown, scale.x);
+  });
+  Object.keys(groups).forEach(function (part) {
+    rec.body.add(felledMesh(part, PARTS[part].geo, groups[part].m, groups[part].c));
+  });
+  scene.add(rec.log);
+
+  /* While falling, the trunk rolls until its own curve and lean lie sideways
+     on the ground instead of digging into it. */
+  function axisAt(f) {
+    var y = lerp(cut, 1, f);
+    return new THREE.Vector3(trunkBend(shape, y), y, 0).applyMatrix4(inLog);
   }
-}
-/* Streamed entries are recreated with their chunk, so match by id. */
-function removeStreamedStump(id) {
-  stumps.filter(function (st) { return st.tree.streamed && st.tree.id === id; })
-    .forEach(function (st) { removeStump(st.tree); });
-}
-function makeFallingTree(tree) {
-  var outer = new THREE.Group();
-  var pivot = new THREE.Group();
-  outer.add(pivot);
-  var s = tree.s;
-  var trunkH = tree.height * 0.58;
-  var trunk = new THREE.Mesh(
-    tree.type === "palm" ? treeGeo.palmTrunk : treeGeo.trunk,
-    trunkBarkMaterial(tree));
-  trunk.scale.set(1.18 * s, trunkH, 1.18 * s);
-  trunk.castShadow = true;
-  pivot.add(trunk);
-  // Bent trunk end (bend 0.06, palm 0.12): crowns and fronds anchor here,
-  // never beside the trunk.
-  var tipX = (tree.type === "palm" ? 0.12 : 0.06) * 1.18 * s;
-  if (tree.type === "pine") {
-    var cone = new THREE.Mesh(treeGeo.pine, PARTS.pine.material);
-    cone.scale.set(1.7 * s, tree.height * 0.62, 1.7 * s);
-    cone.position.set(0.06 * 0.42 * 0.42 * 1.18 * s, trunkH * 0.42, 0);
-    cone.castShadow = true;
-    pivot.add(cone);
-  } else if (tree.type === "palm") {
-    for (var f = 0; f < 9; f++) {
-      var frond = new THREE.Mesh(treeGeo.frond, PARTS.frond.material);
-      var a = (f / 9) * Math.PI * 2;
-      frond.position.set(tipX, trunkH, 0);
-      frond.rotation.set(0.25 + (f % 3) * 0.22, a, 0, "YXZ");
-      var len = 3.8 * s / config.treeScale * 1.6;
-      frond.scale.set(len * 0.46, len, len);
-      frond.castShadow = true;
-      pivot.add(frond);
-    }
-  } else {
-    var blobs = tree.giant ? 7 : 4;
-    for (var b = 0; b < blobs; b++) {
-      var rad = tree.height * 0.24 * (0.75 + Math.random() * 0.45);
-      var blob = new THREE.Mesh(treeGeo.canopy, PARTS.canopy.material);
-      var ba = (b / blobs) * Math.PI * 2;
-      blob.position.set(
-        tipX + (b === 0 ? 0 : Math.cos(ba) * rad * 0.75),
-        trunkH + rad * 0.45 + (b === 0 ? rad * 0.35 : Math.random() * rad * 0.4),
-        b === 0 ? 0 : Math.sin(ba) * rad * 0.75);
-      blob.scale.set(rad, rad * 0.82, rad);
-      blob.castShadow = true;
-      pivot.add(blob);
-      if (b > 0) {
-        // Branch from inside the trunk into this crown mass.
-        var bBase = new THREE.Vector3(
-          0.06 * 0.49 * 1.18 * s, trunkH * 0.7, 0);
-        var bDir = new THREE.Vector3(
-          blob.position.x - bBase.x,
-          blob.position.y - rad * 0.2 - bBase.y,
-          blob.position.z - bBase.z);
-        var branch = new THREE.Mesh(treeGeo.branch, trunkBarkMaterial(tree));
-        branch.position.copy(bBase);
-        branch.quaternion.setFromUnitVectors(
-          new THREE.Vector3(0, 1, 0), bDir.clone().normalize());
-        branch.scale.set(1.35 * s, bDir.length() * 1.18, 1.35 * s);
-        branch.castShadow = true;
-        pivot.add(branch);
-      }
-    }
+  var yAxis = new THREE.Vector3(0, 1, 0);
+  rec.roll = new THREE.Quaternion().setFromUnitVectors(yAxis, axisAt(1).normalize());
+  rec.roll.invert();
+  var sag = axisAt(0.5).applyQuaternion(rec.roll);
+  rec.roll.premultiply(new THREE.Quaternion().setFromAxisAngle(yAxis, Math.atan2(sag.z, sag.x)));
+
+  /* Resting pose: cut end beside the stump, then as flat as the ground along
+     the whole trunk allows, the tip held up a little by the crown. */
+  var length = size.y * (1 - cut), dx = Math.sin(dir), dz = Math.cos(dir), off = cutRadius * 1.9;
+  var bx = hinge.x + dx * off, bz = hinge.z + dz * off, by = groundH(bx, bz) + cutRadius * 0.92, pitch = -1.0;
+  var prop = trunk.part === "palmTrunk" ? 0.35 : crown * 0.22;
+  for (var step = 1; step <= 16; step++) {
+    var f = step / 16, on = axisAt(f).applyQuaternion(rec.roll), rad = lerp(shape.base, shape.top, f) * wide;
+    var gx = bx + dx * on.y + dz * on.x, gz = bz + dz * on.y - dx * on.x;
+    pitch = Math.max(pitch, Math.atan2(groundH(gx, gz) + rad * 0.9 + (f === 1 ? prop : 0) - by, on.y));
   }
-  outer.position.set(tree.x, groundBaseY(tree.x, tree.z, 0.8 * s), tree.z);
-  outer.rotation.y = Math.atan2(tree.x - S.px, tree.z - S.pz);
-  scene.add(outer);
-  fallingTrees.push({ group: outer, pivot: pivot, t: 0, tree: tree });
+  rec.from = hinge; rec.to = new THREE.Vector3(bx, by, bz);
+  rec.angle = Math.PI / 2 - Math.min(pitch, 1.1);
+  rec.duration = clamp(1.1 + size.y * 0.09, 1.3, 3.6);
+  rec.land = function () {
+    var reach = length * Math.cos(pitch), ex = bx + dx * reach, ez = bz + dz * reach;
+    var rad = lerp(shape.base, shape.top, 0.45) * wide;
+    if (rad > 0.13) rec.colliders.push(collisionGrid.addCapsule(bx, bz, bx + dx * reach * 0.9, bz + dz * reach * 0.9, rad, { fallen: true }));
+    if (crown > 0.8) rec.colliders.push(collisionGrid.addShape({ x: ex, z: ez, r: Math.min(crown, 30) * 0.75, soft: true, fallen: true }));
+    rec.landed = true;
+  };
+  rec.axisAt = axisAt;
+  if (animate) poseFelledTree(rec, 0, 0);
+  else { poseFelledTree(rec, 1, 0); rec.land(); }
 }
-function updateFallingTrees(dt) {
-  for (var i = fallingTrees.length - 1; i >= 0; i--) {
-    var f = fallingTrees[i];
-    f.t += dt;
-    var fallT = clamp(f.t / 1.5, 0, 1);
-    var ang = Math.pow(fallT, 1.7) * 1.48;
-    if (fallT >= 1 && f.t < 1.85) {
-      ang = 1.48 - Math.sin((f.t - 1.5) / 0.35 * Math.PI) * 0.035;
+var _upright = new THREE.Quaternion();
+function poseFelledTree(rec, k, bounce) {
+  /* Tips on the edge of the stump first, slips off it near the end. */
+  var slip = smooth(0.62, 1, k);
+  rec.log.position.lerpVectors(rec.from, rec.to, slip);
+  rec.log.position.y += Math.sin(slip * Math.PI) * 0.12;
+  rec.log.rotation.x = rec.angle * k - bounce;
+  rec.body.quaternion.slerpQuaternions(_upright, rec.roll, smooth(0, 1, k));
+}
+function updateFelledTrees(dt) {
+  felledTrees.forEach(function (rec) {
+    if (!rec.log || rec.settled) return;
+    if (rec.landed && !rec.t) { rec.settled = true; return; }
+    rec.t += dt;
+    var k = clamp(rec.t / rec.duration, 0, 1), after = rec.t - rec.duration;
+    poseFelledTree(rec, Math.pow(k, 2.4), after > 0 ? 0.03 * Math.exp(-after * 5) * Math.abs(Math.sin(after * 9)) : 0);
+    if (after > 0 && !rec.landed) {
+      rec.land();
+      noiseBurst(0.45, 170, 0.6);
+      var tip = rec.to.clone().add(new THREE.Vector3(Math.sin(rec.dir), 0, Math.cos(rec.dir)).multiplyScalar(rec.tree.height * 0.6));
+      chipBurst(tip.x, groundH(tip.x, tip.z) + 0.8, tip.z, 0x5d8a3e, 26, 4.5, 2.6);
+      chipBurst(rec.to.x, rec.to.y, rec.to.z, 0x8a6544, 10, 2.2, 1.6);
     }
-    f.pivot.rotation.x = ang;
-    if (f.t > 2.1) {
-      f.group.position.y -= dt * 0.85;
-    }
-    if (f.t > 3.1) {
-      scene.remove(f.group);
-      fallingTrees.splice(i, 1);
-    }
-  }
+    if (after > 1.4) { poseFelledTree(rec, 1, 0); rec.settled = true; }
+  });
+}
+function removeFelledTree(tree) {
+  var key = felledKey(tree), rec = felledTrees.get(key);
+  if (!rec) return;
+  [rec.stump, rec.log].forEach(function (group) {
+    if (!group) return;
+    scene.remove(group);
+    (group === rec.log ? rec.body : group).children.forEach(function (mesh) {
+      if (mesh.geometry !== (PARTS[mesh.name] || {}).geo) mesh.geometry.dispose();
+      mesh.dispose();
+    });
+  });
+  rec.colliders.forEach(function (c) { collisionGrid.remove(c); });
+  felledTrees.delete(key);
+}
+/** Building on a spot clears trunks and stumps out of the way for good. */
+function clearFelledTrees(x, z, r) {
+  Array.from(felledTrees.values()).forEach(function (rec) {
+    var hit = rec.colliders.some(function (c) { return IA.CollisionGrid.distance(c, x, z) < r; });
+    if (!hit) return;
+    var tree = rec.tree;
+    if (tree.streamed) { var info = forestStreamer.felled.get(tree.id); if (info) info.dir = null; }
+    else tree.fallDir = null;
+    layFelledTree(tree, null, false);
+    if (Math.hypot(tree.x - x, tree.z - z) < r) removeFelledTree(tree);
+  });
+}
+function updateFelledVisibility(cx, cz) {
+  felledTrees.forEach(function (rec) {
+    var near = Math.hypot(rec.tree.x - cx, rec.tree.z - cz) < (softwareRenderer ? 120 : 260);
+    rec.stump.visible = near;
+    if (rec.log) rec.log.visible = near;
+  });
 }
 function fellTree(tree, silent) {
   tree.felled = true;
   tree.felledAt = absHours();
   tree.shake = 0;
+  tree.fallDir = fallDirection(tree);
+  layFelledTree(tree, tree.fallDir, !silent);
   setTreeVisible(tree, false);
-  removeStump(tree);
-  makeStump(tree);
   if (!silent) {
-    makeFallingTree(tree);
     chipBurst(tree.x, groundH(tree.x, tree.z) + 1.2, tree.z, 0x8a6544, 26, 4.5, 3.5);
     chipBurst(tree.x, groundH(tree.x, tree.z) + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
     sfx.fell();
@@ -6323,7 +6441,7 @@ function fellTree(tree, silent) {
   }
   /* This tree's apple node pauses until it regrows. */
   nodes.forEach(function (n) {
-    if (n.tree === tree) { n.available = false; n.timer = 72 * 50; n.pop = 0; }
+    if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
   });
 }
 /* Nearest smashable boulder within hammer reach. */
@@ -6408,10 +6526,9 @@ function chopStreamedTree(tree) {
   var gy = groundH(tree.x, tree.z);
   chipBurst(tree.x, gy + 1.15, tree.z, 0xb08a64, 12, 3.2, 2.6);
   if (forestStreamer.chop(tree, absHours())) {
-    makeStump(tree);
-    makeFallingTree(Object.assign({}, tree, {
-      s: tree.height / 6, type: tree.pine ? "pine" : "leafy"
-    }));
+    var dir = fallDirection(tree);
+    forestStreamer.felled.get(tree.id).dir = dir;
+    layFelledTree(tree, dir, true);
     chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
     sfx.fell();
     S.inv.wood += tree.wood;
@@ -6429,13 +6546,13 @@ function chopStreamedTree(tree) {
 /* Felled trees regrow after three game days. */
 function regrowCheck() {
   var now = absHours();
-  forestStreamer.regrow(now).forEach(removeStreamedStump);
+  forestStreamer.regrow(now);
   treeRegistry.forEach(function (tree) {
     if (tree.felled && now - tree.felledAt >= 72) {
       tree.felled = false;
       tree.hp = tree.maxHp;
       setTreeVisible(tree, true);
-      removeStump(tree);
+      removeFelledTree(tree);
       nodes.forEach(function (n) {
         if (n.tree === tree) { n.available = true; n.timer = 0; setNodeScale(n, 1, false); }
       });
@@ -6453,32 +6570,6 @@ function holeAgeDays(hole) {
 function holeFruitReady(hole) {
   return hole.plantedAt != null && holeAgeDays(hole) >= 4 &&
     absHours() - (hole.lastHarvest || 0) >= 24;
-}
-function soilDisc(x, z, r) {
-  var rings = [0, 0.45, 0.8, 1.0];
-  var segs = 18;
-  var pos = [], idx = [];
-  rings.forEach(function (rf, ri2) {
-    for (var i = 0; i < segs; i++) {
-      var a = (i / segs) * Math.PI * 2;
-      var px = x + Math.cos(a) * r * rf;
-      var pz = z + Math.sin(a) * r * rf;
-      var dip = rf < 0.5 ? -0.16 * (1 - rf * 2) : 0.02;
-      pos.push(px, groundH(px, pz) + 0.045 + dip, pz);
-      if (ri2 > 0) {
-        var a0 = (ri2 - 1) * segs + i;
-        var b0 = (ri2 - 1) * segs + (i + 1) % segs;
-        var c0 = ri2 * segs + i;
-        var d0 = ri2 * segs + (i + 1) % segs;
-        idx.push(a0, c0, b0, b0, c0, d0);
-      }
-    }
-  });
-  var geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
 }
 function makePlantedTree(hole, scale, fruit) {
   if (!plantedLeafMat) {
@@ -6571,22 +6662,23 @@ function refreshHoleVisual(hole) {
     hole.group.remove(hole.stageGroup);
     hole.stageGroup = null;
   }
+  /* Open pit, or filled in again once something is planted. */
+  if (hole.pitFilled !== (stage !== "hole")) {
+    if (hole.pit) removePit(hole);
+    hole.pitFilled = stage !== "hole";
+    hole.pit = IA.PitModel.create(THREE, {
+      seed: Math.round(hole.x * 10) * 7919 + Math.round(hole.z * 10),
+      sandy: pitInSand(hole),
+      groundAt: function (dx, dz) { return groundH(hole.x + dx, hole.z + dz) - hole.y; }
+    }, hole.pitFilled);
+    hole.pit.position.set(hole.x, hole.y, hole.z);
+    hole.group.add(hole.pit);
+    updatePitCutouts(true);
+  }
   if (stage === "sprout") {
-    var sg = new THREE.Group();
-    var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 7),
-      mat(0x4da653, 0.9));
-    stem.position.y = 0.21;
-    sg.add(stem);
-    [-1, 1].forEach(function (side) {
-      var leaf = new THREE.Mesh(new THREE.SphereGeometry(0.14, 9, 7), mat(0x5dbb63, 0.9));
-      leaf.scale.set(1.25, 0.32, 0.62);
-      leaf.position.set(side * 0.13, 0.44, 0);
-      leaf.rotation.z = side * -0.45;
-      leaf.castShadow = true;
-      sg.add(leaf);
-    });
-    hole.stageGroup = sg;
-    hole.group.add(sg);
+    hole.stageGroup = IA.PitModel.seedling(THREE);
+    hole.stageGroup.position.set(hole.x, hole.y + 0.08, hole.z);
+    hole.group.add(hole.stageGroup);
   } else if (stage === "tree") {
     hole.stageGroup = makePlantedTree(hole, scale * config.treeScale, fruit);
     hole.group.add(hole.stageGroup);
@@ -6602,33 +6694,37 @@ function buildHole(x, z, plantedAt, lastHarvest) {
     lastHarvest: lastHarvest || 0,
     seed: holes.length + 1,
     group: new THREE.Group(),
-    stageGroup: null, visualKey: "", stage: "hole", scale: 0, collider: null
+    stageGroup: null, visualKey: "", stage: "hole", scale: 0, collider: null,
+    y: groundH(x, z), pit: null, pitFilled: null
   };
-  var disc = new THREE.Mesh(soilDisc(x, z, 0.95),
-    new THREE.MeshStandardMaterial({ color: 0x4a3520, roughness: 1 }));
-  disc.receiveShadow = true;
-  hole.group.add(disc);
-  var mound = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.20, 8, 20),
-    new THREE.MeshStandardMaterial({ color: 0x5d4226, roughness: 1, flatShading: true }));
-  mound.rotation.x = Math.PI / 2;
-  mound.scale.set(1, 1, 0.55);
-  mound.position.set(x, groundH(x, z) + 0.05, z);
-  mound.castShadow = true;
-  hole.group.add(mound);
-  for (var i = 0; i < 6; i++) {
-    var a = rng() * Math.PI * 2;
-    var cx3 = x + Math.cos(a) * (1.05 + rng() * 0.4);
-    var cz3 = z + Math.sin(a) * (1.05 + rng() * 0.4);
-    var clump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + rng() * 0.09, 0),
-      mat(0x5d4226, 1, true));
-    clump.position.set(cx3, groundH(cx3, cz3) + 0.06, cz3);
-    clump.rotation.set(rng() * 3, rng() * 3, rng() * 3);
-    hole.group.add(clump);
-  }
   scene.add(hole.group);
   holes.push(hole);
   refreshHoleVisual(hole);
   return hole;
+}
+function pitInSand(hole) {
+  var ground = {};
+  sampleGround(hole.x, hole.z, ground);
+  return ground.meadow < 0.3 && hole.y < 4;
+}
+function removePit(hole) {
+  hole.group.remove(hole.pit);
+  hole.pit.children.forEach(function (mesh) { mesh.geometry.dispose(); });
+  hole.pit = null;
+}
+/* Tell the ground shader which open pits are close enough to be seen. */
+var pitCheck = { x: 1e9, z: 1e9, count: -1 };
+function updatePitCutouts(force) {
+  if (!force && holes.length === pitCheck.count && Math.hypot(S.px - pitCheck.x, S.pz - pitCheck.z) < 4) return;
+  pitCheck = { x: S.px, z: S.pz, count: holes.length };
+  var open = holes.filter(function (h) { return h.pit && !h.pitFilled; }).sort(function (a, b) {
+    return Math.hypot(a.x - S.px, a.z - S.pz) - Math.hypot(b.x - S.px, b.z - S.pz);
+  });
+  pitUniform.value.forEach(function (slot, i) {
+    var h = open[i];
+    if (h) slot.set(h.x, h.z, h.pit.userData.outline[0], h.pit.userData.outline[1]);
+    else slot.set(1e7, 1e7, 0, 0);
+  });
 }
 function updatePlanted() {
   holes.forEach(refreshHoleVisual);
@@ -6894,8 +6990,7 @@ function resetGame() {
   holes.forEach(function (h) { scene.remove(h.group); });
   wells.forEach(function (w) { scene.remove(w.group); });
   cabinets.forEach(function (c) { scene.remove(c.group); });
-  fallingTrees.forEach(function (f) { scene.remove(f.group); });
-  stumps.forEach(function (st) { scene.remove(st.group); });
+  Array.from(felledTrees.values()).forEach(function (rec) { removeFelledTree(rec.tree); });
   campfires = []; huts = []; mats = []; beds = []; holes = []; wells = []; cabinets = [];
   openCabinet = null;
   $("storagePanel").classList.remove("open");
@@ -6908,7 +7003,6 @@ function resetGame() {
   removeConstructionSite();
   activeBuild = null;
   refreshCraftPanel(true);
-  fallingTrees = []; stumps = [];
   treeRegistry.forEach(function (tree) {
     if (tree.felled) {
       tree.felled = false;
@@ -6917,12 +7011,10 @@ function resetGame() {
     }
   });
   collisionGrid.retainWorldColliders();
-  colliders = collisionGrid.colliders;
-  colliderGrid = collisionGrid.grid;
   forestStreamer.reset();
   LANDMARKS.forEach(function (lm) { lm.found = false; });
   nodes.forEach(function (n) {
-    n.available = true; n.timer = 0; n.pop = 0;
+    n.available = true; n.timer = 0;
     setNodeScale(n, 1, false);
   });
   var mode = S.mode;
@@ -7064,7 +7156,7 @@ function saveGame(reason) {
         h.plantedAt == null ? null : r1(h.plantedAt), r1(h.lastHarvest || 0)];
     }),
     felled: treeRegistry.filter(function (t) { return t.felled; })
-      .map(function (t) { return [t.id, r1(t.felledAt)]; }),
+      .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir)]; }),
     forestFelled: forestStreamer.serializeFelled(),
     landmarks: LANDMARKS.map(function (lm) { return lm.found ? 1 : 0; }),
     nodes: depleted
@@ -7230,14 +7322,15 @@ function applySave(d) {
     d.felled.slice(0, 4000).forEach(function (f) {
       if (!Array.isArray(f)) return;
       var tree = treeRegistry[f[0]];
-      if (!tree || tree.felled) return;
+      if (!tree || tree.felled || tree.removed) return;
       tree.felled = true;
       tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
       tree.hp = 0;
+      tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
+      layFelledTree(tree, tree.fallDir, false);
       setTreeVisible(tree, false);
-      makeStump(tree);
       nodes.forEach(function (n) {
-        if (n.tree === tree) { n.available = false; n.timer = 72 * 50; n.pop = 0; }
+        if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
       });
     });
   }
@@ -7253,7 +7346,7 @@ function applySave(d) {
       if (!Array.isArray(nd)) return;
       var n = nodes[nd[0]];
       if (!n) return;
-      n.available = false; n.pop = 0;
+      n.available = false;
       n.timer = saveNum(nd[1], ITEMS[n.type].respawn, 1, 3600);
       setNodeScale(n, 0.0001, n.type === "berry" || n.type === "apple");
     });
@@ -7685,7 +7778,7 @@ function nearestInteract() {
   for (i = 0; i < nodes.length; i++) {
     var n = nodes[i];
     if (!n.available) continue;
-    if (n.tree && n.tree.felled) continue;
+    if (n.tree && (n.tree.felled || n.tree.removed)) continue;
     dx = n.x - S.px; dz = n.z - S.pz;
     if (dx > 4 || dx < -4 || dz > 4 || dz < -4) continue;
     d = dx * dx + dz * dz;
@@ -7864,6 +7957,46 @@ function nearestInteract() {
   }
 }
 
+/* Walk to a spot in short steps, so no thin wall is ever jumped over. */
+function movePlayer(toX, toZ, dt) {
+  var x = S.px, z = S.pz, soft = null, depth = 0;
+  /* Branches hold the player back the deeper they push into a bush. */
+  var start = collisionGrid.resolve(x, z, 0.42), drag = 1 - 0.68 * start.depth;
+  var dx = (toX - x) * drag, dz = (toZ - z) * drag;
+  S.speedNow *= drag;
+  var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
+  for (var i = 0; i < steps; i++) {
+    var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42);
+    if (at.depth > depth) { depth = at.depth; soft = at.soft; }
+    at = forestStreamer.collide(at.x, at.z);
+    at = collideHutWalls(at.x, at.z);
+    x = at.x; z = at.z;
+  }
+  if (soft) brushBush(soft, depth, dt);
+  return { x: x, z: z };
+}
+/* A bush the player pushes through shakes and rustles. */
+var shakingBushes = new Set(), rustleTimer = 0;
+function brushBush(bush, depth, dt) {
+  bush.shake = Math.max(bush.shake || 0, 0.35 + 0.65 * depth);
+  if (bush.entry) shakingBushes.add(bush);
+  rustleTimer -= dt;
+  if (rustleTimer <= 0) {
+    rustleTimer = 0.20 + Math.random() * 0.16;
+    noiseBurst(0.10 + Math.random() * 0.08, 2600 + Math.random() * 1400, 0.05 + 0.09 * depth);
+  }
+}
+function updateBushes(dt, tNow) {
+  shakingBushes.forEach(function (bush) {
+    bush.shake = Math.max(0, bush.shake - dt * 2.2);
+    var e = bush.entry, away = Math.atan2(e.x - S.px, e.z - S.pz);
+    var push = bush.shake * e.sx * (0.10 + 0.05 * Math.sin(tNow * 23 + e.x));
+    e.ox = Math.sin(away) * push; e.oz = Math.cos(away) * push;
+    if (e.mesh) writeEntry(e, 1);
+    if (!bush.shake) shakingBushes.delete(bush);
+  });
+}
+
 function update(dt, tNow) {
   /* The environment is always alive. */
   waterTime.value = tNow;
@@ -7912,7 +8045,8 @@ function update(dt, tNow) {
   updateButterflies(dt, tNow);
   if (S.toolSwing > 0) S.toolSwing = Math.max(0, S.toolSwing - dt);
   if (S.drinkAnim > 0) S.drinkAnim = Math.max(0, S.drinkAnim - dt);
-  updateFallingTrees(dt);
+  updateFelledTrees(dt);
+  updateBushes(dt, tNow);
   updateBursts(dt);
   /* Trees shake briefly after an axe hit. */
   for (var shi = 0; shi < treeRegistry.length; shi++) {
@@ -7992,19 +8126,13 @@ function update(dt, tNow) {
     }
     sm.needsUpdate = true;
   });
-  /* Resource nodes: pop animation and regrowth. */
+  /* Gathered things grow back after a while. */
   nodes.forEach(function (n) {
-    if (n.tree && n.tree.felled) return;
-    if (n.pop > 0) {
-      n.pop = Math.max(0, n.pop - dt * 3.2);
-      setNodeScale(n, Math.max(0.01, n.pop), n.type === "berry" || n.type === "apple");
-      if (n.pop === 0) setNodeScale(n, 0.0001, n.type === "berry" || n.type === "apple");
-    } else if (!n.available) {
-      n.timer -= dt;
-      if (n.timer <= 0) {
-        n.available = true;
-        setNodeScale(n, 1, false);
-      }
+    if (n.available || n.tree && (n.tree.felled || n.tree.removed)) return;
+    n.timer -= dt;
+    if (n.timer <= 0) {
+      n.available = true;
+      setNodeScale(n, 1, false);
     }
   });
   /* Render only the player's surroundings; grass/flowers follow. */
@@ -8013,8 +8141,10 @@ function update(dt, tNow) {
     chunkTimer = 0.45;
     updateChunkVisibility(camera.position.x, camera.position.z);
     updateBoulderVisibility(camera.position.x, camera.position.z);
+    updateFelledVisibility(camera.position.x, camera.position.z);
   }
   updateGrass();
+  updatePitCutouts(false);
   forestStreamer.step();
   if (Math.hypot(S.px - lastGroundX, S.pz - lastGroundZ) > 7) {
     refreshLocalGround(S.px, S.pz);
@@ -8154,26 +8284,8 @@ function update(dt, tNow) {
         }
       }
     }
-    /* Collisions: only check cells around the player. */
-    var cellX = Math.floor(nx / 40), cellZ = Math.floor(nz / 40);
-    for (var gx = cellX - 1; gx <= cellX + 1; gx++) {
-      for (var gz = cellZ - 1; gz <= cellZ + 1; gz++) {
-        var cell = colliderGrid[gx + "," + gz];
-        if (!cell) continue;
-        for (var ci = 0; ci < cell.length; ci++) {
-          var c = cell[ci];
-          if (c.dead) continue;
-          var dx = nx - c.x, dz = nz - c.z;
-          var d = Math.hypot(dx, dz), min = c.r + 0.42;
-          if (d < min && d > 0.001) { nx = c.x + dx / d * min; nz = c.z + dz / d * min; }
-        }
-      }
-    }
-    /* Hut walls with a door gap. */
-    var forestPush = forestStreamer.collide(nx, nz);
-    nx = forestPush.x; nz = forestPush.z;
-    var hutPush = collideHutWalls(nx, nz);
-    nx = hutPush.x; nz = hutPush.z;
+    var moved = movePlayer(nx, nz, dt);
+    nx = moved.x; nz = moved.z;
     /* The sea ends eventually: at most 85 units from the coast. */
     var rr = Math.hypot(nx, nz);
     var maxR = coastRadius(Math.atan2(nz, nx)) + 85;
@@ -8194,7 +8306,7 @@ function update(dt, tNow) {
 
   /* Gravity / ground / swimming. */
   var fatalFall = false;
-  gHeight = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, S.py));
+  gHeight = standingHeight(S.px, S.pz, S.py);
   wLevel = waterLevelAt(S.px, S.pz);
   // A hut floor above the water keeps the player dry inside.
   depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
@@ -8444,7 +8556,7 @@ function orbitCam(dt, tNow, slowOrbit) {
 
 /* ================= Main loop ================= */
 initSave();
-var estimatedForestTrees = terrain.estimateForestTrees(36);
+var estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
 IA.diagnostics = {
   islandSize: config.islandSize,
   coastRadius: Math.round(config.coastRadius),
