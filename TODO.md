@@ -2,8 +2,9 @@
 
 ## Bugs
 
-- [ ] Check on a real GPU: grass and flowers looked partly black and
-      butterflies oversized. Only seen with software rendering so far.
+- [x] Grass and flower cards were partly black: back faces were lit from
+      below.
+- [ ] Check on a real GPU whether butterflies look oversized.
 
 - [ ] Stumps of streamed forest trees are missing after loading a save; only
       stumps of detailed trees are restored.
@@ -24,8 +25,7 @@ assets, materials, lighting, vegetation, and performance optimization.
 
 ### Suggested order
 
-1. Light and atmosphere: sky light, ambient occlusion, fog, color grading.
-   Most visible effect for the effort.
+1. Done (`atmosphere.js`): light and atmosphere.
 2. PBR textures for rock, forest floor, sand and bark, e.g. from CC0 scans.
 3. Trees: leaf cards instead of round crowns, impostors in the distance.
 4. Denser grass and undergrowth, together with the quality settings.
@@ -42,8 +42,11 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Add denser undergrowth: grass, ferns, bushes, flowers, fallen branches,
       stumps, and small rocks.
 - [ ] Improve rock, cliff, ruin, hut, house, well, campfire, and tool models.
-- [ ] Improve sky, clouds, fog, water shading, sunlight, shadows, tone
-      mapping, and color grading for a stronger Gothic-like atmosphere.
+- [x] Sky, clouds, haze, water reflection, sunlight, tone mapping, color
+      grading, ambient occlusion, sun shafts and bloom (`atmosphere.js`).
+- [ ] Shadows of distant and streamed trees; so far the forest floor is only
+      darkened by forest cover.
+- [ ] Measure the post-processing cost on a real GPU and on phones.
 - [x] New player character with skinned body, clothing and hand tools
       (`player-model.js`).
 - [ ] Player animations: second hand on the shovel and axe, foot placement on

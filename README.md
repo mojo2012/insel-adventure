@@ -242,6 +242,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/player-model.js` — `PlayerModel`: the player character,
   sculpted from distance fields at boot, skinned to a small skeleton and
   textured procedurally, plus the hand tools
+- `assets/js/atmosphere.js` — `Atmosphere`: light over the day, sky with
+  clouds, haze, color grading and post-processing (ambient occlusion, sun
+  shafts, bloom). Quality starts by device and steps down when frames stay
+  slow; `?grafik=niedrig`, `mittel` or `hoch` pins it
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player

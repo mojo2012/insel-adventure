@@ -84,8 +84,8 @@ function groundNormal(x, z) {
 }
 function groundBaseY(x, z, r) { return terrain.baseYAt(x, z, r); }
 
+IA.Atmosphere.install(THREE);   // before any material exists
 var scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xbfe3ea, 220, 1550);
 var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, Math.max(9000, D(6200)));
 var renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
@@ -104,57 +104,23 @@ try {
     renderer.shadowMap.enabled = false;
   }
 } catch (e) { /* Without debug info, simply use full quality. */ }
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.24;
 if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
 $("game").appendChild(renderer.domElement);
 
-var hemi = new THREE.HemisphereLight(0xcfeaf5, 0x8a7a52, 0.85);
-scene.add(hemi);
-var sun = new THREE.DirectionalLight(0xfff2d8, 2.4);
-sun.castShadow = true;
-sun.shadow.mapSize.set(innerWidth < 700 ? 1024 : 1536, innerWidth < 700 ? 1024 : 1536);
-sun.shadow.camera.left = -88; sun.shadow.camera.right = 88;
-sun.shadow.camera.top = 88; sun.shadow.camera.bottom = -88;
-sun.shadow.camera.near = 1; sun.shadow.camera.far = 760;
-// Bias scales with the 760 m depth range: keep it to about 8 cm so shadows
-// stay attached to the feet; normalBias prevents acne on the terrain.
-sun.shadow.bias = -0.0001;
-sun.shadow.normalBias = 0.08;
-scene.add(sun); scene.add(sun.target);
-var moonLight = new THREE.DirectionalLight(0x8fb2e8, 0);
-scene.add(moonLight); scene.add(moonLight.target);
+/* Light, sky, haze, grading and post-processing live in atmosphere.js.
+   ?grafik=niedrig|mittel|hoch pins the quality; otherwise it starts by
+   device and steps down when frames stay slow. */
+var requestedQuality = { niedrig: "low", mittel: "medium", hoch: "high" }[
+  new URLSearchParams(window.location.search).get("grafik")];
+var atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
+  quality: requestedQuality || (softwareRenderer ? "low" : innerWidth < 700 ? "medium" : "high"),
+  fixedQuality: !!requestedQuality,
+  radius: Math.max(4300, D(4300))
+});
 
 function mat(color, rough, flat) {
   return new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.9 : rough, metalness: 0, flatShading: !!flat });
 }
-
-/* Sky */
-var skyUni = {
-  top: { value: new THREE.Color(0x2e7fc4) },
-  bottom: { value: new THREE.Color(0xcfeef2) }
-};
-var sky = new THREE.Mesh(
-  new THREE.SphereGeometry(Math.max(4300, D(4300)), 24, 16),
-  new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: skyUni,
-    vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
-    fragmentShader: "uniform vec3 top; uniform vec3 bottom; varying vec3 vP;" +
-      "void main(){ float t = clamp(normalize(vP).y * 1.6 + 0.18, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(t, 0.8)), 1.0); }"
-  })
-);
-sky.frustumCulled = false;
-scene.add(sky);
-
-var sunBall = new THREE.Mesh(new THREE.SphereGeometry(118, 20, 14),
-  new THREE.MeshBasicMaterial({ color: 0xffdf8a, fog: false }));
-sunBall.frustumCulled = false;
-scene.add(sunBall);
-var moonBall = new THREE.Mesh(new THREE.SphereGeometry(72, 20, 14),
-  new THREE.MeshBasicMaterial({ color: 0xe8eefc, fog: false }));
-moonBall.frustumCulled = false;
-scene.add(moonBall);
 
 /* Stars */
 var starMat, starPoints;
@@ -303,15 +269,27 @@ var gritDetailTex = groundDetailTexture("grit");
   /* aGround: x = meadow amount, y = sand/rock grain amount; controls the detail texture. */
   var groundAttrs = new Float32Array(p.count * 2);
   var cSand = new THREE.Color(0xeed9a3), cSandWet = new THREE.Color(0xd9bd82);
-  var cGrass = new THREE.Color(0x67ac52), cGrassDark = new THREE.Color(0x356b34);
-  var cLush = new THREE.Color(0x43954a), cDry = new THREE.Color(0xb3a95c);
+  var cGrass = new THREE.Color(0x7c9450), cGrassDark = new THREE.Color(0x475f33);
+  var cLush = new THREE.Color(0x5c8245), cDry = new THREE.Color(0xa99a62);
   var cRock = new THREE.Color(0x837f74), cRockDark = new THREE.Color(0x5d5a52);
   var cSnow = new THREE.Color(0xf4f7f7), cSea = new THREE.Color(0xcbb27e);
   var cFoam = new THREE.Color(0xffffff), cGravel = new THREE.Color(0xb8a888);
   var cBasalt = new THREE.Color(0x3a3633), cAsh = new THREE.Color(0x6e6862);
   var cWetBed = new THREE.Color(0x4d5a4a);
-  var c = new THREE.Color();
+  var c = new THREE.Color(), cForest = new THREE.Color(0x4d4a2c);
   var step = size / seg, row = seg + 1;
+  /* Forest cover on every fourth grid point, interpolated between. */
+  var coverStep = 4, coverRow = Math.ceil(seg / coverStep) + 2, cover = new Float32Array(coverRow * coverRow);
+  for (i = 0; i < cover.length; i++) {
+    cover[i] = terrain.forestMaskAt(-size / 2 + (i % coverRow) * step * coverStep,
+      -size / 2 + Math.floor(i / coverRow) * step * coverStep);
+  }
+  function forestShade(gx, gz) {
+    var fx = gx / coverStep, fz = gz / coverStep, x0 = Math.floor(fx), z0 = Math.floor(fz);
+    var o = z0 * coverRow + x0;
+    fx -= x0; fz -= z0;
+    return lerp(lerp(cover[o], cover[o + 1], fx), lerp(cover[o + coverRow], cover[o + coverRow + 1], fx), fz);
+  }
   for (i = 0; i < p.count; i++) {
     var gx = i % row, gz = Math.floor(i / row);
     x = -size / 2 + gx * step; z = -size / 2 + gz * step; h = heights[i];
@@ -370,6 +348,12 @@ var gritDetailTex = groundDetailTexture("grit");
     }
     if (h > -0.28 && h < 0.38) c.lerp(cFoam, 0.5);
     var v = 0.92 + n * 0.13;
+    /* Streamed trees cast no shadows: darken the forest floor instead. */
+    if (h > 2.2) {
+      var shade = forestShade(gx, gz);
+      if (shade > 0.01) c.lerp(cForest, shade * 0.40);
+      v *= 1 - 0.25 * shade;
+    }
     colors[i * 3] = c.r * v; colors[i * 3 + 1] = c.g * v; colors[i * 3 + 2] = c.b * v;
     /* Meadow detail only where grass really grows: not on beaches, cliff faces, volcano or river gravel. */
     var meadowAmt = smooth(1.7, 3.4, h) * (1 - smooth(H(108), H(142), h)) *
@@ -431,7 +415,6 @@ var gritDetailTex = groundDetailTexture("grit");
 /* ================= Water =================
    One shader for sea, lakes and rivers: depth colour, fresnel, moving wave normals, sun glints and foam. River water sits 0.85 above the flat bed and extends under the banks, so there are no gaps or z-fighting flicker. */
 var waterTime = { value: 0 };
-var waterSunDir = { value: new THREE.Vector3(0.4, 0.8, 0.3) };
 function makeWaterMaterial(kind) {
   var isRiver = kind === "river";
   return new THREE.ShaderMaterial({
@@ -441,9 +424,9 @@ function makeWaterMaterial(kind) {
       {
         uTime: { value: 0 },
         uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
-        uDeep: { value: new THREE.Color(isRiver ? 0x0d5a73 : 0x0a4d6e) },
-        uShallow: { value: new THREE.Color(isRiver ? 0x3fa8bf : 0x2f9db8) },
-        uSky: { value: new THREE.Color(0xbfe6f2) },
+        uDeep: { value: new THREE.Color(isRiver ? 0x1f4f55 : 0x123f4f) },
+        uShallow: { value: new THREE.Color(isRiver ? 0x4f8a86 : 0x3d8288) },
+        uSky: { value: new THREE.Color() }, uSunColor: { value: new THREE.Color() }, uAmbient: { value: new THREE.Color() },
         uOpacity: { value: isRiver ? 0.93 : 0.90 }
       }
     ]),
@@ -475,6 +458,8 @@ function makeWaterMaterial(kind) {
       "uniform vec3 uDeep;",
       "uniform vec3 uShallow;",
       "uniform vec3 uSky;",
+      "uniform vec3 uSunColor;",
+      "uniform vec3 uAmbient;",
       "uniform float uOpacity;",
       "varying vec3 vWorld;",
       "varying vec2 vUv;",
@@ -506,7 +491,9 @@ function makeWaterMaterial(kind) {
       "  float n1 = wnoise(flowUv * 2.1);",
       "  float n2 = wnoise(flowUv * 5.3 + 17.0);",
       "  float n3 = wnoise(flowUv * 11.0 - uTime * 0.35);",
-      "  vec3 N = normalize(vec3(",
+      "  /* Calm the waves with distance, they would only shimmer. */",
+      "  float calm = exp(-length(cameraPosition - vWorld) * 0.0022);",
+      "  vec3 N = normalize(vec3(calm, 1.0, calm) * vec3(",
       "    (n1 - 0.5) * 0.55 + (n3 - 0.5) * 0.30,",
       "    1.0,",
       "    (n2 - 0.5) * 0.55 + (n1 - 0.5) * 0.25));",
@@ -515,12 +502,15 @@ function makeWaterMaterial(kind) {
       "  /* Deep dark centre, shallow bright banks. */",
       "  float depthMix = smoothstep(1.0, 0.15, edge);",
       "  vec3 col = mix(uShallow, uDeep, depthMix * 0.85 + n1 * 0.15);",
-      "  col = mix(col, uSky, fres * 0.55);",
+      "  col *= uAmbient * 0.55 + uSunColor * max(uSunDir.y, 0.0) * 0.17;",
+      "  /* Reflected sky: haze at the horizon, blue overhead. */",
+      "  vec3 R = reflect(-V, N); R.y = abs(R.y);",
+      "  col = mix(col, mix(hazeColor(R), uSky, 1.0 - exp(-R.y * 4.2)), 0.04 + fres * 0.80);",
       "  /* Sun glints on the waves. */",
       "  vec3 H = normalize(V + normalize(uSunDir));",
       "  float spec = pow(max(dot(N, H), 0.0), 140.0);",
       "  float sparkle = smoothstep(0.72, 0.95, n3) * 0.35;",
-      "  col += vec3(1.0, 0.96, 0.86) * (spec * 1.1 + sparkle * max(uSunDir.y, 0.0));",
+      "  col += uSunColor * (spec * 1.4 + sparkle * 0.18 * calm * max(uSunDir.y, 0.0));",
       "  /* Foam at the bank edge and in rapids, in downstream stripes. */",
       "  float foamBand = smoothstep(0.78, 0.97, edge);",
       "#ifdef RIVER",
@@ -528,11 +518,12 @@ function makeWaterMaterial(kind) {
       "#endif",
       "  float foamN = wnoise(vec2(flowUv.x * 6.0, flowUv.y * 9.0));",
       "  float foam = foamBand * smoothstep(0.45, 0.8, foamN + foamBand * 0.35);",
-      "  col = mix(col, vec3(0.97, 0.99, 1.0), clamp(foam, 0.0, 1.0) * 0.85);",
+      "  col = mix(col, uAmbient * 0.45 + uSunColor * max(uSunDir.y, 0.0) * 0.22, clamp(foam, 0.0, 1.0) * 0.85);",
       "  float alpha = uOpacity * (0.82 + 0.18 * depthMix);",
       "  alpha = max(alpha, clamp(foam, 0.0, 1.0) * 0.95);",
       "  gl_FragColor = vec4(col, alpha);",
-      "#include <fog_fragment>",
+      "#include <tonemapping_fragment>",
+      "#include <colorspace_fragment>",
       "}"
     ].join("\n")
   });
@@ -1056,31 +1047,22 @@ makeLogBridge(D(-1240), D(620), 360, 140, 44);
 [[-3050, -2450, 520, 175], [3300, -1500, 400, 120], [2450, 2850, 580, 150], [-3450, 1050, 360, 95], [600, -3550, 440, 110]].map(function (d) { return [D(d[0]), D(d[1]), D(d[2]), H(d[3])]; }).forEach(function (d) {
   var g = new THREE.Group();
   var base = new THREE.Mesh(new THREE.ConeGeometry(d[2], d[3], 9),
-    new THREE.MeshStandardMaterial({ color: 0x5d8577, roughness: 1, flatShading: true, fog: false }));
+    new THREE.MeshLambertMaterial({ color: 0x5f7a5c, flatShading: true }));
   base.position.y = d[3] / 2 - 14;
   var sand = new THREE.Mesh(new THREE.CylinderGeometry(d[2] * 1.1, d[2] * 1.24, 26, 9),
-    new THREE.MeshStandardMaterial({ color: 0xcbb98f, roughness: 1, flatShading: true, fog: false }));
+    new THREE.MeshLambertMaterial({ color: 0xcbb98f, flatShading: true }));
   sand.position.y = -6;
   g.add(base, sand); g.position.set(d[0], 0, d[1]);
   scene.add(g);
 });
 
-/* Clouds. */
-var clouds = [];
-(function makeClouds() {
-  var cm = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.84, flatShading: true });
+/* Clouds are part of the sky shader now. World generation shares one random
+   sequence, so the draws of the former cloud meshes must still happen:
+   otherwise every tree would move and old save games would break. */
+(function skipCloudDraws() {
   for (var i = 0; i < 34; i++) {
-    var g = new THREE.Group();
     var puffs = 3 + Math.floor(rng() * 3);
-    for (var j = 0; j < puffs; j++) {
-      var s = new THREE.Mesh(new THREE.SphereGeometry(17 + rng() * 19, 8, 6), cm);
-      s.position.set(j * 26 - puffs * 13, rng() * 7, rng() * 17 - 8);
-      s.scale.y = 0.42;
-      g.add(s);
-    }
-    var a = rng() * Math.PI * 2, rr = Math.sqrt(rng()) * D(2700);
-    g.position.set(Math.cos(a) * rr, H(330) + rng() * H(160), Math.sin(a) * rr);
-    scene.add(g); clouds.push(g);
+    for (var j = 0; j < puffs * 3 + 3; j++) rng();
   }
 })();
 
@@ -2895,7 +2877,8 @@ function updateBoulderVisibility(cx, cz) {
    Detailed plant cards only around the player, wrapping with movement. Flowers grow in species-specific patches with moisture/height bands. */
 var meadowRng = mulberry(20261223);
 var windTime = { value: 0 };
-function addWind(material, strength, height) {
+/* cards: upright plant cards are lit like the ground on both sides. */
+function addWind(material, strength, height, cards) {
   material.onBeforeCompile = function (shader) {
     shader.uniforms.uWindTime = windTime;
     shader.uniforms.uWindStrength = { value: strength * (reducedMotion ? 0.35 : 1) };
@@ -2914,8 +2897,13 @@ function addWind(material, strength, height) {
         "transformed.z += windSway * windBend * 0.55;",
         "#endif"
       ].join("\n"));
+    if (cards) {
+      /* Three.js flips normals on back faces, which lit them from below. */
+      shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>",
+        "#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);");
+    }
   };
-  material.customProgramCacheKey = function () { return "meadow-wind-" + strength; };
+  material.customProgramCacheKey = function () { return "meadow-wind-" + strength + (cards ? "-cards" : ""); };
   return material;
 }
 /* Canopies, fronds and pines sway slightly in the wind. */
@@ -3350,7 +3338,7 @@ function addGroundSet(cfg) {
   if (softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.25) });
   var material = addWind(new THREE.MeshLambertMaterial({
     map: cfg.tex, alphaTest: 0.42, side: THREE.DoubleSide
-  }), cfg.wind, cfg.h);
+  }), cfg.wind, cfg.h, true);
   var inst = new THREE.InstancedMesh(crossGeo(cfg.w, cfg.h, cfg.planes || 2), material, cfg.count);
   inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   inst.frustumCulled = false;
@@ -7152,7 +7140,10 @@ function syncIslandSizeUI() {
 var leavingPage = false;   // blocks the unload autosave after a restart
 function navigateToIslandSize(sizeId) {
   leavingPage = true;
-  window.location.search = "?insel=" + encodeURIComponent(sizeId);
+  var params = new URLSearchParams(window.location.search);
+  params.delete("island");
+  params.set("insel", sizeId);
+  window.location.search = "?" + params.toString();
 }
 
 function startGame() {
@@ -7683,57 +7674,10 @@ window.addEventListener("resize", function () {
 });
 
 /* ================= Day / night ================= */
-var SKY_KEYS = [
-  { h: 0.0,  top: 0x0a1830, bot: 0x1c2f4a, fog: 0x16283f, sunI: 0.0,  hemiI: 0.32, sunC: 0xffd9a0 },
-  { h: 5.2,  top: 0x0e2040, bot: 0x2a3d5c, fog: 0x22344e, sunI: 0.0,  hemiI: 0.36, sunC: 0xffc490 },
-  { h: 6.6,  top: 0x5d93c8, bot: 0xf6cf9c, fog: 0xe2cdaa, sunI: 1.55, hemiI: 0.78, sunC: 0xffbe78 },
-  { h: 8.5,  top: 0x2e7fc4, bot: 0xcfeef2, fog: 0xbfe3ea, sunI: 2.5,  hemiI: 1.02, sunC: 0xfff2d8 },
-  { h: 16.5, top: 0x2f7ab8, bot: 0xc4e6ec, fog: 0xb4dbe4, sunI: 2.35, hemiI: 0.98, sunC: 0xffe9c4 },
-  { h: 18.6, top: 0x3d5a96, bot: 0xf7b06a, fog: 0xe0b490, sunI: 1.25, hemiI: 0.62, sunC: 0xffa050 },
-  { h: 19.8, top: 0x1c2c52, bot: 0x8a5a6e, fog: 0x4a4258, sunI: 0.12, hemiI: 0.42, sunC: 0xff8c50 },
-  { h: 21.0, top: 0x0a1830, bot: 0x1c2f4a, fog: 0x16283f, sunI: 0.0,  hemiI: 0.32, sunC: 0xffd9a0 },
-  { h: 24.0, top: 0x0a1830, bot: 0x1c2f4a, fog: 0x16283f, sunI: 0.0,  hemiI: 0.32, sunC: 0xffd9a0 }
-];
-var _c1 = new THREE.Color(), _c2 = new THREE.Color();
-function skyLerpColor(a, b, t, target) { _c1.setHex(a); _c2.setHex(b); target.copy(_c1).lerp(_c2, t); }
 function updateSky() {
-  var h = S.hour, a = SKY_KEYS[0], b = SKY_KEYS[SKY_KEYS.length - 1];
-  for (var k = 0; k < SKY_KEYS.length - 1; k++) {
-    if (h >= SKY_KEYS[k].h && h <= SKY_KEYS[k + 1].h) { a = SKY_KEYS[k]; b = SKY_KEYS[k + 1]; break; }
-  }
-  var t = b.h > a.h ? (h - a.h) / (b.h - a.h) : 0;
-  skyLerpColor(a.top, b.top, t, skyUni.top.value);
-  skyLerpColor(a.bot, b.bot, t, skyUni.bottom.value);
-  skyLerpColor(a.fog, b.fog, t, scene.fog.color);
-  sun.intensity = lerp(a.sunI, b.sunI, t);
-  hemi.intensity = lerp(a.hemiI, b.hemiI, t);
-  skyLerpColor(a.sunC, b.sunC, t, sun.color);
-  hemi.color.copy(skyUni.bottom.value).lerp(_c1.setHex(0xffffff), 0.35);
-
-  /* Sun path: sunrise about 06:30 east, sunset about 19:30 west. Sky, sun and shadows move with the player. */
-  var dayT = (h - 6.5) / 13;
-  var ang = dayT * Math.PI;
-  var sx = Math.cos(ang), sy = Math.sin(ang) * 0.87, sz = 0.37;
-  var sl = Math.hypot(sx, sy, sz); sx /= sl; sy /= sl; sz /= sl;
-  sun.position.set(S.px + sx * 330, S.py + Math.max(sy, 0.04) * 330, S.pz + sz * 330);
-  sun.target.position.set(S.px, S.py, S.pz);
-  sun.target.updateMatrixWorld();
-  sky.position.copy(camera.position);
+  atmosphere.update(S.hour, S.px, S.py, S.pz, camera, performance.now() / 1000);
   starPoints.position.copy(camera.position);
-  sunBall.position.set(camera.position.x + sx * 3700, camera.position.y + sy * 3700, camera.position.z + sz * 3700);
-  sunBall.visible = sy > -0.06;
-  var nightT = ((h + 24 - 19.5) % 24) / 11;
-  var mang = nightT * Math.PI;
-  var mx = Math.cos(mang), my = Math.sin(mang) * 0.85 + 0.05, mz = -0.37;
-  var ml2 = Math.hypot(mx, my, mz); mx /= ml2; my /= ml2; mz /= ml2;
-  moonBall.position.set(camera.position.x + mx * 3700, camera.position.y + my * 3700, camera.position.z + mz * 3700);
-  moonBall.visible = isNight();
-  moonLight.position.set(S.px + mx * 300, S.py + my * 300, S.pz + mz * 300);
-  moonLight.target.position.set(S.px, S.py, S.pz);
-  moonLight.target.updateMatrixWorld();
-  moonLight.intensity = isNight() ? 0.5 : 0;
-  starMat.opacity = clamp((0.5 - hemi.intensity) * 2.4, 0, 0.95);
-  waterSunDir.value.set(sx, Math.max(sy, -0.2), sz);
+  starMat.opacity = Math.max(0, atmosphere.night * 1.4 - 0.5);
   if (lighthouseBeam) {
     lighthouseBeam.visible = isNight();
     lighthouseBeam.rotation.y = performance.now() * 0.00035;
@@ -8091,7 +8035,10 @@ function update(dt, tNow) {
   waterTime.value = tNow;
   waterMats.forEach(function (m) {
     m.uniforms.uTime.value = tNow;
-    m.uniforms.uSunDir.value.copy(waterSunDir.value);
+    m.uniforms.uSunDir.value.copy(atmosphere.sunDir);
+    m.uniforms.uSunColor.value.copy(atmosphere.sun.color).multiplyScalar(atmosphere.sun.intensity);
+    m.uniforms.uAmbient.value.copy(atmosphere.hemi.color).multiplyScalar(atmosphere.hemi.intensity);
+    m.uniforms.uSky.value.copy(atmosphere.uniforms.uTop.value);
   });
   var lavaPulse = 0.86 + Math.sin(tNow * 2.3) * 0.14;
   lavaMats.forEach(function (m, idx) {
@@ -8119,10 +8066,6 @@ function update(dt, tNow) {
     }
     ep.needsUpdate = true;
   }
-  clouds.forEach(function (c) {
-    c.position.x += dt * 2.4;
-    if (c.position.x > D(3000)) c.position.x = -D(3000);
-  });
   birds.forEach(function (b) {
     var a = tNow * b.sp * Math.PI * 2 + b.ph;
     b.g.position.set(S.px + Math.cos(a) * b.r, S.py + b.h + Math.sin(tNow * 0.8 + b.ph) * 1.8, S.pz + Math.sin(a) * b.r);
@@ -8680,6 +8623,7 @@ IA.diagnostics = {
   boulders: boulders.length,
   stoneNodes: nodes.filter(function (n) { return n.type === "stone"; }).length,
   stoneStats: stoneStats,
+  graphicsQuality: function () { return atmosphere.quality; },
   saveKey: saveRepository.key
 };
 if (window.console && console.info) {
@@ -8690,7 +8634,7 @@ player.rotation.y = S.face;
 refreshHUD();
 updateSky();
 
-var lastT = performance.now();
+var lastT = performance.now(), lastRenderT = lastT;
 function frame(now) {
   requestAnimationFrame(frame);
   try {
@@ -8698,7 +8642,9 @@ function frame(now) {
     lastT = now;
     if (!restartDialogOpen) update(dt, now / 1000);
     updateTreeFading(dt);
-    renderer.render(scene, camera);
+    atmosphere.monitor((now - lastRenderT) / 1000);
+    lastRenderT = now;
+    atmosphere.render(camera);
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
   }
