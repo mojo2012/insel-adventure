@@ -1,0 +1,6704 @@
+/**
+ * Insel Adventure - presentation and orchestration layer.
+ *
+ * Architecture (logic and presentation are separated):
+ * - assets/js/core.js: GameConfig, catalogs and pure game rules
+ *   (Inventory, ToolBelt, TimeSystem, SurvivalSystem, GameState).
+ * - assets/js/terrain-model.js: TerrainModel and RiverSystem - heights,
+ *   cliffs, rivers, trails, landmarks and forest density, with no
+ *   Three.js or DOM dependency.
+ * - assets/js/save-repository.js: SaveGameRepository - the save game in
+ *   browser localStorage under the key "insel-adventure-save-v1".
+ * - This file: Three.js scene, instanced vegetation, streamed forest,
+ *   player view, HUD, input and wiring between domain state and view.
+ *
+ * Player-facing text is standard German on purpose; identifiers and
+ * comments are English.
+ */
+(function () {
+"use strict";
+// Building the island takes a moment; boot after the page has loaded so
+// the menu is visible immediately.
+function boot() {
+var errBox = document.getElementById("errBox");
+function showErr(msg) { errBox.style.display = "block"; errBox.textContent = "Fehler: " + msg; }
+window.addEventListener("error", function (e) { showErr(e.message || "unbekannt"); });
+window.addEventListener("unhandledrejection", function (e) { showErr(String(e.reason)); });
+
+var IA = window.InselAdventure;
+var $ = function (id) { return document.getElementById(id); };
+var clamp = IA.MathUtils.clamp;
+var lerp = IA.MathUtils.lerp;
+var smooth = IA.MathUtils.smooth;
+// Callable adapters over the deterministic domain RNG, kept because the
+// procedural texture painters below use this shape everywhere.
+function mulberry(seed) {
+  var random = new IA.SeededRandom(seed);
+  return function () { return random.next(); };
+}
+var rng = mulberry(20261212);
+var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ================= Configuration and terrain (domain model) =================
+   Resolve configuration before generating anything: an existing save wins
+   (continuing rebuilds the same island size), then the ?insel= URL
+   parameter, then the normal default. */
+var saveRepository = new IA.SaveGameRepository();
+var existingSave = saveRepository.load();
+var config = IA.GameConfig.fromSaveAndUrl(existingSave, window.location.search);
+var terrain = new IA.TerrainModel(config);
+function D(value) { return config.distance(value); }  // authored distance
+function H(value) { return config.height(value); }    // authored height
+var WALK_SPEED = config.walkSpeed;
+var SPRINT_SPEED = config.sprintSpeed;
+var PEAKS = terrain.peaks;
+var LAKES = terrain.lakes;
+var VOLCANO = terrain.volcano;
+var RIVERS = terrain.rivers;
+var SPAWN = terrain.spawn;
+var LIGHTHOUSE = terrain.lighthouse;
+var NW_WRECK = terrain.northWestWreck;
+var LANDMARKS = terrain.landmarks;
+var TERRAIN_SIZE = terrain.terrainSize;
+var TERRAIN_SEG = terrain.terrainSegments;
+var TERRAIN_STEP = terrain.terrainStep;
+var terrainHeights = terrain.heights;
+function coastRadius(theta) { return terrain.coastRadius(theta); }
+function vnoise(x, z) { return terrain.noise.value(x / config.scale, z / config.scale); }
+function fbm(x, z) { return terrain.noise.fbm(x, z); }
+function moisture(x, z) { return terrain.moistureAt(x, z); }
+function riverInfo(x, z) { return terrain.riverInfo(x, z); }
+function waterLevelAt(x, z) { return terrain.waterLevelAt(x, z); }
+function coastDist(x, z) { return terrain.coastDistance(x, z); }
+function inLake(x, z, pad) { return terrain.inLake(x, z, pad); }
+// Single grounding query: height of the rendered terrain triangle.
+function groundH(x, z) { return terrain.groundHeightAt(x, z); }
+function groundSlope(x, z) { return terrain.slopeAt(x, z); }
+var _gn = null;
+function groundNormal(x, z) {
+  if (!_gn) _gn = new THREE.Vector3();
+  var v = terrain.slopeVectorAt(x, z);
+  return _gn.set(-v.x, 1, -v.z).normalize();
+}
+function groundBaseY(x, z, r) { return terrain.baseYAt(x, z, r); }
+
+var scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xbfe3ea, 220, 1550);
+var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, Math.max(9000, D(6200)));
+var renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+/* Software rendering (preview environments without a GPU) is extremely slow: fewer pixels and no shadows there; real GPU devices keep full quality. */
+var softwareRenderer = false;
+try {
+  var glCtx = renderer.getContext();
+  var dbgExt = glCtx.getExtension("WEBGL_debug_renderer_info");
+  var rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL)) : "";
+  if (/swiftshader|llvmpipe|software/i.test(rendererName)) {
+    softwareRenderer = true;
+    renderer.setPixelRatio(0.3);
+    renderer.shadowMap.enabled = false;
+  }
+} catch (e) { /* Without debug info, simply use full quality. */ }
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.24;
+if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+$("game").appendChild(renderer.domElement);
+
+var hemi = new THREE.HemisphereLight(0xcfeaf5, 0x8a7a52, 0.85);
+scene.add(hemi);
+var sun = new THREE.DirectionalLight(0xfff2d8, 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(innerWidth < 700 ? 1024 : 1536, innerWidth < 700 ? 1024 : 1536);
+sun.shadow.camera.left = -88; sun.shadow.camera.right = 88;
+sun.shadow.camera.top = 88; sun.shadow.camera.bottom = -88;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 760;
+sun.shadow.bias = -0.0006;
+scene.add(sun); scene.add(sun.target);
+var moonLight = new THREE.DirectionalLight(0x8fb2e8, 0);
+scene.add(moonLight); scene.add(moonLight.target);
+
+function mat(color, rough, flat) {
+  return new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.9 : rough, metalness: 0, flatShading: !!flat });
+}
+
+/* Sky */
+var skyUni = {
+  top: { value: new THREE.Color(0x2e7fc4) },
+  bottom: { value: new THREE.Color(0xcfeef2) }
+};
+var sky = new THREE.Mesh(
+  new THREE.SphereGeometry(Math.max(4300, D(4300)), 24, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: skyUni,
+    vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+    fragmentShader: "uniform vec3 top; uniform vec3 bottom; varying vec3 vP;" +
+      "void main(){ float t = clamp(normalize(vP).y * 1.6 + 0.18, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(t, 0.8)), 1.0); }"
+  })
+);
+sky.frustumCulled = false;
+scene.add(sky);
+
+var sunBall = new THREE.Mesh(new THREE.SphereGeometry(118, 20, 14),
+  new THREE.MeshBasicMaterial({ color: 0xffdf8a, fog: false }));
+sunBall.frustumCulled = false;
+scene.add(sunBall);
+var moonBall = new THREE.Mesh(new THREE.SphereGeometry(72, 20, 14),
+  new THREE.MeshBasicMaterial({ color: 0xe8eefc, fog: false }));
+moonBall.frustumCulled = false;
+scene.add(moonBall);
+
+/* Stars */
+var starMat, starPoints;
+(function stars() {
+  var n = 900, pos = new Float32Array(n * 3);
+  for (var i = 0; i < n; i++) {
+    var th = rng() * Math.PI * 2, ph = Math.acos(rng() * 0.95);
+    var r = Math.max(4100, D(4100));
+    pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    pos[i * 3 + 1] = r * Math.cos(ph) + 40;
+    pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+  starPoints = new THREE.Points(g, starMat);
+  starPoints.frustumCulled = false;
+  scene.add(starPoints);
+})();
+
+/* Ground detail textures: fine grass structure and sand/rock grain, procedurally painted and tileable, laid over vertex colours by the shader. */
+function groundDetailTexture(kind) {
+  var size = kind === "grass" ? 512 : 256;
+  var cv = document.createElement("canvas"); cv.width = cv.height = size;
+  var ctx = cv.getContext("2d");
+  var r = mulberry(kind === "grass" ? 424242 : 131313);
+  function wrapped(x, y, margin, draw) {
+    for (var ox = -size; ox <= size; ox += size) {
+      for (var oy = -size; oy <= size; oy += size) {
+        if (x + ox > -margin && x + ox < size + margin &&
+            y + oy > -margin && y + oy < size + margin) draw(x + ox, y + oy);
+      }
+    }
+  }
+  var i;
+  if (kind === "grass") {
+    ctx.fillStyle = "#c3cda6"; ctx.fillRect(0, 0, size, size);
+    /* Soft colour patches: fresh green and yellow-green areas. */
+    for (i = 0; i < 55; i++) {
+      var bx = r() * size, by = r() * size, br = 30 + r() * 90;
+      var hue = 72 + r() * 46, li = 50 + r() * 24;
+      wrapped(bx, by, br, function (x, y) {
+        var g = ctx.createRadialGradient(x, y, 0, x, y, br);
+        g.addColorStop(0, "hsla(" + hue + ",42%," + li + "%,0.20)");
+        g.addColorStop(1, "hsla(" + hue + ",42%," + li + "%,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, br, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    /* Small earth patches between the blades. */
+    for (i = 0; i < 450; i++) {
+      var ex = r() * size, ey = r() * size, er = 1 + r() * 3.2, erot = r() * 3;
+      ctx.fillStyle = "hsla(32,34%," + (30 + r() * 18) + "%,0.28)";
+      wrapped(ex, ey, 8, function (x, y) {
+        ctx.beginPath(); ctx.ellipse(x, y, er * 1.5, er, erot, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    /* Thousands of individual grass blades, a few dry ones among them. */
+    ctx.lineCap = "round";
+    for (i = 0; i < 4200; i++) {
+      var gx = r() * size, gy = r() * size, len = 4 + r() * 8;
+      var ang = -Math.PI / 2 + (r() - 0.5) * 1.5;
+      var dry = r() < 0.14;
+      ctx.strokeStyle = dry
+        ? "hsla(46,48%," + (48 + r() * 16) + "%,0.75)"
+        : "hsla(" + (84 + r() * 48) + "," + (38 + r() * 28) + "%," + (26 + r() * 30) + "%,0.8)";
+      ctx.lineWidth = 1 + r() * 1.3;
+      var dx = Math.cos(ang) * len, dy = Math.sin(ang) * len;
+      wrapped(gx, gy, 14, function (x, y) {
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + dx * 0.4, y + dy * 0.6, x + dx, y + dy); ctx.stroke();
+      });
+    }
+    /* Clover leaves. */
+    for (i = 0; i < 280; i++) {
+      var cx = r() * size, cy = r() * size, ca = r() * 3;
+      ctx.fillStyle = "hsla(" + (105 + r() * 25) + ",46%," + (30 + r() * 14) + "%,0.85)";
+      wrapped(cx, cy, 8, function (x, y) {
+        for (var k = 0; k < 3; k++) {
+          var a = ca + k * 2.1;
+          ctx.beginPath(); ctx.arc(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6, 2.4, 0, Math.PI * 2); ctx.fill();
+        }
+      });
+    }
+    /* Tiny blossoms glinting in the grass. */
+    var speck = ["#ffffff", "#f6d860", "#f2b8d0", "#c9a6e8"];
+    for (i = 0; i < 245; i++) {
+      var fx = r() * size, fy = r() * size, fr = 1.1 + r() * 1.5;
+      ctx.fillStyle = speck[Math.floor(r() * speck.length)]; ctx.globalAlpha = 0.75;
+      wrapped(fx, fy, 4, function (x, y) { ctx.beginPath(); ctx.arc(x, y, fr, 0, Math.PI * 2); ctx.fill(); });
+      ctx.globalAlpha = 1;
+    }
+  } else {
+    ctx.fillStyle = "#d8d2c2"; ctx.fillRect(0, 0, size, size);
+    for (i = 0; i < 2400; i++) {
+      var sx = r() * size, sy = r() * size;
+      ctx.fillStyle = "hsla(" + (28 + r() * 30) + "," + (8 + r() * 22) + "%," + (42 + r() * 42) + "%,0.38)";
+      wrapped(sx, sy, 3, function (x, y) { ctx.fillRect(x, y, 1.4, 1.4); });
+    }
+    for (i = 0; i < 160; i++) {
+      var px = r() * size, py = r() * size, pr = 2 + r() * 5, prot = r() * 3;
+      var pl = 44 + r() * 26;
+      wrapped(px, py, 10, function (x, y) {
+        ctx.fillStyle = "hsla(36,12%," + pl + "%,0.8)";
+        ctx.beginPath(); ctx.ellipse(x, y, pr, pr * 0.72, prot, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "hsla(40,20%,82%,0.5)";
+        ctx.beginPath(); ctx.ellipse(x - pr * 0.25, y - pr * 0.25, pr * 0.45, pr * 0.3, prot, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  }
+  var t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+var grassDetailTex = groundDetailTexture("grass");
+var gritDetailTex = groundDetailTexture("grit");
+
+/* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
+(function island() {
+  var size = TERRAIN_SIZE, seg = TERRAIN_SEG;
+  var heights = terrainHeights;
+  var row0 = seg + 1;
+  var positions = new Float32Array(row0 * row0 * 3);
+  var i, x, z, h;
+  for (i = 0; i < row0 * row0; i++) {
+    positions[i * 3] = -size / 2 + (i % row0) * TERRAIN_STEP;
+    positions[i * 3 + 1] = heights[i];
+    positions[i * 3 + 2] = -size / 2 + Math.floor(i / row0) * TERRAIN_STEP;
+  }
+  var indices = new Uint32Array(seg * seg * 6);
+  var ii = 0;
+  var stride = softwareRenderer ? 2 : 1;
+  for (var iz2 = 0; iz2 < seg; iz2 += stride) {
+    for (var ix2 = 0; ix2 < seg; ix2 += stride) {
+      var a2 = iz2 * row0 + ix2, b2 = a2 + stride, c2 = a2 + row0 * stride, d2 = c2 + stride;
+      indices[ii++] = a2; indices[ii++] = c2; indices[ii++] = b2;
+      indices[ii++] = b2; indices[ii++] = c2; indices[ii++] = d2;
+    }
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setIndex(new THREE.BufferAttribute(indices.subarray(0, ii), 1));
+  var p = geo.attributes.position;
+  var colors = new Float32Array(p.count * 3);
+  /* aGround: x = meadow amount, y = sand/rock grain amount; controls the detail texture. */
+  var groundAttrs = new Float32Array(p.count * 2);
+  var cSand = new THREE.Color(0xeed9a3), cSandWet = new THREE.Color(0xd9bd82);
+  var cGrass = new THREE.Color(0x67ac52), cGrassDark = new THREE.Color(0x356b34);
+  var cLush = new THREE.Color(0x43954a), cDry = new THREE.Color(0xb3a95c);
+  var cRock = new THREE.Color(0x837f74), cRockDark = new THREE.Color(0x5d5a52);
+  var cSnow = new THREE.Color(0xf4f7f7), cSea = new THREE.Color(0xcbb27e);
+  var cFoam = new THREE.Color(0xffffff), cGravel = new THREE.Color(0xb8a888);
+  var cBasalt = new THREE.Color(0x3a3633), cAsh = new THREE.Color(0x6e6862);
+  var cWetBed = new THREE.Color(0x4d5a4a);
+  var c = new THREE.Color();
+  var step = size / seg, row = seg + 1;
+  for (i = 0; i < p.count; i++) {
+    var gx = i % row, gz = Math.floor(i / row);
+    x = -size / 2 + gx * step; z = -size / 2 + gz * step; h = heights[i];
+    var hx = heights[i + (gx < seg ? 1 : -1)] - h;
+    var hz = heights[i + (gz < seg ? row : -row)] - h;
+    var slope = Math.hypot(hx, hz) / step;
+    var moist = moisture(x, z);
+    var n = 0.5 + 0.5 * vnoise(x * 0.012, z * 0.012);
+    var patch = 0.5 + 0.5 * vnoise(x * 0.0035 + 61.0, z * 0.0035 + 17.0);
+    var ri = riverInfo(x, z);
+    var vdist = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
+    if (h < -0.3) c.copy(cSea);
+    else if (h < 0.35) c.copy(cSandWet);
+    else if (h < 2.3) c.copy(cSand).lerp(cGrass, smooth(1.5, 2.6, h) * 0.5);
+    else {
+      c.copy(cGrass).lerp(cGrassDark, clamp(moist * 0.9 + 0.25, 0, 1) * 0.85);
+      if (moist < -0.18) c.lerp(cDry, clamp((-moist - 0.18) * 1.5, 0, 0.75));
+      c.lerp(cGrassDark, n * 0.30);
+      c.lerp(cDry, patch * patch * 0.22);
+      /* Meadow patches: lush and dry spots alternate over short distances. */
+      var meadowPatch = vnoise(x * 0.006 + 7.3, z * 0.006 + 3.1);
+      c.lerp(cDry, smooth(0.22, 0.85, meadowPatch) * 0.30 * (moist < 0 ? 1 : 0.45));
+      c.lerp(cLush, smooth(0.28, 0.9, -meadowPatch) * 0.32);
+      /* Lush green in the river floodplains. */
+      if (ri && !ri.dry && ri.dist < ri.valley + 40 && h < ri.bed + 26) {
+        c.lerp(cLush, smooth(ri.valley + 40, ri.valley * 0.35, ri.dist) * 0.65);
+      }
+      /* Tree line: higher ground becomes alpine and sparse. */
+      if (h > H(105)) c.lerp(cDry, smooth(H(105), H(150), h) * 0.45);
+    }
+    /* Gravel and sand banks along the banks. */
+    if (ri && ri.dist < ri.valley * 0.62 && h < ri.bed + 1.6 && h > -0.3) {
+      c.lerp(cGravel, 0.75);
+      /* Under water: dark wet gravel gives the water depth. */
+      if (!ri.dry && h < ri.bed + 0.9) c.lerp(cWetBed, 0.72);
+    }
+    if (slope > 0.34) {
+      c.lerp(cRock, smooth(0.34, 0.72, slope) * 0.94);
+      /* Rock strata on steep faces. */
+      var strata = 0.5 + 0.5 * Math.sin(h * 0.55 + n * 2.2);
+      c.lerp(cRockDark, strata * smooth(0.45, 0.9, slope) * 0.55);
+    }
+    if (h > H(120) && vdist > VOLCANO.r) c.lerp(cRock, smooth(H(120), H(160), h) * 0.75);
+    if (h > H(150) && vdist > VOLCANO.r * 0.92 && slope < 0.85) {
+      c.lerp(cSnow, smooth(H(150), H(178), h) * (1 - smooth(0.55, 0.85, slope) * 0.7));
+    }
+    /* Volcano: dark basalt, ash at the crater, no snow. */
+    if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
+      var vf = smooth(VOLCANO.r * 1.04, VOLCANO.r * 0.62, vdist);
+      c.lerp(cBasalt, vf * (0.45 + smooth(H(70), H(160), h) * 0.5));
+      if (vdist < VOLCANO.crater * 1.7) {
+        c.lerp(cAsh, smooth(VOLCANO.crater * 1.7, VOLCANO.crater * 0.5, vdist) * 0.55);
+      }
+      var streak = 0.5 + 0.5 * Math.sin(Math.atan2(z - VOLCANO.z, x - VOLCANO.x) * 23 + vdist * 0.02);
+      c.lerp(cRockDark, vf * streak * 0.30);
+    }
+    if (h > -0.28 && h < 0.38) c.lerp(cFoam, 0.5);
+    var v = 0.92 + n * 0.13;
+    colors[i * 3] = c.r * v; colors[i * 3 + 1] = c.g * v; colors[i * 3 + 2] = c.b * v;
+    /* Meadow detail only where grass really grows: not on beaches, cliff faces, volcano or river gravel. */
+    var meadowAmt = smooth(1.7, 3.4, h) * (1 - smooth(H(108), H(142), h)) *
+      (1 - smooth(0.36, 0.66, slope));
+    if (vdist < VOLCANO.r * 1.05) {
+      meadowAmt *= smooth(VOLCANO.r * 1.05, VOLCANO.r * 0.72, vdist);
+    }
+    if (ri && ri.dist < ri.valley * 0.62 && h < ri.bed + 1.6) meadowAmt *= 0.12;
+    var gritAmt = h < 2.3 ? 0.9 : 0;
+    gritAmt = Math.max(gritAmt, smooth(0.36, 0.7, slope) * 0.85);
+    if (ri && ri.dist < ri.valley * 0.62 && h < ri.bed + 1.6 && h > -0.3) {
+      gritAmt = Math.max(gritAmt, 0.9);
+    }
+    if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
+      gritAmt = Math.max(gritAmt, smooth(VOLCANO.r * 1.04, VOLCANO.r * 0.62, vdist) * 0.7);
+    }
+    if (h > H(150)) gritAmt *= 1 - smooth(H(150), H(178), h) * 0.85;
+    groundAttrs[i * 2] = meadowAmt;
+    groundAttrs[i * 2 + 1] = gritAmt * (1 - meadowAmt);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute("aGround", new THREE.BufferAttribute(groundAttrs, 2));
+  geo.computeVertexNormals();
+  var terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  terrainMat.onBeforeCompile = function (shader) {
+    shader.uniforms.uGrassDetail = { value: grassDetailTex };
+    shader.uniforms.uGritDetail = { value: gritDetailTex };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>",
+        "#include <common>\nattribute vec2 aGround;\nvarying vec2 vGround;\nvarying vec2 vWorldXZ;")
+      .replace("#include <begin_vertex>",
+        "#include <begin_vertex>\nvGround = aGround;\nvWorldXZ = position.xz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>",
+        "#include <common>\nuniform sampler2D uGrassDetail;\nuniform sampler2D uGritDetail;\nvarying vec2 vGround;\nvarying vec2 vWorldXZ;")
+      .replace("#include <color_fragment>", [
+        "#include <color_fragment>",
+        "vec3 gritDetail = texture2D(uGritDetail, vWorldXZ / 5.0).rgb;",
+        "vec3 grassFine = texture2D(uGrassDetail, vWorldXZ / 4.6).rgb;",
+        /* A second rotated, larger sample breaks up tiling. */
+        "vec2 rotXZ = mat2(0.8, -0.6, 0.6, 0.8) * vWorldXZ;",
+        "vec3 grassMacro = texture2D(uGrassDetail, rotXZ / 34.0 + 0.37).rgb;",
+        "vec3 grassDetail = grassFine * (0.60 + 0.66 * grassMacro);",
+        /* Fade detail with distance to avoid shimmering. */
+        "float detailFade = exp(-length(vViewPosition) * 0.0021);",
+        "grassDetail = mix(vec3(0.92), grassDetail, 0.22 + 0.78 * detailFade);",
+        "gritDetail = mix(vec3(0.94), gritDetail, 0.55 + 0.45 * detailFade);",
+        "vec3 groundDetail = mix(vec3(1.0), gritDetail * 1.06, vGround.y);",
+        "groundDetail = mix(groundDetail, grassDetail * 1.30, vGround.x);",
+        "diffuseColor.rgb *= groundDetail;"
+      ].join("\n"));
+  };
+  terrainMat.customProgramCacheKey = function () { return "terrain-detail"; };
+  var m = new THREE.Mesh(geo, terrainMat);
+  m.receiveShadow = true;
+  scene.add(m);
+})();
+
+/* ================= Water =================
+   One shader for sea, lakes and rivers: depth colour, fresnel, moving wave normals, sun glints and foam. River water sits 0.85 above the flat bed and extends under the banks, so there are no gaps or z-fighting flicker. */
+var waterTime = { value: 0 };
+var waterSunDir = { value: new THREE.Vector3(0.4, 0.8, 0.3) };
+function makeWaterMaterial(kind) {
+  var isRiver = kind === "river";
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      {
+        uTime: { value: 0 },
+        uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
+        uDeep: { value: new THREE.Color(isRiver ? 0x0d5a73 : 0x0a4d6e) },
+        uShallow: { value: new THREE.Color(isRiver ? 0x3fa8bf : 0x2f9db8) },
+        uSky: { value: new THREE.Color(0xbfe6f2) },
+        uOpacity: { value: isRiver ? 0.93 : 0.90 }
+      }
+    ]),
+    defines: isRiver ? { RIVER: 1 } : (kind === "lake" ? { LAKE: 1 } : {}),
+    vertexShader: [
+      "#include <fog_pars_vertex>",
+      "varying vec3 vWorld;",
+      "varying vec2 vUv;",
+      "#ifdef RIVER",
+      "attribute float aFoam;",
+      "varying float vFoam;",
+      "#endif",
+      "void main() {",
+      "  vUv = uv;",
+      "#ifdef RIVER",
+      "  vFoam = aFoam;",
+      "#endif",
+      "  vec4 wp = modelMatrix * vec4(position, 1.0);",
+      "  vWorld = wp.xyz;",
+      "  vec4 mvPosition = viewMatrix * wp;",
+      "  gl_Position = projectionMatrix * mvPosition;",
+      "#include <fog_vertex>",
+      "}"
+    ].join("\n"),
+    fragmentShader: [
+      "#include <fog_pars_fragment>",
+      "uniform float uTime;",
+      "uniform vec3 uSunDir;",
+      "uniform vec3 uDeep;",
+      "uniform vec3 uShallow;",
+      "uniform vec3 uSky;",
+      "uniform float uOpacity;",
+      "varying vec3 vWorld;",
+      "varying vec2 vUv;",
+      "#ifdef RIVER",
+      "varying float vFoam;",
+      "#endif",
+      "float whash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+      "float wnoise(vec2 p) {",
+      "  vec2 i = floor(p), f = fract(p);",
+      "  vec2 u = f * f * (3.0 - 2.0 * f);",
+      "  return mix(mix(whash(i), whash(i + vec2(1, 0)), u.x),",
+      "             mix(whash(i + vec2(0, 1)), whash(i + vec2(1, 1)), u.x), u.y);",
+      "}",
+      "void main() {",
+      "  vec2 flowUv;",
+      "  float edge;",
+      "#ifdef RIVER",
+      "  /* vUv.y runs downstream: the pattern flows downhill. */",
+      "  flowUv = vec2(vUv.x * 3.0, vUv.y * 2.6 - uTime * 0.85);",
+      "  edge = abs(vUv.x - 0.5) * 2.0;",
+      "#else",
+      "  flowUv = vWorld.xz * 0.055 + vec2(uTime * 0.045, uTime * 0.028);",
+      "#ifdef LAKE",
+      "  edge = length(vUv - 0.5) * 2.0;",
+      "#else",
+      "  edge = 0.45;",
+      "#endif",
+      "#endif",
+      "  float n1 = wnoise(flowUv * 2.1);",
+      "  float n2 = wnoise(flowUv * 5.3 + 17.0);",
+      "  float n3 = wnoise(flowUv * 11.0 - uTime * 0.35);",
+      "  vec3 N = normalize(vec3(",
+      "    (n1 - 0.5) * 0.55 + (n3 - 0.5) * 0.30,",
+      "    1.0,",
+      "    (n2 - 0.5) * 0.55 + (n1 - 0.5) * 0.25));",
+      "  vec3 V = normalize(cameraPosition - vWorld);",
+      "  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);",
+      "  /* Deep dark centre, shallow bright banks. */",
+      "  float depthMix = smoothstep(1.0, 0.15, edge);",
+      "  vec3 col = mix(uShallow, uDeep, depthMix * 0.85 + n1 * 0.15);",
+      "  col = mix(col, uSky, fres * 0.55);",
+      "  /* Sun glints on the waves. */",
+      "  vec3 H = normalize(V + normalize(uSunDir));",
+      "  float spec = pow(max(dot(N, H), 0.0), 140.0);",
+      "  float sparkle = smoothstep(0.72, 0.95, n3) * 0.35;",
+      "  col += vec3(1.0, 0.96, 0.86) * (spec * 1.1 + sparkle * max(uSunDir.y, 0.0));",
+      "  /* Foam at the bank edge and in rapids, in downstream stripes. */",
+      "  float foamBand = smoothstep(0.78, 0.97, edge);",
+      "#ifdef RIVER",
+      "  foamBand = max(foamBand * 0.8, vFoam);",
+      "#endif",
+      "  float foamN = wnoise(vec2(flowUv.x * 6.0, flowUv.y * 9.0));",
+      "  float foam = foamBand * smoothstep(0.45, 0.8, foamN + foamBand * 0.35);",
+      "  col = mix(col, vec3(0.97, 0.99, 1.0), clamp(foam, 0.0, 1.0) * 0.85);",
+      "  float alpha = uOpacity * (0.82 + 0.18 * depthMix);",
+      "  alpha = max(alpha, clamp(foam, 0.0, 1.0) * 0.95);",
+      "  gl_FragColor = vec4(col, alpha);",
+      "#include <fog_fragment>",
+      "}"
+    ].join("\n")
+  });
+}
+var seaWaterMat = makeWaterMaterial("sea");
+var lakeWaterMat = makeWaterMaterial("lake");
+var riverWaterMat = makeWaterMaterial("river");
+var waterMats = [seaWaterMat, lakeWaterMat, riverWaterMat];
+var water = new THREE.Mesh(new THREE.CircleGeometry(Math.max(7200, D(7200)), 64), seaWaterMat);
+water.rotation.x = -Math.PI / 2; water.position.y = 0;
+water.renderOrder = 2;
+scene.add(water);
+LAKES.forEach(function (lk) {
+  var lake = new THREE.Mesh(new THREE.CircleGeometry(lk.r * 0.97, 48), lakeWaterMat);
+  lake.rotation.x = -Math.PI / 2;
+  lake.position.set(lk.x, lk.level, lk.z);
+  lake.renderOrder = 2;
+  scene.add(lake);
+});
+
+/* River water ribbons follow the carved channel; half-width is measured from the real terrain and extends under the banks so the shoreline stays closed. */
+(function riverWater() {
+  var cross = [-1.3, -1.0, -0.55, 0, 0.55, 1.0, 1.3];
+  RIVERS.forEach(function (rv) {
+    if (rv.dry) return;
+    var path = rv.path;
+    /* Measure bank width from the terrain and smooth it. */
+    var halves = path.map(function (p, i) {
+      var q = path[Math.min(i + 1, path.length - 1)];
+      var o = path[Math.max(i - 1, 0)];
+      var tx = q.x - o.x, tz = q.z - o.z;
+      var tl = Math.hypot(tx, tz) || 1;
+      tx /= tl; tz /= tl;
+      var sum = 0;
+      for (var side = -1; side <= 1; side += 2) {
+        var found = 26;
+        for (var d = 2; d <= 30; d += 2) {
+          if (groundH(p.x - tz * side * d, p.z + tx * side * d) > p.bed + 1.05) { found = d; break; }
+        }
+        sum += found;
+      }
+      var half = clamp(sum / 2, 3.4, 24);
+      if (p.bed < 0.4) half = Math.max(half, 9 + p.prog * 8);
+      return half;
+    });
+    for (var sm = 0; sm < 2; sm++) {
+      halves = halves.map(function (h, i) {
+        var a = halves[Math.max(0, i - 1)], b = halves[Math.min(halves.length - 1, i + 1)];
+        return (a + h * 2 + b) / 4;
+      });
+    }
+    var pos = [], uv = [], foam = [], idx = [], distAcc = 0;
+    for (var i = 0; i < path.length; i++) {
+      var p = path[i];
+      var half = halves[i];
+      p.half = half;
+      var q2 = path[Math.min(i + 1, path.length - 1)];
+      var o2 = path[Math.max(i - 1, 0)];
+      var tx2 = q2.x - o2.x, tz2 = q2.z - o2.z;
+      var tl2 = Math.hypot(tx2, tz2) || 1;
+      tx2 /= tl2; tz2 /= tl2;
+      if (i > 0) distAcc += Math.hypot(p.x - path[i - 1].x, p.z - path[i - 1].z);
+      /* Rapids foam derived from the gradient. */
+      var drop = i < path.length - 1
+        ? (p.bed - q2.bed) / Math.max(Math.hypot(q2.x - p.x, q2.z - p.z), 1) : 0;
+      var foamAmt = clamp((drop - 0.02) * 11, 0, 0.95);
+      if (p.prog > 0.97 && p.bed > 0.5) foamAmt = Math.max(foamAmt, 0.55);
+      for (var ci = 0; ci < cross.length; ci++) {
+        var off = cross[ci] * half;
+        var wy = p.bed + (Math.abs(cross[ci]) > 1.05 ? 0.30 : 0.85);
+        pos.push(p.x - tz2 * off, wy, p.z + tx2 * off);
+        uv.push(cross[ci] / 2.6 + 0.5, distAcc / 16);
+        foam.push(foamAmt * (1 - Math.abs(cross[ci]) * 0.35));
+      }
+      if (i > 0) {
+        var a3 = (i - 1) * cross.length;
+        for (var cj = 0; cj < cross.length - 1; cj++) {
+          idx.push(a3 + cj, a3 + cj + 1, a3 + cj + cross.length);
+          idx.push(a3 + cj + 1, a3 + cj + cross.length + 1, a3 + cj + cross.length);
+        }
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute("aFoam", new THREE.Float32BufferAttribute(foam, 1));
+    geo.setIndex(idx);
+    var mesh = new THREE.Mesh(geo, riverWaterMat);
+    mesh.renderOrder = 3;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+  });
+})();
+
+/* ================= Trees: textures and geometry =================
+   Bark, leaves, pine needles and palm fronds are procedurally painted and applied to deformed geometry. All parts are unit geometries and instanced; canopies sit exactly on trunk ends. */
+function treeCanvas(size) {
+  var cv = document.createElement("canvas"); cv.width = cv.height = size; return cv;
+}
+function treeTexture(cv, rx, ry) {
+  var t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx || 1, ry || 1);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+/* Wrap elements at the edges so the texture tiles seamlessly. */
+function tileDraw(size, x, y, margin, draw) {
+  for (var ox = -size; ox <= size; ox += size) {
+    for (var oy = -size; oy <= size; oy += size) {
+      if (x + ox > -margin && x + ox < size + margin &&
+          y + oy > -margin && y + oy < size + margin) draw(x + ox, y + oy);
+    }
+  }
+}
+function barkTexture(palm) {
+  var size = 256, cv = treeCanvas(size), ctx = cv.getContext("2d");
+  var r = mulberry(palm ? 777001 : 555001);
+  var i, px, py;
+  ctx.fillStyle = palm ? "#b7a586" : "#ab8c66";
+  ctx.fillRect(0, 0, size, size);
+  if (!palm) {
+    /* Vertical bark plates: bright ridges, dark sections. */
+    for (i = 0; i < Math.max(40, Math.round(150 * config.scale)); i++) {
+      px = r() * size; py = r() * size;
+      var pw = 3 + r() * 8, ph = 46 + r() * 120, rot = (r() - 0.5) * 0.06;
+      ctx.fillStyle = r() < 0.55
+        ? "hsla(34,32%," + (58 + r() * 16) + "%,0.55)"
+        : "hsla(28,36%," + (26 + r() * 14) + "%,0.55)";
+      tileDraw(size, px, py, 140, function (x, y) {
+        ctx.beginPath(); ctx.ellipse(x, y, pw, ph / 2, rot, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    /* Deep cracks. */
+    ctx.lineCap = "round";
+    for (i = 0; i < 64; i++) {
+      px = r() * size; py = r() * size;
+      var len = 50 + r() * 130, wob = (r() - 0.5) * 14;
+      ctx.strokeStyle = "hsla(24,40%," + (13 + r() * 10) + "%,0.85)";
+      ctx.lineWidth = 1.4 + r() * 2.2;
+      tileDraw(size, px, py, 150, function (x, y) {
+        ctx.beginPath(); ctx.moveTo(x, y - len / 2);
+        ctx.quadraticCurveTo(x + wob, y, x + wob * 0.4, y + len / 2); ctx.stroke();
+      });
+    }
+    /* Branch holes. */
+    for (i = 0; i < 9; i++) {
+      px = r() * size; py = r() * size;
+      var kr = 3 + r() * 5;
+      tileDraw(size, px, py, 16, function (x, y) {
+        ctx.fillStyle = "hsla(26,38%,20%,0.9)";
+        ctx.beginPath(); ctx.ellipse(x, y, kr * 0.75, kr, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "hsla(34,34%,52%,0.8)"; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(x, y, kr * 1.25, kr * 1.6, 0, 0, Math.PI * 2); ctx.stroke();
+      });
+    }
+  } else {
+    /* Palm trunk: ring scars from old fronds plus fibres. */
+    for (i = 0; i < 12; i++) {
+      var ry = (i + r() * 0.35) * (size / 12);
+      ctx.fillStyle = "hsla(30,26%,30%,0.55)"; ctx.fillRect(0, ry, size, 3.2);
+      ctx.fillStyle = "hsla(40,30%,72%,0.5)"; ctx.fillRect(0, ry + 3.2, size, 2.4);
+    }
+    ctx.lineCap = "round";
+    for (i = 0; i < 420; i++) {
+      px = r() * size; py = r() * size;
+      var fl = 8 + r() * 22, fa = (r() - 0.5) * 0.5;
+      ctx.strokeStyle = "hsla(" + (28 + r() * 18) + ",26%," + (30 + r() * 34) + "%,0.5)";
+      ctx.lineWidth = 1 + r() * 1.2;
+      tileDraw(size, px, py, 30, function (x, y) {
+        ctx.beginPath(); ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.sin(fa) * fl, y + fl); ctx.stroke();
+      });
+    }
+    for (i = 0; i < 90; i++) {
+      px = r() * size; py = r() * size;
+      var sr = 3 + r() * 9, srot = r() * 3;
+      ctx.fillStyle = "hsla(28,24%," + (26 + r() * 16) + "%,0.35)";
+      tileDraw(size, px, py, 16, function (x, y) {
+        ctx.beginPath(); ctx.ellipse(x, y, sr, sr * 0.6, srot, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  }
+  return treeTexture(cv, 2, palm ? 7 : 3);
+}
+function leafTexture() {
+  var size = 256, cv = treeCanvas(size), ctx = cv.getContext("2d");
+  var r = mulberry(909090);
+  var i, px, py;
+  ctx.fillStyle = "#2e4d26"; ctx.fillRect(0, 0, size, size);
+  /* Dark shadow pockets inside the canopy. */
+  for (i = 0; i < 46; i++) {
+    px = r() * size; py = r() * size;
+    var br = 22 + r() * 52;
+    tileDraw(size, px, py, br, function (x, y) {
+      var g = ctx.createRadialGradient(x, y, 0, x, y, br);
+      g.addColorStop(0, "hsla(110,42%,14%,0.4)");
+      g.addColorStop(1, "hsla(110,42%,14%,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, br, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  /* Thousands of individual leaves, a few sunny yellow-green ones. */
+  for (i = 0; i < 1250; i++) {
+    px = r() * size; py = r() * size;
+    var la = r() * Math.PI * 2, ll = 8 + r() * 9, lw = ll * (0.34 + r() * 0.16);
+    var sun = r() > 0.92;
+    var hue = sun ? 72 + r() * 22 : 92 + r() * 42;
+    var li = 22 + r() * 26 + (sun ? 10 : 0);
+    var ca = Math.cos(la), sa = Math.sin(la);
+    ctx.fillStyle = "hsl(" + hue + "," + (40 + r() * 20) + "%," + li + "%)";
+    tileDraw(size, px, py, 20, function (x, y) {
+      ctx.beginPath();
+      ctx.moveTo(x - ca * ll / 2, y - sa * ll / 2);
+      ctx.quadraticCurveTo(x - sa * lw, y + ca * lw, x + ca * ll / 2, y + sa * ll / 2);
+      ctx.quadraticCurveTo(x + sa * lw, y - ca * lw, x - ca * ll / 2, y - sa * ll / 2);
+      ctx.fill();
+    });
+  }
+  return treeTexture(cv, 3, 3);
+}
+function pineTexture() {
+  var size = 256, cv = treeCanvas(size), ctx = cv.getContext("2d");
+  var r = mulberry(313131);
+  var i, px, py;
+  ctx.fillStyle = "#223d24"; ctx.fillRect(0, 0, size, size);
+  /* Shadow bands between branch tiers. */
+  for (i = 0; i < 7; i++) {
+    var by = i * 38 + r() * 10;
+    var g = ctx.createLinearGradient(0, by, 0, by + 20);
+    g.addColorStop(0, "hsla(140,40%,9%,0.45)");
+    g.addColorStop(1, "hsla(140,40%,9%,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, by, size, 20);
+  }
+  /* Needle tufts, all angled downward. */
+  ctx.lineCap = "round";
+  for (i = 0; i < 2400; i++) {
+    px = r() * size; py = r() * size;
+    var ang = (r() - 0.5) * 1.3, len = 6 + r() * 7;
+    ctx.strokeStyle = "hsl(" + (125 + r() * 30) + "," + (32 + r() * 16) + "%," + (16 + r() * 20) + "%)";
+    ctx.lineWidth = 1.3;
+    tileDraw(size, px, py, 16, function (x, y) {
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.sin(ang) * len, y + Math.cos(ang) * len); ctx.stroke();
+    });
+  }
+  return treeTexture(cv, 3, 1);
+}
+function quadPt(a, b, c, t) { var u = 1 - t; return u * u * a + 2 * u * t * b + t * t * c; }
+function frondTexture() {
+  var size = 256, cv = treeCanvas(size), ctx = cv.getContext("2d");
+  var r = mulberry(606060);
+  ctx.lineCap = "round";
+  /* Leaflets angled outward from the midrib, shorter toward the tip. */
+  for (var side = -1; side <= 1; side += 2) {
+    for (var i = 0; i < 46; i++) {
+      var t = i / 45;
+      var y = size - 6 - t * (size - 16);
+      var len = 116 * Math.pow(Math.sin(Math.PI * Math.min(0.14 + t * 0.92, 1)), 0.75) * (1 - t * 0.42);
+      len *= 0.9 + r() * 0.2;
+      var x0 = size / 2, y0 = y;
+      var cxp = size / 2 + side * len * 0.55, cyp = y - len * 0.10;
+      var x1 = size / 2 + side * len, y1 = y + len * (0.30 + r() * 0.14);
+      ctx.strokeStyle = "hsl(" + (96 + r() * 34) + "," + (42 + r() * 18) + "%," + (24 + r() * 18) + "%)";
+      for (var seg = 0; seg < 3; seg++) {
+        var t0 = seg / 3, t1 = (seg + 1) / 3;
+        ctx.lineWidth = 5.2 * (1 - t0 * 0.78);
+        ctx.beginPath();
+        ctx.moveTo(quadPt(x0, cxp, x1, t0), quadPt(y0, cyp, y1, t0));
+        ctx.lineTo(quadPt(x0, cxp, x1, t1), quadPt(y0, cyp, y1, t1));
+        ctx.stroke();
+      }
+    }
+  }
+  /* Midrib. */
+  for (var j = 0; j < 12; j++) {
+    var tt = j / 12;
+    ctx.strokeStyle = "hsl(" + (74 - tt * 14) + ",34%," + (30 - tt * 6) + "%)";
+    ctx.lineWidth = 7 * (1 - tt * 0.8);
+    ctx.beginPath();
+    ctx.moveTo(size / 2, size - tt * size);
+    ctx.lineTo(size / 2, size - (tt + 1 / 12) * size);
+    ctx.stroke();
+  }
+  var tex = treeTexture(cv, 1, 1);
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+var treeTex = {
+  bark: barkTexture(false),
+  palmBark: barkTexture(true),
+  leaf: leafTexture(),
+  pine: pineTexture(),
+  frond: frondTexture()
+};
+
+/* Average normals at identical positions so seams have no visible edge. */
+function smoothNormals(geo) {
+  geo.computeVertexNormals();
+  var pos = geo.attributes.position, nor = geo.attributes.normal;
+  var map = {}, i, key;
+  for (i = 0; i < pos.count; i++) {
+    key = Math.round(pos.getX(i) * 1e4) + "," + Math.round(pos.getY(i) * 1e4) + "," + Math.round(pos.getZ(i) * 1e4);
+    (map[key] = map[key] || []).push(i);
+  }
+  Object.keys(map).forEach(function (k) {
+    var list = map[k];
+    if (list.length < 2) return;
+    var x = 0, y = 0, z = 0;
+    list.forEach(function (j) { x += nor.getX(j); y += nor.getY(j); z += nor.getZ(j); });
+    var l = Math.hypot(x, y, z) || 1;
+    list.forEach(function (j) { nor.setXYZ(j, x / l, y / l, z / l); });
+  });
+  nor.needsUpdate = true;
+  return geo;
+}
+/* Merge vertices with identical position+UV (icosahedra arrive non-indexed). */
+function weldGeo(geo) {
+  var pos = geo.attributes.position, uv = geo.attributes.uv;
+  var map = {}, idx = [], verts = [], uvs = [];
+  for (var i = 0; i < pos.count; i++) {
+    var key = Math.round(pos.getX(i) * 1e4) + "," + Math.round(pos.getY(i) * 1e4) + "," +
+      Math.round(pos.getZ(i) * 1e4) + "," + Math.round(uv.getX(i) * 1e3) + "," + Math.round(uv.getY(i) * 1e3);
+    var id = map[key];
+    if (id == null) {
+      id = verts.length / 3; map[key] = id;
+      verts.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+      uvs.push(uv.getX(i), uv.getY(i));
+    }
+    idx.push(id);
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(idx);
+  return g;
+}
+/* Merge several geometries into one with vertex colours. */
+function mergeGeos(parts) {
+  var pos = [], nor = [], uv = [], col = [], idx = [], base = 0;
+  var v = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color();
+  parts.forEach(function (part) {
+    var g = part.geo, m = part.matrix || new THREE.Matrix4();
+    nm.getNormalMatrix(m);
+    c.setHex(part.color == null ? 0xffffff : part.color);
+    var p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, i;
+    for (i = 0; i < p.count; i++) {
+      v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(m);
+      pos.push(v.x, v.y, v.z);
+      v.set(n.getX(i), n.getY(i), n.getZ(i)).applyMatrix3(nm).normalize();
+      nor.push(v.x, v.y, v.z);
+      uv.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0);
+      col.push(c.r, c.g, c.b);
+    }
+    if (g.index) { for (i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); }
+    else { for (i = 0; i < p.count; i++) idx.push(base + i); }
+    base += p.count;
+  });
+  var out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  out.setIndex(idx);
+  return out;
+}
+/* Trunk/branch: unit height 1 from y=0, root flare, ribs, slight bend (tip at x = bend). */
+function makeTrunkGeo(rTop, rBot, radial, heightSegs, flare, bend, ridge) {
+  var g = new THREE.CylinderGeometry(rTop, rBot, 1, radial, heightSegs, true);
+  g.translate(0, 0.5, 0);
+  var p = g.attributes.position;
+  for (var i = 0; i < p.count; i++) {
+    var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    var ang = Math.atan2(z, x);
+    var f = 1 + ridge * Math.sin(ang * 5 + y * 3.1) + ridge * 0.6 * Math.sin(ang * 9 - y * 5.3);
+    f += flare * Math.pow(Math.max(0, 1 - y * 3.0), 2.2);
+    p.setXYZ(i, x * f + bend * y * y, y, z * f);
+  }
+  return smoothNormals(g);
+}
+/* Canopy: irregularly deformed foliage mass; detail 1 is enough with the leaf texture. */
+function makeCanopyGeo(detail) {
+  var g = weldGeo(new THREE.IcosahedronGeometry(1, detail || 1));
+  var p = g.attributes.position;
+  for (var i = 0; i < p.count; i++) {
+    var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    var l = Math.hypot(x, y, z) || 1;
+    var dx = x / l, dy = y / l, dz = z / l;
+    var r = 1 + 0.16 * fbm(dx * 1.9 + 7.3, dz * 1.9 + dy * 1.4 - 2.1)
+              + 0.07 * vnoise(dx * 4.2 - 3.0, dz * 4.2 + dy * 3.1);
+    p.setXYZ(i, x * r, y * r * 0.86, z * r);
+  }
+  return smoothNormals(g);
+}
+/* Pine: five drooping branch tiers plus a spike, base radius 1, height just over 1. */
+function makePineGeo() {
+  var parts = [];
+  for (var t = 0; t < 5; t++) {
+    var rad = 1 - t * 0.19, baseY = t * 0.185, h = 0.34;
+    var cone = new THREE.ConeGeometry(rad, h, 8, 1, true);
+    cone.translate(0, baseY + h / 2, 0);
+    var p = cone.attributes.position;
+    for (var i = 0; i < p.count; i++) {
+      var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      var rr = Math.hypot(x, z), ang = Math.atan2(z, x);
+      var rim = rad > 0 ? rr / rad : 0;
+      var f = 1 + 0.08 * Math.sin(ang * 6 + t * 3.7) + 0.05 * Math.sin(ang * 11 - t * 2.0);
+      /* Tier rims droop like real pine branches. */
+      var droop = rim * rim * (0.045 + 0.02 * Math.sin(ang * 7 + t * 2.0));
+      p.setXYZ(i, x * f, y - droop, z * f);
+    }
+    parts.push({ geo: cone });
+  }
+  var spike = new THREE.ConeGeometry(0.13, 0.30, 7, 1, true);
+  spike.translate(0, 0.94, 0);
+  parts.push({ geo: spike });
+  return smoothNormals(mergeGeos(parts));
+}
+/* Palm frond: bent plane with V fold, base at origin, grows toward +Y and bends toward +Z. */
+function makeFrondGeo() {
+  var g = new THREE.PlaneGeometry(1, 1, 4, 6);
+  var p = g.attributes.position;
+  var bend = 1.25, R = 1 / bend;
+  for (var i = 0; i < p.count; i++) {
+    var x = p.getX(i), v = p.getY(i) + 0.5;
+    var w = (0.16 + 0.84 * Math.sin(Math.PI * Math.min(0.12 + v * 0.98, 1))) * (1 - v * v * 0.55);
+    var nx = x * w;
+    var th = v * bend;
+    var ny = R * Math.sin(th) + Math.abs(nx) * 0.38 * (1 - v * 0.6);
+    var nz = R * (1 - Math.cos(th));
+    p.setXYZ(i, nx, ny, nz);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+/* Apple with stem; body tinted red per instance, stem brown via vertex colour. */
+function makeAppleGeo() {
+  var body = new THREE.SphereGeometry(0.17, 10, 8);
+  var p = body.attributes.position;
+  for (var i = 0; i < p.count; i++) {
+    var y = p.getY(i);
+    if (y > 0.12) y -= (y - 0.12) * 0.55;   /* Dimple on top. */
+    p.setY(i, y * 0.94);
+  }
+  smoothNormals(body);
+  var stem = new THREE.CylinderGeometry(0.012, 0.02, 0.15, 5);
+  stem.rotateZ(0.22);
+  stem.translate(0.02, 0.19, 0);
+  return mergeGeos([
+    { geo: body, color: 0xffffff },
+    { geo: stem, color: 0x5a4028 }
+  ]);
+}
+function makeCoconutGeo() {
+  var g = new THREE.SphereGeometry(0.28, 9, 7);
+  g.scale(1, 1.12, 1);
+  return g;
+}
+function makeLogGeo() {
+  var g = new THREE.CylinderGeometry(0.24, 0.26, 2.2, 9);
+  g.rotateZ(Math.PI / 2);
+  return g;
+}
+var treeGeo = {
+  trunk: makeTrunkGeo(0.16, 0.30, 8, 4, 0.85, 0.06, 0.07),
+  palmTrunk: makeTrunkGeo(0.13, 0.21, 8, 6, 0.38, 0.12, 0.045),
+  branch: makeTrunkGeo(0.030, 0.085, 6, 2, 0.3, 0.16, 0.10),
+  canopy: makeCanopyGeo(1),
+  canopyBig: makeCanopyGeo(2),
+  pine: makePineGeo(),
+  frond: makeFrondGeo(),
+  apple: makeAppleGeo(),
+  coconut: makeCoconutGeo(),
+  log: makeLogGeo()
+};
+
+/* Log bridges at the fords. */
+var bridgeBarkTex = treeTex.bark.clone();
+bridgeBarkTex.repeat.set(2, 16);
+bridgeBarkTex.needsUpdate = true;
+var bridgeBarkMat = new THREE.MeshStandardMaterial({ map: bridgeBarkTex, color: 0xa8895f, roughness: 1 });
+function makeLogBridge(x, z, dirX, dirZ, len) {
+  var ri = riverInfo(x, z);
+  var bedY = ri ? ri.bed : groundH(x, z);
+  var dl = Math.hypot(dirX, dirZ); dirX /= dl; dirZ /= dl;
+  var g = new THREE.Group();
+  for (var o = -1; o <= 1; o++) {
+    var ox = -dirZ * o * 0.62, oz = dirX * o * 0.62;
+    var x1 = x - dirX * len / 2 + ox, z1 = z - dirZ * len / 2 + oz;
+    var x2 = x + dirX * len / 2 + ox, z2 = z + dirZ * len / 2 + oz;
+    var y1 = clamp(groundH(x1, z1) + 0.35, bedY + 1.3, bedY + 2.7);
+    var y2 = clamp(groundH(x2, z2) + 0.35, bedY + 1.3, bedY + 2.7);
+    var dir = new THREE.Vector3(x2 - x1, y2 - y1, z2 - z1);
+    var logLen = dir.length();
+    var log = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, logLen, 9), bridgeBarkMat);
+    log.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
+    log.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    log.castShadow = true;
+    g.add(log);
+  }
+  scene.add(g);
+}
+makeLogBridge(D(365), D(1040), 360, -130, 46);
+makeLogBridge(D(-850), D(1180), 380, -50, 44);
+makeLogBridge(D(1560), D(-610), 130, -200, 42);
+makeLogBridge(D(-1240), D(620), 360, 140, 44);
+
+/* Distant islands on the horizon. */
+[[-3050, -2450, 520, 175], [3300, -1500, 400, 120], [2450, 2850, 580, 150], [-3450, 1050, 360, 95], [600, -3550, 440, 110]].map(function (d) { return [D(d[0]), D(d[1]), D(d[2]), H(d[3])]; }).forEach(function (d) {
+  var g = new THREE.Group();
+  var base = new THREE.Mesh(new THREE.ConeGeometry(d[2], d[3], 9),
+    new THREE.MeshStandardMaterial({ color: 0x5d8577, roughness: 1, flatShading: true, fog: false }));
+  base.position.y = d[3] / 2 - 14;
+  var sand = new THREE.Mesh(new THREE.CylinderGeometry(d[2] * 1.1, d[2] * 1.24, 26, 9),
+    new THREE.MeshStandardMaterial({ color: 0xcbb98f, roughness: 1, flatShading: true, fog: false }));
+  sand.position.y = -6;
+  g.add(base, sand); g.position.set(d[0], 0, d[1]);
+  scene.add(g);
+});
+
+/* Clouds. */
+var clouds = [];
+(function makeClouds() {
+  var cm = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.84, flatShading: true });
+  for (var i = 0; i < 34; i++) {
+    var g = new THREE.Group();
+    var puffs = 3 + Math.floor(rng() * 3);
+    for (var j = 0; j < puffs; j++) {
+      var s = new THREE.Mesh(new THREE.SphereGeometry(17 + rng() * 19, 8, 6), cm);
+      s.position.set(j * 26 - puffs * 13, rng() * 7, rng() * 17 - 8);
+      s.scale.y = 0.42;
+      g.add(s);
+    }
+    var a = rng() * Math.PI * 2, rr = Math.sqrt(rng()) * D(2700);
+    g.position.set(Math.cos(a) * rr, H(330) + rng() * H(160), Math.sin(a) * rr);
+    scene.add(g); clouds.push(g);
+  }
+})();
+
+/* Birds. */
+var birds = [];
+(function makeBirds() {
+  var bm = mat(0x2c3e46, 1, true);
+  for (var i = 0; i < 7; i++) {
+    var b = new THREE.Group();
+    var wl = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.1, 4), bm);
+    wl.rotation.z = Math.PI / 2; wl.position.x = -1.05;
+    var wr = wl.clone(); wr.rotation.z = -Math.PI / 2; wr.position.x = 1.05;
+    var body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), bm);
+    body.scale.set(1, 0.8, 1.7);
+    var lp = new THREE.Group(); lp.add(wl);
+    var rp = new THREE.Group(); rp.add(wr);
+    b.add(lp, rp, body);
+    scene.add(b);
+    birds.push({ g: b, lp: lp, rp: rp, r: 55 + rng() * 55, h: 27 + rng() * 20, sp: 0.028 + rng() * 0.022, ph: rng() * 9 });
+  }
+})();
+
+/* ================= Instanced rendering =================
+   Tens of thousands of detailed trees/objects are grouped into chunks;
+   only chunks near the camera are rendered. The much denser background
+   forest is streamed separately by ForestStreamer below. */
+var CHUNK = 288;
+var PARTS = {};
+(function defineParts() {
+  var reedGeo = new THREE.ConeGeometry(0.10, 1.7, 5);
+  reedGeo.translate(0, 0.85, 0);
+  var foamGeo = new THREE.CircleGeometry(1, 10);
+  foamGeo.rotateX(-Math.PI / 2);
+  PARTS = {
+    trunk:    { geo: treeGeo.trunk, material: new THREE.MeshLambertMaterial({ map: treeTex.bark }), cast: true },
+    palmTrunk:{ geo: treeGeo.palmTrunk, material: new THREE.MeshLambertMaterial({ map: treeTex.palmBark }), cast: true },
+    branch:   { geo: treeGeo.branch, material: new THREE.MeshLambertMaterial({ map: treeTex.bark }), cast: true },
+    frond:    { geo: treeGeo.frond, material: new THREE.MeshLambertMaterial({ map: treeTex.frond, alphaTest: 0.42, side: THREE.DoubleSide }), cast: true },
+    canopy:   { geo: treeGeo.canopy, material: new THREE.MeshLambertMaterial({ map: treeTex.leaf }), cast: true },
+    pine:     { geo: treeGeo.pine, material: new THREE.MeshLambertMaterial({ map: treeTex.pine, side: THREE.DoubleSide }), cast: true },
+    shrub:    { geo: treeGeo.canopy, material: new THREE.MeshLambertMaterial({ map: treeTex.leaf }) },
+    apple:    { geo: treeGeo.apple, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0 }), cast: true },
+    rock:     { geo: new THREE.DodecahedronGeometry(1, 0), material: new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), cast: true, receive: true },
+    coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ color: 0xffffff }) },
+    berry:    { geo: new THREE.SphereGeometry(0.105, 8, 7), material: new THREE.MeshLambertMaterial({ color: 0xd93a4e }) },
+    log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, color: 0xb08a64 }), cast: true, receive: true },
+    reed:     { geo: reedGeo, material: new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }) },
+    foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
+  };
+})();
+var _up = new THREE.Vector3(0, 1, 0);
+function qEuler(x, y, z) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)); }
+function qDir(dx, dy, dz) {
+  return new THREE.Quaternion().setFromUnitVectors(_up, new THREE.Vector3(dx, dy, dz).normalize());
+}
+
+/**
+ * Batches static instanced parts into spatial chunks and culls chunks by
+ * distance. Entries stay addressable so individual trees/nodes can be
+ * hidden, shaken or regrown without rebuilding a chunk.
+ */
+class InstanceBatcher {
+  constructor(sceneRef, parts, software) {
+    this.scene = sceneRef;
+    this.parts = parts;
+    this.software = software;
+    this.buckets = {};
+    this.chunkMap = {};
+    this.chunkList = [];
+    this.lastKey = "";
+    this.lastBucket = null;
+    this.dummy = new THREE.Object3D();
+    this.tmpColor = new THREE.Color();
+  }
+  add(part, x, y, z, quat, sx, sy, sz, color, ref) {
+    var cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+    var key = cx + "," + cz + "|" + part;
+    var bucket;
+    if (key === this.lastKey) bucket = this.lastBucket;
+    else {
+      bucket = this.buckets[key];
+      if (!bucket) bucket = this.buckets[key] = { part: part, cx: cx, cz: cz, entries: [] };
+      this.lastKey = key; this.lastBucket = bucket;
+    }
+    var entry = { x: x, y: y, z: z, q: quat, sx: sx, sy: sy, sz: sz, color: color, mesh: null, index: -1 };
+    bucket.entries.push(entry);
+    if (ref) ref.entry = entry;
+    return entry;
+  }
+  write(entry, factor) {
+    this.dummy.position.set(entry.x + (entry.ox || 0), entry.y, entry.z + (entry.oz || 0));
+    this.dummy.quaternion.copy(entry.q);
+    var f = factor == null ? 1 : Math.max(factor, 0.0001);
+    this.dummy.scale.set(entry.sx * f, entry.sy * f, entry.sz * f);
+    this.dummy.updateMatrix();
+    entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
+    entry.mesh.instanceMatrix.needsUpdate = true;
+  }
+  finalize() {
+    var self = this;
+    // View distances grew with the doubled tree size.
+    var viewDistances = {
+      shrub: 520, reed: 480, foam: 580, berry: 500, coconut: 620, log: 620,
+      frond: 820, branch: 880, apple: 560, rock: 840,
+      trunk: 980, palmTrunk: 980, canopy: 980, pine: 980
+    };
+    Object.keys(this.buckets).forEach(function (key) {
+      var bucket = self.buckets[key];
+      var def = self.parts[bucket.part];
+      var mesh = new THREE.InstancedMesh(def.geo, def.material, bucket.entries.length);
+      mesh.castShadow = !!def.cast;
+      mesh.receiveShadow = !!def.receive;
+      mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
+        (self.software ? 0.32 : (innerWidth < 700 ? 0.72 : 1));
+      mesh.matrixAutoUpdate = false;
+      bucket.entries.forEach(function (entry, idx) {
+        entry.mesh = mesh; entry.index = idx;
+        self.dummy.position.set(entry.x, entry.y, entry.z);
+        self.dummy.quaternion.copy(entry.q);
+        self.dummy.scale.set(entry.sx, entry.sy, entry.sz);
+        self.dummy.updateMatrix();
+        mesh.setMatrixAt(idx, self.dummy.matrix);
+        if (entry.color != null) mesh.setColorAt(idx, self.tmpColor.setHex(entry.color));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.updateMatrix();
+      self.scene.add(mesh);
+      var ckey = bucket.cx + "," + bucket.cz;
+      var chunk = self.chunkMap[ckey];
+      if (!chunk) {
+        chunk = self.chunkMap[ckey] = {
+          cx: (bucket.cx + 0.5) * CHUNK, cz: (bucket.cz + 0.5) * CHUNK, meshes: []
+        };
+        self.chunkList.push(chunk);
+      }
+      chunk.meshes.push(mesh);
+    });
+    this.buckets = {};
+  }
+  updateVisibility(cx, cz) {
+    for (var i = 0; i < this.chunkList.length; i++) {
+      var chunk = this.chunkList[i];
+      var dx = chunk.cx - cx, dz = chunk.cz - cz;
+      var d2 = dx * dx + dz * dz;
+      for (var j = 0; j < chunk.meshes.length; j++) {
+        var vd = chunk.meshes[j].userData.viewDist || 980;
+        chunk.meshes[j].visible = d2 < vd * vd;
+      }
+    }
+    if (typeof forestStreamer !== "undefined" && forestStreamer) {
+      forestStreamer.update(cx, cz, false);
+    }
+  }
+}
+var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
+var _dummy = new THREE.Object3D();
+var _tmpColor = new THREE.Color();
+function addInstance(part, x, y, z, quat, sx, sy, sz, color, ref) {
+  return instanceBatcher.add(part, x, y, z, quat, sx, sy, sz, color, ref);
+}
+function writeEntry(entry, factor) { instanceBatcher.write(entry, factor); }
+function finalizeInstances() { instanceBatcher.finalize(); }
+function updateChunkVisibility(cx, cz) { instanceBatcher.updateVisibility(cx, cz); }
+
+/** Spatial hash for static colliders (trees, rocks, landmarks, buildings). */
+class CollisionGrid {
+  constructor(cellSize) {
+    this.cellSize = cellSize || 40;
+    this.colliders = [];
+    this.grid = {};
+  }
+  push(collider) {
+    var key = Math.floor(collider.x / this.cellSize) + "," +
+      Math.floor(collider.z / this.cellSize);
+    if (!this.grid[key]) this.grid[key] = [];
+    this.grid[key].push(collider);
+  }
+  add(x, z, r, built) {
+    var collider = { x: x, z: z, r: r, built: !!built };
+    this.colliders.push(collider);
+    this.push(collider);
+    return collider;
+  }
+  rebuild() {
+    this.grid = {};
+    this.colliders.forEach(this.push, this);
+  }
+  /** Drop building colliders on restart, keep world colliders. */
+  retainWorldColliders() {
+    this.colliders = this.colliders.filter(function (c) { return !c.built; });
+    this.rebuild();
+  }
+}
+var collisionGrid = new CollisionGrid(40);
+var colliders = collisionGrid.colliders;
+var colliderGrid = collisionGrid.grid;
+function addCollider(x, z, r, built) {
+  var collider = collisionGrid.add(x, z, r, built);
+  colliders = collisionGrid.colliders;
+  colliderGrid = collisionGrid.grid;
+  return collider;
+}
+function rebuildColliders() {
+  collisionGrid.rebuild();
+  colliders = collisionGrid.colliders;
+  colliderGrid = collisionGrid.grid;
+}
+
+/**
+ * Streamed background forest at the configured density.
+ *
+ * Detailed registered trees (fellable, with branches and fruit) cannot be
+ * multiplied by 50 across a 4 km island. Instead this streamer generates
+ * low-poly merged trees in 144-unit chunks around the camera at
+ * config.targetForestDensity (50x the previous core-forest density),
+ * disposes far chunks, and keeps entries solid and fellable. Generation
+ * is deterministic per chunk, so felled trees and building clearings
+ * survive chunk disposal and the save game.
+ */
+class ForestStreamer {
+  constructor(sceneRef, terrainModel, cfg, software) {
+    this.scene = sceneRef;
+    this.terrain = terrainModel;
+    this.config = cfg;
+    this.chunkSize = 144;
+    this.spacing = 1 / Math.sqrt(cfg.targetForestDensity);
+    this.viewRadius = software ? 120 : (innerWidth < 700 ? 280 : 450);
+    this.chunks = {};
+    this.felled = new Map();       // id -> felledAt (game hours)
+    this.exclusions = [];          // building clearings {x,z,r}
+    this.visibleTrees = 0;
+    this.generatedChunks = 0;
+    this.leafyGeo = ForestStreamer.makeLeafyGeo();
+    this.pineGeo = ForestStreamer.makePineGeo();
+    this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.dummy = new THREE.Object3D();
+    this.tmpColor = new THREE.Color();
+  }
+  static colored(geo, hex) {
+    var color = new THREE.Color(hex);
+    var count = geo.attributes.position.count;
+    var colors = new Float32Array(count * 3);
+    for (var i = 0; i < count; i++) {
+      colors[i * 3] = color.r; colors[i * 3 + 1] = color.g; colors[i * 3 + 2] = color.b;
+    }
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    return geo;
+  }
+  static merged(parts) {
+    // parts: [geometry, hex, x, y, z, sx, sy, sz]
+    var positions = [], normals = [], colors = [], indices = [], offset = 0;
+    parts.forEach(function (part) {
+      var geo = ForestStreamer.colored(part[0].clone(), part[1]);
+      geo.scale(part[5], part[6], part[7]);
+      geo.translate(part[2], part[3], part[4]);
+      var pos = geo.attributes.position, nor = geo.attributes.normal, col = geo.attributes.color;
+      for (var i = 0; i < pos.count; i++) {
+        positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+        normals.push(nor.getX(i), nor.getY(i), nor.getZ(i));
+        colors.push(col.getX(i), col.getY(i), col.getZ(i));
+      }
+      var index = geo.index;
+      if (index) {
+        for (var j = 0; j < index.count; j++) indices.push(index.getX(j) + offset);
+      } else {
+        for (var k = 0; k < pos.count; k++) indices.push(k + offset);
+      }
+      offset += pos.count;
+    });
+    var merged = new THREE.BufferGeometry();
+    merged.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    merged.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+    merged.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    merged.setIndex(indices);
+    return merged;
+  }
+  static makeLeafyGeo() {
+    // Unit height 1, trunk plus three canopy blobs.
+    return ForestStreamer.merged([
+      [new THREE.CylinderGeometry(0.035, 0.065, 0.42, 6), 0x8a6544, 0, 0.21, 0, 1, 1, 1],
+      [new THREE.IcosahedronGeometry(0.30, 0), 0x4d8f3e, 0, 0.68, 0, 1, 0.92, 1],
+      [new THREE.IcosahedronGeometry(0.21, 0), 0x5da24e, 0.17, 0.55, 0.08, 1, 0.9, 1],
+      [new THREE.IcosahedronGeometry(0.19, 0), 0x3f7d34, -0.16, 0.58, -0.07, 1, 0.9, 1]
+    ]);
+  }
+  static makePineGeo() {
+    return ForestStreamer.merged([
+      [new THREE.CylinderGeometry(0.03, 0.055, 0.34, 6), 0x75543a, 0, 0.17, 0, 1, 1, 1],
+      [new THREE.ConeGeometry(0.26, 0.52, 8), 0x2f6331, 0, 0.52, 0, 1, 1, 1],
+      [new THREE.ConeGeometry(0.19, 0.44, 8), 0x356b34, 0, 0.74, 0, 1, 1, 1],
+      [new THREE.ConeGeometry(0.11, 0.34, 8), 0x3f7d34, 0, 0.92, 0, 1, 1, 1]
+    ]);
+  }
+  hash01(a, b, c) {
+    var n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) +
+      Math.imul(c | 0, 974634211);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  excluded(x, z) {
+    for (var i = 0; i < this.exclusions.length; i++) {
+      var e = this.exclusions[i];
+      if (Math.hypot(x - e.x, z - e.z) < e.r) return true;
+    }
+    return false;
+  }
+  generateChunk(cx, cz) {
+    var key = cx + "," + cz;
+    if (this.chunks[key]) return this.chunks[key];
+    var size = this.chunkSize;
+    var x0 = cx * size, z0 = cz * size;
+    var steps = Math.floor(size / this.spacing);
+    var maskCache = {};
+    var self = this;
+    function maskAt(x, z) {
+      var mx = Math.round(x / 12), mz = Math.round(z / 12);
+      var mk = mx + "," + mz;
+      if (maskCache[mk] == null) maskCache[mk] = self.terrain.forestMaskAt(mx * 12, mz * 12);
+      return maskCache[mk];
+    }
+    var leafy = [], pine = [], entries = [];
+    for (var iz = 0; iz < steps; iz++) {
+      for (var ix = 0; ix < steps; ix++) {
+        var gx = cx * steps + ix, gz = cz * steps + iz;
+        var jx = (this.hash01(gx, gz, 1) - 0.5) * this.spacing * 0.92;
+        var jz = (this.hash01(gx, gz, 2) - 0.5) * this.spacing * 0.92;
+        var x = x0 + (ix + 0.5) * this.spacing + jx;
+        var z = z0 + (iz + 0.5) * this.spacing + jz;
+        if (this.hash01(gx, gz, 3) > maskAt(x, z)) continue;
+        var id = gx + ":" + gz;
+        if (this.felled.has(id) || this.excluded(x, z)) continue;
+        var y = this.terrain.groundHeightAt(x, z);
+        if (y < 2.2 || this.terrain.slopeAt(x, z) > 1.05) continue;
+        var isPine = y > H(52) || (z < D(-650) && this.hash01(gx, gz, 4) < 0.55);
+        var height = isPine ? 12 + this.hash01(gx, gz, 5) * 5.5
+                            : 10 + this.hash01(gx, gz, 5) * 4.5;
+        var entry = {
+          id: id, x: x, z: z, y: y - 0.12, height: height,
+          pine: isPine, r: 0.42, hp: isPine ? 8 : 6,
+          maxHp: isPine ? 8 : 6, wood: isPine ? 12 : 10,
+          label: isPine ? "Kiefer" : "Baum", streamed: true, felled: false,
+          yaw: this.hash01(gx, gz, 6) * Math.PI * 2,
+          tint: 0.82 + this.hash01(gx, gz, 7) * 0.36,
+          dry: this.terrain.moistureAt(x, z) < -0.3
+        };
+        entries.push(entry);
+        (isPine ? pine : leafy).push(entry);
+      }
+    }
+    var chunk = { cx: cx, cz: cz, entries: entries, meshes: [] };
+    [[leafy, this.leafyGeo], [pine, this.pineGeo]].forEach(function (pair) {
+      var list = pair[0];
+      if (!list.length) return;
+      var mesh = new THREE.InstancedMesh(pair[1], self.material, list.length);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.matrixAutoUpdate = false;
+      list.forEach(function (entry, idx) {
+        entry.mesh = mesh; entry.index = idx;
+        self.dummy.position.set(entry.x, entry.y, entry.z);
+        self.dummy.rotation.set(0, entry.yaw, 0);
+        self.dummy.scale.set(entry.height, entry.height, entry.height);
+        self.dummy.updateMatrix();
+        mesh.setMatrixAt(idx, self.dummy.matrix);
+        var tint = entry.dry && !entry.pine
+          ? self.tmpColor.setRGB(1.25 * entry.tint, 1.08 * entry.tint, 0.62 * entry.tint)
+          : self.tmpColor.setScalar(entry.tint);
+        mesh.setColorAt(idx, tint);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.updateMatrix();
+      self.scene.add(mesh);
+      chunk.meshes.push(mesh);
+    });
+    this.chunks[key] = chunk;
+    this.generatedChunks++;
+    return chunk;
+  }
+  disposeChunk(key) {
+    var chunk = this.chunks[key];
+    if (!chunk) return;
+    chunk.meshes.forEach(function (mesh) {
+      this.scene.remove(mesh);
+      mesh.dispose();
+    }, this);
+    delete this.chunks[key];
+  }
+  /** Generate nearby chunks (bounded per call) and dispose far ones. */
+  update(cx, cz, force) {
+    var size = this.chunkSize;
+    var radius = Math.ceil(this.viewRadius / size);
+    var ccx = Math.floor(cx / size), ccz = Math.floor(cz / size);
+    var missing = [];
+    for (var dz = -radius; dz <= radius; dz++) {
+      for (var dx = -radius; dx <= radius; dx++) {
+        var gx = ccx + dx, gz = ccz + dz;
+        var centerX = (gx + 0.5) * size, centerZ = (gz + 0.5) * size;
+        if (Math.hypot(centerX - cx, centerZ - cz) > this.viewRadius + size * 0.72) continue;
+        if (!this.chunks[gx + "," + gz]) {
+          missing.push({ gx: gx, gz: gz, d: Math.hypot(centerX - cx, centerZ - cz) });
+        }
+      }
+    }
+    missing.sort(function (a, b) { return a.d - b.d; });
+    var budget = force ? missing.length : 3;
+    for (var i = 0; i < Math.min(budget, missing.length); i++) {
+      this.generateChunk(missing[i].gx, missing[i].gz);
+    }
+    var self = this;
+    Object.keys(this.chunks).forEach(function (key) {
+      var chunk = self.chunks[key];
+      var centerX = (chunk.cx + 0.5) * size, centerZ = (chunk.cz + 0.5) * size;
+      if (Math.hypot(centerX - cx, centerZ - cz) > self.viewRadius + size * 1.6) {
+        self.disposeChunk(key);
+      }
+    });
+    this.visibleTrees = 0;
+    Object.keys(this.chunks).forEach(function (key) {
+      self.visibleTrees += self.chunks[key].entries.length;
+    });
+  }
+  entriesNear(x, z, radius) {
+    var result = [];
+    var size = this.chunkSize;
+    var ccx = Math.floor(x / size), ccz = Math.floor(z / size);
+    for (var dz = -1; dz <= 1; dz++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        var chunk = this.chunks[(ccx + dx) + "," + (ccz + dz)];
+        if (!chunk) continue;
+        chunk.entries.forEach(function (entry) {
+          if (!entry.felled && Math.hypot(entry.x - x, entry.z - z) <= radius) {
+            result.push(entry);
+          }
+        });
+      }
+    }
+    return result;
+  }
+  hasTreeWithin(x, z, radius) {
+    return this.entriesNear(x, z, radius).length > 0;
+  }
+  nearestTree(x, z, face) {
+    var best = null, bestDist = 1e9;
+    this.entriesNear(x, z, 4.2).forEach(function (entry) {
+      var dx = entry.x - x, dz = entry.z - z;
+      var d = Math.hypot(dx, dz);
+      if (d > 3.6 || d >= bestDist) return;
+      var facing = d < 0.01 ? 1 : (dx * Math.sin(face) + dz * Math.cos(face)) / d;
+      if (facing < -0.35 && d > 2.0) return;
+      bestDist = d; best = entry;
+    });
+    return best ? { tree: best, dist: bestDist } : null;
+  }
+  /** Push a moving point out of streamed trunks. */
+  collide(nx, nz) {
+    var entries = this.entriesNear(nx, nz, 2.2);
+    for (var i = 0; i < entries.length; i++) {
+      var entry = entries[i];
+      var dx = nx - entry.x, dz = nz - entry.z;
+      var d = Math.hypot(dx, dz), min = entry.r + 0.42;
+      if (d < min && d > 0.001) {
+        nx = entry.x + dx / d * min;
+        nz = entry.z + dz / d * min;
+      }
+    }
+    return { x: nx, z: nz };
+  }
+  chop(entry, felledAt) {
+    entry.hp--;
+    if (entry.hp > 0) return false;
+    entry.felled = true;
+    this.felled.set(entry.id, felledAt);
+    if (entry.mesh) {
+      this.dummy.position.set(entry.x, entry.y, entry.z);
+      this.dummy.rotation.set(0, entry.yaw, 0);
+      this.dummy.scale.setScalar(0.0001);
+      this.dummy.updateMatrix();
+      entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
+      entry.mesh.instanceMatrix.needsUpdate = true;
+    }
+    return true;
+  }
+  regrow(nowHours) {
+    var changed = false;
+    var self = this;
+    this.felled.forEach(function (felledAt, id) {
+      if (nowHours - felledAt >= 72) {
+        self.felled.delete(id);
+        changed = true;
+      }
+    });
+    if (changed) this.rebuildLoaded();
+  }
+  rebuildLoaded() {
+    var keys = Object.keys(this.chunks);
+    var self = this;
+    keys.forEach(function (key) {
+      var chunk = self.chunks[key];
+      self.disposeChunk(key);
+      self.generateChunk(chunk.cx, chunk.cz);
+    });
+  }
+  addExclusion(x, z, r) {
+    this.exclusions.push({ x: x, z: z, r: r });
+    var affected = [];
+    var self = this;
+    Object.keys(this.chunks).forEach(function (key) {
+      var chunk = self.chunks[key];
+      var centerX = (chunk.cx + 0.5) * self.chunkSize;
+      var centerZ = (chunk.cz + 0.5) * self.chunkSize;
+      if (Math.hypot(centerX - x, centerZ - z) < r + self.chunkSize) affected.push(key);
+    });
+    affected.forEach(function (key) {
+      var chunk = self.chunks[key];
+      self.disposeChunk(key);
+      self.generateChunk(chunk.cx, chunk.cz);
+    });
+  }
+  serializeFelled() {
+    var result = [];
+    this.felled.forEach(function (felledAt, id) { result.push([id, felledAt]); });
+    return result;
+  }
+  restoreFelled(list) {
+    this.felled.clear();
+    if (Array.isArray(list)) {
+      list.slice(0, 20000).forEach(function (item) {
+        if (Array.isArray(item) && typeof item[0] === "string" && isFinite(item[1])) {
+          this.felled.set(item[0], item[1]);
+        }
+      }, this);
+    }
+    this.rebuildLoaded();
+  }
+  reset() {
+    this.felled.clear();
+    this.exclusions = [];
+    this.rebuildLoaded();
+  }
+}
+var forestStreamer = new ForestStreamer(scene, terrain, config, softwareRenderer);
+
+/* ================= Vegetation ================= */
+/* Instance colours are bright tints over the textures. */
+var TRUNK_COLS = [0xc7a87f, 0xb08a64, 0xbd9a72, 0xa37f5c];
+var PALM_TRUNK_COLS = [0xcbb894, 0xbfae8c, 0xd4c2a0];
+var FROND_COLS = [0xe2f2c8, 0xd0eab2, 0xc6e4a6];
+var LEAF_COLS = [0xe8f4d2, 0xd6ecba, 0xc2e2a4, 0xf2f6d8, 0xbfe0ae];
+var PINE_COLS = [0xd8ecd2, 0xc4e2c0, 0xe4f0d4];
+var DRY_COLS = [0xf0df9e, 0xe6d28c, 0xdcc47e];
+var ROCK_COLS = [0x8d8a80, 0x7a776e, 0x99958a];
+var APPLE_COLS = [0xd92323, 0xc21818, 0xe03428, 0xb8121e];
+function pick(arr) { return arr[Math.floor(rng() * arr.length)]; }
+function gauss() { return rng() + rng() - 1; }
+/* Point on the trunk axis: transform local coordinates through the instance transform so the canopy sits exactly on the trunk end. */
+var _axisV = new THREE.Vector3();
+function axisPoint(x, y, z, quat, sx, sy, sz, lx, ly, lz) {
+  _axisV.set(lx * sx, ly * sy, lz * sz).applyQuaternion(quat);
+  return { x: x + _axisV.x, y: y + _axisV.y, z: z + _axisV.z };
+}
+/* Frond orientation: yaw first, then pitch. */
+function qYawPitch(yaw, pitch) {
+  return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
+}
+/* Detailed fellable trees live in TreeRegistry; streamed forest in ForestStreamer. */
+/** Registry of detailed, fellable trees. The id is the deterministic
+ * generation order, which is what the save game stores for felled trees. */
+class TreeRegistry {
+  constructor() {
+    this.trees = [];
+    this.grid = {};
+  }
+  get length() { return this.trees.length; }
+  register(type, x, z, s, entries, collider, height) {
+  var hp = type === "palm" ? 5 : (type === "pine" ? 8 : 6);
+  var tree = {
+    id: this.trees.length, type: type, x: x, z: z, s: s,
+    entries: entries, collider: collider, height: height,
+    hp: hp, maxHp: hp, giant: false, felled: false, felledAt: 0,
+    wood: type === "palm" ? 6 : (type === "pine" ? 12 : 10),
+    label: type === "palm" ? "Palme" : (type === "pine" ? "Kiefer" :
+      (type === "apple" ? "Apfelbaum" : "Baum"))
+  };
+  this.trees.push(tree);
+  var key = Math.floor(x / 40) + "," + Math.floor(z / 40);
+  if (!this.grid[key]) this.grid[key] = [];
+  this.grid[key].push(tree);
+  return tree;
+  }
+}
+var treeRegistryObject = new TreeRegistry();
+var treeRegistry = treeRegistryObject.trees;
+var treeGrid = treeRegistryObject.grid;
+function registerTree(type, x, z, s, entries, collider, height) {
+  return treeRegistryObject.register(type, x, z, s, entries, collider, height);
+}
+function crownBlob(x, y, z, rad, squash, col, entries) {
+  var e = addInstance("canopy", x, y, z,
+    qEuler(rng() * 0.7, rng() * 3, rng() * 0.7),
+    rad, rad * squash, rad, col);
+  if (entries) entries.push(e);
+  return e;
+}
+/* Branch from trunk into canopy: base inside trunk, tip inside foliage. */
+function addBranchTo(from, toX, toY, toZ, thick, entries) {
+  var dx = toX - from.x, dy = toY - from.y, dz = toZ - from.z;
+  var len = Math.hypot(dx, dy, dz);
+  var e = addInstance("branch", from.x, from.y, from.z, qDir(dx, dy, dz),
+    thick, len * 1.18, thick, pick(TRUNK_COLS));
+  if (entries) entries.push(e);
+  return e;
+}
+
+function addPalm(x, z, s) {
+  if (groundSlope(x, z) > 0.75) return null;
+  s *= config.treeScale;
+  /* Base on the lowest ground point in the root area, slightly sunk. */
+  var y = groundBaseY(x, z, 0.8 * s) - 0.10;
+  var entries = [];
+  var hgt = (6.0 + rng() * 2.8) * s;
+  var lean = (rng() - 0.5) * 0.30, dir = rng() * Math.PI * 2;
+  var tq = qEuler(Math.sin(dir) * lean, rng() * 3, -Math.cos(dir) * lean);
+  var tsx = 1.22 * s;
+  entries.push(addInstance("palmTrunk", x, y, z, tq, tsx, hgt, tsx, pick(PALM_TRUNK_COLS)));
+  /* Canopy anchor exactly at the bent trunk end (bend 0.12). */
+  var top = axisPoint(x, y, z, tq, tsx, hgt, tsx, 0.12, 1, 0);
+  entries.push(addInstance("coconut", top.x, top.y - 0.22 * s, top.z, qEuler(0, 0, 0),
+    1.55 * s / config.treeScale, 2.5 * s / config.treeScale, 1.55 * s / config.treeScale, 0x6f9a44));
+  var nuts = 3 + Math.floor(rng() * 3);
+  for (var n = 0; n < nuts; n++) {
+    var na = rng() * Math.PI * 2;
+    entries.push(addInstance("coconut",
+      top.x + Math.cos(na) * 0.34 * s, top.y - (0.52 + rng() * 0.2) * s,
+      top.z + Math.sin(na) * 0.34 * s,
+      qEuler(0, rng() * 3, 0), 0.95 * s / config.treeScale, 0.95 * s / config.treeScale, 0.95 * s / config.treeScale,
+      rng() > 0.45 ? 0x7a5a34 : 0x5f8f3e));
+  }
+  var whorls = [
+    { n: 3, pitch: -0.38, len: 3.3 },
+    { n: 5, pitch: 0.02, len: 3.9 },
+    { n: 4, pitch: 0.42, len: 3.6 }
+  ];
+  whorls.forEach(function (w, wi) {
+    for (var f = 0; f < w.n; f++) {
+      var a = (f / w.n) * Math.PI * 2 + wi * 0.55 + rng() * 0.35;
+      var len = (w.len + rng() * 0.7) * s;
+      entries.push(addInstance("frond", top.x, top.y + 0.05 * s, top.z,
+        qYawPitch(a, w.pitch + (rng() - 0.5) * 0.16),
+        len * 0.46, len, len, pick(FROND_COLS)));
+    }
+  });
+  for (var d = 0; d < 3; d++) {
+    var da = (d / 3) * Math.PI * 2 + rng() * 0.6;
+    var dlen = (1.5 + rng() * 0.6) * s;
+    entries.push(addInstance("frond", top.x, top.y - 0.30 * s, top.z,
+      qYawPitch(da, 1.05 + rng() * 0.3),
+      dlen * 0.4, dlen, dlen, 0xd8b078));
+  }
+  var col = addCollider(x, z, s > 1.6 ? 0.5 * s : 0.55);
+  return registerTree("palm", x, z, s, entries, col, hgt + 2.2 * s);
+}
+function addLeafy(x, z, s, dry) {
+  if (groundSlope(x, z) > (dry ? 0.9 : 0.95)) return null;
+  s *= config.treeScale;
+  var y = groundBaseY(x, z, 0.9 * s) - 0.08;
+  var entries = [];
+  var th = (dry ? 2.5 + rng() * 1.1 : 2.9 + rng() * 1.5) * s;
+  var tq = qEuler((rng() - 0.5) * 0.10, rng() * 3, (rng() - 0.5) * 0.10);
+  var tsx = (dry ? 1.0 : 1.18) * s;
+  entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, pick(TRUNK_COLS)));
+  var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
+  var mainRad = (dry ? 2.5 + rng() * 0.8 : 1.75 + rng() * 0.65) * s;
+  var squash = dry ? 0.34 : 0.82;
+  var cy = top.y + mainRad * squash * 0.58;
+  crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : pick(LEAF_COLS), entries);
+  var sides = dry ? 3 : 2 + Math.floor(rng() * 3);
+  for (var i = 0; i < sides; i++) {
+    var a = rng() * Math.PI * 2;
+    var dist = (dry ? 1.9 + rng() * 1.1 : 1.25 + rng() * 0.85) * s;
+    var rad = (dry ? 1.5 + rng() * 0.7 : 1.05 + rng() * 0.55) * s;
+    var bx = top.x + Math.cos(a) * dist, bz = top.z + Math.sin(a) * dist;
+    var by = cy + (dry ? (rng() - 0.5) * 0.35 : -0.25 + rng() * 0.75) * s;
+    var ly = 0.62 + rng() * 0.24;
+    var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
+    addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s, entries);
+    crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : pick(LEAF_COLS), entries);
+  }
+  var col = addCollider(x, z, s > 1.6 ? 0.58 * s : 0.6);
+  return registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
+    th + mainRad * squash * 1.6);
+}
+/* Apple trees: low trunk, round canopy, pickable red apples. */
+var appleTrees = [];
+function addAppleTree(x, z, s) {
+  if (groundSlope(x, z) > 0.8) return null;
+  s *= config.treeScale;
+  var y = groundBaseY(x, z, 0.85 * s) - 0.08;
+  var entries = [];
+  var th = (2.1 + rng() * 0.8) * s;
+  var tq = qEuler((rng() - 0.5) * 0.12, rng() * 3, (rng() - 0.5) * 0.12);
+  var tsx = 1.25 * s;
+  entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, pick(TRUNK_COLS)));
+  var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
+  var blobs = [];
+  var mainRad = (1.85 + rng() * 0.5) * s;
+  var cy = top.y + mainRad * 0.72 * 0.55;
+  blobs.push({ x: top.x, y: cy, z: top.z, rad: mainRad, squash: 0.72 });
+  crownBlob(top.x, cy, top.z, mainRad, 0.72, pick(LEAF_COLS), entries);
+  var sides = 3 + Math.floor(rng() * 2);
+  for (var i = 0; i < sides; i++) {
+    var a = rng() * Math.PI * 2;
+    var dist = (1.15 + rng() * 0.7) * s;
+    var rad = (1.0 + rng() * 0.45) * s;
+    var bx = top.x + Math.cos(a) * dist, bz = top.z + Math.sin(a) * dist;
+    var by = cy + (-0.35 + rng() * 0.6) * s;
+    var ly = 0.6 + rng() * 0.25;
+    var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
+    addBranchTo(base, bx, by - rad * 0.18, bz, 1.3 * s, entries);
+    blobs.push({ x: bx, y: by, z: bz, rad: rad, squash: 0.72 });
+    crownBlob(bx, by, bz, rad, 0.72, pick(LEAF_COLS), entries);
+  }
+  var appleEntries = [];
+  var count = 13 + Math.floor(rng() * 7);
+  for (var k = 0; k < count; k++) {
+    var b = blobs[Math.floor(rng() * blobs.length)];
+    var aa = rng() * Math.PI * 2;
+    var e = -0.85 + rng() * 1.15;
+    var ce = Math.sqrt(Math.max(0, 1 - e * e));
+    var rr = b.rad * (0.94 + rng() * 0.12);
+    var as = (0.9 + rng() * 0.35) * s / config.treeScale * 1.15;
+    appleEntries.push(addInstance("apple",
+      b.x + Math.cos(aa) * ce * rr,
+      b.y + e * rr * b.squash - 0.10 * s,
+      b.z + Math.sin(aa) * ce * rr,
+      qEuler((rng() - 0.5) * 0.5, rng() * 3, (rng() - 0.5) * 0.5),
+      as, as, as, pick(APPLE_COLS)));
+  }
+  var col = addCollider(x, z, 0.42 * s);
+  var tree = registerTree("apple", x, z, s, entries.concat(appleEntries), col,
+    th + mainRad * 1.2);
+  appleTrees.push({ x: x, z: z, entries: appleEntries, tree: tree });
+  return tree;
+}
+function addPine(x, z, s) {
+  if (groundSlope(x, z) > 1.05) return null;
+  s *= config.treeScale;
+  var y = groundBaseY(x, z, 0.85 * s) - 0.08;
+  var entries = [];
+  var th = 2.3 * s;
+  var tq = qEuler((rng() - 0.5) * 0.05, rng() * 3, (rng() - 0.5) * 0.05);
+  entries.push(addInstance("trunk", x, y, z, tq, 1.05 * s, th, 1.05 * s, 0xa37f5c));
+  var base = axisPoint(x, y, z, tq, 1.05 * s, th, 1.05 * s, 0.06 * 0.36, 0.6, 0);
+  var ph = (4.7 + rng() * 1.7) * s, pr = (1.5 + rng() * 0.45) * s;
+  entries.push(addInstance("pine", base.x, base.y, base.z, tq, pr, ph, pr, pick(PINE_COLS)));
+  var col = addCollider(x, z, s > 1.6 ? 0.52 * s : 0.55);
+  return registerTree("pine", x, z, s, entries, col, th * 0.6 + ph);
+}
+/* Giant trees: about five times the new normal tree, massive trunk and canopy. */
+function addGiantTree(x, z, kind) {
+  // addPine/addLeafy already apply treeScale, so pass the extra giant
+  // factor only: final size is twice the previous giant.
+  var extra = config.giantTreeScale / config.treeScale;
+  var tree = kind === "pine"
+    ? addPine(x, z, (4.4 + rng() * 0.7) * extra)
+    : addLeafy(x, z, (4.6 + rng() * 0.8) * extra, false);
+  if (!tree) return null;
+  tree.giant = true;
+  tree.hp = tree.maxHp = 30;
+  tree.wood = 52;
+  tree.label = kind === "pine" ? "Riesen-Kiefer" : "Riesenbaum";
+  return tree;
+}
+function addBush(x, z, s) {
+  if (groundSlope(x, z) > 1.0) return;
+  var blobs = rng() > 0.4 ? 3 : 2;
+  for (var i = 0; i < blobs; i++) {
+    var rad = (0.65 + rng() * 0.5) * s;
+    var bx = x + (rng() - 0.5) * 0.9, bz = z + (rng() - 0.5) * 0.9;
+    addInstance("shrub", bx, groundH(bx, bz) + rad * 0.5 - 0.06, bz,
+      qEuler(rng() * 0.6, rng() * 3, rng() * 0.6),
+      rad, rad * 0.78, rad, pick(LEAF_COLS));
+  }
+}
+var UNDER_COLS = [0xb9d69c, 0xa8cc8e, 0xc6e0aa, 0x9fc488];
+function addUnderstory(x, z, s) {
+  if (groundSlope(x, z) > 1.0) return;
+  var rad = (0.55 + rng() * 0.6) * s;
+  var y = groundBaseY(x, z, rad * 0.7);
+  addInstance("shrub", x, y + rad * 0.42, z,
+    qEuler(rng() * 0.6, rng() * 3, rng() * 0.6), rad, rad * 0.62, rad, pick(UNDER_COLS));
+  if (rng() < 0.6) {
+    for (var f = 0; f < 3; f++) {
+      var a = rng() * Math.PI * 2;
+      var len = (0.95 + rng() * 0.5) * s;
+      addInstance("frond", x, y + 0.03, z,
+        qYawPitch(a, 0.75 + rng() * 0.35),
+        len * 0.5, len, len, pick(FROND_COLS));
+    }
+  }
+}
+var REED_COLS = [0x4da653, 0x6cb45a, 0x8a9a4a, 0x3e8f46];
+function addReedCluster(x, z) {
+  for (var i = 0; i < 4; i++) {
+    var rx = x + (rng() - 0.5) * 1.1, rz = z + (rng() - 0.5) * 1.1;
+    addInstance("reed", rx, groundH(rx, rz) - 0.15, rz,
+      qEuler((rng() - 0.5) * 0.22, rng() * 3, (rng() - 0.5) * 0.22),
+      1.5 + rng(), 1.15 + rng() * 0.9, 1.5 + rng(), pick(REED_COLS));
+  }
+}
+function addRock(x, z, s) {
+  var y = groundBaseY(x, z, s * 0.7);
+  addInstance("rock", x, y + s * 0.16, z,
+    qEuler(rng() * 3, rng() * 3, rng() * 3),
+    s * (0.8 + rng() * 0.7), s * (0.55 + rng() * 0.6), s * (0.8 + rng() * 0.7),
+    Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r ? pick([0x4a4540, 0x3a3633, 0x5d5850]) : pick(ROCK_COLS));
+  if (s > 1.35) addCollider(x, z, s * 0.85);
+}
+
+(function plantIsland() {
+  var i, k, a, d, x, z, h, cx, cz, count;
+  function clearOf(x, z, r) {
+    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < r) return false;
+    for (var j = 0; j < LANDMARKS.length - 1; j++) {
+      if (Math.hypot(x - LANDMARKS[j].x, z - LANDMARKS[j].z) < 25) return false;
+    }
+    return true;
+  }
+  function riverDist(x, z) {
+    var ri = riverInfo(x, z);
+    return ri ? ri.dist : 9999;
+  }
+  function volcOK(x, z, pine) {
+    var vd = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
+    if (pine) {
+      if (vd < D(330)) return rng() < 0.05;
+      if (vd < D(500)) return rng() < 0.42;
+      return true;
+    }
+    if (vd < D(310)) return rng() < 0.05;
+    if (vd < D(470)) return rng() < 0.34;
+    return true;
+  }
+  /* Palm groves along the coast. */
+  for (i = 0; i < 150; i++) {
+    a = rng() * Math.PI * 2;
+    d = 0.94 + rng() * 0.045;
+    cx = Math.cos(a) * coastRadius(a) * d;
+    cz = Math.sin(a) * coastRadius(a) * d;
+    count = 18 + Math.floor(rng() * 20);
+    for (k = 0; k < count; k++) {
+      x = cx + gauss() * D(52); z = cz + gauss() * D(52);
+      h = groundH(x, z);
+      if (h > 0.65 && h < 9 && coastDist(x, z) < 0.992 && !inLake(x, z) &&
+          riverDist(x, z) > 13 && clearOf(x, z, 44)) {
+        addPalm(x, z, 0.88 + rng() * 0.4, h);
+      }
+    }
+  }
+  /* Dense broadleaf forests with undergrowth inland. */
+  for (i = 0; i < config.areaCount(170); i++) {
+    a = rng() * Math.PI * 2;
+    d = Math.sqrt(rng()) * 0.92;
+    cx = Math.cos(a) * coastRadius(a) * d;
+    cz = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(cx, cz);
+    if (h < 3 || h > H(92) || inLake(cx, cz, D(60))) continue;
+    if (moisture(cx, cz) < -0.42 && riverDist(cx, cz) > 120) continue;
+    if (Math.hypot(cx - VOLCANO.x, cz - VOLCANO.z) < D(430)) continue;
+    count = 74 + Math.floor(rng() * 48);
+    for (k = 0; k < count; k++) {
+      x = cx + gauss() * D(84); z = cz + gauss() * D(84);
+      h = groundH(x, z);
+      if (h > 2.4 && h < H(102) && coastDist(x, z) < 0.97 && !inLake(x, z) &&
+          riverDist(x, z) > 13 && clearOf(x, z, 46) && volcOK(x, z, false) &&
+          (moisture(x, z) > -0.62 || riverDist(x, z) < 110)) {
+        addLeafy(x, z, 0.9 + rng() * 0.6, false, h);
+      }
+    }
+    /* Undergrowth: ferns and small shrubs between the trunks. */
+    count = 42 + Math.floor(rng() * 36);
+    for (k = 0; k < count; k++) {
+      x = cx + gauss() * D(92); z = cz + gauss() * D(92);
+      h = groundH(x, z);
+      if (h > 2.6 && h < H(96) && !inLake(x, z) && riverDist(x, z) > 9 && volcOK(x, z, false)) {
+        addUnderstory(x, z, 0.8 + rng() * 0.8, h);
+      }
+    }
+  }
+  /* Pine forests on mountains, in the north and sparse at the volcano foot. */
+  for (i = 0; i < config.areaCount(175); i++) {
+    a = rng() * Math.PI * 2;
+    d = Math.sqrt(rng()) * 0.9;
+    cx = Math.cos(a) * coastRadius(a) * d;
+    cz = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(cx, cz);
+    if (!((h > H(38) && h < H(158)) || (cz < D(-650) && h > H(20) && h < H(120))) || inLake(cx, cz, D(60))) continue;
+    count = 54 + Math.floor(rng() * 46);
+    for (k = 0; k < count; k++) {
+      x = cx + gauss() * D(78); z = cz + gauss() * D(78);
+      h = groundH(x, z);
+      if (h > H(21) && h < H(168) && coastDist(x, z) < 0.96 && !inLake(x, z) &&
+          riverDist(x, z) > 13 && clearOf(x, z, 46) && volcOK(x, z, true)) {
+        addPine(x, z, 0.95 + rng() * 0.65, h);
+      }
+    }
+  }
+  /* Dry acacia savanna in the south and east. */
+  for (i = 0; i < config.areaCount(95); i++) {
+    a = rng() * Math.PI * 2;
+    d = 0.35 + Math.sqrt(rng()) * 0.58;
+    cx = Math.cos(a) * coastRadius(a) * d;
+    cz = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(cx, cz);
+    if (h < 3 || h > H(62) || !(cz > D(120) || cx > D(480)) || moisture(cx, cz) > 0.12 || inLake(cx, cz, D(60))) continue;
+    count = 16 + Math.floor(rng() * 18);
+    for (k = 0; k < count; k++) {
+      x = cx + gauss() * D(80); z = cz + gauss() * D(80);
+      h = groundH(x, z);
+      if (h > 2.4 && h < H(68) && coastDist(x, z) < 0.97 && !inLake(x, z) &&
+          riverDist(x, z) > 13 && clearOf(x, z, 46)) {
+        addLeafy(x, z, 1.0 + rng() * 0.5, true, h);
+      }
+    }
+  }
+  /* Single trees so meadows do not look empty. */
+  for (i = 0; i < config.areaCount(1900); i++) {
+    a = rng() * Math.PI * 2;
+    d = Math.sqrt(rng()) * 0.965;
+    x = Math.cos(a) * coastRadius(a) * d;
+    z = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(x, z);
+    if (h < 0.8 || h > H(152) || inLake(x, z) || riverDist(x, z) <= 13 || !clearOf(x, z, 46)) continue;
+    if (!volcOK(x, z, h > H(55))) continue;
+    if (d > 0.925 && h < 9) addPalm(x, z, 0.9 + rng() * 0.35, h);
+    else if (h > H(55)) addPine(x, z, 0.95 + rng() * 0.5);
+    else if (moisture(x, z) < -0.25 && (z > D(120) || x > D(480)) && riverDist(x, z) > D(110)) addLeafy(x, z, 1.0 + rng() * 0.4, true);
+    else addLeafy(x, z, 0.95 + rng() * 0.55, false, h);
+  }
+  /* Apple groves on meadows and forest edges. */
+  for (i = 0; i < config.areaCount(34); i++) {
+    a = rng() * Math.PI * 2;
+    d = 0.18 + Math.sqrt(rng()) * 0.68;
+    cx = Math.cos(a) * coastRadius(a) * d;
+    cz = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(cx, cz);
+    if (h < 3 || h > H(52) || inLake(cx, cz, D(70)) || moisture(cx, cz) < -0.30) continue;
+    if (Math.hypot(cx - VOLCANO.x, cz - VOLCANO.z) < D(520)) continue;
+    count = 5 + Math.floor(rng() * 7);
+    for (k = 0; k < count; k++) {
+      x = cx + gauss() * D(30); z = cz + gauss() * D(30);
+      h = groundH(x, z);
+      if (h > 2.6 && h < H(58) && coastDist(x, z) < 0.95 && !inLake(x, z) &&
+          riverDist(x, z) > 14 && clearOf(x, z, 46) && volcOK(x, z, false)) {
+        addAppleTree(x, z, 0.95 + rng() * 0.4, h);
+      }
+    }
+  }
+  /* Single apple trees scattered over the meadows. */
+  for (i = 0; i < config.areaCount(750); i++) {
+    a = rng() * Math.PI * 2;
+    d = Math.sqrt(rng()) * 0.94;
+    x = Math.cos(a) * coastRadius(a) * d;
+    z = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(x, z);
+    if (h < 2.6 || h > H(60) || inLake(x, z) || riverDist(x, z) <= 14 ||
+        !clearOf(x, z, 46) || !volcOK(x, z, false) || moisture(x, z) < -0.35) continue;
+    addAppleTree(x, z, 0.95 + rng() * 0.4, h);
+  }
+  /* Giant trees: rare, visible from afar, not at spawn, rivers or landmark paths. */
+  var giantSpots = [];
+  [[-420, -520], [520, -760]].forEach(function (o) { o = [D(o[0]), D(o[1])];
+    var gx2 = SPAWN.x + o[0], gz2 = SPAWN.z + o[1];
+    var gh = groundH(gx2, gz2);
+    if (gh > 3 && gh < H(90) && riverDist(gx2, gz2) > 30 && groundSlope(gx2, gz2) < 0.6) {
+      addGiantTree(gx2, gz2, "leafy");
+      giantSpots.push([gx2, gz2]);
+    }
+  });
+  for (i = 0; i < config.areaCount(1400) && giantSpots.length < Math.max(8, config.areaCount(30)); i++) {
+    a = rng() * Math.PI * 2;
+    d = 0.15 + Math.sqrt(rng()) * 0.78;
+    x = Math.cos(a) * coastRadius(a) * d;
+    z = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(x, z);
+    if (h < 4 || h > H(92) || inLake(x, z, D(80)) || riverDist(x, z) < 36) continue;
+    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < D(300)) continue;
+    if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(580)) continue;
+    if (moisture(x, z) < -0.38 && riverDist(x, z) > D(140)) continue;
+    if (groundSlope(x, z) > 0.55) continue;
+    var tooClose = false;
+    for (var gj = 0; gj < giantSpots.length; gj++) {
+      if (Math.hypot(x - giantSpots[gj][0], z - giantSpots[gj][1]) < D(270)) { tooClose = true; break; }
+    }
+    if (tooClose) continue;
+    for (var gl = 0; gl < LANDMARKS.length; gl++) {
+      if (Math.hypot(x - LANDMARKS[gl].x, z - LANDMARKS[gl].z) < 100) { tooClose = true; break; }
+    }
+    if (tooClose) continue;
+    addGiantTree(x, z, h > H(50) ? "pine" : "leafy");
+    giantSpots.push([x, z]);
+  }
+  /* Bank vegetation: reeds, rapids foam, bank trees and rocks. */
+  RIVERS.forEach(function (rv) {
+    if (rv.dry) return;
+    var path = rv.path;
+    for (var pi = 0; pi < path.length; pi++) {
+      var p = path[pi];
+      var q = path[Math.min(pi + 1, path.length - 1)];
+      var o = path[Math.max(pi - 1, 0)];
+      var tx = q.x - o.x, tz = q.z - o.z;
+      var tl = Math.hypot(tx, tz) || 1;
+      tx /= tl; tz /= tl;
+      var drop = pi < path.length - 1
+        ? (p.bed - q.bed) / Math.max(Math.hypot(q.x - p.x, q.z - p.z), 1) : 0;
+      if (drop > 0.05 || (p.prog > 0.96 && p.bed > 0.5) || rng() < 0.04) {
+        addInstance("foam", p.x + (rng() - 0.5) * 3, p.bed + 0.94, p.z + (rng() - 0.5) * 3,
+          qEuler(0, rng() * 3, 0), p.half * (0.8 + rng() * 0.5), 1, p.half * (0.55 + rng() * 0.4), null);
+      }
+      for (var side = -1; side <= 1; side += 2) {
+        if (rng() < 0.38) {
+          var ro = p.half + 1.2 + rng() * 3.2;
+          x = p.x - tz * side * ro; z = p.z + tx * side * ro;
+          h = groundH(x, z);
+          if (h > p.bed - 0.3 && h < p.bed + 2.6 && h > 0.1) addReedCluster(x, z);
+        }
+        if (pi % 5 === 0 && rng() < 0.62) {
+          var to = p.half + 8 + rng() * 17;
+          x = p.x - tz * side * to; z = p.z + tx * side * to;
+          h = groundH(x, z);
+          if (h > p.bed + 0.8 && h < p.bed + 32 && h < H(105) && !inLake(x, z) &&
+              clearOf(x, z, 46) && volcOK(x, z, false)) {
+            if (h < 9 && coastDist(x, z) > 0.88) addPalm(x, z, 0.9 + rng() * 0.35, h);
+            else addLeafy(x, z, 1.02 + rng() * 0.5, false, h);
+          }
+        }
+        if (rng() < 0.14) {
+          var ko = p.half + 3 + rng() * 8;
+          x = p.x - tz * side * ko; z = p.z + tx * side * ko;
+          if (groundH(x, z) > p.bed - 0.2) addRock(x, z, 0.5 + rng() * 1.2);
+        }
+      }
+    }
+  });
+  /* Lake shores: reed belts and trees around the water. */
+  LAKES.forEach(function (lk) {
+    for (var li = 0; li < Math.max(120, Math.round(340 * config.scale)); li++) {
+      var la = rng() * Math.PI * 2;
+      var lr = lk.r * (0.76 + rng() * 0.34);
+      var lx = lk.x + Math.cos(la) * lr, lz = lk.z + Math.sin(la) * lr;
+      var lh = groundH(lx, lz);
+      if (lh > lk.level - 0.6 && lh < lk.level + 2.3) addReedCluster(lx, lz);
+      else if (lh > lk.level + 1.2 && lh < lk.level + 16 && rng() < 0.4 && riverDist(lx, lz) > 13) {
+        if (lh > H(55)) addPine(lx, lz, 1.0 + rng() * 0.4);
+        else addLeafy(lx, lz, 1.0 + rng() * 0.45, false, lh);
+      }
+    }
+  });
+  /* Bushes wherever it is not too dry or too high. */
+  for (i = 0; i < config.areaCount(9500); i++) {
+    a = rng() * Math.PI * 2;
+    d = Math.sqrt(rng()) * 0.98;
+    x = Math.cos(a) * coastRadius(a) * d;
+    z = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(x, z);
+    if (h > 1.4 && h < H(118) && !inLake(x, z) && riverDist(x, z) > 10 &&
+        Math.hypot(x - SPAWN.x, z - SPAWN.z) > 28 && volcOK(x, z, false)) {
+      addBush(x, z, 0.85 + rng() * 0.95, h);
+    }
+  }
+  /* Extra undergrowth in moist forests. */
+  for (i = 0; i < config.areaCount(4600); i++) {
+    a = rng() * Math.PI * 2;
+    d = Math.sqrt(rng()) * 0.95;
+    x = Math.cos(a) * coastRadius(a) * d;
+    z = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(x, z);
+    if (h > 2.8 && h < H(95) && moisture(x, z) > -0.05 && !inLake(x, z) &&
+        riverDist(x, z) > 9 && volcOK(x, z, false)) {
+      addUnderstory(x, z, 0.75 + rng() * 0.8, h);
+    }
+  }
+  /* Rocks, more on mountains, in gorges and on the coast. */
+  for (i = 0; i < config.areaCount(3800); i++) {
+    a = rng() * Math.PI * 2;
+    d = Math.sqrt(rng()) * 0.995;
+    x = Math.cos(a) * coastRadius(a) * d;
+    z = Math.sin(a) * coastRadius(a) * d;
+    h = groundH(x, z);
+    if (h < -0.5 || inLake(x, z)) continue;
+    if (!(h > H(60) || d > 0.935 || riverDist(x, z) < D(90) || rng() < 0.3)) continue;
+    addRock(x, z, (h > H(82) ? 0.9 : 0.45) + rng() * (h > H(82) ? 2.1 : 1.15));
+  }
+  /* Palms and bushes around the starting beach (path stays clear). */
+  [[-36, -40], [38, -32], [-52, -10], [54, -60], [-28, -70], [30, -84], [-64, -52], [68, -18]].forEach(function (o) {
+    var px = SPAWN.x + o[0], pz = SPAWN.z + o[1];
+    var ph = groundH(px, pz);
+    if (ph > 0.8) addPalm(px, pz, 0.95 + rng() * 0.3, ph);
+  });
+  /* Apple trees inland from the starting beach, visible right away. */
+  [[-30, -105], [26, -118], [-4, -140]].forEach(function (o) {
+    var ax = SPAWN.x + o[0], az = SPAWN.z + o[1];
+    var ah = groundH(ax, az);
+    if (ah > 2 && ah < 42 && riverDist(ax, az) > 14) addAppleTree(ax, az, 1.05 + rng() * 0.25, ah);
+  });
+  [[-18, -26], [20, -44], [-30, -18], [34, -66], [-42, -76]].forEach(function (o) {
+    var bx = SPAWN.x + o[0], bz = SPAWN.z + o[1];
+    var bh = groundH(bx, bz);
+    if (bh > 1.2) addBush(bx, bz, 1.05);
+  });
+  /* Dark volcanic rocks and scree on the cone. */
+  for (i = 0; i < config.areaCount(650); i++) {
+    a = rng() * Math.PI * 2;
+    d = Math.sqrt(rng()) * VOLCANO.r * 1.06;
+    x = VOLCANO.x + Math.cos(a) * d;
+    z = VOLCANO.z + Math.sin(a) * d;
+    h = groundH(x, z);
+    if (h > 4) addRock(x, z, 0.55 + rng() * 2.0, h);
+  }
+})();
+
+/* ================= Meadow: grass, flowers, plants =================
+   Detailed plant cards only around the player, wrapping with movement. Flowers grow in species-specific patches with moisture/height bands. */
+var meadowRng = mulberry(20261223);
+var windTime = { value: 0 };
+function addWind(material, strength, height) {
+  material.onBeforeCompile = function (shader) {
+    shader.uniforms.uWindTime = windTime;
+    shader.uniforms.uWindStrength = { value: strength * (reducedMotion ? 0.35 : 1) };
+    shader.uniforms.uWindHeight = { value: height };
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>",
+        "#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;\nuniform float uWindHeight;")
+      .replace("#include <begin_vertex>", [
+        "#include <begin_vertex>",
+        "#ifdef USE_INSTANCING",
+        "vec2 windPos = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);",
+        "float windSway = sin(uWindTime * 1.9 + windPos.x * 0.32 + windPos.y * 0.26)" +
+          " + 0.55 * sin(uWindTime * 3.9 + windPos.x * 0.85 - windPos.y * 0.6);",
+        "float windBend = (position.y * position.y) / uWindHeight * uWindStrength;",
+        "transformed.x += windSway * windBend;",
+        "transformed.z += windSway * windBend * 0.55;",
+        "#endif"
+      ].join("\n"));
+  };
+  material.customProgramCacheKey = function () { return "meadow-wind-" + strength; };
+  return material;
+}
+/* Canopies, fronds and pines sway slightly in the wind. */
+addWind(PARTS.canopy.material, 0.030, 1.0);
+addWind(PARTS.shrub.material, 0.036, 1.0);
+addWind(PARTS.frond.material, 0.055, 0.85);
+addWind(PARTS.pine.material, 0.020, 1.0);
+function plantCanvas(w, h) {
+  var cv = document.createElement("canvas"); cv.width = w; cv.height = h; return cv;
+}
+function finishPlantTex(cv) {
+  var t = new THREE.CanvasTexture(cv);
+  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+function drawBlade(ctx, bx, baseY, h, lean, w, hue, sat, light) {
+  var grad = ctx.createLinearGradient(0, baseY, 0, baseY - h);
+  grad.addColorStop(0, "hsl(" + hue + "," + sat + "%," + Math.max(light - 14, 8) + "%)");
+  grad.addColorStop(1, "hsl(" + (hue - 8) + "," + sat + "%," + (light + 13) + "%)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(bx - w / 2, baseY);
+  ctx.quadraticCurveTo(bx - w * 0.18 + lean * 0.35, baseY - h * 0.62, bx + lean, baseY - h);
+  ctx.quadraticCurveTo(bx + w * 0.18 + lean * 0.35, baseY - h * 0.62, bx + w / 2, baseY);
+  ctx.closePath(); ctx.fill();
+}
+function grassCardTexture() {
+  var cv = plantCanvas(256, 256), ctx = cv.getContext("2d"), i, g;
+  for (i = 0; i < 56; i++) {
+    drawBlade(ctx, 16 + meadowRng() * 224, 258, 105 + meadowRng() * 142,
+      (meadowRng() - 0.5) * 88, 5 + meadowRng() * 5,
+      88 + meadowRng() * 42, 42 + meadowRng() * 26, 24 + meadowRng() * 18);
+  }
+  /* Seed heads above the blades. */
+  for (i = 0; i < 8; i++) {
+    var sx = 30 + meadowRng() * 196, sh = 168 + meadowRng() * 80;
+    var lean = (meadowRng() - 0.5) * 42;
+    ctx.strokeStyle = "hsl(72,38%,34%)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(sx, 258);
+    ctx.quadraticCurveTo(sx + lean * 0.3, 258 - sh * 0.6, sx + lean, 258 - sh); ctx.stroke();
+    ctx.fillStyle = "hsl(46,52%,58%)";
+    for (g = 0; g < 7; g++) {
+      var gy = 258 - sh + g * 7, gx = sx + lean * (1 - g * 7 / sh) + (g % 2 ? 3.4 : -3.4);
+      ctx.beginPath(); ctx.ellipse(gx, gy, 3.2, 5, g % 2 ? 0.6 : -0.6, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  /* Clover leaves. */
+  for (i = 0; i < 9; i++) {
+    var cx = 24 + meadowRng() * 208, cy = 228 + meadowRng() * 24;
+    ctx.fillStyle = "hsl(" + (102 + meadowRng() * 24) + ",46%," + (30 + meadowRng() * 12) + "%)";
+    for (g = 0; g < 3; g++) {
+      var a = g * 2.1 + meadowRng();
+      ctx.beginPath();
+      ctx.ellipse(cx + Math.cos(a) * 7, cy + Math.sin(a) * 5, 7.5, 6, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  return finishPlantTex(cv);
+}
+function tallGrassTexture() {
+  var cv = plantCanvas(256, 256), ctx = cv.getContext("2d"), i, g;
+  for (i = 0; i < 26; i++) {
+    drawBlade(ctx, 20 + meadowRng() * 216, 258, 80 + meadowRng() * 110,
+      (meadowRng() - 0.5) * 70, 5 + meadowRng() * 4,
+      62 + meadowRng() * 30, 40 + meadowRng() * 22, 30 + meadowRng() * 16);
+  }
+  /* Golden ears. */
+  for (i = 0; i < 13; i++) {
+    var sx = 26 + meadowRng() * 204, sh = 178 + meadowRng() * 72;
+    var lean = (meadowRng() - 0.5) * 46;
+    ctx.strokeStyle = "hsl(48,44%,42%)"; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(sx, 258);
+    ctx.quadraticCurveTo(sx + lean * 0.3, 258 - sh * 0.6, sx + lean, 258 - sh); ctx.stroke();
+    for (g = 0; g < 9; g++) {
+      var gy = 258 - sh + g * 8, gx = sx + lean * (1 - g * 8 / sh);
+      ctx.fillStyle = "hsl(" + (42 + meadowRng() * 10) + ",58%," + (50 + meadowRng() * 14) + "%)";
+      ctx.beginPath(); ctx.ellipse(gx - 4.5, gy, 3.6, 6.4, -0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(gx + 4.5, gy - 3, 3.6, 6.4, 0.55, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  return finishPlantTex(cv);
+}
+function drawStem(ctx, x, topY, lean) {
+  ctx.strokeStyle = "hsl(105,42%,30%)"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x, 258);
+  ctx.quadraticCurveTo(x + lean * 0.25, (258 + topY) / 2, x + lean, topY); ctx.stroke();
+  for (var i = 0; i < 2; i++) {
+    var f = 0.3 + i * 0.28;
+    var ly = 258 - (258 - topY) * f, lx = x + lean * f * 0.55;
+    var dir = i % 2 ? 1 : -1;
+    ctx.save(); ctx.translate(lx, ly); ctx.rotate(dir * -0.65);
+    ctx.fillStyle = "hsl(" + (100 + meadowRng() * 25) + ",45%," + (30 + meadowRng() * 10) + "%)";
+    ctx.beginPath(); ctx.ellipse(dir * 16, 0, 17, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  return { x: x + lean, y: topY };
+}
+function petalRing(ctx, cx, cy, petals, petalLen, petalWid, hue, sat, light, center) {
+  for (var i = 0; i < petals; i++) {
+    var a = (i / petals) * Math.PI * 2 + meadowRng() * 0.15;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+    ctx.fillStyle = "hsl(" + hue + "," + sat + "%," + (light + (meadowRng() - 0.5) * 9) + "%)";
+    ctx.beginPath();
+    ctx.ellipse(petalLen * 0.52, 0, petalLen * 0.52, petalWid / 2, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.restore();
+  }
+  ctx.fillStyle = center;
+  ctx.beginPath(); ctx.arc(cx, cy, petalLen * 0.30, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(90,55,10,0.55)";
+  for (var d = 0; d < 7; d++) {
+    var da = meadowRng() * Math.PI * 2, dr = meadowRng() * petalLen * 0.2;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(da) * dr, cy + Math.sin(da) * dr, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function flowerTexture(kind) {
+  var cv = plantCanvas(128, 256), ctx = cv.getContext("2d"), i, head;
+  if (kind === "fern") {
+    for (i = 0; i < 8; i++) {
+      var lean = (i / 7 - 0.5) * 96 + (meadowRng() - 0.5) * 14;
+      var fh = 150 + meadowRng() * 92;
+      ctx.strokeStyle = "hsl(118,40%,28%)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(64, 258);
+      ctx.quadraticCurveTo(64 + lean * 0.25, 258 - fh * 0.65, 64 + lean, 258 - fh); ctx.stroke();
+      for (var s = 0.14; s < 1; s += 0.075) {
+        var px = 64 + lean * s * s, py = 258 - fh * s;
+        var ll = 30 * (1 - s) + 5;
+        ctx.strokeStyle = "hsl(" + (112 + meadowRng() * 22) + ",46%," + (30 + meadowRng() * 14) + "%)";
+        ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - ll, py - ll * 0.34); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + ll, py - ll * 0.34); ctx.stroke();
+      }
+    }
+    return finishPlantTex(cv);
+  }
+  if (kind === "clover") {
+    for (i = 0; i < 14; i++) {
+      var lx = 14 + meadowRng() * 100, ly = 130 + meadowRng() * 112;
+      ctx.strokeStyle = "hsl(108,40%,30%)"; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(lx, 258); ctx.lineTo(lx, ly); ctx.stroke();
+      ctx.fillStyle = "hsl(" + (104 + meadowRng() * 24) + ",48%," + (32 + meadowRng() * 13) + "%)";
+      for (var k = 0; k < 3; k++) {
+        var a = k * 2.1 + meadowRng() * 0.6;
+        ctx.beginPath();
+        ctx.ellipse(lx + Math.cos(a) * 9, ly + Math.sin(a) * 7, 9.5, 7.5, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    for (i = 0; i < 4; i++) {
+      head = drawStem(ctx, 26 + i * 26 + meadowRng() * 8, 52 + meadowRng() * 42,
+        (meadowRng() - 0.5) * 18);
+      for (var b = 0; b < 16; b++) {
+        var ba = meadowRng() * Math.PI * 2, br = meadowRng() * 10;
+        ctx.fillStyle = "hsl(332,52%," + (64 + meadowRng() * 16) + "%)";
+        ctx.beginPath();
+        ctx.arc(head.x + Math.cos(ba) * br, head.y + Math.sin(ba) * br * 0.9, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    return finishPlantTex(cv);
+  }
+  var stems = kind === "buttercup" || kind === "lavender" ? 5 : 3;
+  for (i = 0; i < stems; i++) {
+    var sx = 22 + (i / Math.max(stems - 1, 1)) * 84 + (meadowRng() - 0.5) * 10;
+    var topY = 34 + meadowRng() * 52;
+    head = drawStem(ctx, sx, topY, (meadowRng() - 0.5) * 22);
+    if (kind === "daisy") {
+      petalRing(ctx, head.x, head.y, 13, 21, 8.5, 48, 32, 93, "hsl(45,90%,54%)");
+    } else if (kind === "poppy") {
+      petalRing(ctx, head.x, head.y, 5, 27, 25, 8, 82, 52, "hsl(30,45%,16%)");
+    } else if (kind === "buttercup") {
+      petalRing(ctx, head.x, head.y, 5, 14, 11, 48, 95, 57, "hsl(38,90%,44%)");
+    } else if (kind === "cornflower") {
+      for (var p = 0; p < 15; p++) {
+        var pa = (p / 15) * Math.PI * 2;
+        ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(pa);
+        ctx.fillStyle = "hsl(" + (218 + meadowRng() * 16) + ",66%," + (52 + meadowRng() * 14) + "%)";
+        ctx.beginPath();
+        ctx.moveTo(3, -3.4); ctx.lineTo(21, -1.2); ctx.lineTo(17, 1.6); ctx.lineTo(21, 3.6); ctx.lineTo(3, 3.4);
+        ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      ctx.fillStyle = "hsl(262,42%,30%)";
+      ctx.beginPath(); ctx.arc(head.x, head.y, 6.5, 0, Math.PI * 2); ctx.fill();
+    } else if (kind === "lavender") {
+      for (var bud = 0; bud < 13; bud++) {
+        var by = head.y + bud * 5.2, bw = 9.5 - bud * 0.42;
+        ctx.fillStyle = "hsl(" + (264 + meadowRng() * 14) + ",44%," + (50 + meadowRng() * 17) + "%)";
+        ctx.beginPath(); ctx.ellipse(head.x - bw * 0.5, by, bw * 0.62, 5.4, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(head.x + bw * 0.5, by - 2.4, bw * 0.62, 5.4, 0.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  return finishPlantTex(cv);
+}
+function crossGeo(w, h, planes) {
+  var pos = [], uv = [], nor = [], idx = [];
+  for (var p = 0; p < planes; p++) {
+    var a = (p / planes) * Math.PI;
+    var dx = Math.cos(a) * w / 2, dz = Math.sin(a) * w / 2;
+    var base = pos.length / 3;
+    pos.push(-dx, 0, -dz, dx, 0, dz, dx, h, dz, -dx, h, -dz);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (var n = 0; n < 4; n++) nor.push(0, 1, 0);
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  geo.setIndex(idx);
+  return geo;
+}
+var groundSets = [], lastGroundX = 1e9, lastGroundZ = 1e9;
+function addGroundSet(cfg) {
+  if (softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.45) });
+  var material = addWind(new THREE.MeshLambertMaterial({
+    map: cfg.tex, alphaTest: 0.42, side: THREE.DoubleSide
+  }), cfg.wind, cfg.h);
+  var inst = new THREE.InstancedMesh(crossGeo(cfg.w, cfg.h, cfg.planes || 2), material, cfg.count);
+  inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  inst.frustumCulled = false;
+  var items = [];
+  for (var i = 0; i < cfg.count; i++) {
+    /* Denser near the player, thinner at the wrap-field edge. */
+    items.push({
+      ox: ((meadowRng() + meadowRng() + meadowRng()) / 1.5 - 1) * cfg.r,
+      oz: ((meadowRng() + meadowRng() + meadowRng()) / 1.5 - 1) * cfg.r,
+      s: cfg.sMin + meadowRng() * (cfg.sMax - cfg.sMin),
+      rot: meadowRng() * Math.PI
+    });
+    if (!cfg.tintByGround) {
+      var v = 0.9 + meadowRng() * 0.16;
+      inst.setColorAt(i, _tmpColor.setRGB(v, v * (0.97 + meadowRng() * 0.05), v));
+    }
+  }
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  scene.add(inst);
+  groundSets.push({ cfg: cfg, inst: inst, items: items });
+}
+(function plantMeadow() {
+  addGroundSet({ tex: grassCardTexture(), count: 3400, r: 72, w: 1.2, h: 0.92, planes: 3,
+    wind: 0.10, sMin: 0.85, sMax: 1.5, hMin: 0.9, hMax: H(108), moistMin: -9, moistMax: 9,
+    patchScale: 0.016, patchThresh: -0.88, patchOff: 3.1, riverMin: 5, volcMin: D(300),
+    tintByGround: true, densityPatch: true, sandPatch: 0.05 });
+  addGroundSet({ tex: tallGrassTexture(), count: 460, r: 70, w: 0.95, h: 1.15,
+    wind: 0.13, sMin: 0.8, sMax: 1.3, hMin: 2.6, hMax: H(72), moistMin: -9, moistMax: 0.05,
+    patchScale: 0.02, patchThresh: 0.05, patchOff: 11.7, riverMin: 7, volcMin: D(380),
+    tintByGround: true, maxSlope: 0.9 });
+  addGroundSet({ tex: flowerTexture("daisy"), count: 250, r: 64, w: 0.62, h: 0.62,
+    wind: 0.05, sMin: 0.85, sMax: 1.42, hMin: 2.7, hMax: H(80), moistMin: -0.55, moistMax: 9,
+    patchScale: 0.021, patchThresh: 0.12, patchOff: 21.3, riverMin: 7, volcMin: D(380), maxSlope: 0.85 });
+  addGroundSet({ tex: flowerTexture("poppy"), count: 210, r: 64, w: 0.66, h: 0.66,
+    wind: 0.05, sMin: 0.85, sMax: 1.42, hMin: 2.7, hMax: H(64), moistMin: -0.75, moistMax: 0.45,
+    patchScale: 0.02, patchThresh: 0.18, patchOff: 31.9, riverMin: 7, volcMin: D(380), maxSlope: 0.85 });
+  addGroundSet({ tex: flowerTexture("cornflower"), count: 210, r: 64, w: 0.6, h: 0.62,
+    wind: 0.05, sMin: 0.85, sMax: 1.42, hMin: 2.7, hMax: H(76), moistMin: -0.5, moistMax: 0.6,
+    patchScale: 0.02, patchThresh: 0.16, patchOff: 41.2, riverMin: 7, volcMin: D(380), maxSlope: 0.85 });
+  addGroundSet({ tex: flowerTexture("buttercup"), count: 260, r: 64, w: 0.58, h: 0.55,
+    wind: 0.05, sMin: 0.85, sMax: 1.42, hMin: 2.7, hMax: H(108), moistMin: -0.15, moistMax: 9,
+    patchScale: 0.021, patchThresh: 0.05, patchOff: 51.6, riverMin: 5, volcMin: D(380), maxSlope: 0.85 });
+  addGroundSet({ tex: flowerTexture("lavender"), count: 180, r: 64, w: 0.55, h: 0.72,
+    wind: 0.06, sMin: 0.85, sMax: 1.42, hMin: 3, hMax: H(70), moistMin: -0.9, moistMax: 0.1,
+    patchScale: 0.02, patchThresh: 0.22, patchOff: 61.4, riverMin: 8, volcMin: D(380), maxSlope: 0.85 });
+  addGroundSet({ tex: flowerTexture("clover"), count: 300, r: 56, w: 0.7, h: 0.42,
+    wind: 0.03, sMin: 0.8, sMax: 1.3, hMin: 2.6, hMax: H(78), moistMin: -0.2, moistMax: 9,
+    patchScale: 0.022, patchThresh: -0.05, patchOff: 71.8, riverMin: 6, volcMin: D(380), maxSlope: 0.9 });
+  addGroundSet({ tex: flowerTexture("fern"), count: 340, r: 66, w: 1.25, h: 0.85, planes: 3,
+    wind: 0.07, sMin: 0.8, sMax: 1.35, hMin: 2.6, hMax: H(82), moistMin: 0.05, moistMax: 9,
+    patchScale: 0.02, patchThresh: 0.0, patchOff: 81.5, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0 });
+})();
+function refreshLocalGround(px, pz) {
+  lastGroundX = px; lastGroundZ = pz;
+  groundSets.forEach(function (set) {
+    var cfg = set.cfg, period = cfg.r * 2;
+    for (var i = 0; i < set.items.length; i++) {
+      var t = set.items[i];
+      var wx = t.ox + Math.round((px - t.ox) / period) * period;
+      var wz = t.oz + Math.round((pz - t.oz) / period) * period;
+      var dist = Math.hypot(wx - px, wz - pz);
+      var s = 0.0001, gy = -60;
+      if (dist < cfg.r + 6) {
+        var h = groundH(wx, wz);
+        if (h > cfg.hMin && h < cfg.hMax && !inLake(wx, wz)) {
+          var moist = moisture(wx, wz);
+          var ri = riverInfo(wx, wz);
+          var volc = Math.hypot(wx - VOLCANO.x, wz - VOLCANO.z);
+          var patch = vnoise(wx * cfg.patchScale + cfg.patchOff,
+            wz * cfg.patchScale + cfg.patchOff * 1.7);
+          var slopeOK = !cfg.maxSlope ||
+            Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope;
+          /* Only sparse dune grass patches on the beach. */
+          var sandOK = h >= 2.7 || (cfg.sandPatch != null && patch > cfg.sandPatch);
+          if (moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&
+              volc > cfg.volcMin && slopeOK && sandOK &&
+              !(ri && ri.dist < cfg.riverMin)) {
+            s = t.s * clamp(1.28 - dist / (cfg.r + 6), 0.28, 1);
+            if (cfg.densityPatch) s *= 0.75 + 0.25 * smooth(-0.7, 0.7, patch);
+            if (h < 2.7) s *= 0.75;
+            gy = h - 0.03;
+            if (cfg.tintByGround) {
+              /* Lush green in moist hollows, straw-like in dry spots. */
+              var dryness = clamp(0.5 - moist * 0.75, 0, 1);
+              if (h < 2.7) dryness = Math.max(dryness, 0.85);
+              if (h > 70) dryness = clamp(dryness + (h - 70) * 0.012, 0, 1);
+              set.inst.setColorAt(i, _tmpColor.setRGB(
+                lerp(0.80, 1.28, dryness),
+                lerp(1.02, 1.14, dryness),
+                lerp(0.76, 0.60, dryness)));
+            }
+          }
+        }
+      }
+      _dummy.position.set(wx, gy, wz);
+      _dummy.rotation.set(0, t.rot, 0);
+      _dummy.scale.set(s, s, s);
+      _dummy.updateMatrix();
+      set.inst.setMatrixAt(i, _dummy.matrix);
+    }
+    set.inst.instanceMatrix.needsUpdate = true;
+    if (cfg.tintByGround && set.inst.instanceColor) {
+      set.inst.instanceColor.needsUpdate = true;
+    }
+  });
+}
+
+/* ================= Butterflies =================
+   They flutter over meadows by day, seek flower patches and rest occasionally; at night they are gone. */
+function wingTexture(hue, sat, light, edgeHue) {
+  var cv = plantCanvas(128, 128), ctx = cv.getContext("2d"), i;
+  function wingPath() {
+    ctx.beginPath();
+    ctx.moveTo(6, 64);
+    ctx.bezierCurveTo(30, 14, 84, 2, 108, 16);
+    ctx.bezierCurveTo(126, 27, 118, 56, 84, 63);
+    ctx.bezierCurveTo(58, 68, 26, 68, 6, 64);
+    ctx.moveTo(6, 64);
+    ctx.bezierCurveTo(44, 62, 96, 68, 101, 92);
+    ctx.bezierCurveTo(104, 114, 72, 127, 44, 119);
+    ctx.bezierCurveTo(22, 112, 9, 88, 6, 64);
+    ctx.closePath();
+  }
+  var grad = ctx.createLinearGradient(0, 0, 128, 0);
+  grad.addColorStop(0, "hsl(" + hue + "," + sat + "%," + Math.max(light - 16, 10) + "%)");
+  grad.addColorStop(0.55, "hsl(" + hue + "," + sat + "%," + light + "%)");
+  grad.addColorStop(1, "hsl(" + (hue + 14) + "," + sat + "%," + (light + 12) + "%)");
+  wingPath(); ctx.fillStyle = grad; ctx.fill();
+  ctx.save(); wingPath(); ctx.clip();
+  /* Veins from the body outward. */
+  ctx.strokeStyle = "hsla(" + edgeHue + ",45%,16%,0.4)"; ctx.lineWidth = 2;
+  [[104, 20], [112, 44], [92, 62], [96, 94], [66, 116]].forEach(function (pt) {
+    ctx.beginPath(); ctx.moveTo(8, 64); ctx.lineTo(pt[0], pt[1]); ctx.stroke();
+  });
+  /* Bright patch inside. */
+  var glow = ctx.createRadialGradient(38, 58, 2, 38, 58, 42);
+  glow.addColorStop(0, "hsla(" + hue + ",90%,82%,0.55)");
+  glow.addColorStop(1, "hsla(" + hue + ",90%,82%,0)");
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, 128, 128);
+  ctx.restore();
+  /* Dark rim with bright dots. */
+  wingPath();
+  ctx.strokeStyle = "hsl(" + edgeHue + ",45%,15%)"; ctx.lineWidth = 8; ctx.stroke();
+  ctx.fillStyle = "hsla(48,70%,92%,0.95)";
+  [[100, 24], [112, 42], [98, 58], [94, 88], [72, 112], [44, 114]].forEach(function (pt) {
+    ctx.beginPath(); ctx.arc(pt[0], pt[1], 3.4, 0, Math.PI * 2); ctx.fill();
+  });
+  for (i = 0; i < 3; i++) {
+    ctx.fillStyle = "hsla(" + edgeHue + ",50%,18%,0.5)";
+    ctx.beginPath();
+    ctx.arc(56 + i * 18, 34 + (i % 2) * 44, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return finishPlantTex(cv);
+}
+var butterflies = [];
+function pickButterflyAnchor(b, cx, cz) {
+  for (var tries = 0; tries < 8; tries++) {
+    var a = meadowRng() * Math.PI * 2, r = 5 + meadowRng() * 27;
+    var x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    var h = groundH(x, z);
+    var ri = riverInfo(x, z);
+    if (h > 2.6 && h < 86 && !inLake(x, z) && !(ri && ri.dist < 8) &&
+        Math.hypot(x - VOLCANO.x, z - VOLCANO.z) > 400) {
+      var low = meadowRng() < 0.3;
+      b.anchor.set(x, h + (low ? 0.45 : 0.85 + meadowRng() * 1.5), z);
+      b.low = low;
+      return;
+    }
+  }
+  b.anchor.set(cx, groundH(cx, cz) + 1.6, cz);
+  b.low = false;
+}
+(function makeButterflies() {
+  var morphs = [
+    wingTexture(28, 88, 52, 24),   /* Orange like a red admiral. */
+    wingTexture(212, 78, 56, 228), /* Blue. */
+    wingTexture(48, 82, 74, 36),   /* Yellow-white. */
+    wingTexture(275, 58, 58, 262)  /* Violet. */
+  ];
+  var bodyMat = new THREE.MeshLambertMaterial({ color: 0x2e241c });
+  var wingGeo = new THREE.PlaneGeometry(0.36, 0.36);
+  wingGeo.translate(0.18, 0, 0);
+  wingGeo.rotateX(-Math.PI / 2);
+  var bodyGeo = new THREE.CylinderGeometry(0.02, 0.032, 0.36, 6);
+  bodyGeo.rotateX(Math.PI / 2);
+  var headGeo = new THREE.SphereGeometry(0.038, 8, 6);
+  var antennaGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.17, 4);
+  antennaGeo.translate(0, 0.085, 0);
+  for (var i = 0; i < 30; i++) {
+    var g = new THREE.Group();
+    var wingMat = new THREE.MeshLambertMaterial({
+      map: morphs[i % morphs.length], alphaTest: 0.45, side: THREE.DoubleSide
+    });
+    var lp = new THREE.Group(), rp = new THREE.Group();
+    lp.add(new THREE.Mesh(wingGeo, wingMat));
+    rp.add(new THREE.Mesh(wingGeo, wingMat));
+    rp.scale.x = -1;
+    var body = new THREE.Mesh(bodyGeo, bodyMat);
+    var head = new THREE.Mesh(headGeo, bodyMat);
+    head.position.set(0, 0.015, 0.2);
+    var antL = new THREE.Mesh(antennaGeo, bodyMat);
+    antL.position.set(0.02, 0.03, 0.22); antL.rotation.set(-0.9, 0, -0.45);
+    var antR = new THREE.Mesh(antennaGeo, bodyMat);
+    antR.position.set(-0.02, 0.03, 0.22); antR.rotation.set(-0.9, 0, 0.45);
+    g.add(lp, rp, body, head, antL, antR);
+    var scale = 1.3 + meadowRng() * 0.45;
+    g.scale.set(scale, scale, scale);
+    scene.add(g);
+    var b = {
+      g: g, lp: lp, rp: rp,
+      vel: new THREE.Vector3((meadowRng() - 0.5) * 2, 0, (meadowRng() - 0.5) * 2),
+      anchor: new THREE.Vector3(), low: false, rest: 0,
+      timer: meadowRng() * 4, phase: meadowRng() * 20,
+      flapFreq: (16 + meadowRng() * 6) * (reducedMotion ? 0.55 : 1),
+      yaw: meadowRng() * Math.PI * 2, bank: 0
+    };
+    pickButterflyAnchor(b, SPAWN.x, SPAWN.z - 35);
+    g.position.copy(b.anchor);
+    g.position.x += (meadowRng() - 0.5) * 16;
+    g.position.z += (meadowRng() - 0.5) * 16;
+    g.position.y += meadowRng() * 1.2;
+    butterflies.push(b);
+  }
+})();
+var _bfTarget = new THREE.Vector3(), _bfDesired = new THREE.Vector3();
+function updateButterflies(dt, tNow) {
+  var night = isNight();
+  for (var i = 0; i < butterflies.length; i++) {
+    var b = butterflies[i];
+    b.g.visible = !night;
+    if (night) continue;
+    var pos = b.g.position;
+    var distPlayer = Math.hypot(pos.x - S.px, pos.z - S.pz);
+    if (distPlayer > 170) {
+      /* Player ran far away: restart unobtrusively nearby. */
+      pickButterflyAnchor(b, S.px, S.pz);
+      pos.copy(b.anchor);
+      pos.x += (meadowRng() - 0.5) * 30;
+      pos.z += (meadowRng() - 0.5) * 30;
+      pos.y += 1.5;
+      b.vel.set(0, 0, 0);
+      distPlayer = 30;
+    } else if (distPlayer > 95) {
+      pickButterflyAnchor(b, S.px, S.pz);
+    }
+    var distAnchor = pos.distanceTo(b.anchor);
+    b.timer -= dt;
+    if (b.rest > 0) {
+      b.rest -= dt;
+      b.vel.multiplyScalar(Math.max(0, 1 - dt * 6));
+      pos.y += (b.anchor.y - pos.y) * Math.min(1, dt * 5);
+      if (b.rest <= 0) {
+        pickButterflyAnchor(b, S.px, S.pz);
+        b.timer = 4 + meadowRng() * 5;
+      }
+    } else {
+      if (b.timer <= 0 || distAnchor < 1.3) {
+        if (b.low && distAnchor < 1.8) {
+          b.rest = 1.1 + meadowRng() * 1.8;
+        } else {
+          pickButterflyAnchor(b, S.px, S.pz);
+          b.timer = 4 + meadowRng() * 5;
+        }
+      }
+      /* Fluttering flight: target wobbles around the anchor. */
+      _bfTarget.set(
+        b.anchor.x + Math.sin(tNow * 0.9 + b.phase) * 1.7,
+        b.anchor.y + Math.sin(tNow * 2.3 + b.phase * 2) * 0.35,
+        b.anchor.z + Math.cos(tNow * 0.75 + b.phase * 1.4) * 1.7);
+      var speed = clamp(distAnchor * 0.55, 0.9, 3.2);
+      if (distPlayer > 60) speed = clamp(distPlayer * 0.12, speed, 7.5);
+      _bfDesired.copy(_bfTarget).sub(pos);
+      var dl = _bfDesired.length() || 1;
+      _bfDesired.multiplyScalar(speed / dl);
+      b.vel.lerp(_bfDesired, Math.min(1, dt * 2.2));
+      pos.addScaledVector(b.vel, dt);
+      var groundY = groundH(pos.x, pos.z) + 0.35;
+      if (pos.y < groundY) pos.y = groundY;
+    }
+    /* Flight direction, banking and wing beats with glides. */
+    var hSpeed = Math.hypot(b.vel.x, b.vel.z);
+    if (hSpeed > 0.25) {
+      var targetYaw = Math.atan2(b.vel.x, b.vel.z);
+      var diff = targetYaw - b.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      b.yaw += diff * Math.min(1, dt * 4.5);
+      b.bank += (clamp(-diff * 1.1, -0.6, 0.6) - b.bank) * Math.min(1, dt * 3.5);
+    }
+    b.g.rotation.set(clamp(-b.vel.y * 0.16, -0.35, 0.35), b.yaw, b.bank);
+    var flap;
+    if (b.rest > 0) {
+      flap = 0.18 + Math.sin(tNow * 3.2 + b.phase) * 0.22;
+    } else {
+      var glide = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(tNow * 0.55 + b.phase * 3), 1.5);
+      flap = Math.sin(tNow * b.flapFreq + b.phase) * 0.95 * glide + 0.12;
+    }
+    b.lp.rotation.z = flap;
+    b.rp.rotation.z = -flap;
+  }
+}
+
+/* ================= Wrecks and landmarks ================= */
+function makeWreck(x, z, rotY, scale) {
+  var g = new THREE.Group();
+  var hullMat = mat(0x7a5636, 1, true);
+  var hull = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.7, 6.4, 9, 1, false, 0, Math.PI), hullMat);
+  hull.rotation.set(0, 0, Math.PI / 2);
+  hull.rotation.x = Math.PI;
+  hull.position.y = 0.75;
+  hull.castShadow = true;
+  g.add(hull);
+  for (var k = 0; k < 5; k++) {
+    var plank = new THREE.Mesh(new THREE.BoxGeometry(2.6 - k * 0.18, 0.12, 0.5), mat(k % 2 ? 0x8a6544 : 0x75543a, 1, true));
+    plank.position.set(-2.4 + k * 1.15, 1.32 - Math.abs(k - 2) * 0.16, 0);
+    plank.castShadow = true;
+    g.add(plank);
+  }
+  var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.2, 7), mat(0x75543a, 1, true));
+  mast.position.set(0.4, 3.4, 0); mast.rotation.z = 0.22; mast.castShadow = true;
+  g.add(mast);
+  var sailShape = new THREE.Shape();
+  sailShape.moveTo(0, 0); sailShape.lineTo(2.1, -0.5); sailShape.lineTo(0.25, -2.6); sailShape.closePath();
+  var sail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape),
+    new THREE.MeshStandardMaterial({ color: 0xf0e7d3, roughness: 1, side: THREE.DoubleSide }));
+  sail.position.set(0.55, 5.7, 0.05); sail.rotation.z = 0.1; sail.castShadow = true;
+  g.add(sail);
+  var crate = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat(0x9a7448, 1, true));
+  crate.position.set(3.6, 0.5, 1.6); crate.rotation.y = 0.5; crate.castShadow = true;
+  g.add(crate);
+  var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.05, 11), mat(0x8a5a34, 1, true));
+  barrel.position.set(4.4, 0.52, 0.4); barrel.castShadow = true;
+  g.add(barrel);
+  g.position.set(x, groundBaseY(x, z, 2.6 * scale) - 0.12, z);
+  g.rotation.y = rotY; g.rotation.z = 0.06;
+  g.scale.setScalar(scale);
+  scene.add(g);
+  addCollider(x, z, 2.7 * scale);
+  return g;
+}
+makeWreck(SPAWN.x + 34, SPAWN.z + 20, -0.7, 1.7);
+makeWreck(NW_WRECK.x, NW_WRECK.z, 2.4, 1.9);
+
+var lighthouseLamp, lighthouseBeam;
+(function landmarks() {
+  var i, a, x, z;
+  /* Stone circle in the east. */
+  var sc = LANDMARKS[2];
+  for (i = 0; i < 9; i++) {
+    a = (i / 9) * Math.PI * 2;
+    x = sc.x + Math.cos(a) * 17; z = sc.z + Math.sin(a) * 17;
+    var stone = new THREE.Mesh(new THREE.BoxGeometry(2.6, 6.5 + (i % 3) * 1.3, 1.5), mat(0x8d8a80, 1, true));
+    stone.position.set(x, groundBaseY(x, z, 1.3) + 2.75, z);
+    stone.rotation.y = -a + Math.PI / 2;
+    stone.rotation.z = (rng() - 0.5) * 0.1;
+    stone.castShadow = true;
+    scene.add(stone);
+    addCollider(x, z, 1.7);
+  }
+  var altar = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.4, 3.4), mat(0x7a776e, 1, true));
+  altar.position.set(sc.x, groundBaseY(sc.x, sc.z, 2.4) + 0.55, sc.z);
+  altar.castShadow = true;
+  scene.add(altar);
+  addCollider(sc.x, sc.z, 2.9);
+
+  /* Landmark giant tree in the west: same construction as small trees, only huge. */
+  var gt = LANDMARKS[4];
+  var gy = groundBaseY(gt.x, gt.z, 6.4) - 0.3;
+  var gBarkTex = treeTex.bark.clone();
+  gBarkTex.repeat.set(4, 9);
+  gBarkTex.needsUpdate = true;
+  var gBarkMat = new THREE.MeshStandardMaterial({ map: gBarkTex, color: 0xb08a64, roughness: 1 });
+  var gTrunk = new THREE.Mesh(treeGeo.trunk, gBarkMat);
+  gTrunk.scale.set(22, 54, 22);
+  gTrunk.position.set(gt.x, gy - 0.4, gt.z);
+  gTrunk.castShadow = true;
+  scene.add(gTrunk);
+  addCollider(gt.x, gt.z, 8.4);
+  /* Trunk end (with bend) as anchor for the main canopies. */
+  var gTopX = gt.x + 0.06 * 22, gTopY = gy - 0.4 + 54;
+  for (i = 0; i < 7; i++) {
+    a = (i / 7) * Math.PI * 2 + rng() * 0.3;
+    var blobRad = 16 + rng() * 8;
+    var blobX = gTopX + Math.cos(a) * 17;
+    var blobY = gy + 60 + rng() * 8;
+    var blobZ = gt.z + Math.sin(a) * 17;
+    var gBranch = new THREE.Mesh(treeGeo.branch, gBarkMat);
+    var bFrom = new THREE.Vector3(gt.x + 0.06 * 0.49 * 22, gy + 37, gt.z);
+    var bDir = new THREE.Vector3(blobX - bFrom.x, blobY - blobRad * 0.2 - bFrom.y, blobZ - bFrom.z);
+    gBranch.position.copy(bFrom);
+    gBranch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bDir.clone().normalize());
+    gBranch.scale.set(22, bDir.length() * 1.15, 22);
+    gBranch.castShadow = true;
+    scene.add(gBranch);
+    var blob = new THREE.Mesh(treeGeo.canopyBig,
+      new THREE.MeshStandardMaterial({ map: treeTex.leaf, color: pick(LEAF_COLS), roughness: 0.95 }));
+    blob.position.set(blobX, blobY, blobZ);
+    blob.scale.set(blobRad, blobRad * 0.82, blobRad);
+    blob.rotation.set(rng() * 0.7, rng() * 3, rng() * 0.7);
+    blob.castShadow = true;
+    scene.add(blob);
+  }
+  var crown = new THREE.Mesh(treeGeo.canopyBig,
+    new THREE.MeshStandardMaterial({ map: treeTex.leaf, color: 0xd6ecba, roughness: 0.95 }));
+  crown.position.set(gTopX, gTopY + 23 * 0.82 * 0.55, gt.z);
+  crown.scale.set(23, 23 * 0.82, 23);
+  crown.castShadow = true;
+  scene.add(crown);
+
+  /* Ruins in the south-east. */
+  var ru = LANDMARKS[5];
+  for (i = 0; i < 7; i++) {
+    a = (i / 7) * Math.PI * 2 + 0.3;
+    x = ru.x + Math.cos(a) * 15; z = ru.z + Math.sin(a) * 15;
+    var colH = 3.5 + ((i * 37) % 5) * 1.5;
+    var col = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, colH, 9), mat(0xcfc4a8, 1, true));
+    col.position.set(x, groundBaseY(x, z, 1.1) + colH / 2 - 0.25, z);
+    col.castShadow = true;
+    scene.add(col);
+    addCollider(x, z, 1.5);
+  }
+  var slab = new THREE.Mesh(new THREE.BoxGeometry(13, 1.1, 9), mat(0xbfb294, 1, true));
+  slab.position.set(ru.x, groundBaseY(ru.x, ru.z, 4.5) + 0.38, ru.z);
+  slab.receiveShadow = true;
+  scene.add(slab);
+
+  /* Summit: cairn and flag. */
+  var pk = PEAKS[0];
+  var py = groundBaseY(pk.x, pk.z, 1.6);
+  for (i = 0; i < 4; i++) {
+    var cairn = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 - i * 0.28, 0), mat(0x8d8a80, 1, true));
+    cairn.position.set(pk.x, py + 0.7 + i * 1.15, pk.z);
+    cairn.castShadow = true;
+    scene.add(cairn);
+  }
+  var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 7.5, 7), mat(0x75543a, 1, true));
+  pole.position.set(pk.x + 2.6, groundH(pk.x + 2.6, pk.z) + 3.55, pk.z);
+  scene.add(pole);
+  var flagShape = new THREE.Shape();
+  flagShape.moveTo(0, 0); flagShape.lineTo(3.4, -0.75); flagShape.lineTo(0, -1.6); flagShape.closePath();
+  var flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape),
+    new THREE.MeshStandardMaterial({ color: 0xd9534a, roughness: 0.9, side: THREE.DoubleSide }));
+  flag.position.set(pk.x + 2.7, groundH(pk.x + 2.6, pk.z) + 7.15, pk.z);
+  scene.add(flag);
+  addCollider(pk.x, pk.z, 1.8);
+
+  /* Lighthouse on the north coast. */
+  var lh = LIGHTHOUSE;
+  var ly = groundBaseY(lh.x, lh.z, 3.6) - 0.3;
+  var tower = new THREE.Group();
+  for (i = 0; i < 5; i++) {
+    var band = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.1 - i * 0.28, 3.4 - i * 0.28, 8.6, 14),
+      mat(i % 2 ? 0xd9534a : 0xf0e7d3, 0.85, true));
+    band.position.y = 4.3 + i * 8.6;
+    band.castShadow = true;
+    tower.add(band);
+  }
+  var gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 1.0, 14), mat(0x3a3f44, 0.8, true));
+  gallery.position.y = 43.5;
+  tower.add(gallery);
+  lighthouseLamp = new THREE.Mesh(new THREE.SphereGeometry(1.9, 14, 11),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+  lighthouseLamp.position.y = 46.2;
+  tower.add(lighthouseLamp);
+  var roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 3.6, 12), mat(0x3a3f44, 0.85, true));
+  roof.position.y = 49.6;
+  roof.castShadow = true;
+  tower.add(roof);
+  lighthouseBeam = new THREE.Group();
+  var beam = new THREE.Mesh(new THREE.ConeGeometry(9, 95, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffedb5, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  beam.rotation.z = Math.PI / 2;
+  beam.position.x = 48;
+  lighthouseBeam.add(beam);
+  lighthouseBeam.position.y = 46.2;
+  lighthouseBeam.visible = false;
+  tower.add(lighthouseBeam);
+  tower.position.set(lh.x, ly, lh.z);
+  scene.add(tower);
+  addCollider(lh.x, lh.z, 4.2);
+})();
+
+
+/* Volcano: lava lake in the crater, lava flow, smoke plume. */
+var lavaMats = [], volcanoSmoke = null, volcanoEmbers = null, craterY = 0;
+(function volcanoFX() {
+  craterY = groundH(VOLCANO.x, VOLCANO.z);
+  var lava = new THREE.Mesh(new THREE.CircleGeometry(VOLCANO.crater * 0.43, 26),
+    new THREE.MeshBasicMaterial({ color: 0xff6a1e }));
+  lava.rotation.x = -Math.PI / 2;
+  lava.position.set(VOLCANO.x, craterY + 0.7, VOLCANO.z);
+  scene.add(lava);
+  lavaMats.push(lava.material);
+  var lavaCore = new THREE.Mesh(new THREE.CircleGeometry(VOLCANO.crater * 0.25, 22),
+    new THREE.MeshBasicMaterial({ color: 0xffc93e }));
+  lavaCore.rotation.x = -Math.PI / 2;
+  lavaCore.position.set(VOLCANO.x + 4, craterY + 0.95, VOLCANO.z - 3);
+  scene.add(lavaCore);
+  lavaMats.push(lavaCore.material);
+  /* Lava flow ribbon following the slope. */
+  function lavaRibbon(widthScale, yOff, color) {
+    var pos = [], idx = [];
+    var ang = 0.92, ca = Math.cos(ang), sa = Math.sin(ang);
+    var steps = 26;
+    for (var i = 0; i <= steps; i++) {
+      var dist = D(92) + (i / steps) * D(345);
+      var wig = Math.sin(dist * 0.021 / config.scale) * D(11);
+      var cx = VOLCANO.x + ca * dist - sa * wig;
+      var cz = VOLCANO.z + sa * dist + ca * wig;
+      var w = (9.5 - (i / steps) * 5) * widthScale;
+      var y = groundH(cx, cz) + yOff;
+      pos.push(cx - sa * w, y, cz + ca * w);
+      pos.push(cx + sa * w, y, cz - ca * w);
+      if (i > 0) {
+        var a = (i - 1) * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide }));
+    mesh.renderOrder = 2;
+    scene.add(mesh);
+    return mesh;
+  }
+  lavaRibbon(1.9, 0.16, 0x2a2724);
+  lavaMats.push(lavaRibbon(1.0, 0.34, 0xff6a1e).material);
+  lavaMats.push(lavaRibbon(0.42, 0.48, 0xffd23e).material);
+  /* Smoke plume and ember particles above the crater. */
+  var cv = document.createElement("canvas"); cv.width = cv.height = 64;
+  var ctx = cv.getContext("2d");
+  var grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.55, "rgba(255,255,255,.45)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+  var sprite = new THREE.CanvasTexture(cv);
+  function makePoints(n, size, color, opacity, additive) {
+    var pos = new Float32Array(n * 3);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    var pts = new THREE.Points(geo, new THREE.PointsMaterial({
+      map: sprite, color: color, size: size, transparent: true, opacity: opacity,
+      depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+    }));
+    pts.frustumCulled = false;
+    pts.renderOrder = 6;
+    scene.add(pts);
+    var seeds = [];
+    for (var i = 0; i < n; i++) seeds.push(rng());
+    return { pts: pts, seeds: seeds };
+  }
+  volcanoSmoke = makePoints(110, 34, 0xb4babe, 0.30, false);
+  volcanoEmbers = makePoints(70, 1.7, 0xffa03e, 0.95, true);
+})();
+
+/* ================= Player character =================
+   Realistic proportions (about 1.82 tall), equipped tool in the right hand, others on the belt. Feet stand exactly on the rendered ground, including on slopes. */
+var player = new THREE.Group();
+var pParts = {};
+function makeToolModel(type) {
+  var g = new THREE.Group();
+  var woodM = mat(0x9a6b3f, 0.85);
+  var steelM = new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.35, metalness: 0.75 });
+  var darkSteelM = new THREE.MeshStandardMaterial({ color: 0x6d767e, roughness: 0.45, metalness: 0.7 });
+  function add(geo, material, x, y, z, rx, ry, rz) {
+    var m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.rotation.set(rx || 0, ry || 0, rz || 0);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  }
+  if (type === "axe") {
+    add(new THREE.CylinderGeometry(0.028, 0.034, 0.78, 8), woodM, 0, 0.22, 0);
+    add(new THREE.CylinderGeometry(0.038, 0.038, 0.10, 8), mat(0x5f4128, 0.9), 0, -0.12, 0);
+    /* Axe head with the edge facing forward (+Z). */
+    var head = add(new THREE.BoxGeometry(0.07, 0.17, 0.30), steelM, 0, 0.56, 0.07);
+    head.scale.set(1, 1, 1);
+    add(new THREE.BoxGeometry(0.045, 0.21, 0.10), darkSteelM, 0, 0.56, 0.24, 0.18, 0, 0);
+    add(new THREE.BoxGeometry(0.08, 0.12, 0.09), darkSteelM, 0, 0.56, -0.10);
+  } else if (type === "shovel") {
+    add(new THREE.CylinderGeometry(0.026, 0.03, 0.92, 8), woodM, 0, 0.18, 0);
+    /* D-handle on top. */
+    add(new THREE.TorusGeometry(0.075, 0.022, 7, 14, Math.PI), mat(0x5f4128, 0.9), 0, 0.66, 0, 0, 0, 0);
+    add(new THREE.CylinderGeometry(0.024, 0.024, 0.15, 7), mat(0x5f4128, 0.9), 0, 0.66, 0, 0, 0, Math.PI / 2);
+    /* Blade at the bottom. */
+    var blade = add(new THREE.SphereGeometry(0.16, 12, 9), steelM, 0, -0.42, 0.01);
+    blade.scale.set(0.78, 1.25, 0.16);
+    add(new THREE.CylinderGeometry(0.045, 0.055, 0.16, 8), darkSteelM, 0, -0.24, 0);
+  } else {
+    add(new THREE.CylinderGeometry(0.026, 0.032, 0.46, 8), woodM, 0, 0.10, 0);
+    add(new THREE.CylinderGeometry(0.038, 0.038, 0.09, 8), mat(0x5f4128, 0.9), 0, -0.10, 0);
+    add(new THREE.BoxGeometry(0.09, 0.11, 0.30), steelM, 0, 0.36, 0.02);
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 10), darkSteelM, 0, 0.36, 0.19, Math.PI / 2, 0, 0);
+    var claw = add(new THREE.BoxGeometry(0.06, 0.07, 0.16), darkSteelM, 0, 0.40, -0.18, -0.5, 0, 0);
+    claw.scale.set(1, 1, 1);
+  }
+  return g;
+}
+(function buildPlayer() {
+  var skin = new THREE.MeshStandardMaterial({ color: 0xe0a878, roughness: 0.65 });
+  var skinShade = new THREE.MeshStandardMaterial({ color: 0xc98d5f, roughness: 0.7 });
+  var shirt = new THREE.MeshStandardMaterial({ color: 0xc4452f, roughness: 0.9 });
+  var shirtDark = new THREE.MeshStandardMaterial({ color: 0xa83a28, roughness: 0.92 });
+  var pants = new THREE.MeshStandardMaterial({ color: 0x33566e, roughness: 0.92 });
+  var hairM = new THREE.MeshStandardMaterial({ color: 0x3d2817, roughness: 0.95 });
+  var shoeM = new THREE.MeshStandardMaterial({ color: 0x6d4a2c, roughness: 0.85 });
+  var soleM = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.95 });
+  var leatherM = new THREE.MeshStandardMaterial({ color: 0x5f4128, roughness: 0.85 });
+  var packM = new THREE.MeshStandardMaterial({ color: 0x5d7247, roughness: 0.95 });
+  var packDarkM = new THREE.MeshStandardMaterial({ color: 0x485c38, roughness: 0.95 });
+
+  var body = new THREE.Group();
+  player.add(body);
+  pParts.body = body;
+  var hips = new THREE.Group();
+  hips.position.y = 0.96;
+  body.add(hips);
+  pParts.hips = hips;
+
+  function part(parent, geo, material, x, y, z) {
+    var m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  }
+  /* Pelvis and shorts. */
+  var pelvis = part(hips, new THREE.CylinderGeometry(0.175, 0.19, 0.24, 12), pants, 0, -0.02, 0);
+  pelvis.scale.set(1.12, 1, 0.78);
+  /* Belt with buckle. */
+  var belt = part(hips, new THREE.CylinderGeometry(0.185, 0.19, 0.075, 12), leatherM, 0, 0.115, 0);
+  belt.scale.set(1.12, 1, 0.78);
+  part(hips, new THREE.BoxGeometry(0.09, 0.06, 0.025),
+    new THREE.MeshStandardMaterial({ color: 0xc9a44a, roughness: 0.35, metalness: 0.7 }), 0, 0.115, 0.15);
+  /* Torso: narrow waist, broader chest, slightly flattened. */
+  var torso = part(hips, new THREE.CylinderGeometry(0.215, 0.165, 0.56, 14), shirt, 0, 0.42, 0);
+  torso.scale.set(1.18, 1, 0.74);
+  pParts.torso = torso;
+  var chest = part(hips, new THREE.SphereGeometry(0.215, 14, 10), shirt, 0, 0.66, 0);
+  chest.scale.set(1.18, 0.62, 0.74);
+  /* Collar and button placket. */
+  var collar = part(hips, new THREE.TorusGeometry(0.095, 0.028, 8, 16), shirtDark, 0, 0.755, 0.01);
+  collar.rotation.x = Math.PI / 2 - 0.25;
+  part(hips, new THREE.BoxGeometry(0.045, 0.34, 0.02), shirtDark, 0, 0.52, 0.155);
+  /* Backpack with flap and straps. */
+  var pack = part(hips, new THREE.BoxGeometry(0.36, 0.48, 0.20), packM, 0, 0.44, -0.24);
+  pack.scale.set(1, 1, 1);
+  part(hips, new THREE.BoxGeometry(0.38, 0.16, 0.22), packDarkM, 0, 0.66, -0.24);
+  part(hips, new THREE.BoxGeometry(0.24, 0.20, 0.05), packDarkM, 0, 0.34, -0.355);
+  [-0.13, 0.13].forEach(function (sx) {
+    var strap = part(hips, new THREE.BoxGeometry(0.07, 0.44, 0.025), packDarkM, sx, 0.50, 0.145);
+    strap.rotation.x = 0.06;
+  });
+  /* Belt tools (not equipped). */
+  pParts.beltTools = {};
+  var beltPos = {
+    axe: { x: -0.24, y: 0.02, z: -0.02, rz: 0.5, rx: 0.15 },
+    shovel: { x: 0.10, y: 0.30, z: -0.40, rz: -0.35, rx: -0.2 },
+    hammer: { x: 0.24, y: 0.04, z: 0.03, rz: -0.45, rx: 0.1 }
+  };
+  ["axe", "shovel", "hammer"].forEach(function (type) {
+    var holder = new THREE.Group();
+    var bp = beltPos[type];
+    holder.position.set(bp.x, bp.y, bp.z);
+    holder.rotation.set(bp.rx, 0, bp.rz);
+    holder.scale.setScalar(type === "shovel" ? 0.8 : 0.9);
+    holder.add(makeToolModel(type));
+    holder.visible = false;
+    hips.add(holder);
+    pParts.beltTools[type] = holder;
+  });
+
+  /* Neck and head. */
+  var neck = part(hips, new THREE.CylinderGeometry(0.055, 0.065, 0.14, 10), skinShade, 0, 0.80, 0);
+  neck.scale.set(1, 1, 1);
+  var headG = new THREE.Group();
+  headG.position.y = 0.86;
+  hips.add(headG);
+  pParts.head = headG;
+  var head = part(headG, new THREE.SphereGeometry(0.148, 20, 16), skin, 0, 0.13, 0);
+  head.scale.set(0.92, 1.12, 0.98);
+  var jaw = part(headG, new THREE.SphereGeometry(0.105, 14, 10), skin, 0, 0.015, 0.035);
+  jaw.scale.set(0.88, 0.78, 0.9);
+  /* Ears. */
+  [-1, 1].forEach(function (side) {
+    var ear = part(headG, new THREE.SphereGeometry(0.035, 8, 7), skinShade, side * 0.135, 0.12, 0);
+    ear.scale.set(0.45, 1, 0.7);
+  });
+  /* Nose, eyes with whites and pupils, brows, mouth. */
+  var nose = part(headG, new THREE.ConeGeometry(0.028, 0.085, 8), skinShade, 0, 0.095, 0.145);
+  nose.rotation.x = Math.PI / 2 + 0.35;
+  [-1, 1].forEach(function (side) {
+    var white = part(headG, new THREE.SphereGeometry(0.027, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 }), side * 0.056, 0.165, 0.128);
+    white.scale.set(1, 1.15, 0.55);
+    var pupil = part(headG, new THREE.SphereGeometry(0.0135, 8, 7),
+      new THREE.MeshStandardMaterial({ color: 0x2a1c12, roughness: 0.3 }), side * 0.056, 0.165, 0.148);
+    pupil.scale.set(1, 1.2, 0.5);
+    var brow = part(headG, new THREE.BoxGeometry(0.055, 0.013, 0.016), hairM, side * 0.058, 0.215, 0.132);
+    brow.rotation.z = side * -0.12;
+    var cheek = part(headG, new THREE.SphereGeometry(0.032, 8, 7),
+      new THREE.MeshStandardMaterial({ color: 0xd98d63, roughness: 0.8 }), side * 0.085, 0.075, 0.105);
+    cheek.scale.set(1, 0.7, 0.45);
+  });
+  var mouth = part(headG, new THREE.TorusGeometry(0.038, 0.009, 6, 12, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0x9a5540, roughness: 0.7 }), 0, 0.035, 0.128);
+  mouth.rotation.z = Math.PI;
+  mouth.rotation.x = -0.15;
+  /* Hair: cap at back/top, forehead free, light fringe. */
+  var hair = part(headG, new THREE.SphereGeometry(0.158, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairM, 0, 0.155, -0.012);
+  hair.scale.set(0.96, 1.08, 1.0);
+  hair.rotation.x = -0.42;
+  var hairBack = part(headG, new THREE.SphereGeometry(0.152, 16, 12), hairM, 0, 0.13, -0.045);
+  hairBack.scale.set(0.95, 1.05, 0.82);
+  var fringe = part(headG, new THREE.SphereGeometry(0.15, 16, 10), hairM, 0, 0.245, 0.045);
+  fringe.scale.set(0.92, 0.42, 0.78);
+  fringe.rotation.x = 0.35;
+
+  function arm(side) {
+    var sh = new THREE.Group();
+    sh.position.set(0.255 * side, 0.66, 0);
+    hips.add(sh);
+    var delt = part(sh, new THREE.SphereGeometry(0.085, 11, 9), shirt, 0, -0.01, 0);
+    delt.scale.set(1, 1.15, 1);
+    var sleeve = part(sh, new THREE.CylinderGeometry(0.072, 0.064, 0.20, 10), shirt, 0, -0.13, 0);
+    sleeve.scale.set(1, 1, 1);
+    var upper = part(sh, new THREE.CylinderGeometry(0.055, 0.048, 0.20, 10), skin, 0, -0.26, 0);
+    upper.scale.set(1, 1, 1);
+    var elbow = new THREE.Group();
+    elbow.position.y = -0.35;
+    sh.add(elbow);
+    var fore = part(elbow, new THREE.CylinderGeometry(0.047, 0.040, 0.27, 10), skin, 0, -0.125, 0);
+    fore.scale.set(1, 1, 1);
+    var hand = new THREE.Group();
+    hand.position.y = -0.28;
+    elbow.add(hand);
+    var palm = part(hand, new THREE.SphereGeometry(0.052, 10, 8), skin, 0, -0.035, 0.005);
+    palm.scale.set(0.82, 1.25, 0.95);
+    var fingers = part(hand, new THREE.BoxGeometry(0.062, 0.075, 0.045), skin, 0, -0.105, 0.012);
+    fingers.rotation.x = 0.25;
+    var thumb = part(hand, new THREE.CylinderGeometry(0.016, 0.014, 0.07, 7), skin,
+      -side * 0.045, -0.055, 0.035);
+    thumb.rotation.z = side * 0.7;
+    thumb.rotation.x = -0.4;
+    sh.rotation.z = side * 0.10;
+    elbow.rotation.x = -0.18;
+    return { sh: sh, elbow: elbow, hand: hand };
+  }
+  function leg(side) {
+    var hip = new THREE.Group();
+    hip.position.set(0.115 * side, -0.06, 0);
+    hips.add(hip);
+    var shortsLeg = part(hip, new THREE.CylinderGeometry(0.095, 0.085, 0.26, 11), pants, 0, -0.13, 0);
+    shortsLeg.scale.set(1, 1, 0.9);
+    var thigh = part(hip, new THREE.CylinderGeometry(0.072, 0.058, 0.24, 11), skin, 0, -0.33, 0);
+    thigh.scale.set(1, 1, 0.92);
+    var knee = new THREE.Group();
+    knee.position.y = -0.44;
+    hip.add(knee);
+    var shin = part(knee, new THREE.CylinderGeometry(0.055, 0.042, 0.40, 11), skin, 0, -0.19, 0);
+    shin.scale.set(1, 1, 0.9);
+    var calf = part(knee, new THREE.SphereGeometry(0.062, 10, 8), skin, 0, -0.10, -0.025);
+    calf.scale.set(0.9, 1.5, 0.9);
+    var ankle = new THREE.Group();
+    ankle.position.y = -0.40;
+    knee.add(ankle);
+    var shoe = part(ankle, new THREE.BoxGeometry(0.095, 0.065, 0.24), shoeM, 0, -0.028, 0.045);
+    shoe.scale.set(1, 1, 1);
+    var toe = part(ankle, new THREE.SphereGeometry(0.052, 10, 8), shoeM, 0, -0.035, 0.16);
+    toe.scale.set(0.92, 0.62, 1);
+    part(ankle, new THREE.BoxGeometry(0.10, 0.028, 0.27), soleM, 0, -0.068, 0.05);
+    return { hip: hip, knee: knee, ankle: ankle };
+  }
+  var armL = arm(-1), armR = arm(1);
+  var legL = leg(-1), legR = leg(1);
+  pParts.armL = armL.sh; pParts.elbowL = armL.elbow; pParts.handL = armL.hand;
+  pParts.armR = armR.sh; pParts.elbowR = armR.elbow; pParts.handR = armR.hand;
+  pParts.legL = legL.hip; pParts.kneeL = legL.knee; pParts.footL = legL.ankle;
+  pParts.legR = legR.hip; pParts.kneeR = legR.knee; pParts.footR = legR.ankle;
+  /* Equipped tool in the right hand. */
+  pParts.handTools = {};
+  ["axe", "shovel", "hammer"].forEach(function (type) {
+    var holder = new THREE.Group();
+    holder.position.set(0, -0.06, 0.03);
+    holder.rotation.set(0.25, 0, 0.12);
+    holder.add(makeToolModel(type));
+    holder.visible = false;
+    armR.hand.add(holder);
+    pParts.handTools[type] = holder;
+  });
+  scene.add(player);
+})();
+/* Show hand/belt tools by ownership and selection. */
+function refreshToolVisibility() {
+  if (typeof S === "undefined" || !S || !S.tools) return;
+  ["axe", "shovel", "hammer"].forEach(function (type) {
+    var owned = !!S.tools[type];
+    var equipped = owned && S.tools.equipped === type;
+    if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
+    if (pParts.beltTools[type]) pParts.beltTools[type].visible = owned && !equipped;
+  });
+}
+
+/* ================= Resource nodes =================
+   Spread over the whole island so food, wood and stone can be found inland too. */
+var ITEMS = IA.Catalogs.items;
+var nodes = [];
+function addNode(type, x, z) {
+  var y = groundH(x, z);
+  var refs = [];
+  var k, ref;
+  if (type === "coconut") {
+    for (k = 0; k < 3; k++) {
+      ref = { kind: "all" }; refs.push(ref);
+      var cx2 = x + (rng() - 0.5) * 0.9, cz2 = z + (rng() - 0.5) * 0.9;
+      addInstance("coconut", cx2, groundH(cx2, cz2) + 0.27, cz2,
+        qEuler(0, rng() * 3, 0), 1, 1, 1, k ? 0x7a5a34 : 0x5f8f3e, ref);
+    }
+  } else if (type === "berry") {
+    for (k = 0; k < 2; k++) {
+      ref = { kind: "bush" }; refs.push(ref);
+      var rad = 0.78 + rng() * 0.3;
+      var bx2 = x + (rng() - 0.5) * 0.8, bz2 = z + (rng() - 0.5) * 0.8;
+      addInstance("canopy", bx2, groundH(bx2, bz2) + rad * 0.62, bz2,
+        qEuler(rng() * 0.6, rng() * 3, rng() * 0.6), rad, rad * 0.85, rad, pick(LEAF_COLS), ref);
+    }
+    for (k = 0; k < 10; k++) {
+      ref = { kind: "berries" }; refs.push(ref);
+      var a = rng() * Math.PI * 2, rr = 0.55 + rng() * 0.5;
+      addInstance("berry", x + Math.cos(a) * rr, y + 0.45 + rng() * 0.8, z + Math.sin(a) * rr,
+        qEuler(0, 0, 0), 1, 1, 1, null, ref);
+    }
+  } else if (type === "wood") {
+    var baseRot = rng() * Math.PI * 2;
+    [[0, 0.24, 0, 0.2], [0.15, 0.24, 0.52, -0.15], [0.05, 0.68, 0.26, 0.1]].forEach(function (cfg) {
+      ref = { kind: "all" }; refs.push(ref);
+      var ca = Math.cos(baseRot), sa = Math.sin(baseRot);
+      var lx2 = x + cfg[0] * ca - cfg[2] * sa, lz2 = z + cfg[0] * sa + cfg[2] * ca;
+      addInstance("log", lx2, groundH(lx2, lz2) + cfg[1], lz2,
+        qEuler(0, -baseRot - cfg[3], 0), 1, 1, 1, null, ref);
+    });
+  } else {
+    for (k = 0; k < 4; k++) {
+      ref = { kind: "all" }; refs.push(ref);
+      var s = 0.36 + rng() * 0.32;
+      var rx2 = x + (rng() - 0.5) * 1.15, rz2 = z + (rng() - 0.5) * 1.15;
+      addInstance("rock", rx2, groundBaseY(rx2, rz2, s * 0.6) + s * 0.45, rz2,
+        qEuler(rng() * 3, rng() * 3, rng() * 3), s, s * 0.8, s, pick(ROCK_COLS), ref);
+    }
+  }
+  nodes.push({ type: type, x: x, z: z, refs: refs, available: true, timer: 0, pop: 0 });
+}
+function setNodeScale(node, factor, fruitOnly) {
+  node.refs.forEach(function (ref) {
+    if (fruitOnly && ref.kind !== "berries" && ref.kind !== "apples") return;
+    if (ref.entry && ref.entry.mesh) writeEntry(ref.entry, factor);
+  });
+}
+function scatterNode(type, count, test) {
+  var placed = 0, guard = count * 60;
+  while (placed < count && guard-- > 0) {
+    var a = rng() * Math.PI * 2;
+    var d = Math.sqrt(rng()) * 0.99;
+    var x = Math.cos(a) * coastRadius(a) * d;
+    var z = Math.sin(a) * coastRadius(a) * d;
+    var h = groundH(x, z);
+    if (inLake(x, z)) continue;
+    var nri = riverInfo(x, z);
+    if (nri && nri.dist < 15) continue;
+    if (type !== "stone" && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(380)) continue;
+    if (groundSlope(x, z) > 0.95) continue;
+    if (!test(x, z, h, d)) continue;
+    addNode(type, x, z);
+    placed++;
+  }
+}
+/* Starting area on the south beach: something to gather right away. */
+addNode("coconut", SPAWN.x + 1.5, SPAWN.z - 7);
+addNode("berry", SPAWN.x - 6, SPAWN.z - 14);
+addNode("wood", SPAWN.x + 7.5, SPAWN.z - 17);
+addNode("stone", SPAWN.x - 9.5, SPAWN.z - 4);
+addNode("coconut", SPAWN.x - 14, SPAWN.z - 24);
+addNode("berry", SPAWN.x + 13, SPAWN.z - 31);
+addNode("wood", SPAWN.x - 19, SPAWN.z - 36);
+addNode("stone", SPAWN.x + 17, SPAWN.z - 44);
+addNode("coconut", SPAWN.x + 24, SPAWN.z - 12);
+addNode("berry", SPAWN.x - 27, SPAWN.z - 52);
+/* Then spread over the whole huge island. */
+scatterNode("coconut", config.areaCount(430), function (x, z, h, d) { return d > 0.905 && h > 0.65 && h < 7; });
+scatterNode("berry", config.areaCount(620), function (x, z, h) { return h > 2.4 && h < H(108) && moisture(x, z) > -0.45; });
+scatterNode("wood", config.areaCount(500), function (x, z, h) { return h > 2.2 && h < H(120); });
+scatterNode("stone", config.areaCount(460), function (x, z, h, d) { return h > 0.5 && (h > H(50) || d > 0.92 || rng() < 0.45); });
+/* Extra supplies at landmarks and lake shores. */
+LANDMARKS.forEach(function (lm) {
+  addNode("berry", lm.x + D(26), lm.z + D(14));
+  addNode("wood", lm.x - D(30), lm.z + D(20));
+  addNode("stone", lm.x + D(18), lm.z - D(28));
+});
+addNode("coconut", LAKES[0].x + LAKES[0].r * 0.85, LAKES[0].z + LAKES[0].r * 0.33);
+addNode("berry", LAKES[0].x - LAKES[0].r * 0.91, LAKES[0].z - LAKES[0].r * 0.22);
+addNode("berry", LAKES[1].x + LAKES[1].r * 0.87, LAKES[1].z - LAKES[1].r * 0.37);
+/* Every apple tree is a node: picking removes only the apples. */
+appleTrees.forEach(function (t) {
+  nodes.push({
+    type: "apple", x: t.x, z: t.z, tree: t.tree,
+    refs: t.entries.map(function (e) { return { kind: "apples", entry: e }; }),
+    available: true, timer: 0, pop: 0
+  });
+});
+
+finalizeInstances();
+forestStreamer.update(SPAWN.x, SPAWN.z, true);
+updateChunkVisibility(SPAWN.x, SPAWN.z);
+refreshLocalGround(SPAWN.x, SPAWN.z);
+
+/* Selection ring. */
+var ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.18, 40),
+  new THREE.MeshBasicMaterial({ color: 0xffd97a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+ring.visible = false; ring.renderOrder = 3;
+scene.add(ring);
+var ghostRing = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 44),
+  new THREE.MeshBasicMaterial({ color: 0x7bc96f, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+ghostRing.visible = false; ghostRing.renderOrder = 3;
+/* Lay ring/marker exactly on the ground surface (slope). */
+var _zAxis = new THREE.Vector3(0, 0, 1);
+function layFlat(mesh, x, z, yOff) {
+  mesh.position.set(x, groundH(x, z) + (yOff || 0.12), z);
+  mesh.quaternion.setFromUnitVectors(_zAxis, groundNormal(x, z).clone());
+}
+scene.add(ghostRing);
+
+/* ================= Buildings ================= */
+var softSprite = (function () {
+  var cv = document.createElement("canvas"); cv.width = cv.height = 64;
+  var ctx = cv.getContext("2d");
+  var grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.5, "rgba(255,255,255,.55)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+})();
+
+/* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
+var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [];
+
+function buildCampfire(x, z) {
+  var g = new THREE.Group();
+  var y = groundH(x, z);
+  var ash = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20),
+    new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1 }));
+  ash.rotation.x = -Math.PI / 2;
+  ash.position.y = 0.045;
+  ash.receiveShadow = true;
+  g.add(ash);
+  for (var k = 0; k < 9; k++) {
+    var a = (k / 9) * Math.PI * 2;
+    var s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.30 + rng() * 0.14, 0), mat(0x7a776e, 1, true));
+    s.position.set(Math.cos(a) * 1.05, 0.2, Math.sin(a) * 1.05);
+    s.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+    s.castShadow = true; g.add(s);
+  }
+  for (var l = 0; l < 5; l++) {
+    var log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 7), mat(0x5f4128, 1, true));
+    var la = (l / 5) * Math.PI * 2;
+    log.position.set(Math.cos(la) * 0.38, 0.30, Math.sin(la) * 0.38);
+    log.rotation.set(Math.sin(la) * 0.85, 0, Math.cos(la) * 0.85);
+    log.castShadow = true; g.add(log);
+  }
+  var flames = [];
+  [[0.62, 1.5, 0xe85d1e, 0.85], [0.44, 1.15, 0xf59a23, 0.9], [0.26, 0.8, 0xffd23e, 0.95]].forEach(function (cfg) {
+    var f = new THREE.Mesh(new THREE.ConeGeometry(cfg[0], cfg[1], 9),
+      new THREE.MeshBasicMaterial({ color: cfg[2], transparent: true, opacity: cfg[3], depthWrite: false }));
+    f.position.y = 0.35 + cfg[1] / 2;
+    f.renderOrder = 4;
+    g.add(f); flames.push(f);
+  });
+  var light = new THREE.PointLight(0xff8c3a, 0, 26, 1.6);
+  light.position.y = 1.6; g.add(light);
+
+  var pn = 70, ppos = new Float32Array(pn * 3), pvel = [];
+  for (var q = 0; q < pn; q++) {
+    ppos[q * 3] = (rng() - 0.5) * 0.7; ppos[q * 3 + 1] = rng() * 3.2; ppos[q * 3 + 2] = (rng() - 0.5) * 0.7;
+    pvel.push(0.7 + rng() * 0.9);
+  }
+  var pgeo = new THREE.BufferGeometry();
+  pgeo.setAttribute("position", new THREE.BufferAttribute(ppos, 3));
+  var sparks = new THREE.Points(pgeo, new THREE.PointsMaterial({
+    map: softSprite, color: 0xffb84d, size: 0.22, transparent: true, opacity: 0.95,
+    depthWrite: false, blending: THREE.AdditiveBlending }));
+  sparks.position.y = 0.5; sparks.renderOrder = 5;
+  g.add(sparks);
+
+  var sn = 26, spos = new Float32Array(sn * 3);
+  for (var q2 = 0; q2 < sn; q2++) {
+    spos[q2 * 3] = (rng() - 0.5) * 0.5; spos[q2 * 3 + 1] = rng() * 5; spos[q2 * 3 + 2] = (rng() - 0.5) * 0.5;
+  }
+  var sgeo = new THREE.BufferGeometry();
+  sgeo.setAttribute("position", new THREE.BufferAttribute(spos, 3));
+  var smoke = new THREE.Points(sgeo, new THREE.PointsMaterial({
+    map: softSprite, color: 0xcfd6da, size: 1.5, transparent: true, opacity: 0.30, depthWrite: false }));
+  smoke.position.y = 1.8; smoke.renderOrder = 5;
+  g.add(smoke);
+
+  g.position.set(x, y - 0.03, z);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+    groundNormal(x, z).clone());
+  scene.add(g);
+  addCollider(x, z, 1.25, true);
+  campfires.push({ x: x, z: z, group: g, flames: flames, light: light, sparks: sparks, pvel: pvel, smoke: smoke });
+}
+
+/* Hut/house: walk-in gabled building, floor on a slope-proof foundation. */
+var HUT = { w: 8.6, d: 7.4, wallH: 3.6, doorW: 2.0, doorH: 2.95 };
+var HOUSE = { w: 11.6, d: 9.8, wallH: 4.4, doorW: 2.4, doorH: 3.5 };
+function buildHut(x, z, rotY, kind) {
+  kind = kind === "house" ? "house" : "hut";
+  var D = kind === "house" ? HOUSE : HUT;
+  var g = new THREE.Group();
+  /* Floor height: highest terrain point in the footprint plus a little; foundation stays buried downhill. */
+  var maxH = -Infinity, minH = Infinity;
+  for (var sx = -2; sx <= 2; sx++) {
+    for (var sz = -2; sz <= 2; sz++) {
+      var lx = sx * D.w / 4, lz = sz * D.d / 4;
+      var wx = x + lx * Math.cos(rotY) + lz * Math.sin(rotY);
+      var wz = z - lx * Math.sin(rotY) + lz * Math.cos(rotY);
+      var th = groundH(wx, wz);
+      if (th > maxH) maxH = th;
+      if (th < minH) minH = th;
+    }
+  }
+  var floorY = maxH + 0.12;
+  var isHouse = kind === "house";
+  var postM = mat(isHouse ? 0x5f4128 : 0x75543a, 1, true);
+  var plankM = mat(isHouse ? 0xe6d9bd : 0x9a7448, 1, true);
+  var plankM2 = mat(isHouse ? 0xdccdaa : 0x8a6544, 1, true);
+  var thatchM = new THREE.MeshStandardMaterial({ color: isHouse ? 0x9a4a38 : 0xc2a15a, roughness: 1, flatShading: true, transparent: true });
+  var thatchM2 = new THREE.MeshStandardMaterial({ color: isHouse ? 0x843c2e : 0xae8c48, roughness: 1, flatShading: true, transparent: true });
+  var gableM = new THREE.MeshStandardMaterial({ color: isHouse ? 0xe6d9bd : 0x8a6544, roughness: 1, flatShading: true, transparent: true });
+  var FLOOR = 0.24;               /* Local floor top edge. */
+  var wallTop = FLOOR + D.wallH;
+  var hw = D.w / 2, hd = D.d / 2;
+
+  /* Foundation and wooden floor. */
+  var slabH = (floorY - minH) + 1.6;
+  var slab = new THREE.Mesh(new THREE.BoxGeometry(D.w + 0.5, slabH, D.d + 0.5), mat(0x7d7668, 1, true));
+  slab.position.y = FLOOR - 0.06 - slabH / 2;
+  slab.castShadow = true; slab.receiveShadow = true; g.add(slab);
+  for (var fp = 0; fp < 8; fp++) {
+    var floorPlank = new THREE.Mesh(new THREE.BoxGeometry(D.w, 0.07, D.d / 8 - 0.04), fp % 2 ? plankM : plankM2);
+    floorPlank.position.set(0, FLOOR - 0.035, -hd + (fp + 0.5) * D.d / 8);
+    floorPlank.receiveShadow = true; g.add(floorPlank);
+  }
+  /* Corner posts. */
+  [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(function (c) {
+    var post = new THREE.Mesh(new THREE.BoxGeometry(0.36, D.wallH, 0.36), postM);
+    post.position.set(c[0], FLOOR + D.wallH / 2, c[1]);
+    post.castShadow = true; g.add(post);
+  });
+  /* Back wall of planks. */
+  var backCount = 10, backW = D.w / backCount;
+  for (var b = 0; b < backCount; b++) {
+    var back = new THREE.Mesh(new THREE.BoxGeometry(backW - 0.05, D.wallH, 0.16), b % 2 ? plankM : plankM2);
+    back.position.set(-hw + (b + 0.5) * backW, FLOOR + D.wallH / 2, -hd);
+    back.castShadow = true; g.add(back);
+  }
+  /* Side walls. */
+  [-hw, hw].forEach(function (wx2) {
+    var sideCount = 9, sideW = D.d / sideCount;
+    for (var b2 = 0; b2 < sideCount; b2++) {
+      var side = new THREE.Mesh(new THREE.BoxGeometry(0.16, D.wallH, sideW - 0.05), b2 % 2 ? plankM2 : plankM);
+      side.position.set(wx2, FLOOR + D.wallH / 2, -hd + (b2 + 0.5) * sideW);
+      side.castShadow = true; g.add(side);
+    }
+  });
+  /* Front wall with door opening in the middle. */
+  var frontSeg = (D.w - D.doorW) / 2;
+  [-1, 1].forEach(function (s) {
+    var count = 4, pw = frontSeg / count;
+    for (var b3 = 0; b3 < count; b3++) {
+      var front = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.05, D.wallH, 0.16), b3 % 2 ? plankM : plankM2);
+      front.position.set(s * (D.doorW / 2 + (b3 + 0.5) * pw), FLOOR + D.wallH / 2, hd);
+      front.castShadow = true; g.add(front);
+    }
+    /* Door posts. */
+    var doorPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, D.doorH, 0.28), postM);
+    doorPost.position.set(s * (D.doorW / 2 + 0.06), FLOOR + D.doorH / 2, hd);
+    doorPost.castShadow = true; g.add(doorPost);
+  });
+  /* Lintel above the door. */
+  var lintelH = D.wallH - D.doorH;
+  var lintel = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 0.36, lintelH, 0.18), postM);
+  lintel.position.set(0, FLOOR + D.doorH + lintelH / 2, hd);
+  lintel.castShadow = true; g.add(lintel);
+  /* Ramp in front of the door down into the terrain. */
+  var doorGround = groundH(x + Math.sin(rotY) * (hd + 1.7), z + Math.cos(rotY) * (hd + 1.7));
+  var rampDrop = Math.max(0.12, floorY - doorGround);
+  var rampLen = 1.7;
+  var ramp = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 0.3, 0.14, Math.hypot(rampLen, rampDrop) + 0.3), plankM2);
+  ramp.position.set(0, FLOOR - rampDrop / 2, hd + rampLen / 2);
+  ramp.rotation.x = Math.atan2(rampDrop, rampLen);
+  ramp.castShadow = true; ramp.receiveShadow = true; g.add(ramp);
+
+  /* Gabled roof: eaves low outside, ridge high in the middle. */
+  var eaveY = wallTop + 0.06, eaveZ = hd + 0.6, ridgeY = wallTop + (isHouse ? 2.9 : 2.2);
+  var slopeDy = ridgeY - eaveY, slopeDz = eaveZ;
+  var slopeLen = Math.hypot(slopeDy, slopeDz);
+  var slopeAng = Math.atan2(slopeDy, slopeDz);
+  var roofGroup = new THREE.Group();
+  [-1, 1].forEach(function (s) {
+    var panel = new THREE.Mesh(new THREE.BoxGeometry(D.w + 1.1, 0.22, slopeLen + 0.25), s > 0 ? thatchM : thatchM2);
+    panel.position.set(0, (eaveY + ridgeY) / 2, s * eaveZ / 2);
+    panel.rotation.x = s * slopeAng;
+    panel.castShadow = true;
+    panel.renderOrder = 1;
+    /* Straw rows lie exactly on the roof face. */
+    for (var r2 = 0; r2 < 5; r2++) {
+      var strip = new THREE.Mesh(new THREE.BoxGeometry(D.w + 1.12, 0.09, 0.72), r2 % 2 ? thatchM2 : thatchM);
+      strip.position.set(0, 0.15, -slopeLen / 2 + 0.55 + r2 * (slopeLen - 0.9) / 4);
+      strip.renderOrder = 1;
+      panel.add(strip);
+    }
+    roofGroup.add(panel);
+  });
+  /* Ridge beam exactly on the roof peak. */
+  var ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, D.w + 1.25, 9), postM);
+  ridge.rotation.z = Math.PI / 2;
+  ridge.position.set(0, ridgeY + 0.10, 0);
+  ridge.castShadow = true;
+  roofGroup.add(ridge);
+  /* Gable triangles close the ends. */
+  var gableShape = new THREE.Shape();
+  gableShape.moveTo(-hd, 0); gableShape.lineTo(hd, 0); gableShape.lineTo(0, ridgeY - wallTop);
+  gableShape.closePath();
+  [-1, 1].forEach(function (s) {
+    var gable = new THREE.Mesh(new THREE.ExtrudeGeometry(gableShape, { depth: 0.18, bevelEnabled: false }), gableM);
+    gable.rotation.y = Math.PI / 2;
+    gable.position.set(s * hw - 0.09, wallTop, 0);
+    gable.castShadow = true;
+    gable.renderOrder = 1;
+    roofGroup.add(gable);
+  });
+  g.add(roofGroup);
+
+  /* Furniture: bed, table, crate, lantern. */
+  var bed = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 3.3), mat(0x4c9448, 1, true));
+  bed.position.set(-hw + 1.25, FLOOR + 0.25, -hd + 2.1); bed.castShadow = true; g.add(bed);
+  var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 0.8), mat(0xf0e7d3, 1));
+  pillow.position.set(-hw + 1.25, FLOOR + 0.62, -hd + 0.85); g.add(pillow);
+  var tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.3), plankM);
+  tableTop.position.set(hw - 1.9, FLOOR + 1.15, -hd + 1.6); tableTop.castShadow = true; g.add(tableTop);
+  [[-0.95, -0.5], [0.95, -0.5], [-0.95, 0.5], [0.95, 0.5]].forEach(function (c) {
+    var leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 0.14), postM);
+    leg.position.set(hw - 1.9 + c[0], FLOOR + 0.55, -hd + 1.6 + c[1]); g.add(leg);
+  });
+  var crate = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), plankM2);
+  crate.position.set(hw - 1.15, FLOOR + 0.53, hd - 1.3);
+  crate.rotation.y = 0.4; crate.castShadow = true; g.add(crate);
+  var lantern = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffc95e }));
+  lantern.position.set(0, wallTop + 0.9, 0); g.add(lantern);
+  var lanternCord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 5), postM);
+  lanternCord.position.set(0, wallTop + 1.55, 0); g.add(lanternCord);
+
+  if (isHouse) {
+    /* Windows with warm light and wooden frames. */
+    var winM = new THREE.MeshStandardMaterial({
+      color: 0xffd98a, emissive: 0xffa63e, emissiveIntensity: 0.85, roughness: 0.4 });
+    function windowAt(wx3, wz3, rotY3) {
+      var wg = new THREE.Group();
+      var frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.55, 0.12), postM);
+      frame.castShadow = true;
+      wg.add(frame);
+      var glass = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.32, 0.14), winM);
+      wg.add(glass);
+      var crossV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.32, 0.16), postM);
+      wg.add(crossV);
+      var crossH = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.07, 0.16), postM);
+      wg.add(crossH);
+      wg.position.set(wx3, FLOOR + 2.35, wz3);
+      wg.rotation.y = rotY3;
+      g.add(wg);
+    }
+    windowAt(-hw + 2.2, hd + 0.03, 0);
+    windowAt(hw - 2.2, hd + 0.03, 0);
+    windowAt(-hw - 0.03, 0, -Math.PI / 2);
+    windowAt(hw + 0.03, 0, Math.PI / 2);
+    windowAt(0, -hd - 0.03, Math.PI);
+    /* Chimney on the roof. */
+    var chimney = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.4, 0.95), mat(0x8d7a6a, 1, true));
+    chimney.position.set(hw - 2.4, ridgeY + 0.7, 0);
+    chimney.castShadow = true;
+    g.add(chimney);
+    var chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.28, 1.25), mat(0x6d5a4a, 1, true));
+    chimneyCap.position.set(hw - 2.4, ridgeY + 2.5, 0);
+    g.add(chimneyCap);
+    /* Porch posts and step in front of the door. */
+    [-1, 1].forEach(function (sgn) {
+      var porchPost = new THREE.Mesh(new THREE.BoxGeometry(0.26, D.doorH + 0.5, 0.26), postM);
+      porchPost.position.set(sgn * (D.doorW / 2 + 1.15), FLOOR + (D.doorH + 0.5) / 2, hd + 1.85);
+      porchPost.castShadow = true;
+      g.add(porchPost);
+    });
+    var porchRoof = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 3.1, 0.16, 2.3), thatchM);
+    porchRoof.position.set(0, FLOOR + D.doorH + 0.62, hd + 1.0);
+    porchRoof.rotation.x = 0.24;
+    porchRoof.castShadow = true;
+    porchRoof.renderOrder = 1;
+    g.add(porchRoof);
+    /* Rug inside. */
+    var rug = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 2.6), mat(0xa83a3a, 1));
+    rug.position.set(0.4, FLOOR + 0.03, 0.4);
+    rug.receiveShadow = true;
+    g.add(rug);
+  }
+  g.position.set(x, floorY - FLOOR, z);
+  g.rotation.y = rotY;
+  scene.add(g);
+  var shelter = {
+    x: x, z: z, rot: rotY, floorY: floorY, group: g, kind: kind,
+    w: D.w, d: D.d, wallH: D.wallH, doorW: D.doorW, doorH: D.doorH,
+    roofRise: isHouse ? 2.9 : 2.2,
+    roofMats: [thatchM, thatchM2, gableM], roofFade: 1
+  };
+  huts.push(shelter);
+  return shelter;
+}
+/* World-to-hut coordinates (and back). */
+function hutLocal(h, px, pz) {
+  var dx = px - h.x, dz = pz - h.z;
+  var c = Math.cos(h.rot), s = Math.sin(h.rot);
+  return { lx: dx * c - dz * s, lz: dx * s + dz * c };
+}
+function hutInside(h, px, pz, pad) {
+  var p = hutLocal(h, px, pz);
+  var m = pad || 0;
+  return Math.abs(p.lx) < h.w / 2 + m && Math.abs(p.lz) < h.d / 2 + m;
+}
+function playerInHut() {
+  for (var i = 0; i < huts.length; i++) {
+    if (S.py < huts[i].floorY + huts[i].wallH - 0.3 && hutInside(huts[i], S.px, S.pz, 0.2)) return huts[i];
+  }
+  return null;
+}
+/* Ground height through huts: floor inside, roof surface on top. */
+function hutGroundAt(px, pz, py) {
+  var best = -Infinity;
+  for (var i = 0; i < huts.length; i++) {
+    var h = huts[i];
+    var p = hutLocal(h, px, pz);
+    if (Math.abs(p.lx) > h.w / 2 + 0.5 || Math.abs(p.lz) > h.d / 2 + 0.5) continue;
+    var eaveAbove = h.wallH + 0.06;
+    var roofY = h.floorY + eaveAbove + (1 - Math.min(Math.abs(p.lz), h.d / 2 + 0.6) / (h.d / 2 + 0.6)) * h.roofRise + 0.15;
+    var cand = py > roofY - 0.7 ? roofY : h.floorY;
+    if (cand > best) best = cand;
+  }
+  return best;
+}
+/* Wall collision as segments with a door gap. */
+function hutWalls(h) {
+  var hw2 = h.w / 2, hd2 = h.d / 2;
+  return [
+    [-hw2, -hd2, hw2, -hd2],
+    [-hw2, -hd2, -hw2, hd2],
+    [hw2, -hd2, hw2, hd2],
+    [-hw2, hd2, -h.doorW / 2, hd2],
+    [h.doorW / 2, hd2, hw2, hd2]
+  ];
+}
+function collideHutWalls(px, pz) {
+  for (var i = 0; i < huts.length; i++) {
+    var h = huts[i];
+    if (Math.hypot(px - h.x, pz - h.z) > Math.max(h.w, h.d) * 0.85 + 2) continue;
+    if (S.py > h.floorY + h.wallH - 0.3) continue;   /* on the roof */
+    var p = hutLocal(h, px, pz);
+    var lx = p.lx, lz = p.lz, moved = false;
+    var walls = hutWalls(h);
+    for (var w = 0; w < walls.length; w++) {
+      var seg = walls[w];
+      var vx = seg[2] - seg[0], vz = seg[3] - seg[1];
+      var t = ((lx - seg[0]) * vx + (lz - seg[1]) * vz) / (vx * vx + vz * vz);
+      t = clamp(t, 0, 1);
+      var cx = seg[0] + vx * t, cz = seg[1] + vz * t;
+      var dx = lx - cx, dz = lz - cz;
+      var d = Math.hypot(dx, dz), min = 0.52;
+      if (d < min) {
+        if (d < 0.001) { dx = 0; dz = 1; d = 1; }
+        lx = cx + dx / d * min;
+        lz = cz + dz / d * min;
+        moved = true;
+      }
+    }
+    if (moved) {
+      var c = Math.cos(h.rot), s = Math.sin(h.rot);
+      px = h.x + lx * c + lz * s;
+      pz = h.z - lx * s + lz * c;
+    }
+  }
+  return { x: px, z: pz };
+}
+/* Small mat: woven sleeping mat that follows the slope. */
+function buildMat(x, z, rotY) {
+  var g = new THREE.Group();
+  var cols = [0xc2a15a, 0xa8834a, 0x7d9a52, 0xc2a15a, 0xb3552e, 0xc2a15a, 0xa8834a];
+  for (var i = 0; i < 7; i++) {
+    var strip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 2.5), mat(cols[i], 1));
+    strip.position.set(-1.02 + i * 0.34, 0.035, 0);
+    strip.castShadow = true; strip.receiveShadow = true;
+    g.add(strip);
+  }
+  var roll = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 2.3, 10), mat(0xa8834a, 1));
+  roll.rotation.x = Math.PI / 2;
+  roll.position.set(0, 0.17, -1.05);
+  roll.castShadow = true;
+  g.add(roll);
+  var pillow = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.20, 0.55), mat(0xf0e7d3, 1));
+  pillow.position.set(0, 0.16, -0.78);
+  pillow.castShadow = true;
+  g.add(pillow);
+  g.position.set(x, groundH(x, z) + 0.02, z);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+    groundNormal(x, z).clone());
+  g.rotateY(rotY);
+  scene.add(g);
+  var m = { x: x, z: z, rot: rotY, group: g, kind: "mat" };
+  mats.push(m);
+  return m;
+}
+/* Bed: frame, mattress, blanket, pillow, headboard; platform levels the slope. */
+function buildBed(x, z, rotY) {
+  var g = new THREE.Group();
+  var frameM = mat(0x75543a, 1, true);
+  var baseY = groundBaseY(x, z, 1.5);
+  var topY = groundH(x, z) + 0.62;
+  var platform = new THREE.Mesh(new THREE.BoxGeometry(1.9, topY - baseY + 0.7, 3.1), mat(0x8a6544, 1, true));
+  platform.position.y = (topY - 0.32 + baseY - 0.7) / 2 - groundH(x, z);
+  platform.castShadow = true; platform.receiveShadow = true;
+  g.add(platform);
+  var mattress = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.30, 2.9), mat(0xe8e0cc, 1));
+  mattress.position.y = 0.62;
+  mattress.castShadow = true; mattress.receiveShadow = true;
+  g.add(mattress);
+  var blanket = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.16, 1.95), mat(0x3e7a8a, 1));
+  blanket.position.set(0, 0.80, 0.42);
+  blanket.castShadow = true;
+  g.add(blanket);
+  var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.62), mat(0xffffff, 1));
+  pillow.position.set(0, 0.86, -1.02);
+  pillow.castShadow = true;
+  g.add(pillow);
+  var headboard = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.25, 0.16), frameM);
+  headboard.position.set(0, 0.95, -1.52);
+  headboard.castShadow = true;
+  g.add(headboard);
+  [[-0.85, -1.45], [0.85, -1.45], [-0.85, 1.45], [0.85, 1.45]].forEach(function (c) {
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.15, 8), frameM);
+    post.position.set(c[0], 0.55, c[1]);
+    post.castShadow = true;
+    g.add(post);
+    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.10, 9, 8), frameM);
+    knob.position.set(c[0], 1.16, c[1]);
+    g.add(knob);
+  });
+  g.position.set(x, groundH(x, z), z);
+  g.rotation.y = rotY;
+  scene.add(g);
+  addCollider(x, z, 1.45, true);
+  var b = { x: x, z: z, rot: rotY, group: g, kind: "bed" };
+  beds.push(b);
+  return b;
+}
+function buildWell(x, z, rotY) {
+  var gy = groundH(x, z);
+  var baseY = groundBaseY(x, z, 1.7);
+  var g = new THREE.Group();
+  g.position.set(x, gy, z);
+  g.rotation.y = rotY;
+  var stoneMat = mat(0x8d979f), stoneDark = mat(0x6e7a82);
+  var woodMat = mat(0x7c4a26), woodDark = mat(0x5f4128);
+  /* Foundation below the lowest point of the footprint. */
+  var foundH = Math.max(0.55, gy - baseY + 0.55);
+  var found = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 2.0, foundH, 14), stoneDark);
+  found.position.y = (baseY - gy) + foundH / 2 - 0.3;
+  found.receiveShadow = true;
+  g.add(found);
+  /* Stone ring of individual stones, two rows. */
+  for (var ring = 0; ring < 2; ring++) {
+    for (var k = 0; k < 11; k++) {
+      var a = (k / 11) * Math.PI * 2 + ring * 0.28;
+      var st = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.44, 0.52),
+        (k + ring) % 3 ? stoneMat : stoneDark);
+      st.position.set(Math.cos(a) * 1.3, 0.26 + ring * 0.45, Math.sin(a) * 1.3);
+      st.rotation.y = -a + Math.PI / 2;
+      st.castShadow = true; st.receiveShadow = true;
+      g.add(st);
+    }
+  }
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.15, 8, 24), stoneMat);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.95; rim.castShadow = true;
+  g.add(rim);
+  /* Dark shaft with visible water. */
+  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.14, 0.95, 18, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x2c2f30, roughness: 1, side: THREE.BackSide }));
+  shaft.position.y = 0.5;
+  g.add(shaft);
+  var water = new THREE.Mesh(new THREE.CircleGeometry(1.14, 24), lakeWaterMat);
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.68;
+  water.renderOrder = 2;
+  g.add(water);
+  /* Posts, winch, roof, rope and bucket. */
+  [-1.5, 1.5].forEach(function (px) {
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 2.8, 8), woodMat);
+    post.position.set(px, 1.4, 0); post.castShadow = true;
+    g.add(post);
+  });
+  var axle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.2, 8), woodDark);
+  axle.rotation.z = Math.PI / 2; axle.position.y = 2.4; axle.castShadow = true;
+  g.add(axle);
+  var crank = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), woodDark);
+  crank.position.set(1.72, 2.2, 0); crank.rotation.x = 0.5;
+  g.add(crank);
+  [-1, 1].forEach(function (side) {
+    var roof = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.12, 1.75), mat(0x8a4f35));
+    roof.position.set(0, 3.12, side * 0.66);
+    roof.rotation.x = side * -0.62;
+    roof.castShadow = true;
+    g.add(roof);
+  });
+  var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 5), mat(0xcbb58a));
+  rope.position.y = 1.9;
+  g.add(rope);
+  var bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.24, 0.44, 10, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide }));
+  bucket.position.y = 1.18; bucket.castShadow = true;
+  g.add(bucket);
+  var bucketWater = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), lakeWaterMat);
+  bucketWater.rotation.x = -Math.PI / 2; bucketWater.position.y = 1.34; bucketWater.renderOrder = 2;
+  g.add(bucketWater);
+  scene.add(g);
+  var well = { x: x, z: z, rot: rotY, group: g, kind: "well" };
+  addCollider(x, z, 1.6, true);
+  wells.push(well);
+  return well;
+}
+var BUILDINGS = IA.Catalogs.buildings;
+var BUILD_ORDER = IA.Catalogs.buildOrder;
+var TOOLS = IA.Catalogs.tools;
+var TOOL_ORDER = IA.Catalogs.toolOrder;
+/* ================= Game state ================= */
+var S = null;
+var inventory = null;
+var toolBelt = null;
+function freshState() {
+  return IA.GameState.create(SPAWN, groundH(SPAWN.x, SPAWN.z));
+}
+function refreshDomainServices() {
+  inventory = new IA.Inventory(S);
+  toolBelt = new IA.ToolBelt(S);
+}
+S = freshState();
+refreshDomainServices();
+
+/* ================= Sound ================= */
+var AC = null, masterGain = null;
+function initAudio() {
+  if (AC) { if (AC.resume) AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = AC.createGain(); masterGain.gain.value = 0.5;
+    masterGain.connect(AC.destination);
+    /* Wave noise. */
+    var len = AC.sampleRate * 3;
+    var buf = AC.createBuffer(1, len, AC.sampleRate);
+    var data = buf.getChannelData(0);
+    var last = 0;
+    for (var k = 0; k < len; k++) { var w = Math.random() * 2 - 1; last = (last + 0.03 * w) / 1.03; data[k] = last * 3.2; }
+    var src = AC.createBufferSource(); src.buffer = buf; src.loop = true;
+    var lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 520;
+    var wg = AC.createGain(); wg.gain.value = 0.16;
+    var lfo = AC.createOscillator(); lfo.frequency.value = 0.09;
+    var lfoG = AC.createGain(); lfoG.gain.value = 0.07;
+    lfo.connect(lfoG); lfoG.connect(wg.gain);
+    src.connect(lp); lp.connect(wg); wg.connect(masterGain);
+    src.start(); lfo.start();
+  } catch (e) { AC = null; }
+}
+function tone(freq, dur, type, slideTo, vol) {
+  if (!AC) return;
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || "sine"; o.frequency.value = freq;
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, AC.currentTime + dur);
+  g.gain.setValueAtTime(vol || 0.22, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+  o.connect(g); g.connect(masterGain);
+  o.start(); o.stop(AC.currentTime + dur + 0.02);
+}
+function noiseBurst(dur, freq, vol) {
+  if (!AC) return;
+  var len = Math.floor(AC.sampleRate * dur);
+  var buf = AC.createBuffer(1, len, AC.sampleRate);
+  var d = buf.getChannelData(0);
+  for (var k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / len);
+  var src = AC.createBufferSource(); src.buffer = buf;
+  var f = AC.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq;
+  var g = AC.createGain(); g.gain.value = vol || 0.3;
+  src.connect(f); f.connect(g); g.connect(masterGain);
+  src.start();
+}
+var sfx = {
+  pickup: function () { tone(620, 0.14, "sine", 980, 0.22); noiseBurst(0.08, 1800, 0.10); },
+  eat: function () { noiseBurst(0.16, 700, 0.28); setTimeout(function () { noiseBurst(0.16, 600, 0.24); }, 170); tone(340, 0.2, "sine", 520, 0.12); },
+  build: function () { noiseBurst(0.22, 240, 0.5); tone(120, 0.3, "triangle", 70, 0.35); setTimeout(function () { noiseBurst(0.18, 300, 0.4); }, 180); },
+  jump: function () { tone(300, 0.18, "sine", 560, 0.10); },
+  denied: function () { tone(190, 0.22, "square", 150, 0.08); },
+  fanfare: function () { [523, 659, 784, 1047].forEach(function (f, idx) { setTimeout(function () { tone(f, 0.42, "triangle", null, 0.22); }, idx * 150); }); },
+  chirp: function () { tone(2300 + Math.random() * 700, 0.12, "sine", 3100, 0.035); },
+  chop: function () { noiseBurst(0.12, 900, 0.42); tone(140, 0.16, "triangle", 80, 0.32); },
+  dig: function () { noiseBurst(0.28, 420, 0.38); tone(95, 0.22, "triangle", 60, 0.22); },
+  plant: function () { tone(520, 0.18, "sine", 780, 0.18); noiseBurst(0.14, 600, 0.16); },
+  fell: function () { noiseBurst(0.7, 240, 0.55); tone(90, 0.8, "triangle", 45, 0.4); },
+  drink: function () { tone(420, 0.16, "sine", 300, 0.16); setTimeout(function () { tone(480, 0.16, "sine", 320, 0.16); }, 150); setTimeout(function () { tone(560, 0.2, "sine", 380, 0.14); }, 300); },
+  splash: function () { noiseBurst(0.3, 1200, 0.22); tone(500, 0.2, "sine", 760, 0.10); }
+};
+
+/* ================= HUD ================= */
+var ICONS = {
+  coconut: '<svg width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="18" r="10" fill="#7a5a34"/><path d="M16 8c0-3 2-5 5-5-1 3-3 4.6-5 5z" fill="#4da653"/><circle cx="12.5" cy="15" r="1.6" fill="#4a3820"/><circle cx="19.5" cy="15" r="1.6" fill="#4a3820"/><circle cx="16" cy="20" r="1.6" fill="#4a3820"/></svg>',
+  apple: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 10c-1.5-2.6-5-3.4-7.8-1.8C4.6 10.3 4 16 6 21.4c1.7 4.6 4.6 7 7 6.4 1-.3 2-.3 3 0 2.4.6 5.3-1.8 7-6.4C25 16 24.4 10.3 20.8 8.2 18 6.6 17.5 7.4 16 10z" fill="#d92323"/><path d="M16 10c-.2-2.6 1-4.6 3-6" stroke="#6d4c2f" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M17.5 6.5c1.8-1.8 4.4-2 6.4-1-.6 2.2-2.6 3.6-5 3.4-1.2-.1-1.8-1.2-1.4-2.4z" fill="#4da653"/><ellipse cx="11" cy="15" rx="2.2" ry="3.4" fill="#ff8a7a" opacity=".75" transform="rotate(-18 11 15)"/></svg>',
+  berry: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 12c-1-4 1-7 5-8 0 4-2 7-5 8z" fill="#4da653"/><circle cx="11" cy="17" r="6" fill="#d93a4e"/><circle cx="21" cy="17" r="6" fill="#c22e42"/><circle cx="16" cy="24" r="6" fill="#e84a5e"/><circle cx="9" cy="15" r="1.7" fill="#ffb3bc"/><circle cx="19" cy="15" r="1.7" fill="#ffb3bc"/><circle cx="14" cy="22" r="1.7" fill="#ffc9cf"/></svg>',
+  wood: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="3" y="11" width="24" height="10" rx="5" fill="#8a6544"/><circle cx="27" cy="16" r="5" fill="#d9b98a"/><circle cx="27" cy="16" r="2.6" fill="none" stroke="#b08d57" stroke-width="1.4"/><path d="M6 14.5h15M6 18h13" stroke="#6d4c2f" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  stone: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-5 9 6 1 11z" fill="#8d8a80"/><path d="M9 12l8 4 9-3M17 16l-1 8" stroke="#6d6a61" stroke-width="1.6" fill="none"/><path d="M9 12l8-5 3 6-8 3z" fill="#a5a29a"/></svg>',
+  fire: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M16 2c2 5 8 8.5 8 15a8 8 0 1 1-16 0c0-4 2.4-6.6 4.4-9.4.7 2 1.8 3.2 3.6 4C15.4 8.4 15.2 5 16 2z" fill="#f59a23"/><path d="M16 13c1.2 2.6 4 4.2 4 7.4a4 4 0 1 1-8 0c0-3.2 2.8-4.8 4-7.4z" fill="#ffd23e"/></svg>',
+  hut: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M3 15 16 4l13 11-2.4 2.6L16 8.4 5.4 17.6z" fill="#c2a15a"/><rect x="8" y="16" width="16" height="11" fill="#9a7448"/><rect x="13.5" y="19" width="5" height="8" fill="#4a3820"/><path d="M8 20h16M8 23.5h16" stroke="#75543a" stroke-width="1.3"/></svg>',
+  house: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M2 14 16 3l14 11-2.4 2.6L16 7.4 4.4 16.6z" fill="#9a4a38"/><rect x="6" y="15" width="20" height="13" fill="#e6d9bd"/><rect x="13.5" y="19" width="5" height="9" fill="#5f4128"/><rect x="8" y="18" width="4" height="4" fill="#ffd98a"/><rect x="20" y="18" width="4" height="4" fill="#ffd98a"/><rect x="22" y="5" width="3.4" height="6" fill="#8d7a6a"/></svg>',
+  mat: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="3" y="12" width="26" height="11" rx="2" fill="#c2a15a"/><path d="M8 12v11M13 12v11M18 12v11M23 12v11" stroke="#a8834a" stroke-width="2.4"/><rect x="5" y="8" width="9" height="5" rx="2.4" fill="#f0e7d3"/></svg>',
+  well: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="6" y="7" width="2.8" height="17" fill="#7c4a26"/><rect x="23.2" y="7" width="2.8" height="17" fill="#7c4a26"/><path d="M4 9 16 2.5 28 9" fill="none" stroke="#8a4f35" stroke-width="3" stroke-linecap="round"/><rect x="8.8" y="10.5" width="14.4" height="2.4" fill="#9a6b3f"/><path d="M16 13v4.5" stroke="#5f4128" stroke-width="1.5"/><path d="M13.8 17.5h4.4l-.8 3.6h-2.8z" fill="#6b4a2c"/><ellipse cx="16" cy="26.5" rx="11" ry="3.8" fill="#8d979f"/><ellipse cx="16" cy="25.5" rx="8.6" ry="2.7" fill="#3f9ec9"/></svg>',
+  vessel: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 11h20c0 8-4.4 14-10 14S6 19 6 11z" fill="#6b4a2c"/><ellipse cx="16" cy="11" rx="10" ry="3.2" fill="#f3ead8"/><ellipse cx="16" cy="11" rx="8.2" ry="2.3" fill="#4fc3e8"/><path d="M9 17c1.6 2.6 4 4 7 4" stroke="#8a6238" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  bed: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="3" y="9" width="4" height="15" fill="#75543a"/><rect x="3" y="17" width="26" height="5" fill="#8a6544"/><rect x="7" y="13.5" width="22" height="4.5" rx="1.6" fill="#e8e0cc"/><rect x="15" y="14.5" width="14" height="4" rx="1.4" fill="#3e7a8a"/><rect x="7.5" y="11.5" width="7" height="3.6" rx="1.6" fill="#ffffff"/><path d="M5 22v5M27 22v5" stroke="#75543a" stroke-width="2.6"/></svg>',
+  axe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M13 29 21 9" stroke="#9a6b3f" stroke-width="3.4" stroke-linecap="round"/><path d="M17 3c5-1 9 2 10 7-3.6.4-6.4-.6-8.6-3L16 12l-3.4-3.4L16 5.2C16.3 4.3 16.6 3.6 17 3z" fill="#b9c2c9"/><path d="M23.6 5.4c1.9 1.2 3 2.8 3.4 4.6-1.6.2-3.1-.1-4.4-.9z" fill="#e3eaef"/></svg>',
+  shovel: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 4l-8.5 13" stroke="#9a6b3f" stroke-width="3.2" stroke-linecap="round"/><path d="M17.5 2.5h6l1 4.5-4.2 1.6-3.8-2.4z" fill="#5f4128"/><path d="M11.5 16.5c-3.4 2-5 6-4.6 10.6 4.4.6 8.4-1.2 10.4-4.6l-3-4z" fill="#b9c2c9"/><path d="M9 25.5c2.4.2 4.8-.8 6.4-2.8" stroke="#e3eaef" stroke-width="1.8" fill="none"/></svg>',
+  hammer: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M12 29 19 13" stroke="#9a6b3f" stroke-width="3.4" stroke-linecap="round"/><path d="M13 5.5c4.6-2.6 10-2.2 13.6 1-1.8 1.2-2.8 2.8-3 4.8l-5.4-1.6c.2-1.8-.4-3.2-1.6-4.2z" fill="#b9c2c9"/><rect x="14.6" y="9.4" width="6.4" height="5" rx="1" transform="rotate(24 17.8 11.9)" fill="#8d979f"/></svg>'
+};
+
+var chips = {};
+var toolSlots = {};
+var vesselSlot = null;
+(function buildInventory() {
+  var inv = $("inventory");
+  ["coconut", "apple", "berry", "wood", "stone"].forEach(function (type) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.id = "chip-" + type;
+    b.innerHTML = ICONS[type] + '<span class="cnt">0</span><span class="lbl">' + ITEMS[type].plural + "</span>";
+    b.setAttribute("aria-label", ITEMS[type].plural);
+    b.addEventListener("click", function () {
+      if (type === "coconut" || type === "apple" || type === "berry") eat(type);
+    });
+    inv.appendChild(b);
+    chips[type] = b;
+  });
+  var divider = document.createElement("div");
+  divider.className = "beltDivider";
+  inv.appendChild(divider);
+  var beltLbl = document.createElement("div");
+  beltLbl.className = "beltLabel";
+  beltLbl.textContent = "Werkzeuggürtel";
+  inv.appendChild(beltLbl);
+  TOOL_ORDER.forEach(function (type, idx) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "toolSlot";
+    b.id = "tool-" + type;
+    b.innerHTML = '<span class="tkey">' + (idx + 1) + "</span>" + ICONS[type] +
+      '<span class="tlbl">' + TOOLS[type].label + "</span>";
+    b.setAttribute("aria-label", TOOLS[type].label);
+    b.addEventListener("click", function () {
+      initAudio();
+      if (S.tools[type]) equipTool(type, true);
+      else {
+        toggleBuild(true);
+        toast(TOOLS[type].label + " hast du noch nicht — stelle das Werkzeug im Bau-Menü her (" +
+          costText(TOOLS[type].cost) + ").");
+      }
+    });
+    inv.appendChild(b);
+    toolSlots[type] = b;
+  });
+  var vb = document.createElement("button");
+  vb.type = "button";
+  vb.className = "toolSlot vesselSlot";
+  vb.id = "vesselSlot";
+  vb.innerHTML = '<span class="tkey">R</span>' + ICONS.vessel +
+    '<span class="tlbl">Gefäß</span>';
+  vb.setAttribute("aria-label", "Trinkgefäß");
+  vb.addEventListener("click", function () {
+    initAudio();
+    vesselAction();
+  });
+  inv.appendChild(vb);
+  vesselSlot = vb;
+})();
+function refreshVesselSlot() {
+  if (!vesselSlot) return;
+  vesselSlot.classList.toggle("locked", !S.vessel.owned);
+  vesselSlot.classList.toggle("equipped", S.vessel.owned && S.vessel.water > 0);
+  var lbl = vesselSlot.querySelector(".tlbl");
+  if (lbl) lbl.textContent = S.vessel.owned ? S.vessel.water + "/3" : "Gefäß";
+  vesselSlot.title = !S.vessel.owned
+    ? "Trinkgefäß basteln: 1 Kokosnuss, ohne Werkzeuge (Taste B)"
+    : S.vessel.water > 0
+      ? "Trinkgefäß: " + S.vessel.water + "/3 Schluck — antippen zum Trinken, am Wasser zum Füllen"
+      : "Trinkgefäß ist leer — an Fluss, See oder Brunnen füllen";
+}
+function refreshToolBelt() {
+  TOOL_ORDER.forEach(function (type) {
+    var el = toolSlots[type];
+    if (!el) return;
+    el.classList.toggle("equipped", !!S.tools[type] && S.tools.equipped === type);
+    el.classList.toggle("locked", !S.tools[type]);
+    el.title = S.tools[type]
+      ? TOOLS[type].label + (S.tools.equipped === type ? " (ausgerüstet)" : " — antippen zum Ausrüsten")
+      : TOOLS[type].label + " herstellen: " + costText(TOOLS[type].cost);
+  });
+}
+function costText(cost) {
+  var parts = [];
+  if (cost.wood) parts.push(cost.wood + " Holz");
+  if (cost.stone) parts.push(cost.stone + " Stein");
+  return parts.join(", ") || "kostenlos";
+}
+function canAfford(cost) { return inventory.canAfford(cost); }
+function payCost(cost) { return inventory.pay(cost); }
+function equipTool(type, announce) {
+  if (!toolBelt.equip(type)) return false;
+  refreshToolBelt();
+  refreshToolVisibility();
+  if (announce) toast(TOOLS[type].label + " ausgerüstet.");
+  saveGame();
+  return true;
+}
+function craftTool(type) {
+  if (S.mode !== "playing" || S.sleeping) return;
+  var t = TOOLS[type];
+  if (S.tools[type]) { equipTool(type, true); return; }
+  if (!canAfford(t.cost)) {
+    toast("Dir fehlt Material: " + t.label + " kostet " + costText(t.cost) + ".");
+    sfx.denied();
+    return;
+  }
+  payCost(t.cost);
+  toolBelt.grant(type, false);
+  equipTool(type, false);
+  sfx.build();
+  toast(t.label + " hergestellt und ausgerüstet! " + t.desc + ".");
+  refreshHUD();
+  saveGame("action");
+}
+function craftVessel() {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.vessel.owned) { vesselAction(); return; }
+  if (S.inv.coconut < 1) {
+    toast("Für das Trinkgefäß brauchst du 1 Kokosnuss — ganz ohne Werkzeuge.");
+    sfx.denied();
+    return;
+  }
+  S.inv.coconut -= 1;
+  S.vessel.owned = true;
+  S.vessel.water = 0;
+  sfx.build();
+  toast("Trinkgefäß aus der Kokosnuss gebastelt! Fülle es an Fluss, See oder Brunnen (Taste R).");
+  refreshHUD();
+  saveGame("action");
+}
+
+(function buildCompass() {
+  var strip = $("compassStrip");
+  var dirs = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
+  var html = "";
+  for (var rep = 0; rep < 3; rep++) {
+    dirs.forEach(function (d) { html += '<span class="' + (d.length === 1 ? "cardinal" : "") + '">' + d + "</span>"; });
+  }
+  strip.innerHTML = html;
+})();
+
+var toastTimer = null;
+function toast(msg) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2400);
+}
+
+function foundLandmarks() {
+  return LANDMARKS.filter(function (lm) { return lm.found; }).length;
+}
+function objectives() {
+  return [
+    { text: "Sammle Essen (Kokosnüsse, Äpfel und Beeren)", prog: Math.min(S.totals.food, 3) + "/3", done: S.totals.food >= 3 },
+    { text: "Sammle Holz und Stein — mit der Axt (Taste 1) kannst du Bäume fällen", prog: Math.min(S.totals.wood, 5) + "/5 · " + Math.min(S.totals.stone, 3) + "/3", done: S.totals.wood >= 5 && S.totals.stone >= 3 },
+    { text: "Baue ein Lagerfeuer (5 Holz, 3 Stein)", prog: "", done: campfires.length > 0 },
+    { text: "Stelle Schaufel und Hammer her (Taste B)", prog: (S.tools.shovel ? 1 : 0) + (S.tools.hammer ? 1 : 0) + "/2", done: S.tools.shovel && S.tools.hammer },
+    { text: "Bastle ein Trinkgefäß aus einer Kokosnuss (Taste B)", prog: "", done: S.vessel.owned },
+    { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
+    { text: "Baue eine Hütte oder ein Haus (Hammer nötig)", prog: "", done: huts.length > 0 },
+    { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
+    { text: "Erkunde die Insel: See, Berge, Vulkan, Leuchtturm …", prog: foundLandmarks() + "/" + LANDMARKS.length, done: foundLandmarks() >= LANDMARKS.length }
+  ];
+}
+function refreshObjectives() {
+  var list = $("objList");
+  var objs = objectives();
+  var currentSet = false;
+  list.innerHTML = objs.map(function (o) {
+    var cls = "obj";
+    if (o.done) cls += " done";
+    else if (!currentSet) { cls += " current"; currentSet = true; }
+    return '<div class="' + cls + '"><span class="box">' + (o.done ? "✓" : "") + "</span><span>" +
+      o.text + (o.prog && !o.done ? ' <span class="prog">' + o.prog + "</span>" : "") + "</span></div>";
+  }).join("");
+}
+
+function buildCount(key) {
+  return key === "fire" ? campfires.length
+    : key === "mat" ? mats.length
+    : key === "bed" ? beds.length
+    : key === "well" ? wells.length
+    : key === "hut" ? huts.filter(function (h) { return h.kind === "hut"; }).length
+    : huts.filter(function (h) { return h.kind === "house"; }).length;
+}
+function costHtml(cost) {
+  var parts = [];
+  if (cost.wood) parts.push('<span class="' + (S.inv.wood >= cost.wood ? "" : "lack") + '">' +
+    S.inv.wood + "/" + cost.wood + " Holz</span>");
+  if (cost.stone) parts.push('<span class="' + (S.inv.stone >= cost.stone ? "" : "lack") + '">' +
+    S.inv.stone + "/" + cost.stone + " Stein</span>");
+  return parts.join(" · ");
+}
+function refreshBuildPanel() {
+  var wrap = $("buildCards");
+  wrap.innerHTML = "";
+  var toolHead = document.createElement("h3");
+  toolHead.className = "buildSection";
+  toolHead.textContent = "Werkzeuge herstellen";
+  wrap.appendChild(toolHead);
+  TOOL_ORDER.forEach(function (type) {
+    var t = TOOLS[type];
+    var owned = !!S.tools[type];
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "buildCard" + (owned ? " built" : "");
+    btn.disabled = !owned && !canAfford(t.cost);
+    btn.innerHTML = ICONS[type] + "<span><b>" + t.label + "</b> " +
+      '<span class="cost">' + (owned
+        ? (S.tools.equipped === type ? "✓ ausgerüstet" : "✓ am Gürtel — antippen zum Ausrüsten")
+        : costHtml(t.cost)) + "</span><br>" +
+      '<span class="cost">' + t.desc + "</span></span>";
+    btn.addEventListener("click", function () { craftTool(type); });
+    wrap.appendChild(btn);
+  });
+  var vesselBtn = document.createElement("button");
+  vesselBtn.type = "button";
+  vesselBtn.className = "buildCard" + (S.vessel.owned ? " built" : "");
+  vesselBtn.disabled = !S.vessel.owned && S.inv.coconut < 1;
+  vesselBtn.innerHTML = ICONS.vessel + "<span><b>Trinkgefäß</b> " +
+    '<span class="cost">' + (S.vessel.owned
+      ? "✓ gebastelt — Wasser: " + S.vessel.water + "/3 Schluck (Taste R)"
+      : '<span class="' + (S.inv.coconut >= 1 ? "" : "lack") + '">' + S.inv.coconut + "/1 Kokosnuss</span> · ohne Werkzeuge") +
+    "</span><br>" +
+    '<span class="cost">Aus einer Kokosnuss gebastelt. An Fluss, See oder Brunnen füllen, unterwegs daraus trinken.</span></span>';
+  vesselBtn.addEventListener("click", function () { craftVessel(); });
+  wrap.appendChild(vesselBtn);
+  var buildHead = document.createElement("h3");
+  buildHead.className = "buildSection";
+  buildHead.textContent = "Bauen";
+  wrap.appendChild(buildHead);
+  BUILD_ORDER.forEach(function (key) {
+    var b = BUILDINGS[key];
+    var builtCount = buildCount(key);
+    var needsHammer = b.hammer && !S.tools.hammer;
+    var needsShovel = b.shovel && !S.tools.shovel;
+    var needsTool = needsHammer || needsShovel;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "buildCard" + (builtCount ? " built" : "") + (needsTool ? " locked" : "");
+    btn.disabled = !needsTool && !canAfford(b.cost);
+    var costLine = (builtCount ? "Steht schon " + builtCount + "× ✓ · noch einmal: " : "") +
+      costHtml(b.cost) +
+      (needsHammer && needsShovel ? ' · <span class="need">🔨 Hammer und Schaufel nötig</span>'
+        : needsHammer ? ' · <span class="need">🔨 Hammer nötig</span>'
+        : needsShovel ? ' · <span class="need">Schaufel nötig</span>' : "");
+    btn.innerHTML = ICONS[key] + "<span><b>" + b.label + "</b> " +
+      '<span class="cost">' + costLine + "</span><br>" +
+      '<span class="cost">' + b.desc + "</span></span>";
+    btn.addEventListener("mouseenter", function () { S.buildKind = key; });
+    btn.addEventListener("focus", function () { S.buildKind = key; });
+    btn.addEventListener("click", function () { S.buildKind = key; tryBuild(key); });
+    wrap.appendChild(btn);
+  });
+}
+
+/* Island map rendered from real height data with relief, cliffs, rivers and volcano. */
+var mapBase = (function () {
+  var cv = document.createElement("canvas");
+  cv.width = cv.height = 380;
+  var ctx = cv.getContext("2d");
+  var range = D(2320), cells = 148, step = 380 / cells;
+  var hs = new Float32Array(cells * cells);
+  var gx, gy, x, z, h;
+  for (gy = 0; gy < cells; gy++) {
+    for (gx = 0; gx < cells; gx++) {
+      x = (gx / (cells - 1) * 2 - 1) * range;
+      z = (gy / (cells - 1) * 2 - 1) * range;
+      hs[gy * cells + gx] = groundH(x, z);
+    }
+  }
+  var c = new THREE.Color();
+  for (gy = 0; gy < cells; gy++) {
+    for (gx = 0; gx < cells; gx++) {
+      x = (gx / (cells - 1) * 2 - 1) * range;
+      z = (gy / (cells - 1) * 2 - 1) * range;
+      h = hs[gy * cells + gx];
+      if (h < -0.35) continue;
+      var vdist = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
+      var wl = waterLevelAt(x, z);
+      if (wl > 0 && h < wl) c.setHex(0x2a9db8);
+      else if (vdist < VOLCANO.r * 0.95 && h > H(52)) c.setHex(0x4a4540);
+      else if (h < 2.3) c.setHex(0xeed9a3);
+      else if (h > H(150) && vdist > VOLCANO.r) c.setHex(0xf4f7f7);
+      else if (h > H(118)) c.setHex(0x8d8a80);
+      else if (h > H(90)) c.setHex(0x7d8f5a);
+      else if (h < H(62) && moisture(x, z) < -0.25) c.setHex(0xa9a355);
+      else if (moisture(x, z) > 0.18) c.setHex(0x2f6331);
+      else c.setHex(0x5da24e);
+      /* Slope shading so mountains and valleys stay readable. */
+      var hE = hs[gy * cells + Math.min(gx + 1, cells - 1)];
+      var hN = hs[Math.max(gy - 1, 0) * cells + gx];
+      var mapSlope = Math.hypot(hE - h, hN - h) / (range * 2 / cells);
+      if (mapSlope > 0.55 && h > 2.3) c.lerp(new THREE.Color(0x6d6a61), clamp((mapSlope - 0.55) * 1.1, 0, 0.75));
+      var shade = clamp(0.86 + (h - hE) * 0.030 + (h - hN) * 0.018, 0.50, 1.28);
+      c.multiplyScalar(shade);
+      ctx.fillStyle = "#" + c.getHexString();
+      ctx.fillRect(gx * step, gy * step, step + 0.6, step + 0.6);
+    }
+  }
+  var scale = 380 / (range * 2);
+  function mx(wx) { return 190 + wx * scale; }
+  function mz(wz) { return 190 + wz * scale; }
+  /* Rivers and dry gorge. */
+  RIVERS.forEach(function (rv) {
+    ctx.beginPath();
+    rv.path.forEach(function (p, idx) {
+      if (idx === 0) ctx.moveTo(mx(p.x), mz(p.z));
+      else ctx.lineTo(mx(p.x), mz(p.z));
+    });
+    ctx.strokeStyle = rv.dry ? "rgba(176,141,87,.9)" : "rgba(87,199,232,.95)";
+    ctx.lineWidth = rv.dry ? 1.6 : 2.4;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  });
+  /* Volcano symbol. */
+  var vx = mx(VOLCANO.x), vz = mz(VOLCANO.z);
+  ctx.beginPath();
+  ctx.moveTo(vx, vz - 11);
+  ctx.lineTo(vx + 12, vz + 9);
+  ctx.lineTo(vx - 12, vz + 9);
+  ctx.closePath();
+  ctx.fillStyle = "#4a4540";
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = "rgba(255,255,255,.85)";
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(vx, vz - 3, 3.4, 0, Math.PI * 2);
+  ctx.fillStyle = "#ff6a1e";
+  ctx.fill();
+  return cv;
+})();
+function drawMinimap() {
+  var cv = $("mapCanvas");
+  var ctx = cv.getContext("2d");
+  var W = cv.width, C = W / 2, range = D(2320), scale = C / range;
+  var grad = ctx.createRadialGradient(C, C, 40, C, C, C);
+  grad.addColorStop(0, "#2b8aa5");
+  grad.addColorStop(1, "#155e78");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, W);
+  ctx.drawImage(mapBase, 0, 0, W, W);
+  function dot(x, z, r, color, stroke) {
+    ctx.beginPath();
+    ctx.arc(C + x * scale, C + z * scale, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (stroke) { ctx.lineWidth = 2.5; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+  dot(SPAWN.x + 34, SPAWN.z + 20, 5, "#9a7448", "rgba(255,255,255,.8)");
+  LANDMARKS.forEach(function (lm) {
+    if (lm.found) dot(lm.x, lm.z, 7, "#ffd97a", "#7a5410");
+  });
+  campfires.forEach(function (f) { dot(f.x, f.z, 6.5, "#f59a23", "#fff2d8"); });
+  mats.forEach(function (m) { dot(m.x, m.z, 5, "#c2a15a", "#fff2d8"); });
+  beds.forEach(function (b) { dot(b.x, b.z, 5.5, "#3e7a8a", "#fff2d8"); });
+  huts.forEach(function (h) {
+    dot(h.x, h.z, h.kind === "house" ? 8 : 6.5,
+      h.kind === "house" ? "#e6d9bd" : "#f0e7d3", "#75543a");
+  });
+  wells.forEach(function (w) { dot(w.x, w.z, 6, "#4fc3e8", "#e8f7fd"); });
+  holes.forEach(function (h) {
+    if (h.plantedAt != null) dot(h.x, h.z, 5, "#7bc96f", "#1e4620");
+  });
+  /* Player as an arrow in view direction. */
+  var px = C + S.px * scale, pz = C + S.pz * scale;
+  var ang = Math.atan2(Math.cos(S.face), Math.sin(S.face));
+  ctx.save();
+  ctx.translate(px, pz);
+  ctx.rotate(ang);
+  ctx.beginPath();
+  ctx.moveTo(13, 0); ctx.lineTo(-9, -8); ctx.lineTo(-4, 0); ctx.lineTo(-9, 8);
+  ctx.closePath();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#c23b2e";
+  ctx.lineWidth = 3;
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function toggleMap(force) {
+  var el = $("minimap");
+  var open = force != null ? force : !el.classList.contains("expanded");
+  el.classList.toggle("expanded", open);
+  drawMinimap();
+}
+
+function refreshHUD() {
+  $("healthFill").style.width = clamp(S.health, 0, 100) + "%";
+  $("hungerFill").style.width = clamp(S.hunger, 0, 100) + "%";
+  $("healthNum").textContent = Math.round(S.health);
+  $("hungerNum").textContent = Math.round(S.hunger);
+  $("healthRow").classList.toggle("low", S.health < 30);
+  $("hungerRow").classList.toggle("low", S.hunger < 22);
+  $("thirstFill").style.width = clamp(S.thirst, 0, 100) + "%";
+  $("staminaFill").style.width = clamp(S.stamina, 0, 100) + "%";
+  $("thirstNum").textContent = Math.round(S.thirst);
+  $("staminaNum").textContent = Math.round(S.stamina);
+  $("thirstRow").classList.toggle("low", S.thirst < 22);
+  $("staminaRow").classList.toggle("low", S.stamina < 20);
+  $("btnLie").innerHTML = S.lying ? "Aufstehen <small>X</small>" : "Hinlegen <small>X</small>";
+  ["coconut", "apple", "berry", "wood", "stone"].forEach(function (type) {
+    chips[type].querySelector(".cnt").textContent = S.inv[type];
+    chips[type].classList.toggle("eatable", (type === "coconut" || type === "apple" || type === "berry") && S.inv[type] > 0);
+  });
+  var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
+  $("clockTxt").textContent = "Tag " + S.day + " · " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  $("clock").classList.toggle("night", isNight());
+  $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry === 0;
+  refreshToolBelt();
+  refreshVesselSlot();
+  refreshToolVisibility();
+  drawMinimap();
+  refreshObjectives();
+  if (S.buildOpen) refreshBuildPanel();
+}
+function bumpChip(type) {
+  var c = chips[type];
+  c.classList.remove("bump");
+  void c.offsetWidth;
+  c.classList.add("bump");
+}
+
+/* ================= Actions ================= */
+function isNight() { return IA.TimeSystem.isNight(S); }
+
+function collect(node) {
+  var item = ITEMS[node.type];
+  node.available = false;
+  node.timer = item.respawn;
+  node.pop = 1;
+  S.inv[node.type] += item.give;
+  if (node.type === "coconut" || node.type === "apple" || node.type === "berry") S.totals.food += item.give;
+  if (node.type === "wood") S.totals.wood += item.give;
+  if (node.type === "stone") S.totals.stone += item.give;
+  sfx.pickup();
+  bumpChip(node.type);
+  toast("+" + item.give + " " + (item.give > 1 ? item.plural : item.label));
+  if (S.totals.food >= 3 && !S.announced.food) {
+    S.announced.food = true;
+    setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume fällst du mit der Axt (Taste 1)."); }, 1300);
+  }
+  refreshHUD();
+  saveGame("action");
+}
+
+function eat(type) {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (!type) type = S.inv.coconut > 0 ? "coconut" : (S.inv.apple > 0 ? "apple" : (S.inv.berry > 0 ? "berry" : null));
+  if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Äpfel oder Beeren!"); sfx.denied(); return; }
+  if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
+  S.inv[type]--;
+  S.totals.eaten++;
+  var gain = type === "coconut" ? 30 : (type === "apple" ? 20 : 16);
+  S.hunger = clamp(S.hunger + gain, 0, 100);
+  S.thirst = clamp(S.thirst + (type === "coconut" ? 14 : type === "apple" ? 7 : 5), 0, 100);
+  S.health = clamp(S.health + (type === "coconut" ? 7 : (type === "apple" ? 5 : 4)), 0, 100);
+  sfx.eat();
+  toast(type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
+    : type === "apple" ? "Apfel gegessen. Knackig und süß! Mit der Schaufel kannst du einen pflanzen."
+    : "Beeren gegessen. Süß!");
+  refreshHUD();
+  saveGame();
+}
+
+var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, hut: 7.8, house: 10.2, well: 5.4 };
+var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, hut: 5.6, house: 7.2, well: 2.1 };
+function buildSpot(key) {
+  var fx = Math.sin(S.face), fz = Math.cos(S.face);
+  var dist = BUILD_DIST[key] || 4.6;
+  return { x: S.px + fx * dist, z: S.pz + fz * dist };
+}
+function spotValid(spot, key) {
+  if (coastDist(spot.x, spot.z) > 0.995) return false;
+  var radius = BUILD_RADIUS[key] || 2;
+  var h = groundH(spot.x, spot.z);
+  if (h < waterLevelAt(spot.x, spot.z) + 0.45) return false;
+  var ri = riverInfo(spot.x, spot.z);
+  if (ri && !ri.dry && ri.dist < radius + 4) return false;
+  /* Footprint: level enough and on land everywhere. */
+  var minH = h, maxH = h;
+  for (var a = 0; a < 8; a++) {
+    var sx = spot.x + Math.cos(a * Math.PI / 4) * radius * 0.85;
+    var sz = spot.z + Math.sin(a * Math.PI / 4) * radius * 0.85;
+    var sh = groundH(sx, sz);
+    if (sh < waterLevelAt(sx, sz) + 0.4) return false;
+    if (sh < minH) minH = sh;
+    if (sh > maxH) maxH = sh;
+  }
+  var maxDiff = (key === "hut" || key === "house") ? 2.6 : 1.5;
+  if (maxH - minH > maxDiff) return false;
+  if (groundSlope(spot.x, spot.z) > 0.72) return false;
+  if (forestStreamer.hasTreeWithin(spot.x, spot.z, radius + 1.1)) return false;
+  /* Do not build into other buildings, holes or trees. */
+  var i;
+  for (i = 0; i < campfires.length; i++) {
+    if (Math.hypot(spot.x - campfires[i].x, spot.z - campfires[i].z) < radius + 2.2) return false;
+  }
+  for (i = 0; i < huts.length; i++) {
+    if (Math.hypot(spot.x - huts[i].x, spot.z - huts[i].z) < radius + Math.max(huts[i].w, huts[i].d) * 0.62) return false;
+  }
+  for (i = 0; i < mats.length; i++) {
+    if (Math.hypot(spot.x - mats[i].x, spot.z - mats[i].z) < radius + 1.8) return false;
+  }
+  for (i = 0; i < beds.length; i++) {
+    if (Math.hypot(spot.x - beds[i].x, spot.z - beds[i].z) < radius + 2.2) return false;
+  }
+  for (i = 0; i < holes.length; i++) {
+    if (Math.hypot(spot.x - holes[i].x, spot.z - holes[i].z) < radius + 1.6) return false;
+  }
+  for (i = 0; i < wells.length; i++) {
+    if (Math.hypot(spot.x - wells[i].x, spot.z - wells[i].z) < radius + 2.1) return false;
+  }
+  var cellX = Math.floor(spot.x / 40), cellZ = Math.floor(spot.z / 40);
+  for (var gx = cellX - 1; gx <= cellX + 1; gx++) {
+    for (var gz = cellZ - 1; gz <= cellZ + 1; gz++) {
+      var cell = colliderGrid[gx + "," + gz];
+      if (!cell) continue;
+      for (var ci = 0; ci < cell.length; ci++) {
+        var c = cell[ci];
+        if (c.dead || c.built) continue;
+        if (Math.hypot(spot.x - c.x, spot.z - c.z) < radius + c.r * 0.7) return false;
+      }
+    }
+  }
+  return true;
+}
+function tryBuild(key) {
+  if (S.mode !== "playing" || S.sleeping) return;
+  var b = BUILDINGS[key];
+  var missingTools = [];
+  if (b.hammer && !S.tools.hammer) missingTools.push("Hammer (" + costText(TOOLS.hammer.cost) + ")");
+  if (b.shovel && !S.tools.shovel) missingTools.push("Schaufel (" + costText(TOOLS.shovel.cost) + ")");
+  if (missingTools.length) {
+    toast("Für " + (key === "bed" ? "ein Bett" : key === "hut" ? "eine Hütte"
+        : key === "well" ? "einen Brunnen" : "ein Haus") +
+      " brauchst du noch: " + missingTools.join(" und ") +
+      ". Stelle die Werkzeuge oben im Bau-Menü her.");
+    sfx.denied();
+    refreshBuildPanel();
+    return;
+  }
+  if (!canAfford(b.cost)) {
+    toast("Dir fehlt noch Material für " + b.label + " (" + costText(b.cost) + ").");
+    sfx.denied();
+    return;
+  }
+  var spot = buildSpot(key);
+  if (!spotValid(spot, key)) {
+    toast("Hier geht es nicht — suche dir einen ebeneren Platz an Land, ohne Kliffwand und ohne Bäume im Weg.");
+    sfx.denied();
+    return;
+  }
+  payCost(b.cost);
+  forestStreamer.addExclusion(spot.x, spot.z,
+    key === "fire" ? 3.2 : key === "mat" ? 3.0 : key === "bed" ? 3.6 :
+    key === "well" ? 3.8 : 8.6);
+  var rotToPlayer = Math.atan2(S.px - spot.x, S.pz - spot.z);
+  if (key === "fire") buildCampfire(spot.x, spot.z);
+  else if (key === "mat") buildMat(spot.x, spot.z, rotToPlayer);
+  else if (key === "bed") buildBed(spot.x, spot.z, rotToPlayer);
+  else if (key === "well") buildWell(spot.x, spot.z, rotToPlayer);
+  else buildHut(spot.x, spot.z, rotToPlayer, key);
+  if (b.hammer) {
+    equipTool("hammer", false);
+    startToolSwing();
+    S.stamina = clamp(S.stamina - 4, 0, 100);
+  }
+  sfx.build();
+  toast(key === "fire"
+    ? (campfires.length > 1 ? "Noch ein Lagerfeuer! So kommst du auch weit weg vom Strand durch die Nacht."
+      : "Lagerfeuer brennt! Bleibe in der Nacht in der Nähe.")
+    : key === "mat" ? "Matte liegt bereit. In der Nacht kannst du hier schlafen."
+    : key === "bed" ? "Bett steht! Hier schläfst du besonders gut."
+    : key === "well" ? "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen."
+    : key === "hut"
+      ? (buildCount("hut") > 1 ? "Noch eine Hütte! Dein Stützpunkt-Netz wächst."
+        : "Deine Hütte steht! Gehe hinein und schlafe dich aus.")
+      : (buildCount("house") > 1 ? "Noch ein Haus! Die Insel wird zur Heimat."
+        : "Dein Haus steht! Gehe durch die Tür hinein — drinnen ist es warm und sicher."));
+  toggleBuild(false);
+  refreshHUD();
+  saveGame("action");
+}
+function startToolSwing() {
+  S.toolSwing = S.toolSwingMax = 0.55;
+}
+function toggleBuild(force) {
+  S.buildOpen = force != null ? force : !S.buildOpen;
+  $("buildPanel").classList.toggle("open", S.buildOpen);
+  ghostRing.visible = S.buildOpen && S.mode === "playing";
+  if (S.buildOpen) refreshBuildPanel();
+}
+
+/* Game time in hours since day 1, 00:00 - basis for growth and regrowth. */
+function absHours() { return IA.TimeSystem.absoluteHours(S); }
+
+/* Small particle puffs (wood chips, earth, leaves). */
+var bursts = [];
+function chipBurst(x, y, z, color, n, spread, up) {
+  var pos = new Float32Array(n * 3), vel = [];
+  for (var i = 0; i < n; i++) {
+    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+    vel.push([(Math.random() - 0.5) * spread, Math.random() * up,
+      (Math.random() - 0.5) * spread]);
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  var pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: color, size: 0.16, transparent: true, opacity: 0.95, depthWrite: false }));
+  pts.renderOrder = 5;
+  pts.frustumCulled = false;
+  scene.add(pts);
+  bursts.push({ pts: pts, vel: vel, life: 0.85 });
+}
+function updateBursts(dt) {
+  for (var i = bursts.length - 1; i >= 0; i--) {
+    var b = bursts[i];
+    b.life -= dt;
+    var pos = b.pts.geometry.attributes.position;
+    for (var k = 0; k < pos.count; k++) {
+      b.vel[k][1] -= 9.5 * dt;
+      pos.setXYZ(k,
+        pos.getX(k) + b.vel[k][0] * dt,
+        Math.max(pos.getY(k) + b.vel[k][1] * dt, groundH(pos.getX(k), pos.getZ(k)) + 0.05),
+        pos.getZ(k) + b.vel[k][2] * dt);
+    }
+    pos.needsUpdate = true;
+    b.pts.material.opacity = clamp(b.life / 0.85, 0, 1) * 0.95;
+    if (b.life <= 0) {
+      scene.remove(b.pts);
+      b.pts.geometry.dispose();
+      b.pts.material.dispose();
+      bursts.splice(i, 1);
+    }
+  }
+}
+
+/* ================= Felling trees (axe) ================= */
+var fallingTrees = [];
+var stumps = [];
+function setTreeVisible(tree, visible) {
+  tree.entries.forEach(function (e) {
+    e.ox = 0; e.oz = 0;
+    if (e.mesh) writeEntry(e, visible ? 1 : 0.0001);
+  });
+  if (tree.collider) tree.collider.dead = !visible;
+}
+function makeStump(tree) {
+  var r = (tree.type === "palm" ? 0.30 : 0.36) * tree.s;
+  var stumpH = clamp(0.31 * tree.s, 0.55, 2.4);
+  var g = new THREE.Group();
+  var stump = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r * 1.15, stumpH * 2, 10),
+    PARTS.trunk.material);
+  stump.position.y = stumpH * 0.78;
+  stump.castShadow = true;
+  g.add(stump);
+  var top = new THREE.Mesh(new THREE.CircleGeometry(r * 0.86, 12), mat(0xd9b98a, 1));
+  top.rotation.x = -Math.PI / 2;
+  top.position.y = stumpH * 1.8;
+  g.add(top);
+  var ringM = new THREE.Mesh(new THREE.RingGeometry(r * 0.38, r * 0.5, 14), mat(0xb08d57, 1));
+  ringM.rotation.x = -Math.PI / 2;
+  ringM.position.y = stumpH * 1.82;
+  g.add(ringM);
+  g.position.set(tree.x, groundBaseY(tree.x, tree.z, r) - 0.04, tree.z);
+  scene.add(g);
+  stumps.push({ tree: tree, group: g });
+}
+function removeStump(tree) {
+  for (var i = stumps.length - 1; i >= 0; i--) {
+    if (stumps[i].tree === tree) {
+      scene.remove(stumps[i].group);
+      stumps.splice(i, 1);
+    }
+  }
+}
+function makeFallingTree(tree) {
+  var outer = new THREE.Group();
+  var pivot = new THREE.Group();
+  outer.add(pivot);
+  var s = tree.s;
+  var trunkH = tree.height * 0.58;
+  var trunk = new THREE.Mesh(
+    tree.type === "palm" ? treeGeo.palmTrunk : treeGeo.trunk,
+    tree.type === "palm" ? PARTS.palmTrunk.material : PARTS.trunk.material);
+  trunk.scale.set(1.18 * s, trunkH, 1.18 * s);
+  trunk.castShadow = true;
+  pivot.add(trunk);
+  if (tree.type === "pine") {
+    var cone = new THREE.Mesh(treeGeo.pine, PARTS.pine.material);
+    cone.scale.set(1.7 * s, tree.height * 0.62, 1.7 * s);
+    cone.position.y = trunkH * 0.42;
+    cone.castShadow = true;
+    pivot.add(cone);
+  } else if (tree.type === "palm") {
+    for (var f = 0; f < 9; f++) {
+      var frond = new THREE.Mesh(treeGeo.frond, PARTS.frond.material);
+      var a = (f / 9) * Math.PI * 2;
+      frond.position.y = trunkH;
+      frond.rotation.set(0.25 + (f % 3) * 0.22, a, 0, "YXZ");
+      var len = 3.8 * s / config.treeScale * 1.6;
+      frond.scale.set(len * 0.46, len, len);
+      frond.castShadow = true;
+      pivot.add(frond);
+    }
+  } else {
+    var blobs = tree.giant ? 7 : 4;
+    for (var b = 0; b < blobs; b++) {
+      var rad = tree.height * 0.24 * (0.75 + Math.random() * 0.45);
+      var blob = new THREE.Mesh(treeGeo.canopy, PARTS.canopy.material);
+      var ba = (b / blobs) * Math.PI * 2;
+      blob.position.set(
+        b === 0 ? 0 : Math.cos(ba) * rad * 0.75,
+        trunkH + rad * 0.45 + (b === 0 ? rad * 0.35 : Math.random() * rad * 0.4),
+        b === 0 ? 0 : Math.sin(ba) * rad * 0.75);
+      blob.scale.set(rad, rad * 0.82, rad);
+      blob.castShadow = true;
+      pivot.add(blob);
+    }
+  }
+  outer.position.set(tree.x, groundBaseY(tree.x, tree.z, 0.8 * s), tree.z);
+  outer.rotation.y = Math.atan2(tree.x - S.px, tree.z - S.pz);
+  scene.add(outer);
+  fallingTrees.push({ group: outer, pivot: pivot, t: 0, tree: tree });
+}
+function updateFallingTrees(dt) {
+  for (var i = fallingTrees.length - 1; i >= 0; i--) {
+    var f = fallingTrees[i];
+    f.t += dt;
+    var fallT = clamp(f.t / 1.5, 0, 1);
+    var ang = Math.pow(fallT, 1.7) * 1.48;
+    if (fallT >= 1 && f.t < 1.85) {
+      ang = 1.48 - Math.sin((f.t - 1.5) / 0.35 * Math.PI) * 0.035;
+    }
+    f.pivot.rotation.x = ang;
+    if (f.t > 2.1) {
+      f.group.position.y -= dt * 0.85;
+    }
+    if (f.t > 3.1) {
+      scene.remove(f.group);
+      fallingTrees.splice(i, 1);
+    }
+  }
+}
+function fellTree(tree, silent) {
+  tree.felled = true;
+  tree.felledAt = absHours();
+  tree.shake = 0;
+  setTreeVisible(tree, false);
+  removeStump(tree);
+  makeStump(tree);
+  if (!silent) {
+    makeFallingTree(tree);
+    chipBurst(tree.x, groundH(tree.x, tree.z) + 1.2, tree.z, 0x8a6544, 26, 4.5, 3.5);
+    chipBurst(tree.x, groundH(tree.x, tree.z) + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
+    sfx.fell();
+    S.inv.wood += tree.wood;
+    S.totals.wood += tree.wood;
+    bumpChip("wood");
+    var extra = "";
+    if (tree.type === "apple") {
+      S.inv.apple += 2;
+      S.totals.food += 2;
+      extra = " und 2 Äpfel";
+      bumpChip("apple");
+    }
+    if (tree.type === "palm") {
+      S.inv.coconut += 1;
+      S.totals.food += 1;
+      extra = " und 1 Kokosnuss";
+      bumpChip("coconut");
+    }
+    toast(tree.label + " gefällt! +" + tree.wood + " Holz" + extra + ".");
+    refreshHUD();
+    saveGame("action");
+  }
+  /* This tree's apple node pauses until it regrows. */
+  nodes.forEach(function (n) {
+    if (n.tree === tree) { n.available = false; n.timer = 72 * 50; n.pop = 0; }
+  });
+}
+function chopTree(tree) {
+  if (!tree || tree.felled) return;
+  if (tree.streamed) { chopStreamedTree(tree); return; }
+  if (S.stamina < 4) {
+    toast("Du bist erschöpft. Ruhe dich aus oder lege dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  S.stamina = clamp(S.stamina - 2.2, 0, 100);
+  startToolSwing();
+  sfx.chop();
+  tree.hp--;
+  tree.shake = 1;
+  var gy = groundH(tree.x, tree.z);
+  chipBurst(tree.x, gy + 1.15, tree.z, 0xb08a64, 12, 3.2, 2.6);
+  if (tree.hp <= 0) {
+    fellTree(tree, false);
+  } else {
+    toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
+  }
+}
+function chopStreamedTree(tree) {
+  if (S.stamina < 4) {
+    toast("Du bist erschöpft. Ruhe dich aus oder lege dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  S.stamina = clamp(S.stamina - 2.2, 0, 100);
+  startToolSwing();
+  sfx.chop();
+  var gy = groundH(tree.x, tree.z);
+  chipBurst(tree.x, gy + 1.15, tree.z, 0xb08a64, 12, 3.2, 2.6);
+  if (forestStreamer.chop(tree, absHours())) {
+    makeStump(tree);
+    chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
+    sfx.fell();
+    S.inv.wood += tree.wood;
+    S.totals.wood += tree.wood;
+    bumpChip("wood");
+    toast(tree.label + " gefällt! +" + tree.wood + " Holz.");
+    refreshHUD();
+    saveGame("action");
+  } else {
+    toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
+  }
+}
+/* Felled trees regrow after three game days. */
+function regrowCheck() {
+  var now = absHours();
+  forestStreamer.regrow(now);
+  treeRegistry.forEach(function (tree) {
+    if (tree.felled && now - tree.felledAt >= 72) {
+      tree.felled = false;
+      tree.hp = tree.maxHp;
+      setTreeVisible(tree, true);
+      removeStump(tree);
+      nodes.forEach(function (n) {
+        if (n.tree === tree) { n.available = true; n.timer = 0; setNodeScale(n, 1, false); }
+      });
+    }
+  });
+}
+
+/* ================= Digging holes and planting apples (shovel) =================
+   Dig a hole, put an apple in: small tree within two game days, apples after four. */
+var plantedLeafMat = null, plantedBarkMat = null;
+function holeAgeDays(hole) {
+  if (hole.plantedAt == null) return -1;
+  return Math.max(0, (absHours() - hole.plantedAt) / 24);
+}
+function holeFruitReady(hole) {
+  return hole.plantedAt != null && holeAgeDays(hole) >= 4 &&
+    absHours() - (hole.lastHarvest || 0) >= 24;
+}
+function soilDisc(x, z, r) {
+  var rings = [0, 0.45, 0.8, 1.0];
+  var segs = 18;
+  var pos = [], idx = [];
+  rings.forEach(function (rf, ri2) {
+    for (var i = 0; i < segs; i++) {
+      var a = (i / segs) * Math.PI * 2;
+      var px = x + Math.cos(a) * r * rf;
+      var pz = z + Math.sin(a) * r * rf;
+      var dip = rf < 0.5 ? -0.16 * (1 - rf * 2) : 0.02;
+      pos.push(px, groundH(px, pz) + 0.045 + dip, pz);
+      if (ri2 > 0) {
+        var a0 = (ri2 - 1) * segs + i;
+        var b0 = (ri2 - 1) * segs + (i + 1) % segs;
+        var c0 = ri2 * segs + i;
+        var d0 = ri2 * segs + (i + 1) % segs;
+        idx.push(a0, c0, b0, b0, c0, d0);
+      }
+    }
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+function makePlantedTree(hole, scale, fruit) {
+  if (!plantedLeafMat) {
+    plantedLeafMat = new THREE.MeshStandardMaterial({ map: treeTex.leaf, color: 0xd6ecba, roughness: 0.95 });
+    plantedBarkMat = new THREE.MeshStandardMaterial({ map: treeTex.bark, color: 0xb08a64, roughness: 1 });
+  }
+  var g = new THREE.Group();
+  var rnd = mulberry(9000 + hole.seed * 131);
+  var trunk = new THREE.Mesh(treeGeo.trunk, plantedBarkMat);
+  trunk.scale.set(1.2, 2.6, 1.2);
+  trunk.castShadow = true;
+  g.add(trunk);
+  var blobs = [];
+  var mainRad = 1.95;
+  blobs.push({ x: 0.16, y: 3.55, z: 0, rad: mainRad });
+  for (var i = 0; i < 4; i++) {
+    var a = rnd() * Math.PI * 2;
+    var bx = Math.cos(a) * 1.35, bz = Math.sin(a) * 1.35;
+    var by = 3.1 + rnd() * 0.8;
+    blobs.push({ x: bx, y: by, z: bz, rad: 1.15 + rnd() * 0.4 });
+    var branch = new THREE.Mesh(treeGeo.branch, plantedBarkMat);
+    var from = new THREE.Vector3(0.05, 1.9, 0);
+    var dir = new THREE.Vector3(bx - from.x, by - 0.3 - from.y, bz - from.z);
+    branch.position.copy(from);
+    branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    branch.scale.set(1.25, dir.length() * 1.15, 1.25);
+    branch.castShadow = true;
+    g.add(branch);
+  }
+  blobs.forEach(function (b) {
+    var blob = new THREE.Mesh(treeGeo.canopy, plantedLeafMat);
+    blob.position.set(b.x, b.y, b.z);
+    blob.scale.set(b.rad, b.rad * 0.74, b.rad);
+    blob.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6);
+    blob.castShadow = true;
+    g.add(blob);
+  });
+  if (fruit) {
+    var appleM = new THREE.MeshStandardMaterial({ color: 0xd92323, roughness: 0.35 });
+    for (var k = 0; k < 16; k++) {
+      var bb = blobs[Math.floor(rnd() * blobs.length)];
+      var aa = rnd() * Math.PI * 2;
+      var e = -0.8 + rnd() * 1.1;
+      var ce = Math.sqrt(Math.max(0, 1 - e * e));
+      var apple = new THREE.Mesh(treeGeo.apple, appleM);
+      apple.position.set(
+        bb.x + Math.cos(aa) * ce * bb.rad * 0.98,
+        bb.y + e * bb.rad * 0.72 - 0.12,
+        bb.z + Math.sin(aa) * ce * bb.rad * 0.98);
+      apple.scale.setScalar(1.05);
+      apple.castShadow = true;
+      g.add(apple);
+    }
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
+function refreshHoleVisual(hole) {
+  var age = holeAgeDays(hole);
+  var stage, scale = 0, fruit = false;
+  if (hole.plantedAt == null) stage = "hole";
+  else if (age < 0.4) stage = "sprout";
+  else {
+    stage = "tree";
+    var g = clamp(age / 4, 0, 1);
+    scale = 0.15 + 0.85 * Math.pow(g, 1.3);
+    fruit = holeFruitReady(hole);
+  }
+  var key = stage + "|" + Math.round(scale * 12) + "|" + (fruit ? 1 : 0);
+  if (hole.visualKey === key) return;
+  hole.visualKey = key;
+  hole.stage = stage;
+  hole.scale = scale;
+  if (hole.stageGroup) {
+    hole.group.remove(hole.stageGroup);
+    hole.stageGroup = null;
+  }
+  if (stage === "sprout") {
+    var sg = new THREE.Group();
+    var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 7),
+      mat(0x4da653, 0.9));
+    stem.position.y = 0.21;
+    sg.add(stem);
+    [-1, 1].forEach(function (side) {
+      var leaf = new THREE.Mesh(new THREE.SphereGeometry(0.14, 9, 7), mat(0x5dbb63, 0.9));
+      leaf.scale.set(1.25, 0.32, 0.62);
+      leaf.position.set(side * 0.13, 0.44, 0);
+      leaf.rotation.z = side * -0.45;
+      leaf.castShadow = true;
+      sg.add(leaf);
+    });
+    hole.stageGroup = sg;
+    hole.group.add(sg);
+  } else if (stage === "tree") {
+    hole.stageGroup = makePlantedTree(hole, scale * config.treeScale, fruit);
+    hole.group.add(hole.stageGroup);
+    if (scale > 0.4 && !hole.collider) {
+      hole.collider = addCollider(hole.x, hole.z, 0.55 * config.treeScale, true);
+    }
+  }
+}
+function buildHole(x, z, plantedAt, lastHarvest) {
+  var hole = {
+    x: x, z: z,
+    plantedAt: plantedAt == null ? null : plantedAt,
+    lastHarvest: lastHarvest || 0,
+    seed: holes.length + 1,
+    group: new THREE.Group(),
+    stageGroup: null, visualKey: "", stage: "hole", scale: 0, collider: null
+  };
+  var disc = new THREE.Mesh(soilDisc(x, z, 0.95),
+    new THREE.MeshStandardMaterial({ color: 0x4a3520, roughness: 1 }));
+  disc.receiveShadow = true;
+  hole.group.add(disc);
+  var mound = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.20, 8, 20),
+    new THREE.MeshStandardMaterial({ color: 0x5d4226, roughness: 1, flatShading: true }));
+  mound.rotation.x = Math.PI / 2;
+  mound.scale.set(1, 1, 0.55);
+  mound.position.set(x, groundH(x, z) + 0.05, z);
+  mound.castShadow = true;
+  hole.group.add(mound);
+  for (var i = 0; i < 6; i++) {
+    var a = rng() * Math.PI * 2;
+    var cx3 = x + Math.cos(a) * (1.05 + rng() * 0.4);
+    var cz3 = z + Math.sin(a) * (1.05 + rng() * 0.4);
+    var clump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + rng() * 0.09, 0),
+      mat(0x5d4226, 1, true));
+    clump.position.set(cx3, groundH(cx3, cz3) + 0.06, cz3);
+    clump.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+    hole.group.add(clump);
+  }
+  scene.add(hole.group);
+  holes.push(hole);
+  refreshHoleVisual(hole);
+  return hole;
+}
+function updatePlanted() {
+  holes.forEach(refreshHoleVisual);
+}
+function digSpot() {
+  return {
+    x: S.px + Math.sin(S.face) * 2.3,
+    z: S.pz + Math.cos(S.face) * 2.3
+  };
+}
+function digValid(spot) {
+  if (S.swimming) return false;
+  if (coastDist(spot.x, spot.z) > 0.99) return false;
+  var h = groundH(spot.x, spot.z);
+  if (h < waterLevelAt(spot.x, spot.z) + 0.5) return false;
+  if (groundSlope(spot.x, spot.z) > 0.65) return false;
+  var ri = riverInfo(spot.x, spot.z);
+  if (ri && !ri.dry && ri.dist < 9) return false;
+  if (inLake(spot.x, spot.z)) return false;
+  var i;
+  for (i = 0; i < huts.length; i++) {
+    if (hutInside(huts[i], spot.x, spot.z, 1.2)) return false;
+  }
+  for (i = 0; i < holes.length; i++) {
+    if (Math.hypot(spot.x - holes[i].x, spot.z - holes[i].z) < 2.4) return false;
+  }
+  for (i = 0; i < campfires.length; i++) {
+    if (Math.hypot(spot.x - campfires[i].x, spot.z - campfires[i].z) < 2.4) return false;
+  }
+  for (i = 0; i < beds.length; i++) {
+    if (Math.hypot(spot.x - beds[i].x, spot.z - beds[i].z) < 2.4) return false;
+  }
+  for (i = 0; i < mats.length; i++) {
+    if (Math.hypot(spot.x - mats[i].x, spot.z - mats[i].z) < 2.2) return false;
+  }
+  for (i = 0; i < wells.length; i++) {
+    if (Math.hypot(spot.x - wells[i].x, spot.z - wells[i].z) < 2.6) return false;
+  }
+  if (forestStreamer.hasTreeWithin(spot.x, spot.z, 2.2)) return false;
+  var cell = treeGrid[Math.floor(spot.x / 40) + "," + Math.floor(spot.z / 40)];
+  if (cell) {
+    for (i = 0; i < cell.length; i++) {
+      if (!cell[i].felled &&
+          Math.hypot(spot.x - cell[i].x, spot.z - cell[i].z) < 1.8 + cell[i].s * 0.4) return false;
+    }
+  }
+  return true;
+}
+function digHole() {
+  var spot = digSpot();
+  if (S.stamina < 5) {
+    toast("Du bist erschöpft. Ruhe dich aus oder lege dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  S.stamina = clamp(S.stamina - 3, 0, 100);
+  startToolSwing();
+  if (!digValid(spot)) {
+    toast("Hier kannst du nicht graben — suche dir ebene, trockene Erde.");
+    sfx.denied();
+    return;
+  }
+  sfx.dig();
+  chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
+  buildHole(spot.x, spot.z, null, 0);
+  toast(S.inv.apple > 0
+    ? "Loch gegraben! Lege jetzt einen Apfel hinein (Taste E)."
+    : "Loch gegraben! Jetzt brauchst du einen Apfel zum Pflanzen.");
+  saveGame("action");
+}
+function plantApple(hole) {
+  if (S.inv.apple <= 0) {
+    toast("Du hast keinen Apfel zum Pflanzen. Pflücke einen von einem Apfelbaum.");
+    sfx.denied();
+    return;
+  }
+  S.inv.apple--;
+  hole.plantedAt = absHours();
+  hole.lastHarvest = 0;
+  hole.visualKey = "";
+  refreshHoleVisual(hole);
+  sfx.plant();
+  chipBurst(hole.x, groundH(hole.x, hole.z) + 0.4, hole.z, 0x5dbb63, 12, 1.8, 1.8);
+  toast("Apfel gepflanzt! In 2 Tagen wächst ein kleiner Baum, nach 4 Tagen trägt er Äpfel.");
+  refreshHUD();
+  saveGame("action");
+}
+function harvestHole(hole) {
+  hole.lastHarvest = absHours();
+  hole.visualKey = "";
+  refreshHoleVisual(hole);
+  S.inv.apple += 3;
+  S.totals.food += 3;
+  sfx.pickup();
+  bumpChip("apple");
+  toast("+3 Äpfel von deinem eigenen Baum! Morgen trägt er wieder.");
+  refreshHUD();
+  saveGame("action");
+}
+
+/* ================= Sleeping ================= */
+function nearestSleepSpot() {
+  var i, d;
+  for (i = 0; i < mats.length; i++) {
+    d = Math.hypot(mats[i].x - S.px, mats[i].z - S.pz);
+    if (d < 2.9) return { kind: "mat", label: "auf der Matte", x: mats[i].x, z: mats[i].z, ref: mats[i] };
+  }
+  for (i = 0; i < beds.length; i++) {
+    d = Math.hypot(beds[i].x - S.px, beds[i].z - S.pz);
+    if (d < 3.4) return { kind: "bed", label: "im Bett", x: beds[i].x, z: beds[i].z, ref: beds[i] };
+  }
+  for (i = 0; i < huts.length; i++) {
+    var h = huts[i];
+    if (hutInside(h, S.px, S.pz, 0.6) ||
+        Math.hypot(h.x - S.px, h.z - S.pz) < Math.max(h.w, h.d) * 0.72) {
+      return {
+        kind: h.kind,
+        label: h.kind === "house" ? "im Haus" : "in der Hütte",
+        x: h.x, z: h.z, ref: h
+      };
+    }
+  }
+  return null;
+}
+function sleepAt(spot) {
+  if (!spot) return;
+  if (!isNight()) {
+    toast("Es ist noch hell — schlafen geht erst in der Nacht.");
+    return;
+  }
+  S.sleeping = true;
+  $("fade").classList.add("on");
+  setTimeout(function () {
+    S.day++;
+    S.hour = 6.8;
+    var hungerCost = spot.kind === "mat" ? 12 : 15;
+    var healthGain = spot.kind === "mat" ? 14
+      : spot.kind === "bed" ? 32
+      : spot.kind === "house" ? 30 : 22;
+    S.hunger = clamp(S.hunger - hungerCost, 4, 100);
+    S.thirst = clamp(S.thirst - 16, 4, 100);
+    S.stamina = 100;
+    S.lying = false; S.lyingOn = null;
+    S.health = clamp(S.health + healthGain, 0, 100);
+    S.wasNight = false;
+    $("fade").classList.remove("on");
+    S.sleeping = false;
+    updatePlanted();
+    regrowCheck();
+    refreshHUD();
+    if (campfires.length && huts.length && !S.announced.won) {
+      S.announced.won = true;
+      saveGame("action");
+      winGame();
+    } else {
+      toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
+      saveGame("action");
+    }
+  }, 1400);
+}
+
+function interact() {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.lying) { standUp(); return; }
+  var act = S.nearAction;
+  if (!act) {
+    if (S.tools.equipped === "shovel" && S.tools.shovel) digHole();
+    return;
+  }
+  if (act.kind === "sleep") sleepAt(act.spot);
+  else if (act.kind === "collect") collect(act.node);
+  else if (act.kind === "chop") chopTree(act.tree);
+  else if (act.kind === "plant") plantApple(act.hole);
+  else if (act.kind === "harvest") harvestHole(act.hole);
+  else if (act.kind === "dig") digHole();
+  else if (act.kind === "drink") drinkDirect(act.src);
+  else if (act.kind === "fill") fillVessel();
+  else if (act.kind === "stand") standUp();
+  else if (act.kind === "equipAxe") equipTool("axe", true);
+  else if (act.kind === "craftAxe") { toggleBuild(true); }
+  else if (act.kind === "info") toast(act.info);
+}
+
+function endStatsHtml() {
+  var mins = Math.floor(S.playTime / 60), secs = Math.floor(S.playTime % 60);
+  return "<div><b>" + S.day + "</b><span>Tag</span></div>" +
+    "<div><b>" + (S.totals.food + S.totals.wood + S.totals.stone) + "</b><span>Gesammelt</span></div>" +
+    "<div><b>" + S.totals.eaten + "</b><span>Gegessen</span></div>" +
+    "<div><b>" + foundLandmarks() + "/" + LANDMARKS.length + "</b><span>Landmarken</span></div>" +
+    "<div><b>" + mins + ":" + (secs < 10 ? "0" : "") + secs + "</b><span>Spielzeit</span></div>";
+}
+function winGame() {
+  if (S.mode !== "playing") return;
+  S.mode = "win";
+  document.body.classList.add("menuOpen");
+  toggleBuild(false);
+  $("endKicker").textContent = "Erste Nacht überlebt";
+  $("endTitle").innerHTML = "Du hast es <span class=\"accent\">geschafft!</span>";
+  $("endStory").textContent = "Feuer, ein Dach über dem Kopf, voller Bauch — und die Insel ist so groß, dass du noch lange nicht alles gesehen hast. Du bist kein Schiffbrüchiger mehr, du bist Inselbewohner. Vielleicht kommt irgendwann ein Schiff. Vielleicht bleibst du auch einfach.";
+  $("endStats").innerHTML = endStatsHtml();
+  $("btnContinue").hidden = false;
+  $("endOverlay").classList.add("open");
+  sfx.fanfare();
+}
+function loseGame(reason) {
+  if (S.mode !== "playing") return;
+  S.mode = "over";
+  /* No restart from zero: wake at the nearest hut or starting beach; items and buildings remain. */
+  var wake = { x: SPAWN.x, z: SPAWN.z }, wakeName = "am Startstrand";
+  var bestD = Infinity;
+  huts.forEach(function (h) {
+    var d = Math.hypot(h.x - S.px, h.z - S.pz);
+    if (d < bestD) {
+      bestD = d; wake = h;
+      wakeName = h.kind === "house" ? "in deinem Haus" : "bei deiner Hütte";
+    }
+  });
+  beds.forEach(function (b) {
+    var d = Math.hypot(b.x - S.px, b.z - S.pz);
+    if (d < bestD) { bestD = d; wake = b; wakeName = "bei deinem Bett"; }
+  });
+  mats.forEach(function (m) {
+    var d = Math.hypot(m.x - S.px, m.z - S.pz);
+    if (d < bestD) { bestD = d; wake = m; wakeName = "bei deiner Matte"; }
+  });
+  S.px = wake.x; S.pz = wake.z;
+  S.py = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, 0));
+  S.vy = 0; S.grounded = true;
+  S.health = 60;
+  S.hunger = Math.max(S.hunger, 45);
+  S.thirst = Math.max(S.thirst, 45);
+  S.stamina = Math.max(S.stamina, 70);
+  S.lying = false; S.lyingOn = null;
+  if (isNight()) { S.hour = 7.0; S.day++; S.wasNight = false; }
+  saveGame("action");
+  document.body.classList.add("menuOpen");
+  toggleBuild(false);
+  $("endKicker").textContent = "Vorbei";
+  $("endTitle").innerHTML = "Das war es <span class=\"accent\">leider</span>";
+  $("endStory").textContent = reason +
+    " Keine Sorge: Du wachst " + wakeName + " wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.";
+  $("endStats").innerHTML = endStatsHtml();
+  $("btnContinue").hidden = false;
+  $("endOverlay").classList.add("open");
+  tone(320, 0.7, "triangle", 140, 0.25);
+}
+
+function resetGame() {
+  campfires.forEach(function (f) { scene.remove(f.group); });
+  huts.forEach(function (h) { scene.remove(h.group); });
+  mats.forEach(function (m) { scene.remove(m.group); });
+  beds.forEach(function (b) { scene.remove(b.group); });
+  holes.forEach(function (h) { scene.remove(h.group); });
+  wells.forEach(function (w) { scene.remove(w.group); });
+  fallingTrees.forEach(function (f) { scene.remove(f.group); });
+  stumps.forEach(function (st) { scene.remove(st.group); });
+  campfires = []; huts = []; mats = []; beds = []; holes = []; wells = [];
+  fallingTrees = []; stumps = [];
+  treeRegistry.forEach(function (tree) {
+    if (tree.felled) {
+      tree.felled = false;
+      tree.hp = tree.maxHp;
+      setTreeVisible(tree, true);
+    }
+  });
+  collisionGrid.retainWorldColliders();
+  colliders = collisionGrid.colliders;
+  colliderGrid = collisionGrid.grid;
+  forestStreamer.reset();
+  LANDMARKS.forEach(function (lm) { lm.found = false; });
+  nodes.forEach(function (n) {
+    n.available = true; n.timer = 0; n.pop = 0;
+    setNodeScale(n, 1, false);
+  });
+  var mode = S.mode;
+  S = freshState();
+  refreshDomainServices();
+  refreshToolBelt();
+  refreshToolVisibility();
+  S.mode = mode === "menu" ? "menu" : "playing";
+  toggleBuild(false);
+  toggleMap(false);
+  document.body.classList.remove("menuOpen");
+  $("endOverlay").classList.remove("open");
+  $("coldVin").style.opacity = 0;
+  $("warn").classList.remove("show");
+  forestStreamer.update(S.px, S.pz, true);
+  updateChunkVisibility(S.px, S.pz);
+  refreshLocalGround(S.px, S.pz);
+  refreshHUD();
+}
+
+/* ================= Island size selection =================
+   The size is chosen before world generation. Continuing a save always
+   rebuilds its stored size; choosing another size applies to a new game
+   (start menu) or a restart and reloads the page with ?insel=<size>. */
+function selectedIslandSize() {
+  var select = $("islandSizeSelect");
+  return IA.GameConfig.normalizeIslandSize(select ? select.value : config.islandSize);
+}
+function islandSizeNote(sizeId) {
+  var preset = IA.GameConfig.PRESETS[sizeId];
+  var minutes = Math.round(new IA.GameConfig(sizeId).crossingSeconds / 60);
+  var note = preset.label + ": etwa " + minutes +
+    " Minuten von Küste zu Küste.";
+  if (existingSave) {
+    note += " Dein Spielstand bleibt auf der Inselgröße " +
+      IA.GameConfig.PRESETS[config.islandSize].label +
+      "; eine andere Größe gilt erst beim Neu starten.";
+  }
+  return note;
+}
+function syncIslandSizeUI() {
+  var menuSelect = $("islandSizeSelect");
+  var restartSelect = $("restartIslandSizeSelect");
+  if (menuSelect) menuSelect.value = config.islandSize;
+  if (restartSelect) restartSelect.value = config.islandSize;
+  var note = $("islandSizeNote");
+  if (note) note.textContent = islandSizeNote(config.islandSize);
+}
+function navigateToIslandSize(sizeId) {
+  window.location.search = "?insel=" + encodeURIComponent(sizeId);
+}
+
+function startGame() {
+  initAudio();
+  if (S.mode === "menu" && !existingSave &&
+      selectedIslandSize() !== config.islandSize) {
+    navigateToIslandSize(selectedIslandSize());
+    return;
+  }
+  if (S.mode === "menu") {
+    S.mode = "playing";
+    document.body.classList.remove("menuOpen");
+    $("menuOverlay").classList.remove("open");
+    toast(saveLoaded
+      ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
+      : "Sammle die Kokosnuss vor dir. Mit der Axt (Taste 1) fällst du Bäume, mit M siehst du die Inselkarte.");
+    saveGame("action");
+    if (saveLoaded) flashSaveNote("✓ Spielstand geladen");
+  }
+  refreshHUD();
+}
+
+/* ================= Autosave =================
+   The save game lives in the browser's localStorage under the key
+   "insel-adventure-save-v1" (see SaveGameRepository). It stores position,
+   view direction, vitals, inventory, tools, day/time, island size,
+   buildings, holes, felled trees, depleted nodes and landmarks. */
+var saveLoaded = false;
+var saveNoteAt = 0;
+function r1(v) { return Math.round(v * 10) / 10; }
+function r2(v) { return Math.round(v * 100) / 100; }
+function r3(v) { return Math.round(v * 1000) / 1000; }
+function flashSaveNote(text) {
+  var el = $("saveNote");
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(flashSaveNote._t);
+  flashSaveNote._t = setTimeout(function () { el.classList.remove("show"); }, 1800);
+}
+function saveGame(reason) {
+  if (!S || S.mode === "menu") return false;
+  var depleted = [];
+  for (var i = 0; i < nodes.length; i++) {
+    if (!nodes[i].available) depleted.push([i, Math.ceil(nodes[i].timer)]);
+  }
+  var data = {
+    v: saveRepository.version,
+    savedAt: Date.now(),
+    islandSize: config.islandSize,
+    px: r2(S.px), pz: r2(S.pz),
+    face: r3(S.face), yaw: r3(S.yaw), pitch: r3(S.pitch),
+    health: r1(S.health), hunger: r1(S.hunger),
+    thirst: r1(S.thirst), stamina: r1(S.stamina),
+    vessel: { owned: !!S.vessel.owned, water: S.vessel.water },
+    hour: r3(S.hour), day: S.day, playTime: Math.round(S.playTime),
+    cam: r1(camDist),
+    inv: { coconut: S.inv.coconut, apple: S.inv.apple, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone },
+    totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten },
+    announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
+    tools: {
+      axe: !!S.tools.axe, shovel: !!S.tools.shovel,
+      hammer: !!S.tools.hammer, equipped: S.tools.equipped
+    },
+    fires: campfires.map(function (f) { return [r1(f.x), r1(f.z)]; }),
+    huts: huts.map(function (h) { return [r1(h.x), r1(h.z), r3(h.rot), h.kind]; }),
+    mats: mats.map(function (m) { return [r1(m.x), r1(m.z), r3(m.rot)]; }),
+    beds: beds.map(function (b) { return [r1(b.x), r1(b.z), r3(b.rot)]; }),
+    wells: wells.map(function (w) { return [r1(w.x), r1(w.z), r3(w.rot)]; }),
+    holes: holes.map(function (h) {
+      return [r1(h.x), r1(h.z),
+        h.plantedAt == null ? null : r1(h.plantedAt), r1(h.lastHarvest || 0)];
+    }),
+    felled: treeRegistry.filter(function (t) { return t.felled; })
+      .map(function (t) { return [t.id, r1(t.felledAt)]; }),
+    forestFelled: forestStreamer.serializeFelled(),
+    landmarks: LANDMARKS.map(function (lm) { return lm.found ? 1 : 0; }),
+    nodes: depleted
+  };
+  if (!saveRepository.save(data)) return false;
+  existingSave = data;
+  var now = Date.now();
+  if (reason === "action" || now - saveNoteAt > 30000) {
+    saveNoteAt = now;
+    flashSaveNote("✓ Gespeichert");
+  }
+  return true;
+}
+function clearSave() {
+  saveRepository.clear();
+  existingSave = null;
+  saveLoaded = false;
+}
+function saveNum(v, fallback, min, max) {
+  v = Number(v);
+  return isFinite(v) ? clamp(v, min, max) : fallback;
+}
+function applySave(d) {
+  var safe = terrain.findSafePosition(d.px, d.pz);
+  S.px = safe.x; S.pz = safe.z;
+  S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
+  S.face = saveNum(d.face, Math.PI, -20, 20);
+  S.yaw = saveNum(d.yaw, 0, -20, 20);
+  S.pitch = saveNum(d.pitch, 0.34, -0.08, 1.15);
+  S.health = saveNum(d.health, 100, 5, 100);
+  S.hunger = saveNum(d.hunger, 85, 0, 100);
+  S.thirst = saveNum(d.thirst, 85, 0, 100);
+  S.stamina = saveNum(d.stamina, 100, 0, 100);
+  S.lying = false; S.lyingOn = null;
+  if (d.vessel && typeof d.vessel === "object") {
+    S.vessel.owned = !!d.vessel.owned;
+    S.vessel.water = S.vessel.owned
+      ? Math.floor(saveNum(d.vessel.water, 0, 0, 3)) : 0;
+  }
+  S.hour = saveNum(d.hour, 7.5, 0, 23.999);
+  S.day = Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999)));
+  S.playTime = saveNum(d.playTime, 0, 0, 1e7);
+  camDist = saveNum(d.cam, 11.5, 6, 20);
+  if (d.inv) {
+    ["coconut", "apple", "berry", "wood", "stone"].forEach(function (k) {
+      S.inv[k] = Math.max(0, Math.floor(saveNum(d.inv[k], 0, 0, 99999)));
+    });
+  }
+  if (d.totals) {
+    ["food", "wood", "stone", "eaten"].forEach(function (k) {
+      S.totals[k] = Math.max(0, Math.floor(saveNum(d.totals[k], 0, 0, 999999)));
+    });
+  }
+  if (d.announced) {
+    S.announced.food = !!d.announced.food;
+    S.announced.dusk = !!d.announced.dusk;
+    S.announced.won = !!d.announced.won;
+  }
+  S.wasNight = isNight();
+  if (d.tools && typeof d.tools === "object") {
+    S.tools.axe = !!d.tools.axe;
+    S.tools.shovel = !!d.tools.shovel;
+    S.tools.hammer = !!d.tools.hammer;
+    S.tools.equipped = d.tools.equipped;
+  }
+  // Migration: players without tools start with the axe.
+  if (!S.tools.axe && !S.tools.shovel && !S.tools.hammer) S.tools.axe = true;
+  if (!S.tools[S.tools.equipped]) {
+    S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
+  }
+  refreshDomainServices();
+  refreshToolBelt();
+  refreshToolVisibility();
+  function restore(list, radius, build) {
+    if (!Array.isArray(list)) return;
+    list.slice(0, 200).forEach(function (item) {
+      if (!Array.isArray(item) || !isFinite(item[0]) || !isFinite(item[1])) return;
+      forestStreamer.addExclusion(item[0], item[1], radius);
+      build(item);
+    });
+  }
+  restore(d.fires, 3.2, function (f) { buildCampfire(f[0], f[1]); });
+  restore(d.huts, 8.6, function (h) {
+    buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
+  });
+  restore(d.mats, 3.0, function (m) { buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20)); });
+  restore(d.beds, 3.6, function (b) { buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20)); });
+  restore(d.wells, 3.8, function (w) { buildWell(w[0], w[1], saveNum(w[2], 0, -20, 20)); });
+  if (Array.isArray(d.holes)) {
+    d.holes.slice(0, 400).forEach(function (h) {
+      if (Array.isArray(h) && isFinite(h[0]) && isFinite(h[1])) {
+        buildHole(h[0], h[1],
+          h[2] == null ? null : saveNum(h[2], absHours(), 0, 1e7),
+          saveNum(h[3], 0, 0, 1e7));
+      }
+    });
+  }
+  if (d.v >= 3 && Array.isArray(d.felled)) {
+    d.felled.slice(0, 4000).forEach(function (f) {
+      if (!Array.isArray(f)) return;
+      var tree = treeRegistry[f[0]];
+      if (!tree || tree.felled) return;
+      tree.felled = true;
+      tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
+      tree.hp = 0;
+      setTreeVisible(tree, false);
+      makeStump(tree);
+      nodes.forEach(function (n) {
+        if (n.tree === tree) { n.available = false; n.timer = 72 * 50; n.pop = 0; }
+      });
+    });
+  }
+  if (d.v >= 3) forestStreamer.restoreFelled(d.forestFelled);
+  updatePlanted();
+  regrowCheck();
+  S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
+  if (Array.isArray(d.landmarks)) {
+    LANDMARKS.forEach(function (lm, i) { lm.found = !!d.landmarks[i]; });
+  }
+  if (d.v >= 3 && Array.isArray(d.nodes)) {
+    d.nodes.forEach(function (nd) {
+      if (!Array.isArray(nd)) return;
+      var n = nodes[nd[0]];
+      if (!n) return;
+      n.available = false; n.pop = 0;
+      n.timer = saveNum(nd[1], ITEMS[n.type].respawn, 1, 3600);
+      setNodeScale(n, 0.0001, n.type === "berry" || n.type === "apple");
+    });
+  }
+  forestStreamer.update(S.px, S.pz, true);
+  updateChunkVisibility(S.px, S.pz);
+  refreshLocalGround(S.px, S.pz);
+}
+function refreshSaveMenu(d) {
+  var row = $("saveRow");
+  var btn = $("btnResetSave");
+  btn.textContent = "Neu anfangen";
+  btn.classList.remove("confirm");
+  syncIslandSizeUI();
+  if (!d) {
+    row.hidden = true;
+    $("btnStart").textContent = "Los geht's!";
+    return;
+  }
+  row.hidden = false;
+  $("btnStart").textContent = "Weiter spielen";
+  var whenTxt = "";
+  if (d.savedAt) {
+    var when = new Date(d.savedAt);
+    if (isFinite(when.getTime())) {
+      whenTxt = " · gespeichert am " + when.toLocaleDateString("de-AT") + " um " +
+        when.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
+    }
+  }
+  $("saveInfo").textContent =
+    "Spielstand: Tag " + Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999))) +
+    " · Inselgröße " + IA.GameConfig.PRESETS[config.islandSize].label + whenTxt;
+}
+function initSave() {
+  var d = existingSave;
+  if (d) {
+    try {
+      applySave(d);
+      saveLoaded = true;
+    } catch (e) {
+      saveLoaded = false;
+      d = null;
+    }
+  }
+  syncIslandSizeUI();
+  refreshSaveMenu(saveLoaded ? d : null);
+}
+
+/* ================= Restart =================
+   The restart button sits at the top right. It always asks for
+   confirmation first; cancelling leaves the running game untouched. */
+var restartDialogOpen = false;
+function openRestartDialog() {
+  var restartSelect = $("restartIslandSizeSelect");
+  if (restartSelect) restartSelect.value = selectedIslandSize();
+  restartDialogOpen = true;
+  $("restartOverlay").classList.add("open");
+  $("btnRestartCancel").focus();
+}
+function closeRestartDialog() {
+  restartDialogOpen = false;
+  $("restartOverlay").classList.remove("open");
+}
+function confirmRestart() {
+  var restartSelect = $("restartIslandSizeSelect");
+  var sizeId = IA.GameConfig.normalizeIslandSize(
+    restartSelect ? restartSelect.value : config.islandSize);
+  closeRestartDialog();
+  clearSave();
+  if (sizeId !== config.islandSize) {
+    navigateToIslandSize(sizeId);
+    return;
+  }
+  resetGame();
+  S.mode = "playing";
+  document.body.classList.remove("menuOpen");
+  $("menuOverlay").classList.remove("open");
+  $("endOverlay").classList.remove("open");
+  refreshSaveMenu(null);
+  saveGame("action");
+  toast("Neuer Versuch. Die Kokosnuss wartet schon — und deine Axt ist am Gürtel.");
+  flashSaveNote("Spielstand gelöscht");
+}
+$("btnRestart").addEventListener("click", function () { initAudio(); openRestartDialog(); });
+$("btnRestartCancel").addEventListener("click", closeRestartDialog);
+$("btnRestartConfirm").addEventListener("click", confirmRestart);
+$("restartOverlay").addEventListener("click", function (e) {
+  if (e.target === $("restartOverlay")) closeRestartDialog();
+});
+$("btnResetSave").addEventListener("click", openRestartDialog);
+$("islandSizeSelect").addEventListener("change", function () {
+  var sizeId = selectedIslandSize();
+  $("restartIslandSizeSelect").value = sizeId;
+  $("islandSizeNote").textContent = islandSizeNote(sizeId);
+});
+$("restartIslandSizeSelect").addEventListener("change", function () {
+  $("islandSizeSelect").value = this.value;
+  $("islandSizeNote").textContent = islandSizeNote(this.value);
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "hidden") saveGame();
+});
+window.addEventListener("pagehide", function () { saveGame(); });
+window.addEventListener("beforeunload", function () { saveGame(); });
+
+/* ================= Input ================= */
+var keys = {};
+window.addEventListener("keydown", function (e) {
+  if (restartDialogOpen) {
+    if (e.code === "Escape") closeRestartDialog();
+    return;
+  }
+  var tag = e.target && e.target.tagName;
+  if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (S.mode === "menu" && (e.code === "Enter" || e.code === "Space")) { startGame(); return; }
+  if (S.mode !== "playing") return;
+  if (e.code === "KeyE") interact();
+  else if (e.code === "KeyF") eat();
+  else if (e.code === "KeyR") vesselAction();
+  else if (e.code === "KeyX") toggleLie();
+  else if (e.code === "KeyB") toggleBuild();
+  else if (e.code === "KeyM") toggleMap();
+  else if (S.buildOpen && /^Digit[1-6]$/.test(e.code)) {
+    tryBuild(BUILD_ORDER[Number(e.code.slice(5)) - 1]);
+  }
+  else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") {
+    var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
+    if (S.tools[toolType]) equipTool(toolType, true);
+    else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
+      costText(TOOLS[toolType].cost) + ").");
+  }
+  else if (e.code === "KeyQ") {
+    var owned = TOOL_ORDER.filter(function (t) { return S.tools[t]; });
+    if (owned.length > 1) {
+      var next = owned[(owned.indexOf(S.tools.equipped) + 1) % owned.length];
+      equipTool(next, true);
+    }
+  }
+  else if (e.code === "Space") jump();
+  else if (e.code === "Escape") { toggleBuild(false); toggleMap(false); }
+});
+window.addEventListener("keyup", function (e) { keys[e.code] = false; });
+
+function jump() {
+  if (S.lying) { standUp(); return; }
+  if (S.mode !== "playing" || S.sleeping || !S.grounded || S.swimming) return;
+  S.vy = 6.4; S.grounded = false;
+  S.hunger = clamp(S.hunger - 0.25, 0, 100);
+  sfx.jump();
+}
+
+/* Look around by dragging. */
+var lookPointer = null, lookLast = { x: 0, y: 0 };
+var cvs = renderer.domElement;
+cvs.addEventListener("pointerdown", function (e) {
+  if (S.mode !== "playing") return;
+  lookPointer = e.pointerId;
+  lookLast = { x: e.clientX, y: e.clientY };
+  cvs.setPointerCapture(e.pointerId);
+});
+cvs.addEventListener("pointermove", function (e) {
+  if (e.pointerId !== lookPointer || S.mode !== "playing") return;
+  var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
+  lookLast = { x: e.clientX, y: e.clientY };
+  S.yaw -= dx * 0.0052;
+  S.pitch = clamp(S.pitch + dy * 0.0042, -0.08, 1.15);
+});
+function endLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
+cvs.addEventListener("pointerup", endLook);
+cvs.addEventListener("pointercancel", endLook);
+cvs.addEventListener("wheel", function (e) {
+  camDist = clamp(camDist + Math.sign(e.deltaY) * 1.4, 6, 20);
+}, { passive: true });
+document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+/* Joystick. */
+var joyVec = { x: 0, y: 0 }, joyPointer = null;
+var joyEl = $("joy"), knobEl = $("joyKnob");
+function joyUpdate(e) {
+  var r = joyEl.getBoundingClientRect();
+  var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  var dx = e.clientX - cx, dy = e.clientY - cy;
+  var max = r.width / 2 - 8;
+  var len = Math.hypot(dx, dy);
+  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+  knobEl.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
+  joyVec.x = dx / max; joyVec.y = dy / max;
+}
+joyEl.addEventListener("pointerdown", function (e) {
+  joyPointer = e.pointerId;
+  joyEl.setPointerCapture(e.pointerId);
+  joyUpdate(e);
+  e.preventDefault();
+});
+joyEl.addEventListener("pointermove", function (e) { if (e.pointerId === joyPointer) joyUpdate(e); });
+function joyEnd(e) {
+  if (e.pointerId !== joyPointer) return;
+  joyPointer = null; joyVec.x = 0; joyVec.y = 0;
+  knobEl.style.transform = "translate(-50%,-50%)";
+}
+joyEl.addEventListener("pointerup", joyEnd);
+joyEl.addEventListener("pointercancel", joyEnd);
+
+$("btnStart").addEventListener("click", startGame);
+$("btnContinue").addEventListener("click", function () {
+  initAudio();
+  $("endOverlay").classList.remove("open");
+  document.body.classList.remove("menuOpen");
+  S.mode = "playing";
+  player.position.set(S.px, S.py, S.pz);
+  updateChunkVisibility(S.px, S.pz);
+  refreshLocalGround(S.px, S.pz);
+  refreshHUD();
+  toast("Weiter geht es auf der Insel!");
+});
+$("btnAgain").addEventListener("click", function () {
+  initAudio();
+  openRestartDialog();
+});
+$("btnAct").addEventListener("click", function () { initAudio(); interact(); });
+$("btnEat").addEventListener("click", function () { initAudio(); eat(); });
+$("btnBuild").addEventListener("click", function () { initAudio(); if (S.mode === "playing") toggleBuild(); });
+$("btnJump").addEventListener("click", function () { initAudio(); jump(); });
+$("btnLie").addEventListener("click", function () { initAudio(); toggleLie(); });
+$("btnBuildClose").addEventListener("click", function () { toggleBuild(false); });
+$("minimap").addEventListener("click", function () { toggleMap(); });
+
+window.addEventListener("resize", function () {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ================= Day / night ================= */
+var SKY_KEYS = [
+  { h: 0.0,  top: 0x0a1830, bot: 0x1c2f4a, fog: 0x16283f, sunI: 0.0,  hemiI: 0.32, sunC: 0xffd9a0 },
+  { h: 5.2,  top: 0x0e2040, bot: 0x2a3d5c, fog: 0x22344e, sunI: 0.0,  hemiI: 0.36, sunC: 0xffc490 },
+  { h: 6.6,  top: 0x5d93c8, bot: 0xf6cf9c, fog: 0xe2cdaa, sunI: 1.55, hemiI: 0.78, sunC: 0xffbe78 },
+  { h: 8.5,  top: 0x2e7fc4, bot: 0xcfeef2, fog: 0xbfe3ea, sunI: 2.5,  hemiI: 1.02, sunC: 0xfff2d8 },
+  { h: 16.5, top: 0x2f7ab8, bot: 0xc4e6ec, fog: 0xb4dbe4, sunI: 2.35, hemiI: 0.98, sunC: 0xffe9c4 },
+  { h: 18.6, top: 0x3d5a96, bot: 0xf7b06a, fog: 0xe0b490, sunI: 1.25, hemiI: 0.62, sunC: 0xffa050 },
+  { h: 19.8, top: 0x1c2c52, bot: 0x8a5a6e, fog: 0x4a4258, sunI: 0.12, hemiI: 0.42, sunC: 0xff8c50 },
+  { h: 21.0, top: 0x0a1830, bot: 0x1c2f4a, fog: 0x16283f, sunI: 0.0,  hemiI: 0.32, sunC: 0xffd9a0 },
+  { h: 24.0, top: 0x0a1830, bot: 0x1c2f4a, fog: 0x16283f, sunI: 0.0,  hemiI: 0.32, sunC: 0xffd9a0 }
+];
+var _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function skyLerpColor(a, b, t, target) { _c1.setHex(a); _c2.setHex(b); target.copy(_c1).lerp(_c2, t); }
+function updateSky() {
+  var h = S.hour, a = SKY_KEYS[0], b = SKY_KEYS[SKY_KEYS.length - 1];
+  for (var k = 0; k < SKY_KEYS.length - 1; k++) {
+    if (h >= SKY_KEYS[k].h && h <= SKY_KEYS[k + 1].h) { a = SKY_KEYS[k]; b = SKY_KEYS[k + 1]; break; }
+  }
+  var t = b.h > a.h ? (h - a.h) / (b.h - a.h) : 0;
+  skyLerpColor(a.top, b.top, t, skyUni.top.value);
+  skyLerpColor(a.bot, b.bot, t, skyUni.bottom.value);
+  skyLerpColor(a.fog, b.fog, t, scene.fog.color);
+  sun.intensity = lerp(a.sunI, b.sunI, t);
+  hemi.intensity = lerp(a.hemiI, b.hemiI, t);
+  skyLerpColor(a.sunC, b.sunC, t, sun.color);
+  hemi.color.copy(skyUni.bottom.value).lerp(_c1.setHex(0xffffff), 0.35);
+
+  /* Sun path: sunrise about 06:30 east, sunset about 19:30 west. Sky, sun and shadows move with the player. */
+  var dayT = (h - 6.5) / 13;
+  var ang = dayT * Math.PI;
+  var sx = Math.cos(ang), sy = Math.sin(ang) * 0.87, sz = 0.37;
+  var sl = Math.hypot(sx, sy, sz); sx /= sl; sy /= sl; sz /= sl;
+  sun.position.set(S.px + sx * 330, S.py + Math.max(sy, 0.04) * 330, S.pz + sz * 330);
+  sun.target.position.set(S.px, S.py, S.pz);
+  sun.target.updateMatrixWorld();
+  sky.position.copy(camera.position);
+  starPoints.position.copy(camera.position);
+  sunBall.position.set(camera.position.x + sx * 3700, camera.position.y + sy * 3700, camera.position.z + sz * 3700);
+  sunBall.visible = sy > -0.06;
+  var nightT = ((h + 24 - 19.5) % 24) / 11;
+  var mang = nightT * Math.PI;
+  var mx = Math.cos(mang), my = Math.sin(mang) * 0.85 + 0.05, mz = -0.37;
+  var ml2 = Math.hypot(mx, my, mz); mx /= ml2; my /= ml2; mz /= ml2;
+  moonBall.position.set(camera.position.x + mx * 3700, camera.position.y + my * 3700, camera.position.z + mz * 3700);
+  moonBall.visible = isNight();
+  moonLight.position.set(S.px + mx * 300, S.py + my * 300, S.pz + mz * 300);
+  moonLight.target.position.set(S.px, S.py, S.pz);
+  moonLight.target.updateMatrixWorld();
+  moonLight.intensity = isNight() ? 0.5 : 0;
+  starMat.opacity = clamp((0.5 - hemi.intensity) * 2.4, 0, 0.95);
+  waterSunDir.value.set(sx, Math.max(sy, -0.2), sz);
+  if (lighthouseBeam) {
+    lighthouseBeam.visible = isNight();
+    lighthouseBeam.rotation.y = performance.now() * 0.00035;
+    lighthouseLamp.material.color.setHex(isNight() ? 0xfff3c0 : 0xffe9a8);
+  }
+}
+
+/* ================= Update ================= */
+var camDist = 11.5;
+var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer = 8, plantedTimer = 2;
+
+/* ================= Drinking and vessel =================
+   Fresh water: river, lake and well. Seawater does not quench thirst. */
+function freshWaterNear() {
+  var i, d;
+  for (i = 0; i < wells.length; i++) {
+    d = Math.hypot(wells[i].x - S.px, wells[i].z - S.pz);
+    if (d < 3.6) return { kind: "well", label: "am Brunnen", x: wells[i].x, z: wells[i].z };
+  }
+  var gH = groundH(S.px, S.pz);
+  var wl = waterLevelAt(S.px, S.pz);
+  if (wl > 0.3 && wl - gH > 0.18) {
+    return { kind: "water", label: "im Wasser", x: S.px, z: S.pz };
+  }
+  var ri = riverInfo(S.px, S.pz);
+  if (ri && !ri.dry && ri.dist < 15 && gH < ri.bed + 2.7) {
+    return { kind: "river", label: "am Fluss", x: S.px, z: S.pz };
+  }
+  for (i = 0; i < LAKES.length; i++) {
+    var lk = LAKES[i];
+    d = Math.hypot(lk.x - S.px, lk.z - S.pz);
+    if (d < lk.r * 0.97 + 8 && gH < lk.level + 2.6) {
+      return { kind: "lake", label: "am See", x: S.px, z: S.pz };
+    }
+  }
+  return null;
+}
+function saltWaterNear() {
+  if (freshWaterNear()) return false;
+  var gH = groundH(S.px, S.pz);
+  return coastDist(S.px, S.pz) > 0.965 && gH < 1.0;
+}
+function drinkDirect(src) {
+  if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
+  S.thirst = clamp(S.thirst + 58, 0, 100);
+  S.drinkAnim = 0.95;
+  sfx.drink();
+  toast(src && src.kind === "well"
+    ? "Frisches Brunnenwasser — der Durst ist gelöscht."
+    : "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.");
+  refreshHUD();
+  saveGame("action");
+}
+function fillVessel() {
+  if (!S.vessel.owned) {
+    toast("Du hast noch kein Trinkgefäß. Bastle eines aus 1 Kokosnuss (Taste B).");
+    sfx.denied();
+    return;
+  }
+  if (S.vessel.water >= 3) { toast("Dein Trinkgefäß ist schon voll (3/3)."); return; }
+  S.vessel.water = 3;
+  S.drinkAnim = 0.7;
+  sfx.splash();
+  toast("Trinkgefäß gefüllt (3/3 Schluck). Unterwegs mit Taste R daraus trinken.");
+  refreshHUD();
+  saveGame("action");
+}
+function drinkFromVessel() {
+  if (!S.vessel.owned) {
+    toast("Du hast noch kein Trinkgefäß. Bastle eines aus 1 Kokosnuss (Taste B).");
+    sfx.denied();
+    return;
+  }
+  if (S.vessel.water <= 0) {
+    toast("Dein Trinkgefäß ist leer. Fülle es an Fluss, See oder Brunnen (Taste R).");
+    sfx.denied();
+    return;
+  }
+  if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
+  S.vessel.water--;
+  S.thirst = clamp(S.thirst + 44, 0, 100);
+  S.drinkAnim = 0.95;
+  sfx.drink();
+  toast("Ein Schluck aus dem Trinkgefäß. Noch " + S.vessel.water + "/3 übrig.");
+  refreshHUD();
+  saveGame("action");
+}
+function vesselAction() {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.lying) { standUp(); return; }
+  if (!S.vessel.owned) {
+    if (S.inv.coconut >= 1) craftVessel();
+    else {
+      toggleBuild(true);
+      toast("Für das Trinkgefäß brauchst du 1 Kokosnuss — ganz ohne Werkzeuge.");
+    }
+    return;
+  }
+  if (freshWaterNear() && S.vessel.water < 3) fillVessel();
+  else drinkFromVessel();
+}
+
+/* ================= Lying down and resting ================= */
+function toggleLie() {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.lying) { standUp(); return; }
+  if (S.swimming) { toast("Im Wasser kannst du dich nicht hinlegen."); return; }
+  var spot = nearestSleepSpot();
+  if (spot && (spot.kind === "mat" || spot.kind === "bed") && spot.ref) {
+    S.px = spot.x; S.pz = spot.z;
+    S.face = spot.ref.rot;
+    S.lyingOn = spot.kind;
+    S.lieY = groundH(spot.x, spot.z) + (spot.kind === "bed" ? 0.94 : 0.16);
+    toast(spot.kind === "bed"
+      ? "Du liegst im Bett und erholst dich schnell."
+      : "Du liegst auf der Matte und erholst dich.");
+  } else {
+    if (groundSlope(S.px, S.pz) > 0.9) {
+      toast("Hier ist es zu steil zum Hinlegen. Suche dir einen flacheren Platz.");
+      sfx.denied();
+      return;
+    }
+    S.lyingOn = spot ? spot.kind : "ground";
+    S.lieY = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, S.py)) + 0.03;
+    toast("Du legst dich hin und ruhst dich aus. Aufstehen mit Taste X.");
+  }
+  S.lying = true;
+  S.py = S.lieY;
+  S.vy = 0; S.grounded = true; S.speedNow = 0;
+  refreshHUD();
+}
+function standUp() {
+  if (!S.lying) return;
+  var on = S.lyingOn;
+  S.lying = false; S.lyingOn = null;
+  if (on === "bed" || on === "mat") {
+    /* Stand up beside the mat/bed, not inside it. */
+    var side = on === "bed" ? 1.9 : 1.5;
+    S.px += Math.cos(S.face) * side;
+    S.pz -= Math.sin(S.face) * side;
+  }
+  S.py = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, 0));
+  S.vy = 0; S.grounded = true;
+  refreshHUD();
+}
+
+function nearestInteract() {
+  S.nearNode = null; S.nearTree = null; S.nearHole = null;
+  S.nearSleep = nearestSleepSpot();
+  S.nearHut = S.nearSleep && S.nearSleep.ref ? S.nearSleep.ref : null;
+  S.nearAction = null;
+  var i, dx, dz, d;
+  var bestNode = 3.4 * 3.4;
+  for (i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    if (!n.available) continue;
+    if (n.tree && n.tree.felled) continue;
+    dx = n.x - S.px; dz = n.z - S.pz;
+    if (dx > 4 || dx < -4 || dz > 4 || dz < -4) continue;
+    d = dx * dx + dz * dz;
+    if (d < bestNode) { bestNode = d; S.nearNode = n; }
+  }
+  var bestHole = 3.1 * 3.1;
+  for (i = 0; i < holes.length; i++) {
+    dx = holes[i].x - S.px; dz = holes[i].z - S.pz;
+    d = dx * dx + dz * dz;
+    if (d < bestHole) { bestHole = d; S.nearHole = holes[i]; }
+  }
+  var cellX = Math.floor(S.px / 40), cellZ = Math.floor(S.pz / 40);
+  var bestTree = 1e9;
+  for (var gx = cellX - 1; gx <= cellX + 1; gx++) {
+    for (var gz = cellZ - 1; gz <= cellZ + 1; gz++) {
+      var cell = treeGrid[gx + "," + gz];
+      if (!cell) continue;
+      for (i = 0; i < cell.length; i++) {
+        var tree = cell[i];
+        if (tree.felled) continue;
+        dx = tree.x - S.px; dz = tree.z - S.pz;
+        d = Math.hypot(dx, dz);
+        var reach = 3.3 + (tree.collider ? tree.collider.r * 0.55 : 0);
+        if (d > reach || d >= bestTree) continue;
+        var facing = d < 0.01 ? 1 :
+          (dx * Math.sin(S.face) + dz * Math.cos(S.face)) / d;
+        if (facing < -0.35 && d > 2.0) continue;
+        bestTree = d;
+        S.nearTree = tree;
+      }
+    }
+  }
+  var streamed = forestStreamer.nearestTree(S.px, S.pz, S.face);
+  if (streamed && streamed.dist < bestTree) S.nearTree = streamed.tree;
+  var prompt = $("prompt"), actBtn = $("btnAct");
+  if (S.mode !== "playing" || S.sleeping) {
+    prompt.classList.remove("show"); ring.visible = false;
+    actBtn.classList.remove("ready");
+    return;
+  }
+  var act = null;
+  var hole = S.nearHole;
+  var fresh = freshWaterNear();
+  if (S.lying) {
+    act = { kind: "stand", label: "Aufstehen",
+      prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich liegend am schnellsten)",
+      x: S.px, z: S.pz, ringScale: 1.6 };
+  } else if (S.nearSleep && isNight()) {
+    act = { kind: "sleep", spot: S.nearSleep,
+      label: "Schlafen", prompt: "<b>E</b> — " + S.nearSleep.label + " schlafen",
+      x: S.nearSleep.x, z: S.nearSleep.z, ringScale: 2.2 };
+  } else if (hole && holeFruitReady(hole)) {
+    act = { kind: "harvest", hole: hole, label: "Äpfel ernten",
+      prompt: "<b>E</b> — Äpfel von deinem Baum ernten",
+      x: hole.x, z: hole.z, ringScale: 1.5 };
+  } else if (hole && hole.plantedAt == null) {
+    act = S.inv.apple > 0
+      ? { kind: "plant", hole: hole, label: "Apfel pflanzen",
+          prompt: "<b>E</b> — einen Apfel in das Loch legen",
+          x: hole.x, z: hole.z, ringScale: 1.3 }
+      : { kind: "info", hole: hole, label: "Loch",
+          prompt: "Leeres Loch — lege einen Apfel hinein, dann wächst ein Baum.",
+          info: "Du brauchst einen Apfel. Pflücke einen von einem Apfelbaum.",
+          x: hole.x, z: hole.z, ringScale: 1.3 };
+  } else if (S.nearNode) {
+    var item = ITEMS[S.nearNode.type];
+    act = { kind: "collect", node: S.nearNode,
+      label: item.verb === "pflücken" ? "Pflücken" : "Sammeln",
+      prompt: "<b>E</b> — " + item.label + " " + item.verb,
+      x: S.nearNode.x, z: S.nearNode.z,
+      ringScale: S.nearNode.type === "apple" ? 1.6 : 1 };
+  } else if (S.nearTree) {
+    var t = S.nearTree;
+    if (S.tools.axe && S.tools.equipped === "axe") {
+      act = { kind: "chop", tree: t, label: "Fällen",
+        prompt: "<b>E</b> — " + t.label + " fällen (noch " + t.hp +
+          (t.hp === 1 ? " Schlag" : " Schläge") + ")",
+        x: t.x, z: t.z, ringScale: 1.2 + t.s * 0.35 };
+    } else if (S.tools.axe) {
+      act = { kind: "equipAxe", tree: t, label: "Axt ausrüsten",
+        prompt: "<b>1</b> — Axt ausrüsten, dann " + t.label + " fällen",
+        x: t.x, z: t.z, ringScale: 1.2 + t.s * 0.35 };
+    } else {
+      act = { kind: "craftAxe", tree: t, label: "Axt herstellen",
+        prompt: "Für diesen Baum brauchst du eine Axt (Taste <b>B</b>).",
+        x: t.x, z: t.z, ringScale: 1.2 + t.s * 0.35 };
+    }
+  } else if (hole) {
+    var age = holeAgeDays(hole);
+    var info = age < 2
+      ? "Dein Apfelbaum wächst. In " + Math.max(1, Math.ceil(2 - age)) +
+        " Tagen ist er ein kleiner Baum, nach 4 Tagen trägt er Äpfel."
+      : age < 4
+        ? "Dein kleiner Apfelbaum wächst. Äpfel trägt er in " +
+          Math.max(1, Math.ceil(4 - age)) + " Tagen."
+        : "Dein Apfelbaum trägt morgen wieder Äpfel.";
+    act = { kind: "info", hole: hole, label: "Apfelbaum",
+      prompt: info, info: info, x: hole.x, z: hole.z, ringScale: 1.5 };
+  } else if (fresh) {
+    if (S.thirst > 96 && S.vessel.owned && S.vessel.water < 3) {
+      act = { kind: "fill", src: fresh, label: "Gefäß füllen",
+        prompt: "<b>E</b> — Trinkgefäß " + fresh.label + " füllen",
+        x: fresh.x, z: fresh.z, ringScale: 1.7 };
+    } else {
+      act = { kind: "drink", src: fresh, label: "Trinken",
+        prompt: "<b>E</b> — " + fresh.label + " trinken" +
+          (S.vessel.owned && S.vessel.water < 3
+            ? " · <b>R</b> — Trinkgefäß füllen" : ""),
+        x: fresh.x, z: fresh.z, ringScale: 1.7 };
+    }
+  } else if (saltWaterNear()) {
+    act = { kind: "info", label: "Salzwasser",
+      prompt: "Das ist Salzwasser — davon wird der Durst nur schlimmer. Suche Fluss, See oder Brunnen.",
+      info: "Salzwasser kannst du nicht trinken. Suche Fluss, See oder Brunnen.",
+      x: S.px, z: S.pz, ringScale: 1.7 };
+  } else if (S.tools.shovel && S.tools.equipped === "shovel" && digValid(digSpot())) {
+    var spot = digSpot();
+    act = { kind: "dig", label: "Graben",
+      prompt: "<b>E</b> — Loch graben (danach einen Apfel pflanzen)",
+      x: spot.x, z: spot.z, ringScale: 1.1 };
+  } else if (S.nearSleep) {
+    act = { kind: "info", label: "Schlafen",
+      prompt: "Hier kannst du in der Nacht " + S.nearSleep.label + " schlafen.",
+      info: "Es ist noch hell — schlafen geht erst in der Nacht.",
+      x: S.nearSleep.x, z: S.nearSleep.z, ringScale: 2.2 };
+  }
+  S.nearAction = act;
+  if (act) {
+    prompt.innerHTML = act.prompt;
+    prompt.classList.add("show");
+    actBtn.innerHTML = act.label + " <small>E</small>";
+    actBtn.classList.add("ready");
+    ring.visible = true;
+    if (act.kind === "sleep" && act.spot.ref) {
+      ring.position.set(act.x, act.spot.ref.floorY + 0.14, act.z);
+      ring.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+      ring.scale.setScalar(4.6);
+    } else {
+      layFlat(ring, act.x, act.z, 0.13);
+      ring.scale.setScalar(act.ringScale || 1);
+    }
+  } else {
+    prompt.classList.remove("show");
+    actBtn.innerHTML = (S.tools.equipped === "shovel" && S.tools.shovel
+      ? "Graben" : "Sammeln") + " <small>E</small>";
+    actBtn.classList.remove("ready");
+    ring.visible = false;
+  }
+}
+
+function update(dt, tNow) {
+  /* The environment is always alive. */
+  waterTime.value = tNow;
+  waterMats.forEach(function (m) {
+    m.uniforms.uTime.value = tNow;
+    m.uniforms.uSunDir.value.copy(waterSunDir.value);
+  });
+  var lavaPulse = 0.86 + Math.sin(tNow * 2.3) * 0.14;
+  lavaMats.forEach(function (m, idx) {
+    m.color.setHex(idx % 2 ? 0xffc93e : 0xff6a1e).multiplyScalar(lavaPulse);
+  });
+  if (volcanoSmoke) {
+    var sp = volcanoSmoke.pts.geometry.attributes.position;
+    for (var si = 0; si < sp.count; si++) {
+      var seed = volcanoSmoke.seeds[si];
+      var rise = ((tNow * 6.5 + seed * 210) % 210);
+      sp.setXYZ(si,
+        VOLCANO.x + rise * 0.62 + Math.sin(seed * 40 + rise * 0.05) * (6 + rise * 0.12),
+        craterY + 16 + rise,
+        VOLCANO.z + Math.cos(seed * 31 + rise * 0.04) * (6 + rise * 0.10));
+    }
+    sp.needsUpdate = true;
+    var ep = volcanoEmbers.pts.geometry.attributes.position;
+    for (var ei = 0; ei < ep.count; ei++) {
+      var es = volcanoEmbers.seeds[ei];
+      var er = ((tNow * 9 + es * 34) % 34);
+      ep.setXYZ(ei,
+        VOLCANO.x + Math.sin(es * 80 + er * 0.35) * (4 + er * 0.55),
+        craterY + 3 + er,
+        VOLCANO.z + Math.cos(es * 64 + er * 0.3) * (4 + er * 0.55));
+    }
+    ep.needsUpdate = true;
+  }
+  clouds.forEach(function (c) {
+    c.position.x += dt * 2.4;
+    if (c.position.x > D(3000)) c.position.x = -D(3000);
+  });
+  birds.forEach(function (b) {
+    var a = tNow * b.sp * Math.PI * 2 + b.ph;
+    b.g.position.set(S.px + Math.cos(a) * b.r, S.py + b.h + Math.sin(tNow * 0.8 + b.ph) * 1.8, S.pz + Math.sin(a) * b.r);
+    b.g.rotation.y = -a;
+    var flap = Math.sin(tNow * 9 + b.ph * 3) * 0.65;
+    b.lp.rotation.z = flap; b.rp.rotation.z = -flap;
+    b.g.visible = !isNight();
+  });
+  windTime.value = tNow;
+  updateButterflies(dt, tNow);
+  if (S.toolSwing > 0) S.toolSwing = Math.max(0, S.toolSwing - dt);
+  if (S.drinkAnim > 0) S.drinkAnim = Math.max(0, S.drinkAnim - dt);
+  updateFallingTrees(dt);
+  updateBursts(dt);
+  /* Trees shake briefly after an axe hit. */
+  for (var shi = 0; shi < treeRegistry.length; shi++) {
+    var shTree = treeRegistry[shi];
+    if (!shTree.shake || shTree.felled) continue;
+    shTree.shake = Math.max(0, shTree.shake - dt * 2.4);
+    var shakeOff = Math.sin(tNow * 42 + shTree.id) * 0.055 * shTree.s * shTree.shake;
+    shTree.entries.forEach(function (e) {
+      e.ox = shakeOff;
+      if (e.mesh) writeEntry(e, 1);
+    });
+    if (shTree.shake === 0) {
+      shTree.entries.forEach(function (e) { e.ox = 0; if (e.mesh) writeEntry(e, 1); });
+    }
+  }
+  plantedTimer -= dt;
+  if (plantedTimer <= 0) {
+    plantedTimer = 2.5;
+    updatePlanted();
+    regrowCheck();
+  }
+  /* Roof fades when standing inside a hut so the camera stays clear. */
+  var insideHut = playerInHut();
+  huts.forEach(function (h) {
+    var target = h === insideHut ? 0.16 : 1;
+    if (Math.abs(h.roofFade - target) > 0.01) {
+      h.roofFade += (target - h.roofFade) * Math.min(1, dt * 7);
+      h.roofMats.forEach(function (m) {
+        m.opacity = h.roofFade;
+        m.depthWrite = h.roofFade > 0.6;
+      });
+    }
+  });
+  campfires.forEach(function (fire) {
+    var fdx = fire.x - S.px, fdz = fire.z - S.pz;
+    if (fdx * fdx + fdz * fdz > 200 * 200) { fire.light.intensity = 0; return; }
+    var fl = 0.9 + Math.sin(tNow * 11) * 0.10 + Math.sin(tNow * 23 + 1.7) * 0.07;
+    fire.flames.forEach(function (f, idx) {
+      f.scale.set(fl, fl * (1 + Math.sin(tNow * 9 + idx * 2.1) * 0.16), fl);
+      f.rotation.y = tNow * (1.2 + idx * 0.5);
+    });
+    var nightBoost = isNight() ? 1.0 : 0.45;
+    fire.light.intensity = (26 + Math.sin(tNow * 13) * 5 + Math.sin(tNow * 29) * 3) * nightBoost;
+    var sp = fire.sparks.geometry.attributes.position;
+    for (var q = 0; q < sp.count; q++) {
+      var y = sp.getY(q) + fire.pvel[q] * dt;
+      if (y > 3.4) y = 0;
+      sp.setY(q, y);
+      sp.setX(q, sp.getX(q) + Math.sin(tNow * 3 + q) * dt * 0.22);
+    }
+    sp.needsUpdate = true;
+    var sm = fire.smoke.geometry.attributes.position;
+    for (var q2 = 0; q2 < sm.count; q2++) {
+      var y2 = sm.getY(q2) + dt * 0.85;
+      if (y2 > 5.2) y2 = 0;
+      sm.setY(q2, y2);
+      sm.setX(q2, sm.getX(q2) + dt * 0.35);
+      if (sm.getX(q2) > 2.6) sm.setX(q2, (Math.random() - 0.5) * 0.5);
+    }
+    sm.needsUpdate = true;
+  });
+  /* Resource nodes: pop animation and regrowth. */
+  nodes.forEach(function (n) {
+    if (n.tree && n.tree.felled) return;
+    if (n.pop > 0) {
+      n.pop = Math.max(0, n.pop - dt * 3.2);
+      setNodeScale(n, Math.max(0.01, n.pop), n.type === "berry" || n.type === "apple");
+      if (n.pop === 0) setNodeScale(n, 0.0001, n.type === "berry" || n.type === "apple");
+    } else if (!n.available) {
+      n.timer -= dt;
+      if (n.timer <= 0) {
+        n.available = true;
+        setNodeScale(n, 1, false);
+      }
+    }
+  });
+  /* Render only the player's surroundings; grass/flowers follow. */
+  chunkTimer -= dt;
+  if (chunkTimer <= 0) {
+    chunkTimer = 0.45;
+    updateChunkVisibility(camera.position.x, camera.position.z);
+  }
+  if (Math.hypot(S.px - lastGroundX, S.pz - lastGroundZ) > 13) {
+    refreshLocalGround(S.px, S.pz);
+  }
+  ring.material.opacity = 0.65 + Math.sin(tNow * 5) * 0.3;
+  if (S.buildOpen && S.mode === "playing") {
+    var spot = buildSpot(S.buildKind);
+    ghostRing.visible = true;
+    layFlat(ghostRing, spot.x, spot.z, 0.16);
+    ghostRing.scale.setScalar((BUILD_RADIUS[S.buildKind] || 2) / 1.85);
+    ghostRing.material.color.setHex(spotValid(spot, S.buildKind) ? 0x7bc96f : 0xe85d4a);
+  } else ghostRing.visible = false;
+
+  if (S.mode === "menu") {
+    if (!reducedMotion) S.menuAngle += dt * 0.045;
+    var sway = Math.sin(S.menuAngle) * 26;
+    camera.position.set(S.px + sway, S.py + 15, S.pz + 54);
+    camera.lookAt(S.px, S.py + 4.5, S.pz - 60);
+    player.position.set(S.px, S.py, S.pz);
+    player.rotation.y = S.face;
+    idlePose(tNow);
+    updateSky();
+    return;
+  }
+  if (S.mode !== "playing") {
+    orbitCam(dt, tNow, true);
+    updateSky();
+    return;
+  }
+
+  S.playTime += dt;
+
+  /* Time runs: one day = 20 minutes. */
+  var timeEvents = IA.TimeSystem.advance(S, dt);
+  if (timeEvents.newDay) {
+    updatePlanted();
+    regrowCheck();
+  }
+  if (timeEvents.survivedNight) {
+    if (campfires.length && huts.length) { winGame(); }
+    else toast("Du hast die Nacht überlebt! Baue noch " + (!campfires.length ? "ein Lagerfeuer" : "eine Hütte oder ein Haus") + ".");
+  }
+  if (!S.announced.dusk && S.hour >= 18.2 && S.hour < 19.2) {
+    S.announced.dusk = true;
+    toast(campfires.length
+      ? "Es wird dunkel. Bleibe in der Nähe eines Feuers — oder baue dir gleich noch eines."
+      : "Es wird dunkel — und du hast noch kein Lagerfeuer! Schnell Holz und Stein sammeln.");
+  }
+  if (S.hour < 12) S.announced.dusk = false;
+
+  /* Discover landmarks. */
+  landmarkTimer -= dt;
+  if (landmarkTimer <= 0) {
+    landmarkTimer = 0.5;
+    LANDMARKS.forEach(function (lm) {
+      if (!lm.found && Math.hypot(lm.x - S.px, lm.z - S.pz) < lm.r) {
+        lm.found = true;
+        toast("Entdeckt: " + lm.name + "! (" + foundLandmarks() + "/" + LANDMARKS.length + ")");
+        sfx.fanfare();
+        refreshHUD();
+        saveGame("action");
+      }
+    });
+  }
+
+  /* Movement. */
+  var ix = 0, iz = 0;
+  if (!S.sleeping) {
+    if (keys.KeyW || keys.ArrowUp) iz += 1;
+    if (keys.KeyS || keys.ArrowDown) iz -= 1;
+    if (keys.KeyD || keys.ArrowRight) ix += 1;
+    if (keys.KeyA || keys.ArrowLeft) ix -= 1;
+    ix += joyVec.x; iz -= joyVec.y;
+  }
+  var ilen = Math.hypot(ix, iz);
+  if (ilen > 1) { ix /= ilen; iz /= ilen; ilen = 1; }
+  if (S.lying && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
+  var wantSprint = keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && joyPointer != null;
+  var sprint = wantSprint && !S.lying && S.stamina > 16 && S.thirst > 8;
+  if (wantSprint && ilen > 0.05 && !sprint && S.stamina <= 16 && !S.announced.stamina) {
+    S.announced.stamina = true;
+    toast("Du bist erschöpft und kannst nicht rennen. Ruhe dich aus oder lege dich hin (Taste X).");
+  }
+  if (S.stamina > 42) S.announced.stamina = false;
+  var gHeight = groundH(S.px, S.pz);
+  var wLevel = waterLevelAt(S.px, S.pz);
+  var depth = wLevel - gHeight;
+  S.swimming = depth > 1.15;
+  var speed = (sprint ? SPRINT_SPEED : WALK_SPEED) * ilen;
+  if (S.lying) speed = 0;
+  if (S.stamina < 18) speed *= 0.62;
+  else if (S.thirst < 12) speed *= 0.85;
+  if (S.swimming) speed *= 0.42;
+  else if (depth > 0.25) speed *= 0.58;
+  S.speedNow = speed;
+
+  if (ilen > 0.05) {
+    var fwdX = -Math.sin(S.yaw), fwdZ = -Math.cos(S.yaw);
+    var rightX = Math.cos(S.yaw), rightZ = -Math.sin(S.yaw);
+    var mx = fwdX * iz + rightX * ix;
+    var mz = fwdZ * iz + rightZ * ix;
+    var ml = Math.hypot(mx, mz) || 1;
+    mx /= ml; mz /= ml;
+    /* Steep slopes slow the player. */
+    var slopeAhead = 0;
+    if (!S.swimming) {
+      slopeAhead = (groundH(S.px + mx * 3, S.pz + mz * 3) - gHeight) / 3;
+      if (slopeAhead > 0.35) speed *= clamp(1 - (slopeAhead - 0.35) * 0.85, 0.18, 1);
+      S.speedNow = speed;
+    }
+    var nx = S.px + mx * speed * dt;
+    var nz = S.pz + mz * speed * dt;
+    if (!S.swimming && S.grounded && slopeAhead > 1.55) {
+      // Slide along the cliff contour: keep only the movement component
+      // that does not climb the face, so ramps and ledges stay usable.
+      var slopeVector = terrain.slopeVectorAt(S.px, S.pz);
+      var gradientLength = Math.hypot(slopeVector.x, slopeVector.z) || 1;
+      var uphillX = slopeVector.x / gradientLength;
+      var uphillZ = slopeVector.z / gradientLength;
+      var intoCliff = mx * uphillX + mz * uphillZ;
+      if (intoCliff > 0) {
+        var slideX = mx - uphillX * intoCliff;
+        var slideZ = mz - uphillZ * intoCliff;
+        var slideLength = Math.hypot(slideX, slideZ);
+        if (slideLength < 0.18) {
+          nx = S.px; nz = S.pz; speed = 0; S.speedNow = 0;
+        } else {
+          nx = S.px + slideX * speed * dt;
+          nz = S.pz + slideZ * speed * dt;
+        }
+        if (!S.announced.cliff) {
+          S.announced.cliff = true;
+          toast("Zu steil — diese Kliffwand kannst du nicht hinauf. Suche einen Weg, eine Rampe oder eine Furt.");
+          setTimeout(function () { S.announced.cliff = false; }, 9000);
+        }
+      }
+    }
+    /* Collisions: only check cells around the player. */
+    var cellX = Math.floor(nx / 40), cellZ = Math.floor(nz / 40);
+    for (var gx = cellX - 1; gx <= cellX + 1; gx++) {
+      for (var gz = cellZ - 1; gz <= cellZ + 1; gz++) {
+        var cell = colliderGrid[gx + "," + gz];
+        if (!cell) continue;
+        for (var ci = 0; ci < cell.length; ci++) {
+          var c = cell[ci];
+          if (c.dead) continue;
+          var dx = nx - c.x, dz = nz - c.z;
+          var d = Math.hypot(dx, dz), min = c.r + 0.42;
+          if (d < min && d > 0.001) { nx = c.x + dx / d * min; nz = c.z + dz / d * min; }
+        }
+      }
+    }
+    /* Hut walls with a door gap. */
+    var forestPush = forestStreamer.collide(nx, nz);
+    nx = forestPush.x; nz = forestPush.z;
+    var hutPush = collideHutWalls(nx, nz);
+    nx = hutPush.x; nz = hutPush.z;
+    /* The sea ends eventually: at most 85 units from the coast. */
+    var rr = Math.hypot(nx, nz);
+    var maxR = coastRadius(Math.atan2(nz, nx)) + 85;
+    if (rr > maxR) { nx = nx / rr * maxR; nz = nz / rr * maxR; }
+    S.px = nx; S.pz = nz;
+    var targetFace = Math.atan2(mx, mz);
+    var diff = targetFace - S.face;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    S.face += diff * Math.min(1, dt * 11);
+    S.walkPhase += dt * speed * 1.65;
+    S.hunger = clamp(S.hunger - dt * (sprint ? 0.085 : 0.024), 0, 100);
+    /* Stamina: walking drains slowly; sprinting, uphill and swimming faster. */
+    var stamRate = sprint ? 2.7 : S.swimming ? 1.9 : 0.55;
+    if (slopeAhead > 0.35) stamRate += 0.85;
+    S.stamina = clamp(S.stamina - dt * stamRate, 0, 100);
+  }
+
+  /* Gravity / ground / swimming. */
+  gHeight = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, S.py));
+  wLevel = waterLevelAt(S.px, S.pz);
+  depth = wLevel - gHeight;
+  S.swimming = depth > 1.15;
+  var floorY = S.swimming ? wLevel - 0.95 : gHeight;
+  if (S.lying) {
+    S.py = S.lieY; S.vy = 0; S.grounded = true; S.swimming = false;
+  } else if (!S.grounded) {
+    S.vy -= 19 * dt;
+    S.py += S.vy * dt;
+    if (S.py <= floorY) {
+      var impact = -S.vy;
+      S.py = floorY; S.vy = 0; S.grounded = true;
+      noiseBurst(0.07, 320, 0.12);
+      if (!S.swimming && impact > 14) {
+        var fallDamage = Math.min(45, (impact - 14) * 2.6);
+        S.health = clamp(S.health - fallDamage, 0, 100);
+        toast("Harter Sturz! Du hast dir wehgetan — Kliffs sind gefährlich.");
+        sfx.denied();
+        refreshHUD();
+      }
+    }
+  } else if (S.swimming) {
+    S.py += (floorY + Math.sin(tNow * 2.1) * 0.07 - S.py) * Math.min(1, dt * 6);
+  } else if (gHeight < S.py - 1.35 && !playerInHut()) {
+    // Walked off a ledge or cliff edge: fall instead of snapping down.
+    S.grounded = false;
+    S.vy = Math.min(S.vy, -0.5);
+  } else {
+    S.py = gHeight;
+  }
+  player.position.set(S.px, S.py, S.pz);
+  player.rotation.y = S.face;
+  animatePlayer(dt, tNow);
+
+  // Survival rules live in SurvivalSystem; this layer only presents them.
+  var nearFire = false;
+  for (var fi = 0; fi < campfires.length; fi++) {
+    if (Math.hypot(campfires[fi].x - S.px, campfires[fi].z - S.pz) < 9) { nearFire = true; break; }
+  }
+  var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
+    sprinting: sprint,
+    nearFire: nearFire,
+    sheltered: !!playerInHut()
+  });
+  if (survivalFlags.starving) toast("Du verhungerst! Iss etwas, schnell!");
+  if (survivalFlags.thirsty) toast("Du verdurstest! Trinke an Fluss, See oder Brunnen!");
+  if (survivalFlags.mustStandUp && S.lying) {
+    standUp();
+    toast("Du stehst wieder auf — so kannst du dich nicht erholen.");
+  }
+  $("coldVin").style.opacity = S.cold ? 1 : 0;
+  var warn = $("warn");
+  if (S.cold) { warn.textContent = "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe in eine Hütte."; warn.classList.add("show"); }
+  else if (S.thirst < 18) { warn.textContent = "Du hast großen Durst! Trinke an Fluss, See oder Brunnen."; warn.classList.add("show"); }
+  else if (S.hunger < 18) { warn.textContent = "Du hast einen Riesenhunger!"; warn.classList.add("show"); }
+  else if (S.stamina < 15) { warn.textContent = "Du bist erschöpft — ruhe dich aus oder lege dich hin (X)."; warn.classList.add("show"); }
+  else warn.classList.remove("show");
+
+  if (S.health <= 0) {
+    S.health = 0;
+    loseGame(S.hunger <= 0
+      ? "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig."
+      : S.thirst <= 0
+        ? "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit."
+        : "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und in Hütte oder Haus schläfst du sicher bis zum Morgen.");
+  }
+
+  /* Birds. */
+  chirpTimer -= dt;
+  if (chirpTimer <= 0) {
+    chirpTimer = 3 + Math.random() * 7;
+    if (!isNight() && AC) sfx.chirp();
+  }
+
+  nearestInteract();
+  orbitCam(dt, tNow, false);
+  updateSky();
+
+  hudTimer -= dt;
+  if (hudTimer <= 0) { hudTimer = 0.18; refreshHUD(); }
+  /* Autosave every 8 seconds. */
+  saveTimer -= dt;
+  if (saveTimer <= 0) { saveTimer = 8; saveGame(); }
+
+  /* Compass. */
+  var heading = Math.atan2(-Math.sin(S.yaw), Math.cos(S.yaw));
+  var deg = ((heading * 180 / Math.PI) + 360) % 360;
+  var stripW = 47.5 * 8;
+  $("compassStrip").style.transform = "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW) + "px)";
+}
+
+function idlePose(tNow) {
+  var br = Math.sin(tNow * 1.7) * 0.025;
+  pParts.body.rotation.set(0.02, 0, Math.sin(tNow * 0.45) * 0.015);
+  pParts.hips.position.y = 0.96 + Math.sin(tNow * 1.7) * 0.008;
+  pParts.hips.rotation.y = Math.sin(tNow * 0.4) * 0.04;
+  pParts.torso.scale.set(1.18 + br * 0.4, 1, 0.74 + br);
+  pParts.armL.rotation.set(br, 0, -0.10);
+  pParts.armR.rotation.set(-br - 0.06, 0, 0.10);
+  pParts.elbowL.rotation.x = -0.22 + br;
+  pParts.elbowR.rotation.x = -0.30;
+  pParts.legL.rotation.x = 0.02; pParts.legR.rotation.x = -0.02;
+  pParts.kneeL.rotation.x = 0.04; pParts.kneeR.rotation.x = 0.04;
+  pParts.footL.rotation.x = 0; pParts.footR.rotation.x = 0;
+  pParts.head.rotation.y = Math.sin(tNow * 0.5) * 0.20;
+  pParts.head.rotation.x = Math.sin(tNow * 0.8) * 0.04;
+}
+function animatePlayer(dt, tNow) {
+  /* Tool swing overrides other animation. */
+  var swinging = S.toolSwing > 0;
+  if (S.lying) {
+    var lfx = Math.sin(S.face), lfz = Math.cos(S.face);
+    var lSlope = clamp(Math.atan((groundH(S.px + lfx * 1.4, S.pz + lfz * 1.4) -
+      groundH(S.px - lfx * 1.4, S.pz - lfz * 1.4)) / 2.8), -0.55, 0.55);
+    var breath = Math.sin(tNow * 1.5) * 0.02;
+    pParts.body.rotation.set(1.44 - (S.lyingOn === "bed" || S.lyingOn === "mat" ? 0 : lSlope * 0.65), 0, 0);
+    pParts.body.position.y = 0.17;
+    pParts.hips.position.y = 0.96;
+    pParts.hips.rotation.y = 0;
+    pParts.torso.scale.set(1.18 + breath * 0.4, 1, 0.74 + breath);
+    pParts.armL.rotation.set(0.12, 0, -0.22);
+    pParts.armR.rotation.set(0.12, 0, 0.22);
+    pParts.elbowL.rotation.x = -0.18;
+    pParts.elbowR.rotation.x = -0.18;
+    pParts.legL.rotation.set(0.03, 0, -0.05);
+    pParts.legR.rotation.set(-0.03, 0, 0.05);
+    pParts.kneeL.rotation.x = 0.06;
+    pParts.kneeR.rotation.x = 0.06;
+    pParts.footL.rotation.x = 0.5;
+    pParts.footR.rotation.x = 0.5;
+    pParts.head.rotation.set(-0.38 + breath, Math.sin(tNow * 0.35) * 0.14, 0);
+    return;
+  }
+  pParts.body.position.y = 0;
+  if (S.swimming) {
+    pParts.body.rotation.set(0.62, 0, Math.sin(tNow * 3.4) * 0.08);
+    pParts.hips.position.y = 0.96;
+    pParts.hips.rotation.y = 0;
+    var stroke = tNow * 3.8;
+    pParts.armL.rotation.set(Math.sin(stroke) * 2.4 - 1.2, 0, -0.45);
+    pParts.armR.rotation.set(Math.sin(stroke + Math.PI) * 2.4 - 1.2, 0, 0.45);
+    pParts.elbowL.rotation.x = -0.5 + Math.cos(stroke) * 0.4;
+    pParts.elbowR.rotation.x = -0.5 + Math.cos(stroke + Math.PI) * 0.4;
+    var kick = Math.sin(tNow * 7.5) * 0.5;
+    pParts.legL.rotation.x = kick; pParts.legR.rotation.x = -kick;
+    pParts.kneeL.rotation.x = 0.35 + Math.max(0, -kick) * 0.6;
+    pParts.kneeR.rotation.x = 0.35 + Math.max(0, kick) * 0.6;
+    pParts.head.rotation.set(-0.55, 0, 0);
+    return;
+  }
+  /* Slope in view direction: body leans in, feet stay flat. */
+  var fx = Math.sin(S.face), fz = Math.cos(S.face);
+  var slopeAhead = (groundH(S.px + fx * 1.1, S.pz + fz * 1.1) -
+                    groundH(S.px - fx * 1.1, S.pz - fz * 1.1)) / 2.2;
+  var slopeAng = clamp(Math.atan(slopeAhead), -0.6, 0.6);
+  if (!S.grounded) {
+    pParts.body.rotation.set(-0.08, 0, 0);
+    pParts.hips.position.y = 0.96;
+    pParts.legL.rotation.x = -0.65; pParts.kneeL.rotation.x = 0.85;
+    pParts.legR.rotation.x = 0.38; pParts.kneeR.rotation.x = 0.30;
+    pParts.armL.rotation.set(-2.5, 0, -0.55);
+    pParts.armR.rotation.set(swinging ? -1.4 : -2.3, 0, 0.55);
+    pParts.elbowL.rotation.x = -0.4; pParts.elbowR.rotation.x = -0.5;
+    pParts.head.rotation.set(-0.15, 0, 0);
+    return;
+  }
+  if (S.speedNow > 0.4) {
+    var run = clamp((S.speedNow - 6) / 3.2, 0, 1);
+    var amp = clamp(S.speedNow / 6, 0.35, 1.3) * 0.72;
+    var ph = S.walkPhase;
+    var swL = Math.sin(ph), swR = Math.sin(ph + Math.PI);
+    pParts.legL.rotation.x = swL * amp - slopeAng * 0.25;
+    pParts.legR.rotation.x = swR * amp - slopeAng * 0.25;
+    /* Knee bends when the leg swings forward. */
+    pParts.kneeL.rotation.x = 0.08 + Math.max(0, -Math.cos(ph)) * (0.55 + run * 0.55);
+    pParts.kneeR.rotation.x = 0.08 + Math.max(0, Math.cos(ph)) * (0.55 + run * 0.55);
+    pParts.footL.rotation.x = -slopeAng * 0.75 - swL * 0.28;
+    pParts.footR.rotation.x = -slopeAng * 0.75 - swR * 0.28;
+    pParts.armL.rotation.set(-swL * amp * 0.8, 0, -0.12 - run * 0.08);
+    pParts.elbowL.rotation.x = -0.35 - run * 0.75 + Math.max(0, swL) * 0.25;
+    if (!swinging) {
+      /* Right arm carries the tool: less swing. */
+      pParts.armR.rotation.set(-swR * amp * 0.42 - 0.10, 0, 0.12 + run * 0.06);
+      pParts.elbowR.rotation.x = -0.48 - run * 0.35;
+    }
+    pParts.hips.position.y = 0.96 + Math.abs(Math.cos(ph)) * (0.045 + run * 0.035)
+      - Math.abs(slopeAng) * 0.05;
+    pParts.hips.rotation.y = swL * 0.10;
+    pParts.body.rotation.set(0.05 + run * 0.16 + slopeAng * 0.38, 0,
+      Math.sin(ph) * 0.035);
+    pParts.head.rotation.set(-run * 0.08 - slopeAng * 0.25, 0, 0);
+  } else if (!swinging) {
+    idlePose(tNow);
+    pParts.body.rotation.x += slopeAng * 0.35;
+    pParts.footL.rotation.x = -slopeAng * 0.8;
+    pParts.footR.rotation.x = -slopeAng * 0.8;
+    pParts.hips.position.y -= Math.abs(slopeAng) * 0.06;
+  }
+  if (S.drinkAnim > 0 && !swinging) {
+    /* Hand/vessel to the mouth, head slightly back. */
+    var dProg = Math.sin(clamp(1 - S.drinkAnim / 0.95, 0, 1) * Math.PI);
+    pParts.armR.rotation.set(-1.15 - dProg * 0.75, 0, 0.16);
+    pParts.elbowR.rotation.x = -0.5 - dProg * 1.55;
+    pParts.head.rotation.x = -dProg * 0.34;
+    pParts.body.rotation.x += dProg * 0.06;
+  }
+  if (swinging) {
+    /* Wind up and strike: shoulder, elbow, hip rotation. */
+    var prog = 1 - S.toolSwing / S.toolSwingMax;
+    var raise = Math.sin(Math.min(prog * 1.15, 1) * Math.PI);
+    var chop = prog < 0.45
+      ? -2.35 * (prog / 0.45)
+      : -2.35 + 2.75 * Math.pow((prog - 0.45) / 0.55, 1.4);
+    pParts.armR.rotation.set(chop, 0, 0.18);
+    pParts.elbowR.rotation.x = -0.25 - raise * 0.85;
+    pParts.armL.rotation.x = -0.35 - raise * 0.3;
+    pParts.hips.rotation.y = -raise * 0.28;
+    pParts.body.rotation.x = 0.08 + raise * 0.22;
+    pParts.head.rotation.x = raise * 0.12;
+  }
+}
+
+function orbitCam(dt, tNow, slowOrbit) {
+  if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
+  /* Inside a hut the camera moves closer. */
+  var d = playerInHut() ? Math.min(camDist, 4.2) : camDist;
+  var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;
+  var cz = S.pz + Math.cos(S.yaw) * Math.cos(S.pitch) * d;
+  var cy = S.py + 1.7 + Math.sin(S.pitch) * d;
+  var minY = Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;
+  if (cy < minY) cy = minY;
+  camera.position.set(cx, cy, cz);
+  camera.lookAt(S.px, S.py + 1.75, S.pz);
+}
+
+/* ================= Main loop ================= */
+initSave();
+var estimatedForestTrees = terrain.estimateForestTrees(36);
+IA.diagnostics = {
+  islandSize: config.islandSize,
+  coastRadius: Math.round(config.coastRadius),
+  crossingMinutes: Math.round(config.crossingSeconds / 60 * 10) / 10,
+  registeredTrees: treeRegistry.length,
+  estimatedStreamedForestTrees: estimatedForestTrees,
+  targetForestDensity: config.targetForestDensity,
+  forestDensityMultiplier: config.forestDensityMultiplier,
+  visibleStreamedTrees: function () { return forestStreamer.visibleTrees; },
+  saveKey: saveRepository.key
+};
+if (window.console && console.info) {
+  console.info("[Insel Adventure]", IA.diagnostics);
+}
+player.position.set(S.px, S.py, S.pz);
+player.rotation.y = S.face;
+refreshHUD();
+updateSky();
+
+var lastT = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  try {
+    var dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    if (!restartDialogOpen) update(dt, now / 1000);
+    renderer.render(scene, camera);
+  } catch (err) {
+    showErr(err && err.message ? err.message : String(err));
+  }
+}
+requestAnimationFrame(frame);
+$("btnStart").disabled = false;
+$("loadNote").hidden = true;
+}
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", function () { setTimeout(boot, 30); });
+} else {
+  setTimeout(boot, 30);
+}
+})();
+

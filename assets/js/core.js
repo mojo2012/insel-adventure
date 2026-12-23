@@ -1,0 +1,369 @@
+/**
+ * Insel Adventure - domain core.
+ *
+ * This file intentionally has no DOM and no Three.js dependency. It owns
+ * configuration, catalogs and pure game rules so they can be reasoned about
+ * and tested without rendering the island. Presentation code lives in
+ * game-app.js and translates these rules into meshes and HUD elements.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  /** Small numeric helpers shared by domain and presentation code. */
+  class MathUtils {
+    static clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    static lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    /** Smoothstep with the same argument order as the original game code. */
+    static smooth(edge0, edge1, value) {
+      var t = MathUtils.clamp((value - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    }
+
+    static roundTo(value, digits) {
+      var factor = Math.pow(10, digits);
+      return Math.round(value * factor) / factor;
+    }
+  }
+
+  /** Deterministic random source used for reproducible world generation. */
+  class SeededRandom {
+    constructor(seed) {
+      this.state = seed | 0;
+    }
+
+    next() {
+      var seed = this.state = this.state + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    }
+
+    range(min, max) {
+      return min + this.next() * (max - min);
+    }
+
+    pick(values) {
+      return values[Math.floor(this.next() * values.length)];
+    }
+
+    /** Triangular distribution in [-1, 1], useful for clustered placement. */
+    gauss() {
+      return this.next() + this.next() - 1;
+    }
+  }
+
+  /**
+   * Central, documented game configuration.
+   *
+   * The island size is a first-class parameter. Authored world features are
+   * stored once at the normal scale in terrain-model.js and scaled from
+   * `scale`; object sizes such as the player and buildings stay physical.
+   * Tree and forest parameters are also centralized here so balance changes
+   * do not require hunting through rendering code.
+   */
+  class GameConfig {
+    constructor(islandSizeId, overrides) {
+      var preset = GameConfig.PRESETS[GameConfig.normalizeIslandSize(islandSizeId)];
+      var options = overrides || {};
+
+      this.islandSize = preset.id;
+      this.islandLabel = preset.label;
+      this.scale = preset.scale;
+      this.areaScale = this.scale * this.scale;
+      this.heightScale = Math.pow(this.scale, 0.5);
+
+      // World dimensions. Normal preserves the previous island: coast radius
+      // 1980 units and a minimum coast-to-coast walk of more than 10 minutes
+      // at the unchanged walking speed of 6 units per second.
+      this.baseCoastRadius = 1980;
+      this.coastRadius = this.baseCoastRadius * this.scale;
+      this.terrainSize = 4700 * this.scale;
+      this.terrainSegments = MathUtils.clamp(
+        Math.round(512 * Math.sqrt(this.scale)), 320, 640);
+      this.walkSpeed = 6.0;
+      this.sprintSpeed = 9.2;
+      this.seed = 20261212;
+
+      // Gothic-like relief: high plateaus, terraced cliff bands and deep
+      // river gorges. `cliffStrength` is the blend into terraced height.
+      this.cliffStrength = options.cliffStrength == null ? 0.72 : options.cliffStrength;
+      this.cliffStep = 15 * this.heightScale;
+      this.coastalCliffHeight = 24 * this.heightScale;
+      this.peakHeightMultiplier = 1.82;
+      this.ridgeHeightMultiplier = 1.95;
+      this.plateauHeightMultiplier = 1.55;
+
+      // Forest balance. The previous clustered forests peaked at roughly
+      // 0.0022 trees/m2. A multiplier of 50 therefore targets about
+      // 0.11 trees/m2 in core forest biomes (about one tree per 3 m grid).
+      this.forestDensityMultiplier =
+        options.forestDensityMultiplier == null ? 50 : options.forestDensityMultiplier;
+      this.baselineForestDensity = 0.0022;
+      this.targetForestDensity =
+        this.baselineForestDensity * this.forestDensityMultiplier;
+
+      // Normal trees are twice their previous size. Giant trees are twice
+      // their previous size again, i.e. roughly ten times an old normal tree
+      // and five times a new normal tree.
+      this.treeScale = options.treeScale == null ? 2 : options.treeScale;
+      this.giantTreeScale = options.giantTreeScale == null ? 2 : options.giantTreeScale;
+
+      Object.freeze(this);
+    }
+
+    /** Minimum straight-line coast-to-coast walking time in seconds. */
+    get crossingSeconds() {
+      return (2 * this.coastRadius * 0.945) / this.walkSpeed;
+    }
+
+    /** Scale an authored geographic distance into this island size. */
+    distance(value) {
+      return value * this.scale;
+    }
+
+    /** Scale an authored height threshold into this island size. */
+    height(value) {
+      return value * this.heightScale;
+    }
+
+    /** Scale a placement count so density per area stays constant. */
+    areaCount(value) {
+      return Math.max(1, Math.round(value * this.areaScale));
+    }
+
+    static normalizeIslandSize(value) {
+      var id = String(value || "normal").toLowerCase()
+        .replace("ß", "ss").replace("groß", "gross");
+      var aliases = {
+        klein: "klein", small: "klein",
+        normal: "normal", medium: "normal",
+        gross: "gross", large: "gross",
+        riesig: "riesig", huge: "riesig"
+      };
+      return aliases[id] || "normal";
+    }
+
+    /**
+     * Resolve the island size before world generation.
+     * An existing save wins so continuing a game always rebuilds the same
+     * island. For a new game, ?insel=klein|normal|gross|riesig (or
+     * ?island=small|normal|large|huge) can preselect the size.
+     */
+    static fromSaveAndUrl(save, search) {
+      if (save && save.islandSize) return new GameConfig(save.islandSize);
+      var params = new URLSearchParams(search || "");
+      return new GameConfig(params.get("insel") || params.get("island") || "normal");
+    }
+  }
+
+  GameConfig.PRESETS = Object.freeze({
+    klein: Object.freeze({ id: "klein", label: "Klein", scale: 0.55 }),
+    normal: Object.freeze({ id: "normal", label: "Normal", scale: 1 }),
+    gross: Object.freeze({ id: "gross", label: "Groß", scale: 1.35 }),
+    riesig: Object.freeze({ id: "riesig", label: "Riesig", scale: 1.7 })
+  });
+
+  /**
+   * Static game catalogs. Labels are player-facing standard German; keys and
+   * structure are English domain data.
+   */
+  var Catalogs = Object.freeze({
+    items: Object.freeze({
+      coconut: { label: "Kokosnuss", plural: "Kokosnüsse", give: 1, respawn: 90, verb: "sammeln" },
+      apple: { label: "Apfel", plural: "Äpfel", give: 3, respawn: 150, verb: "pflücken" },
+      berry: { label: "Beeren", plural: "Beeren", give: 2, respawn: 80, verb: "pflücken" },
+      wood: { label: "Holz", plural: "Holz", give: 2, respawn: 110, verb: "sammeln" },
+      stone: { label: "Stein", plural: "Steine", give: 2, respawn: 110, verb: "sammeln" }
+    }),
+    tools: Object.freeze({
+      axe: { label: "Axt", cost: { wood: 3, stone: 2 }, desc: "Bäume fällen und Holz gewinnen" },
+      shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, desc: "Löcher graben und Äpfel pflanzen" },
+      hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, desc: "Nötig für Bett, Hütte, Haus und Brunnen" }
+    }),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer"]),
+    buildings: Object.freeze({
+      fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
+      mat: { label: "Kleine Matte", cost: { wood: 2, stone: 0 }, desc: "Einfache Schlafmatte für die Nacht" },
+      bed: { label: "Bett", cost: { wood: 10, stone: 0 }, desc: "Bequem schlafen und gut erholen", hammer: true },
+      hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
+      house: { label: "Haus", cost: { wood: 15, stone: 4 }, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
+      well: { label: "Brunnen", cost: { wood: 0, stone: 12 }, desc: "Steinbrunnen mit frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true }
+    }),
+    buildOrder: Object.freeze(["fire", "mat", "bed", "hut", "house", "well"])
+  });
+
+  /** Inventory rules operating on the plain serializable game state. */
+  class Inventory {
+    constructor(state) {
+      this.state = state;
+    }
+
+    canAfford(cost) {
+      return this.state.inv.wood >= (cost.wood || 0) &&
+        this.state.inv.stone >= (cost.stone || 0);
+    }
+
+    pay(cost) {
+      if (!this.canAfford(cost)) return false;
+      this.state.inv.wood -= cost.wood || 0;
+      this.state.inv.stone -= cost.stone || 0;
+      return true;
+    }
+  }
+
+  /** Tool-belt rules: ownership and the currently equipped tool. */
+  class ToolBelt {
+    constructor(state) {
+      this.state = state;
+    }
+
+    owns(type) {
+      return !!this.state.tools[type];
+    }
+
+    equip(type) {
+      if (!this.owns(type)) return false;
+      this.state.tools.equipped = type;
+      return true;
+    }
+
+    grant(type, equip) {
+      this.state.tools[type] = true;
+      if (equip !== false) this.state.tools.equipped = type;
+    }
+  }
+
+  /** Day/night clock rules. One game day lasts 20 real minutes. */
+  class TimeSystem {
+    static isNight(state) {
+      return state.hour >= 19.2 || state.hour < 6.2;
+    }
+
+    static absoluteHours(state) {
+      return (state.day - 1) * 24 + state.hour;
+    }
+
+    /** Advance time and return transition flags for presentation feedback. */
+    static advance(state, dt) {
+      var previousHour = state.hour;
+      state.hour += dt * (24 / 1200);
+      var newDay = false;
+      if (state.hour >= 24) {
+        state.hour -= 24;
+        state.day++;
+        newDay = true;
+      }
+      if (TimeSystem.isNight(state)) state.wasNight = true;
+      var survivedNight = state.wasNight && previousHour < 6.5 && state.hour >= 6.5;
+      if (survivedNight) state.wasNight = false;
+      return { previousHour: previousHour, newDay: newDay, survivedNight: survivedNight };
+    }
+  }
+
+  /**
+   * Survival rules for hunger, thirst, stamina, cold and health.
+   * The caller supplies context (movement, shelter, fire) and turns the
+   * returned flags into toasts/sound; this class never touches the DOM.
+   */
+  class SurvivalSystem {
+    static tick(state, dt, context) {
+      var clamp = MathUtils.clamp;
+      var flags = {};
+
+      state.hunger = clamp(state.hunger - dt * 0.045, 0, 100);
+      var thirstRate = 0.052 +
+        (state.hour > 10 && state.hour < 16.5 ? 0.022 : 0) +
+        (state.speedNow > 0.4 ? 0.02 : 0) +
+        (context.sprinting ? 0.032 : 0);
+      state.thirst = clamp(state.thirst - dt * thirstRate, 0, 100);
+
+      if (state.lying) {
+        var lieRate = (state.lyingOn === "bed" || state.lyingOn === "mat") ? 17 : 11;
+        if (state.thirst < 20) lieRate *= 0.55;
+        state.stamina = clamp(state.stamina + dt * lieRate, 0, 100);
+        if (state.hunger > 40 && state.thirst > 40 && !state.cold) {
+          state.health = clamp(state.health + dt *
+            ((state.lyingOn === "bed" || state.lyingOn === "mat") ? 0.6 : 0.35), 0, 100);
+        }
+      } else if (state.speedNow <= 0.4 && !state.swimming && state.grounded) {
+        state.stamina = clamp(state.stamina +
+          dt * 4.6 * (state.thirst < 20 ? 0.5 : 1), 0, 100);
+      }
+
+      state.cold = TimeSystem.isNight(state) && !context.nearFire && !context.sheltered;
+
+      if (state.hunger <= 0) {
+        state.health -= dt * 1.1;
+        if (!state.announced.starve) {
+          state.announced.starve = true;
+          flags.starving = true;
+        }
+      } else if (state.hunger > 35) state.announced.starve = false;
+
+      if (state.thirst <= 0) {
+        state.health -= dt * 0.9;
+        if (!state.announced.thirst) {
+          state.announced.thirst = true;
+          flags.thirsty = true;
+        }
+      } else if (state.thirst > 35) state.announced.thirst = false;
+
+      if (state.cold) state.health -= dt * 0.42;
+      if (state.lying && (state.cold || state.hunger <= 0 || state.thirst <= 0)) {
+        flags.mustStandUp = true;
+      }
+      if (state.hunger > 68 && state.thirst > 55 && !state.cold) {
+        state.health = clamp(state.health + dt * 0.8, 0, 100);
+      }
+      return flags;
+    }
+  }
+
+  /**
+   * Factory for the serializable player/game state. Transient interaction
+   * references (nearNode etc.) are kept here for the presentation layer but
+   * are never written to the save file.
+   */
+  class GameState {
+    static create(spawn, groundY) {
+      return {
+        mode: "menu",
+        px: spawn.x, pz: spawn.z, py: groundY, vy: 0, grounded: true,
+        face: Math.PI, yaw: 0, pitch: 0.34,
+        health: 100, hunger: 85, thirst: 85, stamina: 100,
+        lying: false, lyingOn: null, lieY: 0, drinkAnim: 0,
+        vessel: { owned: false, water: 0 },
+        inv: { coconut: 0, apple: 0, berry: 0, wood: 0, stone: 0 },
+        totals: { food: 0, wood: 0, stone: 0, eaten: 0 },
+        hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
+        walkPhase: 0, speedNow: 0, playTime: 0, menuAngle: 0.6,
+        tools: { axe: true, shovel: false, hammer: false, equipped: "axe" },
+        toolSwing: 0, toolSwingMax: 0.55,
+        nearNode: null, nearHut: null, nearAction: null, nearTree: null,
+        nearHole: null, nearSleep: null,
+        buildOpen: false, buildKind: "fire", sleeping: false,
+        announced: {}
+      };
+    }
+  }
+
+  InselAdventure.MathUtils = MathUtils;
+  InselAdventure.SeededRandom = SeededRandom;
+  InselAdventure.GameConfig = GameConfig;
+  InselAdventure.Catalogs = Catalogs;
+  InselAdventure.Inventory = Inventory;
+  InselAdventure.ToolBelt = ToolBelt;
+  InselAdventure.TimeSystem = TimeSystem;
+  InselAdventure.SurvivalSystem = SurvivalSystem;
+  InselAdventure.GameState = GameState;
+
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure;
+})(typeof window !== "undefined" ? window : globalThis);
