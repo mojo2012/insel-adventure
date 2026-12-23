@@ -10,6 +10,8 @@
  * - assets/js/save-repository.js: SaveGameRepository - the save game in
  *   browser localStorage under the key "insel-adventure-save-v1".
  * - assets/js/player-model.js: PlayerModel - player character and tools.
+ * - assets/js/distant-islands.js: DistantIslands - the horizon
+ *   archipelago as merged coarse terrain with foam shorelines.
  * - This file: Three.js scene, instanced vegetation, streamed forest,
  *   player view, HUD, input and wiring between domain state and view.
  *
@@ -770,18 +772,15 @@ makeLogBridge(D(-850), D(1180), 380, -50, 44);
 makeLogBridge(D(1560), D(-610), 130, -200, 42);
 makeLogBridge(D(-1240), D(620), 360, 140, 44);
 
-/* Distant islands on the horizon. */
-[[-3050, -2450, 520, 175], [3300, -1500, 400, 120], [2450, 2850, 580, 150], [-3450, 1050, 360, 95], [600, -3550, 440, 110]].map(function (d) { return [D(d[0]), D(d[1]), D(d[2]), H(d[3])]; }).forEach(function (d) {
-  var g = new THREE.Group();
-  var base = new THREE.Mesh(new THREE.ConeGeometry(d[2], d[3], 9),
-    new THREE.MeshLambertMaterial({ color: 0x5f7a5c, flatShading: true }));
-  base.position.y = d[3] / 2 - 14;
-  var sand = new THREE.Mesh(new THREE.CylinderGeometry(d[2] * 1.1, d[2] * 1.24, 26, 9),
-    new THREE.MeshLambertMaterial({ color: 0xcbb98f, flatShading: true }));
-  sand.position.y = -6;
-  g.add(base, sand); g.position.set(d[0], 0, d[1]);
-  scene.add(g);
+/* Distant islands on the horizon: real coarse terrain with irregular
+   coastlines, beaches and cliffs, ridges, forest masses and sea stacks
+   (distant-islands.js), merged into two draw calls. The built-in
+   material picks up the atmosphere haze and day/night light, so the
+   islands fade into the horizon like real land across the sea. */
+var distantIslands = IA.DistantIslands.create(THREE, {
+  quality: atmosphere.quality, distance: D, height: H
 });
+scene.add(distantIslands);
 
 /* Clouds are part of the sky shader now. World generation shares one random
    sequence, so the draws of the former cloud meshes must still happen:
@@ -8571,6 +8570,9 @@ IA.diagnostics = {
   boulders: boulders.length,
   stoneNodes: nodes.filter(function (n) { return n.type === "stone"; }).length,
   stoneStats: stoneStats,
+  distantIslands: distantIslands.userData.islandCount,
+  distantIslandTriangles: distantIslands.userData.triangles,
+  fps: function () { return fpsValue; },
   graphicsQuality: function () { return atmosphere.quality; },
   saveKey: saveRepository.key
 };
@@ -8583,11 +8585,31 @@ refreshHUD();
 updateSky();
 
 var lastT = performance.now(), lastRenderT = lastT;
+/* Discreet FPS counter, bottom left: frames are counted over a
+   half-second window and the label is written only when the rounded
+   value changes, so it stays steady and costs no per-frame DOM work. */
+var fpsEl = $("fpsCounter");
+var fpsValue = 0, fpsFrames = 0, fpsWindowStart = lastT;
 function frame(now) {
   requestAnimationFrame(frame);
   try {
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
+    fpsFrames++;
+    var fpsElapsed = now - fpsWindowStart;
+    if (fpsElapsed >= 500) {
+      /* A long gap means the tab was hidden; skip that window instead
+         of showing a near-zero value for the pause. */
+      if (fpsElapsed < 2000) {
+        var nextFps = Math.round(fpsFrames * 1000 / fpsElapsed);
+        if (nextFps !== fpsValue) {
+          fpsValue = nextFps;
+          if (fpsEl) fpsEl.textContent = fpsValue + " FPS";
+        }
+      }
+      fpsFrames = 0;
+      fpsWindowStart = now;
+    }
     if (!restartDialogOpen) update(dt, now / 1000);
     updateTreeFading(dt);
     if (atmosphere.monitor((now - lastRenderT) / 1000)) {

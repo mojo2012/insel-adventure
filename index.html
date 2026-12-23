@@ -169,6 +169,20 @@
   #keyHints b { color: #ffd97a; }
   @media (max-width: 1150px) { #keyHints { display: none; } }
 
+  /* ---------- HUD: discreet FPS counter (bottom left) ----------
+     Sits in the free corner below the joystick and left of the tool
+     belt; panels and overlays layer above it. */
+  #fpsCounter {
+    position: fixed; z-index: 6; pointer-events: none;
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 10px);
+    min-width: 56px; padding: 3px 8px; border-radius: 999px; text-align: center;
+    background: rgba(10,32,38,.42); border: 1px solid rgba(255,255,255,.14);
+    color: rgba(244,241,230,.82); font-size: 11.5px; font-weight: 700; line-height: 1.35;
+    font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.6);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+
   /* ---------- inventory overlay (Factorio-style grid) ---------- */
   #invOverlay {
     position: fixed; inset: 0; z-index: 18; display: none; place-items: center;
@@ -562,6 +576,11 @@
     #minimap .maplbl { display: none; }
     #minimap.expanded { width: min(92vw, 540px); height: min(92vw, 540px); top: 50%; }
     #minimap.expanded .maplbl { display: block; }
+    #fpsCounter {
+      left: calc(8px + env(safe-area-inset-left, 0px));
+      bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 8px);
+      min-width: 50px; padding: 2px 7px; font-size: 11px;
+    }
     #toolbelt { gap: 5px; padding: 5px; }
     .toolSlot { width: 48px; height: 48px; }
     .toolSlot svg { width: 29px; height: 29px; }
@@ -649,6 +668,7 @@
 <div id="saveNote" aria-live="polite"></div>
 <div id="prompt" class="plate"></div>
 
+<div id="fpsCounter" aria-hidden="true">– FPS</div>
 <div id="toolbelt" class="plate" aria-label="Werkzeuggürtel"></div>
 
 <nav id="rail" aria-label="Menüs">
@@ -791,6 +811,7 @@
 <script src="assets/js/ground-cover.js"></script>
 <script src="assets/js/undergrowth.js"></script>
 <script src="assets/js/collision.js"></script>
+<script src="assets/js/distant-islands.js"></script>
 <script src="assets/js/game-app.js"></script>
 </body>
 </html>

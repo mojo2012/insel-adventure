@@ -99,6 +99,18 @@ the starting beach, in the island size chosen in the dialog.
   the flower distribution. They flutter between flowers and rest
   there by day; leaving a meadow leaves them behind, and dense forest,
   beach and cliffs have no butterfly escort.
+- **Distant islands:** the landmasses on the horizon are real coarse
+  terrain, not silhouettes — five main islands (a tall cliff-bound
+  mountain island, a dry ochre ridge island, a lush twin-peak island
+  with a bay, a low meadow island and an old volcano) plus rocky
+  satellite islets and sea stacks. Each has its own irregular coastline
+  with bays and headlands, beach or cliff shores with a foam line at
+  the waterline, ridges, peaks and drainage gullies, forest canopy
+  masses, meadow and dry patches, and grey/brown/ochre rock with strata
+  and moss. They are baked into two merged draw calls at boot and take
+  the same atmosphere haze and day/night light as the home island, so
+  nearer islands keep their contrast while farther ones fade naturally
+  into the horizon.
 
 ## Stone and stone fields
 
@@ -213,7 +225,9 @@ toggles the "Dein Plan" objectives panel (`P`, visibility is saved).
 The build menu has category tabs: Werkzeuge (tools), Bauen
 (buildings), Möbel (furniture) and Versorgung (supplies). Clickable
 shortcut buttons are shown on touch devices only; on desktop a small
-keyboard-hint bar is shown instead.
+keyboard-hint bar is shown instead. A discreet FPS counter in the
+bottom-left corner (below the touch joystick, clear of the tool belt)
+shows the frame rate averaged over half-second windows.
 
 ## Controls
 
@@ -285,6 +299,11 @@ Three.js dependency and can be tested in Node.
   mushrooms and fallen twigs as small vertex-colored geometry; `game-app.js`
   scatters them around the player. Trees blend per pixel between their near,
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
+- `assets/js/distant-islands.js` — `DistantIslands`: the horizon
+  archipelago as merged vertex-coloured terrain (irregular coastlines,
+  beach/cliff shores, foam ribbons, forest canopy masses, sea stacks)
+  with a shared procedural grain texture; seeded independently of the
+  world RNG, so saves and tree placement are unaffected
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing),
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player
