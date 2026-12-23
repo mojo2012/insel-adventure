@@ -68,6 +68,9 @@ assets, materials, lighting, vegetation, and performance optimization.
       grading, ambient occlusion, sun shafts and bloom (`atmosphere.js`).
 - [x] Near forest trees cast shadows at high quality; farther away the forest
       floor is darkened by forest cover.
+- [x] Eroded terrain with bays, sea stacks, arches, reefs and shallow-water
+      colors (`terrain-erosion.js`, `sea-rocks.js`).
+- [ ] Measure the finer terrain mesh and the sea rocks on a real GPU.
 - [x] Reeds with leaves and cattails, in belts along the lakes.
 - [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.

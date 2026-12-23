@@ -232,16 +232,25 @@ var groundColors, groundAttrs;
   var indices = new Uint32Array(seg * seg * 6);
   var ii = 0;
   var stride = softwareRenderer ? 4 : 1;
-  for (var iz2 = 0; iz2 < seg; iz2 += stride) {
-    for (var ix2 = 0; ix2 < seg; ix2 += stride) {
-      var a2 = iz2 * row0 + ix2, b2 = a2 + stride, c2 = a2 + row0 * stride, d2 = c2 + stride;
-      indices[ii++] = a2; indices[ii++] = c2; indices[ii++] = b2;
-      indices[ii++] = b2; indices[ii++] = c2; indices[ii++] = d2;
+  var tiles = [], tileSize = 88;
+  for (var tz = 0; tz < seg; tz += tileSize) {
+    for (var tx = 0; tx < seg; tx += tileSize) {
+      var tile = { from: ii, low: 1e9, high: -1e9, half: tileSize * TERRAIN_STEP / 2 };
+      tile.x = -size / 2 + tx * TERRAIN_STEP + tile.half; tile.z = -size / 2 + tz * TERRAIN_STEP + tile.half;
+      for (var iz2 = tz; iz2 < Math.min(seg, tz + tileSize); iz2 += stride) {
+        for (var ix2 = tx; ix2 < Math.min(seg, tx + tileSize); ix2 += stride) {
+          var a2 = iz2 * row0 + ix2, b2 = a2 + stride, c2 = a2 + row0 * stride, d2 = c2 + stride;
+          indices[ii++] = a2; indices[ii++] = c2; indices[ii++] = b2;
+          indices[ii++] = b2; indices[ii++] = c2; indices[ii++] = d2;
+          tile.low = Math.min(tile.low, heights[a2], heights[d2]); tile.high = Math.max(tile.high, heights[a2], heights[d2]);
+        }
+      }
+      tile.to = ii;
+      tiles.push(tile);
     }
   }
   var geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geo.setIndex(new THREE.BufferAttribute(indices.subarray(0, ii), 1));
   var p = geo.attributes.position;
   var colors = new Float32Array(p.count * 3);
   groundColors = colors;
@@ -313,7 +322,9 @@ var groundColors, groundAttrs;
     }
     if (h > H(120) && vdist > VOLCANO.r) c.lerp(cRock, smooth(H(120), H(160), h) * 0.75);
     if (h > H(150) && vdist > VOLCANO.r * 0.92 && slope < 0.85) {
-      c.lerp(cSnow, smooth(H(150), H(178), h) * (1 - smooth(0.55, 0.85, slope) * 0.7));
+      /* Snow lies in hollows and on gentle ground; ribs stay bare. */
+      var drift = 26 * vnoise(x * 0.018 + 5.0, z * 0.018 + 29.0) + 14 * vnoise(x * 0.055, z * 0.055 + 12.0);
+      c.lerp(cSnow, smooth(H(150), H(190), h + H(drift)) * (1 - smooth(0.42, 0.72, slope)) * 0.94);
     }
     /* Volcano: dark basalt, ash at the crater, no snow. */
     if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
@@ -356,7 +367,7 @@ var groundColors, groundAttrs;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.setAttribute("aGround", new THREE.BufferAttribute(groundAttrs, 3));
-  geo.computeVertexNormals();
+  geo.setAttribute("normal", new THREE.BufferAttribute(terrainNormals(row, step), 3));
   var terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.98, metalness: 0, envMapIntensity: 0.10
   });
@@ -364,10 +375,29 @@ var groundColors, groundAttrs;
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTextures,
     "1.0 - smoothstep(0.80, 0.94, worldN.y)", H(118), { object: false });
-  var m = new THREE.Mesh(geo, terrainMat);
-  m.receiveShadow = true;
-  scene.add(m);
+  /* Tiles share all vertices; only those in view are drawn. */
+  tiles.forEach(function (tile) {
+    var g = new THREE.BufferGeometry();
+    ["position", "normal", "color", "aGround"].forEach(function (name) { g.setAttribute(name, geo.attributes[name]); });
+    g.setIndex(new THREE.BufferAttribute(indices.subarray(tile.from, tile.to), 1));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(tile.x, (tile.low + tile.high) / 2, tile.z),
+      Math.hypot(tile.half * 1.4143, (tile.high - tile.low) / 2) + 1);
+    var m = new THREE.Mesh(g, terrainMat);
+    m.receiveShadow = true;
+    scene.add(m);
+  });
 })();
+function terrainNormals(row, step) {
+  var normals = new Float32Array(row * row * 3);
+  for (var i = 0; i < row * row; i++) {
+    var gx = i % row, gz = Math.floor(i / row);
+    var l = gx > 0 ? i - 1 : i, r = gx < row - 1 ? i + 1 : i, u = gz > 0 ? i - row : i, d = gz < row - 1 ? i + row : i;
+    var nx = (terrainHeights[l] - terrainHeights[r]) / ((r - l) * step), nz = (terrainHeights[u] - terrainHeights[d]) / ((d - u) / row * step);
+    var len = Math.hypot(nx, 1, nz);
+    normals[i * 3] = nx / len; normals[i * 3 + 1] = 1 / len; normals[i * 3 + 2] = nz / len;
+  }
+  return normals;
+}
 
 /* ================= Water =================
    One shader for sea, lakes and rivers: depth colour, fresnel, moving wave normals, sun glints and foam. River water sits 0.85 above the flat bed and extends under the banks, so there are no gaps or z-fighting flicker. */
@@ -387,7 +417,7 @@ function makeWaterMaterial(kind) {
         uOpacity: { value: isRiver ? 0.93 : 0.90 }
       }
     ]),
-    defines: isRiver ? { RIVER: 1 } : (kind === "lake" ? { LAKE: 1 } : {}),
+    defines: isRiver ? { RIVER: 1 } : (kind === "lake" ? { LAKE: 1 } : { SEA: 1 }),
     vertexShader: [
       "#include <fog_pars_vertex>",
       "varying vec3 vWorld;",
@@ -423,6 +453,16 @@ function makeWaterMaterial(kind) {
       "#ifdef RIVER",
       "varying float vFoam;",
       "#endif",
+      "#ifdef SEA",
+      "#define SKY_GLOSS 0.64",
+      "#else",
+      "#define SKY_GLOSS 0.80",
+      "#endif",
+      "#ifdef SEA",
+      "/* Water depth from 8 m (0) to 1 m above the sea (1). */",
+      "uniform sampler2D uSeabed;",
+      "uniform float uSeabedSize;",
+      "#endif",
       "float whash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
       "float wnoise(vec2 p) {",
       "  vec2 i = floor(p), f = fract(p);",
@@ -430,6 +470,12 @@ function makeWaterMaterial(kind) {
       "  return mix(mix(whash(i), whash(i + vec2(1, 0)), u.x),",
       "             mix(whash(i + vec2(0, 1)), whash(i + vec2(1, 1)), u.x), u.y);",
       "}",
+      "#ifdef SEA",
+      "vec2 waveSlope(vec2 p) {",
+      "  float here = wnoise(p);",
+      "  return vec2(wnoise(p + vec2(0.18, 0.0)) - here, wnoise(p + vec2(0.0, 0.18)) - here) / 0.18;",
+      "}",
+      "#endif",
       "void main() {",
       "  vec2 flowUv;",
       "  float edge;",
@@ -454,15 +500,37 @@ function makeWaterMaterial(kind) {
       "    (n1 - 0.5) * 0.55 + (n3 - 0.5) * 0.30,",
       "    1.0,",
       "    (n2 - 0.5) * 0.55 + (n1 - 0.5) * 0.25));",
+      "#ifdef SEA",
+      "  /* Real sea: slopes of several wave trains, from swell to ripples. */",
+      "  float away = length(cameraPosition - vWorld);",
+      "  vec2 slope = waveSlope(vWorld.xz * 0.075 + vec2(uTime * 0.10, uTime * 0.05)) * 0.13;",
+      "  slope += waveSlope(vWorld.zx * 0.31 + vec2(-uTime * 0.21, uTime * 0.16)) * 0.13 * exp(-away * 0.004);",
+      "  slope += waveSlope(vWorld.xz * 1.13 + vec2(uTime * 0.42, -uTime * 0.31)) * 0.11 * exp(-away * 0.016);",
+      "  slope += waveSlope(vWorld.zx * 3.7 + uTime * 0.7) * 0.06 * exp(-away * 0.06);",
+      "  N = normalize(vec3(-slope.x, 1.0, -slope.y));",
+      "#endif",
       "  vec3 V = normalize(cameraPosition - vWorld);",
+      "#ifdef SEA",
+      "  float fres = pow(1.0 - max(dot(N, V), 0.0), 5.0);",
+      "#else",
       "  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);",
+      "#endif",
       "  /* Deep dark centre, shallow bright banks. */",
       "  float depthMix = smoothstep(1.0, 0.15, edge);",
       "  vec3 col = mix(uShallow, uDeep, depthMix * 0.85 + n1 * 0.15);",
+      "#ifdef SEA",
+      "  vec2 bedUv = vWorld.xz / uSeabedSize + 0.5;",
+      "  bool charted = bedUv.x > 0.0 && bedUv.y > 0.0 && bedUv.x < 1.0 && bedUv.y < 1.0;",
+      "  float depth = charted ? 8.0 - 9.0 * texture2D(uSeabed, bedUv).r : 8.0;",
+      "  /* Turquoise over the sand, patches of darker bottom, then deep blue. */",
+      "  vec3 lagoon = vec3(0.045, 0.33, 0.34) * (0.80 + 0.35 * wnoise(vWorld.xz * 0.045));",
+      "  col = mix(lagoon, col, smoothstep(0.6, 6.5, depth));",
+      "  depthMix = smoothstep(0.2, 5.0, depth);",
+      "#endif",
       "  col *= uAmbient * 0.55 + uSunColor * max(uSunDir.y, 0.0) * 0.17;",
       "  /* Reflected sky: haze at the horizon, blue overhead. */",
       "  vec3 R = reflect(-V, N); R.y = abs(R.y);",
-      "  col = mix(col, mix(hazeColor(R), uSky, 1.0 - exp(-R.y * 4.2)), 0.04 + fres * 0.80);",
+      "  col = mix(col, mix(hazeColor(R), uSky, 1.0 - exp(-R.y * 4.2)), 0.04 + fres * SKY_GLOSS);",
       "  /* Sun glints on the waves. */",
       "  vec3 H = normalize(V + normalize(uSunDir));",
       "  float spec = pow(max(dot(N, H), 0.0), 140.0);",
@@ -474,9 +542,21 @@ function makeWaterMaterial(kind) {
       "  foamBand = max(foamBand * 0.8, vFoam);",
       "#endif",
       "  float foamN = wnoise(vec2(flowUv.x * 6.0, flowUv.y * 9.0));",
+      "#ifdef SEA",
+      "  /* Breakers roll in over the shallows and run out on the sand. */",
+      "  float ragged = wnoise(vWorld.xz * 0.11 + uTime * 0.05) * 1.1 + wnoise(vWorld.xz * 0.028) * 1.6;",
+      "  float roll = fract(depth * 0.55 + ragged + uTime * 0.085);",
+      "  float surf = smoothstep(0.70, 0.96, roll) * (1.0 - smoothstep(0.96, 1.0, roll)) * smoothstep(2.3, 0.5, depth);",
+      "  float wash = smoothstep(0.34 + 0.18 * sin(uTime * 0.55 + ragged * 5.0), 0.0, depth);",
+      "  foamBand = clamp(max(surf, wash) * step(-0.9, depth), 0.0, 1.0);",
+      "  foamN = wnoise(vWorld.xz * 1.9 + uTime * 0.2) * 0.6 + wnoise(vWorld.xz * 5.1 - uTime * 0.3) * 0.4;",
+      "#endif",
       "  float foam = foamBand * smoothstep(0.45, 0.8, foamN + foamBand * 0.35);",
       "  col = mix(col, uAmbient * 0.45 + uSunColor * max(uSunDir.y, 0.0) * 0.22, clamp(foam, 0.0, 1.0) * 0.85);",
       "  float alpha = uOpacity * (0.82 + 0.18 * depthMix);",
+      "#ifdef SEA",
+      "  alpha = mix(0.30 + fres * 0.5, uOpacity, smoothstep(0.0, 4.2, depth));",
+      "#endif",
       "  alpha = max(alpha, clamp(foam, 0.0, 1.0) * 0.95);",
       "  gl_FragColor = vec4(col, alpha);",
       "#include <tonemapping_fragment>",
@@ -486,6 +566,16 @@ function makeWaterMaterial(kind) {
   });
 }
 var seaWaterMat = makeWaterMaterial("sea");
+(function chartSeabed() {
+  var n = TERRAIN_SEG + 1, data = new Uint8Array(n * n);
+  for (var i = 0; i < n * n; i++) data[i] = 255 * clamp((terrainHeights[i] + 8) / 9, 0, 1);
+  var chart = new THREE.DataTexture(data, n, n, THREE.RedFormat);
+  chart.unpackAlignment = 1;
+  chart.magFilter = chart.minFilter = THREE.LinearFilter;
+  chart.needsUpdate = true;
+  seaWaterMat.uniforms.uSeabed = { value: chart };
+  seaWaterMat.uniforms.uSeabedSize = { value: TERRAIN_SIZE };
+})();
 var lakeWaterMat = makeWaterMaterial("lake");
 var riverWaterMat = makeWaterMaterial("river");
 var waterMats = [seaWaterMat, lakeWaterMat, riverWaterMat];
@@ -981,6 +1071,11 @@ class InstanceBatcher {
         chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();
       mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
         (self.software ? 0.15 : (innerWidth < 700 ? 0.72 : 1));
+      /* Distances count from the chunk centre: what can be picked up must
+         show even to a player standing in the chunk's far corner. */
+      if (PICKUP_PARTS[bucket.part]) {
+        mesh.userData.viewDist = Math.max(mesh.userData.viewDist, CHUNK * 0.71 + 45);
+      }
       mesh.matrixAutoUpdate = false;
       bucket.entries.forEach(function (entry, idx) {
         entry.mesh = mesh; entry.index = idx;
@@ -1045,6 +1140,7 @@ class InstanceBatcher {
     }
   }
 }
+var PICKUP_PARTS = { coconut: 1, berry: 1, shrub: 1, log: 1, rock: 1 };
 var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
 var _dummy = new THREE.Object3D();
 var _tmpColor = new THREE.Color();
@@ -3892,6 +3988,7 @@ function refreshToolVisibility() {
 var ITEMS = IA.Catalogs.items;
 var nodes = [], nodeCells = {};
 function addNode(type, x, z) {
+  if (terrain.waterDepthAt(x, z) > 0.2) return;
   var y = groundH(x, z);
   var refs = [], bushes = [];
   var k, ref;
@@ -4104,6 +4201,20 @@ withStoneRng(function () {
   }
 });
 
+/* Stacks, arches and reefs in the sea, big rocks on the beaches. */
+var seaRocks = IA.SeaRocks.create(THREE, {
+  world: { terrain: terrain, clearOf: function (x, z, r) {
+    return Math.hypot(x - SPAWN.x, z - SPAWN.z) > 52 + r &&
+      Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 14 + r &&
+      wrecks.every(function (w) { return Math.hypot(x - w.x, z - w.z) > 13 + r; }) &&
+      nodes.every(function (n) { return Math.abs(n.x - x) > r + 1.5 || Math.abs(n.z - z) > r + 1.5; }) &&
+      boulders.every(function (b) { return Math.hypot(b.x - x, b.z - z) > r + b.s; });
+  } },
+  boulders: nature.geo.boulders, rock: nature.geo.rock,
+  rockMaterial: nature.rockMaterial(0x8b867c, H(118), { mossScale: 0.45 }),
+  addSolid: function (ax, az, bx, bz, r) { collisionGrid.addCapsule(ax, az, bx, bz, r, { rock: true }); }
+});
+scene.add(seaRocks);
 thinTrees();
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
@@ -4111,9 +4222,9 @@ forestStreamer.update(SPAWN.x, SPAWN.z, true);
 updateChunkVisibility(SPAWN.x, SPAWN.z);
 refreshLocalGround(SPAWN.x, SPAWN.z);
 
-/* Selection ring. */
-var ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.18, 40),
-  new THREE.MeshBasicMaterial({ color: 0xffd97a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+/* Selection ring: a thin, faint line around what E would use. */
+var ring = new THREE.Mesh(new THREE.RingGeometry(0.965, 1.0, 64),
+  new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
 ring.visible = false; ring.renderOrder = 3;
 scene.add(ring);
 var ghostRing = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 44),
@@ -7179,6 +7290,8 @@ function saveNum(v, fallback, min, max) {
   return isFinite(v) ? clamp(v, min, max) : fallback;
 }
 function applySave(d) {
+  /* Ids of trees, boulders and gathered things only fit the same terrain. */
+  var sameWorld = d.v === saveRepository.version;
   var safe = terrain.findSafePosition(d.px, d.pz);
   S.px = safe.x; S.pz = safe.z;
   S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
@@ -7299,7 +7412,7 @@ function applySave(d) {
     updateConstructionVisual();
   }
   refreshCraftPanel(true);
-  if (Array.isArray(d.boulders)) {
+  if (sameWorld && Array.isArray(d.boulders)) {
     d.boulders.slice(0, 2000).forEach(function (entry) {
       if (!Array.isArray(entry)) return;
       var b = boulders[entry[0]];
@@ -7317,7 +7430,7 @@ function applySave(d) {
       }
     });
   }
-  if (d.v >= 3 && Array.isArray(d.felled)) {
+  if (sameWorld && Array.isArray(d.felled)) {
     d.felled.slice(0, 4000).forEach(function (f) {
       if (!Array.isArray(f)) return;
       var tree = treeRegistry[f[0]];
@@ -7333,14 +7446,14 @@ function applySave(d) {
       });
     });
   }
-  if (d.v >= 3) forestStreamer.restoreFelled(d.forestFelled);
+  if (sameWorld) forestStreamer.restoreFelled(d.forestFelled);
   updatePlanted();
   regrowCheck();
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
   if (Array.isArray(d.landmarks)) {
     LANDMARKS.forEach(function (lm, i) { lm.found = !!d.landmarks[i]; });
   }
-  if (d.v >= 3 && Array.isArray(d.nodes)) {
+  if (sameWorld && Array.isArray(d.nodes)) {
     d.nodes.forEach(function (nd) {
       if (!Array.isArray(nd)) return;
       var n = nodes[nd[0]];
@@ -7644,7 +7757,7 @@ function freshWaterNear() {
     return { kind: "water", label: "im Wasser", x: S.px, z: S.pz };
   }
   var ri = riverInfo(S.px, S.pz);
-  if (ri && !ri.dry && ri.dist < 15 && gH < ri.bed + 2.7) {
+  if (ri && !ri.dry && ri.bed > 0.35 && ri.dist < 15 && gH < ri.bed + 2.7) {
     return { kind: "river", label: "am Fluss", x: S.px, z: S.pz };
   }
   for (i = 0; i < LAKES.length; i++) {
@@ -7659,7 +7772,8 @@ function freshWaterNear() {
 function saltWaterNear() {
   if (freshWaterNear()) return false;
   var gH = groundH(S.px, S.pz);
-  return coastDist(S.px, S.pz) > 0.965 && gH < 1.0;
+  /* Only when really standing in the sea, not just walking along it. */
+  return waterLevelAt(S.px, S.pz) - gH > 0.15;
 }
 function drinkDirect(src) {
   if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
@@ -7876,22 +7990,22 @@ function nearestInteract() {
       label: item.verb === "pflücken" ? "Pflücken" : "Sammeln",
       prompt: "<b>E</b> — " + item.label + " " + item.verb,
       x: S.nearNode.x, z: S.nearNode.z,
-      ringScale: S.nearNode.type === "apple" ? 1.6 : 1 };
+      ringScale: S.nearNode.type === "berry" ? 1.25 : 0.72 };
   } else if (S.nearTree) {
     var t = S.nearTree;
     if (S.tools.axe && S.tools.equipped === "axe") {
       act = { kind: "chop", tree: t, label: "Fällen",
         prompt: "<b>E</b> — " + t.label + " fällen (noch " + t.hp +
           (t.hp === 1 ? " Schlag" : " Schläge") + ")",
-        x: t.x, z: t.z, ringScale: 1.2 + t.s * 0.35 };
+        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
     } else if (S.tools.axe) {
       act = { kind: "equipAxe", tree: t, label: "Axt ausrüsten",
         prompt: "<b>1</b> — Axt ausrüsten, dann " + t.label + " fällen",
-        x: t.x, z: t.z, ringScale: 1.2 + t.s * 0.35 };
+        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
     } else {
       act = { kind: "craftAxe", tree: t, label: "Axt herstellen",
         prompt: "Für diesen Baum brauchst du eine Axt (Taste <b>B</b>).",
-        x: t.x, z: t.z, ringScale: 1.2 + t.s * 0.35 };
+        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
     }
   } else if (hole) {
     var age = holeAgeDays(hole);
@@ -7938,7 +8052,8 @@ function nearestInteract() {
     prompt.classList.add("show");
     actBtn.innerHTML = act.label + " <small>E</small>";
     actBtn.classList.add("ready");
-    ring.visible = true;
+    /* Nothing to point at when the action happens where the player stands. */
+    ring.visible = Math.hypot(act.x - S.px, act.z - S.pz) > 0.1;
     if (act.kind === "sleep" && act.spot.ref) {
       ring.position.set(act.x, act.spot.ref.floorY + 0.14, act.z);
       ring.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
@@ -8041,6 +8156,7 @@ function update(dt, tNow) {
     b.g.visible = !isNight();
   });
   windTime.value = tNow;
+  seaRocks.userData.update(tNow);
   updateButterflies(dt, tNow);
   if (S.toolSwing > 0) S.toolSwing = Math.max(0, S.toolSwing - dt);
   if (S.drinkAnim > 0) S.drinkAnim = Math.max(0, S.drinkAnim - dt);
@@ -8148,7 +8264,7 @@ function update(dt, tNow) {
   if (Math.hypot(S.px - lastGroundX, S.pz - lastGroundZ) > 7) {
     refreshLocalGround(S.px, S.pz);
   }
-  ring.material.opacity = 0.65 + Math.sin(tNow * 5) * 0.3;
+  ring.material.opacity = 0.30 + Math.sin(tNow * 2.2) * 0.07;
   if (S.buildOpen && S.mode === "playing" && buildTab !== "tools") {
     var spot = buildSpot(S.buildKind);
     ghostRing.visible = true;

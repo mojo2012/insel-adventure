@@ -101,11 +101,11 @@
   // Low-density trail corridors keep key routes readable through the much
   // denser forest without turning them into roads.
   var AUTHORED_TRAILS = [
-    [[0, 1880], [-30, 1450], [-80, 1050], [-160, 650], [-330, 260], [-500, 80]],
+    [[0, 1880], [-30, 1450], [-80, 1050], [-160, 650], [-300, 260], [-258, 90]],
     [[0, 1880], [180, 1500], [330, 1180], [365, 1040], [300, 760], [170, 520]],
-    [[-500, 80], [-470, -60], [-390, -150], [-450, -230], [-360, -270], [-300, -360], [-260, -430]],
-    [[365, 1040], [650, 900], [820, 700], [980, 640], [1250, 760]],
-    [[-850, 1180], [-820, 760], [-700, 360], [-560, 60]]
+    [[-258, 90], [-238, -60], [-190, -190], [-100, -290], [-40, -390], [-90, -480], [-180, -520], [-250, -515]],
+    [[365, 1040], [650, 900], [800, 790], [990, 690], [1250, 760]],
+    [[-850, 1180], [-820, 760], [-700, 360], [-630, 235]]
   ];
 
   /**
@@ -114,8 +114,9 @@
    * query, which all current callers do.
    */
   class RiverSystem {
-    constructor(config) {
+    constructor(config, lakes) {
       this.config = config;
+      this.lakes = lakes;
       this.segments = [];
       this.grid = {};
       this.result = { dist: 1e9, bed: 0, valley: 60, prog: 0, ford: 0, dry: false, river: null };
@@ -166,6 +167,14 @@
           river.path.push({ x: x, z: z, bed: lerp(p1[2], p2[2], t), prog: 0, half: 6 });
         }
       }
+      /* A stream drops into its lake instead of crossing it on a dam. */
+      river.path.forEach(function (p) {
+        this.lakes.forEach(function (lake) {
+          var out = Math.hypot(p.x - lake.x, p.z - lake.z) - lake.r * 0.97;
+          if (out < 0) p.bed = Math.min(p.bed, Math.max(lake.floor, lake.level - 1.2 + out * 0.12));
+          else p.bed = Math.min(p.bed, lake.level - 1.2 + out * 0.42);
+        });
+      }, this);
       river.path.forEach(function (p, idx) {
         p.prog = idx / (river.path.length - 1);
       });
@@ -276,8 +285,9 @@
       this.trails = AUTHORED_TRAILS.map(function (trail) {
         return trail.map(function (p) { return [p[0] * scale, p[1] * scale]; });
       });
-      this.riverSystem = new RiverSystem(config);
+      this.riverSystem = new RiverSystem(config, this.lakes);
       this.rivers = this.riverSystem.rivers;
+      this.buildCoastline();
 
       this.spawn = { x: 0, z: this.coastRadius(Math.PI / 2) - 58 * Math.max(0.75, scale) };
       this.lighthouse = { x: 170 * scale, z: 0 };
@@ -289,6 +299,8 @@
         z: Math.sin(wreckAngle) * this.coastRadius(wreckAngle) * 0.982
       };
       this.landmarks = this.buildLandmarks();
+      this.buildRelief();
+      this.levelLandmarks();
       this.buildTrailProfiles();
       this.buildHeightGrid();
     }
@@ -308,11 +320,41 @@
       ];
     }
 
+    /**
+     * Coast radius by direction: a gently deformed circle with bays and
+     * headlands. River mouths, the starting beach, the lighthouse and the
+     * second wreck keep the authored radius their positions rely on.
+     */
+    buildCoastline() {
+      var steps = 4096, noise = this.noise, table = new Float32Array(steps + 1);
+      var calm = [Math.PI / 2, -2.28, Math.atan2(-1, 170 / 1900)];
+      this.rivers.forEach(function (river) {
+        var mouth = river.pts[river.pts.length - 1];
+        if (!river.dry && Math.hypot(mouth[0], mouth[1]) > 0.9 * this.config.coastRadius) calm.push(Math.atan2(mouth[1], mouth[0]));
+      }, this);
+      for (var i = 0; i <= steps; i++) {
+        var theta = (i / steps) * 2 * Math.PI - Math.PI, c = Math.cos(theta), s = Math.sin(theta), free = 1;
+        calm.forEach(function (angle) {
+          free *= smooth(0.05, 0.20, Math.abs(Math.atan2(Math.sin(theta - angle), Math.cos(theta - angle))));
+        });
+        table[i] = this.config.coastRadius * (1
+          + 0.028 * Math.sin(3 * theta + 1.3)
+          + 0.018 * Math.sin(5 * theta - 0.7)
+          + 0.009 * Math.sin(8 * theta + 2.1)
+          + free * (0.095 * noise.value(c * 3.1 + 21.4, s * 3.1 + 5.2)
+            + 0.052 * noise.value(c * 7.3 + 3.7, s * 7.3 + 31.8)
+            + 0.022 * noise.value(c * 17 + 47.1, s * 17 + 11.9)
+            + 0.008 * noise.value(c * 41 + 7.7, s * 41 + 63.3)));
+      }
+      this.coastTable = table;
+    }
+
     coastRadius(theta) {
-      return this.config.coastRadius * (1
-        + 0.028 * Math.sin(3 * theta + 1.3)
-        + 0.018 * Math.sin(5 * theta - 0.7)
-        + 0.009 * Math.sin(8 * theta + 2.1));
+      var steps = this.coastTable.length - 1;
+      var t = (theta / (2 * Math.PI) + 0.5) % 1;
+      if (t < 0) t += 1;
+      var i = Math.min(steps - 1, Math.floor(t * steps));
+      return lerp(this.coastTable[i], this.coastTable[i + 1], t * steps - i);
     }
 
     coastDistance(x, z) {
@@ -337,19 +379,18 @@
     }
 
     /**
-     * Base relief before lakes and rivers are carved. Compared with the
-     * previous island this deliberately creates Gothic-like height
-     * differences: taller peaks/ridges, sharp plateau rims, coastal cliff
-     * sectors and terraced cliff bands in the highlands.
+     * The land as it was "lifted up", before water shaped it: coast profile,
+     * rolling lowland, peaks, ridge lines, plateaus and the volcano cone.
+     * Coordinates are bent by noise, so no feature keeps the outline of the
+     * circle or line it is authored as.
      */
-    baseHeightAt(x, z) {
+    upliftAt(x, z) {
       var config = this.config;
       var scale = config.scale;
       var heightScale = config.heightScale;
+      var noise = this.noise;
       var nx = x / scale, nz = z / scale;
-      var radius = Math.sqrt(x * x + z * z);
-      var theta = Math.atan2(z, x);
-      var d = radius / this.coastRadius(theta);
+      var d = this.coastDistance(x, z);
       var profile = [
         [0, 44], [0.25, 39], [0.45, 31], [0.65, 22], [0.8, 13.5],
         [0.9, 6.8], [0.95, 3.8], [0.975, 1.9], [0.99, 0.5], [1, -0.35],
@@ -365,131 +406,208 @@
         }
       }
       if (h > 0) h *= heightScale;
+      if (d > 1.04) return h;
 
       var inland = smooth(0.985, 0.86, d);
       var peakFade = smooth(0.99, 0.90, d);
       var spawnFade = 0.22 + 0.78 * smooth(35, 230,
         Math.hypot(x - this.spawn.x, z - this.spawn.z));
 
-      h += this.noise.fbm(nx * 0.00145 + 3.1, nz * 0.00145 + 8.7) *
-        22 * heightScale * inland * spawnFade;
-      h += this.noise.value(nx * 0.0042 + 41.0, nz * 0.0042 + 19.0) *
-        7.5 * heightScale * inland * spawnFade;
-      h += this.noise.value(nx * 0.0095 + 21.0, nz * 0.0095 + 4.0) *
-        2.4 * heightScale * smooth(0.99, 0.93, d);
-      h += this.noise.value(x * 0.021, z * 0.021) * 0.35 * smooth(0.995, 0.97, d);
+      h += noise.fbm(nx * 0.00145 + 3.1, nz * 0.00145 + 8.7) * 22 * heightScale * inland * spawnFade;
+      h += noise.value(nx * 0.0042 + 41.0, nz * 0.0042 + 19.0) * 11 * heightScale * inland * spawnFade;
+      h += noise.value(nx * 0.0095 + 21.0, nz * 0.0095 + 4.0) * 4.5 * heightScale * inland * spawnFade;
+      if (peakFade <= 0) return h;
 
-      if (peakFade > 0) {
-        var peakAdd = 0;
-        for (var p = 0; p < this.peaks.length; p++) {
-          var peak = this.peaks[p];
-          var dx = x - peak.x, dz = z - peak.z;
-          var limit = peak.s * 1.82;
-          var distance2 = dx * dx + dz * dz;
-          if (distance2 < limit * limit) {
-            var add = peak.h * Math.pow(1 - distance2 / (limit * limit), 1.22);
-            if (add > peakAdd) peakAdd = add;
-          }
+      /* Bend the coordinates; the authored summit keeps its place. */
+      var bend = scale * smooth(40, 300, Math.hypot(x - this.peaks[0].x, z - this.peaks[0].z));
+      var bx = x + bend * (130 * noise.value(nx * 0.0021 + 5.5, nz * 0.0021 + 81.0) + 42 * noise.value(nx * 0.0071 + 15.5, nz * 0.0071 + 27.0));
+      var bz = z + bend * (130 * noise.value(nx * 0.0021 + 95.5, nz * 0.0021 + 12.0) + 42 * noise.value(nx * 0.0071 + 65.5, nz * 0.0071 + 47.0));
+
+      var peakAdd = 0;
+      for (var p = 0; p < this.peaks.length; p++) {
+        var peak = this.peaks[p];
+        var dx = bx - peak.x, dz = bz - peak.z;
+        var limit = peak.s * 1.82;
+        var distance2 = dx * dx + dz * dz;
+        if (distance2 < limit * limit) {
+          peakAdd = Math.max(peakAdd, peak.h * Math.pow(1 - distance2 / (limit * limit), 1.5));
         }
-        h += peakAdd * peakFade;
+      }
+      h += peakAdd * peakFade;
 
-        for (var g = 0; g < this.ridges.length; g++) {
-          var ridge = this.ridges[g];
-          var abx = ridge.x2 - ridge.x1, abz = ridge.z2 - ridge.z1;
-          var length2 = abx * abx + abz * abz;
-          var rt = clamp(((x - ridge.x1) * abx + (z - ridge.z1) * abz) / length2, 0, 1);
-          var rdx = x - (ridge.x1 + abx * rt);
-          var rdz = z - (ridge.z1 + abz * rt);
-          var ridgeDistance = Math.sqrt(rdx * rdx + rdz * rdz);
-          var ridgeWidth = ridge.w * 1.12;
-          if (ridgeDistance < ridgeWidth) {
-            var taper = Math.pow(Math.sin(Math.PI * rt), 0.6);
-            var across = Math.pow(1 - Math.pow(ridgeDistance / ridgeWidth, 2), 2.15);
-            var crest = 0.86 + 0.22 * Math.sin(rt * 21 + g * 2.7) +
-              0.12 * Math.sin(rt * 47 + g * 5.1);
-            h += ridge.h * taper * across * crest * peakFade;
-          }
+      for (var g = 0; g < this.ridges.length; g++) {
+        var ridge = this.ridges[g];
+        var abx = ridge.x2 - ridge.x1, abz = ridge.z2 - ridge.z1;
+        var length2 = abx * abx + abz * abz;
+        var rt = clamp(((bx - ridge.x1) * abx + (bz - ridge.z1) * abz) / length2, 0, 1);
+        var ridgeDistance = Math.hypot(bx - (ridge.x1 + abx * rt), bz - (ridge.z1 + abz * rt));
+        var ridgeWidth = ridge.w * 1.12;
+        if (ridgeDistance < ridgeWidth) {
+          var taper = Math.pow(Math.sin(Math.PI * rt), 0.6);
+          /* A sharp crest line with saddles and tops. */
+          var across = Math.pow(1 - ridgeDistance / ridgeWidth, 1.6);
+          var crest = 1.05 + 0.40 * noise.value(rt * 5 + g * 9.7, g * 3.3 + 0.5);
+          h += ridge.h * taper * across * crest * peakFade;
         }
       }
 
-      var hill = smooth(14 * heightScale, 82 * heightScale, h);
-      var ridged = 1 - Math.abs(this.noise.value(
-        nx * 0.0029 + 51.3, nz * 0.0029 + 23.7));
-      h += (ridged * ridged - 0.40) * 20 * heightScale * hill * inland * spawnFade;
-      var rockRibs = 1 - Math.abs(this.noise.value(
-        nx * 0.0075 + 17.0, nz * 0.0075 + 44.0));
-      h += (Math.pow(rockRibs, 3) - 0.24) * 8 * heightScale * hill * inland;
+      /* Mountain mass between the authored features. */
+      var hill = smooth(18 * heightScale, 85 * heightScale, h);
+      var ridged = 1 - Math.abs(noise.value(bx / scale * 0.0033 + 51.3, bz / scale * 0.0033 + 23.7));
+      h += (ridged * ridged - 0.40) * 34 * heightScale * hill * inland * spawnFade;
 
       for (var pl = 0; pl < this.plateaus.length; pl++) {
         var plateau = this.plateaus[pl];
-        var plateauDistance = Math.hypot(x - plateau.x, z - plateau.z) / plateau.r;
-        if (plateauDistance < 1.08) {
-          // A narrow rim blend makes the plateau edge read as a cliff while
-          // the top remains a traversable highland.
-          var plateauFactor = smooth(1.03, 0.86, plateauDistance) * peakFade;
-          var target = plateau.h +
-            this.noise.value(nx * 0.004 + 13.1, nz * 0.004 + 6.3) * 2.4 * heightScale;
-          h = lerp(h, target, plateauFactor * 0.92);
+        var plateauDistance = Math.hypot(bx - plateau.x, bz - plateau.z) / plateau.r;
+        if (plateauDistance < 1.25) {
+          /* A cliff on one side, a long slope on the other. */
+          var steep = smooth(-0.35, 0.35, noise.value(nx * 0.0026 + 33.0, nz * 0.0026 + 9.0));
+          var plateauFactor = smooth(lerp(1.22, 1.03, steep), lerp(0.42, 0.90, steep), plateauDistance) * peakFade;
+          var target = plateau.h * (0.86 + 0.16 * noise.value(nx * 0.0021 + 1.4, nz * 0.0021 + 77.0)) +
+            noise.fbm(nx * 0.0052 + 13.1, nz * 0.0052 + 6.3) * 13 * heightScale;
+          h = lerp(h, target, plateauFactor * 0.88);
+        }
+      }
+
+      /* Volcano cone; erosion cuts its gullies, the crater comes later. */
+      var volcano = this.volcano;
+      var volcanoDistance = Math.hypot(lerp(x, bx, 0.35) - volcano.x, lerp(z, bz, 0.35) - volcano.z);
+      if (volcanoDistance < volcano.r * 1.18) {
+        h = lerp(h, 58 * heightScale, smooth(volcano.r * 1.18, volcano.r * 0.55, volcanoDistance) * 0.85);
+        if (volcanoDistance < volcano.r) {
+          var vt = clamp((volcanoDistance - 55 * scale) / (volcano.r - 55 * scale), 0, 1);
+          h += volcano.h * Math.pow(1 - vt, 1.45) * 1.06 * peakFade;
+        }
+      }
+      return h;
+    }
+
+    /** Let rivers carve the uplifted land on a coarse grid. */
+    buildRelief() {
+      var n = 384, size = this.config.terrainSize, step = size / (n - 1);
+      var relief = new Float32Array(n * n), fixed = new Uint8Array(n * n);
+      var noise = this.noise, scale = this.config.scale;
+      for (var c = 0; c < n * n; c++) {
+        var gx = c % n, gz = Math.floor(c / n), x = gx * step - size / 2, z = gz * step - size / 2;
+        relief[c] = this.upliftAt(x, z);
+        /* Channels start at random spots instead of along the grid. */
+        if (relief[c] > 0) relief[c] += (noise.hash(gx + 977, gz + 311) - 0.5) * 1.6;
+        if (this.coastDistance(x, z) > 0.965 || gx === 0 || gz === 0 || gx === n - 1 || gz === n - 1) fixed[c] = 1;
+        for (var i = 0; i < this.lakes.length; i++) {
+          var lake = this.lakes[i];
+          if (Math.hypot(x - lake.x, z - lake.z) < lake.r * 0.8) { relief[c] = lake.level; fixed[c] = 1; }
+        }
+        var river = this.riverInfo(x, z);
+        if (river && river.dist < step * 0.75) { relief[c] = Math.min(relief[c], river.bed + 1.5); fixed[c] = 1; }
+      }
+      InselAdventure.TerrainErosion.erode(relief, fixed, n, {
+        rounds: 14, cutting: 0.05, creep: 0.022,
+        /* Hard rock resists: that is where spurs and cliffs remain. */
+        hardness: function (cell) {
+          return 1.25 + 0.8 * noise.value((cell % n) * step / scale * 0.0031 + 8.8, Math.floor(cell / n) * step / scale * 0.0031 + 4.1);
+        }
+      });
+      this.relief = { heights: relief, n: n, step: step, half: size / 2 };
+    }
+
+    /** Smooth (quadratic B-spline) lookup of the eroded grid. */
+    reliefAt(x, z) {
+      var relief = this.relief, n = relief.n, heights = relief.heights;
+      var gx = clamp((x + relief.half) / relief.step, 1, n - 2.001), gz = clamp((z + relief.half) / relief.step, 1, n - 2.001);
+      var ix = Math.round(gx), iz = Math.round(gz), fx = gx - ix, fz = gz - iz;
+      var wx0 = 0.5 * (0.5 - fx) * (0.5 - fx), wx1 = 0.75 - fx * fx, wx2 = 0.5 * (0.5 + fx) * (0.5 + fx);
+      var wz = [0.5 * (0.5 - fz) * (0.5 - fz), 0.75 - fz * fz, 0.5 * (0.5 + fz) * (0.5 + fz)], h = 0;
+      for (var k = 0; k < 3; k++) {
+        var o = (iz + k - 1) * n + ix;
+        h += wz[k] * (heights[o - 1] * wx0 + heights[o] * wx1 + heights[o + 1] * wx2);
+      }
+      return h;
+    }
+
+    /**
+     * Relief before lakes and rivers are carved: the eroded land plus what
+     * is finer than its grid - rock ribs, cliff bands, sea cliffs, crater.
+     */
+    baseHeightAt(x, z) {
+      var config = this.config;
+      var scale = config.scale;
+      var heightScale = config.heightScale;
+      var noise = this.noise;
+      var nx = x / scale, nz = z / scale;
+      var theta = Math.atan2(z, x);
+      var d = Math.hypot(x, z) / this.coastRadius(theta);
+      var h = this.reliefAt(x, z);
+      if (d > 1.06) return h + noise.value(x * 0.013, z * 0.013) * 0.9;
+
+      var inland = smooth(0.985, 0.86, d);
+      var spawnFade = 0.22 + 0.78 * smooth(35, 230,
+        Math.hypot(x - this.spawn.x, z - this.spawn.z));
+      h += noise.value(x * 0.021, z * 0.021) * 0.35 * smooth(0.995, 0.97, d);
+      /* Hummocks in the lowland. */
+      h += noise.value(x * 0.0135 + 7.0, z * 0.0135 + 3.0) * 1.7 * inland * spawnFade;
+
+      var high = smooth(26 * heightScale, 95 * heightScale, h) * inland * spawnFade;
+      if (high > 0) {
+        /* Rock ribs and gullies between the grid cells of the erosion. */
+        var tx = x * 0.82 - z * 0.57 + 26 * noise.value(x * 0.011 + 60.0, z * 0.011 + 6.0);
+        var tz = x * 0.57 + z * 0.82 + 26 * noise.value(x * 0.011 + 16.0, z * 0.011 + 86.0);
+        var ribs = 1 - Math.abs(noise.value(tx * 0.0125 + 17.0, tz * 0.0125 + 44.0));
+        var fine = 1 - Math.abs(noise.value(tz * 0.036 + 3.0, tx * 0.036 + 91.0));
+        h += ((ribs * ribs - 0.42) * 11 + (fine * fine - 0.42) * 5) * high;
+      }
+
+      /* Cliff bands where hard layers come to light: broken, wandering up
+         and down, and only in some regions. */
+      if (h > 14 * heightScale && inland > 0) {
+        var region = smooth(-0.05, 0.45, noise.value(nx * 0.0019 + 71.0, nz * 0.0019 + 38.0));
+        var cliffMask = region * smooth(16 * heightScale, 50 * heightScale, h) * inland * spawnFade;
+        if (Math.hypot(x - this.volcano.x, z - this.volcano.z) < this.volcano.r) cliffMask *= 0.25;
+        if (cliffMask > 0) {
+          var layer = h / config.cliffStep + 0.9 * noise.value(nx * 0.0043 + 12.0, nz * 0.0043 + 55.0) +
+            0.25 * noise.value(nx * 0.019 + 31.0, nz * 0.019 + 2.0);
+          var fraction = layer - Math.floor(layer);
+          h += (smooth(0.62, 0.90, fraction) - fraction) * config.cliffStep * config.cliffStrength * cliffMask;
         }
       }
 
       // Coastal cliffs in selected sectors. The spawn beach and lighthouse
       // approach stay gentle; elsewhere the land can stand well above the sea
       // and then drop sharply at the coast line.
-      var cliffSector = smooth(-0.05, 0.55, this.noise.value(
+      var cliffSector = smooth(-0.05, 0.55, noise.value(
         Math.cos(theta) * 2.25 + 9.0, Math.sin(theta) * 2.25 - 4.0));
-      var spawnAngleDistance = Math.abs(Math.atan2(
-        Math.sin(theta - Math.PI / 2), Math.cos(theta - Math.PI / 2)));
-      var spawnProtection = smooth(0.10, 0.36, spawnAngleDistance);
-      var lighthouseProtection = smooth(90 * scale, 260 * scale,
-        Math.hypot(x - this.lighthouse.x, z - this.lighthouse.z));
-      var coastalCliff = smooth(0.83, 0.955, d) *
-        (1 - smooth(0.982, 1.003, d)) *
-        config.coastalCliffHeight * cliffSector *
-        spawnProtection * lighthouseProtection;
-      h += coastalCliff;
-
-      // Volcano cone with erosion ribs and a crater.
-      var volcano = this.volcano;
-      var vdx = x - volcano.x, vdz = z - volcano.z;
-      var volcanoDistance = Math.sqrt(vdx * vdx + vdz * vdz);
-      if (volcanoDistance < volcano.r * 1.18) {
-        var volcanoBase = 58 * heightScale +
-          this.noise.value(nx * 0.004 + 71.0, nz * 0.004 + 33.0) * 3 * heightScale;
-        h = lerp(h, volcanoBase,
-          smooth(volcano.r * 1.18, volcano.r * 0.55, volcanoDistance) * 0.85);
-        if (volcanoDistance < volcano.r) {
-          var vt = clamp((volcanoDistance - 55 * scale) /
-            (volcano.r - 55 * scale), 0, 1);
-          var volcanoAngle = Math.atan2(vdz, vdx);
-          var cone = volcano.h * Math.pow(1 - vt, 1.22);
-          cone *= 1 + 0.06 * Math.sin(volcanoAngle * 11 + vt * 7) +
-            0.05 * this.noise.value(
-              Math.cos(volcanoAngle) * 3.1 + 40.2,
-              Math.sin(volcanoAngle) * 3.1 + vt * 4.5);
-          h += cone * peakFade;
-          if (volcanoDistance < volcano.crater * 1.35) {
-            h -= 74 * heightScale * Math.pow(
-              smooth(volcano.crater * 1.3, volcano.crater * 0.25, volcanoDistance), 1.35);
-          }
-        }
+      if (cliffSector > 0) {
+        var spawnAngleDistance = Math.abs(Math.atan2(
+          Math.sin(theta - Math.PI / 2), Math.cos(theta - Math.PI / 2)));
+        var spawnProtection = smooth(0.10, 0.36, spawnAngleDistance);
+        var lighthouseProtection = smooth(90 * scale, 260 * scale,
+          Math.hypot(x - this.lighthouse.x, z - this.lighthouse.z));
+        var wreckProtection = smooth(55, 190,
+          Math.hypot(x - this.northWestWreck.x, z - this.northWestWreck.z));
+        var notch = 0.007 * noise.value(x * 0.022 + 5.0, z * 0.022 + 19.0) + 0.004 * noise.value(x * 0.061 + 35.0, z * 0.061 + 9.0);
+        h += smooth(0.80, 0.955, d) * (1 - 0.45 * smooth(0.978, 0.985, d + notch) - 0.55 * smooth(0.990, 0.997, d + notch)) *
+          config.coastalCliffHeight * cliffSector * spawnProtection * lighthouseProtection * wreckProtection *
+          (0.85 + 0.35 * noise.value(nx * 0.0062 + 2.0, nz * 0.0062 + 29.0));
       }
 
-      // Terraced cliff bands: most of each height step becomes a bench and
-      // the last part rises steeply. Masked to highlands so meadows, beaches
-      // and the spawn area remain friendly.
-      if (h > 10 * heightScale && inland > 0) {
-        var cliffMask = clamp(
-          smooth(16 * heightScale, 72 * heightScale, h) * 0.78 +
-          smooth(0.35, 0.85, ridged) * 0.38, 0, 1) * inland * spawnFade;
-        if (volcanoDistance < volcano.r * 0.72) cliffMask *= 0.35;
-        var step = config.cliffStep;
-        var band = Math.floor(h / step);
-        var fraction = h / step - band;
-        var terraced = (band + smooth(0.66, 0.94, fraction)) * step;
-        h = lerp(h, terraced, config.cliffStrength * cliffMask);
+      var volcano = this.volcano, crater = Math.hypot(x - volcano.x, z - volcano.z);
+      if (crater < volcano.crater * 1.35) {
+        crater *= 1 + 0.10 * noise.value(x * 0.012 / scale + 9.0, z * 0.012 / scale + 1.0);
+        h -= 74 * heightScale * Math.pow(
+          smooth(volcano.crater * 1.3, volcano.crater * 0.25, crater), 1.35);
       }
       return h;
+    }
+
+    /** Even ground for the stone circle, the giant tree and the ruins. */
+    levelLandmarks() {
+      this.sites = [];
+      this.sites = [2, 4, 5].map(function (index) {
+        var place = this.landmarks[index], sum = 0;
+        for (var i = 0; i < 12; i++) {
+          sum += this.carvedHeightAt(place.x + Math.cos(i * 0.5236) * 14, place.z + Math.sin(i * 0.5236) * 14);
+        }
+        return { x: place.x, z: place.z, h: sum / 12 };
+      }, this);
     }
 
     /**
@@ -515,7 +633,10 @@
       }
       var river = this.riverInfo(x, z);
       if (river) {
-        var valley = river.valley * (1 + 1.05 * river.ford);
+        /* The valley widens and narrows; walls are steep in the narrows. */
+        var wander = this.noise.value(x * 0.006 + 40.0, z * 0.006 + 13.0) * 0.45 +
+          this.noise.value(x * 0.021 + 4.0, z * 0.021 + 53.0) * 0.22;
+        var valley = Math.min(river.valley + 50, river.valley * (1 + 1.05 * river.ford) * (1 + wander));
         var bed = river.bed + river.ford * 0.5;
         var channel = this.riverChannelHalfWidth(river);
         if (river.dist <= channel) {
@@ -525,10 +646,14 @@
           h = bed;
         } else if (h > bed && river.dist < valley) {
           // Steep gorge walls away from fords, gentle banks at fords.
-          var exponent = 2.45 - 1.2 * river.ford;
+          var exponent = clamp(1.75 - wander * 1.3, 1.15, 2.6) * (1 - 0.35 * river.ford);
           var f = Math.pow((river.dist - channel) / (valley - channel), exponent);
           h = lerp(bed, h, f);
         }
+      }
+      for (var s = 0; s < this.sites.length; s++) {
+        var site = this.sites[s], away = Math.hypot(x - site.x, z - site.z);
+        if (away < 75) h = lerp(h, site.h, smooth(75, 24, away));
       }
       return h;
     }
@@ -571,12 +696,16 @@
           points.forEach(function (point, index) {
             point.h = clamp(smoothed[index], point.carved - 35, point.carved + 12);
           });
+          // Trails meet at their ends, so both must arrive at ground level.
+          var last = points[points.length - 1];
+          points[0].h = points[0].carved;
           var maxGrade = 0.52;
           for (var f = 1; f < points.length; f++) {
             var fd = Math.hypot(points[f].x - points[f - 1].x,
               points[f].z - points[f - 1].z);
             points[f].h = clamp(clamp(points[f].h, points[f - 1].h - fd * maxGrade, points[f - 1].h + fd * maxGrade), points[f].carved - 35, points[f].carved + 12);
           }
+          last.h = last.carved;
           for (var b2 = points.length - 2; b2 >= 0; b2--) {
             var bd = Math.hypot(points[b2].x - points[b2 + 1].x,
               points[b2].z - points[b2 + 1].z);

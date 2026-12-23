@@ -411,11 +411,11 @@
   #prompt {
     position: fixed; left: 50%; transform: translateX(-50%); z-index: 5;
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 82px);
-    padding: 8px 16px; border-radius: 999px; font-size: 15px; font-weight: 700;
+    padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 600;
     max-width: min(92vw, 620px); text-align: center; line-height: 1.35;
     opacity: 0; transition: opacity .18s ease; pointer-events: none;
   }
-  #prompt.show { opacity: 1; }
+  #prompt.show { opacity: .86; }
   #prompt b { color: #ffd97a; }
   #toast {
     position: fixed; left: 50%; top: 21%; transform: translate(-50%, -8px); z-index: 8;
@@ -802,6 +802,7 @@
 <script src="assets/three.min.js"></script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/save-repository.js"></script>
+<script src="assets/js/terrain-erosion.js"></script>
 <script src="assets/js/terrain-model.js"></script>
 <script src="assets/js/player-model.js"></script>
 <script src="assets/js/atmosphere.js"></script>
@@ -810,6 +811,7 @@
 <script src="assets/js/pit-model.js"></script>
 <script src="assets/js/ground-cover.js"></script>
 <script src="assets/js/undergrowth.js"></script>
+<script src="assets/js/sea-rocks.js"></script>
 <script src="assets/js/collision.js"></script>
 <script src="assets/js/distant-islands.js"></script>
 <script src="assets/js/game-app.js"></script>

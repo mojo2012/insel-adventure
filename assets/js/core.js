@@ -87,15 +87,15 @@
       this.coastRadius = this.baseCoastRadius * this.scale;
       this.terrainSize = 4700 * this.scale;
       this.terrainSegments = MathUtils.clamp(
-        Math.round(512 * Math.sqrt(this.scale)), 320, 640);
+        Math.round(704 * Math.sqrt(this.scale)), 440, 880);
       this.walkSpeed = 6.0;
       this.sprintSpeed = 9.2;
       this.seed = 20261212;
 
-      // Gothic-like relief: high plateaus, terraced cliff bands and deep
-      // river gorges. `cliffStrength` is the blend into terraced height.
+      // Gothic-like relief: high plateaus, cliff bands and deep river
+      // gorges. `cliffStrength` is how much of a band becomes a wall.
       this.cliffStrength = options.cliffStrength == null ? 0.72 : options.cliffStrength;
-      this.cliffStep = 15 * this.heightScale;
+      this.cliffStep = 27 * this.heightScale;
       this.coastalCliffHeight = 24 * this.heightScale;
       this.peakHeightMultiplier = 1.82;
       this.ridgeHeightMultiplier = 1.95;

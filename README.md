@@ -48,7 +48,11 @@ the normal size, keeping position, inventory, buildings and progress.
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
-the exact key **`insel-adventure-save-v1`** (save format version 3).
+the exact key **`insel-adventure-save-v1`** (save format version 4).
+Version 4 came with the eroded terrain: older saves keep position,
+inventory, vitals, tools and buildings, but the state of single trees,
+boulders and gathered things starts fresh, because those stand elsewhere
+now. Raise the version again whenever a change moves the generated world.
 That is the only persistent storage; the island size is part of the
 save payload, so there is no separate configuration key. The save
 contains position, view direction, vitals, inventory, tools, day/time,
@@ -64,9 +68,11 @@ the starting beach, in the island size chosen in the dialog.
 
 ## Terrain, forest and trees
 
-- **Cliffs:** much stronger height differences than before — tall peaks
-  and ridges, sharp plateau rims, terraced cliff bands, coastal cliffs
-  and deep river gorges with rapids and waterfall foam. Rock strata
+- **Relief:** peaks, ridges, plateaus and the volcano are "uplifted"
+  with noise-bent outlines, then rivers erode them on a coarse grid
+  (`terrain-erosion.js`), which leaves branching valleys, spurs and
+  ridges. Cliff bands appear only in some regions, the coast has bays,
+  headlands and cliffs, and river valleys widen and narrow. Rock strata
   colouring marks steep faces, and the island map shows relief and
   cliff shading. Authored trails are grade-limited ramps through the
   cliff country, and fords/bridges keep rivers crossable.
@@ -95,6 +101,10 @@ the starting beach, in the island size chosen in the dialog.
   collision, felling hits, wood yield and stump size scale with the
   tree (tiny saplings give little or no wood). Apples keep their
   original size.
+- **Sea rocks:** stacks, arches, reefs and big beach rocks
+  (`sea-rocks.js`) stand along the coast and far out at sea, with foam
+  where they meet the water. Rocks within reach are solid. The sea knows
+  its depth: turquoise shallows, breakers and a wash line on the sand.
 - **Butterflies** belong to fixed flower-meadow habitats derived from
   the flower distribution. They flutter between flowers and rest
   there by day; leaving a meadow leaves them behind, and dense forest,
@@ -270,6 +280,8 @@ Three.js dependency and can be tested in Node.
   authored island features scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding
   queries, forest-density mask and safe-position lookup for old saves
+- `assets/js/terrain-erosion.js` — `TerrainErosion`: river erosion on a
+  height grid, free of DOM and Three.js
 - `assets/js/save-repository.js` — `SaveGameRepository`: localStorage
   persistence under `insel-adventure-save-v1`, versioned with migration
 - `assets/js/player-model.js` — `PlayerModel`: the player character,
@@ -299,6 +311,8 @@ Three.js dependency and can be tested in Node.
   mushrooms and fallen twigs as small vertex-colored geometry; `game-app.js`
   scatters them around the player. Trees blend per pixel between their near,
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
+- `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in
+  and by the sea; own random sequence, instanced in sectors
 - `assets/js/distant-islands.js` — `DistantIslands`: the horizon
   archipelago as merged vertex-coloured terrain (irregular coastlines,
   beach/cliff shores, foam ribbons, forest canopy masses, sea stacks)

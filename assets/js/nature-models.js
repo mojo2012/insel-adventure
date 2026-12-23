@@ -681,6 +681,25 @@
     return t;
   }
 
+  /** Smooth only across shallow angles, so broken edges stay crisp. */
+  function creaseNormals(THREE, g, limit) {
+    var p = g.attributes.position, i, k, faces = [], at = {}, va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    function key(j) { return Math.round(p.getX(j) * 1e3) + "," + Math.round(p.getY(j) * 1e3) + "," + Math.round(p.getZ(j) * 1e3); }
+    for (i = 0; i < p.count; i += 3) {
+      va.fromBufferAttribute(p, i); vb.fromBufferAttribute(p, i + 1); vc.fromBufferAttribute(p, i + 2);
+      var n = vb.sub(va).cross(vc.sub(va)).clone();
+      faces.push({ n: n, u: n.clone().normalize() });
+      for (k = 0; k < 3; k++) (at[key(i + k)] = at[key(i + k)] || []).push(i / 3);
+    }
+    var nor = new Float32Array(p.count * 3);
+    for (i = 0; i < p.count; i++) {
+      var own = faces[Math.floor(i / 3)], total = new THREE.Vector3();
+      at[key(i)].forEach(function (f) { if (faces[f].u.dot(own.u) > limit) total.add(faces[f].n); });
+      total.normalize().toArray(nor, i * 3);
+    }
+    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  }
+
   /**
    * Rock: a ball cut by random planes, roughened, with hard edges where the
    * cuts meet. The same seed gives the same rock at every detail level.
@@ -703,22 +722,7 @@
       sum += Math.hypot(x, yy, z);
     }
     g.scale(meanRadius * p.count / sum, meanRadius * p.count / sum, meanRadius * p.count / sum);
-    /* Smooth only across shallow angles, so broken edges stay crisp. */
-    var faces = [], at = {}, va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
-    function key(j) { return Math.round(p.getX(j) * 1e3) + "," + Math.round(p.getY(j) * 1e3) + "," + Math.round(p.getZ(j) * 1e3); }
-    for (i = 0; i < p.count; i += 3) {
-      va.fromBufferAttribute(p, i); vb.fromBufferAttribute(p, i + 1); vc.fromBufferAttribute(p, i + 2);
-      var n = vb.sub(va).cross(vc.sub(va)).clone();
-      faces.push({ n: n, u: n.clone().normalize() });
-      for (k = 0; k < 3; k++) (at[key(i + k)] = at[key(i + k)] || []).push(i / 3);
-    }
-    var nor = new Float32Array(p.count * 3);
-    for (i = 0; i < p.count; i++) {
-      var own = faces[Math.floor(i / 3)], total = new THREE.Vector3();
-      at[key(i)].forEach(function (f) { if (faces[f].u.dot(own.u) > 0.80) total.add(faces[f].n); });
-      total.normalize().toArray(nor, i * 3);
-    }
-    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    creaseNormals(THREE, g, 0.80);
     g.deleteAttribute("uv");
     return g;
   }
@@ -939,7 +943,10 @@
           "      seedA * 1.6 * uRockObject + sin(vRockPos.x * 0.018 + vRockPos.z * 0.013) * 0.65;",
           "    float rockStrata = 0.5 + 0.5 * sin(rockStrataPhase * 3.14159);",
           "    float rockStrataBand = smoothstep(0.16, 0.84, rockStrata);",
-          "    float rockStrataLine = smoothstep(0.055, 0.0, abs(fract(rockStrataPhase + 0.5) - 0.5));",
+          "    /* Layers thinner than a pixel would shimmer on far mountains. */",
+          "    float rockStrataNear = 1.0 - smoothstep(0.12, 0.45, fwidth(vRockPos.y) * 0.40);",
+          "    rockStrataBand = mix(0.5, rockStrataBand, rockStrataNear);",
+          "    float rockStrataLine = rockStrataNear * smoothstep(0.055, 0.0, abs(fract(rockStrataPhase + 0.5) - 0.5));",
           "    rockAlbedo *= 0.96 + rockStrataBand * 0.07;",
           "    rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(1.05, 0.96, 0.86), rockStrataBand * 0.18);",
           "    rockAlbedo *= 1.0 - rockStrataLine * 0.10;",
@@ -1109,7 +1116,7 @@
   }
 
   InselAdventure.NatureModels = {
-    create: create, foliage: foliage, rock: rock,
+    create: create, foliage: foliage, rock: rock, creaseNormals: creaseNormals,
     textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, drawLeaf: drawLeaf }
   };
 })(typeof window !== "undefined" ? window : globalThis);
