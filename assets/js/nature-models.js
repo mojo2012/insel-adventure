@@ -47,13 +47,13 @@
   }
 
   /* ---------- Textures ---------- */
-  function dataTexture(THREE, data, w, h, srgb) {
+  function dataTexture(THREE, data, w, h, srgb, anisotropy) {
     var t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.generateMipmaps = true;
-    t.anisotropy = 8;
+    t.anisotropy = anisotropy || 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.needsUpdate = true;
     return t;
@@ -198,45 +198,200 @@
     return out;
   }
 
-  /** Rock surface: r = brightness, gb = slope of the relief, a = height. */
-  function rockTexture(THREE) {
-    var n = 512, heights = new Float32Array(n * n), x, y;
-    var cells = 6;
+  /**
+   * Procedural PBR-style rock maps, generated once and sampled triplanar in
+   * world space by the shader below (so sculpted rocks need no UVs and
+   * cliffs share the same surface without stretching).
+   *
+   * surface: RGB = albedo multiplier around 0.5 (cool/warm grey, brown,
+   *   ochre and rust mineral tints, pale quartz veins and flecks, dark mica),
+   *   A = relief height with fractured blocks, cracks and pits.
+   * mask: R = patchy moss potential, G = sparse lichen spots,
+   *   B/A = relief slope used as bump/normal detail.
+   *
+   * Both maps tile. Broad fields come from precomputed wrapped value-noise
+   * grids, which keeps the 512 x 512 generation cheap enough at boot.
+   */
+  function rockTextures(THREE, size, anisotropy) {
+    var n = size || 512, x, y, i;
+    var heights = new Float32Array(n * n);
+    var surface = new Uint8Array(n * n * 4);
+    var mask = new Uint8Array(n * n * 4);
+
+    function noiseGrid(period, seed) {
+      var grid = new Float32Array(period * period);
+      for (var gy = 0; gy < period; gy++) {
+        for (var gx = 0; gx < period; gx++) grid[gy * period + gx] = hash(gx, gy, seed);
+      }
+      return { period: period, grid: grid };
+    }
+    function sampleGrid(field, u, v) {
+      var px = field.period, py = field.period;
+      var gx = u * px, gy = v * py;
+      var ix = Math.floor(gx), iy = Math.floor(gy);
+      var fx = gx - ix, fy = gy - iy;
+      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      var x0 = ((ix % px) + px) % px, y0 = ((iy % py) + py) % py;
+      var x1 = (x0 + 1) % px, y1 = (y0 + 1) % py, g = field.grid;
+      return mix(mix(g[y0 * px + x0], g[y0 * px + x1], fx),
+        mix(g[y1 * px + x0], g[y1 * px + x1], fx), fy);
+    }
+    function fbmField(periods, seed) {
+      var layers = periods.map(function (period, layer) {
+        return { field: noiseGrid(period, seed + layer * 17), amp: Math.pow(0.55, layer) };
+      });
+      var total = layers.reduce(function (sum, layer) { return sum + layer.amp; }, 0);
+      return function (u, v) {
+        var sum = 0;
+        for (var layer = 0; layer < layers.length; layer++) {
+          sum += sampleGrid(layers[layer].field, u, v) * layers[layer].amp;
+        }
+        return sum / total;
+      };
+    }
+
+    var warpX = fbmField([3, 6, 12], 101);
+    var warpY = fbmField([3, 6, 12], 131);
+    var broad = fbmField([3, 6, 12, 24], 151);
+    var medium = fbmField([8, 16, 32, 64], 181);
+    var fine = fbmField([24, 48, 96, 160], 211);
+    var ridgeField = fbmField([5, 10, 20, 40], 241);
+    var warmthField = fbmField([2, 5, 11, 23], 271);
+    var ironField = fbmField([4, 9, 19, 41], 301);
+    var mossField = fbmField([3, 7, 15, 31, 63], 331);
+    var mossFineField = fbmField([18, 37, 79, 151], 361);
+    var lichenField = fbmField([9, 19, 41], 391);
+    var veinField = fbmField([4, 9, 18, 37], 421);
+
+    function cellular(u, v, cells, seed, squash) {
+      var gx = Math.floor(u * cells), gy = Math.floor(v * cells);
+      var d1 = 9, d2 = 9, id = 0;
+      for (var oy = -1; oy <= 1; oy++) {
+        for (var ox = -1; ox <= 1; ox++) {
+          var cx = gx + ox, cy = gy + oy;
+          var mx = ((cx % cells) + cells) % cells;
+          var my = ((cy % cells) + cells) % cells;
+          var dx = cx + 0.12 + hash(mx, my, seed) * 0.76 - u * cells;
+          var dy = (cy + 0.12 + hash(mx, my, seed + 1) * 0.76 - v * cells) * squash;
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d < d1) { d2 = d1; d1 = d; id = hash(mx, my, seed + 2); }
+          else if (d < d2) d2 = d;
+        }
+      }
+      return { edge: d2 - d1, center: d1, id: id };
+    }
+
     for (y = 0; y < n; y++) {
       for (x = 0; x < n; x++) {
         var u = x / n, v = y / n;
-        var wu = u + (tileFbm(u, v, 5, 5, 3, 101) - 0.5) * 0.20;
-        var wv = v + (tileFbm(u, v, 5, 5, 3, 131) - 0.5) * 0.20;
-        /* Broken blocks: distance to the border between random cells. */
-        var gx = Math.floor(wu * cells), gy = Math.floor(wv * cells), d1 = 9, d2 = 9, id = 0;
-        for (var oy = -1; oy <= 1; oy++) {
-          for (var ox = -1; ox <= 1; ox++) {
-            var cx = gx + ox, cy = gy + oy;
-            var mx = ((cx % cells) + cells) % cells, my = ((cy % cells) + cells) % cells;
-            var dx = cx + hash(mx, my, 7) - wu * cells, dy = cy + hash(mx, my, 8) - wv * cells;
-            var d = Math.sqrt(dx * dx + dy * dy * 1.6);
-            if (d < d1) { d2 = d1; d1 = d; id = hash(mx, my, 9); } else if (d < d2) d2 = d;
-          }
-        }
-        var crack = smooth(0.10, 0.0, d2 - d1);
-        var rough = tileFbm(u, v, 8, 8, 5, 151);
-        var ridge = 1 - Math.abs(tileFbm(wu, wv, 6, 10, 4, 171) * 2 - 1);
-        heights[y * n + x] = 0.42 * rough + 0.30 * ridge + 0.22 * id - 0.30 * crack;
+        i = (y * n + x) * 4;
+        var wu = u + (warpX(u, v) - 0.5) * 0.17;
+        var wv = v + (warpY(u, v) - 0.5) * 0.17;
+
+        /* Fractured blocks at two scales: large jointed faces, then smaller
+           chips. The narrow border between cells becomes a dark crack. */
+        var block = cellular(wu, wv, 7, 7, 1.22);
+        var chip = cellular(wu + 0.37, wv + 0.19, 17, 47, 1.08);
+        var crack = Math.max(smooth(0.050, 0.0, block.edge),
+          smooth(0.032, 0.0, chip.edge) * 0.72);
+        var crackCore = Math.max(smooth(0.018, 0.0, block.edge),
+          smooth(0.012, 0.0, chip.edge) * 0.8);
+
+        var broadTone = broad(wu, wv);
+        var mediumTone = medium(u, v);
+        var fineTone = fine(u, v);
+        var ridge = 1 - Math.abs(ridgeField(wu, wv) * 2 - 1);
+        ridge = ridge * ridge;
+        var pits = smooth(0.72, 0.92, medium(u + 0.43, v + 0.61)) *
+          smooth(0.55, 0.85, fineTone);
+        var height = 0.16 + broadTone * 0.22 + mediumTone * 0.24 +
+          fineTone * 0.13 + ridge * 0.16 + block.id * 0.08 + chip.id * 0.04 -
+          crack * 0.24 - crackCore * 0.10 - pits * 0.10;
+        height = clamp01(height);
+        heights[y * n + x] = height;
+
+        /* Mineral colour: mostly desaturated grey, drifting cool or warm in
+           broad patches, with brown/ochre sediment and sparse rust staining
+           concentrated near joints. */
+        var warmth = warmthField(wu, wv);
+        var iron = smooth(0.58, 0.86, ironField(wu, wv)) *
+          (0.35 + 0.65 * Math.max(crack, smooth(0.45, 0.8, mediumTone)));
+        var sediment = smooth(0.52, 0.82, broadTone * 0.55 + warmth * 0.45);
+        var cool = smooth(0.62, 0.28, warmth) * smooth(0.35, 0.72, mediumTone);
+        var red = 0.955 + warmth * 0.07 + sediment * 0.04 + iron * 0.06 - cool * 0.05;
+        var green = 0.95 + warmth * 0.02 - sediment * 0.02 - iron * 0.08 + cool * 0.01;
+        var blue = 0.94 - warmth * 0.05 - sediment * 0.06 - iron * 0.12 + cool * 0.08;
+
+        /* Laminar streaks and exposed block faces lighten the albedo; low,
+           pitted and cracked areas collect dark damp dirt. */
+        var lamina = 0.5 + 0.5 * Math.sin((wv * 46 + broadTone * 5.5 + block.id * 1.7) * Math.PI);
+        var exposed = smooth(0.58, 0.88, height) * (1 - crack);
+        var cavity = smooth(0.48, 0.12, height) * 0.72 + crack * 0.62 + pits * 0.35;
+        var brightness = 0.72 + broadTone * 0.16 + mediumTone * 0.15 +
+          fineTone * 0.12 + block.id * 0.07 + lamina * 0.035 +
+          exposed * 0.10 - cavity * 0.20;
+        red *= brightness; green *= brightness; blue *= brightness;
+
+        /* Quartz veins follow a ridged field; individual mineral grains are
+           pale quartz, dark mica or rusty specks. Mipmaps average these at
+           distance instead of letting them shimmer. */
+        var veinNoise = 1 - Math.abs(veinField(wu, wv) * 2 - 1);
+        var vein = smooth(0.955, 0.995, veinNoise) *
+          smooth(0.38, 0.72, broadTone) * (1 - crack * 0.75);
+        var grain = hash(x, y, 503);
+        var grain2 = hash(x, y, 521);
+        var quartz = Math.max(vein * 0.85,
+          smooth(0.986, 1.0, grain) * smooth(0.35, 0.75, fineTone));
+        var mica = smooth(0.988, 1.0, grain2) * 0.75;
+        red = mix(red, 1.28, quartz * 0.72);
+        green = mix(green, 1.24, quartz * 0.72);
+        blue = mix(blue, 1.13, quartz * 0.72);
+        red *= 1 - mica * 0.42; green *= 1 - mica * 0.40; blue *= 1 - mica * 0.34;
+        var speckle = 0.94 + hash(x, y, 541) * 0.12;
+        red *= speckle; green *= speckle; blue *= speckle;
+
+        surface[i] = 255 * clamp01(red * 0.5);
+        surface[i + 1] = 255 * clamp01(green * 0.5);
+        surface[i + 2] = 255 * clamp01(blue * 0.5);
+        surface[i + 3] = 255 * height;
+
+        /* Moss potential is a continuous patch field, not a finished green
+           coat: the shader thresholds it by orientation, altitude, moisture,
+           forest/river environment and object position. Fine structure and
+           crevices make the eventual edge irregular and fuzzy. */
+        var mossPatch = mossField(wu, wv) * 0.72 + mossFineField(u, v) * 0.28;
+        mossPatch += crack * 0.10 + cavity * 0.07 - exposed * 0.08;
+        mask[i] = 255 * clamp01(mossPatch);
+
+        /* Lichen grows as small, separated crusts. A cellular centre gives
+           each spot a soft irregular rim; only a minority of cells qualify. */
+        var lichenCell = cellular(u + 0.11, v + 0.73, 13, 97, 1.0);
+        var lichenGate = smooth(0.34, 0.66, lichenField(u, v)) *
+          smooth(0.22, 0.66, lichenCell.id);
+        var lichen = smooth(0.46, 0.14, lichenCell.center +
+          (mossFineField(u + 0.29, v + 0.17) - 0.5) * 0.16) * lichenGate;
+        lichen *= 0.55 + 0.45 * fineTone;
+        mask[i + 1] = 255 * clamp01(lichen);
+        mask[i + 3] = 255;
       }
     }
-    var data = new Uint8Array(n * n * 4);
+
+    /* Slope from the finished height field. Stored around 0.5 so the shader
+       can perturb the geometric normal in triplanar space. */
     for (y = 0; y < n; y++) {
       for (x = 0; x < n; x++) {
-        var h = heights[y * n + x], i = (y * n + x) * 4;
-        var sx = h - heights[y * n + (x + 1) % n], sy = h - heights[((y + 1) % n) * n + x];
-        /* Low parts are darker, exposed grains lighter. */
-        data[i] = 255 * clamp01(0.10 + h * 0.85 + (hash(x, y, 5) - 0.5) * 0.08);
-        data[i + 1] = 255 * clamp01(0.5 + sx * 7);
-        data[i + 2] = 255 * clamp01(0.5 + sy * 7);
-        data[i + 3] = 255 * clamp01(h);
+        i = (y * n + x) * 4;
+        var gx = heights[y * n + ((x + 1) % n)] - heights[y * n + ((x - 1 + n) % n)];
+        var gy = heights[((y + 1) % n) * n + x] - heights[((y - 1 + n) % n) * n + x];
+        mask[i + 2] = 255 * clamp01(0.5 - gx * 1.7);
+        mask[i + 3] = 255 * clamp01(0.5 - gy * 1.7);
       }
     }
-    return dataTexture(THREE, data, n, n, false);
+
+    return {
+      surface: dataTexture(THREE, surface, n, n, false, anisotropy),
+      mask: dataTexture(THREE, mask, n, n, false, anisotropy)
+    };
   }
 
   /* ---------- Geometry ---------- */
@@ -300,34 +455,7 @@
     return b.build(THREE);
   }
   /** Pine: needle branches winding up the trunk, each folded like a roof. */
-  /**
-   * Bush: upright leaf sprays in uneven lobes, flat below, so it reads as a
-   * plant growing from the ground and not as a ball.
-   */
-  function shrubGeometry(THREE, cards, seed) {
-    var b = new Builder(), r = randomSource(seed), lobes = [], i;
-    for (i = 0; i < 5; i++) {
-      var la = i * 1.257 + r() * 0.8, lr = i ? 0.42 + r() * 0.2 : 0;
-      lobes.push([Math.cos(la) * lr, i ? -0.18 + r() * 0.35 : 0.22, Math.sin(la) * lr, i ? 0.44 + r() * 0.16 : 0.62]);
-    }
-    for (i = 0; i < cards; i++) {
-      var lobe = lobes[i % lobes.length], a = i * 2.39996 + r() * 0.8, y = 1 - r() * 1.55, ring = Math.sqrt(Math.max(0, 1 - y * y));
-      var dir = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring), rad = lobe[3] * (0.62 + r() * 0.38);
-      var at = new THREE.Vector3(lobe[0], lobe[1], lobe[2]).addScaledVector(dir, rad);
-      if (at.y < -0.55) at.y = -0.55;
-      var up = dir.clone().multiplyScalar(0.7).add(new THREE.Vector3((r() - 0.5) * 0.7, 0.9, (r() - 0.5) * 0.7)).normalize();
-      var side = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.3, r() - 0.5).cross(up).normalize();
-      var half = 0.23 + r() * 0.13, u0 = r() < 0.5 ? 0 : 0.5, ids = [];
-      var shade = mix(0.42, 1.08, smooth(-0.55, 0.75, at.y)) * mix(0.6, 1, smooth(0.25, 0.9, at.length()));
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
-        var p = at.clone().addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
-        ids.push(b.vertex([p.x, p.y, p.z], [p.x, p.y + 0.45, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 4, shade));
-      });
-      b.quad(ids[0], ids[1], ids[2], ids[3]);
-    }
-    return b.build(THREE);
-  }
-  function pineGeometry(THREE, branches, seed, widen) {
+  function pineGeometry(THREE, branches, seed) {
     var b = new Builder(), r = randomSource(seed);
     /* Heights are stretched about threefold in the world: keep drops small. */
     for (var s = 0; s < 6; s++) {
@@ -341,7 +469,7 @@
     for (var n = 0; n < branches; n++) {
       var f = n / (branches - 1), y = 0.07 + f * 0.90 + (r() - 0.5) * 0.03;
       var l = (Math.pow(1 - f, 0.8) * 0.92 + 0.10) * (0.72 + r() * 0.34);
-      var a = n * 2.39996 + (r() - 0.5) * 0.7, cos = Math.cos(a), sin = Math.sin(a), hw = (l * 0.38 + 0.05) * (widen || 1);
+      var a = n * 2.39996 + (r() - 0.5) * 0.7, cos = Math.cos(a), sin = Math.sin(a), hw = l * 0.38 + 0.05;
       /* Low branches hang, the top ones reach upward. */
       var drop = 0.02 + 0.10 * l + r() * 0.03 - f * 0.10, roll = (r() - 0.5) * 0.05 * l, rows = [];
       for (var e = 0; e < 2; e++) {
@@ -487,66 +615,302 @@
     });
   }
   var ROCK_GLSL = [
-    "uniform sampler2D uRock;",
+    "uniform sampler2D uRockSurface;",
+    "uniform sampler2D uRockMask;",
+    "uniform float uMossTop;",
+    "uniform float uRockObject;",
+    "uniform float uRockMossScale;",
+    "uniform float uRockLichenScale;",
+    "uniform float uRockWorldSize;",
     "varying vec3 vRockPos;",
-    "/* Rock texture from three sides; relief returns the world normal change. */",
-    "vec4 rockSample(vec3 p, vec3 n, out vec3 relief) {",
-    "  vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;",
-    "  vec4 x = texture2D(uRock, p.zy), y = texture2D(uRock, p.xz), z = texture2D(uRock, p.xy);",
-    "  vec2 bx = x.gb - 0.5, by = y.gb - 0.5, bz = z.gb - 0.5;",
-    "  relief = w.x * vec3(0.0, bx.y, bx.x) + w.y * vec3(by.x, 0.0, by.y) + w.z * vec3(bz.x, bz.y, 0.0);",
+    "varying vec3 vRockOrigin;",
+    "varying vec3 vRockNormal;",
+    "varying float vRockScale;",
+    "float rockHash(vec3 p) {",
+    "  p = fract(p * 0.1031);",
+    "  p += dot(p, p.zyx + 31.32);",
+    "  return fract((p.x + p.y) * p.z);",
+    "}",
+    "vec3 rockWeights(vec3 n) {",
+    "  vec3 w = pow(abs(n), vec3(5.0));",
+    "  return w / max(w.x + w.y + w.z, 0.0001);",
+    "}",
+    "/* Triplanar sampling in world space: no UV stretching or seams on the",
+    "   sculpted rocks, and cliff faces use exactly the same surface. */",
+    "vec4 rockTriplanar(sampler2D tex, vec3 p, vec3 w) {",
+    "  return texture2D(tex, p.zy) * w.x + texture2D(tex, p.xz) * w.y +",
+    "    texture2D(tex, p.xy) * w.z;",
+    "}",
+    "vec4 rockMaskSample(vec3 p, vec3 w, out vec3 relief) {",
+    "  vec4 x = texture2D(uRockMask, p.zy);",
+    "  vec4 y = texture2D(uRockMask, p.xz);",
+    "  vec4 z = texture2D(uRockMask, p.xy);",
+    "  vec2 sx = (x.ba - 0.5) * 2.0;",
+    "  vec2 sy = (y.ba - 0.5) * 2.0;",
+    "  vec2 sz = (z.ba - 0.5) * 2.0;",
+    "  relief = w.x * vec3(0.0, sx.y, sx.x) + w.y * vec3(sy.x, 0.0, sy.y) +",
+    "    w.z * vec3(sz.x, sz.y, 0.0);",
     "  return x * w.x + y * w.y + z * w.z;",
     "}"].join("\n");
-  /** amount: GLSL expression 0..1 for how much of the surface is bare rock. */
-  function rock(material, texture, amount, mossTop) {
-    return patch(material, "rock" + amount, function (shader) {
-      shader.uniforms.uRock = { value: texture };
-      shader.uniforms.uMossTop = { value: mossTop };
+  /**
+   * Rock surface patch for a standard (PBR) material.
+   *
+   * amount: GLSL expression 0..1 for how much of the surface is bare rock;
+   * it may use worldN. options: { environment, worldSize, detail, object,
+   * mossScale, lichenScale }. The environment texture is baked by the game
+   * over the island: R moisture, G forest shade, B river/lake/shore
+   * wetness, A dry exposure (coast, volcano, high dry ground). That is what
+   * lets forest and gorge rocks grow moss while exposed coastal and high
+   * rocks stay mostly bare with a little lichen.
+   */
+  function rock(material, textures, amount, mossTop, options) {
+    options = options || {};
+    var surface = textures && textures.surface ? textures.surface : textures;
+    var mask = textures && textures.mask ? textures.mask : surface;
+    var environment = options.environment ||
+      (textures && textures.environment) || null;
+    var worldSize = options.worldSize ||
+      (textures && textures.worldSize) || 1;
+    var detail = options.detail == null ?
+      (textures && textures.detail != null ? textures.detail : 2) : options.detail;
+    var key = "rock-v2-" + amount + "-d" + detail + (environment ? "-env" : "");
+    return patch(material, key, function (shader) {
+      shader.uniforms.uRockSurface = { value: surface };
+      shader.uniforms.uRockMask = { value: mask };
+      if (environment) shader.uniforms.uRockEnvironment = { value: environment };
+      shader.uniforms.uMossTop = { value: mossTop == null ? 100000 : mossTop };
+      shader.uniforms.uRockObject = { value: options.object ? 1 : 0 };
+      shader.uniforms.uRockMossScale = {
+        value: options.mossScale == null ? 1 : options.mossScale
+      };
+      shader.uniforms.uRockLichenScale = {
+        value: options.lichenScale == null ? 1 : options.lichenScale
+      };
+      shader.uniforms.uRockWorldSize = { value: worldSize };
+
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vRockPos;")
+        .replace("#include <common>", [
+          "#include <common>",
+          "varying vec3 vRockPos;",
+          "varying vec3 vRockOrigin;",
+          "varying vec3 vRockNormal;",
+          "varying float vRockScale;"].join("\n"))
         .replace("#include <project_vertex>", [
           "#include <project_vertex>",
-          "vec4 rockWorld = vec4(transformed, 1.0);",
-          "#ifdef USE_INSTANCING",
-          "rockWorld = instanceMatrix * rockWorld;",
-          "#endif",
-          "vRockPos = (modelMatrix * rockWorld).xyz;"].join("\n"));
+          "{",
+          "  mat4 rockModel = modelMatrix;",
+          "  #ifdef USE_INSTANCING",
+          "    rockModel = modelMatrix * instanceMatrix;",
+          "  #endif",
+          "  vRockPos = (rockModel * vec4(transformed, 1.0)).xyz;",
+          "  vRockOrigin = rockModel[3].xyz;",
+          "  vRockNormal = normalize(mat3(rockModel) * normal);",
+          "  vRockScale = max(length(rockModel[0].xyz),",
+          "    max(length(rockModel[1].xyz), length(rockModel[2].xyz)));",
+          "}"].join("\n"));
+
+      var environmentGlsl = environment ?
+        "vec4 rockEnv = texture2D(uRockEnvironment, vRockPos.xz / uRockWorldSize + 0.5);" :
+        "vec4 rockEnv = vec4(0.48, 0.28, 0.08, 0.28);";
+      var macroGlsl = detail >= 1 ? [
+        "    vec3 rockMacroWeights = rockWeights(worldN.yzx);",
+        "    vec4 rockMacroSurface = rockTriplanar(uRockSurface, rockMacroPos, rockMacroWeights);",
+        "    vec3 rockMacroRelief;",
+        "    vec4 rockMacroMask = rockMaskSample(rockMacroPos, rockMacroWeights, rockMacroRelief);",
+        "    rockMacroRelief = rockMacroRelief.zxy;"].join("\n") : [
+        "    vec4 rockMacroSurface = rockFineSurface;",
+        "    vec4 rockMacroMask = rockFineMask;",
+        "    vec3 rockMacroRelief = vec3(0.0);"].join("\n");
+      var microGlsl = detail >= 2 ?
+        "    vec4 rockMicroSurface = rockTriplanar(uRockSurface, (vRockPos + rockOffset * 2.13) / 0.78 + 0.41, rockW);" :
+        "    vec4 rockMicroSurface = vec4(0.5, 0.5, 0.5, rockFineSurface.a);";
+
+      /* Capture the base colour before any ground-surface patch runs, then
+         evaluate rock after it (at the roughness chunk): bare cliff replaces
+         the meadow/gravel tint instead of being multiplied by it. */
+      var groundHeightGlsl = shader.fragmentShader.indexOf("gSurfaceHeight") >= 0 ?
+        "  gSurfaceHeight *= 1.0 - bare;" : "";
+      var rockMain = [
+          "float rockRoughness = 0.96;",
+          "float rockBare = 0.0;",
+          "vec3 rockReliefWorld = vec3(0.0);",
+          "vec3 rockWorldNormal = normalize(vRockNormal);",
+          "{",
+          "  vec3 worldN = rockWorldNormal;",
+          "  float bare = clamp(" + amount + ", 0.0, 1.0);",
+          "  float baseLum = dot(rockBaseDiffuse, vec3(0.2126, 0.7152, 0.0722));",
+          "  float baseSat = max(rockBaseDiffuse.r, max(rockBaseDiffuse.g, rockBaseDiffuse.b)) -",
+          "    min(rockBaseDiffuse.r, min(rockBaseDiffuse.g, rockBaseDiffuse.b));",
+          "  /* Snowy cliff tops keep their snow instead of turning into rock. */",
+          "  float snow = smoothstep(0.55, 0.78, baseLum) * (1.0 - smoothstep(0.07, 0.20, baseSat));",
+          "  bare *= 1.0 - snow * 0.94;",
+          "  rockBare = bare;",
+          groundHeightGlsl,
+          "  if (bare > 0.01) {",
+          "    /* A stable seed per stone (its world origin) shifts the texture",
+          "       slice and mineral tint, so neighbours never look cloned while",
+          "       instancing stays untouched. Terrain gets no offset, so cliff",
+          "       texture remains continuous with the ground. */",
+          "    float seedA = rockHash(vRockOrigin * 0.173 + 11.7);",
+          "    float seedB = rockHash(vRockOrigin * 0.311 + 47.3);",
+          "    float seedC = rockHash(vRockOrigin * 0.097 + 83.9);",
+          "    vec3 rockOffset = vec3(seedA, seedB, seedC) * 37.0 * uRockObject;",
+          "    vec3 rockW = rockWeights(worldN);",
+          "    vec3 rockFinePos = (vRockPos + rockOffset) / 2.75;",
+          "    float rockMacroTile = mix(15.0, clamp(vRockScale * 4.6, 1.7, 15.0), uRockObject);",
+          "    vec3 rockMacroPos = (vRockPos.yzx + rockOffset.zxy * 1.37) / rockMacroTile + 0.173;",
+          "    vec4 rockFineSurface = rockTriplanar(uRockSurface, rockFinePos, rockW);",
+          "    vec3 rockFineRelief;",
+          "    vec4 rockFineMask = rockMaskSample(rockFinePos, rockW, rockFineRelief);",
+          macroGlsl,
+          microGlsl,
+          "    " + environmentGlsl,
+          "    float rockHeight = rockFineSurface.a * 0.82 + rockMacroSurface.a * 0.18;",
+          "    float rockSlope = length((rockFineMask.ba - 0.5) * 2.0);",
+          "    float rockCavity = smoothstep(0.52, 0.16, rockHeight);",
+          "    float rockCrack = smoothstep(0.46, 0.15, rockHeight) * smoothstep(0.16, 0.58, rockSlope);",
+          "    float rockExposed = smoothstep(0.60, 0.88, rockHeight) * (1.0 - rockCrack);",
+          "    float rockChip = smoothstep(0.40, 0.86, rockSlope) * smoothstep(0.46, 0.78, rockHeight) * (1.0 - rockCrack);",
+          "    float rockDetailFade = exp(-length(vViewPosition) * 0.0042);",
+          "",
+          "    /* Mineral albedo: fine grain over broad warm/cool patches, plus a",
+          "       per-stone tint from cool slate through warm brown-grey. */",
+          "    vec3 rockMineral = rockFineSurface.rgb * 2.0;",
+          "    vec3 rockMacroMineral = rockMacroSurface.rgb * 2.0;",
+          "    vec3 rockSeedTint = mix(vec3(0.92, 0.98, 1.06), vec3(1.06, 0.98, 0.88), seedA);",
+          "    rockSeedTint = mix(rockSeedTint, vec3(1.05, 0.90, 0.76), smoothstep(0.66, 0.92, seedB) * 0.35);",
+          "    rockSeedTint = mix(rockSeedTint, vec3(0.93, 0.99, 0.91), smoothstep(0.72, 0.95, seedC) * 0.25);",
+          "    rockSeedTint = mix(vec3(1.0), rockSeedTint, uRockObject);",
+          "    vec3 rockAlbedo = rockBaseDiffuse * rockMineral * 1.08;",
+          "    rockAlbedo *= mix(vec3(1.0), rockMacroMineral, 0.20);",
+          "    rockAlbedo *= rockSeedTint;",
+          "    rockAlbedo *= mix(vec3(1.0), rockMicroSurface.rgb * 2.0, 0.15 * rockDetailFade);",
+          "",
+          "    /* Sedimentary strata follow world height, warped by the macro",
+          "       relief, so boulders and cliffs read as the same geology. */",
+          "    float rockStrataPhase = vRockPos.y * 0.40 + (rockMacroSurface.a - 0.5) * 2.3 +",
+          "      seedA * 1.6 * uRockObject + sin(vRockPos.x * 0.018 + vRockPos.z * 0.013) * 0.65;",
+          "    float rockStrata = 0.5 + 0.5 * sin(rockStrataPhase * 3.14159);",
+          "    float rockStrataBand = smoothstep(0.16, 0.84, rockStrata);",
+          "    float rockStrataLine = smoothstep(0.055, 0.0, abs(fract(rockStrataPhase + 0.5) - 0.5));",
+          "    rockAlbedo *= 0.96 + rockStrataBand * 0.07;",
+          "    rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(1.05, 0.96, 0.86), rockStrataBand * 0.18);",
+          "    rockAlbedo *= 1.0 - rockStrataLine * 0.10;",
+          "",
+          "    /* Dark damp crevices, pale freshly chipped edges. */",
+          "    rockAlbedo *= 1.0 - rockCavity * 0.13 - rockCrack * 0.20;",
+          "    rockAlbedo *= 1.0 + rockExposed * 0.10;",
+          "    rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(1.20, 1.16, 1.08) + vec3(0.016, 0.014, 0.010), rockChip * 0.52);",
+          "    float rockBase = uRockObject * smoothstep(0.28, -0.85,",
+          "      (vRockPos.y - vRockOrigin.y) / max(vRockScale, 0.001));",
+          "    float rockLowGround = 1.0 - smoothstep(0.4, 4.6, vRockPos.y);",
+          "    float rockDamp = clamp(rockCavity * 0.40 + rockCrack * 0.38 + rockBase * 0.36 +",
+          "      rockEnv.b * 0.50 + rockEnv.r * 0.16 + rockLowGround * 0.26 - rockExposed * 0.22, 0.0, 1.0);",
+          "    rockAlbedo *= mix(1.0, 0.70, rockDamp * 0.72);",
+          "    rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(0.91, 0.99, 0.93), rockDamp * 0.34);",
+          "",
+          "    /* Moss: patch field thresholded by moisture, forest shade, water",
+          "       proximity, exposure, altitude, orientation (up and shaded north",
+          "       faces), base and crevices. Some stones stay almost bare. */",
+          "    float rockUp = smoothstep(-0.18, 0.72, worldN.y);",
+          "    float rockShadeSide = 0.5 - 0.5 * worldN.z;",
+          "    float rockAltitude = smoothstep(0.7, 3.2, vRockPos.y) *",
+          "      (1.0 - smoothstep(uMossTop * 0.68, uMossTop, vRockPos.y));",
+          "    float rockBasalt = 1.0 - smoothstep(0.022, 0.082, baseLum);",
+          "    float rockEnvSuit = clamp(0.22 + rockEnv.r * 0.46 + rockEnv.g * 0.42 +",
+          "      rockEnv.b * 0.58 - rockEnv.a * 0.54, 0.0, 1.25);",
+          "    float rockOrientation = clamp(0.34 + rockUp * 0.48 + rockShadeSide * 0.22 +",
+          "      rockBase * 0.34 + rockCavity * 0.26 - rockExposed * 0.16, 0.0, 1.25);",
+          "    float rockSuitability = rockEnvSuit * rockOrientation * rockAltitude *",
+          "      (1.0 - rockBasalt * 0.94) * uRockMossScale;",
+          "    rockSuitability *= mix(1.0, 0.55 + seedB * 0.75, uRockObject);",
+          "    float rockMossPotential = 0.5 + (rockFineMask.r * 0.58 + rockMacroMask.r * 0.42 - 0.5) * 1.25;",
+          "    float rockMossThreshold = mix(0.72, 0.30, clamp(rockSuitability, 0.0, 1.0));",
+          "    float rockMoss = smoothstep(rockMossThreshold, rockMossThreshold + 0.17,",
+          "      rockMossPotential + (rockFineSurface.a - 0.5) * 0.09);",
+          "    rockMoss = clamp(rockMoss * bare, 0.0, 0.92);",
+          "    vec3 rockMossColor = mix(vec3(0.018, 0.052, 0.012), vec3(0.052, 0.112, 0.026), rockFineMask.r);",
+          "    rockMossColor = mix(rockMossColor, vec3(0.105, 0.155, 0.040),",
+          "      smoothstep(0.60, 0.90, rockFineSurface.a) * 0.32);",
+          "    rockMossColor *= 0.78 + rockMicroSurface.a * 0.42;",
+          "    rockAlbedo = mix(rockAlbedo, rockMossColor, rockMoss * 0.82);",
+          "",
+          "    /* Lichen: sparse pale sage/grey crusts with occasional ochre spots,",
+          "       favouring exposed faces where moss cannot hold. */",
+          "    float rockLichenPotential = max(rockFineMask.g, rockMacroMask.g * 0.84);",
+          "    float rockLichenSuit = clamp(0.38 + rockUp * 0.45 + rockExposed * 0.38 +",
+          "      rockEnv.a * 0.34 - rockEnv.r * 0.12, 0.0, 1.2) *",
+          "      (0.35 + 0.65 * rockAltitude) * (1.0 - rockBasalt * 0.75) * uRockLichenScale;",
+          "    float rockLichen = smoothstep(0.30, 0.60, rockLichenPotential * rockLichenSuit) *",
+          "      (1.0 - rockMoss * 0.86) * bare;",
+          "    vec3 rockLichenColor = mix(vec3(0.220, 0.270, 0.170), vec3(0.400, 0.420, 0.290), rockMacroMask.r);",
+          "    rockLichenColor = mix(rockLichenColor, vec3(0.375, 0.155, 0.035),",
+          "      smoothstep(0.74, 0.94, rockMacroMineral.r) * 0.65);",
+          "    rockAlbedo = mix(rockAlbedo, rockLichenColor, rockLichen * 0.78);",
+          "",
+          "    diffuseColor.rgb = mix(diffuseColor.rgb, rockAlbedo, bare);",
+          "",
+          "    /* Roughness variation: dry exposed stone is matte, damp crevices",
+          "       and wet bases keep a subtle sheen in the sun. */",
+          "    float rockRough = 0.965 - rockExposed * 0.045 - rockChip * 0.075 +",
+          "      rockMoss * 0.025 + rockLichen * 0.018;",
+          "    rockRough = mix(rockRough, 0.58, rockDamp * 0.60);",
+          "    rockRough = mix(rockRough, 0.42,",
+          "      rockDamp * smoothstep(0.52, 0.92, rockEnv.b + rockBase * 0.38) * 0.48);",
+          "    rockRoughness = clamp(rockRough, 0.38, 0.99);",
+          "",
+          "    /* Relief normal from the height slope; moss softens it, distance",
+          "       fades it so far cliffs do not shimmer. */",
+          "    rockReliefWorld = (rockFineRelief * 0.42 + rockMacroRelief * 0.07) *",
+          "      (0.34 + 0.66 * rockDetailFade) * bare * (1.0 - rockMoss * 0.55);",
+          "  }",
+          "}"].join("\n");
+      var hasRoughness = shader.fragmentShader.indexOf("#include <roughnessmap_fragment>") >= 0;
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform float uMossTop;\n" + ROCK_GLSL)
+        .replace("#include <common>", "#include <common>\n" +
+          (environment ? "uniform sampler2D uRockEnvironment;\n" : "") + ROCK_GLSL)
+        .replace("#include <color_fragment>",
+          "#include <color_fragment>\nvec3 rockBaseDiffuse = diffuseColor.rgb;" +
+          (hasRoughness ? "" : "\n" + rockMain))
+        .replace("#include <roughnessmap_fragment>", rockMain +
+          "\n#include <roughnessmap_fragment>\n" +
+          "roughnessFactor = mix(roughnessFactor, rockRoughness, rockBare);")
         .replace("#include <normal_fragment_maps>", [
           "#include <normal_fragment_maps>",
-          "{",
-          "  vec3 worldN = inverseTransformDirection(normal, viewMatrix);",
-          "  float bare = " + amount + ";",
-          "  if (bare > 0.01) {",
-          "    vec3 fineRelief, wideRelief;",
-          "    vec4 fine = rockSample(vRockPos / 3.1, worldN, fineRelief);",
-          "    vec4 wide = rockSample(vRockPos.yzx / 17.0 + 0.3, worldN.yzx, wideRelief);",
-          "    float tone = (0.30 + 1.45 * fine.r) * (0.55 + 0.95 * wide.r);",
-          "    float basalt = smoothstep(0.03, 0.10, dot(diffuseColor.rgb, vec3(0.333)));",
-          "    diffuseColor.rgb *= mix(1.0, tone, bare) * mix(vec3(1.0), mix(vec3(0.95, 0.98, 1.05), vec3(1.10, 1.0, 0.86), wide.a), bare);",
-          "    /* Moss and lichen on top, not on the shore, on peaks or on lava rock. */",
-          "    float moss = smoothstep(0.50, 0.85, worldN.y + (wide.r - 0.5) * 1.1 + (0.5 - fine.r) * 0.5);",
-          "    moss *= bare * basalt * smoothstep(1.5, 5.0, vRockPos.y) * (1.0 - smoothstep(uMossTop * 0.7, uMossTop, vRockPos.y));",
-          "    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.125, 0.038) * (0.5 + fine.r), moss * 0.72);",
-          "    worldN = normalize(worldN + (fineRelief * 1.5 + wideRelief.zxy * 1.1) * bare);",
-          "    normal = normalize((viewMatrix * vec4(worldN, 0.0)).xyz);",
-          "  }",
+          "if (rockBare > 0.01) {",
+          "  vec3 rockPerturbed = normalize(rockWorldNormal + rockReliefWorld);",
+          "  normal = normalize((viewMatrix * vec4(rockPerturbed, 0.0)).xyz);",
           "}"].join("\n"));
     });
   }
 
-  /** Create all shared parts once. The renderer is needed for stand-ins. */
-  function create(THREE, renderer) {
-    var atlas = foliageAtlas(THREE), bark = barkTextures(THREE), rockTex = rockTexture(THREE);
+  /**
+   * Create all shared parts once. The renderer is needed for stand-ins.
+   * options: { quality, rockEnvironment, rockWorldSize } - quality scales
+   * the rock texture resolution, anisotropy and shader detail tiers.
+   */
+  function create(THREE, renderer, options) {
+    options = options || {};
+    var quality = options.quality || "high";
+    var detail = quality === "low" ? 0 : quality === "medium" ? 1 : 2;
+    var maxAnisotropy = 8;
+    try {
+      if (renderer && renderer.capabilities) {
+        maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+      }
+    } catch (e) { /* Keep the conservative default. */ }
+    var anisotropy = Math.min(maxAnisotropy,
+      quality === "low" ? 4 : quality === "medium" ? 8 : 16);
+    var atlas = foliageAtlas(THREE), bark = barkTextures(THREE);
+    var rockTex = rockTextures(THREE, quality === "low" ? 256 : 512, anisotropy);
+    rockTex.environment = options.rockEnvironment || null;
+    rockTex.worldSize = options.rockWorldSize || 1;
+    rockTex.detail = detail;
     var geo = {
       canopy: crownGeometry(THREE, 60, 0.74, 0, 501),
       canopyBig: crownGeometry(THREE, 420, 0.30, 2, 502),
-      canopyMid: crownGeometry(THREE, 13, 1.34, 0, 501),
       canopyFar: standInGeometry(THREE, -1.02, 1.02, true),
       pine: pineGeometry(THREE, 84, 503),
-      pineMid: pineGeometry(THREE, 30, 503, 1.6),
-      shrub: shrubGeometry(THREE, 58, 504),
       pineFar: standInGeometry(THREE, -0.08, 1.12, false),
       rock: rockGeometry(THREE, 2, 21, 0.95, 0.9),
       rockFar: rockGeometry(THREE, 0, 21, 0.95, 0.9),
@@ -557,17 +921,25 @@
       canopyFar: bakeStandIn(THREE, renderer, geo.canopy, atlas, -1.02, 1.02),
       pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12)
     };
-    function leaves(map, options, Kind) {
+    function leaves(map, leafOptions, Kind) {
       return foliage(new (Kind || THREE.MeshLambertMaterial)(Object.assign({
         map: map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true
-      }, options)));
+      }, leafOptions)));
     }
     return {
-      geo: geo, maps: maps, bark: bark, rockTexture: rockTex,
+      geo: geo, maps: maps, bark: bark,
+      rockTexture: rockTex.surface,
+      rockMaskTexture: rockTex.mask,
+      rockTextures: rockTex,
       leafMaterial: function (color) { return leaves(atlas, { color: color == null ? 0xffffff : color }); },
       farMaterial: function (kind) { return leaves(maps[kind]); },
-      rockMaterial: function (color, mossTop) {
-        return rock(new THREE.MeshLambertMaterial({ color: color == null ? 0xffffff : color }), rockTex, "1.0", mossTop);
+      rockMaterial: function (color, mossTop, rockOptions) {
+        var material = new THREE.MeshStandardMaterial({
+          color: color == null ? 0xffffff : color,
+          roughness: 0.96, metalness: 0, envMapIntensity: 0.32
+        });
+        return rock(material, rockTex, "1.0", mossTop,
+          Object.assign({ object: true }, rockOptions || {}));
       }
     };
   }

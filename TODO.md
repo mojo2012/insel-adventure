@@ -34,12 +34,13 @@ assets, materials, lighting, vegetation, and performance optimization.
 ### Suggested order
 
 1. Done (`atmosphere.js`): light and atmosphere.
-2. PBR textures for rock, forest floor, sand and bark, e.g. from CC0 scans.
+2. Partly done (`nature-models.js`): procedural PBR-style rock/cliff surface
+   with mineral albedo, height/slope relief, roughness variation, moss and
+   lichen. Forest floor, sand and bark PBR textures remain, e.g. from CC0 scans.
 3. Done (`nature-models.js`): trees with leaf cards and flat distant crowns,
    rocks and cliffs.
 4. Done (`ground-cover.js`): ground textures with relief, grass blades and
-   reeds. Flowers, ferns and
-   forest-floor plants (`undergrowth.js`) are real geometry too.
+   reeds. Still open: ferns, flowers and other undergrowth are flat cards.
 
 ### Assets and materials
 
@@ -52,11 +53,8 @@ assets, materials, lighting, vegetation, and performance optimization.
       leaf/needle textures, and wind movement.
 - [x] Real grass blades that follow the ground color, bend in the wind and
       give way to the player (`ground-cover.js`).
-- [x] Flowers, ferns, bushes, seed grass, mushrooms and fallen twigs as real
-      geometry (`undergrowth.js`).
-- [ ] Add decorative stumps and small rocks to the undergrowth.
-- [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %
-      more triangles at a forest edge on high quality.
+- [ ] Add denser undergrowth: ferns, bushes, flowers, fallen branches,
+      stumps, and small rocks.
 - [ ] Improve rock, cliff, ruin, hut, house, well, campfire, and tool models.
 - [x] Sky, clouds, haze, water reflection, sunlight, tone mapping, color
       grading, ambient occlusion, sun shafts and bloom (`atmosphere.js`).

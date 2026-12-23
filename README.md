@@ -122,6 +122,23 @@ gatherable stone piles and about 3,850 scree/medium rocks on top of
 the original stone — around three times as many boulders and stone
 piles in total (counts scale with island area).
 
+All visible stone shares one procedural PBR-style rock surface (no external
+texture assets): boulders, medium rocks, scree, gatherable piles, stone
+fields, cliffs, the stone circle, ruins, well, campfire ring and building
+foundations. Multi-scale mineral grain, quartz veins and flecks, mica,
+brown/ochre/rust staining, sedimentary strata, fractured blocks, cracks,
+pale chipped edges and dark damp crevices are generated into albedo/height
+and moss/lichen/slope maps at boot and sampled triplanar in world space, so
+sculpted rocks need no UVs and cliffs match the boulders without stretching.
+Per-stone seed tints keep neighbours from looking cloned while instancing is
+preserved. Patchy moss follows an island environment map (moisture, forest
+shade, river/lake/shore wetness, dry exposure) plus orientation, altitude,
+base and crevices — forest and gorge rocks grow moss, exposed coastal and
+high rocks stay mostly bare with sparse pale or ochre lichen. Roughness
+varies with the surface, so damp crevices and wet bases keep a subtle sheen
+while dry stone stays matte; texture resolution, anisotropy and shader
+detail scale with the graphics quality tier.
+
 ## How to run
 
 No build step and no dependencies to install. Open `index.html`
@@ -247,17 +264,15 @@ Three.js dependency and can be tested in Node.
   slow; `?graphics=low`, `medium` or `high` pins it
 - `assets/js/nature-models.js` — `NatureModels`: crowns and pines from
   leaf and needle cards, flat distant stand-ins photographed from them at
-  boot, sculpted rocks, and the bark, foliage and rock textures; cliffs use
-  the same rock shader
+  boot, sculpted rocks, and the bark, foliage and procedural PBR-style rock
+  textures (mineral albedo/height plus moss/lichen/slope masks); cliffs and
+  all built stone use the same triplanar rock shader, driven by an
+  island environment map baked in `game-app.js`
 - `assets/js/wreck-model.js` — `WreckModel`: the stranded boats, built plank
   by plank, with mast, sail and flotsam
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
-- `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
-  mushrooms and fallen twigs as small vertex-colored geometry; `game-app.js`
-  scatters them around the player. Trees blend per pixel between their near,
-  mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player
