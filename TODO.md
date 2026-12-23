@@ -37,25 +37,29 @@ assets, materials, lighting, vegetation, and performance optimization.
 2. PBR textures for rock, forest floor, sand and bark, e.g. from CC0 scans.
 3. Done (`nature-models.js`): trees with leaf cards and flat distant crowns,
    rocks and cliffs.
-4. Denser grass and undergrowth, together with the quality settings.
+4. Done (`ground-cover.js`): ground textures with relief, grass blades and
+   reeds. Still open: ferns, flowers and other undergrowth are flat cards.
 
 ### Assets and materials
 
 - [ ] Generate higher-quality PBR texture sets for cliffs, rock, forest floor,
       meadow, sand, bark, wood, stone, and roofs, including normal, roughness,
       and height information where useful.
-- [ ] Improve terrain shading so cliffs, paths, meadows, beaches, and forest
+- [x] Improve terrain shading so cliffs, paths, meadows, beaches, and forest
       floor blend naturally without visible texture repetition.
 - [ ] Create more tree and plant variants with coherent LOD stages, branches,
       leaf/needle textures, and wind movement.
-- [ ] Add denser undergrowth: grass, ferns, bushes, flowers, fallen branches,
+- [x] Real grass blades that follow the ground color, bend in the wind and
+      give way to the player (`ground-cover.js`).
+- [ ] Add denser undergrowth: ferns, bushes, flowers, fallen branches,
       stumps, and small rocks.
 - [ ] Improve rock, cliff, ruin, hut, house, well, campfire, and tool models.
 - [x] Sky, clouds, haze, water reflection, sunlight, tone mapping, color
       grading, ambient occlusion, sun shafts and bloom (`atmosphere.js`).
 - [x] Near forest trees cast shadows at high quality; farther away the forest
       floor is darkened by forest cover.
-- [ ] Replace the reeds: they are still plain green spikes.
+- [x] Reeds with leaves and cattails, in belts along the lakes.
+- [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.
 - [x] New player character with skinned body, clothing and hand tools
       (`player-model.js`).

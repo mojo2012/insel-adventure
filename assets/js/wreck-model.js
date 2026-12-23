@@ -187,7 +187,7 @@
       wood: new THREE.MeshLambertMaterial({ map: wood.map, bumpMap: wood.bump, bumpScale: 4, vertexColors: true, side: THREE.DoubleSide }),
       iron: new THREE.MeshStandardMaterial({ map: wood.map, vertexColors: true, roughness: 0.8, metalness: 0.35 }),
       cloth: new THREE.MeshLambertMaterial({ map: clothTexture(THREE, tools), alphaTest: 0.5, side: THREE.DoubleSide }),
-      sand: new THREE.MeshLambertMaterial({ map: sandMap, color: 0xe6d09a })
+      sand: new THREE.MeshLambertMaterial({ map: sandMap, color: new THREE.Color(0xeed9a3).multiplyScalar(1.45) })
     };
     return shared;
   }

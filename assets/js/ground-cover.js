@@ -1,0 +1,549 @@
+/**
+ * Insel Adventure - ground surface, grass and reeds.
+ *
+ * - GroundCover.surface: textured terrain (meadow, forest floor, sand and
+ *   gravel) with relief, blended by height so borders look ragged.
+ * - GroundCover.Grass: real grass blades around the player, streamed in
+ *   tiles, colored like the ground below and bent by wind and the player.
+ * - GroundCover.reedGeometry: one clump of reeds with leaves and cattails.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var tools = InselAdventure.NatureModels.textureTools;
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
+
+  /* ---------- Ground textures: alpha holds the surface height ---------- */
+  var SIZE = 512;
+
+  /** Paint on a canvas; draw(ctx, wrapped, r). Brightness becomes height. */
+  function painted(THREE, seed, draw) {
+    var cv = global.document.createElement("canvas");
+    cv.width = cv.height = SIZE;
+    var ctx = cv.getContext("2d", { willReadFrequently: true });
+    /** Repeat a stroke across the borders so the texture tiles. */
+    function wrapped(x, y, margin, paint) {
+      for (var ox = -SIZE; ox <= SIZE; ox += SIZE) {
+        for (var oy = -SIZE; oy <= SIZE; oy += SIZE) {
+          var px = x + ox, py = y + oy;
+          if (px > -margin && px < SIZE + margin && py > -margin && py < SIZE + margin) paint(px, py);
+        }
+      }
+    }
+    draw(ctx, wrapped, tools.randomSource(seed));
+    var src = ctx.getImageData(0, 0, SIZE, SIZE).data, data = new Uint8Array(src.length);
+    for (var i = 0; i < src.length; i += 4) {
+      data[i] = src[i]; data[i + 1] = src[i + 1]; data[i + 2] = src[i + 2];
+      data[i + 3] = Math.min(255, (src[i] * 0.35 + src[i + 1] * 0.5 + src[i + 2] * 0.15) * 1.5);
+    }
+    return tools.dataTexture(THREE, data, SIZE, SIZE, true);
+  }
+  function meadowTexture(THREE) {
+    return painted(THREE, 424242, function (ctx, wrapped, r) {
+      ctx.fillStyle = "hsl(70,20%,30%)"; ctx.fillRect(0, 0, SIZE, SIZE);
+      var i;
+      for (i = 0; i < 260; i++) {
+        var s = 6 + r() * 26, tone = "hsla(" + (34 + r() * 60) + ",26%," + (20 + r() * 22) + "%,0.22)";
+        wrapped(r() * SIZE, r() * SIZE, 60, function (x, y) {
+          ctx.fillStyle = tone; ctx.beginPath(); ctx.arc(x, y, s, 0, 6.3); ctx.fill();
+        });
+      }
+      ctx.lineCap = "round";
+      for (i = 0; i < 9500; i++) {
+        var layer = i / 9500, len = 7 + r() * 15, a = r() * 6.283, bend = (r() - 0.5) * 9;
+        var dx = Math.cos(a) * len, dy = Math.sin(a) * len, dry = r() < 0.13;
+        ctx.strokeStyle = dry ? "hsla(46,34%," + (38 + layer * 24) + "%,0.8)"
+          : "hsla(" + (74 + r() * 26) + "," + (24 + r() * 16) + "%," + (20 + layer * 34 + r() * 8) + "%,0.85)";
+        ctx.lineWidth = 1 + r() * 1.4;
+        wrapped(r() * SIZE, r() * SIZE, 24, function (x, y) {
+          ctx.beginPath(); ctx.moveTo(x, y);
+          ctx.quadraticCurveTo(x + dx * 0.5 - dy / len * bend, y + dy * 0.5 + dx / len * bend, x + dx, y + dy);
+          ctx.stroke();
+        });
+      }
+      /* Clover between the blades. */
+      for (i = 0; i < 170; i++) {
+        var c0 = r() * 3, green = "hsl(" + (88 + r() * 20) + ",28%," + (32 + r() * 18) + "%)";
+        wrapped(r() * SIZE, r() * SIZE, 10, function (x, y) {
+          ctx.fillStyle = green;
+          for (var k = 0; k < 3; k++) {
+            ctx.beginPath(); ctx.arc(x + Math.cos(c0 + k * 2.1) * 3.2, y + Math.sin(c0 + k * 2.1) * 3.2, 2.9, 0, 6.3); ctx.fill();
+          }
+        });
+      }
+    });
+  }
+  function litterTexture(THREE) {
+    return painted(THREE, 515151, function (ctx, wrapped, r) {
+      ctx.fillStyle = "hsl(30,30%,13%)"; ctx.fillRect(0, 0, SIZE, SIZE);
+      var i;
+      for (i = 0; i < 220; i++) {
+        var s = 8 + r() * 26, tone = r() < 0.35 ? "hsla(84,34%,17%,0.28)" : "hsla(28,30%," + (9 + r() * 14) + "%,0.3)";
+        wrapped(r() * SIZE, r() * SIZE, 60, function (x, y) {
+          ctx.fillStyle = tone; ctx.beginPath(); ctx.arc(x, y, s, 0, 6.3); ctx.fill();
+        });
+      }
+      /* Needles below, fallen leaves above. */
+      for (i = 0; i < 3400; i++) {
+        var a = r() * 6.283, l = 5 + r() * 9;
+        ctx.strokeStyle = "hsla(" + (22 + r() * 18) + ",38%," + (16 + r() * 20) + "%,0.8)";
+        ctx.lineWidth = 0.9 + r() * 0.7;
+        wrapped(r() * SIZE, r() * SIZE, 16, function (x, y) {
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke();
+        });
+      }
+      for (i = 0; i < 780; i++) {
+        var layer = i / 780, len = 11 + r() * 14, ang = r() * 6.283;
+        var hue = r() < 0.16 ? 62 + r() * 20 : 20 + r() * 22, light = 14 + layer * 18 + r() * 8;
+        wrapped(r() * SIZE, r() * SIZE, 30, function (x, y) {
+          tools.drawLeaf(ctx, x, y, ang, len, len * 0.36, hue, 38, light);
+        });
+      }
+      /* A few twigs. */
+      for (i = 0; i < 26; i++) {
+        var ta = r() * 6.283, tl = 24 + r() * 46, shade = 24 + r() * 14;
+        wrapped(r() * SIZE, r() * SIZE, 75, function (x, y) {
+          ctx.strokeStyle = "hsl(28,24%," + shade + "%)"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ta) * tl, y + Math.sin(ta) * tl); ctx.stroke();
+        });
+      }
+    });
+  }
+  /** Wind ripples, fine grain and a few shell fragments. */
+  function sandTexture(THREE) {
+    var data = new Uint8Array(SIZE * SIZE * 4), r = tools.randomSource(131313), i;
+    for (var y = 0; y < SIZE; y++) {
+      for (var x = 0; x < SIZE; x++) {
+        var u = x / SIZE, v = y / SIZE;
+        i = (y * SIZE + x) * 4;
+        var warp = tools.tileFbm(u, v, 3, 3, 3, 611) * 2.6 + tools.tileFbm(u, v, 9, 9, 2, 621) * 0.5;
+        var wave = 0.5 + 0.5 * Math.sin((v * 13 + u * 2 + warp) * 6.2832);
+        var calm = smooth(0.38, 0.62, tools.tileFbm(u, v, 3, 3, 2, 631));
+        var ripple = mix(0.5, Math.pow(wave, 1.4), calm * 0.8);
+        var grain = r(), broad = tools.tileFbm(u, v, 5, 5, 4, 641);
+        var tone = 0.76 + (ripple - 0.5) * 0.09 + (broad - 0.5) * 0.18 + (grain - 0.5) * 0.10;
+        if (grain > 0.988) tone -= 0.22;
+        data[i] = 255 * clamp01(tone); data[i + 1] = 250 * clamp01(tone); data[i + 2] = 238 * clamp01(tone - 0.01);
+        data[i + 3] = 255 * clamp01(0.25 + ripple * 0.45 + (broad - 0.5) * 0.4 + grain * 0.06);
+      }
+    }
+    for (var n = 0; n < 46; n++) {
+      var cx = r() * SIZE, cy = r() * SIZE, a = 1.2 + r() * 2.2, b = a * (0.5 + r() * 0.4), pale = r() < 0.6 ? 1.0 : 0.62;
+      for (var oy = -4; oy <= 4; oy++) {
+        for (var ox = -4; ox <= 4; ox++) {
+          if (ox * ox / (a * a) + oy * oy / (b * b) > 1) continue;
+          i = ((Math.floor(cy + oy + SIZE) % SIZE) * SIZE + Math.floor(cx + ox + SIZE) % SIZE) * 4;
+          data[i] = 246 * pale; data[i + 1] = 236 * pale; data[i + 2] = 224 * pale; data[i + 3] = 225;
+        }
+      }
+    }
+    return tools.dataTexture(THREE, data, SIZE, SIZE, true);
+  }
+  /** Rounded pebbles in two sizes, lying in sand. */
+  function gravelTexture(THREE) {
+    var data = new Uint8Array(SIZE * SIZE * 4), r = tools.randomSource(717171);
+    function pebbles(cells) {
+      var list = [];
+      for (var k = 0; k < cells * cells; k++) {
+        list.push([r(), r(), 0.32 + r() * 0.26, r(), r() * 3.14, 0.65 + r() * 0.35]);
+      }
+      return function (u, v) {
+        var gx = u * cells, gy = v * cells, ix = Math.floor(gx), iy = Math.floor(gy), best = null, top = 0;
+        for (var oy = -1; oy <= 1; oy++) {
+          for (var ox = -1; ox <= 1; ox++) {
+            var p = list[((iy + oy + cells) % cells) * cells + (ix + ox + cells) % cells];
+            var dx = gx - ix - ox - p[0], dy = gy - iy - oy - p[1], c = Math.cos(p[4]), s = Math.sin(p[4]);
+            var d = Math.hypot(dx * c + dy * s, (dy * c - dx * s) / p[5]) / p[2];
+            if (d < 1) { var h = Math.sqrt(1 - d * d) * (0.5 + p[2]); if (h > top) { top = h; best = p; } }
+          }
+        }
+        return best && [top, best[3]];
+      };
+    }
+    var large = pebbles(13), small = pebbles(38);
+    for (var y = 0; y < SIZE; y++) {
+      for (var x = 0; x < SIZE; x++) {
+        var u = x / SIZE, v = y / SIZE, i = (y * SIZE + x) * 4;
+        var broad = tools.tileFbm(u, v, 5, 5, 4, 711), grain = r();
+        var tone = 0.52 + (broad - 0.5) * 0.35 + (grain - 0.5) * 0.12, h = 0.12 + broad * 0.12, warm = 1;
+        var bare = tools.tileFbm(u, v, 3, 3, 3, 721);
+        var a = large(u, v), b = small(u, v), hit = null, base = 0;
+        if (b && b[1] > bare * 0.9) { hit = b; base = b[0] * 0.30; }
+        if (a && a[1] > 0.35 + bare * 0.4 && a[0] * 0.7 > base) { hit = a; base = a[0] * 0.7; }
+        if (hit) {
+          var id = (hit[1] * 37.7) % 1;
+          h = 0.2 + base;
+          tone = (0.42 + id * 0.42) * (0.62 + 0.45 * hit[0]) + (grain - 0.5) * 0.05;
+          warm = 0.55 + ((hit[1] * 91.3) % 1) * 0.45;
+        }
+        data[i] = 255 * clamp01(tone); data[i + 1] = 255 * clamp01(tone * mix(1.0, 0.95, warm));
+        data[i + 2] = 255 * clamp01(tone * mix(1.0, 0.84, warm)); data[i + 3] = 255 * clamp01(h);
+      }
+    }
+    return tools.dataTexture(THREE, data, SIZE, SIZE, true);
+  }
+  function textures(THREE) {
+    return { meadow: meadowTexture(THREE), litter: litterTexture(THREE), sand: sandTexture(THREE), gravel: gravelTexture(THREE) };
+  }
+
+  /**
+   * Terrain material. The geometry carries aGround: meadow, sand or gravel,
+   * and forest-floor amounts per vertex.
+   */
+  function surface(material, tex) {
+    material.onBeforeCompile = function (shader) {
+      shader.uniforms.uMeadow = { value: tex.meadow };
+      shader.uniforms.uLitter = { value: tex.litter };
+      shader.uniforms.uSand = { value: tex.sand };
+      shader.uniforms.uGravel = { value: tex.gravel };
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nvarying vec3 vGround;\nvarying vec3 vSurface;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = aGround;\nvSurface = position;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", [
+          "#include <common>",
+          "uniform sampler2D uMeadow, uLitter, uSand, uGravel;",
+          "varying vec3 vGround;",
+          "varying vec3 vSurface;",
+          "float gSurfaceHeight = 0.0;"].join("\n"))
+        .replace("#include <color_fragment>", [
+          "#include <color_fragment>",
+          "{",
+          "  vec2 xz = vSurface.xz, turned = mat2(0.8, -0.6, 0.6, 0.8) * xz;",
+          "  float dist = length(vViewPosition);",
+          "  float near = exp(-dist * 0.012), detail = exp(-dist * 0.0021);",
+          "  /* Large, turned samples of the same textures hide the tiling. */",
+          "  float broad = texture2D(uSand, turned / 47.0).a, patchy = texture2D(uGravel, turned.yx / 83.0 + 0.4).a;",
+          "  vec4 meadow = texture2D(uMeadow, xz / 3.4);",
+          "  float meadowWide = texture2D(uMeadow, turned / 31.0 + 0.37).a;",
+          "  meadow.rgb = mix(vec3(0.118, 0.135, 0.066), meadow.rgb, 0.25 + 0.75 * detail) * (0.62 + 0.75 * meadowWide) * 3.0;",
+          "  vec4 litter = texture2D(uLitter, turned / 3.1);",
+          "  litter.rgb = mix(vec3(0.060, 0.040, 0.021), litter.rgb, 0.25 + 0.75 * detail) * (0.75 + 0.9 * broad) * 1.35;",
+          "  vec4 sand = texture2D(uSand, xz / 4.2);",
+          "  sand.rgb = mix(vec3(0.53, 0.51, 0.46), sand.rgb, 0.3 + 0.7 * detail) * (1.15 + 0.7 * broad);",
+          "  vec4 gravel = texture2D(uGravel, turned / 2.7);",
+          "  gravel.rgb = mix(vec3(0.27, 0.25, 0.21), gravel.rgb, 0.12 + 0.88 * near) * (2.0 + 0.9 * broad);",
+          "  /* Sand by the sea, gravel along rivers and trails. */",
+          "  float stony = smoothstep(2.0, 3.2, vSurface.y + (patchy - 0.4) * 2.0);",
+          "  vec4 loose = mix(sand, gravel, stony);",
+          "  /* Height blending: grass grows between stones, not over them. */",
+          "  float green = smoothstep(0.30, 0.62, vGround.x + (meadow.a - loose.a) * 0.45 * near + (broad - 0.5) * 0.5);",
+          "  green *= step(0.01, vGround.x);",
+          "  float grit = clamp(vGround.y * 1.15, 0.0, 1.0);",
+          "  vec3 tone = mix(vec3(0.92), loose.rgb, grit);",
+          "  float wet = (1.0 - smoothstep(0.25, 0.85, vSurface.y + (broad - 0.5) * 0.5)) * grit * step(-0.3, vSurface.y);",
+          "  tone *= mix(vec3(1.0), vec3(0.60, 0.57, 0.55), wet);",
+          "  diffuseColor.rgb *= mix(tone, meadow.rgb, green);",
+          "  gSurfaceHeight = mix(loose.a * grit * mix(0.030, 0.055, stony), meadow.a * 0.014, green);",
+          "  float woods = smoothstep(0.28, 0.62, vGround.z * (0.62 + 0.75 * patchy) + (litter.a - meadow.a) * 0.4 * near) * green;",
+          "  diffuseColor.rgb = mix(diffuseColor.rgb, litter.rgb, woods * 0.88);",
+          "  gSurfaceHeight = mix(gSurfaceHeight, litter.a * 0.045, woods);",
+          "  gSurfaceHeight *= near;",
+          "}"].join("\n"))
+        .replace("#include <normal_fragment_maps>", [
+          "#include <normal_fragment_maps>",
+          "{",
+          "  vec3 across = dFdx(-vViewPosition), down = dFdy(-vViewPosition);",
+          "  vec3 r1 = cross(down, normal), r2 = cross(normal, across);",
+          "  float det = dot(across, r1);",
+          "  vec3 bump = sign(det) * (dFdx(gSurfaceHeight) * r1 + dFdy(gSurfaceHeight) * r2);",
+          "  normal = normalize(max(abs(det), 1e-9) * normal - bump);",
+          "}"].join("\n"));
+    };
+    material.customProgramCacheKey = function () { return "ground-surface"; };
+    return material;
+  }
+
+  /* ---------- Grass blades ---------- */
+  var TILE = 12;
+  var LEVELS = {
+    high: { radius: 50, density: 8, near: 15 },
+    medium: { radius: 36, density: 5, near: 11 },
+    low: { radius: 24, density: 3, near: 0 },
+    software: { radius: 18, density: 1.2, near: 0 }
+  };
+  /** One tuft: ribbons that narrow to a point; height 1, bent outward. */
+  function tuftGeometry(THREE, blades, segments, seed) {
+    var r = tools.randomSource(seed), pos = [], side = [], root = [], index = [];
+    for (var b = 0; b < blades; b++) {
+      var a = b * 2.4 + r(), dist = 0.03 + Math.sqrt(r()) * 0.24, face = r() * 6.283;
+      var lean = 0.10 + r() * 0.42, high = 0.55 + r() * 0.5, width = 0.011 + r() * 0.008;
+      if (segments < 3) width *= 1.4;
+      var start = pos.length / 3;
+      for (var k = 0; k <= segments; k++) {
+        var t = k / segments, w = width * (1 - Math.pow(t, 1.8)), ends = k === segments ? 1 : 2;
+        for (var e = 0; e < ends; e++) {
+          pos.push(Math.cos(a) * lean * t * t, high * t * (1 - 0.18 * lean * t), Math.sin(a) * lean * t * t);
+          var s = ends === 1 ? 0 : e ? 1 : -1;
+          side.push(Math.cos(face) * w * s, Math.sin(face) * w * s, t);
+          root.push(Math.cos(a) * dist, Math.sin(a) * dist, 0.78 + r() * 0.44);
+        }
+        if (k < segments) {
+          var o = start + k * 2;
+          index.push(o, o + 1, o + 2);
+          if (k < segments - 1) index.push(o + 1, o + 3, o + 2);
+        }
+      }
+    }
+    return {
+      position: new THREE.Float32BufferAttribute(pos, 3), aSide: new THREE.Float32BufferAttribute(side, 3),
+      aRoot: new THREE.Float32BufferAttribute(root, 3), index: index
+    };
+  }
+
+  /**
+   * options:
+   *   sample(x, z, out)  ground color out.r/g/b (linear), out.meadow,
+   *                      out.forest and out.dune (loose clumps) amounts 0..1
+   *   heightAt(x, z), clearings(x, z, r) -> [{x, z, r, covers(x, z)?}], wind {value},
+   *   sway, quality, software
+   */
+  function Grass(THREE, scene, options) {
+    this.THREE = THREE; this.scene = scene; this.options = options;
+    this.tiles = {}; this.free = []; this.out = {};
+    this.uniforms = {
+      uWindTime: options.wind, uSway: { value: options.sway }, uRadius: { value: 1 },
+      uCenter: { value: new THREE.Vector3() }
+    };
+    this.nearParts = tuftGeometry(THREE, 12, 3, 8101);
+    this.farParts = tuftGeometry(THREE, 7, 2, 8102);
+    this.material = this.createMaterial();
+    this.setQuality(options.quality);
+  }
+  Grass.prototype.createMaterial = function () {
+    var uniforms = this.uniforms;
+    var material = new this.THREE.MeshLambertMaterial({ side: this.THREE.DoubleSide });
+    material.onBeforeCompile = function (shader) {
+      Object.keys(uniforms).forEach(function (k) { shader.uniforms[k] = uniforms[k]; });
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", [
+          "#include <common>",
+          "attribute vec3 aSide, aRoot;",
+          "attribute vec4 aTuft, aTint;",
+          "attribute vec2 aSlope;",
+          "uniform float uWindTime, uSway, uRadius;",
+          "uniform vec3 uCenter;",
+          "varying vec3 vBlade;"].join("\n"))
+        .replace("#include <beginnormal_vertex>", [
+          "float turn = aTint.w * 6.2832;",
+          "mat2 spin = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));",
+          "vec2 lean = spin * position.xz;",
+          "vec3 objectNormal = normalize(vec3(-aSlope.x, 1.0, -aSlope.y) + vec3(lean.x, 0.0, lean.y) * 0.9);"].join("\n"))
+        .replace("#include <begin_vertex>", [
+          "float t = aSide.z;",
+          "vec3 foot = aTuft.xyz + modelMatrix[3].xyz;",
+          "float away = distance(foot.xz, uCenter.xz) / uRadius;",
+          "/* Tufts vanish one by one toward the edge; the rest get wider. */",
+          "float order = fract(aTint.w * 37.0) * 0.8;",
+          "float shown = smoothstep(order, order + 0.2, (1.0 - away) * 1.7);",
+          "float tall = aTuft.w * aRoot.z * (0.35 + 0.65 * shown);",
+          "vec2 at = spin * aRoot.xy;",
+          "float gust = sin(uWindTime * 1.1 + foot.x * 0.11 + foot.z * 0.07) * 0.5 + 0.5;",
+          "float flutter = sin(uWindTime * 3.4 + foot.x * 0.9 - foot.z * 0.7 + aRoot.z * 9.0);",
+          "vec2 bend = lean + vec2(0.8, 0.45) * uSway * (gust * 0.55 + flutter * 0.13) * t * t;",
+          "/* The player pushes blades aside. */",
+          "vec2 apart = foot.xz + at - uCenter.xz;",
+          "float push = (1.0 - smoothstep(0.15, 0.85, length(apart))) * step(abs(foot.y - uCenter.y), 1.5);",
+          "bend += normalize(apart + 0.001) * push * t * 0.9;",
+          "vec3 transformed = aTuft.xyz;",
+          "transformed.xz += at + bend * tall + (spin * aSide.xy) * (1.0 + 2.4 * away) * step(0.001, shown);",
+          "transformed.y += dot(at + bend * tall, aSlope) + position.y * tall * (1.0 - push * 0.65) - 0.02;",
+          "if (shown < 0.001) transformed = aTuft.xyz - vec3(0.0, 1.0, 0.0);",
+          "vBlade = aTint.rgb * mix(0.55, 1.75, t) * (0.72 + 0.32 * aRoot.z);",
+          "vBlade = mix(vBlade, aTint.rgb, smoothstep(0.55, 1.0, away));"].join("\n"));
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vBlade;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = vBlade;")
+        .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
+        .replace("#include <opaque_fragment>", [
+          "#if NUM_DIR_LIGHTS > 0",
+          "{",
+          "  float through = pow(max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0), 3.0);",
+          "  outgoingLight += diffuseColor.rgb * directionalLights[0].color * through * vec3(0.20, 0.18, 0.06);",
+          "}",
+          "#endif",
+          "#include <opaque_fragment>"].join("\n"));
+    };
+    material.customProgramCacheKey = function () { return "grass-blades"; };
+    return material;
+  };
+  Grass.prototype.setQuality = function (quality) {
+    var self = this;
+    this.level = LEVELS[this.options.software ? "software" : quality];
+    Object.keys(this.tiles).concat(this.free.map(function (tile, i) { return -1 - i; })).forEach(function (key) {
+      var tile = self.tiles[key] || self.free[-1 - key];
+      self.scene.remove(tile.mesh);
+      tile.near.dispose(); tile.far.dispose();
+    });
+    this.tiles = {}; this.free = [];
+    this.capacity = Math.ceil(TILE * TILE * this.level.density);
+    this.uniforms.uRadius.value = this.level.radius;
+    this.queued = true;
+  };
+  Grass.prototype.createTile = function () {
+    var THREE = this.THREE, n = this.capacity;
+    var shared = {
+      aTuft: new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4),
+      aTint: new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4),
+      aSlope: new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2)
+    };
+    function geometry(parts) {
+      var g = new THREE.InstancedBufferGeometry();
+      ["position", "aSide", "aRoot"].forEach(function (k) { g.setAttribute(k, parts[k].clone()); });
+      g.setAttribute("normal", parts.position.clone());   // unused, but without it three.js shades flat
+      Object.keys(shared).forEach(function (k) { g.setAttribute(k, shared[k]); });
+      g.setIndex(parts.index);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(TILE / 2, 0, TILE / 2), TILE);
+      return g;
+    }
+    var tile = { shared: shared, near: geometry(this.nearParts), far: geometry(this.farParts), count: 0 };
+    tile.mesh = new THREE.Mesh(tile.far, this.material);
+    tile.mesh.receiveShadow = true;
+    this.scene.add(tile.mesh);
+    return tile;
+  };
+  Grass.prototype.fill = function (tile, cx, cz) {
+    var o = this.options, out = this.out, r = tools.randomSource(Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663));
+    var x0 = cx * TILE, z0 = cz * TILE, baseY = o.heightAt(x0 + TILE / 2, z0 + TILE / 2), n = 0;
+    var clear = o.clearings(x0 + TILE / 2, z0 + TILE / 2, TILE * 0.75), low = 0, high = 0;
+    var tuft = tile.shared.aTuft.array, tint = tile.shared.aTint.array, slope = tile.shared.aSlope.array;
+    for (var i = 0; i < this.capacity; i++) {
+      var lx = r() * TILE, lz = r() * TILE, luck = r(), size = r(), turn = r(), shade = r();
+      var x = x0 + lx, z = z0 + lz;
+      o.sample(x, z, out);
+      var lawn = smooth(0.15, 0.6, out.meadow) * (1 - 0.72 * smooth(0.25, 0.7, out.forest)), dune = out.dune;
+      if (luck > Math.max(lawn, dune)) continue;
+      var blocked = false;
+      for (var c = 0; c < clear.length && !blocked; c++) {
+        blocked = clear[c].covers ? clear[c].covers(x, z) : Math.hypot(clear[c].x - x, clear[c].z - z) < clear[c].r;
+      }
+      if (blocked) continue;
+      var y = o.heightAt(x, z), sx = (o.heightAt(x + 0.4, z) - y) / 0.4, sz = (o.heightAt(x, z + 0.4) - y) / 0.4;
+      if (sx * sx + sz * sz > 0.8) continue;
+      var tall = (0.22 + 0.42 * out.tall) * (0.65 + 0.7 * size), sandy = dune > lawn;
+      if (sandy) tall = 0.34 + 0.30 * size;
+      tuft.set([lx, y - baseY, lz, tall], n * 4);
+      low = Math.min(low, y - baseY); high = Math.max(high, y - baseY);
+      var bright = 0.80 + shade * 0.40, dry = sandy ? 0.6 : smooth(0.84, 1, turn) * 0.7;
+      if (sandy) tint.set([0.17 * bright, 0.19 * bright, 0.07 * bright, turn], n * 4);
+      else {
+        tint.set([mix(out.r * 0.47, 0.30, dry * 0.5) * bright, mix(out.g * 0.50, 0.25, dry * 0.5) * bright,
+          mix(out.b * 0.26, 0.09, dry * 0.5) * bright, turn], n * 4);
+      }
+      slope.set([sx, sz], n * 2);
+      n++;
+    }
+    tile.count = n; tile.x = x0 + TILE / 2; tile.z = z0 + TILE / 2;
+    tile.mesh.position.set(x0, baseY, z0);
+    tile.mesh.updateMatrixWorld();
+    [tile.near, tile.far].forEach(function (g) {
+      g.boundingSphere.center.y = (low + high) / 2;
+      g.boundingSphere.radius = Math.hypot(TILE * 0.72, (high - low) / 2 + 1);
+    });
+    Object.keys(tile.shared).forEach(function (k) { tile.shared[k].needsUpdate = true; });
+  };
+  /** Call every frame. all = true fills every missing tile at once. */
+  Grass.prototype.update = function (x, y, z, all) {
+    this.uniforms.uCenter.value.set(x, y, z);
+    var R = this.level.radius, reach = R + TILE * 0.71, key;
+    var hereX = Math.floor(x / 2), hereZ = Math.floor(z / 2);
+    if (!all && !this.queued && hereX === this.lastX && hereZ === this.lastZ) return;
+    this.lastX = hereX; this.lastZ = hereZ;
+    for (key in this.tiles) {
+      var old = this.tiles[key];
+      if (Math.hypot(old.x - x, old.z - z) > reach + 4) {
+        old.mesh.visible = false; this.free.push(old); delete this.tiles[key];
+      }
+    }
+    var missing = [], x0 = Math.floor((x - reach) / TILE), x1 = Math.floor((x + reach) / TILE);
+    var z0 = Math.floor((z - reach) / TILE), z1 = Math.floor((z + reach) / TILE);
+    for (var cx = x0; cx <= x1; cx++) {
+      for (var cz = z0; cz <= z1; cz++) {
+        var d = Math.hypot((cx + 0.5) * TILE - x, (cz + 0.5) * TILE - z);
+        if (d < reach && !this.tiles[cx + "," + cz]) missing.push([d, cx, cz]);
+      }
+    }
+    missing.sort(function (a, b) { return a[0] - b[0]; });
+    /* At most a few milliseconds per frame, nearest tiles first. */
+    var until = global.performance.now() + 3, done = 0;
+    while (done < missing.length && (all || !done || global.performance.now() < until)) {
+      var m = missing[done++], fresh = this.free.pop() || this.createTile();
+      this.fill(fresh, m[1], m[2]);
+      this.tiles[m[1] + "," + m[2]] = fresh;
+    }
+    this.queued = done < missing.length;
+    for (key in this.tiles) {
+      var tile = this.tiles[key], dist = Math.hypot(tile.x - x, tile.z - z);
+      tile.mesh.visible = tile.count > 0;
+      tile.mesh.geometry = dist < this.level.near + TILE * 0.5 && this.level.near ? tile.near : tile.far;
+      tile.near.instanceCount = tile.far.instanceCount = tile.count;
+    }
+  };
+  /** Rebuild the grass around a spot, for example after building there. */
+  Grass.prototype.refresh = function (x, z, r) {
+    for (var key in this.tiles) {
+      var tile = this.tiles[key];
+      if (x == null || Math.hypot(tile.x - x, tile.z - z) < r + TILE) {
+        tile.mesh.visible = false; this.free.push(tile); delete this.tiles[key];
+      }
+    }
+    this.queued = true;
+  };
+
+  /* ---------- Reeds ---------- */
+  /** Clump of reeds, 1.7 high like the instances expect; far = few leaves. */
+  function reedGeometry(THREE, far) {
+    var r = tools.randomSource(9201), pos = [], col = [], index = [];
+    function vertex(x, y, z, c) { pos.push(x, y, z); col.push(c[0], c[1], c[2]); return pos.length / 3 - 1; }
+    function shade(t, warm) { return [mix(0.09, 0.27, t) * warm, mix(0.15, 0.37, t), mix(0.045, 0.10, t)]; }
+    function tube(x, z, lx, lz, y0, y1, r0, r1, sides, c) {
+      var o = pos.length / 3;
+      for (var e = 0; e < 2; e++) {
+        var y = e ? y1 : y0, bend = (y / 1.7) * (y / 1.7);
+        for (var k = 0; k < sides; k++) {
+          var a = k / sides * 6.283, rad = e ? r1 : r0;
+          vertex(x + lx * bend + Math.cos(a) * rad, y, z + lz * bend + Math.sin(a) * rad, c);
+        }
+      }
+      for (k = 0; k < sides; k++) {
+        var n = (k + 1) % sides;
+        index.push(o + k, o + sides + k, o + n, o + n, o + sides + k, o + sides + n);
+      }
+    }
+    var leaves = far ? 6 : 13, segments = far ? 2 : 4;
+    for (var i = 0; i < leaves; i++) {
+      var a = i * 2.4 + r(), d = Math.sqrt(r()) * 0.17, out = 0.05 + r() * r() * 0.5, high = 1.0 + r() * 0.62;
+      var face = a + 1.57 + (r() - 0.5), w = (far ? 0.022 : 0.012) + r() * 0.005, droop = r() < 0.3 ? 0.35 : 0.06, warm = 0.8 + r() * 0.5;
+      var last = null;
+      for (var k = 0; k <= segments; k++) {
+        var t = k / segments, reach = d + out * t * t, wide = w * (t < 0.3 ? 0.75 + t : 1.05 * (1 - Math.pow((t - 0.3) / 0.7, 1.7)));
+        var y = high * (t - droop * t * t * t), c = shade(t, warm);
+        var x = Math.cos(a) * reach, z = Math.sin(a) * reach;
+        var p = vertex(x - Math.cos(face) * wide, y, z - Math.sin(face) * wide, c);
+        var q = vertex(x + Math.cos(face) * wide, y, z + Math.sin(face) * wide, c);
+        if (last) index.push(last[0], last[1], p, last[1], q, p);
+        last = [p, q];
+      }
+    }
+    for (i = 0; i < (far ? 1 : 3); i++) {
+      var sa = i * 2.1 + r(), sd = 0.04 + r() * 0.10, lx = (r() - 0.5) * 0.2, lz = (r() - 0.5) * 0.2, top = 1.38 + r() * 0.3;
+      var sx = Math.cos(sa) * sd, sz = Math.sin(sa) * sd, head = 0.15 + r() * 0.05;
+      if (!far) tube(sx, sz, lx, lz, 0, top, 0.006, 0.004, 3, [0.24, 0.27, 0.10]);
+      tube(sx, sz, lx, lz, top - head - 0.07, top - head - 0.05, 0.004, 0.016, 5, [0.10, 0.045, 0.018]);
+      tube(sx, sz, lx, lz, top - head - 0.05, top - 0.07, 0.016, 0.016, 5, [0.13, 0.055, 0.020]);
+      tube(sx, sz, lx, lz, top - 0.07, top - 0.05, 0.016, 0.004, 5, [0.15, 0.07, 0.03]);
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(index);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  InselAdventure.GroundCover = { textures: textures, surface: surface, Grass: Grass, reedGeometry: reedGeometry };
+})(typeof window !== "undefined" ? window : globalThis);

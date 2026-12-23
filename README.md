@@ -251,6 +251,9 @@ Three.js dependency and can be tested in Node.
   the same rock shader
 - `assets/js/wreck-model.js` — `WreckModel`: the stranded boats, built plank
   by plank, with mast, sail and flotsam
+- `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
+  forest floor, sand, gravel), grass blades streamed around the player, and
+  the reeds
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player

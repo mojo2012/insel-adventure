@@ -144,103 +144,9 @@ var starMat, starPoints;
 /* Shared tree and rock parts with their textures (nature-models.js). */
 var nature = IA.NatureModels.create(THREE, renderer);
 
-/* Ground detail textures: fine grass structure and sand/rock grain, procedurally painted and tileable, laid over vertex colours by the shader. */
-function groundDetailTexture(kind) {
-  var size = kind === "grass" ? 512 : 256;
-  var cv = document.createElement("canvas"); cv.width = cv.height = size;
-  var ctx = cv.getContext("2d");
-  var r = mulberry(kind === "grass" ? 424242 : 131313);
-  function wrapped(x, y, margin, draw) {
-    for (var ox = -size; ox <= size; ox += size) {
-      for (var oy = -size; oy <= size; oy += size) {
-        if (x + ox > -margin && x + ox < size + margin &&
-            y + oy > -margin && y + oy < size + margin) draw(x + ox, y + oy);
-      }
-    }
-  }
-  var i;
-  if (kind === "grass") {
-    ctx.fillStyle = "#c3cda6"; ctx.fillRect(0, 0, size, size);
-    /* Soft colour patches: fresh green and yellow-green areas. */
-    for (i = 0; i < 55; i++) {
-      var bx = r() * size, by = r() * size, br = 30 + r() * 90;
-      var hue = 72 + r() * 46, li = 50 + r() * 24;
-      wrapped(bx, by, br, function (x, y) {
-        var g = ctx.createRadialGradient(x, y, 0, x, y, br);
-        g.addColorStop(0, "hsla(" + hue + ",42%," + li + "%,0.20)");
-        g.addColorStop(1, "hsla(" + hue + ",42%," + li + "%,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, br, 0, Math.PI * 2); ctx.fill();
-      });
-    }
-    /* Small earth patches between the blades. */
-    for (i = 0; i < 450; i++) {
-      var ex = r() * size, ey = r() * size, er = 1 + r() * 3.2, erot = r() * 3;
-      ctx.fillStyle = "hsla(32,34%," + (30 + r() * 18) + "%,0.28)";
-      wrapped(ex, ey, 8, function (x, y) {
-        ctx.beginPath(); ctx.ellipse(x, y, er * 1.5, er, erot, 0, Math.PI * 2); ctx.fill();
-      });
-    }
-    /* Thousands of individual grass blades, a few dry ones among them. */
-    ctx.lineCap = "round";
-    for (i = 0; i < 4200; i++) {
-      var gx = r() * size, gy = r() * size, len = 4 + r() * 8;
-      var ang = -Math.PI / 2 + (r() - 0.5) * 1.5;
-      var dry = r() < 0.14;
-      ctx.strokeStyle = dry
-        ? "hsla(46,48%," + (48 + r() * 16) + "%,0.75)"
-        : "hsla(" + (84 + r() * 48) + "," + (38 + r() * 28) + "%," + (26 + r() * 30) + "%,0.8)";
-      ctx.lineWidth = 1 + r() * 1.3;
-      var dx = Math.cos(ang) * len, dy = Math.sin(ang) * len;
-      wrapped(gx, gy, 14, function (x, y) {
-        ctx.beginPath(); ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + dx * 0.4, y + dy * 0.6, x + dx, y + dy); ctx.stroke();
-      });
-    }
-    /* Clover leaves. */
-    for (i = 0; i < 280; i++) {
-      var cx = r() * size, cy = r() * size, ca = r() * 3;
-      ctx.fillStyle = "hsla(" + (105 + r() * 25) + ",46%," + (30 + r() * 14) + "%,0.85)";
-      wrapped(cx, cy, 8, function (x, y) {
-        for (var k = 0; k < 3; k++) {
-          var a = ca + k * 2.1;
-          ctx.beginPath(); ctx.arc(x + Math.cos(a) * 2.6, y + Math.sin(a) * 2.6, 2.4, 0, Math.PI * 2); ctx.fill();
-        }
-      });
-    }
-    /* Tiny blossoms glinting in the grass. */
-    var speck = ["#ffffff", "#f6d860", "#f2b8d0", "#c9a6e8"];
-    for (i = 0; i < 245; i++) {
-      var fx = r() * size, fy = r() * size, fr = 1.1 + r() * 1.5;
-      ctx.fillStyle = speck[Math.floor(r() * speck.length)]; ctx.globalAlpha = 0.75;
-      wrapped(fx, fy, 4, function (x, y) { ctx.beginPath(); ctx.arc(x, y, fr, 0, Math.PI * 2); ctx.fill(); });
-      ctx.globalAlpha = 1;
-    }
-  } else {
-    ctx.fillStyle = "#d8d2c2"; ctx.fillRect(0, 0, size, size);
-    for (i = 0; i < 2400; i++) {
-      var sx = r() * size, sy = r() * size;
-      ctx.fillStyle = "hsla(" + (28 + r() * 30) + "," + (8 + r() * 22) + "%," + (42 + r() * 42) + "%,0.38)";
-      wrapped(sx, sy, 3, function (x, y) { ctx.fillRect(x, y, 1.4, 1.4); });
-    }
-    for (i = 0; i < 160; i++) {
-      var px = r() * size, py = r() * size, pr = 2 + r() * 5, prot = r() * 3;
-      var pl = 44 + r() * 26;
-      wrapped(px, py, 10, function (x, y) {
-        ctx.fillStyle = "hsla(36,12%," + pl + "%,0.8)";
-        ctx.beginPath(); ctx.ellipse(x, y, pr, pr * 0.72, prot, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "hsla(40,20%,82%,0.5)";
-        ctx.beginPath(); ctx.ellipse(x - pr * 0.25, y - pr * 0.25, pr * 0.45, pr * 0.3, prot, 0, Math.PI * 2); ctx.fill();
-      });
-    }
-  }
-  var t = new THREE.CanvasTexture(cv);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-var grassDetailTex = groundDetailTexture("grass");
-var gritDetailTex = groundDetailTexture("grit");
+var groundTex = IA.GroundCover.textures(THREE);
+/* Ground colours and cover per terrain vertex, filled by island(). */
+var groundColors, groundAttrs;
 
 /* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
 (function island() {
@@ -269,8 +175,9 @@ var gritDetailTex = groundDetailTexture("grit");
   geo.setIndex(new THREE.BufferAttribute(indices.subarray(0, ii), 1));
   var p = geo.attributes.position;
   var colors = new Float32Array(p.count * 3);
-  /* aGround: x = meadow amount, y = sand/rock grain amount; controls the detail texture. */
-  var groundAttrs = new Float32Array(p.count * 2);
+  groundColors = colors;
+  /* aGround: meadow, sand or gravel, and forest-floor amounts. */
+  groundAttrs = new Float32Array(p.count * 3);
   var cSand = new THREE.Color(0xeed9a3), cSandWet = new THREE.Color(0xd9bd82);
   var cGrass = new THREE.Color(0x7c9450), cGrassDark = new THREE.Color(0x475f33);
   var cLush = new THREE.Color(0x5c8245), cDry = new THREE.Color(0xa99a62);
@@ -352,8 +259,8 @@ var gritDetailTex = groundDetailTexture("grit");
     if (h > -0.28 && h < 0.38) c.lerp(cFoam, 0.5);
     var v = 0.92 + n * 0.13;
     /* Streamed trees cast no shadows: darken the forest floor instead. */
-    if (h > 2.2) {
-      var shade = forestShade(gx, gz);
+    var shade = h > 2.2 ? forestShade(gx, gz) : 0;
+    if (shade > 0) {
       if (shade > 0.01) c.lerp(cForest, shade * 0.40);
       v *= 1 - 0.14 * shade;
     }
@@ -374,42 +281,15 @@ var gritDetailTex = groundDetailTexture("grit");
       gritAmt = Math.max(gritAmt, smooth(VOLCANO.r * 1.04, VOLCANO.r * 0.62, vdist) * 0.7);
     }
     if (h > H(150)) gritAmt *= 1 - smooth(H(150), H(178), h) * 0.85;
-    groundAttrs[i * 2] = meadowAmt;
-    groundAttrs[i * 2 + 1] = gritAmt * (1 - meadowAmt);
+    groundAttrs[i * 3] = meadowAmt;
+    groundAttrs[i * 3 + 1] = gritAmt * (1 - meadowAmt);
+    groundAttrs[i * 3 + 2] = shade * meadowAmt;
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  geo.setAttribute("aGround", new THREE.BufferAttribute(groundAttrs, 2));
+  geo.setAttribute("aGround", new THREE.BufferAttribute(groundAttrs, 3));
   geo.computeVertexNormals();
   var terrainMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  terrainMat.onBeforeCompile = function (shader) {
-    shader.uniforms.uGrassDetail = { value: grassDetailTex };
-    shader.uniforms.uGritDetail = { value: gritDetailTex };
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>",
-        "#include <common>\nattribute vec2 aGround;\nvarying vec2 vGround;\nvarying vec2 vWorldXZ;")
-      .replace("#include <begin_vertex>",
-        "#include <begin_vertex>\nvGround = aGround;\nvWorldXZ = position.xz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>",
-        "#include <common>\nuniform sampler2D uGrassDetail;\nuniform sampler2D uGritDetail;\nvarying vec2 vGround;\nvarying vec2 vWorldXZ;")
-      .replace("#include <color_fragment>", [
-        "#include <color_fragment>",
-        "vec3 gritDetail = texture2D(uGritDetail, vWorldXZ / 5.0).rgb;",
-        "vec3 grassFine = texture2D(uGrassDetail, vWorldXZ / 4.6).rgb;",
-        /* A second rotated, larger sample breaks up tiling. */
-        "vec2 rotXZ = mat2(0.8, -0.6, 0.6, 0.8) * vWorldXZ;",
-        "vec3 grassMacro = texture2D(uGrassDetail, rotXZ / 34.0 + 0.37).rgb;",
-        "vec3 grassDetail = grassFine * (0.60 + 0.66 * grassMacro);",
-        /* Fade detail with distance to avoid shimmering. */
-        "float detailFade = exp(-length(vViewPosition) * 0.0021);",
-        "grassDetail = mix(vec3(0.92), grassDetail, 0.22 + 0.78 * detailFade);",
-        "gritDetail = mix(vec3(0.94), gritDetail, 0.55 + 0.45 * detailFade);",
-        "vec3 groundDetail = mix(vec3(1.0), gritDetail * 1.06, vGround.y);",
-        "groundDetail = mix(groundDetail, grassDetail * 1.30, vGround.x);",
-        "diffuseColor.rgb *= groundDetail;"
-      ].join("\n"));
-  };
-  terrainMat.customProgramCacheKey = function () { return "terrain-detail"; };
+  IA.GroundCover.surface(terrainMat, groundTex);
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTexture,
     "1.0 - smoothstep(0.80, 0.94, worldN.y)", H(118));
@@ -938,8 +818,7 @@ var birds = [];
 var CHUNK = 288;
 var PARTS = {};
 (function defineParts() {
-  var reedGeo = new THREE.ConeGeometry(0.10, 1.7, 5);
-  reedGeo.translate(0, 0.85, 0);
+  var reedMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   var foamGeo = new THREE.CircleGeometry(1, 10);
   foamGeo.rotateX(-Math.PI / 2);
   var barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
@@ -965,7 +844,7 @@ var PARTS = {};
     coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ color: 0xffffff }) },
     berry:    { geo: new THREE.SphereGeometry(0.105, 8, 7), material: new THREE.MeshLambertMaterial({ color: 0xd93a4e }) },
     log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, color: 0xb08a64 }), cast: true, receive: true },
-    reed:     { geo: reedGeo, material: new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }) },
+    reed:     { geo: IA.GroundCover.reedGeometry(THREE), material: reedMat, receive: true, far: { geo: IA.GroundCover.reedGeometry(THREE, true), material: reedMat } },
     foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
   };
 })();
@@ -1999,7 +1878,7 @@ function addUnderstory(x, z, s) {
     }
   }
 }
-var REED_COLS = [0x4da653, 0x6cb45a, 0x8a9a4a, 0x3e8f46];
+var REED_COLS = [0xffffff, 0xe6f0d8, 0xffeec4, 0xd2dfc4];
 function addReedCluster(x, z) {
   for (var i = 0; i < 4; i++) {
     var rx = x + (rng() - 0.5) * 1.1, rz = z + (rng() - 0.5) * 1.1;
@@ -2239,6 +2118,26 @@ function addRock(x, z, s) {
           x = p.x - tz * side * ko; z = p.z + tx * side * ko;
           if (groundH(x, z) > p.bed - 0.2) addRock(x, z, 0.5 + rng() * 1.2);
         }
+      }
+    }
+  });
+  /* Reed belts in the shallows. Own random source: they are only looks and
+     must not shift the shared world sequence. */
+  var beltRng = mulberry(77001);
+  LAKES.forEach(function (lk) {
+    for (var ba = 0; ba < Math.PI * 2; ba += 1.5 / lk.r) {
+      var dx = Math.cos(ba), dz = Math.sin(ba);
+      if (vnoise((lk.x + dx * lk.r) * 0.022 + 5, (lk.z + dz * lk.r) * 0.022 + 9) < 0.02) continue;
+      var bd = lk.r * 0.5;
+      while (bd < lk.r * 1.4 && groundH(lk.x + dx * bd, lk.z + dz * bd) < lk.level - 0.5) bd += 1;
+      if (bd >= lk.r * 1.4) continue;
+      for (var row = 0; row < 3; row++) {
+        var bx = lk.x + dx * (bd + row * 1.3) + (beltRng() - 0.5) * 1.6, bz = lk.z + dz * (bd + row * 1.3) + (beltRng() - 0.5) * 1.6;
+        var by = groundH(bx, bz), wide = 1.5 + beltRng() * 0.9;
+        if (by > lk.level + 0.35 || by < lk.level - 1.1) continue;
+        addInstance("reed", bx, by - 0.1, bz,
+          qEuler((beltRng() - 0.5) * 0.16, beltRng() * 6, (beltRng() - 0.5) * 0.16),
+          wide, 1.2 + beltRng() * 0.7, wide, REED_COLS[Math.floor(beltRng() * REED_COLS.length)]);
       }
     }
   });
@@ -2800,6 +2699,7 @@ addWind(PARTS.canopyBig.material, 0.012, 1.0);
 addWind(PARTS.canopyBig.far.material, 0.012, 1.0);
 addWind(PARTS.shrub.material, 0.036, 1.0);
 addWind(PARTS.frond.material, 0.055, 0.85);
+addWind(PARTS.reed.material, 0.045, 1.7, true);
 addWind(PARTS.pine.material, 0.020, 1.0);
 addWind(PARTS.pine.far.material, 0.020, 1.0);
 
@@ -3043,39 +2943,6 @@ function drawBlade(ctx, bx, baseY, h, lean, w, hue, sat, light) {
   ctx.quadraticCurveTo(bx + w * 0.18 + lean * 0.35, baseY - h * 0.62, bx + w / 2, baseY);
   ctx.closePath(); ctx.fill();
 }
-function grassCardTexture() {
-  var cv = plantCanvas(256, 256), ctx = cv.getContext("2d"), i, g;
-  for (i = 0; i < 56; i++) {
-    drawBlade(ctx, 16 + meadowRng() * 224, 258, 105 + meadowRng() * 142,
-      (meadowRng() - 0.5) * 88, 5 + meadowRng() * 5,
-      88 + meadowRng() * 42, 42 + meadowRng() * 26, 24 + meadowRng() * 18);
-  }
-  /* Seed heads above the blades. */
-  for (i = 0; i < 8; i++) {
-    var sx = 30 + meadowRng() * 196, sh = 168 + meadowRng() * 80;
-    var lean = (meadowRng() - 0.5) * 42;
-    ctx.strokeStyle = "hsl(72,38%,34%)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(sx, 258);
-    ctx.quadraticCurveTo(sx + lean * 0.3, 258 - sh * 0.6, sx + lean, 258 - sh); ctx.stroke();
-    ctx.fillStyle = "hsl(46,52%,58%)";
-    for (g = 0; g < 7; g++) {
-      var gy = 258 - sh + g * 7, gx = sx + lean * (1 - g * 7 / sh) + (g % 2 ? 3.4 : -3.4);
-      ctx.beginPath(); ctx.ellipse(gx, gy, 3.2, 5, g % 2 ? 0.6 : -0.6, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-  /* Clover leaves. */
-  for (i = 0; i < 9; i++) {
-    var cx = 24 + meadowRng() * 208, cy = 228 + meadowRng() * 24;
-    ctx.fillStyle = "hsl(" + (102 + meadowRng() * 24) + ",46%," + (30 + meadowRng() * 12) + "%)";
-    for (g = 0; g < 3; g++) {
-      var a = g * 2.1 + meadowRng();
-      ctx.beginPath();
-      ctx.ellipse(cx + Math.cos(a) * 7, cy + Math.sin(a) * 5, 7.5, 6, a, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  return finishPlantTex(cv);
-}
 function tallGrassTexture() {
   var cv = plantCanvas(256, 256), ctx = cv.getContext("2d"), i, g;
   for (i = 0; i < 26; i++) {
@@ -3258,10 +3125,6 @@ function addGroundSet(cfg) {
   groundSets.push({ cfg: cfg, inst: inst, items: items });
 }
 (function plantMeadow() {
-  addGroundSet({ tex: grassCardTexture(), count: 3400, r: 72, w: 1.2, h: 0.92, planes: 3,
-    wind: 0.10, sMin: 0.85, sMax: 1.5, hMin: 0.9, hMax: H(108), moistMin: -9, moistMax: 9,
-    patchScale: 0.016, patchThresh: -0.88, patchOff: 3.1, riverMin: 5, volcMin: D(300),
-    tintByGround: true, densityPatch: true, sandPatch: 0.05 });
   addGroundSet({ tex: tallGrassTexture(), count: 460, r: 70, w: 0.95, h: 1.15,
     wind: 0.13, sMin: 0.8, sMax: 1.3, hMin: 2.6, hMax: H(72), moistMin: -9, moistMax: 0.05,
     patchScale: 0.02, patchThresh: 0.05, patchOff: 11.7, riverMin: 7, volcMin: D(380),
@@ -3343,6 +3206,62 @@ function refreshLocalGround(px, pz) {
     }
   });
 }
+
+/* ================= Grass blades ================= */
+/** Ground colour and cover between the terrain vertices. */
+function sampleGround(x, z, out) {
+  var fx = clamp((x + TERRAIN_SIZE / 2) / TERRAIN_STEP, 0, TERRAIN_SEG - 0.001);
+  var fz = clamp((z + TERRAIN_SIZE / 2) / TERRAIN_STEP, 0, TERRAIN_SEG - 0.001);
+  var ix = Math.floor(fx), iz = Math.floor(fz), row = TERRAIN_SEG + 1, a = (iz * row + ix) * 3, b = a + row * 3;
+  fx -= ix; fz -= iz;
+  function at(values, k) {
+    return lerp(lerp(values[a + k], values[a + 3 + k], fx), lerp(values[b + k], values[b + 3 + k], fx), fz);
+  }
+  out.r = at(groundColors, 0); out.g = at(groundColors, 1); out.b = at(groundColors, 2);
+  out.meadow = at(groundAttrs, 0); out.forest = at(groundAttrs, 2);
+  /* Knee-high in some patches, short in others. */
+  out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
+  /* Marram grass in small clumps on the upper beach. */
+  out.dune = 0;
+  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0) { out.meadow = 0; return; }
+  if (at(groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
+    var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
+    /* Clumps between the stones, thicker away from the middle of a trail. */
+    if (ri) {
+      out.dune = ri.dist < 5 || waterDepthAt(x, z) > 0 ? 0
+        : smooth(0.35, 0.6, vnoise(x * 0.24 + 20, z * 0.24) + smooth(6, 22, ri.dist) * 0.7) * 0.8;
+    } else if (h > 1.3 && h < 3) out.dune = smooth(0.42, 0.62, vnoise(x * 0.30 + 40, z * 0.30)) * smooth(-0.1, 0.4, vnoise(x * 0.03, z * 0.03 + 60));
+  }
+}
+function buildingClearings() {
+  var list = huts.map(function (h) {
+    return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return hutInside(h, x, z, 0.35); } };
+  });
+  [[campfires, 1.6], [mats, 1.3], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 0.8]].forEach(function (kind) {
+    kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
+  });
+  return list;
+}
+var grassBuildings = 0;
+function updateGrass() {
+  /* One more building stands next to the player; other changes (loading,
+     restarting) can be anywhere. */
+  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length;
+  var built = now === grassBuildings + 1;
+  if (built) grass.refresh(S.px, S.pz, 12);
+  else if (now !== grassBuildings) grass.refresh();
+  grassBuildings = now;
+  grass.update(S.px, S.py, S.pz, built);
+}
+var grass = new IA.GroundCover.Grass(THREE, scene, {
+  sample: sampleGround, heightAt: groundH, wind: windTime, sway: reducedMotion ? 0.3 : 1,
+  quality: atmosphere.quality, software: softwareRenderer,
+  /* No grass inside boats, buildings and camps. */
+  clearings: function (x, z, r) {
+    return wrecks.map(function (w) { return { x: w.x, z: w.z, r: 4.4 }; })
+      .concat(buildingClearings()).filter(function (c) { return Math.hypot(c.x - x, c.z - z) < c.r + r; });
+  }
+});
 
 /* ================= Butterflies =================
    They flutter over meadows by day, seek flower patches and rest occasionally; at night they are gone. */
@@ -3655,7 +3574,7 @@ var wrecks = [];   // no meadow plants grow through these
 function makeWreck(x, z, rotY, seed) {
   var baseY = groundH(x, z), cos = Math.cos(rotY), sin = Math.sin(rotY);
   var g = IA.WreckModel.create(THREE, {
-    seed: seed, sandMap: gritDetailTex,
+    seed: seed, sandMap: groundTex.sand,
     groundAt: function (lx, lz) {
       return groundH(x + lx * cos + lz * sin, z - lx * sin + lz * cos) - baseY;
     }
@@ -8067,6 +7986,7 @@ function update(dt, tNow) {
     updateChunkVisibility(camera.position.x, camera.position.z);
     updateBoulderVisibility(camera.position.x, camera.position.z);
   }
+  updateGrass();
   if (Math.hypot(S.px - lastGroundX, S.pz - lastGroundZ) > 13) {
     refreshLocalGround(S.px, S.pz);
   }
@@ -8531,6 +8451,7 @@ function frame(now) {
     updateTreeFading(dt);
     if (atmosphere.monitor((now - lastRenderT) / 1000)) {
       forestStreamer.setShadows(atmosphere.quality === "high");
+      grass.setQuality(atmosphere.quality);
     }
     lastRenderT = now;
     atmosphere.render(camera);

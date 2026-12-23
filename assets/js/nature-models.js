@@ -544,6 +544,6 @@
 
   InselAdventure.NatureModels = {
     create: create, foliage: foliage, rock: rock,
-    textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture }
+    textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, drawLeaf: drawLeaf }
   };
 })(typeof window !== "undefined" ? window : globalThis);
