@@ -40,7 +40,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 3. Done (`nature-models.js`): trees with leaf cards and flat distant crowns,
    rocks and cliffs.
 4. Done (`ground-cover.js`): ground textures with relief, grass blades and
-   reeds. Still open: ferns, flowers and other undergrowth are flat cards.
+   reeds. Flowers, ferns and
+   forest-floor plants (`undergrowth.js`) are real geometry too.
 
 ### Assets and materials
 
@@ -53,8 +54,11 @@ assets, materials, lighting, vegetation, and performance optimization.
       leaf/needle textures, and wind movement.
 - [x] Real grass blades that follow the ground color, bend in the wind and
       give way to the player (`ground-cover.js`).
-- [ ] Add denser undergrowth: ferns, bushes, flowers, fallen branches,
-      stumps, and small rocks.
+- [x] Flowers, ferns, bushes, seed grass, mushrooms and fallen twigs as real
+      geometry (`undergrowth.js`).
+- [ ] Add decorative stumps and small rocks to the undergrowth.
+- [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %
+      more triangles at a forest edge on high quality.
 - [ ] Improve rock, cliff, ruin, hut, house, well, campfire, and tool models.
 - [x] Sky, clouds, haze, water reflection, sunlight, tone mapping, color
       grading, ambient occlusion, sun shafts and bloom (`atmosphere.js`).

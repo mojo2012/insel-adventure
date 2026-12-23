@@ -455,7 +455,34 @@
     return b.build(THREE);
   }
   /** Pine: needle branches winding up the trunk, each folded like a roof. */
-  function pineGeometry(THREE, branches, seed) {
+  /**
+   * Bush: upright leaf sprays in uneven lobes, flat below, so it reads as a
+   * plant growing from the ground and not as a ball.
+   */
+  function shrubGeometry(THREE, cards, seed) {
+    var b = new Builder(), r = randomSource(seed), lobes = [], i;
+    for (i = 0; i < 5; i++) {
+      var la = i * 1.257 + r() * 0.8, lr = i ? 0.42 + r() * 0.2 : 0;
+      lobes.push([Math.cos(la) * lr, i ? -0.18 + r() * 0.35 : 0.22, Math.sin(la) * lr, i ? 0.44 + r() * 0.16 : 0.62]);
+    }
+    for (i = 0; i < cards; i++) {
+      var lobe = lobes[i % lobes.length], a = i * 2.39996 + r() * 0.8, y = 1 - r() * 1.55, ring = Math.sqrt(Math.max(0, 1 - y * y));
+      var dir = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring), rad = lobe[3] * (0.62 + r() * 0.38);
+      var at = new THREE.Vector3(lobe[0], lobe[1], lobe[2]).addScaledVector(dir, rad);
+      if (at.y < -0.55) at.y = -0.55;
+      var up = dir.clone().multiplyScalar(0.7).add(new THREE.Vector3((r() - 0.5) * 0.7, 0.9, (r() - 0.5) * 0.7)).normalize();
+      var side = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.3, r() - 0.5).cross(up).normalize();
+      var half = 0.23 + r() * 0.13, u0 = r() < 0.5 ? 0 : 0.5, ids = [];
+      var shade = mix(0.42, 1.08, smooth(-0.55, 0.75, at.y)) * mix(0.6, 1, smooth(0.25, 0.9, at.length()));
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
+        var p = at.clone().addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
+        ids.push(b.vertex([p.x, p.y, p.z], [p.x, p.y + 0.45, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 4, shade));
+      });
+      b.quad(ids[0], ids[1], ids[2], ids[3]);
+    }
+    return b.build(THREE);
+  }
+  function pineGeometry(THREE, branches, seed, widen) {
     var b = new Builder(), r = randomSource(seed);
     /* Heights are stretched about threefold in the world: keep drops small. */
     for (var s = 0; s < 6; s++) {
@@ -469,7 +496,7 @@
     for (var n = 0; n < branches; n++) {
       var f = n / (branches - 1), y = 0.07 + f * 0.90 + (r() - 0.5) * 0.03;
       var l = (Math.pow(1 - f, 0.8) * 0.92 + 0.10) * (0.72 + r() * 0.34);
-      var a = n * 2.39996 + (r() - 0.5) * 0.7, cos = Math.cos(a), sin = Math.sin(a), hw = l * 0.38 + 0.05;
+      var a = n * 2.39996 + (r() - 0.5) * 0.7, cos = Math.cos(a), sin = Math.sin(a), hw = (l * 0.38 + 0.05) * (widen || 1);
       /* Low branches hang, the top ones reach upward. */
       var drop = 0.02 + 0.10 * l + r() * 0.03 - f * 0.10, roll = (r() - 0.5) * 0.05 * l, rows = [];
       for (var e = 0; e < 2; e++) {
@@ -909,8 +936,11 @@
     var geo = {
       canopy: crownGeometry(THREE, 60, 0.74, 0, 501),
       canopyBig: crownGeometry(THREE, 420, 0.30, 2, 502),
+      canopyMid: crownGeometry(THREE, 13, 1.34, 0, 501),
       canopyFar: standInGeometry(THREE, -1.02, 1.02, true),
       pine: pineGeometry(THREE, 84, 503),
+      pineMid: pineGeometry(THREE, 30, 503, 1.6),
+      shrub: shrubGeometry(THREE, 58, 504),
       pineFar: standInGeometry(THREE, -0.08, 1.12, false),
       rock: rockGeometry(THREE, 2, 21, 0.95, 0.9),
       rockFar: rockGeometry(THREE, 0, 21, 0.95, 0.9),
