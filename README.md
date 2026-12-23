@@ -38,9 +38,8 @@ restart dialog:
 | Riesig (huge) | 3366 | about 18 minutes |
 
 For a new game the size can also be preselected with a URL parameter,
-for example `index.html?insel=gross` (German ids:
-`klein|normal|gross|riesig`) or `index.html?island=large` (English
-aliases: `small|normal|large|huge`). The chosen size is stored in the
+for example `index.html?island=large` (`small|normal|large|huge`). Old
+links and saves with the former German ids still work. The chosen size is stored in the
 save game, so continuing a game always rebuilds the same island size.
 Choosing a different size applies to a new game or restart and reloads
 the page to regenerate the island. Saves from older versions migrate to
@@ -245,7 +244,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/atmosphere.js` — `Atmosphere`: light over the day, sky with
   clouds, haze, color grading and post-processing (ambient occlusion, sun
   shafts, bloom). Quality starts by device and steps down when frames stay
-  slow; `?grafik=niedrig`, `mittel` or `hoch` pins it
+  slow; `?graphics=low`, `medium` or `high` pins it
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player

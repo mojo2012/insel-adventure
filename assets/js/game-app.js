@@ -42,7 +42,7 @@ var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matche
 
 /* ================= Configuration and terrain (domain model) =================
    Resolve configuration before generating anything: an existing save wins
-   (continuing rebuilds the same island size), then the ?insel= URL
+   (continuing rebuilds the same island size), then the ?island= URL
    parameter, then the normal default. */
 var saveRepository = new IA.SaveGameRepository();
 var existingSave = saveRepository.load();
@@ -108,10 +108,10 @@ if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
 $("game").appendChild(renderer.domElement);
 
 /* Light, sky, haze, grading and post-processing live in atmosphere.js.
-   ?grafik=niedrig|mittel|hoch pins the quality; otherwise it starts by
+   ?graphics=low|medium|high pins the quality; otherwise it starts by
    device and steps down when frames stay slow. */
-var requestedQuality = { niedrig: "low", mittel: "medium", hoch: "high" }[
-  new URLSearchParams(window.location.search).get("grafik")];
+var requestedQuality = new URLSearchParams(window.location.search).get("graphics");
+if (["low", "medium", "high"].indexOf(requestedQuality) < 0) requestedQuality = null;
 var atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
   quality: requestedQuality || (softwareRenderer ? "low" : innerWidth < 700 ? "medium" : "high"),
   fixedQuality: !!requestedQuality,
@@ -5033,7 +5033,7 @@ var handSlot = null;
       initAudio();
       if (S.tools[type]) equipTool(type, true);
       else {
-        openBuildTab("werkzeuge");
+        openBuildTab("tools");
         toast(TOOLS[type].label + " hast du noch nicht — stelle das Werkzeug im Bau-Menü her (" +
           costText(TOOLS[type].cost) + ").");
       }
@@ -5159,8 +5159,8 @@ function inventoryAction(type) {
   if (kind === "eat") { eat(type); refreshInventoryPanel(true); }
   else if (kind === "equip") { equipTool(type, true); refreshInventoryPanel(true); }
   else if (kind === "vessel") { vesselAction(); refreshInventoryPanel(true); }
-  else if (kind === "craftTool") { toggleInventory(false); openBuildTab("werkzeuge"); }
-  else if (kind === "craftVessel") { toggleInventory(false); openBuildTab("versorgung"); }
+  else if (kind === "craftTool") { toggleInventory(false); openBuildTab("tools"); }
+  else if (kind === "craftVessel") { toggleInventory(false); openBuildTab("supplies"); }
 }
 function toggleInventory(force) {
   var open = force != null ? force : !S.inventoryOpen;
@@ -5671,16 +5671,16 @@ function costHtml(cost) {
    second and rebuilding the cards constantly made the hover frame
    flicker. Hover itself only recolors a fixed-width border. */
 var BUILD_TABS = [
-  { id: "werkzeuge", label: "Werkzeuge",
+  { id: "tools", label: "Werkzeuge",
     intro: "Axt, Schaufel und Hammer hast du von Anfang an am Werkzeuggürtel — antippen rüstet sie aus (Tasten 1, 2, 3). Das Trinkgefäß kannst du hier einreihen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück. Fortschritt und Warteschlange stehen links über dem Werkzeuggürtel." },
-  { id: "bauen", label: "Bauen", buildings: ["hut", "house", "well"],
+  { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
-  { id: "moebel", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
+  { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
     intro: "Der grüne Ring zeigt, wo das Möbelstück hinkommt. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
-  { id: "versorgung", label: "Versorgung", buildings: ["fire"],
+  { id: "supplies", label: "Versorgung", buildings: ["fire"],
     intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs. Das Trinkgefäß kannst du einreihen, das Lagerfeuer ist ein großer Bau und geht nur einzeln als Baustelle." }
 ];
-var buildTab = "werkzeuge";
+var buildTab = "tools";
 var buildPanelSignature = "";
 function openBuildTab(tabId) {
   buildTab = tabId;
@@ -5782,9 +5782,9 @@ function refreshBuildPanel(force) {
   $("buildIntro").textContent = def.intro;
   var wrap = $("buildCards");
   wrap.innerHTML = "";
-  if (buildTab === "werkzeuge") {
+  if (buildTab === "tools") {
     TOOL_ORDER.forEach(function (type) { wrap.appendChild(toolBuildCard(type)); });
-  } else if (buildTab === "versorgung") {
+  } else if (buildTab === "supplies") {
     wrap.appendChild(vesselBuildCard());
     def.buildings.forEach(function (key) { wrap.appendChild(buildingBuildCard(key)); });
   } else {
@@ -6134,7 +6134,7 @@ function toggleBuild(force) {
   if (S.buildOpen) { closeStorage(); toggleInventory(false); }
   $("buildPanel").classList.toggle("open", S.buildOpen);
   ghostRing.visible = S.buildOpen && S.mode === "playing" &&
-    buildTab !== "werkzeuge";
+    buildTab !== "tools";
   if (S.buildOpen) refreshBuildPanel(true);
   refreshRail();
 }
@@ -7112,7 +7112,7 @@ function resetGame() {
 /* ================= Island size selection =================
    The size is chosen before world generation. Continuing a save always
    rebuilds its stored size; choosing another size applies to a new game
-   (start menu) or a restart and reloads the page with ?insel=<size>. */
+   (start menu) or a restart and reloads the page with ?island=<size>. */
 function selectedIslandSize() {
   var select = $("islandSizeSelect");
   return IA.GameConfig.normalizeIslandSize(select ? select.value : config.islandSize);
@@ -7141,8 +7141,8 @@ var leavingPage = false;   // blocks the unload autosave after a restart
 function navigateToIslandSize(sizeId) {
   leavingPage = true;
   var params = new URLSearchParams(window.location.search);
-  params.delete("island");
-  params.set("insel", sizeId);
+  params.delete("insel");   // old German parameter name
+  params.set("island", sizeId);
   window.location.search = "?" + params.toString();
 }
 
@@ -8184,7 +8184,7 @@ function update(dt, tNow) {
     refreshLocalGround(S.px, S.pz);
   }
   ring.material.opacity = 0.65 + Math.sin(tNow * 5) * 0.3;
-  if (S.buildOpen && S.mode === "playing" && buildTab !== "werkzeuge") {
+  if (S.buildOpen && S.mode === "playing" && buildTab !== "tools") {
     var spot = buildSpot(S.buildKind);
     ghostRing.visible = true;
     layFlat(ghostRing, spot.x, spot.z, 0.16);

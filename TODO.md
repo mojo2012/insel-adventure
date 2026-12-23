@@ -16,6 +16,14 @@
 - [ ] Split `game-app.js` (about 8,900 lines, nearly all inside `boot()`) into
       forest, buildings, player, HUD and input.
 
+## Multilingual UI
+
+- [ ] Make the UI multilingual (currently German only): move all player-facing
+      text from `index.html`, `core.js` and `game-app.js` into one string table
+      per language, starting with German and English.
+- [ ] Choose the language from the browser, with a manual setting that is
+      remembered. Keep saves independent of the language.
+
 ## Gothic-style graphics pass
 
 Goal: raise the visual quality toward a Gothic 3-like landscape impression while
@@ -83,8 +91,9 @@ assets, materials, lighting, vegetation, and performance optimization.
       larger.
 - [ ] Tree trunks, especially the base/root flare, stay about 20% slimmer
       than the earlier bulky version.
-- [ ] In-game UI remains standard German; code, comments, documentation, and
-      commit messages remain English.
+- [ ] In-game UI is standard German until it becomes multilingual; code,
+      identifiers, URL parameters, comments, documentation, and commit
+      messages are always English.
 
 ### Gaussian splats
 

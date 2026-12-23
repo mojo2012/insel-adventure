@@ -143,10 +143,9 @@
       var id = String(value || "normal").toLowerCase()
         .replace("ß", "ss").replace("groß", "gross");
       var aliases = {
-        klein: "klein", small: "klein",
-        normal: "normal", medium: "normal",
-        gross: "gross", large: "gross",
-        riesig: "riesig", huge: "riesig"
+        small: "small", normal: "normal", medium: "normal", large: "large", huge: "huge",
+        // German ids from older saves and links.
+        klein: "small", gross: "large", riesig: "huge"
       };
       return aliases[id] || "normal";
     }
@@ -154,21 +153,21 @@
     /**
      * Resolve the island size before world generation.
      * An existing save wins so continuing a game always rebuilds the same
-     * island. For a new game, ?insel=klein|normal|gross|riesig (or
-     * ?island=small|normal|large|huge) can preselect the size.
+     * island. For a new game, ?island=small|normal|large|huge can
+     * preselect the size; ?insel= still works for old links.
      */
     static fromSaveAndUrl(save, search) {
       if (save && save.islandSize) return new GameConfig(save.islandSize);
       var params = new URLSearchParams(search || "");
-      return new GameConfig(params.get("insel") || params.get("island") || "normal");
+      return new GameConfig(params.get("island") || params.get("insel") || "normal");
     }
   }
 
   GameConfig.PRESETS = Object.freeze({
-    klein: Object.freeze({ id: "klein", label: "Klein", scale: 0.55 }),
+    small: Object.freeze({ id: "small", label: "Klein", scale: 0.55 }),
     normal: Object.freeze({ id: "normal", label: "Normal", scale: 1 }),
-    gross: Object.freeze({ id: "gross", label: "Groß", scale: 1.35 }),
-    riesig: Object.freeze({ id: "riesig", label: "Riesig", scale: 1.7 })
+    large: Object.freeze({ id: "large", label: "Groß", scale: 1.35 }),
+    huge: Object.freeze({ id: "huge", label: "Riesig", scale: 1.7 })
   });
 
   /**
