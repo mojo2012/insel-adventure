@@ -492,6 +492,17 @@
       return h;
     }
 
+    /**
+     * Half-width of the actual water channel for a river query result.
+     * The carved bed and the rendered water ribbon live inside this
+     * width; the much wider valley around it is dry land.
+     */
+    riverChannelHalfWidth(river) {
+      var valley = river.valley * (1 + 1.05 * river.ford);
+      return Math.min(
+        (5.5 + 6.0 * river.prog) * (1 + 0.85 * river.ford), valley * 0.62);
+    }
+
     /** Analytic height after lakes and river gorges are carved. */
     carvedHeightAt(x, z) {
       var h = this.baseHeightAt(x, z);
@@ -506,17 +517,17 @@
       if (river) {
         var valley = river.valley * (1 + 1.05 * river.ford);
         var bed = river.bed + river.ford * 0.5;
-        if (h > bed && river.dist < valley) {
-          var channel = Math.min(
-            (5.5 + 6.0 * river.prog) * (1 + 0.85 * river.ford), valley * 0.62);
-          if (river.dist <= channel) {
-            h = bed;
-          } else {
-            // Steep gorge walls away from fords, gentle banks at fords.
-            var exponent = 2.45 - 1.2 * river.ford;
-            var f = Math.pow((river.dist - channel) / (valley - channel), exponent);
-            h = lerp(bed, h, f);
-          }
+        var channel = this.riverChannelHalfWidth(river);
+        if (river.dist <= channel) {
+          // The channel floor is the bed, even where the surrounding
+          // terrain lies below it; otherwise the water ribbon would
+          // float above the ground and depth would be meaningless.
+          h = bed;
+        } else if (h > bed && river.dist < valley) {
+          // Steep gorge walls away from fords, gentle banks at fords.
+          var exponent = 2.45 - 1.2 * river.ford;
+          var f = Math.pow((river.dist - channel) / (valley - channel), exponent);
+          h = lerp(bed, h, f);
         }
       }
       return h;
@@ -620,8 +631,12 @@
       var trail = this.trailInfoAt(x, z);
       if (trail && trail.dist < 32) {
         var river = this.riverInfo(x, z);
-        var inFordChannel = river && river.ford > 0.25 && river.dist < 18;
-        if (!inFordChannel) {
+        // Never let a trail profile lower (or raise) the river channel
+        // itself: the bed stays the bed, so water depth at the channel
+        // is the designed depth and fords stay wadeable.
+        var inChannel = river && !river.dry &&
+          river.dist <= this.riverChannelHalfWidth(river);
+        if (!inChannel) {
           var blend = smooth(32, 7, trail.dist) * 0.97;
           h = lerp(h, trail.height, blend);
         }
@@ -685,6 +700,14 @@
       return y;
     }
 
+    /**
+     * Water surface height at a point, or sea level (0) where there is
+     * no lake/river water. River water exists only inside the actual
+     * channel (plus the small margin the ribbon extends under the
+     * banks), not across the whole valley: low dry land beside a river
+     * must not count as deep water, or the player would start swimming
+     * next to the river instead of only in chest-deep water.
+     */
     waterLevelAt(x, z) {
       for (var i = 0; i < this.lakes.length; i++) {
         var lake = this.lakes[i];
@@ -692,10 +715,32 @@
         if (dx * dx + dz * dz < lake.r * lake.r) return lake.level;
       }
       var river = this.riverInfo(x, z);
-      if (river && !river.dry && river.dist < river.valley) {
+      if (river && !river.dry &&
+          river.dist <= this.riverChannelHalfWidth(river) * 1.3 + 2) {
         return Math.max(0, river.bed + 0.85);
       }
       return 0;
+    }
+
+    /**
+     * Actual water depth at a point (surface minus ground). Inside a
+     * river channel above sea level the depth is capped at the
+     * designed 0.85 m: the coarse height grid can interpolate the
+     * channel floor below the bed near river sources, and that must
+     * not turn a wadeable stream into swimming water. Estuaries,
+     * lakes and the sea keep their real depth, so chest-deep water
+     * there still means swimming.
+     */
+    waterDepthAt(x, z) {
+      var level = this.waterLevelAt(x, z);
+      var depth = level - this.groundHeightAt(x, z);
+      var river = this.riverInfo(x, z);
+      if (river && !river.dry && river.bed > 0 &&
+          level === Math.max(0, river.bed + 0.85) &&
+          river.dist <= this.riverChannelHalfWidth(river) * 1.3 + 2) {
+        depth = Math.min(depth, 0.85);
+      }
+      return depth;
     }
 
     trailDistanceAt(x, z) {

@@ -69,6 +69,7 @@ function fbm(x, z) { return terrain.noise.fbm(x, z); }
 function moisture(x, z) { return terrain.moistureAt(x, z); }
 function riverInfo(x, z) { return terrain.riverInfo(x, z); }
 function waterLevelAt(x, z) { return terrain.waterLevelAt(x, z); }
+function waterDepthAt(x, z) { return terrain.waterDepthAt(x, z); }
 function coastDist(x, z) { return terrain.coastDistance(x, z); }
 function inLake(x, z, pad) { return terrain.inLake(x, z, pad); }
 // Single grounding query: height of the rendered terrain triangle.
@@ -90,7 +91,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-/* Software rendering (preview environments without a GPU) is extremely slow: fewer pixels and no shadows there; real GPU devices keep full quality. */
+/* Software rendering (preview environments without a GPU) is extremely slow: fewer pixels, no shadows, coarser terrain mesh, shorter part view distances and thinner meadow cards there. Tree completeness, density and crowns are unchanged; real GPU devices keep full quality. */
 var softwareRenderer = false;
 try {
   var glCtx = renderer.getContext();
@@ -98,7 +99,7 @@ try {
   var rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL)) : "";
   if (/swiftshader|llvmpipe|software/i.test(rendererName)) {
     softwareRenderer = true;
-    renderer.setPixelRatio(0.3);
+    renderer.setPixelRatio(0.15);
     renderer.shadowMap.enabled = false;
   }
 } catch (e) { /* Without debug info, simply use full quality. */ }
@@ -282,7 +283,7 @@ var gritDetailTex = groundDetailTexture("grit");
   }
   var indices = new Uint32Array(seg * seg * 6);
   var ii = 0;
-  var stride = softwareRenderer ? 2 : 1;
+  var stride = softwareRenderer ? 4 : 1;
   for (var iz2 = 0; iz2 < seg; iz2 += stride) {
     for (var ix2 = 0; ix2 < seg; ix2 += stride) {
       var a2 = iz2 * row0 + ix2, b2 = a2 + stride, c2 = a2 + row0 * stride, d2 = c2 + stride;
@@ -910,7 +911,7 @@ function makeTrunkGeo(rTop, rBot, radial, heightSegs, flare, bend, ridge) {
 }
 /* Canopy: irregularly deformed foliage mass; detail 1 is enough with the leaf texture. */
 function makeCanopyGeo(detail) {
-  var g = weldGeo(new THREE.IcosahedronGeometry(1, detail || 1));
+  var g = weldGeo(new THREE.IcosahedronGeometry(1, detail == null ? 1 : detail));
   var p = g.attributes.position;
   for (var i = 0; i < p.count; i++) {
     var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -923,11 +924,12 @@ function makeCanopyGeo(detail) {
   return smoothNormals(g);
 }
 /* Pine: five drooping branch tiers plus a spike, base radius 1, height just over 1. */
-function makePineGeo() {
+function makePineGeo(segments) {
+  var seg = segments || 8;
   var parts = [];
   for (var t = 0; t < 5; t++) {
     var rad = 1 - t * 0.19, baseY = t * 0.185, h = 0.34;
-    var cone = new THREE.ConeGeometry(rad, h, 8, 1, true);
+    var cone = new THREE.ConeGeometry(rad, h, seg, 1, true);
     cone.translate(0, baseY + h / 2, 0);
     var p = cone.attributes.position;
     for (var i = 0; i < p.count; i++) {
@@ -941,7 +943,7 @@ function makePineGeo() {
     }
     parts.push({ geo: cone });
   }
-  var spike = new THREE.ConeGeometry(0.13, 0.30, 7, 1, true);
+  var spike = new THREE.ConeGeometry(0.13, 0.30, Math.max(5, seg - 1), 1, true);
   spike.translate(0, 0.94, 0);
   parts.push({ geo: spike });
   return smoothNormals(mergeGeos(parts));
@@ -992,12 +994,23 @@ function makeLogGeo() {
   return g;
 }
 var treeGeo = {
-  trunk: makeTrunkGeo(0.16, 0.30, 8, 4, 0.85, 0.06, 0.07),
-  palmTrunk: makeTrunkGeo(0.13, 0.21, 8, 6, 0.38, 0.12, 0.045),
+  // Trunks are about 20% slimmer than the previous build, with a much
+  // smaller root flare so the base no longer looks bulky. Every tree
+  // kind (streamed, detailed, palm, apple, planted, giant, falling)
+  // shares these geometries, so all of them slim down together while
+  // heights, crown size and crown anchoring stay unchanged.
+  trunk: makeTrunkGeo(0.128, 0.24, 8, 4, 0.45, 0.06, 0.07),
+  palmTrunk: makeTrunkGeo(0.104, 0.168, 8, 6, 0.22, 0.12, 0.045),
   branch: makeTrunkGeo(0.030, 0.085, 6, 2, 0.3, 0.16, 0.10),
   canopy: makeCanopyGeo(1),
   canopyBig: makeCanopyGeo(2),
   pine: makePineGeo(),
+  // Far-LOD twins of the same realistic parts for the streamed forest:
+  // identical bend, flare, deformation and textures, fewer triangles.
+  trunkFar: makeTrunkGeo(0.128, 0.24, 6, 2, 0.45, 0.06, 0.07),
+  branchFar: makeTrunkGeo(0.030, 0.085, 5, 1, 0.3, 0.16, 0.10),
+  canopyFar: makeCanopyGeo(0),
+  pineFar: makePineGeo(6),
   frond: makeFrondGeo(),
   apple: makeAppleGeo(),
   coconut: makeCoconutGeo(),
@@ -1164,20 +1177,50 @@ class InstanceBatcher {
   }
   finalize() {
     var self = this;
-    // View distances grew with the doubled tree size.
+    // View distances grew with the doubled tree size. Every part of a
+    // tree (trunk, branches, crown/fronds, fruit) shares one distance,
+    // so a tree can never lose its crown while its trunk stays visible.
     var viewDistances = {
-      shrub: 520, reed: 480, foam: 580, berry: 500, coconut: 620, log: 620,
-      frond: 820, branch: 880, apple: 560, rock: 840,
-      trunk: 980, palmTrunk: 980, canopy: 980, pine: 980
+      shrub: 520, reed: 480, foam: 580, berry: 500, log: 620, rock: 840,
+      trunk: 980, palmTrunk: 980, branch: 980, canopy: 980, pine: 980,
+      frond: 980, apple: 980, coconut: 980
     };
+    // One bounding sphere per chunk, shared by every part mesh in it:
+    // frustum culling then makes a single coherent decision for the
+    // whole chunk instead of culling trunk, branches and canopy
+    // independently (which left bare trunks without crowns on screen).
+    var chunkSpheres = {};
+    Object.keys(this.buckets).forEach(function (key) {
+      var bucket = self.buckets[key];
+      var ckey = bucket.cx + "," + bucket.cz;
+      var range = chunkSpheres[ckey];
+      if (!range) range = chunkSpheres[ckey] = { minY: 1e9, maxY: -1e9 };
+      bucket.entries.forEach(function (entry) {
+        range.minY = Math.min(range.minY, entry.y);
+        range.maxY = Math.max(range.maxY, entry.y + Math.abs(entry.sy));
+      });
+    });
+    Object.keys(chunkSpheres).forEach(function (ckey) {
+      var parts = ckey.split(",");
+      var range = chunkSpheres[ckey];
+      var halfY = Math.max((range.maxY - range.minY) / 2, 1);
+      range.sphere = new THREE.Sphere(
+        new THREE.Vector3((Number(parts[0]) + 0.5) * CHUNK,
+          (range.minY + range.maxY) / 2,
+          (Number(parts[1]) + 0.5) * CHUNK),
+        Math.hypot(CHUNK / 2, CHUNK / 2, halfY) + 48);
+    });
     Object.keys(this.buckets).forEach(function (key) {
       var bucket = self.buckets[key];
       var def = self.parts[bucket.part];
       var mesh = new THREE.InstancedMesh(def.geo, def.material, bucket.entries.length);
+      if (FADE_PARTS[bucket.part]) ensureFadeAttribute(mesh, bucket.entries.length);
       mesh.castShadow = !!def.cast;
       mesh.receiveShadow = !!def.receive;
+      mesh.boundingSphere =
+        chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();
       mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
-        (self.software ? 0.32 : (innerWidth < 700 ? 0.72 : 1));
+        (self.software ? 0.15 : (innerWidth < 700 ? 0.72 : 1));
       mesh.matrixAutoUpdate = false;
       bucket.entries.forEach(function (entry, idx) {
         entry.mesh = mesh; entry.index = idx;
@@ -1277,86 +1320,172 @@ function rebuildColliders() {
  * Streamed background forest at the configured density.
  *
  * Detailed registered trees (fellable, with branches and fruit) cannot be
- * multiplied by 50 across a 4 km island. Instead this streamer generates
- * low-poly merged trees in 144-unit chunks around the camera at
- * config.targetForestDensity (50x the previous core-forest density),
- * disposes far chunks, and keeps entries solid and fellable. Generation
- * is deterministic per chunk, so felled trees and building clearings
- * survive chunk disposal and the save game.
+ * multiplied by 50 across a 4 km island as individual scene objects.
+ * Instead this streamer generates trees in 144-unit chunks around the
+ * camera at config.targetForestDensity (50x the previous core-forest
+ * density), disposes far chunks, and keeps entries solid and fellable.
+ * Generation is deterministic per chunk, so felled trees and building
+ * clearings survive chunk disposal and the save game.
+ *
+ * Streamed trees are built from exactly the same realistic parts as the
+ * detailed trees (see PARTS): the tapered, bent trunk with root flare and
+ * bark texture, branches reaching from the trunk into the crown, the
+ * leaf-textured canopy masses and the tiered, needle-textured pine. There
+ * is no separate background tree model. Each chunk holds one InstancedMesh
+ * per part type and LOD (detailed parts near the camera, simplified twins
+ * of the same parts farther away), and every crown is anchored on its
+ * trunk end (including
+ * the trunk bend), so no crown floats or sits shifted beside its trunk at
+ * any distance. Streamed trees cast no shadows; that, chunk culling and
+ * instancing are what keep the dense forest fast.
  */
 class ForestStreamer {
-  constructor(sceneRef, terrainModel, cfg, software) {
+  constructor(sceneRef, terrainModel, cfg, software, parts) {
     this.scene = sceneRef;
     this.terrain = terrainModel;
     this.config = cfg;
+    this.parts = parts;
+    // Trees near the camera use the detailed tree parts; farther trees
+    // use their simplified twins (same design and textures). Software
+    // renderers always use the far set so weak devices stay fluid.
+    this.partSets = {
+      near: parts,
+      far: {
+        trunk: { geo: treeGeo.trunkFar, material: parts.trunk.material },
+        branch: { geo: treeGeo.branchFar, material: parts.branch.material },
+        canopy: { geo: treeGeo.canopyFar, material: parts.canopy.material },
+        pine: { geo: treeGeo.pineFar, material: parts.pine.material }
+      }
+    };
+    this.lodRadius = software ? 0 : (innerWidth < 700 ? 60 : 80);
+    this.camX = 0;
+    this.camZ = 0;
     this.chunkSize = 144;
     this.spacing = 1 / Math.sqrt(cfg.targetForestDensity);
-    this.viewRadius = software ? 120 : (innerWidth < 700 ? 280 : 450);
+    this.viewRadius = software ? 70 : (innerWidth < 700 ? 250 : 450);
     this.chunks = {};
     this.felled = new Map();       // id -> felledAt (game hours)
     this.exclusions = [];          // building clearings {x,z,r}
     this.visibleTrees = 0;
     this.generatedChunks = 0;
-    this.leafyGeo = ForestStreamer.makeLeafyGeo();
-    this.pineGeo = ForestStreamer.makePineGeo();
-    this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.dummy = new THREE.Object3D();
     this.tmpColor = new THREE.Color();
+    // Proportions mirror addLeafy()/addPine() as fractions of total tree
+    // height, so streamed trees match the detailed trees' silhouette.
+    this.leafyVariants = [
+      { trunkFrac: 0.58, trunkWidth: 0.190, mainRad: 0.340, squash: 0.82,
+        tilt: 0.30, spin: 0.4,
+        sides: [
+          { angle: 0.6, dist: 0.265, rad: 0.215, dy: 0.010, baseFrac: 0.72 },
+          { angle: 2.8, dist: 0.240, rad: 0.190, dy: 0.045, baseFrac: 0.80 },
+          { angle: 4.9, dist: 0.285, rad: 0.205, dy: -0.015, baseFrac: 0.65 }
+        ] },
+      { trunkFrac: 0.63, trunkWidth: 0.175, mainRad: 0.310, squash: 0.82,
+        tilt: -0.42, spin: 2.1,
+        sides: [
+          { angle: 1.7, dist: 0.230, rad: 0.185, dy: 0.030, baseFrac: 0.78 },
+          { angle: 4.1, dist: 0.260, rad: 0.210, dy: -0.005, baseFrac: 0.68 }
+        ] },
+      { trunkFrac: 0.54, trunkWidth: 0.205, mainRad: 0.365, squash: 0.82,
+        tilt: 0.55, spin: 4.0,
+        sides: [
+          { angle: 0.1, dist: 0.295, rad: 0.225, dy: -0.020, baseFrac: 0.62 },
+          { angle: 2.2, dist: 0.250, rad: 0.195, dy: 0.050, baseFrac: 0.82 },
+          { angle: 3.9, dist: 0.275, rad: 0.215, dy: 0.015, baseFrac: 0.70 },
+          { angle: 5.6, dist: 0.235, rad: 0.180, dy: 0.060, baseFrac: 0.86 }
+        ] }
+    ];
+    this.pineVariants = [
+      { trunkFrac: 0.31, trunkWidth: 0.145, pineFrac: 0.75, pineRad: 0.235 },
+      { trunkFrac: 0.35, trunkWidth: 0.135, pineFrac: 0.70, pineRad: 0.215 },
+      { trunkFrac: 0.28, trunkWidth: 0.155, pineFrac: 0.78, pineRad: 0.250 }
+    ];
+    // Instance colour tints over the bark/leaf/needle textures, matching
+    // the detailed trees' palette.
+    this.trunkCols = [0xc7a87f, 0xb08a64, 0xbd9a72, 0xa37f5c];
+    this.leafCols = [0xe8f4d2, 0xd6ecba, 0xc2e2a4, 0xf2f6d8, 0xbfe0ae];
+    this.dryCols = [0xf0df9e, 0xe6d28c, 0xdcc47e];
+    this.pineCols = [0xd8ecd2, 0xc4e2c0, 0xe4f0d4];
   }
-  static colored(geo, hex) {
-    var color = new THREE.Color(hex);
-    var count = geo.attributes.position.count;
-    var colors = new Float32Array(count * 3);
-    for (var i = 0; i < count; i++) {
-      colors[i * 3] = color.r; colors[i * 3 + 1] = color.g; colors[i * 3 + 2] = color.b;
+  /**
+   * Expand one streamed tree into realistic part instances (trunk,
+   * branches, canopy or pine tiers), appended to the per-part lists.
+   * The trunk geometry bends toward +X with its tip at local x = 0.06,
+   * so the crown centre is placed on that bent trunk end, exactly as
+   * addLeafy()/addPine() anchor their crowns via axisPoint().
+   */
+  buildEntryParts(entry, lists, lod) {
+    var H = entry.height;
+    var cosY = Math.cos(entry.yaw), sinY = Math.sin(entry.yaw);
+    var self = this;
+    // Rotate a tree-local offset into world space around the trunk base.
+    function place(lx, ly, lz) {
+      return {
+        x: entry.x + lx * cosY + lz * sinY,
+        y: entry.y + ly,
+        z: entry.z - lx * sinY + lz * cosY
+      };
     }
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    return geo;
-  }
-  static merged(parts) {
-    // parts: [geometry, hex, x, y, z, sx, sy, sz]
-    var positions = [], normals = [], colors = [], indices = [], offset = 0;
-    parts.forEach(function (part) {
-      var geo = ForestStreamer.colored(part[0].clone(), part[1]);
-      geo.scale(part[5], part[6], part[7]);
-      geo.translate(part[2], part[3], part[4]);
-      var pos = geo.attributes.position, nor = geo.attributes.normal, col = geo.attributes.color;
-      for (var i = 0; i < pos.count; i++) {
-        positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
-        normals.push(nor.getX(i), nor.getY(i), nor.getZ(i));
-        colors.push(col.getX(i), col.getY(i), col.getZ(i));
-      }
-      var index = geo.index;
-      if (index) {
-        for (var j = 0; j < index.count; j++) indices.push(index.getX(j) + offset);
-      } else {
-        for (var k = 0; k < pos.count; k++) indices.push(k + offset);
-      }
-      offset += pos.count;
+    function push(part, pos, quat, sx, sy, sz, color) {
+      lists[part].push({
+        entry: entry, x: pos.x, y: pos.y, z: pos.z, quat: quat,
+        sx: sx, sy: sy, sz: sz, color: color
+      });
+    }
+    function pickCol(cols, salt) {
+      var i = Math.floor(self.hash01(entry.gx, entry.gz, salt) * cols.length);
+      return cols[Math.min(i, cols.length - 1)];
+    }
+    var trunkCol = pickCol(this.trunkCols, 8);
+    if (entry.pine) {
+      var pv = this.pineVariants[entry.variant % this.pineVariants.length];
+      var pTrunkH = pv.trunkFrac * H, pTrunkW = pv.trunkWidth * H;
+      push("trunk", { x: entry.x, y: entry.y, z: entry.z },
+        qEuler(0, entry.yaw, 0), pTrunkW, pTrunkH, pTrunkW, trunkCol);
+      // Tiered crown starts on the trunk axis at 60% trunk height, the
+      // same anchor addPine() uses, so the tiers wrap the trunk.
+      var pBase = place(0.06 * 0.36 * pTrunkW, 0.6 * pTrunkH, 0);
+      push("pine", pBase, qEuler(0, entry.yaw, 0),
+        pv.pineRad * H, pv.pineFrac * H, pv.pineRad * H,
+        pickCol(this.pineCols, 9));
+      return;
+    }
+    var v = this.leafyVariants[entry.variant % this.leafyVariants.length];
+    var trunkH = v.trunkFrac * H, trunkW = v.trunkWidth * H;
+    push("trunk", { x: entry.x, y: entry.y, z: entry.z },
+      qEuler(0, entry.yaw, 0), trunkW, trunkH, trunkW, trunkCol);
+    var leafCols = entry.dry ? this.dryCols : this.leafCols;
+    // Main crown centred exactly over the bent trunk end.
+    var top = place(0.06 * trunkW, trunkH, 0);
+    var mainRad = v.mainRad * H;
+    var cy = top.y + mainRad * v.squash * 0.58;
+    push("canopy", { x: top.x, y: cy, z: top.z },
+      qEuler(v.tilt, entry.yaw + v.spin, -v.tilt * 0.7),
+      mainRad, mainRad * v.squash, mainRad, pickCol(leafCols, 9));
+    // Side crowns, each carried by a branch from inside the trunk into
+    // the underside of its foliage mass.
+    var sides = lod === "far" ? v.sides.slice(0, 2) : v.sides;
+    sides.forEach(function (side, i) {
+      var rad = side.rad * H;
+      var blob = place(
+        0.06 * trunkW + Math.cos(side.angle) * side.dist * H,
+        trunkH + mainRad * v.squash * 0.58 + side.dy * H,
+        Math.sin(side.angle) * side.dist * H);
+      var base = place(
+        0.06 * side.baseFrac * side.baseFrac * trunkW,
+        side.baseFrac * trunkH, 0);
+      var dx = blob.x - base.x;
+      var dy = blob.y - rad * v.squash * 0.25 - base.y;
+      var dz = blob.z - base.z;
+      var len = Math.hypot(dx, dy, dz);
+      var thick = 0.215 * H;
+      push("branch", base, qDir(dx, dy, dz), thick, len * 1.18, thick,
+        trunkCol);
+      push("canopy", blob,
+        qEuler(v.tilt * (i % 2 ? -0.8 : 0.9), entry.yaw + v.spin + i * 1.7,
+          v.tilt * 0.6),
+        rad, rad * v.squash, rad, pickCol(leafCols, 20 + i));
     });
-    var merged = new THREE.BufferGeometry();
-    merged.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    merged.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-    merged.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    merged.setIndex(indices);
-    return merged;
-  }
-  static makeLeafyGeo() {
-    // Unit height 1, trunk plus three canopy blobs.
-    return ForestStreamer.merged([
-      [new THREE.CylinderGeometry(0.035, 0.065, 0.42, 6), 0x8a6544, 0, 0.21, 0, 1, 1, 1],
-      [new THREE.IcosahedronGeometry(0.30, 0), 0x4d8f3e, 0, 0.68, 0, 1, 0.92, 1],
-      [new THREE.IcosahedronGeometry(0.21, 0), 0x5da24e, 0.17, 0.55, 0.08, 1, 0.9, 1],
-      [new THREE.IcosahedronGeometry(0.19, 0), 0x3f7d34, -0.16, 0.58, -0.07, 1, 0.9, 1]
-    ]);
-  }
-  static makePineGeo() {
-    return ForestStreamer.merged([
-      [new THREE.CylinderGeometry(0.03, 0.055, 0.34, 6), 0x75543a, 0, 0.17, 0, 1, 1, 1],
-      [new THREE.ConeGeometry(0.26, 0.52, 8), 0x2f6331, 0, 0.52, 0, 1, 1, 1],
-      [new THREE.ConeGeometry(0.19, 0.44, 8), 0x356b34, 0, 0.74, 0, 1, 1, 1],
-      [new THREE.ConeGeometry(0.11, 0.34, 8), 0x3f7d34, 0, 0.92, 0, 1, 1, 1]
-    ]);
   }
   hash01(a, b, c) {
     var n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) +
@@ -1385,7 +1514,12 @@ class ForestStreamer {
       if (maskCache[mk] == null) maskCache[mk] = self.terrain.forestMaskAt(mx * 12, mz * 12);
       return maskCache[mk];
     }
-    var leafy = [], pine = [], entries = [];
+    var entries = [];
+    var partLists = {
+      near: { trunk: [], branch: [], canopy: [], pine: [] },
+      far: { trunk: [], branch: [], canopy: [], pine: [] }
+    };
+    var hasNear = false;
     for (var iz = 0; iz < steps; iz++) {
       for (var ix = 0; ix < steps; ix++) {
         var gx = cx * steps + ix, gz = cz * steps + iz;
@@ -1402,43 +1536,75 @@ class ForestStreamer {
         var height = isPine ? 12 + this.hash01(gx, gz, 5) * 5.5
                             : 10 + this.hash01(gx, gz, 5) * 4.5;
         var entry = {
-          id: id, x: x, z: z, y: y - 0.12, height: height,
-          pine: isPine, r: 0.42, hp: isPine ? 8 : 6,
+          id: id, gx: gx, gz: gz, x: x, z: z, y: y - 0.12, height: height,
+          pine: isPine, r: 0.34, hp: isPine ? 8 : 6,
           maxHp: isPine ? 8 : 6, wood: isPine ? 12 : 10,
           label: isPine ? "Kiefer" : "Baum", streamed: true, felled: false,
           yaw: this.hash01(gx, gz, 6) * Math.PI * 2,
-          tint: 0.82 + this.hash01(gx, gz, 7) * 0.36,
-          dry: this.terrain.moistureAt(x, z) < -0.3
+          variant: Math.floor(this.hash01(gx, gz, 7) * 3),
+          tint: 0.82 + this.hash01(gx, gz, 11) * 0.36,
+          dry: this.terrain.moistureAt(x, z) < -0.3,
+          parts: []
         };
         entries.push(entry);
-        (isPine ? pine : leafy).push(entry);
+        var lod = this.lodRadius &&
+          Math.hypot(x - this.camX, z - this.camZ) < this.lodRadius
+          ? "near" : "far";
+        if (lod === "near") hasNear = true;
+        this.buildEntryParts(entry, partLists[lod], lod);
       }
     }
-    var chunk = { cx: cx, cz: cz, entries: entries, meshes: [] };
-    [[leafy, this.leafyGeo], [pine, this.pineGeo]].forEach(function (pair) {
-      var list = pair[0];
+    var chunk = {
+      cx: cx, cz: cz, entries: entries, meshes: [], hasNear: hasNear,
+      genCamX: this.camX, genCamZ: this.camZ
+    };
+    // One bounding sphere for the whole chunk, shared by every part
+    // mesh (near and far LOD alike): trunk, branches and canopy are
+    // frustum-culled together, never independently. Per-part spheres
+    // dropped the canopy of near chunks while their trunks stayed
+    // visible, leaving bare trunks without crowns.
+    var minY = 1e9, maxY = -1e9;
+    entries.forEach(function (entry) {
+      minY = Math.min(minY, entry.y);
+      maxY = Math.max(maxY, entry.y + entry.height);
+    });
+    if (!entries.length) { minY = 0; maxY = 1; }
+    var chunkSphere = new THREE.Sphere(
+      new THREE.Vector3((cx + 0.5) * size, (minY + maxY) / 2,
+        (cz + 0.5) * size),
+      Math.hypot(size / 2, size / 2, (maxY - minY) / 2) + 28);
+    // One InstancedMesh per realistic part type, sharing the detailed
+    // trees' geometry and textured materials. No shadows here: the
+    // detailed trees near the player cast them, the dense background
+    // forest stays cheap.
+    ["near", "far"].forEach(function (lod) {
+    Object.keys(partLists[lod]).forEach(function (part) {
+      var list = partLists[lod][part];
       if (!list.length) return;
-      var mesh = new THREE.InstancedMesh(pair[1], self.material, list.length);
+      var def = self.partSets[lod][part];
+      var mesh = new THREE.InstancedMesh(def.geo, def.material, list.length);
+      ensureFadeAttribute(mesh, list.length);
       mesh.castShadow = false;
       mesh.receiveShadow = false;
+      mesh.boundingSphere = chunkSphere.clone();
       mesh.matrixAutoUpdate = false;
-      list.forEach(function (entry, idx) {
-        entry.mesh = mesh; entry.index = idx;
-        self.dummy.position.set(entry.x, entry.y, entry.z);
-        self.dummy.rotation.set(0, entry.yaw, 0);
-        self.dummy.scale.set(entry.height, entry.height, entry.height);
+      list.forEach(function (inst, idx) {
+        inst.entry.parts.push({ mesh: mesh, index: idx });
+        self.dummy.position.set(inst.x, inst.y, inst.z);
+        self.dummy.quaternion.copy(inst.quat);
+        self.dummy.scale.set(inst.sx, inst.sy, inst.sz);
         self.dummy.updateMatrix();
         mesh.setMatrixAt(idx, self.dummy.matrix);
-        var tint = entry.dry && !entry.pine
-          ? self.tmpColor.setRGB(1.25 * entry.tint, 1.08 * entry.tint, 0.62 * entry.tint)
-          : self.tmpColor.setScalar(entry.tint);
-        mesh.setColorAt(idx, tint);
+        self.tmpColor.setHex(inst.color);
+        self.tmpColor.multiplyScalar(inst.entry.tint);
+        mesh.setColorAt(idx, self.tmpColor);
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.updateMatrix();
       self.scene.add(mesh);
       chunk.meshes.push(mesh);
+    });
     });
     this.chunks[key] = chunk;
     this.generatedChunks++;
@@ -1449,12 +1615,15 @@ class ForestStreamer {
     if (!chunk) return;
     chunk.meshes.forEach(function (mesh) {
       this.scene.remove(mesh);
+      mesh.geometry.dispose();   // per-mesh clone carrying aFade
       mesh.dispose();
     }, this);
     delete this.chunks[key];
   }
   /** Generate nearby chunks (bounded per call) and dispose far ones. */
   update(cx, cz, force) {
+    this.camX = cx;
+    this.camZ = cz;
     var size = this.chunkSize;
     var radius = Math.ceil(this.viewRadius / size);
     var ccx = Math.floor(cx / size), ccz = Math.floor(cz / size);
@@ -1482,6 +1651,29 @@ class ForestStreamer {
         self.disposeChunk(key);
       }
     });
+    // Refresh per-tree LOD in chunks near the camera once it has moved
+    // enough that near/far choices are stale (budgeted, nearest first).
+    if (this.lodRadius) {
+      var stale = [];
+      Object.keys(this.chunks).forEach(function (key) {
+        var chunk = self.chunks[key];
+        var moved = Math.hypot(cx - chunk.genCamX, cz - chunk.genCamZ);
+        if (moved < 40) return;
+        var centerX = (chunk.cx + 0.5) * size;
+        var centerZ = (chunk.cz + 0.5) * size;
+        var d = Math.hypot(centerX - cx, centerZ - cz);
+        if (d < self.lodRadius + size * 0.75 || chunk.hasNear) {
+          stale.push({ key: key, d: d });
+        }
+      });
+      stale.sort(function (a, b) { return a.d - b.d; });
+      for (var si = 0; si < Math.min(2, stale.length); si++) {
+        var old = this.chunks[stale[si].key];
+        if (!old) continue;
+        this.disposeChunk(stale[si].key);
+        this.generateChunk(old.cx, old.cz);
+      }
+    }
     this.visibleTrees = 0;
     Object.keys(this.chunks).forEach(function (key) {
       self.visibleTrees += self.chunks[key].entries.length;
@@ -1538,14 +1730,16 @@ class ForestStreamer {
     if (entry.hp > 0) return false;
     entry.felled = true;
     this.felled.set(entry.id, felledAt);
-    if (entry.mesh) {
-      this.dummy.position.set(entry.x, entry.y, entry.z);
-      this.dummy.rotation.set(0, entry.yaw, 0);
-      this.dummy.scale.setScalar(0.0001);
-      this.dummy.updateMatrix();
-      entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
-      entry.mesh.instanceMatrix.needsUpdate = true;
-    }
+    // Hide every part instance of this tree (trunk, branches, crown).
+    var self = this;
+    (entry.parts || []).forEach(function (part) {
+      self.dummy.position.set(entry.x, entry.y, entry.z);
+      self.dummy.quaternion.identity();
+      self.dummy.scale.setScalar(0.0001);
+      self.dummy.updateMatrix();
+      part.mesh.setMatrixAt(part.index, self.dummy.matrix);
+      part.mesh.instanceMatrix.needsUpdate = true;
+    });
     return true;
   }
   regrow(nowHours) {
@@ -1606,7 +1800,7 @@ class ForestStreamer {
     this.rebuildLoaded();
   }
 }
-var forestStreamer = new ForestStreamer(scene, terrain, config, softwareRenderer);
+var forestStreamer = new ForestStreamer(scene, terrain, config, softwareRenderer, PARTS);
 
 /* ================= Vegetation ================= */
 /* Instance colours are bright tints over the textures. */
@@ -1724,7 +1918,7 @@ function addPalm(x, z, s) {
       qYawPitch(da, 1.05 + rng() * 0.3),
       dlen * 0.4, dlen, dlen, 0xd8b078));
   }
-  var col = addCollider(x, z, s > 1.6 ? 0.5 * s : 0.55);
+  var col = addCollider(x, z, s > 1.6 ? 0.4 * s : 0.44);
   return registerTree("palm", x, z, s, entries, col, hgt + 2.2 * s);
 }
 function addLeafy(x, z, s, dry) {
@@ -1753,7 +1947,7 @@ function addLeafy(x, z, s, dry) {
     addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s, entries);
     crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : pick(LEAF_COLS), entries);
   }
-  var col = addCollider(x, z, s > 1.6 ? 0.58 * s : 0.6);
+  var col = addCollider(x, z, s > 1.6 ? 0.46 * s : 0.48);
   return registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
     th + mainRad * squash * 1.6);
 }
@@ -1795,7 +1989,9 @@ function addAppleTree(x, z, s) {
     var e = -0.85 + rng() * 1.15;
     var ce = Math.sqrt(Math.max(0, 1 - e * e));
     var rr = b.rad * (0.94 + rng() * 0.12);
-    var as = (0.9 + rng() * 0.35) * s / config.treeScale * 1.15;
+    // Fruit keeps its original pre-tree-scaling size: s already carries
+    // config.treeScale, so divide it back out for the apples only.
+    var as = (0.9 + rng() * 0.35) * s / config.treeScale;
     appleEntries.push(addInstance("apple",
       b.x + Math.cos(aa) * ce * rr,
       b.y + e * rr * b.squash - 0.10 * s,
@@ -1803,7 +1999,7 @@ function addAppleTree(x, z, s) {
       qEuler((rng() - 0.5) * 0.5, rng() * 3, (rng() - 0.5) * 0.5),
       as, as, as, pick(APPLE_COLS)));
   }
-  var col = addCollider(x, z, 0.42 * s);
+  var col = addCollider(x, z, 0.34 * s);
   var tree = registerTree("apple", x, z, s, entries.concat(appleEntries), col,
     th + mainRad * 1.2);
   appleTrees.push({ x: x, z: z, entries: appleEntries, tree: tree });
@@ -1820,7 +2016,7 @@ function addPine(x, z, s) {
   var base = axisPoint(x, y, z, tq, 1.05 * s, th, 1.05 * s, 0.06 * 0.36, 0.6, 0);
   var ph = (4.7 + rng() * 1.7) * s, pr = (1.5 + rng() * 0.45) * s;
   entries.push(addInstance("pine", base.x, base.y, base.z, tq, pr, ph, pr, pick(PINE_COLS)));
-  var col = addCollider(x, z, s > 1.6 ? 0.52 * s : 0.55);
+  var col = addCollider(x, z, s > 1.6 ? 0.42 * s : 0.44);
   return registerTree("pine", x, z, s, entries, col, th * 0.6 + ph);
 }
 /* Giant trees: about five times the new normal tree, massive trunk and canopy. */
@@ -2218,6 +2414,221 @@ addWind(PARTS.canopy.material, 0.030, 1.0);
 addWind(PARTS.shrub.material, 0.036, 1.0);
 addWind(PARTS.frond.material, 0.055, 0.85);
 addWind(PARTS.pine.material, 0.020, 1.0);
+
+/* ================= Tree occlusion fading =================
+   Trees between the camera and the player fade to about 30% opacity so
+   the player stays visible in dense forest; every other tree stays fully
+   opaque. Fading is a per-instance alpha (aFade) rendered as an ordered
+   dither discard: the materials stay in the opaque pass with correct
+   depth writing, so faded trees never hide the player through the depth
+   buffer and there is no transparent sorting to flicker. Non-instanced
+   trees (landmark giant, planted apple trees) fade through a uFade
+   uniform on their own materials instead. */
+var FADE_PARTS = { trunk: 1, palmTrunk: 1, branch: 1, canopy: 1, pine: 1, frond: 1, shrub: 1 };
+var FADE_MIN = 0.30;
+function addTreeFade(material) {
+  var uniform = { value: 1 };
+  material.userData.fadeUniform = uniform;
+  var prevCompile = material.onBeforeCompile;
+  var prevKey = material.customProgramCacheKey;
+  material.onBeforeCompile = function (shader, renderer) {
+    if (prevCompile) prevCompile(shader, renderer);
+    shader.uniforms.uFade = uniform;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>",
+        "#include <common>\nattribute float aFade;\nuniform float uFade;\nvarying float vFade;")
+      .replace("#include <begin_vertex>", [
+        "#include <begin_vertex>",
+        "#ifdef USE_INSTANCING",
+        "vFade = aFade;",
+        "#else",
+        "vFade = uFade;",
+        "#endif"
+      ].join("\n"));
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vFade;")
+      .replace("#include <color_fragment>", [
+        "#include <color_fragment>",
+        "if (vFade < 0.999) {",
+        "  vec2 fp = mod(gl_FragCoord.xy, 4.0);",
+        "  float fth = (mod(fp.x, 2.0) * 8.0 + mod(fp.y, 2.0) * 4.0",
+        "    + floor(fp.x / 2.0) * 2.0 + floor(fp.y / 2.0)) / 16.0;",
+        "  if (vFade <= fth) discard;",
+        "}"
+      ].join("\n"));
+  };
+  material.customProgramCacheKey = function () {
+    return (prevKey ? prevKey.call(material) : "") + "+tree-fade";
+  };
+  return uniform;
+}
+["trunk", "palmTrunk", "branch", "canopy", "pine", "frond", "shrub"].forEach(function (part) {
+  addTreeFade(PARTS[part].material);
+});
+/* Give an InstancedMesh its own geometry clone carrying the aFade
+   attribute (the shared part geometry cannot hold per-mesh counts). */
+function ensureFadeAttribute(mesh, count) {
+  mesh.geometry = mesh.geometry.clone();
+  var values = new Float32Array(count).fill(1);
+  var attr = new THREE.InstancedBufferAttribute(values, 1);
+  attr.setUsage(THREE.DynamicDrawUsage);
+  mesh.geometry.setAttribute("aFade", attr);
+  mesh.userData.fadeAttr = attr;
+  return attr;
+}
+/* Non-instanced fadeable trees: {uniforms, current, fixed|positions}. */
+var fadeUniformTrees = [];
+function registerFadeUniformTree(uniforms, fixed, positions) {
+  fadeUniformTrees.push({
+    uniforms: uniforms, current: 1, fixed: fixed || null,
+    positions: positions || null
+  });
+}
+/* Closest points between the sight segment A-B and a tree axis C-D. */
+function segmentTreeDistance(ax, ay, az, bx, by, bz, cx, cy, cz, dy) {
+  var abx = bx - ax, aby = by - ay, abz = bz - az;
+  var acx = ax - cx, acy = ay - cy, acz = az - cz;
+  var abLen2 = abx * abx + aby * aby + abz * abz || 1e-6;
+  var t = 0, u = 0, i;
+  for (i = 0; i < 3; i++) {
+    // Closest point on the tree axis (vertical, height dy) to sight point.
+    u = clamp((ay + aby * t - cy) / dy, 0, 1);
+    // Closest point on the sight segment to that axis point.
+    t = clamp(-(acx * abx + (acy - u * dy) * aby + acz * abz) / abLen2, 0, 1);
+  }
+  u = clamp((ay + aby * t - cy) / dy, 0, 1);
+  var px = ax + abx * t - cx;
+  var py = ay + aby * t - (cy + u * dy);
+  var pz = az + abz * t - cz;
+  return { dist: Math.hypot(px, py, pz), t: t, u: u };
+}
+function smoothstep(a, b, x) {
+  var t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+/* Fade target (FADE_MIN..1) for one tree spec against the sight line. */
+function treeFadeTarget(spec, ax, ay, az, bx, by, bz) {
+  var hit = segmentTreeDistance(ax, ay, az, bx, by, bz,
+    spec.x, spec.baseY, spec.z, spec.height);
+  var blend = smoothstep(spec.crownStart - 0.15, spec.crownStart + 0.2, hit.u);
+  var radius = spec.trunkR + (spec.crownR - spec.trunkR) * blend;
+  if (hit.u > 0.9) radius *= 1 - 0.45 * (hit.u - 0.9) / 0.1;
+  radius = Math.max(radius, 0.85);
+  // A tree right at the camera fills the screen even off the sight line.
+  var camDist = Math.hypot(spec.x - ax, spec.z - az);
+  if (camDist < 3 && hit.t < 0.5) return FADE_MIN;
+  // Behind the player: leave opaque unless the crown covers the player.
+  if (hit.t > 0.97 && hit.dist > radius * 0.5) return 1;
+  var f = smoothstep(radius * 0.8, radius * 1.35, hit.dist);
+  return FADE_MIN + (1 - FADE_MIN) * f;
+}
+function detailedTreeFadeSpec(tree) {
+  if (tree.fadeSpec) return tree.fadeSpec;
+  var s = tree.s;
+  var crownR = tree.type === "palm" ? 3.4 * s
+    : tree.type === "pine" ? 1.95 * s
+    : tree.type === "apple" ? 2.5 * s : 2.7 * s;
+  tree.fadeSpec = {
+    x: tree.x, z: tree.z, baseY: groundH(tree.x, tree.z),
+    height: Math.max(tree.height, 2), crownR: crownR,
+    trunkR: 0.7 * s,
+    crownStart: tree.type === "palm" ? 0.78
+      : tree.type === "pine" ? 0.16 : 0.48
+  };
+  return tree.fadeSpec;
+}
+function streamedTreeFadeSpec(entry) {
+  if (entry.fadeSpec) return entry.fadeSpec;
+  entry.fadeSpec = {
+    x: entry.x, z: entry.z, baseY: entry.y, height: entry.height,
+    crownR: (entry.pine ? 0.26 : 0.47) * entry.height,
+    trunkR: 0.11 * entry.height,
+    crownStart: entry.pine ? 0.16 : 0.48
+  };
+  return entry.fadeSpec;
+}
+var fadeDirtyAttrs = new Set();
+function applyTreeFade(tree, value) {
+  var list = tree.streamed ? (tree.parts || []) : (tree.entries || []);
+  list.forEach(function (part) {
+    var attr = part.mesh && part.mesh.userData.fadeAttr;
+    if (!attr) return;
+    attr.array[part.index] = value;
+    fadeDirtyAttrs.add(attr);
+  });
+}
+var fadedTrees = new Map();   // tree/entry -> current fade value
+var fadeTargets = new Map();
+var fadeSearchTimer = 0;
+function updateTreeFading(dt) {
+  if (!camera || typeof S === "undefined" || !S) return;
+  var ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
+  var bx = S.px, by = S.py + 1.35, bz = S.pz;
+  fadeSearchTimer -= dt;
+  var searching = fadeSearchTimer <= 0;
+  if (searching) fadeSearchTimer = 0.05;
+  var targets = searching ? new Map() : fadeTargets;
+  function consider(tree, spec) {
+    if (tree.felled) return;
+    var target = treeFadeTarget(spec, ax, ay, az, bx, by, bz);
+    if (target < 0.999) targets.set(tree, target);
+  }
+  if (searching) {
+  // Detailed trees near the sight segment (grid cells around its bounds).
+  var pad = 30;
+  var gx0 = Math.floor((Math.min(ax, bx) - pad) / 40);
+  var gx1 = Math.floor((Math.max(ax, bx) + pad) / 40);
+  var gz0 = Math.floor((Math.min(az, bz) - pad) / 40);
+  var gz1 = Math.floor((Math.max(az, bz) + pad) / 40);
+  for (var gx = gx0; gx <= gx1; gx++) {
+    for (var gz = gz0; gz <= gz1; gz++) {
+      var cell = treeGrid[gx + "," + gz];
+      if (!cell) continue;
+      for (var i = 0; i < cell.length; i++) {
+        consider(cell[i], detailedTreeFadeSpec(cell[i]));
+      }
+    }
+  }
+  // Streamed forest trees around the segment midpoint.
+  if (typeof forestStreamer !== "undefined" && forestStreamer) {
+    var midX = (ax + bx) / 2, midZ = (az + bz) / 2;
+    var reach = Math.hypot(bx - ax, bz - az) / 2 + 12;
+    forestStreamer.entriesNear(midX, midZ, reach).forEach(function (entry) {
+      consider(entry, streamedTreeFadeSpec(entry));
+    });
+  }
+  fadeTargets = targets;
+  }
+  // Smooth every fading/restoring tree toward its target; no popping.
+  var step = 1 - Math.exp(-dt * 6.5);
+  var keys = new Set();
+  fadedTrees.forEach(function (v, tree) { keys.add(tree); });
+  targets.forEach(function (v, tree) { keys.add(tree); });
+  keys.forEach(function (tree) {
+    var current = fadedTrees.has(tree) ? fadedTrees.get(tree) : 1;
+    var target = targets.has(tree) ? targets.get(tree) : 1;
+    var next = current + (target - current) * step;
+    if (Math.abs(next - target) < 0.01) next = target;
+    if (next !== current) applyTreeFade(tree, next);
+    if (next >= 1) fadedTrees.delete(tree);
+    else fadedTrees.set(tree, next);
+  });
+  // Non-instanced trees fade through their material uniforms.
+  fadeUniformTrees.forEach(function (item) {
+    var target = 1;
+    var specs = item.fixed ? [item.fixed]
+      : (item.positions ? item.positions() : []);
+    specs.forEach(function (spec) {
+      target = Math.min(target, treeFadeTarget(spec, ax, ay, az, bx, by, bz));
+    });
+    var next = item.current + (target - item.current) * step;
+    if (Math.abs(next - target) < 0.01) next = target;
+    item.current = next;
+    item.uniforms.forEach(function (uniform) { uniform.value = next; });
+  });
+  fadeDirtyAttrs.forEach(function (attr) { attr.needsUpdate = true; });
+  fadeDirtyAttrs.clear();
+}
 function plantCanvas(w, h) {
   var cv = document.createElement("canvas"); cv.width = w; cv.height = h; return cv;
 }
@@ -2427,7 +2838,7 @@ function crossGeo(w, h, planes) {
 }
 var groundSets = [], lastGroundX = 1e9, lastGroundZ = 1e9;
 function addGroundSet(cfg) {
-  if (softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.45) });
+  if (softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.25) });
   var material = addWind(new THREE.MeshLambertMaterial({
     map: cfg.tex, alphaTest: 0.42, side: THREE.DoubleSide
   }), cfg.wind, cfg.h);
@@ -2804,12 +3215,13 @@ var lighthouseLamp, lighthouseBeam;
   gBarkTex.repeat.set(4, 9);
   gBarkTex.needsUpdate = true;
   var gBarkMat = new THREE.MeshStandardMaterial({ map: gBarkTex, color: 0xb08a64, roughness: 1 });
+  var gFadeUniforms = [addTreeFade(gBarkMat)];
   var gTrunk = new THREE.Mesh(treeGeo.trunk, gBarkMat);
   gTrunk.scale.set(22, 54, 22);
   gTrunk.position.set(gt.x, gy - 0.4, gt.z);
   gTrunk.castShadow = true;
   scene.add(gTrunk);
-  addCollider(gt.x, gt.z, 8.4);
+  addCollider(gt.x, gt.z, 6.7);
   /* Trunk end (with bend) as anchor for the main canopies. */
   var gTopX = gt.x + 0.06 * 22, gTopY = gy - 0.4 + 54;
   for (i = 0; i < 7; i++) {
@@ -2826,20 +3238,26 @@ var lighthouseLamp, lighthouseBeam;
     gBranch.scale.set(22, bDir.length() * 1.15, 22);
     gBranch.castShadow = true;
     scene.add(gBranch);
-    var blob = new THREE.Mesh(treeGeo.canopyBig,
-      new THREE.MeshStandardMaterial({ map: treeTex.leaf, color: pick(LEAF_COLS), roughness: 0.95 }));
+    var blobMat = new THREE.MeshStandardMaterial({ map: treeTex.leaf, color: pick(LEAF_COLS), roughness: 0.95 });
+    gFadeUniforms.push(addTreeFade(blobMat));
+    var blob = new THREE.Mesh(treeGeo.canopyBig, blobMat);
     blob.position.set(blobX, blobY, blobZ);
     blob.scale.set(blobRad, blobRad * 0.82, blobRad);
     blob.rotation.set(rng() * 0.7, rng() * 3, rng() * 0.7);
     blob.castShadow = true;
     scene.add(blob);
   }
-  var crown = new THREE.Mesh(treeGeo.canopyBig,
-    new THREE.MeshStandardMaterial({ map: treeTex.leaf, color: 0xd6ecba, roughness: 0.95 }));
+  var crownMat = new THREE.MeshStandardMaterial({ map: treeTex.leaf, color: 0xd6ecba, roughness: 0.95 });
+  gFadeUniforms.push(addTreeFade(crownMat));
+  var crown = new THREE.Mesh(treeGeo.canopyBig, crownMat);
   crown.position.set(gTopX, gTopY + 23 * 0.82 * 0.55, gt.z);
   crown.scale.set(23, 23 * 0.82, 23);
   crown.castShadow = true;
   scene.add(crown);
+  registerFadeUniformTree(gFadeUniforms, {
+    x: gt.x, z: gt.z, baseY: gy, height: 80, crownR: 34, trunkR: 9,
+    crownStart: 0.55
+  });
 
   /* Ruins in the south-east. */
   var ru = LANDMARKS[5];
@@ -4631,8 +5049,9 @@ function setTreeVisible(tree, visible) {
   if (tree.collider) tree.collider.dead = !visible;
 }
 function makeStump(tree) {
-  var r = (tree.type === "palm" ? 0.30 : 0.36) * tree.s;
-  var stumpH = clamp(0.31 * tree.s, 0.55, 2.4);
+  var s = tree.s || (tree.height || 12) / 6;
+  var r = (tree.type === "palm" ? 0.24 : 0.29) * s;
+  var stumpH = clamp(0.31 * s, 0.55, 2.4);
   var g = new THREE.Group();
   var stump = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.88, r * 1.15, stumpH * 2, 10),
     PARTS.trunk.material);
@@ -4671,17 +5090,20 @@ function makeFallingTree(tree) {
   trunk.scale.set(1.18 * s, trunkH, 1.18 * s);
   trunk.castShadow = true;
   pivot.add(trunk);
+  // Bent trunk end (bend 0.06, palm 0.12): crowns and fronds anchor here,
+  // never beside the trunk.
+  var tipX = (tree.type === "palm" ? 0.12 : 0.06) * 1.18 * s;
   if (tree.type === "pine") {
     var cone = new THREE.Mesh(treeGeo.pine, PARTS.pine.material);
     cone.scale.set(1.7 * s, tree.height * 0.62, 1.7 * s);
-    cone.position.y = trunkH * 0.42;
+    cone.position.set(0.06 * 0.42 * 0.42 * 1.18 * s, trunkH * 0.42, 0);
     cone.castShadow = true;
     pivot.add(cone);
   } else if (tree.type === "palm") {
     for (var f = 0; f < 9; f++) {
       var frond = new THREE.Mesh(treeGeo.frond, PARTS.frond.material);
       var a = (f / 9) * Math.PI * 2;
-      frond.position.y = trunkH;
+      frond.position.set(tipX, trunkH, 0);
       frond.rotation.set(0.25 + (f % 3) * 0.22, a, 0, "YXZ");
       var len = 3.8 * s / config.treeScale * 1.6;
       frond.scale.set(len * 0.46, len, len);
@@ -4695,12 +5117,28 @@ function makeFallingTree(tree) {
       var blob = new THREE.Mesh(treeGeo.canopy, PARTS.canopy.material);
       var ba = (b / blobs) * Math.PI * 2;
       blob.position.set(
-        b === 0 ? 0 : Math.cos(ba) * rad * 0.75,
+        tipX + (b === 0 ? 0 : Math.cos(ba) * rad * 0.75),
         trunkH + rad * 0.45 + (b === 0 ? rad * 0.35 : Math.random() * rad * 0.4),
         b === 0 ? 0 : Math.sin(ba) * rad * 0.75);
       blob.scale.set(rad, rad * 0.82, rad);
       blob.castShadow = true;
       pivot.add(blob);
+      if (b > 0) {
+        // Branch from inside the trunk into this crown mass.
+        var bBase = new THREE.Vector3(
+          0.06 * 0.49 * 1.18 * s, trunkH * 0.7, 0);
+        var bDir = new THREE.Vector3(
+          blob.position.x - bBase.x,
+          blob.position.y - rad * 0.2 - bBase.y,
+          blob.position.z - bBase.z);
+        var branch = new THREE.Mesh(treeGeo.branch, PARTS.branch.material);
+        branch.position.copy(bBase);
+        branch.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0), bDir.clone().normalize());
+        branch.scale.set(1.35 * s, bDir.length() * 1.18, 1.35 * s);
+        branch.castShadow = true;
+        pivot.add(branch);
+      }
     }
   }
   outer.position.set(tree.x, groundBaseY(tree.x, tree.z, 0.8 * s), tree.z);
@@ -4868,6 +5306,19 @@ function makePlantedTree(hole, scale, fruit) {
   if (!plantedLeafMat) {
     plantedLeafMat = new THREE.MeshStandardMaterial({ map: treeTex.leaf, color: 0xd6ecba, roughness: 0.95 });
     plantedBarkMat = new THREE.MeshStandardMaterial({ map: treeTex.bark, color: 0xb08a64, roughness: 1 });
+    registerFadeUniformTree(
+      [addTreeFade(plantedLeafMat), addTreeFade(plantedBarkMat)], null,
+      function () {
+        return holes.filter(function (h) { return h.stage === "tree"; })
+          .map(function (h) {
+            var sc = (h.scale || 1) * config.treeScale;
+            return {
+              x: h.x, z: h.z, baseY: groundH(h.x, h.z),
+              height: 5.2 * sc, crownR: 2.9 * sc, trunkR: 0.7 * sc,
+              crownStart: 0.48
+            };
+          });
+      });
   }
   var g = new THREE.Group();
   var rnd = mulberry(9000 + hole.seed * 131);
@@ -4877,14 +5328,14 @@ function makePlantedTree(hole, scale, fruit) {
   g.add(trunk);
   var blobs = [];
   var mainRad = 1.95;
-  blobs.push({ x: 0.16, y: 3.55, z: 0, rad: mainRad });
+  blobs.push({ x: 0.072, y: 3.55, z: 0, rad: mainRad });
   for (var i = 0; i < 4; i++) {
     var a = rnd() * Math.PI * 2;
-    var bx = Math.cos(a) * 1.35, bz = Math.sin(a) * 1.35;
+    var bx = 0.072 + Math.cos(a) * 1.35, bz = Math.sin(a) * 1.35;
     var by = 3.1 + rnd() * 0.8;
     blobs.push({ x: bx, y: by, z: bz, rad: 1.15 + rnd() * 0.4 });
     var branch = new THREE.Mesh(treeGeo.branch, plantedBarkMat);
-    var from = new THREE.Vector3(0.05, 1.9, 0);
+    var from = new THREE.Vector3(0.06 * 0.53 * 1.2, 1.9, 0);
     var dir = new THREE.Vector3(bx - from.x, by - 0.3 - from.y, bz - from.z);
     branch.position.copy(from);
     branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
@@ -4912,7 +5363,9 @@ function makePlantedTree(hole, scale, fruit) {
         bb.x + Math.cos(aa) * ce * bb.rad * 0.98,
         bb.y + e * bb.rad * 0.72 - 0.12,
         bb.z + Math.sin(aa) * ce * bb.rad * 0.98);
-      apple.scale.setScalar(1.05);
+      // Original apple size: the group carries config.treeScale for the
+      // tree, so counter-scale the fruit (growth scale still applies).
+      apple.scale.setScalar(1.05 / config.treeScale);
       apple.castShadow = true;
       g.add(apple);
     }
@@ -4960,7 +5413,7 @@ function refreshHoleVisual(hole) {
     hole.stageGroup = makePlantedTree(hole, scale * config.treeScale, fruit);
     hole.group.add(hole.stageGroup);
     if (scale > 0.4 && !hole.collider) {
-      hole.collider = addCollider(hole.x, hole.z, 0.55 * config.treeScale, true);
+      hole.collider = addCollider(hole.x, hole.z, 0.44 * config.treeScale, true);
     }
   }
 }
@@ -5818,6 +6271,21 @@ function updateSky() {
 var camDist = 11.5;
 var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer = 8, plantedTimer = 2;
 
+/* ================= Swimming and wading =================
+   The state depends only on the actual water depth at the player's
+   feet, never on mere proximity to a river: below chest depth
+   (about 1.3 m for this character) the player wades upright, and
+   only chest-deep water switches to swimming. A small hysteresis
+   band keeps the state from flickering at the threshold. */
+var SWIM_ENTER_DEPTH = 1.32;
+var SWIM_EXIT_DEPTH = 1.05;
+function updateSwimState(depth) {
+  S.swimming = S.swimming ? depth > SWIM_EXIT_DEPTH
+                           : depth > SWIM_ENTER_DEPTH;
+  S.wading = !S.swimming && depth > 0.25;
+  S.waterDepth = depth;
+}
+
 /* ================= Drinking and vessel =================
    Fresh water: river, lake and well. Seawater does not quench thirst. */
 function freshWaterNear() {
@@ -6331,14 +6799,14 @@ function update(dt, tNow) {
   if (S.stamina > 42) S.announced.stamina = false;
   var gHeight = groundH(S.px, S.pz);
   var wLevel = waterLevelAt(S.px, S.pz);
-  var depth = wLevel - gHeight;
-  S.swimming = depth > 1.15;
+  var depth = waterDepthAt(S.px, S.pz);
+  updateSwimState(depth);
   var speed = (sprint ? SPRINT_SPEED : WALK_SPEED) * ilen;
   if (S.lying) speed = 0;
   if (S.stamina < 18) speed *= 0.62;
   else if (S.thirst < 12) speed *= 0.85;
   if (S.swimming) speed *= 0.42;
-  else if (depth > 0.25) speed *= 0.58;
+  else if (S.wading) speed *= 0.58;
   S.speedNow = speed;
 
   if (ilen > 0.05) {
@@ -6423,11 +6891,12 @@ function update(dt, tNow) {
   /* Gravity / ground / swimming. */
   gHeight = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, S.py));
   wLevel = waterLevelAt(S.px, S.pz);
-  depth = wLevel - gHeight;
-  S.swimming = depth > 1.15;
+  // A hut floor above the water keeps the player dry inside.
+  depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
+  updateSwimState(depth);
   var floorY = S.swimming ? wLevel - 0.95 : gHeight;
   if (S.lying) {
-    S.py = S.lieY; S.vy = 0; S.grounded = true; S.swimming = false;
+    S.py = S.lieY; S.vy = 0; S.grounded = true; S.swimming = false; S.wading = false;
   } else if (!S.grounded) {
     S.vy -= 19 * dt;
     S.py += S.vy * dt;
@@ -6595,9 +7064,11 @@ function animatePlayer(dt, tNow) {
     var swL = Math.sin(ph), swR = Math.sin(ph + Math.PI);
     pParts.legL.rotation.x = swL * amp - slopeAng * 0.25;
     pParts.legR.rotation.x = swR * amp - slopeAng * 0.25;
-    /* Knee bends when the leg swings forward. */
-    pParts.kneeL.rotation.x = 0.08 + Math.max(0, -Math.cos(ph)) * (0.55 + run * 0.55);
-    pParts.kneeR.rotation.x = 0.08 + Math.max(0, Math.cos(ph)) * (0.55 + run * 0.55);
+    /* Knee bends when the leg swings forward; wading lifts the knees
+       higher to step through the water, without the swimming pose. */
+    var kneeLift = S.wading ? 0.45 : 0;
+    pParts.kneeL.rotation.x = 0.08 + Math.max(0, -Math.cos(ph)) * (0.55 + run * 0.55 + kneeLift);
+    pParts.kneeR.rotation.x = 0.08 + Math.max(0, Math.cos(ph)) * (0.55 + run * 0.55 + kneeLift);
     pParts.footL.rotation.x = -slopeAng * 0.75 - swL * 0.28;
     pParts.footR.rotation.x = -slopeAng * 0.75 - swR * 0.28;
     pParts.armL.rotation.set(-swL * amp * 0.8, 0, -0.12 - run * 0.08);
@@ -6669,6 +7140,7 @@ IA.diagnostics = {
   targetForestDensity: config.targetForestDensity,
   forestDensityMultiplier: config.forestDensityMultiplier,
   visibleStreamedTrees: function () { return forestStreamer.visibleTrees; },
+  fadedTrees: function () { return fadedTrees.size; },
   saveKey: saveRepository.key
 };
 if (window.console && console.info) {
@@ -6686,6 +7158,7 @@ function frame(now) {
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
     if (!restartDialogOpen) update(dt, now / 1000);
+    updateTreeFading(dt);
     renderer.render(scene, camera);
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
