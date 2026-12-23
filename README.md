@@ -51,8 +51,9 @@ the normal size, keeping position, inventory, buildings and progress.
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
-the exact key **`insel-adventure-save-v1`** (save format version 4).
-Version 4 came with the eroded terrain: older saves keep position,
+the exact key **`insel-adventure-save-v1`** (save format version 5).
+Versions 4 (eroded terrain) and 5 (new outline of the island) moved the
+world: older saves keep position,
 inventory, vitals, tools and buildings, but the state of single trees,
 boulders and gathered things starts fresh, because those stand elsewhere
 now. Raise the version again whenever a change moves the generated world.
@@ -74,6 +75,11 @@ completely untouched; confirming deletes the save and starts fresh at
 the starting beach, in the island size chosen in the dialog.
 
 ## Terrain, forest and trees
+
+The outline of the island is drawn by hand (`OUTLINE` in
+`terrain-model.js`): peninsulas, deep bays and headlands, with ever smaller
+irregularities on top. The authored plan of mountains, lakes, rivers and
+trails is moved along with it (`TerrainModel.place`).
 
 - **Relief:** peaks, ridges, plateaus and the volcano are "uplifted"
   with noise-bent outlines, then rivers erode them on a coarse grid
@@ -337,7 +343,7 @@ shows the frame rate averaged over half-second windows.
 On touch devices: virtual joystick (bottom left) to move, swipe to look
 around, tap the tool belt to equip hand/tools, use the left icon rail
 for building, inventory and the plan panel, and the on-screen shortcut
-buttons (right) for the context action, eating, lying down and jumping;
+buttons (right) for the context action, eating, sitting down and jumping;
 while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise.
 Crafting progress sits on the left above the joystick and tool belt.
 
@@ -362,6 +368,16 @@ Three.js dependency and can be tested in Node.
 - `assets/js/player-model.js` — `PlayerModel`: the player character,
   sculpted from distance fields at boot, skinned to a small skeleton and
   textured procedurally, plus the hand tools
+- `assets/js/player-animation.js` — `PlayerAnimation`: movement of the
+  figure. Computes a pose per frame (gait by speed, jump, swimming, sitting,
+  work movements), solves legs and working arms from where feet and hands
+  have to be, and fades between activities. `ACTIONS` holds duration and
+  moment of impact; `beginAction` in `game-app.js` walks the player to the
+  target and applies the effect at that moment
+- `assets/js/weather.js` — `WeatherModel`: clouds, rain, wind, fog and
+  thunderstorms as a pure function of the game hour, so saves hold no
+  weather; `Weather` draws rain, splashes, rings on water and lightning.
+  Light, sky and wet surfaces react in `atmosphere.js`
 - `assets/js/atmosphere.js` — `Atmosphere`: light over the day, sky with
   clouds, haze, color grading and post-processing (ambient occlusion, sun
   shafts, bloom). Quality starts by device and steps down when frames stay

@@ -857,10 +857,14 @@ function makeLogBridge(x, z, dirX, dirZ, len) {
   }
   scene.add(g);
 }
-makeLogBridge(D(365), D(1040), 360, -130, 46);
-makeLogBridge(D(-850), D(1180), 380, -50, 44);
-makeLogBridge(D(1560), D(-610), 130, -200, 42);
-makeLogBridge(D(-1240), D(620), 360, 140, 44);
+function makePlanBridge(x, z, dirX, dirZ, len) {
+  var at = terrain.place(x, z);
+  makeLogBridge(at[0], at[1], dirX, dirZ, len);
+}
+makePlanBridge(365, 1040, 360, -130, 46);
+makePlanBridge(-850, 1180, 380, -50, 44);
+makePlanBridge(1560, -610, 130, -200, 42);
+makePlanBridge(-1240, 620, 360, 140, 44);
 
 /* Distant islands on the horizon: real coarse terrain with irregular
    coastlines, beaches and cliffs, ridges, forest masses and sea stacks
@@ -1688,6 +1692,12 @@ class ForestStreamer {
     return best ? { tree: best, dist: bestDist } : null;
   }
   /** Push a moving point out of streamed trunks. */
+  /** Trunk radius of a tree returned by nearestTree. */
+  trunkRadius(tree) {
+    var entries = this.entriesNear(tree.x, tree.z, 1);
+    for (var i = 0; i < entries.length; i++) if (Math.hypot(entries[i].x - tree.x, entries[i].z - tree.z) < 0.05) return entries[i].r;
+    return 0.3;
+  }
   collide(nx, nz) {
     var entries = this.entriesNear(nx, nz, 2.2);
     for (var i = 0; i < entries.length; i++) {
@@ -2132,7 +2142,7 @@ function addReedCluster(x, z) {
 }
 function addRock(x, z, s) {
   var y = groundBaseY(x, z, s * 0.7);
-  addInstance("rock", x, y + s * 0.16, z,
+  addInstance("rock", x, y + s * 0.08, z,
     qEuler(rng() * 3, rng() * 3, rng() * 3),
     s * (0.8 + rng() * 0.7), s * (0.55 + rng() * 0.6), s * (0.8 + rng() * 0.7),
     Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r ? pick(BASALT_COLS) : pick(ROCK_COLS));
@@ -2500,15 +2510,17 @@ function updateBoulderVisual(b) {
   b.group.visible = b.nearVisible !== false &&
     (b.hitsLeft > 0 || b.rubble.visible);
   b.main.visible = b.hitsLeft > 0;
-  b.main.scale.set(b.s * 1.08 * scale, b.s * 0.88 * scale, b.s * 0.98 * scale);
-  b.main.position.y = b.s * 0.40 * scale;
+  b.main.scale.set(b.s * 1.08 * scale, b.s * 1.06 * scale, b.s * 0.98 * scale);
+  /* Sunk to its widest part: a stone resting on its narrow underside
+     looks as if it floated above its own shadow. */
+  b.main.position.y = b.s * 0.12 * scale;
   var damage = 1 - b.hitsLeft / b.maxHits;
   b.cracks.children.forEach(function (crack, idx) {
     crack.visible = b.hitsLeft > 0 &&
       damage > (idx + 1) / (b.cracks.children.length + 1);
   });
   b.cracks.scale.setScalar(Math.max(scale, 0.001));
-  b.cracks.position.y = b.s * 0.40 * scale;
+  b.cracks.position.y = b.s * 0.12 * scale;
   b.rubble.children.forEach(function (chunk, idx) {
     chunk.visible = damage > idx / b.rubble.children.length;
   });
@@ -2531,7 +2543,7 @@ function addBoulder(x, z, s) {
   g.add(main);
   /* Crack lines on the surface, revealed as damage grows. */
   var cracks = new THREE.Group();
-  main.scale.set(s * 1.08, s * 0.88, s * 0.98);
+  main.scale.set(s * 1.08, s * 1.06, s * 0.98);
   main.updateMatrix();
   var crackRay = new THREE.Ray(), crackTri = new THREE.Triangle();
   var crackInverse = main.matrix.clone().invert();
@@ -2861,7 +2873,7 @@ function updateBoulderVisibility(cx, cz) {
             Math.hypot(p.x - SPAWN.x, p.z - SPAWN.z) < 42 ||
             (sri && !sri.dry && sri.dist < 6.5)) continue;
         s = 0.16 + rand() * rand() * 0.58;
-        addInstance("rock", p.x, groundBaseY(p.x, p.z, s * 0.6) + s * 0.34,
+        addInstance("rock", p.x, groundBaseY(p.x, p.z, s * 0.6) + s * 0.14,
           p.z, qEuler(rand() * 3, rand() * 3, rand() * 3),
           s * (0.85 + rand() * 0.6), s * (0.55 + rand() * 0.45),
           s * (0.85 + rand() * 0.6),
@@ -2902,7 +2914,7 @@ function updateBoulderVisibility(cx, cz) {
       if (groundH(bx, bz) < 0.5 || trailDist(bx, bz) < 6 ||
           Math.hypot(bx - SPAWN.x, bz - SPAWN.z) < 30) continue;
       var bs = 0.18 + rand() * rand() * 0.62;
-      addInstance("rock", bx, groundBaseY(bx, bz, bs * 0.6) + bs * 0.34, bz,
+      addInstance("rock", bx, groundBaseY(bx, bz, bs * 0.6) + bs * 0.14, bz,
         qEuler(rand() * 3, rand() * 3, rand() * 3),
         bs * (0.85 + rand() * 0.6), bs * (0.55 + rand() * 0.45),
         bs * (0.85 + rand() * 0.6), pick(ROCK_COLS));
@@ -2914,25 +2926,28 @@ function updateBoulderVisibility(cx, cz) {
 /* ================= Meadow: grass, flowers, plants =================
    Detailed plant cards only around the player, wrapping with movement. Flowers grow in species-specific patches with moisture/height bands. */
 var meadowRng = mulberry(20261223);
-var windTime = { value: 0 };
+var windTime = { value: 0 }, windForce = { value: 1 };
 /* cards: upright plant cards are lit like the ground on both sides. */
 function addWind(material, strength, height, cards) {
   var before = material.onBeforeCompile, beforeKey = material.customProgramCacheKey;
   material.onBeforeCompile = function (shader, renderer) {
     before.call(material, shader, renderer);
     shader.uniforms.uWindTime = windTime;
+    shader.uniforms.uWindForce = windForce;
     shader.uniforms.uWindStrength = { value: strength * (reducedMotion ? 0.35 : 1) };
     shader.uniforms.uWindHeight = { value: height };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>",
-        "#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;\nuniform float uWindHeight;")
+        "#include <common>\nuniform float uWindTime;\nuniform float uWindForce;\nuniform float uWindStrength;\nuniform float uWindHeight;")
       .replace("#include <begin_vertex>", [
         "#include <begin_vertex>",
         "#ifdef USE_INSTANCING",
         "vec2 windPos = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);",
         "float windSway = sin(uWindTime * 1.9 + windPos.x * 0.32 + windPos.y * 0.26)" +
           " + 0.55 * sin(uWindTime * 3.9 + windPos.x * 0.85 - windPos.y * 0.6);",
-        "float windBend = (position.y * position.y) / uWindHeight * uWindStrength;",
+        "float windBend = (position.y * position.y) / uWindHeight * uWindStrength * uWindForce;",
+        "/* Strong wind also holds them bent to one side. */",
+        "windSway += max(uWindForce - 1.0, 0.0) * 0.55;",
         "transformed.x += windSway * windBend;",
         "transformed.z += windSway * windBend * 0.55;",
         "#endif"
@@ -4060,7 +4075,7 @@ function addNode(type, x, z) {
       ref = { kind: "all" }; refs.push(ref);
       var s = 0.11 + rng() * 0.11;
       var rx2 = x + (rng() - 0.5) * 0.75, rz2 = z + (rng() - 0.5) * 0.75;
-      addInstance("rock", rx2, groundBaseY(rx2, rz2, s * 0.6) + s * 0.45, rz2,
+      addInstance("rock", rx2, groundBaseY(rx2, rz2, s * 0.6) + s * 0.34, rz2,
         qEuler(rng() * 3, rng() * 3, rng() * 3), s, s * 0.8, s, pick(ROCK_COLS), ref);
     }
   }
@@ -5031,7 +5046,7 @@ S = freshState();
 refreshDomainServices();
 
 /* ================= Sound ================= */
-var AC = null, masterGain = null;
+var AC = null, masterGain = null, weatherSound = null;
 function initAudio() {
   if (AC) { if (AC.resume) AC.resume(); return; }
   try {
@@ -5052,6 +5067,21 @@ function initAudio() {
     lfo.connect(lfoG); lfoG.connect(wg.gain);
     src.connect(lp); lp.connect(wg); wg.connect(masterGain);
     src.start(); lfo.start();
+    /* Rain is bright noise, wind the same noise much lower. */
+    var hiss = AC.createBuffer(1, len, AC.sampleRate), hissData = hiss.getChannelData(0);
+    for (k = 0; k < len; k++) hissData[k] = (Math.random() * 2 - 1) * 0.5;
+    var hissSource = AC.createBufferSource(); hissSource.buffer = hiss; hissSource.loop = true;
+    var high = AC.createBiquadFilter(); high.type = "highpass"; high.frequency.value = 750;
+    var tone = AC.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 5200;
+    var band = AC.createBiquadFilter(); band.type = "bandpass"; band.frequency.value = 330; band.Q.value = 0.8;
+    var rainGain = AC.createGain(), windGain = AC.createGain(), gust = AC.createOscillator(), gustDepth = AC.createGain();
+    rainGain.gain.value = windGain.gain.value = 0;
+    gust.frequency.value = 0.16; gustDepth.gain.value = 130;
+    gust.connect(gustDepth); gustDepth.connect(band.frequency);
+    hissSource.connect(high); high.connect(tone); tone.connect(rainGain); rainGain.connect(masterGain);
+    hissSource.connect(band); band.connect(windGain); windGain.connect(masterGain);
+    hissSource.start(); gust.start();
+    weatherSound = { rain: rainGain, tone: tone, wind: windGain };
   } catch (e) { AC = null; }
 }
 function tone(freq, dur, type, slideTo, vol) {
@@ -5077,8 +5107,25 @@ function noiseBurst(dur, freq, vol) {
   src.start();
 }
 var sfx = {
+  /** Rolling thunder after the delay the distance asks for. */
+  thunder: function (delay, strength) {
+    if (!AC || S.mode !== "playing") return;
+    var dur = 4.5, n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0), low = 0;
+    var rolls = [0, 0.35 + Math.random() * 0.4, 0.9 + Math.random() * 0.7, 1.9 + Math.random()];
+    for (var i = 0; i < n; i++) {
+      var t = i / AC.sampleRate, e = 0;
+      for (var r = 0; r < rolls.length; r++) if (t > rolls[r]) e += Math.exp(-(t - rolls[r]) * (r ? 1.7 : 3.2)) * (1 - r * 0.18) * Math.min(1, (t - rolls[r]) * 30);
+      low += 0.045 * (Math.random() * 2 - 1 - low);
+      d[i] = low * e * 3.4 * Math.min(1, (dur - t) * 2);
+    }
+    var src = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter();
+    src.buffer = buf; f.type = "lowpass"; f.frequency.value = 180 + strength * 900; g.gain.value = 0.35 + strength * 0.8;
+    src.connect(f); f.connect(g); g.connect(masterGain);
+    src.start(AC.currentTime + delay);
+  },
   pickup: function () { tone(620, 0.14, "sine", 980, 0.22); noiseBurst(0.08, 1800, 0.10); },
   eat: function () { noiseBurst(0.16, 700, 0.28); setTimeout(function () { noiseBurst(0.16, 600, 0.24); }, 170); tone(340, 0.2, "sine", 520, 0.12); },
+  hammer: function () { noiseBurst(0.07, 1100, 0.20); tone(210, 0.07, "triangle", 130, 0.12); },
   build: function () { noiseBurst(0.22, 240, 0.5); tone(120, 0.3, "triangle", 70, 0.35); setTimeout(function () { noiseBurst(0.18, 300, 0.4); }, 180); },
   jump: function () { tone(300, 0.18, "sine", 560, 0.10); },
   denied: function () { tone(190, 0.22, "square", 150, 0.08); },
@@ -5370,6 +5417,7 @@ function canAfford(cost) { return inventory.canAfford(cost); }
 function payCost(cost) { return inventory.pay(cost); }
 function equipTool(type, announce) {
   if (!toolBelt.equip(type)) return false;
+  if (playerAction && !MOVES[playerAction.type].upper && playerAction.type !== "build") playerAction = null;
   refreshToolBelt();
   refreshToolVisibility();
   if (announce) toast(type === "hand"
@@ -6081,9 +6129,9 @@ function refreshHUD() {
   $("staminaNum").textContent = Math.round(S.stamina);
   $("thirstRow").classList.toggle("low", S.thirst < 22);
   $("staminaRow").classList.toggle("low", S.stamina < 20);
-  $("btnLie").innerHTML = S.lying ? "Aufstehen <small>X</small>" : "Hinlegen <small>X</small>";
+  $("btnRest").innerHTML = S.resting ? "Aufstehen <small>X</small>" : "Hinsetzen <small>X</small>";
   var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
-  $("clockTxt").textContent = "Tag " + S.day + " · " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  $("clockTxt").textContent = "Tag " + S.day + " · " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm + " · " + weatherNow.label;
   $("clock").classList.toggle("night", isNight());
   $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry +
     S.inv.fish + S.inv.crab === 0;
@@ -6119,24 +6167,32 @@ function bumpChip(type) {
 /* ================= Actions ================= */
 function isNight() { return IA.TimeSystem.isNight(S); }
 
+/** Height above the feet at which something is picked. */
+function nodeHeight(node) {
+  var ground = groundH(node.x, node.z) - S.py;
+  return ground + (node.type === "apple" ? 1.75 : node.type === "berry" ? 0.75 : 0.08);
+}
 function collect(node) {
-  var item = ITEMS[node.type];
-  node.available = false;
-  node.timer = item.respawn;
-  setNodeScale(node, 0.0001, node.type === "berry" || node.type === "apple");
-  S.inv[node.type] += item.give;
-  if (node.type === "coconut" || node.type === "apple" || node.type === "berry") S.totals.food += item.give;
-  if (node.type === "wood") S.totals.wood += item.give;
-  if (node.type === "stone") S.totals.stone += item.give;
-  sfx.pickup();
-  bumpChip(node.type);
-  toast("+" + item.give + " " + (item.give > 1 ? item.plural : item.label));
-  if (S.totals.food >= 3 && !S.announced.food) {
-    S.announced.food = true;
-    setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume mit der Axt (1), Felsen in den Steinfeldern mit dem Hammer (3)."); }, 1300);
-  }
-  refreshHUD();
-  saveGame("action");
+  beginAction("pick", { x: node.x, z: node.z, r: node.type === "apple" ? 0.3 : 0, height: nodeHeight(node) }, function () {
+    if (!node.available) return;
+    var item = ITEMS[node.type];
+    node.available = false;
+    node.timer = item.respawn;
+    setNodeScale(node, 0.0001, node.type === "berry" || node.type === "apple");
+    S.inv[node.type] += item.give;
+    if (node.type === "coconut" || node.type === "apple" || node.type === "berry") S.totals.food += item.give;
+    if (node.type === "wood") S.totals.wood += item.give;
+    if (node.type === "stone") S.totals.stone += item.give;
+    sfx.pickup();
+    bumpChip(node.type);
+    toast("+" + item.give + " " + (item.give > 1 ? item.plural : item.label));
+    if (S.totals.food >= 3 && !S.announced.food) {
+      S.announced.food = true;
+      setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume mit der Axt (1), Felsen in den Steinfeldern mit dem Hammer (3)."); }, 1300);
+    }
+    refreshHUD();
+    saveGame("action");
+  });
 }
 
 function eat(type) {
@@ -6165,6 +6221,7 @@ function eat(type) {
   S.health = clamp(S.health + (type === "fish" ? 8 : type === "coconut" ? 7
     : type === "crab" ? 6 : (type === "apple" ? 5 : 4)), 0, 100);
   sfx.eat();
+  beginAction("eat");
   toast(type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
     : type === "crab" ? "Krebs gegessen. Knackig und gut."
     : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
@@ -6200,22 +6257,29 @@ function collectSea(type, quiet) {
   saveGame("action");
 }
 function pickupSea(pickup) {
-  var type = seaLife.collect(pickup, absHours(), performance.now() / 1000);
-  if (type) collectSea(type);
+  function take() {
+    var type = seaLife.collect(pickup, absHours(), performance.now() / 1000);
+    if (type) collectSea(type);
+  }
+  /* Swimming hands need no bending down, and fast animals do not wait. */
+  if (S.swimming) { take(); return; }
+  beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: pickup.y - S.py }, take);
 }
 function pickupForage(pickup) {
-  var type = forage.collect(pickup, absHours());
-  if (!type) return;
-  S.inv[type] = (S.inv[type] || 0) + 1;
-  S.totals.forage = (S.totals.forage || 0) + 1;
-  if (IA.ForageRules.isEdible(type)) S.totals.food += 1;
-  sfx.pickup();
-  bumpChip(type);
-  toast(type === "flyAgaric"
-    ? "+1 Fliegenpilz gepflückt — giftig, nicht essen!"
-    : "+1 " + ITEMS[type].label + " gepflückt.");
-  refreshHUD();
-  saveGame("action");
+  beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: groundH(pickup.x, pickup.z) - S.py + 0.05 }, function () {
+    var type = forage.collect(pickup, absHours());
+    if (!type) return;
+    S.inv[type] = (S.inv[type] || 0) + 1;
+    S.totals.forage = (S.totals.forage || 0) + 1;
+    if (IA.ForageRules.isEdible(type)) S.totals.food += 1;
+    sfx.pickup();
+    bumpChip(type);
+    toast(type === "flyAgaric"
+      ? "+1 Fliegenpilz gepflückt — giftig, nicht essen!"
+      : "+1 " + ITEMS[type].label + " gepflückt.");
+    refreshHUD();
+    saveGame("action");
+  });
 }
 var diveSearchCooldown = 0;
 function diveSearch() {
@@ -6289,7 +6353,7 @@ function spawnRipple(x, y, z, big) {
 }
 /** Water spot the rod can cast into from here, or null. */
 function castSpot() {
-  if (!S.tools.rod || S.tools.equipped !== "rod" || S.swimming || S.lying) return null;
+  if (!S.tools.rod || S.tools.equipped !== "rod" || S.swimming || S.resting) return null;
   if (coastDist(S.px, S.pz) < 0.90 && !inLake(S.px, S.pz, 42)) {
     var ri = riverInfo(S.px, S.pz);
     if (!ri || ri.dry || ri.dist > 26) return null;
@@ -6318,22 +6382,23 @@ function startCast() {
     sfx.denied();
     return;
   }
-  var tip = rodTipWorld(new THREE.Vector3());
-  fishing.phase = "casting";
-  fishing.timer = 0;
-  fishing.x = spot.x; fishing.z = spot.z; fishing.wl = spot.wl;
-  fishing.castX = S.px; fishing.castZ = S.pz;
-  fishing.fromX = tip.x; fishing.fromY = tip.y; fishing.fromZ = tip.z;
-  fishing.caught = false;
-  bobber.visible = true;
-  fishLine.visible = true;
-  if (pParts.rodIdleLine) pParts.rodIdleLine.visible = false;
-  S.toolSwing = S.toolSwingMax;
-  noiseBurst(0.18, 2400, 0.10);
-  var seen = seaLife.visibleFishNear(spot.x, spot.z, 6.5);
-  toast(seen.count > 0
-    ? "Angel ausgeworfen — da sind Fische im Wasser!"
-    : "Angel ausgeworfen. Ruhiges Wasser hier …");
+  beginAction("cast", { x: spot.x, z: spot.z, stay: true }, function () {
+    var tip = rodTipWorld(new THREE.Vector3());
+    fishing.phase = "casting";
+    fishing.timer = 0;
+    fishing.x = spot.x; fishing.z = spot.z; fishing.wl = spot.wl;
+    fishing.castX = S.px; fishing.castZ = S.pz;
+    fishing.fromX = tip.x; fishing.fromY = tip.y; fishing.fromZ = tip.z;
+    fishing.caught = false;
+    bobber.visible = true;
+    fishLine.visible = true;
+    if (pParts.rodIdleLine) pParts.rodIdleLine.visible = false;
+    noiseBurst(0.18, 2400, 0.10);
+    var seen = seaLife.visibleFishNear(spot.x, spot.z, 6.5);
+    toast(seen.count > 0
+      ? "Angel ausgeworfen — da sind Fische im Wasser!"
+      : "Angel ausgeworfen. Ruhiges Wasser hier …");
+  });
 }
 function endFishing() {
   fishing.phase = "idle";
@@ -6555,7 +6620,7 @@ function tryBuild(key) {
   startLargeBuild(key, spot, rotToPlayer);
   if (b.hammer) {
     equipTool("hammer", false);
-    startToolSwing();
+    beginAction("build", { x: spot.x, z: spot.z, r: Math.max(0.9, (BUILD_RADIUS[key] || 2) * 0.82) });
     S.stamina = clamp(S.stamina - 4, 0, 100);
   }
   sfx.build();
@@ -6565,8 +6630,74 @@ function tryBuild(key) {
   refreshHUD();
   saveGame("action");
 }
-function startToolSwing() {
-  S.toolSwing = S.toolSwingMax = 0.55;
+/* ================= Work movements =================
+   beginAction walks the player to the target, turns to it and plays a
+   movement of player-animation.js; onImpact runs when the tool or hand does
+   its work. target: { x, z, r radius, height above the feet, stay }. */
+var MOVES = IA.PlayerAnimation.ACTIONS;
+var playerAction = null;
+function beginAction(type, target, onImpact) {
+  if (MOVES[type].upper) {
+    if (playerAction && !MOVES[playerAction.type].upper) return;
+    playerAction = { type: type, t: 0, left: S.tools.equipped !== "hand", done: true };
+    return;
+  }
+  endResting();
+  var reach = IA.PlayerAnimation.reachFor(type, target && target.r || 0);
+  playerAction = {
+    type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false,
+    walk: target && !target.stay ? 2.2 : 0, turned: 0, stuck: 0, distance: reach.distance,
+    height: target && target.height, hitX: target ? target.x : S.px, hitZ: target ? target.z : S.pz
+  };
+}
+/** A movement that has to be finished first; asks for one more of the kind. */
+function actionBusy() {
+  if (!playerAction || MOVES[playerAction.type].upper) return false;
+  if (playerAction.type === "build") { playerAction = null; return false; }
+  if (playerAction.done) playerAction.again = true;
+  return true;
+}
+/** Advances the movement; wanting: the player wants to walk. */
+function stepAction(dt, wanting) {
+  var a = playerAction;
+  if (!a) return;
+  var move = MOVES[a.type];
+  if (S.swimming || (!S.grounded && !move.upper) || (wanting && !move.upper && a.t >= move.free) ||
+      (wanting && a.walk > 0 && a.t === 0)) { playerAction = null; return; }
+  if (a.target) {
+    var dx = a.target.x - S.px, dz = a.target.z - S.pz, d = Math.hypot(dx, dz) || 1, need = a.reach.distance;
+    var walking = a.walk > 0 && Math.abs(d - need) > 0.10;
+    var face = Math.atan2(dx, dz) - (walking && d > need ? 0 : a.reach.turn), diff = Math.atan2(Math.sin(face - S.face), Math.cos(face - S.face));
+    if (d > 0.05) S.face += diff * Math.min(1, dt * 9);
+    if (walking) {
+      /* Step up to it (or back), but not longer than it can take. */
+      var step = Math.min(Math.abs(d - need), 2.6 * dt) * (d > need ? 1 : -1);
+      var at = movePlayer(S.px + dx / d * step, S.pz + dz / d * step, dt), gone = Math.hypot(at.x - S.px, at.z - S.pz);
+      a.stuck = gone < Math.abs(step) * 0.35 ? a.stuck + dt : 0;
+      if (Math.abs(terrain.slopeAt(at.x, at.z)) < 1.6) { S.px = at.x; S.pz = at.z; } else a.stuck = 1;
+      S.speedNow = 2.0;
+      a.walk -= dt;
+      if (a.stuck > 0.15) a.walk = 0;
+      return;
+    }
+    a.walk = 0;
+    a.turned += dt;
+    if (Math.abs(diff) > 0.35 && a.turned < 0.5) return;
+    a.distance = d - (a.target.r || 0);
+    /* Point the tool or hand meets the target. */
+    var near = (a.target.r || 0) * 0.95, side = a.type === "chop" ? a.reach.turn : 0;
+    a.hitX = a.target.x - Math.sin(face + side + side * 0.9) * near; a.hitZ = a.target.z - Math.cos(face + side + side * 0.9) * near;
+  }
+  a.t += dt;
+  if (!a.done && a.t >= move.impact) {
+    a.done = true;
+    if (a.type === "build") sfx.hammer();
+    if (a.onImpact) a.onImpact();
+  }
+  if (playerAction !== a) return;
+  if (a.type === "build" && a.t >= 0.6 && activeBuild) { a.t -= 0.6; a.done = false; }
+  else if (a.again && a.t >= move.free) { playerAction = null; nearestInteract(); if (S.nearAction && S.nearAction.kind === a.kind) interact(); }
+  else if (a.t >= move.duration) playerAction = null;
 }
 function toggleBuild(force) {
   S.buildOpen = force != null ? force : !S.buildOpen;
@@ -7017,7 +7148,6 @@ function nearestBoulder() {
   }
   return best;
 }
-var boulderHitAt = 0;
 function smashBoulder(b) {
   if (!b || b.hitsLeft <= 0) return;
   if (!S.tools.hammer || S.tools.equipped !== "hammer") {
@@ -7025,85 +7155,85 @@ toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
     sfx.denied();
     return;
   }
-  var now = performance.now();
-  if (now - boulderHitAt < 450) return;
   if (S.stamina < 4) {
-    toast("Du bist erschöpft. Ruhe dich aus oder lege dich hin (Taste X).");
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
     sfx.denied();
     return;
   }
-  boulderHitAt = now;
-  S.stamina = clamp(S.stamina - 2.2, 0, 100);
-  startToolSwing();
-  sfx.smash();
-  var gained = IA.BoulderRules.yieldFor(Math.random());
-  b.hitsLeft--;
-  b.shake = 1;
-  S.inv.stone += gained;
-  S.totals.stone += gained;
-  bumpChip("stone");
-  var gy = groundH(b.x, b.z);
-  chipBurst(b.x, gy + b.s * 0.8, b.z, 0x8d8a80, 16, 3.6, 3.0);
-  updateBoulderVisual(b);
-  if (b.hitsLeft <= 0) {
-    toast("+" + gained + " Stein — der Felsen ist komplett zertrümmert!");
-    sfx.fell();
-  } else {
-    toast("+" + gained + " Stein (Felsen: noch " + b.hitsLeft +
-      (b.hitsLeft === 1 ? " Schlag" : " Schläge") + ")");
-  }
-  refreshHUD();
-  saveGame("action");
+  beginAction("smash", { x: b.x, z: b.z, r: b.collider ? b.collider.r : b.s * 0.9 }, function () {
+    if (b.hitsLeft <= 0) return;
+    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    sfx.smash();
+    var gained = IA.BoulderRules.yieldFor(Math.random());
+    b.hitsLeft--;
+    b.shake = 1;
+    S.inv.stone += gained;
+    S.totals.stone += gained;
+    bumpChip("stone");
+    chipBurst(playerAction.hitX, S.py + 1.25, playerAction.hitZ, 0x8d8a80, 16, 3.6, 3.0);
+    updateBoulderVisual(b);
+    if (b.hitsLeft <= 0) {
+      toast("+" + gained + " Stein — der Felsen ist komplett zertrümmert!");
+      sfx.fell();
+    } else {
+      toast("+" + gained + " Stein (Felsen: noch " + b.hitsLeft +
+        (b.hitsLeft === 1 ? " Schlag" : " Schläge") + ")");
+    }
+    refreshHUD();
+    saveGame("action");
+  });
 }
 function chopTree(tree) {
   if (!tree || tree.felled) return;
   if (tree.streamed) { chopStreamedTree(tree); return; }
   if (S.stamina < 4) {
-    toast("Du bist erschöpft. Ruhe dich aus oder lege dich hin (Taste X).");
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
     sfx.denied();
     return;
   }
-  S.stamina = clamp(S.stamina - 2.2, 0, 100);
-  startToolSwing();
-  sfx.chop();
-  tree.hp--;
-  tree.shake = 1;
-  var gy = groundH(tree.x, tree.z);
-  chipBurst(tree.x, gy + 1.15, tree.z, 0xb08a64, 12, 3.2, 2.6);
-  if (tree.hp <= 0) {
-    fellTree(tree, false);
-  } else {
-    toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
-  }
+  beginAction("chop", chopSpot(tree, tree.collider ? tree.collider.r : 0.3), function () {
+    if (tree.felled) return;
+    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    sfx.chop();
+    tree.hp--;
+    tree.shake = 1;
+    chipBurst(playerAction.hitX, S.py + 1.08, playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
+    if (tree.hp <= 0) fellTree(tree, false);
+    else toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
+  });
 }
+/** Target of an axe blow at a trunk of radius r. */
+function chopSpot(tree, r) { return { x: tree.x, z: tree.z, r: clamp(r, 0.08, 2.4) }; }
 function chopStreamedTree(tree) {
   if (S.stamina < 4) {
-    toast("Du bist erschöpft. Ruhe dich aus oder lege dich hin (Taste X).");
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
     sfx.denied();
     return;
   }
-  S.stamina = clamp(S.stamina - 2.2, 0, 100);
-  startToolSwing();
-  sfx.chop();
-  var gy = groundH(tree.x, tree.z);
-  chipBurst(tree.x, gy + 1.15, tree.z, 0xb08a64, 12, 3.2, 2.6);
-  if (forestStreamer.chop(tree, absHours())) {
-    var dir = fallDirection(tree);
-    forestStreamer.felled.get(tree.id).dir = dir;
-    layFelledTree(tree, dir, true);
-    chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
-    sfx.fell();
-    S.inv.wood += tree.wood;
-    S.totals.wood += tree.wood;
-    bumpChip("wood");
-    toast(tree.wood > 0
-      ? tree.label + " gefällt! +" + tree.wood + " Holz."
-      : tree.label + " gefällt — noch zu jung für Holz.");
-    refreshHUD();
-    saveGame("action");
-  } else {
-    toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
-  }
+  beginAction("chop", chopSpot(tree, forestStreamer.trunkRadius(tree)), function () {
+    if (tree.felled || forestStreamer.felled.has(tree.id)) return;
+    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    sfx.chop();
+    var gy = groundH(tree.x, tree.z);
+    chipBurst(playerAction.hitX, S.py + 1.08, playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
+    if (forestStreamer.chop(tree, absHours())) {
+      var dir = fallDirection(tree);
+      forestStreamer.felled.get(tree.id).dir = dir;
+      layFelledTree(tree, dir, true);
+      chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
+      sfx.fell();
+      S.inv.wood += tree.wood;
+      S.totals.wood += tree.wood;
+      bumpChip("wood");
+      toast(tree.wood > 0
+        ? tree.label + " gefällt! +" + tree.wood + " Holz."
+        : tree.label + " gefällt — noch zu jung für Holz.");
+      refreshHUD();
+      saveGame("action");
+    } else {
+      toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
+    }
+  });
 }
 /* Felled trees regrow after three game days. */
 function regrowCheck() {
@@ -7344,26 +7474,28 @@ function digValid(spot) {
   return true;
 }
 function digHole() {
-  var spot = digSpot();
   if (S.stamina < 5) {
-    toast("Du bist erschöpft. Ruhe dich aus oder lege dich hin (Taste X).");
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
     sfx.denied();
     return;
   }
-  S.stamina = clamp(S.stamina - 3, 0, 100);
-  startToolSwing();
+  var spot = digSpot();
   if (!digValid(spot)) {
     toast("Hier kannst du nicht graben — suche dir ebene, trockene Erde.");
     sfx.denied();
     return;
   }
-  sfx.dig();
-  chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
-  buildHole(spot.x, spot.z, null, 0);
-  toast(S.inv.apple > 0
-    ? "Loch gegraben! Lege jetzt einen Apfel hinein (Taste E)."
-    : "Loch gegraben! Jetzt brauchst du einen Apfel zum Pflanzen.");
-  saveGame("action");
+  setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
+  beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
+    if (!digValid(spot)) return;
+    S.stamina = clamp(S.stamina - 3, 0, 100);
+    chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
+    buildHole(spot.x, spot.z, null, 0);
+    toast(S.inv.apple > 0
+      ? "Loch gegraben! Lege jetzt einen Apfel hinein (Taste E)."
+      : "Loch gegraben! Jetzt brauchst du einen Apfel zum Pflanzen.");
+    saveGame("action");
+  });
 }
 function plantApple(hole) {
   if (S.inv.apple <= 0) {
@@ -7371,28 +7503,32 @@ function plantApple(hole) {
     sfx.denied();
     return;
   }
-  S.inv.apple--;
-  hole.plantedAt = absHours();
-  hole.lastHarvest = 0;
-  hole.visualKey = "";
-  refreshHoleVisual(hole);
-  sfx.plant();
-  chipBurst(hole.x, groundH(hole.x, hole.z) + 0.4, hole.z, 0x5dbb63, 12, 1.8, 1.8);
-  toast("Apfel gepflanzt! In 2 Tagen wächst ein kleiner Baum, nach 4 Tagen trägt er Äpfel.");
-  refreshHUD();
-  saveGame("action");
+  beginAction("plant", { x: hole.x, z: hole.z, r: 0.1 }, function () {
+    S.inv.apple--;
+    hole.plantedAt = absHours();
+    hole.lastHarvest = 0;
+    hole.visualKey = "";
+    refreshHoleVisual(hole);
+    sfx.plant();
+    chipBurst(hole.x, groundH(hole.x, hole.z) + 0.4, hole.z, 0x5dbb63, 12, 1.8, 1.8);
+    toast("Apfel gepflanzt! In 2 Tagen wächst ein kleiner Baum, nach 4 Tagen trägt er Äpfel.");
+    refreshHUD();
+    saveGame("action");
+  });
 }
 function harvestHole(hole) {
-  hole.lastHarvest = absHours();
-  hole.visualKey = "";
-  refreshHoleVisual(hole);
-  S.inv.apple += 3;
-  S.totals.food += 3;
-  sfx.pickup();
-  bumpChip("apple");
-  toast("+3 Äpfel von deinem eigenen Baum! Morgen trägt er wieder.");
-  refreshHUD();
-  saveGame("action");
+  beginAction("pick", { x: hole.x, z: hole.z, r: 0.25, height: 1.5 }, function () {
+    hole.lastHarvest = absHours();
+    hole.visualKey = "";
+    refreshHoleVisual(hole);
+    S.inv.apple += 3;
+    S.totals.food += 3;
+    sfx.pickup();
+    bumpChip("apple");
+    toast("+3 Äpfel von deinem eigenen Baum! Morgen trägt er wieder.");
+    refreshHUD();
+    saveGame("action");
+  });
 }
 
 /* ================= Sleeping ================= */
@@ -7425,9 +7561,12 @@ function sleepAt(spot) {
     toast("Es ist noch hell — schlafen geht erst in der Nacht.");
     return;
   }
+  if (!S.resting) sitDownAt(spot);
   S.sleeping = true;
-  $("fade").classList.add("on");
+  /* Sit down and nod off before the picture fades. */
+  setTimeout(function () { if (S.sleeping) $("fade").classList.add("on"); }, 1700);
   setTimeout(function () {
+    if (!S.sleeping) return;
     IA.TimeSystem.skipToMorning(S, 6.8);
     var hungerCost = spot.kind === "mat" ? 12 : 15;
     var healthGain = spot.kind === "mat" ? 14
@@ -7436,7 +7575,7 @@ function sleepAt(spot) {
     S.hunger = clamp(S.hunger - hungerCost, 4, 100);
     S.thirst = clamp(S.thirst - 16, 4, 100);
     S.stamina = 100;
-    S.lying = false; S.lyingOn = null;
+    standUp();
     S.health = clamp(S.health + healthGain, 0, 100);
     $("fade").classList.remove("on");
     S.sleeping = false;
@@ -7449,13 +7588,14 @@ function sleepAt(spot) {
       toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
       saveGame("action");
     }
-  }, 1400);
+  }, 3100);
 }
 
 function interact() {
   if (S.mode !== "playing" || S.sleeping) return;
   if (openCabinet) { closeStorage(); return; }
-  if (S.lying) { standUp(); return; }
+  if (S.resting) { standUp(); return; }
+  if (actionBusy()) return;
   var act = S.nearAction;
   if (!act) {
     if (S.tools.equipped === "shovel" && S.tools.shovel) digHole();
@@ -7482,6 +7622,7 @@ function interact() {
   else if (act.kind === "equipAxe") equipTool("axe", true);
   else if (act.kind === "craftAxe") { toggleBuild(true); }
   else if (act.kind === "info") toast(act.info);
+  if (playerAction && !playerAction.kind) playerAction.kind = act.kind;
 }
 
 function endStatsHtml() {
@@ -7535,7 +7676,7 @@ function loseGame(reason) {
   S.hunger = Math.max(S.hunger, 45);
   S.thirst = Math.max(S.thirst, 45);
   S.stamina = Math.max(S.stamina, 70);
-  S.lying = false; S.lyingOn = null;
+  S.resting = false; S.restingOn = null;
   S.diving = false; S.swimming = false; S.breath = 100;
   endFishing();
   if (isNight()) IA.TimeSystem.skipToMorning(S, 7.0);
@@ -7776,7 +7917,7 @@ function applySave(d) {
   S.hunger = saveNum(d.hunger, 85, 0, 100);
   S.thirst = saveNum(d.thirst, 85, 0, 100);
   S.stamina = saveNum(d.stamina, 100, 0, 100);
-  S.lying = false; S.lyingOn = null;
+  S.resting = false; S.restingOn = null;
   if (d.vessel && typeof d.vessel === "object") {
     S.vessel.owned = !!d.vessel.owned;
     S.vessel.water = S.vessel.owned
@@ -8067,7 +8208,7 @@ window.addEventListener("keydown", function (e) {
   if (e.code === "KeyE") interact();
   else if (e.code === "KeyF") eat();
   else if (e.code === "KeyR") vesselAction();
-  else if (e.code === "KeyX") toggleLie();
+  else if (e.code === "KeyX") toggleRest();
   else if (e.code === "KeyB") toggleBuild();
   else if (e.code === "KeyI") toggleInventory(true);
   else if (e.code === "KeyP") togglePlan();
@@ -8097,10 +8238,10 @@ window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 window.addEventListener("blur", function () { keys = {}; });
 
 function jump() {
-  if (S.lying) { standUp(); return; }
+  if (S.resting) { standUp(); return; }
   if (S.mode !== "playing" || S.sleeping) return;
   if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
-  if (!S.grounded) return;
+  if (!S.grounded || (playerAction && !MOVES[playerAction.type].upper && playerAction.t < MOVES[playerAction.type].free)) return;
   S.vy = 6.4; S.grounded = false;
   S.hunger = clamp(S.hunger - 0.25, 0, 100);
   sfx.jump();
@@ -8187,7 +8328,7 @@ var diveTouch = false, riseTouch = false;
 });
 $("btnEat").addEventListener("click", function () { initAudio(); eat(); });
 $("btnJump").addEventListener("click", function () { initAudio(); jump(); });
-$("btnLie").addEventListener("click", function () { initAudio(); toggleLie(); });
+$("btnRest").addEventListener("click", function () { initAudio(); toggleRest(); });
 $("btnBuildClose").addEventListener("click", function () { toggleBuild(false); });
 $("btnStorageClose").addEventListener("click", function () { closeStorage(); });
 $("minimap").addEventListener("click", function () { toggleMap(); });
@@ -8199,10 +8340,38 @@ window.addEventListener("resize", function () {
 });
 
 /* ================= Day / night ================= */
+/* ================= Weather ================= */
+var weatherModel = new IA.WeatherModel(), weatherNow = weatherModel.at(0);
+var weatherView = IA.Weather.create(THREE, {
+  quality: atmosphere.quality, ground: groundH, water: waterLevelAt,
+  height: function () { return renderer.domElement.height; },
+  thunder: function (delay, strength) { sfx.thunder(delay, strength); }
+});
+scene.add(weatherView.group);
+var rainLight = new THREE.Color();
+function updateWeather(dt) {
+  weatherNow = weatherModel.at(absHours());
+  var wind = weatherNow.wind, hut = playerInHut();
+  windTime.value += dt * (0.75 + wind * 1.1);
+  windForce.value = 0.55 + wind * 1.9;
+  rainLight.copy(atmosphere.hemi.color).multiplyScalar(0.32 + atmosphere.hemi.intensity * 0.42);
+  weatherView.update(dt, weatherNow, camera, rainLight, hut && {
+    x: hut.x, z: hut.z, rot: hut.rot, w: hut.w / 2 + 0.5, d: hut.d / 2 + 0.5, top: hut.floorY + hut.wallH + hut.roofRise
+  });
+  weatherNow.flash = reducedMotion ? 0 : weatherView.flash;
+  atmosphere.weather = weatherNow;
+  if (weatherSound) {
+    var t = AC.currentTime, inside = hut || S.diving ? 0.35 : 1;
+    weatherSound.rain.gain.setTargetAtTime(S.mode === "playing" ? weatherNow.rain * 0.34 * inside : 0, t, 0.6);
+    weatherSound.tone.frequency.setTargetAtTime(hut ? 900 : S.diving ? 260 : 5200, t, 0.3);
+    weatherSound.wind.gain.setTargetAtTime(S.mode === "playing" ? Math.max(0, wind - 0.3) * 0.30 * inside : 0, t, 1.2);
+  }
+}
+
 function updateSky() {
   atmosphere.update(S.hour, S.px, S.py, S.pz, camera, performance.now() / 1000);
   starPoints.position.copy(camera.position);
-  starMat.opacity = Math.max(0, atmosphere.night * 1.4 - 0.5);
+  starMat.opacity = Math.max(0, atmosphere.night * 1.4 - 0.5) * (1 - weatherNow.cloud);
   if (lighthouseBeam) {
     lighthouseBeam.visible = isNight();
     lighthouseBeam.rotation.y = performance.now() * 0.00035;
@@ -8263,14 +8432,15 @@ function saltWaterNear() {
 }
 function drinkDirect(src) {
   if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
-  S.thirst = clamp(S.thirst + 58, 0, 100);
-  S.drinkAnim = 0.95;
-  sfx.drink();
-  toast(src && src.kind === "well"
-    ? "Frisches Brunnenwasser — der Durst ist gelöscht."
-    : "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.");
-  refreshHUD();
-  saveGame("action");
+  beginAction("scoop", src && src.kind === "well" ? { x: src.x, z: src.z, r: 1.0, height: 0.75 } : null, function () {
+    S.thirst = clamp(S.thirst + 58, 0, 100);
+    sfx.drink();
+    toast(src && src.kind === "well"
+      ? "Frisches Brunnenwasser — der Durst ist gelöscht."
+      : "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.");
+    refreshHUD();
+    saveGame("action");
+  });
 }
 function fillVessel() {
   if (!S.vessel.owned) {
@@ -8279,12 +8449,13 @@ function fillVessel() {
     return;
   }
   if (S.vessel.water >= 3) { toast("Dein Trinkgefäß ist schon voll (3/3)."); return; }
-  S.vessel.water = 3;
-  S.drinkAnim = 0.7;
-  sfx.splash();
-  toast("Trinkgefäß gefüllt (3/3 Schluck). Unterwegs mit Taste R daraus trinken.");
-  refreshHUD();
-  saveGame("action");
+  beginAction("fill", null, function () {
+    S.vessel.water = 3;
+    sfx.splash();
+    toast("Trinkgefäß gefüllt (3/3 Schluck). Unterwegs mit Taste R daraus trinken.");
+    refreshHUD();
+    saveGame("action");
+  });
 }
 function drinkFromVessel() {
   if (!S.vessel.owned) {
@@ -8300,7 +8471,7 @@ function drinkFromVessel() {
   if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
   S.vessel.water--;
   S.thirst = clamp(S.thirst + 44, 0, 100);
-  S.drinkAnim = 0.95;
+  beginAction("drink");
   sfx.drink();
   toast("Ein Schluck aus dem Trinkgefäß. Noch " + S.vessel.water + "/3 übrig.");
   refreshHUD();
@@ -8308,7 +8479,11 @@ function drinkFromVessel() {
 }
 function vesselAction() {
   if (S.mode !== "playing" || S.sleeping) return;
-  if (S.lying) { standUp(); return; }
+  if (S.resting) {
+    if (S.vessel.owned && S.vessel.water > 0) drinkFromVessel();
+    else standUp();
+    return;
+  }
   if (!S.vessel.owned) {
     if (S.inv.coconut >= 1) craftVessel();
     else {
@@ -8321,48 +8496,70 @@ function vesselAction() {
   else drinkFromVessel();
 }
 
-/* ================= Lying down and resting ================= */
-function toggleLie() {
-  if (S.mode !== "playing" || S.sleeping) return;
-  if (S.lying) { standUp(); return; }
-  if (S.swimming) { toast("Im Wasser kannst du dich nicht hinlegen."); return; }
-  var spot = nearestSleepSpot();
-  if (spot && (spot.kind === "mat" || spot.kind === "bed") && spot.ref) {
-    S.px = spot.x; S.pz = spot.z;
-    S.face = spot.ref.rot;
-    S.lyingOn = spot.kind;
-    S.lieY = groundH(spot.x, spot.z) + (spot.kind === "bed" ? 0.94 : 0.16);
-    toast(spot.kind === "bed"
-      ? "Du liegst im Bett und erholst dich schnell."
-      : "Du liegst auf der Matte und erholst dich.");
-  } else {
-    if (groundSlope(S.px, S.pz) > 0.9) {
-      toast("Hier ist es zu steil zum Hinlegen. Suche dir einen flacheren Platz.");
-      sfx.denied();
-      return;
-    }
-    S.lyingOn = spot ? spot.kind : "ground";
-    S.lieY = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, S.py)) + 0.03;
-    toast("Du legst dich hin und ruhst dich aus. Aufstehen mit Taste X.");
-  }
-  S.lying = true;
-  S.py = S.lieY;
+/* ================= Sitting down and resting ================= */
+/* The way down or up: { t, leaving, asleep, from, to } or null. */
+var restMove = null;
+function sitDownAt(spot) {
+  var on = spot && spot.ref && (spot.kind === "mat" || spot.kind === "bed"), x = S.px, z = S.pz;
+  playerAction = null;
+  if (on) { x = spot.x; z = spot.z; }
+  S.restingOn = spot ? spot.kind : "ground";
+  S.restY = on ? groundH(x, z) + (spot.kind === "bed" ? 0.88 : 0.09)
+    : Math.max(groundH(x, z), hutGroundAt(x, z, S.py));
+  restMove = { t: 0, leaving: false, asleep: 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z,
+    face: S.face, turn: on ? Math.atan2(Math.sin(spot.ref.rot - S.face), Math.cos(spot.ref.rot - S.face)) : 0 };
+  S.resting = true;
   S.vy = 0; S.grounded = true; S.speedNow = 0;
   refreshHUD();
 }
-function standUp() {
-  if (!S.lying) return;
-  var on = S.lyingOn;
-  S.lying = false; S.lyingOn = null;
-  if (on === "bed" || on === "mat") {
-    /* Stand up beside the mat/bed, not inside it. */
-    var side = on === "bed" ? 1.9 : 1.5;
-    S.px += Math.cos(S.face) * side;
-    S.pz -= Math.sin(S.face) * side;
-  }
+/** Player position while sitting down, sitting and getting up. */
+function stepResting(dt) {
+  var m = restMove;
+  if (!S.resting) { restMove = null; return; }
+  if (!m) m = restMove = { t: IA.PlayerAnimation.SIT_TIME, leaving: false, asleep: 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: S.px, z: S.pz, face: S.face, turn: 0 };
+  m.t += dt;
+  m.asleep = clamp(m.asleep + (S.sleeping ? dt / 1.2 : -dt * 4), 0, 1);
+  var f = smooth(0.05, 1.05, m.t);
+  if (m.leaving) f = smooth(0.35, IA.PlayerAnimation.STAND_TIME, m.t);
+  S.px = lerp(m.fromX, m.x, f); S.pz = lerp(m.fromZ, m.z, f);
+  S.py = lerp(m.fromY, m.leaving ? standingHeight(m.x, m.z, m.fromY) : S.restY, f);
+  if (!m.leaving) S.face = m.face + m.turn * smooth(0, 0.9, m.t);
+  if (m.leaving && m.t >= IA.PlayerAnimation.STAND_TIME) endResting();
+}
+function endResting() {
+  if (!S.resting) return;
+  S.resting = false; S.restingOn = null; restMove = null;
   S.py = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, 0));
   S.vy = 0; S.grounded = true;
   refreshHUD();
+}
+function toggleRest() {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.resting) { standUp(); return; }
+  if (S.swimming) { toast("Im Wasser kannst du dich nicht hinsetzen."); return; }
+  if (!S.grounded) return;
+  var spot = nearestSleepSpot();
+  if (!(spot && (spot.kind === "mat" || spot.kind === "bed")) && groundSlope(S.px, S.pz) > 0.9) {
+    toast("Hier ist es zu steil zum Hinsetzen. Suche dir einen flacheren Platz.");
+    sfx.denied();
+    return;
+  }
+  sitDownAt(spot);
+  toast(S.restingOn === "bed" ? "Du sitzt auf dem Bett und erholst dich schnell."
+    : S.restingOn === "mat" ? "Du sitzt auf der Matte und erholst dich."
+    : "Du setzt dich hin und ruhst dich aus. Aufstehen mit Taste X.");
+}
+function standUp() {
+  if (!S.resting || (restMove && restMove.leaving)) return;
+  var x = S.px, z = S.pz;
+  if (S.restingOn === "bed" || S.restingOn === "mat") {
+    /* Stand up beside the mat/bed, not inside it. */
+    var side = S.restingOn === "bed" ? 1.9 : 1.5;
+    x += Math.cos(S.face) * side;
+    z -= Math.sin(S.face) * side;
+  }
+  var early = restMove ? Math.max(0, 1 - restMove.t / IA.PlayerAnimation.SIT_TIME) : 0;
+  restMove = { t: early * IA.PlayerAnimation.STAND_TIME, leaving: true, asleep: restMove ? restMove.asleep : 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z };
 }
 
 function nearestInteract() {
@@ -8427,9 +8624,9 @@ function nearestInteract() {
     act = { kind: "cabinet", cabinet: openCabinet, label: "Schließen",
       prompt: "Schrank ist offen — <b>E</b> oder <b>Esc</b> schließt ihn wieder.",
       x: openCabinet.x, z: openCabinet.z, ringScale: 1.8 };
-  } else if (S.lying) {
+  } else if (S.resting) {
     act = { kind: "stand", label: "Aufstehen",
-      prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich liegend am schnellsten)",
+      prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
       x: S.px, z: S.pz, ringScale: 1.6 };
   } else if (S.nearCabinet) {
     var cabUsed = S.nearCabinet.storage.usedSlots();
@@ -8691,7 +8888,7 @@ function update(dt, tNow) {
     b.lp.rotation.z = flap; b.rp.rotation.z = -flap;
     b.g.visible = !isNight();
   });
-  windTime.value = tNow;
+  updateWeather(dt);
   seaRocks.userData.update(tNow);
   updateButterflies(dt, tNow);
   seaLife.setNowHours(absHours());
@@ -8702,8 +8899,6 @@ function update(dt, tNow) {
     swimming: S.swimming, diving: S.diving
   });
   if (S.mode === "playing") updateFishing(dt, tNow);
-  if (S.toolSwing > 0) S.toolSwing = Math.max(0, S.toolSwing - dt);
-  if (S.drinkAnim > 0) S.drinkAnim = Math.max(0, S.drinkAnim - dt);
   updateFelledTrees(dt);
   updateBushes(dt, tNow);
   updateBursts(dt);
@@ -8824,7 +9019,7 @@ function update(dt, tNow) {
     camera.lookAt(S.px, S.py + 4.5, S.pz - 60);
     player.position.set(S.px, S.py, S.pz);
     player.rotation.y = S.face;
-    idlePose(tNow);
+    animatePlayer(dt, tNow);
     updateSky();
     return;
   }
@@ -8881,13 +9076,17 @@ function update(dt, tNow) {
     ix += joyVec.x; iz -= joyVec.y;
   }
   var ilen = Math.hypot(ix, iz);
+  /* Work movements hold the player until they may be broken off. */
+  var wantsToWalk = ilen > 0.05;
+  if (playerAction && !MOVES[playerAction.type].upper) { stepAction(0, wantsToWalk); }
+  if (playerAction && !MOVES[playerAction.type].upper) { ix = 0; iz = 0; ilen = 0; }
   if (ilen > 1) { ix /= ilen; iz /= ilen; ilen = 1; }
-  if (S.lying && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
+  if (S.resting && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
   var wantSprint = keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && joyPointer != null;
-  var sprint = wantSprint && !S.lying && S.stamina > 16 && S.thirst > 8;
+  var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8;
   if (wantSprint && ilen > 0.05 && !sprint && S.stamina <= 16 && !S.announced.stamina) {
     S.announced.stamina = true;
-    toast("Du bist erschöpft und kannst nicht rennen. Ruhe dich aus oder lege dich hin (Taste X).");
+    toast("Du bist erschöpft und kannst nicht rennen. Ruhe dich aus oder setze dich hin (Taste X).");
   }
   if (S.stamina > 42) S.announced.stamina = false;
   var gHeight = groundH(S.px, S.pz);
@@ -8895,7 +9094,7 @@ function update(dt, tNow) {
   var depth = waterDepthAt(S.px, S.pz);
   updateSwimState(depth);
   var speed = (sprint ? SPRINT_SPEED : WALK_SPEED) * ilen;
-  if (S.lying) speed = 0;
+  if (S.resting) speed = 0;
   if (S.stamina < 18) speed *= 0.62;
   else if (S.thirst < 12) speed *= 0.85;
   if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
@@ -8955,7 +9154,6 @@ function update(dt, tNow) {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     S.face += diff * Math.min(1, dt * 11);
-    S.walkPhase += dt * speed * 1.65;
     S.hunger = clamp(S.hunger - dt * (sprint ? 0.085 : 0.024), 0, 100);
     /* Stamina: walking drains slowly; sprinting, uphill and swimming faster. */
     var stamRate = sprint ? 2.7 : S.diving ? 2.6 : S.swimming ? 1.9 : 0.55;
@@ -8963,16 +9161,20 @@ function update(dt, tNow) {
     S.stamina = clamp(S.stamina - dt * stamRate, 0, 100);
   }
 
+  stepAction(dt, wantsToWalk);
+  stepResting(dt);
+
   /* Gravity / ground / swimming. */
   var fatalFall = false;
+  landedWith = 0;
   gHeight = standingHeight(S.px, S.pz, S.py);
   wLevel = waterLevelAt(S.px, S.pz);
   // A hut floor above the water keeps the player dry inside.
   depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
   updateSwimState(depth);
   var floorY = S.swimming ? wLevel - 0.95 : gHeight;
-  if (S.lying) {
-    S.py = S.lieY; S.vy = 0; S.grounded = true; S.swimming = false; S.wading = false;
+  if (S.resting) {
+    S.vy = 0; S.grounded = true; S.swimming = false; S.wading = false;
     S.diving = false; S.breath = 100;
   } else if (!S.grounded) {
     S.vy -= 19 * dt;
@@ -8980,6 +9182,7 @@ function update(dt, tNow) {
     if (S.py <= floorY) {
       var impact = -S.vy;
       S.py = floorY; S.vy = 0; S.grounded = true;
+      landedWith = impact;
       noiseBurst(0.07, 320, 0.12);
       if (!S.swimming && impact > 14) {
         var fallDamage = Math.min(45, (impact - 14) * 2.6);
@@ -9054,7 +9257,7 @@ function update(dt, tNow) {
   });
   if (survivalFlags.starving) toast("Du verhungerst! Iss etwas, schnell!");
   if (survivalFlags.thirsty) toast("Du verdurstest! Trinke an Fluss, See oder Brunnen!");
-  if (survivalFlags.mustStandUp && S.lying) {
+  if (survivalFlags.mustStandUp && S.resting && !S.sleeping && !(restMove && restMove.leaving)) {
     standUp();
     toast("Du stehst wieder auf — so kannst du dich nicht erholen.");
   }
@@ -9064,7 +9267,7 @@ function update(dt, tNow) {
   else if (S.cold) { warn.textContent = "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe in eine Hütte."; warn.classList.add("show"); }
   else if (S.thirst < 18) { warn.textContent = "Du hast großen Durst! Trinke an Fluss, See oder Brunnen."; warn.classList.add("show"); }
   else if (S.hunger < 18) { warn.textContent = "Du hast einen Riesenhunger!"; warn.classList.add("show"); }
-  else if (S.stamina < 15) { warn.textContent = "Du bist erschöpft — ruhe dich aus oder lege dich hin (X)."; warn.classList.add("show"); }
+  else if (S.stamina < 15) { warn.textContent = "Du bist erschöpft — ruhe dich aus oder setze dich hin (X)."; warn.classList.add("show"); }
   else warn.classList.remove("show");
 
   if (S.health <= 0) {
@@ -9108,143 +9311,23 @@ function update(dt, tNow) {
   $("compassStrip").style.transform = "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW) + "px)";
 }
 
-function idlePose(tNow) {
-  var br = Math.sin(tNow * 1.7) * 0.025;
-  pParts.body.rotation.set(0.02, 0, Math.sin(tNow * 0.45) * 0.015);
-  pParts.hips.position.y = 0.96 + Math.sin(tNow * 1.7) * 0.008;
-  pParts.hips.rotation.y = Math.sin(tNow * 0.4) * 0.04;
-  pParts.torso.scale.set(1 + br * 0.3, 1, 1 + br);
-  pParts.armL.rotation.set(br, 0, 0.10);
-  pParts.armR.rotation.set(-br - 0.06, 0, -0.10);
-  pParts.elbowL.rotation.x = -0.22 + br;
-  pParts.elbowR.rotation.x = -0.30;
-  pParts.legL.rotation.x = 0.02; pParts.legR.rotation.x = -0.02;
-  pParts.kneeL.rotation.x = 0.04; pParts.kneeR.rotation.x = 0.04;
-  pParts.footL.rotation.x = 0; pParts.footR.rotation.x = 0;
-  pParts.head.rotation.y = Math.sin(tNow * 0.5) * 0.20;
-  pParts.head.rotation.x = Math.sin(tNow * 0.8) * 0.04;
+var landedWith = 0;   // fall speed at the moment of landing, else 0
+var playerAnimation = IA.PlayerAnimation.create(THREE, pParts, { reducedMotion: reducedMotion });
+/** Height of the ground below a point of the body frame. */
+function groundBelow(x, z) {
+  if (S.swimming || S.restingOn === "bed" || S.restingOn === "mat") return 0;
+  var c = Math.cos(S.face), s = Math.sin(S.face);
+  return standingHeight(S.px + c * x + s * z, S.pz - s * x + c * z, S.py) - S.py;
 }
 function animatePlayer(dt, tNow) {
-  pParts.spine.rotation.set(0, 0, 0);
-  pParts.hips.rotation.z = 0;
-  /* Tool swing overrides other animation. */
-  var swinging = S.toolSwing > 0;
-  if (S.lying) {
-    var lfx = Math.sin(S.face), lfz = Math.cos(S.face);
-    var lSlope = clamp(Math.atan((groundH(S.px + lfx * 1.4, S.pz + lfz * 1.4) -
-      groundH(S.px - lfx * 1.4, S.pz - lfz * 1.4)) / 2.8), -0.55, 0.55);
-    var breath = Math.sin(tNow * 1.5) * 0.02;
-    pParts.body.rotation.set(1.44 - (S.lyingOn === "bed" || S.lyingOn === "mat" ? 0 : lSlope * 0.65), 0, 0);
-    pParts.body.position.y = 0.17;
-    pParts.hips.position.y = 0.96;
-    pParts.hips.rotation.y = 0;
-    pParts.torso.scale.set(1 + breath * 0.3, 1, 1 + breath);
-    pParts.armL.rotation.set(0.12, 0, 0.22);
-    pParts.armR.rotation.set(0.12, 0, -0.22);
-    pParts.elbowL.rotation.x = -0.18;
-    pParts.elbowR.rotation.x = -0.18;
-    pParts.legL.rotation.set(0.03, 0, -0.05);
-    pParts.legR.rotation.set(-0.03, 0, 0.05);
-    pParts.kneeL.rotation.x = 0.06;
-    pParts.kneeR.rotation.x = 0.06;
-    pParts.footL.rotation.x = 0.5;
-    pParts.footR.rotation.x = 0.5;
-    pParts.head.rotation.set(-0.38 + breath, Math.sin(tNow * 0.35) * 0.14, 0);
-    return;
-  }
-  pParts.body.position.y = 0;
-  if (S.swimming) {
-    pParts.body.rotation.set(S.diving ? 1.08 : 0.62, 0, Math.sin(tNow * 3.4) * 0.08);
-    pParts.hips.position.y = 0.96;
-    pParts.hips.rotation.y = 0;
-    var stroke = tNow * 3.8;
-    pParts.armL.rotation.set(Math.sin(stroke) * 2.4 - 1.2, 0, 0.45);
-    pParts.armR.rotation.set(Math.sin(stroke + Math.PI) * 2.4 - 1.2, 0, -0.45);
-    pParts.elbowL.rotation.x = -0.5 + Math.cos(stroke) * 0.4;
-    pParts.elbowR.rotation.x = -0.5 + Math.cos(stroke + Math.PI) * 0.4;
-    var kick = Math.sin(tNow * 7.5) * 0.5;
-    pParts.legL.rotation.x = kick; pParts.legR.rotation.x = -kick;
-    pParts.kneeL.rotation.x = 0.35 + Math.max(0, -kick) * 0.6;
-    pParts.kneeR.rotation.x = 0.35 + Math.max(0, kick) * 0.6;
-    pParts.head.rotation.set(S.diving ? -0.15 : -0.55, 0, 0);
-    return;
-  }
-  /* Slope in view direction: body leans in, feet stay flat. */
-  var fx = Math.sin(S.face), fz = Math.cos(S.face);
-  var slopeAhead = (groundH(S.px + fx * 1.1, S.pz + fz * 1.1) -
-                    groundH(S.px - fx * 1.1, S.pz - fz * 1.1)) / 2.2;
-  var slopeAng = clamp(Math.atan(slopeAhead), -0.6, 0.6);
-  if (!S.grounded) {
-    pParts.body.rotation.set(-0.08, 0, 0);
-    pParts.hips.position.y = 0.96;
-    pParts.legL.rotation.x = -0.65; pParts.kneeL.rotation.x = 0.85;
-    pParts.legR.rotation.x = 0.38; pParts.kneeR.rotation.x = 0.30;
-    pParts.armL.rotation.set(-2.5, 0, 0.55);
-    pParts.armR.rotation.set(swinging ? -1.4 : -2.3, 0, -0.55);
-    pParts.elbowL.rotation.x = -0.4; pParts.elbowR.rotation.x = -0.5;
-    pParts.head.rotation.set(-0.15, 0, 0);
-    return;
-  }
-  if (S.speedNow > 0.4) {
-    var run = clamp((S.speedNow - 6) / 3.2, 0, 1);
-    var amp = clamp(S.speedNow / 6, 0.35, 1.3) * 0.72;
-    var ph = S.walkPhase;
-    var swL = Math.sin(ph), swR = Math.sin(ph + Math.PI);
-    pParts.legL.rotation.x = swL * amp - slopeAng * 0.25;
-    pParts.legR.rotation.x = swR * amp - slopeAng * 0.25;
-    /* Knee bends when the leg swings forward; wading lifts the knees
-       higher to step through the water, without the swimming pose. */
-    var kneeLift = S.wading ? 0.45 : 0;
-    pParts.kneeL.rotation.x = 0.08 + Math.max(0, -Math.cos(ph)) * (0.55 + run * 0.55 + kneeLift);
-    pParts.kneeR.rotation.x = 0.08 + Math.max(0, Math.cos(ph)) * (0.55 + run * 0.55 + kneeLift);
-    pParts.footL.rotation.x = -slopeAng * 0.75 - swL * 0.28;
-    pParts.footR.rotation.x = -slopeAng * 0.75 - swR * 0.28;
-    pParts.armL.rotation.set(-swL * amp * 0.8, 0, 0.12 + run * 0.08);
-    pParts.elbowL.rotation.x = -0.35 - run * 0.75 + Math.max(0, swL) * 0.25;
-    if (!swinging) {
-      /* Right arm carries the tool: less swing. */
-      pParts.armR.rotation.set(-swR * amp * 0.42 - 0.10, 0, -0.12 - run * 0.06);
-      pParts.elbowR.rotation.x = -0.48 - run * 0.35;
-    }
-    pParts.hips.position.y = 0.96 + Math.abs(Math.cos(ph)) * (0.045 + run * 0.035)
-      - Math.abs(slopeAng) * 0.05;
-    /* Pelvis follows the legs, shoulders counter-rotate with the arms. */
-    pParts.hips.rotation.y = swL * 0.12;
-    pParts.hips.rotation.z = Math.cos(ph) * 0.035;
-    pParts.spine.rotation.set(0.02 + run * 0.05, -swL * (0.22 + run * 0.10), -Math.cos(ph) * 0.045);
-    pParts.body.rotation.set(0.05 + run * 0.16 + slopeAng * 0.38, 0,
-      Math.sin(ph) * 0.035);
-    pParts.head.rotation.set(-run * 0.16 - slopeAng * 0.25, swL * (0.10 + run * 0.08), 0);
-  } else if (!swinging) {
-    idlePose(tNow);
-    pParts.body.rotation.x += slopeAng * 0.35;
-    pParts.footL.rotation.x = -slopeAng * 0.8;
-    pParts.footR.rotation.x = -slopeAng * 0.8;
-    pParts.hips.position.y -= Math.abs(slopeAng) * 0.06;
-  }
-  if (S.drinkAnim > 0 && !swinging) {
-    /* Hand/vessel to the mouth, head slightly back. */
-    var dProg = Math.sin(clamp(1 - S.drinkAnim / 0.95, 0, 1) * Math.PI);
-    pParts.armR.rotation.set(-1.15 - dProg * 0.75, 0, -0.16);
-    pParts.elbowR.rotation.x = -0.5 - dProg * 1.55;
-    pParts.head.rotation.x = -dProg * 0.34;
-    pParts.body.rotation.x += dProg * 0.06;
-  }
-  if (swinging) {
-    /* Wind up and strike: shoulder, elbow, hip rotation. */
-    var prog = 1 - S.toolSwing / S.toolSwingMax;
-    var raise = Math.sin(Math.min(prog * 1.15, 1) * Math.PI);
-    var chop = prog < 0.45
-      ? -2.35 * (prog / 0.45)
-      : -2.35 + 2.75 * Math.pow((prog - 0.45) / 0.55, 1.4);
-    pParts.armR.rotation.set(chop, 0, -0.18);
-    pParts.elbowR.rotation.x = -0.25 - raise * 0.85;
-    pParts.armL.rotation.x = -0.35 - raise * 0.3;
-    pParts.hips.rotation.y = -raise * 0.18;
-    pParts.spine.rotation.set(-0.10 * raise + 0.20 * smooth(0.45, 1, prog), -raise * 0.30, 0);
-    pParts.body.rotation.x = 0.08 + raise * 0.22;
-    pParts.head.rotation.x = raise * 0.12;
-  }
+  playerAnimation.update(dt, {
+    time: tNow, speed: S.speedNow, face: S.face, grounded: S.grounded, vy: S.vy, landed: landedWith,
+    wading: S.wading, swimming: S.swimming, diving: S.diving,
+    carrying: S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
+    ground: groundBelow, rest: S.resting ? restMove : null,
+    action: playerAction && (playerAction.t > 0 || !playerAction.walk) ? playerAction : null,
+    fishing: fishing.phase !== "idle", reeling: fishing.phase === "reeling", bite: fishing.phase === "bite"
+  });
 }
 
 function orbitCam(dt, tNow, slowOrbit) {

@@ -23,6 +23,20 @@
    */
   var atmos = new Float32Array(12);
 
+  /** Shared weather: x wetness of surfaces, y wind force (1 = gale). */
+  var weather = new Float32Array(4);
+
+  /* Rain soaks what looks up: darker, and with a film of water on it. */
+  var WET_GLSL = [
+    "#ifdef USE_FOG",
+    "{",
+    "  float soaked = uWeather.x * clamp(dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.75 + 0.45, 0.0, 1.0);",
+    "  diffuseColor.rgb *= 1.0 - 0.38 * soaked;",
+    "  WET_GLOSS",
+    "}",
+    "#endif", ""
+  ].join("\n");
+
   var HAZE_GLSL = [
     "uniform vec4 uAtmos[3];",
     "/* Haze is brighter and warmer toward the sun. */",
@@ -59,7 +73,7 @@
     var chunk = THREE.ShaderChunk;
     chunk.fog_pars_vertex = "#ifdef USE_FOG\n  varying vec3 vFogView;\n#endif";
     chunk.fog_vertex = "#ifdef USE_FOG\n  vFogView = mvPosition.xyz;\n#endif";
-    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n" + HAZE_GLSL + "\n#endif";
+    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n" + HAZE_GLSL + "\n#endif";
     /* Haze belongs to the light in the scene, so it goes before tone mapping. */
     chunk.fog_fragment = "";
     chunk.tonemapping_fragment = [
@@ -74,8 +88,12 @@
       /vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{\s*return color;\s*\}/,
       GRADE_GLSL + "\nvec3 CustomToneMapping(vec3 color) { return filmGrade(color * toneMappingExposure); }");
     THREE.UniformsLib.fog.uAtmos = { value: atmos };
+    THREE.UniformsLib.fog.uWeather = { value: weather };
+    chunk.lights_physical_fragment = WET_GLSL.replace("WET_GLOSS", "roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.34), soaked * 0.75);") + chunk.lights_physical_fragment;
+    chunk.lights_lambert_fragment = WET_GLSL.replace("WET_GLOSS", "") + chunk.lights_lambert_fragment;
     Object.keys(THREE.ShaderLib).forEach(function (key) {
       THREE.ShaderLib[key].uniforms.uAtmos = { value: atmos };
+      THREE.ShaderLib[key].uniforms.uWeather = { value: weather };
     });
   }
 
@@ -96,7 +114,7 @@
   var SKY_FRAGMENT = [
     "varying vec3 vDir;",
     "uniform vec3 uTop; uniform vec3 uSunColor; uniform vec3 uMoonDir; uniform vec3 uCloudLight; uniform vec3 uCloudShade;",
-    "uniform float uTime; uniform float uNight; uniform float uDiscs;",
+    "uniform float uTime; uniform float uNight; uniform float uDiscs; uniform float uCover;",
     HAZE_GLSL,
     "float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }",
     "float noise(vec2 p) {",
@@ -106,7 +124,7 @@
     "float cloud(vec2 p) {",
     "  float v = 0.0, a = 0.5;",
     "  for (int i = 0; i < OCTAVES; i++) { v += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }",
-    "  return smoothstep(0.53, 0.84, v + 0.10 * noise(p * 0.02));",
+    "  return smoothstep(0.53 - 0.47 * uCover, 0.84 - 0.38 * uCover, v + 0.10 * noise(p * 0.02));",
     "}",
     "void main() {",
     "  vec3 dir = normalize(vDir);",
@@ -117,7 +135,7 @@
     "  col += uSunColor * uDiscs * 14.0 * smoothstep(0.99955, 0.99975, toSun);",
     "  float toMoon = max(dot(dir, uMoonDir), 0.0);",
     "  float moon = smoothstep(0.99970, 0.99982, toMoon) * (0.75 + 0.25 * noise(dir.xy * 160.0));",
-    "  col += vec3(0.75, 0.83, 1.0) * uNight * (moon * 1.6 * uDiscs + 0.05 * pow(toMoon, 200.0) + 0.02 * pow(toMoon, 12.0));",
+    "  col += vec3(0.75, 0.83, 1.0) * uNight * (1.0 - uCover) * (moon * 1.6 * uDiscs + 0.05 * pow(toMoon, 200.0) + 0.02 * pow(toMoon, 12.0));",
     "  if (dir.y > 0.015) {",
     "    vec2 p = dir.xz / (dir.y + 0.10) * 1.15 + uTime * vec2(0.0045, 0.0018);",
     "    float d = cloud(p);",
@@ -126,7 +144,7 @@
     "      float shade = cloud(p + normalize(uAtmos[1].xz + 0.001) * 0.16);",
     "      vec3 c = mix(uCloudLight, uCloudShade, clamp(d * 0.45 + shade * 0.60, 0.0, 1.0));",
     "      c += uSunColor * 0.35 * pow(toSun, 10.0) * (1.0 - d);",
-    "      col = mix(col, c, d * 0.88 * smoothstep(0.015, 0.22, dir.y));",
+    "      col = mix(col, c, d * mix(0.88, 1.0, uCover) * smoothstep(0.015, 0.22, dir.y));",
     "    }",
     "  }",
     "  gl_FragColor = vec4(col, 1.0);",
@@ -224,6 +242,8 @@
     "}"].join("\n");
 
   var LEVELS = ["low", "medium", "high"];
+  /* Half the width of the shadowed area around the player, metres. */
+  var SHADOW_REACH = 76;
 
   /**
    * options: { quality: "low"|"medium"|"high", fixedQuality, radius }.
@@ -241,6 +261,9 @@
       this.moonDir = new THREE.Vector3(0, 1, 0);
       this.night = 0;
       this.envHour = -99;
+      this.envCover = 0;
+      /** State of WeatherModel.at() plus flash (0..1); null = fair. */
+      this.weather = null;
       this.tmp = new THREE.Vector3();
       this.c1 = new THREE.Color();
       this.c2 = new THREE.Color();
@@ -254,14 +277,14 @@
       var sun = this.sun = new THREE.DirectionalLight(0xffffff, 3);
       var small = global.innerWidth < 700;
       sun.castShadow = true;
-      sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
-      sun.shadow.camera.left = sun.shadow.camera.bottom = -88;
-      sun.shadow.camera.right = sun.shadow.camera.top = 88;
+      sun.shadow.mapSize.setScalar(small ? 1024 : this.quality === "high" ? 4096 : 2048);
+      sun.shadow.camera.left = sun.shadow.camera.bottom = -SHADOW_REACH;
+      sun.shadow.camera.right = sun.shadow.camera.top = SHADOW_REACH;
       sun.shadow.camera.near = 1; sun.shadow.camera.far = 760;
       // Bias scales with the 760 m depth range: keep it to about 8 cm so
       // shadows stay attached to the feet; normalBias prevents acne.
       sun.shadow.bias = -0.0001;
-      sun.shadow.normalBias = 0.08;
+      sun.shadow.normalBias = 0.045;
       this.moon = new THREE.DirectionalLight(0x86a4dc, 0);
       scene.add(sun, sun.target, this.moon, this.moon.target);
 
@@ -270,7 +293,7 @@
         uTop: { value: new THREE.Color() }, uSunColor: { value: new THREE.Color() },
         uMoonDir: { value: this.moonDir },
         uCloudLight: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
-        uTime: { value: 0 }, uNight: { value: 0 }, uDiscs: { value: 1 }
+        uTime: { value: 0 }, uNight: { value: 0 }, uDiscs: { value: 1 }, uCover: { value: 0 }
       };
       this.sky = new THREE.Mesh(new THREE.SphereGeometry(options.radius, 32, 20), new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
@@ -322,6 +345,38 @@
       atmos[7] = num("glow") * 0.75;
       atmos[8] = this.sun.color.r; atmos[9] = this.sun.color.g; atmos[10] = this.sun.color.b;
       atmos[11] = 260;
+      if (this.weather) this.applyWeather(this.weather, haze);
+    }
+
+    /** Clouds take the sun away, rain and fog take the distance. */
+    applyWeather(w, haze) {
+      var u = this.uniforms, c1 = this.c1, dim = w.cloud * w.cloud, flash = w.flash || 0;
+      function grey(color, amount, dark) {
+        var l = (color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722) * dark;
+        color.lerp(c1.setRGB(l * 0.95, l, l * 1.06), amount);
+      }
+      u.uCover.value = w.cloud;
+      this.sun.intensity *= 1 - 0.93 * dim;
+      this.moon.intensity *= 1 - 0.75 * dim;
+      this.hemi.intensity *= 1 + 0.22 * dim - 0.16 * w.rain;
+      grey(this.hemi.color, dim * 0.6, 1);
+      grey(haze, dim * 0.85, 1 - 0.26 * w.rain);
+      grey(u.uTop.value, dim * 0.9, 1.1);
+      u.uTop.value.lerp(haze, dim * 0.45);
+      u.uSunColor.value.multiplyScalar(1 - 0.96 * dim);
+      /* A closed cover is lit from above only: grey, darker with rain. */
+      u.uCloudLight.value.lerp(c1.copy(haze).multiplyScalar(1.05), dim);
+      u.uCloudShade.value.lerp(c1.copy(haze).multiplyScalar(0.62 - 0.22 * w.rain), dim);
+      atmos[0] = haze.r; atmos[1] = haze.g; atmos[2] = haze.b;
+      atmos[3] *= 1 + 0.5 * dim + 2.6 * w.rain + 6.5 * w.fog * (1 - w.rain);
+      atmos[7] *= 1 - 0.95 * dim;
+      weather[0] = w.wet; weather[1] = w.wind;
+      if (flash > 0) {
+        this.hemi.intensity += flash * 3.2;
+        this.hemi.color.lerp(c1.setRGB(0.80, 0.88, 1), Math.min(1, flash));
+        c1.setRGB(0.9, 1, 1.25).multiplyScalar(flash * 0.9);
+        u.uCloudLight.value.add(c1); u.uCloudShade.value.add(c1.multiplyScalar(0.45));
+      }
     }
 
     /** Per-frame update around the player position. */
@@ -331,14 +386,21 @@
       this.sky.position.copy(camera.position);
       this.aim(this.sun, this.sunDir, 0.04, x, y, z);
       this.aim(this.moon, this.moonDir, 0.05, x, y, z);
-      if (this.quality !== "low" && Math.abs(hour - this.envHour) > 0.4) {
+      if (this.quality !== "low" && (Math.abs(hour - this.envHour) > 0.4 || Math.abs(this.uniforms.uCover.value - this.envCover) > 0.12)) {
         this.envHour = hour;
+        this.envCover = this.uniforms.uCover.value;
         this.refreshEnvironment();
       }
     }
     aim(light, dir, minY, x, y, z) {
-      /* Move in 2 m steps so shadow edges do not crawl while walking. */
-      x = Math.round(x / 2) * 2; y = Math.round(y / 2) * 2; z = Math.round(z / 2) * 2;
+      /* Move in whole shadow texels, seen from the light, so shadow edges
+         stand still while walking. */
+      var texel = 2 * SHADOW_REACH / this.sun.shadow.mapSize.x * 8, lift = Math.max(dir.y, minY);
+      var len = Math.hypot(dir.x, dir.z) || 1, sx = -dir.z / len, sz = dir.x / len;
+      var full = Math.hypot(len, lift), ux = -dir.x / len * lift / full, uy = len / full, uz = -dir.z / len * lift / full;
+      var side = x * sx + z * sz, up = x * ux + y * uy + z * uz;
+      side = Math.round(side / texel) * texel - side; up = Math.round(up / texel) * texel - up;
+      x += sx * side + ux * up; y += uy * up; z += sz * side + uz * up;
       light.target.position.set(x, y, z);
       light.position.set(x + dir.x * 330, y + Math.max(dir.y, minY) * 330, z + dir.z * 330);
       light.target.updateMatrixWorld();

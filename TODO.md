@@ -63,6 +63,11 @@ assets, materials, lighting, vegetation, and performance optimization.
       forest, five pickable mushroom varieties in dense forest only
       (fly agaric poisonous, never food) and pickable meadow flowers
       (`forage.js`).
+- [ ] Places worth exploring: Maya/Inca style ruins and temples, hidden caves,
+      an abandoned mine, a shipwreck in the sea, an abandoned South Sea fishing
+      village with piers, relics of the old people and of later settlers.
+- [ ] A real sea cliff on one side with caves people once lived in.
+- [ ] Peaceful animals in the forest, sharks in the sea.
 - [ ] Add decorative stumps and small rocks to the undergrowth.
 - [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %
       more triangles at a forest edge on high quality.
@@ -83,8 +88,10 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Measure the post-processing cost on a real GPU and on phones.
 - [x] New player character with skinned body, clothing and hand tools
       (`player-model.js`).
-- [ ] Player animations: second hand on the shovel and axe, foot placement on
-      slopes, softer transitions between poses.
+- [x] Player animations: gait by speed, both hands on axe and shovel, feet on
+      slopes, sitting down, soft transitions (`player-animation.js`).
+- [x] Weather with rain, fog, wind and thunderstorms (`weather.js`).
+- [ ] Let the weather matter: fires in the rain, rain water, cold when wet.
 - [ ] Add or improve inventory, tool, and building icons if they support the
       overall visual quality.
 

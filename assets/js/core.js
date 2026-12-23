@@ -525,13 +525,13 @@
         (context.sprinting ? 0.032 : 0);
       state.thirst = clamp(state.thirst - dt * thirstRate, 0, 100);
 
-      if (state.lying) {
-        var lieRate = (state.lyingOn === "bed" || state.lyingOn === "mat") ? 17 : 11;
-        if (state.thirst < 20) lieRate *= 0.55;
-        state.stamina = clamp(state.stamina + dt * lieRate, 0, 100);
+      if (state.resting) {
+        var restRate = (state.restingOn === "bed" || state.restingOn === "mat") ? 17 : 11;
+        if (state.thirst < 20) restRate *= 0.55;
+        state.stamina = clamp(state.stamina + dt * restRate, 0, 100);
         if (state.hunger > 40 && state.thirst > 40 && !state.cold) {
           state.health = clamp(state.health + dt *
-            ((state.lyingOn === "bed" || state.lyingOn === "mat") ? 0.6 : 0.35), 0, 100);
+            ((state.restingOn === "bed" || state.restingOn === "mat") ? 0.6 : 0.35), 0, 100);
         }
       } else if (state.speedNow <= 0.4 && !state.swimming && state.grounded) {
         state.stamina = clamp(state.stamina +
@@ -557,7 +557,7 @@
       } else if (state.thirst > 35) state.announced.thirst = false;
 
       if (state.cold) state.health -= dt * 0.42;
-      if (state.lying && (state.cold || state.hunger <= 0 || state.thirst <= 0)) {
+      if (state.resting && (state.cold || state.hunger <= 0 || state.thirst <= 0)) {
         flags.mustStandUp = true;
       }
       if (state.hunger > 68 && state.thirst > 55 && !state.cold) {
@@ -708,7 +708,7 @@
         px: spawn.x, pz: spawn.z, py: groundY, vy: 0, grounded: true,
         face: Math.PI, yaw: 0, pitch: 0.34,
         health: 100, hunger: 85, thirst: 85, stamina: 100,
-        lying: false, lyingOn: null, lieY: 0, drinkAnim: 0,
+        resting: false, restingOn: null, restY: 0,
         vessel: { owned: false, water: 0 },
         inv: { coconut: 0, apple: 0, berry: 0, wood: 0, stone: 0,
                fish: 0, crab: 0, starfish: 0, shell: 0,
@@ -718,11 +718,11 @@
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,
-        walkPhase: 0, speedNow: 0, playTime: 0, menuAngle: 0.6,
+        speedNow: 0, playTime: 0, menuAngle: 0.6,
         // Starting tools: axe, shovel and hammer are all on the belt
         // from the beginning; crafting them again is never required.
         tools: { axe: true, shovel: true, hammer: true, rod: false, equipped: "axe" },
-        toolSwing: 0, toolSwingMax: 0.55,
+
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
         buildOpen: false, buildKind: "fire", sleeping: false,

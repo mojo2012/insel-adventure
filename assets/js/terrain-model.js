@@ -49,6 +49,45 @@
     }
   }
 
+  /**
+   * Outline of the island: [degrees, radius factor], degrees counted from
+   * east over south. A long body from the volcano peninsula in the north-east
+   * to the river lands in the south-west, cut by deep bays.
+   */
+  var OUTLINE = [
+    [-172, 0.80], [-158, 0.93], [-146, 1.02], [-131, 0.99], [-117, 0.93], [-106, 0.84],
+    [-95, 0.86], [-85, 0.98], [-75, 0.93], [-62, 0.95], [-51, 1.17], [-41, 1.36], [-32, 1.30], [-21, 1.02],
+    [-11, 0.83], [3, 0.80], [16, 0.90], [26, 0.86], [36, 0.66], [47, 0.61], [57, 0.74], [66, 0.92],
+    [74, 0.93], [90, 0.80], [104, 0.88], [115, 1.00], [126, 1.15], [136, 1.22], [144, 1.36], [152, 1.26], [162, 0.93], [175, 0.77]
+  ].map(function (p) { return [p[0] / 180 * Math.PI, p[1]]; });
+
+  /** Radius factor of the outline in a direction (smooth, periodic). */
+  function outlineAt(theta) {
+    var n = OUTLINE.length, full = 2 * Math.PI, i = 0;
+    theta = Math.atan2(Math.sin(theta), Math.cos(theta));
+    while (i < n && OUTLINE[i][0] <= theta) i++;
+    function at(k) {
+      var turn = Math.floor(k / n), p = OUTLINE[k - turn * n];
+      return [p[0] + turn * full, p[1]];
+    }
+    var a = at(i - 2), b = at(i - 1), c = at(i), d = at(i + 1);
+    var w = c[0] - b[0], t = (theta - b[0]) / w;
+    var mb = (c[1] - a[1]) / (c[0] - a[0]) * w, mc = (d[1] - b[1]) / (d[0] - b[0]) * w;
+    var t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * b[1] + (t3 - 2 * t2 + t) * mb + (3 * t2 - 2 * t3) * c[1] + (t3 - t2) * mc;
+  }
+
+  /**
+   * Authored plans are drawn for a round island. This moves a point along
+   * with the outline, more the closer it lies to the coast, so mouths stay
+   * at the shore and mountains keep their place between the bays.
+   */
+  function placeOnIsland(x, z, config) {
+    var r = Math.hypot(x, z) / config.baseCoastRadius;
+    var f = config.scale * lerp(1, outlineAt(Math.atan2(z, x)), smooth(0.12, 0.95, r));
+    return [x * f, z * f];
+  }
+
   // Authored at normal island scale. Coordinates and radii are multiplied by
   // config.scale; heights by config.heightScale and the relief multipliers.
   var AUTHORED_PEAKS = [
@@ -104,8 +143,8 @@
     [[0, 1880], [-30, 1450], [-80, 1050], [-160, 650], [-300, 260], [-258, 90]],
     [[0, 1880], [180, 1500], [330, 1180], [365, 1040], [300, 760], [170, 520]],
     [[-258, 90], [-238, -60], [-190, -190], [-100, -290], [-40, -390], [-90, -480], [-180, -520], [-250, -515]],
-    [[365, 1040], [650, 900], [800, 790], [990, 690], [1250, 760]],
-    [[-850, 1180], [-820, 760], [-700, 360], [-630, 235]]
+    [[365, 1040], [600, 970], [770, 1030], [1200, 870], [1250, 760]],
+    [[-850, 1180], [-780, 760], [-690, 360], [-630, 235]]
   ];
 
   /**
@@ -133,16 +172,17 @@
     }
 
     scaleRiver(authored) {
-      var scale = this.config.scale;
+      var config = this.config, scale = config.scale;
+      function place(p) { return placeOnIsland(p[0], p[1], config); }
       return {
         name: authored.name,
         dry: !!authored.dry,
         valley: Math.max(38, authored.valley * scale),
         pts: authored.pts.map(function (p) {
-          return [p[0] * scale, p[1] * scale, this.scaleBedHeight(p[2])];
+          return place(p).concat(this.scaleBedHeight(p[2]));
         }, this),
         fords: (authored.fords || []).map(function (p) {
-          return [p[0] * scale, p[1] * scale];
+          return place(p);
         }),
         path: []
       };
@@ -246,53 +286,59 @@
       var scale = config.scale;
       var heightScale = config.heightScale;
 
+      function place(x, z) { return placeOnIsland(x, z, config); }
       this.peaks = AUTHORED_PEAKS.map(function (p) {
+        var at = place(p.x, p.z);
         return {
-          x: p.x * scale, z: p.z * scale,
+          x: at[0], z: at[1],
           h: p.h * heightScale * config.peakHeightMultiplier,
           s: p.s * scale
         };
       });
       this.lakes = AUTHORED_LAKES.map(function (lake) {
+        var at = place(lake.x, lake.z);
         return {
-          x: lake.x * scale, z: lake.z * scale, r: lake.r * scale,
+          x: at[0], z: at[1], r: lake.r * scale,
           floor: lake.floor * heightScale,
           level: lake.level * heightScale
         };
       });
+      var cone = place(AUTHORED_VOLCANO.x, AUTHORED_VOLCANO.z);
       this.volcano = {
-        x: AUTHORED_VOLCANO.x * scale,
-        z: AUTHORED_VOLCANO.z * scale,
+        x: cone[0],
+        z: cone[1],
         r: AUTHORED_VOLCANO.r * scale,
         h: AUTHORED_VOLCANO.h * heightScale * 1.38,
         crater: AUTHORED_VOLCANO.crater * scale
       };
       this.ridges = AUTHORED_RIDGES.map(function (ridge) {
+        var from = place(ridge.x1, ridge.z1), to = place(ridge.x2, ridge.z2);
         return {
-          x1: ridge.x1 * scale, z1: ridge.z1 * scale,
-          x2: ridge.x2 * scale, z2: ridge.z2 * scale,
+          x1: from[0], z1: from[1],
+          x2: to[0], z2: to[1],
           h: ridge.h * heightScale * config.ridgeHeightMultiplier,
           w: ridge.w * scale
         };
       });
       this.plateaus = AUTHORED_PLATEAUS.map(function (plateau) {
+        var at = place(plateau.x, plateau.z);
         return {
-          x: plateau.x * scale, z: plateau.z * scale,
+          x: at[0], z: at[1],
           r: plateau.r * scale,
           h: plateau.h * heightScale * config.plateauHeightMultiplier
         };
       });
       this.trails = AUTHORED_TRAILS.map(function (trail) {
-        return trail.map(function (p) { return [p[0] * scale, p[1] * scale]; });
+        return trail.map(function (p) { return place(p[0], p[1]); });
       });
       this.riverSystem = new RiverSystem(config, this.lakes);
       this.rivers = this.riverSystem.rivers;
       this.buildCoastline();
 
       this.spawn = { x: 0, z: this.coastRadius(Math.PI / 2) - 58 * Math.max(0.75, scale) };
-      this.lighthouse = { x: 170 * scale, z: 0 };
-      this.lighthouse.z = -(this.coastRadius(
-        Math.atan2(-1, this.lighthouse.x / (1900 * scale))) - 42 * Math.max(0.75, scale));
+      var light = Math.atan2(-1, 170 / 1900);
+      var lightRadius = this.coastRadius(light) - 42 * Math.max(0.75, scale);
+      this.lighthouse = { x: Math.cos(light) * lightRadius, z: Math.sin(light) * lightRadius };
       var wreckAngle = -2.28;
       this.northWestWreck = {
         x: Math.cos(wreckAngle) * this.coastRadius(wreckAngle) * 0.982,
@@ -305,46 +351,50 @@
       this.buildHeightGrid();
     }
 
+    /** World position of a point of the authored plan (normal scale). */
+    place(x, z) { return placeOnIsland(x, z, this.config); }
+
     buildLandmarks() {
       var scale = this.config.scale;
+      var circle = this.place(1080, -420), giant = this.place(-1180, -520), ruins = this.place(1250, 760);
       function radius(value) { return Math.max(85, value * Math.sqrt(scale)); }
       return [
         { name: "der große See", x: this.lakes[0].x, z: this.lakes[0].z, r: radius(300), found: false },
         { name: "der Berggipfel", x: this.peaks[0].x, z: this.peaks[0].z, r: radius(210), found: false },
-        { name: "der Steinkreis", x: 1080 * scale, z: -420 * scale, r: radius(110), found: false },
+        { name: "der Steinkreis", x: circle[0], z: circle[1], r: radius(110), found: false },
         { name: "der Leuchtturm an der Nordküste", x: this.lighthouse.x, z: this.lighthouse.z, r: radius(150), found: false },
-        { name: "der Riesenbaum", x: -1180 * scale, z: -520 * scale, r: radius(130), found: false },
-        { name: "die alten Ruinen", x: 1250 * scale, z: 760 * scale, r: radius(120), found: false },
+        { name: "der Riesenbaum", x: giant[0], z: giant[1], r: radius(130), found: false },
+        { name: "die alten Ruinen", x: ruins[0], z: ruins[1], r: radius(120), found: false },
         { name: "das zweite Wrack im Nordwesten", x: this.northWestWreck.x, z: this.northWestWreck.z, r: radius(130), found: false },
         { name: "der Vulkan mit Krater", x: this.volcano.x, z: this.volcano.z, r: radius(300), found: false }
       ];
     }
 
     /**
-     * Coast radius by direction: a gently deformed circle with bays and
+     * Coast radius by direction: the outline with ever smaller bays and
      * headlands. River mouths, the starting beach, the lighthouse and the
-     * second wreck keep the authored radius their positions rely on.
+     * second wreck keep a calm shore.
      */
     buildCoastline() {
       var steps = 4096, noise = this.noise, table = new Float32Array(steps + 1);
       var calm = [Math.PI / 2, -2.28, Math.atan2(-1, 170 / 1900)];
       this.rivers.forEach(function (river) {
         var mouth = river.pts[river.pts.length - 1];
-        if (!river.dry && Math.hypot(mouth[0], mouth[1]) > 0.9 * this.config.coastRadius) calm.push(Math.atan2(mouth[1], mouth[0]));
+        if (!river.dry && Math.hypot(mouth[0], mouth[1]) > 0.9 * this.config.coastRadius * outlineAt(Math.atan2(mouth[1], mouth[0]))) calm.push(Math.atan2(mouth[1], mouth[0]));
       }, this);
       for (var i = 0; i <= steps; i++) {
         var theta = (i / steps) * 2 * Math.PI - Math.PI, c = Math.cos(theta), s = Math.sin(theta), free = 1;
         calm.forEach(function (angle) {
           free *= smooth(0.05, 0.20, Math.abs(Math.atan2(Math.sin(theta - angle), Math.cos(theta - angle))));
         });
-        table[i] = this.config.coastRadius * (1
+        table[i] = this.config.coastRadius * outlineAt(theta) * (1
           + 0.028 * Math.sin(3 * theta + 1.3)
           + 0.018 * Math.sin(5 * theta - 0.7)
           + 0.009 * Math.sin(8 * theta + 2.1)
-          + free * (0.095 * noise.value(c * 3.1 + 21.4, s * 3.1 + 5.2)
-            + 0.052 * noise.value(c * 7.3 + 3.7, s * 7.3 + 31.8)
-            + 0.022 * noise.value(c * 17 + 47.1, s * 17 + 11.9)
-            + 0.008 * noise.value(c * 41 + 7.7, s * 41 + 63.3)));
+          + free * (0.085 * noise.value(c * 3.1 + 21.4, s * 3.1 + 5.2)
+            + 0.066 * noise.value(c * 7.3 + 3.7, s * 7.3 + 31.8)
+            + 0.030 * noise.value(c * 17 + 47.1, s * 17 + 11.9)
+            + 0.011 * noise.value(c * 41 + 7.7, s * 41 + 63.3)));
       }
       this.coastTable = table;
     }
@@ -932,7 +982,7 @@
     /** Numerical estimate of streamed forest trees over the whole island. */
     estimateForestTrees(sampleStep) {
       var step = sampleStep || 28;
-      var extent = this.config.coastRadius * 1.02;
+      var extent = this.terrainSize / 2;
       var total = 0;
       for (var z = -extent; z <= extent; z += step) {
         for (var x = -extent; x <= extent; x += step) {

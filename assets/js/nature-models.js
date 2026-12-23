@@ -815,6 +815,9 @@
    * rocks stay mostly bare with a little lichen.
    */
   function rock(material, textures, amount, mossTop, options) {
+    /* Cast from the lit side: shadows start right at the foot of a stone, and
+       walls the sun only grazes are not hatched by their own shadow. */
+    material.shadowSide = 0;   // THREE.FrontSide
     options = options || {};
     var surface = textures && textures.surface ? textures.surface : textures;
     var mask = textures && textures.mask ? textures.mask : surface;

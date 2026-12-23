@@ -1,0 +1,628 @@
+/**
+ * Insel Adventure - movement of the player figure.
+ *
+ * Every frame a full pose is computed from what the figure is doing (gait,
+ * jump, swimming, sitting, a work movement) and written to the joints of
+ * player-model.js. Legs and working arms are solved from where feet and hands
+ * have to be, so feet stay on the ground on slopes and both hands stay on the
+ * handle. A change of activity fades from the last pose shown, never jumps.
+ *
+ * Body frame: metres, +X left, +Y up, +Z forward, origin on the ground below
+ * the figure. The timing part (ACTIONS, gait, footPath, reachFor) is pure and
+ * runs without Three.js.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function smooth(a, b, v) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+
+  /* ---------- Work movements ----------
+     duration: whole movement in seconds; impact: when the tool or hand does
+     its work; free: from here on walking breaks the movement off. */
+  var ACTIONS = {
+    chop:   { duration: 1.50, impact: 0.86, free: 1.08 },
+    smash:  { duration: 1.40, impact: 0.80, free: 1.00 },
+    dig:    { duration: 2.50, impact: 1.62, free: 2.00 },
+    build:  { duration: 1.80, impact: 0.42, free: 1.20 },
+    pick:   { duration: 1.25, impact: 0.58, free: 0.80 },
+    plant:  { duration: 2.20, impact: 1.25, free: 1.60 },
+    scoop:  { duration: 2.60, impact: 1.45, free: 2.00 },
+    fill:   { duration: 1.90, impact: 0.95, free: 1.30 },
+    cast:   { duration: 1.50, impact: 0.82, free: 1.10 },
+    /* Upper body only, possible while walking. */
+    drink:  { duration: 1.90, impact: 0.70, free: 0, upper: true },
+    eat:    { duration: 2.00, impact: 0.55, free: 0, upper: true }
+  };
+
+  /**
+   * Where to stand for a movement: distance from the middle of the target
+   * and how far the figure turns to the right of it (radians). r: radius.
+   */
+  function reachFor(type, r) {
+    if (type === "chop") {
+      /* The bit comes in from the right and stops in the near side. */
+      var x = 0.13 + r, z = 0.94;
+      return { distance: Math.hypot(x, z), turn: Math.atan2(x, z) };
+    }
+    if (type === "smash") return { distance: r + 0.60, turn: -0.10 };
+    if (type === "dig") return { distance: 0.95, turn: 0 };
+    return { distance: r + 0.52, turn: 0 };
+  }
+
+  /* ---------- Gait ---------- */
+  /** Stride length (two steps), ground contact share and running share. */
+  function gait(speed) {
+    var run = smooth(2.1, 3.8, speed);
+    var stride = Math.min(4.7, mix(0.62 + 0.62 * speed, 0.75 + 0.5 * speed, run));
+    var contact = Math.min(mix(0.62, 0.36, run) * stride, mix(0.80, 0.86, run));
+    return { stride: stride, duty: contact / stride, contact: contact, run: run };
+  }
+  function hermite(keys, t) {
+    /* keys: [t, ...values] over one cycle, t in [0, 1); periodic. */
+    var n = keys.length, i = 0;
+    while (i < n && keys[i][0] <= t) i++;
+    function at(k) { var turn = Math.floor(k / n), key = keys[k - turn * n]; return { t: key[0] + turn, v: key }; }
+    var a = at(i - 2), b = at(i - 1), c = at(i), d = at(i + 1), w = c.t - b.t, u = (t - b.t) / w, out = [];
+    var u2 = u * u, u3 = u2 * u;
+    for (var k = 1; k < b.v.length; k++) {
+      var m0 = (c.v[k] - a.v[k]) / (c.t - a.t) * w, m1 = (d.v[k] - b.v[k]) / (d.t - b.t) * w;
+      out.push((2 * u3 - 3 * u2 + 1) * b.v[k] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * c.v[k] + (u3 - u2) * m1);
+    }
+    return out;
+  }
+  /**
+   * Ankle of one foot during a stride: phase 0 = heel strike. Returns
+   * z before the hip, height above the ankle's rest height and pitch
+   * (toes down positive). During contact it moves back at ground speed.
+   */
+  function footPath(g, phase) {
+    phase -= Math.floor(phase);
+    var front = g.contact * 0.42, back = front - g.contact, d = g.duty, r = g.run;
+    if (phase < d) {
+      var s = phase / d, off = smooth(0.55, 1, s);
+      return { z: front - g.contact * s, y: off * mix(0.075, 0.095, r), pitch: -mix(0.28, 0.10, r) * (1 - smooth(0, 0.22, s)) + off * mix(0.52, 0.62, r), contact: true };
+    }
+    var q = (phase - d) / (1 - d), up = 1 - d;
+    var v = hermite([
+      [0, back, mix(0.075, 0.095, r), mix(0.52, 0.62, r)],
+      [0.20, back - mix(-0.06, 0.10, r), mix(0.15, 0.40, r), mix(0.75, 1.25, r)],
+      [0.45, mix(0.02, -0.10, r), mix(0.13, 0.42, r), mix(0.25, 0.95, r)],
+      [0.72, mix(front * 0.95, front + 0.10, r), mix(0.07, 0.24, r), mix(-0.12, 0.12, r)],
+      [0.92, front + 0.03, mix(0.02, 0.06, r), mix(-0.28, -0.12, r)],
+      [0.999, front, 0, -mix(0.28, 0.10, r)]
+    ], Math.min(q, 0.998));
+    /* Ease from the ground speed of the contact into the swing. */
+    var lead = Math.max(0, 1 - q / 0.12);
+    return { z: v[0] - lead * lead * q * up * g.stride * 0.3, y: Math.max(0, v[1]), pitch: v[2], contact: false };
+  }
+
+  /* ---------- Poses ----------
+     A pose is a flat object of numbers so that poses can be mixed. */
+  var REST = {
+    hx: 0, hy: 0.954, hz: 0, hrx: 0, hry: 0, hrz: 0,          // pelvis
+    srx: 0.02, sry: 0, srz: 0, nrx: 0, nry: 0, nrz: 0,        // spine, head
+    lx: 0.105, ly: 0, lz: 0.02, lp: 0, lt: 0.16,              // left foot: place, pitch, turned out
+    rx: -0.105, ry: 0, rz: -0.02, rp: 0, rt: 0.16,
+    kl: 0.10, kr: 0.10,                                       // knees apart
+    alx: 0, aly: 0, alz: 0.13, el: -0.24,                     // arms: shoulder angles, elbow
+    arx: 0, ary: 0, arz: -0.13, er: -0.28,
+    wl: 0, wr: 0,                                             // wrists
+    ihl: 0, hlx: 0.2, hly: 1, hlz: 0.3,                       // hand targets and their weight
+    ihr: 0, hrx_: -0.2, hry_: 1, hrz_: 0.3,
+    breath: 0, stick: 1                                       // stick: feet follow the ground
+  };
+  var KEYS = Object.keys(REST);
+  function pose(values) {
+    var p = {};
+    for (var i = 0; i < KEYS.length; i++) p[KEYS[i]] = REST[KEYS[i]];
+    if (values) for (var k in values) p[k] = values[k];
+    return p;
+  }
+  function blend(out, a, b, t) {
+    for (var i = 0; i < KEYS.length; i++) out[KEYS[i]] = mix(a[KEYS[i]], b[KEYS[i]], t);
+    return out;
+  }
+  /** Pose along keys [time, {values}]; every value eases on its own. */
+  function along(keys, t) {
+    var i = 1;
+    while (i < keys.length - 1 && keys[i][0] < t) i++;
+    var a = keys[i - 1], b = keys[i];
+    return blend({}, pose(a[1]), pose(b[1]), smooth(a[0], b[0], t));
+  }
+
+  /* Tool path: [time, hand, handle direction, edge direction, curve].
+     curve 0 eases in and out, 1 accelerates into the hit. */
+  var TOOL = {
+    chop: [
+      [0.00, [-0.20, 0.98, 0.34], [0.35, 0.50, 0.80], [0.5, -0.8, 0.3], 0],
+      [0.30, [-0.24, 1.22, 0.30], [0.10, 0.90, 0.30], [0.7, -0.3, 0.6], 0],
+      [0.62, [-0.27, 1.46, 0.12], [-0.42, 0.66, -0.62], [0.35, 0.72, 0.55], 0],
+      [0.75, [-0.25, 1.36, 0.36], [-0.62, 0.52, 0.42], [0.72, 0.25, 0.60], 1],
+      [0.86, [-0.03, 1.12, 0.50], [0.12, -0.04, 0.99], [0.95, -0.28, -0.12], 2],
+      [0.98, [-0.02, 1.11, 0.50], [0.13, -0.05, 0.99], [0.95, -0.28, -0.12], 0],
+      [1.14, [-0.16, 1.08, 0.38], [0.02, 0.12, 0.98], [0.93, -0.35, 0.03], 0],
+      [1.50, [-0.20, 0.98, 0.34], [0.35, 0.50, 0.80], [0.5, -0.8, 0.3], 0]
+    ],
+    smash: [
+      [0.00, [-0.24, 1.00, 0.34], [0.05, 0.70, 0.70], [0, -0.7, 0.7], 0],
+      [0.52, [-0.40, 1.70, -0.10], [0.05, 0.45, -0.88], [0, 0.88, 0.45], 0],
+      [0.68, [-0.36, 1.62, 0.22], [0.05, 0.95, -0.10], [0, 0.10, 0.99], 1],
+      [0.80, [-0.12, 1.12, 0.52], [0.05, 0.86, 0.50], [0, -0.50, 0.86], 2],
+      [0.92, [-0.13, 1.20, 0.44], [0.05, 0.92, 0.38], [0, -0.38, 0.92], 0],
+      [1.40, [-0.24, 1.00, 0.34], [0.05, 0.70, 0.70], [0, -0.7, 0.7], 0]
+    ],
+    /* Shovel: the handle direction points to the grip, the blade is below. */
+    dig: [
+      [0.00, [-0.20, 0.92, 0.40], [0.42, 0.86, -0.30], [0, 0.35, 0.93], 0],
+      [0.45, [-0.14, 1.10, 0.52], [0.22, 0.96, -0.16], [0, 0.18, 0.98], 0],
+      [0.72, [-0.12, 0.70, 0.62], [0.18, 0.95, -0.24], [0, 0.26, 0.96], 2],
+      [0.95, [-0.12, 0.58, 0.64], [0.18, 0.92, -0.34], [0, 0.36, 0.93], 0],
+      [1.25, [-0.14, 0.56, 0.62], [0.36, 0.62, -0.68], [0, 0.76, 0.65], 0],
+      [1.62, [-0.18, 0.84, 0.56], [0.58, 0.34, -0.72], [0.2, 0.92, 0.32], 0],
+      [1.88, [-0.40, 0.96, 0.42], [0.86, 0.20, -0.42], [-0.50, 0.70, -0.45], 0],
+      [2.50, [-0.20, 0.92, 0.40], [0.42, 0.86, -0.30], [0, 0.35, 0.93], 0]
+    ],
+    cast: [
+      [0.00, [-0.20, 1.02, 0.34], [0, 0.72, 0.69], [0, -0.69, 0.72], 0],
+      [0.52, [-0.24, 1.44, 0.10], [0, 0.72, -0.69], [0, 0.69, 0.72], 0],
+      [0.82, [-0.16, 1.30, 0.46], [0, 0.62, 0.78], [0, -0.78, 0.62], 2],
+      [1.00, [-0.14, 1.16, 0.48], [0, 0.30, 0.95], [0, -0.95, 0.30], 0],
+      [1.50, [-0.16, 1.04, 0.36], [0, 0.55, 0.83], [0, -0.83, 0.55], 0]
+    ]
+  };
+  /* What the rest of the body does meanwhile. */
+  var STANCE = { lx: 0.17, lz: 0.20, rx: -0.17, rz: -0.20, rt: 0.45, hy: 0.905 };
+  function stance(values) {
+    var p = pose(STANCE);
+    for (var k in values) p[k] = values[k];
+    return p;
+  }
+  var BODY = {
+    chop: [
+      [0.00, stance({ srx: 0.14, nrx: -0.04 })],
+      [0.62, stance({ hry: -0.38, sry: -0.52, srx: -0.02, srz: -0.10, hz: -0.07, hy: 0.915, nry: 0.72, lp: 0.12 })],
+      [0.86, stance({ hry: 0.16, sry: 0.30, srx: 0.30, srz: 0.05, hz: 0.07, hy: 0.855, nry: -0.12, nrx: -0.16, rp: 0.30 })],
+      [1.02, stance({ hry: 0.16, sry: 0.28, srx: 0.29, hz: 0.06, hy: 0.86, nry: -0.12, nrx: -0.14, rp: 0.25 })],
+      [1.50, stance({ srx: 0.14, nrx: -0.04 })]
+    ],
+    smash: [
+      [0.00, stance({ srx: 0.10, alx: -0.3, el: -0.6 })],
+      [0.52, stance({ hry: -0.22, sry: -0.34, srx: -0.16, hz: -0.06, nry: 0.40, nrx: 0.06, alx: -0.40, alz: 0.28, el: -0.9 })],
+      [0.80, stance({ hry: 0.14, sry: 0.30, srx: 0.32, hz: 0.08, hy: 0.85, nry: -0.18, nrx: -0.12, alx: 0.35, alz: 0.35, el: -0.5, rp: 0.25 })],
+      [0.95, stance({ hry: 0.10, sry: 0.22, srx: 0.24, hz: 0.05, hy: 0.87, nrx: -0.10, alx: 0.2, alz: 0.30, el: -0.6 })],
+      [1.40, stance({ srx: 0.10, alx: -0.3, el: -0.6 })]
+    ],
+    dig: [
+      [0.00, stance({ srx: 0.22, nrx: 0.12 })],
+      [0.45, stance({ srx: 0.16, hy: 0.92, nrx: 0.22 })],
+      [0.72, stance({ srx: 0.62, hy: 0.80, hz: 0.02, nrx: 0.10 })],
+      [1.25, stance({ srx: 0.72, hy: 0.74, hz: -0.10, nrx: 0.06 })],
+      [1.62, stance({ srx: 0.38, hy: 0.86, hz: -0.05, nrx: 0.12 })],
+      [1.88, stance({ srx: 0.26, sry: -0.50, hry: -0.28, hy: 0.89, nry: 0.10, nrx: 0.12 })],
+      [2.50, stance({ srx: 0.22, nrx: 0.12 })]
+    ],
+    cast: [
+      [0.00, stance({ srx: 0.04, alx: -0.3, el: -0.7 })],
+      [0.52, stance({ hry: -0.20, sry: -0.28, srx: -0.12, hz: -0.06, nry: 0.40, alx: -0.6, el: -0.7 })],
+      [0.82, stance({ hry: 0.08, sry: 0.12, srx: 0.18, hz: 0.07, hy: 0.88, alx: 0.1, alz: 0.3, el: -0.6 })],
+      [1.50, stance({ srx: 0.04, alx: -0.3, el: -0.7 })]
+    ]
+  };
+  /* Kneeling on the right knee, for everything done at the ground. */
+  var KNEEL = { hy: 0.50, hz: -0.06, srx: 0.42, lx: 0.15, lz: 0.30, rx: -0.13, rz: -0.36, rp: 0.95, ry: 0.06, rt: 0.05, lt: 0.10, nrx: 0.16 };
+
+  /* Sitting on the ground, knees up, forearms on the knees. */
+  var SIT = {
+    hy: 0.150, hz: -0.24, hrx: -0.18, srx: 0.46, nrx: -0.10,
+    lx: 0.15, lz: 0.27, rx: -0.15, rz: 0.22, lt: 0.22, rt: 0.22, kl: 0.20, kr: 0.20,
+    ihl: 1, hlx: 0.10, hly: 0.45, hlz: 0.31, ihr: 1, hrx_: -0.13, hry_: 0.44, hrz_: 0.27, wl: -0.5, wr: -0.45, stick: 1
+  };
+  function sit(values) {
+    var p = pose(SIT);
+    for (var k in values) p[k] = values[k];
+    return p;
+  }
+  var SIT_DOWN = [
+    [0.00, pose()],
+    [0.45, pose({ lz: 0.24, rz: 0.10, hy: 0.80, hz: -0.02, srx: 0.40, nrx: 0.12, alx: -0.30, arx: -0.25, el: -0.5, er: -0.5 })],
+    [0.95, sit({ hy: 0.46, hz: -0.16, hrx: 0.05, srx: 0.62, nrx: 0.0, ihl: 0.8, hlx: 0.17, hly: 0.58, hlz: 0.24, ihr: 1, hrx_: -0.32, hry_: 0.16, hrz_: -0.36, wr: 0.6, wl: 0 })],
+    [1.40, sit({ hy: 0.165, hrx: -0.24, srx: 0.30, ihl: 0.9, hlx: 0.15, hly: 0.50, hlz: 0.24, hrx_: -0.32, hry_: 0.09, hrz_: -0.46, wr: 0.9, sry: -0.16 })],
+    [2.00, sit()]
+  ];
+  var SIT_TIME = 2.0, STAND_TIME = 1.5;
+
+  var timing = {
+    ACTIONS: ACTIONS, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME,
+    reachFor: reachFor, gait: gait, footPath: footPath
+  };
+
+  /* ---------- Figure ---------- */
+  function create(THREE, parts, options) {
+    var reduced = options && options.reducedMotion;
+    var UPPER_ARM = -parts.elbowL.position.y, FOREARM = -parts.handL.position.y;
+    var THIGH = -parts.kneeL.position.y, SHIN = -parts.footL.position.y;
+    var ANKLE = 0.095, HAND = 0.108;   // ankle above the sole, wrist to the middle of the grip
+    var V = THREE.Vector3, Q = THREE.Quaternion;
+    var current = pose(), from = pose(), target = pose();
+    var fade = 1, fadeTime = 0.2, state = "", phase = 0, speed = 0, lean = 0, turn = 0, lastFace = null;
+    var dip = 0, dipSpeed = 0, lastVy = 0, tool = { w: 0, p: new V(), q: new Q() };
+    var toolRest = {}, slope = 0, clock = 0;
+    Object.keys(parts.handTools).forEach(function (type) { toolRest[type] = parts.handTools[type].rotation.x; });
+
+    var v1 = new V(), v2 = new V(), v3 = new V(), axisX = new V(), axisY = new V(), axisZ = new V();
+    var q1 = new Q(), q2 = new Q(), q3 = new Q(), qa = new Q(), e1 = new THREE.Euler(), m1 = new THREE.Matrix4();
+
+    /**
+     * Two-part limb: turns the upper and lower joint so that the end reaches
+     * `to` (space of the upper joint's parent). bend: direction in which the
+     * middle joint gives way; sign: +1 knees, -1 elbows. weight mixes with
+     * the angles already set.
+     */
+    function limb(upper, lower, l1, l2, to, bend, sign, weight) {
+      v1.copy(to).sub(upper.position);
+      var d = clamp(v1.length(), Math.abs(l1 - l2) + 0.02, l1 + l2 - 0.002);
+      v1.normalize();
+      var a = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
+      var b = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+      v2.copy(bend).addScaledVector(v1, -bend.dot(v1));
+      if (v2.lengthSq() < 1e-6) v2.set(0, 0, sign);
+      v2.normalize();
+      axisY.copy(v1).multiplyScalar(-Math.cos(a)).addScaledVector(v2, -Math.sin(a)).normalize();
+      axisX.crossVectors(v2, v1).multiplyScalar(sign).normalize();
+      axisZ.crossVectors(axisX, axisY);
+      q1.setFromRotationMatrix(m1.makeBasis(axisX, axisY, axisZ));
+      if (weight >= 0.999) { upper.quaternion.copy(q1); lower.quaternion.setFromAxisAngle(v3.set(1, 0, 0), sign * b); return; }
+      upper.quaternion.slerp(q1, weight);
+      lower.quaternion.slerp(q2.setFromAxisAngle(v3.set(1, 0, 0), sign * b), weight);
+    }
+
+    function idle(t, input) {
+      var b = Math.sin(t * 1.6), shift = Math.sin(t * 0.31) + 0.4 * Math.sin(t * 0.83);
+      var look = Math.sin(t * 0.23) + 0.6 * Math.sin(t * 0.57 + 1);
+      return pose({
+        hx: shift * 0.016, hy: 0.954 - Math.abs(shift) * 0.004, hrz: shift * 0.022, hry: shift * 0.03,
+        srx: 0.03 + b * 0.008, srz: -shift * 0.026, sry: -shift * 0.02 + look * 0.03,
+        nry: look * 0.22, nrx: Math.sin(t * 0.41) * 0.05, nrz: shift * 0.012,
+        alx: 0.02 + b * 0.012, alz: 0.13 + b * 0.008, el: -0.26 + b * 0.02,
+        arx: input.carrying ? -0.12 : 0.02 + b * 0.012, arz: -0.13 - b * 0.008, er: input.carrying ? -0.52 : -0.28,
+        breath: b
+      });
+    }
+
+    function moving(input, g) {
+      var l = footPath(g, phase), r = footPath(g, phase + 0.5), c = 2 * Math.PI * phase, run = g.run;
+      var fast = smooth(6.5, 9.2, speed), wade = input.wading ? 1 : 0;
+      /* The left leg is in front at phase 0. */
+      var swing = Math.cos(c - 0.25), bob = Math.cos(2 * c + mix(-0.5, 0.35 - g.duty * 2 * Math.PI, run));
+      var side = Math.sin(c + 0.4), arm = mix(0.42, 0.72 + fast * 0.25, run), carry = input.carrying ? 0.55 : 1;
+      return pose({
+        hy: mix(0.915, 0.885, run) + bob * mix(-0.018, -0.034, run) - Math.abs(slope) * 0.05,
+        hx: side * mix(0.020, 0.008, run), hz: 0,
+        hry: -swing * mix(0.10, 0.16, run), hrz: side * mix(0.045, 0.055, run), hrx: run * 0.10 + slope * 0.12,
+        srx: mix(0.04, 0.07 + fast * 0.12, run) + slope * 0.26, sry: swing * mix(0.20, 0.36, run), srz: -side * mix(0.045, 0.04, run) - lean,
+        nrx: -run * 0.10 - fast * 0.08 - slope * 0.22, nry: -swing * mix(0.10, 0.20, run), nrz: lean * 0.6,
+        lx: mix(0.085, 0.060, run), lz: l.z, ly: l.y * (1 + wade * 0.5), lp: l.pitch, lt: 0.10,
+        rx: -mix(0.085, 0.060, run), rz: r.z, ry: r.y * (1 + wade * 0.5), rp: r.pitch, rt: 0.10,
+        kl: 0.06, kr: 0.06,
+        alx: swing * arm + run * 0.12, alz: mix(0.12, 0.17, run) + wade * 0.35, aly: run * 0.25,
+        el: -mix(0.30, 1.45, run) - Math.max(0, -swing) * mix(0.22, 0.35, run),
+        arx: -swing * arm * carry + run * 0.12 - (input.carrying ? 0.12 : 0), arz: -mix(0.12, 0.17, run) - wade * 0.35, ary: -run * 0.25,
+        er: -mix(input.carrying ? 0.5 : 0.30, input.carrying ? 1.15 : 1.45, run) - Math.max(0, swing) * mix(0.22, 0.35, run) * carry,
+        breath: Math.sin(clock * 3.4) * run
+      });
+    }
+
+    function airborne(vy) {
+      var up = smooth(-3, 5, vy);
+      return pose({
+        hy: 0.96, srx: mix(0.16, 0.02, up), hrx: mix(0.10, -0.04, up), nrx: mix(0.22, -0.08, up),
+        lx: 0.11, ly: mix(0.10, 0.34, up), lz: mix(0.16, 0.26, up), lp: mix(0.25, 0.35, up),
+        rx: -0.11, ry: mix(0.06, 0.16, up), rz: mix(-0.06, -0.30, up), rp: mix(0.35, 0.95, up),
+        alx: mix(-0.55, -1.25, up), alz: mix(0.85, 0.35, up), el: mix(-0.6, -0.9, up),
+        arx: mix(-0.35, 0.35, up), arz: -mix(0.85, 0.40, up), er: mix(-0.6, -0.8, up), stick: 0
+      });
+    }
+
+    /* Hip frame to body frame for the swimming legs. */
+    function kickFoot(p, name, x, y, z, pitch) {
+      v1.set(x, y, z).applyEuler(e1.set(p.hrx, p.hry, p.hrz)).add(v2.set(p.hx, p.hy, p.hz));
+      p[name + "x"] = v1.x; p[name + "y"] = v1.y - ANKLE; p[name + "z"] = v1.z; p[name + "p"] = pitch + p.hrx;
+    }
+    function swimming(t, input) {
+      var forward = smooth(0.4, 2.2, speed), dive = input.diving ? 1 : 0;
+      /* Upright: treading water with sculling hands and a slow cycling kick. */
+      var a = t * 3.6, up = pose({
+        hy: 0.50 + Math.sin(t * 1.9) * 0.02, hz: -0.06, hrx: 0.20, srx: 0.06, nrx: -0.24, hry: Math.sin(a * 0.5) * 0.06,
+        alx: -0.95 + Math.sin(a) * 0.14, alz: 0.95 + Math.cos(a) * 0.35, aly: 0.35, el: -0.75 + Math.sin(a) * 0.12,
+        arx: -0.95 + Math.sin(a + 0.4) * 0.14, arz: -0.95 - Math.cos(a + 0.4) * 0.35, ary: -0.35, er: -0.75 + Math.sin(a + 0.4) * 0.12,
+        stick: 0, kl: 0.35, kr: 0.35
+      });
+      kickFoot(up, "l", 0.16, -0.68 + Math.sin(a) * 0.12, 0.10 + Math.cos(a) * 0.20, 0.5 + Math.sin(a) * 0.3);
+      kickFoot(up, "r", -0.16, -0.68 - Math.sin(a) * 0.12, 0.10 - Math.cos(a) * 0.20, 0.5 - Math.sin(a) * 0.3);
+      /* Forward: crawl at the surface, a wide breaststroke below it. */
+      var c = t * 4.4, kick = Math.sin(t * 13) * 0.13, roll = Math.sin(c) * 0.36 * (1 - dive);
+      var flat = pose({
+        hy: mix(0.80, 0.95, dive), hz: -0.10, hrx: mix(1.42, 1.48 - clamp(input.vy * 0.28, -0.6, 0.6), dive), hrz: 0, hry: roll,
+        srx: -0.10, nrx: mix(-0.50, -0.42, dive), nry: Math.max(0, Math.sin(c + 0.6)) * 0.75 * (1 - dive), stick: 0, kl: 0.02, kr: 0.02
+      });
+      kickFoot(flat, "l", 0.09, -0.80, kick, 1.05);
+      kickFoot(flat, "r", -0.09, -0.80, -kick, 1.05);
+      function crawl(p, arm, elbow, side, s) {
+        /* One turn of the arm: reach ahead, pull under the body, over the water. */
+        var k = s / (2 * Math.PI), f = k - Math.floor(k), over = smooth(0.55, 0.70, f) * (1 - smooth(0.86, 1, f));
+        p[arm + "x"] = -Math.PI + 0.10 + 2 * Math.PI * (f < 0.55 ? f / 0.55 * 0.5 : 0.5 + (f - 0.55) / 0.45 * 0.5) * 1;
+        p[arm + "z"] = side * (0.10 + over * 0.55);
+        p[elbow] = f < 0.55 ? -Math.sin(f / 0.55 * Math.PI) * 0.95 : -over * 1.35 - 0.08;
+      }
+      if (dive) {
+        var s = (t * 0.62) % 1, pull = smooth(0.30, 0.62, s) - smooth(0.70, 1, s), glide = 1 - pull;
+        flat.alx = -mix(1.0, 3.0, glide); flat.arx = flat.alx;
+        flat.alz = mix(0.55, 0.12, glide) + Math.sin(pull * Math.PI) * 0.65; flat.arz = -flat.alz;
+        flat.el = flat.er = -0.12 - Math.sin(pull * Math.PI) * 0.7;
+      } else {
+        crawl(flat, "al", "el", 1, c);
+        crawl(flat, "ar", "er", -1, c + Math.PI);
+      }
+      return blend({}, up, flat, forward);
+    }
+
+    function sitting(rest, t) {
+      var b = Math.sin(t * 1.3), p, look = Math.sin(t * 0.19) + 0.6 * Math.sin(t * 0.47 + 2);
+      if (rest.leaving) p = along(SIT_DOWN, SIT_TIME * (1 - smooth(0, 1, rest.t / STAND_TIME)));
+      else p = along(SIT_DOWN, Math.min(rest.t, SIT_TIME));
+      var calm = rest.leaving ? 0 : smooth(SIT_TIME - 0.5, SIT_TIME + 1, rest.t);
+      p.srx += b * 0.014 * calm; p.hly += b * 0.006 * calm; p.hry_ += b * 0.006 * calm;
+      p.nry += look * 0.26 * calm * (1 - rest.asleep); p.nrx += calm * (Math.sin(t * 0.37) * 0.05 + rest.asleep * 0.55);
+      p.srx += rest.asleep * 0.22 * calm;
+      p.breath = b;
+      return p;
+    }
+
+    /** Work at the ground or at hand height; h: height of the thing. */
+    function handWork(action, t) {
+      var a = ACTIONS[action.type], h = action.height == null ? 0.05 : action.height, p;
+      var reach = smooth(0, a.impact * 0.85, t) * (1 - smooth(Math.max(a.free, a.impact + 0.1), a.duration, t));
+      var low = 1 - smooth(0.35, 1.0, h);
+      p = blend({}, pose({ srx: 0.10 }), blend({}, pose({ srx: 0.12, lz: 0.14, rz: -0.12, hy: 0.93, nrx: -0.05 }), pose(KNEEL), low), reach);
+      var z = clamp(action.distance == null ? 0.52 : action.distance, 0.34, 0.60), grab = smooth(a.impact * 0.45, a.impact, t) * (1 - smooth(a.impact + 0.12, a.duration * 0.92, t));
+      p.ihr = grab; p.hrx_ = -0.06; p.hry_ = clamp(h + 0.10, 0.10, 1.85); p.hrz_ = z;
+      p.wr = -0.25;
+      p.nrx += 0.12 * reach * low - (1 - low) * 0.15 * reach * smooth(1.3, 1.8, h);
+      if (action.type === "plant" || action.type === "scoop") {
+        p.ihl = grab; p.hlx = 0.08; p.hly = p.hry_; p.hlz = z;
+        /* Pressing the soil down with both hands. */
+        if (action.type === "plant" && t > a.impact) { var press = Math.sin((t - a.impact) * 15) * 0.025; p.hly += press; p.hry_ -= press; }
+      } else {
+        /* The free hand rests on the raised knee. */
+        p.ihl = reach * low; p.hlx = 0.17; p.hly = 0.56; p.hlz = 0.24;
+      }
+      if (action.type === "scoop") {
+        /* Both hands to the mouth. */
+        var sip = smooth(1.02, 1.42, t) * (1 - smooth(1.95, 2.25, t)), dipped = grab;
+        p.ihl = p.ihr = Math.max(dipped, sip);
+        p.hly = p.hry_ = mix(p.hry_, 1.00, sip); p.hlz = p.hrz_ = mix(z, 0.42, sip);
+        p.hlx = mix(0.07, 0.045, sip); p.hrx_ = -p.hlx; p.wl = p.wr = -0.5 * sip;
+        p.nrx += sip * -0.10;
+      }
+      return p;
+    }
+
+    /** Hand to the mouth on top of whatever the legs do. */
+    function handToMouth(p, action, t) {
+      var a = ACTIONS[action.type], w = smooth(0, 0.45, t) * (1 - smooth(a.duration - 0.5, a.duration, t));
+      var tilt = action.type === "drink" ? smooth(0.55, 1.0, t) * (1 - smooth(1.35, 1.6, t)) : 0;
+      var chew = action.type === "eat" ? Math.sin(t * 13) * 0.02 : 0;
+      /* With a tool in the right hand the left one is used. */
+      var left = action.left, sway = p.sry;
+      var x = (left ? 1 : -1) * 0.045 + Math.sin(sway + p.hry) * 0.15, y = p.hy + 0.585 + tilt * 0.03, z = p.hz + 0.20 + Math.sin(p.srx + p.hrx) * 0.6;
+      if (left) { p.ihl = w; p.hlx = x; p.hly = y; p.hlz = z; p.wl = -0.5 * w; }
+      else { p.ihr = w; p.hrx_ = x; p.hry_ = y; p.hrz_ = z; p.wr = -0.5 * w; }
+      p.nrx = mix(p.nrx, -tilt * 0.36 + chew + 0.06, w); p.nry = mix(p.nry, 0, w);
+    }
+
+    function toolAt(keys, t, outP, outQ) {
+      var i = 1;
+      while (i < keys.length - 1 && keys[i][0] < t) i++;
+      var a = keys[i - 1], b = keys[i], u = clamp((t - a[0]) / (b[0] - a[0]), 0, 1);
+      u = b[4] === 2 ? u : b[4] === 1 ? u * u : u * u * (3 - 2 * u);
+      outP.set(mix(a[1][0], b[1][0], u), mix(a[1][1], b[1][1], u), mix(a[1][2], b[1][2], u));
+      frame(a, qa); frame(b, outQ);
+      outQ.copy(qa.slerp(outQ, u));
+    }
+    function frame(key, out) {
+      axisY.fromArray(key[2]).normalize();
+      axisZ.fromArray(key[3]).addScaledVector(axisY, -axisY.dot(axisZ)).normalize();
+      axisX.crossVectors(axisY, axisZ);
+      out.setFromRotationMatrix(m1.makeBasis(axisX, axisY, axisZ));
+    }
+
+    var hipsQ = new Q(), spineQ = new Q(), ground = [0, 0];
+    /** Writes a pose to the joints. */
+    function apply(p, input, dt) {
+      parts.body.rotation.set(0, 0, 0);
+      parts.body.position.set(0, 0, 0);
+      var gl = p.stick * clamp(input.ground(p.lx, p.lz), -0.45, 0.45), gr = p.stick * clamp(input.ground(p.rx, p.rz), -0.45, 0.45);
+      var follow = 1 - Math.exp(-dt * 18);
+      ground[0] += (gl - ground[0]) * follow; ground[1] += (gr - ground[1]) * follow;
+      gl = ground[0]; gr = ground[1];
+      var lower = Math.min(0, gl + p.ly, gr + p.ry);
+      parts.hips.position.set(p.hx, p.hy + lower * 0.9 - dip, p.hz);
+      parts.hips.rotation.set(p.hrx, p.hry, p.hrz);
+      parts.spine.rotation.set(p.srx, p.sry, p.srz);
+      parts.head.rotation.set(p.nrx, p.nry, p.nrz);
+      parts.torso.scale.set(1 + p.breath * 0.006, 1, 1 + p.breath * 0.018);
+      hipsQ.copy(parts.hips.quaternion).invert();
+      spineQ.copy(parts.hips.quaternion).multiply(parts.spine.quaternion);
+      leg(parts.legL, parts.kneeL, parts.footL, p.lx, p.ly + gl, p.lz, p.lp, p.lt, p.kl, gl, p.stick);
+      leg(parts.legR, parts.kneeR, parts.footR, p.rx, p.ry + gr, p.rz, p.rp, -p.rt, -p.kr, gr, p.stick);
+      parts.armL.rotation.set(p.alx, p.aly, p.alz);
+      parts.armR.rotation.set(p.arx, p.ary, p.arz);
+      parts.elbowL.rotation.set(p.el, 0, 0);
+      parts.elbowR.rotation.set(p.er, 0, 0);
+      parts.handL.rotation.set(p.wl, 0, 0);
+      parts.handR.rotation.set(p.wr, 0, 0);
+      if (p.ihl > 0.001) arm(parts.armL, parts.elbowL, v3b.set(p.hlx, p.hly - dip, p.hlz), 1, p.ihl);
+      if (p.ihr > 0.001) arm(parts.armR, parts.elbowR, v3b.set(p.hrx_, p.hry_ - dip, p.hrz_), -1, p.ihr);
+    }
+    var v3b = new V(), pole = new V(), end = new V();
+    function leg(upper, lower, foot, x, y, z, pitch, out, apart, slopeY, stick) {
+      end.set(x, y + ANKLE, z).sub(parts.hips.position).applyQuaternion(hipsQ);
+      limb(upper, lower, THIGH, SHIN, end, pole.set(Math.sin(apart), 0, 1), 1, 1);
+      /* Sole flat on the ground, whatever the leg does. */
+      q1.copy(parts.hips.quaternion).multiply(upper.quaternion).multiply(lower.quaternion).invert();
+      q2.setFromEuler(e1.set(pitch - Math.atan(slope) * stick * 0.9, out, 0, "YXZ"));
+      foot.quaternion.copy(q1).multiply(q2);
+    }
+    function arm(upper, lower, to, side, weight) {
+      end.copy(to).sub(parts.hips.position).applyQuaternion(q3.copy(parts.hips.quaternion).invert()).sub(parts.spine.position)
+        .applyQuaternion(q3.copy(parts.spine.quaternion).invert());
+      limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
+    }
+    /* How far a tool may lie turned in the fist (radians around the grip). */
+    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], shovel: [-2.6, -0.35] };
+    /**
+     * Both arms from the place of the tool; weight fades it in and out. both:
+     * place of the left hand on the tool. The handle turns in the fist as far
+     * as it can so that the wrist stays straight; slide moves the fist along it.
+     */
+    function holdTool(type, weight, both, slide) {
+      var held = parts.handTools[type], range = FIST[type], middle = (range[0] + range[1]) / 2, theta = toolRest[type], wrist = 0;
+      if (!held) return;
+      for (var round = 0; round < 3; round++) {
+        q2.copy(tool.q).multiply(q3.setFromAxisAngle(v3.set(1, 0, 0), -theta));
+        v3b.set(0, -HAND, 0).applyQuaternion(q2);
+        v3b.subVectors(tool.p, v3b);
+        v3b.y -= dip;
+        qa.copy(q2);
+        if (round < 2) {
+          keepArm.copy(parts.armR.quaternion); keepElbow.copy(parts.elbowR.quaternion);
+          arm(parts.armR, parts.elbowR, v3b, -1, 1);
+          q1.copy(spineQ).multiply(parts.armR.quaternion).multiply(parts.elbowR.quaternion).invert();
+          axisY.set(0, 1, 0).applyQuaternion(tool.q).applyQuaternion(q1);
+          theta = Math.atan2(axisY.z, axisY.y);
+          theta = clamp(middle + Math.atan2(Math.sin(theta - middle), Math.cos(theta - middle)), range[0], range[1]);
+          parts.armR.quaternion.copy(keepArm); parts.elbowR.quaternion.copy(keepElbow);
+        }
+      }
+      arm(parts.armR, parts.elbowR, v3b, -1, weight);
+      q1.copy(spineQ).multiply(parts.armR.quaternion).multiply(parts.elbowR.quaternion).invert().multiply(qa);
+      if (q1.w < 0) q1.set(-q1.x, -q1.y, -q1.z, -q1.w);
+      /* No wrist turns further than this. */
+      var limit = 1.2, angle = 2 * Math.acos(clamp(q1.w, 0, 1));
+      if (angle > limit) q1.slerp(q2.identity(), 1 - limit / angle);
+      parts.handR.quaternion.slerp(q1, weight);
+      held.rotation.x = mix(toolRest[type], theta, weight);
+      slide = (slide || 0) * weight;
+      held.position.y = -HAND - slide * Math.cos(held.rotation.x);
+      held.position.z = -slide * Math.sin(held.rotation.x);
+      if (!both) return;
+      /* The left hand goes to its place on the handle. */
+      parts.body.updateMatrixWorld(true);
+      v3b.set(both[0], both[1], both[2]);
+      held.localToWorld(v3b);
+      parts.body.worldToLocal(v3b);
+      v2.copy(v3b).sub(end.set(0.182, 1.30, 0)).normalize();
+      v3b.addScaledVector(v2, -HAND * 0.8);
+      arm(parts.armL, parts.elbowL, v3b, 1, weight);
+    }
+    var keepArm = new Q(), keepElbow = new Q();
+
+    /**
+     * input: time, speed, face, grounded, vy, wading, swimming, diving,
+     * carrying (tool type or null), ground(x, z) height below a point of the
+     * body frame, rest {t, leaving, asleep} or null, action {type, t, height,
+     * distance, left} or null, fishing (rod in use), landed (fall speed).
+     */
+    function update(dt, input) {
+      var t = input.time * (reduced ? 0.6 : 1), action = input.action, spec = action && ACTIONS[action.type];
+      clock = t;
+      speed += (input.speed - speed) * (1 - Math.exp(-dt * 9));
+      if (lastFace == null) lastFace = input.face;
+      var df = Math.atan2(Math.sin(input.face - lastFace), Math.cos(input.face - lastFace));
+      lastFace = input.face;
+      turn += (clamp(df / Math.max(dt, 0.001), -5, 5) - turn) * (1 - Math.exp(-dt * 7));
+      lean = clamp(turn * speed * 0.006, -0.22, 0.22);
+      var rise = (input.ground(0, 0.55) - input.ground(0, -0.55)) / 1.1;
+      slope += (clamp(rise, -0.75, 0.75) - slope) * (1 - Math.exp(-dt * 10));
+
+      /* Knees take up the landing. */
+      if (input.landed > 0) dipSpeed += clamp(input.landed * 0.19, 0, 2.2);
+      dipSpeed += (-dip * 130 - dipSpeed * 17) * dt;
+      dip = clamp(dip + dipSpeed * dt, -0.04, 0.34);
+
+      var full = spec && !spec.upper;
+      var next = input.swimming ? "swim" : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
+      if (next !== state) {
+        for (var i = 0; i < KEYS.length; i++) from[KEYS[i]] = current[KEYS[i]];
+        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? 0.16 : next === "swim" || state === "swim" ? 0.45 : 0.28;
+        fade = 0; state = next;
+      }
+      var p;
+      if (state === "swim") p = swimming(t, input);
+      else if (state === "rest") p = sitting(input.rest, t);
+      else if (state === "air") p = airborne(input.vy);
+      else if (full) p = BODY[action.type] ? along(BODY[action.type], action.t) : action.type === "build" ? building(action) : handWork(action, action.t);
+      else {
+        p = idle(t, input);
+        if (speed > 0.12) {
+          var g = gait(Math.max(speed, 0.8));
+          phase = (phase + dt * speed / g.stride) % 1;
+          p = blend({}, p, moving(input, g), smooth(0.12, 1.1, speed));
+        }
+        if (input.fishing && !input.reeling) { p.srx += 0.03; p.nry *= 0.3; p.nrx = 0.05; }
+      }
+      if (spec && spec.upper && state !== "swim") handToMouth(p, action, action.t);
+      fade = fadeTime ? Math.min(1, fade + dt / fadeTime) : 1;
+      blend(current, from, p, smooth(0, 1, fade));
+      apply(current, input, dt);
+
+      /* Tools are placed by the path of the tool itself. */
+      var path = full && TOOL[action.type], want = 0, both = null, type = input.carrying;
+      if (path && type) {
+        toolAt(path, action.t, tool.p, tool.q);
+        want = 1;
+        both = action.type === "chop" ? [0, -0.125, 0] : action.type === "dig" ? [0, 0.58, 0] : null;
+      } else if (full && action.type === "build" && type) {
+        toolAt(BUILD_TOOL, (action.t % 0.6), tool.p, tool.q);
+        want = 1;
+      } else if (input.fishing && type === "rod" && state === "walk") {
+        tool.p.set(-0.12, 1.02 + Math.sin(t * 1.3) * 0.006, 0.34);
+        var lift = input.reeling ? 0.95 + Math.sin(t * 5) * 0.10 : input.bite ? 0.70 + Math.sin(t * 21) * 0.03 : 0.52;
+        frame([0, 0, [0.04, Math.sin(lift), Math.cos(lift)], [0, -Math.cos(lift), Math.sin(lift)]], tool.q);
+        want = 1;
+        both = input.reeling ? [0.06, -0.13 + Math.sin(t * 14) * 0.035, -0.075 + Math.cos(t * 14) * 0.035] : [0.03, -0.27, 0];
+      }
+      tool.w += clamp(want - tool.w, -dt / 0.22, dt / 0.16);
+      if (tool.w > 0 && type) holdTool(type, smooth(0, 1, tool.w), want ? both : null, type === "shovel" ? 0.15 : 0);
+      else if (type) { parts.handTools[type].rotation.x = toolRest[type]; parts.handTools[type].position.set(0.022, -HAND, 0); }
+    }
+
+    var BUILD_TOOL = [
+      [0.00, [-0.18, 0.62, 0.42], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0],
+      [0.26, [-0.22, 0.92, 0.26], [0.05, 0.95, -0.25], [0, 0.25, 0.95], 0],
+      [0.42, [-0.16, 0.52, 0.46], [0.05, 0.22, 0.97], [0, -0.97, 0.22], 2],
+      [0.60, [-0.18, 0.62, 0.42], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0]
+    ];
+    function building(action) {
+      var hit = Math.cos((action.t % 0.6 - 0.42) / 0.6 * 2 * Math.PI);
+      var p = pose(KNEEL);
+      p.srx += hit * 0.07; p.sry = hit * 0.10;
+      p.ihl = 1; p.hlx = 0.12; p.hly = 0.42; p.hlz = 0.50;
+      return p;
+    }
+
+    return {
+      update: update,
+      /** For checks: the pose last shown. */
+      get pose() { return current; }
+    };
+  }
+
+  timing.create = create;
+  InselAdventure.PlayerAnimation = timing;
+  if (typeof module !== "undefined" && module.exports) module.exports = timing;
+})(typeof globalThis !== "undefined" ? globalThis : this);

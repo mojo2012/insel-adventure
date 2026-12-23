@@ -190,9 +190,6 @@
     var blocks = options.boulders.map(function (g, i) { return paint(THREE, g.clone(), 40 + i); }), low = paint(THREE, options.rock.clone(), 50);
     var material = options.rockMaterial;
     material.vertexColors = true;
-    /* Cast from the lit side: tall walls the sun only grazes would otherwise
-       be hatched by their own shadow. */
-    material.shadowSide = THREE.FrontSide;
     var foamMap = foamTexture(THREE), buckets = {}, foams = {}, triangles = 0;
     var foamMaterial = new THREE.MeshLambertMaterial({ map: foamMap, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     var tints = [0xffffff, 0xe9e4da, 0xdadfe2, 0xf0e4d0, 0xcfd2d0].map(function (c) { return new THREE.Color(c); });
@@ -237,7 +234,7 @@
         name = big ? "block" + pick : "rock"; shape = big ? blocks[pick] : low;
         sx = rock.r * 1.15; sz = rock.r * 0.86;
         if (rock.kind === "reef") y = rock.h * 0.15 + 0.1 * Math.sin(i * 7) - Math.max(0, -ground - 2.5) * 0.04;
-        else y = Math.max(ground, -0.6) + rock.h * 0.42;
+        else y = Math.max(ground, -0.6) + rock.h * 0.20;
         /* Deep water: pull the block down instead of letting it float. */
         if (rock.kind === "reef" && ground < y - sy) { var top = y + sy; sy = (top - ground + 0.5) / 2; y = top - sy; }
         if (reach && y + sy > 0.35) options.addSolid(rock.x - cos * (sx - sz), rock.z + sin * (sx - sz), rock.x + cos * (sx - sz), rock.z - sin * (sx - sz), sz * 0.82);

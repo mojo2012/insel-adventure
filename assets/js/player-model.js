@@ -8,7 +8,7 @@
  * about 1.84 m tall; its left side is +X.
  *
  * InselAdventure.PlayerModel.create(THREE, options) returns the root group
- * and the named joints that game-app.js animates.
+ * and the named joints that player-animation.js moves.
  */
 (function (global) {
   "use strict";
