@@ -2481,7 +2481,8 @@ function boulderMaterials() {
 }
 function updateBoulderVisual(b) {
   var scale = IA.BoulderRules.scaleFor(b.hitsLeft, b.maxHits);
-  b.group.visible = b.hitsLeft > 0 || b.rubble.visible;
+  b.group.visible = b.nearVisible !== false &&
+    (b.hitsLeft > 0 || b.rubble.visible);
   b.main.visible = b.hitsLeft > 0;
   b.main.scale.set(b.s * 1.08 * scale, b.s * 0.88 * scale, b.s * 0.98 * scale);
   b.main.position.y = b.s * 0.40 * scale;
@@ -2548,6 +2549,7 @@ function addBoulder(x, z, s) {
   var b = {
     id: id, x: x, z: z, s: s, group: g, main: main, cracks: cracks,
     rubble: rubble, maxHits: maxHits, hitsLeft: maxHits, shake: 0,
+    nearVisible: true,
     collider: addCollider(x, z, s * 0.92)
   };
   boulders.push(b);
@@ -2595,6 +2597,285 @@ function addBoulder(x, z, s) {
     var s2 = 1.5 + rng() * 1.9 + (h2 > H(70) ? rng() * 0.7 : 0);
     if (validSpot(x2, z2, s2)) addBoulder(x2, z2, s2);
   }
+})();
+
+/* ================= Stone fields (Steinfelder) =================
+   Substantially more stone, placed geologically instead of evenly:
+   whole scree fields at cliff feet, on mountain slopes, along river
+   banks and gorges and on rocky coasts, each mixing small scree,
+   medium rocks, hammer-smashable boulders and (added with the other
+   resource nodes below) gatherable stone piles. Meadows, trails,
+   the spawn beach and landmark clearings stay free, and every new
+   collider keeps a clear corridor on the trails so routes through
+   cliff country remain traversable.
+
+   Everything here is appended after the original boulder/node
+   generation and draws from its own seeded RNG (the main `rng` is
+   swapped out and restored), so existing boulder ids and node
+   indices - and therefore old save games - stay exactly valid.
+   Scree and medium rocks are instanced "rock" parts in the chunk
+   batcher; boulders are distance-culled as whole groups. */
+var stoneFields = [];
+var stoneStats = { fields: 0, fieldBoulders: 0, scatterBoulders: 0,
+  scree: 0, mediumRocks: 0, fieldNodes: 0, scatterNodes: 0 };
+var stoneRng = mulberry(20261224);
+function withStoneRng(fn) {
+  var mainRng = rng;
+  rng = stoneRng;
+  try { return fn(); } finally { rng = mainRng; }
+}
+function trailDist(x, z) { return terrain.trailDistanceAt(x, z); }
+function landmarkDist(x, z) {
+  var best = 1e9;
+  for (var i = 0; i < LANDMARKS.length; i++) {
+    best = Math.min(best, Math.hypot(x - LANDMARKS[i].x, z - LANDMARKS[i].z));
+  }
+  return best;
+}
+/* A spot for a new smashable boulder: dry, not too steep, clear of
+   trails/spawn/landmarks/river channel and of other boulders. */
+function stoneBoulderSpot(x, z, s, minGap) {
+  var h = groundH(x, z);
+  if (h < 0.9 || inLake(x, z) || groundSlope(x, z) > 1.0) return false;
+  if (coastDist(x, z) > 0.988) return false;
+  if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 72) return false;
+  if (trailDist(x, z) < s + 9) return false;
+  if (landmarkDist(x, z) < 34) return false;
+  var ri = riverInfo(x, z);
+  if (ri && !ri.dry && ri.dist < 11) return false;
+  for (var i = 0; i < boulders.length; i++) {
+    if (Math.hypot(x - boulders[i].x, z - boulders[i].z) <
+        s + boulders[i].s + minGap) return false;
+  }
+  return true;
+}
+/* Distance-cull whole boulder groups (main rock, cracks, rubble);
+   called with the chunk visibility update. */
+function updateBoulderVisibility(cx, cz) {
+  var viewDist = softwareRenderer ? 300 : (innerWidth < 700 ? 420 : 560);
+  var view2 = viewDist * viewDist;
+  for (var i = 0; i < boulders.length; i++) {
+    var b = boulders[i];
+    var dx = b.x - cx, dz = b.z - cz;
+    var near = dx * dx + dz * dz < view2;
+    if (near !== b.nearVisible) {
+      b.nearVisible = near;
+      updateBoulderVisual(b);
+    }
+  }
+}
+(function plantStoneFields() {
+  withStoneRng(function () {
+    var rand = stoneRng;
+    /* Geological score for a field centre; -1 rejects the spot. */
+    function fieldScore(x, z, nearSpawn) {
+      var h = groundH(x, z);
+      var slope = groundSlope(x, z);
+      var d = coastDist(x, z);
+      if (h < 1.0 || d > 0.99 || slope > 0.95 || inLake(x, z, 26)) return -1;
+      if (trailDist(x, z) < 58) return -1;
+      if (landmarkDist(x, z) < 85) return -1;
+      if (!nearSpawn && Math.hypot(x - SPAWN.x, z - SPAWN.z) < 150) return -1;
+      if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(430)) return -1;
+      var ri = riverInfo(x, z);
+      if (ri && !ri.dry && ri.dist < 18) return -1;
+      var moistureHere = moisture(x, z);
+      var score = smooth(0.10, 0.45, slope) * 2.1 -
+        smooth(0.78, 0.98, slope) * 1.2;
+      if (h > H(40)) score += 1.1;
+      if (h > H(75)) score += 0.8;
+      if (d > 0.90 && slope > 0.16) score += 1.5;      // rocky coast
+      if (ri && ri.dist >= 18 && ri.dist < 120) {
+        score += 1.6 * (1 - ri.dist / 140) + (ri.dry ? 0.7 : 0);
+      }
+      score -= moistureHere * 0.9;                       // dry = rocky
+      if (moistureHere > 0.22 && slope < 0.16 && h < H(38)) score -= 2.4;
+      /* Patchy geology bands instead of a uniform sprinkle. */
+      score += vnoise(x * 0.0016 + 31.0, z * 0.0016 - 17.0) * 1.15;
+      return score;
+    }
+    function fieldKind(x, z) {
+      var ri = riverInfo(x, z);
+      if (ri && ri.dist < 120) return ri.dry ? "gorge" : "riverbank";
+      if (coastDist(x, z) > 0.90) return "coast";
+      if (groundH(x, z) > H(55)) return "mountain";
+      return "cliff-foot";
+    }
+    function makeField(x, z) {
+      var rx = 24 + rand() * 22, rz = 16 + rand() * 18;
+      /* Talus aprons spread downhill from the field centre. */
+      var gx = groundH(x + 9, z) - groundH(x - 9, z);
+      var gz = groundH(x, z + 9) - groundH(x, z - 9);
+      var gl = Math.hypot(gx, gz) || 1;
+      var field = {
+        x: x, z: z, rx: rx, rz: rz, rot: rand() * Math.PI,
+        downX: -gx / gl, downZ: -gz / gl, kind: fieldKind(x, z)
+      };
+      stoneFields.push(field);
+      /* Streamed forest keeps out of the scree so the field reads
+         as open stone ground; detailed trees may still stand in it. */
+      if (forestStreamer) {
+        forestStreamer.exclusions.push(
+          { x: x, z: z, r: Math.min(rx, rz) * 0.95 });
+      }
+      return field;
+    }
+    /* One field inland from the starting beach (off to the side, so
+       the spawn and the trails stay clear) so stone is findable and
+       the hammer useful right away. */
+    var starter = null, starterScore = -1;
+    for (var t = 0; t < 900; t++) {
+      var sx = SPAWN.x + (rand() < 0.5 ? -1 : 1) * (95 + rand() * 175);
+      var sz = SPAWN.z - (140 + rand() * 170);
+      /* Rocky, but also reasonably close so it is found early. */
+      var ss = fieldScore(sx, sz, true) -
+        Math.hypot(sx - SPAWN.x, sz - SPAWN.z) / 240;
+      if (ss > starterScore) { starterScore = ss; starter = { x: sx, z: sz }; }
+    }
+    if (starter) makeField(starter.x, starter.z);
+    /* Island-wide fields from biased geological candidates. */
+    var target = config.areaCount(52);
+    var candidates = [];
+    var tries = target * 200;
+    for (var i = 0; i < tries; i++) {
+      var mode = rand(), x, z;
+      if (mode < 0.34) {                    // mountain slopes
+        var peak = PEAKS[Math.floor(rand() * PEAKS.length)];
+        var pa = rand() * Math.PI * 2, pd = D(110) + rand() * D(340);
+        x = peak.x + Math.cos(pa) * pd; z = peak.z + Math.sin(pa) * pd;
+      } else if (mode < 0.54) {             // rocky coast ring
+        var ca = rand() * Math.PI * 2;
+        var cd = 0.895 + rand() * 0.09;
+        x = Math.cos(ca) * coastRadius(ca) * cd;
+        z = Math.sin(ca) * coastRadius(ca) * cd;
+      } else if (mode < 0.76) {             // river banks / gorges
+        var river = RIVERS[Math.floor(rand() * RIVERS.length)];
+        var pt = river.path[Math.floor(rand() * river.path.length)];
+        var ra = rand() * Math.PI * 2, rd = 24 + rand() * 78;
+        x = pt.x + Math.cos(ra) * rd; z = pt.z + Math.sin(ra) * rd;
+      } else {                              // anywhere (score decides)
+        var ua = rand() * Math.PI * 2;
+        var ud = Math.sqrt(rand()) * 0.985;
+        x = Math.cos(ua) * coastRadius(ua) * ud;
+        z = Math.sin(ua) * coastRadius(ua) * ud;
+      }
+      var score = fieldScore(x, z, false);
+      if (score > 0.55) candidates.push({ x: x, z: z, score: score });
+    }
+    candidates.sort(function (a, b) { return b.score - a.score; });
+    var spacing = D(185);
+    for (var pass = 0; pass < 2 && stoneFields.length < target; pass++) {
+      for (var c = 0; c < candidates.length && stoneFields.length < target; c++) {
+        var cand = candidates[c];
+        var clear = true;
+        for (var f = 0; f < stoneFields.length; f++) {
+          if (Math.hypot(cand.x - stoneFields[f].x,
+              cand.z - stoneFields[f].z) < spacing) { clear = false; break; }
+        }
+        if (clear) makeField(cand.x, cand.z);
+      }
+      spacing = D(128);
+    }
+    stoneStats.fields = stoneFields.length;
+    /* Fill every field: boulders, medium rocks and small scree with
+       a density falloff towards the rim, biased downhill. */
+    function fieldPoint(field) {
+      var a = rand() * Math.PI * 2;
+      var r = Math.sqrt(rand());
+      var lx = Math.cos(a) * r * field.rx, lz = Math.sin(a) * r * field.rz;
+      var cos = Math.cos(field.rot), sin = Math.sin(field.rot);
+      var apron = r * field.rx * 0.20;
+      return {
+        x: field.x + lx * cos - lz * sin + field.downX * apron,
+        z: field.z + lx * sin + lz * cos + field.downZ * apron,
+        r: r
+      };
+    }
+    stoneFields.forEach(function (field) {
+      var i, p, s;
+      var boulderCount = 3 + Math.floor(rand() * 4);
+      for (i = 0; i < boulderCount * 9 && boulderCount > 0; i++) {
+        p = fieldPoint(field);
+        s = rand() < 0.18 ? 2.7 + rand() * 0.9 : 1.4 + rand() * 1.25;
+        if (stoneBoulderSpot(p.x, p.z, s, 2.2)) {
+          addBoulder(p.x, p.z, s);
+          stoneStats.fieldBoulders++;
+          boulderCount--;
+        }
+      }
+      var mediumCount = 14 + Math.floor(rand() * 16);
+      for (i = 0; i < mediumCount * 6 && mediumCount > 0; i++) {
+        p = fieldPoint(field);
+        if (rand() < p.r * 0.45) continue;
+        s = 0.75 + rand() * 0.8;
+        var mh = groundH(p.x, p.z);
+        var mri = riverInfo(p.x, p.z);
+        if (mh < 0.4 || inLake(p.x, p.z) || groundSlope(p.x, p.z) > 1.1 ||
+            trailDist(p.x, p.z) < s + 6 ||
+            Math.hypot(p.x - SPAWN.x, p.z - SPAWN.z) < 60 ||
+            (mri && !mri.dry && mri.dist < 8)) continue;
+        addRock(p.x, p.z, s);
+        stoneStats.mediumRocks++;
+        mediumCount--;
+      }
+      var screeCount = 42 + Math.floor(rand() * 48);
+      for (i = 0; i < screeCount * 5 && screeCount > 0; i++) {
+        p = fieldPoint(field);
+        if (rand() < p.r * 0.55) continue;
+        var sh = groundH(p.x, p.z);
+        var sri = riverInfo(p.x, p.z);
+        if (sh < 0.25 || inLake(p.x, p.z) || trailDist(p.x, p.z) < 4.5 ||
+            Math.hypot(p.x - SPAWN.x, p.z - SPAWN.z) < 42 ||
+            (sri && !sri.dry && sri.dist < 6.5)) continue;
+        s = 0.16 + rand() * rand() * 0.58;
+        addInstance("rock", p.x, groundBaseY(p.x, p.z, s * 0.6) + s * 0.34,
+          p.z, qEuler(rand() * 3, rand() * 3, rand() * 3),
+          s * (0.85 + rand() * 0.6), s * (0.55 + rand() * 0.45),
+          s * (0.85 + rand() * 0.6),
+          Math.hypot(p.x - VOLCANO.x, p.z - VOLCANO.z) < VOLCANO.r
+            ? pick([0x4a4540, 0x3a3633, 0x5d5850]) : pick(ROCK_COLS));
+        stoneStats.scree++;
+        screeCount--;
+      }
+    });
+    /* Extra lone boulders in rocky country between the fields. */
+    var scatterTarget = config.areaCount(120);
+    var placed = 0;
+    for (var j = 0; j < scatterTarget * 46 && placed < scatterTarget; j++) {
+      var a2 = rand() * Math.PI * 2;
+      var d2 = Math.sqrt(rand()) * 0.985;
+      var x2 = Math.cos(a2) * coastRadius(a2) * d2;
+      var z2 = Math.sin(a2) * coastRadius(a2) * d2;
+      var h2 = groundH(x2, z2), slope2 = groundSlope(x2, z2);
+      var ri2 = riverInfo(x2, z2);
+      var accept = 0.10 + slope2 * 0.55 + (h2 > H(45) ? 0.28 : 0) +
+        (d2 > 0.92 && slope2 > 0.16 ? 0.30 : 0) +
+        (ri2 && ri2.dist >= 16 && ri2.dist < 110 ? 0.30 : 0) +
+        (moisture(x2, z2) < -0.2 ? 0.16 : 0);
+      if (rand() > Math.min(0.95, accept)) continue;
+      var s2 = 1.45 + rand() * 1.8 + (h2 > H(70) ? rand() * 0.6 : 0);
+      if (stoneBoulderSpot(x2, z2, s2, 5)) {
+        addBoulder(x2, z2, s2);
+        stoneStats.scatterBoulders++;
+        placed++;
+      }
+    }
+    /* A little scree on both sides of the starting beach, keeping
+       the spawn itself and the trails completely clear. */
+    for (var k = 0; k < 240; k++) {
+      var side = rand() < 0.5 ? -1 : 1;
+      var bx = SPAWN.x + side * (30 + rand() * 52);
+      var bz = SPAWN.z - (26 + rand() * 118);
+      if (groundH(bx, bz) < 0.5 || trailDist(bx, bz) < 6 ||
+          Math.hypot(bx - SPAWN.x, bz - SPAWN.z) < 30) continue;
+      var bs = 0.18 + rand() * rand() * 0.62;
+      addInstance("rock", bx, groundBaseY(bx, bz, bs * 0.6) + bs * 0.34, bz,
+        qEuler(rand() * 3, rand() * 3, rand() * 3),
+        bs * (0.85 + rand() * 0.6), bs * (0.55 + rand() * 0.45),
+        bs * (0.85 + rand() * 0.6), pick(ROCK_COLS));
+      stoneStats.scree++;
+    }
+  });
 })();
 
 /* ================= Meadow: grass, flowers, plants =================
@@ -4090,7 +4371,101 @@ appleTrees.forEach(function (t) {
   });
 });
 
+/* Extra gatherable stone, appended after every original node so old
+   save indices stay valid: dense piles inside the stone fields plus
+   a geologically weighted scatter over the whole island (cliff feet,
+   mountain slopes, river banks, rocky coast, dry ground - hardly
+   any in moist flat meadows, none on trails or at the spawn). */
+withStoneRng(function () {
+  var rand = stoneRng;
+  var placedHere = [];
+  /* Spatial grids keep the spacing checks fast on huge islands. */
+  var placedGrid = {}, boulderGrid = {};
+  boulders.forEach(function (b) {
+    var key = Math.floor(b.x / 24) + "," + Math.floor(b.z / 24);
+    if (!boulderGrid[key]) boulderGrid[key] = [];
+    boulderGrid[key].push(b);
+  });
+  function stoneNodeSpot(x, z) {
+    var h = groundH(x, z);
+    if (h < 0.6 || inLake(x, z) || groundSlope(x, z) > 0.92) return false;
+    if (coastDist(x, z) > 0.99) return false;
+    if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 40) return false;
+    if (trailDist(x, z) < 11) return false;
+    if (landmarkDist(x, z) < 28) return false;
+    var ri = riverInfo(x, z);
+    if (ri && !ri.dry && ri.dist < 12) return false;
+    var cx = Math.floor(x / 24), cz = Math.floor(z / 24);
+    for (var gx = cx - 1; gx <= cx + 1; gx++) {
+      for (var gz = cz - 1; gz <= cz + 1; gz++) {
+        var cell = placedGrid[gx + "," + gz];
+        if (cell) {
+          for (var i = 0; i < cell.length; i++) {
+            if (Math.hypot(x - cell[i].x, z - cell[i].z) < 6.5) return false;
+          }
+        }
+        var bcell = boulderGrid[gx + "," + gz];
+        if (bcell) {
+          for (var b = 0; b < bcell.length; b++) {
+            if (Math.hypot(x - bcell[b].x, z - bcell[b].z) <
+                bcell[b].s + 2.0) return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+  function addStoneNode(x, z, inField) {
+    addNode("stone", x, z);
+    var placed = { x: x, z: z };
+    placedHere.push(placed);
+    var key = Math.floor(x / 24) + "," + Math.floor(z / 24);
+    if (!placedGrid[key]) placedGrid[key] = [];
+    placedGrid[key].push(placed);
+    if (inField) stoneStats.fieldNodes++; else stoneStats.scatterNodes++;
+  }
+  stoneFields.forEach(function (field) {
+    var want = 5 + Math.floor(rand() * 6);
+    for (var i = 0; i < want * 14 && want > 0; i++) {
+      var a = rand() * Math.PI * 2;
+      var r = Math.sqrt(rand());
+      var lx = Math.cos(a) * r * field.rx, lz = Math.sin(a) * r * field.rz;
+      var cos = Math.cos(field.rot), sin = Math.sin(field.rot);
+      var apron = r * field.rx * 0.20;
+      var x = field.x + lx * cos - lz * sin + field.downX * apron;
+      var z = field.z + lx * sin + lz * cos + field.downZ * apron;
+      if (stoneNodeSpot(x, z)) { addStoneNode(x, z, true); want--; }
+    }
+  });
+  /* A few extra piles on the way inland from the starting beach. */
+  [[-25, -32], [27, -60], [-40, -78], [46, -100], [-16, -116],
+   [62, -142], [-58, -150]].forEach(function (o) {
+    var x = SPAWN.x + o[0], z = SPAWN.z + o[1];
+    if (stoneNodeSpot(x, z)) addStoneNode(x, z, false);
+  });
+  var scatterTarget = config.areaCount(650);
+  var placed = 0;
+  for (var j = 0; j < scatterTarget * 32 && placed < scatterTarget; j++) {
+    var a2 = rand() * Math.PI * 2;
+    var d2 = Math.sqrt(rand()) * 0.99;
+    var x2 = Math.cos(a2) * coastRadius(a2) * d2;
+    var z2 = Math.sin(a2) * coastRadius(a2) * d2;
+    var h2 = groundH(x2, z2), slope2 = groundSlope(x2, z2);
+    var ri2 = riverInfo(x2, z2);
+    var accept = 0.14 + slope2 * 0.60 + (h2 > H(45) ? 0.26 : 0) +
+      (d2 > 0.92 && slope2 > 0.15 ? 0.30 : 0) +
+      (ri2 && ri2.dist >= 14 && ri2.dist < 105 ? 0.30 : 0) +
+      (moisture(x2, z2) < -0.2 ? 0.16 : 0);
+    if (moisture(x2, z2) > 0.22 && slope2 < 0.16 && h2 < H(38)) {
+      accept -= 0.55;   // flower meadows stay meadows
+    }
+    if (rand() > Math.max(0.02, Math.min(0.96, accept))) continue;
+    if (stoneNodeSpot(x2, z2)) { addStoneNode(x2, z2, false); placed++; }
+  }
+});
+
 finalizeInstances();
+updateBoulderVisibility(SPAWN.x, SPAWN.z);
 forestStreamer.update(SPAWN.x, SPAWN.z, true);
 updateChunkVisibility(SPAWN.x, SPAWN.z);
 refreshLocalGround(SPAWN.x, SPAWN.z);
@@ -5475,9 +5850,9 @@ function foundLandmarks() {
 function objectives() {
   return [
     { text: "Sammle Essen (Kokosnüsse, Äpfel und Beeren)", prog: Math.min(S.totals.food, 3) + "/3", done: S.totals.food >= 3 },
-    { text: "Sammle Holz und Stein — mit der Axt (Taste 1) kannst du Bäume fällen", prog: Math.min(S.totals.wood, 5) + "/5 · " + Math.min(S.totals.stone, 3) + "/3", done: S.totals.wood >= 5 && S.totals.stone >= 3 },
+    { text: "Sammle Holz und Stein — Axt (Taste 1) fällt Bäume, Hammer (Taste 3) zertrümmert Felsen in den Steinfeldern", prog: Math.min(S.totals.wood, 5) + "/5 · " + Math.min(S.totals.stone, 3) + "/3", done: S.totals.wood >= 5 && S.totals.stone >= 3 },
     { text: "Baue ein Lagerfeuer (5 Holz, 3 Stein)", prog: "", done: campfires.length > 0 },
-    { text: "Stelle Schaufel und Hammer her (Taste B)", prog: (S.tools.shovel ? 1 : 0) + (S.tools.hammer ? 1 : 0) + "/2", done: S.tools.shovel && S.tools.hammer },
+    { text: "Grabe mit der Schaufel (Taste 2) ein Loch und pflanze einen Apfel", prog: Math.min(holes.filter(function (h) { return h.plantedAt != null; }).length, 1) + "/1", done: holes.some(function (h) { return h.plantedAt != null; }) },
     { text: "Bastle ein Trinkgefäß aus einer Kokosnuss (Taste B)", prog: "", done: S.vessel.owned },
     { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
     { text: "Baue eine Hütte oder ein Haus (Hammer nötig)", prog: "", done: huts.length > 0 },
@@ -5521,7 +5896,7 @@ function costHtml(cost) {
    flicker. Hover itself only recolors a fixed-width border. */
 var BUILD_TABS = [
   { id: "werkzeuge", label: "Werkzeuge",
-    intro: "Werkzeuge und Trinkgefäß kannst du hintereinander einreihen — sie werden nacheinander hergestellt. Material wird beim Einreihen reserviert, Abbrechen gibt es zurück. Fortschritt und Warteschlange stehen links über dem Werkzeuggürtel." },
+    intro: "Axt, Schaufel und Hammer hast du von Anfang an am Werkzeuggürtel — antippen rüstet sie aus (Tasten 1, 2, 3). Das Trinkgefäß kannst du hier einreihen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück. Fortschritt und Warteschlange stehen links über dem Werkzeuggürtel." },
   { id: "bauen", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "moebel", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
@@ -5826,7 +6201,7 @@ function collect(node) {
   toast("+" + item.give + " " + (item.give > 1 ? item.plural : item.label));
   if (S.totals.food >= 3 && !S.announced.food) {
     S.announced.food = true;
-    setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume fällst du mit der Axt (Taste 1)."); }, 1300);
+    setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume mit der Axt (1), Felsen in den Steinfeldern mit dem Hammer (3)."); }, 1300);
   }
   refreshHUD();
   saveGame("action");
@@ -6354,9 +6729,7 @@ var boulderHitAt = 0;
 function smashBoulder(b) {
   if (!b || b.hitsLeft <= 0) return;
   if (!S.tools.hammer || S.tools.equipped !== "hammer") {
-    toast(S.tools.hammer
-      ? "Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern."
-      : "Für große Felsen brauchst du einen Hammer (herstellen mit Taste B).");
+toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
     sfx.denied();
     return;
   }
@@ -7002,7 +7375,7 @@ function startGame() {
     $("menuOverlay").classList.remove("open");
     toast(saveLoaded
       ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
-      : "Sammle die Kokosnuss vor dir. Mit der Axt (Taste 1) fällst du Bäume, mit I öffnest du dein Inventar, mit M siehst du die Inselkarte.");
+      : "Sammle die Kokosnuss vor dir. Axt (1), Schaufel (2) und Hammer (3) hast du schon am Gürtel — in den Steinfeldern landeinwärts gibt es viel Stein. Mit I öffnest du dein Inventar, mit M die Inselkarte.");
     saveGame("action");
     if (saveLoaded) flashSaveNote("✓ Spielstand geladen");
   }
@@ -7139,8 +7512,13 @@ function applySave(d) {
     S.tools.hammer = !!d.tools.hammer;
     S.tools.equipped = d.tools.equipped;
   }
-  // Migration: players without tools start with the axe.
-  if (!S.tools.axe && !S.tools.shovel && !S.tools.hammer) S.tools.axe = true;
+  // Migration: axe, shovel and hammer are starting tools, so older
+  // saves are granted whichever of them they do not own yet. Tools
+  // are unique booleans on the belt, so repeated loads can never
+  // duplicate them.
+  S.tools.axe = true;
+  S.tools.shovel = true;
+  S.tools.hammer = true;
   if (S.tools.equipped !== "hand" && !S.tools[S.tools.equipped]) {
     S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
   }
@@ -7170,6 +7548,7 @@ function applySave(d) {
   });
   if (Array.isArray(d.craftQueue)) {
     craftQueue = [];
+    var refundedTools = {};
     d.craftQueue.slice(0, 12).forEach(function (entry) {
       if (!Array.isArray(entry)) return;
       if (entry[0] === "tool" && TOOLS[entry[1]] && !S.tools[entry[1]] &&
@@ -7180,6 +7559,12 @@ function applySave(d) {
           progress: saveNum(entry[2], 0, 0, t.craftTime),
           cost: { wood: t.cost.wood || 0, stone: t.cost.stone || 0 }
         });
+      } else if (entry[0] === "tool" && TOOLS[entry[1]] &&
+          S.tools[entry[1]] && !refundedTools[entry[1]]) {
+        /* The starting-tool migration granted this tool, so the
+           materials reserved for crafting it are refunded once. */
+        refundedTools[entry[1]] = true;
+        refundCost(TOOLS[entry[1]].cost);
       } else if (entry[0] === "vessel" && !S.vessel.owned &&
           !queuedCraft("vessel", "vessel")) {
         craftQueue.push({
@@ -7795,8 +8180,8 @@ function nearestInteract() {
         x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
     } else {
       act = { kind: "info", boulder: bd, label: "Felsen",
-        prompt: "Großer Felsen — mit einem Hammer (Taste <b>B</b>) kannst du ihn zertrümmern.",
-        info: "Stelle einen Hammer her (Taste B), dann kannst du große Felsen zertrümmern.",
+        prompt: "<b>3</b> — Hammer ausrüsten, dann den Felsen zertrümmern",
+        info: "Rüste den Hammer aus (Taste 3), dann kannst du große Felsen zertrümmern.",
         x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
     }
   } else if (S.nearSleep && isNight()) {
@@ -8051,6 +8436,7 @@ function update(dt, tNow) {
   if (chunkTimer <= 0) {
     chunkTimer = 0.45;
     updateChunkVisibility(camera.position.x, camera.position.z);
+    updateBoulderVisibility(camera.position.x, camera.position.z);
   }
   if (Math.hypot(S.px - lastGroundX, S.pz - lastGroundZ) > 13) {
     refreshLocalGround(S.px, S.pz);
@@ -8480,6 +8866,10 @@ IA.diagnostics = {
   forestDensityMultiplier: config.forestDensityMultiplier,
   visibleStreamedTrees: function () { return forestStreamer.visibleTrees; },
   fadedTrees: function () { return fadedTrees.size; },
+  stoneFields: stoneStats.fields,
+  boulders: boulders.length,
+  stoneNodes: nodes.filter(function (n) { return n.type === "stone"; }).length,
+  stoneStats: stoneStats,
   saveKey: saveRepository.key
 };
 if (window.console && console.info) {
@@ -8512,6 +8902,9 @@ window.InselAdventureGame = {
   get state() { return S; },
   get cabinets() { return cabinets; },
   get boulders() { return boulders; },
+  get nodes() { return nodes; },
+  get stoneFields() { return stoneFields; },
+  get stoneStats() { return stoneStats; },
   get craftQueue() { return craftQueue; },
   get activeBuild() { return activeBuild; },
   get openCabinet() { return openCabinet; },

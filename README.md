@@ -6,7 +6,11 @@ gorges, high plateaus, dense forests and giant trees. Gather coconuts,
 apples, berries, wood and stone, fell trees with your axe, plant your
 own apple trees, build anything from a sleeping mat to a proper house,
 a storage cabinet and a stone well, smash large boulders with your
-hammer, and survive the night. The forest is organically varied:
+hammer, and survive the night. You start with an axe, a shovel and a
+hammer on your tool belt, and stone is plentiful: whole stone fields
+(Steinfelder) of scree, medium rocks, gatherable stone piles and
+hammer-smashable boulders lie at cliff feet, on mountain slopes, along
+river banks and gorges and on rocky coasts. The forest is organically varied:
 saplings, half-grown trees, mature trees and occasional huge old
 veterans grow in natural groves, and butterflies stay in their flower
 meadows instead of following you around.
@@ -94,6 +98,31 @@ the starting beach, in the island size chosen in the dialog.
   there by day; leaving a meadow leaves them behind, and dense forest,
   beach and cliffs have no butterfly escort.
 
+## Stone and stone fields
+
+Stone is deliberately abundant. On top of the original scattered
+stone piles and boulders, geological stone fields are generated with
+their own seeded RNG and appended after the original world generation,
+so boulder ids and resource-node indices in older save games stay
+valid. Each field is an elongated scree apron (biased downhill) mixing
+small scree, medium rocks, several gatherable stone piles and
+hammer-smashable boulders; field centres are scored by slope, height,
+coastal and riverbank proximity, dryness and geology noise bands, so
+they cluster at cliff feet, on mountain slopes, along river banks and
+dry gorges and on rocky coasts instead of sprinkling evenly. Extra
+lone boulders and stone piles follow the same rocky weighting between
+the fields, and one field always lies inland from the starting beach.
+Flower meadows, trails, the spawn beach and landmark clearings stay
+clear, and every new collider keeps a corridor on the trails so
+routes through cliff country remain traversable. Scree and medium
+rocks are instanced in the chunk batcher; boulder groups are
+distance-culled. Gathered piles and damaged/depleted boulders persist
+in the autosave as before. On the normal island this adds 52 stone
+fields with about 345 extra smashable boulders, roughly 1,030 extra
+gatherable stone piles and about 3,850 scree/medium rocks on top of
+the original stone — around three times as many boulders and stone
+piles in total (counts scale with island area).
+
 ## How to run
 
 No build step and no dependencies to install. Open `index.html`
@@ -109,7 +138,11 @@ A device with WebGL support is required. It runs on desktop and mobile.
 
 ## Tools and crafting
 
-You start with an axe on your tool belt. The recipes for all tools are
+You start with an axe, a shovel and a hammer on your tool belt (keys
+`1`, `2`, `3`); none of them has to be crafted first. Older save games
+are migrated by granting whichever starting tools are missing (tools
+are unique on the belt, so they can never duplicate; materials
+reserved for a queued tool craft are refunded). The recipes below stay
 known from the start (build menu, key `B`):
 
 | Item | Cost | Use |
@@ -217,7 +250,8 @@ Three.js dependency and can be tested in Node.
 All scripts are classic scripts (no modules, no build step). A runtime
 summary is available in the browser console and as
 `window.InselAdventure.diagnostics` (island size, crossing time,
-registered/estimated/visible tree counts, density, save key).
+registered/estimated/visible tree counts, density, stone-field,
+boulder and stone-node counts, save key).
 
 ## License
 

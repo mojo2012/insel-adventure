@@ -535,7 +535,9 @@
         totals: { food: 0, wood: 0, stone: 0, eaten: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         walkPhase: 0, speedNow: 0, playTime: 0, menuAngle: 0.6,
-        tools: { axe: true, shovel: false, hammer: false, equipped: "axe" },
+        // Starting tools: axe, shovel and hammer are all on the belt
+        // from the beginning; crafting them again is never required.
+        tools: { axe: true, shovel: true, hammer: true, equipped: "axe" },
         toolSwing: 0, toolSwingMax: 0.55,
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
