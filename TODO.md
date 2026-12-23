@@ -4,7 +4,7 @@
 
 - [x] Grass and flower cards were partly black: back faces were lit from
       below.
-- [ ] Check on a real GPU whether butterflies look oversized.
+- [x] Butterflies had a wingspan of over one meter; now about 30 cm.
 
 - [ ] Stumps of streamed forest trees are missing after loading a save; only
       stumps of detailed trees are restored.
@@ -35,7 +35,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 
 1. Done (`atmosphere.js`): light and atmosphere.
 2. PBR textures for rock, forest floor, sand and bark, e.g. from CC0 scans.
-3. Trees: leaf cards instead of round crowns, impostors in the distance.
+3. Done (`nature-models.js`): trees with leaf cards and flat distant crowns,
+   rocks and cliffs.
 4. Denser grass and undergrowth, together with the quality settings.
 
 ### Assets and materials
@@ -52,8 +53,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Improve rock, cliff, ruin, hut, house, well, campfire, and tool models.
 - [x] Sky, clouds, haze, water reflection, sunlight, tone mapping, color
       grading, ambient occlusion, sun shafts and bloom (`atmosphere.js`).
-- [ ] Shadows of distant and streamed trees; so far the forest floor is only
-      darkened by forest cover.
+- [x] Near forest trees cast shadows at high quality; farther away the forest
+      floor is darkened by forest cover.
+- [ ] Replace the reeds: they are still plain green spikes.
 - [ ] Measure the post-processing cost on a real GPU and on phones.
 - [x] New player character with skinned body, clothing and hand tools
       (`player-model.js`).
@@ -74,8 +76,8 @@ assets, materials, lighting, vegetation, and performance optimization.
       tree felling, building placement, swimming depth, autosave, or mobile
       controls.
 
-- [ ] Reduce GPU load: about 4 million triangles and 600-730 draw calls per
-      frame were measured on the normal island at desktop settings.
+- [ ] Reduce GPU load: about 2.6-3.7 million triangles (including shadows) and
+      340-640 draw calls per frame on the normal island at high quality.
 - [ ] Spread forest rebuilds over several frames; regrowth currently rebuilds
       all loaded chunks at once (about 70 ms measured).
 

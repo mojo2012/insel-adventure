@@ -245,6 +245,10 @@ Three.js dependency and can be tested in Node.
   clouds, haze, color grading and post-processing (ambient occlusion, sun
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it
+- `assets/js/nature-models.js` — `NatureModels`: crowns and pines from
+  leaf and needle cards, flat distant stand-ins photographed from them at
+  boot, sculpted rocks, and the bark, foliage and rock textures; cliffs use
+  the same rock shader
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player
