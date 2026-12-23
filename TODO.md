@@ -2,34 +2,17 @@
 
 ## Bugs
 
-All reproduced in the browser at commit a5be063. Fix these before starting the
-graphics pass.
-
-- [ ] Restarting with a different island size during play keeps the old game:
-      `confirmRestart()` clears the save, but the `pagehide`/`beforeunload`
-      handlers write it again while the page reloads.
-- [ ] Fatal falls are often survived: with hunger > 68 and thirst > 55,
-      `SurvivalSystem.tick()` regenerates health above 0 in the same frame,
-      before the death check.
-- [ ] Dying from a fall shows the "cold night" text; add a separate reason.
-- [ ] Sleeping after midnight skips a day: `sleepAt()` always increments
-      `S.day`, although the clock already did so at 24:00. `loseGame()` uses
-      the same logic when dying at night.
-- [ ] The win screen returns after every night spent awake with a campfire and
-      a hut: only `sleepAt()` checks and sets `announced.won`.
-- [ ] Stumps of streamed forest trees stay after the tree has regrown:
-      `ForestStreamer.regrow()` never triggers `removeStump()`.
-- [ ] Axe hits on streamed trees are lost when their chunk is rebuilt (LOD
-      refresh, nearby building, regrowth), because `hp` lives on the entry.
-- [ ] Movement keys stick when the window loses focus; clear `keys` on `blur`.
 - [ ] Check on a real GPU: grass and flowers looked partly black and
       butterflies oversized. Only seen with software rendering so far.
 
+- [ ] Stumps of streamed forest trees are missing after loading a save; only
+      stumps of detailed trees are restored.
+
 ## Code structure and tests
 
-- [ ] Add tests for the game rules (time, sleep, survival, win condition) and
-      move those still in `game-app.js` into `core.js`.
-- [ ] Split `game-app.js` (about 7,200 lines, nearly all inside `boot()`) into
+- [ ] Extend the tests in `tests/` (run `node --test`) and move game rules
+      still in `game-app.js`, such as the win condition, into `core.js`.
+- [ ] Split `game-app.js` (about 8,900 lines, nearly all inside `boot()`) into
       forest, buildings, player, HUD and input.
 
 ## Gothic-style graphics pass

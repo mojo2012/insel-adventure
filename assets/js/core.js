@@ -456,6 +456,16 @@
       if (survivedNight) state.wasNight = false;
       return { previousHour: previousHour, newDay: newDay, survivedNight: survivedNight };
     }
+
+    /**
+     * Jump to the next occurrence of `hour`. The day only changes when
+     * midnight lies in between: after 24:00 advance() already counted it.
+     */
+    static skipToMorning(state, hour) {
+      if (state.hour >= hour) state.day++;
+      state.hour = hour;
+      state.wasNight = false;
+    }
   }
 
   /**
@@ -467,6 +477,8 @@
     static tick(state, dt, context) {
       var clamp = MathUtils.clamp;
       var flags = {};
+      // Already dead (e.g. from a fall): regeneration must not revive.
+      if (state.health <= 0) return flags;
 
       state.hunger = clamp(state.hunger - dt * 0.045, 0, 100);
       var thirstRate = 0.052 +

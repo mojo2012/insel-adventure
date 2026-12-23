@@ -1365,6 +1365,7 @@ class ForestStreamer {
     this.viewRadius = software ? 70 : (innerWidth < 700 ? 250 : 450);
     this.chunks = {};
     this.felled = new Map();       // id -> felledAt (game hours)
+    this.hits = new Map();         // id -> axe hits, survives chunk rebuilds
     this.exclusions = [];          // building clearings {x,z,r}
     this.visibleTrees = 0;
     this.generatedChunks = 0;
@@ -1566,7 +1567,7 @@ class ForestStreamer {
           ageFactor: ageFactor, ageClass: ageInfo.ageClass,
           pine: isPine,
           r: Math.max(0.12, Math.min(0.85, 0.10 + height * 0.022)),
-          hp: hp, maxHp: hp,
+          hp: Math.max(1, hp - (this.hits.get(id) || 0)), maxHp: hp,
           wood: IA.TreeAgeRules.woodFor(ageFactor, isPine ? 12 : 10),
           label: ageInfo.ageClass === "sapling"
             ? (isPine ? "Junge Kiefer" : "Junger Baum")
@@ -1761,7 +1762,11 @@ class ForestStreamer {
   }
   chop(entry, felledAt) {
     entry.hp--;
-    if (entry.hp > 0) return false;
+    if (entry.hp > 0) {
+      this.hits.set(entry.id, entry.maxHp - entry.hp);
+      return false;
+    }
+    this.hits.delete(entry.id);
     entry.felled = true;
     this.felled.set(entry.id, felledAt);
     // Hide every part instance of this tree (trunk, branches, crown).
@@ -1776,16 +1781,18 @@ class ForestStreamer {
     });
     return true;
   }
+  /** Regrow due trees and return their ids. */
   regrow(nowHours) {
-    var changed = false;
+    var regrown = [];
     var self = this;
     this.felled.forEach(function (felledAt, id) {
       if (nowHours - felledAt >= 72) {
         self.felled.delete(id);
-        changed = true;
+        regrown.push(id);
       }
     });
-    if (changed) this.rebuildLoaded();
+    if (regrown.length) this.rebuildLoaded();
+    return regrown;
   }
   rebuildLoaded() {
     var keys = Object.keys(this.chunks);
@@ -1819,6 +1826,7 @@ class ForestStreamer {
   }
   restoreFelled(list) {
     this.felled.clear();
+    this.hits.clear();
     if (Array.isArray(list)) {
       list.slice(0, 20000).forEach(function (item) {
         if (Array.isArray(item) && typeof item[0] === "string" && isFinite(item[1])) {
@@ -1830,6 +1838,7 @@ class ForestStreamer {
   }
   reset() {
     this.felled.clear();
+    this.hits.clear();
     this.exclusions = [];
     this.rebuildLoaded();
   }
@@ -6588,6 +6597,11 @@ function removeStump(tree) {
     }
   }
 }
+/* Streamed entries are recreated with their chunk, so match by id. */
+function removeStreamedStump(id) {
+  stumps.filter(function (st) { return st.tree.streamed && st.tree.id === id; })
+    .forEach(function (st) { removeStump(st.tree); });
+}
 function makeFallingTree(tree) {
   var outer = new THREE.Group();
   var pivot = new THREE.Group();
@@ -6814,7 +6828,7 @@ function chopStreamedTree(tree) {
 /* Felled trees regrow after three game days. */
 function regrowCheck() {
   var now = absHours();
-  forestStreamer.regrow(now);
+  forestStreamer.regrow(now).forEach(removeStreamedStump);
   treeRegistry.forEach(function (tree) {
     if (tree.felled && now - tree.felledAt >= 72) {
       tree.felled = false;
@@ -7155,8 +7169,7 @@ function sleepAt(spot) {
   S.sleeping = true;
   $("fade").classList.add("on");
   setTimeout(function () {
-    S.day++;
-    S.hour = 6.8;
+    IA.TimeSystem.skipToMorning(S, 6.8);
     var hungerCost = spot.kind === "mat" ? 12 : 15;
     var healthGain = spot.kind === "mat" ? 14
       : spot.kind === "bed" ? 32
@@ -7166,15 +7179,12 @@ function sleepAt(spot) {
     S.stamina = 100;
     S.lying = false; S.lyingOn = null;
     S.health = clamp(S.health + healthGain, 0, 100);
-    S.wasNight = false;
     $("fade").classList.remove("on");
     S.sleeping = false;
     updatePlanted();
     regrowCheck();
     refreshHUD();
     if (campfires.length && huts.length && !S.announced.won) {
-      S.announced.won = true;
-      saveGame("action");
       winGame();
     } else {
       toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
@@ -7220,6 +7230,8 @@ function endStatsHtml() {
 function winGame() {
   if (S.mode !== "playing") return;
   S.mode = "win";
+  S.announced.won = true;   // shown once per game, asleep or awake
+  saveGame("action");
   document.body.classList.add("menuOpen");
   toggleBuild(false);
   $("endKicker").textContent = "Erste Nacht überlebt";
@@ -7259,7 +7271,7 @@ function loseGame(reason) {
   S.thirst = Math.max(S.thirst, 45);
   S.stamina = Math.max(S.stamina, 70);
   S.lying = false; S.lyingOn = null;
-  if (isNight()) { S.hour = 7.0; S.day++; S.wasNight = false; }
+  if (isNight()) IA.TimeSystem.skipToMorning(S, 7.0);
   saveGame("action");
   document.body.classList.add("menuOpen");
   toggleBuild(false);
@@ -7358,7 +7370,9 @@ function syncIslandSizeUI() {
   var note = $("islandSizeNote");
   if (note) note.textContent = islandSizeNote(config.islandSize);
 }
+var leavingPage = false;   // blocks the unload autosave after a restart
 function navigateToIslandSize(sizeId) {
+  leavingPage = true;
   window.location.search = "?insel=" + encodeURIComponent(sizeId);
 }
 
@@ -7400,7 +7414,7 @@ function flashSaveNote(text) {
   flashSaveNote._t = setTimeout(function () { el.classList.remove("show"); }, 1800);
 }
 function saveGame(reason) {
-  if (!S || S.mode === "menu") return false;
+  if (!S || S.mode === "menu" || leavingPage) return false;
   var depleted = [];
   for (var i = 0; i < nodes.length; i++) {
     if (!nodes[i].available) depleted.push([i, Math.ceil(nodes[i].timer)]);
@@ -7740,6 +7754,10 @@ document.addEventListener("visibilitychange", function () {
 });
 window.addEventListener("pagehide", function () { saveGame(); });
 window.addEventListener("beforeunload", function () { saveGame(); });
+/* Browser "back" may revive the abandoned game from cache: start clean. */
+window.addEventListener("pageshow", function (e) {
+  if (e.persisted && leavingPage) window.location.reload();
+});
 
 /* ================= Input ================= */
 var keys = {};
@@ -7792,6 +7810,8 @@ window.addEventListener("keydown", function (e) {
   else if (e.code === "Escape") { toggleBuild(false); toggleMap(false); }
 });
 window.addEventListener("keyup", function (e) { keys[e.code] = false; });
+/* Without focus no keyup arrives; release everything. */
+window.addEventListener("blur", function () { keys = {}; });
 
 function jump() {
   if (S.lying) { standUp(); return; }
@@ -8477,7 +8497,8 @@ function update(dt, tNow) {
     regrowCheck();
   }
   if (timeEvents.survivedNight) {
-    if (campfires.length && huts.length) { winGame(); }
+    if (S.announced.won) toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
+    else if (campfires.length && huts.length) winGame();
     else toast("Du hast die Nacht überlebt! Baue noch " + (!campfires.length ? "ein Lagerfeuer" : "eine Hütte oder ein Haus") + ".");
   }
   if (!S.announced.dusk && S.hour >= 18.2 && S.hour < 19.2) {
@@ -8614,6 +8635,7 @@ function update(dt, tNow) {
   }
 
   /* Gravity / ground / swimming. */
+  var fatalFall = false;
   gHeight = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, S.py));
   wLevel = waterLevelAt(S.px, S.pz);
   // A hut floor above the water keeps the player dry inside.
@@ -8632,6 +8654,7 @@ function update(dt, tNow) {
       if (!S.swimming && impact > 14) {
         var fallDamage = Math.min(45, (impact - 14) * 2.6);
         S.health = clamp(S.health - fallDamage, 0, 100);
+        fatalFall = S.health <= 0;
         toast("Harter Sturz! Du hast dir wehgetan — Kliffs sind gefährlich.");
         sfx.denied();
         refreshHUD();
@@ -8676,7 +8699,9 @@ function update(dt, tNow) {
 
   if (S.health <= 0) {
     S.health = 0;
-    loseGame(S.hunger <= 0
+    loseGame(fatalFall
+      ? "Der Sturz war zu tief. Suche an Kliffs lieber einen Weg oder eine Rampe, statt zu springen."
+      : S.hunger <= 0
       ? "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig."
       : S.thirst <= 0
         ? "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit."

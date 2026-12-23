@@ -247,6 +247,8 @@ Three.js dependency and can be tested in Node.
 - `assets/three.min.js` — bundled Three.js (MIT-licensed,
   © Three.js Authors), the only dependency
 
+Run the domain tests with `node --test` (Node 18+, no dependencies).
+
 All scripts are classic scripts (no modules, no build step). A runtime
 summary is available in the browser console and as
 `window.InselAdventure.diagnostics` (island size, crossing time,
