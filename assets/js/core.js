@@ -184,20 +184,22 @@
       stone: { label: "Stein", plural: "Steine", give: 2, respawn: 110, verb: "sammeln" }
     }),
     tools: Object.freeze({
-      axe: { label: "Axt", cost: { wood: 3, stone: 2 }, desc: "Bäume fällen und Holz gewinnen" },
-      shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, desc: "Löcher graben und Äpfel pflanzen" },
-      hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, desc: "Nötig für Bett, Hütte, Haus und Brunnen" }
+      axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
+      shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben und Äpfel pflanzen" },
+      hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Hütte, Haus und Brunnen; zertrümmert große Felsen" }
     }),
     toolOrder: Object.freeze(["axe", "shovel", "hammer"]),
     buildings: Object.freeze({
-      fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
-      mat: { label: "Kleine Matte", cost: { wood: 2, stone: 0 }, desc: "Einfache Schlafmatte für die Nacht" },
-      bed: { label: "Bett", cost: { wood: 10, stone: 0 }, desc: "Bequem schlafen und gut erholen", hammer: true },
-      hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
-      house: { label: "Haus", cost: { wood: 15, stone: 4 }, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
-      well: { label: "Brunnen", cost: { wood: 0, stone: 12 }, desc: "Steinbrunnen mit frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true }
+      fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
+      mat: { label: "Kleine Matte", cost: { wood: 2, stone: 0 }, buildTime: 4, desc: "Einfache Schlafmatte für die Nacht" },
+      bed: { label: "Bett", cost: { wood: 10, stone: 0 }, buildTime: 8, desc: "Bequem schlafen und gut erholen", hammer: true },
+      cabinet: { label: "Schrank", cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
+      hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
+      house: { label: "Haus", cost: { wood: 15, stone: 4 }, buildTime: 18, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
+      well: { label: "Brunnen", cost: { wood: 0, stone: 12 }, buildTime: 12, desc: "Steinbrunnen mit frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true }
     }),
-    buildOrder: Object.freeze(["fire", "mat", "bed", "hut", "house", "well"])
+    buildOrder: Object.freeze(["fire", "mat", "bed", "cabinet", "hut", "house", "well"]),
+    vesselCraftTime: 2.5
   });
 
   /** Inventory rules operating on the plain serializable game state. */
@@ -230,7 +232,8 @@
     }
 
     equip(type) {
-      if (!this.owns(type)) return false;
+      /* Bare hands ("hand") are always available and mean no tool. */
+      if (type !== "hand" && !this.owns(type)) return false;
       this.state.tools.equipped = type;
       return true;
     }
@@ -238,6 +241,193 @@
     grant(type, equip) {
       this.state.tools[type] = true;
       if (equip !== false) this.state.tools.equipped = type;
+    }
+  }
+
+  /**
+   * Storage rules for one placed cabinet ("Schrank").
+   *
+   * A cabinet has 24 compartments (slots); each compartment holds up to
+   * 20 units of a single stackable item type. Only the five stackable
+   * inventory items can be stored - tools stay on the tool belt and the
+   * drinking vessel stays with the player, so equipped state can never
+   * desync from storage. Every cabinet owns its own `contents` object;
+   * transfers move an amount that is computed up front and then applied
+   * to both sides, so items are never lost or duplicated, including
+   * when the cabinet is (nearly) full: only what fits is deposited.
+   */
+  class CabinetStorage {
+    constructor(contents) {
+      this.contents = CabinetStorage.normalize(contents);
+    }
+
+    /** Slots occupied by the current contents. */
+    usedSlots() {
+      var slots = 0;
+      CabinetStorage.ITEMS.forEach(function (type) {
+        slots += Math.ceil(this.contents[type] / CabinetStorage.STACK_SIZE);
+      }, this);
+      return slots;
+    }
+
+    freeSlots() {
+      return Math.max(0, CabinetStorage.SLOTS - this.usedSlots());
+    }
+
+    /** How many more units of `type` fit right now. */
+    freeCapacityFor(type) {
+      if (CabinetStorage.ITEMS.indexOf(type) < 0) return 0;
+      var count = this.contents[type];
+      var partial = count % CabinetStorage.STACK_SIZE;
+      var roomInOpenSlot = partial === 0 ? 0 : CabinetStorage.STACK_SIZE - partial;
+      return roomInOpenSlot + this.freeSlots() * CabinetStorage.STACK_SIZE;
+    }
+
+    /**
+     * Move up to `amount` units of `type` from the player inventory
+     * object `inv` into this cabinet. Returns the amount actually
+     * moved (limited by what the player carries and what fits).
+     */
+    deposit(inv, type, amount) {
+      var moved = Math.max(0, Math.min(
+        Math.floor(amount) || 0,
+        Math.floor(inv[type]) || 0,
+        this.freeCapacityFor(type)));
+      if (moved > 0) {
+        inv[type] -= moved;
+        this.contents[type] += moved;
+      }
+      return moved;
+    }
+
+    /**
+     * Move up to `amount` units of `type` from this cabinet back into
+     * the player inventory object `inv`. Returns the amount moved.
+     */
+    withdraw(inv, type, amount) {
+      if (CabinetStorage.ITEMS.indexOf(type) < 0) return 0;
+      var moved = Math.max(0, Math.min(
+        Math.floor(amount) || 0,
+        this.contents[type]));
+      if (moved > 0) {
+        this.contents[type] -= moved;
+        inv[type] = (Math.floor(inv[type]) || 0) + moved;
+      }
+      return moved;
+    }
+
+    /** Plain serializable copy for the save game. */
+    serialize() {
+      var out = {};
+      CabinetStorage.ITEMS.forEach(function (type) {
+        out[type] = this.contents[type];
+      }, this);
+      return out;
+    }
+
+    /**
+     * Sanitize arbitrary (e.g. loaded) contents: known item types only,
+     * non-negative integers, and never more than the slot capacity.
+     * Excess from a corrupt save is trimmed item by item.
+     */
+    static normalize(contents) {
+      var out = {};
+      var slotsLeft = CabinetStorage.SLOTS;
+      CabinetStorage.ITEMS.forEach(function (type) {
+        var raw = contents && typeof contents === "object" ? Number(contents[type]) : 0;
+        var count = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+        var maxHere = slotsLeft * CabinetStorage.STACK_SIZE;
+        count = Math.min(count, maxHere);
+        out[type] = count;
+        slotsLeft -= Math.ceil(count / CabinetStorage.STACK_SIZE);
+      });
+      return out;
+    }
+  }
+  CabinetStorage.SLOTS = 24;
+  CabinetStorage.STACK_SIZE = 20;
+  CabinetStorage.ITEMS = Object.freeze(
+    ["coconut", "apple", "berry", "wood", "stone"]);
+
+  /**
+   * Rules for designated large boulders that can be smashed with the
+   * hammer. Terrain, cliffs and mountains are never destructible -
+   * only these boulder objects. Bigger boulders hold more material
+   * (more hits); every hit yields a uniform random 1-3 stones.
+   */
+  class BoulderRules {
+    /** Hits a boulder of the given size (radius scale) withstands. */
+    static maxHits(size) {
+      return MathUtils.clamp(Math.round(size * size * 1.7), 6, 20);
+    }
+
+    /** Stones from one hammer hit: uniform 1, 2 or 3. */
+    static yieldFor(randomValue) {
+      var r = randomValue == null ? Math.random() : randomValue;
+      return 1 + Math.min(2, Math.floor(MathUtils.clamp(r, 0, 0.999999) * 3));
+    }
+
+    /** Remaining visual/collision scale for a damaged boulder. */
+    static scaleFor(hitsLeft, maxHits) {
+      if (hitsLeft <= 0) return 0;
+      return 0.55 + 0.45 * (hitsLeft / Math.max(1, maxHits));
+    }
+  }
+
+  /**
+   * Organic tree age/size distribution for the forest.
+   *
+   * Instead of uniform tree heights, every tree gets an age factor
+   * (relative to a mature tree of its species) from a continuous
+   * distribution with recognizable age classes: young saplings,
+   * half-grown trees, mature trees, large old trees and occasional
+   * huge veterans (in addition to the rare landmark giants). The
+   * caller mixes a per-tree random roll with grove noise and a
+   * forest-edge bias, so age classes form natural clusters and
+   * saplings favour clearings and edges instead of a checkerboard.
+   * Approximate shares: 16% saplings, 26% half-grown, 48% mature,
+   * 8.5% large, 1.5% huge.
+   */
+  class TreeAgeRules {
+    /**
+     * @param roll 0..1 age roll (random mixed with grove/edge bias)
+     * @param within 0..1 continuous variation inside the age class
+     * @returns {{factor:number, ageClass:string}}
+     */
+    static ageFor(roll, within) {
+      var r = MathUtils.clamp(roll, 0, 0.999999);
+      var w = MathUtils.clamp(within, 0, 1);
+      if (r < 0.16) return { factor: 0.16 + w * 0.18, ageClass: "sapling" };
+      if (r < 0.42) return { factor: 0.42 + w * 0.26, ageClass: "half" };
+      if (r < 0.90) return { factor: 0.78 + w * 0.44, ageClass: "mature" };
+      if (r < 0.985) return { factor: 1.30 + w * 0.35, ageClass: "large" };
+      return { factor: 1.80 + w * 0.50, ageClass: "huge" };
+    }
+
+    /** Relative trunk thickness: saplings are slim, veterans massive. */
+    static trunkWidthFactor(factor) {
+      if (factor < 1) return 0.55 + 0.45 * factor;
+      return 1 + (factor - 1) * 0.28;
+    }
+
+    /** Relative crown width: young crowns are small, old ones broad. */
+    static crownFactor(factor) {
+      if (factor < 1) return 0.68 + 0.32 * factor;
+      return 1 + (factor - 1) * 0.16;
+    }
+
+    /** Felling hits scaled by size; saplings fall in 1-2 hits. */
+    static hitsFor(factor, matureHits) {
+      return Math.max(1, Math.round(
+        matureHits * MathUtils.clamp(factor, 0.22, 2.4)));
+    }
+
+    /** Wood yield scaled by size; tiny saplings give almost none. */
+    static woodFor(factor, matureWood) {
+      if (factor < 0.25) return 0;
+      if (factor < 0.42) return 1;
+      return Math.max(1, Math.round(
+        matureWood * MathUtils.clamp(factor * factor, 0.18, 3.2)));
     }
   }
 
@@ -348,8 +538,9 @@
         tools: { axe: true, shovel: false, hammer: false, equipped: "axe" },
         toolSwing: 0, toolSwingMax: 0.55,
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
-        nearHole: null, nearSleep: null,
+        nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
         buildOpen: false, buildKind: "fire", sleeping: false,
+        inventoryOpen: false, planVisible: true,
         announced: {}
       };
     }
@@ -361,6 +552,9 @@
   InselAdventure.Catalogs = Catalogs;
   InselAdventure.Inventory = Inventory;
   InselAdventure.ToolBelt = ToolBelt;
+  InselAdventure.CabinetStorage = CabinetStorage;
+  InselAdventure.BoulderRules = BoulderRules;
+  InselAdventure.TreeAgeRules = TreeAgeRules;
   InselAdventure.TimeSystem = TimeSystem;
   InselAdventure.SurvivalSystem = SurvivalSystem;
   InselAdventure.GameState = GameState;
