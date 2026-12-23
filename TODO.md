@@ -1,11 +1,51 @@
 # Insel Adventure TODO
 
+## Bugs
+
+All reproduced in the browser at commit a5be063. Fix these before starting the
+graphics pass.
+
+- [ ] Restarting with a different island size during play keeps the old game:
+      `confirmRestart()` clears the save, but the `pagehide`/`beforeunload`
+      handlers write it again while the page reloads.
+- [ ] Fatal falls are often survived: with hunger > 68 and thirst > 55,
+      `SurvivalSystem.tick()` regenerates health above 0 in the same frame,
+      before the death check.
+- [ ] Dying from a fall shows the "cold night" text; add a separate reason.
+- [ ] Sleeping after midnight skips a day: `sleepAt()` always increments
+      `S.day`, although the clock already did so at 24:00. `loseGame()` uses
+      the same logic when dying at night.
+- [ ] The win screen returns after every night spent awake with a campfire and
+      a hut: only `sleepAt()` checks and sets `announced.won`.
+- [ ] Stumps of streamed forest trees stay after the tree has regrown:
+      `ForestStreamer.regrow()` never triggers `removeStump()`.
+- [ ] Axe hits on streamed trees are lost when their chunk is rebuilt (LOD
+      refresh, nearby building, regrowth), because `hp` lives on the entry.
+- [ ] Movement keys stick when the window loses focus; clear `keys` on `blur`.
+- [ ] Check on a real GPU: grass and flowers looked partly black and
+      butterflies oversized. Only seen with software rendering so far.
+
+## Code structure and tests
+
+- [ ] Add tests for the game rules (time, sleep, survival, win condition) and
+      move those still in `game-app.js` into `core.js`.
+- [ ] Split `game-app.js` (about 7,200 lines, nearly all inside `boot()`) into
+      forest, buildings, player, HUD and input.
+
 ## Gothic-style graphics pass
 
 Goal: raise the visual quality toward a Gothic 3-like landscape impression while
 keeping the game lightweight, procedural, playable in the browser, and smooth on
 desktop and mobile. Three.js remains the rendering foundation; the main work is
 assets, materials, lighting, vegetation, and performance optimization.
+
+### Suggested order
+
+1. Light and atmosphere: sky light, ambient occlusion, fog, color grading.
+   Most visible effect for the effort.
+2. PBR textures for rock, forest floor, sand and bark, e.g. from CC0 scans.
+3. Trees: leaf cards instead of round crowns, impostors in the distance.
+4. Denser grass and undergrowth, together with the quality settings.
 
 ### Assets and materials
 
@@ -38,6 +78,11 @@ assets, materials, lighting, vegetation, and performance optimization.
       tree felling, building placement, swimming depth, autosave, or mobile
       controls.
 
+- [ ] Reduce GPU load: about 4 million triangles and 600-730 draw calls per
+      frame were measured on the normal island at desktop settings.
+- [ ] Spread forest rebuilds over several frames; regrowth currently rebuilds
+      all loaded chunks at once (about 70 ms measured).
+
 ### Visual rules to preserve
 
 - [ ] Use only the realistic tree design; do not reintroduce old trees with
@@ -53,8 +98,15 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] In-game UI remains standard German; code, comments, documentation, and
       commit messages remain English.
 
-### Possible later experiment
+### Gaussian splats
 
-- [ ] Evaluate a hybrid distant-forest approach using point clouds or Gaussian
-      splats for far scenery, while keeping nearby interactive trees as
-      polygon models for collision, felling, animation, and building.
+Decision: do not implement the game itself in Gaussian splats. The island is
+procedural, so there is no captured source material; baked lighting conflicts
+with the day/night cycle and campfires; collision, building and felling would
+still need polygons; and sorting, overdraw and file size are costly, especially
+on mobile.
+
+- [ ] Optional later experiment: splats or point clouds only for far scenery
+      that is never reached. Compare with impostors first, which are likely
+      cheaper and work with dynamic light. Nearby interactive trees stay
+      polygon models.
