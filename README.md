@@ -254,6 +254,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
+- `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
+  mushrooms and fallen twigs as small vertex-colored geometry; `game-app.js`
+  scatters them around the player. Trees blend per pixel between their near,
+  mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player

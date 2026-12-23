@@ -201,14 +201,15 @@
       shader.uniforms.uSand = { value: tex.sand };
       shader.uniforms.uGravel = { value: tex.gravel };
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nvarying vec3 vGround;\nvarying vec3 vSurface;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = aGround;\nvSurface = position;");
+        .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = aGround;\nvSurface = position;\nvUp = normal.y;");
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", [
           "#include <common>",
           "uniform sampler2D uMeadow, uLitter, uSand, uGravel;",
           "varying vec3 vGround;",
           "varying vec3 vSurface;",
+          "varying float vUp;",
           "float gSurfaceHeight = 0.0;"].join("\n"))
         .replace("#include <color_fragment>", [
           "#include <color_fragment>",
@@ -230,6 +231,8 @@
           "  /* Sand by the sea, gravel along rivers and trails. */",
           "  float stony = smoothstep(2.0, 3.2, vSurface.y + (patchy - 0.4) * 2.0);",
           "  vec4 loose = mix(sand, gravel, stony);",
+          "  /* Pebbles roll off slopes: plain earth there. */",
+          "  loose = mix(vec4(vec3(0.50 + 0.45 * patchy + 0.30 * broad) * (0.55 + 1.5 * mix(0.32, litter.a, detail)) * vec3(1.0, 0.95, 0.86), litter.a), loose, smoothstep(0.86, 0.95, vUp));",
           "  /* Height blending: grass grows between stones, not over them. */",
           "  float green = smoothstep(0.30, 0.62, vGround.x + (meadow.a - loose.a) * 0.45 * near + (broad - 0.5) * 0.5);",
           "  green *= step(0.01, vGround.x);",
