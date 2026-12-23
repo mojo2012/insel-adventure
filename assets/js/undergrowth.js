@@ -93,6 +93,98 @@
     return g;
   };
 
+
+  /**
+   * One mushroom fruit body at `at`: tapered stem, domed or funnel cap
+   * with a gill/pore underside. Sizes are metres (life-size, roughly
+   * 5-20 cm tall). Options carry the variety's colours and shape.
+   */
+  Plant.prototype.mushroom = function (at, o) {
+    var h = o.height, capR = o.capRadius, sides = 11;
+    var stemTop = o.funnel ? h * 0.55 : h * 0.72;
+    function ring(cx, cz, r, y, m) {
+      var t = m / sides * 6.2832;
+      return [cx + Math.cos(t) * r, y, cz + Math.sin(t) * r];
+    }
+    for (var k = 0; k < sides; k++) {
+      /* Stem, thicker at the base for porcini-like varieties. */
+      var baseR = o.stemRadius * (o.bulbous ? 1.65 : 1.15);
+      this.tri(ring(at[0], at[2], baseR, 0, k), ring(at[0], at[2], baseR, 0, k + 1),
+        ring(at[0], at[2], o.stemRadius, stemTop, k), o.stemDark, o.stemDark, o.stemLight);
+      this.tri(ring(at[0], at[2], baseR, 0, k + 1), ring(at[0], at[2], o.stemRadius, stemTop, k + 1),
+        ring(at[0], at[2], o.stemRadius, stemTop, k), o.stemDark, o.stemLight, o.stemLight);
+      if (o.funnel) {
+        /* Chanterelle: wavy funnel with blunt ridges running down. */
+        var wob = 1 + 0.13 * Math.sin(k * 2.7 + at[0] * 40);
+        this.tri(ring(at[0], at[2], o.stemRadius * 1.25, stemTop, k),
+          ring(at[0], at[2], o.stemRadius * 1.25, stemTop, k + 1),
+          ring(at[0], at[2], capR * wob, h, k), o.gill, o.gill, o.capLight);
+        this.tri(ring(at[0], at[2], o.stemRadius * 1.25, stemTop, k + 1),
+          ring(at[0], at[2], capR * wob, h, k + 1),
+          ring(at[0], at[2], capR * wob, h, k), o.gill, o.capLight, o.capLight);
+        this.tri(ring(at[0], at[2], capR * wob, h, k),
+          ring(at[0], at[2], capR * wob, h, k + 1),
+          [at[0], h * 0.86, at[2]], o.cap, o.cap, o.capDark);
+      } else {
+        /* Cap: rim, dome and crown; underside in gill/pore colour. */
+        var rimY = stemTop + h * 0.05;
+        var domeY = rimY + (h - rimY) * (o.flat ? 0.45 : 0.72);
+        this.tri(ring(at[0], at[2], capR, rimY, k), ring(at[0], at[2], capR, rimY, k + 1),
+          [at[0], stemTop, at[2]], o.gill, o.gill, o.gill);
+        this.tri(ring(at[0], at[2], capR, rimY, k), ring(at[0], at[2], capR, rimY, k + 1),
+          ring(at[0], at[2], capR * 0.72, domeY, k), o.capDark, o.capDark, o.cap);
+        this.tri(ring(at[0], at[2], capR, rimY, k + 1), ring(at[0], at[2], capR * 0.72, domeY, k + 1),
+          ring(at[0], at[2], capR * 0.72, domeY, k), o.capDark, o.cap, o.cap);
+        this.tri(ring(at[0], at[2], capR * 0.72, domeY, k),
+          ring(at[0], at[2], capR * 0.72, domeY, k + 1),
+          [at[0], h, at[2]], o.cap, o.cap, o.capLight);
+      }
+    }
+    if (o.ring) {
+      /* Parasol stem ring (annulus). */
+      for (var r2 = 0; r2 < sides; r2++) {
+        this.tri(ring(at[0], at[2], o.stemRadius * 2.1, h * 0.52, r2),
+          ring(at[0], at[2], o.stemRadius * 2.1, h * 0.52, r2 + 1),
+          ring(at[0], at[2], o.stemRadius * 1.1, h * 0.60, r2),
+          o.stemLight, o.stemLight, o.stemDark);
+      }
+    }
+    if (o.spots) {
+      /* Fly-agaric white warts on the red cap. */
+      for (var sp = 0; sp < 9; sp++) {
+        var sa = this.r() * 6.2832, sr = capR * (0.18 + this.r() * 0.62);
+        var sx = at[0] + Math.cos(sa) * sr, sz = at[2] + Math.sin(sa) * sr;
+        var sy = h - (sr / capR) * h * 0.20 + 0.002;
+        var spotR = 0.006 + this.r() * 0.007;
+        for (var q = 0; q < 5; q++) {
+          var a0 = q / 5 * 6.2832, a1 = (q + 1) / 5 * 6.2832;
+          this.tri([sx, sy + 0.004, sz],
+            [sx + Math.cos(a0) * spotR, sy, sz + Math.sin(a0) * spotR],
+            [sx + Math.cos(a1) * spotR, sy, sz + Math.sin(a1) * spotR],
+            o.spots, o.spots, o.spots);
+        }
+      }
+    }
+    if (o.scales) {
+      /* Parasol cap scales: darker flecks toward the centre. */
+      for (var sc = 0; sc < 10; sc++) {
+        var ca = this.r() * 6.2832, cr = capR * (0.12 + this.r() * 0.66);
+        var cx2 = at[0] + Math.cos(ca) * cr, cz2 = at[2] + Math.sin(ca) * cr;
+        var cy2 = h - (cr / capR) * h * 0.16 + 0.002;
+        this.knob([cx2, cy2, cz2], [0, 1, 0], 0.008 + this.r() * 0.008, 0.005, 5, o.scales, o.scales);
+      }
+    }
+  };
+  /** A small cluster/ring of one mushroom variety. */
+  Plant.prototype.mushroomCluster = function (make, count, spread) {
+    for (var i = 0; i < count; i++) {
+      var a = i * 2.4 + this.r() * 1.2;
+      var d = i === 0 ? 0 : spread * (0.45 + this.r() * 0.75);
+      var at = [Math.cos(a) * d, 0, Math.sin(a) * d];
+      make.call(this, at, i === 0 ? 1 : 0.55 + this.r() * 0.5);
+    }
+  };
+
   var KINDS = {
     daisy: function (p) {
       p.clump({ stems: 6, spread: 0.17, height: 0.46, leaves: 3, leafLen: 0.13, leafWidth: 0.030 }, function (tip, axis) {
@@ -185,19 +277,58 @@
         }
       }
     },
-    mushroom: function (p) {
-      for (var i = 0; i < 4; i++) {
-        var a = i * 1.9 + p.r(), d = i ? 0.06 + p.r() * 0.10 : 0, h = (i ? 0.05 : 0.10) + p.r() * 0.04, w = h * (0.55 + p.r() * 0.25);
-        var at = [Math.cos(a) * d, 0, Math.sin(a) * d], top = [at[0], h, at[2]], pale = p.hsl(40, 30, 78), brown = p.hsl(22, 58, 40), light = p.hsl(28, 56, 56);
-        for (var k = 0; k < 8; k++) {
-          var ring = function (r, y, m) { var t = (k + m) / 8 * 6.2832; return [at[0] + Math.cos(t) * r, y, at[2] + Math.sin(t) * r]; };
-          p.tri(ring(h * 0.17, 0, 0), ring(h * 0.17, 0, 1), top, pale);
-          p.tri(ring(w, h * 0.86, 0), ring(w, h * 0.86, 1), ring(w * 0.72, h * 1.16, 0), brown, brown, light);
-          p.tri(ring(w, h * 0.86, 1), ring(w * 0.72, h * 1.16, 1), ring(w * 0.72, h * 1.16, 0), brown, light, light);
-          p.tri(ring(w * 0.72, h * 1.16, 0), ring(w * 0.72, h * 1.16, 1), [at[0], h * 1.32, at[2]], light);
-          p.tri(ring(w, h * 0.86, 0), ring(w, h * 0.86, 1), [at[0], h * 0.92, at[2]], p.hsl(36, 22, 48));
-        }
-      }
+    /* Mushroom varieties - dense forest only (placement in forage.js).
+       Steinpilz: thick bulbous stem, brown cap, yellow pore underside. */
+    porcini: function (p) {
+      p.mushroomCluster(function (at, f) {
+        this.mushroom(at, {
+          height: 0.15 * f, capRadius: 0.075 * f, stemRadius: 0.030 * f, bulbous: true,
+          cap: this.hsl(26, 52, 34), capDark: this.hsl(24, 55, 24), capLight: this.hsl(30, 48, 44),
+          gill: this.hsl(46, 52, 58), stemDark: this.hsl(36, 30, 62), stemLight: this.hsl(38, 34, 76)
+        });
+      }, 4, 0.17);
+    },
+    /* Pfifferling: egg-yellow funnel with blunt ridges, in troops. */
+    chanterelle: function (p) {
+      p.mushroomCluster(function (at, f) {
+        this.mushroom(at, {
+          height: 0.10 * f, capRadius: 0.055 * f, stemRadius: 0.016 * f, funnel: true,
+          cap: this.hsl(40, 82, 52), capDark: this.hsl(38, 80, 42), capLight: this.hsl(44, 86, 60),
+          gill: this.hsl(42, 78, 48), stemDark: this.hsl(42, 70, 44), stemLight: this.hsl(44, 76, 56)
+        });
+      }, 7, 0.20);
+    },
+    /* Parasol: tall slender stem with ring, broad scaly cap. */
+    parasol: function (p) {
+      p.mushroomCluster(function (at, f) {
+        this.mushroom(at, {
+          height: 0.20 * f, capRadius: 0.095 * f, stemRadius: 0.011 * f, flat: true, ring: true,
+          cap: this.hsl(34, 36, 62), capDark: this.hsl(30, 38, 48), capLight: this.hsl(36, 34, 72),
+          gill: this.hsl(40, 30, 82), stemDark: this.hsl(32, 26, 58), stemLight: this.hsl(36, 28, 74),
+          scales: this.hsl(26, 42, 36)
+        });
+      }, 3, 0.19);
+    },
+    /* Täubling: red cap, white brittle stem and gills. */
+    russula: function (p) {
+      p.mushroomCluster(function (at, f) {
+        this.mushroom(at, {
+          height: 0.11 * f, capRadius: 0.062 * f, stemRadius: 0.018 * f,
+          cap: this.hsl(356, 62, 42), capDark: this.hsl(352, 60, 32), capLight: this.hsl(8, 64, 54),
+          gill: this.hsl(44, 24, 86), stemDark: this.hsl(40, 16, 72), stemLight: this.hsl(44, 20, 88)
+        });
+      }, 5, 0.18);
+    },
+    /* Fliegenpilz: unmistakable red cap with white warts - poisonous. */
+    flyAgaric: function (p) {
+      p.mushroomCluster(function (at, f) {
+        this.mushroom(at, {
+          height: 0.16 * f, capRadius: 0.085 * f, stemRadius: 0.020 * f, ring: true,
+          cap: this.hsl(4, 78, 46), capDark: this.hsl(2, 76, 36), capLight: this.hsl(10, 82, 56),
+          gill: this.hsl(44, 26, 88), stemDark: this.hsl(40, 18, 74), stemLight: this.hsl(44, 22, 90),
+          spots: this.hsl(44, 30, 92)
+        });
+      }, 4, 0.19);
     },
     /** Fallen twigs on the forest floor. */
     twigs: function (p) {

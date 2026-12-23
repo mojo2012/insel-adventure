@@ -35,6 +35,17 @@
   #hungerFill { background: linear-gradient(90deg, #e08a1e, #f5b83d); }
   #thirstFill { background: linear-gradient(90deg, #1e7fb8, #4fc3e8); }
   #staminaFill { background: linear-gradient(90deg, #5da24e, #a8d86a); }
+  #breathFill { background: linear-gradient(90deg, #2e9db8, #8fe3f2); }
+  #breathRow { display: none; }
+  /* Underwater tint: blue-green depth with soft caustic light. */
+  #underwater {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
+    background:
+      radial-gradient(ellipse 60% 34% at 28% 12%, rgba(190,240,220,.20), transparent 70%),
+      radial-gradient(ellipse 46% 26% at 74% 22%, rgba(160,225,235,.16), transparent 70%),
+      linear-gradient(180deg, rgba(18,92,110,.34), rgba(8,52,74,.52));
+    transition: opacity .35s ease;
+  }
   .vital .num { flex: 0 0 30px; text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .vital.low .bar { animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 2px rgba(240,90,70,.75); } }
@@ -629,6 +640,7 @@
 <div id="game"></div>
 <button id="btnRestart" type="button" aria-label="Spiel neu starten">↻ Neu starten</button>
 <div id="coldVin"></div>
+<div id="underwater"></div>
 
 <div id="vitals" class="plate">
   <div class="vital" id="healthRow">
@@ -646,6 +658,10 @@
   <div class="vital" id="staminaRow">
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.2L9 22l8.5-11.5h-5.2z" fill="#a8d86a"/></svg>
     <div class="bar"><div class="fill" id="staminaFill"></div></div><div class="num" id="staminaNum">100</div>
+  </div>
+  <div class="vital" id="breathRow" aria-label="Luft">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="15" r="5" fill="none" stroke="#8fe3f2" stroke-width="2"/><circle cx="16.5" cy="8" r="3.4" fill="none" stroke="#8fe3f2" stroke-width="2"/><circle cx="7.4" cy="13.2" r="1.3" fill="#dff7ff"/></svg>
+    <div class="bar"><div class="fill" id="breathFill"></div></div><div class="num" id="breathNum">100</div>
   </div>
 </div>
 
@@ -677,7 +693,7 @@
   <button class="railBtn" id="btnRailPlan" type="button" aria-label="Plan ein- oder ausblenden (Taste P)" title="Dein Plan ein-/ausblenden (P)"></button>
 </nav>
 
-<div id="keyHints" class="plate"><b>E</b> Aktion · <b>F</b> Essen · <b>R</b> Trinken · <b>I</b> Inventar · <b>B</b> Bauen · <b>P</b> Plan · <b>M</b> Karte</div>
+<div id="keyHints" class="plate"><b>E</b> Aktion · <b>F</b> Essen · <b>R</b> Trinken · <b>C</b> Tauchen · <b>I</b> Inventar · <b>B</b> Bauen · <b>P</b> Plan · <b>M</b> Karte</div>
 
 <div id="invOverlay">
   <div id="invPanel" class="plate" role="dialog" aria-label="Inventar">
@@ -705,13 +721,15 @@
   <h2>Schrank</h2>
   <button id="btnStorageClose" type="button" aria-label="Schrank schließen">✕</button>
   <p><span id="storageCapacity"></span><br>
-  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du Kokosnüsse, Äpfel, Beeren, Holz und Stein. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
+  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du Kokosnüsse, Äpfel, Beeren, Fische, Krebse, Seesterne, Muscheln, Schwammerl, Blumen, Holz und Stein. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
   <div class="storageHead"><span>Sorte</span><span>Einlagern</span><span>Entnehmen</span></div>
   <div id="storageRows"></div>
   <p id="storageNote">Schließen mit E, Esc oder dem ✕. Der Inhalt wird automatisch gespeichert.</p>
 </div>
 
 <div id="actions">
+  <button class="abtn" id="btnRise" type="button" style="display:none">Auftauchen <small>␣</small></button>
+  <button class="abtn" id="btnDive" type="button" style="display:none">Tauchen <small>C</small></button>
   <button class="abtn" id="btnJump" type="button">Springen <small>␣</small></button>
   <button class="abtn" id="btnLie" type="button">Hinlegen <small>X</small></button>
   <button class="abtn" id="btnEat" type="button">Essen <small>F</small></button>
@@ -722,12 +740,14 @@
   <div class="card">
     <div class="kicker">Gestrandet</div>
     <h1>Insel <span class="accent">Adventure</span></h1>
-    <p class="story">Dein Boot ist kaputt, du bist allein auf einer Insel mit <b>steilen Kliffs, tiefen Schluchten und dichten Wäldern</b>. Du startest mit <b>Axt, Schaufel und Hammer</b> am Werkzeuggürtel: Fälle Bäume für Holz, sammle Stein in den <b>Steinfeldern</b> an Kliffs, Flussufern und Berghängen oder zertrümmere große Felsen mit dem Hammer, grabe Löcher und pflanze Äpfel, baue Matte, Bett, einen Schrank zum Einlagern deiner Vorräte, Hütte, Haus oder einen Brunnen — und überlebe die erste Nacht. Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen und Brunnen, ruhe dich aus und lege dich zum Erholen hin. Mit <b>I</b> öffnest du dein Inventar, unten am Gürtel wählst du Hand und Werkzeuge. Dein Spielstand wird automatisch gespeichert.</p>
+    <p class="story">Dein Boot ist kaputt, du bist allein auf einer Insel mit <b>steilen Kliffs, tiefen Schluchten und dichten Wäldern</b>. Du startest mit <b>Axt, Schaufel und Hammer</b> am Werkzeuggürtel: Fälle Bäume für Holz, sammle Stein in den <b>Steinfeldern</b> an Kliffs, Flussufern und Berghängen oder zertrümmere große Felsen mit dem Hammer, grabe Löcher und pflanze Äpfel, baue Matte, Bett, einen Schrank zum Einlagern deiner Vorräte, Hütte, Haus oder einen Brunnen — und überlebe die erste Nacht. Am Strand laufen <b>Krebse</b> herum, im Wasser schwimmen <b>kleine Fische</b>, und <b>Muscheln und Seesterne</b> liegen im Sand und am Meeresgrund: Stelle eine <b>Angel</b> her (4 Holz) und wirf sie dort aus, wo Fische sichtbar sind, oder <b>tauche</b> selbst nach den Schätzen am Grund. Kokosnüsse liegen nur <b>direkt unter Palmen</b>, loses Holz bei den Bäumen im Wald, <b>Schwammerl</b> wachsen nur im dichten Wald (Steinpilz, Pfifferling, Parasol und Täubling sind essbar — der rote <b>Fliegenpilz ist giftig!</b>), und <b>Blumen</b> kannst du auf den Wiesen pflücken. Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen und Brunnen, ruhe dich aus und lege dich zum Erholen hin. Mit <b>I</b> öffnest du dein Inventar, unten am Gürtel wählst du Hand und Werkzeuge. Dein Spielstand wird automatisch gespeichert.</p>
     <div class="controls">
       <div class="kb"><span class="key">W A S D</span> umhergehen</div>
       <div class="kb"><span class="key">Maus</span> ziehen = umsehen</div>
       <div class="kb"><span class="key">E</span> sammeln / fällen / graben / Schrank öffnen / Felsen zertrümmern / schlafen</div>
-      <div class="kb"><span class="key">0 1 2 3</span> Hand / Axt / Schaufel / Hammer wählen</div>
+      <div class="kb"><span class="key">0 1 2 3 4</span> Hand / Axt / Schaufel / Hammer / Angel wählen</div>
+      <div class="kb"><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken</div>
+      <div class="kb"><span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
       <div class="kb"><span class="key">I</span> Inventar öffnen / schließen</div>
       <div class="kb"><span class="key">P</span> „Dein Plan“ ein- / ausblenden</div>
       <div class="kb"><span class="key">F</span> essen</div>
@@ -740,7 +760,7 @@
       <div class="touch"><span class="key">Wischen</span> auf dem Bild = umsehen</div>
       <div class="touch"><span class="key">Werkzeuggürtel</span> unten antippen = Hand / Werkzeug wählen</div>
       <div class="touch"><span class="key">Symbole links</span> bauen, Inventar, Plan ein-/ausblenden</div>
-      <div class="touch"><span class="key">Schaltflächen</span> rechts = Aktion, essen, hinlegen, springen</div>
+      <div class="touch"><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, hinlegen, springen; im Wasser zusätzlich tauchen und auftauchen</div>
       <div class="touch"><span class="key">Karte</span> antippen = groß ansehen</div>
     </div>
 
@@ -812,6 +832,8 @@
 <script src="assets/js/undergrowth.js"></script>
 <script src="assets/js/collision.js"></script>
 <script src="assets/js/distant-islands.js"></script>
+<script src="assets/js/sea-life.js"></script>
+<script src="assets/js/forage.js"></script>
 <script src="assets/js/game-app.js"></script>
 </body>
 </html>

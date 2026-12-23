@@ -56,6 +56,13 @@ assets, materials, lighting, vegetation, and performance optimization.
       give way to the player (`ground-cover.js`).
 - [x] Flowers, ferns, bushes, seed grass, mushrooms and fallen twigs as real
       geometry (`undergrowth.js`).
+- [x] Sea life at life size (fish schools, crabs, starfish, shells),
+      fishing rod with visible-fish bite chance, diving with breath and
+      seabed search (`sea-life.js`).
+- [x] Coconuts only under palm crowns, loose wood beside trees in the
+      forest, five pickable mushroom varieties in dense forest only
+      (fly agaric poisonous, never food) and pickable meadow flowers
+      (`forage.js`).
 - [ ] Add decorative stumps and small rocks to the undergrowth.
 - [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %
       more triangles at a forest edge on high quality.

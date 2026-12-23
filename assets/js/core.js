@@ -182,14 +182,30 @@
       apple: { label: "Apfel", plural: "Äpfel", give: 3, respawn: 150, verb: "pflücken" },
       berry: { label: "Beeren", plural: "Beeren", give: 2, respawn: 80, verb: "pflücken" },
       wood: { label: "Holz", plural: "Holz", give: 2, respawn: 110, verb: "sammeln" },
-      stone: { label: "Stein", plural: "Steine", give: 2, respawn: 110, verb: "sammeln" }
+      stone: { label: "Stein", plural: "Steine", give: 2, respawn: 110, verb: "sammeln" },
+      fish: { label: "Fisch", plural: "Fische", give: 1, respawn: 150, verb: "fangen" },
+      crab: { label: "Krebs", plural: "Krebse", give: 1, respawn: 180, verb: "aufnehmen" },
+      starfish: { label: "Seestern", plural: "Seesterne", give: 1, respawn: 240, verb: "aufnehmen" },
+      shell: { label: "Muschel", plural: "Muscheln", give: 1, respawn: 200, verb: "aufnehmen" },
+      porcini: { label: "Steinpilz", plural: "Steinpilze", give: 1, respawn: 300, verb: "pflücken" },
+      chanterelle: { label: "Pfifferling", plural: "Pfifferlinge", give: 1, respawn: 300, verb: "pflücken" },
+      parasol: { label: "Parasol", plural: "Parasole", give: 1, respawn: 340, verb: "pflücken" },
+      russula: { label: "Täubling", plural: "Täublinge", give: 1, respawn: 300, verb: "pflücken" },
+      flyAgaric: { label: "Fliegenpilz", plural: "Fliegenpilze", give: 1, respawn: 340, verb: "pflücken" },
+      daisy: { label: "Gänseblümchen", plural: "Gänseblümchen", give: 1, respawn: 240, verb: "pflücken" },
+      poppy: { label: "Mohnblume", plural: "Mohnblumen", give: 1, respawn: 240, verb: "pflücken" },
+      cornflower: { label: "Kornblume", plural: "Kornblumen", give: 1, respawn: 240, verb: "pflücken" },
+      buttercup: { label: "Hahnenfuß", plural: "Hahnenfuß", give: 1, respawn: 240, verb: "pflücken" },
+      lavender: { label: "Lavendel", plural: "Lavendel", give: 1, respawn: 280, verb: "pflücken" },
+      clover: { label: "Kleeblüte", plural: "Kleeblüten", give: 1, respawn: 240, verb: "pflücken" }
     }),
     tools: Object.freeze({
       axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
       shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben und Äpfel pflanzen" },
-      hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Hütte, Haus und Brunnen; zertrümmert große Felsen" }
+      hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Hütte, Haus und Brunnen; zertrümmert große Felsen" },
+      rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" }
     }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer"]),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Kleine Matte", cost: { wood: 2, stone: 0 }, buildTime: 4, desc: "Einfache Schlafmatte für die Nacht" },
@@ -210,14 +226,18 @@
     }
 
     canAfford(cost) {
-      return this.state.inv.wood >= (cost.wood || 0) &&
-        this.state.inv.stone >= (cost.stone || 0);
+      var inv = this.state.inv;
+      return Object.keys(cost || {}).every(function (type) {
+        return (inv[type] || 0) >= (cost[type] || 0);
+      });
     }
 
     pay(cost) {
       if (!this.canAfford(cost)) return false;
-      this.state.inv.wood -= cost.wood || 0;
-      this.state.inv.stone -= cost.stone || 0;
+      var inv = this.state.inv;
+      Object.keys(cost || {}).forEach(function (type) {
+        inv[type] = (inv[type] || 0) - (cost[type] || 0);
+      });
       return true;
     }
   }
@@ -348,7 +368,10 @@
   CabinetStorage.SLOTS = 24;
   CabinetStorage.STACK_SIZE = 20;
   CabinetStorage.ITEMS = Object.freeze(
-    ["coconut", "apple", "berry", "wood", "stone"]);
+    ["coconut", "apple", "berry", "wood", "stone",
+     "fish", "crab", "starfish", "shell",
+     "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
+     "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -544,6 +567,135 @@
     }
   }
 
+
+  /**
+   * Sea-life balance: real-world sizes and the two chance rules the
+   * player asked for. Everything here is pure and unit-tested; the
+   * presentation layer (sea-life.js, game-app.js) only feeds in how
+   * many animals are actually visible near the bobber or the diver.
+   *
+   * Sizes are metres and deliberately life-size: a coconut gatherable
+   * is about 28 cm long, so shells (3-9 cm), starfish (8-15 cm),
+   * crabs (8-16 cm shell width) and the small fish (12-30 cm) all
+   * read clearly smaller than the existing gatherables.
+   */
+  class SeaLifeRules {
+    /**
+     * Bite chance for one waiting window while fishing.
+     * `visibleScore` weights the fish the player can actually see near
+     * the bobber (closer fish count more; a school scores roughly
+     * 3-6). No visible fish still leaves a real base chance, and a
+     * visible school raises it substantially; the curve is monotonic
+     * and capped below certainty.
+     */
+    static fishingChance(visibleScore) {
+      var score = Math.max(0, Number(visibleScore) || 0);
+      return Math.min(0.80, 0.12 + 0.68 * (1 - Math.exp(-score / 2.6)));
+    }
+
+    /**
+     * Chance that one underwater search/pickup action finds something.
+     * With a visible shell, starfish, crab or fish in reach the find
+     * is very likely; searching bare seabed still has a small, clearly
+     * lower, non-zero chance of turning up a hidden shell or starfish.
+     */
+    static diveFindChance(visibleCount) {
+      var count = Math.max(0, Math.floor(Number(visibleCount) || 0));
+      if (count <= 0) return 0.14;
+      return Math.min(0.95, 0.84 + 0.04 * (count - 1));
+    }
+
+    /** Seconds of breath underwater before it runs out. */
+    static breathSeconds() { return 30; }
+
+    /**
+     * Fill missing inventory/total fields of an older save with zero
+     * (sea items, the sea total) without touching existing counts, so
+     * migrating never loses or duplicates anything.
+     */
+    static migrateInventory(inv, totals) {
+      var items = ["coconut", "apple", "berry", "wood", "stone",
+        "fish", "crab", "starfish", "shell",
+        "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
+        "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"];
+      var outInv = {};
+      items.forEach(function (type) {
+        var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
+        outInv[type] = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+      });
+      var outTotals = {};
+      ["food", "wood", "stone", "eaten", "sea", "forage"].forEach(function (key) {
+        var raw = totals && typeof totals === "object" ? Number(totals[key]) : 0;
+        outTotals[key] = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+      });
+      return { inv: outInv, totals: outTotals };
+    }
+  }
+  SeaLifeRules.SIZES = Object.freeze({
+    coconut: Object.freeze([0.26, 0.30]),
+    fish: Object.freeze([0.12, 0.30]),
+    crab: Object.freeze([0.08, 0.16]),
+    starfish: Object.freeze([0.08, 0.15]),
+    shell: Object.freeze([0.03, 0.09])
+  });
+  SeaLifeRules.RESPAWN_HOURS = Object.freeze({
+    fish: 1.5, crab: 2.5, starfish: 4, shell: 3
+  });
+
+
+  /**
+   * Forage and placement rules: where things may lie, and what may be
+   * eaten. Pure and unit-tested; world generation and the forage
+   * streamer feed in the measured habitat values.
+   *
+   * - Fallen coconuts lie only directly under a palm crown (within
+   *   the crown drip radius, a few metres from the trunk).
+   * - Loose wood lies beside trees on the forest floor, weighted by
+   *   forest density - not in the middle of a meadow.
+   * - Mushrooms grow only in dense forest (high forest mask: shade,
+   *   roots, moss and deadwood), never on meadow, beach or clearing.
+   * - The fly agaric is poisonous: it can be picked and stored, but
+   *   it is never food and the UI warns about it.
+   */
+  class ForageRules {
+    /** Metres from a palm trunk a fallen coconut may lie. */
+    static coconutDripRadius(palmScale) {
+      return Math.min(3.0, Math.max(1.6, 1.5 * (palmScale || 1)));
+    }
+    static isUnderPalm(distance, palmScale) {
+      return distance <= ForageRules.coconutDripRadius(palmScale);
+    }
+    /** Loose wood: beside a tree and/or on dense forest floor. */
+    static isWoodSpot(distanceToTree, forestMask) {
+      return distanceToTree <= 4.0 && forestMask >= 0.08 ||
+        distanceToTree <= 2.2;
+    }
+    /** Mushrooms need dense forest shade. */
+    static isMushroomHabitat(forestMask, moisture, slope) {
+      return forestMask >= ForageRules.DENSE_FOREST &&
+        moisture > -0.38 && slope < 0.78;
+    }
+    static isEdible(type) {
+      return ["porcini", "chanterelle", "parasol", "russula"]
+        .indexOf(type) >= 0;
+    }
+    static isPoisonous(type) { return type === "flyAgaric"; }
+    static isMushroom(type) {
+      return ForageRules.MUSHROOMS.indexOf(type) >= 0;
+    }
+    static isFlower(type) {
+      return ForageRules.FLOWERS.indexOf(type) >= 0;
+    }
+  }
+  ForageRules.DENSE_FOREST = 0.55;
+  ForageRules.MUSHROOMS = Object.freeze(
+    ["porcini", "chanterelle", "parasol", "russula", "flyAgaric"]);
+  ForageRules.FLOWERS = Object.freeze(
+    ["daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"]);
+  /* Life-size mushrooms: cap height roughly 5-20 cm per fruit body. */
+  ForageRules.MUSHROOM_SIZE = Object.freeze([0.05, 0.20]);
+  ForageRules.RESPAWN_HOURS = Object.freeze({ mushroom: 6, flower: 4 });
+
   /**
    * Factory for the serializable player/game state. Transient interaction
    * references (nearNode etc.) are kept here for the presentation layer but
@@ -558,13 +710,18 @@
         health: 100, hunger: 85, thirst: 85, stamina: 100,
         lying: false, lyingOn: null, lieY: 0, drinkAnim: 0,
         vessel: { owned: false, water: 0 },
-        inv: { coconut: 0, apple: 0, berry: 0, wood: 0, stone: 0 },
-        totals: { food: 0, wood: 0, stone: 0, eaten: 0 },
+        inv: { coconut: 0, apple: 0, berry: 0, wood: 0, stone: 0,
+               fish: 0, crab: 0, starfish: 0, shell: 0,
+               porcini: 0, chanterelle: 0, parasol: 0, russula: 0,
+               flyAgaric: 0, daisy: 0, poppy: 0, cornflower: 0,
+               buttercup: 0, lavender: 0, clover: 0 },
+        totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
+        diving: false, breath: 100,
         walkPhase: 0, speedNow: 0, playTime: 0, menuAngle: 0.6,
         // Starting tools: axe, shovel and hammer are all on the belt
         // from the beginning; crafting them again is never required.
-        tools: { axe: true, shovel: true, hammer: true, equipped: "axe" },
+        tools: { axe: true, shovel: true, hammer: true, rod: false, equipped: "axe" },
         toolSwing: 0, toolSwingMax: 0.55,
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
@@ -587,6 +744,8 @@
   InselAdventure.TreeSpacingRules = TreeSpacingRules;
   InselAdventure.TimeSystem = TimeSystem;
   InselAdventure.SurvivalSystem = SurvivalSystem;
+  InselAdventure.SeaLifeRules = SeaLifeRules;
+  InselAdventure.ForageRules = ForageRules;
   InselAdventure.GameState = GameState;
 
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure;
