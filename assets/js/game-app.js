@@ -3263,9 +3263,8 @@ function addGroundSet(cfg) {
   addGroundSet({ kind: "fern", count: 620, r: 52, h: 0.85,
     wind: 0.05, sMin: 1.15, sMax: 2.0, hMin: 3, hMax: H(100), moistMin: -0.35, moistMax: 9,
     patchScale: 0.035, patchThresh: -0.15, patchOff: 87.7, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0, forestMin: 0.3 });
-  addGroundSet({ kind: "mushroom", count: 220, r: 46, h: 0.3,
-    wind: 0, sMin: 1.2, sMax: 2.1, hMin: 3, hMax: H(90), moistMin: -0.2, moistMax: 9,
-    patchScale: 0.05, patchThresh: 0.1, patchOff: 91.3, riverMin: 5, volcMin: D(380), maxSlope: 0.8, forestMin: 0.35 });
+  /* Mushrooms are the pickable forage varieties (dense forest only),
+     not decoration - see forage.js. */
   addGroundSet({ kind: "twigs", count: 260, r: 54, h: 0.3,
     wind: 0, sMin: 1.3, sMax: 2.4, hMin: 3, hMax: H(108), moistMin: -9, moistMax: 9,
     patchScale: 0.03, patchThresh: -0.4, patchOff: 97.1, riverMin: 5, volcMin: D(380), maxSlope: 0.7, forestMin: 0.25 });
@@ -3971,7 +3970,7 @@ scene.add(player);
 /* Show hand/belt tools by ownership and selection. */
 function refreshToolVisibility() {
   if (typeof S === "undefined" || !S || !S.tools) return;
-  ["axe", "shovel", "hammer"].forEach(function (type) {
+  ["axe", "shovel", "hammer", "rod"].forEach(function (type) {
     var owned = !!S.tools[type];
     var equipped = owned && S.tools.equipped === type;
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
@@ -3982,6 +3981,37 @@ function refreshToolVisibility() {
   pParts.handGripMesh.visible = holding;
   pParts.handOpenMesh.visible = !holding;
 }
+
+/* ================= Sea life =================
+   Fish schools, crabs, starfish and shells at life size (sea-life.js).
+   Created before the resource nodes; it streams around the player. */
+var seaLife = IA.SeaLife.create(THREE, {
+  scene: scene,
+  groundH: groundH,
+  waterLevelAt: waterLevelAt,
+  /* Animals and shells keep out of the rocks. */
+  waterDepthAt: function (x, z) { return rockWithin(x, z, 0.3) ? 0 : waterDepthAt(x, z); },
+  coastDist: coastDist,
+  riverInfo: riverInfo,
+  inLake: inLake,
+  slopeAt: function (x, z) { return rockWithin(x, z, 0.3) ? 9 : groundSlope(x, z); },
+  spawn: SPAWN,
+  quality: atmosphere.quality,
+  software: softwareRenderer
+});
+/* Pickable mushrooms (dense forest only) and flower clumps. */
+var forage = IA.Forage.create(THREE, {
+  scene: scene,
+  groundH: groundH,
+  forestMaskAt: function (x, z) { return terrain.forestMaskAt(x, z); },
+  flowerHabitatAt: flowerHabitatAt,
+  moisture: moisture,
+  slopeAt: groundSlope,
+  inLake: inLake,
+  riverInfo: riverInfo,
+  coastDist: coastDist,
+  maxMushroomH: H(95)
+});
 
 /* ================= Resource nodes =================
    Spread over the whole island so food, wood and stone can be found inland too. */
@@ -4056,6 +4086,96 @@ function setNodeScale(node, factor, fruitOnly) {
     if (ref.entry && ref.entry.mesh) writeEntry(ref.entry, factor);
   });
 }
+/* Thin crowded trees before placing gatherables, so coconuts and
+   wood can anchor to trees that really stand. Node indices and the
+   addNode order below are unchanged, so old saves keep their
+   depleted nodes - only the positions move to where they belong:
+   coconuts directly under palm crowns, loose wood beside trees on
+   the forest floor instead of in the middle of meadows. */
+thinTrees();
+var placementRng = mulberry(20261224);
+var palmTrees = treeRegistry.filter(function (t) {
+  return t.type === "palm" && !t.removed;
+});
+var looseWoodTrees = treeRegistry.filter(function (t) {
+  return t.type !== "palm" && !t.removed;
+});
+function nearestTreeOf(list, x, z) {
+  var best = null, bestD = Infinity;
+  list.forEach(function (t) {
+    var d = Math.hypot(t.x - x, t.z - z);
+    if (d < bestD) { bestD = d; best = t; }
+  });
+  return best;
+}
+function nodeSpotOk(x, z) {
+  var h = groundH(x, z);
+  if (h < 0.45 || inLake(x, z) || groundSlope(x, z) > 0.85) return false;
+  var ri = riverInfo(x, z);
+  return !(ri && !ri.dry && ri.dist < 8);
+}
+/* A fallen coconut: under one palm's crown, within its drip radius. */
+function coconutSpot(palm) {
+  var drip = IA.ForageRules.coconutDripRadius(palm.s);
+  for (var i = 0; i < 14; i++) {
+    var a = placementRng() * Math.PI * 2;
+    var d = 0.65 + placementRng() * Math.max(0.3, drip - 0.65);
+    var x = palm.x + Math.cos(a) * d, z = palm.z + Math.sin(a) * d;
+    if (nodeSpotOk(x, z)) return { x: x, z: z };
+  }
+  return { x: palm.x + 0.8, z: palm.z };
+}
+function addCoconutNodeNear(x, z) {
+  var palm = nearestTreeOf(palmTrees, x, z);
+  var spot = coconutSpot(palm);
+  addNode("coconut", spot.x, spot.z);
+}
+/* Loose wood: beside a standing tree, on the forest floor. */
+function woodSpot(tree) {
+  for (var i = 0; i < 16; i++) {
+    var a = placementRng() * Math.PI * 2;
+    var d = 1.1 + placementRng() * 2.4;
+    var x = tree.x + Math.cos(a) * d, z = tree.z + Math.sin(a) * d;
+    if (!nodeSpotOk(x, z)) continue;
+    if (IA.ForageRules.isWoodSpot(d, terrain.forestMaskAt(x, z))) {
+      return { x: x, z: z };
+    }
+  }
+  return { x: tree.x + 1.4, z: tree.z };
+}
+function addWoodNodeNear(x, z) {
+  var tree = nearestTreeOf(looseWoodTrees, x, z);
+  var spot = woodSpot(tree);
+  addNode("wood", spot.x, spot.z);
+}
+function scatterCoconutNodes(count) {
+  for (var i = 0; i < count; i++) {
+    var palm = palmTrees[Math.floor(placementRng() * palmTrees.length)];
+    var spot = coconutSpot(palm);
+    addNode("coconut", spot.x, spot.z);
+  }
+}
+function scatterWoodNodes(count) {
+  /* Weighted by forest density: dense forest floor gets most of the
+     loose wood, lone meadow trees only rarely. */
+  var placed = 0, guard = count * 40;
+  while (placed < count && guard-- > 0) {
+    var tree = looseWoodTrees[
+      Math.floor(placementRng() * looseWoodTrees.length)];
+    var forest = terrain.forestMaskAt(tree.x, tree.z);
+    if (placementRng() > 0.12 + forest * 0.88) continue;
+    var spot = woodSpot(tree);
+    addNode("wood", spot.x, spot.z);
+    placed++;
+  }
+  while (placed < count) {
+    var anyTree = looseWoodTrees[
+      Math.floor(placementRng() * looseWoodTrees.length)];
+    var anySpot = woodSpot(anyTree);
+    addNode("wood", anySpot.x, anySpot.z);
+    placed++;
+  }
+}
 function scatterNode(type, count, test) {
   var placed = 0, guard = count * 60;
   while (placed < count && guard-- > 0) {
@@ -4074,29 +4194,31 @@ function scatterNode(type, count, test) {
     placed++;
   }
 }
-/* Starting area on the south beach: something to gather right away. */
-addNode("coconut", SPAWN.x + 1.5, SPAWN.z - 7);
+/* Starting area on the south beach: something to gather right away.
+   Coconuts under the starting palms, wood beside the nearest trees. */
+addCoconutNodeNear(SPAWN.x + 1.5, SPAWN.z - 7);
 addNode("berry", SPAWN.x - 6, SPAWN.z - 14);
-addNode("wood", SPAWN.x + 7.5, SPAWN.z - 17);
+addWoodNodeNear(SPAWN.x + 7.5, SPAWN.z - 17);
 addNode("stone", SPAWN.x - 9.5, SPAWN.z - 4);
-addNode("coconut", SPAWN.x - 14, SPAWN.z - 24);
+addCoconutNodeNear(SPAWN.x - 14, SPAWN.z - 24);
 addNode("berry", SPAWN.x + 13, SPAWN.z - 31);
-addNode("wood", SPAWN.x - 19, SPAWN.z - 36);
+addWoodNodeNear(SPAWN.x - 19, SPAWN.z - 36);
 addNode("stone", SPAWN.x + 17, SPAWN.z - 44);
-addNode("coconut", SPAWN.x + 24, SPAWN.z - 12);
+addCoconutNodeNear(SPAWN.x + 24, SPAWN.z - 12);
 addNode("berry", SPAWN.x - 27, SPAWN.z - 52);
-/* Then spread over the whole huge island. */
-scatterNode("coconut", config.areaCount(430), function (x, z, h, d) { return d > 0.905 && h > 0.65 && h < 7; });
+/* Then spread over the whole huge island: every fallen coconut
+   under a palm crown, loose wood beside trees in the forest. */
+scatterCoconutNodes(config.areaCount(430));
 scatterNode("berry", config.areaCount(620), function (x, z, h) { return h > 2.4 && h < H(108) && moisture(x, z) > -0.45; });
-scatterNode("wood", config.areaCount(500), function (x, z, h) { return h > 2.2 && h < H(120); });
+scatterWoodNodes(config.areaCount(500));
 scatterNode("stone", config.areaCount(460), function (x, z, h, d) { return h > 0.5 && (h > H(50) || d > 0.92 || rng() < 0.45); });
 /* Extra supplies at landmarks and lake shores. */
 LANDMARKS.forEach(function (lm) {
   addNode("berry", lm.x + D(26), lm.z + D(14));
-  addNode("wood", lm.x - D(30), lm.z + D(20));
+  addWoodNodeNear(lm.x - D(30), lm.z + D(20));
   addNode("stone", lm.x + D(18), lm.z - D(28));
 });
-addNode("coconut", LAKES[0].x + LAKES[0].r * 0.85, LAKES[0].z + LAKES[0].r * 0.33);
+addCoconutNodeNear(LAKES[0].x + LAKES[0].r * 0.85, LAKES[0].z + LAKES[0].r * 0.33);
 addNode("berry", LAKES[0].x - LAKES[0].r * 0.91, LAKES[0].z - LAKES[0].r * 0.22);
 addNode("berry", LAKES[1].x + LAKES[1].r * 0.87, LAKES[1].z - LAKES[1].r * 0.37);
 /* Every apple tree is a node: picking removes only the apples. */
@@ -4215,7 +4337,6 @@ var seaRocks = IA.SeaRocks.create(THREE, {
   addSolid: function (ax, az, bx, bz, r) { collisionGrid.addCapsule(ax, az, bx, bz, r, { rock: true }); }
 });
 scene.add(seaRocks);
-thinTrees();
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
 forestStreamer.update(SPAWN.x, SPAWN.z, true);
@@ -4992,6 +5113,22 @@ var ICONS = {
   hammer: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M12 29 19 13" stroke="#9a6b3f" stroke-width="3.4" stroke-linecap="round"/><path d="M13 5.5c4.6-2.6 10-2.2 13.6 1-1.8 1.2-2.8 2.8-3 4.8l-5.4-1.6c.2-1.8-.4-3.2-1.6-4.2z" fill="#b9c2c9"/><rect x="14.6" y="9.4" width="6.4" height="5" rx="1" transform="rotate(24 17.8 11.9)" fill="#8d979f"/></svg>',
   hand: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M10 27V13.5a2.2 2.2 0 0 1 4.4 0V9a2.2 2.2 0 0 1 4.4 0v4.2a2.2 2.2 0 0 1 4.4 0v2.6a2.2 2.2 0 0 1 4.4.6c.4 5.6-1.2 9.4-4.4 11.6-3.4 2.3-8.6 1.8-11.2-1z" fill="#e8b98a"/><path d="M10 20c-2-1-4.4.4-4.2 2.6.2 2.6 2.6 4.4 5.2 4.8" fill="#d9a06b"/></svg>',
   backpack: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 9a5 5 0 0 1 10 0" fill="none" stroke="#5f4128" stroke-width="2.6"/><rect x="6" y="9" width="20" height="19" rx="5" fill="#3e7a8a"/><rect x="10" y="17" width="12" height="8" rx="3" fill="#2f5f6d"/><path d="M6 14h20" stroke="#2f5f6d" stroke-width="2.4"/><rect x="13.6" y="12.2" width="4.8" height="3.6" rx="1" fill="#ffd97a"/></svg>',
+  fish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 16c4-6 9-9 15-9 5 0 9 3.4 11 9-2 5.6-6 9-11 9-6 0-11-3-15-9z" fill="#3d8a96"/><path d="M5 16 1.5 9.5c2.4.4 4.6 1.8 6 4L6 16l1.5 2.5c-1.4 2.2-3.6 3.6-6 4z" fill="#2e6f7e"/><path d="M8 13.5c5-2 11-2 16 0" stroke="#e8b34b" stroke-width="2.2" fill="none"/><circle cx="23.5" cy="13.5" r="1.9" fill="#10181c"/><circle cx="24.2" cy="12.8" r=".6" fill="#fff"/><path d="M14 9c1.5-2.4 4-3.4 6.4-3-0.8 2.2-2.4 3.8-4.6 4.6z" fill="#4d8b96"/></svg>',
+  crab: '<svg width="30" height="30" viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="8.5" ry="6" fill="#a3542f"/><path d="M9 15c2.4-1.6 11.6-1.6 14 0" stroke="#6e3b26" stroke-width="1.8" fill="none"/><circle cx="12.5" cy="10.5" r="1.8" fill="#14100c"/><circle cx="19.5" cy="10.5" r="1.8" fill="#14100c"/><path d="M12.8 12.2 13.4 14M19.2 12.2 18.6 14" stroke="#7a4a2e" stroke-width="1.8"/><path d="M8 13C5 11 3.4 8.6 3.8 5.6c2.8.2 5 1.8 6 4.4zM24 13c3-2 4.6-4.4 4.2-7.4-2.8.2-5 1.8-6 4.4z" fill="#c47a45"/><path d="M8 21 3 25M9.5 23.5 6 28M24 21l5 4M22.5 23.5 26 28" stroke="#7a452a" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  starfish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 3l3.2 8.2 8.8.6-6.8 5.6 2.2 8.6L16 21.4 8.6 26l2.2-8.6L4 11.8l8.8-.6z" fill="#e8762c"/><circle cx="16" cy="15" r="2" fill="#f6c88a"/><circle cx="16" cy="9" r="1.2" fill="#f6c88a"/><circle cx="10" cy="14" r="1.2" fill="#f6c88a"/><circle cx="22" cy="14" r="1.2" fill="#f6c88a"/><circle cx="12.5" cy="20.5" r="1.2" fill="#f6c88a"/><circle cx="19.5" cy="20.5" r="1.2" fill="#f6c88a"/></svg>',
+  shell: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 4c6 0 11 5.4 11 12.4 0 5-3 8.6-6.4 10.6H11.4C8 25 5 21.4 5 16.4 5 9.4 10 4 16 4z" fill="#f2e2cc"/><path d="M16 6v20M10.5 8.5 12.5 26M21.5 8.5 19.5 26M6.5 13h19M7.5 19h17" stroke="#d9a88a" stroke-width="1.7" fill="none"/><rect x="11" y="25.5" width="10" height="3" rx="1.4" fill="#cbb59a"/></svg>',
+  rod: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 28 25 4" stroke="#4a5d3a" stroke-width="2.6" stroke-linecap="round"/><path d="M6 28l3.4-4.4" stroke="#c8a06a" stroke-width="4" stroke-linecap="round"/><circle cx="11" cy="19" r="3" fill="none" stroke="#9a7a3c" stroke-width="2"/><path d="M25 4c2.4 4 2.4 8.4 0 12.4" stroke="#e8e4d4" stroke-width="1.4" fill="none"/><circle cx="25" cy="18.5" r="2.4" fill="#d93a2e"/><path d="M22.6 18.5h4.8" stroke="#f4f1e6" stroke-width="1.6"/></svg>',
+  porcini: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 15c0-6 5-10 11-10s11 4 11 10z" fill="#8a5a33"/><path d="M5 15h22c-1 2-4 3-11 3S6 17 5 15z" fill="#d9b95e"/><path d="M12 18h8l1.6 9c-3.4 1.6-7.8 1.6-11.2 0z" fill="#e8dcc2"/></svg>',
+  chanterelle: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 8c4 3 8 4.4 12 4.4S24 11 28 8c-.8 5-3.4 8.4-6.6 10.4L19 28h-6l-2.4-9.6C7.4 16.4 4.8 13 4 8z" fill="#f0a92e"/><path d="M9 12c2.4 2.4 4 5 4.6 8M23 12c-2.4 2.4-4 5-4.6 8M16 12.4V26" stroke="#c97e1a" stroke-width="1.7" fill="none"/></svg>',
+  parasol: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 13C6 6 11 3.4 16 3.4S26 6 29 13c-4 1.8-8.4 2.6-13 2.6S7 14.8 3 13z" fill="#cdb894"/><circle cx="16" cy="8" r="2.4" fill="#8a5a33"/><circle cx="10" cy="10.5" r="1.5" fill="#a07a4a"/><circle cx="22" cy="10.5" r="1.5" fill="#a07a4a"/><path d="M15 15.5h2l.8 13h-3.6z" fill="#e2d4b4"/><ellipse cx="16" cy="20" rx="4" ry="1.6" fill="#f2e8d2"/></svg>',
+  russula: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 15c0-6.4 5-10.6 11-10.6S27 8.6 27 15z" fill="#c23b4a"/><path d="M5 15h22c-1 2.2-4.4 3.2-11 3.2S6 17.2 5 15z" fill="#f6f0e2"/><path d="M13 18h6l1 9.4c-2.6 1.2-5.4 1.2-8 0z" fill="#ffffff"/></svg>',
+  flyAgaric: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 16C4 8.6 9.4 4 16 4s12 4.6 12 12z" fill="#d92e22"/><circle cx="11" cy="10" r="1.9" fill="#fff"/><circle cx="19" cy="8.6" r="1.5" fill="#fff"/><circle cx="22.5" cy="13" r="1.7" fill="#fff"/><circle cx="14.5" cy="13.6" r="1.3" fill="#fff"/><path d="M13 16h6l1.2 11.4c-2.8 1.3-5.6 1.3-8.4 0z" fill="#ffffff"/></svg>',
+  daisy: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 17v11" stroke="#4da653" stroke-width="2.6"/><g fill="#ffffff"><ellipse cx="16" cy="6" rx="2.6" ry="4.6"/><ellipse cx="16" cy="18" rx="2.6" ry="4.6" transform="rotate(180 16 12)"/><ellipse cx="9" cy="12" rx="4.6" ry="2.6"/><ellipse cx="23" cy="12" rx="4.6" ry="2.6"/><ellipse cx="11" cy="7" rx="4" ry="2.3" transform="rotate(-42 11 7)"/><ellipse cx="21" cy="7" rx="4" ry="2.3" transform="rotate(42 21 7)"/></g><circle cx="16" cy="12" r="3.6" fill="#f5b921"/></svg>',
+  poppy: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 17v11" stroke="#4da653" stroke-width="2.6"/><path d="M16 15C10 15 6.4 11 6.8 5.6 10 4 13.6 5.2 16 8c2.4-2.8 6-4 9.2-2.4C25.6 11 22 15 16 15z" fill="#e0332a"/><circle cx="16" cy="11" r="2.6" fill="#2e2430"/></svg>',
+  cornflower: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 17v11" stroke="#4da653" stroke-width="2.6"/><path d="M16 3l2 5 4.6-3.4-1 5.4 5.4.6-4 3.8 3.4 4.2-5.4-.6.4 5.4L16 19l-5.4 4.8.4-5.4-5.4.6 3.4-4.2-4-3.8 5.4-.6-1-5.4L14 8z" fill="#4a6fd9"/><circle cx="16" cy="13" r="3" fill="#7a4a9e"/></svg>',
+  buttercup: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 17v11" stroke="#4da653" stroke-width="2.6"/><g fill="#ffd23e"><circle cx="16" cy="7" r="4.4"/><circle cx="9.4" cy="12" r="4.4"/><circle cx="22.6" cy="12" r="4.4"/><circle cx="12" cy="17.4" r="4.2"/><circle cx="20" cy="17.4" r="4.2"/></g><circle cx="16" cy="12.6" r="2.8" fill="#e09a1a"/></svg>',
+  lavender: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 28c0-6 .6-10 2-14M16 28V12M21 28c0-6-.6-10-2-14" stroke="#5d8a4e" stroke-width="2.2" fill="none"/><g fill="#8a6fc9"><ellipse cx="13" cy="10" rx="2.8" ry="4.6"/><ellipse cx="16" cy="7.6" rx="3" ry="5"/><ellipse cx="19" cy="10" rx="2.8" ry="4.6"/></g></svg>',
+  clover: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 18v10" stroke="#4da653" stroke-width="2.6"/><circle cx="11" cy="13" r="5" fill="#3f9e4d"/><circle cx="21" cy="13" r="5" fill="#46ad55"/><circle cx="16" cy="8.4" r="5" fill="#54bd64"/><circle cx="16" cy="15.5" r="3.4" fill="#e8a0bc"/></svg>',
   plan: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="7" y="4" width="18" height="24" rx="3" fill="#f0e7d3"/><rect x="12" y="2.5" width="8" height="4.5" rx="2" fill="#8a6544"/><path d="M11 12l2 2 3.4-3.6M11 19l2 2 3.4-3.6" stroke="#4da653" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M19 12h4M19 19h4M11 25h10" stroke="#b09a76" stroke-width="2.2" stroke-linecap="round"/></svg>'
 };
 
@@ -5053,9 +5190,13 @@ function refreshToolBelt() {
    Factorio-style grid with every carried item. The panel is rebuilt
    only when its data signature changes (refreshHUD runs several
    times per second; rebuilding constantly made frames flicker). */
-var INV_ITEMS = ["coconut", "apple", "berry", "wood", "stone",
-  "axe", "shovel", "hammer", "vessel"];
-var INV_SLOTS = 24;
+var INV_ITEMS = ["coconut", "apple", "berry", "fish", "crab",
+  "starfish", "shell",
+  "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
+  "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
+  "wood", "stone",
+  "axe", "shovel", "hammer", "rod", "vessel"];
+var INV_SLOTS = 32;
 var invSelected = "coconut";
 var invSignature = "";
 var invSlotEls = {};
@@ -5086,14 +5227,23 @@ function invItemInfo(type) {
     };
   }
   var item = ITEMS[type];
-  var food = type === "coconut" || type === "apple" || type === "berry";
+  var food = ["coconut", "apple", "berry", "fish", "crab",
+    "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
+  var desc;
+  if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Im Schrank einlagerbar.";
+  else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger. Im Schrank einlagerbar.";
+  else if (type === "starfish") desc = "Am Strand oder tauchend am Meeresgrund gefunden. Ein hübsches Fundstück — im Schrank einlagerbar.";
+  else if (type === "shell") desc = "Kleine Muschel vom Strand oder vom Meeresgrund. Sammelstück — im Schrank einlagerbar.";
+  else if (type === "flyAgaric") desc = "Giftig! Der Fliegenpilz ist kein Essen — nur ein hübsches, gefährliches Fundstück aus dem dichten Wald. Im Schrank einlagerbar.";
+  else if (IA.ForageRules.isMushroom(type)) desc = "Im dichten Wald gepflückt. Essen gegen Hunger. Im Schrank einlagerbar.";
+  else if (IA.ForageRules.isFlower(type)) desc = "Auf der Blumenwiese gepflückt. Ein hübsches Fundstück — im Schrank einlagerbar.";
+  else if (food) desc = "Essen gegen Hunger" +
+    (type === "coconut" ? " und Durst" : "") + ". Im Schrank einlagerbar.";
+  else desc = "Baumaterial für Werkzeuge und Bauwerke. Im Schrank einlagerbar.";
   return {
     name: item.plural, count: String(S.inv[type]), owned: true,
-    desc: food
-      ? "Essen gegen Hunger" + (type === "coconut" ? " und Durst" : "") +
-        ". Im Schrank einlagerbar."
-      : "Baumaterial für Werkzeuge und Bauwerke. Im Schrank einlagerbar.",
-    action: food ? "Essen" : "",
+    desc: desc,
+    action: food ? "Essen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
     actionKind: food ? "eat" : "none"
   };
 }
@@ -5622,6 +5772,8 @@ function objectives() {
     { text: "Baue ein Lagerfeuer (5 Holz, 3 Stein)", prog: "", done: campfires.length > 0 },
     { text: "Grabe mit der Schaufel (Taste 2) ein Loch und pflanze einen Apfel", prog: Math.min(holes.filter(function (h) { return h.plantedAt != null; }).length, 1) + "/1", done: holes.some(function (h) { return h.plantedAt != null; }) },
     { text: "Bastle ein Trinkgefäß aus einer Kokosnuss (Taste B)", prog: "", done: S.vessel.owned },
+    { text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C", prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
+    { text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz", prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
     { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
     { text: "Baue eine Hütte oder ein Haus (Hammer nötig)", prog: "", done: huts.length > 0 },
     { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
@@ -5664,7 +5816,7 @@ function costHtml(cost) {
    flicker. Hover itself only recolors a fixed-width border. */
 var BUILD_TABS = [
   { id: "tools", label: "Werkzeuge",
-    intro: "Axt, Schaufel und Hammer hast du von Anfang an am Werkzeuggürtel — antippen rüstet sie aus (Tasten 1, 2, 3). Das Trinkgefäß kannst du hier einreihen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück. Fortschritt und Warteschlange stehen links über dem Werkzeuggürtel." },
+    intro: "Axt, Schaufel und Hammer hast du von Anfang an am Werkzeuggürtel — antippen rüstet sie aus (Tasten 1, 2, 3). Die Angel (Taste 4) stellst du hier aus 4 Holz her und wirfst sie am Ufer mit E ins Wasser: Wo Fische sichtbar sind, beißt es viel öfter. Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
   { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
@@ -5745,7 +5897,7 @@ function buildingBuildCard(key) {
 }
 function refreshBuildPanel(force) {
   var sig = buildTab + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
-    "|" + (S.tools.axe ? 1 : 0) + (S.tools.shovel ? 1 : 0) + (S.tools.hammer ? 1 : 0) +
+    "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
     S.tools.equipped +
     "|" + (S.vessel.owned ? S.vessel.water : -1) +
     "|" + craftQueue.map(function (j) { return j.kind + ":" + j.type; }).join(",") +
@@ -5933,7 +6085,19 @@ function refreshHUD() {
   var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
   $("clockTxt").textContent = "Tag " + S.day + " · " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
   $("clock").classList.toggle("night", isNight());
-  $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry === 0;
+  $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry +
+    S.inv.fish + S.inv.crab === 0;
+  var breathRow = $("breathRow");
+  if (breathRow) {
+    breathRow.style.display = S.swimming || S.diving ? "flex" : "none";
+    $("breathFill").style.width = clamp(S.breath, 0, 100) + "%";
+    $("breathNum").textContent = Math.round(S.breath);
+    breathRow.classList.toggle("low", S.breath < 35);
+  }
+  ["btnDive", "btnRise"].forEach(function (id) {
+    var el = $(id);
+    if (el) el.style.display = S.swimming ? "flex" : "none";
+  });
   refreshToolBelt();
   refreshToolVisibility();
   if (S.inventoryOpen) refreshInventoryPanel(false);
@@ -5977,21 +6141,309 @@ function collect(node) {
 
 function eat(type) {
   if (S.mode !== "playing" || S.sleeping) return;
-  if (!type) type = S.inv.coconut > 0 ? "coconut" : (S.inv.apple > 0 ? "apple" : (S.inv.berry > 0 ? "berry" : null));
-  if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Äpfel oder Beeren!"); sfx.denied(); return; }
+  if (type && !IA.ForageRules.isEdible(type) &&
+      ["coconut", "apple", "berry", "fish", "crab"].indexOf(type) < 0) {
+    toast("Den Fliegenpilz isst du lieber nicht — er ist giftig!");
+    sfx.denied();
+    return;
+  }
+  if (!type) type = S.inv.fish > 0 ? "fish" : S.inv.coconut > 0 ? "coconut"
+    : S.inv.crab > 0 ? "crab" : S.inv.porcini > 0 ? "porcini"
+    : S.inv.parasol > 0 ? "parasol" : S.inv.chanterelle > 0 ? "chanterelle"
+    : S.inv.russula > 0 ? "russula" : S.inv.apple > 0 ? "apple"
+    : (S.inv.berry > 0 ? "berry" : null);
+  if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Äpfel oder Beeren — oder fange einen Fisch!"); sfx.denied(); return; }
   if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
   S.inv[type]--;
   S.totals.eaten++;
-  var gain = type === "coconut" ? 30 : (type === "apple" ? 20 : 16);
+  var gain = type === "fish" ? 36 : type === "coconut" ? 30
+    : type === "crab" ? 24 : type === "porcini" ? 22
+    : type === "parasol" ? 20 : type === "chanterelle" ? 18
+    : type === "russula" ? 14 : (type === "apple" ? 20 : 16);
   S.hunger = clamp(S.hunger + gain, 0, 100);
   S.thirst = clamp(S.thirst + (type === "coconut" ? 14 : type === "apple" ? 7 : 5), 0, 100);
-  S.health = clamp(S.health + (type === "coconut" ? 7 : (type === "apple" ? 5 : 4)), 0, 100);
+  S.health = clamp(S.health + (type === "fish" ? 8 : type === "coconut" ? 7
+    : type === "crab" ? 6 : (type === "apple" ? 5 : 4)), 0, 100);
   sfx.eat();
-  toast(type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
+  toast(type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
+    : type === "crab" ? "Krebs gegessen. Knackig und gut."
+    : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
     : type === "apple" ? "Apfel gegessen. Knackig und süß! Mit der Schaufel kannst du einen pflanzen."
-    : "Beeren gegessen. Süß!");
+    : IA.ForageRules.isMushroom(type)
+      ? ITEMS[type].label + " gegessen. Waldfrisch und gut."
+      : "Beeren gegessen. Süß!");
   refreshHUD();
   saveGame();
+}
+
+/* ================= Sea finds, fishing and diving search =================
+   Beach and seabed finds are picked up with the normal action (E).
+   Fishing: cast from a shore, rock or wreck edge facing water; the
+   bite chance per waiting window comes from SeaLifeRules and depends
+   on the fish actually visible near the bobber - a visible school
+   makes a bite much more likely, empty water keeps a small chance.
+   Diving search: a visible find in reach is very likely collected,
+   searching bare seabed only rarely turns something up. */
+function collectSea(type, quiet) {
+  S.inv[type] = (S.inv[type] || 0) + 1;
+  S.totals.sea = (S.totals.sea || 0) + 1;
+  if (type === "fish" || type === "crab") S.totals.food += 1;
+  sfx.pickup();
+  bumpChip(type);
+  if (!quiet) {
+    toast(type === "fish" ? "+1 Fisch — frisch gefangen!"
+      : type === "crab" ? "+1 Krebs aufgenommen. Vorsicht, die Scheren!"
+      : type === "starfish" ? "+1 Seestern aufgenommen."
+      : "+1 Muschel aufgenommen.");
+  }
+  refreshHUD();
+  saveGame("action");
+}
+function pickupSea(pickup) {
+  var type = seaLife.collect(pickup, absHours(), performance.now() / 1000);
+  if (type) collectSea(type);
+}
+function pickupForage(pickup) {
+  var type = forage.collect(pickup, absHours());
+  if (!type) return;
+  S.inv[type] = (S.inv[type] || 0) + 1;
+  S.totals.forage = (S.totals.forage || 0) + 1;
+  if (IA.ForageRules.isEdible(type)) S.totals.food += 1;
+  sfx.pickup();
+  bumpChip(type);
+  toast(type === "flyAgaric"
+    ? "+1 Fliegenpilz gepflückt — giftig, nicht essen!"
+    : "+1 " + ITEMS[type].label + " gepflückt.");
+  refreshHUD();
+  saveGame("action");
+}
+var diveSearchCooldown = 0;
+function diveSearch() {
+  var now = performance.now() / 1000;
+  if (now < diveSearchCooldown) return;
+  diveSearchCooldown = now + 1.1;
+  S.stamina = clamp(S.stamina - 1.2, 0, 100);
+  /* Something visible within a short swim: very likely to get it. */
+  var visible = seaLife.nearestPickup(S.px, S.py, S.pz, 3.1, true);
+  var chance = IA.SeaLifeRules.diveFindChance(visible ? 1 : 0);
+  if (Math.random() < chance) {
+    if (visible) pickupSea(visible);
+    else collectSea(seaLife.hiddenFindType(S.px, S.pz));
+    chipBurst(S.px, S.py + 0.7, S.pz, 0xbfe8d8, 10, 1.2, 0.8);
+  } else {
+    toast(visible
+      ? "Knapp daneben — das Tier ist weggeflitzt. Noch einmal versuchen!"
+      : "Hier am Grund findest du nichts. Wo Muscheln oder Seesterne sichtbar sind, lohnt sich das Suchen mehr.");
+    sfx.splash();
+  }
+  refreshHUD();
+}
+
+var fishing = {
+  phase: "idle",        // idle | casting | waiting | bite | reeling
+  x: 0, z: 0, wl: 0, castX: 0, castZ: 0,
+  timer: 0, window: 0, fromX: 0, fromY: 0, fromZ: 0, caught: false
+};
+var bobber = (function () {
+  var g = new THREE.Group();
+  var top = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0xd93a2e, roughness: 0.35 }));
+  var bottom = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.35 }));
+  var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.11, 6),
+    new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.5 }));
+  stem.position.y = 0.07;
+  var hook = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 5, 10, Math.PI * 1.4),
+    new THREE.MeshStandardMaterial({ color: 0x8b9094, roughness: 0.4, metalness: 0.5 }));
+  hook.position.y = -0.16;
+  hook.rotation.z = 2.4;
+  g.add(top); g.add(bottom); g.add(stem); g.add(hook);
+  g.visible = false;
+  scene.add(g);
+  return g;
+})();
+var fishLineGeo = new THREE.BufferGeometry();
+fishLineGeo.setAttribute("position",
+  new THREE.BufferAttribute(new Float32Array(18 * 3), 3));
+var fishLine = new THREE.Line(fishLineGeo,
+  new THREE.LineBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: 0.9 }));
+fishLine.frustumCulled = false;
+fishLine.visible = false;
+scene.add(fishLine);
+var ripples = [];
+for (var rippleI = 0; rippleI < 5; rippleI++) {
+  var ripple = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28),
+    new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  ripple.rotation.x = -Math.PI / 2;
+  ripple.visible = false;
+  ripple.renderOrder = 4;
+  scene.add(ripple);
+  ripples.push({ mesh: ripple, age: 99 });
+}
+function spawnRipple(x, y, z, big) {
+  var r = ripples.reduce(function (a, b) { return a.age > b.age ? a : b; });
+  r.age = 0;
+  r.big = big ? 2.2 : 1;
+  r.mesh.position.set(x, y + 0.03, z);
+  r.mesh.visible = true;
+}
+/** Water spot the rod can cast into from here, or null. */
+function castSpot() {
+  if (!S.tools.rod || S.tools.equipped !== "rod" || S.swimming || S.lying) return null;
+  if (coastDist(S.px, S.pz) < 0.90 && !inLake(S.px, S.pz, 42)) {
+    var ri = riverInfo(S.px, S.pz);
+    if (!ri || ri.dry || ri.dist > 26) return null;
+  }
+  var fx = Math.sin(S.face), fz = Math.cos(S.face);
+  var best = null;
+  for (var d = 5; d <= 16; d += 1) {
+    var x = S.px + fx * d, z = S.pz + fz * d;
+    var depth = waterDepthAt(x, z);
+    if (depth < 0.55) continue;
+    var wl = waterLevelAt(x, z);
+    if (S.py - wl > 7.5 || S.py < wl - 0.6) return null;
+    var score = Math.abs(d - 10.5) - Math.min(depth, 3) * 0.7;
+    if (!best || score < best.score) best = { x: x, z: z, wl: wl, depth: depth, score: score };
+  }
+  return best;
+}
+function rodTipWorld(out) {
+  if (pParts.rodTip) return pParts.rodTip.getWorldPosition(out);
+  return out.set(S.px + Math.sin(S.face), S.py + 1.6, S.pz + Math.cos(S.face));
+}
+function startCast() {
+  var spot = castSpot();
+  if (!spot) {
+    toast("Hier kannst du nicht angeln. Stelle dich ans Ufer, auf einen Felsen oder ans Boot und schaue aufs Wasser.");
+    sfx.denied();
+    return;
+  }
+  var tip = rodTipWorld(new THREE.Vector3());
+  fishing.phase = "casting";
+  fishing.timer = 0;
+  fishing.x = spot.x; fishing.z = spot.z; fishing.wl = spot.wl;
+  fishing.castX = S.px; fishing.castZ = S.pz;
+  fishing.fromX = tip.x; fishing.fromY = tip.y; fishing.fromZ = tip.z;
+  fishing.caught = false;
+  bobber.visible = true;
+  fishLine.visible = true;
+  if (pParts.rodIdleLine) pParts.rodIdleLine.visible = false;
+  S.toolSwing = S.toolSwingMax;
+  noiseBurst(0.18, 2400, 0.10);
+  var seen = seaLife.visibleFishNear(spot.x, spot.z, 6.5);
+  toast(seen.count > 0
+    ? "Angel ausgeworfen — da sind Fische im Wasser!"
+    : "Angel ausgeworfen. Ruhiges Wasser hier …");
+}
+function endFishing() {
+  fishing.phase = "idle";
+  bobber.visible = false;
+  fishLine.visible = false;
+  if (pParts.rodIdleLine) pParts.rodIdleLine.visible = true;
+}
+function reelIn() {
+  if (fishing.phase === "bite") {
+    fishing.phase = "reeling";
+    fishing.timer = 0;
+    fishing.caught = true;
+    sfx.splash();
+    seaLife.scatterFish(fishing.x, fishing.z, 7, true, performance.now() / 1000);
+    spawnRipple(fishing.x, fishing.wl, fishing.z, true);
+    chipBurst(fishing.x, fishing.wl + 0.25, fishing.z, 0xdff4ff, 16, 2.2, 2.4);
+  } else if (fishing.phase === "waiting") {
+    fishing.phase = "reeling";
+    fishing.timer = 0;
+    fishing.caught = false;
+    toast("Angel eingeholt — nichts dran. Wirf sie dort aus, wo Fische sichtbar sind.");
+  }
+}
+function updateFishing(dt, tNow) {
+  ripples.forEach(function (r) {
+    if (r.age > 1.6) { r.mesh.visible = false; return; }
+    r.age += dt;
+    var f = r.age / 1.6;
+    r.mesh.scale.setScalar((0.5 + f * 2.6) * (r.big || 1));
+    r.mesh.material.opacity = 0.55 * (1 - f);
+  });
+  if (fishing.phase === "idle") return;
+  if (S.swimming || S.tools.equipped !== "rod" ||
+      Math.hypot(S.px - fishing.castX, S.pz - fishing.castZ) > 4.5) {
+    endFishing();
+    toast("Angel eingeholt.");
+    return;
+  }
+  fishing.timer += dt;
+  if (fishing.phase === "casting") {
+    var cf = clamp(fishing.timer / 0.75, 0, 1);
+    bobber.position.set(
+      lerp(fishing.fromX, fishing.x, cf),
+      lerp(fishing.fromY, fishing.wl, cf) + Math.sin(cf * Math.PI) * 2.6,
+      lerp(fishing.fromZ, fishing.z, cf));
+    if (cf >= 1) {
+      fishing.phase = "waiting";
+      fishing.timer = 0;
+      fishing.window = 2.6 + Math.random() * 2.4;
+      sfx.splash();
+      spawnRipple(fishing.x, fishing.wl, fishing.z, true);
+      seaLife.scatterFish(fishing.x, fishing.z, 2.2, false, tNow);
+    }
+  } else if (fishing.phase === "waiting") {
+    bobber.position.set(fishing.x,
+      fishing.wl + Math.sin(tNow * 2.3) * 0.035, fishing.z);
+    bobber.rotation.z = Math.sin(tNow * 1.9) * 0.18;
+    if (Math.random() < dt * 0.35) spawnRipple(fishing.x, fishing.wl, fishing.z, false);
+    if (fishing.timer >= fishing.window) {
+      fishing.timer = 0;
+      fishing.window = 2.8 + Math.random() * 2.6;
+      var seen = seaLife.visibleFishNear(fishing.x, fishing.z, 6.5);
+      var chance = IA.SeaLifeRules.fishingChance(seen.score);
+      if (Math.random() < chance) {
+        fishing.phase = "bite";
+        fishing.timer = 0;
+        sfx.splash();
+        tone(880, 0.16, "sine", 1240, 0.16);
+        spawnRipple(fishing.x, fishing.wl, fishing.z, true);
+      }
+    }
+  } else if (fishing.phase === "bite") {
+    /* The bobber dips and dances: reel in now. */
+    bobber.position.set(fishing.x + Math.sin(tNow * 17) * 0.05,
+      fishing.wl - 0.10 + Math.abs(Math.sin(tNow * 9)) * 0.05, fishing.z);
+    bobber.rotation.z = Math.sin(tNow * 15) * 0.5;
+    if (Math.random() < dt * 6) spawnRipple(fishing.x, fishing.wl, fishing.z, false);
+    if (fishing.timer > 1.7) {
+      fishing.phase = "waiting";
+      fishing.timer = 0;
+      fishing.window = 3 + Math.random() * 2.5;
+      seaLife.scatterFish(fishing.x, fishing.z, 6, false, tNow);
+      toast("Zu spät — der Fisch ist weg. Warte auf den nächsten Biss oder wirf neu aus.");
+    }
+  } else if (fishing.phase === "reeling") {
+    var rf = clamp(fishing.timer / 0.65, 0, 1);
+    var tip2 = rodTipWorld(new THREE.Vector3());
+    bobber.position.set(
+      lerp(fishing.x, tip2.x, rf),
+      lerp(fishing.wl, tip2.y - 0.25, rf) + Math.sin(rf * Math.PI) * 1.1,
+      lerp(fishing.z, tip2.z, rf));
+    if (rf >= 1) {
+      var wasCaught = fishing.caught;
+      endFishing();
+      if (wasCaught) collectSea("fish");
+    }
+  }
+  /* Line from the rod tip to the bobber, with a gentle sag. */
+  var tip = rodTipWorld(new THREE.Vector3());
+  var pos = fishLineGeo.attributes.position;
+  for (var i = 0; i < 18; i++) {
+    var f = i / 17;
+    var sag = Math.sin(f * Math.PI) *
+      (fishing.phase === "waiting" || fishing.phase === "bite" ? 0.55 : 0.12);
+    pos.setXYZ(i,
+      lerp(tip.x, bobber.position.x, f),
+      lerp(tip.y, bobber.position.y, f) - sag,
+      lerp(tip.z, bobber.position.z, f));
+  }
+  pos.needsUpdate = true;
 }
 
 var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, hut: 7.8, house: 10.2, well: 5.4 };
@@ -7007,9 +7459,15 @@ function interact() {
   var act = S.nearAction;
   if (!act) {
     if (S.tools.equipped === "shovel" && S.tools.shovel) digHole();
+    else if (S.tools.equipped === "rod" && S.tools.rod) startCast();
     return;
   }
-  if (act.kind === "cabinet") openStorage(act.cabinet);
+  if (act.kind === "seaPickup") pickupSea(act.pickup);
+  else if (act.kind === "foragePickup") pickupForage(act.pickup);
+  else if (act.kind === "cast") startCast();
+  else if (act.kind === "reel") reelIn();
+  else if (act.kind === "diveSearch") diveSearch();
+  else if (act.kind === "cabinet") openStorage(act.cabinet);
   else if (act.kind === "smash") smashBoulder(act.boulder);
   else if (act.kind === "equipHammer") equipTool("hammer", true);
   else if (act.kind === "sleep") sleepAt(act.spot);
@@ -7078,6 +7536,8 @@ function loseGame(reason) {
   S.thirst = Math.max(S.thirst, 45);
   S.stamina = Math.max(S.stamina, 70);
   S.lying = false; S.lyingOn = null;
+  S.diving = false; S.swimming = false; S.breath = 100;
+  endFishing();
   if (isNight()) IA.TimeSystem.skipToMorning(S, 7.0);
   saveGame("action");
   document.body.classList.add("menuOpen");
@@ -7110,6 +7570,9 @@ function resetGame() {
     updateBoulderVisual(b);
   });
   craftQueue = [];
+  endFishing();
+  seaLife.reset();
+  forage.reset();
   removeConstructionSite();
   activeBuild = null;
   refreshCraftPanel(true);
@@ -7195,7 +7658,7 @@ function startGame() {
     $("menuOverlay").classList.remove("open");
     toast(saveLoaded
       ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
-      : "Sammle die Kokosnuss vor dir. Axt (1), Schaufel (2) und Hammer (3) hast du schon am Gürtel — in den Steinfeldern landeinwärts gibt es viel Stein. Mit I öffnest du dein Inventar, mit M die Inselkarte.");
+      : "Sammle die Kokosnuss vor dir. Axt (1), Schaufel (2) und Hammer (3) hast du schon am Gürtel — am Strand findest du Muscheln, Seesterne und Krebse, und im Wasser schwimmen kleine Fische. Mit I öffnest du dein Inventar, mit M die Inselkarte.");
     saveGame("action");
     if (saveLoaded) flashSaveNote("✓ Spielstand geladen");
   }
@@ -7236,12 +7699,23 @@ function saveGame(reason) {
     vessel: { owned: !!S.vessel.owned, water: S.vessel.water },
     hour: r3(S.hour), day: S.day, playTime: Math.round(S.playTime),
     cam: r1(camDist),
-    inv: { coconut: S.inv.coconut, apple: S.inv.apple, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone },
-    totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten },
+    inv: { coconut: S.inv.coconut, apple: S.inv.apple, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone,
+      fish: S.inv.fish || 0, crab: S.inv.crab || 0,
+      starfish: S.inv.starfish || 0, shell: S.inv.shell || 0,
+      porcini: S.inv.porcini || 0, chanterelle: S.inv.chanterelle || 0,
+      parasol: S.inv.parasol || 0, russula: S.inv.russula || 0,
+      flyAgaric: S.inv.flyAgaric || 0, daisy: S.inv.daisy || 0,
+      poppy: S.inv.poppy || 0, cornflower: S.inv.cornflower || 0,
+      buttercup: S.inv.buttercup || 0, lavender: S.inv.lavender || 0,
+      clover: S.inv.clover || 0 },
+    totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
+    seaCollected: seaLife.serializeCollected(),
+    forageCollected: forage.serializeCollected(),
     announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
-      hammer: !!S.tools.hammer, equipped: S.tools.equipped
+      hammer: !!S.tools.hammer, rod: !!S.tools.rod,
+      equipped: S.tools.equipped
     },
     planVisible: !!S.planVisible,
     fires: campfires.map(function (f) { return [r1(f.x), r1(f.z)]; }),
@@ -7297,7 +7771,7 @@ function applySave(d) {
   S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
   S.face = saveNum(d.face, Math.PI, -20, 20);
   S.yaw = saveNum(d.yaw, 0, -20, 20);
-  S.pitch = saveNum(d.pitch, 0.34, -0.08, 1.15);
+  S.pitch = saveNum(d.pitch, 0.34, -0.55, 1.15);
   S.health = saveNum(d.health, 100, 5, 100);
   S.hunger = saveNum(d.hunger, 85, 0, 100);
   S.thirst = saveNum(d.thirst, 85, 0, 100);
@@ -7312,16 +7786,11 @@ function applySave(d) {
   S.day = Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999)));
   S.playTime = saveNum(d.playTime, 0, 0, 1e7);
   camDist = saveNum(d.cam, 11.5, 6, 20);
-  if (d.inv) {
-    ["coconut", "apple", "berry", "wood", "stone"].forEach(function (k) {
-      S.inv[k] = Math.max(0, Math.floor(saveNum(d.inv[k], 0, 0, 99999)));
-    });
-  }
-  if (d.totals) {
-    ["food", "wood", "stone", "eaten"].forEach(function (k) {
-      S.totals[k] = Math.max(0, Math.floor(saveNum(d.totals[k], 0, 0, 999999)));
-    });
-  }
+  /* Older saves have no sea items yet: migrateInventory fills the
+     missing fields with zero and keeps every existing count. */
+  var migrated = IA.SeaLifeRules.migrateInventory(d.inv, d.totals);
+  S.inv = migrated.inv;
+  S.totals = migrated.totals;
   if (d.announced) {
     S.announced.food = !!d.announced.food;
     S.announced.dusk = !!d.announced.dusk;
@@ -7332,6 +7801,7 @@ function applySave(d) {
     S.tools.axe = !!d.tools.axe;
     S.tools.shovel = !!d.tools.shovel;
     S.tools.hammer = !!d.tools.hammer;
+    S.tools.rod = !!d.tools.rod;
     S.tools.equipped = d.tools.equipped;
   }
   // Migration: axe, shovel and hammer are starting tools, so older
@@ -7463,6 +7933,10 @@ function applySave(d) {
       setNodeScale(n, 0.0001, n.type === "berry" || n.type === "apple");
     });
   }
+  seaLife.restoreCollected(d.seaCollected, absHours());
+  forage.restoreCollected(d.forageCollected, absHours());
+  S.diving = false;
+  S.breath = 100;
   forestStreamer.update(S.px, S.pz, true);
   updateChunkVisibility(S.px, S.pz);
   refreshLocalGround(S.px, S.pz);
@@ -7602,7 +8076,7 @@ window.addEventListener("keydown", function (e) {
   else if (S.buildOpen && /^Digit[1-7]$/.test(e.code)) {
     tryBuild(BUILD_ORDER[Number(e.code.slice(5)) - 1]);
   }
-  else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") {
+  else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3" || e.code === "Digit4") {
     var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
     if (S.tools[toolType]) equipTool(toolType, true);
     else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
@@ -7624,7 +8098,9 @@ window.addEventListener("blur", function () { keys = {}; });
 
 function jump() {
   if (S.lying) { standUp(); return; }
-  if (S.mode !== "playing" || S.sleeping || !S.grounded || S.swimming) return;
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
+  if (!S.grounded) return;
   S.vy = 6.4; S.grounded = false;
   S.hunger = clamp(S.hunger - 0.25, 0, 100);
   sfx.jump();
@@ -7644,7 +8120,7 @@ cvs.addEventListener("pointermove", function (e) {
   var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
   lookLast = { x: e.clientX, y: e.clientY };
   S.yaw -= dx * 0.0052;
-  S.pitch = clamp(S.pitch + dy * 0.0042, -0.08, 1.15);
+  S.pitch = clamp(S.pitch + dy * 0.0042, -0.55, 1.15);
 });
 function endLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
 cvs.addEventListener("pointerup", endLook);
@@ -7699,6 +8175,16 @@ $("btnAgain").addEventListener("click", function () {
   openRestartDialog();
 });
 $("btnAct").addEventListener("click", function () { initAudio(); interact(); });
+var diveTouch = false, riseTouch = false;
+[["btnDive", function (v) { diveTouch = v; }],
+ ["btnRise", function (v) { riseTouch = v; }]].forEach(function (cfg) {
+  var el = $(cfg[0]);
+  if (!el) return;
+  el.addEventListener("pointerdown", function (e) { initAudio(); cfg[1](true); e.preventDefault(); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+    el.addEventListener(ev, function () { cfg[1](false); });
+  });
+});
 $("btnEat").addEventListener("click", function () { initAudio(); eat(); });
 $("btnJump").addEventListener("click", function () { initAudio(); jump(); });
 $("btnLie").addEventListener("click", function () { initAudio(); toggleLie(); });
@@ -7770,7 +8256,7 @@ function freshWaterNear() {
   return null;
 }
 function saltWaterNear() {
-  if (freshWaterNear()) return false;
+  if (S.swimming || freshWaterNear()) return false;
   var gH = groundH(S.px, S.pz);
   /* Only when really standing in the sea, not just walking along it. */
   return waterLevelAt(S.px, S.pz) - gH > 0.15;
@@ -7935,6 +8421,8 @@ function nearestInteract() {
   var act = null;
   var hole = S.nearHole;
   var fresh = freshWaterNear();
+  var seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
+  var foragePickup = S.swimming ? null : forage.nearestPickup(S.px, S.pz, 2.0);
   if (openCabinet) {
     act = { kind: "cabinet", cabinet: openCabinet, label: "Schließen",
       prompt: "Schrank ist offen — <b>E</b> oder <b>Esc</b> schließt ihn wieder.",
@@ -7984,6 +8472,36 @@ function nearestInteract() {
           prompt: "Leeres Loch — lege einen Apfel hinein, dann wächst ein Baum.",
           info: "Du brauchst einen Apfel. Pflücke einen von einem Apfelbaum.",
           x: hole.x, z: hole.z, ringScale: 1.3 };
+  } else if (fishing.phase === "bite") {
+    act = { kind: "reel", label: "Jetzt einholen!",
+      prompt: "<b>E</b> — Es beißt! Jetzt schnell einholen!",
+      x: fishing.x, z: fishing.z, ringScale: 0.8 };
+  } else if (fishing.phase === "waiting" || fishing.phase === "casting") {
+    var seenFish = seaLife.visibleFishNear(fishing.x, fishing.z, 6.5);
+    act = { kind: "reel", label: "Einholen",
+      prompt: fishing.phase === "casting"
+        ? "Angel fliegt …"
+        : (seenFish.count > 0
+          ? "Fische sind beim Schwimmer — warte auf den Biss. <b>E</b> holt die Angel ein."
+          : "Ruhiges Wasser beim Schwimmer. <b>E</b> holt die Angel ein — bei sichtbaren Fischen beißt es öfter."),
+      x: fishing.x, z: fishing.z, ringScale: 0.8 };
+  } else if (seaPickup) {
+    var seaLabel = ITEMS[seaPickup.type].label;
+    act = { kind: "seaPickup", pickup: seaPickup,
+      label: seaPickup.type === "fish" ? "Fisch fangen" : "Aufnehmen",
+      prompt: "<b>E</b> — " + seaLabel +
+        (seaPickup.type === "fish" ? " fangen" : " aufnehmen"),
+      x: seaPickup.x, z: seaPickup.z, ringScale: 0.55 };
+  } else if (foragePickup) {
+    var forageLabel = ITEMS[foragePickup.type].label;
+    act = { kind: "foragePickup", pickup: foragePickup, label: "Pflücken",
+      prompt: "<b>E</b> — " + forageLabel + " pflücken" +
+        (foragePickup.type === "flyAgaric" ? " (giftig — nicht essen!)" : ""),
+      x: foragePickup.x, z: foragePickup.z, ringScale: 0.55 };
+  } else if (S.diving) {
+    act = { kind: "diveSearch", label: "Am Grund suchen",
+      prompt: "<b>E</b> — am Grund suchen. Sichtbare Muscheln, Seesterne und Krebse findest du fast sicher, sonst nur selten etwas. <b>Leertaste</b> — auftauchen.",
+      x: S.px, z: S.pz, ringScale: 1.1 };
   } else if (S.nearNode) {
     var item = ITEMS[S.nearNode.type];
     act = { kind: "collect", node: S.nearNode,
@@ -8018,6 +8536,15 @@ function nearestInteract() {
         : "Dein Apfelbaum trägt morgen wieder Äpfel.";
     act = { kind: "info", hole: hole, label: "Apfelbaum",
       prompt: info, info: info, x: hole.x, z: hole.z, ringScale: 1.5 };
+  } else if (castSpot()) {
+    var castSeen = seaLife.visibleFishNear(
+      S.px + Math.sin(S.face) * 10, S.pz + Math.cos(S.face) * 10, 7);
+    act = { kind: "cast", label: "Angel auswerfen",
+      prompt: "<b>E</b> — Angel auswerfen" + (castSeen.count > 0
+        ? ". Da sind Fische im Wasser — gute Stelle!"
+        : ". Keine Fische zu sehen — hier beißt es seltener."),
+      x: S.px + Math.sin(S.face) * 9, z: S.pz + Math.cos(S.face) * 9,
+      ringScale: 0.9 };
   } else if (fresh) {
     if (S.thirst > 96 && S.vessel.owned && S.vessel.water < 3) {
       act = { kind: "fill", src: fresh, label: "Gefäß füllen",
@@ -8035,6 +8562,11 @@ function nearestInteract() {
       prompt: "Das ist Salzwasser — davon wird der Durst nur schlimmer. Suche Fluss, See oder Brunnen.",
       info: "Salzwasser kannst du nicht trinken. Suche Fluss, See oder Brunnen.",
       x: S.px, z: S.pz, ringScale: 1.7 };
+  } else if (S.swimming) {
+    act = { kind: "info", label: "Tauchen",
+      prompt: "<b>C</b> gedrückt halten — tauchen und am Grund Muscheln, Seesterne und Krebse suchen. <b>Leertaste</b> — auftauchen.",
+      info: "Halte C gedrückt, um zu tauchen. Achte auf deine Luft!",
+      x: S.px, z: S.pz, ringScale: 1.4 };
   } else if (S.tools.shovel && S.tools.equipped === "shovel" && digValid(digSpot())) {
     var spot = digSpot();
     act = { kind: "dig", label: "Graben",
@@ -8058,6 +8590,10 @@ function nearestInteract() {
       ring.position.set(act.x, act.spot.ref.floorY + 0.14, act.z);
       ring.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
       ring.scale.setScalar(4.6);
+    } else if (act.kind === "reel" || act.kind === "cast") {
+      ring.position.set(act.x, waterLevelAt(act.x, act.z) + 0.06, act.z);
+      ring.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+      ring.scale.setScalar(act.ringScale || 1);
     } else {
       layFlat(ring, act.x, act.z, 0.13);
       ring.scale.setScalar(act.ringScale || 1);
@@ -8158,6 +8694,14 @@ function update(dt, tNow) {
   windTime.value = tNow;
   seaRocks.userData.update(tNow);
   updateButterflies(dt, tNow);
+  seaLife.setNowHours(absHours());
+  forage.setNowHours(absHours());
+  forage.update(dt, tNow, { x: S.px, z: S.pz });
+  seaLife.update(dt, tNow, {
+    x: S.px, y: S.py, z: S.pz, face: S.face,
+    swimming: S.swimming, diving: S.diving
+  });
+  if (S.mode === "playing") updateFishing(dt, tNow);
   if (S.toolSwing > 0) S.toolSwing = Math.max(0, S.toolSwing - dt);
   if (S.drinkAnim > 0) S.drinkAnim = Math.max(0, S.drinkAnim - dt);
   updateFelledTrees(dt);
@@ -8354,7 +8898,7 @@ function update(dt, tNow) {
   if (S.lying) speed = 0;
   if (S.stamina < 18) speed *= 0.62;
   else if (S.thirst < 12) speed *= 0.85;
-  if (S.swimming) speed *= 0.42;
+  if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
   else if (S.wading) speed *= 0.58;
   S.speedNow = speed;
 
@@ -8414,7 +8958,7 @@ function update(dt, tNow) {
     S.walkPhase += dt * speed * 1.65;
     S.hunger = clamp(S.hunger - dt * (sprint ? 0.085 : 0.024), 0, 100);
     /* Stamina: walking drains slowly; sprinting, uphill and swimming faster. */
-    var stamRate = sprint ? 2.7 : S.swimming ? 1.9 : 0.55;
+    var stamRate = sprint ? 2.7 : S.diving ? 2.6 : S.swimming ? 1.9 : 0.55;
     if (slopeAhead > 0.35) stamRate += 0.85;
     S.stamina = clamp(S.stamina - dt * stamRate, 0, 100);
   }
@@ -8429,6 +8973,7 @@ function update(dt, tNow) {
   var floorY = S.swimming ? wLevel - 0.95 : gHeight;
   if (S.lying) {
     S.py = S.lieY; S.vy = 0; S.grounded = true; S.swimming = false; S.wading = false;
+    S.diving = false; S.breath = 100;
   } else if (!S.grounded) {
     S.vy -= 19 * dt;
     S.py += S.vy * dt;
@@ -8446,13 +8991,52 @@ function update(dt, tNow) {
       }
     }
   } else if (S.swimming) {
-    S.py += (floorY + Math.sin(tNow * 2.1) * 0.07 - S.py) * Math.min(1, dt * 6);
+    /* Diving: C / Ctrl (or the touch button) swims down, Space (or
+       the rise button) swims up; otherwise gentle buoyancy returns
+       the player to the surface. Breath drains while the head is
+       under water and refills at the surface; empty breath forces
+       surfacing and hurts until the player can breathe again. */
+    var diveHeld = !!(keys.KeyC || keys.ControlLeft || keys.ControlRight || diveTouch);
+    var riseHeld = !!(keys.Space || riseTouch || S.risePulse > 0);
+    if (S.risePulse > 0) S.risePulse -= dt;
+    var minY = gHeight + 0.35;
+    var targetVy;
+    if (S.breath <= 0) targetVy = 2.3;
+    else if (diveHeld && depth > 1.55) targetVy = -1.75;
+    else if (riseHeld) targetVy = 2.05;
+    else if (S.diving) targetVy = 0.38;
+    else targetVy = 0;
+    S.vy += (targetVy - S.vy) * Math.min(1, dt * 5);
+    S.py += S.vy * dt;
+    if (!diveHeld && S.py >= floorY - 0.03) {
+      S.py = floorY + Math.sin(tNow * 2.1) * 0.07;
+      S.vy = 0;
+    }
+    S.py = clamp(S.py, minY, floorY + 0.05);
+    var wasDiving = S.diving;
+    S.diving = S.py < wLevel - 1.28 && depth > 1.55;
+    if (S.diving && !wasDiving) sfx.splash();
+    if (S.diving) {
+      S.breath = clamp(S.breath - dt * 100 / IA.SeaLifeRules.breathSeconds(), 0, 100);
+      if (S.breath <= 0) {
+        S.health = clamp(S.health - dt * 2.4, 0, 100);
+        if (!S.announced.breath) {
+          S.announced.breath = true;
+          toast("Dir geht die Luft aus! Schnell auftauchen!");
+        }
+      }
+    } else {
+      S.breath = clamp(S.breath + dt * 34, 0, 100);
+      if (S.breath > 40) S.announced.breath = false;
+    }
   } else if (gHeight < S.py - 1.35 && !playerInHut()) {
     // Walked off a ledge or cliff edge: fall instead of snapping down.
     S.grounded = false;
     S.vy = Math.min(S.vy, -0.5);
   } else {
     S.py = gHeight;
+    S.diving = false;
+    S.breath = clamp(S.breath + dt * 40, 0, 100);
   }
   player.position.set(S.px, S.py, S.pz);
   player.rotation.y = S.face;
@@ -8476,7 +9060,8 @@ function update(dt, tNow) {
   }
   $("coldVin").style.opacity = S.cold ? 1 : 0;
   var warn = $("warn");
-  if (S.cold) { warn.textContent = "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe in eine Hütte."; warn.classList.add("show"); }
+  if (S.diving && S.breath < 38) { warn.textContent = "Luft wird knapp — mit Leertaste auftauchen!"; warn.classList.add("show"); }
+  else if (S.cold) { warn.textContent = "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe in eine Hütte."; warn.classList.add("show"); }
   else if (S.thirst < 18) { warn.textContent = "Du hast großen Durst! Trinke an Fluss, See oder Brunnen."; warn.classList.add("show"); }
   else if (S.hunger < 18) { warn.textContent = "Du hast einen Riesenhunger!"; warn.classList.add("show"); }
   else if (S.stamina < 15) { warn.textContent = "Du bist erschöpft — ruhe dich aus oder lege dich hin (X)."; warn.classList.add("show"); }
@@ -8490,6 +9075,8 @@ function update(dt, tNow) {
       ? "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig."
       : S.thirst <= 0
         ? "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit."
+        : S.breath <= 0 && S.diving
+        ? "Unter Wasser ist dir die Luft ausgegangen. Tauche rechtzeitig mit der Leertaste auf."
         : "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und in Hütte oder Haus schläfst du sicher bis zum Morgen.");
   }
 
@@ -8503,6 +9090,10 @@ function update(dt, tNow) {
   nearestInteract();
   orbitCam(dt, tNow, false);
   updateSky();
+  var camWater = waterLevelAt(camera.position.x, camera.position.z);
+  var underF = clamp((camWater - camera.position.y) / 1.4, 0, 1);
+  var underEl = $("underwater");
+  if (underEl) underEl.style.opacity = underF * 0.92;
 
   hudTimer -= dt;
   if (hudTimer <= 0) { hudTimer = 0.18; refreshHUD(); }
@@ -8563,7 +9154,7 @@ function animatePlayer(dt, tNow) {
   }
   pParts.body.position.y = 0;
   if (S.swimming) {
-    pParts.body.rotation.set(0.62, 0, Math.sin(tNow * 3.4) * 0.08);
+    pParts.body.rotation.set(S.diving ? 1.08 : 0.62, 0, Math.sin(tNow * 3.4) * 0.08);
     pParts.hips.position.y = 0.96;
     pParts.hips.rotation.y = 0;
     var stroke = tNow * 3.8;
@@ -8575,7 +9166,7 @@ function animatePlayer(dt, tNow) {
     pParts.legL.rotation.x = kick; pParts.legR.rotation.x = -kick;
     pParts.kneeL.rotation.x = 0.35 + Math.max(0, -kick) * 0.6;
     pParts.kneeR.rotation.x = 0.35 + Math.max(0, kick) * 0.6;
-    pParts.head.rotation.set(-0.55, 0, 0);
+    pParts.head.rotation.set(S.diving ? -0.15 : -0.55, 0, 0);
     return;
   }
   /* Slope in view direction: body leans in, feet stay flat. */
@@ -8658,15 +9249,19 @@ function animatePlayer(dt, tNow) {
 
 function orbitCam(dt, tNow, slowOrbit) {
   if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
-  /* Inside a hut the camera moves closer. */
-  var d = playerInHut() ? Math.min(camDist, 4.2) : camDist;
+  /* Inside a hut the camera moves closer; while diving it follows
+     under water, closer and above the seabed instead of the surface. */
+  var d = playerInHut() ? Math.min(camDist, 4.2)
+    : S.diving ? Math.min(camDist, 8.5) : camDist;
   var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;
   var cz = S.pz + Math.cos(S.yaw) * Math.cos(S.pitch) * d;
   var cy = S.py + 1.7 + Math.sin(S.pitch) * d;
-  var minY = Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;
+  var minY = S.diving
+    ? groundH(cx, cz) + 0.45
+    : Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;
   if (cy < minY) cy = minY;
   camera.position.set(cx, cy, cz);
-  camera.lookAt(S.px, S.py + 1.55, S.pz);
+  camera.lookAt(S.px, S.py + (S.diving ? 1.15 : 1.55), S.pz);
 }
 
 /* ================= Main loop ================= */
@@ -8685,6 +9280,37 @@ IA.diagnostics = {
   stoneFields: stoneStats.fields,
   boulders: boulders.length,
   stoneNodes: nodes.filter(function (n) { return n.type === "stone"; }).length,
+  seaLife: function () { return seaLife.counts(); },
+  forage: function () { return forage.counts(); },
+  /* Placement proof: coconuts under palms, wood beside trees. */
+  placement: function () {
+    var coconut = 0, coconutUnderPalm = 0, wood = 0, woodNearTree = 0;
+    var woodInMeadow = 0, woodForest = 0;
+    nodes.forEach(function (n) {
+      if (n.type === "coconut") {
+        coconut++;
+        var palm = nearestTreeOf(palmTrees, n.x, n.z);
+        if (palm && IA.ForageRules.isUnderPalm(
+            Math.hypot(palm.x - n.x, palm.z - n.z), palm.s)) {
+          coconutUnderPalm++;
+        }
+      } else if (n.type === "wood") {
+        wood++;
+        var tree = nearestTreeOf(looseWoodTrees, n.x, n.z);
+        var dist = tree ? Math.hypot(tree.x - n.x, tree.z - n.z) : 999;
+        var forest = terrain.forestMaskAt(n.x, n.z);
+        if (dist <= 4.0) woodNearTree++;
+        if (forest >= 0.3) woodForest++;
+        if (forest < 0.15 && dist > 12) woodInMeadow++;
+      }
+    });
+    return {
+      coconutNodes: coconut, coconutUnderPalm: coconutUnderPalm,
+      woodNodes: wood, woodNearTree: woodNearTree,
+      woodInForest: woodForest, woodInMeadow: woodInMeadow,
+      palms: palmTrees.length
+    };
+  },
   stoneStats: stoneStats,
   distantIslands: distantIslands.userData.islandCount,
   distantIslandTriangles: distantIslands.userData.triangles,
@@ -8729,6 +9355,7 @@ function frame(now) {
     if (!restartDialogOpen) update(dt, now / 1000);
     updateTreeFading(dt);
     if (atmosphere.monitor((now - lastRenderT) / 1000)) {
+      seaLife.setQuality(atmosphere.quality);
       forestStreamer.setShadows(atmosphere.quality === "high");
       grass.setQuality(atmosphere.quality);
       setTreeLod(atmosphere.quality);
@@ -8755,6 +9382,13 @@ window.InselAdventureGame = {
   get craftQueue() { return craftQueue; },
   get activeBuild() { return activeBuild; },
   get openCabinet() { return openCabinet; },
+  get seaLife() { return seaLife; },
+  get forage() { return forage; },
+  get palmTrees() { return palmTrees; },
+  get fishing() { return fishing; },
+  castRod: startCast,
+  reelRod: reelIn,
+  interact: interact,
   toggleBuild: toggleBuild,
   toggleInventory: toggleInventory,
   togglePlan: togglePlan

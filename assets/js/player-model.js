@@ -701,6 +701,73 @@
       var bladeM = iron.clone();
       bladeM.side = THREE.DoubleSide;
       add(blade, bladeM, 0, -0.45, 0);
+    } else if (type === "rod") {
+      /* Fishing rod ("Angel"): cork grip at the origin, a long tapered
+         blank with a gentle bend, line guides, a small reel under the
+         grip and a tip marker the fishing line attaches to. */
+      var blank = new THREE.MeshStandardMaterial({ color: 0x4a5d3a, roughness: 0.45, metalness: 0.15 });
+      var cork = new THREE.MeshStandardMaterial({ color: 0xc8a06a, roughness: 0.95 });
+      var brass = new THREE.MeshStandardMaterial({ color: 0x9a7a3c, roughness: 0.4, metalness: 0.55 });
+      /* Blank in segments so it can bend toward the tip. */
+      var segY = [-0.34, -0.05, 0.45, 0.95, 1.42, 1.82, 2.12];
+      var segZ = [0, 0, 0.008, 0.030, 0.075, 0.145, 0.235];
+      var segR = [0.017, 0.016, 0.0135, 0.0105, 0.0078, 0.0054, 0.0034];
+      for (var si = 0; si < segY.length - 1; si++) {
+        var y0 = segY[si], y1 = segY[si + 1], z0 = segZ[si], z1 = segZ[si + 1];
+        var len = Math.hypot(y1 - y0, z1 - z0);
+        var seg = add(new THREE.CylinderGeometry(segR[si + 1], segR[si], len, 8),
+          blank, 0, (y0 + y1) / 2, (z0 + z1) / 2);
+        seg.rotation.x = Math.atan2(z1 - z0, y1 - y0);
+      }
+      /* Cork grip and butt cap. */
+      add(new THREE.CylinderGeometry(0.021, 0.023, 0.34, 10), cork, 0, -0.16, 0);
+      add(new THREE.CylinderGeometry(0.024, 0.024, 0.035, 10), wrap, 0, -0.345, 0);
+      add(new THREE.CylinderGeometry(0.019, 0.019, 0.05, 10), brass, 0, 0.03, 0);
+      /* Line guides: small rings standing off the blank. */
+      [[0.42, 0.030, 0.030], [0.92, 0.052, 0.024], [1.40, 0.092, 0.019],
+       [1.80, 0.158, 0.015], [2.10, 0.238, 0.011]].forEach(function (guide) {
+        var ring = add(new THREE.TorusGeometry(guide[2], 0.0032, 6, 14),
+          steel, 0, guide[0], guide[1]);
+        ring.rotation.x = 0.35;
+        add(new THREE.CylinderGeometry(0.003, 0.003, 0.035, 5),
+          steel, 0, guide[0] - 0.012, guide[1] - 0.018, 0.7, 0, 0);
+      });
+      /* Reel: spool, body, bail arm and crank handle below the grip. */
+      add(new THREE.BoxGeometry(0.035, 0.09, 0.05), iron, 0, -0.02, -0.045);
+      var spool = add(new THREE.CylinderGeometry(0.042, 0.042, 0.045, 14),
+        brass, 0, -0.10, -0.075, Math.PI / 2, 0, 0);
+      spool.scale.set(1, 1, 1);
+      add(new THREE.CylinderGeometry(0.030, 0.030, 0.05, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd8d2c2, roughness: 0.6 }),
+        0, -0.10, -0.075, Math.PI / 2, 0, 0);
+      var bail = add(new THREE.TorusGeometry(0.052, 0.0035, 6, 18, Math.PI * 1.25),
+        steel, 0, -0.10, -0.075);
+      bail.rotation.z = 0.6;
+      add(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6), iron,
+        0.055, -0.13, -0.075, 0, 0, 1.1);
+      add(new THREE.SphereGeometry(0.016, 8, 6), wrap, 0.085, -0.16, -0.075);
+      /* Short line from the reel through the guides to the tip, with a
+         hook and bobber hanging ready. The cast line in game-app.js
+         takes over from the tip marker while fishing. */
+      var lineMat = new THREE.LineBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: 0.85 });
+      var linePts = [new THREE.Vector3(0, -0.10, -0.05),
+        new THREE.Vector3(0, 0.42, 0.03), new THREE.Vector3(0, 0.92, 0.052),
+        new THREE.Vector3(0, 1.40, 0.092), new THREE.Vector3(0, 1.80, 0.158),
+        new THREE.Vector3(0, 2.12, 0.24), new THREE.Vector3(0, 1.86, 0.34)];
+      var line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(linePts), lineMat);
+      g.add(line);
+      var bobberTop = new THREE.MeshStandardMaterial({ color: 0xd93a2e, roughness: 0.4 });
+      var bobberBottom = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.4 });
+      add(new THREE.SphereGeometry(0.021, 10, 7, 0, Math.PI * 2, 0, Math.PI / 2),
+        bobberTop, 0, 1.845, 0.34);
+      add(new THREE.SphereGeometry(0.021, 10, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+        bobberBottom, 0, 1.845, 0.34);
+      var tip = new THREE.Object3D();
+      tip.position.set(0, 2.12, 0.24);
+      g.add(tip);
+      g.userData.tip = tip;
+      g.userData.idleLine = line;
     } else {
       handle([[-0.16, -0.006, 0.019], [-0.08, 0, 0.016], [0.12, 0, 0.0155], [0.31, 0, 0.017]]);
       add(new THREE.CylinderGeometry(0.0195, 0.0195, 0.13, 10), wrap, 0, -0.01, 0);
@@ -879,24 +946,31 @@
     var stow = {
       axe: { bone: hips, p: [-0.218, -0.44, -0.12], r: [0.14, Math.PI, 0.05] },
       hammer: { bone: hips, p: [0.222, -0.22, -0.075], r: [0.12, Math.PI, -0.05] },
-      shovel: { bone: spine, p: [0.03, 0.10, -0.300], r: [0.03, 0, -0.62] }
+      shovel: { bone: spine, p: [0.03, 0.10, -0.300], r: [0.03, 0, -0.62] },
+      rod: { bone: spine, p: [-0.16, 0.16, -0.300], r: [0.05, 0, 0.72] }
     };
-    /* Grip direction: axe and hammer point forward-up, shovel blade forward-down. */
-    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25 };
+    /* Grip direction: axe and hammer point forward-up, shovel blade
+       forward-down, the rod angles forward-up over the water. */
+    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92 };
     parts.handTools = {};
     parts.beltTools = {};
     Object.keys(stow).forEach(function (type) {
       var held = new THREE.Group(), s = stow[type], stowed = new THREE.Group();
       held.position.set(0.022, 0.55 - 0.658, 0);
       held.rotation.x = grip[type];
-      held.add(createTool(THREE, type));
+      var toolModel = createTool(THREE, type);
+      held.add(toolModel);
       held.visible = false;
       parts.handR.add(held);
       parts.handTools[type] = held;
+      if (type === "rod") {
+        parts.rodTip = toolModel.userData.tip;
+        parts.rodIdleLine = toolModel.userData.idleLine;
+      }
       stowed.position.set(s.p[0], s.p[1], s.p[2]);
       stowed.rotation.set(s.r[0], s.r[1], s.r[2]);
       stowed.add(createTool(THREE, type));
-      stowed.scale.setScalar(type === "shovel" ? 0.88 : 0.95);
+      stowed.scale.setScalar(type === "rod" ? 0.58 : type === "shovel" ? 0.88 : 0.95);
       stowed.visible = false;
       s.bone.add(stowed);
       parts.beltTools[type] = stowed;

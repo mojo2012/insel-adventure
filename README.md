@@ -13,7 +13,10 @@ hammer-smashable boulders lie at cliff feet, on mountain slopes, along
 river banks and gorges and on rocky coasts. The forest is organically varied:
 saplings, half-grown trees, mature trees and occasional huge old
 veterans grow in natural groves, and butterflies stay in their flower
-meadows instead of following you around.
+meadows instead of following you around. Small fish swim in the sea,
+crabs scuttle along the beach, and starfish and shells wait in the
+sand and on the seabed: craft a fishing rod, cast where you can see
+fish, or dive down and search the bottom yourself.
 
 Watch your health, hunger, thirst and stamina. Drink directly from
 rivers, lakes and wells (seawater does not help), carry water in a
@@ -58,8 +61,12 @@ save payload, so there is no separate configuration key. The save
 contains position, view direction, vitals, inventory, tools, day/time,
 buildings (including each cabinet's contents), planting holes, felled
 trees, damaged/depleted boulders, the hand-crafting queue, an active
-construction site with its progress, depleted resource nodes and
-discovered landmarks.
+construction site with its progress, depleted resource nodes,
+discovered landmarks and picked sea/forage finds with their regrowth
+times. Older saves migrate: new inventory fields (fish, crab,
+starfish, shell, mushroom and flower varieties) start at zero and
+misplaced coconut/wood nodes relocate to their proper habitat (see
+below) without losing their depleted state.
 
 The **„Neu starten“** (restart) button at the top right of the HUD
 always asks for confirmation first. Cancelling leaves the running game
@@ -121,6 +128,71 @@ the starting beach, in the island size chosen in the dialog.
   the same atmosphere haze and day/night light as the home island, so
   nearer islands keep their contrast while farther ones fade naturally
   into the horizon.
+
+## Sea life, fishing and diving
+
+Everything at the shore is life-size and clearly smaller than a
+coconut: fish are 12–30 cm long, crabs 8–16 cm across the shell,
+starfish 8–15 cm and shells 3–9 cm. Fish swim in schools (plus
+singles) in the sea, lakes and deep river stretches, with tail
+undulation, banking turns, depth variation and fleeing from the
+player; they stay below the surface and out of the terrain. Crabs
+walk sideways on eight animated legs along the beach and in the
+shallows, pause, and scuttle away with raised claws when approached.
+Starfish (orange, red, purple and gold variants with bumpy arms) and
+shells (spiral and ridged bivalve variants) lie on sandy beaches,
+rocky shores and the shallow seabed. On the beach a simple context
+action ("Aufnehmen", key `E`) picks up shells, starfish and crabs.
+Fish and crabs are food; starfish and shells are collectibles. All
+four fit in a cabinet, and collected finds respawn over a few game
+hours (persisted in the autosave).
+
+The **fishing rod** ("Angel", 4 wood, tool-belt key `4`) is crafted
+like the other tools and held with line guides, reel, line, bobber
+and hook. Standing at a shore, rock or wreck edge facing water, the
+context action casts the bobber out with an arc, splash and ripples.
+The bite chance per waiting window depends on the fish actually
+visible near the bobber: a visible school makes a bite much more
+likely, while empty-looking water keeps a small, non-zero chance —
+so it pays to cast where fish are showing. When the bobber dips,
+reel in quickly with `E` to land the fish; reeling in early cancels,
+and a caught fish scatters the nearby school for a while. There is
+no percentage display, only subtle feedback about the water.
+
+While swimming you can **dive**: hold `C` (or Ctrl, or the touch
+"Tauchen" button) to go under and `Space` ("Auftauchen") to rise.
+The camera follows underwater with blue-green light, rays and
+bubbles; a breath meter (about 30 seconds) drains while your head is
+under, warns when it runs low, and forces you up — staying under on
+empty breath costs health. Underwater, the context action searches
+the seabed: a starfish, shell, crab or fish visibly within reach is
+collected with high probability, while searching bare seabed only
+rarely turns up a hidden shell or starfish.
+
+## Coconuts, wood, mushrooms and flowers
+
+Gatherables grow where they belong. Fallen **coconuts lie only
+directly under palm crowns** (within the crown drip radius, a few
+metres from the trunk) — never randomly on meadows or beaches away
+from palms. **Loose wood** lies beside standing trees on the forest
+floor, weighted strongly by forest density, not in the middle of a
+meadow. Both rules also apply to respawns and to nodes from older
+save games, which relocate under palms / beside trees on load while
+keeping their collected state and node indices.
+
+**Mushrooms** grow only in dense forest — shaded, moist forest floor
+with roots, moss and deadwood, never on meadows, beaches or
+clearings. There are five life-size varieties (about 5–20 cm):
+Steinpilz (porcini), Pfifferling (chanterelle), Parasol and
+Täubling (russula) are edible and restore hunger, while the
+unmistakable red **Fliegenpilz (fly agaric) is poisonous**: it can
+be picked and stored, but it is never food and the inventory warns
+about it. **Flowers** — Gänseblümchen, Mohnblume, Kornblume,
+Hahnenfuß, Lavendel and Kleeblüte — grow in the meadow patches and
+can be picked ("Pflücken", key `E`) like the mushrooms; picked
+clumps disappear and regrow after a few game hours, persisted in
+the autosave. Decorative grass stays scenery, and butterflies keep
+their meadow habitats whether flowers are picked or not.
 
 ## Stone and stone fields
 
@@ -192,6 +264,7 @@ known from the start (build menu, key `B`):
 | Shovel | 2 wood, 3 stone | Dig holes; plant an apple and a small tree grows within 2 days, bearing apples after 4 days |
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes or wells (3 sips), drink on the go |
+| Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
 
 ## Building
 
@@ -227,7 +300,7 @@ Queue, progress and the active site are part of the autosave.
 ## Interface
 
 The HUD follows a Factorio-style layout. The slim bar at the bottom
-shows only your hand and tools (keys `0`–`3`); food and resources
+shows only your hand and tools (keys `0`–`4`); food and resources
 live in the inventory grid (key `I`) with icons, counts, empty slots
 and per-item actions (eat, equip, drink/fill, craft). The icon rail
 on the left opens the build menu (`B`), the inventory (`I`) and
@@ -246,14 +319,15 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Mouse wheel | Camera distance |
-| E | Context action: gather, chop, dig, plant, drink, open cabinet, smash boulder, sleep |
+| E | Context action: gather, chop, dig, plant, drink, open cabinet, smash boulder, sleep; pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; search the seabed while diving |
 | F | Eat |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
 | B | Build & crafting menu (tabs: Werkzeuge, Bauen, Möbel, Versorgung) |
 | I | Inventory grid (open/close; Esc also closes) |
 | P | Show/hide the "Dein Plan" objectives panel |
-| 0 / 1 / 2 / 3 | Hand (no tool) / equip axe / shovel / hammer |
+| 0 / 1 / 2 / 3 / 4 | Hand (no tool) / equip axe / shovel / hammer / fishing rod |
+| C (hold) | Dive while swimming (Space rises; watch your breath) |
 | Q | Cycle owned tools |
 | 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
 | M | Island map |
@@ -263,7 +337,8 @@ shows the frame rate averaged over half-second windows.
 On touch devices: virtual joystick (bottom left) to move, swipe to look
 around, tap the tool belt to equip hand/tools, use the left icon rail
 for building, inventory and the plan panel, and the on-screen shortcut
-buttons (right) for the context action, eating, lying down and jumping.
+buttons (right) for the context action, eating, lying down and jumping;
+while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise.
 Crafting progress sits on the left above the joystick and tool belt.
 
 ## Architecture
@@ -308,7 +383,8 @@ Three.js dependency and can be tested in Node.
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
 - `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
-  mushrooms and fallen twigs as small vertex-colored geometry; `game-app.js`
+  the five mushroom varieties and fallen twigs as small vertex-colored
+  geometry; `game-app.js`
   scatters them around the player. Trees blend per pixel between their near,
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in
@@ -318,6 +394,15 @@ Three.js dependency and can be tested in Node.
   beach/cliff shores, foam ribbons, forest canopy masses, sea stacks)
   with a shared procedural grain texture; seeded independently of the
   world RNG, so saves and tree placement are unaffected
+- `assets/js/sea-life.js` — `SeaLife`: life-size fish schools, crabs,
+  starfish and shells (instanced/pooled, habitat-streamed around the
+  player), visible-fish scoring for fishing, beach/underwater pickups
+  and collected-find respawn state; pure chance/size rules live in
+  `core.js` (`SeaLifeRules`)
+- `assets/js/forage.js` — `Forage`: pickable mushroom clusters (dense
+  forest only) and flower clumps (meadow habitats) as deterministic
+  streamed cells with regrowth state; habitat/edibility rules live in
+  `core.js` (`ForageRules`)
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing),
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player
@@ -332,7 +417,9 @@ All scripts are classic scripts (no modules, no build step). A runtime
 summary is available in the browser console and as
 `window.InselAdventure.diagnostics` (island size, crossing time,
 registered/estimated/visible tree counts, density, stone-field,
-boulder and stone-node counts, save key).
+boulder and stone-node counts, sea-life and forage counts, a
+placement proof (coconuts under palms, wood beside trees / in
+meadows) and the save key).
 
 ## License
 
