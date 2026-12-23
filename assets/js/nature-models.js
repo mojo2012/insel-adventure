@@ -542,5 +542,8 @@
     };
   }
 
-  InselAdventure.NatureModels = { create: create, foliage: foliage, rock: rock };
+  InselAdventure.NatureModels = {
+    create: create, foliage: foliage, rock: rock,
+    textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture }
+  };
 })(typeof window !== "undefined" ? window : globalThis);

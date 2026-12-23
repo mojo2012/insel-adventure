@@ -3310,7 +3310,8 @@ function refreshLocalGround(px, pz) {
             Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope;
           /* Only sparse dune grass patches on the beach. */
           var sandOK = h >= 2.7 || (cfg.sandPatch != null && patch > cfg.sandPatch);
-          if (moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&
+          var inWreck = wrecks.some(function (w) { return Math.hypot(w.x - wx, w.z - wz) < 5.4; });
+          if (!inWreck && moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&
               volc > cfg.volcMin && slopeOK && sandOK &&
               !(ri && ri.dist < cfg.riverMin)) {
             s = t.s * clamp(1.28 - dist / (cfg.r + 6), 0.28, 1);
@@ -3650,45 +3651,30 @@ function updateButterflies(dt, tNow) {
 }
 
 /* ================= Wrecks and landmarks ================= */
-function makeWreck(x, z, rotY, scale) {
-  var g = new THREE.Group();
-  var hullMat = mat(0x7a5636, 1, true);
-  var hull = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.7, 6.4, 9, 1, false, 0, Math.PI), hullMat);
-  hull.rotation.set(0, 0, Math.PI / 2);
-  hull.rotation.x = Math.PI;
-  hull.position.y = 0.75;
-  hull.castShadow = true;
-  g.add(hull);
-  for (var k = 0; k < 5; k++) {
-    var plank = new THREE.Mesh(new THREE.BoxGeometry(2.6 - k * 0.18, 0.12, 0.5), mat(k % 2 ? 0x8a6544 : 0x75543a, 1, true));
-    plank.position.set(-2.4 + k * 1.15, 1.32 - Math.abs(k - 2) * 0.16, 0);
-    plank.castShadow = true;
-    g.add(plank);
-  }
-  var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.2, 7), mat(0x75543a, 1, true));
-  mast.position.set(0.4, 3.4, 0); mast.rotation.z = 0.22; mast.castShadow = true;
-  g.add(mast);
-  var sailShape = new THREE.Shape();
-  sailShape.moveTo(0, 0); sailShape.lineTo(2.1, -0.5); sailShape.lineTo(0.25, -2.6); sailShape.closePath();
-  var sail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape),
-    new THREE.MeshStandardMaterial({ color: 0xf0e7d3, roughness: 1, side: THREE.DoubleSide }));
-  sail.position.set(0.55, 5.7, 0.05); sail.rotation.z = 0.1; sail.castShadow = true;
-  g.add(sail);
-  var crate = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat(0x9a7448, 1, true));
-  crate.position.set(3.6, 0.5, 1.6); crate.rotation.y = 0.5; crate.castShadow = true;
-  g.add(crate);
-  var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.05, 11), mat(0x8a5a34, 1, true));
-  barrel.position.set(4.4, 0.52, 0.4); barrel.castShadow = true;
-  g.add(barrel);
-  g.position.set(x, groundBaseY(x, z, 2.6 * scale) - 0.12, z);
-  g.rotation.y = rotY; g.rotation.z = 0.06;
-  g.scale.setScalar(scale);
+var wrecks = [];   // no meadow plants grow through these
+function makeWreck(x, z, rotY, seed) {
+  var baseY = groundH(x, z), cos = Math.cos(rotY), sin = Math.sin(rotY);
+  var g = IA.WreckModel.create(THREE, {
+    seed: seed, sandMap: gritDetailTex,
+    groundAt: function (lx, lz) {
+      return groundH(x + lx * cos + lz * sin, z - lx * sin + lz * cos) - baseY;
+    }
+  });
+  g.position.set(x, baseY, z);
+  g.rotation.y = rotY;
   scene.add(g);
-  addCollider(x, z, 2.7 * scale);
+  addCollider(x, z, 4.6);
+  wrecks.push({ x: x, z: z });
   return g;
 }
-makeWreck(SPAWN.x + 34, SPAWN.z + 20, -0.7, 1.7);
-makeWreck(NW_WRECK.x, NW_WRECK.z, 2.4, 1.9);
+/* Bow up the beach, torn side toward the starting point. */
+makeWreck(SPAWN.x + 34, SPAWN.z + 20, 1.6, 7101);
+(function secondWreck() {
+  /* From the landmark straight out to the shore, bow toward the land. */
+  var l = Math.hypot(NW_WRECK.x, NW_WRECK.z), dx = NW_WRECK.x / l, dz = NW_WRECK.z / l, d = 0;
+  while (d < 110 && groundH(NW_WRECK.x + dx * d, NW_WRECK.z + dz * d) > 1.3) d += 0.5;
+  makeWreck(NW_WRECK.x + dx * d, NW_WRECK.z + dz * d, Math.atan2(dz, -dx), 7102);
+})();
 
 var lighthouseLamp, lighthouseBeam;
 (function landmarks() {

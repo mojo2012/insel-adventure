@@ -249,6 +249,8 @@ Three.js dependency and can be tested in Node.
   leaf and needle cards, flat distant stand-ins photographed from them at
   boot, sculpted rocks, and the bark, foliage and rock textures; cliffs use
   the same rock shader
+- `assets/js/wreck-model.js` — `WreckModel`: the stranded boats, built plank
+  by plank, with mast, sail and flotsam
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing), `CollisionGrid`,
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player
