@@ -29,16 +29,24 @@ scree at the foot - overgrown with vines can be climbed safely with E and W/S as
 faces can be climbed too, but every metre a hold may break — more often
 when you are tired or in the rain — and the fall hurts with its height.
 Trails, ramps, saddles, fords and log bridges are the safer way.
-Whenever a tool is in hand, a 120-degree sector on the ground in front
-of you shows where it can act (Mockup B: very light fill, dashed side
-lines and a dashed outer reach arc, following the terrain). The reach
-is the tool's own - a few metres for blades and digging tools, the
-cast for the rod, far for the bow. The sector is greenish while a
-valid target or context for the tool is inside it (a tree for the axe,
-water for the rod, game for bow and spear, diggable ground for the
-shovel) and reddish while there is none, and a valid target keeps its
-highlight ring. Empty hand, dialogs, swimming, diving, climbing and
-resting hide the sector.
+E acts only inside a 120-degree sector in front of you; with no valid
+target in it the tool swings into empty air, never behind you.
+Whenever a tool is in hand, that sector shows on the ground as a
+barely-there, round-cornered hint (near-invisible fill, a narrow
+outline ribbon following the terrain). The reach is the tool's own -
+a few metres for blades and digging tools, the cast for the rod, far
+for the bow. The sector is greenish while a valid target or context
+for the tool is inside it (a tree for the axe, water for the rod, game
+for bow and spear, diggable ground for the shovel, stones, stone piles
+and rock faces for the hammer) and reddish while there is none. There
+is no focus ring: steering with the mouse shows a small white
+translucent dot in the middle of the picture and the aim decides the
+target, while keys, a gamepad or touch autofocus the object nearest
+the sector's centre line and mark it with a small quiet ground dot.
+The last input used decides which of the two applies. Empty hand,
+dialogs, swimming, diving, climbing and resting hide the sector. The
+camera starts one zoom step closer than it used to; the wheel steps
+and a saved distance are unchanged.
 At a tree the hand decides what E does: the axe fells it, the empty hand
 climbs it, any other tool opens a menu to choose from. G opens the choice
 wherever more than one action is possible. In the crown you can catch your
@@ -690,7 +698,8 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
-| Mouse wheel | Camera distance |
+| Mouse wheel | Camera distance (starts one step closer than before) |
+| Gamepad | Left stick move, right stick look, A action (E), B jump, X choice (G), Y eat, LB/RB cycle tools; autofocuses like keys and touch |
 | E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; shoot the bow, thrust/throw the spear, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; bake bread at a campfire; till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms) or deliberately sliding down |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
