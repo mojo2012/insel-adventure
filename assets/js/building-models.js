@@ -387,52 +387,62 @@
         kit.of("wood").matrix.identity(); kit.of("clay").matrix.identity();
       });
     }
-    /** Corners shared by walls get one post, ridges one cap. */
-    function joints(base) {
-      return make(5, function (kit) {
-        var posts = {}, caps = {};
-        base.pieces.forEach(function (p) {
-          if (WALLS[p.type]) {
-            for (var e = 0; e < 2; e++) {
-              var i = p.i + (p.a ? 0 : e), k = p.k + (p.a ? e : 0), key = i + "," + k + "," + p.l, had = posts[key] || (posts[key] = { x: (i - 0.5) * C, z: (k - 0.5) * C, y: p.l * Grid.STOREY, tier: 0, h: 0 });
-              had.tier = Math.max(had.tier, p.tier); had.h = Math.max(had.h, p.type === "halfwall" ? 1.06 : Grid.STOREY - 0.03);
-            }
-          } else if (p.type === "roof") {
-            var d = Grid.DIRS[p.d], next = base.cover(p.i + d[0], p.k + d[1], p.l);
-            if (next && next.type === "roof" && next.d === p.d) return;
-            var cx = (p.i + d[0] / 2) * C, cz = (p.k + d[1] / 2) * C, y = p.l * Grid.STOREY + (base.roofOffset(p) + 1) * RISE + LIFT + 0.06, id = [Math.round(cx * 2), Math.round(cz * 2), Math.round(y * 10)].join();
-            if (!caps[id]) { caps[id] = 1; ridge(kit, p.tier, [cx - d[1] * (H + 0.12), y, cz - d[0] * (H + 0.12)], [cx + d[1] * (H + 0.12), y, cz + d[0] * (H + 0.12)]); }
+    /** Corners shared by walls get one post, ridges one cap: put(key, build) for each of them. */
+    function joints(base, put) {
+      var posts = {}, caps = {};
+      base.pieces.forEach(function (p) {
+        if (WALLS[p.type]) {
+          for (var e = 0; e < 2; e++) {
+            var i = p.i + (p.a ? 0 : e), k = p.k + (p.a ? e : 0), key = i + "," + k + "," + p.l, had = posts[key] || (posts[key] = { x: (i - 0.5) * C, z: (k - 0.5) * C, y: p.l * Grid.STOREY, tier: 0, h: 0 });
+            had.tier = Math.max(had.tier, p.tier); had.h = Math.max(had.h, p.type === "halfwall" ? 1.06 : Grid.STOREY - 0.03);
           }
-        });
-        Object.keys(posts).forEach(function (key) {
-          var q = posts[key];
+        } else if (p.type === "roof") {
+          var d = Grid.DIRS[p.d], next = base.cover(p.i + d[0], p.k + d[1], p.l);
+          if (next && next.type === "roof" && next.d === p.d) return;
+          var cx = (p.i + d[0] / 2) * C, cz = (p.k + d[1] / 2) * C, y = p.l * Grid.STOREY + (base.roofOffset(p) + 1) * RISE + LIFT + 0.06, id = [Math.round(cx * 2), Math.round(cz * 2), Math.round(y * 10)].join();
+          if (caps[id]) return;
+          caps[id] = 1;
+          put("cap" + [id, p.d, p.tier].join(), function (kit) { ridge(kit, p.tier, [cx - d[1] * (H + 0.12), y, cz - d[0] * (H + 0.12)], [cx + d[1] * (H + 0.12), y, cz + d[0] * (H + 0.12)]); });
+        }
+      });
+      Object.keys(posts).forEach(function (key) {
+        var q = posts[key];
+        put("post" + [key, q.tier, q.h].join(), function (kit) {
           if (q.tier === 0) log(kit, [q.x, q.y, q.z], [q.x, q.y + q.h, q.z], 0.105);
           else if (q.h < 2 && q.tier === 2) kit.block(q.x, q.y + 0.52, q.z, 0.15, 0.54, 0.15, 0, 0.03, { tone: 0.95 });
           else board(kit, [q.x, q.y, q.z], [q.x, q.y + q.h, q.z], q.tier === 1 ? 0.19 : 0.25, q.tier === 1 ? 0.19 : 0.25, q.tier);
         });
       });
     }
-    function copy(into, parts, x, y, z, turn, shade) {
-      var c = Math.cos(turn), s = Math.sin(turn);
-      Object.keys(parts).forEach(function (name) { (into[name] = into[name] || []).push({ part: parts[name], x: x, y: y, z: z, c: c, s: s, shade: shade }); });
-    }
-    function geometryOf(list) {
-      var size = 0, at = 0, uvAt = 0;
-      list.forEach(function (e) { size += e.part.pos.length; });
-      var pos = new Float32Array(size), nor = new Float32Array(size), col = new Float32Array(size), uv = new Float32Array(size / 3 * 2);
-      list.forEach(function (e) {
-        var P = e.part.pos, N = e.part.nor, K = e.part.col, c = e.c, s = e.s;
-        for (var n = 0; n < P.length; n += 3, at += 3) {
-          pos[at] = P[n] * c + P[n + 2] * s + e.x; pos[at + 1] = P[n + 1] + e.y; pos[at + 2] = -P[n] * s + P[n + 2] * c + e.z;
-          nor[at] = N[n] * c + N[n + 2] * s; nor[at + 1] = N[n + 1]; nor[at + 2] = -N[n] * s + N[n + 2] * c;
-          col[at] = K[n] * e.shade; col[at + 1] = K[n + 1] * e.shade; col[at + 2] = K[n + 2] * e.shade;
+    /** The vertex arrays of a piece at its place in the base. */
+    function placed(parts, x, y, z, turn, shade) {
+      var c = Math.cos(turn), s = Math.sin(turn), out = {};
+      Object.keys(parts).forEach(function (name) {
+        var P = parts[name].pos, N = parts[name].nor, K = parts[name].col, size = P.length;
+        var pos = new Float32Array(size), nor = new Float32Array(size), col = new Float32Array(size);
+        for (var n = 0; n < size; n += 3) {
+          pos[n] = P[n] * c + P[n + 2] * s + x; pos[n + 1] = P[n + 1] + y; pos[n + 2] = -P[n] * s + P[n + 2] * c + z;
+          nor[n] = N[n] * c + N[n + 2] * s; nor[n + 1] = N[n + 1]; nor[n + 2] = -N[n] * s + N[n + 2] * c;
+          col[n] = K[n] * shade; col[n + 1] = K[n + 1] * shade; col[n + 2] = K[n + 2] * shade;
         }
-        uv.set(e.part.uv, uvAt); uvAt += e.part.uv.length;
+        out[name] = { pos: pos, nor: nor, col: col, uv: new Float32Array(parts[name].uv), box: new THREE.Box3().setFromArray(pos) };
+      });
+      return out;
+    }
+    /** One geometry from the arrays of many pieces. */
+    function geometryOf(list) {
+      var size = 0, at = 0, box = new THREE.Box3();
+      list.forEach(function (part) { size += part.pos.length; if (part.box) box.union(part.box); });
+      var pos = new Float32Array(size), nor = new Float32Array(size), col = new Float32Array(size), uv = new Float32Array(size / 3 * 2);
+      list.forEach(function (part) {
+        pos.set(part.pos, at); nor.set(part.nor, at); col.set(part.col, at); uv.set(part.uv, at / 3 * 2);
+        at += part.pos.length;
       });
       var g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
       g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-      g.computeBoundingSphere();
+      if (box.isEmpty()) g.computeBoundingSphere();
+      else g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       return g;
     }
     function gableFlags(base, p) {
@@ -441,14 +451,27 @@
     }
     function flagsOf(base, p) { return p.type === "roof" || p.type === "corner" ? roofFlags(base, p) : p.type === "gable" ? gableFlags(base, p) : ""; }
 
+    /** What the ground and the neighbours decide about a piece, as a string. */
+    function footing(base, p, ground) {
+      if (p.type === "steps") { var shape = base.stepsShape(p, ground); return [shape.length, shape.drop].join(); }
+      if (p.type !== "foundation") return "";
+      return Grid.DIRS.map(function (d) { return base.cover(p.i + d[0], p.k + d[1], 0) ? 1 : 0; }).join("");
+    }
+
     /** Group that shows a base; call update after every change. */
     function BaseView(base, ground) {
       this.base = base; this.ground = ground; this.group = new THREE.Group(); this.meshes = {}; this.doors = [];
+      this.made = {};   // arrays of every piece and joint, by all that decides their shape
       this.group.position.set(base.x, base.y, base.z); this.group.rotation.y = base.rot;
       this.update();
     }
     BaseView.prototype.update = function () {
       var base = this.base, ground = this.ground, group = this.group, meshes = this.meshes, lists = {}, doors = this.doors = [];
+      var before = this.made, made = this.made = {};
+      function keep(key, build) {
+        var parts = made[key] = before[key] || build();
+        Object.keys(parts).forEach(function (name) { (lists[name] = lists[name] || []).push(parts[name]); });
+      }
       group.children.filter(function (m) { return m.userData.door; }).forEach(function (m) { group.remove(m); });
       base.pieces.forEach(function (p) {
         var at = base.place(p), h = hash(p), shade = 0.90 + h * 0.16;
@@ -463,11 +486,15 @@
           group.add(mesh); doors.push(leaf);
           return;
         }
-        if (p.type === "steps") { copy(lists, grounded(base, p, ground, 40 + Math.floor(h * 900)), at.x, at.y, at.z, at.turn, shade); return; }
-        copy(lists, template(p.type, p.tier, p.type === "gable" || p.type === "corner" ? 0 : Math.floor(h * 3), flagsOf(base, p)), at.x, at.y, at.z, at.turn, shade);
-        if (p.type === "foundation") copy(lists, grounded(base, p, ground, 40 + Math.floor(h * 900)), at.x, at.y, at.z, 0, shade);
+        var flags = flagsOf(base, p), below = footing(base, p, ground), key = [p.type, p.tier, at.x, at.y, at.z, at.turn, h].join();
+        function onGround(turn) { return placed(grounded(base, p, ground, 40 + Math.floor(h * 900)), at.x, at.y, at.z, turn, shade); }
+        if (p.type === "steps") { keep(key + "/" + below, function () { return onGround(at.turn); }); return; }
+        keep(key + "/" + flags, function () {
+          return placed(template(p.type, p.tier, p.type === "gable" || p.type === "corner" ? 0 : Math.floor(h * 3), flags), at.x, at.y, at.z, at.turn, shade);
+        });
+        if (p.type === "foundation") keep(key + "/below" + below, function () { return onGround(0); });
       });
-      copy(lists, joints(base), 0, 0, 0, 0, 1);
+      joints(base, function (key, build) { keep(key, function () { return placed(make(5, build), 0, 0, 0, 0, 1); }); });
       Object.keys(meshes).forEach(function (name) { if (!lists[name]) { group.remove(meshes[name]); meshes[name].geometry.dispose(); delete meshes[name]; } });
       Object.keys(lists).forEach(function (name) {
         var g = geometryOf(lists[name]), mesh = meshes[name];
@@ -497,9 +524,9 @@
       var parts = type === "steps" ? make(3, function (kit) { flight(kit, tier, Grid.STEPS_W / 2, -1.1, -0.95, 1.1, 0.95); }) : template(type, tier, 0, flags), list = [];
       if (type === "foundation") {
         var legs = make(4, function (kit) { [-1, 1].forEach(function (x) { [-1, 1].forEach(function (z) { board(kit, [x * 1.38, -0.1, z * 1.38], [x * 1.38, -2.2, z * 1.38], 0.16, 0.16, 1); }); }); });
-        list.push({ part: legs.wood, x: 0, y: 0, z: 0, c: 1, s: 0, shade: 1 });
+        list.push(legs.wood);
       }
-      Object.keys(parts).forEach(function (name) { list.push({ part: parts[name], x: 0, y: 0, z: 0, c: 1, s: 0, shade: 1 }); });
+      Object.keys(parts).forEach(function (name) { list.push(parts[name]); });
       return ghosts[key] = { real: geometryOf(list) };
     }
     return {

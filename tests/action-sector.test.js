@@ -60,23 +60,144 @@ test("empty hand, dialogs and swimming hide the sector", () => {
   }
 });
 
-test("the sector is wired into the game, Mockup B style", () => {
+test("E only acts forward: nothing behind the player is selected", () => {
+  const face = 0;                       // facing +z
+  assert.ok(Sector.inForward(0, 0, face, 0, 3), "straight ahead");
+  assert.ok(Sector.inForward(0, 0, face, 2.6, 1.7), "inside the edge");
+  assert.ok(!Sector.inForward(0, 0, face, 0, -2), "the tree behind");
+  assert.ok(!Sector.inForward(0, 0, face, -3, 0.5), "past the side line");
+  assert.ok(Sector.inForward(0, 0, face, 0.2, -0.4), "right at the feet");
+  // Distance alone does not gate: a workplace ahead counts.
+  assert.ok(Sector.inForward(0, 0, face, 0, 5));
+});
+
+test("a boulder beside the player is a hammer target, its flank in the sector", () => {
+  // Regression: hammer at a rock standing left of the player, sector
+  // red, nothing happened. The centre is past the side line, the
+  // body reaches in - that must count, in both control modes.
+  const reach = Sector.reach("hammer");
+  assert.ok(Sector.inSectorRadius(0, 0, 0, -1.6, 0.4, reach, 1.0),
+    "flank in the sector");
+  assert.ok(!Sector.inSectorRadius(0, 0, 0, 0, -2.2, reach, 0.6),
+    "wholly behind stays out");
+  assert.ok(!Sector.inSectorRadius(0, 0, 0, 0, reach + 1.5, reach, 1.0),
+    "near edge past the reach arc");
+  assert.ok(Sector.inSectorRadius(0, 0, 0, 0, reach + 0.8, reach, 1.0),
+    "near edge inside the reach arc");
+  assert.equal(Sector.applicable("hammer", { boulder: true }), "boulder");
+  assert.equal(Sector.applicable("hammer", { stone: true }), "stone",
+    "stone piles turn the sector green");
+  assert.equal(Sector.applicable("hammer", { rockFace: true }), "rockFace",
+    "cliff walls turn the sector green");
+});
+
+test("autofocus and mouse aim pick nearest the centre line, not nearest", () => {
+  const side = { x: 1.9, z: 1.1 };      // near, but far off the line
+  const ahead = { x: 0.1, z: 2.6 };     // farther, almost centred
+  const behind = { x: 0, z: -1 };
+  assert.equal(Sector.pick([side, ahead, behind], 0, 0, 0), ahead);
+  assert.equal(Sector.pick([behind], 0, 0, 0), null);
+  // Mouse aim heading decides: aim left and the left one is meant.
+  const left = { x: -2.4, z: 1.2 }, right = { x: 2.4, z: 1.2 };
+  const aimLeft = Math.atan2(left.x, left.z);
+  assert.equal(Sector.pick([left, right], 0, 0, aimLeft), left);
+  assert.equal(Sector.heading("mouse", 0, aimLeft), aimLeft);
+  assert.equal(Sector.heading("auto", 0, aimLeft), 0,
+    "autofocus follows the facing");
+});
+
+test("the last input decides dot or autofocus", () => {
+  assert.equal(Sector.inputMode("mouseLook"), "mouse");
+  assert.equal(Sector.inputMode("mouseWheel"), "mouse");
+  assert.equal(Sector.inputMode("keyboardMove"), "auto");
+  assert.equal(Sector.inputMode("gamepad"), "auto");
+  assert.equal(Sector.inputMode("touch"), "auto");
+  assert.equal(Sector.inputMode("actionKey"), null,
+    "pressing E must not switch away from the aim");
+});
+
+test("the sector is wired into the game, quiet and round-cornered", () => {
   const app = read("assets/js/game-app.js");
   const html = read("index.html");
   assert.ok(html.includes('<script src="assets/js/action-sector.js"></script>'));
   assert.ok(app.includes("function updateActionSector("));
   assert.ok(app.includes("updateActionSector(act, windfall);"));
   assert.ok(app.includes("hideActionSector();"));
-  // Very light fill, dashed side lines and outer arc, terrain-following.
-  assert.match(app, /sectorFill[\s\S]*?opacity: 0\.10/);
-  assert.ok(app.includes("LineDashedMaterial"));
-  assert.ok(app.includes("computeLineDistances()"));
-  assert.ok(app.includes("groundH(x, z)"));
-  // Greenish when applicable, reddish when not; target ring highlighted.
+  // Near-invisible fill, terrain-following, green/red states.
+  assert.match(app, /sectorFill[\s\S]*?opacity: 0\.02/);
+  assert.ok(app.includes("opacity: 0.022"), "valid fill barely there");
+  assert.ok(app.includes("opacity: 0.017"), "idle fill barely there");
   assert.match(app, /valid: \{ fill: new THREE\.Color\(0x9fe8b0\)/);
   assert.match(app, /idle: \{ fill: new THREE\.Color\(0xe86a5a\)/);
-  // It fades and stands back behind the ring instead of switching.
+  assert.ok(app.includes("groundH(x, z)"));
+  // Outline ribbon a third thicker than a hairline, rounded joins:
+  // inner arc at the feet and filleted outer corners.
+  assert.ok(app.includes("var SECTOR_EDGE_W = 0.055;"));
+  assert.ok(app.includes("function bezier("), "filleted corners");
+  assert.ok(app.includes("polar(a1 - IA.ActionSector.HALF * 2 * s3 / 8, inner)"),
+    "rounded apex arc");
   assert.ok(app.includes("fadeSector(dt);"));
-  assert.ok(app.includes("sectorState.valid ? 0xb8ffc4 : 0xfff1cf"));
-  assert.ok(html.includes("zeigt ein Sektor am Boden vor dir seine Reichweite"));
+  assert.ok(html.includes("kaum sichtbarer Sektor am Boden vor dir"));
+});
+
+test("no focus ring: centre dot for the mouse, quiet marker otherwise", () => {
+  const app = read("assets/js/game-app.js");
+  const html = read("index.html");
+  assert.ok(!app.includes("ringGoal"), "ring goal gone");
+  assert.ok(!app.includes("moveRing"), "ring movement gone");
+  assert.ok(!app.includes("RingGeometry(0.965"), "ring mesh gone");
+  assert.ok(app.includes("var focusMarker"), "discreet autofocus marker");
+  assert.ok(app.includes('inputMode !== "mouse"'), "marker only in autofocus");
+  assert.ok(html.includes('<div id="aimDot"'), "centre dot element");
+  assert.match(html, /#aimDot \{[\s\S]*?width: 7px; height: 7px;/);
+  assert.ok(html.includes("background: rgba(255,255,255,.45)"),
+    "small white translucent dot");
+  assert.ok(app.includes("function updateAimDot()"));
+  assert.ok(app.includes('setInputMode("mouseLook")'));
+  assert.ok(app.includes('setInputMode("keyboardMove")'));
+  assert.ok(app.includes('setInputMode("gamepad")'));
+  assert.ok(app.includes('setInputMode("touch")'));
+  assert.ok(app.includes("function pollGamepad("), "gamepad steering exists");
+  assert.ok(app.includes("function controlHeading()"));
+});
+
+test("E swings into empty air without a target, never behind", () => {
+  const app = read("assets/js/game-app.js");
+  assert.ok(app.includes('playerAction.kind = "emptySwing"'));
+  assert.ok(app.includes("swings into empty"));
+  // The final gate in nearestInteract drops targets outside the sector.
+  assert.ok(app.includes("!forward(act.x, act.z,"));
+});
+
+test("hammer works on boulders, stones and rock faces in both modes", () => {
+  const app = read("assets/js/game-app.js");
+  // Registered instanced rocks are hammer targets like boulders.
+  assert.ok(app.includes("function registerHammerRock("));
+  assert.ok(app.includes("hammerRockGrid"));
+  assert.ok(app.includes("function updateHammerRock("));
+  assert.ok(app.includes("if (b.entry) updateHammerRock(b); else updateBoulderVisual(b);"));
+  // Selection is sector-scored around the control heading.
+  assert.ok(app.includes("function nearestBoulder() {\n  var heading = controlHeading()"));
+  // Stone piles and cliff walls: acts, sector context, yields.
+  assert.ok(app.includes('kind: "smashStonePile"'));
+  assert.ok(app.includes("function smashStonePile("));
+  assert.ok(app.includes("ctx.stone = true"));
+  assert.ok(app.includes("ctx.rockFace = true"));
+  assert.ok(app.includes("var heading = controlHeading(), fx = Math.sin(heading)"),
+    "rock face follows aim/facing");
+  // Damage persists and resets like boulders; cracks/exhaustion stay
+  // with the existing mining rules.
+  assert.ok(app.includes("rocks: hammerRocks.filter"));
+  assert.ok(app.includes("updateHammerRock(rock);"));
+  assert.ok(app.includes("refreshCrack(spot);"));
+});
+
+test("the camera defaults one zoom step closer, steps and save kept", () => {
+  const app = read("assets/js/game-app.js");
+  assert.ok(app.includes("var camDist = 10.1;"), "11.5 - 1.4 is the default");
+  assert.ok(app.includes("camDist = saveNum(d.cam, 10.1, 6, 20);"),
+    "no saved distance also starts closer; a saved one is kept");
+  assert.ok(app.includes("camDist = clamp(camDist + Math.sign(e.deltaY) * 1.4, 6, 20);"),
+    "wheel steps unchanged");
+  assert.ok(!app.includes("var camDist = 11.5;"));
 });
