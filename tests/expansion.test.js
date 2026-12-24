@@ -109,7 +109,7 @@ test("starter kit excludes rare materials and meat, arrows included", () => {
 test("new tools: recipes, keys 7-9 plus Q, models and icons", () => {
   assert.deepEqual([...Catalogs.toolOrder],
     ["axe", "shovel", "hammer", "rod", "knife", "saw",
-     "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe"]);
+     "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net"]);
   assert.equal(Catalogs.tools.bow.label, "Bogen");
   assert.equal(Catalogs.tools.spear.label, "Speer");
   assert.equal(Catalogs.tools.sickle.label, "Sichel");

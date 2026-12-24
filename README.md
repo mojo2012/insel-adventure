@@ -507,7 +507,7 @@ git config core.hooksPath .githooks
 
 Test starting kit: you start with every tool on your belt (axe `1`,
 shovel `2`, hammer `3`, fishing rod `4`, knife `5`, saw `6`, bow
-`7`, spear `8`, sickle `9`, trowel, machete, bandsaw, hoe and scythe via `Q` cycling, the
+`7`, spear `8`, sickle `9`, trowel, machete, bandsaw, hoe, scythe and net via `Q` cycling, the
 inventory or tapping the belt), a full drinking vessel, and five of
 every known stackable item (food, wood/stone, sea and forage finds,
 birch bark, clay, clay pot, birch glue, reeds, sleep mat, torches,
@@ -553,6 +553,7 @@ before, so the wood is finite.
 | Arrows (Pfeile) | 1 branch + 1 stone + 1 grass tuft, yields 3 | Ammunition for the bow |
 | Hoe (Hacke) | 2 wood, 2 stone | Via `Q`/inventory/belt; `E` tills a meadow cell into a field, `E` again sows one grain. Wild grain grows in meadow patches and grain also lies in old jars; a sown cell ripens over days and yields more grain than was sown. Fields, growth and wild-grain regrowth persist in the save; older saves receive hoe, scythe and grain once via the farming kit |
 | Scythe (Sense) | 3 wood, 2 stone | Via `Q`/inventory/belt; `E` harvests ripe grain over a wide sweep (several cells at once, the sickle takes fewer) and mows tall grass wider than sickle or machete |
+| Landing net (Kescher) | 2 branches, 3 grass tufts | Via `Q`/inventory/belt; `E` claps it over a frog within 2.6 m. Frogs live where water lilies float: calm, shallow fresh water near the bank of slow lowland rivers and lakes. They hop, swim and croak at dusk, notice whoever walks or runs up to them and dive away; crouching (`C`) gets close enough. A caught frog is food and comes back after a day |
 | Grain (Körner) | wild grain, fields, old jars | Seed for tilled fields (one grain per cell, several back at harvest); storable in a cabinet. Grind 3 grain into flour anywhere; bake bread from 2 flour at a campfire (hunger +45), storable in a cabinet |
 | Bandsaw (Bandsäge) | 3 wood, 2 branches, 2 iron ore | Via `Q`/inventory/belt; the only tool that fells ancient giant trees (see below) and the most efficient on lying trunks (+2 wood per segment, least stamina) |
 | Bricks (Ziegel) | 2 clay + 1 wood, charcoal or coal, at a furnace, yields 2 (3 with charcoal) | Fired in the Schmelzofen (wood is used before charcoal and rare coal); the job only progresses while you stay near the furnace, which glows while firing and stays hot for a while. Building material for stone-tier foundations and walls; hidden in the inventory until first fired, storable in a cabinet |
@@ -711,10 +712,10 @@ shows the frame rate averaged over half-second windows.
 | 3 (hammer already in hand) | Choose a building piece; then `E` places it, `R` turns it, `B` chooses another, Esc ends placing |
 | I | Inventory grid (open/close; Esc also closes) |
 | L | Open/close the logbook (Aufgaben / Entdeckungen / Notizen; Esc also closes) |
-| 0 / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; trowel, machete, bandsaw, hoe and scythe via `Q`, inventory or belt tap |
+| 0 / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; trowel, machete, bandsaw, hoe, scythe and net via `Q`, inventory or belt tap |
 | C | Crouch and sneak on land (again or Space stands up); hold to dive while swimming (Space rises; watch your breath) |
 | V | Lie down and crawl (again or Space stands up); animals notice a low player much later, tall grass hides them further |
-| Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe and scythe) |
+| Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe, scythe and net) |
 | 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
 | M | Island map (expanded map is rendered at device-pixel resolution; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
 | ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
@@ -902,6 +903,8 @@ Three.js dependency and can be tested in Node.
   beach/cliff shores, foam ribbons, forest canopy masses, sea stacks)
   with a shared procedural grain texture; seeded independently of the
   world RNG, so saves and tree placement are unaffected
+- `assets/js/pond-life.js` — `PondLife`: where water lilies and frogs live, how
+  frogs hop, flee and are caught with the net, and their models
 - `assets/js/sea-life.js` — `SeaLife`: life-size fish schools, crabs,
   starfish and shells (instanced/pooled, habitat-streamed around the
   player), visible-fish scoring for fishing, beach/underwater pickups

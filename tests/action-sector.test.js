@@ -22,7 +22,7 @@ test("the sector is a 120-degree forward sector, not a full circle", () => {
 
 test("every tool has its own reach", () => {
   for (const tool of ["axe", "shovel", "hammer", "rod", "knife", "saw",
-    "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe"]) {
+    "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net"]) {
     assert.ok(Sector.reach(tool) > 0, tool);
     assert.ok(Sector.TARGETS[tool].length > 0, tool);
   }

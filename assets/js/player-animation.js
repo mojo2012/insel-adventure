@@ -38,6 +38,7 @@
     trowel: { duration: 1.45, impact: 0.90, free: 1.15 },
     bandsaw: { duration: 2.60, impact: 1.90, free: 2.25 },
     hoe:    { duration: 1.60, impact: 0.86, free: 1.15 },
+    net:    { duration: 1.30, impact: 0.50, free: 0.95 },
     mow:    { duration: 1.70, impact: 0.86, free: 1.20 },
     /* Upper body only, possible while walking. */
     drink:  { duration: 1.90, impact: 0.70, free: 0, upper: true },
@@ -63,6 +64,8 @@
     /* At the edge of the pit; the blade goes in on the near side. */
     if (type === "dig") return { distance: 1.45, turn: 0, slack: 0.5 };
     if (type === "hoe") return { distance: 1.10, turn: 0 };
+    /* Long handle: it reaches from the bank into the water. */
+    if (type === "net") return { distance: 1.5, turn: 0, slack: 0.7 };
     if (type === "mow") return { distance: 1.20, turn: 0 };
     return { distance: r + 0.52, turn: 0 };
   }
@@ -238,6 +241,14 @@
       [1.10, [-0.12, 0.80, 0.34], [0.03, -0.70, 0.71], [0, -0.71, -0.70], 0],
       [1.60, [-0.20, 0.98, 0.34], [0.05, 0.50, 0.86], [0, -0.86, 0.50], 0]
     ],
+    /* Net: raised over the head and clapped down, the hoop flat on the frog. */
+    net: [
+      [0.00, [-0.20, 1.04, 0.32], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0],
+      [0.26, [-0.26, 1.46, 0.14], [0.03, 0.92, -0.38], [0, 0.38, 0.92], 0],
+      [0.50, [-0.12, 0.80, 0.58], [0.02, -0.64, 0.77], [0, -0.77, -0.64], 2],
+      [0.85, [-0.12, 0.79, 0.56], [0.02, -0.65, 0.76], [0, -0.76, -0.65], 0],
+      [1.30, [-0.20, 1.04, 0.32], [0.05, 0.62, 0.78], [0, -0.78, 0.62], 0]
+    ],
     /* Scythe: the blade sweeps from the right to the left just above the ground. */
     mow: [
       [0.00, [-0.20, 0.96, 0.32], [0.10, -0.62, 0.78], [0.95, 0, -0.12], 0],
@@ -290,6 +301,13 @@
       [0.80, stance({ srx: 0.16, sry: 0.14, nrx: -0.10, alx: -0.75, alz: 0.30, el: -0.35 })],
       [1.45, stance({ srx: 0.30, sry: 0.08, nrx: 0.06, hy: 0.885, alx: -0.55, alz: 0.26, el: -0.55 })],
       [2.20, stance({ srx: 0.10, nrx: -0.02, alx: -0.25, el: -0.55 })]
+    ],
+    net: [
+      [0.00, stance({ srx: 0.10, nrx: 0.06 })],
+      [0.26, stance({ srx: -0.06, sry: -0.16, hz: -0.04, nrx: 0.20 })],
+      [0.50, stance({ srx: 0.46, sry: 0.10, hz: 0.05, hy: 0.84, nrx: 0.06, rp: 0.20 })],
+      [0.85, stance({ srx: 0.46, hz: 0.03, hy: 0.84, nrx: 0.12 })],
+      [1.30, stance({ srx: 0.10, nrx: 0.06 })]
     ],
     hoe: [
       [0.00, stance({ srx: 0.14, nrx: 0.04 })],
@@ -681,7 +699,7 @@
     var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3],
       shovel: [-2.6, -0.35], saw: [0.7, 2.3], bow: [-0.6, 1.2], spear: [0.8, 2.4],
       sickle: [0.7, 2.3], trowel: [-2.4, -0.3], machete: [0.7, 2.3], bandsaw: [0.7, 2.3],
-      hoe: [0.6, 2.9], scythe: [1.0, 2.9] };
+      hoe: [0.6, 2.9], scythe: [1.0, 2.9], net: [0.6, 2.9] };
     /**
      * Both arms from the place of the tool; weight fades it in and out. both:
      * place of the left hand on the tool. The handle turns in the fist as far

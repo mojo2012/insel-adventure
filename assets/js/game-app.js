@@ -4305,6 +4305,26 @@ var seaLife = IA.SeaLife.create(THREE, {
   quality: atmosphere.quality,
   software: softwareRenderer
 });
+/* Water lilies and frogs on calm fresh water (pond-life.js). */
+var pondLife = IA.PondLife.create(THREE, {
+  scene: scene,
+  software: softwareRenderer,
+  world: {
+    levelAt: waterLevelAt, depthAt: waterDepthAt, groundAt: groundH,
+    flowAt: function (x, z) {
+      if (inLake(x, z)) return 0;
+      var river = riverInfo(x, z);
+      return river ? river.grad + river.ford * 0.02 : 0;
+    },
+    blocked: function (x, z) { return rockWithin(x, z, 0.3) || bridgeNear(x, z, 1.5); }
+  },
+  onSplash: function (x, y, z, distance) {
+    if (S.mode !== "playing" || distance > 25) return;
+    chipBurst(x, y + 0.04, z, 0xd8ecf2, 9, 0.9, 1.5);
+    noiseBurst(0.14, 1500, 0.16 * (1 - distance / 25));
+  },
+  onCroak: function (distance, tone) { if (S.mode === "playing" && distance < 35) sfx.croak(1 - distance / 35, tone); }
+});
 /* Pickable mushrooms (dense forest only) and flower clumps. */
 var forage = IA.Forage.create(THREE, {
   scene: scene,
@@ -5184,6 +5204,7 @@ function sectorContext(act, windfall) {
   if (S.nearReed && inside(S.nearReed.x, S.nearReed.z)) ctx.reed = true;
   if (parts.aimed) ctx.building = true;
   if (act) {
+    if (act.kind === "catchFrog") ctx.frog = true;
     if (act.kind === "reap") ctx.grain = true;
     if (act.kind === "till") ctx.fieldGround = true;
     if (act.kind === "sow") ctx.sowField = true;
@@ -7181,6 +7202,12 @@ var sfx = {
   plant: function () { tone(520, 0.18, "sine", 780, 0.18); noiseBurst(0.14, 600, 0.16); },
   fell: function () { noiseBurst(0.7, 240, 0.55); tone(90, 0.8, "triangle", 45, 0.4); },
   drink: function () { tone(420, 0.16, "sine", 300, 0.16); setTimeout(function () { tone(480, 0.16, "sine", 320, 0.16); }, 150); setTimeout(function () { tone(560, 0.2, "sine", 380, 0.14); }, 300); },
+  croak: function (near, tone01) {
+    /* Two or three rattling calls. */
+    for (var call = 0; call < 2 + Math.round(tone01); call++) for (var k = 0; k < 5; k++) {
+      setTimeout(function () { tone(230 + tone01 * 140, 0.035, "sawtooth", 170 + tone01 * 90, 0.07 * near * near); }, call * 330 + k * 38);
+    }
+  },
   splash: function () { noiseBurst(0.3, 1200, 0.22); tone(500, 0.2, "sine", 760, 0.10); }
 };
 
@@ -7215,6 +7242,8 @@ var ICONS = {
   backpack: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 9a5 5 0 0 1 10 0" fill="none" stroke="#5f4128" stroke-width="2.6"/><rect x="6" y="9" width="20" height="19" rx="5" fill="#3e7a8a"/><rect x="10" y="17" width="12" height="8" rx="3" fill="#2f5f6d"/><path d="M6 14h20" stroke="#2f5f6d" stroke-width="2.4"/><rect x="13.6" y="12.2" width="4.8" height="3.6" rx="1" fill="#ffd97a"/></svg>',
   fish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 16c4-6 9-9 15-9 5 0 9 3.4 11 9-2 5.6-6 9-11 9-6 0-11-3-15-9z" fill="#3d8a96"/><path d="M5 16 1.5 9.5c2.4.4 4.6 1.8 6 4L6 16l1.5 2.5c-1.4 2.2-3.6 3.6-6 4z" fill="#2e6f7e"/><path d="M8 13.5c5-2 11-2 16 0" stroke="#e8b34b" stroke-width="2.2" fill="none"/><circle cx="23.5" cy="13.5" r="1.9" fill="#10181c"/><circle cx="24.2" cy="12.8" r=".6" fill="#fff"/><path d="M14 9c1.5-2.4 4-3.4 6.4-3-0.8 2.2-2.4 3.8-4.6 4.6z" fill="#4d8b96"/></svg>',
   crab: '<svg width="30" height="30" viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="8.5" ry="6" fill="#a3542f"/><path d="M9 15c2.4-1.6 11.6-1.6 14 0" stroke="#6e3b26" stroke-width="1.8" fill="none"/><circle cx="12.5" cy="10.5" r="1.8" fill="#14100c"/><circle cx="19.5" cy="10.5" r="1.8" fill="#14100c"/><path d="M12.8 12.2 13.4 14M19.2 12.2 18.6 14" stroke="#7a4a2e" stroke-width="1.8"/><path d="M8 13C5 11 3.4 8.6 3.8 5.6c2.8.2 5 1.8 6 4.4zM24 13c3-2 4.6-4.4 4.2-7.4-2.8.2-5 1.8-6 4.4z" fill="#c47a45"/><path d="M8 21 3 25M9.5 23.5 6 28M24 21l5 4M22.5 23.5 26 28" stroke="#7a452a" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  frog: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 25c-2-5 1-9 4-10 1-4 4-6 7-6s6 2 7 6c3 1 6 5 4 10l-5 1H10z" fill="#5f9a3a"/><ellipse cx="16" cy="21.5" rx="6" ry="4.5" fill="#d9dfa4"/><circle cx="11" cy="9.5" r="3.2" fill="#5f9a3a"/><circle cx="21" cy="9.5" r="3.2" fill="#5f9a3a"/><circle cx="11" cy="9.2" r="1.5" fill="#1c1c12"/><circle cx="21" cy="9.2" r="1.5" fill="#1c1c12"/><path d="M11 15c3 2 7 2 10 0" stroke="#2f5a1e" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
+  net: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 28 16 15" stroke="#9a6b3f" stroke-width="3" stroke-linecap="round"/><path d="M14 13c-1 7 3 11 10 12 4-5 5-10 3-15" fill="#e9e2c4" fill-opacity=".35" stroke="#cfc39c" stroke-width="1"/><path d="M17 15l8 9M21 14l5 6M15 19l11-6M18 23l9-6" stroke="#cfc39c" stroke-width="1"/><ellipse cx="20.5" cy="10.5" rx="7.5" ry="5" transform="rotate(-20 20.5 10.5)" fill="none" stroke="#9a6b3f" stroke-width="2.2"/></svg>',
   starfish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 3l3.2 8.2 8.8.6-6.8 5.6 2.2 8.6L16 21.4 8.6 26l2.2-8.6L4 11.8l8.8-.6z" fill="#e8762c"/><circle cx="16" cy="15" r="2" fill="#f6c88a"/><circle cx="16" cy="9" r="1.2" fill="#f6c88a"/><circle cx="10" cy="14" r="1.2" fill="#f6c88a"/><circle cx="22" cy="14" r="1.2" fill="#f6c88a"/><circle cx="12.5" cy="20.5" r="1.2" fill="#f6c88a"/><circle cx="19.5" cy="20.5" r="1.2" fill="#f6c88a"/></svg>',
   shell: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 4c6 0 11 5.4 11 12.4 0 5-3 8.6-6.4 10.6H11.4C8 25 5 21.4 5 16.4 5 9.4 10 4 16 4z" fill="#f2e2cc"/><path d="M16 6v20M10.5 8.5 12.5 26M21.5 8.5 19.5 26M6.5 13h19M7.5 19h17" stroke="#d9a88a" stroke-width="1.7" fill="none"/><rect x="11" y="25.5" width="10" height="3" rx="1.4" fill="#cbb59a"/></svg>',
   rod: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 28 25 4" stroke="#4a5d3a" stroke-width="2.6" stroke-linecap="round"/><path d="M6 28l3.4-4.4" stroke="#c8a06a" stroke-width="4" stroke-linecap="round"/><circle cx="11" cy="19" r="3" fill="none" stroke="#9a7a3c" stroke-width="2"/><path d="M25 4c2.4 4 2.4 8.4 0 12.4" stroke="#e8e4d4" stroke-width="1.4" fill="none"/><circle cx="25" cy="18.5" r="2.4" fill="#d93a2e"/><path d="M22.6 18.5h4.8" stroke="#f4f1e6" stroke-width="1.6"/></svg>',
@@ -7256,7 +7285,7 @@ var ICONS = {
   branch: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 27C11 20 18 12 26 5" stroke="#7c4a26" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M14 18c-3-1-5-3-6-6 3 0 5.4 1.6 6.8 4.4zM19 13c.4-3.2 2-5.6 4.6-7 .4 3.2-1 6-3.8 7.8z" fill="#5da24e"/><circle cx="9" cy="23" r="2" fill="#a9714b"/></svg>',
   grassTuft: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 28C8 19 6.6 12 3.4 6.4M13 28c0-9-.8-16-3.4-22.4M17 28V4M21 28c.6-8.4 2.4-14.6 5.6-19.6M25 28c.4-6.4 1.8-11 4.4-14.6" stroke="#6f9a3e" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M6 28h21" stroke="#8a6238" stroke-width="2.6" stroke-linecap="round"/></svg>',
   arrow: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 27 24 8" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M20 4.6 27.4 4.6 27.4 12 23 8.4z" fill="#b9c2c9"/><path d="M5 27l-1.4-6.4 5 2.2zM5 27l6.4 1.4-2.2-5z" fill="#7f9a4c"/></svg>',
-  roast: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 20l6 6" stroke="#f1e6d2" stroke-width="3.400" stroke-linecap="round"/><circle cx="26.500" cy="24.500" r="2.200" fill="#f1e6d2"/><circle cx="24.500" cy="26.500" r="2.200" fill="#f1e6d2"/><path d="M4 13c0-5 4-8.500 9.500-8.500S24 9 23 15s-5 7.500-9 7S4 18 4 13z" fill="#8a4a22"/><path d="M7.500 11c1.500-2.600 4-3.600 7-3.300" stroke="#c98a4e" stroke-width="2.200" fill="none" stroke-linecap="round"/></svg>',
+  roast: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 20l6 6" stroke="#f1e6d2" stroke-width="3.4" stroke-linecap="round"/><circle cx="26.5" cy="24.5" r="2.2" fill="#f1e6d2"/><circle cx="24.5" cy="26.5" r="2.2" fill="#f1e6d2"/><path d="M4 13c0-5 4-8.500 9.500-8.500S24 9 23 15s-5 7.500-9 7S4 18 4 13z" fill="#8a4a22"/><path d="M7.500 11c1.500-2.600 4-3.600 7-3.300" stroke="#c98a4e" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
   meat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20.6 5.4c5 1 7.8 5.4 6.6 10.2-1 4.4-5 7.4-9.6 7.6l-3.2 3.2c-1.8 1.8-4.6 1.8-6.2.2S6.4 22.4 8.2 20.6l3.2-3.2c.2-4.6 3.2-8.6 7.6-9.6z" fill="#b8433a"/><path d="M15 13.4c1.8-2.4 5-3.2 7.6-1.8" stroke="#e88a7a" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="8.6" cy="25" r="2.6" fill="#f4ead2"/><circle cx="12" cy="27.6" r="2.2" fill="#f4ead2"/></svg>',
   coal: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-6 9 7 1 11z" fill="#2c2c30"/><path d="M9 12l8 5 9-4M17 17l-1 7" stroke="#55555e" stroke-width="1.8" fill="none"/><path d="M11 14l4-3 2 4-5 2z" fill="#4a4a52"/></svg>',
   quartz: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 3l5 7v14l-5 5-5-5V10z" fill="#dfe9ee"/><path d="M16 3v26M11 10h10M16 10l-5 14M16 10l5 14" stroke="#9fb6c2" stroke-width="1.6" fill="none"/><path d="M7 27l3-8 3 5zM25 27l-3-8-3 5z" fill="#c8d8e0"/></svg>',
@@ -7272,9 +7301,9 @@ var ICONS = {
   bandsaw: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 28V5h13" stroke="#7c4a26" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M8 28h13" stroke="#7c4a26" stroke-width="3.4" stroke-linecap="round"/><path d="M21 5v23" stroke="#b9c2c9" stroke-width="2.4"/><circle cx="21" cy="7" r="3.4" fill="none" stroke="#8b9094" stroke-width="2"/><circle cx="21" cy="26" r="3.4" fill="none" stroke="#8b9094" stroke-width="2"/><path d="M11 16h7" stroke="#9a6b3f" stroke-width="2.4" stroke-linecap="round"/></svg>',
   hoe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 28 22 6" stroke="#9a6b3f" stroke-width="3.2" stroke-linecap="round"/><path d="M19.5 3.5 26 8l-1.6 2.4-6-4z" fill="#8d979f"/><path d="M24.4 7.4c3 2.4 4.4 6 4 10l-6.6-4.6c1.4-1.4 2.2-3.2 2.6-5.4z" fill="#c7d0d7"/></svg>',
   scythe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M21 29C19 21 17 13 11 5" stroke="#9a6b3f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 17l4-2" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M9.6 5.4C17 1.6 25 4 29.4 12 23.4 7.6 17.400 6.800 11.800 8.800z" fill="#c7d0d7"/></svg>',
-  grain: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 29V12" stroke="#b88a34" stroke-width="2"/><g fill="#e0b24a"><ellipse cx="16" cy="6" rx="2.400" ry="4"/><ellipse cx="11.600" cy="10.500" rx="2.200" ry="4" transform="rotate(-28 11.600 10.500)"/><ellipse cx="20.400" cy="10.500" rx="2.200" ry="4" transform="rotate(28 20.400 10.500)"/><ellipse cx="11.600" cy="16.500" rx="2.200" ry="4" transform="rotate(-28 11.600 16.500)"/><ellipse cx="20.400" cy="16.500" rx="2.200" ry="4" transform="rotate(28 20.400 16.500)"/></g></svg>',
-  flour: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M9 10h14c3 5 4 10 3 16-6 2.4-14 2.4-20 0-1-6 0-11 3-16z" fill="#c9a87a"/><path d="M8.600 5.500c4-1.400 10.800-1.400 14.800 0L22 10H10z" fill="#b08d5e"/><ellipse cx="16" cy="6" rx="6" ry="2" fill="#fbf6ea"/><path d="M10 10h12" stroke="#7a5a34" stroke-width="2"/><path d="M16 23v-7M13 17l3 2.500 3-2.500" stroke="#8a6a3e" stroke-width="1.700" fill="none"/></svg>',
-  bread: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 18C3 11 9 7 16 7s13 4 13 11c0 4.500-3 7-6 7H9c-3 0-6-2.500-6-7z" fill="#b8743a"/><path d="M5 17c.6-5 5.400-8 11-8s10.400 3 11 8c-6-2-16-2-22 0z" fill="#d99a55"/><path d="M10 10.500l3 4.500M15.500 9.500l3 4.700M21 10.500l3 4.500" stroke="#f3dcb0" stroke-width="1.900" stroke-linecap="round"/></svg>',
+  grain: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 29V12" stroke="#b88a34" stroke-width="2"/><g fill="#e0b24a"><ellipse cx="16" cy="6" rx="2.4" ry="4"/><ellipse cx="11.600" cy="10.5" rx="2.2" ry="4" transform="rotate(-28 11.600 10.500)"/><ellipse cx="20.4" cy="10.5" rx="2.2" ry="4" transform="rotate(28 20.400 10.500)"/><ellipse cx="11.600" cy="16.5" rx="2.2" ry="4" transform="rotate(-28 11.600 16.500)"/><ellipse cx="20.4" cy="16.5" rx="2.2" ry="4" transform="rotate(28 20.400 16.500)"/></g></svg>',
+  flour: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M9 10h14c3 5 4 10 3 16-6 2.4-14 2.4-20 0-1-6 0-11 3-16z" fill="#c9a87a"/><path d="M8.600 5.500c4-1.400 10.800-1.400 14.800 0L22 10H10z" fill="#b08d5e"/><ellipse cx="16" cy="6" rx="6" ry="2" fill="#fbf6ea"/><path d="M10 10h12" stroke="#7a5a34" stroke-width="2"/><path d="M16 23v-7M13 17l3 2.500 3-2.5" stroke="#8a6a3e" stroke-width="1.700" fill="none"/></svg>',
+  bread: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 18C3 11 9 7 16 7s13 4 13 11c0 4.500-3 7-6 7H9c-3 0-6-2.500-6-7z" fill="#b8743a"/><path d="M5 17c.6-5 5.400-8 11-8s10.400 3 11 8c-6-2-16-2-22 0z" fill="#d99a55"/><path d="M10 10.500l3 4.500M15.500 9.500l3 4.700M21 10.500l3 4.5" stroke="#f3dcb0" stroke-width="1.900" stroke-linecap="round"/></svg>',
   logbook: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="8" y="3" width="19" height="26" rx="3" fill="#f4ead2"/><path d="M8 3h4v26H8z" fill="#b3552e"/><circle cx="10" cy="8" r="1.5" fill="#5c4630"/><circle cx="10" cy="14" r="1.5" fill="#5c4630"/><circle cx="10" cy="20" r="1.5" fill="#5c4630"/><circle cx="10" cy="26" r="1.5" fill="#5c4630"/><path d="M15.5 10h8M15.5 15h8M15.5 20h5.5" stroke="#8a6a45" stroke-width="2" stroke-linecap="round"/><path d="M20.5 26.5 27 20l2.4 2.4-6.5 6.5-3.2.8z" fill="#f5b921"/></svg>'
 };
 
@@ -7413,11 +7442,12 @@ function invItemInfo(type) {
   }
   var item = ITEMS[type];
   var food = isTreeFruit(type) || ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
-    "smokedFish", "smokedMeat", "smokedCrab", "saltedFish", "saltedMeat",
+    "smokedFish", "smokedMeat", "smokedCrab", "saltedFish", "saltedMeat", "frog",
     "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
   var desc;
   if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
   else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger — im Räucherofen wird daraus besonders sättigender geräucherter Krebs. Im Schrank einlagerbar.";
+  else if (type === "frog") desc = "Mit dem Kescher am ruhigen Ufer gefangen, wo Seerosen wachsen. Froschschenkel stillen etwas Hunger. Im Schrank einlagerbar.";
   else if (type === "starfish") desc = "Am Strand oder tauchend am Meeresgrund gefunden. Ein hübsches Fundstück — im Schrank einlagerbar.";
   else if (type === "shell") desc = "Kleine Muschel vom Strand oder vom Meeresgrund. Sammelstück — im Schrank einlagerbar.";
   else if (type === "flyAgaric") desc = "Giftig! Der Fliegenpilz ist kein Essen — nur ein hübsches, gefährliches Fundstück aus dem dichten Wald. Im Schrank einlagerbar.";
@@ -8598,7 +8628,7 @@ function refreshBuildPanel(force) {
     (S.inv.brick || 0) + "," + (S.inv.coal || 0) + "," + (S.inv.charcoal || 0) + "," +
     (S.inv.ironOre || 0) + "," + (S.inv.copperOre || 0) + "," +
     (S.inv.ironBar || 0) + "," + (S.inv.copperBar || 0) + "," + (S.inv.metalParts || 0) + "," +
-    (S.inv.fish || 0) + "," + (S.inv.meat || 0) + "," + (S.inv.crab || 0) + "," +
+    (S.inv.fish || 0) + "," + (S.inv.meat || 0) + "," + (S.inv.crab || 0) + "," + (S.inv.frog || 0) + "," +
     (S.inv.smokedFish || 0) + "," + (S.inv.smokedMeat || 0) + "," + (S.inv.smokedCrab || 0) + "," +
     (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.bread || 0) + "," +
     (S.inv.fishTrap || 0) + "," + (S.inv.salt || 0) + "," +
@@ -10122,7 +10152,7 @@ function eat(type) {
   if (type && !IA.ForageRules.isEdible(type) && !isTreeFruit(type) &&
       ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
        "smokedFish", "smokedMeat", "smokedCrab",
-       "saltedFish", "saltedMeat"].indexOf(type) < 0) {
+       "saltedFish", "saltedMeat", "frog"].indexOf(type) < 0) {
     toast("Den Fliegenpilz isst du lieber nicht — er ist giftig!");
     sfx.denied();
     return;
@@ -10161,6 +10191,7 @@ function eat(type) {
     : type === "meat" ? "Rohes Fleisch gegessen. Kräftig und gut — gebraten wäre es besser!"
     : type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
     : type === "crab" ? "Krebs gegessen. Knackig und gut."
+    : type === "frog" ? "Froschschenkel gegessen. Zart, aber nicht viel dran."
     : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
     : IA.ForageRules.isMushroom(type)
       ? ITEMS[type].label + " gegessen. Waldfrisch und gut."
@@ -10200,6 +10231,46 @@ function pickupSea(pickup) {
   /* Swimming hands need no bending down, and fast animals do not wait. */
   if (S.swimming) { take(); return; }
   beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: pickup.y - S.py }, take);
+}
+/* ================= Frogs ================= */
+/** Catch a frog within reach of the net, or a hint what one needs for it. */
+function frogAction(act, forward) {
+  if (S.swimming || S.diving || climb) return null;
+  var frog = pondLife.pond.nearest(S.px, S.pz, IA.PondLife.REACH, forward);
+  if (!frog) return null;
+  if (S.tools.net && S.tools.equipped === "net") {
+    return { kind: "catchFrog", frog: frog, label: "Frosch fangen", prompt: "<b>E</b> — Frosch mit dem Kescher fangen", x: frog.x, z: frog.z, markerScale: 0.45 };
+  }
+  if (act && act.kind !== "fill" && act.kind !== "drink") return null;
+  if (act) { act.prompt += S.tools.net ? " · <b>Q</b> — Kescher wählen und Frosch fangen" : " · Frosch: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)"; return act; }
+  return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? "Kescher nehmen" : "Kescher herstellen",
+    prompt: S.tools.net ? "<b>E</b> — Kescher nehmen und Frosch fangen" : "Frosch: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)", x: frog.x, z: frog.z, markerScale: 0.45 };
+}
+function catchFrog(frog) {
+  if (S.stamina < 2) { toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X)."); sfx.denied(); return; }
+  /* The net comes down where the frog sat when the stroke began. */
+  var x = frog.x, z = frog.z;
+  beginAction("net", { x: x, z: z, r: 0 }, function () {
+    var got = pondLife.pond.net(x, z), wet = waterDepthAt(x, z) > 0.05;
+    S.stamina = clamp(S.stamina - 2, 0, 100);
+    noiseBurst(0.12, wet ? 1300 : 2400, 0.2);
+    if (wet) chipBurst(x, waterLevelAt(x, z) + 0.05, z, 0xd8ecf2, 12, 1.1, 1.6);
+    pondLife.pond.startle(x, z, 3.5);
+    if (!got) {
+      toast("Daneben — der Frosch war schneller. Schleich dich geduckt an (C).");
+      refreshHUD();
+      return;
+    }
+    S.inv.frog = (S.inv.frog || 0) + 1;
+    S.totals.food += 1;
+    sfx.pickup();
+    sfx.croak(0.8, got.home.tone);
+    bumpChip("frog");
+    toast("+1 Frosch gefangen!");
+    recordDiscovery("milestone", "frog", "Ersten Frosch gefangen");
+    refreshHUD();
+    saveGame("action");
+  });
 }
 /* ================= Finds and torch ================= */
 function showFind(relic) {
@@ -13709,6 +13780,8 @@ function interact() {
   else if (act.kind === "till") tillField(act.spot);
   else if (act.kind === "sow") sowField(act.spot);
   else if (act.kind === "reap") reapGrain(act.found);
+  else if (act.kind === "catchFrog") catchFrog(act.frog);
+  else if (act.kind === "equipNet") equipTool("net", true);
   else if (act.kind === "equipScythe") equipTool("scythe", true);
   else if (act.kind === "equipKnife") equipTool("knife", true);
   else if (act.kind === "craftKnife") openBuildTab("tools");
@@ -13855,6 +13928,7 @@ function resetGame() {
   hunt.reset();
   if (typeof stance !== "undefined" && stance) stance.reset();
   forage.reset();
+  pondLife.reset();
   palmNuts.reset();
   appleCrop.reset();
   clearFallenApples();
@@ -14010,6 +14084,7 @@ function saveGame(reason) {
     expansionKit: true,
     bandsawKit: true,
     farmingKit: true,
+    netKit: true,
     knownItems: knownItems(),
     mineSpots: mineSpots.map(function (spot) {
       return { x: r2(spot.x), y: r2(spot.y), z: r2(spot.z),
@@ -14024,7 +14099,7 @@ function saveGame(reason) {
     inv: { coconut: S.inv.coconut, apple: S.inv.apple, pear: S.inv.pear || 0, plum: S.inv.plum || 0, cherry: S.inv.cherry || 0, orange: S.inv.orange || 0,
       walnut: S.inv.walnut || 0, chestnut: S.inv.chestnut || 0, hazelnut: S.inv.hazelnut || 0, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone,
       fish: S.inv.fish || 0, crab: S.inv.crab || 0,
-      starfish: S.inv.starfish || 0, shell: S.inv.shell || 0,
+      frog: S.inv.frog || 0, starfish: S.inv.starfish || 0, shell: S.inv.shell || 0,
       porcini: S.inv.porcini || 0, chanterelle: S.inv.chanterelle || 0,
       parasol: S.inv.parasol || 0, russula: S.inv.russula || 0,
       flyAgaric: S.inv.flyAgaric || 0, daisy: S.inv.daisy || 0,
@@ -14049,6 +14124,7 @@ function saveGame(reason) {
       saltedFish: S.inv.saltedFish || 0, saltedMeat: S.inv.saltedMeat || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
+    frogs: pondLife.pond.serialize(),
     forageCollected: forage.serializeCollected(),
     palmNuts: palmNuts.serialize(),
     appleCrop: appleCrop.serialize(),
@@ -14064,7 +14140,7 @@ function saveGame(reason) {
       saw: !!S.tools.saw, bow: !!S.tools.bow, spear: !!S.tools.spear,
       sickle: !!S.tools.sickle, trowel: !!S.tools.trowel,
       machete: !!S.tools.machete, bandsaw: !!S.tools.bandsaw,
-      hoe: !!S.tools.hoe, scythe: !!S.tools.scythe,
+      hoe: !!S.tools.hoe, scythe: !!S.tools.scythe, net: !!S.tools.net,
       equipped: S.tools.equipped, stowed: S.tools.stowed || null
     },
     logbook: { notes: S.notes || "", discoveries: S.discoveries || [] },
@@ -14227,6 +14303,7 @@ function applySave(d) {
     S.tools.bandsaw = !!d.tools.bandsaw;
     S.tools.hoe = !!d.tools.hoe;
     S.tools.scythe = !!d.tools.scythe;
+    S.tools.net = !!d.tools.net;
     S.tools.equipped = d.tools.equipped;
     S.tools.stowed = TOOLS[d.tools.stowed] ? d.tools.stowed : null;
   }
@@ -14243,6 +14320,7 @@ function applySave(d) {
   /* Farming kit, exactly once: hoe and scythe on the belt and
      grain topped up for saves from before the fields. */
   IA.StarterKit.migrateFarming(S, !!d.farmingKit);
+  IA.StarterKit.migrateTool(S, "net", !!d.netKit);
   if (S.tools.equipped !== "hand" && !S.tools[S.tools.equipped]) {
     S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
   }
@@ -14478,6 +14556,7 @@ function applySave(d) {
     });
   }
   showAllWildApples();
+  pondLife.pond.restore(sameWorld ? d.frogs : null, absHours());
   showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
   tallGrass.restore(sameWorld ? d.tallGrass : null, absHours());
   farm.restore(sameWorld ? d.farm : null, absHours());
@@ -15866,6 +15945,7 @@ function nearestInteract() {
       " schneiden (Grasbüschel sammeln, Weg wird frei)",
     x: grassSpot.x, z: grassSpot.z, markerScale: grassSpot.r };
   act = huntAction(act) || fieldAction(act) || act;
+  act = frogAction(act, forward) || act;
   /* The sector is the truth about where E acts: a target outside it
      is no target, however near it stands. Sleeping where one stands
      and reeling in a cast line stay exempt - both happen here, not
@@ -15987,6 +16067,7 @@ function animateWorld(dt, tNow) {
     x: S.px, y: S.py, z: S.pz, face: S.face,
     swimming: S.swimming, diving: S.diving
   });
+  pondLife.update(dt, { x: S.px, z: S.pz, speed: S.speedNow, noise: stance.noise }, S.hour, absHours());
   wildlife.update(dt, tNow, {
     x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming,
     /* Tall grass hides whoever keeps low in it. */

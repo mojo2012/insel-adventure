@@ -218,6 +218,7 @@
       stone: { label: "Stein", plural: "Steine", give: 2, respawn: 110, verb: "sammeln" },
       fish: { label: "Fisch", plural: "Fische", give: 1, respawn: 150, verb: "fangen" },
       crab: { label: "Krebs", plural: "Krebse", give: 1, respawn: 180, verb: "aufnehmen" },
+      frog: { label: "Frosch", plural: "Frösche", give: 1, respawn: 0, verb: "fangen" },
       starfish: { label: "Seestern", plural: "Seesterne", give: 1, respawn: 240, verb: "aufnehmen" },
       shell: { label: "Muschel", plural: "Muscheln", give: 1, respawn: 200, verb: "aufnehmen" },
       porcini: { label: "Steinpilz", plural: "Steinpilze", give: 1, respawn: 300, verb: "pflücken" },
@@ -279,9 +280,10 @@
       machete: { label: "Machete", cost: { branch: 1, stone: 3 }, craftTime: 3.5, desc: "Hohes Gras freischneiden und Äste von lebenden Bäumen abschneiden (Taste Q oder Inventar), ohne den Baum zu fällen" },
       bandsaw: { label: "Bandsäge", cost: { wood: 3, branch: 2, ironOre: 2 }, craftTime: 6, desc: "Nur damit lassen sich die ganz großen, uralten Riesenbäume fällen — Axt und normale Säge kommen durch den dicken Stamm nicht durch. Am liegenden Stamm gibt sie am meisten Holz (Taste Q oder Inventar)" },
       hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste Q oder Inventar, dann E)" },
-      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste Q oder Inventar, dann E)" }
+      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste Q oder Inventar, dann E)" },
+      net: { label: "Kescher", cost: { branch: 2, grassTuft: 3 }, craftTime: 3, desc: "Frösche an ruhigen Fluss- und Seeufern fangen (Taste Q oder Inventar, dann E). Schleich dich geduckt an (C), sonst springen sie ins Wasser" }
     }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe"]),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net"]),
     /* Hand-crafted materials. The clay pot is a work vessel for making
        birch glue at a campfire, not a drinking vessel. */
     recipes: Object.freeze({
@@ -584,7 +586,7 @@
      "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
      "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
      "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-     "fishTrap", "salt", "saltedFish", "saltedMeat"]);
+     "fishTrap", "salt", "saltedFish", "saltedMeat", "frog"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -976,7 +978,7 @@
         "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
         "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
         "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-        "fishTrap", "salt", "saltedFish", "saltedMeat"];
+        "fishTrap", "salt", "saltedFish", "saltedMeat", "frog"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -2065,14 +2067,14 @@
     }
     static get HIDDEN_UNTIL_FOUND() {
       return ItemCatalog.RARE.concat(["meat", "roast", "brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat"]);
+        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat", "frog"]);
     }
     static categoryOf(type) {
       if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap") return "tools";
       var map = {
         pear: "food", plum: "food", cherry: "food", orange: "food", walnut: "food", chestnut: "food", hazelnut: "food",
         coconut: "food", apple: "food", berry: "food", fish: "food",
-        crab: "food", grain: "food", flour: "food", bread: "food", smokedFish: "food",
+        crab: "food", frog: "food", grain: "food", flour: "food", bread: "food", smokedFish: "food",
         smokedMeat: "food", smokedCrab: "food", roast: "food",
         saltedFish: "food", saltedMeat: "food",
         porcini: "food", chanterelle: "food",
@@ -2434,7 +2436,7 @@
                charcoal: 0, ironBar: 0, copperBar: 0, metalParts: 0, grain: 5,
                smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0,
                pear: 5, plum: 5, cherry: 5, orange: 5, walnut: 5, chestnut: 5, hazelnut: 5,
-               fishTrap: 5, salt: 0, saltedFish: 0, saltedMeat: 0 },
+               fishTrap: 5, salt: 0, saltedFish: 0, saltedMeat: 0, frog: 0 },
         knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
@@ -2445,7 +2447,7 @@
         // inventory above holds five of every stackable item.
         tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true,
                  bow: true, spear: true, sickle: true, trowel: true, machete: true,
-                 bandsaw: true, hoe: true, scythe: true,
+                 bandsaw: true, hoe: true, scythe: true, net: true,
                  equipped: "axe", stowed: null },
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
