@@ -778,6 +778,39 @@
     return g;
   }
 
+  /**
+   * A tool as one mesh, because every separate piece costs a draw call for the
+   * picture and another for the shadow. Colour, roughness and metalness go
+   * into the vertices. Lines and marker points stay as they are.
+   */
+  function onePiece(THREE, tool) {
+    var pieces = tool.children.filter(function (c) { return c.isMesh; }), surface = [];
+    var geo = MeshTools.mergeParts(THREE, pieces.map(function (m) {
+      m.updateMatrix();
+      for (var i = 0; i < m.geometry.attributes.position.count; i++) surface.push(m.material.roughness, m.material.metalness);
+      tool.remove(m);
+      return { geo: m.geometry, matrix: m.matrix, color: m.material.color.getHex() };
+    }));
+    geo.setAttribute("aSurface", new THREE.Float32BufferAttribute(surface, 2));
+    var mesh = new THREE.Mesh(geo, toolMaterial(THREE));
+    mesh.castShadow = true;
+    tool.add(mesh);
+    return tool;
+  }
+  var sharedToolMaterial = null;
+  function toolMaterial(THREE) {
+    if (sharedToolMaterial) return sharedToolMaterial;
+    var material = sharedToolMaterial = new THREE.MeshStandardMaterial({ vertexColors: true });
+    material.onBeforeCompile = function (shader) {
+      shader.vertexShader = "attribute vec2 aSurface;\nvarying vec2 vSurface;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurface = aSurface;");
+      shader.fragmentShader = "varying vec2 vSurface;\n" + shader.fragmentShader
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vSurface.x;")
+        .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vSurface.y;");
+    };
+    material.customProgramCacheKey = function () { return "tool-surface"; };
+    return material;
+  }
+
   /* ---------- Assembly ---------- */
   /** options.detail: cell size factor, 1.2 = desktop, larger = coarser. */
   function create(THREE, options) {
@@ -965,7 +998,7 @@
       var held = new THREE.Group(), s = stow[type], stowed = new THREE.Group();
       held.position.set(0.022, 0.55 - 0.658, 0);
       held.rotation.x = grip[type];
-      var toolModel = createTool(THREE, type);
+      var toolModel = onePiece(THREE, createTool(THREE, type));
       held.add(toolModel);
       held.visible = false;
       parts.handR.add(held);
@@ -976,7 +1009,7 @@
       }
       stowed.position.set(s.p[0], s.p[1], s.p[2]);
       stowed.rotation.set(s.r[0], s.r[1], s.r[2]);
-      stowed.add(createTool(THREE, type));
+      toolModel.children.forEach(function (c) { if (c.isMesh || c.isLine) stowed.add(c.clone()); });
       stowed.scale.setScalar(type === "rod" ? 0.58 : type === "spear" ? 0.62
         : type === "scythe" ? 0.72 : type === "hoe" ? 0.80
         : type === "bow" ? 0.8 : type === "shovel" ? 0.88 : 0.95);

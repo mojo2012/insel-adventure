@@ -12,6 +12,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var Models = InselAdventure.NatureModels, tools = Models.textureTools;
+  /** Beyond this distance (m) a sector shows its rocks with a quarter of the triangles. */
+  var FAR = 260;
+  /** Blocks, reefs and foam are only a few pixels beyond this distance (m). */
+  var SMALL_FAR = 750;
   var SECTORS = 12, noise = new InselAdventure.NoiseField();
 
   /** Seamless noise around a rock: angle a, height y. */
@@ -36,8 +40,8 @@
     var block = 0.085 * around(seed + 21, a, y, 4.6, 3.1) + 0.030 * Math.sign(around(seed + 23, a, y, 3.4, 2.3)) + 0.035 * around(seed + 25, a, y, 11, 9);
     return lobes * crack * bench * taper * notch * (1 + block);
   }
-  function stackGeometry(THREE, seed) {
-    var around_ = 46, up = 44, pos = [], idx = [], i, k;
+  function stackGeometry(THREE, seed, coarse) {
+    var around_ = coarse ? 23 : 46, up = coarse ? 22 : 44, pos = [], idx = [], i, k;
     for (i = 0; i <= up + 3; i++) {
       for (k = 0; k < around_; k++) {
         var a = k / around_ * 6.28319, y = Math.min(1, -0.35 + 1.35 * i / up), r = stackRadius(seed, a, y);
@@ -55,8 +59,8 @@
     return finish(THREE, pos, idx, seed);
   }
   /** Arch: span 2 (legs at x = -1 and 1), about 1.25 high, thick legs. */
-  function archGeometry(THREE, seed) {
-    var ring = 22, along = 56, pos = [], idx = [], i, k;
+  function archGeometry(THREE, seed, coarse) {
+    var ring = coarse ? 11 : 22, along = coarse ? 28 : 56, pos = [], idx = [], i, k;
     for (i = 0; i <= along; i++) {
       var t = i / along, side = t * 2 - 1, a = Math.PI * (1.12 - 1.24 * t);
       var cx = Math.cos(a) * 1.02, cy = Math.sin(a) * 0.92 - 0.02, leg = Math.pow(Math.abs(side), 2.2);
@@ -184,6 +188,10 @@
   function create(THREE, options) {
     var terrain = options.world.terrain, group = new THREE.Group();
     var stacks = [1, 2, 3, 4].map(function (seed) { return stackGeometry(THREE, seed); }), arch = archGeometry(THREE, 5);
+    stacks.forEach(function (g, i) { g.userData.far = stackGeometry(THREE, i + 1, true); });
+    arch.userData.far = archGeometry(THREE, 5, true);
+    var detailed = [], small = [];
+    function gap(ball, x, z) { return Math.hypot(ball.center.x - x, ball.center.z - z) - ball.radius; }
     var blocks = options.boulders.map(function (g, i) { return paint(THREE, g.clone(), 40 + i); }), low = paint(THREE, options.rock.clone(), 50);
     var material = options.rockMaterial;
     material.vertexColors = true;
@@ -249,6 +257,8 @@
       bucket.list.forEach(function (item, i) { mesh.setMatrixAt(i, item.m); mesh.setColorAt(i, item.c); });
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
+      if (bucket.shape.userData.far) detailed.push({ mesh: mesh, near: bucket.shape, far: bucket.shape.userData.far });
+      else small.push(mesh);
       triangles += bucket.shape.attributes.position.count / 3 * bucket.list.length;
       group.add(mesh);
     });
@@ -256,10 +266,19 @@
       var soup = foams[key], g = MeshTools.bufferGeometry(THREE, { position: soup.pos, normal: soup.nor, uv: soup.uv, color: soup.col }, soup.idx, { color: 4 });
       var mesh = new THREE.Mesh(g, foamMaterial);
       mesh.renderOrder = 3;
+      g.computeBoundingSphere();
+      small.push(mesh);
       group.add(mesh);
     });
     group.userData.rocks = rocks;
     group.userData.triangles = triangles;
+    /** Choose the detail of every sector for a viewer at (x, z). */
+    group.userData.look = function (x, z) {
+      detailed.forEach(function (d) {
+        d.mesh.geometry = gap(d.mesh.boundingSphere, x, z) > FAR ? d.far : d.near;
+      });
+      small.forEach(function (mesh) { mesh.visible = gap(mesh.boundingSphere || mesh.geometry.boundingSphere, x, z) < SMALL_FAR; });
+    };
     group.userData.update = function (time) {
       foamMap.offset.set(Math.sin(time * 0.23) * 0.10 + time * 0.006, Math.cos(time * 0.19) * 0.10);
       foamMaterial.opacity = 0.78 + 0.16 * Math.sin(time * 0.9);

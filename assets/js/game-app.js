@@ -2762,6 +2762,12 @@ function updateBoulderVisibility(cx, cz) {
     }
   }
 }
+/** Large rocks get simpler far away, wrecks are too small to see from there. */
+function updateDistantDetail(cx, cz) {
+  seaRocks.userData.look(cx, cz);
+  vineRocks.look(cx, cz);
+  wrecks.forEach(function (w) { w.group.visible = Math.hypot(w.x - cx, w.z - cz) < 700; });
+}
 (function plantStoneFields() {
   withStoneRng(function () {
     var rand = stoneRng;
@@ -3280,10 +3286,18 @@ var groundSets = [], lastGroundX = 1e9, lastGroundZ = 1e9;
 function addGroundSet(cfg) {
   if (softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.25) });
   var material = addWind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cfg.wind, cfg.h, true);
-  var inst = new THREE.InstancedMesh(IA.Undergrowth.geometry(THREE, cfg.kind), material, cfg.count);
-  inst.receiveShadow = true;
-  inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  inst.frustumCulled = false;
+  /* One mesh for each quarter around the player: what lies behind the camera
+     is then not drawn at all. */
+  var geometry = IA.Undergrowth.geometry(THREE, cfg.kind), quarters = [0, 1, 2, 3].map(function () {
+    var inst = new THREE.InstancedMesh(geometry, material, cfg.count);
+    inst.receiveShadow = true;
+    inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    inst.setColorAt(0, _tmpColor.setRGB(1, 1, 1));
+    inst.boundingSphere = new THREE.Sphere();
+    inst.count = 0;
+    scene.add(inst);
+    return { inst: inst, box: new THREE.Box3() };
+  });
   var items = [];
   for (var i = 0; i < cfg.count; i++) {
     /* Denser near the player, thinner at the wrap-field edge. */
@@ -3296,9 +3310,7 @@ function addGroundSet(cfg) {
       tint: [v, v * (0.97 + meadowRng() * 0.05), v]
     });
   }
-  inst.setColorAt(0, _tmpColor.setRGB(1, 1, 1));
-  scene.add(inst);
-  groundSets.push({ cfg: cfg, inst: inst, items: items });
+  groundSets.push({ cfg: cfg, quarters: quarters, items: items });
 }
 (function plantMeadow() {
   addGroundSet({ kind: "straw", count: 460, r: 70, h: 1.15,
@@ -3353,7 +3365,8 @@ function refreshLocalGround(px, pz) {
   lastGroundX = px; lastGroundZ = pz;
   var clearings = buildingClearings(), cover = {};
   groundSets.forEach(function (set) {
-    var cfg = set.cfg, period = cfg.r * 2, used = 0;
+    var cfg = set.cfg, period = cfg.r * 2;
+    set.quarters.forEach(function (quarter) { quarter.inst.count = 0; quarter.box.makeEmpty(); });
     for (var i = 0; i < set.items.length; i++) {
       var t = set.items[i];
       var wx = t.ox + Math.round((px - t.ox) / period) * period;
@@ -3410,14 +3423,21 @@ function refreshLocalGround(px, pz) {
       _dummy.rotation.set(0, t.rot, 0);
       _dummy.scale.set(s, s, s);
       _dummy.updateMatrix();
-      set.inst.setMatrixAt(used, _dummy.matrix);
-      set.inst.setColorAt(used++, _tmpColor);
+      var quarter = set.quarters[(wx < px ? 0 : 1) + (wz < pz ? 0 : 2)];
+      quarter.box.expandByPoint(_dummy.position);
+      quarter.inst.setMatrixAt(quarter.inst.count, _dummy.matrix);
+      quarter.inst.setColorAt(quarter.inst.count++, _tmpColor);
     }
     /* Only plants that really grow here are drawn. */
-    set.inst.count = used;
-    set.inst.visible = used > 0;
-    set.inst.instanceMatrix.needsUpdate = true;
-    set.inst.instanceColor.needsUpdate = true;
+    set.quarters.forEach(function (quarter) {
+      var inst = quarter.inst;
+      inst.visible = inst.count > 0;
+      if (!inst.visible) return;
+      quarter.box.getBoundingSphere(inst.boundingSphere);
+      inst.boundingSphere.radius += 5;   // height of the largest plants, sway
+      inst.instanceMatrix.needsUpdate = true;
+      inst.instanceColor.needsUpdate = true;
+    });
   });
 }
 
@@ -3859,7 +3879,7 @@ function makeWreck(x, z, rotY, seed) {
     var a = toWorld(c.ax, c.az), b = toWorld(c.bx, c.bz);
     collisionGrid.addCapsule(a.x, a.z, b.x, b.z, c.r, { soft: c.soft, core: 0 });
   });
-  wrecks.push({ x: x, z: z, floorAt: function (px, pz) {
+  wrecks.push({ x: x, z: z, group: g, floorAt: function (px, pz) {
     var dx = px - x, dz = pz - z;
     if (dx * dx + dz * dz > 36) return -Infinity;
     return baseY + g.userData.floorAt(dx * cos - dz * sin, dx * sin + dz * cos);
@@ -4692,6 +4712,7 @@ waterCourse.plan.stones.forEach(function (q, i) {
 })();
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
+updateDistantDetail(SPAWN.x, SPAWN.z);
 forestStreamer.update(SPAWN.x, SPAWN.z, true);
 updateChunkVisibility(SPAWN.x, SPAWN.z);
 refreshLocalGround(SPAWN.x, SPAWN.z);
@@ -14790,6 +14811,7 @@ function refreshSurroundings(dt) {
     chunkTimer = 0.45;
     updateChunkVisibility(camera.position.x, camera.position.z);
     updateBoulderVisibility(camera.position.x, camera.position.z);
+    updateDistantDetail(camera.position.x, camera.position.z);
     updateFelledVisibility(camera.position.x, camera.position.z);
     deadwood.update(S.px, S.pz, false);
   }

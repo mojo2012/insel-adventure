@@ -231,11 +231,13 @@
     return g;
   }
 
+  /** Beyond this distance (m) a leaf is two triangles instead of eight. */
+  var VINES_FAR = 110;
   /* Outline of a leaf: along the middle, across. */
   var IVY = [[0, 0], [-0.10, 0.24], [0.16, 0.56], [0.36, 0.27], [1, 0], [0.36, -0.27], [0.16, -0.56], [-0.10, -0.24]];
   /** Strands along the wall and over the edge, with leaves and a few flowers. */
   function vineGeometry(THREE, rock) {
-    var r = InselAdventure.SeededRandom.source(700 + rock.seed), pos = [], nor = [], col = [], idx = [];
+    var r = InselAdventure.SeededRandom.source(700 + rock.seed), pos = [], nor = [], col = [], idx = [], simple = [];
     var up = new THREE.Vector3(), out = new THREE.Vector3(), side = new THREE.Vector3(), p = new THREE.Vector3();
     /** Point s metres up the wall in a direction, lift above the rock. */
     function wall(a, s, lift) {
@@ -264,6 +266,8 @@
       var middle = vertex(base.clone().addScaledVector(tip, size * 0.36).addScaledVector(out, size * 0.09), face, green.map(function (g) { return g * 1.3; })), first = middle + 1;
       IVY.forEach(function (v) { vertex(base.clone().addScaledVector(tip, size * v[0]).addScaledVector(wide, size * v[1]).addScaledVector(out, -Math.abs(v[1]) * size * 0.25), face, green); });
       for (var k = 0; k < IVY.length; k++) idx.push(middle, first + k, first + (k + 1) % IVY.length);
+      /* From afar: one flat piece through the tips of the lobes. */
+      simple.push(first, first + 2, first + 4, first, first + 4, first + 6);
     }
     function flower(a, s) {
       frame(a, s);
@@ -294,7 +298,9 @@
     /* A few stragglers all around, too thin to climb. */
     for (i = 0; i < 9; i++) { var top = rock.h + 0.6, hang = 1.5 + r() * rock.h * 0.45; strand(r() * TAU, top - hang, top, 0.014, 5); }
     for (i = 0; i < 26; i++) flower(rock.vine + (r() - 0.5) * 2 * rock.spread, 1 + r() * (rock.h - 1));
-    return InselAdventure.MeshTools.bufferGeometry(THREE, { position: pos, normal: nor, color: col }, idx);
+    var geometry = InselAdventure.MeshTools.bufferGeometry(THREE, { position: pos, normal: nor, color: col }, idx);
+    geometry.userData.simple = simple;
+    return geometry;
   }
 
   /** options: { world (see plan), rockMaterial } - returns a VineRockField with .group. */
@@ -312,7 +318,19 @@
         mesh.castShadow = mesh.receiveShadow = true;
         group.add(mesh);
       });
+      /* Same vertices, fewer triangles. */
+      var near = rock.meshes[1].geometry, far = new THREE.BufferGeometry();
+      Object.keys(near.attributes).forEach(function (name) { far.setAttribute(name, near.attributes[name]); });
+      far.setIndex(near.userData.simple);
+      delete near.userData.simple;
+      rock.vines = { near: near, far: far };
     });
+    /** Choose the detail of the vines for a viewer at (x, z). */
+    field.look = function (x, z) {
+      rocks.forEach(function (rock) {
+        rock.meshes[1].geometry = Math.hypot(rock.x - x, rock.z - z) > VINES_FAR ? rock.vines.far : rock.vines.near;
+      });
+    };
     return field;
   }
 

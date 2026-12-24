@@ -159,8 +159,8 @@ assets, materials, lighting, vegetation, and performance optimization.
       tree felling, building placement, swimming depth, autosave, or mobile
       controls.
 
-- [ ] Reduce GPU load: about 2.6-4.7 million triangles (including shadows) and
-      340-710 draw calls per frame on the normal island at high quality.
+- [ ] Reduce GPU load: about 1.3-2.5 million triangles (including shadows) and
+      180-690 draw calls per frame on the normal island at high quality.
 - [x] Forest chunks grow one per frame while walking, and regrowth rebuilds
       only the chunks it concerns.
 
