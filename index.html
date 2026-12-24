@@ -356,6 +356,12 @@
   .abtn.ready small { border-color: rgba(42,26,5,.5); }
   .abtn:disabled { opacity: .45; }
 
+  /* While a piece is being placed, its buttons take the place of the others. */
+  #btnTurn, #btnPart, #btnPartDone { display: none; }
+  body.placing :is(#btnTurn, #btnPart, #btnPartDone) { display: flex; }
+  body.placing :is(#btnRest, #btnEat, #btnTorch, #btnMore) { display: none !important; }
+  #prompt .lack { color: #ff9a86; font-weight: 800; }
+
   /* ---------- build panel ---------- */
   #buildPanel {
     position: fixed; left: 222px; z-index: 7; width: min(430px, calc(100vw - 234px)); padding: 12px;
@@ -396,6 +402,12 @@
     box-shadow: inset 0 0 0 1px rgba(255,217,122,.85);
   }
   .buildCard.built { border-color: rgba(123,201,111,.7); }
+  .partTiers { display: flex; gap: 6px; margin: 2px 0 4px; }
+  .partGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .partGrid .buildCard { margin-top: 0; padding: 8px 9px; gap: 9px; align-items: flex-start; }
+  .partGrid .buildCard svg { flex: 0 0 32px; width: 32px; height: 32px; }
+  .partGrid .buildCard b { font-size: 14px; }
+  .partGrid .buildCard .cost { font-size: 11.5px; line-height: 1.3; display: block; }
   .buildCard.locked { opacity: .72; border-style: dashed; }
   .buildCard .need { color: #ffd97a; font-weight: 800; }
   .buildSection { margin: 14px 0 2px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #ffd97a; }
@@ -878,6 +890,9 @@
   <button class="abtn" id="btnEat" type="button">Essen <small>F</small></button>
   <button class="abtn" id="btnDescend" type="button" style="display:none" aria-label="Bewusst am Stamm hinunterrutschen">Hinunterrutschen</button>
   <button class="abtn" id="btnMore" type="button" style="display:none">Auswahl <small>G</small></button>
+  <button class="abtn" id="btnPartDone" type="button">Fertig</button>
+  <button class="abtn" id="btnPart" type="button">Anderes Teil</button>
+  <button class="abtn" id="btnTurn" type="button">Drehen</button>
   <button class="abtn" id="btnAct" type="button">Sammeln <small>E</small></button>
 </div>
 
@@ -903,6 +918,7 @@
       <div class="kb"><span class="key">E</span> an Matte, Bett, Hütte oder Haus = schlafen, auch am Tag; im Dialog „Wie lange möchtest du schlafen?“ bis zum Abend, Morgen oder Mittag oder 3, 8 oder 12 Stunden wählen (Zahlentaste oder Klicken, Esc bricht ab)</div>
       <div class="kb"><span class="key">Jahreszeit</span> oben neben dem Tag: Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling</div>
       <div class="kb"><span class="key">B</span> bauen &amp; herstellen (oder Symbol links)</div>
+      <div class="kb"><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key">E</span> setzt das Teil, <span class="key">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
       <div class="kb"><span class="key">M</span> Inselkarte groß</div>
       <div class="kb"><span class="key">Shift</span> rennen · <span class="key">␣</span> springen</div>
       <div class="touch"><span class="key">Joystick</span> links unten = umhergehen</div>
@@ -910,6 +926,7 @@
       <div class="touch"><span class="key">Werkzeuggürtel</span> unten antippen = Hand / Werkzeug wählen</div>
       <div class="touch"><span class="key">Symbole links</span> bauen, Inventar, Plan ein-/ausblenden</div>
       <div class="touch"><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, „Hinunterrutschen“ steigt bewusst ab</div>
+      <div class="touch"><span class="key">Hammer</span> zweimal antippen = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts</div>
       <div class="touch"><span class="key">Schlafen</span> an Matte, Bett, Hütte oder Haus Aktion antippen und Dauer wählen, auch am Tag; oben stehen Tag, Jahreszeit (je 15 Spieltage), Uhrzeit und Wetter</div>
       <div class="touch"><span class="key">Karte</span> antippen = groß ansehen</div>
     </div>
@@ -1008,6 +1025,9 @@
 <script src="assets/js/wildlife-rules.js"></script>
 <script src="assets/js/animal-models.js"></script>
 <script src="assets/js/wildlife.js"></script>
+<script src="assets/js/building-grid.js"></script>
+<script src="assets/js/building-models.js"></script>
+<script src="assets/js/building-mode.js"></script>
 <script src="assets/js/game-app.js"></script>
 </body>
 </html>

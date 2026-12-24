@@ -3510,13 +3510,14 @@ function buildingClearings() {
   [[campfires, 1.6], [mats, 1.6], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35]].forEach(function (kind) {
     kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
   });
+  if (parts) parts.footprints(function (x, z, covers) { list.push({ x: x, z: z, r: 2.4, covers: covers }); });
   return list;
 }
 var grassBuildings = 0;
 function updateGrass() {
   /* One more building stands next to the player; other changes (loading,
      restarting) can be anywhere. */
-  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length;
+  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length + parts.version;
   var built = now === grassBuildings + 1;
   if (built) grass.refresh(S.px, S.pz, 12);
   else if (now !== grassBuildings) grass.refresh();
@@ -4681,6 +4682,34 @@ var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(fun
 
 /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
 var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [];
+/* Bases built piece by piece; their boxes lie with those of the old places,
+   so walking, camera, animals and shelter know them already. */
+var parts = IA.BuildingMode.create(THREE, {
+  scene: scene, boxes: places.boxes, materials: IA.PlaceParts.materials(THREE, nature, H(118), groundTex.sand),
+  ground: groundH, water: waterLevelAt, blocked: partBlocked, player: function () { return S; }
+});
+/** What stands in the way of a piece at this height, or null. */
+function partBlocked(x, z, y, radius) {
+  if (forestStreamer.hasTreeWithin(x, z, radius + 0.3)) return "Ein Baum steht im Weg. Fälle ihn zuerst.";
+  var spot = { x: x, z: z }, why = null;
+  if (bridgeNear(x, z, radius) || vineRocks.near(x, z, radius + 0.4)) return "Hier ist kein Platz.";
+  collisionGrid.near(x, z, function (c) {
+    if (!c.soft && !c.fallen && IA.CollisionGrid.distance(c, x, z) < radius) why = "Hier steht etwas im Weg.";
+  });
+  if (why || y > groundH(x, z) + 3.5) return why;
+  if (wrecks.some(function (w) { return Math.hypot(w.x - x, w.z - z) < radius + 4.8; })) return "Zu nah am Bootswrack.";
+  if (huts.some(function (h) { return Math.hypot(h.x - x, h.z - z) < radius + Math.max(h.w, h.d) * 0.62; }) ||
+      anyNear(campfires, spot, radius + 1.6) || anyNear(wells, spot, radius + 1.6)) return "Zu nah an einem anderen Bauwerk.";
+  if (anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return "Hier stehen Möbel im Weg.";
+  if (anyNear(holes.filter(function (h) { return !IA.PitRules.isPatch(h); }), spot, radius + 1.2)) return "Hier ist eine Grube im Weg.";
+  for (var n = 0; n < 9; n++) {
+    var old = places.boxes.some(x + (n % 3 - 1) * 1.4, z + (Math.floor(n / 3) - 1) * 1.4, function (b, lx, lz) { return !b.piece && Math.abs(lx) < b.hx && Math.abs(lz) < b.hz; });
+    if (old) return "Zu nah an altem Gemäuer.";
+  }
+  return null;
+}
+/** Furniture on the ground or on this storey of a base? */
+function sameLevel(f) { return f.y == null ? S.py - groundH(f.x, f.z) < 2.4 : Math.abs(f.y - S.py) < 1.6; }
 
 /* ================= Wildlife =================
    Deer, boars, monkeys, iguanas and macaws on land, sharks, mantas and
@@ -5094,9 +5123,9 @@ function collideHutWalls(px, pz) {
 }
 /* Sleeping mat of bound reeds; every stalk follows the ground. */
 var reedMatMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-function buildMat(x, z, rotY) {
-  var y = groundH(x, z), c = Math.cos(rotY), sn = Math.sin(rotY);
-  var shape = IA.ReedMat.build(function (lx, lz) { return groundH(x + lx * c + lz * sn, z - lx * sn + lz * c) - y; },
+function buildMat(x, z, rotY, floor) {
+  var y = floor != null ? floor : groundH(x, z), c = Math.cos(rotY), sn = Math.sin(rotY);
+  var shape = IA.ReedMat.build(function (lx, lz) { return floor != null ? 0 : groundH(x + lx * c + lz * sn, z - lx * sn + lz * c) - y; },
     Math.round(Math.abs(x * 13 + z * 7)) + 1);
   var g = new THREE.Mesh(IA.MeshTools.bufferGeometry(THREE, { position: shape.position, normal: shape.normal, color: shape.color }, shape.index),
     reedMatMaterial);
@@ -5104,18 +5133,19 @@ function buildMat(x, z, rotY) {
   g.position.set(x, y + 0.015, z);
   g.rotation.y = rotY;
   scene.add(g);
-  var m = { x: x, z: z, rot: rotY, group: g, kind: "mat" };
+  var m = { x: x, z: z, y: floor, rot: rotY, group: g, kind: "mat" };
   mats.push(m);
   return m;
 }
 /* Bed: frame, mattress, blanket, pillow, headboard; platform levels the slope. */
-function buildBed(x, z, rotY) {
+function buildBed(x, z, rotY, floor) {
   var g = new THREE.Group();
   var frameM = mat(0x75543a, 1, true);
-  var baseY = groundBaseY(x, z, 1.5);
-  var topY = groundH(x, z) + 0.62;
+  var standY = floor != null ? floor : groundH(x, z);
+  var baseY = floor != null ? floor + 0.7 : groundBaseY(x, z, 1.5);
+  var topY = standY + 0.62;
   var platform = new THREE.Mesh(new THREE.BoxGeometry(1.9, topY - baseY + 0.7, 3.1), mat(0x8a6544, 1, true));
-  platform.position.y = (topY - 0.32 + baseY - 0.7) / 2 - groundH(x, z);
+  platform.position.y = (topY - 0.32 + baseY - 0.7) / 2 - standY;
   platform.castShadow = true; platform.receiveShadow = true;
   g.add(platform);
   var mattress = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.30, 2.9), mat(0xe8e0cc, 1));
@@ -5143,11 +5173,11 @@ function buildBed(x, z, rotY) {
     knob.position.set(c[0], 1.16, c[1]);
     g.add(knob);
   });
-  g.position.set(x, groundH(x, z), z);
+  g.position.set(x, standY, z);
   g.rotation.y = rotY;
   scene.add(g);
   addCollider(x, z, 1.45, true);
-  var b = { x: x, z: z, rot: rotY, group: g, kind: "bed" };
+  var b = { x: x, z: z, rot: rotY, group: g, kind: "bed", y: floor };
   beds.push(b);
   return b;
 }
@@ -5232,9 +5262,9 @@ function buildWell(x, z, rotY) {
  * A buried plinth levels the slope so the cabinet always stands
  * grounded; each cabinet owns its own CabinetStorage contents.
  */
-function buildCabinet(x, z, rotY, contents) {
-  var gy = groundH(x, z);
-  var baseY = groundBaseY(x, z, 1.35);
+function buildCabinet(x, z, rotY, contents, floor) {
+  var gy = floor != null ? floor : groundH(x, z);
+  var baseY = floor != null ? floor : groundBaseY(x, z, 1.35);
   var g = new THREE.Group();
   g.position.set(x, gy, z);
   g.rotation.y = rotY;
@@ -5340,9 +5370,12 @@ function buildCabinet(x, z, rotY, contents) {
     doors.push(pivot);
   });
   scene.add(g);
-  addCollider(x, z, 1.28, true);
+  /* Lower below a ceiling, and in the way on its own storey only. */
+  if (floor != null) g.scale.set(0.85, 0.70, 0.85);
+  else addCollider(x, z, 1.28, true);
   var cabinet = {
-    x: x, z: z, rot: rotY, group: g, kind: "cabinet",
+    box: floor != null ? places.boxes.add({ x: x, z: z, hx: 1.0, hz: 0.52, rot: rotY, y0: floor, y1: floor + 2.6 }) : null,
+    x: x, z: z, y: floor, rot: rotY, group: g, kind: "cabinet",
     storage: new IA.CabinetStorage(contents),
     doors: doors, doorOpen: 0
   };
@@ -5536,7 +5569,7 @@ var handSlot = null;
     b.setAttribute("aria-label", TOOLS[type].label);
     b.addEventListener("click", function () {
       initAudio();
-      if (S.tools[type]) equipTool(type, true);
+      if (S.tools[type]) takeTool(type);
       else {
         openBuildTab("tools");
         toast(TOOLS[type].label + " hast du noch nicht — stelle das Werkzeug im Bau-Menü her (" +
@@ -5780,6 +5813,7 @@ function canAfford(cost) { return inventory.canAfford(cost); }
 function payCost(cost) { return inventory.pay(cost); }
 function equipTool(type, announce) {
   if (!toolBelt.equip(type)) return false;
+  if (type !== "hammer") stopPlacing();
   if (playerAction && !MOVES[playerAction.type].upper && playerAction.type !== "build") playerAction = null;
   refreshToolBelt();
   refreshToolVisibility();
@@ -5949,17 +5983,18 @@ var BUILD_FOOTPRINT = {
   cabinet: [2.3, 1.15, 3.4], hut: [8.6, 7.4, 5.8],
   house: [11.6, 9.8, 7.3], well: [3.4, 3.4, 3.4]
 };
-function makeConstructionSite(key, x, z, rotY) {
+function makeConstructionSite(key, x, z, rotY, floor) {
   var fp = BUILD_FOOTPRINT[key] || [3, 3, 2];
-  var g = new THREE.Group();
-  g.position.set(x, groundH(x, z), z);
+  if (floor != null) fp = [fp[0] * 0.85, fp[1] * 0.85, Math.min(fp[2], 1.9)];
+  var g = new THREE.Group(), standY = floor != null ? floor : groundH(x, z);
+  g.position.set(x, standY, z);
   g.rotation.y = rotY;
-  var baseY = groundBaseY(x, z, Math.max(fp[0], fp[1]) * 0.55);
-  var foundH = Math.max(0.35, groundH(x, z) - baseY + 0.4);
+  var baseY = floor != null ? floor : groundBaseY(x, z, Math.max(fp[0], fp[1]) * 0.55);
+  var foundH = floor != null ? 0.15 : Math.max(0.35, standY - baseY + 0.4);
   var found = new THREE.Mesh(
     new THREE.BoxGeometry(fp[0] + 0.3, foundH, fp[1] + 0.3),
     mat(0x8a6544, 1, true));
-  found.position.y = (baseY - groundH(x, z)) + foundH / 2 - 0.22;
+  found.position.y = floor != null ? 0.05 : (baseY - standY) + foundH / 2 - 0.22;
   found.castShadow = true; found.receiveShadow = true;
   g.add(found);
   var ghost = new THREE.Mesh(
@@ -6005,13 +6040,13 @@ function updateConstructionVisual() {
 }
 function startLargeBuild(key, spot, rotY) {
   var b = BUILDINGS[key];
-  var site = makeConstructionSite(key, spot.x, spot.z, rotY);
+  var site = makeConstructionSite(key, spot.x, spot.z, rotY, spot.y);
   activeBuild = {
-    key: key, x: spot.x, z: spot.z, rot: rotY,
+    key: key, x: spot.x, z: spot.z, y: spot.y, rot: rotY,
     duration: b.buildTime, progress: 0,
     cost: Object.assign({}, b.cost),
     site: site,
-    collider: addCollider(spot.x, spot.z,
+    collider: spot.y != null ? null : addCollider(spot.x, spot.z,
       Math.max(0.9, (BUILD_RADIUS[key] || 2) * 0.82), true)
   };
   updateConstructionVisual();
@@ -6040,9 +6075,9 @@ function completeLargeBuild() {
   activeBuild = null;
   var key = done.key;
   if (key === "fire") buildCampfire(done.x, done.z);
-  else if (key === "mat") buildMat(done.x, done.z, done.rot);
-  else if (key === "bed") buildBed(done.x, done.z, done.rot);
-  else if (key === "cabinet") buildCabinet(done.x, done.z, done.rot);
+  else if (key === "mat") buildMat(done.x, done.z, done.rot, done.y);
+  else if (key === "bed") buildBed(done.x, done.z, done.rot, done.y);
+  else if (key === "cabinet") buildCabinet(done.x, done.z, done.rot, null, done.y);
   else if (key === "well") buildWell(done.x, done.z, done.rot);
   else buildHut(done.x, done.z, done.rot, key);
   sfx.build();
@@ -6239,7 +6274,7 @@ function objectives() {
     { text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C", prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
     { text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz", prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
     { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
-    { text: "Baue eine Hütte oder ein Haus (Hammer nötig)", prog: "", done: huts.length > 0 },
+    { text: "Baue eine Hütte, ein Haus oder dein eigenes Bauwerk mit Dach (Hammer nötig)", prog: "", done: huts.length > 0 || parts.hasRoof() },
     { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
     { text: "Erkunde die Insel: See, Berge, Vulkan, Leuchtturm …", prog: foundLandmarks() + "/" + SIGHTS.length, done: foundLandmarks() >= SIGHTS.length },
     { text: "Finde heraus, was hier geschah: Suche Fundstücke in Höhlen, Ruinen und verlassenen Orten", prog: places.log.count() + "/" + places.log.total(), done: places.log.count() >= places.log.total() }
@@ -6285,6 +6320,8 @@ var BUILD_TABS = [
     intro: "Axt, Schaufel und Hammer hast du von Anfang an am Werkzeuggürtel — antippen rüstet sie aus (Tasten 1, 2, 3). Die Angel (Taste 4) stellst du hier aus 4 Holz her und wirfst sie am Ufer mit E ins Wasser: Wo Fische sichtbar sind, beißt es viel öfter. Das Messer (Taste 5, 1 Holz und 1 Stein) schneidet Birkenrinde von lebenden Birken. Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
   { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
+  { id: "parts", label: "Bauteile",
+    intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
     intro: "Der grüne Ring zeigt, wo das Möbelstück hinkommt. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "supplies", label: "Versorgung", buildings: ["fire"],
@@ -6293,9 +6330,9 @@ var BUILD_TABS = [
 var buildTab = "tools";
 var buildPanelSignature = "";
 function openBuildTab(tabId) {
-  buildTab = tabId;
-  buildPanelSignature = "";
   toggleBuild(true);
+  buildTab = tabId;
+  refreshBuildPanel(true);
 }
 function buildTabDef() {
   for (var i = 0; i < BUILD_TABS.length; i++) {
@@ -6388,7 +6425,7 @@ function buildingBuildCard(key) {
   return btn;
 }
 function refreshBuildPanel(force) {
-  var sig = buildTab + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
+  var sig = buildTab + partTier + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
     "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," + (S.inv.reed || 0) + "," +
     (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," +
     (nearCampfire() ? 1 : 0) +
@@ -6423,6 +6460,8 @@ function refreshBuildPanel(force) {
   wrap.innerHTML = "";
   if (buildTab === "tools") {
     TOOL_ORDER.forEach(function (type) { wrap.appendChild(toolBuildCard(type)); });
+  } else if (buildTab === "parts") {
+    fillPartCards(wrap);
   } else if (buildTab === "supplies") {
     wrap.appendChild(vesselBuildCard());
     IA.Catalogs.recipeOrder.forEach(function (type) {
@@ -6432,6 +6471,189 @@ function refreshBuildPanel(force) {
   } else {
     def.buildings.forEach(function (key) { wrap.appendChild(buildingBuildCard(key)); });
   }
+}
+
+/* ================= Building piece by piece =================
+   Rules, prices and snapping live in building-grid.js, preview and meshes in
+   building-mode.js. Here: the choice of pieces, paying, hammering, the menu
+   of a finished piece. */
+var PARTS_OF = IA.BuildingGrid, partTier = 0;
+var PART_ICONS = (function () {
+  /* Simple line drawings on a common ground line. */
+  var shapes = {
+    foundation: "M3 15h26v5H3zM6 20v7M16 20v7M26 20v7", wall: "M5 5h22v22H5zM12.3 5v22M19.6 5v22", window: "M5 5h22v22H5zM11 11h10v8H11zM16 11v8",
+    doorway: "M5 27V5h22v22h-6V12H11v15z", door: "M9 4h14v24H9zM9 10h14M9 22h14M19.5 16v2", halfwall: "M4 15h24v12H4zM12 15v12M20 15v12",
+    floor: "M3 19 16 12l13 7-13 7zM9.5 15.5l13 7M16 12v0", stairs: "M4 27h24V6h-6v5h-6v5h-6v5H4z", steps: "M4 27h24V15h-8v4h-8v4H4z",
+    roof: "M3 24 27 8v16zM11 18.7V24M19 13.3V24", corner: "M3 25 16 7l13 18zM16 7v18", gable: "M3 25 16 9l13 16zM10 17v8M16 9v16M22 17v8"
+  }, icons = {};
+  Object.keys(shapes).forEach(function (type) {
+    icons[type] = '<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="' + shapes[type] + '" fill="rgba(201,160,106,.35)" stroke="#e3c08a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  });
+  return icons;
+})();
+function partName(p) { return PARTS_OF.PIECES[p.type].label + " (" + PARTS_OF.TIERS[p.tier].short + ")"; }
+function fillPartCards(wrap) {
+  var tiers = document.createElement("div"), grid = document.createElement("div");
+  tiers.className = "partTiers"; grid.className = "partGrid";
+  PARTS_OF.TIERS.forEach(function (tier, i) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "buildTab" + (i === partTier ? " active" : "");
+    b.textContent = tier.label;
+    b.setAttribute("aria-pressed", i === partTier ? "true" : "false");
+    b.addEventListener("click", function () { partTier = i; refreshBuildPanel(true); });
+    tiers.appendChild(b);
+  });
+  PARTS_OF.ORDER.forEach(function (type) {
+    var piece = PARTS_OF.PIECES[type], b = document.createElement("button");
+    b.type = "button";
+    b.className = "buildCard";
+    b.innerHTML = PART_ICONS[type] + "<span><b>" + piece.label + '</b><span class="cost">' + costHtml(piece.cost[partTier]) + '</span><span class="cost">' + piece.desc + "</span></span>";
+    b.addEventListener("click", function () { choosePart(type); });
+    grid.appendChild(b);
+  });
+  wrap.appendChild(tiers); wrap.appendChild(grid);
+}
+function choosePart(type) {
+  if (!type || S.mode !== "playing" || S.sleeping) return;
+  if (S.swimming || climb) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
+  equipTool("hammer", false);
+  toggleBuild(false);
+  parts.choose(type, partTier);
+  document.body.classList.add("placing");
+}
+function stopPlacing() {
+  if (!parts.chosen) return;
+  parts.stop();
+  document.body.classList.remove("placing");
+}
+/** The hammer already in hand opens the choice of pieces. */
+function takeTool(type) {
+  if (type === "hammer" && S.tools.equipped === "hammer" && S.mode === "playing") openBuildTab("parts");
+  else {
+    equipTool(type, true);
+    if (type === "hammer") toast("Hammer ausgerüstet. Noch einmal Taste 3 oder antippen: Bauteile wählen.");
+  }
+}
+var sightLine = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, reach: 6.5 };
+/** Preview and aimed piece follow the line of sight. */
+function lookAtParts(dt) {
+  var flat = Math.cos(S.pitch), idle = S.mode === "playing" && !S.sleeping && !climb && !S.resting && !S.swimming && !document.body.classList.contains("dialogOpen");
+  sightLine.x = S.px; sightLine.y = S.py + 1.55; sightLine.z = S.pz;
+  sightLine.dx = -Math.sin(S.yaw) * flat; sightLine.dy = -Math.sin(S.pitch); sightLine.dz = -Math.cos(S.yaw) * flat;
+  if (!idle && !parts.job) { parts.hide(); return; }
+  parts.update(dt, sightLine, S.yaw + Math.PI, S.tools.equipped === "hammer");
+}
+/** Prompt and button while a piece is being placed. */
+function placingAction() {
+  var chosen = parts.chosen, piece = PARTS_OF.PIECES[chosen.type], cost = piece.cost[chosen.tier], target = parts.target;
+  var why = parts.job ? "wird gebaut …" : !target ? (parts.bases.length ? "Schau auf einen freien Platz an deinem Bauwerk." : PARTS_OF.REASONS.noBase) : target.reason || (canAfford(cost) ? "" : "Dir fehlt Material.");
+  var keysToo = window.matchMedia("(pointer: fine)").matches ? " · <b>E</b> bauen · <b>R</b> drehen · <b>B</b> anderes Teil · <b>Esc</b> fertig" : "";
+  return { kind: "place", label: "Bauen", x: S.px, z: S.pz, ringScale: 1,
+    prompt: "<b>" + piece.label + "</b> · " + costHtml(cost) + (why ? ' · <span class="' + (parts.job ? "" : "lack") + '">' + why + "</span>" : keysToo) };
+}
+/** Hammer strokes for a while, then done(). */
+function workOnPart(base, piece, seconds, done) {
+  var at = base.centre(piece), far = Math.hypot(at.x - S.px, at.z - S.pz) > 0.3;
+  equipTool("hammer", false);
+  beginAction("build", { x: far ? at.x : S.px + Math.sin(S.face), z: far ? at.z : S.pz + Math.cos(S.face), r: 0.4, stay: true });
+  parts.begin(base, piece, seconds, done);
+}
+function placePart() {
+  var chosen = parts.chosen, target = parts.target;
+  if (!chosen || parts.job) return;
+  var cost = PARTS_OF.PIECES[chosen.type].cost[chosen.tier];
+  var why = !target ? "Hier passt das Teil nirgends an. Schau auf den Rand deines Bauwerks." : target.reason ||
+    (canAfford(cost) ? "" : "Dir fehlt Material: " + PARTS_OF.PIECES[chosen.type].label + " kostet " + costText(cost) + ".");
+  if (why) { toast(why); sfx.denied(); return; }
+  workOnPart(target.base, target.piece, PARTS_OF.PIECES[chosen.type].time, function (job) {
+    /* Paid when it stands, so nothing is lost by leaving in between. */
+    var reason = parts.check(job.base, job.piece) || (canAfford(cost) ? "" : "Dir fehlt Material.");
+    if (reason) { toast(reason); sfx.denied(); return; }
+    payCost(cost);
+    S.stamina = clamp(S.stamina - 1, 0, 100);
+    if (job.piece.type === "foundation" || job.piece.type === "steps") {
+      var at = job.base.centre(job.piece);
+      clearFelledTrees(at.x, at.z, 2.0);
+      forestStreamer.addExclusion(at.x, at.z, 2.9);
+    }
+    parts.add(job.base, job.piece);
+    finishPart();
+  });
+}
+function finishPart() {
+  sfx.build();
+  refreshHUD();
+  saveGame("action");
+}
+function toggleDoor(door) {
+  parts.toggleDoor(door.base, door.piece);
+  noiseBurst(0.12, door.piece.open ? 700 : 420, 0.14); tone(door.piece.open ? 190 : 150, 0.10, "triangle", 110, 0.07);
+  saveGame("action");
+}
+/** Furniture standing on a foundation or floor. */
+function furnitureOn(base, piece) {
+  return mats.concat(beds, cabinets).filter(function (f) {
+    var c = base.cellAt(f.x, f.z), dx = Math.abs(c.i - piece.i), dz = Math.abs(c.k - piece.k);
+    return f.y != null && Math.abs(f.y - base.y - piece.l * PARTS_OF.STOREY) < 0.3 && dx <= 1 && dz <= 1 && (dx + dz === 0 || furnitureReaches(base, piece, f));
+  });
+}
+function furnitureReaches(base, piece, f) {
+  var l = base.toLocal(f.x, f.z), half = PARTS_OF.CELL / 2 + (f.kind === "bed" ? 1.4 : 0.9);
+  return Math.abs(l.x - piece.i * PARTS_OF.CELL) < half && Math.abs(l.z - piece.k * PARTS_OF.CELL) < half;
+}
+/** Takes bed or cabinet on a floor apart; half of the wood comes back. */
+function removeFurniture(f) {
+  var list = f.kind === "bed" ? beds : cabinets, at = list.indexOf(f);
+  if (at < 0 || f.storage && f.storage.usedSlots()) return;
+  list.splice(at, 1);
+  scene.remove(f.group);
+  if (f.box) places.boxes.remove(f.box);
+  S.inv.wood += Math.round(BUILDINGS[f.kind].cost.wood / 2);
+  finishPart();
+}
+/** Upgrade or demolish a finished piece. */
+function openPartMenu(hit) {
+  var base = hit.base, piece = hit.piece, info = PARTS_OF.PIECES[piece.type], at = base.centre(piece);
+  if (parts.job) return;
+  var flat = piece.type === "foundation" || piece.type === "floor", things = flat ? furnitureOn(base, piece) : [];
+  var held = {}, resting = base.dependents(piece), next = PARTS_OF.upgradeCost(piece.type, piece.tier), back = PARTS_OF.refund(piece.type, piece.tier);
+  resting.forEach(function (p) { var name = PARTS_OF.PIECES[p.type].label; held[name] = (held[name] || 0) + 1; });
+  var load = Object.keys(held).map(function (name) { return held[name] + "× " + name; }).join(", ");
+  openChoiceMenu(at, function (wrap) {
+    $("pitTitle").textContent = info.label;
+    $("pitSub").textContent = "Material: " + PARTS_OF.TIERS[piece.tier].label + ". " + info.desc;
+    if (next) wrap.appendChild(menuChoiceButton({ icon: ICONS.hammer, title: "Ausbauen: " + PARTS_OF.TIERS[piece.tier + 1].label,
+      desc: (canAfford(next) ? "Kostet " : "Dir fehlt Material. Kostet ") + costText(next) + ".", enabled: canAfford(next),
+      run: function () {
+        workOnPart(base, piece, info.time, function () {
+          if (base.pieces.get(PARTS_OF.keyOf(piece)) !== piece || !canAfford(next)) return;
+          payCost(next);
+          parts.upgrade(base, piece);
+          toast(partName(piece) + " fertig.");
+          finishPart();
+        });
+      } }));
+    wrap.appendChild(menuChoiceButton({ icon: ICONS.axe, title: "Abreißen",
+      desc: load ? "Geht noch nicht: Darauf ruht " + load + ". Reiße das zuerst ab." : things.length ? "Geht noch nicht: Räume zuerst die Möbel weg." : "Du bekommst " + costText(back) + " zurück.",
+      enabled: !load && !things.length,
+      run: function () {
+        workOnPart(base, piece, 0.9, function () {
+          if (base.pieces.get(PARTS_OF.keyOf(piece)) !== piece || base.dependents(piece).length) return;
+          parts.remove(base, piece);
+          refundCost(back);
+          toast(info.label + " abgerissen: " + costText(back) + " zurück.");
+          finishPart();
+        });
+      } }));
+    things.forEach(function (f) {
+      if (f.kind === "mat") { wrap.appendChild(menuChoiceButton(takeMatChoice(f))); return; }
+      var full = !!(f.storage && f.storage.usedSlots());
+      wrap.appendChild(menuChoiceButton({ icon: ICONS[f.kind], title: BUILDINGS[f.kind].label + " abbauen", desc: full ? "Räume den Schrank zuerst aus." : "Du bekommst die Hälfte des Holzes zurück.", enabled: !full, run: function () { removeFurniture(f); } }));
+    });
+    wrap.appendChild(menuChoiceButton({ icon: PART_ICONS.wall, title: "Weiterbauen", desc: "Bauteil auswählen.", enabled: true, run: function () { openBuildTab("parts"); } }));
+    wrap.appendChild(menuChoiceButton({ icon: "", title: "Abbrechen", desc: "Alles so lassen.", enabled: true, run: function () {} }));
+  });
 }
 
 /* Island map rendered from real height data with relief, cliffs, rivers and volcano. */
@@ -7139,11 +7361,32 @@ function updateFishing(dt, tNow) {
 var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, hut: 7.8, house: 10.2, well: 5.4 };
 var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, hut: 5.6, house: 7.2, well: 2.1 };
 function buildSpot(key) {
+  var inside = IA.Catalogs.buildings[key] && ["mat", "bed", "cabinet"].indexOf(key) >= 0 && floorSpot(key);
+  if (inside) return inside;
   var fx = Math.sin(S.face), fz = Math.cos(S.face);
   var dist = BUILD_DIST[key] || 4.6;
   return { x: S.px + fx * dist, z: S.pz + fz * dist };
 }
+/** Place for furniture on the floor of a base, in line with its walls; null outside. */
+function floorSpot(key) {
+  var deck = parts.deckAt(S.px, S.pz, S.py);
+  if (!deck) return null;
+  var quarter = Math.PI / 2, size = key === "mat" ? [0.7, 1.25] : key === "bed" ? [0.9, 1.5] : [1.0, 0.5];
+  var rot = deck.base.rot + Math.round((S.face + Math.PI - deck.base.rot) / quarter) * quarter, c = Math.cos(rot), sn = Math.sin(rot), spot = null;
+  for (var d = 2.2; d >= (key === "cabinet" ? 1.1 : 0); d -= 0.2) {
+    spot = { x: S.px + Math.sin(S.face) * d, z: S.pz + Math.cos(S.face) * d, y: deck.y, rot: rot, free: true };
+    for (var n = 0; n < 9 && spot.free; n++) {
+      var lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
+      spot.free = !!there && there.base === deck.base && places.boxes.open(x, deck.y + 0.3, z, 0.02) && places.boxes.open(x, deck.y + 1.2, z, 0.02);
+    }
+    spot.free = spot.free && !anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, key === "cabinet" ? 1.5 : 1.8);
+    if (spot.free) return spot;
+  }
+  return spot;
+}
 function spotValid(spot, key) {
+  if (spot.y != null) return spot.free;
+  if (parts.near(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.3)) return false;
   if (coastDist(spot.x, spot.z) > 0.995) return false;
   var radius = BUILD_RADIUS[key] || 2;
   var h = groundH(spot.x, spot.z);
@@ -7224,7 +7467,7 @@ function tryBuild(key) {
   }
   var spot = buildSpot(key);
   if (!spotValid(spot, key)) {
-    toast("Hier geht es nicht — suche dir einen ebeneren Platz an Land, ohne Kliffwand und ohne Bäume im Weg.");
+    toast(spot.y != null ? "Hier ist zu wenig Platz auf dem Boden. Ein Bett braucht zwei Felder." : "Hier geht es nicht — suche dir einen ebeneren Platz an Land, ohne Kliffwand und ohne Bäume im Weg.");
     sfx.denied();
     return;
   }
@@ -7233,7 +7476,7 @@ function tryBuild(key) {
   forestStreamer.addExclusion(spot.x, spot.z,
     key === "fire" ? 3.2 : key === "mat" ? 3.0 : key === "bed" ? 3.6 :
     key === "cabinet" ? 3.4 : key === "well" ? 3.8 : 8.6);
-  var rotToPlayer = Math.atan2(S.px - spot.x, S.pz - spot.z);
+  var rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
   startLargeBuild(key, spot, rotToPlayer);
   if (b.hammer) {
     equipTool("hammer", false);
@@ -7312,17 +7555,21 @@ function stepAction(dt, wanting) {
     if (a.onImpact) a.onImpact();
   }
   if (playerAction !== a) return;
-  if (a.type === "build" && a.t >= 0.6 && activeBuild) { a.t -= 0.6; a.done = false; }
+  if (a.type === "build" && a.t >= 0.6 && (activeBuild || parts.job)) { a.t -= 0.6; a.done = false; }
   else if (a.again && a.t >= move.free) { playerAction = null; nearestInteract(); if (S.nearAction && S.nearAction.kind === a.kind) interact(); }
   else if (a.t >= move.duration) playerAction = null;
 }
 function toggleBuild(force) {
   S.buildOpen = force != null ? force : !S.buildOpen;
-  if (S.buildOpen) closeOtherDialogs("build");
+  if (S.buildOpen) {
+    closeOtherDialogs("build");
+    stopPlacing();
+    if (buildTab === "tools" && S.tools.equipped === "hammer") buildTab = "parts";
+  }
   $("buildPanel").classList.toggle("open", S.buildOpen);
   dialogsChanged();
   ghostRing.visible = S.buildOpen && S.mode === "playing" &&
-    buildTab !== "tools";
+    buildTab !== "tools" && buildTab !== "parts";
   if (S.buildOpen) refreshBuildPanel(true);
   refreshRail();
 }
@@ -7336,7 +7583,7 @@ var openCabinet = null;
 function nearestCabinet(maxDist) {
   var best = null, bestD = maxDist || 3.4;
   for (var i = 0; i < cabinets.length; i++) {
-    var d = Math.hypot(cabinets[i].x - S.px, cabinets[i].z - S.pz);
+    var d = sameLevel(cabinets[i]) ? Math.hypot(cabinets[i].x - S.px, cabinets[i].z - S.pz) : 1e9;
     if (d < bestD) { bestD = d; best = cabinets[i]; }
   }
   return best;
@@ -8082,7 +8329,7 @@ function clearForMat(spot) {
 /** Unroll a mat from the inventory right in front of the player. */
 function layMat() {
   if (S.mode !== "playing" || S.sleeping || climb || S.swimming || !(S.inv.sleepMat > 0)) return;
-  var spot = { x: S.px + Math.sin(S.face) * 2.1, z: S.pz + Math.cos(S.face) * 2.1 };
+  var spot = floorSpot("mat") || { x: S.px + Math.sin(S.face) * 2.1, z: S.pz + Math.cos(S.face) * 2.1 };
   if (!spotValid(spot, "mat")) {
     toast("Hier ist kein Platz für die Matte — suche dir eine freie, ebene Stelle an Land.");
     sfx.denied();
@@ -8091,7 +8338,7 @@ function layMat() {
   endResting();
   S.inv.sleepMat--;
   clearForMat(spot);
-  buildMat(spot.x, spot.z, Math.atan2(S.px - spot.x, S.pz - spot.z));
+  buildMat(spot.x, spot.z, spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z), spot.y);
   sfx.build();
   toast("Matte ausgerollt. Hier kannst du schlafen.");
   refreshHUD();
@@ -8679,6 +8926,7 @@ function digObstacles(spot, ignoreHole) {
  */
 function digBlockReason(spot, opts) {
   opts = opts || {};
+  if (parts.near(spot.x, spot.z, 1.2)) return "Hier steht dein Bauwerk.";
   if (!opts.obstaclesOnly) {
     if (S.swimming) return "Im Wasser kannst du nicht graben.";
     if (coastDist(spot.x, spot.z) > 0.99 ||
@@ -8989,6 +9237,14 @@ function actionsHere() {
     var bedroll = S.nearSleep;
     list.push({ icon: ICONS.mat, title: "Auf der Matte schlafen", desc: "Dauer im nächsten Schritt wählen.", enabled: true, run: function () { openSleepMenu(bedroll); } });
     list.push(takeMatChoice(bedroll.ref));
+  } else if (S.nearSleep) {
+    var sleepSpot = S.nearSleep;
+    if (parts.aimed) list.push({ icon: ICONS.bed, title: "Schlafen", desc: "Dauer im nächsten Schritt wählen.", enabled: true, run: function () { openSleepMenu(sleepSpot); } });
+  }
+  if (parts.aimed) {
+    var hit = parts.aimed, near = parts.nearestDoor(S.px, S.py, S.pz, S.face);
+    if (near) list.push({ icon: "", title: near.piece.open ? "Tür schließen" : "Tür öffnen", desc: "", enabled: true, run: function () { toggleDoor(near); } });
+    list.push({ icon: ICONS.hammer, title: partName(hit.piece) + " bearbeiten", desc: "Mit dem Hammer ausbauen oder abreißen.", enabled: true, run: function () { openPartMenu(hit); } });
   }
   if (nearCampfire()) {
     var glueOption = IA.BirchRules.recipeOption("birchGlue", {
@@ -9178,11 +9434,11 @@ function nearestSleepSpot() {
   var i, d;
   for (i = 0; i < mats.length; i++) {
     d = Math.hypot(mats[i].x - S.px, mats[i].z - S.pz);
-    if (d < 2.9) return { kind: "mat", label: "auf der Matte", x: mats[i].x, z: mats[i].z, ref: mats[i] };
+    if (d < 2.9 && sameLevel(mats[i])) return { kind: "mat", label: "auf der Matte", x: mats[i].x, z: mats[i].z, ref: mats[i] };
   }
   for (i = 0; i < beds.length; i++) {
     d = Math.hypot(beds[i].x - S.px, beds[i].z - S.pz);
-    if (d < 3.4) return { kind: "bed", label: "im Bett", x: beds[i].x, z: beds[i].z, ref: beds[i] };
+    if (d < 3.4 && sameLevel(beds[i])) return { kind: "bed", label: "im Bett", x: beds[i].x, z: beds[i].z, ref: beds[i] };
   }
   for (i = 0; i < huts.length; i++) {
     var h = huts[i];
@@ -9309,14 +9565,14 @@ function sleepAt(spot, plan) {
     IA.SleepRules.apply(S, plan, spot.kind, {
       nearFire: !!nearCampfire(),
       sheltered: spot.kind === "hut" || spot.kind === "house" ||
-        !!playerInHut()
+        !!playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
     });
     advanceWorldForSleep(plan);
     standUp();
     $("fade").classList.remove("on");
     S.sleeping = false;
     refreshHUD();
-    if (crossedNight && !isNight() && campfires.length && huts.length &&
+    if (crossedNight && !isNight() && campfires.length && (huts.length || parts.hasRoof()) &&
         !S.announced.won) {
       winGame();
     } else {
@@ -9350,7 +9606,10 @@ function interact() {
     else if (S.tools.equipped === "rod" && S.tools.rod) startCast();
     return;
   }
-  if (act.kind === "find") takeFind(act.find);
+  if (act.kind === "place") placePart();
+  else if (act.kind === "door") toggleDoor(act.door);
+  else if (act.kind === "part") openPartMenu(act.hit);
+  else if (act.kind === "find") takeFind(act.find);
   else if (act.kind === "seaPickup") pickupSea(act.pickup);
   else if (act.kind === "foragePickup") pickupForage(act.pickup);
   else if (act.kind === "cast") startCast();
@@ -9429,7 +9688,7 @@ function loseGame(reason) {
     if (d < bestD) { bestD = d; wake = m; wakeName = "bei deiner Matte"; }
   });
   S.px = wake.x; S.pz = wake.z;
-  S.py = standingHeight(S.px, S.pz, 0);
+  S.py = standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
   S.vy = 0; S.grounded = true;
   climb = fallFrom = null;
   S.health = 60;
@@ -9463,6 +9722,8 @@ function resetGame() {
   holes.forEach(function (h) { scene.remove(h.group); });
   wells.forEach(function (w) { scene.remove(w.group); });
   cabinets.forEach(function (c) { scene.remove(c.group); });
+  cabinets.forEach(function (c) { if (c.box) places.boxes.remove(c.box); });
+  parts.reset();
   Array.from(felledTrees.values()).forEach(function (rec) { removeFelledTree(rec.tree); });
   campfires = []; huts = []; mats = []; beds = []; holes = []; wells = []; cabinets = [];
   openCabinet = null;
@@ -9641,12 +9902,13 @@ function saveGame(reason) {
     planVisible: !!S.planVisible,
     fires: campfires.map(function (f) { return [r1(f.x), r1(f.z)]; }),
     huts: huts.map(function (h) { return [r1(h.x), r1(h.z), r3(h.rot), h.kind]; }),
-    mats: mats.map(function (m) { return [r1(m.x), r1(m.z), r3(m.rot)]; }),
-    beds: beds.map(function (b) { return [r1(b.x), r1(b.z), r3(b.rot)]; }),
+    mats: mats.map(function (m) { return [r2(m.x), r2(m.z), r3(m.rot)].concat(m.y != null ? r2(m.y) : []); }),
+    beds: beds.map(function (b) { return [r2(b.x), r2(b.z), r3(b.rot)].concat(b.y != null ? r2(b.y) : []); }),
     wells: wells.map(function (w) { return [r1(w.x), r1(w.z), r3(w.rot)]; }),
     cabinets: cabinets.map(function (c) {
-      return [r1(c.x), r1(c.z), r3(c.rot), c.storage.serialize()];
+      return [r2(c.x), r2(c.z), r3(c.rot), c.storage.serialize()].concat(c.y != null ? r2(c.y) : []);
     }),
+    bases: parts.serialize(),
     boulders: boulders.filter(function (b) { return b.hitsLeft < b.maxHits; })
       .map(function (b) { return [b.id, b.hitsLeft]; }),
     craftQueue: craftQueue.map(function (job) {
@@ -9654,7 +9916,7 @@ function saveGame(reason) {
     }),
     activeBuild: activeBuild
       ? [activeBuild.key, r1(activeBuild.x), r1(activeBuild.z),
-         r3(activeBuild.rot), r2(activeBuild.progress)]
+         r3(activeBuild.rot), r2(activeBuild.progress)].concat(activeBuild.y != null ? r2(activeBuild.y) : [])
       : null,
     holes: holes.map(function (h) {
       pitWaterAmount(h);
@@ -9699,6 +9961,8 @@ function saveNum(v, fallback, min, max) {
 function applySave(d) {
   /* Ids of trees, boulders and gathered things only fit the same terrain. */
   var sameWorld = d.v === saveRepository.version;
+  parts.restore(d.bases);
+  parts.footprints(function (x, z) { forestStreamer.addExclusion(x, z, 2.9); });
   var safe = terrain.findSafePosition(d.px, d.pz);
   S.px = safe.x; S.pz = safe.z;
   S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
@@ -9764,6 +10028,7 @@ function applySave(d) {
   refreshDomainServices();
   refreshToolBelt();
   refreshToolVisibility();
+  function savedFloor(y) { return typeof y === "number" && isFinite(y) ? y : undefined; }
   function restore(list, radius, build) {
     if (!Array.isArray(list)) return;
     list.slice(0, 200).forEach(function (item) {
@@ -9776,11 +10041,11 @@ function applySave(d) {
   restore(d.huts, 8.6, function (h) {
     buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
   });
-  restore(d.mats, 3.0, function (m) { buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20)); });
-  restore(d.beds, 3.6, function (b) { buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20)); });
+  restore(d.mats, 3.0, function (m) { buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20), savedFloor(m[3])); });
+  restore(d.beds, 3.6, function (b) { buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20), savedFloor(b[3])); });
   restore(d.wells, 3.8, function (w) { buildWell(w[0], w[1], saveNum(w[2], 0, -20, 20)); });
   restore(d.cabinets, 3.4, function (c) {
-    buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3]);
+    buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
   });
   if (Array.isArray(d.craftQueue)) {
     craftQueue = [];
@@ -9826,7 +10091,7 @@ function applySave(d) {
       abKey === "fire" ? 3.2 : abKey === "mat" ? 3.0 : abKey === "bed" ? 3.6 :
       abKey === "cabinet" ? 3.4 : abKey === "well" ? 3.8 : 8.6);
     startLargeBuild(abKey,
-      { x: d.activeBuild[1], z: d.activeBuild[2] },
+      { x: d.activeBuild[1], z: d.activeBuild[2], y: savedFloor(d.activeBuild[5]) },
       saveNum(d.activeBuild[3], 0, -20, 20));
     activeBuild.progress = saveNum(d.activeBuild[4], 0, 0,
       BUILDINGS[abKey].buildTime);
@@ -10068,7 +10333,7 @@ window.addEventListener("keydown", function (e) {
   if (e.code === "KeyE") interact();
   else if (e.code === "KeyG") openActionMenu();
   else if (e.code === "KeyF") eat();
-  else if (e.code === "KeyR") vesselAction();
+  else if (e.code === "KeyR") { if (parts.chosen) parts.turn(); else vesselAction(); }
   else if (e.code === "KeyX") toggleRest();
   else if (e.code === "KeyT") toggleTorch();
   else if (e.code === "KeyB") toggleBuild();
@@ -10076,12 +10341,13 @@ window.addEventListener("keydown", function (e) {
   else if (e.code === "KeyP") togglePlan();
   else if (e.code === "KeyM") toggleMap();
   else if (e.code === "Digit0") equipTool("hand", true);
+  else if (S.buildOpen && buildTab === "parts" && /^Digit[1-9]$/.test(e.code)) choosePart(IA.BuildingGrid.ORDER[Number(e.code.slice(5)) - 1]);
   else if (S.buildOpen && /^Digit[1-7]$/.test(e.code)) {
     tryBuild(BUILD_ORDER[Number(e.code.slice(5)) - 1]);
   }
   else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3" || e.code === "Digit4" || e.code === "Digit5") {
     var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
-    if (S.tools[toolType]) equipTool(toolType, true);
+    if (S.tools[toolType]) takeTool(toolType);
     else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
       costText(TOOLS[toolType].cost) + ").");
   }
@@ -10093,7 +10359,10 @@ window.addEventListener("keydown", function (e) {
     }
   }
   else if (e.code === "Space") jump();
-  else if (e.code === "Escape") { toggleBuild(false); toggleMap(false); }
+  else if (e.code === "Escape") {
+    if (parts.chosen && !S.buildOpen && !$("minimap").classList.contains("expanded")) stopPlacing();
+    toggleBuild(false); toggleMap(false);
+  }
 });
 window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 /* Without focus no keyup arrives; release everything. */
@@ -10179,6 +10448,9 @@ $("btnAgain").addEventListener("click", function () {
   openRestartDialog();
 });
 $("btnAct").addEventListener("click", function () { initAudio(); interact(); });
+$("btnTurn").addEventListener("click", function () { initAudio(); parts.turn(); });
+$("btnPart").addEventListener("click", function () { initAudio(); openBuildTab("parts"); });
+$("btnPartDone").addEventListener("click", function () { initAudio(); stopPlacing(); });
 $("btnDescend").addEventListener("click", function () { initAudio(); descendTree(); });
 $("btnMore").addEventListener("click", function () { initAudio(); openActionMenu(); });
 var diveTouch = false, riseTouch = false;
@@ -10228,7 +10500,7 @@ function updateWeather(dt) {
   if (room && room.place) {
     var rock = room.field.bounds, half = -rock.z0 / 2 + 0.5, mid = room.field.toWorld(0, -half);
     cover = { x: mid.x, z: mid.z, rot: room.place.rot, w: Math.max(rock.x1, -rock.x0), d: half, top: room.place.h + rock.y1 };
-  } else if (room) cover = { x: S.px, z: S.pz, rot: 0, w: 3, d: 3, top: room.roof + 2.5 };
+  } else if (room) cover = parts.dryBox(S.px, S.pz, S.py) || { x: S.px, z: S.pz, rot: 0, w: 3, d: 3, top: room.roof + 2.5 };
   weatherView.update(dt, weatherNow, camera, rainLight, cover || hut && {
     x: hut.x, z: hut.z, rot: hut.rot, w: hut.w / 2 + 0.5, d: hut.d / 2 + 0.5, top: hut.floorY + hut.wallH + hut.roofRise
   });
@@ -10443,7 +10715,7 @@ function sitDownAt(spot) {
   playerAction = null;
   if (on) { x = spot.x; z = spot.z; }
   S.restingOn = spot ? spot.kind : "ground";
-  S.restY = on ? groundH(x, z) + (spot.kind === "bed" ? 0.88 : 0.09)
+  S.restY = on ? (spot.ref.y != null ? spot.ref.y : groundH(x, z)) + (spot.kind === "bed" ? 0.88 : 0.09)
     : standingHeight(x, z, S.py);
   restMove = { t: 0, leaving: false, asleep: 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z,
     face: S.face, turn: on ? IA.MathUtils.turn(S.face, spot.ref.rot) : 0 };
@@ -10478,7 +10750,7 @@ function toggleRest() {
   if (S.swimming) { toast("Im Wasser kannst du dich nicht hinsetzen."); return; }
   if (!S.grounded) return;
   var spot = nearestSleepSpot();
-  if (!(spot && (spot.kind === "mat" || spot.kind === "bed")) && groundSlope(S.px, S.pz) > 0.9) {
+  if (!(spot && (spot.kind === "mat" || spot.kind === "bed")) && groundSlope(S.px, S.pz) > 0.9 && !parts.deckAt(S.px, S.pz, S.py)) {
     toast("Hier ist es zu steil zum Hinsetzen. Suche dir einen flacheren Platz.");
     sfx.denied();
     return;
@@ -10568,6 +10840,7 @@ function nearestInteract() {
   }
   var act = null, wall = climbSpot(), windfall = S.swimming || climb ? null : nearestWindfall();
   var hole = S.nearHole, find = S.swimming && !S.diving ? null : places.nearestFind(S.px, S.py, S.pz);
+  var door = S.swimming ? null : parts.nearestDoor(S.px, S.py, S.pz, S.face);
   var fresh = freshWaterNear();
   var waterAct = IA.DrinkRules.contextAction(drinkContext(fresh));
   var seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
@@ -10600,6 +10873,11 @@ function nearestInteract() {
     act = { kind: "find", find: find, label: find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
       prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
       x: S.px, z: S.pz, ringScale: 1 };
+  } else if (parts.chosen && !S.swimming) {
+    act = placingAction();
+  } else if (door) {
+    act = { kind: "door", door: door, label: door.piece.open ? "Tür schließen" : "Tür öffnen",
+      prompt: "<b>E</b> — Tür " + (door.piece.open ? "schließen" : "öffnen"), x: S.px, z: S.pz, ringScale: 1 };
   } else if (wall && wall.safe) {
     act = { kind: "climb", spot: wall, label: wall.down ? "Hinunterklettern" : "Klettern", x: S.px, z: S.pz, ringScale: 1,
       prompt: "<b>E</b> — an den Ranken " + (wall.down ? "hinunterklettern" : "hochklettern") };
@@ -10633,6 +10911,9 @@ function nearestInteract() {
       prompt: "<b>E</b> — " + S.nearSleep.label +
         " schlafen: Wie lange möchtest du schlafen?",
       x: S.nearSleep.x, z: S.nearSleep.z, ringScale: 2.2 };
+  } else if (parts.aimed) {
+    act = { kind: "part", hit: parts.aimed, label: "Bauteil",
+      prompt: "<b>E</b> — " + partName(parts.aimed.piece) + ": ausbauen oder abreißen · <b>3</b> — weiterbauen", x: S.px, z: S.pz, ringScale: 1 };
   } else if (hole && holeFruitReady(hole)) {
     var harvestType = hole.fruit || "apple";
     act = { kind: "harvest", hole: hole,
@@ -10802,7 +11083,7 @@ function nearestInteract() {
   S.nearAction = act;
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
     climb.surface.tree && !climb.done && !climb.pick);
-  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall || S.nearReed || act.kind === "sleep") && actionsHere().length > 1;
+  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall || S.nearReed || act.kind === "sleep" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
   $("btnMore").style.display = more ? "" : "none";
   /* Descending gets its own touch button; jump/rest make room for it. */
   $("btnDescend").style.display = climbChoice ? "flex" : "none";
@@ -11066,10 +11347,11 @@ function refreshSurroundings(dt) {
 }
 /** Ring on the ground where the chosen building would stand. */
 function showBuildSpot() {
-  if (S.buildOpen && S.mode === "playing" && buildTab !== "tools") {
+  if (S.buildOpen && S.mode === "playing" && buildTab !== "tools" && buildTab !== "parts") {
     var spot = buildSpot(S.buildKind);
     ghostRing.visible = true;
     layFlat(ghostRing, spot.x, spot.z, 0.16);
+    if (spot.y != null) { ghostRing.position.y = spot.y + 0.05; ghostRing.rotation.set(-Math.PI / 2, 0, 0); }
     ghostRing.scale.setScalar((BUILD_RADIUS[S.buildKind] || 2) / 1.85);
     ghostRing.material.color.setHex(spotValid(spot, S.buildKind) ? 0x7bc96f : 0xe85d4a);
   } else ghostRing.visible = false;
@@ -11230,6 +11512,8 @@ function settleBody(dt, tNow) {
   } else if (!S.grounded) {
     S.vy -= 19 * dt;
     S.py += S.vy * dt;
+    var ceiling = S.vy > 0 ? places.boxes.ceilingAt(S.px, S.pz, S.py + 0.9) : null;
+    if (ceiling !== null && S.py + 1.72 > ceiling) { S.py = ceiling - 1.72; S.vy = 0; }
     if (S.py <= floorY) {
       var impact = -S.vy;
       S.py = floorY; S.vy = 0; S.grounded = true;
@@ -11657,6 +11941,7 @@ function update(dt, tNow) {
   }
 
   places.update(S.px, S.py, S.pz, dt);
+  lookAtParts(dt);
   updateTorch(dt, tNow);
   nearestInteract();
   orbitCam(dt, tNow, false);
@@ -11706,7 +11991,7 @@ var camReach = 20;   // how far the camera currently is, where walls limit it
 var ownEyes = { on: false, wait: 0, share: 0, pitch: 0 };
 function tightRoom() {
   if (S.mode === "menu" || climb || S.diving || S.swimming) return false;
-  if (playerInHut()) return true;
+  if (playerInHut() || parts.roofed(S.px, S.pz, S.py)) return true;
   var room = places.inside(S.px, S.pz, S.py);
   return !!room && (!room.roof || room.roof - S.py < 4.5);
 }
@@ -11921,6 +12206,7 @@ window.InselAdventureGame = {
   get stoneStats() { return stoneStats; },
   get craftQueue() { return craftQueue; },
   get activeBuild() { return activeBuild; },
+  get parts() { return parts; },
   get openCabinet() { return openCabinet; },
   get seaLife() { return seaLife; },
   get forage() { return forage; },
