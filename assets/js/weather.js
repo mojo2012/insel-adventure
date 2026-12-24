@@ -195,7 +195,8 @@
     bolt.frustumCulled = false; bolt.visible = false;
     group.add(bolt);
     var flash = { t: 9, next: 6, power: 0 }, right = new THREE.Vector3(), tmp = new THREE.Vector3();
-    function strike(camera) {
+    /** Lightning somewhere, or at a given spot { x, z }. */
+    function strike(camera, target) {
       var a = Math.random() * 6.283, d = 550 + Math.random() * 1500, pos = [], idx = [];
       if (Math.random() < 0.7) {
         /* Most strokes are seen: somewhere in front of the camera. */
@@ -203,18 +204,29 @@
         a = Math.atan2(tmp.z, tmp.x) + (Math.random() - 0.5) * 1.1;
       }
       var x = camera.position.x + Math.cos(a) * d, z = camera.position.z + Math.sin(a) * d;
+      var joint = 26;   // metres between two bends; finer when it strikes close by
+      if (target) {
+        joint = 7;
+        x = target.x; z = target.z;
+        a = Math.atan2(z - camera.position.z, x - camera.position.x);
+        d = Math.max(20, Math.hypot(x - camera.position.x, z - camera.position.z));
+      }
       right.set(-Math.sin(a), 0, Math.cos(a));
       function branch(s, y, end, width, depth) {
-        var steps = Math.max(4, Math.round((y - end) / 26)), dy = (y - end) / steps, lean = (Math.random() - 0.5) * 0.6;
+        var steps = Math.max(4, Math.round((y - end) / joint)), dy = (y - end) / steps, lean = (Math.random() - 0.5) * 0.6;
+        /* The main stroke is pulled back a little at every joint, so that it
+           wanders on its way but ends at its spot. */
+        var home = depth === 2 && target;
         for (var k = 0; k <= steps; k++) {
           var w = width * (1 - 0.55 * k / steps), n = pos.length / 3;
           pos.push(x + right.x * (s - w), y, z + right.z * (s - w), x + right.x * (s + w), y, z + right.z * (s + w));
           if (k < steps) idx.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
-          if (depth && k > 2 && k < steps - 2 && Math.random() < 0.16) branch(s, y, y - (y - end) * (0.2 + Math.random() * 0.35), w * 0.45, depth - 1);
-          s += (Math.random() - 0.5) * 34 + lean * 14; y -= dy;
+          if (depth && k > 2 && k < steps - 2 && Math.random() < 0.16 * joint / 26) branch(s, y, y - (y - end) * (0.2 + Math.random() * 0.35), w * 0.45, depth - 1);
+          s += ((Math.random() - 0.5) * 34 + (home ? 0 : lean * 14)) * joint / 26; y -= dy;
+          if (home) s -= s / Math.max(1, steps - k);
         }
       }
-      branch(0, 620, Math.max(0, options.ground(x, z)), 0.0016 * d, 2);
+      branch(0, 620, Math.max(0, options.ground(x, z)), Math.max(0.12, 0.0016 * d), 2);
       bolt.geometry.dispose();
       bolt.geometry = new THREE.BufferGeometry();
       bolt.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));

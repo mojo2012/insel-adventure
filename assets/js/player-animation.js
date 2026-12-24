@@ -387,12 +387,14 @@
         handZ = 0.27 + r - Math.sqrt(Math.max(0, r * r - hand * hand));
         footZ = 0.14 + Math.min(0.12, r - Math.sqrt(Math.max(0, r * r - foot * foot)));
       }
+      /* The right hand picks something above. */
+      var pick = climb.pick ? Math.sin(Math.PI * clamp(climb.pick.t, 0, 1)) : 0;
       return pose({
         hx: -sway * 0.035, hy: 0.93, hz: -0.10, hrx: 0.10, hrz: sway * 0.09, srx: 0.06, srz: -sway * 0.07, nrx: -0.34, nry: sway * 0.12,
         lx: foot, ly: 0.04 + b.y * 0.50, lz: footZ - b.off * 0.10, lp: -0.10, lt: 0.35, kl: 0.75,
         rx: -foot, ry: 0.04 + a.y * 0.50, rz: footZ - a.off * 0.10, rp: -0.10, rt: 0.35, kr: 0.75, stick: 0,
         ihl: 1, hlx: hand, hly: 1.34 + a.y * 0.50, hlz: handZ - a.off * 0.12, wl: -0.5,
-        ihr: 1, hrx_: -hand, hry_: 1.34 + b.y * 0.50, hrz_: handZ - b.off * 0.12, wr: -0.5,
+        ihr: 1, hrx_: -hand - pick * 0.12, hry_: mix(1.34 + b.y * 0.50, 2.05, pick), hrz_: handZ - b.off * 0.12 - pick * 0.05, wr: -0.5,
         breath: breath
       });
     }

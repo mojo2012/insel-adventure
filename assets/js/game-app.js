@@ -1012,7 +1012,7 @@ class InstanceBatcher {
   write(entry, factor) {
     this.dummy.position.set(entry.x + (entry.ox || 0), entry.y, entry.z + (entry.oz || 0));
     this.dummy.quaternion.copy(entry.q);
-    var f = factor == null ? 1 : Math.max(factor, 0.0001);
+    var f = entry.gone ? 0.0001 : factor == null ? 1 : Math.max(factor, 0.0001);
     this.dummy.scale.set(entry.sx * f, entry.sy * f, entry.sz * f);
     this.dummy.updateMatrix();
     entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
@@ -1162,6 +1162,8 @@ function treeFormAt(x, z, y, pine, roll) {
     bloom: smooth(0.62, 0.80, 0.5 + 0.5 * vnoise(x * 0.0062 + 41.3, z * 0.0062 - 17.9)), high: smooth(H(60), H(120), y)
   });
 }
+/* Ripe and green coconuts in the crown of a palm. */
+var RIPE_NUT = 0x9a7348, GREEN_NUT = 0x86a044;
 var PICKUP_PARTS = { coconut: 1, berry: 1, shrub: 1, log: 1, rock: 1 };
 var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
 var _dummy = new THREE.Object3D();
@@ -1768,7 +1770,7 @@ class ForestStreamer {
   serializeFelled() {
     var result = [];
     this.felled.forEach(function (info, id) {
-      result.push([id, info.at, info.dir == null ? null : Math.round(info.dir * 100) / 100]);
+      result.push([id, info.at, info.dir == null ? null : Math.round(info.dir * 100) / 100].concat(info.windfall || []));
     });
     return result;
   }
@@ -1778,7 +1780,7 @@ class ForestStreamer {
     if (Array.isArray(list)) {
       list.slice(0, 20000).forEach(function (item) {
         if (Array.isArray(item) && typeof item[0] === "string" && isFinite(item[1])) {
-          this.felled.set(item[0], { at: item[1], dir: typeof item[2] === "number" && isFinite(item[2]) ? item[2] : null });
+          this.felled.set(item[0], { at: item[1], dir: typeof item[2] === "number" && isFinite(item[2]) ? item[2] : null, windfall: windfallKind(item[3]) });
         }
       }, this);
     }
@@ -1991,7 +1993,7 @@ function addPalm(x, z, s) {
       top.x + Math.cos(na) * (heart * 1.05 + 0.10 * size), top.y - (0.02 + (n % 3) * 0.085 + draw(5 + n) * 0.05) * s,
       top.z + Math.sin(na) * (heart * 1.05 + 0.10 * size),
       qEuler(Math.sin(na) * 0.5, na, -Math.cos(na) * 0.5), size, size, size,
-      draw(n) > 0.55 ? 0x9a7348 : 0x86a044));
+      draw(n) > 0.55 ? RIPE_NUT : GREEN_NUT));
   }
   /* Fronds from young and upright at the top to old and hanging. */
   for (n = 0; n < 19; n++) {
@@ -6309,20 +6311,45 @@ function collect(node) {
     node.available = false;
     node.timer = item.respawn;
     setNodeScale(node, 0.0001, node.type === "berry" || node.type === "apple");
-    S.inv[node.type] += item.give;
-    if (node.type === "coconut" || node.type === "apple" || node.type === "berry") S.totals.food += item.give;
-    if (node.type === "wood") S.totals.wood += item.give;
-    if (node.type === "stone") S.totals.stone += item.give;
-    sfx.pickup();
-    bumpChip(node.type);
-    toast("+" + item.give + " " + (item.give > 1 ? item.plural : item.label));
-    if (S.totals.food >= 3 && !S.announced.food) {
-      S.announced.food = true;
-      setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume mit der Axt (1), Felsen in den Steinfeldern mit dem Hammer (3)."); }, 1300);
-    }
-    refreshHUD();
-    saveGame("action");
+    gainItem(node.type, item.give);
   });
+}
+/** Gathered: into the inventory, with sound and message. */
+function gainItem(type, give) {
+  var item = ITEMS[type];
+  S.inv[type] += give;
+  if (type === "coconut" || type === "apple" || type === "berry") S.totals.food += give;
+  if (type === "wood") S.totals.wood += give;
+  if (type === "stone") S.totals.stone += give;
+  sfx.pickup();
+  bumpChip(type);
+  toast("+" + give + " " + (give > 1 ? item.plural : item.label));
+  if (S.totals.food >= 3 && !S.announced.food) {
+    S.announced.food = true;
+    setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume mit der Axt (1), Felsen in den Steinfeldern mit dem Hammer (3)."); }, 1300);
+  }
+  refreshHUD();
+  saveGame("action");
+}
+
+/* Ripe (brown) coconuts in the crowns, for those who climb up there. */
+var palmNuts = new IA.PalmNuts();
+function ripeNutsOf(palm) { return palm.entries.filter(function (e) { return e.part === "coconut" && e.color === RIPE_NUT; }); }
+function nutsLeft(palm) { return palm.type === "palm" ? palmNuts.left(palm.id, ripeNutsOf(palm).length, absHours()) : 0; }
+/** Shows only the nuts that have not been picked. */
+function showNuts(palm) {
+  var missing = palmNuts.missing(palm.id, absHours());
+  ripeNutsOf(palm).forEach(function (e, i) {
+    var gone = i < missing;
+    if (!!e.gone === gone) return;
+    e.gone = gone;
+    if (e.mesh && !palm.felled) writeEntry(e, 1);
+  });
+}
+function pickNut(palm) {
+  if (!palmNuts.take(palm.id, ripeNutsOf(palm).length, absHours())) return;
+  showNuts(palm);
+  gainItem("coconut", ITEMS.coconut.give);
 }
 
 function eat(type) {
@@ -7097,6 +7124,31 @@ function updateBursts(dt) {
    above it - the very parts that stood there - tips over, slides off the
    stump and stays on the ground until the tree has regrown. */
 var felledTrees = new Map();   // felledKey(tree) -> visible stump and trunk
+/* Trunks that fell long before the player came; see deadwood.js. */
+var deadwood = IA.Deadwood.create(THREE, {
+  bark: nature.bark, palmBark: nature.palmBark, smooth: smoothNormals,
+  leaf: { geometry: PARTS.canopy.geo, material: nature.leafMaterial() },
+  frond: { geometry: PARTS.frond.geo, material: nature.frondMaterial() },
+  chunks: function () { return forestStreamer.chunks; }, size: forestStreamer.chunkSize,
+  grid: collisionGrid, distance: softwareRenderer ? 90 : 190,
+  site: {
+    height: groundH,
+    forest: function (x, z) { return terrain.forestMaskAt(x, z); },
+    palms: function (x, z) { return palmTrees.some(function (t) { return Math.abs(t.x - x) < 14 && Math.abs(t.z - z) < 14; }); },
+    free: function (x, z, room) {
+      if (groundH(x, z) < 1.2 || terrain.waterDepthAt(x, z) > 0 || siteTaken(x, z, 2) || forestStreamer.excluded(x, z) ||
+          terrain.trailDistanceAt(x, z) < 3.5 || rockWithin(x, z, room)) return false;
+      function away(o, own) { return Math.hypot(o.x - x, o.z - z) > room + own; }
+      var size = forestStreamer.chunkSize, chunk = forestStreamer.chunks[Math.floor(x / size) + "," + Math.floor(z / size)];
+      var cell = treeGrid[Math.floor(x / 40) + "," + Math.floor(z / 40)] || [];
+      /* Felled trees count too: they grow back. */
+      return (!chunk || chunk.entries.every(function (t) { return away(t, t.r); })) &&
+        cell.every(function (t) { return t.removed || away(t, t.collider ? t.collider.r : 0.3); }) &&
+        nodes.every(function (n) { return away(n, 0.5); });
+    }
+  }
+});
+scene.add(deadwood.group);
 function felledKey(tree) { return (tree.streamed ? "s" : "r") + tree.id; }
 function setTreeVisible(tree, visible) {
   tree.entries.forEach(function (e) {
@@ -7107,7 +7159,7 @@ function setTreeVisible(tree, visible) {
 }
 function treePartsOf(tree) {
   if (tree.streamed) return forestStreamer.partsOf(tree);
-  return tree.entries.map(function (e) {
+  return tree.entries.filter(function (e) { return !e.gone; }).map(function (e) {
     return {
       part: e.part, matrix: new THREE.Matrix4().compose(new THREE.Vector3(e.x, e.y, e.z), e.q, new THREE.Vector3(e.sx, e.sy, e.sz)),
       color: new THREE.Color(e.color == null ? 0xffffff : e.color)
@@ -7164,6 +7216,30 @@ function felledMesh(part, geo, matrices, colors) {
   mesh.name = part;
   return mesh;
 }
+/** Torn wood on the stump of a tree that broke, in the space of its trunk. */
+function splinters(shape, cut, size, seed) {
+  var random = mulberry(Math.floor(seed * 100)), r = trunkRadius(shape, cut), wide = r * size.x, pos = [], uv = [];
+  function at(a, f, up) {
+    pos.push(trunkBend(shape, cut) + Math.cos(a) * r * f, cut + up / size.y, Math.sin(a) * r * f);
+    uv.push(0.5 + Math.cos(a) * f * 0.5, 0.5 + Math.sin(a) * f * 0.5);
+  }
+  for (var i = 0; i < 17; i++) {
+    /* Wedges from the rim to the middle, longest on one side. */
+    var a = i / 17 * Math.PI * 2 + random() * 0.3, f = 0.3 + (i % 3) * 0.27, w = (0.16 + random() * 0.16) / f;
+    var up = wide * (0.3 + Math.pow(random(), 2) * 2.2) * (0.6 + 0.4 * Math.cos(a - 1)), tip = a + (random() - 0.5) * 0.3;
+    var ring = [[a - w, f], [a, f + 0.13], [a + w, f], [a, f - 0.22]];
+    for (var k = 0; k < 4; k++) {
+      var p = ring[k], q = ring[(k + 1) % 4];
+      at(q[0], q[1], -0.02); at(p[0], p[1], -0.02); at(tip, f * 0.9, up);
+    }
+  }
+  for (i = 0; i < 14; i++) { at((i + 1) / 14 * Math.PI * 2, 0.99, 0); at(i / 14 * Math.PI * 2, 0.99, 0); at(0, 0, 0); }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
 /* Direction away from the player with the fewest standing trees in the way. */
 function fallDirection(tree) {
   var away = Math.atan2(tree.x - S.px, tree.z - S.pz), length = tree.height * 0.8;
@@ -7198,7 +7274,8 @@ function layFelledTree(tree, dir, animate) {
   var cut = clamp(0.075 * size.y, 0.12, 1.3) / size.y, wide = Math.max(size.x, 0.01);
   cut = Math.round(cut * 200) / 200 || 0.005;
   var hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
-  var cutRadius = trunkRadius(shape, cut) * wide, rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0 };
+  var cutRadius = trunkRadius(shape, cut) * wide, rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: IA.StormRules.BLOWS };
+  var wild = windfallOf(tree);
   function cutFace(up) {
     var disc = new THREE.CircleGeometry(trunkRadius(shape, cut) * 0.99, 14);
     disc.rotateX(up ? -Math.PI / 2 : Math.PI / 2);
@@ -7206,8 +7283,10 @@ function layFelledTree(tree, dir, animate) {
     return disc;
   }
   var radial = trunk.part === "palmTrunk" ? 10 : 9, white = new THREE.Color(0xffffff);
+  /* Lightning leaves the wood charred. */
+  if (wild === STRUCK) { trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42); }
   rec.stump.add(felledMesh(trunk.part, trunkPiece(shape, 0, cut, radial, 3), [trunk.matrix], [trunk.color]),
-    felledMesh("cut", cutFace(true), [trunk.matrix], [white]));
+    felledMesh("cut", wild ? splinters(shape, cut, size, tree.x) : cutFace(true), [trunk.matrix], [white]));
   scene.add(rec.stump);
   rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3 }));
   felledTrees.set(felledKey(tree), rec);
@@ -7264,6 +7343,7 @@ function layFelledTree(tree, dir, animate) {
   rec.land = function () {
     var reach = length * Math.cos(pitch), ex = bx + dx * reach, ez = bz + dz * reach;
     var rad = lerp(shape.base, shape.top, 0.45) * wide;
+    rec.lying = { ax: bx, az: bz, bx: bx + dx * reach, bz: bz + dz * reach, x: (bx + ex) / 2, z: (bz + ez) / 2, r: rad };
     if (rad > 0.13) rec.colliders.push(collisionGrid.addCapsule(bx, bz, bx + dx * reach * 0.9, bz + dz * reach * 0.9, rad, { fallen: true }));
     if (crown > 0.8) rec.colliders.push(collisionGrid.addShape({ x: ex, z: ez, r: Math.min(crown, 30) * 0.75, soft: true, fallen: true }));
     rec.landed = true;
@@ -7332,13 +7412,14 @@ function updateFelledVisibility(cx, cz) {
   });
 }
 /** The wood of a felled tree goes into the bag; extra names further finds. */
-function gainFelledWood(tree, extra) {
+function gainFelledWood(tree, extra, how) {
+  how = how || "gefällt";
   S.inv.wood += tree.wood;
   S.totals.wood += tree.wood;
   bumpChip("wood");
   toast(tree.wood > 0
-    ? tree.label + " gefällt! +" + tree.wood + " Holz" + extra + "."
-    : tree.label + " gefällt — noch zu jung für Holz.");
+    ? tree.label + " " + how + "! +" + tree.wood + " Holz" + extra + "."
+    : tree.label + " " + how + " — noch zu jung für Holz.");
   refreshHUD();
   saveGame("action");
 }
@@ -7349,6 +7430,7 @@ function fellTree(tree, silent) {
   tree.felled = true;
   tree.felledAt = absHours();
   tree.shake = 0;
+  tree.windfall = 0;
   tree.fallDir = fallDirection(tree);
   layFelledTree(tree, tree.fallDir, !silent);
   setTreeVisible(tree, false);
@@ -7356,24 +7438,108 @@ function fellTree(tree, silent) {
     chipBurst(tree.x, groundH(tree.x, tree.z) + 1.2, tree.z, 0x8a6544, 26, 4.5, 3.5);
     chipBurst(tree.x, groundH(tree.x, tree.z) + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
     sfx.fell();
-    var extra = "";
-    if (tree.type === "apple") {
-      S.inv.apple += 2;
-      S.totals.food += 2;
-      extra = " und 2 Äpfel";
-      bumpChip("apple");
-    }
-    if (tree.type === "palm") {
-      S.inv.coconut += 1;
-      S.totals.food += 1;
-      extra = " und 1 Kokosnuss";
-      bumpChip("coconut");
-    }
-    gainFelledWood(tree, extra);
+    gainFelledWood(tree, gainFelledFruit(tree));
   }
-  /* This tree's apple node pauses until it regrows. */
+  pauseTreeNodes(tree);
+}
+/** This tree's apple node pauses until it regrows. */
+function pauseTreeNodes(tree) {
   nodes.forEach(function (n) {
     if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
+  });
+}
+/** Fruit on a felled tree; returns what to add to the message. */
+function gainFelledFruit(tree) {
+  var type = tree.type === "apple" ? "apple" : tree.type === "palm" ? "coconut" : null, give = type === "apple" ? 2 : 1;
+  if (!type) return "";
+  S.inv[type] += give;
+  S.totals.food += give;
+  bumpChip(type);
+  return " und " + give + " " + (give > 1 ? ITEMS[type].plural : ITEMS[type].label);
+}
+
+/* ---------- Storms bring down trees ---------- */
+var BLOWN = 1, STRUCK = 2;   // tree.windfall: by the wind, by lightning; 0 = cut up or felled with the axe
+function windfallKind(value) { return value === BLOWN || value === STRUCK ? value : 0; }
+function windfallOf(tree) {
+  if (!tree.streamed) return tree.windfall || 0;
+  var info = forestStreamer.felled.get(tree.id);
+  return info && info.windfall || 0;
+}
+var stormPause = 20;
+function updateStorm(dt) {
+  if (S.mode !== "playing" || S.sleeping || !IA.StormRules.rages(weatherNow)) return;
+  stormPause -= dt;
+  if (stormPause > 0) return;
+  stormPause = IA.StormRules.pause(Math.random());
+  var victim = stormVictim();
+  if (victim) stormFell(victim.tree, victim.dir, IA.StormRules.lightning(Math.random()));
+}
+/** Any tree around that can fall without hitting the player or a building. */
+function stormVictim() {
+  var wind = weatherView.uniforms.uWind.value, blows = Math.atan2(wind.x, wind.y), reach = 130;
+  var keep = [{ x: S.px, z: S.pz, r: 4 }].concat([].concat(huts, mats, beds, wells, cabinets, campfires, holes).map(function (b) {
+    return { x: b.x, z: b.z, r: Math.max(b.w || 0, b.d || 0) / 2 + 3 };
+  }));
+  function near(t) { return !t.felled && !t.removed && Math.hypot(t.x - S.px, t.z - S.pz) < reach; }
+  var trees = forestStreamer.entriesNear(S.px, S.pz, reach).concat(treeRegistry.filter(near));
+  for (var i = 0; i < 12 && trees.length; i++) {
+    var tree = trees[Math.floor(Math.random() * trees.length)], dir = IA.StormRules.direction(blows, Math.random());
+    if ((!climb || climb.tree !== tree) && IA.StormRules.mayFall(tree, dir, keep)) return { tree: tree, dir: dir };
+  }
+  return null;
+}
+function stormFell(tree, dir, struck) {
+  var kind = struck ? STRUCK : BLOWN, gy = groundH(tree.x, tree.z), dist = Math.hypot(tree.x - S.px, tree.z - S.pz);
+  if (tree.streamed) {
+    tree.hp = 1;
+    forestStreamer.chop(tree, absHours());
+    Object.assign(forestStreamer.felled.get(tree.id), { dir: dir, windfall: kind });
+  } else {
+    Object.assign(tree, { felled: true, felledAt: absHours(), hp: 0, shake: 0, fallDir: dir, windfall: kind });
+  }
+  layFelledTree(tree, dir, true);
+  if (!tree.streamed) { setTreeVisible(tree, false); pauseTreeNodes(tree); }
+  if (struck) {
+    weatherView.strike(camera, tree);
+    chipBurst(tree.x, gy + tree.height * 0.6, tree.z, 0xffc46a, 26, 6, 3);
+  }
+  chipBurst(tree.x, gy + 1, tree.z, 0x8a6544, 22, 4.5, 3.5);
+  if (dist < 90) sfx.fell();
+  if (dist < 70) toast(struck ? "Blitzeinschlag! Getroffen: " + tree.label + "." : "Der Sturm hat einen Baum umgeworfen: " + tree.label + ".");
+  saveGame("action");
+}
+/** Tree brought down by a storm whose trunk lies within reach, or null. */
+function nearestWindfall() {
+  var best = null, least = 1.7;
+  felledTrees.forEach(function (rec) {
+    if (!rec.landed || !rec.lying || !windfallOf(rec.tree)) return;
+    var c = rec.lying, on = IA.CollisionGrid.axisPoint(c, S.px, S.pz), dx = on.x - S.px, dz = on.z - S.pz, d = Math.hypot(dx, dz);
+    if (d - c.r > least || d > 0.01 && (dx * Math.sin(S.face) + dz * Math.cos(S.face)) / d < -0.2) return;
+    least = d - c.r;
+    best = { rec: rec, tree: rec.tree, x: on.x, z: on.z, r: c.r, reach: least, left: rec.blows };
+  });
+  return best;
+}
+/** A few blows of the axe turn a tree the storm brought down into wood. */
+function cutWindfall(at) {
+  if (S.stamina < 4) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  beginAction("chop", chopSpot(at, at.r), function () {
+    var rec = at.rec, tree = at.tree;
+    if (!windfallOf(tree) || rec.blows < 1) return;
+    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    sfx.chop();
+    chipBurst(playerAction.hitX, S.py + 0.5, playerAction.hitZ, 0xb08a64, 14, 2.4, 2.2);
+    if (--rec.blows > 0) { toast(tree.label + ": noch " + rec.blows + (rec.blows === 1 ? " Schlag" : " Schläge") + " …"); return; }
+    var extra = gainFelledFruit(tree), info = tree.streamed ? forestStreamer.felled.get(tree.id) : tree;
+    info.windfall = 0;
+    info[tree.streamed ? "dir" : "fallDir"] = null;
+    layFelledTree(tree, null, false);
+    gainFelledWood(tree, extra, "zerlegt");
   });
 }
 /* Nearest smashable boulder within hammer reach. */
@@ -7470,9 +7636,11 @@ function chopStreamedTree(tree) {
 function regrowCheck() {
   var now = absHours();
   forestStreamer.regrow(now);
+  palmTrees.forEach(showNuts);
   treeRegistry.forEach(function (tree) {
     if (tree.felled && now - tree.felledAt >= 72) {
       tree.felled = false;
+      tree.windfall = 0;
       /* A palm outside the beach band never regrows, whatever the save says. */
       if (tree.type === "palm" && !palmHabitatAt(tree.x, tree.z)) {
         tree.removed = true;
@@ -8217,7 +8385,9 @@ function interact() {
   if (openCabinet) { closeStorage(); return; }
   if (S.resting) { standUp(); return; }
   if (climb) {
-    if (climb.surface.tree) climb.slide = !climb.slide;
+    if (climb.pick) return;
+    if (climb.surface.tree && climb.surface.perched && !climb.slide && nutsLeft(climb.tree) > 0) climb.pick = { t: 0, done: false };
+    else if (climb.surface.tree) climb.slide = !climb.slide;
     else if (!climb.fall && !climb.done) letGo("");
     return;
   }
@@ -8240,6 +8410,7 @@ function interact() {
   else if (act.kind === "sleep") sleepAt(act.spot);
   else if (act.kind === "collect") collect(act.node);
   else if (act.kind === "chop") chopTree(act.tree);
+  else if (act.kind === "cutUp") cutWindfall(act.windfall);
   else if (act.kind === "pitMenu") openPitMenu(act.hole);
   else if (act.kind === "harvest") harvestHole(act.hole);
   else if (act.kind === "dig") digHole();
@@ -8349,12 +8520,15 @@ function resetGame() {
   seaLife.reset();
   wildlife.reset();
   forage.reset();
+  palmNuts.reset();
+  palmTrees.forEach(showNuts);
   removeConstructionSite();
   activeBuild = null;
   refreshCraftPanel(true);
   treeRegistry.forEach(function (tree) {
     if (tree.felled) {
       tree.felled = false;
+      tree.windfall = 0;
       tree.hp = tree.maxHp;
       setTreeVisible(tree, true);
     }
@@ -8382,6 +8556,7 @@ function resetGame() {
   $("coldVin").style.opacity = 0;
   $("warn").classList.remove("show");
   forestStreamer.update(S.px, S.pz, true);
+  deadwood.update(S.px, S.pz, true);
   updateChunkVisibility(S.px, S.pz);
   refreshLocalGround(S.px, S.pz);
   refreshHUD();
@@ -8490,6 +8665,7 @@ function saveGame(reason) {
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     forageCollected: forage.serializeCollected(),
+    palmNuts: palmNuts.serialize(),
     announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
@@ -8525,7 +8701,7 @@ function saveGame(reason) {
       return entry;
     }),
     felled: treeRegistry.filter(function (t) { return t.felled; })
-      .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir)]; }),
+      .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir)].concat(t.windfall || []); }),
     forestFelled: forestStreamer.serializeFelled(),
     relics: places.log.serialize(),
     landmarks: SIGHTS.map(function (lm) { return lm.found ? 1 : 0; }),
@@ -8705,6 +8881,7 @@ function applySave(d) {
       tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
       tree.hp = 0;
       tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
+      tree.windfall = windfallKind(f[3]);
       layFelledTree(tree, tree.fallDir, false);
       setTreeVisible(tree, false);
       nodes.forEach(function (n) {
@@ -8713,6 +8890,7 @@ function applySave(d) {
     });
   }
   if (sameWorld) forestStreamer.restoreFelled(d.forestFelled);
+  palmNuts.restore(sameWorld ? d.palmNuts : null, absHours());
   updatePlanted();
   regrowCheck();
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
@@ -8738,6 +8916,7 @@ function applySave(d) {
   S.diving = false;
   S.breath = 100;
   forestStreamer.update(S.px, S.pz, true);
+  deadwood.update(S.px, S.pz, true);
   updateChunkVisibility(S.px, S.pz);
   refreshLocalGround(S.px, S.pz);
 }
@@ -9374,7 +9553,7 @@ function nearestInteract() {
     $("btnMore").style.display = "none";
     return;
   }
-  var act = null, wall = climbSpot();
+  var act = null, wall = climbSpot(), windfall = S.swimming || climb ? null : nearestWindfall();
   var hole = S.nearHole, find = S.swimming && !S.diving ? null : places.nearestFind(S.px, S.py, S.pz);
   var fresh = freshWaterNear();
   var waterAct = IA.DrinkRules.contextAction(drinkContext(fresh));
@@ -9389,7 +9568,10 @@ function nearestInteract() {
       prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
       x: S.px, z: S.pz, ringScale: 1.6 };
   } else if (climb) {
-    act = climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, ringScale: 1,
+    var nuts = climb.surface.tree && climb.surface.perched && !climb.slide ? nutsLeft(climb.tree) : 0;
+    act = nuts ? { kind: "climbing", label: "Pflücken", x: S.px, z: S.pz, ringScale: 1,
+      prompt: "<b>E</b> — Kokosnuss pflücken (noch " + nuts + " reife) · <b>S</b> — hinunterklettern" }
+    : climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, ringScale: 1,
       prompt: climb.done ? "" : (climb.surface.perched ? "In der Krone kannst du verschnaufen. " : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — um den Stamm, ") + "<b>E</b> — hinunterrutschen" }
     : { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, ringScale: 1,
       prompt: climb.fall || climb.done ? "" : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — seitlich, <b>E</b> — loslassen" };
@@ -9470,6 +9652,12 @@ function nearestInteract() {
     act = { kind: "diveSearch", label: "Am Grund suchen",
       prompt: "<b>E</b> — am Grund suchen. Sichtbare Muscheln, Seesterne und Krebse findest du fast sicher, sonst nur selten etwas. <b>Leertaste</b> — auftauchen.",
       x: S.px, z: S.pz, ringScale: 1.1 };
+  } else if (windfall && (!S.nearTree || windfall.reach < Math.hypot(S.nearTree.x - S.px, S.nearTree.z - S.pz) - 0.6)) {
+    var withAxe = S.tools.axe && S.tools.equipped === "axe";
+    act = { kind: withAxe ? "cutUp" : S.tools.axe ? "equipAxe" : "craftAxe", windfall: windfall, tree: windfall.tree,
+      label: withAxe ? "Zerlegen" : S.tools.axe ? "Axt ausrüsten" : "Axt herstellen", x: windfall.x, z: windfall.z, ringScale: 0.9,
+      prompt: withAxe ? "<b>E</b> — umgestürzten Baum zerlegen (noch " + windfall.left + (windfall.left === 1 ? " Schlag)" : " Schläge)")
+        : S.tools.axe ? "<b>1</b> — Axt ausrüsten, dann den umgestürzten Baum zerlegen" : "Für den umgestürzten Baum brauchst du eine Axt (Taste <b>B</b>)." };
   } else if (S.nearNode) {
     var item = ITEMS[S.nearNode.type];
     act = { kind: "collect", node: S.nearNode,
@@ -9793,6 +9981,7 @@ function refreshSurroundings(dt) {
     updateChunkVisibility(camera.position.x, camera.position.z);
     updateBoulderVisibility(camera.position.x, camera.position.z);
     updateFelledVisibility(camera.position.x, camera.position.z);
+    deadwood.update(S.px, S.pz, false);
   }
   updateGrass();
   updatePitCutouts(false);
@@ -10112,7 +10301,7 @@ function trunkShapeOf(tree) {
 function startClimb(spot) {
   if (S.stamina < 12) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
   playerAction = null;
-  climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, radius: 0, reach: 0.4 };
+  climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4 };
   /* From farther off it takes a few steps to get there. */
   var hold = spot.surface.at();
   climb.reach = Math.max(0.4, Math.hypot(hold.x - S.px, hold.z - S.pz) / 3.5);
@@ -10187,6 +10376,12 @@ function stepClimb(dt) {
   var tired = S.stamina <= 0.5;
   up *= kind.speed * dt / n; side *= kind.speed * 0.7 * dt / n;
   if (up > 0) c.slide = false;
+  if (c.pick) {
+    /* One hand reaches for the nut, the other holds on. */
+    c.pick.t += dt / 0.9; up = side = 0;
+    if (c.pick.t >= 0.55 && !c.pick.done) { c.pick.done = true; pickNut(c.tree); }
+    if (c.pick.t >= 1) c.pick = null;
+  }
   var perched = c.surface.perched && up >= 0 && !c.slide;
   if (c.slide) { up = -rules.slide * dt; side = 0; }
   else if (tired && at.safe && !perched) { up = -rules.sag * dt; side = 0; }
@@ -10237,6 +10432,7 @@ function update(dt, tNow) {
   /* The environment is always alive. */
   animateWorld(dt, tNow);
   if (S.mode === "playing") updateFishing(dt, tNow);
+  updateStorm(dt);
   updateFelledTrees(dt);
   updateBushes(dt, tNow);
   updateBursts(dt);

@@ -31,7 +31,13 @@ Trails, ramps, saddles, fords and log bridges are the safer way.
 At a tree the hand decides what E does: the axe fells it, the empty hand
 climbs it, any other tool opens a menu to choose from. G opens the choice
 wherever more than one action is possible. In the crown you can catch your
-breath; E slides back down.
+breath; E slides back down. In the crown of a palm E picks the ripe (brown)
+coconuts first, up to four; they grow back after two days.
+Old trunks lie in the forest and under the palms, some overgrown with moss,
+some still with withering leaves. A thunderstorm brings down trees and palms
+around the player, by wind or by lightning; three blows of the axe cut such a
+tree up for its wood. It never falls onto the player or a building, and it
+grows back like a felled one.
 
 > Note: the in-game UI is in standard German on purpose. Code, comments
 > and documentation are in English.
@@ -498,6 +504,11 @@ Three.js dependency and can be tested in Node.
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, risk of slipping,
   fall damage), `SlopeSurface`, the rock faces of the terrain, and
   `TreeSurface`, the trunks (domain, no DOM)
+- `assets/js/palm-nuts.js` — `PalmNuts`: which palms were picked and when
+  their coconuts are ripe again (domain, no DOM)
+- `assets/js/deadwood.js` — `DeadwoodRules`: where old trunks lie, derived from
+  the place alone, so nothing is saved; `StormRules`: when and which way a
+  storm fells a tree (both domain, no DOM); `Deadwood` draws the old trunks
 - `assets/js/vine-rocks.js` — tall rocks overgrown with vines: `TowerRock` is
   one table of radii that mesh, collision, ground and climbing share
 - `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in
