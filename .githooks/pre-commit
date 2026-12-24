@@ -7,6 +7,6 @@ number=$(($(git rev-list --count HEAD $merged) + 1))
 file=assets/js/build-info.js
 {
   echo '/* Written by .githooks/pre-commit - do not edit. */'
-  echo "(window.InselAdventure || (window.InselAdventure = {})).BuildInfo = { number: $number, date: \"$(date +%Y-%m-%d)\" };"
+  echo "(window.InselBuilds = window.InselBuilds || []).push({ number: $number, date: \"$(date +%Y-%m-%d)\" });"
 } > "$file"
 git add "$file"

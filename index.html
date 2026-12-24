@@ -1167,9 +1167,10 @@
 <script src="assets/js/build-info.js"></script>
 <script>
   /* Shown first, so that it is there even if the game fails to start. */
-  (function (build) {
+  (function (builds) {
+    var build = builds.sort(function (a, b) { return b.number - a.number; })[0];
     if (build) document.getElementById("buildInfo").textContent = "Build " + build.number + " · " + build.date.split("-").reverse().join(".");
-  })(window.InselAdventure && window.InselAdventure.BuildInfo);
+  })(window.InselBuilds || []);
 </script>
 <script src="assets/three.min.js"></script>
 <script src="assets/js/core.js"></script>

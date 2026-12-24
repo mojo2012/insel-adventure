@@ -437,7 +437,7 @@ A device with WebGL support is required. It runs on desktop and mobile.
 
 The small line at the bottom left shows the build number (count of commits)
 and its date. A Git hook writes both into `assets/js/build-info.js` with every
-commit. Enable it once per clone, otherwise your commits keep the old number:
+commit; a merge keeps the higher of the two numbers. Enable it once per clone, otherwise your commits keep the old number:
 
 ```bash
 git config core.hooksPath .githooks

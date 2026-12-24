@@ -1,3 +1,4 @@
-# Two builds at once must not conflict; the hook rewrites the file anyway.
+# Two builds at once must not conflict: a merge keeps both lines and the game
+# shows the higher one until the next commit rewrites the file.
 assets/js/build-info.js merge=union
 .githooks/* text eol=lf
