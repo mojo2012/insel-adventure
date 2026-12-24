@@ -918,7 +918,7 @@
     "uniform float uRockLichenScale;",
     "uniform float uRockWorldSize;",
     "varying vec3 vRockPos;",
-    "varying vec3 vRockOrigin;",
+    "/* flat: a hash of it must not change from pixel to pixel. */ flat varying vec3 vRockOrigin;",
     "varying vec3 vRockNormal;",
     "varying float vRockScale;",
     "float rockHash(vec3 p) {",
@@ -990,7 +990,7 @@
         .replace("#include <common>", [
           "#include <common>",
           "varying vec3 vRockPos;",
-          "varying vec3 vRockOrigin;",
+          "flat varying vec3 vRockOrigin;",
           "varying vec3 vRockNormal;",
           "varying float vRockScale;"].join("\n"))
         .replace("#include <project_vertex>", [

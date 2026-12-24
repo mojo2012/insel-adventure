@@ -282,7 +282,7 @@
           "    float ripple = 0.5 + 0.5 * sin(dot(xz, vec2(0.35, 0.94)) * 7.0 + warp * 2.2 + sin(xz.x * 0.55) * 1.4);",
           "    float silt = smoothstep(0.40, 0.66, broad) * 0.55 + smoothstep(-4.0, -16.0, vSurface.y) * 0.35;",
           "    vec3 bed = mix(vec3(0.44, 0.37, 0.25), vec3(0.13, 0.125, 0.085), silt) * (0.62 + 0.55 * sand.a) * (0.86 + 0.22 * ripple * near);",
-          "    bed = mix(bed, gravel.rgb * vec3(0.20, 0.21, 0.17), smoothstep(0.60, 0.72, patchy) * 0.6);",
+          "    bed = mix(bed, gravel.rgb * vec3(0.20, 0.21, 0.17), smoothstep(0.58, 0.78, patchy) * 0.35);",
           "    diffuseColor.rgb = mix(diffuseColor.rgb, bed, sea);",
           "    gSurfaceHeight = mix(gSurfaceHeight, ripple * 0.035 + sand.a * 0.02, sea);",
           "  }",
