@@ -7012,6 +7012,7 @@ function dialogsChanged() {
   document.body.dataset.dialog = open[0] || "";
   var craft = $("craftPanel"), home = open[0] === "build" ? $("buildJobs") : $("craftHome");
   if (craft.parentNode !== home) home.appendChild(craft);
+  mouseFollowsDialogs();
 }
 /* Help ("?" in the top menubar, or the ? key): the full controls list
    that used to overload the start screen. One dialog at a time like
@@ -12692,6 +12693,7 @@ function endStatsHtml() {
 function winGame() {
   if (S.mode !== "playing") return;
   S.mode = "win";
+  mouseFollowsDialogs();
   S.announced.won = true;   // shown once per game, asleep or awake
   saveGame("action");
   document.body.classList.add("menuOpen");
@@ -12707,6 +12709,7 @@ function winGame() {
 function loseGame(reason) {
   if (S.mode !== "playing") return;
   S.mode = "over";
+  mouseFollowsDialogs();
   /* No restart from zero: wake at the nearest hut or starting beach; items and buildings remain. */
   var wake = { x: SPAWN.x, z: SPAWN.z }, wakeName = "am Startstrand";
   var bestD = Infinity;
@@ -13661,11 +13664,51 @@ function jump() {
   sfx.jump();
 }
 
-/* Look around by dragging. */
+/* Look around by dragging, or without holding a button while the mouse is
+   captured (middle click). */
 var lookPointer = null, lookLast = { x: 0, y: 0 };
 var cvs = renderer.domElement;
+function look(dx, dy) {
+  S.yaw -= dx * 0.0052;
+  S.pitch = clamp(S.pitch + dy * 0.0042, ownEyes.on ? -1.25 : -0.55, ownEyes.on ? 1.25 : 1.15);
+}
+/* The player's wish; dialogs only suspend it. */
+var mouseWanted = false;
+function mouseCaptured() { return document.pointerLockElement === cvs; }
+function captureMouse() {
+  if (!cvs.requestPointerLock) return;
+  var asked = cvs.requestPointerLock();
+  /* Browsers refuse for a moment after Esc; dragging still works then. */
+  if (asked && asked.catch) asked.catch(function () { mouseWanted = false; });
+}
+function mouseNeeded() { return S.mode !== "playing" || document.body.classList.contains("dialogOpen"); }
+/** Dialogs get the mouse back; the last one closed returns it to looking. */
+function mouseFollowsDialogs() {
+  if (!mouseWanted) return;
+  /* Later, because one dialog may close only for the next to open. */
+  setTimeout(function () {
+    if (mouseNeeded()) { if (mouseCaptured()) document.exitPointerLock(); }
+    else if (mouseWanted && !mouseCaptured()) captureMouse();
+  }, 0);
+}
+/* mousedown, unlike pointerdown, also comes while another button is held. */
+cvs.addEventListener("mousedown", function (e) {
+  if (e.button !== 1) return;
+  e.preventDefault();   // no scrolling mode of the browser
+  if (mouseCaptured()) { mouseWanted = false; document.exitPointerLock(); }
+  else if (!mouseNeeded()) { mouseWanted = true; lookPointer = null; captureMouse(); }
+});
+document.addEventListener("pointerlockchange", function () {
+  if (!mouseCaptured()) { if (!mouseNeeded()) mouseWanted = false; }   // Esc or another window
+  else if (mouseNeeded()) document.exitPointerLock();
+});
+document.addEventListener("mousemove", function (e) {
+  if (!mouseCaptured() || mouseNeeded()) return;
+  /* Some browsers report one wild jump now and then. */
+  if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) look(e.movementX, e.movementY);
+});
 cvs.addEventListener("pointerdown", function (e) {
-  if (S.mode !== "playing") return;
+  if (S.mode !== "playing" || mouseCaptured() || e.pointerType === "mouse" && e.button === 1) return;
   lookPointer = e.pointerId;
   lookLast = { x: e.clientX, y: e.clientY };
   cvs.setPointerCapture(e.pointerId);
@@ -13674,8 +13717,7 @@ cvs.addEventListener("pointermove", function (e) {
   if (e.pointerId !== lookPointer || S.mode !== "playing") return;
   var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
   lookLast = { x: e.clientX, y: e.clientY };
-  S.yaw -= dx * 0.0052;
-  S.pitch = clamp(S.pitch + dy * 0.0042, ownEyes.on ? -1.25 : -0.55, ownEyes.on ? 1.25 : 1.15);
+  look(dx, dy);
 });
 function endLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
 cvs.addEventListener("pointerup", endLook);

@@ -188,6 +188,15 @@
     font-size: 10px; line-height: 12px; color: rgba(244,241,230,.75); text-shadow: 0 1px 2px rgba(0,0,0,.7);
   }
 
+  /* Under the buttons at the top right, the one corner free in every layout. */
+  #updateNotice {
+    position: fixed; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 54px); z-index: 19;
+    padding: 9px 14px; border-radius: 12px; border: 1px solid rgba(255,217,122,.6); cursor: pointer;
+    background: rgba(10,32,38,.85); color: #f4f1e6; font: inherit; font-size: 13px;
+  }
+  #updateNotice b { color: #ffd97a; }
+  #updateNotice[hidden], body.dialogOpen #updateNotice { display: none; }
+
   /* ---------- HUD: slim tool belt (tools + hand only) ---------- */
   #toolbelt {
     position: fixed; left: 50%; transform: translateX(-50%);
@@ -1063,7 +1072,7 @@
       <h3 class="helpHeading">Bewegen und umsehen</h3>
       <div class="controls">
         <div><span class="key">W A S D</span> umhergehen (auch Pfeiltasten)</div>
-        <div><span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand</div>
+        <div><span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand · <span class="key">Mittelklick</span> = Maus fangen und ohne Taste umsehen, nochmal oder <span class="key">Esc</span> lässt sie los</div>
         <div><span class="key">Shift</span> rennen (kostet Ausdauer) · <span class="key">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. An höheren Felsen beim Springen weiter auf sie zugehen: du ziehst dich hoch</div>
         <div><span class="key">C</span> ducken und schleichen · <span class="key">V</span> hinlegen und kriechen · nochmal drücken oder <span class="key">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran</div>
         <div>Im Wasser: <span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
@@ -1161,17 +1170,12 @@
 </div>
 
 <div id="buildInfo"></div>
+<button id="updateNotice" type="button" hidden>Neue Version — <b>neu laden</b></button>
 <div id="fade"></div>
 <div id="errBox"></div>
 
 <script src="assets/js/build-info.js"></script>
-<script>
-  /* Shown first, so that it is there even if the game fails to start. */
-  (function (builds) {
-    var build = builds.sort(function (a, b) { return b.number - a.number; })[0];
-    if (build) document.getElementById("buildInfo").textContent = "Build " + build.number + " · " + build.date.split("-").reverse().join(".");
-  })(window.InselBuilds || []);
-</script>
+<script src="assets/js/build-notice.js"></script>
 <script src="assets/three.min.js"></script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/mesh-tools.js"></script>

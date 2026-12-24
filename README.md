@@ -436,7 +436,8 @@ A device with WebGL support is required. It runs on desktop and mobile.
 ### Build number
 
 The small line at the bottom left shows the build number (count of commits)
-and its date. A Git hook writes both into `assets/js/build-info.js` with every
+and the time of the commit. A running game asks the server every few minutes
+and offers to reload when it finds a higher number. A Git hook writes both into `assets/js/build-info.js` with every
 commit; a merge keeps the higher of the two numbers. Enable it once per clone, otherwise your commits keep the old number:
 
 ```bash
@@ -637,6 +638,7 @@ shows the frame rate averaged over half-second windows.
 | --- | --- |
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
+| Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
 | Mouse wheel | Camera distance |
 | E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; shoot the bow, thrust/throw the spear, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; bake bread at a campfire; till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms) or deliberately sliding down |
@@ -744,6 +746,8 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
   water: light nets, the surface from below, fading colors
+- `assets/js/build-notice.js` — `BuildNotice`: build number and time at the
+  bottom left, asks the server for a newer build.
 - `assets/js/stance.js` — `Stance`: upright, crouched (C) and lying (V); pace,
   body height, noise and hold in the wind follow from it. Poses are in
   `player-animation.js`
