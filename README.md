@@ -627,6 +627,9 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
   water: light nets, the surface from below, fading colors
+- `assets/js/stance.js` — `Stance`: upright, crouched (C) and lying (V); pace,
+  body height, noise and hold in the wind follow from it. Poses are in
+  `player-animation.js`
 - `assets/js/hunting.js` — `Hunt`: game animals, aiming, flight of a weapon,
   hits and the recovery of herds. A new weapon is one line in `Hunt.WEAPONS`
 - `assets/js/farming.js` — `Farm`: tilled cells, sowing, ripening, wild grain;

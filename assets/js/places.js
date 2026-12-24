@@ -373,8 +373,8 @@
         var floor = cave.field.floorAt(x, z, y);
         return cave.field.toLocal(x, z).z < 1.5 || o.ground(x, z) > floor ? floor : top;
       },
-      resolve: function (x, z, y, radius) {
-        var at = boxes.resolve(x, z, y, radius), cave = api.caveAt(at.x, at.z, y);
+      resolve: function (x, z, y, radius, tall) {
+        var at = boxes.resolve(x, z, y, radius, tall), cave = api.caveAt(at.x, at.z, y);
         if (!cave) return at;
         var l = cave.field.toLocal(at.x, at.z);
         cave.field.obstacles.forEach(function (c) {

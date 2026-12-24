@@ -44,13 +44,14 @@
       this.away = Math.atan2(this.x - from.x, this.z - from.z) + (this.random() - 0.5) * 0.7;
     }
     /**
-     * env: { player: { x, z, speed, level }, passable(x, z, animal) }.
+     * env: { player: { x, z, speed, noise }, passable(x, z, animal) }.
      * Returns "alarm" at the moment it starts to flee.
      */
     step(dt, env) {
       var r = this.rules, p = env.player, dx = p.x - this.x, dz = p.z - this.z, d = Math.hypot(dx, dz), alarm = null;
       /* Runners are heard from afar, someone standing still is hardly noticed. */
       var loud = p.speed > 5 ? 1.3 : p.speed < 0.3 ? 0.6 : 1, want = 0, face = this.heading;
+      loud *= p.noise == null ? 1 : p.noise;
       this.timer -= dt;
       if (d < r.flee * loud && this.state !== "flee") { this.startle(p); alarm = "alarm"; }
       if (this.state === "flee") {

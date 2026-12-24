@@ -7209,6 +7209,8 @@ function refreshHUD() {
     : (S.inv.torch || 0) > 0 ? "Fackel anzünden (verbraucht 1, brennt fünf Minuten)"
     : "Keine Fackel dabei — aus 1 Birkenkleber und 1 Holz herstellen (Taste B, Versorgung)";
   $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
+  $("btnLow").textContent = ["Ducken", "Hinlegen", "Aufstehen"][stance.want];
+  $("btnLow").style.display = S.swimming || S.resting || climb ? "none" : "";
   $("btnRest").innerHTML = S.resting ? "Aufstehen <small>X</small>" : "Hinsetzen <small>X</small>";
   var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
   $("clockTxt").textContent = "Tag " + S.day + " · " +
@@ -7889,6 +7891,7 @@ function beginAction(type, target, onImpact) {
     return;
   }
   endResting();
+  if (stance.want === 2) stance.set(1);   // nobody works lying down
   var reach = IA.PlayerAnimation.reachFor(type, target && target.r || 0);
   playerAction = {
     type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false,
@@ -10582,7 +10585,7 @@ function loseGame(reason) {
   S.hunger = Math.max(S.hunger, 45);
   S.thirst = Math.max(S.thirst, 45);
   S.stamina = Math.max(S.stamina, 70);
-  S.resting = false; S.restingOn = null;
+  S.resting = false; S.restingOn = null; stance.reset();
   S.diving = false; S.swimming = false; S.breath = 100;
   syncSwimTool();
   endFishing();
@@ -10731,7 +10734,7 @@ function startGame() {
     $("menuOverlay").classList.remove("open");
     toast(saveLoaded
       ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
-      : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6, Hacke 7, Sense 8) und je 5 Stück von allem im Inventar (Taste I). Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
+      : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6, Hacke 7, Sense 8, Speer 9) und je 5 Stück von allem im Inventar (Taste I). Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
     saveGame("action");
     if (saveLoaded) flashSaveNote("✓ Spielstand geladen");
   }
@@ -10891,7 +10894,7 @@ function applySave(d) {
   S.hunger = saveNum(d.hunger, 85, 0, 100);
   S.thirst = saveNum(d.thirst, 85, 0, 100);
   S.stamina = saveNum(d.stamina, 100, 0, 100);
-  S.resting = false; S.restingOn = null;
+  S.resting = false; S.restingOn = null; stance.reset();
   if (d.vessel && typeof d.vessel === "object") {
     S.vessel.owned = !!d.vessel.owned;
     S.vessel.water = S.vessel.owned
@@ -11300,6 +11303,8 @@ window.addEventListener("keydown", function (e) {
   else if (e.code === "KeyF") eat();
   else if (e.code === "KeyR") { if (parts.chosen) parts.turn(); else vesselAction(); }
   else if (e.code === "KeyX") toggleRest();
+  else if (e.code === "KeyC" && !S.swimming) lowerStance(1);
+  else if (e.code === "KeyV") lowerStance(2);
   else if (e.code === "KeyT") toggleTorch();
   else if (e.code === "KeyB") toggleBuild();
   else if (e.code === "KeyI") toggleInventory(true);
@@ -11334,11 +11339,43 @@ window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 /* Without focus no keyup arrives; release everything. */
 window.addEventListener("blur", function () { keys = {}; });
 
+/* ================= Crouching and lying ================= */
+var stance = new IA.Stance();
+/** 1 crouches, 2 lies down; the same again gets up. */
+function lowerStance(want) {
+  if (S.mode !== "playing" || S.sleeping || climb || S.swimming || !S.grounded) return;
+  if (S.resting) { standUp(); return; }
+  if (stance.want === want) { getUp(); return; }
+  if (S.waterDepth > (want === 2 ? 0.25 : 0.6)) { toast("Dafür ist das Wasser hier zu tief."); return; }
+  if (playerAction && !MOVES[playerAction.type].upper) playerAction = null;
+  if (want === 2) endFishing();
+  stance.set(want);
+  noiseBurst(0.12, 700, 0.05);
+  refreshHUD();
+}
+function getUp() {
+  stance.set(0);
+  if (IA.Stance.needed(roomAbove()) > 0) toast("Hier ist es zu niedrig zum Aufstehen.");
+  refreshHUD();
+}
+/** Free height above the feet. */
+function roomAbove() {
+  var above = places.boxes.ceilingAt(S.px, S.pz, S.py + 0.3);
+  return above === null ? Infinity : above - S.py;
+}
+function stepStance(dt) {
+  if (S.swimming || climb || S.resting) { if (stance.low) { stance.reset(); refreshHUD(); } return; }
+  if (S.waterDepth > 0.6) stance.set(0);
+  else if (S.waterDepth > 0.25) stance.set(Math.min(stance.want, 1));
+  if (stance.want || stance.low) stance.step(dt, roomAbove());
+}
+
 function jump() {
   if (climb) return;
   if (S.resting) { standUp(); return; }
   if (S.mode !== "playing" || S.sleeping) return;
   if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
+  if (stance.low > 0) { getUp(); return; }
   if (!S.grounded || (playerAction && !MOVES[playerAction.type].upper && playerAction.t < MOVES[playerAction.type].free)) return;
   S.vy = 6.4; S.grounded = false;
   S.hopsOff = !!S.onStone;
@@ -11432,6 +11469,8 @@ var diveTouch = false, riseTouch = false;
 });
 $("btnEat").addEventListener("click", function () { initAudio(); eat(); });
 $("btnJump").addEventListener("click", function () { initAudio(); jump(); });
+/* On a phone one button goes round: crouch, lie down, get up. */
+$("btnLow").addEventListener("click", function () { initAudio(); if (stance.want === 2) getUp(); else lowerStance(stance.want + 1); });
 $("btnRest").addEventListener("click", function () { initAudio(); toggleRest(); });
 $("btnPitClose").addEventListener("click", function () { closeChoiceMenu(); });
 $("pitOverlay").addEventListener("click", function (e) {
@@ -11705,6 +11744,7 @@ var restMove = null;
 function sitDownAt(spot) {
   var on = spot && spot.ref && (spot.kind === "mat" || spot.kind === "bed"), x = S.px, z = S.pz;
   playerAction = null;
+  stance.reset();
   if (on) { x = spot.x; z = spot.z; }
   S.restingOn = spot ? spot.kind : "ground";
   S.restY = on ? (spot.ref.y != null ? spot.ref.y : groundH(x, z)) + (spot.kind === "bed" ? 0.88 : 0.09)
@@ -12129,7 +12169,7 @@ function nearestInteract() {
 function moveInCave(toX, toZ) {
   var x = S.px, z = S.pz, steps = Math.max(1, Math.ceil(Math.hypot(toX - x, toZ - z) / 0.15)), dx = (toX - x) / steps, dz = (toZ - z) / steps;
   for (var i = 0; i < steps; i++) {
-    var at = places.resolve(x + dx, z + dz, S.py, 0.42);
+    var at = places.resolve(x + dx, z + dz, S.py, 0.42, stance.height);
     x = at.x; z = at.z;
   }
   return { x: x, z: z };
@@ -12147,7 +12187,7 @@ function movePlayer(toX, toZ, dt) {
     if (at.depth > depth) { depth = at.depth; soft = at.soft; }
     at = forestStreamer.collide(at.x, at.z);
     at = collideHutWalls(at.x, at.z);
-    at = places.resolve(at.x, at.z, S.py, 0.42);
+    at = places.resolve(at.x, at.z, S.py, 0.42, stance.height);
     at = vineRocks.resolve(at.x, at.z, S.py, 0.42);
     logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, S.py, 0.35, S.swimming ? 1.2 : 1.7); });
     x = at.x; z = at.z;
@@ -12227,7 +12267,9 @@ function animateWorld(dt, tNow) {
     swimming: S.swimming, diving: S.diving
   });
   wildlife.update(dt, tNow, {
-    x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming
+    x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming,
+    /* Tall grass hides whoever keeps low in it. */
+    noise: stance.noise * (stance.low > 0.8 && grassHold > 0.3 ? 0.65 : 1)
   });
   updateSpears(dt);
 }
@@ -12408,8 +12450,11 @@ function walk(dt) {
   if (playerAction && !MOVES[playerAction.type].upper) { stepAction(0, wantsToWalk); }
   if (playerAction && !MOVES[playerAction.type].upper) { ix = 0; iz = 0; ilen = 0; }
   if (ilen > 1) { ix /= ilen; iz /= ilen; ilen = 1; }
+  stepStance(dt);
+  /* Whoever starts to run gets up from a crouch; on the belly there is no running. */
+  if (stance.want === 1 && ilen > 0.05 && (keys.ShiftLeft || keys.ShiftRight)) getUp();
   if (S.resting && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
-  var wantSprint = keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && joyPointer != null;
+  var wantSprint = stance.low < 0.3 && (keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && joyPointer != null);
   wadeThroughGrass(dt, ilen > 0.05, wantSprint);
   var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold);
   if (wantSprint && ilen > 0.05 && !sprint && S.stamina <= 16 && !S.announced.stamina) {
@@ -12429,7 +12474,7 @@ function walk(dt) {
   else if (S.thirst < 12) speed *= 0.85;
   if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
   else if (S.wading) speed *= 0.58;
-  speed *= IA.TallGrass.pace(grassHold);
+  speed *= IA.TallGrass.pace(grassHold) * stance.pace;
   var force = S.resting ? 0 : windHold();
   S.speedNow = speed;
 
@@ -12501,7 +12546,7 @@ function walk(dt) {
 /** Force of the wind on the player, 0..1. */
 function windHold() {
   if (!weatherNow.gust) return 0;
-  return weatherNow.gust * IA.WindRules.exposure({
+  return weatherNow.gust * stance.wind * IA.WindRules.exposure({
     inside: !!playerInHut() || !!places.inside(S.px, S.pz, S.py),
     diving: S.diving, swimming: S.swimming, woods: canopyHere
   });
@@ -13020,7 +13065,7 @@ function animatePlayer(dt, tNow) {
     torch: S.torch > 0,
     climb: climb && !climb.fall ? climb : null,
     carrying: !climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
-    ground: groundBelow, rest: S.resting ? restMove : null,
+    ground: groundBelow, rest: S.resting ? restMove : null, low: stance.low,
     action: playerAction && (playerAction.t > 0 || !playerAction.walk) ? playerAction : null,
     fishing: fishing.phase !== "idle", reeling: fishing.phase === "reeling", bite: fishing.phase === "bite"
   });
@@ -13051,7 +13096,7 @@ function orbitCam(dt, tNow, slowOrbit) {
   else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
   chaseCam(dt, slowOrbit);
   if (slowOrbit || !ownEyes.share) return;
-  var share = smooth(0, 1, ownEyes.share), eye = S.py + (S.resting ? 1.0 : 1.62), flat = Math.cos(S.pitch);
+  var share = smooth(0, 1, ownEyes.share), eye = S.py + (S.resting ? 1.0 : stance.eye), flat = Math.cos(S.pitch);
   var stride = S.grounded && !S.resting && S.speedNow > 0.1 ? Math.sin(tNow * 9) * 0.025 : 0;
   camera.position.set(lerp(camera.position.x, S.px, share), lerp(camera.position.y, eye + stride, share), lerp(camera.position.z, S.pz, share));
   camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
@@ -13062,23 +13107,24 @@ function chaseCam(dt, slowOrbit) {
   if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
   /* Inside a hut the camera moves closer; while diving it follows
      under water, closer and above the seabed instead of the surface. */
+  var down = S.diving || S.resting ? 0 : (IA.Stance.at([0, 0.42, 1.05], stance.low));
   var d = playerInHut() ? Math.min(camDist, 4.2)
     : S.diving ? Math.min(camDist, 8.5) : camDist;
   var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;
   var cz = S.pz + Math.cos(S.yaw) * Math.cos(S.pitch) * d;
-  var cy = S.py + 1.7 + Math.sin(S.pitch) * d;
+  var cy = S.py + 1.7 - down + Math.sin(S.pitch) * d;
   var room = !S.diving && places.inside(S.px, S.pz, S.py), near = room ? 0.12 : 0.5;
   if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   if (room || !slowOrbit) {
     /* Never behind a wall: come closer instead. */
-    var eyeY = S.py + 1.55, vx = cx - S.px, vy = S.py + 1.7 + Math.sin(S.pitch) * d - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
+    var eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = S.py + 1.7 - down + Math.sin(S.pitch) * d - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
     var free = places.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
     free = vineRocks.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
     camReach = free < camReach ? free : Math.min(free, camReach + dt * 7);
     if (camReach < reach - 0.01) {
       camera.position.set(S.px + vx / reach * camReach, eyeY + vy / reach * camReach, S.pz + vz / reach * camReach);
       camera.position.y = Math.max(camera.position.y, waterLevelAt(camera.position.x, camera.position.z) + 0.3);
-      camera.lookAt(S.px, S.py + 1.55, S.pz);
+      camera.lookAt(S.px, S.py + 1.55 - down, S.pz);
       player.visible = camReach > 0.75;
       return;
     }
@@ -13092,7 +13138,7 @@ function chaseCam(dt, slowOrbit) {
   var deepest = waterLevelAt(cx, cz) - 0.35;
   if (S.diving && S.py + 1.2 < deepest && minY < deepest) cy = Math.min(cy, deepest);
   camera.position.set(cx, cy, cz);
-  camera.lookAt(S.px, S.py + (S.diving ? 1.15 : 1.55), S.pz);
+  camera.lookAt(S.px, S.py + (S.diving ? 1.15 : 1.55 - down), S.pz);
 }
 
 /* ================= Main loop ================= */

@@ -120,7 +120,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Grain is ground to flour and baked to bread at the campfire.
 - [ ] Rain speeds up the growth of grain.
 - [x] Hunting with a thrown spear, butchering and roasting meat.
-- [ ] Hunting: connect the bow (`Hunt.WEAPONS`), hides and leather, sneaking.
+- [ ] Hunting: connect the bow (`Hunt.WEAPONS`), hides and leather.
+- [x] Crouching, sneaking, lying down and crawling.
 - [ ] Machete as a tool (id `machete`, its stroke is already in `TallGrass.TOOLS`),
       and hay as an item.
 - [ ] Measure the grass cost on a real GPU and on phones.

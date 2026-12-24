@@ -244,15 +244,15 @@
       });
       return best;
     }
-    /** Pushes a body of a radius out of walls between knee and head. */
-    resolve(x, z, y, radius) {
+    /** Pushes a body of a radius out of walls between knee and head; tall: its height. */
+    resolve(x, z, y, radius, tall) {
       var list = this.at(x, z);
       if (!list) return { x: x, z: z };
       /* Every push moves the point the next box is tested with. */
       for (var i = 0; i < list.length; i++) {
         var b = list[i], dx = x - b.x, dz = z - b.z, lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
         var ox = b.hx + radius - Math.abs(lx), oz = b.hz + radius - Math.abs(lz);
-        if (b.off || ox <= 0 || oz <= 0 || SolidBoxes.top(b, lz) <= y + STEP || b.y0 >= y + 1.65 || b.slab && y < b.y0) continue;
+        if (b.off || ox <= 0 || oz <= 0 || SolidBoxes.top(b, lz) <= y + STEP || b.y0 >= y + (tall || 1.65) || b.slab && y < b.y0) continue;
         if (ox < oz) lx += lx < 0 ? -ox : ox; else lz += lz < 0 ? -oz : oz;
         x = b.x + lx * b.cos + lz * b.sin; z = b.z - lx * b.sin + lz * b.cos;
       }
