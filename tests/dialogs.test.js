@@ -37,3 +37,35 @@ test("start screen stays slim and the ? help carries the controls", () => {
   assert.match(app, /if \(helpOpen\) \{[\s\S]*?keys\[e\.code\] = false;[\s\S]*?toggleHelp\(false\)/);
   assert.match(app, /e\.key === "\?"\) \{ toggleHelp\(true\)/);
 });
+
+test("restart always opens its confirmation, on the start screen and in game", () => {
+  // Every entry point is wired to the same dialog.
+  assert.ok(app.includes(
+    '$("btnRestart").addEventListener("click", function () { openRestartDialog();'));
+  assert.ok(app.includes('$("btnResetSave").addEventListener("click", openRestartDialog);'));
+  assert.match(app, /\$\("btnAgain"\)\.addEventListener\("click", function \(\) \{\s*openRestartDialog\(\);/);
+  assert.ok(app.includes('$("btnRestartCancel").addEventListener("click", closeRestartDialog);'));
+  assert.ok(app.includes('$("btnRestartConfirm").addEventListener("click", confirmRestart);'));
+  // The dialog is shown before anything else can fail, and it carries
+  // the island-size choice.
+  const open = app.slice(app.indexOf("function openRestartDialog()"),
+    app.indexOf("function closeRestartDialog()"));
+  assert.ok(open.indexOf('classList.add("open")') <
+    open.indexOf('closeOtherDialogs("restart")'));
+  assert.ok(open.includes("restartIslandSizeSelect"));
+  assert.ok(html.includes('id="restartIslandSizeSelect"'));
+  // Modal above the top menubar, so no click is stolen from behind.
+  assert.match(html, /#restartOverlay \{ z-index: 70; \}/);
+  assert.match(html, /#topBar \{\s*position: fixed; z-index: 60;/);
+  // Cancelling only closes; confirming clears the save before the
+  // fresh game is saved, and a size change blocks the unload autosave.
+  const close = app.slice(app.indexOf("function closeRestartDialog()"),
+    app.indexOf("function confirmRestart()"));
+  assert.doesNotMatch(close, /clearSave|resetGame|saveGame/);
+  const confirm = app.slice(app.indexOf("function confirmRestart()"),
+    app.indexOf('$("btnRestart").addEventListener'));
+  assert.ok(confirm.indexOf("clearSave();") < confirm.indexOf("resetGame();"));
+  assert.ok(confirm.indexOf("resetGame();") < confirm.indexOf('saveGame("action");'));
+  assert.ok(app.includes("leavingPage = true;"));
+  assert.match(app, /if \(!S \|\| S\.mode === "menu" \|\| leavingPage\) return false;/);
+});

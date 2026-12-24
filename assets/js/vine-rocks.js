@@ -1,8 +1,13 @@
 /**
  * Insel Adventure - tall rocks overgrown with vines.
  *
- * TowerRock is the shape: a table of radii by direction and height. The mesh,
- * the collision, the ground on top and the climbing all read the same table.
+ * A formation of stacked sandstone blocks, not a cone: angular block
+ * sectors in height bands, some jutting out over the ones below, deep
+ * fissures between them, sedimentary strata with ledges, subsidiary
+ * shoulders that step in partway up, a broken flat crest and scree at
+ * the foot. TowerRock is the shape: a table of radii by direction and
+ * height. The mesh, the collision, the ground on top and the climbing
+ * all read the same table, overhangs included.
  * TowerRock and plan() need no Three.js; create() builds the meshes.
  */
 (function (global) {
@@ -25,17 +30,56 @@
       Object.assign(this, spec);
       this.rows = Math.ceil((this.h + FOOT) / 0.45);
       this.cuts = this.fracture();
+      /* The blocks the tower is stacked from: sectors around it, bands
+         up it. Each block has its own reach; the walk from band to band
+         is bounded, so a block may jut out over the one below (an
+         overhang) but never floats. Some sectors are shoulders that
+         step in partway up, like a smaller tower against the main one. */
+      var r = InselAdventure.SeededRandom.source(3100 + this.seed * 7);
+      this.sectors = 6 + Math.floor(r() * 3);
+      this.bandH = 1.8 + r() * 0.9;
+      this.shade = r() * TAU;   // the side moss likes best
+      var bands = Math.ceil((this.h + FOOT) / this.bandH) + 2;
+      this.blocks = [];
+      this.shoulders = [];
+      for (var sector = 0; sector < this.sectors; sector++) {
+        var factor = 0.94 + r() * 0.12, column = [];
+        for (var band = 0; band < bands; band++) {
+          factor = clamp(factor + (r() - 0.5) * 0.23, 0.74, 1.20);
+          column.push(factor);
+        }
+        this.blocks.push(column);
+        this.shoulders.push(r() < 0.45 ? 0.42 + r() * 0.42 : 1.2);
+      }
       this.table = new Float32Array(SIDES * (this.rows + 1));
       for (var k = 0; k < SIDES; k++) {
-        var widest = 0;
-        /* From the top down and never narrower than above: no overhangs, so
-           there is one height for every spot. */
-        for (var i = this.rows; i >= 0; i--) {
-          widest = Math.max(widest + 0.012, this.sculpt(k / SIDES * TAU, i / this.rows * (this.h + FOOT) - FOOT));
-          this.table[i * SIDES + k] = widest;
+        for (var i = 0; i <= this.rows; i++) {
+          this.table[i * SIDES + k] =
+            this.sculpt(k / SIDES * TAU, i / this.rows * (this.h + FOOT) - FOOT);
         }
       }
       this.reach = Math.max.apply(null, this.table);
+    }
+    /** Reach factor of the block at a direction and height, steps kept sharp. */
+    blockAt(a, y) {
+      var u = (((a / TAU) % 1) + 1) % 1 * this.sectors;
+      var sector = Math.floor(u) % this.sectors, next = (sector + 1) % this.sectors;
+      var fu = u - Math.floor(u);
+      /* Strata dip a little, so the bands are not level rings. */
+      var v = (y + FOOT + 0.55 * around(this.seed + 2, a, y * 0.08, 1, 1.2)) / this.bandH;
+      var band = clamp(Math.floor(v), 0, this.blocks[0].length - 2), fv = clamp(v - band, 0, 1);
+      var across = smooth(0.90, 1, fu), up = smooth(0.80, 1, fv);
+      var low = mix(this.blocks[sector][band], this.blocks[next][band], across);
+      var high = mix(this.blocks[sector][band + 1], this.blocks[next][band + 1], across);
+      var factor = mix(low, high, up);
+      /* A shoulder sector steps in above its own top. */
+      var shoulder = mix(this.shoulders[sector], this.shoulders[next], across);
+      if (shoulder < 1) factor *= mix(1, 0.68, smooth(shoulder * this.h, shoulder * this.h + 1.3, y));
+      /* The fissure between two block columns. */
+      var edge = Math.min(fu, 1 - fu) * TAU / this.sectors;
+      factor *= 1 - 0.14 * smooth(0.11, 0.0, edge) *
+        (0.45 + 0.55 * Math.abs(around(this.seed + 17, a, y * 0.16, 2.2, 1)));
+      return factor;
     }
     /** Planes along which the rock once broke: direction, distance, how much they lean in. */
     fracture() {
@@ -43,23 +87,32 @@
       for (var i = 0; i < 26; i++) {
         /* The first ones shape the whole tower, the others take corners off the top. */
         var top = i > 13 ? 0.35 + r() * 0.5 : 0;
-        cuts.push({ a: (i < 9 ? i / 9 + r() * 0.08 : r()) * TAU, d: this.r * (0.80 + r() * 0.24), lean: 0.03 + r() * 0.15 + top * 0.5, from: top * this.h });
+        cuts.push({ a: (i < 9 ? i / 9 + r() * 0.08 : r()) * TAU, d: this.r * (0.66 + r() * 0.36), lean: 0.01 + r() * 0.10 + top * 0.4, from: top * this.h });
       }
       return cuts;
     }
     sculpt(a, y) {
       var t = clamp(y / this.h, 0, 1), s = this.seed;
-      var lobes = 1 + 0.20 * around(s, a, y * 0.06, 0.9, 0.5) + 0.09 * around(s + 9, a, y * 0.1, 2.6, 0.8);
-      var crack = 1 - 0.13 * Math.pow(1 - Math.abs(around(s + 4, a, y * 0.08, 2.1, 0.4)), 7);
+      var lobes = 1 + 0.10 * around(s, a, y * 0.06, 0.9, 0.5) + 0.05 * around(s + 9, a, y * 0.1, 2.6, 0.8);
+      /* Deep vertical fissures, not surface scratches. */
+      var crack = 1 - 0.24 * Math.pow(1 - Math.abs(around(s + 4, a, y * 0.05, 2.1, 0.3)), 7);
+      /* Sedimentary strata: hard bands jut, soft bands cave in, and the
+         ledge between them catches moss. */
       var layer = y * 0.42 + 0.9 * around(s + 2, a, y * 0.1, 1, 1.4), step = layer - Math.floor(layer);
-      var bench = 1 + 0.03 * (smooth(0.1, 0.5, step) - smooth(0.75, 1, step));
-      var block = 0.05 * around(s + 21, a, y * 0.12, 4.6, 3.1) + 0.022 * Math.sign(around(s + 23, a, y * 0.12, 3.4, 2.3)) + 0.02 * around(s + 25, a, y * 0.3, 11, 3);
-      var r = this.r * (1.16 - 0.14 * t - 0.12 * smooth(0.9, 1, t) + 0.14 * smooth(1.2, -FOOT, y)) * lobes;
+      var bench = 1 + 0.07 * (smooth(0.08, 0.42, step) - smooth(0.68, 1, step)) +
+        0.03 * around(s + 31, Math.floor(layer) * 0.7, 0, 0, 1);
+      var flake = 0.028 * around(s + 21, a, y * 0.12, 4.6, 3.1) +
+        0.016 * Math.sign(around(s + 23, a, y * 0.12, 3.4, 2.3));
+      /* Nearly straight walls with a scree flare at the foot: the taper
+         is small, the blocks and strata make the silhouette. */
+      var profile = 1.10 - 0.05 * smooth(0, 0.18, t) - 0.07 * smooth(0.55, 1, t) +
+        0.17 * smooth(1.2, -FOOT, y);
+      var r = this.r * profile * lobes * this.blockAt(a, y);
       for (var i = 0; i < this.cuts.length; i++) {
         var cut = this.cuts[i], c = Math.cos(a - cut.a);
         if (c > 0.2) r = Math.min(r, (cut.d - (y - cut.from) * cut.lean) / c);
       }
-      return Math.max(this.r * 0.45, r) * crack * bench * (1 + block);
+      return Math.max(this.r * 0.42, r) * crack * bench * (1 + flake);
     }
     /** Distance of the wall from the axis; y in metres above the foot. */
     radiusAt(a, y) {
@@ -67,18 +120,24 @@
       var v = clamp((y + FOOT) / (this.h + FOOT), 0, 1) * this.rows, i = Math.min(this.rows - 1, Math.floor(v)), fv = v - i, t = this.table;
       return mix(mix(t[i * SIDES + k], t[i * SIDES + k1], fu), mix(t[(i + 1) * SIDES + k], t[(i + 1) * SIDES + k1], fu), fv);
     }
-    /** Uneven top; share: 0 in the middle, 1 at the edge. */
-    crest(a, share) { return this.h + (1 - share * share) * (0.30 + 0.22 * around(this.seed + 40, a, share * 2, share * 1.4, 1)); }
+    /** Broken flat top, block by block; share: 0 in the middle, 1 at the edge. */
+    crest(a, share) {
+      var block = this.blockAt(a, this.h);
+      return this.h + (block - 0.98) * 1.1 +
+        (1 - share * share) * (0.16 + 0.20 * around(this.seed + 40, a, share * 2, share * 1.4, 1)) +
+        0.10 * around(this.seed + 43, a, share * 3, 3.2, 1);
+    }
     /** World height of the rock over a point, or null beside it. */
     heightAt(x, z) {
       var dx = x - this.x, dz = z - this.z, d = Math.hypot(dx, dz);
       if (d > this.reach) return null;
       var a = Math.atan2(dz, dx), top = this.topAt(a, d);
       if (top !== null) return top;
-      if (d > this.radiusAt(a, -FOOT)) return null;
-      var low = -FOOT, high = this.h;
-      for (var i = 0; i < 12; i++) { var mid = (low + high) / 2; if (this.radiusAt(a, mid) > d) low = mid; else high = mid; }
-      return this.y + low;
+      /* Overhangs: the highest ledge over the point is its height. */
+      for (var y = this.h; y >= -FOOT; y -= 0.225) {
+        if (this.radiusAt(a, y) >= d) return this.y + y;
+      }
+      return null;
     }
     /** Height of the top at a distance from the axis, null beside it. */
     topAt(a, d) {
@@ -202,37 +261,91 @@
   }
 
   /* ---------- Meshes ---------- */
-  function rockGeometry(THREE, rock) {
-    var pos = [], idx = [], i, k, rows = rock.rows, caps = [0.75, 0.45, 0.18, 0.001];
-    for (i = 0; i <= rows + caps.length; i++) for (k = 0; k < SIDES; k++) {
-      var a = k / SIDES * TAU, share = i > rows ? caps[i - rows - 1] : 1, r = rock.table[Math.min(i, rows) * SIDES + k], high = i / rows * (rock.h + FOOT);
-      /* Relief too small to matter for climbing: broken layers and flakes. */
-      if (i < rows) r += 0.17 * around(rock.seed + 51, a, high * 0.9, rock.r * 1.1, 1) + 0.11 * Math.sign(around(rock.seed + 53, a, high * 1.1, rock.r * 0.8, 1)) + 0.05 * around(rock.seed + 55, a, high * 2.4, rock.r * 2.6, 1);
-      r *= share;
-      pos.push(Math.cos(a) * r, i > rows ? rock.crest(a, share) : i / rows * (rock.h + FOOT) - FOOT, Math.sin(a) * r);
-      if (i) {
-        var p = i * SIDES + k, q = i * SIDES + (k + 1) % SIDES;
-        idx.push(p, q, p - SIDES, q, q - SIDES, p - SIDES);
+  /**
+   * The tower as stacked blocks with scree at its foot. coarse is the
+   * far twin: every second direction and row, no small scree.
+   */
+  function rockGeometry(THREE, rock, coarse) {
+    var pos = [], idx = [], i, k, rows = rock.rows, caps = [0.84, 0.58, 0.30, 0.001];
+    var sideStep = coarse ? 2 : 1, rowStep = coarse ? 2 : 1;
+    var ringRows = [];
+    for (i = 0; i <= rows; i += rowStep) ringRows.push(i);
+    if (ringRows[ringRows.length - 1] !== rows) ringRows.push(rows);
+    var rings = ringRows.length + caps.length, sides = SIDES / sideStep;
+    for (var ring = 0; ring < rings; ring++) {
+      var row = ring < ringRows.length ? ringRows[ring] : rows;
+      var share = ring < ringRows.length ? 1 : caps[ring - ringRows.length];
+      for (k = 0; k < sides; k++) {
+        var a = k * sideStep / SIDES * TAU;
+        var r = rock.table[row * SIDES + k * sideStep];
+        var high = row / rows * (rock.h + FOOT);
+        /* Broken flakes on the block faces, too small to climb on. */
+        if (ring < ringRows.length) r += 0.13 * around(rock.seed + 51, a, high * 0.9, rock.r * 1.1, 1) +
+          0.09 * Math.sign(around(rock.seed + 53, a, high * 1.1, rock.r * 0.8, 1)) +
+          0.04 * around(rock.seed + 55, a, high * 2.4, rock.r * 2.6, 1);
+        r *= share;
+        pos.push(Math.cos(a) * r,
+          ring < ringRows.length ? row / rows * (rock.h + FOOT) - FOOT : rock.crest(a, share),
+          Math.sin(a) * r);
+        if (ring) {
+          var at = ring * sides + k, q = ring * sides + (k + 1) % sides;
+          idx.push(at, q, at - sides, q, q - sides, at - sides);
+        }
+      }
+    }
+    /* Scree: fallen blocks around the foot, angular and half buried. */
+    if (!coarse) {
+      var sr = InselAdventure.SeededRandom.source(5200 + rock.seed * 13);
+      for (var b = 0; b < 30; b++) {
+        var ba = sr() * TAU, size = 0.24 + Math.pow(sr(), 1.6) * 0.85;
+        var dist = rock.radiusAt(ba, 0) + 0.2 + sr() * 2.0;
+        var cx = Math.cos(ba) * dist, cz = Math.sin(ba) * dist, cy = -0.25 + size * 0.35;
+        var turnY = sr() * TAU, tilt = (sr() - 0.5) * 0.9, first = pos.length / 3;
+        /* A squashed octahedron reads as a broken block, not a ball. */
+        var corners = [[1, 0, 0], [-1, 0, 0], [0, 0.72, 0], [0, -0.72, 0], [0, 0, 1], [0, 0, -1]];
+        corners.forEach(function (c) {
+          var lx = c[0] * size * (0.85 + sr() * 0.4), ly = c[1] * size, lz = c[2] * size * (0.85 + sr() * 0.4);
+          var rx = lx * Math.cos(turnY) - lz * Math.sin(turnY);
+          var rz = lx * Math.sin(turnY) + lz * Math.cos(turnY);
+          pos.push(cx + rx, cy + ly + rx * tilt * 0.4, cz + rz);
+        });
+        [[2, 0, 4], [2, 4, 1], [2, 1, 5], [2, 5, 0],
+         [3, 4, 0], [3, 1, 4], [3, 5, 1], [3, 0, 5]].forEach(function (f) {
+          idx.push(first + f[0], first + f[1], first + f[2]);
+        });
       }
     }
     var g = InselAdventure.MeshTools.bufferGeometry(THREE, { position: pos }, idx).toNonIndexed();
-    InselAdventure.NatureModels.creaseNormals(THREE, g, 0.86);
-    /* Damp and mossy at the foot and on ledges, streaks below the crest. */
+    InselAdventure.NatureModels.creaseNormals(THREE, g, 0.70);
+    /* Strata bands in warm and cool stone, moss on ledges, the top, the
+       shaded side and in the fissures, pale lichen on bare faces. */
     var at = g.attributes.position, nor = g.attributes.normal, col = new Float32Array(at.count * 3);
     for (i = 0; i < at.count; i++) {
       var y = at.getY(i), ang = Math.atan2(at.getZ(i), at.getX(i));
-      var tone = 0.94 + 0.12 * Math.sin(y * 2.1 + 3 * around(rock.seed + 33, ang, y * 0.1, 1.3, 3)) + 0.12 * around(rock.seed + 36, ang, y * 0.5, 3, 1);
-      /* Dark stripes where rain runs down from the crest. */
-      tone *= 1 - 0.5 * smooth(0.0, 0.4, around(rock.seed + 35, ang, y * 0.02, 7, 1)) * smooth(-0.1, 0.8, y / rock.h);
-      var moss = clamp(smooth(1.6, -0.2, y) * 0.7 + smooth(0.45, 0.85, nor.getY(i)) * 0.9 + (rock.overgrown(ang) ? 0.35 : 0), 0, 1) * (0.75 + 0.25 * around(rock.seed + 37, ang, y * 0.4, 5, 1));
-      col[i * 3] = tone * mix(1, 0.52, moss); col[i * 3 + 1] = tone * mix(0.98, 0.72, moss); col[i * 3 + 2] = tone * mix(0.94, 0.34, moss);
+      var layer = y * 0.42 + 0.9 * around(rock.seed + 2, ang, y * 0.1, 1, 1.4);
+      var band = Math.floor(layer), warm = 0.5 + 0.5 * around(rock.seed + 31, band * 0.7, 0, 0, 1);
+      var tone = 0.88 + 0.16 * warm + 0.07 * around(rock.seed + 36, ang, y * 0.5, 3, 1);
+      /* Dark streaks where rain runs down a fissure. */
+      var fissure = Math.pow(1 - Math.abs(around(rock.seed + 4, ang, y * 0.05, 2.1, 0.3)), 7);
+      tone *= 1 - 0.34 * fissure * smooth(-0.1, 0.8, y / rock.h);
+      var shaded = 0.5 + 0.5 * Math.cos(ang - rock.shade);
+      var moss = clamp(smooth(1.9, -0.2, y) * 0.75 +
+        smooth(0.38, 0.82, nor.getY(i)) * 0.95 +
+        shaded * 0.34 * smooth(0.1, 0.75, y / rock.h) +
+        fissure * 0.45 + (rock.overgrown(ang) ? 0.30 : 0), 0, 1) *
+        (0.72 + 0.28 * around(rock.seed + 37, ang, y * 0.4, 5, 1));
+      var lichen = smooth(0.55, 0.85, around(rock.seed + 41, ang, y * 0.55, 6, 1.6)) *
+        (1 - moss) * smooth(0.25, 0.65, Math.abs(nor.getY(i)) < 0.6 ? 1 : 0.3);
+      col[i * 3] = tone * mix(mix(1.04, 0.94, warm), 0.46, moss) + lichen * 0.22;
+      col[i * 3 + 1] = tone * mix(mix(0.99, 0.97, warm), 0.68, moss) + lichen * 0.24;
+      col[i * 3 + 2] = tone * mix(mix(0.90, 0.98, warm), 0.30, moss) + lichen * 0.16;
     }
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     return g;
   }
 
   /** Beyond this distance (m) a leaf is two triangles instead of eight. */
-  var VINES_FAR = 110;
+  var VINES_FAR = 110, ROCK_FAR = 300;
   /* Outline of a leaf: along the middle, across. */
   var IVY = [[0, 0], [-0.10, 0.24], [0.16, 0.56], [0.36, 0.27], [1, 0], [0.36, -0.27], [0.16, -0.56], [-0.10, -0.24]];
   /** Strands along the wall and over the edge, with leaves and a few flowers. */
@@ -310,6 +423,8 @@
     var leaves = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     rocks.forEach(function (rock) {
       rock.meshes = [new THREE.Mesh(rockGeometry(THREE, rock), options.rockMaterial), new THREE.Mesh(vineGeometry(THREE, rock), leaves)];
+      rock.farRock = rockGeometry(THREE, rock, true);
+      rock.farRock.scale(1 / rock.r, 1 / rock.r, 1 / rock.r);
       rock.meshes.forEach(function (mesh) {
         /* The rock surface takes the size of its larger pattern from the scale. */
         mesh.geometry.scale(1 / rock.r, 1 / rock.r, 1 / rock.r);
@@ -318,6 +433,7 @@
         mesh.castShadow = mesh.receiveShadow = true;
         group.add(mesh);
       });
+      rock.nearRock = rock.meshes[0].geometry;
       /* Same vertices, fewer triangles. */
       var near = rock.meshes[1].geometry, far = new THREE.BufferGeometry();
       Object.keys(near.attributes).forEach(function (name) { far.setAttribute(name, near.attributes[name]); });
@@ -325,10 +441,12 @@
       delete near.userData.simple;
       rock.vines = { near: near, far: far };
     });
-    /** Choose the detail of the vines for a viewer at (x, z). */
+    /** Choose the detail of the rock and its vines for a viewer at (x, z). */
     field.look = function (x, z) {
       rocks.forEach(function (rock) {
-        rock.meshes[1].geometry = Math.hypot(rock.x - x, rock.z - z) > VINES_FAR ? rock.vines.far : rock.vines.near;
+        var d = Math.hypot(rock.x - x, rock.z - z);
+        rock.meshes[1].geometry = d > VINES_FAR ? rock.vines.far : rock.vines.near;
+        rock.meshes[0].geometry = d > ROCK_FAR ? rock.farRock : rock.nearRock;
       });
     };
     return field;

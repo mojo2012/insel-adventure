@@ -1834,8 +1834,8 @@ class TreeRegistry {
     hp: hp, maxHp: hp, giant: false, felled: false, felledAt: 0,
     wood: IA.TreeAgeRules.woodFor(sizeRatio,
       type === "palm" ? 6 : (type === "pine" ? 12 : 10)),
-    label: sizeRatio < 0.45 && type !== "fruit" ? "Junger " + baseLabel
-      : sizeRatio > 1.45 && type !== "fruit" ? "Alter " + baseLabel
+    label: sizeRatio < 0.45 && type !== "fruit" && type !== "apple" ? "Junger " + baseLabel
+      : sizeRatio > 1.45 && type !== "fruit" && type !== "apple" ? "Alter " + baseLabel
       : baseLabel
   };
   this.trees.push(tree);
@@ -1885,7 +1885,7 @@ function pruneInlandPalms() {
    the size a broad tree or fir would have in the same place. */
 function thinTrees() {
   function plain(tree) { return tree.plain || { height: tree.height, r: tree.collider.r }; }
-  function rank(tree) { return (tree.giant ? 1000 : tree.type === "fruit" ? 500 : 0) + plain(tree).height; }
+  function rank(tree) { return (tree.giant ? 1000 : tree.type === "fruit" || tree.type === "apple" ? 500 : 0) + plain(tree).height; }
   treeRegistry.slice().sort(function (a, b) { return rank(b) - rank(a) || a.id - b.id; }).forEach(function (tree) {
     var room = IA.TreeSpacingRules.radiusFor(plain(tree).height, tree.type);
     if (siteTaken(tree.x, tree.z, 2) || !treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, plain(tree).r + 0.2) ||
@@ -2077,8 +2077,15 @@ function detailedTreeSize(x, z, s) {
   return { giant: s > 1.8, factor: factor, s: s * (config.treeScale * factor), width: rules.trunkWidthFactor(factor), crown: rules.crownFactor(factor) };
 }
 /* Fruit and nut trees (fruit-trees.js): each kind with its own shape, fruit
-   that can be picked hanging on the leaf sprays. */
+   hanging on the leaf sprays. An apple tree among them carries only 10 to
+   20 visible apples (13 to 19, see apple-trees.js): shaking the trunk
+   drops a few of them, never all, and climbing into the crown picks the
+   rest. The other kinds are picked at the trunk. The apple count and the
+   random draws behind it are part of the generated world, so they stay
+   exactly as they are; shaking and climbing only ever hide or show these
+   same apple instances. */
 var fruitTrees = [];
+var appleTrees = [];
 function isTreeFruit(type) { return !!IA.FruitTrees.KINDS[type]; }
 /** A ball of leaves of a crown, for finding twigs that fruit can hang on. */
 function leafBall(geo, position, quaternion, scale) {
@@ -2131,21 +2138,25 @@ function addFruitTree(x, z, s, kind) {
       1.25 * s, entries, tinted(TRUNK_COLS[i % TRUNK_COLS.length], [form.bark], 0));
   }
   /* These draws belong to the world: without them everything placed later
-     would move. The fruit has random numbers of its own. */
-  for (i = (13 + Math.floor(rng() * 7)) * 9; i > 0; i--) rng();
+     would move. The fruit has random numbers of its own. On an apple tree
+     the count is its crop: 13 to 19 visible apples. */
+  var count = 13 + Math.floor(rng() * 7);
+  for (i = count * 9; i > 0; i--) rng();
   var balls = blobs.map(function (e) { return leafBall(treeGeo[e.part], new THREE.Vector3(e.x, e.y, e.z), e.q, new THREE.Vector3(e.sx, e.sy, e.sz)); });
-  var fruit = IA.FruitTrees.hang(balls, Math.round(form.count * ageF), own).map(function (at) {
+  var fruit = IA.FruitTrees.hang(balls,
+    kind === "apple" ? count : Math.round(form.count * ageF), own).map(function (at) {
     var size = 1.05 + own() * 0.3;
     return addInstance(kind, at[0], at[1] - form.drop * size, at[2], qEuler((own() - 0.5) * 0.3, own() * 6.283, (own() - 0.5) * 0.3),
       size, size, size, form.colours[Math.floor(own() * form.colours.length)]);
   });
   var col = addCollider(x, z, 0.25 * tsx);
-  var tree = registerTree("fruit", x, z, s, entries.concat(fruit), col, th + mainRad * form.squash * 1.6);
+  var tree = registerTree(kind === "apple" ? "apple" : "fruit", x, z, s, entries.concat(fruit), col, th + mainRad * form.squash * 1.6);
   tree.fruit = kind;
   tree.label = IA.PitRules.fruitInfo(kind).treeLabel;
   tree.crownR = reach;
   tree.plain = { height: plainTh + plainRad * 1.2, r: 0.25 * 1.25 * s };
   fruitTrees.push({ x: x, z: z, entries: fruit, tree: tree });
+  if (kind === "apple") appleTrees.push({ x: x, z: z, entries: fruit, tree: tree });
   return tree;
 }
 var FIR = IA.TreeSpecies.PINE[0];
@@ -3192,7 +3203,7 @@ function detailedTreeFadeSpec(tree) {
   var s = tree.s;
   var crownR = tree.type === "palm" ? 3.4 * s
     : tree.type === "pine" ? 1.95 * s
-    : tree.type === "fruit" ? tree.crownR : 2.7 * s;
+    : tree.type === "fruit" || tree.type === "apple" ? tree.crownR : 2.7 * s;
   tree.fadeSpec = {
     x: tree.x, z: tree.z, baseY: groundH(tree.x, tree.z),
     height: Math.max(tree.height, 2), crownR: crownR,
@@ -4416,7 +4427,9 @@ LANDMARKS.forEach(function (lm) {
 addWoodNodeNear(LAKES[0].x + LAKES[0].r * 0.85, LAKES[0].z + LAKES[0].r * 0.33);
 addNode("berry", LAKES[0].x - LAKES[0].r * 0.91, LAKES[0].z - LAKES[0].r * 0.22);
 addNode("berry", LAKES[1].x + LAKES[1].r * 0.87, LAKES[1].z - LAKES[1].r * 0.37);
-/* Every fruit tree is a node: picking removes only the fruit. */
+/* Every fruit tree is a node: picking removes only the fruit. An apple
+   tree is shaken instead, and which apples still hang on it lives in
+   the AppleCrop state, not in the node timer. */
 fruitTrees.forEach(function (t) {
   nodes.push({
     type: t.tree.fruit, x: t.x, z: t.z, tree: t.tree,
@@ -4686,6 +4699,136 @@ waterCourse.plan.stones.forEach(function (q, i) {
   });
 })();
 
+/* More stone and reeds along both banks of every river and tributary,
+   following the meandering course station by station: reed clumps in the
+   shallows and on the wet bank edge where the water is calm, scree and
+   medium rocks at the waterline, hammer-smashable boulders and gatherable
+   stone piles on the dry bank above. Cluster noise leaves open stretches
+   to drink, fish and swim, and fords, bridges, trails, the spawn and
+   landmark clearings stay free. Appended after the reed belts, the
+   boulders and the resource nodes, with its own seeded RNG swapped in,
+   so reed-clump, boulder and node numbers in old saves stay valid.
+   Scree, rocks and reeds are instanced in the chunk batcher; boulder
+   groups are distance-culled like the others. */
+var bankStats = { reeds: 0, scree: 0, mediumRocks: 0, boulders: 0, stoneNodes: 0 };
+(function plantRiverBanks() {
+  var bankRng = mulberry(20261226);
+  var mainRng = rng;
+  rng = bankRng;
+  try {
+    var rand = bankRng;
+    var density = softwareRenderer ? 0.55 : 1;
+    var bankNodes = [];
+    function clear(x, z, margin, fordLimit) {
+      if (siteTaken(x, z, 1) || bridgeNear(x, z, margin) ||
+          trailDist(x, z) < margin || nodeCovers(x, z) ||
+          vineRocks.near(x, z, 0) || landmarkDist(x, z) < 26 ||
+          Math.hypot(x - SPAWN.x, z - SPAWN.z) < 42) return false;
+      var ri = riverInfo(x, z);
+      return !(ri && ri.ford > fordLimit);
+    }
+    terrain.riverSurface.rivers.forEach(function (river) {
+      river.stations.forEach(function (p) {
+        if (p.level < 0.35) return;   // the mouth is sea, not bank
+        var calm = 1 - clamp(p.fall * 1.7 + p.steep * 0.55, 0, 1);
+        var rocky = 0.45 + 0.55 * clamp(p.fall * 2 + p.steep, 0, 1);
+        ["left", "right"].forEach(function (name) {
+          var side = name === "left" ? -1 : 1;
+          var shore = p[name].d;
+          if (shore < 1.1) return;
+          /* Stretches of bank that grow thick, and open ones between. */
+          var cluster = smooth(-0.05, 0.45,
+            vnoise(p.x * 0.010 + side * 17.3, p.z * 0.010 - 9.1));
+          function at(off) {
+            var along = (rand() - 0.5) * 2.4;
+            return { x: p.x - p.tz * side * off + p.tx * along,
+                     z: p.z + p.tx * side * off + p.tz * along };
+          }
+          /* Reed clumps on the wet bank edge, behind the reed belt. */
+          if (rand() < (0.16 + 0.64 * cluster) * calm * density) {
+            var rp = at(shore + 1.7 + rand() * 1.7), rh = groundH(rp.x, rp.z);
+            if (rh > p.level - 0.55 && rh < p.level + 1.15 && rh > 0.35 &&
+                waterDepthAt(rp.x, rp.z) < 0.75 && clear(rp.x, rp.z, 4, 0.6)) {
+              addReedCluster(rp.x, rp.z);
+              bankStats.reeds++;
+            }
+          }
+          /* And in the shallows, filling the belt where it is thick. */
+          if (rand() < 0.40 * cluster * calm * density) {
+            var sp = at(Math.max(1.5, shore - 0.1 + rand() * 0.9));
+            var sh = groundH(sp.x, sp.z);
+            if (sh > p.level - 0.85 && sh < p.level + 0.45 && sh > 0.3 &&
+                waterDepthAt(sp.x, sp.z) < 1.0 && clear(sp.x, sp.z, 4, 0.6)) {
+              addReedCluster(sp.x, sp.z);
+              bankStats.reeds++;
+            }
+          }
+          /* Scree at the waterline, wet and dark. */
+          if (rand() < 0.62 * rocky * (0.35 + 0.65 * cluster) * density) {
+            var count = 1 + Math.floor(rand() * 3);
+            for (var k = 0; k < count; k++) {
+              var kp = at(Math.max(1.2, shore - 0.4 + rand() * 3.6));
+              var kh = groundH(kp.x, kp.z), ks = 0.16 + rand() * rand() * 0.55;
+              if (kh < p.level - 0.5 || waterDepthAt(kp.x, kp.z) > 0.45 ||
+                  !clear(kp.x, kp.z, 3, 0.55)) continue;
+              addInstance("rock", kp.x, groundBaseY(kp.x, kp.z, ks * 0.6) + ks * 0.14,
+                kp.z, qEuler(rand() * 3, rand() * 3, rand() * 3),
+                ks * (0.85 + rand() * 0.6), ks * (0.55 + rand() * 0.45),
+                ks * (0.85 + rand() * 0.6),
+                Math.hypot(kp.x - VOLCANO.x, kp.z - VOLCANO.z) < VOLCANO.r
+                  ? pick(BASALT_COLS) : pick(WET_STONE_COLS));
+              bankStats.scree++;
+            }
+          }
+          /* Medium rocks on the bank above the water. */
+          if (rand() < 0.20 * rocky * density) {
+            var mp = at(shore + 0.8 + rand() * 3.2), ms = 0.65 + rand() * 0.85;
+            var mh = groundH(mp.x, mp.z);
+            if (mh > p.level - 0.25 && mh < p.level + 3 && groundSlope(mp.x, mp.z) < 1.05 &&
+                waterDepthAt(mp.x, mp.z) < 0.3 && clear(mp.x, mp.z, ms + 5, 0.35)) {
+              addRock(mp.x, mp.z, ms);
+              bankStats.mediumRocks++;
+            }
+          }
+          /* A smashable boulder now and then, clear of every crossing. */
+          if (rand() < 0.016 * (0.5 + rocky) * density) {
+            var bs = 1.35 + rand() * 1.25;
+            var bp = at(shore + bs + 1.6 + rand() * 3), bh = groundH(bp.x, bp.z);
+            var spaced = boulders.every(function (b) {
+              return Math.hypot(b.x - bp.x, b.z - bp.z) > bs + b.s + 4.5;
+            });
+            if (spaced && bh > 0.8 && bh < p.level + 4.5 &&
+                groundSlope(bp.x, bp.z) < 0.95 && waterDepthAt(bp.x, bp.z) < 0.2 &&
+                Math.hypot(bp.x - SPAWN.x, bp.z - SPAWN.z) > 64 &&
+                landmarkDist(bp.x, bp.z) > 32 &&
+                clear(bp.x, bp.z, bs + 8, 0.3) && !bridgeNear(bp.x, bp.z, bs + 6)) {
+              addBoulder(bp.x, bp.z, bs);
+              bankStats.boulders++;
+            }
+          }
+          /* Gatherable stone piles along the bank. */
+          if (rand() < 0.022 * density) {
+            var np = at(shore + 1.2 + rand() * 2.6), nh = groundH(np.x, np.z);
+            var nodeSpaced = bankNodes.every(function (n) {
+              return Math.hypot(n.x - np.x, n.z - np.z) > 16;
+            }) && nodes.every(function (n) {
+              return Math.hypot(n.x - np.x, n.z - np.z) > 7;
+            }) && boulders.every(function (b) {
+              return Math.hypot(b.x - np.x, b.z - np.z) > b.s + 2.5;
+            });
+            if (nodeSpaced && nh > p.level - 0.1 && groundSlope(np.x, np.z) < 0.9 &&
+                waterDepthAt(np.x, np.z) < 0.2 && clear(np.x, np.z, 8, 0.35)) {
+              addNode("stone", np.x, np.z);
+              bankNodes.push(np);
+              bankStats.stoneNodes++;
+            }
+          }
+        });
+      });
+    });
+  } finally { rng = mainRng; }
+})();
+
 /* Mountain slope dressing: patchy alpine shrubs, embedded rock
    outcrops, scree and small wind-bent pines on ledges and gentler
    pockets. Clustered by noise, never on cliffs, trails or in water;
@@ -4780,7 +4923,7 @@ ring.visible = false; ring.renderOrder = 3;
 scene.add(ring);
 /* What the ring belongs to right now, and how it gets there: it follows its
    target exactly, but the step from one target to the next is spread out. */
-var ringGoal = { on: false, kind: "", position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: 1 };
+var ringGoal = { on: false, kind: "", position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: 1, color: new THREE.Color(0xfff1cf) };
 var ringShown = { kind: "", at: new THREE.Vector3(), off: new THREE.Vector3(), scaleOff: 0, opacity: 0 };
 function moveRing(dt, tNow) {
   var goal = ringGoal, shown = ringShown;
@@ -4788,7 +4931,17 @@ function moveRing(dt, tNow) {
     var jump = goal.position.distanceTo(shown.at), far = jump > 4.5 || shown.opacity < 0.02;
     /* Far away: fade out here first, then in over there. */
     if (far && goal.kind !== shown.kind && shown.opacity >= 0.02) { fadeRing(0, dt, tNow); return; }
-    if (far) { shown.off.set(0, 0, 0); shown.scaleOff = 0; ring.quaternion.copy(goal.quaternion); }
+    if (far) {
+      shown.off.set(0, 0, 0); shown.scaleOff = 0;
+      ring.quaternion.copy(goal.quaternion); ring.material.color.copy(goal.color);
+      /* With a tool in hand the ring draws together out of the action sector. */
+      if (sectorState.shown > 0.2) {
+        var out = Math.min(sectorState.reach * 0.5, 2.2);
+        shown.off.set(S.px + Math.sin(S.face) * out - goal.position.x, 0, S.pz + Math.cos(S.face) * out - goal.position.z);
+        if (shown.off.length() > 3) shown.off.setLength(3);
+        shown.scaleOff = Math.max(0.5, out - goal.scale);
+      }
+    }
     else if (goal.kind !== shown.kind || jump > 0.8) {
       shown.off.subVectors(ring.position, goal.position);
       shown.scaleOff = ring.scale.x - goal.scale;
@@ -4799,6 +4952,7 @@ function moveRing(dt, tNow) {
     ring.position.addVectors(goal.position, shown.off);
     ring.scale.setScalar(goal.scale + shown.scaleOff);
     ring.quaternion.slerp(goal.quaternion, 1 - Math.exp(-dt * 12));
+    ring.material.color.lerp(goal.color, 1 - Math.exp(-dt * 8));
   }
   fadeRing(goal.on ? 1 : 0, dt, tNow);
 }
@@ -4818,6 +4972,158 @@ function layFlat(mesh, x, z, yOff) {
   mesh.quaternion.setFromUnitVectors(_zAxis, groundNormal(x, z).clone());
 }
 scene.add(ghostRing);
+
+/* Action sector (Mockup B): while a tool is in hand, a 120-degree
+   sector on the ground shows where it can act - very light fill,
+   dashed side lines and a dashed outer reach arc, following the
+   terrain and the player's facing. Greenish with a valid target or
+   context inside, reddish without. */
+var SECTOR_RINGS = 12, SECTOR_SEGS = 28;
+var sectorGeo = new THREE.BufferGeometry();
+sectorGeo.setAttribute("position", new THREE.BufferAttribute(
+  new Float32Array((SECTOR_RINGS + 1) * (SECTOR_SEGS + 1) * 3), 3));
+(function () {
+  var index = [];
+  for (var r = 0; r < SECTOR_RINGS; r++) {
+    for (var s = 0; s < SECTOR_SEGS; s++) {
+      var a = r * (SECTOR_SEGS + 1) + s, b = a + SECTOR_SEGS + 1;
+      index.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  }
+  sectorGeo.setIndex(index);
+})();
+var sectorFill = new THREE.Mesh(sectorGeo, new THREE.MeshBasicMaterial({
+  color: 0x9fe8b0, transparent: true, opacity: 0.10,
+  depthWrite: false, side: THREE.DoubleSide }));
+sectorFill.visible = false; sectorFill.renderOrder = 2;
+sectorFill.frustumCulled = false;
+scene.add(sectorFill);
+var sectorLineGeo = new THREE.BufferGeometry();
+sectorLineGeo.setAttribute("position", new THREE.BufferAttribute(
+  new Float32Array((SECTOR_SEGS + 3) * 3), 3));
+var sectorLine = new THREE.Line(sectorLineGeo, new THREE.LineDashedMaterial({
+  color: 0xeaffea, transparent: true, opacity: 0.85,
+  dashSize: 0.35, gapSize: 0.22, depthWrite: false }));
+sectorLine.visible = false; sectorLine.renderOrder = 3;
+sectorLine.frustumCulled = false;
+scene.add(sectorLine);
+/* shown: how far the sector is faded in; focus: how far it stands back
+   because the ring marks a target. */
+var sectorState = { key: "", valid: false, on: false, reach: 0, shown: 0, focus: 0 };
+var SECTOR_LOOK = {
+  valid: { fill: new THREE.Color(0x9fe8b0), line: new THREE.Color(0xeaffea), opacity: 0.12 },
+  idle: { fill: new THREE.Color(0xe86a5a), line: new THREE.Color(0xffb0a0), opacity: 0.09 }
+};
+function hideActionSector() {
+  sectorState.on = false;
+  sectorState.key = "";
+  sectorState.valid = false;
+}
+/** Sector and ring flow into each other instead of switching. */
+function fadeSector(dt) {
+  var st = sectorState, look = st.valid ? SECTOR_LOOK.valid : SECTOR_LOOK.idle;
+  var ease = 1 - Math.exp(-dt * 7);
+  /* What appears has its right colour at once, later changes flow. */
+  var tint = st.shown < 0.02 ? 1 : ease;
+  st.shown += ((st.on ? 1 : 0) - st.shown) * ease;
+  st.focus += ((ringGoal.on ? 1 : 0) - st.focus) * ease;
+  if (st.on) {
+    sectorFill.material.color.lerp(look.fill, tint);
+    sectorLine.material.color.lerp(look.line, tint);
+  }
+  var strength = st.shown * (1 - 0.6 * st.focus);
+  sectorFill.material.opacity = look.opacity * st.shown * (1 - 0.85 * st.focus);
+  sectorLine.material.opacity = 0.85 * strength;
+  sectorFill.visible = sectorLine.visible = st.shown > 0.02;
+}
+/** What is around that the equipped tool could work on. */
+function sectorContext(act, windfall) {
+  var tool = S.tools.equipped, reach = IA.ActionSector.reach(tool), ctx = {};
+  function inside(x, z) {
+    return IA.ActionSector.inSector(S.px, S.pz, S.face, x, z, reach);
+  }
+  var tree = S.nearTree;
+  if (tree && !tree.felled && inside(tree.x, tree.z)) {
+    if (tree.giant) ctx.giantTree = true; else ctx.tree = true;
+    if ((tree.form ? tree.form.id : tree.formId) === "birch") ctx.birch = true;
+  }
+  if (windfall && inside(windfall.x, windfall.z)) ctx.trunk = true;
+  if (S.nearBoulder && inside(S.nearBoulder.x, S.nearBoulder.z)) ctx.boulder = true;
+  if (S.nearReed && inside(S.nearReed.x, S.nearReed.z)) ctx.reed = true;
+  if (parts.aimed) ctx.building = true;
+  if (act) {
+    if (act.kind === "reap") ctx.grain = true;
+    if (act.kind === "till") ctx.fieldGround = true;
+    if (act.kind === "sow") ctx.sowField = true;
+    if (act.kind === "butcher") ctx.carcass = true;
+    if (act.kind === "cutGrass") ctx.grass = true;
+  }
+  if (tool === "rod" && castSpot()) ctx.water = true;
+  if (tool === "bow" || tool === "spear") {
+    gameAround().forEach(function (a) {
+      if (!a.dead && inside(a.x, a.z)) ctx.animal = true;
+    });
+  }
+  if (tool === "shovel" || tool === "trowel") {
+    /* An open pit can be deepened, planted or filled in. */
+    if (S.nearHole && inside(S.nearHole.x, S.nearHole.z)) ctx.ground = true;
+    else if (!digBlockReason(digSpot())) ctx.ground = true;
+  }
+  if (!ctx.grass && IA.TallGrass.TOOLS[tool] && tallGrassAhead()) ctx.grass = true;
+  return ctx;
+}
+function updateActionSector(act, windfall) {
+  var tool = S.tools.equipped;
+  var dialogOpen = document.body.classList.contains("dialogOpen");
+  if (!IA.ActionSector.shown({
+    tool: tool, owned: !!S.tools[tool], mode: S.mode,
+    swimming: S.swimming, diving: S.diving, climbing: !!climb,
+    resting: S.resting, sleeping: S.sleeping, dialogOpen: dialogOpen
+  })) { hideActionSector(); return; }
+  var reach = IA.ActionSector.reach(tool);
+  var valid = !!IA.ActionSector.applicable(tool, sectorContext(act, windfall));
+  sectorState.valid = valid;
+  sectorState.on = true;
+  sectorState.reach = reach;
+  /* Rebuild the terrain-following fan only when something moved. */
+  var key = tool + "|" + Math.round(S.px * 100) + "|" + Math.round(S.pz * 100) +
+    "|" + Math.round(S.face * 200);
+  if (key !== sectorState.key) {
+    sectorState.key = key;
+    var pos = sectorGeo.attributes.position.array, i = 0;
+    for (var r = 0; r <= SECTOR_RINGS; r++) {
+      var dist = reach * r / SECTOR_RINGS;
+      for (var s = 0; s <= SECTOR_SEGS; s++) {
+        var heading = S.face - IA.ActionSector.HALF +
+          IA.ActionSector.HALF * 2 * s / SECTOR_SEGS;
+        var x = S.px + Math.sin(heading) * dist;
+        var z = S.pz + Math.cos(heading) * dist;
+        pos[i++] = x;
+        pos[i++] = Math.max(groundH(x, z), waterLevelAt(x, z)) + 0.14;
+        pos[i++] = z;
+      }
+    }
+    sectorGeo.attributes.position.needsUpdate = true;
+    var line = sectorLineGeo.attributes.position.array, j = 0;
+    line[j++] = S.px;
+    line[j++] = Math.max(groundH(S.px, S.pz), waterLevelAt(S.px, S.pz)) + 0.16;
+    line[j++] = S.pz;
+    for (var s2 = 0; s2 <= SECTOR_SEGS; s2++) {
+      var h2 = S.face - IA.ActionSector.HALF +
+        IA.ActionSector.HALF * 2 * s2 / SECTOR_SEGS;
+      var x2 = S.px + Math.sin(h2) * reach;
+      var z2 = S.pz + Math.cos(h2) * reach;
+      line[j++] = x2;
+      line[j++] = Math.max(groundH(x2, z2), waterLevelAt(x2, z2)) + 0.16;
+      line[j++] = z2;
+    }
+    line[j++] = S.px;
+    line[j++] = Math.max(groundH(S.px, S.pz), waterLevelAt(S.px, S.pz)) + 0.16;
+    line[j++] = S.pz;
+    sectorLineGeo.attributes.position.needsUpdate = true;
+    sectorLine.computeLineDistances();
+  }
+}
 
 /* ================= Buildings ================= */
 var softSprite = glowTexture(0.5, 0.55);
@@ -9274,6 +9580,9 @@ function nodeHeight(node) {
   return ground + (isTreeFruit(node.type) ? 1.75 : node.type === "berry" ? 0.75 : 0.08);
 }
 function collect(node) {
+  /* Apples are never picked wholesale from the ground: shaking the
+     trunk drops a few, climbing harvests the rest. */
+  if (node.type === "apple") { shakeAppleTree(node.tree); return; }
   beginAction("pick", { x: node.x, z: node.z, r: isTreeFruit(node.type) ? 0.3 : 0, height: nodeHeight(node) }, function () {
     if (!node.available) return;
     var item = ITEMS[node.type];
@@ -9319,6 +9628,299 @@ function pickNut(palm) {
   if (!palmNuts.take(palm.id, ripeNutsOf(palm).length, absHours())) return false;
   showNuts(palm);
   gainItem("coconut", ITEMS.coconut.give);
+  return true;
+}
+
+/* Apples on wild and planted apple trees (rules in apple-trees.js).
+   A target is either a registered wild tree or the pseudo-tree of a
+   planted one; both carry 10 to 20 visible apples at their original
+   size. Shaking drops a diminishing few as pickable fallen apples and
+   never the reserve; climbing into the crown and pressing E picks
+   every apple that is still hanging. */
+var appleCrop = new IA.AppleCrop();
+var shakingHoles = new Set();
+function isPlantedAppleHole(hole) {
+  return !!hole && hole.plantedAt != null && (hole.fruit === "apple" || !hole.fruit);
+}
+/** The planted apple tree of a pit as a climbable, shakeable target. */
+function plantedAppleTree(hole) {
+  var tree = hole._appleTree || (hole._appleTree = {
+    type: "apple", planted: true, hole: hole, label: "Dein Apfelbaum"
+  });
+  tree.x = hole.x; tree.z = hole.z;
+  tree.s = (hole.scale || 1) * config.treeScale;
+  tree.height = 5.2 * tree.s;
+  return tree;
+}
+function appleKeyOf(target) {
+  if (!target.planted) return target.id;
+  var hole = target.hole;
+  /* Rounded like the save file, so the key survives saving. */
+  return "p" + (Math.round(hole.x * 10) / 10) + "," + (Math.round(hole.z * 10) / 10);
+}
+function appleEntriesOf(tree) {
+  return tree.entries.filter(function (e) { return e.part === "apple"; });
+}
+function appleCapacity(target) {
+  return target.planted ? IA.AppleCrop.PLANTED : appleEntriesOf(target).length;
+}
+/** Apples still hanging on this tree. */
+function applesLeft(target) {
+  if (!target) return 0;
+  if (target.planted && holeAgeDays(target.hole) <
+      IA.PitRules.fruitInfo("apple").matureDays) return 0;
+  return appleCrop.left(appleKeyOf(target), appleCapacity(target), absHours());
+}
+/** Apples shaking can never bring down on this tree. */
+function appleReserve(target) {
+  return IA.AppleCrop.reserve(appleCapacity(target));
+}
+/** Shows exactly the apples that still hang on the tree. */
+function showApples(target) {
+  if (!target) return;
+  var present = {};
+  appleCrop.present(appleKeyOf(target), appleCapacity(target), absHours())
+    .forEach(function (index) { present[index] = true; });
+  if (target.planted) {
+    (target.hole.appleMeshes || []).forEach(function (mesh, index) {
+      mesh.visible = !!present[index];
+    });
+    return;
+  }
+  appleEntriesOf(target).forEach(function (entry, index) {
+    var gone = !present[index];
+    if (!!entry.gone === gone) return;
+    entry.gone = gone;
+    if (entry.mesh && !target.felled) writeEntry(entry, 1);
+  });
+}
+function showAllWildApples() {
+  appleTrees.forEach(function (t) { if (!t.tree.removed) showApples(t.tree); });
+}
+/** Where the hanging apples of a tree are, by apple index. */
+function applePositions(target) {
+  if (target.planted) {
+    var at = new THREE.Vector3(), size = new THREE.Vector3();
+    return (target.hole.appleMeshes || []).map(function (mesh) {
+      mesh.getWorldPosition(at);
+      mesh.getWorldScale(size);
+      return { x: at.x, y: at.y, z: at.z, scale: size.x, color: 0xd92323 };
+    });
+  }
+  return appleEntriesOf(target).map(function (entry) {
+    return { x: entry.x, y: entry.y, z: entry.z, scale: entry.sx, color: entry.color };
+  });
+}
+
+/* Fallen apples: they drop out of the crown, bounce, roll a little
+   and then lie under their tree until they are picked up. */
+var fallenApples = [];
+var fallenAppleMat = null;
+function spawnFallenApple(at, fromX, fromZ, delay, landed) {
+  if (!fallenAppleMat) {
+    fallenAppleMat = PARTS.apple.material.clone();
+    fallenAppleMat.color.setHex(0xd92323);
+  }
+  /* Never let fallen fruit pile up without bound. */
+  while (fallenApples.length >= 120) {
+    var old = fallenApples.findIndex(function (a) { return a.landed; });
+    removeFallenApple(fallenApples[old >= 0 ? old : 0]);
+  }
+  var mesh = new THREE.Mesh(treeGeo.apple, fallenAppleMat);
+  mesh.scale.setScalar(at.scale || 1.05);
+  mesh.position.set(at.x, at.y, at.z);
+  mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+  mesh.castShadow = true;
+  scene.add(mesh);
+  var dx = at.x - fromX, dz = at.z - fromZ, d = Math.hypot(dx, dz) || 1;
+  var out = 0.35 + Math.random() * 0.85;
+  var apple = {
+    mesh: mesh, x: at.x, y: at.y, z: at.z, scale: at.scale || 1.05,
+    radius: 0.09 * (at.scale || 1.05),
+    vx: dx / d * out + (Math.random() - 0.5) * 0.5, vy: 0,
+    vz: dz / d * out + (Math.random() - 0.5) * 0.5,
+    delay: delay || 0, landed: !!landed, bounces: 0,
+    rollSpeed: 0, rollDir: Math.random() * Math.PI * 2,
+    spinAxis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5,
+      Math.random() - 0.5).normalize(),
+    spin: 3 + Math.random() * 5
+  };
+  if (apple.landed) apple.y = groundH(apple.x, apple.z) + apple.radius;
+  fallenApples.push(apple);
+  return apple;
+}
+function removeFallenApple(apple) {
+  var at = fallenApples.indexOf(apple);
+  if (at >= 0) fallenApples.splice(at, 1);
+  scene.remove(apple.mesh);
+}
+function clearFallenApples() {
+  fallenApples.slice().forEach(removeFallenApple);
+}
+function updateFallenApples(dt) {
+  for (var i = fallenApples.length - 1; i >= 0; i--) {
+    var a = fallenApples[i];
+    if (a.delay > 0) { a.delay -= dt; continue; }
+    if (a.landed) {
+      if (a.rollSpeed > 0.04) {
+        var nx = a.x + Math.sin(a.rollDir) * a.rollSpeed * dt;
+        var nz = a.z + Math.cos(a.rollDir) * a.rollSpeed * dt;
+        if (waterDepthAt(nx, nz) > 0.12) a.rollSpeed = 0;
+        else {
+          a.x = nx; a.z = nz;
+          a.y = groundH(a.x, a.z) + a.radius;
+          a.mesh.rotateOnWorldAxis(
+            new THREE.Vector3(Math.cos(a.rollDir), 0, -Math.sin(a.rollDir)),
+            a.rollSpeed * dt / Math.max(a.radius, 0.01));
+          a.rollSpeed *= Math.exp(-dt * 2.6);
+        }
+      }
+    } else {
+      a.vy -= 12 * dt;
+      a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt;
+      a.mesh.rotateOnWorldAxis(a.spinAxis, a.spin * dt);
+      var floor = groundH(a.x, a.z) + a.radius;
+      if (a.y <= floor) {
+        a.y = floor;
+        if (Math.abs(a.vy) > 1.3 && a.bounces < 3) {
+          a.vy = -a.vy * 0.38;
+          a.vx *= 0.72; a.vz *= 0.72;
+          a.bounces++;
+          if (Math.hypot(a.x - S.px, a.z - S.pz) < 16) {
+            noiseBurst(0.06, 500 + Math.random() * 300, 0.10);
+          }
+        } else {
+          a.landed = true;
+          a.vy = 0;
+          var speed = Math.hypot(a.vx, a.vz);
+          a.rollDir = speed > 0.05 ? Math.atan2(a.vx, a.vz)
+            : Math.random() * Math.PI * 2;
+          a.rollSpeed = speed * 0.8 + Math.random() * 0.35;
+          if (Math.hypot(a.x - S.px, a.z - S.pz) < 16) {
+            noiseBurst(0.07, 420, 0.12);
+          }
+        }
+      }
+    }
+    a.mesh.position.set(a.x, a.y, a.z);
+  }
+}
+function nearestFallenApple(maxDist) {
+  var best = null, bestD = maxDist;
+  fallenApples.forEach(function (a) {
+    if (!a.landed) return;
+    var d = Math.hypot(a.x - S.px, a.z - S.pz);
+    if (d < bestD) { bestD = d; best = a; }
+  });
+  return best;
+}
+function pickupFallenApple(apple) {
+  if (!apple || fallenApples.indexOf(apple) < 0) return;
+  beginAction("pick", { x: apple.x, z: apple.z, r: 0,
+    height: groundH(apple.x, apple.z) - S.py + 0.08 }, function () {
+    if (fallenApples.indexOf(apple) < 0) return;
+    removeFallenApple(apple);
+    gainItem("apple", 1);
+  });
+}
+function serializeFallenApples() {
+  return fallenApples.slice(0, 120).map(function (a) {
+    return [r2(a.x), r2(a.y), r2(a.z), r2(a.scale)];
+  });
+}
+function restoreFallenApples(list) {
+  clearFallenApples();
+  if (!Array.isArray(list)) return;
+  list.slice(0, 120).forEach(function (entry) {
+    if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[2])) return;
+    var scale = saveNum(entry[3], 1.05, 0.4, 2.5);
+    var ground = groundH(entry[0], entry[2]) + 0.09 * scale;
+    var y = isFinite(entry[1]) ? Math.max(entry[1], ground) : ground;
+    spawnFallenApple({ x: entry[0], y: y, z: entry[2], scale: scale },
+      entry[0], entry[2], 0, y <= ground + 0.05);
+  });
+}
+
+/** Shake an apple tree from the ground: a few apples fall down. */
+function shakeAppleTree(target) {
+  if (!target || target.felled) return false;
+  var left = applesLeft(target);
+  if (left <= appleReserve(target)) {
+    toast(left > 0
+      ? "Die restlichen " + left + " Äpfel sitzen zu fest — klettere " +
+        "hinauf und ernte sie oben in der Krone mit E."
+      : "Keine Äpfel mehr an diesem Baum — sie wachsen über die " +
+        "nächsten Tage nach.");
+    sfx.denied();
+    return false;
+  }
+  if (S.stamina < 2) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return false;
+  }
+  beginAction("pick", { x: target.x, z: target.z, r: 0.3, height: 1.5 },
+    function () {
+      if (target.felled) return;
+      var positions = applePositions(target);
+      var present = appleCrop.present(appleKeyOf(target),
+        appleCapacity(target), absHours());
+      /* The lowest apples let go first, with a little chance mixed in. */
+      var ordered = present.slice().sort(function (a, b) {
+        return (positions[a].y + Math.random() * 1.4) -
+          (positions[b].y + Math.random() * 1.4);
+      });
+      var taken = appleCrop.shake(appleKeyOf(target),
+        appleCapacity(target), absHours(), Math.random(), ordered);
+      if (!taken.length) {
+        toast("Kein Apfel fällt — die restlichen sitzen zu fest. " +
+          "Klettere hinauf und ernte sie oben in der Krone mit E.");
+        sfx.denied();
+        return;
+      }
+      S.stamina = clamp(S.stamina - 2, 0, 100);
+      if (target.planted) {
+        target.hole.lastHarvest = absHours();
+        target.hole.shake = 1.6;
+        shakingHoles.add(target.hole);
+      } else {
+        target.shake = 1.6;
+        target.shakeAmp = 1.9;
+        shakingTrees.add(target);
+      }
+      showApples(target);
+      var crownY = groundH(target.x, target.z) + (target.height || 6) * 0.68;
+      noiseBurst(0.45, 2400, 0.20);
+      chipBurst(target.x, crownY, target.z, 0x5da24e, 18, 3.2, 1.2);
+      taken.forEach(function (index, order) {
+        spawnFallenApple(positions[index], target.x, target.z, order * 0.13);
+      });
+      var rest = applesLeft(target);
+      toast(taken.length + (taken.length === 1 ? " Apfel fällt" : " Äpfel fallen") +
+        " herunter — hebe " + (taken.length === 1 ? "ihn" : "sie") +
+        " vom Boden auf." +
+        (rest <= appleReserve(target)
+          ? " Die restlichen " + rest + " sitzen zu fest zum Schütteln; " +
+            "für die musst du hinaufklettern."
+          : " Noch " + rest + " Äpfel hängen oben."));
+      recordDiscovery("milestone", "appleShake", "Apfelbaum geschüttelt");
+      refreshHUD();
+      saveGame("action");
+    });
+  return true;
+}
+/** Pick every remaining apple from up in the crown. */
+function pickAllApples(target) {
+  var taken = appleCrop.takeAll(appleKeyOf(target),
+    appleCapacity(target), absHours());
+  if (!taken.length) return false;
+  if (target.planted) target.hole.lastHarvest = absHours();
+  showApples(target);
+  gainItem("apple", taken.length);
+  toast("+" + taken.length + " Äpfel — alle übrigen aus der Krone " +
+    "gepflückt! Sie wachsen über die nächsten Tage nach.");
+  recordDiscovery("milestone", "appleCrown", "Äpfel in der Krone geerntet");
+  saveGame("action");
   return true;
 }
 
@@ -10615,7 +11217,14 @@ function gainFelledWood(tree, extra, how) {
 function toastBlowsLeft(tree) {
   toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
 }
+/** A felled apple tree loses its crop; the regrown tree starts over. */
+function dropAppleCrop(tree) {
+  if (tree.type !== "apple" || tree.streamed) return;
+  appleCrop.takeAll(appleKeyOf(tree), appleCapacity(tree), absHours());
+  showApples(tree);
+}
 function fellTree(tree, silent) {
+  dropAppleCrop(tree);
   tree.felled = true;
   tree.felledAt = absHours();
   tree.shake = 0;
@@ -10686,6 +11295,7 @@ function stormFell(tree, dir, struck) {
     forestStreamer.chop(tree, absHours());
     Object.assign(forestStreamer.felled.get(tree.id), { dir: dir, windfall: kind });
   } else {
+    dropAppleCrop(tree);
     Object.assign(tree, { felled: true, felledAt: absHours(), hp: 0, shake: 0, fallDir: dir, windfall: kind });
   }
   initLogSegments(tree);
@@ -11396,6 +12006,8 @@ function regrowCheck() {
       });
     }
   });
+  /* Picked apples ripen again one after another over the days. */
+  showAllWildApples();
 }
 
 /* ================= Dug pits: plant, dig for water, fill in =================
@@ -11418,9 +12030,12 @@ function holeFruitInfo(hole) {
 }
 function holeFruitReady(hole) {
   var info = holeFruitInfo(hole);
-  return hole.plantedAt != null && info &&
-    holeAgeDays(hole) >= info.matureDays &&
-    absHours() - (hole.lastHarvest || 0) >= info.regrowHours;
+  if (hole.plantedAt == null || !info ||
+      holeAgeDays(hole) < info.matureDays) return false;
+  /* Apples hang one by one: ready while any are still on the tree.
+     Shaking and crown picking decide how they come down. */
+  if (isPlantedAppleHole(hole)) return applesLeft(plantedAppleTree(hole)) > 0;
+  return absHours() - (hole.lastHarvest || 0) >= info.regrowHours;
 }
 /* Pit depth stage 1-3 as a model scale for the hollow. */
 function pitDepthScale(hole) {
@@ -11489,6 +12104,26 @@ function hangFruit(g, blobs, rnd, part, count, look) {
   });
   g.add(fruit);
 }
+/**
+ * The apples of a planted apple tree, one mesh each on the leaf sprays,
+ * so the AppleCrop state can show exactly the ones still hanging.
+ */
+function hangPlantedApples(g, blobs, rnd, form) {
+  var spots = IA.FruitTrees.hang(blobs.map(function (b) { return b.ball; }),
+    IA.AppleCrop.PLANTED, rnd);
+  var appleM = new THREE.MeshStandardMaterial({
+    color: 0xd92323, vertexColors: true, roughness: 0.38, metalness: 0 });
+  return spots.map(function (spot) {
+    var size = (1.05 + rnd() * 0.3) / config.treeScale;
+    var mesh = new THREE.Mesh(treeGeo.apple, appleM);
+    mesh.position.set(spot[0], spot[1] - form.drop * size, spot[2]);
+    mesh.rotation.set((rnd() - 0.5) * 0.3, rnd() * 6.283, (rnd() - 0.5) * 0.3);
+    mesh.scale.setScalar(size);
+    mesh.castShadow = true;
+    g.add(mesh);
+    return mesh;
+  });
+}
 function makePlantedTree(hole, scale, fruit) {
   ensurePlantedMats();
   var g = new THREE.Group();
@@ -11520,7 +12155,11 @@ function makePlantedTree(hole, scale, fruit) {
     limb(new THREE.Vector3(Math.cos(sa) * 0.16, 0, Math.sin(sa) * 0.16), new THREE.Vector3(Math.cos(sa) * 1.1, cy + rnd() * 0.3, Math.sin(sa) * 1.1), 1.2);
   }
   addPlantedCrown(g, blobs, form.squash, rnd);
-  if (fruit) hangFruit(g, blobs, rnd, kind, form.count, { size: 1, drop: form.drop, colours: form.colours });
+  /* A planted apple tree carries 16 apples at their original size,
+     one mesh each; which of them hang is the AppleCrop state. */
+  hole.appleMeshes = [];
+  if (fruit && kind === "apple") hole.appleMeshes = hangPlantedApples(g, blobs, rnd, form);
+  else if (fruit) hangFruit(g, blobs, rnd, kind, form.count, { size: 1, drop: form.drop, colours: form.colours });
   g.scale.setScalar(scale);
   return g;
 }
@@ -11610,7 +12249,11 @@ function refreshHoleVisual(hole) {
       stage = "tree";
       var g = clamp(age / info.matureDays, 0, 1);
       scale = 0.15 + 0.85 * Math.pow(g, 1.3);
-      fruit = holeFruitReady(hole);
+      /* Apple meshes exist from maturity on; the crop state decides
+         which of them hang, so regrowing apples reappear one by one
+         without rebuilding the tree. */
+      fruit = isPlantedAppleHole(hole)
+        ? age >= info.matureDays : holeFruitReady(hole);
     }
   } else if (IA.PitRules.isPatch(hole)) {
     stage = "patch";
@@ -11625,7 +12268,12 @@ function refreshHoleVisual(hole) {
   var key = stage + "|" + (hole.fruit || "") + "|" + (hole.depth || 1) +
     "|" + Math.round(scale * 12) + "|" + (fruit ? 1 : 0) +
     "|" + Math.round(waterLevel * 6);
-  if (hole.visualKey === key) return;
+  if (hole.visualKey === key) {
+    if (stage === "tree" && isPlantedAppleHole(hole) && hole.appleMeshes) {
+      showApples(plantedAppleTree(hole));
+    }
+    return;
+  }
   hole.visualKey = key;
   var prevStage = hole.stage;
   hole.stage = stage;
@@ -11675,6 +12323,7 @@ function refreshHoleVisual(hole) {
         : makePlantedTree(hole, scale * config.treeScale, fruit);
     hole.stageGroup.position.set(hole.x, hole.y, hole.z);
     hole.group.add(hole.stageGroup);
+    if (isPlantedAppleHole(hole)) showApples(plantedAppleTree(hole));
     if (scale > 0.4 && !hole.collider) {
       hole.collider = addCollider(hole.x, hole.z,
         (hole.fruit === "berry" ? 0.34 : 0.44) * config.treeScale, true);
@@ -12119,6 +12768,9 @@ function fillInPit(hole) {
   });
 }
 function harvestHole(hole) {
+  /* A planted apple tree follows the wild rules: shake from the
+     ground, pick the rest from the crown. */
+  if (isPlantedAppleHole(hole)) { shakeAppleTree(plantedAppleTree(hole)); return; }
   var info = holeFruitInfo(hole);
   var type = hole.fruit || "apple";
   beginAction("pick", { x: hole.x, z: hole.z, r: 0.25, height: 1.5 }, function () {
@@ -12165,14 +12817,42 @@ function openChoiceMenu(at, fill) {
 function openPitMenu(hole) {
   if (hole) openChoiceMenu(hole, function (wrap) { fillPitMenu(wrap, hole); });
 }
+/** The shake choice for an apple tree, wild or planted. */
+function shakeChoice(target) {
+  var left = applesLeft(target), reserve = appleReserve(target);
+  return { icon: ICONS.apple, title: "Baum schütteln",
+    desc: left > reserve
+      ? "Den Stamm schütteln: ein paar Äpfel fallen herunter, jedes Mal " +
+        "weniger. Alle bekommst du vom Boden nie (noch " + left +
+        " Äpfel oben). Kostet etwas Ausdauer."
+      : left > 0
+        ? "Die restlichen " + left + " Äpfel sitzen zu fest zum " +
+          "Schütteln — die erntest du oben in der Krone."
+        : "Keine Äpfel mehr oben — sie wachsen über die nächsten Tage nach.",
+    enabled: left > reserve && S.stamina >= 2,
+    run: function () { shakeAppleTree(target); } };
+}
 /** Everything that can be done right here, whatever is in the hand. */
 function actionsHere() {
   var list = [], node = S.nearNode, tree = S.nearTree, spot;
   if (climb || S.resting || S.swimming || openCabinet || fishing.phase !== "idle" && fishing.phase) return list;
-  if (node) list.push({ icon: ICONS[node.type], title: ITEMS[node.type].label + " " + ITEMS[node.type].verb, desc: "Liegt oder hängt in Reichweite.", enabled: true, run: function () { collect(node); } });
+  if (node && node.type === "apple") list.push(shakeChoice(node.tree));
+  else if (node) list.push({ icon: ICONS[node.type], title: ITEMS[node.type].label + " " + ITEMS[node.type].verb, desc: "Liegt oder hängt in Reichweite.", enabled: true, run: function () { collect(node); } });
+  if (isPlantedAppleHole(S.nearHole) && S.nearHole.stage === "tree" &&
+      holeAgeDays(S.nearHole) >= IA.PitRules.fruitInfo("apple").matureDays) {
+    var ownTree = plantedAppleTree(S.nearHole);
+    list.push(shakeChoice(ownTree));
+    var ownSpot = plantedClimbSpot(S.nearHole);
+    if (ownSpot) list.push({ icon: ICONS.hand, title: "Hochklettern",
+      desc: S.stamina < 12 ? "Dafür bist du zu erschöpft."
+        : "Den Stamm hinauf bis in die Krone und oben mit E alle " +
+          "übrigen Äpfel ernten. Kostet Ausdauer.",
+      enabled: S.stamina >= 12,
+      run: function () { startClimb(ownSpot); } });
+  }
   if (tree) {
     spot = treeClimbSpot(tree);
-    if (spot) list.push({ icon: ICONS.hand, title: "Hochklettern", desc: S.stamina < 12 ? "Dafür bist du zu erschöpft." : "Den Stamm hinauf bis in die Krone. Kostet Ausdauer.", enabled: S.stamina >= 12, run: function () { startClimb(spot); } });
+    if (spot) list.push({ icon: ICONS.hand, title: "Hochklettern", desc: S.stamina < 12 ? "Dafür bist du zu erschöpft." : tree.type === "apple" ? "Den Stamm hinauf bis in die Krone und oben mit E alle übrigen Äpfel ernten. Kostet Ausdauer." : "Den Stamm hinauf bis in die Krone. Kostet Ausdauer.", enabled: S.stamina >= 12, run: function () { startClimb(spot); } });
     if (isBirch(tree)) {
       var strips = barkStripsLeft(tree);
       list.push({ icon: ICONS.knife, title: "Birkenrinde schneiden",
@@ -12400,10 +13080,11 @@ function openActionMenu() {
   if (S.mode !== "playing" || S.sleeping || actionBusy()) return;
   if (climb) { openClimbMenu(); return; }
   if (S.nearAction && S.nearAction.kind === "pitMenu") { openPitMenu(S.nearAction.hole); return; }
-  var list = actionsHere(), at = S.nearTree || S.nearNode;
+  var list = actionsHere(), at = S.nearTree || S.nearNode || S.nearHole;
   if (list.length < 2) { toast("Hier gibt es gerade nichts auszuwählen."); return; }
   openChoiceMenu(at || { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
-    $("pitTitle").textContent = S.nearTree ? S.nearTree.label : "Aktion wählen";
+    $("pitTitle").textContent = S.nearTree ? S.nearTree.label
+      : isPlantedAppleHole(S.nearHole) ? "Dein Apfelbaum" : "Aktion wählen";
     $("pitSub").textContent = "Was möchtest du tun?";
     list.concat({ title: "Abbrechen", desc: "Doch nichts davon.", enabled: true, run: function () {} }).forEach(function (choice) { wrap.appendChild(menuChoiceButton(choice)); });
   });
@@ -12719,8 +13400,9 @@ function interact() {
   if (S.resting) { standUp(); return; }
   if (climb) {
     if (climb.pick || climb.done) return;
-    /* On a palm E only ever means the coconuts, never sliding down. */
+    /* On a fruit tree E only ever means the fruit, never sliding down. */
     if (climb.tree && climb.tree.type === "palm") harvestPalmNuts();
+    else if (climb.tree && climb.tree.type === "apple") harvestTreeApples();
     else if (climb.surface.tree) climb.slide = !climb.slide;
     else if (!climb.fall) letGo("");
     return;
@@ -12759,6 +13441,8 @@ function interact() {
   else if (act.kind === "equipHammer") equipTool("hammer", true);
   else if (act.kind === "sleep") openSleepMenu(act.spot);
   else if (act.kind === "collect") collect(act.node);
+  else if (act.kind === "shakeApples") shakeAppleTree(act.tree);
+  else if (act.kind === "fallenApple") pickupFallenApple(act.apple);
   else if (act.kind === "chop") chopTree(act.tree);
   else if (act.kind === "giantInfo") giantReject(act.tree);
   else if (act.kind === "cutBark") cutBark(act.tree);
@@ -12908,6 +13592,9 @@ function resetGame() {
   if (typeof stance !== "undefined" && stance) stance.reset();
   forage.reset();
   palmNuts.reset();
+  appleCrop.reset();
+  clearFallenApples();
+  shakingHoles.clear();
   showReeds(reedBeds.reset());
   tallGrass.reset();
   farm.reset();
@@ -12943,6 +13630,7 @@ function resetGame() {
     n.available = !n.gone; n.timer = 0;
     setNodeScale(n, 1, false);
   });
+  showAllWildApples();
   var mode = S.mode;
   S = freshState();
   refreshDomainServices();
@@ -13040,7 +13728,10 @@ function saveGame(reason) {
   if (!S || S.mode === "menu" || leavingPage) return false;
   var depleted = [];
   for (var i = 0; i < nodes.length; i++) {
-    if (!nodes[i].available) depleted.push([i, Math.ceil(nodes[i].timer)]);
+    /* Apple trees remember their apples in the crop state below. */
+    if (!nodes[i].available && nodes[i].type !== "apple") {
+      depleted.push([i, Math.ceil(nodes[i].timer)]);
+    }
   }
   var data = {
     v: saveRepository.version,
@@ -13096,6 +13787,8 @@ function saveGame(reason) {
     seaCollected: seaLife.serializeCollected(),
     forageCollected: forage.serializeCollected(),
     palmNuts: palmNuts.serialize(),
+    appleCrop: appleCrop.serialize(),
+    fallenApples: serializeFallenApples(),
     reeds: reedBeds.serialize(),
     tallGrass: tallGrass.serialize(),
     farm: farm.serialize(),
@@ -13495,6 +14188,21 @@ function applySave(d) {
     });
   }
   palmNuts.restore(sameWorld ? d.palmNuts : null, absHours());
+  appleCrop.restore(sameWorld ? d.appleCrop : null, absHours());
+  restoreFallenApples(sameWorld ? d.fallenApples : null);
+  /* Old saves harvested a planted apple tree wholesale: its apples
+     come back one by one from when they would have regrown. */
+  if (sameWorld && !d.appleCrop) {
+    holes.forEach(function (hole) {
+      if (!isPlantedAppleHole(hole) || !hole.lastHarvest) return;
+      var since = absHours() - hole.lastHarvest;
+      if (since < 0 || since >= 24) return;
+      var target = plantedAppleTree(hole);
+      appleCrop.takeAll(appleKeyOf(target), appleCapacity(target),
+        hole.lastHarvest + 24 - IA.AppleCrop.REGROW_HOURS);
+    });
+  }
+  showAllWildApples();
   showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
   tallGrass.restore(sameWorld ? d.tallGrass : null, absHours());
   farm.restore(sameWorld ? d.farm : null, absHours());
@@ -13521,6 +14229,18 @@ function applySave(d) {
       if (!Array.isArray(nd)) return;
       var n = nodes[nd[0]];
       if (!n) return;
+      if (n.type === "apple") {
+        /* Old saves picked the tree bare: its apples ripen again one
+           by one from when the node would have respawned (the timer
+           counted real seconds, fifty to a game hour). */
+        if (n.tree && !n.tree.felled && !d.appleCrop) {
+          var timer = saveNum(nd[1], ITEMS.apple.respawn, 1, 3600);
+          appleCrop.takeAll(appleKeyOf(n.tree), appleCapacity(n.tree),
+            absHours() + timer / 50 - IA.AppleCrop.REGROW_HOURS);
+          showApples(n.tree);
+        }
+        return;
+      }
       n.available = false;
       n.timer = saveNum(nd[1], ITEMS[n.type].respawn, 1, 3600);
       setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
@@ -13585,10 +14305,12 @@ var restartDialogOpen = false;
 function openRestartDialog() {
   var restartSelect = $("restartIslandSizeSelect");
   if (restartSelect) restartSelect.value = selectedIslandSize();
-  closeOtherDialogs("restart");
+  /* Show the confirmation first: closing the other dialogs must never
+     be able to keep it from appearing. */
   restartDialogOpen = true;
-  dialogsChanged();
   $("restartOverlay").classList.add("open");
+  closeOtherDialogs("restart");
+  dialogsChanged();
   $("btnRestartCancel").focus();
 }
 function closeRestartDialog() {
@@ -13616,7 +14338,7 @@ function confirmRestart() {
   toast("Neuer Versuch. Die Kokosnuss wartet schon — und deine Axt ist am Gürtel.");
   flashSaveNote("Spielstand gelöscht");
 }
-$("btnRestart").addEventListener("click", function () { initAudio(); openRestartDialog(); });
+$("btnRestart").addEventListener("click", function () { openRestartDialog(); initAudio(); });
 $("btnRestartCancel").addEventListener("click", closeRestartDialog);
 $("btnRestartConfirm").addEventListener("click", confirmRestart);
 $("restartOverlay").addEventListener("click", function (e) {
@@ -13883,8 +14605,8 @@ $("btnContinue").addEventListener("click", function () {
   toast("Weiter geht es auf der Insel!");
 });
 $("btnAgain").addEventListener("click", function () {
-  initAudio();
   openRestartDialog();
+  initAudio();
 });
 $("btnAct").addEventListener("click", function () { initAudio(); interact(); });
 $("btnTurn").addEventListener("click", function () { initAudio(); parts.turn(); });
@@ -14262,6 +14984,8 @@ function nearestInteract() {
     if (n.tree && (n.tree.felled || n.tree.removed)) continue;
     dx = n.x - S.px; dz = n.z - S.pz;
     if (dx > 4 || dx < -4 || dz > 4 || dz < -4) continue;
+    /* A bare apple tree is just a tree again: climb or fell it. */
+    if (n.type === "apple" && applesLeft(n.tree) <= 0) continue;
     d = dx * dx + dz * dz;
     if (d < bestNode) { bestNode = d; S.nearNode = n; }
   }
@@ -14300,6 +15024,7 @@ function nearestInteract() {
   var prompt = $("prompt"), actBtn = $("btnAct");
   if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || choiceMenuOpen()) {
     prompt.classList.remove("show"); ringGoal.on = false;
+    hideActionSector();
     actBtn.classList.remove("ready");
     $("btnMore").style.display = "none";
     $("btnDescend").style.display = "none";
@@ -14312,6 +15037,7 @@ function nearestInteract() {
   var waterAct = IA.DrinkRules.contextAction(drinkContext(fresh));
   var seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
   var foragePickup = S.swimming ? null : forage.nearestPickup(S.px, S.pz, 2.0);
+  var fallen = S.swimming || climb ? null : nearestFallenApple(2.3);
   if (openCabinet) {
     act = { kind: "cabinet", cabinet: openCabinet, label: "Schließen",
       prompt: "Schrank ist offen — <b>E</b> oder <b>Esc</b> schließt ihn wieder.",
@@ -14322,8 +15048,10 @@ function nearestInteract() {
       x: S.px, z: S.pz, ringScale: 1.6 };
   } else if (climb) {
     var palm = climb.tree && climb.tree.type === "palm";
+    var appleTree = climb.tree && climb.tree.type === "apple";
     var nuts = palm ? nutsLeft(climb.tree) : 0;
-    var atCrown = palm && climb.surface.atCrown;
+    var hanging = appleTree ? applesLeft(climb.tree) : 0;
+    var atCrown = (palm || appleTree) && climb.surface.atCrown;
     act = palm ? { kind: "climbing",
       label: atCrown && nuts === 0 ? "Keine reifen Nüsse" : "Kokosnüsse ernten",
       x: S.px, z: S.pz, ringScale: 1,
@@ -14332,6 +15060,14 @@ function nearestInteract() {
           ? "<b>E</b>: Kokosnüsse ernten (noch " + nuts + " reife) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl"
           : "<b>E</b>: Keine reifen Kokosnüsse · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl")
         : "<b>W</b>: Zur Krone klettern · <b>E</b>: Kokosnüsse ernten (erst in der Krone) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl" }
+    : appleTree ? { kind: "climbing",
+      label: atCrown && hanging === 0 ? "Keine Äpfel mehr" : "Äpfel ernten",
+      x: S.px, z: S.pz, ringScale: 1,
+      prompt: climb.done ? "" : atCrown
+        ? (hanging > 0
+          ? "<b>E</b>: Äpfel ernten (noch " + hanging + " oben, alle auf einmal) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl"
+          : "<b>E</b>: Keine Äpfel mehr an diesem Baum · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl")
+        : "<b>W</b>: Zur Krone klettern · <b>E</b>: Äpfel ernten (erst ganz oben in der Krone) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl" }
     : climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, ringScale: 1,
       prompt: climb.done ? "" : (climb.surface.perched ? "In der Krone kannst du verschnaufen. " : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — um den Stamm, ") + "<b>E</b> — hinunterrutschen · <b>G</b> — Auswahl" }
     : { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, ringScale: 1,
@@ -14465,6 +15201,37 @@ function nearestInteract() {
   } else if (parts.aimed) {
     act = { kind: "part", hit: parts.aimed, label: "Bauteil",
       prompt: "<b>E</b> — " + partName(parts.aimed.piece) + ": ausbauen oder abreißen · <b>3</b> — weiterbauen", x: S.px, z: S.pz, ringScale: 1 };
+  } else if (fallen) {
+    act = { kind: "fallenApple", apple: fallen, label: "Apfel aufheben",
+      prompt: "<b>E</b> — Apfel aufheben",
+      x: fallen.x, z: fallen.z, ringScale: 0.55 };
+  } else if (hole && isPlantedAppleHole(hole) && hole.stage === "tree" &&
+      holeAgeDays(hole) >= IA.PitRules.fruitInfo("apple").matureDays) {
+    var own = plantedAppleTree(hole);
+    var ownLeft = applesLeft(own), ownSpot = plantedClimbSpot(hole);
+    if (ownLeft > appleReserve(own)) {
+      act = { kind: "shakeApples", tree: own, label: "Baum schütteln",
+        prompt: "<b>E</b> — Deinen Apfelbaum schütteln (noch " + ownLeft +
+          " Äpfel oben, ein paar fallen herunter)",
+        x: hole.x, z: hole.z, ringScale: 1.5 };
+    } else if (ownLeft > 0 && ownSpot && S.tools.equipped === "hand") {
+      act = { kind: "climb", spot: ownSpot, label: "Hochklettern",
+        prompt: "Die restlichen " + ownLeft + " Äpfel sitzen zu fest zum " +
+          "Schütteln — <b>E</b> — hochklettern und oben alle ernten",
+        x: hole.x, z: hole.z, ringScale: 1.5 };
+    } else if (ownLeft > 0) {
+      act = { kind: "choose", label: "Aktion wählen",
+        prompt: "Die restlichen " + ownLeft + " Äpfel sitzen zu fest zum " +
+          "Schütteln — <b>G</b> — hochklettern und oben alle ernten",
+        x: hole.x, z: hole.z, ringScale: 1.5 };
+    } else {
+      act = { kind: "info", hole: hole, label: "Dein Apfelbaum",
+        prompt: "Dein Apfelbaum trägt gerade keine Äpfel — sie wachsen " +
+          "über die nächsten Tage nach.",
+        info: "Dein Apfelbaum trägt gerade keine Äpfel. Gepflückte Äpfel " +
+          "wachsen über die nächsten Tage nach.",
+        x: hole.x, z: hole.z, ringScale: 1.5 };
+    }
   } else if (hole && holeFruitReady(hole)) {
     var harvestType = hole.fruit || "apple";
     act = { kind: "harvest", hole: hole,
@@ -14526,6 +15293,26 @@ function nearestInteract() {
           " (noch " + windfall.left + (windfall.left === 1 ? " Stück" : " Stücke") +
           (withSaw ? ")" : "; Säge <b>6</b> gibt mehr Holz)")
         : "<b>6</b> — Säge ausrüsten (oder Axt <b>1</b>), dann den liegenden Stamm zerlegen" };
+  } else if (S.nearNode && S.nearNode.type === "apple") {
+    var appleTarget = S.nearNode.tree;
+    var hangingLeft = applesLeft(appleTarget);
+    var trunkSpot = treeClimbSpot(appleTarget);
+    if (hangingLeft > appleReserve(appleTarget)) {
+      act = { kind: "shakeApples", tree: appleTarget, label: "Baum schütteln",
+        prompt: "<b>E</b> — Apfelbaum schütteln (noch " + hangingLeft +
+          " Äpfel oben, ein paar fallen herunter)",
+        x: S.nearNode.x, z: S.nearNode.z, ringScale: 1.1 };
+    } else if (trunkSpot && S.tools.equipped === "hand") {
+      act = { kind: "climb", spot: trunkSpot, label: "Hochklettern",
+        prompt: "Die restlichen " + hangingLeft + " Äpfel sitzen zu fest " +
+          "zum Schütteln — <b>E</b> — hochklettern und oben alle ernten",
+        x: S.nearNode.x, z: S.nearNode.z, ringScale: 1.1 };
+    } else {
+      act = { kind: "choose", label: "Aktion wählen",
+        prompt: "Die restlichen " + hangingLeft + " Äpfel sitzen zu fest " +
+          "zum Schütteln — <b>G</b> — hochklettern und oben alle ernten",
+        x: S.nearNode.x, z: S.nearNode.z, ringScale: 1.1 };
+    }
   } else if (S.nearNode) {
     var item = ITEMS[S.nearNode.type];
     act = { kind: "collect", node: S.nearNode,
@@ -14600,9 +15387,13 @@ function nearestInteract() {
         ITEMS[hole.fruit || "apple"].plural + " trägt " +
         fruitInfo.pronoun +
         " in " + Math.max(1, Math.ceil(fruitInfo.matureDays - age)) + " Tagen."
-      : fruitInfo.ownLabel + " trägt " +
-        (fruitInfo.regrowHours > 24 ? "in 2 Tagen" : "morgen") +
-        " wieder " + ITEMS[hole.fruit || "apple"].plural + ".";
+      : isPlantedAppleHole(hole)
+        ? fruitInfo.ownLabel + " trägt gerade keine Äpfel — sie wachsen " +
+          "über die nächsten Tage nach. Schütteln bringt ein paar " +
+          "herunter, oben in der Krone erntest du alle übrigen."
+        : fruitInfo.ownLabel + " trägt " +
+          (fruitInfo.regrowHours > 24 ? "in 2 Tagen" : "morgen") +
+          " wieder " + ITEMS[hole.fruit || "apple"].plural + ".";
     act = { kind: "info", hole: hole, label: fruitInfo.treeLabel,
       prompt: info, info: info, x: hole.x, z: hole.z, ringScale: 1.5 };
   } else if (nearCampfire()) {
@@ -14723,9 +15514,10 @@ function nearestInteract() {
     x: grassSpot.x, z: grassSpot.z, ringScale: grassSpot.r };
   act = huntAction(act) || fieldAction(act) || act;
   S.nearAction = act;
+  updateActionSector(act, windfall);
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
     climb.surface.tree && !climb.done && !climb.pick);
-  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "saltPan" || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
+  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "saltPan" || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
   $("btnMore").style.display = more ? "" : "none";
   /* Descending gets its own touch button; jump/rest make room for it. */
   $("btnDescend").style.display = climbChoice ? "flex" : "none";
@@ -14740,6 +15532,8 @@ function nearestInteract() {
     ringGoal.on = Math.hypot(act.x - S.px, act.z - S.pz) > 0.1;
     ringGoal.kind = act.kind;
     ringGoal.scale = act.ringScale || 1;
+    /* A valid tool target in the sector gets the greenish highlight. */
+    ringGoal.color.setHex(sectorState.valid ? 0xb8ffc4 : 0xfff1cf);
     if (act.kind === "sleep" && act.spot.ref) {
       ringGoal.position.set(act.x, act.spot.ref.floorY + 0.14, act.z);
       ringGoal.quaternion.setFromUnitVectors(_zAxis, _yAxis);
@@ -14848,14 +15642,44 @@ var shakingTrees = new Set(), shakingBoulders = new Set();
 function shakeTrees(dt, tNow) {
   shakingTrees.forEach(function (shTree) {
     if (!shTree.shake || shTree.felled) { shakingTrees.delete(shTree); return; }
-    shTree.shake = Math.max(0, shTree.shake - dt * 2.4);
-    var shakeOff = Math.sin(tNow * 42 + shTree.id) * 0.055 * shTree.s * shTree.shake;
+    /* An axe hit shudders briefly; a shaken apple tree (shakeAmp)
+       sways longer and stronger, crown and apples most, trunk least,
+       so the whole tree moves as one piece. */
+    var amp = shTree.shakeAmp || 1;
+    shTree.shake = Math.max(0, shTree.shake - dt * (amp > 1 ? 1.5 : 2.4));
+    var sway = Math.min(1, shTree.shake) * amp;
+    var shakeOff = Math.sin(tNow * 34 + shTree.id) * 0.055 * shTree.s * sway;
+    var shakeOffZ = Math.cos(tNow * 29 + shTree.id * 1.7) * 0.04 * shTree.s * sway;
     shTree.entries.forEach(function (e) {
-      e.ox = shakeOff;
+      var part = e.part === "trunk" || e.part === "palmTrunk" ? 0.35
+        : e.part === "branch" ? 0.7 : 1;
+      e.ox = shakeOff * part;
+      e.oz = shakeOffZ * part;
       if (e.mesh) writeEntry(e, 1);
     });
     if (shTree.shake === 0) {
-      shTree.entries.forEach(function (e) { e.ox = 0; if (e.mesh) writeEntry(e, 1); });
+      shTree.shakeAmp = 0;
+      shTree.entries.forEach(function (e) {
+        e.ox = 0; e.oz = 0;
+        if (e.mesh) writeEntry(e, 1);
+      });
+      shakingTrees.delete(shTree);
+    }
+  });
+  /* A shaken planted apple tree sways around its root. */
+  shakingHoles.forEach(function (hole) {
+    if (!hole.shake || !hole.stageGroup) {
+      if (hole.stageGroup) hole.stageGroup.rotation.set(0, 0, 0);
+      shakingHoles.delete(hole);
+      return;
+    }
+    hole.shake = Math.max(0, hole.shake - dt * 1.5);
+    var sway = Math.min(1, hole.shake);
+    hole.stageGroup.rotation.z = Math.sin(tNow * 30 + hole.x) * 0.035 * sway;
+    hole.stageGroup.rotation.x = Math.cos(tNow * 26 + hole.z) * 0.025 * sway;
+    if (hole.shake === 0) {
+      hole.stageGroup.rotation.set(0, 0, 0);
+      shakingHoles.delete(hole);
     }
   });
 }
@@ -15328,6 +16152,26 @@ function treeClimbSpot(tree) {
   var surface = new IA.Climbing.TreeSurface(trunkOf.trunk, S.px, S.pz, groundH, trunkOf.trunk.crown);
   return surface.climbable ? { tree: tree, surface: surface, safe: true, down: false } : null;
 }
+/** The trunk of a planted apple tree as something to climb, or null. */
+function plantedClimbSpot(hole) {
+  if (climb || S.swimming || S.diving || !S.grounded || S.resting) return null;
+  if (!isPlantedAppleHole(hole) || hole.stage !== "tree") return null;
+  var scale = hole.scale || 0;
+  if (scale < 0.55) return null;   // still too young and thin
+  var shape = TRUNK_SHAPES.trunk, wide = 1.2 * scale * config.treeScale;
+  var trunk = {
+    height: 2.6 * scale * config.treeScale,
+    radius: function (t) { return trunkRadius(shape, t) * wide; },
+    axis: function (t) {
+      return { x: hole.x + trunkBend(shape, t) * wide,
+        y: hole.y + t * 2.6 * scale * config.treeScale, z: hole.z };
+    }
+  };
+  var surface = new IA.Climbing.TreeSurface(trunk, S.px, S.pz, groundH, 0);
+  return surface.climbable
+    ? { tree: plantedAppleTree(hole), surface: surface, safe: true, down: false }
+    : null;
+}
 function trunkShapeOf(tree) {
   var parts = treePartsOf(tree), trunk = parts.filter(function (p) { return /trunk/i.test(p.part); })[0];
   var needles = parts.filter(function (p) { return /^pine/.test(p.part); })[0];
@@ -15366,12 +16210,32 @@ function harvestPalmNuts() {
   var action = IA.Climbing.ClimbRules.treeAction(
     true, climb.surface.atCrown, nutsLeft(climb.tree));
   if (action === "harvest") {
-    climb.pick = { t: 0, done: false };
+    climb.pick = { t: 0, done: false, kind: "palm", dur: 0.9 };
     return true;
   }
   toast(action === "none"
     ? "Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach."
     : "Klettere noch bis zu den Kokosnüssen in der Krone hinauf.");
+  return false;
+}
+/**
+ * E on an apple tree: quite at the top it picks every apple that is
+ * still hanging, otherwise it explains and stays put. Like the palm,
+ * it never starts the slide down; descending is deliberate (S, G or
+ * the touch button).
+ */
+function harvestTreeApples() {
+  if (!climb || !climb.tree || climb.tree.type !== "apple" || climb.pick || climb.done) return false;
+  climb.slide = false;
+  var action = IA.Climbing.ClimbRules.treeAction(
+    "apple", climb.surface.atCrown, applesLeft(climb.tree));
+  if (action === "harvest") {
+    climb.pick = { t: 0, done: false, kind: "apple", dur: 1.5 };
+    return true;
+  }
+  toast(action === "none"
+    ? "Keine Äpfel mehr an diesem Baum — sie wachsen über die nächsten Tage nach."
+    : "Klettere noch ganz bis in die Krone hinauf, dann erntest du mit E alle übrigen Äpfel.");
   return false;
 }
 /** Deliberately slide down a trunk; never bound to E on a palm. */
@@ -15384,7 +16248,9 @@ function openClimbMenu() {
   if (!climb || !climb.surface.tree || climb.pick || climb.done || climb.fall) return;
   climb.slide = false;
   var tree = climb.tree, palm = tree && tree.type === "palm";
+  var apple = tree && tree.type === "apple";
   var atCrown = climb.surface.atCrown, nuts = palm ? nutsLeft(tree) : 0;
+  var hanging = apple ? applesLeft(tree) : 0;
   openChoiceMenu(tree, function (wrap) {
     $("pitTitle").textContent = palm ? "Palme" : (tree.label || "Baum");
     $("pitSub").textContent = palm
@@ -15394,7 +16260,27 @@ function openClimbMenu() {
             (nuts === 1 ? "Kokosnuss hängt" : "Kokosnüsse hängen") + " in der Krone."
           : "Du bist in der Krone, aber hier hängt keine reife Kokosnuss mehr.")
         : "Klettere mit W oder dem Joystick nach oben bis zu den Kokosnüssen.")
-      : "Was möchtest du tun?";
+      : apple
+        ? (atCrown
+          ? (hanging > 0
+            ? "Du bist ganz oben in der Krone. Noch " + hanging + " " +
+              (hanging === 1 ? "Apfel hängt" : "Äpfel hängen") + " hier."
+            : "Du bist in der Krone, aber hier hängt kein Apfel mehr.")
+          : "Klettere mit W oder dem Joystick ganz nach oben in die Krone.")
+        : "Was möchtest du tun?";
+    if (apple) {
+      wrap.appendChild(menuChoiceButton({
+        icon: ICONS.apple,
+        title: "Äpfel ernten",
+        desc: !atCrown
+          ? "Erst ganz oben in der Krone, bei den Äpfeln."
+          : hanging > 0
+            ? "Alle übrigen " + hanging + " Äpfel auf einmal pflücken."
+            : "Keine Äpfel mehr — sie wachsen über die nächsten Tage nach.",
+        enabled: atCrown && hanging > 0,
+        run: function () { harvestTreeApples(); }
+      }));
+    }
     if (palm) {
       wrap.appendChild(menuChoiceButton({
         icon: ICONS.coconut,
@@ -15490,11 +16376,13 @@ function stepClimb(dt) {
   up *= kind.speed * dt / n; side *= kind.speed * 0.7 * dt / n;
   if (up > 0) c.slide = false;
   if (c.pick) {
-    /* One hand reaches for the nut, the other holds on. */
-    c.pick.t += dt / 0.9; up = side = 0;
+    /* One hand reaches for the fruit, the other holds on. */
+    c.pick.t += dt / (c.pick.dur || 0.9); up = side = 0;
     if (c.pick.t >= 0.55 && !c.pick.done) {
       c.pick.done = true;
-      if (!pickNut(c.tree)) toast("Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach.");
+      if (c.pick.kind === "apple") {
+        if (!pickAllApples(c.tree)) toast("Keine Äpfel mehr an diesem Baum — sie wachsen über die nächsten Tage nach.");
+      } else if (!pickNut(c.tree)) toast("Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach.");
     }
     if (c.pick.t >= 1) c.pick = null;
   }
@@ -15502,9 +16390,10 @@ function stepClimb(dt) {
   var choosing = choiceMenuOpen() && c.surface.tree;
   if (choosing) { up = side = 0; c.slide = false; }
   var perched = c.surface.perched && up >= 0 && !c.slide;
-  /* At the coconuts one can hold on and harvest without sagging away,
+  /* At the fruit one can hold on and harvest without sagging away,
      even a little below the very top of the trunk. */
-  var crownRest = choosing || (c.tree && c.tree.type === "palm" &&
+  var crownRest = choosing || (c.tree &&
+    (c.tree.type === "palm" || c.tree.type === "apple") &&
     c.surface.atCrown && up === 0 && !c.slide);
   if (c.slide) { up = -rules.slide * dt; side = 0; }
   else if (tired && at.safe && !perched && !crownRest) { up = -rules.sag * dt; side = 0; }
@@ -15561,6 +16450,7 @@ function update(dt, tNow) {
   updateBushes(dt, tNow);
   updateBursts(dt);
   shakeTrees(dt, tNow);
+  updateFallenApples(dt);
   plantedTimer -= dt;
   if (plantedTimer <= 0) {
     plantedTimer = 2.5;
@@ -15571,7 +16461,7 @@ function update(dt, tNow) {
   regrowNodes(dt);
   refreshSurroundings(dt);
   growPit(dt);
-  moveRing(dt, tNow);
+  moveRing(dt, tNow); fadeSector(dt);
   showBuildSpot();
   if (S.mode === "menu") {
     if (!reducedMotion) S.menuAngle += dt * 0.045;
@@ -15757,6 +16647,7 @@ IA.diagnostics = {
   visibleStreamedTrees: function () { return forestStreamer.visibleTrees; },
   fadedTrees: function () { return fadedTrees.size; },
   stoneFields: stoneStats.fields,
+  riverBanks: bankStats,
   boulders: boulders.length,
   stoneNodes: nodes.filter(function (n) { return n.type === "stone"; }).length,
   seaLife: function () { return seaLife.counts(); },
@@ -15930,6 +16821,7 @@ window.InselAdventureGame = {
   get nodes() { return nodes; },
   get stoneFields() { return stoneFields; },
   get stoneStats() { return stoneStats; },
+  get bankStats() { return bankStats; },
   get craftQueue() { return craftQueue; },
   get activeBuild() { return activeBuild; },
   get parts() { return parts; },
@@ -15937,6 +16829,10 @@ window.InselAdventureGame = {
   get seaLife() { return seaLife; },
   get forage() { return forage; },
   get palmTrees() { return palmTrees; },
+  get appleTrees() { return appleTrees; },
+  get appleCrop() { return appleCrop; },
+  get fallenApples() { return fallenApples; },
+  get holes() { return holes; },
   get trees() { return treeRegistry; },
   get climb() { return climb; },
   shoreDistance: shoreDistance,

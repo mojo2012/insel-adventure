@@ -663,7 +663,9 @@
     flex-basis: 100%; font-size: 12.5px; font-weight: 600;
     color: rgba(244,241,230,.72);
   }
-  #restartOverlay { z-index: 50; }
+  /* Above the top menubar (z-index 60): the confirmation is modal,
+     nothing up there can steal its clicks or close it from behind. */
+  #restartOverlay { z-index: 70; }
   #restartOverlay .card { width: min(480px, 94vw); }
   .restartActions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
   #btnRestartConfirm {
@@ -1072,8 +1074,10 @@
         <div><span class="key">Shift</span> rennen (kostet Ausdauer) · <span class="key">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. An höheren Felsen beim Springen weiter auf sie zugehen: du ziehst dich hoch</div>
         <div><span class="key">C</span> ducken und schleichen · <span class="key">V</span> hinlegen und kriechen · nochmal drücken oder <span class="key">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran</div>
         <div>Im Wasser: <span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
-        <div><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse und rutscht nie hinunter — hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
-        <div><span class="key">0–9</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Bogen / Speer / Sichel wählen; <span class="key">Q</span> wechselt durch alle Werkzeuge und erreicht so auch Handschaufel, Machete, Bandsäge, Hacke und Sense (oder im Inventar antippen) — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet</div>
+        <div><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse, an einem Apfelbaum oben alle Äpfel, die noch hängen — <span class="key">E</span> rutscht dabei nie hinunter, hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
+        <div><span class="key">E</span> an einem Apfelbaum: den Stamm schütteln, dann fallen ein paar Äpfel herunter und du hebst sie vom Boden auf. Das geht mehrmals, jedes Mal fallen weniger — alle bekommst du vom Boden nie, der Rest hängt zu fest. Für den Rest kletterst du mit leerer Hand oder über die Auswahl <span class="key">G</span> hinauf und erntest oben mit <span class="key">E</span> alle übrigen Äpfel. Jeder Apfelbaum trägt 10 bis 20 Äpfel, gepflückte wachsen über die nächsten Tage nach — auch an deinem eigenen gepflanzten Apfelbaum</div>
+        <div><span class="key">E</span> an einem anderen Obst- oder Nussbaum (Birne, Pflaume, Kirsche, Orange, Walnuss, Kastanie, Haselnuss): die Früchte pflücken — nur die Früchte verschwinden, der Baum bleibt stehen. Jede Art kannst du essen, einlagern und in einer Grube pflanzen</div>
+        <div><span class="key">0–9</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Bogen / Speer / Sichel wählen; <span class="key">Q</span> wechselt durch alle Werkzeuge und erreicht so auch Handschaufel, Machete, Bandsäge, Hacke und Sense (oder im Inventar antippen) — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet. Mit einem Werkzeug in der Hand zeigt ein Sektor am Boden vor dir seine Reichweite: grünlich, wenn ein passendes Ziel darin liegt, rötlich, wenn nicht (zum Beispiel die Angel auf einer Wiese ohne Wasser)</div>
       </div>
       <h3 class="helpHeading">Aktionen</h3>
       <div class="controls">
@@ -1109,7 +1113,7 @@
         <div><span class="key">Werkzeuggürtel</span> unten antippen = Hand / Werkzeug wählen; im Wasser wird das Werkzeug weggesteckt und an Land wieder ausgerüstet</div>
         <div><span class="key">Hammer</span> zweimal antippen = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts</div>
         <div><span class="key">Symbole links</span> bauen, Inventar, Logbuch (Aufgaben, Entdeckungen, Notizen)</div>
-        <div><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, Fackel, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, „Hinunterrutschen“ steigt bewusst ab</div>
+        <div><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, Fackel, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, an einem Apfelbaum schüttelt sie unten den Stamm und erntet oben alle übrigen Äpfel, „Hinunterrutschen“ steigt bewusst ab</div>
         <div><span class="key">Karte</span> antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg</div>
         <div><span class="key">?</span> oben rechts = diese Hilfe, daneben „Neu starten“</div>
       </div>
@@ -1196,6 +1200,8 @@
 <script src="assets/js/sea-rocks.js"></script>
 <script src="assets/js/climbing.js"></script>
 <script src="assets/js/palm-nuts.js"></script>
+<script src="assets/js/apple-trees.js"></script>
+<script src="assets/js/action-sector.js"></script>
 <script src="assets/js/reeds.js"></script>
 <script src="assets/js/tall-grass.js"></script>
 <script src="assets/js/farming.js"></script>
