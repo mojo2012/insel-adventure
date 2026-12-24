@@ -43,7 +43,7 @@ test("the knife is a craftable tool on belt key 5 with a held model", () => {
   assert.match(read("assets/js/player-animation.js"), /cut:/);
   const app = read("assets/js/game-app.js");
   assert.match(app, /Birkenrinde schneiden/);
-  assert.match(app, /Digit\[1-6\]/); // knife is key 5, saw key 6
+  assert.match(app, /Digit\[1-9\]/); // knife is key 5, saw key 6
 });
 
 test("bark is limited per living birch and regrows over three days", () => {

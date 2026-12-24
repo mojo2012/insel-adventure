@@ -38,14 +38,14 @@
   ];
   /* Supplies: opened once, contents go into the bag. */
   var STORES = [
-    { id: "s-cliff", place: "cliffCave4", at: [1.4, -8.4], model: "jar", loot: { coconut: 2, stone: 2 }, title: "Vorratskrug" },
+    { id: "s-cliff", place: "cliffCave4", at: [1.4, -8.4], model: "jar", loot: { grain: 6, coconut: 2 }, title: "Vorratskrug" },
     { id: "s-mine", place: "mine", at: [-1.8, -34.4], model: "crate", loot: { wood: 5, stone: 4 }, title: "Werkzeugkiste" },
-    { id: "s-pool", place: "cave2", at: [5.0, -23.4], model: "jar", loot: { stone: 4, shell: 2 }, title: "Alter Krug" },
+    { id: "s-pool", place: "cave2", at: [5.0, -23.4], model: "jar", loot: { grain: 4, shell: 2 }, title: "Alter Krug" },
     { id: "s-crack", place: "cave", at: [-7.0, -24.0], model: "crate", loot: { wood: 6 }, title: "Kiste eines Schatzsuchers" },
     { id: "s-ship", place: "ship", ship: [-4.6, -4.6, 0.6], floor: true, model: "chest", loot: { stone: 6, shell: 5, wood: 3 }, title: "Kiste im Laderaum" },
     { id: "s-deck", place: "ship", ship: [-13.9, 1.4, 2.9], model: "crate", loot: { wood: 6 }, title: "Kiste des Zimmermanns" },
-    { id: "s-village", place: "village", at: [2.6, 3.5, -17.2], model: "jar", loot: { coconut: 3, fish: 1 }, title: "Vorratskrug der Fischer" },
-    { id: "s-fort", place: "fortress", at: [-10.6, 0, 3.6], model: "jar", loot: { stone: 5 }, title: "Krug der Wächter" }
+    { id: "s-village", place: "village", at: [2.6, 3.5, -17.2], model: "jar", loot: { grain: 8, fish: 1 }, title: "Vorratskrug der Fischer" },
+    { id: "s-fort", place: "fortress", at: [-10.6, 0, 3.6], model: "jar", loot: { grain: 5, stone: 2 }, title: "Krug der Wächter" }
   ];
 
   /* The opened gate of the temple is kept along with the finds. */

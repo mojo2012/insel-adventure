@@ -1,0 +1,70 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Catalogs, StarterKit, SeaLifeRules, GameState } = require("../assets/js/core.js");
+const { Farm } = require("../assets/js/farming.js");
+
+test("a cell is tilled, sown, ripens and gives more than was sown", () => {
+  const farm = new Farm();
+  assert.ok(farm.till(10, 10, 0));
+  assert.ok(!farm.till(10.2, 10.2, 0), "same cell twice");
+  const cell = farm.spotAt(10, 10).cell;
+  assert.equal(Farm.growth(cell, 5), null);
+  assert.ok(farm.sow(cell, 5));
+  assert.ok(!farm.sow(cell, 6));
+  assert.equal(farm.ripeNear(10, 10, 2, 5 + Farm.GROW_HOURS - 1), null);
+  const found = farm.ripeNear(10, 10, 2, 5 + Farm.GROW_HOURS);
+  assert.equal(farm.harvest(found, 70), Farm.YIELD);
+  assert.ok(Farm.YIELD > 1);
+  assert.equal(cell.sown, null);
+  assert.ok(farm.sow(cell, 71), "can be sown again without tilling");
+});
+
+test("the scythe takes several cells with one stroke, the sickle fewer", () => {
+  const farm = new Farm();
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { farm.till((i + 0.5) * 1.5, (j + 0.5) * 1.5, 0); farm.sow(farm.cells.get(i + "," + j), 0); }
+  const n = (tool) => farm.ripeNear(4, 4, Farm.TOOLS[tool].radius, 500).cells.length;
+  assert.ok(n("scythe") >= 3 && n("scythe") > n("sickle"));
+});
+
+test("wild grain grows back, fallow ground turns into meadow", () => {
+  const farm = new Farm([{ x: 0, z: 0 }, { x: 50, z: 0 }]);
+  const found = farm.ripeNear(0.2, 0, 1, 3);
+  assert.deepEqual(found.wild, [0]);
+  assert.equal(farm.harvest(found, 3), Farm.WILD_YIELD);
+  assert.equal(farm.ripeNear(0, 0, 1, 4), null);
+  assert.ok(farm.ripeNear(0, 0, 1, 3 + Farm.WILD_HOURS));
+  farm.till(5, 5, 0); farm.till(9, 9, 0); farm.sow(farm.spotAt(9, 9).cell, 0);
+  farm.prune(Farm.FALLOW_HOURS + 1);
+  assert.equal(farm.cells.size, 1);
+});
+
+test("saving and loading keeps the field, nonsense is dropped", () => {
+  const farm = new Farm([{ x: 0, z: 0 }]);
+  farm.till(-10, 3, 1); farm.sow(farm.spotAt(-10, 3).cell, 2); farm.till(4, 4, 3);
+  farm.harvest(farm.ripeNear(0, 0, 1, 4), 4);
+  const copy = new Farm([{ x: 0, z: 0 }]);
+  copy.restore(JSON.parse(JSON.stringify(farm.serialize())), 10);
+  assert.deepEqual(copy.serialize(), farm.serialize());
+  copy.restore({ cells: [[1.5, 2, 0, 0], ["a"], null, [1, 2, 99, null], [3, 4, 1, null]], wild: [[7, 1], 3] }, 10);
+  assert.equal(copy.cells.size, 1);
+  copy.restore(undefined, 10);
+  assert.equal(copy.cells.size, 0);
+});
+
+test("a building takes its place on the field", () => {
+  const farm = new Farm();
+  farm.till(1, 1, 0); farm.till(20, 20, 0);
+  farm.clear(1, 1, 2);
+  assert.equal(farm.cells.size, 1);
+});
+
+test("hoe, scythe and grain belong to the game", () => {
+  for (const tool of ["hoe", "scythe"]) {
+    assert.ok(Catalogs.toolOrder.includes(tool) && Catalogs.tools[tool].cost.wood > 0);
+    assert.ok(GameState.create({ x: 0, z: 0 }, 0).tools[tool]);
+  }
+  assert.ok(Catalogs.items.grain && StarterKit.items().includes("grain"));
+  assert.equal(SeaLifeRules.migrateInventory({ grain: 4 }, {}).inv.grain, 4);
+  assert.equal(SeaLifeRules.migrateInventory({}, {}).inv.grain, 0);
+});

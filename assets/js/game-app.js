@@ -3451,6 +3451,10 @@ function buildingClearings() {
   [[campfires, 1.6], [mats, 1.6], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35]].forEach(function (kind) {
     kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
   });
+  farm.cells.forEach(function (c) {
+    var half = IA.Farm.CELL / 2 + 0.05;
+    list.push({ x: c.x, z: c.z, r: half, covers: function (x, z) { return Math.abs(x - c.x) < half && Math.abs(z - c.z) < half; } });
+  });
   if (parts) parts.footprints(function (x, z, covers) { list.push({ x: x, z: z, r: 2.4, covers: covers }); });
   return list;
 }
@@ -3458,7 +3462,7 @@ var grassBuildings = 0;
 function updateGrass() {
   /* One more building stands next to the player; other changes (loading,
      restarting) can be anywhere. */
-  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length + parts.version;
+  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length + parts.version + farm.changes;
   var built = now === grassBuildings + 1;
   if (built) { grass.refresh(S.px, S.pz, 12); tallGrassView.refresh(S.px, S.pz, 12); }
   else if (now !== grassBuildings) { grass.refresh(); tallGrassView.refresh(); }
@@ -3468,6 +3472,7 @@ function updateGrass() {
   grass.update(S.px, S.py, S.pz, built);
   if (built || !grass.queued) tallGrassView.update(S.px, S.py, S.pz, built);
   else tallGrassView.follow(S.px, S.py, S.pz);
+  farmView.update(S.px, S.pz, absHours());
 }
 /* No grass inside boats, buildings and camps. */
 function grassClearings(x, z, r) {
@@ -4043,7 +4048,7 @@ scene.add(player);
 /* Show hand/belt tools by ownership and selection. */
 function refreshToolVisibility() {
   if (typeof S === "undefined" || !S || !S.tools) return;
-  ["axe", "shovel", "hammer", "rod", "knife", "saw"].forEach(function (type) {
+  TOOL_ORDER.forEach(function (type) {
     var owned = !!S.tools[type];
     var equipped = owned && S.tools.equipped === type;
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
@@ -5574,6 +5579,9 @@ var ICONS = {
   birchGlue: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 5h10v4l2.4 3.4c.8 1.2 1.2 2.6 1.2 4.2v7c0 2-1.6 3.4-3.6 3.4H11c-2 0-3.6-1.4-3.6-3.4v-7c0-1.6.4-3 1.2-4.2L11 9z" fill="#4a3220"/><path d="M11 5h10v4H11z" fill="#6d4c2f"/><path d="M10 17c2 1.2 4 1.8 6 1.8s4-.6 6-1.8v5.4c0 1.2-1 2.2-2.2 2.2h-7.6C11 24.6 10 23.6 10 22.4z" fill="#2e1f13"/><ellipse cx="13" cy="14" rx="1.7" ry="2.6" fill="#8a6238" opacity=".8"/></svg>',
   torch: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M13 29 18.5 13l3.4 1.2L16.4 30z" fill="#8a6544"/><path d="M17.2 15.5c-1.8-2.4-1.4-5.4.6-8.4.6 1.8 1.6 2.8 3 3.4C20.2 7.6 21 4.6 23 2c.4 3.4 3.4 5.6 3.4 9.4a5.6 5.6 0 1 1-11.2 0c0-1.6.7-3 2-4.1z" fill="#f59a23" transform="translate(-3.4 1)"/><path d="M17.6 13.6c.8-1.8 2.4-2.8 2.4-5 1.4 1.6 2.6 2.8 2.6 4.8a2.9 2.9 0 1 1-5.8 0c0-.8.3-1.6.8-2.2z" fill="#ffd23e" transform="translate(-3.4 1)"/><path d="M17.8 14.8l4.6 1.6-1 2.8-4.6-1.6z" fill="#2e1f13"/></svg>',
   saw: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 24 12 16" stroke="#9a6b3f" stroke-width="4.4" stroke-linecap="round"/><path d="M10 18 24 4l4 4-9 9-5 4z" fill="#c7d0d7"/><path d="M14 20l2-2 1.6 1.6L20 17l1.6 1.6L24 16l1.6 1.6L28 15" stroke="#8d979f" stroke-width="1.7" fill="none"/><path d="M15 13l7-7" stroke="#e8eef2" stroke-width="2"/></svg>',
+  hoe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 28 22 6" stroke="#9a6b3f" stroke-width="3.2" stroke-linecap="round"/><path d="M19.5 3.5 26 8l-1.6 2.4-6-4z" fill="#8d979f"/><path d="M24.4 7.4c3 2.4 4.4 6 4 10l-6.6-4.6c1.4-1.4 2.2-3.2 2.6-5.4z" fill="#c7d0d7"/></svg>',
+  scythe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M21 29C19 21 17 13 11 5" stroke="#9a6b3f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 17l4-2" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M9.6 5.4C17 1.6 25 4 29.4 12 23.4 7.6 17.400 6.800 11.800 8.800z" fill="#c7d0d7"/></svg>',
+  grain: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 29V12" stroke="#b88a34" stroke-width="2"/><g fill="#e0b24a"><ellipse cx="16" cy="6" rx="2.400" ry="4"/><ellipse cx="11.600" cy="10.500" rx="2.200" ry="4" transform="rotate(-28 11.600 10.500)"/><ellipse cx="20.400" cy="10.500" rx="2.200" ry="4" transform="rotate(28 20.400 10.500)"/><ellipse cx="11.600" cy="16.500" rx="2.200" ry="4" transform="rotate(-28 11.600 16.500)"/><ellipse cx="20.400" cy="16.500" rx="2.200" ry="4" transform="rotate(28 20.400 16.500)"/></g></svg>',
   logbook: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="8" y="3" width="19" height="26" rx="3" fill="#f4ead2"/><path d="M8 3h4v26H8z" fill="#b3552e"/><circle cx="10" cy="8" r="1.5" fill="#5c4630"/><circle cx="10" cy="14" r="1.5" fill="#5c4630"/><circle cx="10" cy="20" r="1.5" fill="#5c4630"/><circle cx="10" cy="26" r="1.5" fill="#5c4630"/><path d="M15.5 10h8M15.5 15h8M15.5 20h5.5" stroke="#8a6a45" stroke-width="2" stroke-linecap="round"/><path d="M20.5 26.5 27 20l2.4 2.4-6.5 6.5-3.2.8z" fill="#f5b921"/></svg>'
 };
 
@@ -5641,8 +5649,8 @@ var INV_ITEMS = ["coconut", "apple", "berry", "fish", "crab",
   "starfish", "shell",
   "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
   "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-  "wood", "stone", "reed", "birchBark", "clay", "clayPot", "birchGlue", "torch", "sleepMat",
-  "axe", "shovel", "hammer", "rod", "knife", "saw", "vessel"];
+  "wood", "stone", "reed", "birchBark", "clay", "clayPot", "birchGlue", "torch", "sleepMat", "grain",
+  "axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe", "vessel"];
 var INV_SLOTS = 40;
 var invSelected = "coconut";
 var invSignature = "";
@@ -5692,6 +5700,7 @@ function invItemInfo(type) {
   else if (type === "birchGlue") desc = "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen — daraus machst du mit Holz Fackeln (Taste B, Versorgung). Im Schrank einlagerbar.";
   else if (type === "torch") desc = "Aus 1 Birkenkleber und 1 Holz hergestellt (ergibt 2 Stück). Mit T anzünden — jede Fackel brennt fünf Minuten und wird dabei verbraucht. Im Schrank einlagerbar.";
   else if (type === "reed") desc = "Am Ufer von Seen und Flüssen mit dem Messer geschnitten. Baumaterial: Aus 6 Schilf bindest du eine Matte. Im Schrank einlagerbar.";
+  else if (type === "grain") desc = "Aus wildem Getreide auf der Wiese, von deinem Feld oder aus alten Tonkrügen. Mit der Hacke ein Feld umackern, dann säen: Aus 1 Korn werden " + IA.Farm.YIELD + ". Im Schrank einlagerbar.";
   else if (type === "sleepMat") desc = "Eingerollte Schilfmatte. Auslegen, darauf schlafen und wieder mitnehmen. Im Schrank einlagerbar.";
   else if (food) desc = "Essen gegen Hunger" +
     (type === "coconut" ? " und Durst" : "") + ". Im Schrank einlagerbar.";
@@ -8474,6 +8483,7 @@ function removeFelledTree(tree) {
 }
 /** Building on a spot clears trunks and stumps out of the way for good. */
 function clearFelledTrees(x, z, r) {
+  farm.clear(x, z, r);   // whatever is built here takes the place of a field, too
   Array.from(felledTrees.values()).forEach(function (rec) {
     var hit = rec.colliders.some(function (c) { return IA.CollisionGrid.distance(c, x, z) < r; });
     if (!hit) return;
@@ -8861,12 +8871,142 @@ function cutTallGrass(spot) {
     sfx.denied();
     return;
   }
-  beginAction("cut", { x: spot.x, z: spot.z, r: 0.3, stay: true }, function () {
+  beginAction(S.tools.equipped === "scythe" ? "mow" : "cut", { x: spot.x, z: spot.z, r: 0.3, stay: true }, function () {
     if (!tallGrass.cut(spot.x, spot.z, tool.radius, absHours())) return;
     tallGrassView.replant(spot.x, spot.z, tool.radius);
     S.stamina = clamp(S.stamina - tool.stamina, 0, 100);
     noiseBurst(0.18, 3200, 0.14);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.6, spot.z, 0xb0a860, 12, 1.4, 1.5);
+    refreshHUD();
+    saveGame("action");
+  });
+}
+/* ================= Fields and grain ================= */
+/** Wild grain in small patches on open meadows; the same on every start. */
+var farm = new IA.Farm((function wildGrain() {
+  var random = mulberry(20261224), list = [], patches = 0, cover = {};
+  for (var i = 0; i < 6000 && patches < 26; i++) {
+    /* The first patches grow within a walk of the beach. */
+    var a = random() * 6.283, close = patches < 3, d = close ? 70 + random() * 190 : Math.sqrt(random()) * TERRAIN_SIZE * 0.42;
+    var x = (close ? SPAWN.x : 0) + Math.cos(a) * d, z = (close ? SPAWN.z : 0) + Math.sin(a) * d;
+    if (!open(x, z) || list.some(function (w) { return Math.hypot(w.x - x, w.z - z) < 60; })) continue;
+    patches++;
+    var r = 2 + random() * 1.8;
+    for (var k = 0; k < 24; k++) {
+      var b = random() * 6.283, e = Math.sqrt(random()) * r, wx = x + Math.cos(b) * e, wz = z + Math.sin(b) * e;
+      if (open(wx, wz)) list.push({ x: wx, z: wz });
+    }
+  }
+  function open(x, z) {
+    if (groundH(x, z) < 3 || groundH(x, z) > H(60) || groundSlope(x, z) > 0.3 || siteTaken(x, z, 4) || tallGrassAt(x, z) > 0.1) return false;
+    sampleGround(x, z, cover);
+    if (cover.meadow < 0.6 || cover.forest > 0.3 || waterDepthAt(x, z) > 0) return false;
+    var free = true;
+    collisionGrid.near(x, z, function (c) { if (Math.hypot(c.x - x, c.z - z) < c.r + 0.6) free = false; });
+    return free;
+  }
+  return list;
+})());
+var farmView = IA.Farming.create(THREE, {
+  farm: farm, heightAt: groundH, map: groundTex.sand,
+  wind: function (material) { return addWind(material, 0.05, 1.0, true); }
+});
+scene.add(farmView.group);
+/** What can be done with the ground or grain ahead; act: what E would do otherwise. */
+function fieldAction(act) {
+  if (S.swimming || climb || S.resting || !S.grounded) return null;
+  var now = absHours(), tool = IA.Farm.TOOLS[S.tools.equipped], hoe = S.tools.equipped === "hoe";
+  var yields = ["choose", "climb", "equipAxe", "craftAxe", "equipHammer", "info", "cutGrass", "drink", "fill", "saltDrink"];
+  if (tool || hoe) yields.push("foragePickup");   // flowers are ploughed in or mown
+  if (act && yields.indexOf(act.kind) < 0) return null;
+  var fx = Math.sin(S.face), fz = Math.cos(S.face), found;
+  if (tool) {
+    var d = 0.4 + tool.radius;
+    found = farm.ripeNear(S.px + fx * d, S.pz + fz * d, tool.radius, now);
+    if (found) return { kind: "reap", found: found, label: "Ernten", prompt: "<b>E</b> — Getreide ernten", x: S.px + fx * d, z: S.pz + fz * d, ringScale: tool.radius };
+  }
+  var spot = farm.spotAt(S.px + fx * 1.35, S.pz + fz * 1.35), info = { kind: "info", x: spot.x, z: spot.z, ringScale: 0.9 };
+  function tell(label, text) { info.label = label; info.prompt = info.info = text; return info; }
+  if (spot.cell) {
+    var grown = IA.Farm.growth(spot.cell, now);
+    if (grown === null) {
+      return S.inv.grain > 0
+        ? { kind: "sow", spot: spot, label: "Säen", prompt: "<b>E</b> — Körner säen (du hast " + S.inv.grain + ")", x: spot.x, z: spot.z, ringScale: 0.9 }
+        : tell("Feld", "Umgeackert. Zum Säen brauchst du Körner — aus wildem Getreide oder alten Tonkrügen.");
+    }
+    if (grown < 1) {
+      var left = Math.max(1, Math.ceil(IA.Farm.hoursLeft(spot.cell, now)));
+      return tell("Getreide", "Das Getreide wächst — reif in " + (left > 24 ? "etwa " + Math.round(left / 24 * 2) / 2 + " Tagen." : left + (left === 1 ? " Stunde." : " Stunden.")).replace(".5", ",5"));
+    }
+  }
+  if (!tool && (found = farm.ripeNear(S.px + fx, S.pz + fz, 1.2, now))) {
+    if (act && act.kind !== "info") return null;
+    return { kind: S.tools.scythe ? "equipScythe" : "info", label: S.tools.scythe ? "Sense nehmen" : "Reifes Getreide", x: found.x, z: found.z, ringScale: 0.9,
+      prompt: S.tools.scythe ? "<b>8</b> — Sense nehmen und Getreide ernten" : "Reifes Getreide: zum Ernten brauchst du eine Sense (Taste <b>B</b>)",
+      info: "Zum Ernten brauchst du eine Sense (3 Holz, 2 Stein — Taste B)." };
+  }
+  if (!hoe) return null;
+  var why = tillBlockReason(spot);
+  return why ? tell("Umackern", why)
+    : { kind: "till", spot: spot, label: "Umackern", prompt: "<b>E</b> — Boden umackern", x: spot.x, z: spot.z, ringScale: 0.9 };
+}
+function tillBlockReason(spot) {
+  if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
+  if (groundSlope(spot.x, spot.z) > 0.38) return "Hier ist es zu steil für ein Feld.";
+  if (groundH(spot.x, spot.z) < 2.4 || groundH(spot.x, spot.z) > H(100)) return "Hier wächst kein Getreide — suche dir eine Wiese.";
+  if (farm.cells.size >= IA.Farm.MOST) return "Mehr Felder kannst du nicht bestellen.";
+  var why = digBlockReason(spot);
+  return why && why.replace("zum Graben", "für ein Feld").replace("graben.", "ackern.");
+}
+function tooTiredFor(cost) {
+  if (S.stamina >= cost) return false;
+  toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+  sfx.denied();
+  return true;
+}
+function tillField(spot) {
+  if (tooTiredFor(2.5)) return;
+  beginAction("hoe", { x: spot.x, z: spot.z, r: 0, stay: true }, function () {
+    if (tillBlockReason(spot) || !farm.till(spot.x, spot.z, absHours())) return;
+    S.stamina = clamp(S.stamina - 2.5, 0, 100);
+    sfx.dig();
+    chipBurst(spot.x, groundH(spot.x, spot.z) + 0.2, spot.z, 0x5d4226, 14, 1.8, 2.0);
+    if (!S.announced.field) {
+      S.announced.field = true;
+      toast(S.inv.grain > 0 ? "Umgeackert. Mit E säst du jetzt ein Korn." : "Umgeackert. Körner findest du in wildem Getreide auf der Wiese und in alten Tonkrügen.");
+    }
+    refreshHUD();
+    saveGame("action");
+  });
+}
+function sowField(spot) {
+  if (!(S.inv.grain > 0)) return;
+  beginAction("plant", { x: spot.x, z: spot.z, r: 0.2, stay: true }, function () {
+    if (!(S.inv.grain > 0) || !farm.sow(farm.spotAt(spot.x, spot.z).cell, absHours())) return;
+    S.inv.grain--;
+    sfx.plant();
+    if (!S.announced.sown) {
+      S.announced.sown = true;
+      toast("Gesät. In etwa " + String(IA.Farm.GROW_HOURS / 24).replace(".", ",") + " Tagen kannst du ernten.");
+    }
+    refreshHUD();
+    saveGame("action");
+  });
+}
+function reapGrain(found) {
+  var tool = IA.Farm.TOOLS[S.tools.equipped];
+  if (!tool || tooTiredFor(tool.stamina)) return;
+  var radius = tool.radius, d = 0.4 + radius, x = S.px + Math.sin(S.face) * d, z = S.pz + Math.cos(S.face) * d;
+  beginAction("mow", { x: x, z: z, r: 0.3, stay: true }, function () {
+    var ripe = farm.ripeNear(x, z, radius, absHours()), got = ripe ? farm.harvest(ripe, absHours()) : 0;
+    if (!got) return;
+    if (tallGrass.cut(x, z, radius, absHours())) tallGrassView.replant(x, z, radius);
+    S.stamina = clamp(S.stamina - tool.stamina, 0, 100);
+    S.inv.grain = (S.inv.grain || 0) + got;
+    bumpChip("grain");
+    noiseBurst(0.22, 3000, 0.16);
+    chipBurst(x, groundH(x, z) + 0.6, z, 0xd9b45a, 16, 1.6, 1.6);
+    toast("+" + got + " Körner" + (ripe.cells.length ? "" : " — mit der Hacke (7) legst du ein eigenes Feld an."));
     refreshHUD();
     saveGame("action");
   });
@@ -9509,6 +9649,7 @@ function digObstacles(spot, ignoreHole) {
 function digBlockReason(spot, opts) {
   opts = opts || {};
   if (parts.near(spot.x, spot.z, 1.2)) return "Hier steht dein Bauwerk.";
+  if (farm.spotAt(spot.x, spot.z).cell) return "Hier ist dein Feld.";
   if (!opts.obstaclesOnly) {
     if (S.swimming) return "Im Wasser kannst du nicht graben.";
     if (coastDist(spot.x, spot.z) > 0.99 ||
@@ -10208,6 +10349,10 @@ function interact() {
   else if (act.kind === "cutBark") cutBark(act.tree);
   else if (act.kind === "cutReed") cutReed(act.clump);
   else if (act.kind === "cutGrass") cutTallGrass(act.spot);
+  else if (act.kind === "till") tillField(act.spot);
+  else if (act.kind === "sow") sowField(act.spot);
+  else if (act.kind === "reap") reapGrain(act.found);
+  else if (act.kind === "equipScythe") equipTool("scythe", true);
   else if (act.kind === "equipKnife") equipTool("knife", true);
   else if (act.kind === "craftKnife") openBuildTab("tools");
   else if (act.kind === "glue") openBuildTab("supplies");
@@ -10332,6 +10477,7 @@ function resetGame() {
   palmNuts.reset();
   showReeds(reedBeds.reset());
   tallGrass.reset();
+  farm.reset();
   tallGrassView.refresh();
   palmTrees.forEach(showNuts);
   removeConstructionSite();
@@ -10427,7 +10573,7 @@ function startGame() {
     $("menuOverlay").classList.remove("open");
     toast(saveLoaded
       ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
-      : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6) und je 5 Stück von allem im Inventar (Taste I). Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
+      : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6, Hacke 7, Sense 8) und je 5 Stück von allem im Inventar (Taste I). Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
     saveGame("action");
     if (saveLoaded) flashSaveNote("✓ Spielstand geladen");
   }
@@ -10480,18 +10626,19 @@ function saveGame(reason) {
       clover: S.inv.clover || 0,
       birchBark: S.inv.birchBark || 0, clay: S.inv.clay || 0,
       clayPot: S.inv.clayPot || 0, birchGlue: S.inv.birchGlue || 0, torch: S.inv.torch || 0,
-      reed: S.inv.reed || 0, sleepMat: S.inv.sleepMat || 0 },
+      reed: S.inv.reed || 0, sleepMat: S.inv.sleepMat || 0, grain: S.inv.grain || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     forageCollected: forage.serializeCollected(),
     palmNuts: palmNuts.serialize(),
     reeds: reedBeds.serialize(),
     tallGrass: tallGrass.serialize(),
+    farm: farm.serialize(),
     announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
       hammer: !!S.tools.hammer, rod: !!S.tools.rod, knife: !!S.tools.knife,
-      saw: !!S.tools.saw,
+      saw: !!S.tools.saw, hoe: !!S.tools.hoe, scythe: !!S.tools.scythe,
       equipped: S.tools.equipped, stowed: S.tools.stowed || null
     },
     logbook: { notes: S.notes || "", discoveries: S.discoveries || [] },
@@ -10611,6 +10758,8 @@ function applySave(d) {
     S.tools.rod = !!d.tools.rod;
     S.tools.knife = !!d.tools.knife;
     S.tools.saw = !!d.tools.saw;
+    S.tools.hoe = !!d.tools.hoe;
+    S.tools.scythe = !!d.tools.scythe;
     S.tools.equipped = d.tools.equipped;
     S.tools.stowed = TOOLS[d.tools.stowed] ? d.tools.stowed : null;
   }
@@ -10785,6 +10934,7 @@ function applySave(d) {
   palmNuts.restore(sameWorld ? d.palmNuts : null, absHours());
   showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
   tallGrass.restore(sameWorld ? d.tallGrass : null, absHours());
+  farm.restore(sameWorld ? d.farm : null, absHours());
   tallGrassView.refresh();
   updatePlanted();
   regrowCheck();
@@ -10995,7 +11145,7 @@ window.addEventListener("keydown", function (e) {
   else if (S.buildOpen && /^Digit[1-7]$/.test(e.code)) {
     tryBuild(BUILD_ORDER[Number(e.code.slice(5)) - 1]);
   }
-  else if (/^Digit[1-6]$/.test(e.code)) {
+  else if (/^Digit[1-9]$/.test(e.code) && TOOL_ORDER[Number(e.code.slice(5)) - 1]) {
     var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
     if (S.tools[toolType]) takeTool(toolType);
     else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
@@ -11767,6 +11917,7 @@ function nearestInteract() {
   /* Whoever mows a path is not stopped by every tree beside it; G still offers the rest. */
   var grassSpot = !act || ["choose", "climb", "equipAxe", "equipHammer", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
   if (grassSpot) act = { kind: "cutGrass", spot: grassSpot, label: "Gras schneiden", prompt: "<b>E</b> — hohes Gras schneiden", x: grassSpot.x, z: grassSpot.z, ringScale: grassSpot.r };
+  act = fieldAction(act) || act;
   S.nearAction = act;
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
     climb.surface.tree && !climb.done && !climb.pick);

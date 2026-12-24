@@ -625,6 +625,9 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
   water: light nets, the surface from below, fading colors
+- `assets/js/farming.js` — `Farm`: tilled cells, sowing, ripening, wild grain;
+  `Farming` draws furrows and stalks around the player. A new harvesting tool is
+  one line in `Farm.TOOLS`
 - `assets/js/terrain-tiles.js` — `TerrainTiles`: fewer triangles for distant
   ground, without gaps between the levels
 - `assets/js/frame-governor.js` — `FrameGovernor`: draws at most about three

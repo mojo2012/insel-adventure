@@ -31,6 +31,8 @@
     fill:   { duration: 1.90, impact: 0.95, free: 1.30 },
     cast:   { duration: 1.50, impact: 0.82, free: 1.10 },
     cut:    { duration: 2.20, impact: 1.45, free: 1.80 },
+    hoe:    { duration: 1.60, impact: 0.86, free: 1.15 },
+    mow:    { duration: 1.70, impact: 0.86, free: 1.20 },
     /* Upper body only, possible while walking. */
     drink:  { duration: 1.90, impact: 0.70, free: 0, upper: true },
     eat:    { duration: 2.00, impact: 0.55, free: 0, upper: true }
@@ -49,6 +51,8 @@
     if (type === "smash") return { distance: r + 0.60, turn: -0.10 };
     if (type === "cut") return { distance: r + 0.58, turn: 0.08 };
     if (type === "dig") return { distance: 0.95, turn: 0 };
+    if (type === "hoe") return { distance: 1.10, turn: 0 };
+    if (type === "mow") return { distance: 1.20, turn: 0 };
     return { distance: r + 0.52, turn: 0 };
   }
 
@@ -176,6 +180,23 @@
       [1.75, [-0.14, 0.98, 0.42], [0.08, 0.55, 0.83], [0.85, -0.32, 0.42], 0],
       [2.20, [-0.18, 1.02, 0.36], [0.10, 0.72, 0.69], [0.85, -0.30, 0.42], 0]
     ],
+    /* Hoe: lifted over the shoulder, struck into the ground, drawn back. */
+    hoe: [
+      [0.00, [-0.20, 0.98, 0.34], [0.05, 0.50, 0.86], [0, -0.86, 0.50], 0],
+      [0.48, [-0.28, 1.52, 0.10], [0.05, 0.70, -0.70], [0, 0.70, 0.70], 0],
+      [0.66, [-0.22, 1.42, 0.36], [0.05, 0.90, 0.42], [0, -0.42, 0.90], 1],
+      [0.86, [-0.10, 0.80, 0.50], [0.03, -0.66, 0.75], [0, -0.75, -0.66], 2],
+      [1.10, [-0.12, 0.80, 0.34], [0.03, -0.70, 0.71], [0, -0.71, -0.70], 0],
+      [1.60, [-0.20, 0.98, 0.34], [0.05, 0.50, 0.86], [0, -0.86, 0.50], 0]
+    ],
+    /* Scythe: the blade sweeps from the right to the left just above the ground. */
+    mow: [
+      [0.00, [-0.20, 0.96, 0.32], [0.10, -0.62, 0.78], [0.95, 0, -0.12], 0],
+      [0.50, [-0.36, 1.00, 0.16], [-0.62, -0.62, 0.48], [0.61, 0, 0.79], 0],
+      [0.86, [-0.12, 0.92, 0.42], [0.05, -0.64, 0.77], [0.99, 0, -0.06], 1],
+      [1.10, [0.06, 0.94, 0.34], [0.62, -0.62, 0.48], [0.61, 0, -0.79], 0],
+      [1.70, [-0.20, 0.96, 0.32], [0.10, -0.62, 0.78], [0.95, 0, -0.12], 0]
+    ],
     cast: [
       [0.00, [-0.20, 1.02, 0.34], [0, 0.72, 0.69], [0, -0.69, 0.72], 0],
       [0.52, [-0.24, 1.44, 0.10], [0, 0.72, -0.69], [0, 0.69, 0.72], 0],
@@ -220,6 +241,20 @@
       [0.80, stance({ srx: 0.16, sry: 0.14, nrx: -0.10, alx: -0.75, alz: 0.30, el: -0.35 })],
       [1.45, stance({ srx: 0.30, sry: 0.08, nrx: 0.06, hy: 0.885, alx: -0.55, alz: 0.26, el: -0.55 })],
       [2.20, stance({ srx: 0.10, nrx: -0.02, alx: -0.25, el: -0.55 })]
+    ],
+    hoe: [
+      [0.00, stance({ srx: 0.14, nrx: 0.04 })],
+      [0.48, stance({ hry: -0.18, sry: -0.28, srx: -0.10, hz: -0.05, nry: 0.32, nrx: 0.14 })],
+      [0.86, stance({ hry: 0.08, sry: 0.16, srx: 0.55, hz: 0.04, hy: 0.84, nry: -0.10, nrx: 0.06, rp: 0.20 })],
+      [1.10, stance({ hry: 0.04, sry: 0.06, srx: 0.50, hz: -0.03, hy: 0.85, nrx: 0.08 })],
+      [1.60, stance({ srx: 0.14, nrx: 0.04 })]
+    ],
+    mow: [
+      [0.00, stance({ srx: 0.24, nrx: 0.10 })],
+      [0.50, stance({ hry: -0.34, sry: -0.46, srx: 0.26, hy: 0.885, nry: 0.50, nrx: 0.10 })],
+      [0.86, stance({ hry: 0.02, sry: 0.06, srx: 0.32, hy: 0.87, nrx: 0.10 })],
+      [1.10, stance({ hry: 0.32, sry: 0.46, srx: 0.26, hy: 0.885, nry: -0.40, nrx: 0.10 })],
+      [1.70, stance({ srx: 0.24, nrx: 0.10 })]
     ],
     cast: [
       [0.00, stance({ srx: 0.04, alx: -0.3, el: -0.7 })],
@@ -531,7 +566,7 @@
       limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
     }
     /* How far a tool may lie turned in the fist (radians around the grip). */
-    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3], shovel: [-2.6, -0.35] };
+    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3], saw: [0.7, 2.3], hoe: [0.6, 2.9], scythe: [1.0, 2.9], shovel: [-2.6, -0.35] };
     /**
      * Both arms from the place of the tool; weight fades it in and out. both:
      * place of the left hand on the tool. The handle turns in the fist as far
@@ -638,7 +673,8 @@
       if (path && type) {
         toolAt(path, action.t, tool.p, tool.q);
         want = 1;
-        both = action.type === "chop" ? [0, -0.125, 0] : action.type === "dig" ? [0, 0.58, 0] : null;
+        both = action.type === "chop" ? [0, -0.125, 0] : action.type === "dig" ? [0, 0.58, 0]
+          : action.type === "hoe" ? [0, -0.20, 0] : action.type === "mow" ? [0, 0.34, 0] : null;
       } else if (full && action.type === "build" && type) {
         toolAt(BUILD_TOOL, (action.t % 0.6), tool.p, tool.q);
         want = 1;

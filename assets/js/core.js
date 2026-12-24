@@ -215,6 +215,7 @@
       clover: { label: "Kleeblüte", plural: "Kleeblüten", give: 1, respawn: 240, verb: "pflücken" },
       birchBark: { label: "Birkenrinde", plural: "Birkenrinde", give: 1, respawn: 0, verb: "schneiden" },
       reed: { label: "Schilf", plural: "Schilf", give: 2, respawn: 0, verb: "schneiden" },
+      grain: { label: "Körner", plural: "Körner", give: 1, respawn: 0, verb: "ernten" },
       sleepMat: { label: "Matte", plural: "Matten", give: 1, respawn: 0, verb: "einrollen" },
       clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
       clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
@@ -227,9 +228,11 @@
       hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Hütte, Haus und Brunnen; zertrümmert große Felsen" },
       rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" },
       knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" },
-      saw: { label: "Säge", cost: { wood: 1, stone: 2 }, craftTime: 3, desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt" }
+      saw: { label: "Säge", cost: { wood: 1, stone: 2 }, craftTime: 3, desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt" },
+      hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste 7, dann E)" },
+      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste 8, dann E)" }
     }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw"]),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe"]),
     /* Hand-crafted materials. The clay pot is a work vessel for making
        birch glue at a campfire, not a drinking vessel. */
     recipes: Object.freeze({
@@ -463,7 +466,7 @@
      "fish", "crab", "starfish", "shell",
      "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
      "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat"]);
+     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -850,7 +853,7 @@
         "fish", "crab", "starfish", "shell",
         "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
         "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat"];
+        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1671,7 +1674,7 @@
                porcini: 5, chanterelle: 5, parasol: 5, russula: 5,
                flyAgaric: 5, daisy: 5, poppy: 5, cornflower: 5,
                buttercup: 5, lavender: 5, clover: 5,
-               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5 },
+               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5, grain: 5 },
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,
@@ -1679,7 +1682,7 @@
         // Test starting kit: every tool is on the belt from the
         // beginning (crafting replacements stays possible), and the
         // inventory above holds five of every stackable item.
-        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true, equipped: "axe", stowed: null },
+        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true, hoe: true, scythe: true, equipped: "axe", stowed: null },
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
