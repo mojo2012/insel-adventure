@@ -44,7 +44,7 @@ test("sea life is life-size and smaller than a coconut", () => {
 });
 
 test("the fishing rod is a craftable tool on the belt (key 4)", () => {
-  assert.deepEqual([...Catalogs.toolOrder], ["axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe"]);
+  assert.deepEqual([...Catalogs.toolOrder], ["axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe", "spear"]);
   assert.equal(Catalogs.tools.rod.label, "Angel");
   assert.deepEqual(Catalogs.tools.rod.cost, { wood: 4 });
   const state = GameState.create({ x: 0, z: 0 }, 0);

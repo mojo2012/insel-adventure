@@ -74,6 +74,15 @@
     return fz;
   }
 
+  /** Falls on its side and stays there. */
+  function lieDown(a, dt, ground) {
+    var brain = a.brain, m = a.model, low = Math.min(1, a.fallen = (a.fallen || 0) + dt / 0.7), f = low * low * (3 - 2 * low), wide = a.kind === "iguana" ? 0 : a.kind === "boar" ? 0.17 : 0.15;
+    /* Iguanas are flat enough to stay as they are. */
+    m.root.position.set(brain.x, ground(brain.x, brain.z) + wide * a.size * f - (a.kind === "iguana" ? 0.03 * f : 0), brain.z);
+    m.root.rotation.set(a.pitch * (1 - f), a.heading, (a.kind === "iguana" ? 0.25 : 1.45) * f, "YXZ");
+    if (low < 1) for (var i = 2; i < 6; i++) m.bones[i].rotation.x += (0.15 - m.bones[i].rotation.x) * f;
+  }
+
   function animateSea(a, dt, t) {
     var m = a.model, bones = m.bones, brain = a.brain, beat = brain.speed / brain.rules.speed, i, w;
     a.phase += dt * beat;
@@ -112,7 +121,7 @@
   /**
    * o: { ground(x, z), depth(x, z), spot(x, z) -> { height, slope, shore,
    * forest, water }, passable(x, z, animal), homes: [{ kind, x, z, count }],
-   * quality, sound(kind, distance) }.
+   * quality, sound(kind, distance), missing(key) animals taken from a herd }.
    */
   function create(THREE, o) {
     var low = o.quality === "low", models = InselAdventure.AnimalModels.create(THREE, { low: low }), group = new THREE.Group(), herds = {}, checked = 0, most = low ? 14 : 26;
@@ -121,10 +130,11 @@
 
     function spawn(key, kind, home, seed, count) {
       var random = source(seed), herd = { key: key, kind: kind, home: home, list: [] }, rules = Rules.LAND[kind] || Rules.SEA[kind], n = count || (rules ? rules.herd[0] + Math.floor(random() * (rules.herd[1] - rules.herd[0] + 1)) : 3 + Math.floor(random() * 3));
+      if (o.missing) n -= o.missing(key);
       var flight = kind === "macaw" ? { x: home.x, z: home.z, angle: random() * 6.28, radius: 34 + random() * 22, height: 15 + random() * 7, speed: 9, shape: random() * 6 } : null;
       for (var i = 0; i < n; i++) {
         var male = i === 0 && (kind !== "deer" || random() < 0.7), size = (kind === "deer" ? (male ? 1.08 : 0.92) : 1) * (0.92 + random() * 0.16) * (i > 2 && !flight ? 0.68 : 1);
-        var a = { kind: kind, seed: random() * 20, size: size, phase: random(), down: 0, up: 0, sit: 0, pitch: 0, curl: (random() - 0.5) * 0.4, sitter: random() < 0.55, model: models.make(kind, { size: size, male: male }) };
+        var a = { kind: kind, herd: key, seed: random() * 20, size: size, phase: random(), down: 0, up: 0, sit: 0, pitch: 0, curl: (random() - 0.5) * 0.4, sitter: random() < 0.55, model: models.make(kind, { size: size, male: male }) };
         if (flight) { a.flight = i ? { x: flight.x, z: flight.z, angle: flight.angle, radius: flight.radius, height: flight.height, speed: flight.speed, shape: flight.shape } : flight; a.offset = [(random() - 0.5) * 5, (random() - 0.5) * 2.5, (random() - 0.5) * 5]; }
         else a.brain = Rules.LAND[kind] ? new Rules.LandAnimal(kind, home, random) : new Rules.SeaAnimal(kind, home, random);
         if (a.brain && Rules.LAND[kind]) {
@@ -180,6 +190,20 @@
       /** Sculpts all kinds while the game loads. */
       prepare: function () { ["deer", "boar", "monkey", "iguana", "shark", "manta", "turtle", "macaw"].forEach(function (k) { models.build(k); }); },
       populate: populate,
+      /** An animal dies; it stays where it is until it is removed. */
+      fell: function (a) { a.dead = true; a.brain.speed = 0; if (o.sound) o.sound(a.kind + "Alarm", 0); },
+      remove: function (a) {
+        var list = herds[a.herd] && herds[a.herd].list, i = list ? list.indexOf(a) : -1;
+        if (i < 0) return;
+        list.splice(i, 1); group.remove(a.model.root); a.model.mesh.skeleton.dispose();
+      },
+      /** Everything on land within r of a point runs from there, with its herd. */
+      scare: function (x, z, r) {
+        Object.keys(herds).forEach(function (key) {
+          var list = herds[key].list.filter(function (a) { return Rules.LAND[a.kind] && !a.dead; });
+          if (list.some(function (a) { return Math.hypot(a.brain.x - x, a.brain.z - z) < r; })) list.forEach(function (a) { a.brain.startle({ x: x, z: z }); });
+        });
+      },
       reset: function () { Object.keys(herds).forEach(drop); checked = 0; },
       /** player: { x, y, z, speed, swimming } */
       update: function (dt, t, player) {
@@ -191,6 +215,7 @@
           var herd = herds[key], scared = null;
           herd.list.forEach(function (a) {
             var at = a.brain || a, d = Math.hypot(at.x - player.x, at.z - player.z);
+            if (a.dead) { a.model.root.visible = d < SHOW; if (a.model.root.visible) lieDown(a, dt, o.ground); a.model.mesh.castShadow = d < 60; return; }
             if (a.flight) { flyBird(a, dt, t, o.ground); a.model.root.visible = true; }
             else {
               if (Rules.LAND[a.kind]) { a.brain.y = a.y; if (a.brain.step(dt, env)) scared = a; } else a.brain.step(dt, env);
@@ -206,7 +231,7 @@
             if (o.sound && (a.call = (a.call == null ? a.seed : a.call) - dt) < 0) { a.call = 9 + (a.seed * 7.7 + t) % 22; o.sound(a.kind, d); }
           });
           /* One runs, all run. */
-          if (scared) { herd.list.forEach(function (a) { if (a !== scared) a.brain.startle(player); }); if (o.sound) o.sound(herd.kind + "Alarm", Math.hypot(scared.brain.x - player.x, scared.brain.z - player.z)); }
+          if (scared) { herd.list.forEach(function (a) { if (a !== scared && !a.dead) a.brain.startle(player); }); if (o.sound) o.sound(herd.kind + "Alarm", Math.hypot(scared.brain.x - player.x, scared.brain.z - player.z)); }
         });
       }
     };

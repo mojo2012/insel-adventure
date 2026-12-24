@@ -218,6 +218,8 @@
       grain: { label: "Körner", plural: "Körner", give: 1, respawn: 0, verb: "ernten" },
       flour: { label: "Mehl", plural: "Mehl", give: 1, respawn: 0, verb: "mahlen" },
       bread: { label: "Brot", plural: "Brote", give: 1, respawn: 0, verb: "backen" },
+      meat: { label: "Rohes Fleisch", plural: "Rohes Fleisch", give: 1, respawn: 0, verb: "zerlegen" },
+      roast: { label: "Braten", plural: "Braten", give: 1, respawn: 0, verb: "braten" },
       sleepMat: { label: "Matte", plural: "Matten", give: 1, respawn: 0, verb: "einrollen" },
       clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
       clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
@@ -232,9 +234,10 @@
       knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" },
       saw: { label: "Säge", cost: { wood: 1, stone: 2 }, craftTime: 3, desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt" },
       hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste 7, dann E)" },
-      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste 8, dann E)" }
+      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste 8, dann E)" },
+      spear: { label: "Speer", cost: { wood: 2, stone: 1 }, craftTime: 3, desc: "Zum Jagen werfen (Taste 9, dann E): Hirsche, Wildschweine und Leguane. Danach wieder aufheben" }
     }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe"]),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe", "spear"]),
     /* Hand-crafted materials. The clay pot is a work vessel for making
        birch glue at a campfire, not a drinking vessel. */
     recipes: Object.freeze({
@@ -253,9 +256,11 @@
       flour: { label: "Mehl", cost: { grain: 3 }, craftTime: 3,
         desc: "Körner zwischen zwei Steinen gemahlen — zum Brotbacken" },
       bread: { label: "Brot", cost: { flour: 2 }, craftTime: 8, requiresFire: true,
-        desc: "Am Lagerfeuer gebacken. Macht satter als alles andere" }
+        desc: "Am Lagerfeuer gebacken. Macht satter als alles andere" },
+      roast: { label: "Braten", cost: { meat: 1 }, craftTime: 6, requiresFire: true,
+        desc: "Fleisch vom Jagen, am Lagerfeuer gebraten" }
     }),
-    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "flour", "bread"]),
+    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "flour", "bread", "roast"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
@@ -472,7 +477,7 @@
      "fish", "crab", "starfish", "shell",
      "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
      "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain", "flour", "bread"]);
+     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain", "flour", "bread", "meat", "roast"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -859,7 +864,7 @@
         "fish", "crab", "starfish", "shell",
         "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
         "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain", "flour", "bread"];
+        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain", "flour", "bread", "meat", "roast"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1680,7 +1685,7 @@
                porcini: 5, chanterelle: 5, parasol: 5, russula: 5,
                flyAgaric: 5, daisy: 5, poppy: 5, cornflower: 5,
                buttercup: 5, lavender: 5, clover: 5,
-               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5, grain: 5, flour: 5, bread: 5 },
+               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5, grain: 5, flour: 5, bread: 5, meat: 5, roast: 5 },
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,
@@ -1688,7 +1693,7 @@
         // Test starting kit: every tool is on the belt from the
         // beginning (crafting replacements stays possible), and the
         // inventory above holds five of every stackable item.
-        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true, hoe: true, scythe: true, equipped: "axe", stowed: null },
+        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true, hoe: true, scythe: true, spear: true, equipped: "axe", stowed: null },
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,

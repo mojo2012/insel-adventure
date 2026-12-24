@@ -773,7 +773,7 @@
     #minimap.expanded .maplbl { display: block; }
     #fpsCounter { display: none; } /* no free corner left */
     #toolbelt { gap: 5px; padding: 5px; }
-    .toolSlot { width: min(48px, calc((100vw - 58px) / 9)); height: 48px; }
+    .toolSlot { width: min(48px, calc((100vw - 58px) / 10)); height: 48px; }
     .toolSlot svg { width: 29px; height: 29px; }
     #rail { left: 8px; gap: 8px; top: calc(max(12px, env(safe-area-inset-top)) + 272px); }
     .railBtn { width: 50px; height: 50px; border-radius: 14px; }
@@ -1061,7 +1061,7 @@
         <div><span class="key">Shift</span> rennen (kostet Ausdauer) · <span class="key">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber</div>
         <div><span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
         <div><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse und rutscht nie hinunter — hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
-        <div><span class="key">0 – 8</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Hacke / Sense wählen, <span class="key">Q</span> wechselt durch deine Werkzeuge — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet</div>
+        <div><span class="key">0 – 9</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Hacke / Sense / Speer wählen, <span class="key">Q</span> wechselt durch deine Werkzeuge — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet</div>
       </div>
       <h3 class="helpHeading">Aktionen</h3>
       <div class="controls">
@@ -1080,6 +1080,7 @@
         <div><span class="key">I</span> Inventar öffnen / schließen</div>
         <div><span class="key">B</span> bauen &amp; herstellen (oder Symbol links); Zahlentasten 1–7 bauen im Menü</div>
         <div><span class="key">7</span> Hacke: mit <span class="key">E</span> ein Feld umackern, nochmal <span class="key">E</span> sät ein Korn; <span class="key">8</span> Sense: reifes Getreide ernten. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
+        <div><span class="key">9</span> Speer: ein Tier anschauen und mit <span class="key">E</span> werfen. Bleib auf Abstand und steh still — bei ahnungslosen Tieren wirkt ein Treffer stärker. Den Speer hebst du beim Hingehen wieder auf, die Beute zerlegst du mit <span class="key">E</span> (Messer nötig)</div>
         <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key">E</span> setzt das Teil, <span class="key">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
         <div><span class="key">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
         <div><span class="key">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt</div>
@@ -1172,6 +1173,7 @@
 <script src="assets/js/reeds.js"></script>
 <script src="assets/js/tall-grass.js"></script>
 <script src="assets/js/farming.js"></script>
+<script src="assets/js/hunting.js"></script>
 <script src="assets/js/vine-rocks.js"></script>
 <script src="assets/js/deadwood.js"></script>
 <script src="assets/js/log-bridge.js"></script>

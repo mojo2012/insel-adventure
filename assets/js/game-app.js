@@ -4749,7 +4749,8 @@ function sameLevel(f) { return f.y == null ? S.py - groundH(f.x, f.z) < 2.4 : Ma
 
 /* ================= Wildlife =================
    Deer, boars, monkeys, iguanas and macaws on land, sharks, mantas and
-   turtles in the sea (wildlife.js). They are only there to be met. */
+   turtles in the sea (wildlife.js). Deer, boars and
+   iguanas can be hunted (hunting.js). */
 var animalVoices = {
   deerAlarm: function (v) { tone(520, 0.22, "sawtooth", 260, 0.10 * v); noiseBurst(0.12, 900, 0.10 * v); },
   boar: function (v) { [0, 160, 300].forEach(function (at) { setTimeout(function () { noiseBurst(0.10, 240, 0.35 * v); tone(95, 0.09, "sawtooth", 70, 0.09 * v); }, at); }); },
@@ -4759,6 +4760,7 @@ var animalVoices = {
   iguanaAlarm: function (v) { noiseBurst(0.25, 2600, 0.12 * v); },
   macaw: function (v) { [0, 260].forEach(function (at) { setTimeout(function () { tone(760, 0.2, "sawtooth", 540, 0.045 * v); noiseBurst(0.18, 1700, 0.12 * v); }, at); }); }
 };
+var hunt = new IA.Hunt();
 var wildlife = IA.Wildlife.create(THREE, {
   ground: groundH,
   depth: function (x, z) {
@@ -4786,6 +4788,7 @@ var wildlife = IA.Wildlife.create(THREE, {
     return free;
   },
   homes: animalHomes(),
+  missing: function (key) { return hunt.missing(key, absHours()); },
   quality: softwareRenderer ? "low" : atmosphere.quality,
   sound: function (voice, distance) {
     if (S.mode === "playing" && distance < 70 && animalVoices[voice]) animalVoices[voice](Math.pow(1 - distance / 70, 1.6));
@@ -5581,6 +5584,9 @@ var ICONS = {
   saw: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 24 12 16" stroke="#9a6b3f" stroke-width="4.4" stroke-linecap="round"/><path d="M10 18 24 4l4 4-9 9-5 4z" fill="#c7d0d7"/><path d="M14 20l2-2 1.6 1.6L20 17l1.6 1.6L24 16l1.6 1.6L28 15" stroke="#8d979f" stroke-width="1.7" fill="none"/><path d="M15 13l7-7" stroke="#e8eef2" stroke-width="2"/></svg>',
   hoe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 28 22 6" stroke="#9a6b3f" stroke-width="3.2" stroke-linecap="round"/><path d="M19.5 3.5 26 8l-1.6 2.4-6-4z" fill="#8d979f"/><path d="M24.4 7.4c3 2.4 4.4 6 4 10l-6.6-4.6c1.4-1.4 2.2-3.2 2.6-5.4z" fill="#c7d0d7"/></svg>',
   scythe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M21 29C19 21 17 13 11 5" stroke="#9a6b3f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 17l4-2" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M9.6 5.4C17 1.6 25 4 29.4 12 23.4 7.6 17.400 6.800 11.800 8.800z" fill="#c7d0d7"/></svg>',
+  spear: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 28 23 9" stroke="#9a6b3f" stroke-width="2.800" stroke-linecap="round"/><path d="M20.500 8 29 3l-5 8.500z" fill="#aab3ba" stroke="#7c868e"/><path d="M18.500 11.500l2 2M20 10l2 2" stroke="#d9c9a0" stroke-width="1.600"/></svg>',
+  meat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 17C5 9 12 5 19 6s9 7 7 12-8 8-13 8-8-4-8-9z" fill="#b8393a"/><path d="M8 17c0-5 5-8 10-7.500s6.500 4.500 5 8-6 5.500-9.500 5.500S8 20.500 8 17z" fill="#d9605c"/><ellipse cx="18" cy="14" rx="3.400" ry="2.800" fill="#f5e6d6"/><ellipse cx="18" cy="14" rx="1.500" ry="1.200" fill="#c9a58c"/></svg>',
+  roast: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 20l6 6" stroke="#f1e6d2" stroke-width="3.400" stroke-linecap="round"/><circle cx="26.500" cy="24.500" r="2.200" fill="#f1e6d2"/><circle cx="24.500" cy="26.500" r="2.200" fill="#f1e6d2"/><path d="M4 13c0-5 4-8.500 9.500-8.500S24 9 23 15s-5 7.500-9 7S4 18 4 13z" fill="#8a4a22"/><path d="M7.500 11c1.500-2.600 4-3.600 7-3.300" stroke="#c98a4e" stroke-width="2.200" fill="none" stroke-linecap="round"/></svg>',
   grain: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 29V12" stroke="#b88a34" stroke-width="2"/><g fill="#e0b24a"><ellipse cx="16" cy="6" rx="2.400" ry="4"/><ellipse cx="11.600" cy="10.500" rx="2.200" ry="4" transform="rotate(-28 11.600 10.500)"/><ellipse cx="20.400" cy="10.500" rx="2.200" ry="4" transform="rotate(28 20.400 10.500)"/><ellipse cx="11.600" cy="16.500" rx="2.200" ry="4" transform="rotate(-28 11.600 16.500)"/><ellipse cx="20.400" cy="16.500" rx="2.200" ry="4" transform="rotate(28 20.400 16.500)"/></g></svg>',
   flour: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M9 10h14c3 5 4 10 3 16-6 2.4-14 2.4-20 0-1-6 0-11 3-16z" fill="#c9a87a"/><path d="M8.600 5.500c4-1.400 10.800-1.400 14.800 0L22 10H10z" fill="#b08d5e"/><ellipse cx="16" cy="6" rx="6" ry="2" fill="#fbf6ea"/><path d="M10 10h12" stroke="#7a5a34" stroke-width="2"/><path d="M16 23v-7M13 17l3 2.500 3-2.500" stroke="#8a6a3e" stroke-width="1.700" fill="none"/></svg>',
   bread: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 18C3 11 9 7 16 7s13 4 13 11c0 4.500-3 7-6 7H9c-3 0-6-2.500-6-7z" fill="#b8743a"/><path d="M5 17c.6-5 5.400-8 11-8s10.400 3 11 8c-6-2-16-2-22 0z" fill="#d99a55"/><path d="M10 10.500l3 4.500M15.500 9.500l3 4.700M21 10.500l3 4.500" stroke="#f3dcb0" stroke-width="1.900" stroke-linecap="round"/></svg>',
@@ -5651,8 +5657,8 @@ var INV_ITEMS = ["coconut", "apple", "berry", "fish", "crab",
   "starfish", "shell",
   "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
   "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-  "wood", "stone", "reed", "birchBark", "clay", "clayPot", "birchGlue", "torch", "sleepMat", "grain", "flour", "bread",
-  "axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe", "vessel"];
+  "wood", "stone", "reed", "birchBark", "clay", "clayPot", "birchGlue", "torch", "sleepMat", "grain", "flour", "bread", "meat", "roast",
+  "axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe", "spear", "vessel"];
 var INV_SLOTS = 40;
 var invSelected = "coconut";
 var invSignature = "";
@@ -5686,7 +5692,7 @@ function invItemInfo(type) {
     };
   }
   var item = ITEMS[type];
-  var food = ["coconut", "apple", "berry", "fish", "crab", "bread",
+  var food = ["coconut", "apple", "berry", "fish", "crab", "bread", "roast",
     "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
   var desc;
   if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Im Schrank einlagerbar.";
@@ -5704,6 +5710,8 @@ function invItemInfo(type) {
   else if (type === "reed") desc = "Am Ufer von Seen und Flüssen mit dem Messer geschnitten. Baumaterial: Aus 6 Schilf bindest du eine Matte. Im Schrank einlagerbar.";
   else if (type === "grain") desc = "Aus wildem Getreide auf der Wiese, von deinem Feld oder aus alten Tonkrügen. Mit der Hacke ein Feld umackern, dann säen: Aus 1 Korn werden " + IA.Farm.YIELD + ". 3 Körner ergeben 1 Mehl für Brot. Im Schrank einlagerbar.";
   else if (type === "flour") desc = "Aus 3 Körnern gemahlen (Taste B, Versorgung). Am Lagerfeuer backst du aus 2 Mehl ein Brot. Im Schrank einlagerbar.";
+  else if (type === "meat") desc = "Vom Jagen. Roh isst du es besser nicht — brate es am Lagerfeuer (Taste E). Im Schrank einlagerbar.";
+  else if (type === "roast") desc = "Am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft. Im Schrank einlagerbar.";
   else if (type === "bread") desc = "Am Lagerfeuer gebacken. Macht satter als alles andere auf der Insel. Im Schrank einlagerbar.";
   else if (type === "sleepMat") desc = "Eingerollte Schilfmatte. Auslegen, darauf schlafen und wieder mitnehmen. Im Schrank einlagerbar.";
   else if (food) desc = "Essen gegen Hunger" +
@@ -5996,7 +6004,7 @@ function refreshRail() {
 })();
 
 var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
-  clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf", grain: "Körner", flour: "Mehl" };
+  clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf", grain: "Körner", flour: "Mehl", meat: "Rohes Fleisch" };
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
@@ -6147,7 +6155,7 @@ function craftItem(type) {
   var recipe = option.recipe;
   if (!option.enabled) {
     toast(option.reason === "fire"
-      ? recipe.label + (type === "bread" ? " bäckst" : " stellst") + " du am Lagerfeuer" + (type === "bread" ? "" : " her") + " — geh zu einem Feuer."
+      ? recipe.label + (type === "bread" ? " bäckst" : type === "roast" ? " machst" : " stellst") + " du am Lagerfeuer" + (type === "birchGlue" ? " her" : "") + " — geh zu einem Feuer."
       : option.reason === "vessel"
         ? "Für Birkenkleber brauchst du ein Tongefäß (3 Lehm, Taste B)."
         : "Dir fehlt Material: " + recipe.label + " kostet " +
@@ -6162,6 +6170,7 @@ function craftItem(type) {
   });
   toast(type === "birchGlue"
     ? "Birkenkleber wird im Tongefäß über dem Feuer ausgeschmolzen … Bleib in der Nähe des Feuers."
+    : type === "roast" ? "Das Fleisch brät über dem Feuer … Bleib in der Nähe."
     : type === "bread" ? "Brot bäckt über dem Feuer … Bleib in der Nähe."
     : type === "torch"
       ? (craftQueue.length > 1
@@ -6195,6 +6204,7 @@ function completeCraftJob(job) {
       : job.type === "birchGlue" ? "Birkenkleber ausgeschmolzen"
       : job.type === "flour" ? "Mehl gemahlen"
       : job.type === "bread" ? "Brot gebacken"
+      : job.type === "roast" ? "Fleisch gebraten"
       : "Tongefäß geformt");
     var made = (IA.Catalogs.recipes[job.type] || {}).yield || 1;
     S.inv[job.type] = (S.inv[job.type] || 0) + made;
@@ -6204,6 +6214,7 @@ function completeCraftJob(job) {
       : job.type === "torch"
         ? "2 Fackeln fertig! Mit T zündest du eine an — jede brennt fünf Minuten."
       : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
+      : job.type === "roast" ? "Braten fertig!"
       : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
         : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
   } else {
@@ -6520,6 +6531,7 @@ function objectives() {
     { text: "Stelle Birkenkleber her: Messer (Taste B) für Birkenrinde, Lehm beim Graben nahe Fluss oder See, Tongefäß formen, am Lagerfeuer ausschmelzen", prog: "", done: (S.inv.birchGlue || 0) > 0 || (S.inv.torch || 0) > 0 },
     { text: "Mache Fackeln aus Birkenkleber und Holz (1 Birkenkleber + 1 Holz = 2 Fackeln, Taste B, Versorgung) und zünde eine mit T an", prog: "", done: (S.inv.torch || 0) > 0 || S.torch > 0 },
     { text: "Ernte Getreide mit der Sense, mahle Mehl (Taste B, Versorgung) und backe am Lagerfeuer ein Brot", prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "bread"; }) },
+    { text: "Jage mit dem Speer (Taste 9), zerlege die Beute mit dem Messer und brate das Fleisch am Lagerfeuer", prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },
     { text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C", prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
     { text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz", prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
     { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
@@ -6666,7 +6678,7 @@ function buildingBuildCard(key) {
 function refreshBuildPanel(force) {
   var sig = buildTab + partTier + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
     "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," + (S.inv.reed || 0) + "," +
-    (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," + (S.inv.torch || 0) + "," + (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," +
+    (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," + (S.inv.torch || 0) + "," + (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.meat || 0) + "," +
     (nearCampfire() ? 1 : 0) +
     "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
     S.tools.equipped +
@@ -7205,7 +7217,7 @@ function refreshHUD() {
     " · " + weatherNow.label;
   $("clock").classList.toggle("night", isNight());
   $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry +
-    S.inv.fish + S.inv.crab + S.inv.bread === 0;
+    S.inv.fish + S.inv.crab + S.inv.bread + (S.inv.roast || 0) === 0;
   var breathRow = $("breathRow");
   if (breathRow) {
     breathRow.style.display = S.swimming || S.diving ? "flex" : "none";
@@ -7295,8 +7307,8 @@ function pickNut(palm) {
 function eat(type) {
   if (S.mode !== "playing" || S.sleeping) return;
   if (type && !IA.ForageRules.isEdible(type) &&
-      ["coconut", "apple", "berry", "fish", "crab", "bread"].indexOf(type) < 0) {
-    toast("Den Fliegenpilz isst du lieber nicht — er ist giftig!");
+      ["coconut", "apple", "berry", "fish", "crab", "bread", "roast"].indexOf(type) < 0) {
+    toast(type === "meat" ? "Rohes Fleisch isst du lieber nicht — brate es am Lagerfeuer." : "Den Fliegenpilz isst du lieber nicht — er ist giftig!");
     sfx.denied();
     return;
   }
@@ -7304,22 +7316,23 @@ function eat(type) {
     : S.inv.crab > 0 ? "crab" : S.inv.porcini > 0 ? "porcini"
     : S.inv.parasol > 0 ? "parasol" : S.inv.chanterelle > 0 ? "chanterelle"
     : S.inv.russula > 0 ? "russula" : S.inv.apple > 0 ? "apple"
-    : S.inv.berry > 0 ? "berry" : S.inv.bread > 0 ? "bread" : null;
+    : S.inv.berry > 0 ? "berry" : S.inv.roast > 0 ? "roast" : S.inv.bread > 0 ? "bread" : null;
   if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Äpfel oder Beeren — oder fange einen Fisch!"); sfx.denied(); return; }
   if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
   S.inv[type]--;
   S.totals.eaten++;
-  var gain = type === "bread" ? 45 : type === "fish" ? 36 : type === "coconut" ? 30
+  var gain = type === "bread" ? 45 : type === "roast" ? 40 : type === "fish" ? 36 : type === "coconut" ? 30
     : type === "crab" ? 24 : type === "porcini" ? 22
     : type === "parasol" ? 20 : type === "chanterelle" ? 18
     : type === "russula" ? 14 : (type === "apple" ? 20 : 16);
   S.hunger = clamp(S.hunger + gain, 0, 100);
-  S.thirst = clamp(S.thirst + (type === "bread" ? 0 : type === "coconut" ? 14 : type === "apple" ? 7 : 5), 0, 100);
-  S.health = clamp(S.health + (type === "fish" || type === "bread" ? 8 : type === "coconut" ? 7
+  S.thirst = clamp(S.thirst + (type === "bread" || type === "roast" ? 0 : type === "coconut" ? 14 : type === "apple" ? 7 : 5), 0, 100);
+  S.health = clamp(S.health + (type === "roast" ? 12 : type === "fish" || type === "bread" ? 8 : type === "coconut" ? 7
     : type === "crab" ? 6 : (type === "apple" ? 5 : 4)), 0, 100);
   sfx.eat();
   beginAction("eat");
-  toast(type === "bread" ? "Brot gegessen. Frisch gebacken und richtig sättigend!"
+  toast(type === "roast" ? "Braten gegessen. Das gibt Kraft!"
+    : type === "bread" ? "Brot gegessen. Frisch gebacken und richtig sättigend!"
     : type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
     : type === "crab" ? "Krebs gegessen. Knackig und gut."
     : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
@@ -8892,6 +8905,132 @@ function cutTallGrass(spot) {
     saveGame("action");
   });
 }
+/* ================= Hunting =================
+   Rules and flight in hunting.js, the animals in wildlife.js. A thrown spear
+   leaves the belt and lies in the world until somebody walks up to it. */
+var GAME_NAMES = { deer: "Hirsch", boar: "Wildschwein", iguana: "Leguan" };
+var spears = [], spearUp = new THREE.Vector3(0, 1, 0), spearWay = new THREE.Vector3();
+/** Animals as the hunting rules see them. */
+function gameAround() {
+  return wildlife.list().filter(function (a) { return a.brain && IA.Hunt.isGame(a.kind); }).map(function (a) {
+    return { ref: a, kind: a.kind, size: a.size, dead: a.dead, x: a.brain.x, y: a.y == null ? groundH(a.brain.x, a.brain.z) : a.y, z: a.brain.z, heading: a.brain.heading, speed: a.brain.speed };
+  });
+}
+/** Carcass at the feet or an animal to throw at; act: what E would do otherwise. */
+function huntAction(act) {
+  if (S.swimming || climb || S.resting || !S.grounded) return null;
+  var armed = S.tools.equipped === "spear" && S.tools.spear, list = gameAround(), near = null, least = 2.2;
+  list.forEach(function (a) {
+    var d = Math.hypot(a.x - S.px, a.z - S.pz);
+    if (a.dead && d < least && Math.abs(a.y - S.py) < 2) { least = d; near = a; }
+  });
+  if (near) {
+    var name = GAME_NAMES[near.kind], can = S.tools.knife;
+    return { kind: can ? "butcher" : "info", animal: near.ref, label: name + (can ? " zerlegen" : ""), x: near.x, z: near.z, ringScale: 1.2,
+      prompt: can ? "<b>E</b> — " + name + " zerlegen" : name + ": zum Zerlegen brauchst du ein Messer (Taste <b>B</b>)",
+      info: "Zum Zerlegen brauchst du ein Messer (1 Holz, 1 Stein — Taste B)." };
+  }
+  if (!armed) return null;
+  var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, S.face, "spear", list);
+  if (game) return { kind: "throw", animal: game.ref, label: "Speer werfen", x: game.x, z: game.z, ringScale: 1.1,
+    prompt: "<b>E</b> — Speer werfen: " + GAME_NAMES[game.kind] + ", " + Math.round(Math.hypot(game.x - S.px, game.z - S.pz)) + " m" };
+  return act ? null : { kind: "throw", animal: null, label: "Speer werfen", x: S.px + Math.sin(S.face) * 9, z: S.pz + Math.cos(S.face) * 9, ringScale: 0.8, prompt: "<b>E</b> — Speer werfen" };
+}
+function throwSpear(animal) {
+  if (!S.tools.spear || tooTiredFor(4)) return;
+  var far = { x: S.px + Math.sin(S.face) * 9, z: S.pz + Math.cos(S.face) * 9, stay: true };
+  beginAction("throw", animal ? { x: animal.brain.x, z: animal.brain.z, stay: true } : far, function () {
+    if (!S.tools.spear) return;
+    var sin = Math.sin(S.face), cos = Math.cos(S.face), from = { x: S.px + sin * 0.6 - cos * 0.2, y: S.py + 1.66, z: S.pz + cos * 0.6 + sin * 0.2 };
+    var game = animal && !animal.dead && gameAround().filter(function (a) { return a.ref === animal; })[0], speed = IA.Hunt.WEAPONS.spear.speed;
+    var v = game && IA.Hunt.aim(from, game, "spear") || { x: sin * speed * 0.98, y: speed * 0.18, z: cos * speed * 0.98 };
+    /* Nobody throws exactly the same twice. */
+    var off = (Math.random() + Math.random() - 1) * 0.018, vx = v.x + v.z * off, vz = v.z - v.x * off;
+    var mesh = IA.PlayerModel.createTool(THREE, "spear");
+    mesh.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
+    scene.add(mesh);
+    spears.push({ mesh: mesh, flight: new IA.Hunt.Missile("spear", from, { x: vx, y: v.y + (Math.random() - 0.5) * 0.3, z: vz }) });
+    S.tools.spear = false;
+    S.tools.equipped = "hand";
+    S.stamina = clamp(S.stamina - 4, 0, 100);
+    noiseBurst(0.16, 1500, 0.16);
+    refreshToolBelt();
+    refreshToolVisibility();
+    refreshHUD();
+  });
+}
+/** Is something solid in the way at this height? */
+function solidAt(x, y, z) {
+  var hit = !places.boxes.open(x, y, z, 0.03) || !!vineRocks.near(x, z, 0);
+  if (!hit) collisionGrid.near(x, z, function (c) {
+    if (!hit && !c.soft && IA.CollisionGrid.distance(c, x, z) < 0 && (c.top ? y < c.top(x, z) : y < groundH(x, z) + 6)) hit = true;
+  });
+  return hit;
+}
+function updateSpears(dt) {
+  if (!spears.length) return;
+  var world = null;
+  for (var i = spears.length - 1; i >= 0; i--) {
+    var s = spears[i], f = s.flight, m = s.mesh;
+    if (f) {
+      world = world || { ground: groundH, solid: solidAt, animals: gameAround(), water: function (x, z) { var depth = waterDepthAt(x, z); return depth > 0 ? groundH(x, z) + depth : -Infinity; } };
+      var wet = f.wet, hit = f.step(dt, world);
+      if (f.wet && !wet) { chipBurst(f.x, f.y + 0.1, f.z, 0xdff4ff, 14, 1.6, 2.2); noiseBurst(0.2, 900, 0.14); }
+      m.quaternion.setFromUnitVectors(spearUp, spearWay.set(f.vx, f.vy, f.vz).normalize());
+      if (hit) {
+        s.flight = null;
+        if (hit.animal) spearHits(hit.animal);
+        else if (!f.wet) { noiseBurst(0.08, hit.solid ? 900 : 400, 0.22); wildlife.scare(f.x, f.z, 9); }
+        /* It ends up slanting in the ground, point down. */
+        if (!hit.ground) spearWay.set(f.vx * 0.3, -6, f.vz * 0.3).normalize();
+        else if (spearWay.y > -0.35) { spearWay.y = -0.35; spearWay.normalize(); }
+        m.quaternion.setFromUnitVectors(spearUp, spearWay);
+        f.y = groundH(f.x, f.z);
+        m.position.set(f.x, f.y, f.z).addScaledVector(spearWay, -0.90);
+        s.x = f.x; s.y = f.y; s.z = f.z;
+      } else m.position.set(f.x, f.y, f.z).addScaledVector(spearWay, -0.97);
+    } else if (!S.tools.spear && S.mode === "playing" && !climb && Math.hypot(s.x - S.px, s.z - S.pz) < 1.3 && Math.abs(s.y - S.py) < 2) {
+      scene.remove(m);
+      spears.splice(i, 1);
+      S.tools.spear = true;
+      if (inDeepWater()) S.tools.stowed = S.tools.stowed || "spear";
+      else if (S.tools.equipped === "hand") S.tools.equipped = "spear";
+      sfx.pickup();
+      toast("Speer aufgehoben.");
+      refreshToolBelt();
+      refreshToolVisibility();
+      saveGame("action");
+    }
+  }
+}
+function clearSpears() {
+  spears.forEach(function (s) { scene.remove(s.mesh); });
+  spears = [];
+}
+function spearHits(game) {
+  var a = game.ref, calm = a.brain.state !== "flee" && a.brain.state !== "alert", down = IA.Hunt.wound(a, "spear", calm);
+  noiseBurst(0.12, 300, 0.3);
+  if (down) {
+    wildlife.fell(a);
+    toast(GAME_NAMES[a.kind] + " erlegt. " + (S.tools.knife ? "Mit E zerlegst du die Beute." : "Zum Zerlegen brauchst du ein Messer (Taste B)."));
+  } else toast("Getroffen! " + (a.kind === "boar" ? "Das Wildschwein flieht verletzt." : "Der " + GAME_NAMES[a.kind] + " flieht verletzt."));
+  wildlife.scare(a.brain.x, a.brain.z, 14);
+}
+function butcher(animal) {
+  beginAction("pick", { x: animal.brain.x, z: animal.brain.z, r: 0.35 }, function () {
+    if (!animal.dead || animal.gone) return;
+    animal.gone = true;
+    var meat = IA.Hunt.meatOf(animal);
+    hunt.take(animal.herd, absHours());
+    wildlife.remove(animal);
+    S.inv.meat = (S.inv.meat || 0) + meat;
+    bumpChip("meat");
+    sfx.pickup();
+    toast("+" + meat + " rohes Fleisch — brate es am Lagerfeuer.");
+    refreshHUD();
+    saveGame("action");
+  });
+}
 /* ================= Fields and grain ================= */
 /** Wild grain in small patches on open meadows; the same on every start. */
 var farm = new IA.Farm((function wildGrain() {
@@ -9986,6 +10125,7 @@ function actionsHere() {
     var glueOption = IA.BirchRules.recipeOption("birchGlue", {
       inv: S.inv, nearFire: true
     });
+    if (S.inv.meat > 0) list.push({ icon: ICONS.roast, title: "Fleisch braten", desc: "1 rohes Fleisch über dem Feuer.", enabled: true, run: function () { craftItem("roast"); } });
     list.push({ icon: ICONS.bread, title: "Brot backen", desc: S.inv.flour >= 2 ? "Aus 2 Mehl über dem Feuer." : "Dafür brauchst du 2 Mehl (je 3 Körner — Taste B, Versorgung).",
       enabled: S.inv.flour >= 2, run: function () { craftItem("bread"); } });
     list.push({ icon: ICONS.birchGlue, title: "Birkenkleber herstellen",
@@ -10369,7 +10509,9 @@ function interact() {
   else if (act.kind === "equipKnife") equipTool("knife", true);
   else if (act.kind === "craftKnife") openBuildTab("tools");
   else if (act.kind === "glue") openBuildTab("supplies");
-  else if (act.kind === "bake") craftItem("bread");
+  else if (act.kind === "bake") craftItem(act.meal);
+  else if (act.kind === "throw") throwSpear(act.animal);
+  else if (act.kind === "butcher") butcher(act.animal);
   else if (act.kind === "cutUp") cutWindfall(act.windfall);
   else if (act.kind === "equipSaw") equipTool("saw", true);
   else if (act.kind === "pitMenu") openPitMenu(act.hole);
@@ -10486,6 +10628,8 @@ function resetGame() {
   });
   endFishing();
   seaLife.reset();
+  clearSpears();
+  hunt.reset();
   wildlife.reset();
   forage.reset();
   palmNuts.reset();
@@ -10640,7 +10784,7 @@ function saveGame(reason) {
       clover: S.inv.clover || 0,
       birchBark: S.inv.birchBark || 0, clay: S.inv.clay || 0,
       clayPot: S.inv.clayPot || 0, birchGlue: S.inv.birchGlue || 0, torch: S.inv.torch || 0,
-      reed: S.inv.reed || 0, sleepMat: S.inv.sleepMat || 0, grain: S.inv.grain || 0, flour: S.inv.flour || 0, bread: S.inv.bread || 0 },
+      reed: S.inv.reed || 0, sleepMat: S.inv.sleepMat || 0, grain: S.inv.grain || 0, flour: S.inv.flour || 0, bread: S.inv.bread || 0, meat: S.inv.meat || 0, roast: S.inv.roast || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     forageCollected: forage.serializeCollected(),
@@ -10648,11 +10792,14 @@ function saveGame(reason) {
     reeds: reedBeds.serialize(),
     tallGrass: tallGrass.serialize(),
     farm: farm.serialize(),
+    hunted: hunt.serialize(),
     announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
       hammer: !!S.tools.hammer, rod: !!S.tools.rod, knife: !!S.tools.knife,
       saw: !!S.tools.saw, hoe: !!S.tools.hoe, scythe: !!S.tools.scythe,
+      /* A spear lying somewhere is back on the belt after loading. */
+      spear: !!S.tools.spear || spears.length > 0,
       equipped: S.tools.equipped, stowed: S.tools.stowed || null
     },
     logbook: { notes: S.notes || "", discoveries: S.discoveries || [] },
@@ -10774,6 +10921,7 @@ function applySave(d) {
     S.tools.saw = !!d.tools.saw;
     S.tools.hoe = !!d.tools.hoe;
     S.tools.scythe = !!d.tools.scythe;
+    S.tools.spear = !!d.tools.spear;
     S.tools.equipped = d.tools.equipped;
     S.tools.stowed = TOOLS[d.tools.stowed] ? d.tools.stowed : null;
   }
@@ -10949,6 +11097,9 @@ function applySave(d) {
   showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
   tallGrass.restore(sameWorld ? d.tallGrass : null, absHours());
   farm.restore(sameWorld ? d.farm : null, absHours());
+  clearSpears();
+  hunt.restore(sameWorld ? d.hunted : null, absHours());
+  wildlife.reset();
   tallGrassView.refresh();
   updatePlanted();
   regrowCheck();
@@ -11873,8 +12024,11 @@ function nearestInteract() {
     var glueOpt = IA.BirchRules.recipeOption("birchGlue", {
       inv: S.inv, nearFire: true
     });
-    if (S.inv.flour >= IA.Catalogs.recipes.bread.cost.flour && !craftQueue.some(function (j) { return j.type === "bread"; })) {
-      act = { kind: "bake", label: "Brot backen", prompt: "<b>E</b> — Am Lagerfeuer Brot backen (2 Mehl)", x: fire.x, z: fire.z, ringScale: 1.6 };
+    var meal = ["roast", "bread"].filter(function (type) {
+      return IA.BirchRules.recipeOption(type, { inv: S.inv, nearFire: true }).enabled && !craftQueue.some(function (j) { return j.type === type; });
+    })[0];
+    if (meal) {
+      act = { kind: "bake", meal: meal, label: meal === "roast" ? "Fleisch braten" : "Brot backen", prompt: "<b>E</b> — Am Lagerfeuer " + (meal === "roast" ? "Fleisch braten" : "Brot backen (2 Mehl)"), x: fire.x, z: fire.z, ringScale: 1.6 };
     } else act = { kind: "glue", label: "Birkenkleber",
       prompt: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen" +
         (glueOpt.enabled ? " (2 Birkenrinde im Tongefäß)"
@@ -11933,7 +12087,7 @@ function nearestInteract() {
   /* Whoever mows a path is not stopped by every tree beside it; G still offers the rest. */
   var grassSpot = !act || ["choose", "climb", "equipAxe", "equipHammer", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
   if (grassSpot) act = { kind: "cutGrass", spot: grassSpot, label: "Gras schneiden", prompt: "<b>E</b> — hohes Gras schneiden", x: grassSpot.x, z: grassSpot.z, ringScale: grassSpot.r };
-  act = fieldAction(act) || act;
+  act = huntAction(act) || fieldAction(act) || act;
   S.nearAction = act;
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
     climb.surface.tree && !climb.done && !climb.pick);
@@ -12075,6 +12229,7 @@ function animateWorld(dt, tNow) {
   wildlife.update(dt, tNow, {
     x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming
   });
+  updateSpears(dt);
 }
 var shakingTrees = new Set();
 /** Trees shake briefly after an axe hit. */

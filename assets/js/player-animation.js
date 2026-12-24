@@ -33,6 +33,7 @@
     cut:    { duration: 2.20, impact: 1.45, free: 1.80 },
     hoe:    { duration: 1.60, impact: 0.86, free: 1.15 },
     mow:    { duration: 1.70, impact: 0.86, free: 1.20 },
+    throw:  { duration: 1.30, impact: 0.74, free: 1.00 },
     /* Upper body only, possible while walking. */
     drink:  { duration: 1.90, impact: 0.70, free: 0, upper: true },
     eat:    { duration: 2.00, impact: 0.55, free: 0, upper: true }
@@ -197,6 +198,13 @@
       [1.10, [0.06, 0.94, 0.34], [0.62, -0.62, 0.48], [0.61, 0, -0.79], 0],
       [1.70, [-0.20, 0.96, 0.32], [0.10, -0.62, 0.78], [0.95, 0, -0.12], 0]
     ],
+    /* Spear: drawn back over the shoulder, point ahead, and let go. */
+    throw: [
+      [0.00, [-0.24, 1.10, 0.28], [0, 0.45, 0.89], [0, -0.89, 0.45], 0],
+      [0.48, [-0.36, 1.60, -0.24], [0.06, 0.16, 0.98], [0, -0.98, 0.16], 0],
+      [0.74, [-0.20, 1.66, 0.44], [0, 0.10, 0.99], [0, -0.99, 0.10], 1],
+      [1.30, [-0.18, 1.10, 0.40], [0, -0.10, 0.99], [0, -0.99, -0.10], 0]
+    ],
     cast: [
       [0.00, [-0.20, 1.02, 0.34], [0, 0.72, 0.69], [0, -0.69, 0.72], 0],
       [0.52, [-0.24, 1.44, 0.10], [0, 0.72, -0.69], [0, 0.69, 0.72], 0],
@@ -255,6 +263,13 @@
       [0.86, stance({ hry: 0.02, sry: 0.06, srx: 0.32, hy: 0.87, nrx: 0.10 })],
       [1.10, stance({ hry: 0.32, sry: 0.46, srx: 0.26, hy: 0.885, nry: -0.40, nrx: 0.10 })],
       [1.70, stance({ srx: 0.24, nrx: 0.10 })]
+    ],
+    throw: [
+      [0.00, stance({ srx: 0.04, alx: -0.4, el: -0.5 })],
+      [0.48, stance({ hry: -0.36, sry: -0.46, srx: -0.14, hz: -0.09, nry: 0.72, alx: -1.35, alz: 0.20, el: -0.25, arx: -1.6, er: -1.5 })],
+      [0.74, stance({ hry: 0.18, sry: 0.30, srx: 0.22, hz: 0.09, hy: 0.87, nry: -0.20, alx: 0.15, alz: 0.35, el: -0.6, arx: -2.2, er: -0.3, rp: 0.35 })],
+      [0.95, stance({ hry: 0.20, sry: 0.32, srx: 0.30, hz: 0.09, hy: 0.86, nry: -0.20, nrx: -0.14, alx: 0.3, alz: 0.35, el: -0.6, arx: -0.7, er: -0.4, rp: 0.35 })],
+      [1.30, stance({ srx: 0.08, alx: -0.2, el: -0.5 })]
     ],
     cast: [
       [0.00, stance({ srx: 0.04, alx: -0.3, el: -0.7 })],
@@ -566,7 +581,7 @@
       limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
     }
     /* How far a tool may lie turned in the fist (radians around the grip). */
-    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3], saw: [0.7, 2.3], hoe: [0.6, 2.9], scythe: [1.0, 2.9], shovel: [-2.6, -0.35] };
+    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3], saw: [0.7, 2.3], hoe: [0.6, 2.9], scythe: [1.0, 2.9], spear: [0.6, 2.9], shovel: [-2.6, -0.35] };
     /**
      * Both arms from the place of the tool; weight fades it in and out. both:
      * place of the left hand on the tool. The handle turns in the fist as far

@@ -119,6 +119,8 @@ assets, materials, lighting, vegetation, and performance optimization.
       meadows and grain in old jars.
 - [x] Grain is ground to flour and baked to bread at the campfire.
 - [ ] Rain speeds up the growth of grain.
+- [x] Hunting with a thrown spear, butchering and roasting meat.
+- [ ] Hunting: connect the bow (`Hunt.WEAPONS`), hides and leather, sneaking.
 - [ ] Machete as a tool (id `machete`, its stroke is already in `TallGrass.TOOLS`),
       and hay as an item.
 - [ ] Measure the grass cost on a real GPU and on phones.

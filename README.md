@@ -143,7 +143,9 @@ fallen mast and dived into through the hole in its side.
 
 Deer, wild boars, monkeys, iguanas and macaws live on land; reef sharks, mantas
 and turtles in the sea. All are peaceful: land animals look up and run when you
-come close, sharks may circle a swimmer but never bite. Finds tell
+come close, sharks may circle a swimmer but never bite. Deer, boars and iguanas
+can be hunted with the spear (key 9): a hit counts more while the animal has not
+noticed anybody, and a herd needs three days to recover. Finds tell
 what happened; the inventory lists them and shows their text again. Finds
 marked `stays` in `relics.js` are looked at, all others are taken along.
 
@@ -625,6 +627,8 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
   water: light nets, the surface from below, fading colors
+- `assets/js/hunting.js` — `Hunt`: game animals, aiming, flight of a weapon,
+  hits and the recovery of herds. A new weapon is one line in `Hunt.WEAPONS`
 - `assets/js/farming.js` — `Farm`: tilled cells, sowing, ripening, wild grain;
   `Farming` draws furrows and stalks around the player. A new harvesting tool is
   one line in `Farm.TOOLS`

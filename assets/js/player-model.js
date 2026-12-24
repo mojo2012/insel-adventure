@@ -717,6 +717,12 @@
       var bladeGeo = new THREE.ExtrudeGeometry(arc, { depth: 0.005, steps: 1, bevelEnabled: false });
       bladeGeo.rotateY(-Math.PI / 2);
       add(bladeGeo, steel, 0.003, 0, 0.03);
+    } else if (type === "spear") {
+      /* Spear ("Speer"): long shaft, stone point bound on with cord. */
+      handle([[-0.80, 0, 0.012], [-0.30, 0, 0.0155], [0, 0, 0.016], [0.45, 0, 0.0155], [0.86, 0, 0.013]]);
+      add(new THREE.CylinderGeometry(0.0195, 0.0185, 0.12, 10), wrap, 0, 0, 0);
+      add(new THREE.CylinderGeometry(0.018, 0.017, 0.09, 8), wrap, 0, 0.83, 0);
+      add(new THREE.CylinderGeometry(0.001, 0.036, 0.21, 4), iron, 0, 0.97, 0).scale.set(0.35, 1, 1);
     } else {
       handle([[-0.16, -0.006, 0.019], [-0.08, 0, 0.016], [0.12, 0, 0.0155], [0.31, 0, 0.017]]);
       add(new THREE.CylinderGeometry(0.0195, 0.0195, 0.13, 10), wrap, 0, -0.01, 0);
@@ -894,11 +900,12 @@
       knife: { bone: hips, p: [-0.225, -0.16, 0.045], r: [0.10, Math.PI, -0.08] },
       saw: { bone: hips, p: [0.228, -0.30, 0.03], r: [0.12, Math.PI, 0.06] },
       hoe: { bone: spine, p: [0.10, -0.10, -0.315], r: [0.03, 0, 0.35] },
-      scythe: { bone: spine, p: [-0.04, -0.20, -0.330], r: [0.03, 0, -0.30] }
+      scythe: { bone: spine, p: [-0.04, -0.20, -0.330], r: [0.03, 0, -0.30] },
+      spear: { bone: spine, p: [0.13, 0.02, -0.330], r: [0.03, 0, -0.12] }
     };
     /* Grip direction: axe and hammer point forward-up, shovel blade
        forward-down, the rod angles forward-up over the water. */
-    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05, saw: 1.05, hoe: 1.15, scythe: 0.55 };
+    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05, saw: 1.05, hoe: 1.15, scythe: 0.55, spear: 1.1 };
     parts.handTools = {};
     parts.beltTools = {};
     Object.keys(stow).forEach(function (type) {
@@ -928,5 +935,5 @@
     return { root: root, parts: parts, triangles: triangles };
   }
 
-  InselAdventure.PlayerModel = { create: create };
+  InselAdventure.PlayerModel = { create: create, createTool: createTool };
 })(typeof window !== "undefined" ? window : globalThis);
