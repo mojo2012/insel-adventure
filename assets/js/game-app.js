@@ -6103,8 +6103,16 @@ var mapBase = (function () {
       h = hs[gy * cells + gx];
       if (h < -0.35) continue;
       var vdist = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
-      var wl = waterLevelAt(x, z);
-      if (wl > 0 && h < wl) c.setHex(0x2a9db8);
+      /* Lake water is flat cartographic blue. River water is drawn
+         as a ribbon over the terrain below, never as shaded terrain
+         cells: a sampled channel cell beside the line would read as
+         a dark offset edge - a shadow the river does not have. */
+      var lakeWater = LAKES.some(function (lake) {
+        return Math.hypot(x - lake.x, z - lake.z) < lake.r * 0.97 && h < lake.level;
+      });
+      var mapRiver = riverInfo(x, z);
+      var nearRiver = mapRiver && mapRiver.dist < D(64);
+      if (lakeWater) c.setHex(0x2a9db8);
       else if (vdist < VOLCANO.r * 0.95 && h > H(52)) c.setHex(0x4a4540);
       else if (h < 2.3) c.setHex(0xeed9a3);
       else if (h > H(150) && vdist > VOLCANO.r) c.setHex(0xf4f7f7);
@@ -6113,13 +6121,19 @@ var mapBase = (function () {
       else if (h < H(62) && moisture(x, z) < -0.25) c.setHex(0xa9a355);
       else if (moisture(x, z) > 0.18) c.setHex(0x2f6331);
       else c.setHex(0x5da24e);
-      /* Slope shading so mountains and valleys stay readable. */
+      /* Slope shading so mountains and valleys stay readable - but
+         never on water, on the shore, or in the floodplain beside a
+         river. There the directional shading darkened one bank and
+         the bright river line on top of it looked like a tube with
+         a drop shadow instead of a flat map symbol. */
       var hE = hs[gy * cells + Math.min(gx + 1, cells - 1)];
       var hN = hs[Math.max(gy - 1, 0) * cells + gx];
       var mapSlope = Math.hypot(hE - h, hN - h) / (range * 2 / cells);
-      if (mapSlope > 0.55 && h > 2.3) c.lerp(new THREE.Color(0x6d6a61), clamp((mapSlope - 0.55) * 1.1, 0, 0.75));
-      var shade = clamp(0.86 + (h - hE) * 0.030 + (h - hN) * 0.018, 0.50, 1.28);
-      c.multiplyScalar(shade);
+      if (!lakeWater && !nearRiver && h >= 2.3) {
+        if (mapSlope > 0.55) c.lerp(new THREE.Color(0x6d6a61), clamp((mapSlope - 0.55) * 1.1, 0, 0.75));
+        var shade = clamp(0.86 + (h - hE) * 0.030 + (h - hN) * 0.018, 0.50, 1.28);
+        c.multiplyScalar(shade);
+      }
       ctx.fillStyle = "#" + c.getHexString();
       ctx.fillRect(gx * step, gy * step, step + 0.6, step + 0.6);
     }
@@ -6127,17 +6141,29 @@ var mapBase = (function () {
   var scale = 380 / (range * 2);
   function mx(wx) { return 190 + wx * scale; }
   function mz(wz) { return 190 + wz * scale; }
-  /* Rivers and dry gorge. */
+  /* Rivers and dry gorge as flat cartographic ribbons that follow
+     the real course: narrow at the source, wider downstream,
+     tributaries narrower than their main river. One flat colour, no
+     shadow, no dark offset stroke and no highlight - the line is the
+     water, nothing sits under or beside it. */
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   RIVERS.forEach(function (rv) {
-    ctx.beginPath();
-    rv.path.forEach(function (p, idx) {
-      if (idx === 0) ctx.moveTo(mx(p.x), mz(p.z));
-      else ctx.lineTo(mx(p.x), mz(p.z));
-    });
-    ctx.strokeStyle = rv.dry ? "rgba(176,141,87,.9)" : "rgba(87,199,232,.95)";
-    ctx.lineWidth = rv.dry ? 1.6 : 2.4;
-    ctx.lineJoin = "round";
-    ctx.stroke();
+    ctx.strokeStyle = rv.dry ? "rgba(176,141,87,.9)" : "rgba(47,156,196,.95)";
+    for (var idx = 1; idx < rv.path.length; idx++) {
+      var a = rv.path[idx - 1], b = rv.path[idx];
+      var prog = (a.prog + b.prog) / 2;
+      ctx.lineWidth = Math.max(0.9, (rv.dry
+        ? 0.9 + 1.1 * prog
+        : 1.15 + 2.5 * Math.pow(prog, 1.1)) * (rv.width || 1));
+      ctx.beginPath();
+      ctx.moveTo(mx(a.x), mz(a.z));
+      ctx.lineTo(mx(b.x), mz(b.z));
+      ctx.stroke();
+    }
   });
   /* Volcano symbol. */
   var vx = mx(VOLCANO.x), vz = mz(VOLCANO.z);

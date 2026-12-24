@@ -51,10 +51,11 @@ the normal size, keeping position, inventory, buildings and progress.
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
-the exact key **`insel-adventure-save-v1`** (save format version 6).
+the exact key **`insel-adventure-save-v1`** (save format version 7).
 Version 4 came with the eroded terrain; version 5 was written by two
 world changes at once (the new island outline, and coastal-only palms
-with ancient giant trees), so version 6 is the merged world. Older
+with ancient giant trees), so version 6 is the merged world; version 7
+bends the rivers into meanders and adds tributaries. Older
 saves keep position, inventory (including collected coconuts), vitals,
 tools and buildings, but the state of single trees, boulders and
 gathered things starts fresh, because those stand elsewhere now.
@@ -87,9 +88,17 @@ trails is moved along with it (`TerrainModel.place`).
   with noise-bent outlines, then rivers erode them on a coarse grid
   (`terrain-erosion.js`), which leaves branching valleys, spurs and
   ridges. Cliff bands appear only in some regions, the coast has bays,
-  headlands and cliffs, and river valleys widen and narrow. Rock strata
-  colouring marks steep faces, and the island map shows relief and
-  cliff shading. Authored trails are grade-limited ramps through the
+  headlands and cliffs, and river valleys widen and narrow. Rivers
+  meander: the authored points only stake out a valley, and the course
+  bends inside it with wide lowland swings and tighter mountain bends
+  (confined by the bed gradient), fading out at springs, mouths, fords
+  and tributary joins so bridges and trails keep meeting the water.
+  Four narrower tributaries feed the Südfluss, Westfluss, Seeabfluss
+  and Vulkanfluss; channels are narrow at the source and widen
+  downstream, and beds never rise. Rock strata colouring marks steep
+  faces, and the island map shows relief and cliff shading with the
+  rivers as flat blue ribbons of downstream-growing width - no shadow
+  or offset edge. Authored trails are grade-limited ramps through the
   cliff country, and fords/bridges keep rivers crossable.
 - **Forest density:** trees keep a realistic distance, which grows with
   their height (`TreeSpacingRules`): about 5.5 m to the nearest neighbour
