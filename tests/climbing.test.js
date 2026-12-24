@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
 require("../assets/js/terrain-model.js");
-const { ClimbRules, SlopeSurface } = require("../assets/js/climbing.js");
+const { ClimbRules, SlopeSurface, TreeSurface } = require("../assets/js/climbing.js");
 const { TowerRock, TowerSurface, VineRockField } = require("../assets/js/vine-rocks.js");
 
 const rock = () => new TowerRock({ x: 100, z: -40, y: 5, r: 5, h: 12, seed: 3, vine: 0, spread: 0.45 });
@@ -81,4 +81,23 @@ test("a cliff of the terrain can be climbed from foot to edge", () => {
   end = null; n = 0;
   while (!end && n++ < 2000) end = s.move(-0.05, 0);
   assert.equal(end, "bottom");
+});
+
+test("a trunk can be climbed up to the crown, around and down again", () => {
+  const trunk = (height, r) => ({ height, radius: (t) => r * (1 - t * 0.5), axis: (t) => ({ x: 20 + t * 0.4, y: 4.9 + t * height, z: 7 }) });
+  const s = new TreeSurface(trunk(9, 0.3), 21.5, 7, flat);
+  assert.ok(s.climbable && s.at().safe && !s.perched);
+  assert.equal(s.at().y, 5);
+  for (let i = 0; i < 400; i++) assert.equal(s.move(0.05, 0), null);
+  assert.ok(s.perched);
+  assert.ok(Math.abs(s.at().y - (4.9 + 9 - 1.7)) < 1e-6, "hands at the end of the trunk");
+  const before = s.at();
+  for (let i = 0; i < 20; i++) s.move(0, 0.07);
+  assert.ok(s.at().nx < 0 && before.nx > 0, "on the other side");
+  let end = null, n = 0;
+  while (!end && n++ < 1000) end = s.move(-0.05, 0);
+  assert.equal(end, "bottom");
+  assert.equal(s.exit().y, 5);
+  assert.equal(new TreeSurface(trunk(2.2, 0.3), 21, 7, flat).climbable, false, "too low");
+  assert.equal(new TreeSurface(trunk(6, 0.05), 21, 7, flat).climbable, false, "too thin");
 });

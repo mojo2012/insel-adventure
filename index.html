@@ -265,7 +265,7 @@
   #invAction:disabled { opacity: .45; cursor: default; }
   #invAction:not(:disabled):active { transform: scale(.96); }
 
-  /* ---------- pit menu (dug hole choices) ---------- */
+  /* ---------- choice menu (dug holes, trees) ---------- */
   #pitOverlay {
     position: fixed; inset: 0; z-index: 18; display: none; place-items: center;
     padding: 16px 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
@@ -750,7 +750,7 @@
   <button class="railBtn" id="btnRailPlan" type="button" aria-label="Plan ein- oder ausblenden (Taste P)" title="Dein Plan ein-/ausblenden (P)"></button>
 </nav>
 
-<div id="keyHints" class="plate"><b>E</b> Aktion · <b>F</b> Essen · <b>R</b> Trinken · <b>C</b> Tauchen · <b>I</b> Inventar · <b>B</b> Bauen · <b>T</b> Fackel · <b>P</b> Plan · <b>M</b> Karte</div>
+<div id="keyHints" class="plate"><b>E</b> Aktion · <b>G</b> Auswahl · <b>F</b> Essen · <b>R</b> Trinken · <b>C</b> Tauchen · <b>I</b> Inventar · <b>B</b> Bauen · <b>T</b> Fackel · <b>P</b> Plan · <b>M</b> Karte</div>
 
 <div id="invOverlay">
   <div id="invPanel" class="plate" role="dialog" aria-label="Inventar">
@@ -812,6 +812,7 @@
   <button class="abtn" id="btnTorch" type="button">Fackel <small>T</small></button>
   <button class="abtn" id="btnRest" type="button">Hinsetzen <small>X</small></button>
   <button class="abtn" id="btnEat" type="button">Essen <small>F</small></button>
+  <button class="abtn" id="btnMore" type="button" style="display:none">Auswahl <small>G</small></button>
   <button class="abtn" id="btnAct" type="button">Sammeln <small>E</small></button>
 </div>
 

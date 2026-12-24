@@ -11,6 +11,7 @@
  *   move(up, side)   metres along the wall, side to the right; returns
  *                    "top", "bottom" or null
  *   exit(end)        where the climber stands after reaching that end
+ *   drops            true if whoever lets go falls free of the wall
  * No DOM, no Three.js.
  */
 (function (global) {
@@ -23,6 +24,9 @@
     /* Metres per second up the wall, stamina per second while moving. */
     vine: { speed: 1.30, stamina: 2.6 },
     rock: { speed: 0.80, stamina: 3.0 },
+    tree: { speed: 1.05, stamina: 2.3 },
+    /** Metres per second sliding down a trunk or, exhausted, down the vines. */
+    slide: 2.4, sag: 0.9,
     /** Hanging still still tires the arms. */
     hold: 0.9,
     /** Chance to lose the hold per metre of bare rock. rain 0..1, stamina 0..100. */
@@ -91,7 +95,54 @@
     }
   }
 
-  var api = { ClimbRules: ClimbRules, SlopeSurface: SlopeSurface, STEEP: STEEP };
+  /**
+   * The trunk of a tree. trunk: { height, radius(t), axis(t) -> { x, y, z } }
+   * with t from 0 at the root to 1 at the end of the trunk; crown: metres one
+   * can climb on inside the crown (firs).
+   */
+  class TreeSurface {
+    constructor(trunk, x, z, ground, crown) {
+      var foot = trunk.axis(0);
+      this.trunk = trunk; this.ground = ground; this.drops = true; this.tree = true;
+      this.root = foot.y;
+      /* The hands reach the end of the trunk, about 1.7 m above the feet. */
+      this.top = foot.y + trunk.height + (crown || 0) - 1.7;
+      this.a = Math.atan2(z - foot.z, x - foot.x);
+      this.y = this.floor();
+    }
+    /** Middle and radius of the trunk at a world height. */
+    slice(y) {
+      var t = (y - this.root) / this.trunk.height, p = this.trunk.axis(clamp(t, 0, 1));
+      return { x: p.x, z: p.z, r: Math.max(0.05, this.trunk.radius(clamp(t, 0, 1)) * (t > 1 ? 0.8 : 1)) };
+    }
+    floor() {
+      var s = this.slice(this.root + 0.9), d = s.r + 0.4;
+      return this.ground(s.x + Math.cos(this.a) * d, s.z + Math.sin(this.a) * d);
+    }
+    /** Worth climbing: high enough and not just a sapling's stem. */
+    get climbable() { return this.top - this.y > 1.2 && this.slice(this.y + 0.9).r > 0.06; }
+    get perched() { return this.y >= this.top - 0.05; }
+    at() {
+      var c = Math.cos(this.a), s = Math.sin(this.a), here = this.slice(this.y + 0.9), low = this.slice(this.y + 0.2), high = this.slice(this.y + 1.6);
+      var back = (low.x - high.x) * c + (low.z - high.z) * s + low.r - high.r;
+      return { x: here.x + c * here.r, y: this.y, z: here.z + s * here.r, nx: c, nz: s, lean: Math.atan2(back, 1.4), safe: true, kind: "tree", radius: here.r };
+    }
+    move(up, side) {
+      this.y = Math.min(this.y + up, this.top);
+      /* Around a thin stem, but not in a whirl. */
+      this.a -= side / Math.max(0.45, this.slice(this.y + 0.9).r);
+      var floor = this.floor();
+      if (this.y > floor) return null;
+      this.y = floor;
+      return up < 0 ? "bottom" : null;
+    }
+    exit() {
+      var s = this.slice(this.y + 0.9), d = s.r + 0.55, x = s.x + Math.cos(this.a) * d, z = s.z + Math.sin(this.a) * d;
+      return { x: x, y: this.ground(x, z), z: z };
+    }
+  }
+
+  var api = { ClimbRules: ClimbRules, SlopeSurface: SlopeSurface, TreeSurface: TreeSurface, STEEP: STEEP };
   InselAdventure.Climbing = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

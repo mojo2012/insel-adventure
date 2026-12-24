@@ -72,6 +72,7 @@ assets, materials, lighting, vegetation, and performance optimization.
       (`vine-rocks.js`).
 - [x] Climbing on bare rock faces, with a high risk of falling and losing
       health (`climbing.js`).
+- [x] Climbing trees with the empty hand, choice of actions with G.
 - [x] Peaceful animals in the forest, sharks in the sea.
 - [ ] Add decorative stumps and small rocks to the undergrowth.
 - [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %

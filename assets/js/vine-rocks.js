@@ -91,7 +91,7 @@
 
   /** The wall of a rock as a surface to climb (see climbing.js). */
   class TowerSurface {
-    constructor(rock, a, y, ground) { this.rock = rock; this.a = a; this.y = y; this.ground = ground; }
+    constructor(rock, a, y, ground) { this.rock = rock; this.a = a; this.y = y; this.ground = ground; this.drops = true; }
     at() {
       var rock = this.rock, y = clamp(this.y + 0.9, 0, rock.h), r = rock.radiusAt(this.a, y), c = Math.cos(this.a), s = Math.sin(this.a);
       var back = Math.atan2(rock.radiusAt(this.a, y - 0.7) - rock.radiusAt(this.a, Math.min(rock.h, y + 0.7)), 1.4);

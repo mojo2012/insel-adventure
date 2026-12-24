@@ -28,6 +28,10 @@ climbed safely with E and W/S as long as your stamina lasts. Bare rock
 faces can be climbed too, but every metre a hold may break — more often
 when you are tired or in the rain — and the fall hurts with its height.
 Trails, ramps, saddles, fords and log bridges are the safer way.
+At a tree the hand decides what E does: the axe fells it, the empty hand
+climbs it, any other tool opens a menu to choose from. G opens the choice
+wherever more than one action is possible. In the crown you can catch your
+breath; E slides back down.
 
 > Note: the in-game UI is in standard German on purpose. Code, comments
 > and documentation are in English.
@@ -492,8 +496,8 @@ Three.js dependency and can be tested in Node.
   scatters them around the player. Trees blend per pixel between their near,
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, risk of slipping,
-  fall damage) and `SlopeSurface`, the rock faces of the terrain (domain, no
-  DOM)
+  fall damage), `SlopeSurface`, the rock faces of the terrain, and
+  `TreeSurface`, the trunks (domain, no DOM)
 - `assets/js/vine-rocks.js` — tall rocks overgrown with vines: `TowerRock` is
   one table of radii that mesh, collision, ground and climbing share
 - `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in

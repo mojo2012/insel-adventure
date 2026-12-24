@@ -1066,7 +1066,7 @@ class InstanceBatcher {
       var bucket = self.buckets[key];
       var def = self.parts[bucket.part];
       var mesh = new THREE.InstancedMesh(def.geo, def.material, bucket.entries.length);
-      if (FADE_PARTS[bucket.part]) ensureFadeAttribute(mesh, bucket.entries.length);
+      if (FADE_PARTS[bucket.part]) ensureFadeAttribute(mesh, bucket.entries.length, bucket.part);
       if (def.far) {
         mesh.userData.lods = [{ geo: mesh.geometry, material: mesh.material }, def.far];
       }
@@ -1537,13 +1537,13 @@ class ForestStreamer {
         });
         if (!picked.length) return;
         var mesh = new THREE.InstancedMesh(lod.geo, lod.material, picked.length);
-        var fade = ensureFadeAttribute(mesh, picked.length), colors = new Float32Array(picked.length * 3);
+        var fade = ensureFadeAttribute(mesh, picked.length, part), colors = new Float32Array(picked.length * 3);
         picked.forEach(function (from, to) {
           var entry = data.entries[from], k;
           for (k = 0; k < 16; k++) mesh.instanceMatrix.array[to * 16 + k] = data.matrix[from * 16 + k];
           for (k = 0; k < 3; k++) colors[to * 3 + k] = data.color[from * 3 + k];
           entry.parts.push({ mesh: mesh, index: to });
-          if (fadedTrees && fadedTrees.has(entry)) fade.array[to] = fadedTrees.get(entry);
+          if (fadedTrees && fadedTrees.has(entry) && !(entry === climbedTree && mesh.userData.wood)) fade.array[to] = fadedTrees.get(entry);
         });
         mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
         mesh.userData.near = lod.role === "near";
@@ -3096,7 +3096,8 @@ function addTreeFade(material, role) {
 })();
 /* Give an InstancedMesh its own geometry clone carrying the aFade
    attribute (the shared part geometry cannot hold per-mesh counts). */
-function ensureFadeAttribute(mesh, count) {
+function ensureFadeAttribute(mesh, count, part) {
+  mesh.userData.wood = /trunk|branch/i.test(part);
   mesh.geometry = mesh.geometry.clone();
   var values = new Float32Array(count).fill(1);
   var attr = new THREE.InstancedBufferAttribute(values, 1);
@@ -3178,15 +3179,25 @@ function applyTreeFade(tree, value) {
   list.forEach(function (part) {
     var attr = part.mesh && part.mesh.userData.fadeAttr;
     if (!attr) return;
-    attr.array[part.index] = value;
+    /* Whoever climbs a tree must not seem to hang in the air. */
+    attr.array[part.index] = tree !== climbedTree ? value : part.mesh.userData.wood ? 1 : Math.max(value, 0.55);
     fadeDirtyAttrs.add(attr);
   });
+}
+var climbedTree = null;
+/** The tree someone is climbing, or null. */
+function setClimbedTree(tree) {
+  var before = climbedTree;
+  if (tree === before) return;
+  climbedTree = tree;
+  [before, tree].forEach(function (t) { if (t && fadedTrees.has(t)) applyTreeFade(t, fadedTrees.get(t)); });
 }
 var fadedTrees = new Map();   // tree/entry -> current fade value
 var fadeTargets = new Map();
 var fadeSearchTimer = 0;
 function updateTreeFading(dt) {
   if (!camera || typeof S === "undefined" || !S) return;
+  setClimbedTree(climb && climb.tree);
   var ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
   var bx = S.px, by = S.py + 1.35, bz = S.pz;
   fadeSearchTimer -= dt;
@@ -5443,7 +5454,7 @@ function inventoryAction(type) {
 function toggleInventory(force) {
   var open = force != null ? force : !S.inventoryOpen;
   if (open && S.mode !== "playing") return;
-  if (open) { toggleBuild(false); closeStorage(); closePitMenu(); }
+  if (open) { toggleBuild(false); closeStorage(); closeChoiceMenu(); }
   S.inventoryOpen = open;
   if (open) {
     /* No stuck movement keys while rummaging. */
@@ -6922,7 +6933,7 @@ function stepAction(dt, wanting) {
 }
 function toggleBuild(force) {
   S.buildOpen = force != null ? force : !S.buildOpen;
-  if (S.buildOpen) { closeStorage(); toggleInventory(false); closePitMenu(); }
+  if (S.buildOpen) { closeStorage(); toggleInventory(false); closeChoiceMenu(); }
   $("buildPanel").classList.toggle("open", S.buildOpen);
   ghostRing.visible = S.buildOpen && S.mode === "playing" &&
     buildTab !== "tools";
@@ -7480,7 +7491,7 @@ function regrowCheck() {
 
 /* ================= Dug pits: plant fruit or dig for water =================
    Digging a hole only digs it - no planting prompt follows. Pressing
-   the action at an open pit opens the pit menu (openPitMenu), where
+   the action at an open pit opens its menu (openPitMenu), where
    the player chooses: put a fruit in and cover it with soil (apple
    tree, berry bush, or a palm in the beach band), dig deeper for
    groundwater (a small seep that refills slowly, weaker than a
@@ -7960,59 +7971,93 @@ function harvestHole(hole) {
   });
 }
 
-/* ================= Pit menu =================
-   Opened only by pressing the action at a dug pit. While it is open
+/* ================= Choice menu =================
+   Several things to do in one place: at a dug pit, at a tree or, with G,
+   wherever there is more than one action. While it is open
    the player stands still: movement keys are ignored, Esc/E, the
-   close button, tapping outside or "Abbrechen" leave the hole as
+   close button, tapping outside or "Abbrechen" leave everything as
    it is, and number keys pick an enabled choice on desktop. */
-var pitMenuHole = null;
-var pitMenuChoices = [];
-function pitMenuOpen() { return !!pitMenuHole; }
-function openPitMenu(hole) {
-  if (!hole || S.mode !== "playing" || S.sleeping) return;
+var choiceMenuIsOpen = false;
+var menuChoices = [];
+function choiceMenuOpen() { return choiceMenuIsOpen; }
+/** at: the place to look at; fill(wrap) sets title and text and adds the choices. */
+function openChoiceMenu(at, fill) {
+  if (S.mode !== "playing" || S.sleeping) return;
   toggleBuild(false);
   toggleInventory(false);
   closeStorage();
-  pitMenuHole = hole;
+  choiceMenuIsOpen = true;
   Object.keys(keys).forEach(function (k) { keys[k] = false; });
   joyVec.x = 0; joyVec.y = 0;
-  S.face = Math.atan2(hole.x - S.px, hole.z - S.pz);
-  refreshPitMenu();
+  S.face = Math.atan2(at.x - S.px, at.z - S.pz);
+  menuChoices = [];
+  $("pitOptions").innerHTML = "";
+  fill($("pitOptions"));
+  $("pitPanel").setAttribute("aria-label", $("pitTitle").textContent);
   $("pitOverlay").classList.add("open");
 }
-function closePitMenu() {
-  if (!pitMenuHole) return;
-  pitMenuHole = null;
-  pitMenuChoices = [];
+function openPitMenu(hole) {
+  if (hole) openChoiceMenu(hole, function (wrap) { fillPitMenu(wrap, hole); });
+}
+/** Everything that can be done right here, whatever is in the hand. */
+function actionsHere() {
+  var list = [], node = S.nearNode, tree = S.nearTree, spot;
+  if (climb || S.resting || S.swimming || openCabinet || fishing.phase !== "idle" && fishing.phase) return list;
+  if (node) list.push({ icon: ICONS[node.type], title: ITEMS[node.type].label + " " + ITEMS[node.type].verb, desc: "Liegt oder hängt in Reichweite.", enabled: true, run: function () { collect(node); } });
+  if (tree) {
+    spot = treeClimbSpot(tree);
+    if (spot) list.push({ icon: ICONS.hand, title: "Hochklettern", desc: S.stamina < 12 ? "Dafür bist du zu erschöpft." : "Den Stamm hinauf bis in die Krone. Kostet Ausdauer.", enabled: S.stamina >= 12, run: function () { startClimb(spot); } });
+    list.push({ icon: ICONS.axe, title: "Fällen", desc: !S.tools.axe ? "Dafür brauchst du eine Axt (Taste B)." : S.stamina < 4 ? "Dafür bist du zu erschöpft."
+      : "Mit der Axt, noch " + tree.hp + (tree.hp === 1 ? " Schlag." : " Schläge."), enabled: S.tools.axe && S.stamina >= 4,
+      run: function () { equipTool("axe", false); chopTree(tree); } });
+  }
+  var wall = climbSpot();
+  if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
+    enabled: S.stamina >= 12, run: function () { startClimb(wall); } });
+  if (S.tools.shovel && !tree && !S.nearHole && digValid(digSpot())) list.push({ icon: ICONS.shovel, title: "Loch graben", desc: "Mit der Schaufel. Kostet Ausdauer.", enabled: S.stamina >= 8,
+    run: function () { equipTool("shovel", false); digHole(); } });
+  return list;
+}
+/** The choice of actions; with only one or none there is nothing to choose. */
+function openActionMenu() {
+  if (S.mode !== "playing" || S.sleeping || climb || actionBusy()) return;
+  if (S.nearAction && S.nearAction.kind === "pitMenu") { openPitMenu(S.nearAction.hole); return; }
+  var list = actionsHere(), at = S.nearTree || S.nearNode;
+  if (list.length < 2) { toast("Hier gibt es gerade nichts auszuwählen."); return; }
+  openChoiceMenu(at || { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
+    $("pitTitle").textContent = S.nearTree ? S.nearTree.label : "Aktion wählen";
+    $("pitSub").textContent = "Was möchtest du tun?";
+    list.concat({ title: "Abbrechen", desc: "Doch nichts davon.", enabled: true, run: function () {} }).forEach(function (choice) { wrap.appendChild(menuChoiceButton(choice)); });
+  });
+}
+function closeChoiceMenu() {
+  if (!choiceMenuIsOpen) return;
+  choiceMenuIsOpen = false;
+  menuChoices = [];
   $("pitOverlay").classList.remove("open");
 }
-function pitChoiceButton(choice) {
+function menuChoiceButton(choice) {
   var btn = document.createElement("button");
   btn.type = "button";
   btn.className = "pitOption";
   btn.disabled = !choice.enabled;
-  var key = choice.enabled ? pitMenuChoices.length + 1 : null;
+  var key = choice.enabled ? menuChoices.length + 1 : null;
   btn.innerHTML = (choice.icon || "") +
     '<span class="pitText"><b>' + choice.title + "</b>" +
     '<span class="pitDesc">' + choice.desc + "</span></span>" +
     (key ? '<span class="pitKey">' + key + "</span>" : "");
   if (choice.enabled) {
-    pitMenuChoices.push(choice.run);
+    menuChoices.push(choice.run);
     btn.addEventListener("click", function () {
       initAudio();
       var run = choice.run;
-      closePitMenu();
+      closeChoiceMenu();
       run();
     });
   }
   return btn;
 }
-function refreshPitMenu() {
-  var hole = pitMenuHole;
-  if (!hole) return;
-  pitMenuChoices = [];
-  var wrap = $("pitOptions");
-  wrap.innerHTML = "";
+function fillPitMenu(wrap, hole) {
   function heading(text) {
     var h = document.createElement("div");
     h.className = "pitHeading";
@@ -8027,7 +8072,7 @@ function refreshPitMenu() {
       IA.PitRules.WATER_CAPACITY + " Schluck. Es füllt sich langsam " +
       "wieder — ein Brunnen gibt mehr her.";
     heading("Was möchtest du tun?");
-    wrap.appendChild(pitChoiceButton({
+    wrap.appendChild(menuChoiceButton({
       icon: ICONS.vessel,
       title: "Trinken",
       desc: amount < 1 ? "Fast leer — warte, bis es sich wieder füllt."
@@ -8038,7 +8083,7 @@ function refreshPitMenu() {
         drinkDirect({ kind: "seep", label: "am Wasserloch", hole: hole, x: hole.x, z: hole.z });
       }
     }));
-    wrap.appendChild(pitChoiceButton({
+    wrap.appendChild(menuChoiceButton({
       icon: ICONS.vessel,
       title: "Trinkgefäß füllen",
       desc: !S.vessel.owned ? "Du hast noch kein Trinkgefäß (aus 1 Kokosnuss, Taste B)."
@@ -8070,7 +8115,7 @@ function refreshPitMenu() {
             : option.type === "berry"
               ? "Wächst zum Beerenstrauch: Beeren nach 2 Tagen."
               : "Wächst zur Palme am Strand: Kokosnüsse nach 6 Tagen.";
-      wrap.appendChild(pitChoiceButton({
+      wrap.appendChild(menuChoiceButton({
         icon: ICONS[option.type],
         title: info.plantLabel + " einsetzen und zugraben (" + option.count + " dabei)",
         desc: desc,
@@ -8086,7 +8131,7 @@ function refreshPitMenu() {
       : chance >= 0.55 ? "Feuchter, tiefer Boden — gute Aussichten auf Grundwasser."
       : chance >= 0.3 ? "Der Boden könnte Wasser hergeben."
       : "Trockener oder hoher Boden — schlechte Aussichten.";
-    wrap.appendChild(pitChoiceButton({
+    wrap.appendChild(menuChoiceButton({
       icon: ICONS.shovel,
       title: "Nach Wasser graben",
       desc: !S.tools.shovel ? "Dafür brauchst du eine Schaufel."
@@ -8096,7 +8141,7 @@ function refreshPitMenu() {
       run: function () { digForWater(hole); }
     }));
   }
-  wrap.appendChild(pitChoiceButton({
+  wrap.appendChild(menuChoiceButton({
     icon: "",
     title: "Abbrechen",
     desc: hole.water != null ? "Das Wasserloch lassen, wie es ist."
@@ -8168,10 +8213,14 @@ function sleepAt(spot) {
 
 function interact() {
   if (S.mode !== "playing" || S.sleeping) return;
-  if (pitMenuOpen()) { closePitMenu(); return; }
+  if (choiceMenuOpen()) { closeChoiceMenu(); return; }
   if (openCabinet) { closeStorage(); return; }
   if (S.resting) { standUp(); return; }
-  if (climb) { if (!climb.fall && !climb.done) letGo(""); return; }
+  if (climb) {
+    if (climb.surface.tree) climb.slide = !climb.slide;
+    else if (!climb.fall && !climb.done) letGo("");
+    return;
+  }
   if (actionBusy()) return;
   var act = S.nearAction;
   if (!act) {
@@ -8201,6 +8250,7 @@ function interact() {
   else if (act.kind === "equipAxe") equipTool("axe", true);
   else if (act.kind === "craftAxe") { toggleBuild(true); }
   else if (act.kind === "climb") startClimb(act.spot);
+  else if (act.kind === "choose") openActionMenu();
   else if (act.kind === "info") toast(act.info);
   if (playerAction && !playerAction.kind) playerAction.kind = act.kind;
 }
@@ -8277,7 +8327,7 @@ function loseGame(reason) {
 
 function resetGame() {
   climb = fallFrom = null;
-  closePitMenu();
+  closeChoiceMenu();
   campfires.forEach(function (f) { scene.remove(f.group); });
   huts.forEach(function (h) { scene.remove(h.group); });
   mats.forEach(function (m) { scene.remove(m.group); });
@@ -8818,18 +8868,19 @@ window.addEventListener("keydown", function (e) {
     if (e.code === "Escape" || e.code === "KeyI") toggleInventory(false);
     return;
   }
-  if (pitMenuOpen()) {
+  if (choiceMenuOpen()) {
     /* Movement and tool keys stay inert while choosing; Esc/E
        leaves the hole, number keys pick an enabled choice. */
     keys[e.code] = false;
-    if (e.code === "Escape" || e.code === "KeyE") closePitMenu();
+    if (e.code === "Escape" || e.code === "KeyE") closeChoiceMenu();
     else if (/^Digit[1-9]$/.test(e.code)) {
-      var run = pitMenuChoices[Number(e.code.slice(5)) - 1];
-      if (run) { closePitMenu(); run(); }
+      var run = menuChoices[Number(e.code.slice(5)) - 1];
+      if (run) { closeChoiceMenu(); run(); }
     }
     return;
   }
   if (e.code === "KeyE") interact();
+  else if (e.code === "KeyG") openActionMenu();
   else if (e.code === "KeyF") eat();
   else if (e.code === "KeyR") vesselAction();
   else if (e.code === "KeyX") toggleRest();
@@ -8942,6 +8993,7 @@ $("btnAgain").addEventListener("click", function () {
   openRestartDialog();
 });
 $("btnAct").addEventListener("click", function () { initAudio(); interact(); });
+$("btnMore").addEventListener("click", function () { initAudio(); openActionMenu(); });
 var diveTouch = false, riseTouch = false;
 [["btnDive", function (v) { diveTouch = v; }],
  ["btnRise", function (v) { riseTouch = v; }]].forEach(function (cfg) {
@@ -8955,9 +9007,9 @@ var diveTouch = false, riseTouch = false;
 $("btnEat").addEventListener("click", function () { initAudio(); eat(); });
 $("btnJump").addEventListener("click", function () { initAudio(); jump(); });
 $("btnRest").addEventListener("click", function () { initAudio(); toggleRest(); });
-$("btnPitClose").addEventListener("click", function () { closePitMenu(); });
+$("btnPitClose").addEventListener("click", function () { closeChoiceMenu(); });
 $("pitOverlay").addEventListener("click", function (e) {
-  if (e.target === this) closePitMenu();
+  if (e.target === this) closeChoiceMenu();
 });
 $("btnBuildClose").addEventListener("click", function () { toggleBuild(false); });
 $("btnStorageClose").addEventListener("click", function () { closeStorage(); });
@@ -9316,9 +9368,10 @@ function nearestInteract() {
   var streamed = forestStreamer.nearestTree(S.px, S.pz, S.face);
   if (streamed && streamed.dist < bestTree) S.nearTree = streamed.tree;
   var prompt = $("prompt"), actBtn = $("btnAct");
-  if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || pitMenuOpen()) {
+  if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || choiceMenuOpen()) {
     prompt.classList.remove("show"); ring.visible = false;
     actBtn.classList.remove("ready");
+    $("btnMore").style.display = "none";
     return;
   }
   var act = null, wall = climbSpot();
@@ -9336,7 +9389,9 @@ function nearestInteract() {
       prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
       x: S.px, z: S.pz, ringScale: 1.6 };
   } else if (climb) {
-    act = { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, ringScale: 1,
+    act = climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, ringScale: 1,
+      prompt: climb.done ? "" : (climb.surface.perched ? "In der Krone kannst du verschnaufen. " : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — um den Stamm, ") + "<b>E</b> — hinunterrutschen" }
+    : { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, ringScale: 1,
       prompt: climb.fall || climb.done ? "" : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — seitlich, <b>E</b> — loslassen" };
   } else if (find) {
     act = { kind: "find", find: find, label: find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
@@ -9423,11 +9478,19 @@ function nearestInteract() {
       x: S.nearNode.x, z: S.nearNode.z,
       ringScale: S.nearNode.type === "berry" ? 1.25 : 0.72 };
   } else if (S.nearTree) {
-    var t = S.nearTree;
+    /* The hand decides: the axe fells, the empty hand climbs, with any other
+       tool one has to choose. */
+    var t = S.nearTree, trunk = treeClimbSpot(t);
     if (S.tools.axe && S.tools.equipped === "axe") {
       act = { kind: "chop", tree: t, label: "Fällen",
         prompt: "<b>E</b> — " + t.label + " fällen (noch " + t.hp +
           (t.hp === 1 ? " Schlag" : " Schläge") + ")",
+        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+    } else if (trunk && S.tools.equipped === "hand") {
+      act = { kind: "climb", spot: trunk, label: "Hochklettern", prompt: "<b>E</b> — " + t.label + " hochklettern",
+        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+    } else if (trunk) {
+      act = { kind: "choose", label: "Aktion wählen", prompt: "<b>E</b> — " + t.label + ": Aktion wählen",
         x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
     } else if (S.tools.axe) {
       act = { kind: "equipAxe", tree: t, label: "Axt ausrüsten",
@@ -9495,8 +9558,10 @@ function nearestInteract() {
       x: S.nearSleep.x, z: S.nearSleep.z, ringScale: 2.2 };
   }
   S.nearAction = act;
+  var more = act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall) && actionsHere().length > 1;
+  $("btnMore").style.display = more ? "" : "none";
   if (act) {
-    setHtml(prompt, act.prompt);
+    setHtml(prompt, act.prompt + (more ? " · <b>G</b> — andere Aktion" : ""));
     prompt.classList.toggle("show", !!act.prompt);
     setHtml(actBtn, act.label + " <small>E</small>");
     actBtn.classList.add("ready");
@@ -9785,7 +9850,7 @@ function discoverSights(dt) {
 /** Where keys and joystick point: x to the right, z ahead. */
 function wishedDirection() {
   var x = 0, z = 0;
-  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !findOpen() && !pitMenuOpen()) {
+  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !findOpen() && !choiceMenuOpen()) {
     if (keys.KeyW || keys.ArrowUp) z += 1;
     if (keys.KeyS || keys.ArrowDown) z -= 1;
     if (keys.KeyD || keys.ArrowRight) x += 1;
@@ -9979,7 +10044,7 @@ function survive(dt, sprint) {
   var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
     sprinting: sprint,
     nearFire: nearFire,
-    climbing: !!climb,
+    climbing: !!climb && !climb.resting,
     sheltered: !!playerInHut() || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
   });
   if (survivalFlags.starving) toast("Du verhungerst! Iss etwas, schnell!");
@@ -10021,10 +10086,36 @@ function climbSpot() {
   var face = IA.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
   return face ? { surface: face, safe: false, down: false } : null;
 }
+/** The trunk of a standing tree as something to climb, or null. */
+var trunkOf = { tree: null, trunk: null };
+function treeClimbSpot(tree) {
+  if (climb || S.swimming || S.diving || !S.grounded || S.resting || tree.felled) return null;
+  if (trunkOf.tree !== tree || !trunkOf.trunk) trunkOf = { tree: tree, trunk: trunkShapeOf(tree) };
+  if (!trunkOf.trunk) return null;
+  /* The needles of a fir reach far above its trunk, with a stem inside. */
+  var surface = new IA.Climbing.TreeSurface(trunkOf.trunk, S.px, S.pz, groundH, trunkOf.trunk.crown);
+  return surface.climbable ? { tree: tree, surface: surface, safe: true, down: false } : null;
+}
+function trunkShapeOf(tree) {
+  var parts = treePartsOf(tree), trunk = parts.filter(function (p) { return /trunk/i.test(p.part); })[0];
+  var needles = parts.filter(function (p) { return /^pine/.test(p.part); })[0];
+  if (!trunk) return null;
+  var shape = TRUNK_SHAPES[trunk.part.replace("Far", "")], size = new THREE.Vector3(), base = new THREE.Vector3(), v = new THREE.Vector3();
+  trunk.matrix.decompose(base, new THREE.Quaternion(), size);
+  return {
+    height: size.y,
+    crown: needles ? Math.max(0, (needles.matrix.elements[13] + v.setFromMatrixScale(needles.matrix).y * 0.55) - (base.y + size.y)) : 0,
+    radius: function (t) { return trunkRadius(shape, t) * size.x; },
+    axis: function (t) { return v.set(trunkBend(shape, t), t, 0).applyMatrix4(trunk.matrix); }
+  };
+}
 function startClimb(spot) {
   if (S.stamina < 12) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
   playerAction = null;
-  climb = { surface: spot.surface, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null };
+  climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, radius: 0, reach: 0.4 };
+  /* From farther off it takes a few steps to get there. */
+  var hold = spot.surface.at();
+  climb.reach = Math.max(0.4, Math.hypot(hold.x - S.px, hold.z - S.pz) / 3.5);
   if (spot.surface.y != null && !spot.down) spot.surface.y = Math.max(spot.surface.y, spot.surface.floor() + 0.15);
   fallFrom = null;
   if (!spot.safe && !S.announced.climb) {
@@ -10037,7 +10128,7 @@ function letGo(text) {
   var at = climb.surface.at();
   if (text) { toast(text); sfx.denied(); }
   noiseBurst(0.16, 900, 0.22);
-  if (at.safe != null && climb.surface.rock) {
+  if (climb.surface.drops) {
     S.px = at.x + at.nx * 0.75; S.pz = at.z + at.nz * 0.75; S.py = at.y;
     S.vy = -0.5; S.grounded = false; fallFrom = S.py; climb = null;
     return;
@@ -10091,12 +10182,19 @@ function stepClimb(dt) {
     if (k >= 1) { climb = null; S.py = standingHeight(S.px, S.pz, b.y + 0.3); }
     return false;
   }
-  var kind = at.safe ? rules.vine : rules.rock, up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
+  if (c.t < c.reach) wish = { x: 0, z: 0 };
+  var kind = rules[at.kind || (at.safe ? "vine" : "rock")], up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
   var tired = S.stamina <= 0.5;
   up *= kind.speed * dt / n; side *= kind.speed * 0.7 * dt / n;
-  if (tired && at.safe) { up = -0.9 * dt; side = 0; }   // slides down the vines
+  if (up > 0) c.slide = false;
+  var perched = c.surface.perched && up >= 0 && !c.slide;
+  if (c.slide) { up = -rules.slide * dt; side = 0; }
+  else if (tired && at.safe && !perched) { up = -rules.sag * dt; side = 0; }
   var way = Math.hypot(up, side);
-  S.stamina = clamp(S.stamina - dt * (way > 0 ? kind.stamina : rules.hold), 0, 100);
+  /* In the fork of the crown one sits well: no strain (see SurvivalSystem). */
+  if (perched) { up = 0; way = Math.abs(side); }
+  c.resting = perched && !way;
+  if (!c.resting && !c.slide) S.stamina = clamp(S.stamina - dt * (way > 0 ? kind.stamina : rules.hold), 0, 100);
   S.hunger = clamp(S.hunger - dt * (way > 0 ? 0.06 : 0.02), 0, 100);
   if (!at.safe && (tired || way > 0 && rules.slips(way, weatherNow.rain, S.stamina, Math.random()))) {
     letGo(tired ? "Deine Arme geben nach — du stürzt!" : "Der Griff bricht aus — du stürzt!");
@@ -10105,7 +10203,7 @@ function stepClimb(dt) {
   var before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
   c.way += up; c.side += side;
   if (Math.floor(c.way / 0.8) !== before) noiseBurst(0.05, at.safe ? 2200 : 700, 0.06);
-  at = c.surface.at();
+  at = c.surface.at(); c.radius = at.radius || 0;
   S.face = Math.atan2(-at.nx, -at.nz);
   c.out += (cliffFace(at) - c.out) * Math.min(1, dt * 6);
   S.px = at.x + at.nx * (0.30 + c.out); S.pz = at.z + at.nz * (0.30 + c.out); S.py = at.y;
@@ -10117,7 +10215,7 @@ function stepClimb(dt) {
 /** How far the sheet of rock at the great cliff stands before the terrain. */
 var _cliffRay = new THREE.Raycaster();
 function cliffFace(at) {
-  if (climb.surface.rock || !places.cliffMesh) return 0;
+  if (climb.surface.drops || !places.cliffMesh) return 0;
   _cliffRay.near = 0; _cliffRay.far = 9;
   _cliffRay.ray.origin.set(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7);
   _cliffRay.ray.direction.set(-at.nx, 0, -at.nz);
@@ -10131,7 +10229,7 @@ function showPlayer() {
   player.position.set(S.px, S.py, S.pz);
   if (climb && !climb.fall) {
     lean = climb.surface.at().lean * (climb.done ? 1 - smooth(0.2, 0.8, climb.done.t) : 1);
-    if (climb.t < 0.4) player.position.lerpVectors(climb.from, player.position, smooth(0, 0.4, climb.t));
+    if (climb.t < climb.reach) player.position.lerpVectors(climb.from, player.position, smooth(0, climb.reach, climb.t));
   }
   player.rotation.set(lean, S.face, 0, "YXZ");
 }
