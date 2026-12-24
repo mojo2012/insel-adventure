@@ -348,12 +348,12 @@
       renderer.toneMappingExposure = 1.0;
       scene.fog = new THREE.Fog(0xffffff, 1, 2);   // enables haze; values live in uAtmos
 
-      this.hemi = new THREE.HemisphereLight(0xffffff, 0x6b6250, 1);
+      this.hemi = new THREE.HemisphereLight(0xffffff, 0x8f8468, 1);
       scene.add(this.hemi);
       var sun = this.sun = new THREE.DirectionalLight(0xffffff, 3);
-      var small = global.innerWidth < 700;
+      var small = options.phone;
       sun.castShadow = true;
-      sun.shadow.mapSize.setScalar(small ? 1024 : this.quality === "high" ? 4096 : 2048);
+      sun.shadow.mapSize.setScalar(small ? 1536 : this.quality === "high" ? 3072 : 2048);
       sun.shadow.camera.left = sun.shadow.camera.bottom = -SHADOW_REACH;
       sun.shadow.camera.right = sun.shadow.camera.top = SHADOW_REACH;
       sun.shadow.camera.near = 1; sun.shadow.camera.far = 760;
@@ -378,7 +378,8 @@
         fragmentShader: SKY_FRAGMENT
       }));
       this.sky.frustumCulled = false;
-      this.sky.renderOrder = -10;
+      /* After all solid things: clouds are only computed where the sky shows. */
+      this.sky.renderOrder = 10;
       scene.add(this.sky);
       this.envScene = new THREE.Scene();
       this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 20), this.sky.material));
@@ -407,7 +408,8 @@
       color("sunC", this.sun.color);
       this.sun.intensity = num("sunI");
       color("amb", this.hemi.color);
-      this.hemi.intensity = num("ambI");
+      /* The open sky and the lit ground also reach what the sun does not. */
+      this.hemi.intensity = num("ambI") * (1 + 0.32 * (1 - this.night));
       this.moon.intensity = 1.6 * this.night;
       color("top", u.uTop.value);
       u.uNight.value = this.night;
@@ -507,9 +509,11 @@
         }, extra));
       }
       var high = this.quality === "high";
+      /* Fine smoothing only where pixels are few; on dense screens it costs most and shows least. */
+      var smoothing = high && w * h < 2.2e6 ? 4 : 2;
       var depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
       var t = this.targets = { w: w, h: h,
-        scene: target(w, h, THREE.HalfFloatType, { depthBuffer: true, depthTexture: depth, samples: high ? 4 : 2 }),
+        scene: target(w, h, THREE.HalfFloatType, { depthBuffer: true, depthTexture: depth, samples: smoothing }),
         ao: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
         shafts: target(w / 4, h / 4, THREE.UnsignedByteType),
         bloom: []
@@ -622,14 +626,22 @@
       renderer.autoClear = autoClear;
     }
 
-    /** Feed real frame times; returns true when the level was lowered. */
+    /** Feed real frame times; returns true when the level changed. */
     monitor(seconds) {
       if (this.fixedQuality) return false;
       var change = this.governor.add(seconds);
-      if (change === "scale") this.renderer.setPixelRatio(this.pixelRatio * this.governor.scale);
-      if (change !== "level" || this.quality === "low") return false;
-      this.setQuality(LEVELS[LEVELS.indexOf(this.quality) - 1]);
+      if (!change) return false;
+      this.renderer.setPixelRatio(this.pixelRatio * this.governor.scale);
+      if (change === "scale") return false;
+      var level = LEVELS[LEVELS.indexOf(this.quality) + (change === "level" ? -1 : 1)];
+      if (!level) { this.governor.settle(); return false; }
+      this.setQuality(level);
       return true;
+    }
+    /** Pixels per CSS pixel at full resolution, after the window changed. */
+    setPixelRatio(ratio) {
+      this.pixelRatio = ratio;
+      this.renderer.setPixelRatio(ratio * this.governor.scale);
     }
     setQuality(level) {
       if (LEVELS.indexOf(level) < 0 || level === this.quality) return;
@@ -637,7 +649,10 @@
       this.disposeTargets();
       if (level === "low") {
         this.scene.environment = null;
-        this.sky.material.defines.OCTAVES = 3;
+      } else this.envHour = -99;
+      var octaves = level === "low" ? 3 : 5;
+      if (this.sky.material.defines.OCTAVES !== octaves) {
+        this.sky.material.defines.OCTAVES = octaves;
         this.sky.material.needsUpdate = true;
       }
     }

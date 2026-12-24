@@ -592,6 +592,8 @@
     });
     Object.keys(tile.shared).forEach(function (k) { tile.shared[k].needsUpdate = true; });
   };
+  /** Only tells the blades where the player is. */
+  Grass.prototype.follow = function (x, y, z) { this.uniforms.uCenter.value.set(x, y, z); };
   /** Call every frame. all = true fills every missing tile at once. */
   Grass.prototype.update = function (x, y, z, all) {
     this.uniforms.uCenter.value.set(x, y, z);

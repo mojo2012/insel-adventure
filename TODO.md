@@ -89,8 +89,10 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Improve rock, cliff, ruin, hut, house, well, campfire, and tool models.
 - [x] Sky, clouds, haze, water reflection, sunlight, tone mapping, color
       grading, ambient occlusion, sun shafts and bloom (`atmosphere.js`).
-- [x] Near forest trees cast shadows at high quality; farther away the forest
-      floor is darkened by forest cover.
+- [x] All trees cast shadows within 76 m at every quality level; farther away the
+      forest floor is shaded by its density.
+- [x] Pixel budget of 3 million, cheaper smoothing on dense screens, ground and sky
+      drawn last, and a governor that also copes with screens locked to 30 or 60.
 - [x] Eroded terrain with bays, sea stacks, arches, reefs and shallow-water
       colors (`terrain-erosion.js`, `sea-rocks.js`).
 - [ ] Measure the finer terrain mesh and the sea rocks on a real GPU.

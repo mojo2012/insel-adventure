@@ -116,7 +116,9 @@ var scene = new THREE.Scene();
 var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, Math.max(9000, D(6200)));
 var renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+/* A small screen, not merely a narrow window. */
+var phone = Math.min(screen.width, screen.height) < 700;
+renderer.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, innerWidth, innerHeight));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 /* Software rendering (preview environments without a GPU) is extremely slow: fewer pixels, no shadows, coarser terrain mesh, shorter part view distances and thinner meadow cards there. Tree completeness, density and crowns are unchanged; real GPU devices keep full quality. */
@@ -140,8 +142,8 @@ $("game").appendChild(renderer.domElement);
 var requestedQuality = new URLSearchParams(window.location.search).get("graphics");
 if (["low", "medium", "high"].indexOf(requestedQuality) < 0) requestedQuality = null;
 var atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
-  quality: requestedQuality || (softwareRenderer ? "low" : innerWidth < 700 ? "medium" : "high"),
-  fixedQuality: !!requestedQuality,
+  quality: requestedQuality || (softwareRenderer ? "low" : phone ? "medium" : "high"),
+  phone: phone, fixedQuality: !!requestedQuality,
   radius: Math.max(4300, D(4300))
 });
 
@@ -246,8 +248,8 @@ for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THR
 function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
 var groundColors, groundAttrs, groundGeo;
-/* Metres from the camera at which the shadows of trees end; none are cast below high quality. */
-var treeShade = { value: atmosphere.quality === "high" ? 40 : -30 };
+/* Metres from the camera at which the shadows of trees end and painted shade takes over. */
+var treeShade = { value: softwareRenderer ? -30 : 52 };
 
 /* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
 (function island() {
@@ -452,6 +454,8 @@ var treeShade = { value: atmosphere.quality === "high" ? 40 : -30 };
       Math.hypot(tile.half * 1.4143, (tile.high - tile.low) / 2) + 1);
     var m = new THREE.Mesh(g, terrainMat);
     m.receiveShadow = true;
+    /* The dearest surface comes after everything that stands on it and hides it. */
+    m.renderOrder = 2;
     scene.add(m);
   });
 })();
@@ -967,7 +971,7 @@ class InstanceBatcher {
       mesh.boundingSphere =
         chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();
       mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
-        (self.software ? 0.07 : (innerWidth < 700 ? 0.72 : 1));
+        (self.software ? 0.07 : (phone ? 0.72 : 1));
       /* Distances count from the chunk centre: what can be picked up must
          show even to a player standing in the chunk's far corner. */
       if (PICKUP_PARTS[bucket.part]) {
@@ -1005,7 +1009,7 @@ class InstanceBatcher {
       /* Simpler twins share the matrices, colours and fading. */
       (def.lods || []).forEach(function (lod) {
         if (lod.role === "mid") {
-          self.addView(chunk, mesh, lod.geo, lod.material, false).userData.role = "mid";
+          self.addView(chunk, mesh, lod.geo, lod.material, mesh.castShadow).userData.role = "mid";
           return;
         }
         var twin = new THREE.InstancedMesh(lod.geo.clone(), lod.material, 1);
@@ -1016,6 +1020,7 @@ class InstanceBatcher {
         twin.boundingSphere = mesh.boundingSphere;
         twin.userData.viewDist = mesh.userData.viewDist;
         twin.userData.role = lod.role;
+        twin.castShadow = mesh.castShadow && lod.role !== "far";
         twin.matrixAutoUpdate = false;
         self.scene.add(twin);
         chunk.meshes.push(twin);
@@ -1024,7 +1029,7 @@ class InstanceBatcher {
     this.buckets = {};
   }
   updateVisibility(cx, cz) {
-    var farDist = innerWidth < 700 ? 270 : 330;   // from the chunk centre
+    var farDist = phone ? 270 : 330;   // from the chunk centre
     for (var i = 0; i < this.chunkList.length; i++) {
       var chunk = this.chunkList[i];
       var dx = chunk.cx - cx, dz = chunk.cz - cz;
@@ -1160,7 +1165,6 @@ class ForestStreamer {
     this.terrain = terrainModel;
     this.config = cfg;
     this.parts = parts;
-    this.castShadows = false;
     // Trees are prepared this far beyond their blending range, so moving
     // never shows a tree that lacks its next level of detail.
     this.lodMargin = 15;
@@ -1169,7 +1173,7 @@ class ForestStreamer {
     this.camZ = 0;
     this.chunkSize = 144;
     this.spacing = 1 / Math.sqrt(cfg.targetForestDensity);
-    this.viewRadius = software ? 35 : (innerWidth < 700 ? 250 : 450);
+    this.viewRadius = software ? 35 : (phone ? 250 : 450);
     this.chunks = {};
     // id -> { at: game hours, dir: direction the trunk lies in or null }
     this.felled = new Map();
@@ -1476,8 +1480,8 @@ class ForestStreamer {
           if (fadedTrees && fadedTrees.has(entry) && !(entry === climbedTree && mesh.userData.wood)) fade.array[to] = fadedTrees.get(entry);
         });
         mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
-        mesh.userData.near = lod.role === "near";
-        mesh.castShadow = mesh.userData.near && self.castShadows;
+        /* Every tree within the reach of the shadow map casts one, however simply it is drawn. */
+        mesh.castShadow = !!def.cast && lod.role !== "far";
         // Shared by all parts: a chunk is culled as a whole, so no tree
         // loses its crown while its trunk stays visible.
         mesh.boundingSphere = chunk.sphere;
@@ -1507,15 +1511,6 @@ class ForestStreamer {
   /** The blending distances changed: refresh every chunk step by step. */
   refreshLod() {
     Object.keys(this.chunks).forEach(function (key) { this.chunks[key].genCamX = 1e9; }, this);
-  }
-  /** Near trees cast shadows on the forest floor at high quality only. */
-  setShadows(on) {
-    this.castShadows = on;
-    Object.keys(this.chunks).forEach(function (key) {
-      this.chunks[key].meshes.forEach(function (mesh) {
-        mesh.castShadow = on && mesh.userData.near;
-      });
-    }, this);
   }
   disposeChunk(key) {
     var chunk = this.chunks[key];
@@ -1724,7 +1719,6 @@ class ForestStreamer {
   }
 }
 var forestStreamer = new ForestStreamer(scene, terrain, config, softwareRenderer, PARTS);
-forestStreamer.setShadows(atmosphere.quality === "high");
 
 /* ================= Vegetation ================= */
 /* Instance colours are bright tints over the textures. */
@@ -2711,7 +2705,7 @@ function stoneBoulderSpot(x, z, s, minGap) {
 /* Distance-cull whole boulder groups (main rock, cracks, rubble);
    called with the chunk visibility update. */
 function updateBoulderVisibility(cx, cz) {
-  var viewDist = softwareRenderer ? 300 : (innerWidth < 700 ? 420 : 560);
+  var viewDist = softwareRenderer ? 300 : (phone ? 420 : 560);
   var view2 = viewDist * viewDist;
   for (var i = 0; i < boulders.length; i++) {
     var b = boulders[i];
@@ -3453,8 +3447,10 @@ function updateGrass() {
   else if (now !== grassBuildings) { grass.refresh(); tallGrassView.refresh(); }
   if (now !== grassBuildings) { lastGroundX = 1e9; forage.refresh(); }   // replant the flowers too
   grassBuildings = now;
+  /* One of the two plants per frame, so walking never costs both. */
   grass.update(S.px, S.py, S.pz, built);
-  tallGrassView.update(S.px, S.py, S.pz, built);
+  if (built || !grass.queued) tallGrassView.update(S.px, S.py, S.pz, built);
+  else tallGrassView.follow(S.px, S.py, S.pz);
 }
 /* No grass inside boats, buildings and camps. */
 function grassClearings(x, z, r) {
@@ -4022,7 +4018,7 @@ var lavaMats = [], volcanoSmoke = null, volcanoEmbers = null, craterY = 0;
    Sculpted and skinned in player-model.js; this file only poses the joints.
    Feet stand exactly on the rendered ground, including on slopes. */
 var playerModel = IA.PlayerModel.create(THREE, {
-  detail: softwareRenderer || innerWidth < 700 ? 1.6 : 1.2
+  detail: softwareRenderer || phone ? 1.6 : 1.2
 });
 var player = playerModel.root;
 var pParts = playerModel.parts;
@@ -11126,6 +11122,7 @@ $("btnWaypointClear").addEventListener("click", function (e) {
 window.addEventListener("resize", function () {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  if (!softwareRenderer) atmosphere.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, innerWidth, innerHeight));
   renderer.setSize(innerWidth, innerHeight);
   drawMinimap();
 });
@@ -12857,8 +12854,6 @@ function frame(now) {
     instanceBatcher.flush();
     if (atmosphere.monitor((now - lastRenderT) / 1000)) {
       seaLife.setQuality(atmosphere.quality);
-      forestStreamer.setShadows(atmosphere.quality === "high");
-      treeShade.value = atmosphere.quality === "high" ? 40 : -30;
       grass.setQuality(atmosphere.quality);
       tallGrassView.setQuality(atmosphere.quality);
       setTreeLod(atmosphere.quality);

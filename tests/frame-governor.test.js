@@ -14,6 +14,7 @@ function run(governor, seconds, frameTime) {
     const change = governor.add(dt);
     if (change) asked.push(change);
     if (change === "level") level++;
+    if (change === "restore") level--;
   }
   return { asked, level };
 }
@@ -38,6 +39,34 @@ test("where pixels do not matter they are given back and the scenery gets simple
 test("a screen with 30 frames per second keeps the good picture", () => {
   const g = new FrameGovernor(), r = run(g, 120, () => 1 / 30);
   assert.deepStrictEqual([r.level, g.scale], [0, 1]);
+});
+/** What the player gets when the browser waits for the screen to refresh. */
+const shown = (work) => Math.ceil(work * 60 - 1e-6) / 60;
+test("exactly 30 frames because of the refresh: goes down until it runs at 60", () => {
+  for (const work of [0.018, 0.022, 0.030]) {
+    const g = new FrameGovernor(), r = run(g, 40, (s) => shown(work * (0.15 + 0.85 * s * s)));
+    assert.strictEqual(r.level, 0, "work " + work);
+    assert.ok(g.scale < 1, "work " + work + " scale " + g.scale);
+    assert.ok(work * (0.15 + 0.85 * g.scale ** 2) <= 1 / 60, "still slow at " + work);
+  }
+});
+test("scenery that is too much at 30 frames gets simpler and stays so", () => {
+  const g = new FrameGovernor(), r = run(g, 120, (s, level) => shown(level ? 0.012 : 0.024));
+  assert.strictEqual(r.level, 1);
+  assert.ok(!r.asked.includes("restore"));
+});
+test("no more than about three million pixels, never less than one per point", () => {
+  const ratio = FrameGovernor.pixelRatio;
+  assert.strictEqual(ratio(1, 1200, 800), 1);
+  assert.strictEqual(ratio(2, 1000, 700), 1.6);
+  assert.ok(Math.abs(ratio(2, 1512, 900) ** 2 * 1512 * 900 - 3e6) < 1);
+  assert.strictEqual(ratio(2, 2560, 1440), 1);
+});
+test("without a simpler level left it is content", () => {
+  const g = new FrameGovernor();
+  let asked = 0;
+  for (let t = 0; t < 200; t += 1 / 20) if (g.add(1 / 20) === "level") { asked++; g.settle(); }
+  assert.strictEqual(asked, 1);
 });
 test("pauses do not count", () => {
   const g = new FrameGovernor();
