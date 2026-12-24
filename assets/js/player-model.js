@@ -683,6 +683,21 @@
       add(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 10), iron, 0, 0.052, 0);
       forged([[-0.016, 0.058], [0.020, 0.058], [0.026, 0.120], [0.024, 0.190],
         [0.012, 0.248], [-0.004, 0.272], [-0.014, 0.210], [-0.016, 0.120]], 0.007, -0.002, steel);
+    } else if (type === "saw") {
+      /* Saw ("Säge"): wooden pistol grip at the origin, a long steel
+         blade above it with teeth along the +Z edge. */
+      handle([[-0.10, -0.01, 0.018], [-0.03, 0, 0.017], [0.05, 0.002, 0.016]]);
+      add(new THREE.CylinderGeometry(0.019, 0.019, 0.11, 10), wrap, 0, -0.02, 0);
+      add(new THREE.BoxGeometry(0.030, 0.055, 0.075), wood, 0, 0.045, -0.012);
+      var teeth = [[-0.030, 0.060]];
+      for (var ti = 0; ti <= 14; ti++) {
+        var ty = 0.075 + ti * 0.034;
+        teeth.push([0.052, ty]);
+        if (ti < 14) teeth.push([0.040, ty + 0.017]);
+      }
+      teeth.push([0.010, 0.575], [-0.030, 0.520]);
+      forged(teeth, 0.006, 0.030, steel);
+      add(new THREE.CylinderGeometry(0.011, 0.011, 0.034, 8), iron, 0, 0.055, 0.005, 0, 0, Math.PI / 2);
     } else {
       handle([[-0.16, -0.006, 0.019], [-0.08, 0, 0.016], [0.12, 0, 0.0155], [0.31, 0, 0.017]]);
       add(new THREE.CylinderGeometry(0.0195, 0.0195, 0.13, 10), wrap, 0, -0.01, 0);
@@ -857,11 +872,12 @@
       hammer: { bone: hips, p: [0.222, -0.22, -0.075], r: [0.12, Math.PI, -0.05] },
       shovel: { bone: spine, p: [0.03, 0.10, -0.300], r: [0.03, 0, -0.62] },
       rod: { bone: spine, p: [-0.16, 0.16, -0.300], r: [0.05, 0, 0.72] },
-      knife: { bone: hips, p: [-0.225, -0.16, 0.045], r: [0.10, Math.PI, -0.08] }
+      knife: { bone: hips, p: [-0.225, -0.16, 0.045], r: [0.10, Math.PI, -0.08] },
+      saw: { bone: hips, p: [0.228, -0.30, 0.03], r: [0.12, Math.PI, 0.06] }
     };
     /* Grip direction: axe and hammer point forward-up, shovel blade
        forward-down, the rod angles forward-up over the water. */
-    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05 };
+    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05, saw: 1.05 };
     parts.handTools = {};
     parts.beltTools = {};
     Object.keys(stow).forEach(function (type) {

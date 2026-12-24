@@ -43,7 +43,7 @@ test("the knife is a craftable tool on belt key 5 with a held model", () => {
   assert.match(read("assets/js/player-animation.js"), /cut:/);
   const app = read("assets/js/game-app.js");
   assert.match(app, /Birkenrinde schneiden/);
-  assert.match(app, /Digit5/);
+  assert.match(app, /Digit\[1-6\]/); // knife is key 5, saw key 6
 });
 
 test("bark is limited per living birch and regrows over three days", () => {
@@ -149,8 +149,8 @@ test("new items live in inventory, cabinet and old-save migration", () => {
   assert.equal(migrated.inv.clay, 0);
   assert.equal(migrated.inv.birchGlue, 0);
   const fresh = IA.GameState.create({ x: 0, z: 0 }, 0);
-  assert.equal(fresh.tools.knife, false);
-  assert.equal(fresh.inv.birchBark, 0);
+  assert.equal(fresh.tools.knife, true); // test starting kit
+  assert.equal(fresh.inv.birchBark, 5);
   // Save/load wiring for bark state, knife and item queue jobs.
   const app = read("assets/js/game-app.js");
   assert.match(app, /bark: Object\.keys\(barkCuts\)/);

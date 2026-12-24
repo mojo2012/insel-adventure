@@ -70,6 +70,6 @@ test("old saves migrate: forage fields default, progress preserved", () => {
   assert.equal(totals.forage, 0);
   assert.equal(totals.sea, 2);
   const fresh = GameState.create({ x: 0, y: 2, z: 0 });
-  assert.equal(fresh.inv.chanterelle, 0);
+  assert.equal(fresh.inv.chanterelle, 5);
   assert.equal(fresh.totals.forage, 0);
 });

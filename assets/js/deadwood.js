@@ -256,9 +256,6 @@
       return parts;
     }
 
-    function topOf(log) {
-      return InselAdventure.trunkTop(log.x, log.y, log.z, log.ex, log.y + Math.tan(log.pitch) * log.length, log.ez, log.radius);
-    }
     function drop(key) {
       squares[key].colliders.forEach(function (c) { options.grid.remove(c); });
       delete squares[key];
@@ -267,8 +264,14 @@
     function add(key, chunk) {
       var logs = DeadwoodRules.plan({ x: chunk.cx * options.size, z: chunk.cz * options.size, size: options.size }, options.site), colliders = [];
       logs.forEach(function (log) {
-        colliders.push(options.grid.addCapsule(log.x, log.z, log.ex, log.ez, log.radius * 0.95, { fallen: true, top: topOf(log) }));
-        if (KINDS[log.kind].crown && !KINDS[log.kind].palm) {
+        /* A trunk being cut up keeps only its remaining fraction:
+           collider, crown and drawing all follow options.frac. */
+        var frac = options.frac ? options.frac(log) : 1;
+        if (frac <= 0) return;
+        colliders.push(options.grid.addCapsule(log.x, log.z,
+          log.x + (log.ex - log.x) * frac, log.z + (log.ez - log.z) * frac,
+          log.radius * 0.95, { fallen: true }));
+        if (frac > 0.8 && KINDS[log.kind].crown && !KINDS[log.kind].palm) {
           colliders.push(options.grid.addShape({ x: log.ex, z: log.ez, r: 1.8 * log.scale, soft: true, fallen: true }));
         }
       });
@@ -276,27 +279,32 @@
       dirty = true;
     }
     function redraw(x, z) {
-      var count = {}, own = new THREE.Matrix4();
-      Object.keys(KINDS).forEach(function (kind) { count[kind] = 0; });
+      var count = {}, crownCount = {}, own = new THREE.Matrix4();
+      Object.keys(KINDS).forEach(function (kind) { count[kind] = 0; crownCount[kind] = 0; });
       Object.keys(squares).forEach(function (key) {
         squares[key].logs.forEach(function (log) {
           var n = count[log.kind];
-          if (n >= MOST || Math.hypot(log.x - x, log.z - z) > options.distance) return;
+          var frac = options.frac ? options.frac(log) : 1;
+          if (frac <= 0 || n >= MOST || Math.hypot(log.x - x, log.z - z) > options.distance) return;
           count[log.kind]++;
           up.set(-log.pitch, log.dir, 0);
-          matrix.compose(place.set(log.x, log.y, log.z), turn.setFromEuler(up), size.setScalar(log.scale));
+          /* Shorten along the trunk axis (+Z in trunk space); the
+             crown at the tip goes with the first segment. */
+          matrix.compose(place.set(log.x, log.y, log.z), turn.setFromEuler(up),
+            size.set(log.scale, log.scale, log.scale * frac));
           sets[log.kind].setMatrixAt(n, matrix);
-          var crown = crowns[log.kind];
+          var crown = frac > 0.8 ? crowns[log.kind] : null;
           if (crown) crown.parts.forEach(function (part, i) {
-            var at = n * crown.parts.length + i;
+            var at = crownCount[log.kind] * crown.parts.length + i;
             crown.mesh.setMatrixAt(at, own.multiplyMatrices(matrix, part.matrix));
             crown.mesh.setColorAt(at, part.color);
           });
+          if (crown) crownCount[log.kind]++;
         });
       });
       Object.keys(KINDS).forEach(function (kind) {
         show(sets[kind], count[kind]);
-        if (crowns[kind]) show(crowns[kind].mesh, count[kind] * crowns[kind].parts.length);
+        if (crowns[kind]) show(crowns[kind].mesh, crownCount[kind] * crowns[kind].parts.length);
       });
     }
     function show(mesh, count) {
@@ -309,6 +317,12 @@
 
     return {
       group: group,
+      /** Forget every square so colliders and drawings are rebuilt
+          (after a trunk was cut shorter). */
+      rebuild: function () {
+        Object.keys(squares).forEach(drop);
+        seen.x = 1e9; seen.z = 1e9;
+      },
       /** All trunks known around the player. */
       logs: function () {
         return Object.keys(squares).reduce(function (all, key) { return all.concat(squares[key].logs); }, []);

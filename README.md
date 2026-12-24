@@ -6,8 +6,8 @@ gorges, high plateaus, dense forests and giant trees. Gather coconuts,
 apples, berries, wood and stone, fell trees with your axe, plant your
 own fruit trees and berry bushes (palms only on the beach), build anything from a sleeping mat to a proper house,
 a storage cabinet and a stone well, smash large boulders with your
-hammer, and survive the night. You start with an axe, a shovel and a
-hammer on your tool belt, and stone is plentiful: whole stone fields
+hammer, and survive the night. For testing you start with every tool
+on your belt and five of every stackable item, and stone is plentiful: whole stone fields
 (Steinfelder) of scree, medium rocks, gatherable stone piles and
 hammer-smashable boulders lie at cliff feet, on mountain slopes, along
 river banks and gorges and on rocky coasts. The forest is organically varied:
@@ -89,6 +89,13 @@ Only one dialog is ever open: every opener calls `closeOtherDialogs(name)` and
 `dlg`, `dlgHead` (title and close button in a row of their own) and `dlgBody`
 (the part that scrolls). Running craft jobs move into the build panel while it
 is open; `body[data-dialog]` lets the HUD step aside.
+
+The start screen stays slim: title, continue/start, island size, restart and
+the essential save info. The full controls list lives in the help dialog
+("Hilfe und Steuerung"), opened with the **„?“** button in the top menubar
+(next to „Neu starten“, on the start screen and in game, desktop and mobile)
+or the `?` key; `Esc`, the ✕ or tapping outside closes it, and movement and
+shortcuts stay inert while it is open.
 
 ## Save game and restart
 
@@ -261,10 +268,19 @@ reel in quickly with `E` to land the fish; reeling in early cancels,
 and a caught fish scatters the nearby school for a while. There is
 no percentage display, only subtle feedback about the water.
 
+Entering deep water automatically stows the equipped tool (axe,
+shovel, hammer, rod or knife) back on the belt: the hand is empty,
+the belt shows the hand, no tool action is available while swimming
+or diving, and a cast rod is reeled in. The tool is never lost - it
+is re-equipped when you wade back out, respawn on land, or load
+ashore. Deliberately selecting another tool (or the bare hand) while
+in the water only changes what will be equipped on land. The stowed
+tool is part of the autosave, so loading a save made while swimming
+keeps the hand empty until you reach land.
+
 While swimming you can **dive**: hold `C` (or Ctrl, or the touch
 "Tauchen" button) to go under and `Space` ("Auftauchen") to rise.
-The camera follows underwater, where light nets play over rippled sand,
-eelgrass and kelp (mud and pondweed in lakes and river pools), with rays and
+The camera follows underwater with blue-green light, rays and
 bubbles; a breath meter (about 30 seconds) drains while your head is
 under, warns when it runs low, and forces you up — staying under on
 empty breath costs health. Underwater, the context action searches
@@ -367,12 +383,27 @@ A device with WebGL support is required. It runs on desktop and mobile.
 
 ## Tools and crafting
 
-You start with an axe, a shovel and a hammer on your tool belt (keys
-`1`, `2`, `3`); none of them has to be crafted first. Older save games
-are migrated by granting whichever starting tools are missing (tools
-are unique on the belt, so they can never duplicate; materials
-reserved for a queued tool craft are refunded). The recipes below stay
-known from the start (build menu, key `B`):
+Test starting kit: you start with every tool on your belt (axe `1`,
+shovel `2`, hammer `3`, fishing rod `4`, knife `5`, saw `6`), a full
+drinking vessel, and five of every stackable item in the catalog
+(food, wood/stone, sea and forage finds, birch bark, clay, clay pot,
+birch glue, reeds, sleep mat, torches). Older save games are migrated
+exactly once (a `starterKit` flag in the save): missing tools and the
+vessel are granted and every stackable item is topped up to at least
+five, never reducing larger counts and never repeating on reload;
+materials reserved for a queued tool or vessel craft are refunded.
+Crafting replacements stays possible. The recipes below stay known
+from the start (build menu, key `B`):
+
+A felled or storm-fallen tree, and old deadwood, lie as a trunk that
+is worked segment by segment with the axe or the saw (`E`): every
+cut removes one visible segment (the trunk, its branches and its
+collision capsule shorten; the crown goes first) and yields wood,
+until only the stump remains. Segment count and yield scale with
+tree size and species; the saw yields one extra wood per segment
+and costs less stamina. Remaining segments persist in the autosave
+and across chunk streaming; the tree regrows after three days as
+before, so the wood is finite.
 
 | Item | Cost | Use |
 | --- | --- | --- |
@@ -381,10 +412,12 @@ known from the start (build menu, key `B`):
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
+| Saw (Säge) | 1 wood, 2 stone | Tool-belt key `6`; cut lying trunks (felled, storm-fallen, deadwood) into segments, one extra wood per segment over the axe and less stamina |
 | Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut reeds along lakes and rivers (2 per clump, grows back after three days, a building material) and birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
 | Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
 | Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
+| Torch (Fackel) | 1 birch glue + 1 wood, yields 2 | Crafted ahead of time in the supplies tab (queueable like the other small recipes, storable in a cabinet); `T` lights one crafted torch and consumes it, it burns for five minutes and goes out in water or while sleeping. With none carried, `T` and the dark hint say how to make more instead of burning a piece of wood directly |
 
 ## Building
 
@@ -420,11 +453,22 @@ Queue, progress and the active site are part of the autosave.
 ## Interface
 
 The HUD follows a Factorio-style layout. The slim bar at the bottom
-shows only your hand and tools (keys `0`–`4`); food and resources
+shows only your hand and tools (keys `0`–`6`); food and resources
 live in the inventory grid (key `I`) with icons, counts, empty slots
 and per-item actions (eat, equip, drink/fill, craft). The icon rail
 on the left opens the build menu (`B`), the inventory (`I`) and
-toggles the "Dein Plan" objectives panel (`P`, visibility is saved).
+opens the logbook ("Logbuch", `L`). There is no permanent side task
+list any more: the logbook is a notebook overlay with three tabs -
+"Aufgaben" (current and completed objectives with progress),
+"Entdeckungen" (discovered places, finds, recipes and milestones,
+each with the game day and season it happened on; entries an older
+save had already earned are backfilled without a day) and "Notizen"
+(the player's own editable notes). Notes and discoveries persist in
+the autosave; objective progress is derived from the game state, so
+migrating an old save (which only stored the old panel's visibility)
+loses nothing. `L`, `Esc` or the close button leave the logbook, it
+is one dialog at a time like the others, and typing in the notes
+never triggers game shortcuts or movement.
 The build menu has category tabs: Werkzeuge (tools), Bauen
 (buildings), Möbel (furniture) and Versorgung (supplies). Clickable
 shortcut buttons are shown on touch devices only; on desktop a small
@@ -439,23 +483,24 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Mouse wheel | Camera distance |
-| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; cut birch bark with the knife at a birch; make birch glue at a campfire; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down |
+| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; cut birch bark with the knife at a birch; make birch glue at a campfire; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms) or deliberately sliding down |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
 | F | Eat |
-| T | Light or put out a torch (1 wood, burns five minutes) |
+| T | Light or put out a crafted torch (consumes 1 torch from the inventory, burns five minutes; torches are made from 1 birch glue + 1 wood = 2 torches) |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
 | B | Build & crafting menu (tabs: Werkzeuge, Bauen, Möbel, Versorgung) |
 | I | Inventory grid (open/close; Esc also closes) |
-| P | Show/hide the "Dein Plan" objectives panel |
-| 0 / 1 / 2 / 3 / 4 / 5 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife |
+| L | Open/close the logbook (Aufgaben / Entdeckungen / Notizen; Esc also closes) |
+| 0 / 1 / 2 / 3 / 4 / 5 / 6 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife / saw |
 | C (hold) | Dive while swimming (Space rises; watch your breath) |
 | Q | Cycle owned tools |
 | 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
-| M | Island map |
+| M | Island map (expanded map is rendered at device-pixel resolution; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
+| ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
 | Shift | Sprint (uses stamina) |
-| Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across |
+| Space | Jump |
 
 On touch devices: virtual joystick (bottom left) to move, swipe to look
 around, tap the tool belt to equip hand/tools, use the left icon rail
@@ -525,11 +570,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/atmosphere.js` — `Atmosphere`: light over the day, sky with
   clouds, haze, color grading and post-processing (ambient occlusion, sun
   shafts, bloom). Quality starts by device and steps down when frames stay
-  slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
-  water: light nets, the surface from below, fading colors
-- `assets/js/frame-governor.js` — `FrameGovernor`: keeps the game at 60 frames
-  per second by drawing fewer pixels when frames take too long, and only then
-  by a lower quality level
+  slow; `?graphics=low`, `medium` or `high` pins it
 - `assets/js/nature-models.js` — `NatureModels`: crowns and pines from
   leaf and needle cards, palms with single leaflets, flat distant stand-ins photographed from them at
   boot, sculpted rocks, and the bark, foliage and procedural PBR-style rock
@@ -540,8 +581,7 @@ Three.js dependency and can be tested in Node.
   by plank, with mast, sail and flotsam
 - `assets/js/collision.js` — `CollisionGrid`: solid circles and capsules
   (rocks, trunks, every plank wall of the stranded boats) and soft bushes
-  that slow the player down and only have a solid core. Stones, stumps and
-  trunks have an upper side to stand on
+  that slow the player down and only have a solid core
 - `assets/js/pit-model.js` — `PitModel`: dug pits as real hollows with
   heap, clods and roots, deepened stages, the soil mound over a planted
   fruit, the seep water surface and the flat brown loose-earth patch a
@@ -556,7 +596,6 @@ Three.js dependency and can be tested in Node.
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
 - `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
-  broad-leaved plants, saplings, eelgrass, kelp, pondweed,
   the five mushroom varieties and fallen twigs as small vertex-colored
   geometry; `game-app.js`
   scatters them around the player. Trees blend per pixel between their near,

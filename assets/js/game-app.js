@@ -246,8 +246,6 @@ for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THR
 function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
 var groundColors, groundAttrs, groundGeo;
-/* Metres from the camera at which the shadows of trees end; none are cast below high quality. */
-var treeShade = { value: atmosphere.quality === "high" ? 40 : -30 };
 
 /* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
 (function island() {
@@ -439,7 +437,7 @@ var treeShade = { value: atmosphere.quality === "high" ? 40 : -30 };
   });
   /* The hillside around a cave mouth is outside, see CAVE_GLSL. */
   terrainMat.defines = Object.assign({ OPEN_GROUND: "" }, terrainMat.defines);
-  IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade);
+  IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform);
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTextures,
     "1.0 - smoothstep(0.80, 0.94, worldN.y)", H(118), { object: false });
@@ -975,7 +973,6 @@ var PARTS = {};
   var birchMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
   var birchLimbMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb }), birchLimbFarMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
   var birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
-  [barkMat, barkFarMat].forEach(function (m) { IA.NatureModels.barkScale(m, 1.4, 0.5); });
   function palmMaterial(bump) {
     return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
   }
@@ -1057,63 +1054,6 @@ class InstanceBatcher {
     this.dummy.updateMatrix();
     entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
     entry.mesh.instanceMatrix.needsUpdate = true;
-    entry.mesh.userData.changed = true;
-  }
-  /**
-   * Draws only those instances of a source mesh that are close enough for a
-   * level of detail. A chunk is far wider than the reach of the detailed
-   * levels, and folded-up instances would still cost all their vertices.
-   */
-  addView(chunk, source, geo, material, cast) {
-    var n = source.count, view = new THREE.InstancedMesh(geo.clone(), material, n);
-    view.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    if (source.instanceColor) view.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    if (source.userData.fadeAttr) view.geometry.setAttribute("aFade", new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));
-    view.boundingSphere = source.boundingSphere;
-    view.castShadow = cast; view.receiveShadow = source.receiveShadow;
-    view.matrixAutoUpdate = view.visible = false;
-    view.count = 0;
-    view.userData.source = source; view.userData.picked = [];
-    this.scene.add(view);
-    chunk.views.push(view);
-    return view;
-  }
-  /** Chooses again what a view draws; picked instances are copied to the front. */
-  pickView(view, cx, cz) {
-    var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, picked = view.userData.picked;
-    picked.length = 0;
-    for (var i = 0, n = view.userData.source.count; i < n; i++) {
-      var d = Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz);
-      if (role ? lodNeeded(role, d - margin, d + margin) : d < reach) picked.push(i);
-    }
-    this.copyView(view);
-  }
-  copyView(view) {
-    var source = view.userData.source, picked = view.userData.picked;
-    view.count = picked.length;
-    view.visible = picked.length > 0;
-    [[source.instanceMatrix, view.instanceMatrix, 16], [source.instanceColor, view.instanceColor, 3], [source.userData.fadeAttr, view.geometry.attributes.aFade, 1]].forEach(function (pair) {
-      if (!pair[0] || !picked.length) return;
-      var from = pair[0].array, to = pair[1].array, size = pair[2];
-      for (var i = 0; i < picked.length; i++) for (var k = 0, a = picked[i] * size, b = i * size; k < size; k++) to[b + k] = from[a + k];
-      pair[1].clearUpdateRanges();
-      pair[1].addUpdateRange(0, picked.length * size);
-      pair[1].needsUpdate = true;
-    });
-  }
-  /** Call every frame: carry changes of single instances over to what is drawn. */
-  flush() {
-    for (var i = 0; i < this.chunkList.length; i++) {
-      var views = this.chunkList[i].views;
-      for (var j = 0; j < views.length; j++) if (views[j].visible && views[j].userData.source.userData.changed) this.copyView(views[j]);
-      for (j = 0; j < views.length; j++) views[j].userData.source.userData.changed = false;
-    }
-  }
-  /** All entries of some parts before finalize(). */
-  pending(parts) {
-    var self = this, list = [];
-    Object.keys(this.buckets).forEach(function (key) { if (parts[self.buckets[key].part]) list.push.apply(list, self.buckets[key].entries); });
-    return list;
   }
   /** Take entries out before finalize(), e.g. of thinned-out trees. */
   drop(entries) {
@@ -1169,6 +1109,7 @@ class InstanceBatcher {
       }
       mesh.castShadow = !!def.cast;
       mesh.receiveShadow = !!def.receive;
+      if (def.lods) mesh.userData.role = "near";
       mesh.boundingSphere =
         chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();
       mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
@@ -1191,28 +1132,18 @@ class InstanceBatcher {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.updateMatrix();
+      self.scene.add(mesh);
       var ckey = bucket.cx + "," + bucket.cz;
       var chunk = self.chunkMap[ckey];
       if (!chunk) {
         chunk = self.chunkMap[ckey] = {
-          cx: (bucket.cx + 0.5) * CHUNK, cz: (bucket.cz + 0.5) * CHUNK, meshes: [], views: []
+          cx: (bucket.cx + 0.5) * CHUNK, cz: (bucket.cz + 0.5) * CHUNK, meshes: []
         };
         self.chunkList.push(chunk);
       }
-      var reach = SMALL_PARTS[bucket.part];
-      if (def.lods || reach) {
-        var view = self.addView(chunk, mesh, def.geo, def.material, mesh.castShadow);
-        if (def.lods) view.userData.role = "near"; else view.userData.reach = reach;
-      } else {
-        self.scene.add(mesh);
-        chunk.meshes.push(mesh);
-      }
+      chunk.meshes.push(mesh);
       /* Simpler twins share the matrices, colours and fading. */
       (def.lods || []).forEach(function (lod) {
-        if (lod.role === "mid") {
-          self.addView(chunk, mesh, lod.geo, lod.material, false).userData.role = "mid";
-          return;
-        }
         var twin = new THREE.InstancedMesh(lod.geo.clone(), lod.material, 1);
         twin.geometry.setAttribute("aFade", mesh.userData.fadeAttr);
         twin.instanceMatrix = mesh.instanceMatrix;
@@ -1233,10 +1164,7 @@ class InstanceBatcher {
     for (var i = 0; i < this.chunkList.length; i++) {
       var chunk = this.chunkList[i];
       var dx = chunk.cx - cx, dz = chunk.cz - cz;
-      var d2 = dx * dx + dz * dz, near = d2 < Math.pow(CHUNK * 0.71 + 150, 2);
-      for (var v = 0; v < chunk.views.length; v++) {
-        if (near) this.pickView(chunk.views[v], cx, cz); else chunk.views[v].visible = false;
-      }
+      var d2 = dx * dx + dz * dz;
       for (var j = 0; j < chunk.meshes.length; j++) {
         var vd = chunk.meshes[j].userData.viewDist || 980;
         chunk.meshes[j].visible = d2 < vd * vd;
@@ -1289,8 +1217,6 @@ function isBirch(tree) {
 }
 /* Ripe and green coconuts in the crown of a palm. */
 var RIPE_NUT = 0x9a7348, GREEN_NUT = 0x86a044;
-/* Fruit is too small to be seen beyond this many metres. */
-var SMALL_PARTS = { apple: 110, coconut: 110, berry: 80, palmHeart: 180 };
 var PICKUP_PARTS = { coconut: 1, berry: 1, shrub: 1, log: 1, rock: 1 };
 var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
 var _dummy = new THREE.Object3D();
@@ -1308,20 +1234,15 @@ function updateChunkVisibility(cx, cz) { instanceBatcher.updateVisibility(cx, cz
 /* Everything solid on the ground; see collision.js. */
 var collisionGrid = new IA.CollisionGrid(40);
 function addCollider(x, z, r, built) { return collisionGrid.add(x, z, r, built); }
-/* Stones too low to be in the way: one steps onto them. Kept apart, because
-   planting looks at everything in collisionGrid. */
-var stepStones = new IA.CollisionGrid(40);
 /** Rocks are solid when they are too high to step over. */
 function addRockCollider(entry) {
   var axes = [[1, 0, 0, entry.sx], [0, 1, 0, entry.sy * 0.9], [0, 0, 1, entry.sz]].map(function (a) {
     return new THREE.Vector3(a[0], a[1], a[2]).applyQuaternion(entry.q).multiplyScalar(a[3] * 0.95).toArray();
   });
   var top = entry.y + 0.9 * Math.hypot(axes[0][1], axes[1][1], axes[2][1]) - groundH(entry.x, entry.z);
-  if (top < 0.12) return;
-  var f = IA.ellipsoidFootprint(entry.x, entry.z, axes), low = top < 0.42;
-  (low ? stepStones : collisionGrid).addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, {
-    rock: true, top: IA.ellipsoidTop(entry.x, entry.y, entry.z, axes, low ? null : 0.3)
-  });
+  if (top < 0.42) return;
+  var f = IA.ellipsoidFootprint(entry.x, entry.z, axes);
+  collisionGrid.addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, { rock: true });
 }
 /** Bushes give way: the player can wade in, only the middle is solid. */
 function addBushCollider(entry) {
@@ -1572,7 +1493,7 @@ class ForestStreamer {
       for (var ix = 0; ix < steps; ix++) {
         var gx = cx * steps + ix, gz = cz * steps + iz;
         var spot = this.candidateAt(gx, gz);
-        if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z) || this.terrain.waterDepthAt(spot.x, spot.z) > 0.05) continue;
+        if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z)) continue;
         var id = gx + ":" + gz, isPine = spot.pine, height = spot.height;
         var ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
         var hp = IA.TreeAgeRules.hitsFor(ageFactor, isPine ? 8 : 6);
@@ -1903,7 +1824,8 @@ class ForestStreamer {
   serializeFelled() {
     var result = [];
     this.felled.forEach(function (info, id) {
-      result.push([id, info.at, info.dir == null ? null : Math.round(info.dir * 100) / 100].concat(info.windfall || []));
+      result.push([id, info.at, info.dir == null ? null : Math.round(info.dir * 100) / 100,
+        info.windfall || 0, info.segs == null ? null : info.segs]);
     });
     return result;
   }
@@ -1913,7 +1835,8 @@ class ForestStreamer {
     if (Array.isArray(list)) {
       list.slice(0, 20000).forEach(function (item) {
         if (Array.isArray(item) && typeof item[0] === "string" && isFinite(item[1])) {
-          this.felled.set(item[0], { at: item[1], dir: typeof item[2] === "number" && isFinite(item[2]) ? item[2] : null, windfall: windfallKind(item[3]) });
+          this.felled.set(item[0], { at: item[1], dir: typeof item[2] === "number" && isFinite(item[2]) ? item[2] : null, windfall: windfallKind(item[3]),
+            segs: typeof item[4] === "number" && isFinite(item[4]) ? Math.max(0, Math.floor(item[4])) : null });
         }
       }, this);
     }
@@ -2732,12 +2655,6 @@ function updateBoulderVisual(b) {
     b.collider.dead = b.hitsLeft <= 0;
   }
 }
-/** Highest point of a boulder's mesh above its middle. */
-function boulderHeight(mesh) {
-  var at = mesh.geometry.attributes.position, m = mesh.matrix.elements, high = 0;
-  for (var i = 0; i < at.count; i++) high = Math.max(high, m[1] * at.getX(i) + m[5] * at.getY(i) + m[9] * at.getZ(i));
-  return high;
-}
 function addBoulder(x, z, s) {
   var geos = boulderGeometries();
   var mats = boulderMaterials();
@@ -2803,8 +2720,7 @@ function addBoulder(x, z, s) {
     id: id, x: x, z: z, s: s, group: g, main: main, cracks: cracks,
     rubble: rubble, maxHits: maxHits, hitsLeft: maxHits, shake: 0,
     nearVisible: true,
-    collider: collisionGrid.addShape({ x: x, z: z, r: s * 0.92, rock: true,
-      top: IA.ellipsoidTop(x, g.position.y, z, [[s, 0, 0], [0, boulderHeight(main), 0], [0, 0, s]], 0.35) })
+    collider: collisionGrid.addShape({ x: x, z: z, r: s * 0.92, rock: true })
   };
   boulders.push(b);
   updateBoulderVisual(b);
@@ -3268,7 +3184,6 @@ function ensureFadeAttribute(mesh, count, part) {
   attr.setUsage(THREE.DynamicDrawUsage);
   mesh.geometry.setAttribute("aFade", attr);
   mesh.userData.fadeAttr = attr;
-  attr.owner = mesh;
   return attr;
 }
 /* Non-instanced fadeable trees: {uniforms, current, fixed|positions}. */
@@ -3427,7 +3342,7 @@ function updateTreeFading(dt) {
     item.current = next;
     item.uniforms.forEach(function (uniform) { uniform.value = next; });
   });
-  fadeDirtyAttrs.forEach(function (attr) { attr.needsUpdate = attr.owner.userData.changed = true; });
+  fadeDirtyAttrs.forEach(function (attr) { attr.needsUpdate = true; });
   fadeDirtyAttrs.clear();
 }
 function plantCanvas(w, h) {
@@ -3493,19 +3408,6 @@ function addGroundSet(cfg) {
   addGroundSet({ kind: "fern", count: 620, r: 52, h: 0.85,
     wind: 0.05, sMin: 1.15, sMax: 2.0, hMin: 3, hMax: H(100), moistMin: -0.35, moistMax: 9,
     patchScale: 0.035, patchThresh: -0.15, patchOff: 87.7, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0, forestMin: 0.3 });
-  addGroundSet({ kind: "broadleaf", count: 1500, r: 46, h: 0.7,
-    wind: 0.05, sMin: 0.9, sMax: 1.9, hMin: 3, hMax: H(92), moistMin: -0.45, moistMax: 9,
-    patchScale: 0.041, patchThresh: -0.22, patchOff: 133.1, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0, forestMin: 0.22 });
-  addGroundSet({ kind: "sapling", count: 420, r: 56, h: 1.4,
-    wind: 0.05, sMin: 0.6, sMax: 1.5, hMin: 3, hMax: H(100), moistMin: -0.6, moistMax: 9,
-    patchScale: 0.05, patchThresh: -0.2, patchOff: 151.9, riverMin: 5, volcMin: D(380), maxSlope: 0.9, forestMin: 0.25 });
-  /* Under water; s is limited so that nothing sticks out. */
-  addGroundSet({ kind: "seagrass", count: 2600, r: 40, h: 1, wind: 0.16, sMin: 0.5, sMax: 1.1, water: [0.7, 9], sea: true,
-    patchScale: 0.045, patchThresh: 0.0, patchOff: 171.3, maxSlope: 1.0 });
-  addGroundSet({ kind: "kelp", count: 360, r: 46, h: 1, wind: 0.10, sMin: 1.6, sMax: 4.2, water: [2.2, 16], sea: true,
-    patchScale: 0.03, patchThresh: 0.12, patchOff: 191.7, maxSlope: 1.6 });
-  addGroundSet({ kind: "pondweed", count: 700, r: 38, h: 1, wind: 0.10, sMin: 0.5, sMax: 1.5, water: [0.5, 8], sea: false,
-    patchScale: 0.05, patchThresh: -0.12, patchOff: 211.9, maxSlope: 1.0 });
   /* Mushrooms are the pickable forage varieties (dense forest only),
      not decoration - see forage.js. */
   addGroundSet({ kind: "twigs", count: 260, r: 54, h: 0.3,
@@ -3524,16 +3426,8 @@ function refreshLocalGround(px, pz) {
       var dist = Math.hypot(wx - px, wz - pz);
       var s = 0, gy = 0;
       if (dist < cfg.r + 6) {
-        var h = groundH(wx, wz), deep = waterDepthAt(wx, wz);
-        if (cfg.water) {
-          if (deep > cfg.water[0] && deep < cfg.water[1] && cfg.sea === (waterLevelAt(wx, wz) < 0.05) &&
-              vnoise(wx * cfg.patchScale + cfg.patchOff, wz * cfg.patchScale + cfg.patchOff * 1.7) > cfg.patchThresh &&
-              Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope) {
-            s = Math.min(t.s, deep * 0.8) * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
-            gy = h - 0.03;
-            _tmpColor.fromArray(t.tint);
-          }
-        } else if (deep < 0.02 && h > cfg.hMin && h < cfg.hMax) {
+        var h = groundH(wx, wz);
+        if (h > cfg.hMin && h < cfg.hMax && !inLake(wx, wz)) {
           var moist = moisture(wx, wz);
           var ri = riverInfo(wx, wz);
           var volc = Math.hypot(wx - VOLCANO.x, wz - VOLCANO.z);
@@ -3600,7 +3494,7 @@ function sampleGround(x, z, out) {
   out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
   /* Marram grass in small clumps on the upper beach. */
   out.dune = 0;
-  if (waterDepthAt(x, z) > 0.02 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || vineRocks && vineRocks.near(x, z, -0.6) || bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
+  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || vineRocks && vineRocks.near(x, z, -0.6) || bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
   if (at(groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
     var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
     /* Clumps between the stones, thicker away from the middle of a trail. */
@@ -4193,7 +4087,7 @@ scene.add(player);
 /* Show hand/belt tools by ownership and selection. */
 function refreshToolVisibility() {
   if (typeof S === "undefined" || !S || !S.tools) return;
-  ["axe", "shovel", "hammer", "rod", "knife"].forEach(function (type) {
+  ["axe", "shovel", "hammer", "rod", "knife", "saw"].forEach(function (type) {
     var owned = !!S.tools[type];
     var equipped = owned && S.tools.equipped === type;
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
@@ -4617,11 +4511,6 @@ function raisedFloorAt(x, z, y) {
   });
   return floor;
 }
-/** Top of a stone, stump or lying trunk under feet at height y, else null. */
-function stoneFloorAt(x, z, y) {
-  var a = collisionGrid.floorAt(x, z, y), b = stepStones.floorAt(x, z, y);
-  return a === null ? b : b === null ? a : Math.max(a, b);
-}
 /* Waterfall mouths: where a river drops into a lake, dress the
    transition - plunge-pool foam, spray, wet boulders along the lip
    and reeds in the shallows - so it reads as a cascade meeting the
@@ -4748,32 +4637,6 @@ var fallsSpray = [];
   }
 })();
 
-/* The rivers got their real banks after everything was planted: nothing that
-   belongs on land may stand in their pools. */
-(function clearDrowned() {
-  function drowned(x, z) { return waterDepthAt(x, z) > 0.15; }
-  var owned = new Set();
-  treeRegistry.forEach(function (tree) {
-    if (tree.removed) return;
-    tree.entries.forEach(function (e) { owned.add(e); });
-    if (!drowned(tree.x, tree.z)) return;
-    tree.removed = true;
-    instanceBatcher.drop(tree.entries);
-    collisionGrid.remove(tree.collider);
-  });
-  Object.keys(treeGrid).forEach(function (key) {
-    treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; });
-  });
-  nodes.forEach(function (n) { if (n.tree && n.tree.removed) { n.gone = true; n.available = false; } });
-  reedBeds.clumps.forEach(function (clump) {
-    if (waterDepthAt(clump.x, clump.z) > 1.15) { clump.gone = true; instanceBatcher.drop(clump.entries); }
-  });
-  instanceBatcher.drop(instanceBatcher.pending({ shrub: 1, frond: 1, berry: 1, reed: 1 }).filter(function (e) {
-    if (owned.has(e)) return false;
-    return e.part === "reed" ? waterDepthAt(e.x, e.z) > 1.15 : drowned(e.x, e.z);
-  }));
-  collisionGrid.colliders.filter(function (c) { return c.entry && c.entry.dropped; }).forEach(function (c) { collisionGrid.remove(c); });
-})();
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
 forestStreamer.update(SPAWN.x, SPAWN.z, true);
@@ -4810,16 +4673,6 @@ scene.add(places.group);
   terrain.settleCliffFoot().forEach(function (i) { position.array[i * 3 + 1] = terrainHeights[i]; });
   groundGeo.attributes.normal.array.set(terrainNormals(TERRAIN_SEG + 1, TERRAIN_STEP));
   position.needsUpdate = groundGeo.attributes.normal.needsUpdate = true;
-  /* Beds of lakes and river pools are mud, see GroundCover.surface. */
-  for (var i = 0; i < terrainHeights.length; i++) {
-    if (terrainHeights[i] < 0.5) continue;
-    var deep = waterDepthAt(position.array[i * 3], position.array[i * 3 + 2]);
-    if (deep < 0.05) continue;
-    groundAttrs[i * 3] *= 1 - smooth(0, 0.4, deep);
-    groundAttrs[i * 3 + 1] = lerp(groundAttrs[i * 3 + 1], 2, smooth(0.1, 0.8, deep));
-    groundAttrs[i * 3 + 2] *= 1 - smooth(0, 0.4, deep);
-  }
-  groundGeo.attributes.aGround.needsUpdate = true;
 })();
 places.buildAll();
 /* Everything that can be discovered and is then shown on the map. */
@@ -5197,8 +5050,7 @@ function standingHeight(x, z, y) {
     if (hole.pit && dx * dx + dz * dz < 6) h += hole.pit.userData.heightAt(dx, dz);
   }
   wrecks.forEach(function (w) { h = Math.max(h, w.floorAt(x, z)); });
-  var stone = y == null ? null : stoneFloorAt(x, z, y);
-  return Math.max(h, hutGroundAt(x, z, y), stone === null ? h : stone);
+  return Math.max(h, hutGroundAt(x, z, y));
 }
 /* Wall collision as segments with a door gap. */
 function hutWalls(h) {
@@ -5655,7 +5507,9 @@ var ICONS = {
   clay: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 23c-1-5 2.4-9 7-9.4C13.4 9.6 17.4 7 21 8.6c4 1.8 5.6 6.4 4 10.4 1.8 1.6 1.4 4.6-.8 5.6H8.4C6.4 24.4 5.4 24 5 23z" fill="#a9714b"/><path d="M10 18c2.4-1.4 5.4-1.6 8-.4M13 22h8" stroke="#8a5636" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="20" cy="13" r="2" fill="#c08a5e"/></svg>',
   clayPot: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M10 6h12l-1 3.4c3 1.8 4.6 4.8 4.6 8.2 0 5-4 8.4-9.6 8.4S6.4 22.6 6.4 17.6c0-3.4 1.6-6.4 4.6-8.2z" fill="#b3552e"/><ellipse cx="16" cy="6.4" rx="6" ry="1.9" fill="#7c3a20"/><ellipse cx="16" cy="6.2" rx="4.6" ry="1.3" fill="#3d2417"/><path d="M9.4 15c1.8 1 4 1.5 6.6 1.5s4.8-.5 6.6-1.5" stroke="#8f4426" stroke-width="2" fill="none"/></svg>',
   birchGlue: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 5h10v4l2.4 3.4c.8 1.2 1.2 2.6 1.2 4.2v7c0 2-1.6 3.4-3.6 3.4H11c-2 0-3.6-1.4-3.6-3.4v-7c0-1.6.4-3 1.2-4.2L11 9z" fill="#4a3220"/><path d="M11 5h10v4H11z" fill="#6d4c2f"/><path d="M10 17c2 1.2 4 1.8 6 1.8s4-.6 6-1.8v5.4c0 1.2-1 2.2-2.2 2.2h-7.6C11 24.6 10 23.6 10 22.4z" fill="#2e1f13"/><ellipse cx="13" cy="14" rx="1.7" ry="2.6" fill="#8a6238" opacity=".8"/></svg>',
-  plan: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="7" y="4" width="18" height="24" rx="3" fill="#f0e7d3"/><rect x="12" y="2.5" width="8" height="4.5" rx="2" fill="#8a6544"/><path d="M11 12l2 2 3.4-3.6M11 19l2 2 3.4-3.6" stroke="#4da653" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M19 12h4M19 19h4M11 25h10" stroke="#b09a76" stroke-width="2.2" stroke-linecap="round"/></svg>'
+  torch: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M13 29 18.5 13l3.4 1.2L16.4 30z" fill="#8a6544"/><path d="M17.2 15.5c-1.8-2.4-1.4-5.4.6-8.4.6 1.8 1.6 2.8 3 3.4C20.2 7.6 21 4.6 23 2c.4 3.4 3.4 5.6 3.4 9.4a5.6 5.6 0 1 1-11.2 0c0-1.6.7-3 2-4.1z" fill="#f59a23" transform="translate(-3.4 1)"/><path d="M17.6 13.6c.8-1.8 2.4-2.8 2.4-5 1.4 1.6 2.6 2.8 2.6 4.8a2.9 2.9 0 1 1-5.8 0c0-.8.3-1.6.8-2.2z" fill="#ffd23e" transform="translate(-3.4 1)"/><path d="M17.8 14.8l4.6 1.6-1 2.8-4.6-1.6z" fill="#2e1f13"/></svg>',
+  saw: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 24 12 16" stroke="#9a6b3f" stroke-width="4.4" stroke-linecap="round"/><path d="M10 18 24 4l4 4-9 9-5 4z" fill="#c7d0d7"/><path d="M14 20l2-2 1.6 1.6L20 17l1.6 1.6L24 16l1.6 1.6L28 15" stroke="#8d979f" stroke-width="1.7" fill="none"/><path d="M15 13l7-7" stroke="#e8eef2" stroke-width="2"/></svg>',
+  logbook: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="8" y="3" width="19" height="26" rx="3" fill="#f4ead2"/><path d="M8 3h4v26H8z" fill="#b3552e"/><circle cx="10" cy="8" r="1.5" fill="#5c4630"/><circle cx="10" cy="14" r="1.5" fill="#5c4630"/><circle cx="10" cy="20" r="1.5" fill="#5c4630"/><circle cx="10" cy="26" r="1.5" fill="#5c4630"/><path d="M15.5 10h8M15.5 15h8M15.5 20h5.5" stroke="#8a6a45" stroke-width="2" stroke-linecap="round"/><path d="M20.5 26.5 27 20l2.4 2.4-6.5 6.5-3.2.8z" fill="#f5b921"/></svg>'
 };
 
 /* Slim tool belt: hand + tools only. Food and resources live in the
@@ -5707,12 +5561,14 @@ function refreshToolBelt() {
     el.classList.toggle("equipped", !!S.tools[type] && S.tools.equipped === type);
     el.classList.toggle("locked", !S.tools[type]);
     el.title = S.tools[type]
-      ? TOOLS[type].label + (S.tools.equipped === type ? " (ausgerüstet)" : " — antippen zum Ausrüsten")
+      ? TOOLS[type].label + (S.tools.equipped === type ? " (ausgerüstet)"
+        : S.tools.stowed === type ? " (im Wasser weggesteckt — an Land wieder in der Hand)"
+        : " — antippen zum Ausrüsten")
       : TOOLS[type].label + " herstellen: " + costText(TOOLS[type].cost);
   });
 }
 
-/* ================= Inventory overlay + plan panel + icon rail =================
+/* ================= Inventory overlay + logbook + icon rail =================
    Factorio-style grid with every carried item. The panel is rebuilt
    only when its data signature changes (refreshHUD runs several
    times per second; rebuilding constantly made frames flicker). */
@@ -5720,9 +5576,9 @@ var INV_ITEMS = ["coconut", "apple", "berry", "fish", "crab",
   "starfish", "shell",
   "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
   "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-  "wood", "stone", "reed", "birchBark", "clay", "clayPot", "birchGlue", "sleepMat",
-  "axe", "shovel", "hammer", "rod", "knife", "vessel"];
-var INV_SLOTS = 32;
+  "wood", "stone", "reed", "birchBark", "clay", "clayPot", "birchGlue", "torch", "sleepMat",
+  "axe", "shovel", "hammer", "rod", "knife", "saw", "vessel"];
+var INV_SLOTS = 40;
 var invSelected = "coconut";
 var invSignature = "";
 var invSlotEls = {};
@@ -5746,7 +5602,9 @@ function invItemInfo(type) {
     return {
       name: t.label, count: owned ? "1" : "0", owned: owned,
       desc: t.desc + (owned
-        ? (equipped ? " — gerade ausgerüstet." : " — am Werkzeuggürtel.")
+        ? (equipped ? " — gerade ausgerüstet."
+          : S.tools.stowed === type ? " — im Wasser weggesteckt, wird an Land wieder ausgerüstet."
+          : " — am Werkzeuggürtel.")
         : " — noch nicht hergestellt. Kosten: " + costText(t.cost) + "."),
       action: owned ? (equipped ? "Ausgerüstet" : "Ausrüsten") : "Herstellen",
       actionKind: owned ? (equipped ? "none" : "equip") : "craftTool"
@@ -5766,7 +5624,8 @@ function invItemInfo(type) {
   else if (type === "birchBark") desc = "Von einer lebenden Birke geschnitten. Im Tongefäß über dem Lagerfeuer wird daraus Birkenkleber. Im Schrank einlagerbar.";
   else if (type === "clay") desc = "Beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See. Aus 3 Lehm formst du ein Tongefäß. Im Schrank einlagerbar.";
   else if (type === "clayPot") desc = "Arbeitsgefäß aus Lehm zum Birkenkleber-Herstellen am Lagerfeuer — kein Trinkgefäß, es wird dabei nicht verbraucht. Im Schrank einlagerbar.";
-  else if (type === "birchGlue") desc = "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen — für spätere Rezepte. Im Schrank einlagerbar.";
+  else if (type === "birchGlue") desc = "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen — daraus machst du mit Holz Fackeln (Taste B, Versorgung). Im Schrank einlagerbar.";
+  else if (type === "torch") desc = "Aus 1 Birkenkleber und 1 Holz hergestellt (ergibt 2 Stück). Mit T anzünden — jede Fackel brennt fünf Minuten und wird dabei verbraucht. Im Schrank einlagerbar.";
   else if (type === "reed") desc = "Am Ufer von Seen und Flüssen mit dem Messer geschnitten. Baumaterial: Aus 6 Schilf bindest du eine Matte. Im Schrank einlagerbar.";
   else if (type === "sleepMat") desc = "Eingerollte Schilfmatte. Auslegen, darauf schlafen und wieder mitnehmen. Im Schrank einlagerbar.";
   else if (food) desc = "Essen gegen Hunger" +
@@ -5775,8 +5634,8 @@ function invItemInfo(type) {
   return {
     name: item.plural, count: String(S.inv[type] || 0), owned: true,
     desc: desc,
-    action: food ? "Essen" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
-    actionKind: food ? "eat" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : "none"
+    action: food ? "Essen" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
+    actionKind: food ? "eat" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : "none"
   };
 }
 function refreshInventoryPanel(force) {
@@ -5837,6 +5696,8 @@ function inventoryAction(type) {
   else if (kind === "craftMat") { toggleInventory(false); openBuildTab("furniture"); }
   else if (kind === "craftTool") { toggleInventory(false); openBuildTab("tools"); }
   else if (kind === "craftVessel") { toggleInventory(false); openBuildTab("supplies"); }
+  else if (kind === "lightTorch") { toggleInventory(false); toggleTorch(); }
+  else if (kind === "craftTorch") { toggleInventory(false); openBuildTab("supplies"); }
 }
 /* ================= One dialog at a time =================
    Whatever opens closes everything else, and the running craft jobs move into
@@ -5848,6 +5709,8 @@ var DIALOGS = {
   choice: { shown: choiceMenuOpen, close: closeChoiceMenu },
   map: { shown: function () { return $("minimap").classList.contains("expanded"); }, close: function () { toggleMap(false); } },
   find: { shown: findOpen, close: closeFind },
+  logbook: { shown: function () { return !!S.logbookOpen; }, close: function () { toggleLogbook(false); } },
+  help: { shown: function () { return helpOpen; }, close: function () { toggleHelp(false); } },
   restart: { shown: function () { return restartDialogOpen; }, close: closeRestartDialog }
 };
 function closeOtherDialogs(keep) {
@@ -5860,6 +5723,27 @@ function dialogsChanged() {
   var craft = $("craftPanel"), home = open[0] === "build" ? $("buildJobs") : $("craftHome");
   if (craft.parentNode !== home) home.appendChild(craft);
 }
+/* Help ("?" in the top menubar, or the ? key): the full controls list
+   that used to overload the start screen. One dialog at a time like
+   the others, and it works on the start screen too. */
+var helpOpen = false;
+function toggleHelp(force) {
+  var open = force != null ? force : !helpOpen;
+  if (open) closeOtherDialogs("help");
+  helpOpen = open;
+  /* No stuck movement keys while reading. */
+  Object.keys(keys).forEach(function (k) { keys[k] = false; });
+  joyVec.x = 0; joyVec.y = 0;
+  $("helpOverlay").classList.toggle("open", open);
+  $("btnHelp").setAttribute("aria-expanded", open ? "true" : "false");
+  dialogsChanged();
+  if (open) $("btnHelpClose").focus();
+}
+$("btnHelp").addEventListener("click", function () { initAudio(); toggleHelp(); });
+$("btnHelpClose").addEventListener("click", function () { toggleHelp(false); });
+$("helpOverlay").addEventListener("click", function (e) {
+  if (e.target === $("helpOverlay")) toggleHelp(false);
+});
 function toggleInventory(force) {
   var open = force != null ? force : !S.inventoryOpen;
   if (open && S.mode !== "playing") return;
@@ -5876,29 +5760,126 @@ function toggleInventory(force) {
   dialogsChanged();
   refreshRail();
 }
-function applyPlanVisibility() {
-  $("objectives").classList.toggle("hiddenPlan", !S.planVisible);
+/* ================= Logbook =================
+   The notebook (key L, notebook button in the rail) replaces the old
+   side task list: Aufgaben (objectives with progress), Entdeckungen
+   (places, finds, recipes and milestones with day and season) and
+   Notizen (the player's own text). Notes and discoveries persist in
+   the autosave; objective progress is derived from the game state,
+   exactly as the old plan computed it. */
+var logTab = "tasks";
+var logSignature = "";
+function recordDiscovery(kind, key, title, day) {
+  var added = IA.LogbookRules.addDiscovery(S.discoveries, {
+    kind: kind, key: key, title: title,
+    day: day === undefined ? S.day : day
+  });
+  if (added && S.mode === "playing") saveGame();
+  return added;
+}
+/** Backfill discoveries an older save already earned (day unknown). */
+function syncDiscoveries(day) {
+  SIGHTS.forEach(function (lm) {
+    if (lm.found) recordDiscovery("place", lm.name, lm.name, day);
+  });
+  IA.RelicLog.FINDS.forEach(function (f) {
+    if (places.log.has(f.id)) recordDiscovery("find", f.id, f.title, day);
+  });
+  if (S.vessel.owned) recordDiscovery("recipe", "vessel", "Trinkgefäß gebastelt", day);
+  if (S.tools.rod) recordDiscovery("recipe", "rod", "Angel hergestellt", day);
+  if (S.tools.knife) recordDiscovery("recipe", "knife", "Messer hergestellt", day);
+  if ((S.inv.clayPot || 0) > 0) recordDiscovery("recipe", "clayPot", "Tongefäß geformt", day);
+  if ((S.inv.birchGlue || 0) > 0 || (S.inv.torch || 0) > 0) {
+    recordDiscovery("recipe", "birchGlue", "Birkenkleber ausgeschmolzen", day);
+  }
+  if ((S.inv.torch || 0) > 0) recordDiscovery("recipe", "torch", "Fackeln hergestellt", day);
+  if (campfires.length) recordDiscovery("milestone", "fire", "Erstes Lagerfeuer gebaut", day);
+  if (mats.length || (S.inv.sleepMat || 0) > 0) recordDiscovery("milestone", "mat", "Schilfmatte gebunden", day);
+  if (beds.length) recordDiscovery("milestone", "bed", "Bett gebaut", day);
+  if (cabinets.length) recordDiscovery("milestone", "cabinet", "Schrank gebaut", day);
+  if (huts.some(function (h) { return h.kind === "hut"; })) recordDiscovery("milestone", "hut", "Hütte gebaut", day);
+  if (huts.some(function (h) { return h.kind === "house"; })) recordDiscovery("milestone", "house", "Haus gebaut", day);
+  if (wells.length) recordDiscovery("milestone", "well", "Brunnen gebaut", day);
+  if (S.day > 1) recordDiscovery("milestone", "night", "Erste Nacht überlebt", day);
+}
+function toggleLogbook(force) {
+  var open = force != null ? force : !S.logbookOpen;
+  if (open && S.mode !== "playing") return;
+  if (open) closeOtherDialogs("logbook");
+  S.logbookOpen = open;
+  /* No stuck movement keys while reading or writing. */
+  Object.keys(keys).forEach(function (k) { keys[k] = false; });
+  joyVec.x = 0; joyVec.y = 0;
+  if (!open && document.activeElement === $("logNotesText")) {
+    $("logNotesText").blur();
+  }
+  $("logOverlay").classList.toggle("open", open);
+  if (open) { logSignature = ""; renderLogbook(true); }
+  dialogsChanged();
   refreshRail();
 }
-function togglePlan() {
-  S.planVisible = !S.planVisible;
-  applyPlanVisibility();
-  toast(S.planVisible
-    ? "Dein Plan ist wieder sichtbar (P blendet ihn aus)."
-    : "Plan ausgeblendet — mit P oder dem Symbol links holst du ihn zurück.");
-  saveGame("action");
+function renderLogbook(force) {
+  if (!S.logbookOpen) return;
+  document.querySelectorAll(".logTab").forEach(function (b) {
+    var active = b.dataset.logtab === logTab;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  $("logTasks").hidden = logTab !== "tasks";
+  $("logDiscoveries").hidden = logTab !== "discoveries";
+  $("logNotes").hidden = logTab !== "notes";
+  var objs = objectives();
+  var sig = logTab + "|" + objs.map(function (o) {
+    return (o.done ? 1 : 0) + o.prog;
+  }).join(",") + "|" + S.discoveries.length;
+  if (!force && sig === logSignature) return;
+  logSignature = sig;
+  if (logTab === "tasks") {
+    var doneCount = objs.filter(function (o) { return o.done; }).length;
+    $("logTasksIntro").textContent = "Tag " + S.day + " · " +
+      IA.TimeSystem.seasonForDay(S.day) + " — " + doneCount + " von " +
+      objs.length + " Aufgaben geschafft. Die nächste Aufgabe ist fett markiert.";
+    var currentSet = false;
+    $("objList").innerHTML = objs.map(function (o) {
+      var cls = "obj";
+      if (o.done) cls += " done";
+      else if (!currentSet) { cls += " current"; currentSet = true; }
+      return '<div class="' + cls + '"><span class="box">' + (o.done ? "✓" : "") +
+        "</span><span>" + o.text +
+        (o.prog ? ' <span class="prog">' + o.prog + "</span>" : "") +
+        "</span></div>";
+    }).join("");
+  } else if (logTab === "discoveries") {
+    var kinds = { place: "Ort", find: "Fundstück", recipe: "Rezept", milestone: "Meilenstein" };
+    $("logDiscIntro").textContent = S.discoveries.length
+      ? "Orte: " + foundLandmarks() + "/" + SIGHTS.length +
+        " · Fundstücke: " + places.log.count() + "/" + places.log.total() +
+        ". Eingetragen wird, was du entdeckst, findest, herstellst und erreichst."
+      : "Noch nichts eingetragen. Entdecke Orte, finde Fundstücke, stelle Rezepte her — alles landet hier mit Tag und Jahreszeit.";
+    $("logDiscList").innerHTML = S.discoveries.map(function (e) {
+      var when = IA.LogbookRules.dayLabel(e);
+      return '<div class="logEntry"><span class="logKind">' + kinds[e.kind] +
+        "</span><span>" + e.title + "</span>" +
+        (when ? '<span class="logWhen">' + when + "</span>" : "") + "</div>";
+    }).join("");
+  } else {
+    var ta = $("logNotesText");
+    if (document.activeElement !== ta && ta.value !== S.notes) ta.value = S.notes;
+    $("logNotesCount").textContent = S.notes.length + " / " +
+      IA.LogbookRules.NOTE_LIMIT + " Zeichen";
+  }
 }
 function refreshRail() {
-  var build = $("btnRailBuild"), inv = $("btnRailInv"), plan = $("btnRailPlan");
+  var build = $("btnRailBuild"), inv = $("btnRailInv"), log = $("btnRailLogbook");
   if (!build) return;
   build.classList.toggle("active", !!S.buildOpen);
   inv.classList.toggle("active", !!S.inventoryOpen);
-  plan.classList.toggle("active", !!S.planVisible);
+  if (log) log.classList.toggle("active", !!S.logbookOpen);
 }
 (function buildRail() {
   $("btnRailBuild").innerHTML = '<span class="tkey">B</span>' + ICONS.hammer;
   $("btnRailInv").innerHTML = '<span class="tkey">I</span>' + ICONS.backpack;
-  $("btnRailPlan").innerHTML = '<span class="tkey">P</span>' + ICONS.plan;
+  $("btnRailLogbook").innerHTML = '<span class="tkey">L</span>' + ICONS.logbook;
   $("btnRailBuild").addEventListener("click", function () {
     initAudio();
     if (S.mode === "playing") toggleBuild();
@@ -5907,9 +5888,28 @@ function refreshRail() {
     initAudio();
     toggleInventory();
   });
-  $("btnRailPlan").addEventListener("click", function () {
+  $("btnRailLogbook").addEventListener("click", function () {
     initAudio();
-    if (S.mode === "playing") togglePlan();
+    if (S.mode === "playing") toggleLogbook();
+  });
+  $("btnLogClose").addEventListener("click", function () { toggleLogbook(false); });
+  $("logOverlay").addEventListener("click", function (e) {
+    if (e.target === $("logOverlay")) toggleLogbook(false);
+  });
+  document.querySelectorAll(".logTab").forEach(function (b) {
+    b.addEventListener("click", function () {
+      logTab = b.dataset.logtab;
+      logSignature = "";
+      renderLogbook(true);
+    });
+  });
+  /* Notes save as you type; the game keys never see this text. */
+  $("logNotesText").addEventListener("input", function () {
+    S.notes = IA.LogbookRules.sanitizeNotes(this.value);
+    if (this.value !== S.notes) this.value = S.notes;
+    $("logNotesCount").textContent = S.notes.length + " / " +
+      IA.LogbookRules.NOTE_LIMIT + " Zeichen";
+    saveGame();
   });
   $("btnInvClose").addEventListener("click", function () { toggleInventory(false); });
   $("invOverlay").addEventListener("click", function (e) {
@@ -5918,7 +5918,7 @@ function refreshRail() {
 })();
 
 var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
-  clay: "Lehm", birchBark: "Birkenrinde", reed: "Schilf" };
+  clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf" };
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
@@ -5928,16 +5928,44 @@ function costText(cost) {
 }
 function canAfford(cost) { return inventory.canAfford(cost); }
 function payCost(cost) { return inventory.pay(cost); }
+function inDeepWater() { return !!(S.swimming || S.diving); }
 function equipTool(type, announce) {
-  if (!toolBelt.equip(type)) return false;
+  /* In deep water no tool is held or usable: a deliberate choice is
+     only remembered and takes effect back on land (see ToolBelt). */
+  if (!toolBelt.select(type, inDeepWater())) return false;
   if (playerAction && !MOVES[playerAction.type].upper && playerAction.type !== "build") playerAction = null;
   refreshToolBelt();
   refreshToolVisibility();
-  if (announce) toast(type === "hand"
-    ? "Hand — kein Werkzeug ausgerüstet."
-    : TOOLS[type].label + " ausgerüstet.");
+  if (announce) toast(inDeepWater()
+    ? (type === "hand"
+      ? "Hand — an Land bleibt die Hand leer."
+      : TOOLS[type].label + " wird an Land wieder ausgerüstet — im Wasser bleibt die Hand leer.")
+    : type === "hand"
+      ? "Hand — kein Werkzeug ausgerüstet."
+      : TOOLS[type].label + " ausgerüstet.");
   saveGame();
   return true;
+}
+/**
+ * Keep hand and belt in step with the water: entering deep water
+ * stows the equipped tool (and reels a cast rod in), leaving it
+ * re-equips the remembered tool. Called on every swim-state change
+ * and wherever the player is put back on land (respawn, load).
+ */
+function syncSwimTool() {
+  if (inDeepWater()) {
+    var before = S.tools.equipped;
+    toolBelt.stowForSwim();
+    if (before !== "hand" && typeof fishing !== "undefined" &&
+        fishing.phase !== "idle") {
+      endFishing();
+      toast("Angel eingeholt — im Wasser bleibt die Hand leer.");
+    }
+  } else {
+    toolBelt.restoreAfterSwim();
+  }
+  refreshToolBelt();
+  refreshToolVisibility();
 }
 /* ================= Hand crafting queue + construction =================
    Factorio-style: small items (tools, drinking vessel) can be queued
@@ -6031,7 +6059,7 @@ function craftVessel() {
     ? "Trinkgefäß eingereiht — wird nach dem aktuellen Stück gebastelt."
     : "Trinkgefäß wird gebastelt … Fortschritt links über dem Werkzeuggürtel.");
 }
-/** Queue a material recipe (clay pot, birch glue). */
+/** Queue a material recipe (clay pot, birch glue, torches). */
 function craftItem(type) {
   if (S.mode !== "playing" || S.sleeping) return;
   var option = IA.BirchRules.recipeOption(type, {
@@ -6055,6 +6083,10 @@ function craftItem(type) {
   });
   toast(type === "birchGlue"
     ? "Birkenkleber wird im Tongefäß über dem Feuer ausgeschmolzen … Bleib in der Nähe des Feuers."
+    : type === "torch"
+      ? (craftQueue.length > 1
+        ? "Fackeln eingereiht — 2 Stück aus 1 Birkenkleber und 1 Holz."
+        : "Fackeln werden hergestellt — 2 Stück aus 1 Birkenkleber und 1 Holz …")
     : craftQueue.length > 1
       ? recipe.label + " eingereiht — wird nach dem aktuellen Stück hergestellt."
       : recipe.label + " wird hergestellt … Fortschritt links über dem Werkzeuggürtel.");
@@ -6073,20 +6105,31 @@ function cancelCraftJob(index) {
 function completeCraftJob(job) {
   sfx.build();
   if (job.kind === "vessel") {
+    recordDiscovery("recipe", "vessel", "Trinkgefäß gebastelt");
     S.vessel.owned = true;
     S.vessel.water = 0;
     toast("Trinkgefäß fertig! Fülle es an Fluss, See oder Brunnen (Taste R).");
   } else if (job.kind === "item") {
-    S.inv[job.type] = (S.inv[job.type] || 0) + 1;
+    recordDiscovery("recipe", job.type,
+      job.type === "torch" ? "Fackeln hergestellt"
+      : job.type === "birchGlue" ? "Birkenkleber ausgeschmolzen"
+      : "Tongefäß geformt");
+    var made = (IA.Catalogs.recipes[job.type] || {}).yield || 1;
+    S.inv[job.type] = (S.inv[job.type] || 0) + made;
     bumpChip(job.type);
     toast(job.type === "birchGlue"
       ? "Birkenkleber fertig! Das Tongefäß bleibt dir erhalten."
-      : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
+      : job.type === "torch"
+        ? "2 Fackeln fertig! Mit T zündest du eine an — jede brennt fünf Minuten."
+        : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
   } else {
+    if (job.type === "rod") recordDiscovery("recipe", "rod", "Angel hergestellt");
+    if (job.type === "knife") recordDiscovery("recipe", "knife", "Messer hergestellt");
     toolBelt.grant(job.type, false);
     equipTool(job.type, false);
-    toast(TOOLS[job.type].label + " fertig und ausgerüstet! " +
-      TOOLS[job.type].desc + ".");
+    toast(TOOLS[job.type].label + (inDeepWater()
+      ? " fertig! An Land wird das Werkzeug ausgerüstet. "
+      : " fertig und ausgerüstet! ") + TOOLS[job.type].desc + ".");
   }
   refreshHUD();
   if (S.buildOpen) refreshBuildPanel();
@@ -6189,6 +6232,10 @@ function completeLargeBuild() {
   removeConstructionSite();
   activeBuild = null;
   var key = done.key;
+  recordDiscovery("milestone", key,
+    { fire: "Erstes Lagerfeuer gebaut", mat: "Schilfmatte gebunden",
+      bed: "Bett gebaut", cabinet: "Schrank gebaut", hut: "Hütte gebaut",
+      house: "Haus gebaut", well: "Brunnen gebaut" }[key] || BUILDINGS[key].label);
   if (key === "fire") buildCampfire(done.x, done.z);
   else if (key === "mat") buildMat(done.x, done.z, done.rot);
   else if (key === "bed") buildBed(done.x, done.z, done.rot);
@@ -6385,7 +6432,8 @@ function objectives() {
     { text: "Baue ein Lagerfeuer (5 Holz, 3 Stein)", prog: "", done: campfires.length > 0 },
     { text: "Grabe mit der Schaufel (Taste 2) ein Loch und pflanze eine Frucht", prog: Math.min(holes.filter(function (h) { return h.plantedAt != null; }).length, 1) + "/1", done: holes.some(function (h) { return h.plantedAt != null; }) },
     { text: "Bastle ein Trinkgefäß aus einer Kokosnuss (Taste B)", prog: "", done: S.vessel.owned },
-    { text: "Stelle Birkenkleber her: Messer (Taste B) für Birkenrinde, Lehm beim Graben nahe Fluss oder See, Tongefäß formen, am Lagerfeuer ausschmelzen", prog: "", done: (S.inv.birchGlue || 0) > 0 },
+    { text: "Stelle Birkenkleber her: Messer (Taste B) für Birkenrinde, Lehm beim Graben nahe Fluss oder See, Tongefäß formen, am Lagerfeuer ausschmelzen", prog: "", done: (S.inv.birchGlue || 0) > 0 || (S.inv.torch || 0) > 0 },
+    { text: "Mache Fackeln aus Birkenkleber und Holz (1 Birkenkleber + 1 Holz = 2 Fackeln, Taste B, Versorgung) und zünde eine mit T an", prog: "", done: (S.inv.torch || 0) > 0 || S.torch > 0 },
     { text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C", prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
     { text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz", prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
     { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
@@ -6395,19 +6443,6 @@ function objectives() {
     { text: "Finde heraus, was hier geschah: Suche Fundstücke in Höhlen, Ruinen und verlassenen Orten", prog: places.log.count() + "/" + places.log.total(), done: places.log.count() >= places.log.total() }
   ];
 }
-function refreshObjectives() {
-  var list = $("objList");
-  var objs = objectives();
-  var currentSet = false;
-  list.innerHTML = objs.map(function (o) {
-    var cls = "obj";
-    if (o.done) cls += " done";
-    else if (!currentSet) { cls += " current"; currentSet = true; }
-    return '<div class="' + cls + '"><span class="box">' + (o.done ? "✓" : "") + "</span><span>" +
-      o.text + (o.prog && !o.done ? ' <span class="prog">' + o.prog + "</span>" : "") + "</span></div>";
-  }).join("");
-}
-
 function buildCount(key) {
   return key === "fire" ? campfires.length
     : key === "mat" ? mats.length
@@ -6432,13 +6467,13 @@ function costHtml(cost) {
    flicker. Hover itself only recolors a fixed-width border. */
 var BUILD_TABS = [
   { id: "tools", label: "Werkzeuge",
-    intro: "Axt, Schaufel und Hammer hast du von Anfang an am Werkzeuggürtel — antippen rüstet sie aus (Tasten 1, 2, 3). Die Angel (Taste 4) stellst du hier aus 4 Holz her und wirfst sie am Ufer mit E ins Wasser: Wo Fische sichtbar sind, beißt es viel öfter. Das Messer (Taste 5, 1 Holz und 1 Stein) schneidet Birkenrinde von lebenden Birken. Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
+    intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme in Stücke und gibt mehr Holz als die Axt. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
   { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
     intro: "Der grüne Ring zeigt, wo das Möbelstück hinkommt. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "supplies", label: "Versorgung", buildings: ["fire"],
-    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten." }
+    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten." }
 ];
 var buildTab = "tools";
 var buildPanelSignature = "";
@@ -6501,8 +6536,11 @@ function recipeBuildCard(type) {
   var reason = option.reason === "fire"
     ? ' · <span class="need">Nur am Lagerfeuer — geh zu einem Feuer</span>'
     : option.reason === "vessel"
-      ? ' · <span class="need">Tongefäß nötig (3 Lehm)</span>' : "";
-  btn.innerHTML = ICONS[type] + "<span><b>" + recipe.label + "</b> " +
+      ? ' · <span class="need">Tongefäß nötig (3 Lehm)</span>'
+      : option.reason === "material" && type === "torch"
+        ? ' · <span class="need">Dafür brauchst du 1 Birkenkleber und 1 Holz</span>' : "";
+  btn.innerHTML = ICONS[type] + "<span><b>" + recipe.label +
+    (recipe.yield > 1 ? " ×" + recipe.yield : "") + "</b> " +
     '<span class="cost">' + ((S.inv[type] || 0) > 0
       ? "✓ " + S.inv[type] + " dabei · noch einmal: " : "") +
     costHtml(recipe.cost) + " · " + recipe.craftTime + " s · einreihbar" +
@@ -6540,7 +6578,7 @@ function buildingBuildCard(key) {
 function refreshBuildPanel(force) {
   var sig = buildTab + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
     "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," + (S.inv.reed || 0) + "," +
-    (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," +
+    (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," + (S.inv.torch || 0) + "," +
     (nearCampfire() ? 1 : 0) +
     "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
     S.tools.equipped +
@@ -6584,12 +6622,18 @@ function refreshBuildPanel(force) {
   }
 }
 
-/* Island map rendered from real height data with relief, cliffs, rivers and volcano. */
+/* Island map rendered from real height data with relief, cliffs, rivers
+   and volcano. Rendered well above the largest display size so the
+   expanded map stays crisp on high-density screens instead of being
+   an upscaled thumbnail; overlays are drawn per frame at the canvas
+   backing-store resolution. */
+var MAP_RANGE = D(2320);
 var mapBase = (function () {
+  var SIZE = 1024, K = SIZE / 380;
   var cv = document.createElement("canvas");
-  cv.width = cv.height = 380;
+  cv.width = cv.height = SIZE;
   var ctx = cv.getContext("2d");
-  var range = D(2320), cells = 148, step = 380 / cells;
+  var range = MAP_RANGE, cells = 256, step = SIZE / cells;
   var hs = new Float32Array(cells * cells);
   var gx, gy, x, z, h;
   for (gy = 0; gy < cells; gy++) {
@@ -6639,12 +6683,12 @@ var mapBase = (function () {
         c.multiplyScalar(shade);
       }
       ctx.fillStyle = "#" + c.getHexString();
-      ctx.fillRect(gx * step, gy * step, step + 0.6, step + 0.6);
+      ctx.fillRect(gx * step, gy * step, step + 0.6 * K, step + 0.6 * K);
     }
   }
-  var scale = 380 / (range * 2);
-  function mx(wx) { return 190 + wx * scale; }
-  function mz(wz) { return 190 + wz * scale; }
+  var scale = SIZE / (range * 2);
+  function mx(wx) { return SIZE / 2 + wx * scale; }
+  function mz(wz) { return SIZE / 2 + wz * scale; }
   /* Rivers and dry gorge as flat cartographic ribbons that follow
      the real course: narrow at the source, wider downstream,
      tributaries narrower than their main river. One flat colour, no
@@ -6662,7 +6706,7 @@ var mapBase = (function () {
       var prog = (a.prog + b.prog) / 2;
       ctx.lineWidth = Math.max(0.9, (rv.dry
         ? 0.9 + 1.1 * prog
-        : 1.15 + 2.5 * Math.pow(prog, 1.1)) * (rv.width || 1));
+        : 1.15 + 2.5 * Math.pow(prog, 1.1)) * (rv.width || 1)) * K;
       ctx.beginPath();
       ctx.moveTo(mx(a.x), mz(a.z));
       ctx.lineTo(mx(b.x), mz(b.z));
@@ -6672,41 +6716,69 @@ var mapBase = (function () {
   /* Volcano symbol. */
   var vx = mx(VOLCANO.x), vz = mz(VOLCANO.z);
   ctx.beginPath();
-  ctx.moveTo(vx, vz - 11);
-  ctx.lineTo(vx + 12, vz + 9);
-  ctx.lineTo(vx - 12, vz + 9);
+  ctx.moveTo(vx, vz - 11 * K);
+  ctx.lineTo(vx + 12 * K, vz + 9 * K);
+  ctx.lineTo(vx - 12 * K, vz + 9 * K);
   ctx.closePath();
   ctx.fillStyle = "#4a4540";
   ctx.fill();
-  ctx.lineWidth = 1.6;
+  ctx.lineWidth = 1.6 * K;
   ctx.strokeStyle = "rgba(255,255,255,.85)";
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(vx, vz - 3, 3.4, 0, Math.PI * 2);
+  ctx.arc(vx, vz - 3 * K, 3.4 * K, 0, Math.PI * 2);
   ctx.fillStyle = "#ff6a1e";
   ctx.fill();
   return cv;
 })();
-function drawMinimap() {
+function mapExpanded() { return $("minimap").classList.contains("expanded"); }
+/** Size the canvas backing store to its CSS size x devicePixelRatio. */
+function fitMapCanvas() {
   var cv = $("mapCanvas");
+  var css = cv.clientWidth || 146;
+  var dpr = Math.min(window.devicePixelRatio || 1, 3);
+  var px = Math.max(146, Math.round(css * dpr));
+  if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
+  return cv;
+}
+function drawMinimap() {
+  var cv = fitMapCanvas();
   var ctx = cv.getContext("2d");
-  var W = cv.width, C = W / 2, range = D(2320), scale = C / range;
-  var grad = ctx.createRadialGradient(C, C, 40, C, C, C);
+  var W = cv.width, C = W / 2, range = MAP_RANGE, scale = C / range;
+  var u = W / 520;   // overlay unit: sizes were tuned at 520 px
+  var expanded = mapExpanded();
+  var grad = ctx.createRadialGradient(C, C, 40 * u, C, C, C);
   grad.addColorStop(0, "#2b8aa5");
   grad.addColorStop(1, "#155e78");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, W);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(mapBase, 0, 0, W, W);
   function dot(x, z, r, color, stroke) {
     ctx.beginPath();
-    ctx.arc(C + x * scale, C + z * scale, r, 0, Math.PI * 2);
+    ctx.arc(C + x * scale, C + z * scale, r * u, 0, Math.PI * 2);
     ctx.fillStyle = color;
     ctx.fill();
-    if (stroke) { ctx.lineWidth = 2.5; ctx.strokeStyle = stroke; ctx.stroke(); }
+    if (stroke) { ctx.lineWidth = 2.5 * u; ctx.strokeStyle = stroke; ctx.stroke(); }
+  }
+  function label(x, z, text, dy) {
+    ctx.font = "800 " + Math.round(15 * u) + "px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 4 * u;
+    ctx.strokeStyle = "rgba(8,28,36,.85)";
+    var lx = C + x * scale, ly = C + z * scale + (dy || -14) * u;
+    ctx.strokeText(text, lx, ly);
+    ctx.fillStyle = "#fff7e0";
+    ctx.fillText(text, lx, ly);
   }
   dot(SPAWN.x + 34, SPAWN.z + 20, 5, "#9a7448", "rgba(255,255,255,.8)");
+  if (expanded) label(SPAWN.x + 34, SPAWN.z + 20, "Startstrand");
   SIGHTS.forEach(function (lm) {
-    if (lm.found) dot(lm.x, lm.z, 7, "#ffd97a", "#7a5410");
+    if (lm.found) {
+      dot(lm.x, lm.z, 7, "#ffd97a", "#7a5410");
+      if (expanded) label(lm.x, lm.z, lm.name.replace(/^der |^die |^das /, ""));
+    }
   });
   campfires.forEach(function (f) { dot(f.x, f.z, 6.5, "#f59a23", "#fff2d8"); });
   mats.forEach(function (m) { dot(m.x, m.z, 5, "#c2a15a", "#fff2d8"); });
@@ -6714,6 +6786,7 @@ function drawMinimap() {
   huts.forEach(function (h) {
     dot(h.x, h.z, h.kind === "house" ? 8 : 6.5,
       h.kind === "house" ? "#e6d9bd" : "#f0e7d3", "#75543a");
+    if (expanded) label(h.x, h.z, h.kind === "house" ? "Dein Haus" : "Deine Hütte");
   });
   wells.forEach(function (w) { dot(w.x, w.z, 6, "#4fc3e8", "#e8f7fd"); });
   cabinets.forEach(function (c) { dot(c.x, c.z, 5.5, "#a06a3a", "#fff2d8"); });
@@ -6721,12 +6794,34 @@ function drawMinimap() {
     if (h.plantedAt != null) dot(h.x, h.z, 5, "#7bc96f", "#1e4620");
     else if (h.water != null) dot(h.x, h.z, 5, "#4fc3e8", "#14425c");
   });
+  /* Waypoint pin. */
+  if (S.waypoint) {
+    var wx = C + S.waypoint.x * scale, wz = C + S.waypoint.z * scale;
+    ctx.save();
+    ctx.translate(wx, wz);
+    ctx.beginPath();
+    ctx.moveTo(0, 4 * u);
+    ctx.bezierCurveTo(-11 * u, -8 * u, -9 * u, -22 * u, 0, -22 * u);
+    ctx.bezierCurveTo(9 * u, -22 * u, 11 * u, -8 * u, 0, 4 * u);
+    ctx.fillStyle = "#e04a2e";
+    ctx.fill();
+    ctx.lineWidth = 2.4 * u;
+    ctx.strokeStyle = "#fff2d8";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -14 * u, 4.4 * u, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff7e0";
+    ctx.fill();
+    ctx.restore();
+    if (expanded) label(S.waypoint.x, S.waypoint.z, "Wegpunkt", 22);
+  }
   /* Player as an arrow in view direction. */
   var px = C + S.px * scale, pz = C + S.pz * scale;
   var ang = Math.atan2(Math.cos(S.face), Math.sin(S.face));
   ctx.save();
   ctx.translate(px, pz);
   ctx.rotate(ang);
+  ctx.scale(u, u);
   ctx.beginPath();
   ctx.moveTo(13, 0); ctx.lineTo(-9, -8); ctx.lineTo(-4, 0); ctx.lineTo(-9, 8);
   ctx.closePath();
@@ -6741,8 +6836,73 @@ function toggleMap(force) {
   var open = force != null ? force : !el.classList.contains("expanded");
   if (open) closeOtherDialogs("map");
   el.classList.toggle("expanded", open);
+  el.setAttribute("aria-label", open
+    ? "Inselkarte: klicken setzt einen Wegpunkt, M oder ✕ schließt"
+    : "Inselkarte vergrößern");
+  $("mapLabel").textContent = open
+    ? (S.waypoint
+      ? "Klicken: Wegpunkt verschieben · Marker antippen: löschen · M: schließen"
+      : "Auf die Karte klicken, um einen Wegpunkt zu setzen · M: schließen")
+    : "Inselkarte · M";
+  $("btnWaypointClear").hidden = !(open && S.waypoint);
   dialogsChanged();
   drawMinimap();
+}
+/** Set, move or clear the waypoint; persists and refreshes HUD/map. */
+function setWaypoint(wp) {
+  S.waypoint = IA.MapRules.normalizeWaypoint(wp, MAP_RANGE);
+  if (mapExpanded()) {
+    $("btnWaypointClear").hidden = !S.waypoint;
+    $("mapLabel").textContent = S.waypoint
+      ? "Klicken: Wegpunkt verschieben · Marker antippen: löschen · M: schließen"
+      : "Auf die Karte klicken, um einen Wegpunkt zu setzen · M: schließen";
+  }
+  drawMinimap();
+  updateWaypointHud();
+  saveGame("action");
+}
+function mapClick(e) {
+  if (S.mode !== "playing") return;
+  if (!mapExpanded()) { toggleMap(true); return; }
+  var rect = $("mapCanvas").getBoundingClientRect();
+  var fx = (e.clientX - rect.left) / rect.width;
+  var fy = (e.clientY - rect.top) / rect.height;
+  if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
+  /* Tapping the marker itself clears it instead of moving it. */
+  if (S.waypoint) {
+    var f = IA.MapRules.fractionFromWorld(S.waypoint.x, S.waypoint.z, MAP_RANGE);
+    var dxPx = (fx - f.fx) * rect.width, dyPx = (fy - f.fy) * rect.height;
+    if (Math.hypot(dxPx, dyPx) < 24) {
+      setWaypoint(null);
+      toast("Wegpunkt gelöscht.");
+      return;
+    }
+  }
+  var wp = IA.MapRules.worldFromFraction(fx, fy, MAP_RANGE);
+  setWaypoint(wp);
+  var dist = Math.round(IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
+  toast("Wegpunkt gesetzt — " + dist + " m entfernt. Der Pfeil oben zeigt die Richtung.");
+}
+/** Direction arrow + distance to the waypoint, relative to the camera. */
+function updateWaypointHud() {
+  var hud = $("waypointHud");
+  if (!hud) return;
+  if (!S.waypoint || S.mode !== "playing") {
+    hud.classList.remove("show");
+    return;
+  }
+  var dist = IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint);
+  var arrived = dist <= IA.MapRules.ARRIVED_METRES;
+  hud.classList.add("show");
+  hud.classList.toggle("arrived", arrived);
+  var rel = IA.MapRules.relativeBearing(
+    IA.MapRules.bearing({ x: S.px, z: S.pz }, S.waypoint), S.yaw);
+  $("waypointArrow").style.transform =
+    "rotate(" + (arrived ? 0 : rel) + "rad)";
+  $("waypointArrow").textContent = arrived ? "✓" : "↑";
+  $("waypointText").textContent = arrived
+    ? "Wegpunkt erreicht"
+    : "Wegpunkt · " + Math.round(dist) + " m";
 }
 
 function refreshHUD() {
@@ -6758,7 +6918,11 @@ function refreshHUD() {
   $("staminaNum").textContent = Math.round(S.stamina);
   $("thirstRow").classList.toggle("low", S.thirst < 22);
   $("staminaRow").classList.toggle("low", S.stamina < 20);
-  $("btnTorch").innerHTML = S.torch > 0 ? "Löschen <small>T</small>" : "Fackel <small>T</small>";
+  $("btnTorch").innerHTML = S.torch > 0 ? "Löschen <small>T</small>"
+    : "Fackel" + ((S.inv.torch || 0) > 0 ? " ×" + S.inv.torch : "") + " <small>T</small>";
+  $("btnTorch").title = S.torch > 0 ? "Fackel löschen"
+    : (S.inv.torch || 0) > 0 ? "Fackel anzünden (verbraucht 1, brennt fünf Minuten)"
+    : "Keine Fackel dabei — aus 1 Birkenkleber und 1 Holz herstellen (Taste B, Versorgung)";
   $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
   $("btnRest").innerHTML = S.resting ? "Aufstehen <small>X</small>" : "Hinsetzen <small>X</small>";
   var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
@@ -6783,10 +6947,10 @@ function refreshHUD() {
   refreshToolBelt();
   refreshToolVisibility();
   if (S.inventoryOpen) refreshInventoryPanel(false);
-  applyPlanVisibility();
+  if (S.logbookOpen) renderLogbook(false);
   drawMinimap();
-  refreshObjectives();
   if (S.buildOpen) refreshBuildPanel();
+  updateWaypointHud();
 }
 function bumpChip(type) {
   /* Feedback pulse on the inventory slot when the grid is open;
@@ -6951,6 +7115,7 @@ function takeFind(find) {
   }
   function done() {
     places.take(find);
+    recordDiscovery("find", relic.id, relic.title);
     if (relic.loot) {
       var got = Object.keys(relic.loot).map(function (type) {
         S.inv[type] = (S.inv[type] || 0) + relic.loot[type];
@@ -6984,7 +7149,7 @@ function refreshFinds() {
 }
 $("btnFindClose").addEventListener("click", closeFind);
 
-/* A torch in the left hand: one piece of wood burns for five minutes. */
+/* A crafted torch in the left hand burns for five minutes. */
 var TORCH_SECONDS = 300, torchModel = (function () {
   var g = new THREE.Group();
   var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.52, 7), mat(0x5a3d26, 1, true));
@@ -7012,8 +7177,12 @@ function toggleTorch() {
   if (S.mode !== "playing" || S.sleeping) return;
   if (S.torch > 0) { setTorch(false); return; }
   if (S.swimming) { toast("Im Wasser brennt keine Fackel."); return; }
-  if (!(S.inv.wood > 0)) { sfx.denied(); toast("Für eine Fackel brauchst du 1 Holz."); return; }
-  S.inv.wood -= 1;
+  if (!((S.inv.torch || 0) > 0)) {
+    sfx.denied();
+    toast("Du hast keine Fackel dabei. Stelle Fackeln aus 1 Birkenkleber und 1 Holz her (Taste B, Versorgung) — das ergibt 2 Stück.");
+    return;
+  }
+  S.inv.torch -= 1;
   setTorch(true);
   noiseBurst(0.35, 1400, 0.10);
   refreshHUD();
@@ -7036,7 +7205,9 @@ function updateTorch(dt, tNow) {
     out[0] = torchAt.x; out[1] = torchAt.y + 0.1; out[2] = torchAt.z; out[3] = 3.4 * flicker * Math.min(1, S.torch / 20 + 0.35);
   } else out[3] = 0;
   var dark = places.daylight() < 0.16;
-  if (dark && !darkHint && !(S.torch > 0)) toast(S.inv.wood > 0 ? "Hier ist es stockdunkel. Mit T zündest du eine Fackel an (1 Holz)." : "Hier ist es stockdunkel. Mit 1 Holz könntest du eine Fackel anzünden (T).");
+  if (dark && !darkHint && !(S.torch > 0)) toast((S.inv.torch || 0) > 0
+    ? "Hier ist es stockdunkel. Mit T zündest du eine deiner Fackeln an (" + S.inv.torch + " dabei)."
+    : "Hier ist es stockdunkel und du hast keine Fackel dabei. Fackeln machst du aus 1 Birkenkleber und 1 Holz (Taste B, Versorgung).");
   darkHint = dark;
 }
 
@@ -7638,8 +7809,23 @@ var felledTrees = new Map();   // felledKey(tree) -> visible stump and trunk
    patch on the trunk shows where bark was taken. Saved. */
 var barkCuts = {};
 var barkPatches = {};
-/* Trunks that fell long before the player came; see deadwood.js. */
+/* Trunks that fell long before the player came; see deadwood.js.
+   Cut-up deadwood keeps its remaining segments in deadwoodCut
+   (key -> segments left), saved with the game. */
+var deadwoodCut = {};
+function deadwoodKey(log) {
+  return log.kind + ":" + Math.round(log.x * 10) + "," + Math.round(log.z * 10);
+}
+function deadwoodSegments(log) {
+  var total = IA.LogRules.segmentsFor(log.length * 1.6, log.length);
+  var left = IA.LogRules.normalizeLeft(deadwoodCut[deadwoodKey(log)], total);
+  return { total: total, left: left == null ? total : left };
+}
 var deadwood = IA.Deadwood.create(THREE, {
+  frac: function (log) {
+    var seg = deadwoodSegments(log);
+    return seg.total ? seg.left / seg.total : 0;
+  },
   bark: nature.bark, palmBark: nature.palmBark, smooth: smoothNormals,
   leaf: { geometry: PARTS.canopy.geo, material: nature.leafMaterial() },
   frond: { geometry: PARTS.frond.geo, material: nature.frondMaterial() },
@@ -7778,6 +7964,29 @@ function fallDirection(tree) {
   });
   return best;
 }
+/* Lying-trunk segments: a felled or storm-fallen tree keeps its
+   remaining segments on the tree (registry) or in the streamer's
+   felled info, so chunk streaming and the autosave preserve them. */
+function logSegmentsOf(tree) {
+  var total = IA.LogRules.segmentsFor(tree.wood, tree.height);
+  var stored = tree.streamed
+    ? (forestStreamer.felled.get(tree.id) || {})
+    : tree;
+  var left = IA.LogRules.normalizeLeft(
+    tree.streamed ? stored.segs : stored.logLeft, total);
+  return { total: total, left: left };
+}
+function setLogLeft(tree, left) {
+  if (tree.streamed) {
+    var info = forestStreamer.felled.get(tree.id);
+    if (info) info.segs = left;
+  } else tree.logLeft = left;
+}
+function initLogSegments(tree) {
+  var seg = logSegmentsOf(tree);
+  setLogLeft(tree, seg.total);
+  return seg.total;
+}
 /**
  * Show a felled tree's stump and, unless dir is null, its trunk: tipping
  * over (animate) or already lying in direction dir.
@@ -7801,19 +8010,21 @@ function layFelledTree(tree, dir, animate) {
   var hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
   var cutRadius = trunkRadius(shape, cut) * wide, rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: IA.StormRules.BLOWS };
   var wild = windfallOf(tree);
-  function cutFace(up) {
-    var disc = new THREE.CircleGeometry(trunkRadius(shape, cut) * 0.99, 14);
+  function cutFace(up, f) {
+    f = f == null ? cut : f;
+    var disc = new THREE.CircleGeometry(trunkRadius(shape, f) * 0.99, 14);
     disc.rotateX(up ? -Math.PI / 2 : Math.PI / 2);
-    disc.translate(trunkBend(shape, cut), cut, 0);
+    disc.translate(trunkBend(shape, f), f, 0);
     return disc;
   }
+  rec.cutFace = cutFace;
   var radial = trunk.part === "palmTrunk" ? 10 : 9, white = new THREE.Color(0xffffff);
   /* Lightning leaves the wood charred. */
   if (wild === STRUCK) { trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42); }
   rec.stump.add(felledMesh(trunk.part, trunkPiece(shape, 0, cut, radial, 3), [trunk.matrix], [trunk.color]),
     felledMesh("cut", wild ? splinters(shape, cut, size, tree.x) : cutFace(true), [trunk.matrix], [white]));
   scene.add(rec.stump);
-  rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3, top: function () { return hinge.y; } }));
+  rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3 }));
   felledTrees.set(felledKey(tree), rec);
   if (dir == null) return;
 
@@ -7825,8 +8036,8 @@ function layFelledTree(tree, dir, animate) {
   rec.body = new THREE.Group();
   rec.log.add(rec.body);
   var inLog = intoLog.clone().multiply(trunk.matrix);
-  rec.body.add(felledMesh(trunk.part, trunkPiece(shape, cut, 1, radial, 6), [inLog], [trunk.color]),
-    felledMesh("cut", cutFace(false), [inLog], [white]));
+  rec.shape = shape; rec.cut = cut; rec.inLog = inLog; rec.radial = radial;
+  rec.trunkPart = trunk.part; rec.trunkColor = trunk.color; rec.cutWhite = white;
   var groups = {}, crown = 0, at = new THREE.Vector3(), scale = new THREE.Vector3();
   parts.forEach(function (p) {
     if (p === trunk || p.part === "apple") return;
@@ -7835,9 +8046,7 @@ function layFelledTree(tree, dir, animate) {
     p.matrix.decompose(at, turn, scale);
     if (p.part === "frond" || p.part === "pine" || p.part.indexOf("canopy") === 0) crown = Math.max(crown, scale.x);
   });
-  Object.keys(groups).forEach(function (part) {
-    rec.body.add(felledMesh(part, PARTS[part].geo, groups[part].m, groups[part].c));
-  });
+  rec.groups = groups;
   scene.add(rec.log);
 
   /* While falling, the trunk rolls until its own curve and lean lie sideways
@@ -7866,18 +8075,82 @@ function layFelledTree(tree, dir, animate) {
   rec.angle = Math.PI / 2 - Math.min(pitch, 1.1);
   rec.duration = clamp(1.1 + size.y * 0.09, 1.3, 5.0);
   rec.land = function () {
-    var reach = length * Math.cos(pitch), ex = bx + dx * reach, ez = bz + dz * reach;
+    var reach = length * Math.cos(pitch);
     var rad = lerp(shape.base, shape.top, 0.45) * wide;
-    rec.lying = { ax: bx, az: bz, bx: bx + dx * reach, bz: bz + dz * reach, x: (bx + ex) / 2, z: (bz + ez) / 2, r: rad };
-    if (rad > 0.13) rec.colliders.push(collisionGrid.addCapsule(bx, bz, bx + dx * reach * 0.9, bz + dz * reach * 0.9, rad, {
-      fallen: true, top: IA.trunkTop(bx, by, bz, ex, by + length * Math.sin(pitch), ez, rad)
-    }));
-    if (crown > 0.8) rec.colliders.push(collisionGrid.addShape({ x: ex, z: ez, r: Math.min(crown, 30) * 0.75, soft: true, fallen: true }));
+    rec.reach = reach; rec.baseX = bx; rec.baseZ = bz; rec.logRad = rad;
+    rec.lying = { ax: bx, az: bz, bx: bx, bz: bz, x: bx, z: bz, r: rad };
     rec.landed = true;
+    refreshLogCollider(rec);
   };
   rec.axisAt = axisAt;
+  rec.length = length; rec.crown = crown; rec.dirX = dx; rec.dirZ = dz;
+  rec.axisDir = axisAt(1).sub(axisAt(0)).normalize();
+  Object.keys(groups).forEach(function (part) {
+    groups[part].along = groups[part].m.map(function (m) {
+      var p = new THREE.Vector3().setFromMatrixPosition(m);
+      return p.sub(axisAt(0)).dot(rec.axisDir);
+    });
+  });
+  refreshLogSegments(rec);
   if (animate) poseFelledTree(rec, 0, 0);
   else { poseFelledTree(rec, 1, 0); rec.land(); }
+}
+/** Rebuild a lying trunk at its remaining segment fraction: the
+    trunk piece ends earlier, branches/crown beyond the cut are
+    gone, and a fresh cut face closes the end. */
+function refreshLogSegments(rec) {
+  if (!rec.body) return;
+  var seg = logSegmentsOf(rec.tree);
+  var left = seg.left == null ? (windfallOf(rec.tree) ? seg.total : 0) : seg.left;
+  rec.segsLeft = left; rec.segsTotal = seg.total;
+  var frac = seg.total ? left / seg.total : 0;
+  rec.logFrac = frac;
+  rec.body.children.slice().forEach(function (mesh) {
+    rec.body.remove(mesh);
+    if (mesh.geometry !== (PARTS[mesh.name] || {}).geo) mesh.geometry.dispose();
+    mesh.dispose();
+  });
+  if (frac <= 0) return;
+  var end = rec.cut + (1 - rec.cut) * frac;
+  rec.body.add(
+    felledMesh(rec.trunkPart, trunkPiece(rec.shape, rec.cut, end, rec.radial, 6), [rec.inLog], [rec.trunkColor]),
+    felledMesh("cut", rec.cutFace(false, end), [rec.inLog], [rec.cutWhite]));
+  Object.keys(rec.groups || {}).forEach(function (part) {
+    var g = rec.groups[part], m = [], c = [];
+    g.m.forEach(function (matrix, i) {
+      if (g.along[i] <= frac * rec.length * 1.02) { m.push(matrix); c.push(g.c[i]); }
+    });
+    if (m.length) rec.body.add(felledMesh(part, PARTS[part].geo, m, c));
+  });
+}
+/** The lying trunk's collision capsule and reach follow its
+    remaining length, so digging/building frees up as it shrinks. */
+function refreshLogCollider(rec) {
+  if (!rec.landed) return;
+  [rec.logCollider, rec.crownCollider].forEach(function (c) {
+    if (!c) return;
+    collisionGrid.remove(c);
+    var at = rec.colliders.indexOf(c);
+    if (at >= 0) rec.colliders.splice(at, 1);
+  });
+  rec.logCollider = rec.crownCollider = null;
+  var frac = rec.logFrac == null ? 1 : rec.logFrac;
+  var ex = rec.baseX + rec.dirX * rec.reach * frac;
+  var ez = rec.baseZ + rec.dirZ * rec.reach * frac;
+  rec.lying.bx = ex; rec.lying.bz = ez;
+  rec.lying.x = (rec.baseX + ex) / 2; rec.lying.z = (rec.baseZ + ez) / 2;
+  if (frac <= 0) return;
+  if (rec.logRad > 0.13) {
+    rec.logCollider = collisionGrid.addCapsule(rec.baseX, rec.baseZ,
+      rec.baseX + rec.dirX * rec.reach * frac * 0.9,
+      rec.baseZ + rec.dirZ * rec.reach * frac * 0.9, rec.logRad, { fallen: true });
+    rec.colliders.push(rec.logCollider);
+  }
+  if (frac > 0.8 && rec.crown > 0.8) {
+    rec.crownCollider = collisionGrid.addShape({ x: ex, z: ez,
+      r: Math.min(rec.crown, 30) * 0.75, soft: true, fallen: true });
+    rec.colliders.push(rec.crownCollider);
+  }
 }
 var _upright = new THREE.Quaternion();
 function poseFelledTree(rec, k, bounce) {
@@ -7925,6 +8198,7 @@ function clearFelledTrees(x, z, r) {
     var hit = rec.colliders.some(function (c) { return IA.CollisionGrid.distance(c, x, z) < r; });
     if (!hit) return;
     var tree = rec.tree;
+    setLogLeft(tree, 0);
     if (tree.streamed) { var info = forestStreamer.felled.get(tree.id); if (info) info.dir = null; }
     else tree.fallDir = null;
     layFelledTree(tree, null, false);
@@ -7943,7 +8217,9 @@ function updateFelledVisibility(cx, cz) {
       Math.hypot(state.x - cx, state.z - cz) < (softwareRenderer ? 90 : 220);
   });
 }
-/** The wood of a felled tree goes into the bag; extra names further finds. */
+/** A tree is down: bark and fruit go into the bag at once, the wood
+    itself comes segment by segment from the lying trunk (axe or
+    saw). Extra names further finds. */
 function gainFelledWood(tree, extra, how) {
   how = how || "gefällt";
   /* A felled birch gives the bark that was still on it - never
@@ -7960,11 +8236,11 @@ function gainFelledWood(tree, extra, how) {
     delete barkCuts[key];
     refreshBarkPatch(key);
   }
-  S.inv.wood += tree.wood;
-  S.totals.wood += tree.wood;
-  bumpChip("wood");
+  var segs = initLogSegments(tree);
   toast(tree.wood > 0
-    ? tree.label + " " + how + "! +" + tree.wood + " Holz" + extra + "."
+    ? tree.label + " " + how + (extra ? " — " + extra.replace(/^ und /, "") : "") +
+      "! Der Stamm liegt da: Zerlege ihn mit Säge (Taste 6, mehr Holz) oder Axt (Taste 1) in " +
+      segs + " Stücke."
     : tree.label + " " + how + " — noch zu jung für Holz.");
   refreshHUD();
   saveGame("action");
@@ -7978,6 +8254,7 @@ function fellTree(tree, silent) {
   tree.shake = 0;
   tree.windfall = 0;
   tree.fallDir = fallDirection(tree);
+  initLogSegments(tree);
   layFelledTree(tree, tree.fallDir, !silent);
   setTreeVisible(tree, false);
   if (!silent) {
@@ -8044,6 +8321,7 @@ function stormFell(tree, dir, struck) {
   } else {
     Object.assign(tree, { felled: true, felledAt: absHours(), hp: 0, shake: 0, fallDir: dir, windfall: kind });
   }
+  initLogSegments(tree);
   layFelledTree(tree, dir, true);
   if (!tree.streamed) { setTreeVisible(tree, false); pauseTreeNodes(tree); }
   if (struck) {
@@ -8055,37 +8333,97 @@ function stormFell(tree, dir, struck) {
   if (dist < 70) toast(struck ? "Blitzeinschlag! Getroffen: " + tree.label + "." : "Der Sturm hat einen Baum umgeworfen: " + tree.label + ".");
   saveGame("action");
 }
-/** Tree brought down by a storm whose trunk lies within reach, or null. */
+/** Lying trunk within reach (felled, storm-fallen or old deadwood)
+    that still has segments, or null. */
 function nearestWindfall() {
   var best = null, least = 1.7;
-  felledTrees.forEach(function (rec) {
-    if (!rec.landed || !rec.lying || !windfallOf(rec.tree)) return;
-    var c = rec.lying, on = IA.CollisionGrid.axisPoint(c, S.px, S.pz), dx = on.x - S.px, dz = on.z - S.pz, d = Math.hypot(dx, dz);
+  function consider(at) {
+    var c = at, on = IA.CollisionGrid.axisPoint(c, S.px, S.pz);
+    var dx = on.x - S.px, dz = on.z - S.pz, d = Math.hypot(dx, dz);
     if (d - c.r > least || d > 0.01 && (dx * Math.sin(S.face) + dz * Math.cos(S.face)) / d < -0.2) return;
     least = d - c.r;
-    best = { rec: rec, tree: rec.tree, x: on.x, z: on.z, r: c.r, reach: least, left: rec.blows };
+    at.x = on.x; at.z = on.z; at.reach = least;
+    best = at;
+  }
+  felledTrees.forEach(function (rec) {
+    if (!rec.landed || !rec.lying || !(rec.segsLeft > 0)) return;
+    consider({ kind: "tree", rec: rec, tree: rec.tree,
+      ax: rec.lying.ax, az: rec.lying.az, bx: rec.lying.bx, bz: rec.lying.bz,
+      r: rec.lying.r, left: rec.segsLeft, total: rec.segsTotal,
+      label: rec.tree.label });
+  });
+  deadwood.logs().forEach(function (log) {
+    var seg = deadwoodSegments(log);
+    if (!(seg.left > 0)) return;
+    var frac = seg.left / seg.total;
+    consider({ kind: "deadwood", log: log,
+      ax: log.x, az: log.z,
+      bx: log.x + (log.ex - log.x) * frac, bz: log.z + (log.ez - log.z) * frac,
+      r: log.radius, left: seg.left, total: seg.total,
+      label: log.kind === "palm" ? "Alter Palmenstamm" : "Alter Stamm" });
   });
   return best;
 }
-/** A few blows of the axe turn a tree the storm brought down into wood. */
+/** One cut with axe or saw: a segment comes off, wood goes in. */
 function cutWindfall(at) {
+  var tool = S.tools.equipped === "saw" ? "saw" : "axe";
   if (S.stamina < 4) {
     toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
     sfx.denied();
     return;
   }
   beginAction("chop", chopSpot(at, at.r), function () {
-    var rec = at.rec, tree = at.tree;
-    if (!windfallOf(tree) || rec.blows < 1) return;
-    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    var left, total, totalWood, label;
+    if (at.kind === "tree") {
+      var rec = at.rec;
+      if (!(rec.segsLeft > 0)) return;
+      left = rec.segsLeft; total = rec.segsTotal;
+      totalWood = at.tree.wood; label = at.tree.label;
+    } else {
+      var seg = deadwoodSegments(at.log);
+      if (!(seg.left > 0)) return;
+      left = seg.left; total = seg.total;
+      totalWood = Math.round(at.log.length * (at.log.kind === "fresh" ? 1.8 : 1.3));
+      label = at.label;
+    }
+    S.stamina = clamp(S.stamina - IA.LogRules.staminaFor(tool), 0, 100);
     sfx.chop();
     chipBurst(playerAction.hitX, S.py + 0.5, playerAction.hitZ, 0xb08a64, 14, 2.4, 2.2);
-    if (--rec.blows > 0) { toast(tree.label + ": noch " + rec.blows + (rec.blows === 1 ? " Schlag" : " Schläge") + " …"); return; }
-    var extra = gainFelledFruit(tree), info = tree.streamed ? forestStreamer.felled.get(tree.id) : tree;
-    info.windfall = 0;
-    info[tree.streamed ? "dir" : "fallDir"] = null;
-    layFelledTree(tree, null, false);
-    gainFelledWood(tree, extra, "zerlegt");
+    var gained = IA.LogRules.yieldFor(totalWood, total, left, tool);
+    left--;
+    S.inv.wood += gained;
+    S.totals.wood += gained;
+    bumpChip("wood");
+    if (at.kind === "tree") {
+      var tree = at.tree, rec2 = at.rec;
+      setLogLeft(tree, left);
+      rec2.segsLeft = left;
+      if (left > 0) {
+        refreshLogSegments(rec2);
+        refreshLogCollider(rec2);
+        toast("+" + gained + " Holz — " + label + ": noch " + left +
+          (left === 1 ? " Stück Stamm." : " Stücke Stamm."));
+      } else {
+        var extra = windfallOf(tree) ? gainFelledFruit(tree) : "";
+        var info = tree.streamed ? forestStreamer.felled.get(tree.id) : tree;
+        info.windfall = 0;
+        info[tree.streamed ? "dir" : "fallDir"] = null;
+        layFelledTree(tree, null, false);
+        toast("+" + gained + " Holz — " + label + " ist komplett zerlegt" +
+          (extra ? " (" + extra.replace(/^ und /, "") + ")" : "") +
+          ". Nur der Stumpf bleibt.");
+      }
+    } else {
+      deadwoodCut[deadwoodKey(at.log)] = left;
+      deadwood.rebuild();
+      deadwood.update(S.px, S.pz, true);
+      toast(left > 0
+        ? "+" + gained + " Holz — " + label + ": noch " + left +
+          (left === 1 ? " Stück Stamm." : " Stücke Stamm.")
+        : "+" + gained + " Holz — " + label + " ist komplett zerlegt.");
+    }
+    refreshHUD();
+    saveGame("action");
   });
 }
 /* Nearest smashable boulder within hammer reach. */
@@ -8351,6 +8689,7 @@ function chopStreamedTree(tree) {
     if (forestStreamer.chop(tree, absHours())) {
       var dir = fallDirection(tree);
       forestStreamer.felled.get(tree.id).dir = dir;
+      initLogSegments(tree);
       layFelledTree(tree, dir, true);
       chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
       sfx.fell();
@@ -8376,6 +8715,7 @@ function regrowCheck() {
         return;
       }
       tree.hp = tree.maxHp;
+      tree.logLeft = null;
       setTreeVisible(tree, true);
       removeFelledTree(tree);
       nodes.forEach(function (n) {
@@ -9520,6 +9860,7 @@ function interact() {
   else if (act.kind === "craftKnife") openBuildTab("tools");
   else if (act.kind === "glue") openBuildTab("supplies");
   else if (act.kind === "cutUp") cutWindfall(act.windfall);
+  else if (act.kind === "equipSaw") equipTool("saw", true);
   else if (act.kind === "pitMenu") openPitMenu(act.hole);
   else if (act.kind === "harvest") harvestHole(act.hole);
   else if (act.kind === "dig") digHole();
@@ -9590,6 +9931,7 @@ function loseGame(reason) {
   S.stamina = Math.max(S.stamina, 70);
   S.resting = false; S.restingOn = null;
   S.diving = false; S.swimming = false; S.breath = 100;
+  syncSwimTool();
   endFishing();
   if (isNight()) IA.TimeSystem.skipToMorning(S, 7.0);
   saveGame("action");
@@ -9639,10 +9981,13 @@ function resetGame() {
   removeConstructionSite();
   activeBuild = null;
   refreshCraftPanel(true);
+  deadwoodCut = {};
+  deadwood.rebuild();
   treeRegistry.forEach(function (tree) {
     if (tree.felled) {
       tree.felled = false;
       tree.windfall = 0;
+      tree.logLeft = null;
       tree.hp = tree.maxHp;
       setTreeVisible(tree, true);
     }
@@ -9654,7 +9999,7 @@ function resetGame() {
   places.refresh();
   setTorch(false);
   nodes.forEach(function (n) {
-    n.available = !n.gone; n.timer = 0;
+    n.available = true; n.timer = 0;
     setNodeScale(n, 1, false);
   });
   var mode = S.mode;
@@ -9726,7 +10071,7 @@ function startGame() {
     $("menuOverlay").classList.remove("open");
     toast(saveLoaded
       ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
-      : "Sammle die Kokosnuss vor dir. Axt (1), Schaufel (2) und Hammer (3) hast du schon am Gürtel — am Strand findest du Muscheln, Seesterne und Krebse, und im Wasser schwimmen kleine Fische. Mit I öffnest du dein Inventar, mit M die Inselkarte.");
+      : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6) und je 5 Stück von allem im Inventar (Taste I). Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
     saveGame("action");
     if (saveLoaded) flashSaveNote("✓ Spielstand geladen");
   }
@@ -9765,6 +10110,7 @@ function saveGame(reason) {
     health: r1(S.health), hunger: r1(S.hunger),
     thirst: r1(S.thirst), stamina: r1(S.stamina),
     vessel: { owned: !!S.vessel.owned, water: S.vessel.water },
+    starterKit: true,
     hour: r3(S.hour), day: S.day, playTime: Math.round(S.playTime),
     cam: r1(camDist),
     inv: { coconut: S.inv.coconut, apple: S.inv.apple, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone,
@@ -9777,7 +10123,7 @@ function saveGame(reason) {
       buttercup: S.inv.buttercup || 0, lavender: S.inv.lavender || 0,
       clover: S.inv.clover || 0,
       birchBark: S.inv.birchBark || 0, clay: S.inv.clay || 0,
-      clayPot: S.inv.clayPot || 0, birchGlue: S.inv.birchGlue || 0,
+      clayPot: S.inv.clayPot || 0, birchGlue: S.inv.birchGlue || 0, torch: S.inv.torch || 0,
       reed: S.inv.reed || 0, sleepMat: S.inv.sleepMat || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
@@ -9788,9 +10134,11 @@ function saveGame(reason) {
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
       hammer: !!S.tools.hammer, rod: !!S.tools.rod, knife: !!S.tools.knife,
-      equipped: S.tools.equipped
+      saw: !!S.tools.saw,
+      equipped: S.tools.equipped, stowed: S.tools.stowed || null
     },
-    planVisible: !!S.planVisible,
+    logbook: { notes: S.notes || "", discoveries: S.discoveries || [] },
+    waypoint: S.waypoint ? { x: r1(S.waypoint.x), z: r1(S.waypoint.z) } : null,
     fires: campfires.map(function (f) { return [r1(f.x), r1(f.z)]; }),
     huts: huts.map(function (h) { return [r1(h.x), r1(h.z), r3(h.rot), h.kind]; }),
     mats: mats.map(function (m) { return [r1(m.x), r1(m.z), r3(m.rot)]; }),
@@ -9819,7 +10167,9 @@ function saveGame(reason) {
       return entry;
     }),
     felled: treeRegistry.filter(function (t) { return t.felled; })
-      .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir)].concat(t.windfall || []); }),
+      .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir),
+        t.windfall || 0, t.logLeft == null ? null : t.logLeft]; }),
+    deadwoodCut: Object.assign({}, deadwoodCut),
     forestFelled: forestStreamer.serializeFelled(),
     bark: Object.keys(barkCuts).map(function (key) {
       var state = barkCuts[key];
@@ -9898,21 +10248,39 @@ function applySave(d) {
     S.tools.hammer = !!d.tools.hammer;
     S.tools.rod = !!d.tools.rod;
     S.tools.knife = !!d.tools.knife;
+    S.tools.saw = !!d.tools.saw;
     S.tools.equipped = d.tools.equipped;
+    S.tools.stowed = TOOLS[d.tools.stowed] ? d.tools.stowed : null;
   }
-  // Migration: axe, shovel and hammer are starting tools, so older
-  // saves are granted whichever of them they do not own yet. Tools
-  // are unique booleans on the belt, so repeated loads can never
-  // duplicate them.
-  S.tools.axe = true;
-  S.tools.shovel = true;
-  S.tools.hammer = true;
+  // Test starting kit migration, exactly once: older saves (no
+  // starterKit flag) get every missing tool, the vessel and a
+  // top-up to five of every stackable item. The flag is written
+  // with the next autosave, so reloading never repeats it and
+  // larger counts are never reduced.
+  IA.StarterKit.migrate(S, !!d.starterKit);
   if (S.tools.equipped !== "hand" && !S.tools[S.tools.equipped]) {
     S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
   }
-  S.planVisible = d.planVisible !== false;
+  if (S.tools.stowed && !S.tools[S.tools.stowed]) S.tools.stowed = null;
+  /* Loaded in deep water (old save with a tool in hand, or a save made
+     while swimming): the hand is empty there. Loaded ashore with a
+     stowed tool: it goes straight back into the hand. */
+  S.swimming = waterDepthAt(S.px, S.pz) > SWIM_ENTER_DEPTH &&
+    !(places.floorAt(S.px, S.pz, S.py + 0.2) !== null ||
+      raisedFloorAt(S.px, S.pz, S.py + 0.2) !== null);
+  S.diving = false;
+  syncSwimTool();
+  /* Logbook migration: the old save only stored whether the side
+     task list was visible - objective progress was always derived
+     from the game state, so nothing is lost by dropping it. Notes
+     and discoveries load from the logbook entry; discoveries an
+     older save earned are backfilled without a day below. */
+  S.notes = IA.LogbookRules.sanitizeNotes(d.logbook && d.logbook.notes);
+  S.discoveries = IA.LogbookRules.normalizeDiscoveries(
+    d.logbook && d.logbook.discoveries);
+  S.logbookOpen = false;
+  S.waypoint = IA.MapRules.normalizeWaypoint(d.waypoint, MAP_RANGE);
   S.inventoryOpen = false;
-  applyPlanVisibility();
   refreshDomainServices();
   refreshToolBelt();
   refreshToolVisibility();
@@ -9960,6 +10328,10 @@ function applySave(d) {
           progress: saveNum(entry[2], 0, 0, recipe.craftTime),
           cost: Object.assign({}, recipe.cost)
         });
+      } else if (entry[0] === "vessel" && S.vessel.owned &&
+          !refundedTools.vessel) {
+        refundedTools.vessel = true;
+        refundCost({ coconut: 1 });
       } else if (entry[0] === "vessel" && !S.vessel.owned &&
           !queuedCraft("vessel", "vessel")) {
         craftQueue.push({
@@ -10013,6 +10385,8 @@ function applySave(d) {
       tree.hp = 0;
       tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
       tree.windfall = windfallKind(f[3]);
+      tree.logLeft = typeof f[4] === "number" && isFinite(f[4])
+        ? Math.max(0, Math.floor(f[4])) : null;
       layFelledTree(tree, tree.fallDir, false);
       setTreeVisible(tree, false);
       nodes.forEach(function (n) {
@@ -10021,6 +10395,14 @@ function applySave(d) {
     });
   }
   if (sameWorld) forestStreamer.restoreFelled(d.forestFelled);
+  deadwoodCut = {};
+  if (sameWorld && d.deadwoodCut && typeof d.deadwoodCut === "object") {
+    Object.keys(d.deadwoodCut).slice(0, 4000).forEach(function (key) {
+      var left = Math.floor(Number(d.deadwoodCut[key]));
+      if (isFinite(left) && left >= 0) deadwoodCut[key] = left;
+    });
+  }
+  deadwood.rebuild();
   if (Array.isArray(d.bark)) {
     d.bark.slice(0, 2000).forEach(function (entry) {
       if (!Array.isArray(entry) || typeof entry[0] !== "string" ||
@@ -10071,6 +10453,7 @@ function applySave(d) {
   }
   S.diving = false;
   S.breath = 100;
+  syncDiscoveries(null);
   forestStreamer.update(S.px, S.pz, true);
   deadwood.update(S.px, S.pz, true);
   updateChunkVisibility(S.px, S.pz);
@@ -10187,8 +10570,18 @@ window.addEventListener("keydown", function (e) {
     if (e.code === "Escape") closeRestartDialog();
     return;
   }
+  if (helpOpen) {
+    /* Movement and shortcuts stay inert while reading the help. */
+    keys[e.code] = false;
+    if (e.code === "Escape" || e.key === "?") toggleHelp(false);
+    return;
+  }
   var tag = e.target && e.target.tagName;
+  /* Esc leaves the logbook even from the notes field; every other
+     key typed into the notes is just text, never a game shortcut. */
+  if (S.logbookOpen && e.code === "Escape") { toggleLogbook(false); return; }
   if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
+  if (e.key === "?") { toggleHelp(true); return; }
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = true;
@@ -10204,6 +10597,11 @@ window.addEventListener("keydown", function (e) {
   }
   if (S.inventoryOpen) {
     if (e.code === "Escape" || e.code === "KeyI") toggleInventory(false);
+    return;
+  }
+  if (S.logbookOpen) {
+    keys[e.code] = false;
+    if (e.code === "Escape" || e.code === "KeyL") toggleLogbook(false);
     return;
   }
   if (choiceMenuOpen()) {
@@ -10225,13 +10623,13 @@ window.addEventListener("keydown", function (e) {
   else if (e.code === "KeyT") toggleTorch();
   else if (e.code === "KeyB") toggleBuild();
   else if (e.code === "KeyI") toggleInventory(true);
-  else if (e.code === "KeyP") togglePlan();
+  else if (e.code === "KeyL") toggleLogbook();
   else if (e.code === "KeyM") toggleMap();
   else if (e.code === "Digit0") equipTool("hand", true);
   else if (S.buildOpen && /^Digit[1-7]$/.test(e.code)) {
     tryBuild(BUILD_ORDER[Number(e.code.slice(5)) - 1]);
   }
-  else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3" || e.code === "Digit4" || e.code === "Digit5") {
+  else if (/^Digit[1-6]$/.test(e.code)) {
     var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
     if (S.tools[toolType]) equipTool(toolType, true);
     else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
@@ -10240,7 +10638,8 @@ window.addEventListener("keydown", function (e) {
   else if (e.code === "KeyQ") {
     var owned = TOOL_ORDER.filter(function (t) { return S.tools[t]; });
     if (owned.length > 1) {
-      var next = owned[(owned.indexOf(S.tools.equipped) + 1) % owned.length];
+      var current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
+      var next = owned[(owned.indexOf(current) + 1) % owned.length];
       equipTool(next, true);
     }
   }
@@ -10258,7 +10657,6 @@ function jump() {
   if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
   if (!S.grounded || (playerAction && !MOVES[playerAction.type].upper && playerAction.t < MOVES[playerAction.type].free)) return;
   S.vy = 6.4; S.grounded = false;
-  S.hopsOff = !!S.onStone;
   S.hunger = clamp(S.hunger - 0.25, 0, 100);
   sfx.jump();
 }
@@ -10353,12 +10751,25 @@ $("pitOverlay").addEventListener("click", function (e) {
 });
 $("btnBuildClose").addEventListener("click", function () { toggleBuild(false); });
 $("btnStorageClose").addEventListener("click", function () { closeStorage(); });
-$("minimap").addEventListener("click", function () { toggleMap(); });
+$("minimap").addEventListener("click", function (e) {
+  if (e.target.closest(".mapBtn")) return;
+  mapClick(e);
+});
+$("btnMapClose").addEventListener("click", function (e) {
+  e.stopPropagation();
+  toggleMap(false);
+});
+$("btnWaypointClear").addEventListener("click", function (e) {
+  e.stopPropagation();
+  setWaypoint(null);
+  toast("Wegpunkt gelöscht.");
+});
 
 window.addEventListener("resize", function () {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  drawMinimap();
 });
 
 /* ================= Day / night ================= */
@@ -10395,10 +10806,7 @@ function updateWeather(dt) {
   }
 }
 
-var skyFrame = 0, canopyHere = 0;
 function updateSky() {
-  if (terrain.forestMaskAt && !((skyFrame = (skyFrame + 1) % 20))) canopyHere = S.diving ? 0 : terrain.forestMaskAt(S.px, S.pz);
-  atmosphere.canopy += (canopyHere - atmosphere.canopy) * 0.02;
   atmosphere.update(S.hour, S.px, S.py, S.pz, camera, performance.now() / 1000);
   starPoints.position.copy(camera.position);
   starMat.opacity = Math.max(0, atmosphere.night * 1.4 - 0.5) * (1 - weatherNow.cloud);
@@ -10422,10 +10830,14 @@ var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer =
 var SWIM_ENTER_DEPTH = 1.32;
 var SWIM_EXIT_DEPTH = 1.18;
 function updateSwimState(depth) {
+  var wasSwimming = !!S.swimming;
   S.swimming = S.swimming ? depth > SWIM_EXIT_DEPTH
                            : depth > SWIM_ENTER_DEPTH;
   S.wading = !S.swimming && depth > 0.25;
   S.waterDepth = depth;
+  /* Deep water stows the tool, wading out re-equips it. Diving only
+     happens while swimming, so this one transition covers both. */
+  if (S.swimming !== wasSwimming) syncSwimTool();
 }
 
 /* ================= Drinking and vessel =================
@@ -10773,7 +11185,7 @@ function nearestInteract() {
           bd.hitsLeft + (bd.hitsLeft === 1 ? " Schlag" : " Schläge") +
           ", je 1–3 Stein)",
         x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
-    } else if (S.tools.hammer) {
+    } else if (S.tools.hammer && !S.swimming) {
       act = { kind: "equipHammer", boulder: bd, label: "Hammer ausrüsten",
         prompt: "<b>3</b> — Hammer ausrüsten, dann den Felsen zertrümmern",
         x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
@@ -10835,11 +11247,17 @@ function nearestInteract() {
       prompt: "<b>E</b> — am Grund suchen. Sichtbare Muscheln, Seesterne und Krebse findest du fast sicher, sonst nur selten etwas. <b>Leertaste</b> — auftauchen.",
       x: S.px, z: S.pz, ringScale: 1.1 };
   } else if (windfall && (!S.nearTree || windfall.reach < Math.hypot(S.nearTree.x - S.px, S.nearTree.z - S.pz) - 0.6)) {
+    var withSaw = S.tools.saw && S.tools.equipped === "saw";
     var withAxe = S.tools.axe && S.tools.equipped === "axe";
-    act = { kind: withAxe ? "cutUp" : S.tools.axe ? "equipAxe" : "craftAxe", windfall: windfall, tree: windfall.tree,
-      label: withAxe ? "Zerlegen" : S.tools.axe ? "Axt ausrüsten" : "Axt herstellen", x: windfall.x, z: windfall.z, ringScale: 0.9,
-      prompt: withAxe ? "<b>E</b> — umgestürzten Baum zerlegen (noch " + windfall.left + (windfall.left === 1 ? " Schlag)" : " Schläge)")
-        : S.tools.axe ? "<b>1</b> — Axt ausrüsten, dann den umgestürzten Baum zerlegen" : "Für den umgestürzten Baum brauchst du eine Axt (Taste <b>B</b>)." };
+    var canCut = withSaw || withAxe;
+    act = { kind: canCut ? "cutUp" : "equipSaw", windfall: windfall, tree: windfall.tree,
+      label: canCut ? (withSaw ? "Sägen" : "Zerlegen") : "Säge ausrüsten",
+      x: windfall.x, z: windfall.z, ringScale: 0.9,
+      prompt: canCut
+        ? "<b>E</b> — " + windfall.label + (withSaw ? " sägen" : " zerlegen") +
+          " (noch " + windfall.left + (windfall.left === 1 ? " Stück" : " Stücke") +
+          (withSaw ? ")" : "; Säge <b>6</b> gibt mehr Holz)")
+        : "<b>6</b> — Säge ausrüsten (oder Axt <b>1</b>), dann den liegenden Stamm zerlegen" };
   } else if (S.nearNode) {
     var item = ITEMS[S.nearNode.type];
     act = { kind: "collect", node: S.nearNode,
@@ -10873,7 +11291,7 @@ function nearestInteract() {
     } else if (trunk) {
       act = { kind: "choose", label: "Aktion wählen", prompt: "<b>E</b> — " + t.label + ": Aktion wählen",
         x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
-    } else if (S.tools.axe) {
+    } else if (S.tools.axe && !S.swimming) {
       act = { kind: "equipAxe", tree: t, label: "Axt ausrüsten",
         prompt: "<b>1</b> — Axt ausrüsten, dann " + t.label + " fällen",
         x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
@@ -11005,12 +11423,12 @@ function movePlayer(toX, toZ, dt) {
   var x = S.px, z = S.pz, soft = null, depth = 0;
   /* Branches hold the player back the deeper they push into a bush. */
   if (places.inside(x, z, S.py) && places.caveAt(x, z, S.py)) return moveInCave(toX, toZ);
-  var start = collisionGrid.resolve(x, z, 0.42, S.py), drag = 1 - 0.68 * start.depth;
+  var start = collisionGrid.resolve(x, z, 0.42), drag = 1 - 0.68 * start.depth;
   var dx = (toX - x) * drag, dz = (toZ - z) * drag;
   S.speedNow *= drag;
   var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
   for (var i = 0; i < steps; i++) {
-    var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42, S.py);
+    var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42);
     if (at.depth > depth) { depth = at.depth; soft = at.soft; }
     at = forestStreamer.collide(at.x, at.z);
     at = collideHutWalls(at.x, at.z);
@@ -11238,6 +11656,7 @@ function advanceDay(dt) {
     regrowCheck();
   }
   if (timeEvents.survivedNight) {
+    recordDiscovery("milestone", "night", "Erste Nacht überlebt");
     if (S.announced.won) toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
     else if (campfires.length && huts.length) winGame();
     else toast("Du hast die Nacht überlebt! Baue noch " + (!campfires.length ? "ein Lagerfeuer" : "eine Hütte oder ein Haus") + ".");
@@ -11258,7 +11677,8 @@ function discoverSights(dt) {
     SIGHTS.forEach(function (lm) {
       if (!lm.found && Math.abs((lm.y == null ? S.py : lm.y) - S.py) < 14 && Math.hypot(lm.x - S.px, lm.z - S.pz) < lm.r) {
         lm.found = true;
-        toast("Entdeckt: " + lm.name + "! (" + foundLandmarks() + "/" + SIGHTS.length + ")");
+        recordDiscovery("place", lm.name, lm.name);
+        toast("Entdeckt: " + lm.name + "! (" + foundLandmarks() + "/" + SIGHTS.length + ") — im Logbuch eingetragen (L).");
         sfx.fanfare();
         refreshHUD();
         saveGame("action");
@@ -11269,7 +11689,7 @@ function discoverSights(dt) {
 /** Where keys and joystick point: x to the right, z ahead. */
 function wishedDirection() {
   var x = 0, z = 0;
-  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !findOpen() && !choiceMenuOpen()) {
+  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !S.logbookOpen && !findOpen() && !choiceMenuOpen()) {
     if (keys.KeyW || keys.ArrowUp) z += 1;
     if (keys.KeyS || keys.ArrowDown) z -= 1;
     if (keys.KeyD || keys.ArrowRight) x += 1;
@@ -11296,7 +11716,7 @@ function walk(dt) {
   }
   if (S.stamina > 42) S.announced.stamina = false;
   /* On cave floors, stairs and decks the terrain does not count. */
-  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null || S.onStone;
+  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null;
   var gHeight = onFloor ? standingHeight(S.px, S.pz, S.py) : groundH(S.px, S.pz);
   var wLevel = waterLevelAt(S.px, S.pz);
   var depth = onFloor ? Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight) : waterDepthAt(S.px, S.pz);
@@ -11324,9 +11744,6 @@ function walk(dt) {
       if (slopeAhead > 0.35) speed *= clamp(1 - (slopeAhead - 0.35) * 0.85, 0.18, 1);
       S.speedNow = speed;
     }
-    /* A jump at walking pace ends on the stone or trunk below, a sprint
-       carries across; from one stone to the next nothing holds back. */
-    if (!S.grounded && !S.swimming && !sprint && !S.hopsOff && stoneFloorAt(S.px, S.pz, S.py) !== null) speed *= 0.12;
     var nx = S.px + mx * speed * dt;
     var nz = S.pz + mz * speed * dt;
     if (!S.swimming && S.grounded && slopeAhead > 1.55) {
@@ -11376,7 +11793,7 @@ function walk(dt) {
 function settleBody(dt, tNow) {
   var fatalFall = false;
   landedWith = 0;
-  var gHeight = standingHeight(S.px, S.pz, S.py), stoneTop = stoneFloorAt(S.px, S.pz, S.py);
+  var gHeight = standingHeight(S.px, S.pz, S.py);
   var wLevel = waterLevelAt(S.px, S.pz);
   // A hut floor above the water keeps the player dry inside.
   var depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
@@ -11386,14 +11803,10 @@ function settleBody(dt, tNow) {
   if (S.resting) {
     S.vy = 0; S.grounded = true; S.swimming = false; S.wading = false;
     S.diving = false; S.breath = 100;
+    if (S.tools.stowed) syncSwimTool();
   } else if (!S.grounded) {
     S.vy -= 19 * dt;
     S.py += S.vy * dt;
-    /* Sliding down the side of a stone or trunk, not into it. */
-    if (S.vy < 0 && !S.swimming) {
-      var beside = movePlayer(S.px, S.pz, dt);
-      S.px = beside.x; S.pz = beside.z;
-    }
     if (S.py <= floorY) {
       var impact = -S.vy;
       S.py = floorY; S.vy = 0; S.grounded = true;
@@ -11454,16 +11867,12 @@ function settleBody(dt, tNow) {
       S.breath = clamp(S.breath + dt * 34, 0, 100);
       if (S.breath > 40) S.announced.breath = false;
     }
-  } else if (gHeight < S.py - (S.onStone ? 0.3 : 1.35) && !playerInHut()) {
+  } else if (gHeight < S.py - 1.35 && !playerInHut()) {
     // Walked off a ledge or cliff edge: fall instead of snapping down.
     S.grounded = false;
     S.vy = Math.min(S.vy, -0.5);
-    S.onStone = false;
   } else {
-    /* Stepping onto a stone takes a moment. */
-    var onStone = !S.swimming && stoneTop !== null && stoneTop >= gHeight - 0.01 && stoneTop > groundH(S.px, S.pz) + 0.05;
-    S.py = onStone ? Math.min(gHeight, S.py + dt * 3.6) : gHeight;
-    S.onStone = onStone;
+    S.py = gHeight;
     S.diving = false;
     S.breath = clamp(S.breath + dt * 40, 0, 100);
   }
@@ -11677,6 +12086,7 @@ function stepClimb(dt) {
   var rules = IA.Climbing.ClimbRules, c = climb, wish = wishedDirection(), at = c.surface.at();
   landedWith = 0; c.t += dt;
   S.vy = 0; S.grounded = true; S.speedNow = 0; S.swimming = S.wading = S.diving = false; S.breath = 100;
+  if (S.tools.stowed) syncSwimTool();
   if (c.fall) return tumble(dt);
   if (c.done) {
     /* Over the edge: up first, then onto it. */
@@ -11832,9 +12242,7 @@ function update(dt, tNow) {
   var camWater = waterLevelAt(camera.position.x, camera.position.z);
   var underF = clamp((camWater - camera.position.y) / 1.4, 0, 1);
   var underEl = $("underwater");
-  /* Only a stand-in where the water is not drawn (Atmosphere.setDive). */
-  if (underEl) underEl.style.opacity = atmosphere.quality === "low" ? underF * 0.92 : 0;
-  atmosphere.setDive(waterDepthAt(camera.position.x, camera.position.z) > 0 ? camWater - camera.position.y : 0, camWater > 0.05);
+  if (underEl) underEl.style.opacity = underF * 0.92;
 
   hudTimer -= dt;
   if (hudTimer <= 0) { hudTimer = 0.18; refreshHUD(); }
@@ -11847,6 +12255,7 @@ function update(dt, tNow) {
   var deg = ((heading * 180 / Math.PI) + 360) % 360;
   var stripW = 47.5 * 8;
   $("compassStrip").style.transform = "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW) + "px)";
+  updateWaypointHud();
 }
 
 var landedWith = 0;   // fall speed at the moment of landing, else 0
@@ -11932,9 +12341,6 @@ function chaseCam(dt, slowOrbit) {
     ? groundH(cx, cz) + 0.45
     : Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;
   if (cy < minY) cy = minY;
-  /* Whoever dives keeps the view under water. */
-  var deepest = waterLevelAt(cx, cz) - 0.35;
-  if (S.diving && S.py + 1.2 < deepest && minY < deepest) cy = Math.min(cy, deepest);
   camera.position.set(cx, cy, cz);
   camera.lookAt(S.px, S.py + (S.diving ? 1.15 : 1.55), S.pz);
 }
@@ -12067,11 +12473,9 @@ function frame(now) {
     }
     if (!restartDialogOpen) update(dt, now / 1000);
     updateTreeFading(dt);
-    instanceBatcher.flush();
     if (atmosphere.monitor((now - lastRenderT) / 1000)) {
       seaLife.setQuality(atmosphere.quality);
       forestStreamer.setShadows(atmosphere.quality === "high");
-      treeShade.value = atmosphere.quality === "high" ? 40 : -30;
       grass.setQuality(atmosphere.quality);
       setTreeLod(atmosphere.quality);
       forestStreamer.refreshLod();
@@ -12111,7 +12515,7 @@ window.InselAdventureGame = {
   interact: interact,
   toggleBuild: toggleBuild,
   toggleInventory: toggleInventory,
-  togglePlan: togglePlan
+  toggleLogbook: toggleLogbook
 };
 }
 if (document.readyState === "loading") {

@@ -97,11 +97,6 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Birches with layered white bark, thin limbs and airy foliage of their own.
 - [x] Reeds can be cut with the knife; a woven mat that can be carried along.
 - [x] One dialog at a time, close buttons that cover nothing, tidy HUD on phones.
-- [x] Denser forest: undergrowth, shaded floor, looser crowns, bark that keeps
-      its size on thick trunks; pixels drop before quality to hold 60 fps.
-- [x] Sea and lake beds of their own, with eelgrass, kelp and pondweed.
-- [x] Stones, stumps and lying trunks can be jumped onto.
-- [ ] Measure the denser forest and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes.
 - [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.
@@ -126,8 +121,8 @@ assets, materials, lighting, vegetation, and performance optimization.
       tree felling, building placement, swimming depth, autosave, or mobile
       controls.
 
-- [ ] Reduce GPU load: about 2.6-4.7 million triangles (including shadows) and
-      340-710 draw calls per frame on the normal island at high quality.
+- [ ] Reduce GPU load: about 2.6-3.7 million triangles (including shadows) and
+      340-640 draw calls per frame on the normal island at high quality.
 - [x] Forest chunks grow one per frame while walking, and regrowth rebuilds
       only the chunks it concerns.
 

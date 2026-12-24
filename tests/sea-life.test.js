@@ -44,11 +44,11 @@ test("sea life is life-size and smaller than a coconut", () => {
 });
 
 test("the fishing rod is a craftable tool on the belt (key 4)", () => {
-  assert.deepEqual([...Catalogs.toolOrder], ["axe", "shovel", "hammer", "rod", "knife"]);
+  assert.deepEqual([...Catalogs.toolOrder], ["axe", "shovel", "hammer", "rod", "knife", "saw"]);
   assert.equal(Catalogs.tools.rod.label, "Angel");
   assert.deepEqual(Catalogs.tools.rod.cost, { wood: 4 });
   const state = GameState.create({ x: 0, z: 0 }, 0);
-  assert.equal(state.tools.rod, false);
+  assert.equal(state.tools.rod, true); // test starting kit
   state.inv.wood = 4;
   const inventory = new Inventory(state);
   assert.ok(inventory.canAfford(Catalogs.tools.rod.cost));
@@ -92,10 +92,10 @@ test("old saves migrate: sea fields appear, counts are kept", () => {
   assert.equal(corrupt.totals.sea, 0);
 });
 
-test("new game state starts with empty sea inventory and full breath", () => {
+test("new game state starts with the test kit sea inventory and full breath", () => {
   const state = GameState.create({ x: 0, z: 0 }, 0);
   assert.equal(state.inv.fish + state.inv.crab +
-    state.inv.starfish + state.inv.shell, 0);
+    state.inv.starfish + state.inv.shell, 20); // five each, test kit
   assert.equal(state.totals.sea, 0);
   assert.equal(state.diving, false);
   assert.equal(state.breath, 100);
