@@ -8856,6 +8856,27 @@ function cutTallGrass(spot) {
     saveGame("action");
   });
 }
+/* Tall grass holds back whoever wades through it; looked up a few times a second. */
+var grassHold = 0, grassHoldTimer = 0, grassRustle = 0;
+function wadeThroughGrass(dt, moving, wantSprint) {
+  grassHoldTimer -= dt;
+  if (grassHoldTimer <= 0) {
+    grassHoldTimer = 0.1;
+    var above = S.swimming || S.onStone || places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null;
+    grassHold = above ? 0 : tallGrass.resistance(S.px, S.pz, absHours());
+    if (grassHold && grassClearings(S.px, S.pz, 0).some(function (c) { return !c.covers || c.covers(S.px, S.pz); })) grassHold = 0;
+  }
+  if (!grassHold || !moving) return;
+  if (S.grounded && (grassRustle -= dt) <= 0) {
+    grassRustle = 0.34 + Math.random() * 0.2;
+    noiseBurst(0.14 + Math.random() * 0.08, 3000 + Math.random() * 1200, 0.05 * grassHold);
+  }
+  if (wantSprint && !IA.TallGrass.canSprint(grassHold) && !S.announced.grass) {
+    S.announced.grass = true;
+    toast("Im hohen Gras kannst du nicht rennen. Schneide dir einen Weg frei.");
+    setTimeout(function () { S.announced.grass = false; }, 60000);
+  }
+}
 /** Cut grass gets taller step by step. */
 var tallGrassStage = 0;
 function regrowTallGrass() {
@@ -11723,7 +11744,8 @@ function nearestInteract() {
     else act = { kind: S.tools.knife ? "equipKnife" : "craftKnife", label: S.tools.knife ? "Messer nehmen" : "Messer herstellen", prompt: reedHint,
       x: S.nearReed.x, z: S.nearReed.z, ringScale: 0.9 };
   }
-  var grassSpot = act ? null : tallGrassAhead();
+  /* Whoever mows a path is not stopped by every tree beside it; G still offers the rest. */
+  var grassSpot = !act || ["choose", "climb", "equipAxe", "equipHammer", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
   if (grassSpot) act = { kind: "cutGrass", spot: grassSpot, label: "Gras schneiden", prompt: "<b>E</b> — hohes Gras schneiden", x: grassSpot.x, z: grassSpot.z, ringScale: grassSpot.r };
   S.nearAction = act;
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
@@ -12046,7 +12068,8 @@ function walk(dt) {
   if (ilen > 1) { ix /= ilen; iz /= ilen; ilen = 1; }
   if (S.resting && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
   var wantSprint = keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && joyPointer != null;
-  var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8;
+  wadeThroughGrass(dt, ilen > 0.05, wantSprint);
+  var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold);
   if (wantSprint && ilen > 0.05 && !sprint && S.stamina <= 16 && !S.announced.stamina) {
     S.announced.stamina = true;
     toast("Du bist erschöpft und kannst nicht rennen. Ruhe dich aus oder setze dich hin (Taste X).");
@@ -12064,6 +12087,7 @@ function walk(dt) {
   else if (S.thirst < 12) speed *= 0.85;
   if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
   else if (S.wading) speed *= 0.58;
+  speed *= IA.TallGrass.pace(grassHold);
   S.speedNow = speed;
 
   if (ilen > 0.05) {

@@ -112,7 +112,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Measure the denser forest, the waterfalls and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes and calm rivers.
 - [x] Fields of tall grass that can be mown and grow back.
-- [ ] Sickle or machete for the tall grass (see `TallGrass.TOOLS`), and hay as an item.
+- [x] Tall grass slows the player and forbids sprinting; mown paths are free.
+- [ ] Machete as a tool (id `machete`, its stroke is already in `TallGrass.TOOLS`),
+      and hay as an item.
 - [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.
 - [x] New player character with skinned body, clothing and hand tools

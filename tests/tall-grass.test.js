@@ -27,6 +27,19 @@ test("cut grass grows back slowly", () => {
   assert.equal(grass.grown(10, 0, 96), 1);
 });
 
+test("standing grass slows and forbids sprinting, a cut path does not", () => {
+  const grass = half();
+  assert.equal(grass.resistance(-5, 0, 0), 0);
+  assert.equal(grass.resistance(10, 0, 0), 1);
+  assert.equal(TallGrass.pace(1), 0.5);
+  assert.equal(TallGrass.canSprint(1), false);
+  grass.cut(10, 0, TallGrass.TOOLS.machete.radius, 0);
+  assert.equal(TallGrass.pace(grass.resistance(10, 0, 0)), 1);
+  assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 0)), true);
+  assert.equal(grass.resistance(10, 3, 0), 1);
+  assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 60)), false);
+});
+
 test("cuts survive saving, broken entries do not", () => {
   const grass = half(), again = half();
   grass.cut(10, 3, 1.5, 50);

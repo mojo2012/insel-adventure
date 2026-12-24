@@ -38,6 +38,14 @@
       }
       return Math.max(0, age / TallGrass.REGROW_HOURS);
     }
+    /** How much the grass at a spot holds back whoever walks there, 0..1. */
+    resistance(x, z, now) {
+      var amount = this.field(x, z);
+      return amount > 0 ? Math.min(1, amount / 0.7) * this.grown(x, z, now) : 0;
+    }
+    /** Walking speed left at a resistance. */
+    static pace(resistance) { return 1 - 0.5 * resistance; }
+    static canSprint(resistance) { return resistance < 0.4; }
     /** Is there grass to cut? */
     stands(x, z, now) { return this.field(x, z) > EDGE && this.grown(x, z, now) >= 0.5; }
     /** Cuts everything within the radius; returns the square metres of grass it gave. */
@@ -76,7 +84,10 @@
   /** Cuts that are remembered; the oldest go first. */
   TallGrass.MOST = 1500;
   /** Tools that cut grass: radius of one stroke in metres and the strength it takes. */
-  TallGrass.TOOLS = { knife: { radius: 0.8, stamina: 2 } };
+  TallGrass.TOOLS = {
+    knife: { radius: 0.8, stamina: 2 },
+    machete: { radius: 1.4, stamina: 1.5 }
+  };
 
   InselAdventure.TallGrass = TallGrass;
   if (typeof module !== "undefined" && module.exports) module.exports = { TallGrass: TallGrass };

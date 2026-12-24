@@ -328,10 +328,11 @@ the autosave. Decorative short grass stays scenery, and butterflies keep
 their meadow habitats whether flowers are picked or not.
 
 **Fields of tall grass** cover open, gentle country, most of them near rivers
-and lakes. With the knife in hand, `E` mows a narrow swath; it grows back over
-four days and is kept in the save (optional field `tallGrass`). Cut grass is
-not an item yet. A new blade only needs a line in `TallGrass.TOOLS`
-(radius of a stroke, stamina); `tallGrass.cut()` returns the square metres
+and lakes. Standing grass halves the walking speed and nobody can sprint in
+it; a mown path is free. With the knife in hand, `E` mows a narrow swath (the
+machete, still to come, a wide one); it grows back over four days and is kept in the save (optional field `tallGrass`). Cut grass is
+not an item yet. Tools that mow are listed in `TallGrass.TOOLS`
+(radius of a stroke, stamina), `machete` already is; `tallGrass.cut()` returns the square metres
 that were cut, for tools that should give hay.
 
 ## Stone and stone fields
