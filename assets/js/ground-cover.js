@@ -193,7 +193,7 @@
    * minus gravel (soft-ground.js). Geometry without aSoft reads (0, 0, 0, 1),
    * which is none of them.
    */
-  function surface(material, tex, pits, doors, treeShade) {
+  function surface(material, tex, pits, doors, treeShade, pitSizes) {
     material.onBeforeCompile = function (shader) {
       shader.uniforms.uTreeShade = treeShade;
       shader.uniforms.uMeadow = { value: tex.meadow };
@@ -201,6 +201,7 @@
       shader.uniforms.uSand = { value: tex.sand };
       shader.uniforms.uGravel = { value: tex.gravel };
       shader.uniforms.uPits = pits;
+      shader.uniforms.uPitSizes = pitSizes;
       shader.uniforms.uDoors = doors;
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nattribute vec4 aSoft;\nvarying vec4 vSoft;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;")
@@ -214,6 +215,7 @@
           "varying vec3 vSurface;",
           "varying float vUp;",
           "uniform vec4 uPits[" + pits.value.length + "];",
+          "uniform float uPitSizes[" + pits.value.length + "];",
           "uniform vec4 uDoors[" + doors.value.length + "];",
           "uniform float uTreeShade;",
           "float gSurfaceHeight = 0.0, gWoods = 0.0, gPool = 0.0, gDamp = 0.0;",
@@ -226,7 +228,7 @@
           "  if (dot(off, off) < 1.0) {",
           "    float a = atan(off.y, off.x);",
           "    float edge = " + InselAdventure.PitModel.RADIUS.toFixed(3) + " * (1.02 + 0.07 * sin(a * 3.0 + uPits[i].z) + 0.05 * sin(a * 5.0 + uPits[i].w));",
-          "    if (length(off) < edge) discard;",
+          "    if (length(off) < edge * uPitSizes[i]) discard;",
           "  }",
           "}",
           "/* And in front of caves: a passage widens from inside (xy) to outside (zw). */",

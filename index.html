@@ -18,12 +18,13 @@
   #game canvas { display: block; touch-action: none; }
 
   .plate {
-    background: rgba(10, 32, 38, .62);
+    background: rgba(10, 32, 38, .68);
     border: 1px solid rgba(255,255,255,.16);
     border-radius: 14px;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     box-shadow: 0 6px 24px rgba(0,0,0,.35);
   }
+  /* Blurring what moves behind costs every frame: only for open dialogs. */
+  .plate.dlg { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
   /* ---------- HUD: vitals ---------- */
   #vitals { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; padding: 10px 12px; width: 196px; z-index: 5; }
@@ -240,7 +241,6 @@
     display: grid; place-items: center; cursor: pointer;
     border: 1.5px solid rgba(255,255,255,.20); background: rgba(10,32,38,.72);
     color: #f4f1e6; font: inherit;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     box-shadow: 0 6px 20px rgba(0,0,0,.35);
     transition: border-color .12s ease, background .12s ease;
   }
@@ -268,7 +268,6 @@
     background: rgba(10,32,38,.42); border: 1px solid rgba(255,255,255,.14);
     color: rgba(244,241,230,.82); font-size: 11.5px; font-weight: 700; line-height: 1.35;
     font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.6);
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   }
 
   /* ---------- inventory overlay (Factorio-style grid) ---------- */
@@ -426,7 +425,6 @@
     min-width: 118px; min-height: 52px; padding: 8px 16px; border-radius: 16px;
     border: 1px solid rgba(255,255,255,.22); background: rgba(10,32,38,.72); color: #f4f1e6;
     font: inherit; font-size: 16px; font-weight: 800; cursor: pointer;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     box-shadow: 0 6px 20px rgba(0,0,0,.35); display: flex; align-items: center; gap: 8px; justify-content: center;
   }
   .abtn small { font-size: 11px; font-weight: 700; opacity: .65; border: 1px solid rgba(255,255,255,.4); border-radius: 5px; padding: 0 5px; }
@@ -638,7 +636,6 @@
     border: 1px solid rgba(255,217,122,.65);
     background: rgba(10,32,38,.78); color: #ffd97a;
     font: inherit; font-size: 22px; font-weight: 900; cursor: pointer;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     box-shadow: 0 6px 20px rgba(0,0,0,.35);
   }
   #btnHelp:active { transform: scale(.96); }
@@ -648,7 +645,6 @@
     border: 1px solid rgba(255,217,122,.65);
     background: rgba(10,32,38,.78); color: #ffd97a;
     font: inherit; font-size: 15px; font-weight: 900; cursor: pointer;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     box-shadow: 0 6px 20px rgba(0,0,0,.35);
   }
   #btnRestart:active { transform: scale(.96); }

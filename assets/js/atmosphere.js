@@ -158,9 +158,11 @@
     "  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);",
     "  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);",
     "}",
-    "float cloud(vec2 p) {",
+    "/* Octaves that are left out count with their mean. */",
+    "float cloud(vec2 p, int octaves) {",
     "  float v = 0.0, a = 0.5;",
-    "  for (int i = 0; i < OCTAVES; i++) { v += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }",
+    "  for (int i = 0; i < octaves; i++) { v += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }",
+    "  v += a - RESIDUE;",
     "  return smoothstep(0.53 - 0.47 * uCover, 0.84 - 0.38 * uCover, v + 0.10 * noise(p * 0.02));",
     "}",
     "void main() {",
@@ -175,10 +177,10 @@
     "  col += vec3(0.75, 0.83, 1.0) * uNight * (1.0 - uCover) * (moon * 1.6 * uDiscs + 0.05 * pow(toMoon, 200.0) + 0.02 * pow(toMoon, 12.0));",
     "  if (dir.y > 0.015) {",
     "    vec2 p = dir.xz / (dir.y + 0.10) * 1.15 + uTime * vec2(0.0045, 0.0018);",
-    "    float d = cloud(p);",
+    "    float d = cloud(p, OCTAVES);",
     "    if (d > 0.001) {",
     "      /* Less cloud between here and the sun means a brighter edge. */",
-    "      float shade = cloud(p + normalize(uAtmos[1].xz + 0.001) * 0.16);",
+    "      float shade = cloud(p + normalize(uAtmos[1].xz + 0.001) * 0.16, 3);",
     "      vec3 c = mix(uCloudLight, uCloudShade, clamp(d * 0.45 + shade * 0.60, 0.0, 1.0));",
     "      c += uSunColor * 0.35 * pow(toSun, 10.0) * (1.0 - d);",
     "      col = mix(col, c, d * mix(0.88, 1.0, uCover) * smoothstep(0.015, 0.22, dir.y));",
@@ -189,6 +191,11 @@
     "#include <colorspace_fragment>",
     "}"
   ].join("\n");
+
+  /** Octaves of the clouds and the share of the finer ones that are left out. */
+  function skyDetail(quality) {
+    return quality === "low" ? { OCTAVES: 3, RESIDUE: "0.0625" } : { OCTAVES: 5, RESIDUE: "0.015625" };
+  }
 
   /* ---------- Post-processing shaders ---------- */
   var FULLSCREEN_VERTEX = "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -225,6 +232,15 @@
     "  }",
     "  float ao = clamp(1.0 - occ / 12.0 * 2.4, 0.0, 1.0);",
     "  gl_FragColor = vec4(mix(ao, 1.0, smoothstep(50.0, 160.0, -p.z)));",
+    "}"].join("\n");
+  /* Mean of 4 x 4 texels in four taps, each between four texels. It lies half
+     a texel off, which the final pass takes back. */
+  var AO_BLUR_FRAGMENT = [
+    "varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel;",
+    "void main() {",
+    "  vec2 uv = vUv + 0.5 * uTexel;",
+    "  gl_FragColor = 0.25 * (texture2D(tMap, uv - uTexel) + texture2D(tMap, uv + uTexel) +",
+    "    texture2D(tMap, uv + vec2(uTexel.x, -uTexel.y)) + texture2D(tMap, uv + vec2(-uTexel.x, uTexel.y)));",
     "}"].join("\n");
   var SHAFT_FRAGMENT = [
     "varying vec2 vUv; uniform vec2 uSunUv; uniform vec3 uViewUp; uniform float uAspect;",
@@ -297,9 +313,7 @@
     "void main() {",
     "  vec3 c = texture2D(tScene, vUv).rgb;",
     "  if (uAoOn > 0.5) {",
-    "    float ao = 0.0;",
-    "    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) ao += texture2D(tAO, vUv + (vec2(x, y) - 1.5) * uAoTexel).r;",
-    "    ao /= 16.0;",
+    "    float ao = texture2D(tAO, vUv - 0.5 * uAoTexel).r;",
     "    /* Direct light keeps more of its strength than shaded areas. */",
     "    c *= mix(ao, 1.0, 0.45 * smoothstep(0.1, 0.8, max(c.r, c.g)));",
     "  }",
@@ -315,6 +329,10 @@
   var LEVELS = ["low", "medium", "high"];
   /* Half the width of the shadowed area around the player, metres. */
   var SHADOW_REACH = 76;
+  /* Under water less than a thousandth is left after so many metres. */
+  var DIVE_SIGHT = 110;
+  /* Way through haze of density 1, up to a height of 300 m, that leaves one percent. */
+  var FOG_SIGHT = 6.2;
 
   /**
    * options: { quality: "low"|"medium"|"high", fixedQuality, radius }.
@@ -338,6 +356,8 @@
       this.canopy = 0;
       /** Colour of the water around the camera and its depth below the surface, 0 = not under water. */
       this.dive = new THREE.Vector4(0, 0, 0, 0);
+      /** Deep in a cave with nothing of the outside in the picture. */
+      this.sheltered = false;
       /** State of WeatherModel.at() plus flash (0..1); null = fair. */
       this.weather = null;
       this.tmp = new THREE.Vector3();
@@ -373,8 +393,8 @@
       };
       this.sky = new THREE.Mesh(new THREE.SphereGeometry(options.radius, 32, 20), new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
-        defines: { OCTAVES: this.quality === "low" ? 3 : 5 },
-        vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+        defines: skyDetail(this.quality),
+        vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }",
         fragmentShader: SKY_FRAGMENT
       }));
       this.sky.frustumCulled = false;
@@ -407,6 +427,8 @@
 
       color("sunC", this.sun.color);
       this.sun.intensity = num("sunI");
+      /* How much of the sun gets through as visible beams. */
+      this.beam = 1;
       color("amb", this.hemi.color);
       /* The open sky and the lit ground also reach what the sun does not. */
       this.hemi.intensity = num("ambI") * (1 + 0.32 * (1 - this.night));
@@ -435,6 +457,7 @@
       }
       u.uCover.value = w.cloud;
       this.sun.intensity *= 1 - 0.93 * dim;
+      this.beam = 1 - 0.96 * dim;
       this.moon.intensity *= 1 - 0.75 * dim;
       this.hemi.intensity *= 1 + 0.22 * dim - 0.16 * w.rain;
       grey(this.hemi.color, dim * 0.6, 1);
@@ -515,6 +538,7 @@
       var t = this.targets = { w: w, h: h,
         scene: target(w, h, THREE.HalfFloatType, { depthBuffer: true, depthTexture: depth, samples: smoothing }),
         ao: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
+        aoSoft: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
         shafts: target(w / 4, h / 4, THREE.UnsignedByteType),
         bloom: []
       };
@@ -530,6 +554,7 @@
       function v2() { return { value: new THREE.Vector2() }; }
       this.passes = {
         ao: pass(AO_FRAGMENT, { tDepth: { value: null }, uInvProj: { value: null }, uTexel: v2(), uProjScale: { value: 1 } }),
+        aoBlur: pass(AO_BLUR_FRAGMENT, { tMap: { value: null }, uTexel: v2() }),
         shafts: pass(SHAFT_FRAGMENT, { tDepth: { value: null }, uInvProj: { value: null }, uSunUv: v2(), uViewUp: { value: new THREE.Vector3() }, uAspect: { value: 1 } }),
         down: pass(DOWN_FRAGMENT, { tMap: { value: null }, uTexel: v2(), uThreshold: { value: 0 } }),
         up: pass(UP_FRAGMENT, { tMap: { value: null }, uTexel: v2() }, THREE.AdditiveBlending),
@@ -550,7 +575,7 @@
       var t = this.targets;
       if (!t) return;
       t.scene.depthTexture.dispose();
-      [t.scene, t.ao, t.shafts].concat(t.bloom).forEach(function (r) { r.dispose(); });
+      [t.scene, t.ao, t.aoSoft, t.shafts].concat(t.bloom).forEach(function (r) { r.dispose(); });
       this.targets = null;
     }
     draw(material, target) {
@@ -558,7 +583,32 @@
       this.renderer.setRenderTarget(target);
       this.renderer.render(this.quadScene, this.quadCamera);
     }
+    /**
+     * The shadow map is only drawn as often as anybody could tell. The light
+     * keeps casting: switching that would compile every material again.
+     */
+    updateShadow() {
+      var shadow = this.sun.shadow, bright = this.sheltered ? 0 : this.sun.intensity;
+      this.shadowWait = (this.shadowWait || 0) + 1;
+      var due = !shadow.map || this.shadowWait >= (bright > 0.5 ? 1 : 3) && bright > 0.02;
+      shadow.autoUpdate = false;
+      if (due) { shadow.needsUpdate = true; this.shadowWait = 0; }
+    }
+    /** Metres from the camera at which water or fog has swallowed everything. */
+    sightRange(camera) {
+      if (this.dive.w > 0 && this.quality !== "low") return DIVE_SIGHT;
+      return FOG_SIGHT / atmos[3] * Math.exp(Math.max(0, camera.position.y) / atmos[11] / 1.3);
+    }
     render(camera) {
+      var far = camera.far;
+      this.updateShadow();
+      camera.far = Math.min(far, this.sightRange(camera));
+      if (camera.far !== far) camera.updateProjectionMatrix();
+      this.sky.visible = !this.sheltered && camera.far !== DIVE_SIGHT;
+      this.renderPasses(camera);
+      if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+    }
+    renderPasses(camera) {
       var renderer = this.renderer;
       if (this.quality === "low") { renderer.render(this.scene, camera); return; }
       var size = renderer.getDrawingBufferSize(this.sizeTmp || (this.sizeTmp = new this.THREE.Vector2()));
@@ -579,12 +629,19 @@
         u.uTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
         u.uProjScale.value = camera.projectionMatrix.elements[0] * 0.5;
         this.draw(p.ao, t.ao);
+        u = p.aoBlur.uniforms;
+        u.tMap.value = t.ao.texture;
+        u.uTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
+        this.draw(p.aoBlur, t.aoSoft);
       }
       /* Shafts only while the sun is in or near the picture. */
       var sun = this.tmp.copy(this.sunDir).transformDirection(camera.matrixWorldInverse);
       var facing = -sun.z, shaft = 0;
-      if (facing > 0.15 && this.sunDir.y > -0.03) {
-        shaft = Math.min(1, (facing - 0.15) * 2.5) * (1 - this.night);
+      if (facing > 0.15 && this.sunDir.y > -0.03 && !this.sheltered) {
+        /* A closed cover lets no beam through. */
+        shaft = Math.min(1, (facing - 0.15) * 2.5) * (1 - this.night) * this.beam;
+      }
+      if (shaft > 0.02) {
         u = p.shafts.uniforms;
         var e = camera.projectionMatrix.elements;
         u.uSunUv.value.set(sun.x / facing * e[0] * 0.5 + 0.5, sun.y / facing * e[5] * 0.5 + 0.5);
@@ -593,7 +650,7 @@
         u.tDepth.value = depth;
         u.uInvProj.value = camera.projectionMatrixInverse;
         this.draw(p.shafts, t.shafts);
-      }
+      } else shaft = 0;
       /* Bloom: blur by walking down and back up the size chain. */
       var from = t.scene.texture, fw = t.w, fh = t.h;
       for (i = 0; i < t.bloom.length; i++) {
@@ -612,7 +669,7 @@
       }
       u = p.final.uniforms;
       u.tScene.value = t.scene.texture;
-      u.tAO.value = t.ao.texture;
+      u.tAO.value = t.aoSoft.texture;
       u.tDepth.value = depth;
       u.uInvProj.value = camera.projectionMatrixInverse;
       u.uCamera.value = camera.matrixWorld;
@@ -650,9 +707,9 @@
       if (level === "low") {
         this.scene.environment = null;
       } else this.envHour = -99;
-      var octaves = level === "low" ? 3 : 5;
-      if (this.sky.material.defines.OCTAVES !== octaves) {
-        this.sky.material.defines.OCTAVES = octaves;
+      var detail = skyDetail(level);
+      if (this.sky.material.defines.OCTAVES !== detail.OCTAVES) {
+        this.sky.material.defines = detail;
         this.sky.material.needsUpdate = true;
       }
     }

@@ -169,58 +169,43 @@ assets, materials, lighting, vegetation, and performance optimization.
 
 #### Performance audit findings
 
-- [ ] Hide the outside world (forest, grass, undergrowth, sea, weather,
-      wildlife, distant islands) when deep inside a cave with no sight to the
-      mouth or windows (`places.js`, `atmosphere.js` `CAVE_GLSL`).
-- [ ] Disable sun shadow casting (`sun.castShadow = this.sun.intensity > 0.02`)
-      at night and under thick storm clouds (`atmosphere.js`).
-- [ ] Shorten view distances / cull distant land geometry when underwater
-      (`atmosphere.dive.w > 0`) or in dense fog/rain (`weather.js`).
-- [ ] Remove unnecessary `frustumCulled = false` or split large meshes into
-      cullable sectors/quadrants: `forage.js` meshes, `sea-life.js`
-      (`fishMesh`, `starMesh`, `spiralMesh`, `bivalveMesh`), `animal-models.js`
-      skinned meshes, and `distant-islands.js` (merged into 2 meshes).
-      (`groundSets` was split into 4 cullable quarters in `6f53efb`, though
-      each quarter still allocates the full `cfg.count` capacity.)
-- [ ] Disable `castShadow` on underwater finds (`starMesh`, `spiralMesh`,
-      `bivalveMesh` in `sea-life.js`) and tiny interior/cabinet details
-      (e.g. knobs, crates, jars in `game-app.js`).
-- [ ] Throttle or pause 3D rendering and background world ticks when obscured
-      by full overlays/dialogs (e.g. `restartOverlay`, expanded map) and trim
-      unneeded simulation in menu mode (`game-app.js` `frame()`/`update()`).
-- [ ] Reduce `discard` usage in `addTreeFade()` (`game-app.js`) so opaque trees
-      outside LOD blend bands keep early-Z / Hi-Z rejection (especially on
-      mobile TBDR GPUs).
-- [ ] Optimize post-processing in `atmosphere.js`: replace the 4x4 (16-tap)
-      full-res AO blur in the final pass with a separable half-res blur, skip
-      the 28-tap sun-shaft pass under heavy cloud cover/fog, evaluate
-      `samples: 4/2` MSAA on `HalfFloatType` (and `antialias: true` on the
-      default renderer), and reduce double 5-octave cloud noise evaluations in
-      the sky shader where possible.
-- [ ] Trim expensive triplanar rock shader sampling on distant cliffs/rocks
-      (currently up to 16 texture taps per pixel in `nature-models.js`).
-- [ ] Evaluate or reduce permanent `backdrop-filter: blur(...)` plates over
-      the live 3D canvas (`index.html`), especially for mobile and Safari.
-- [ ] Avoid full `geometry.clone()` per chunk/part/LOD in
-      `ensureFadeAttribute()` and `InstanceBatcher.addView` (`game-app.js`);
-      share base vertex/index buffers via `InstancedBufferGeometry` with a
-      per-mesh `aFade` attribute to cut VRAM and chunk-build cost.
-- [ ] Gate `InstanceBatcher.flush()` and `pickView()` (`game-app.js`) on real
-      changes / movement thresholds instead of scanning and re-uploading every
-      frame / 0.45 s.
-- [ ] Time-slice `refreshLocalGround()` (`game-app.js`, like
-      `GroundCover.Grass.update`) to avoid frame hitches every 7 m walked, and
-      skip underwater sets when far from water.
-- [ ] Move `volcanoSmoke` / `volcanoEmbers` particle motion from CPU buffer
-      uploads (`animateWorld()` in `game-app.js`) into a vertex shader, and
-      skip updates when out of view or inside caves.
-- [ ] Track active sets instead of scanning all `nodes` in `regrowNodes()` and
-      all `boulders` in `animateBuildings()` (`game-app.js`), reuse
-      `Set`/`Map` instances in `updateTreeFading()`, and write
-      `compassStrip` / `updateWaypointHud()` DOM styles/text only when values
-      change.
+Done and measured (draw calls and triangles of one frame, old -> new; the
+pictures stayed the same):
+
+- [x] Deep in a cave the outside world is not drawn unless the mouth or a
+      window is in the picture (`CaveField.exitsFrom`, `outsideUnseen()`):
+      pool cave 535 -> 36 calls, mine 561 -> 22.
+- [x] The shadow map is not redrawn at night, deep in caves, and only every
+      third frame under a closed cover (`Atmosphere.updateShadow`): night
+      612 -> 458 calls. `sun.castShadow` stays on, because switching it would
+      compile every material again at dusk.
+- [x] The far plane ends where water or haze has swallowed everything
+      (`Atmosphere.sightRange`): under water 731 -> 99 calls.
+- [x] Animals, forage and shells are culled, every distant island has a mesh of
+      its own; shells and the jars in cabinets cast no shadows.
+- [x] AO blur at half resolution in four taps, plus one tap in the final pass
+      (was 16 per pixel, same result); no sun shafts under a closed cover;
+      cheaper cloud shading; no multisampling of the canvas itself unless the
+      game starts with `?graphics=low`.
+- [x] No `backdrop-filter` on permanent HUD plates, only on open dialogs.
+- [x] Chunk geometries share their vertices (`sharedGeometry`), `pickView()`
+      uploads only changes, `refreshLocalGround()` is spread over frames.
+- [x] Volcano smoke and embers move in the vertex shader; active set for
+      boulders, `regrowNodes()` twice a second, HUD writes only on change.
+- [x] The picture rests behind the restart dialog.
+
+Open:
+
+- [ ] Trim the simulation in menu mode and behind the expanded map.
+- [ ] Reduce `discard` in `addTreeFade()` so opaque trees outside the blend
+      bands keep early-Z. Needs separate materials (more draw calls): measure
+      on a real phone GPU first.
+- [ ] Trim the triplanar rock shader on distant cliffs (up to 16 texture taps
+      per pixel in `nature-models.js`); measure on a real GPU.
+- [ ] Evaluate `samples: 4/2` MSAA on the `HalfFloatType` target on a real GPU.
+- [ ] Ground set quarters still allocate the full `cfg.count` each.
 - [ ] Check whether occlusion culling behind hills, cliffs, or the volcano is
-      worth adding after the cheaper culling wins above are measured.
+      worth adding.
 
 ### Visual rules to preserve
 

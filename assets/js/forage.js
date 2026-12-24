@@ -65,7 +65,6 @@
         InselAdventure.Undergrowth.geometry(THREE, entry.type),
         material, 90);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       mesh.count = 0;
       root.add(mesh);
@@ -164,6 +163,7 @@
       Object.keys(meshes).forEach(function (type) {
         meshes[type].count = Math.min(counts[type] || 0, 90);
         meshes[type].instanceMatrix.needsUpdate = true;
+        meshes[type].computeBoundingSphere();
       });
     }
 

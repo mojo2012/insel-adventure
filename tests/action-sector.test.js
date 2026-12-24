@@ -73,7 +73,10 @@ test("the sector is wired into the game, Mockup B style", () => {
   assert.ok(app.includes("computeLineDistances()"));
   assert.ok(app.includes("groundH(x, z)"));
   // Greenish when applicable, reddish when not; target ring highlighted.
-  assert.ok(app.includes("valid ? 0x9fe8b0 : 0xe86a5a"));
+  assert.match(app, /valid: \{ fill: new THREE\.Color\(0x9fe8b0\)/);
+  assert.match(app, /idle: \{ fill: new THREE\.Color\(0xe86a5a\)/);
+  // It fades and stands back behind the ring instead of switching.
+  assert.ok(app.includes("fadeSector(dt);"));
   assert.ok(app.includes("sectorState.valid ? 0xb8ffc4 : 0xfff1cf"));
   assert.ok(html.includes("zeigt ein Sektor am Boden vor dir seine Reichweite"));
 });

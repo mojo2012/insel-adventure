@@ -424,8 +424,6 @@
     var bivalveMesh = new THREE.InstancedMesh(bivalveShellGeometry(THREE), shellMat, 80);
     [starMesh, spiralMesh, bivalveMesh].forEach(function (m) {
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.frustumCulled = false;
-      m.castShadow = true;
       m.count = 0;
       root.add(m);
     });
@@ -580,6 +578,7 @@
       [starMesh, spiralMesh, bivalveMesh].forEach(function (m) {
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        m.computeBoundingSphere();
       });
     }
 

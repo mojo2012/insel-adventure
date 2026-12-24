@@ -154,6 +154,37 @@
       return Math.max(0.012, light);
     }
 
+    /**
+     * The mouth and the windows that can be seen from a point, as spheres
+     * { x, y, z, r } in the world; null close to the mouth. Walls are taken
+     * thinner than they are, so that none is ever missing.
+     */
+    exitsFrom(x, y, z) {
+      var self = this, from = this.toLocal(x, z), up = y - this.place.h;
+      if (from.z > -5) return null;
+      if (!this.exits) {
+        this.exits = [[0.5, 0, 0, this.door.r, this.door.h]].concat((this.plan.windows || []).map(function (w) { return w[1]; }));
+      }
+      return this.exits.filter(function (e) {
+        for (var i = -2; i <= 2; i++) for (var j = 0; j <= 3; j++) {
+          if (self.clear(from.x, up, from.z, e[1] + e[3] * i / 2, e[2] + 0.1 + e[4] * j / 3, e[0])) return true;
+        }
+        return false;
+      }).map(function (e) {
+        var at = self.toWorld(e[1], e[0]);
+        return { x: at.x, y: self.place.h + e[2] + e[4] / 2, z: at.z, r: Math.hypot(e[3], e[4] / 2) + 1 };
+      });
+    }
+    /** Free way between two local points, walls half a metre thinner. */
+    clear(x, y, z, tx, ty, tz) {
+      var steps = Math.ceil(Math.hypot(tx - x, ty - y, tz - z) / 0.6);
+      for (var i = 1; i < steps; i++) {
+        var t = i / steps;
+        if (this.probe(mix(x, tx, t), mix(y, ty, t), mix(z, tz, t)).wall > 0.6) return false;
+      }
+      return true;
+    }
+
     /** In the open space of the cave with the feet at height y? */
     contains(x, z, y) {
       if (!this.near(x, z)) return false;
