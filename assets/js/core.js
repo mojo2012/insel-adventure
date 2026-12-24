@@ -766,6 +766,223 @@
   PalmHabitatRules.BAND_MAX_HEIGHT = 8.5;
 
   /**
+   * Drinking rules: fresh water (river, lake, well) can be drunk and
+   * used to fill the vessel; seawater can do neither. The seawater
+   * hint is attempt-only: merely approaching, wading, swimming or
+   * diving in the sea must never produce it. That is why the two
+   * decisions are separate pure functions:
+   *
+   * - contextAction() is what the proximity prompt may offer. In the
+   *   sea it offers a neutral "drink" action while wading (nothing
+   *   while swimming or diving, where the dive action wins), and it
+   *   never returns the seawater hint itself.
+   * - vesselOutcome() is what an explicit drink/fill attempt (key R,
+   *   the inventory or build-panel vessel button) does. Only this
+   *   attempt - or selecting the neutral context drink action - may
+   *   surface the hint, once per attempt.
+   *
+   * Fresh water always wins over salt water (river mouths), a vessel
+   * that still holds fresh water is drunk from even at sea, and
+   * without a vessel the attempt stays a crafting attempt. The
+   * caller feeds in the measured context and turns the result into
+   * prompts, toasts and sound; this class never touches the DOM.
+   */
+  class DrinkRules {
+    /**
+     * @param ctx {{fresh:boolean, salt:boolean, swimming:boolean,
+     *   diving:boolean, vesselOwned:boolean, vesselWater:number,
+     *   thirst:number}}
+     * @returns {"drink"|"fill"|"saltDrink"|null} the context action
+     *   the prompt may offer, or null for no water action.
+     */
+    static contextAction(ctx) {
+      if (ctx.fresh) {
+        return ctx.thirst > 96 && ctx.vesselOwned && ctx.vesselWater < 3
+          ? "fill" : "drink";
+      }
+      if (ctx.salt && !ctx.swimming && !ctx.diving) return "saltDrink";
+      return null;
+    }
+
+    /**
+     * @param ctx the contextAction() context plus {resting:boolean}
+     * @returns {"fill"|"saltWater"|"drinkVessel"|"craftVessel"|"standUp"}
+     *   "saltWater" means: show the seawater hint for this attempt.
+     */
+    static vesselOutcome(ctx) {
+      if (ctx.resting) {
+        return ctx.vesselOwned && ctx.vesselWater > 0
+          ? "drinkVessel" : "standUp";
+      }
+      if (!ctx.vesselOwned) return "craftVessel";
+      if (ctx.fresh && ctx.vesselWater < 3) return "fill";
+      if (ctx.salt && !ctx.fresh && ctx.vesselWater <= 0) return "saltWater";
+      return "drinkVessel";
+    }
+  }
+
+  /**
+   * Dug-pit rules: what a hole can become, decided only when the
+   * player opens the pit menu and picks a choice - digging itself
+   * never prompts about planting. A pit is open (menu state, maybe
+   * deepened), planted with one fruit and covered, or a small seep
+   * ("Wasserloch") that slowly refills. The seep is deliberately
+   * weaker than a built well: at most three sips, refilling over
+   * hours, while the well is unlimited.
+   *
+   * Fruit: an apple grows an apple tree (small after two days, fruit
+   * after four, as before), berries a berry bush (fruit after two
+   * days), and a coconut a palm - but only in the coastal palm
+   * habitat, so planted palms obey the same beach-only rule as wild
+   * ones. Planting consumes exactly one fruit.
+   *
+   * Digging for water deepens the pit (stages 1-3) and succeeds by
+   * site: low, moist ground near a river or lake is good; high,
+   * dry, steep or rocky ground is poor; at the beach the seep is
+   * salt water and not drinkable. The caller feeds in the measured
+   * site and a random roll and turns the outcome into the world.
+   */
+  class PitRules {
+    /** Plantable fruits with growth and harvest timing. */
+    static fruitInfo(type) {
+      return PitRules.FRUITS[type] || null;
+    }
+
+    /**
+     * Menu options for planting: one entry per fruit with the carried
+     * count and, when disabled, the reason code ("none" = no fruit
+     * carried, "palmHabitat" = coconut outside the beach band).
+     */
+    static fruitOptions(inv, palmHabitat) {
+      return Object.keys(PitRules.FRUITS).map(function (type) {
+        var count = Math.max(0, Math.floor(Number(inv && inv[type]) || 0));
+        var reason = count <= 0 ? "none"
+          : type === "coconut" && !palmHabitat ? "palmHabitat" : null;
+        return { type: type, count: count, enabled: !reason, reason: reason };
+      });
+    }
+
+    /**
+     * Plant one fruit: consumes exactly one from the inventory on
+     * success and nothing on failure.
+     * @returns {{ok:boolean, reason:string|null}}
+     */
+    static plant(inv, type, palmHabitat) {
+      var option = PitRules.fruitOptions(inv, palmHabitat)
+        .filter(function (o) { return o.type === type; })[0];
+      if (!option) return { ok: false, reason: "unknown" };
+      if (!option.enabled) return { ok: false, reason: option.reason };
+      inv[type] -= 1;
+      return { ok: true, reason: null };
+    }
+
+    /**
+     * Chance (0.03-0.92) that deepening a pit at this site reaches
+     * groundwater. `depth` is the stage the pit reaches with this
+     * attempt (2 or 3); deeper is better, but never certain.
+     * @param site {{height:number, moisture:number, slope:number,
+     *   freshDistance:number, shoreDistance:number, depth:number}}
+     *   height/shoreDistance in metres, moisture about -1..1,
+     *   freshDistance metres to the nearest river or lake shore.
+     */
+    static waterChance(site) {
+      var clamp = MathUtils.clamp;
+      var chance = 0.08;
+      chance += clamp(site.moisture, -1, 1) * 0.18;
+      var near = clamp(1 - site.freshDistance / 140, 0, 1);
+      chance += 0.42 * Math.pow(near, 1.5);
+      chance += 0.18 * clamp(1 - (site.height - 4) / 36, 0, 1);
+      chance -= 0.15 * clamp((site.height - 40) / 60, 0, 1);
+      chance -= 0.25 * clamp(site.slope / 0.65, 0, 1);
+      chance += (clamp(site.depth, 1, PitRules.MAX_DEPTH) - 1) * 0.12;
+      return clamp(chance, 0.03, 0.92);
+    }
+
+    /** True where groundwater would be brackish sea water. */
+    static isSaltSite(site) {
+      return site.shoreDistance < 30 && site.height < 3;
+    }
+
+    /**
+     * Outcome of one water-digging attempt for a roll in [0, 1):
+     * "fresh" seep, "salt" seep at the beach, or "dry" deeper hole.
+     */
+    static waterOutcome(site, roll) {
+      if (roll >= PitRules.waterChance(site)) return "dry";
+      return PitRules.isSaltSite(site) ? "salt" : "fresh";
+    }
+
+    /** Seep water (sips) after refilling for `hours`, capped. */
+    static refill(amount, hours) {
+      return MathUtils.clamp(
+        amount + Math.max(0, hours) * PitRules.REFILL_PER_HOUR,
+        0, PitRules.WATER_CAPACITY);
+    }
+
+    /**
+     * Save entry for one pit. The first four fields are the old
+     * format ([x, z, plantedAt, lastHarvest]); fruit, depth, seep
+     * water and its refill timestamp follow, so older builds ignore
+     * the tail and older saves migrate through migrateHole().
+     */
+    static serializeHole(hole) {
+      return [hole.x, hole.z,
+        hole.plantedAt == null ? null : hole.plantedAt,
+        hole.lastHarvest || 0,
+        hole.fruit || null,
+        hole.depth || 1,
+        hole.water == null ? null : hole.water,
+        hole.waterAt || 0];
+    }
+
+    /**
+     * Read a save entry of any age into pit state, or null when the
+     * entry is unusable. Old open pits migrate to the menu state
+     * (depth 1, no fruit, no water); old planted pits are apple
+     * trees, the only fruit that could be planted then.
+     */
+    static migrateHole(entry) {
+      if (!Array.isArray(entry) ||
+          !isFinite(entry[0]) || !isFinite(entry[1])) return null;
+      var plantedAt = entry[2] == null || !isFinite(entry[2])
+        ? null : Math.max(0, entry[2]);
+      var fruit = PitRules.FRUITS[entry[4]] ? entry[4]
+        : plantedAt != null ? "apple" : null;
+      var water = plantedAt == null && isFinite(entry[6])
+        ? MathUtils.clamp(entry[6], 0, PitRules.WATER_CAPACITY) : null;
+      return {
+        x: entry[0], z: entry[1],
+        plantedAt: plantedAt,
+        lastHarvest: isFinite(entry[3]) ? Math.max(0, entry[3]) : 0,
+        fruit: fruit,
+        depth: Math.floor(MathUtils.clamp(
+          isFinite(entry[5]) ? entry[5] : 1, 1, PitRules.MAX_DEPTH)),
+        water: water,
+        waterAt: isFinite(entry[7]) ? Math.max(0, entry[7]) : 0
+      };
+    }
+  }
+  PitRules.MAX_DEPTH = 3;
+  /* Sips a seep holds at most; one sip is one drink or one vessel sip. */
+  PitRules.WATER_CAPACITY = 3;
+  /* One sip every three game hours: a full seep takes nine hours. */
+  PitRules.REFILL_PER_HOUR = 1 / 3;
+  PitRules.FRUITS = Object.freeze({
+    apple: Object.freeze({
+      plantLabel: "Apfel", treeLabel: "Apfelbaum", ownLabel: "Dein Apfelbaum", pronoun: "er",
+      sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
+    }),
+    berry: Object.freeze({
+      plantLabel: "Beeren", treeLabel: "Beerenstrauch", ownLabel: "Dein Beerenstrauch", pronoun: "er",
+      sproutDays: 0.4, matureDays: 2, harvest: 3, regrowHours: 24
+    }),
+    coconut: Object.freeze({
+      plantLabel: "Kokosnuss", treeLabel: "Palme", ownLabel: "Deine Palme", pronoun: "sie",
+      sproutDays: 1, matureDays: 6, harvest: 2, regrowHours: 48
+    })
+  });
+
+  /**
    * Factory for the serializable player/game state. Transient interaction
    * references (nearNode etc.) are kept here for the presentation layer but
    * are never written to the save file.
@@ -816,6 +1033,8 @@
   InselAdventure.SeaLifeRules = SeaLifeRules;
   InselAdventure.ForageRules = ForageRules;
   InselAdventure.PalmHabitatRules = PalmHabitatRules;
+  InselAdventure.DrinkRules = DrinkRules;
+  InselAdventure.PitRules = PitRules;
   InselAdventure.GameState = GameState;
 
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure;

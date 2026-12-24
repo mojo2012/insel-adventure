@@ -48,8 +48,10 @@
     return shared;
   }
 
-  /** Shape of one pit: height above the ground by offset from its middle. */
-  function shapeOf(seed) {
+  /** Shape of one pit: height above the ground by offset from its middle.
+      depthScale > 1 is a pit deepened while digging for water. */
+  function shapeOf(seed, depthScale) {
+    var depth = DEPTH * (depthScale || 1);
     var r = tools.randomSource(seed), p1 = r() * 6.283, p2 = r() * 6.283, heapAngle = r() * 6.283;
     var hx = Math.cos(heapAngle) * 1.62, hz = Math.sin(heapAngle) * 1.62;
     function edge(a) { return RADIUS * (1 + 0.07 * Math.sin(a * 3 + p1) + 0.05 * Math.sin(a * 5 + p2)); }
@@ -69,11 +71,12 @@
       open: function (x, z) {
         var d = Math.hypot(x, z) / edge(Math.atan2(z, x));
         var rim = 0.045 * smooth(0.92, 1.08, d) * smooth(1.6, 1.1, d);
-        return -DEPTH * (1 - smooth(0.52, 1.0, d)) + rim + Math.max(0, heap(x, z)) + 0.02 * rough(x, z) * smooth(1.7, 1.1, d);
+        return -depth * (1 - smooth(0.52, 1.0, d)) + rim + Math.max(0, heap(x, z)) + 0.02 * rough(x, z) * smooth(1.7, 1.1, d);
       },
+      /* Covered again after planting: a low mound of loose soil. */
       filled: function (x, z) {
         var d = Math.hypot(x, z) / edge(Math.atan2(z, x));
-        return 0.10 * smooth(1.25, 0.2, d) + 0.018 * rough(x, z) * smooth(1.25, 0.8, d);
+        return 0.17 * smooth(1.25, 0.2, d) + 0.018 * rough(x, z) * smooth(1.25, 0.8, d);
       }
     };
   }
@@ -127,7 +130,7 @@
    * above the ground.
    */
   function create(THREE, options, filled) {
-    var shape = shapeOf(options.seed), r = tools.randomSource(options.seed + 9), ground = options.groundAt;
+    var shape = shapeOf(options.seed, options.depthScale), r = tools.randomSource(options.seed + 9), ground = options.groundAt;
     var mats = materials(THREE), group = new THREE.Group(), soup = new Soup();
     var humus = [0.17, 0.115, 0.070], clay = [0.34, 0.225, 0.130], dry = [0.38, 0.28, 0.18];
     /* On the beach the pit is dug into sand, damp further down. */
@@ -135,13 +138,13 @@
     var ring = function (f) { return function (a) { return shape.edge(a) * f; }; };
     if (filled) {
       earth(soup, [0.001, 0.25, 0.5, 0.75, 0.95, 1.1, 1.25].map(ring), 30, function (x, z) { return ground(x, z) + 0.012; }, shape.filled, function (x, y, z, edge) {
-        var t = clamp01(y / 0.12); return humus.map(function (c, i) { return mix(c * 0.9, dry[i] * 0.8, t); }).concat(2 * smooth(1.05, 0.72, edge));
+        var t = clamp01(y / 0.19); return humus.map(function (c, i) { return mix(c * 0.9, dry[i] * 0.8, t); }).concat(2 * smooth(1.05, 0.72, edge));
       });
     } else {
       earth(soup, [0.001, 0.2, 0.38, 0.52, 0.62, 0.71, 0.79, 0.87, 0.94, 1.0, 1.07, 1.16, 1.3, 1.48, 1.68].map(ring), 44, function (x, z) { return ground(x, z) + 0.012 * smooth(1.9, 1, Math.hypot(x, z)); },
         function (x, z) { return Math.min(shape.open(x, z) - Math.max(0, shape.heap(x, z)), 0.2); }, function (x, y, z, edge) {
           /* Dark humus on top, paler clay below, little light at the bottom. */
-          var deep = clamp01(-y / DEPTH), layer = smooth(0.22, 0.40, deep + 0.04 * shape.rough(x, z)), light = mix(1, 0.34, Math.pow(deep, 0.8));
+          var deep = clamp01(-y / (DEPTH * (options.depthScale || 1))), layer = smooth(0.22, 0.40, deep + 0.04 * shape.rough(x, z)), light = mix(1, 0.34, Math.pow(deep, 0.8));
           return humus.map(function (c, i) { return mix(y > 0.03 ? mix(c, dry[i], 0.6) : c, clay[i], layer) * light; }).concat(2 * smooth(1.02, 0.72, edge));
         });
       /* The dug-out heap, pale and dry on top. */
@@ -216,5 +219,28 @@
     return m;
   }
 
-  InselAdventure.PitModel = { RADIUS: RADIUS, create: create, seedling: seedling };
+  /**
+   * Water surface of a seep pit: a still disc near the pit bottom
+   * that rises and widens with the fill level (0..1). The caller
+   * positions it at the pit origin; the disc carries its own height.
+   */
+  function waterSurface(THREE, level, depthScale) {
+    var fill = clamp01(level);
+    var bottom = -DEPTH * (depthScale || 1);
+    var geo = new THREE.CircleGeometry(0.34 + 0.30 * fill, 26);
+    var mat = new THREE.MeshStandardMaterial({
+      color: 0x2e7fa8, transparent: true, opacity: 0.55 + 0.35 * fill,
+      roughness: 0.15, metalness: 0
+    });
+    var disc = new THREE.Mesh(geo, mat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = bottom + 0.10 + 0.34 * fill;
+    disc.receiveShadow = true;
+    return disc;
+  }
+
+  InselAdventure.PitModel = {
+    RADIUS: RADIUS, DEPTH: DEPTH, create: create, seedling: seedling,
+    waterSurface: waterSurface
+  };
 })(typeof window !== "undefined" ? window : globalThis);

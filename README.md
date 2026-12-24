@@ -4,7 +4,7 @@ A 3D browser survival game built with [Three.js](https://threejs.org/).
 You are stranded on a huge procedural island with steep cliffs, deep
 gorges, high plateaus, dense forests and giant trees. Gather coconuts,
 apples, berries, wood and stone, fell trees with your axe, plant your
-own apple trees, build anything from a sleeping mat to a proper house,
+own fruit trees and berry bushes (palms only on the beach), build anything from a sleeping mat to a proper house,
 a storage cabinet and a stone well, smash large boulders with your
 hammer, and survive the night. You start with an axe, a shovel and a
 hammer on your tool belt, and stone is plentiful: whole stone fields
@@ -19,7 +19,9 @@ sand and on the seabed: craft a fishing rod, cast where you can see
 fish, or dive down and search the bottom yourself.
 
 Watch your health, hunger, thirst and stamina. Drink directly from
-rivers, lakes and wells (seawater does not help), carry water in a
+rivers, lakes, wells and seep pits you dug yourself (seawater does not help — the game only says
+so when you actually try to drink or fill your vessel in the sea,
+never just for approaching, wading, swimming or diving), carry water in a
 drinking vessel made from a coconut, and rest or lie down to recover
 your stamina after long walks. Cliff faces cannot be climbed — look for
 trails, ramps, saddles, fords and log bridges, and mind the fall damage
@@ -302,9 +304,9 @@ known from the start (build menu, key `B`):
 | Item | Cost | Use |
 | --- | --- | --- |
 | Axe | 3 wood, 2 stone | Fell trees for wood |
-| Shovel | 2 wood, 3 stone | Dig holes; plant an apple and a small tree grows within 2 days, bearing apples after 4 days |
+| Shovel | 2 wood, 3 stone | Dig holes. At a hole the action key opens a menu: put a fruit in and cover it (apple tree bearing after 4 days, berry bush after 2, palm on the beach after 6), or dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry |
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
-| Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes or wells (3 sips), drink on the go |
+| Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
 
 ## Building
@@ -317,7 +319,7 @@ known from the start (build menu, key `B`):
 | Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
 | Hut | 10 wood, 4 stone | Hammer required; enterable |
 | House | 15 wood, 4 stone | Hammer required; enterable, windows, chimney, porch |
-| Well | 12 stone | Hammer and shovel required; drink and fill your vessel |
+| Well | 12 stone | Hammer and shovel required; drink and fill your vessel without limit (a dug seep holds only a few sips) |
 
 Building placement rejects cliff faces, water and trees in the
 footprint; building clears streamed forest from the plot.
@@ -360,7 +362,7 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Mouse wheel | Camera distance |
-| E | Context action: gather, chop, dig, plant, drink, open cabinet, smash boulder, sleep; pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; search the seabed while diving |
+| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep; at a dug hole it opens the pit menu (plant fruit / dig for water / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; search the seabed while diving |
 | F | Eat |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
@@ -429,7 +431,10 @@ Three.js dependency and can be tested in Node.
   (rocks, trunks, every plank wall of the stranded boats) and soft bushes
   that slow the player down and only have a solid core
 - `assets/js/pit-model.js` — `PitModel`: dug pits as real hollows with
-  heap, clods and roots; the terrain shader leaves out the ground there
+  heap, clods and roots, deepened stages, the soil mound over a planted
+  fruit and the seep water surface; the terrain shader leaves out the
+  ground there. Planting, groundwater and save-migration rules live in
+  `core.js` (`PitRules`)
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds

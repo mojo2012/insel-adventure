@@ -5450,7 +5450,7 @@ function inventoryAction(type) {
 function toggleInventory(force) {
   var open = force != null ? force : !S.inventoryOpen;
   if (open && S.mode !== "playing") return;
-  if (open) { toggleBuild(false); closeStorage(); }
+  if (open) { toggleBuild(false); closeStorage(); closePitMenu(); }
   S.inventoryOpen = open;
   if (open) {
     /* No stuck movement keys while rummaging. */
@@ -5914,7 +5914,7 @@ function objectives() {
     { text: "Sammle Essen (Kokosnüsse, Äpfel und Beeren)", prog: Math.min(S.totals.food, 3) + "/3", done: S.totals.food >= 3 },
     { text: "Sammle Holz und Stein — Axt (Taste 1) fällt Bäume, Hammer (Taste 3) zertrümmert Felsen in den Steinfeldern", prog: Math.min(S.totals.wood, 5) + "/5 · " + Math.min(S.totals.stone, 3) + "/3", done: S.totals.wood >= 5 && S.totals.stone >= 3 },
     { text: "Baue ein Lagerfeuer (5 Holz, 3 Stein)", prog: "", done: campfires.length > 0 },
-    { text: "Grabe mit der Schaufel (Taste 2) ein Loch und pflanze einen Apfel", prog: Math.min(holes.filter(function (h) { return h.plantedAt != null; }).length, 1) + "/1", done: holes.some(function (h) { return h.plantedAt != null; }) },
+    { text: "Grabe mit der Schaufel (Taste 2) ein Loch und pflanze eine Frucht", prog: Math.min(holes.filter(function (h) { return h.plantedAt != null; }).length, 1) + "/1", done: holes.some(function (h) { return h.plantedAt != null; }) },
     { text: "Bastle ein Trinkgefäß aus einer Kokosnuss (Taste B)", prog: "", done: S.vessel.owned },
     { text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C", prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
     { text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz", prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
@@ -6215,6 +6215,7 @@ function drawMinimap() {
   cabinets.forEach(function (c) { dot(c.x, c.z, 5.5, "#a06a3a", "#fff2d8"); });
   holes.forEach(function (h) {
     if (h.plantedAt != null) dot(h.x, h.z, 5, "#7bc96f", "#1e4620");
+    else if (h.water != null) dot(h.x, h.z, 5, "#4fc3e8", "#14425c");
   });
   /* Player as an arrow in view direction. */
   var px = C + S.px * scale, pz = C + S.pz * scale;
@@ -6347,7 +6348,7 @@ function eat(type) {
   toast(type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
     : type === "crab" ? "Krebs gegessen. Knackig und gut."
     : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
-    : type === "apple" ? "Apfel gegessen. Knackig und süß! Mit der Schaufel kannst du einen pflanzen."
+    : type === "apple" ? "Apfel gegessen. Knackig und süß!"
     : IA.ForageRules.isMushroom(type)
       ? ITEMS[type].label + " gegessen. Waldfrisch und gut."
       : "Beeren gegessen. Süß!");
@@ -6823,7 +6824,7 @@ function stepAction(dt, wanting) {
 }
 function toggleBuild(force) {
   S.buildOpen = force != null ? force : !S.buildOpen;
-  if (S.buildOpen) { closeStorage(); toggleInventory(false); }
+  if (S.buildOpen) { closeStorage(); toggleInventory(false); closePitMenu(); }
   $("buildPanel").classList.toggle("open", S.buildOpen);
   ghostRing.visible = S.buildOpen && S.mode === "playing" &&
     buildTab !== "tools";
@@ -7384,25 +7385,52 @@ function regrowCheck() {
   });
 }
 
-/* ================= Digging holes and planting apples (shovel) =================
-   Dig a hole, put an apple in: small tree within two game days, apples after four. */
+/* ================= Dug pits: plant fruit or dig for water =================
+   Digging a hole only digs it - no planting prompt follows. Pressing
+   the action at an open pit opens the pit menu (openPitMenu), where
+   the player chooses: put a fruit in and cover it with soil (apple
+   tree, berry bush, or a palm in the beach band), dig deeper for
+   groundwater (a small seep that refills slowly, weaker than a
+   built well), or leave the hole as it is. Rules live in
+   IA.PitRules; this layer measures the site and shows the result. */
 var plantedLeafMat = null, plantedBarkMat = null;
 function holeAgeDays(hole) {
   if (hole.plantedAt == null) return -1;
   return Math.max(0, (absHours() - hole.plantedAt) / 24);
 }
-function holeFruitReady(hole) {
-  return hole.plantedAt != null && holeAgeDays(hole) >= 4 &&
-    absHours() - (hole.lastHarvest || 0) >= 24;
+function holeFruitInfo(hole) {
+  return IA.PitRules.fruitInfo(hole.fruit || "apple");
 }
-function makePlantedTree(hole, scale, fruit) {
+function holeFruitReady(hole) {
+  var info = holeFruitInfo(hole);
+  return hole.plantedAt != null && info &&
+    holeAgeDays(hole) >= info.matureDays &&
+    absHours() - (hole.lastHarvest || 0) >= info.regrowHours;
+}
+/* Pit depth stage 1-3 as a model scale for the hollow. */
+function pitDepthScale(hole) {
+  return 1 + ((hole.depth || 1) - 1) * 0.45;
+}
+/* Current seep water in sips, refilled lazily by elapsed game time. */
+function pitWaterAmount(hole) {
+  if (hole.water == null) return 0;
+  var now = absHours();
+  if (hole.waterAt && now > hole.waterAt) {
+    hole.water = IA.PitRules.refill(hole.water, now - hole.waterAt);
+  }
+  hole.waterAt = now;
+  return hole.water;
+}
+function ensurePlantedMats() {
   if (!plantedLeafMat) {
     plantedLeafMat = nature.leafMaterial(0xd6ecba);
     plantedBarkMat = new THREE.MeshStandardMaterial({ map: treeTex.bark, color: 0xb08a64, roughness: 1 });
     registerFadeUniformTree(
       [addTreeFade(plantedLeafMat), addTreeFade(plantedBarkMat)], null,
       function () {
-        return holes.filter(function (h) { return h.stage === "tree"; })
+        return holes.filter(function (h) {
+          return h.stage === "tree" && (h.fruit === "apple" || !h.fruit);
+        })
           .map(function (h) {
             var sc = (h.scale || 1) * config.treeScale;
             return {
@@ -7413,6 +7441,9 @@ function makePlantedTree(hole, scale, fruit) {
           });
       });
   }
+}
+function makePlantedTree(hole, scale, fruit) {
+  ensurePlantedMats();
   var g = new THREE.Group();
   var rnd = mulberry(9000 + hole.seed * 131);
   var trunk = new THREE.Mesh(treeGeo.trunk, plantedBarkMat);
@@ -7466,18 +7497,119 @@ function makePlantedTree(hole, scale, fruit) {
   g.scale.setScalar(scale);
   return g;
 }
+/* A palm grown from a planted coconut: same parts and proportions
+   as the wild beach palms, scaled by the growth stage. */
+var plantedPalmMats = null;
+function makePlantedPalm(hole, scale, fruit) {
+  if (!plantedPalmMats) {
+    plantedPalmMats = {
+      trunk: PARTS.palmTrunk.material.clone(),
+      frond: PARTS.frond.material.clone(),
+      heart: PARTS.palmHeart.material,
+      coconut: PARTS.coconut.material
+    };
+    plantedPalmMats.trunk.color.setHex(0xe6d8c0);
+    plantedPalmMats.frond.color.setHex(0xd0eab2);
+  }
+  var g = new THREE.Group();
+  var rnd = mulberry(12000 + hole.seed * 131);
+  var hgt = 7.2, wide = 1.22;
+  var lean = (rnd() - 0.5) * 0.16, dir = rnd() * Math.PI * 2;
+  var trunk = new THREE.Mesh(treeGeo.palmTrunk, plantedPalmMats.trunk);
+  trunk.scale.set(wide, hgt, wide);
+  trunk.quaternion.copy(qEuler(Math.sin(dir) * lean, rnd() * 6.283, -Math.cos(dir) * lean));
+  trunk.castShadow = true;
+  g.add(trunk);
+  var top = axisPoint(0, 0, 0, trunk.quaternion, wide, hgt, wide,
+    TRUNK_SHAPES.palmTrunk.bend, 1, 0);
+  var heart = 0.105 * wide;
+  var heartMesh = new THREE.Mesh(treeGeo.palmHeart, plantedPalmMats.heart);
+  heartMesh.position.set(top.x, top.y + heart, top.z);
+  heartMesh.scale.set(heart, heart * 2.6, heart);
+  heartMesh.castShadow = true;
+  g.add(heartMesh);
+  if (fruit) {
+    for (var n = 0; n < 6; n++) {
+      var na = n * 2.1 + rnd() * 0.8, size = 1.15 + rnd() * 0.35;
+      var nut = new THREE.Mesh(treeGeo.coconut, plantedPalmMats.coconut);
+      nut.position.set(
+        top.x + Math.cos(na) * (heart * 1.05 + 0.10 * size),
+        top.y - (0.02 + (n % 3) * 0.085) ,
+        top.z + Math.sin(na) * (heart * 1.05 + 0.10 * size));
+      nut.scale.setScalar(size / config.treeScale);
+      nut.castShadow = true;
+      g.add(nut);
+    }
+  }
+  for (var f = 0; f < 17; f++) {
+    var age = f / 16, len = (f < 4 ? 2.7 + age * 5 : 4.35 - age * 0.55 + rnd() * 0.6);
+    var frond = new THREE.Mesh(treeGeo.frond, plantedPalmMats.frond);
+    frond.position.set(top.x, top.y + heart * (1.9 - age * 1.7), top.z);
+    frond.quaternion.copy(qYawPitch(
+      f * 2.39996 + rnd() * 0.55,
+      -0.22 + Math.pow(age, 0.85) * 1.34 + (rnd() - 0.5) * 0.22));
+    frond.scale.set(len * 0.46, len, len);
+    frond.castShadow = true;
+    g.add(frond);
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
+/* A berry bush grown from planted berries. */
+function makeBerryBush(hole, scale, fruit) {
+  ensurePlantedMats();
+  var g = new THREE.Group();
+  var rnd = mulberry(15000 + hole.seed * 131);
+  var blobs = [
+    { x: 0, y: 0.85, z: 0, rad: 1.05 },
+    { x: 0.75, y: 0.62, z: 0.3, rad: 0.72 },
+    { x: -0.7, y: 0.66, z: -0.25, rad: 0.76 },
+    { x: 0.1, y: 0.58, z: 0.78, rad: 0.66 }
+  ];
+  blobs.forEach(function (b) {
+    var blob = new THREE.Mesh(treeGeo.canopy, plantedLeafMat);
+    blob.position.set(b.x, b.y, b.z);
+    blob.scale.set(b.rad, b.rad * 0.78, b.rad);
+    blob.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6);
+    blob.castShadow = true;
+    g.add(blob);
+  });
+  if (fruit) {
+    for (var k = 0; k < 22; k++) {
+      var bb = blobs[Math.floor(rnd() * blobs.length)];
+      var aa = rnd() * Math.PI * 2, e = -0.7 + rnd() * 1.2;
+      var ce = Math.sqrt(Math.max(0, 1 - e * e));
+      var berry = new THREE.Mesh(treeGeo.berry, PARTS.berry.material);
+      berry.position.set(
+        bb.x + Math.cos(aa) * ce * bb.rad * 1.0,
+        bb.y + e * bb.rad * 0.78,
+        bb.z + Math.sin(aa) * ce * bb.rad * 1.0);
+      berry.scale.setScalar(1.6 / config.treeScale);
+      g.add(berry);
+    }
+  }
+  g.scale.setScalar(scale);
+  return g;
+}
 function refreshHoleVisual(hole) {
   var age = holeAgeDays(hole);
-  var stage, scale = 0, fruit = false;
-  if (hole.plantedAt == null) stage = "hole";
-  else if (age < 0.4) stage = "sprout";
-  else {
-    stage = "tree";
-    var g = clamp(age / 4, 0, 1);
-    scale = 0.15 + 0.85 * Math.pow(g, 1.3);
-    fruit = holeFruitReady(hole);
-  }
-  var key = stage + "|" + Math.round(scale * 12) + "|" + (fruit ? 1 : 0);
+  var info = holeFruitInfo(hole);
+  var stage, scale = 0, fruit = false, waterLevel = 0;
+  if (hole.plantedAt != null) {
+    if (age < info.sproutDays) stage = "sprout";
+    else {
+      stage = "tree";
+      var g = clamp(age / info.matureDays, 0, 1);
+      scale = 0.15 + 0.85 * Math.pow(g, 1.3);
+      fruit = holeFruitReady(hole);
+    }
+  } else if (hole.water != null) {
+    stage = "water";
+    waterLevel = pitWaterAmount(hole) / IA.PitRules.WATER_CAPACITY;
+  } else stage = "hole";
+  var key = stage + "|" + (hole.fruit || "") + "|" + (hole.depth || 1) +
+    "|" + Math.round(scale * 12) + "|" + (fruit ? 1 : 0) +
+    "|" + Math.round(waterLevel * 6);
   if (hole.visualKey === key) return;
   hole.visualKey = key;
   hole.stage = stage;
@@ -7486,40 +7618,63 @@ function refreshHoleVisual(hole) {
     hole.group.remove(hole.stageGroup);
     hole.stageGroup = null;
   }
-  /* Open pit, or filled in again once something is planted. */
-  if (hole.pitFilled !== (stage !== "hole")) {
+  /* Open or deepened pit, a seep with its water surface, or filled
+     in with a soil mound once a fruit is planted. The pit model is
+     rebuilt when the filled state or the depth stage changes. */
+  var filled = hole.plantedAt != null;
+  if (hole.pitFilled !== filled || hole.pitDepth !== (hole.depth || 1)) {
     if (hole.pit) removePit(hole);
-    hole.pitFilled = stage !== "hole";
+    hole.pitFilled = filled;
+    hole.pitDepth = hole.depth || 1;
     hole.pit = IA.PitModel.create(THREE, {
       seed: Math.round(hole.x * 10) * 7919 + Math.round(hole.z * 10),
       sandy: pitInSand(hole),
+      depthScale: pitDepthScale(hole),
       groundAt: function (dx, dz) { return groundH(hole.x + dx, hole.z + dz) - hole.y; }
-    }, hole.pitFilled);
+    }, filled);
     hole.pit.position.set(hole.x, hole.y, hole.z);
     hole.group.add(hole.pit);
     updatePitCutouts(true);
   }
   if (stage === "sprout") {
     hole.stageGroup = IA.PitModel.seedling(THREE);
-    hole.stageGroup.position.set(hole.x, hole.y + 0.08, hole.z);
+    hole.stageGroup.position.set(hole.x, hole.y + 0.14, hole.z);
     hole.group.add(hole.stageGroup);
   } else if (stage === "tree") {
-    hole.stageGroup = makePlantedTree(hole, scale * config.treeScale, fruit);
+    hole.stageGroup = hole.fruit === "coconut"
+      ? makePlantedPalm(hole, scale * config.treeScale, fruit)
+      : hole.fruit === "berry"
+        ? makeBerryBush(hole, scale * config.treeScale, fruit)
+        : makePlantedTree(hole, scale * config.treeScale, fruit);
+    hole.stageGroup.position.set(hole.x, hole.y, hole.z);
     hole.group.add(hole.stageGroup);
     if (scale > 0.4 && !hole.collider) {
-      hole.collider = addCollider(hole.x, hole.z, 0.44 * config.treeScale, true);
+      hole.collider = addCollider(hole.x, hole.z,
+        (hole.fruit === "berry" ? 0.34 : 0.44) * config.treeScale, true);
     }
+  } else if (stage === "water") {
+    hole.stageGroup = IA.PitModel.waterSurface(
+      THREE, waterLevel, pitDepthScale(hole));
+    hole.stageGroup.position.x = hole.x;
+    hole.stageGroup.position.z = hole.z;
+    hole.stageGroup.position.y += hole.y;
+    hole.group.add(hole.stageGroup);
   }
 }
-function buildHole(x, z, plantedAt, lastHarvest) {
+function buildHole(x, z, state) {
+  state = state || {};
   var hole = {
     x: x, z: z,
-    plantedAt: plantedAt == null ? null : plantedAt,
-    lastHarvest: lastHarvest || 0,
+    plantedAt: state.plantedAt == null ? null : state.plantedAt,
+    lastHarvest: state.lastHarvest || 0,
+    fruit: state.fruit || null,
+    depth: state.depth || 1,
+    water: state.water == null ? null : state.water,
+    waterAt: state.waterAt || 0,
     seed: holes.length + 1,
     group: new THREE.Group(),
     stageGroup: null, visualKey: "", stage: "hole", scale: 0, collider: null,
-    y: groundH(x, z), pit: null, pitFilled: null
+    y: groundH(x, z), pit: null, pitFilled: null, pitDepth: null
   };
   scene.add(hole.group);
   holes.push(hole);
@@ -7622,45 +7777,262 @@ function digHole() {
     if (!digValid(spot)) return;
     S.stamina = clamp(S.stamina - 3, 0, 100);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
-    buildHole(spot.x, spot.z, null, 0);
-    toast(S.inv.apple > 0
-      ? "Loch gegraben! Lege jetzt einen Apfel hinein (Taste E)."
-      : "Loch gegraben! Jetzt brauchst du einen Apfel zum Pflanzen.");
+    buildHole(spot.x, spot.z, null);
+    /* No message here: what happens with the hole is chosen later
+       in the pit menu, when the player presses the action at it. */
     saveGame("action");
   });
 }
-function plantApple(hole) {
-  if (S.inv.apple <= 0) {
-    toast("Du hast keinen Apfel zum Pflanzen. Pflücke einen von einem Apfelbaum.");
-    sfx.denied();
-    return;
+/* Measured site values for the groundwater rule at one pit. */
+function pitSite(hole, depth) {
+  var ri = riverInfo(hole.x, hole.z);
+  var lakeDist = 9999;
+  for (var i = 0; i < LAKES.length; i++) {
+    var lk = LAKES[i];
+    lakeDist = Math.min(lakeDist,
+      Math.max(0, Math.hypot(lk.x - hole.x, lk.z - hole.z) - lk.r * 0.9));
   }
+  return {
+    height: hole.y,
+    moisture: moisture(hole.x, hole.z),
+    slope: groundSlope(hole.x, hole.z),
+    freshDistance: Math.min(ri ? ri.dist : 9999, lakeDist),
+    shoreDistance: shoreDistance(hole.x, hole.z),
+    depth: depth
+  };
+}
+function plantFruit(hole, type) {
+  var info = IA.PitRules.fruitInfo(type);
+  if (!info || hole.plantedAt != null || hole.water != null) return;
   beginAction("plant", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-    S.inv.apple--;
+    var result = IA.PitRules.plant(S.inv, type, palmHabitatAt(hole.x, hole.z));
+    if (!result.ok) {
+      toast(result.reason === "palmHabitat"
+        ? "Eine Palme wächst nur am Strand — hier würde die Kokosnuss nicht keimen."
+        : "Du hast keine Frucht zum Einsetzen dabei.");
+      sfx.denied();
+      return;
+    }
+    hole.fruit = type;
     hole.plantedAt = absHours();
     hole.lastHarvest = 0;
     hole.visualKey = "";
     refreshHoleVisual(hole);
     sfx.plant();
     chipBurst(hole.x, groundH(hole.x, hole.z) + 0.4, hole.z, 0x5dbb63, 12, 1.8, 1.8);
-    toast("Apfel gepflanzt! In 2 Tagen wächst ein kleiner Baum, nach 4 Tagen trägt er Äpfel.");
+    toast(type === "apple"
+      ? "Apfel eingesetzt und zugegraben! In 2 Tagen wächst ein kleiner Baum, nach 4 Tagen trägt er Äpfel."
+      : type === "berry"
+        ? "Beeren eingesetzt und zugegraben! In 2 Tagen trägt der Strauch Beeren."
+        : "Kokosnuss eingesetzt und zugegraben! In 6 Tagen trägt die Palme Kokosnüsse.");
+    refreshHUD();
+    saveGame("action");
+  });
+}
+function digForWater(hole) {
+  if (hole.plantedAt != null || hole.water != null) return;
+  if (!S.tools.shovel) {
+    toast("Zum Graben brauchst du eine Schaufel.");
+    sfx.denied();
+    return;
+  }
+  if (S.stamina < 8) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  if (S.tools.equipped !== "shovel") equipTool("shovel", false);
+  setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
+  beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
+    S.stamina = clamp(S.stamina - 8, 0, 100);
+    hole.depth = Math.min(IA.PitRules.MAX_DEPTH, (hole.depth || 1) + 1);
+    var outcome = IA.PitRules.waterOutcome(
+      pitSite(hole, hole.depth), Math.random());
+    chipBurst(hole.x, groundH(hole.x, hole.z) + 0.35, hole.z,
+      outcome === "fresh" ? 0x4fc3e8 : 0x5d4226, 18, 2.6, 2.4);
+    if (outcome === "fresh") {
+      hole.water = 2;
+      hole.waterAt = absHours();
+      sfx.splash();
+      toast("Wasser! Das Loch füllt sich langsam — hier kannst du trinken und dein Trinkgefäß füllen. Ein Brunnen gibt mehr her.");
+    } else if (outcome === "salt") {
+      toast("Das Wasser im Loch ist salzig und nicht trinkbar. Suche dir einen Platz weiter weg vom Meer.");
+      sfx.denied();
+    } else {
+      toast(hole.depth >= IA.PitRules.MAX_DEPTH
+        ? "Immer noch trocken. Du kannst es noch einmal versuchen oder eine Frucht einsetzen."
+        : "Noch kein Wasser — das Loch ist jetzt tiefer. Du kannst weiter graben oder eine Frucht einsetzen.");
+    }
+    hole.visualKey = "";
+    refreshHoleVisual(hole);
     refreshHUD();
     saveGame("action");
   });
 }
 function harvestHole(hole) {
+  var info = holeFruitInfo(hole);
+  var type = hole.fruit || "apple";
   beginAction("pick", { x: hole.x, z: hole.z, r: 0.25, height: 1.5 }, function () {
     hole.lastHarvest = absHours();
     hole.visualKey = "";
     refreshHoleVisual(hole);
-    S.inv.apple += 3;
-    S.totals.food += 3;
+    S.inv[type] += info.harvest;
+    S.totals.food += info.harvest;
     sfx.pickup();
-    bumpChip("apple");
-    toast("+3 Äpfel von deinem eigenen Baum! Morgen trägt er wieder.");
+    bumpChip(type);
+    toast("+" + info.harvest + " " + ITEMS[type].plural +
+      (type === "apple" ? " von deinem eigenen Baum! Morgen trägt er wieder."
+        : type === "berry" ? " von deinem Strauch! Morgen trägt er wieder."
+        : " von deiner Palme! In 2 Tagen trägt sie wieder."));
     refreshHUD();
     saveGame("action");
   });
+}
+
+/* ================= Pit menu =================
+   Opened only by pressing the action at a dug pit. While it is open
+   the player stands still: movement keys are ignored, Esc/E, the
+   close button, tapping outside or "Abbrechen" leave the hole as
+   it is, and number keys pick an enabled choice on desktop. */
+var pitMenuHole = null;
+var pitMenuChoices = [];
+function pitMenuOpen() { return !!pitMenuHole; }
+function openPitMenu(hole) {
+  if (!hole || S.mode !== "playing" || S.sleeping) return;
+  toggleBuild(false);
+  toggleInventory(false);
+  closeStorage();
+  pitMenuHole = hole;
+  Object.keys(keys).forEach(function (k) { keys[k] = false; });
+  joyVec.x = 0; joyVec.y = 0;
+  S.face = Math.atan2(hole.x - S.px, hole.z - S.pz);
+  refreshPitMenu();
+  $("pitOverlay").classList.add("open");
+}
+function closePitMenu() {
+  if (!pitMenuHole) return;
+  pitMenuHole = null;
+  pitMenuChoices = [];
+  $("pitOverlay").classList.remove("open");
+}
+function pitChoiceButton(choice) {
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "pitOption";
+  btn.disabled = !choice.enabled;
+  var key = choice.enabled ? pitMenuChoices.length + 1 : null;
+  btn.innerHTML = (choice.icon || "") +
+    '<span class="pitText"><b>' + choice.title + "</b>" +
+    '<span class="pitDesc">' + choice.desc + "</span></span>" +
+    (key ? '<span class="pitKey">' + key + "</span>" : "");
+  if (choice.enabled) {
+    pitMenuChoices.push(choice.run);
+    btn.addEventListener("click", function () {
+      initAudio();
+      var run = choice.run;
+      closePitMenu();
+      run();
+    });
+  }
+  return btn;
+}
+function refreshPitMenu() {
+  var hole = pitMenuHole;
+  if (!hole) return;
+  pitMenuChoices = [];
+  var wrap = $("pitOptions");
+  wrap.innerHTML = "";
+  function heading(text) {
+    var h = document.createElement("div");
+    h.className = "pitHeading";
+    h.textContent = text;
+    wrap.appendChild(h);
+  }
+  if (hole.water != null) {
+    var amount = pitWaterAmount(hole);
+    $("pitTitle").textContent = "Wasserloch";
+    $("pitSub").textContent = "Wasserstand: " +
+      amount.toFixed(1).replace(".", ",") + " von " +
+      IA.PitRules.WATER_CAPACITY + " Schluck. Es füllt sich langsam " +
+      "wieder — ein Brunnen gibt mehr her.";
+    heading("Was möchtest du tun?");
+    wrap.appendChild(pitChoiceButton({
+      icon: ICONS.vessel,
+      title: "Trinken",
+      desc: amount < 1 ? "Fast leer — warte, bis es sich wieder füllt."
+        : S.thirst > 96 ? "Du bist nicht durstig."
+        : "Einen Schluck frisches Wasser trinken.",
+      enabled: amount >= 1 && S.thirst <= 96,
+      run: function () {
+        drinkDirect({ kind: "seep", label: "am Wasserloch", hole: hole, x: hole.x, z: hole.z });
+      }
+    }));
+    wrap.appendChild(pitChoiceButton({
+      icon: ICONS.vessel,
+      title: "Trinkgefäß füllen",
+      desc: !S.vessel.owned ? "Du hast noch kein Trinkgefäß (aus 1 Kokosnuss, Taste B)."
+        : S.vessel.water >= 3 ? "Dein Trinkgefäß ist schon voll (3/3)."
+        : amount < 1 ? "Fast leer — warte, bis es sich wieder füllt."
+        : "So viel Wasser ins Gefäß füllen, wie da ist.",
+      enabled: S.vessel.owned && S.vessel.water < 3 && amount >= 1,
+      run: function () {
+        fillVessel({ kind: "seep", label: "am Wasserloch", hole: hole, x: hole.x, z: hole.z });
+      }
+    }));
+  } else {
+    $("pitTitle").textContent = "Loch";
+    $("pitSub").textContent = "Tiefe: Stufe " + (hole.depth || 1) + " von " +
+      IA.PitRules.MAX_DEPTH + ". Was möchtest du mit dem Loch tun?";
+    heading("Frucht einsetzen und zugraben");
+    var palmOk = palmHabitatAt(hole.x, hole.z);
+    IA.PitRules.fruitOptions(S.inv, palmOk).forEach(function (option) {
+      var info = IA.PitRules.fruitInfo(option.type);
+      var desc = option.reason === "none"
+        ? "Keine dabei — sammle zuerst " +
+          (option.type === "apple" ? "Äpfel von einem Apfelbaum."
+            : option.type === "berry" ? "Beeren von einem Strauch."
+            : "Kokosnüsse unter einer Palme.")
+        : option.reason === "palmHabitat"
+          ? "Eine Palme wächst nur am Strand, nicht hier."
+          : option.type === "apple"
+            ? "Wächst zum Apfelbaum: klein nach 2 Tagen, Äpfel nach 4 Tagen."
+            : option.type === "berry"
+              ? "Wächst zum Beerenstrauch: Beeren nach 2 Tagen."
+              : "Wächst zur Palme am Strand: Kokosnüsse nach 6 Tagen.";
+      wrap.appendChild(pitChoiceButton({
+        icon: ICONS[option.type],
+        title: info.plantLabel + " einsetzen und zugraben (" + option.count + " dabei)",
+        desc: desc,
+        enabled: option.enabled,
+        run: function () { plantFruit(hole, option.type); }
+      }));
+    });
+    heading("Nach Wasser graben");
+    var site = pitSite(hole, Math.min(IA.PitRules.MAX_DEPTH, (hole.depth || 1) + 1));
+    var chance = IA.PitRules.waterChance(site);
+    var hint = IA.PitRules.isSaltSite(site)
+      ? "Am Strand wird das Wasser salzig und nicht trinkbar."
+      : chance >= 0.55 ? "Feuchter, tiefer Boden — gute Aussichten auf Grundwasser."
+      : chance >= 0.3 ? "Der Boden könnte Wasser hergeben."
+      : "Trockener oder hoher Boden — schlechte Aussichten.";
+    wrap.appendChild(pitChoiceButton({
+      icon: ICONS.shovel,
+      title: "Nach Wasser graben",
+      desc: !S.tools.shovel ? "Dafür brauchst du eine Schaufel."
+        : S.stamina < 8 ? "Du bist zu erschöpft zum Graben — ruhe dich aus."
+        : hint + " Kostet Ausdauer.",
+      enabled: S.tools.shovel && S.stamina >= 8,
+      run: function () { digForWater(hole); }
+    }));
+  }
+  wrap.appendChild(pitChoiceButton({
+    icon: "",
+    title: "Abbrechen",
+    desc: hole.water != null ? "Das Wasserloch lassen, wie es ist."
+      : "Das Loch lassen, wie es ist.",
+    enabled: true,
+    run: function () {}
+  }));
 }
 
 /* ================= Sleeping ================= */
@@ -7725,6 +8097,7 @@ function sleepAt(spot) {
 
 function interact() {
   if (S.mode !== "playing" || S.sleeping) return;
+  if (pitMenuOpen()) { closePitMenu(); return; }
   if (openCabinet) { closeStorage(); return; }
   if (S.resting) { standUp(); return; }
   if (actionBusy()) return;
@@ -7745,11 +8118,12 @@ function interact() {
   else if (act.kind === "sleep") sleepAt(act.spot);
   else if (act.kind === "collect") collect(act.node);
   else if (act.kind === "chop") chopTree(act.tree);
-  else if (act.kind === "plant") plantApple(act.hole);
+  else if (act.kind === "pitMenu") openPitMenu(act.hole);
   else if (act.kind === "harvest") harvestHole(act.hole);
   else if (act.kind === "dig") digHole();
   else if (act.kind === "drink") drinkDirect(act.src);
-  else if (act.kind === "fill") fillVessel();
+  else if (act.kind === "saltDrink") saltWaterHint();
+  else if (act.kind === "fill") fillVessel(act.src);
   else if (act.kind === "stand") standUp();
   else if (act.kind === "equipAxe") equipTool("axe", true);
   else if (act.kind === "craftAxe") { toggleBuild(true); }
@@ -7826,6 +8200,7 @@ function loseGame(reason) {
 }
 
 function resetGame() {
+  closePitMenu();
   campfires.forEach(function (f) { scene.remove(f.group); });
   huts.forEach(function (h) { scene.remove(h.group); });
   mats.forEach(function (m) { scene.remove(m.group); });
@@ -8009,8 +8384,14 @@ function saveGame(reason) {
          r3(activeBuild.rot), r2(activeBuild.progress)]
       : null,
     holes: holes.map(function (h) {
-      return [r1(h.x), r1(h.z),
-        h.plantedAt == null ? null : r1(h.plantedAt), r1(h.lastHarvest || 0)];
+      pitWaterAmount(h);
+      var entry = IA.PitRules.serializeHole(h);
+      entry[0] = r1(entry[0]); entry[1] = r1(entry[1]);
+      if (entry[2] != null) entry[2] = r1(entry[2]);
+      entry[3] = r1(entry[3]);
+      if (entry[6] != null) entry[6] = r2(entry[6]);
+      entry[7] = r1(entry[7]);
+      return entry;
     }),
     felled: treeRegistry.filter(function (t) { return t.felled; })
       .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir)]; }),
@@ -8165,12 +8546,12 @@ function applySave(d) {
     });
   }
   if (Array.isArray(d.holes)) {
+    /* Old entries ([x, z, plantedAt, lastHarvest]) migrate to the
+       pit-menu state; new ones also carry fruit, depth and seep
+       water. See IA.PitRules.migrateHole. */
     d.holes.slice(0, 400).forEach(function (h) {
-      if (Array.isArray(h) && isFinite(h[0]) && isFinite(h[1])) {
-        buildHole(h[0], h[1],
-          h[2] == null ? null : saveNum(h[2], absHours(), 0, 1e7),
-          saveNum(h[3], 0, 0, 1e7));
-      }
+      var state = IA.PitRules.migrateHole(h);
+      if (state) buildHole(state.x, state.z, state);
     });
   }
   if (sameWorld && Array.isArray(d.felled)) {
@@ -8339,6 +8720,17 @@ window.addEventListener("keydown", function (e) {
     if (e.code === "Escape" || e.code === "KeyI") toggleInventory(false);
     return;
   }
+  if (pitMenuOpen()) {
+    /* Movement and tool keys stay inert while choosing; Esc/E
+       leaves the hole, number keys pick an enabled choice. */
+    keys[e.code] = false;
+    if (e.code === "Escape" || e.code === "KeyE") closePitMenu();
+    else if (/^Digit[1-9]$/.test(e.code)) {
+      var run = pitMenuChoices[Number(e.code.slice(5)) - 1];
+      if (run) { closePitMenu(); run(); }
+    }
+    return;
+  }
   if (e.code === "KeyE") interact();
   else if (e.code === "KeyF") eat();
   else if (e.code === "KeyR") vesselAction();
@@ -8463,6 +8855,10 @@ var diveTouch = false, riseTouch = false;
 $("btnEat").addEventListener("click", function () { initAudio(); eat(); });
 $("btnJump").addEventListener("click", function () { initAudio(); jump(); });
 $("btnRest").addEventListener("click", function () { initAudio(); toggleRest(); });
+$("btnPitClose").addEventListener("click", function () { closePitMenu(); });
+$("pitOverlay").addEventListener("click", function (e) {
+  if (e.target === this) closePitMenu();
+});
 $("btnBuildClose").addEventListener("click", function () { toggleBuild(false); });
 $("btnStorageClose").addEventListener("click", function () { closeStorage(); });
 $("minimap").addEventListener("click", function () { toggleMap(); });
@@ -8533,12 +8929,25 @@ function updateSwimState(depth) {
 }
 
 /* ================= Drinking and vessel =================
-   Fresh water: river, lake and well. Seawater does not quench thirst. */
+   Fresh water: river, lake and well. Seawater does not quench thirst,
+   but the hint about that is attempt-only (IA.DrinkRules): approaching,
+   wading, swimming or diving in the sea never shows it. It appears
+   once per explicit drink attempt - selecting the neutral context
+   "Trinken" action (E / action button) or trying to drink/fill via
+   the vessel action (R, inventory, build panel) with an empty vessel. */
 function freshWaterNear() {
   var i, d;
   for (i = 0; i < wells.length; i++) {
     d = Math.hypot(wells[i].x - S.px, wells[i].z - S.pz);
     if (d < 3.6) return { kind: "well", label: "am Brunnen", x: wells[i].x, z: wells[i].z };
+  }
+  /* A seep pit is fresh water too, but only a few sips (see
+     drinkDirect/fillVessel); a built well stays unlimited. */
+  for (i = 0; i < holes.length; i++) {
+    if (holes[i].water == null) continue;
+    d = Math.hypot(holes[i].x - S.px, holes[i].z - S.pz);
+    if (d < 3.4) return { kind: "seep", label: "am Wasserloch",
+      hole: holes[i], x: holes[i].x, z: holes[i].z };
   }
   var gH = groundH(S.px, S.pz);
   var wl = waterLevelAt(S.px, S.pz);
@@ -8558,35 +8967,86 @@ function freshWaterNear() {
   }
   return null;
 }
-function saltWaterNear() {
-  if (S.swimming || freshWaterNear()) return false;
+function saltWaterHere() {
   var gH = groundH(S.px, S.pz);
-  /* Only when really standing in the sea, not just walking along it. */
+  /* Only when really in the sea (wading, swimming or diving), not
+     just walking along the beach. Fresh water nearby (river mouth)
+     is not excluded here; DrinkRules gives it precedence. */
   return waterLevelAt(S.px, S.pz) - gH > 0.15;
+}
+/* Measured drinking context for IA.DrinkRules. Pass the fresh-water
+   source nearestInteract() already found to avoid measuring twice. */
+function drinkContext(fresh) {
+  return {
+    fresh: fresh === undefined ? !!freshWaterNear() : !!fresh,
+    salt: saltWaterHere(),
+    swimming: !!S.swimming,
+    diving: !!S.diving,
+    resting: !!S.resting,
+    vesselOwned: !!S.vessel.owned,
+    vesselWater: S.vessel.water,
+    thirst: S.thirst
+  };
+}
+/* The seawater hint, shown once per explicit drink/fill attempt. */
+function saltWaterHint() {
+  toast("Salzwasser kannst du nicht trinken. Suche Fluss, See oder Brunnen.");
+  sfx.denied();
 }
 function drinkDirect(src) {
   if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
-  beginAction("scoop", src && src.kind === "well" ? { x: src.x, z: src.z, r: 1.0, height: 0.75 } : null, function () {
+  if (src && src.kind === "seep" && pitWaterAmount(src.hole) < 1) {
+    toast("Das Wasserloch ist fast leer — es füllt sich langsam wieder.");
+    sfx.denied();
+    return;
+  }
+  beginAction("scoop", src && (src.kind === "well" || src.kind === "seep")
+    ? { x: src.x, z: src.z, r: 1.0, height: 0.75 } : null, function () {
+    if (src && src.kind === "seep") {
+      if (pitWaterAmount(src.hole) < 1) return;
+      src.hole.water -= 1;
+      src.hole.visualKey = "";
+      refreshHoleVisual(src.hole);
+    }
     S.thirst = clamp(S.thirst + 58, 0, 100);
     sfx.drink();
     toast(src && src.kind === "well"
       ? "Frisches Brunnenwasser — der Durst ist gelöscht."
-      : "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.");
+      : src && src.kind === "seep"
+        ? "Du trinkst aus dem Wasserloch. Der Durst ist gelöscht."
+        : "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.");
     refreshHUD();
     saveGame("action");
   });
 }
-function fillVessel() {
+function fillVessel(src) {
   if (!S.vessel.owned) {
     toast("Du hast noch kein Trinkgefäß. Bastle eines aus 1 Kokosnuss (Taste B).");
     sfx.denied();
     return;
   }
   if (S.vessel.water >= 3) { toast("Dein Trinkgefäß ist schon voll (3/3)."); return; }
+  if (src && src.kind === "seep" && pitWaterAmount(src.hole) < 1) {
+    toast("Das Wasserloch ist fast leer — es füllt sich langsam wieder.");
+    sfx.denied();
+    return;
+  }
   beginAction("fill", null, function () {
-    S.vessel.water = 3;
+    if (src && src.kind === "seep") {
+      /* Only as many whole sips as the seep currently holds. */
+      var sips = Math.min(3 - S.vessel.water,
+        Math.floor(pitWaterAmount(src.hole)));
+      if (sips < 1) return;
+      src.hole.water -= sips;
+      src.hole.visualKey = "";
+      refreshHoleVisual(src.hole);
+      S.vessel.water += sips;
+    } else {
+      S.vessel.water = 3;
+    }
     sfx.splash();
-    toast("Trinkgefäß gefüllt (3/3 Schluck). Unterwegs mit Taste R daraus trinken.");
+    toast("Trinkgefäß gefüllt (" + S.vessel.water +
+      "/3 Schluck). Unterwegs mit Taste R daraus trinken.");
     refreshHUD();
     saveGame("action");
   });
@@ -8613,12 +9073,9 @@ function drinkFromVessel() {
 }
 function vesselAction() {
   if (S.mode !== "playing" || S.sleeping) return;
-  if (S.resting) {
-    if (S.vessel.owned && S.vessel.water > 0) drinkFromVessel();
-    else standUp();
-    return;
-  }
-  if (!S.vessel.owned) {
+  var outcome = IA.DrinkRules.vesselOutcome(drinkContext());
+  if (outcome === "standUp") { standUp(); return; }
+  if (outcome === "craftVessel") {
     if (S.inv.coconut >= 1) craftVessel();
     else {
       toggleBuild(true);
@@ -8626,7 +9083,8 @@ function vesselAction() {
     }
     return;
   }
-  if (freshWaterNear() && S.vessel.water < 3) fillVessel();
+  if (outcome === "fill") fillVessel(freshWaterNear());
+  else if (outcome === "saltWater") saltWaterHint();
   else drinkFromVessel();
 }
 
@@ -8744,7 +9202,7 @@ function nearestInteract() {
   var streamed = forestStreamer.nearestTree(S.px, S.pz, S.face);
   if (streamed && streamed.dist < bestTree) S.nearTree = streamed.tree;
   var prompt = $("prompt"), actBtn = $("btnAct");
-  if (S.mode !== "playing" || S.sleeping || S.inventoryOpen) {
+  if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || pitMenuOpen()) {
     prompt.classList.remove("show"); ring.visible = false;
     actBtn.classList.remove("ready");
     return;
@@ -8752,6 +9210,7 @@ function nearestInteract() {
   var act = null;
   var hole = S.nearHole;
   var fresh = freshWaterNear();
+  var waterAct = IA.DrinkRules.contextAction(drinkContext(fresh));
   var seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
   var foragePickup = S.swimming ? null : forage.nearestPickup(S.px, S.pz, 2.0);
   if (openCabinet) {
@@ -8791,18 +9250,17 @@ function nearestInteract() {
       label: "Schlafen", prompt: "<b>E</b> — " + S.nearSleep.label + " schlafen",
       x: S.nearSleep.x, z: S.nearSleep.z, ringScale: 2.2 };
   } else if (hole && holeFruitReady(hole)) {
-    act = { kind: "harvest", hole: hole, label: "Äpfel ernten",
-      prompt: "<b>E</b> — Äpfel von deinem Baum ernten",
+    var harvestType = hole.fruit || "apple";
+    act = { kind: "harvest", hole: hole,
+      label: ITEMS[harvestType].plural + " ernten",
+      prompt: "<b>E</b> — " + ITEMS[harvestType].plural + " ernten",
       x: hole.x, z: hole.z, ringScale: 1.5 };
   } else if (hole && hole.plantedAt == null) {
-    act = S.inv.apple > 0
-      ? { kind: "plant", hole: hole, label: "Apfel pflanzen",
-          prompt: "<b>E</b> — einen Apfel in das Loch legen",
-          x: hole.x, z: hole.z, ringScale: 1.3 }
-      : { kind: "info", hole: hole, label: "Loch",
-          prompt: "Leeres Loch — lege einen Apfel hinein, dann wächst ein Baum.",
-          info: "Du brauchst einen Apfel. Pflücke einen von einem Apfelbaum.",
-          x: hole.x, z: hole.z, ringScale: 1.3 };
+    /* Neutral prompt only: the choices appear in the pit menu. */
+    act = { kind: "pitMenu", hole: hole, label: "Aktion wählen",
+      prompt: "<b>E</b> — " + (hole.water != null ? "Wasserloch" : "Loch") +
+        ": Aktion wählen",
+      x: hole.x, z: hole.z, ringScale: 1.3 };
   } else if (fishing.phase === "bite") {
     act = { kind: "reel", label: "Jetzt einholen!",
       prompt: "<b>E</b> — Es beißt! Jetzt schnell einholen!",
@@ -8858,14 +9316,16 @@ function nearestInteract() {
     }
   } else if (hole) {
     var age = holeAgeDays(hole);
-    var info = age < 2
-      ? "Dein Apfelbaum wächst. In " + Math.max(1, Math.ceil(2 - age)) +
-        " Tagen ist er ein kleiner Baum, nach 4 Tagen trägt er Äpfel."
-      : age < 4
-        ? "Dein kleiner Apfelbaum wächst. Äpfel trägt er in " +
-          Math.max(1, Math.ceil(4 - age)) + " Tagen."
-        : "Dein Apfelbaum trägt morgen wieder Äpfel.";
-    act = { kind: "info", hole: hole, label: "Apfelbaum",
+    var fruitInfo = holeFruitInfo(hole);
+    var info = age < fruitInfo.matureDays
+      ? fruitInfo.ownLabel + " wächst. " +
+        ITEMS[hole.fruit || "apple"].plural + " trägt " +
+        fruitInfo.pronoun +
+        " in " + Math.max(1, Math.ceil(fruitInfo.matureDays - age)) + " Tagen."
+      : fruitInfo.ownLabel + " trägt " +
+        (fruitInfo.regrowHours > 24 ? "in 2 Tagen" : "morgen") +
+        " wieder " + ITEMS[hole.fruit || "apple"].plural + ".";
+    act = { kind: "info", hole: hole, label: fruitInfo.treeLabel,
       prompt: info, info: info, x: hole.x, z: hole.z, ringScale: 1.5 };
   } else if (castSpot()) {
     var castSeen = seaLife.visibleFishNear(
@@ -8876,22 +9336,21 @@ function nearestInteract() {
         : ". Keine Fische zu sehen — hier beißt es seltener."),
       x: S.px + Math.sin(S.face) * 9, z: S.pz + Math.cos(S.face) * 9,
       ringScale: 0.9 };
-  } else if (fresh) {
-    if (S.thirst > 96 && S.vessel.owned && S.vessel.water < 3) {
-      act = { kind: "fill", src: fresh, label: "Gefäß füllen",
-        prompt: "<b>E</b> — Trinkgefäß " + fresh.label + " füllen",
-        x: fresh.x, z: fresh.z, ringScale: 1.7 };
-    } else {
-      act = { kind: "drink", src: fresh, label: "Trinken",
-        prompt: "<b>E</b> — " + fresh.label + " trinken" +
-          (S.vessel.owned && S.vessel.water < 3
-            ? " · <b>R</b> — Trinkgefäß füllen" : ""),
-        x: fresh.x, z: fresh.z, ringScale: 1.7 };
-    }
-  } else if (saltWaterNear()) {
-    act = { kind: "info", label: "Salzwasser",
-      prompt: "Das ist Salzwasser — davon wird der Durst nur schlimmer. Suche Fluss, See oder Brunnen.",
-      info: "Salzwasser kannst du nicht trinken. Suche Fluss, See oder Brunnen.",
+  } else if (waterAct === "fill") {
+    act = { kind: "fill", src: fresh, label: "Gefäß füllen",
+      prompt: "<b>E</b> — Trinkgefäß " + fresh.label + " füllen",
+      x: fresh.x, z: fresh.z, ringScale: 1.7 };
+  } else if (waterAct === "drink") {
+    act = { kind: "drink", src: fresh, label: "Trinken",
+      prompt: "<b>E</b> — " + fresh.label + " trinken" +
+        (S.vessel.owned && S.vessel.water < 3
+          ? " · <b>R</b> — Trinkgefäß füllen" : ""),
+      x: fresh.x, z: fresh.z, ringScale: 1.7 };
+  } else if (waterAct === "saltDrink") {
+    /* Neutral drink action only: no seawater hint until the player
+       actually selects it (see saltWaterHint). */
+    act = { kind: "saltDrink", label: "Trinken",
+      prompt: "<b>E</b> — trinken",
       x: S.px, z: S.pz, ringScale: 1.7 };
   } else if (S.swimming) {
     act = { kind: "info", label: "Tauchen",
@@ -8901,7 +9360,7 @@ function nearestInteract() {
   } else if (S.tools.shovel && S.tools.equipped === "shovel" && digValid(digSpot())) {
     var spot = digSpot();
     act = { kind: "dig", label: "Graben",
-      prompt: "<b>E</b> — Loch graben (danach einen Apfel pflanzen)",
+      prompt: "<b>E</b> — Loch graben",
       x: spot.x, z: spot.z, ringScale: 1.1 };
   } else if (S.nearSleep) {
     act = { kind: "info", label: "Schlafen",
@@ -9202,7 +9661,7 @@ function update(dt, tNow) {
 
   /* Movement. */
   var ix = 0, iz = 0;
-  if (!S.sleeping && !openCabinet && !S.inventoryOpen) {
+  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !pitMenuOpen()) {
     if (keys.KeyW || keys.ArrowUp) iz += 1;
     if (keys.KeyS || keys.ArrowDown) iz -= 1;
     if (keys.KeyD || keys.ArrowRight) ix += 1;
