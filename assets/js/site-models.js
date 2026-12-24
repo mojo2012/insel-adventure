@@ -299,7 +299,9 @@
       return;
     }
     /* Stilts, floor of split trunks. */
-    for (i = -2; i <= 2; i++) for (k = -1; k <= 1; k++) if (Math.abs(i) !== 1 || k) { var outer = Math.abs(k) === 1 && Math.abs(i) !== 1; wood.pole([F(i * w / 2, low(i * w / 2, k * d), k * d), F(i * w / 2, outer ? eave : floor - 0.1, k * d * (outer ? 0.985 : 1))], 0.10, 7, GREY); }
+    for (i = -2; i <= 2; i++) for (k = -1; k <= 1; k++) if ((Math.abs(i) !== 1 || k) && (i || k !== 1)) { var outer = Math.abs(k) === 1 && Math.abs(i) !== 1; wood.pole([F(i * w / 2, low(i * w / 2, k * d), k * d), F(i * w / 2, outer ? eave : floor - 0.1, k * d * (outer ? 0.985 : 1))], 0.10, 7, GREY); }
+    /* Two door posts instead of one in the middle of the way in. */
+    [-0.74, 0.74].forEach(function (a) { wood.pole([F(a, low(a, d), d), F(a, eave, d * 0.985)], 0.075, 7, GREY); });
     for (k = -1; k <= 1; k++) wood.pole([F(-w - 0.2, floor - 0.16, k * d), F(w + 0.2, floor - 0.16, k * d)], 0.08, 6, DARK);
     for (i = 0; i < Math.round(w * 2 / 0.2); i++) { var x = -w + (i + 0.5) * 0.2; if (r() > (state === "broken" ? 0.10 : 0.02)) wood.beam([F(x, floor - 0.04, -d - 0.1), F(x, floor - 0.04, d + 0.9)][0], F(x + (r() - 0.5) * 0.03, floor - 0.04, d + 0.9), 0.18, 0.05, r() < 0.5 ? BAMBOO : GREY); }
     solid(0, 0.4, w, d + 0.5, floor - 0.22, floor);

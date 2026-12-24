@@ -938,6 +938,8 @@
           // otherwise poke through the water surface as dry riffles.
           var gridStep = this.config.terrainSize / this.config.terrainSegments;
           h = bed - clamp(river.grad, 0, 0.4) * gridStep * 0.6;
+          // Deepest in the middle, shallow at the banks and at fords.
+          h -= 0.35 * (1 - river.ford) * (1 - Math.pow(river.dist / channel, 2));
         } else if (h > bed && river.dist < valley) {
           // Steep gorge walls away from fords. At a ford the profile
           // exponent grows instead: a wide flat apron at bed level
@@ -946,6 +948,13 @@
           var exponent = clamp(1.75 - wander * 1.3, 1.15, 2.6) * (1 + 0.9 * river.ford);
           var f = Math.pow((river.dist - channel) / (valley - channel), exponent);
           h = lerp(bed, h, f);
+        }
+        // Where the land beside the channel lies lower than the water, the
+        // river has piled up its own banks; it would run off otherwise.
+        if (river.dist > channel && !river.dry && river.bed > 0.2 && !this.inLake(x, z)) {
+          var bank = 1.5 * (1 - river.ford) * smooth(0.2, 1.4, river.bed) * smooth(channel, channel + 3, river.dist);
+          var outside = Math.max(0, river.dist - channel - 9);
+          if (bank > 0.1) h = Math.max(h, bed + bank - outside * 0.55);
         }
       }
       for (var s = 0; s < this.sites.length; s++) {
@@ -1138,7 +1147,8 @@
         var dx = x - lake.x, dz = z - lake.z;
         if (dx * dx + dz * dz < lake.r * lake.r) { level = lake.level; break; }
       }
-      if (!level) {
+      if (!level && this.riverSurface) level = this.riverSurface.levelAt(x, z) || 0;
+      else if (!level) {
         var river = this.riverInfo(x, z);
         if (river && !river.dry &&
             river.dist <= this.riverChannelHalfWidth(river) * 1.3 + 2) {
@@ -1160,7 +1170,7 @@
     waterDepthAt(x, z) {
       var level = this.waterLevelAt(x, z);
       var depth = level - this.groundHeightAt(x, z);
-      var river = this.riverInfo(x, z);
+      var river = this.riverSurface ? null : this.riverInfo(x, z);
       if (river && !river.dry && river.bed > 0 &&
           level === Math.max(0, river.bed + 0.85) &&
           river.dist <= this.riverChannelHalfWidth(river) * 1.3 + 2) {

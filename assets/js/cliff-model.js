@@ -21,24 +21,43 @@
     var pos = [], idx = [], col = [], keep = [], spots = [];
     function height(a, s) { var p = o.places.coastPoint(frame, a, s); return o.ground(p.x, p.z); }
 
-    /** One sheet; low(a) and high(a) in metres, s0..s1 the way inland. */
-    function sheet(from, to, low, high, s0, s1, rows) {
+    /**
+     * Foot and brink of the wall between s0 and s1 inland. The sheet covers
+     * nothing but the wall: what is flat belongs to the ground, so the rock
+     * never lies on a meadow and nobody walks half sunk into it.
+     */
+    function wall(a, s0, s1) {
+      var foot = null, brink = null, h = height(a, s0);
+      for (var s = s0; s < s1; s += 0.4) {
+        var up = height(a, s + 0.4);
+        if (up - h > 0.32) { if (foot === null) foot = s; brink = s + 0.4; }
+        h = up;
+      }
+      return foot === null ? null : { foot: foot, brink: brink, low: height(a, foot), high: height(a, brink) };
+    }
+    /** One sheet between two places along the coast, s0..s1 the way inland. */
+    function sheet(from, to, s0, s1, rows) {
       var columns = Math.round((to - from) / step), first = pos.length / 3, i, k, line = [];
       for (i = 0; i <= columns; i++) {
-        var a = from + (to - from) * i / columns, y0 = low(a), y1 = high(a), s = s0, row = [], last = height(a, s0);
+        var a = from + (to - from) * i / columns, face = wall(a, s0, s1), bare = !face || face.high - face.low < 2.5;
+        if (bare) face = { foot: s0, brink: s0 + 1, low: height(a, s0), high: height(a, s0) + 1 };
+        var y0 = face.low, y1 = face.high, s = face.foot, row = [], last = y0;
         for (k = 0; k <= rows; k++) {
           var y = mix(y0, y1, k / rows);
-          while (s < s1 && last < y) { s += 0.4; last = height(a, s); }
+          while (s < face.brink && last < y) { s += 0.4; last = height(a, s); }
           row.push(s);
         }
-        line.push({ a: a, y0: y0, y1: y1, s: row });
+        line.push({ a: a, y0: y0, y1: y1, s: row, bare: bare, brink: face.brink });
       }
+      /* The foot reaches into the ground, also where it dips next to it. */
+      var foots = line.map(function (c, i) { var y = c.y0; for (var q = -3; q <= 3; q++) if (line[i + q] && !line[i + q].bare) y = Math.min(y, line[i + q].y0); return y - 0.9; });
+      line.forEach(function (c, i) { c.y0 = foots[i]; });
       for (i = 0; i <= columns; i++) {
         for (k = 0; k <= rows; k++) {
           var c = line[i], w = c.s[k], f = k / rows, reach = Math.ceil(5 / step);
-          for (var q = -reach; q <= reach; q++) { var other = line[i + q]; if (other) w = Math.min(w, other.s[k] + Math.abs(q) * step * 0.25); }
+          for (var q = -reach; q <= reach; q++) { var other = line[i + q]; if (other && !other.bare) w = Math.min(w, other.s[k] + Math.abs(q) * step * 0.25); }
           y = mix(c.y0, c.y1, f);
-          var near = 1e9, open = false, p = o.places.coastPoint(frame, c.a, w);
+          var near = 1e9, open = c.bare, p = o.places.coastPoint(frame, c.a, w);
           o.fields.forEach(function (field) {
             if (Math.abs(field.place.a - c.a) > 20) return;
             var l = field.toLocal(p.x, p.z), h = y - field.place.h, rx = field.door.r + 1.9, ry = field.door.h + 1.7,
@@ -54,9 +73,13 @@
           var out = 1.2 + 1.6 * n.value(c.a * 0.035 + 50, y * 0.045) + 0.7 * n.value(c.a * 0.16, y * 0.22 + 30) + 0.25 * n.value(c.a * 0.6, y * 0.7) +
             0.75 * (smooth(0, 0.35, bench) - smooth(0.8, 1, bench)) - 2.2 * crack - 0.8 * thin + 0.5 * Math.sign(n.value(c.a * 0.11 + 5, y * 0.16 + 60));
           out = Math.max(0.15, out * smooth(0, 0.10, f) * smooth(1, 0.93, f)) * smooth(0, 7, near) + 0.12;
-          if (f > 0.985) out = -1.6;
           if (f === 0) out = 0.5;
           p = o.places.coastPoint(frame, c.a, w - out);
+          if (k === rows) {
+            /* The last row turns inland and ends below the grass. */
+            p = o.places.coastPoint(frame, c.a, c.brink + 1.8);
+            y = Math.min(c.y1, o.ground(p.x, p.z)) - 0.7;
+          }
           pos.push(p.x, y, p.z);
           var wet = smooth(3.2, 0.6, y), tone = 1 - 0.30 * crack - 0.22 * thin + 0.10 * (bench - 0.5);
           col.push(tone * mix(1, 0.52, wet), tone * mix(0.97, 0.52, wet), tone * mix(0.90, 0.50, wet));
@@ -69,12 +92,10 @@
         }
       }
     }
-    function ledge(a) { return height(a, 17); }
-    function land(a) { return height(a, 42) + 0.2; }
     var end = CLIFF.half + CLIFF.up + 4, start = -CLIFF.half - CLIFF.down - 6;
-    sheet(-CLIFF.half - 70, end, function (a) { return ledge(a) - 0.6; }, land, 18, 44, 24);
-    sheet(start, end, function () { return -3; }, function (a) { return Math.max(-1, ledge(a) - 0.1); }, -8, 16, 20);
-    sheet(end - 3, CLIFF.half + 270, function () { return -3; }, land, -8, 42, 40);
+    sheet(-CLIFF.half - 70, end, 18, 44, 24);
+    sheet(start, end, -8, 17, 20);
+    sheet(end - 3, CLIFF.half + 270, -8, 42, 40);
 
     var tris = [];
     for (var i = 0; i < idx.length; i += 3) if (keep[idx[i]] + keep[idx[i + 1]] + keep[idx[i + 2]] === 3) tris.push(idx[i], idx[i + 1], idx[i + 2]);

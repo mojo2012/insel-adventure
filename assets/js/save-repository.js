@@ -34,7 +34,7 @@
         var raw = this.storage.getItem(this.key);
         if (!raw) return null;
         var data = JSON.parse(raw);
-        if (!data || [1, 2, 3, 4, 5, 6, 7, this.version].indexOf(data.v) < 0) return null;
+        if (!data || [1, 2, 3, 4, 5, 6, 7, 8, this.version].indexOf(data.v) < 0) return null;
         if (!isFinite(data.px) || !isFinite(data.pz) ||
             Math.abs(data.px) > 6500 || Math.abs(data.pz) > 6500) return null;
         return data;
@@ -82,7 +82,9 @@
   // stand elsewhere along the new river courses.
   // Version 8 adds the great cliff and the sites of the old places, which
   // clears trees and stones there; it also keeps finds and torch.
-  SaveGameRepository.VERSION = 8;
+  // Version 9 gives the rivers real banks and depth, which moves what grows
+  // there and shifts the ids after it.
+  SaveGameRepository.VERSION = 9;
 
   InselAdventure.SaveGameRepository = SaveGameRepository;
 

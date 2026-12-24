@@ -479,13 +479,13 @@ function makeWaterMaterial(kind) {
       "varying vec3 vWorld;",
       "varying vec2 vUv;",
       "#ifdef RIVER",
-      "attribute float aFoam;",
-      "varying float vFoam;",
+      "attribute float aFoam; attribute float aEdge;",
+      "varying float vFoam; varying float vEdge;",
       "#endif",
       "void main() {",
       "  vUv = uv;",
       "#ifdef RIVER",
-      "  vFoam = aFoam;",
+      "  vFoam = aFoam; vEdge = aEdge;",
       "#endif",
       "  vec4 wp = modelMatrix * vec4(position, 1.0);",
       "  vWorld = wp.xyz;",
@@ -507,9 +507,9 @@ function makeWaterMaterial(kind) {
       "varying vec3 vWorld;",
       "varying vec2 vUv;",
       "#ifdef RIVER",
-      "varying float vFoam;",
+      "varying float vFoam; varying float vEdge;",
       "#endif",
-      "#ifdef SEA",
+      "#ifndef LAKE",
       "#define SKY_GLOSS 0.64",
       "#else",
       "#define SKY_GLOSS 0.80",
@@ -519,14 +519,15 @@ function makeWaterMaterial(kind) {
       "uniform sampler2D uSeabed;",
       "uniform float uSeabedSize;",
       "#endif",
-      "float whash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+      "/* No sine: that falls apart for large numbers on many graphics cards. */",
+      "float whash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }",
       "float wnoise(vec2 p) {",
       "  vec2 i = floor(p), f = fract(p);",
       "  vec2 u = f * f * (3.0 - 2.0 * f);",
       "  return mix(mix(whash(i), whash(i + vec2(1, 0)), u.x),",
       "             mix(whash(i + vec2(0, 1)), whash(i + vec2(1, 1)), u.x), u.y);",
       "}",
-      "#ifdef SEA",
+      "#ifndef LAKE",
       "vec2 waveSlope(vec2 p) {",
       "  float here = wnoise(p);",
       "  return vec2(wnoise(p + vec2(0.18, 0.0)) - here, wnoise(p + vec2(0.0, 0.18)) - here) / 0.18;",
@@ -536,9 +537,10 @@ function makeWaterMaterial(kind) {
       "  vec2 flowUv;",
       "  float edge;",
       "#ifdef RIVER",
-      "  /* vUv.y runs downstream: the pattern flows downhill. */",
-      "  flowUv = vec2(vUv.x * 3.0, vUv.y * 2.6 - uTime * (0.85 + vFoam * 1.7));",
-      "  edge = abs(vUv.x - 0.5) * 2.0;",
+      "  /* vUv: metres across and downstream. Never multiply the time by",
+      "     something that varies: the pattern would shear ever finer. */",
+      "  flowUv = vec2(vUv.x, vUv.y - uTime * 1.1) * 0.22;",
+      "  edge = vEdge;",
       "#else",
       "  flowUv = vWorld.xz * 0.055 + vec2(uTime * 0.045, uTime * 0.028);",
       "#ifdef LAKE",
@@ -565,8 +567,17 @@ function makeWaterMaterial(kind) {
       "  slope += waveSlope(vWorld.zx * 3.7 + uTime * 0.7) * 0.06 * exp(-away * 0.06);",
       "  N = normalize(vec3(-slope.x, 1.0, -slope.y));",
       "#endif",
+      "#ifdef RIVER",
+      "  float away = length(cameraPosition - vWorld);",
+      "  vec2 slow = vec2(vUv.x, vUv.y - uTime * 1.1), fast = vec2(vUv.x, vUv.y - uTime * 3.0);",
+      "  vec2 slope = waveSlope(slow * vec2(0.55, 0.28)) * 0.10 * exp(-away * 0.006);",
+      "  slope += waveSlope(slow * vec2(1.9, 1.1) + 7.0) * 0.08 * exp(-away * 0.02);",
+      "  slope += waveSlope(slow * vec2(5.1, 3.4) + 31.0) * 0.05 * exp(-away * 0.06);",
+      "  slope += waveSlope(fast * vec2(2.3, 0.7) + 3.0) * 0.30 * vFoam * exp(-away * 0.012);",
+      "  N = normalize(vec3(-slope.x, 1.0, -slope.y));",
+      "#endif",
       "  vec3 V = normalize(cameraPosition - vWorld);",
-      "#ifdef SEA",
+      "#ifndef LAKE",
       "  float fres = pow(1.0 - max(dot(N, V), 0.0), 5.0);",
       "#else",
       "  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);",
@@ -595,9 +606,11 @@ function makeWaterMaterial(kind) {
       "  /* Foam at the bank edge and in rapids, in downstream stripes. */",
       "  float foamBand = smoothstep(0.78, 0.97, edge);",
       "#ifdef RIVER",
-      "  foamBand = max(foamBand * 0.8, vFoam);",
-      "#endif",
+      "  foamBand = max(foamBand * 0.18, vFoam);",
+      "  float foamN = wnoise(fast * vec2(1.7, 0.42)) * 0.6 + wnoise(fast * vec2(4.6, 1.5) + 9.0) * 0.4;",
+      "#else",
       "  float foamN = wnoise(vec2(flowUv.x * 6.0, flowUv.y * 9.0));",
+      "#endif",
       "#ifdef SEA",
       "  /* Breakers roll in over the shallows and run out on the sand. */",
       "  float ragged = wnoise(vWorld.xz * 0.11 + uTime * 0.05) * 1.1 + wnoise(vWorld.xz * 0.028) * 1.6;",
@@ -616,6 +629,9 @@ function makeWaterMaterial(kind) {
       "#endif",
       "  col = mix(col, uAmbient * 0.45 + uSunColor * max(uSunDir.y, 0.0) * 0.22, clamp(foam, 0.0, 1.0) * 0.85);",
       "  float alpha = uOpacity * (0.82 + 0.18 * depthMix);",
+      "#ifdef RIVER",
+      "  alpha = uOpacity * mix(1.0, 0.35, smoothstep(0.45, 1.0, edge)) + fres * 0.3;",
+      "#endif",
       "#ifdef SEA",
       "  alpha = mix(0.30 + fres * 0.5, uOpacity, smoothstep(0.0, 4.2, depth));",
       "#endif",
@@ -668,9 +684,9 @@ LAKES.forEach(function (lk) {
   scene.add(lake);
 });
 
-/* River water ribbons follow the carved channel; half-width is measured from the real terrain and extends under the banks so the shoreline stays closed. */
-(function riverWater() {
-  var cross = [-1.18, -1.0, -0.55, 0, 0.55, 1.0, 1.18];
+/* Planned width of the rivers. Reeds, trees and rocks along the banks are
+   placed by it; the water itself comes from river-surface.js. */
+(function measureRivers() {
   RIVERS.forEach(function (rv) {
     if (rv.dry) return;
     var path = rv.path;
@@ -709,43 +725,9 @@ LAKES.forEach(function (lk) {
     }
     var endLake = lakeAt(path[path.length - 1]);
     var startLake = lakeAt(path[0]);
-    var pos = [], uv = [], foam = [], idx = [], distAcc = 0;
-    for (var i = 0; i < path.length; i++) {
-      var p = path[i];
-      var half = halves[i];
-      if (endLake) half *= 1 - smooth(0.86, 1, p.prog) * 0.42;
-      if (startLake) half *= 1 - smooth(0.14, 0, p.prog) * 0.30;
-      p.half = half;
-      var q2 = path[Math.min(i + 1, path.length - 1)];
-      var dir2 = pathDirection(path, i), tx2 = dir2.x, tz2 = dir2.z;
-      if (i > 0) distAcc += Math.hypot(p.x - path[i - 1].x, p.z - path[i - 1].z);
-      /* Rapids foam derived from the gradient. */
-      var drop = i < path.length - 1
-        ? (p.bed - q2.bed) / Math.max(Math.hypot(q2.x - p.x, q2.z - p.z), 1) : 0;
-      var foamAmt = clamp((drop - 0.055) * 6.5, 0, 0.8);
-      if (p.prog > 0.97 && p.bed > 0.5) foamAmt = Math.max(foamAmt, 0.5);
-      for (var ci = 0; ci < cross.length; ci++) {
-        var off = cross[ci] * half;
-        var wy = p.bed + (Math.abs(cross[ci]) > 1.05 ? 0.18 : 0.82);
-        if (endLake) wy = lerp(wy, endLake.level + 0.03, smooth(0.84, 1, p.prog));
-        if (startLake) wy = lerp(wy, startLake.level + 0.03, smooth(0.16, 0, p.prog));
-        pos.push(p.x - tz2 * off, wy, p.z + tx2 * off);
-        uv.push(cross[ci] / 2.36 + 0.5, distAcc / 16);
-        foam.push(foamAmt * (1 - Math.abs(cross[ci]) * 0.35));
-      }
-      if (i > 0) {
-        var a3 = (i - 1) * cross.length;
-        for (var cj = 0; cj < cross.length - 1; cj++) {
-          idx.push(a3 + cj, a3 + cj + 1, a3 + cj + cross.length);
-          idx.push(a3 + cj + 1, a3 + cj + cross.length + 1, a3 + cj + cross.length);
-        }
-      }
-    }
-    var geo = IA.MeshTools.bufferGeometry(THREE, { position: pos, uv: uv, aFoam: foam }, idx);
-    var mesh = new THREE.Mesh(geo, riverWaterMat);
-    mesh.renderOrder = 3;
-    mesh.frustumCulled = false;
-    scene.add(mesh);
+    path.forEach(function (p, i) {
+      p.half = halves[i] * (endLake ? 1 - smooth(0.86, 1, p.prog) * 0.42 : 1) * (startLake ? 1 - smooth(0.14, 0, p.prog) * 0.30 : 1);
+    });
   });
 })();
 
@@ -886,41 +868,6 @@ var treeGeo = {
   berry: makeBerryGeo(),
   log: makeBranchwoodGeo()
 };
-
-/* Log bridges at the fords. */
-var bridgeBarkTex = treeTex.bark.clone();
-bridgeBarkTex.repeat.set(2, 16);
-bridgeBarkTex.needsUpdate = true;
-var bridgeBarkMat = new THREE.MeshStandardMaterial({ map: bridgeBarkTex, color: 0xa8895f, roughness: 1 });
-function makeLogBridge(x, z, dirX, dirZ, len) {
-  var ri = riverInfo(x, z);
-  var bedY = ri ? ri.bed : groundH(x, z);
-  var dl = Math.hypot(dirX, dirZ); dirX /= dl; dirZ /= dl;
-  var g = new THREE.Group();
-  for (var o = -1; o <= 1; o++) {
-    var ox = -dirZ * o * 0.62, oz = dirX * o * 0.62;
-    var x1 = x - dirX * len / 2 + ox, z1 = z - dirZ * len / 2 + oz;
-    var x2 = x + dirX * len / 2 + ox, z2 = z + dirZ * len / 2 + oz;
-    var y1 = clamp(groundH(x1, z1) + 0.35, bedY + 1.3, bedY + 2.7);
-    var y2 = clamp(groundH(x2, z2) + 0.35, bedY + 1.3, bedY + 2.7);
-    var dir = new THREE.Vector3(x2 - x1, y2 - y1, z2 - z1);
-    var logLen = dir.length();
-    var log = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, logLen, 9), bridgeBarkMat);
-    log.position.set((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2);
-    log.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    log.castShadow = true;
-    g.add(log);
-  }
-  scene.add(g);
-}
-function makePlanBridge(x, z, dirX, dirZ, len) {
-  var at = terrain.place(x, z);
-  makeLogBridge(at[0], at[1], dirX, dirZ, len);
-}
-makePlanBridge(365, 1040, 360, -130, 46);
-makePlanBridge(-850, 1180, 380, -50, 44);
-makePlanBridge(1560, -610, 130, -200, 42);
-makePlanBridge(-1240, 620, 360, 140, 44);
 
 /* Distant islands on the horizon: real coarse terrain with irregular
    coastlines, beaches and cliffs, ridges, forest masses and sea stacks
@@ -2470,8 +2417,9 @@ function addRock(x, z, s) {
       var drop = pi < path.length - 1
         ? (p.bed - q.bed) / Math.max(Math.hypot(q.x - p.x, q.z - p.z), 1) : 0;
       if (drop > 0.05 || (p.prog > 0.96 && p.bed > 0.5) || rng() < 0.04) {
-        addInstance("foam", p.x + (rng() - 0.5) * 3, p.bed + 0.94, p.z + (rng() - 0.5) * 3,
-          qEuler(0, rng() * 3, 0), p.half * (0.8 + rng() * 0.5), 1, p.half * (0.55 + rng() * 0.4), null);
+        /* Foam used to be a flat disc here; the water draws it now. The numbers
+           are still drawn, or everything after them would move. */
+        rng(); rng(); rng(); rng(); rng();
       }
       for (var side = -1; side <= 1; side += 2) {
         if (rng() < 0.38) {
@@ -3495,7 +3443,7 @@ function sampleGround(x, z, out) {
   out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
   /* Marram grass in small clumps on the upper beach. */
   out.dune = 0;
-  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || vineRocks && vineRocks.near(x, z, -0.6)) { out.meadow = 0; return; }
+  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || vineRocks && vineRocks.near(x, z, -0.6) || bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
   if (at(groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
     var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
     /* Clumps between the stones, thicker away from the middle of a trail. */
@@ -4467,6 +4415,51 @@ var vineRocks = IA.VineRocks.create(THREE, {
 });
 scene.add(vineRocks.group);
 vineRocks.rocks.forEach(function (rock) { forestStreamer.exclusions.push({ x: rock.x, z: rock.z, r: rock.reach + 3.5 }); });
+/* The rivers as they really lie in the finished land (river-surface.js). The
+   world was laid out with the planned levels; from here on these count. */
+terrain.riverSurface = new IA.RiverSurface(RIVERS.map(function (rv) {
+  return { path: rv.path, dry: rv.dry, joins: rv.joins, halfAt: function (p) { return terrain.riverChannelHalfWidth(riverInfo(p.x, p.z)); } };
+}), { ground: groundH, lakes: LAKES });
+terrain.riverSurface.rivers.forEach(function (river) {
+  var data = IA.RiverSurface.ribbon(river, groundH), index = data.index;
+  delete data.index;
+  var mesh = new THREE.Mesh(IA.MeshTools.bufferGeometry(THREE, data, index), riverWaterMat);
+  mesh.renderOrder = 3;
+  scene.add(mesh);
+});
+/* Log bridges at the fords, from bank to bank (log-bridge.js). */
+var logBridges = [];
+[[365, 1040, 360, -130], [-850, 1180, 380, -50], [1560, -610, 130, -200], [-1240, 620, 360, 140]].forEach(function (ford) {
+  var at = terrain.place(ford[0], ford[1]);
+  var bridge = IA.LogBridge.plan({ x: at[0], z: at[1] }, ford[2], ford[3], {
+    ground: groundH,
+    water: function (x, z) { return waterDepthAt(x, z) > 0.02 ? waterLevelAt(x, z) : null; },
+    free: function (x, z) {
+      var free = groundSlope(x, z) < 0.7;
+      collisionGrid.near(x, z, function (c) { if (!c.soft && IA.CollisionGrid.distance(c, x, z) < 1.8) free = false; });
+      return free;
+    }
+  });
+  if (!bridge) return;
+  logBridges.push(bridge);
+  for (var s = -3; s <= bridge.length + 3; s += 3) {
+    forestStreamer.exclusions.push({ x: bridge.a.x + bridge.dx * s, z: bridge.a.z + bridge.dz * s, r: 3.2 });
+  }
+});
+logBridges.forEach(function (bridge) {
+  scene.add(IA.LogBridgeMesh(THREE, bridge, new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3, color: 0xe0c096 }),
+    new THREE.MeshLambertMaterial({ map: cutWoodTexture() }), groundH));
+});
+function bridgeNear(x, z, margin) { return !!logBridges && logBridges.some(function (b) { return b.near(x, z, margin); }); }
+/** Bridge deck or top of a tall rock under feet at height y, else null. */
+function raisedFloorAt(x, z, y) {
+  var floor = vineRocks.floorAt(x, z, y);
+  logBridges.forEach(function (b) {
+    var deck = b.floorAt(x, z, y);
+    if (deck !== null && (floor === null || deck > floor)) floor = deck;
+  });
+  return floor;
+}
 /* Waterfall mouths: where a river drops into a lake, dress the
    transition - plunge-pool foam, spray, wet boulders along the lip
    and reeds in the shallows - so it reads as a cascade meeting the
@@ -4993,7 +4986,7 @@ function standingHeight(x, z, y) {
   var h = groundH(x, z), inside = y == null ? null : places.floorAt(x, z, y);
   /* A cave floor lies below the terrain, a deck above it. */
   if (inside !== null && (inside > h || places.caveAt(x, z, y))) return inside;
-  var rockTop = y == null ? null : vineRocks.floorAt(x, z, y);
+  var rockTop = y == null ? null : raisedFloorAt(x, z, y);
   if (rockTop !== null) return Math.max(h, rockTop);
   for (var i = 0; i < holes.length; i++) {
     var hole = holes[i], dx = x - hole.x, dz = z - hole.z;
@@ -7096,7 +7089,7 @@ function spotValid(spot, key) {
   if (groundSlope(spot.x, spot.z) > 0.72) return false;
   if (forestStreamer.hasTreeWithin(spot.x, spot.z, radius + 1.1)) return false;
   /* Do not build into other buildings, holes, rocks or trees. */
-  if (vineRocks.near(spot.x, spot.z, radius + 0.6)) return false;
+  if (vineRocks.near(spot.x, spot.z, radius + 0.6) || bridgeNear(spot.x, spot.z, radius)) return false;
   var i;
   if (anyNear(campfires, spot, radius + 2.2)) return false;
   for (i = 0; i < huts.length; i++) {
@@ -8544,6 +8537,7 @@ function digBlockReason(spot, opts) {
       return "Zu nah am Wasser — suche dir trockene Erde.";
     }
     if (vineRocks.near(spot.x, spot.z, 1.4)) return DIG_BLOCK_REASONS.rock;
+    if (bridgeNear(spot.x, spot.z, 1)) return "Unter der Brücke kannst du nicht graben.";
   }
   var kind = IA.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
   return kind ? DIG_BLOCK_REASONS[kind] : null;
@@ -9436,7 +9430,7 @@ function saveGame(reason) {
     savedAt: Date.now(),
     islandSize: config.islandSize,
     px: r2(S.px), py: r2(S.py), pz: r2(S.pz), torch: Math.round(S.torch || 0),
-    face: r3(S.face), yaw: r3(S.yaw), pitch: r3(S.pitch),
+    face: r3(S.face), yaw: r3(S.yaw), pitch: r3(ownEyes.on ? ownEyes.pitch : S.pitch),
     health: r1(S.health), hunger: r1(S.hunger),
     thirst: r1(S.thirst), stamina: r1(S.stamina),
     vessel: { owned: !!S.vessel.owned, water: S.vessel.water },
@@ -9529,7 +9523,7 @@ function applySave(d) {
   S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
   climb = fallFrom = null;
   /* Saved inside a cave, on a deck or on top of a rock: stay there. */
-  if (sameWorld && isFinite(d.py) && (places.floorAt(d.px, d.pz, d.py + 0.2) !== null || vineRocks.floorAt(d.px, d.pz, d.py + 0.2) !== null)) {
+  if (sameWorld && isFinite(d.py) && (places.floorAt(d.px, d.pz, d.py + 0.2) !== null || raisedFloorAt(d.px, d.pz, d.py + 0.2) !== null)) {
     S.px = d.px; S.pz = d.pz;
     S.py = standingHeight(d.px, d.pz, d.py + 0.2);
   }
@@ -9717,6 +9711,13 @@ function applySave(d) {
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
   /* Saves from before the rocks existed may have buildings in their place. */
   vineRocks.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes), 1);
+  /* In a world that has changed since, no tree may stand in a building. */
+  if (!sameWorld) treeRegistry.forEach(function (tree) {
+    if (tree.removed || tree.felled || !huts.concat(beds, wells, cabinets, campfires, mats).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
+    tree.removed = true;
+    setTreeVisible(tree, false);
+    nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });
+  });
   if (Array.isArray(d.landmarks)) {
     SIGHTS.forEach(function (lm, i) { lm.found = !!d.landmarks[i]; });
   }
@@ -9938,7 +9939,7 @@ cvs.addEventListener("pointermove", function (e) {
   var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
   lookLast = { x: e.clientX, y: e.clientY };
   S.yaw -= dx * 0.0052;
-  S.pitch = clamp(S.pitch + dy * 0.0042, -0.55, 1.15);
+  S.pitch = clamp(S.pitch + dy * 0.0042, ownEyes.on ? -1.25 : -0.55, ownEyes.on ? 1.25 : 1.15);
 });
 function endLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
 cvs.addEventListener("pointerup", endLook);
@@ -10097,7 +10098,7 @@ function freshWaterNear() {
   var i, d;
   var pool = places.poolNear(S.px, S.pz, S.py);
   if (pool) return { kind: "water", label: "am Höhlensee", x: S.px, z: S.pz };
-  if (places.caveAt(S.px, S.pz, S.py)) return null;
+  if (places.caveAt(S.px, S.pz, S.py) || logBridges.some(function (b) { return b.floorAt(S.px, S.pz, S.py) !== null; })) return null;
   for (i = 0; i < wells.length; i++) {
     d = Math.hypot(wells[i].x - S.px, wells[i].z - S.pz);
     if (d < 3.6) return { kind: "well", label: "am Brunnen", x: wells[i].x, z: wells[i].z };
@@ -10663,6 +10664,7 @@ function movePlayer(toX, toZ, dt) {
     at = collideHutWalls(at.x, at.z);
     at = places.resolve(at.x, at.z, S.py, 0.42);
     at = vineRocks.resolve(at.x, at.z, S.py, 0.42);
+    logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, S.py, 0.35, S.swimming ? 1.2 : 1.7); });
     x = at.x; z = at.z;
   }
   if (soft) brushBush(soft, depth, dt);
@@ -10942,7 +10944,7 @@ function walk(dt) {
   }
   if (S.stamina > 42) S.announced.stamina = false;
   /* On cave floors, stairs and decks the terrain does not count. */
-  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || vineRocks.floorAt(S.px, S.pz, S.py) !== null;
+  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null;
   var gHeight = onFloor ? standingHeight(S.px, S.pz, S.py) : groundH(S.px, S.pz);
   var wLevel = waterLevelAt(S.px, S.pz);
   var depth = onFloor ? Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight) : waterDepthAt(S.px, S.pz);
@@ -10964,7 +10966,8 @@ function walk(dt) {
     mx /= ml; mz /= ml;
     /* Steep slopes slow the player. */
     var slopeAhead = 0;
-    if (!S.swimming && !onFloor) {
+    /* The hill above a cave mouth is no slope to climb: one walks into it. */
+    if (!S.swimming && !onFloor && !places.caveAt(S.px + mx * 3, S.pz + mz * 3, S.py)) {
       slopeAhead = (groundH(S.px + mx * 3, S.pz + mz * 3) - gHeight) / 3;
       if (slopeAhead > 0.35) speed *= clamp(1 - (slopeAhead - 0.35) * 0.85, 0.18, 1);
       S.speedNow = speed;
@@ -11150,7 +11153,7 @@ var slopeWorld = { ground: groundH };
 function climbSpot() {
   if (climb || S.diving || !S.grounded && !S.swimming || S.resting) return null;
   var fx = Math.sin(S.face), fz = Math.cos(S.face), spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
-  if (spot || vineRocks.floorAt(S.px, S.pz, S.py) !== null || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
+  if (spot || raisedFloorAt(S.px, S.pz, S.py) !== null || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
   var face = IA.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
   return face ? { surface: face, safe: false, down: false } : null;
 }
@@ -11502,7 +11505,38 @@ function animatePlayer(dt, tNow) {
 }
 
 var camReach = 20;   // how far the camera currently is, where walls limit it
+/* In tight rooms one looks through the eyes of the figure. share runs from the
+   camera behind (0) to the eyes (1); pitch is the outside view to return to. */
+var ownEyes = { on: false, wait: 0, share: 0, pitch: 0 };
+function tightRoom() {
+  if (S.mode === "menu" || climb || S.diving || S.swimming) return false;
+  if (playerInHut()) return true;
+  var room = places.inside(S.px, S.pz, S.py);
+  return !!room && (!room.roof || room.roof - S.py < 4.5);
+}
+function updateOwnEyes(dt) {
+  var tight = tightRoom();
+  /* A step through a gate or out for a moment does not flip the view. */
+  ownEyes.wait = tight === ownEyes.on ? 0 : ownEyes.wait + dt;
+  if (ownEyes.wait > (tight ? 0.15 : 0.35)) {
+    ownEyes.on = tight; ownEyes.wait = 0;
+    if (tight) { ownEyes.pitch = S.pitch; S.pitch = 0.08; } else S.pitch = ownEyes.pitch;
+  }
+  ownEyes.share = clamp(ownEyes.share + (ownEyes.on ? dt : -dt) / 0.4, 0, 1);
+}
 function orbitCam(dt, tNow, slowOrbit) {
+  if (!slowOrbit) updateOwnEyes(dt);
+  else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
+  chaseCam(dt, slowOrbit);
+  if (slowOrbit || !ownEyes.share) return;
+  var share = smooth(0, 1, ownEyes.share), eye = S.py + (S.resting ? 1.0 : 1.62), flat = Math.cos(S.pitch);
+  var stride = S.grounded && !S.resting && S.speedNow > 0.1 ? Math.sin(tNow * 9) * 0.025 : 0;
+  camera.position.set(lerp(camera.position.x, S.px, share), lerp(camera.position.y, eye + stride, share), lerp(camera.position.z, S.pz, share));
+  camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
+  if (camera.near !== 0.12) { camera.near = 0.12; camera.updateProjectionMatrix(); }
+  if (share > 0.55) { player.visible = false; S.face = S.yaw + Math.PI; }
+}
+function chaseCam(dt, slowOrbit) {
   if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
   /* Inside a hut the camera moves closer; while diving it follows
      under water, closer and above the seabed instead of the surface. */

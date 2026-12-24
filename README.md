@@ -85,12 +85,13 @@ the normal size, keeping position, inventory, buildings and progress.
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
-the exact key **`insel-adventure-save-v1`** (save format version 8).
+the exact key **`insel-adventure-save-v1`** (save format version 9).
 Version 4 came with the eroded terrain; version 5 was written by two
 world changes at once (the new island outline, and coastal-only palms
 with ancient giant trees), so version 6 is the merged world; version 7
 bends the rivers into meanders and adds tributaries; version 8 adds the
-great cliff and clears the sites of the old places. Older
+great cliff and clears the sites of the old places; version 9 gives the
+rivers real banks and depth. Older
 saves keep position, inventory (including collected coconuts), vitals,
 tools and buildings, but the state of single trees, boulders and
 gathered things starts fresh, because those stand elsewhere now.
@@ -550,6 +551,13 @@ Three.js dependency and can be tested in Node.
   `TreeSurface`, the trunks (domain, no DOM)
 - `assets/js/palm-nuts.js` — `PalmNuts`: which palms were picked and when
   their coconuts are ripe again (domain, no DOM)
+- `assets/js/river-surface.js` — `RiverSurface`: how the water lies in the
+  finished channels: level from bank to bank, never above the lower bank,
+  backed up behind sills, dropping from pool to pool where it is steep and
+  ending in lake or sea. Mesh, swimming, drinking and bridges read it.
+- `assets/js/log-bridge.js` — `LogBridge`: finds the shortest crossing at a
+  ford, bank to bank; deck height for walking, passing below and the mesh all
+  come from it (domain, no DOM); `LogBridgeMesh` builds the timber
 - `assets/js/deadwood.js` — `DeadwoodRules`: where old trunks lie, derived from
   the place alone, so nothing is saved; `StormRules`: when and which way a
   storm fells a tree (both domain, no DOM); `Deadwood` draws the old trunks
