@@ -90,30 +90,96 @@
     background: rgba(10,32,38,.55); padding: 1px 8px; border-radius: 999px;
   }
   #minimap.expanded {
-    width: min(78vw, 540px); height: min(78vw, 540px);
+    width: min(94vw, 86dvh, 760px); height: min(94vw, 86dvh, 760px);
     left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 16; border-radius: 26px;
+    cursor: crosshair; touch-action: manipulation;
   }
   #minimap.expanded canvas { border-radius: 20px; }
+  #minimap .mapBtn {
+    position: absolute; display: none; min-height: 44px; padding: 8px 14px;
+    border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 800;
+    border: 1.5px solid rgba(255,217,122,.65); background: rgba(10,32,38,.88); color: #f4f1e6;
+  }
+  #minimap.expanded .mapBtn { display: block; }
+  #btnMapClose { top: 12px; right: 12px; width: 44px; padding: 8px 0; }
+  #btnWaypointClear { bottom: 44px; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  #btnWaypointClear[hidden] { display: none; }
+  #minimap.expanded .maplbl { bottom: 10px; font-size: 12.5px; padding: 4px 12px; max-width: calc(100% - 24px); white-space: normal; text-align: center; }
+  /* Waypoint direction + distance, under the clock. */
+  #waypointHud {
+    position: fixed; left: 50%; transform: translateX(-50%);
+    top: calc(max(12px, env(safe-area-inset-top)) + 96px); z-index: 5;
+    display: none; align-items: center; gap: 8px; padding: 6px 14px;
+    font-size: 14px; font-weight: 800; color: #f4f1e6; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  #waypointHud.show { display: flex; }
+  #waypointArrow { display: inline-block; color: #ff8a5c; font-size: 18px; line-height: 1; transition: transform .12s linear; }
+  #waypointHud.arrived { color: #b9e6a8; }
+  #waypointHud.arrived #waypointArrow { color: #7bc96f; }
 
-  /* ---------- HUD: objectives ---------- */
-  #objectives { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: 12px; padding: 10px 13px; width: 238px; z-index: 5;
-    max-height: calc(100dvh - 160px); overflow-y: auto; overscroll-behavior: contain; }
-  #objectives.hiddenPlan { display: none; }
-  #objectives h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #ffd97a; }
-  #objectives .planKey {
-    letter-spacing: 0; font-size: 10.5px; border: 1px solid rgba(255,217,122,.55);
-    border-radius: 5px; padding: 0 5px; margin-left: 4px; color: rgba(255,217,122,.9);
+  /* ---------- logbook (notebook overlay, key L) ---------- */
+  #logOverlay {
+    position: fixed; inset: 0; z-index: 18; display: none; place-items: center;
+    padding: 16px 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
+    background: rgba(6,24,32,.45);
   }
-  .obj { display: flex; gap: 8px; align-items: flex-start; padding: 3px 0; font-size: 13.5px; line-height: 1.35; color: rgba(244,241,230,.55); }
+  #logOverlay.open { display: grid; }
+  #logPanel {
+    width: min(620px, 94vw); position: relative;
+    max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
+    border-radius: 10px 18px 18px 10px;
+    padding: 16px 20px 14px 44px;
+    color: #3a2c1c;
+    background:
+      radial-gradient(circle at 16px 26px, rgba(58,44,28,.35) 5px, transparent 6px),
+      linear-gradient(90deg, rgba(178,74,56,.55) 0 2px, transparent 2px) 34px 0 / 100% 100% no-repeat,
+      linear-gradient(160deg, #f7efdb, #efe2c4);
+    box-shadow: 0 18px 50px rgba(0,0,0,.45), inset 0 0 0 1px rgba(122,84,16,.25);
+  }
+  #logPanel::before {
+    /* Spiral rings down the left edge. */
+    content: ""; position: absolute; left: 9px; top: 14px; bottom: 14px; width: 14px;
+    background: repeating-radial-gradient(circle at 7px 12px, transparent 0 5px, rgba(90,70,45,.85) 5px 7px, transparent 7px 26px);
+    pointer-events: none;
+  }
+  #logPanel .dlgHead h2 { font-family: Georgia, "Times New Roman", serif; font-size: 24px; letter-spacing: .02em; }
+  #logPanel .dlgClose { border-color: rgba(90,70,45,.45); background: rgba(255,252,240,.6); color: #3a2c1c; }
+  #logTabs { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
+  .logTab {
+    flex: 1 1 auto; min-height: 44px; padding: 8px 10px; cursor: pointer;
+    border: 1.5px solid rgba(122,84,16,.4); border-bottom-width: 3px;
+    border-radius: 10px 10px 4px 4px; background: rgba(255,252,240,.45);
+    color: #5c4630; font: inherit; font-size: 15px; font-weight: 800;
+  }
+  .logTab.active { background: #fffaf0; color: #2e2114; border-color: rgba(122,84,16,.75); }
+  .logIntro { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: rgba(58,44,28,.78); }
+  .obj { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; font-size: 15px; line-height: 1.4; color: rgba(58,44,28,.62); border-bottom: 1px solid rgba(122,84,16,.14); }
   .obj .box {
-    flex: 0 0 17px; width: 17px; height: 17px; margin-top: 1px; border-radius: 5px;
-    border: 2px solid rgba(255,255,255,.35); display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #123;
+    flex: 0 0 19px; width: 19px; height: 19px; margin-top: 1px; border-radius: 5px;
+    border: 2px solid rgba(90,70,45,.5); display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #fff;
   }
-  .obj.current { color: #fff; font-weight: 700; }
-  .obj.current .box { border-color: #ffd97a; }
-  .obj.done { color: rgba(244,241,230,.5); text-decoration: line-through; }
-  .obj.done .box { background: #7bc96f; border-color: #7bc96f; }
-  .obj .prog { color: #ffd97a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .obj.current { color: #2e2114; font-weight: 700; }
+  .obj.current .box { border-color: #b26a1b; }
+  .obj.done { color: rgba(58,44,28,.5); text-decoration: line-through; }
+  .obj.done .box { background: #5d9c4e; border-color: #5d9c4e; }
+  .obj .prog { color: #9a5a10; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 800; }
+  .logEntry { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid rgba(122,84,16,.14); font-size: 15px; line-height: 1.4; }
+  .logEntry .logKind {
+    flex: 0 0 auto; font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase;
+    color: #7a5410; border: 1px solid rgba(122,84,16,.45); border-radius: 999px; padding: 2px 8px;
+  }
+  .logEntry .logWhen { margin-left: auto; flex: 0 0 auto; font-size: 12.5px; color: rgba(58,44,28,.65); white-space: nowrap; }
+  #logNotesText {
+    width: 100%; box-sizing: border-box; min-height: 220px; resize: vertical;
+    border: 1.5px solid rgba(122,84,16,.4); border-radius: 8px; padding: 10px 12px;
+    font: inherit; font-size: 16px; line-height: 1.65; color: #2e2114;
+    background:
+      repeating-linear-gradient(180deg, transparent 0 25px, rgba(122,84,16,.22) 25px 26px),
+      #fffaf0;
+  }
+  #logNotesText:focus { outline: 2px solid rgba(178,106,27,.65); outline-offset: 1px; }
+  .logNoteFoot { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12.5px; color: rgba(58,44,28,.7); }
 
   /* ---------- HUD: slim tool belt (tools + hand only) ---------- */
   #toolbelt {
@@ -143,7 +209,7 @@
   .toolSlot.locked svg { filter: grayscale(1); }
   .toolSlot:active { transform: scale(.95); }
 
-  /* ---------- HUD: left icon rail (build / inventory / plan) ---------- */
+  /* ---------- HUD: left icon rail (build / inventory / logbook) ---------- */
   #rail {
     /* Below the minimap on the left edge. */
     position: fixed; left: 12px;
@@ -280,12 +346,11 @@
   /* While a dialog is open, hints and running jobs step aside. */
   body.dialogOpen #saveNote, body.dialogOpen #prompt { display: none; }
   body.dialogOpen #craftHome, body.dialogOpen:not([data-dialog="restart"]) #btnRestart { display: none; }
-  body[data-dialog="storage"] #objectives { display: none; }
-  @media (max-width: 860px) { body.dialogOpen #objectives, body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
+  @media (max-width: 860px) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   @media (pointer: coarse) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   /* Messages stand beside the build panel, or above it on small screens. */
   @media (min-width: 861px) { body[data-dialog="build"] #toast, body[data-dialog="build"] #warn { left: calc(50vw + 201px); width: max-content; max-width: calc(100vw - 940px); min-width: 240px; font-size: 14.5px; border-radius: 20px; } }
-  @media (max-width: 1200px) { body[data-dialog="build"] #objectives { display: none; } body[data-dialog="build"] #toast { left: calc(50vw + 326px); max-width: calc(100vw - 690px); min-width: 160px; } }
+  @media (max-width: 1200px) { body[data-dialog="build"] #toast { left: calc(50vw + 326px); max-width: calc(100vw - 690px); min-width: 160px; } }
   @media (max-width: 860px) {
     body[data-dialog="build"] #toast, body[data-dialog="storage"] #toast {
       top: max(8px, env(safe-area-inset-top)); left: 50%; width: max-content; min-width: 0; max-width: calc(100vw - 16px); max-height: 74px;
@@ -542,14 +607,29 @@
     transform: translate(-50%,-50%); background: rgba(244,241,230,.85);
     box-shadow: 0 4px 14px rgba(0,0,0,.4); pointer-events: none;
   }
-  @media (pointer: coarse) { #joy { display: block; } .abtn small { display: none; } .controls .kb { display: none; } }
-  @media (pointer: fine) { .controls .touch { display: none; } }
+  @media (pointer: coarse) { #joy { display: block; } .abtn small { display: none; } }
 
 
-  /* ---------- restart button (top right) ---------- */
-  #btnRestart {
-    position: fixed; z-index: 40;
+  /* ---------- top menubar: help (?) and restart, top right ----------
+     Above the start screen and every dialog except the expanded map,
+     whose own close button needs that corner. */
+  #topBar {
+    position: fixed; z-index: 60;
     top: max(12px, env(safe-area-inset-top)); right: 12px;
+    display: flex; gap: 8px; align-items: stretch;
+  }
+  body[data-dialog="map"] #topBar { display: none; }
+  #btnHelp {
+    width: 46px; min-height: 46px; padding: 0; border-radius: 14px;
+    border: 1px solid rgba(255,217,122,.65);
+    background: rgba(10,32,38,.78); color: #ffd97a;
+    font: inherit; font-size: 22px; font-weight: 900; cursor: pointer;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 6px 20px rgba(0,0,0,.35);
+  }
+  #btnHelp:active { transform: scale(.96); }
+  #btnHelp[aria-expanded="true"] { background: rgba(245,184,61,.35); }
+  #btnRestart {
     min-height: 46px; padding: 10px 18px; border-radius: 14px;
     border: 1px solid rgba(255,217,122,.65);
     background: rgba(10,32,38,.78); color: #ffd97a;
@@ -600,8 +680,26 @@
   .card h1 { margin: 6px 0 8px; font-size: clamp(34px, 8vw, 52px); line-height: 1.02; letter-spacing: -.01em; }
   .card h1 .accent { color: #ffd97a; }
   .card p.story { margin: 0 auto 16px; max-width: 42ch; font-size: 15.5px; line-height: 1.55; color: rgba(244,241,230,.88); }
-  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 16px; text-align: left; margin: 0 auto 18px; max-width: 500px; font-size: 13px; }
-  .controls div { display: flex; gap: 8px; align-items: center; color: rgba(244,241,230,.85); min-width: 0; }
+  #helpOverlay {
+    position: fixed; inset: 0; z-index: 46; display: none; place-items: center;
+    padding: 16px 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
+    background: rgba(6,24,32,.45);
+  }
+  #helpOverlay.open { display: grid; }
+  #helpPanel {
+    width: min(680px, 94vw); padding: 16px 18px 14px; position: relative;
+    max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
+    border-radius: 18px; background: rgba(9,34,42,.94); text-align: left;
+  }
+  .helpHeading {
+    margin: 14px 0 6px; font-size: 12px; letter-spacing: .14em;
+    text-transform: uppercase; color: #ffd97a; font-weight: 800;
+  }
+  .helpHeading:first-child { margin-top: 0; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 16px; text-align: left; font-size: 13px; }
+  .controls div { display: flex; gap: 8px; align-items: flex-start; color: rgba(244,241,230,.88); min-width: 0; line-height: 1.4; }
+  .helpNotes { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; color: rgba(244,241,230,.88); }
+  #saveHint { margin: 14px auto 0; font-size: 13.5px; color: rgba(244,241,230,.78); font-weight: 600; }
   .key {
     flex: 0 0 auto; min-width: 30px; text-align: center; padding: 2px 7px; border-radius: 6px;
     background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
@@ -658,11 +756,11 @@
 
   @media (max-width: 700px) {
     #vitals { width: 152px; padding: 8px 10px; }
-    #objectives { width: auto; max-width: 46vw; padding: 8px 11px; top: calc(max(12px, env(safe-area-inset-top)) + 56px); }
     #btnRestart { min-height: 44px; padding: 9px 14px; font-size: 14px; }
-    #objectives h2 { display: none; }
-    .obj:not(.current) { display: none; }
-    .obj { font-size: 13px; }
+    #logPanel { padding: 14px 14px 12px 38px; }
+    .logTab { font-size: 14px; padding: 8px 6px; }
+    .obj, .logEntry { font-size: 14px; }
+    #logNotesText { min-height: 180px; }
     #compass { display: none; }
     #clock {
       top: calc(max(12px, env(safe-area-inset-top)) + 116px); left: 12px; transform: none;
@@ -670,7 +768,8 @@
     }
     #minimap { width: 98px; height: 98px; top: calc(max(12px, env(safe-area-inset-top)) + 152px); }
     #minimap .maplbl { display: none; }
-    #minimap.expanded { width: min(92vw, 540px); height: min(92vw, 540px); top: 50%; }
+    #minimap.expanded { width: min(96vw, 88dvh); height: min(96vw, 88dvh); top: 50%; }
+    #waypointHud { top: calc(max(12px, env(safe-area-inset-top)) + 150px); font-size: 13px; }
     #minimap.expanded .maplbl { display: block; }
     #fpsCounter { display: none; } /* no free corner left */
     #toolbelt { gap: 5px; padding: 5px; }
@@ -703,14 +802,13 @@
       top: calc(max(12px, env(safe-area-inset-top)) + 156px);
     }
     #craftHome .craftQueue { display: none; }
-    #objectives { max-height: 59px; overflow: hidden; padding: 4px 9px; }
-    #objectives .obj { font-size: 12px; line-height: 1.3; }
     #toast { top: 300px; font-size: 15px; border-radius: 18px; width: max-content; max-width: calc(100vw - 150px); }
     #warn { top: 270px; font-size: 13px; }
     #joy { width: 112px; height: 112px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px); }
     #prompt { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 322px); font-size: 14px; }
     #saveNote { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 200px); }
-    .controls { grid-template-columns: 1fr; max-width: 100%; gap: 5px; margin-bottom: 12px; }
+    .controls { grid-template-columns: 1fr; gap: 5px; }
+    #btnHelp { width: 44px; min-height: 44px; }
     .overlay { padding-top: 66px; }
     .card {
       padding: 18px 18px 16px;
@@ -720,21 +818,21 @@
     .card p.story { font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
     .islandSizeRow { margin-bottom: 12px; }
   }
-  /* Phones held sideways: map and icons move beside the bars, the plan shows
-     only its current step, the thumbs keep the lower corners. */
+  /* Phones held sideways: map and icons move beside the bars,
+     the thumbs keep the lower corners. */
   @media (max-height: 520px) and (min-width: 560px) {
     #minimap:not(.expanded) { left: 216px; width: 84px; height: 84px; top: max(12px, env(safe-area-inset-top)); }
     #minimap:not(.expanded) .maplbl { display: none; }
-    #minimap.expanded { width: min(92vh, 540px); height: min(92vh, 540px); }
+    #minimap.expanded { width: min(94dvh, 92vw); height: min(94dvh, 92vw); }
     #compass { display: none; }
     #clock { left: 12px; transform: none; top: calc(max(12px, env(safe-area-inset-top)) + 108px); font-size: 12px; }
     #rail { left: 312px; top: max(12px, env(safe-area-inset-top)); flex-direction: row; gap: 6px; }
     .railBtn { width: 44px; height: 44px; border-radius: 12px; }
     .railBtn svg { width: 26px; height: 26px; }
-    #objectives { width: 150px; top: calc(max(12px, env(safe-area-inset-top)) + 54px); max-height: 74px; overflow: hidden; padding: 6px 9px; }
-    #objectives h2, .obj:not(.current) { display: none; }
-    .obj { font-size: 12px; }
+    #logPanel { max-height: calc(100dvh - 20px); }
+    #logNotesText { min-height: 120px; }
     #btnRestart { min-height: 40px; padding: 7px 12px; font-size: 13px; }
+    #btnHelp { width: 40px; min-height: 40px; font-size: 19px; }
     #joy { width: 104px; height: 104px; bottom: 60px; }
     #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: 12px; }
     .abtn { min-width: 104px; min-height: 42px; font-size: 13.5px; padding: 6px 10px; }
@@ -765,7 +863,10 @@
 </head>
 <body class="menuOpen">
 <div id="game"></div>
-<button id="btnRestart" type="button" aria-label="Spiel neu starten">↻ Neu starten</button>
+<nav id="topBar" aria-label="Menüleiste">
+  <button id="btnHelp" type="button" aria-label="Hilfe und Steuerung öffnen" aria-expanded="false" title="Hilfe und Steuerung (?)">?</button>
+  <button id="btnRestart" type="button" aria-label="Spiel neu starten">↻ Neu starten</button>
+</nav>
 <div id="coldVin"></div>
 <div id="underwater"></div>
 
@@ -798,13 +899,11 @@
 <div id="minimap" class="plate" role="button" aria-label="Inselkarte vergrößern">
   <canvas id="mapCanvas" width="520" height="520"></canvas>
   <span class="north">N</span>
-  <span class="maplbl">Inselkarte · M</span>
+  <span class="maplbl" id="mapLabel">Inselkarte · M</span>
+  <button class="mapBtn" id="btnMapClose" type="button" aria-label="Karte schließen">✕</button>
+  <button class="mapBtn" id="btnWaypointClear" type="button" hidden>Wegpunkt löschen</button>
 </div>
-
-<div id="objectives" class="plate">
-  <h2>Dein Plan<span class="planKey">P</span></h2>
-  <div id="objList"></div>
-</div>
+<div id="waypointHud" class="plate" aria-live="polite"><span id="waypointArrow" aria-hidden="true">↑</span><span id="waypointText"></span></div>
 
 <div id="warn"></div>
 <div id="toast" class="plate"></div>
@@ -817,10 +916,10 @@
 <nav id="rail" aria-label="Menüs">
   <button class="railBtn" id="btnRailBuild" type="button" aria-label="Bauen und herstellen (Taste B)" title="Bauen &amp; Herstellen (B)"></button>
   <button class="railBtn" id="btnRailInv" type="button" aria-label="Inventar (Taste I)" title="Inventar (I)"></button>
-  <button class="railBtn" id="btnRailPlan" type="button" aria-label="Plan ein- oder ausblenden (Taste P)" title="Dein Plan ein-/ausblenden (P)"></button>
+  <button class="railBtn" id="btnRailLogbook" type="button" aria-label="Logbuch öffnen (Taste L)" title="Logbuch (L)"></button>
 </nav>
 
-<div id="keyHints" class="plate"><b>E</b> Aktion · <b>G</b> Auswahl · <b>F</b> Essen · <b>R</b> Trinken · <b>C</b> Tauchen · <b>I</b> Inventar · <b>B</b> Bauen · <b>T</b> Fackel · <b>P</b> Plan · <b>M</b> Karte</div>
+<div id="keyHints" class="plate"><b>E</b> Aktion · <b>G</b> Auswahl · <b>F</b> Essen · <b>R</b> Trinken · <b>C</b> Tauchen · <b>I</b> Inventar · <b>B</b> Bauen · <b>T</b> Fackel · <b>L</b> Logbuch · <b>M</b> Karte</div>
 
 <div id="invOverlay">
   <div id="invPanel" class="plate dlg" role="dialog" aria-label="Inventar">
@@ -832,6 +931,33 @@
     <div id="invDetail"></div>
     <h3 id="findsTitle"></h3>
     <div id="findsList"></div>
+    </div>
+  </div>
+</div>
+
+<div id="logOverlay">
+  <div id="logPanel" class="dlg" role="dialog" aria-label="Logbuch">
+    <div class="dlgHead"><h2>Logbuch</h2>
+      <button class="dlgClose" id="btnLogClose" type="button" aria-label="Logbuch schließen">✕</button></div>
+    <div id="logTabs" role="tablist" aria-label="Logbuch-Kapitel">
+      <button class="logTab" type="button" role="tab" data-logtab="tasks" aria-selected="true">Aufgaben</button>
+      <button class="logTab" type="button" role="tab" data-logtab="discoveries" aria-selected="false">Entdeckungen</button>
+      <button class="logTab" type="button" role="tab" data-logtab="notes" aria-selected="false">Notizen</button>
+    </div>
+    <div class="dlgBody">
+      <section id="logTasks">
+        <p class="logIntro" id="logTasksIntro"></p>
+        <div id="objList"></div>
+      </section>
+      <section id="logDiscoveries" hidden>
+        <p class="logIntro" id="logDiscIntro"></p>
+        <div id="logDiscList"></div>
+      </section>
+      <section id="logNotes" hidden>
+        <p class="logIntro">Deine eigenen Notizen — zum Beispiel, wo du was gebaut oder gefunden hast. Sie werden automatisch mit dem Spielstand gespeichert.</p>
+        <textarea id="logNotesText" maxlength="4000" placeholder="Hier kannst du schreiben …" aria-label="Deine Notizen"></textarea>
+        <div class="logNoteFoot"><span>Schließen mit L, Esc oder dem ✕.</span><span id="logNotesCount"></span></div>
+      </section>
     </div>
   </div>
 </div>
@@ -877,7 +1003,7 @@
     <button class="dlgClose" id="btnStorageClose" type="button" aria-label="Schrank schließen">✕</button></div>
   <div class="dlgBody">
   <p><span id="storageCapacity"></span><br>
-  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du Kokosnüsse, Äpfel, Beeren, Fische, Krebse, Seesterne, Muscheln, Schwammerl, Blumen, Holz, Stein, Birkenrinde, Lehm, Tongefäße und Birkenkleber. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
+  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du Kokosnüsse, Äpfel, Beeren, Fische, Krebse, Seesterne, Muscheln, Schwammerl, Blumen, Holz, Stein, Birkenrinde, Lehm, Tongefäße, Birkenkleber und Fackeln. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
   <div class="storageHead"><span>Sorte</span><span>Einlagern</span><span>Entnehmen</span></div>
   <div id="storageRows"></div>
   <p id="storageNote">Schließen mit E, Esc oder dem ✕. Der Inhalt wird automatisch gespeichert.</p>
@@ -903,37 +1029,6 @@
   <div class="card">
     <div class="kicker">Gestrandet</div>
     <h1>Insel <span class="accent">Adventure</span></h1>
-    <p class="story">Dein Boot ist kaputt, du bist allein auf einer Insel mit <b>steilen Kliffs, tiefen Schluchten und dichten Wäldern</b>. Du startest mit <b>Axt, Schaufel und Hammer</b> am Werkzeuggürtel: Fälle Bäume für Holz, sammle Stein in den <b>Steinfeldern</b> an Kliffs, Flussufern und Berghängen oder zertrümmere große Felsen mit dem Hammer, grabe Löcher — am Loch wählst du mit der Aktion, ob du eine Frucht einsetzt und zugräbst, nach Wasser gräbst oder die Grube wieder zuschüttest; dann bleibt eine braune Erdfläche, wo das Loch war —, baue Matte, Bett, einen Schrank zum Einlagern deiner Vorräte, Hütte, Haus oder einen Brunnen — und überlebe die erste Nacht. Am Strand laufen <b>Krebse</b> herum, im Wasser schwimmen <b>kleine Fische</b>, und <b>Muscheln und Seesterne</b> liegen im Sand und am Meeresgrund: Stelle eine <b>Angel</b> her (4 Holz) und wirf sie dort aus, wo Fische sichtbar sind, oder <b>tauche</b> selbst nach den Schätzen am Grund. <b>Birken</b> mit weißer Rinde wachsen in Hainen an feuchten Waldrändern und nahe Flüssen und Seen: Mit einem <b>Messer</b> (1 Holz, 1 Stein) schneidest du Birkenrinde, <b>Lehm</b> findest du beim Graben in feuchter Erde nahe am Wasser, daraus formst du ein <b>Tongefäß</b> und schmilzt am Lagerfeuer <b>Birkenkleber</b> aus. Palmen wachsen nur <b>am Strand</b>, und Kokosnüsse liegen nur <b>direkt unter ihnen</b>; loses Holz findest du bei den Bäumen im Wald, <b>Schwammerl</b> wachsen nur im dichten Wald (Steinpilz, Pfifferling, Parasol und Täubling sind essbar — der rote <b>Fliegenpilz ist giftig!</b>), und <b>Blumen</b> kannst du auf den Wiesen pflücken. Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen, Brunnen und Wasserlöchern, ruhe dich aus und setze dich zum Erholen hin. Mit <b>I</b> öffnest du dein Inventar, unten am Gürtel wählst du Hand und Werkzeuge. Dein Spielstand wird automatisch gespeichert.</p>
-    <div class="controls">
-      <div class="kb"><span class="key">W A S D</span> umhergehen</div>
-      <div class="kb"><span class="key">Maus</span> ziehen = umsehen</div>
-      <div class="kb"><span class="key">E</span> sammeln / fällen / graben / Schrank öffnen / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten)</div>
-      <div class="kb"><span class="key">0 1 2 3 4 5</span> Hand / Axt / Schaufel / Hammer / Angel / Messer wählen</div>
-      <div class="kb"><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Birkenkleber herstellen</div>
-      <div class="kb"><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse und rutscht nie hinunter — hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
-      <div class="kb"><span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
-      <div class="kb"><span class="key">I</span> Inventar öffnen / schließen</div>
-      <div class="kb"><span class="key">P</span> „Dein Plan“ ein- / ausblenden</div>
-      <div class="kb"><span class="key">F</span> essen</div>
-      <div class="kb"><span class="key">R</span> trinken / Trinkgefäß füllen</div>
-      <div class="kb"><span class="key">T</span> Fackel anzünden / löschen (1 Holz)</div>
-      <div class="kb"><span class="key">X</span> hinsetzen / aufstehen</div>
-      <div class="kb"><span class="key">E</span> an Matte, Bett, Hütte oder Haus = schlafen, auch am Tag; im Dialog „Wie lange möchtest du schlafen?“ bis zum Abend, Morgen oder Mittag oder 3, 8 oder 12 Stunden wählen (Zahlentaste oder Klicken, Esc bricht ab)</div>
-      <div class="kb"><span class="key">Jahreszeit</span> oben neben dem Tag: Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling</div>
-      <div class="kb"><span class="key">B</span> bauen &amp; herstellen (oder Symbol links)</div>
-      <div class="kb"><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key">E</span> setzt das Teil, <span class="key">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
-      <div class="kb"><span class="key">M</span> Inselkarte groß</div>
-      <div class="kb"><span class="key">Shift</span> rennen · <span class="key">␣</span> springen</div>
-      <div class="touch"><span class="key">Joystick</span> links unten = umhergehen</div>
-      <div class="touch"><span class="key">Wischen</span> auf dem Bild = umsehen</div>
-      <div class="touch"><span class="key">Werkzeuggürtel</span> unten antippen = Hand / Werkzeug wählen</div>
-      <div class="touch"><span class="key">Symbole links</span> bauen, Inventar, Plan ein-/ausblenden</div>
-      <div class="touch"><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, „Hinunterrutschen“ steigt bewusst ab</div>
-      <div class="touch"><span class="key">Hammer</span> zweimal antippen = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts</div>
-      <div class="touch"><span class="key">Schlafen</span> an Matte, Bett, Hütte oder Haus Aktion antippen und Dauer wählen, auch am Tag; oben stehen Tag, Jahreszeit (je 15 Spieltage), Uhrzeit und Wetter</div>
-      <div class="touch"><span class="key">Karte</span> antippen = groß ansehen</div>
-    </div>
-
     <div class="islandSizeRow">
       <label for="islandSizeSelect">Inselgröße beim Start:</label>
       <select id="islandSizeSelect" aria-label="Inselgröße beim Start">
@@ -945,10 +1040,71 @@
       <span class="sizeNote" id="islandSizeNote"></span>
     </div>
     <button class="bigbtn" id="btnStart" type="button" disabled>Los geht's!</button>
+    <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts.</p>
     <div id="loadNote">Insel wird geladen …</div>
     <div id="saveRow" hidden>
       <span id="saveInfo"></span>
       <button id="btnResetSave" type="button">Neu anfangen</button>
+    </div>
+  </div>
+</div>
+
+<div id="helpOverlay">
+  <div id="helpPanel" class="plate dlg" role="dialog" aria-modal="true" aria-label="Hilfe und Steuerung">
+    <div class="dlgHead"><h2>Hilfe und Steuerung</h2>
+      <button class="dlgClose" id="btnHelpClose" type="button" aria-label="Hilfe schließen">✕</button></div>
+    <div class="dlgBody">
+      <h3 class="helpHeading">Bewegen und umsehen</h3>
+      <div class="controls">
+        <div><span class="key">W A S D</span> umhergehen (auch Pfeiltasten)</div>
+        <div><span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand</div>
+        <div><span class="key">Shift</span> rennen (kostet Ausdauer) · <span class="key">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber</div>
+        <div><span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
+        <div><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse und rutscht nie hinunter — hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
+        <div><span class="key">0 1 2 3 4 5 6</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge wählen, <span class="key">Q</span> wechselt durch deine Werkzeuge — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet</div>
+      </div>
+      <h3 class="helpHeading">Aktionen</h3>
+      <div class="controls">
+        <div><span class="key">E</span> sammeln / fällen / graben / Schrank öffnen / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten)</div>
+        <div><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Birkenkleber herstellen</div>
+        <div><span class="key">E</span> an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück</div>
+        <div><span class="key">G</span> Auswahlmenü, wenn mehr als eine Aktion möglich ist</div>
+        <div><span class="key">F</span> essen</div>
+        <div><span class="key">R</span> trinken / Trinkgefäß füllen</div>
+        <div><span class="key">T</span> hergestellte Fackel anzünden / löschen (verbraucht 1 Fackel, brennt fünf Minuten; Fackeln aus 1 Birkenkleber + 1 Holz = 2 Stück, Taste B, Versorgung)</div>
+        <div><span class="key">X</span> hinsetzen / aufstehen</div>
+        <div><span class="key">E</span> an Matte, Bett, Hütte oder Haus = schlafen, auch am Tag; im Dialog „Wie lange möchtest du schlafen?“ Dauer wählen (Zahlentaste oder Klicken, Esc bricht ab)</div>
+      </div>
+      <h3 class="helpHeading">Menüs und Karte</h3>
+      <div class="controls">
+        <div><span class="key">I</span> Inventar öffnen / schließen</div>
+        <div><span class="key">B</span> bauen &amp; herstellen (oder Symbol links); Zahlentasten 1–7 bauen im Menü</div>
+        <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key">E</span> setzt das Teil, <span class="key">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
+        <div><span class="key">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
+        <div><span class="key">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt</div>
+        <div><span class="key">?</span> diese Hilfe öffnen / schließen</div>
+        <div><span class="key">Esc</span> offenes Menü schließen</div>
+      </div>
+      <h3 class="helpHeading">Touch-Steuerung</h3>
+      <div class="controls">
+        <div><span class="key">Joystick</span> links unten = umhergehen</div>
+        <div><span class="key">Wischen</span> auf dem Bild = umsehen</div>
+        <div><span class="key">Werkzeuggürtel</span> unten antippen = Hand / Werkzeug wählen; im Wasser wird das Werkzeug weggesteckt und an Land wieder ausgerüstet</div>
+        <div><span class="key">Hammer</span> zweimal antippen = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts</div>
+        <div><span class="key">Symbole links</span> bauen, Inventar, Logbuch (Aufgaben, Entdeckungen, Notizen)</div>
+        <div><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, Fackel, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, „Hinunterrutschen“ steigt bewusst ab</div>
+        <div><span class="key">Karte</span> antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg</div>
+        <div><span class="key">?</span> oben rechts = diese Hilfe, daneben „Neu starten“</div>
+      </div>
+      <h3 class="helpHeading">Gut zu wissen</h3>
+      <ul class="helpNotes">
+        <li>Zum Testen startest du mit allen Werkzeugen am Gürtel (Axt, Schaufel, Hammer, Angel, Messer und Säge), einem gefüllten Trinkgefäß und je 5 Stück von jedem stapelbaren Gegenstand im Inventar. Fälle Bäume für Holz und zerlege den liegenden Stamm danach mit Säge oder Axt in Stücke.</li>
+        <li>Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen, Brunnen und Wasserlöchern, ruhe dich aus und setze dich zum Erholen hin.</li>
+        <li>Birken mit weißer Rinde wachsen in Hainen an feuchten Waldrändern: Mit einem Messer (1 Holz, 1 Stein) schneidest du Birkenrinde, Lehm findest du beim Graben in feuchter Erde nahe am Wasser, daraus formst du ein Tongefäß und schmilzt am Lagerfeuer Birkenkleber aus.</li>
+        <li>Palmen wachsen nur am Strand, Kokosnüsse liegen direkt unter ihnen. Schwammerl wachsen nur im dichten Wald — der rote Fliegenpilz ist giftig!</li>
+        <li>Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling. Die Jahreszeit steht oben neben dem Tag.</li>
+        <li>Dein Spielstand wird automatisch gespeichert.</li>
+      </ul>
     </div>
   </div>
 </div>

@@ -218,16 +218,18 @@
       sleepMat: { label: "Matte", plural: "Matten", give: 1, respawn: 0, verb: "einrollen" },
       clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
       clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
-      birchGlue: { label: "Birkenkleber", plural: "Birkenkleber", give: 1, respawn: 0, verb: "herstellen" }
+      birchGlue: { label: "Birkenkleber", plural: "Birkenkleber", give: 1, respawn: 0, verb: "herstellen" },
+      torch: { label: "Fackel", plural: "Fackeln", give: 1, respawn: 0, verb: "herstellen" }
     }),
     tools: Object.freeze({
       axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
       shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben und Äpfel pflanzen" },
       hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Hütte, Haus und Brunnen; zertrümmert große Felsen" },
       rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" },
-      knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" }
+      knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" },
+      saw: { label: "Säge", cost: { wood: 1, stone: 2 }, craftTime: 3, desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt" }
     }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife"]),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw"]),
     /* Hand-crafted materials. The clay pot is a work vessel for making
        birch glue at a campfire, not a drinking vessel. */
     recipes: Object.freeze({
@@ -235,9 +237,16 @@
         desc: "Arbeitsgefäß aus Lehm — zum Birkenkleber-Herstellen am Lagerfeuer, nicht zum Trinken" },
       birchGlue: { label: "Birkenkleber", cost: { birchBark: 2 }, craftTime: 6,
         requiresFire: true, requiresItem: "clayPot",
-        desc: "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen" }
+        desc: "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen" },
+      /* A torch is crafted ahead of time, never lit straight from a
+         piece of wood: birch glue binds the head to the stick, and
+         one batch makes two torches. Lighting one (key T) consumes
+         it; it then burns for five minutes. */
+      torch: { label: "Fackel", cost: { birchGlue: 1, wood: 1 }, craftTime: 3,
+        yield: 2,
+        desc: "Ergibt 2 Fackeln: Holzstab mit Birkenkleber-Kopf. Mit T anzünden, jede brennt fünf Minuten" }
     }),
-    recipeOrder: Object.freeze(["clayPot", "birchGlue"]),
+    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
@@ -288,7 +297,57 @@
       /* Bare hands ("hand") are always available and mean no tool. */
       if (type !== "hand" && !this.owns(type)) return false;
       this.state.tools.equipped = type;
+      this.state.tools.stowed = null;
       return true;
+    }
+
+    /**
+     * Deliberate selection (belt tap, number key, inventory, cycle).
+     * On land it equips at once. While swimming or diving the hand
+     * stays empty - no tool is held or usable in deep water - and
+     * the choice is only remembered: it is what gets re-equipped
+     * back on land, replacing whatever was stowed on entering the
+     * water. Selecting the bare hand in the water remembers nothing.
+     */
+    select(type, inWater) {
+      if (type !== "hand" && !this.owns(type)) return false;
+      if (inWater) {
+        this.state.tools.equipped = "hand";
+        this.state.tools.stowed = type === "hand" ? null : type;
+      } else {
+        this.state.tools.equipped = type;
+        this.state.tools.stowed = null;
+      }
+      return true;
+    }
+
+    /**
+     * Swimming or diving starts: the equipped tool goes back on the
+     * belt (never lost) and is remembered for the way out. Already
+     * empty hands keep any earlier deliberate selection untouched.
+     * Returns the stowed tool, or null.
+     */
+    stowForSwim() {
+      var equipped = this.state.tools.equipped;
+      if (equipped && equipped !== "hand" && this.owns(equipped)) {
+        this.state.tools.stowed = equipped;
+      }
+      this.state.tools.equipped = "hand";
+      return this.state.tools.stowed || null;
+    }
+
+    /**
+     * Back on land (wading out, respawning, loading ashore): the
+     * remembered tool is re-equipped, unless the player deliberately
+     * chose the bare hand meanwhile. Returns what is now equipped.
+     */
+    restoreAfterSwim() {
+      var stowed = this.state.tools.stowed;
+      this.state.tools.stowed = null;
+      if (stowed && this.owns(stowed)) {
+        this.state.tools.equipped = stowed;
+      }
+      return this.state.tools.equipped;
     }
 
     grant(type, equip) {
@@ -404,7 +463,7 @@
      "fish", "crab", "starfish", "shell",
      "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
      "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-     "birchBark", "clay", "clayPot", "birchGlue", "reed", "sleepMat"]);
+     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -791,7 +850,7 @@
         "fish", "crab", "starfish", "shell",
         "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
         "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-        "birchBark", "clay", "clayPot", "birchGlue", "reed", "sleepMat"];
+        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1426,6 +1485,178 @@
     }
   }
 
+  /**
+   * Logbook rules: the notebook that replaced the side task list.
+   * Discoveries (places, finds, recipes, milestones) are recorded
+   * once, with the game day they happened on; entries backfilled
+   * from an older save carry no day. Notes are the player's own
+   * text, kept verbatim up to a generous cap.
+   */
+  class LogbookRules {
+    static get NOTE_LIMIT() { return 4000; }
+    static get KINDS() { return ["place", "find", "recipe", "milestone"]; }
+
+    static sanitizeNotes(text) {
+      return String(text == null ? "" : text).slice(0, LogbookRules.NOTE_LIMIT);
+    }
+
+    /** One clean entry, or null for anything unusable. */
+    static normalizeEntry(entry) {
+      if (!entry || typeof entry !== "object") return null;
+      var kind = LogbookRules.KINDS.indexOf(entry.kind) >= 0 ? entry.kind : "milestone";
+      var key = String(entry.key == null ? "" : entry.key).slice(0, 80);
+      var title = String(entry.title == null ? "" : entry.title).slice(0, 120);
+      if (!key || !title) return null;
+      var day = Math.floor(Number(entry.day));
+      return { kind: kind, key: key, title: title,
+        day: isFinite(day) && day >= 1 ? Math.min(day, 9999) : null };
+    }
+
+    /** Clean a loaded list: valid entries only, no duplicates. */
+    static normalizeDiscoveries(list) {
+      var out = [], seen = {};
+      (Array.isArray(list) ? list : []).forEach(function (entry) {
+        var clean = LogbookRules.normalizeEntry(entry);
+        if (!clean) return;
+        var id = clean.kind + ":" + clean.key;
+        if (seen[id]) return;
+        seen[id] = true;
+        out.push(clean);
+      });
+      return out.slice(0, 300);
+    }
+
+    /**
+     * Record a discovery in `list` (mutated). True when it is new;
+     * an already known entry keeps its original day.
+     */
+    static addDiscovery(list, entry) {
+      var clean = LogbookRules.normalizeEntry(entry);
+      if (!clean || !Array.isArray(list)) return false;
+      var known = list.some(function (e) {
+        return e.kind === clean.kind && e.key === clean.key;
+      });
+      if (known) return false;
+      list.push(clean);
+      return true;
+    }
+
+    /** "Tag 17 · Sommer", or "" for backfilled entries without a day. */
+    static dayLabel(entry) {
+      if (!entry || !entry.day) return "";
+      return "Tag " + entry.day + " · " + TimeSystem.seasonForDay(entry.day);
+    }
+  }
+
+  /**
+   * Island-map rules: coordinate conversion between the square map
+   * (fraction 0..1 across, north up) and world metres, plus the
+   * waypoint bearing/distance the HUD arrow shows. North is -z and
+   * east is +x, matching how the map is drawn; a bearing runs
+   * clockwise from north, like a compass.
+   */
+  class MapRules {
+    /** World point for a map fraction; range is the half-width in m. */
+    static worldFromFraction(fx, fy, range) {
+      return { x: (fx * 2 - 1) * range, z: (fy * 2 - 1) * range };
+    }
+    static fractionFromWorld(x, z, range) {
+      return { fx: (x / range + 1) / 2, fy: (z / range + 1) / 2 };
+    }
+    /** Clean a loaded/clicked waypoint, or null. Clamped to the map. */
+    static normalizeWaypoint(wp, range) {
+      if (!wp || typeof wp !== "object") return null;
+      var x = Number(wp.x), z = Number(wp.z);
+      if (!isFinite(x) || !isFinite(z)) return null;
+      var lim = Math.abs(range) || 2320;
+      return { x: MathUtils.clamp(x, -lim, lim),
+               z: MathUtils.clamp(z, -lim, lim) };
+    }
+    static distance(from, to) {
+      return Math.hypot(to.x - from.x, to.z - from.z);
+    }
+    /** Compass bearing from -> to, radians clockwise from north. */
+    static bearing(from, to) {
+      return Math.atan2(to.x - from.x, -(to.z - from.z));
+    }
+    /**
+     * Bearing relative to the camera: 0 straight ahead, positive to
+     * the right (clockwise on screen). The camera sits at
+     * player + (sin yaw, cos yaw) and looks back at the player, so
+     * its compass heading is -yaw.
+     */
+    static relativeBearing(bearing, cameraYaw) {
+      var rel = bearing + cameraYaw;
+      while (rel > Math.PI) rel -= Math.PI * 2;
+      while (rel <= -Math.PI) rel += Math.PI * 2;
+      return rel;
+    }
+    /** Within this many metres the waypoint counts as reached. */
+    static get ARRIVED_METRES() { return 8; }
+  }
+
+  /**
+   * Lying trunks (felled, storm-fallen and old deadwood) are worked
+   * segment by segment: every cut removes one visible segment and
+   * yields wood, until nothing is left. The saw yields one extra
+   * wood per segment over the axe and costs less stamina.
+   */
+  class LogRules {
+    /** Segments a trunk of this wood yield / height is cut into. */
+    static segmentsFor(wood, height) {
+      var byWood = Math.round((Number(wood) || 0) / 3);
+      var byHeight = Math.round((Number(height) || 0) / 5);
+      return MathUtils.clamp(Math.max(byWood, byHeight), 2, 8);
+    }
+    /** Wood one cut gives: the trunk's total spread over its
+        segments (never zero), plus the saw bonus. leftBefore is the
+        segment count before this cut. */
+    static yieldFor(totalWood, totalSegments, leftBefore, tool) {
+      var segs = Math.max(1, Math.floor(totalSegments) || 1);
+      var total = Math.max(segs, Math.floor(totalWood) || 0);
+      var base = Math.floor(total / segs);
+      var index = segs - Math.max(1, Math.floor(leftBefore) || 1);
+      var gained = base + (index < total % segs ? 1 : 0);
+      return gained + (tool === "saw" ? 1 : 0);
+    }
+    static staminaFor(tool) { return tool === "saw" ? 1.2 : 2.2; }
+    /** Clean a stored segment count; null when absent (old save). */
+    static normalizeLeft(value, total) {
+      if (value == null || !isFinite(Number(value))) return null;
+      return MathUtils.clamp(Math.floor(Number(value)), 0,
+        Math.max(0, Math.floor(total) || 0));
+    }
+  }
+
+  /**
+   * Test starting kit: every tool on the belt, the drinking vessel,
+   * and five of every stackable item. New games start with it;
+   * existing saves are topped up exactly once (the save carries a
+   * starterKit flag afterwards), never reducing larger counts and
+   * never duplicating the unique tools.
+   */
+  class StarterKit {
+    static items() { return CabinetStorage.ITEMS; }
+    static apply(state) {
+      Catalogs.toolOrder.forEach(function (type) { state.tools[type] = true; });
+      state.vessel.owned = true;
+      if (!(state.vessel.water > 0)) state.vessel.water = 3;
+      StarterKit.items().forEach(function (type) {
+        state.inv[type] = Math.max(StarterKit.AMOUNT,
+          Math.floor(state.inv[type]) || 0);
+      });
+      return state;
+    }
+    /** One-time migration for an existing save; returns true when
+        the kit was applied (the caller then stores the flag). */
+    static migrate(state, alreadyApplied) {
+      if (alreadyApplied) return false;
+      StarterKit.apply(state);
+      return true;
+    }
+  }
+  StarterKit.AMOUNT = 5;
+
   class GameState {
     static create(spawn, groundY) {
       return {
@@ -1434,25 +1665,26 @@
         face: Math.PI, yaw: 0, pitch: 0.34,
         health: 100, hunger: 85, thirst: 85, stamina: 100,
         resting: false, restingOn: null, restY: 0,
-        vessel: { owned: false, water: 0 },
-        inv: { coconut: 0, apple: 0, berry: 0, wood: 0, stone: 0,
-               fish: 0, crab: 0, starfish: 0, shell: 0,
-               porcini: 0, chanterelle: 0, parasol: 0, russula: 0,
-               flyAgaric: 0, daisy: 0, poppy: 0, cornflower: 0,
-               buttercup: 0, lavender: 0, clover: 0,
-               birchBark: 0, clay: 0, clayPot: 0, birchGlue: 0, reed: 0, sleepMat: 0 },
+        vessel: { owned: true, water: 3 },
+        inv: { coconut: 5, apple: 5, berry: 5, wood: 5, stone: 5,
+               fish: 5, crab: 5, starfish: 5, shell: 5,
+               porcini: 5, chanterelle: 5, parasol: 5, russula: 5,
+               flyAgaric: 5, daisy: 5, poppy: 5, cornflower: 5,
+               buttercup: 5, lavender: 5, clover: 5,
+               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5 },
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,
         speedNow: 0, playTime: 0, menuAngle: 0.6,
-        // Starting tools: axe, shovel and hammer are all on the belt
-        // from the beginning; crafting them again is never required.
-        tools: { axe: true, shovel: true, hammer: true, rod: false, knife: false, equipped: "axe" },
+        // Test starting kit: every tool is on the belt from the
+        // beginning (crafting replacements stays possible), and the
+        // inventory above holds five of every stackable item.
+        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true, equipped: "axe", stowed: null },
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
         buildOpen: false, buildKind: "fire", sleeping: false,
-        inventoryOpen: false, planVisible: true,
+        inventoryOpen: false, logbookOpen: false, notes: "", discoveries: [], waypoint: null,
         announced: {}
       };
     }
@@ -1477,6 +1709,10 @@
   InselAdventure.DrinkRules = DrinkRules;
   InselAdventure.PitRules = PitRules;
   InselAdventure.BirchRules = BirchRules;
+  InselAdventure.LogbookRules = LogbookRules;
+  InselAdventure.LogRules = LogRules;
+  InselAdventure.StarterKit = StarterKit;
+  InselAdventure.MapRules = MapRules;
   InselAdventure.GameState = GameState;
 
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure;
