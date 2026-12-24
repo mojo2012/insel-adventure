@@ -1,0 +1,3 @@
+# Two builds at once must not conflict; the hook rewrites the file anyway.
+assets/js/build-info.js merge=union
+.githooks/* text eol=lf

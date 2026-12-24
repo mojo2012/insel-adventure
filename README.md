@@ -433,6 +433,16 @@ python3 -m http.server 8000
 
 A device with WebGL support is required. It runs on desktop and mobile.
 
+### Build number
+
+The small line at the bottom left shows the build number (count of commits)
+and its date. A Git hook writes both into `assets/js/build-info.js` with every
+commit. Enable it once per clone, otherwise your commits keep the old number:
+
+```bash
+git config core.hooksPath .githooks
+```
+
 ## Tools and crafting
 
 Test starting kit: you start with every tool on your belt (axe `1`,
