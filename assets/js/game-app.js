@@ -465,199 +465,7 @@ function terrainNormals(row, step) {
   return normals;
 }
 
-/* ================= Water =================
-   One shader for sea, lakes and rivers: depth colour, fresnel, moving wave normals, sun glints and foam. River water sits 0.85 above the flat bed and extends under the banks, so there are no gaps or z-fighting flicker. */
-var waterTime = { value: 0 };
-function makeWaterMaterial(kind) {
-  var isRiver = kind === "river";
-  return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: true,
-    uniforms: THREE.UniformsUtils.merge([
-      THREE.UniformsLib.fog,
-      {
-        uTime: { value: 0 },
-        uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
-        uDeep: { value: new THREE.Color(isRiver ? 0x1f4f55 : 0x123f4f) },
-        uShallow: { value: new THREE.Color(isRiver ? 0x4f8a86 : 0x3d8288) },
-        uSky: { value: new THREE.Color() }, uSunColor: { value: new THREE.Color() }, uAmbient: { value: new THREE.Color() },
-        uOpacity: { value: isRiver ? 0.93 : 0.90 }
-      }
-    ]),
-    defines: isRiver ? { RIVER: 1 } : (kind === "lake" ? { LAKE: 1 } : { SEA: 1 }),
-    vertexShader: [
-      "#include <fog_pars_vertex>",
-      "varying vec3 vWorld;",
-      "varying vec2 vUv;",
-      "#ifdef RIVER",
-      "attribute float aFoam; attribute float aEdge;",
-      "varying float vFoam; varying float vEdge;",
-      "#endif",
-      "void main() {",
-      "  vUv = uv;",
-      "#ifdef RIVER",
-      "  vFoam = aFoam; vEdge = aEdge;",
-      "#endif",
-      "  vec4 wp = modelMatrix * vec4(position, 1.0);",
-      "  vWorld = wp.xyz;",
-      "  vec4 mvPosition = viewMatrix * wp;",
-      "  gl_Position = projectionMatrix * mvPosition;",
-      "#include <fog_vertex>",
-      "}"
-    ].join("\n"),
-    fragmentShader: [
-      "#include <fog_pars_fragment>",
-      "uniform float uTime;",
-      "uniform vec3 uSunDir;",
-      "uniform vec3 uDeep;",
-      "uniform vec3 uShallow;",
-      "uniform vec3 uSky;",
-      "uniform vec3 uSunColor;",
-      "uniform vec3 uAmbient;",
-      "uniform float uOpacity;",
-      "varying vec3 vWorld;",
-      "varying vec2 vUv;",
-      "#ifdef RIVER",
-      "varying float vFoam; varying float vEdge;",
-      "#endif",
-      "#ifndef LAKE",
-      "#define SKY_GLOSS 0.64",
-      "#else",
-      "#define SKY_GLOSS 0.80",
-      "#endif",
-      "#ifdef SEA",
-      "/* Water depth from 8 m (0) to 1 m above the sea (1). */",
-      "uniform sampler2D uSeabed;",
-      "uniform float uSeabedSize;",
-      "#endif",
-      "/* No sine: that falls apart for large numbers on many graphics cards. */",
-      "float whash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }",
-      "float wnoise(vec2 p) {",
-      "  vec2 i = floor(p), f = fract(p);",
-      "  vec2 u = f * f * (3.0 - 2.0 * f);",
-      "  return mix(mix(whash(i), whash(i + vec2(1, 0)), u.x),",
-      "             mix(whash(i + vec2(0, 1)), whash(i + vec2(1, 1)), u.x), u.y);",
-      "}",
-      "#ifndef LAKE",
-      "vec2 waveSlope(vec2 p) {",
-      "  float here = wnoise(p);",
-      "  return vec2(wnoise(p + vec2(0.18, 0.0)) - here, wnoise(p + vec2(0.0, 0.18)) - here) / 0.18;",
-      "}",
-      "#endif",
-      "void main() {",
-      "  vec2 flowUv;",
-      "  float edge;",
-      "#ifdef RIVER",
-      "  /* vUv: metres across and downstream. Never multiply the time by",
-      "     something that varies: the pattern would shear ever finer. */",
-      "  flowUv = vec2(vUv.x, vUv.y - uTime * 1.1) * 0.22;",
-      "  edge = vEdge;",
-      "#else",
-      "  flowUv = vWorld.xz * 0.055 + vec2(uTime * 0.045, uTime * 0.028);",
-      "#ifdef LAKE",
-      "  edge = length(vUv - 0.5) * 2.0;",
-      "#else",
-      "  edge = 0.45;",
-      "#endif",
-      "#endif",
-      "  float n1 = wnoise(flowUv * 2.1);",
-      "  float n2 = wnoise(flowUv * 5.3 + 17.0);",
-      "  float n3 = wnoise(flowUv * 11.0 - uTime * 0.35);",
-      "  /* Calm the waves with distance, they would only shimmer. */",
-      "  float calm = exp(-length(cameraPosition - vWorld) * 0.0022);",
-      "  vec3 N = normalize(vec3(calm, 1.0, calm) * vec3(",
-      "    (n1 - 0.5) * 0.55 + (n3 - 0.5) * 0.30,",
-      "    1.0,",
-      "    (n2 - 0.5) * 0.55 + (n1 - 0.5) * 0.25));",
-      "#ifdef SEA",
-      "  /* Real sea: slopes of several wave trains, from swell to ripples. */",
-      "  float away = length(cameraPosition - vWorld);",
-      "  vec2 slope = waveSlope(vWorld.xz * 0.075 + vec2(uTime * 0.10, uTime * 0.05)) * 0.13;",
-      "  slope += waveSlope(vWorld.zx * 0.31 + vec2(-uTime * 0.21, uTime * 0.16)) * 0.13 * exp(-away * 0.004);",
-      "  slope += waveSlope(vWorld.xz * 1.13 + vec2(uTime * 0.42, -uTime * 0.31)) * 0.11 * exp(-away * 0.016);",
-      "  slope += waveSlope(vWorld.zx * 3.7 + uTime * 0.7) * 0.06 * exp(-away * 0.06);",
-      "  N = normalize(vec3(-slope.x, 1.0, -slope.y));",
-      "#endif",
-      "#ifdef RIVER",
-      "  float away = length(cameraPosition - vWorld);",
-      "  vec2 slow = vec2(vUv.x, vUv.y - uTime * 1.1), fast = vec2(vUv.x, vUv.y - uTime * 3.0);",
-      "  vec2 slope = waveSlope(slow * vec2(0.55, 0.28)) * 0.10 * exp(-away * 0.006);",
-      "  slope += waveSlope(slow * vec2(1.9, 1.1) + 7.0) * 0.08 * exp(-away * 0.02);",
-      "  slope += waveSlope(slow * vec2(5.1, 3.4) + 31.0) * 0.05 * exp(-away * 0.06);",
-      "  slope += waveSlope(fast * vec2(2.3, 0.7) + 3.0) * 0.30 * vFoam * exp(-away * 0.012);",
-      "  N = normalize(vec3(-slope.x, 1.0, -slope.y));",
-      "#endif",
-      "  vec3 V = normalize(cameraPosition - vWorld);",
-      "#ifndef LAKE",
-      "  float fres = pow(1.0 - max(dot(N, V), 0.0), 5.0);",
-      "#else",
-      "  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);",
-      "#endif",
-      "  /* Deep dark centre, shallow bright banks. */",
-      "  float depthMix = smoothstep(1.0, 0.15, edge);",
-      "  vec3 col = mix(uShallow, uDeep, depthMix * 0.85 + n1 * 0.15);",
-      "#ifdef SEA",
-      "  vec2 bedUv = vWorld.xz / uSeabedSize + 0.5;",
-      "  bool charted = bedUv.x > 0.0 && bedUv.y > 0.0 && bedUv.x < 1.0 && bedUv.y < 1.0;",
-      "  float depth = charted ? 8.0 - 9.0 * texture2D(uSeabed, bedUv).r : 8.0;",
-      "  /* Turquoise over the sand, patches of darker bottom, then deep blue. */",
-      "  vec3 lagoon = vec3(0.045, 0.33, 0.34) * (0.80 + 0.35 * wnoise(vWorld.xz * 0.045));",
-      "  col = mix(lagoon, col, smoothstep(0.6, 6.5, depth));",
-      "  depthMix = smoothstep(0.2, 5.0, depth);",
-      "#endif",
-      "  col *= uAmbient * 0.55 + uSunColor * max(uSunDir.y, 0.0) * 0.17;",
-      "  /* Reflected sky: haze at the horizon, blue overhead. */",
-      "  vec3 R = reflect(-V, N); R.y = abs(R.y);",
-      "  col = mix(col, mix(hazeColor(R), uSky, 1.0 - exp(-R.y * 4.2)), 0.04 + fres * SKY_GLOSS);",
-      "  /* Sun glints on the waves. */",
-      "  vec3 H = normalize(V + normalize(uSunDir));",
-      "  float spec = pow(max(dot(N, H), 0.0), 140.0);",
-      "  float sparkle = smoothstep(0.72, 0.95, n3) * 0.35;",
-      "  col += uSunColor * (spec * 1.4 + sparkle * 0.18 * calm * max(uSunDir.y, 0.0));",
-      "  /* Foam at the bank edge and in rapids, in downstream stripes. */",
-      "  float foamBand = smoothstep(0.78, 0.97, edge);",
-      "#ifdef RIVER",
-      "  foamBand = max(foamBand * 0.18, vFoam);",
-      "  float foamN = wnoise(fast * vec2(1.7, 0.42)) * 0.6 + wnoise(fast * vec2(4.6, 1.5) + 9.0) * 0.4;",
-      "#else",
-      "  float foamN = wnoise(vec2(flowUv.x * 6.0, flowUv.y * 9.0));",
-      "#endif",
-      "#ifdef SEA",
-      "  /* Breakers roll in over the shallows and run out on the sand. */",
-      "  float ragged = wnoise(vWorld.xz * 0.11 + uTime * 0.05) * 1.1 + wnoise(vWorld.xz * 0.028) * 1.6;",
-      "  float roll = fract(depth * 0.55 + ragged + uTime * 0.085);",
-      "  float surf = smoothstep(0.70, 0.96, roll) * (1.0 - smoothstep(0.96, 1.0, roll)) * smoothstep(2.3, 0.5, depth);",
-      "  float wash = smoothstep(0.34 + 0.18 * sin(uTime * 0.55 + ragged * 5.0), 0.0, depth);",
-      "  foamBand = clamp(max(surf, wash) * step(-0.9, depth), 0.0, 1.0);",
-      "  foamN = wnoise(vWorld.xz * 1.9 + uTime * 0.2) * 0.6 + wnoise(vWorld.xz * 5.1 - uTime * 0.3) * 0.4;",
-      "#endif",
-      "#ifdef LAKE",
-      "  foamBand *= 0.22; /* no foam ring at the disc edge */",
-      "#endif",
-      "  float foam = foamBand * smoothstep(0.45, 0.8, foamN + foamBand * 0.35);",
-      "#ifdef RIVER",
-      "  foam *= 0.72; /* rapids streaks, not a white sheet */",
-      "#endif",
-      "  col = mix(col, uAmbient * 0.45 + uSunColor * max(uSunDir.y, 0.0) * 0.22, clamp(foam, 0.0, 1.0) * 0.85);",
-      "  float alpha = uOpacity * (0.82 + 0.18 * depthMix);",
-      "#ifdef RIVER",
-      "  alpha = uOpacity * mix(1.0, 0.35, smoothstep(0.45, 1.0, edge)) + fres * 0.3;",
-      "#endif",
-      "#ifdef SEA",
-      "  alpha = mix(0.30 + fres * 0.5, uOpacity, smoothstep(0.0, 4.2, depth));",
-      "#endif",
-      "  alpha = max(alpha, clamp(foam, 0.0, 1.0) * 0.95);",
-      "#ifdef LAKE",
-      "  /* The disc reaches past the nominal radius and fades out, so",
-      "     low shore and the outlet channel never end in a straight cut. */",
-      "  alpha *= 1.0 - smoothstep(0.88, 1.0, edge);",
-      "#endif",
-      "  gl_FragColor = vec4(col, alpha);",
-      "#include <tonemapping_fragment>",
-      "#include <colorspace_fragment>",
-      "}"
-    ].join("\n")
-  });
-}
+/* ================= Water ================= */
 /** Soft white dot for smoke and glow; alpha is its opacity at a fraction of the radius. */
 function glowTexture(at, alpha) {
   var cv = document.createElement("canvas"); cv.width = cv.height = 64;
@@ -668,26 +476,13 @@ function glowTexture(at, alpha) {
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(cv);
 }
-var seaWaterMat = makeWaterMaterial("sea");
-(function chartSeabed() {
-  var n = TERRAIN_SEG + 1, data = new Uint8Array(n * n);
-  for (var i = 0; i < n * n; i++) data[i] = 255 * clamp((terrainHeights[i] + 8) / 9, 0, 1);
-  var chart = new THREE.DataTexture(data, n, n, THREE.RedFormat);
-  chart.unpackAlignment = 1;
-  chart.magFilter = chart.minFilter = THREE.LinearFilter;
-  chart.needsUpdate = true;
-  seaWaterMat.uniforms.uSeabed = { value: chart };
-  seaWaterMat.uniforms.uSeabedSize = { value: TERRAIN_SIZE };
-})();
-var lakeWaterMat = makeWaterMaterial("lake");
-var riverWaterMat = makeWaterMaterial("river");
-var waterMats = [seaWaterMat, lakeWaterMat, riverWaterMat];
-var water = new THREE.Mesh(new THREE.CircleGeometry(Math.max(7200, D(7200)), 64), seaWaterMat);
+var waterLook = IA.WaterMaterial.create(THREE, { heights: terrainHeights, segments: TERRAIN_SEG, size: TERRAIN_SIZE });
+var water = new THREE.Mesh(new THREE.CircleGeometry(Math.max(7200, D(7200)), 64), waterLook.sea);
 water.rotation.x = -Math.PI / 2; water.position.y = 0;
 water.renderOrder = 2;
 scene.add(water);
 LAKES.forEach(function (lk) {
-  var lake = new THREE.Mesh(new THREE.CircleGeometry(lk.r * 1.07, 64), lakeWaterMat);
+  var lake = new THREE.Mesh(new THREE.CircleGeometry(lk.r * 1.07, 64), waterLook.lake);
   lake.rotation.x = -Math.PI / 2;
   lake.position.set(lk.x, lk.level, lk.z);
   lake.renderOrder = 2;
@@ -1860,6 +1655,7 @@ var PINE_COLS = [0xd8ecd2, 0xc4e2c0, 0xe4f0d4];
 var DRY_COLS = [0xf0df9e, 0xe6d28c, 0xdcc47e];
 /* Desaturated mineral tints: cool slate, warm grey, brown-grey, ochre and
    pale quartz-rich stone. The rock shader adds per-stone variation on top. */
+var WET_STONE_COLS = [0x4f4d47, 0x5a5850, 0x474a49, 0x565046];
 var ROCK_COLS = [0x8d8a80, 0x7a776e, 0x99958a, 0x8b9296, 0x968d7d,
   0x8d7d6d, 0x9a8f7c, 0x707b82, 0xa8a294, 0x8d7a68];
 var BASALT_COLS = [0x4a4540, 0x3a3633, 0x5d5850, 0x55483e, 0x46484a];
@@ -4469,13 +4265,6 @@ vineRocks.rocks.forEach(function (rock) { forestStreamer.exclusions.push({ x: ro
 terrain.riverSurface = new IA.RiverSurface(RIVERS.map(function (rv) {
   return { path: rv.path, dry: rv.dry, joins: rv.joins, halfAt: function (p) { return terrain.riverChannelHalfWidth(riverInfo(p.x, p.z)); } };
 }), { ground: groundH, lakes: LAKES });
-terrain.riverSurface.rivers.forEach(function (river) {
-  var data = IA.RiverSurface.ribbon(river, groundH), index = data.index;
-  delete data.index;
-  var mesh = new THREE.Mesh(IA.MeshTools.bufferGeometry(THREE, data, index), riverWaterMat);
-  mesh.renderOrder = 3;
-  scene.add(mesh);
-});
 /* Log bridges at the fords, from bank to bank (log-bridge.js). */
 var logBridges = [];
 [[365, 1040, 360, -130], [-850, 1180, 380, -50], [1560, -610, 130, -200], [-1240, 620, 360, 140]].forEach(function (ford) {
@@ -4509,11 +4298,8 @@ function raisedFloorAt(x, z, y) {
   });
   return floor;
 }
-/* Waterfall mouths: where a river drops into a lake, dress the
-   transition - plunge-pool foam, spray, wet boulders along the lip
-   and reeds in the shallows - so it reads as a cascade meeting the
-   lake, not a sheet laid over it. */
-var fallsSpray = [];
+/* Waterfall mouths: where a river drops into a lake, wet boulders along the
+   lip and reeds in the shallows. The falling water is below. */
 (function dressFalls() {
   var frng = mulberry(20261224);
   RIVERS.forEach(function (rv) {
@@ -4528,40 +4314,8 @@ var fallsSpray = [];
     if (lip.bed - end.bed < 3.5) return;
     var dir = pathDirection(path, path.length - 1);
     var half = end.half || 6;
-    /* Plunge-pool foam where the fall lands. */
-    var foamDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(half * 1.45, 28),
-      new THREE.MeshBasicMaterial({
-        map: glowTexture(0.45, 0.5), color: 0xeef6f2, transparent: true,
-        opacity: 0.34, depthWrite: false
-      }));
-    foamDisc.rotation.x = -Math.PI / 2;
-    foamDisc.rotation.z = Math.atan2(dir.x, dir.z);
-    foamDisc.scale.set(1, 1.5, 1);
-    foamDisc.position.set(end.x + dir.x * half * 0.5, lk.level + 0.06,
-      end.z + dir.z * half * 0.5);
-    foamDisc.renderOrder = 4;
-    scene.add(foamDisc);
-    /* Spray rising off the plunge pool. */
-    var count = softwareRenderer ? 36 : 90;
-    var pos = new Float32Array(count * 3), seed = new Float32Array(count);
-    for (var i = 0; i < count; i++) {
-      var a = frng() * Math.PI * 2, rr = Math.sqrt(frng()) * half * 0.85;
-      pos[i * 3] = end.x + dir.x * half * 0.35 + Math.cos(a) * rr;
-      pos[i * 3 + 1] = lk.level;
-      pos[i * 3 + 2] = end.z + dir.z * half * 0.35 + Math.sin(a) * rr;
-      seed[i] = frng();
-    }
-    var sprayGeo = new THREE.BufferGeometry();
-    sprayGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    var spray = new THREE.Points(sprayGeo, new THREE.PointsMaterial({
-      map: glowTexture(0.4, 0.45), color: 0xf2faf8, size: 1.7,
-      transparent: true, opacity: 0.32, depthWrite: false, sizeAttenuation: true
-    }));
-    spray.frustumCulled = false;
-    spray.renderOrder = 5;
-    scene.add(spray);
-    fallsSpray.push({ points: spray, base: pos.slice(), seed: seed, level: lk.level, x: end.x, z: end.z });
+    /* The boulders below keep the places they had when spray was drawn here. */
+    for (var skip = (softwareRenderer ? 36 : 90) * 3; skip > 0; skip--) frng();
     /* Boulders along the lip and banks, reeds in the shallows. */
     for (var k = 0; k < 16; k++) {
       var t = 0.78 + frng() * 0.22;
@@ -4580,6 +4334,23 @@ var fallsSpray = [];
     }
   });
 })();
+
+/* The rivers as they flow and fall (waterfall.js), with their stones. */
+var waterCourse = IA.WaterCourse.create(THREE, IA.WaterCourse.plan(terrain.riverSurface.rivers, {
+  ground: groundH,
+  free: function (x, z, r) {
+    var free = !siteTaken(x, z, r) && !bridgeNear(x, z, r + 2.5) && trailDist(x, z) > 3 + r;
+    collisionGrid.near(x, z, function (c) { if (!c.soft && IA.CollisionGrid.distance(c, x, z) < r * 0.6) free = false; });
+    return free;
+  }
+}), {
+  water: waterLook, ground: groundH, quality: function () { return softwareRenderer ? "low" : atmosphere.quality; },
+  reducedMotion: reducedMotion, wind: { value: new THREE.Vector2(1, 0.4) }, rockMaterial: nature.rockMaterial(0x6f6b62, H(118), { mossScale: 0.45 })
+});
+scene.add(waterCourse.group);
+waterCourse.plan.stones.forEach(function (q, i) {
+  addInstance("rock", q.x, q.y, q.z, qEuler(q.tilt, q.turn, q.tilt * 0.6), q.sx, q.sy, q.sz, WET_STONE_COLS[i % WET_STONE_COLS.length]);
+});
 
 /* Mountain slope dressing: patchy alpine shrubs, embedded rock
    outcrops, scree and small wind-bent pines on ledges and gentler
@@ -5186,7 +4957,7 @@ function buildWell(x, z, rotY) {
     new THREE.MeshStandardMaterial({ color: 0x2c2f30, roughness: 1, side: THREE.BackSide }));
   shaft.position.y = 0.5;
   g.add(shaft);
-  var water = new THREE.Mesh(new THREE.CircleGeometry(1.14, 24), lakeWaterMat);
+  var water = new THREE.Mesh(new THREE.CircleGeometry(1.14, 24), waterLook.basin);
   water.rotation.x = -Math.PI / 2;
   water.position.y = 0.68;
   water.renderOrder = 2;
@@ -5217,7 +4988,7 @@ function buildWell(x, z, rotY) {
     new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide }));
   bucket.position.y = 1.18; bucket.castShadow = true;
   g.add(bucket);
-  var bucketWater = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), lakeWaterMat);
+  var bucketWater = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), waterLook.basin);
   bucketWater.rotation.x = -Math.PI / 2; bucketWater.position.y = 1.34; bucketWater.renderOrder = 2;
   g.add(bucketWater);
   scene.add(g);
@@ -10890,14 +10661,9 @@ function updateBushes(dt, tNow) {
 
 /** Water, lava, weather, plants and animals: alive in the menu too. */
 function animateWorld(dt, tNow) {
-  waterTime.value = tNow;
-  waterMats.forEach(function (m) {
-    m.uniforms.uTime.value = tNow;
-    m.uniforms.uSunDir.value.copy(atmosphere.sunDir);
-    m.uniforms.uSunColor.value.copy(atmosphere.sun.color).multiplyScalar(atmosphere.sun.intensity);
-    m.uniforms.uAmbient.value.copy(atmosphere.hemi.color).multiplyScalar(atmosphere.hemi.intensity);
-    m.uniforms.uSky.value.copy(atmosphere.uniforms.uTop.value);
-  });
+  waterLook.update(tNow, atmosphere);
+  waterCourse.wind.copy(weatherView.uniforms.uWind.value);
+  waterCourse.update(tNow, camera, renderer.domElement.height);
   var lavaPulse = 0.86 + Math.sin(tNow * 2.3) * 0.14;
   lavaMats.forEach(function (m, idx) {
     m.color.setHex(idx % 2 ? 0xffc93e : 0xff6a1e).multiplyScalar(lavaPulse);
@@ -10964,19 +10730,6 @@ function shakeTrees(dt, tNow) {
 }
 /** Roofs, cabinet doors and fires; boulders shudder after a hammer hit. */
 function animateBuildings(dt, tNow) {
-  /* Waterfall spray cycles upward and fades with distance. */
-  fallsSpray.forEach(function (fall) {
-    var dist = Math.hypot(fall.x - S.px, fall.z - S.pz);
-    fall.points.visible = dist < 260;
-    if (!fall.points.visible) return;
-    var attr = fall.points.geometry.attributes.position;
-    for (var i = 0; i < fall.seed.length; i++) {
-      var cycle = (tNow * 0.55 + fall.seed[i]) % 1;
-      attr.setY(i, fall.level + 0.25 + cycle * 2.6);
-    }
-    attr.needsUpdate = true;
-    fall.points.material.opacity = 0.32 * clamp(1 - dist / 260, 0, 1);
-  });
   /* Roof fades when standing inside a hut so the camera stays clear. */
   var insideHut = playerInHut();
   huts.forEach(function (h) {

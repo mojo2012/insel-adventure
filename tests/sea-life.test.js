@@ -124,7 +124,7 @@ test("fish are only drawn in real water and schools turn off the bank", () => {
   assert.match(app, /clamp\(sum \/ 2, 3\.2, 11\)/);
   assert.match(app, /lk\.r \* 1\.07/);
   assert.match(app, /dressFalls/);
-  assert.match(app, /fallsSpray/);
+  assert.match(app, /WaterCourse\.create/);
   /* Mountain slopes get dressing and shader detail. */
   assert.match(app, /dressSlopes/);
   const ground = fs.readFileSync(__dirname + "/../assets/js/ground-cover.js", "utf8");
