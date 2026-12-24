@@ -91,7 +91,11 @@ Above ground stand the temple of the sun (a stepped pyramid whose inner
 chamber opens once all three sun discs are found), a mountain fortress of
 fitted stone, an abandoned fishing village with stilt huts and piers, and the
 wreck of the "Morgenstern" off the cliff, which can be climbed over its
-fallen mast and dived into through the hole in its side. Finds tell
+fallen mast and dived into through the hole in its side.
+
+Deer, wild boars, monkeys, iguanas and macaws live on land; reef sharks, mantas
+and turtles in the sea. All are peaceful: land animals look up and run when you
+come close, sharks may circle a swimmer but never bite. Finds tell
 what happened; the inventory lists them and shows their text again. Finds
 marked `stays` in `relics.js` are looked at, all others are taken along.
 
@@ -425,6 +429,10 @@ Three.js dependency and can be tested in Node.
   buildings), free of DOM and Three.js
 - `assets/js/relics.js` — `RelicLog`: all finds with their story and which
   of them the player has taken
+- `assets/js/wildlife-rules.js` — `WildlifeRules`: how animals graze, wander,
+  flee and circle, and where they live (domain, no DOM)
+- `assets/js/animal-models.js`, `wildlife.js` — bodies and bones of the animals;
+  streaming herds around the player and moving them
 - `assets/js/site-models.js` — `SiteModels`: temple, fortress, village and
   ship; each draws its pieces and registers what is solid from one set of
   numbers

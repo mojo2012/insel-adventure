@@ -3921,7 +3921,6 @@ var lighthouseLamp, lighthouseBeam;
     crownStart: 0.55
   });
 
-  /* Ruins in the south-east. */
   /* Summit: cairn and flag. */
   var pk = PEAKS[0];
   var py = groundBaseY(pk.x, pk.z, 1.6);
@@ -4485,6 +4484,64 @@ places.buildAll();
 var SIGHTS = LANDMARKS.concat(places.sights);
 
 var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [];
+
+/* ================= Wildlife =================
+   Deer, boars, monkeys, iguanas and macaws on land, sharks, mantas and
+   turtles in the sea (wildlife.js). They are only there to be met. */
+var animalVoices = {
+  deerAlarm: function (v) { tone(520, 0.22, "sawtooth", 260, 0.10 * v); noiseBurst(0.12, 900, 0.10 * v); },
+  boar: function (v) { [0, 160, 300].forEach(function (at) { setTimeout(function () { noiseBurst(0.10, 240, 0.35 * v); tone(95, 0.09, "sawtooth", 70, 0.09 * v); }, at); }); },
+  boarAlarm: function (v) { tone(420, 0.35, "sawtooth", 180, 0.09 * v); noiseBurst(0.3, 500, 0.2 * v); },
+  monkey: function (v) { [0, 130, 250].forEach(function (at) { setTimeout(function () { tone(880, 0.10, "sine", 1250, 0.07 * v); }, at); }); },
+  monkeyAlarm: function (v) { [0, 90, 180, 270, 360].forEach(function (at) { setTimeout(function () { tone(1300, 0.08, "triangle", 900, 0.09 * v); }, at); }); },
+  iguanaAlarm: function (v) { noiseBurst(0.25, 2600, 0.12 * v); },
+  macaw: function (v) { [0, 260].forEach(function (at) { setTimeout(function () { tone(760, 0.2, "sawtooth", 540, 0.045 * v); noiseBurst(0.18, 1700, 0.12 * v); }, at); }); }
+};
+var wildlife = IA.Wildlife.create(THREE, {
+  ground: groundH,
+  depth: function (x, z) {
+    var ship = terrain.places.find("ship")[0];
+    if (ship && Math.hypot(x - ship.x, z - ship.z) < 15 || rockWithin(x, z, 1.4)) return 0;
+    return waterDepthAt(x, z);
+  },
+  spot: function (x, z) {
+    return {
+      height: groundH(x, z), slope: groundSlope(x, z), shore: terrain.shoreDistance(x, z), forest: terrain.forestMaskAt(x, z),
+      water: waterDepthAt(x, z) > 0.05
+    };
+  },
+  passable: function (x, z, animal) {
+    var rules = animal.rules, free = true, h = groundH(x, z);
+    if (h < 0.5 || waterDepthAt(x, z) > 0.25 || groundSlope(x, z) > rules.slope && Math.abs(h - groundH(animal.x, animal.z)) > 0.02) return false;
+    if (!places.boxes.open(x, h + 0.75, z, rules.radius)) return false;
+    if (huts.some(function (hut) { return Math.hypot(hut.x - x, hut.z - z) < 5.5; })) return false;
+    /* Something solid is only in the way when the step leads further into it. */
+    collisionGrid.near(x, z, function (c) {
+      if (c.soft || !free) return;
+      var d = IA.CollisionGrid.distance(c, x, z);
+      if (d < rules.radius && d < IA.CollisionGrid.distance(c, animal.x, animal.z)) free = false;
+    });
+    return free;
+  },
+  homes: animalHomes(),
+  quality: softwareRenderer ? "low" : atmosphere.quality,
+  sound: function (voice, distance) {
+    if (S.mode === "playing" && distance < 70 && animalVoices[voice]) animalVoices[voice](Math.pow(1 - distance / 70, 1.6));
+  }
+});
+scene.add(wildlife.group);
+wildlife.prepare();
+/** Some places are never without their animals. */
+function animalHomes() {
+  var list = [];
+  function add(kind, site, x, z, count) {
+    var place = terrain.places.find(site)[0];
+    if (place) list.push({ kind: kind, x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz, count: count });
+  }
+  add("monkey", "temple", 14, 24, 5); add("macaw", "temple", -10, 8, 4); add("iguana", "village", 15, 12, 3); add("deer", "temple", -30, 34, 4);
+  add("shark", "ship", 26, 24, 3); add("turtle", "village", -34, 78, 2); add("manta", "ship", -46, 38, 2);
+  return list;
+}
 
 function buildCampfire(x, z) {
   var g = new THREE.Group();
@@ -8341,6 +8398,7 @@ function resetGame() {
   craftQueue = [];
   endFishing();
   seaLife.reset();
+  wildlife.reset();
   forage.reset();
   removeConstructionSite();
   activeBuild = null;
@@ -9652,6 +9710,9 @@ function update(dt, tNow) {
   seaLife.update(dt, tNow, {
     x: S.px, y: S.py, z: S.pz, face: S.face,
     swimming: S.swimming, diving: S.diving
+  });
+  wildlife.update(dt, tNow, {
+    x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming
   });
   if (S.mode === "playing") updateFishing(dt, tNow);
   updateFelledTrees(dt);

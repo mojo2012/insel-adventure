@@ -67,7 +67,7 @@ assets, materials, lighting, vegetation, and performance optimization.
       an abandoned mine, a shipwreck in the sea, an abandoned South Sea fishing
       village with piers, relics of the old people and of later settlers.
 - [ ] A real sea cliff on one side with caves people once lived in.
-- [ ] Peaceful animals in the forest, sharks in the sea.
+- [x] Peaceful animals in the forest, sharks in the sea.
 - [ ] Add decorative stumps and small rocks to the undergrowth.
 - [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %
       more triangles at a forest edge on high quality.
