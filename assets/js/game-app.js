@@ -13303,7 +13303,7 @@ function trenchBlockReason(spot, filling) {
   if (trenches.depthAt(spot.x, spot.z) > IA.Trenches.MAX_DEPTH - 0.08) return "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne.";
   var e = 1.4, x = spot.x, z = spot.z;
   if (Math.hypot(terrain.naturalHeightAt(x + e, z) - terrain.naturalHeightAt(x - e, z), terrain.naturalHeightAt(x, z + e) - terrain.naturalHeightAt(x, z - e)) > 0.65 * 2 * e) return "Hier ist der Boden zu steil zum Graben.";
-  if (vineRocks.near(x, z, 1.4)) return DIG_BLOCK_REASONS.rock;
+  if (rockNear(x, z, 1.4)) return DIG_BLOCK_REASONS.rock;
   if (bridgeNear(x, z, 1)) return "Unter der Brücke kannst du nicht graben.";
   if (siteTaken(x, z, 1)) return "Hier liegen alte Steine im Boden.";
   var why = digBlockReason(spot, { obstaclesOnly: true });
