@@ -772,6 +772,82 @@
   .stats div span { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244,241,230,.65); font-weight: 700; }
   body.menuOpen #toolbelt, body.menuOpen #actions, body.menuOpen #rail,
   body.menuOpen #joy, body.menuOpen #minimap { display: none; }
+
+  /* ---------- multiplayer (PeerJS room code) ---------- */
+  #btnMultiplayer {
+    min-height: 46px; padding: 10px 16px; border-radius: 14px;
+    border: 1px solid rgba(127,212,193,.65);
+    background: rgba(10,32,38,.78); color: #7fd4c1;
+    font: inherit; font-size: 15px; font-weight: 900; cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0,0,0,.35);
+  }
+  #btnMultiplayer:active { transform: scale(.96); }
+  #btnMultiplayer.live { background: rgba(38,120,100,.85); color: #eafff8; }
+  #mpOverlay { z-index: 65; }
+  #mpOverlay .card { width: min(520px, 94vw); text-align: left; }
+  #mpOverlay h2 { margin: 0 0 4px; font-size: 26px; }
+  #mpOverlay .mpIntro { margin: 0 0 14px; font-size: 13.5px; line-height: 1.5;
+    color: rgba(244,241,230,.82); font-weight: 600; }
+  .mpRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .mpRow label { font-size: 13px; font-weight: 800; color: rgba(244,241,230,.85); }
+  .mpInput {
+    font: inherit; font-weight: 800; color: #f4f1e6; min-height: 46px;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35);
+    border-radius: 12px; padding: 10px 14px; flex: 1 1 150px; min-width: 0;
+  }
+  .mpInput::placeholder { color: rgba(244,241,230,.45); }
+  #mpCodeInput { text-transform: uppercase; letter-spacing: .12em; }
+  .mpBtn {
+    min-height: 46px; padding: 10px 20px; border-radius: 13px; border: none;
+    cursor: pointer; font: inherit; font-size: 15px; font-weight: 900;
+    color: #2a1a05; background: linear-gradient(180deg, #ffc95e, #e8941e);
+    box-shadow: 0 8px 22px rgba(232,148,30,.35), inset 0 1px 0 rgba(255,255,255,.6);
+  }
+  .mpBtn.ghost { background: rgba(255,255,255,.10); color: #f4f1e6;
+    border: 1px solid rgba(255,255,255,.28); box-shadow: none; }
+  .mpBtn:disabled { opacity: .5; cursor: wait; }
+  #mpCodeBox {
+    display: none; text-align: center; margin: 12px 0; padding: 14px;
+    border-radius: 16px; background: rgba(127,212,193,.14);
+    border: 1px dashed rgba(127,212,193,.6);
+  }
+  #mpCodeBox.show { display: block; }
+  #mpCodeBox .mpCodeLabel { font-size: 12px; font-weight: 800; letter-spacing: .14em;
+    text-transform: uppercase; color: #7fd4c1; }
+  #mpCode { font-size: clamp(30px, 8vw, 42px); font-weight: 900; letter-spacing: .14em;
+    color: #ffd97a; margin: 2px 0 8px; user-select: text; -webkit-user-select: text; }
+  #mpStatus { font-size: 13.5px; font-weight: 700; line-height: 1.5;
+    color: rgba(244,241,230,.88); margin: 10px 0; min-height: 20px; }
+  #mpStatus.error { color: #ffb3a3; }
+  #mpPlayers { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+  #mpPlayers li { display: flex; align-items: center; gap: 9px; font-size: 14px;
+    font-weight: 800; color: #f4f1e6; }
+  #mpPlayers .dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+  #mpPlayers .mpRole { font-size: 11.5px; font-weight: 700; color: rgba(244,241,230,.65); }
+  #mpChatLog {
+    max-height: 150px; overflow-y: auto; margin: 10px 0; padding: 10px 12px;
+    border-radius: 12px; background: rgba(0,0,0,.28); font-size: 13.5px;
+    line-height: 1.5; color: rgba(244,241,230,.92); display: none;
+  }
+  #mpChatLog.show { display: block; }
+  #mpChatLog b { color: #ffd97a; }
+  #mpChatRow { display: none; }
+  #mpChatRow.show { display: flex; }
+  #mpHud {
+    position: fixed; left: 14px; z-index: 9; display: none;
+    top: calc(max(12px, env(safe-area-inset-top)) + 150px);
+    max-width: min(320px, 72vw); padding: 8px 12px; border-radius: 14px;
+    font-size: 12.5px; font-weight: 800; color: #f4f1e6; pointer-events: none;
+  }
+  #mpHud.show { display: block; }
+  #mpHud .mpHudChat { font-weight: 600; color: rgba(244,241,230,.9);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 640px) {
+    #btnMultiplayer, #btnRestart { padding: 8px 10px; font-size: 13px; min-height: 42px; }
+    #btnHelp { width: 40px; min-height: 42px; font-size: 19px; }
+    #topBar { gap: 6px; right: 8px; }
+  }
   #errBox {
     position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 99; display: none;
     background: #5c1610; color: #ffe3dc; border-radius: 12px; padding: 12px 16px; font-size: 13px;
@@ -889,9 +965,11 @@
 <div id="game"></div>
 <div id="aimDot" aria-hidden="true"></div>
 <nav id="topBar" aria-label="Menüleiste">
+  <button id="btnMultiplayer" type="button" aria-label="Multiplayer öffnen" title="Zusammen spielen (Multiplayer)">Multiplayer</button>
   <button id="btnHelp" type="button" aria-label="Hilfe und Steuerung öffnen" aria-expanded="false" title="Hilfe und Steuerung (?)">?</button>
   <button id="btnRestart" type="button" aria-label="Spiel neu starten">↻ Neu starten</button>
 </nav>
+<div id="mpHud" class="plate" aria-live="polite"></div>
 <div id="coldVin"></div>
 <div id="underwater"></div>
 
@@ -1065,7 +1143,14 @@
       </select>
       <span class="sizeNote" id="islandSizeNote"></span>
     </div>
+    <div class="mpRow" style="justify-content:center">
+      <label for="playerNameInput">Dein Name:</label>
+      <input class="mpInput" id="playerNameInput" type="text" maxlength="16" placeholder="z. B. Matthias" autocomplete="off" style="flex:0 1 220px">
+    </div>
     <button class="bigbtn" id="btnStart" type="button" disabled>Los geht's!</button>
+    <div class="mpRow" style="justify-content:center">
+      <button class="mpBtn ghost" id="btnMenuMultiplayer" type="button">Zusammen spielen (Multiplayer)</button>
+    </div>
     <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts.</p>
     <div id="loadNote">Insel wird geladen …</div>
     <div id="saveRow" hidden>
@@ -1146,6 +1231,7 @@
         <li>Palmen wachsen nur am Strand, Kokosnüsse liegen direkt unter ihnen. Schwammerl wachsen nur im dichten Wald — der rote Fliegenpilz ist giftig!</li>
         <li>Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling. Die Jahreszeit steht oben neben dem Tag.</li>
         <li>Dein Spielstand wird automatisch gespeichert.</li>
+        <li><b>Multiplayer:</b> Deinen Namen gibst du im Startmenü ein; er wird auf diesem Gerät gespeichert und steht im Multiplayer über deinem Kopf, damit dich die anderen erkennen — im Einzelspieler wird er nicht angezeigt. Jeder Spieler bekommt außerdem eine eigene Kleidungsfarbe, die alle gleich sehen. Über „Multiplayer“ oben rechts hostest du ein Spiel und bekommst einen Raumcode (z. B. INSEL-7K3P), den du deinen Mitspielern gibst — sie treten mit dem Code bei, bis zu 4 Spieler. Die Verbindung läuft direkt zwischen den Browsern (WebRTC), ohne eigenen Server. Die Welt des Gastgebers gilt für alle; als Gast wird dein eigener Spielstand nicht überschrieben. Gefällte Bäume, gesammelte Sachen und Gebautes sehen alle. Im Multiplayer-Dialog kannst du auch chatten. Schließt der Gastgeber das Spiel, endet die Runde für alle.</li>
       </ul>
     </div>
   </div>
@@ -1180,6 +1266,44 @@
     <div class="restartActions">
       <button class="bigbtn ghost" id="btnRestartCancel" type="button" style="margin-left:0">Abbrechen</button>
       <button class="bigbtn" id="btnRestartConfirm" type="button">Ja, neu starten</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="mpOverlay" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
+  <div class="card">
+    <div class="kicker">Zusammen spielen</div>
+    <h2 id="mpTitle">Multiplayer</h2>
+    <p class="mpIntro">Einer startet das Spiel und gibt den Raumcode weiter, die anderen treten damit bei — bis zu 4 Spieler auf derselben Insel. Die Verbindung läuft direkt zwischen euren Browsern, ganz ohne eigenen Server. Der Gastgeber bestimmt Welt, Zeit und Wetter; sein Spielstand bleibt der gemeinsame. Als Gast bleibt dein eigener Spielstand unangetastet.</p>
+    <div class="mpRow">
+      <label for="mpNameInput">Dein Name:</label>
+      <input class="mpInput" id="mpNameInput" type="text" maxlength="16" placeholder="z. B. Matthias" autocomplete="off">
+    </div>
+    <div id="mpSetup">
+      <div class="mpRow">
+        <button class="mpBtn" id="btnMpHost" type="button">Spiel hosten</button>
+        <span style="font-size:13px;font-weight:700;color:rgba(244,241,230,.75)">Du bekommst einen Raumcode für deine Mitspieler.</span>
+      </div>
+      <div class="mpRow">
+        <input class="mpInput" id="mpCodeInput" type="text" maxlength="12" placeholder="Raumcode, z. B. INSEL-7K3P" autocomplete="off" autocapitalize="characters">
+        <button class="mpBtn ghost" id="btnMpJoin" type="button">Beitreten</button>
+      </div>
+    </div>
+    <div id="mpCodeBox">
+      <div class="mpCodeLabel">Dein Raumcode</div>
+      <div id="mpCode">INSEL-····</div>
+      <button class="mpBtn ghost" id="btnMpCopy" type="button">Code kopieren</button>
+    </div>
+    <div id="mpStatus" aria-live="polite"></div>
+    <ul id="mpPlayers"></ul>
+    <div id="mpChatLog" aria-live="polite"></div>
+    <div class="mpRow" id="mpChatRow">
+      <input class="mpInput" id="mpChatInput" type="text" maxlength="160" placeholder="Nachricht an alle …" autocomplete="off">
+      <button class="mpBtn ghost" id="btnMpChatSend" type="button">Senden</button>
+    </div>
+    <div class="mpRow" style="justify-content:space-between">
+      <button class="mpBtn ghost" id="btnMpLeave" type="button" hidden>Verbindung trennen</button>
+      <button class="mpBtn" id="btnMpClose" type="button">Schließen</button>
     </div>
   </div>
 </div>
@@ -1248,6 +1372,8 @@
 <script src="assets/js/building-grid.js"></script>
 <script src="assets/js/building-models.js"></script>
 <script src="assets/js/building-mode.js"></script>
+<script src="assets/js/multiplayer.js"></script>
+<script src="assets/js/peerjs.min.js"></script>
 <script src="assets/js/game-app.js"></script>
 </body>
 </html>
