@@ -3461,7 +3461,7 @@ function buildingClearings() {
   var list = huts.map(function (h) {
     return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return hutInside(h, x, z, 0.35); } };
   });
-  [[campfires, 1.6], [mats, 1.6], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35], [furnaces, 1.7], [kilns, 1.9], [forges, 2.0], [smokehouses, 1.8]].forEach(function (kind) {
+  [[campfires, 1.6], [mats, 1.6], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35], [furnaces, 1.7], [kilns, 1.9], [forges, 2.0], [smokehouses, 1.8], [saltPans, 1.8]].forEach(function (kind) {
     kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
   });
   farm.cells.forEach(function (c) {
@@ -3475,7 +3475,7 @@ var grassBuildings = 0;
 function updateGrass() {
   /* One more building stands next to the player; other changes (loading,
      restarting) can be anywhere. */
-  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length + furnaces.length + kilns.length + forges.length + smokehouses.length + parts.version + farm.changes;
+  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length + furnaces.length + kilns.length + forges.length + smokehouses.length + saltPans.length + parts.version + farm.changes;
   var built = now === grassBuildings + 1;
   if (built) { grass.refresh(S.px, S.pz, 12); tallGrassView.refresh(S.px, S.pz, 12); }
   else if (now !== grassBuildings) { grass.refresh(); tallGrassView.refresh(); }
@@ -4742,7 +4742,7 @@ var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(fun
 }));
 
 /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
-var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [], furnaces = [], kilns = [], forges = [], smokehouses = [];
+var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [], furnaces = [], kilns = [], forges = [], smokehouses = [], saltPans = [], fishTraps = [];
 /* Bases built piece by piece; their boxes lie with those of the old places,
    so walking, camera, animals and shelter know them already. */
 var parts = IA.BuildingMode.create(THREE, {
@@ -4761,7 +4761,7 @@ function partBlocked(x, z, y, radius) {
   if (why || y > groundH(x, z) + 3.5) return why;
   if (wrecks.some(function (w) { return Math.hypot(w.x - x, w.z - z) < radius + 4.8; })) return "Zu nah am Bootswrack.";
   if (huts.some(function (h) { return Math.hypot(h.x - x, h.z - z) < radius + Math.max(h.w, h.d) * 0.62; }) ||
-      anyNear(campfires, spot, radius + 1.6) || anyNear(wells, spot, radius + 1.6) || anyNear(furnaces, spot, radius + 1.6) || anyNear(kilns, spot, radius + 1.6) || anyNear(forges, spot, radius + 1.6) || anyNear(smokehouses, spot, radius + 1.6)) return "Zu nah an einem anderen Bauwerk.";
+      anyNear(campfires, spot, radius + 1.6) || anyNear(wells, spot, radius + 1.6) || anyNear(furnaces, spot, radius + 1.6) || anyNear(kilns, spot, radius + 1.6) || anyNear(forges, spot, radius + 1.6) || anyNear(smokehouses, spot, radius + 1.6) || anyNear(saltPans, spot, radius + 1.6)) return "Zu nah an einem anderen Bauwerk.";
   if (anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return "Hier stehen Möbel im Weg.";
   if (anyNear(holes.filter(function (h) { return !IA.PitRules.isPatch(h); }), spot, radius + 1.2)) return "Hier ist eine Grube im Weg.";
   for (var n = 0; n < 9; n++) {
@@ -5459,11 +5459,24 @@ function nearSmokehouse() {
   });
   return best;
 }
+function nearSaltPan() {
+  var best = null, bestD = 5.0;
+  saltPans.forEach(function (f) {
+    var d = Math.hypot(f.x - S.px, f.z - S.pz);
+    if (d < bestD) { bestD = d; best = f; }
+  });
+  return best;
+}
+/** Close enough to the sea to fetch seawater for the salt pan. */
+function nearSea() {
+  return shoreDistance(S.px, S.pz) < 32;
+}
 /** Where the player stands, for recipes that need a workplace. */
 function craftContext() {
   return { inv: S.inv, nearFire: !!nearCampfire(),
     nearFurnace: !!nearFurnace(), nearKiln: !!nearKiln(),
-    nearForge: !!nearForge(), nearSmokehouse: !!nearSmokehouse() };
+    nearForge: !!nearForge(), nearSmokehouse: !!nearSmokehouse(),
+    nearSaltPan: !!nearSaltPan(), nearSea: nearSea() };
 }
 /** Keep every furnace's glow in step with its heat. */
 function updateFurnaces(dt) {
@@ -5924,6 +5937,404 @@ function updateSmokehouses(dt) {
 }
 
 /**
+ * Salt pan ("Salzsiedepfanne"): a wide, shallow clay-lined pan on
+ * a stone firebox with its own fire mouth. Seawater boiled in it
+ * leaves a white salt crust; while boiling, steam rises, the
+ * mouth glows and flames show. Heat persists like the furnace's.
+ * Build it near the sea - inland there is no seawater to boil.
+ */
+function buildSaltPan(x, z, rotY, heat) {
+  var gy = groundH(x, z);
+  var baseY = groundBaseY(x, z, 1.6);
+  var g = new THREE.Group();
+  g.position.set(x, gy, z);
+  g.rotation.y = rotY;
+  var stoneMat = builtStoneMaterial(0x8d8578, 0.6),
+    stoneDark = builtStoneMaterial(0x6e675c, 0.6),
+    clayMat = mat(0xa9714b, 1, true),
+    woodMat = mat(0x7c4a26, 0.95, true), woodDark = mat(0x5f4128, 0.95, true);
+  var foundH = Math.max(0.5, gy - baseY + 0.5);
+  var found = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, foundH, 14), stoneDark);
+  found.position.y = (baseY - gy) + foundH / 2 - 0.28;
+  found.castShadow = true; found.receiveShadow = true;
+  g.add(found);
+  /* Stone firebox ring with a clay-lined mouth on the front. */
+  for (var k = 0; k < 12; k++) {
+    var a = (k / 12) * Math.PI * 2;
+    if (Math.abs(Math.sin(a)) < 0.28 && Math.cos(a) > 0.9) continue;
+    var st = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.85, 0.45),
+      k % 3 ? stoneMat : stoneDark);
+    st.position.set(Math.sin(a) * 1.28, 0.44, Math.cos(a) * 1.28);
+    st.rotation.y = a;
+    st.castShadow = true; st.receiveShadow = true;
+    g.add(st);
+  }
+  var mouth = new THREE.Mesh(new THREE.CircleGeometry(0.4, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1,
+      emissive: 0xff5a14, emissiveIntensity: 0 }));
+  mouth.position.set(0, 0.44, 1.32);
+  g.add(mouth);
+  var arch = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.11, 8, 16, Math.PI), clayMat);
+  arch.position.set(0, 0.44, 1.34);
+  arch.castShadow = true;
+  g.add(arch);
+  var embers = new THREE.Mesh(new THREE.CircleGeometry(0.32, 12),
+    new THREE.MeshStandardMaterial({ color: 0x2a1408, roughness: 1,
+      emissive: 0xff7a1e, emissiveIntensity: 0 }));
+  embers.rotation.x = -Math.PI / 2;
+  embers.position.set(0, 0.2, 1.05);
+  g.add(embers);
+  var flames = new THREE.Group();
+  [[0, 0.46, 1.12, 0.24, 0.62, 0xf59a23], [-0.18, 0.38, 1.16, 0.16, 0.44, 0xff7a1e],
+   [0.18, 0.4, 1.14, 0.17, 0.5, 0xffd23e]].forEach(function (f) {
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(f[3], f[4], 9),
+      new THREE.MeshStandardMaterial({ color: f[5], roughness: 1,
+        emissive: f[5], emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }));
+    cone.position.set(f[0], f[1], f[2]);
+    flames.add(cone);
+  });
+  flames.visible = false;
+  g.add(flames);
+  /* The wide shallow pan: clay rim, brine surface, salt crust. */
+  var pan = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.3, 0.34, 18, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xa9714b, roughness: 1,
+      side: THREE.DoubleSide }));
+  pan.position.y = 1.02;
+  pan.castShadow = true; pan.receiveShadow = true;
+  g.add(pan);
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.09, 8, 22), clayMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 1.19;
+  rim.castShadow = true;
+  g.add(rim);
+  var brine = new THREE.Mesh(new THREE.CircleGeometry(1.46, 20), waterLook.basin);
+  brine.rotation.x = -Math.PI / 2;
+  brine.position.y = 1.13;
+  brine.renderOrder = 2;
+  g.add(brine);
+  var crustMat = mat(0xf7f3e8, 0.9, true);
+  [[-0.8, 0.4, 0.5], [0.65, -0.55, 0.62], [0.15, 0.85, 0.42],
+   [-0.45, -0.8, 0.46], [0.95, 0.35, 0.38]].forEach(function (c) {
+    var crust = new THREE.Mesh(new THREE.CylinderGeometry(c[2], c[2] * 1.15, 0.07, 9), crustMat);
+    crust.position.set(c[0], 1.16, c[1]);
+    crust.receiveShadow = true;
+    g.add(crust);
+  });
+  var saltHeap = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.3, 10), crustMat);
+  saltHeap.position.set(1.75, 0.15, 0.75);
+  saltHeap.castShadow = true;
+  g.add(saltHeap);
+  /* Bucket for fetching seawater, log pile beside the firebox. */
+  var bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.23, 0.42, 10, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide }));
+  bucket.position.set(-1.7, 0.21, 0.85);
+  bucket.castShadow = true;
+  g.add(bucket);
+  for (var row = 0; row < 2; row++) {
+    for (var col = 0; col < 3 - row; col++) {
+      var log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.85, 8),
+        row ? woodDark : woodMat);
+      log.rotation.x = Math.PI / 2;
+      log.position.set(-1.65, 0.13 + row * 0.21, -0.55 + col * 0.25 + row * 0.1);
+      log.castShadow = true;
+      g.add(log);
+    }
+  }
+  /* Steam puffs over the brine, shown and risen while boiling. */
+  var steam = new THREE.Group();
+  for (var s2 = 0; s2 < 6; s2++) {
+    var puff = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xeef4f2, roughness: 1,
+        transparent: true, opacity: 0.35 }));
+    puff.position.set(0, 1.55 + s2 * 0.45, 0);
+    steam.add(puff);
+  }
+  steam.visible = false;
+  g.add(steam);
+  var light = new THREE.PointLight(0xff8c3a, 0, 15, 1.7);
+  light.position.set(0, 0.9, 1.7);
+  g.add(light);
+  scene.add(g);
+  addCollider(x, z, 1.6, true);
+  var saltPan = { x: x, z: z, rot: rotY, group: g, kind: "saltPan",
+    mouth: mouth, embers: embers, flames: flames, steam: steam,
+    light: light, heatUntil: heat > 0 ? S.playTime + heat : 0 };
+  saltPans.push(saltPan);
+  return saltPan;
+}
+function updateSaltPans(dt) {
+  saltPans.forEach(function (f) {
+    var hot = S.playTime < f.heatUntil;
+    var dx = f.x - S.px, dz = f.z - S.pz;
+    var near = dx * dx + dz * dz <= 160 * 160;
+    var flicker = 0.82 + 0.18 * Math.sin(S.playTime * 10.5 + f.x) *
+      Math.sin(S.playTime * 7.1 + f.z);
+    f.steam.visible = hot && near;
+    f.flames.visible = hot && near;
+    if (f.flames.visible) f.flames.scale.set(1, flicker, 1);
+    f.mouth.material.emissiveIntensity = hot ? 1.0 * flicker : 0;
+    f.embers.material.emissiveIntensity = hot ? 1.5 * flicker : 0;
+    f.light.intensity = hot && near ? (isNight() ? 13 : 6) * flicker : 0;
+    if (!f.steam.visible) return;
+    f.steam.children.forEach(function (puff, i) {
+      var phase = (S.playTime * 0.16 + i / 6) % 1;
+      puff.position.set(Math.sin(phase * 4.5 + f.x + i) * 0.55 * phase,
+        1.55 + phase * 2.6, Math.cos(phase * 3.8 + f.z + i) * 0.45 * phase);
+      var scale = 0.7 + phase * 1.7;
+      puff.scale.set(scale, scale * 0.75, scale);
+      puff.material.opacity = 0.38 * (1 - phase);
+    });
+  });
+}
+
+/**
+ * Fish trap ("Fischreuse"): a woven basket of branch ribs and reed
+ * rings with a funnel mouth, laid on the bed in shallow water. A
+ * stake and a red-and-white buoy on a rope mark it at the surface
+ * so it can be found again; caught fish show inside the basket.
+ * It fishes passively (IA.FishTrapRules) until emptied with E.
+ */
+function buildFishTrap(state) {
+  var gy = groundH(state.x, state.z);
+  var wl = waterLevelAt(state.x, state.z);
+  var g = new THREE.Group();
+  g.position.set(state.x, gy, state.z);
+  g.rotation.y = state.rot || 0;
+  var ribMat = mat(0x7c4a26, 0.95, true),
+    reedMat = mat(0xc9a862, 1, true), reedDark = mat(0xa07f42, 1, true);
+  /* Woven basket: reed rings narrowing to the back, branch ribs. */
+  var rings = [[0.52, 0.18], [0.5, 0.42], [0.44, 0.66], [0.36, 0.88], [0.26, 1.05]];
+  rings.forEach(function (ring, ri) {
+    var hoop = new THREE.Mesh(new THREE.TorusGeometry(ring[0], 0.045, 7, 18),
+      ri % 2 ? reedDark : reedMat);
+    hoop.rotation.x = Math.PI / 2;
+    hoop.position.y = ring[1];
+    hoop.castShadow = true;
+    g.add(hoop);
+  });
+  for (var rib = 0; rib < 12; rib++) {
+    var a = (rib / 12) * Math.PI * 2;
+    var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1.15, 6), ribMat);
+    stick.position.set(Math.cos(a) * 0.42, 0.58, Math.sin(a) * 0.42);
+    stick.rotation.z = Math.cos(a) * 0.24;
+    stick.rotation.x = -Math.sin(a) * 0.24;
+    stick.castShadow = true;
+    g.add(stick);
+  }
+  var base = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.12, 14), reedDark);
+  base.position.y = 0.08;
+  base.castShadow = true; base.receiveShadow = true;
+  g.add(base);
+  /* Funnel mouth on top: fish swim in, the weave keeps them. */
+  var funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.3, 0.42, 12, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xc9a862, roughness: 1,
+      side: THREE.DoubleSide }));
+  funnel.position.y = 1.12;
+  g.add(funnel);
+  /* Caught fish inside, shown by count. */
+  var catchFish = [];
+  var fishMat = mat(0x7fa8b8, 0.55, true), crabMat = mat(0xc47a45, 0.85, true);
+  for (var fi = 0; fi < IA.FishTrapRules.MAX_CATCH; fi++) {
+    var fish = new THREE.Mesh(new THREE.SphereGeometry(0.17, 9, 7),
+      fi === 3 ? crabMat : fishMat);
+    fish.scale.set(1.7, 0.55, 0.5);
+    fish.position.set(Math.cos(fi * 1.9) * 0.2, 0.3 + fi * 0.13,
+      Math.sin(fi * 1.9) * 0.2);
+    fish.rotation.y = fi * 1.9;
+    fish.visible = false;
+    g.add(fish);
+    catchFish.push(fish);
+  }
+  /* Stake and buoy above the surface: the visible marker. */
+  var surfaceY = Math.max(0.9, wl - gy);
+  var stake = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, surfaceY + 0.85, 7), ribMat);
+  stake.position.set(0.72, (surfaceY + 0.85) / 2 - 0.1, 0.3);
+  stake.rotation.z = 0.07;
+  stake.castShadow = true;
+  g.add(stake);
+  var buoy = new THREE.Group();
+  var floatLow = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.16, 10),
+    mat(0xc23b2e, 0.8, true));
+  floatLow.position.y = -0.05;
+  buoy.add(floatLow);
+  var floatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.18, 10),
+    mat(0xf4ead2, 0.85, true));
+  floatTop.position.y = 0.12;
+  floatTop.castShadow = true;
+  buoy.add(floatTop);
+  buoy.position.set(0.35, surfaceY + 0.04, 0.15);
+  g.add(buoy);
+  var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, surfaceY, 5),
+    mat(0xcbb58a, 1, true));
+  rope.position.set(0.3, surfaceY / 2 + 0.35, 0.13);
+  rope.rotation.z = 0.1;
+  g.add(rope);
+  scene.add(g);
+  var trap = Object.assign({}, state, {
+    group: g, kind: "fishTrap", buoy: buoy, catchFish: catchFish,
+    surfaceY: surfaceY, shownCatch: -1
+  });
+  fishTraps.push(trap);
+  refreshFishTrapVisual(trap);
+  return trap;
+}
+function refreshFishTrapVisual(trap) {
+  var total = IA.FishTrapRules.totalCatch(trap);
+  if (trap.shownCatch === total) return;
+  trap.shownCatch = total;
+  trap.catchFish.forEach(function (fish, i) { fish.visible = i < total; });
+}
+var fishTrapTimer = 0;
+function updateFishTraps(dt) {
+  fishTrapTimer -= dt;
+  var advance = fishTrapTimer <= 0;
+  if (advance) fishTrapTimer = 0.5;
+  fishTraps.forEach(function (trap) {
+    if (advance) {
+      IA.FishTrapRules.advance(trap, absHours());
+      refreshFishTrapVisual(trap);
+    }
+    var dx = trap.x - S.px, dz = trap.z - S.pz;
+    if (dx * dx + dz * dz > 160 * 160) return;
+    /* The buoy rides the little waves over the trap. */
+    trap.buoy.position.y = trap.surfaceY + 0.04 +
+      Math.sin(S.playTime * 1.9 + trap.x * 0.7 + trap.z) * 0.045;
+    trap.buoy.rotation.z = Math.sin(S.playTime * 1.4 + trap.z) * 0.14;
+    trap.buoy.rotation.x = Math.cos(S.playTime * 1.6 + trap.x) * 0.11;
+  });
+}
+/** Nearest laid fish trap within reach, or null. */
+function nearFishTrap() {
+  var best = null, bestD = 3.8;
+  fishTraps.forEach(function (trap) {
+    var d = Math.hypot(trap.x - S.px, trap.z - S.pz);
+    if (d < bestD) { bestD = d; best = trap; }
+  });
+  return best;
+}
+/**
+ * The spot in front of the player for laying a trap, measured:
+ * depth, habitat (sea or fresh) and the fish seen there. Valid
+ * only in shallow water, away from other traps.
+ */
+function fishTrapSpot() {
+  var x = S.px + Math.sin(S.face) * 2.4;
+  var z = S.pz + Math.cos(S.face) * 2.4;
+  var depth = waterDepthAt(x, z);
+  var wl = waterLevelAt(x, z);
+  var habitat = wl > 0.05 ? "fresh" : "sea";
+  var spot = { x: x, z: z, rot: S.face, depth: depth, habitat: habitat,
+    quality: IA.FishTrapRules.canPlace(depth)
+      ? seaLife.visibleFishNear(x, z, 6.5).score : 0 };
+  spot.valid = IA.FishTrapRules.canPlace(depth) &&
+    !fishTraps.some(function (trap) {
+      return Math.hypot(trap.x - x, trap.z - z) < 4;
+    });
+  return spot;
+}
+function placeFishTrap() {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if ((S.inv.fishTrap || 0) < 1) {
+    toast("Du hast keine Fischreuse dabei — flechte eine aus 4 Ästen und 4 Schilf (Taste B, Versorgung).");
+    sfx.denied();
+    return;
+  }
+  var spot = fishTrapSpot();
+  if (!spot.valid) {
+    toast(IA.FishTrapRules.canPlace(spot.depth)
+      ? "Hier liegt schon eine Reuse — lege sie ein Stück weiter aus."
+      : "Eine Fischreuse gehört ins Flachwasser: Stelle dich ans Ufer von Meer, Fluss oder See und schaue aufs Wasser, etwa knie- bis hüfttief.");
+    sfx.denied();
+    return;
+  }
+  S.inv.fishTrap -= 1;
+  var trap = buildFishTrap(IA.FishTrapRules.lay(spot, absHours()));
+  recordDiscovery("milestone", "fishTrap", "Fischreuse ausgelegt");
+  sfx.splash();
+  toast(spot.quality > 1.2
+    ? "Fischreuse ausgelegt — hier sind Fische zu sehen, das wird sich lohnen. Schwimmer und Stange markieren die Stelle; mit E leerst du sie später."
+    : spot.habitat === "sea"
+      ? "Fischreuse im Meer ausgelegt. Sie fängt von selbst Fische und Krebse — Schwimmer und Stange markieren die Stelle, mit E leerst du sie später."
+      : "Fischreuse ausgelegt. Sie fängt von selbst Fische — Schwimmer und Stange markieren die Stelle, mit E leerst du sie später.");
+  refreshHUD();
+  saveGame("action");
+  return trap;
+}
+function collectFishTrap(trap) {
+  var out = IA.FishTrapRules.collect(trap, absHours());
+  refreshFishTrapVisual(trap);
+  var total = out.fish + out.crab;
+  if (total <= 0) {
+    toast(IA.FishTrapRules.isBroken(trap)
+      ? "Die Reuse ist abgenutzt und fängt nichts mehr — repariere sie mit 2 Schilf und 1 Ast (Taste G)."
+      : "Die Reuse ist noch leer. Lass ihr ein paar Stunden Zeit — über Nacht füllt sie sich am besten.");
+    sfx.denied();
+    return;
+  }
+  S.inv.fish = (S.inv.fish || 0) + out.fish;
+  S.inv.crab = (S.inv.crab || 0) + out.crab;
+  S.totals.sea = (S.totals.sea || 0) + total;
+  S.totals.food += total;
+  sfx.splash();
+  setTimeout(function () { sfx.pickup(); }, 160);
+  if (out.fish) bumpChip("fish");
+  if (out.crab) bumpChip("crab");
+  toast("Reuse geleert: " +
+    [out.fish ? "+" + out.fish + (out.fish > 1 ? " Fische" : " Fisch") : "",
+     out.crab ? "+" + out.crab + (out.crab > 1 ? " Krebse" : " Krebs") : ""]
+      .filter(Boolean).join(", ") + "." +
+    (IA.FishTrapRules.isBroken(trap)
+      ? " Das Geflecht ist jetzt abgenutzt — repariere die Reuse mit 2 Schilf und 1 Ast (Taste G), sonst fängt sie nichts mehr."
+      : trap.durability <= 2
+        ? " Das Geflecht wird dünn (noch " + trap.durability +
+          " Leerungen) — reparieren geht mit 2 Schilf und 1 Ast (Taste G)."
+        : " Sie fischt gleich weiter."));
+  refreshHUD();
+  saveGame("action");
+}
+function repairFishTrap(trap) {
+  if (trap.durability >= IA.FishTrapRules.MAX_DURABILITY) {
+    toast("Die Reuse ist noch ganz in Ordnung.");
+    return;
+  }
+  if (!canAfford(IA.FishTrapRules.REPAIR_COST)) {
+    toast("Zum Reparieren brauchst du 2 Schilf und 1 Ast.");
+    sfx.denied();
+    return;
+  }
+  payCost(IA.FishTrapRules.REPAIR_COST);
+  IA.FishTrapRules.repair(trap);
+  sfx.build();
+  toast("Reuse repariert — das Geflecht hält wieder.");
+  refreshHUD();
+  saveGame("action");
+}
+function takeFishTrap(trap) {
+  var index = fishTraps.indexOf(trap);
+  if (index < 0) return;
+  /* Empty whatever is inside before lifting it out. */
+  var out = IA.FishTrapRules.collect(trap, absHours());
+  S.inv.fish = (S.inv.fish || 0) + out.fish;
+  S.inv.crab = (S.inv.crab || 0) + out.crab;
+  S.totals.sea = (S.totals.sea || 0) + out.fish + out.crab;
+  S.totals.food += out.fish + out.crab;
+  fishTraps.splice(index, 1);
+  scene.remove(trap.group);
+  sfx.splash();
+  if (IA.FishTrapRules.isBroken(trap)) {
+    S.inv.branch = (S.inv.branch || 0) + 2;
+    toast("Abgenutzte Reuse herausgeholt — die Äste kannst du noch brauchen (+2 Äste)." +
+      (out.fish + out.crab ? " Fang war auch drin." : ""));
+  } else {
+    S.inv.fishTrap = (S.inv.fishTrap || 0) + 1;
+    toast("Fischreuse wieder eingepackt." +
+      (out.fish + out.crab ? " Den Fang hast du gleich mitgenommen." : ""));
+  }
+  refreshHUD();
+  saveGame("action");
+}
+
+/**
  * Wooden wardrobe ("Schrank") with two hinged doors and shelves.
  * The front (+z) faces the player who built it, like the hut door.
  * A buried plinth levels the slope so the cabinet always stands
@@ -6218,6 +6629,11 @@ var ICONS = {
   smokedFish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 17c4-6 9-9 15-9 5 0 9 3.4 11 9-2 5.6-6 9-11 9-6 0-11-3-15-9z" fill="#b5763a"/><path d="M5 17 1.5 10.5c2.4.4 4.6 1.8 6 4L6 17l1.5 2.5c-1.4 2.2-3.6 3.6-6 4z" fill="#96602e"/><path d="M9 12c1.6 3.4 1.6 6.6 0 10M15 10.4c1.8 4.4 1.8 8.8 0 13.2" stroke="#7c4a26" stroke-width="1.8" fill="none"/><circle cx="23.5" cy="14.5" r="1.9" fill="#241408"/><path d="M11 7c-1-2 1-3 0-5M17 7c-1-2 1-3 0-5" stroke="#b8b4ac" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>',
   smokedMeat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20.6 6.4c5 1 7.8 5.4 6.6 10.2-1 4.4-5 7.4-9.6 7.6l-3.2 3.2c-1.8 1.8-4.6 1.8-6.2.2S6.4 23.4 8.2 21.6l3.2-3.2c.2-4.6 3.2-8.6 7.6-9.6z" fill="#9a4a34"/><path d="M15 14.4c1.8-2.4 5-3.2 7.6-1.8" stroke="#c97a5a" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="8.6" cy="26" r="2.6" fill="#f4ead2"/><circle cx="12" cy="28.6" r="2.2" fill="#f4ead2"/><path d="M18 5c-1-2 1-3 0-5M24 5c-1-2 1-3 0-5" stroke="#b8b4ac" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>',
   smokedCrab: '<svg width="30" height="30" viewBox="0 0 32 32"><ellipse cx="16" cy="19" rx="8.5" ry="6" fill="#b5763a"/><path d="M9 16c2.4-1.6 11.6-1.6 14 0" stroke="#7c4a26" stroke-width="1.8" fill="none"/><circle cx="12.5" cy="11.5" r="1.8" fill="#241408"/><circle cx="19.5" cy="11.5" r="1.8" fill="#241408"/><path d="M8 14C5 12 3.4 9.6 3.8 6.6c2.8.2 5 1.8 6 4.4zM24 14c3-2 4.6-4.4 4.2-7.4-2.8.2-5 1.8-6 4.4z" fill="#c98a4e"/><path d="M8 22 3 26M9.5 24.5 6 29M24 22l5 4M22.5 24.5 26 29" stroke="#8a5a30" stroke-width="2.2" stroke-linecap="round"/><path d="M13 6c-1-2 1-3 0-5M19 6c-1-2 1-3 0-5" stroke="#b8b4ac" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>',
+  saltPan: '<svg width="38" height="38" viewBox="0 0 32 32"><ellipse cx="16" cy="11" rx="13" ry="4.4" fill="#a9714b"/><ellipse cx="16" cy="10.4" rx="11.4" ry="3.6" fill="#7fc6dd"/><path d="M8 9.6c2.4-1.4 5-1.6 7.4-.6M18 11.4c2.2 1 4.8.8 6.8-.4" stroke="#f7f3e8" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M6 14h20l-2.4 7H8.4z" fill="#8d8578"/><path d="M13.4 21v-3.6a2.8 2.8 0 0 1 5.6 0V21z" fill="#2a1408"/><path d="M16.2 15.8c.7 1.2 1.7 1.9 1.7 3.2a1.8 1.8 0 1 1-3.6 0c0-1.2.8-2 1.9-3.2z" fill="#f59a23"/><rect x="4" y="23.4" width="24" height="2.6" fill="#6e675c"/><path d="M11 5c-1-1.8 1-2.6 0-4.4M20 5c-1-1.8 1-2.6 0-4.4" stroke="#dfe9e6" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+  fishTrap: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 27c-1-7 1.4-13 5-16.4C13.6 8.4 15 8 16.4 8s2.8.4 4.4 2.6C24.4 14 26.8 20 25.8 27z" fill="#c9a862"/><path d="M6.4 21.4c6-1.8 13.4-1.8 19.4 0M8 15.8c5.4-1.6 11.6-1.6 17 0M11 10.8c3.6-1.2 7.8-1.2 11.4 0" stroke="#a07f42" stroke-width="1.8" fill="none"/><path d="M16.4 8v19M11.4 10.4 9.8 27M21.4 10.4 23 27" stroke="#7c4a26" stroke-width="1.5" fill="none"/><ellipse cx="16.4" cy="7.6" rx="3.4" ry="1.7" fill="#8a6a35"/><ellipse cx="16.4" cy="7.4" rx="2" ry="1" fill="#3d2c1a"/><path d="M25 6l4-3.4M29 2.6v6" stroke="#7c4a26" stroke-width="1.8" stroke-linecap="round"/><circle cx="29" cy="10.4" r="2.4" fill="#c23b2e"/><path d="M26.8 9.4h4.4" stroke="#f4ead2" stroke-width="1.6"/></svg>',
+  salt: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 25c1.4-6 5.4-9.4 10-9.4S24.6 19 26 25z" fill="#f7f3e8"/><path d="M9 21.6c2-3.4 4.6-5 7.6-5M13 25h10" stroke="#d8d2c2" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="13" cy="11" r="1.5" fill="#ffffff"/><circle cx="19" cy="8.6" r="1.2" fill="#ffffff"/><circle cx="22.4" cy="13" r="1.3" fill="#ffffff"/><rect x="3" y="25" width="26" height="3" rx="1.4" fill="#a9714b"/></svg>',
+  saltedFish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 18c4-6 9-9 15-9 5 0 9 3.4 11 9-2 5.6-6 9-11 9-6 0-11-3-15-9z" fill="#8fa8b4"/><path d="M5 18 1.5 11.5c2.4.4 4.6 1.8 6 4L6 18l1.5 2.5c-1.4 2.2-3.6 3.6-6 4z" fill="#6e8a96"/><path d="M9 13c1.6 3.4 1.6 6.6 0 10M15 11.4c1.8 4.4 1.8 8.8 0 13.2" stroke="#f7f3e8" stroke-width="1.9" fill="none"/><circle cx="23.5" cy="15.5" r="1.9" fill="#241408"/><circle cx="11" cy="6" r="1.3" fill="#ffffff"/><circle cx="17" cy="4.4" r="1.1" fill="#ffffff"/><circle cx="22" cy="6.4" r="1.2" fill="#ffffff"/></svg>',
+  saltedMeat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20.6 6.4c5 1 7.8 5.4 6.6 10.2-1 4.4-5 7.4-9.6 7.6l-3.2 3.2c-1.8 1.8-4.6 1.8-6.2.2S6.4 23.4 8.2 21.6l3.2-3.2c.2-4.6 3.2-8.6 7.6-9.6z" fill="#a85a4a"/><path d="M15 14.4c1.8-2.4 5-3.2 7.6-1.8" stroke="#f7f3e8" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="8.6" cy="26" r="2.6" fill="#f4ead2"/><circle cx="12" cy="28.6" r="2.2" fill="#f4ead2"/><circle cx="17" cy="4" r="1.2" fill="#ffffff"/><circle cx="23" cy="5.6" r="1.1" fill="#ffffff"/></svg>',
   birchGlue: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 5h10v4l2.4 3.4c.8 1.2 1.2 2.6 1.2 4.2v7c0 2-1.6 3.4-3.6 3.4H11c-2 0-3.6-1.4-3.6-3.4v-7c0-1.6.4-3 1.2-4.2L11 9z" fill="#4a3220"/><path d="M11 5h10v4H11z" fill="#6d4c2f"/><path d="M10 17c2 1.2 4 1.8 6 1.8s4-.6 6-1.8v5.4c0 1.2-1 2.2-2.2 2.2h-7.6C11 24.6 10 23.6 10 22.4z" fill="#2e1f13"/><ellipse cx="13" cy="14" rx="1.7" ry="2.6" fill="#8a6238" opacity=".8"/></svg>',
   torch: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M13 29 18.5 13l3.4 1.2L16.4 30z" fill="#8a6544"/><path d="M17.2 15.5c-1.8-2.4-1.4-5.4.6-8.4.6 1.8 1.6 2.8 3 3.4C20.2 7.6 21 4.6 23 2c.4 3.4 3.4 5.6 3.4 9.4a5.6 5.6 0 1 1-11.2 0c0-1.6.7-3 2-4.1z" fill="#f59a23" transform="translate(-3.4 1)"/><path d="M17.6 13.6c.8-1.8 2.4-2.8 2.4-5 1.4 1.6 2.6 2.8 2.6 4.8a2.9 2.9 0 1 1-5.8 0c0-.8.3-1.6.8-2.2z" fill="#ffd23e" transform="translate(-3.4 1)"/><path d="M17.8 14.8l4.6 1.6-1 2.8-4.6-1.6z" fill="#2e1f13"/></svg>',
   saw: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 24 12 16" stroke="#9a6b3f" stroke-width="4.4" stroke-linecap="round"/><path d="M10 18 24 4l4 4-9 9-5 4z" fill="#c7d0d7"/><path d="M14 20l2-2 1.6 1.6L20 17l1.6 1.6L24 16l1.6 1.6L28 15" stroke="#8d979f" stroke-width="1.7" fill="none"/><path d="M15 13l7-7" stroke="#e8eef2" stroke-width="2"/></svg>',
@@ -6381,7 +6797,7 @@ function invItemInfo(type) {
   }
   var item = ITEMS[type];
   var food = ["coconut", "apple", "berry", "fish", "crab", "meat", "roast", "bread",
-    "smokedFish", "smokedMeat", "smokedCrab",
+    "smokedFish", "smokedMeat", "smokedCrab", "saltedFish", "saltedMeat",
     "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
   var desc;
   if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
@@ -6409,6 +6825,10 @@ function invItemInfo(type) {
   else if (type === "smokedFish") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
   else if (type === "smokedMeat") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als rohes Fleisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
   else if (type === "smokedCrab") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Krebs und hält als Vorrat im Schrank. Essen gegen Hunger.";
+  else if (type === "fishTrap") desc = "Geflochtene Reuse aus Ästen und Schilf. Im Flachwasser von Meer, Fluss oder See auslegen — sie fängt von selbst Fische (im Meer auch Krebse), Schwimmer und Stange markieren die Stelle. Mit E leeren, mit G reparieren oder wieder einpacken. Im Schrank einlagerbar.";
+  else if (type === "salt") desc = "Aus Meerwasser in der Salzsiedepfanne eingekocht. Mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält als Vorrat im Schrank. Im Schrank einlagerbar.";
+  else if (type === "saltedFish") desc = "Mit Salz haltbar gemacht. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank — macht aber durstig. Essen gegen Hunger.";
+  else if (type === "saltedMeat") desc = "Mit Salz haltbar gemacht. Macht deutlich satter als rohes Fleisch und hält als Vorrat im Schrank — macht aber durstig. Essen gegen Hunger.";
   else if (type === "coal") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Schwarze Kohle — Brennstoff für Schmelzofen und Schmiede. Im Schrank einlagerbar.";
   else if (type === "brick") desc = "Im Schmelzofen aus Lehm gebrannt (2 Lehm + 1 Holz, Holzkohle oder Kohle = 2 Ziegel, mit Holzkohle 3). Baustoff für Fundamente und Wände aus Stein (Taste B, Bauteile). Im Schrank einlagerbar.";
   else if (type === "charcoal") desc = "In der Köhlerei aus Holz verkohlt (3 Holz = 2 Holzkohle). Heißer Brennstoff: im Schmelzofen gibt er einen Ziegel mehr, in der Schmiede schmilzt er Erz. Im Schrank einlagerbar.";
@@ -6426,8 +6846,8 @@ function invItemInfo(type) {
   return {
     name: item.plural, count: String(S.inv[type] || 0), owned: true,
     desc: desc,
-    action: food ? "Essen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
-    actionKind: food ? "eat" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
+    action: food ? "Essen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
+    actionKind: food ? "eat" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
   };
 }
 function refreshInventoryPanel(force) {
@@ -6510,6 +6930,8 @@ function inventoryAction(type) {
   else if (kind === "craftTorch") { toggleInventory(false); openBuildTab("supplies"); }
   else if (kind === "craftArrow") { toggleInventory(false); openBuildTab("supplies"); }
   else if (kind === "craftBrick") { toggleInventory(false); openBuildTab("supplies"); }
+  else if (kind === "placeTrap") { toggleInventory(false); placeFishTrap(); }
+  else if (kind === "craftTrap") { toggleInventory(false); openBuildTab("supplies"); }
 }
 /* ================= One dialog at a time =================
    Whatever opens closes everything else, and the running craft jobs move into
@@ -6620,6 +7042,11 @@ function syncDiscoveries(day) {
   if ((S.inv.smokedFish || 0) > 0) recordDiscovery("recipe", "smokedFish", "Fisch geräuchert", day);
   if ((S.inv.smokedMeat || 0) > 0) recordDiscovery("recipe", "smokedMeat", "Fleisch geräuchert", day);
   if ((S.inv.smokedCrab || 0) > 0) recordDiscovery("recipe", "smokedCrab", "Krebs geräuchert", day);
+  if (saltPans.length) recordDiscovery("milestone", "saltPan", "Salzsiedepfanne gebaut", day);
+  if (fishTraps.length) recordDiscovery("milestone", "fishTrap", "Fischreuse ausgelegt", day);
+  if ((S.inv.salt || 0) > 0) recordDiscovery("recipe", "salt", "Salz gesiedet", day);
+  if ((S.inv.saltedFish || 0) > 0) recordDiscovery("recipe", "saltedFish", "Fisch gesalzen", day);
+  if ((S.inv.saltedMeat || 0) > 0) recordDiscovery("recipe", "saltedMeat", "Fleisch gesalzen", day);
   if ((S.inv.charcoal || 0) > 0) recordDiscovery("recipe", "charcoal", "Holzkohle geköhlert", day);
   if ((S.inv.ironBar || 0) > 0) recordDiscovery("recipe", "ironBar", "Eisenbarren geschmolzen", day);
   if ((S.inv.copperBar || 0) > 0) recordDiscovery("recipe", "copperBar", "Kupferbarren geschmolzen", day);
@@ -6743,7 +7170,7 @@ function refreshRail() {
 
 var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
   clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf",
-  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", grain: "Körner", flour: "Mehl" };
+  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", grain: "Körner", flour: "Mehl", salt: "Salz" };
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
@@ -6901,10 +7328,15 @@ function craftItem(type) {
             ? "Das geht nur in der Schmiede — geh zu einer Schmiede (bauen: Taste B, Versorgung, 8 Stein, 6 Holz und 4 Lehm)."
             : option.reason === "smokehouse"
               ? "Räuchern geht nur im Räucherofen — geh zu einer Räucherkammer (bauen: Taste B, Versorgung, 6 Stein, 6 Holz und 3 Lehm)."
+            : option.reason === "saltPan"
+              ? "Salz siedest du in der Salzsiedepfanne — geh zu einer Pfanne (bauen: Taste B, Versorgung, 6 Stein, 4 Lehm und 2 Holz, nahe am Meer)."
+            : option.reason === "sea"
+              ? "Für Salz brauchst du Meerwasser — diese Pfanne steht zu weit weg vom Meer. Baue eine Salzsiedepfanne nahe an der Küste."
             : option.reason === "fuel"
               ? "Dafür brauchst du Brennstoff: " +
                 (type === "brick" ? "1 Holz, 1 Holzkohle oder 1 Kohle"
                   : IA.SmokeRules.isSmoked(type) ? "1 Holz oder 1 Holzkohle für den Rauch"
+                  : type === "salt" ? "1 Holz oder 1 Holzkohle zum Einkochen"
                   : "1 Holzkohle oder 1 Kohle — Holz wird nicht heiß genug") + "."
               : option.reason === "vessel"
                 ? "Für Birkenkleber brauchst du ein Tongefäß (3 Lehm, Taste B)."
@@ -6936,6 +7368,12 @@ function craftItem(type) {
       ? recipe.label + " hängt im Rauch — 2 rohe Stück mit " +
         (option.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") +
         " ergeben 2 geräucherte. Bleib in der Nähe des Räucherofens, es dauert."
+    : type === "salt"
+      ? "Meerwasser kocht in der Pfanne ein — bleib in der Nähe, daraus wird Salz (ergibt 2)."
+    : type === "fishTrap"
+      ? "Die Fischreuse wird aus Ästen und Schilf geflochten … Danach im Flachwasser auslegen."
+    : IA.SaltRules.isSalted(type)
+      ? recipe.label + " wird mit Salz eingerieben — ergibt 2 haltbare Stück für den Vorrat."
     : type === "roast" ? "Das Fleisch brät über dem Feuer … Bleib in der Nähe."
     : type === "bread" ? "Brot bäckt über dem Feuer … Bleib in der Nähe."
     : type === "flour" ? "Körner werden zwischen zwei Steinen zu Mehl gemahlen …"
@@ -6978,6 +7416,10 @@ function completeCraftJob(job) {
       : job.type === "smokedFish" ? "Fisch geräuchert"
       : job.type === "smokedMeat" ? "Fleisch geräuchert"
       : job.type === "smokedCrab" ? "Krebs geräuchert"
+      : job.type === "fishTrap" ? "Fischreuse geflochten"
+      : job.type === "salt" ? "Salz gesiedet"
+      : job.type === "saltedFish" ? "Fisch gesalzen"
+      : job.type === "saltedMeat" ? "Fleisch gesalzen"
       : job.type === "flour" ? "Mehl gemahlen"
       : job.type === "roast" ? "Fleisch gebraten"
       : job.type === "bread" ? "Brot gebacken"
@@ -6987,7 +7429,8 @@ function completeCraftJob(job) {
     if (job.type === "brick" && job.cost.charcoal) made += 1;
     S.inv[job.type] = (S.inv[job.type] || 0) + made;
     if (["brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab", "roast"]
+        "smokedFish", "smokedMeat", "smokedCrab", "roast",
+        "salt", "saltedFish", "saltedMeat"]
         .indexOf(job.type) >= 0) discoverItem(job.type);
     if (job.type === "roast") recordDiscovery("recipe", "roast", "Braten gemacht");
     bumpChip(job.type);
@@ -7010,6 +7453,12 @@ function completeCraftJob(job) {
                     : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
                     : job.type === "roast" ? "Braten fertig! Das gibt Kraft."
                     : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
+                    : job.type === "fishTrap"
+                      ? "Fischreuse fertig! Lege sie im Flachwasser von Meer, Fluss oder See aus (Inventar oder leere Hand und E) — sie fängt dann von selbst."
+                      : job.type === "salt"
+                        ? "2 Salz fertig! Damit salzt du Fisch und Fleisch (Taste B, Versorgung) — haltbar und sättigend."
+                        : IA.SaltRules.isSalted(job.type)
+                          ? "2× " + IA.Catalogs.recipes[job.type].label + " fertig! Macht deutlich satter als roh — iss es mit Taste I oder lagere es im Schrank als Vorrat ein."
                     : IA.SmokeRules.isSmoked(job.type)
                       ? "2× " + IA.Catalogs.recipes[job.type].label + " fertig! Macht deutlich satter als roh — iss es mit Taste I oder lagere es im Schrank als Vorrat ein."
                       : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
@@ -7032,7 +7481,7 @@ var BUILD_FOOTPRINT = {
   fire: [3.2, 3.2, 1.6], mat: [2.4, 2.8, 0.5], bed: [1.9, 3.1, 1.2],
   cabinet: [2.3, 1.15, 3.4], hut: [8.6, 7.4, 5.8],
   house: [11.6, 9.8, 7.3], well: [3.4, 3.4, 3.4], furnace: [3.2, 3.2, 3.4],
-  kiln: [4.0, 4.0, 2.2], forge: [4.4, 3.6, 4.2], smokehouse: [3.4, 2.9, 3.8]
+  kiln: [4.0, 4.0, 2.2], forge: [4.4, 3.6, 4.2], smokehouse: [3.4, 2.9, 3.8], saltPan: [3.6, 3.6, 1.6]
 };
 function makeConstructionSite(key, x, z, rotY, floor) {
   var fp = BUILD_FOOTPRINT[key] || [3, 3, 2];
@@ -7130,7 +7579,7 @@ function completeLargeBuild() {
       bed: "Bett gebaut", cabinet: "Schrank gebaut", hut: "Hütte gebaut",
       house: "Haus gebaut", well: "Brunnen gebaut", furnace: "Schmelzofen gebaut",
       kiln: "Köhlerei gebaut", forge: "Schmiede gebaut",
-      smokehouse: "Räucherofen gebaut" }[key] || BUILDINGS[key].label);
+      smokehouse: "Räucherofen gebaut", saltPan: "Salzsiedepfanne gebaut" }[key] || BUILDINGS[key].label);
   if (key === "fire") buildCampfire(done.x, done.z);
   else if (key === "mat") buildMat(done.x, done.z, done.rot, done.y);
   else if (key === "bed") buildBed(done.x, done.z, done.rot, done.y);
@@ -7140,6 +7589,7 @@ function completeLargeBuild() {
   else if (key === "kiln") buildKiln(done.x, done.z, done.rot, 0);
   else if (key === "forge") buildForge(done.x, done.z, done.rot, 0);
   else if (key === "smokehouse") buildSmokehouse(done.x, done.z, done.rot, 0);
+  else if (key === "saltPan") buildSaltPan(done.x, done.z, done.rot, 0);
   else buildHut(done.x, done.z, done.rot, key);
   sfx.build();
   toast(key === "fire"
@@ -7153,6 +7603,9 @@ function completeLargeBuild() {
     : key === "kiln" ? "Deine Köhlerei steht! Mit E verkohlst du hier 3 Holz zu 2 Holzkohle."
     : key === "forge" ? "Deine Schmiede steht! Mit E schmilzt du hier Erz zu Barren und schmiedest Metallteile."
     : key === "smokehouse" ? "Dein Räucherofen steht! Mit E hängst du hier Fisch, Fleisch und Krebse in den Rauch — geräuchert macht es deutlich satter und hält als Vorrat im Schrank."
+    : key === "saltPan" ? (nearSea()
+        ? "Deine Salzsiedepfanne steht! Mit E kochst du hier Meerwasser mit Holz oder Holzkohle zu Salz ein."
+        : "Deine Salzsiedepfanne steht — aber hier gibt es kein Meerwasser. Salz sieden geht nur nahe am Meer; baue dort eine weitere Pfanne.")
     : key === "hut"
       ? (buildCount("hut") > 1 ? "Noch eine Hütte! Dein Stützpunkt-Netz wächst."
         : "Deine Hütte steht! Gehe hinein und schlafe dich aus.")
@@ -7178,7 +7631,8 @@ function updateCrafting(dt) {
         : job.type === "charcoal" ? nearKiln()
         : ["ironBar", "copperBar", "metalParts"].indexOf(job.type) >= 0
           ? nearForge()
-          : IA.SmokeRules.isSmoked(job.type) ? nearSmokehouse() : null;
+          : IA.SmokeRules.isSmoked(job.type) ? nearSmokehouse()
+          : job.type === "salt" ? nearSaltPan() : null;
       if (workplace) {
         workplace.heatUntil = S.playTime + IA.FurnaceRules.HEAT_SECONDS;
       }
@@ -7355,6 +7809,7 @@ function objectives() {
     { text: "Baue einen Schmelzofen (10 Stein, 2 Lehm, Hammer nötig) und brenne Ziegel aus Lehm mit Holz, Holzkohle oder Kohle — Baustoff für Stein-Fundamente und -Wände", prog: "", done: (S.inv.brick || 0) > 0 },
     { text: "Baue eine Köhlerei und eine Schmiede: Holzkohle aus Holz, dann Eisenerz und Kupfererz zu Barren schmelzen und Metallteile schmieden", prog: "", done: (S.inv.metalParts || 0) > 0 },
     { text: "Baue einen Räucherofen (6 Stein, 6 Holz, 3 Lehm, Hammer nötig) und räuchere Fisch, Fleisch oder Krebse über Holz- oder Holzkohlerauch — geräuchert macht deutlich satter und hält als Vorrat im Schrank", prog: "", done: (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) > 0 },
+    { text: "Flechte eine Fischreuse (4 Äste, 4 Schilf — Taste B, Versorgung), lege sie im Flachwasser aus und leere sie später mit E; baue nahe am Meer eine Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz) und siede Salz, um Fisch und Fleisch zu salzen", prog: "", done: (S.inv.saltedFish || 0) + (S.inv.saltedMeat || 0) > 0 },
     { text: "Lege ein Feld an: Hacke mit Q wählen, mit E umackern, Körner säen und reifes Getreide mit der Sense (Q) ernten", prog: "", done: (S.inv.grain || 0) > 5 || farm.cells.size > 0 },
     { text: "Baue eine Hütte, ein Haus oder dein eigenes Bauwerk mit Dach (Hammer nötig)", prog: "", done: huts.length > 0 || parts.hasRoof() },
     { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
@@ -7374,6 +7829,7 @@ function buildCount(key) {
     : key === "kiln" ? kilns.length
     : key === "forge" ? forges.length
     : key === "smokehouse" ? smokehouses.length
+    : key === "saltPan" ? saltPans.length
     : key === "hut" ? huts.filter(function (h) { return h.kind === "hut"; }).length
     : huts.filter(function (h) { return h.kind === "house"; }).length;
 }
@@ -7399,8 +7855,8 @@ var BUILD_TABS = [
     intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E oder „Bauen“. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
     intro: "Der grüne Ring zeigt, wo das Möbelstück hinkommt. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
-  { id: "supplies", label: "Versorgung", buildings: ["fire", "furnace", "kiln", "forge", "smokehouse"],
-    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank." }
+  { id: "supplies", label: "Versorgung", buildings: ["fire", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
+    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank. Eine Fischreuse (4 Äste, 4 Schilf) legst du im Flachwasser von Meer, Fluss oder See aus — sie fängt von selbst, Schwimmer und Stange markieren sie, mit E leerst du sie und mit G reparierst oder packst du sie ein. In der Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz, nahe am Meer bauen) kochst du Meerwasser mit 1 Holz oder 1 Holzkohle zu 2 Salz ein; mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält im Schrank." }
 ];
 var buildTab = "tools";
 var buildPanelSignature = "";
@@ -7468,8 +7924,12 @@ function recipeBuildCard(type) {
           ? ' · <span class="need">Nur an der Schmiede — geh zu einer Schmiede</span>'
           : option.reason === "smokehouse"
             ? ' · <span class="need">Nur am Räucherofen — geh zu einer Räucherkammer</span>'
+            : option.reason === "saltPan"
+              ? ' · <span class="need">Nur an der Salzsiedepfanne — geh zu einer Pfanne</span>'
+              : option.reason === "sea"
+                ? ' · <span class="need">Meerwasser nötig — die Pfanne muss nahe am Meer stehen</span>'
             : option.reason === "fuel"
-              ? ' · <span class="need">Brennstoff nötig: ' + (IA.SmokeRules.isSmoked(type) ? "1 Holz oder 1 Holzkohle" : "1 Holzkohle oder 1 Kohle") + '</span>'
+              ? ' · <span class="need">Brennstoff nötig: ' + (IA.SmokeRules.isSmoked(type) || type === "salt" ? "1 Holz oder 1 Holzkohle" : "1 Holzkohle oder 1 Kohle") + '</span>'
             : option.reason === "vessel"
       ? ' · <span class="need">Tongefäß nötig (3 Lehm)</span>'
       : option.reason === "material" && type === "torch"
@@ -7478,7 +7938,8 @@ function recipeBuildCard(type) {
     (recipe.yield > 1 ? " ×" + recipe.yield : "") + "</b> " +
     '<span class="cost">' + ((S.inv[type] || 0) > 0
       ? "✓ " + S.inv[type] + " dabei · noch einmal: " : "") +
-    costHtml(option.cost || recipe.cost) + (recipe.fuel && !option.cost ? (type === "brick" ? " + 1 Holz, Holzkohle oder Kohle" : IA.SmokeRules.isSmoked(type) ? " + 1 Holz oder Holzkohle" : " + 1 Holzkohle oder Kohle") : "") + " · " + recipe.craftTime + " s · einreihbar" +
+    (type === "salt" ? "Meerwasser" + (option.cost ? " · " : "") : "") +
+    costHtml(option.cost || recipe.cost) + (recipe.fuel && !option.cost ? (type === "brick" ? " + 1 Holz, Holzkohle oder Kohle" : IA.SmokeRules.isSmoked(type) || type === "salt" ? " + 1 Holz oder Holzkohle" : " + 1 Holzkohle oder Kohle") : "") + " · " + recipe.craftTime + " s · einreihbar" +
     (queued ? " · ⏳ " + queued + "× in der Warteschlange" : "") + reason +
     "</span><br>" +
     '<span class="cost">' + recipe.desc + "</span></span>";
@@ -7521,8 +7982,11 @@ function refreshBuildPanel(force) {
     (S.inv.fish || 0) + "," + (S.inv.meat || 0) + "," + (S.inv.crab || 0) + "," +
     (S.inv.smokedFish || 0) + "," + (S.inv.smokedMeat || 0) + "," + (S.inv.smokedCrab || 0) + "," +
     (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.bread || 0) + "," +
+    (S.inv.fishTrap || 0) + "," + (S.inv.salt || 0) + "," +
+    (S.inv.saltedFish || 0) + "," + (S.inv.saltedMeat || 0) + "," +
     (nearCampfire() ? 1 : 0) + (nearFurnace() ? 2 : 0) +
     (nearKiln() ? 4 : 0) + (nearForge() ? 8 : 0) + (nearSmokehouse() ? 16 : 0) +
+    (nearSaltPan() ? 32 : 0) + (nearSea() ? 64 : 0) +
     "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
     S.tools.equipped +
     "|" + (S.vessel.owned ? S.vessel.water : -1) +
@@ -7913,6 +8377,8 @@ function drawMinimap() {
   kilns.forEach(function (f) { dot(f.x, f.z, 6.5, "#5d4a33", "#e8dcc2"); });
   forges.forEach(function (f) { dot(f.x, f.z, 6.5, "#9aa2ab", "#ffffff"); });
   smokehouses.forEach(function (f) { dot(f.x, f.z, 6.5, "#b5763a", "#fff2d8"); });
+  saltPans.forEach(function (f) { dot(f.x, f.z, 6.5, "#f7f3e8", "#a9714b"); });
+  fishTraps.forEach(function (f) { dot(f.x, f.z, 5.5, "#c23b2e", "#fff2d8"); });
   mats.forEach(function (m) { dot(m.x, m.z, 5, "#c2a15a", "#fff2d8"); });
   beds.forEach(function (b) { dot(b.x, b.z, 5.5, "#3e7a8a", "#fff2d8"); });
   huts.forEach(function (h) {
@@ -8069,7 +8535,8 @@ function refreshHUD() {
   $("clock").classList.toggle("night", isNight());
   $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry +
     S.inv.fish + S.inv.crab + (S.inv.meat || 0) + (S.inv.roast || 0) + (S.inv.bread || 0) +
-    (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) === 0;
+    (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) +
+    (S.inv.saltedFish || 0) + (S.inv.saltedMeat || 0) === 0;
   var breathRow = $("breathRow");
   if (breathRow) {
     breathRow.style.display = S.swimming || S.diving ? "flex" : "none";
@@ -8710,13 +9177,14 @@ function eat(type) {
   if (S.mode !== "playing" || S.sleeping) return;
   if (type && !IA.ForageRules.isEdible(type) &&
       ["coconut", "apple", "berry", "fish", "crab", "meat", "roast", "bread",
-       "smokedFish", "smokedMeat", "smokedCrab"].indexOf(type) < 0) {
+       "smokedFish", "smokedMeat", "smokedCrab",
+       "saltedFish", "saltedMeat"].indexOf(type) < 0) {
     toast("Den Fliegenpilz isst du lieber nicht — er ist giftig!");
     sfx.denied();
     return;
   }
-  if (!type) type = S.inv.smokedMeat > 0 ? "smokedMeat" : S.inv.roast > 0 ? "roast" : S.inv.smokedFish > 0 ? "smokedFish"
-    : S.inv.smokedCrab > 0 ? "smokedCrab"
+  if (!type) type = S.inv.smokedMeat > 0 ? "smokedMeat" : S.inv.saltedMeat > 0 ? "saltedMeat" : S.inv.roast > 0 ? "roast" : S.inv.smokedFish > 0 ? "smokedFish"
+    : S.inv.saltedFish > 0 ? "saltedFish" : S.inv.smokedCrab > 0 ? "smokedCrab"
     : S.inv.meat > 0 ? "meat" : S.inv.fish > 0 ? "fish" : S.inv.coconut > 0 ? "coconut"
     : S.inv.crab > 0 ? "crab" : S.inv.porcini > 0 ? "porcini"
     : S.inv.parasol > 0 ? "parasol" : S.inv.chanterelle > 0 ? "chanterelle"
@@ -8726,14 +9194,14 @@ function eat(type) {
   if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
   S.inv[type]--;
   S.totals.eaten++;
-  /* Smoked food is far more filling than the same piece raw. */
-  var gain = IA.SmokeRules.hunger(type) || (type === "bread" ? 45 : type === "roast" ? 40 : type === "coconut" ? 30
+  /* Smoked and salted food is far more filling than the same piece raw. */
+  var gain = IA.SmokeRules.hunger(type) || IA.SaltRules.hunger(type) || (type === "bread" ? 45 : type === "roast" ? 40 : type === "coconut" ? 30
     : type === "porcini" ? 22
     : type === "parasol" ? 20 : type === "chanterelle" ? 18
     : type === "russula" ? 14 : (type === "apple" ? 20 : 16));
   S.hunger = clamp(S.hunger + gain, 0, 100);
-  S.thirst = clamp(S.thirst + (type === "bread" || type === "roast" ? 0 : type === "coconut" ? 14 : type === "apple" ? 7 : 5), 0, 100);
-  S.health = clamp(S.health + (IA.SmokeRules.isSmoked(type) || type === "roast" ? 12
+  S.thirst = clamp(S.thirst + (IA.SaltRules.isSalted(type) ? -6 : type === "bread" || type === "roast" ? 0 : type === "coconut" ? 14 : type === "apple" ? 7 : 5), 0, 100);
+  S.health = clamp(S.health + (IA.SmokeRules.isSmoked(type) || IA.SaltRules.isSalted(type) || type === "roast" ? 12
     : type === "fish" || type === "bread" ? 8 : type === "coconut" ? 7
     : type === "crab" ? 6 : (type === "apple" ? 5 : 4)), 0, 100);
   sfx.eat();
@@ -8742,6 +9210,8 @@ function eat(type) {
     : type === "smokedMeat" ? "Geräuchertes Fleisch gegessen. Deutlich sättigender als roh!"
     : type === "smokedFish" ? "Geräucherter Fisch gegessen. Deutlich sättigender als roh!"
     : type === "smokedCrab" ? "Geräucherter Krebs gegessen. Deutlich sättigender als roh!"
+    : type === "saltedMeat" ? "Gesalzenes Fleisch gegessen. Kräftig und sättigend — das macht durstig!"
+    : type === "saltedFish" ? "Gesalzener Fisch gegessen. Sättigend und haltbar — das macht durstig!"
     : type === "roast" ? "Braten gegessen. Das gibt Kraft!"
     : type === "meat" ? "Rohes Fleisch gegessen. Kräftig und gut — gebraten wäre es besser!"
     : type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
@@ -9155,8 +9625,8 @@ function updateFishing(dt, tNow) {
   pos.needsUpdate = true;
 }
 
-var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, hut: 7.8, house: 10.2, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4 };
-var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1 };
+var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, hut: 7.8, house: 10.2, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
+var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1, saltPan: 2.0 };
 function buildSpot(key) {
   var inside = IA.Catalogs.buildings[key] && ["mat", "bed", "cabinet"].indexOf(key) >= 0 && floorSpot(key);
   if (inside) return inside;
@@ -9222,6 +9692,7 @@ function spotValid(spot, key) {
   if (anyNear(kilns, spot, radius + 2.2)) return false;
   if (anyNear(forges, spot, radius + 2.4)) return false;
   if (anyNear(smokehouses, spot, radius + 2.1)) return false;
+  if (anyNear(saltPans, spot, radius + 2.0)) return false;
   if (anyNear(cabinets, spot, radius + 1.9)) return false;
   for (i = 0; i < boulders.length; i++) {
     if (boulders[i].hitsLeft > 0 &&
@@ -9258,7 +9729,8 @@ function tryBuild(key) {
         : key === "furnace" ? "einen Schmelzofen"
         : key === "kiln" ? "eine Köhlerei"
         : key === "forge" ? "eine Schmiede"
-        : key === "smokehouse" ? "einen Räucherofen" : "ein Haus") +
+        : key === "smokehouse" ? "einen Räucherofen"
+        : key === "saltPan" ? "eine Salzsiedepfanne" : "ein Haus") +
       " brauchst du noch: " + missingTools.join(" und ") +
       ". Stelle die Werkzeuge im Reiter „Werkzeuge“ her.");
     sfx.denied();
@@ -9280,7 +9752,7 @@ function tryBuild(key) {
   clearFelledTrees(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.4);
   forestStreamer.addExclusion(spot.x, spot.z,
     key === "fire" ? 3.2 : key === "mat" ? 3.0 : key === "bed" ? 3.6 :
-    key === "cabinet" ? 3.4 : key === "well" ? 3.8 : key === "furnace" ? 3.6 : key === "kiln" ? 4.0 : key === "forge" ? 4.2 : key === "smokehouse" ? 3.9 : 8.6);
+    key === "cabinet" ? 3.4 : key === "well" ? 3.8 : key === "furnace" ? 3.6 : key === "kiln" ? 4.0 : key === "forge" ? 4.2 : key === "smokehouse" ? 3.9 : key === "saltPan" ? 3.8 : 8.6);
   var rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
   startLargeBuild(key, spot, rotToPlayer);
   if (b.hammer) {
@@ -10036,7 +10508,7 @@ function updateStorm(dt) {
 /** Any tree around that can fall without hitting the player or a building. */
 function stormVictim() {
   var wind = weatherView.uniforms.uWind.value, blows = Math.atan2(wind.x, wind.y), reach = 130;
-  var keep = [{ x: S.px, z: S.pz, r: 4 }].concat([].concat(huts, mats, beds, wells, cabinets, campfires, holes, furnaces, kilns, forges, smokehouses).map(function (b) {
+  var keep = [{ x: S.px, z: S.pz, r: 4 }].concat([].concat(huts, mats, beds, wells, cabinets, campfires, holes, furnaces, kilns, forges, smokehouses, saltPans).map(function (b) {
     return { x: b.x, z: b.z, r: Math.max(b.w || 0, b.d || 0) / 2 + 3 };
   }));
   function near(t) { return !t.felled && !t.removed && Math.hypot(t.x - S.px, t.z - S.pz) < reach; }
@@ -11207,6 +11679,9 @@ function digObstacles(spot, ignoreHole) {
   smokehouses.forEach(function (f) {
     list.push({ kind: "building", x: f.x, z: f.z, r: 1.7 });
   });
+  saltPans.forEach(function (f) {
+    list.push({ kind: "building", x: f.x, z: f.z, r: 1.7 });
+  });
   huts.forEach(function (h) {
     list.push({ kind: "building", x: h.x, z: h.z, rot: h.rot || 0,
       hw: (h.w || 8) / 2, hd: (h.d || 7) / 2 });
@@ -11631,6 +12106,62 @@ function actionsHere() {
         run: function () { craftItem(type); } });
     });
   }
+  if (nearSaltPan()) {
+    var saltOption = IA.BirchRules.recipeOption("salt", craftContext());
+    list.push({ icon: ICONS.salt, title: "Salz sieden",
+      desc: saltOption.enabled
+        ? "Meerwasser mit " + (saltOption.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") +
+          " in der Pfanne zu 2 Salz einkochen."
+        : saltOption.reason === "sea"
+          ? "Hier gibt es kein Meerwasser — die Pfanne muss nahe am Meer stehen."
+          : "Dafür brauchst du 1 Holz oder 1 Holzkohle zum Einkochen.",
+      enabled: saltOption.enabled,
+      run: function () { craftItem("salt"); } });
+    ["saltedFish", "saltedMeat"].forEach(function (type) {
+      var saltedOption = IA.BirchRules.recipeOption(type, { inv: S.inv });
+      list.push({ icon: ICONS[type],
+        title: IA.Catalogs.recipes[type].label + " herstellen",
+        desc: saltedOption.enabled
+          ? IA.Catalogs.recipes[type].desc
+          : "Dir fehlt Material: " + costText(IA.Catalogs.recipes[type].cost) + ".",
+        enabled: saltedOption.enabled,
+        run: function () { craftItem(type); } });
+    });
+  }
+  var trapHere = nearFishTrap();
+  if (trapHere) {
+    IA.FishTrapRules.advance(trapHere, absHours());
+    refreshFishTrapVisual(trapHere);
+    var trapCatch = IA.FishTrapRules.totalCatch(trapHere);
+    list.push({ icon: ICONS.fishTrap, title: "Fischreuse leeren",
+      desc: IA.FishTrapRules.isBroken(trapHere)
+        ? "Das Geflecht ist abgenutzt — erst reparieren, dann fängt sie wieder."
+        : trapCatch > 0
+          ? trapCatch + (trapCatch > 1 ? " Stück sind" : " Stück ist") +
+            " in der Reuse. Leeren und gleich weiterfischen lassen."
+          : "Noch nichts drin. Lass ihr ein paar Stunden Zeit.",
+      enabled: trapCatch > 0,
+      run: function () { collectFishTrap(trapHere); } });
+    list.push({ icon: ICONS.reed, title: "Fischreuse reparieren",
+      desc: trapHere.durability >= IA.FishTrapRules.MAX_DURABILITY
+        ? "Das Geflecht ist noch ganz in Ordnung."
+        : "Mit 2 Schilf und 1 Ast das Geflecht erneuern (noch " +
+          trapHere.durability + " Leerungen haltbar).",
+      enabled: trapHere.durability < IA.FishTrapRules.MAX_DURABILITY &&
+        canAfford(IA.FishTrapRules.REPAIR_COST),
+      run: function () { repairFishTrap(trapHere); } });
+    list.push({ icon: ICONS.hand, title: "Fischreuse einpacken",
+      desc: IA.FishTrapRules.isBroken(trapHere)
+        ? "Abgenutzte Reuse herausholen; die Äste bleiben brauchbar."
+        : "Reuse samt Fang herausholen und mitnehmen.",
+      enabled: true,
+      run: function () { takeFishTrap(trapHere); } });
+  } else if ((S.inv.fishTrap || 0) > 0 && fishTrapSpot().valid) {
+    list.push({ icon: ICONS.fishTrap, title: "Fischreuse auslegen",
+      desc: "Hier im Flachwasser auslegen — sie fängt dann von selbst. Schwimmer und Stange markieren die Stelle.",
+      enabled: true,
+      run: function () { placeFishTrap(); } });
+  }
   var wall = climbSpot();
   if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
     enabled: S.stamina >= 12, run: function () { startClimb(wall); } });
@@ -12053,6 +12584,9 @@ function interact() {
   else if (act.kind === "kiln") craftItem("charcoal");
   else if (act.kind === "forge") openBuildTab("supplies");
   else if (act.kind === "smokehouse") openBuildTab("supplies");
+  else if (act.kind === "saltPan") craftItem("salt");
+  else if (act.kind === "fishTrap") collectFishTrap(act.trap);
+  else if (act.kind === "placeFishTrap") placeFishTrap();
   else if (act.kind === "bake") craftItem(act.meal || "bread");
   else if (act.kind === "cutUp") cutWindfall(act.windfall);
   else if (act.kind === "equipSaw") equipTool("saw", true);
@@ -12156,11 +12690,13 @@ function resetGame() {
   kilns.forEach(function (f) { scene.remove(f.group); });
   forges.forEach(function (f) { scene.remove(f.group); });
   smokehouses.forEach(function (f) { scene.remove(f.group); });
+  saltPans.forEach(function (f) { scene.remove(f.group); });
+  fishTraps.forEach(function (f) { scene.remove(f.group); });
   cabinets.forEach(function (c) { scene.remove(c.group); });
   cabinets.forEach(function (c) { if (c.box) places.boxes.remove(c.box); });
   parts.reset();
   Array.from(felledTrees.values()).forEach(function (rec) { removeFelledTree(rec.tree); });
-  campfires = []; huts = []; mats = []; beds = []; holes = []; wells = []; cabinets = []; furnaces = []; kilns = []; forges = []; smokehouses = [];
+  campfires = []; huts = []; mats = []; beds = []; holes = []; wells = []; cabinets = []; furnaces = []; kilns = []; forges = []; smokehouses = []; saltPans = []; fishTraps = [];
   openCabinet = null;
   $("storagePanel").classList.remove("open");
   boulders.forEach(function (b) {
@@ -12360,7 +12896,9 @@ function saveGame(reason) {
       metalParts: S.inv.metalParts || 0, grain: S.inv.grain || 0,
       smokedFish: S.inv.smokedFish || 0, smokedMeat: S.inv.smokedMeat || 0,
       smokedCrab: S.inv.smokedCrab || 0,
-      flour: S.inv.flour || 0, bread: S.inv.bread || 0, roast: S.inv.roast || 0 },
+      flour: S.inv.flour || 0, bread: S.inv.bread || 0, roast: S.inv.roast || 0,
+      fishTrap: S.inv.fishTrap || 0, salt: S.inv.salt || 0,
+      saltedFish: S.inv.saltedFish || 0, saltedMeat: S.inv.saltedMeat || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     forageCollected: forage.serializeCollected(),
@@ -12402,6 +12940,16 @@ function saveGame(reason) {
       var entry = IA.FurnaceRules.serializeFurnace(f, S.playTime);
       return [r1(entry[0]), r1(entry[1]), r3(entry[2]), entry[3]];
     }),
+    saltPans: saltPans.map(function (f) {
+      var entry = IA.FurnaceRules.serializeFurnace(f, S.playTime);
+      return [r1(entry[0]), r1(entry[1]), r3(entry[2]), entry[3]];
+    }),
+    fishTraps: fishTraps.map(function (trap) {
+      IA.FishTrapRules.advance(trap, absHours());
+      var entry = IA.FishTrapRules.serializeTrap(trap);
+      entry[0] = r2(entry[0]); entry[1] = r2(entry[1]); entry[2] = r3(entry[2]);
+      return entry;
+    }),
     cabinets: cabinets.map(function (c) {
       return [r2(c.x), r2(c.z), r3(c.rot), c.storage.serialize()].concat(c.y != null ? r2(c.y) : []);
     }),
@@ -12413,7 +12961,7 @@ function saveGame(reason) {
       /* A firing remembers which fuel was reserved for it. */
       if (job.cost && (job.cost.coal || job.cost.charcoal)) {
         entry.push(job.cost.coal ? "coal" : "charcoal");
-      } else if (job.type === "brick" || IA.SmokeRules.isSmoked(job.type)) entry.push("wood");
+      } else if (job.type === "brick" || IA.SmokeRules.isSmoked(job.type) || job.type === "salt") entry.push("wood");
       return entry;
     }),
     activeBuild: activeBuild
@@ -12600,6 +13148,15 @@ function applySave(d) {
     forestStreamer.addExclusion(f.x, f.z, 3.9);
     buildSmokehouse(f.x, f.z, f.rot, f.heat);
   });
+  IA.FurnaceRules.normalizeFurnaces(d.saltPans).forEach(function (f) {
+    forestStreamer.addExclusion(f.x, f.z, 3.8);
+    buildSaltPan(f.x, f.z, f.rot, f.heat);
+  });
+  IA.FishTrapRules.normalizeTraps(d.fishTraps).forEach(function (state) {
+    var trap = buildFishTrap(state);
+    IA.FishTrapRules.advance(trap, absHours());
+    refreshFishTrapVisual(trap);
+  });
   restore(d.cabinets, 3.4, function (c) {
     buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
   });
@@ -12672,7 +13229,7 @@ function applySave(d) {
     var abKey = d.activeBuild[0];
     forestStreamer.addExclusion(d.activeBuild[1], d.activeBuild[2],
       abKey === "fire" ? 3.2 : abKey === "mat" ? 3.0 : abKey === "bed" ? 3.6 :
-      abKey === "cabinet" ? 3.4 : abKey === "well" ? 3.8 : abKey === "furnace" ? 3.6 : abKey === "kiln" ? 4.0 : abKey === "forge" ? 4.2 : abKey === "smokehouse" ? 3.9 : 8.6);
+      abKey === "cabinet" ? 3.4 : abKey === "well" ? 3.8 : abKey === "furnace" ? 3.6 : abKey === "kiln" ? 4.0 : abKey === "forge" ? 4.2 : abKey === "smokehouse" ? 3.9 : abKey === "saltPan" ? 3.8 : 8.6);
     startLargeBuild(abKey,
       { x: d.activeBuild[1], z: d.activeBuild[2], y: savedFloor(d.activeBuild[5]) },
       saveNum(d.activeBuild[3], 0, -20, 20));
@@ -12754,10 +13311,10 @@ function applySave(d) {
   cleanupOverlappingPits();
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
   /* Saves from before the rocks existed may have buildings in their place. */
-  vineRocks.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes, furnaces, kilns, forges, smokehouses), 1);
+  vineRocks.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes, furnaces, kilns, forges, smokehouses, saltPans), 1);
   /* In a world that has changed since, no tree may stand in a building. */
   if (!sameWorld) treeRegistry.forEach(function (tree) {
-    if (tree.removed || tree.felled || !huts.concat(beds, wells, cabinets, campfires, mats, furnaces, kilns, forges, smokehouses).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
+    if (tree.removed || tree.felled || !huts.concat(beds, wells, cabinets, campfires, mats, furnaces, kilns, forges, smokehouses, saltPans).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
     tree.removed = true;
     setTreeVisible(tree, false);
     nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });
@@ -13606,6 +14163,34 @@ function nearestInteract() {
         (S.playTime < smokeHere.heatUntil ? " · Es raucht noch aus dem Schornstein." : "") +
         " (Rezepte im Menü Versorgung)",
       x: smokeHere.x, z: smokeHere.z, ringScale: 2.0 };
+  } else if (nearSaltPan() && !S.swimming) {
+    var panHere = nearSaltPan();
+    var saltOpt = IA.BirchRules.recipeOption("salt", craftContext());
+    act = { kind: "saltPan", saltPan: panHere, label: "Salz sieden",
+      prompt: "<b>E</b> — An der Salzsiedepfanne Salz sieden" +
+        (saltOpt.enabled
+          ? " (Meerwasser + " + (saltOpt.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") + " = 2 Salz)"
+          : saltOpt.reason === "sea"
+            ? " — hier gibt es kein Meerwasser, die Pfanne muss nahe am Meer stehen"
+            : " — dafür brauchst du 1 Holz oder 1 Holzkohle") +
+        (S.playTime < panHere.heatUntil ? " · Die Pfanne dampft noch." : "") +
+        " · <b>G</b> — Fisch und Fleisch salzen",
+      x: panHere.x, z: panHere.z, ringScale: 2.0 };
+  } else if (nearFishTrap()) {
+    var trapNear = nearFishTrap();
+    IA.FishTrapRules.advance(trapNear, absHours());
+    refreshFishTrapVisual(trapNear);
+    var trapTotal = IA.FishTrapRules.totalCatch(trapNear);
+    act = { kind: "fishTrap", trap: trapNear,
+      label: trapTotal > 0 ? "Reuse leeren" : "Fischreuse",
+      prompt: IA.FishTrapRules.isBroken(trapNear)
+        ? "<b>E</b> — Fischreuse: Das Geflecht ist abgenutzt und fängt nichts mehr. <b>G</b> — mit 2 Schilf und 1 Ast reparieren oder einpacken"
+        : trapTotal > 0
+          ? "<b>E</b> — Fischreuse leeren (" + trapTotal +
+            (trapTotal > 1 ? " Stück drin" : " Stück drin") +
+            ") · <b>G</b> — reparieren oder einpacken"
+          : "<b>E</b> — Fischreuse: noch leer, sie fischt weiter. <b>G</b> — reparieren oder einpacken",
+      x: trapNear.x, z: trapNear.z, ringScale: 1.0 };
   } else if (S.nearBoulder) {
     var bd = S.nearBoulder;
     if (S.tools.hammer && S.tools.equipped === "hammer") {
@@ -13807,6 +14392,17 @@ function nearestInteract() {
           : glueOpt.reason === "vessel" ? " — dafür brauchst du ein Tongefäß aus 3 Lehm"
           : " — dafür brauchst du 2 Birkenrinde"),
       x: fire.x, z: fire.z, ringScale: 1.6 };
+  } else if ((S.inv.fishTrap || 0) > 0 && S.tools.equipped === "hand" &&
+      !S.swimming && fishTrapSpot().valid) {
+    var trapSpotHere = fishTrapSpot();
+    act = { kind: "placeFishTrap", label: "Reuse auslegen",
+      prompt: "<b>E</b> — Fischreuse hier im Flachwasser auslegen" +
+        (trapSpotHere.quality > 1.2
+          ? ". Da sind Fische zu sehen — gute Stelle!"
+          : trapSpotHere.habitat === "sea"
+            ? ". Im Meer fängt sie Fische und Krebse."
+            : ". Sie fängt dann von selbst Fische."),
+      x: trapSpotHere.x, z: trapSpotHere.z, ringScale: 0.9 };
   } else if (castSpot()) {
     var castSeen = seaLife.visibleFishNear(
       S.px + Math.sin(S.face) * 10, S.pz + Math.cos(S.face) * 10, 7);
@@ -13895,7 +14491,7 @@ function nearestInteract() {
   S.nearAction = act;
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
     climb.surface.tree && !climb.done && !climb.pick);
-  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
+  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "saltPan" || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
   $("btnMore").style.display = more ? "" : "none";
   /* Descending gets its own touch button; jump/rest make room for it. */
   $("btnDescend").style.display = climbChoice ? "flex" : "none";
@@ -14116,6 +14712,8 @@ function animateBuildings(dt, tNow) {
   updateKilns(dt);
   updateForges(dt);
   updateSmokehouses(dt);
+  updateSaltPans(dt);
+  updateFishTraps(dt);
 }
 /** Gathered things grow back after a while. */
 function regrowNodes(dt) {
@@ -14443,7 +15041,7 @@ function survive(dt, sprint) {
     if (Math.hypot(campfires[fi].x - S.px, campfires[fi].z - S.pz) < 9) { nearFire = true; break; }
   }
   if (!nearFire) {
-    var hotPlaces = furnaces.concat(forges, smokehouses);
+    var hotPlaces = furnaces.concat(forges, smokehouses, saltPans);
     for (var fui = 0; fui < hotPlaces.length; fui++) {
       if (S.playTime < hotPlaces[fui].heatUntil &&
           Math.hypot(hotPlaces[fui].x - S.px, hotPlaces[fui].z - S.pz) < 7) { nearFire = true; break; }

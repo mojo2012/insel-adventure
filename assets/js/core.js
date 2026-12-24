@@ -241,7 +241,11 @@
       charcoal: { label: "Holzkohle", plural: "Holzkohle", give: 1, respawn: 0, verb: "köhlern" },
       ironBar: { label: "Eisenbarren", plural: "Eisenbarren", give: 1, respawn: 0, verb: "schmelzen" },
       copperBar: { label: "Kupferbarren", plural: "Kupferbarren", give: 1, respawn: 0, verb: "schmelzen" },
-      metalParts: { label: "Metallteile", plural: "Metallteile", give: 1, respawn: 0, verb: "schmieden" }
+      metalParts: { label: "Metallteile", plural: "Metallteile", give: 1, respawn: 0, verb: "schmieden" },
+      fishTrap: { label: "Fischreuse", plural: "Fischreusen", give: 1, respawn: 0, verb: "auslegen" },
+      salt: { label: "Salz", plural: "Salz", give: 1, respawn: 0, verb: "sieden" },
+      saltedFish: { label: "Gesalzener Fisch", plural: "Gesalzene Fische", give: 1, respawn: 0, verb: "salzen" },
+      saltedMeat: { label: "Gesalzenes Fleisch", plural: "Gesalzenes Fleisch", give: 1, respawn: 0, verb: "salzen" }
     }),
     tools: Object.freeze({
       axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
@@ -317,9 +321,25 @@
       roast: { label: "Braten", cost: { meat: 1 }, craftTime: 6, requiresFire: true,
         desc: "Rohes Fleisch vom Jagen, am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft; im Schrank einlagerbar" },
       bread: { label: "Brot", cost: { flour: 2 }, craftTime: 8, requiresFire: true,
-        desc: "Am Lagerfeuer gebacken. Macht richtig satt und lässt sich im Schrank als Vorrat einlagern" }
+        desc: "Am Lagerfeuer gebacken. Macht richtig satt und lässt sich im Schrank als Vorrat einlagern" },
+      /* A woven fish trap is carried to the water and laid in the
+         shallows; it then fishes passively until collected. */
+      fishTrap: { label: "Fischreuse", cost: { branch: 4, reed: 4 }, craftTime: 6,
+        desc: "Aus Ästen und Schilf geflochtene Reuse mit Schwimmer und Stange. Im Flachwasser von Meer, Fluss oder See auslegen (im Inventar oder mit leerer Hand und E) — sie fängt von selbst Fische und im Meer auch Krebse, bis du sie mit E leerst. Nach einigen Leerungen ist sie abgenutzt und lässt sich mit 2 Schilf und 1 Ast reparieren (Taste G an der Reuse)" },
+      /* Salt is boiled from seawater in the salt pan: the pan must
+         stand near the sea, and one firing over wood or charcoal
+         leaves two portions of salt. */
+      salt: { label: "Salz", cost: {}, fuel: ["wood", "charcoal"],
+        requiresSaltPan: true, requiresSea: true, craftTime: 14, yield: 2,
+        desc: "Ergibt 2 Salz: Meerwasser in der Salzsiedepfanne mit 1 Holz oder 1 Holzkohle einkochen — die Pfanne muss dafür nahe am Meer stehen, und du bleibst in der Nähe. Mit Salz machst du Fisch und Fleisch haltbar und sättigender" },
+      saltedFish: { label: "Gesalzener Fisch", cost: { fish: 2, salt: 1 },
+        craftTime: 4, yield: 2,
+        desc: "Ergibt 2 gesalzene Fische: 2 rohe Fische mit 1 Salz einreiben. Macht deutlich satter als roher Fisch, hält als Vorrat im Schrank — macht aber durstig" },
+      saltedMeat: { label: "Gesalzenes Fleisch", cost: { meat: 2, salt: 1 },
+        craftTime: 4, yield: 2,
+        desc: "Ergibt 2-mal gesalzenes Fleisch: 2-mal rohes Fleisch mit 1 Salz einreiben. Macht deutlich satter als rohes Fleisch, hält als Vorrat im Schrank — macht aber durstig" }
     }),
-    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "flour", "roast", "bread"]),
+    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "fishTrap", "salt", "saltedFish", "saltedMeat", "flour", "roast", "bread"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
@@ -331,9 +351,10 @@
       furnace: { label: "Schmelzofen", cost: { stone: 10, clay: 2 }, buildTime: 12, desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein", hammer: true },
       kiln: { label: "Köhlerei", cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, desc: "Kohlenmeiler aus Holz, Erde und Stein: Darin verkohlt Holz langsam zu Holzkohle (an der Köhlerei E drücken) — heißer Brennstoff für Schmelzofen und Schmiede", hammer: true },
       forge: { label: "Schmiede", cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, desc: "Schmiede aus Stein, Holz und Lehm mit Esse, Blasebalg und Amboss: Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren schmelzen und Metallteile schmieden (an der Schmiede E drücken)", hammer: true },
-      smokehouse: { label: "Räucherofen", cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)", hammer: true }
+      smokehouse: { label: "Räucherofen", cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)", hammer: true },
+      saltPan: { label: "Salzsiedepfanne", cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, desc: "Flache Pfanne aus Stein und Lehm über einer eigenen Feuerstelle: Baue sie nahe am Meer und koche darin Meerwasser mit Holz oder Holzkohle zu Salz ein (an der Pfanne E drücken). Mit Salz machst du Fisch und Fleisch haltbar", hammer: true }
     }),
-    buildOrder: Object.freeze(["fire", "mat", "bed", "cabinet", "hut", "house", "well", "furnace", "kiln", "forge", "smokehouse"]),
+    buildOrder: Object.freeze(["fire", "mat", "bed", "cabinet", "hut", "house", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"]),
     vesselCraftTime: 2.5
   });
 
@@ -543,7 +564,8 @@
      "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
      "branch", "grassTuft", "arrow", "meat",
      "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
-     "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast"]);
+     "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
+     "fishTrap", "salt", "saltedFish", "saltedMeat"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -933,7 +955,8 @@
         "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
         "branch", "grassTuft", "arrow", "meat",
         "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
-        "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast"];
+        "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
+        "fishTrap", "salt", "saltedFish", "saltedMeat"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1559,6 +1582,12 @@
       if (recipe.requiresSmokehouse && !ctx.nearSmokehouse) {
         return { enabled: false, reason: "smokehouse", recipe: recipe };
       }
+      if (recipe.requiresSaltPan && !ctx.nearSaltPan) {
+        return { enabled: false, reason: "saltPan", recipe: recipe };
+      }
+      if (recipe.requiresSea && !ctx.nearSea) {
+        return { enabled: false, reason: "sea", recipe: recipe };
+      }
       if (recipe.requiresItem && (inv[recipe.requiresItem] || 0) < 1) {
         return { enabled: false, reason: "vessel", recipe: recipe };
       }
@@ -1586,6 +1615,8 @@
       if (recipe.requiresKiln && !ctx.nearKiln) return false;
       if (recipe.requiresForge && !ctx.nearForge) return false;
       if (recipe.requiresSmokehouse && !ctx.nearSmokehouse) return false;
+      if (recipe.requiresSaltPan && !ctx.nearSaltPan) return false;
+      if (recipe.requiresSea && !ctx.nearSea) return false;
       if (recipe.requiresItem && ((ctx.inv || {})[recipe.requiresItem] || 0) < 1) return false;
       return true;
     }
@@ -1655,6 +1686,164 @@
       var table = { fish: 36, meat: 42, crab: 24,
         smokedFish: 58, smokedMeat: 68, smokedCrab: 42 };
       return table[type] || 0;
+    }
+  }
+
+  /**
+   * Salt rules: seawater boiled down in the salt pan leaves salt,
+   * and salted fish and meat keep as a cabinet reserve and fill
+   * far better than the raw piece (a little less than smoked),
+   * at the price of thirst.
+   */
+  class SaltRules {
+    static get RAW() {
+      return { saltedFish: "fish", saltedMeat: "meat" };
+    }
+    static isSalted(type) {
+      return Object.prototype.hasOwnProperty.call(SaltRules.RAW, type);
+    }
+    /** Hunger restored by eating one salted piece. */
+    static hunger(type) {
+      var table = { saltedFish: 52, saltedMeat: 62 };
+      return table[type] || 0;
+    }
+  }
+
+  /**
+   * Fish trap ("Fischreuse") rules. A woven trap laid in shallow
+   * water fishes passively: the catch grows with game time at a
+   * rate set by the habitat (sea richer than fresh water) and by
+   * the fish actually seen where it was laid, up to a small cap.
+   * In the sea some of the catch is crab. Every emptying and
+   * every day soaking wears the weave; at zero durability the
+   * trap catches nothing until repaired with reed and a branch.
+   * State is plain and serializable; time is absolute game hours,
+   * so sleeping fills the trap exactly like waiting does.
+   */
+  class FishTrapRules {
+    static get MAX_CATCH() { return 4; }
+    static get MAX_DURABILITY() { return 6; }
+    static get MIN_DEPTH() { return 0.25; }
+    static get MAX_DEPTH() { return 1.7; }
+    static get REPAIR_COST() { return { reed: 2, branch: 1 }; }
+    /** Shallow enough to wade to, deep enough to fish in. */
+    static canPlace(depth) {
+      return isFinite(depth) && depth >= FishTrapRules.MIN_DEPTH &&
+        depth <= FishTrapRules.MAX_DEPTH;
+    }
+    /**
+     * Catch per game hour. visibleScore weights the fish seen at
+     * the spot when laying (a school scores roughly 3-6); empty
+     * water still fishes, just slower.
+     */
+    static ratePerHour(habitat, visibleScore) {
+      var base = habitat === "sea" ? 0.42 : 0.30;
+      var seen = Math.max(0, Number(visibleScore) || 0);
+      return base * (0.75 + 0.55 * (1 - Math.exp(-seen / 2.6)));
+    }
+    static totalCatch(trap) {
+      return (trap.fish || 0) + (trap.crab || 0);
+    }
+    static isBroken(trap) { return (trap.durability || 0) <= 0; }
+    /**
+     * Let time pass over a trap (mutated). roll() decides crab
+     * versus fish in the sea; fresh water only ever gives fish.
+     * Returns how many pieces were caught in this stretch.
+     */
+    static advance(trap, nowHours, roll) {
+      var now = Number(nowHours) || 0;
+      var dt = Math.max(0, now - (trap.lastHour || 0));
+      trap.lastHour = now;
+      if (dt <= 0) return 0;
+      /* Soaking wears the weave: one point per day in the water. */
+      trap.soak = (trap.soak || 0) + dt;
+      while (trap.soak >= 24 && trap.durability > 0) {
+        trap.soak -= 24;
+        trap.durability -= 1;
+      }
+      if (FishTrapRules.isBroken(trap)) { trap.progress = 0; return 0; }
+      trap.progress = (trap.progress || 0) +
+        FishTrapRules.ratePerHour(trap.habitat, trap.quality) * dt;
+      var caught = 0;
+      while (trap.progress >= 1 &&
+          FishTrapRules.totalCatch(trap) < FishTrapRules.MAX_CATCH) {
+        trap.progress -= 1;
+        caught += 1;
+        var r = roll ? roll() : Math.random();
+        if (trap.habitat === "sea" && r < 0.25) trap.crab = (trap.crab || 0) + 1;
+        else trap.fish = (trap.fish || 0) + 1;
+      }
+      if (FishTrapRules.totalCatch(trap) >= FishTrapRules.MAX_CATCH) {
+        trap.progress = Math.min(trap.progress, 0.99);
+      }
+      return caught;
+    }
+    /**
+     * Empty the trap (mutated): returns the catch, resets the
+     * trap to fishing again and wears the weave by one emptying.
+     * An empty or broken trap yields nothing and wears nothing.
+     */
+    static collect(trap, nowHours, roll) {
+      FishTrapRules.advance(trap, nowHours, roll);
+      var out = { fish: trap.fish || 0, crab: trap.crab || 0 };
+      if (out.fish + out.crab <= 0) return out;
+      trap.fish = 0;
+      trap.crab = 0;
+      trap.progress = 0;
+      trap.durability = Math.max(0, (trap.durability || 0) - 1);
+      return out;
+    }
+    /** Repair the weave back to full durability (mutated). */
+    static repair(trap) {
+      trap.durability = FishTrapRules.MAX_DURABILITY;
+      trap.soak = 0;
+      return trap;
+    }
+    /** A freshly laid trap at a measured spot. */
+    static lay(spot, nowHours) {
+      return {
+        x: spot.x, z: spot.z, rot: spot.rot || 0,
+        habitat: spot.habitat === "sea" ? "sea" : "fresh",
+        quality: Math.max(0, Number(spot.quality) || 0),
+        fish: 0, crab: 0, progress: 0, soak: 0,
+        durability: FishTrapRules.MAX_DURABILITY,
+        lastHour: Number(nowHours) || 0
+      };
+    }
+    /** Save form: [x, z, rot, habitat, quality, fish, crab,
+        durability, lastHour, progress, soak]. */
+    static serializeTrap(trap) {
+      return [trap.x, trap.z, trap.rot || 0,
+        trap.habitat === "sea" ? 1 : 0,
+        Math.round((trap.quality || 0) * 100) / 100,
+        trap.fish || 0, trap.crab || 0, trap.durability || 0,
+        Math.round((trap.lastHour || 0) * 10) / 10,
+        Math.round((trap.progress || 0) * 100) / 100,
+        Math.round((trap.soak || 0) * 10) / 10];
+    }
+    /** Clean a loaded trap list: finite, bounded, capped catch. */
+    static normalizeTraps(list) {
+      var out = [];
+      (Array.isArray(list) ? list : []).slice(0, 100).forEach(function (e) {
+        if (!Array.isArray(e) || !isFinite(e[0]) || !isFinite(e[1])) return;
+        var fish = MathUtils.clamp(Math.floor(Number(e[5])) || 0, 0,
+          FishTrapRules.MAX_CATCH);
+        var crab = MathUtils.clamp(Math.floor(Number(e[6])) || 0, 0,
+          FishTrapRules.MAX_CATCH - fish);
+        out.push({
+          x: e[0], z: e[1],
+          rot: isFinite(Number(e[2])) ? MathUtils.clamp(Number(e[2]), -20, 20) : 0,
+          habitat: e[3] === 1 ? "sea" : "fresh",
+          quality: MathUtils.clamp(Number(e[4]) || 0, 0, 20),
+          fish: fish, crab: crab,
+          durability: MathUtils.clamp(Math.floor(Number(e[7])) || 0, 0,
+            FishTrapRules.MAX_DURABILITY),
+          lastHour: Math.max(0, Number(e[8]) || 0),
+          progress: MathUtils.clamp(Number(e[9]) || 0, 0, 0.99),
+          soak: MathUtils.clamp(Number(e[10]) || 0, 0, 24)
+        });
+      });
+      return out;
     }
   }
 
@@ -1827,20 +2016,21 @@
     }
     static get HIDDEN_UNTIL_FOUND() {
       return ItemCatalog.RARE.concat(["meat", "roast", "brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab"]);
+        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat"]);
     }
     static categoryOf(type) {
-      if (Catalogs.tools[type] || type === "vessel" || type === "arrow") return "tools";
+      if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap") return "tools";
       var map = {
         coconut: "food", apple: "food", berry: "food", fish: "food",
         crab: "food", grain: "food", flour: "food", bread: "food", smokedFish: "food",
         smokedMeat: "food", smokedCrab: "food", roast: "food",
+        saltedFish: "food", saltedMeat: "food",
         porcini: "food", chanterelle: "food",
         parasol: "food", russula: "food", meat: "food",
         birchBark: "materials", birchGlue: "materials", branch: "materials",
         grassTuft: "materials", coal: "materials", quartz: "materials",
         ironOre: "materials", copperOre: "materials", sulfur: "materials",
-        goldNugget: "materials", charcoal: "materials", ironBar: "materials",
+        goldNugget: "materials", charcoal: "materials", ironBar: "materials", salt: "materials",
         copperBar: "materials", metalParts: "materials",
         wood: "building", stone: "building", reed: "building",
         clay: "building", clayPot: "building", sleepMat: "building", brick: "building"
@@ -2192,7 +2382,8 @@
                branch: 5, grassTuft: 5, arrow: 5, meat: 0,
                coal: 0, quartz: 0, ironOre: 0, copperOre: 0, sulfur: 0, goldNugget: 0, brick: 0,
                charcoal: 0, ironBar: 0, copperBar: 0, metalParts: 0, grain: 5,
-               smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0 },
+               smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0,
+               fishTrap: 5, salt: 0, saltedFish: 0, saltedMeat: 0 },
         knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
@@ -2236,6 +2427,8 @@
   InselAdventure.BirchRules = BirchRules;
   InselAdventure.FurnaceRules = FurnaceRules;
   InselAdventure.SmokeRules = SmokeRules;
+  InselAdventure.SaltRules = SaltRules;
+  InselAdventure.FishTrapRules = FishTrapRules;
   InselAdventure.LogbookRules = LogbookRules;
   InselAdventure.LogRules = LogRules;
   InselAdventure.StarterKit = StarterKit;
