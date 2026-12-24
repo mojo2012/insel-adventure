@@ -5639,10 +5639,32 @@ function inventoryAction(type) {
   else if (kind === "craftTool") { toggleInventory(false); openBuildTab("tools"); }
   else if (kind === "craftVessel") { toggleInventory(false); openBuildTab("supplies"); }
 }
+/* ================= One dialog at a time =================
+   Whatever opens closes everything else, and the running craft jobs move into
+   the build panel or step aside, so nothing ever lies on top of anything. */
+var DIALOGS = {
+  inventory: { shown: function () { return S.inventoryOpen; }, close: function () { toggleInventory(false); } },
+  build: { shown: function () { return S.buildOpen; }, close: function () { toggleBuild(false); } },
+  storage: { shown: function () { return !!openCabinet; }, close: closeStorage },
+  choice: { shown: choiceMenuOpen, close: closeChoiceMenu },
+  map: { shown: function () { return $("minimap").classList.contains("expanded"); }, close: function () { toggleMap(false); } },
+  find: { shown: findOpen, close: closeFind },
+  restart: { shown: function () { return restartDialogOpen; }, close: closeRestartDialog }
+};
+function closeOtherDialogs(keep) {
+  Object.keys(DIALOGS).forEach(function (name) { if (name !== keep && DIALOGS[name].shown()) DIALOGS[name].close(); });
+}
+function dialogsChanged() {
+  var open = Object.keys(DIALOGS).filter(function (name) { return S && DIALOGS[name].shown(); });
+  document.body.classList.toggle("dialogOpen", open.length > 0);
+  document.body.dataset.dialog = open[0] || "";
+  var craft = $("craftPanel"), home = open[0] === "build" ? $("buildJobs") : $("craftHome");
+  if (craft.parentNode !== home) home.appendChild(craft);
+}
 function toggleInventory(force) {
   var open = force != null ? force : !S.inventoryOpen;
   if (open && S.mode !== "playing") return;
-  if (open) { toggleBuild(false); closeStorage(); closeChoiceMenu(); }
+  if (open) closeOtherDialogs("inventory");
   S.inventoryOpen = open;
   if (open) {
     /* No stuck movement keys while rummaging. */
@@ -5652,6 +5674,7 @@ function toggleInventory(force) {
   }
   $("invOverlay").classList.toggle("open", open);
   if (open) { refreshInventoryPanel(true); refreshFinds(); }
+  dialogsChanged();
   refreshRail();
 }
 function applyPlanVisibility() {
@@ -6242,7 +6265,7 @@ function toolBuildCard(type) {
   btn.innerHTML = ICONS[type] + "<span><b>" + t.label + "</b> " +
     '<span class="cost">' + (owned
       ? (S.tools.equipped === type ? "✓ ausgerüstet" : "✓ am Gürtel — antippen zum Ausrüsten")
-      : queued ? "⏳ in der Warteschlange links"
+      : queued ? "⏳ in Arbeit"
       : costHtml(t.cost) + " · " + t.craftTime + " s · einreihbar") + "</span><br>" +
     '<span class="cost">' + t.desc + "</span></span>";
   btn.addEventListener("click", function () { craftTool(type); });
@@ -6257,7 +6280,7 @@ function vesselBuildCard() {
   btn.innerHTML = ICONS.vessel + "<span><b>Trinkgefäß</b> " +
     '<span class="cost">' + (S.vessel.owned
       ? "✓ gebastelt — Wasser: " + S.vessel.water + "/3 Schluck (Taste R)"
-      : vesselQueued ? "⏳ in der Warteschlange links"
+      : vesselQueued ? "⏳ in Arbeit"
       : '<span class="' + (S.inv.coconut >= 1 ? "" : "lack") + '">' + S.inv.coconut + "/1 Kokosnuss</span> · ohne Werkzeuge · " + IA.Catalogs.vesselCraftTime + " s · einreihbar") +
     "</span><br>" +
     '<span class="cost">Aus einer Kokosnuss gebastelt. An Fluss, See oder Brunnen füllen, unterwegs daraus trinken.</span></span>';
@@ -6517,7 +6540,9 @@ function drawMinimap() {
 function toggleMap(force) {
   var el = $("minimap");
   var open = force != null ? force : !el.classList.contains("expanded");
+  if (open) closeOtherDialogs("map");
   el.classList.toggle("expanded", open);
+  dialogsChanged();
   drawMinimap();
 }
 
@@ -6706,10 +6731,12 @@ function showFind(relic) {
   $("findKicker").textContent = relic.loot ? "Gefunden" : "Fundstück " + places.log.count() + "/" + places.log.total();
   $("findName").textContent = relic.title;
   $("findText").textContent = relic.text;
+  closeOtherDialogs("find");
   $("findOverlay").classList.add("open");
+  dialogsChanged();
   Object.keys(keys).forEach(function (k) { keys[k] = false; });
 }
-function closeFind() { $("findOverlay").classList.remove("open"); }
+function closeFind() { $("findOverlay").classList.remove("open"); dialogsChanged(); }
 function findOpen() { return $("findOverlay").classList.contains("open"); }
 function takeFind(find) {
   var relic = find.relic;
@@ -7242,8 +7269,9 @@ function stepAction(dt, wanting) {
 }
 function toggleBuild(force) {
   S.buildOpen = force != null ? force : !S.buildOpen;
-  if (S.buildOpen) { closeStorage(); toggleInventory(false); closeChoiceMenu(); }
+  if (S.buildOpen) closeOtherDialogs("build");
   $("buildPanel").classList.toggle("open", S.buildOpen);
+  dialogsChanged();
   ghostRing.visible = S.buildOpen && S.mode === "playing" &&
     buildTab !== "tools";
   if (S.buildOpen) refreshBuildPanel(true);
@@ -7266,12 +7294,12 @@ function nearestCabinet(maxDist) {
 }
 function openStorage(cabinet) {
   if (!cabinet || S.mode !== "playing" || S.sleeping) return;
-  toggleBuild(false);
-  toggleInventory(false);
+  closeOtherDialogs("storage");
   openCabinet = cabinet;
   /* Face the cabinet while rummaging in it. */
   S.face = Math.atan2(cabinet.x - S.px, cabinet.z - S.pz);
   $("storagePanel").classList.add("open");
+  dialogsChanged();
   refreshStoragePanel();
   sfx.pickup();
 }
@@ -7279,7 +7307,7 @@ function closeStorage() {
   if (!openCabinet) return;
   openCabinet = null;
   $("storagePanel").classList.remove("open");
-  $("invOverlay").classList.remove("open");
+  dialogsChanged();
   saveGame("action");
 }
 function storageTransfer(type, direction, amount) {
@@ -8778,9 +8806,7 @@ function choiceMenuOpen() { return choiceMenuIsOpen; }
 /** at: the place to look at; fill(wrap) sets title and text and adds the choices. */
 function openChoiceMenu(at, fill) {
   if (S.mode !== "playing" || S.sleeping) return;
-  toggleBuild(false);
-  toggleInventory(false);
-  closeStorage();
+  closeOtherDialogs("choice");
   choiceMenuIsOpen = true;
   Object.keys(keys).forEach(function (k) { keys[k] = false; });
   joyVec.x = 0; joyVec.y = 0;
@@ -8790,6 +8816,7 @@ function openChoiceMenu(at, fill) {
   fill($("pitOptions"));
   $("pitPanel").setAttribute("aria-label", $("pitTitle").textContent);
   $("pitOverlay").classList.add("open");
+  dialogsChanged();
 }
 function openPitMenu(hole) {
   if (hole) openChoiceMenu(hole, function (wrap) { fillPitMenu(wrap, hole); });
@@ -8861,6 +8888,7 @@ function closeChoiceMenu() {
   choiceMenuIsOpen = false;
   menuChoices = [];
   $("pitOverlay").classList.remove("open");
+  dialogsChanged();
 }
 function menuChoiceButton(choice) {
   var btn = document.createElement("button");
@@ -9789,13 +9817,16 @@ var restartDialogOpen = false;
 function openRestartDialog() {
   var restartSelect = $("restartIslandSizeSelect");
   if (restartSelect) restartSelect.value = selectedIslandSize();
+  closeOtherDialogs("restart");
   restartDialogOpen = true;
+  dialogsChanged();
   $("restartOverlay").classList.add("open");
   $("btnRestartCancel").focus();
 }
 function closeRestartDialog() {
   restartDialogOpen = false;
   $("restartOverlay").classList.remove("open");
+  dialogsChanged();
 }
 function confirmRestart() {
   var restartSelect = $("restartIslandSizeSelect");

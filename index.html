@@ -96,7 +96,8 @@
   #minimap.expanded canvas { border-radius: 20px; }
 
   /* ---------- HUD: objectives ---------- */
-  #objectives { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: 12px; padding: 10px 13px; width: 238px; z-index: 5; }
+  #objectives { position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: 12px; padding: 10px 13px; width: 238px; z-index: 5;
+    max-height: calc(100dvh - 160px); overflow-y: auto; overscroll-behavior: contain; }
   #objectives.hiddenPlan { display: none; }
   #objectives h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #ffd97a; }
   #objectives .planKey {
@@ -179,6 +180,8 @@
     color: rgba(244,241,230,.88); white-space: nowrap;
   }
   #keyHints b { color: #ffd97a; }
+  /* Beside the belt, never under it: on narrower windows the hints wrap. */
+  @media (max-width: 1500px) { #keyHints { white-space: normal; max-width: calc(50vw - 214px); font-size: 11.5px; line-height: 1.5; } }
   @media (max-width: 1150px) { #keyHints { display: none; } }
 
   /* ---------- HUD: discreet FPS counter (bottom left) ----------
@@ -205,10 +208,9 @@
   #invPanel {
     width: min(580px, 94vw); padding: 16px 18px 14px; position: relative;
     max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
-    overflow-y: auto; border-radius: 18px;
+    border-radius: 18px;
     background: rgba(9,34,42,.92);
   }
-  #invPanel h2 { margin: 0 44px 2px 0; font-size: 19px; }
   #findsTitle { margin: 14px 0 6px; font-size: 15px; }
   #findsList { font-size: 13px; color: rgba(244,241,230,.78); display: flex; flex-wrap: wrap; gap: 6px; }
   .findItem { padding: 7px 11px; border-radius: 9px; border: 1px solid rgba(255,217,122,.45); background: rgba(255,217,122,.12); color: #ffe9b0; font: inherit; cursor: pointer; }
@@ -219,11 +221,6 @@
   #findCard h2 { margin: 6px 0 8px; font-size: 21px; }
   #findCard p { margin: 0 0 16px; font-size: 15px; line-height: 1.55; color: #f1e6cf; }
   #invPanel .invSub { margin: 0 0 12px; font-size: 12.5px; color: rgba(244,241,230,.78); }
-  #btnInvClose {
-    position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 11px;
-    border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.10); color: #f4f1e6;
-    font-size: 16px; font-weight: 800; cursor: pointer;
-  }
   #invGrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
   .invSlot {
     position: relative; aspect-ratio: 1; padding: 0; border-radius: 11px; cursor: pointer;
@@ -266,6 +263,37 @@
   #invAction:disabled { opacity: .45; cursor: default; }
   #invAction:not(:disabled):active { transform: scale(.96); }
 
+  /* ---------- head of every dialog ----------
+     Title and close button share a row of their own that stays in place while
+     the rest scrolls beneath it: the button never covers any content. */
+  .dlg { display: none; flex-direction: column; overflow: hidden; }
+  .dlg.open, .open > .dlg { display: flex; }
+  .dlgHead { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding-bottom: 9px; }
+  .dlgHead h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; line-height: 1.2; }
+  .dlgClose {
+    flex: 0 0 auto; width: 40px; height: 40px; border-radius: 11px;
+    border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.10); color: #f4f1e6;
+    font-size: 16px; font-weight: 800; cursor: pointer;
+  }
+  .dlgClose:hover { border-color: #ffd97a; }
+  .dlgBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 3px; }
+  /* While a dialog is open, hints and running jobs step aside. */
+  body.dialogOpen #saveNote, body.dialogOpen #prompt { display: none; }
+  body.dialogOpen #craftHome, body.dialogOpen:not([data-dialog="restart"]) #btnRestart { display: none; }
+  body[data-dialog="storage"] #objectives { display: none; }
+  @media (max-width: 860px) { body.dialogOpen #objectives, body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
+  @media (pointer: coarse) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
+  /* Messages stand beside the build panel, or above it on small screens. */
+  @media (min-width: 861px) { body[data-dialog="build"] #toast, body[data-dialog="build"] #warn { left: calc(50vw + 201px); width: max-content; max-width: calc(100vw - 940px); min-width: 240px; font-size: 14.5px; border-radius: 20px; } }
+  @media (max-width: 1200px) { body[data-dialog="build"] #objectives { display: none; } body[data-dialog="build"] #toast { left: calc(50vw + 326px); max-width: calc(100vw - 690px); min-width: 160px; } }
+  @media (max-width: 860px) {
+    body[data-dialog="build"] #toast, body[data-dialog="storage"] #toast {
+      top: max(8px, env(safe-area-inset-top)); left: 50%; width: max-content; min-width: 0; max-width: calc(100vw - 16px); max-height: 74px;
+      overflow: hidden; padding: 5px 12px; font-size: 12.5px; line-height: 1.25; border-radius: 14px;
+    }
+    body[data-dialog="build"] :is(#rail, #vitals, #minimap, #clock, #compass), body[data-dialog="storage"] :is(#rail, #vitals, #minimap, #clock, #compass) { display: none; }
+  }
+
   /* ---------- choice menu (dug holes, trees) ---------- */
   #pitOverlay {
     position: fixed; inset: 0; z-index: 18; display: none; place-items: center;
@@ -276,16 +304,10 @@
   #pitPanel {
     width: min(480px, 94vw); padding: 16px 18px 14px; position: relative;
     max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
-    overflow-y: auto; border-radius: 18px;
+    border-radius: 18px;
     background: rgba(9,34,42,.94);
   }
-  #pitPanel h2 { margin: 0 44px 2px 0; font-size: 19px; }
   #pitSub { margin: 0 0 6px; font-size: 12.5px; color: rgba(244,241,230,.82); line-height: 1.45; }
-  #btnPitClose {
-    position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 11px;
-    border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.10); color: #f4f1e6;
-    font-size: 16px; font-weight: 800; cursor: pointer;
-  }
   .pitHeading {
     margin: 12px 0 2px; font-size: 12px; letter-spacing: .14em;
     text-transform: uppercase; color: #ffd97a; font-weight: 800;
@@ -336,20 +358,15 @@
 
   /* ---------- build panel ---------- */
   #buildPanel {
-    position: fixed; left: 78px; z-index: 7; width: min(430px, calc(100vw - 96px)); padding: 12px;
-    max-height: calc(100dvh - 150px); overflow-y: auto;
+    position: fixed; left: 222px; z-index: 7; width: min(430px, calc(100vw - 234px)); padding: 12px;
+    max-height: calc(100dvh - 182px);
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 96px);
-    display: none;
   }
-  #buildPanel.open { display: block; }
-  #btnBuildClose {
-    position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 11px;
-    border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.10); color: #f4f1e6;
-    font-size: 16px; font-weight: 800; cursor: pointer;
-  }
-  #buildPanel h2 { margin: 0 0 4px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #ffd97a; }
+  /* The jobs in progress have a place of their own in the panel. */
+  #buildPanel #craftPanel { position: static; width: auto; margin: 0 0 9px; box-shadow: none; max-height: 30vh; overflow-y: auto; }
+  #buildJobs { flex: 0 0 auto; }
   #buildPanel p { margin: 0 0 10px; font-size: 12.5px; color: rgba(244,241,230,.8); line-height: 1.4; }
-  #buildTabs { display: flex; gap: 6px; margin: 4px 0 6px; flex-wrap: wrap; }
+  #buildTabs { flex: 0 0 auto; display: flex; gap: 6px; margin: 4px 0 6px; flex-wrap: wrap; }
   .buildTab {
     flex: 1 1 auto; min-height: 42px; padding: 7px 10px; border-radius: 11px; cursor: pointer;
     border: 1.5px solid rgba(255,255,255,.20); background: rgba(255,255,255,.06);
@@ -387,18 +404,10 @@
   /* ---------- cabinet storage panel ---------- */
   #storagePanel {
     position: fixed; right: 14px; z-index: 9; width: 372px; padding: 14px;
-    max-height: calc(100dvh - 170px); overflow-y: auto;
+    max-width: calc(100vw - 28px); max-height: calc(100dvh - 170px);
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 86px);
-    display: none;
   }
-  #storagePanel.open { display: block; }
-  #storagePanel h2 { margin: 0 44px 4px 0; font-size: 19px; }
   #storagePanel p { margin: 0 0 10px; font-size: 12.5px; color: rgba(244,241,230,.82); line-height: 1.45; }
-  #btnStorageClose {
-    position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border-radius: 11px;
-    border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.10); color: #f4f1e6;
-    font-size: 16px; font-weight: 800; cursor: pointer;
-  }
   #storageCapacity { font-weight: 800; color: #ffd97a; font-variant-numeric: tabular-nums; }
   .storageHead, .storageRow {
     display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center;
@@ -648,11 +657,7 @@
     #minimap .maplbl { display: none; }
     #minimap.expanded { width: min(92vw, 540px); height: min(92vw, 540px); top: 50%; }
     #minimap.expanded .maplbl { display: block; }
-    #fpsCounter {
-      left: calc(8px + env(safe-area-inset-left, 0px));
-      bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 8px);
-      min-width: 50px; padding: 2px 7px; font-size: 11px;
-    }
+    #fpsCounter { display: none; } /* no free corner left */
     #toolbelt { gap: 5px; padding: 5px; }
     .toolSlot { width: 48px; height: 48px; }
     .toolSlot svg { width: 29px; height: 29px; }
@@ -667,7 +672,7 @@
     #buildPanel {
       left: 8px; right: 8px; width: auto;
       bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px);
-      max-height: calc(100dvh - 160px);
+      max-height: calc(100dvh - 168px);
     }
     .buildTab { font-size: 12.5px; padding: 7px 6px; }
     #storagePanel {
@@ -677,7 +682,16 @@
     }
     .storageHead span:nth-child(2), .storageHead span:nth-child(3) { min-width: 78px; }
     .storageBtn { min-width: 36px; padding: 5px 5px; }
-    #craftPanel { left: 8px; width: min(262px, 72vw); padding: 9px 11px; }
+    /* Beside the small map; what waits in the queue is listed in the build panel. */
+    #craftHome #craftPanel {
+      left: 118px; right: 12px; width: auto; padding: 8px 10px; bottom: auto;
+      top: calc(max(12px, env(safe-area-inset-top)) + 156px);
+    }
+    #craftHome .craftQueue { display: none; }
+    #objectives { max-height: 59px; overflow: hidden; padding: 4px 9px; }
+    #objectives .obj { font-size: 12px; line-height: 1.3; }
+    #toast { top: 300px; font-size: 15px; border-radius: 18px; width: max-content; max-width: calc(100vw - 150px); }
+    #warn { top: 270px; font-size: 13px; }
     #joy { width: 112px; height: 112px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px); }
     #prompt { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 322px); font-size: 14px; }
     #saveNote { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 200px); }
@@ -690,6 +704,43 @@
     .card h1 { font-size: 34px; }
     .card p.story { font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
     .islandSizeRow { margin-bottom: 12px; }
+  }
+  /* Phones held sideways: map and icons move beside the bars, the plan shows
+     only its current step, the thumbs keep the lower corners. */
+  @media (max-height: 520px) and (min-width: 560px) {
+    #minimap:not(.expanded) { left: 216px; width: 84px; height: 84px; top: max(12px, env(safe-area-inset-top)); }
+    #minimap:not(.expanded) .maplbl { display: none; }
+    #minimap.expanded { width: min(92vh, 540px); height: min(92vh, 540px); }
+    #compass { display: none; }
+    #clock { left: 12px; transform: none; top: calc(max(12px, env(safe-area-inset-top)) + 108px); font-size: 12px; }
+    #rail { left: 312px; top: max(12px, env(safe-area-inset-top)); flex-direction: row; gap: 6px; }
+    .railBtn { width: 44px; height: 44px; border-radius: 12px; }
+    .railBtn svg { width: 26px; height: 26px; }
+    #objectives { width: 150px; top: calc(max(12px, env(safe-area-inset-top)) + 54px); max-height: 74px; overflow: hidden; padding: 6px 9px; }
+    #objectives h2, .obj:not(.current) { display: none; }
+    .obj { font-size: 12px; }
+    #btnRestart { min-height: 40px; padding: 7px 12px; font-size: 13px; }
+    #joy { width: 104px; height: 104px; bottom: 60px; }
+    #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: 12px; }
+    .abtn { min-width: 104px; min-height: 42px; font-size: 13.5px; padding: 6px 10px; }
+    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 60px); }
+    .toolSlot { width: 42px; height: 42px; }
+    .toolSlot svg { width: 26px; height: 26px; }
+    #craftHome #craftPanel { left: 216px; width: 240px; top: calc(max(12px, env(safe-area-inset-top)) + 138px); bottom: auto; padding: 6px 9px; }
+    #craftHome .craftQueue { display: none; }
+    #toast { top: 72px; bottom: auto; left: 455px; transform: translate(-50%, 0); font-size: 14px; border-radius: 16px; width: max-content; max-width: 260px; padding: 7px 14px; }
+    #warn { top: auto; bottom: 170px; font-size: 13px; }
+    #prompt { bottom: 68px; left: calc(50% - 60px); }
+    #saveNote { bottom: 36px; }
+    #buildPanel, #storagePanel { bottom: 10px; max-height: calc(100dvh - 20px); left: auto; right: 12px; width: min(430px, calc(100vw - 236px)); z-index: 9; }
+    #buildTabs { flex-wrap: nowrap; margin: 0 0 5px; }
+    .buildTab { min-height: 34px; padding: 4px 6px; font-size: 12px; }
+    #buildPanel #craftPanel { max-height: 64px; padding: 5px 9px; margin-bottom: 5px; }
+    .dlgHead { padding-bottom: 5px; }
+    .dlgClose { width: 36px; height: 36px; }
+    body[data-dialog="build"] #rail, body[data-dialog="storage"] #rail, body[data-dialog="build"] #toolbelt, body[data-dialog="storage"] #toolbelt { display: none; }
+    body[data-dialog="build"] :is(#vitals, #minimap, #clock), body[data-dialog="storage"] :is(#vitals, #minimap, #clock) { display: block; }
+    body[data-dialog="build"] #toast, body[data-dialog="storage"] #toast { left: 112px; top: 140px; bottom: auto; max-width: 200px; max-height: none; font-size: 12.5px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .vital.low .bar { animation: none; }
@@ -757,14 +808,16 @@
 <div id="keyHints" class="plate"><b>E</b> Aktion · <b>G</b> Auswahl · <b>F</b> Essen · <b>R</b> Trinken · <b>C</b> Tauchen · <b>I</b> Inventar · <b>B</b> Bauen · <b>T</b> Fackel · <b>P</b> Plan · <b>M</b> Karte</div>
 
 <div id="invOverlay">
-  <div id="invPanel" class="plate" role="dialog" aria-label="Inventar">
-    <h2>Inventar</h2>
-    <button id="btnInvClose" type="button" aria-label="Inventar schließen">✕</button>
+  <div id="invPanel" class="plate dlg" role="dialog" aria-label="Inventar">
+    <div class="dlgHead"><h2>Inventar</h2>
+      <button class="dlgClose" id="btnInvClose" type="button" aria-label="Inventar schließen">✕</button></div>
+    <div class="dlgBody">
     <p class="invSub">Alles, was du dabeihast. Tippe auf ein Fach für Details und Aktionen. Schließen mit I, Esc oder dem ✕.</p>
     <div id="invGrid"></div>
     <div id="invDetail"></div>
     <h3 id="findsTitle"></h3>
     <div id="findsList"></div>
+    </div>
   </div>
 </div>
 
@@ -778,35 +831,42 @@
 </div>
 
 <div id="pitOverlay">
-  <div id="pitPanel" class="plate" role="dialog" aria-label="Loch">
-    <h2 id="pitTitle">Loch</h2>
-    <button id="btnPitClose" type="button" aria-label="Menü schließen">✕</button>
+  <div id="pitPanel" class="plate dlg" role="dialog" aria-label="Loch">
+    <div class="dlgHead"><h2 id="pitTitle">Loch</h2>
+      <button class="dlgClose" id="btnPitClose" type="button" aria-label="Menü schließen">✕</button></div>
+    <div class="dlgBody">
     <p id="pitSub"></p>
     <div id="pitOptions"></div>
     <p id="pitNote">Auswählen mit Tippen oder Zahlentaste. Schließen mit E, Esc oder dem ✕.</p>
+    </div>
   </div>
 </div>
 
-<div id="craftPanel" class="plate" aria-live="polite"></div>
+<div id="craftHome"><div id="craftPanel" class="plate" aria-live="polite"></div></div>
 
 <div id="joy" aria-label="Steuerung"><div id="joyKnob"></div></div>
 
-<div id="buildPanel" class="plate">
-  <h2>Bauen &amp; Herstellen</h2>
-  <button id="btnBuildClose" type="button" aria-label="Bau-Menü schließen">✕</button>
+<div id="buildPanel" class="plate dlg" role="dialog" aria-label="Bauen und Herstellen">
+  <div class="dlgHead"><h2>Bauen &amp; Herstellen</h2>
+    <button class="dlgClose" id="btnBuildClose" type="button" aria-label="Bau-Menü schließen">✕</button></div>
   <div id="buildTabs" role="tablist" aria-label="Baukategorien"></div>
+  <div id="buildJobs"></div>
+  <div class="dlgBody">
   <p id="buildIntro"></p>
   <div id="buildCards"></div>
+  </div>
 </div>
 
-<div id="storagePanel" class="plate" role="dialog" aria-label="Schrank">
-  <h2>Schrank</h2>
-  <button id="btnStorageClose" type="button" aria-label="Schrank schließen">✕</button>
+<div id="storagePanel" class="plate dlg" role="dialog" aria-label="Schrank">
+  <div class="dlgHead"><h2>Schrank</h2>
+    <button class="dlgClose" id="btnStorageClose" type="button" aria-label="Schrank schließen">✕</button></div>
+  <div class="dlgBody">
   <p><span id="storageCapacity"></span><br>
   Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du Kokosnüsse, Äpfel, Beeren, Fische, Krebse, Seesterne, Muscheln, Schwammerl, Blumen, Holz, Stein, Birkenrinde, Lehm, Tongefäße und Birkenkleber. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
   <div class="storageHead"><span>Sorte</span><span>Einlagern</span><span>Entnehmen</span></div>
   <div id="storageRows"></div>
   <p id="storageNote">Schließen mit E, Esc oder dem ✕. Der Inhalt wird automatisch gespeichert.</p>
+  </div>
 </div>
 
 <div id="actions">

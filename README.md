@@ -82,6 +82,14 @@ Choosing a different size applies to a new game or restart and reloads
 the page to regenerate the island. Saves from older versions migrate to
 the normal size, keeping position, inventory, buildings and progress.
 
+## Dialogs
+
+Only one dialog is ever open: every opener calls `closeOtherDialogs(name)` and
+`dialogsChanged()` (`DIALOGS` in `game-app.js`). Dialogs use the classes
+`dlg`, `dlgHead` (title and close button in a row of their own) and `dlgBody`
+(the part that scrolls). Running craft jobs move into the build panel while it
+is open; `body[data-dialog]` lets the HUD step aside.
+
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
