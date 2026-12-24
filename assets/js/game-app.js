@@ -33,12 +33,8 @@ var $ = function (id) { return document.getElementById(id); };
 var clamp = IA.MathUtils.clamp;
 var lerp = IA.MathUtils.lerp;
 var smooth = IA.MathUtils.smooth;
-// Callable adapters over the deterministic domain RNG, kept because the
-// procedural texture painters below use this shape everywhere.
-function mulberry(seed) {
-  var random = new IA.SeededRandom(seed);
-  return function () { return random.next(); };
-}
+// The deterministic random source as a plain function.
+var mulberry = IA.SeededRandom.source;
 var rng = mulberry(20261212);
 var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -68,8 +64,18 @@ var TERRAIN_STEP = terrain.terrainStep;
 var terrainHeights = terrain.heights;
 function coastRadius(theta) { return terrain.coastRadius(theta); }
 function vnoise(x, z) { return terrain.noise.value(x / config.scale, z / config.scale); }
-function fbm(x, z) { return terrain.noise.fbm(x, z); }
+/** Random point on the island; d runs from the centre (0) to the coast (1). */
+function islandPoint(min, span) {
+  var a = rng() * Math.PI * 2, d = min + Math.sqrt(rng()) * span;
+  return { x: Math.cos(a) * coastRadius(a) * d, z: Math.sin(a) * coastRadius(a) * d, d: d };
+}
 function moisture(x, z) { return terrain.moistureAt(x, z); }
+/** Unit direction of a river path at point i. */
+function pathDirection(path, i) {
+  var next = path[Math.min(i + 1, path.length - 1)], last = path[Math.max(i - 1, 0)];
+  var x = next.x - last.x, z = next.z - last.z, l = Math.hypot(x, z) || 1;
+  return { x: x / l, z: z / l };
+}
 function riverInfo(x, z) { return terrain.riverInfo(x, z); }
 function waterLevelAt(x, z) { return terrain.waterLevelAt(x, z); }
 function waterDepthAt(x, z) { return terrain.waterDepthAt(x, z); }
@@ -591,6 +597,16 @@ function makeWaterMaterial(kind) {
     ].join("\n")
   });
 }
+/** Soft white dot for smoke and glow; alpha is its opacity at a fraction of the radius. */
+function glowTexture(at, alpha) {
+  var cv = document.createElement("canvas"); cv.width = cv.height = 64;
+  var ctx = cv.getContext("2d"), grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(at, "rgba(255,255,255," + alpha + ")");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+}
 var seaWaterMat = makeWaterMaterial("sea");
 (function chartSeabed() {
   var n = TERRAIN_SEG + 1, data = new Uint8Array(n * n);
@@ -625,11 +641,7 @@ LAKES.forEach(function (lk) {
     var path = rv.path;
     /* Measure bank width from the terrain and smooth it. */
     var halves = path.map(function (p, i) {
-      var q = path[Math.min(i + 1, path.length - 1)];
-      var o = path[Math.max(i - 1, 0)];
-      var tx = q.x - o.x, tz = q.z - o.z;
-      var tl = Math.hypot(tx, tz) || 1;
-      tx /= tl; tz /= tl;
+      var dir = pathDirection(path, i), tx = dir.x, tz = dir.z;
       var sum = 0;
       for (var side = -1; side <= 1; side += 2) {
         var found = 26;
@@ -654,10 +666,7 @@ LAKES.forEach(function (lk) {
       var half = halves[i];
       p.half = half;
       var q2 = path[Math.min(i + 1, path.length - 1)];
-      var o2 = path[Math.max(i - 1, 0)];
-      var tx2 = q2.x - o2.x, tz2 = q2.z - o2.z;
-      var tl2 = Math.hypot(tx2, tz2) || 1;
-      tx2 /= tl2; tz2 /= tl2;
+      var dir2 = pathDirection(path, i), tx2 = dir2.x, tz2 = dir2.z;
       if (i > 0) distAcc += Math.hypot(p.x - path[i - 1].x, p.z - path[i - 1].z);
       /* Rapids foam derived from the gradient. */
       var drop = i < path.length - 1
@@ -679,11 +688,7 @@ LAKES.forEach(function (lk) {
         }
       }
     }
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    geo.setAttribute("aFoam", new THREE.Float32BufferAttribute(foam, 1));
-    geo.setIndex(idx);
+    var geo = IA.MeshTools.bufferGeometry(THREE, { position: pos, uv: uv, aFoam: foam }, idx);
     var mesh = new THREE.Mesh(geo, riverWaterMat);
     mesh.renderOrder = 3;
     mesh.frustumCulled = false;
@@ -717,35 +722,6 @@ function smoothNormals(geo) {
   });
   nor.needsUpdate = true;
   return geo;
-}
-/* Merge several geometries into one with vertex colours. */
-function mergeGeos(parts) {
-  var pos = [], nor = [], uv = [], col = [], idx = [], base = 0;
-  var v = new THREE.Vector3(), nm = new THREE.Matrix3(), c = new THREE.Color();
-  parts.forEach(function (part) {
-    var g = part.geo, m = part.matrix || new THREE.Matrix4();
-    nm.getNormalMatrix(m);
-    c.setHex(part.color == null ? 0xffffff : part.color);
-    var p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, i;
-    for (i = 0; i < p.count; i++) {
-      v.set(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(m);
-      pos.push(v.x, v.y, v.z);
-      v.set(n.getX(i), n.getY(i), n.getZ(i)).applyMatrix3(nm).normalize();
-      nor.push(v.x, v.y, v.z);
-      uv.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0);
-      col.push(c.r, c.g, c.b);
-    }
-    if (g.index) { for (i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i)); }
-    else { for (i = 0; i < p.count; i++) idx.push(base + i); }
-    base += p.count;
-  });
-  var out = new THREE.BufferGeometry();
-  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  out.setIndex(idx);
-  return out;
 }
 /* Trunk shapes: radii at tip and base, root flare, sideways bend of the tip,
    ribs. Unit height, base at y = 0. */
@@ -795,7 +771,7 @@ function makeAppleGeo() {
   var stem = new THREE.CylinderGeometry(0.005, 0.008, 0.075, 5);
   stem.rotateZ(0.22);
   stem.translate(0.008, 0.095, 0);
-  var g = mergeGeos([{ geo: body, color: 0xffffff }, { geo: stem, color: 0x5a4028 }]);
+  var g = IA.MeshTools.mergeParts(THREE, [{ geo: body, color: 0xffffff }, { geo: stem, color: 0x5a4028 }]);
   for (i = 0; i < col.length; i++) g.attributes.color.array[i] = col[i];
   return g;
 }
@@ -806,7 +782,7 @@ function makeBerryGeo() {
     var ball = new THREE.SphereGeometry(0.021 - (i % 3) * 0.002, 7, 5);
     parts.push({ geo: ball, matrix: new THREE.Matrix4().makeTranslation(at[0], at[1], at[2]), color: [0xd8283c, 0xb3162c, 0xe04a4c][i % 3] });
   });
-  return mergeGeos(parts);
+  return IA.MeshTools.mergeParts(THREE, parts);
 }
 /* Fallen branch for the wood piles: crooked, with side twigs, along X. */
 function makeBranchwoodGeo() {
@@ -821,7 +797,7 @@ function makeBranchwoodGeo() {
   var end = new THREE.CircleGeometry(0.048, 7);
   end.rotateX(Math.PI / 2);
   parts.push({ geo: end, color: 0xffe2b4 });
-  var g = mergeGeos(parts);
+  var g = IA.MeshTools.mergeParts(THREE, parts);
   g.translate(0, -0.6, 0);
   g.rotateZ(Math.PI / 2);
   g.rotateX(Math.PI / 2);   // side twigs spread out flat
@@ -1723,13 +1699,13 @@ class ForestStreamer {
     });
     return best ? { tree: best, dist: bestDist } : null;
   }
-  /** Push a moving point out of streamed trunks. */
   /** Trunk radius of a tree returned by nearestTree. */
   trunkRadius(tree) {
     var entries = this.entriesNear(tree.x, tree.z, 1);
     for (var i = 0; i < entries.length; i++) if (Math.hypot(entries[i].x - tree.x, entries[i].z - tree.z) < 0.05) return entries[i].r;
     return 0.3;
   }
+  /** Push a moving point out of streamed trunks. */
   collide(nx, nz) {
     /* Wide enough for an ancient giant's trunk radius. */
     var entries = this.entriesNear(nx, nz, 6.5);
@@ -2057,10 +2033,8 @@ function addPalm(x, z, s) {
 }
 function addLeafy(x, z, s, dry) {
   if (groundSlope(x, z) > (dry ? 0.9 : 0.95)) return null;
-  var ageF = detailedAgeFactor(x, z, s, false);
-  s *= config.treeScale * ageF;
-  var widthF = IA.TreeAgeRules.trunkWidthFactor(ageF);
-  var crownF = IA.TreeAgeRules.crownFactor(ageF);
+  var age = detailedTreeSize(x, z, s), ageF = age.factor, widthF = age.width, crownF = age.crown;
+  s = age.s;
   var y = groundBaseY(x, z, 0.9 * s) - 0.08;
   var entries = [];
   var th = (dry ? 2.5 + rng() * 1.1 : 2.9 + rng() * 1.5) * s;
@@ -2091,6 +2065,11 @@ function addLeafy(x, z, s, dry) {
   leafyTree.ageFactor = ageF;
   if (ageF > 2.3) leafyTree.label = "Uralter Baum";
   return leafyTree;
+}
+/** Age of a hand-placed tree and what it does to its measures. */
+function detailedTreeSize(x, z, s) {
+  var factor = detailedAgeFactor(x, z, s, false), rules = IA.TreeAgeRules;
+  return { factor: factor, s: s * (config.treeScale * factor), width: rules.trunkWidthFactor(factor), crown: rules.crownFactor(factor) };
 }
 /* Apple trees: low trunk, round canopy, pickable red apples. */
 var appleTrees = [];
@@ -2149,10 +2128,8 @@ function addAppleTree(x, z, s) {
 }
 function addPine(x, z, s) {
   if (groundSlope(x, z) > 1.05) return null;
-  var ageF = detailedAgeFactor(x, z, s, false);
-  s *= config.treeScale * ageF;
-  var widthF = IA.TreeAgeRules.trunkWidthFactor(ageF);
-  var crownF = IA.TreeAgeRules.crownFactor(ageF);
+  var age = detailedTreeSize(x, z, s), ageF = age.factor, widthF = age.width, crownF = age.crown;
+  s = age.s;
   var y = groundBaseY(x, z, 0.85 * s) - 0.08;
   var entries = [];
   var th = 2.3 * s;
@@ -2229,7 +2206,7 @@ function addRock(x, z, s) {
 }
 
 (function plantIsland() {
-  var i, k, a, d, x, z, h, cx, cz, count;
+  var i, k, a, d, x, z, h, cx, cz, count, at;
   function clearOf(x, z, r) {
     if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < r) return false;
     for (var j = 0; j < LANDMARKS.length - 1; j++) {
@@ -2275,10 +2252,7 @@ function addRock(x, z, s) {
   }
   /* Dense broadleaf forests with undergrowth inland. */
   for (i = 0; i < config.areaCount(170); i++) {
-    a = rng() * Math.PI * 2;
-    d = Math.sqrt(rng()) * 0.92;
-    cx = Math.cos(a) * coastRadius(a) * d;
-    cz = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0, 0.92); cx = at.x; cz = at.z;
     h = groundH(cx, cz);
     if (h < 3 || h > H(92) || inLake(cx, cz, D(60))) continue;
     if (moisture(cx, cz) < -0.42 && riverDist(cx, cz) > 120) continue;
@@ -2305,10 +2279,7 @@ function addRock(x, z, s) {
   }
   /* Pine forests on mountains, in the north and sparse at the volcano foot. */
   for (i = 0; i < config.areaCount(175); i++) {
-    a = rng() * Math.PI * 2;
-    d = Math.sqrt(rng()) * 0.9;
-    cx = Math.cos(a) * coastRadius(a) * d;
-    cz = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0, 0.9); cx = at.x; cz = at.z;
     h = groundH(cx, cz);
     if (!((h > H(38) && h < H(158)) || (cz < D(-650) && h > H(20) && h < H(120))) || inLake(cx, cz, D(60))) continue;
     count = 54 + Math.floor(rng() * 46);
@@ -2323,10 +2294,7 @@ function addRock(x, z, s) {
   }
   /* Dry acacia savanna in the south and east. */
   for (i = 0; i < config.areaCount(95); i++) {
-    a = rng() * Math.PI * 2;
-    d = 0.35 + Math.sqrt(rng()) * 0.58;
-    cx = Math.cos(a) * coastRadius(a) * d;
-    cz = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0.35, 0.58); cx = at.x; cz = at.z;
     h = groundH(cx, cz);
     if (h < 3 || h > H(62) || !(cz > D(120) || cx > D(480)) || moisture(cx, cz) > 0.12 || inLake(cx, cz, D(60))) continue;
     count = 16 + Math.floor(rng() * 18);
@@ -2341,10 +2309,7 @@ function addRock(x, z, s) {
   }
   /* Single trees so meadows do not look empty. */
   for (i = 0; i < config.areaCount(1900); i++) {
-    a = rng() * Math.PI * 2;
-    d = Math.sqrt(rng()) * 0.965;
-    x = Math.cos(a) * coastRadius(a) * d;
-    z = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0, 0.965); x = at.x; z = at.z;
     h = groundH(x, z);
     if (h < 0.8 || h > H(152) || inLake(x, z) || riverDist(x, z) <= 13 || !clearOf(x, z, 46)) continue;
     if (!volcOK(x, z, h > H(55))) continue;
@@ -2356,10 +2321,7 @@ function addRock(x, z, s) {
   }
   /* Apple groves on meadows and forest edges. */
   for (i = 0; i < config.areaCount(34); i++) {
-    a = rng() * Math.PI * 2;
-    d = 0.18 + Math.sqrt(rng()) * 0.68;
-    cx = Math.cos(a) * coastRadius(a) * d;
-    cz = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0.18, 0.68); cx = at.x; cz = at.z;
     h = groundH(cx, cz);
     if (h < 3 || h > H(52) || inLake(cx, cz, D(70)) || moisture(cx, cz) < -0.30) continue;
     if (Math.hypot(cx - VOLCANO.x, cz - VOLCANO.z) < D(520)) continue;
@@ -2375,10 +2337,7 @@ function addRock(x, z, s) {
   }
   /* Single apple trees scattered over the meadows. */
   for (i = 0; i < config.areaCount(750); i++) {
-    a = rng() * Math.PI * 2;
-    d = Math.sqrt(rng()) * 0.94;
-    x = Math.cos(a) * coastRadius(a) * d;
-    z = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0, 0.94); x = at.x; z = at.z;
     h = groundH(x, z);
     if (h < 2.6 || h > H(60) || inLake(x, z) || riverDist(x, z) <= 14 ||
         coastalPalmBandAt(x, z) ||
@@ -2397,10 +2356,7 @@ function addRock(x, z, s) {
     }
   });
   for (i = 0; i < config.areaCount(1400) && giantSpots.length < Math.max(8, config.areaCount(30)); i++) {
-    a = rng() * Math.PI * 2;
-    d = 0.15 + Math.sqrt(rng()) * 0.78;
-    x = Math.cos(a) * coastRadius(a) * d;
-    z = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0.15, 0.78); x = at.x; z = at.z;
     h = groundH(x, z);
     if (h < 4 || h > H(92) || inLake(x, z, D(80)) || riverDist(x, z) < 36 || coastalPalmBandAt(x, z)) continue;
     if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < D(300)) continue;
@@ -2426,10 +2382,7 @@ function addRock(x, z, s) {
     for (var pi = 0; pi < path.length; pi++) {
       var p = path[pi];
       var q = path[Math.min(pi + 1, path.length - 1)];
-      var o = path[Math.max(pi - 1, 0)];
-      var tx = q.x - o.x, tz = q.z - o.z;
-      var tl = Math.hypot(tx, tz) || 1;
-      tx /= tl; tz /= tl;
+      var dir = pathDirection(path, pi), tx = dir.x, tz = dir.z;
       var drop = pi < path.length - 1
         ? (p.bed - q.bed) / Math.max(Math.hypot(q.x - p.x, q.z - p.z), 1) : 0;
       if (drop > 0.05 || (p.prog > 0.96 && p.bed > 0.5) || rng() < 0.04) {
@@ -2498,10 +2451,7 @@ function addRock(x, z, s) {
   });
   /* Bushes wherever it is not too dry or too high. */
   for (i = 0; i < config.areaCount(9500); i++) {
-    a = rng() * Math.PI * 2;
-    d = Math.sqrt(rng()) * 0.98;
-    x = Math.cos(a) * coastRadius(a) * d;
-    z = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0, 0.98); x = at.x; z = at.z;
     h = groundH(x, z);
     if (h > 1.4 && h < H(118) && !inLake(x, z) && riverDist(x, z) > 10 &&
         Math.hypot(x - SPAWN.x, z - SPAWN.z) > 28 && volcOK(x, z, false)) {
@@ -2510,10 +2460,7 @@ function addRock(x, z, s) {
   }
   /* Extra undergrowth in moist forests. */
   for (i = 0; i < config.areaCount(4600); i++) {
-    a = rng() * Math.PI * 2;
-    d = Math.sqrt(rng()) * 0.95;
-    x = Math.cos(a) * coastRadius(a) * d;
-    z = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0, 0.95); x = at.x; z = at.z;
     h = groundH(x, z);
     if (h > 2.8 && h < H(95) && moisture(x, z) > -0.05 && !inLake(x, z) &&
         riverDist(x, z) > 9 && volcOK(x, z, false)) {
@@ -2522,13 +2469,10 @@ function addRock(x, z, s) {
   }
   /* Rocks, more on mountains, in gorges and on the coast. */
   for (i = 0; i < config.areaCount(3800); i++) {
-    a = rng() * Math.PI * 2;
-    d = Math.sqrt(rng()) * 0.995;
-    x = Math.cos(a) * coastRadius(a) * d;
-    z = Math.sin(a) * coastRadius(a) * d;
+    at = islandPoint(0, 0.995); x = at.x; z = at.z;
     h = groundH(x, z);
     if (h < -0.5 || inLake(x, z)) continue;
-    if (!(h > H(60) || d > 0.935 || riverDist(x, z) < D(90) || rng() < 0.3)) continue;
+    if (!(h > H(60) || at.d > 0.935 || riverDist(x, z) < D(90) || rng() < 0.3)) continue;
     addRock(x, z, (h > H(82) ? 0.9 : 0.45) + rng() * (h > H(82) ? 2.1 : 1.15));
   }
   /* Palms around the starting beach (path stays clear). Anchored to
@@ -2765,6 +2709,13 @@ var stoneFields = [];
 var stoneStats = { fields: 0, fieldBoulders: 0, scatterBoulders: 0,
   scree: 0, mediumRocks: 0, fieldNodes: 0, scatterNodes: 0 };
 var stoneRng = mulberry(20261224);
+/** Random point in a stone field, shifted downhill; r is 0 in its middle, 1 at the rim. */
+function stoneFieldPoint(field) {
+  var a = stoneRng() * Math.PI * 2, r = Math.sqrt(stoneRng());
+  var lx = Math.cos(a) * r * field.rx, lz = Math.sin(a) * r * field.rz;
+  var cos = Math.cos(field.rot), sin = Math.sin(field.rot), apron = r * field.rx * 0.20;
+  return { x: field.x + lx * cos - lz * sin + field.downX * apron, z: field.z + lx * sin + lz * cos + field.downZ * apron, r: r };
+}
 function withStoneRng(fn) {
   var mainRng = rng;
   rng = stoneRng;
@@ -2925,23 +2876,11 @@ function updateBoulderVisibility(cx, cz) {
     stoneStats.fields = stoneFields.length;
     /* Fill every field: boulders, medium rocks and small scree with
        a density falloff towards the rim, biased downhill. */
-    function fieldPoint(field) {
-      var a = rand() * Math.PI * 2;
-      var r = Math.sqrt(rand());
-      var lx = Math.cos(a) * r * field.rx, lz = Math.sin(a) * r * field.rz;
-      var cos = Math.cos(field.rot), sin = Math.sin(field.rot);
-      var apron = r * field.rx * 0.20;
-      return {
-        x: field.x + lx * cos - lz * sin + field.downX * apron,
-        z: field.z + lx * sin + lz * cos + field.downZ * apron,
-        r: r
-      };
-    }
     stoneFields.forEach(function (field) {
       var i, p, s;
       var boulderCount = 3 + Math.floor(rand() * 4);
       for (i = 0; i < boulderCount * 9 && boulderCount > 0; i++) {
-        p = fieldPoint(field);
+        p = stoneFieldPoint(field);
         s = rand() < 0.18 ? 2.7 + rand() * 0.9 : 1.4 + rand() * 1.25;
         if (stoneBoulderSpot(p.x, p.z, s, 2.2)) {
           addBoulder(p.x, p.z, s);
@@ -2951,7 +2890,7 @@ function updateBoulderVisibility(cx, cz) {
       }
       var mediumCount = 14 + Math.floor(rand() * 16);
       for (i = 0; i < mediumCount * 6 && mediumCount > 0; i++) {
-        p = fieldPoint(field);
+        p = stoneFieldPoint(field);
         if (rand() < p.r * 0.45) continue;
         s = 0.75 + rand() * 0.8;
         var mh = groundH(p.x, p.z);
@@ -2966,7 +2905,7 @@ function updateBoulderVisibility(cx, cz) {
       }
       var screeCount = 42 + Math.floor(rand() * 48);
       for (i = 0; i < screeCount * 5 && screeCount > 0; i++) {
-        p = fieldPoint(field);
+        p = stoneFieldPoint(field);
         if (rand() < p.r * 0.55) continue;
         var sh = groundH(p.x, p.z);
         var sri = riverInfo(p.x, p.z);
@@ -3189,15 +3128,11 @@ function segmentTreeDistance(ax, ay, az, bx, by, bz, cx, cy, cz, dy) {
   var pz = az + abz * t - cz;
   return { dist: Math.hypot(px, py, pz), t: t, u: u };
 }
-function smoothstep(a, b, x) {
-  var t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-}
 /* Fade target (FADE_MIN..1) for one tree spec against the sight line. */
 function treeFadeTarget(spec, ax, ay, az, bx, by, bz) {
   var hit = segmentTreeDistance(ax, ay, az, bx, by, bz,
     spec.x, spec.baseY, spec.z, spec.height);
-  var blend = smoothstep(spec.crownStart - 0.15, spec.crownStart + 0.2, hit.u);
+  var blend = smooth(spec.crownStart - 0.15, spec.crownStart + 0.2, hit.u);
   var radius = spec.trunkR + (spec.crownR - spec.trunkR) * blend;
   if (hit.u > 0.9) radius *= 1 - 0.45 * (hit.u - 0.9) / 0.1;
   radius = Math.max(radius, Math.min(0.85, spec.height * 0.22));
@@ -3206,7 +3141,7 @@ function treeFadeTarget(spec, ax, ay, az, bx, by, bz) {
   if (camDist < 3 && hit.t < 0.5) return FADE_MIN;
   // Behind the player: leave opaque unless the crown covers the player.
   if (hit.t > 0.97 && hit.dist > radius * 0.5) return 1;
-  var f = smoothstep(radius * 0.8, radius * 1.35, hit.dist);
+  var f = smooth(radius * 0.8, radius * 1.35, hit.dist);
   return FADE_MIN + (1 - FADE_MIN) * f;
 }
 function detailedTreeFadeSpec(tree) {
@@ -3794,9 +3729,7 @@ function updateButterflies(dt, tNow) {
     var hSpeed = Math.hypot(b.vel.x, b.vel.z);
     if (hSpeed > 0.25) {
       var targetYaw = Math.atan2(b.vel.x, b.vel.z);
-      var diff = targetYaw - b.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
+      var diff = IA.MathUtils.turn(b.yaw, targetYaw);
       b.yaw += diff * Math.min(1, dt * 4.5);
       b.bank += (clamp(-diff * 1.1, -0.6, 0.6) - b.bank) * Math.min(1, dt * 3.5);
     }
@@ -3980,7 +3913,6 @@ var lighthouseLamp, lighthouseBeam;
   addCollider(lh.x, lh.z, 4.2);
 })();
 
-
 /* Volcano: lava lake in the crater, lava flow, smoke plume. */
 var lavaMats = [], volcanoSmoke = null, volcanoEmbers = null, craterY = 0;
 (function volcanoFX() {
@@ -4029,14 +3961,7 @@ var lavaMats = [], volcanoSmoke = null, volcanoEmbers = null, craterY = 0;
   lavaMats.push(lavaRibbon(1.0, 0.34, 0xff6a1e).material);
   lavaMats.push(lavaRibbon(0.42, 0.48, 0xffd23e).material);
   /* Smoke plume and ember particles above the crater. */
-  var cv = document.createElement("canvas"); cv.width = cv.height = 64;
-  var ctx = cv.getContext("2d");
-  var grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.55, "rgba(255,255,255,.45)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
-  var sprite = new THREE.CanvasTexture(cv);
+  var sprite = glowTexture(0.55, 0.45);
   function makePoints(n, size, color, opacity, additive) {
     var pos = new Float32Array(n * 3);
     var geo = new THREE.BufferGeometry();
@@ -4117,7 +4042,6 @@ var ITEMS = IA.Catalogs.items;
 var nodes = [], nodeCells = {};
 function addNode(type, x, z) {
   if (terrain.waterDepthAt(x, z) > 0.2 || siteTaken(x, z)) return;
-  var y = groundH(x, z);
   var refs = [], bushes = [];
   var k, ref;
   /* Sizes are close to life; grass keeps off the piles (see nodeCovers). */
@@ -4278,17 +4202,14 @@ function scatterWoodNodes(count) {
 function scatterNode(type, count, test) {
   var placed = 0, guard = count * 60;
   while (placed < count && guard-- > 0) {
-    var a = rng() * Math.PI * 2;
-    var d = Math.sqrt(rng()) * 0.99;
-    var x = Math.cos(a) * coastRadius(a) * d;
-    var z = Math.sin(a) * coastRadius(a) * d;
+    var at = islandPoint(0, 0.99), x = at.x, z = at.z;
     var h = groundH(x, z);
     if (inLake(x, z)) continue;
     var nri = riverInfo(x, z);
     if (nri && nri.dist < 15) continue;
     if (type !== "stone" && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(380)) continue;
     if (groundSlope(x, z) > 0.95) continue;
-    if (!test(x, z, h, d)) continue;
+    if (!test(x, z, h, at.d)) continue;
     addNode(type, x, z);
     placed++;
   }
@@ -4387,14 +4308,8 @@ withStoneRng(function () {
   stoneFields.forEach(function (field) {
     var want = 5 + Math.floor(rand() * 6);
     for (var i = 0; i < want * 14 && want > 0; i++) {
-      var a = rand() * Math.PI * 2;
-      var r = Math.sqrt(rand());
-      var lx = Math.cos(a) * r * field.rx, lz = Math.sin(a) * r * field.rz;
-      var cos = Math.cos(field.rot), sin = Math.sin(field.rot);
-      var apron = r * field.rx * 0.20;
-      var x = field.x + lx * cos - lz * sin + field.downX * apron;
-      var z = field.z + lx * sin + lz * cos + field.downZ * apron;
-      if (stoneNodeSpot(x, z)) { addStoneNode(x, z, true); want--; }
+      var p = stoneFieldPoint(field);
+      if (stoneNodeSpot(p.x, p.z)) { addStoneNode(p.x, p.z, true); want--; }
     }
   });
   /* A few extra piles on the way inland from the starting beach. */
@@ -4461,16 +4376,7 @@ function layFlat(mesh, x, z, yOff) {
 scene.add(ghostRing);
 
 /* ================= Buildings ================= */
-var softSprite = (function () {
-  var cv = document.createElement("canvas"); cv.width = cv.height = 64;
-  var ctx = cv.getContext("2d");
-  var grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.5, "rgba(255,255,255,.55)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(cv);
-})();
+var softSprite = glowTexture(0.5, 0.55);
 
 /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
 /* Caves, mine, old buildings and what there is to find in them. */
@@ -6840,27 +6746,15 @@ function spotValid(spot, key) {
   if (forestStreamer.hasTreeWithin(spot.x, spot.z, radius + 1.1)) return false;
   /* Do not build into other buildings, holes or trees. */
   var i;
-  for (i = 0; i < campfires.length; i++) {
-    if (Math.hypot(spot.x - campfires[i].x, spot.z - campfires[i].z) < radius + 2.2) return false;
-  }
+  if (anyNear(campfires, spot, radius + 2.2)) return false;
   for (i = 0; i < huts.length; i++) {
     if (Math.hypot(spot.x - huts[i].x, spot.z - huts[i].z) < radius + Math.max(huts[i].w, huts[i].d) * 0.62) return false;
   }
-  for (i = 0; i < mats.length; i++) {
-    if (Math.hypot(spot.x - mats[i].x, spot.z - mats[i].z) < radius + 1.8) return false;
-  }
-  for (i = 0; i < beds.length; i++) {
-    if (Math.hypot(spot.x - beds[i].x, spot.z - beds[i].z) < radius + 2.2) return false;
-  }
-  for (i = 0; i < holes.length; i++) {
-    if (Math.hypot(spot.x - holes[i].x, spot.z - holes[i].z) < radius + 1.6) return false;
-  }
-  for (i = 0; i < wells.length; i++) {
-    if (Math.hypot(spot.x - wells[i].x, spot.z - wells[i].z) < radius + 2.1) return false;
-  }
-  for (i = 0; i < cabinets.length; i++) {
-    if (Math.hypot(spot.x - cabinets[i].x, spot.z - cabinets[i].z) < radius + 1.9) return false;
-  }
+  if (anyNear(mats, spot, radius + 1.8)) return false;
+  if (anyNear(beds, spot, radius + 2.2)) return false;
+  if (anyNear(holes, spot, radius + 1.6)) return false;
+  if (anyNear(wells, spot, radius + 2.1)) return false;
+  if (anyNear(cabinets, spot, radius + 1.9)) return false;
   for (i = 0; i < boulders.length; i++) {
     if (boulders[i].hitsLeft > 0 &&
         Math.hypot(spot.x - boulders[i].x, spot.z - boulders[i].z) <
@@ -6966,7 +6860,7 @@ function stepAction(dt, wanting) {
   if (a.target) {
     var dx = a.target.x - S.px, dz = a.target.z - S.pz, d = Math.hypot(dx, dz) || 1, need = a.reach.distance;
     var walking = a.walk > 0 && Math.abs(d - need) > 0.10;
-    var face = Math.atan2(dx, dz) - (walking && d > need ? 0 : a.reach.turn), diff = Math.atan2(Math.sin(face - S.face), Math.cos(face - S.face));
+    var face = Math.atan2(dx, dz) - (walking && d > need ? 0 : a.reach.turn), diff = IA.MathUtils.turn(S.face, face);
     if (d > 0.05) S.face += diff * Math.min(1, dt * 9);
     if (walking) {
       /* Step up to it (or back), but not longer than it can take. */
@@ -7398,6 +7292,20 @@ function updateFelledVisibility(cx, cz) {
     if (rec.log) rec.log.visible = near;
   });
 }
+/** The wood of a felled tree goes into the bag; extra names further finds. */
+function gainFelledWood(tree, extra) {
+  S.inv.wood += tree.wood;
+  S.totals.wood += tree.wood;
+  bumpChip("wood");
+  toast(tree.wood > 0
+    ? tree.label + " gefällt! +" + tree.wood + " Holz" + extra + "."
+    : tree.label + " gefällt — noch zu jung für Holz.");
+  refreshHUD();
+  saveGame("action");
+}
+function toastBlowsLeft(tree) {
+  toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
+}
 function fellTree(tree, silent) {
   tree.felled = true;
   tree.felledAt = absHours();
@@ -7409,9 +7317,6 @@ function fellTree(tree, silent) {
     chipBurst(tree.x, groundH(tree.x, tree.z) + 1.2, tree.z, 0x8a6544, 26, 4.5, 3.5);
     chipBurst(tree.x, groundH(tree.x, tree.z) + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
     sfx.fell();
-    S.inv.wood += tree.wood;
-    S.totals.wood += tree.wood;
-    bumpChip("wood");
     var extra = "";
     if (tree.type === "apple") {
       S.inv.apple += 2;
@@ -7425,11 +7330,7 @@ function fellTree(tree, silent) {
       extra = " und 1 Kokosnuss";
       bumpChip("coconut");
     }
-    toast(tree.wood > 0
-      ? tree.label + " gefällt! +" + tree.wood + " Holz" + extra + "."
-      : tree.label + " gefällt — noch zu jung für Holz.");
-    refreshHUD();
-    saveGame("action");
+    gainFelledWood(tree, extra);
   }
   /* This tree's apple node pauses until it regrows. */
   nodes.forEach(function (n) {
@@ -7498,7 +7399,7 @@ function chopTree(tree) {
     tree.shake = 1;
     chipBurst(playerAction.hitX, S.py + 1.08, playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
     if (tree.hp <= 0) fellTree(tree, false);
-    else toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
+    else toastBlowsLeft(tree);
   });
 }
 /** Target of an axe blow at a trunk of radius r. */
@@ -7521,17 +7422,8 @@ function chopStreamedTree(tree) {
       layFelledTree(tree, dir, true);
       chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
       sfx.fell();
-      S.inv.wood += tree.wood;
-      S.totals.wood += tree.wood;
-      bumpChip("wood");
-      toast(tree.wood > 0
-        ? tree.label + " gefällt! +" + tree.wood + " Holz."
-        : tree.label + " gefällt — noch zu jung für Holz.");
-      refreshHUD();
-      saveGame("action");
-    } else {
-      toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
-    }
+      gainFelledWood(tree, "");
+    } else toastBlowsLeft(tree);
   });
 }
 /* Felled trees regrow after three game days. */
@@ -7618,6 +7510,32 @@ function ensurePlantedMats() {
       });
   }
 }
+/** Leaf balls of a planted tree or bush. */
+function addPlantedCrown(g, blobs, flat, rnd) {
+  blobs.forEach(function (b) {
+    var blob = new THREE.Mesh(treeGeo.canopy, plantedLeafMat);
+    blob.position.set(b.x, b.y, b.z);
+    blob.scale.set(b.rad, b.rad * flat, b.rad);
+    blob.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6);
+    blob.castShadow = true;
+    g.add(blob);
+  });
+}
+/**
+ * Fruit on the leaf balls, between the heights low and low + span of a ball.
+ * The group carries config.treeScale for the tree, so the fruit is
+ * counter-scaled to its real size (the growth scale still applies).
+ */
+function hangFruit(g, blobs, rnd, spec) {
+  for (var i = 0; i < spec.count; i++) {
+    var blob = blobs[Math.floor(rnd() * blobs.length)], a = rnd() * Math.PI * 2, e = spec.low + rnd() * spec.span;
+    var r = Math.sqrt(Math.max(0, 1 - e * e)), fruit = new THREE.Mesh(spec.geo, spec.mat);
+    fruit.position.set(blob.x + Math.cos(a) * r * blob.rad * spec.out, blob.y + e * blob.rad * spec.flat - spec.drop, blob.z + Math.sin(a) * r * blob.rad * spec.out);
+    fruit.scale.setScalar(spec.size / config.treeScale);
+    fruit.castShadow = spec.shadow;
+    g.add(fruit);
+  }
+}
 function makePlantedTree(hole, scale, fruit) {
   ensurePlantedMats();
   var g = new THREE.Group();
@@ -7643,32 +7561,10 @@ function makePlantedTree(hole, scale, fruit) {
     branch.castShadow = true;
     g.add(branch);
   }
-  blobs.forEach(function (b) {
-    var blob = new THREE.Mesh(treeGeo.canopy, plantedLeafMat);
-    blob.position.set(b.x, b.y, b.z);
-    blob.scale.set(b.rad, b.rad * 0.74, b.rad);
-    blob.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6);
-    blob.castShadow = true;
-    g.add(blob);
-  });
+  addPlantedCrown(g, blobs, 0.74, rnd);
   if (fruit) {
     var appleM = new THREE.MeshStandardMaterial({ color: 0xd92323, roughness: 0.35 });
-    for (var k = 0; k < 16; k++) {
-      var bb = blobs[Math.floor(rnd() * blobs.length)];
-      var aa = rnd() * Math.PI * 2;
-      var e = -0.8 + rnd() * 1.1;
-      var ce = Math.sqrt(Math.max(0, 1 - e * e));
-      var apple = new THREE.Mesh(treeGeo.apple, appleM);
-      apple.position.set(
-        bb.x + Math.cos(aa) * ce * bb.rad * 0.98,
-        bb.y + e * bb.rad * 0.72 - 0.12,
-        bb.z + Math.sin(aa) * ce * bb.rad * 0.98);
-      // Original apple size: the group carries config.treeScale for the
-      // tree, so counter-scale the fruit (growth scale still applies).
-      apple.scale.setScalar(1.05 / config.treeScale);
-      apple.castShadow = true;
-      g.add(apple);
-    }
+    hangFruit(g, blobs, rnd, { count: 16, geo: treeGeo.apple, mat: appleM, low: -0.8, span: 1.1, out: 0.98, flat: 0.72, drop: 0.12, size: 1.05, shadow: true });
   }
   g.scale.setScalar(scale);
   return g;
@@ -7742,27 +7638,9 @@ function makeBerryBush(hole, scale, fruit) {
     { x: -0.7, y: 0.66, z: -0.25, rad: 0.76 },
     { x: 0.1, y: 0.58, z: 0.78, rad: 0.66 }
   ];
-  blobs.forEach(function (b) {
-    var blob = new THREE.Mesh(treeGeo.canopy, plantedLeafMat);
-    blob.position.set(b.x, b.y, b.z);
-    blob.scale.set(b.rad, b.rad * 0.78, b.rad);
-    blob.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6);
-    blob.castShadow = true;
-    g.add(blob);
-  });
+  addPlantedCrown(g, blobs, 0.78, rnd);
   if (fruit) {
-    for (var k = 0; k < 22; k++) {
-      var bb = blobs[Math.floor(rnd() * blobs.length)];
-      var aa = rnd() * Math.PI * 2, e = -0.7 + rnd() * 1.2;
-      var ce = Math.sqrt(Math.max(0, 1 - e * e));
-      var berry = new THREE.Mesh(treeGeo.berry, PARTS.berry.material);
-      berry.position.set(
-        bb.x + Math.cos(aa) * ce * bb.rad * 1.0,
-        bb.y + e * bb.rad * 0.78,
-        bb.z + Math.sin(aa) * ce * bb.rad * 1.0);
-      berry.scale.setScalar(1.6 / config.treeScale);
-      g.add(berry);
-    }
+    hangFruit(g, blobs, rnd, { count: 22, geo: treeGeo.berry, mat: PARTS.berry.material, low: -0.7, span: 1.2, out: 1, flat: 0.78, drop: 0, size: 1.6, shadow: false });
   }
   g.scale.setScalar(scale);
   return g;
@@ -7884,6 +7762,10 @@ function updatePitCutouts(force) {
 function updatePlanted() {
   holes.forEach(refreshHoleVisual);
 }
+/** Does anything in a list stand closer to a spot than a distance? */
+function anyNear(list, spot, distance) {
+  return list.some(function (o) { return Math.hypot(spot.x - o.x, spot.z - o.z) < distance; });
+}
 function digSpot() {
   return {
     x: S.px + Math.sin(S.face) * 2.3,
@@ -7903,24 +7785,12 @@ function digValid(spot) {
   for (i = 0; i < huts.length; i++) {
     if (hutInside(huts[i], spot.x, spot.z, 1.2)) return false;
   }
-  for (i = 0; i < holes.length; i++) {
-    if (Math.hypot(spot.x - holes[i].x, spot.z - holes[i].z) < 2.4) return false;
-  }
-  for (i = 0; i < campfires.length; i++) {
-    if (Math.hypot(spot.x - campfires[i].x, spot.z - campfires[i].z) < 2.4) return false;
-  }
-  for (i = 0; i < beds.length; i++) {
-    if (Math.hypot(spot.x - beds[i].x, spot.z - beds[i].z) < 2.4) return false;
-  }
-  for (i = 0; i < mats.length; i++) {
-    if (Math.hypot(spot.x - mats[i].x, spot.z - mats[i].z) < 2.2) return false;
-  }
-  for (i = 0; i < wells.length; i++) {
-    if (Math.hypot(spot.x - wells[i].x, spot.z - wells[i].z) < 2.6) return false;
-  }
-  for (i = 0; i < cabinets.length; i++) {
-    if (Math.hypot(spot.x - cabinets[i].x, spot.z - cabinets[i].z) < 2.4) return false;
-  }
+  if (anyNear(holes, spot, 2.4)) return false;
+  if (anyNear(campfires, spot, 2.4)) return false;
+  if (anyNear(beds, spot, 2.4)) return false;
+  if (anyNear(mats, spot, 2.2)) return false;
+  if (anyNear(wells, spot, 2.6)) return false;
+  if (anyNear(cabinets, spot, 2.4)) return false;
   for (i = 0; i < boulders.length; i++) {
     if (boulders[i].hitsLeft > 0 &&
         Math.hypot(spot.x - boulders[i].x, spot.z - boulders[i].z) <
@@ -9304,7 +9174,7 @@ function sitDownAt(spot) {
   S.restY = on ? groundH(x, z) + (spot.kind === "bed" ? 0.88 : 0.09)
     : standingHeight(x, z, S.py);
   restMove = { t: 0, leaving: false, asleep: 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z,
-    face: S.face, turn: on ? Math.atan2(Math.sin(spot.ref.rot - S.face), Math.cos(spot.ref.rot - S.face)) : 0 };
+    face: S.face, turn: on ? IA.MathUtils.turn(S.face, spot.ref.rot) : 0 };
   S.resting = true;
   S.vy = 0; S.grounded = true; S.speedNow = 0;
   refreshHUD();
@@ -9968,9 +9838,7 @@ function update(dt, tNow) {
     if (rr > maxR) { nx = nx / rr * maxR; nz = nz / rr * maxR; }
     S.px = nx; S.pz = nz;
     var targetFace = Math.atan2(mx, mz);
-    var diff = targetFace - S.face;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
+    var diff = IA.MathUtils.turn(S.face, targetFace);
     S.face += diff * Math.min(1, dt * 11);
     S.hunger = clamp(S.hunger - dt * (sprint ? 0.085 : 0.024), 0, 100);
     /* Stamina: walking drains slowly; sprinting, uphill and swimming faster. */

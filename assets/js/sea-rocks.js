@@ -10,12 +10,9 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var Models = InselAdventure.NatureModels, tools = Models.textureTools;
   var SECTORS = 12, noise = new InselAdventure.NoiseField();
-
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
 
   /** Seamless noise around a rock: angle a, height y. */
   function around(seed, a, y, turns, layers) {
@@ -256,12 +253,7 @@
       group.add(mesh);
     });
     Object.keys(foams).forEach(function (key) {
-      var soup = foams[key], g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(soup.pos, 3));
-      g.setAttribute("normal", new THREE.Float32BufferAttribute(soup.nor, 3));
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(soup.uv, 2));
-      g.setAttribute("color", new THREE.Float32BufferAttribute(soup.col, 4));
-      g.setIndex(soup.idx);
+      var soup = foams[key], g = MeshTools.bufferGeometry(THREE, { position: soup.pos, normal: soup.nor, uv: soup.uv, color: soup.col }, soup.idx, { color: 4 });
       var mesh = new THREE.Mesh(g, foamMaterial);
       mesh.renderOrder = 3;
       group.add(mesh);

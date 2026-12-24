@@ -10,37 +10,29 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var tools = InselAdventure.NatureModels.textureTools;
   var RADIUS = 0.78, DEPTH = 0.62;
-
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
 
   var shared = null;
   function materials(THREE) {
     if (shared) return shared;
-    var n = 256, color = new Uint8Array(n * n * 4), bump = new Uint8Array(n * n * 4);
-    for (var y = 0; y < n; y++) {
-      for (var x = 0; x < n; x++) {
-        var u = x / n, v = y / n, i = (y * n + x) * 4;
-        /* Lumps with dark gaps between them, fine crumbs on top. */
-        var lumps = Math.abs(tools.tileFbm(u, v, 14, 14, 2, 811) - 0.5) * 2, fine = tools.tileFbm(u, v, 44, 44, 3, 841);
-        var broad = tools.tileFbm(u, v, 3, 3, 3, 821), crumbs = clamp01(0.30 + Math.sqrt(lumps) * 0.45 + (fine - 0.5) * 0.9);
-        var stone = smooth(0.74, 0.86, tools.tileFbm(u, v, 21, 21, 1, 831)) * 0.6;
-        var tone = 0.42 + crumbs * 0.80 + (broad - 0.5) * 0.35;
-        color[i] = 255 * clamp01(mix(tone * 0.78, 0.80, stone * 0.7));
-        color[i + 1] = 255 * clamp01(mix(tone * 0.76, 0.78, stone * 0.7));
-        color[i + 2] = 255 * clamp01(mix(tone * 0.74, 0.74, stone * 0.7));
-        bump[i] = bump[i + 1] = bump[i + 2] = 255 * clamp01(crumbs + stone * 0.4);
-        /* With the vertex alpha this frays the outer edge into crumbs. */
-        color[i + 3] = 255 * clamp01(0.55 + (crumbs - 0.5) * 0.9);
-        bump[i + 3] = 255;
-      }
-    }
+    var soil = tools.paintSurface(THREE, 256, 256, function (u, v, texel) {
+      /* Lumps with dark gaps between them, fine crumbs on top. */
+      var lumps = Math.abs(tools.tileFbm(u, v, 14, 14, 2, 811) - 0.5) * 2, fine = tools.tileFbm(u, v, 44, 44, 3, 841);
+      var broad = tools.tileFbm(u, v, 3, 3, 3, 821), crumbs = clamp01(0.30 + Math.sqrt(lumps) * 0.45 + (fine - 0.5) * 0.9);
+      var stone = smooth(0.74, 0.86, tools.tileFbm(u, v, 21, 21, 1, 831)) * 0.6;
+      var tone = 0.42 + crumbs * 0.80 + (broad - 0.5) * 0.35;
+      texel[0] = mix(tone * 0.78, 0.80, stone * 0.7);
+      texel[1] = mix(tone * 0.76, 0.78, stone * 0.7);
+      texel[2] = mix(tone * 0.74, 0.74, stone * 0.7);
+      texel[3] = crumbs + stone * 0.4;
+      /* With the vertex alpha this frays the outer edge into crumbs. */
+      texel[4] = 0.55 + (crumbs - 0.5) * 0.9;
+    });
     shared = {
       soil: new THREE.MeshLambertMaterial({
-        map: tools.dataTexture(THREE, color, n, n, true), bumpMap: tools.dataTexture(THREE, bump, n, n, false),
+        map: soil.map, bumpMap: soil.bump,
         bumpScale: 3, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide
       }),
       leaf: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
@@ -87,11 +79,7 @@
     return this.pos.length / 3 - 1;
   };
   Soup.prototype.mesh = function (THREE, material) {
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 4));
-    g.setIndex(this.idx);
+    var g = MeshTools.bufferGeometry(THREE, { position: this.pos, uv: this.uv, color: this.col }, this.idx, { color: 4 });
     g.computeVertexNormals();
     var m = new THREE.Mesh(g, material);
     m.receiveShadow = true;

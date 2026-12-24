@@ -21,6 +21,20 @@
   var lerp = MathUtils.lerp;
   var smooth = MathUtils.smooth;
 
+  /* Rivers and trails find their nearest segments through grids of this cell. */
+  var GRID_CELL = 180;
+  function gridKey(x, z) { return Math.floor(x / GRID_CELL) + "," + Math.floor(z / GRID_CELL); }
+  /** Enter a segment into every cell it comes closer to than pad. */
+  function addToGrid(grid, index, ax, az, bx, bz, pad) {
+    var x1 = Math.floor((Math.max(ax, bx) + pad) / GRID_CELL), z1 = Math.floor((Math.max(az, bz) + pad) / GRID_CELL);
+    for (var gx = Math.floor((Math.min(ax, bx) - pad) / GRID_CELL); gx <= x1; gx++) {
+      for (var gz = Math.floor((Math.min(az, bz) - pad) / GRID_CELL); gz <= z1; gz++) {
+        var key = gx + "," + gz;
+        (grid[key] = grid[key] || []).push(index);
+      }
+    }
+  }
+
   /** Deterministic value-noise field used by terrain and biome rules. */
   class NoiseField {
     hash(ix, iz) {
@@ -414,22 +428,12 @@
         var segmentIndex = this.segments.length;
         this.segments.push(segment);
         var pad = river.valley + 60;
-        var gx0 = Math.floor((Math.min(segment.a.x, segment.b.x) - pad) / 180);
-        var gx1 = Math.floor((Math.max(segment.a.x, segment.b.x) + pad) / 180);
-        var gz0 = Math.floor((Math.min(segment.a.z, segment.b.z) - pad) / 180);
-        var gz1 = Math.floor((Math.max(segment.a.z, segment.b.z) + pad) / 180);
-        for (var gx = gx0; gx <= gx1; gx++) {
-          for (var gz = gz0; gz <= gz1; gz++) {
-            var key = gx + "," + gz;
-            if (!this.grid[key]) this.grid[key] = [];
-            this.grid[key].push(segmentIndex);
-          }
-        }
+        addToGrid(this.grid, segmentIndex, segment.a.x, segment.a.z, segment.b.x, segment.b.z, pad);
       }
     }
 
     info(x, z) {
-      var cell = this.grid[Math.floor(x / 180) + "," + Math.floor(z / 180)];
+      var cell = this.grid[gridKey(x, z)];
       if (!cell) return null;
       var best = null, bestT = 0, bestDistance2 = 1e18;
       for (var i = 0; i < cell.length; i++) {
@@ -952,7 +956,6 @@
       return h;
     }
 
-
     /**
      * Build smoothed trail elevation profiles and a spatial grid. Trails are
      * the guaranteed traversable routes through cliff country: near a trail
@@ -1014,24 +1017,14 @@
           var segmentIndex = this.trailSegments.length;
           this.trailSegments.push(segment);
           var pad = 64;
-          var gx0 = Math.floor((Math.min(segment.ax, segment.bx) - pad) / 180);
-          var gx1 = Math.floor((Math.max(segment.ax, segment.bx) + pad) / 180);
-          var gz0 = Math.floor((Math.min(segment.az, segment.bz) - pad) / 180);
-          var gz1 = Math.floor((Math.max(segment.az, segment.bz) + pad) / 180);
-          for (var gx = gx0; gx <= gx1; gx++) {
-            for (var gz = gz0; gz <= gz1; gz++) {
-              var key = gx + "," + gz;
-              if (!this.trailGrid[key]) this.trailGrid[key] = [];
-              this.trailGrid[key].push(segmentIndex);
-            }
-          }
+          addToGrid(this.trailGrid, segmentIndex, segment.ax, segment.az, segment.bx, segment.bz, pad);
         }
       }, this);
     }
 
     /** Nearest trail point: distance plus smoothed profile height. */
     trailInfoAt(x, z) {
-      var cell = this.trailGrid[Math.floor(x / 180) + "," + Math.floor(z / 180)];
+      var cell = this.trailGrid[gridKey(x, z)];
       if (!cell) return null;
       var best = null;
       for (var i = 0; i < cell.length; i++) {

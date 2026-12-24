@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("../assets/js/core.js");
 const { LAND, SEA, LandAnimal, SeaAnimal, inhabitant } = require("../assets/js/wildlife-rules.js");
 
 function random(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }

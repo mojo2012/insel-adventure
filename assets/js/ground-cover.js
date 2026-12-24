@@ -11,11 +11,8 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var tools = InselAdventure.NatureModels.textureTools;
-
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
 
   /* ---------- Ground textures: alpha holds the surface height ---------- */
   var SIZE = 512;
@@ -566,10 +563,7 @@
       tube(sx, sz, lx, lz, top - head - 0.05, top - 0.07, 0.016, 0.016, 5, [0.13, 0.055, 0.020]);
       tube(sx, sz, lx, lz, top - 0.07, top - 0.05, 0.016, 0.004, 5, [0.15, 0.07, 0.03]);
     }
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(index);
+    var g = MeshTools.bufferGeometry(THREE, { position: pos, color: col }, index);
     g.computeVertexNormals();
     return g;
   }

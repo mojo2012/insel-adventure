@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("../assets/js/core.js");
 const { ACTIONS, gait, footPath, reachFor } = require("../assets/js/player-animation.js");
 
 test("feet stay in place on the ground at every speed", () => {

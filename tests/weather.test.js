@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("../assets/js/core.js");
 const { WeatherModel, KINDS } = require("../assets/js/weather.js");
 
 test("the same hour of a game always has the same weather", () => {

@@ -10,6 +10,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
   var TAU = Math.PI * 2;
 
   /* Speeds in m/s, distances in metres; herd: smallest and largest group. */
@@ -25,8 +26,7 @@
     turtle: { speed: 0.6, fast: 1.3, turn: 0.9, min: 2.0, far: 25, orbit: 0, keep: 3, level: 0.45, herd: [1, 2] }
   };
 
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function wrap(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+  function wrap(a) { return MathUtils.turn(0, a); }
 
   class LandAnimal {
     /** home: { x, z }; random returns 0..1. */

@@ -9,9 +9,9 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp;
   var tools = InselAdventure.NatureModels.textureTools;
 
-  function mix(a, b, t) { return a + (b - a) * t; }
   function add(p, d, s) { return [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s]; }
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function unit(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
@@ -92,7 +92,6 @@
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
     return g;
   };
-
 
   /**
    * One mushroom fruit body at `at`: tapered stem, domed or funnel cap

@@ -10,13 +10,9 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth, source = InselAdventure.SeededRandom.source;
   var Rules = InselAdventure.WildlifeRules;
   var CELL = 105, SEA_CELL = 150, SHOW = 125, DROP = 165;
-
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function smooth(a, b, v) { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
-  function source(seed) { var s = (seed >>> 0) % 2147483646 + 1; return function () { return (s = s * 16807 % 2147483647) / 2147483647; }; }
 
   /* ---------- Bones ---------- */
   var PHASE = { walk: [0.25, 0.75, 0, 0.5], run: [0.52, 0.62, 0, 0.12] };   // front left, front right, hind left, hind right
@@ -48,7 +44,7 @@
     var front = ground(brain.x + sin * reach, brain.z + cos * reach), back = ground(brain.x - sin * reach, brain.z - cos * reach), pitch = Math.atan2(back - front, reach * 2);
     a.pitch += (clamp(pitch, -0.7, 0.7) - a.pitch) * Math.min(1, dt * 8);
     var y = (front + back) / 2; a.y = a.y == null || Math.abs(a.y - y) > 2 ? y : a.y + (y - a.y) * Math.min(1, dt * 12);
-    var turn = Math.atan2(Math.sin(brain.heading - a.heading), Math.cos(brain.heading - a.heading)); a.heading += turn * Math.min(1, dt * 8);
+    var turn = MathUtils.turn(a.heading, brain.heading); a.heading += turn * Math.min(1, dt * 8);
     m.root.position.set(brain.x, a.y, brain.z); m.root.rotation.set(a.pitch, a.heading, 0, "YXZ");
 
     var swing = Math.sin(a.phase * Math.PI * 2), bob = moving * (gait.bob * (1 + running * 3)) * Math.sin(a.phase * Math.PI * 4 - running * 1.2);

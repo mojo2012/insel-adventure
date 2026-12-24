@@ -17,6 +17,10 @@
       return Math.max(min, Math.min(max, value));
     }
 
+    static clamp01(value) {
+      return value < 0 ? 0 : value > 1 ? 1 : value;
+    }
+
     static lerp(a, b, t) {
       return a + (b - a) * t;
     }
@@ -27,6 +31,11 @@
       return t * t * (3 - 2 * t);
     }
 
+    /** Shortest signed turn from one heading to another, -PI..PI. */
+    static turn(from, to) {
+      return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+    }
+
     static roundTo(value, digits) {
       var factor = Math.pow(10, digits);
       return Math.round(value * factor) / factor;
@@ -35,6 +44,12 @@
 
   /** Deterministic random source used for reproducible world generation. */
   class SeededRandom {
+    /** The same source as a plain function returning the next number. */
+    static source(seed) {
+      var random = new SeededRandom(seed);
+      return function () { return random.next(); };
+    }
+
     constructor(seed) {
       this.state = seed | 0;
     }
@@ -583,7 +598,6 @@
     }
   }
 
-
   /**
    * Sea-life balance: real-world sizes and the two chance rules the
    * player asked for. Everything here is pure and unit-tested; the
@@ -657,7 +671,6 @@
   SeaLifeRules.RESPAWN_HOURS = Object.freeze({
     fish: 1.5, crab: 2.5, starfish: 4, shell: 3
   });
-
 
   /**
    * Forage and placement rules: where things may lie, and what may be

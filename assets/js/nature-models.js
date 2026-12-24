@@ -12,18 +12,9 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var randomSource = InselAdventure.SeededRandom.source;
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
-  function randomSource(seed) {
-    return function () {
-      seed = (seed + 0x6D2B79F5) | 0;
-      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
-  function mix(a, b, t) { return a + (b - a) * t; }
   function hash(x, y, s) {
     var n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 974634211);
     n = Math.imul(n ^ (n >>> 13), 1274126177);
@@ -171,28 +162,42 @@
     return dataTexture(THREE, data, cell * 2, cell * 2, true);
   }
 
-  /** Bark with deep vertical furrows; height in the second texture. */
-  function barkTextures(THREE) {
-    var w = 256, h = 512, color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4);
+  /**
+   * Paint a colour and a height texture together. shade(u, v, texel) sets
+   * texel to red, green, blue, height and, if needed, opacity, each 0..1.
+   */
+  function paintSurface(THREE, w, h, shade) {
+    var color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4), texel = [0, 0, 0, 0, 1];
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
-        var u = x / w, v = y / h, i = (y * w + x) * 4;
-        var warp = tileFbm(u, v, 3, 4, 3, 11) * 0.16;
-        /* Long plates: ridged noise stretched along the trunk. */
-        var a = Math.abs(tileFbm(u + warp, v, 9, 3, 3, 23) * 2 - 1);
-        var b = Math.abs(tileFbm(u + warp, v + warp, 14, 9, 2, 37) * 2 - 1);
-        var fine = tileFbm(u, v, 32, 24, 3, 51);
-        var height = clamp01(smooth(0.02, 0.32, a) * 0.62 + smooth(0, 0.3, b) * 0.22 + fine * 0.22);
-        var moss = smooth(0.56, 0.74, tileFbm(u, v, 4, 3, 4, 71)) * 0.45;
-        var tone = 0.52 + height * 0.50 + (fine - 0.5) * 0.20;
-        color[i] = 255 * clamp01(mix(0.66, 0.52, moss) * tone);
-        color[i + 1] = 255 * clamp01(mix(0.70, 0.66, moss) * tone);
-        color[i + 2] = 255 * clamp01(mix(0.74, 0.44, moss) * tone);
-        bump[i] = bump[i + 1] = bump[i + 2] = 255 * height;
-        color[i + 3] = bump[i + 3] = 255;
+        var i = (y * w + x) * 4;
+        shade(x / w, y / h, texel);
+        for (var k = 0; k < 3; k++) {
+          color[i + k] = 255 * clamp01(texel[k]);
+          bump[i + k] = 255 * clamp01(texel[3]);
+        }
+        color[i + 3] = 255 * clamp01(texel[4]);
+        bump[i + 3] = 255;
       }
     }
-    var out = { map: dataTexture(THREE, color, w, h, true), bump: dataTexture(THREE, bump, w, h, false) };
+    return { map: dataTexture(THREE, color, w, h, true), bump: dataTexture(THREE, bump, w, h, false) };
+  }
+  /** Bark with deep vertical furrows; height in the second texture. */
+  function barkTextures(THREE) {
+    var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
+      var warp = tileFbm(u, v, 3, 4, 3, 11) * 0.16;
+      /* Long plates: ridged noise stretched along the trunk. */
+      var a = Math.abs(tileFbm(u + warp, v, 9, 3, 3, 23) * 2 - 1);
+      var b = Math.abs(tileFbm(u + warp, v + warp, 14, 9, 2, 37) * 2 - 1);
+      var fine = tileFbm(u, v, 32, 24, 3, 51);
+      var height = clamp01(smooth(0.02, 0.32, a) * 0.62 + smooth(0, 0.3, b) * 0.22 + fine * 0.22);
+      var moss = smooth(0.56, 0.74, tileFbm(u, v, 4, 3, 4, 71)) * 0.45;
+      var tone = 0.52 + height * 0.50 + (fine - 0.5) * 0.20;
+      texel[0] = mix(0.66, 0.52, moss) * tone;
+      texel[1] = mix(0.70, 0.66, moss) * tone;
+      texel[2] = mix(0.74, 0.44, moss) * tone;
+      texel[3] = height;
+    });
     out.map.repeat.set(2, 3);
     out.bump.repeat.set(2, 3);
     return out;
@@ -406,12 +411,7 @@
   };
   Builder.prototype.quad = function (a, b, c, d) { this.idx.push(a, b, c, a, c, d); };
   Builder.prototype.build = function (THREE) {
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
-    g.setIndex(this.idx);
+    var g = MeshTools.bufferGeometry(THREE, { position: this.pos, normal: this.nor, uv: this.uv, color: this.col }, this.idx);
     return g;
   };
 
@@ -598,22 +598,17 @@
   }
   /** Palm bark: grey-brown with uneven leaf scars and fine fibres. */
   function palmBarkTextures(THREE) {
-    var w = 256, h = 512, rings = 11, color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4);
-    for (var y = 0; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        var u = x / w, v = y / h, i = (y * w + x) * 4;
-        var wave = (tileFbm(u, v, 4, 5, 3, 901) - 0.5) * 0.9 + Math.sin(u * 6.28318 + 1) * 0.12;
-        var pos = v * rings + wave, cell = pos - Math.floor(pos), deep = 0.55 + 0.45 * hash(((Math.floor(pos) % rings) + rings) % rings, 3, 7);
-        var scar = smooth(0.16, 0.02, Math.abs(cell - 0.12)) * deep, lip = smooth(0.12, 0.0, Math.abs(cell - 0.30));
-        var fibre = tileFbm(u, v, 46, 14, 3, 911), blotch = tileFbm(u, v, 4, 6, 4, 921), split = smooth(0.05, 0, Math.abs(tileFbm(u, v, 22, 5, 2, 931) - 0.5)) * 0.35;
-        var height = clamp01(0.55 + (fibre - 0.5) * 0.45 - scar * 0.55 + lip * 0.22 - split);
-        var tone = 0.36 + height * 0.55 + (blotch - 0.5) * 0.34;
-        color[i] = 255 * clamp01(tone * 0.95); color[i + 1] = 255 * clamp01(tone * 0.90); color[i + 2] = 255 * clamp01(tone * 0.82);
-        bump[i] = bump[i + 1] = bump[i + 2] = 255 * height;
-        color[i + 3] = bump[i + 3] = 255;
-      }
-    }
-    var out = { map: dataTexture(THREE, color, w, h, true), bump: dataTexture(THREE, bump, w, h, false) };
+    var rings = 11;
+    var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
+      var wave = (tileFbm(u, v, 4, 5, 3, 901) - 0.5) * 0.9 + Math.sin(u * 6.28318 + 1) * 0.12;
+      var pos = v * rings + wave, cell = pos - Math.floor(pos), deep = 0.55 + 0.45 * hash(((Math.floor(pos) % rings) + rings) % rings, 3, 7);
+      var scar = smooth(0.16, 0.02, Math.abs(cell - 0.12)) * deep, lip = smooth(0.12, 0.0, Math.abs(cell - 0.30));
+      var fibre = tileFbm(u, v, 46, 14, 3, 911), blotch = tileFbm(u, v, 4, 6, 4, 921), split = smooth(0.05, 0, Math.abs(tileFbm(u, v, 22, 5, 2, 931) - 0.5)) * 0.35;
+      var height = clamp01(0.55 + (fibre - 0.5) * 0.45 - scar * 0.55 + lip * 0.22 - split);
+      var tone = 0.36 + height * 0.55 + (blotch - 0.5) * 0.34;
+      texel[0] = tone * 0.95; texel[1] = tone * 0.90; texel[2] = tone * 0.82;
+      texel[3] = height;
+    });
     out.map.repeat.set(1, 5); out.bump.repeat.set(1, 5);
     return out;
   }
@@ -1120,6 +1115,6 @@
 
   InselAdventure.NatureModels = {
     create: create, foliage: foliage, rock: rock, creaseNormals: creaseNormals,
-    textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, drawLeaf: drawLeaf }
+    textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf }
   };
 })(typeof window !== "undefined" ? window : globalThis);

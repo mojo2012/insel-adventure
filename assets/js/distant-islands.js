@@ -27,25 +27,9 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   /* ---------- small deterministic helpers ---------- */
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function clamp01(v) { return clamp(v, 0, 1); }
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function smooth(a, b, v) {
-    var t = clamp01((v - a) / (b - a));
-    return t * t * (3 - 2 * t);
-  }
-  function mulberry(seed) {
-    var s = seed >>> 0;
-    return function () {
-      s = (s + 0x6D2B79F5) >>> 0;
-      var t = s;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
   function hash2(x, y, seed) {
     var h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) +
       Math.imul(seed | 0, 1442695041);
@@ -442,14 +426,7 @@
     this.index.push(a, b, c);
   };
   Builder.prototype.build = function (THREE) {
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute("position",
-      new THREE.BufferAttribute(new Float32Array(this.pos), 3));
-    geo.setAttribute("color",
-      new THREE.BufferAttribute(new Float32Array(this.col), 3));
-    geo.setAttribute("uv",
-      new THREE.BufferAttribute(new Float32Array(this.uv), 2));
-    geo.setIndex(this.index);
+    var geo = MeshTools.bufferGeometry(THREE, { position: this.pos, color: this.col, uv: this.uv }, this.index);
     geo.computeVertexNormals();
     return geo;
   };
@@ -482,7 +459,7 @@
     }
 
     SPECS.forEach(function (spec) {
-      var rng = mulberry(spec.seed * 7919);
+      var rng = InselAdventure.SeededRandom.source(spec.seed * 7919);
       var cx = D(spec.x), cz = D(spec.z);
 
       function worldVertex(x, z, h) {

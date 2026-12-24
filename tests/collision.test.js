@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("../assets/js/core.js");
 const { CollisionGrid, ellipsoidFootprint } = require("../assets/js/collision.js");
 
 test("solid shapes push the player out, also along a capsule", () => {

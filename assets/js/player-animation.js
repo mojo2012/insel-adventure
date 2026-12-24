@@ -15,10 +15,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function smooth(a, b, v) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   /* ---------- Work movements ----------
      duration: whole movement in seconds; impact: when the tool or hand does
@@ -247,9 +244,9 @@
     var THIGH = -parts.kneeL.position.y, SHIN = -parts.footL.position.y;
     var ANKLE = 0.095, HAND = 0.108;   // ankle above the sole, wrist to the middle of the grip
     var V = THREE.Vector3, Q = THREE.Quaternion;
-    var current = pose(), from = pose(), target = pose();
+    var current = pose(), from = pose();
     var fade = 1, fadeTime = 0.2, state = "", phase = 0, speed = 0, lean = 0, turn = 0, lastFace = null;
-    var dip = 0, dipSpeed = 0, lastVy = 0, tool = { w: 0, p: new V(), q: new Q() };
+    var dip = 0, dipSpeed = 0, tool = { w: 0, p: new V(), q: new Q() };
     var toolRest = {}, slope = 0, clock = 0;
     Object.keys(parts.handTools).forEach(function (type) { toolRest[type] = parts.handTools[type].rotation.x; });
 
@@ -490,7 +487,7 @@
      * as it can so that the wrist stays straight; slide moves the fist along it.
      */
     function holdTool(type, weight, both, slide) {
-      var held = parts.handTools[type], range = FIST[type], middle = (range[0] + range[1]) / 2, theta = toolRest[type], wrist = 0;
+      var held = parts.handTools[type], range = FIST[type], middle = (range[0] + range[1]) / 2, theta = toolRest[type];
       if (!held) return;
       for (var round = 0; round < 3; round++) {
         q2.copy(tool.q).multiply(q3.setFromAxisAngle(v3.set(1, 0, 0), -theta));
@@ -504,7 +501,7 @@
           q1.copy(spineQ).multiply(parts.armR.quaternion).multiply(parts.elbowR.quaternion).invert();
           axisY.set(0, 1, 0).applyQuaternion(tool.q).applyQuaternion(q1);
           theta = Math.atan2(axisY.z, axisY.y);
-          theta = clamp(middle + Math.atan2(Math.sin(theta - middle), Math.cos(theta - middle)), range[0], range[1]);
+          theta = clamp(middle + MathUtils.turn(middle, theta), range[0], range[1]);
           parts.armR.quaternion.copy(keepArm); parts.elbowR.quaternion.copy(keepElbow);
         }
       }
@@ -542,7 +539,7 @@
       clock = t;
       speed += (input.speed - speed) * (1 - Math.exp(-dt * 9));
       if (lastFace == null) lastFace = input.face;
-      var df = Math.atan2(Math.sin(input.face - lastFace), Math.cos(input.face - lastFace));
+      var df = MathUtils.turn(lastFace, input.face);
       lastFace = input.face;
       turn += (clamp(df / Math.max(dt, 0.001), -5, 5) - turn) * (1 - Math.exp(-dt * 7));
       lean = clamp(turn * speed * 0.006, -0.22, 0.22);

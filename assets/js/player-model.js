@@ -14,6 +14,9 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+  var MeshTools = InselAdventure.MeshTools, polygonise = MeshTools.polygonise, fields = MeshTools.fields;
+  var smin = fields.smin, smax = fields.smax, ellipsoid = fields.ellipsoid, cone = fields.cone, box = fields.box;
 
   /* ---------- Skeleton layout (bind pose) ---------- */
   var HIPS_Y = 0.96, SPINE_Y = 1.08, HEAD_Y = 1.58;
@@ -27,36 +30,6 @@
     legL: 10, kneeL: 11, footL: 12, legR: 13, kneeR: 14, footR: 15 };
 
   /* ---------- Distance field helpers ---------- */
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function smooth(a, b, v) {
-    var t = clamp((v - a) / (b - a), 0, 1);
-    return t * t * (3 - 2 * t);
-  }
-  /** Smooth union / subtraction with blend radius k. */
-  function smin(a, b, k) {
-    var h = Math.max(k - Math.abs(a - b), 0) / k;
-    return Math.min(a, b) - h * h * k * 0.25;
-  }
-  function smax(a, b, k) { return -smin(-a, -b, k); }
-  function ellipsoid(x, y, z, cx, cy, cz, rx, ry, rz) {
-    x -= cx; y -= cy; z -= cz;
-    var k0 = Math.hypot(x / rx, y / ry, z / rz);
-    if (k0 < 1e-6) return -Math.min(rx, ry, rz);
-    return k0 * (k0 - 1) / Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
-  }
-  /** Capsule with linearly changing radius. */
-  function cone(x, y, z, ax, ay, az, bx, by, bz, ra, rb) {
-    var dx = bx - ax, dy = by - ay, dz = bz - az;
-    var t = clamp(((x - ax) * dx + (y - ay) * dy + (z - az) * dz) /
-      (dx * dx + dy * dy + dz * dz), 0, 1);
-    return Math.hypot(x - ax - dx * t, y - ay - dy * t, z - az - dz * t) - mix(ra, rb, t);
-  }
-  function box(x, y, z, cx, cy, cz, hx, hy, hz, r) {
-    var qx = Math.abs(x - cx) - hx + r, qy = Math.abs(y - cy) - hy + r, qz = Math.abs(z - cz) - hz + r;
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) +
-      Math.min(Math.max(qx, qy, qz), 0) - r;
-  }
   /** Catmull-Rom lookup in rows [key, v1, v2, ...] with ascending keys. */
   function curve(table, key, column) {
     var n = table.length;
@@ -358,73 +331,6 @@
     d = Math.min(d, cone(ax, y, z, SHOULDER.x, SHOULDER.y, 0,
       SHOULDER.x + Math.sin(ARM_BIND) * 0.6, SHOULDER.y - Math.cos(ARM_BIND) * 0.6, 0, 0.068, 0.035));
     return Math.min(d, box(x, y, z, 0, 1.25, -0.20, 0.125, 0.16, 0.075, 0.04));
-  }
-
-  /* ---------- Polygonisation ---------- */
-  /** Surface nets over bounds [x0,y0,z0,x1,y1,z1]; returns positions, normals, indices. */
-  function polygonise(field, bounds, cell) {
-    var nx = Math.ceil((bounds[3] - bounds[0]) / cell) + 1;
-    var ny = Math.ceil((bounds[4] - bounds[1]) / cell) + 1;
-    var nz = Math.ceil((bounds[5] - bounds[2]) / cell) + 1;
-    var values = new Float32Array(nx * ny * nz), i, j, k;
-    /* Probe blocks first and only sample finely where the surface can be. */
-    var block = 4, reach = block * cell * 0.87 * 1.7;
-    for (var bk = 0; bk < nz; bk += block) for (var bj = 0; bj < ny; bj += block) for (var bi = 0; bi < nx; bi += block) {
-      var mid = (block - 1) / 2;
-      var probe = field(bounds[0] + (bi + mid) * cell, bounds[1] + (bj + mid) * cell, bounds[2] + (bk + mid) * cell);
-      var near = Math.abs(probe) < reach;
-      for (k = bk; k < Math.min(bk + block, nz); k++) for (j = bj; j < Math.min(bj + block, ny); j++) for (i = bi; i < Math.min(bi + block, nx); i++) {
-        values[i + j * nx + k * nx * ny] = near
-          ? field(bounds[0] + i * cell, bounds[1] + j * cell, bounds[2] + k * cell) : probe;
-      }
-    }
-    var sx = 1, sy = nx, sz = nx * ny;
-    var ids = new Int32Array(values.length).fill(-1);
-    var pos = [], nor = [], idx = [];
-    var corners = [0, sx, sy, sx + sy, sz, sx + sz, sy + sz, sx + sy + sz];
-    var e = cell * 0.3;
-    for (k = 0; k < nz - 1; k++) for (j = 0; j < ny - 1; j++) for (i = 0; i < nx - 1; i++) {
-      var base = i + j * sy + k * sz, inside = 0, c;
-      for (c = 0; c < 8; c++) if (values[base + corners[c]] < 0) inside++;
-      if (inside === 0 || inside === 8) continue;
-      /* Average of the edge crossings. */
-      var px = 0, py = 0, pz = 0, hits = 0;
-      for (c = 0; c < 8; c++) for (var axis = 1; axis < 8; axis <<= 1) {
-        if (c & axis) continue;
-        var va = values[base + corners[c]], vb = values[base + corners[c | axis]];
-        if ((va < 0) === (vb < 0)) continue;
-        var t = va / (va - vb);
-        px += (c & 1) + (axis === 1 ? t : 0);
-        py += (c >> 1 & 1) + (axis === 2 ? t : 0);
-        pz += (c >> 2 & 1) + (axis === 4 ? t : 0);
-        hits++;
-      }
-      px = bounds[0] + (i + px / hits) * cell;
-      py = bounds[1] + (j + py / hits) * cell;
-      pz = bounds[2] + (k + pz / hits) * cell;
-      var gx = field(px + e, py, pz) - field(px - e, py, pz);
-      var gy = field(px, py + e, pz) - field(px, py - e, pz);
-      var gz = field(px, py, pz + e) - field(px, py, pz - e);
-      var gl = Math.hypot(gx, gy, gz) || 1;
-      gx /= gl; gy /= gl; gz /= gl;
-      /* Pull the vertex onto the surface to recover fine detail. */
-      var off = clamp(field(px, py, pz), -cell * 0.4, cell * 0.4);
-      ids[base] = pos.length / 3;
-      pos.push(px - gx * off, py - gy * off, pz - gz * off);
-      nor.push(gx, gy, gz);
-    }
-    function quad(a, b, c2, d, flip) {
-      a = ids[a]; b = ids[b]; c2 = ids[c2]; d = ids[d];
-      if (a < 0 || b < 0 || c2 < 0 || d < 0) return;
-      if (flip) idx.push(a, c2, b, a, d, c2); else idx.push(a, b, c2, a, c2, d);
-    }
-    for (k = 1; k < nz - 1; k++) for (j = 1; j < ny - 1; j++) for (i = 1; i < nx - 1; i++) {
-      var o = i + j * sy + k * sz, s = values[o] < 0;
-      if (s !== values[o + sx] < 0) quad(o, o - sy, o - sy - sz, o - sz, !s);
-      if (s !== values[o + sy] < 0) quad(o, o - sz, o - sz - sx, o - sx, !s);
-      if (s !== values[o + sz] < 0) quad(o, o - sx, o - sx - sy, o - sy, !s);
-    }
-    return { pos: pos, nor: nor, idx: idx };
   }
 
   /* ---------- Skin weights: fill w with [bone, weight, ...] ---------- */
@@ -901,13 +807,7 @@
 
     var triangles = 0;
     Object.keys(buffers).forEach(function (name) {
-      var b = buffers[name], geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3));
-      geo.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
-      geo.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
-      geo.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(b.si, 4));
-      geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(b.sw, 4));
-      geo.setIndex(b.idx);
+      var b = buffers[name], geo = MeshTools.bufferGeometry(THREE, { position: b.pos, normal: b.nor, color: b.col, skinIndex: b.si, skinWeight: b.sw }, b.idx);
       triangles += b.idx.length / 3;
       var mesh = new THREE.SkinnedMesh(geo, materials[b.material]);
       mesh.normalizeSkinWeights();
@@ -981,5 +881,5 @@
     return { root: root, parts: parts, triangles: triangles };
   }
 
-  InselAdventure.PlayerModel = { create: create, polygonise: polygonise };
+  InselAdventure.PlayerModel = { create: create };
 })(typeof window !== "undefined" ? window : globalThis);

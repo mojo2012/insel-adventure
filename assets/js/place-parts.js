@@ -9,11 +9,8 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var Models = InselAdventure.NatureModels, tools = Models.textureTools, Wreck = InselAdventure.WreckModel;
-
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
 
   /* ---------- Carved reliefs ---------- */
   /** Glyph blocks in the manner of old stone calendars, drawn as heights. */
@@ -303,12 +300,7 @@
     var THREE = this.THREE, mats = this.mats, self = this;
     Object.keys(this.builders).forEach(function (name) { if (self.builders[name].pos.length) group.add(self.builders[name].mesh(mats[name])); });
     Object.keys(this.stoneParts).forEach(function (name) {
-      var part = self.stoneParts[name], g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(part.pos, 3));
-      g.setAttribute("normal", new THREE.Float32BufferAttribute(part.nor, 3));
-      g.setAttribute("color", new THREE.Float32BufferAttribute(part.col, 3));
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(part.uv, 2));
-      g.setIndex(part.idx);
+      var part = self.stoneParts[name], g = MeshTools.bufferGeometry(THREE, { position: part.pos, normal: part.nor, color: part.col, uv: part.uv }, part.idx);
       var mesh = new THREE.Mesh(g, mats[name]);
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
@@ -330,7 +322,7 @@
   /* ---------- Caves ---------- */
   /** Rock of a cave as a mesh in the cave's local frame, with daylight. */
   function caveGeometry(THREE, field, cell) {
-    var b = field.bounds, m = InselAdventure.PlayerModel.polygonise(function (x, y, z) { return field.solidLocal(x, y, z); }, [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1], cell);
+    var b = field.bounds, m = MeshTools.polygonise(function (x, y, z) { return field.solidLocal(x, y, z); }, [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1], cell);
     var count = m.pos.length / 3, skin = new Uint8Array(count), day = new Float32Array(count), col = new Float32Array(count * 3), i;
     for (i = 0; i < count; i++) {
       var x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2];
@@ -342,12 +334,7 @@
     }
     var idx = [];
     for (i = 0; i < m.idx.length; i += 3) if (!(skin[m.idx[i]] && skin[m.idx[i + 1]] && skin[m.idx[i + 2]])) idx.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]);
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(m.pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(m.nor, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    g.setAttribute("aDay", new THREE.BufferAttribute(day, 1));
-    g.setIndex(idx);
+    var g = MeshTools.bufferGeometry(THREE, { position: m.pos, normal: m.nor, color: col, aDay: day }, idx);
     return g;
   }
   /** The material reads its daylight per vertex instead of from the scene. */
@@ -384,9 +371,7 @@
         nor.push(n.getX(j), n.getY(j), n.getZ(j)); uv.push(t[1], t[2]); day.push(d.getX(j));
       });
     }
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("aDay", new THREE.Float32BufferAttribute(day, 1));
+    var g = MeshTools.bufferGeometry(THREE, { position: pos, normal: nor, uv: uv, aDay: day });
     var mesh = new THREE.Mesh(g, material);
     mesh.receiveShadow = true;
     return mesh;
@@ -395,7 +380,7 @@
   function paintingMaterial(THREE, kind) {
     var w = 512, h = 256, canvas = document.createElement("canvas"), g, r = tools.randomSource(kind.length * 77 + kind.charCodeAt(0));
     canvas.width = w; canvas.height = h; g = canvas.getContext("2d");
-    var red = "rgba(122,42,20,", black = "rgba(28,20,16,", white = "rgba(214,200,170,", ochre = "rgba(176,104,30,";
+    var red = "rgba(122,42,20,", black = "rgba(28,20,16,", ochre = "rgba(176,104,30,";
     function stroke(color, width, points) {
       /* Dabbed on with a finger: many soft dots along the line. */
       for (var i = 0; i + 1 < points.length; i++) {

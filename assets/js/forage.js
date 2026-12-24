@@ -97,13 +97,7 @@
       if (cellCache[key]) return cellCache[key];
       var items = [];
       var seed = (cx * 2246822519) ^ (cz * 3266489917) ^ 0x2f6e;
-      var local = seed | 0;
-      function lrnd() {
-        local = local + 0x6D2B79F5 | 0;
-        var t = Math.imul(local ^ local >>> 15, 1 | local);
-        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-        return ((t ^ t >>> 14) >>> 0) / 4294967296;
-      }
+      var lrnd = InselAdventure.SeededRandom.source(seed);
       var mushrooms = 0, flowers = 0;
       for (var i = 0; i < 30 && (mushrooms < 5 || flowers < 6); i++) {
         var x = cx * CELL + lrnd() * CELL;

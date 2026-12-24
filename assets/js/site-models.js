@@ -10,13 +10,11 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   var CLAY = [0.36, 0.17, 0.09], CLAY2 = [0.42, 0.27, 0.15], GOLD = [0.95, 0.66, 0.22];
   var BAMBOO = [0.74, 0.62, 0.42], GREY = [0.60, 0.56, 0.50], DARK = [0.40, 0.33, 0.27], ROPE = [0.42, 0.34, 0.21];
 
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function smooth(a, b, v) { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
   function wave(s, seed) { return 0.5 + 0.28 * Math.sin(s * 0.9 + seed) + 0.22 * Math.sin(s * 2.3 + seed * 1.7); }
 
   /* ---------- Masonry ---------- */
@@ -207,7 +205,7 @@
 
   /* ---------- Mountain fortress ---------- */
   function fortress(site) {
-    var kit = site.kit, r = kit.r, i, o = { h: 3.0, thick: 1.1, course: 0.62, length: 1.05, wild: 0.13, ruin: 0.45, y: -0.1, tone: 0.9 };
+    var kit = site.kit, i, o = { h: 3.0, thick: 1.1, course: 0.62, length: 1.05, wild: 0.13, ruin: 0.45, y: -0.1, tone: 0.9 };
     function make(p) { return Object.assign({}, o, p); }
     /* Ring wall, gate towards the slope. */
     wall(site, -15, 12, 15, 12, make({ gaps: [{ at: 15, half: 1.0, h: 2.45 }], h: 3.3, ruin: 0.3 }));
@@ -530,9 +528,9 @@
     floors(-15.4, 13.6, SHIP.deck); floors(-15.9, SHIP.quarter, SHIP.deck + SHIP.cabin);
     /* Sides: hull below, bulwark above. */
     for (side = -1; side <= 1; side += 2) for (var x = -15.4; x < 15; x += 1.5) {
-      var mid = x + 0.75, t = clamp(mid / SHIP.length + 0.5, 0, 1), edge = halfAt(mid, SHIP.deck) + 0.12, off = -SHIP.roll * edge * side, rail = shipRail(t) + off, bottom = -7;
-      if (side < 0 && mid > -6.8 && mid < -1.5) bottom = SHIP.deck - 0.4 + off;      // way into the hold
-      if (side < 0 && mid > 2.2 && mid < 5.6) rail = SHIP.deck - 0.2 + off;          // broken rail with the mast
+      var mid = x + 0.75, t = clamp(mid / SHIP.length + 0.5, 0, 1), edge = halfAt(mid, SHIP.deck) + 0.12, tilt = -SHIP.roll * edge * side, rail = shipRail(t) + tilt, bottom = -7;
+      if (side < 0 && mid > -6.8 && mid < -1.5) bottom = SHIP.deck - 0.4 + tilt;      // way into the hold
+      if (side < 0 && mid > 2.2 && mid < 5.6) rail = SHIP.deck - 0.2 + tilt;          // broken rail with the mast
       solid(mid, side * edge * cr, 0.77, 0.16, bottom, rail);
     }
     solid(-15.9, 0, 0.2, 3, -7, shipRail(0));

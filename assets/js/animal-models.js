@@ -11,19 +11,13 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var tools = InselAdventure.NatureModels.textureTools;
-
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function smooth(a, b, v) { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
-  function smin(a, b, k) { var h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+  var tools = InselAdventure.NatureModels.textureTools, MeshTools = InselAdventure.MeshTools, smin = MeshTools.fields.smin;
 
   /* ---------- Shapes: E ellipsoid, C cone between two points ---------- */
   function E(bone, c, r, o) {
     return Object.assign({ bone: bone, k: 0.06, d: function (x, y, z) {
-      x -= c[0]; y -= c[1]; z -= c[2];
-      var a = Math.hypot(x / r[0], y / r[1], z / r[2]);
-      return a < 1e-6 ? -Math.min(r[0], r[1], r[2]) : a * (a - 1) / Math.hypot(x / (r[0] * r[0]), y / (r[1] * r[1]), z / (r[2] * r[2]));
+      return MeshTools.fields.ellipsoid(x, y, z, c[0], c[1], c[2], r[0], r[1], r[2]);
     } }, o);
   }
   function C(bone, a, b, ra, rb, o) {
@@ -155,7 +149,7 @@
     }
     /** Cheap streaky noise for the coat colour. */
     function speck(x, y, z) { return 0.5 + 0.17 * Math.sin(x * 61 + ns[0] + Math.sin(z * 23) * 2) + 0.17 * Math.sin(z * 47 + y * 71 + ns[1]) + 0.16 * Math.sin(y * 113 - z * 31 + x * 90 + ns[2]); }
-    var m = InselAdventure.PlayerModel.polygonise(field, spec.bounds, spec.cell), count = m.pos.length / 3;
+    var m = MeshTools.polygonise(field, spec.bounds, spec.cell), count = m.pos.length / 3;
     var col = new Float32Array(count * 3), si = new Uint16Array(count * 4), sw = new Float32Array(count * 4), uv = new Float32Array(count * 2);
     for (var i = 0; i < count; i++) {
       var x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2], n = [m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]], total = 0, k;
@@ -174,11 +168,7 @@
       col[i * 3] = c[0] * ao; col[i * 3 + 1] = c[1] * ao; col[i * 3 + 2] = c[2] * ao;
       uv[i * 2] = z * 3; uv[i * 2 + 1] = (Math.abs(n[1]) > 0.7 ? x : y) * 3;
     }
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(m.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(m.nor, 3));
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
-    g.setIndex(m.idx);
+    var g = MeshTools.bufferGeometry(THREE, { position: m.pos, normal: m.nor, color: col, uv: uv, skinIndex: si, skinWeight: sw }, m.idx);
     return g;
   }
   /** Bind positions of all bones and their parents. */

@@ -11,10 +11,8 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function smooth(a, b, v) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
   function hash(n, seed) {
     var h = Math.imul(n ^ (seed * 374761393), 668265263) | 0;
     h = Math.imul(h ^ (h >>> 13), 1274126177) | 0;

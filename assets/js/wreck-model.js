@@ -10,12 +10,9 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   var LENGTH = 10.4, STRAKES = 9, BANDS = 3;
-
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
 
   /* ---------- Hull shape: t runs stern to bow, v from keel to rail ---------- */
   function halfBeam(t) { return 1.72 * Math.pow(Math.max(0, Math.sin(Math.PI * (0.24 + 0.76 * t))), 0.72); }
@@ -126,11 +123,7 @@
     });
   };
   Builder.prototype.mesh = function (material) {
-    var THREE = this.THREE, g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    var THREE = this.THREE, g = MeshTools.bufferGeometry(THREE, { position: this.pos, normal: this.nor, uv: this.uv, color: this.col });
     var m = new THREE.Mesh(g, material);
     m.castShadow = m.receiveShadow = true;
     return m;
@@ -138,26 +131,20 @@
 
   /* ---------- Textures ---------- */
   function woodTextures(THREE, tools) {
-    var w = 512, h = 512, color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4);
-    for (var y = 0; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        var u = x / w, v = y / h, i = (y * w + x) * 4;
-        var wave = (tools.tileFbm(u, v, 3, 5, 3, 301) - 0.5) * 0.07;
-        var grain = tools.tileFbm(u, v + wave, 3, 40, 4, 311);
-        var broad = tools.tileFbm(u, v + wave, 3, 9, 3, 321);
-        /* Drying cracks along the grain. */
-        var crack = smooth(0.045, 0.0, Math.abs(tools.tileFbm(u, v + wave, 4, 26, 2, 331) - 0.5)) *
-          smooth(0.50, 0.64, tools.tileFbm(u, v, 5, 12, 2, 341));
-        var salt = 0.6 * smooth(0.50, 0.90, tools.tileFbm(u, v, 5, 14, 4, 351));
-        var tone = 0.70 + grain * 0.28 + (broad - 0.5) * 0.30 - crack * 0.36;
-        color[i] = 255 * clamp01(tone * mix(0.80, 0.86, salt) + salt * 0.06);
-        color[i + 1] = 255 * clamp01(tone * mix(0.70, 0.83, salt) + salt * 0.06);
-        color[i + 2] = 255 * clamp01(tone * mix(0.57, 0.77, salt) + salt * 0.06);
-        bump[i] = bump[i + 1] = bump[i + 2] = 255 * clamp01(0.25 + grain * 0.7 - crack * 0.6);
-        color[i + 3] = bump[i + 3] = 255;
-      }
-    }
-    return { map: tools.dataTexture(THREE, color, w, h, true), bump: tools.dataTexture(THREE, bump, w, h, false) };
+    return tools.paintSurface(THREE, 512, 512, function (u, v, texel) {
+      var wave = (tools.tileFbm(u, v, 3, 5, 3, 301) - 0.5) * 0.07;
+      var grain = tools.tileFbm(u, v + wave, 3, 40, 4, 311);
+      var broad = tools.tileFbm(u, v + wave, 3, 9, 3, 321);
+      /* Drying cracks along the grain. */
+      var crack = smooth(0.045, 0.0, Math.abs(tools.tileFbm(u, v + wave, 4, 26, 2, 331) - 0.5)) *
+        smooth(0.50, 0.64, tools.tileFbm(u, v, 5, 12, 2, 341));
+      var salt = 0.6 * smooth(0.50, 0.90, tools.tileFbm(u, v, 5, 14, 4, 351));
+      var tone = 0.70 + grain * 0.28 + (broad - 0.5) * 0.30 - crack * 0.36;
+      texel[0] = tone * mix(0.80, 0.86, salt) + salt * 0.06;
+      texel[1] = tone * mix(0.70, 0.83, salt) + salt * 0.06;
+      texel[2] = tone * mix(0.57, 0.77, salt) + salt * 0.06;
+      texel[3] = 0.25 + grain * 0.7 - crack * 0.6;
+    });
   }
   /** Sailcloth with seams, stains, holes and frayed edges. */
   function clothTexture(THREE, tools) {

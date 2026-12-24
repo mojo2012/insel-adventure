@@ -9,10 +9,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-
-  function mix(a, b, t) { return a + (b - a) * t; }
-  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   /**
    * o: { places (TerrainPlaces), noise, ground(x, z), fields (CaveFields of
@@ -81,10 +78,7 @@
 
     var tris = [];
     for (var i = 0; i < idx.length; i += 3) if (keep[idx[i]] + keep[idx[i + 1]] + keep[idx[i + 2]] === 3) tris.push(idx[i], idx[i + 1], idx[i + 2]);
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(tris);
+    var g = MeshTools.bufferGeometry(THREE, { position: pos, color: col }, tris);
     g.computeVertexNormals();
     /* The sheet has to face the sea whichever way it was wound. */
     var out3 = o.places.coastPoint(frame, 0, -1), sum = 0, nor = g.attributes.normal;

@@ -415,6 +415,9 @@ Three.js dependency and can be tested in Node.
   and all balance parameters: cliff strength, forest density, tree and
   giant-tree scale), `Catalogs`, `Inventory`, `ToolBelt`, `TimeSystem`,
   `SurvivalSystem`, `GameState`, `SeededRandom`, `MathUtils`
+- `assets/js/mesh-tools.js` — `MeshTools`: what the model modules share.
+  Vertex arrays to `BufferGeometry`, merging coloured parts, distance
+  fields and turning such a field into a surface
 - `assets/js/terrain-model.js` — `TerrainModel` and `RiverSystem`:
   authored island features scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding

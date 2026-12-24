@@ -14,9 +14,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function mix(a, b, t) { return a + (b - a) * t; }
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
   /* Nodes: [z, x, floor, half width, height]. Every list is one passage. */
   var FUNNEL = [9, 0, 0, 3.4, 4.6];
@@ -215,28 +213,39 @@
     }
     at(x, z) { return this.cells[Math.floor(x / CELL) + "," + Math.floor(z / CELL)]; }
     static top(b, lz) { return mix(b.y1, b.y2, clamp((lz + b.hz) / (2 * b.hz), 0, 1)); }
+    /**
+     * Calls visit(box, lx, lz) for every closed box around a point, with the
+     * point in the frame of the box, until one returns true.
+     */
+    some(x, z, visit) {
+      var list = this.at(x, z);
+      if (!list) return false;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i], dx = x - b.x, dz = z - b.z;
+        if (b.off) continue;   // an opened gate
+        if (visit(b, dx * b.cos - dz * b.sin, dx * b.sin + dz * b.cos)) return true;
+      }
+      return false;
+    }
     /** Highest top a foot at height y can stand on or step onto, or null. */
     floorAt(x, z, y) {
-      var list = this.at(x, z), best = null;
-      if (!list) return null;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].off) continue;   // an opened gate
-        var b = list[i], dx = x - b.x, dz = z - b.z, lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
-        if (Math.abs(lx) > b.hx || Math.abs(lz) > b.hz) continue;
+      var best = null;
+      this.some(x, z, function (b, lx, lz) {
+        if (Math.abs(lx) > b.hx || Math.abs(lz) > b.hz) return;
         var top = SolidBoxes.top(b, lz);
         if (top <= y + STEP && (best === null || top > best)) best = top;
-      }
+      });
       return best;
     }
     /** Pushes a body of a radius out of walls between knee and head. */
     resolve(x, z, y, radius) {
       var list = this.at(x, z);
       if (!list) return { x: x, z: z };
+      /* Every push moves the point the next box is tested with. */
       for (var i = 0; i < list.length; i++) {
-        if (list[i].off) continue;   // an opened gate
         var b = list[i], dx = x - b.x, dz = z - b.z, lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
         var ox = b.hx + radius - Math.abs(lx), oz = b.hz + radius - Math.abs(lz);
-        if (ox <= 0 || oz <= 0 || SolidBoxes.top(b, lz) <= y + STEP || b.y0 >= y + 1.65) continue;
+        if (b.off || ox <= 0 || oz <= 0 || SolidBoxes.top(b, lz) <= y + STEP || b.y0 >= y + 1.65) continue;
         if (ox < oz) lx += lx < 0 ? -ox : ox; else lz += lz < 0 ? -oz : oz;
         x = b.x + lx * b.cos + lz * b.sin; z = b.z - lx * b.sin + lz * b.cos;
       }
@@ -244,24 +253,18 @@
     }
     /** Lowest underside above a point, or null under the open sky. */
     ceilingAt(x, z, y) {
-      var list = this.at(x, z), best = null;
-      if (!list) return null;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].off) continue;   // an opened gate
-        var b = list[i], dx = x - b.x, dz = z - b.z;
-        if (Math.abs(dx * b.cos - dz * b.sin) <= b.hx && Math.abs(dx * b.sin + dz * b.cos) <= b.hz && b.y0 > y && (best === null || b.y0 < best)) best = b.y0;
-      }
+      var best = null;
+      this.some(x, z, function (b, lx, lz) {
+        if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.y0 > y && (best === null || b.y0 < best)) best = b.y0;
+      });
       return best;
     }
+    /** Is a point at least a margin away from every box? */
     open(x, y, z, margin) {
-      var list = this.at(x, z);
-      if (!list) return true;
-      for (var i = 0; i < list.length; i++) {
-        if (list[i].off) continue;   // an opened gate
-        var b = list[i], dx = x - b.x, dz = z - b.z, lz = dx * b.sin + dz * b.cos;
-        if (Math.abs(dx * b.cos - dz * b.sin) < b.hx + margin && Math.abs(lz) < b.hz + margin && y > b.y0 - margin && y < SolidBoxes.top(b, lz) + margin) return false;
-      }
-      return true;
+      return !this.some(x, z, function (b, lx, lz) {
+        return Math.abs(lx) < b.hx + margin && Math.abs(lz) < b.hz + margin &&
+          y > b.y0 - margin && y < SolidBoxes.top(b, lz) + margin;
+      });
     }
   }
 

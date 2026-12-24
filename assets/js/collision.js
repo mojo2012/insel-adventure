@@ -10,8 +10,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
   class CollisionGrid {
     constructor(cellSize) {

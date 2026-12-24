@@ -13,7 +13,7 @@
 
 - [ ] Extend the tests in `tests/` (run `node --test`) and move game rules
       still in `game-app.js`, such as the win condition, into `core.js`.
-- [ ] Split `game-app.js` (about 8,900 lines, nearly all inside `boot()`) into
+- [ ] Split `game-app.js` (about 10,200 lines, nearly all inside `boot()`) into
       forest, buildings, player, HUD and input.
 
 ## Multilingual UI
@@ -67,6 +67,10 @@ assets, materials, lighting, vegetation, and performance optimization.
       an abandoned mine, a shipwreck in the sea, an abandoned South Sea fishing
       village with piers, relics of the old people and of later settlers.
 - [ ] A real sea cliff on one side with caves people once lived in.
+- [ ] More tree variations.
+- [ ] Large boulders overgrown with vines that can be climbed safely.
+- [ ] Climbing on bare rock faces, with a high risk of falling and losing
+      health.
 - [x] Peaceful animals in the forest, sharks in the sea.
 - [ ] Add decorative stumps and small rocks to the undergrowth.
 - [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %

@@ -9,14 +9,13 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var Parts = InselAdventure.PlaceParts, tools = InselAdventure.NatureModels.textureTools;
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
+  var Parts = InselAdventure.PlaceParts;
   var CaveField = InselAdventure.Interiors.CaveField, SolidBoxes = InselAdventure.Interiors.SolidBoxes, RelicLog = InselAdventure.RelicLog;
 
   var CAVES = ["", "crack", "tomb", "pool"];   // plan by index of the hidden caves
   var PAINTINGS = { cliffCave2: ["voyage", [0, 2.3, -17.4], 0, 6.4, 3.2], cliffCave1: ["hands", [3.6, 1.7, -8.4], -Math.PI / 2, 4.2, 2.1], cave1: ["mountain", [-4.4, 1.0, -14], Math.PI / 2, 4.6, 2.3], cliffCave3: ["hunt", [3.6, 1.6, -7.6], -Math.PI / 2, 3.6, 1.8] };
   var CLAY = [0.36, 0.17, 0.09], CLAY2 = [0.42, 0.27, 0.15], GOLD = [0.95, 0.66, 0.22], WOOD = [0.62, 0.52, 0.42], DARK = [0.40, 0.33, 0.27];
-
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   /* ---------- Furnishing; floor(x, z) is the ground in the cave's frame ---------- */
   function sleepingPlace(kit, floor, x, z, rot) {
