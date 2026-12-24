@@ -302,7 +302,7 @@
       /* Broken rock at the foot. */
       for (var n = 0; n < 9; n++) {
         o = centre(foot) + (hash(n, top) - 0.5) * 3.2 * wideFoot;
-        this.stone(foot + (hash(n, 2) - 0.35) * 2.2, o, 0.5 + 0.9 * hash(n, 7) * Math.min(1, height / 14), null);
+        this.stone(foot + 0.1 + hash(n, 2) * 1.5, o, 0.5 + 0.9 * hash(n, 7) * Math.min(1, height / 14), null);
       }
       return foot;
     }
@@ -313,6 +313,8 @@
       if (s < 0 || s > this.last) return null;
       var p = this.place(s, off), g = this.world.ground(p.x, p.z), n = this.stones.length;
       if (this.list[Math.round(s)].hollow || this.world.free && !this.world.free(p.x, p.z, size)) return null;
+      /* None stuck to a rock wall. */
+      if (Math.hypot(this.world.ground(p.x + 0.7, p.z) - g, this.world.ground(p.x, p.z + 0.7) - g) > 0.8) return null;
       var tall = top === null ? size * 0.75 : Math.max(size * 0.55, (top - g) * 0.62);
       if (tall > size * 1.7) return null;
       var stone = { x: p.x, z: p.z, y: g + (top === null ? tall * 0.35 : Math.min(tall * 0.6, top - g - tall * 0.8)), sx: size * (0.85 + 0.4 * hash(n, p.x)), sy: tall, sz: size * (0.85 + 0.4 * hash(n, p.z)), turn: hash(p.x, p.z) * 6.28, tilt: (hash(p.z, n) - 0.5) * 0.5, s: s, off: off, size: size };
