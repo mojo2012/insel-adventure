@@ -114,6 +114,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Measure the denser forest, the waterfalls and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes and calm rivers.
 - [x] Fields of tall grass that can be mown and grow back.
+- [x] Gravel, mud, morass and bog with their own plants; the feet sink in
+      (`soft-ground.js`).
+- [ ] Animals keep out of the bog; measure the new ground on real GPUs.
 - [x] Sickle and machete for the tall grass (see `TallGrass.TOOLS`).
 - [x] Tall grass slows the player and forbids sprinting; mown paths are free.
 - [x] Furnace (Schmelzofen) firing bricks from clay with wood or coal;

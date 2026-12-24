@@ -1,0 +1,89 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("../assets/js/core.js");
+require("../assets/js/terrain-erosion.js");
+require("../assets/js/terrain-places.js");
+const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+const { SoftGround, Footing } = require("../assets/js/soft-ground.js");
+
+const terrain = new TerrainModel(new GameConfig("small"));
+const ground = SoftGround.onIsland(terrain);
+const ALL = ["mud", "mire", "bog", "gravel"], WET = ["mud", "mire", "bog"];
+
+function points(id, visit) {
+  let count = 0;
+  const step = ground.size / ground.segments, k = ALL.indexOf(id);
+  for (let i = 0; i < ground.row * ground.row; i++) {
+    const v = ground.data[i * 4 + k];
+    if ((k === 3 ? 255 - v : v) < 150) continue;
+    count++;
+    visit(-ground.size / 2 + (i % ground.row) * step, -ground.size / 2 + Math.floor(i / ground.row) * step);
+  }
+  return count;
+}
+function walk(footing, amounts, seconds, o) {
+  for (let t = 0; t < seconds; t += 1 / 30) footing.step(1 / 30, amounts, o);
+  return footing;
+}
+const only = (id) => ({ mud: 0, mire: 0, bog: 0, gravel: 0, [id]: 1 });
+
+test("every kind of ground is found where it belongs", () => {
+  for (const id of ALL) {
+    const count = points(id, (x, z) => {
+      const h = terrain.groundHeightAt(x, z);
+      assert.ok(h > 0.3, id + " in the sea");
+      assert.ok(terrain.waterDepthAt(x, z) <= 0.5, id + " under water");
+      if (id === "gravel") return;
+      assert.ok(terrain.slopeAt(x, z) < 0.45, id + " on a slope");
+      assert.ok(terrain.trailDistanceAt(x, z) > 3, id + " on a trail");
+      assert.ok(Math.hypot(x - terrain.spawn.x, z - terrain.spawn.z) > 45, id + " at the start");
+      assert.ok(!terrain.places.reserved(x, z, 0), id + " in a building");
+    });
+    assert.ok(count > 20, id + " " + count);
+  }
+});
+
+test("shares never exceed the whole, and the grid gives them back", () => {
+  for (let i = 0; i < ground.data.length; i += 4) {
+    assert.ok(ground.data[i] + ground.data[i + 1] + ground.data[i + 2] + 255 - ground.data[i + 3] <= 258);
+  }
+  const small = new SoftGround({ size: 20, segments: 2 });
+  assert.deepEqual(small.at(0, 0), { mud: 0, mire: 0, bog: 0, gravel: 0 });
+  small.set(4, [0, 0, 1, 0]); small.set(5, [0, 0, 0, 1]);
+  assert.equal(small.at(0, 0).bog, 1);
+  assert.equal(small.at(5, 0).bog, 0.5);
+  assert.equal(small.at(5, 0).gravel, 0.5);
+  assert.equal(SoftGround.kind(small.at(0, 0)).name, "Moor");
+  assert.equal(SoftGround.kind(small.at(-10, -10)), null);
+});
+
+test("mud, morass and bog hold back more and more, gravel does not", () => {
+  const paces = [...WET].map((id) => walk(new Footing(), only(id), 5, { moving: true }));
+  assert.ok(1 > paces[0].pace && paces[0].pace > paces[1].pace && paces[1].pace > paces[2].pace);
+  assert.ok(paces[2].pace >= Footing.SLOWEST);
+  paces.forEach((f) => assert.equal(f.canSprint, false));
+  const gravel = walk(new Footing(), only("gravel"), 5, { moving: true });
+  assert.deepEqual([gravel.sink, gravel.pace, gravel.canSprint, gravel.kind.id], [0, 1, true, "gravel"]);
+});
+
+test("standing still sinks deeper, but never over the hips", () => {
+  const going = walk(new Footing(), only("bog"), 20, { moving: true }).sink;
+  const footing = walk(new Footing(), only("bog"), 1, { moving: false });
+  assert.ok(footing.sink > 0.05 && footing.sink < 0.6);
+  walk(footing, only("bog"), 600, { moving: false, rain: 1 });
+  assert.ok(footing.sink > going && footing.sink <= Footing.DEEPEST + 1e-9);
+  assert.ok(footing.jump < 0.6);
+  assert.ok(walk(new Footing(), only("bog"), 60, { low: 2 }).sink < footing.sink);
+  walk(footing, null, 1, { moving: true });
+  assert.deepEqual([footing.sink, footing.pace, footing.jump], [0, 1, 1]);
+});
+
+test("rain makes mud deeper", () => {
+  const dry = walk(new Footing(), only("mud"), 20, {}).sink, wet = walk(new Footing(), only("mud"), 20, { rain: 1 }).sink;
+  assert.ok(wet > dry * 1.4);
+});
+
+test("each wet ground has plants of its own", () => {
+  for (const id of WET) assert.ok(SoftGround.PLANTS.filter((p) => p.soft[id] >= 0.4).length >= 2, id);
+});

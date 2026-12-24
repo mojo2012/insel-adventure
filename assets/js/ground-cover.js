@@ -1,8 +1,8 @@
 /**
  * Insel Adventure - ground surface, grass and reeds.
  *
- * - GroundCover.surface: textured terrain (meadow, forest floor, sand and
- *   gravel) with relief, blended by height so borders look ragged.
+ * - GroundCover.surface: textured terrain (meadow, forest floor, sand,
+ *   gravel, mud, morass and bog) with relief, blended by height so borders look ragged.
  * - GroundCover.Grass: real grass blades around the player, streamed in
  *   tiles, colored like the ground below and bent by wind and the player.
  * - GroundCover.reedGeometry: one clump of reeds with leaves and cattails.
@@ -189,7 +189,9 @@
 
   /**
    * Terrain material. The geometry carries aGround: meadow, sand or gravel,
-   * and forest-floor amounts per vertex.
+   * and forest-floor amounts per vertex, and aSoft: mud, morass, bog and one
+   * minus gravel (soft-ground.js). Geometry without aSoft reads (0, 0, 0, 1),
+   * which is none of them.
    */
   function surface(material, tex, pits, doors, treeShade) {
     material.onBeforeCompile = function (shader) {
@@ -201,19 +203,20 @@
       shader.uniforms.uPits = pits;
       shader.uniforms.uDoors = doors;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = aGround;\nvSurface = position;\nvUp = normal.y;");
+        .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nattribute vec4 aSoft;\nvarying vec4 vSoft;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = aGround;\nvSoft = vec4(aSoft.xyz, 1.0 - aSoft.w);\nvSurface = position;\nvUp = normal.y;");
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", [
           "#include <common>",
           "uniform sampler2D uMeadow, uLitter, uSand, uGravel;",
           "varying vec3 vGround;",
+          "varying vec4 vSoft;",
           "varying vec3 vSurface;",
           "varying float vUp;",
           "uniform vec4 uPits[" + pits.value.length + "];",
           "uniform vec4 uDoors[" + doors.value.length + "];",
           "uniform float uTreeShade;",
-          "float gSurfaceHeight = 0.0, gWoods = 0.0;",
+          "float gSurfaceHeight = 0.0, gWoods = 0.0, gPool = 0.0, gDamp = 0.0;",
           "const vec3 MOSS = vec3(0.050, 0.070, 0.022);"].join("\n"))
         .replace("#include <clipping_planes_fragment>", [
           "#include <clipping_planes_fragment>",
@@ -293,6 +296,33 @@
           "    gSurfaceHeight = mix(gSurfaceHeight, sand.a * 0.012, mud);",
           "    gWoods *= 1.0 - mud;",
           "  }",
+          "  /* Gravel, mud, morass and bog, with ragged borders. */",
+          "  float softest = max(max(vSoft.x, vSoft.y), max(vSoft.z, vSoft.w));",
+          "  if (softest > 0.02) {",
+          "    float rag = (broad - 0.5) * 0.7 + (patchy - 0.4) * 0.5 + (litter.a - 0.35) * 0.3 * near;",
+          "    vec4 soft = smoothstep(0.30, 0.52, vSoft + rag) * smoothstep(0.02, 0.18, vSoft);",
+          "    vec3 stones = gravel.rgb * vec3(0.54, 0.52, 0.49);",
+          "    diffuseColor.rgb = mix(diffuseColor.rgb, stones, soft.w);",
+          "    gSurfaceHeight = mix(gSurfaceHeight, gravel.a * 0.055, soft.w);",
+          "    /* Hollows hold water: a few puddles in mud, more in morass, dark pools in bog. */",
+          "    float dip = 1.0 - (broad * 0.55 + patchy * 0.45 + (sand.a - 0.5) * 0.10);",
+          "    float churned = 0.55 * sand.a + 0.45 * litter.a;",
+          "    vec3 mudTone = mix(vec3(0.150, 0.100, 0.058), vec3(0.082, 0.054, 0.031), smoothstep(0.35, 0.65, dip)) * (0.55 + 0.95 * churned);",
+          "    vec3 mireTone = mix(vec3(0.074, 0.060, 0.034), vec3(0.036, 0.032, 0.019), smoothstep(0.35, 0.65, dip)) * (0.55 + 0.95 * churned);",
+          "    mireTone = mix(mireTone, vec3(0.070, 0.092, 0.026) * (0.5 + litter.a), smoothstep(0.42, 0.60, patchy) * 0.55);",
+          "    float cushion = 0.6 * meadow.a + 0.4 * litter.a;",
+          "    vec3 bogTone = mix(vec3(0.118, 0.142, 0.040), vec3(0.185, 0.082, 0.040), smoothstep(0.40, 0.62, patchy));",
+          "    bogTone = mix(bogTone, vec3(0.215, 0.175, 0.075), smoothstep(0.52, 0.66, broad) * 0.7) * (0.45 + 1.0 * cushion);",
+          "    float wetGround = clamp(soft.x + soft.y + soft.z, 0.0, 1.0);",
+          "    vec3 tone3 = (mudTone * soft.x + mireTone * soft.y + bogTone * soft.z) / max(soft.x + soft.y + soft.z, 0.001);",
+          "    diffuseColor.rgb = mix(diffuseColor.rgb, tone3, wetGround);",
+          "    gSurfaceHeight = mix(gSurfaceHeight, churned * 0.05 * (soft.x + soft.y) + cushion * 0.045 * soft.z, wetGround);",
+          "    gPool = max(max(soft.x * smoothstep(0.63, 0.70, dip) * 0.75, soft.y * smoothstep(0.60, 0.69, dip) * 0.85), soft.z * smoothstep(0.62, 0.68, dip));",
+          "    gPool *= smoothstep(0.93, 0.985, vUp);",
+          "    gDamp = wetGround * (1.0 - 0.7 * soft.z);",
+          "    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.034, 0.025, 0.014), vec3(0.012, 0.010, 0.007), soft.z), gPool * 0.92);",
+          "    gSurfaceHeight *= 1.0 - 0.8 * gPool;",
+          "  }",
           "  /* Mountain detail: multi-scale moss, lichen, dry alpine grass,",
           "     scree and strata bands, so high slopes never read as one",
           "     repeated texture. Fades out under snow and on dark basalt. */",
@@ -318,8 +348,19 @@
           "  }",
           "  gSurfaceHeight *= near;",
           "}"].join("\n"))
+        .replace("#include <lights_physical_fragment>", [
+          "roughnessFactor = mix(mix(roughnessFactor, 0.55, gDamp), 0.10, gPool);",
+          "#include <lights_physical_fragment>"].join("\n"))
         .replace("#include <lights_fragment_end>", [
           "#include <lights_fragment_end>",
+          "/* Puddles mirror the sky. */",
+          "#ifdef USE_FOG",
+          "if (gPool > 0.0) {",
+          "  vec3 look = normalize(vViewPosition);",
+          "  float glance = 0.03 + 0.97 * pow(1.0 - clamp(dot(normal, look), 0.0, 1.0), 4.0);",
+          "  reflectedLight.indirectSpecular += hazeColor(normalize((vec4(reflect(-look, normal), 0.0) * viewMatrix).xyz)) * min(glance, 0.6) * gPool * gPool * 0.5;",
+          "}",
+          "#endif",
           "/* The forest floor lies in the shade of its crowns, with flecks of sun.",
           "   Real shadows reach only so far; beyond them this takes over. */",
           "if (gWoods > 0.0) {",

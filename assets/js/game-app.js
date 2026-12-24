@@ -247,7 +247,7 @@ for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THR
 /** Reserved for a village, temple, cave ...: nothing is planted or strewn. */
 function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
-var groundColors, groundAttrs, groundGeo, groundMaterial, groundTiles = [];
+var groundColors, groundAttrs, groundSoft, groundGeo, groundMaterial, groundTiles = [];
 /* Metres from the camera at which the shadows of trees end and painted shade takes over. */
 var treeShade = { value: softwareRenderer ? -30 : 52 };
 
@@ -435,6 +435,9 @@ var treeShade = { value: softwareRenderer ? -30 : 52 };
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geo.setAttribute("aGround", new THREE.BufferAttribute(groundAttrs, 3));
+  /* Mud, morass, bog and gravel, known once the rivers lie (layered below). */
+  groundSoft = new THREE.BufferAttribute(new Uint8Array(p.count * 4), 4, true);
+  geo.setAttribute("aSoft", groundSoft);
   geo.setAttribute("normal", new THREE.BufferAttribute(terrainNormals(row, step), 3));
   var terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.98, metalness: 0, envMapIntensity: 0.10
@@ -449,7 +452,7 @@ var treeShade = { value: softwareRenderer ? -30 : 52 };
   /* Tiles share all vertices; only those in view are drawn. */
   tiles.forEach(function (tile) {
     var g = new THREE.BufferGeometry();
-    ["position", "normal", "color", "aGround"].forEach(function (name) { g.setAttribute(name, geo.attributes[name]); });
+    ["position", "normal", "color", "aGround", "aSoft"].forEach(function (name) { g.setAttribute(name, geo.attributes[name]); });
     g.setIndex(new THREE.BufferAttribute(indices.subarray(tile.from, tile.to), 1));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(tile.x, (tile.low + tile.high) / 2, tile.z),
       Math.hypot(tile.half * 1.4143, (tile.high - tile.low) / 2) + 1);
@@ -3360,10 +3363,12 @@ function addGroundSet(cfg) {
   addGroundSet({ kind: "twigs", count: 260, r: 54, h: 0.3,
     wind: 0, sMin: 1.3, sMax: 2.4, hMin: 3, hMax: H(108), moistMin: -9, moistMax: 9,
     patchScale: 0.03, patchThresh: -0.4, patchOff: 97.1, riverMin: 5, volcMin: D(380), maxSlope: 0.7, forestMin: 0.25 });
+  /* What grows on mud, morass and bog. */
+  IA.SoftGround.PLANTS.forEach(addGroundSet);
 })();
 function refreshLocalGround(px, pz) {
   lastGroundX = px; lastGroundZ = pz;
-  var clearings = buildingClearings(), cover = {};
+  var clearings = buildingClearings(), cover = {}, soft = {};
   groundSets.forEach(function (set) {
     var cfg = set.cfg, period = cfg.r * 2;
     set.quarters.forEach(function (quarter) { quarter.inst.count = 0; quarter.box.makeEmpty(); });
@@ -3383,6 +3388,19 @@ function refreshLocalGround(px, pz) {
             gy = h - 0.03;
             _tmpColor.fromArray(t.tint);
           }
+        } else if (cfg.soft) {
+          /* The first of the set stand wherever a little of the ground is theirs. */
+          var share = 0;
+          if (softGround && deep < 0.12) {
+            softGround.at(wx, wz, soft);
+            for (var id in cfg.soft) share += cfg.soft[id] * smooth(0.25, 0.7, soft[id]);
+          }
+          if ((i + 0.5) / set.items.length < share && Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope && !(oldPaths && oldPaths.cover(wx, wz) > 0.2) &&
+              !clearings.some(function (c) { return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r; })) {
+            s = t.s * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
+            gy = h - 0.03;
+            _tmpColor.fromArray(t.tint);
+          }
         } else if (deep < 0.02 && h > cfg.hMin && h < cfg.hMax) {
           var moist = moisture(wx, wz);
           var ri = riverInfo(wx, wz);
@@ -3397,6 +3415,7 @@ function refreshLocalGround(px, pz) {
           var blocked = inWreck || clearings.some(function (c) {
             return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r;
           });
+          if (!blocked && softGround) { softGround.at(wx, wz, soft); blocked = Math.max(soft.mud, soft.mire, soft.bog, soft.gravel) > 0.45; }
           if (!blocked && cfg.forestMin) { sampleGround(wx, wz, cover); blocked = cover.forest < cfg.forestMin; }
           if (!blocked && moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&
               volc > cfg.volcMin && slopeOK && sandOK &&
@@ -4684,6 +4703,23 @@ waterCourse.plan.stones.forEach(function (q, i) {
   }
 })();
 
+/* Mud, morass, bog and gravel (soft-ground.js): only the surface changes, so
+   everything planted so far keeps its place. */
+var softGround = IA.SoftGround.onIsland(terrain, function (x, z) { return bridgeNear(x, z, 3) || vineRocks.near(x, z, 1) ? 0 : 1; });
+/* Reeds stand in the morass too; last again, see plantReedBelts. */
+(function plantMireReeds() {
+  var mrng = mulberry(77003), soft = {};
+  for (var i = 0; i < terrainHeights.length; i++) {
+    if (softGround.data[i * 4 + 1] < 150 || mrng() > 0.22) continue;
+    var x = -TERRAIN_SIZE / 2 + i % (TERRAIN_SEG + 1) * TERRAIN_STEP, z = -TERRAIN_SIZE / 2 + Math.floor(i / (TERRAIN_SEG + 1)) * TERRAIN_STEP;
+    for (var k = 0; k < 2; k++) {
+      var rx = x + (mrng() - 0.5) * 5, rz = z + (mrng() - 0.5) * 5, wide = 1.5 + mrng() * 0.9, tall = 0.95 + mrng() * 0.7, turn = mrng() * 6;
+      if (softGround.at(rx, rz, soft).mire < 0.45 || nodeCovers(rx, rz) || groundSlope(rx, rz) > 0.4) continue;
+      reedBeds.add(rx, rz, [addInstance("reed", rx, groundH(rx, rz) - 0.1, rz, qEuler(0.06, turn, -0.05), wide, tall, wide, REED_COLS[i % REED_COLS.length])]);
+    }
+  }
+})();
+
 /* The rivers got their real banks after everything was planted: nothing that
    belongs on land may stand in their pools. */
 (function clearDrowned() {
@@ -4767,6 +4803,18 @@ scene.add(oldPathsView.group);
     groundAttrs[i * 3 + 1] = lerp(groundAttrs[i * 3 + 1], 2, smooth(0.1, 0.8, deep));
     groundAttrs[i * 3 + 2] *= 1 - smooth(0, 0.4, deep);
   }
+  /* Little grass on mud and in the morass, sedge in the bog, all of it brownish. */
+  var SOFT_TONES = [[0.14, 0.10, 0.06, 0.9], [0.11, 0.105, 0.05, 0.85], [0.21, 0.18, 0.075, 0.55], [0.30, 0.28, 0.25, 0.95]];
+  for (i = 0; i < terrainHeights.length; i++) {
+    for (var s = 0; s < 4; s++) {
+      var share = s === 3 ? 1 - softGround.data[i * 4 + 3] / 255 : softGround.data[i * 4 + s] / 255;
+      if (!share) continue;
+      groundAttrs[i * 3] *= 1 - share * SOFT_TONES[s][3];
+      for (var k3 = 0; k3 < 3; k3++) groundColors[i * 3 + k3] = lerp(groundColors[i * 3 + k3], SOFT_TONES[s][k3], share * 0.8);
+    }
+  }
+  groundSoft.array.set(softGround.data);
+  groundSoft.needsUpdate = true;
   groundGeo.attributes.aGround.needsUpdate = true;
   /* Fields of tall grass are seen from far beyond the drawn blades. */
   var cover = {};
@@ -8292,7 +8340,7 @@ var mapBase = (function () {
       hs[gy * cells + gx] = groundH(x, z);
     }
   }
-  var c = new THREE.Color();
+  var c = new THREE.Color(), mapTone = new THREE.Color(), mapSoft = {};
   for (gy = 0; gy < cells; gy++) {
     for (gx = 0; gx < cells; gx++) {
       x = (gx / (cells - 1) * 2 - 1) * range;
@@ -8318,6 +8366,12 @@ var mapBase = (function () {
       else if (h < H(62) && moisture(x, z) < -0.25) c.setHex(0xa9a355);
       else if (moisture(x, z) > 0.18) c.setHex(0x2f6331);
       else c.setHex(0x5da24e);
+      if (!lakeWater && h > 0.4) {
+        softGround.at(x, z, mapSoft);
+        [["mire", 0x4d4a2a], ["bog", 0x7a5a3c], ["gravel", 0xb9b2a4]].forEach(function (tone) {
+          c.lerp(mapTone.setHex(tone[1]), smooth(0.2, 0.6, mapSoft[tone[0]]) * 0.75);
+        });
+      }
       /* Slope shading so mountains and valleys stay readable - but
          never on water, on the shore, or in the floodplain beside a
          river. There the directional shading darkened one bank and
@@ -11038,6 +11092,37 @@ function wadeThroughGrass(dt, moving, wantSprint) {
     setTimeout(function () { S.announced.grass = false; }, 60000);
   }
 }
+/* Mud, morass and bog: the feet sink in, nobody swims there. */
+var footing = new IA.Footing(), softHere = {}, softTimer = 0, softFirm = true, softStep = 0;
+var SOFT_HINTS = {
+  mud: "Matsch! Hier kommst du nur langsam voran.",
+  mire: "Morast! Du sinkst bis über die Knie ein. Wer stehen bleibt, sinkt tiefer.",
+  bog: "Ein Moor! Der Boden gibt nach — geh weiter oder such dir einen Weg außen herum."
+};
+function sinkIn(dt, moving) {
+  softTimer -= dt;
+  if (softTimer <= 0) {
+    softTimer = 0.1;
+    softFirm = S.swimming || !!climb || !S.grounded || S.onStone || !!S.restingOn && S.restingOn !== "ground" || S.waterDepth > 0.25 ||
+      places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null || oldPaths.cover(S.px, S.pz) > 0.4;
+    softGround.at(S.px, S.pz, softHere);
+    if (!softFirm && IA.SoftGround.kind(softHere)) {
+      softFirm = grassClearings(S.px, S.pz, 0).some(function (c) { return !c.covers || c.covers(S.px, S.pz); });
+    }
+  }
+  footing.step(dt, softFirm ? null : softHere, { moving: moving, low: stance.low, rain: weatherNow.wet });
+  var kind = footing.kind;
+  if (!kind || !moving || !S.grounded) return;
+  if ((softStep -= dt * (0.35 + 0.65 * footing.pace)) <= 0) {
+    softStep = 0.36 + Math.random() * 0.06;
+    if (kind.id === "gravel") noiseBurst(0.08 + Math.random() * 0.04, 2300 + Math.random() * 900, 0.07 * stance.noise);
+    else { noiseBurst(0.16 + Math.random() * 0.08, 340 + Math.random() * 160, 0.16 * stance.noise); tone(150, 0.12, "sine", 85 + Math.random() * 40, 0.05 * stance.noise); }
+  }
+  if (SOFT_HINTS[kind.id] && !S.announced[kind.id]) {
+    S.announced[kind.id] = true;
+    toast(SOFT_HINTS[kind.id]);
+  }
+}
 /** Cut grass gets taller step by step. */
 var tallGrassStage = 0;
 function regrowTallGrass() {
@@ -11612,7 +11697,7 @@ function buildHole(x, z, state) {
 function pitInSand(hole) {
   var ground = {};
   sampleGround(hole.x, hole.z, ground);
-  return ground.meadow < 0.3 && hole.y < 4;
+  return ground.meadow < 0.3 && hole.y < 4 && softGround.at(hole.x, hole.z).mud < 0.3;
 }
 function removePit(hole) {
   hole.group.remove(hole.pit);
@@ -11794,6 +11879,8 @@ function digBlockReason(spot, opts) {
     if ((ri && !ri.dry && ri.dist < 9) || lakeWet || waterDepthAt(spot.x, spot.z) > 0.02) {
       return "Zu nah am Wasser — suche dir trockene Erde.";
     }
+    var soft = softGround.at(spot.x, spot.z);
+    if (Math.max(soft.mire, soft.bog) > 0.4) return "Im Sumpf läuft jedes Loch sofort zu — suche dir festen Boden.";
     if (vineRocks.near(spot.x, spot.z, 1.4)) return DIG_BLOCK_REASONS.rock;
     if (bridgeNear(spot.x, spot.z, 1)) return "Unter der Brücke kannst du nicht graben.";
   }
@@ -13658,7 +13745,7 @@ function jump() {
   if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
   if (stance.low > 0) { getUp(); return; }
   if (!S.grounded || (playerAction && !MOVES[playerAction.type].upper && playerAction.t < MOVES[playerAction.type].free)) return;
-  S.vy = 6.4; S.grounded = false; S.pulled = false;
+  S.vy = 6.4 * footing.jump; S.grounded = false; S.pulled = false;
   S.hopsOff = !!S.onStone;
   S.hunger = clamp(S.hunger - 0.25, 0, 100);
   sfx.jump();
@@ -14951,7 +15038,8 @@ function walk(dt) {
   if (stance.want === 1 && ilen > 0.05 && (keys.ShiftLeft || keys.ShiftRight)) getUp();
   var wantSprint = stance.low < 0.3 && (keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && joyPointer != null);
   wadeThroughGrass(dt, ilen > 0.05, wantSprint);
-  var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold);
+  sinkIn(dt, ilen > 0.05);
+  var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold) && footing.canSprint;
   if (wantSprint && ilen > 0.05 && !sprint && S.stamina <= 16 && !S.announced.stamina) {
     S.announced.stamina = true;
     toast("Du bist erschöpft und kannst nicht rennen. Ruhe dich aus oder setze dich hin (Taste X).");
@@ -14970,7 +15058,7 @@ function walk(dt) {
   if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
   else if (S.wading) speed *= 0.58;
   /* The grass holds back in proportion to how thick it stands; mown paths are free. */
-  speed *= IA.TallGrass.pace(grassHold) * stance.pace;
+  speed *= IA.TallGrass.pace(grassHold) * stance.pace * footing.pace;
   var force = S.resting ? 0 : windHold();
   S.speedNow = speed;
 
@@ -15035,6 +15123,7 @@ function walk(dt) {
     /* Stamina: walking drains slowly; sprinting, uphill and swimming faster. */
     var stamRate = sprint ? 2.7 : S.diving ? 2.6 : S.swimming ? 1.9 : 0.55;
     if (slopeAhead > 0.35) stamRate += 0.85;
+    stamRate += footing.effort;
     S.stamina = clamp(S.stamina - dt * stamRate, 0, 100);
   }
   if (force) blowAlong(IA.WindRules.drift(force, ilen > 0.05 || !S.grounded) * dt, dt);
@@ -15449,7 +15538,8 @@ function cliffFace(at) {
 /** Puts the figure where the player is; on a wall it leans with the rock. */
 function showPlayer() {
   var lean = 0;
-  player.position.set(S.px, S.py, S.pz);
+  if (climb) footing.reset();
+  player.position.set(S.px, S.py - footing.sink, S.pz);
   if (climb && !climb.fall) {
     lean = climb.surface.at().lean * (climb.done ? 1 - smooth(0.2, 0.8, climb.done.t) : 1);
     if (climb.t < climb.reach) player.position.lerpVectors(climb.from, player.position, smooth(0, climb.reach, climb.t));
@@ -15602,7 +15692,7 @@ function orbitCam(dt, tNow, slowOrbit) {
   else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
   chaseCam(dt, slowOrbit);
   if (slowOrbit || !ownEyes.share) return;
-  var share = smooth(0, 1, ownEyes.share), eye = S.py + (S.resting ? 1.0 : stance.eye), flat = Math.cos(S.pitch);
+  var share = smooth(0, 1, ownEyes.share), eye = S.py - footing.sink + (S.resting ? 1.0 : stance.eye), flat = Math.cos(S.pitch);
   var stride = S.grounded && !S.resting && S.speedNow > 0.1 ? Math.sin(tNow * 9) * 0.025 : 0;
   camera.position.set(lerp(camera.position.x, S.px, share), lerp(camera.position.y, eye + stride, share), lerp(camera.position.z, S.pz, share));
   camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
@@ -15613,7 +15703,7 @@ function chaseCam(dt, slowOrbit) {
   if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
   /* Inside a hut the camera moves closer; while diving it follows
      under water, closer and above the seabed instead of the surface. */
-  var down = S.diving || S.resting ? 0 : IA.Stance.at([0, 0.42, 1.05], stance.low);
+  var down = (S.diving || S.resting ? 0 : IA.Stance.at([0, 0.42, 1.05], stance.low)) + footing.sink * 0.6;
   var d = playerInHut() ? Math.min(camDist, 4.2)
     : S.diving ? Math.min(camDist, 8.5) : camDist;
   var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;

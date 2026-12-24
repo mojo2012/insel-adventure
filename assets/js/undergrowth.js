@@ -360,6 +360,101 @@
         }
       }
     },
+    /* Plants of wet ground, see soft-ground.js. Rush: a dense tuft of round
+       dark stems, each with a small brown flower head to one side. */
+    rush: function (p) {
+      for (var i = 0; i < 20; i++) {
+        var a = i * 2.4 + p.r(), d = Math.sqrt(i / 20) * 0.13, h = 0.55 + p.r() * 0.38, b = 0.05 + p.r() * p.r() * 0.34, c = Math.cos(a), s = Math.sin(a);
+        var foot = [c * d, 0, s * d], mid = [c * (d + b * 0.3), h * 0.55, s * (d + b * 0.3)], tip = [c * (d + b), h, s * (d + b)];
+        var c0 = p.hsl(96, 32, 13), c1 = p.hsl(92 - p.r() * 14, 34, 25 + p.r() * 7);
+        p.stem(foot, mid, 0.011, c0, c1); p.stem(mid, tip, 0.008, c1, p.hsl(62, 32, 32));
+        if (i % 3 === 0) {
+          var at = add(mid, [tip[0] - mid[0], tip[1] - mid[1], tip[2] - mid[2]], 0.6);
+          p.knob(at, unit([c, 0.5, s]), 0.017, 0.034, 5, p.hsl(26, 44, 18), p.hsl(30, 42, 32));
+        }
+      }
+    },
+    /** Marsh marigold: round glossy leaves and yolk-yellow cups. */
+    marigold: function (p) {
+      for (var i = 0; i < 12; i++) {
+        var a = i * 2.4 + p.r() * 0.4, d = 0.07 + Math.sqrt(i / 12) * 0.20, out = [Math.cos(a), 0, Math.sin(a)], side = [-out[2], 0, out[0]];
+        var at = [out[0] * d, 0.10 + p.r() * 0.09, out[2] * d], L = 0.10 + p.r() * 0.05;
+        p.stem([out[0] * d * 0.3, 0, out[2] * d * 0.3], at, 0.008, p.hsl(84, 34, 20), p.hsl(92, 36, 28));
+        p.blade(add(at, out, -L * 0.3), unit([out[0], 0.12, out[2]]), side, L * 1.3, L * 1.25, 0.02, p.hsl(112, 42, 17), p.hsl(100, 44, 29));
+      }
+      p.clump({ stems: 8, spread: 0.18, height: 0.33, leaves: 1, leafLen: 0.06, leafWidth: 0.05 }, function (tip, axis) {
+        this.petals(tip, axis, 5, 0.036, 0.036, 0.5, this.r(), this.hsl(44, 92, 42), this.hsl(48, 96, 54));
+        this.knob(tip, axis, 0.012, 0.010, 6, this.hsl(62, 60, 36), this.hsl(46, 90, 48));
+      });
+    },
+    /** Butterbur: huge round leaves on stout stalks. */
+    butterbur: function (p) {
+      for (var i = 0; i < 7; i++) {
+        var a = i * 2.4 + p.r() * 0.5, d = 0.06 + 0.34 * Math.sqrt(i / 7), high = 0.62 - 0.38 * i / 7 + p.r() * 0.1, R = 0.20 + p.r() * 0.10;
+        var at = [Math.cos(a) * d, high, Math.sin(a) * d], tone = p.r() * 8;
+        p.stem([Math.cos(a) * d * 0.25, 0, Math.sin(a) * d * 0.25], at, 0.022, p.hsl(350, 18, 26), p.hsl(88, 28, 34));
+        var tilt = 0.25 + p.r() * 0.25, rim = [], n = 11;
+        for (var k = 0; k <= n; k++) {
+          /* A notch where the stalk joins, a wavy rim everywhere else. */
+          var b = a + Math.PI + k / n * 6.2832, r = R * (k === 0 || k === n ? 0.45 : 0.92 + 0.10 * Math.sin(k * 2.6 + i)), away = Math.cos(b - a) * r;
+          rim.push([at[0] + Math.cos(b) * r, high + 0.05 - tilt * away + 0.02 * Math.sin(k * 2.6), at[2] + Math.sin(b) * r]);
+        }
+        var rib = p.hsl(82, 36, 40), leaf = p.hsl(100 - tone, 36, 23), edge = p.hsl(94 - tone, 38, 31);
+        for (k = 0; k < n; k++) p.tri(at, rim[k + 1], rim[k], rib, k % 2 ? leaf : edge, k % 2 ? edge : leaf);
+      }
+    },
+    /** Horsetail: jointed stems with whorls of fine drooping branches. */
+    horsetail: function (p) {
+      for (var i = 0; i < 6; i++) {
+        var a = i * 2.4 + p.r(), d = Math.sqrt(i / 6) * 0.20, high = 0.5 + p.r() * 0.34, lean = 0.06 * p.r();
+        var foot = [Math.cos(a) * d, 0, Math.sin(a) * d], tip = [foot[0] + Math.cos(a) * lean, high, foot[2] + Math.sin(a) * lean];
+        p.stem(foot, tip, 0.012, p.hsl(70, 22, 28), p.hsl(98, 34, 36));
+        for (var k = 1; k < 9; k++) {
+          var t = k / 9, at = [mix(foot[0], tip[0], t), high * t, mix(foot[2], tip[2], t)], reach = 0.17 * Math.sin(0.35 + t * 2.5);
+          for (var e = 0; e < 7; e++) {
+            var b = e / 7 * 6.2832 + k * 0.5;
+            p.leaf(at, unit([Math.cos(b), 0.42, Math.sin(b)]), [-Math.sin(b), 0, Math.cos(b)], reach, 0.016, -0.05, p.hsl(104, 36, 22), p.hsl(96, 42, 38));
+          }
+        }
+      }
+    },
+    /** Cotton grass: thin stems with white tufts of wool. */
+    cottongrass: function (p) {
+      p.clump({ stems: 9, spread: 0.20, height: 0.56, leaves: 3, leafLen: 0.24, leafWidth: 0.008, thick: 0.006 }, function (tip, axis) {
+        var hang = unit([axis[0] + 0.35, 0.55, axis[2] + 0.1]);
+        this.knob(tip, hang, 0.030, 0.052, 6, this.hsl(44, 18, 78), this.hsl(48, 16, 94));
+        this.knob(tip, [-hang[0], -hang[1], -hang[2]], 0.030, 0.030, 6, this.hsl(44, 18, 72), this.hsl(34, 26, 46));
+      });
+    },
+    /** Heather: a low woody bush full of small pink bells. */
+    heather: function (p) {
+      for (var i = 0; i < 17; i++) {
+        var a = i * 2.4 + p.r(), d = Math.sqrt(i / 17) * 0.24, h = 0.20 + p.r() * 0.16, c = Math.cos(a), s = Math.sin(a);
+        var foot = [c * d * 0.4, 0, s * d * 0.4], tip = [c * d * 1.25, h * (1.15 - d), s * d * 1.25], dir = unit([tip[0] - foot[0], tip[1], tip[2] - foot[2]]);
+        p.stem(foot, tip, 0.008, p.hsl(24, 26, 18), p.hsl(40, 26, 24));
+        for (var k = 0; k < 7; k++) {
+          var t = 0.3 + k * 0.11, at = [mix(foot[0], tip[0], t), mix(0, tip[1], t), mix(foot[2], tip[2], t)], b = k * 2.4 + i, side = [-Math.sin(b), 0, Math.cos(b)];
+          var out = unit([Math.cos(b) + dir[0], 0.7, Math.sin(b) + dir[2]]), bloom = k > 2;
+          p.leaf(at, out, side, 0.036, bloom ? 0.022 : 0.012, 0, bloom ? p.hsl(318, 30, 34) : p.hsl(88, 28, 20), bloom ? p.hsl(312 + p.r() * 14, 40, 56) : p.hsl(80, 30, 30));
+        }
+      }
+    },
+    /** Peat moss: one lumpy carpet of small cushions, green with rusty tips. */
+    peatmoss: function (p) {
+      for (var i = 0; i < 19; i++) {
+        var a = i * 2.4 + p.r() * 0.7, d = Math.sqrt(i / 19) * 0.34, R = 0.085 + p.r() * 0.045, H = 0.11 * (1 - d * 1.9) + p.r() * 0.035, x = Math.cos(a) * d, z = Math.sin(a) * d;
+        var rust = p.r() * 26, dark = p.hsl(74 - rust * 0.6, 36, 17), light = p.hsl(66 - rust, 42, 29 + p.r() * 6), n = 6;
+        for (var k = 0; k < n; k++) {
+          var at = [0, 1].map(function (e) {
+            var b = (k + e) / n * 6.2832 + i, c = Math.cos(b) * R, s = Math.sin(b) * R;
+            return [[x + c, -0.01, z + s], [x + c * 0.62, H * 0.8, z + s * 0.62]];
+          });
+          p.tri(at[0][0], at[0][1], at[1][0], dark, light, dark);
+          p.tri(at[1][0], at[0][1], at[1][1], dark, light, light);
+          p.tri(at[0][1], [x, H, z], at[1][1], light, light, light);
+        }
+      }
+    },
     /* Mushroom varieties - dense forest only (placement in forage.js).
        Steinpilz: thick bulbous stem, brown cap, yellow pore underside. */
     porcini: function (p) {

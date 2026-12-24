@@ -195,6 +195,17 @@ trails is moved along with it (`TerrainModel.place`).
   slope, aspect and moisture - alpine grass, moss, lichen, scree
   tongues, soil in gullies and strata - with patchy shrubs, embedded
   outcrops, scree and small pines on ledges.
+- **Gravel, mud, morass and bog** (`soft-ground.js`): gravel lies on river
+  and lake banks and on stretches of the beach; mud on damp banks, in hollows
+  and around the morass; morass on still banks and in wet hollows of the
+  forest; bog on a few open, level uplands. Trails, the start, landmarks and
+  buildings stay firm. In mud, morass and bog the feet sink in (up to about
+  0.15, 0.45 and 0.65 m; deeper when standing still, less when lying, mud
+  more after rain), walking is slower and tiring, sprinting impossible and
+  jumps are low. It is ground, not water: nobody swims or drowns there. Marsh
+  marigold, rush, butterbur, horsetail and reeds grow in mud and morass,
+  cotton grass, heather and peat moss in the bog. Only the surface differs:
+  heights, trees and saves are as before. The map shows morass, bog and gravel.
 - **Forest density:** trees keep a realistic distance, which grows with
   their height (`TreeSpacingRules`): about 5.5 m to the nearest neighbour
   in a grown forest, less between young trees. Candidate spots lie on a
@@ -788,7 +799,7 @@ Three.js dependency and can be tested in Node.
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
 - `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
-  broad-leaved plants, saplings, eelgrass, kelp, pondweed,
+  broad-leaved plants, saplings, eelgrass, kelp, pondweed, bog and marsh plants,
   the five mushroom varieties and fallen twigs as small vertex-colored
   geometry; `game-app.js`
   scatters them around the player. Trees blend per pixel between their near,
@@ -801,6 +812,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/tall-grass.js` — `TallGrass`: where tall grass was cut, how far it
   has grown back and which tools cut it (domain, no DOM); `ground-cover.js`
   draws the blades
+- `assets/js/soft-ground.js` — `SoftGround`: where gravel, mud, morass and bog
+  lie, kept per point of the terrain grid for shader, plants, map and walking;
+  `Footing`: sinking in, pace and jump; plus the list of plants (domain, no DOM)
 - `assets/js/palm-nuts.js` — `PalmNuts`: which palms were picked and when
   their coconuts are ripe again (domain, no DOM)
 - `assets/js/river-surface.js` — `RiverSurface`: how the water lies in the
