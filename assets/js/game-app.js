@@ -5070,12 +5070,20 @@ function setInputMode(kind) {
 }
 var aimDotState = "";
 function updateAimDot() {
+  /* While the bow is drawn the centre marker is the aim point for
+     every input mode, with a ring filling as the string draws. */
+  var aiming = typeof bowAim !== "undefined" && bowAim.draw.drawing &&
+    S && S.mode === "playing";
   var show = inputMode === "mouse" && S && S.mode === "playing" && !S.sleeping &&
     !document.body.classList.contains("dialogOpen");
   var valid = show && !!(S.nearAction && IA.ActionSector.inForward(
     S.px, S.pz, controlHeading(), S.nearAction.x, S.nearAction.z));
-  var state = show ? (valid ? "show valid" : "show") : "";
+  var state = aiming ? "show bow" : show ? (valid ? "show valid" : "show") : "";
   if (state !== aimDotState) { aimDotState = state; $("aimDot").className = state; }
+  if (aiming) {
+    $("aimDot").style.setProperty("--draw",
+      bowAim.draw.power.toFixed(3));
+  }
 }
 var focusMarker = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20),
   new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0,
@@ -5227,6 +5235,9 @@ function sectorContext(act, windfall) {
 function updateActionSector(act, windfall) {
   var tool = S.tools.equipped;
   var dialogOpen = document.body.classList.contains("dialogOpen");
+  if (typeof bowAim !== "undefined" && (bowAim.draw.drawing || bowAim.share > 0.3)) {
+    hideActionSector(); return;
+  }
   if (!IA.ActionSector.shown({
     tool: tool, owned: !!S.tools[tool], mode: S.mode,
     swimming: S.swimming, diving: S.diving, climbing: !!climb,
@@ -7467,7 +7478,7 @@ function invItemInfo(type) {
   else if (type === "sleepMat") desc = "Eingerollte Schilfmatte. Auslegen, darauf schlafen und wieder mitnehmen. Im Schrank einlagerbar.";
   else if (type === "branch") desc = "Ast von einem lebenden Baum (Machete, Taste Q) oder aus hohem Gras. Material für Bogen, Speer, Sichel, Handschaufel, Machete und Pfeile. Im Schrank einlagerbar.";
   else if (type === "grassTuft") desc = "Mit Sichel (9) oder Machete (Q) aus hohem Gras geschnitten. Befiederung für Pfeile und Material für den Bogen. Im Schrank einlagerbar.";
-  else if (type === "arrow") desc = "Pfeil für den Bogen (Taste 7, dann E schießen). Herstellen aus 1 Ast, 1 Stein und 1 Grasbüschel ergibt 3 Pfeile. Im Schrank einlagerbar.";
+  else if (type === "arrow") desc = "Pfeil für den Bogen (Taste 7, E gedrückt halten zum Zielen in Egoperspektive, Loslassen schießt). Herstellen aus 1 Ast, 1 Stein und 1 Grasbüschel ergibt 3 Pfeile. Im Schrank einlagerbar.";
   else if (type === "meat") desc = "Rohes Fleisch von der Jagd mit Bogen oder Speer, mit dem Messer aus der Beute zerlegt. Am Lagerfeuer wird daraus ein Braten, im Räucherofen besonders sättigendes geräuchertes Fleisch. Essen gegen Hunger. Im Schrank einlagerbar.";
   else if (type === "pan") desc = "Eiserne Bratpfanne. Am Lagerfeuer (E) brätst du darin Fisch, Fleisch, Krebse und Froschschenkel, immer zwei auf einmal, oder kochst eine Inselpfanne aus Fisch, Fleisch und Steinpilz. Macht satter als am Stock gegrillt. Die Pfanne wird nicht verbraucht; eine neue machst du in der Schmiede aus 1 Eisenbarren und 1 Ast.";
   else if (IA.CookRules.isCooked(type)) desc = (IA.CookRules.needsPan(type) ? "In der Pfanne am Lagerfeuer gemacht." : "Am Stock über dem Lagerfeuer gegrillt.") + " Macht deutlich satter als roh und gibt Kraft (Hunger +" + IA.CookRules.hunger(type) + "). Im Schrank einlagerbar.";
@@ -7837,6 +7848,7 @@ function canAfford(cost) { return inventory.canAfford(cost); }
 function payCost(cost) { return inventory.pay(cost); }
 function inDeepWater() { return !!(S.swimming || S.diving); }
 function equipTool(type, announce) {
+  if (type !== "bow" && typeof bowAim !== "undefined") cancelBowDraw(true);
   /* In deep water no tool is held or usable: a deliberate choice is
      only remembered and takes effect back on land (see ToolBelt). */
   if (!toolBelt.select(type, inDeepWater())) return false;
@@ -8097,7 +8109,7 @@ function completeCraftJob(job) {
       : job.type === "torch"
         ? "2 Fackeln fertig! Mit T zündest du eine an — jede brennt fünf Minuten."
         : job.type === "arrow"
-          ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) schießt du mit E."
+          ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) hältst du E gedrückt, zielst durch die Augen der Figur und lässt zum Schießen los."
           : job.type === "brick"
             ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauteile)."
             : job.type === "charcoal"
@@ -8490,7 +8502,7 @@ function costHtml(cost) {
    flicker. Hover itself only recolors a fixed-width border. */
 var BUILD_TABS = [
   { id: "tools", label: "Werkzeuge",
-    intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme, Bogen (7) schießt Pfeile, Speer (8) stößt und wirft, Sichel (9) schneidet Schilf und Gras; Handschaufel, Machete, Bandsäge, Hacke und Sense wählst du mit Q (durchwechseln), im Inventar oder hier per Antippen. Mit der Hacke ackerst du ein Feld um und säst Körner, mit der Sense erntest du reifes Getreide und mähst hohes Gras. Die ganz großen, uralten Riesenbäume lassen sich nur mit der Bandsäge fällen. Äste schneidest du mit der Machete von lebenden Bäumen. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
+    intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme, Bogen (7) spannt bei gedrücktem E und zielt in Egoperspektive mit Marker in der Bildmitte, Loslassen schießt, Speer (8) stößt und wirft, Sichel (9) schneidet Schilf und Gras; Handschaufel, Machete, Bandsäge, Hacke und Sense wählst du mit Q (durchwechseln), im Inventar oder hier per Antippen. Mit der Hacke ackerst du ein Feld um und säst Körner, mit der Sense erntest du reifes Getreide und mähst hohes Gras. Die ganz großen, uralten Riesenbäume lassen sich nur mit der Bandsäge fällen. Äste schneidest du mit der Machete von lebenden Bäumen. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
   { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Das durchsichtige Bauwerk zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "parts", label: "Bauteile",
@@ -9440,42 +9452,206 @@ function aimDirection() {
     z: -Math.cos(S.yaw) * flat
   };
 }
-function launchProjectile(kind, speed, velocity) {
+function launchProjectile(kind, speed, velocity, from, remote) {
   var dir = aimDirection();
   var len = Math.hypot(dir.x, dir.y, dir.z) || 1;
-  S.face = Math.atan2(dir.x, dir.z);
+  if (!remote) S.face = Math.atan2(dir.x, dir.z);
   var p = {
     kind: kind,
-    x: S.px + dir.x * 0.6, y: S.py + 1.45, z: S.pz + dir.z * 0.6,
+    x: from ? from.x : S.px + dir.x * 0.6,
+    y: from ? from.y : S.py + 1.45,
+    z: from ? from.z : S.pz + dir.z * 0.6,
     vx: velocity ? velocity.x : dir.x / len * speed,
     vy: velocity ? velocity.y : dir.y / len * speed,
     vz: velocity ? velocity.z : dir.z / len * speed,
-    mesh: projectileMesh(kind), life: 6, stuck: false
+    mesh: projectileMesh(kind), life: 6, stuck: false, remote: !!remote
   };
+  p.mesh.position.set(p.x, p.y, p.z);
+  p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
   projectiles.push(p);
   return p;
 }
-function shootBow() {
-  if (!S.tools.bow || S.tools.equipped !== "bow") return;
+/* ---------- Bow aiming through the figure's own eyes ----------
+   Holding the action with the bow equipped draws the string and
+   moves the camera into first person: a small marker in the middle
+   of the picture (the mouse-steering dot, with a ring that fills
+   while drawing) is exactly where the arrow goes. Mouse, touch
+   drag, keys and the gamepad's right stick aim; letting go looses
+   the arrow along the marker with gravity drop, Esc / right mouse
+   / tool switch lowers the bow without spending an arrow. After
+   the shot or a cancel the camera blends back behind the figure.
+   share runs 0 (behind) to 1 (own eyes), like ownEyes in tight
+   rooms; pitchBefore is the outside view to return to. */
+var bowAim = {
+  draw: new IA.BowAim.Draw(), share: 0, source: null,
+  pitchBefore: null, pitchFrom: 0, looked: false, nocked: false,
+  releasedAt: 0
+};
+function bowDrawing() { return bowAim.draw.drawing; }
+function canBowAim() {
+  return S.mode === "playing" && !S.sleeping && S.tools.bow &&
+    S.tools.equipped === "bow" && !S.swimming && !S.diving && !climb &&
+    !S.resting && S.grounded && stance.want < 2 &&
+    !document.body.classList.contains("dialogOpen") && !choiceMenuOpen() &&
+    !openCabinet && !S.inventoryOpen && !S.logbookOpen;
+}
+/** Begin drawing; source: "key" | "mouse" | "touch" | "pad". */
+function startBowDraw(source) {
+  if (bowDrawing() || !canBowAim()) return false;
   if ((S.inv.arrow || 0) < 1) {
     toast("Keine Pfeile mehr. Stelle Pfeile aus 1 Ast, 1 Stein und 1 Grasbüschel her (Taste B, Versorgung) — das ergibt 3 Stück.");
     sfx.denied();
-    return;
+    return false;
   }
   if (S.stamina < 2) {
     toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
     sfx.denied();
-    return;
+    return false;
   }
-  beginAction("shoot", { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, function () {
-    if ((S.inv.arrow || 0) < 1) return;
-    S.inv.arrow -= 1;
-    S.stamina = clamp(S.stamina - 1.2, 0, 100);
-    noiseBurst(0.12, 1800, 0.14);
-    launchProjectile("arrow", 34);
-    refreshHUD();
-    saveGame("action");
+  if (playerAction && !MOVES[playerAction.type].upper) playerAction = null;
+  bowAim.pitchBefore = S.pitch;
+  bowAim.looked = false;
+  /* Keys, touch and gamepad aim where the figure faces; the mouse
+     already aims with the view, so its direction stays. */
+  if (inputMode !== "mouse") S.yaw = S.face + Math.PI;
+  S.pitch = clamp(S.pitch, -0.35, 0.35) * 0.25;
+  bowAim.source = source;
+  bowAim.nocked = true;
+  bowAim.draw.start();
+  noiseBurst(0.10, 1500, 0.05);
+  return true;
+}
+/** Lower the bow without a shot; no arrow is spent. */
+function cancelBowDraw(quiet) {
+  if (!bowAim.draw.cancel()) return false;
+  bowAim.source = null;
+  bowAim.nocked = false;
+  bowAim.pitchFrom = S.pitch;
+  if (!quiet) noiseBurst(0.08, 900, 0.04);
+  return true;
+}
+/** Loose the arrow along the centre marker. */
+function releaseBowDraw() {
+  if (!bowDrawing()) return false;
+  var sway = bowAim.draw.sway();
+  var shot = bowAim.draw.release();
+  bowAim.source = null;
+  bowAim.nocked = false;
+  bowAim.pitchFrom = S.pitch;
+  bowAim.releasedAt = performance.now();
+  if ((S.inv.arrow || 0) < 1) return false;
+  S.inv.arrow -= 1;
+  /* A long hold sways a little; the marker shows the middle. */
+  var yaw = S.yaw + Math.sin(performance.now() / 640) * sway;
+  var pitch = S.pitch + Math.cos(performance.now() / 530) * sway * 0.7;
+  var velocity = IA.BowAim.velocity(yaw, pitch, shot.power);
+  var dir = IA.BowAim.direction(yaw, pitch);
+  var eyeY = S.py - footing.sink + stance.eye - 0.07;
+  var from = { x: S.px + dir.x * 0.45, y: eyeY + dir.y * 0.45,
+    z: S.pz + dir.z * 0.45 };
+  S.face = Math.atan2(dir.x, dir.z);
+  noiseBurst(0.12, 1800, 0.14);
+  var p = launchProjectile("arrow", shot.speed, velocity, from);
+  if (mp.role) {
+    var msg = { t: "shot", id: mp.myId,
+      shot: { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz } };
+    if (mp.role === "host") mpBroadcast(msg);
+    else mpSend(mp.hostConn, msg);
+  }
+  refreshHUD();
+  saveGame("action");
+  return true;
+}
+/** A shot from another player: show the flight, resolve nothing. */
+function remoteShot(shot) {
+  if (!shot) return;
+  launchProjectile("arrow", 0,
+    { x: shot.vx, y: shot.vy, z: shot.vz },
+    { x: shot.x, y: shot.y, z: shot.z }, true);
+}
+/* The bow in first person, low in the picture so the marker stays
+   free; the string and nocked arrow pull back with the draw. */
+var bowView = null, bowString = null, bowArrowView = null;
+function buildBowView() {
+  var g = new THREE.Group();
+  var limbMat = new THREE.MeshStandardMaterial({ color: 0x6d4c2f, roughness: 0.75 });
+  var wrap = new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.9 });
+  [[1], [-1]].forEach(function (side) {
+    var seg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.010, 0.015, 0.58, 7), limbMat);
+    seg.position.set(0, side[0] * 0.29, -0.035);
+    seg.rotation.x = -side[0] * 0.15;
+    g.add(seg);
+    var tip = new THREE.Mesh(new THREE.SphereGeometry(0.014, 7, 6), wrap);
+    tip.position.set(0, side[0] * 0.575, -0.078);
+    g.add(tip);
   });
+  var grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.12, 8), wrap);
+  g.add(grip);
+  bowString = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, -0.575, -0.078), new THREE.Vector3(0, 0, -0.02),
+      new THREE.Vector3(0, 0.575, -0.078)]),
+    new THREE.LineBasicMaterial({ color: 0xe8e4d4 }));
+  g.add(bowString);
+  bowArrowView = new THREE.Group();
+  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.66, 6),
+    new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.85 }));
+  shaft.rotation.x = Math.PI / 2;
+  shaft.position.z = -0.30;
+  var tipMesh = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.045, 6),
+    new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.4 }));
+  tipMesh.rotation.x = -Math.PI / 2;
+  tipMesh.position.z = -0.65;
+  bowArrowView.add(shaft, tipMesh);
+  bowArrowView.position.set(0.035, 0.012, 0);
+  g.add(bowArrowView);
+  g.position.set(-0.21, -0.16, -0.52);
+  g.rotation.z = 0.06;
+  g.visible = false;
+  camera.add(g);
+  scene.add(camera);
+  return g;
+}
+/** Advance the draw, the camera blend and the bow view. */
+function updateBowAim(dt, tNow) {
+  if (bowDrawing()) {
+    if (!canBowAim()) cancelBowDraw(true);
+    else {
+      var cost = bowAim.draw.step(dt);
+      S.stamina = clamp(S.stamina - cost, 0, 100);
+      S.face = S.yaw + Math.PI;
+      if (S.stamina <= 0) {
+        cancelBowDraw(true);
+        toast("Die Arme zittern — du senkst den Bogen. Ruhe dich aus (Taste X).");
+      }
+    }
+  }
+  var goal = bowDrawing() ? 1 : 0;
+  bowAim.share = clamp(bowAim.share +
+    (goal ? dt / 0.32 : -dt / 0.42), 0, 1);
+  /* Blend the view back to the outside pitch while leaving, unless
+     the player is already looking around again. */
+  if (!bowDrawing() && bowAim.share > 0 && bowAim.pitchBefore != null &&
+      !bowAim.looked) {
+    S.pitch = lerp(bowAim.pitchBefore, bowAim.pitchFrom,
+      smooth(0, 1, bowAim.share));
+  }
+  if (!bowDrawing() && bowAim.share === 0) bowAim.pitchBefore = null;
+  if (!bowView) bowView = buildBowView();
+  var show = bowAim.share > 0.45 && (bowDrawing() || bowAim.nocked);
+  bowView.visible = show;
+  if (show) {
+    var power = bowDrawing() ? bowAim.draw.power : 0;
+    var pull = power * 0.16;
+    var pos = bowString.geometry.attributes.position;
+    pos.setZ(1, -0.02 + pull);
+    pos.needsUpdate = true;
+    bowArrowView.visible = bowAim.nocked;
+    bowArrowView.position.z = pull * 0.9;
+    bowView.position.y = -0.16 + Math.sin(tNow * 1.7) * 0.0025 -
+      bowAim.draw.sway() * 1.4 * Math.sin(tNow * 2.4);
+  }
 }
 function nearestAnimal(maxDist, frontOnly) {
   var best = null, bestD = maxDist;
@@ -9632,6 +9808,53 @@ function thrustSpear(a) {
     refreshHUD();
   });
 }
+/** Nearest stuck arrow of one's own, for picking it back up. */
+function stuckArrowNear() {
+  var best = null, least = 2.0;
+  projectiles.forEach(function (p) {
+    if (p.kind !== "arrow" || !p.stuck || p.remote) return;
+    var d = Math.hypot(p.x - S.px, p.z - S.pz);
+    if (d < least && Math.abs(p.y - S.py) < 2.4) { least = d; best = p; }
+  });
+  return best;
+}
+function retrieveArrow(p) {
+  if (!p || !p.stuck) return;
+  beginAction("pick", { x: p.x, z: p.z, r: 0.2 }, function () {
+    scene.remove(p.mesh);
+    projectiles = projectiles.filter(function (q) { return q !== p; });
+    S.inv.arrow = (S.inv.arrow || 0) + 1;
+    bumpChip("arrow");
+    sfx.pickup();
+    toast("Pfeil wieder aufgehoben (" + S.inv.arrow + " Pfeile dabei).");
+    refreshHUD();
+    saveGame("action");
+  });
+}
+/** Trunk or boulder at a point, or null: arrows stick in both. */
+function projectileSolid(x, y, z) {
+  var entries = forestStreamer.entriesNear(x, z, 1.2);
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i], gy = groundH(e.x, e.z);
+    if (Math.hypot(x - e.x, z - e.z) < Math.max(0.20, e.r || 0.3) &&
+        y > gy && y < gy + Math.min(e.height || 8, 14) * 0.8) return "tree";
+  }
+  for (var k = 0; k < treeRegistry.length; k++) {
+    var t = treeRegistry[k];
+    if (t.felled || Math.abs(t.x - x) > 1.2 || Math.abs(t.z - z) > 1.2) continue;
+    var tg = groundH(t.x, t.z);
+    if (Math.hypot(x - t.x, z - t.z) <
+          Math.max(0.20, t.collider ? t.collider.r : 0.3) &&
+        y > tg && y < tg + Math.min(t.height || 8, 14) * 0.8) return "tree";
+  }
+  for (var b = 0; b < boulders.length; b++) {
+    var rock = boulders[b];
+    if (rock.gone || Math.abs(rock.x - x) > 2 || Math.abs(rock.z - z) > 2) continue;
+    if (Math.hypot(x - rock.x, z - rock.z) < rock.s * 0.92 &&
+        y < groundH(rock.x, rock.z) + rock.s * 1.15) return "rock";
+  }
+  return null;
+}
 function retrieveSpear() {
   if (!thrownSpear || !thrownSpear.stuck) return;
   var p = thrownSpear;
@@ -9652,45 +9875,72 @@ function updateProjectiles(dt) {
     var p = projectiles[i];
     if (p.stuck) continue;
     p.life -= dt;
-    var steps = 3;
-    var done = false;
+    /* Substeps keep a fast arrow from tunnelling through a trunk
+       or an animal between two frames. */
+    var speed = Math.hypot(p.vx, p.vy, p.vz);
+    var steps = Math.max(3, Math.min(16, Math.ceil(speed * dt / 0.16)));
+    var done = false, stuckIn = null;
     for (var step = 0; step < steps && !done; step++) {
       IA.HuntingRules.stepProjectile(p, dt / steps);
-      var hit = null;
-      wildlife.list().forEach(function (a) {
-        if (hit || a.dead) return;
-        var centre = animalCentre(a);
-        if (IA.HuntingRules.hitsSphere(p, centre, 0.85 * (a.size || 1) + 0.25)) hit = a;
-      });
-      if (hit) {
-        hitAnimal(hit, p.kind === "spear"
-          ? IA.HuntingRules.DAMAGE.spearThrow : IA.HuntingRules.DAMAGE.bow,
-          { x: S.px, z: S.pz }, p.kind === "spear" ? "spear" : "bow");
+      if (!p.remote) {
+        var hit = null;
+        wildlife.list().forEach(function (a) {
+          if (hit || a.dead) return;
+          var centre = animalCentre(a);
+          if (IA.HuntingRules.hitsSphere(p, centre, 0.85 * (a.size || 1) + 0.25)) hit = a;
+        });
+        if (hit) {
+          hitAnimal(hit, p.kind === "spear"
+            ? IA.HuntingRules.DAMAGE.spearThrow : IA.HuntingRules.DAMAGE.bow,
+            { x: S.px, z: S.pz }, p.kind === "spear" ? "spear" : "bow");
+          done = true;
+          break;
+        }
+      }
+      var solid = projectileSolid(p.x, p.y, p.z);
+      if (solid) {
+        if (!p.remote) {
+          chipBurst(p.x, p.y, p.z, solid === "tree" ? 0x8a6544 : 0x9a8a72,
+            6, 1.2, 1.0);
+          noiseBurst(0.08, solid === "tree" ? 700 : 420, 0.10);
+          if (p.kind === "arrow") {
+            toast(solid === "tree"
+              ? "Der Pfeil steckt im Baum — mit E holst du ihn zurück."
+              : "Der Pfeil prallt am Felsen ab und bleibt liegen — mit E holst du ihn zurück.");
+          }
+        }
+        stuckIn = solid;
         done = true;
         break;
       }
       var wl = waterLevelAt(p.x, p.z);
       if (p.y <= wl && wl > groundH(p.x, p.z)) {
-        var seen = seaLife.visibleFishNear(p.x, p.z, 1.5);
-        if (seen.count > 0) {
-          S.inv.fish = (S.inv.fish || 0) + 1;
-          S.totals.sea = (S.totals.sea || 0) + 1;
-          bumpChip("fish");
-          seaLife.scatterFish(p.x, p.z, 4, true, performance.now() / 1000);
-          sfx.splash();
-          toast("+1 Fisch getroffen!");
-          refreshHUD();
-          saveGame("action");
-        } else {
-          sfx.splash();
-          chipBurst(p.x, wl + 0.1, p.z, 0x9fd4e8, 8, 1.4, 1.6);
+        if (!p.remote) {
+          var seen = seaLife.visibleFishNear(p.x, p.z, 1.5);
+          if (seen.count > 0) {
+            S.inv.fish = (S.inv.fish || 0) + 1;
+            S.totals.sea = (S.totals.sea || 0) + 1;
+            bumpChip("fish");
+            seaLife.scatterFish(p.x, p.z, 4, true, performance.now() / 1000);
+            sfx.splash();
+            toast("+1 Fisch getroffen!");
+            refreshHUD();
+            saveGame("action");
+          } else {
+            sfx.splash();
+            chipBurst(p.x, wl + 0.1, p.z, 0x9fd4e8, 8, 1.4, 1.6);
+            if (p.kind === "arrow") toast("Der Pfeil versinkt im Wasser.");
+          }
         }
         done = true;
         break;
       }
       if (p.y <= groundH(p.x, p.z) + 0.05) {
-        chipBurst(p.x, p.y + 0.1, p.z, 0x9a8a72, 7, 1.4, 1.2);
-        wildlife.scare(p.x, p.z, 9);
+        if (!p.remote) {
+          chipBurst(p.x, p.y + 0.1, p.z, 0x9a8a72, 7, 1.4, 1.2);
+          wildlife.scare(p.x, p.z, 9);
+        }
+        stuckIn = "ground";
         done = true;
         break;
       }
@@ -9698,11 +9948,27 @@ function updateProjectiles(dt) {
     p.mesh.position.set(p.x, p.y, p.z);
     p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
     if (done || p.life <= 0) {
-      if (p.kind === "spear") {
+      if (p.kind === "spear" && !p.remote) {
         p.stuck = true;
         p.y = Math.max(p.y, groundH(p.x, p.z) + 0.35);
         p.mesh.position.set(p.x, p.y, p.z);
         toast("Der Speer steckt fest — gehe hin und hebe ihn mit E wieder auf.");
+        saveGame("action");
+      } else if (p.kind === "arrow" && stuckIn && !p.remote) {
+        /* The arrow stays where it landed and can be picked back
+           up; only the newest few are kept. */
+        p.stuck = true;
+        if (stuckIn === "ground") p.y = Math.max(p.y, groundH(p.x, p.z) + 0.10);
+        if (stuckIn === "rock") p.y = Math.max(p.y, groundH(p.x, p.z) + 0.12);
+        p.mesh.position.set(p.x, p.y, p.z);
+        var stuck = projectiles.filter(function (q) {
+          return q.kind === "arrow" && q.stuck && !q.remote;
+        });
+        while (stuck.length > IA.BowAim.MAX_STUCK) {
+          var oldest = stuck.shift();
+          scene.remove(oldest.mesh);
+          projectiles = projectiles.filter(function (q) { return q !== oldest; });
+        }
         saveGame("action");
       } else {
         scene.remove(p.mesh);
@@ -13729,7 +13995,7 @@ function interact() {
   if (!act) {
     if (S.tools.equipped === "shovel" && S.tools.shovel) digHole();
     else if (S.tools.equipped === "rod" && S.tools.rod) startCast();
-    else if (S.tools.equipped === "bow" && S.tools.bow) shootBow();
+    else if (S.tools.equipped === "bow" && S.tools.bow) startBowDraw("key");
     else if (S.tools.equipped === "spear" && S.tools.spear && !thrownSpear) throwSpear();
     else if (S.tools.equipped === "trowel" && S.tools.trowel) trowelDig();
     else if (tallGrassAhead()) cutTallGrass(tallGrassAhead());
@@ -13759,7 +14025,8 @@ function interact() {
   else if (act.kind === "smash") smashBoulder(act.boulder);
   else if (act.kind === "smashStonePile") smashStonePile(act.node);
   else if (act.kind === "mine") mineRock(act.face);
-  else if (act.kind === "shoot") shootBow();
+  else if (act.kind === "shoot") startBowDraw("key");
+  else if (act.kind === "retrieveArrow") retrieveArrow(act.arrow);
   else if (act.kind === "throwSpear") throwSpear();
   else if (act.kind === "thrustSpear") thrustSpear(act.animal);
   else if (act.kind === "butcher") butcher(act.animal);
@@ -14775,6 +15042,10 @@ window.addEventListener("keydown", function (e) {
   }
   if (S.mode === "menu" && (e.code === "Enter" || e.code === "Space")) { startGame(); return; }
   if (S.mode !== "playing") return;
+  if (e.code === "Escape" && typeof bowAim !== "undefined" && bowDrawing()) {
+    cancelBowDraw();
+    return;
+  }
   if (findOpen()) {
     if (["Escape", "KeyE", "Enter", "Space"].indexOf(e.code) >= 0) closeFind();
     return;
@@ -14840,9 +15111,16 @@ window.addEventListener("keydown", function (e) {
     toggleBuild(false); toggleMap(false);
   }
 });
-window.addEventListener("keyup", function (e) { keys[e.code] = false; });
+window.addEventListener("keyup", function (e) {
+  keys[e.code] = false;
+  if (e.code === "KeyE" && typeof bowAim !== "undefined" &&
+      bowDrawing() && bowAim.source === "key") releaseBowDraw();
+});
 /* Without focus no keyup arrives; release everything. */
-window.addEventListener("blur", function () { keys = {}; });
+window.addEventListener("blur", function () {
+  keys = {};
+  if (typeof bowAim !== "undefined") cancelBowDraw(true);
+});
 
 /* ================= Crouching and lying ================= */
 var stance = new IA.Stance();
@@ -14853,7 +15131,7 @@ function lowerStance(want) {
   if (stance.want === want) { getUp(); return; }
   if (S.waterDepth > (want === 2 ? 0.25 : 0.6)) { toast("Dafür ist das Wasser hier zu tief."); return; }
   if (playerAction && !MOVES[playerAction.type].upper) playerAction = null;
-  if (want === 2) endFishing();
+  if (want === 2) { endFishing(); if (typeof bowAim !== "undefined") cancelBowDraw(true); }
   stance.set(want);
   noiseBurst(0.12, 700, 0.05);
   refreshHUD();
@@ -14876,6 +15154,7 @@ function stepStance(dt) {
 }
 
 function jump() {
+  if (typeof bowAim !== "undefined") cancelBowDraw(true);
   if (climb) return;
   if (S.resting) { standUp(); return; }
   if (S.mode !== "playing" || S.sleeping) return;
@@ -14894,7 +15173,10 @@ var lookPointer = null, lookLast = { x: 0, y: 0 };
 var cvs = renderer.domElement;
 function look(dx, dy) {
   S.yaw -= dx * 0.0052;
-  S.pitch = clamp(S.pitch + dy * 0.0042, ownEyes.on ? -1.25 : -0.55, ownEyes.on ? 1.25 : 1.15);
+  var eyes = ownEyes.on ||
+    (typeof bowAim !== "undefined" && (bowAim.draw.drawing || bowAim.share > 0.3));
+  S.pitch = clamp(S.pitch + dy * 0.0042, eyes ? -1.25 : -0.55, eyes ? 1.25 : 1.15);
+  if (typeof bowAim !== "undefined" && !bowAim.draw.drawing) bowAim.looked = true;
 }
 /* The player's wish; dialogs only suspend it. */
 var mouseWanted = false;
@@ -14917,10 +15199,23 @@ function mouseFollowsDialogs() {
 }
 /* mousedown, unlike pointerdown, also comes while another button is held. */
 cvs.addEventListener("mousedown", function (e) {
+  if (typeof bowAim !== "undefined" && bowDrawing() && e.button === 2) {
+    cancelBowDraw();
+    return;
+  }
+  if (e.button === 0 && typeof bowAim !== "undefined" && canBowAim()) {
+    setInputMode("mouseLook");
+    startBowDraw("mouse");
+    return;
+  }
   if (e.button !== 1) return;
   e.preventDefault();   // no scrolling mode of the browser
   if (mouseCaptured()) { mouseWanted = false; document.exitPointerLock(); }
   else if (!mouseNeeded()) { mouseWanted = true; lookPointer = null; captureMouse(); }
+});
+document.addEventListener("mouseup", function (e) {
+  if (e.button === 0 && typeof bowAim !== "undefined" &&
+      bowDrawing() && bowAim.source === "mouse") releaseBowDraw();
 });
 document.addEventListener("pointerlockchange", function () {
   if (!mouseCaptured()) { if (!mouseNeeded()) mouseWanted = false; }   // Esc or another window
@@ -14980,8 +15275,15 @@ function pollGamepad(dt) {
   padVec.x = lx; padVec.y = ly;
   if (rx || ry) look(rx * dt * 430, ry * dt * 300);
   function tapped(n) { return pressed[n] && !padButtons[n]; }
+  if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
+      canBowAim()) startBowDraw("pad");
+  else if (typeof bowAim !== "undefined" && !pressed[7] && bowDrawing() &&
+      bowAim.source === "pad") releaseBowDraw();
   if (tapped(0)) interact();
-  else if (tapped(1)) jump();
+  else if (tapped(1)) {
+    if (typeof bowAim !== "undefined" && bowDrawing()) cancelBowDraw();
+    else jump();
+  }
   else if (tapped(2)) openActionMenu();
   else if (tapped(3)) eat();
   else if (tapped(4) || tapped(5)) {
@@ -15040,7 +15342,27 @@ $("btnAgain").addEventListener("click", function () {
   openRestartDialog();
   initAudio();
 });
-$("btnAct").addEventListener("click", function () { initAudio(); interact(); });
+$("btnAct").addEventListener("pointerdown", function (e) {
+  initAudio();
+  if (typeof bowAim !== "undefined" && canBowAim() &&
+      S.nearAction && S.nearAction.kind === "shoot") {
+    startBowDraw("touch");
+    e.preventDefault();
+  }
+});
+["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+  $("btnAct").addEventListener(ev, function () {
+    if (typeof bowAim !== "undefined" && bowDrawing() &&
+        bowAim.source === "touch") releaseBowDraw();
+  });
+});
+$("btnAct").addEventListener("click", function () {
+  initAudio();
+  /* The hold already drew and loosed; the click after it is spent. */
+  if (typeof bowAim !== "undefined" &&
+      performance.now() - bowAim.releasedAt < 350) return;
+  interact();
+});
 $("btnTurn").addEventListener("click", function () { initAudio(); parts.turn(); });
 $("btnPart").addEventListener("click", function () { initAudio(); openBuildTab("parts"); });
 $("btnPartDone").addEventListener("click", function () { initAudio(); stopPlacing(); });
@@ -15490,7 +15812,12 @@ function nearestInteract() {
   if (foragePickup && !forward(foragePickup.x, foragePickup.z)) foragePickup = null;
   var fallen = S.swimming || climb ? null : nearestFallenApple(2.3);
   if (fallen && !forward(fallen.x, fallen.z)) fallen = null;
-  if (openCabinet) {
+  if (typeof bowAim !== "undefined" && bowAim.draw.drawing) {
+    act = { kind: "shoot", label: "Schießen",
+      prompt: "Loslassen — Pfeil abfeuern (" + (S.inv.arrow || 0) +
+        " Pfeile) · <b>Esc</b> — Bogen senken",
+      x: S.px, z: S.pz, markerScale: 1 };
+  } else if (openCabinet) {
     act = { kind: "cabinet", cabinet: openCabinet, label: "Schließen",
       prompt: "Schrank ist offen — <b>E</b> oder <b>Esc</b> schließt ihn wieder.",
       x: openCabinet.x, z: openCabinet.z, markerScale: 1.8 };
@@ -15642,6 +15969,11 @@ function nearestInteract() {
     act = { kind: "retrieveSpear", label: "Speer aufheben",
       prompt: "<b>E</b> — Speer wieder aufheben",
       x: thrownSpear.x, z: thrownSpear.z, markerScale: 0.8 };
+  } else if (stuckArrowNear() && !S.swimming && !climb) {
+    var stuckArrow = stuckArrowNear();
+    act = { kind: "retrieveArrow", arrow: stuckArrow, label: "Pfeil aufheben",
+      prompt: "<b>E</b> — Pfeil wieder aufheben",
+      x: stuckArrow.x, z: stuckArrow.z, markerScale: 0.7 };
   } else if (rockFaceHere()) {
     var face = rockFaceHere();
     var spotHere = IA.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
@@ -15920,9 +16252,9 @@ function nearestInteract() {
       info: "Halte C gedrückt, um zu tauchen. Achte auf deine Luft!",
       x: S.px, z: S.pz, markerScale: 1.4 };
   } else if (S.tools.bow && S.tools.equipped === "bow" && !S.swimming) {
-    act = { kind: "shoot", label: "Schießen",
-      prompt: "<b>E</b> — Pfeil schießen (" + (S.inv.arrow || 0) +
-        " Pfeile dabei). Zielen mit der Blickrichtung.",
+    act = { kind: "shoot", label: "Zielen",
+      prompt: "<b>E</b> halten — Bogen spannen und zielen (" +
+        (S.inv.arrow || 0) + " Pfeile). Loslassen schießt.",
       x: S.px, z: S.pz, markerScale: 1 };
   } else if (S.tools.spear && S.tools.equipped === "spear" && !S.swimming && !thrownSpear) {
     var prey = nearestAnimal(2.8, true);
@@ -16347,7 +16679,8 @@ function walk(dt) {
   stepStance(dt);
   /* Whoever starts to run gets up from a crouch; on the belly there is no running. */
   if (stance.want === 1 && ilen > 0.05 && (keys.ShiftLeft || keys.ShiftRight)) getUp();
-  var wantSprint = stance.low < 0.3 && (keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && (joyPointer != null || Math.hypot(padVec.x, padVec.y) > 0.92));
+  var wantSprint = !(typeof bowAim !== "undefined" && bowAim.draw.drawing) &&
+    stance.low < 0.3 && (keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && (joyPointer != null || Math.hypot(padVec.x, padVec.y) > 0.92));
   wadeThroughGrass(dt, ilen > 0.05, wantSprint);
   sinkIn(dt, ilen > 0.05);
   var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold) && footing.canSprint;
@@ -16370,6 +16703,8 @@ function walk(dt) {
   else if (S.wading) speed *= 0.58;
   /* The grass holds back in proportion to how thick it stands; mown paths are free. */
   speed *= IA.TallGrass.pace(grassHold) * stance.pace * footing.pace;
+  /* A drawn bow is carried slowly and carefully. */
+  if (typeof bowAim !== "undefined" && bowAim.draw.drawing) speed *= 0.35;
   var force = S.resting ? 0 : windHold();
   S.speedNow = speed;
 
@@ -16931,6 +17266,7 @@ function update(dt, tNow) {
   if (S.mode === "playing") updateFishing(dt, tNow);
   updateStorm(dt);
   updateFelledTrees(dt);
+  updateBowAim(dt, tNow);
   updateProjectiles(dt);
   updateBushes(dt, tNow);
   updateBursts(dt);
@@ -17043,7 +17379,9 @@ function animatePlayer(dt, tNow) {
     climb: climb && !climb.fall ? climb : null,
     carrying: !climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
     ground: groundBelow, rest: S.resting ? restMove : null, low: stance.low,
-    action: playerAction && (playerAction.t > 0 || !playerAction.walk) ? playerAction : null,
+    action: typeof bowAim !== "undefined" && bowAim.draw.drawing
+      ? { type: "shoot", t: 0.15 + bowAim.draw.power * 0.55, walk: 0 }
+      : playerAction && (playerAction.t > 0 || !playerAction.walk) ? playerAction : null,
     fishing: fishing.phase !== "idle", reeling: fishing.phase === "reeling", bite: fishing.phase === "bite"
   });
 }
@@ -17059,6 +17397,8 @@ function tightRoom() {
   return !!room && (!room.roof || room.roof - S.py < 4.5);
 }
 function updateOwnEyes(dt) {
+  /* Bow aiming owns the eyes; tight-room switching waits. */
+  if (typeof bowAim !== "undefined" && (bowAim.draw.drawing || bowAim.share > 0)) return;
   var tight = tightRoom();
   /* A step through a gate or out for a moment does not flip the view. */
   ownEyes.wait = tight === ownEyes.on ? 0 : ownEyes.wait + dt;
@@ -17072,8 +17412,9 @@ function orbitCam(dt, tNow, slowOrbit) {
   if (!slowOrbit) updateOwnEyes(dt);
   else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
   chaseCam(dt, slowOrbit);
-  if (slowOrbit || !ownEyes.share) return;
-  var share = smooth(0, 1, ownEyes.share), eye = S.py - footing.sink + (S.resting ? 1.0 : stance.eye), flat = Math.cos(S.pitch);
+  var bowShare = typeof bowAim !== "undefined" ? bowAim.share : 0;
+  if (slowOrbit || (!ownEyes.share && !bowShare)) return;
+  var share = smooth(0, 1, Math.max(ownEyes.share, bowShare)), eye = S.py - footing.sink + (S.resting ? 1.0 : stance.eye), flat = Math.cos(S.pitch);
   var stride = S.grounded && !S.resting && S.speedNow > 0.1 ? Math.sin(tNow * 9) * 0.025 : 0;
   camera.position.set(lerp(camera.position.x, S.px, share), lerp(camera.position.y, eye + stride, share), lerp(camera.position.z, S.pz, share));
   camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
@@ -17303,7 +17644,10 @@ function mpLocalState() {
     tool: S.tools.equipped, low: stance.low,
     swim: S.swimming, dive: S.diving, rest: S.resting,
     ground: S.grounded,
-    act: playerAction && playerAction.t > 0 ? playerAction.type : null
+    act: bowDrawing() ? "shoot"
+      : playerAction && playerAction.t > 0 ? playerAction.type : null,
+    aim: bowDrawing() ? bowAim.draw.power : 0,
+    pitch: bowDrawing() ? S.pitch : 0
   });
 }
 function mpQueueWorld() {
@@ -17415,7 +17759,9 @@ function mpUpdateRemotes(dt, tNow) {
       carrying: s.tool !== "hand" ? s.tool : null,
       ground: function () { return 0; },
       rest: s.rest ? { t: 99, leaving: false, asleep: 0 } : null, low: s.low,
-      action: s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
+      action: s.aim > 0.02
+        ? { type: "shoot", t: 0.15 + s.aim * 0.55, walk: 0 }
+        : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
       fishing: false, reeling: false, bite: false
     });
   });
@@ -17694,6 +18040,9 @@ function mpHostConnection(conn) {
       mpApplyWorld(msg.w, false);
       saveGame();
       mpQueueWorld();
+    } else if (msg.t === "shot") {
+      remoteShot(msg.shot);
+      mpBroadcast({ t: "shot", id: conn.peer, shot: msg.shot }, conn.peer);
     } else if (msg.t === "chat") {
       mpChat(guest.name, msg.text);
       mpBroadcast({ t: "chat", id: conn.peer, name: guest.name, text: msg.text }, conn.peer);
@@ -17771,6 +18120,8 @@ function mpJoin(codeInput) {
         var remote = mpEnsureRemote(msg.id, p ? p.name : "Spieler",
           p ? p.seat : 1, p ? p.tint : null);
         if (remote) { remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now(); }
+      } else if (msg.t === "shot") {
+        remoteShot(msg.shot);
       } else if (msg.t === "world") {
         mpApplyWorld(msg.w, true);
       } else if (msg.t === "chat") {
@@ -18226,6 +18577,11 @@ window.InselAdventureGame = {
   get trees() { return treeRegistry; },
   get climb() { return climb; },
   get multiplayer() { return mp; },
+  get bowAim() { return bowAim; },
+  get projectiles() { return projectiles; },
+  startBowDraw: startBowDraw,
+  releaseBowDraw: releaseBowDraw,
+  cancelBowDraw: cancelBowDraw,
   shoreDistance: shoreDistance,
   palmHabitatAt: palmHabitatAt,
   groundH: groundH,

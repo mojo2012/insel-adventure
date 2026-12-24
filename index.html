@@ -599,6 +599,25 @@
   }
   #aimDot.show { display: block; }
   #aimDot.valid { background: rgba(255,255,255,.85); border-color: rgba(210,255,215,.8); }
+  /* Bow aiming through the figure's own eyes: the same small centre
+     marker, with a thin ring that fills while the string is drawn. */
+  #aimDot.bow {
+    width: 26px; height: 26px; background: transparent; border: none;
+    box-shadow: none;
+  }
+  #aimDot.bow::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(rgba(255,217,122,.95) calc(var(--draw, 0) * 1turn),
+      rgba(255,255,255,.22) 0);
+    -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%);
+    mask: radial-gradient(circle, transparent 62%, #000 64%);
+  }
+  #aimDot.bow::after {
+    content: ""; position: absolute; left: 50%; top: 50%;
+    width: 5px; height: 5px; transform: translate(-50%, -50%);
+    border-radius: 50%; background: rgba(255,255,255,.85);
+    box-shadow: 0 0 4px rgba(0,0,0,.45);
+  }
   #toast {
     position: fixed; left: 50%; top: 21%; transform: translate(-50%, -8px); z-index: 8;
     padding: 10px 20px; border-radius: 999px; font-size: 17px; font-weight: 800; text-align: center;
@@ -1185,7 +1204,7 @@
         <div><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; an ruhigen Ufern mit Seerosen: Frösche mit dem Kescher fangen (geduckt anschleichen); mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Fisch, Fleisch, Krebse und Frösche am Stock grillen oder zu zweit in der Pfanne braten (Pfanne: 1 Eisenbarren + 1 Ast in der Schmiede), Birkenkleber herstellen; am Schmelzofen: Ziegel brennen (2 Lehm + 1 Holz, 1 Holzkohle oder 1 Kohle = 2 Ziegel, mit Holzkohle 3); an der Köhlerei: Holzkohle machen (3 Holz = 2 Holzkohle); an der Schmiede: Erz zu Barren schmelzen und Metallteile schmieden; am Räucherofen: Fisch, Fleisch und Krebse räuchern; an der Salzsiedepfanne: Salz sieden; mit leerer Hand im Flachwasser: Fischreuse auslegen, an der Reuse: Fang leeren; am Lagerfeuer mit 2 Mehl: Brot backen</div>
         <div><span class="key">E</span> an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück</div>
         <div><span class="key">E</span> mit Hammer (3) an Steinen, Steinhaufen und großen Felsen: zertrümmern und Stein gewinnen; an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde</div>
-        <div><span class="key">E</span> mit Bogen (7): Pfeil schießen, zielen mit der Blickrichtung (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit Speer (8): ein Tier anschauen und werfen oder nah zustoßen, danach den Speer wieder aufheben. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit <span class="key">E</span> zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an (<span class="key">C</span>). Fische im Wasser kannst du auch treffen</div>
+        <div><span class="key">E</span> mit Bogen (7) gedrückt halten: Du siehst durch die Augen der Figur, ein kleiner Marker in der Bildmitte zeigt, wohin der Pfeil fliegt. Mit Maus, Tasten, Gamepad (rechter Stick, rechter Trigger spannt) oder Finger zielen, Loslassen schießt — je länger gespannt, desto schneller und flacher fliegt der Pfeil, auf Entfernung also etwas über das Ziel halten. <span class="key">Esc</span> oder rechte Maustaste senkt den Bogen ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit <span class="key">E</span> wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit Speer (8): ein Tier anschauen und werfen oder nah zustoßen, danach den Speer wieder aufheben. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit <span class="key">E</span> zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an (<span class="key">C</span>). Fische im Wasser kannst du auch treffen</div>
         <div><span class="key">E</span> mit Sichel (9): Schilf und hohes Gras schnell schneiden. Hohes Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete (<span class="key">Q</span>) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel (<span class="key">Q</span>): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)</div>
         <div>Die ganz großen, uralten Riesenbäume sind zu dick für Axt, normale Säge und Machete — nur die <b>Bandsäge</b> (<span class="key">Q</span> durchwechseln, herstellen aus 3 Holz, 2 Ästen und 2 Eisenerz) fällt sie, Durchgang für Durchgang mit sichtbarer Kerbe. Am liegenden Riesenstamm gibt sie am meisten Holz.</div>
         <div><span class="key">G</span> Auswahlmenü, wenn mehr als eine Aktion möglich ist (zum Beispiel Klettern oder Felsen abbauen)</div>
@@ -1374,6 +1393,7 @@
 <script src="assets/js/building-models.js"></script>
 <script src="assets/js/build-ghost.js"></script>
 <script src="assets/js/building-mode.js"></script>
+<script src="assets/js/bow-aim.js"></script>
 <script src="assets/js/multiplayer.js"></script>
 <script src="assets/js/peerjs.min.js"></script>
 <script src="assets/js/game-app.js"></script>

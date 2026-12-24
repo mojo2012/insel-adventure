@@ -111,7 +111,11 @@
       low: Math.round(num(state.low, 0, 0, 2) * 100) / 100,
       swim: !!state.swim, dive: !!state.dive, rest: !!state.rest,
       ground: state.ground !== false,
-      act: typeof state.act === "string" ? state.act.slice(0, 24) : null
+      act: typeof state.act === "string" ? state.act.slice(0, 24) : null,
+      /* Bow aiming: draw power 0..1 and view pitch, so the others
+         see the bow come up and follow where it points. */
+      aim: Math.round(num(state.aim, 0, 0, 1) * 100) / 100,
+      pitch: Math.round(num(state.pitch, 0, -1.4, 1.4) * 1000) / 1000
     };
   }
 
@@ -122,7 +126,28 @@
   }
 
   var MESSAGE_TYPES = ["hello", "welcome", "full", "state", "world",
-    "chat", "join", "leave", "host-close", "ping"];
+    "chat", "join", "leave", "host-close", "ping", "shot"];
+
+  /**
+   * A loosed arrow, for the others to see fly: start point and
+   * velocity. The shooter resolves the hit; receivers only show the
+   * flight, so speed and position are clamped to sane ranges.
+   */
+  function decodeShot(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var shot = {
+      x: num(raw.x, NaN, -4000, 4000), y: num(raw.y, NaN, -200, 400),
+      z: num(raw.z, NaN, -4000, 4000),
+      vx: num(raw.vx, NaN, -45, 45), vy: num(raw.vy, NaN, -45, 45),
+      vz: num(raw.vz, NaN, -45, 45)
+    };
+    var speed = Math.hypot(shot.vx, shot.vy, shot.vz);
+    if (!isFinite(shot.x + shot.y + shot.z + speed) || speed < 1) return null;
+    if (speed > 45) {
+      shot.vx *= 45 / speed; shot.vy *= 45 / speed; shot.vz *= 45 / speed;
+    }
+    return shot;
+  }
 
   /** Validate an incoming message; returns a clean copy or null. */
   function validateMessage(raw) {
@@ -163,6 +188,10 @@
       msg.name = sanitizeName(raw.name);
       msg.text = sanitizeChat(raw.text);
       if (!msg.text) return null;
+    } else if (raw.t === "shot") {
+      msg.id = String(raw.id || "").slice(0, 64);
+      msg.shot = decodeShot(raw.shot);
+      if (!msg.shot) return null;
     } else if (raw.t === "join" || raw.t === "leave") {
       msg.id = String(raw.id || "").slice(0, 64);
       msg.name = sanitizeName(raw.name);
@@ -225,7 +254,9 @@
             speed: a.s.speed + (b.s.speed - a.s.speed) * t,
             tool: b.s.tool, low: a.s.low + (b.s.low - a.s.low) * t,
             swim: b.s.swim, dive: b.s.dive, rest: b.s.rest,
-            ground: b.s.ground, act: b.s.act
+            ground: b.s.ground, act: b.s.act,
+            aim: (a.s.aim || 0) + ((b.s.aim || 0) - (a.s.aim || 0)) * t,
+            pitch: (a.s.pitch || 0) + ((b.s.pitch || 0) - (a.s.pitch || 0)) * t
           };
         }
       }
@@ -251,6 +282,7 @@
     sanitizeTint: sanitizeTint,
     encodeState: encodeState,
     decodeState: decodeState,
+    decodeShot: decodeShot,
     validateMessage: validateMessage,
     pickWorld: pickWorld,
     angleLerp: angleLerp,
