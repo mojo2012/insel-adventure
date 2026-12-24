@@ -11,7 +11,7 @@ const fields = {};
 function island(size) {
   if (fields[size]) return fields[size];
   const config = new GameConfig(size), terrain = new TerrainModel(config), ground = (x, z) => terrain.groundHeightAt(x, z);
-  const arches = plan({ peaks: terrain.peaks, trails: terrain.trails, ground, least: config.height(24), count: 6, free: () => true });
+  const arches = plan({ peaks: terrain.peaks, trails: terrain.trails, ground, slope: (x, z) => terrain.slopeAt(x, z), least: config.height(24), count: 6, free: () => true });
   return fields[size] = { terrain, ground, arches, field: new RockArchField(arches, ground) };
 }
 /** Walk through along the middle; returns how far the walker was pushed aside. */
@@ -30,6 +30,9 @@ test("several arches stand in the mountains, far from each other", () => {
   assert.ok(arches.length >= 4, "found " + arches.length);
   arches.forEach((a, i) => {
     assert.ok(terrain.peaks.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < p.s));
+    let rock = 0;
+    for (let k = 0; k < 60; k++) if (terrain.slopeAt(a.x + Math.cos(k) * (8 + k * 0.4), a.z + Math.sin(k) * (8 + k * 0.4)) > 0.9) rock++;
+    assert.ok(rock >= 14, "among cliffs, not in a meadow: " + rock);
     arches.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 250));
   });
 });

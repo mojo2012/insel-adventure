@@ -4682,7 +4682,7 @@ vineRocks.rocks.forEach(function (rock) { forestStreamer.exclusions.push({ x: ro
 /* Natural arches in the mountains to walk through (rock-arches.js). */
 var rockArches = IA.RockArches.create(THREE, {
   world: {
-    ground: groundH, peaks: PEAKS, trails: terrain.trails, least: H(24), count: Math.max(4, Math.min(10, config.areaCount(6))),
+    ground: groundH, slope: groundSlope, peaks: PEAKS, trails: terrain.trails, least: H(24), count: Math.max(4, Math.min(10, config.areaCount(6))),
     free: function (x, z, radius, foot) {
       var ri = riverInfo(x, z), free = true;
       if (inLake(x, z, 8 + radius) || ri && ri.dist < 14 + radius || foot && trailDist(x, z) < 1.2 + radius || landmarkDist(x, z) < 45 ||
@@ -7566,7 +7566,7 @@ function invItemInfo(type) {
   else if (type === "arrow") desc = "Pfeil für den Bogen (Taste 7, dann E schießen). Herstellen aus 1 Ast, 1 Stein und 1 Grasbüschel ergibt 3 Pfeile. Im Schrank einlagerbar.";
   else if (type === "meat") desc = "Rohes Fleisch von der Jagd mit Bogen oder Speer, mit dem Messer aus der Beute zerlegt. Am Lagerfeuer wird daraus ein Braten, im Räucherofen besonders sättigendes geräuchertes Fleisch. Essen gegen Hunger. Im Schrank einlagerbar.";
   else if (type === "rope") desc = "Aus 4 Grasbüscheln oder 3 Schilf gedreht. Klettere in eine Baumkrone und binde es dort mit G fest: Am Seil geht es schnell hinauf und noch schneller hinunter. Auch für Leiter und Brunnen. Im Schrank einlagerbar.";
-  else if (type === "ladder") desc = "Gut fünf Meter lang. An einen Baum anlehnen, dann steigst du doppelt so schnell hinauf und wirst kaum müde. Mit G am Baum nimmst du sie wieder mit. Im Schrank einlagerbar.";
+  else if (type === "ladder") desc = "Gut fünf Meter lang. An einen Baum oder eine Felswand anlehnen, dann steigst du doppelt so schnell hinauf, sicher und fast ohne Anstrengung. Ist der Fels höher, setzt du oben mit G die nächste Leiter an. Mit G am Fuß nimmst du sie wieder mit. Im Schrank einlagerbar.";
   else if (type === "pan") desc = "Eiserne Bratpfanne. Am Lagerfeuer (E) brätst du darin Fisch, Fleisch, Krebse und Froschschenkel, immer zwei auf einmal, oder kochst eine Inselpfanne aus Fisch, Fleisch und Steinpilz. Macht satter als am Stock gegrillt. Die Pfanne wird nicht verbraucht; eine neue machst du in der Schmiede aus 1 Eisenbarren und 1 Ast.";
   else if (IA.CookRules.isCooked(type)) desc = (IA.CookRules.needsPan(type) ? "In der Pfanne am Lagerfeuer gemacht." : "Am Stock über dem Lagerfeuer gegrillt.") + " Macht deutlich satter als roh und gibt Kraft (Hunger +" + IA.CookRules.hunger(type) + "). Im Schrank einlagerbar.";
   else if (type === "smokedFish") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
@@ -7595,7 +7595,7 @@ function invItemInfo(type) {
   return {
     name: item.plural, count: String(S.inv[type] || 0), owned: true,
     desc: desc,
-    action: food ? "Essen" : type === "ladder" ? (S.inv.ladder > 0 ? "An den Baum lehnen" : "Herstellen") : type === "rope" ? "Herstellen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "pan" ? (S.inv.pan > 0 ? "" : "Zur Schmiede") : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
+    action: food ? "Essen" : type === "ladder" ? (S.inv.ladder > 0 ? "Anlehnen" : "Herstellen") : type === "rope" ? "Herstellen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "pan" ? (S.inv.pan > 0 ? "" : "Zur Schmiede") : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
     actionKind: food ? "eat" : type === "ladder" ? (S.inv.ladder > 0 ? "leanLadder" : "craftTrap") : type === "rope" ? "craftTrap" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "pan" && !(S.inv.pan > 0) ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
   };
 }
@@ -7684,7 +7684,12 @@ function inventoryAction(type) {
     toggleInventory(false);
     var leanTree = S.nearTree, leanSpot = leanTree && treeClimbSpot(leanTree);
     if (leanSpot && !leanSpot.surface.gear && ladderPlace(leanTree, leanSpot.surface.trunk)) leanLadder(leanTree, leanSpot.surface.trunk);
-    else { toast("Stell dich dafür vor einen Baum, an dem noch keine Leiter lehnt."); sfx.denied(); }
+    else {
+      var leanWall = leanTree ? null : climbSpot();
+      if (!leanWall || leanWall.down || leanWall.surface.ladder || !leanOnRock(leanWall)) {
+        toast("Stell dich dafür vor einen Baum oder eine Felswand, an der noch keine Leiter lehnt."); sfx.denied();
+      }
+    }
   }
   else if (kind === "craftTrap") { toggleInventory(false); openBuildTab("supplies"); }
 }
@@ -8219,7 +8224,7 @@ function completeCraftJob(job) {
                     : IA.CookRules.isCooked(job.type)
                       ? (made > 1 ? made + "× " : "") + IA.Catalogs.recipes[job.type].label + " fertig! Iss es warm (Taste I) oder lagere es im Schrank ein."
                     : job.type === "rope" ? "Seil fertig! Binde es oben in einer Baumkrone fest (dort G) oder baue damit."
-                    : job.type === "ladder" ? "Leiter fertig! Geh zu einem Baum und lehne sie mit G an."
+                    : job.type === "ladder" ? "Leiter fertig! Geh zu einem Baum oder einer Felswand und lehne sie mit G an."
                     : job.type === "pan" ? "Pfanne fertig! Am Lagerfeuer brätst du damit Fisch, Fleisch, Krebse und Froschschenkel."
                     : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
                     : job.type === "fishTrap"
@@ -13465,8 +13470,10 @@ function actionsHere() {
       run: function () { placeFishTrap(); } });
   }
   var wall = climbSpot();
-  if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
+  if (wall && wall.surface.ladder) list.push({ icon: ICONS.ladder, title: wall.down ? "Leiter hinuntersteigen" : "Leiter hochsteigen", desc: "Sicher und fast ohne Anstrengung.", enabled: S.stamina >= 3, run: function () { startClimb(wall); } });
+  else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
     enabled: S.stamina >= 12, run: function () { startClimb(wall); } });
+  if (wall) list.push.apply(list, rockLadderChoices(wall));
   if (S.tools.hammer) {
     var faceHere = (function () {
       var keep = S.tools.equipped;
@@ -13838,7 +13845,7 @@ function interact() {
     /* On a fruit tree E only ever means the fruit, never sliding down. */
     if (climb.tree && climb.tree.type === "palm") harvestPalmNuts();
     else if (climb.tree && climb.tree.type === "apple") harvestTreeApples();
-    else if (climb.surface.tree) climb.slide = !climb.slide;
+    else if (climb.surface.tree || climb.surface.ladder) climb.slide = !climb.slide;
     else if (!climb.fall) letGo("");
     return;
   }
@@ -15646,6 +15653,9 @@ function nearestInteract() {
           ? "<b>E</b>: Äpfel ernten (noch " + hanging + " oben, alle auf einmal) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl"
           : "<b>E</b>: Keine Äpfel mehr an diesem Baum · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl")
         : "<b>W</b>: Zur Krone klettern · <b>E</b>: Äpfel ernten (erst ganz oben in der Krone) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl" }
+    : climb.surface.ladder ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, markerScale: 1,
+      prompt: climb.done ? "" : climb.surface.perched ? "Hier endet die Leiter. <b>G</b> — nächste Leiter ansetzen oder weiterklettern · <b>S</b> — hinunter"
+        : "<b>W</b>/<b>S</b> — auf der Leiter hinauf und hinunter · <b>E</b> — hinunterrutschen" }
     : climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, markerScale: 1,
       prompt: climb.done ? "" : (climb.surface.perched ? "In der Krone kannst du verschnaufen. " : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — um den Stamm, ") + "<b>E</b> — hinunterrutschen · <b>G</b> — Auswahl" }
     : { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, markerScale: 1,
@@ -15660,6 +15670,9 @@ function nearestInteract() {
     /* With the hammer the piece looked at comes first, a door only when meant. */
     act = { kind: "door", door: door, label: door.piece.open ? "Tür schließen" : "Tür öffnen",
       prompt: "<b>E</b> — Tür " + (door.piece.open ? "schließen" : "öffnen"), x: S.px, z: S.pz, markerScale: 1 };
+  } else if (wall && wall.surface.ladder) {
+    act = { kind: "climb", spot: wall, label: wall.down ? "Hinuntersteigen" : "Hochsteigen", x: S.px, z: S.pz, markerScale: 1,
+      prompt: "<b>E</b> — Leiter " + (wall.down ? "hinuntersteigen" : "hochsteigen") };
   } else if (wall && wall.safe) {
     act = { kind: "climb", spot: wall, label: wall.down ? "Hinunterklettern" : "Klettern", x: S.px, z: S.pz, markerScale: 1,
       prompt: "<b>E</b> — an den Ranken " + (wall.down ? "hinunterklettern" : "hochklettern") };
@@ -16111,7 +16124,7 @@ function nearestInteract() {
   S.nearAction = act;
   updateActionSector(act, windfall);
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
-    climb.surface.tree && !climb.done && !climb.pick);
+    (climb.surface.tree || climb.surface.ladder) && !climb.done && !climb.pick);
   var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "saltPan" || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
   $("btnMore").style.display = more ? "" : "none";
   /* Descending gets its own touch button; jump/rest make room for it. */
@@ -16746,6 +16759,8 @@ var slopeWorld = { ground: groundH };
 /** What could be climbed from here: { surface, safe, down } or null. */
 function climbSpot() {
   if (climb || S.diving || !S.grounded && !S.swimming || S.resting) return null;
+  var ladders = S.swimming ? null : IA.TreeGear.LadderWay.find(rockLadders(), wallAtLadder, S.px, S.py, S.pz);
+  if (ladders) return ladders;
   var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
   var spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
   if (spot || raisedFloorAt(S.px, S.pz, S.py) !== null || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
@@ -16764,9 +16779,10 @@ var gearBook = new IA.TreeGear.GearBook(function (id, entry) {
   }
   if (entry.at) scene.add(gearGroups[id] = gearModels[entry.kind](entry.at));
 });
-function gearKey(tree) { return tree.planted ? appleKeyOf(tree) : felledKey(tree); }
+function gearKey(tree) { return tree.gearKey || (tree.planted ? appleKeyOf(tree) : felledKey(tree)); }
 /** Is the tree of this key no longer standing? */
 function gearTreeGone(key) {
+  if (key[0] === "w") return false;   // on rock
   if (key[0] === "r") { var tree = treeRegistry[key.slice(1)]; return !tree || tree.felled || !!tree.removed; }
   if (key[0] === "s") return forestStreamer.felled.has(key.slice(1));
   return !holes.some(function (h) { return h.stage === "tree" && isPlantedAppleHole(h) && appleKeyOf(plantedAppleTree(h)) === key; });
@@ -16845,6 +16861,83 @@ function climbTitle(tree) {
   var gear = gearBook.on(gearKey(tree));
   return !gear ? "Hochklettern" : gear.ladder ? "Leiter hochsteigen" : "Am Seil hochklettern";
 }
+/* ---------- Ladders on rock faces ---------- */
+function rockLadders() { return gearBook.pieces().filter(function (e) { return e.tree[0] === "w"; }); }
+/** The rock where a ladder ends: a tall rock, else the slope of the land. */
+function wallAtLadder(at) {
+  var c = Math.cos(at.a), s = Math.sin(at.a), rock = vineRocks.near(at.tx, at.tz, 1.6);
+  if (rock && at.ty < rock.y + rock.h + 0.6) return new IA.VineRocks.TowerSurface(rock, Math.atan2(at.tz - rock.z, at.tx - rock.x), at.ty - rock.y - 0.9, groundH);
+  /* A bulge may hold the ladder off: go in until the slope is met. */
+  for (var d = 0; d < 1.6 && groundH(at.tx - c * d, at.tz - s * d) < at.ty - 0.08; d += 0.1);
+  return new IA.Climbing.SlopeSurface(slopeWorld, at.tx - c * d, at.tz - s * d);
+}
+/** Where a ladder would stand on this wall, or null; way: the LadderWay it goes on top of. */
+function rockLadderPlace(wall, way) {
+  if (S.swimming) return null;
+  var at = IA.TreeGear.ladderOnRock(wall, groundH, way ? way.last : null);
+  if (!at || waterDepthAt(at.x, at.z) > 0.5 && !way) return null;
+  if (!wall.drops && !way) {
+    /* The great cliff stands before the terrain; the ladder leans on the cliff. */
+    var c = Math.cos(at.a), s = Math.sin(at.a), out = cliffFace({ x: at.tx, y: at.ty - 1, z: at.tz, nx: c, nz: s });
+    at.tx += c * out; at.tz += s * out; at.x += c * out; at.z += s * out;
+    if (out) at.y = groundH(at.x, at.z);
+  }
+  return at;
+}
+function putRockLadder(at, text) {
+  var key = "w" + [at.x, at.y, at.z].map(function (n) { return n.toFixed(2); }).join();
+  putGear({ gearKey: key }, "ladder", at, text);
+}
+function leanOnRock(wall) {
+  var at = S.inv.ladder > 0 && rockLadderPlace(wall.surface, null);
+  if (!at) return false;
+  putRockLadder(at, "Die Leiter lehnt am Fels. Mit E steigst du sicher hinauf.");
+  return true;
+}
+/** Take down all ladders of a way, from the top. */
+function takeRockLadders(way) {
+  way.entries.forEach(function (e) { gearBook.set(e.tree, "ladder", null, absHours()); });
+  S.inv.ladder = (S.inv.ladder || 0) + way.entries.length - 1;
+  gainGear("ladder");
+  noiseBurst(0.10, 700, 0.16);
+  toast(way.entries.length > 1 ? way.entries.length + " Leitern abgenommen." : "Leiter abgenommen.");
+  saveGame("action");
+}
+/** At the foot of a rock: what can be done with ladders. */
+function rockLadderChoices(wall) {
+  if (wall.surface.ladder) return wall.down ? [] : [{ icon: ICONS.ladder, title: "Leiter abnehmen", desc: wall.surface.parts.length > 1 ? "Du nimmst alle " + wall.surface.parts.length + " Leitern wieder mit." : "Du nimmst sie wieder mit.", enabled: true,
+    run: function () { takeRockLadders(wall.surface); } }];
+  if (wall.down || !(S.inv.ladder > 0)) return [];
+  var fits = !!rockLadderPlace(wall.surface, null);
+  return [{ icon: ICONS.ladder, title: "Leiter anlehnen", enabled: fits,
+    desc: fits ? "Du steigst dann sicher und schnell hinauf, statt zu klettern. Ist der Fels höher, setzt du oben die nächste Leiter an." : "Hier findet die Leiter keinen Halt — versuche es ein Stück daneben.",
+    run: function () { leanOnRock(wall); } }];
+}
+/** G while standing on ladders at a rock. */
+function openLadderMenu() {
+  var way = climb.surface, end = way.perched;
+  climb.slide = false;
+  openChoiceMenu({ x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
+    $("pitTitle").textContent = "Auf der Leiter";
+    $("pitSub").textContent = way.leadsUp ? "Sie reicht bis zur Kante." : end ? "Hier endet die Leiter, der Fels geht weiter." : "Oben endet sie, bevor der Fels zu Ende ist.";
+    if (!way.leadsUp) {
+      var at = end && S.inv.ladder > 0 ? rockLadderPlace(way.wall, way) : null;
+      wrap.appendChild(menuChoiceButton({ icon: ICONS.ladder, title: "Nächste Leiter ansetzen", enabled: !!at,
+        desc: !end ? "Erst ganz oben auf der Leiter." : at ? "Sie steht dann auf dieser hier (du hast " + S.inv.ladder + ")." : S.inv.ladder > 0 ? "Hier findet sie keinen Halt." : "Dafür brauchst du noch eine Leiter (3 Holz, 4 Äste, 2 Seile).",
+        run: function () {
+          putRockLadder(at, "Die nächste Leiter steht. Weiter hinauf mit W.");
+          var key = rockLadders().filter(function (e) { return e.at === at; });
+          climb.surface = new IA.TreeGear.LadderWay(way.entries.concat(key), wallAtLadder(at));
+          climb.surface.y = way.y;
+        } }));
+      wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: "Am Fels weiterklettern", enabled: end && S.stamina >= 12,
+        desc: !end ? "Erst ganz oben auf der Leiter." : way.wall.at().safe ? "Ab hier halten dich die Ranken." : "Gefährlich: Am nackten Fels kann jeder Griff ausbrechen.",
+        run: function () { startClimb({ surface: way.wall, safe: way.wall.at().safe, down: true }); } }));
+    }
+    wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: "Hinunterrutschen", desc: "An den Holmen hinunter bis zum Boden.", enabled: true, run: function () { climb.slide = true; } }));
+    wrap.appendChild(menuChoiceButton({ icon: "", title: "Abbrechen", desc: "Auf der Leiter bleiben.", enabled: true, run: function () {} }));
+  });
+}
 /** The trunk of a standing tree as something to climb, or null. */
 var trunkOf = { tree: null, trunk: null };
 function treeClimbSpot(tree) {
@@ -16889,7 +16982,7 @@ function trunkShapeOf(tree) {
   };
 }
 function startClimb(spot) {
-  if (S.stamina < (spot.surface.gear ? 3 : 12)) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
+  if (S.stamina < (spot.surface.gear || spot.surface.ladder ? 3 : 12)) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
   playerAction = null;
   climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4 };
   /* From farther off it takes a few steps to get there. */
@@ -16943,11 +17036,12 @@ function harvestTreeApples() {
 }
 /** Deliberately slide down a trunk; never bound to E on a palm. */
 function descendTree() {
-  if (!climb || !climb.surface.tree || climb.pick || climb.done || climb.fall) return;
+  if (!climb || !climb.surface.tree && !climb.surface.ladder || climb.pick || climb.done || climb.fall) return;
   climb.slide = true;
 }
 /** G while on a trunk: harvest (palms) or descend, chosen on purpose. */
 function openClimbMenu() {
+  if (climb && climb.surface.ladder && !climb.done) { openLadderMenu(); return; }
   if (!climb || !climb.surface.tree || climb.pick || climb.done || climb.fall) return;
   climb.slide = false;
   var tree = climb.tree, palm = tree && tree.type === "palm";
@@ -17091,7 +17185,7 @@ function stepClimb(dt) {
     if (c.pick.t >= 1) c.pick = null;
   }
   /* Choosing with G holds the climber still; the menu must not slide. */
-  var choosing = choiceMenuOpen() && c.surface.tree;
+  var choosing = choiceMenuOpen() && (c.surface.tree || c.surface.ladder);
   if (choosing) { up = side = 0; c.slide = false; }
   var perched = c.surface.perched && up >= 0 && !c.slide;
   /* At the fruit one can hold on and harvest without sagging away,
@@ -17127,7 +17221,7 @@ function stepClimb(dt) {
 /** How far the sheet of rock at the great cliff stands before the terrain. */
 var _cliffRay = new THREE.Raycaster();
 function cliffFace(at) {
-  if (climb.surface.drops || !places.cliffMesh) return 0;
+  if (climb && climb.surface.drops || !places.cliffMesh) return 0;
   _cliffRay.near = 0; _cliffRay.far = 9;
   _cliffRay.ray.origin.set(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7);
   _cliffRay.ray.direction.set(-at.nx, 0, -at.nz);

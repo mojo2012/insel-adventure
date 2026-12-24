@@ -169,6 +169,8 @@
       if (this.y <= floor) { this.y = floor; return up < 0 ? "bottom" : null; }
       return null;
     }
+    /** Can someone at the end of a ladder reach the edge? */
+    get atTop() { return this.y > this.rock.h - 2.6; }
     exit(end) {
       var rock = this.rock, d = end === "top" ? rock.radiusAt(this.a, rock.h) - 0.9 : rock.radiusAt(this.a, 0.9 + this.y) + 0.55;
       var x = rock.x + Math.cos(this.a) * d, z = rock.z + Math.sin(this.a) * d;

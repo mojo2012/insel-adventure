@@ -61,8 +61,9 @@
       if (d > 1.6 || d < -1.6) return d;
       /* Hard and soft beds, joints that split the rock into blocks. */
       var e = this.seed * 3.7, bed = y * 0.62 + 0.10 * u + 0.8 * noise.value(u * 0.16 + e, v * 0.16 + y * 0.1), step = bed - Math.floor(bed);
-      d += 0.20 - 0.26 * (smooth(0.05, 0.3, step) - smooth(0.72, 1, step));
-      d -= 0.42 * noise.value(u * 0.42 + e, y * 0.42 + v * 0.31) + 0.30 * noise.value(v * 0.55 - e, y * 0.35 + u * 0.24);
+      var worn = 0.03 + 0.24 * smooth(-0.2, 0.6, noise.value(Math.floor(bed) * 1.9 + e, u * 0.22 + v * 0.2));
+      d += worn * (0.75 - smooth(0.02, 0.2, step) + smooth(0.6, 1, step));
+      d -= 0.55 * noise.value(u * 0.36 + e, y * 0.40 + v * 0.31) + 0.30 * noise.value(v * 0.55 - e, y * 0.35 + u * 0.24);
       d += 0.24 * Math.pow(1 - Math.abs(noise.value(u * 0.34 + v * 0.3 + e * 2, Math.floor(bed) * 5.3 + v * 0.22)), 6);
       return d;
     }
@@ -167,9 +168,28 @@
     return true;
   }
 
+  /** Ground steeper than this shows bare rock; share of it around an arch. */
+  var CLIFF = 0.95, ROCKY = 0.32;
+  /**
+   * An arch is what is left of a wall of rock: cliffs all around it and one of
+   * its feet right at a face, never out in a meadow.
+   */
+  function amongCliffs(world, x, z, c, s, half) {
+    var rock = 0, side, k;
+    for (k = 0; k < 48; k++) {
+      var d = [11, 21, 30][k % 3], w = k / 48 * TAU;
+      if (world.slope(x + Math.cos(w) * d, z + Math.sin(w) * d) > CLIFF) rock++;
+    }
+    if (rock < ROCKY * 48) return false;
+    for (side = -1; side <= 1; side += 2) for (k = 0; k < 16; k++) {
+      if (world.slope(x + c * half * side + Math.cos(k * TAU / 16) * 6, z + s * half * side + Math.sin(k * TAU / 16) * 6) > CLIFF) return true;
+    }
+    return false;
+  }
+
   /**
    * Chooses the places. world: { peaks [{ x, z, s }], trails [[[x, z], ...]],
-   * ground(x, z), least (height), count, free(x, z, radius, foot) }. The first
+   * ground(x, z), slope(x, z), least (height), count, free(x, z, radius, foot) }. The first
    * ones are tried where a trail crosses the mountains, so it leads through.
    */
   function plan(world) {
@@ -183,6 +203,7 @@
       var thick = 1.35 + r() * 0.75, half = 4.3 + thick * 0.9 + r() * 1.7, c = Math.cos(turn), s = Math.sin(turn);
       var low = world.ground(x - c * half, z - s * half), high = world.ground(x + c * half, z + s * half);
       if (Math.abs(high - low) > 4.2) return false;
+      if (!amongCliffs(world, x, z, c, s, half)) return false;
       for (var side = -1; side <= 1; side += 2) if (!world.free(x + c * half * side, z + s * half * side, thick * 1.7, true)) return false;
       for (var v = -7; v <= 7; v += 3.5) if (!world.free(x - s * v, z + c * v, 1.6, false)) return false;
       /* The way through climbs no more than a walker can. */
@@ -205,7 +226,7 @@
       if (inMountains(spot[0], spot[1])) tryAt(spot[0], spot[1], spot[2]);
     }
     function inMountains(x, z) { return world.peaks.some(function (p) { return Math.hypot(p.x - x, p.z - z) < p.s * 0.95; }); }
-    for (n = 0; n < 9000 && list.length < world.count; n++) {
+    for (n = 0; n < 24000 && list.length < world.count; n++) {
       var peak = world.peaks[Math.floor(r() * world.peaks.length)], w = r() * TAU, d = Math.sqrt(r()) * peak.s * 0.95;
       tryAt(peak.x + Math.cos(w) * d, peak.z + Math.sin(w) * d, null);
     }

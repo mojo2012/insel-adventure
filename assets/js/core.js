@@ -317,7 +317,7 @@
       rope: { label: "Seil", cost: { grassTuft: 4 }, altCost: { reed: 3 }, craftTime: 4,
         desc: "Aus 4 Grasbüscheln oder 3 Schilf gedreht. Oben in einer Baumkrone festgebunden kommst du daran schnell wieder hinauf; auch für Leiter und Brunnen" },
       ladder: { label: "Leiter", cost: { wood: 3, branch: 4, rope: 2 }, craftTime: 8,
-        desc: "Gut fünf Meter lang. An einen Baum anlehnen (am Baum G): So steigst du doppelt so schnell und fast ohne Anstrengung hinauf. Du kannst sie wieder abnehmen und mitnehmen" },
+        desc: "Gut fünf Meter lang. An einen Baum oder eine Felswand anlehnen (dort G): So steigst du doppelt so schnell, sicher und fast ohne Anstrengung hinauf. An hohem Fels setzt du mehrere aufeinander. Du kannst sie wieder abnehmen und mitnehmen" },
       /* Bricks are fired in a furnace: clay plus one piece of fuel,
          wood first so rare coal is kept. One batch makes two. */
       brick: { label: "Ziegel", cost: { clay: 2 }, fuel: ["wood", "charcoal", "coal"],

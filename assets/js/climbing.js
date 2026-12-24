@@ -91,6 +91,11 @@
       if (up > 0 && this.ahead(1.4) < EDGE) return "top";
       return up < 0 && this.ahead(-1.4) < EDGE ? "bottom" : null;
     }
+    /** Is the edge so close that one can pull oneself up from the end of a ladder? */
+    get atTop() {
+      var g = this.world.ground, d = Math.min(0.5, 1.1 / Math.max(this.slope, 0.8)), e = d + 1.4;
+      return this.ahead(1.4) < EDGE || (g(this.x + this.ux * e, this.z + this.uz * e) - g(this.x + this.ux * d, this.z + this.uz * d)) / 1.4 < EDGE;
+    }
     exit(end) {
       var step = end === "top" ? 1.4 : -1.2, x = this.x + this.ux * step, z = this.z + this.uz * step;
       return { x: x, y: this.world.ground(x, z), z: z };

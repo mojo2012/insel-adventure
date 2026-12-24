@@ -1,11 +1,14 @@
 /**
- * Insel Adventure - ladders leaning on trees and ropes tied into their crowns.
+ * Insel Adventure - ladders leaning on trees and rocks, ropes tied into crowns.
  *
  * One piece of gear is kept independent of the tree model, because the forest
  * streams in and out: a ladder by its foot and the point it rests on, a rope
  * by the line it hangs on and the knot around the trunk. The book keeps one
  * entry per tree and kind; taking a piece down leaves a dated empty entry, so
  * that players who share a world agree on the latest state.
+ *
+ * On a rock face one ladder may stand on top of another. Each is an entry of
+ * its own ("w" and its foot); LadderWay strings them together for climbing.
  */
 (function (global) {
   "use strict";
@@ -54,6 +57,103 @@
 
   function finite(list) { return list.every(function (n) { return typeof n === "number" && isFinite(n); }); }
   function round(n) { return Math.round(n * 1000) / 1000; }
+
+  function same(foot, top) { return Math.hypot(foot.x - top.tx, foot.y - top.ty, foot.z - top.tz) < 0.05; }
+
+  /**
+   * A ladder on a rock face. wall: where the climb starts (see climbing.js,
+   * it is not changed); below: the ladder this one stands on, or null.
+   * Returns { a, x, y, z, tx, ty, tz } or null where it finds no hold.
+   */
+  TreeGear.ladderOnRock = function (wall, ground, below) {
+    var w = Object.assign(Object.create(Object.getPrototypeOf(wall)), wall), hands = w.drops ? 0.9 : 0;
+    function here() { var p = w.at(); return { x: p.x, y: p.y + hands, z: p.z, nx: p.nx, nz: p.nz }; }
+    var p = here(), start = below ? { x: below.tx, y: below.ty, z: below.tz } : { x: p.x, y: p.y - hands, z: p.z }, points = [p], n = { x: p.nx, z: p.nz };
+    for (var i = 0; i < 80; i++) {
+      var end = w.move(0.12, 0);
+      p = here(); points.push(p);
+      if (end === "top" || Math.hypot(p.x - start.x, p.y - start.y, p.z - start.z) > LADDER - 0.25) break;
+    }
+    /* A slope is followed the way it runs, a wall square to its face. */
+    var run = Math.hypot(start.x - p.x, start.z - p.z);
+    if (!w.drops && run > 0.5) n = { x: (start.x - p.x) / run, z: (start.z - p.z) / run };
+    var foot = start, rise = p.y - start.y;
+    if (!below) {
+      var off = Math.max(0.1, STAND * Math.min(1, rise / LADDER) - run);
+      foot = { x: start.x + n.x * off, z: start.z + n.z * off };
+      foot.y = ground(foot.x, foot.z);
+      if (Math.abs(foot.y - start.y) > 1.6) return null;
+    }
+    var top = { x: p.x + n.x * 0.06, y: p.y, z: p.z + n.z * 0.06 }, bulge = 0;
+    if (top.y - foot.y < (below ? 0.8 : 1.4)) return null;
+    points.forEach(function (q) {
+      var k = (q.y - foot.y) / (top.y - foot.y);
+      if (k > 0.15) bulge = Math.max(bulge, ((q.x - mix(foot.x, top.x, k)) * n.x + (q.z - mix(foot.z, top.z, k)) * n.z + 0.05) / k);
+    });
+    bulge = Math.min(bulge, 1.2);
+    return { a: Math.atan2(n.z, n.x), x: foot.x, y: foot.y, z: foot.z, tx: top.x + n.x * bulge, ty: top.y, tz: top.z + n.z * bulge };
+  };
+  function mix(a, b, t) { return a + (b - a) * t; }
+
+  /**
+   * Ladders standing on one another as a surface to climb (see climbing.js).
+   * wall: the rock at the upper end, or null; its edge is the way off.
+   */
+  class LadderWay {
+    constructor(entries, wall) {
+      this.entries = entries; this.wall = wall; this.ladder = true; this.drops = true;
+      this.parts = entries.map(function (e) { return e.at; });
+      this.y = this.parts[0].y;
+    }
+    get last() { return this.parts[this.parts.length - 1]; }
+    get leadsUp() { return !!this.wall && this.wall.atTop; }
+    get top() { return this.last.ty - (this.leadsUp ? 0.4 : 1.1); }
+    /** At the upper end, where the rock goes on. */
+    get perched() { return !this.leadsUp && this.y >= this.top - 0.02; }
+    floor() { return this.parts[0].y; }
+    at() {
+      var y = this.y + 0.1, p = this.parts.filter(function (q) { return q.y <= y; }).pop() || this.parts[0], k = Math.min(1, Math.max(0, (y - p.y) / (p.ty - p.y)));
+      return { x: mix(p.x, p.tx, k), y: this.y, z: mix(p.z, p.tz, k), nx: Math.cos(p.a), nz: Math.sin(p.a),
+        lean: Math.atan2((p.x - p.tx) * Math.cos(p.a) + (p.z - p.tz) * Math.sin(p.a), p.ty - p.y), safe: true, kind: "ladder", radius: 0 };
+    }
+    move(up) {
+      this.y += up;
+      if (this.y >= this.top) { this.y = this.top; return up > 0 && this.leadsUp ? "top" : null; }
+      if (this.y > this.floor()) return null;
+      this.y = this.floor();
+      return up < 0 ? "bottom" : null;
+    }
+    exit(end) {
+      if (end === "top") return this.wall.exit("top");
+      var p = this.parts[0];
+      return { x: p.x + Math.cos(p.a) * 0.55, y: p.y, z: p.z + Math.sin(p.a) * 0.55 };
+    }
+    /**
+     * The ladders within reach of someone, or null: at the foot, or at the
+     * upper edge if they lead there. entries: rock ladders of the book;
+     * wallAt(at): the rock at the upper end of a ladder.
+     */
+    static find(entries, wallAt, x, y, z) {
+      for (var i = 0; i < entries.length; i++) {
+        var at = entries[i].at;
+        if (entries.some(function (e) { return same(at, e.at); })) continue;
+        var chain = [entries[i]], next = entries[i];
+        while (next && chain.length < 40) {
+          next = entries.filter(function (e) { return same(e.at, chain[chain.length - 1].at); })[0];
+          if (next) chain.push(next);
+        }
+        var foot = Math.hypot(at.x - x, at.z - z) < 1.7 && Math.abs(at.y - y) < 1.4, last = chain[chain.length - 1].at;
+        if (foot) return { surface: new LadderWay(chain, wallAt(last)), down: false, safe: true };
+        if (Math.hypot(last.tx - x, last.tz - z) > 2.4 || Math.abs(last.ty - y) > 2.2) continue;
+        var way = new LadderWay(chain, wallAt(last));
+        if (!way.leadsUp) continue;
+        way.y = way.top - 0.1;
+        return { surface: way, down: true, safe: true };
+      }
+      return null;
+    }
+  }
+  TreeGear.LadderWay = LadderWay;
 
   /** Everything put up on trees, by tree key ("r12", "s-4,7,3", "p10.2,-4"). */
   class GearBook {

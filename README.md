@@ -29,8 +29,8 @@ scree at the foot - overgrown with vines can be climbed safely with E and W/S as
 faces can be climbed too, but every metre a hold may break — more often
 when you are tired or in the rain — and the fall hurts with its height.
 Trails, ramps, saddles, fords and log bridges are the safer way.
-Up in the mountains natural rock arches span the slopes, two of them over a
-trail; you can walk through below, and each counts as a place to discover.
+Up in the mountains natural rock arches stand among the cliffs, each with a
+foot at a rock face, never out in a meadow; you can walk through below, and each counts as a place to discover.
 E acts only inside a 120-degree sector in front of you; with no valid
 target in it the tool swings into empty air, never behind you.
 Whenever a tool is in hand, that sector shows on the ground as a
@@ -572,7 +572,7 @@ before, so the wood is finite.
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
 | Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
 | Rope (Seil) | 4 grass tufts or 3 reeds | Tied into the crown of a tree (climb up, `G`): from then on that tree is climbed quickly by the rope and left even faster. Untied in the crown; also needed for the ladder and the well |
-| Ladder (Leiter) | 3 wood, 4 branches, 2 ropes | A good five metres long. `G` at a tree leans it on your side of the trunk or takes it down again; twice as fast as bare hands, hardly any stamina, and one can rest on it. Above it the climb goes on by rope or trunk. If the tree falls, ladder and rope come back to you |
+| Ladder (Leiter) | 3 wood, 4 branches, 2 ropes | A good five metres long. `G` at a tree leans it on your side of the trunk or takes it down again; twice as fast as bare hands, hardly any stamina, and one can rest on it. Above it the climb goes on by rope or trunk. It also leans on rock faces, where nobody slips off a ladder; at its upper end `G` sets the next one on top, up to the edge. If the tree falls, ladder and rope come back to you |
 | Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
 | Bow (Bogen) | 3 branches, 2 reeds | Tool-belt key `7`; `E` shoots an arrow along the view direction with a gravity arc. Arrows can hit wildlife (it flees; deer and boar take two hits) and visible fish in the water; hunted animals yield meat (Fleisch, food) |
 | Spear (Speer) | 2 branches, 1 stone | Tool-belt key `8`; `E` thrusts at nearby wildlife or throws the spear along the view direction - it sticks where it lands and is picked up again with `E` (persisted) |
@@ -940,8 +940,8 @@ Three.js dependency and can be tested in Node.
   block sectors in height bands with overhangs, fissures, strata,
   shoulders, a broken crest and scree; `TowerRock` is one table of radii
   that mesh (near and far), collision, ground and climbing share
-- `assets/js/rock-arches.js` — `RockArch`: natural arches in the mountains, some
-  over a trail, all open to walk through; one solid field is shared by mesh,
+- `assets/js/rock-arches.js` — `RockArch`: natural arches in the mountains,
+  among cliffs only, all open to walk through; one solid field is shared by mesh,
   collision, camera and the ground on top (domain, no DOM)
 - `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in
   and by the sea; own random sequence, instanced in sectors
