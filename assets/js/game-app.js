@@ -7292,6 +7292,8 @@ var ICONS = {
   sleepMat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 9h17v14H8z" fill="#c9a862"/><path d="M8 11.8h17M8 14.6h17M8 17.4h17M8 20.2h17" stroke="#a07f42" stroke-width="1"/><ellipse cx="25" cy="16" rx="3.6" ry="7" fill="#dcbf7c"/><path d="M25 11.4c2.6 1.4 2.6 7.6 0 9.2-2-1-2-6 0-6.4 1 .4 1 3 0 3.6" fill="none" stroke="#7d5f30" stroke-width="1.1"/><path d="M8 9c-3 2-3 12 0 14" fill="#b8954f"/><path d="M12 8.6v14.8M19.5 8.6v14.8" stroke="#6b4f2a" stroke-width="1.8"/></svg>',
   reed: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 29C10 20 9 14 7 8M16 29V6M21 29c1-9 2-14 4-19" stroke="#7f9a4c" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M15 28C13 20 10 17 5 16c4 3 7 7 8 12zM18 28c1-9 4-12 9-14-4 4-6 8-7 14z" fill="#94ad5a"/><rect x="14" y="4" width="4" height="9" rx="2" fill="#7a4a26"/><rect x="5" y="6" width="3.6" height="7.5" rx="1.8" fill="#8a552d" transform="rotate(-12 7 10)"/></svg>',
   well: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="6" y="7" width="2.8" height="17" fill="#7c4a26"/><rect x="23.2" y="7" width="2.8" height="17" fill="#7c4a26"/><path d="M4 9 16 2.5 28 9" fill="none" stroke="#8a4f35" stroke-width="3" stroke-linecap="round"/><rect x="8.8" y="10.5" width="14.4" height="2.4" fill="#9a6b3f"/><path d="M16 13v4.5" stroke="#5f4128" stroke-width="1.5"/><path d="M13.8 17.5h4.4l-.8 3.6h-2.8z" fill="#6b4a2c"/><ellipse cx="16" cy="26.5" rx="11" ry="3.8" fill="#8d979f"/><ellipse cx="16" cy="25.5" rx="8.6" ry="2.7" fill="#3f9ec9"/></svg>',
+  rope: '<svg width="30" height="30" viewBox="0 0 32 32"><g fill="none" stroke="#b99a5c" stroke-width="3.4"><ellipse cx="15" cy="20" rx="11" ry="6.5"/><ellipse cx="15" cy="16" rx="10" ry="6"/><ellipse cx="15" cy="12" rx="9" ry="5.4"/><path d="M24 13c4 3 4 9 2 15"/></g><path d="M5 18l2 3M10 24l1 3M18 24l0 3M6 13l2 3M12 16l0 3M19 15l1 3" stroke="#8a6f3c" stroke-width="1.2"/></svg>',
+  ladder: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M10 30L13 2M24 30L21 2" stroke="#8b6239" stroke-width="3" stroke-linecap="round"/><path d="M12 7h10M11.5 12h11M11 17h12M10.5 22h13M10 27h14" stroke="#b98a55" stroke-width="2.4" stroke-linecap="round"/></svg>',
   chest: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M4 8h24l1.5 6h-27z" fill="#a06a3a"/><path d="M4 8h24l.6 2.4H3.4z" fill="#8a5a33"/><rect x="3.5" y="14" width="25" height="12" fill="#8a5a33"/><path d="M3.5 18h25M3.5 22h25" stroke="#6d4423" stroke-width="1.2"/><path d="M8 8v18M24 8v18" stroke="#5f3d1e" stroke-width="2.6"/><rect x="13.5" y="12.5" width="5" height="5.5" rx="1" fill="#3b3a3a"/><circle cx="16" cy="15.2" r="1" fill="#d9b04a"/></svg>',
   cabinet: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="4" y="3" width="24" height="3" rx="1" fill="#6d4423"/><rect x="6" y="6" width="20" height="21" fill="#8a5a33"/><rect x="8" y="8.5" width="7" height="7.5" fill="#a06a3a"/><rect x="17" y="8.5" width="7" height="7.5" fill="#96622f"/><rect x="8" y="17.5" width="7" height="7" fill="#96622f"/><rect x="17" y="17.5" width="7" height="7" fill="#a06a3a"/><path d="M16 6v21" stroke="#5f3d1e" stroke-width="1.6"/><circle cx="14.2" cy="16.5" r="1.3" fill="#3d2c1a"/><circle cx="17.8" cy="16.5" r="1.3" fill="#3d2c1a"/><rect x="5" y="27" width="22" height="2.4" fill="#6d4423"/></svg>',
   vessel: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 11h20c0 8-4.4 14-10 14S6 19 6 11z" fill="#6b4a2c"/><ellipse cx="16" cy="11" rx="10" ry="3.2" fill="#f3ead8"/><ellipse cx="16" cy="11" rx="8.2" ry="2.3" fill="#4fc3e8"/><path d="M9 17c1.6 2.6 4 4 7 4" stroke="#8a6238" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
@@ -7537,6 +7539,8 @@ function invItemInfo(type) {
   else if (type === "grassTuft") desc = "Mit Sichel (9) oder Machete (Q) aus hohem Gras geschnitten. Befiederung für Pfeile und Material für den Bogen. Im Schrank einlagerbar.";
   else if (type === "arrow") desc = "Pfeil für den Bogen (Taste 7, dann E schießen). Herstellen aus 1 Ast, 1 Stein und 1 Grasbüschel ergibt 3 Pfeile. Im Schrank einlagerbar.";
   else if (type === "meat") desc = "Rohes Fleisch von der Jagd mit Bogen oder Speer, mit dem Messer aus der Beute zerlegt. Am Lagerfeuer wird daraus ein Braten, im Räucherofen besonders sättigendes geräuchertes Fleisch. Essen gegen Hunger. Im Schrank einlagerbar.";
+  else if (type === "rope") desc = "Aus 4 Grasbüscheln oder 3 Schilf gedreht. Klettere in eine Baumkrone und binde es dort mit G fest: Am Seil geht es schnell hinauf und noch schneller hinunter. Auch für Leiter und Brunnen. Im Schrank einlagerbar.";
+  else if (type === "ladder") desc = "Gut fünf Meter lang. An einen Baum anlehnen, dann steigst du doppelt so schnell hinauf und wirst kaum müde. Mit G am Baum nimmst du sie wieder mit. Im Schrank einlagerbar.";
   else if (type === "pan") desc = "Eiserne Bratpfanne. Am Lagerfeuer (E) brätst du darin Fisch, Fleisch, Krebse und Froschschenkel, immer zwei auf einmal, oder kochst eine Inselpfanne aus Fisch, Fleisch und Steinpilz. Macht satter als am Stock gegrillt. Die Pfanne wird nicht verbraucht; eine neue machst du in der Schmiede aus 1 Eisenbarren und 1 Ast.";
   else if (IA.CookRules.isCooked(type)) desc = (IA.CookRules.needsPan(type) ? "In der Pfanne am Lagerfeuer gemacht." : "Am Stock über dem Lagerfeuer gegrillt.") + " Macht deutlich satter als roh und gibt Kraft (Hunger +" + IA.CookRules.hunger(type) + "). Im Schrank einlagerbar.";
   else if (type === "smokedFish") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
@@ -7565,8 +7569,8 @@ function invItemInfo(type) {
   return {
     name: item.plural, count: String(S.inv[type] || 0), owned: true,
     desc: desc,
-    action: food ? "Essen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "pan" ? (S.inv.pan > 0 ? "" : "Zur Schmiede") : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
-    actionKind: food ? "eat" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "pan" && !(S.inv.pan > 0) ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
+    action: food ? "Essen" : type === "ladder" ? (S.inv.ladder > 0 ? "An den Baum lehnen" : "Herstellen") : type === "rope" ? "Herstellen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "pan" ? (S.inv.pan > 0 ? "" : "Zur Schmiede") : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
+    actionKind: food ? "eat" : type === "ladder" ? (S.inv.ladder > 0 ? "leanLadder" : "craftTrap") : type === "rope" ? "craftTrap" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "pan" && !(S.inv.pan > 0) ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
   };
 }
 function refreshInventoryPanel(force) {
@@ -7650,6 +7654,12 @@ function inventoryAction(type) {
   else if (kind === "craftArrow") { toggleInventory(false); openBuildTab("supplies"); }
   else if (kind === "craftBrick") { toggleInventory(false); openBuildTab("supplies"); }
   else if (kind === "placeTrap") { toggleInventory(false); placeFishTrap(); }
+  else if (kind === "leanLadder") {
+    toggleInventory(false);
+    var leanTree = S.nearTree, leanSpot = leanTree && treeClimbSpot(leanTree);
+    if (leanSpot && !leanSpot.surface.gear && ladderPlace(leanTree, leanSpot.surface.trunk)) leanLadder(leanTree, leanSpot.surface.trunk);
+    else { toast("Stell dich dafür vor einen Baum, an dem noch keine Leiter lehnt."); sfx.denied(); }
+  }
   else if (kind === "craftTrap") { toggleInventory(false); openBuildTab("supplies"); }
 }
 /* ================= One dialog at a time =================
@@ -7894,11 +7904,11 @@ function refreshRail() {
 
 var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
   clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf",
-  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", frog: "Frösche", porcini: "Steinpilz", grain: "Körner", flour: "Mehl", salt: "Salz" };
+  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", frog: "Frösche", porcini: "Steinpilz", grain: "Körner", flour: "Mehl", salt: "Salz", rope: "Seile" };
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
-    if (cost[type]) parts.push(cost[type] + " " + (COST_LABELS[type] || type));
+    if (cost[type]) parts.push(cost[type] + " " + (type === "rope" && cost[type] === 1 ? "Seil" : COST_LABELS[type] || type));
   });
   return parts.join(", ") || "kostenlos";
 }
@@ -8067,7 +8077,7 @@ function craftItem(type) {
               : option.reason === "vessel"
                 ? "Für Birkenkleber brauchst du ein Tongefäß (3 Lehm, Taste B)."
                 : "Dir fehlt Material: " + recipe.label + " kostet " +
-                  costText(recipe.cost) + ".");
+                  costText(recipe.cost) + (recipe.altCost ? " oder " + costText(recipe.altCost) : "") + ".");
     sfx.denied();
     return;
   }
@@ -8149,6 +8159,8 @@ function completeCraftJob(job) {
       : job.type === "saltedMeat" ? "Fleisch gesalzen"
       : job.type === "flour" ? "Mehl gemahlen"
       : IA.CookRules.isCooked(job.type) ? IA.CookRules.DISHES[job.type].done
+      : job.type === "rope" ? "Seil gedreht"
+      : job.type === "ladder" ? "Leiter gebaut"
       : job.type === "pan" ? "Pfanne geschmiedet"
       : job.type === "bread" ? "Brot gebacken"
       : "Tongefäß geformt");
@@ -8180,6 +8192,8 @@ function completeCraftJob(job) {
                     : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
                     : IA.CookRules.isCooked(job.type)
                       ? (made > 1 ? made + "× " : "") + IA.Catalogs.recipes[job.type].label + " fertig! Iss es warm (Taste I) oder lagere es im Schrank ein."
+                    : job.type === "rope" ? "Seil fertig! Binde es oben in einer Baumkrone fest (dort G) oder baue damit."
+                    : job.type === "ladder" ? "Leiter fertig! Geh zu einem Baum und lehne sie mit G an."
                     : job.type === "pan" ? "Pfanne fertig! Am Lagerfeuer brätst du damit Fisch, Fleisch, Krebse und Froschschenkel."
                     : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
                     : job.type === "fishTrap"
@@ -8518,7 +8532,7 @@ function objectives() {
     { text: "Ernte Getreide mit der Sense, mahle Mehl (Taste B, Versorgung) und backe am Lagerfeuer ein Brot", prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "bread"; }) },
     { text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C", prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
     { text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz", prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
-    { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
+    { text: "Grabe einen Brunnen (12 Stein, 1 Seil, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
     { text: "Baue einen Schmelzofen (10 Stein, 2 Lehm, Hammer nötig) und brenne Ziegel aus Lehm mit Holz, Holzkohle oder Kohle — Baustoff für Stein-Fundamente und -Wände", prog: "", done: (S.inv.brick || 0) > 0 },
     { text: "Baue eine Köhlerei und eine Schmiede: Holzkohle aus Holz, dann Eisenerz und Kupfererz zu Barren schmelzen und Metallteile schmieden", prog: "", done: (S.inv.metalParts || 0) > 0 },
     { text: "Baue einen Räucherofen (6 Stein, 6 Holz, 3 Lehm, Hammer nötig) und räuchere Fisch, Fleisch oder Krebse über Holz- oder Holzkohlerauch — geräuchert macht deutlich satter und hält als Vorrat im Schrank", prog: "", done: (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) > 0 },
@@ -8654,7 +8668,7 @@ function recipeBuildCard(type) {
     '<span class="cost">' + ((S.inv[type] || 0) > 0
       ? "✓ " + S.inv[type] + " dabei · noch einmal: " : "") +
     (type === "salt" ? "Meerwasser" + (option.cost ? " · " : "") : "") +
-    costHtml(option.cost || recipe.cost) + (recipe.fuel && !option.cost ? (type === "brick" ? " + 1 Holz, Holzkohle oder Kohle" : IA.SmokeRules.isSmoked(type) || type === "salt" ? " + 1 Holz oder Holzkohle" : " + 1 Holzkohle oder Kohle") : "") + " · " + recipe.craftTime + " s · einreihbar" +
+    costHtml(option.cost || recipe.cost) + (recipe.altCost && !option.cost ? " oder " + costHtml(recipe.altCost) : "") + (recipe.fuel && !option.cost ? (type === "brick" ? " + 1 Holz, Holzkohle oder Kohle" : IA.SmokeRules.isSmoked(type) || type === "salt" ? " + 1 Holz oder Holzkohle" : " + 1 Holzkohle oder Kohle") : "") + " · " + recipe.craftTime + " s · einreihbar" +
     (queued ? " · ⏳ " + queued + "× in der Warteschlange" : "") + reason +
     "</span><br>" +
     '<span class="cost">' + recipe.desc + "</span></span>";
@@ -8698,7 +8712,7 @@ function refreshBuildPanel(force) {
     (S.inv.smokedFish || 0) + "," + (S.inv.smokedMeat || 0) + "," + (S.inv.smokedCrab || 0) + "," +
     (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.bread || 0) + "," +
     (S.inv.fishTrap || 0) + "," + (S.inv.salt || 0) + "," +
-    (S.inv.saltedFish || 0) + "," + (S.inv.saltedMeat || 0) + "," + (S.inv.porcini || 0) + "," + (S.inv.pan || 0) + "," +
+    (S.inv.saltedFish || 0) + "," + (S.inv.saltedMeat || 0) + "," + (S.inv.porcini || 0) + "," + (S.inv.pan || 0) + "," + (S.inv.rope || 0) + "," + (S.inv.ladder || 0) + "," +
     IA.CookRules.TYPES.map(function (type) { return S.inv[type] || 0; }).join() + "," +
     (nearCampfire() ? 1 : 0) + (nearFurnace() ? 2 : 0) +
     (nearKiln() ? 4 : 0) + (nearForge() ? 8 : 0) + (nearSmokehouse() ? 16 : 0) +
@@ -13231,16 +13245,18 @@ function actionsHere() {
     var ownTree = plantedAppleTree(S.nearHole);
     list.push(shakeChoice(ownTree));
     var ownSpot = plantedClimbSpot(S.nearHole);
-    if (ownSpot) list.push({ icon: ICONS.hand, title: "Hochklettern",
-      desc: S.stamina < 12 ? "Dafür bist du zu erschöpft."
+    if (ownSpot) list.push({ icon: ICONS.hand, title: climbTitle(ownTree),
+      desc: !ownSpot.surface.gear && S.stamina < 12 ? "Dafür bist du zu erschöpft."
         : "Den Stamm hinauf bis in die Krone und oben mit E alle " +
           "übrigen Äpfel ernten. Kostet Ausdauer.",
-      enabled: S.stamina >= 12,
+      enabled: S.stamina >= (ownSpot.surface.gear ? 3 : 12),
       run: function () { startClimb(ownSpot); } });
+    list.push.apply(list, gearChoices(ownTree, ownSpot));
   }
   if (tree) {
     spot = treeClimbSpot(tree);
-    if (spot) list.push({ icon: ICONS.hand, title: "Hochklettern", desc: S.stamina < 12 ? "Dafür bist du zu erschöpft." : tree.type === "apple" ? "Den Stamm hinauf bis in die Krone und oben mit E alle übrigen Äpfel ernten. Kostet Ausdauer." : "Den Stamm hinauf bis in die Krone. Kostet Ausdauer.", enabled: S.stamina >= 12, run: function () { startClimb(spot); } });
+    if (spot) list.push({ icon: ICONS.hand, title: climbTitle(tree), desc: !spot.surface.gear && S.stamina < 12 ? "Dafür bist du zu erschöpft." : tree.type === "apple" ? "Den Stamm hinauf bis in die Krone und oben mit E alle übrigen Äpfel ernten. Kostet Ausdauer." : "Den Stamm hinauf bis in die Krone. Kostet Ausdauer.", enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () { startClimb(spot); } });
+    list.push.apply(list, gearChoices(tree, spot));
     if (isBirch(tree)) {
       var strips = barkStripsLeft(tree);
       list.push({ icon: ICONS.knife, title: "Birkenrinde schneiden",
@@ -14004,6 +14020,8 @@ function resetGame() {
   if (typeof stance !== "undefined" && stance) stance.reset();
   forage.reset();
   pondLife.reset();
+  gearBook.clear();
+  gearMine = {};
   palmNuts.reset();
   appleCrop.reset();
   clearFallenApples();
@@ -14212,7 +14230,8 @@ function saveGame(reason) {
       saltedFish: S.inv.saltedFish || 0, saltedMeat: S.inv.saltedMeat || 0,
       pan: S.inv.pan || 0, grilledFish: S.inv.grilledFish || 0, grilledCrab: S.inv.grilledCrab || 0, grilledFrog: S.inv.grilledFrog || 0,
       panFish: S.inv.panFish || 0, panMeat: S.inv.panMeat || 0, panCrab: S.inv.panCrab || 0,
-      panFrog: S.inv.panFrog || 0, islandPan: S.inv.islandPan || 0 },
+      panFrog: S.inv.panFrog || 0, islandPan: S.inv.islandPan || 0,
+      rope: S.inv.rope || 0, ladder: S.inv.ladder || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     frogs: pondLife.pond.serialize(),
@@ -14269,6 +14288,7 @@ function saveGame(reason) {
     }),
     cabinets: storagesOf("cabinet").map(saveStorage),
     chests: storagesOf("chest").map(saveStorage),
+    treeGear: gearBook.serialize(),
     bases: parts.serialize(),
     boulders: boulders.filter(function (b) { return b.hitsLeft < b.maxHits; })
       .map(function (b) { return [b.id, b.hitsLeft]; }),
@@ -14613,6 +14633,7 @@ function applySave(d) {
     });
   }
   if (sameWorld) forestStreamer.restoreFelled(d.forestFelled);
+  if (sameWorld) gearBook.merge(d.treeGear);
   deadwoodCut = {};
   if (sameWorld && d.deadwoodCut && typeof d.deadwoodCut === "object") {
     Object.keys(d.deadwoodCut).slice(0, 4000).forEach(function (key) {
@@ -15902,7 +15923,7 @@ function nearestInteract() {
           (t.hp === 1 ? " Schlag" : " Schläge") + ")",
         x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (trunk && S.tools.equipped === "hand") {
-      act = { kind: "climb", spot: trunk, label: "Hochklettern", prompt: "<b>E</b> — " + t.label + " hochklettern",
+      act = { kind: "climb", spot: trunk, label: climbTitle(t), prompt: "<b>E</b> — " + t.label + (trunk.surface.gear ? ": " + climbTitle(t) : " hochklettern"),
         x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (trunk) {
       act = { kind: "choose", label: "Aktion wählen", prompt: "<b>E</b> — " + t.label + ": Aktion wählen",
@@ -16703,6 +16724,99 @@ function climbSpot() {
   var face = IA.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
   return face ? { surface: face, safe: false, down: false } : null;
 }
+/* ================= Ladders and ropes on trees =================
+   What is put up lives in tree-gear.js, by tree. Taking a ladder down or
+   losing the tree gives the thing back. */
+var gearModels = IA.TreeGear.models(THREE), gearGroups = {}, gearMine = {};
+var gearBook = new IA.TreeGear.GearBook(function (id, entry) {
+  if (gearGroups[id]) {
+    scene.remove(gearGroups[id]);
+    gearGroups[id].traverse(function (m) { if (m.geometry) m.geometry.dispose(); });
+    delete gearGroups[id];
+  }
+  if (entry.at) scene.add(gearGroups[id] = gearModels[entry.kind](entry.at));
+});
+function gearKey(tree) { return tree.planted ? appleKeyOf(tree) : felledKey(tree); }
+/** Is the tree of this key no longer standing? */
+function gearTreeGone(key) {
+  if (key[0] === "r") { var tree = treeRegistry[key.slice(1)]; return !tree || tree.felled || !!tree.removed; }
+  if (key[0] === "s") return forestStreamer.felled.has(key.slice(1));
+  return !holes.some(function (h) { return h.stage === "tree" && isPlantedAppleHole(h) && appleKeyOf(plantedAppleTree(h)) === key; });
+}
+function checkTreeGear() {
+  gearBook.pieces().forEach(function (e) {
+    if (!gearTreeGone(e.tree) || climb && climb.tree && gearKey(climb.tree) === e.tree) return;
+    var id = e.kind + ":" + e.tree;
+    gearBook.set(e.tree, e.kind, null, absHours());
+    /* Among several players only the owner gets it back. */
+    if (mp.role && !gearMine[id]) return;
+    gainGear(e.kind);
+    toast(e.kind === "ladder" ? "Der Baum steht nicht mehr — du hast deine Leiter wieder." : "Der Baum steht nicht mehr — du hast dein Seil wieder.");
+  });
+}
+function gainGear(kind) { S.inv[kind] = (S.inv[kind] || 0) + 1; bumpChip(kind); refreshHUD(); }
+function putGear(tree, kind, at, text) {
+  S.inv[kind]--;
+  gearMine[kind + ":" + gearKey(tree)] = true;
+  gearBook.set(gearKey(tree), kind, at, absHours());
+  noiseBurst(0.12, kind === "rope" ? 2400 : 520, 0.2);
+  toast(text);
+  refreshHUD(); saveGame("action");
+}
+function takeGear(tree, kind, text) {
+  if (!gearBook.get(gearKey(tree), kind)) return;
+  gearBook.set(gearKey(tree), kind, null, absHours());
+  gainGear(kind);
+  noiseBurst(0.10, 700, 0.16);
+  toast(text);
+  saveGame("action");
+}
+/** Where the ladder would stand on the player's side of the trunk, or null. */
+function ladderPlace(tree, trunk) {
+  var foot = trunk.axis(0), rope = gearBook.get(gearKey(tree), "rope");
+  /* Preferably below the rope, else on the side of the player. */
+  var a = rope ? rope.a : Math.atan2(S.pz - foot.z, S.px - foot.x), turns = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
+  /* On a slope the foot may only find hold a little to the side. */
+  for (var i = 0; i < turns.length; i++) {
+    var at = IA.TreeGear.ladderAt(trunk, a + turns[i], groundH);
+    if (at && waterDepthAt(at.x, at.z) < 0.5) return at;
+  }
+  return null;
+}
+function leanLadder(tree, trunk) {
+  var at = S.inv.ladder > 0 && !gearBook.get(gearKey(tree), "ladder") && ladderPlace(tree, trunk);
+  if (at) putGear(tree, "ladder", at, "Die Leiter lehnt am Baum. Mit leerer Hand und E steigst du hinauf.");
+}
+/** From the ground: put up or take down a ladder. spot: from treeClimbSpot. */
+function gearChoices(tree, spot) {
+  if (gearBook.get(gearKey(tree), "ladder")) return [{ icon: ICONS.ladder, title: "Leiter abnehmen", desc: "Du nimmst sie wieder mit.", enabled: true,
+    run: function () { takeGear(tree, "ladder", "Leiter abgenommen."); } }];
+  if (!spot || !(S.inv.ladder > 0)) return [];
+  var fits = !!ladderPlace(tree, spot.surface.trunk);
+  return [{ icon: ICONS.ladder, title: "Leiter anlehnen", enabled: fits,
+    desc: fits ? "Auf dieser Seite an den Stamm. Damit steigst du doppelt so schnell hinauf und wirst kaum müde." : "Hier findet die Leiter keinen Halt — versuche es von einer anderen Seite.",
+    run: function () { leanLadder(tree, spot.surface.trunk); } }];
+}
+/** Up in the crown: tie a rope or untie it. */
+function ropeChoice() {
+  var tree = climb.tree, surface = climb.surface, key = gearKey(tree), up = surface.atCrown;
+  if (gearBook.get(key, "rope")) return { icon: ICONS.rope, title: "Seil lösen", enabled: up,
+    desc: up ? "Du nimmst das Seil wieder mit und kletterst am Stamm hinunter." : "Erst oben in der Krone, beim Knoten.",
+    run: function () { takeGear(tree, "rope", "Seil gelöst."); surface.gear = gearBook.on(key); } };
+  return { icon: ICONS.rope, title: "Seil festbinden", enabled: up && S.inv.rope > 0,
+    desc: !(S.inv.rope > 0) ? "Dafür brauchst du ein Seil (4 Grasbüschel oder 3 Schilf, Taste B, Versorgung)."
+      : up ? "Es hängt dann bis zum Boden: schnell hinauf und noch schneller wieder hinunter." : "Erst oben in der Krone.",
+    run: function () {
+      var ladder = gearBook.get(key, "ladder");
+      putGear(tree, "rope", IA.TreeGear.ropeAt(surface.trunk, ladder ? ladder.a : surface.a, surface.top + 1.35, groundH), "Das Seil hängt bis zum Boden. Hinunter gleitest du mit G, und hinauf geht es ab jetzt viel schneller.");
+      surface.gear = gearBook.on(key);
+    } };
+}
+/** How climbing this tree is called, by what helps. */
+function climbTitle(tree) {
+  var gear = gearBook.on(gearKey(tree));
+  return !gear ? "Hochklettern" : gear.ladder ? "Leiter hochsteigen" : "Am Seil hochklettern";
+}
 /** The trunk of a standing tree as something to climb, or null. */
 var trunkOf = { tree: null, trunk: null };
 function treeClimbSpot(tree) {
@@ -16710,7 +16824,7 @@ function treeClimbSpot(tree) {
   if (trunkOf.tree !== tree || !trunkOf.trunk) trunkOf = { tree: tree, trunk: trunkShapeOf(tree) };
   if (!trunkOf.trunk) return null;
   /* The needles of a fir reach far above its trunk, with a stem inside. */
-  var surface = new IA.Climbing.TreeSurface(trunkOf.trunk, S.px, S.pz, groundH, trunkOf.trunk.crown);
+  var surface = new IA.Climbing.TreeSurface(trunkOf.trunk, S.px, S.pz, groundH, trunkOf.trunk.crown).equip(gearBook.on(gearKey(tree)));
   return surface.climbable ? { tree: tree, surface: surface, safe: true, down: false } : null;
 }
 /** The trunk of a planted apple tree as something to climb, or null. */
@@ -16728,7 +16842,7 @@ function plantedClimbSpot(hole) {
         y: hole.y + t * 2.6 * scale * config.treeScale, z: hole.z };
     }
   };
-  var surface = new IA.Climbing.TreeSurface(trunk, S.px, S.pz, groundH, 0);
+  var surface = new IA.Climbing.TreeSurface(trunk, S.px, S.pz, groundH, 0).equip(gearBook.on(gearKey(plantedAppleTree(hole))));
   return surface.climbable
     ? { tree: plantedAppleTree(hole), surface: surface, safe: true, down: false }
     : null;
@@ -16747,7 +16861,7 @@ function trunkShapeOf(tree) {
   };
 }
 function startClimb(spot) {
-  if (S.stamina < 12) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
+  if (S.stamina < (spot.surface.gear ? 3 : 12)) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
   playerAction = null;
   climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4 };
   /* From farther off it takes a few steps to get there. */
@@ -16855,10 +16969,11 @@ function openClimbMenu() {
         run: function () { harvestPalmNuts(); }
       }));
     }
+    if (tree) wrap.appendChild(menuChoiceButton(ropeChoice()));
     wrap.appendChild(menuChoiceButton({
       icon: ICONS.hand,
       title: "Hinunterrutschen",
-      desc: "Bewusst am Stamm hinunterrutschen. Langsam hinunterklettern geht mit S oder dem Joystick nach unten.",
+      desc: (climb.surface.gear && climb.surface.gear.rope ? "Schnell am Seil hinuntergleiten." : "Bewusst am Stamm hinunterrutschen.") + " Langsam hinunterklettern geht mit S oder dem Joystick nach unten.",
       enabled: true,
       run: function () { descendTree(); }
     }));
@@ -16933,7 +17048,7 @@ function stepClimb(dt) {
   }
   if (c.t < c.reach) wish = { x: 0, z: 0 };
   var kind = rules[at.kind || (at.safe ? "vine" : "rock")], up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
-  var tired = S.stamina <= 0.5;
+  var tired = S.stamina <= 0.5, steady = kind.hold === 0;
   up *= kind.speed * dt / n; side *= kind.speed * 0.7 * dt / n;
   if (up > 0) c.slide = false;
   if (c.pick) {
@@ -16956,13 +17071,14 @@ function stepClimb(dt) {
   var crownRest = choosing || (c.tree &&
     (c.tree.type === "palm" || c.tree.type === "apple") &&
     c.surface.atCrown && up === 0 && !c.slide);
-  if (c.slide) { up = -rules.slide * dt; side = 0; }
+  if (c.slide) { up = -(kind.slide || rules.slide) * dt; side = 0; }
+  else if (tired && steady) { up *= 0.5; }
   else if (tired && at.safe && !perched && !crownRest) { up = -rules.sag * dt; side = 0; }
   var way = Math.hypot(up, side);
   /* In the fork of the crown one sits well: no strain (see SurvivalSystem). */
   if (perched) { up = 0; way = Math.abs(side); }
   c.resting = (perched || crownRest) && !way;
-  if (!c.resting && !c.slide) S.stamina = clamp(S.stamina - dt * (way > 0 ? kind.stamina : rules.hold), 0, 100);
+  if (!c.resting && !c.slide) S.stamina = clamp(S.stamina - dt * (way > 0 ? kind.stamina : steady ? 0 : rules.hold), 0, 100);
   S.hunger = clamp(S.hunger - dt * (way > 0 ? 0.06 : 0.02), 0, 100);
   if (!at.safe && (tired || way > 0 && rules.slips(way, weatherNow.rain, S.stamina, Math.random()))) {
     letGo(tired ? "Deine Arme geben nach — du stürzt!" : "Der Griff bricht aus — du stürzt!");
@@ -17020,6 +17136,7 @@ function update(dt, tNow) {
     plantedTimer = 2.5;
     updatePlanted();
     regrowCheck();
+    checkTreeGear();
   }
   animateBuildings(dt, tNow);
   regrowNodes(dt);
@@ -17561,6 +17678,7 @@ function mpApplyWorld(w, fromHost) {
       build(entry);
     });
   }
+  gearBook.merge(w.treeGear);
   buildMissing(campfires, w.fires, 1.2, function (f) { buildCampfire(f[0], f[1]); });
   buildMissing(huts, w.huts, 2.5, function (h) {
     buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");

@@ -220,6 +220,8 @@
       crab: { label: "Krebs", plural: "Krebse", give: 1, respawn: 180, verb: "aufnehmen" },
       frog: { label: "Frosch", plural: "Frösche", give: 1, respawn: 0, verb: "fangen" },
       pan: { label: "Pfanne", plural: "Pfannen", give: 1, respawn: 0, verb: "schmieden" },
+      rope: { label: "Seil", plural: "Seile", give: 1, respawn: 0, verb: "drehen" },
+      ladder: { label: "Leiter", plural: "Leitern", give: 1, respawn: 0, verb: "bauen" },
       grilledFish: { label: "Grillfisch", plural: "Grillfische", give: 1, respawn: 0, verb: "grillen" },
       grilledCrab: { label: "Gegrillter Krebs", plural: "Gegrillte Krebse", give: 1, respawn: 0, verb: "grillen" },
       grilledFrog: { label: "Gegrillte Froschschenkel", plural: "Gegrillte Froschschenkel", give: 1, respawn: 0, verb: "grillen" },
@@ -311,6 +313,11 @@
       arrow: { label: "Pfeile", cost: { branch: 1, stone: 1, grassTuft: 1 }, craftTime: 2.5,
         yield: 3,
         desc: "Ergibt 3 Pfeile: Ast mit Steinspitze und Grasbüschel als Befiederung. Für den Bogen (Taste 7)" },
+      /* Cord is twisted from long grass or, just as well, from reeds. */
+      rope: { label: "Seil", cost: { grassTuft: 4 }, altCost: { reed: 3 }, craftTime: 4,
+        desc: "Aus 4 Grasbüscheln oder 3 Schilf gedreht. Oben in einer Baumkrone festgebunden kommst du daran schnell wieder hinauf; auch für Leiter und Brunnen" },
+      ladder: { label: "Leiter", cost: { wood: 3, branch: 4, rope: 2 }, craftTime: 8,
+        desc: "Gut fünf Meter lang. An einen Baum anlehnen (am Baum G): So steigst du doppelt so schnell und fast ohne Anstrengung hinauf. Du kannst sie wieder abnehmen und mitnehmen" },
       /* Bricks are fired in a furnace: clay plus one piece of fuel,
          wood first so rare coal is kept. One batch makes two. */
       brick: { label: "Ziegel", cost: { clay: 2 }, fuel: ["wood", "charcoal", "coal"],
@@ -389,7 +396,7 @@
         craftTime: 4, yield: 2,
         desc: "Ergibt 2-mal gesalzenes Fleisch: 2-mal rohes Fleisch mit 1 Salz einreiben. Macht deutlich satter als rohes Fleisch, hält als Vorrat im Schrank — macht aber durstig" }
     }),
-    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "fishTrap", "salt", "saltedFish", "saltedMeat", "flour", "roast", "grilledFish", "grilledCrab", "grilledFrog", "pan", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "bread"]),
+    recipeOrder: Object.freeze(["rope", "ladder", "clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "fishTrap", "salt", "saltedFish", "saltedMeat", "flour", "roast", "grilledFish", "grilledCrab", "grilledFrog", "pan", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "bread"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
@@ -398,7 +405,7 @@
       cabinet: { label: "Schrank", cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
       hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
       house: { label: "Haus", cost: { wood: 15, stone: 4 }, buildTime: 18, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
-      well: { label: "Brunnen", cost: { wood: 0, stone: 12 }, buildTime: 12, desc: "Steinbrunnen mit frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true },
+      well: { label: "Brunnen", cost: { wood: 0, stone: 12, rope: 1 }, buildTime: 12, desc: "Steinbrunnen mit Eimer am Seil und frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true },
       furnace: { label: "Schmelzofen", cost: { stone: 10, clay: 2 }, buildTime: 12, desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein", hammer: true },
       kiln: { label: "Köhlerei", cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, desc: "Kohlenmeiler aus Holz, Erde und Stein: Darin verkohlt Holz langsam zu Holzkohle (an der Köhlerei E drücken) — heißer Brennstoff für Schmelzofen und Schmiede", hammer: true },
       forge: { label: "Schmiede", cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, desc: "Schmiede aus Stein, Holz und Lehm mit Esse, Blasebalg und Amboss: Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren schmelzen und Metallteile schmieden (an der Schmiede E drücken)", hammer: true },
@@ -620,7 +627,7 @@
      "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
      "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
      "fishTrap", "salt", "saltedFish", "saltedMeat", "frog",
-     "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan"]);
+     "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "rope", "ladder"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -1013,7 +1020,7 @@
         "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
         "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
         "fishTrap", "salt", "saltedFish", "saltedMeat", "frog",
-        "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan"];
+        "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "rope", "ladder"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1677,12 +1684,15 @@
       if (recipe.requiresItem && (inv[recipe.requiresItem] || 0) < 1) {
         return { enabled: false, reason: recipe.requiresItem === "pan" ? "pan" : "vessel", recipe: recipe };
       }
-      var afford = Object.keys(recipe.cost).every(function (item) {
-        return (inv[item] || 0) >= recipe.cost[item];
-      });
-      if (!afford) return { enabled: false, reason: "material", recipe: recipe };
+      /* Some things can be made of either of two materials. */
+      var chosen = [recipe.cost, recipe.altCost].filter(function (cost) {
+        return cost && Object.keys(cost).every(function (item) {
+          return (inv[item] || 0) >= cost[item];
+        });
+      })[0];
+      if (!chosen) return { enabled: false, reason: "material", recipe: recipe };
       /* Fuel recipes take one piece of the first fuel carried. */
-      var cost = Object.assign({}, recipe.cost), fuel = null;
+      var cost = Object.assign({}, chosen), fuel = null;
       if (recipe.fuel) {
         fuel = FurnaceRules.fuelFor(recipe, inv);
         if (!fuel) return { enabled: false, reason: "fuel", recipe: recipe };
@@ -2146,7 +2156,7 @@
         "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat", "frog"], CookRules.TYPES);
     }
     static categoryOf(type) {
-      if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap" || type === "pan") return "tools";
+      if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap" || type === "pan" || type === "ladder") return "tools";
       var map = {
         pear: "food", plum: "food", cherry: "food", orange: "food", walnut: "food", chestnut: "food", hazelnut: "food",
         coconut: "food", apple: "food", berry: "food", fish: "food",
@@ -2157,7 +2167,7 @@
         porcini: "food", chanterelle: "food",
         parasol: "food", russula: "food", meat: "food",
         birchBark: "materials", birchGlue: "materials", branch: "materials",
-        grassTuft: "materials", coal: "materials", quartz: "materials",
+        grassTuft: "materials", rope: "materials", coal: "materials", quartz: "materials",
         ironOre: "materials", copperOre: "materials", sulfur: "materials",
         goldNugget: "materials", charcoal: "materials", ironBar: "materials", salt: "materials",
         copperBar: "materials", metalParts: "materials",
@@ -2521,7 +2531,8 @@
                smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0,
                pear: 5, plum: 5, cherry: 5, orange: 5, walnut: 5, chestnut: 5, hazelnut: 5,
                fishTrap: 5, salt: 0, saltedFish: 0, saltedMeat: 0, frog: 0,
-               pan: 1, grilledFish: 0, grilledCrab: 0, grilledFrog: 0, panFish: 0, panMeat: 0, panCrab: 0, panFrog: 0, islandPan: 0 },
+               pan: 1, grilledFish: 0, grilledCrab: 0, grilledFrog: 0, panFish: 0, panMeat: 0, panCrab: 0, panFrog: 0, islandPan: 0,
+               rope: 5, ladder: 5 },
         knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,

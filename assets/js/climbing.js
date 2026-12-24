@@ -25,6 +25,9 @@
     vine: { speed: 1.30, stamina: 2.6 },
     rock: { speed: 0.80, stamina: 3.0 },
     tree: { speed: 1.05, stamina: 2.3 },
+    /* On a ladder one can stand and rest; a rope is quick both ways. */
+    ladder: { speed: 2.2, stamina: 0.8, hold: 0 },
+    rope: { speed: 1.75, stamina: 1.3, slide: 3.6 },
     /** Metres per second sliding down a trunk or, exhausted, down the vines. */
     slide: 2.4, sag: 0.9,
     /** Hanging still still tires the arms. */
@@ -123,12 +126,34 @@
       this.a = Math.atan2(z - foot.z, x - foot.x);
       this.y = this.floor();
     }
+    /**
+     * Climb by what is put up on the tree (see tree-gear.js): a ladder as far
+     * as it reaches, a rope all the way, the bare trunk above that.
+     */
+    equip(gear) {
+      this.gear = gear;
+      if (gear) { this.a = (gear.ladder || gear.rope).a; this.y = this.floor(); }
+      return this;
+    }
+    /** The gear underfoot: { kind, at, trunk: 0..1 how near the bare trunk is }. */
+    aid() {
+      var g = this.gear, y = this.y;
+      if (!g) return null;
+      if (g.ladder && y < g.ladder.ty - 0.9) return { kind: "ladder", at: g.ladder, trunk: smooth(1.5, 0.9, g.ladder.ty - y) };
+      if (g.rope && y < this.top - 0.3) {
+        /* The farther off the rope hangs, the longer the way over to it. */
+        var s = this.slice(y + 0.9), way = Math.max(1.1, Math.hypot(g.rope.x - s.x, g.rope.z - s.z) * 0.6);
+        return { kind: "rope", at: g.rope, trunk: Math.max(smooth(0.3 + way, 0.3, this.top - y), g.ladder ? smooth(0.9 - way, 0.9, g.ladder.ty - y) : 0) };
+      }
+      return null;
+    }
     /** Middle and radius of the trunk at a world height. */
     slice(y) {
       var t = (y - this.root) / this.trunk.height, p = this.trunk.axis(clamp(t, 0, 1));
       return { x: p.x, z: p.z, r: Math.max(0.05, this.trunk.radius(clamp(t, 0, 1)) * (t > 1 ? 0.8 : 1)) };
     }
     floor() {
+      if (this.gear) return (this.gear.ladder || this.gear.rope).y;
       var s = this.slice(this.root + 0.9), d = s.r + 0.4;
       return this.ground(s.x + Math.cos(this.a) * d, s.z + Math.sin(this.a) * d);
     }
@@ -141,9 +166,26 @@
     at() {
       var c = Math.cos(this.a), s = Math.sin(this.a), here = this.slice(this.y + 0.9), low = this.slice(this.y + 0.2), high = this.slice(this.y + 1.6);
       var back = (low.x - high.x) * c + (low.z - high.z) * s + low.r - high.r;
-      return { x: here.x + c * here.r, y: this.y, z: here.z + s * here.r, nx: c, nz: s, lean: Math.atan2(back, 1.4), safe: true, kind: "tree", radius: here.r };
+      var hold = { x: here.x + c * here.r, y: this.y, z: here.z + s * here.r, nx: c, nz: s, lean: Math.atan2(back, 1.4), safe: true, kind: "tree", radius: here.r };
+      var aid = this.aid();
+      if (!aid) return hold;
+      var g = aid.at, w = aid.trunk, k = 0, lean = 0;
+      if (aid.kind === "ladder") {
+        k = clamp((this.y + 0.1 - g.y) / (g.ty - g.y), 0, 1);
+        lean = Math.atan2(Math.hypot(g.tx - g.x, g.tz - g.z), g.ty - g.y);
+      }
+      var x = MathUtils.lerp(g.x, aid.kind === "ladder" ? g.tx : g.x, k), z = MathUtils.lerp(g.z, aid.kind === "ladder" ? g.tz : g.z, k);
+      hold.x = MathUtils.lerp(x, hold.x, w); hold.z = MathUtils.lerp(z, hold.z, w); hold.lean = MathUtils.lerp(lean, hold.lean, w);
+      hold.kind = aid.kind; hold.radius = aid.kind === "rope" ? 0.05 : 0;
+      return hold;
     }
     move(up, side) {
+      var aid = this.aid();
+      if (aid) {
+        /* Gear hangs on one side of the tree: back to it on the way down. */
+        side = 0;
+        this.a += MathUtils.turn(this.a, aid.at.a) * Math.min(1, Math.abs(up) * 5);
+      }
       this.y = Math.min(this.y + up, this.top);
       /* Around a thin stem, but not in a whirl. */
       this.a -= side / Math.max(0.45, this.slice(this.y + 0.9).r);

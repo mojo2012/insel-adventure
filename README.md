@@ -569,6 +569,8 @@ before, so the wood is finite.
 | Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut reeds along lakes and rivers (2 per clump, grows back after three days, a building material) and birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
 | Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
+| Rope (Seil) | 4 grass tufts or 3 reeds | Tied into the crown of a tree (climb up, `G`): from then on that tree is climbed quickly by the rope and left even faster. Untied in the crown; also needed for the ladder and the well |
+| Ladder (Leiter) | 3 wood, 4 branches, 2 ropes | A good five metres long. `G` at a tree leans it on your side of the trunk or takes it down again; twice as fast as bare hands, hardly any stamina, and one can rest on it. Above it the climb goes on by rope or trunk. If the tree falls, ladder and rope come back to you |
 | Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
 | Bow (Bogen) | 3 branches, 2 reeds | Tool-belt key `7`; `E` shoots an arrow along the view direction with a gravity arc. Arrows can hit wildlife (it flees; deer and boar take two hits) and visible fish in the water; hunted animals yield meat (Fleisch, food) |
 | Spear (Speer) | 2 branches, 1 stone | Tool-belt key `8`; `E` thrusts at nearby wildlife or throws the spear along the view direction - it sticks where it lands and is picked up again with `E` (persisted) |
@@ -628,7 +630,7 @@ Normal trees stay axe-fellable as before.
 | Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
 | Hut | 10 wood, 4 stone | Hammer required; enterable |
 | House | 15 wood, 4 stone | Hammer required; enterable, windows, chimney, porch |
-| Well | 12 stone | Hammer and shovel required; drink and fill your vessel without limit (a dug seep holds only a few sips) |
+| Well | 12 stone, 1 rope | Hammer and shovel required; drink and fill your vessel without limit (a dug seep holds only a few sips) |
 | Furnace (Schmelzofen) | 10 stone, 2 clay | Hammer required; stone dome with clay-lined mouth and chimney. `E` at the furnace fires bricks (2 clay + 1 wood, charcoal or coal = 2 bricks, 3 with charcoal); it glows and warms while hot, and its remaining heat persists in the save |
 | Charcoal kiln (Köhlerei) | 8 wood, 4 stone, 2 clay | Hammer required; earth mound over a wood stack with stone ring and smoke hole. `E` carbonises 3 wood into 2 charcoal over time, with rising smoke and glowing vents; heat persists in the save |
 | Forge (Schmiede) | 8 stone, 6 wood, 4 clay | Hammer required; stone hearth with hood and chimney, bellows that pump while hot, anvil on a stump and quench barrel. `E` opens the supplies recipes: smelt iron/copper ore with charcoal or coal into bars and forge metal parts; heat persists in the save |
@@ -897,6 +899,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, risk of slipping,
   fall damage), `SlopeSurface`, the rock faces of the terrain, and
   `TreeSurface`, the trunks (domain, no DOM)
+- `assets/js/tree-gear.js` — `TreeGear`: where a ladder leans and a rope hangs on
+  a trunk, `GearBook` (what is put up on which tree, saved and shared, the
+  latest change wins) and the models
 - `assets/js/reeds.js` — `ReedBeds`: which reed clumps were cut and when they
   have grown back; `ReedMat`: the geometry of the woven sleeping mat
 - `assets/js/tall-grass.js` — `TallGrass`: where tall grass was cut, how far it
