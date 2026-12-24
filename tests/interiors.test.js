@@ -58,3 +58,11 @@ test("boxes carry, block and cover", () => {
   assert.strictEqual(boxes.resolve(20.1, 0, 3, 0.4).x, 20.1);
   assert.ok(!boxes.open(20, 1, 0, 0.1) && boxes.open(22, 1, 0, 0.1));
 });
+
+test("a box switched off no longer blocks or carries", () => {
+  const boxes = new SolidBoxes(), gate = boxes.add({ x: 0, z: 0, hx: 1, hz: 0.2, rot: 0, y0: 0, y1: 2.5 });
+  assert.notEqual(boxes.resolve(0, 0.3, 0, 0.42).z, 0.3);
+  gate.off = true;
+  assert.equal(boxes.resolve(0, 0.3, 0, 0.42).z, 0.3);
+  assert.equal(boxes.open(0, 1, 0, 0.1), true);
+});

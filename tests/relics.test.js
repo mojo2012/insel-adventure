@@ -26,6 +26,21 @@ test("every find has a unique id, a text and a place on the island", () => {
   assert.equal(new Set(ids).size, ids.length);
   for (const relic of RelicLog.all()) {
     assert.ok(places.includes(relic.place), relic.id + " lies at " + relic.place);
-    assert.ok(relic.title && (relic.loot || relic.text), relic.id);
+    assert.ok(relic.title && (relic.loot || relic.text) && (relic.at || relic.ship), relic.id);
   }
+});
+
+test("the sun gate opens only with all three discs and stays open", () => {
+  const log = new RelicLog(), discs = RelicLog.FINDS.filter((f) => f.disc).map((f) => f.id);
+  assert.equal(discs.length, RelicLog.DISCS);
+  assert.equal(log.add(RelicLog.GATE), false);
+  discs.forEach((id) => log.add(id));
+  const before = log.count();
+  assert.equal(log.add(RelicLog.GATE), true);
+  assert.equal(log.count(), before);
+  const next = new RelicLog();
+  next.restore([RelicLog.GATE].concat(discs));
+  assert.equal(next.has(RelicLog.GATE), true);
+  next.restore([RelicLog.GATE]);
+  assert.equal(next.has(RelicLog.GATE), false);
 });

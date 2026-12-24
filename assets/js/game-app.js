@@ -3922,23 +3922,6 @@ var lighthouseLamp, lighthouseBeam;
   });
 
   /* Ruins in the south-east. */
-  var ru = LANDMARKS[5];
-  for (i = 0; i < 7; i++) {
-    a = (i / 7) * Math.PI * 2 + 0.3;
-    x = ru.x + Math.cos(a) * 15; z = ru.z + Math.sin(a) * 15;
-    var colH = 3.5 + ((i * 37) % 5) * 1.5;
-    var col = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, colH, 9),
-      builtStoneMaterial(0xcfc4a8, 0.55));
-    col.position.set(x, groundBaseY(x, z, 1.1) + colH / 2 - 0.25, z);
-    col.castShadow = true;
-    scene.add(col);
-    addCollider(x, z, 1.5);
-  }
-  var slab = new THREE.Mesh(new THREE.BoxGeometry(13, 1.1, 9), builtStoneMaterial(0xbfb294, 0.55));
-  slab.position.set(ru.x, groundBaseY(ru.x, ru.z, 4.5) + 0.38, ru.z);
-  slab.receiveShadow = true;
-  scene.add(slab);
-
   /* Summit: cairn and flag. */
   var pk = PEAKS[0];
   var py = groundBaseY(pk.x, pk.z, 1.6);
@@ -6424,6 +6407,15 @@ function findOpen() { return $("findOverlay").classList.contains("open"); }
 function takeFind(find) {
   var relic = find.relic;
   if (places.log.has(relic.id)) return;
+  if (find.gate) {
+    var discs = places.log.discs(), all = IA.RelicLog.DISCS;
+    if (discs < all) { sfx.denied(); toast("Drei runde Vertiefungen, so groß wie Teller. Du hast " + discs + " von " + all + " Sonnenscheiben."); return; }
+    places.log.add(relic.id);
+    sfx.fanfare(); noiseBurst(3.2, 180, 0.35);
+    toast("Die Scheiben rasten ein. Das Tor versinkt knirschend im Boden!");
+    saveGame("action");
+    return;
+  }
   function done() {
     places.take(find);
     if (relic.loot) {
@@ -6441,7 +6433,8 @@ function takeFind(find) {
     refreshHUD();
     saveGame("action");
   }
-  if (relic.stays) done();
+  /* Swimming hands need no bending down. */
+  if (relic.stays || S.swimming) done();
   else beginAction("pick", { x: find.x, z: find.z, r: 0, height: find.y - S.py + 0.05 }, done);
 }
 function refreshFinds() {
@@ -9376,8 +9369,8 @@ function nearestInteract() {
       prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
       x: S.px, z: S.pz, ringScale: 1.6 };
   } else if (find) {
-    act = { kind: "find", find: find, label: find.relic.loot ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
-      prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
+    act = { kind: "find", find: find, label: find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
+      prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
       x: S.px, z: S.pz, ringScale: 1 };
   } else if (S.nearCabinet) {
     var cabUsed = S.nearCabinet.storage.usedSlots();
@@ -9980,6 +9973,9 @@ function update(dt, tNow) {
       S.vy = 0;
     }
     S.py = clamp(S.py, minY, floorY + 0.05);
+    /* Decks and piers are a ceiling for a diver below. */
+    var above = places.boxes.ceilingAt(S.px, S.pz, S.py + 0.5);
+    if (above !== null && above < wLevel + 0.6) S.py = Math.max(minY, Math.min(S.py, above - 1.6));
     var wasDiving = S.diving;
     S.diving = S.py < wLevel - 1.28 && depth > 1.55;
     if (S.diving && !wasDiving) sfx.splash();
@@ -10054,7 +10050,7 @@ function update(dt, tNow) {
     if (!isNight() && AC) sfx.chirp();
   }
 
-  places.update(S.px, S.py, S.pz);
+  places.update(S.px, S.py, S.pz, dt);
   updateTorch(dt, tNow);
   nearestInteract();
   orbitCam(dt, tNow, false);

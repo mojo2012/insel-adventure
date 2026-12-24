@@ -181,12 +181,12 @@
     var c = Math.cos(rot), s = Math.sin(rot), u = Math.floor(this.r() * 4) / 4, v = Math.floor(this.r() * 4) / 4, n = cells / 4;
     function at(a, b) { return [x + a * c, y + b, z - a * s]; }
     this.of("carved").quad([at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)],
-      [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], [1, 1, 1]);
+      [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], [1.22, 1.13, 0.92]);
   };
   /** Turned vessel: profile [[radius, height], ...]; broken cuts it off. */
   Kit.prototype.pot = function (x, y, z, scale, tint, o) {
     o = o || {};
-    var b = this.of(o.mat || "clay"), r = this.r, n = 16, tilt = o.tilt || 0, turn = r() * 6.28, THREE = this.THREE;
+    var b = this.of(o.mat || "clay"), r = this.r, n = 16, tilt = o.tilt || 0, turn = o.turn != null ? o.turn : r() * 6.28, THREE = this.THREE;
     var profile = o.profile || [[0.02, 0], [0.17, 0.01], [0.27, 0.12], [0.31, 0.27], [0.27, 0.42], [0.15, 0.54], [0.14, 0.60], [0.19, 0.66], [0.17, 0.655], [0.12, 0.60]];
     b.matrix.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, turn, 0, "YXZ")), new THREE.Vector3(scale, scale, scale));
     var ring = [], v = new THREE.Vector3();
@@ -283,7 +283,7 @@
     }
   };
   /** Leafy growth: position, size. Drawn as instances of the shared shrub. */
-  Kit.prototype.shrub = function (x, y, z, s, tint) { this.leaves.push([x, y, z, s, tint || 0x6f8a48]); };
+  Kit.prototype.shrub = function (x, y, z, s, tint) { this.leaves.push([x, y, z, s, tint || 0xc2e2a4]); };
   /** Vine hanging down a wall: start point, length, wall direction. */
   Kit.prototype.vine = function (x, y, z, length, rot) {
     var r = this.r, pts = [], n = Math.max(3, Math.round(length / 0.35)), nx = Math.sin(rot), nz = Math.cos(rot), side = 0;

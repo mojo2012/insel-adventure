@@ -85,7 +85,13 @@ the starting beach, in the island size chosen in the dialog.
 On the west coast a cliff of up to 45 m drops into the sea. A ledge half way
 up leads to five caves where people once lived, with windows to the sea.
 Three more caves are hidden inland (a crack, a grave, a cave with a lake) and
-a mine was left in the hills. They stay dark without a torch (T). Finds tell
+a mine was left in the hills. They stay dark without a torch (T).
+
+Above ground stand the temple of the sun (a stepped pyramid whose inner
+chamber opens once all three sun discs are found), a mountain fortress of
+fitted stone, an abandoned fishing village with stilt huts and piers, and the
+wreck of the "Morgenstern" off the cliff, which can be climbed over its
+fallen mast and dived into through the hole in its side. Finds tell
 what happened; the inventory lists them and shows their text again. Finds
 marked `stays` in `relics.js` are looked at, all others are taken along.
 
@@ -419,6 +425,9 @@ Three.js dependency and can be tested in Node.
   buildings), free of DOM and Three.js
 - `assets/js/relics.js` — `RelicLog`: all finds with their story and which
   of them the player has taken
+- `assets/js/site-models.js` — `SiteModels`: temple, fortress, village and
+  ship; each draws its pieces and registers what is solid from one set of
+  numbers
 - `assets/js/place-parts.js`, `places.js`, `cliff-model.js` — building parts
   (hewn stone, timber, pottery, reliefs, paintings), the furnished places and
   the rock face of the cliff. The ground shader leaves cave mouths open

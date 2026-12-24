@@ -220,6 +220,7 @@
       var list = this.at(x, z), best = null;
       if (!list) return null;
       for (var i = 0; i < list.length; i++) {
+        if (list[i].off) continue;   // an opened gate
         var b = list[i], dx = x - b.x, dz = z - b.z, lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
         if (Math.abs(lx) > b.hx || Math.abs(lz) > b.hz) continue;
         var top = SolidBoxes.top(b, lz);
@@ -232,6 +233,7 @@
       var list = this.at(x, z);
       if (!list) return { x: x, z: z };
       for (var i = 0; i < list.length; i++) {
+        if (list[i].off) continue;   // an opened gate
         var b = list[i], dx = x - b.x, dz = z - b.z, lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
         var ox = b.hx + radius - Math.abs(lx), oz = b.hz + radius - Math.abs(lz);
         if (ox <= 0 || oz <= 0 || SolidBoxes.top(b, lz) <= y + STEP || b.y0 >= y + 1.65) continue;
@@ -245,6 +247,7 @@
       var list = this.at(x, z), best = null;
       if (!list) return null;
       for (var i = 0; i < list.length; i++) {
+        if (list[i].off) continue;   // an opened gate
         var b = list[i], dx = x - b.x, dz = z - b.z;
         if (Math.abs(dx * b.cos - dz * b.sin) <= b.hx && Math.abs(dx * b.sin + dz * b.cos) <= b.hz && b.y0 > y && (best === null || b.y0 < best)) best = b.y0;
       }
@@ -254,6 +257,7 @@
       var list = this.at(x, z);
       if (!list) return true;
       for (var i = 0; i < list.length; i++) {
+        if (list[i].off) continue;   // an opened gate
         var b = list[i], dx = x - b.x, dz = z - b.z, lz = dx * b.sin + dz * b.cos;
         if (Math.abs(dx * b.cos - dz * b.sin) < b.hx + margin && Math.abs(lz) < b.hz + margin && y > b.y0 - margin && y < SolidBoxes.top(b, lz) + margin) return false;
       }

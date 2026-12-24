@@ -563,7 +563,7 @@
         { name: "der Steinkreis", x: circle[0], z: circle[1], r: radius(110), found: false },
         { name: "der Leuchtturm an der Nordküste", x: this.lighthouse.x, z: this.lighthouse.z, r: radius(150), found: false },
         { name: "der Riesenbaum", x: giant[0], z: giant[1], r: radius(130), found: false },
-        { name: "die alten Ruinen", x: ruins[0], z: ruins[1], r: radius(120), found: false },
+        { name: "der Sonnentempel", x: ruins[0], z: ruins[1], r: radius(120), found: false },
         { name: "das zweite Wrack im Nordwesten", x: this.northWestWreck.x, z: this.northWestWreck.z, r: radius(130), found: false },
         { name: "der Vulkan mit Krater", x: this.volcano.x, z: this.volcano.z, r: radius(300), found: false }
       ];

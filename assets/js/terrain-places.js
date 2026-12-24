@@ -22,6 +22,14 @@
   var CLIFF = { theta: -2.80, half: 130, ledge: 21, top: 47, up: 95, down: 85 };
   var VILLAGE = 0.80, SHIP = -2.99;   // directions from the middle of the island
 
+  /* Stilt huts of the village: x along the beach, z out to sea, turn, half
+     width, half depth, floor above ground, state, fixed floor height, no steps. */
+  var HUTS = [
+    [-11, -4, 0.35, 2.6, 2.0, 1.1, "good"], [10, -3, -0.4, 2.9, 2.2, 1.0, "open"], [-22, 6, 0.6, 2.4, 1.9, 1.2, "broken"],
+    [23, -1, -0.6, 2.5, 2.0, 1.1, "fallen"], [1, -16, 0, 3.6, 2.5, 1.2, "good"], [-31, -7, 0.5, 2.3, 1.8, 1.0, "fallen"],
+    [33, 11, -0.7, 2.5, 1.9, 1.3, "broken"], [13.2, 52.5, -1.5708, 2.7, 2.1, 0, "good", 1.45, true]
+  ];
+
   /** Height of the ledge along the cliff. */
   function ledgeAt(a) {
     var wave = 0.7 * Math.sin(a * 0.05) + 0.4 * Math.sin(a * 0.13 + 1);
@@ -64,7 +72,7 @@
         self.add("cliffCave", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), ledgeAt(d[0]), { a: d[0], room: d[1], index: n, clear: 9 });
       });
       p = this.coastPoint(this.village, 0, 34);
-      this.add("village", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), 2.3, { clear: 62 });
+      this.add("village", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), 2.3, { clear: 62, spots: HUTS.map(function (h) { return [h[0], h[1], h[3] + 3.6]; }).concat([[0, 0, 7.5], [0, 14, 9], [2, 24, 8], [-15, 21, 7], [16, 20, 8], [-30, 28, 7], [34, 26, 5]]) });
       p = this.coastPoint({ theta: SHIP, radius: model.coastRadius(SHIP) }, 0, -58);
       this.add("ship", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), -5.2, { clear: 0 });
       /* The temple stands where the old ruins are, the fortress on a ridge. */
@@ -187,7 +195,11 @@
     reserved(x, z, margin) {
       for (var i = 0; i < this.list.length; i++) {
         var p = this.list[i], r = p.clear + (margin || 0);
-        if (p.clear && Math.hypot(x - p.x - (p.face ? p.ux * 4 : 0), z - p.z - (p.face ? p.uz * 4 : 0)) < r) return true;
+        if (p.spots) {
+          /* Palms may stand between the huts. */
+          var lx = (x - p.x) * p.uz - (z - p.z) * p.ux, lz = (x - p.x) * p.ux + (z - p.z) * p.uz;
+          if (p.spots.some(function (s) { return Math.hypot(lx - s[0], lz - s[1]) < s[2] + (margin || 0); })) return true;
+        } else if (p.clear && Math.hypot(x - p.x - (p.face ? p.ux * 4 : 0), z - p.z - (p.face ? p.uz * 4 : 0)) < r) return true;
       }
       /* The ledge stays free to walk on. */
       var theta = Math.atan2(z, x), a = this.along(this.cliff, theta);
@@ -199,6 +211,7 @@
     }
   }
   TerrainPlaces.CLIFF = CLIFF;
+  TerrainPlaces.HUTS = HUTS;
 
   InselAdventure.TerrainPlaces = TerrainPlaces;
   if (typeof module !== "undefined" && module.exports) module.exports = { TerrainPlaces: TerrainPlaces };
