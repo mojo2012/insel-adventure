@@ -652,7 +652,8 @@ is cancelled. Tools are unique on the belt, so an owned or queued
 tool cannot be queued again.
 
 Large placed builds cannot be queued: only one construction site at
-a time. The site appears as a scaffolded ghost that grows with
+a time. Its real shape is shown transparent, already while choosing
+the spot (red where it cannot stand); it gets more solid with
 progress and becomes usable when complete; starting another large
 build meanwhile is blocked, and cancelling refunds the materials.
 Queue, progress and the active site are part of the autosave.
@@ -785,6 +786,8 @@ Three.js dependency and can be tested in Node.
   or Three.js: pieces, prices, snapping, support, the boxes one walks on, saving
 - `assets/js/building-models.js` — `BuildingModels`: the look of the pieces in
   three materials; every base is merged into one mesh per material, doors apart
+- `assets/js/build-ghost.js` — `BuildGhost`: a building to see through, for
+  choosing its spot and while it is being built
 - `assets/js/building-mode.js` — `BuildingMode`: all bases in the world, the
   preview, the piece one looks at. Its boxes go into `places.boxes`, so
   movement, camera, animals and shelter need no special case

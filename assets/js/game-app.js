@@ -5076,16 +5076,12 @@ function fadeMarker(dt, tNow) {
     } else layFlat(focusMarker, markerGoal.x, markerGoal.z, 0.15);
   }
 }
-var ghostRing = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 44),
-  new THREE.MeshBasicMaterial({ color: 0x7bc96f, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
-ghostRing.visible = false; ghostRing.renderOrder = 3;
 /* Lay a marker exactly on the ground surface (slope). */
 var _zAxis = new THREE.Vector3(0, 0, 1), _yAxis = new THREE.Vector3(0, 1, 0);
 function layFlat(mesh, x, z, yOff) {
   mesh.position.set(x, groundH(x, z) + (yOff || 0.12), z);
   mesh.quaternion.setFromUnitVectors(_zAxis, groundNormal(x, z).clone());
 }
-scene.add(ghostRing);
 
 /* Action sector: while a tool is in hand, a 120-degree sector on
    the ground shows where E can act - near-invisible fill and a
@@ -5443,9 +5439,17 @@ function animalHomes() {
   return list;
 }
 
-function buildCampfire(x, z) {
+/** Puts a finished model into the world: what stands of its kind, and how wide it is in the way. */
+function raise(made, list, radius) {
+  scene.add(made.group);
+  if (radius) addCollider(made.x, made.z, radius, true);
+  list.push(made);
+  return made;
+}
+/** Ash, stones and logs of a campfire, without the fire. */
+function campfireModel(x, z) {
   var g = new THREE.Group();
-  var y = groundH(x, z);
+  var y = groundH(x, z), rnd = mulberry(Math.round(x * 10) * 7919 + Math.round(z * 10));
   var ash = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20),
     new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1 }));
   ash.rotation.x = -Math.PI / 2;
@@ -5454,10 +5458,10 @@ function buildCampfire(x, z) {
   g.add(ash);
   for (var k = 0; k < 9; k++) {
     var a = (k / 9) * Math.PI * 2;
-    var s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.30 + rng() * 0.14, 0),
+    var s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.30 + rnd() * 0.14, 0),
       boulderMaterials()[k % boulderMaterials().length]);
     s.position.set(Math.cos(a) * 1.05, 0.2, Math.sin(a) * 1.05);
-    s.rotation.set(rng() * 3, rng() * 3, rng() * 3);
+    s.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
     s.castShadow = true; g.add(s);
   }
   for (var l = 0; l < 5; l++) {
@@ -5467,6 +5471,13 @@ function buildCampfire(x, z) {
     log.rotation.set(Math.sin(la) * 0.85, 0, Math.cos(la) * 0.85);
     log.castShadow = true; g.add(log);
   }
+  g.position.set(x, y - 0.03, z);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
+    groundNormal(x, z).clone());
+  return { x: x, z: z, group: g };
+}
+function buildCampfire(x, z) {
+  var made = campfireModel(x, z), g = made.group;
   /* The fire itself: layered shader flames, ember bed, charred log
      ends, sparks and smoke (campfire-model.js). The seed comes from
      the spot, so a restored fire burns like the one that was saved,
@@ -5480,19 +5491,14 @@ function buildCampfire(x, z) {
   g.add(fire.group);
   var light = new THREE.PointLight(0xff8c3a, 0, 26, 1.6);
   light.position.y = 1.6; g.add(light);
-
-  g.position.set(x, y - 0.03, z);
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
-    groundNormal(x, z).clone());
-  scene.add(g);
-  addCollider(x, z, 1.25, true);
-  campfires.push({ x: x, z: z, group: g, fire: fire, light: light });
+  made.fire = fire; made.light = light;
+  return raise(made, campfires, 1.25);
 }
 
 /* Hut/house: walk-in gabled building, floor on a slope-proof foundation. */
 var HUT = { w: 8.6, d: 7.4, wallH: 3.6, doorW: 2.0, doorH: 2.95 };
 var HOUSE = { w: 11.6, d: 9.8, wallH: 4.4, doorW: 2.4, doorH: 3.5 };
-function buildHut(x, z, rotY, kind) {
+function hutModel(x, z, rotY, kind) {
   kind = kind === "house" ? "house" : "hut";
   var D = kind === "house" ? HOUSE : HUT;
   var g = new THREE.Group();
@@ -5697,16 +5703,15 @@ function buildHut(x, z, rotY, kind) {
   }
   g.position.set(x, floorY - FLOOR, z);
   g.rotation.y = rotY;
-  scene.add(g);
   var shelter = {
     x: x, z: z, rot: rotY, floorY: floorY, group: g, kind: kind,
     w: D.w, d: D.d, wallH: D.wallH, doorW: D.doorW, doorH: D.doorH,
     roofRise: isHouse ? 2.9 : 2.2,
     roofMats: [thatchM, thatchM2, gableM], roofFade: 1
   };
-  huts.push(shelter);
   return shelter;
 }
+function buildHut(x, z, rotY, kind) { return raise(hutModel(x, z, rotY, kind), huts, 0); }
 /* World-to-hut coordinates (and back). */
 function hutLocal(h, px, pz) {
   var dx = px - h.x, dz = pz - h.z;
@@ -5798,7 +5803,7 @@ function collideHutWalls(px, pz) {
 }
 /* Sleeping mat of bound reeds; every stalk follows the ground. */
 var reedMatMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-function buildMat(x, z, rotY, floor) {
+function matModel(x, z, rotY, floor) {
   var y = floor != null ? floor : groundH(x, z), c = Math.cos(rotY), sn = Math.sin(rotY);
   var shape = IA.ReedMat.build(function (lx, lz) { return floor != null ? 0 : groundH(x + lx * c + lz * sn, z - lx * sn + lz * c) - y; },
     Math.round(Math.abs(x * 13 + z * 7)) + 1);
@@ -5807,13 +5812,12 @@ function buildMat(x, z, rotY, floor) {
   g.castShadow = g.receiveShadow = true;
   g.position.set(x, y + 0.015, z);
   g.rotation.y = rotY;
-  scene.add(g);
   var m = { x: x, z: z, y: floor, rot: rotY, group: g, kind: "mat" };
-  mats.push(m);
   return m;
 }
+function buildMat(x, z, rotY, floor) { return raise(matModel(x, z, rotY, floor), mats, 0); }
 /* Bed: frame, mattress, blanket, pillow, headboard; platform levels the slope. */
-function buildBed(x, z, rotY, floor) {
+function bedModel(x, z, rotY, floor) {
   var g = new THREE.Group();
   var frameM = mat(0x75543a, 1, true);
   var standY = floor != null ? floor : groundH(x, z);
@@ -5850,13 +5854,11 @@ function buildBed(x, z, rotY, floor) {
   });
   g.position.set(x, standY, z);
   g.rotation.y = rotY;
-  scene.add(g);
-  addCollider(x, z, 1.45, true);
   var b = { x: x, z: z, rot: rotY, group: g, kind: "bed", y: floor };
-  beds.push(b);
   return b;
 }
-function buildWell(x, z, rotY) {
+function buildBed(x, z, rotY, floor) { return raise(bedModel(x, z, rotY, floor), beds, 1.45); }
+function wellModel(x, z, rotY) {
   var gy = groundH(x, z);
   var baseY = groundBaseY(x, z, 1.7);
   var g = new THREE.Group();
@@ -5925,12 +5927,10 @@ function buildWell(x, z, rotY) {
   var bucketWater = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), waterLook.basin);
   bucketWater.rotation.x = -Math.PI / 2; bucketWater.position.y = 1.34; bucketWater.renderOrder = 2;
   g.add(bucketWater);
-  scene.add(g);
   var well = { x: x, z: z, rot: rotY, group: g, kind: "well" };
-  addCollider(x, z, 1.6, true);
-  wells.push(well);
   return well;
 }
+function buildWell(x, z, rotY) { return raise(wellModel(x, z, rotY), wells, 1.6); }
 /**
  * Stone furnace ("Schmelzofen"): a squat stone dome with a clay-lined
  * mouth, chimney and a stack of fired bricks beside it. While bricks
@@ -5938,7 +5938,7 @@ function buildWell(x, z, rotY) {
  * the light flickers; cold, it is dark stone. The front (+z) faces
  * the player who built it.
  */
-function buildFurnace(x, z, rotY, heat) {
+function furnaceModel(x, z, rotY, heat) {
   var gy = groundH(x, z);
   var baseY = groundBaseY(x, z, 1.5);
   var g = new THREE.Group();
@@ -6028,14 +6028,12 @@ function buildFurnace(x, z, rotY, heat) {
   var light = new THREE.PointLight(0xff8c3a, 0, 18, 1.7);
   light.position.set(0, 1.1, 1.7);
   g.add(light);
-  scene.add(g);
-  addCollider(x, z, 1.45, true);
   var furnace = { x: x, z: z, rot: rotY, group: g, kind: "furnace",
     mouth: mouth, embers: embers, flames: flames, light: light,
     heatUntil: heat > 0 ? S.playTime + heat : 0 };
-  furnaces.push(furnace);
   return furnace;
 }
+function buildFurnace(x, z, rotY, heat) { return raise(furnaceModel(x, z, rotY, heat), furnaces, 1.45); }
 /** Nearest furnace within reach, or null. Bricks fire here. */
 function nearFurnace() {
   var best = null, bestD = 4.6;
@@ -6115,7 +6113,7 @@ function updateFurnaces(dt) {
  * a stone ring and a smoke hole on top. While wood carbonises, thick
  * smoke rises and the vents glow; the heat state persists.
  */
-function buildKiln(x, z, rotY, heat) {
+function kilnModel(x, z, rotY, heat) {
   var gy = groundH(x, z);
   var baseY = groundBaseY(x, z, 1.9);
   var g = new THREE.Group();
@@ -6179,14 +6177,12 @@ function buildKiln(x, z, rotY, heat) {
   var light = new THREE.PointLight(0xff8c3a, 0, 14, 1.7);
   light.position.set(0, 1.2, 1.9);
   g.add(light);
-  scene.add(g);
-  addCollider(x, z, 1.85, true);
   var kiln = { x: x, z: z, rot: rotY, group: g, kind: "kiln",
     vent: vent, smoke: smoke, light: light,
     heatUntil: heat > 0 ? S.playTime + heat : 0 };
-  kilns.push(kiln);
   return kiln;
 }
+function buildKiln(x, z, rotY, heat) { return raise(kilnModel(x, z, rotY, heat), kilns, 1.85); }
 function updateKilns(dt) {
   kilns.forEach(function (f) {
     var hot = S.playTime < f.heatUntil;
@@ -6213,7 +6209,7 @@ function updateKilns(dt) {
  * smelting or forging, the coals glow, flames show and the bellows
  * pump; the heat state persists.
  */
-function buildForge(x, z, rotY, heat) {
+function forgeModel(x, z, rotY, heat) {
   var gy = groundH(x, z);
   var baseY = groundBaseY(x, z, 1.9);
   var g = new THREE.Group();
@@ -6340,14 +6336,12 @@ function buildForge(x, z, rotY, heat) {
   var light = new THREE.PointLight(0xff8c3a, 0, 20, 1.7);
   light.position.set(-0.7, 1.9, -0.2);
   g.add(light);
-  scene.add(g);
-  addCollider(x, z, 1.9, true);
   var forge = { x: x, z: z, rot: rotY, group: g, kind: "forge",
     coals: coals, flames: flames, bellows: bellows, light: light,
     heatUntil: heat > 0 ? S.playTime + heat : 0 };
-  forges.push(forge);
   return forge;
 }
+function buildForge(x, z, rotY, heat) { return raise(forgeModel(x, z, rotY, heat), forges, 1.9); }
 function updateForges(dt) {
   forges.forEach(function (f) {
     var hot = S.playTime < f.heatUntil;
@@ -6372,7 +6366,7 @@ function updateForges(dt) {
  * thick smoke rises from the chimney, the firebox glows and flames
  * show; the heat state persists like the furnace's.
  */
-function buildSmokehouse(x, z, rotY, heat) {
+function smokehouseModel(x, z, rotY, heat) {
   var gy = groundH(x, z);
   var baseY = groundBaseY(x, z, 1.6);
   var g = new THREE.Group();
@@ -6510,15 +6504,13 @@ function buildSmokehouse(x, z, rotY, heat) {
   var light = new THREE.PointLight(0xff8c3a, 0, 15, 1.7);
   light.position.set(0, 1.0, 1.5);
   g.add(light);
-  scene.add(g);
-  addCollider(x, z, 1.55, true);
   var smokehouse = { x: x, z: z, rot: rotY, group: g, kind: "smokehouse",
     mouth: mouth, embers: embers, flames: flames, smoke: smoke,
     hanging: hanging, light: light,
     heatUntil: heat > 0 ? S.playTime + heat : 0 };
-  smokehouses.push(smokehouse);
   return smokehouse;
 }
+function buildSmokehouse(x, z, rotY, heat) { return raise(smokehouseModel(x, z, rotY, heat), smokehouses, 1.55); }
 function updateSmokehouses(dt) {
   smokehouses.forEach(function (f) {
     var hot = S.playTime < f.heatUntil;
@@ -6553,7 +6545,7 @@ function updateSmokehouses(dt) {
  * mouth glows and flames show. Heat persists like the furnace's.
  * Build it near the sea - inland there is no seawater to boil.
  */
-function buildSaltPan(x, z, rotY, heat) {
+function saltPanModel(x, z, rotY, heat) {
   var gy = groundH(x, z);
   var baseY = groundBaseY(x, z, 1.6);
   var g = new THREE.Group();
@@ -6664,14 +6656,12 @@ function buildSaltPan(x, z, rotY, heat) {
   var light = new THREE.PointLight(0xff8c3a, 0, 15, 1.7);
   light.position.set(0, 0.9, 1.7);
   g.add(light);
-  scene.add(g);
-  addCollider(x, z, 1.6, true);
   var saltPan = { x: x, z: z, rot: rotY, group: g, kind: "saltPan",
     mouth: mouth, embers: embers, flames: flames, steam: steam,
     light: light, heatUntil: heat > 0 ? S.playTime + heat : 0 };
-  saltPans.push(saltPan);
   return saltPan;
 }
+function buildSaltPan(x, z, rotY, heat) { return raise(saltPanModel(x, z, rotY, heat), saltPans, 1.6); }
 function updateSaltPans(dt) {
   saltPans.forEach(function (f) {
     var hot = S.playTime < f.heatUntil;
@@ -6951,7 +6941,7 @@ function takeFishTrap(trap) {
  * A buried plinth levels the slope so the cabinet always stands
  * grounded; each cabinet owns its own CabinetStorage contents.
  */
-function buildCabinet(x, z, rotY, contents, floor) {
+function cabinetModel(x, z, rotY, contents, floor) {
   var gy = floor != null ? floor : groundH(x, z);
   var baseY = floor != null ? floor : groundBaseY(x, z, 1.35);
   var g = new THREE.Group();
@@ -7056,17 +7046,20 @@ function buildCabinet(x, z, rotY, contents, floor) {
     g.add(pivot);
     doors.push(pivot);
   });
-  scene.add(g);
-  /* Lower below a ceiling, and in the way on its own storey only. */
+  /* Lower below a ceiling. */
   if (floor != null) g.scale.set(0.85, 0.70, 0.85);
-  else addCollider(x, z, 1.28, true);
   var cabinet = {
-    box: floor != null ? places.boxes.add({ x: x, z: z, hx: 1.0, hz: 0.52, rot: rotY, y0: floor, y1: floor + 2.6 }) : null,
+    box: null,
     x: x, z: z, y: floor, rot: rotY, group: g, kind: "cabinet",
     storage: new IA.CabinetStorage(contents),
     doors: doors, doorOpen: 0
   };
-  cabinets.push(cabinet);
+  return cabinet;
+}
+function buildCabinet(x, z, rotY, contents, floor) {
+  var cabinet = raise(cabinetModel(x, z, rotY, contents, floor), cabinets, floor != null ? 0 : 1.28);
+  /* In the way on its own storey only. */
+  if (floor != null) cabinet.box = places.boxes.add({ x: x, z: z, hx: 1.0, hz: 0.52, rot: rotY, y0: floor, y1: floor + 2.6 });
   return cabinet;
 }
 var BUILDINGS = IA.Catalogs.buildings;
@@ -7845,7 +7838,7 @@ function syncSwimTool() {
    and refunded on cancel. Tools are unique on the belt, so a tool
    that is owned or already queued cannot be queued again. Large
    placed builds cannot be queued: only one construction site at a
-   time, shown as a scaffolded ghost that becomes usable on
+   time, shown transparent until it becomes usable on
    completion. Queue, progress and the active site persist in the
    autosave, so reloading neither loses nor duplicates work. */
 var craftQueue = [];
@@ -8094,72 +8087,31 @@ function completeCraftJob(job) {
   if (S.buildOpen) refreshBuildPanel();
   saveGame("action");
 }
-/* Construction-site ghost: foundation, scaffold frame and a
-   translucent body that grows with progress. */
-var BUILD_FOOTPRINT = {
-  fire: [3.2, 3.2, 1.6], mat: [2.4, 2.8, 0.5], bed: [1.9, 3.1, 1.2],
-  cabinet: [2.3, 1.15, 3.4], hut: [8.6, 7.4, 5.8],
-  house: [11.6, 9.8, 7.3], well: [3.4, 3.4, 3.4], furnace: [3.2, 3.2, 3.4],
-  kiln: [4.0, 4.0, 2.2], forge: [4.4, 3.6, 4.2], smokehouse: [3.4, 2.9, 3.8], saltPan: [3.6, 3.6, 1.6]
-};
-function makeConstructionSite(key, x, z, rotY, floor) {
-  var fp = BUILD_FOOTPRINT[key] || [3, 3, 2];
-  if (floor != null) fp = [fp[0] * 0.85, fp[1] * 0.85, Math.min(fp[2], 1.9)];
-  var g = new THREE.Group(), standY = floor != null ? floor : groundH(x, z);
-  g.position.set(x, standY, z);
-  g.rotation.y = rotY;
-  var baseY = floor != null ? floor : groundBaseY(x, z, Math.max(fp[0], fp[1]) * 0.55);
-  var foundH = floor != null ? 0.15 : Math.max(0.35, standY - baseY + 0.4);
-  var found = new THREE.Mesh(
-    new THREE.BoxGeometry(fp[0] + 0.3, foundH, fp[1] + 0.3),
-    mat(0x8a6544, 1, true));
-  found.position.y = floor != null ? 0.05 : (baseY - standY) + foundH / 2 - 0.22;
-  found.castShadow = true; found.receiveShadow = true;
-  g.add(found);
-  var ghost = new THREE.Mesh(
-    new THREE.BoxGeometry(fp[0], fp[2], fp[1]),
-    new THREE.MeshLambertMaterial({
-      color: 0xf5b83d, transparent: true, opacity: 0.34, depthWrite: false
-    }));
-  ghost.position.y = fp[2] / 2;
-  ghost.renderOrder = 2;
-  g.add(ghost);
-  var poleM = mat(0x75543a, 1, true);
-  var hw = fp[0] / 2 + 0.35, hd = fp[1] / 2 + 0.35;
-  [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(function (c) {
-    var pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.11, fp[2] + 0.7, 7), poleM);
-    pole.position.set(c[0], (fp[2] + 0.7) / 2, c[1]);
-    pole.castShadow = true;
-    g.add(pole);
-  });
-  [-hd, hd].forEach(function (pz) {
-    var beam = new THREE.Mesh(
-      new THREE.BoxGeometry(fp[0] + 0.9, 0.13, 0.13), poleM);
-    beam.position.set(0, fp[2] + 0.55, pz);
-    beam.castShadow = true;
-    g.add(beam);
-  });
-  [-hw, hw].forEach(function (px) {
-    var beam2 = new THREE.Mesh(
-      new THREE.BoxGeometry(0.13, 0.13, fp[1] + 0.9), poleM);
-    beam2.position.set(px, fp[2] + 0.55, 0);
-    g.add(beam2);
-  });
-  scene.add(g);
-  return { group: g, ghost: ghost, height: fp[2] };
+/** The finished look of a large building as something to see through. */
+function buildingGhost(key, x, z, rotY, floor) {
+  var made = key === "fire" ? campfireModel(x, z)
+    : key === "mat" ? matModel(x, z, rotY, floor)
+    : key === "bed" ? bedModel(x, z, rotY, floor)
+    : key === "cabinet" ? cabinetModel(x, z, rotY, null, floor)
+    : key === "well" ? wellModel(x, z, rotY)
+    : key === "furnace" ? furnaceModel(x, z, rotY, 0)
+    : key === "kiln" ? kilnModel(x, z, rotY, 0)
+    : key === "forge" ? forgeModel(x, z, rotY, 0)
+    : key === "smokehouse" ? smokehouseModel(x, z, rotY, 0)
+    : key === "saltPan" ? saltPanModel(x, z, rotY, 0)
+    : hutModel(x, z, rotY, key);
+  var ghost = new IA.BuildGhost(THREE, made.group);
+  scene.add(ghost.group);
+  return ghost;
 }
+/** The site gets more solid as the work goes on. */
 function updateConstructionVisual() {
   if (!activeBuild || !activeBuild.site) return;
-  var f = clamp(activeBuild.progress / activeBuild.duration, 0, 1);
-  var ghost = activeBuild.site.ghost;
-  ghost.scale.y = 0.18 + 0.82 * f;
-  ghost.position.y = activeBuild.site.height * ghost.scale.y / 2;
-  ghost.material.opacity = 0.26 + 0.22 * f;
+  activeBuild.site.show(0.35 + 0.5 * clamp(activeBuild.progress / activeBuild.duration, 0, 1), false);
 }
 function startLargeBuild(key, spot, rotY) {
   var b = BUILDINGS[key];
-  var site = makeConstructionSite(key, spot.x, spot.z, rotY, spot.y);
+  var site = buildingGhost(key, spot.x, spot.z, rotY, spot.y);
   activeBuild = {
     key: key, x: spot.x, z: spot.z, y: spot.y, rot: rotY,
     duration: b.buildTime, progress: 0,
@@ -8173,7 +8125,7 @@ function startLargeBuild(key, spot, rotY) {
 }
 function removeConstructionSite() {
   if (!activeBuild) return;
-  scene.remove(activeBuild.site.group);
+  activeBuild.site.dispose();
   if (activeBuild.collider) activeBuild.collider.dead = true;
 }
 function cancelLargeBuild() {
@@ -8469,11 +8421,11 @@ var BUILD_TABS = [
   { id: "tools", label: "Werkzeuge",
     intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme, Bogen (7) schießt Pfeile, Speer (8) stößt und wirft, Sichel (9) schneidet Schilf und Gras; Handschaufel, Machete, Bandsäge, Hacke und Sense wählst du mit Q (durchwechseln), im Inventar oder hier per Antippen. Mit der Hacke ackerst du ein Feld um und säst Körner, mit der Sense erntest du reifes Getreide und mähst hohes Gras. Die ganz großen, uralten Riesenbäume lassen sich nur mit der Bandsäge fällen. Äste schneidest du mit der Machete von lebenden Bäumen. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
   { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
-    intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
+    intro: "Das durchsichtige Bauwerk zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "parts", label: "Bauteile",
     intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E oder „Bauen“. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
-    intro: "Der grüne Ring zeigt, wo das Möbelstück hinkommt. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
+    intro: "Das durchsichtige Möbelstück zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "supplies", label: "Versorgung", buildings: ["fire", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
     intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank. Eine Fischreuse (4 Äste, 4 Schilf) legst du im Flachwasser von Meer, Fluss oder See aus — sie fängt von selbst, Schwimmer und Stange markieren sie, mit E leerst du sie und mit G reparierst oder packst du sie ein. In der Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz, nahe am Meer bauen) kochst du Meerwasser mit 1 Holz oder 1 Holzkohle zu 2 Salz ein; mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält im Schrank." }
 ];
@@ -10801,8 +10753,6 @@ function toggleBuild(force) {
   }
   $("buildPanel").classList.toggle("open", S.buildOpen);
   dialogsChanged();
-  ghostRing.visible = S.buildOpen && S.mode === "playing" &&
-    buildTab !== "tools" && buildTab !== "parts";
   if (S.buildOpen) refreshBuildPanel(true);
   refreshRail();
 }
@@ -16139,16 +16089,29 @@ function refreshSurroundings(dt) {
   forestStreamer.step();
   followLocalGround(S.px, S.pz);
 }
-/** Ring on the ground where the chosen building would stand. */
-function showBuildSpot() {
-  if (S.buildOpen && S.mode === "playing" && buildTab !== "tools" && buildTab !== "parts") {
-    var spot = buildSpot(S.buildKind);
-    ghostRing.visible = true;
-    layFlat(ghostRing, spot.x, spot.z, 0.16);
-    if (spot.y != null) { ghostRing.position.y = spot.y + 0.05; ghostRing.rotation.set(-Math.PI / 2, 0, 0); }
-    ghostRing.scale.setScalar((BUILD_RADIUS[S.buildKind] || 2) / 1.85);
-    ghostRing.material.color.setHex(spotValid(spot, S.buildKind) ? 0x7bc96f : 0xe85d4a);
-  } else ghostRing.visible = false;
+/** The chosen building, to see through, where it would stand; red where it cannot. */
+var preview = null;
+function showBuildSpot(dt) {
+  if (!(S.buildOpen && S.mode === "playing" && buildTab !== "tools" && buildTab !== "parts")) {
+    if (preview) preview.ghost.dispose();
+    preview = null;
+    return;
+  }
+  var key = S.buildKind, spot = buildSpot(key), rot = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
+  var moved = preview ? Math.hypot(spot.x - preview.x, spot.z - preview.z) + Math.abs(IA.MathUtils.turn(preview.rot, rot)) : 0;
+  if (preview) preview.rest = moved > 0.01 && Math.hypot(spot.x - preview.lastX, spot.z - preview.lastZ) < 0.005 ? preview.rest + dt : 0;
+  /* It is made for the ground below it, so once the player stands still it is made anew. */
+  if (!preview || preview.key !== key || preview.floor !== spot.y || preview.rest > 0.12) {
+    if (preview) preview.ghost.dispose();
+    var ghost = buildingGhost(key, spot.x, spot.z, rot, spot.y);
+    preview = { key: key, ghost: ghost, x: spot.x, z: spot.z, rot: rot, floor: spot.y, rest: 0,
+      lift: spot.y != null ? 0 : ghost.group.position.y - groundH(spot.x, spot.z) };
+  }
+  preview.lastX = spot.x; preview.lastZ = spot.z;
+  var group = preview.ghost.group;
+  group.position.set(spot.x, spot.y != null ? group.position.y : groundH(spot.x, spot.z) + preview.lift, spot.z);
+  if (key !== "fire") group.rotation.y = rot;
+  preview.ghost.show(0.5, !spotValid(spot, key));
 }
 /** Time runs: one day takes 20 minutes. */
 function advanceDay(dt) {
@@ -16823,7 +16786,7 @@ function update(dt, tNow) {
   refreshSurroundings(dt);
   growPit(dt);
   fadeMarker(dt, tNow); fadeSector(dt); updateAimDot();
-  showBuildSpot();
+  showBuildSpot(dt);
   if (S.mode === "menu") {
     if (!reducedMotion) S.menuAngle += dt * 0.045;
     var sway = Math.sin(S.menuAngle) * 26;
