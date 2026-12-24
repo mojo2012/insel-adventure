@@ -535,7 +535,7 @@
    * point away from the crown centre, so many flat cards shade as one mass.
    */
   function crownGeometry(THREE, cards, cardSize, coreDetail, seed) {
-    var b = new Builder(), r = randomSource(seed);
+    var b = new Builder(), r = randomSource(seed), twigs = [];
     var core = new THREE.IcosahedronGeometry(1, coreDetail), cp = core.attributes.position, i;
     function radiusAt(x, y, z) {
       return 1 + 0.16 * Math.sin(x * 3.1 + 1.7) * Math.sin(z * 3.7 - 0.6) + 0.09 * Math.sin(y * 5.3 + x * 2.9 + 0.4);
@@ -561,8 +561,16 @@
         ids.push(b.vertex(at, [p.x, p.y + 0.25, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 4, crownShade(at)));
       });
       b.quad(ids[0], ids[1], ids[2], ids[3]);
+      /* Along the outer end of the spray's middle twig, where fruit can hang. */
+      var outward = up.dot(dir) < 0 ? -half : half;
+      [0.1, 0.3, 0.5].forEach(function (k) {
+        var p = dir.clone().multiplyScalar(rad).addScaledVector(up, k * outward);
+        twigs.push([p.x, p.y * 0.86, p.z]);
+      });
     }
-    return b.build(THREE);
+    var geometry = b.build(THREE);
+    geometry.userData.twigs = twigs;
+    return geometry;
   }
   /**
    * Birch crown: light curtains of hanging twigs around a loose inside, no

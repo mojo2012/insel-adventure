@@ -130,6 +130,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Hunting with a thrown spear (and the bow), butchering and roasting meat.
 - [ ] Hides and leather from hunted animals.
 - [x] Crouching, sneaking, lying down and crawling.
+- [x] Eight kinds of fruit and nut trees, each with its own shape (`fruit-trees.js`).
+- [ ] Fruit by season: blossom in spring, ripe in summer and autumn.
+- [x] Large rocks carry where their real surface is; higher ones are pulled up.
 - [ ] Hay as an item.
 - [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.
@@ -169,7 +172,7 @@ assets, materials, lighting, vegetation, and performance optimization.
       seated at the trunk end at near, medium, and far distances.
 - [ ] Trees occluding the player fade semi-transparent; non-occluding trees
       remain opaque.
-- [ ] Apples keep their original size even though normal and giant trees are
+- [ ] Fruit keeps its size even though normal and giant trees are
       larger.
 - [ ] Tree trunks, especially the base/root flare, stay about 20% slimmer
       than the earlier bulky version.

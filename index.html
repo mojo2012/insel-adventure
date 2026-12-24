@@ -241,18 +241,6 @@
   }
   .railBtn:active { transform: scale(.95); }
 
-  /* ---------- HUD: desktop keyboard hints ---------- */
-  #keyHints {
-    position: fixed; right: 14px; z-index: 5;
-    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 14px);
-    padding: 7px 13px; font-size: 12.5px; font-weight: 700;
-    color: rgba(244,241,230,.88); white-space: nowrap;
-  }
-  #keyHints b { color: #ffd97a; }
-  /* Beside the belt, never under it: on narrower windows the hints wrap. */
-  @media (max-width: 1500px) { #keyHints { white-space: normal; max-width: calc(50vw - 214px); font-size: 11.5px; line-height: 1.5; } }
-  @media (max-width: 1150px) { #keyHints { display: none; } }
-
   /* ---------- HUD: discreet FPS counter (bottom left) ----------
      Sits in the free corner below the joystick and left of the tool
      belt; panels and overlays layer above it. */
@@ -417,7 +405,7 @@
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 86px);
     display: none; flex-direction: column; gap: 10px; align-items: flex-end;
   }
-  @media (pointer: coarse) { #actions { display: flex; } #keyHints { display: none; } }
+  @media (pointer: coarse) { #actions { display: flex; } }
   .abtn {
     min-width: 118px; min-height: 52px; padding: 8px 16px; border-radius: 16px;
     border: 1px solid rgba(255,255,255,.22); background: rgba(10,32,38,.72); color: #f4f1e6;
@@ -757,7 +745,7 @@
   .stats div b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
   .stats div span { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244,241,230,.65); font-weight: 700; }
   body.menuOpen #toolbelt, body.menuOpen #actions, body.menuOpen #rail,
-  body.menuOpen #keyHints, body.menuOpen #joy, body.menuOpen #minimap { display: none; }
+  body.menuOpen #joy, body.menuOpen #minimap { display: none; }
   #errBox {
     position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 99; display: none;
     background: #5c1610; color: #ffe3dc; border-radius: 12px; padding: 12px 16px; font-size: 13px;
@@ -929,7 +917,6 @@
   <button class="railBtn" id="btnRailLogbook" type="button" aria-label="Logbuch öffnen (Taste L)" title="Logbuch (L)"></button>
 </nav>
 
-<div id="keyHints" class="plate"><b>E</b> Aktion · <b>G</b> Auswahl · <b>F</b> Essen · <b>R</b> Trinken · <b>C</b> Ducken/Tauchen · <b>V</b> Hinlegen · <b>I</b> Inventar · <b>B</b> Bauen · <b>T</b> Fackel · <b>L</b> Logbuch · <b>M</b> Karte</div>
 
 <div id="invOverlay">
   <div id="invPanel" class="plate dlg" role="dialog" aria-label="Inventar">
@@ -1070,7 +1057,7 @@
       <div class="controls">
         <div><span class="key">W A S D</span> umhergehen (auch Pfeiltasten)</div>
         <div><span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand</div>
-        <div><span class="key">Shift</span> rennen (kostet Ausdauer) · <span class="key">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber</div>
+        <div><span class="key">Shift</span> rennen (kostet Ausdauer) · <span class="key">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. An höheren Felsen beim Springen weiter auf sie zugehen: du ziehst dich hoch</div>
         <div><span class="key">C</span> ducken und schleichen · <span class="key">V</span> hinlegen und kriechen · nochmal drücken oder <span class="key">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran</div>
         <div>Im Wasser: <span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
         <div><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse und rutscht nie hinunter — hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
@@ -1181,6 +1168,7 @@
 <script src="assets/js/atmosphere.js"></script>
 <script src="assets/js/weather.js"></script>
 <script src="assets/js/tree-species.js"></script>
+<script src="assets/js/fruit-trees.js"></script>
 <script src="assets/js/nature-models.js"></script>
 <script src="assets/js/wreck-model.js"></script>
 <script src="assets/js/pit-model.js"></script>

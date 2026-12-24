@@ -52,7 +52,8 @@ test("the side task list is gone; the logbook replaces it", () => {
     assert.ok(html.includes(">" + tab + "<"), tab + " tab");
   }
   assert.match(html, /id="btnRailLogbook"[^>]*aria-label="Logbuch öffnen \(Taste L\)"/);
-  assert.match(html, /<b>L<\/b> Logbuch/);
+  assert.match(html, /<span class="key">L<\/span> Logbuch/);
+  assert.doesNotMatch(html, /keyHints/, "the keys are listed behind the question mark only");
   assert.match(app, /else if \(e\.code === "KeyL"\) toggleLogbook\(\)/);
   assert.match(app, /logbook: \{ shown:/, "one dialog at a time");
   assert.match(app, /closeOtherDialogs\("logbook"\)/);

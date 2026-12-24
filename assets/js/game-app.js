@@ -633,7 +633,7 @@ function trunkRadius(shape, y) {
 }
 /* Apple with stem; body tinted red per instance, stem brown via vertex colour. */
 function makeAppleGeo() {
-  var R = 0.095, body = new THREE.SphereGeometry(R, 12, 9);
+  var R = 0.095, body = new THREE.SphereGeometry(R, 10, 8);
   var p = body.attributes.position, col = [];
   for (var i = 0; i < p.count; i++) {
     var x = p.getX(i), y = p.getY(i) / R, z = p.getZ(i), a = Math.atan2(z, x);
@@ -650,7 +650,7 @@ function makeAppleGeo() {
   stem.translate(0.008, 0.095, 0);
   var g = IA.MeshTools.mergeParts(THREE, [{ geo: body, color: 0xffffff }, { geo: stem, color: 0x5a4028 }]);
   for (i = 0; i < col.length; i++) g.attributes.color.array[i] = col[i];
-  return g;
+  return g.scale(0.72, 0.72, 0.72);
 }
 /* A few ripe berries hanging together, each one the size of a cherry. */
 function makeBerryGeo() {
@@ -716,6 +716,7 @@ var treeGeo = {
   berry: makeBerryGeo(),
   log: makeBranchwoodGeo()
 };
+Object.assign(treeGeo, IA.FruitTrees.geometries(THREE));
 
 /* Distant islands on the horizon: real coarse terrain with irregular
    coastlines, beaches and cliffs, ridges, forest masses and sea stacks
@@ -818,7 +819,6 @@ var PARTS = {};
       { role: "mid", geo: treeGeo.pineMid, material: nature.leafMaterial() }, { role: "far", geo: treeGeo.pineFar, material: nature.farMaterial("pineFar") }] },
     shrub:    { geo: treeGeo.shrub, material: nature.leafMaterial(), lods: [
       { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
-    apple:    { geo: treeGeo.apple, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0 }), cast: true },
     rock:     { geo: nature.geo.rock, material: rockMat, cast: true, receive: true, far: { geo: nature.geo.rockFar, material: rockMat } },
     coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
     berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
@@ -826,6 +826,8 @@ var PARTS = {};
     reed:     { geo: IA.GroundCover.reedGeometry(THREE), material: reedMat, receive: true, far: { geo: IA.GroundCover.reedGeometry(THREE, true), material: reedMat } },
     foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
   };
+  var fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
+  IA.FruitTrees.NAMES.forEach(function (kind) { PARTS[kind] = { geo: treeGeo[kind], material: fruitMat }; });
 })();
 var _up = new THREE.Vector3(0, 1, 0);
 function qEuler(x, y, z) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)); }
@@ -949,7 +951,7 @@ class InstanceBatcher {
     var viewDistances = {
       shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
       trunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, branch: 980, canopy: 980, pine: 980,
-      canopyBig: 980, frond: 980, palmHeart: 980, apple: 980, coconut: 130
+      canopyBig: 980, frond: 980, palmHeart: 980, coconut: 130
     };
     // One bounding sphere per chunk, shared by every part mesh in it:
     // frustum culling then makes a single coherent decision for the
@@ -1108,7 +1110,8 @@ function isBirch(tree) {
 /* Ripe and green coconuts in the crown of a palm. */
 var RIPE_NUT = 0x9a7348, GREEN_NUT = 0x86a044;
 /* Fruit is too small to be seen beyond this many metres. */
-var SMALL_PARTS = { apple: 110, coconut: 110, berry: 80, palmHeart: 180 };
+var SMALL_PARTS = { coconut: 110, berry: 80, palmHeart: 180 };
+IA.FruitTrees.NAMES.forEach(function (kind) { SMALL_PARTS[kind] = 90; });
 var PICKUP_PARTS = { coconut: 1, berry: 1, shrub: 1, log: 1, rock: 1 };
 var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
 var _dummy = new THREE.Object3D();
@@ -1129,6 +1132,17 @@ function addCollider(x, z, r, built) { return collisionGrid.add(x, z, r, built);
 /* Stones too low to be in the way: one steps onto them. Kept apart, because
    planting looks at everything in collisionGrid. */
 var stepStones = new IA.CollisionGrid(40);
+/** Upper side of a drawn stone; matrix() is asked when someone comes near. */
+function stoneTop(geo, matrix) {
+  return IA.meshTop(function () {
+    var at = geo.attributes.position, index = geo.index, m = matrix(), v = new THREE.Vector3(), out = [];
+    for (var i = 0, n = index ? index.count : at.count; i < n; i++) {
+      v.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(m);
+      out.push(v.x, v.y, v.z);
+    }
+    return out;
+  });
+}
 /** Rocks are solid when they are too high to step over. */
 function addRockCollider(entry) {
   var axes = [[1, 0, 0, entry.sx], [0, 1, 0, entry.sy * 0.9], [0, 0, 1, entry.sz]].map(function (a) {
@@ -1138,7 +1152,9 @@ function addRockCollider(entry) {
   if (top < 0.12) return;
   var f = IA.ellipsoidFootprint(entry.x, entry.z, axes), low = top < 0.42;
   (low ? stepStones : collisionGrid).addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, {
-    rock: true, top: IA.ellipsoidTop(entry.x, entry.y, entry.z, axes, low ? null : 0.3)
+    rock: true, top: low ? IA.ellipsoidTop(entry.x, entry.y, entry.z, axes, null) : stoneTop(nature.geo.rock, function () {
+      return new THREE.Matrix4().compose(new THREE.Vector3(entry.x, entry.y, entry.z), entry.q, new THREE.Vector3(entry.sx, entry.sy, entry.sz));
+    })
   });
 }
 /** Bushes give way: the player can wade in, only the middle is solid. */
@@ -1753,7 +1769,6 @@ var WET_STONE_COLS = [0x4f4d47, 0x5a5850, 0x474a49, 0x565046];
 var ROCK_COLS = [0x8d8a80, 0x7a776e, 0x99958a, 0x8b9296, 0x968d7d,
   0x8d7d6d, 0x9a8f7c, 0x707b82, 0xa8a294, 0x8d7a68];
 var BASALT_COLS = [0x4a4540, 0x3a3633, 0x5d5850, 0x55483e, 0x46484a];
-var APPLE_COLS = [0xd92323, 0xc21818, 0xe03428, 0xb8121e];
 function pick(arr) { return arr[Math.floor(rng() * arr.length)]; }
 function gauss() { return rng() + rng() - 1; }
 /* Point on the trunk axis: transform local coordinates through the instance transform so the canopy sits exactly on the trunk end. */
@@ -1781,15 +1796,15 @@ class TreeRegistry {
   var hp = IA.TreeAgeRules.hitsFor(sizeRatio,
     type === "palm" ? 5 : (type === "pine" ? 8 : 6));
   var baseLabel = type === "palm" ? "Palme" : (type === "pine" ? "Kiefer" :
-    (type === "apple" ? "Apfelbaum" : "Baum"));
+    "Baum");
   var tree = {
     id: this.trees.length, type: type, x: x, z: z, s: s,
     entries: entries, collider: collider, height: height,
     hp: hp, maxHp: hp, giant: false, felled: false, felledAt: 0,
     wood: IA.TreeAgeRules.woodFor(sizeRatio,
       type === "palm" ? 6 : (type === "pine" ? 12 : 10)),
-    label: sizeRatio < 0.45 && type !== "apple" ? "Junger " + baseLabel
-      : sizeRatio > 1.45 && type !== "apple" ? "Alter " + baseLabel
+    label: sizeRatio < 0.45 && type !== "fruit" ? "Junger " + baseLabel
+      : sizeRatio > 1.45 && type !== "fruit" ? "Alter " + baseLabel
       : baseLabel
   };
   this.trees.push(tree);
@@ -1839,7 +1854,7 @@ function pruneInlandPalms() {
    the size a broad tree or fir would have in the same place. */
 function thinTrees() {
   function plain(tree) { return tree.plain || { height: tree.height, r: tree.collider.r }; }
-  function rank(tree) { return (tree.giant ? 1000 : tree.type === "apple" ? 500 : 0) + plain(tree).height; }
+  function rank(tree) { return (tree.giant ? 1000 : tree.type === "fruit" ? 500 : 0) + plain(tree).height; }
   treeRegistry.slice().sort(function (a, b) { return rank(b) - rank(a) || a.id - b.id; }).forEach(function (tree) {
     var room = IA.TreeSpacingRules.radiusFor(plain(tree).height, tree.type);
     if (siteTaken(tree.x, tree.z, 2) || !treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, plain(tree).r + 0.2) ||
@@ -2030,59 +2045,76 @@ function detailedTreeSize(x, z, s) {
   var factor = detailedAgeFactor(x, z, s, false), rules = IA.TreeAgeRules;
   return { giant: s > 1.8, factor: factor, s: s * (config.treeScale * factor), width: rules.trunkWidthFactor(factor), crown: rules.crownFactor(factor) };
 }
-/* Apple trees: low trunk, round canopy, pickable red apples. */
-var appleTrees = [];
-function addAppleTree(x, z, s) {
+/* Fruit and nut trees (fruit-trees.js): each kind with its own shape, fruit
+   that can be picked hanging on the leaf sprays. */
+var fruitTrees = [];
+function isTreeFruit(type) { return !!IA.FruitTrees.KINDS[type]; }
+/** A ball of leaves of a crown, for finding twigs that fruit can hang on. */
+function leafBall(geo, position, quaternion, scale) {
+  var twigs = geo.userData.twigs, m = new THREE.Matrix4().compose(position, quaternion, scale), back = m.clone().invert(), v = new THREE.Vector3();
+  return {
+    rad: scale.x, count: twigs.length,
+    at: function (i) { return v.fromArray(twigs[i]).applyMatrix4(m).toArray(); },
+    inside: function (x, y, z) { return v.set(x, y, z).applyMatrix4(back).length(); }
+  };
+}
+/** Kind of fruit tree that likes it best at a place; whole groves share one. */
+function fruitKindAt(x, z) {
+  var moist = moisture(x, z);
+  return IA.FruitTrees.kindAt(x, z, { dry: moist < -0.1 ? 1 : 0, wet: smooth(-0.1, 0.5, moist), high: smooth(H(18), H(60), groundH(x, z)) }, IA.TreeSpecies.rollAt);
+}
+function addFruitTree(x, z, s, kind) {
   if (groundSlope(x, z) > 0.8) return null;
-  var ageF = detailedAgeFactor(x, z, s, true);
+  kind = kind || fruitKindAt(x, z);
+  var ageF = detailedAgeFactor(x, z, s, true), form = IA.FruitTrees.KINDS[kind], own = mulberry(Math.floor(IA.TreeSpecies.rollAt(x, z) * 1e9));
+  var tint = form.leaf[Math.floor(own() * form.leaf.length)];
+  function bark() { return tinted(pick(TRUNK_COLS), [form.bark], 0); }
+  function leaf() { return tinted(pick(LEAF_COLS), [tint], 0); }
   s *= config.treeScale * ageF;
   var y = groundBaseY(x, z, 0.85 * s) - 0.08;
   var entries = [];
-  var th = (2.1 + rng() * 0.8) * s;
+  var plainTh = (2.1 + rng() * 0.8) * s, th = plainTh * form.trunk;
   var tq = qEuler((rng() - 0.5) * 0.12, rng() * 3, (rng() - 0.5) * 0.12);
-  var tsx = 1.25 * s;
-  entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, pick(TRUNK_COLS)));
+  var tsx = 1.25 * s * form.width;
+  entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, bark()));
   var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
-  var blobs = [];
-  var mainRad = (1.85 + rng() * 0.5) * s;
-  var cy = top.y + mainRad * 0.72 * 0.55;
-  blobs.push({ x: top.x, y: cy, z: top.z, rad: mainRad, squash: 0.72 });
-  crownBlob(top.x, cy, top.z, mainRad, 0.72, pick(LEAF_COLS), entries);
+  var plainRad = (1.85 + rng() * 0.5) * s, mainRad = plainRad * form.crown;
+  var cy = top.y + mainRad * form.squash * 0.55;
+  var blobs = [crownBlob(top.x, cy, top.z, mainRad, form.squash, leaf(), entries)], reach = mainRad;
   var sides = 3 + Math.floor(rng() * 2);
   for (var i = 0; i < sides; i++) {
     var a = rng() * Math.PI * 2;
-    var dist = (1.15 + rng() * 0.7) * s;
-    var rad = (1.0 + rng() * 0.45) * s;
+    var dist = (1.15 + rng() * 0.7) * s * form.spread;
+    var rad = (1.0 + rng() * 0.45) * s * form.side;
     var bx = top.x + Math.cos(a) * dist, bz = top.z + Math.sin(a) * dist;
-    var by = cy + (-0.35 + rng() * 0.6) * s;
+    var by = cy + (-0.35 + rng() * 0.6) * s * (form.squash > 1 ? 1.5 : 1);
     var ly = 0.6 + rng() * 0.25;
     var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
-    addBranchTo(base, bx, by - rad * 0.18, bz, 1.3 * s, entries);
-    blobs.push({ x: bx, y: by, z: bz, rad: rad, squash: 0.72 });
-    crownBlob(bx, by, bz, rad, 0.72, pick(LEAF_COLS), entries);
+    addBranchTo(base, bx, by - rad * 0.18, bz, 1.3 * s * Math.min(1, form.width), entries, bark());
+    blobs.push(crownBlob(bx, by, bz, rad, form.squash, leaf(), entries));
+    reach = Math.max(reach, dist + rad);
   }
-  var appleEntries = [];
-  var count = 13 + Math.floor(rng() * 7);
-  for (var k = 0; k < count; k++) {
-    var b = blobs[Math.floor(rng() * blobs.length)];
-    var aa = rng() * Math.PI * 2;
-    var e = -0.85 + rng() * 1.15;
-    var ce = Math.sqrt(Math.max(0, 1 - e * e));
-    var rr = b.rad * (0.94 + rng() * 0.12);
-    // Fruit keeps its original pre-tree-scaling size: s already carries
-    // config.treeScale, so divide it back out for the apples only.
-    var as = (0.9 + rng() * 0.35) * s / config.treeScale / ageF;
-    appleEntries.push(addInstance("apple",
-      b.x + Math.cos(aa) * ce * rr,
-      b.y + e * rr * b.squash - 0.10 * s,
-      b.z + Math.sin(aa) * ce * rr,
-      qEuler((rng() - 0.5) * 0.5, rng() * 3, (rng() - 0.5) * 0.5),
-      as, as, as, pick(APPLE_COLS)));
+  for (i = 0; i < (form.stems || 0); i++) {
+    var sa = i / form.stems * 6.283 + own(), out = 0.16 * s, wide = (0.7 + own() * 0.7) * s;
+    addBranchTo({ x: x + Math.cos(sa) * out, y: y, z: z + Math.sin(sa) * out }, x + Math.cos(sa) * wide, cy + (own() - 0.4) * 0.5 * s, z + Math.sin(sa) * wide,
+      1.25 * s, entries, tinted(TRUNK_COLS[i % TRUNK_COLS.length], [form.bark], 0));
   }
+  /* These draws belong to the world: without them everything placed later
+     would move. The fruit has random numbers of its own. */
+  for (i = (13 + Math.floor(rng() * 7)) * 9; i > 0; i--) rng();
+  var balls = blobs.map(function (e) { return leafBall(treeGeo[e.part], new THREE.Vector3(e.x, e.y, e.z), e.q, new THREE.Vector3(e.sx, e.sy, e.sz)); });
+  var fruit = IA.FruitTrees.hang(balls, Math.round(form.count * ageF), own).map(function (at) {
+    var size = 1.05 + own() * 0.3;
+    return addInstance(kind, at[0], at[1] - form.drop * size, at[2], qEuler((own() - 0.5) * 0.3, own() * 6.283, (own() - 0.5) * 0.3),
+      size, size, size, form.colours[Math.floor(own() * form.colours.length)]);
+  });
   var col = addCollider(x, z, 0.25 * tsx);
-  var tree = registerTree("apple", x, z, s, entries.concat(appleEntries), col,
-    th + mainRad * 1.2);
-  appleTrees.push({ x: x, z: z, entries: appleEntries, tree: tree });
+  var tree = registerTree("fruit", x, z, s, entries.concat(fruit), col, th + mainRad * form.squash * 1.6);
+  tree.fruit = kind;
+  tree.label = IA.PitRules.fruitInfo(kind).treeLabel;
+  tree.crownR = reach;
+  tree.plain = { height: plainTh + plainRad * 1.2, r: 0.25 * 1.25 * s };
+  fruitTrees.push({ x: x, z: z, entries: fruit, tree: tree });
   return tree;
 }
 var FIR = IA.TreeSpecies.PINE[0];
@@ -2286,7 +2318,7 @@ function addRock(x, z, s) {
     else if (moisture(x, z) < -0.25 && (z > D(120) || x > D(480)) && riverDist(x, z) > D(110)) addLeafy(x, z, 1.0 + rng() * 0.4, true);
     else addLeafy(x, z, 0.95 + rng() * 0.55, false, h);
   }
-  /* Apple groves on meadows and forest edges. */
+  /* Fruit groves on meadows and forest edges. */
   for (i = 0; i < config.areaCount(34); i++) {
     at = islandPoint(0.18, 0.68); cx = at.x; cz = at.z;
     h = groundH(cx, cz);
@@ -2298,18 +2330,18 @@ function addRock(x, z, s) {
       h = groundH(x, z);
       if (h > 2.6 && h < H(58) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
           riverDist(x, z) > 14 && clearOf(x, z, 46) && volcOK(x, z, false)) {
-        addAppleTree(x, z, 0.95 + rng() * 0.4, h);
+        addFruitTree(x, z, 0.95 + rng() * 0.4);
       }
     }
   }
-  /* Single apple trees scattered over the meadows. */
+  /* Single fruit trees scattered over the meadows. */
   for (i = 0; i < config.areaCount(750); i++) {
     at = islandPoint(0, 0.94); x = at.x; z = at.z;
     h = groundH(x, z);
     if (h < 2.6 || h > H(60) || inLake(x, z) || riverDist(x, z) <= 14 ||
         coastalPalmBandAt(x, z) ||
         !clearOf(x, z, 46) || !volcOK(x, z, false) || moisture(x, z) < -0.35) continue;
-    addAppleTree(x, z, 0.95 + rng() * 0.4, h);
+    addFruitTree(x, z, 0.95 + rng() * 0.4);
   }
   /* Giant trees: rare, visible from afar, not at spawn, rivers or landmark paths. */
   var giantSpots = [];
@@ -2461,11 +2493,11 @@ function addRock(x, z, s) {
       }
     }
   });
-  /* Apple trees inland from the starting beach, visible right away. */
-  [[-30, -105], [26, -118], [-4, -140]].forEach(function (o) {
+  /* Fruit trees inland from the starting beach, visible right away. */
+  [[-30, -105, "apple"], [26, -118, "cherry"], [-4, -140, "pear"]].forEach(function (o) {
     var ax = SPAWN.x + o[0], az = SPAWN.z + o[1];
     var ah = groundH(ax, az);
-    if (ah > 2 && ah < 42 && riverDist(ax, az) > 14) addAppleTree(ax, az, 1.05 + rng() * 0.25, ah);
+    if (ah > 2 && ah < 42 && riverDist(ax, az) > 14) addFruitTree(ax, az, 1.05 + rng() * 0.25, o[2]);
   });
   [[-18, -26], [20, -44], [-30, -18], [34, -66], [-42, -76]].forEach(function (o) {
     var bx = SPAWN.x + o[0], bz = SPAWN.z + o[1];
@@ -2541,13 +2573,8 @@ function updateBoulderVisual(b) {
   if (b.collider) {
     b.collider.r = b.s * 0.92 * scale;
     b.collider.dead = b.hitsLeft <= 0;
+    b.collider.top = stoneTop(b.main.geometry, function () { b.main.updateWorldMatrix(true, false); return b.main.matrixWorld; });
   }
-}
-/** Highest point of a boulder's mesh above its middle. */
-function boulderHeight(mesh) {
-  var at = mesh.geometry.attributes.position, m = mesh.matrix.elements, high = 0;
-  for (var i = 0; i < at.count; i++) high = Math.max(high, m[1] * at.getX(i) + m[5] * at.getY(i) + m[9] * at.getZ(i));
-  return high;
 }
 function addBoulder(x, z, s) {
   var geos = boulderGeometries();
@@ -2614,8 +2641,7 @@ function addBoulder(x, z, s) {
     id: id, x: x, z: z, s: s, group: g, main: main, cracks: cracks,
     rubble: rubble, maxHits: maxHits, hitsLeft: maxHits, shake: 0,
     nearVisible: true,
-    collider: collisionGrid.addShape({ x: x, z: z, r: s * 0.92, rock: true,
-      top: IA.ellipsoidTop(x, g.position.y, z, [[s, 0, 0], [0, boulderHeight(main), 0], [0, 0, s]], 0.35) })
+    collider: collisionGrid.addShape({ x: x, z: z, r: s * 0.92, rock: true })
   };
   boulders.push(b);
   updateBoulderVisual(b);
@@ -3129,7 +3155,7 @@ function detailedTreeFadeSpec(tree) {
   var s = tree.s;
   var crownR = tree.type === "palm" ? 3.4 * s
     : tree.type === "pine" ? 1.95 * s
-    : tree.type === "apple" ? 2.5 * s : 2.7 * s;
+    : tree.type === "fruit" ? tree.crownR : 2.7 * s;
   tree.fadeSpec = {
     x: tree.x, z: tree.z, baseY: groundH(tree.x, tree.z),
     height: Math.max(tree.height, 2), crownR: crownR,
@@ -4069,10 +4095,10 @@ function refreshToolVisibility() {
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
     if (pParts.beltTools[type]) pParts.beltTools[type].visible = owned && !equipped;
   });
-  /* Close the fist only around a tool. */
+  /* A hand closes only around a tool or the torch. */
   var holding = S.tools.equipped !== "hand" && !!S.tools[S.tools.equipped];
-  pParts.handGripMesh.visible = holding;
-  pParts.handOpenMesh.visible = !holding;
+  pParts.rightFistMesh.visible = holding;
+  pParts.rightOpenMesh.visible = !holding;
 }
 
 /* ================= Sea life =================
@@ -4175,7 +4201,7 @@ function nodeCovers(x, z) {
 }
 function setNodeScale(node, factor, fruitOnly) {
   node.refs.forEach(function (ref) {
-    if (fruitOnly && ref.kind !== "berries" && ref.kind !== "apples") return;
+    if (fruitOnly && ref.kind !== "berries" && ref.kind !== "fruit") return;
     if (ref.entry && ref.entry.mesh) writeEntry(ref.entry, factor);
   });
 }
@@ -4314,11 +4340,11 @@ LANDMARKS.forEach(function (lm) {
 addWoodNodeNear(LAKES[0].x + LAKES[0].r * 0.85, LAKES[0].z + LAKES[0].r * 0.33);
 addNode("berry", LAKES[0].x - LAKES[0].r * 0.91, LAKES[0].z - LAKES[0].r * 0.22);
 addNode("berry", LAKES[1].x + LAKES[1].r * 0.87, LAKES[1].z - LAKES[1].r * 0.37);
-/* Every apple tree is a node: picking removes only the apples. */
-appleTrees.forEach(function (t) {
+/* Every fruit tree is a node: picking removes only the fruit. */
+fruitTrees.forEach(function (t) {
   nodes.push({
-    type: "apple", x: t.x, z: t.z, tree: t.tree,
-    refs: t.entries.map(function (e) { return { kind: "apples", entry: e }; }),
+    type: t.tree.fruit, x: t.x, z: t.z, tree: t.tree,
+    refs: t.entries.map(function (e) { return { kind: "fruit", entry: e }; }),
     available: true, timer: 0
   });
 });
@@ -6168,6 +6194,13 @@ var sfx = {
 var ICONS = {
   coconut: '<svg width="30" height="30" viewBox="0 0 32 32"><circle cx="16" cy="18" r="10" fill="#7a5a34"/><path d="M16 8c0-3 2-5 5-5-1 3-3 4.6-5 5z" fill="#4da653"/><circle cx="12.5" cy="15" r="1.6" fill="#4a3820"/><circle cx="19.5" cy="15" r="1.6" fill="#4a3820"/><circle cx="16" cy="20" r="1.6" fill="#4a3820"/></svg>',
   apple: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 10c-1.5-2.6-5-3.4-7.8-1.8C4.6 10.3 4 16 6 21.4c1.7 4.6 4.6 7 7 6.4 1-.3 2-.3 3 0 2.4.6 5.3-1.8 7-6.4C25 16 24.4 10.3 20.8 8.2 18 6.6 17.5 7.4 16 10z" fill="#d92323"/><path d="M16 10c-.2-2.6 1-4.6 3-6" stroke="#6d4c2f" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M17.5 6.5c1.8-1.8 4.4-2 6.4-1-.6 2.2-2.6 3.6-5 3.4-1.2-.1-1.8-1.2-1.4-2.4z" fill="#4da653"/><ellipse cx="11" cy="15" rx="2.2" ry="3.4" fill="#ff8a7a" opacity=".75" transform="rotate(-18 11 15)"/></svg>',
+  pear: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 10c0-3 .6-5 2-7" stroke="#6d4c2f" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M17 7c2-3 5-4 8-3-1 3-4 5-8 3z" fill="#4da653"/><path d="M16 8c3 0 4 3 4.5 6 .7 3 4.5 5 4.5 9 0 4-4 6-9 6s-9-2-9-6c0-4 3.8-6 4.5-9C12 11 13 8 16 8z" fill="#c9c23a"/><ellipse cx="12" cy="21" rx="2" ry="3.6" fill="#eee98a" opacity=".8"/></svg>',
+  plum: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 10c0-3 .6-5 2-7" stroke="#6d4c2f" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M17 7c2-3 5-4 8-3-1 3-4 5-8 3z" fill="#4da653"/><ellipse cx="16" cy="19" rx="8.5" ry="10" fill="#5a3286"/><path d="M17 9.5c2.5 5 2.5 13 0 19" stroke="#3e2062" stroke-width="1.6" fill="none"/><ellipse cx="11.5" cy="16" rx="2" ry="4" fill="#a68acb" opacity=".8"/></svg>',
+  cherry: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M10 21C11 13 14 7 21 4c1 6 1 11 1 15" stroke="#6b8a3a" stroke-width="1.8" fill="none"/><path d="M20 4c3-2 6-1 8 1-2 3-6 3-8-1z" fill="#4da653"/><circle cx="10" cy="23" r="6" fill="#c01424"/><circle cx="22" cy="22" r="6" fill="#d42434"/><circle cx="8" cy="21" r="1.7" fill="#ff9aa2"/><circle cx="20" cy="20" r="1.7" fill="#ff9aa2"/></svg>',
+  orange: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M17 7c2-3 5-4 8-3-1 3-4 5-8 3z" fill="#4da653"/><circle cx="16" cy="18" r="10.5" fill="#f08a1c"/><circle cx="16" cy="9" r="1.5" fill="#6b8a3a"/><circle cx="12" cy="14" r="2.6" fill="#ffc070" opacity=".85"/><circle cx="19" cy="21" r=".8" fill="#c96a0c"/><circle cx="15" cy="24" r=".8" fill="#c96a0c"/><circle cx="21" cy="16" r=".8" fill="#c96a0c"/></svg>',
+  walnut: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 5c7 2 10 8 9.5 13S21 28 16 28 7 23 6.5 18 9 7 16 5z" fill="#b98a54"/><path d="M16 5v23M11 11c2 2-1 4 1 6s-1 4 1 6M21 11c-2 2 1 4-1 6s1 4-1 6" stroke="#7d5830" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
+  chestnut: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 5c2 4 10 6 10 14 0 6-5 8-10 8S6 25 6 19C6 11 14 9 16 5z" fill="#6e3318"/><path d="M7 21c3 3 15 3 18 0-1 4-5 6-9 6s-8-2-9-6z" fill="#d8b48a"/><path d="M10 17c.5-3 2-5 4-6" stroke="#c07a50" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  hazelnut: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 14c0-6 4-9 9-9s9 3 9 9l-3-2-3 3-3-3-3 3-3-3z" fill="#8aa24a"/><path d="M8 14c2-1 14-1 16 0 1 7-4 13-8 14-4-1-9-7-8-14z" fill="#b87a40"/><path d="M12 17c0 3 1 6 3 8" stroke="#e0b080" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M7 14c0-6 4-9 9-9s9 3 9 9l-3-1.5-3 2.5-3-2.5-3 2.5-3-2.5z" fill="#8aa24a"/></svg>',
   berry: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 12c-1-4 1-7 5-8 0 4-2 7-5 8z" fill="#4da653"/><circle cx="11" cy="17" r="6" fill="#d93a4e"/><circle cx="21" cy="17" r="6" fill="#c22e42"/><circle cx="16" cy="24" r="6" fill="#e84a5e"/><circle cx="9" cy="15" r="1.7" fill="#ffb3bc"/><circle cx="19" cy="15" r="1.7" fill="#ffb3bc"/><circle cx="14" cy="22" r="1.7" fill="#ffc9cf"/></svg>',
   wood: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="3" y="11" width="24" height="10" rx="5" fill="#8a6544"/><circle cx="27" cy="16" r="5" fill="#d9b98a"/><circle cx="27" cy="16" r="2.6" fill="none" stroke="#b08d57" stroke-width="1.4"/><path d="M6 14.5h15M6 18h13" stroke="#6d4c2f" stroke-width="1.6" stroke-linecap="round"/></svg>',
   stone: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-5 9 6 1 11z" fill="#8d8a80"/><path d="M9 12l8 4 9-3M17 16l-1 8" stroke="#6d6a61" stroke-width="1.6" fill="none"/><path d="M9 12l8-5 3 6-8 3z" fill="#a5a29a"/></svg>',
@@ -6380,7 +6413,7 @@ function invItemInfo(type) {
     };
   }
   var item = ITEMS[type];
-  var food = ["coconut", "apple", "berry", "fish", "crab", "meat", "roast", "bread",
+  var food = isTreeFruit(type) || ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
     "smokedFish", "smokedMeat", "smokedCrab",
     "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
   var desc;
@@ -6420,6 +6453,8 @@ function invItemInfo(type) {
   else if (type === "copperOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Kupfererz mit grünen Adern. Im Schrank einlagerbar.";
   else if (type === "sulfur") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Gelber Schwefel, riecht nach faulen Eiern. Im Schrank einlagerbar.";
   else if (type === "goldNugget") desc = "Sehr seltenes Bonusmaterial aus Felsen und Felswänden. Ein echter Goldklumpen! Im Schrank einlagerbar.";
+  else if (isTreeFruit(type)) desc = "Vom " + IA.PitRules.fruitInfo(type).treeLabel + ". Essen gegen Hunger" + (IA.Catalogs.treeFruit[type].thirst > 0 ? " und etwas Durst" : "") +
+    " — oder in ein Loch einsetzen, dann wächst dein eigener. Im Schrank einlagerbar.";
   else if (food) desc = "Essen gegen Hunger" +
     (type === "coconut" ? " und Durst" : "") + ". Im Schrank einlagerbar.";
   else desc = "Baumaterial für Werkzeuge und Bauwerke. Im Schrank einlagerbar.";
@@ -8067,7 +8102,7 @@ function refreshHUD() {
     (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm +
     " · " + weatherNow.label;
   $("clock").classList.toggle("night", isNight());
-  $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry +
+  $("btnEat").disabled = S.inv.coconut + S.inv.berry + IA.FruitTrees.NAMES.reduce(function (sum, kind) { return sum + (S.inv[kind] || 0); }, 0) +
     S.inv.fish + S.inv.crab + (S.inv.meat || 0) + (S.inv.roast || 0) + (S.inv.bread || 0) +
     (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) === 0;
   var breathRow = $("breathRow");
@@ -8655,15 +8690,15 @@ function isNight() { return IA.TimeSystem.isNight(S); }
 /** Height above the feet at which something is picked. */
 function nodeHeight(node) {
   var ground = groundH(node.x, node.z) - S.py;
-  return ground + (node.type === "apple" ? 1.75 : node.type === "berry" ? 0.75 : 0.08);
+  return ground + (isTreeFruit(node.type) ? 1.75 : node.type === "berry" ? 0.75 : 0.08);
 }
 function collect(node) {
-  beginAction("pick", { x: node.x, z: node.z, r: node.type === "apple" ? 0.3 : 0, height: nodeHeight(node) }, function () {
+  beginAction("pick", { x: node.x, z: node.z, r: isTreeFruit(node.type) ? 0.3 : 0, height: nodeHeight(node) }, function () {
     if (!node.available) return;
     var item = ITEMS[node.type];
     node.available = false;
     node.timer = item.respawn;
-    setNodeScale(node, 0.0001, node.type === "berry" || node.type === "apple");
+    setNodeScale(node, 0.0001, node.type === "berry" || isTreeFruit(node.type));
     gainItem(node.type, item.give);
   });
 }
@@ -8671,7 +8706,7 @@ function collect(node) {
 function gainItem(type, give) {
   var item = ITEMS[type];
   S.inv[type] += give;
-  if (type === "coconut" || type === "apple" || type === "berry") S.totals.food += give;
+  if (type === "coconut" || type === "berry" || isTreeFruit(type)) S.totals.food += give;
   if (type === "wood") S.totals.wood += give;
   if (type === "stone") S.totals.stone += give;
   sfx.pickup();
@@ -8708,8 +8743,8 @@ function pickNut(palm) {
 
 function eat(type) {
   if (S.mode !== "playing" || S.sleeping) return;
-  if (type && !IA.ForageRules.isEdible(type) &&
-      ["coconut", "apple", "berry", "fish", "crab", "meat", "roast", "bread",
+  if (type && !IA.ForageRules.isEdible(type) && !isTreeFruit(type) &&
+      ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
        "smokedFish", "smokedMeat", "smokedCrab"].indexOf(type) < 0) {
     toast("Den Fliegenpilz isst du lieber nicht — er ist giftig!");
     sfx.denied();
@@ -8720,25 +8755,26 @@ function eat(type) {
     : S.inv.meat > 0 ? "meat" : S.inv.fish > 0 ? "fish" : S.inv.coconut > 0 ? "coconut"
     : S.inv.crab > 0 ? "crab" : S.inv.porcini > 0 ? "porcini"
     : S.inv.parasol > 0 ? "parasol" : S.inv.chanterelle > 0 ? "chanterelle"
-    : S.inv.russula > 0 ? "russula" : S.inv.apple > 0 ? "apple"
-    : S.inv.berry > 0 ? "berry" : S.inv.bread > 0 ? "bread" : null;
-  if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Äpfel oder Beeren — oder fange einen Fisch!"); sfx.denied(); return; }
+    : S.inv.russula > 0 ? "russula" : IA.FruitTrees.NAMES.filter(function (kind) { return S.inv[kind] > 0; })[0] || (S.inv.berry > 0 ? "berry" : S.inv.bread > 0 ? "bread" : null);
+  if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Obst, Nüsse oder Beeren — oder fange einen Fisch!"); sfx.denied(); return; }
   if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
   S.inv[type]--;
   S.totals.eaten++;
   /* Smoked food is far more filling than the same piece raw. */
-  var gain = IA.SmokeRules.hunger(type) || (type === "bread" ? 45 : type === "roast" ? 40 : type === "coconut" ? 30
+  var fruit = IA.Catalogs.treeFruit[type];
+  var gain = fruit ? fruit.hunger : IA.SmokeRules.hunger(type) || (type === "bread" ? 45 : type === "roast" ? 40 : type === "coconut" ? 30
     : type === "porcini" ? 22
     : type === "parasol" ? 20 : type === "chanterelle" ? 18
-    : type === "russula" ? 14 : (type === "apple" ? 20 : 16));
+    : type === "russula" ? 14 : 16);
   S.hunger = clamp(S.hunger + gain, 0, 100);
-  S.thirst = clamp(S.thirst + (type === "bread" || type === "roast" ? 0 : type === "coconut" ? 14 : type === "apple" ? 7 : 5), 0, 100);
-  S.health = clamp(S.health + (IA.SmokeRules.isSmoked(type) || type === "roast" ? 12
+  S.thirst = clamp(S.thirst + (fruit ? fruit.thirst : type === "bread" || type === "roast" ? 0 : type === "coconut" ? 14 : 5), 0, 100);
+  S.health = clamp(S.health + (fruit ? fruit.health : IA.SmokeRules.isSmoked(type) || type === "roast" ? 12
     : type === "fish" || type === "bread" ? 8 : type === "coconut" ? 7
-    : type === "crab" ? 6 : (type === "apple" ? 5 : 4)), 0, 100);
+    : type === "crab" ? 6 : 4), 0, 100);
   sfx.eat();
   beginAction("eat");
-  toast(type === "bread" ? "Brot gegessen. Frisch gebacken und richtig sättigend!"
+  toast(fruit ? fruit.eaten
+    : type === "bread" ? "Brot gegessen. Frisch gebacken und richtig sättigend!"
     : type === "smokedMeat" ? "Geräuchertes Fleisch gegessen. Deutlich sättigender als roh!"
     : type === "smokedFish" ? "Geräucherter Fisch gegessen. Deutlich sättigender als roh!"
     : type === "smokedCrab" ? "Geräucherter Krebs gegessen. Deutlich sättigender als roh!"
@@ -8747,7 +8783,6 @@ function eat(type) {
     : type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
     : type === "crab" ? "Krebs gegessen. Knackig und gut."
     : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
-    : type === "apple" ? "Apfel gegessen. Knackig und süß!"
     : IA.ForageRules.isMushroom(type)
       ? ITEMS[type].label + " gegessen. Waldfrisch und gut."
       : "Beeren gegessen. Süß!");
@@ -8863,14 +8898,17 @@ var TORCH_SECONDS = 300, torchModel = (function () {
   var flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
   flame.position.y = 0.56; flame.scale.set(0.24, 0.44, 1);
   g.add(stick, head, flame);
-  g.rotation.x = 1.35;
-  g.position.set(0, -0.075, 0.02);
+  g.position.set(-0.022, -0.108, 0);   // in the fist
   g.visible = false;
   g.userData.flame = flame;
   pParts.handL.add(g);
   return g;
 })();
-function setTorch(on) { S.torch = on ? TORCH_SECONDS : 0; torchModel.visible = !!on; }
+function setTorch(on) {
+  S.torch = on ? TORCH_SECONDS : 0;
+  torchModel.visible = pParts.leftFistMesh.visible = !!on;
+  pParts.leftOpenMesh.visible = !on;
+}
 function toggleTorch() {
   if (S.mode !== "playing" || S.sleeping) return;
   if (S.torch > 0) { setTorch(false); return; }
@@ -8887,6 +8925,13 @@ function toggleTorch() {
 }
 $("btnTorch").addEventListener("click", function () { initAudio(); toggleTorch(); });
 var torchAt = new THREE.Vector3(), darkHint = false;
+var TORCH_LEAN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10, 0, -0.14)), torchHand = new THREE.Quaternion(), torchBody = new THREE.Quaternion();
+/** Whatever the arm does, the torch points up, leaning a little away from the face. */
+function holdTorchUpright() {
+  torchModel.parent.updateWorldMatrix(true, false);
+  torchModel.parent.getWorldQuaternion(torchHand).invert();
+  torchModel.quaternion.copy(torchHand).multiply(torchBody.setFromAxisAngle(_up, S.face)).multiply(TORCH_LEAN);
+}
 function updateTorch(dt, tNow) {
   var out = IA.Atmosphere.torch;
   if (S.torch > 0) {
@@ -8898,6 +8943,7 @@ function updateTorch(dt, tNow) {
   }
   if (S.torch > 0) {
     var flicker = reducedMotion ? 1 : 0.90 + 0.07 * Math.sin(tNow * 11.3) + 0.05 * Math.sin(tNow * 23.7 + 1);
+    holdTorchUpright();
     torchModel.userData.flame.getWorldPosition(torchAt);
     torchModel.userData.flame.scale.set(0.24 * flicker, 0.44 * (2 - flicker), 1);
     out[0] = torchAt.x; out[1] = torchAt.y + 0.1; out[2] = torchAt.z; out[3] = 3.4 * flicker * Math.min(1, S.torch / 20 + 0.35);
@@ -9773,7 +9819,7 @@ function layFelledTree(tree, dir, animate) {
   rec.trunkPart = trunk.part; rec.trunkColor = trunk.color; rec.cutWhite = white;
   var groups = {}, crown = 0, at = new THREE.Vector3(), scale = new THREE.Vector3();
   parts.forEach(function (p) {
-    if (p === trunk || p.part === "apple") return;
+    if (p === trunk || isTreeFruit(p.part)) return;
     var g = groups[p.part] = groups[p.part] || { m: [], c: [] };
     g.m.push(intoLog.clone().multiply(p.matrix)); g.c.push(p.color);
     p.matrix.decompose(at, turn, scale);
@@ -10000,7 +10046,7 @@ function fellTree(tree, silent) {
   }
   pauseTreeNodes(tree);
 }
-/** This tree's apple node pauses until it regrows. */
+/** This tree's fruit node pauses until it regrows. */
 function pauseTreeNodes(tree) {
   nodes.forEach(function (n) {
     if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
@@ -10008,7 +10054,7 @@ function pauseTreeNodes(tree) {
 }
 /** Fruit on a felled tree; returns what to add to the message. */
 function gainFelledFruit(tree) {
-  var type = tree.type === "apple" ? "apple" : tree.type === "palm" ? "coconut" : null, give = type === "apple" ? 2 : 1;
+  var type = tree.fruit || (tree.type === "palm" ? "coconut" : null), give = tree.fruit ? 2 : 1;
   if (!type) return "";
   S.inv[type] += give;
   S.totals.food += give;
@@ -10811,7 +10857,7 @@ function ensurePlantedMats() {
       [addTreeFade(plantedLeafMat), addTreeFade(plantedBarkMat)], null,
       function () {
         return holes.filter(function (h) {
-          return h.stage === "tree" && (h.fruit === "apple" || !h.fruit);
+          return h.stage === "tree" && (!h.fruit || isTreeFruit(h.fruit));
         })
           .map(function (h) {
             var sc = (h.scale || 1) * config.treeScale;
@@ -10832,54 +10878,61 @@ function addPlantedCrown(g, blobs, flat, rnd) {
     blob.scale.set(b.rad, b.rad * flat, b.rad);
     blob.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6);
     blob.castShadow = true;
+    b.ball = leafBall(treeGeo.canopy, blob.position, blob.quaternion, blob.scale);
     g.add(blob);
   });
 }
 /**
- * Fruit on the leaf balls, between the heights low and low + span of a ball.
- * The group carries config.treeScale for the tree, so the fruit is
- * counter-scaled to its real size (the growth scale still applies).
+ * Fruit on the leaf balls of a planted tree or bush. The group carries
+ * config.treeScale for the tree, so the fruit is counter-scaled to its
+ * real size (the growth scale still applies).
  */
-function hangFruit(g, blobs, rnd, spec) {
-  for (var i = 0; i < spec.count; i++) {
-    var blob = blobs[Math.floor(rnd() * blobs.length)], a = rnd() * Math.PI * 2, e = spec.low + rnd() * spec.span;
-    var r = Math.sqrt(Math.max(0, 1 - e * e)), fruit = new THREE.Mesh(spec.geo, spec.mat);
-    fruit.position.set(blob.x + Math.cos(a) * r * blob.rad * spec.out, blob.y + e * blob.rad * spec.flat - spec.drop, blob.z + Math.sin(a) * r * blob.rad * spec.out);
-    fruit.scale.setScalar(spec.size / config.treeScale);
-    fruit.castShadow = spec.shadow;
-    g.add(fruit);
-  }
+function hangFruit(g, blobs, rnd, part, count, look) {
+  var spots = IA.FruitTrees.hang(blobs.map(function (b) { return b.ball; }), count, rnd), at = new THREE.Object3D(), tint = new THREE.Color();
+  var fruit = new THREE.InstancedMesh(treeGeo[part], PARTS[part].material, spots.length);
+  spots.forEach(function (spot, i) {
+    var size = look.size * (1.05 + rnd() * 0.3) / config.treeScale;
+    at.position.set(spot[0], spot[1] - look.drop * size, spot[2]);
+    at.rotation.set((rnd() - 0.5) * 0.3, rnd() * 6.283, (rnd() - 0.5) * 0.3);
+    at.scale.setScalar(size);
+    at.updateMatrix();
+    fruit.setMatrixAt(i, at.matrix);
+    fruit.setColorAt(i, tint.setHex(look.colours[Math.floor(rnd() * look.colours.length)]));
+  });
+  g.add(fruit);
 }
 function makePlantedTree(hole, scale, fruit) {
   ensurePlantedMats();
   var g = new THREE.Group();
-  var rnd = mulberry(9000 + hole.seed * 131);
+  var rnd = mulberry(9000 + hole.seed * 131), kind = hole.fruit || "apple", form = IA.FruitTrees.KINDS[kind];
+  var high = 2.6 * form.trunk, wide = 1.2 * form.width;
   var trunk = new THREE.Mesh(treeGeo.trunk, plantedBarkMat);
-  trunk.scale.set(1.2, 2.6, 1.2);
+  trunk.scale.set(wide, high, wide);
   trunk.castShadow = true;
   g.add(trunk);
-  var blobs = [];
-  var mainRad = 1.95;
-  blobs.push({ x: 0.072, y: 3.55, z: 0, rad: mainRad });
-  for (var i = 0; i < 4; i++) {
-    var a = rnd() * Math.PI * 2;
-    var bx = 0.072 + Math.cos(a) * 1.35, bz = Math.sin(a) * 1.35;
-    var by = 3.1 + rnd() * 0.8;
-    blobs.push({ x: bx, y: by, z: bz, rad: 1.15 + rnd() * 0.4 });
-    var branch = new THREE.Mesh(treeGeo.branch, plantedBarkMat);
-    var from = new THREE.Vector3(0.06 * 0.53 * 1.2, 1.9, 0);
-    var dir = new THREE.Vector3(bx - from.x, by - 0.3 - from.y, bz - from.z);
+  function limb(from, to, thick) {
+    var branch = new THREE.Mesh(treeGeo.branch, plantedBarkMat), dir = to.clone().sub(from);
     branch.position.copy(from);
-    branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
-    branch.scale.set(1.25, dir.length() * 1.15, 1.25);
+    branch.quaternion.setFromUnitVectors(_up, dir.clone().normalize());
+    branch.scale.set(thick, dir.length() * 1.15, thick);
     branch.castShadow = true;
     g.add(branch);
   }
-  addPlantedCrown(g, blobs, 0.74, rnd);
-  if (fruit) {
-    var appleM = new THREE.MeshStandardMaterial({ color: 0xd92323, roughness: 0.35 });
-    hangFruit(g, blobs, rnd, { count: 16, geo: treeGeo.apple, mat: appleM, low: -0.8, span: 1.1, out: 0.98, flat: 0.72, drop: 0.12, size: 1.05, shadow: true });
+  var mainRad = 1.95 * form.crown, cy = high + mainRad * form.squash * 0.62;
+  var blobs = [{ x: 0.06 * wide, y: cy, z: 0, rad: mainRad }];
+  for (var i = 0; i < 4; i++) {
+    var a = (i + rnd() * 0.8) * Math.PI / 2, out = 1.35 * form.spread;
+    var at = new THREE.Vector3(0.06 * wide + Math.cos(a) * out, cy - 0.45 + rnd() * 0.8, Math.sin(a) * out);
+    blobs.push({ x: at.x, y: at.y, z: at.z, rad: (1.15 + rnd() * 0.4) * form.side });
+    at.y -= 0.3;
+    limb(new THREE.Vector3(0.06 * 0.53 * wide, high * 0.73, 0), at, 1.25 * Math.min(1, form.width));
   }
+  for (i = 0; i < (form.stems || 0); i++) {
+    var sa = i / form.stems * 6.283;
+    limb(new THREE.Vector3(Math.cos(sa) * 0.16, 0, Math.sin(sa) * 0.16), new THREE.Vector3(Math.cos(sa) * 1.1, cy + rnd() * 0.3, Math.sin(sa) * 1.1), 1.2);
+  }
+  addPlantedCrown(g, blobs, form.squash, rnd);
+  if (fruit) hangFruit(g, blobs, rnd, kind, form.count, { size: 1, drop: form.drop, colours: form.colours });
   g.scale.setScalar(scale);
   return g;
 }
@@ -10954,7 +11007,7 @@ function makeBerryBush(hole, scale, fruit) {
   ];
   addPlantedCrown(g, blobs, 0.78, rnd);
   if (fruit) {
-    hangFruit(g, blobs, rnd, { count: 22, geo: treeGeo.berry, mat: PARTS.berry.material, low: -0.7, span: 1.2, out: 1, flat: 0.78, drop: 0, size: 1.6, shadow: false });
+    hangFruit(g, blobs, rnd, "berry", 30, { size: 1.6, drop: 0.02, colours: [0xffffff] });
   }
   g.scale.setScalar(scale);
   return g;
@@ -11358,11 +11411,9 @@ function plantFruit(hole, type) {
     refreshHoleVisual(hole);
     sfx.plant();
     chipBurst(hole.x, groundH(hole.x, hole.z) + 0.4, hole.z, 0x5dbb63, 12, 1.8, 1.8);
-    toast(type === "apple"
-      ? "Apfel eingesetzt und zugegraben! In 2 Tagen wächst ein kleiner Baum, nach 4 Tagen trägt er Äpfel."
-      : type === "berry"
-        ? "Beeren eingesetzt und zugegraben! In 2 Tagen trägt der Strauch Beeren."
-        : "Kokosnuss eingesetzt und zugegraben! In 6 Tagen trägt die Palme Kokosnüsse.");
+    toast(type === "berry" ? "Beeren eingesetzt und zugegraben! In 2 Tagen trägt der Strauch Beeren."
+      : type === "coconut" ? "Kokosnuss eingesetzt und zugegraben! In 6 Tagen trägt die Palme Kokosnüsse."
+      : info.plantLabel + " eingesetzt und zugegraben! Zuerst wächst ein kleiner " + info.treeLabel + ", nach " + info.matureDays + " Tagen trägt er " + ITEMS[type].plural + ".");
     refreshHUD();
     saveGame("action");
   });
@@ -11468,7 +11519,7 @@ function harvestHole(hole) {
     sfx.pickup();
     bumpChip(type);
     toast("+" + info.harvest + " " + ITEMS[type].plural +
-      (type === "apple" ? " von deinem eigenen Baum! Morgen trägt er wieder."
+      (isTreeFruit(type) ? " von deinem eigenen " + info.treeLabel + "! Morgen trägt er wieder."
         : type === "berry" ? " von deinem Strauch! Morgen trägt er wieder."
         : " von deiner Palme! In 2 Tagen trägt sie wieder."));
     refreshHUD();
@@ -11783,17 +11834,20 @@ function fillPitMenu(wrap, hole) {
       IA.PitRules.MAX_DEPTH + ". Was möchtest du mit dem Loch tun?";
     heading("Frucht einsetzen und zugraben");
     var palmOk = palmHabitatAt(hole.x, hole.z);
-    IA.PitRules.fruitOptions(S.inv, palmOk).forEach(function (option) {
+    IA.PitRules.fruitOptions(S.inv, palmOk).filter(function (option) {
+      /* Of the many kinds only those at hand; the first shows where to look. */
+      return option.count > 0 || !isTreeFruit(option.type) || option.type === "apple";
+    }).forEach(function (option) {
       var info = IA.PitRules.fruitInfo(option.type);
       var desc = option.reason === "none"
         ? "Keine dabei — sammle zuerst " +
-          (option.type === "apple" ? "Äpfel von einem Apfelbaum."
+          (option.type === "apple" ? "Äpfel, anderes Obst oder Nüsse von einem Baum."
             : option.type === "berry" ? "Beeren von einem Strauch."
             : "Kokosnüsse unter einer Palme.")
         : option.reason === "palmHabitat"
           ? "Eine Palme wächst nur am Strand, nicht hier."
-          : option.type === "apple"
-            ? "Wächst zum Apfelbaum: klein nach 2 Tagen, Äpfel nach 4 Tagen."
+          : isTreeFruit(option.type)
+            ? "Wächst zum " + info.treeLabel + ": trägt nach " + info.matureDays + " Tagen " + ITEMS[option.type].plural + "."
             : option.type === "berry"
               ? "Wächst zum Beerenstrauch: Beeren nach 2 Tagen."
               : "Wächst zur Palme am Strand: Kokosnüsse nach 6 Tagen.";
@@ -12338,7 +12392,8 @@ function saveGame(reason) {
       ? { x: r2(thrownSpear.x), y: r2(thrownSpear.y), z: r2(thrownSpear.z) } : null,
     hour: r3(S.hour), day: S.day, playTime: Math.round(S.playTime),
     cam: r1(camDist),
-    inv: { coconut: S.inv.coconut, apple: S.inv.apple, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone,
+    inv: { coconut: S.inv.coconut, apple: S.inv.apple, pear: S.inv.pear || 0, plum: S.inv.plum || 0, cherry: S.inv.cherry || 0, orange: S.inv.orange || 0,
+      walnut: S.inv.walnut || 0, chestnut: S.inv.chestnut || 0, hazelnut: S.inv.hazelnut || 0, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone,
       fish: S.inv.fish || 0, crab: S.inv.crab || 0,
       starfish: S.inv.starfish || 0, shell: S.inv.shell || 0,
       porcini: S.inv.porcini || 0, chanterelle: S.inv.chanterelle || 0,
@@ -12772,7 +12827,7 @@ function applySave(d) {
       if (!n) return;
       n.available = false;
       n.timer = saveNum(nd[1], ITEMS[n.type].respawn, 1, 3600);
-      setNodeScale(n, 0.0001, n.type === "berry" || n.type === "apple");
+      setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
     });
   }
   if (sameWorld) {
@@ -13022,7 +13077,7 @@ function jump() {
   if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
   if (stance.low > 0) { getUp(); return; }
   if (!S.grounded || (playerAction && !MOVES[playerAction.type].upper && playerAction.t < MOVES[playerAction.type].free)) return;
-  S.vy = 6.4; S.grounded = false;
+  S.vy = 6.4; S.grounded = false; S.pulled = false;
   S.hopsOff = !!S.onStone;
   S.hunger = clamp(S.hunger - 0.25, 0, 100);
   sfx.jump();
@@ -14208,6 +14263,17 @@ function wishedDirection() {
   }
   return { x: x, z: z };
 }
+/** Jumping at a stone or trunk that is higher than the jump: the hands reach
+    its edge once and pull the body up. */
+var PULL_REACH = 1.35;
+function pullUp(dirX, dirZ) {
+  if (S.pulled || S.vy > 2.5) return;
+  var edge = Math.max(-Infinity, collisionGrid.floorAt(S.px + dirX * 0.65, S.pz + dirZ * 0.65, Infinity) || -Infinity), rise = edge - S.py;
+  if (rise < 0.4 || rise > PULL_REACH) return;
+  S.vy = Math.sqrt(2 * 19 * (rise - 0.15));
+  S.pulled = true;
+  S.stamina = Math.max(0, S.stamina - 3);
+}
 /** Movement by keys and joystick; tells what the player was up to. */
 function walk(dt) {
   var wish = wishedDirection(), ix = wish.x, iz = wish.z;
@@ -14294,6 +14360,7 @@ function walk(dt) {
     }
     var moved = movePlayer(nx, nz, dt);
     nx = moved.x; nz = moved.z;
+    if (!S.grounded && !S.swimming) pullUp(mx, mz);
     /* The sea ends eventually: at most 85 units from the coast. */
     var rr = Math.hypot(nx, nz);
     var maxR = coastRadius(Math.atan2(nz, nx)) + 85;

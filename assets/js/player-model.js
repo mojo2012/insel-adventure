@@ -824,7 +824,7 @@
     /**
      * Polygonise one shape into the buffer of a mesh.
      * arm: shape is in arm space; sides: "both" mirrors it to the right,
-     * "right" builds only the mirrored copy.
+     * "right" builds only the mirrored copy, anything else only the left one.
      */
     function sculpt(target, material, field, bounds, cell, color, weights, opt) {
       opt = opt || {};
@@ -873,12 +873,13 @@
 
     var both = { sides: "both" }, arms = { sides: "both", arm: true };
     sculpt("skin", "skin", head, [-0.10, 1.47, -0.13, 0.10, 1.86, 0.14], 0.0046, colors.head, headWeights);
-    sculpt("skin", "skin", function (x, y, z) { return hand(x, y, z, 0); },
-      [-0.075, -0.79, -0.06, 0.05, -0.515, 0.085], 0.0052, colors.hand, rigid(B.handL), { arm: true });
-    sculpt("handOpen", "skin", function (x, y, z) { return hand(x, y, z, 0); },
-      [-0.075, -0.79, -0.06, 0.05, -0.515, 0.085], 0.0052, colors.hand, rigid(B.handL), { arm: true, sides: "right" });
-    sculpt("handGrip", "skin", function (x, y, z) { return hand(x, y, z, 1); },
-      [-0.08, -0.72, -0.06, 0.05, -0.515, 0.07], 0.0052, colors.hand, rigid(B.handL), { arm: true, sides: "right" });
+    /* Each hand open and as a fist; only one of the two is shown. */
+    ["left", "right"].forEach(function (side) {
+      sculpt(side + "Open", "skin", function (x, y, z) { return hand(x, y, z, 0); },
+        [-0.075, -0.79, -0.06, 0.05, -0.515, 0.085], 0.0052, colors.hand, rigid(B.handL), { arm: true, sides: side });
+      sculpt(side + "Fist", "skin", function (x, y, z) { return hand(x, y, z, 1); },
+        [-0.08, -0.72, -0.06, 0.05, -0.515, 0.07], 0.0052, colors.hand, rigid(B.handL), { arm: true, sides: side });
+    });
 
     sculpt("cloth", "cloth", shirtBody, [-0.21, 1.27, -0.15, 0.21, 1.60, 0.16], 0.0106, colors.linen, torsoWeights);
     sculpt("cloth", "cloth", sleeve, [-0.09, -0.42, -0.09, 0.09, 0.09, 0.09], 0.0100, colors.linen, armWeights, arms);
@@ -985,7 +986,7 @@
     });
     parts.armL.rotation.z = 0.10;
     parts.armR.rotation.z = -0.10;
-    parts.handGripMesh.visible = false;
+    parts.leftFistMesh.visible = parts.rightFistMesh.visible = false;
     return { root: root, parts: parts, triangles: triangles };
   }
 

@@ -133,6 +133,7 @@
       this.near(x, z, function (c) {
         if (!c.top || CollisionGrid.distance(c, x, z) > 0.12) return;
         var top = CollisionGrid.topAt(c, x, z);
+        if (top === -Infinity) return;   // beside the stone after all
         if (y >= top - STEP && (floor === null || top > floor)) floor = top;
       });
       return floor;
@@ -152,6 +153,44 @@
     return function (px, pz) {
       var dx = px - x, dz = pz - z, out = dx * dx * ix + 2 * dx * dz * io + dz * dz * iz;
       return Math.max(low, y + dx * tiltX + dz * tiltZ + Math.sqrt(rise * Math.max(0, 1 - out)));
+    };
+  }
+
+  /**
+   * Upper side of a mesh as a function of x and z, -Infinity beside it.
+   * corners() gives world positions, nine numbers per triangle; it is asked
+   * when someone first comes near, because there are thousands of stones.
+   */
+  function meshTop(corners, cells) {
+    var n = cells || 24, field = null, x0, z0, dx, dz;
+    function build() {
+      var c = corners(), i, x1 = -Infinity, z1 = -Infinity;
+      x0 = z0 = Infinity;
+      for (i = 0; i < c.length; i += 3) { x0 = Math.min(x0, c[i]); x1 = Math.max(x1, c[i]); z0 = Math.min(z0, c[i + 2]); z1 = Math.max(z1, c[i + 2]); }
+      dx = (x1 - x0) / (n - 1) || 1; dz = (z1 - z0) / (n - 1) || 1;
+      field = new Float32Array(n * n).fill(-Infinity);
+      for (i = 0; i < c.length; i += 9) {
+        var ax = (c[i] - x0) / dx, az = (c[i + 2] - z0) / dz, bx = (c[i + 3] - x0) / dx, bz = (c[i + 5] - z0) / dz, ex = (c[i + 6] - x0) / dx, ez = (c[i + 8] - z0) / dz;
+        var area = (bx - ax) * (ez - az) - (ex - ax) * (bz - az);
+        if (Math.abs(area) < 1e-9) continue;
+        for (var gz = Math.max(0, Math.ceil(Math.min(az, bz, ez))), last = Math.min(n - 1, Math.max(az, bz, ez)); gz <= last; gz++) {
+          for (var gx = Math.max(0, Math.ceil(Math.min(ax, bx, ex))), end = Math.min(n - 1, Math.max(ax, bx, ex)); gx <= end; gx++) {
+            var u = ((gx - ax) * (ez - az) - (ex - ax) * (gz - az)) / area, v = ((bx - ax) * (gz - az) - (gx - ax) * (bz - az)) / area;
+            if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+            field[gz * n + gx] = Math.max(field[gz * n + gx], c[i + 1] + (c[i + 4] - c[i + 1]) * u + (c[i + 7] - c[i + 1]) * v);
+          }
+        }
+      }
+    }
+    return function (x, z) {
+      if (!field) build();
+      var gx = (x - x0) / dx, gz = (z - z0) / dz, i = Math.floor(gx), k = Math.floor(gz), sum = 0, weight = 0;
+      for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) {
+        var ix = i + a, iz = k + b, w = (a ? gx - i : 1 - gx + i) * (b ? gz - k : 1 - gz + k);
+        if (ix < 0 || iz < 0 || ix >= n || iz >= n || w <= 0 || field[iz * n + ix] === -Infinity) continue;
+        sum += field[iz * n + ix] * w; weight += w;
+      }
+      return weight > 0.2 ? sum / weight : -Infinity;
     };
   }
 
@@ -182,6 +221,7 @@
   InselAdventure.CollisionGrid = CollisionGrid;
   InselAdventure.ellipsoidFootprint = ellipsoidFootprint;
   InselAdventure.ellipsoidTop = ellipsoidTop;
+  InselAdventure.meshTop = meshTop;
   InselAdventure.trunkTop = trunkTop;
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure;
 })(typeof window !== "undefined" ? window : globalThis);

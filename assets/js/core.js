@@ -192,9 +192,27 @@
    * structure are English domain data.
    */
   var Catalogs = Object.freeze({
+    /* What tree fruit and nuts do for hunger, thirst and health when eaten. */
+    treeFruit: Object.freeze({
+      apple: { hunger: 20, thirst: 7, health: 5, eaten: "Apfel gegessen. Knackig und süß!" },
+      pear: { hunger: 20, thirst: 9, health: 5, eaten: "Birne gegessen. Weich und saftig!" },
+      plum: { hunger: 12, thirst: 6, health: 4, eaten: "Pflaume gegessen. Süß und saftig!" },
+      cherry: { hunger: 8, thirst: 5, health: 4, eaten: "Kirschen gegessen. Kerne ausgespuckt!" },
+      orange: { hunger: 14, thirst: 14, health: 7, eaten: "Orange gegessen. Saftig, das löscht auch den Durst!" },
+      walnut: { hunger: 18, thirst: 0, health: 5, eaten: "Walnuss geknackt und gegessen. Die gibt Kraft!" },
+      chestnut: { hunger: 18, thirst: 0, health: 4, eaten: "Kastanie gegessen. Mehlig und sättigend!" },
+      hazelnut: { hunger: 12, thirst: 0, health: 4, eaten: "Haselnuss geknackt und gegessen. Knusprig!" }
+    }),
     items: Object.freeze({
       coconut: { label: "Kokosnuss", plural: "Kokosnüsse", give: 1, respawn: 90, verb: "sammeln" },
       apple: { label: "Apfel", plural: "Äpfel", give: 3, respawn: 150, verb: "pflücken" },
+      pear: { label: "Birne", plural: "Birnen", give: 3, respawn: 150, verb: "pflücken" },
+      plum: { label: "Pflaume", plural: "Pflaumen", give: 4, respawn: 150, verb: "pflücken" },
+      cherry: { label: "Kirsche", plural: "Kirschen", give: 6, respawn: 150, verb: "pflücken" },
+      orange: { label: "Orange", plural: "Orangen", give: 3, respawn: 150, verb: "pflücken" },
+      walnut: { label: "Walnuss", plural: "Walnüsse", give: 5, respawn: 150, verb: "pflücken" },
+      chestnut: { label: "Kastanie", plural: "Kastanien", give: 5, respawn: 150, verb: "pflücken" },
+      hazelnut: { label: "Haselnuss", plural: "Haselnüsse", give: 6, respawn: 150, verb: "pflücken" },
       berry: { label: "Beeren", plural: "Beeren", give: 2, respawn: 80, verb: "pflücken" },
       wood: { label: "Holz", plural: "Holz", give: 2, respawn: 110, verb: "sammeln" },
       stone: { label: "Stein", plural: "Steine", give: 2, respawn: 110, verb: "sammeln" },
@@ -543,7 +561,8 @@
      "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
      "branch", "grassTuft", "arrow", "meat",
      "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
-     "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast"]);
+     "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
+     "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -933,7 +952,8 @@
         "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
         "branch", "grassTuft", "arrow", "meat",
         "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
-        "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast"];
+        "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
+        "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1427,6 +1447,34 @@
       plantLabel: "Apfel", treeLabel: "Apfelbaum", ownLabel: "Dein Apfelbaum", pronoun: "er",
       sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
     }),
+    pear: Object.freeze({
+      plantLabel: "Birne", treeLabel: "Birnbaum", ownLabel: "Dein Birnbaum", pronoun: "er",
+      sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
+    }),
+    plum: Object.freeze({
+      plantLabel: "Pflaume", treeLabel: "Pflaumenbaum", ownLabel: "Dein Pflaumenbaum", pronoun: "er",
+      sproutDays: 0.4, matureDays: 4, harvest: 4, regrowHours: 24
+    }),
+    cherry: Object.freeze({
+      plantLabel: "Kirsche", treeLabel: "Kirschbaum", ownLabel: "Dein Kirschbaum", pronoun: "er",
+      sproutDays: 0.4, matureDays: 4, harvest: 6, regrowHours: 24
+    }),
+    orange: Object.freeze({
+      plantLabel: "Orange", treeLabel: "Orangenbaum", ownLabel: "Dein Orangenbaum", pronoun: "er",
+      sproutDays: 0.4, matureDays: 5, harvest: 3, regrowHours: 24
+    }),
+    walnut: Object.freeze({
+      plantLabel: "Walnuss", treeLabel: "Walnussbaum", ownLabel: "Dein Walnussbaum", pronoun: "er",
+      sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24
+    }),
+    chestnut: Object.freeze({
+      plantLabel: "Kastanie", treeLabel: "Kastanienbaum", ownLabel: "Dein Kastanienbaum", pronoun: "er",
+      sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24
+    }),
+    hazelnut: Object.freeze({
+      plantLabel: "Haselnuss", treeLabel: "Haselstrauch", ownLabel: "Dein Haselstrauch", pronoun: "er",
+      sproutDays: 0.4, matureDays: 3, harvest: 6, regrowHours: 24
+    }),
     berry: Object.freeze({
       plantLabel: "Beeren", treeLabel: "Beerenstrauch", ownLabel: "Dein Beerenstrauch", pronoun: "er",
       sproutDays: 0.4, matureDays: 2, harvest: 3, regrowHours: 24
@@ -1832,6 +1880,7 @@
     static categoryOf(type) {
       if (Catalogs.tools[type] || type === "vessel" || type === "arrow") return "tools";
       var map = {
+        pear: "food", plum: "food", cherry: "food", orange: "food", walnut: "food", chestnut: "food", hazelnut: "food",
         coconut: "food", apple: "food", berry: "food", fish: "food",
         crab: "food", grain: "food", flour: "food", bread: "food", smokedFish: "food",
         smokedMeat: "food", smokedCrab: "food", roast: "food",
@@ -2192,7 +2241,8 @@
                branch: 5, grassTuft: 5, arrow: 5, meat: 0,
                coal: 0, quartz: 0, ironOre: 0, copperOre: 0, sulfur: 0, goldNugget: 0, brick: 0,
                charcoal: 0, ironBar: 0, copperBar: 0, metalParts: 0, grain: 5,
-               smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0 },
+               smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0,
+               pear: 5, plum: 5, cherry: 5, orange: 5, walnut: 5, chestnut: 5, hazelnut: 5 },
         knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,

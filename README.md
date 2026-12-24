@@ -3,7 +3,7 @@
 A 3D browser survival game built with [Three.js](https://threejs.org/).
 You are stranded on a huge procedural island with steep cliffs, deep
 gorges, high plateaus, dense forests and giant trees. Gather coconuts,
-apples, berries, wood and stone, fell trees with your axe, plant your
+fruit, nuts, berries, wood and stone, fell trees with your axe, plant your
 own fruit trees and berry bushes (palms only on the beach), build anything from a sleeping mat to a proper house,
 a storage cabinet and a stone well, smash large boulders with your
 hammer, and survive the night. For testing you start with every tool
@@ -219,7 +219,7 @@ trails is moved along with it (`TerrainModel.place`).
   forest edges. Height, trunk thickness, crown width and branch
   count follow the age class; collision, felling hits, wood yield
   and stump size scale with the tree (tiny saplings give little or
-  no wood). Apples keep their original size, and palms stay at
+  no wood). Fruit keeps its size, and palms stay at
   realistic beach height.
 - **Ancient giants:** a few broadleaf trees and pines ("Uralter
   Baum", "Uralte Kiefer") grow to about twice the previous maximum
@@ -464,7 +464,7 @@ before, so the wood is finite.
 | Item | Cost | Use |
 | --- | --- | --- |
 | Axe | 3 wood, 2 stone | Fell trees for wood |
-| Shovel | 2 wood, 3 stone | Dig holes. At a hole the action key opens a menu: put a fruit in and cover it (apple tree bearing after 4 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
+| Shovel | 2 wood, 3 stone | Dig holes. At a hole the action key opens a menu: put a fruit in and cover it (any tree fruit or nut grows into its own tree and bears after 3 to 6 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
@@ -611,8 +611,8 @@ is one dialog at a time like the others, and typing in the notes
 never triggers game shortcuts or movement.
 The build menu has category tabs: Werkzeuge (tools), Bauen
 (buildings), Bauteile (pieces of modular bases), Möbel (furniture) and Versorgung (supplies). Clickable
-shortcut buttons are shown on touch devices only; on desktop a small
-keyboard-hint bar is shown instead. A discreet FPS counter in the
+shortcut buttons are shown on touch devices only; on desktop the keys are
+listed in the help behind the `?` button. A discreet FPS counter in the
 bottom-left corner (below the touch joystick, clear of the tool belt)
 shows the frame rate averaged over half-second windows.
 
@@ -642,7 +642,7 @@ shows the frame rate averaged over half-second windows.
 | M | Island map (expanded map is rendered at device-pixel resolution; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
 | ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
 | Shift | Sprint (uses stamina) |
-| Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across |
+| Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; keep walking towards a higher rock and the hands pull you up its edge |
 
 On touch devices: virtual joystick (bottom left) to move, swipe to look
 around, tap the tool belt to equip hand/tools, use the left icon rail
@@ -674,6 +674,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/tree-species.js` — `TreeSpecies`: the kinds of trees (broadleaf,
   umbrella, column, storeyed, flowering, dead; firs, spires, umbrella pines),
   their proportions and colours, and which ground each of them likes
+- `assets/js/fruit-trees.js` — `FruitTrees`: apple, pear, plum, cherry, orange,
+  walnut, chestnut and hazelnut: how each tree is built, where it grows, the
+  shape of its fruit and on which twigs of the crown it hangs
 - `assets/js/terrain-erosion.js` — `TerrainErosion`: river erosion on a
   height grid, free of DOM and Three.js
 - `assets/js/terrain-places.js` — `TerrainPlaces`: chooses the sites of
