@@ -67,7 +67,7 @@ assets, materials, lighting, vegetation, and performance optimization.
       an abandoned mine, a shipwreck in the sea, an abandoned South Sea fishing
       village with piers, relics of the old people and of later settlers.
 - [ ] A real sea cliff on one side with caves people once lived in.
-- [ ] More tree variations.
+- [x] More tree variations (`tree-species.js`).
 - [ ] Large boulders overgrown with vines that can be climbed safely.
 - [ ] Climbing on bare rock faces, with a high risk of falling and losing
       health.

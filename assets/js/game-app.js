@@ -1090,7 +1090,7 @@ class InstanceBatcher {
         self.dummy.scale.set(entry.sx, entry.sy, entry.sz);
         self.dummy.updateMatrix();
         mesh.setMatrixAt(idx, self.dummy.matrix);
-        if (entry.color != null) mesh.setColorAt(idx, self.tmpColor.setHex(entry.color));
+        if (entry.color != null) mesh.setColorAt(idx, setTint(self.tmpColor, entry.color));
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -1145,6 +1145,22 @@ class InstanceBatcher {
       forestStreamer.update(cx, cz, false);
     }
   }
+}
+/** Instance colours are hex values or, where they go beyond white, linear [r, g, b]. */
+function setTint(color, value) { return Array.isArray(value) ? color.fromArray(value) : color.setHex(value); }
+/** A hex tint times one of a form's colour factors. */
+function tinted(hex, factors, roll) {
+  if (!factors) return hex;
+  var f = factors[Math.min(factors.length - 1, Math.floor(roll * factors.length))], c = new THREE.Color(hex);
+  return [c.r * f[0], c.g * f[1], c.b * f[2]];
+}
+/** Kind of tree that grows at a place; roll 0..1 chooses among those that like it there. */
+function treeFormAt(x, z, y, pine, roll) {
+  var moist = moisture(x, z);
+  return IA.TreeSpecies[pine ? "pine" : "leafy"](roll, {
+    dry: moist < -0.3 ? 1 : 0, wet: smooth(-0.1, 0.5, moist),
+    bloom: smooth(0.62, 0.80, 0.5 + 0.5 * vnoise(x * 0.0062 + 41.3, z * 0.0062 - 17.9)), high: smooth(H(60), H(120), y)
+  });
 }
 var PICKUP_PARTS = { coconut: 1, berry: 1, shrub: 1, log: 1, rock: 1 };
 var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
@@ -1236,36 +1252,6 @@ class ForestStreamer {
     this.missing = [];
     this.dummy = new THREE.Object3D();
     this.tmpColor = new THREE.Color();
-    // Proportions mirror addLeafy()/addPine() as fractions of total tree
-    // height, so streamed trees match the detailed trees' silhouette.
-    this.leafyVariants = [
-      { trunkFrac: 0.58, trunkWidth: 0.190, mainRad: 0.340, squash: 0.82,
-        tilt: 0.30, spin: 0.4,
-        sides: [
-          { angle: 0.6, dist: 0.265, rad: 0.215, dy: 0.010, baseFrac: 0.72 },
-          { angle: 2.8, dist: 0.240, rad: 0.190, dy: 0.045, baseFrac: 0.80 },
-          { angle: 4.9, dist: 0.285, rad: 0.205, dy: -0.015, baseFrac: 0.65 }
-        ] },
-      { trunkFrac: 0.63, trunkWidth: 0.175, mainRad: 0.310, squash: 0.82,
-        tilt: -0.42, spin: 2.1,
-        sides: [
-          { angle: 1.7, dist: 0.230, rad: 0.185, dy: 0.030, baseFrac: 0.78 },
-          { angle: 4.1, dist: 0.260, rad: 0.210, dy: -0.005, baseFrac: 0.68 }
-        ] },
-      { trunkFrac: 0.54, trunkWidth: 0.205, mainRad: 0.365, squash: 0.82,
-        tilt: 0.55, spin: 4.0,
-        sides: [
-          { angle: 0.1, dist: 0.295, rad: 0.225, dy: -0.020, baseFrac: 0.62 },
-          { angle: 2.2, dist: 0.250, rad: 0.195, dy: 0.050, baseFrac: 0.82 },
-          { angle: 3.9, dist: 0.275, rad: 0.215, dy: 0.015, baseFrac: 0.70 },
-          { angle: 5.6, dist: 0.235, rad: 0.180, dy: 0.060, baseFrac: 0.86 }
-        ] }
-    ];
-    this.pineVariants = [
-      { trunkFrac: 0.31, trunkWidth: 0.145, pineFrac: 0.75, pineRad: 0.235 },
-      { trunkFrac: 0.35, trunkWidth: 0.135, pineFrac: 0.70, pineRad: 0.215 },
-      { trunkFrac: 0.28, trunkWidth: 0.155, pineFrac: 0.78, pineRad: 0.250 }
-    ];
     // Instance colour tints over the bark/leaf/needle textures, matching
     // the detailed trees' palette.
     this.trunkCols = [0xc7a87f, 0xb08a64, 0xbd9a72, 0xa37f5c];
@@ -1276,6 +1262,7 @@ class ForestStreamer {
   /**
    * Expand one streamed tree into realistic part instances (trunk,
    * branches, canopy or pine tiers), appended to the per-part lists.
+   * Proportions come from the tree's form (tree-species.js).
    * The trunk geometry bends toward +X with its tip at local x = 0.06,
    * so the crown centre is placed on that bent trunk end, exactly as
    * addLeafy()/addPine() anchor their crowns via axisPoint().
@@ -1302,64 +1289,58 @@ class ForestStreamer {
       var i = Math.floor(self.hash01(entry.gx, entry.gz, salt) * cols.length);
       return cols[Math.min(i, cols.length - 1)];
     }
-    var trunkCol = pickCol(this.trunkCols, 8);
+    var form = entry.form, shade = IA.TreeSpecies.colourRoll(form, entry.x, entry.z);
+    var trunkCol = tinted(pickCol(this.trunkCols, 8), form.bark, shade);
     /* Age-coherent proportions: saplings have slim stems and small
        crowns, veterans massive trunks and broad crowns - not a
        uniform scale of every part. */
     var age = entry.ageFactor || 1;
     var widthF = IA.TreeAgeRules.trunkWidthFactor(age);
     var crownF = IA.TreeAgeRules.crownFactor(age);
-    if (entry.pine) {
-      var pv = this.pineVariants[entry.variant % this.pineVariants.length];
-      var pTrunkH = pv.trunkFrac * H;
-      var pTrunkW = pv.trunkWidth * H * widthF;
-      push("trunk", { x: entry.x, y: entry.y, z: entry.z },
-        qEuler(0, entry.yaw, 0), pTrunkW, pTrunkH, pTrunkW, trunkCol);
-      // Tiered crown starts on the trunk axis at 60% trunk height, the
-      // same anchor addPine() uses, so the tiers wrap the trunk.
-      var pBase = place(0.06 * 0.36 * pTrunkW, 0.6 * pTrunkH, 0);
-      push("pine", pBase, qEuler(0, entry.yaw, 0),
-        pv.pineRad * H * crownF, pv.pineFrac * H, pv.pineRad * H * crownF,
-        pickCol(this.pineCols, 9));
-      return;
-    }
-    var v = this.leafyVariants[entry.variant % this.leafyVariants.length];
-    var trunkH = v.trunkFrac * H, trunkW = v.trunkWidth * H * widthF;
+    var trunkH = form.trunkFrac * H, trunkW = form.trunkWidth * H * widthF;
     push("trunk", { x: entry.x, y: entry.y, z: entry.z },
       qEuler(0, entry.yaw, 0), trunkW, trunkH, trunkW, trunkCol);
-    var leafCols = entry.dry ? this.dryCols : this.leafCols;
+    if (form.tiers) {
+      // The needle tiers wrap the trunk axis, which bends with the height.
+      var along = form.tiers.from / form.trunkFrac, tierRad = form.tiers.rad * H * crownF;
+      push("pine", place(0.06 * along * along * trunkW, form.tiers.from * H, 0), qEuler(0, entry.yaw, 0),
+        tierRad, form.tiers.height * H, tierRad, tinted(pickCol(this.pineCols, 9), form.leaf, shade));
+      return;
+    }
+    var leafCols = entry.pine ? this.pineCols : entry.dry ? this.dryCols : this.leafCols;
+    function leafCol(salt) { return tinted(pickCol(leafCols, salt), form.leaf, shade); }
     // Main crown centred exactly over the bent trunk end.
     var top = place(0.06 * trunkW, trunkH, 0);
-    var mainRad = v.mainRad * H * crownF;
-    var cy = top.y + mainRad * v.squash * 0.58;
-    push("canopy", { x: top.x, y: cy, z: top.z },
-      qEuler(v.tilt, entry.yaw + v.spin, -v.tilt * 0.7),
-      mainRad, mainRad * v.squash, mainRad, pickCol(leafCols, 9));
+    var mainRad = form.mainRad * H * crownF;
+    var cy = top.y + mainRad * form.squash * 0.58;
+    if (!form.bare) push("canopy", { x: top.x, y: cy, z: top.z },
+      qEuler(form.tilt, entry.yaw + form.spin, -form.tilt * 0.7),
+      mainRad, mainRad * form.squash, mainRad, leafCol(9));
     // Side crowns, each carried by a branch from inside the trunk into
     // the underside of its foliage mass.
     /* Young trees carry fewer side crowns; veterans the full set. */
-    var sideCount = age < 0.42 ? 1 : age < 0.78 ? 2 : v.sides.length;
-    var sides = v.sides.slice(0, sideCount);
+    var sideCount = age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
+    var sides = form.sides.slice(0, sideCount);
     sides.forEach(function (side, i) {
       var rad = side.rad * H * crownF;
       var blob = place(
         0.06 * trunkW + Math.cos(side.angle) * side.dist * H,
-        trunkH + mainRad * v.squash * 0.58 + side.dy * H,
+        trunkH + mainRad * form.squash * 0.58 + side.dy * H,
         Math.sin(side.angle) * side.dist * H);
       var base = place(
         0.06 * side.baseFrac * side.baseFrac * trunkW,
         side.baseFrac * trunkH, 0);
       var dx = blob.x - base.x;
-      var dy = blob.y - rad * v.squash * 0.25 - base.y;
+      var dy = blob.y - rad * form.squash * 0.25 - base.y;
       var dz = blob.z - base.z;
       var len = Math.hypot(dx, dy, dz);
       var thick = 0.215 * H * widthF;
       push("branch", base, qDir(dx, dy, dz), thick, len * 1.18, thick,
         trunkCol);
-      push("canopy", blob,
-        qEuler(v.tilt * (i % 2 ? -0.8 : 0.9), entry.yaw + v.spin + i * 1.7,
-          v.tilt * 0.6),
-        rad, rad * v.squash, rad, pickCol(leafCols, 20 + i));
+      if (!form.bare) push("canopy", blob,
+        qEuler(form.tilt * (i % 2 ? -0.8 : 0.9), entry.yaw + form.spin + i * 1.7,
+          form.tilt * 0.6),
+        rad, rad * form.squash, rad, leafCol(20 + i));
     });
   }
   hash01(a, b, c) {
@@ -1460,27 +1441,20 @@ class ForestStreamer {
         var id = gx + ":" + gz, isPine = spot.pine, height = spot.height;
         var ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
         var hp = IA.TreeAgeRules.hitsFor(ageFactor, isPine ? 8 : 6);
-        var trunkShare = isPine ? this.pineVariants : this.leafyVariants;
-        var variant = Math.floor(this.hash01(gx, gz, 7) * 3);
+        var form = treeFormAt(spot.x, spot.z, spot.y, isPine, this.hash01(gx, gz, 7));
         var entry = {
           id: id, gx: gx, gz: gz, x: spot.x, z: spot.z, y: spot.y - 0.12, height: height,
           ageFactor: ageFactor, ageClass: ageClass,
           pine: isPine,
-          r: Math.max(0.10, trunkShare[variant % 3].trunkWidth * height * IA.TreeAgeRules.trunkWidthFactor(ageFactor) * 0.25),
+          r: Math.max(0.10, form.trunkWidth * height * IA.TreeAgeRules.trunkWidthFactor(ageFactor) * 0.25),
           hp: Math.max(1, hp - (this.hits.get(id) || 0)), maxHp: hp,
           wood: IA.TreeAgeRules.woodFor(ageFactor, isPine ? 12 : 10),
-          label: ageClass === "sapling"
-            ? (isPine ? "Junge Kiefer" : "Junger Baum")
-            : ageClass === "ancient"
-              ? (isPine ? "Uralte Kiefer" : "Uralter Baum")
-              : ageClass === "huge"
-                ? (isPine ? "Alte Kiefer" : "Alter Baum")
-                : (isPine ? "Kiefer" : "Baum"),
+          label: IA.TreeSpecies.labelFor(form, isPine, ageClass),
           streamed: true,
           // Felled trees stay in the list: their stump and trunk lie here.
           felled: this.felled.has(id),
           yaw: this.hash01(gx, gz, 6) * Math.PI * 2,
-          variant: variant,
+          form: form,
           tint: 0.82 + this.hash01(gx, gz, 11) * 0.36,
           dry: this.terrain.moistureAt(spot.x, spot.z) < -0.3,
           parts: []
@@ -1521,7 +1495,7 @@ class ForestStreamer {
         self.dummy.scale.set(inst.sx, inst.sy, inst.sz);
         self.dummy.updateMatrix();
         self.dummy.matrix.toArray(data.matrix, idx * 16);
-        self.tmpColor.setHex(inst.color).multiplyScalar(inst.entry.tint).toArray(data.color, idx * 3);
+        setTint(self.tmpColor, inst.color).multiplyScalar(inst.entry.tint).toArray(data.color, idx * 3);
       });
     });
     this.buildMeshes(chunk);
@@ -1936,8 +1910,9 @@ function registerTree(type, x, z, s, entries, collider, height) {
   return treeRegistryObject.register(type, x, z, s, entries, collider, height);
 }
 function crownBlob(x, y, z, rad, squash, col, entries) {
-  var e = addInstance(rad > 7 ? "canopyBig" : "canopy", x, y, z,
-    qEuler(rng() * 0.7, rng() * 3, rng() * 0.7),
+  var turn = qEuler(rng() * 0.7, rng() * 3, rng() * 0.7);
+  if (col === null) return null;   // a dead tree
+  var e = addInstance(rad > 7 ? "canopyBig" : "canopy", x, y, z, turn,
     rad, rad * squash, rad, col);
   if (entries) entries.push(e);
   return e;
@@ -2031,45 +2006,63 @@ function addPalm(x, z, s) {
   var col = addCollider(x, z, 0.17 * tsx);
   return registerTree("palm", x, z, s, entries, col, hgt + 2.2 * s);
 }
+var BROAD = IA.TreeSpecies.LEAFY[0];
+/** Measures of a form against the plain broadleaf tree that addLeafy draws. */
+function formRatio(form) {
+  if (form.id === "broad") return { trunk: 1, width: 1, crown: 1, spread: 1, side: 1, lift: 1, drop: 0 };
+  function mean(of, key) { return of.sides.reduce(function (sum, at) { return sum + at[key]; }, 0) / of.sides.length; }
+  var low = 1, high = -1;
+  form.sides.forEach(function (at) { low = Math.min(low, at.dy); high = Math.max(high, at.dy); });
+  return {
+    trunk: form.trunkFrac / BROAD.trunkFrac, width: form.trunkWidth / BROAD.trunkWidth, crown: form.mainRad / BROAD.mainRad,
+    spread: mean(form, "dist") / mean(BROAD, "dist"), side: mean(form, "rad") / mean(BROAD, "rad"),
+    /* Height of the side crowns: seven units of s are one tree. */
+    lift: (high - low) * 7 / 0.75, drop: low * 7 + (high - low) * 7 / 3
+  };
+}
 function addLeafy(x, z, s, dry) {
   if (groundSlope(x, z) > (dry ? 0.9 : 0.95)) return null;
   var age = detailedTreeSize(x, z, s), ageF = age.factor, widthF = age.width, crownF = age.crown;
   s = age.s;
+  /* The kind changes proportions and colours only; every random number is
+     still drawn, so the rest of the island stays as it is. */
+  var roll = IA.TreeSpecies.rollAt(x, z), form = dry || age.giant ? BROAD : treeFormAt(x, z, groundH(x, z), false, roll), like = formRatio(form);
+  function leaf() { return form.bare ? (pick(LEAF_COLS), null) : tinted(pick(LEAF_COLS), form.leaf, IA.TreeSpecies.colourRoll(form, x, z)); }
   var y = groundBaseY(x, z, 0.9 * s) - 0.08;
   var entries = [];
-  var th = (dry ? 2.5 + rng() * 1.1 : 2.9 + rng() * 1.5) * s;
+  var th = (dry ? 2.5 + rng() * 1.1 : (2.9 + rng() * 1.5) * like.trunk) * s;
   var tq = qEuler((rng() - 0.5) * 0.10, rng() * 3, (rng() - 0.5) * 0.10);
-  var tsx = (dry ? 1.0 : 1.18) * s * widthF;
-  entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, pick(TRUNK_COLS)));
+  var tsx = (dry ? 1.0 : 1.18 * like.width) * s * widthF;
+  entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1)));
   var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
-  var mainRad = (dry ? 2.5 + rng() * 0.8 : 1.75 + rng() * 0.65) * s * crownF;
-  var squash = dry ? 0.34 : 0.82;
+  var mainRad = (dry ? 2.5 + rng() * 0.8 : (1.75 + rng() * 0.65) * like.crown) * s * crownF;
+  var squash = dry ? 0.34 : form.squash;
   var cy = top.y + mainRad * squash * 0.58;
-  crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : pick(LEAF_COLS), entries);
+  crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : leaf(), entries);
   var sides = dry ? 3 : ageF < 0.42 ? 1 : ageF < 0.78 ? 2
     : ageF > 2.3 ? 5 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 3);
   for (var i = 0; i < sides; i++) {
     var a = rng() * Math.PI * 2;
-    var dist = (dry ? 1.9 + rng() * 1.1 : 1.25 + rng() * 0.85) * s;
-    var rad = (dry ? 1.5 + rng() * 0.7 : 1.05 + rng() * 0.55) * s * crownF;
+    var dist = (dry ? 1.9 + rng() * 1.1 : (1.25 + rng() * 0.85) * like.spread) * s;
+    var rad = (dry ? 1.5 + rng() * 0.7 : (1.05 + rng() * 0.55) * like.side) * s * crownF;
     var bx = top.x + Math.cos(a) * dist, bz = top.z + Math.sin(a) * dist;
-    var by = cy + (dry ? (rng() - 0.5) * 0.35 : -0.25 + rng() * 0.75) * s;
+    var by = cy + (dry ? (rng() - 0.5) * 0.35 : like.drop + (-0.25 + rng() * 0.75) * like.lift) * s;
     var ly = 0.62 + rng() * 0.24;
     var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
     addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s * widthF, entries);
-    crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : pick(LEAF_COLS), entries);
+    crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries);
   }
   var col = addCollider(x, z, Math.max(0.12, 0.25 * tsx));
   var leafyTree = registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
     th + mainRad * squash * 1.6);
   leafyTree.ageFactor = ageF;
-  if (ageF > 2.3) leafyTree.label = "Uralter Baum";
+  leafyTree.label = IA.TreeSpecies.labelFor(form, false, ageF > 2.3 ? "ancient" : "");
   return leafyTree;
 }
 /** Age of a hand-placed tree and what it does to its measures. */
 function detailedTreeSize(x, z, s) {
   var factor = detailedAgeFactor(x, z, s, false), rules = IA.TreeAgeRules;
-  return { factor: factor, s: s * (config.treeScale * factor), width: rules.trunkWidthFactor(factor), crown: rules.crownFactor(factor) };
+  return { giant: s > 1.8, factor: factor, s: s * (config.treeScale * factor), width: rules.trunkWidthFactor(factor), crown: rules.crownFactor(factor) };
 }
 /* Apple trees: low trunk, round canopy, pickable red apples. */
 var appleTrees = [];
@@ -2126,22 +2119,26 @@ function addAppleTree(x, z, s) {
   appleTrees.push({ x: x, z: z, entries: appleEntries, tree: tree });
   return tree;
 }
+var FIR = IA.TreeSpecies.PINE[0];
 function addPine(x, z, s) {
   if (groundSlope(x, z) > 1.05) return null;
   var age = detailedTreeSize(x, z, s), ageF = age.factor, widthF = age.width, crownF = age.crown;
   s = age.s;
+  var roll = IA.TreeSpecies.rollAt(x, z), form = age.giant ? FIR : treeFormAt(x, z, groundH(x, z), true, roll);
+  if (!form.tiers) form = FIR;
+  var tiers = form.tiers, trunkK = form.trunkFrac / FIR.trunkFrac, crownK = tiers.height / FIR.tiers.height, radK = tiers.rad / FIR.tiers.rad;
   var y = groundBaseY(x, z, 0.85 * s) - 0.08;
   var entries = [];
-  var th = 2.3 * s;
+  var th = 2.3 * s * trunkK, up = form === FIR ? 0.6 : tiers.from / form.trunkFrac;
   var tq = qEuler((rng() - 0.5) * 0.05, rng() * 3, (rng() - 0.5) * 0.05);
   entries.push(addInstance("trunk", x, y, z, tq, 1.05 * s * widthF, th, 1.05 * s * widthF, 0xa37f5c));
-  var base = axisPoint(x, y, z, tq, 1.05 * s * widthF, th, 1.05 * s * widthF, 0.06 * 0.36, 0.6, 0);
-  var ph = (4.7 + rng() * 1.7) * s, pr = (1.5 + rng() * 0.45) * s * crownF;
-  entries.push(addInstance("pine", base.x, base.y, base.z, tq, pr, ph, pr, pick(PINE_COLS)));
+  var base = axisPoint(x, y, z, tq, 1.05 * s * widthF, th, 1.05 * s * widthF, 0.06 * up * up, up, 0);
+  var ph = (4.7 + rng() * 1.7) * s * crownK, pr = (1.5 + rng() * 0.45) * s * crownF * radK;
+  entries.push(addInstance("pine", base.x, base.y, base.z, tq, pr, ph, pr, tinted(pick(PINE_COLS), form.leaf, roll * 7 % 1)));
   var col = addCollider(x, z, Math.max(0.12, 0.25 * 1.05 * s * widthF));
   var pineTree = registerTree("pine", x, z, s, entries, col, th * 0.6 + ph);
   pineTree.ageFactor = ageF;
-  if (ageF > 2.3) pineTree.label = "Uralte Kiefer";
+  pineTree.label = IA.TreeSpecies.labelFor(form, true, ageF > 2.3 ? "ancient" : "");
   return pineTree;
 }
 /* Giant trees: about five times the new normal tree, massive trunk and canopy. */

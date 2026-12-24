@@ -422,6 +422,9 @@ Three.js dependency and can be tested in Node.
   authored island features scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding
   queries, forest-density mask and safe-position lookup for old saves
+- `assets/js/tree-species.js` — `TreeSpecies`: the kinds of trees (broadleaf,
+  umbrella, column, storeyed, flowering, dead; firs, spires, umbrella pines),
+  their proportions and colours, and which ground each of them likes
 - `assets/js/terrain-erosion.js` — `TerrainErosion`: river erosion on a
   height grid, free of DOM and Three.js
 - `assets/js/terrain-places.js` — `TerrainPlaces`: chooses the sites of
