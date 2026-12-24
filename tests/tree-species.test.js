@@ -38,8 +38,9 @@ test("the ground decides which kinds are common", () => {
 
 test("a place always gives the same tree and names follow kind and age", () => {
   assert.equal(rollAt(12.34, -5), rollAt(12.34, -5));
-  assert.equal(labelFor(LEAFY[0], false, "mature"), "Baum");
-  assert.equal(labelFor(PINE[0], true, "sapling"), "Junge Kiefer");
+  assert.equal(labelFor(LEAFY[0], false, "mature"), "Eiche");
+  assert.equal(labelFor(PINE[0], true, "sapling"), "Junge Fichte");
+  assert.equal(labelFor(LEAFY.find((form) => form.id === "maple"), false, "ancient"), "Uralter Ahorn");
   assert.equal(labelFor(leafy(0.999, site({})), false, "ancient"), "Abgestorbener Baum");
 });
 
@@ -54,4 +55,24 @@ test("weeping willows stand on the banks of fresh water and nowhere else", () =>
   // The twigs hang low, but the crown does not lie on the ground.
   const low = willow.trunkFrac + willow.mainRad * willow.squash * (willow.sink - 1.5);
   assert.ok(low > 0.05 && low < 0.25, "lowest twigs at " + low);
+});
+
+test("every kind has its own ground, as in nature", () => {
+  const plain = site({ wet: 0.2 }), bank = site({ wet: 1, fresh: 1, bank: 1 }), dry = site({ dry: 1, wet: 0 });
+  const hills = site({ wet: 0.3, upland: 1 }), alpine = site({ wet: 0.3, upland: 1, high: 1, steep: 1 });
+  // Water lovers at the bank, hardly any elsewhere; oak and beech stay back.
+  for (const id of ["whitewillow", "poplar", "ash", "elm"]) assert.ok(share(leafy, id, bank) > 2 * share(leafy, id, plain), id);
+  for (const id of ["oak", "beech", "linden", "rowan"]) assert.equal(share(leafy, id, bank), 0, id);
+  assert.ok(share(leafy, "plane", { ...bank, warm: 1 }) > 0.1);
+  assert.equal(share(leafy, "plane", bank), 0);
+  // Poor and dry ground.
+  for (const id of ["robinia", "fieldmaple"]) assert.ok(share(leafy, id, dry) > 2 * share(leafy, id, plain), id);
+  for (const id of ["beech", "ash", "maple"]) assert.equal(share(leafy, id, dry), 0, id);
+  assert.ok(share(pine, "scots", dry) > share(pine, "scots", site({ wet: 1 })) * 2);
+  // Hills and mountains.
+  for (const id of ["beech", "maple", "rowan"]) assert.ok(share(leafy, id, hills) > 1.5 * share(leafy, id, plain), id);
+  for (const id of ["larch", "mountainpine"]) assert.ok(share(pine, id, alpine) > 2 * share(pine, id, plain), id);
+  assert.ok(share(pine, "fir", site({ wet: 1 })) > share(pine, "fir", dry));
+  assert.ok(share(leafy, "oak", plain) > 0.2);
+  LEAFY.concat(PINE).forEach((form) => assert.ok((form.size || 1) <= 1 && form.label, form.id));
 });

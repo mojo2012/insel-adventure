@@ -263,7 +263,7 @@ trails is moved along with it (`TerrainModel.place`).
   no wood). Fruit keeps its size, and palms stay at
   realistic beach height.
 - **Ancient giants:** a few broadleaf trees and pines ("Uralter
-  Baum", "Uralte Kiefer") grow to about twice the previous maximum
+  Baum", "Uralte Fichte") grow to about twice the previous maximum
   height — streamed ancients reach roughly 55 m (broadleaf) and
   65 m (pine) against old maxima near 29 m and 35 m, detailed
   ancients more — towering over the forest edge with massive trunks,
@@ -739,9 +739,11 @@ Three.js dependency and can be tested in Node.
   authored island features scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding
   queries, forest-density mask and safe-position lookup for old saves
-- `assets/js/tree-species.js` — `TreeSpecies`: the kinds of trees (broadleaf,
-  umbrella, column, storeyed, flowering, dead; firs, spires, umbrella pines),
-  their proportions and colours, and which ground each of them likes
+- `assets/js/tree-species.js` — `TreeSpecies`: the kinds of trees, their
+  proportions and colours, and which ground each of them likes: weeping and
+  white willow, poplar and plane on banks, ash and elm in the floodplain, oak,
+  hornbeam and lime in the lowland, beech, maple and rowan in the hills, black
+  locust and field maple on dry soil, spruce, fir, larch, Scots and mountain pine
 - `assets/js/fruit-trees.js` — `FruitTrees`: apple, pear, plum, cherry, orange,
   walnut, chestnut and hazelnut: how each tree is built, where it grows, the
   shape of its fruit and on which twigs of the crown it hangs
