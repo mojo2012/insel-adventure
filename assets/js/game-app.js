@@ -7285,6 +7285,15 @@ var ICONS = {
   branch: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 27C11 20 18 12 26 5" stroke="#7c4a26" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M14 18c-3-1-5-3-6-6 3 0 5.4 1.6 6.8 4.4zM19 13c.4-3.2 2-5.6 4.6-7 .4 3.2-1 6-3.8 7.8z" fill="#5da24e"/><circle cx="9" cy="23" r="2" fill="#a9714b"/></svg>',
   grassTuft: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 28C8 19 6.6 12 3.4 6.4M13 28c0-9-.8-16-3.4-22.4M17 28V4M21 28c.6-8.4 2.4-14.6 5.6-19.6M25 28c.4-6.4 1.8-11 4.4-14.6" stroke="#6f9a3e" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M6 28h21" stroke="#8a6238" stroke-width="2.6" stroke-linecap="round"/></svg>',
   arrow: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 27 24 8" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M20 4.6 27.4 4.6 27.4 12 23 8.4z" fill="#b9c2c9"/><path d="M5 27l-1.4-6.4 5 2.2zM5 27l6.4 1.4-2.2-5z" fill="#7f9a4c"/></svg>',
+  pan: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M22 21l7 7" stroke="#8a5a30" stroke-width="3.4" stroke-linecap="round"/><circle cx="13" cy="14" r="11.5" fill="#2f3135"/><circle cx="13" cy="14" r="9" fill="#494c52"/></svg>',
+  grilledFish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M2 28 30 4" stroke="#8a6544" stroke-width="2.4" stroke-linecap="round"/><g transform="translate(3 2)"><path d="M6 15c3-4 6-5 9-5s5 2 6 5c-1 3-3 5-6 5s-6-1-9-5zM7 15l-3-4v8z" fill="#b8742e"/><path d="M11 12v6M14 11v8" stroke="#6e3f18" stroke-width="1.3"/><circle cx="18.5" cy="14" r="1" fill="#241408"/></g></svg>',
+  grilledCrab: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M2 28 30 4" stroke="#8a6544" stroke-width="2.4" stroke-linecap="round"/><g transform="translate(3 2)"><ellipse cx="13" cy="15" rx="5.5" ry="4" fill="#cf5526"/><path d="M8 13 5 9M18 13l3-4M8 17l-3 2M18 17l3 2" stroke="#cf5526" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="12.4" r=".9" fill="#241408"/><circle cx="15" cy="12.4" r=".9" fill="#241408"/></g></svg>',
+  grilledFrog: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M2 28 30 4" stroke="#8a6544" stroke-width="2.4" stroke-linecap="round"/><g transform="translate(3 2)"><path d="M8 9c4 0 5 3 4 6l-4 5M18 9c-4 0-5 3-4 6l4 5" stroke="#c98f3e" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>',
+  panFish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M22 21l7 7" stroke="#8a5a30" stroke-width="3.4" stroke-linecap="round"/><circle cx="13" cy="14" r="11.5" fill="#2f3135"/><circle cx="13" cy="14" r="9" fill="#494c52"/><path d="M6 15c3-4 6-5 9-5s5 2 6 5c-1 3-3 5-6 5s-6-1-9-5zM7 15l-3-4v8z" fill="#b8742e"/><path d="M11 12v6M14 11v8" stroke="#6e3f18" stroke-width="1.3"/><circle cx="18.5" cy="14" r="1" fill="#241408"/></svg>',
+  panMeat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M22 21l7 7" stroke="#8a5a30" stroke-width="3.4" stroke-linecap="round"/><circle cx="13" cy="14" r="11.5" fill="#2f3135"/><circle cx="13" cy="14" r="9" fill="#494c52"/><path d="M7 13c1-5 6-6 10-4s4 7 1 9-5 0-7 1-5-2-4-6z" fill="#8a4a22"/><path d="M10 12l6 5M13 10l5 4" stroke="#4a2410" stroke-width="1.5"/></svg>',
+  panCrab: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M22 21l7 7" stroke="#8a5a30" stroke-width="3.4" stroke-linecap="round"/><circle cx="13" cy="14" r="11.5" fill="#2f3135"/><circle cx="13" cy="14" r="9" fill="#494c52"/><ellipse cx="13" cy="15" rx="5.5" ry="4" fill="#cf5526"/><path d="M8 13 5 9M18 13l3-4M8 17l-3 2M18 17l3 2" stroke="#cf5526" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="12.4" r=".9" fill="#241408"/><circle cx="15" cy="12.4" r=".9" fill="#241408"/></svg>',
+  panFrog: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M22 21l7 7" stroke="#8a5a30" stroke-width="3.4" stroke-linecap="round"/><circle cx="13" cy="14" r="11.5" fill="#2f3135"/><circle cx="13" cy="14" r="9" fill="#494c52"/><path d="M8 9c4 0 5 3 4 6l-4 5M18 9c-4 0-5 3-4 6l4 5" stroke="#c98f3e" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  islandPan: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M22 21l7 7" stroke="#8a5a30" stroke-width="3.4" stroke-linecap="round"/><circle cx="13" cy="14" r="11.5" fill="#2f3135"/><circle cx="13" cy="14" r="9" fill="#494c52"/><path d="M7 11c2-3 5-3 7-1-1 3-5 4-7 1z" fill="#b8742e"/><path d="M12 17c1-3 5-4 7-1s-1 5-3 5-5-1-4-4z" fill="#8a4a22"/><path d="M6 17a3 3 0 0 1 6 0zM8.2 17h1.8v3H8.2z" fill="#d9b98a"/><circle cx="17" cy="11" r="1.2" fill="#5da24e"/></svg>',
   roast: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 20l6 6" stroke="#f1e6d2" stroke-width="3.4" stroke-linecap="round"/><circle cx="26.5" cy="24.5" r="2.2" fill="#f1e6d2"/><circle cx="24.5" cy="26.5" r="2.2" fill="#f1e6d2"/><path d="M4 13c0-5 4-8.500 9.500-8.500S24 9 23 15s-5 7.500-9 7S4 18 4 13z" fill="#8a4a22"/><path d="M7.500 11c1.500-2.600 4-3.600 7-3.300" stroke="#c98a4e" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
   meat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20.6 5.4c5 1 7.8 5.4 6.6 10.2-1 4.4-5 7.4-9.6 7.6l-3.2 3.2c-1.8 1.8-4.6 1.8-6.2.2S6.4 22.4 8.2 20.6l3.2-3.2c.2-4.6 3.2-8.6 7.6-9.6z" fill="#b8433a"/><path d="M15 13.4c1.8-2.4 5-3.2 7.6-1.8" stroke="#e88a7a" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="8.6" cy="25" r="2.6" fill="#f4ead2"/><circle cx="12" cy="27.6" r="2.2" fill="#f4ead2"/></svg>',
   coal: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-6 9 7 1 11z" fill="#2c2c30"/><path d="M9 12l8 5 9-4M17 17l-1 7" stroke="#55555e" stroke-width="1.8" fill="none"/><path d="M11 14l4-3 2 4-5 2z" fill="#4a4a52"/></svg>',
@@ -7441,13 +7450,13 @@ function invItemInfo(type) {
     };
   }
   var item = ITEMS[type];
-  var food = isTreeFruit(type) || ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
+  var food = isTreeFruit(type) || IA.CookRules.isCooked(type) || ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
     "smokedFish", "smokedMeat", "smokedCrab", "saltedFish", "saltedMeat", "frog",
     "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
   var desc;
-  if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
-  else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger — im Räucherofen wird daraus besonders sättigender geräucherter Krebs. Im Schrank einlagerbar.";
-  else if (type === "frog") desc = "Mit dem Kescher am ruhigen Ufer gefangen, wo Seerosen wachsen. Froschschenkel stillen etwas Hunger. Im Schrank einlagerbar.";
+  if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Am Lagerfeuer kannst du ihn grillen oder in der Pfanne braten. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
+  else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger — am Lagerfeuer gegrillt oder gebraten macht er satter, im Räucherofen wird daraus besonders sättigender geräucherter Krebs. Im Schrank einlagerbar.";
+  else if (type === "frog") desc = "Mit dem Kescher am ruhigen Ufer gefangen, wo Seerosen wachsen. Froschschenkel stillen etwas Hunger, am Lagerfeuer gegrillt oder gebraten mehr. Im Schrank einlagerbar.";
   else if (type === "starfish") desc = "Am Strand oder tauchend am Meeresgrund gefunden. Ein hübsches Fundstück — im Schrank einlagerbar.";
   else if (type === "shell") desc = "Kleine Muschel vom Strand oder vom Meeresgrund. Sammelstück — im Schrank einlagerbar.";
   else if (type === "flyAgaric") desc = "Giftig! Der Fliegenpilz ist kein Essen — nur ein hübsches, gefährliches Fundstück aus dem dichten Wald. Im Schrank einlagerbar.";
@@ -7467,7 +7476,8 @@ function invItemInfo(type) {
   else if (type === "grassTuft") desc = "Mit Sichel (9) oder Machete (Q) aus hohem Gras geschnitten. Befiederung für Pfeile und Material für den Bogen. Im Schrank einlagerbar.";
   else if (type === "arrow") desc = "Pfeil für den Bogen (Taste 7, dann E schießen). Herstellen aus 1 Ast, 1 Stein und 1 Grasbüschel ergibt 3 Pfeile. Im Schrank einlagerbar.";
   else if (type === "meat") desc = "Rohes Fleisch von der Jagd mit Bogen oder Speer, mit dem Messer aus der Beute zerlegt. Am Lagerfeuer wird daraus ein Braten, im Räucherofen besonders sättigendes geräuchertes Fleisch. Essen gegen Hunger. Im Schrank einlagerbar.";
-  else if (type === "roast") desc = "Am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft. Im Schrank einlagerbar.";
+  else if (type === "pan") desc = "Eiserne Bratpfanne. Am Lagerfeuer (E) brätst du darin Fisch, Fleisch, Krebse und Froschschenkel, immer zwei auf einmal, oder kochst eine Inselpfanne aus Fisch, Fleisch und Steinpilz. Macht satter als am Stock gegrillt. Die Pfanne wird nicht verbraucht; eine neue machst du in der Schmiede aus 1 Eisenbarren und 1 Ast.";
+  else if (IA.CookRules.isCooked(type)) desc = (IA.CookRules.needsPan(type) ? "In der Pfanne am Lagerfeuer gemacht." : "Am Stock über dem Lagerfeuer gegrillt.") + " Macht deutlich satter als roh und gibt Kraft (Hunger +" + IA.CookRules.hunger(type) + "). Im Schrank einlagerbar.";
   else if (type === "smokedFish") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
   else if (type === "smokedMeat") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als rohes Fleisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
   else if (type === "smokedCrab") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Krebs und hält als Vorrat im Schrank. Essen gegen Hunger.";
@@ -7494,8 +7504,8 @@ function invItemInfo(type) {
   return {
     name: item.plural, count: String(S.inv[type] || 0), owned: true,
     desc: desc,
-    action: food ? "Essen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
-    actionKind: food ? "eat" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
+    action: food ? "Essen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "pan" ? (S.inv.pan > 0 ? "" : "Zur Schmiede") : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
+    actionKind: food ? "eat" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "pan" && !(S.inv.pan > 0) ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
   };
 }
 function refreshInventoryPanel(force) {
@@ -7688,6 +7698,9 @@ function syncDiscoveries(day) {
   if (kilns.length) recordDiscovery("milestone", "kiln", "Köhlerei gebaut", day);
   if (forges.length) recordDiscovery("milestone", "forge", "Schmiede gebaut", day);
   if (smokehouses.length) recordDiscovery("milestone", "smokehouse", "Räucherofen gebaut", day);
+  IA.CookRules.TYPES.forEach(function (type) {
+    if ((S.inv[type] || 0) > 0) recordDiscovery("recipe", type, IA.CookRules.DISHES[type].done, day);
+  });
   if ((S.inv.smokedFish || 0) > 0) recordDiscovery("recipe", "smokedFish", "Fisch geräuchert", day);
   if ((S.inv.smokedMeat || 0) > 0) recordDiscovery("recipe", "smokedMeat", "Fleisch geräuchert", day);
   if ((S.inv.smokedCrab || 0) > 0) recordDiscovery("recipe", "smokedCrab", "Krebs geräuchert", day);
@@ -7819,7 +7832,7 @@ function refreshRail() {
 
 var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
   clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf",
-  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", grain: "Körner", flour: "Mehl", salt: "Salz" };
+  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", frog: "Frösche", porcini: "Steinpilz", grain: "Körner", flour: "Mehl", salt: "Salz" };
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
@@ -7968,7 +7981,9 @@ function craftItem(type) {
   var recipe = option.recipe;
   if (!option.enabled) {
     toast(option.reason === "fire"
-      ? recipe.label + (type === "bread" ? " bäckst" : type === "roast" ? " machst" : " stellst") + " du am Lagerfeuer" + (type === "bread" || type === "roast" ? "" : " her") + " — geh zu einem Feuer."
+      ? recipe.label + (type === "bread" ? " bäckst" : IA.CookRules.isCooked(type) ? " machst" : " stellst") + " du am Lagerfeuer" + (type === "bread" || IA.CookRules.isCooked(type) ? "" : " her") + " — geh zu einem Feuer."
+      : option.reason === "pan"
+        ? PAN_NEEDED
       : option.reason === "furnace"
         ? "Ziegel brennst du im Schmelzofen — geh zu einem Ofen (bauen: Taste B, Versorgung, 10 Stein und 2 Lehm)."
         : option.reason === "kiln"
@@ -8023,7 +8038,8 @@ function craftItem(type) {
       ? "Die Fischreuse wird aus Ästen und Schilf geflochten … Danach im Flachwasser auslegen."
     : IA.SaltRules.isSalted(type)
       ? recipe.label + " wird mit Salz eingerieben — ergibt 2 haltbare Stück für den Vorrat."
-    : type === "roast" ? "Das Fleisch brät über dem Feuer … Bleib in der Nähe."
+    : IA.CookRules.isCooked(type)
+      ? recipe.label + (IA.CookRules.needsPan(type) ? " brutzelt in der Pfanne" : " grillt über dem Feuer") + " … Bleib in der Nähe."
     : type === "bread" ? "Brot bäckt über dem Feuer … Bleib in der Nähe."
     : type === "flour" ? "Körner werden zwischen zwei Steinen zu Mehl gemahlen …"
     : type === "torch"
@@ -8070,7 +8086,8 @@ function completeCraftJob(job) {
       : job.type === "saltedFish" ? "Fisch gesalzen"
       : job.type === "saltedMeat" ? "Fleisch gesalzen"
       : job.type === "flour" ? "Mehl gemahlen"
-      : job.type === "roast" ? "Fleisch gebraten"
+      : IA.CookRules.isCooked(job.type) ? IA.CookRules.DISHES[job.type].done
+      : job.type === "pan" ? "Pfanne geschmiedet"
       : job.type === "bread" ? "Brot gebacken"
       : "Tongefäß geformt");
     var made = (IA.Catalogs.recipes[job.type] || {}).yield || 1;
@@ -8078,10 +8095,9 @@ function completeCraftJob(job) {
     if (job.type === "brick" && job.cost.charcoal) made += 1;
     S.inv[job.type] = (S.inv[job.type] || 0) + made;
     if (["brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab", "roast",
+        "smokedFish", "smokedMeat", "smokedCrab",
         "salt", "saltedFish", "saltedMeat"]
-        .indexOf(job.type) >= 0) discoverItem(job.type);
-    if (job.type === "roast") recordDiscovery("recipe", "roast", "Braten gemacht");
+        .indexOf(job.type) >= 0 || IA.CookRules.isCooked(job.type)) discoverItem(job.type);
     bumpChip(job.type);
     toast(job.type === "birchGlue"
       ? "Birkenkleber fertig! Das Tongefäß bleibt dir erhalten."
@@ -8100,7 +8116,9 @@ function completeCraftJob(job) {
                   : job.type === "metalParts"
                     ? "4 Metallteile fertig! Für Türen, Böden und Treppen aus Stein (Taste B, Bauteile)."
                     : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
-                    : job.type === "roast" ? "Braten fertig! Das gibt Kraft."
+                    : IA.CookRules.isCooked(job.type)
+                      ? (made > 1 ? made + "× " : "") + IA.Catalogs.recipes[job.type].label + " fertig! Iss es warm (Taste I) oder lagere es im Schrank ein."
+                    : job.type === "pan" ? "Pfanne fertig! Am Lagerfeuer brätst du damit Fisch, Fleisch, Krebse und Froschschenkel."
                     : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
                     : job.type === "fishTrap"
                       ? "Fischreuse fertig! Lege sie im Flachwasser von Meer, Fluss oder See aus (Inventar oder leere Hand und E) — sie fängt dann von selbst."
@@ -8264,6 +8282,28 @@ function completeLargeBuild() {
   refreshHUD();
   saveGame("action");
 }
+/** The dish in work lies over the fire it was begun at. */
+var PAN_NEEDED = "Dafür brauchst du eine Pfanne (1 Eisenbarren und 1 Ast, in der Schmiede).";
+var cookView = null, cookFire = null, cookSizzle = 0;
+function updateCooking(dt) {
+  var job = craftQueue[0], cooking = job && job.kind === "item" && IA.CookRules.isCooked(job.type), near = cooking && nearCampfire();
+  if (!cooking || cookFire && campfires.indexOf(cookFire) < 0) cookFire = null;
+  if (near && near !== cookFire) {
+    cookFire = near;
+    if (!cookView) cookView = IA.CookingModel.create(THREE, { softTexture: softSprite });
+    near.group.add(cookView.group);
+    /* The handle of the pan points to the cook. */
+    cookView.group.rotation.y = Math.atan2(S.px - near.x, S.pz - near.z);
+  }
+  if (!cookFire) { if (cookView) cookView.hide(); return; }
+  var inPan = IA.CookRules.needsPan(job.type);
+  cookView.show(IA.CookRules.ingredients(job.type), inPan, job.progress / job.duration, S.playTime);
+  cookSizzle -= dt;
+  if (near && cookSizzle <= 0) {
+    cookSizzle = 0.16 + Math.random() * 0.22;
+    noiseBurst(0.22, 4200 + Math.random() * 1800, inPan ? 0.05 : 0.022);
+  }
+}
 /* Advance hand crafting and construction; called only while playing. */
 function updateCrafting(dt) {
   var changed = false;
@@ -8278,7 +8318,7 @@ function updateCrafting(dt) {
       /* Work heats its workplace; it stays hot a while after. */
       var workplace = job.type === "brick" ? nearFurnace()
         : job.type === "charcoal" ? nearKiln()
-        : ["ironBar", "copperBar", "metalParts"].indexOf(job.type) >= 0
+        : ["ironBar", "copperBar", "metalParts", "pan"].indexOf(job.type) >= 0
           ? nearForge()
           : IA.SmokeRules.isSmoked(job.type) ? nearSmokehouse()
           : job.type === "salt" ? nearSaltPan() : null;
@@ -8464,6 +8504,7 @@ function objectives() {
     { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
     { text: "Baue mit dem Hammer (3) an einer steilen Felswand Felsen ab — selten gibt es Kohle, Erze oder sogar Gold", prog: "", done: IA.ItemCatalog.RARE.some(function (t) { return (S.inv[t] || 0) > 0; }) },
     { text: "Schleiche dich geduckt (C) an und jage mit Speer (8) oder Bogen (7) einen Hirsch, ein Wildschwein oder einen Leguan; zerlege die Beute mit dem Messer und brate das Fleisch am Lagerfeuer", prog: "", done: (S.inv.roast || 0) > 0 || S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },
+    { text: "Grille am Lagerfeuer einen Fang am Stock oder brate ihn in der Pfanne — aus Fisch, Fleisch und Steinpilz wird die Inselpfanne", prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && IA.CookRules.isCooked(d.key); }) },
     { text: "Erkunde die Insel: See, Berge, Vulkan, Leuchtturm …", prog: foundLandmarks() + "/" + SIGHTS.length, done: foundLandmarks() >= SIGHTS.length },
     { text: "Finde heraus, was hier geschah: Suche Fundstücke in Höhlen, Ruinen und verlassenen Orten", prog: places.log.count() + "/" + places.log.total(), done: places.log.count() >= places.log.total() }
   ];
@@ -8579,6 +8620,7 @@ function recipeBuildCard(type) {
                 ? ' · <span class="need">Meerwasser nötig — die Pfanne muss nahe am Meer stehen</span>'
             : option.reason === "fuel"
               ? ' · <span class="need">Brennstoff nötig: ' + (IA.SmokeRules.isSmoked(type) || type === "salt" ? "1 Holz oder 1 Holzkohle" : "1 Holzkohle oder 1 Kohle") + '</span>'
+            : option.reason === "pan" ? ' · <span class="need">Pfanne nötig (Schmiede)</span>'
             : option.reason === "vessel"
       ? ' · <span class="need">Tongefäß nötig (3 Lehm)</span>'
       : option.reason === "material" && type === "torch"
@@ -8632,7 +8674,8 @@ function refreshBuildPanel(force) {
     (S.inv.smokedFish || 0) + "," + (S.inv.smokedMeat || 0) + "," + (S.inv.smokedCrab || 0) + "," +
     (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.bread || 0) + "," +
     (S.inv.fishTrap || 0) + "," + (S.inv.salt || 0) + "," +
-    (S.inv.saltedFish || 0) + "," + (S.inv.saltedMeat || 0) + "," +
+    (S.inv.saltedFish || 0) + "," + (S.inv.saltedMeat || 0) + "," + (S.inv.porcini || 0) + "," + (S.inv.pan || 0) + "," +
+    IA.CookRules.TYPES.map(function (type) { return S.inv[type] || 0; }).join() + "," +
     (nearCampfire() ? 1 : 0) + (nearFurnace() ? 2 : 0) +
     (nearKiln() ? 4 : 0) + (nearForge() ? 8 : 0) + (nearSmokehouse() ? 16 : 0) +
     (nearSaltPan() ? 32 : 0) + (nearSea() ? 64 : 0) +
@@ -9197,7 +9240,8 @@ function refreshHUD() {
     " · " + weatherNow.label;
   $("clock").classList.toggle("night", isNight());
   $("btnEat").disabled = S.inv.coconut + S.inv.berry + IA.FruitTrees.NAMES.reduce(function (sum, kind) { return sum + (S.inv[kind] || 0); }, 0) +
-    S.inv.fish + S.inv.crab + (S.inv.meat || 0) + (S.inv.roast || 0) + (S.inv.bread || 0) +
+    S.inv.fish + S.inv.crab + (S.inv.meat || 0) + (S.inv.frog || 0) + (S.inv.bread || 0) +
+    IA.CookRules.TYPES.reduce(function (sum, type) { return sum + (S.inv[type] || 0); }, 0) +
     (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) +
     (S.inv.saltedFish || 0) + (S.inv.saltedMeat || 0) === 0;
   var breathRow = $("breathRow");
@@ -10149,7 +10193,7 @@ function pickAllApples(target) {
 
 function eat(type) {
   if (S.mode !== "playing" || S.sleeping) return;
-  if (type && !IA.ForageRules.isEdible(type) && !isTreeFruit(type) &&
+  if (type && !IA.ForageRules.isEdible(type) && !isTreeFruit(type) && !IA.CookRules.isCooked(type) &&
       ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
        "smokedFish", "smokedMeat", "smokedCrab",
        "saltedFish", "saltedMeat", "frog"].indexOf(type) < 0) {
@@ -10157,25 +10201,25 @@ function eat(type) {
     sfx.denied();
     return;
   }
-  if (!type) type = S.inv.smokedMeat > 0 ? "smokedMeat" : S.inv.saltedMeat > 0 ? "saltedMeat" : S.inv.roast > 0 ? "roast" : S.inv.smokedFish > 0 ? "smokedFish"
+  if (!type) type = S.inv.smokedMeat > 0 ? "smokedMeat" : S.inv.saltedMeat > 0 ? "saltedMeat" : IA.CookRules.best(S.inv) ? IA.CookRules.best(S.inv) : S.inv.smokedFish > 0 ? "smokedFish"
     : S.inv.saltedFish > 0 ? "saltedFish" : S.inv.smokedCrab > 0 ? "smokedCrab"
     : S.inv.meat > 0 ? "meat" : S.inv.fish > 0 ? "fish" : S.inv.coconut > 0 ? "coconut"
     : S.inv.crab > 0 ? "crab" : S.inv.porcini > 0 ? "porcini"
     : S.inv.parasol > 0 ? "parasol" : S.inv.chanterelle > 0 ? "chanterelle"
-    : S.inv.russula > 0 ? "russula" : IA.FruitTrees.NAMES.filter(function (kind) { return S.inv[kind] > 0; })[0] || (S.inv.berry > 0 ? "berry" : S.inv.bread > 0 ? "bread" : null);
+    : S.inv.russula > 0 ? "russula" : IA.FruitTrees.NAMES.filter(function (kind) { return S.inv[kind] > 0; })[0] || (S.inv.berry > 0 ? "berry" : S.inv.bread > 0 ? "bread" : S.inv.frog > 0 ? "frog" : null);
   if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Obst, Nüsse oder Beeren — oder fange einen Fisch!"); sfx.denied(); return; }
   if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
   S.inv[type]--;
   S.totals.eaten++;
   var fruit = IA.Catalogs.treeFruit[type];
   /* Smoked and salted food is far more filling than the same piece raw. */
-  var gain = fruit ? fruit.hunger : IA.SmokeRules.hunger(type) || IA.SaltRules.hunger(type) || (type === "bread" ? 45 : type === "roast" ? 40 : type === "coconut" ? 30
+  var gain = fruit ? fruit.hunger : IA.CookRules.hunger(type) || IA.SmokeRules.hunger(type) || IA.SaltRules.hunger(type) || (type === "bread" ? 45 : type === "coconut" ? 30
     : type === "porcini" ? 22
     : type === "parasol" ? 20 : type === "chanterelle" ? 18
     : type === "russula" ? 14 : 16);
   S.hunger = clamp(S.hunger + gain, 0, 100);
-  S.thirst = clamp(S.thirst + (fruit ? fruit.thirst : IA.SaltRules.isSalted(type) ? -6 : type === "bread" || type === "roast" ? 0 : type === "coconut" ? 14 : 5), 0, 100);
-  S.health = clamp(S.health + (fruit ? fruit.health : IA.SmokeRules.isSmoked(type) || IA.SaltRules.isSalted(type) || type === "roast" ? 12
+  S.thirst = clamp(S.thirst + (fruit ? fruit.thirst : IA.SaltRules.isSalted(type) ? -6 : type === "bread" || IA.CookRules.isCooked(type) ? 0 : type === "coconut" ? 14 : 5), 0, 100);
+  S.health = clamp(S.health + (fruit ? fruit.health : IA.CookRules.health(type) ? IA.CookRules.health(type) : IA.SmokeRules.isSmoked(type) || IA.SaltRules.isSalted(type) ? 12
     : type === "fish" || type === "bread" ? 8 : type === "coconut" ? 7
     : type === "crab" ? 6 : 4), 0, 100);
   sfx.eat();
@@ -10187,7 +10231,7 @@ function eat(type) {
     : type === "smokedCrab" ? "Geräucherter Krebs gegessen. Deutlich sättigender als roh!"
     : type === "saltedMeat" ? "Gesalzenes Fleisch gegessen. Kräftig und sättigend — das macht durstig!"
     : type === "saltedFish" ? "Gesalzener Fisch gegessen. Sättigend und haltbar — das macht durstig!"
-    : type === "roast" ? "Braten gegessen. Das gibt Kraft!"
+    : IA.CookRules.isCooked(type) ? IA.CookRules.DISHES[type].eaten
     : type === "meat" ? "Rohes Fleisch gegessen. Kräftig und gut — gebraten wäre es besser!"
     : type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
     : type === "crab" ? "Krebs gegessen. Knackig und gut."
@@ -13220,8 +13264,13 @@ function actionsHere() {
     var glueOption = IA.BirchRules.recipeOption("birchGlue", {
       inv: S.inv, nearFire: true
     });
-    if (S.inv.meat > 0) list.push({ icon: ICONS.roast, title: "Fleisch braten", desc: "1 rohes Fleisch über dem Feuer.",
-      enabled: true, run: function () { craftItem("roast"); } });
+    IA.CookRules.possible(S.inv).forEach(function (type) {
+      var inPan = IA.CookRules.needsPan(type), able = !inPan || S.inv.pan > 0, dish = IA.Catalogs.recipes[type];
+      list.push({ icon: ICONS[type], title: IA.CookRules.DISHES[type].title,
+        desc: able ? Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", ") + (dish.yield ? " für " + dish.yield + " Portionen" : "") + " · Hunger +" + IA.CookRules.hunger(type) + "."
+          : PAN_NEEDED,
+        enabled: able, run: function () { craftItem(type); } });
+    });
     list.push({ icon: ICONS.bread, title: "Brot backen", desc: S.inv.flour >= 2 ? "Aus 2 Mehl über dem Feuer." : "Dafür brauchst du 2 Mehl (je 3 Körner — Taste B, Versorgung).",
       enabled: S.inv.flour >= 2, run: function () { craftItem("bread"); } });
     list.push({ icon: ICONS.birchGlue, title: "Birkenkleber herstellen",
@@ -13259,13 +13308,13 @@ function actionsHere() {
       run: function () { craftItem("charcoal"); } });
   }
   if (nearForge()) {
-    ["ironBar", "copperBar", "metalParts"].forEach(function (type) {
+    ["ironBar", "copperBar", "metalParts", "pan"].forEach(function (type) {
       var forgeOption = IA.BirchRules.recipeOption(type, {
         inv: S.inv, nearForge: true
       });
       list.push({ icon: ICONS[type],
         title: IA.Catalogs.recipes[type].label +
-          (type === "metalParts" ? " schmieden" : " schmelzen"),
+          (type === "metalParts" || type === "pan" ? " schmieden" : " schmelzen"),
         desc: forgeOption.enabled
           ? IA.Catalogs.recipes[type].desc
           : forgeOption.reason === "fuel"
@@ -13401,7 +13450,7 @@ function openActionMenu() {
   var list = actionsHere(), at = S.nearTree || S.nearNode || S.nearHole;
   if (list.length < 2) { toast("Hier gibt es gerade nichts auszuwählen."); return; }
   openChoiceMenu(at || { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
-    $("pitTitle").textContent = S.nearTree ? S.nearTree.label
+    $("pitTitle").textContent = S.nearAction && S.nearAction.cooking ? "Am Lagerfeuer" : S.nearTree ? S.nearTree.label
       : isPlantedAppleHole(S.nearHole) ? "Dein Apfelbaum" : "Aktion wählen";
     $("pitSub").textContent = "Was möchtest du tun?";
     list.concat({ title: "Abbrechen", desc: "Doch nichts davon.", enabled: true, run: function () {} }).forEach(function (choice) { wrap.appendChild(menuChoiceButton(choice)); });
@@ -13419,7 +13468,7 @@ function menuChoiceButton(choice) {
   btn.type = "button";
   btn.className = "pitOption";
   btn.disabled = !choice.enabled;
-  var key = choice.enabled ? menuChoices.length + 1 : null;
+  var key = choice.enabled && menuChoices.length < 9 ? menuChoices.length + 1 : null;
   btn.innerHTML = (choice.icon || "") +
     '<span class="pitText"><b>' + choice.title + "</b>" +
     '<span class="pitDesc">' + choice.desc + "</span></span>" +
@@ -14097,6 +14146,7 @@ function saveGame(reason) {
     bandsawKit: true,
     farmingKit: true,
     netKit: true,
+    panKit: true,
     knownItems: knownItems(),
     mineSpots: mineSpots.map(function (spot) {
       return { x: r2(spot.x), y: r2(spot.y), z: r2(spot.z),
@@ -14133,7 +14183,10 @@ function saveGame(reason) {
       smokedCrab: S.inv.smokedCrab || 0,
       flour: S.inv.flour || 0, bread: S.inv.bread || 0, roast: S.inv.roast || 0,
       fishTrap: S.inv.fishTrap || 0, salt: S.inv.salt || 0,
-      saltedFish: S.inv.saltedFish || 0, saltedMeat: S.inv.saltedMeat || 0 },
+      saltedFish: S.inv.saltedFish || 0, saltedMeat: S.inv.saltedMeat || 0,
+      pan: S.inv.pan || 0, grilledFish: S.inv.grilledFish || 0, grilledCrab: S.inv.grilledCrab || 0, grilledFrog: S.inv.grilledFrog || 0,
+      panFish: S.inv.panFish || 0, panMeat: S.inv.panMeat || 0, panCrab: S.inv.panCrab || 0,
+      panFrog: S.inv.panFrog || 0, islandPan: S.inv.islandPan || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     frogs: pondLife.pond.serialize(),
@@ -14336,6 +14389,7 @@ function applySave(d) {
      grain topped up for saves from before the fields. */
   IA.StarterKit.migrateFarming(S, !!d.farmingKit);
   IA.StarterKit.migrateTool(S, "net", !!d.netKit);
+  IA.StarterKit.migratePan(S, !!d.panKit);
   if (S.tools.equipped !== "hand" && !S.tools[S.tools.equipped]) {
     S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
   }
@@ -15856,14 +15910,15 @@ function nearestInteract() {
     var glueOpt = IA.BirchRules.recipeOption("birchGlue", {
       inv: S.inv, nearFire: true
     });
-    var meal = ["roast", "bread"].filter(function (type) {
-      return S.inv[IA.Catalogs.recipes[type].cost.meat ? "meat" : "flour"] >=
-        (IA.Catalogs.recipes[type].cost.meat || IA.Catalogs.recipes[type].cost.flour) &&
-        !craftQueue.some(function (j) { return j.type === type; });
-    })[0];
-    if (meal) {
-      act = { kind: "bake", meal: meal, label: meal === "roast" ? "Fleisch braten" : "Brot backen",
-        prompt: "<b>E</b> — Am Lagerfeuer " + (meal === "roast" ? "Fleisch braten" : "Brot backen (2 Mehl)"),
+    /* One dish possible: E makes it. Several: E asks which. */
+    var meals = IA.CookRules.possible(S.inv).filter(function (type) { return !IA.CookRules.needsPan(type) || S.inv.pan > 0; })
+      .concat(S.inv.flour >= 2 ? ["bread"] : []);
+    if (meals.length > 1) {
+      act = { kind: "choose", cooking: true, label: "Kochen", prompt: "<b>E</b> — Am Lagerfeuer grillen und kochen",
+        x: fire.x, z: fire.z, markerScale: 1.6 };
+    } else if (meals.length) {
+      act = { kind: "bake", meal: meals[0], label: IA.Catalogs.recipes[meals[0]].label,
+        prompt: "<b>E</b> — Am Lagerfeuer " + (meals[0] === "bread" ? "Brot backen (2 Mehl)" : IA.CookRules.DISHES[meals[0]].title),
         x: fire.x, z: fire.z, markerScale: 1.6 };
     } else act = { kind: "glue", label: "Birkenkleber",
       prompt: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen" +
@@ -16203,6 +16258,7 @@ function animateBuildings(dt, tNow) {
     var nightBoost = isNight() ? 1.0 : 0.45;
     fire.light.intensity = 29 * flicker * nightBoost;
   });
+  updateCooking(dt);
   updateFurnaces(dt);
   updateKilns(dt);
   updateForges(dt);

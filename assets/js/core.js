@@ -219,6 +219,15 @@
       fish: { label: "Fisch", plural: "Fische", give: 1, respawn: 150, verb: "fangen" },
       crab: { label: "Krebs", plural: "Krebse", give: 1, respawn: 180, verb: "aufnehmen" },
       frog: { label: "Frosch", plural: "Frösche", give: 1, respawn: 0, verb: "fangen" },
+      pan: { label: "Pfanne", plural: "Pfannen", give: 1, respawn: 0, verb: "schmieden" },
+      grilledFish: { label: "Grillfisch", plural: "Grillfische", give: 1, respawn: 0, verb: "grillen" },
+      grilledCrab: { label: "Gegrillter Krebs", plural: "Gegrillte Krebse", give: 1, respawn: 0, verb: "grillen" },
+      grilledFrog: { label: "Gegrillte Froschschenkel", plural: "Gegrillte Froschschenkel", give: 1, respawn: 0, verb: "grillen" },
+      panFish: { label: "Bratfisch", plural: "Bratfische", give: 1, respawn: 0, verb: "braten" },
+      panMeat: { label: "Steak", plural: "Steaks", give: 1, respawn: 0, verb: "braten" },
+      panCrab: { label: "Gebratener Krebs", plural: "Gebratene Krebse", give: 1, respawn: 0, verb: "braten" },
+      panFrog: { label: "Gebratene Froschschenkel", plural: "Gebratene Froschschenkel", give: 1, respawn: 0, verb: "braten" },
+      islandPan: { label: "Inselpfanne", plural: "Inselpfannen", give: 1, respawn: 0, verb: "kochen" },
       starfish: { label: "Seestern", plural: "Seesterne", give: 1, respawn: 240, verb: "aufnehmen" },
       shell: { label: "Muschel", plural: "Muscheln", give: 1, respawn: 200, verb: "aufnehmen" },
       porcini: { label: "Steinpilz", plural: "Steinpilze", give: 1, respawn: 300, verb: "pflücken" },
@@ -340,6 +349,27 @@
         desc: "Körner zwischen zwei Steinen gemahlen — zum Brotbacken (Taste B, Versorgung)" },
       roast: { label: "Braten", cost: { meat: 1 }, craftTime: 6, requiresFire: true,
         desc: "Rohes Fleisch vom Jagen, am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft; im Schrank einlagerbar" },
+      /* Grilled on a stick over the fire, one piece at a time. */
+      grilledFish: { label: "Grillfisch", cost: { fish: 1 }, craftTime: 6, requiresFire: true,
+        desc: "1 Fisch, am Stock über dem Lagerfeuer gegrillt. Macht satter als roh" },
+      grilledCrab: { label: "Gegrillter Krebs", cost: { crab: 1 }, craftTime: 6, requiresFire: true,
+        desc: "1 Krebs, am Stock über dem Lagerfeuer gegrillt. Macht satter als roh" },
+      grilledFrog: { label: "Gegrillte Froschschenkel", cost: { frog: 1 }, craftTime: 6, requiresFire: true,
+        desc: "1 Frosch, am Stock über dem Lagerfeuer gegrillt. Macht satter als roh" },
+      /* The pan is forged once and never used up. It takes two pieces
+         at a time and gets more out of them than the bare stick. */
+      pan: { label: "Pfanne", cost: { ironBar: 1, branch: 1 }, craftTime: 8, requiresForge: true,
+        desc: "Eiserne Bratpfanne mit Holzgriff, in der Schmiede gemacht. Damit brätst und kochst du am Lagerfeuer; sie wird nie verbraucht" },
+      panFish: { label: "Bratfisch", cost: { fish: 2 }, requiresFire: true, requiresItem: "pan", craftTime: 8, yield: 2,
+        desc: "Ergibt 2 Bratfische: 2 Fische, in der Pfanne am Lagerfeuer knusprig gebraten. Macht satter als gegrillt" },
+      panMeat: { label: "Steak", cost: { meat: 2 }, requiresFire: true, requiresItem: "pan", craftTime: 8, yield: 2,
+        desc: "Ergibt 2 Steaks: 2-mal rohes Fleisch, in der Pfanne am Lagerfeuer gebraten. Macht satter als der Braten am Stock" },
+      panCrab: { label: "Gebratener Krebs", cost: { crab: 2 }, requiresFire: true, requiresItem: "pan", craftTime: 8, yield: 2,
+        desc: "Ergibt 2 gebratene Krebse aus der Pfanne am Lagerfeuer. Macht satter als gegrillt" },
+      panFrog: { label: "Gebratene Froschschenkel", cost: { frog: 2 }, requiresFire: true, requiresItem: "pan", craftTime: 8, yield: 2,
+        desc: "Ergibt 2 Portionen: Schenkel von 2 Fröschen, in der Pfanne am Lagerfeuer gebraten. Macht satter als gegrillt" },
+      islandPan: { label: "Inselpfanne", cost: { fish: 1, meat: 1, porcini: 1 }, requiresFire: true, requiresItem: "pan", craftTime: 12, yield: 2,
+        desc: "Ergibt 2 Portionen: Fisch, Fleisch und Steinpilz zusammen in der Pfanne am Lagerfeuer gekocht. Das beste Essen der Insel" },
       bread: { label: "Brot", cost: { flour: 2 }, craftTime: 8, requiresFire: true,
         desc: "Am Lagerfeuer gebacken. Macht richtig satt und lässt sich im Schrank als Vorrat einlagern" },
       /* A woven fish trap is carried to the water and laid in the
@@ -359,7 +389,7 @@
         craftTime: 4, yield: 2,
         desc: "Ergibt 2-mal gesalzenes Fleisch: 2-mal rohes Fleisch mit 1 Salz einreiben. Macht deutlich satter als rohes Fleisch, hält als Vorrat im Schrank — macht aber durstig" }
     }),
-    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "fishTrap", "salt", "saltedFish", "saltedMeat", "flour", "roast", "bread"]),
+    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "fishTrap", "salt", "saltedFish", "saltedMeat", "flour", "roast", "grilledFish", "grilledCrab", "grilledFrog", "pan", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "bread"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
@@ -586,7 +616,8 @@
      "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
      "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
      "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-     "fishTrap", "salt", "saltedFish", "saltedMeat", "frog"]);
+     "fishTrap", "salt", "saltedFish", "saltedMeat", "frog",
+     "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -978,7 +1009,8 @@
         "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
         "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
         "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-        "fishTrap", "salt", "saltedFish", "saltedMeat", "frog"];
+        "fishTrap", "salt", "saltedFish", "saltedMeat", "frog",
+        "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1640,7 +1672,7 @@
         return { enabled: false, reason: "sea", recipe: recipe };
       }
       if (recipe.requiresItem && (inv[recipe.requiresItem] || 0) < 1) {
-        return { enabled: false, reason: "vessel", recipe: recipe };
+        return { enabled: false, reason: recipe.requiresItem === "pan" ? "pan" : "vessel", recipe: recipe };
       }
       var afford = Object.keys(recipe.cost).every(function (item) {
         return (inv[item] || 0) >= recipe.cost[item];
@@ -1739,6 +1771,47 @@
       return table[type] || 0;
     }
   }
+
+  /**
+   * Cooking at the campfire: fish, meat, crab and frogs are grilled on a
+   * stick, or fried in the pan, which gets more out of the same piece.
+   */
+  class CookRules {
+    static isCooked(type) {
+      return Object.prototype.hasOwnProperty.call(CookRules.DISHES, type);
+    }
+    static hunger(type) { return CookRules.isCooked(type) ? CookRules.DISHES[type].hunger : 0; }
+    static health(type) { return CookRules.isCooked(type) ? CookRules.DISHES[type].health : 0; }
+    static needsPan(type) {
+      return CookRules.isCooked(type) && Catalogs.recipes[type].requiresItem === "pan";
+    }
+    /** Raw pieces that go into a dish. */
+    static ingredients(type) { return Object.keys(Catalogs.recipes[type].cost); }
+    /** Dishes for which everything raw is at hand, with or without a pan. */
+    static possible(inv) {
+      return CookRules.TYPES.filter(function (type) {
+        var cost = Catalogs.recipes[type].cost;
+        return Object.keys(cost).every(function (item) { return ((inv || {})[item] || 0) >= cost[item]; });
+      });
+    }
+    /** The most filling cooked food carried, or null. */
+    static best(inv) {
+      return CookRules.TYPES.filter(function (type) { return ((inv || {})[type] || 0) > 0; })
+        .sort(function (a, b) { return CookRules.hunger(b) - CookRules.hunger(a); })[0] || null;
+    }
+  }
+  CookRules.DISHES = Object.freeze({
+    roast: { title: "Fleisch am Stock braten", hunger: 56, health: 12, done: "Fleisch gebraten", eaten: "Braten gegessen. Das gibt Kraft!" },
+    grilledFish: { title: "Fisch am Stock grillen", hunger: 48, health: 12, done: "Fisch gegrillt", eaten: "Grillfisch gegessen. Schön rauchig!" },
+    grilledCrab: { title: "Krebs am Stock grillen", hunger: 34, health: 9, done: "Krebs gegrillt", eaten: "Gegrillten Krebs gegessen. Ein Leckerbissen!" },
+    grilledFrog: { title: "Froschschenkel am Stock grillen", hunger: 26, health: 7, done: "Froschschenkel gegrillt", eaten: "Gegrillte Froschschenkel gegessen. Schmeckt fast wie Huhn!" },
+    panFish: { title: "Fisch in der Pfanne braten", hunger: 55, health: 14, done: "Fisch in der Pfanne gebraten", eaten: "Bratfisch gegessen. Außen knusprig, innen zart!" },
+    panMeat: { title: "Steak in der Pfanne braten", hunger: 65, health: 15, done: "Steak gebraten", eaten: "Steak gegessen. Das gibt richtig Kraft!" },
+    panCrab: { title: "Krebs in der Pfanne braten", hunger: 40, health: 11, done: "Krebs in der Pfanne gebraten", eaten: "Gebratenen Krebs gegessen. Fein!" },
+    panFrog: { title: "Froschschenkel in der Pfanne braten", hunger: 32, health: 9, done: "Froschschenkel in der Pfanne gebraten", eaten: "Gebratene Froschschenkel gegessen. Zart und knusprig!" },
+    islandPan: { title: "Inselpfanne kochen", hunger: 80, health: 20, done: "Inselpfanne gekocht", eaten: "Inselpfanne gegessen. Das beste Essen der Insel!" }
+  });
+  CookRules.TYPES = Object.freeze(Object.keys(CookRules.DISHES));
 
   /**
    * Salt rules: seawater boiled down in the salt pan leaves salt,
@@ -2067,16 +2140,17 @@
     }
     static get HIDDEN_UNTIL_FOUND() {
       return ItemCatalog.RARE.concat(["meat", "roast", "brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat", "frog"]);
+        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat", "frog"], CookRules.TYPES);
     }
     static categoryOf(type) {
-      if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap") return "tools";
+      if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap" || type === "pan") return "tools";
       var map = {
         pear: "food", plum: "food", cherry: "food", orange: "food", walnut: "food", chestnut: "food", hazelnut: "food",
         coconut: "food", apple: "food", berry: "food", fish: "food",
         crab: "food", frog: "food", grain: "food", flour: "food", bread: "food", smokedFish: "food",
         smokedMeat: "food", smokedCrab: "food", roast: "food",
         saltedFish: "food", saltedMeat: "food",
+        grilledFish: "food", grilledCrab: "food", grilledFrog: "food", panFish: "food", panMeat: "food", panCrab: "food", panFrog: "food", islandPan: "food",
         porcini: "food", chanterelle: "food",
         parasol: "food", russula: "food", meat: "food",
         birchBark: "materials", birchGlue: "materials", branch: "materials",
@@ -2342,7 +2416,8 @@
        test kit never grants them, so they only appear once found. */
     static items() {
       return CabinetStorage.ITEMS.filter(function (type) {
-        return ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
+        /* One pan is enough. */
+        return type !== "pan" && ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
       });
     }
     static apply(state) {
@@ -2381,6 +2456,12 @@
     static migrateTool(state, type, alreadyApplied) {
       if (alreadyApplied) return false;
       state.tools[type] = true;
+      return true;
+    }
+    /** One-time pan for saves from before cooking. */
+    static migratePan(state, alreadyApplied) {
+      if (alreadyApplied) return false;
+      state.inv.pan = Math.max(1, Math.floor(state.inv.pan) || 0);
       return true;
     }
     /**
@@ -2436,7 +2517,8 @@
                charcoal: 0, ironBar: 0, copperBar: 0, metalParts: 0, grain: 5,
                smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0,
                pear: 5, plum: 5, cherry: 5, orange: 5, walnut: 5, chestnut: 5, hazelnut: 5,
-               fishTrap: 5, salt: 0, saltedFish: 0, saltedMeat: 0, frog: 0 },
+               fishTrap: 5, salt: 0, saltedFish: 0, saltedMeat: 0, frog: 0,
+               pan: 1, grilledFish: 0, grilledCrab: 0, grilledFrog: 0, panFish: 0, panMeat: 0, panCrab: 0, panFrog: 0, islandPan: 0 },
         knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
@@ -2473,6 +2555,7 @@
   InselAdventure.SurvivalSystem = SurvivalSystem;
   InselAdventure.SleepRules = SleepRules;
   InselAdventure.SeaLifeRules = SeaLifeRules;
+  InselAdventure.CookRules = CookRules;
   InselAdventure.ForageRules = ForageRules;
   InselAdventure.PalmHabitatRules = PalmHabitatRules;
   InselAdventure.DrinkRules = DrinkRules;
