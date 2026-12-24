@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 require("../assets/js/core.js");
 const { TerrainErosion } = require("../assets/js/terrain-erosion.js");
+require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 
 const terrain = new TerrainModel(new GameConfig("normal"));

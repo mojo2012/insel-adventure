@@ -1,0 +1,264 @@
+/**
+ * Insel Adventure - places the player can walk into.
+ *
+ * CaveField describes a cave as rounded passages between nodes: how far a
+ * point is from the rock, where the floor is and how much daylight arrives.
+ * SolidBoxes holds walls, stairs, decks and roofs of buildings. Both answer
+ * the same questions: what do the feet stand on, how far does a body have to
+ * move out of the wall, and how far may the camera go. No DOM, no Three.js.
+ *
+ * Local frame of a cave: x to the side, y up from the door sill, z out of
+ * the hill (the mouth is at z = 0, the depths have negative z).
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function mix(a, b, t) { return a + (b - a) * t; }
+
+  /* Nodes: [z, x, floor, half width, height]. Every list is one passage. */
+  var FUNNEL = [9, 0, 0, 3.4, 4.6];
+  var PLANS = {
+    small: { paths: [[FUNNEL, [1, 0, 0, 1.6, 2.7], [-3.5, 0, 0, 1.3, 2.4], [-7.5, 0.6, 0.05, 3.2, 3.1]]] },
+    store: { paths: [[FUNNEL, [1, 0, 0, 1.7, 2.6], [-3.5, 0, 0, 1.3, 2.3], [-7, -0.6, 0, 2.7, 2.8], [-11, -3.4, 0.2, 2.1, 2.5]]] },
+    home: {
+      paths: [[FUNNEL, [1, 0, 0, 1.7, 2.8], [-3.5, 0, 0, 1.35, 2.4], [-8, 0, 0.05, 3.7, 3.2]],
+        [[-8, 0, 0.05, 1.4, 2.4], [-11, -4, 0.35, 1.25, 2.2], [-13, -7, 0.4, 2.7, 2.7]]],
+      windows: [[[-7.5, 2.4, 1.0, 0.95, 1.5], [6, 4.6, 0.85, 1.4, 1.9]]]
+    },
+    hall: {
+      paths: [[FUNNEL, [1, 0, 0, 2.5, 3.8], [-4, 0, 0, 2.1, 3.3], [-12, 0, 0, 5.6, 5.2]],
+        [[-12, 0, 0, 2, 2.6], [-18, 2, 0.8, 1.5, 2.5], [-22, 3, 1.1, 3.0, 3.1]]],
+      windows: [[[-11, 4.2, 1.0, 1.1, 1.7], [6, 6.6, 0.85, 1.6, 2.2]], [[-11, -4.2, 1.0, 1.1, 1.7], [6, -6.6, 0.85, 1.6, 2.2]]]
+    },
+    crack: { /* A narrow way down to a dome. */
+      paths: [[FUNNEL, [0, 0, 0, 1.35, 2.4], [-6, -1, -0.6, 1.4, 2.5], [-12, 3, -1.8, 1.6, 2.8], [-19, 1, -3.0, 1.4, 2.5], [-27, -3, -3.6, 6.2, 6.4]],
+        [[-27, -3, -3.6, 1.8, 2.6], [-34, -8, -3.2, 2.7, 3.0]]]
+    },
+    tomb: {
+      paths: [[FUNNEL, [0, 0, 0, 1.3, 2.5], [-7, 1, -0.3, 1.4, 2.5], [-14, -1, -1.0, 3.6, 3.6], [-20, -1, -1.0, 1.3, 2.4], [-27, 0, -1.2, 4.6, 4.4]]]
+    },
+    pool: {
+      paths: [[FUNNEL, [0, 0, 0, 2.0, 3.0], [-8, 2, -0.8, 1.7, 2.8], [-16, 4, -2.2, 2.4, 3.4], [-26, 0, -3.0, 7.0, 7.0]]],
+      pool: [-28, 0, -3.35, 4.6]
+    },
+    mine: {
+      paths: [[FUNNEL, [0, 0, 0, 1.75, 2.9], [-14, 0, -0.4, 1.7, 2.8], [-26, 1, -1.0, 1.7, 2.8], [-35, 1, -1.4, 3.8, 3.8]],
+        [[-14, 0, -0.4, 1.4, 2.5], [-20, -7, -0.8, 1.45, 2.5], [-24, -12, -1.0, 2.9, 3.0]],
+        [[-26, 1, -1.0, 1.4, 2.5], [-30, 7, -1.2, 1.4, 2.4], [-32, 11, -1.3, 1.5, 2.3]]],
+      square: true
+    }
+  };
+
+  class CaveField {
+    /** groundAt(x, z) is the terrain height; noise a NoiseField. */
+    constructor(place, plan, groundAt, noise) {
+      this.place = place;
+      this.plan = PLANS[plan];
+      this.planName = plan;
+      this.groundAt = groundAt;
+      this.noise = noise;
+      this.seed = place.x * 0.13 + place.z * 0.07;
+      var paths = this.plan.paths.concat(this.plan.windows || []), segments = this.segments = [];
+      var box = this.bounds = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: 2.5 };
+      paths.forEach(function (path) {
+        path.forEach(function (n, i) {
+          if (i + 1 < path.length) segments.push([n, path[i + 1]]);
+          if (n[0] > 5 && n[3] > 3) return;
+          box.x0 = Math.min(box.x0, n[1] - n[3] - 1.6); box.x1 = Math.max(box.x1, n[1] + n[3] + 1.6);
+          box.y0 = Math.min(box.y0, n[2] - 1.2); box.y1 = Math.max(box.y1, n[2] + n[4] + 1.6);
+          box.z0 = Math.min(box.z0, n[0] - n[3] - 1.6);
+        });
+      });
+      var door = this.plan.paths[0][1];
+      this.door = { r: door[3], h: door[4] };
+      box.x0 = Math.min(box.x0, -door[3] - 4.4); box.x1 = Math.max(box.x1, door[3] + 4.4);
+      box.y1 = Math.max(box.y1, door[4] + 4.4);
+      this.reach = Math.max(-box.z0, box.x1, -box.x0) + 10;
+      this.at = { floor: 0, wall: 0, size: 1 };
+    }
+    toLocal(x, z) {
+      var p = this.place, dx = x - p.x, dz = z - p.z;
+      return { x: dx * p.uz - dz * p.ux, z: dx * p.ux + dz * p.uz };
+    }
+    toWorld(x, z) {
+      var p = this.place;
+      return { x: p.x + x * p.uz + z * p.ux, z: p.z - x * p.ux + z * p.uz };
+    }
+    near(x, z, margin) { return Math.hypot(x - this.place.x, z - this.place.z) < this.reach + (margin || 0); }
+
+    /** Distance to the walls (negative in the open) and the floor below. */
+    probe(x, y, z) {
+      var wall = 1e9, size = 1, floorSum = 0, weight = 0, square = this.plan.square ? 5 : 2.6;
+      for (var i = 0; i < this.segments.length; i++) {
+        var a = this.segments[i][0], b = this.segments[i][1], dz = b[0] - a[0], dx = b[1] - a[1];
+        var t = clamp(((z - a[0]) * dz + (x - a[1]) * dx) / (dz * dz + dx * dx), 0, 1), e = t * t * (3 - 2 * t);
+        var d = Math.hypot(z - a[0] - dz * t, x - a[1] - dx * t), r = mix(a[3], b[3], e), h = mix(a[4], b[4], e), f = mix(a[2], b[2], t);
+        var up = Math.max(0, y - f), q = Math.pow(Math.pow(d / r, square) + Math.pow(up / h, square), 1 / square);
+        var dist = (q - 1) * Math.min(r, h);
+        /* A window sill is above the floor of the room. */
+        if (y < f) dist = Math.max(dist, f - y);
+        if (dist < wall) size = r;
+        var k = Math.exp(-5 * Math.max(0, d / r - 0.6)) + 1e-9;
+        if (i < this.segments.length - (this.plan.windows || []).length) { floorSum += f * k; weight += k; }
+        var s = clamp(0.5 + (wall - dist) / 1.0, 0, 1);
+        wall = wall > 1e8 ? dist : mix(wall, dist, s) - 0.25 * s * (1 - s);
+      }
+      this.at.floor = floorSum / weight;
+      this.at.wall = wall;
+      this.at.size = size;
+      return this.at;
+    }
+    floorLocal(x, z) {
+      var plan = this.plan, y = this.probe(x, 1, z).floor;
+      if (plan.pool) y -= 1.0 * clamp(1.15 - Math.hypot(z - plan.pool[0], x - plan.pool[1]) / plan.pool[3], 0, 0.7);
+      return y + 0.03 + 0.035 * this.noise.value(x * 0.9 + this.seed, z * 0.9);
+    }
+    /** Distance to the rough rock wall, negative inside the cave. */
+    wallLocal(x, y, z) {
+      var wall = this.probe(x, y, z).wall;
+      if (wall > 1.5 || wall < -2.5) return wall;
+      /* Narrow windows are cut cleaner than wide halls. */
+      var n = this.noise, s = this.seed, rough = (this.plan.square ? 0.6 : 1) * clamp((this.at.size - 0.4) / 1.4, 0.25, 1);
+      var layer = y * 1.5 + 0.8 * n.value(x * 0.25 + s, z * 0.25), step = layer - Math.floor(layer);
+      return wall + rough * (0.24 * n.value(x * 0.55 + y * 0.31 + s, z * 0.55 - y * 0.27) + 0.13 * n.value(x * 1.4 - y * 1.1, z * 1.4 + y * 0.9 + s) +
+        0.10 * (step - 0.5) * (0.5 + n.value(s, layer - step)));
+    }
+    caveLocal(x, y, z) { return Math.max(this.wallLocal(x, y, z), this.floorLocal(x, z) - y); }
+
+    /** Rock around the mouth, rough and layered. */
+    outcropLocal(x, y, z) {
+      var r = this.door.r + (this.plan.square ? 2.0 : 2.7), h = this.door.h + (this.plan.square ? 1.3 : 2.0), n = this.noise, s = this.seed;
+      var q = Math.pow(Math.pow(Math.abs(x) / r, 3) + Math.pow(Math.max(0, y) / h, 3) + Math.pow(Math.abs(z + 2.6) / 3.3, 3), 1 / 3);
+      var layer = y * 0.9 + 0.7 * n.value(x * 0.3 + s, z * 0.3 + 5), step = layer - Math.floor(layer);
+      return (q - 1) * 3.0 + 0.75 * n.value(x * 0.42 + s, y * 0.42 + z * 0.35) + 0.30 * n.value(x * 1.1 + z * 0.8, y * 1.1 + s) + 0.32 * (step - 0.5);
+    }
+    /** Positive in the air, negative in rock; skin tells hidden soil surface. */
+    solidLocal(x, y, z) {
+      var world = this.toWorld(x, z), soil = (y + this.place.h - this.groundAt(world.x, world.z) + 0.15) * 0.75;
+      return Math.max(Math.min(soil, z > -7 ? this.outcropLocal(x, y, z) : 9), -this.caveLocal(x, y, z));
+    }
+    isSkin(x, y, z) {
+      return this.caveLocal(x, y, z) > 0.55 && (z < -7 || this.outcropLocal(x, y, z) > 0.12);
+    }
+
+    /** Share of daylight at a point: through the mouth and the windows. */
+    daylight(x, y, z) {
+      if (z > 0.5) return 1;
+      var d = Math.hypot(Math.max(0, -1 - z), x * 0.8), light = 1 / (1 + Math.pow(d / (this.plan.windows ? 8 : 5), 2.4));
+      if (this.plan.paths[0].length > 4) light *= Math.exp(Math.min(0, z + 4) * 0.14);
+      (this.plan.windows || []).forEach(function (w) {
+        d = Math.hypot(z + 1, (x - w[1][1]) * 0.9, (y - 2) * 0.5);
+        light = Math.max(light, 0.9 / (1 + Math.pow(d / 11, 2.4)));
+      });
+      return Math.max(0.012, light);
+    }
+
+    /** In the open space of the cave with the feet at height y? */
+    contains(x, z, y) {
+      if (!this.near(x, z)) return false;
+      var l = this.toLocal(x, z);
+      return l.z < 2.5 && l.z > this.bounds.z0 && this.probe(l.x, y - this.place.h + 0.9, l.z).wall < 0.25;
+    }
+    /** Floor for feet at height y, or null outside of the cave. */
+    floorAt(x, z, y) {
+      if (!this.contains(x, z, y)) return null;
+      var l = this.toLocal(x, z);
+      return this.floorLocal(l.x, l.z) + this.place.h;
+    }
+    /** Keeps a body in the open space; returns world x and z. */
+    resolve(x, z, y, radius) {
+      if (!this.contains(x, z, y)) return null;
+      var l = this.toLocal(x, z), h = y - this.place.h + 1.1, e = 0.12;
+      for (var i = 0; i < 4 && l.z < 0.8; i++) {
+        var d = this.wallLocal(l.x, h, l.z) + radius;
+        if (d <= 0) break;
+        var gx = this.wallLocal(l.x + e, h, l.z) - this.wallLocal(l.x - e, h, l.z), gz = this.wallLocal(l.x, h, l.z + e) - this.wallLocal(l.x, h, l.z - e);
+        var g = Math.hypot(gx, gz) || 1;
+        d = Math.min(d, 0.3);
+        l.x -= gx / g * d; l.z -= gz / g * d;
+      }
+      return this.toWorld(l.x, l.z);
+    }
+    /** Is a camera at this point free of rock? */
+    open(x, y, z, margin) {
+      var l = this.toLocal(x, z), h = y - this.place.h;
+      if (l.z > 0.5) return true;
+      return this.wallLocal(l.x, h, l.z) < -margin && h > this.floorLocal(l.x, l.z) + margin;
+    }
+  }
+
+  /* ---------- Buildings ---------- */
+  var CELL = 12, STEP = 0.62;
+
+  class SolidBoxes {
+    constructor() { this.cells = {}; this.count = 0; }
+    /**
+     * Box around x, z with half sizes hx, hz, turned by rot, from y0 to y1.
+     * With y2 the top is a ramp from y1 at -hz to y2 at +hz.
+     */
+    add(box) {
+      var c = box.cos = Math.cos(box.rot || 0), s = box.sin = Math.sin(box.rot || 0);
+      var ex = Math.abs(c) * box.hx + Math.abs(s) * box.hz + 0.5, ez = Math.abs(s) * box.hx + Math.abs(c) * box.hz + 0.5;
+      if (box.y2 == null) box.y2 = box.y1;
+      for (var i = Math.floor((box.x - ex) / CELL); i <= Math.floor((box.x + ex) / CELL); i++) {
+        for (var k = Math.floor((box.z - ez) / CELL); k <= Math.floor((box.z + ez) / CELL); k++) {
+          (this.cells[i + "," + k] = this.cells[i + "," + k] || []).push(box);
+        }
+      }
+      this.count++;
+      return box;
+    }
+    at(x, z) { return this.cells[Math.floor(x / CELL) + "," + Math.floor(z / CELL)]; }
+    static top(b, lz) { return mix(b.y1, b.y2, clamp((lz + b.hz) / (2 * b.hz), 0, 1)); }
+    /** Highest top a foot at height y can stand on or step onto, or null. */
+    floorAt(x, z, y) {
+      var list = this.at(x, z), best = null;
+      if (!list) return null;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i], dx = x - b.x, dz = z - b.z, lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
+        if (Math.abs(lx) > b.hx || Math.abs(lz) > b.hz) continue;
+        var top = SolidBoxes.top(b, lz);
+        if (top <= y + STEP && (best === null || top > best)) best = top;
+      }
+      return best;
+    }
+    /** Pushes a body of a radius out of walls between knee and head. */
+    resolve(x, z, y, radius) {
+      var list = this.at(x, z);
+      if (!list) return { x: x, z: z };
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i], dx = x - b.x, dz = z - b.z, lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
+        var ox = b.hx + radius - Math.abs(lx), oz = b.hz + radius - Math.abs(lz);
+        if (ox <= 0 || oz <= 0 || SolidBoxes.top(b, lz) <= y + STEP || b.y0 >= y + 1.65) continue;
+        if (ox < oz) lx += lx < 0 ? -ox : ox; else lz += lz < 0 ? -oz : oz;
+        x = b.x + lx * b.cos + lz * b.sin; z = b.z - lx * b.sin + lz * b.cos;
+      }
+      return { x: x, z: z };
+    }
+    /** Lowest underside above a point, or null under the open sky. */
+    ceilingAt(x, z, y) {
+      var list = this.at(x, z), best = null;
+      if (!list) return null;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i], dx = x - b.x, dz = z - b.z;
+        if (Math.abs(dx * b.cos - dz * b.sin) <= b.hx && Math.abs(dx * b.sin + dz * b.cos) <= b.hz && b.y0 > y && (best === null || b.y0 < best)) best = b.y0;
+      }
+      return best;
+    }
+    open(x, y, z, margin) {
+      var list = this.at(x, z);
+      if (!list) return true;
+      for (var i = 0; i < list.length; i++) {
+        var b = list[i], dx = x - b.x, dz = z - b.z, lz = dx * b.sin + dz * b.cos;
+        if (Math.abs(dx * b.cos - dz * b.sin) < b.hx + margin && Math.abs(lz) < b.hz + margin && y > b.y0 - margin && y < SolidBoxes.top(b, lz) + margin) return false;
+      }
+      return true;
+    }
+  }
+
+  InselAdventure.Interiors = { CaveField: CaveField, SolidBoxes: SolidBoxes, PLANS: PLANS };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Interiors;
+})(typeof globalThis !== "undefined" ? globalThis : this);

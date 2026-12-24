@@ -34,7 +34,7 @@
         var raw = this.storage.getItem(this.key);
         if (!raw) return null;
         var data = JSON.parse(raw);
-        if (!data || [1, 2, 3, 4, this.version].indexOf(data.v) < 0) return null;
+        if (!data || [1, 2, 3, 4, 5, this.version].indexOf(data.v) < 0) return null;
         if (!isFinite(data.px) || !isFinite(data.pz) ||
             Math.abs(data.px) > 6500 || Math.abs(data.pz) > 6500) return null;
         return data;
@@ -68,10 +68,11 @@
   // Version 3 adds islandSize and streamed-forest felling state. Versions 1
   // and 2 migrate to the normal island size; their position, inventory,
   // buildings and progress are kept.
-  // Versions 4 (eroded terrain) and 5 (new outline of the island) moved
+  // Versions 4 (eroded terrain), 5 (new outline of the island) and 6 (great
+  // cliff, sites of the old places) moved
   // trees, stones and other things, so what older saves note about single
   // trees, boulders and gathered things is dropped; everything else is kept.
-  SaveGameRepository.VERSION = 5;
+  SaveGameRepository.VERSION = 6;
 
   InselAdventure.SaveGameRepository = SaveGameRepository;
 

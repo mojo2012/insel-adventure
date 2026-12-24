@@ -1,0 +1,98 @@
+/**
+ * Insel Adventure - rock face of the great sea cliff.
+ *
+ * The ground grid is too coarse for a wall that rises tens of metres within a
+ * few steps. This sheet of rock stands just in front of it, with fissures,
+ * hard and soft layers and broken blocks, and leaves the cave doors open.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function smooth(a, b, v) { v = clamp01((v - a) / (b - a)); return v * v * (3 - 2 * v); }
+
+  /**
+   * o: { places (TerrainPlaces), noise, ground(x, z), fields (CaveFields of
+   * the dwellings), material, step } - returns { mesh, spots } where spots are
+   * places on the face for plants.
+   */
+  function create(THREE, o) {
+    var CLIFF = InselAdventure.TerrainPlaces.CLIFF, frame = o.places.cliff, n = o.noise, step = o.step || 1.2;
+    var pos = [], idx = [], col = [], keep = [], spots = [];
+    function height(a, s) { var p = o.places.coastPoint(frame, a, s); return o.ground(p.x, p.z); }
+
+    /** One sheet; low(a) and high(a) in metres, s0..s1 the way inland. */
+    function sheet(from, to, low, high, s0, s1, rows) {
+      var columns = Math.round((to - from) / step), first = pos.length / 3, i, k, line = [];
+      for (i = 0; i <= columns; i++) {
+        var a = from + (to - from) * i / columns, y0 = low(a), y1 = high(a), s = s0, row = [], last = height(a, s0);
+        for (k = 0; k <= rows; k++) {
+          var y = mix(y0, y1, k / rows);
+          while (s < s1 && last < y) { s += 0.4; last = height(a, s); }
+          row.push(s);
+        }
+        line.push({ a: a, y0: y0, y1: y1, s: row });
+      }
+      for (i = 0; i <= columns; i++) {
+        for (k = 0; k <= rows; k++) {
+          var c = line[i], w = c.s[k], f = k / rows, reach = Math.ceil(5 / step);
+          for (var q = -reach; q <= reach; q++) { var other = line[i + q]; if (other) w = Math.min(w, other.s[k] + Math.abs(q) * step * 0.25); }
+          y = mix(c.y0, c.y1, f);
+          var near = 1e9, open = false, p = o.places.coastPoint(frame, c.a, w);
+          o.fields.forEach(function (field) {
+            if (Math.abs(field.place.a - c.a) > 20) return;
+            var l = field.toLocal(p.x, p.z), h = y - field.place.h, d = Math.max(Math.abs(l.x) - field.door.r - 1.6, h - field.door.h - 1.2);
+            near = Math.min(near, d);
+            if (h > -1 && h < 7) { var hole = field.caveLocal(l.x, h, Math.min(l.z, 1)); near = Math.min(near, hole - 0.3); if (hole < 0.45) open = true; }
+            if (d < 0) open = true;
+          });
+          /* Fissures from top to bottom, layers across, blocks between. */
+          var layer = y * 0.33 + 0.8 * n.value(c.a * 0.03, y * 0.05 + 7), bench = layer - Math.floor(layer);
+          var crack = Math.pow(1 - Math.abs(n.value(c.a * 0.075 + 3, y * 0.012 + 1)), 5), thin = Math.pow(1 - Math.abs(n.value(c.a * 0.23 + 9, y * 0.05)), 6);
+          var out = 1.2 + 1.6 * n.value(c.a * 0.035 + 50, y * 0.045) + 0.7 * n.value(c.a * 0.16, y * 0.22 + 30) + 0.25 * n.value(c.a * 0.6, y * 0.7) +
+            0.75 * (smooth(0, 0.35, bench) - smooth(0.8, 1, bench)) - 2.2 * crack - 0.8 * thin + 0.5 * Math.sign(n.value(c.a * 0.11 + 5, y * 0.16 + 60));
+          out = Math.max(0.15, out * smooth(0, 0.10, f) * smooth(1, 0.93, f)) * smooth(0, 7, near) + 0.12;
+          if (f > 0.985) out = -1.6;
+          if (f === 0) out = 0.5;
+          p = o.places.coastPoint(frame, c.a, w - out);
+          pos.push(p.x, y, p.z);
+          var wet = smooth(3.2, 0.6, y), tone = 1 - 0.30 * crack - 0.22 * thin + 0.10 * (bench - 0.5);
+          col.push(tone * mix(1, 0.52, wet), tone * mix(0.97, 0.52, wet), tone * mix(0.90, 0.50, wet));
+          keep.push(open ? 0 : 1);
+          if (!open && f > 0.15 && f < 0.95 && bench > 0.86 && n.hash(i, k) > 0.965 && near > 3) spots.push([p.x, y, p.z]);
+          if (i < columns && k < rows) {
+            var at = first + i * (rows + 1) + k, r = at + rows + 1;
+            idx.push(at, at + 1, r, r, at + 1, r + 1);
+          }
+        }
+      }
+    }
+    function ledge(a) { return height(a, 17); }
+    function land(a) { return height(a, 42) + 0.2; }
+    var end = CLIFF.half + CLIFF.up + 4, start = -CLIFF.half - CLIFF.down - 6;
+    sheet(-CLIFF.half - 70, end, function (a) { return ledge(a) - 0.6; }, land, 18, 44, 24);
+    sheet(start, end, function () { return -3; }, function (a) { return Math.max(-1, ledge(a) - 0.1); }, -8, 16, 20);
+    sheet(end - 3, CLIFF.half + 270, function () { return -3; }, land, -8, 42, 40);
+
+    var tris = [];
+    for (var i = 0; i < idx.length; i += 3) if (keep[idx[i]] + keep[idx[i + 1]] + keep[idx[i + 2]] === 3) tris.push(idx[i], idx[i + 1], idx[i + 2]);
+    var g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(tris);
+    g.computeVertexNormals();
+    /* The sheet has to face the sea whichever way it was wound. */
+    var out3 = o.places.coastPoint(frame, 0, -1), sum = 0, nor = g.attributes.normal;
+    for (i = 0; i < nor.count; i += 97) sum += nor.getX(i) * out3.x + nor.getZ(i) * out3.z;
+    if (sum < 0) { for (i = 0; i < tris.length; i += 3) { var t = tris[i]; tris[i] = tris[i + 1]; tris[i + 1] = t; } g.setIndex(tris); g.computeVertexNormals(); }
+    var mesh = new THREE.Mesh(g, o.material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.name = "cliff";
+    return { mesh: mesh, spots: spots };
+  }
+
+  InselAdventure.CliffModel = { create: create };
+})(typeof window !== "undefined" ? window : globalThis);

@@ -194,13 +194,14 @@
    * Terrain material. The geometry carries aGround: meadow, sand or gravel,
    * and forest-floor amounts per vertex.
    */
-  function surface(material, tex, pits) {
+  function surface(material, tex, pits, doors) {
     material.onBeforeCompile = function (shader) {
       shader.uniforms.uMeadow = { value: tex.meadow };
       shader.uniforms.uLitter = { value: tex.litter };
       shader.uniforms.uSand = { value: tex.sand };
       shader.uniforms.uGravel = { value: tex.gravel };
       shader.uniforms.uPits = pits;
+      shader.uniforms.uDoors = doors;
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = aGround;\nvSurface = position;\nvUp = normal.y;");
@@ -212,6 +213,7 @@
           "varying vec3 vSurface;",
           "varying float vUp;",
           "uniform vec4 uPits[" + pits.value.length + "];",
+          "uniform vec4 uDoors[" + doors.value.length + "];",
           "float gSurfaceHeight = 0.0;"].join("\n"))
         .replace("#include <clipping_planes_fragment>", [
           "#include <clipping_planes_fragment>",
@@ -222,6 +224,17 @@
           "    float a = atan(off.y, off.x);",
           "    float edge = " + InselAdventure.PitModel.RADIUS.toFixed(3) + " * (1.02 + 0.07 * sin(a * 3.0 + uPits[i].z) + 0.05 * sin(a * 5.0 + uPits[i].w));",
           "    if (length(off) < edge) discard;",
+          "  }",
+          "}",
+          "/* And in front of caves: a passage widens from inside (xy) to outside (zw). */",
+          "for (int i = 0; i < " + doors.value.length + "; i += 2) {",
+          "  vec2 along = uDoors[i].zw - uDoors[i].xy, off = vSurface.xz - uDoors[i].xy;",
+          "  float s = dot(off, along) / dot(along, along);",
+          "  if (s > 0.0 && s < 1.0) {",
+          "    vec4 door = uDoors[i + 1];",
+          "    float wide = mix(door.y, door.z, max(0.0, s - door.w) / (1.0 - door.w)) + 0.25;",
+          "    vec2 at = vec2(length(off - along * s) / wide, (vSurface.y - door.x) / (wide * 1.62));",
+          "    if (at.y > 0.02 && pow(at.x, 2.6) + pow(at.y, 2.6) < 1.0) discard;",
           "  }",
           "}"].join("\n"))
         .replace("#include <color_fragment>", [

@@ -575,6 +575,10 @@
         }
         if (input.fishing && !input.reeling) { p.srx += 0.03; p.nry *= 0.3; p.nrx = 0.05; }
       }
+      if (input.torch && !full && (state === "walk" || state === "air")) {
+        /* The torch is held up beside the head and swings little. */
+        p.alx = p.alx * 0.12 - 1.02; p.alz = 0.30; p.el = -1.05 + p.el * 0.08;
+      }
       if (spec && spec.upper && state !== "swim") handToMouth(p, action, action.t);
       fade = fadeTime ? Math.min(1, fade + dt / fadeTime) : 1;
       blend(current, from, p, smooth(0, 1, fade));

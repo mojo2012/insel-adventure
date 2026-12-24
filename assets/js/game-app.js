@@ -214,6 +214,11 @@ var groundTex = IA.GroundCover.textures(THREE);
 /* Nearest open pits: x, z and outline phases; unused slots lie far away. */
 var pitUniform = { value: [] };
 for (var pitSlot = 0; pitSlot < 6; pitSlot++) pitUniform.value.push(new THREE.Vector4(1e7, 1e7, 0, 0));
+/* Cave mouths and windows: two entries each, see GroundCover.surface. */
+var doorUniform = { value: [] };
+for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THREE.Vector4(1e7, 1e7, 1e7 + 1, 1e7));
+/** Reserved for a village, temple, cave ...: nothing is planted or strewn. */
+function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
 var groundColors, groundAttrs;
 
@@ -371,7 +376,9 @@ var groundColors, groundAttrs;
   var terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.98, metalness: 0, envMapIntensity: 0.10
   });
-  IA.GroundCover.surface(terrainMat, groundTex, pitUniform);
+  /* The hillside around a cave mouth is outside, see CAVE_GLSL. */
+  terrainMat.defines = Object.assign({ OPEN_GROUND: "" }, terrainMat.defines);
+  IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform);
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTextures,
     "1.0 - smoothstep(0.80, 0.94, worldN.y)", H(118), { object: false });
@@ -1892,7 +1899,7 @@ function thinTrees() {
   function rank(tree) { return (tree.giant ? 1000 : tree.type === "apple" ? 500 : 0) + tree.height; }
   treeRegistry.slice().sort(function (a, b) { return rank(b) - rank(a) || a.id - b.id; }).forEach(function (tree) {
     var room = IA.TreeSpacingRules.radiusFor(tree.height, tree.type);
-    if (!treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, tree.collider.r + 0.2)) {
+    if (siteTaken(tree.x, tree.z, 2) || !treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, tree.collider.r + 0.2)) {
       tree.removed = true;
       instanceBatcher.drop(tree.entries);
       collisionGrid.remove(tree.collider);
@@ -2104,7 +2111,7 @@ function addGiantTree(x, z, kind) {
   return tree;
 }
 function addBush(x, z, s) {
-  if (groundSlope(x, z) > 1.0) return;
+  if (groundSlope(x, z) > 1.0 || siteTaken(x, z)) return;
   var blobs = rng() > 0.4 ? 3 : 2;
   for (var i = 0; i < blobs; i++) {
     var rad = (0.65 + rng() * 0.5) * s;
@@ -2116,7 +2123,7 @@ function addBush(x, z, s) {
 }
 var UNDER_COLS = [0xb9d69c, 0xa8cc8e, 0xc6e0aa, 0x9fc488];
 function addUnderstory(x, z, s) {
-  if (groundSlope(x, z) > 1.0) return;
+  if (groundSlope(x, z) > 1.0 || siteTaken(x, z)) return;
   var rad = (0.55 + rng() * 0.6) * s;
   var y = groundBaseY(x, z, rad * 0.7);
   addInstance("shrub", x, y + rad * 0.42, z,
@@ -2141,6 +2148,7 @@ function addReedCluster(x, z) {
   }
 }
 function addRock(x, z, s) {
+  if (siteTaken(x, z, s)) return;
   var y = groundBaseY(x, z, s * 0.7);
   addInstance("rock", x, y + s * 0.08, z,
     qEuler(rng() * 3, rng() * 3, rng() * 3),
@@ -2685,7 +2693,7 @@ function stoneBoulderSpot(x, z, s, minGap) {
   if (coastDist(x, z) > 0.988) return false;
   if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < 72) return false;
   if (trailDist(x, z) < s + 9) return false;
-  if (landmarkDist(x, z) < 34) return false;
+  if (landmarkDist(x, z) < 34 || siteTaken(x, z, s + 1)) return false;
   var ri = riverInfo(x, z);
   if (ri && !ri.dry && ri.dist < 11) return false;
   for (var i = 0; i < boulders.length; i++) {
@@ -2873,7 +2881,7 @@ function updateBoulderVisibility(cx, cz) {
             Math.hypot(p.x - SPAWN.x, p.z - SPAWN.z) < 42 ||
             (sri && !sri.dry && sri.dist < 6.5)) continue;
         s = 0.16 + rand() * rand() * 0.58;
-        addInstance("rock", p.x, groundBaseY(p.x, p.z, s * 0.6) + s * 0.14,
+        if (!siteTaken(p.x, p.z, 1)) addInstance("rock", p.x, groundBaseY(p.x, p.z, s * 0.6) + s * 0.14,
           p.z, qEuler(rand() * 3, rand() * 3, rand() * 3),
           s * (0.85 + rand() * 0.6), s * (0.55 + rand() * 0.45),
           s * (0.85 + rand() * 0.6),
@@ -2914,7 +2922,7 @@ function updateBoulderVisibility(cx, cz) {
       if (groundH(bx, bz) < 0.5 || trailDist(bx, bz) < 6 ||
           Math.hypot(bx - SPAWN.x, bz - SPAWN.z) < 30) continue;
       var bs = 0.18 + rand() * rand() * 0.62;
-      addInstance("rock", bx, groundBaseY(bx, bz, bs * 0.6) + bs * 0.14, bz,
+      if (!siteTaken(bx, bz, 1)) addInstance("rock", bx, groundBaseY(bx, bz, bs * 0.6) + bs * 0.14, bz,
         qEuler(rand() * 3, rand() * 3, rand() * 3),
         bs * (0.85 + rand() * 0.6), bs * (0.55 + rand() * 0.45),
         bs * (0.85 + rand() * 0.6), pick(ROCK_COLS));
@@ -3364,7 +3372,7 @@ function sampleGround(x, z, out) {
   out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
   /* Marram grass in small clumps on the upper beach. */
   out.dune = 0;
-  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z)) { out.meadow = 0; return; }
+  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z)) { out.meadow = 0; return; }
   if (at(groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
     var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
     /* Clumps between the stones, thicker away from the middle of a trail. */
@@ -4033,7 +4041,7 @@ var forage = IA.Forage.create(THREE, {
 var ITEMS = IA.Catalogs.items;
 var nodes = [], nodeCells = {};
 function addNode(type, x, z) {
-  if (terrain.waterDepthAt(x, z) > 0.2) return;
+  if (terrain.waterDepthAt(x, z) > 0.2 || siteTaken(x, z)) return;
   var y = groundH(x, z);
   var refs = [], bushes = [];
   var k, ref;
@@ -4342,7 +4350,7 @@ withStoneRng(function () {
 var seaRocks = IA.SeaRocks.create(THREE, {
   world: { terrain: terrain, clearOf: function (x, z, r) {
     return Math.hypot(x - SPAWN.x, z - SPAWN.z) > 52 + r &&
-      Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 14 + r &&
+      Math.hypot(x - LIGHTHOUSE.x, z - LIGHTHOUSE.z) > 14 + r && !siteTaken(x, z, r) && terrain.places.seaFree(x, z, r) &&
       wrecks.every(function (w) { return Math.hypot(x - w.x, z - w.z) > 13 + r; }) &&
       nodes.every(function (n) { return Math.abs(n.x - x) > r + 1.5 || Math.abs(n.z - z) > r + 1.5; }) &&
       boulders.every(function (b) { return Math.hypot(b.x - x, b.z - z) > r + b.s; });
@@ -4387,6 +4395,16 @@ var softSprite = (function () {
 })();
 
 /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
+/* Caves, mine, old buildings and what there is to find in them. */
+var places = IA.Places.create(THREE, {
+  terrain: terrain, nature: nature, sandMap: groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
+  ground: groundH, doors: doorUniform
+});
+scene.add(places.group);
+places.buildAll();
+/* Everything that can be discovered and is then shown on the map. */
+var SIGHTS = LANDMARKS.concat(places.sights);
+
 var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [];
 
 function buildCampfire(x, z) {
@@ -4708,7 +4726,9 @@ function hutGroundAt(px, pz, py) {
 /* What the player's feet stand on: ground, pits and their heaps, hut floors
    and the sand inside a stranded boat. */
 function standingHeight(x, z, y) {
-  var h = groundH(x, z);
+  var h = groundH(x, z), inside = y == null ? null : places.floorAt(x, z, y);
+  /* A cave floor lies below the terrain, a deck above it. */
+  if (inside !== null && (inside > h || places.caveAt(x, z, y))) return inside;
   for (var i = 0; i < holes.length; i++) {
     var hole = holes[i], dx = x - hole.x, dz = z - hole.z;
     if (hole.pit && dx * dx + dz * dz < 6) h += hole.pit.userData.heightAt(dx, dz);
@@ -5363,7 +5383,7 @@ function toggleInventory(force) {
     invSignature = "";
   }
   $("invOverlay").classList.toggle("open", open);
-  if (open) refreshInventoryPanel(true);
+  if (open) { refreshInventoryPanel(true); refreshFinds(); }
   refreshRail();
 }
 function applyPlanVisibility() {
@@ -5811,7 +5831,7 @@ function toast(msg) {
 }
 
 function foundLandmarks() {
-  return LANDMARKS.filter(function (lm) { return lm.found; }).length;
+  return SIGHTS.filter(function (lm) { return lm.found; }).length;
 }
 function objectives() {
   return [
@@ -5825,7 +5845,8 @@ function objectives() {
     { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
     { text: "Baue eine Hütte oder ein Haus (Hammer nötig)", prog: "", done: huts.length > 0 },
     { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
-    { text: "Erkunde die Insel: See, Berge, Vulkan, Leuchtturm …", prog: foundLandmarks() + "/" + LANDMARKS.length, done: foundLandmarks() >= LANDMARKS.length }
+    { text: "Erkunde die Insel: See, Berge, Vulkan, Leuchtturm …", prog: foundLandmarks() + "/" + SIGHTS.length, done: foundLandmarks() >= SIGHTS.length },
+    { text: "Finde heraus, was hier geschah: Suche Fundstücke in Höhlen, Ruinen und verlassenen Orten", prog: places.log.count() + "/" + places.log.total(), done: places.log.count() >= places.log.total() }
   ];
 }
 function refreshObjectives() {
@@ -6079,7 +6100,7 @@ function drawMinimap() {
     if (stroke) { ctx.lineWidth = 2.5; ctx.strokeStyle = stroke; ctx.stroke(); }
   }
   dot(SPAWN.x + 34, SPAWN.z + 20, 5, "#9a7448", "rgba(255,255,255,.8)");
-  LANDMARKS.forEach(function (lm) {
+  SIGHTS.forEach(function (lm) {
     if (lm.found) dot(lm.x, lm.z, 7, "#ffd97a", "#7a5410");
   });
   campfires.forEach(function (f) { dot(f.x, f.z, 6.5, "#f59a23", "#fff2d8"); });
@@ -6129,6 +6150,8 @@ function refreshHUD() {
   $("staminaNum").textContent = Math.round(S.stamina);
   $("thirstRow").classList.toggle("low", S.thirst < 22);
   $("staminaRow").classList.toggle("low", S.stamina < 20);
+  $("btnTorch").innerHTML = S.torch > 0 ? "Löschen <small>T</small>" : "Fackel <small>T</small>";
+  $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
   $("btnRest").innerHTML = S.resting ? "Aufstehen <small>X</small>" : "Hinsetzen <small>X</small>";
   var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
   $("clockTxt").textContent = "Tag " + S.day + " · " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm + " · " + weatherNow.label;
@@ -6265,6 +6288,109 @@ function pickupSea(pickup) {
   if (S.swimming) { take(); return; }
   beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: pickup.y - S.py }, take);
 }
+/* ================= Finds and torch ================= */
+function showFind(relic) {
+  $("findKicker").textContent = relic.loot ? "Gefunden" : "Fundstück " + places.log.count() + "/" + places.log.total();
+  $("findName").textContent = relic.title;
+  $("findText").textContent = relic.text;
+  $("findOverlay").classList.add("open");
+  Object.keys(keys).forEach(function (k) { keys[k] = false; });
+}
+function closeFind() { $("findOverlay").classList.remove("open"); }
+function findOpen() { return $("findOverlay").classList.contains("open"); }
+function takeFind(find) {
+  var relic = find.relic;
+  if (places.log.has(relic.id)) return;
+  function done() {
+    places.take(find);
+    if (relic.loot) {
+      var got = Object.keys(relic.loot).map(function (type) {
+        S.inv[type] = (S.inv[type] || 0) + relic.loot[type];
+        bumpChip(type);
+        return relic.loot[type] + " " + ITEMS[type].label;
+      });
+      sfx.pickup();
+      toast(relic.title + ": " + got.join(", ") + " gefunden.");
+    } else {
+      sfx.fanfare();
+      showFind(relic);
+    }
+    refreshHUD();
+    saveGame("action");
+  }
+  if (relic.stays) done();
+  else beginAction("pick", { x: find.x, z: find.z, r: 0, height: find.y - S.py + 0.05 }, done);
+}
+function refreshFinds() {
+  var log = places.log, list = $("findsList");
+  $("findsTitle").textContent = "Fundstücke " + log.count() + "/" + log.total();
+  list.innerHTML = log.count() ? "" : "Noch nichts gefunden. Alte Dinge liegen in Höhlen, Ruinen und verlassenen Orten.";
+  IA.RelicLog.FINDS.forEach(function (relic) {
+    if (!log.has(relic.id)) return;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "findItem"; b.textContent = relic.title;
+    b.addEventListener("click", function () { showFind(relic); });
+    list.appendChild(b);
+  });
+}
+$("btnFindClose").addEventListener("click", closeFind);
+
+/* A torch in the left hand: one piece of wood burns for five minutes. */
+var TORCH_SECONDS = 300, torchModel = (function () {
+  var g = new THREE.Group();
+  var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.52, 7), mat(0x5a3d26, 1, true));
+  var head = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.024, 0.13, 9), mat(0x1e1712, 1, true));
+  stick.position.y = 0.12; head.position.y = 0.40;
+  var cv = document.createElement("canvas"); cv.width = 64; cv.height = 128;
+  var c = cv.getContext("2d");
+  for (var i = 0; i < 40; i++) {
+    var f = i / 40, grad = c.createRadialGradient(32, 96 - f * 78, 0, 32, 96 - f * 78, 26 * (1 - f) + 3);
+    grad.addColorStop(0, "rgba(255," + Math.round(235 - f * 130) + "," + Math.round(150 - f * 130) + ",.22)"); grad.addColorStop(1, "rgba(255,90,10,0)");
+    c.fillStyle = grad; c.fillRect(0, 0, 64, 128);
+  }
+  var flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  flame.position.y = 0.56; flame.scale.set(0.24, 0.44, 1);
+  g.add(stick, head, flame);
+  g.rotation.x = 1.35;
+  g.position.set(0, -0.075, 0.02);
+  g.visible = false;
+  g.userData.flame = flame;
+  pParts.handL.add(g);
+  return g;
+})();
+function setTorch(on) { S.torch = on ? TORCH_SECONDS : 0; torchModel.visible = !!on; }
+function toggleTorch() {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.torch > 0) { setTorch(false); return; }
+  if (S.swimming) { toast("Im Wasser brennt keine Fackel."); return; }
+  if (!(S.inv.wood > 0)) { sfx.denied(); toast("Für eine Fackel brauchst du 1 Holz."); return; }
+  S.inv.wood -= 1;
+  setTorch(true);
+  noiseBurst(0.35, 1400, 0.10);
+  refreshHUD();
+}
+$("btnTorch").addEventListener("click", function () { initAudio(); toggleTorch(); });
+var torchAt = new THREE.Vector3(), darkHint = false;
+function updateTorch(dt, tNow) {
+  var out = IA.Atmosphere.torch;
+  if (S.torch > 0) {
+    S.torch -= dt;
+    if (S.swimming || S.torch <= 0) {
+      setTorch(false);
+      toast(S.swimming ? "Deine Fackel ist im Wasser erloschen." : "Deine Fackel ist abgebrannt.");
+    }
+  }
+  if (S.torch > 0) {
+    var flicker = reducedMotion ? 1 : 0.90 + 0.07 * Math.sin(tNow * 11.3) + 0.05 * Math.sin(tNow * 23.7 + 1);
+    torchModel.userData.flame.getWorldPosition(torchAt);
+    torchModel.userData.flame.scale.set(0.24 * flicker, 0.44 * (2 - flicker), 1);
+    out[0] = torchAt.x; out[1] = torchAt.y + 0.1; out[2] = torchAt.z; out[3] = 3.4 * flicker * Math.min(1, S.torch / 20 + 0.35);
+  } else out[3] = 0;
+  var dark = places.daylight() < 0.16;
+  if (dark && !darkHint && !(S.torch > 0)) toast(S.inv.wood > 0 ? "Hier ist es stockdunkel. Mit T zündest du eine Fackel an (1 Holz)." : "Hier ist es stockdunkel. Mit 1 Holz könntest du eine Fackel anzünden (T).");
+  darkHint = dark;
+}
+
 function pickupForage(pickup) {
   beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: groundH(pickup.x, pickup.z) - S.py + 0.05 }, function () {
     var type = forage.collect(pickup, absHours());
@@ -7602,7 +7728,8 @@ function interact() {
     else if (S.tools.equipped === "rod" && S.tools.rod) startCast();
     return;
   }
-  if (act.kind === "seaPickup") pickupSea(act.pickup);
+  if (act.kind === "find") takeFind(act.find);
+  else if (act.kind === "seaPickup") pickupSea(act.pickup);
   else if (act.kind === "foragePickup") pickupForage(act.pickup);
   else if (act.kind === "cast") startCast();
   else if (act.kind === "reel") reelIn();
@@ -7630,7 +7757,8 @@ function endStatsHtml() {
   return "<div><b>" + S.day + "</b><span>Tag</span></div>" +
     "<div><b>" + (S.totals.food + S.totals.wood + S.totals.stone) + "</b><span>Gesammelt</span></div>" +
     "<div><b>" + S.totals.eaten + "</b><span>Gegessen</span></div>" +
-    "<div><b>" + foundLandmarks() + "/" + LANDMARKS.length + "</b><span>Landmarken</span></div>" +
+    "<div><b>" + foundLandmarks() + "/" + SIGHTS.length + "</b><span>Orte</span></div>" +
+    "<div><b>" + places.log.count() + "/" + places.log.total() + "</b><span>Fundstücke</span></div>" +
     "<div><b>" + mins + ":" + (secs < 10 ? "0" : "") + secs + "</b><span>Spielzeit</span></div>";
 }
 function winGame() {
@@ -7670,7 +7798,7 @@ function loseGame(reason) {
     if (d < bestD) { bestD = d; wake = m; wakeName = "bei deiner Matte"; }
   });
   S.px = wake.x; S.pz = wake.z;
-  S.py = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, 0));
+  S.py = standingHeight(S.px, S.pz, 0);
   S.vy = 0; S.grounded = true;
   S.health = 60;
   S.hunger = Math.max(S.hunger, 45);
@@ -7726,7 +7854,10 @@ function resetGame() {
   });
   collisionGrid.retainWorldColliders();
   forestStreamer.reset();
-  LANDMARKS.forEach(function (lm) { lm.found = false; });
+  SIGHTS.forEach(function (lm) { lm.found = false; });
+  places.log.restore([]);
+  places.refresh();
+  setTorch(false);
   nodes.forEach(function (n) {
     n.available = true; n.timer = 0;
     setNodeScale(n, 1, false);
@@ -7833,7 +7964,7 @@ function saveGame(reason) {
     v: saveRepository.version,
     savedAt: Date.now(),
     islandSize: config.islandSize,
-    px: r2(S.px), pz: r2(S.pz),
+    px: r2(S.px), py: r2(S.py), pz: r2(S.pz), torch: Math.round(S.torch || 0),
     face: r3(S.face), yaw: r3(S.yaw), pitch: r3(S.pitch),
     health: r1(S.health), hunger: r1(S.hunger),
     thirst: r1(S.thirst), stamina: r1(S.stamina),
@@ -7883,7 +8014,8 @@ function saveGame(reason) {
     felled: treeRegistry.filter(function (t) { return t.felled; })
       .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir)]; }),
     forestFelled: forestStreamer.serializeFelled(),
-    landmarks: LANDMARKS.map(function (lm) { return lm.found ? 1 : 0; }),
+    relics: places.log.serialize(),
+    landmarks: SIGHTS.map(function (lm) { return lm.found ? 1 : 0; }),
     nodes: depleted
   };
   if (!saveRepository.save(data)) return false;
@@ -7910,6 +8042,15 @@ function applySave(d) {
   var safe = terrain.findSafePosition(d.px, d.pz);
   S.px = safe.x; S.pz = safe.z;
   S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
+  /* Saved inside a cave or on a deck: stay there. */
+  if (sameWorld && isFinite(d.py) && places.floorAt(d.px, d.pz, d.py + 0.2) !== null) {
+    S.px = d.px; S.pz = d.pz;
+    S.py = standingHeight(d.px, d.pz, d.py + 0.2);
+  }
+  places.log.restore(d.relics);
+  places.refresh();
+  setTorch(saveNum(d.torch, 0, 0, TORCH_SECONDS) > 0);
+  if (S.torch) S.torch = saveNum(d.torch, 0, 0, TORCH_SECONDS);
   S.face = saveNum(d.face, Math.PI, -20, 20);
   S.yaw = saveNum(d.yaw, 0, -20, 20);
   S.pitch = saveNum(d.pitch, 0.34, -0.55, 1.15);
@@ -8062,7 +8203,7 @@ function applySave(d) {
   regrowCheck();
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
   if (Array.isArray(d.landmarks)) {
-    LANDMARKS.forEach(function (lm, i) { lm.found = !!d.landmarks[i]; });
+    SIGHTS.forEach(function (lm, i) { lm.found = !!d.landmarks[i]; });
   }
   if (sameWorld && Array.isArray(d.nodes)) {
     d.nodes.forEach(function (nd) {
@@ -8197,6 +8338,10 @@ window.addEventListener("keydown", function (e) {
   keys[e.code] = true;
   if (S.mode === "menu" && (e.code === "Enter" || e.code === "Space")) { startGame(); return; }
   if (S.mode !== "playing") return;
+  if (findOpen()) {
+    if (["Escape", "KeyE", "Enter", "Space"].indexOf(e.code) >= 0) closeFind();
+    return;
+  }
   if (openCabinet) {
     if (e.code === "Escape" || e.code === "KeyE") closeStorage();
     return;
@@ -8209,6 +8354,7 @@ window.addEventListener("keydown", function (e) {
   else if (e.code === "KeyF") eat();
   else if (e.code === "KeyR") vesselAction();
   else if (e.code === "KeyX") toggleRest();
+  else if (e.code === "KeyT") toggleTorch();
   else if (e.code === "KeyB") toggleBuild();
   else if (e.code === "KeyI") toggleInventory(true);
   else if (e.code === "KeyP") togglePlan();
@@ -8355,15 +8501,20 @@ function updateWeather(dt) {
   windTime.value += dt * (0.75 + wind * 1.1);
   windForce.value = 0.55 + wind * 1.9;
   rainLight.copy(atmosphere.hemi.color).multiplyScalar(0.32 + atmosphere.hemi.intensity * 0.42);
-  weatherView.update(dt, weatherNow, camera, rainLight, hut && {
+  var room = !hut && places.inside(S.px, S.pz, S.py), cover = null;
+  if (room && room.place) {
+    var rock = room.field.bounds, half = -rock.z0 / 2 + 0.5, mid = room.field.toWorld(0, -half);
+    cover = { x: mid.x, z: mid.z, rot: room.place.rot, w: Math.max(rock.x1, -rock.x0), d: half, top: room.place.h + rock.y1 };
+  } else if (room) cover = { x: S.px, z: S.pz, rot: 0, w: 3, d: 3, top: room.roof + 2.5 };
+  weatherView.update(dt, weatherNow, camera, rainLight, cover || hut && {
     x: hut.x, z: hut.z, rot: hut.rot, w: hut.w / 2 + 0.5, d: hut.d / 2 + 0.5, top: hut.floorY + hut.wallH + hut.roofRise
   });
   weatherNow.flash = reducedMotion ? 0 : weatherView.flash;
   atmosphere.weather = weatherNow;
   if (weatherSound) {
-    var t = AC.currentTime, inside = hut || S.diving ? 0.35 : 1;
+    var t = AC.currentTime, inside = room && room.place ? 0.05 + 0.3 * places.daylight() : hut || room || S.diving ? 0.35 : 1;
     weatherSound.rain.gain.setTargetAtTime(S.mode === "playing" ? weatherNow.rain * 0.34 * inside : 0, t, 0.6);
-    weatherSound.tone.frequency.setTargetAtTime(hut ? 900 : S.diving ? 260 : 5200, t, 0.3);
+    weatherSound.tone.frequency.setTargetAtTime(hut || room ? 900 : S.diving ? 260 : 5200, t, 0.3);
     weatherSound.wind.gain.setTargetAtTime(S.mode === "playing" ? Math.max(0, wind - 0.3) * 0.30 * inside : 0, t, 1.2);
   }
 }
@@ -8402,6 +8553,9 @@ function updateSwimState(depth) {
    Fresh water: river, lake and well. Seawater does not quench thirst. */
 function freshWaterNear() {
   var i, d;
+  var pool = places.poolNear(S.px, S.pz, S.py);
+  if (pool) return { kind: "water", label: "am Höhlensee", x: S.px, z: S.pz };
+  if (places.caveAt(S.px, S.pz, S.py)) return null;
   for (i = 0; i < wells.length; i++) {
     d = Math.hypot(wells[i].x - S.px, wells[i].z - S.pz);
     if (d < 3.6) return { kind: "well", label: "am Brunnen", x: wells[i].x, z: wells[i].z };
@@ -8505,7 +8659,7 @@ function sitDownAt(spot) {
   if (on) { x = spot.x; z = spot.z; }
   S.restingOn = spot ? spot.kind : "ground";
   S.restY = on ? groundH(x, z) + (spot.kind === "bed" ? 0.88 : 0.09)
-    : Math.max(groundH(x, z), hutGroundAt(x, z, S.py));
+    : standingHeight(x, z, S.py);
   restMove = { t: 0, leaving: false, asleep: 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z,
     face: S.face, turn: on ? Math.atan2(Math.sin(spot.ref.rot - S.face), Math.cos(spot.ref.rot - S.face)) : 0 };
   S.resting = true;
@@ -8529,7 +8683,7 @@ function stepResting(dt) {
 function endResting() {
   if (!S.resting) return;
   S.resting = false; S.restingOn = null; restMove = null;
-  S.py = Math.max(groundH(S.px, S.pz), hutGroundAt(S.px, S.pz, 0));
+  S.py = standingHeight(S.px, S.pz, S.restY || 0);
   S.vy = 0; S.grounded = true;
   refreshHUD();
 }
@@ -8616,7 +8770,7 @@ function nearestInteract() {
     return;
   }
   var act = null;
-  var hole = S.nearHole;
+  var hole = S.nearHole, find = S.swimming && !S.diving ? null : places.nearestFind(S.px, S.py, S.pz);
   var fresh = freshWaterNear();
   var seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
   var foragePickup = S.swimming ? null : forage.nearestPickup(S.px, S.pz, 2.0);
@@ -8628,6 +8782,10 @@ function nearestInteract() {
     act = { kind: "stand", label: "Aufstehen",
       prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
       x: S.px, z: S.pz, ringScale: 1.6 };
+  } else if (find) {
+    act = { kind: "find", find: find, label: find.relic.loot ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
+      prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
+      x: S.px, z: S.pz, ringScale: 1 };
   } else if (S.nearCabinet) {
     var cabUsed = S.nearCabinet.storage.usedSlots();
     act = { kind: "cabinet", cabinet: S.nearCabinet, label: "Schrank öffnen",
@@ -8805,9 +8963,19 @@ function nearestInteract() {
 }
 
 /* Walk to a spot in short steps, so no thin wall is ever jumped over. */
+/* Trees and stones on the hill above do not matter down here. */
+function moveInCave(toX, toZ) {
+  var x = S.px, z = S.pz, steps = Math.max(1, Math.ceil(Math.hypot(toX - x, toZ - z) / 0.15)), dx = (toX - x) / steps, dz = (toZ - z) / steps;
+  for (var i = 0; i < steps; i++) {
+    var at = places.resolve(x + dx, z + dz, S.py, 0.42);
+    x = at.x; z = at.z;
+  }
+  return { x: x, z: z };
+}
 function movePlayer(toX, toZ, dt) {
   var x = S.px, z = S.pz, soft = null, depth = 0;
   /* Branches hold the player back the deeper they push into a bush. */
+  if (places.inside(x, z, S.py) && places.caveAt(x, z, S.py)) return moveInCave(toX, toZ);
   var start = collisionGrid.resolve(x, z, 0.42), drag = 1 - 0.68 * start.depth;
   var dx = (toX - x) * drag, dz = (toZ - z) * drag;
   S.speedNow *= drag;
@@ -8817,6 +8985,7 @@ function movePlayer(toX, toZ, dt) {
     if (at.depth > depth) { depth = at.depth; soft = at.soft; }
     at = forestStreamer.collide(at.x, at.z);
     at = collideHutWalls(at.x, at.z);
+    at = places.resolve(at.x, at.z, S.py, 0.42);
     x = at.x; z = at.z;
   }
   if (soft) brushBush(soft, depth, dt);
@@ -9055,10 +9224,10 @@ function update(dt, tNow) {
   landmarkTimer -= dt;
   if (landmarkTimer <= 0) {
     landmarkTimer = 0.5;
-    LANDMARKS.forEach(function (lm) {
-      if (!lm.found && Math.hypot(lm.x - S.px, lm.z - S.pz) < lm.r) {
+    SIGHTS.forEach(function (lm) {
+      if (!lm.found && Math.abs((lm.y == null ? S.py : lm.y) - S.py) < 14 && Math.hypot(lm.x - S.px, lm.z - S.pz) < lm.r) {
         lm.found = true;
-        toast("Entdeckt: " + lm.name + "! (" + foundLandmarks() + "/" + LANDMARKS.length + ")");
+        toast("Entdeckt: " + lm.name + "! (" + foundLandmarks() + "/" + SIGHTS.length + ")");
         sfx.fanfare();
         refreshHUD();
         saveGame("action");
@@ -9068,7 +9237,7 @@ function update(dt, tNow) {
 
   /* Movement. */
   var ix = 0, iz = 0;
-  if (!S.sleeping && !openCabinet && !S.inventoryOpen) {
+  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !findOpen()) {
     if (keys.KeyW || keys.ArrowUp) iz += 1;
     if (keys.KeyS || keys.ArrowDown) iz -= 1;
     if (keys.KeyD || keys.ArrowRight) ix += 1;
@@ -9089,9 +9258,11 @@ function update(dt, tNow) {
     toast("Du bist erschöpft und kannst nicht rennen. Ruhe dich aus oder setze dich hin (Taste X).");
   }
   if (S.stamina > 42) S.announced.stamina = false;
-  var gHeight = groundH(S.px, S.pz);
+  /* On cave floors, stairs and decks the terrain does not count. */
+  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null;
+  var gHeight = onFloor ? standingHeight(S.px, S.pz, S.py) : groundH(S.px, S.pz);
   var wLevel = waterLevelAt(S.px, S.pz);
-  var depth = waterDepthAt(S.px, S.pz);
+  var depth = onFloor ? Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight) : waterDepthAt(S.px, S.pz);
   updateSwimState(depth);
   var speed = (sprint ? SPRINT_SPEED : WALK_SPEED) * ilen;
   if (S.resting) speed = 0;
@@ -9110,7 +9281,7 @@ function update(dt, tNow) {
     mx /= ml; mz /= ml;
     /* Steep slopes slow the player. */
     var slopeAhead = 0;
-    if (!S.swimming) {
+    if (!S.swimming && !onFloor) {
       slopeAhead = (groundH(S.px + mx * 3, S.pz + mz * 3) - gHeight) / 3;
       if (slopeAhead > 0.35) speed *= clamp(1 - (slopeAhead - 0.35) * 0.85, 0.18, 1);
       S.speedNow = speed;
@@ -9253,7 +9424,7 @@ function update(dt, tNow) {
   var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
     sprinting: sprint,
     nearFire: nearFire,
-    sheltered: !!playerInHut()
+    sheltered: !!playerInHut() || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
   });
   if (survivalFlags.starving) toast("Du verhungerst! Iss etwas, schnell!");
   if (survivalFlags.thirsty) toast("Du verdurstest! Trinke an Fluss, See oder Brunnen!");
@@ -9290,6 +9461,8 @@ function update(dt, tNow) {
     if (!isNight() && AC) sfx.chirp();
   }
 
+  places.update(S.px, S.py, S.pz);
+  updateTorch(dt, tNow);
   nearestInteract();
   orbitCam(dt, tNow, false);
   updateSky();
@@ -9323,6 +9496,7 @@ function animatePlayer(dt, tNow) {
   playerAnimation.update(dt, {
     time: tNow, speed: S.speedNow, face: S.face, grounded: S.grounded, vy: S.vy, landed: landedWith,
     wading: S.wading, swimming: S.swimming, diving: S.diving,
+    torch: S.torch > 0,
     carrying: S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
     ground: groundBelow, rest: S.resting ? restMove : null,
     action: playerAction && (playerAction.t > 0 || !playerAction.walk) ? playerAction : null,
@@ -9330,6 +9504,7 @@ function animatePlayer(dt, tNow) {
   });
 }
 
+var camReach = 20;   // how far the camera currently is, where walls limit it
 function orbitCam(dt, tNow, slowOrbit) {
   if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
   /* Inside a hut the camera moves closer; while diving it follows
@@ -9339,6 +9514,22 @@ function orbitCam(dt, tNow, slowOrbit) {
   var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;
   var cz = S.pz + Math.cos(S.yaw) * Math.cos(S.pitch) * d;
   var cy = S.py + 1.7 + Math.sin(S.pitch) * d;
+  var room = !S.diving && places.inside(S.px, S.pz, S.py), near = room ? 0.12 : 0.5;
+  if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
+  if (room || !slowOrbit && places.boxes.count) {
+    /* Never behind a wall: come closer instead. */
+    var eyeY = S.py + 1.55, vx = cx - S.px, vy = S.py + 1.7 + Math.sin(S.pitch) * d - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
+    var free = places.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
+    camReach = free < camReach ? free : Math.min(free, camReach + dt * 7);
+    if (camReach < reach - 0.01) {
+      camera.position.set(S.px + vx / reach * camReach, eyeY + vy / reach * camReach, S.pz + vz / reach * camReach);
+      camera.position.y = Math.max(camera.position.y, waterLevelAt(camera.position.x, camera.position.z) + 0.3);
+      camera.lookAt(S.px, S.py + 1.55, S.pz);
+      player.visible = camReach > 0.75;
+      return;
+    }
+  }
+  player.visible = true;
   var minY = S.diving
     ? groundH(cx, cz) + 0.45
     : Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;

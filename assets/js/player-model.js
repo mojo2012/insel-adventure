@@ -981,5 +981,5 @@
     return { root: root, parts: parts, triangles: triangles };
   }
 
-  InselAdventure.PlayerModel = { create: create };
+  InselAdventure.PlayerModel = { create: create, polygonise: polygonise };
 })(typeof window !== "undefined" ? window : globalThis);

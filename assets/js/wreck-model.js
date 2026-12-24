@@ -566,5 +566,5 @@
     return geo;
   }
 
-  InselAdventure.WreckModel = { create: create };
+  InselAdventure.WreckModel = { create: create, Builder: Builder, materials: materials, buildBarrel: buildBarrel };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -25,6 +25,10 @@
 
   /** Shared weather: x wetness of surfaces, y wind force (1 = gale). */
   var weather = new Float32Array(4);
+  /* Nearest cave: [x, z, direction out of it], [low, high, half width,
+     length], [reach of the daylight, how much bends dim it]; torch: place
+     and brightness. */
+  var cave = new Float32Array(12), torch = new Float32Array(4);
 
   /* Rain soaks what looks up: darker, and with a film of water on it. */
   var WET_GLSL = [
@@ -33,6 +37,34 @@
     "  float soaked = uWeather.x * clamp(dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz) * 0.75 + 0.45, 0.0, 1.0);",
     "  diffuseColor.rgb *= 1.0 - 0.38 * soaked;",
     "  WET_GLOSS",
+    "}",
+    "#endif", ""
+  ].join("\n");
+
+  /* Daylight fades with the way into the cave the player is at or in, and a
+     torch lights things without a lamp in the scene. */
+  var CAVE_GLSL = [
+    "#ifdef USE_FOG",
+    "{",
+    "  vec3 spot = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;",
+    "  #ifdef CAVE_DAY",
+    "    float day = vDay;",
+    "  #else",
+    "    float day = 1.0;",
+    "    vec2 way = spot.xz - uCave[0].xy;",
+    "    float deep = -dot(way, uCave[0].zw), aside = abs(way.x * uCave[0].w - way.y * uCave[0].z);",
+    "    #ifndef OPEN_GROUND",
+    "    if (deep > 0.0 && deep < uCave[1].w && aside < uCave[1].z && spot.y > uCave[1].x && spot.y < uCave[1].y)",
+    "      day = max(0.012, 1.0 / (1.0 + pow(max(0.0, deep - 1.0) / uCave[2].x, 2.4)) * exp(-max(0.0, deep - 4.0) * uCave[2].y));",
+    "    #endif",
+    "  #endif",
+    "  reflectedLight.directDiffuse *= day; reflectedLight.indirectDiffuse *= day;",
+    "  reflectedLight.directSpecular *= day; reflectedLight.indirectSpecular *= day;",
+    "  if (uTorch.w > 0.0) {",
+    "    vec3 toTorch = uTorch.xyz - spot;",
+    "    float reach = dot(toTorch, toTorch), facing = dot(normal, (viewMatrix * vec4(toTorch / sqrt(reach + 0.001), 0.0)).xyz);",
+    "    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * uTorch.w * (0.14 + 0.86 * max(facing, 0.0)) / (0.5 + reach * 0.22) * smoothstep(420.0, 60.0, reach);",
+    "  }",
     "}",
     "#endif", ""
   ].join("\n");
@@ -73,7 +105,7 @@
     var chunk = THREE.ShaderChunk;
     chunk.fog_pars_vertex = "#ifdef USE_FOG\n  varying vec3 vFogView;\n#endif";
     chunk.fog_vertex = "#ifdef USE_FOG\n  vFogView = mvPosition.xyz;\n#endif";
-    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n" + HAZE_GLSL + "\n#endif";
+    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n  uniform vec4 uCave[3];\n  uniform vec4 uTorch;\n" + HAZE_GLSL + "\n#endif";
     /* Haze belongs to the light in the scene, so it goes before tone mapping. */
     chunk.fog_fragment = "";
     chunk.tonemapping_fragment = [
@@ -89,9 +121,14 @@
       GRADE_GLSL + "\nvec3 CustomToneMapping(vec3 color) { return filmGrade(color * toneMappingExposure); }");
     THREE.UniformsLib.fog.uAtmos = { value: atmos };
     THREE.UniformsLib.fog.uWeather = { value: weather };
+    THREE.UniformsLib.fog.uCave = { value: cave };
+    THREE.UniformsLib.fog.uTorch = { value: torch };
     chunk.lights_physical_fragment = WET_GLSL.replace("WET_GLOSS", "roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.34), soaked * 0.75);") + chunk.lights_physical_fragment;
     chunk.lights_lambert_fragment = WET_GLSL.replace("WET_GLOSS", "") + chunk.lights_lambert_fragment;
+    chunk.lights_fragment_end += "\n" + CAVE_GLSL;
     Object.keys(THREE.ShaderLib).forEach(function (key) {
+      THREE.ShaderLib[key].uniforms.uCave = { value: cave };
+      THREE.ShaderLib[key].uniforms.uTorch = { value: torch };
       THREE.ShaderLib[key].uniforms.uAtmos = { value: atmos };
       THREE.ShaderLib[key].uniforms.uWeather = { value: weather };
     });
@@ -560,5 +597,7 @@
   }
   Atmosphere.install = install;
 
+  Atmosphere.cave = cave;
+  Atmosphere.torch = torch;
   InselAdventure.Atmosphere = Atmosphere;
 })(typeof window !== "undefined" ? window : globalThis);

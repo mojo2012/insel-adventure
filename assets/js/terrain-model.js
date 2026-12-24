@@ -347,6 +347,7 @@
       this.landmarks = this.buildLandmarks();
       this.buildRelief();
       this.levelLandmarks();
+      if (InselAdventure.TerrainPlaces) this.places = new InselAdventure.TerrainPlaces(this);
       this.buildTrailProfiles();
       this.buildHeightGrid();
     }
@@ -377,7 +378,7 @@
      */
     buildCoastline() {
       var steps = 4096, noise = this.noise, table = new Float32Array(steps + 1);
-      var calm = [Math.PI / 2, -2.28, Math.atan2(-1, 170 / 1900)];
+      var calm = [Math.PI / 2, -2.28, -2.80, 0.80, Math.atan2(-1, 170 / 1900)];
       this.rivers.forEach(function (river) {
         var mouth = river.pts[river.pts.length - 1];
         if (!river.dry && Math.hypot(mouth[0], mouth[1]) > 0.9 * this.config.coastRadius * outlineAt(Math.atan2(mouth[1], mouth[0]))) calm.push(Math.atan2(mouth[1], mouth[0]));
@@ -705,6 +706,7 @@
         var site = this.sites[s], away = Math.hypot(x - site.x, z - site.z);
         if (away < 75) h = lerp(h, site.h, smooth(75, 24, away));
       }
+      if (this.places && this.places.list.length) h = this.places.shape(x, z, h);
       return h;
     }
 
@@ -953,6 +955,7 @@
       if (river) mask *= smooth(15, 38, river.dist);
       var volcanoDistance = Math.hypot(x - this.volcano.x, z - this.volcano.z);
       mask *= smooth(this.volcano.r * 0.58, this.volcano.r * 1.02, volcanoDistance);
+      if (this.places && this.places.reserved(x, z, 3)) return 0;
       mask *= smooth(72, 135, Math.hypot(x - this.spawn.x, z - this.spawn.z));
       mask *= 0.08 + 0.92 * smooth(9, 30, this.trailDistanceAt(x, z));
 

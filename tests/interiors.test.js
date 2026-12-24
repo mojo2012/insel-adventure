@@ -1,0 +1,60 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert");
+require("../assets/js/core.js");
+require("../assets/js/terrain-erosion.js");
+require("../assets/js/terrain-places.js");
+const { GameConfig, TerrainModel, NoiseField } = require("../assets/js/terrain-model.js");
+const { CaveField, SolidBoxes } = require("../assets/js/interiors.js");
+
+const plans = place => place.kind === "cliffCave" ? place.room : place.kind === "mine" ? "mine" : ["", "crack", "tomb", "pool"][place.index];
+
+for (const size of ["small", "normal", "large", "huge"]) {
+  const terrain = new TerrainModel(new GameConfig(size));
+  const caves = terrain.places.list.filter(p => /cave|mine/i.test(p.kind))
+    .map(p => new CaveField(p, plans(p), (x, z) => terrain.groundHeightAt(x, z), terrain.noise));
+
+  test("caves lie under solid ground: " + size, () => {
+    assert.strictEqual(caves.length, 9);
+    for (const cave of caves) for (const path of cave.plan.paths) for (const n of path) {
+      if (n[0] > -5) continue;
+      const at = cave.toWorld(n[1], n[0]), cover = terrain.groundHeightAt(at.x, at.z) - cave.place.h - n[2] - n[4];
+      assert.ok(cover > 0.8, cave.place.id + " at " + n[0] + ": cover " + cover.toFixed(1));
+    }
+  });
+  test("caves can be walked from the door to the end: " + size, () => {
+    for (const cave of caves) for (const path of cave.plan.paths) {
+      const from = path[0][0] > 0 ? 1 : 0;
+      let at = cave.toWorld(path[from][1], path[from][0]), y = cave.place.h + path[from][2];
+      for (let i = from + 1; i < path.length; i++) {
+        const goal = cave.toWorld(path[i][1], path[i][0]);
+        for (let k = 0; k < 400; k++) {
+          const d = Math.hypot(goal.x - at.x, goal.z - at.z);
+          if (d < 0.4) break;
+          const x = at.x + (goal.x - at.x) / d * 0.15, z = at.z + (goal.z - at.z) / d * 0.15;
+          at = cave.resolve(x, z, y, 0.42) || { x, z };
+          const floor = cave.floorAt(at.x, at.z, y);
+          assert.ok(floor !== null, cave.place.id + " lost the floor");
+          assert.ok(Math.abs(floor - y) < 0.3, cave.place.id + " step " + (floor - y));
+          y = floor;
+        }
+        assert.ok(Math.hypot(goal.x - at.x, goal.z - at.z) < 0.6, cave.place.id + " stuck before " + path[i]);
+      }
+    }
+  });
+}
+
+test("boxes carry, block and cover", () => {
+  const boxes = new SolidBoxes();
+  boxes.add({ x: 0, z: 0, hx: 3, hz: 3, rot: 0.5, y0: 0, y1: 0.4 });
+  boxes.add({ x: 10, z: 0, hx: 1, hz: 4, y0: 0, y1: 0, y2: 4 });
+  boxes.add({ x: 20, z: 0, hx: 0.2, hz: 4, y0: 0, y1: 3 });
+  boxes.add({ x: 0, z: 0, hx: 3, hz: 3, y0: 3, y1: 3.2 });
+  assert.strictEqual(boxes.floorAt(0, 0, 0), 0.4);
+  assert.strictEqual(boxes.ceilingAt(0, 0, 1), 3);
+  assert.ok(Math.abs(boxes.floorAt(10, 0, 2) - 2) < 1e-9);
+  assert.strictEqual(boxes.floorAt(10, 4, 0), null);
+  assert.ok(boxes.resolve(20.1, 0, 0, 0.4).x >= 20.6 - 1e-9);
+  assert.strictEqual(boxes.resolve(20.1, 0, 3, 0.4).x, 20.1);
+  assert.ok(!boxes.open(20, 1, 0, 0.1) && boxes.open(22, 1, 0, 0.1));
+});
