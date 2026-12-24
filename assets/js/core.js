@@ -404,13 +404,17 @@
    * Instead of uniform tree heights, every tree gets an age factor
    * (relative to a mature tree of its species) from a continuous
    * distribution with recognizable age classes: young saplings,
-   * half-grown trees, mature trees, large old trees and occasional
-   * huge veterans (in addition to the rare landmark giants). The
-   * caller mixes a per-tree random roll with grove noise and a
-   * forest-edge bias, so age classes form natural clusters and
-   * saplings favour clearings and edges instead of a checkerboard.
+   * half-grown trees, mature trees, large old trees, occasional
+   * huge veterans and rare ancient giants that reach about twice
+   * the previous maximum height (in addition to the landmark
+   * giants). The caller mixes a per-tree random roll with grove
+   * noise and a forest-edge bias, so age classes form natural
+   * clusters and saplings favour clearings and edges instead of a
+   * checkerboard. Because the grove noise can push the roll past 1,
+   * the ancient threshold sits above 1: that keeps ancient giants
+   * rare (a few per thousand trees) instead of several percent.
    * Approximate shares: 16% saplings, 26% half-grown, 48% mature,
-   * 8.5% large, 1.5% huge.
+   * 8% large, 3% huge, 0.3% ancient.
    */
   class TreeAgeRules {
     /**
@@ -419,31 +423,42 @@
      * @returns {{factor:number, ageClass:string}}
      */
     static ageFor(roll, within) {
-      var r = MathUtils.clamp(roll, 0, 0.999999);
+      var r = MathUtils.clamp(roll, 0, 1.3);
       var w = MathUtils.clamp(within, 0, 1);
       if (r < 0.16) return { factor: 0.16 + w * 0.18, ageClass: "sapling" };
       if (r < 0.42) return { factor: 0.42 + w * 0.26, ageClass: "half" };
       if (r < 0.90) return { factor: 0.78 + w * 0.44, ageClass: "mature" };
       if (r < 0.985) return { factor: 1.30 + w * 0.35, ageClass: "large" };
-      return { factor: 1.80 + w * 0.50, ageClass: "huge" };
+      if (r < 1.12) return { factor: 1.80 + w * 0.50, ageClass: "huge" };
+      /* Ancient giants: up to about twice the old maximum factor. */
+      return { factor: 2.70 + w * 1.70, ageClass: "ancient" };
     }
 
-    /** Relative trunk thickness: saplings are slim, veterans massive. */
+    /**
+     * Relative trunk thickness: saplings are slim, veterans massive.
+     * Ancient giants keep thickening, but slower than their height
+     * grows, so they read as towering old trees and not as barrels.
+     */
     static trunkWidthFactor(factor) {
       if (factor < 1) return 0.55 + 0.45 * factor;
-      return 1 + (factor - 1) * 0.28;
+      if (factor <= 2.3) return 1 + (factor - 1) * 0.28;
+      return 1.364 + (factor - 2.3) * 0.18;
     }
 
     /** Relative crown width: young crowns are small, old ones broad. */
     static crownFactor(factor) {
       if (factor < 1) return 0.68 + 0.32 * factor;
-      return 1 + (factor - 1) * 0.16;
+      if (factor <= 2.3) return 1 + (factor - 1) * 0.16;
+      return 1.208 + (factor - 2.3) * 0.10;
     }
 
-    /** Felling hits scaled by size; saplings fall in 1-2 hits. */
+    /**
+     * Felling hits scaled by size; saplings fall in 1-2 hits and an
+     * ancient giant is a long job with the axe.
+     */
     static hitsFor(factor, matureHits) {
       return Math.max(1, Math.round(
-        matureHits * MathUtils.clamp(factor, 0.22, 2.4)));
+        matureHits * MathUtils.clamp(factor, 0.22, 4.4)));
     }
 
     /** Wood yield scaled by size; tiny saplings give almost none. */
@@ -451,18 +466,19 @@
       if (factor < 0.25) return 0;
       if (factor < 0.42) return 1;
       return Math.max(1, Math.round(
-        matureWood * MathUtils.clamp(factor * factor, 0.18, 3.2)));
+        matureWood * MathUtils.clamp(factor * factor, 0.18, 8)));
     }
   }
 
   /**
    * How much ground a tree needs. Two trees never stand closer than the sum
    * of their radii: about 5.5 m between grown broadleaf trees, less between
-   * young ones, pines and palms.
+   * young ones, pines and palms, and a wide clearing around an ancient
+   * giant, whose crown shades everything under it.
    */
   class TreeSpacingRules {
     static radiusFor(height, kind) {
-      var h = Math.min(height, 50);
+      var h = Math.min(height, 75);
       if (kind === "pine") return 0.7 + 0.125 * h;
       if (kind === "palm") return 0.6 + 0.09 * h;
       return 0.8 + 0.17 * h;
@@ -697,6 +713,59 @@
   ForageRules.RESPAWN_HOURS = Object.freeze({ mushroom: 6, flower: 4 });
 
   /**
+   * Palm habitat: palms grow only in the coastal beach band, never
+   * inland among the other trees. The band is measured in metres
+   * from the sea shoreline (not as a fraction of the island radius,
+   * which put palms hundreds of metres inland on the big islands):
+   * a short walk from the water, on low ground just above sea level,
+   * on a gentle slope, and not on a lake shore or river bank deep
+   * inland - only the sea coast counts as beach. River mouths inside
+   * the band are fine as long as the trunk keeps clear of the channel.
+   * World generation feeds in the measured spot values; every palm
+   * placement path (groves, single trees, bank trees, starting beach,
+   * regrowth) checks this one rule, and spots outside the band get a
+   * local tree instead so forest density does not collapse.
+   */
+  class PalmHabitatRules {
+    /**
+     * @param spot {{shoreDistance:number, height:number, slope:number,
+     *   inLake:boolean, riverDistance:number}} shoreDistance is metres
+     *   inland from the sea shoreline (negative in the sea), height is
+     *   metres above sea level.
+     */
+    static isHabitat(spot) {
+      return spot.shoreDistance >= PalmHabitatRules.MIN_SHORE_DISTANCE &&
+        spot.shoreDistance <= PalmHabitatRules.MAX_SHORE_DISTANCE &&
+        spot.height >= PalmHabitatRules.MIN_HEIGHT &&
+        spot.height <= PalmHabitatRules.MAX_HEIGHT &&
+        spot.slope <= PalmHabitatRules.MAX_SLOPE &&
+        !spot.inLake &&
+        spot.riverDistance > PalmHabitatRules.MIN_RIVER_DISTANCE;
+    }
+    /**
+     * The low coastal strip where other trees keep out, so palm groves
+     * are not mixed into broadleaf/pine forest at the beach either.
+     * Slightly wider and taller than the palm band itself: the forest
+     * edge starts behind the palms. Cliff coasts above the height
+     * limit keep their forest.
+     */
+    static isCoastalBand(shoreDistance, height) {
+      return shoreDistance <= PalmHabitatRules.BAND_SHORE_DISTANCE &&
+        height < PalmHabitatRules.BAND_MAX_HEIGHT;
+    }
+  }
+  /* Metres inland from the sea shoreline a palm trunk may stand. */
+  PalmHabitatRules.MIN_SHORE_DISTANCE = 3;
+  PalmHabitatRules.MAX_SHORE_DISTANCE = 75;
+  /* Metres above sea level: beach and low dune, never cliff top. */
+  PalmHabitatRules.MIN_HEIGHT = 0.65;
+  PalmHabitatRules.MAX_HEIGHT = 7;
+  PalmHabitatRules.MAX_SLOPE = 0.6;
+  PalmHabitatRules.MIN_RIVER_DISTANCE = 10;
+  PalmHabitatRules.BAND_SHORE_DISTANCE = 82;
+  PalmHabitatRules.BAND_MAX_HEIGHT = 8.5;
+
+  /**
    * Factory for the serializable player/game state. Transient interaction
    * references (nearNode etc.) are kept here for the presentation layer but
    * are never written to the save file.
@@ -746,6 +815,7 @@
   InselAdventure.SurvivalSystem = SurvivalSystem;
   InselAdventure.SeaLifeRules = SeaLifeRules;
   InselAdventure.ForageRules = ForageRules;
+  InselAdventure.PalmHabitatRules = PalmHabitatRules;
   InselAdventure.GameState = GameState;
 
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure;

@@ -411,6 +411,38 @@
       return Math.hypot(x, z) / this.coastRadius(Math.atan2(z, x));
     }
 
+    /**
+     * Metres inland from the nearest sea shoreline (negative out at
+     * sea). The coastline is the radial coastRadius() curve with its
+     * peninsulas, bays and headlands, so the radial distance alone
+     * would miss the beach beside a narrow peninsula and overstate
+     * the distance where the shore runs diagonally; near the coast
+     * this searches the shoreline curve for its closest point.
+     * Unlike coastDistance() it does not grow with the island, so a
+     * beach band defined with it is the same width on every island
+     * size. Lake and river shores do not count: only the sea coast
+     * is beach. Far inland the radial value is returned as is; it is
+     * an upper bound and already far beyond any beach band.
+     */
+    shoreDistance(x, z) {
+      var theta = Math.atan2(z, x), r = Math.hypot(x, z);
+      var radial = this.coastRadius(theta) - r;
+      if (radial > 260 || radial < -260) return radial;
+      var self = this, best = Infinity, bestAngle = theta;
+      function probe(angle) {
+        var cr = self.coastRadius(angle);
+        var d = Math.hypot(x - Math.cos(angle) * cr, z - Math.sin(angle) * cr);
+        if (d < best) { best = d; bestAngle = angle; }
+      }
+      var step = Math.min(0.5, 320 / Math.max(r, 200)) / 24;
+      for (var i = -24; i <= 24; i++) probe(theta + i * step);
+      for (var round = 0; round < 3; round++) {
+        step /= 5;
+        for (var k = -5; k <= 5; k++) probe(bestAngle + k * step);
+      }
+      return radial >= 0 ? best : -best;
+    }
+
     moistureAt(x, z) {
       var scale = this.config.scale;
       return this.noise.moisture(x / scale, z / scale);
@@ -948,6 +980,14 @@
         smooth(-0.68, 0.28, moisture), clamp(pineCountry, 0, 1));
       mask *= 1 - smooth(0.62, 1.12, this.slopeAt(x, z));
       mask *= 0.18 + 0.82 * smooth(0.992, 0.94, d);
+      // The low beach band belongs to the palms: streamed broadleaf and
+      // pine forest starts behind it instead of mixing into the palm
+      // groves. Measured in metres from the shoreline so the band is
+      // the same on every island size; high cliff coasts (h above the
+      // fade) keep their forest right up to the edge.
+      var shore = this.shoreDistance(x, z);
+      mask *= 1 - (1 - smooth(70, 102, shore)) *
+        (1 - smooth(8.5, 14, h)) * 0.97;
 
       var river = this.riverInfo(x, z);
       if (river) mask *= smooth(15, 38, river.dist);

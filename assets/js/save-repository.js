@@ -34,7 +34,7 @@
         var raw = this.storage.getItem(this.key);
         if (!raw) return null;
         var data = JSON.parse(raw);
-        if (!data || [1, 2, 3, 4, this.version].indexOf(data.v) < 0) return null;
+        if (!data || [1, 2, 3, 4, 5, this.version].indexOf(data.v) < 0) return null;
         if (!isFinite(data.px) || !isFinite(data.pz) ||
             Math.abs(data.px) > 6500 || Math.abs(data.pz) > 6500) return null;
         return data;
@@ -68,10 +68,17 @@
   // Version 3 adds islandSize and streamed-forest felling state. Versions 1
   // and 2 migrate to the normal island size; their position, inventory,
   // buildings and progress are kept.
-  // Versions 4 (eroded terrain) and 5 (new outline of the island) moved
-  // trees, stones and other things, so what older saves note about single
-  // trees, boulders and gathered things is dropped; everything else is kept.
-  SaveGameRepository.VERSION = 5;
+  // Version 4 came with the eroded terrain: trees, stones and other things
+  // stand elsewhere, so what older saves note about single trees, boulders
+  // and gathered things is dropped; everything else is kept.
+  // Version 5 was written by two world changes at once - the new island
+  // outline with peninsulas and bays, and coastal-only palms with ancient
+  // giant trees - so version 6 is the merged world. Saves from either
+  // version 5 (and older) keep position, inventory (including collected
+  // coconuts), vitals, tools, buildings and progress; only the state of
+  // single trees, boulders and gathered things starts fresh, because
+  // those stand elsewhere in the merged world.
+  SaveGameRepository.VERSION = 6;
 
   InselAdventure.SaveGameRepository = SaveGameRepository;
 

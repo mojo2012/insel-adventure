@@ -51,12 +51,14 @@ the normal size, keeping position, inventory, buildings and progress.
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
-the exact key **`insel-adventure-save-v1`** (save format version 5).
-Versions 4 (eroded terrain) and 5 (new outline of the island) moved the
-world: older saves keep position,
-inventory, vitals, tools and buildings, but the state of single trees,
-boulders and gathered things starts fresh, because those stand elsewhere
-now. Raise the version again whenever a change moves the generated world.
+the exact key **`insel-adventure-save-v1`** (save format version 6).
+Version 4 came with the eroded terrain; version 5 was written by two
+world changes at once (the new island outline, and coastal-only palms
+with ancient giant trees), so version 6 is the merged world. Older
+saves keep position, inventory (including collected coconuts), vitals,
+tools and buildings, but the state of single trees, boulders and
+gathered things starts fresh, because those stand elsewhere now.
+Raise the version again whenever a change moves the generated world.
 That is the only persistent storage; the island size is part of the
 save payload, so there is no separate configuration key. The save
 contains position, view direction, vitals, inventory, tools, day/time,
@@ -108,12 +110,23 @@ trails is moved along with it (`TerrainModel.place`).
   were raised to match.
 - **Tree ages:** normal forest trees are no longer uniform. A
   continuous age distribution (about 16% saplings, 26% half-grown,
-  48% mature, 8% large, 2% huge veterans) is clustered by grove noise,
-  with saplings favouring clearings and forest edges. Height, trunk
-  thickness, crown width and branch count follow the age class;
-  collision, felling hits, wood yield and stump size scale with the
-  tree (tiny saplings give little or no wood). Apples keep their
-  original size.
+  48% mature, 8% large, 1% huge veterans and a rare ancient class)
+  is clustered by grove noise, with saplings favouring clearings and
+  forest edges. Height, trunk thickness, crown width and branch
+  count follow the age class; collision, felling hits, wood yield
+  and stump size scale with the tree (tiny saplings give little or
+  no wood). Apples keep their original size, and palms stay at
+  realistic beach height.
+- **Ancient giants:** a few broadleaf trees and pines ("Uralter
+  Baum", "Uralte Kiefer") grow to about twice the previous maximum
+  height — streamed ancients reach roughly 55 m (broadleaf) and
+  65 m (pine) against old maxima near 29 m and 35 m, detailed
+  ancients more — towering over the forest edge with massive trunks,
+  broad multi-mass crowns and a wide clearing around them. They are
+  rare (well under 1% of trees), stand in suitable forest away from
+  the beach band, take many axe hits and yield a lot of wood, and
+  fall, lie and regrow like any other tree. The landmark giant
+  trees and the bespoke Riesenbaum remain the tallest landmarks.
 - **Sea rocks:** stacks, arches, reefs and big beach rocks
   (`sea-rocks.js`) stand along the coast and far out at sea, with foam
   where they meet the water. Rocks within reach are solid. The sea knows
@@ -177,10 +190,23 @@ rarely turns up a hidden shell or starfish.
 
 ## Coconuts, wood, mushrooms and flowers
 
-Gatherables grow where they belong. Fallen **coconuts lie only
-directly under palm crowns** (within the crown drip radius, a few
-metres from the trunk) — never randomly on meadows or beaches away
-from palms. **Loose wood** lies beside standing trees on the forest
+Gatherables grow where they belong. **Palms grow only near the
+beach**: every palm stands in the low coastal band 3–75 m inland
+from the sea shoreline and at most 7 m above sea level, in groves
+along suitable beaches and leaning over the sand — never inland
+among the broadleaf and pine forest, never on meadows, mountains,
+the volcano, or lake and river shores deep inland (only a river
+mouth inside the coastal band counts). The band is measured in
+metres from the eroded coastline with its bays and headlands, so it
+is the same width on every island size, and the broadleaf/pine
+forest (detailed and streamed alike) starts behind it, so the
+groves are not mixed into the forest at the beach either; high
+cliff coasts keep their forest. Where an older island had a palm
+inland, a local tree grows in its place instead, so forest density
+does not collapse, and a felled inland palm from an old save never
+regrows inland. Fallen **coconuts lie only directly under palm
+crowns** (within the crown drip radius, a few metres from the
+trunk) — never randomly on meadows or beaches away from palms. **Loose wood** lies beside standing trees on the forest
 floor, weighted strongly by forest density, not in the middle of a
 meadow. Both rules also apply to respawns and to nodes from older
 save games, which relocate under palms / beside trees on load while

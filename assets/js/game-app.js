@@ -85,6 +85,25 @@ function groundNormal(x, z) {
   return _gn.set(-v.x, 1, -v.z).normalize();
 }
 function groundBaseY(x, z, r) { return terrain.baseYAt(x, z, r); }
+/* Metres inland from the sea shoreline (negative out at sea). */
+function shoreDistance(x, z) { return terrain.shoreDistance(x, z); }
+/**
+ * The one palm rule for every placement path: palms only in the low
+ * coastal beach band (see PalmHabitatRules), never inland among the
+ * other trees, never on lake or river shores deep inland.
+ */
+function palmHabitatAt(x, z) {
+  var ri = riverInfo(x, z);
+  return IA.PalmHabitatRules.isHabitat({
+    shoreDistance: shoreDistance(x, z), height: groundH(x, z),
+    slope: groundSlope(x, z), inLake: inLake(x, z),
+    riverDistance: ri ? ri.dist : 9999
+  });
+}
+/* Low coastal strip where other trees keep out of the palm groves. */
+function coastalPalmBandAt(x, z) {
+  return IA.PalmHabitatRules.isCoastalBand(shoreDistance(x, z), groundH(x, z));
+}
 
 IA.Atmosphere.install(THREE);   // before any material exists
 var scene = new THREE.Scene();
@@ -102,7 +121,7 @@ try {
   var rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL)) : "";
   if (/swiftshader|llvmpipe|software/i.test(rendererName)) {
     softwareRenderer = true;
-    renderer.setPixelRatio(0.15);
+    renderer.setPixelRatio(0.08);
     renderer.shadowMap.enabled = false;
   }
 } catch (e) { /* Without debug info, simply use full quality. */ }
@@ -231,7 +250,7 @@ var groundColors, groundAttrs;
   }
   var indices = new Uint32Array(seg * seg * 6);
   var ii = 0;
-  var stride = softwareRenderer ? 4 : 1;
+  var stride = softwareRenderer ? 16 : 1;
   var tiles = [], tileSize = 88;
   for (var tz = 0; tz < seg; tz += tileSize) {
     for (var tx = 0; tx < seg; tx += tileSize) {
@@ -1074,7 +1093,7 @@ class InstanceBatcher {
       mesh.boundingSphere =
         chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();
       mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
-        (self.software ? 0.15 : (innerWidth < 700 ? 0.72 : 1));
+        (self.software ? 0.07 : (innerWidth < 700 ? 0.72 : 1));
       /* Distances count from the chunk centre: what can be picked up must
          show even to a player standing in the chunk's far corner. */
       if (PICKUP_PARTS[bucket.part]) {
@@ -1222,7 +1241,7 @@ class ForestStreamer {
     this.camZ = 0;
     this.chunkSize = 144;
     this.spacing = 1 / Math.sqrt(cfg.targetForestDensity);
-    this.viewRadius = software ? 70 : (innerWidth < 700 ? 250 : 450);
+    this.viewRadius = software ? 35 : (innerWidth < 700 ? 250 : 450);
     this.chunks = {};
     // id -> { at: game hours, dir: direction the trunk lies in or null }
     this.felled = new Map();
@@ -1415,6 +1434,8 @@ class ForestStreamer {
     var ageRoll = this.hash01(gx, gz, 12) + grove * 0.22 - (mask < 0.45 ? 0.08 : 0);
     var age = IA.TreeAgeRules.ageFor(ageRoll, this.hash01(gx, gz, 13));
     var height = (isPine ? 14 : 11.5) * age.factor * (0.92 + this.hash01(gx, gz, 5) * 0.16);
+    /* An ancient giant's trunk is metres wide: never on a trail. */
+    if (age.factor > 2.3 && this.terrain.trailDistanceAt(x, z) < 14) return null;
     var room = IA.TreeSpacingRules.radiusFor(height, isPine ? "pine" : "leafy");
     return {
       gx: gx, gz: gz, x: x, y: y, z: z, pine: isPine, age: age, height: height, room: room,
@@ -1427,7 +1448,7 @@ class ForestStreamer {
    */
   grows(spot) {
     if (spot.grows !== undefined) return spot.grows;
-    var reach = Math.ceil((spot.room + 6.7) / this.spacing) + 1;
+    var reach = Math.ceil((spot.room + 8.5) / this.spacing) + 1;
     for (var dz = -reach; dz <= reach; dz++) {
       for (var dx = -reach; dx <= reach; dx++) {
         var other = dx || dz ? this.candidateAt(spot.gx + dx, spot.gz + dz) : null;
@@ -1466,9 +1487,11 @@ class ForestStreamer {
           wood: IA.TreeAgeRules.woodFor(ageFactor, isPine ? 12 : 10),
           label: ageClass === "sapling"
             ? (isPine ? "Junge Kiefer" : "Junger Baum")
-            : ageClass === "huge"
-              ? (isPine ? "Alte Kiefer" : "Alter Baum")
-              : (isPine ? "Kiefer" : "Baum"),
+            : ageClass === "ancient"
+              ? (isPine ? "Uralte Kiefer" : "Uralter Baum")
+              : ageClass === "huge"
+                ? (isPine ? "Alte Kiefer" : "Alter Baum")
+                : (isPine ? "Kiefer" : "Baum"),
           streamed: true,
           // Felled trees stay in the list: their stump and trunk lie here.
           felled: this.felled.has(id),
@@ -1499,7 +1522,7 @@ class ForestStreamer {
     chunk.sphere = new THREE.Sphere(
       new THREE.Vector3((cx + 0.5) * size, (minY + maxY) / 2,
         (cz + 0.5) * size),
-      Math.hypot(size / 2, size / 2, (maxY - minY) / 2) + 28);
+      Math.hypot(size / 2, size / 2, (maxY - minY) / 2) + 52);
     // Matrices and colours once per tree part; meshes only copy them.
     Object.keys(partLists).forEach(function (part) {
       var list = partLists[part];
@@ -1681,10 +1704,12 @@ class ForestStreamer {
   }
   nearestTree(x, z, face) {
     var best = null, bestDist = 1e9;
-    this.entriesNear(x, z, 4.2).forEach(function (entry) {
+    this.entriesNear(x, z, 7.5).forEach(function (entry) {
       var dx = entry.x - x, dz = entry.z - z;
       var d = Math.hypot(dx, dz);
-      if (d > 3.6 || d >= bestDist) return;
+      /* Reach grows with the trunk: an ancient giant is chopped
+         from beside its wide trunk, not from its centre. */
+      if (d > Math.max(3.6, entry.r + 1.7) || d >= bestDist) return;
       var facing = d < 0.01 ? 1 : (dx * Math.sin(face) + dz * Math.cos(face)) / d;
       if (facing < -0.35 && d > 2.0) return;
       bestDist = d; best = entry;
@@ -1699,7 +1724,8 @@ class ForestStreamer {
     return 0.3;
   }
   collide(nx, nz) {
-    var entries = this.entriesNear(nx, nz, 2.2);
+    /* Wide enough for an ancient giant's trunk radius. */
+    var entries = this.entriesNear(nx, nz, 6.5);
     for (var i = 0; i < entries.length; i++) {
       var entry = entries[i];
       var dx = nx - entry.x, dz = nz - entry.z;
@@ -1888,11 +1914,29 @@ function treeRoomAt(x, z, room) {
   }
   return true;
 }
+/**
+ * Safety net for the palm rule: no registered palm outside the
+ * coastal beach band ever reaches the scene, whatever path planted
+ * it. Generation already gates every palm through palmHabitatAt(),
+ * so this normally removes nothing; it also guarantees that a felled
+ * inland palm from an old save can never regrow inland, because the
+ * tree it referred to is either a coastal palm or a local tree now.
+ */
+function pruneInlandPalms() {
+  treeRegistry.forEach(function (tree) {
+    if (tree.type === "palm" && !tree.removed && !palmHabitatAt(tree.x, tree.z)) {
+      tree.removed = true;
+      instanceBatcher.drop(tree.entries);
+      collisionGrid.remove(tree.collider);
+    }
+  });
+}
 function thinTrees() {
   function rank(tree) { return (tree.giant ? 1000 : tree.type === "apple" ? 500 : 0) + tree.height; }
   treeRegistry.slice().sort(function (a, b) { return rank(b) - rank(a) || a.id - b.id; }).forEach(function (tree) {
     var room = IA.TreeSpacingRules.radiusFor(tree.height, tree.type);
-    if (!treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, tree.collider.r + 0.2)) {
+    if (!treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, tree.collider.r + 0.2) ||
+        ((tree.ageFactor || 0) > 2.3 && trailDist(tree.x, tree.z) < 14)) {
       tree.removed = true;
       instanceBatcher.drop(tree.entries);
       collisionGrid.remove(tree.collider);
@@ -1933,10 +1977,31 @@ function detailedAgeFactor(x, z, s, gentle) {
   var grove = vnoise(x * 0.0038 + 13.7, z * 0.0038 + 7.1);
   var roll = rng() + grove * 0.22;
   var factor = IA.TreeAgeRules.ageFor(roll, rng()).factor;
-  /* Palms and apple trees vary more gently and never as seedlings. */
-  return gentle ? Math.max(0.68, Math.min(1.3, 0.55 + factor * 0.55)) : factor;
+  /* Palms and apple trees vary more gently and never as seedlings,
+     and never become ancient giants. */
+  if (gentle) return Math.max(0.68, Math.min(1.3, 0.55 + factor * 0.55));
+  /* Ancient detailed trees reach the full doubled maximum too:
+     spacing, collision, crown masses and felling all scale with
+     the factor, and they are rare enough not to tower everywhere. */
+  return factor;
 }
 function addPalm(x, z, s) {
+  /* Palms only near the beach. A spot outside the coastal band gets
+     the local tree instead (dry acacia in the dry south/east,
+     broadleaf elsewhere), so removing inland palms does not thin
+     the forest; a spot in the surf or a lake gets no tree at all. */
+  if (!palmHabitatAt(x, z)) {
+    if (shoreDistance(x, z) < IA.PalmHabitatRules.MIN_SHORE_DISTANCE ||
+        groundH(x, z) < IA.PalmHabitatRules.MIN_HEIGHT || inLake(x, z) ||
+        coastalPalmBandAt(x, z)) {
+      /* In the surf, in a lake, or in the beach band but too high,
+         steep or close to a river mouth for a palm: no replacement
+         tree either, so nothing else mixes into the palm groves. */
+      return null;
+    }
+    var dry = moisture(x, z) < -0.25 && (z > D(120) || x > D(480));
+    return addLeafy(x, z, s, dry);
+  }
   if (groundSlope(x, z) > 0.75) return null;
   s *= config.treeScale * detailedAgeFactor(x, z, s, true);
   /* Base on the lowest ground point in the root area, slightly sunk. */
@@ -2000,7 +2065,8 @@ function addLeafy(x, z, s, dry) {
   var squash = dry ? 0.34 : 0.82;
   var cy = top.y + mainRad * squash * 0.58;
   crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : pick(LEAF_COLS), entries);
-  var sides = dry ? 3 : ageF < 0.42 ? 1 : ageF < 0.78 ? 2 : 2 + Math.floor(rng() * 3);
+  var sides = dry ? 3 : ageF < 0.42 ? 1 : ageF < 0.78 ? 2
+    : ageF > 2.3 ? 5 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 3);
   for (var i = 0; i < sides; i++) {
     var a = rng() * Math.PI * 2;
     var dist = (dry ? 1.9 + rng() * 1.1 : 1.25 + rng() * 0.85) * s;
@@ -2013,8 +2079,11 @@ function addLeafy(x, z, s, dry) {
     crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : pick(LEAF_COLS), entries);
   }
   var col = addCollider(x, z, Math.max(0.12, 0.25 * tsx));
-  return registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
+  var leafyTree = registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
     th + mainRad * squash * 1.6);
+  leafyTree.ageFactor = ageF;
+  if (ageF > 2.3) leafyTree.label = "Uralter Baum";
+  return leafyTree;
 }
 /* Apple trees: low trunk, round canopy, pickable red apples. */
 var appleTrees = [];
@@ -2086,7 +2155,10 @@ function addPine(x, z, s) {
   var ph = (4.7 + rng() * 1.7) * s, pr = (1.5 + rng() * 0.45) * s * crownF;
   entries.push(addInstance("pine", base.x, base.y, base.z, tq, pr, ph, pr, pick(PINE_COLS)));
   var col = addCollider(x, z, Math.max(0.12, 0.25 * 1.05 * s * widthF));
-  return registerTree("pine", x, z, s, entries, col, th * 0.6 + ph);
+  var pineTree = registerTree("pine", x, z, s, entries, col, th * 0.6 + ph);
+  pineTree.ageFactor = ageF;
+  if (ageF > 2.3) pineTree.label = "Uralte Kiefer";
+  return pineTree;
 }
 /* Giant trees: about five times the new normal tree, massive trunk and canopy. */
 function addGiantTree(x, z, kind) {
@@ -2172,17 +2244,22 @@ function addRock(x, z, s) {
     if (vd < D(470)) return rng() < 0.34;
     return true;
   }
-  /* Palm groves along the coast. */
-  for (i = 0; i < 150; i++) {
+  /* Palm groves along the coast: centres a short walk inland from
+     the shoreline, in metres, so the groves hug the beach on every
+     island size instead of drifting hundreds of metres inland on
+     the big ones. Grove count follows the coastline length.
+     addPalm() itself enforces the beach band and plants a local
+     tree instead where a grove attempt lands behind the beach. */
+  for (i = 0; i < Math.round(150 * config.scale); i++) {
     a = rng() * Math.PI * 2;
-    d = 0.94 + rng() * 0.045;
-    cx = Math.cos(a) * coastRadius(a) * d;
-    cz = Math.sin(a) * coastRadius(a) * d;
+    d = coastRadius(a) - (26 + rng() * 30);
+    cx = Math.cos(a) * d;
+    cz = Math.sin(a) * d;
     count = 18 + Math.floor(rng() * 20);
     for (k = 0; k < count; k++) {
-      x = cx + gauss() * D(52); z = cz + gauss() * D(52);
+      x = cx + gauss() * 34; z = cz + gauss() * 34;
       h = groundH(x, z);
-      if (h > 0.65 && h < 9 && coastDist(x, z) < 0.992 && !inLake(x, z) &&
+      if (h > 0.65 && h < 9 && shoreDistance(x, z) > 2 && !inLake(x, z) &&
           riverDist(x, z) > 13 && clearOf(x, z, 44)) {
         addPalm(x, z, 0.88 + rng() * 0.4, h);
       }
@@ -2202,7 +2279,7 @@ function addRock(x, z, s) {
     for (k = 0; k < count; k++) {
       x = cx + gauss() * D(84); z = cz + gauss() * D(84);
       h = groundH(x, z);
-      if (h > 2.4 && h < H(102) && coastDist(x, z) < 0.97 && !inLake(x, z) &&
+      if (h > 2.4 && h < H(102) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
           riverDist(x, z) > 13 && clearOf(x, z, 46) && volcOK(x, z, false) &&
           (moisture(x, z) > -0.62 || riverDist(x, z) < 110)) {
         addLeafy(x, z, 0.9 + rng() * 0.6, false, h);
@@ -2230,7 +2307,7 @@ function addRock(x, z, s) {
     for (k = 0; k < count; k++) {
       x = cx + gauss() * D(78); z = cz + gauss() * D(78);
       h = groundH(x, z);
-      if (h > H(21) && h < H(168) && coastDist(x, z) < 0.96 && !inLake(x, z) &&
+      if (h > H(21) && h < H(168) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
           riverDist(x, z) > 13 && clearOf(x, z, 46) && volcOK(x, z, true)) {
         addPine(x, z, 0.95 + rng() * 0.65, h);
       }
@@ -2248,7 +2325,7 @@ function addRock(x, z, s) {
     for (k = 0; k < count; k++) {
       x = cx + gauss() * D(80); z = cz + gauss() * D(80);
       h = groundH(x, z);
-      if (h > 2.4 && h < H(68) && coastDist(x, z) < 0.97 && !inLake(x, z) &&
+      if (h > 2.4 && h < H(68) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
           riverDist(x, z) > 13 && clearOf(x, z, 46)) {
         addLeafy(x, z, 1.0 + rng() * 0.5, true, h);
       }
@@ -2263,8 +2340,9 @@ function addRock(x, z, s) {
     h = groundH(x, z);
     if (h < 0.8 || h > H(152) || inLake(x, z) || riverDist(x, z) <= 13 || !clearOf(x, z, 46)) continue;
     if (!volcOK(x, z, h > H(55))) continue;
-    if (d > 0.925 && h < 9) addPalm(x, z, 0.9 + rng() * 0.35, h);
+    if (palmHabitatAt(x, z)) addPalm(x, z, 0.9 + rng() * 0.35, h);
     else if (h > H(55)) addPine(x, z, 0.95 + rng() * 0.5);
+    else if (coastalPalmBandAt(x, z)) { /* beach band: palms only */ }
     else if (moisture(x, z) < -0.25 && (z > D(120) || x > D(480)) && riverDist(x, z) > D(110)) addLeafy(x, z, 1.0 + rng() * 0.4, true);
     else addLeafy(x, z, 0.95 + rng() * 0.55, false, h);
   }
@@ -2281,7 +2359,7 @@ function addRock(x, z, s) {
     for (k = 0; k < count; k++) {
       x = cx + gauss() * D(30); z = cz + gauss() * D(30);
       h = groundH(x, z);
-      if (h > 2.6 && h < H(58) && coastDist(x, z) < 0.95 && !inLake(x, z) &&
+      if (h > 2.6 && h < H(58) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
           riverDist(x, z) > 14 && clearOf(x, z, 46) && volcOK(x, z, false)) {
         addAppleTree(x, z, 0.95 + rng() * 0.4, h);
       }
@@ -2295,6 +2373,7 @@ function addRock(x, z, s) {
     z = Math.sin(a) * coastRadius(a) * d;
     h = groundH(x, z);
     if (h < 2.6 || h > H(60) || inLake(x, z) || riverDist(x, z) <= 14 ||
+        coastalPalmBandAt(x, z) ||
         !clearOf(x, z, 46) || !volcOK(x, z, false) || moisture(x, z) < -0.35) continue;
     addAppleTree(x, z, 0.95 + rng() * 0.4, h);
   }
@@ -2303,7 +2382,8 @@ function addRock(x, z, s) {
   [[-420, -520], [520, -760]].forEach(function (o) { o = [D(o[0]), D(o[1])];
     var gx2 = SPAWN.x + o[0], gz2 = SPAWN.z + o[1];
     var gh = groundH(gx2, gz2);
-    if (gh > 3 && gh < H(90) && riverDist(gx2, gz2) > 30 && groundSlope(gx2, gz2) < 0.6) {
+    if (gh > 3 && gh < H(90) && riverDist(gx2, gz2) > 30 && groundSlope(gx2, gz2) < 0.6 &&
+        !coastalPalmBandAt(gx2, gz2)) {
       addGiantTree(gx2, gz2, "leafy");
       giantSpots.push([gx2, gz2]);
     }
@@ -2314,7 +2394,7 @@ function addRock(x, z, s) {
     x = Math.cos(a) * coastRadius(a) * d;
     z = Math.sin(a) * coastRadius(a) * d;
     h = groundH(x, z);
-    if (h < 4 || h > H(92) || inLake(x, z, D(80)) || riverDist(x, z) < 36) continue;
+    if (h < 4 || h > H(92) || inLake(x, z, D(80)) || riverDist(x, z) < 36 || coastalPalmBandAt(x, z)) continue;
     if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < D(300)) continue;
     if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(580)) continue;
     if (moisture(x, z) < -0.38 && riverDist(x, z) > D(140)) continue;
@@ -2361,8 +2441,8 @@ function addRock(x, z, s) {
           h = groundH(x, z);
           if (h > p.bed + 0.8 && h < p.bed + 32 && h < H(105) && !inLake(x, z) &&
               clearOf(x, z, 46) && volcOK(x, z, false)) {
-            if (h < 9 && coastDist(x, z) > 0.88) addPalm(x, z, 0.9 + rng() * 0.35, h);
-            else addLeafy(x, z, 1.02 + rng() * 0.5, false, h);
+            if (palmHabitatAt(x, z)) addPalm(x, z, 0.9 + rng() * 0.35, h);
+            else if (!coastalPalmBandAt(x, z)) addLeafy(x, z, 1.02 + rng() * 0.5, false, h);
           }
         }
         if (rng() < 0.14) {
@@ -2401,7 +2481,8 @@ function addRock(x, z, s) {
       var lx = lk.x + Math.cos(la) * lr, lz = lk.z + Math.sin(la) * lr;
       var lh = groundH(lx, lz);
       if (lh > lk.level - 0.6 && lh < lk.level + 2.3) addReedCluster(lx, lz);
-      else if (lh > lk.level + 1.2 && lh < lk.level + 16 && rng() < 0.4 && riverDist(lx, lz) > 13) {
+      else if (lh > lk.level + 1.2 && lh < lk.level + 16 && rng() < 0.4 && riverDist(lx, lz) > 13 &&
+               !coastalPalmBandAt(lx, lz)) {
         if (lh > H(55)) addPine(lx, lz, 1.0 + rng() * 0.4);
         else addLeafy(lx, lz, 1.0 + rng() * 0.45, false, lh);
       }
@@ -2442,11 +2523,23 @@ function addRock(x, z, s) {
     if (!(h > H(60) || d > 0.935 || riverDist(x, z) < D(90) || rng() < 0.3)) continue;
     addRock(x, z, (h > H(82) ? 0.9 : 0.45) + rng() * (h > H(82) ? 2.1 : 1.15));
   }
-  /* Palms and bushes around the starting beach (path stays clear). */
-  [[-36, -40], [38, -32], [-52, -10], [54, -60], [-28, -70], [30, -84], [-64, -52], [68, -18]].forEach(function (o) {
-    var px = SPAWN.x + o[0], pz = SPAWN.z + o[1];
-    var ph = groundH(px, pz);
-    if (ph > 0.8) addPalm(px, pz, 0.95 + rng() * 0.3, ph);
+  /* Palms around the starting beach (path stays clear). Anchored to
+     the shoreline in metres - [sideways, metres inland] - so they
+     stand in the beach band on every island size; the old spawn
+     offsets drifted over 100 m inland on the big islands. If a spot
+     is too low or wet, step inland until the habitat fits. */
+  [[-64, 44], [-38, 34], [-20, 56], [22, 38],
+   [40, 52], [66, 36], [-52, 62], [54, 46]].forEach(function (o) {
+    var shoreZ = coastRadius(Math.PI / 2);
+    for (var step = 0; step < 4; step++) {
+      var inland = o[1] + [0, 12, 24, -10][step];
+      if (inland < 18 || inland > 72) continue;
+      var px = SPAWN.x + o[0], pz = shoreZ - inland;
+      if (palmHabitatAt(px, pz)) {
+        addPalm(px, pz, 0.95 + rng() * 0.3);
+        break;
+      }
+    }
   });
   /* Apple trees inland from the starting beach, visible right away. */
   [[-30, -105], [26, -118], [-4, -140]].forEach(function (o) {
@@ -4107,6 +4200,7 @@ function setNodeScale(node, factor, fruitOnly) {
    depleted nodes - only the positions move to where they belong:
    coconuts directly under palm crowns, loose wood beside trees on
    the forest floor instead of in the middle of meadows. */
+pruneInlandPalms();
 thinTrees();
 var placementRng = mulberry(20261224);
 var palmTrees = treeRegistry.filter(function (t) {
@@ -4233,7 +4327,9 @@ LANDMARKS.forEach(function (lm) {
   addWoodNodeNear(lm.x - D(30), lm.z + D(20));
   addNode("stone", lm.x + D(18), lm.z - D(28));
 });
-addCoconutNodeNear(LAKES[0].x + LAKES[0].r * 0.85, LAKES[0].z + LAKES[0].r * 0.33);
+/* No coconut at the lake: palms (and their fallen nuts) only grow
+   at the sea coast, so the lake shore gets loose wood instead. */
+addWoodNodeNear(LAKES[0].x + LAKES[0].r * 0.85, LAKES[0].z + LAKES[0].r * 0.33);
 addNode("berry", LAKES[0].x - LAKES[0].r * 0.91, LAKES[0].z - LAKES[0].r * 0.22);
 addNode("berry", LAKES[1].x + LAKES[1].r * 0.87, LAKES[1].z - LAKES[1].r * 0.37);
 /* Every apple tree is a node: picking removes only the apples. */
@@ -7028,7 +7124,7 @@ function layFelledTree(tree, dir, animate) {
   }
   rec.from = hinge; rec.to = new THREE.Vector3(bx, by, bz);
   rec.angle = Math.PI / 2 - Math.min(pitch, 1.1);
-  rec.duration = clamp(1.1 + size.y * 0.09, 1.3, 3.6);
+  rec.duration = clamp(1.1 + size.y * 0.09, 1.3, 5.0);
   rec.land = function () {
     var reach = length * Math.cos(pitch), ex = bx + dx * reach, ez = bz + dz * reach;
     var rad = lerp(shape.base, shape.top, 0.45) * wide;
@@ -7203,7 +7299,7 @@ function chopTree(tree) {
   });
 }
 /** Target of an axe blow at a trunk of radius r. */
-function chopSpot(tree, r) { return { x: tree.x, z: tree.z, r: clamp(r, 0.08, 2.4) }; }
+function chopSpot(tree, r) { return { x: tree.x, z: tree.z, r: clamp(r, 0.08, 3.2) }; }
 function chopStreamedTree(tree) {
   if (S.stamina < 4) {
     toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
@@ -7240,6 +7336,16 @@ function regrowCheck() {
   var now = absHours();
   forestStreamer.regrow(now);
   treeRegistry.forEach(function (tree) {
+    /* A palm outside the beach band never regrows (old-save safety:
+       inland palms were replaced by local trees, so this is only a
+       guard, but it keeps the rule true whatever the save says). */
+    if (tree.type === "palm" && !tree.removed && !palmHabitatAt(tree.x, tree.z)) {
+      tree.removed = true;
+      tree.felled = false;
+      setTreeVisible(tree, false);
+      removeFelledTree(tree);
+      return;
+    }
     if (tree.felled && now - tree.felledAt >= 72) {
       tree.felled = false;
       tree.hp = tree.maxHp;
@@ -8074,8 +8180,10 @@ function applySave(d) {
       setNodeScale(n, 0.0001, n.type === "berry" || n.type === "apple");
     });
   }
-  seaLife.restoreCollected(d.seaCollected, absHours());
-  forage.restoreCollected(d.forageCollected, absHours());
+  if (sameWorld) {
+    seaLife.restoreCollected(d.seaCollected, absHours());
+    forage.restoreCollected(d.forageCollected, absHours());
+  }
   S.diving = false;
   S.breath = 100;
   forestStreamer.update(S.px, S.pz, true);
@@ -9365,10 +9473,44 @@ IA.diagnostics = {
   stoneNodes: nodes.filter(function (n) { return n.type === "stone"; }).length,
   seaLife: function () { return seaLife.counts(); },
   forage: function () { return forage.counts(); },
-  /* Placement proof: coconuts under palms, wood beside trees. */
+  /* Tree census: detailed trees island-wide, streamed trees in the
+     generated chunks - counts, tallest per species, ancient giants. */
+  trees: function () {
+    var byType = {}, ancient = 0, detailed = 0;
+    treeRegistry.forEach(function (t) {
+      if (t.removed) return;
+      detailed++;
+      var row = byType[t.type] || (byType[t.type] = { count: 0, maxHeight: 0 });
+      row.count++;
+      if (t.height > row.maxHeight) row.maxHeight = Math.round(t.height * 10) / 10;
+      if ((t.ageFactor || 0) > 2.3) ancient++;
+    });
+    var streamed = { count: 0, maxLeafy: 0, maxPine: 0, ancient: 0 };
+    Object.keys(forestStreamer.chunks).forEach(function (key) {
+      forestStreamer.chunks[key].entries.forEach(function (e) {
+        streamed.count++;
+        if (e.pine) streamed.maxPine = Math.max(streamed.maxPine, e.height);
+        else streamed.maxLeafy = Math.max(streamed.maxLeafy, e.height);
+        if (e.ageClass === "ancient") streamed.ancient++;
+      });
+    });
+    streamed.maxLeafy = Math.round(streamed.maxLeafy * 10) / 10;
+    streamed.maxPine = Math.round(streamed.maxPine * 10) / 10;
+    return { detailed: detailed, byType: byType, ancientDetailed: ancient,
+      streamedVisible: streamed };
+  },
+  /* Placement proof: coconuts under palms, wood beside trees, and
+     the palm census - every palm in the coastal beach band. */
   placement: function () {
     var coconut = 0, coconutUnderPalm = 0, wood = 0, woodNearTree = 0;
     var woodInMeadow = 0, woodForest = 0;
+    var palmMaxShore = 0, palmMaxHeight = 0, palmsInBand = 0;
+    palmTrees.forEach(function (t) {
+      var shore = shoreDistance(t.x, t.z), height = groundH(t.x, t.z);
+      if (shore > palmMaxShore) palmMaxShore = shore;
+      if (height > palmMaxHeight) palmMaxHeight = height;
+      if (palmHabitatAt(t.x, t.z)) palmsInBand++;
+    });
     nodes.forEach(function (n) {
       if (n.type === "coconut") {
         coconut++;
@@ -9391,7 +9533,11 @@ IA.diagnostics = {
       coconutNodes: coconut, coconutUnderPalm: coconutUnderPalm,
       woodNodes: wood, woodNearTree: woodNearTree,
       woodInForest: woodForest, woodInMeadow: woodInMeadow,
-      palms: palmTrees.length
+      palms: palmTrees.length,
+      palmsInCoastalBand: palmsInBand,
+      palmsInland: palmTrees.length - palmsInBand,
+      palmMaxShoreDistance: Math.round(palmMaxShore * 10) / 10,
+      palmMaxHeight: Math.round(palmMaxHeight * 10) / 10
     };
   },
   stoneStats: stoneStats,
@@ -9468,6 +9614,10 @@ window.InselAdventureGame = {
   get seaLife() { return seaLife; },
   get forage() { return forage; },
   get palmTrees() { return palmTrees; },
+  get trees() { return treeRegistry; },
+  shoreDistance: shoreDistance,
+  palmHabitatAt: palmHabitatAt,
+  groundH: groundH,
   get fishing() { return fishing; },
   castRod: startCast,
   reelRod: reelIn,
