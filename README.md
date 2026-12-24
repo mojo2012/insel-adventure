@@ -624,6 +624,7 @@ Normal trees stay axe-fellable as before.
 | Campfire | 5 wood, 3 stone | Warmth at night; layered shader flames with a white-yellow core, orange tongues and deep red edges lean with the weather wind over a glowing ember bed with charred log ends, sparks and smoke drift downwind |
 | Reed mat (Schilfmatte) | 6 reeds | Sleep/rest by day or night, with a choice of sleep duration. `G` rolls it up into the inventory, from where it can be laid out again or stored in a cabinet |
 | Bed | 10 wood | Hammer required; best rest |
+| Chest (Kiste) | 6 wood | No hammer needed; like the cabinet, but small: 12 compartments, its own contents, a lid that opens with `E`. Outdoors or on a floor |
 | Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
 | Hut | 10 wood, 4 stone | Hammer required; enterable |
 | House | 15 wood, 4 stone | Hammer required; enterable, windows, chimney, porch |

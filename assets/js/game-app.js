@@ -7083,6 +7083,73 @@ function buildCabinet(x, z, rotY, contents, floor) {
   if (floor != null) cabinet.box = places.boxes.add({ x: x, z: z, hx: 1.0, hz: 0.52, rot: rotY, y0: floor, y1: floor + 2.6 });
   return cabinet;
 }
+/**
+ * Wooden chest ("Kiste"): planks between dark battens, rope handles and a
+ * lid that opens with the storage panel. Lives in the list of cabinets.
+ */
+function chestModel(x, z, rotY, contents, floor) {
+  var gy = floor != null ? floor : groundH(x, z), baseY = floor != null ? floor : groundBaseY(x, z, 0.8);
+  var g = new THREE.Group(), W = 1.30, D = 0.80, H = 0.62, T = 0.06, FOOT = 0.10;
+  g.position.set(x, gy, z);
+  g.rotation.y = rotY;
+  var planks = [mat(0x8a5a33, 0.92, true), mat(0x96622f, 0.92, true), mat(0x7f5230, 0.92, true)], dark = mat(0x5f3d1e, 0.95, true), iron = mat(0x3b3a3a, 0.6, true), rope = mat(0xc2a878, 1, true);
+  function box(parent, w, h, d, m, px, py, pz) {
+    var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mesh.position.set(px, py, pz);
+    mesh.castShadow = mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+  /* Runners reach down to the lowest ground under the chest. */
+  var deep = Math.max(0, gy - baseY) + 0.12;
+  [-1, 1].forEach(function (s) { box(g, 0.14, FOOT + deep, D - 0.06, dark, s * (W / 2 - 0.2), (FOOT - deep) / 2, 0); });
+  box(g, W - 0.02, T, D - 0.02, planks[2], 0, FOOT + T / 2, 0);
+  for (var row = 0; row < 3; row++) {
+    var h = H / 3, y = FOOT + (row + 0.5) * h;
+    [-1, 1].forEach(function (s) {
+      box(g, W, h - 0.012, T, planks[(row + (s > 0 ? 0 : 1)) % 3], 0, y, s * (D / 2 - T / 2));
+      box(g, T, h - 0.012, D - T * 2, planks[(row + 2) % 3], s * (W / 2 - T / 2), y, 0);
+    });
+  }
+  [-1, 1].forEach(function (s) {
+    [-1, 1].forEach(function (f) { box(g, 0.10, H, 0.035, dark, s * (W / 2 - 0.13), FOOT + H / 2, f * (D / 2 + 0.012)); });
+    var handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 6, 12, Math.PI), rope);
+    handle.position.set(s * (W / 2 + 0.018), FOOT + H * 0.66, 0);
+    handle.rotation.set(Math.PI, Math.PI / 2, 0);
+    g.add(handle);
+  });
+  /* Something to see inside: a sack and two jars. */
+  var sack = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mat(0xb59a6a, 1, true));
+  sack.position.set(-0.28, FOOT + 0.24, 0); sack.scale.set(1, 0.85, 0.95);
+  g.add(sack);
+  [[0.16, -0.12], [0.38, 0.12]].forEach(function (q) {
+    var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.36, 10), mat(0xb3552e, 0.85, true));
+    jar.position.set(q[0], FOOT + 0.24, q[1]);
+    g.add(jar);
+  });
+  /* Lid on its hinge at the back. */
+  var lid = new THREE.Group();
+  lid.position.set(0, FOOT + H + 0.005, -D / 2);
+  for (var k = 0; k < 4; k++) box(lid, W + 0.08, 0.055, (D + 0.08) / 4 - 0.01, planks[k % 3], 0, 0.028, -0.02 + (k + 0.5) * (D + 0.08) / 4);
+  [-1, 1].forEach(function (s) { box(lid, 0.10, 0.04, D + 0.09, dark, s * (W / 2 - 0.13), 0.072, D / 2 + 0.02); });
+  box(lid, 0.15, 0.17, 0.03, iron, 0, -0.03, D + 0.075);
+  g.add(lid);
+  return { box: null, x: x, z: z, y: floor, rot: rotY, group: g, kind: "chest", lid: lid, doorOpen: 0,
+    storage: new IA.CabinetStorage(contents, IA.CabinetStorage.CHEST_SLOTS) };
+}
+function buildChest(x, z, rotY, contents, floor) {
+  var chest = raise(chestModel(x, z, rotY, contents, floor), cabinets, floor != null ? 0 : 0.72);
+  if (floor != null) chest.box = places.boxes.add({ x: x, z: z, hx: 0.68, hz: 0.44, rot: rotY, y0: floor, y1: floor + 0.8 });
+  return chest;
+}
+/** Cabinets and chests share one list; this is one kind of it. */
+function saveStorage(c) { return [r2(c.x), r2(c.z), r3(c.rot), c.storage.serialize()].concat(c.y != null ? r2(c.y) : []); }
+function storagesOf(kind) { return cabinets.filter(function (c) { return c.kind === kind; }); }
+/** What the open or near storage is called: der Schrank, die Kiste. */
+var STORAGE_WORDS = {
+  cabinet: { name: "Schrank", the: "der Schrank", in: "Im Schrank", into: "in den Schrank", from: "aus dem Schrank", it: "ihn" },
+  chest: { name: "Kiste", the: "die Kiste", in: "In der Kiste", into: "in die Kiste", from: "aus der Kiste", it: "sie" }
+};
 var BUILDINGS = IA.Catalogs.buildings;
 var BUILD_ORDER = IA.Catalogs.buildOrder;
 var TOOLS = IA.Catalogs.tools;
@@ -7225,6 +7292,7 @@ var ICONS = {
   sleepMat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 9h17v14H8z" fill="#c9a862"/><path d="M8 11.8h17M8 14.6h17M8 17.4h17M8 20.2h17" stroke="#a07f42" stroke-width="1"/><ellipse cx="25" cy="16" rx="3.6" ry="7" fill="#dcbf7c"/><path d="M25 11.4c2.6 1.4 2.6 7.6 0 9.2-2-1-2-6 0-6.4 1 .4 1 3 0 3.6" fill="none" stroke="#7d5f30" stroke-width="1.1"/><path d="M8 9c-3 2-3 12 0 14" fill="#b8954f"/><path d="M12 8.6v14.8M19.5 8.6v14.8" stroke="#6b4f2a" stroke-width="1.8"/></svg>',
   reed: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 29C10 20 9 14 7 8M16 29V6M21 29c1-9 2-14 4-19" stroke="#7f9a4c" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M15 28C13 20 10 17 5 16c4 3 7 7 8 12zM18 28c1-9 4-12 9-14-4 4-6 8-7 14z" fill="#94ad5a"/><rect x="14" y="4" width="4" height="9" rx="2" fill="#7a4a26"/><rect x="5" y="6" width="3.6" height="7.5" rx="1.8" fill="#8a552d" transform="rotate(-12 7 10)"/></svg>',
   well: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="6" y="7" width="2.8" height="17" fill="#7c4a26"/><rect x="23.2" y="7" width="2.8" height="17" fill="#7c4a26"/><path d="M4 9 16 2.5 28 9" fill="none" stroke="#8a4f35" stroke-width="3" stroke-linecap="round"/><rect x="8.8" y="10.5" width="14.4" height="2.4" fill="#9a6b3f"/><path d="M16 13v4.5" stroke="#5f4128" stroke-width="1.5"/><path d="M13.8 17.5h4.4l-.8 3.6h-2.8z" fill="#6b4a2c"/><ellipse cx="16" cy="26.5" rx="11" ry="3.8" fill="#8d979f"/><ellipse cx="16" cy="25.5" rx="8.6" ry="2.7" fill="#3f9ec9"/></svg>',
+  chest: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M4 8h24l1.5 6h-27z" fill="#a06a3a"/><path d="M4 8h24l.6 2.4H3.4z" fill="#8a5a33"/><rect x="3.5" y="14" width="25" height="12" fill="#8a5a33"/><path d="M3.5 18h25M3.5 22h25" stroke="#6d4423" stroke-width="1.2"/><path d="M8 8v18M24 8v18" stroke="#5f3d1e" stroke-width="2.6"/><rect x="13.5" y="12.5" width="5" height="5.5" rx="1" fill="#3b3a3a"/><circle cx="16" cy="15.2" r="1" fill="#d9b04a"/></svg>',
   cabinet: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="4" y="3" width="24" height="3" rx="1" fill="#6d4423"/><rect x="6" y="6" width="20" height="21" fill="#8a5a33"/><rect x="8" y="8.5" width="7" height="7.5" fill="#a06a3a"/><rect x="17" y="8.5" width="7" height="7.5" fill="#96622f"/><rect x="8" y="17.5" width="7" height="7" fill="#96622f"/><rect x="17" y="17.5" width="7" height="7" fill="#a06a3a"/><path d="M16 6v21" stroke="#5f3d1e" stroke-width="1.6"/><circle cx="14.2" cy="16.5" r="1.3" fill="#3d2c1a"/><circle cx="17.8" cy="16.5" r="1.3" fill="#3d2c1a"/><rect x="5" y="27" width="22" height="2.4" fill="#6d4423"/></svg>',
   vessel: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 11h20c0 8-4.4 14-10 14S6 19 6 11z" fill="#6b4a2c"/><ellipse cx="16" cy="11" rx="10" ry="3.2" fill="#f3ead8"/><ellipse cx="16" cy="11" rx="8.2" ry="2.3" fill="#4fc3e8"/><path d="M9 17c1.6 2.6 4 4 7 4" stroke="#8a6238" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   bed: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="3" y="9" width="4" height="15" fill="#75543a"/><rect x="3" y="17" width="26" height="5" fill="#8a6544"/><rect x="7" y="13.5" width="22" height="4.5" rx="1.6" fill="#e8e0cc"/><rect x="15" y="14.5" width="14" height="4" rx="1.4" fill="#3e7a8a"/><rect x="7.5" y="11.5" width="7" height="3.6" rx="1.6" fill="#ffffff"/><path d="M5 22v5M27 22v5" stroke="#75543a" stroke-width="2.6"/></svg>',
@@ -7682,7 +7750,8 @@ function syncDiscoveries(day) {
   if (campfires.length) recordDiscovery("milestone", "fire", "Erstes Lagerfeuer gebaut", day);
   if (mats.length || (S.inv.sleepMat || 0) > 0) recordDiscovery("milestone", "mat", "Schilfmatte gebunden", day);
   if (beds.length) recordDiscovery("milestone", "bed", "Bett gebaut", day);
-  if (cabinets.length) recordDiscovery("milestone", "cabinet", "Schrank gebaut", day);
+  if (storagesOf("cabinet").length) recordDiscovery("milestone", "cabinet", "Schrank gebaut", day);
+  if (storagesOf("chest").length) recordDiscovery("milestone", "chest", "Kiste gebaut", day);
   if (huts.some(function (h) { return h.kind === "hut"; })) recordDiscovery("milestone", "hut", "Hütte gebaut", day);
   if (huts.some(function (h) { return h.kind === "house"; })) recordDiscovery("milestone", "house", "Haus gebaut", day);
   if (wells.length) recordDiscovery("milestone", "well", "Brunnen gebaut", day);
@@ -8141,6 +8210,7 @@ function buildingGhost(key, x, z, rotY, floor) {
     : key === "mat" ? matModel(x, z, rotY, floor)
     : key === "bed" ? bedModel(x, z, rotY, floor)
     : key === "cabinet" ? cabinetModel(x, z, rotY, null, floor)
+    : key === "chest" ? chestModel(x, z, rotY, null, floor)
     : key === "well" ? wellModel(x, z, rotY)
     : key === "furnace" ? furnaceModel(x, z, rotY, 0)
     : key === "kiln" ? kilnModel(x, z, rotY, 0)
@@ -8195,7 +8265,7 @@ function completeLargeBuild() {
   var key = done.key;
   recordDiscovery("milestone", key,
     { fire: "Erstes Lagerfeuer gebaut", mat: "Schilfmatte gebunden",
-      bed: "Bett gebaut", cabinet: "Schrank gebaut", hut: "Hütte gebaut",
+      bed: "Bett gebaut", cabinet: "Schrank gebaut", chest: "Kiste gebaut", hut: "Hütte gebaut",
       house: "Haus gebaut", well: "Brunnen gebaut", furnace: "Schmelzofen gebaut",
       kiln: "Köhlerei gebaut", forge: "Schmiede gebaut",
       smokehouse: "Räucherofen gebaut", saltPan: "Salzsiedepfanne gebaut" }[key] || BUILDINGS[key].label);
@@ -8203,6 +8273,7 @@ function completeLargeBuild() {
   else if (key === "mat") buildMat(done.x, done.z, done.rot, done.y);
   else if (key === "bed") buildBed(done.x, done.z, done.rot, done.y);
   else if (key === "cabinet") buildCabinet(done.x, done.z, done.rot, null, done.y);
+  else if (key === "chest") buildChest(done.x, done.z, done.rot, null, done.y);
   else if (key === "well") buildWell(done.x, done.z, done.rot);
   else if (key === "furnace") buildFurnace(done.x, done.z, done.rot, 0);
   else if (key === "kiln") buildKiln(done.x, done.z, done.rot, 0);
@@ -8216,6 +8287,7 @@ function completeLargeBuild() {
       : "Lagerfeuer brennt! Bleibe in der Nacht in der Nähe.")
     : key === "mat" ? "Matte liegt bereit. Schlafen mit E, einrollen und mitnehmen mit G."
     : key === "bed" ? "Bett steht! Hier schläfst du besonders gut."
+    : key === "chest" ? "Deine Kiste steht! Öffne sie mit Taste E, um Vorräte einzulagern."
     : key === "cabinet" ? "Dein Schrank steht! Gehe hin und öffne ihn mit Taste E, um Vorräte einzulagern."
     : key === "well" ? "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen."
     : key === "furnace" ? "Dein Schmelzofen steht! Mit E brennst du hier Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle."
@@ -8465,7 +8537,7 @@ function buildCount(key) {
   return key === "fire" ? campfires.length
     : key === "mat" ? mats.length
     : key === "bed" ? beds.length
-    : key === "cabinet" ? cabinets.length
+    : key === "cabinet" || key === "chest" ? storagesOf(key).length
     : key === "well" ? wells.length
     : key === "furnace" ? furnaces.length
     : key === "kiln" ? kilns.length
@@ -8495,8 +8567,8 @@ var BUILD_TABS = [
     intro: "Das durchsichtige Bauwerk zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "parts", label: "Bauteile",
     intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E oder „Bauen“. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
-  { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
-    intro: "Das durchsichtige Möbelstück zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
+  { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "chest", "cabinet"],
+    intro: "Das durchsichtige Möbelstück zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer, für die Kiste nicht. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "supplies", label: "Versorgung", buildings: ["fire", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
     intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank. Eine Fischreuse (4 Äste, 4 Schilf) legst du im Flachwasser von Meer, Fluss oder See aus — sie fängt von selbst, Schwimmer und Stange markieren sie, mit E leerst du sie und mit G reparierst oder packst du sie ein. In der Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz, nahe am Meer bauen) kochst du Meerwasser mit 1 Holz oder 1 Holzkohle zu 2 Salz ein; mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält im Schrank." }
 ];
@@ -8851,7 +8923,7 @@ function openPartMenu(hit) {
     things.forEach(function (f) {
       if (f.kind === "mat") { wrap.appendChild(menuChoiceButton(takeMatChoice(f))); return; }
       var full = !!(f.storage && f.storage.usedSlots());
-      wrap.appendChild(menuChoiceButton({ icon: ICONS[f.kind], title: BUILDINGS[f.kind].label + " abbauen", desc: full ? "Räume den Schrank zuerst aus." : "Du bekommst die Hälfte des Holzes zurück.", enabled: !full, run: function () { removeFurniture(f); } }));
+      wrap.appendChild(menuChoiceButton({ icon: ICONS[f.kind], title: BUILDINGS[f.kind].label + " abbauen", desc: full ? "Räume " + (f.kind === "chest" ? "die Kiste" : "den Schrank") + " zuerst aus." : "Du bekommst die Hälfte des Holzes zurück.", enabled: !full, run: function () { removeFurniture(f); } }));
     });
     wrap.appendChild(menuChoiceButton({ icon: PART_ICONS.wall, title: "Weiterbauen", desc: "Bauteil auswählen.", enabled: true, run: function () { openBuildTab("parts"); } }));
     wrap.appendChild(menuChoiceButton({ icon: "", title: "Abbrechen", desc: "Alles so lassen.", enabled: true, run: function () {} }));
@@ -9037,7 +9109,7 @@ function drawMinimap() {
     if (expanded) label(h.x, h.z, h.kind === "house" ? "Dein Haus" : "Deine Hütte");
   });
   wells.forEach(function (w) { dot(w.x, w.z, 6, "#4fc3e8", "#e8f7fd"); });
-  cabinets.forEach(function (c) { dot(c.x, c.z, 5.5, "#a06a3a", "#fff2d8"); });
+  cabinets.forEach(function (c) { dot(c.x, c.z, c.kind === "chest" ? 4.5 : 5.5, "#a06a3a", "#fff2d8"); });
   holes.forEach(function (h) {
     if (h.plantedAt != null) dot(h.x, h.z, 5, "#7bc96f", "#1e4620");
     else if (h.water != null) dot(h.x, h.z, 5, "#4fc3e8", "#14425c");
@@ -10647,10 +10719,10 @@ function updateFishing(dt, tNow) {
   pos.needsUpdate = true;
 }
 
-var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, hut: 7.8, house: 10.2, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
-var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1, saltPan: 2.0 };
+var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, chest: 2.8, hut: 7.8, house: 10.2, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
+var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, chest: 1.0, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1, saltPan: 2.0 };
 function buildSpot(key) {
-  var inside = IA.Catalogs.buildings[key] && ["mat", "bed", "cabinet"].indexOf(key) >= 0 && floorSpot(key);
+  var inside = IA.Catalogs.buildings[key] && ["mat", "bed", "chest", "cabinet"].indexOf(key) >= 0 && floorSpot(key);
   if (inside) return inside;
   var fx = Math.sin(S.face), fz = Math.cos(S.face);
   var dist = BUILD_DIST[key] || 4.6;
@@ -10660,15 +10732,15 @@ function buildSpot(key) {
 function floorSpot(key) {
   var deck = parts.deckAt(S.px, S.pz, S.py);
   if (!deck) return null;
-  var quarter = Math.PI / 2, size = key === "mat" ? [0.7, 1.25] : key === "bed" ? [0.9, 1.5] : [1.0, 0.5];
+  var quarter = Math.PI / 2, size = key === "mat" ? [0.7, 1.25] : key === "bed" ? [0.9, 1.5] : key === "chest" ? [0.65, 0.42] : [1.0, 0.5];
   var rot = deck.base.rot + Math.round((S.face + Math.PI - deck.base.rot) / quarter) * quarter, c = Math.cos(rot), sn = Math.sin(rot), spot = null;
-  for (var d = 2.2; d >= (key === "cabinet" ? 1.1 : 0); d -= 0.2) {
+  for (var d = 2.2; d >= (key === "cabinet" || key === "chest" ? 1.1 : 0); d -= 0.2) {
     spot = { x: S.px + Math.sin(S.face) * d, z: S.pz + Math.cos(S.face) * d, y: deck.y, rot: rot, free: true };
     for (var n = 0; n < 9 && spot.free; n++) {
       var lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
       spot.free = !!there && there.base === deck.base && places.boxes.open(x, deck.y + 0.3, z, 0.02) && places.boxes.open(x, deck.y + 1.2, z, 0.02);
     }
-    spot.free = spot.free && !anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, key === "cabinet" ? 1.5 : 1.8);
+    spot.free = spot.free && !anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, key === "chest" ? 1.35 : key === "cabinet" ? 1.5 : 1.8);
     if (spot.free) return spot;
   }
   return spot;
@@ -10774,7 +10846,7 @@ function tryBuild(key) {
   clearFelledTrees(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.4);
   forestStreamer.addExclusion(spot.x, spot.z,
     key === "fire" ? 3.2 : key === "mat" ? 3.0 : key === "bed" ? 3.6 :
-    key === "cabinet" ? 3.4 : key === "well" ? 3.8 : key === "furnace" ? 3.6 : key === "kiln" ? 4.0 : key === "forge" ? 4.2 : key === "smokehouse" ? 3.9 : key === "saltPan" ? 3.8 : 8.6);
+    key === "chest" ? 2.4 : key === "cabinet" ? 3.4 : key === "well" ? 3.8 : key === "furnace" ? 3.6 : key === "kiln" ? 4.0 : key === "forge" ? 4.2 : key === "smokehouse" ? 3.9 : key === "saltPan" ? 3.8 : 8.6);
   var rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
   startLargeBuild(key, spot, rotToPlayer);
   if (b.hammer) {
@@ -10890,6 +10962,10 @@ function openStorage(cabinet) {
   if (!cabinet || S.mode !== "playing" || S.sleeping) return;
   closeOtherDialogs("storage");
   openCabinet = cabinet;
+  var word = STORAGE_WORDS[cabinet.kind];
+  $("storageTitle").textContent = word.name;
+  $("storagePanel").setAttribute("aria-label", word.name);
+  $("btnStorageClose").setAttribute("aria-label", word.name + " schließen");
   /* Face the cabinet while rummaging in it. */
   S.face = Math.atan2(cabinet.x - S.px, cabinet.z - S.pz);
   $("storagePanel").classList.add("open");
@@ -10907,17 +10983,17 @@ function closeStorage() {
 function storageTransfer(type, direction, amount) {
   if (!openCabinet) return;
   var storage = openCabinet.storage;
-  var label = ITEMS[type].plural;
+  var label = ITEMS[type].plural, word = STORAGE_WORDS[openCabinet.kind];
   var moved = direction === "in"
     ? storage.deposit(S.inv, type, amount)
     : storage.withdraw(S.inv, type, amount);
   if (moved <= 0) {
     if (direction === "in" && S.inv[type] > 0) {
-      toast("Der Schrank ist voll — für " + label + " ist kein Fach mehr frei.");
+      toast("D" + word.the.slice(1) + " ist voll — für " + label + " ist kein Fach mehr frei.");
     } else if (direction === "in") {
       toast("Du hast keine " + label + " zum Einlagern dabei.");
     } else {
-      toast("Im Schrank sind keine " + label + ".");
+      toast(word.in + " sind keine " + label + ".");
     }
     sfx.denied();
     refreshStoragePanel();
@@ -10925,8 +11001,8 @@ function storageTransfer(type, direction, amount) {
   }
   sfx.pickup();
   toast(direction === "in"
-    ? moved + " × " + label + " in den Schrank gelegt."
-    : moved + " × " + label + " aus dem Schrank genommen.");
+    ? moved + " × " + label + " " + word.into + " gelegt."
+    : moved + " × " + label + " " + word.from + " genommen.");
   refreshHUD();
   refreshStoragePanel();
   saveGame("action");
@@ -10934,10 +11010,10 @@ function storageTransfer(type, direction, amount) {
 function refreshStoragePanel() {
   if (!openCabinet) return;
   var storage = openCabinet.storage;
-  var used = storage.usedSlots();
+  var used = storage.usedSlots(), word = STORAGE_WORDS[openCabinet.kind];
   $("storageCapacity").textContent = "Belegt: " + used + " von " +
-    IA.CabinetStorage.SLOTS + " Fächern" +
-    (used >= IA.CabinetStorage.SLOTS ? " — der Schrank ist voll!" : ".");
+    storage.slots + " Fächern" +
+    (used >= storage.slots ? " — " + word.the + " ist voll!" : ".");
   var wrap = $("storageRows");
   wrap.innerHTML = "";
   IA.CabinetStorage.ITEMS.forEach(function (type) {
@@ -10950,7 +11026,7 @@ function refreshStoragePanel() {
     var info = document.createElement("div");
     info.className = "storageItem";
     info.innerHTML = ICONS[type] + "<span><b>" + ITEMS[type].plural + "</b>" +
-      "<span>Im Schrank: " + stored + " · Dabei: " + carried + "</span></span>";
+      "<span>" + word.in + ": " + stored + " · Dabei: " + carried + "</span></span>";
     row.appendChild(info);
     function makeBtns(direction, available) {
       var box = document.createElement("div");
@@ -14191,9 +14267,8 @@ function saveGame(reason) {
       entry[0] = r2(entry[0]); entry[1] = r2(entry[1]); entry[2] = r3(entry[2]);
       return entry;
     }),
-    cabinets: cabinets.map(function (c) {
-      return [r2(c.x), r2(c.z), r3(c.rot), c.storage.serialize()].concat(c.y != null ? r2(c.y) : []);
-    }),
+    cabinets: storagesOf("cabinet").map(saveStorage),
+    chests: storagesOf("chest").map(saveStorage),
     bases: parts.serialize(),
     boulders: boulders.filter(function (b) { return b.hitsLeft < b.maxHits; })
       .map(function (b) { return [b.id, b.hitsLeft]; }),
@@ -14410,6 +14485,9 @@ function applySave(d) {
   restore(d.cabinets, 3.4, function (c) {
     buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
   });
+  restore(d.chests, 2.4, function (c) {
+    buildChest(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
+  });
   /* Discovery visibility migrates from what is carried/stored. */
   S.knownItems = IA.ItemCatalog.normalizeKnown(d.knownItems, S.inv,
     cabinets.map(function (c) { return c.storage.contents; }));
@@ -14479,7 +14557,7 @@ function applySave(d) {
     var abKey = d.activeBuild[0];
     forestStreamer.addExclusion(d.activeBuild[1], d.activeBuild[2],
       abKey === "fire" ? 3.2 : abKey === "mat" ? 3.0 : abKey === "bed" ? 3.6 :
-      abKey === "cabinet" ? 3.4 : abKey === "well" ? 3.8 : abKey === "furnace" ? 3.6 : abKey === "kiln" ? 4.0 : abKey === "forge" ? 4.2 : abKey === "smokehouse" ? 3.9 : abKey === "saltPan" ? 3.8 : 8.6);
+      abKey === "chest" ? 2.4 : abKey === "cabinet" ? 3.4 : abKey === "well" ? 3.8 : abKey === "furnace" ? 3.6 : abKey === "kiln" ? 4.0 : abKey === "forge" ? 4.2 : abKey === "smokehouse" ? 3.9 : abKey === "saltPan" ? 3.8 : 8.6);
     startLargeBuild(abKey,
       { x: d.activeBuild[1], z: d.activeBuild[2], y: savedFloor(d.activeBuild[5]) },
       saveNum(d.activeBuild[3], 0, -20, 20));
@@ -15492,7 +15570,7 @@ function nearestInteract() {
   if (fallen && !forward(fallen.x, fallen.z)) fallen = null;
   if (openCabinet) {
     act = { kind: "cabinet", cabinet: openCabinet, label: "Schließen",
-      prompt: "Schrank ist offen — <b>E</b> oder <b>Esc</b> schließt ihn wieder.",
+      prompt: STORAGE_WORDS[openCabinet.kind].name + " ist offen — <b>E</b> oder <b>Esc</b> schließt " + STORAGE_WORDS[openCabinet.kind].it + " wieder.",
       x: openCabinet.x, z: openCabinet.z, markerScale: 1.8 };
   } else if (S.resting) {
     act = { kind: "stand", label: "Aufstehen",
@@ -15539,10 +15617,10 @@ function nearestInteract() {
       prompt: "<b>E</b> — an den Ranken " + (wall.down ? "hinunterklettern" : "hochklettern") };
   } else if (S.nearCabinet) {
     var cabUsed = S.nearCabinet.storage.usedSlots();
-    act = { kind: "cabinet", cabinet: S.nearCabinet, label: "Schrank öffnen",
-      prompt: "<b>E</b> — Schrank öffnen (" + cabUsed + "/" +
-        IA.CabinetStorage.SLOTS + " Fächer belegt)",
-      x: S.nearCabinet.x, z: S.nearCabinet.z, markerScale: 1.8 };
+    act = { kind: "cabinet", cabinet: S.nearCabinet, label: STORAGE_WORDS[S.nearCabinet.kind].name + " öffnen",
+      prompt: "<b>E</b> — " + STORAGE_WORDS[S.nearCabinet.kind].name + " öffnen (" + cabUsed + "/" +
+        S.nearCabinet.storage.slots + " Fächer belegt)",
+      x: S.nearCabinet.x, z: S.nearCabinet.z, markerScale: S.nearCabinet.kind === "chest" ? 1.0 : 1.8 };
   } else if (nearFurnace() && !S.swimming) {
     var furnaceHere = nearFurnace();
     var brickOpt = IA.BirchRules.recipeOption("brick", {
@@ -16176,6 +16254,7 @@ function animateBuildings(dt, tNow) {
     var target = cab === openCabinet ? 1 : 0;
     if (Math.abs(cab.doorOpen - target) > 0.005) {
       cab.doorOpen += (target - cab.doorOpen) * Math.min(1, dt * 6);
+      if (cab.lid) { cab.lid.rotation.x = -cab.doorOpen * 1.75; return; }
       cab.doors[0].rotation.y = -cab.doorOpen * 1.85;
       cab.doors[1].rotation.y = cab.doorOpen * 1.85;
     }
@@ -17514,6 +17593,10 @@ function mpApplyWorld(w, fromHost) {
   });
   buildMissing(cabinets, w.cabinets, 1.2, function (c) {
     buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
+      typeof c[4] === "number" ? c[4] : undefined);
+  });
+  buildMissing(cabinets, w.chests, 1.2, function (c) {
+    buildChest(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
       typeof c[4] === "number" ? c[4] : undefined);
   });
   if (Array.isArray(w.holes)) {

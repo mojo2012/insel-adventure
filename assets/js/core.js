@@ -394,6 +394,7 @@
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
       bed: { label: "Bett", cost: { wood: 10, stone: 0 }, buildTime: 8, desc: "Bequem schlafen und gut erholen", hammer: true },
+      chest: { label: "Kiste", cost: { wood: 6, stone: 0 }, buildTime: 5, desc: "Einfache Holzkiste mit Deckel — Vorräte einlagern (12 Fächer), ganz ohne Hammer" },
       cabinet: { label: "Schrank", cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
       hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
       house: { label: "Haus", cost: { wood: 15, stone: 4 }, buildTime: 18, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
@@ -404,7 +405,7 @@
       smokehouse: { label: "Räucherofen", cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)", hammer: true },
       saltPan: { label: "Salzsiedepfanne", cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, desc: "Flache Pfanne aus Stein und Lehm über einer eigenen Feuerstelle: Baue sie nahe am Meer und koche darin Meerwasser mit Holz oder Holzkohle zu Salz ein (an der Pfanne E drücken). Mit Salz machst du Fisch und Fleisch haltbar", hammer: true }
     }),
-    buildOrder: Object.freeze(["fire", "mat", "bed", "cabinet", "hut", "house", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"]),
+    buildOrder: Object.freeze(["fire", "mat", "bed", "chest", "cabinet", "hut", "house", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"]),
     vesselCraftTime: 2.5
   });
 
@@ -505,9 +506,9 @@
   }
 
   /**
-   * Storage rules for one placed cabinet ("Schrank").
+   * Storage rules for one placed cabinet ("Schrank") or chest ("Kiste").
    *
-   * A cabinet has 24 compartments (slots); each compartment holds up to
+   * A cabinet has 24 compartments (slots), a chest 12; each holds up to
    * 20 units of a single stackable item type. Only the five stackable
    * inventory items can be stored - tools stay on the tool belt and the
    * drinking vessel stays with the player, so equipped state can never
@@ -517,8 +518,9 @@
    * when the cabinet is (nearly) full: only what fits is deposited.
    */
   class CabinetStorage {
-    constructor(contents) {
-      this.contents = CabinetStorage.normalize(contents);
+    constructor(contents, slots) {
+      this.slots = slots || CabinetStorage.SLOTS;
+      this.contents = CabinetStorage.normalize(contents, this.slots);
     }
 
     /** Slots occupied by the current contents. */
@@ -531,7 +533,7 @@
     }
 
     freeSlots() {
-      return Math.max(0, CabinetStorage.SLOTS - this.usedSlots());
+      return Math.max(0, this.slots - this.usedSlots());
     }
 
     /** How many more units of `type` fit right now. */
@@ -590,9 +592,9 @@
      * non-negative integers, and never more than the slot capacity.
      * Excess from a corrupt save is trimmed item by item.
      */
-    static normalize(contents) {
+    static normalize(contents, slots) {
       var out = {};
-      var slotsLeft = CabinetStorage.SLOTS;
+      var slotsLeft = slots || CabinetStorage.SLOTS;
       CabinetStorage.ITEMS.forEach(function (type) {
         var raw = contents && typeof contents === "object" ? Number(contents[type]) : 0;
         var count = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
@@ -605,6 +607,7 @@
     }
   }
   CabinetStorage.SLOTS = 24;
+  CabinetStorage.CHEST_SLOTS = 12;
   CabinetStorage.STACK_SIZE = 20;
   CabinetStorage.ITEMS = Object.freeze(
     ["coconut", "apple", "berry", "wood", "stone",

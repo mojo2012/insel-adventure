@@ -36,7 +36,7 @@
      so receiving the same delta twice changes nothing. */
   var WORLD_KEYS = ["day", "hour", "felled", "forestFelled", "nodes",
     "fires", "huts", "mats", "beds", "wells", "furnaces", "kilns",
-    "forges", "smokehouses", "saltPans", "cabinets", "bases", "holes",
+    "forges", "smokehouses", "saltPans", "cabinets", "chests", "bases", "holes",
     "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
     "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut"];
 
