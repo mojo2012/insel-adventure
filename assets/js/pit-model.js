@@ -4,7 +4,9 @@
  * A pit is a real hollow: the terrain shader leaves out the ground inside it
  * (see GroundCover.surface) and this model fills the gap with an earth bowl,
  * a crumbly rim, the heap of dug-out soil, clods and torn roots. A planted
- * pit is filled in again and shows a low patch of loose earth.
+ * pit is filled in again and shows a low mound of loose earth; a pit the
+ * player filled in without planting leaves a flat brown patch of loose
+ * earth with clods, so the spot stays visible for good.
  */
 (function (global) {
   "use strict";
@@ -47,6 +49,10 @@
     var r = tools.randomSource(seed), p1 = r() * 6.283, p2 = r() * 6.283, heapAngle = r() * 6.283;
     var hx = Math.cos(heapAngle) * 1.62, hz = Math.sin(heapAngle) * 1.62;
     function edge(a) { return RADIUS * (1 + 0.07 * Math.sin(a * 3 + p1) + 0.05 * Math.sin(a * 5 + p2)); }
+    function patchEdge(a) {
+      return RADIUS * 1.22 * (1 + 0.13 * Math.sin(a * 3 + p1) +
+        0.09 * Math.sin(a * 5 + p2) + 0.05 * Math.sin(a * 8 + p1 * 2));
+    }
     function rough(x, z) { return Math.sin(x * 9.1 + p1) * Math.sin(z * 8.3 + p2) + 0.6 * Math.sin(x * 17 - z * 13 + p2); }
     function heap(x, z) {
       /* Steep, slightly long pile along the edge of the pit. */
@@ -69,6 +75,17 @@
       filled: function (x, z) {
         var d = Math.hypot(x, z) / edge(Math.atan2(z, x));
         return 0.17 * smooth(1.25, 0.2, d) + 0.018 * rough(x, z) * smooth(1.25, 0.8, d);
+      },
+      /* Filled in without planting: a flat, slightly raised patch
+         of loose earth over the old footprint, wider and more
+         ragged than the pit mouth, with shovel ridges on top. */
+      patchEdge: patchEdge,
+      patch: function (x, z) {
+        var d = Math.hypot(x, z) / patchEdge(Math.atan2(z, x));
+        var ridge = 0.016 * Math.sin(x * 6.5 + z * 2.0 + p1) *
+          smooth(1.0, 0.35, d);
+        return 0.075 * smooth(1.12, 0.22, d) + ridge +
+          0.020 * rough(x, z) * smooth(1.12, 0.65, d);
       }
     };
   }
@@ -124,7 +141,39 @@
     /* On the beach the pit is dug into sand, damp further down. */
     if (options.sandy) { humus = [0.52, 0.43, 0.29]; clay = [0.40, 0.31, 0.20]; dry = [0.70, 0.60, 0.42]; }
     var ring = function (f) { return function (a) { return shape.edge(a) * f; }; };
-    if (filled) {
+    if (filled && options.patch) {
+      /* The brown patch a filled-in pit leaves behind: clearly
+         darker and browner than grass or sand around it, ragged
+         at the edge, clods of loose earth scattered over it. */
+      var patchRing = function (f) {
+        return function (a) { return shape.patchEdge(a) * f; };
+      };
+      var brown = [0.30, 0.195, 0.105], paleBrown = [0.46, 0.33, 0.20];
+      earth(soup, [0.001, 0.22, 0.42, 0.62, 0.80, 0.92, 1.02, 1.14].map(patchRing), 40,
+        function (x, z) { return ground(x, z) + 0.014; }, shape.patch,
+        function (x, y, z, edge) {
+          var t = clamp01(0.5 + shape.rough(x * 1.4, z * 1.4) * 0.55);
+          return brown.map(function (c, i) {
+            return mix(c, paleBrown[i], t);
+          }).concat(2 * smooth(1.04, 0.80, edge));
+        });
+      var patchClods = new Soup();
+      for (var ci = 0; ci < 52; ci++) {
+        var ca = r() * 6.283, cd = Math.sqrt(r()) * 0.92;
+        var px = Math.cos(ca) * shape.patchEdge(ca) * cd;
+        var pz = Math.sin(ca) * shape.patchEdge(ca) * cd;
+        var size = 0.018 + r() * r() * 0.062;
+        var shade = 0.72 + r() * 0.55;
+        clod(patchClods, r,
+          [px, ground(px, pz) + shape.patch(px, pz) + size * 0.35, pz],
+          size, brown.map(function (c, i) {
+            return mix(c, paleBrown[i], r() * 0.7) * shade;
+          }));
+      }
+      var patchCrumbs = patchClods.mesh(THREE, mats.soil);
+      patchCrumbs.castShadow = true;
+      group.add(patchCrumbs);
+    } else if (filled) {
       earth(soup, [0.001, 0.25, 0.5, 0.75, 0.95, 1.1, 1.25].map(ring), 30, function (x, z) { return ground(x, z) + 0.012; }, shape.filled, function (x, y, z, edge) {
         var t = clamp01(y / 0.19); return humus.map(function (c, i) { return mix(c * 0.9, dry[i] * 0.8, t); }).concat(2 * smooth(1.05, 0.72, edge));
       });
@@ -178,7 +227,8 @@
       }
     }
     group.add(soup.mesh(THREE, mats.soil));
-    group.userData.heightAt = filled ? shape.filled : shape.open;
+    group.userData.heightAt = filled && options.patch ? shape.patch
+      : filled ? shape.filled : shape.open;
     /* For the ground shader: outline phases of the hole (see edge()). */
     group.userData.outline = [shape.p1, shape.p2];
     return group;

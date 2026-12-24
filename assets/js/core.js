@@ -212,15 +212,30 @@
       cornflower: { label: "Kornblume", plural: "Kornblumen", give: 1, respawn: 240, verb: "pflücken" },
       buttercup: { label: "Hahnenfuß", plural: "Hahnenfuß", give: 1, respawn: 240, verb: "pflücken" },
       lavender: { label: "Lavendel", plural: "Lavendel", give: 1, respawn: 280, verb: "pflücken" },
-      clover: { label: "Kleeblüte", plural: "Kleeblüten", give: 1, respawn: 240, verb: "pflücken" }
+      clover: { label: "Kleeblüte", plural: "Kleeblüten", give: 1, respawn: 240, verb: "pflücken" },
+      birchBark: { label: "Birkenrinde", plural: "Birkenrinde", give: 1, respawn: 0, verb: "schneiden" },
+      clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
+      clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
+      birchGlue: { label: "Birkenkleber", plural: "Birkenkleber", give: 1, respawn: 0, verb: "herstellen" }
     }),
     tools: Object.freeze({
       axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
       shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben und Äpfel pflanzen" },
       hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Hütte, Haus und Brunnen; zertrümmert große Felsen" },
-      rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" }
+      rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" },
+      knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Birkenrinde von lebenden Birken schneiden (Taste 5, dann E an der Birke)" }
     }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod"]),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife"]),
+    /* Hand-crafted materials. The clay pot is a work vessel for making
+       birch glue at a campfire, not a drinking vessel. */
+    recipes: Object.freeze({
+      clayPot: { label: "Tongefäß", cost: { clay: 3 }, craftTime: 4,
+        desc: "Arbeitsgefäß aus Lehm — zum Birkenkleber-Herstellen am Lagerfeuer, nicht zum Trinken" },
+      birchGlue: { label: "Birkenkleber", cost: { birchBark: 2 }, craftTime: 6,
+        requiresFire: true, requiresItem: "clayPot",
+        desc: "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen" }
+    }),
+    recipeOrder: Object.freeze(["clayPot", "birchGlue"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Kleine Matte", cost: { wood: 2, stone: 0 }, buildTime: 4, desc: "Einfache Schlafmatte für die Nacht" },
@@ -386,7 +401,8 @@
     ["coconut", "apple", "berry", "wood", "stone",
      "fish", "crab", "starfish", "shell",
      "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
-     "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"]);
+     "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
+     "birchBark", "clay", "clayPot", "birchGlue"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -506,6 +522,16 @@
       return state.hour >= 19.2 || state.hour < 6.2;
     }
 
+    /**
+     * Season of a game day: fifteen days each, day 1 starts in spring,
+     * then summer, autumn, winter, and spring again on day 61.
+     */
+    static seasonForDay(day) {
+      var seasons = ["Frühling", "Sommer", "Herbst", "Winter"];
+      var index = Math.floor((Math.max(1, Math.floor(day) || 1) - 1) / 15) % 4;
+      return seasons[index];
+    }
+
     static absoluteHours(state) {
       return (state.day - 1) * 24 + state.hour;
     }
@@ -599,6 +625,121 @@
   }
 
   /**
+   * Sleeping by day or night. A plan is computed before the dialog is
+   * shown, so every option can name its wake day, wake time and duration.
+   * Clock targets mean their next occurrence at least fifteen minutes
+   * away: choosing "until evening" at 18:50 therefore means tomorrow
+   * evening, never a near-zero nap. Applying a plan moves day/hour and the vital
+   * stats together; hunger and thirst stop at the old sleep floor and
+   * health never falls to death in sleep, while poor nourishment or a
+   * cold night sharply limits recovery.
+   */
+  class SleepRules {
+    static get OPTIONS() {
+      return [
+        { id: "evening", label: "Bis zum Abend", hour: 19 },
+        { id: "morning", label: "Bis zum Morgen", hour: 7 },
+        { id: "noon", label: "Bis zum Mittag", hour: 12 },
+        { id: "hours3", label: "3 Stunden", hours: 3 },
+        { id: "hours8", label: "8 Stunden", hours: 8 },
+        { id: "hours12", label: "12 Stunden", hours: 12 }
+      ];
+    }
+
+    static plan(state, option) {
+      var found = SleepRules.OPTIONS.filter(function (o) {
+        return o.id === (typeof option === "string" ? option : option && option.id);
+      })[0];
+      if (!found) return null;
+      var hours = found.hours;
+      if (hours == null) {
+        hours = (found.hour - state.hour + 24) % 24;
+        if (hours < 0.25) hours += 24;
+      }
+      var wake = TimeSystem.absoluteHours(state) + hours;
+      return {
+        id: found.id, label: found.label, hours: hours,
+        wakeDay: Math.floor(wake / 24) + 1,
+        wakeHour: wake % 24
+      };
+    }
+
+    static plans(state) {
+      return SleepRules.OPTIONS.map(function (option) {
+        return SleepRules.plan(state, option);
+      });
+    }
+
+    /** Hours of the interval [start, start + hours) that are night. */
+    static nightHours(start, hours) {
+      var total = 0, end = start + hours;
+      for (var day = Math.floor(start / 24) - 1; day * 24 < end; day++) {
+        var from = Math.max(start, day * 24 + 19.2);
+        var to = Math.min(end, day * 24 + 24 + 6.2);
+        if (to > from) total += to - from;
+      }
+      return total;
+    }
+
+    /**
+     * Advance the sleeper to the plan's wake time. spotKind is mat, bed,
+     * hut or house; context says whether a fire or shelter keeps the
+     * night cold away. Returns what changed, or null for a dead sleeper.
+     */
+    static apply(state, plan, spotKind, context) {
+      if (!plan || state.health <= 0) return null;
+      context = context || {};
+      var clamp = MathUtils.clamp;
+      var rates = spotKind === "mat"
+        ? { hunger: 1.1, thirst: 1.45, stamina: 11, health: 1.3 }
+        : spotKind === "bed"
+          ? { hunger: 1.35, thirst: 1.45, stamina: 15, health: 2.9 }
+          : spotKind === "house"
+            ? { hunger: 1.35, thirst: 1.45, stamina: 14, health: 2.7 }
+            : { hunger: 1.35, thirst: 1.45, stamina: 13, health: 2.0 };
+      var start = TimeSystem.absoluteHours(state);
+      var coldHours = context.sheltered || context.nearFire
+        ? 0 : SleepRules.nightHours(start, plan.hours);
+      var hungerBefore = state.hunger, thirstBefore = state.thirst;
+      var staminaBefore = state.stamina, healthBefore = state.health;
+      state.hunger = clamp(state.hunger - rates.hunger * plan.hours, 4, 100);
+      state.thirst = clamp(state.thirst - rates.thirst * plan.hours, 4, 100);
+      var nourished = Math.min(state.hunger, state.thirst);
+      var recovery = nourished <= 4 ? 0.35
+        : nourished < 20 ? 0.65
+        : nourished < 40 ? 0.85 : 1;
+      state.stamina = clamp(state.stamina +
+        rates.stamina * plan.hours * recovery, 0, 100);
+      var healthFactor = nourished <= 4 ? 0
+        : nourished < 20 ? 0.25
+        : nourished < 40 ? 0.6 : 1;
+      if (coldHours > 0) healthFactor *= 0.35;
+      var penalty = Math.min(4,
+        (nourished <= 4 ? 0.2 * plan.hours : 0) +
+        Math.min(3, 0.12 * coldHours));
+      state.health = clamp(
+        state.health + rates.health * plan.hours * healthFactor - penalty,
+        Math.min(healthBefore, 1), 100);
+      state.day = plan.wakeDay;
+      state.hour = plan.wakeHour;
+      state.speedNow = 0;
+      state.cold = TimeSystem.isNight(state) &&
+        !context.nearFire && !context.sheltered;
+      state.wasNight = TimeSystem.isNight(state);
+      if (state.hunger > 35) state.announced.starve = false;
+      if (state.thirst > 35) state.announced.thirst = false;
+      return {
+        hours: plan.hours, wakeDay: state.day, wakeHour: state.hour,
+        hungerCost: hungerBefore - state.hunger,
+        thirstCost: thirstBefore - state.thirst,
+        staminaGain: state.stamina - staminaBefore,
+        healthGain: state.health - healthBefore,
+        coldHours: coldHours
+      };
+    }
+  }
+
+  /**
    * Sea-life balance: real-world sizes and the two chance rules the
    * player asked for. Everything here is pure and unit-tested; the
    * presentation layer (sea-life.js, game-app.js) only feeds in how
@@ -647,7 +788,8 @@
       var items = ["coconut", "apple", "berry", "wood", "stone",
         "fish", "crab", "starfish", "shell",
         "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
-        "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"];
+        "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
+        "birchBark", "clay", "clayPot", "birchGlue"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -854,8 +996,55 @@
    * dry, steep or rocky ground is poor; at the beach the seep is
    * salt water and not drinkable. The caller feeds in the measured
    * site and a random roll and turns the outcome into the world.
+   *
+   * Any still-open pit - fresh, deepened dry, or a seep holding
+   * water - can be filled in again with the shovel. What remains
+   * is a permanent brown patch of loose earth where the pit was:
+   * no longer a pit (no menu, water or hollow), saved like one,
+   * and digging there again replaces the patch with a new pit.
+   * A planted, covered pit can never be filled in: the fruit in
+   * it is safe.
    */
   class PitRules {
+    /**
+     * What stands in the way of digging a new pit here, or null.
+     * obstacles: [{ kind, x, z, r }] circles, capsules with
+     * ax/az/bx/bz, or rotated rectangles { x, z, rot, hw, hd }.
+     * The pit footprint (mouth plus spoil heap) must not overlap
+     * any of them - no digging through a stump, a lying trunk,
+     * deadwood, a building, a rock or another pit. A filled-in
+     * brown patch is the one exception: digging right on it
+     * (within its `allow` distance) replaces it.
+     */
+    static digBlock(spot, obstacles) {
+      var best = null, bestOverlap = 0;
+      (obstacles || []).forEach(function (o) {
+        if (!o || !isFinite(o.x) || !isFinite(o.z)) return;
+        var dist;
+        if (o.hw != null) {
+          var dx = spot.x - o.x, dz = spot.z - o.z;
+          var cos = Math.cos(o.rot || 0), sin = Math.sin(o.rot || 0);
+          var lx = Math.abs(dx * cos - dz * sin) - o.hw;
+          var lz = Math.abs(dx * sin + dz * cos) - o.hd;
+          dist = Math.hypot(Math.max(lx, 0), Math.max(lz, 0)) +
+            Math.min(Math.max(lx, lz), 0);
+        } else if (o.ax != null) {
+          var vx = o.bx - o.ax, vz = o.bz - o.az;
+          var t = MathUtils.clamp(
+            ((spot.x - o.ax) * vx + (spot.z - o.az) * vz) /
+              (vx * vx + vz * vz || 1), 0, 1);
+          dist = Math.hypot(spot.x - (o.ax + vx * t),
+            spot.z - (o.az + vz * t)) - (o.r || 0);
+        } else {
+          dist = Math.hypot(spot.x - o.x, spot.z - o.z) - (o.r || 0);
+        }
+        if (o.allow != null && Math.hypot(spot.x - o.x, spot.z - o.z) <= o.allow) return;
+        var overlap = PitRules.FOOTPRINT - dist;
+        if (overlap > bestOverlap) { bestOverlap = overlap; best = o.kind; }
+      });
+      return best;
+    }
+
     /** Plantable fruits with growth and harvest timing. */
     static fruitInfo(type) {
       return PitRules.FRUITS[type] || null;
@@ -933,10 +1122,110 @@
     }
 
     /**
+     * True for the brown loose-earth patch a filled-in pit leaves
+     * behind. A patch is not a pit any more: nothing to plant,
+     * drink from or fill in, but it stays in the save for good.
+     */
+    static isPatch(hole) {
+      return !!hole && hole.filledIn === true && hole.plantedAt == null;
+    }
+
+    /**
+     * True while a pit is still open and may be filled in again:
+     * fresh, deepened dry, or a seep with water. Planted and
+     * covered pits are never fillable, so no fruit can be lost,
+     * and a patch cannot be filled in a second time.
+     */
+    static canFillIn(hole) {
+      return !!hole && hole.plantedAt == null && !hole.fruit &&
+        !PitRules.isPatch(hole);
+    }
+
+    /** Stamina filling a pit in costs; deeper pits take more work. */
+    static fillInStamina(hole) {
+      var depth = Math.floor(MathUtils.clamp(
+        hole && isFinite(hole.depth) ? hole.depth : 1,
+        1, PitRules.MAX_DEPTH));
+      return 4 + depth;
+    }
+
+    /**
+     * The pit menu's fill-in option for one pit.
+     * @param ctx {{shovel:boolean, stamina:number}}
+     * @returns {{enabled:boolean, reason:string|null,
+     *   stamina:number, losesWater:boolean}} reason is "planted",
+     *   "shovel" or "stamina" when disabled; losesWater warns that
+     *   a seep and its water disappear with the pit.
+     */
+    static fillInOption(hole, ctx) {
+      var cost = PitRules.fillInStamina(hole);
+      var reason = !PitRules.canFillIn(hole) ? "planted"
+        : !ctx || !ctx.shovel ? "shovel"
+        : !(ctx.stamina >= cost) ? "stamina" : null;
+      return {
+        enabled: !reason, reason: reason, stamina: cost,
+        losesWater: !!hole && hole.water != null
+      };
+    }
+
+    /**
+     * Fill one pit in: on success the hole becomes a permanent
+     * loose-earth patch in place (same entry, so it persists in
+     * the save; a seep's water is lost). On failure nothing
+     * changes. The caller plays the shovel work, swaps the pit
+     * meshes for the patch and deducts the stamina cost.
+     * @returns the fillInOption() result plus {ok:boolean}
+     */
+    static fillIn(holes, hole, ctx) {
+      var option = PitRules.fillInOption(hole, ctx);
+      if (!option.enabled || !Array.isArray(holes) ||
+          holes.indexOf(hole) < 0) {
+        return {
+          ok: false, enabled: false,
+          reason: option.reason || "gone",
+          stamina: option.stamina, losesWater: option.losesWater
+        };
+      }
+      hole.plantedAt = null;
+      hole.fruit = null;
+      hole.water = null;
+      hole.waterAt = 0;
+      hole.filledIn = true;
+      return {
+        ok: true, enabled: true, reason: null,
+        stamina: option.stamina, losesWater: option.losesWater
+      };
+    }
+
+    /** The loose-earth patch within `radius` of a spot, or null. */
+    static patchNear(holes, x, z, radius) {
+      if (!Array.isArray(holes)) return null;
+      for (var i = 0; i < holes.length; i++) {
+        var hole = holes[i];
+        if (PitRules.isPatch(hole) &&
+            Math.hypot(hole.x - x, hole.z - z) < radius) return hole;
+      }
+      return null;
+    }
+
+    /**
+     * Digging again where a patch lies replaces it: removes the
+     * patch within `radius` of the new pit and returns it, so the
+     * caller can take its meshes out of the world. Open pits and
+     * planted holes are never touched.
+     */
+    static clearPatch(holes, x, z, radius) {
+      var patch = PitRules.patchNear(holes, x, z, radius);
+      if (patch) holes.splice(holes.indexOf(patch), 1);
+      return patch;
+    }
+
+    /**
      * Save entry for one pit. The first four fields are the old
      * format ([x, z, plantedAt, lastHarvest]); fruit, depth, seep
-     * water and its refill timestamp follow, so older builds ignore
-     * the tail and older saves migrate through migrateHole().
+     * water, its refill timestamp and the filled-in patch flag
+     * follow, so older builds ignore the tail and older saves
+     * migrate through migrateHole().
      */
     static serializeHole(hole) {
       return [hole.x, hole.z,
@@ -945,7 +1234,8 @@
         hole.fruit || null,
         hole.depth || 1,
         hole.water == null ? null : hole.water,
-        hole.waterAt || 0];
+        hole.waterAt || 0,
+        PitRules.isPatch(hole) ? 1 : null];
     }
 
     /**
@@ -959,23 +1249,31 @@
           !isFinite(entry[0]) || !isFinite(entry[1])) return null;
       var plantedAt = entry[2] == null || !isFinite(entry[2])
         ? null : Math.max(0, entry[2]);
-      var fruit = PitRules.FRUITS[entry[4]] ? entry[4]
-        : plantedAt != null ? "apple" : null;
-      var water = plantedAt == null && isFinite(entry[6])
+      /* A fruit only exists in a planted pit; a stray fruit field
+         on an open pit is dropped, never protected or planted. */
+      var fruit = plantedAt == null ? null
+        : PitRules.FRUITS[entry[4]] ? entry[4] : "apple";
+      /* A filled-in patch carries no fruit and no water, whatever
+         the tail says; a planted pit is never a patch. */
+      var filledIn = plantedAt == null && entry[8] === 1;
+      var water = plantedAt == null && !filledIn && isFinite(entry[6])
         ? MathUtils.clamp(entry[6], 0, PitRules.WATER_CAPACITY) : null;
       return {
         x: entry[0], z: entry[1],
         plantedAt: plantedAt,
         lastHarvest: isFinite(entry[3]) ? Math.max(0, entry[3]) : 0,
-        fruit: fruit,
+        fruit: filledIn ? null : fruit,
         depth: Math.floor(MathUtils.clamp(
           isFinite(entry[5]) ? entry[5] : 1, 1, PitRules.MAX_DEPTH)),
         water: water,
-        waterAt: isFinite(entry[7]) ? Math.max(0, entry[7]) : 0
+        waterAt: isFinite(entry[7]) ? Math.max(0, entry[7]) : 0,
+        filledIn: filledIn
       };
     }
   }
   PitRules.MAX_DEPTH = 3;
+  /* Radius of a pit with its spoil heap, for overlap checks. */
+  PitRules.FOOTPRINT = 1.15;
   /* Sips a seep holds at most; one sip is one drink or one vessel sip. */
   PitRules.WATER_CAPACITY = 3;
   /* One sip every three game hours: a full seep takes nine hours. */
@@ -1000,6 +1298,132 @@
    * references (nearNode etc.) are kept here for the presentation layer but
    * are never written to the save file.
    */
+  /**
+   * Birch bark, clay and birch glue rules.
+   *
+   * Bark is cut from a living birch with the knife: a tree carries a
+   * few strips (more when mature), each cut strip regrows over three
+   * game days, and felling a birch yields at most the bark that was
+   * still on it - so stripping first and felling after never pays
+   * twice. Clay turns up while digging, mostly in moist low ground
+   * near fresh water. Birch glue is rendered from bark in a clay pot
+   * over a campfire; the pot is a tool for the job, never consumed.
+   */
+  class BirchRules {
+    /** Strips a birch of this age factor can give at once. */
+    static maxStrips(ageFactor) {
+      var age = Number(ageFactor);
+      if (!isFinite(age) || age < 0.5) return 1;
+      return age < 1 ? 2 : 3;
+    }
+
+    /** Hours until a cut strip has grown back. */
+    static get REGROW_HOURS() { return 72; }
+
+    /** Cut times that are still stripped at `now` (game hours). */
+    static activeStrips(cuts, now) {
+      if (!Array.isArray(cuts)) return [];
+      return cuts.filter(function (at) {
+        return isFinite(at) && now - at < BirchRules.REGROW_HOURS;
+      });
+    }
+
+    /** Strips that can be cut from this tree right now. */
+    static stripsLeft(ageFactor, cuts, now) {
+      return Math.max(0, BirchRules.maxStrips(ageFactor) -
+        BirchRules.activeStrips(cuts, now).length);
+    }
+
+    /**
+     * Cut one strip. `state` is { birch, felled, ageFactor, cuts }
+     * with cuts the stored cut times; ctx is { knife, stamina, now }.
+     * On success the cut time is appended to state.cuts (the caller
+     * persists it) and one bark is yielded.
+     */
+    static cutBark(state, ctx) {
+      if (!state || !state.birch || state.felled) return { ok: false, reason: "tree" };
+      if (!ctx || !ctx.knife) return { ok: false, reason: "knife" };
+      if ((ctx.stamina || 0) < 3) return { ok: false, reason: "stamina" };
+      var now = ctx.now || 0;
+      /* Prune in place: the caller's stored array stays the same. */
+      var active = BirchRules.activeStrips(state.cuts, now);
+      if (!Array.isArray(state.cuts)) state.cuts = [];
+      state.cuts.length = 0;
+      active.forEach(function (at) { state.cuts.push(at); });
+      if (BirchRules.stripsLeft(state.ageFactor, state.cuts, now) < 1) {
+        return { ok: false, reason: "stripped" };
+      }
+      state.cuts.push(now);
+      return { ok: true, bark: 1, stamina: 3,
+        left: BirchRules.stripsLeft(state.ageFactor, state.cuts, now) };
+    }
+
+    /** Bark a felled birch still carries: never more than was left. */
+    static fellingBark(ageFactor, cuts, now) {
+      var left = BirchRules.stripsLeft(ageFactor, cuts, now);
+      return Math.min(left, (Number(ageFactor) >= 1 ? 2 : 1));
+    }
+
+    /**
+     * Chance that digging here turns up clay. site: { moisture,
+     * height, slope, freshDistance, shoreDistance, deepening }.
+     * Moist low ground near a river or lake is rich; dry, high, steep
+     * or salty beach ground rarely gives any.
+     */
+    static clayChance(site) {
+      site = site || {};
+      var moist = MathUtils.smooth(-0.25, 0.55, site.moisture || 0);
+      var fresh = 1 - MathUtils.smooth(12, 190, site.freshDistance == null ? 9999 : site.freshDistance);
+      var low = 1 - MathUtils.smooth(14, 85, site.height || 0);
+      var flat = 1 - MathUtils.smooth(0.25, 0.8, site.slope || 0);
+      var inland = MathUtils.smooth(6, 55, site.shoreDistance == null ? 9999 : site.shoreDistance);
+      var chance = 0.02 + 0.52 * moist * (0.35 + 0.65 * fresh) +
+        0.16 * fresh * low + 0.04 * low;
+      chance *= (0.25 + 0.75 * flat) * (0.18 + 0.82 * inland);
+      if (site.deepening) chance *= 1.18;
+      return MathUtils.clamp(chance, 0.01, 0.82);
+    }
+
+    /** Clay found for two rolls 0..1: usually one lump, sometimes two. */
+    static clayYield(site, roll, roll2) {
+      var chance = BirchRules.clayChance(site);
+      if ((roll == null ? Math.random() : roll) >= chance) return 0;
+      return (roll2 == null ? Math.random() : roll2) < chance - 0.38 ? 2 : 1;
+    }
+
+    /**
+     * May this recipe be queued? ctx: { inv, nearFire }. Returns the
+     * first blocking reason so the UI can say what is missing.
+     */
+    static recipeOption(type, ctx) {
+      var recipe = Catalogs.recipes[type];
+      if (!recipe) return { enabled: false, reason: "recipe" };
+      ctx = ctx || {};
+      var inv = ctx.inv || {};
+      if (recipe.requiresFire && !ctx.nearFire) {
+        return { enabled: false, reason: "fire", recipe: recipe };
+      }
+      if (recipe.requiresItem && (inv[recipe.requiresItem] || 0) < 1) {
+        return { enabled: false, reason: "vessel", recipe: recipe };
+      }
+      var afford = Object.keys(recipe.cost).every(function (item) {
+        return (inv[item] || 0) >= recipe.cost[item];
+      });
+      if (!afford) return { enabled: false, reason: "material", recipe: recipe };
+      return { enabled: true, reason: null, recipe: recipe };
+    }
+
+    /** Does a queued job still have what it needs to progress? */
+    static jobCanProgress(type, ctx) {
+      var recipe = Catalogs.recipes[type];
+      if (!recipe) return true;
+      ctx = ctx || {};
+      if (recipe.requiresFire && !ctx.nearFire) return false;
+      if (recipe.requiresItem && ((ctx.inv || {})[recipe.requiresItem] || 0) < 1) return false;
+      return true;
+    }
+  }
+
   class GameState {
     static create(spawn, groundY) {
       return {
@@ -1013,14 +1437,15 @@
                fish: 0, crab: 0, starfish: 0, shell: 0,
                porcini: 0, chanterelle: 0, parasol: 0, russula: 0,
                flyAgaric: 0, daisy: 0, poppy: 0, cornflower: 0,
-               buttercup: 0, lavender: 0, clover: 0 },
+               buttercup: 0, lavender: 0, clover: 0,
+               birchBark: 0, clay: 0, clayPot: 0, birchGlue: 0 },
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,
         speedNow: 0, playTime: 0, menuAngle: 0.6,
         // Starting tools: axe, shovel and hammer are all on the belt
         // from the beginning; crafting them again is never required.
-        tools: { axe: true, shovel: true, hammer: true, rod: false, equipped: "axe" },
+        tools: { axe: true, shovel: true, hammer: true, rod: false, knife: false, equipped: "axe" },
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
@@ -1043,11 +1468,13 @@
   InselAdventure.TreeSpacingRules = TreeSpacingRules;
   InselAdventure.TimeSystem = TimeSystem;
   InselAdventure.SurvivalSystem = SurvivalSystem;
+  InselAdventure.SleepRules = SleepRules;
   InselAdventure.SeaLifeRules = SeaLifeRules;
   InselAdventure.ForageRules = ForageRules;
   InselAdventure.PalmHabitatRules = PalmHabitatRules;
   InselAdventure.DrinkRules = DrinkRules;
   InselAdventure.PitRules = PitRules;
+  InselAdventure.BirchRules = BirchRules;
   InselAdventure.GameState = GameState;
 
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure;

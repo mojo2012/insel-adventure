@@ -31,8 +31,28 @@ Trails, ramps, saddles, fords and log bridges are the safer way.
 At a tree the hand decides what E does: the axe fells it, the empty hand
 climbs it, any other tool opens a menu to choose from. G opens the choice
 wherever more than one action is possible. In the crown you can catch your
-breath; E slides back down. In the crown of a palm E picks the ripe (brown)
-coconuts first, up to four; they grow back after two days.
+breath; on most trees E slides back down. On a palm E never slides: below
+the crown it only says to climb on, and at the coconuts it harvests the
+ripe (brown) nuts one by one, up to four, or reports that none are ripe
+while you stay up there; they grow back after two days and the picked
+state is saved. Coming down a palm is deliberate: S (or the joystick
+down) climbs down slowly, and G or the touch "Hinunterrutschen" button
+slides down on purpose.
+Sleeping works by day and night at a mat, bed, hut or house: E opens
+"Wie lange möchtest du schlafen?" with "Bis zum Abend" (19:00), "Bis zum
+Morgen" (07:00), "Bis zum Mittag" (12:00), 3, 8 or 12 hours, each showing
+its wake day, season, wake time and duration (number keys or click on
+desktop, tap on touch, Esc/cancel leaves everything unchanged). Clock
+targets mean their next occurrence at least fifteen minutes away, so
+after midnight "Bis zum Morgen" wakes the same day. Time, weather,
+hunger, thirst, stamina and health advance together, as do plant, tree,
+bark, palm-nut, forage and sea-find regrowth, seep refill, gathered-node
+timers, crafting/build timers and the torch; then the game autosaves.
+Sleeping hungry, thirsty or cold recovers far less and never kills or
+fully heals by itself. The HUD clock shows the season beside the day
+("Tag 3 · Frühling · 11:28 · Leicht bewölkt"): spring, summer, autumn
+and winter last fifteen game days each, day 1 starts in spring, and day 61
+is spring again.
 Old trunks lie in the forest and under the palms, some overgrown with moss,
 some still with withering leaves. A thunderstorm brings down trees and palms
 around the player, by wind or by lightning; three blows of the axe cut such a
@@ -133,7 +153,18 @@ trails is moved along with it (`TerrainModel.place`).
   faces, and the island map shows relief and cliff shading with the
   rivers as flat blue ribbons of downstream-growing width - no shadow
   or offset edge. Authored trails are grade-limited ramps through the
-  cliff country, and fords/bridges keep rivers crossable.
+  cliff country, and fords/bridges keep rivers crossable. One water
+  model serves terrain, rendering, fish and swimming: a lake or river
+  only holds water where the ground lies below its surface, so dry
+  bank inside a lake disc is dry land (depth zero), fish stay in real
+  water, and the player only swims chest-deep and leaves the swim
+  pose promptly at the shore. River ribbons stay channel-width,
+  settle onto lake level at inflows (with plunge-pool foam, spray,
+  lip boulders and reeds at waterfall mouths) and leave at lake level
+  at outflows. Mountain and volcano slopes are coloured by altitude,
+  slope, aspect and moisture - alpine grass, moss, lichen, scree
+  tongues, soil in gullies and strata - with patchy shrubs, embedded
+  outcrops, scree and small pines on ledges.
 - **Forest density:** trees keep a realistic distance, which grows with
   their height (`TreeSpacingRules`): about 5.5 m to the nearest neighbour
   in a grown forest, less between young trees. Candidate spots lie on a
@@ -336,17 +367,21 @@ known from the start (build menu, key `B`):
 | Item | Cost | Use |
 | --- | --- | --- |
 | Axe | 3 wood, 2 stone | Fell trees for wood |
-| Shovel | 2 wood, 3 stone | Dig holes. At a hole the action key opens a menu: put a fruit in and cover it (apple tree bearing after 4 days, berry bush after 2, palm on the beach after 6), or dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry |
+| Shovel | 2 wood, 3 stone | Dig holes. At a hole the action key opens a menu: put a fruit in and cover it (apple tree bearing after 4 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
+| Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
+| Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
+| Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
+| Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
 
 ## Building
 
 | Building | Cost | Notes |
 | --- | --- | --- |
-| Campfire | 5 wood, 3 stone | Warmth at night |
-| Small mat | 2 wood | Sleep/rest |
+| Campfire | 5 wood, 3 stone | Warmth at night; layered shader flames with a white-yellow core, orange tongues and deep red edges lean with the weather wind over a glowing ember bed with charred log ends, sparks and smoke drift downwind |
+| Small mat | 2 wood | Sleep/rest by day or night, with a choice of sleep duration |
 | Bed | 10 wood | Hammer required; best rest |
 | Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
 | Hut | 10 wood, 4 stone | Hammer required; enterable |
@@ -394,7 +429,9 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Mouse wheel | Camera distance |
-| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep; at a dug hole it opens the pit menu (plant fruit / dig for water / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; search the seabed while diving |
+| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; cut birch bark with the knife at a birch; make birch glue at a campfire; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down |
+| G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms) or deliberately sliding down |
+| S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
 | F | Eat |
 | T | Light or put out a torch (1 wood, burns five minutes) |
 | R | Drink from / fill the coconut vessel |
@@ -402,7 +439,7 @@ shows the frame rate averaged over half-second windows.
 | B | Build & crafting menu (tabs: Werkzeuge, Bauen, Möbel, Versorgung) |
 | I | Inventory grid (open/close; Esc also closes) |
 | P | Show/hide the "Dein Plan" objectives panel |
-| 0 / 1 / 2 / 3 / 4 | Hand (no tool) / equip axe / shovel / hammer / fishing rod |
+| 0 / 1 / 2 / 3 / 4 / 5 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife |
 | C (hold) | Dive while swimming (Space rises; watch your breath) |
 | Q | Cycle owned tools |
 | 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
@@ -414,7 +451,9 @@ On touch devices: virtual joystick (bottom left) to move, swipe to look
 around, tap the tool belt to equip hand/tools, use the left icon rail
 for building, inventory and the plan panel, and the on-screen shortcut
 buttons (right) for the context action, eating, sitting down and jumping;
-while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise.
+while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise, and
+while climbing a trunk a "Hinunterrutschen" button (plus "Auswahl")
+appears, so the context action on a palm stays "Kokosnüsse ernten".
 Crafting progress sits on the left above the joystick and tool belt.
 
 ## Architecture
@@ -490,9 +529,14 @@ Three.js dependency and can be tested in Node.
   that slow the player down and only have a solid core
 - `assets/js/pit-model.js` — `PitModel`: dug pits as real hollows with
   heap, clods and roots, deepened stages, the soil mound over a planted
-  fruit and the seep water surface; the terrain shader leaves out the
-  ground there. Planting, groundwater and save-migration rules live in
-  `core.js` (`PitRules`)
+  fruit, the seep water surface and the flat brown loose-earth patch a
+  filled-in pit leaves behind; the terrain shader leaves out the ground
+  inside open pits. Planting, groundwater, filling-in and
+  save-migration rules live in `core.js` (`PitRules`)
+- `assets/js/campfire-model.js` — `CampfireModel`: the campfire's fire -
+  crossed shader flame planes with rising noise tongues, ember bed,
+  coals, charred log ends, heat glow, sparks and smoke, all leaning
+  and drifting with the weather wind
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds

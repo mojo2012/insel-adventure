@@ -138,3 +138,68 @@ test("river water covers the channel without turning into swimming depth", () =>
       `${river.name} water covers ${covered}/${samples} channel samples`);
   });
 });
+
+test("dry bank inside a lake disc is dry land on every island size", () => {
+  for (const size of ["small", "normal", "large", "huge"]) {
+    const model = new TerrainModel(new GameConfig(size));
+    let dry = 0, wet = 0;
+    model.lakes.forEach((lake) => {
+      for (let x = lake.x - lake.r; x < lake.x + lake.r; x += 7) {
+        for (let z = lake.z - lake.r; z < lake.z + lake.r; z += 7) {
+          if (Math.hypot(x - lake.x, z - lake.z) >= lake.r) continue;
+          const ground = model.groundHeightAt(x, z);
+          const depth = model.waterDepthAt(x, z);
+          assert.ok(depth >= 0, `${size} negative depth at ${x},${z}`);
+          if (ground > lake.level + 0.3) {
+            dry++;
+            assert.strictEqual(depth, 0, `${size} dry bank depth at ${x},${z}`);
+            assert.strictEqual(model.waterLevelAt(x, z), 0,
+              `${size} dry bank must not report lake level at ${x},${z}`);
+          } else if (ground < lake.level - 0.5) {
+            wet++;
+            assert.ok(depth > 0.4, `${size} lake water depth at ${x},${z}`);
+            assert.strictEqual(model.waterLevelAt(x, z), lake.level);
+          }
+        }
+      }
+    });
+    assert.ok(dry > 50 && wet > 50, `${size} dry ${dry} wet ${wet}`);
+  }
+});
+
+test("lake inflow and outflow meet the lake without a level step", () => {
+  for (const size of ["small", "normal", "large", "huge"]) {
+    const model = new TerrainModel(new GameConfig(size));
+    const lake = model.lakes[0];
+    model.rivers.forEach((river) => {
+      if (river.dry) return;
+      [river.path[0], river.path[river.path.length - 1]].forEach((end) => {
+        if (Math.hypot(end.x - lake.x, end.z - lake.z) >= lake.r) return;
+        /* The channel end is below lake level, so the blended ribbon
+           surface and the depth model agree at the transition. */
+        assert.ok(end.bed < lake.level, `${size} ${river.name} bed ${end.bed}`);
+        assert.ok(model.waterDepthAt(end.x, end.z) > 0,
+          `${size} ${river.name} mouth is wet`);
+      });
+    });
+  }
+});
+
+test("swim depth only exists in real water at the lake shore", () => {
+  const lake = terrain.lakes[0];
+  let swim = 0, wade = 0, dry = 0;
+  for (let a = 0; a < Math.PI * 2; a += 0.05) {
+    for (let r = lake.r * 0.2; r < lake.r * 1.15; r += 4) {
+      const x = lake.x + Math.cos(a) * r, z = lake.z + Math.sin(a) * r;
+      const depth = terrain.waterDepthAt(x, z);
+      const ground = terrain.groundHeightAt(x, z);
+      if (depth > 1.32) { swim++; assert.ok(ground < lake.level - 1.3); }
+      else if (depth > 0.25) wade++;
+      else dry++;
+      /* Inside the disc, ground above lake level is dry; outside it
+         the inflow river legitimately runs higher than the lake. */
+      if (r < lake.r && ground > lake.level) assert.strictEqual(depth, 0);
+    }
+  }
+  assert.ok(swim > 20 && wade > 20 && dry > 20, `swim ${swim} wade ${wade} dry ${dry}`);
+});

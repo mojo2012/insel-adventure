@@ -204,6 +204,41 @@
   }
 
   /**
+   * Birch bark: white with horizontal black lenticel dashes and a
+   * dark, rough base. v runs up the whole trunk (no vertical repeat),
+   * so the black foot stays at the bottom.
+   */
+  function birchBarkTextures(THREE) {
+    var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
+      var fine = tileFbm(u, v, 28, 40, 3, 131);
+      var tone = 0.90 + (fine - 0.5) * 0.13;
+      /* Papery white, faintly warm and grey in patches. */
+      var patch = smooth(0.55, 0.8, tileFbm(u, v, 4, 5, 3, 137)) * 0.35;
+      var r = mix(0.96, 0.78, patch) * tone;
+      var g = mix(0.95, 0.77, patch) * tone;
+      var b = mix(0.92, 0.74, patch) * tone;
+      /* Horizontal black dashes: noise stretched along u, thin in v. */
+      var dash = tileFbm(u, v, 5, 64, 2, 139);
+      var dash2 = tileFbm(u + 0.37, v, 9, 96, 2, 149);
+      var mark = Math.max(smooth(0.68, 0.78, dash), smooth(0.72, 0.82, dash2) * 0.8);
+      /* Larger black scars, mostly low on the trunk. */
+      var scar = smooth(0.62, 0.8, tileFbm(u, v, 7, 10, 3, 151)) *
+        (1 - smooth(0.10, 0.55, v));
+      var dark = clamp01(Math.max(mark, scar));
+      r = mix(r, 0.10, dark); g = mix(g, 0.09, dark); b = mix(b, 0.085, dark);
+      /* Rough black foot at the very base. */
+      var foot = (1 - smooth(0.015, 0.11, v)) *
+        (0.55 + 0.45 * tileFbm(u, v, 16, 22, 3, 157));
+      r = mix(r, 0.13, foot); g = mix(g, 0.11, foot); b = mix(b, 0.10, foot);
+      texel[0] = r; texel[1] = g; texel[2] = b;
+      texel[3] = 0.72 - dark * 0.25 - foot * 0.3 + (fine - 0.5) * 0.12;
+    });
+    out.map.repeat.set(2, 1);
+    out.bump.repeat.set(2, 1);
+    return out;
+  }
+
+  /**
    * Procedural PBR-style rock maps, generated once and sampled triplanar in
    * world space by the shader below (so sculpted rocks need no UVs and
    * cliffs share the same surface without stretching).
@@ -1096,7 +1131,7 @@
           ? { map: maps.frond, alphaTest: 0.5, side: THREE.DoubleSide }
           : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
       },
-      geo: geo, maps: maps, bark: bark, palmBark: palmBarkTextures(THREE),
+      geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), palmBark: palmBarkTextures(THREE),
       rockTexture: rockTex.surface,
       rockMaskTexture: rockTex.mask,
       rockTextures: rockTex,

@@ -1122,24 +1122,30 @@
 
     /**
      * Water surface height at a point, or sea level (0) where there is
-     * no lake/river water. River water exists only inside the actual
+     * no water. One consistent water-body model: a lake disc or river
+     * channel only holds water where the ground actually lies below
+     * that body's surface. Dry bank inside a lake disc (or beside a
+     * river channel) is dry land - it must not report the lake level,
+     * or fish, the swimming player and the camera would float in the
+     * air over the shore. River water exists only inside the actual
      * channel (plus the small margin the ribbon extends under the
-     * banks), not across the whole valley: low dry land beside a river
-     * must not count as deep water, or the player would start swimming
-     * next to the river instead of only in chest-deep water.
+     * banks), not across the whole valley.
      */
     waterLevelAt(x, z) {
+      var level = 0;
       for (var i = 0; i < this.lakes.length; i++) {
         var lake = this.lakes[i];
         var dx = x - lake.x, dz = z - lake.z;
-        if (dx * dx + dz * dz < lake.r * lake.r) return lake.level;
+        if (dx * dx + dz * dz < lake.r * lake.r) { level = lake.level; break; }
       }
-      var river = this.riverInfo(x, z);
-      if (river && !river.dry &&
-          river.dist <= this.riverChannelHalfWidth(river) * 1.3 + 2) {
-        return Math.max(0, river.bed + 0.85);
+      if (!level) {
+        var river = this.riverInfo(x, z);
+        if (river && !river.dry &&
+            river.dist <= this.riverChannelHalfWidth(river) * 1.3 + 2) {
+          level = Math.max(0, river.bed + 0.85);
+        }
       }
-      return 0;
+      return this.groundHeightAt(x, z) < level ? level : 0;
     }
 
     /**
@@ -1160,7 +1166,9 @@
           river.dist <= this.riverChannelHalfWidth(river) * 1.3 + 2) {
         depth = Math.min(depth, 0.85);
       }
-      return depth;
+      /* Dry land has depth zero, never a negative depth that callers
+         could clamp into floating above the bank. */
+      return Math.max(0, depth);
     }
 
     trailDistanceAt(x, z) {

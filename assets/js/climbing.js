@@ -40,6 +40,17 @@
     /** Health lost by falling off a wall from this height. */
     fallDamage: function (height) {
       return height < 1.2 ? 0 : Math.min(95, 6 + 3.2 * height);
+    },
+    /**
+     * What the action key means on a trunk. On a palm it is reserved for
+     * the coconuts: below the crown it only says to climb on, in the crown
+     * it harvests or reports that none are ripe. It never starts the slide
+     * down a palm; descending is a separate, deliberate control.
+     */
+    treeAction: function (isPalm, atCrown, ripeNuts) {
+      if (!isPalm) return "slide";
+      if (!atCrown) return "climb";
+      return ripeNuts > 0 ? "harvest" : "none";
     }
   };
 
@@ -122,6 +133,9 @@
     /** Worth climbing: high enough and not just a sapling's stem. */
     get climbable() { return this.top - this.y > 1.2 && this.slice(this.y + 0.9).r > 0.06; }
     get perched() { return this.y >= this.top - 0.05; }
+    /* The hands reach the fruit in the crown before the feet reach the
+       very top, so harvesting starts a little below the perch. */
+    get atCrown() { return this.y >= this.top - 0.85; }
     at() {
       var c = Math.cos(this.a), s = Math.sin(this.a), here = this.slice(this.y + 0.9), low = this.slice(this.y + 0.2), high = this.slice(this.y + 1.6);
       var back = (low.x - high.x) * c + (low.z - high.z) * s + low.r - high.r;

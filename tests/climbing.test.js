@@ -101,3 +101,21 @@ test("a trunk can be climbed up to the crown, around and down again", () => {
   assert.equal(new TreeSurface(trunk(2.2, 0.3), 21, 7, flat).climbable, false, "too low");
   assert.equal(new TreeSurface(trunk(6, 0.05), 21, 7, flat).climbable, false, "too thin");
 });
+
+test("the action key on a palm harvests or explains, but never slides down", () => {
+  assert.equal(ClimbRules.treeAction(true, false, 3), "climb",
+    "below the crown E only says to climb on");
+  assert.equal(ClimbRules.treeAction(true, true, 3), "harvest");
+  assert.equal(ClimbRules.treeAction(true, true, 1), "harvest");
+  assert.equal(ClimbRules.treeAction(true, true, 0), "none",
+    "no ripe nuts: report it and stay up");
+  assert.equal(ClimbRules.treeAction(false, true, 0), "slide",
+    "other trees keep their slide");
+  const trunk = { height: 9, radius: () => 0.3, axis: (t) => ({ x: 20, y: 4.9 + t * 9, z: 7 }) };
+  const s = new TreeSurface(trunk, 21.5, 7, flat);
+  s.y = s.top - 0.86;
+  assert.equal(s.atCrown, false);
+  s.y = s.top - 0.85;
+  assert.equal(s.atCrown, true, "hands reach the nuts below the perch");
+  assert.equal(s.perched, false);
+});

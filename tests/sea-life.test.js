@@ -44,7 +44,7 @@ test("sea life is life-size and smaller than a coconut", () => {
 });
 
 test("the fishing rod is a craftable tool on the belt (key 4)", () => {
-  assert.deepEqual([...Catalogs.toolOrder], ["axe", "shovel", "hammer", "rod"]);
+  assert.deepEqual([...Catalogs.toolOrder], ["axe", "shovel", "hammer", "rod", "knife"]);
   assert.equal(Catalogs.tools.rod.label, "Angel");
   assert.deepEqual(Catalogs.tools.rod.cost, { wood: 4 });
   const state = GameState.create({ x: 0, z: 0 }, 0);
@@ -100,4 +100,33 @@ test("new game state starts with empty sea inventory and full breath", () => {
   assert.equal(state.diving, false);
   assert.equal(state.breath, 100);
   assert.ok(SeaLifeRules.breathSeconds() >= 20);
+});
+
+test("fish are only drawn in real water and schools turn off the bank", () => {
+  const fs = require("node:fs");
+  const sea = fs.readFileSync(__dirname + "/../assets/js/sea-life.js", "utf8");
+  const app = fs.readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
+  /* Per-fish validity: hidden over dry bank, never clamped into air. */
+  assert.match(sea, /var wet = depth >= 0\.34;/);
+  assert.match(sea, /hidden = t < fish\.hiddenUntil \|\| !wet/);
+  assert.doesNotMatch(sea, /surface - ground < 0\.35/);
+  /* School centre checks, beaching guard and orbit tightening. */
+  assert.match(sea, /school\.depth = waterDepthAt\(school\.x, school\.z\)/);
+  assert.match(sea, /waterDepthAt\(nx, nz\) < 0\.34/);
+  assert.match(sea, /clamp\(\(school\.depth \|\| 1\) \/ 1\.3, 0\.3, 1\)/);
+  /* Spawn needs water under the whole orbit. */
+  assert.match(sea, /waterDepthAt\(x \+ Math\.cos\(a\) \* 2\.6/);
+  /* Player leaves the swim pose promptly and is never clamped
+     above the surface over a rising bank. */
+  assert.match(app, /var SWIM_EXIT_DEPTH = 1\.18;/);
+  assert.match(app, /Never clamp above the surface/);
+  /* River ribbon is a channel, lake disc fades, falls are dressed. */
+  assert.match(app, /clamp\(sum \/ 2, 3\.2, 11\)/);
+  assert.match(app, /lk\.r \* 1\.07/);
+  assert.match(app, /dressFalls/);
+  assert.match(app, /fallsSpray/);
+  /* Mountain slopes get dressing and shader detail. */
+  assert.match(app, /dressSlopes/);
+  const ground = fs.readFileSync(__dirname + "/../assets/js/ground-cover.js", "utf8");
+  assert.match(ground, /Mountain detail: multi-scale moss/);
 });

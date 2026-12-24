@@ -674,6 +674,15 @@
       g.add(tip);
       g.userData.tip = tip;
       g.userData.idleLine = line;
+    } else if (type === "knife") {
+      /* Knife ("Messer"): wooden grip at the origin, a short steel
+         blade with a clipped point above it. forged() outlines are
+         [z, y]: the edge faces +Z, tapering thin toward it. */
+      handle([[-0.085, -0.004, 0.017], [-0.03, 0, 0.016], [0.045, 0.002, 0.015]]);
+      add(new THREE.CylinderGeometry(0.0175, 0.0175, 0.085, 10), wrap, 0, -0.02, 0);
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 10), iron, 0, 0.052, 0);
+      forged([[-0.016, 0.058], [0.020, 0.058], [0.026, 0.120], [0.024, 0.190],
+        [0.012, 0.248], [-0.004, 0.272], [-0.014, 0.210], [-0.016, 0.120]], 0.007, -0.002, steel);
     } else {
       handle([[-0.16, -0.006, 0.019], [-0.08, 0, 0.016], [0.12, 0, 0.0155], [0.31, 0, 0.017]]);
       add(new THREE.CylinderGeometry(0.0195, 0.0195, 0.13, 10), wrap, 0, -0.01, 0);
@@ -847,11 +856,12 @@
       axe: { bone: hips, p: [-0.218, -0.44, -0.12], r: [0.14, Math.PI, 0.05] },
       hammer: { bone: hips, p: [0.222, -0.22, -0.075], r: [0.12, Math.PI, -0.05] },
       shovel: { bone: spine, p: [0.03, 0.10, -0.300], r: [0.03, 0, -0.62] },
-      rod: { bone: spine, p: [-0.16, 0.16, -0.300], r: [0.05, 0, 0.72] }
+      rod: { bone: spine, p: [-0.16, 0.16, -0.300], r: [0.05, 0, 0.72] },
+      knife: { bone: hips, p: [-0.225, -0.16, 0.045], r: [0.10, Math.PI, -0.08] }
     };
     /* Grip direction: axe and hammer point forward-up, shovel blade
        forward-down, the rod angles forward-up over the water. */
-    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92 };
+    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05 };
     parts.handTools = {};
     parts.beltTools = {};
     Object.keys(stow).forEach(function (type) {

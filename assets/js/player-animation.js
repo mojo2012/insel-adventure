@@ -30,6 +30,7 @@
     scoop:  { duration: 2.60, impact: 1.45, free: 2.00 },
     fill:   { duration: 1.90, impact: 0.95, free: 1.30 },
     cast:   { duration: 1.50, impact: 0.82, free: 1.10 },
+    cut:    { duration: 2.20, impact: 1.45, free: 1.80 },
     /* Upper body only, possible while walking. */
     drink:  { duration: 1.90, impact: 0.70, free: 0, upper: true },
     eat:    { duration: 2.00, impact: 0.55, free: 0, upper: true }
@@ -46,6 +47,7 @@
       return { distance: Math.hypot(x, z), turn: Math.atan2(x, z) };
     }
     if (type === "smash") return { distance: r + 0.60, turn: -0.10 };
+    if (type === "cut") return { distance: r + 0.58, turn: 0.08 };
     if (type === "dig") return { distance: 0.95, turn: 0 };
     return { distance: r + 0.52, turn: 0 };
   }
@@ -163,6 +165,17 @@
       [1.88, [-0.40, 0.96, 0.42], [0.86, 0.20, -0.42], [-0.50, 0.70, -0.45], 0],
       [2.50, [-0.20, 0.92, 0.40], [0.42, 0.86, -0.30], [0, 0.35, 0.93], 0]
     ],
+    /* Knife at a trunk: score around, then draw the blade down and
+       peel the strip away. Handle points up-forward, edge to the bark. */
+    cut: [
+      [0.00, [-0.18, 1.02, 0.36], [0.10, 0.72, 0.69], [0.85, -0.30, 0.42], 0],
+      [0.45, [-0.10, 1.34, 0.50], [0.05, 0.55, 0.83], [0.90, -0.20, 0.38], 0],
+      [0.80, [0.06, 1.36, 0.52], [-0.10, 0.50, 0.86], [0.88, -0.25, 0.40], 0],
+      [1.10, [0.04, 1.10, 0.54], [-0.05, 0.35, 0.94], [0.85, -0.35, 0.39], 0],
+      [1.45, [-0.02, 0.92, 0.52], [0, 0.30, 0.95], [0.82, -0.42, 0.39], 2],
+      [1.75, [-0.14, 0.98, 0.42], [0.08, 0.55, 0.83], [0.85, -0.32, 0.42], 0],
+      [2.20, [-0.18, 1.02, 0.36], [0.10, 0.72, 0.69], [0.85, -0.30, 0.42], 0]
+    ],
     cast: [
       [0.00, [-0.20, 1.02, 0.34], [0, 0.72, 0.69], [0, -0.69, 0.72], 0],
       [0.52, [-0.24, 1.44, 0.10], [0, 0.72, -0.69], [0, 0.69, 0.72], 0],
@@ -201,6 +214,12 @@
       [1.62, stance({ srx: 0.38, hy: 0.86, hz: -0.05, nrx: 0.12 })],
       [1.88, stance({ srx: 0.26, sry: -0.50, hry: -0.28, hy: 0.89, nry: 0.10, nrx: 0.12 })],
       [2.50, stance({ srx: 0.22, nrx: 0.12 })]
+    ],
+    cut: [
+      [0.00, stance({ srx: 0.10, nrx: -0.02, alx: -0.25, el: -0.55 })],
+      [0.80, stance({ srx: 0.16, sry: 0.14, nrx: -0.10, alx: -0.75, alz: 0.30, el: -0.35 })],
+      [1.45, stance({ srx: 0.30, sry: 0.08, nrx: 0.06, hy: 0.885, alx: -0.55, alz: 0.26, el: -0.55 })],
+      [2.20, stance({ srx: 0.10, nrx: -0.02, alx: -0.25, el: -0.55 })]
     ],
     cast: [
       [0.00, stance({ srx: 0.04, alx: -0.3, el: -0.7 })],
@@ -512,7 +531,7 @@
       limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
     }
     /* How far a tool may lie turned in the fist (radians around the grip). */
-    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], shovel: [-2.6, -0.35] };
+    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3], shovel: [-2.6, -0.35] };
     /**
      * Both arms from the place of the tool; weight fades it in and out. both:
      * place of the left hand on the tool. The handle turns in the fist as far

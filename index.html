@@ -67,6 +67,7 @@
   }
   #clock {
     position: fixed; top: max(50px, calc(env(safe-area-inset-top) + 38px)); left: 50%; transform: translateX(-50%);
+    max-width: calc(100vw - 24px); white-space: nowrap;
     padding: 3px 12px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; z-index: 5; border-radius: 11px;
     display: flex; gap: 7px; align-items: center;
   }
@@ -639,7 +640,10 @@
     .obj:not(.current) { display: none; }
     .obj { font-size: 13px; }
     #compass { display: none; }
-    #clock { top: calc(max(12px, env(safe-area-inset-top)) + 116px); left: 12px; transform: none; }
+    #clock {
+      top: calc(max(12px, env(safe-area-inset-top)) + 116px); left: 12px; transform: none;
+      max-width: calc(100vw - 24px); padding: 3px 9px; font-size: 12px; gap: 5px;
+    }
     #minimap { width: 98px; height: 98px; top: calc(max(12px, env(safe-area-inset-top)) + 152px); }
     #minimap .maplbl { display: none; }
     #minimap.expanded { width: min(92vw, 540px); height: min(92vw, 540px); top: 50%; }
@@ -723,7 +727,7 @@
 </div>
 
 <div id="compass" class="plate" aria-hidden="true"><div id="compassStrip"></div></div>
-<div id="clock" class="plate"><span class="dot"></span><span id="clockTxt">Tag 1 · 07:30</span></div>
+<div id="clock" class="plate"><span class="dot"></span><span id="clockTxt">Tag 1 · Frühling · 07:30</span></div>
 
 <div id="minimap" class="plate" role="button" aria-label="Inselkarte vergrößern">
   <canvas id="mapCanvas" width="520" height="520"></canvas>
@@ -799,7 +803,7 @@
   <h2>Schrank</h2>
   <button id="btnStorageClose" type="button" aria-label="Schrank schließen">✕</button>
   <p><span id="storageCapacity"></span><br>
-  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du Kokosnüsse, Äpfel, Beeren, Fische, Krebse, Seesterne, Muscheln, Schwammerl, Blumen, Holz und Stein. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
+  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du Kokosnüsse, Äpfel, Beeren, Fische, Krebse, Seesterne, Muscheln, Schwammerl, Blumen, Holz, Stein, Birkenrinde, Lehm, Tongefäße und Birkenkleber. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
   <div class="storageHead"><span>Sorte</span><span>Einlagern</span><span>Entnehmen</span></div>
   <div id="storageRows"></div>
   <p id="storageNote">Schließen mit E, Esc oder dem ✕. Der Inhalt wird automatisch gespeichert.</p>
@@ -812,6 +816,7 @@
   <button class="abtn" id="btnTorch" type="button">Fackel <small>T</small></button>
   <button class="abtn" id="btnRest" type="button">Hinsetzen <small>X</small></button>
   <button class="abtn" id="btnEat" type="button">Essen <small>F</small></button>
+  <button class="abtn" id="btnDescend" type="button" style="display:none" aria-label="Bewusst am Stamm hinunterrutschen">Hinunterrutschen</button>
   <button class="abtn" id="btnMore" type="button" style="display:none">Auswahl <small>G</small></button>
   <button class="abtn" id="btnAct" type="button">Sammeln <small>E</small></button>
 </div>
@@ -820,13 +825,14 @@
   <div class="card">
     <div class="kicker">Gestrandet</div>
     <h1>Insel <span class="accent">Adventure</span></h1>
-    <p class="story">Dein Boot ist kaputt, du bist allein auf einer Insel mit <b>steilen Kliffs, tiefen Schluchten und dichten Wäldern</b>. Du startest mit <b>Axt, Schaufel und Hammer</b> am Werkzeuggürtel: Fälle Bäume für Holz, sammle Stein in den <b>Steinfeldern</b> an Kliffs, Flussufern und Berghängen oder zertrümmere große Felsen mit dem Hammer, grabe Löcher — am Loch wählst du mit der Aktion, ob du eine Frucht einsetzt und zugräbst oder nach Wasser gräbst —, baue Matte, Bett, einen Schrank zum Einlagern deiner Vorräte, Hütte, Haus oder einen Brunnen — und überlebe die erste Nacht. Am Strand laufen <b>Krebse</b> herum, im Wasser schwimmen <b>kleine Fische</b>, und <b>Muscheln und Seesterne</b> liegen im Sand und am Meeresgrund: Stelle eine <b>Angel</b> her (4 Holz) und wirf sie dort aus, wo Fische sichtbar sind, oder <b>tauche</b> selbst nach den Schätzen am Grund. Palmen wachsen nur <b>am Strand</b>, und Kokosnüsse liegen nur <b>direkt unter ihnen</b>; loses Holz findest du bei den Bäumen im Wald, <b>Schwammerl</b> wachsen nur im dichten Wald (Steinpilz, Pfifferling, Parasol und Täubling sind essbar — der rote <b>Fliegenpilz ist giftig!</b>), und <b>Blumen</b> kannst du auf den Wiesen pflücken. Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen, Brunnen und Wasserlöchern, ruhe dich aus und setze dich zum Erholen hin. Mit <b>I</b> öffnest du dein Inventar, unten am Gürtel wählst du Hand und Werkzeuge. Dein Spielstand wird automatisch gespeichert.</p>
+    <p class="story">Dein Boot ist kaputt, du bist allein auf einer Insel mit <b>steilen Kliffs, tiefen Schluchten und dichten Wäldern</b>. Du startest mit <b>Axt, Schaufel und Hammer</b> am Werkzeuggürtel: Fälle Bäume für Holz, sammle Stein in den <b>Steinfeldern</b> an Kliffs, Flussufern und Berghängen oder zertrümmere große Felsen mit dem Hammer, grabe Löcher — am Loch wählst du mit der Aktion, ob du eine Frucht einsetzt und zugräbst, nach Wasser gräbst oder die Grube wieder zuschüttest; dann bleibt eine braune Erdfläche, wo das Loch war —, baue Matte, Bett, einen Schrank zum Einlagern deiner Vorräte, Hütte, Haus oder einen Brunnen — und überlebe die erste Nacht. Am Strand laufen <b>Krebse</b> herum, im Wasser schwimmen <b>kleine Fische</b>, und <b>Muscheln und Seesterne</b> liegen im Sand und am Meeresgrund: Stelle eine <b>Angel</b> her (4 Holz) und wirf sie dort aus, wo Fische sichtbar sind, oder <b>tauche</b> selbst nach den Schätzen am Grund. <b>Birken</b> mit weißer Rinde wachsen in Hainen an feuchten Waldrändern und nahe Flüssen und Seen: Mit einem <b>Messer</b> (1 Holz, 1 Stein) schneidest du Birkenrinde, <b>Lehm</b> findest du beim Graben in feuchter Erde nahe am Wasser, daraus formst du ein <b>Tongefäß</b> und schmilzt am Lagerfeuer <b>Birkenkleber</b> aus. Palmen wachsen nur <b>am Strand</b>, und Kokosnüsse liegen nur <b>direkt unter ihnen</b>; loses Holz findest du bei den Bäumen im Wald, <b>Schwammerl</b> wachsen nur im dichten Wald (Steinpilz, Pfifferling, Parasol und Täubling sind essbar — der rote <b>Fliegenpilz ist giftig!</b>), und <b>Blumen</b> kannst du auf den Wiesen pflücken. Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen, Brunnen und Wasserlöchern, ruhe dich aus und setze dich zum Erholen hin. Mit <b>I</b> öffnest du dein Inventar, unten am Gürtel wählst du Hand und Werkzeuge. Dein Spielstand wird automatisch gespeichert.</p>
     <div class="controls">
       <div class="kb"><span class="key">W A S D</span> umhergehen</div>
       <div class="kb"><span class="key">Maus</span> ziehen = umsehen</div>
-      <div class="kb"><span class="key">E</span> sammeln / fällen / graben / Schrank öffnen / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben oder nach Wasser graben)</div>
-      <div class="kb"><span class="key">0 1 2 3 4</span> Hand / Axt / Schaufel / Hammer / Angel wählen</div>
-      <div class="kb"><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken</div>
+      <div class="kb"><span class="key">E</span> sammeln / fällen / graben / Schrank öffnen / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten)</div>
+      <div class="kb"><span class="key">0 1 2 3 4 5</span> Hand / Axt / Schaufel / Hammer / Angel / Messer wählen</div>
+      <div class="kb"><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Birkenkleber herstellen</div>
+      <div class="kb"><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse und rutscht nie hinunter — hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
       <div class="kb"><span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
       <div class="kb"><span class="key">I</span> Inventar öffnen / schließen</div>
       <div class="kb"><span class="key">P</span> „Dein Plan“ ein- / ausblenden</div>
@@ -834,6 +840,8 @@
       <div class="kb"><span class="key">R</span> trinken / Trinkgefäß füllen</div>
       <div class="kb"><span class="key">T</span> Fackel anzünden / löschen (1 Holz)</div>
       <div class="kb"><span class="key">X</span> hinsetzen / aufstehen</div>
+      <div class="kb"><span class="key">E</span> an Matte, Bett, Hütte oder Haus = schlafen, auch am Tag; im Dialog „Wie lange möchtest du schlafen?“ bis zum Abend, Morgen oder Mittag oder 3, 8 oder 12 Stunden wählen (Zahlentaste oder Klicken, Esc bricht ab)</div>
+      <div class="kb"><span class="key">Jahreszeit</span> oben neben dem Tag: Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling</div>
       <div class="kb"><span class="key">B</span> bauen &amp; herstellen (oder Symbol links)</div>
       <div class="kb"><span class="key">M</span> Inselkarte groß</div>
       <div class="kb"><span class="key">Shift</span> rennen · <span class="key">␣</span> springen</div>
@@ -841,7 +849,8 @@
       <div class="touch"><span class="key">Wischen</span> auf dem Bild = umsehen</div>
       <div class="touch"><span class="key">Werkzeuggürtel</span> unten antippen = Hand / Werkzeug wählen</div>
       <div class="touch"><span class="key">Symbole links</span> bauen, Inventar, Plan ein-/ausblenden</div>
-      <div class="touch"><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen</div>
+      <div class="touch"><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, „Hinunterrutschen“ steigt bewusst ab</div>
+      <div class="touch"><span class="key">Schlafen</span> an Matte, Bett, Hütte oder Haus Aktion antippen und Dauer wählen, auch am Tag; oben stehen Tag, Jahreszeit (je 15 Spieltage), Uhrzeit und Wetter</div>
       <div class="touch"><span class="key">Karte</span> antippen = groß ansehen</div>
     </div>
 
@@ -915,6 +924,7 @@
 <script src="assets/js/nature-models.js"></script>
 <script src="assets/js/wreck-model.js"></script>
 <script src="assets/js/pit-model.js"></script>
+<script src="assets/js/campfire-model.js"></script>
 <script src="assets/js/ground-cover.js"></script>
 <script src="assets/js/undergrowth.js"></script>
 <script src="assets/js/sea-rocks.js"></script>

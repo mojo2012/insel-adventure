@@ -314,7 +314,20 @@
       });
     }
     function makeSchool(cx, cz, single) {
-      var spot = waterPointNear(cx, cz, 6, 78, single ? 0.35 : 0.5, 11);
+      /* Schools need water under the whole orbit, not just the centre:
+         a centre in a lake with dry bank inside the orbit radius put
+         fish over the shore. */
+      var spot = pointNear(cx, cz, 6, 78, 42, function (x, z) {
+        var depth = waterDepthAt(x, z);
+        if (depth < (single ? 0.45 : 0.65) || depth > 11) return null;
+        if (!single) {
+          for (var k = 0; k < 4; k++) {
+            var a = k * Math.PI / 2;
+            if (waterDepthAt(x + Math.cos(a) * 2.6, z + Math.sin(a) * 2.6) < 0.32) return null;
+          }
+        }
+        return { x: x, z: z, depth: depth };
+      });
       if (!spot) return null;
       var n = single ? 1 : 5 + Math.floor(rnd() * 5);
       var fish = [];
@@ -618,27 +631,41 @@
       if (fleeing) desired = Math.atan2(dx, dz);
       /* Stay in swimmable water: probe ahead, steer to the deepest
          of the sampled headings when it gets too shallow, and back
-         toward the shallows when it gets very deep. */
+         toward the shallows when it gets very deep. The centre depth
+         counts too - a school that drifted onto a dry bank inside a
+         lake disc turns straight back to deep water, and a step that
+         would beach the centre is never taken, fleeing or not. */
+      school.depth = waterDepthAt(school.x, school.z);
       var aheadX = school.x + Math.sin(desired) * 4.5;
       var aheadZ = school.z + Math.cos(desired) * 4.5;
       var aheadDepth = waterDepthAt(aheadX, aheadZ);
-      if (aheadDepth < 0.7 || aheadDepth > 13) {
+      var beached = school.depth < 0.55;
+      if (beached || aheadDepth < 0.7 || aheadDepth > 13) {
         var best = null, bestScore = -1e9;
-        for (var k = 0; k < 8; k++) {
-          var h = k / 8 * Math.PI * 2;
-          var px = school.x + Math.sin(h) * 5, pz = school.z + Math.cos(h) * 5;
+        for (var k = 0; k < 12; k++) {
+          var h = k / 12 * Math.PI * 2;
+          var px = school.x + Math.sin(h) * (beached ? 4 : 5);
+          var pz = school.z + Math.cos(h) * (beached ? 4 : 5);
           var d = waterDepthAt(px, pz);
-          var score = -Math.abs(d - 2.6) - Math.abs(((h - desired + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 0.4;
-          if (d > 0.7 && score > bestScore) { bestScore = score; best = h; }
+          var score = beached ? d : -Math.abs(d - 2.6) -
+            Math.abs(((h - desired + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * 0.4;
+          if (d > 0.45 && score > bestScore) { bestScore = score; best = h; }
         }
         if (best != null) desired = best;
       }
       var diff = ((desired - school.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      school.heading += clamp(diff, -1.6 * dt, 1.6 * dt);
+      var turnRate = beached ? 3.4 : 1.6;
+      school.heading += clamp(diff, -turnRate * dt, turnRate * dt);
       school.turnRate = diff;
       var speed = fleeing ? 2.3 : school.speed;
-      school.x += Math.sin(school.heading) * speed * dt;
-      school.z += Math.cos(school.heading) * speed * dt;
+      var nx = school.x + Math.sin(school.heading) * speed * dt;
+      var nz = school.z + Math.cos(school.heading) * speed * dt;
+      if (school.depth >= 0.34 && waterDepthAt(nx, nz) < 0.34) {
+        /* The shore is right here: hold position and turn away. */
+        speed = 0;
+      } else {
+        school.x = nx; school.z = nz;
+      }
       school.speedNow = speed;
     }
 
@@ -652,19 +679,27 @@
         school.fish.forEach(function (fish) {
           if (slot >= MAX_FISH) return;
           fish.angle += dt * 0.22;
-          var ox = Math.cos(fish.angle) * fish.radius;
-          var oz = Math.sin(fish.angle) * fish.radius;
+          /* The orbit tightens in shallow water so the school stays
+             over the wet part of the shore. */
+          var orbit = fish.radius * clamp((school.depth || 1) / 1.3, 0.3, 1);
+          var ox = Math.cos(fish.angle) * orbit;
+          var oz = Math.sin(fish.angle) * orbit;
           var fx = school.x + ox, fz = school.z + oz;
           var ground = groundH(fx, fz);
           var surface = waterLevelAt(fx, fz);
+          var depth = surface - ground;
+          /* A fish is only drawn where real water covers it: fully
+             below the surface and above the bed. Over dry bank it
+             stays hidden instead of floating in the air (the old
+             clamp inverted its bounds there). */
+          var wet = depth >= 0.34;
           var fy = surface - 0.38 + fish.yOff +
             Math.sin(t * 1.7 + fish.phase) * 0.08;
-          fy = clamp(fy, ground + 0.16, surface - 0.14);
-          if (surface - ground < 0.35) fy = Math.min(ground + 0.14, surface - 0.10);
+          if (wet) fy = clamp(fy, ground + 0.15, surface - 0.13);
           fish.x = fx; fish.y = fy; fish.z = fz;
           fish.heading = school.heading +
             Math.atan2(Math.cos(fish.angle), -Math.sin(fish.angle)) * 0.18;
-          var hidden = t < fish.hiddenUntil;
+          var hidden = t < fish.hiddenUntil || !wet;
           _e.set(clamp((school.speedNow - 0.5) * 0.05, -0.1, 0.22),
             fish.heading, clamp(-(school.turnRate || 0) * 0.35, -0.5, 0.5), "YXZ");
           _q.setFromEuler(_e);

@@ -1,7 +1,10 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const PalmNuts = require("../assets/js/palm-nuts.js");
+const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("a palm gives its ripe nuts one by one and they grow back", () => {
   const nuts = new PalmNuts();
@@ -27,4 +30,31 @@ test("picked nuts survive saving, broken entries do not", () => {
   assert.equal(copy.picked.size, 0);
   copy.restore(undefined, 12);
   assert.equal(copy.picked.size, 0);
+});
+
+test("E harvests on a palm; descending is a separate deliberate control", () => {
+  const app = read("assets/js/game-app.js");
+  const html = read("index.html");
+  // The palm branch comes before the generic tree slide in interact().
+  const palmBranch = app.indexOf('climb.tree.type === "palm") harvestPalmNuts()');
+  const slideToggle = app.indexOf("climb.slide = !climb.slide");
+  assert.ok(palmBranch > 0 && slideToggle > palmBranch);
+  // Harvest animation, inventory gain, crown depletion and persistence.
+  assert.match(app, /climb\.pick = \{ t: 0, done: false \}/);
+  assert.match(app, /pickNut\(c\.tree\)/);
+  assert.match(app, /showNuts\(palm\);\s+gainItem\("coconut"/);
+  assert.match(app, /palmNuts: palmNuts\.serialize\(\)/);
+  assert.match(app, /palmNuts\.restore\(/);
+  // Standard-German prompt and the no-ripe-nuts message; player stays up.
+  assert.match(app, /<b>E<\/b>: Kokosnüsse ernten \(noch /);
+  assert.match(app, /<b>E<\/b>: Keine reifen Kokosnüsse/);
+  assert.match(app, /Keine reifen Kokosnüsse an dieser Palme/);
+  assert.match(app, /<b>S<\/b>: Hinunterklettern · <b>G<\/b>: Auswahl/);
+  // G menu and the touch descend button are the deliberate way down.
+  assert.match(app, /function openClimbMenu\(\)/);
+  assert.match(app, /title: "Kokosnüsse ernten"/);
+  assert.match(app, /title: "Hinunterrutschen"/);
+  assert.match(html, /id="btnDescend"[^>]*>Hinunterrutschen</);
+  assert.match(app, /\$\("btnDescend"\)\.addEventListener\("click"/);
+  assert.match(app, /function descendTree\(\)/);
 });

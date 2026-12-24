@@ -23,7 +23,8 @@
   var PALE_BARK = [[1.25, 1.22, 1.12], [1.12, 1.10, 1.02]], GREY_BARK = [[0.80, 0.78, 0.75], [0.95, 0.92, 0.88]];
   var DARK_LEAF = [[0.62, 0.74, 0.58], [0.70, 0.82, 0.62]];
 
-  /* weight(site): site.dry 0/1, site.wet 0..1, site.bloom 0..1 (groves). */
+  /* weight(site): site.dry 0/1, site.wet 0..1, site.bloom 0..1 (flower
+     groves), site.grove 0..1 (birch groves), site.high 0..1. */
   function broad() { return 0.9; }
   var LEAFY = [
     { id: "broad", trunkFrac: 0.58, trunkWidth: 0.190, mainRad: 0.340, squash: 0.82, tilt: 0.30, spin: 0.4, weight: broad,
@@ -50,6 +51,23 @@
       leaf: [[4.0, 0.95, 12], [3.4, 0.42, 2.0], [3.0, 1.55, 1.4], [2.1, 0.75, 12]],
       weight: function (site) { return 0.03 + site.bloom * 1.7; },
       sides: [side(0.9, 0.290, 0.220, -0.030, 0.66), side(2.9, 0.270, 0.205, 0.020, 0.78), side(4.8, 0.300, 0.215, -0.015, 0.70)] },
+    /* Birch: slender white trunk with black marks (its own bark
+       texture), a light airy crown. Grows in groves on moist forest
+       edges and near rivers and lakes; rare on dry or high ground. */
+    { id: "birch", label: "Birke", trunkFrac: 0.72, trunkWidth: 0.105, mainRad: 0.235, squash: 1.08, tilt: 0.12, spin: 1.6,
+      leaf: [[1.18, 1.28, 0.82], [1.05, 1.20, 0.78]],
+      weight: function (site) {
+        if (site.dry) return 0.02;
+        return (0.02 + site.wet * site.wet * 0.85 + (site.grove || 0) * site.wet * 1.7) * (1 - (site.high || 0) * 0.75);
+      },
+      sides: [side(0.7, 0.150, 0.145, 0.110, 0.82), side(2.9, 0.135, 0.125, -0.060, 0.68), side(5.1, 0.160, 0.135, 0.030, 0.76)] },
+    { id: "birch", label: "Birke", trunkFrac: 0.66, trunkWidth: 0.095, mainRad: 0.205, squash: 1.18, tilt: -0.18, spin: 3.8,
+      leaf: [[1.10, 1.22, 0.80], [1.22, 1.30, 0.86]],
+      weight: function (site) {
+        if (site.dry) return 0.015;
+        return (0.015 + site.wet * site.wet * 0.60 + (site.grove || 0) * site.wet * 1.2) * (1 - (site.high || 0) * 0.75);
+      },
+      sides: [side(1.4, 0.125, 0.120, 0.130, 0.86), side(4.2, 0.145, 0.130, -0.040, 0.72)] },
     /* Dead, its bark gone grey. */
     { id: "bare", label: "Abgestorbener Baum", trunkFrac: 0.86, trunkWidth: 0.135, mainRad: 0.200, squash: 0.5, tilt: 0, spin: 0, bark: GREY_BARK, bare: true, ageless: true,
       weight: function (site) { return 0.10 + site.dry * 0.25; },
@@ -96,7 +114,7 @@
   function labelFor(form, pine, ageClass) {
     var name = form.label || (pine ? "Kiefer" : "Baum");
     if (form.ageless) return name;
-    var e = /(kiefer|fichte)$/i.test(name) ? "e" : "er";
+    var e = /(kiefer|fichte|birke)$/i.test(name) ? "e" : "er";
     if (ageClass === "sapling") return "Jung" + e + " " + name;
     if (ageClass === "huge") return "Alt" + e + " " + name;
     if (ageClass === "ancient") return "Uralt" + e + " " + name;

@@ -294,6 +294,9 @@ var groundColors, groundAttrs;
   var cFoam = new THREE.Color(0xffffff), cGravel = new THREE.Color(0xb8a888);
   var cBasalt = new THREE.Color(0x3a3633), cAsh = new THREE.Color(0x6e6862);
   var cWetBed = new THREE.Color(0x4d5a4a);
+  var cMoss = new THREE.Color(0x49683a), cLichen = new THREE.Color(0xa9b189);
+  var cScree = new THREE.Color(0x9a8f7a), cSoil = new THREE.Color(0x6b5638);
+  var cAlpine = new THREE.Color(0x8f9558);
   var c = new THREE.Color(), cForest = new THREE.Color(0x4d4a2c);
   var step = size / seg, row = seg + 1;
   /* Forest cover on every fourth grid point, interpolated between. */
@@ -337,6 +340,24 @@ var groundColors, groundAttrs;
       }
       /* Tree line: higher ground becomes alpine and sparse. */
       if (h > H(105)) c.lerp(cDry, smooth(H(105), H(150), h) * 0.45);
+      /* Mountain slopes: aspect, moisture, gullies and altitude break
+         the slope into moss, lichen, scree tongues, soil and dry
+         alpine grass instead of one flat tan wash. */
+      if (h > H(34)) {
+        var alpine = smooth(H(34), H(72), h);
+        var aspect = slope > 0.02 ? -(hx * 0.55 + hz * 0.83) / (slope * step) : 0;
+        var gully = 0.5 + 0.5 * vnoise(x * 0.017 + 31.0, z * 0.017 + 7.0);
+        var streak = 0.5 + 0.5 * vnoise(x * 0.045 + 13.0, z * 0.008 + 3.0);
+        var patch2 = 0.5 + 0.5 * vnoise(x * 0.006 + 47.0, z * 0.006 + 23.0);
+        c.lerp(cAlpine, alpine * smooth(0.45, 0.85, patch2) * (1 - smooth(0.4, 0.7, slope)) * 0.55);
+        c.lerp(cMoss, alpine * smooth(0.05, 0.5, moist + aspect * -0.25) *
+          smooth(0.5, 0.85, gully) * (1 - smooth(0.45, 0.75, slope)) * 0.6);
+        c.lerp(cSoil, alpine * smooth(0.62, 0.92, gully) * (1 - smooth(0.5, 0.8, slope)) * 0.5);
+        c.lerp(cLichen, alpine * smooth(0.35, 0.65, slope) * smooth(0.55, 0.9, patch2) * 0.45);
+        c.lerp(cScree, alpine * smooth(0.28, 0.5, slope) * (1 - smooth(0.62, 0.9, slope)) *
+          smooth(0.5, 0.88, streak) * 0.65);
+        c.lerp(cDry, alpine * smooth(0.3, 0.8, aspect) * 0.28);
+      }
     }
     /* Gravel and sand banks along the banks. */
     if (ri && ri.dist < ri.valley * 0.62 && h < ri.bed + 1.6 && h > -0.3) {
@@ -376,8 +397,11 @@ var groundColors, groundAttrs;
     }
     colors[i * 3] = c.r * v; colors[i * 3 + 1] = c.g * v; colors[i * 3 + 2] = c.b * v;
     /* Meadow detail only where grass really grows: not on beaches, cliff faces, volcano or river gravel. */
-    var meadowAmt = smooth(1.7, 3.4, h) * (1 - smooth(H(108), H(142), h)) *
-      (1 - smooth(0.36, 0.66, slope));
+    /* Alpine grass survives in sheltered pockets well above the tree
+       line; only steep faces and the snow zone lose it. */
+    var meadowAmt = smooth(1.7, 3.4, h) * (1 - smooth(H(126), H(166), h)) *
+      (1 - smooth(0.42, 0.78, slope));
+    if (h > H(42)) meadowAmt *= 0.35 + 0.65 * patch;
     if (vdist < VOLCANO.r * 1.05) {
       meadowAmt *= smooth(VOLCANO.r * 1.05, VOLCANO.r * 0.72, vdist);
     }
@@ -513,7 +537,7 @@ function makeWaterMaterial(kind) {
       "  float edge;",
       "#ifdef RIVER",
       "  /* vUv.y runs downstream: the pattern flows downhill. */",
-      "  flowUv = vec2(vUv.x * 3.0, vUv.y * 2.6 - uTime * 0.85);",
+      "  flowUv = vec2(vUv.x * 3.0, vUv.y * 2.6 - uTime * (0.85 + vFoam * 1.7));",
       "  edge = abs(vUv.x - 0.5) * 2.0;",
       "#else",
       "  flowUv = vWorld.xz * 0.055 + vec2(uTime * 0.045, uTime * 0.028);",
@@ -583,13 +607,24 @@ function makeWaterMaterial(kind) {
       "  foamBand = clamp(max(surf, wash) * step(-0.9, depth), 0.0, 1.0);",
       "  foamN = wnoise(vWorld.xz * 1.9 + uTime * 0.2) * 0.6 + wnoise(vWorld.xz * 5.1 - uTime * 0.3) * 0.4;",
       "#endif",
+      "#ifdef LAKE",
+      "  foamBand *= 0.22; /* no foam ring at the disc edge */",
+      "#endif",
       "  float foam = foamBand * smoothstep(0.45, 0.8, foamN + foamBand * 0.35);",
+      "#ifdef RIVER",
+      "  foam *= 0.72; /* rapids streaks, not a white sheet */",
+      "#endif",
       "  col = mix(col, uAmbient * 0.45 + uSunColor * max(uSunDir.y, 0.0) * 0.22, clamp(foam, 0.0, 1.0) * 0.85);",
       "  float alpha = uOpacity * (0.82 + 0.18 * depthMix);",
       "#ifdef SEA",
       "  alpha = mix(0.30 + fres * 0.5, uOpacity, smoothstep(0.0, 4.2, depth));",
       "#endif",
       "  alpha = max(alpha, clamp(foam, 0.0, 1.0) * 0.95);",
+      "#ifdef LAKE",
+      "  /* The disc reaches past the nominal radius and fades out, so",
+      "     low shore and the outlet channel never end in a straight cut. */",
+      "  alpha *= 1.0 - smoothstep(0.88, 1.0, edge);",
+      "#endif",
       "  gl_FragColor = vec4(col, alpha);",
       "#include <tonemapping_fragment>",
       "#include <colorspace_fragment>",
@@ -626,7 +661,7 @@ water.rotation.x = -Math.PI / 2; water.position.y = 0;
 water.renderOrder = 2;
 scene.add(water);
 LAKES.forEach(function (lk) {
-  var lake = new THREE.Mesh(new THREE.CircleGeometry(lk.r * 0.97, 48), lakeWaterMat);
+  var lake = new THREE.Mesh(new THREE.CircleGeometry(lk.r * 1.07, 64), lakeWaterMat);
   lake.rotation.x = -Math.PI / 2;
   lake.position.set(lk.x, lk.level, lk.z);
   lake.renderOrder = 2;
@@ -635,7 +670,7 @@ LAKES.forEach(function (lk) {
 
 /* River water ribbons follow the carved channel; half-width is measured from the real terrain and extends under the banks so the shoreline stays closed. */
 (function riverWater() {
-  var cross = [-1.3, -1.0, -0.55, 0, 0.55, 1.0, 1.3];
+  var cross = [-1.18, -1.0, -0.55, 0, 0.55, 1.0, 1.18];
   RIVERS.forEach(function (rv) {
     if (rv.dry) return;
     var path = rv.path;
@@ -650,8 +685,11 @@ LAKES.forEach(function (lk) {
         }
         sum += found;
       }
-      var half = clamp(sum / 2, 3.4, 24);
-      if (p.bed < 0.4) half = Math.max(half, 9 + p.prog * 8);
+      /* A river is a channel, not a sheet: cap the measured width so
+         steep reaches and lake shores do not become a white ramp
+         tens of metres wide lying over dry banks. */
+      var half = clamp(sum / 2, 3.2, 11);
+      if (p.bed < 0.4) half = Math.max(half, Math.min(13, 8 + p.prog * 6));
       return half;
     });
     for (var sm = 0; sm < 2; sm++) {
@@ -660,10 +698,23 @@ LAKES.forEach(function (lk) {
         return (a + h * 2 + b) / 4;
       });
     }
+    /* Lake transitions: an inflow narrows and its surface settles
+       onto the lake level (plunge pool), an outflow leaves at lake
+       level - no rectangular sheet overlapping the lake disc. */
+    function lakeAt(pt) {
+      for (var li = 0; li < LAKES.length; li++) {
+        if (Math.hypot(pt.x - LAKES[li].x, pt.z - LAKES[li].z) < LAKES[li].r) return LAKES[li];
+      }
+      return null;
+    }
+    var endLake = lakeAt(path[path.length - 1]);
+    var startLake = lakeAt(path[0]);
     var pos = [], uv = [], foam = [], idx = [], distAcc = 0;
     for (var i = 0; i < path.length; i++) {
       var p = path[i];
       var half = halves[i];
+      if (endLake) half *= 1 - smooth(0.86, 1, p.prog) * 0.42;
+      if (startLake) half *= 1 - smooth(0.14, 0, p.prog) * 0.30;
       p.half = half;
       var q2 = path[Math.min(i + 1, path.length - 1)];
       var dir2 = pathDirection(path, i), tx2 = dir2.x, tz2 = dir2.z;
@@ -671,13 +722,15 @@ LAKES.forEach(function (lk) {
       /* Rapids foam derived from the gradient. */
       var drop = i < path.length - 1
         ? (p.bed - q2.bed) / Math.max(Math.hypot(q2.x - p.x, q2.z - p.z), 1) : 0;
-      var foamAmt = clamp((drop - 0.02) * 11, 0, 0.95);
-      if (p.prog > 0.97 && p.bed > 0.5) foamAmt = Math.max(foamAmt, 0.55);
+      var foamAmt = clamp((drop - 0.055) * 6.5, 0, 0.8);
+      if (p.prog > 0.97 && p.bed > 0.5) foamAmt = Math.max(foamAmt, 0.5);
       for (var ci = 0; ci < cross.length; ci++) {
         var off = cross[ci] * half;
-        var wy = p.bed + (Math.abs(cross[ci]) > 1.05 ? 0.30 : 0.85);
+        var wy = p.bed + (Math.abs(cross[ci]) > 1.05 ? 0.18 : 0.82);
+        if (endLake) wy = lerp(wy, endLake.level + 0.03, smooth(0.84, 1, p.prog));
+        if (startLake) wy = lerp(wy, startLake.level + 0.03, smooth(0.16, 0, p.prog));
         pos.push(p.x - tz2 * off, wy, p.z + tx2 * off);
-        uv.push(cross[ci] / 2.6 + 0.5, distAcc / 16);
+        uv.push(cross[ci] / 2.36 + 0.5, distAcc / 16);
         foam.push(foamAmt * (1 - Math.abs(cross[ci]) * 0.35));
       }
       if (i > 0) {
@@ -728,6 +781,7 @@ function smoothNormals(geo) {
 var TRUNK_SHAPES = {
   trunk: { top: 0.128, base: 0.24, flare: 0.45, bend: 0.06, ridge: 0.07 },
   palmTrunk: { top: 0.078, base: 0.112, flare: 0.75, bend: 0.85, ridge: 0.03, palm: true },
+  birchTrunk: { top: 0.128, base: 0.24, flare: 0.30, bend: 0.06, ridge: 0.02 },
   branch: { top: 0.030, base: 0.085, flare: 0.3, bend: 0.16, ridge: 0.10 }
 };
 /* Sideways offset of the trunk axis. Palms lean out low and then grow
@@ -940,6 +994,8 @@ var PARTS = {};
   foamGeo.rotateX(-Math.PI / 2);
   var barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
   var barkFarMat = new THREE.MeshLambertMaterial({ map: treeTex.bark });
+  var birchMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
+  var birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
   function palmMaterial(bump) {
     return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
   }
@@ -951,6 +1007,7 @@ var PARTS = {};
   PARTS = {
     trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
     palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial() }] },
+    birchTrunk:{ geo: treeGeo.trunk, material: birchMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: birchFarMat }] },
     branch:   { geo: treeGeo.branch, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: barkFarMat }] },
     frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
     palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
@@ -1034,7 +1091,7 @@ class InstanceBatcher {
     // so a tree can never lose its crown while its trunk stays visible.
     var viewDistances = {
       shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
-      trunk: 980, palmTrunk: 980, branch: 980, canopy: 980, pine: 980,
+      trunk: 980, palmTrunk: 980, birchTrunk: 980, branch: 980, canopy: 980, pine: 980,
       canopyBig: 980, frond: 980, palmHeart: 980, apple: 980, coconut: 130
     };
     // One bounding sphere per chunk, shared by every part mesh in it:
@@ -1157,10 +1214,26 @@ function tinted(hex, factors, roll) {
 /** Kind of tree that grows at a place; roll 0..1 chooses among those that like it there. */
 function treeFormAt(x, z, y, pine, roll) {
   var moist = moisture(x, z);
+  /* Fresh water makes its banks moist whatever the noise says:
+     birches gather there and on moist forest edges, in groves. */
+  var ri = riverInfo(x, z), freshDist = ri && !ri.dry ? ri.dist : 9999;
+  for (var i = 0; i < LAKES.length; i++) {
+    freshDist = Math.min(freshDist,
+      Math.max(0, Math.hypot(LAKES[i].x - x, LAKES[i].z - z) - LAKES[i].r * 0.9));
+  }
+  var fresh = 1 - smooth(18, 170, freshDist);
   return IA.TreeSpecies[pine ? "pine" : "leafy"](roll, {
-    dry: moist < -0.3 ? 1 : 0, wet: smooth(-0.1, 0.5, moist),
-    bloom: smooth(0.62, 0.80, 0.5 + 0.5 * vnoise(x * 0.0062 + 41.3, z * 0.0062 - 17.9)), high: smooth(H(60), H(120), y)
+    dry: moist < -0.3 && fresh < 0.25 ? 1 : 0,
+    wet: Math.max(smooth(-0.1, 0.5, moist), fresh * 0.92),
+    bloom: smooth(0.62, 0.80, 0.5 + 0.5 * vnoise(x * 0.0062 + 41.3, z * 0.0062 - 17.9)),
+    grove: smooth(0.58, 0.82, 0.5 + 0.5 * vnoise(x * 0.0048 - 23.1, z * 0.0048 + 31.7)),
+    high: smooth(H(60), H(120), y)
   });
+}
+/** Is this tree (detailed or streamed) a birch? */
+function isBirch(tree) {
+  return !!tree &&
+    (tree.form ? tree.form.id === "birch" : tree.formId === "birch");
 }
 /* Ripe and green coconuts in the crown of a palm. */
 var RIPE_NUT = 0x9a7348, GREEN_NUT = 0x86a044;
@@ -1292,7 +1365,9 @@ class ForestStreamer {
       return cols[Math.min(i, cols.length - 1)];
     }
     var form = entry.form, shade = IA.TreeSpecies.colourRoll(form, entry.x, entry.z);
-    var trunkCol = tinted(pickCol(this.trunkCols, 8), form.bark, shade);
+    var birch = form.id === "birch";
+    var trunkCol = birch ? pickCol([0xffffff, 0xf4efe4, 0xece6d8], 8)
+      : tinted(pickCol(this.trunkCols, 8), form.bark, shade);
     /* Age-coherent proportions: saplings have slim stems and small
        crowns, veterans massive trunks and broad crowns - not a
        uniform scale of every part. */
@@ -1300,7 +1375,7 @@ class ForestStreamer {
     var widthF = IA.TreeAgeRules.trunkWidthFactor(age);
     var crownF = IA.TreeAgeRules.crownFactor(age);
     var trunkH = form.trunkFrac * H, trunkW = form.trunkWidth * H * widthF;
-    push("trunk", { x: entry.x, y: entry.y, z: entry.z },
+    push(birch ? "birchTrunk" : "trunk", { x: entry.x, y: entry.y, z: entry.z },
       qEuler(0, entry.yaw, 0), trunkW, trunkH, trunkW, trunkCol);
     if (form.tiers) {
       // The needle tiers wrap the trunk axis, which bends with the height.
@@ -1338,7 +1413,7 @@ class ForestStreamer {
       var len = Math.hypot(dx, dy, dz);
       var thick = 0.215 * H * widthF;
       push("branch", base, qDir(dx, dy, dz), thick, len * 1.18, thick,
-        trunkCol);
+        birch ? 0x4a3a30 : trunkCol);
       if (!form.bare) push("canopy", blob,
         qEuler(form.tilt * (i % 2 ? -0.8 : 0.9), entry.yaw + form.spin + i * 1.7,
           form.tilt * 0.6),
@@ -1434,7 +1509,7 @@ class ForestStreamer {
     var steps = Math.floor(size / this.spacing);
     var self = this;
     var entries = [];
-    var partLists = { trunk: [], branch: [], canopy: [], pine: [] };
+    var partLists = { trunk: [], birchTrunk: [], branch: [], canopy: [], pine: [] };
     for (var iz = 0; iz < steps; iz++) {
       for (var ix = 0; ix < steps; ix++) {
         var gx = cx * steps + ix, gz = cz * steps + iz;
@@ -1924,11 +1999,11 @@ function crownBlob(x, y, z, rad, squash, col, entries) {
   return e;
 }
 /* Branch from trunk into canopy: base inside trunk, tip inside foliage. */
-function addBranchTo(from, toX, toY, toZ, thick, entries) {
+function addBranchTo(from, toX, toY, toZ, thick, entries, color) {
   var dx = toX - from.x, dy = toY - from.y, dz = toZ - from.z;
   var len = Math.hypot(dx, dy, dz);
   var e = addInstance("branch", from.x, from.y, from.z, qDir(dx, dy, dz),
-    thick, len * 1.18, thick, pick(TRUNK_COLS));
+    thick, len * 1.18, thick, color == null ? pick(TRUNK_COLS) : color);
   if (entries) entries.push(e);
   return e;
 }
@@ -2039,7 +2114,9 @@ function addLeafy(x, z, s, dry) {
   var th = (dry ? 2.5 + rng() * 1.1 : (2.9 + rng() * 1.5) * like.trunk) * s;
   var tq = qEuler((rng() - 0.5) * 0.10, rng() * 3, (rng() - 0.5) * 0.10);
   var tsx = (dry ? 1.0 : 1.18 * like.width) * s * widthF;
-  entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1)));
+  var birch = form.id === "birch" && !dry;
+  entries.push(addInstance(birch ? "birchTrunk" : "trunk", x, y, z, tq, tsx, th, tsx,
+    birch ? pick([0xffffff, 0xf4efe4, 0xece6d8]) : tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1)));
   var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
   var mainRad = (dry ? 2.5 + rng() * 0.8 : (1.75 + rng() * 0.65) * like.crown) * s * crownF;
   var squash = dry ? 0.34 : form.squash;
@@ -2055,13 +2132,15 @@ function addLeafy(x, z, s, dry) {
     var by = cy + (dry ? (rng() - 0.5) * 0.35 : like.drop + (-0.25 + rng() * 0.75) * like.lift) * s;
     var ly = 0.62 + rng() * 0.24;
     var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
-    addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s * widthF, entries);
+    addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s * widthF, entries,
+      birch ? 0x4a3a30 : null);
     crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries);
   }
   var col = addCollider(x, z, Math.max(0.12, 0.25 * tsx));
   var leafyTree = registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
     th + mainRad * squash * 1.6);
   leafyTree.ageFactor = ageF;
+  leafyTree.formId = dry ? "umbrella" : form.id;
   if (form !== BROAD && !dry) leafyTree.plain = { height: th / like.trunk + mainRad / like.crown * BROAD.squash * 1.6, r: Math.max(0.12, 0.25 * tsx / like.width) };
   leafyTree.label = IA.TreeSpecies.labelFor(form, false, ageF > 2.3 ? "ancient" : "");
   return leafyTree;
@@ -3029,7 +3108,7 @@ addWind(PARTS.pine.lods[1].material, 0.020, 1.0);
    buffer and there is no transparent sorting to flicker. Non-instanced
    trees (landmark giant, planted apple trees) fade through a uFade
    uniform on their own materials instead. */
-var FADE_PARTS = { trunk: 1, palmTrunk: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
+var FADE_PARTS = { trunk: 1, palmTrunk: 1, birchTrunk: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
 var FADE_MIN = 0.30;
 /* Which screen-door cells each level of detail keeps: neighbours are exact
    complements, so a blending tree never shows holes. */
@@ -4009,7 +4088,7 @@ scene.add(player);
 /* Show hand/belt tools by ownership and selection. */
 function refreshToolVisibility() {
   if (typeof S === "undefined" || !S || !S.tools) return;
-  ["axe", "shovel", "hammer", "rod"].forEach(function (type) {
+  ["axe", "shovel", "hammer", "rod", "knife"].forEach(function (type) {
     var owned = !!S.tools[type];
     var equipped = owned && S.tools.equipped === type;
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
@@ -4388,6 +4467,132 @@ var vineRocks = IA.VineRocks.create(THREE, {
 });
 scene.add(vineRocks.group);
 vineRocks.rocks.forEach(function (rock) { forestStreamer.exclusions.push({ x: rock.x, z: rock.z, r: rock.reach + 3.5 }); });
+/* Waterfall mouths: where a river drops into a lake, dress the
+   transition - plunge-pool foam, spray, wet boulders along the lip
+   and reeds in the shallows - so it reads as a cascade meeting the
+   lake, not a sheet laid over it. */
+var fallsSpray = [];
+(function dressFalls() {
+  var frng = mulberry(20261224);
+  RIVERS.forEach(function (rv) {
+    if (rv.dry || !rv.path.length) return;
+    var path = rv.path, end = path[path.length - 1];
+    var lk = null;
+    LAKES.forEach(function (cand) {
+      if (Math.hypot(end.x - cand.x, end.z - cand.z) < cand.r) lk = cand;
+    });
+    if (!lk) return;
+    var lip = path[Math.max(0, Math.floor(path.length * 0.82))];
+    if (lip.bed - end.bed < 3.5) return;
+    var dir = pathDirection(path, path.length - 1);
+    var half = end.half || 6;
+    /* Plunge-pool foam where the fall lands. */
+    var foamDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(half * 1.45, 28),
+      new THREE.MeshBasicMaterial({
+        map: glowTexture(0.45, 0.5), color: 0xeef6f2, transparent: true,
+        opacity: 0.34, depthWrite: false
+      }));
+    foamDisc.rotation.x = -Math.PI / 2;
+    foamDisc.rotation.z = Math.atan2(dir.x, dir.z);
+    foamDisc.scale.set(1, 1.5, 1);
+    foamDisc.position.set(end.x + dir.x * half * 0.5, lk.level + 0.06,
+      end.z + dir.z * half * 0.5);
+    foamDisc.renderOrder = 4;
+    scene.add(foamDisc);
+    /* Spray rising off the plunge pool. */
+    var count = softwareRenderer ? 36 : 90;
+    var pos = new Float32Array(count * 3), seed = new Float32Array(count);
+    for (var i = 0; i < count; i++) {
+      var a = frng() * Math.PI * 2, rr = Math.sqrt(frng()) * half * 0.85;
+      pos[i * 3] = end.x + dir.x * half * 0.35 + Math.cos(a) * rr;
+      pos[i * 3 + 1] = lk.level;
+      pos[i * 3 + 2] = end.z + dir.z * half * 0.35 + Math.sin(a) * rr;
+      seed[i] = frng();
+    }
+    var sprayGeo = new THREE.BufferGeometry();
+    sprayGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    var spray = new THREE.Points(sprayGeo, new THREE.PointsMaterial({
+      map: glowTexture(0.4, 0.45), color: 0xf2faf8, size: 1.7,
+      transparent: true, opacity: 0.32, depthWrite: false, sizeAttenuation: true
+    }));
+    spray.frustumCulled = false;
+    spray.renderOrder = 5;
+    scene.add(spray);
+    fallsSpray.push({ points: spray, base: pos.slice(), seed: seed, level: lk.level, x: end.x, z: end.z });
+    /* Boulders along the lip and banks, reeds in the shallows. */
+    for (var k = 0; k < 16; k++) {
+      var t = 0.78 + frng() * 0.22;
+      var pt = path[Math.min(path.length - 1, Math.floor(path.length * t))];
+      var pd = pathDirection(path, Math.min(path.length - 1, Math.floor(path.length * t)));
+      var side = frng() < 0.5 ? -1 : 1;
+      var off = (pt.half || 6) * (0.95 + frng() * 0.45);
+      var bx = pt.x - pd.z * side * off, bz = pt.z + pd.x * side * off;
+      if (waterDepthAt(bx, bz) < 0.55) addRock(bx, bz, 0.8 + frng() * 1.5);
+      if (k % 3 === 0) {
+        var rx = end.x - dir.z * side * half * (1.1 + frng() * 0.7) + dir.x * frng() * 8;
+        var rz = end.z + dir.x * side * half * (1.1 + frng() * 0.7) + dir.z * frng() * 8;
+        var rh = groundH(rx, rz);
+        if (rh > lk.level - 0.7 && rh < lk.level + 1.6) addReedCluster(rx, rz);
+      }
+    }
+  });
+})();
+
+/* Mountain slope dressing: patchy alpine shrubs, embedded rock
+   outcrops, scree and small wind-bent pines on ledges and gentler
+   pockets. Clustered by noise, never on cliffs, trails or in water;
+   chunked instancing keeps it cheap, rocks carry real collision. */
+(function dressSlopes() {
+  var srng = mulberry(20261225);
+  var ALPINE_COLS = [0x5d7a44, 0x6d8a4c, 0x7d9455, 0x4f6e3e, 0x8a9a58];
+  var caps = softwareRenderer
+    ? { shrub: 260, rock: 200, pine: 34 }
+    : { shrub: 720, rock: 520, pine: 84 };
+  var placed = { shrub: 0, rock: 0, pine: 0 };
+  for (var i = 0; i < 16000; i++) {
+    if (placed.shrub >= caps.shrub && placed.rock >= caps.rock && placed.pine >= caps.pine) break;
+    var a = srng() * Math.PI * 2;
+    var d = Math.sqrt(srng()) * 0.985;
+    var x = Math.cos(a) * coastRadius(a) * d;
+    var z = Math.sin(a) * coastRadius(a) * d;
+    var h = groundH(x, z);
+    if (h < H(36) || h > H(168)) continue;
+    var slope = groundSlope(x, z);
+    if (slope < 0.10 || slope > 0.82) continue;
+    if (trailDist(x, z) < 7 || inLake(x, z, 6)) continue;
+    var ri = riverInfo(x, z);
+    if (ri && !ri.dry && ri.dist < 15) continue;
+    var cluster = 0.5 + 0.5 * vnoise(x * 0.008 + 19.0, z * 0.008 + 41.0);
+    var roll = srng();
+    if (roll < 0.46 && placed.shrub < caps.shrub) {
+      /* Shrubs in sheltered pockets: gentler, moister, clustered. */
+      if (slope > 0.58 || srng() > cluster * 0.95 + moisture(x, z) * 0.25) continue;
+      var rad = 0.5 + srng() * 0.75;
+      if (siteTaken(x, z)) continue;
+      addInstance("shrub", x, groundBaseY(x, z, rad * 0.7) + rad * 0.4, z,
+        qEuler((srng() - 0.5) * 0.35, srng() * 3, (srng() - 0.5) * 0.35),
+        rad, rad * 0.62, rad, ALPINE_COLS[Math.floor(srng() * ALPINE_COLS.length)]);
+      placed.shrub++;
+    } else if (roll < 0.88 && placed.rock < caps.rock) {
+      /* Outcrops and scree, embedded in the slope. */
+      if (srng() > 0.35 + slope * 0.7) continue;
+      var rs = srng() < 0.3 ? 1.1 + srng() * 1.5 : 0.35 + srng() * 0.8;
+      if (siteTaken(x, z, rs)) continue;
+      addInstance("rock", x, groundBaseY(x, z, rs * 0.7) + rs * 0.05, z,
+        qEuler(srng() * 3, srng() * 3, srng() * 3),
+        rs * (0.85 + srng() * 0.7), rs * (0.5 + srng() * 0.55), rs * (0.85 + srng() * 0.7),
+        Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r ? pick(BASALT_COLS) : pick(ROCK_COLS));
+      placed.rock++;
+    } else if (placed.pine < caps.pine) {
+      /* Small pines only on ledges below the tree line. */
+      if (slope > 0.48 || h > H(118) || srng() > cluster) continue;
+      if (siteTaken(x, z, 2)) continue;
+      if (addPine(x, z, 0.5 + srng() * 0.42)) placed.pine++;
+    }
+  }
+})();
+
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
 forestStreamer.update(SPAWN.x, SPAWN.z, true);
@@ -4511,47 +4716,26 @@ function buildCampfire(x, z) {
     log.rotation.set(Math.sin(la) * 0.85, 0, Math.cos(la) * 0.85);
     log.castShadow = true; g.add(log);
   }
-  var flames = [];
-  [[0.62, 1.5, 0xe85d1e, 0.85], [0.44, 1.15, 0xf59a23, 0.9], [0.26, 0.8, 0xffd23e, 0.95]].forEach(function (cfg) {
-    var f = new THREE.Mesh(new THREE.ConeGeometry(cfg[0], cfg[1], 9),
-      new THREE.MeshBasicMaterial({ color: cfg[2], transparent: true, opacity: cfg[3], depthWrite: false }));
-    f.position.y = 0.35 + cfg[1] / 2;
-    f.renderOrder = 4;
-    g.add(f); flames.push(f);
+  /* The fire itself: layered shader flames, ember bed, charred log
+     ends, sparks and smoke (campfire-model.js). The seed comes from
+     the spot, so a restored fire burns like the one that was saved,
+     and two campfires never flicker in step. */
+  var fireSeed = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+  var fire = IA.CampfireModel.create(THREE, {
+    quality: atmosphere.quality, software: softwareRenderer,
+    seed: fireSeed, softTexture: softSprite,
+    reducedMotion: reducedMotion
   });
+  g.add(fire.group);
   var light = new THREE.PointLight(0xff8c3a, 0, 26, 1.6);
   light.position.y = 1.6; g.add(light);
-
-  var pn = 70, ppos = new Float32Array(pn * 3), pvel = [];
-  for (var q = 0; q < pn; q++) {
-    ppos[q * 3] = (rng() - 0.5) * 0.7; ppos[q * 3 + 1] = rng() * 3.2; ppos[q * 3 + 2] = (rng() - 0.5) * 0.7;
-    pvel.push(0.7 + rng() * 0.9);
-  }
-  var pgeo = new THREE.BufferGeometry();
-  pgeo.setAttribute("position", new THREE.BufferAttribute(ppos, 3));
-  var sparks = new THREE.Points(pgeo, new THREE.PointsMaterial({
-    map: softSprite, color: 0xffb84d, size: 0.22, transparent: true, opacity: 0.95,
-    depthWrite: false, blending: THREE.AdditiveBlending }));
-  sparks.position.y = 0.5; sparks.renderOrder = 5;
-  g.add(sparks);
-
-  var sn = 26, spos = new Float32Array(sn * 3);
-  for (var q2 = 0; q2 < sn; q2++) {
-    spos[q2 * 3] = (rng() - 0.5) * 0.5; spos[q2 * 3 + 1] = rng() * 5; spos[q2 * 3 + 2] = (rng() - 0.5) * 0.5;
-  }
-  var sgeo = new THREE.BufferGeometry();
-  sgeo.setAttribute("position", new THREE.BufferAttribute(spos, 3));
-  var smoke = new THREE.Points(sgeo, new THREE.PointsMaterial({
-    map: softSprite, color: 0xcfd6da, size: 1.5, transparent: true, opacity: 0.30, depthWrite: false }));
-  smoke.position.y = 1.8; smoke.renderOrder = 5;
-  g.add(smoke);
 
   g.position.set(x, y - 0.03, z);
   g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
     groundNormal(x, z).clone());
   scene.add(g);
   addCollider(x, z, 1.25, true);
-  campfires.push({ x: x, z: z, group: g, flames: flames, light: light, sparks: sparks, pvel: pvel, smoke: smoke });
+  campfires.push({ x: x, z: z, group: g, fire: fire, light: light });
 }
 
 /* Hut/house: walk-in gabled building, floor on a slope-proof foundation. */
@@ -5278,6 +5462,11 @@ var ICONS = {
   buttercup: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 17v11" stroke="#4da653" stroke-width="2.6"/><g fill="#ffd23e"><circle cx="16" cy="7" r="4.4"/><circle cx="9.4" cy="12" r="4.4"/><circle cx="22.6" cy="12" r="4.4"/><circle cx="12" cy="17.4" r="4.2"/><circle cx="20" cy="17.4" r="4.2"/></g><circle cx="16" cy="12.6" r="2.8" fill="#e09a1a"/></svg>',
   lavender: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 28c0-6 .6-10 2-14M16 28V12M21 28c0-6-.6-10-2-14" stroke="#5d8a4e" stroke-width="2.2" fill="none"/><g fill="#8a6fc9"><ellipse cx="13" cy="10" rx="2.8" ry="4.6"/><ellipse cx="16" cy="7.6" rx="3" ry="5"/><ellipse cx="19" cy="10" rx="2.8" ry="4.6"/></g></svg>',
   clover: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 18v10" stroke="#4da653" stroke-width="2.6"/><circle cx="11" cy="13" r="5" fill="#3f9e4d"/><circle cx="21" cy="13" r="5" fill="#46ad55"/><circle cx="16" cy="8.4" r="5" fill="#54bd64"/><circle cx="16" cy="15.5" r="3.4" fill="#e8a0bc"/></svg>',
+  knife: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 25 19 13" stroke="#9a6b3f" stroke-width="4" stroke-linecap="round"/><path d="M17 15 28 4c.6 4.6-1.4 9.4-5.4 12.4L19 20z" fill="#c7d0d7"/><path d="M20.5 14.5 27 7.5c0 3.4-1.6 6.6-4.4 8.8z" fill="#e8eef2"/><rect x="15.6" y="15.6" width="4.6" height="2.6" rx="1" transform="rotate(-45 17.9 16.9)" fill="#6d6a61"/></svg>',
+  birchBark: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 4c5-1.6 11-1.6 16 0v20c-5 1.8-11 1.8-16 0z" fill="#f4efe2"/><path d="M8 4c2 6.4 2 13.6 0 20 2.4.9 5 1.4 7.6 1.4C13.8 18.6 13.6 11 15.4 3.2 12.8 3.2 10.3 3.5 8 4z" fill="#e2d8c2"/><path d="M11 9h5M18 12h6M12 17h6M19 21h5M11 22.5h3.4" stroke="#2c2620" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  clay: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 23c-1-5 2.4-9 7-9.4C13.4 9.6 17.4 7 21 8.6c4 1.8 5.6 6.4 4 10.4 1.8 1.6 1.4 4.6-.8 5.6H8.4C6.4 24.4 5.4 24 5 23z" fill="#a9714b"/><path d="M10 18c2.4-1.4 5.4-1.6 8-.4M13 22h8" stroke="#8a5636" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="20" cy="13" r="2" fill="#c08a5e"/></svg>',
+  clayPot: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M10 6h12l-1 3.4c3 1.8 4.6 4.8 4.6 8.2 0 5-4 8.4-9.6 8.4S6.4 22.6 6.4 17.6c0-3.4 1.6-6.4 4.6-8.2z" fill="#b3552e"/><ellipse cx="16" cy="6.4" rx="6" ry="1.9" fill="#7c3a20"/><ellipse cx="16" cy="6.2" rx="4.6" ry="1.3" fill="#3d2417"/><path d="M9.4 15c1.8 1 4 1.5 6.6 1.5s4.8-.5 6.6-1.5" stroke="#8f4426" stroke-width="2" fill="none"/></svg>',
+  birchGlue: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 5h10v4l2.4 3.4c.8 1.2 1.2 2.6 1.2 4.2v7c0 2-1.6 3.4-3.6 3.4H11c-2 0-3.6-1.4-3.6-3.4v-7c0-1.6.4-3 1.2-4.2L11 9z" fill="#4a3220"/><path d="M11 5h10v4H11z" fill="#6d4c2f"/><path d="M10 17c2 1.2 4 1.8 6 1.8s4-.6 6-1.8v5.4c0 1.2-1 2.2-2.2 2.2h-7.6C11 24.6 10 23.6 10 22.4z" fill="#2e1f13"/><ellipse cx="13" cy="14" rx="1.7" ry="2.6" fill="#8a6238" opacity=".8"/></svg>',
   plan: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="7" y="4" width="18" height="24" rx="3" fill="#f0e7d3"/><rect x="12" y="2.5" width="8" height="4.5" rx="2" fill="#8a6544"/><path d="M11 12l2 2 3.4-3.6M11 19l2 2 3.4-3.6" stroke="#4da653" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M19 12h4M19 19h4M11 25h10" stroke="#b09a76" stroke-width="2.2" stroke-linecap="round"/></svg>'
 };
 
@@ -5343,8 +5532,8 @@ var INV_ITEMS = ["coconut", "apple", "berry", "fish", "crab",
   "starfish", "shell",
   "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
   "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-  "wood", "stone",
-  "axe", "shovel", "hammer", "rod", "vessel"];
+  "wood", "stone", "birchBark", "clay", "clayPot", "birchGlue",
+  "axe", "shovel", "hammer", "rod", "knife", "vessel"];
 var INV_SLOTS = 32;
 var invSelected = "coconut";
 var invSignature = "";
@@ -5386,11 +5575,15 @@ function invItemInfo(type) {
   else if (type === "flyAgaric") desc = "Giftig! Der Fliegenpilz ist kein Essen — nur ein hübsches, gefährliches Fundstück aus dem dichten Wald. Im Schrank einlagerbar.";
   else if (IA.ForageRules.isMushroom(type)) desc = "Im dichten Wald gepflückt. Essen gegen Hunger. Im Schrank einlagerbar.";
   else if (IA.ForageRules.isFlower(type)) desc = "Auf der Blumenwiese gepflückt. Ein hübsches Fundstück — im Schrank einlagerbar.";
+  else if (type === "birchBark") desc = "Von einer lebenden Birke geschnitten. Im Tongefäß über dem Lagerfeuer wird daraus Birkenkleber. Im Schrank einlagerbar.";
+  else if (type === "clay") desc = "Beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See. Aus 3 Lehm formst du ein Tongefäß. Im Schrank einlagerbar.";
+  else if (type === "clayPot") desc = "Arbeitsgefäß aus Lehm zum Birkenkleber-Herstellen am Lagerfeuer — kein Trinkgefäß, es wird dabei nicht verbraucht. Im Schrank einlagerbar.";
+  else if (type === "birchGlue") desc = "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen — für spätere Rezepte. Im Schrank einlagerbar.";
   else if (food) desc = "Essen gegen Hunger" +
     (type === "coconut" ? " und Durst" : "") + ". Im Schrank einlagerbar.";
   else desc = "Baumaterial für Werkzeuge und Bauwerke. Im Schrank einlagerbar.";
   return {
-    name: item.plural, count: String(S.inv[type]), owned: true,
+    name: item.plural, count: String(S.inv[type] || 0), owned: true,
     desc: desc,
     action: food ? "Essen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
     actionKind: food ? "eat" : "none"
@@ -5509,10 +5702,13 @@ function refreshRail() {
   });
 })();
 
+var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
+  clay: "Lehm", birchBark: "Birkenrinde" };
 function costText(cost) {
   var parts = [];
-  if (cost.wood) parts.push(cost.wood + " Holz");
-  if (cost.stone) parts.push(cost.stone + " Stein");
+  Object.keys(cost || {}).forEach(function (type) {
+    if (cost[type]) parts.push(cost[type] + " " + (COST_LABELS[type] || type));
+  });
   return parts.join(", ") || "kostenlos";
 }
 function canAfford(cost) { return inventory.canAfford(cost); }
@@ -5541,10 +5737,21 @@ var craftQueue = [];
 var activeBuild = null;
 var craftPanelTimer = 0;
 function craftJobLabel(job) {
-  return job.kind === "vessel" ? "Trinkgefäß" : TOOLS[job.type].label;
+  return job.kind === "vessel" ? "Trinkgefäß"
+    : job.kind === "item" ? IA.Catalogs.recipes[job.type].label
+    : TOOLS[job.type].label;
 }
 function craftJobIcon(job) {
   return job.kind === "vessel" ? ICONS.vessel : ICONS[job.type];
+}
+/** Nearest campfire within reach, or null. Glue is made at the fire. */
+function nearCampfire() {
+  var best = null, bestD = 4.4;
+  campfires.forEach(function (f) {
+    var d = Math.hypot(f.x - S.px, f.z - S.pz);
+    if (d < bestD) { bestD = d; best = f; }
+  });
+  return best;
 }
 function queuedCraft(kind, type) {
   return craftQueue.some(function (job) {
@@ -5552,9 +5759,9 @@ function queuedCraft(kind, type) {
   });
 }
 function refundCost(cost) {
-  S.inv.wood += cost.wood || 0;
-  S.inv.stone += cost.stone || 0;
-  if (cost.coconut) S.inv.coconut += cost.coconut;
+  Object.keys(cost || {}).forEach(function (type) {
+    S.inv[type] = (S.inv[type] || 0) + (cost[type] || 0);
+  });
 }
 function enqueueCraft(job) {
   craftQueue.push(job);
@@ -5609,6 +5816,34 @@ function craftVessel() {
     ? "Trinkgefäß eingereiht — wird nach dem aktuellen Stück gebastelt."
     : "Trinkgefäß wird gebastelt … Fortschritt links über dem Werkzeuggürtel.");
 }
+/** Queue a material recipe (clay pot, birch glue). */
+function craftItem(type) {
+  if (S.mode !== "playing" || S.sleeping) return;
+  var option = IA.BirchRules.recipeOption(type, {
+    inv: S.inv, nearFire: !!nearCampfire()
+  });
+  var recipe = option.recipe;
+  if (!option.enabled) {
+    toast(option.reason === "fire"
+      ? "Birkenkleber stellst du am Lagerfeuer her — geh zu einem Feuer."
+      : option.reason === "vessel"
+        ? "Für Birkenkleber brauchst du ein Tongefäß (3 Lehm, Taste B)."
+        : "Dir fehlt Material: " + recipe.label + " kostet " +
+          costText(recipe.cost) + ".");
+    sfx.denied();
+    return;
+  }
+  payCost(recipe.cost);
+  enqueueCraft({
+    kind: "item", type: type, duration: recipe.craftTime, progress: 0,
+    cost: Object.assign({}, recipe.cost)
+  });
+  toast(type === "birchGlue"
+    ? "Birkenkleber wird im Tongefäß über dem Feuer ausgeschmolzen … Bleib in der Nähe des Feuers."
+    : craftQueue.length > 1
+      ? recipe.label + " eingereiht — wird nach dem aktuellen Stück hergestellt."
+      : recipe.label + " wird hergestellt … Fortschritt links über dem Werkzeuggürtel.");
+}
 function cancelCraftJob(index) {
   var job = craftQueue[index];
   if (!job) return;
@@ -5626,6 +5861,12 @@ function completeCraftJob(job) {
     S.vessel.owned = true;
     S.vessel.water = 0;
     toast("Trinkgefäß fertig! Fülle es an Fluss, See oder Brunnen (Taste R).");
+  } else if (job.kind === "item") {
+    S.inv[job.type] = (S.inv[job.type] || 0) + 1;
+    bumpChip(job.type);
+    toast(job.type === "birchGlue"
+      ? "Birkenkleber fertig! Das Tongefäß bleibt dir erhalten."
+      : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
   } else {
     toolBelt.grant(job.type, false);
     equipTool(job.type, false);
@@ -5761,7 +6002,11 @@ function updateCrafting(dt) {
   var changed = false;
   if (craftQueue.length) {
     var job = craftQueue[0];
-    job.progress += dt;
+    /* Birch glue only renders at the fire, in the clay pot: away
+       from either, the job waits instead of finishing by itself. */
+    var canProgress = job.kind !== "item" || IA.BirchRules.jobCanProgress(
+      job.type, { inv: S.inv, nearFire: !!nearCampfire() });
+    if (canProgress) job.progress += dt;
     changed = true;
     if (job.progress >= job.duration) {
       craftQueue.shift();
@@ -5795,7 +6040,10 @@ function craftJobRow(job, index, isCurrent) {
   head.style.flex = "1";
   head.innerHTML = craftJobIcon(job) +
     '<span class="craftName">' + craftJobLabel(job) +
-    (isCurrent ? '<span class="craftRemain">noch ' + remain + " s</span>"
+    (isCurrent ? '<span class="craftRemain">' +
+      (job.kind === "item" && !IA.BirchRules.jobCanProgress(job.type,
+        { inv: S.inv, nearFire: !!nearCampfire() })
+        ? "wartet am Lagerfeuer · noch " : "noch ") + remain + " s</span>"
       : "<span>Warteschlange</span>") + "</span>" +
     (isCurrent ? '<span class="craftPct">' + pct + " %</span>" : "");
   row.appendChild(head);
@@ -5922,6 +6170,7 @@ function objectives() {
     { text: "Baue ein Lagerfeuer (5 Holz, 3 Stein)", prog: "", done: campfires.length > 0 },
     { text: "Grabe mit der Schaufel (Taste 2) ein Loch und pflanze eine Frucht", prog: Math.min(holes.filter(function (h) { return h.plantedAt != null; }).length, 1) + "/1", done: holes.some(function (h) { return h.plantedAt != null; }) },
     { text: "Bastle ein Trinkgefäß aus einer Kokosnuss (Taste B)", prog: "", done: S.vessel.owned },
+    { text: "Stelle Birkenkleber her: Messer (Taste B) für Birkenrinde, Lehm beim Graben nahe Fluss oder See, Tongefäß formen, am Lagerfeuer ausschmelzen", prog: "", done: (S.inv.birchGlue || 0) > 0 },
     { text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C", prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
     { text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz", prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
     { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
@@ -5955,10 +6204,11 @@ function buildCount(key) {
 }
 function costHtml(cost) {
   var parts = [];
-  if (cost.wood) parts.push('<span class="' + (S.inv.wood >= cost.wood ? "" : "lack") + '">' +
-    S.inv.wood + "/" + cost.wood + " Holz</span>");
-  if (cost.stone) parts.push('<span class="' + (S.inv.stone >= cost.stone ? "" : "lack") + '">' +
-    S.inv.stone + "/" + cost.stone + " Stein</span>");
+  Object.keys(cost || {}).forEach(function (type) {
+    if (!cost[type]) return;
+    parts.push('<span class="' + ((S.inv[type] || 0) >= cost[type] ? "" : "lack") + '">' +
+      (S.inv[type] || 0) + "/" + cost[type] + " " + (COST_LABELS[type] || type) + "</span>");
+  });
   return parts.join(" · ");
 }
 /* Factorio-style build menu with category tabs. Rebuilt only when
@@ -5967,13 +6217,13 @@ function costHtml(cost) {
    flicker. Hover itself only recolors a fixed-width border. */
 var BUILD_TABS = [
   { id: "tools", label: "Werkzeuge",
-    intro: "Axt, Schaufel und Hammer hast du von Anfang an am Werkzeuggürtel — antippen rüstet sie aus (Tasten 1, 2, 3). Die Angel (Taste 4) stellst du hier aus 4 Holz her und wirfst sie am Ufer mit E ins Wasser: Wo Fische sichtbar sind, beißt es viel öfter. Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
+    intro: "Axt, Schaufel und Hammer hast du von Anfang an am Werkzeuggürtel — antippen rüstet sie aus (Tasten 1, 2, 3). Die Angel (Taste 4) stellst du hier aus 4 Holz her und wirfst sie am Ufer mit E ins Wasser: Wo Fische sichtbar sind, beißt es viel öfter. Das Messer (Taste 5, 1 Holz und 1 Stein) schneidet Birkenrinde von lebenden Birken. Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
   { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
     intro: "Der grüne Ring zeigt, wo das Möbelstück hinkommt. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "supplies", label: "Versorgung", buildings: ["fire"],
-    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs. Das Trinkgefäß kannst du einreihen, das Lagerfeuer ist ein großer Bau und geht nur einzeln als Baustelle." }
+    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten." }
 ];
 var buildTab = "tools";
 var buildPanelSignature = "";
@@ -6021,6 +6271,32 @@ function vesselBuildCard() {
   btn.addEventListener("click", function () { craftVessel(); });
   return btn;
 }
+function recipeBuildCard(type) {
+  var recipe = IA.Catalogs.recipes[type];
+  var option = IA.BirchRules.recipeOption(type, {
+    inv: S.inv, nearFire: !!nearCampfire()
+  });
+  var queued = craftQueue.filter(function (j) {
+    return j.kind === "item" && j.type === type;
+  }).length;
+  var btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "buildCard" + ((S.inv[type] || 0) > 0 ? " built" : "");
+  btn.disabled = !option.enabled;
+  var reason = option.reason === "fire"
+    ? ' · <span class="need">Nur am Lagerfeuer — geh zu einem Feuer</span>'
+    : option.reason === "vessel"
+      ? ' · <span class="need">Tongefäß nötig (3 Lehm)</span>' : "";
+  btn.innerHTML = ICONS[type] + "<span><b>" + recipe.label + "</b> " +
+    '<span class="cost">' + ((S.inv[type] || 0) > 0
+      ? "✓ " + S.inv[type] + " dabei · noch einmal: " : "") +
+    costHtml(recipe.cost) + " · " + recipe.craftTime + " s · einreihbar" +
+    (queued ? " · ⏳ " + queued + "× in der Warteschlange" : "") + reason +
+    "</span><br>" +
+    '<span class="cost">' + recipe.desc + "</span></span>";
+  btn.addEventListener("click", function () { craftItem(type); });
+  return btn;
+}
 function buildingBuildCard(key) {
   var b = BUILDINGS[key];
   var builtCount = buildCount(key);
@@ -6048,6 +6324,9 @@ function buildingBuildCard(key) {
 }
 function refreshBuildPanel(force) {
   var sig = buildTab + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
+    "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," +
+    (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," +
+    (nearCampfire() ? 1 : 0) +
     "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
     S.tools.equipped +
     "|" + (S.vessel.owned ? S.vessel.water : -1) +
@@ -6081,6 +6360,9 @@ function refreshBuildPanel(force) {
     TOOL_ORDER.forEach(function (type) { wrap.appendChild(toolBuildCard(type)); });
   } else if (buildTab === "supplies") {
     wrap.appendChild(vesselBuildCard());
+    IA.Catalogs.recipeOrder.forEach(function (type) {
+      wrap.appendChild(recipeBuildCard(type));
+    });
     def.buildings.forEach(function (key) { wrap.appendChild(buildingBuildCard(key)); });
   } else {
     def.buildings.forEach(function (key) { wrap.appendChild(buildingBuildCard(key)); });
@@ -6263,7 +6545,10 @@ function refreshHUD() {
   $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
   $("btnRest").innerHTML = S.resting ? "Aufstehen <small>X</small>" : "Hinsetzen <small>X</small>";
   var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
-  $("clockTxt").textContent = "Tag " + S.day + " · " + (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm + " · " + weatherNow.label;
+  $("clockTxt").textContent = "Tag " + S.day + " · " +
+    IA.TimeSystem.seasonForDay(S.day) + " · " +
+    (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm +
+    " · " + weatherNow.label;
   $("clock").classList.toggle("night", isNight());
   $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry +
     S.inv.fish + S.inv.crab === 0;
@@ -6347,9 +6632,10 @@ function showNuts(palm) {
   });
 }
 function pickNut(palm) {
-  if (!palmNuts.take(palm.id, ripeNutsOf(palm).length, absHours())) return;
+  if (!palmNuts.take(palm.id, ripeNutsOf(palm).length, absHours())) return false;
   showNuts(palm);
   gainItem("coconut", ITEMS.coconut.give);
+  return true;
 }
 
 function eat(type) {
@@ -6818,7 +7104,10 @@ function spotValid(spot, key) {
   }
   if (anyNear(mats, spot, radius + 1.8)) return false;
   if (anyNear(beds, spot, radius + 2.2)) return false;
-  if (anyNear(holes, spot, radius + 1.6)) return false;
+  /* A filled-in patch is just loose earth, no obstacle to build on. */
+  if (anyNear(holes.filter(function (h) {
+    return !IA.PitRules.isPatch(h);
+  }), spot, radius + 1.6)) return false;
   if (anyNear(wells, spot, radius + 2.1)) return false;
   if (anyNear(cabinets, spot, radius + 1.9)) return false;
   for (i = 0; i < boulders.length; i++) {
@@ -7124,6 +7413,11 @@ function updateBursts(dt) {
    above it - the very parts that stood there - tips over, slides off the
    stump and stays on the ground until the tree has regrown. */
 var felledTrees = new Map();   // felledKey(tree) -> visible stump and trunk
+/* Stripped birch bark: felledKey(tree) -> { cuts: [game hours],
+   x, z, r, angle } - the cuts regrow after three days, the tan
+   patch on the trunk shows where bark was taken. Saved. */
+var barkCuts = {};
+var barkPatches = {};
 /* Trunks that fell long before the player came; see deadwood.js. */
 var deadwood = IA.Deadwood.create(THREE, {
   bark: nature.bark, palmBark: nature.palmBark, smooth: smoothNormals,
@@ -7172,7 +7466,8 @@ var _felledMats = {};
 function felledMaterial(part) {
   if (_felledMats[part]) return _felledMats[part];
   var made;
-  if (part === "trunk" || part === "branch") made = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
+  if (part === "birchTrunk") made = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
+  else if (part === "trunk" || part === "branch") made = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
   else if (part === "palmTrunk") made = new THREE.MeshLambertMaterial({ map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 });
   else if (part === "frond") made = nature.frondMaterial();
   else if (part === "cut") made = new THREE.MeshLambertMaterial({ map: cutWoodTexture() });
@@ -7267,6 +7562,14 @@ function fallDirection(tree) {
  */
 function layFelledTree(tree, dir, animate) {
   removeFelledTree(tree);
+  /* The stripped patch stood on the upright trunk; the cuts stay
+     recorded so felling still only yields the bark that was left. */
+  var barkPatch = barkPatches[felledKey(tree)];
+  if (barkPatch) {
+    scene.remove(barkPatch);
+    barkPatch.children.forEach(function (m) { m.geometry.dispose(); });
+    delete barkPatches[felledKey(tree)];
+  }
   var parts = treePartsOf(tree), trunk = parts.filter(function (p) { return /trunk/i.test(p.part); })[0];
   if (!trunk) return;
   var shape = TRUNK_SHAPES[trunk.part], size = new THREE.Vector3(), base = new THREE.Vector3(), turn = new THREE.Quaternion();
@@ -7410,10 +7713,29 @@ function updateFelledVisibility(cx, cz) {
     rec.stump.visible = near;
     if (rec.log) rec.log.visible = near;
   });
+  Object.keys(barkPatches).forEach(function (key) {
+    var state = barkCuts[key];
+    barkPatches[key].visible = !!state &&
+      Math.hypot(state.x - cx, state.z - cz) < (softwareRenderer ? 90 : 220);
+  });
 }
 /** The wood of a felled tree goes into the bag; extra names further finds. */
 function gainFelledWood(tree, extra, how) {
   how = how || "gefällt";
+  /* A felled birch gives the bark that was still on it - never
+     more, so stripping first and felling after pays only once. */
+  if (isBirch(tree)) {
+    var key = felledKey(tree), state = barkCuts[key];
+    var bark = IA.BirchRules.fellingBark(tree.ageFactor || 1,
+      state ? state.cuts : [], absHours());
+    if (bark > 0) {
+      S.inv.birchBark = (S.inv.birchBark || 0) + bark;
+      bumpChip("birchBark");
+      extra += " und " + bark + "× Birkenrinde";
+    }
+    delete barkCuts[key];
+    refreshBarkPatch(key);
+  }
   S.inv.wood += tree.wood;
   S.totals.wood += tree.wood;
   bumpChip("wood");
@@ -7588,6 +7910,104 @@ toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
     saveGame("action");
   });
 }
+/** Trunk radius of a tree at cutting height, for reach and patch. */
+function trunkRadiusOf(tree) {
+  if (tree.streamed) return forestStreamer.trunkRadius(tree);
+  return tree.collider ? tree.collider.r : 0.3;
+}
+function barkState(tree) {
+  var key = felledKey(tree);
+  return barkCuts[key] || null;
+}
+function barkStripsLeft(tree) {
+  var state = barkState(tree);
+  return IA.BirchRules.stripsLeft(tree.ageFactor || 1,
+    state ? state.cuts : [], absHours());
+}
+/** Tan patch where bark strips were cut from this birch. */
+function refreshBarkPatch(key) {
+  var old = barkPatches[key];
+  if (old) {
+    scene.remove(old);
+    old.children.forEach(function (m) { m.geometry.dispose(); m.material.dispose(); });
+    delete barkPatches[key];
+  }
+  var state = barkCuts[key];
+  if (!state) return;
+  var cuts = IA.BirchRules.activeStrips(state.cuts, absHours());
+  if (!cuts.length) { delete barkCuts[key]; return; }
+  state.cuts = cuts;
+  var group = new THREE.Group();
+  var mat = new THREE.MeshLambertMaterial({
+    color: 0xb98a5e, side: THREE.DoubleSide });
+  cuts.forEach(function (at, i) {
+    var angle = state.angle + (i - (cuts.length - 1) / 2) * 0.95;
+    /* Slightly proud of the trunk surface so the stripped patch
+       never sinks into the tapered, ridged birch trunk. */
+    var r = Math.max(0.12, state.r * 1.18) + 0.015;
+    var geo = new THREE.CylinderGeometry(r * 0.92, r, 1.1, 7, 1, true,
+      angle - 0.52, 1.04);
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(state.x, groundH(state.x, state.z) + 1.28, state.z);
+    group.add(mesh);
+  });
+  scene.add(group);
+  barkPatches[key] = group;
+}
+/** Drop expired strips and their patches (bark regrown). */
+function pruneBark() {
+  Object.keys(barkCuts).forEach(function (key) {
+    if (!IA.BirchRules.activeStrips(barkCuts[key].cuts, absHours()).length) {
+      delete barkCuts[key];
+      refreshBarkPatch(key);
+    }
+  });
+}
+/** Cut one strip of bark from a living birch with the knife. */
+function cutBark(tree) {
+  if (!tree || tree.felled || !isBirch(tree)) return;
+  if (!S.tools.knife) {
+    toast("Für Birkenrinde brauchst du ein Messer (1 Holz, 1 Stein — Taste B).");
+    sfx.denied();
+    return;
+  }
+  if (S.stamina < 3) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  if (barkStripsLeft(tree) < 1) {
+    toast(tree.label + " ist schon abgeschält — die Rinde wächst in wenigen Tagen nach.");
+    sfx.denied();
+    return;
+  }
+  if (S.tools.equipped !== "knife") equipTool("knife", false);
+  beginAction("cut", { x: tree.x, z: tree.z, r: trunkRadiusOf(tree) }, function () {
+    var key = felledKey(tree);
+    var state = barkCuts[key] || (barkCuts[key] = {
+      cuts: [], x: tree.x, z: tree.z, r: trunkRadiusOf(tree),
+      angle: Math.atan2(S.px - tree.x, S.pz - tree.z)
+    });
+    var result = IA.BirchRules.cutBark({
+      birch: isBirch(tree), felled: tree.felled,
+      ageFactor: tree.ageFactor || 1, cuts: state.cuts
+    }, { knife: S.tools.knife, stamina: S.stamina, now: absHours() });
+    if (!result.ok) return;
+    state.cuts = state.cuts;   // cutBark appended in place
+    S.stamina = clamp(S.stamina - result.stamina, 0, 100);
+    S.inv.birchBark = (S.inv.birchBark || 0) + result.bark;
+    bumpChip("birchBark");
+    noiseBurst(0.16, 2400, 0.16);
+    chipBurst(tree.x, groundH(tree.x, tree.z) + 1.3, tree.z, 0xf4efe2, 10, 1.4, 1.2);
+    refreshBarkPatch(key);
+    toast("+1 Birkenrinde" + (result.left > 0
+      ? " — an dieser Birke geht noch " + result.left +
+        (result.left === 1 ? " Streifen." : " Streifen.")
+      : " — diese Birke ist jetzt abgeschält, die Rinde wächst nach."));
+    refreshHUD();
+    saveGame("action");
+  });
+}
 function chopTree(tree) {
   if (!tree || tree.felled) return;
   if (tree.streamed) { chopStreamedTree(tree); return; }
@@ -7635,6 +8055,7 @@ function chopStreamedTree(tree) {
 /* Felled trees regrow after three game days. */
 function regrowCheck() {
   var now = absHours();
+  pruneBark();
   forestStreamer.regrow(now);
   palmTrees.forEach(showNuts);
   treeRegistry.forEach(function (tree) {
@@ -7657,14 +8078,16 @@ function regrowCheck() {
   });
 }
 
-/* ================= Dug pits: plant fruit or dig for water =================
+/* ================= Dug pits: plant, dig for water, fill in =================
    Digging a hole only digs it - no planting prompt follows. Pressing
    the action at an open pit opens its menu (openPitMenu), where
    the player chooses: put a fruit in and cover it with soil (apple
    tree, berry bush, or a palm in the beach band), dig deeper for
    groundwater (a small seep that refills slowly, weaker than a
-   built well), or leave the hole as it is. Rules live in
-   IA.PitRules; this layer measures the site and shows the result. */
+   built well), fill the pit in again - which leaves a permanent
+   brown patch of loose earth where it was - or leave the hole as
+   it is. Rules live in IA.PitRules; this layer measures the site
+   and shows the result. */
 var plantedLeafMat = null, plantedBarkMat = null;
 function holeAgeDays(hole) {
   if (hole.plantedAt == null) return -1;
@@ -7861,6 +8284,8 @@ function refreshHoleVisual(hole) {
       scale = 0.15 + 0.85 * Math.pow(g, 1.3);
       fruit = holeFruitReady(hole);
     }
+  } else if (IA.PitRules.isPatch(hole)) {
+    stage = "patch";
   } else if (hole.water != null) {
     stage = "water";
     waterLevel = pitWaterAmount(hole) / IA.PitRules.WATER_CAPACITY;
@@ -7870,16 +8295,25 @@ function refreshHoleVisual(hole) {
     "|" + Math.round(waterLevel * 6);
   if (hole.visualKey === key) return;
   hole.visualKey = key;
+  var prevStage = hole.stage;
   hole.stage = stage;
   hole.scale = scale;
   if (hole.stageGroup) {
     hole.group.remove(hole.stageGroup);
+    /* The seep's water disc owns its geometry and material. */
+    if (prevStage === "water") {
+      hole.stageGroup.geometry.dispose();
+      hole.stageGroup.material.dispose();
+    }
     hole.stageGroup = null;
   }
-  /* Open or deepened pit, a seep with its water surface, or filled
-     in with a soil mound once a fruit is planted. The pit model is
-     rebuilt when the filled state or the depth stage changes. */
-  var filled = hole.plantedAt != null;
+  /* Open or deepened pit, a seep with its water surface, a soil
+     mound once a fruit is planted, or the flat brown patch a
+     filled-in pit leaves behind. The pit model is rebuilt when
+     the filled state or the depth stage changes; a patch counts
+     as filled, so the ground shader stops cutting the terrain
+     open there and no heap or hollow remains. */
+  var filled = hole.plantedAt != null || IA.PitRules.isPatch(hole);
   if (hole.pitFilled !== filled || hole.pitDepth !== (hole.depth || 1)) {
     if (hole.pit) removePit(hole);
     hole.pitFilled = filled;
@@ -7887,6 +8321,7 @@ function refreshHoleVisual(hole) {
     hole.pit = IA.PitModel.create(THREE, {
       seed: Math.round(hole.x * 10) * 7919 + Math.round(hole.z * 10),
       sandy: pitInSand(hole),
+      patch: IA.PitRules.isPatch(hole),
       depthScale: pitDepthScale(hole),
       groundAt: function (dx, dz) { return groundH(hole.x + dx, hole.z + dz) - hole.y; }
     }, filled);
@@ -7929,6 +8364,7 @@ function buildHole(x, z, state) {
     depth: state.depth || 1,
     water: state.water == null ? null : state.water,
     waterAt: state.waterAt || 0,
+    filledIn: state.filledIn === true,
     seed: holes.length + 1,
     group: new THREE.Group(),
     stageGroup: null, visualKey: "", stage: "hole", scale: 0, collider: null,
@@ -7948,6 +8384,25 @@ function removePit(hole) {
   hole.group.remove(hole.pit);
   hole.pit.children.forEach(function (mesh) { mesh.geometry.dispose(); });
   hole.pit = null;
+}
+/** Take one hole (pit, planted tree or patch) out of the world. */
+function removeHoleVisual(hole) {
+  scene.remove(hole.group);
+  if (hole.pit) {
+    hole.pit.children.forEach(function (mesh) { mesh.geometry.dispose(); });
+    hole.pit = null;
+  }
+  if (hole.stageGroup && hole.stage === "water") {
+    hole.stageGroup.geometry.dispose();
+    hole.stageGroup.material.dispose();
+  }
+  hole.stageGroup = null;
+  if (hole.collider) {
+    collisionGrid.remove(hole.collider);
+    hole.collider = null;
+  }
+  if (S.nearHole === hole) S.nearHole = null;
+  if (S.nearAction && S.nearAction.hole === hole) S.nearAction = null;
 }
 /* Tell the ground shader which open pits are close enough to be seen. */
 var pitCheck = { x: 1e9, z: 1e9, count: -1 };
@@ -7976,39 +8431,158 @@ function digSpot() {
     z: S.pz + Math.cos(S.face) * 2.3
   };
 }
-function digValid(spot) {
-  if (S.swimming) return false;
-  if (coastDist(spot.x, spot.z) > 0.99) return false;
-  var h = groundH(spot.x, spot.z);
-  if (h < waterLevelAt(spot.x, spot.z) + 0.5) return false;
-  if (groundSlope(spot.x, spot.z) > 0.65) return false;
-  var ri = riverInfo(spot.x, spot.z);
-  if (ri && !ri.dry && ri.dist < 9) return false;
-  if (inLake(spot.x, spot.z) || vineRocks.near(spot.x, spot.z, 1.4)) return false;
-  var i;
-  for (i = 0; i < huts.length; i++) {
-    if (hutInside(huts[i], spot.x, spot.z, 1.2)) return false;
-  }
-  if (anyNear(holes, spot, 2.4)) return false;
-  if (anyNear(campfires, spot, 2.4)) return false;
-  if (anyNear(beds, spot, 2.4)) return false;
-  if (anyNear(mats, spot, 2.2)) return false;
-  if (anyNear(wells, spot, 2.6)) return false;
-  if (anyNear(cabinets, spot, 2.4)) return false;
-  for (i = 0; i < boulders.length; i++) {
-    if (boulders[i].hitsLeft > 0 &&
-        Math.hypot(spot.x - boulders[i].x, spot.z - boulders[i].z) <
-          boulders[i].s + 1.4) return false;
-  }
-  if (forestStreamer.hasTreeWithin(spot.x, spot.z, 2.2)) return false;
-  var cell = treeGrid[Math.floor(spot.x / 40) + "," + Math.floor(spot.z / 40)];
-  if (cell) {
-    for (i = 0; i < cell.length; i++) {
-      if (!cell[i].felled &&
-          Math.hypot(spot.x - cell[i].x, spot.z - cell[i].z) < 1.8 + cell[i].s * 0.4) return false;
+var DIG_BLOCK_REASONS = {
+  stump: "Hier ist ein Baumstumpf im Weg.",
+  lying: "Hier liegt ein umgestürzter Baum im Weg.",
+  tree: "Hier ist ein Baum im Weg.",
+  building: "Hier steht ein Bauwerk im Weg.",
+  rock: "Hier ist ein Felsen im Weg.",
+  pit: "Hier ist schon ein Loch.",
+  patch: "Grabe direkt auf der braunen Erdfläche, wenn du sie ersetzen willst."
+};
+/** Everything a new pit must not overlap, as PitRules obstacles. */
+function digObstacles(spot, ignoreHole) {
+  var list = [];
+  holes.forEach(function (hole) {
+    if (hole === ignoreHole) return;
+    if (IA.PitRules.isPatch(hole)) {
+      list.push({ kind: "patch", x: hole.x, z: hole.z, r: 0.95, allow: 1.25 });
+    } else {
+      list.push({ kind: "pit", x: hole.x, z: hole.z, r: 1.25 });
     }
+  });
+  /* Stumps and lying trunks of felled trees, deadwood, rocks,
+     buildings and standing detailed trees all carry colliders. */
+  collisionGrid.near(spot.x, spot.z, function (c) {
+    if (c.soft) return;
+    if (ignoreHole && c === ignoreHole.collider) return;
+    var kind = c.rock ? "rock" : c.built ? "building"
+      : c.fallen ? (c.ax != null ? "lying" : "stump") : "tree";
+    list.push({ kind: kind, x: c.x, z: c.z, r: c.r,
+      ax: c.ax, az: c.az, bx: c.bx, bz: c.bz });
+  });
+  /* Standing streamed trees (detailed ones came via colliders). */
+  forestStreamer.entriesNear(spot.x, spot.z, 10).forEach(function (entry) {
+    list.push({ kind: "tree", x: entry.x, z: entry.z, r: entry.r });
+  });
+  /* Felled streamed trees whose chunk is not loaded still have
+     their stump (and lying trunk) in the world. */
+  forestStreamer.felled.forEach(function (info, id) {
+    if (info._cand === undefined) {
+      var g = id.split(":");
+      info._cand = forestStreamer.candidateAt(Number(g[0]), Number(g[1]));
+    }
+    var cand = info._cand;
+    if (!cand || Math.abs(cand.x - spot.x) > cand.height + 4 ||
+        Math.abs(cand.z - spot.z) > cand.height + 4) return;
+    list.push({ kind: "stump", x: cand.x, z: cand.z,
+      r: Math.max(0.18, cand.height * 0.022) });
+    if (info.dir != null) {
+      list.push({ kind: "lying", x: cand.x, z: cand.z,
+        r: Math.max(0.14, cand.height * 0.016),
+        ax: cand.x + Math.sin(info.dir) * 0.5,
+        az: cand.z + Math.cos(info.dir) * 0.5,
+        bx: cand.x + Math.sin(info.dir) * cand.height * 0.75,
+        bz: cand.z + Math.cos(info.dir) * cand.height * 0.75 });
+    }
+  });
+  treeRegistry.forEach(function (tree) {
+    if (tree.felled && !tree.removed &&
+        Math.abs(tree.x - spot.x) < 8 && Math.abs(tree.z - spot.z) < 8) {
+      list.push({ kind: "stump", x: tree.x, z: tree.z,
+        r: tree.collider ? tree.collider.r : 0.3 });
+    }
+  });
+  campfires.forEach(function (f) {
+    list.push({ kind: "building", x: f.x, z: f.z, r: 1.6 });
+  });
+  mats.forEach(function (m) {
+    list.push({ kind: "building", x: m.x, z: m.z, r: 1.3 });
+  });
+  beds.forEach(function (b) {
+    list.push({ kind: "building", x: b.x, z: b.z, r: 1.5 });
+  });
+  cabinets.forEach(function (c) {
+    list.push({ kind: "building", x: c.x, z: c.z, r: 1.28 });
+  });
+  wells.forEach(function (w) {
+    list.push({ kind: "building", x: w.x, z: w.z, r: 1.7 });
+  });
+  huts.forEach(function (h) {
+    list.push({ kind: "building", x: h.x, z: h.z, rot: h.rot || 0,
+      hw: (h.w || 8) / 2, hd: (h.d || 7) / 2 });
+  });
+  boulders.forEach(function (b) {
+    if (b.hitsLeft > 0) list.push({ kind: "rock", x: b.x, z: b.z, r: b.s + 0.25 });
+  });
+  return list;
+}
+/**
+ * Why digging here is impossible, in standard German, or null.
+ * opts.obstaclesOnly skips terrain (for save cleanup, where the
+ * pit was dug legally and only overlaps matter).
+ */
+function digBlockReason(spot, opts) {
+  opts = opts || {};
+  if (!opts.obstaclesOnly) {
+    if (S.swimming) return "Im Wasser kannst du nicht graben.";
+    if (coastDist(spot.x, spot.z) > 0.99 ||
+        groundH(spot.x, spot.z) < waterLevelAt(spot.x, spot.z) + 0.5) {
+      return "Hier ist der Boden zu nass zum Graben.";
+    }
+    if (groundSlope(spot.x, spot.z) > 0.65) {
+      return "Hier ist der Boden zu steil zum Graben.";
+    }
+    var ri = riverInfo(spot.x, spot.z);
+    /* Dry bank inside a lake disc is diggable (and clay-rich); only
+       ground at or below the lake surface is too wet. */
+    var lakeWet = LAKES.some(function (lk) {
+      return Math.hypot(spot.x - lk.x, spot.z - lk.z) < lk.r + 3 &&
+        groundH(spot.x, spot.z) < lk.level + 0.5;
+    });
+    if ((ri && !ri.dry && ri.dist < 9) || lakeWet || waterDepthAt(spot.x, spot.z) > 0.02) {
+      return "Zu nah am Wasser — suche dir trockene Erde.";
+    }
+    if (vineRocks.near(spot.x, spot.z, 1.4)) return DIG_BLOCK_REASONS.rock;
   }
-  return true;
+  var kind = IA.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
+  return kind ? DIG_BLOCK_REASONS[kind] : null;
+}
+function digValid(spot) {
+  return !digBlockReason(spot);
+}
+/**
+ * Old saves can hold a pit dug through a stump or trunk. Such an
+ * open pit becomes the brown filled-in patch on load - the stump
+ * stands on flat earth again, planted pits and regrowth untouched.
+ */
+function cleanupOverlappingPits() {
+  var changed = false;
+  holes.forEach(function (hole) {
+    if (hole.plantedAt != null || IA.PitRules.isPatch(hole)) return;
+    if (!digBlockReason(hole, { obstaclesOnly: true, ignoreHole: hole })) return;
+    hole.filledIn = true;
+    hole.water = null;
+    hole.waterAt = null;
+    hole.visualKey = "";
+    refreshHoleVisual(hole);
+    changed = true;
+  });
+  if (changed) {
+    updatePitCutouts(true);
+    grass.refresh(S.px, S.pz, 40);
+  }
+}
+/** Clay found while digging here, or 0. Toasts and banks it. */
+function findClay(x, z, deepening) {
+  var site = pitSite({ x: x, z: z, y: groundH(x, z) }, deepening ? 2 : 1);
+  site.deepening = !!deepening;
+  var found = IA.BirchRules.clayYield(site, Math.random(), Math.random());
+  if (found > 0) {
+    S.inv.clay = (S.inv.clay || 0) + found;
+    bumpChip("clay");
+  }
+  return found;
 }
 function digHole() {
   if (S.stamina < 5) {
@@ -8017,19 +8591,29 @@ function digHole() {
     return;
   }
   var spot = digSpot();
-  if (!digValid(spot)) {
-    toast("Hier kannst du nicht graben — suche dir ebene, trockene Erde.");
+  var blockReason = digBlockReason(spot);
+  if (blockReason) {
+    toast(blockReason);
     sfx.denied();
     return;
   }
   setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
   beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
-    if (!digValid(spot)) return;
+    if (!digValid(spot)) return;   // blocked meanwhile: no pit, no clay
     S.stamina = clamp(S.stamina - 3, 0, 100);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
+    /* Digging where a filled-in patch lies replaces the patch. */
+    var patch = IA.PitRules.clearPatch(holes, spot.x, spot.z, 1.6);
+    if (patch) removeHoleVisual(patch);
     buildHole(spot.x, spot.z, null);
     /* No message here: what happens with the hole is chosen later
-       in the pit menu, when the player presses the action at it. */
+       in the pit menu, when the player presses the action at it.
+       Clay is the exception: finding it is worth a word. */
+    var clay = findClay(spot.x, spot.z, false);
+    if (clay > 0) {
+      toast("Lehm gefunden! +" + clay + " Lehm — aus 3 Lehm formst du ein Tongefäß (Taste B).");
+      refreshHUD();
+    }
     saveGame("action");
   });
 }
@@ -8053,7 +8637,8 @@ function pitSite(hole, depth) {
 }
 function plantFruit(hole, type) {
   var info = IA.PitRules.fruitInfo(type);
-  if (!info || hole.plantedAt != null || hole.water != null) return;
+  if (!info || hole.plantedAt != null || hole.water != null ||
+      IA.PitRules.isPatch(hole)) return;
   beginAction("plant", { x: hole.x, z: hole.z, r: 0.1 }, function () {
     var result = IA.PitRules.plant(S.inv, type, palmHabitatAt(hole.x, hole.z));
     if (!result.ok) {
@@ -8080,7 +8665,8 @@ function plantFruit(hole, type) {
   });
 }
 function digForWater(hole) {
-  if (hole.plantedAt != null || hole.water != null) return;
+  if (hole.plantedAt != null || hole.water != null ||
+      IA.PitRules.isPatch(hole)) return;
   if (!S.tools.shovel) {
     toast("Zum Graben brauchst du eine Schaufel.");
     sfx.denied();
@@ -8113,8 +8699,55 @@ function digForWater(hole) {
         ? "Immer noch trocken. Du kannst es noch einmal versuchen oder eine Frucht einsetzen."
         : "Noch kein Wasser — das Loch ist jetzt tiefer. Du kannst weiter graben oder eine Frucht einsetzen.");
     }
+    var clay = findClay(hole.x, hole.z, true);
+    if (clay > 0) {
+      toast("Lehm gefunden! +" + clay + " Lehm — aus 3 Lehm formst du ein Tongefäß (Taste B).");
+    }
     hole.visualKey = "";
     refreshHoleVisual(hole);
+    refreshHUD();
+    saveGame("action");
+  });
+}
+/**
+ * Fill an open pit in again with the shovel. The hollow, heap and
+ * any seep water go away; a flat brown patch of loose earth stays
+ * where the pit was, for good, until digging there replaces it.
+ * Planted pits never reach this (see IA.PitRules.canFillIn).
+ */
+function fillInPit(hole) {
+  var option = IA.PitRules.fillInOption(hole, {
+    shovel: S.tools.shovel, stamina: S.stamina
+  });
+  if (!option.enabled) {
+    toast(option.reason === "shovel"
+      ? "Zum Zuschütten brauchst du eine Schaufel."
+      : option.reason === "stamina"
+        ? "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X)."
+        : "Diese Grube kannst du nicht zuschütten.");
+    sfx.denied();
+    return;
+  }
+  if (S.tools.equipped !== "shovel") equipTool("shovel", false);
+  setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
+  beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
+    var result = IA.PitRules.fillIn(holes, hole, {
+      shovel: S.tools.shovel, stamina: S.stamina
+    });
+    if (!result.ok) return;
+    S.stamina = clamp(S.stamina - result.stamina, 0, 100);
+    chipBurst(hole.x, groundH(hole.x, hole.z) + 0.35, hole.z,
+      0x6b4a2c, 18, 2.6, 2.4);
+    hole.visualKey = "";
+    refreshHoleVisual(hole);
+    updatePitCutouts(true);
+    /* The patch keeps its grass clearing: no blades grow through
+       the loose earth, however long it lies there. */
+    grass.refresh(hole.x, hole.z, 12);
+    if (S.nearHole === hole) S.nearHole = null;
+    toast(result.losesWater
+      ? "Grube zugeschüttet — das Wasserloch ist weg. Eine braune Erdfläche bleibt, wo es war."
+      : "Grube zugeschüttet. Eine braune Erdfläche bleibt, wo das Loch war.");
     refreshHUD();
     saveGame("action");
   });
@@ -8175,20 +8808,51 @@ function actionsHere() {
   if (tree) {
     spot = treeClimbSpot(tree);
     if (spot) list.push({ icon: ICONS.hand, title: "Hochklettern", desc: S.stamina < 12 ? "Dafür bist du zu erschöpft." : "Den Stamm hinauf bis in die Krone. Kostet Ausdauer.", enabled: S.stamina >= 12, run: function () { startClimb(spot); } });
+    if (isBirch(tree)) {
+      var strips = barkStripsLeft(tree);
+      list.push({ icon: ICONS.knife, title: "Birkenrinde schneiden",
+        desc: !S.tools.knife ? "Dafür brauchst du ein Messer (1 Holz, 1 Stein — Taste B)."
+          : strips < 1 ? "Diese Birke ist abgeschält — die Rinde wächst in wenigen Tagen nach."
+          : S.stamina < 3 ? "Dafür bist du zu erschöpft."
+          : "Mit dem Messer einen Streifen Rinde lösen (noch " + strips +
+            (strips === 1 ? " Streifen" : " Streifen") + "). Kostet Ausdauer.",
+        enabled: S.tools.knife && strips >= 1 && S.stamina >= 3,
+        run: function () { equipTool("knife", false); cutBark(tree); } });
+    }
     list.push({ icon: ICONS.axe, title: "Fällen", desc: !S.tools.axe ? "Dafür brauchst du eine Axt (Taste B)." : S.stamina < 4 ? "Dafür bist du zu erschöpft."
       : "Mit der Axt, noch " + tree.hp + (tree.hp === 1 ? " Schlag." : " Schläge."), enabled: S.tools.axe && S.stamina >= 4,
       run: function () { equipTool("axe", false); chopTree(tree); } });
   }
+  if (nearCampfire()) {
+    var glueOption = IA.BirchRules.recipeOption("birchGlue", {
+      inv: S.inv, nearFire: true
+    });
+    list.push({ icon: ICONS.birchGlue, title: "Birkenkleber herstellen",
+      desc: glueOption.enabled
+        ? "2 Birkenrinde im Tongefäß über dem Feuer ausschmelzen."
+        : glueOption.reason === "vessel"
+          ? "Dafür brauchst du ein Tongefäß (3 Lehm — Taste B, Versorgung)."
+          : "Dafür brauchst du 2 Birkenrinde von einer Birke (Messer, Taste 5).",
+      enabled: true,
+      run: function () { openBuildTab("supplies"); } });
+  }
   var wall = climbSpot();
   if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
     enabled: S.stamina >= 12, run: function () { startClimb(wall); } });
-  if (S.tools.shovel && !tree && !S.nearHole && digValid(digSpot())) list.push({ icon: ICONS.shovel, title: "Loch graben", desc: "Mit der Schaufel. Kostet Ausdauer.", enabled: S.stamina >= 8,
-    run: function () { equipTool("shovel", false); digHole(); } });
+  if (S.tools.shovel && !tree && !S.nearHole) {
+    var digReason = digBlockReason(digSpot());
+    list.push({ icon: ICONS.shovel, title: "Loch graben",
+      desc: digReason || (S.stamina < 8
+        ? "Dafür bist du zu erschöpft." : "Mit der Schaufel. Kostet Ausdauer."),
+      enabled: !digReason && S.stamina >= 8,
+      run: function () { equipTool("shovel", false); digHole(); } });
+  }
   return list;
 }
 /** The choice of actions; with only one or none there is nothing to choose. */
 function openActionMenu() {
-  if (S.mode !== "playing" || S.sleeping || climb || actionBusy()) return;
+  if (S.mode !== "playing" || S.sleeping || actionBusy()) return;
+  if (climb) { openClimbMenu(); return; }
   if (S.nearAction && S.nearAction.kind === "pitMenu") { openPitMenu(S.nearAction.hole); return; }
   var list = actionsHere(), at = S.nearTree || S.nearNode;
   if (list.length < 2) { toast("Hier gibt es gerade nichts auszuwählen."); return; }
@@ -8231,6 +8895,27 @@ function fillPitMenu(wrap, hole) {
     h.className = "pitHeading";
     h.textContent = text;
     wrap.appendChild(h);
+  }
+  /* Every open pit can be filled in again, seep included; what
+     stays is the brown patch of loose earth. */
+  function fillInChoice() {
+    var option = IA.PitRules.fillInOption(hole, {
+      shovel: S.tools.shovel, stamina: S.stamina
+    });
+    heading("Grube zuschütten");
+    wrap.appendChild(menuChoiceButton({
+      icon: ICONS.shovel,
+      title: "Grube zuschütten",
+      desc: option.reason === "shovel"
+        ? "Dafür brauchst du eine Schaufel."
+        : option.reason === "stamina"
+          ? "Du bist zu erschöpft zum Zuschütten — ruhe dich aus."
+          : option.losesWater
+            ? "Mit der Schaufel zuschütten. Achtung: Das Wasserloch und sein Wasser sind dann weg — eine braune Erdfläche bleibt. Kostet Ausdauer."
+            : "Mit der Schaufel zuschütten. Eine braune Erdfläche bleibt, wo das Loch war. Kostet Ausdauer.",
+      enabled: option.enabled,
+      run: function () { fillInPit(hole); }
+    }));
   }
   if (hole.water != null) {
     var amount = pitWaterAmount(hole);
@@ -8309,6 +8994,7 @@ function fillPitMenu(wrap, hole) {
       run: function () { digForWater(hole); }
     }));
   }
+  fillInChoice();
   wrap.appendChild(menuChoiceButton({
     icon: "",
     title: "Abbrechen",
@@ -8343,37 +9029,133 @@ function nearestSleepSpot() {
   }
   return null;
 }
-function sleepAt(spot) {
-  if (!spot) return;
-  if (!isNight()) {
-    toast("Es ist noch hell — schlafen geht erst in der Nacht.");
-    return;
+function formatClock(hour) {
+  var total = Math.round(hour * 60) % 1440;
+  var hh = Math.floor(total / 60), mm = total % 60;
+  return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+}
+function formatSleepDuration(hours) {
+  var total = Math.round(hours * 60);
+  var hh = Math.floor(total / 60), mm = total % 60;
+  if (hh && mm) return hh + " Std. " + mm + " Min.";
+  if (hh) return hh + (hh === 1 ? " Stunde" : " Stunden");
+  return mm + " Min.";
+}
+/** Sleep is possible by day and night; first choose how long. */
+function openSleepMenu(spot) {
+  if (!spot || S.mode !== "playing" || S.sleeping || climb ||
+      S.swimming || S.diving || fishing.phase !== "idle" && fishing.phase) return;
+  openChoiceMenu(spot, function (wrap) {
+    $("pitTitle").textContent = "Wie lange möchtest du schlafen?";
+    $("pitSub").textContent = "Du schläfst " + spot.label +
+      ". Jetzt ist Tag " + S.day + " · " +
+      IA.TimeSystem.seasonForDay(S.day) + ", " +
+      formatClock(S.hour) + " Uhr.";
+    IA.SleepRules.plans(S).forEach(function (plan) {
+      wrap.appendChild(menuChoiceButton({
+        icon: ICONS[spot.kind] || ICONS.bed,
+        title: plan.label,
+        desc: "Aufwachen: Tag " + plan.wakeDay + " · " +
+          IA.TimeSystem.seasonForDay(plan.wakeDay) + ", " +
+          formatClock(plan.wakeHour) + " Uhr · Schlafdauer " +
+          formatSleepDuration(plan.hours),
+        enabled: true,
+        run: function () { sleepAt(spot, plan); }
+      }));
+    });
+    wrap.appendChild(menuChoiceButton({
+      icon: "",
+      title: "Abbrechen",
+      desc: "Doch nicht schlafen.",
+      enabled: true,
+      run: function () {}
+    }));
+  });
+}
+/** Timers that run in real seconds, advanced by the slept game time. */
+function advanceCraftingForSleep(seconds) {
+  var remaining = seconds;
+  while (remaining > 0 && (craftQueue.length || activeBuild)) {
+    var step = remaining, canProgress = false;
+    if (craftQueue.length) {
+      var job = craftQueue[0];
+      var jobCanProgress = job.kind !== "item" ||
+        IA.BirchRules.jobCanProgress(job.type,
+          { inv: S.inv, nearFire: !!nearCampfire() });
+      if (jobCanProgress) {
+        canProgress = true;
+        step = Math.min(step, Math.max(0, job.duration - job.progress));
+      }
+    }
+    if (activeBuild) {
+      canProgress = true;
+      step = Math.min(step,
+        Math.max(0, activeBuild.duration - activeBuild.progress));
+    }
+    if (!canProgress) break;
+    if (step <= 0) step = Math.min(remaining, 0.01);
+    updateCrafting(step);
+    remaining -= step;
   }
+  refreshCraftPanel(true);
+}
+/**
+ * Everything that keeps living while the player sleeps: plants, trees,
+ * bark, palm nuts, forage and sea finds, seeps, gathered nodes, weather,
+ * crafting/build timers and the torch. Absolute-hour systems only need
+ * the new time; real-second timers get the slept span (one game day is
+ * 20 real minutes, so one game hour is 50 real seconds).
+ */
+function advanceWorldForSleep(plan) {
+  var seconds = plan.hours * 50;
+  holes.forEach(function (hole) {
+    if (hole.water != null) pitWaterAmount(hole);
+  });
+  updatePlanted();
+  regrowCheck();
+  regrowNodes(seconds);
+  seaLife.setNowHours(absHours());
+  forage.setNowHours(absHours());
+  advanceCraftingForSleep(seconds);
+  if (S.torch > 0) {
+    S.torch -= seconds;
+    if (S.torch <= 0) setTorch(false);
+  }
+  updateWeather(0);
+  updateSky();
+}
+function sleepAt(spot, plan) {
+  if (!spot || !plan || S.mode !== "playing" || S.sleeping || climb ||
+      S.swimming || S.diving) return;
+  /* Recompute from now: time kept running while the dialog was open. */
+  plan = IA.SleepRules.plan(S, plan.id) || plan;
+  var start = absHours();
+  var crossedNight = IA.SleepRules.nightHours(start, plan.hours) > 0;
   if (!S.resting) sitDownAt(spot);
   S.sleeping = true;
   /* Sit down and nod off before the picture fades. */
   setTimeout(function () { if (S.sleeping) $("fade").classList.add("on"); }, 1700);
   setTimeout(function () {
     if (!S.sleeping) return;
-    IA.TimeSystem.skipToMorning(S, 6.8);
-    var hungerCost = spot.kind === "mat" ? 12 : 15;
-    var healthGain = spot.kind === "mat" ? 14
-      : spot.kind === "bed" ? 32
-      : spot.kind === "house" ? 30 : 22;
-    S.hunger = clamp(S.hunger - hungerCost, 4, 100);
-    S.thirst = clamp(S.thirst - 16, 4, 100);
-    S.stamina = 100;
+    IA.SleepRules.apply(S, plan, spot.kind, {
+      nearFire: !!nearCampfire(),
+      sheltered: spot.kind === "hut" || spot.kind === "house" ||
+        !!playerInHut()
+    });
+    advanceWorldForSleep(plan);
     standUp();
-    S.health = clamp(S.health + healthGain, 0, 100);
     $("fade").classList.remove("on");
     S.sleeping = false;
-    updatePlanted();
-    regrowCheck();
     refreshHUD();
-    if (campfires.length && huts.length && !S.announced.won) {
+    if (crossedNight && !isNight() && campfires.length && huts.length &&
+        !S.announced.won) {
       winGame();
     } else {
-      toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
+      toast((S.hour >= 5 && S.hour < 10.5 ? "Guten Morgen! " : "") +
+        "Du hast " + formatSleepDuration(plan.hours) +
+        " geschlafen und wachst auf: Tag " + S.day + " · " +
+        IA.TimeSystem.seasonForDay(S.day) + ", " +
+        formatClock(S.hour) + " Uhr.");
       saveGame("action");
     }
   }, 3100);
@@ -8385,10 +9167,11 @@ function interact() {
   if (openCabinet) { closeStorage(); return; }
   if (S.resting) { standUp(); return; }
   if (climb) {
-    if (climb.pick) return;
-    if (climb.surface.tree && climb.surface.perched && !climb.slide && nutsLeft(climb.tree) > 0) climb.pick = { t: 0, done: false };
+    if (climb.pick || climb.done) return;
+    /* On a palm E only ever means the coconuts, never sliding down. */
+    if (climb.tree && climb.tree.type === "palm") harvestPalmNuts();
     else if (climb.surface.tree) climb.slide = !climb.slide;
-    else if (!climb.fall && !climb.done) letGo("");
+    else if (!climb.fall) letGo("");
     return;
   }
   if (actionBusy()) return;
@@ -8407,9 +9190,11 @@ function interact() {
   else if (act.kind === "cabinet") openStorage(act.cabinet);
   else if (act.kind === "smash") smashBoulder(act.boulder);
   else if (act.kind === "equipHammer") equipTool("hammer", true);
-  else if (act.kind === "sleep") sleepAt(act.spot);
+  else if (act.kind === "sleep") openSleepMenu(act.spot);
   else if (act.kind === "collect") collect(act.node);
   else if (act.kind === "chop") chopTree(act.tree);
+  else if (act.kind === "cutBark") cutBark(act.tree);
+  else if (act.kind === "glue") openBuildTab("supplies");
   else if (act.kind === "cutUp") cutWindfall(act.windfall);
   else if (act.kind === "pitMenu") openPitMenu(act.hole);
   else if (act.kind === "harvest") harvestHole(act.hole);
@@ -8516,6 +9301,10 @@ function resetGame() {
     updateBoulderVisual(b);
   });
   craftQueue = [];
+  Object.keys(barkCuts).forEach(function (key) {
+    delete barkCuts[key];
+    refreshBarkPatch(key);
+  });
   endFishing();
   seaLife.reset();
   wildlife.reset();
@@ -8661,7 +9450,9 @@ function saveGame(reason) {
       flyAgaric: S.inv.flyAgaric || 0, daisy: S.inv.daisy || 0,
       poppy: S.inv.poppy || 0, cornflower: S.inv.cornflower || 0,
       buttercup: S.inv.buttercup || 0, lavender: S.inv.lavender || 0,
-      clover: S.inv.clover || 0 },
+      clover: S.inv.clover || 0,
+      birchBark: S.inv.birchBark || 0, clay: S.inv.clay || 0,
+      clayPot: S.inv.clayPot || 0, birchGlue: S.inv.birchGlue || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     forageCollected: forage.serializeCollected(),
@@ -8669,7 +9460,7 @@ function saveGame(reason) {
     announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
-      hammer: !!S.tools.hammer, rod: !!S.tools.rod,
+      hammer: !!S.tools.hammer, rod: !!S.tools.rod, knife: !!S.tools.knife,
       equipped: S.tools.equipped
     },
     planVisible: !!S.planVisible,
@@ -8703,6 +9494,11 @@ function saveGame(reason) {
     felled: treeRegistry.filter(function (t) { return t.felled; })
       .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir)].concat(t.windfall || []); }),
     forestFelled: forestStreamer.serializeFelled(),
+    bark: Object.keys(barkCuts).map(function (key) {
+      var state = barkCuts[key];
+      return [key, state.cuts.map(r1), r1(state.x), r1(state.z),
+        r2(state.r), r2(state.angle)];
+    }),
     relics: places.log.serialize(),
     landmarks: SIGHTS.map(function (lm) { return lm.found ? 1 : 0; }),
     nodes: depleted
@@ -8774,6 +9570,7 @@ function applySave(d) {
     S.tools.shovel = !!d.tools.shovel;
     S.tools.hammer = !!d.tools.hammer;
     S.tools.rod = !!d.tools.rod;
+    S.tools.knife = !!d.tools.knife;
     S.tools.equipped = d.tools.equipped;
   }
   // Migration: axe, shovel and hammer are starting tools, so older
@@ -8829,6 +9626,13 @@ function applySave(d) {
            materials reserved for crafting it are refunded once. */
         refundedTools[entry[1]] = true;
         refundCost(TOOLS[entry[1]].cost);
+      } else if (entry[0] === "item" && IA.Catalogs.recipes[entry[1]]) {
+        var recipe = IA.Catalogs.recipes[entry[1]];
+        craftQueue.push({
+          kind: "item", type: entry[1], duration: recipe.craftTime,
+          progress: saveNum(entry[2], 0, 0, recipe.craftTime),
+          cost: Object.assign({}, recipe.cost)
+        });
       } else if (entry[0] === "vessel" && !S.vessel.owned &&
           !queuedCraft("vessel", "vessel")) {
         craftQueue.push({
@@ -8865,8 +9669,8 @@ function applySave(d) {
   }
   if (Array.isArray(d.holes)) {
     /* Old entries ([x, z, plantedAt, lastHarvest]) migrate to the
-       pit-menu state; new ones also carry fruit, depth and seep
-       water. See IA.PitRules.migrateHole. */
+       pit-menu state; new ones also carry fruit, depth, seep water
+       and the filled-in patch flag. See IA.PitRules.migrateHole. */
     d.holes.slice(0, 400).forEach(function (h) {
       var state = IA.PitRules.migrateHole(h);
       if (state) buildHole(state.x, state.z, state);
@@ -8890,9 +9694,26 @@ function applySave(d) {
     });
   }
   if (sameWorld) forestStreamer.restoreFelled(d.forestFelled);
+  if (Array.isArray(d.bark)) {
+    d.bark.slice(0, 2000).forEach(function (entry) {
+      if (!Array.isArray(entry) || typeof entry[0] !== "string" ||
+          !Array.isArray(entry[1])) return;
+      var cuts = entry[1].filter(function (at) {
+        return isFinite(at) && absHours() - at < IA.BirchRules.REGROW_HOURS;
+      }).slice(0, 3);
+      if (!cuts.length || !isFinite(entry[2]) || !isFinite(entry[3])) return;
+      barkCuts[entry[0]] = {
+        cuts: cuts, x: entry[2], z: entry[3],
+        r: saveNum(entry[4], 0.25, 0.05, 2),
+        angle: saveNum(entry[5], 0, -20, 20)
+      };
+      refreshBarkPatch(entry[0]);
+    });
+  }
   palmNuts.restore(sameWorld ? d.palmNuts : null, absHours());
   updatePlanted();
   regrowCheck();
+  cleanupOverlappingPits();
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
   /* Saves from before the rocks existed may have buildings in their place. */
   vineRocks.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes), 1);
@@ -9072,7 +9893,7 @@ window.addEventListener("keydown", function (e) {
   else if (S.buildOpen && /^Digit[1-7]$/.test(e.code)) {
     tryBuild(BUILD_ORDER[Number(e.code.slice(5)) - 1]);
   }
-  else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3" || e.code === "Digit4") {
+  else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3" || e.code === "Digit4" || e.code === "Digit5") {
     var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
     if (S.tools[toolType]) equipTool(toolType, true);
     else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
@@ -9172,6 +9993,7 @@ $("btnAgain").addEventListener("click", function () {
   openRestartDialog();
 });
 $("btnAct").addEventListener("click", function () { initAudio(); interact(); });
+$("btnDescend").addEventListener("click", function () { initAudio(); descendTree(); });
 $("btnMore").addEventListener("click", function () { initAudio(); openActionMenu(); });
 var diveTouch = false, riseTouch = false;
 [["btnDive", function (v) { diveTouch = v; }],
@@ -9256,7 +10078,7 @@ var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer =
    only chest-deep water switches to swimming. A small hysteresis
    band keeps the state from flickering at the threshold. */
 var SWIM_ENTER_DEPTH = 1.32;
-var SWIM_EXIT_DEPTH = 1.05;
+var SWIM_EXIT_DEPTH = 1.18;
 function updateSwimState(depth) {
   S.swimming = S.swimming ? depth > SWIM_EXIT_DEPTH
                            : depth > SWIM_ENTER_DEPTH;
@@ -9519,6 +10341,9 @@ function nearestInteract() {
   }
   var bestHole = 3.1 * 3.1;
   for (i = 0; i < holes.length; i++) {
+    /* A filled-in patch is no pit: no menu, no prompt, and it
+       does not block digging a new hole there. */
+    if (IA.PitRules.isPatch(holes[i])) continue;
     dx = holes[i].x - S.px; dz = holes[i].z - S.pz;
     d = dx * dx + dz * dz;
     if (d < bestHole) { bestHole = d; S.nearHole = holes[i]; }
@@ -9551,6 +10376,7 @@ function nearestInteract() {
     prompt.classList.remove("show"); ring.visible = false;
     actBtn.classList.remove("ready");
     $("btnMore").style.display = "none";
+    $("btnDescend").style.display = "none";
     return;
   }
   var act = null, wall = climbSpot(), windfall = S.swimming || climb ? null : nearestWindfall();
@@ -9568,11 +10394,19 @@ function nearestInteract() {
       prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
       x: S.px, z: S.pz, ringScale: 1.6 };
   } else if (climb) {
-    var nuts = climb.surface.tree && climb.surface.perched && !climb.slide ? nutsLeft(climb.tree) : 0;
-    act = nuts ? { kind: "climbing", label: "Pflücken", x: S.px, z: S.pz, ringScale: 1,
-      prompt: "<b>E</b> — Kokosnuss pflücken (noch " + nuts + " reife) · <b>S</b> — hinunterklettern" }
+    var palm = climb.tree && climb.tree.type === "palm";
+    var nuts = palm ? nutsLeft(climb.tree) : 0;
+    var atCrown = palm && climb.surface.atCrown;
+    act = palm ? { kind: "climbing",
+      label: atCrown && nuts === 0 ? "Keine reifen Nüsse" : "Kokosnüsse ernten",
+      x: S.px, z: S.pz, ringScale: 1,
+      prompt: climb.done ? "" : atCrown
+        ? (nuts > 0
+          ? "<b>E</b>: Kokosnüsse ernten (noch " + nuts + " reife) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl"
+          : "<b>E</b>: Keine reifen Kokosnüsse · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl")
+        : "<b>W</b>: Zur Krone klettern · <b>E</b>: Kokosnüsse ernten (erst in der Krone) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl" }
     : climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, ringScale: 1,
-      prompt: climb.done ? "" : (climb.surface.perched ? "In der Krone kannst du verschnaufen. " : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — um den Stamm, ") + "<b>E</b> — hinunterrutschen" }
+      prompt: climb.done ? "" : (climb.surface.perched ? "In der Krone kannst du verschnaufen. " : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — um den Stamm, ") + "<b>E</b> — hinunterrutschen · <b>G</b> — Auswahl" }
     : { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, ringScale: 1,
       prompt: climb.fall || climb.done ? "" : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — seitlich, <b>E</b> — loslassen" };
   } else if (find) {
@@ -9606,9 +10440,11 @@ function nearestInteract() {
         info: "Rüste den Hammer aus (Taste 3), dann kannst du große Felsen zertrümmern.",
         x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
     }
-  } else if (S.nearSleep && isNight()) {
+  } else if (S.nearSleep) {
     act = { kind: "sleep", spot: S.nearSleep,
-      label: "Schlafen", prompt: "<b>E</b> — " + S.nearSleep.label + " schlafen",
+      label: "Schlafen",
+      prompt: "<b>E</b> — " + S.nearSleep.label +
+        " schlafen: Wie lange möchtest du schlafen?",
       x: S.nearSleep.x, z: S.nearSleep.z, ringScale: 2.2 };
   } else if (hole && holeFruitReady(hole)) {
     var harvestType = hole.fruit || "apple";
@@ -9669,7 +10505,18 @@ function nearestInteract() {
     /* The hand decides: the axe fells, the empty hand climbs, with any other
        tool one has to choose. */
     var t = S.nearTree, trunk = treeClimbSpot(t);
-    if (S.tools.axe && S.tools.equipped === "axe") {
+    if (isBirch(t) && S.tools.knife && S.tools.equipped === "knife") {
+      var strips = barkStripsLeft(t);
+      act = strips >= 1
+        ? { kind: "cutBark", tree: t, label: "Rinde schneiden",
+            prompt: "<b>E</b> — " + t.label + ": Birkenrinde schneiden (noch " +
+              strips + (strips === 1 ? " Streifen" : " Streifen") + ")",
+            x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 }
+        : { kind: "info", tree: t, label: t.label,
+            prompt: t.label + " ist abgeschält — die Rinde wächst in wenigen Tagen nach.",
+            info: "Diese Birke ist abgeschält. Die Rinde wächst in wenigen Tagen nach.",
+            x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+    } else if (S.tools.axe && S.tools.equipped === "axe") {
       act = { kind: "chop", tree: t, label: "Fällen",
         prompt: "<b>E</b> — " + t.label + " fällen (noch " + t.hp +
           (t.hp === 1 ? " Schlag" : " Schläge") + ")",
@@ -9702,6 +10549,17 @@ function nearestInteract() {
         " wieder " + ITEMS[hole.fruit || "apple"].plural + ".";
     act = { kind: "info", hole: hole, label: fruitInfo.treeLabel,
       prompt: info, info: info, x: hole.x, z: hole.z, ringScale: 1.5 };
+  } else if (nearCampfire()) {
+    var fire = nearCampfire();
+    var glueOpt = IA.BirchRules.recipeOption("birchGlue", {
+      inv: S.inv, nearFire: true
+    });
+    act = { kind: "glue", label: "Birkenkleber",
+      prompt: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen" +
+        (glueOpt.enabled ? " (2 Birkenrinde im Tongefäß)"
+          : glueOpt.reason === "vessel" ? " — dafür brauchst du ein Tongefäß aus 3 Lehm"
+          : " — dafür brauchst du 2 Birkenrinde"),
+      x: fire.x, z: fire.z, ringScale: 1.6 };
   } else if (castSpot()) {
     var castSeen = seaLife.visibleFishNear(
       S.px + Math.sin(S.face) * 10, S.pz + Math.cos(S.face) * 10, 7);
@@ -9734,22 +10592,27 @@ function nearestInteract() {
       prompt: "<b>C</b> gedrückt halten — tauchen und am Grund Muscheln, Seesterne und Krebse suchen. <b>Leertaste</b> — auftauchen.",
       info: "Halte C gedrückt, um zu tauchen. Achte auf deine Luft!",
       x: S.px, z: S.pz, ringScale: 1.4 };
-  } else if (S.tools.shovel && S.tools.equipped === "shovel" && digValid(digSpot())) {
+  } else if (S.tools.shovel && S.tools.equipped === "shovel") {
     var spot = digSpot();
-    act = { kind: "dig", label: "Graben",
-      prompt: "<b>E</b> — Loch graben",
-      x: spot.x, z: spot.z, ringScale: 1.1 };
-  } else if (S.nearSleep) {
-    act = { kind: "info", label: "Schlafen",
-      prompt: "Hier kannst du in der Nacht " + S.nearSleep.label + " schlafen.",
-      info: "Es ist noch hell — schlafen geht erst in der Nacht.",
-      x: S.nearSleep.x, z: S.nearSleep.z, ringScale: 2.2 };
+    var digReason = digBlockReason(spot);
+    act = digReason
+      ? { kind: "info", label: "Graben", prompt: digReason, info: digReason,
+          x: spot.x, z: spot.z, ringScale: 1.1 }
+      : { kind: "dig", label: "Graben",
+          prompt: "<b>E</b> — Loch graben",
+          x: spot.x, z: spot.z, ringScale: 1.1 };
   }
   S.nearAction = act;
-  var more = act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall) && actionsHere().length > 1;
+  var climbChoice = !!(act && act.kind === "climbing" && climb &&
+    climb.surface.tree && !climb.done && !climb.pick);
+  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall) && actionsHere().length > 1;
   $("btnMore").style.display = more ? "" : "none";
+  /* Descending gets its own touch button; jump/rest make room for it. */
+  $("btnDescend").style.display = climbChoice ? "flex" : "none";
+  $("btnJump").style.display = climb ? "none" : "";
+  $("btnRest").style.display = climb ? "none" : "";
   if (act) {
-    setHtml(prompt, act.prompt + (more ? " · <b>G</b> — andere Aktion" : ""));
+    setHtml(prompt, act.prompt + (more && !climbChoice ? " · <b>G</b> — andere Aktion" : ""));
     prompt.classList.toggle("show", !!act.prompt);
     setHtml(actBtn, act.label + " <small>E</small>");
     actBtn.classList.add("ready");
@@ -9903,6 +10766,19 @@ function shakeTrees(dt, tNow) {
 }
 /** Roofs, cabinet doors and fires; boulders shudder after a hammer hit. */
 function animateBuildings(dt, tNow) {
+  /* Waterfall spray cycles upward and fades with distance. */
+  fallsSpray.forEach(function (fall) {
+    var dist = Math.hypot(fall.x - S.px, fall.z - S.pz);
+    fall.points.visible = dist < 260;
+    if (!fall.points.visible) return;
+    var attr = fall.points.geometry.attributes.position;
+    for (var i = 0; i < fall.seed.length; i++) {
+      var cycle = (tNow * 0.55 + fall.seed[i]) % 1;
+      attr.setY(i, fall.level + 0.25 + cycle * 2.6);
+    }
+    attr.needsUpdate = true;
+    fall.points.material.opacity = 0.32 * clamp(1 - dist / 260, 0, 1);
+  });
   /* Roof fades when standing inside a hut so the camera stays clear. */
   var insideHut = playerInHut();
   huts.forEach(function (h) {
@@ -9933,33 +10809,33 @@ function animateBuildings(dt, tNow) {
       cab.doors[1].rotation.y = cab.doorOpen * 1.85;
     }
   });
+  /* Campfires: shader flames lean with the weather wind, sparks
+     and smoke drift downwind, and the light flickers with the
+     flames. Far fires are culled whole; sparks and smoke only
+     burn near the player (see campfire-model.js). */
+  var fireWeather = typeof weatherNow !== "undefined" && weatherNow
+    ? weatherNow : { wind: 0.2, rain: 0 };
+  var firePixelScale = renderer.domElement.height /
+    (2 * Math.tan(camera.fov * Math.PI / 360));
   campfires.forEach(function (fire) {
     var fdx = fire.x - S.px, fdz = fire.z - S.pz;
-    if (fdx * fdx + fdz * fdz > 200 * 200) { fire.light.intensity = 0; return; }
-    var fl = 0.9 + Math.sin(tNow * 11) * 0.10 + Math.sin(tNow * 23 + 1.7) * 0.07;
-    fire.flames.forEach(function (f, idx) {
-      f.scale.set(fl, fl * (1 + Math.sin(tNow * 9 + idx * 2.1) * 0.16), fl);
-      f.rotation.y = tNow * (1.2 + idx * 0.5);
+    var dist2 = fdx * fdx + fdz * fdz;
+    if (dist2 > 200 * 200) {
+      fire.light.intensity = 0;
+      fire.fire.group.visible = false;
+      return;
+    }
+    fire.fire.group.visible = true;
+    var flicker = fire.fire.update(dt, {
+      wind: fireWeather.wind,
+      windDir: { x: 0.87, z: 0.49 },
+      night: atmosphere.night || 0,
+      rain: fireWeather.rain,
+      distance: Math.sqrt(dist2),
+      pixelScale: firePixelScale
     });
     var nightBoost = isNight() ? 1.0 : 0.45;
-    fire.light.intensity = (26 + Math.sin(tNow * 13) * 5 + Math.sin(tNow * 29) * 3) * nightBoost;
-    var sp = fire.sparks.geometry.attributes.position;
-    for (var q = 0; q < sp.count; q++) {
-      var y = sp.getY(q) + fire.pvel[q] * dt;
-      if (y > 3.4) y = 0;
-      sp.setY(q, y);
-      sp.setX(q, sp.getX(q) + Math.sin(tNow * 3 + q) * dt * 0.22);
-    }
-    sp.needsUpdate = true;
-    var sm = fire.smoke.geometry.attributes.position;
-    for (var q2 = 0; q2 < sm.count; q2++) {
-      var y2 = sm.getY(q2) + dt * 0.85;
-      if (y2 > 5.2) y2 = 0;
-      sm.setY(q2, y2);
-      sm.setX(q2, sm.getX(q2) + dt * 0.35);
-      if (sm.getX(q2) > 2.6) sm.setX(q2, (Math.random() - 0.5) * 0.5);
-    }
-    sm.needsUpdate = true;
+    fire.light.intensity = 29 * flicker * nightBoost;
   });
 }
 /** Gathered things grow back after a while. */
@@ -10192,7 +11068,10 @@ function settleBody(dt, tNow) {
       S.py = floorY + Math.sin(tNow * 2.1) * 0.07;
       S.vy = 0;
     }
-    S.py = clamp(S.py, minY, floorY + 0.05);
+    /* Never clamp above the surface: in the exit band the bed is
+       closer than minY, and the old clamp lifted the body into the
+       air over the bank while still in the swim pose. */
+    S.py = Math.min(Math.max(S.py, Math.min(minY, floorY + 0.05)), floorY + 0.05);
     /* Decks and piers are a ceiling for a diver below. */
     var above = places.boxes.ceilingAt(S.px, S.pz, S.py + 0.5);
     if (above !== null && above < wLevel + 0.6) S.py = Math.max(minY, Math.min(S.py, above - 1.6));
@@ -10312,6 +11191,75 @@ function startClimb(spot) {
     toast("Vorsicht: Am nackten Fels kann jeder Griff brechen. Müde oder bei Regen noch leichter.");
   }
 }
+/**
+ * E on a palm: harvest in the crown, otherwise explain and stay put.
+ * Any slide started by the separate descend control is stopped, so E can
+ * never be the thing that sends the climber back down.
+ */
+function harvestPalmNuts() {
+  if (!climb || !climb.tree || climb.tree.type !== "palm" || climb.pick || climb.done) return false;
+  climb.slide = false;
+  var action = IA.Climbing.ClimbRules.treeAction(
+    true, climb.surface.atCrown, nutsLeft(climb.tree));
+  if (action === "harvest") {
+    climb.pick = { t: 0, done: false };
+    return true;
+  }
+  toast(action === "none"
+    ? "Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach."
+    : "Klettere noch bis zu den Kokosnüssen in der Krone hinauf.");
+  return false;
+}
+/** Deliberately slide down a trunk; never bound to E on a palm. */
+function descendTree() {
+  if (!climb || !climb.surface.tree || climb.pick || climb.done || climb.fall) return;
+  climb.slide = true;
+}
+/** G while on a trunk: harvest (palms) or descend, chosen on purpose. */
+function openClimbMenu() {
+  if (!climb || !climb.surface.tree || climb.pick || climb.done || climb.fall) return;
+  climb.slide = false;
+  var tree = climb.tree, palm = tree && tree.type === "palm";
+  var atCrown = climb.surface.atCrown, nuts = palm ? nutsLeft(tree) : 0;
+  openChoiceMenu(tree, function (wrap) {
+    $("pitTitle").textContent = palm ? "Palme" : (tree.label || "Baum");
+    $("pitSub").textContent = palm
+      ? (atCrown
+        ? (nuts > 0
+          ? "Du bist bei den Kokosnüssen. Noch " + nuts + " reife " +
+            (nuts === 1 ? "Kokosnuss hängt" : "Kokosnüsse hängen") + " in der Krone."
+          : "Du bist in der Krone, aber hier hängt keine reife Kokosnuss mehr.")
+        : "Klettere mit W oder dem Joystick nach oben bis zu den Kokosnüssen.")
+      : "Was möchtest du tun?";
+    if (palm) {
+      wrap.appendChild(menuChoiceButton({
+        icon: ICONS.coconut,
+        title: "Kokosnüsse ernten",
+        desc: !atCrown
+          ? "Erst oben in der Krone, bei den Kokosnüssen."
+          : nuts > 0
+            ? "Eine reife Kokosnuss pflücken (noch " + nuts + " reife)."
+            : "Keine reifen Kokosnüsse — sie wachsen in zwei Tagen nach.",
+        enabled: atCrown && nuts > 0,
+        run: function () { harvestPalmNuts(); }
+      }));
+    }
+    wrap.appendChild(menuChoiceButton({
+      icon: ICONS.hand,
+      title: "Hinunterrutschen",
+      desc: "Bewusst am Stamm hinunterrutschen. Langsam hinunterklettern geht mit S oder dem Joystick nach unten.",
+      enabled: true,
+      run: function () { descendTree(); }
+    }));
+    wrap.appendChild(menuChoiceButton({
+      icon: "",
+      title: "Abbrechen",
+      desc: "Oben bleiben und nichts davon tun.",
+      enabled: true,
+      run: function () {}
+    }));
+  });
+}
 /** Lose hold of the wall. */
 function letGo(text) {
   var at = climb.surface.at();
@@ -10379,16 +11327,26 @@ function stepClimb(dt) {
   if (c.pick) {
     /* One hand reaches for the nut, the other holds on. */
     c.pick.t += dt / 0.9; up = side = 0;
-    if (c.pick.t >= 0.55 && !c.pick.done) { c.pick.done = true; pickNut(c.tree); }
+    if (c.pick.t >= 0.55 && !c.pick.done) {
+      c.pick.done = true;
+      if (!pickNut(c.tree)) toast("Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach.");
+    }
     if (c.pick.t >= 1) c.pick = null;
   }
+  /* Choosing with G holds the climber still; the menu must not slide. */
+  var choosing = choiceMenuOpen() && c.surface.tree;
+  if (choosing) { up = side = 0; c.slide = false; }
   var perched = c.surface.perched && up >= 0 && !c.slide;
+  /* At the coconuts one can hold on and harvest without sagging away,
+     even a little below the very top of the trunk. */
+  var crownRest = choosing || (c.tree && c.tree.type === "palm" &&
+    c.surface.atCrown && up === 0 && !c.slide);
   if (c.slide) { up = -rules.slide * dt; side = 0; }
-  else if (tired && at.safe && !perched) { up = -rules.sag * dt; side = 0; }
+  else if (tired && at.safe && !perched && !crownRest) { up = -rules.sag * dt; side = 0; }
   var way = Math.hypot(up, side);
   /* In the fork of the crown one sits well: no strain (see SurvivalSystem). */
   if (perched) { up = 0; way = Math.abs(side); }
-  c.resting = perched && !way;
+  c.resting = (perched || crownRest) && !way;
   if (!c.resting && !c.slide) S.stamina = clamp(S.stamina - dt * (way > 0 ? kind.stamina : rules.hold), 0, 100);
   S.hunger = clamp(S.hunger - dt * (way > 0 ? 0.06 : 0.02), 0, 100);
   if (!at.safe && (tired || way > 0 && rules.slips(way, weatherNow.rain, S.stamina, Math.random()))) {
@@ -10468,8 +11426,12 @@ function update(dt, tNow) {
   S.playTime += dt;
   if (!S.sleeping) updateCrafting(dt);
 
-  advanceDay(dt);
-  discoverSights(dt);
+  /* While the sleep fade runs, the chosen plan owns time and vitals:
+     no clock, discovery or survival tick may race it or kill the sleeper. */
+  if (!S.sleeping) {
+    advanceDay(dt);
+    discoverSights(dt);
+  }
   var moving = { sprint: false }, fatalFall;
   if (climb) fatalFall = stepClimb(dt);
   else {
@@ -10481,9 +11443,9 @@ function update(dt, tNow) {
   showPlayer();
   animatePlayer(dt, tNow);
 
-  survive(dt, moving.sprint);
+  if (!S.sleeping) survive(dt, moving.sprint);
   showWarning();
-  if (S.health <= 0) {
+  if (!S.sleeping && S.health <= 0) {
     S.health = 0;
     loseGame(deathReason(fatalFall));
   }
@@ -10734,6 +11696,7 @@ window.InselAdventureGame = {
   get forage() { return forage; },
   get palmTrees() { return palmTrees; },
   get trees() { return treeRegistry; },
+  get climb() { return climb; },
   shoreDistance: shoreDistance,
   palmHabitatAt: palmHabitatAt,
   groundH: groundH,
