@@ -1233,6 +1233,7 @@ class ForestStreamer {
     this.exclusions = [];          // building clearings {x,z,r}
     this.visibleTrees = 0;
     this.generatedChunks = 0;
+    this.missing = [];
     this.dummy = new THREE.Object3D();
     this.tmpColor = new THREE.Color();
     // Proportions mirror addLeafy()/addPine() as fractions of total tree
@@ -1590,8 +1591,10 @@ class ForestStreamer {
     }, this);
     chunk.meshes = [];
   }
-  /** Call every frame: refresh the next chunk that is out of date. */
+  /** Call every frame: grow the next missing chunk or refresh one that is out of date. */
   step() {
+    var next = this.missing.shift();
+    if (next) { this.generateChunk(next.gx, next.gz); return; }
     var item = this.stale.shift();
     if (!item || this.chunks[item.chunk.cx + "," + item.chunk.cz] !== item.chunk) return;
     this.removeMeshes(item.chunk);
@@ -1617,7 +1620,7 @@ class ForestStreamer {
     chunk.entries.forEach(function (entry) { if (entry.felled) removeFelledTree(entry); });
     delete this.chunks[key];
   }
-  /** Generate nearby chunks (bounded per call) and dispose far ones. */
+  /** Queue missing and outdated chunks for step() and dispose far ones; force: do it all now. */
   update(cx, cz, force) {
     this.camX = cx;
     this.camZ = cz;
@@ -1636,10 +1639,7 @@ class ForestStreamer {
       }
     }
     missing.sort(function (a, b) { return a.d - b.d; });
-    var budget = force ? missing.length : 3;
-    for (var i = 0; i < Math.min(budget, missing.length); i++) {
-      this.generateChunk(missing[i].gx, missing[i].gz);
-    }
+    this.missing = missing;
     var self = this;
     Object.keys(this.chunks).forEach(function (key) {
       var chunk = self.chunks[key];
@@ -1659,7 +1659,7 @@ class ForestStreamer {
     });
     stale.sort(function (a, b) { return a.d - b.d; });
     this.stale = stale;
-    while (force && this.stale.length) this.step();
+    while (force && (this.missing.length || this.stale.length)) this.step();
     this.visibleTrees = 0;
     Object.keys(this.chunks).forEach(function (key) {
       self.visibleTrees += self.chunks[key].entries.length;
@@ -7397,6 +7397,7 @@ function chopTree(tree) {
     sfx.chop();
     tree.hp--;
     tree.shake = 1;
+    shakingTrees.add(tree);
     chipBurst(playerAction.hitX, S.py + 1.08, playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
     if (tree.hp <= 0) fellTree(tree, false);
     else toastBlowsLeft(tree);
@@ -7431,18 +7432,14 @@ function regrowCheck() {
   var now = absHours();
   forestStreamer.regrow(now);
   treeRegistry.forEach(function (tree) {
-    /* A palm outside the beach band never regrows (old-save safety:
-       inland palms were replaced by local trees, so this is only a
-       guard, but it keeps the rule true whatever the save says). */
-    if (tree.type === "palm" && !tree.removed && !palmHabitatAt(tree.x, tree.z)) {
-      tree.removed = true;
-      tree.felled = false;
-      setTreeVisible(tree, false);
-      removeFelledTree(tree);
-      return;
-    }
     if (tree.felled && now - tree.felledAt >= 72) {
       tree.felled = false;
+      /* A palm outside the beach band never regrows, whatever the save says. */
+      if (tree.type === "palm" && !palmHabitatAt(tree.x, tree.z)) {
+        tree.removed = true;
+        removeFelledTree(tree);
+        return;
+      }
       tree.hp = tree.maxHp;
       setTreeVisible(tree, true);
       removeFelledTree(tree);
@@ -9229,6 +9226,12 @@ function standUp() {
   restMove = { t: early * IA.PlayerAnimation.STAND_TIME, leaving: true, asleep: restMove ? restMove.asleep : 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z };
 }
 
+/** Write markup only when it changed: the browser lays out every write again. */
+function setHtml(el, html) {
+  if (el.__html === html) return;
+  el.__html = html;
+  el.innerHTML = html;
+}
 function nearestInteract() {
   S.nearNode = null; S.nearTree = null; S.nearHole = null;
   S.nearCabinet = nearestCabinet(3.4);
@@ -9449,19 +9452,19 @@ function nearestInteract() {
   }
   S.nearAction = act;
   if (act) {
-    prompt.innerHTML = act.prompt;
+    setHtml(prompt, act.prompt);
     prompt.classList.add("show");
-    actBtn.innerHTML = act.label + " <small>E</small>";
+    setHtml(actBtn, act.label + " <small>E</small>");
     actBtn.classList.add("ready");
     /* Nothing to point at when the action happens where the player stands. */
     ring.visible = Math.hypot(act.x - S.px, act.z - S.pz) > 0.1;
     if (act.kind === "sleep" && act.spot.ref) {
       ring.position.set(act.x, act.spot.ref.floorY + 0.14, act.z);
-      ring.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+      ring.rotation.set(-Math.PI / 2, 0, 0);
       ring.scale.setScalar(4.6);
     } else if (act.kind === "reel" || act.kind === "cast") {
       ring.position.set(act.x, waterLevelAt(act.x, act.z) + 0.06, act.z);
-      ring.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+      ring.rotation.set(-Math.PI / 2, 0, 0);
       ring.scale.setScalar(act.ringScale || 1);
     } else {
       layFlat(ring, act.x, act.z, 0.13);
@@ -9469,8 +9472,7 @@ function nearestInteract() {
     }
   } else {
     prompt.classList.remove("show");
-    actBtn.innerHTML = (S.tools.equipped === "shovel" && S.tools.shovel
-      ? "Graben" : "Sammeln") + " <small>E</small>";
+    setHtml(actBtn, (S.tools.equipped === "shovel" && S.tools.shovel ? "Graben" : "Sammeln") + " <small>E</small>");
     actBtn.classList.remove("ready");
     ring.visible = false;
   }
@@ -9527,8 +9529,8 @@ function updateBushes(dt, tNow) {
   });
 }
 
-function update(dt, tNow) {
-  /* The environment is always alive. */
+/** Water, lava, weather, plants and animals: alive in the menu too. */
+function animateWorld(dt, tNow) {
   waterTime.value = tNow;
   waterMats.forEach(function (m) {
     m.uniforms.uTime.value = tNow;
@@ -9584,14 +9586,12 @@ function update(dt, tNow) {
   wildlife.update(dt, tNow, {
     x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming
   });
-  if (S.mode === "playing") updateFishing(dt, tNow);
-  updateFelledTrees(dt);
-  updateBushes(dt, tNow);
-  updateBursts(dt);
-  /* Trees shake briefly after an axe hit. */
-  for (var shi = 0; shi < treeRegistry.length; shi++) {
-    var shTree = treeRegistry[shi];
-    if (!shTree.shake || shTree.felled) continue;
+}
+var shakingTrees = new Set();
+/** Trees shake briefly after an axe hit. */
+function shakeTrees(dt, tNow) {
+  shakingTrees.forEach(function (shTree) {
+    if (!shTree.shake || shTree.felled) { shakingTrees.delete(shTree); return; }
     shTree.shake = Math.max(0, shTree.shake - dt * 2.4);
     var shakeOff = Math.sin(tNow * 42 + shTree.id) * 0.055 * shTree.s * shTree.shake;
     shTree.entries.forEach(function (e) {
@@ -9601,13 +9601,10 @@ function update(dt, tNow) {
     if (shTree.shake === 0) {
       shTree.entries.forEach(function (e) { e.ox = 0; if (e.mesh) writeEntry(e, 1); });
     }
-  }
-  plantedTimer -= dt;
-  if (plantedTimer <= 0) {
-    plantedTimer = 2.5;
-    updatePlanted();
-    regrowCheck();
-  }
+  });
+}
+/** Roofs, cabinet doors and fires; boulders shudder after a hammer hit. */
+function animateBuildings(dt, tNow) {
   /* Roof fades when standing inside a hut so the camera stays clear. */
   var insideHut = playerInHut();
   huts.forEach(function (h) {
@@ -9666,7 +9663,9 @@ function update(dt, tNow) {
     }
     sm.needsUpdate = true;
   });
-  /* Gathered things grow back after a while. */
+}
+/** Gathered things grow back after a while. */
+function regrowNodes(dt) {
   nodes.forEach(function (n) {
     if (n.available || n.tree && (n.tree.felled || n.tree.removed)) return;
     n.timer -= dt;
@@ -9675,7 +9674,9 @@ function update(dt, tNow) {
       setNodeScale(n, 1, false);
     }
   });
-  /* Render only the player's surroundings; grass/flowers follow. */
+}
+/** Render only what is near the player; grass and forest follow. */
+function refreshSurroundings(dt) {
   chunkTimer -= dt;
   if (chunkTimer <= 0) {
     chunkTimer = 0.45;
@@ -9689,7 +9690,9 @@ function update(dt, tNow) {
   if (Math.hypot(S.px - lastGroundX, S.pz - lastGroundZ) > 7) {
     refreshLocalGround(S.px, S.pz);
   }
-  ring.material.opacity = 0.30 + Math.sin(tNow * 2.2) * 0.07;
+}
+/** Ring on the ground where the chosen building would stand. */
+function showBuildSpot() {
   if (S.buildOpen && S.mode === "playing" && buildTab !== "tools") {
     var spot = buildSpot(S.buildKind);
     ghostRing.visible = true;
@@ -9697,28 +9700,9 @@ function update(dt, tNow) {
     ghostRing.scale.setScalar((BUILD_RADIUS[S.buildKind] || 2) / 1.85);
     ghostRing.material.color.setHex(spotValid(spot, S.buildKind) ? 0x7bc96f : 0xe85d4a);
   } else ghostRing.visible = false;
-
-  if (S.mode === "menu") {
-    if (!reducedMotion) S.menuAngle += dt * 0.045;
-    var sway = Math.sin(S.menuAngle) * 26;
-    camera.position.set(S.px + sway, S.py + 15, S.pz + 54);
-    camera.lookAt(S.px, S.py + 4.5, S.pz - 60);
-    player.position.set(S.px, S.py, S.pz);
-    player.rotation.y = S.face;
-    animatePlayer(dt, tNow);
-    updateSky();
-    return;
-  }
-  if (S.mode !== "playing") {
-    orbitCam(dt, tNow, true);
-    updateSky();
-    return;
-  }
-
-  S.playTime += dt;
-  if (!S.sleeping) updateCrafting(dt);
-
-  /* Time runs: one day = 20 minutes. */
+}
+/** Time runs: one day takes 20 minutes. */
+function advanceDay(dt) {
   var timeEvents = IA.TimeSystem.advance(S, dt);
   if (timeEvents.newDay) {
     updatePlanted();
@@ -9736,8 +9720,9 @@ function update(dt, tNow) {
       : "Es wird dunkel — und du hast noch kein Lagerfeuer! Schnell Holz und Stein sammeln.");
   }
   if (S.hour < 12) S.announced.dusk = false;
-
-  /* Discover landmarks. */
+}
+/** Everything worth seeing goes on the map once the player is close. */
+function discoverSights(dt) {
   landmarkTimer -= dt;
   if (landmarkTimer <= 0) {
     landmarkTimer = 0.5;
@@ -9751,8 +9736,9 @@ function update(dt, tNow) {
       }
     });
   }
-
-  /* Movement. */
+}
+/** Movement by keys and joystick; tells what the player was up to. */
+function walk(dt) {
   var ix = 0, iz = 0;
   if (!S.sleeping && !openCabinet && !S.inventoryOpen && !findOpen() && !pitMenuOpen()) {
     if (keys.KeyW || keys.ArrowUp) iz += 1;
@@ -9846,17 +9832,16 @@ function update(dt, tNow) {
     if (slopeAhead > 0.35) stamRate += 0.85;
     S.stamina = clamp(S.stamina - dt * stamRate, 0, 100);
   }
-
-  stepAction(dt, wantsToWalk);
-  stepResting(dt);
-
-  /* Gravity / ground / swimming. */
+  return { wants: wantsToWalk, sprint: sprint };
+}
+/** Gravity, ground, swimming and diving. True after a deadly fall. */
+function settleBody(dt, tNow) {
   var fatalFall = false;
   landedWith = 0;
-  gHeight = standingHeight(S.px, S.pz, S.py);
-  wLevel = waterLevelAt(S.px, S.pz);
+  var gHeight = standingHeight(S.px, S.pz, S.py);
+  var wLevel = waterLevelAt(S.px, S.pz);
   // A hut floor above the water keeps the player dry inside.
-  depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
+  var depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
   updateSwimState(depth);
   var floorY = S.swimming ? wLevel - 0.95 : gHeight;
   if (S.resting) {
@@ -9930,10 +9915,10 @@ function update(dt, tNow) {
     S.diving = false;
     S.breath = clamp(S.breath + dt * 40, 0, 100);
   }
-  player.position.set(S.px, S.py, S.pz);
-  player.rotation.y = S.face;
-  animatePlayer(dt, tNow);
-
+  return fatalFall;
+}
+/** Hunger, thirst, cold and what the player is told about it. */
+function survive(dt, sprint) {
   // Survival rules live in SurvivalSystem; this layer only presents them.
   var nearFire = false;
   for (var fi = 0; fi < campfires.length; fi++) {
@@ -9950,26 +9935,81 @@ function update(dt, tNow) {
     standUp();
     toast("Du stehst wieder auf — so kannst du dich nicht erholen.");
   }
+}
+/** The most urgent need as a line on the screen. */
+function showWarning() {
   $("coldVin").style.opacity = S.cold ? 1 : 0;
-  var warn = $("warn");
-  if (S.diving && S.breath < 38) { warn.textContent = "Luft wird knapp — mit Leertaste auftauchen!"; warn.classList.add("show"); }
-  else if (S.cold) { warn.textContent = "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe in eine Hütte."; warn.classList.add("show"); }
-  else if (S.thirst < 18) { warn.textContent = "Du hast großen Durst! Trinke an Fluss, See oder Brunnen."; warn.classList.add("show"); }
-  else if (S.hunger < 18) { warn.textContent = "Du hast einen Riesenhunger!"; warn.classList.add("show"); }
-  else if (S.stamina < 15) { warn.textContent = "Du bist erschöpft — ruhe dich aus oder setze dich hin (X)."; warn.classList.add("show"); }
-  else warn.classList.remove("show");
+  var warn = $("warn"), text =
+    S.diving && S.breath < 38 ? "Luft wird knapp — mit Leertaste auftauchen!" :
+    S.cold ? "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe in eine Hütte." :
+    S.thirst < 18 ? "Du hast großen Durst! Trinke an Fluss, See oder Brunnen." :
+    S.hunger < 18 ? "Du hast einen Riesenhunger!" :
+    S.stamina < 15 ? "Du bist erschöpft — ruhe dich aus oder setze dich hin (X)." : "";
+  if (text) setHtml(warn, text);
+  warn.classList.toggle("show", !!text);
+}
+function deathReason(fell) {
+  if (fell) return "Der Sturz war zu tief. Suche an Kliffs lieber einen Weg oder eine Rampe, statt zu springen.";
+  if (S.hunger <= 0) return "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig.";
+  if (S.thirst <= 0) return "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit.";
+  if (S.breath <= 0 && S.diving) return "Unter Wasser ist dir die Luft ausgegangen. Tauche rechtzeitig mit der Leertaste auf.";
+  return "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und in Hütte oder Haus schläfst du sicher bis zum Morgen.";
+}
+function update(dt, tNow) {
+  /* The environment is always alive. */
+  animateWorld(dt, tNow);
+  if (S.mode === "playing") updateFishing(dt, tNow);
+  updateFelledTrees(dt);
+  updateBushes(dt, tNow);
+  updateBursts(dt);
+  shakeTrees(dt, tNow);
+  plantedTimer -= dt;
+  if (plantedTimer <= 0) {
+    plantedTimer = 2.5;
+    updatePlanted();
+    regrowCheck();
+  }
+  animateBuildings(dt, tNow);
+  regrowNodes(dt);
+  refreshSurroundings(dt);
+  ring.material.opacity = 0.30 + Math.sin(tNow * 2.2) * 0.07;
+  showBuildSpot();
+  if (S.mode === "menu") {
+    if (!reducedMotion) S.menuAngle += dt * 0.045;
+    var sway = Math.sin(S.menuAngle) * 26;
+    camera.position.set(S.px + sway, S.py + 15, S.pz + 54);
+    camera.lookAt(S.px, S.py + 4.5, S.pz - 60);
+    player.position.set(S.px, S.py, S.pz);
+    player.rotation.y = S.face;
+    animatePlayer(dt, tNow);
+    updateSky();
+    return;
+  }
+  if (S.mode !== "playing") {
+    orbitCam(dt, tNow, true);
+    updateSky();
+    return;
+  }
 
+  S.playTime += dt;
+  if (!S.sleeping) updateCrafting(dt);
+
+  advanceDay(dt);
+  discoverSights(dt);
+  var moving = walk(dt);
+  stepAction(dt, moving.wants);
+  stepResting(dt);
+
+  var fatalFall = settleBody(dt, tNow);
+  player.position.set(S.px, S.py, S.pz);
+  player.rotation.y = S.face;
+  animatePlayer(dt, tNow);
+
+  survive(dt, moving.sprint);
+  showWarning();
   if (S.health <= 0) {
     S.health = 0;
-    loseGame(fatalFall
-      ? "Der Sturz war zu tief. Suche an Kliffs lieber einen Weg oder eine Rampe, statt zu springen."
-      : S.hunger <= 0
-      ? "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig."
-      : S.thirst <= 0
-        ? "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit."
-        : S.breath <= 0 && S.diving
-        ? "Unter Wasser ist dir die Luft ausgegangen. Tauche rechtzeitig mit der Leertaste auf."
-        : "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und in Hütte oder Haus schläfst du sicher bis zum Morgen.");
+    loseGame(deathReason(fatalFall));
   }
 
   /* Birds. */

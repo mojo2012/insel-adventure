@@ -113,8 +113,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 
 - [ ] Reduce GPU load: about 2.6-3.7 million triangles (including shadows) and
       340-640 draw calls per frame on the normal island at high quality.
-- [ ] Spread forest rebuilds over several frames; regrowth currently rebuilds
-      all loaded chunks at once (about 70 ms measured).
+- [x] Forest chunks grow one per frame while walking, and regrowth rebuilds
+      only the chunks it concerns.
 
 ### Visual rules to preserve
 
