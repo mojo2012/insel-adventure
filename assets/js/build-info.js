@@ -1,2 +1,2 @@
 /* Written by .githooks/pre-commit - do not edit. */
-(window.InselBuilds = window.InselBuilds || []).push({ number: 83, time: "2026-12-24T21:18:33Z" });
+(window.InselBuilds = window.InselBuilds || []).push({ number: 86, time: "2026-12-24T21:20:38Z" });
