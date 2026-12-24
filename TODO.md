@@ -149,3 +149,163 @@ on mobile.
       that is never reached. Compare with impostors first, which are likely
       cheaper and work with dynamic light. Nearby interactive trees stay
       polygon models.
+
+## Multiplayer co-op plan
+
+Documentation only for now: no prototype, no server code and no protocol code
+yet. This section records the agreed direction so the refactor work below can
+prepare for it without painting the game into a corner.
+
+### Goal
+
+- [ ] Cooperative multiplayer for 2-4 players on one shared island: explore,
+      gather, build and survive together. No competitive modes, no public
+      matchmaking; rooms are private and joined by invitation.
+- [ ] Single player keeps working exactly as today, offline and without an
+      account. Multiplayer is an additional mode, never a requirement.
+
+### Why this is feasible here
+
+- The island is deterministic: seed plus island size fully describe terrain,
+  forests, places and wildlife habitats, so the world itself never has to be
+  transferred, only what players change in it.
+- Weather and day/night already derive from game time, so a shared clock
+  gives every client the same sky, rain and wind without extra traffic.
+- Game rules are increasingly split from presentation (`core.js`,
+  `collision.js`, `climbing.js`, `wildlife-rules.js` and friends are pure
+  logic with tests), which is exactly the seam a network layer needs.
+- Player counts are tiny (2-4) and the pace is slow, so bandwidth and
+  tick-rate demands stay modest; no lag compensation for combat is needed.
+
+### Recommended architecture
+
+- [ ] External WebSocket room server: the static Space cannot host
+      WebSockets, so multiplayer needs a small separate service. The game
+      page stays static and connects out to it.
+- [ ] One authoritative room instance per island session, e.g. a Cloudflare
+      Durable Object (one object = one room = one source of truth, with
+      built-in storage and hibernating WebSockets). Equivalent single-room
+      actors on other platforms are acceptable; the shape matters, not the
+      vendor.
+- [ ] The server owns the shared world state: clock, changed world objects,
+      buildings, cabinet contents, and every random outcome that affects
+      more than one player. Clients render and predict their own movement,
+      but never decide shared outcomes.
+- [ ] Rooms are created on demand and joined via a short room code and an
+      invite link carrying that code. The creator picks island size and
+      seed (or continues a saved room); joiners never choose world
+      parameters.
+- [ ] Protocol/version handshake on connect: client sends protocol version
+      and game build; the server rejects or warns on mismatch instead of
+      letting incompatible clients corrupt a room. Messages are versioned
+      JSON (or a compact binary encoding later) with a documented schema.
+
+### Alternatives considered
+
+- WebRTC peer-to-peer: no game server to run, but still needs a signaling
+  service, STUN/TURN for NAT traversal (TURN traffic costs money and is
+  needed for a real share of home connections), and a host-authoritative
+  model where the session dies or must migrate when the host leaves.
+  Rejected as the main path; possible later for LAN-style play.
+- Supabase Realtime (broadcast/presence channels): quickest prototype and
+  fine for presence and movement, but authority, conflict arbitration and
+  durable room persistence would have to be bolted on with database rows
+  and row-level security, which fights the design. Acceptable for a
+  throwaway movement prototype, not for the real thing.
+
+### Synchronization model
+
+- [ ] Transforms only for players: position, heading, animation state and
+      held tool at 10-20 Hz, with client-side interpolation (and slight
+      extrapolation) so remote players move smoothly. No terrain, tree or
+      animal transforms on the wire beyond what events below describe.
+- [ ] Shared clock: server time drives day/night and weather on all
+      clients; sleeping advances the shared clock only under the rule
+      below.
+- [ ] World changes as stable-ID events/deltas: every gatherable, tree,
+      rock, building and cabinet gets a stable ID derived from the seed and
+      its placement, so "tree X felled", "bush Y picked" or "house Z
+      placed at ..." is a small event, not a state dump. Events carry a
+      server sequence number; clients apply them in order.
+- [ ] Join snapshot: a joining client receives the seed/size, the shared
+      clock, the current delta set (all world changes so far), buildings
+      and cabinet contents, then live events. Reconnects resume from the
+      last acknowledged sequence number when possible.
+- [ ] Per-player state stays per-player: inventory, tools, vitals
+      (thirst/stamina/health), position and progress are stored per player
+      identity, not shared. Only explicitly shared containers (cabinet,
+      later maybe chests) are common property.
+
+### Conflict arbitration (server decides)
+
+- [ ] Simultaneous pickup of the same item: first request the server
+      accepts wins; the loser gets a denial and the item is gone on their
+      screen too.
+- [ ] Felling the same tree: one felling process owns the tree; helpers may
+      join in only if the rules later allow it, yields are granted once.
+- [ ] Cabinet and shared containers: server-serialized take/put operations,
+      no client-side merging of inventories.
+- [ ] Building placement: server validates position, cost and overlap
+      against the authoritative state before the building exists for
+      anyone.
+- [ ] Sleeping/time skip: only when all online players agree (or are in
+      bed), so nobody's day is skipped against their will.
+- [ ] Random yields and fishing: rolled on the server (gather amounts,
+      coconut drops, bite/catch outcomes) so results are identical for
+      everyone and cannot be re-rolled by reconnecting.
+
+### Persistence and identity
+
+- [ ] Room state persists server-side (world deltas, buildings, cabinet,
+      clock) so a room survives everyone leaving and can be continued days
+      later via its code.
+- [ ] Player identity without accounts first: a per-room player token kept
+      in the browser, plus a display name. Losing the token means a fresh
+      character in that room; real accounts are a later, optional step.
+- [ ] Reconnect: automatic rejoin with the token, snapshot or delta catch-up,
+      and the player's inventory/vitals restored from the server copy.
+- [ ] Single-player saves stay local and untouched; importing a solo island
+      into a room (or exporting a room to solo) is a possible later extra,
+      not part of the first version.
+
+### Staged roadmap
+
+1. Presence and movement: room server, join by code, see each other walk,
+   swim, climb and hold tools; shared clock/weather. No shared world
+   changes yet.
+2. Shared world actions: stable-ID events for gathering, felling, building,
+   cabinet and sleeping, with server arbitration and server-rolled yields.
+3. Persistent rooms: durable room state, reconnect, player tokens,
+   continue-later rooms, room management (rename, reset, delete).
+4. Social and polish: chat, emotes, nameplates, map markers, shared
+   wildlife state (animals reacting to any player), and anti-cheat
+   hardening (movement sanity checks, rate limits, event validation).
+
+### Refactor prerequisites
+
+- [ ] Event layer in `game-app.js`/`core.js`: route every world-changing
+      action (pick up, fell, build, store, sleep, catch) through one
+      command/event path that single player applies locally today and
+      multiplayer can send to the server tomorrow. This is the same split
+      as the `game-app.js` breakup above; do them together.
+- [ ] Stable IDs for all interactive world objects, derived deterministically
+      from seed and placement, independent of streaming order or chunk
+      load state.
+- [ ] Keep rules in pure modules with tests; rendering reads state, it does
+      not own it.
+- [ ] Tests for the protocol schema, conflict cases (double pickup, double
+      felling, cabinet race, build overlap), snapshot/delta application
+      and reconnect catch-up, in the existing `tests/` style.
+
+### Security, privacy, costs
+
+- [ ] Treat clients as untrusted: server validates every event (distance,
+      inventory, costs, cooldowns), rate-limits messages, and caps room
+      size and message sizes.
+- [ ] Origin checks and TLS (`wss://`) only; room codes are unguessable and
+      act as the invitation secret. No personal data beyond display names
+      and player tokens; no tracking.
+- [ ] Hosting/cost decision is still open: pick the platform (e.g.
+      Cloudflare Durable Objects vs. a small VPS) based on idle-room cost,
+      storage pricing and operational effort before stage 1 starts. A
+      2-4 player room should cost cents, not euros, per month.
