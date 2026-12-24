@@ -195,6 +195,10 @@
   var VIEW_POS = [
     "uniform sampler2D tDepth; uniform mat4 uInvProj;",
     "vec3 viewPos(vec2 uv) {",
+    "  /* The depth belongs to the middle of its texel: taking it for the point",
+    "     beside it darkens slanted surfaces in stripes. */",
+    "  vec2 size = vec2(textureSize(tDepth, 0));",
+    "  uv = (floor(uv * size) + 0.5) / size;",
     "  vec4 p = uInvProj * vec4(vec3(uv, texture2D(tDepth, uv).x) * 2.0 - 1.0, 1.0);",
     "  return p.xyz / p.w;",
     "}"].join("\n");
@@ -203,7 +207,7 @@
     VIEW_POS,
     "void main() {",
     "  vec3 p = viewPos(vUv);",
-    "  if (-p.z > 220.0) { gl_FragColor = vec4(1.0); return; }",
+    "  if (-p.z > 160.0) { gl_FragColor = vec4(1.0); return; }",
     "  /* Normal from the nearer neighbour on each axis, so edges stay clean. */",
     "  vec3 l = p - viewPos(vUv - vec2(uTexel.x, 0.0)), r = viewPos(vUv + vec2(uTexel.x, 0.0)) - p;",
     "  vec3 b = p - viewPos(vUv - vec2(0.0, uTexel.y)), t = viewPos(vUv + vec2(0.0, uTexel.y)) - p;",
@@ -220,7 +224,7 @@
     "    occ += max(0.0, dot(v, n) / sqrt(d + 0.0001) - 0.12) * smoothstep(radius * radius * 2.0, 0.0, d);",
     "  }",
     "  float ao = clamp(1.0 - occ / 12.0 * 2.4, 0.0, 1.0);",
-    "  gl_FragColor = vec4(mix(ao, 1.0, smoothstep(120.0, 220.0, -p.z)));",
+    "  gl_FragColor = vec4(mix(ao, 1.0, smoothstep(50.0, 160.0, -p.z)));",
     "}"].join("\n");
   var SHAFT_FRAGMENT = [
     "varying vec2 vUv; uniform vec2 uSunUv; uniform vec3 uViewUp; uniform float uAspect;",

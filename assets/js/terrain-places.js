@@ -152,8 +152,10 @@
         var land = mix(h, Math.max(h, top), wide * smooth(250, 110, s));
         var ledge = Math.min(ledgeAt(a), land), jag = 1.6 * noise.value(a * 0.06, 4.5);
         var path = a > -CLIFF.half - CLIFF.down - 40 && a < CLIFF.half + CLIFF.up + 5 ? smooth(-CLIFF.half - CLIFF.down - 45, -CLIFF.half - CLIFF.down, a) * smooth(CLIFF.half + CLIFF.up + 5, CLIFF.half + CLIFF.up - 20, a) : 0;
+        var upper = smooth(25, 32, s);
+        if (this.settled) upper *= smooth(0.08, 0.5, upper);
         /* Sea foot - lower wall - ledge - upper wall - land. */
-        var step = mix(mix(Math.min(h, 0.6), ledge, smooth(1 + jag, 9 + jag, s)), land, smooth(25, 32, s));
+        var step = mix(mix(Math.min(h, 0.6), ledge, smooth(1 + jag, 9 + jag, s)), land, upper);
         var plain = mix(Math.min(h, 0.6), land, smooth(1 + jag, 14 + jag, s));
         if (s > 0) h = mix(h, mix(plain, step, path), Math.max(wide, path));
       }
@@ -187,6 +189,13 @@
       return this.list.every(function (p) {
         return p.kind === "ship" ? Math.hypot(x - p.x, z - p.z) > 30 + r : p.kind === "village" ? Math.hypot(x - p.x - p.ux * 45, z - p.z - p.uz * 45) > 62 + r : true;
       });
+    }
+    /** The strip along the foot of the upper cliff wall, where rock has come down. */
+    cliffFoot(x, z) {
+      var theta = Math.atan2(z, x), a = this.along(this.cliff, theta);
+      if (a < -CLIFF.half - 80 || a > CLIFF.half + CLIFF.up + 5) return false;
+      var s = this.model.coastRadius(theta) - Math.hypot(x, z);
+      return s > 17 && s < 33;
     }
     /** True where nothing may grow or lie about. */
     reserved(x, z, margin) {

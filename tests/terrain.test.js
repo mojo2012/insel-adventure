@@ -203,3 +203,16 @@ test("swim depth only exists in real water at the lake shore", () => {
   }
   assert.ok(swim > 20 && wade > 20 && dry > 20, `swim ${swim} wade ${wade} dry ${dry}`);
 });
+
+test("flattening the foot of the cliff wall touches nothing but that strip", () => {
+  const model = new TerrainModel(new GameConfig("normal")), before = Float32Array.from(model.heights);
+  const changed = model.settleCliffFoot(), row = model.terrainSegments + 1;
+  assert.ok(changed.length > 10, "spikes were there");
+  const touched = new Set(changed);
+  before.forEach((h, i) => { if (!touched.has(i)) assert.equal(model.heights[i], h); });
+  changed.forEach((i) => {
+    const x = -model.terrainSize / 2 + (i % row) * model.terrainStep, z = -model.terrainSize / 2 + Math.floor(i / row) * model.terrainStep;
+    assert.ok(model.places.cliffFoot(x, z));
+    assert.ok(model.heights[i] <= before[i] + 0.01, "only ever lower");
+  });
+});

@@ -245,7 +245,7 @@ for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THR
 /** Reserved for a village, temple, cave ...: nothing is planted or strewn. */
 function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
-var groundColors, groundAttrs;
+var groundColors, groundAttrs, groundGeo;
 
 /* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
 (function island() {
@@ -279,7 +279,7 @@ var groundColors, groundAttrs;
       tiles.push(tile);
     }
   }
-  var geo = new THREE.BufferGeometry();
+  var geo = groundGeo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   var p = geo.attributes.position;
   var colors = new Float32Array(p.count * 3);
@@ -395,6 +395,14 @@ var groundColors, groundAttrs;
       if (shade > 0.01) c.lerp(cForest, shade * 0.40);
       v *= 1 - 0.14 * shade;
     }
+    /* Scree instead of meadow where the cliff wall meets the ledge. */
+    var scree = 0;
+    if (terrain.places.cliffFoot(x, z)) {
+      var rise = 0;
+      for (var nb = 0; nb < 9; nb++) rise = Math.max(rise, heights[i + (nb % 3 - 1) + (Math.floor(nb / 3) - 1) * row] - h);
+      scree = smooth(2, 6, rise);
+      c.lerp(cRock, scree * 0.9);
+    }
     colors[i * 3] = c.r * v; colors[i * 3 + 1] = c.g * v; colors[i * 3 + 2] = c.b * v;
     /* Meadow detail only where grass really grows: not on beaches, cliff faces, volcano or river gravel. */
     /* Alpine grass survives in sheltered pockets well above the tree
@@ -414,6 +422,8 @@ var groundColors, groundAttrs;
     if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
       gritAmt = Math.max(gritAmt, smooth(VOLCANO.r * 1.04, VOLCANO.r * 0.62, vdist) * 0.7);
     }
+    meadowAmt *= 1 - scree;
+    gritAmt = Math.max(gritAmt, scree * 0.9);
     if (h > H(150)) gritAmt *= 1 - smooth(H(150), H(178), h) * 0.85;
     groundAttrs[i * 3] = meadowAmt;
     groundAttrs[i * 3 + 1] = gritAmt * (1 - meadowAmt);
@@ -4656,6 +4666,12 @@ var places = IA.Places.create(THREE, {
   ground: groundH, doors: doorUniform
 });
 scene.add(places.group);
+(function settleCliffFoot() {
+  var position = groundGeo.attributes.position;
+  terrain.settleCliffFoot().forEach(function (i) { position.array[i * 3 + 1] = terrainHeights[i]; });
+  groundGeo.attributes.normal.array.set(terrainNormals(TERRAIN_SEG + 1, TERRAIN_STEP));
+  position.needsUpdate = groundGeo.attributes.normal.needsUpdate = true;
+})();
 places.buildAll();
 /* Everything that can be discovered and is then shown on the map. */
 var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {

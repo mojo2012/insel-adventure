@@ -1089,6 +1089,24 @@
     }
 
     /**
+     * Little starts of the cliff wall stand up as single spikes between the
+     * points of the grid; this flattens them. Called once everything is
+     * planted, because planting draws its random numbers from the ground.
+     * Returns the changed grid points.
+     */
+    settleCliffFoot() {
+      var row = this.terrainSegments + 1, changed = [];
+      this.places.settled = true;
+      for (var i = 0; i < row * row; i++) {
+        var x = -this.terrainSize / 2 + (i % row) * this.terrainStep, z = -this.terrainSize / 2 + Math.floor(i / row) * this.terrainStep;
+        if (!this.places.cliffFoot(x, z)) continue;
+        var h = this.heightAt(x, z);
+        if (Math.abs(h - this.heights[i]) > 0.01) { this.heights[i] = h; changed.push(i); }
+      }
+      return changed;
+    }
+
+    /**
      * Height of the rendered terrain triangle at (x,z). This is the single
      * grounding query for gameplay and placement.
      */
