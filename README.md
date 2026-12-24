@@ -141,6 +141,13 @@ fitted stone, an abandoned fishing village with stilt huts and piers, and the
 wreck of the "Morgenstern" off the cliff, which can be climbed over its
 fallen mast and dived into through the hole in its side.
 
+Old stone paths still lead to the temple, the fortress and the stone circle.
+Close to the ruins the paving is nearly whole, further out flags are cracked
+or gone, until only a few stones show in the grass. The paving is always level
+and bedded in the ground, which is banked up on hillsides; slopes are climbed
+by steps. In the mountains snow covers part of the stones. Carved waymarks
+stand (or lie) beside the way.
+
 Deer, wild boars, monkeys, iguanas and macaws live on land; reef sharks, mantas
 and turtles in the sea. All are peaceful: land animals look up and run when you
 come close, sharks may circle a swimmer but never bite. Deer, boars and
@@ -681,6 +688,10 @@ Three.js dependency and can be tested in Node.
   flee and circle, and where they live (domain, no DOM)
 - `assets/js/animal-models.js`, `wildlife.js` — bodies and bones of the animals;
   streaming herds around the player and moving them
+- `assets/js/old-paths.js` — `OldPaths`: finds the old stone paths over
+  walkable ground and decides which stones are left; no DOM, no Three.js
+- `assets/js/old-paths-model.js` — `OldPathsModel`: builds their stones piece
+  by piece as the player comes near
 - `assets/js/site-models.js` — `SiteModels`: temple, fortress, village and
   ship; each draws its pieces and registers what is solid from one set of
   numbers

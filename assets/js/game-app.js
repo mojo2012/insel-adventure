@@ -247,7 +247,7 @@ for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THR
 /** Reserved for a village, temple, cave ...: nothing is planted or strewn. */
 function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
-var groundColors, groundAttrs, groundGeo, groundTiles = [];
+var groundColors, groundAttrs, groundGeo, groundMaterial, groundTiles = [];
 /* Metres from the camera at which the shadows of trees end and painted shade takes over. */
 var treeShade = { value: softwareRenderer ? -30 : 52 };
 
@@ -441,6 +441,7 @@ var treeShade = { value: softwareRenderer ? -30 : 52 };
   });
   /* The hillside around a cave mouth is outside, see CAVE_GLSL. */
   terrainMat.defines = Object.assign({ OPEN_GROUND: "" }, terrainMat.defines);
+  groundMaterial = terrainMat;
   IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade);
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTextures,
@@ -1301,6 +1302,7 @@ class ForestStreamer {
     return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
   }
   excluded(x, z) {
+    if (typeof oldPaths !== "undefined" && oldPaths && oldPaths.keepsFree(x, z)) return true;
     for (var i = 0; i < this.exclusions.length; i++) {
       var e = this.exclusions[i];
       var dx = x - e.x, dz = z - e.z;
@@ -3393,6 +3395,17 @@ function refreshLocalGround(px, pz) {
   });
 }
 
+/** Colour and cover (meadow, grit, forest) of the ground between the vertices. */
+function groundSkin(x, z) {
+  var gx = clamp((x + TERRAIN_SIZE / 2) / TERRAIN_STEP, 0, TERRAIN_SEG - 0.001), gz = clamp((z + TERRAIN_SIZE / 2) / TERRAIN_STEP, 0, TERRAIN_SEG - 0.001);
+  var ix = Math.floor(gx), iz = Math.floor(gz), row = TERRAIN_SEG + 1, a = (iz * row + ix) * 3, b = a + row * 3, out = [];
+  [groundColors, groundAttrs].forEach(function (values) {
+    for (var k = 0; k < 3; k++) out.push(lerp(lerp(values[a + k], values[a + 3 + k], gx - ix), lerp(values[b + k], values[b + 3 + k], gx - ix), gz - iz));
+  });
+  return out;
+}
+/** The ground with the banks of the old paths. */
+function bankedGroundH(x, z) { return oldPaths.groundAt(x, z); }
 /* ================= Grass blades ================= */
 /** Ground colour and cover between the terrain vertices. */
 function sampleGround(x, z, out) {
@@ -3481,16 +3494,17 @@ function grassClearings(x, z, r) {
 }
 var grass = new IA.GroundCover.Grass(THREE, scene, {
   /* Little grows in the shade of tall grass. */
-  sample: function (x, z, out) { sampleGround(x, z, out); if (out.meadow > 0) out.meadow *= 1 - 0.72 * tallGrassAt(x, z); },
-  heightAt: groundH, wind: windTime, sway: reducedMotion ? 0.3 : 1,
+  sample: function (x, z, out) { sampleGround(x, z, out); if (out.meadow > 0) out.meadow *= (1 - 0.72 * tallGrassAt(x, z)) * (1 - 0.8 * oldPaths.cover(x, z)); },
+  heightAt: bankedGroundH, wind: windTime, sway: reducedMotion ? 0.3 : 1,
   quality: atmosphere.quality, software: softwareRenderer, clearings: grassClearings
 });
 var tallGrassView = new IA.GroundCover.Grass(THREE, scene, {
-  tallGrass: true, heightAt: groundH, wind: windTime, sway: reducedMotion ? 0.12 : 0.4,
+  tallGrass: true, heightAt: bankedGroundH, wind: windTime, sway: reducedMotion ? 0.12 : 0.4,
   quality: atmosphere.quality, software: softwareRenderer, clearings: grassClearings,
   sample: function (x, z, out) {
     out.meadow = out.forest = out.dune = out.tall = 0;
     out.high = tallGrassAt(x, z);
+    if (out.high) out.high *= 1 - oldPaths.cover(x, z);
     if (!out.high) return;
     out.grown = typeof S === "undefined" || !S ? 1 : tallGrass.grown(x, z, absHours());
     out.dry = tallGrassDryness(x, z);
@@ -4681,6 +4695,17 @@ var places = IA.Places.create(THREE, {
   ground: groundH, doors: doorUniform
 });
 scene.add(places.group);
+/* What is left of the stone paths that once led to the ruins. */
+var oldPaths = IA.OldPaths.onIsland(terrain, function (x, z, r) {
+  var free = true;
+  collisionGrid.near(x, z, function (c) { if (!c.soft && IA.CollisionGrid.distance(c, x, z) < r) free = false; });
+  return free;
+}, function (x, z) { var c = groundSkin(x, z); return smooth(0.45, 0.75, Math.min(c[0], c[1], c[2])); });
+var oldPathsView = IA.OldPathsModel.create(THREE, {
+  paths: oldPaths, materials: IA.PlaceParts.materials(THREE, nature, H(118), groundTex.sand), boxes: places.boxes,
+  soil: groundMaterial, skin: groundSkin, shrub: nature.geo.shrub, bareAbove: H(95), low: softwareRenderer || atmosphere.quality === "low"
+});
+scene.add(oldPathsView.group);
 (function settleCliffFoot() {
   var position = groundGeo.attributes.position;
   filledPits.concat(terrain.settleCliffFoot()).forEach(function (i) { position.array[i * 3 + 1] = terrainHeights[i]; });
@@ -5106,7 +5131,7 @@ function hutGroundAt(px, pz, py) {
 /* What the player's feet stand on: ground, pits and their heaps, hut floors
    and the sand inside a stranded boat. */
 function standingHeight(x, z, y) {
-  var h = groundH(x, z), inside = y == null ? null : places.floorAt(x, z, y);
+  var h = bankedGroundH(x, z), inside = y == null ? null : places.floorAt(x, z, y);
   /* A cave floor lies below the terrain, a deck above it. */
   if (inside !== null && (inside > h || places.caveAt(x, z, y))) return inside;
   var rockTop = y == null ? null : raisedFloorAt(x, z, y);
@@ -10459,7 +10484,7 @@ function wadeThroughGrass(dt, moving, wantSprint) {
   if (grassHoldTimer <= 0) {
     grassHoldTimer = 0.1;
     var above = S.swimming || S.onStone || places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null;
-    grassHold = above ? 0 : tallGrass.resistance(S.px, S.pz, absHours());
+    grassHold = above ? 0 : tallGrass.resistance(S.px, S.pz, absHours()) * (1 - oldPaths.cover(S.px, S.pz));
     if (grassHold && grassClearings(S.px, S.pz, 0).some(function (c) { return !c.covers || c.covers(S.px, S.pz); })) grassHold = 0;
   }
   if (!grassHold || !moving) return;
@@ -14775,6 +14800,7 @@ function update(dt, tNow) {
   }
 
   places.update(S.px, S.py, S.pz, dt);
+  oldPathsView.update(S.px, S.pz);
   lookAtParts(dt);
   updateTorch(dt, tNow);
   nearestInteract();
