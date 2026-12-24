@@ -4,7 +4,7 @@ A 3D browser survival game built with [Three.js](https://threejs.org/).
 You are stranded on a huge procedural island with steep cliffs, deep
 gorges, high plateaus, dense forests and giant trees. Gather coconuts,
 apples, berries, wood and stone, fell trees with your axe, plant your
-own apple trees, build anything from a sleeping mat to a proper house,
+own fruit trees and berry bushes (palms only on the beach), build anything from a sleeping mat to a proper house,
 a storage cabinet and a stone well, smash large boulders with your
 hammer, and survive the night. You start with an axe, a shovel and a
 hammer on your tool belt, and stone is plentiful: whole stone fields
@@ -19,7 +19,9 @@ sand and on the seabed: craft a fishing rod, cast where you can see
 fish, or dive down and search the bottom yourself.
 
 Watch your health, hunger, thirst and stamina. Drink directly from
-rivers, lakes and wells (seawater does not help), carry water in a
+rivers, lakes, wells and seep pits you dug yourself (seawater does not help — the game only says
+so when you actually try to drink or fill your vessel in the sea,
+never just for approaching, wading, swimming or diving), carry water in a
 drinking vessel made from a coconut, and rest or lie down to recover
 your stamina after long walks. Cliff faces cannot be climbed — look for
 trails, ramps, saddles, fords and log bridges, and mind the fall damage
@@ -51,19 +53,23 @@ the normal size, keeping position, inventory, buildings and progress.
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
-the exact key **`insel-adventure-save-v1`** (save format version 5).
-Versions 4 (eroded terrain) and 5 (new outline of the island) moved the
-world: older saves keep position,
-inventory, vitals, tools and buildings, but the state of single trees,
-boulders and gathered things starts fresh, because those stand elsewhere
-now. Raise the version again whenever a change moves the generated world.
+the exact key **`insel-adventure-save-v1`** (save format version 8).
+Version 4 came with the eroded terrain; version 5 was written by two
+world changes at once (the new island outline, and coastal-only palms
+with ancient giant trees), so version 6 is the merged world; version 7
+bends the rivers into meanders and adds tributaries; version 8 adds the
+great cliff and clears the sites of the old places. Older
+saves keep position, inventory (including collected coconuts), vitals,
+tools and buildings, but the state of single trees, boulders and
+gathered things starts fresh, because those stand elsewhere now.
+Raise the version again whenever a change moves the generated world.
 That is the only persistent storage; the island size is part of the
 save payload, so there is no separate configuration key. The save
 contains position, view direction, vitals, inventory, tools, day/time,
 buildings (including each cabinet's contents), planting holes, felled
 trees, damaged/depleted boulders, the hand-crafting queue, an active
 construction site with its progress, depleted resource nodes,
-discovered landmarks and picked sea/forage finds with their regrowth
+discovered landmarks, relics found, the burning torch and picked sea/forage finds with their regrowth
 times. Older saves migrate: new inventory fields (fish, crab,
 starfish, shell, mushroom and flower varieties) start at zero and
 misplaced coconut/wood nodes relocate to their proper habitat (see
@@ -73,6 +79,15 @@ The **„Neu starten“** (restart) button at the top right of the HUD
 always asks for confirmation first. Cancelling leaves the running game
 completely untouched; confirming deletes the save and starts fresh at
 the starting beach, in the island size chosen in the dialog.
+
+## Places to explore
+
+On the west coast a cliff of up to 45 m drops into the sea. A ledge half way
+up leads to five caves where people once lived, with windows to the sea.
+Three more caves are hidden inland (a crack, a grave, a cave with a lake) and
+a mine was left in the hills. They stay dark without a torch (T). Finds tell
+what happened; the inventory lists them and shows their text again. Finds
+marked `stays` in `relics.js` are looked at, all others are taken along.
 
 ## Terrain, forest and trees
 
@@ -85,9 +100,17 @@ trails is moved along with it (`TerrainModel.place`).
   with noise-bent outlines, then rivers erode them on a coarse grid
   (`terrain-erosion.js`), which leaves branching valleys, spurs and
   ridges. Cliff bands appear only in some regions, the coast has bays,
-  headlands and cliffs, and river valleys widen and narrow. Rock strata
-  colouring marks steep faces, and the island map shows relief and
-  cliff shading. Authored trails are grade-limited ramps through the
+  headlands and cliffs, and river valleys widen and narrow. Rivers
+  meander: the authored points only stake out a valley, and the course
+  bends inside it with wide lowland swings and tighter mountain bends
+  (confined by the bed gradient), fading out at springs, mouths, fords
+  and tributary joins so bridges and trails keep meeting the water.
+  Four narrower tributaries feed the Südfluss, Westfluss, Seeabfluss
+  and Vulkanfluss; channels are narrow at the source and widen
+  downstream, and beds never rise. Rock strata colouring marks steep
+  faces, and the island map shows relief and cliff shading with the
+  rivers as flat blue ribbons of downstream-growing width - no shadow
+  or offset edge. Authored trails are grade-limited ramps through the
   cliff country, and fords/bridges keep rivers crossable.
 - **Forest density:** trees keep a realistic distance, which grows with
   their height (`TreeSpacingRules`): about 5.5 m to the nearest neighbour
@@ -108,12 +131,23 @@ trails is moved along with it (`TerrainModel.place`).
   were raised to match.
 - **Tree ages:** normal forest trees are no longer uniform. A
   continuous age distribution (about 16% saplings, 26% half-grown,
-  48% mature, 8% large, 2% huge veterans) is clustered by grove noise,
-  with saplings favouring clearings and forest edges. Height, trunk
-  thickness, crown width and branch count follow the age class;
-  collision, felling hits, wood yield and stump size scale with the
-  tree (tiny saplings give little or no wood). Apples keep their
-  original size.
+  48% mature, 8% large, 1% huge veterans and a rare ancient class)
+  is clustered by grove noise, with saplings favouring clearings and
+  forest edges. Height, trunk thickness, crown width and branch
+  count follow the age class; collision, felling hits, wood yield
+  and stump size scale with the tree (tiny saplings give little or
+  no wood). Apples keep their original size, and palms stay at
+  realistic beach height.
+- **Ancient giants:** a few broadleaf trees and pines ("Uralter
+  Baum", "Uralte Kiefer") grow to about twice the previous maximum
+  height — streamed ancients reach roughly 55 m (broadleaf) and
+  65 m (pine) against old maxima near 29 m and 35 m, detailed
+  ancients more — towering over the forest edge with massive trunks,
+  broad multi-mass crowns and a wide clearing around them. They are
+  rare (well under 1% of trees), stand in suitable forest away from
+  the beach band, take many axe hits and yield a lot of wood, and
+  fall, lie and regrow like any other tree. The landmark giant
+  trees and the bespoke Riesenbaum remain the tallest landmarks.
 - **Sea rocks:** stacks, arches, reefs and big beach rocks
   (`sea-rocks.js`) stand along the coast and far out at sea, with foam
   where they meet the water. Rocks within reach are solid. The sea knows
@@ -177,10 +211,23 @@ rarely turns up a hidden shell or starfish.
 
 ## Coconuts, wood, mushrooms and flowers
 
-Gatherables grow where they belong. Fallen **coconuts lie only
-directly under palm crowns** (within the crown drip radius, a few
-metres from the trunk) — never randomly on meadows or beaches away
-from palms. **Loose wood** lies beside standing trees on the forest
+Gatherables grow where they belong. **Palms grow only near the
+beach**: every palm stands in the low coastal band 3–75 m inland
+from the sea shoreline and at most 7 m above sea level, in groves
+along suitable beaches and leaning over the sand — never inland
+among the broadleaf and pine forest, never on meadows, mountains,
+the volcano, or lake and river shores deep inland (only a river
+mouth inside the coastal band counts). The band is measured in
+metres from the eroded coastline with its bays and headlands, so it
+is the same width on every island size, and the broadleaf/pine
+forest (detailed and streamed alike) starts behind it, so the
+groves are not mixed into the forest at the beach either; high
+cliff coasts keep their forest. Where an older island had a palm
+inland, a local tree grows in its place instead, so forest density
+does not collapse, and a felled inland palm from an old save never
+regrows inland. Fallen **coconuts lie only directly under palm
+crowns** (within the crown drip radius, a few metres from the
+trunk) — never randomly on meadows or beaches away from palms. **Loose wood** lies beside standing trees on the forest
 floor, weighted strongly by forest density, not in the middle of a
 meadow. Both rules also apply to respawns and to nodes from older
 save games, which relocate under palms / beside trees on load while
@@ -267,9 +314,9 @@ known from the start (build menu, key `B`):
 | Item | Cost | Use |
 | --- | --- | --- |
 | Axe | 3 wood, 2 stone | Fell trees for wood |
-| Shovel | 2 wood, 3 stone | Dig holes; plant an apple and a small tree grows within 2 days, bearing apples after 4 days |
+| Shovel | 2 wood, 3 stone | Dig holes. At a hole the action key opens a menu: put a fruit in and cover it (apple tree bearing after 4 days, berry bush after 2, palm on the beach after 6), or dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry |
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
-| Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes or wells (3 sips), drink on the go |
+| Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
 
 ## Building
@@ -282,7 +329,7 @@ known from the start (build menu, key `B`):
 | Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
 | Hut | 10 wood, 4 stone | Hammer required; enterable |
 | House | 15 wood, 4 stone | Hammer required; enterable, windows, chimney, porch |
-| Well | 12 stone | Hammer and shovel required; drink and fill your vessel |
+| Well | 12 stone | Hammer and shovel required; drink and fill your vessel without limit (a dug seep holds only a few sips) |
 
 Building placement rejects cliff faces, water and trees in the
 footprint; building clears streamed forest from the plot.
@@ -325,8 +372,9 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Mouse wheel | Camera distance |
-| E | Context action: gather, chop, dig, plant, drink, open cabinet, smash boulder, sleep; pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; search the seabed while diving |
+| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep; at a dug hole it opens the pit menu (plant fruit / dig for water / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; search the seabed while diving |
 | F | Eat |
+| T | Light or put out a torch (1 wood, burns five minutes) |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
 | B | Build & crafting menu (tabs: Werkzeuge, Bauen, Möbel, Versorgung) |
@@ -363,6 +411,18 @@ Three.js dependency and can be tested in Node.
   queries, forest-density mask and safe-position lookup for old saves
 - `assets/js/terrain-erosion.js` — `TerrainErosion`: river erosion on a
   height grid, free of DOM and Three.js
+- `assets/js/terrain-places.js` — `TerrainPlaces`: chooses the sites of
+  caves, mine, temple, fortress, village and ship for every island size,
+  shapes the great cliff with its ledge and levels the building ground
+- `assets/js/interiors.js` — `CaveField` (caves as distance fields: walls,
+  floor, daylight, collision) and `SolidBoxes` (floors, stairs and walls of
+  buildings), free of DOM and Three.js
+- `assets/js/relics.js` — `RelicLog`: all finds with their story and which
+  of them the player has taken
+- `assets/js/place-parts.js`, `places.js`, `cliff-model.js` — building parts
+  (hewn stone, timber, pottery, reliefs, paintings), the furnished places and
+  the rock face of the cliff. The ground shader leaves cave mouths open
+  (`uDoors` in `ground-cover.js`)
 - `assets/js/save-repository.js` — `SaveGameRepository`: localStorage
   persistence under `insel-adventure-save-v1`, versioned with migration
 - `assets/js/player-model.js` — `PlayerModel`: the player character,
@@ -394,7 +454,10 @@ Three.js dependency and can be tested in Node.
   (rocks, trunks, every plank wall of the stranded boats) and soft bushes
   that slow the player down and only have a solid core
 - `assets/js/pit-model.js` — `PitModel`: dug pits as real hollows with
-  heap, clods and roots; the terrain shader leaves out the ground there
+  heap, clods and roots, deepened stages, the soil mound over a planted
+  fruit and the seep water surface; the terrain shader leaves out the
+  ground there. Planting, groundwater and save-migration rules live in
+  `core.js` (`PitRules`)
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds

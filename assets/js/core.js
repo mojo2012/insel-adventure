@@ -404,13 +404,17 @@
    * Instead of uniform tree heights, every tree gets an age factor
    * (relative to a mature tree of its species) from a continuous
    * distribution with recognizable age classes: young saplings,
-   * half-grown trees, mature trees, large old trees and occasional
-   * huge veterans (in addition to the rare landmark giants). The
-   * caller mixes a per-tree random roll with grove noise and a
-   * forest-edge bias, so age classes form natural clusters and
-   * saplings favour clearings and edges instead of a checkerboard.
+   * half-grown trees, mature trees, large old trees, occasional
+   * huge veterans and rare ancient giants that reach about twice
+   * the previous maximum height (in addition to the landmark
+   * giants). The caller mixes a per-tree random roll with grove
+   * noise and a forest-edge bias, so age classes form natural
+   * clusters and saplings favour clearings and edges instead of a
+   * checkerboard. Because the grove noise can push the roll past 1,
+   * the ancient threshold sits above 1: that keeps ancient giants
+   * rare (a few per thousand trees) instead of several percent.
    * Approximate shares: 16% saplings, 26% half-grown, 48% mature,
-   * 8.5% large, 1.5% huge.
+   * 8% large, 3% huge, 0.3% ancient.
    */
   class TreeAgeRules {
     /**
@@ -419,31 +423,42 @@
      * @returns {{factor:number, ageClass:string}}
      */
     static ageFor(roll, within) {
-      var r = MathUtils.clamp(roll, 0, 0.999999);
+      var r = MathUtils.clamp(roll, 0, 1.3);
       var w = MathUtils.clamp(within, 0, 1);
       if (r < 0.16) return { factor: 0.16 + w * 0.18, ageClass: "sapling" };
       if (r < 0.42) return { factor: 0.42 + w * 0.26, ageClass: "half" };
       if (r < 0.90) return { factor: 0.78 + w * 0.44, ageClass: "mature" };
       if (r < 0.985) return { factor: 1.30 + w * 0.35, ageClass: "large" };
-      return { factor: 1.80 + w * 0.50, ageClass: "huge" };
+      if (r < 1.12) return { factor: 1.80 + w * 0.50, ageClass: "huge" };
+      /* Ancient giants: up to about twice the old maximum factor. */
+      return { factor: 2.70 + w * 1.70, ageClass: "ancient" };
     }
 
-    /** Relative trunk thickness: saplings are slim, veterans massive. */
+    /**
+     * Relative trunk thickness: saplings are slim, veterans massive.
+     * Ancient giants keep thickening, but slower than their height
+     * grows, so they read as towering old trees and not as barrels.
+     */
     static trunkWidthFactor(factor) {
       if (factor < 1) return 0.55 + 0.45 * factor;
-      return 1 + (factor - 1) * 0.28;
+      if (factor <= 2.3) return 1 + (factor - 1) * 0.28;
+      return 1.364 + (factor - 2.3) * 0.18;
     }
 
     /** Relative crown width: young crowns are small, old ones broad. */
     static crownFactor(factor) {
       if (factor < 1) return 0.68 + 0.32 * factor;
-      return 1 + (factor - 1) * 0.16;
+      if (factor <= 2.3) return 1 + (factor - 1) * 0.16;
+      return 1.208 + (factor - 2.3) * 0.10;
     }
 
-    /** Felling hits scaled by size; saplings fall in 1-2 hits. */
+    /**
+     * Felling hits scaled by size; saplings fall in 1-2 hits and an
+     * ancient giant is a long job with the axe.
+     */
     static hitsFor(factor, matureHits) {
       return Math.max(1, Math.round(
-        matureHits * MathUtils.clamp(factor, 0.22, 2.4)));
+        matureHits * MathUtils.clamp(factor, 0.22, 4.4)));
     }
 
     /** Wood yield scaled by size; tiny saplings give almost none. */
@@ -451,18 +466,19 @@
       if (factor < 0.25) return 0;
       if (factor < 0.42) return 1;
       return Math.max(1, Math.round(
-        matureWood * MathUtils.clamp(factor * factor, 0.18, 3.2)));
+        matureWood * MathUtils.clamp(factor * factor, 0.18, 8)));
     }
   }
 
   /**
    * How much ground a tree needs. Two trees never stand closer than the sum
    * of their radii: about 5.5 m between grown broadleaf trees, less between
-   * young ones, pines and palms.
+   * young ones, pines and palms, and a wide clearing around an ancient
+   * giant, whose crown shades everything under it.
    */
   class TreeSpacingRules {
     static radiusFor(height, kind) {
-      var h = Math.min(height, 50);
+      var h = Math.min(height, 75);
       if (kind === "pine") return 0.7 + 0.125 * h;
       if (kind === "palm") return 0.6 + 0.09 * h;
       return 0.8 + 0.17 * h;
@@ -697,6 +713,276 @@
   ForageRules.RESPAWN_HOURS = Object.freeze({ mushroom: 6, flower: 4 });
 
   /**
+   * Palm habitat: palms grow only in the coastal beach band, never
+   * inland among the other trees. The band is measured in metres
+   * from the sea shoreline (not as a fraction of the island radius,
+   * which put palms hundreds of metres inland on the big islands):
+   * a short walk from the water, on low ground just above sea level,
+   * on a gentle slope, and not on a lake shore or river bank deep
+   * inland - only the sea coast counts as beach. River mouths inside
+   * the band are fine as long as the trunk keeps clear of the channel.
+   * World generation feeds in the measured spot values; every palm
+   * placement path (groves, single trees, bank trees, starting beach,
+   * regrowth) checks this one rule, and spots outside the band get a
+   * local tree instead so forest density does not collapse.
+   */
+  class PalmHabitatRules {
+    /**
+     * @param spot {{shoreDistance:number, height:number, slope:number,
+     *   inLake:boolean, riverDistance:number}} shoreDistance is metres
+     *   inland from the sea shoreline (negative in the sea), height is
+     *   metres above sea level.
+     */
+    static isHabitat(spot) {
+      return spot.shoreDistance >= PalmHabitatRules.MIN_SHORE_DISTANCE &&
+        spot.shoreDistance <= PalmHabitatRules.MAX_SHORE_DISTANCE &&
+        spot.height >= PalmHabitatRules.MIN_HEIGHT &&
+        spot.height <= PalmHabitatRules.MAX_HEIGHT &&
+        spot.slope <= PalmHabitatRules.MAX_SLOPE &&
+        !spot.inLake &&
+        spot.riverDistance > PalmHabitatRules.MIN_RIVER_DISTANCE;
+    }
+    /**
+     * The low coastal strip where other trees keep out, so palm groves
+     * are not mixed into broadleaf/pine forest at the beach either.
+     * Slightly wider and taller than the palm band itself: the forest
+     * edge starts behind the palms. Cliff coasts above the height
+     * limit keep their forest.
+     */
+    static isCoastalBand(shoreDistance, height) {
+      return shoreDistance <= PalmHabitatRules.BAND_SHORE_DISTANCE &&
+        height < PalmHabitatRules.BAND_MAX_HEIGHT;
+    }
+  }
+  /* Metres inland from the sea shoreline a palm trunk may stand. */
+  PalmHabitatRules.MIN_SHORE_DISTANCE = 3;
+  PalmHabitatRules.MAX_SHORE_DISTANCE = 75;
+  /* Metres above sea level: beach and low dune, never cliff top. */
+  PalmHabitatRules.MIN_HEIGHT = 0.65;
+  PalmHabitatRules.MAX_HEIGHT = 7;
+  PalmHabitatRules.MAX_SLOPE = 0.6;
+  PalmHabitatRules.MIN_RIVER_DISTANCE = 10;
+  PalmHabitatRules.BAND_SHORE_DISTANCE = 82;
+  PalmHabitatRules.BAND_MAX_HEIGHT = 8.5;
+
+  /**
+   * Drinking rules: fresh water (river, lake, well) can be drunk and
+   * used to fill the vessel; seawater can do neither. The seawater
+   * hint is attempt-only: merely approaching, wading, swimming or
+   * diving in the sea must never produce it. That is why the two
+   * decisions are separate pure functions:
+   *
+   * - contextAction() is what the proximity prompt may offer. In the
+   *   sea it offers a neutral "drink" action while wading (nothing
+   *   while swimming or diving, where the dive action wins), and it
+   *   never returns the seawater hint itself.
+   * - vesselOutcome() is what an explicit drink/fill attempt (key R,
+   *   the inventory or build-panel vessel button) does. Only this
+   *   attempt - or selecting the neutral context drink action - may
+   *   surface the hint, once per attempt.
+   *
+   * Fresh water always wins over salt water (river mouths), a vessel
+   * that still holds fresh water is drunk from even at sea, and
+   * without a vessel the attempt stays a crafting attempt. The
+   * caller feeds in the measured context and turns the result into
+   * prompts, toasts and sound; this class never touches the DOM.
+   */
+  class DrinkRules {
+    /**
+     * @param ctx {{fresh:boolean, salt:boolean, swimming:boolean,
+     *   diving:boolean, vesselOwned:boolean, vesselWater:number,
+     *   thirst:number}}
+     * @returns {"drink"|"fill"|"saltDrink"|null} the context action
+     *   the prompt may offer, or null for no water action.
+     */
+    static contextAction(ctx) {
+      if (ctx.fresh) {
+        return ctx.thirst > 96 && ctx.vesselOwned && ctx.vesselWater < 3
+          ? "fill" : "drink";
+      }
+      if (ctx.salt && !ctx.swimming && !ctx.diving) return "saltDrink";
+      return null;
+    }
+
+    /**
+     * @param ctx the contextAction() context plus {resting:boolean}
+     * @returns {"fill"|"saltWater"|"drinkVessel"|"craftVessel"|"standUp"}
+     *   "saltWater" means: show the seawater hint for this attempt.
+     */
+    static vesselOutcome(ctx) {
+      if (ctx.resting) {
+        return ctx.vesselOwned && ctx.vesselWater > 0
+          ? "drinkVessel" : "standUp";
+      }
+      if (!ctx.vesselOwned) return "craftVessel";
+      if (ctx.fresh && ctx.vesselWater < 3) return "fill";
+      if (ctx.salt && !ctx.fresh && ctx.vesselWater <= 0) return "saltWater";
+      return "drinkVessel";
+    }
+  }
+
+  /**
+   * Dug-pit rules: what a hole can become, decided only when the
+   * player opens the pit menu and picks a choice - digging itself
+   * never prompts about planting. A pit is open (menu state, maybe
+   * deepened), planted with one fruit and covered, or a small seep
+   * ("Wasserloch") that slowly refills. The seep is deliberately
+   * weaker than a built well: at most three sips, refilling over
+   * hours, while the well is unlimited.
+   *
+   * Fruit: an apple grows an apple tree (small after two days, fruit
+   * after four, as before), berries a berry bush (fruit after two
+   * days), and a coconut a palm - but only in the coastal palm
+   * habitat, so planted palms obey the same beach-only rule as wild
+   * ones. Planting consumes exactly one fruit.
+   *
+   * Digging for water deepens the pit (stages 1-3) and succeeds by
+   * site: low, moist ground near a river or lake is good; high,
+   * dry, steep or rocky ground is poor; at the beach the seep is
+   * salt water and not drinkable. The caller feeds in the measured
+   * site and a random roll and turns the outcome into the world.
+   */
+  class PitRules {
+    /** Plantable fruits with growth and harvest timing. */
+    static fruitInfo(type) {
+      return PitRules.FRUITS[type] || null;
+    }
+
+    /**
+     * Menu options for planting: one entry per fruit with the carried
+     * count and, when disabled, the reason code ("none" = no fruit
+     * carried, "palmHabitat" = coconut outside the beach band).
+     */
+    static fruitOptions(inv, palmHabitat) {
+      return Object.keys(PitRules.FRUITS).map(function (type) {
+        var count = Math.max(0, Math.floor(Number(inv && inv[type]) || 0));
+        var reason = count <= 0 ? "none"
+          : type === "coconut" && !palmHabitat ? "palmHabitat" : null;
+        return { type: type, count: count, enabled: !reason, reason: reason };
+      });
+    }
+
+    /**
+     * Plant one fruit: consumes exactly one from the inventory on
+     * success and nothing on failure.
+     * @returns {{ok:boolean, reason:string|null}}
+     */
+    static plant(inv, type, palmHabitat) {
+      var option = PitRules.fruitOptions(inv, palmHabitat)
+        .filter(function (o) { return o.type === type; })[0];
+      if (!option) return { ok: false, reason: "unknown" };
+      if (!option.enabled) return { ok: false, reason: option.reason };
+      inv[type] -= 1;
+      return { ok: true, reason: null };
+    }
+
+    /**
+     * Chance (0.03-0.92) that deepening a pit at this site reaches
+     * groundwater. `depth` is the stage the pit reaches with this
+     * attempt (2 or 3); deeper is better, but never certain.
+     * @param site {{height:number, moisture:number, slope:number,
+     *   freshDistance:number, shoreDistance:number, depth:number}}
+     *   height/shoreDistance in metres, moisture about -1..1,
+     *   freshDistance metres to the nearest river or lake shore.
+     */
+    static waterChance(site) {
+      var clamp = MathUtils.clamp;
+      var chance = 0.08;
+      chance += clamp(site.moisture, -1, 1) * 0.18;
+      var near = clamp(1 - site.freshDistance / 140, 0, 1);
+      chance += 0.42 * Math.pow(near, 1.5);
+      chance += 0.18 * clamp(1 - (site.height - 4) / 36, 0, 1);
+      chance -= 0.15 * clamp((site.height - 40) / 60, 0, 1);
+      chance -= 0.25 * clamp(site.slope / 0.65, 0, 1);
+      chance += (clamp(site.depth, 1, PitRules.MAX_DEPTH) - 1) * 0.12;
+      return clamp(chance, 0.03, 0.92);
+    }
+
+    /** True where groundwater would be brackish sea water. */
+    static isSaltSite(site) {
+      return site.shoreDistance < 30 && site.height < 3;
+    }
+
+    /**
+     * Outcome of one water-digging attempt for a roll in [0, 1):
+     * "fresh" seep, "salt" seep at the beach, or "dry" deeper hole.
+     */
+    static waterOutcome(site, roll) {
+      if (roll >= PitRules.waterChance(site)) return "dry";
+      return PitRules.isSaltSite(site) ? "salt" : "fresh";
+    }
+
+    /** Seep water (sips) after refilling for `hours`, capped. */
+    static refill(amount, hours) {
+      return MathUtils.clamp(
+        amount + Math.max(0, hours) * PitRules.REFILL_PER_HOUR,
+        0, PitRules.WATER_CAPACITY);
+    }
+
+    /**
+     * Save entry for one pit. The first four fields are the old
+     * format ([x, z, plantedAt, lastHarvest]); fruit, depth, seep
+     * water and its refill timestamp follow, so older builds ignore
+     * the tail and older saves migrate through migrateHole().
+     */
+    static serializeHole(hole) {
+      return [hole.x, hole.z,
+        hole.plantedAt == null ? null : hole.plantedAt,
+        hole.lastHarvest || 0,
+        hole.fruit || null,
+        hole.depth || 1,
+        hole.water == null ? null : hole.water,
+        hole.waterAt || 0];
+    }
+
+    /**
+     * Read a save entry of any age into pit state, or null when the
+     * entry is unusable. Old open pits migrate to the menu state
+     * (depth 1, no fruit, no water); old planted pits are apple
+     * trees, the only fruit that could be planted then.
+     */
+    static migrateHole(entry) {
+      if (!Array.isArray(entry) ||
+          !isFinite(entry[0]) || !isFinite(entry[1])) return null;
+      var plantedAt = entry[2] == null || !isFinite(entry[2])
+        ? null : Math.max(0, entry[2]);
+      var fruit = PitRules.FRUITS[entry[4]] ? entry[4]
+        : plantedAt != null ? "apple" : null;
+      var water = plantedAt == null && isFinite(entry[6])
+        ? MathUtils.clamp(entry[6], 0, PitRules.WATER_CAPACITY) : null;
+      return {
+        x: entry[0], z: entry[1],
+        plantedAt: plantedAt,
+        lastHarvest: isFinite(entry[3]) ? Math.max(0, entry[3]) : 0,
+        fruit: fruit,
+        depth: Math.floor(MathUtils.clamp(
+          isFinite(entry[5]) ? entry[5] : 1, 1, PitRules.MAX_DEPTH)),
+        water: water,
+        waterAt: isFinite(entry[7]) ? Math.max(0, entry[7]) : 0
+      };
+    }
+  }
+  PitRules.MAX_DEPTH = 3;
+  /* Sips a seep holds at most; one sip is one drink or one vessel sip. */
+  PitRules.WATER_CAPACITY = 3;
+  /* One sip every three game hours: a full seep takes nine hours. */
+  PitRules.REFILL_PER_HOUR = 1 / 3;
+  PitRules.FRUITS = Object.freeze({
+    apple: Object.freeze({
+      plantLabel: "Apfel", treeLabel: "Apfelbaum", ownLabel: "Dein Apfelbaum", pronoun: "er",
+      sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
+    }),
+    berry: Object.freeze({
+      plantLabel: "Beeren", treeLabel: "Beerenstrauch", ownLabel: "Dein Beerenstrauch", pronoun: "er",
+      sproutDays: 0.4, matureDays: 2, harvest: 3, regrowHours: 24
+    }),
+    coconut: Object.freeze({
+      plantLabel: "Kokosnuss", treeLabel: "Palme", ownLabel: "Deine Palme", pronoun: "sie",
+      sproutDays: 1, matureDays: 6, harvest: 2, regrowHours: 48
+    })
+  });
+
+  /**
    * Factory for the serializable player/game state. Transient interaction
    * references (nearNode etc.) are kept here for the presentation layer but
    * are never written to the save file.
@@ -746,6 +1032,9 @@
   InselAdventure.SurvivalSystem = SurvivalSystem;
   InselAdventure.SeaLifeRules = SeaLifeRules;
   InselAdventure.ForageRules = ForageRules;
+  InselAdventure.PalmHabitatRules = PalmHabitatRules;
+  InselAdventure.DrinkRules = DrinkRules;
+  InselAdventure.PitRules = PitRules;
   InselAdventure.GameState = GameState;
 
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure;

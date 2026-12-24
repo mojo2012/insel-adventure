@@ -62,7 +62,7 @@
       this.noise = noise;
       this.seed = place.x * 0.13 + place.z * 0.07;
       var paths = this.plan.paths.concat(this.plan.windows || []), segments = this.segments = [];
-      var box = this.bounds = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: 2.5 };
+      var box = this.bounds = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: 5.6 };
       paths.forEach(function (path) {
         path.forEach(function (n, i) {
           if (i + 1 < path.length) segments.push([n, path[i + 1]]);
@@ -160,7 +160,7 @@
     contains(x, z, y) {
       if (!this.near(x, z)) return false;
       var l = this.toLocal(x, z);
-      return l.z < 2.5 && l.z > this.bounds.z0 && this.probe(l.x, y - this.place.h + 0.9, l.z).wall < 0.25;
+      return l.z < this.bounds.z1 && l.z > this.bounds.z0 && this.probe(l.x, y - this.place.h + 0.9, l.z).wall < 0.25;
     }
     /** Floor for feet at height y, or null outside of the cave. */
     floorAt(x, z, y) {
@@ -172,7 +172,9 @@
     resolve(x, z, y, radius) {
       if (!this.contains(x, z, y)) return null;
       var l = this.toLocal(x, z), h = y - this.place.h + 1.1, e = 0.12;
-      for (var i = 0; i < 4 && l.z < 0.8; i++) {
+      /* The cut through the hill has walls as far as the hill reaches. */
+      var cut = l.z < 0.8 || this.groundAt(x, z) > this.place.h + 0.6;
+      for (var i = 0; i < 4 && cut; i++) {
         var d = this.wallLocal(l.x, h, l.z) + radius;
         if (d <= 0) break;
         var gx = this.wallLocal(l.x + e, h, l.z) - this.wallLocal(l.x - e, h, l.z), gz = this.wallLocal(l.x, h, l.z + e) - this.wallLocal(l.x, h, l.z - e);

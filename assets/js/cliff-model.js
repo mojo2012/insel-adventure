@@ -44,9 +44,11 @@
           var near = 1e9, open = false, p = o.places.coastPoint(frame, c.a, w);
           o.fields.forEach(function (field) {
             if (Math.abs(field.place.a - c.a) > 20) return;
-            var l = field.toLocal(p.x, p.z), h = y - field.place.h, d = Math.max(Math.abs(l.x) - field.door.r - 1.6, h - field.door.h - 1.2);
+            var l = field.toLocal(p.x, p.z), h = y - field.place.h, rx = field.door.r + 1.9, ry = field.door.h + 1.7,
+              d = (Math.hypot(l.x / rx, Math.max(0, h) / ry) - 1) * rx + 0.9 * n.value(p.x * 0.45 + p.z * 0.3, y * 0.5 + 11);
+            if (h < -1.5) return;
             near = Math.min(near, d);
-            if (h > -1 && h < 7) { var hole = field.caveLocal(l.x, h, Math.min(l.z, 1)); near = Math.min(near, hole - 0.3); if (hole < 0.45) open = true; }
+            if (h < 7) { var hole = field.caveLocal(l.x, h, Math.min(l.z, 1)); near = Math.min(near, hole - 0.3); if (hole < 0.45) open = true; }
             if (d < 0) open = true;
           });
           /* Fissures from top to bottom, layers across, blocks between. */

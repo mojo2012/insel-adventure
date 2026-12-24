@@ -55,3 +55,86 @@ test("erosion leaves no hollows and keeps the base level", () => {
     assert.ok(Math.min(...around) < heights[c], "hollow at " + c);
   }
 });
+
+function riverShape(river) {
+  let length = 0, maxStraight = 0, runStart = 0, runHead = null, acc = 0;
+  for (let i = 1; i < river.path.length; i++) {
+    const dx = river.path[i].x - river.path[i - 1].x;
+    const dz = river.path[i].z - river.path[i - 1].z;
+    const seg = Math.hypot(dx, dz), head = Math.atan2(dz, dx);
+    length += seg; acc += seg;
+    if (runHead === null) { runHead = head; runStart = acc - seg; }
+    const turn = Math.abs(Math.atan2(Math.sin(head - runHead), Math.cos(head - runHead)));
+    if (turn > 0.052) {
+      maxStraight = Math.max(maxStraight, acc - runStart);
+      runHead = head; runStart = acc - seg;
+    }
+  }
+  maxStraight = Math.max(maxStraight, acc - runStart);
+  const a = river.path[0], b = river.path[river.path.length - 1];
+  return { sinuosity: length / Math.hypot(b.x - a.x, b.z - a.z), maxStraight };
+}
+
+test("rivers meander instead of running in straight lines", () => {
+  terrain.rivers.forEach((river) => {
+    const shape = riverShape(river);
+    assert.ok(shape.sinuosity >= 1.03,
+      `${river.name} sinuosity ${shape.sinuosity.toFixed(3)}`);
+    assert.ok(shape.maxStraight <= 140,
+      `${river.name} straight run ${Math.round(shape.maxStraight)} m`);
+  });
+  // The long lowland rivers swing the widest.
+  ["Südfluss", "Westfluss", "Seeabfluss", "Vulkanfluss"].forEach((name) => {
+    const river = terrain.rivers.find((r) => r.name === name);
+    assert.ok(riverShape(river).sinuosity >= 1.09, name);
+  });
+});
+
+test("river beds only fall downstream and tributaries join their river", () => {
+  terrain.rivers.forEach((river) => {
+    for (let i = 1; i < river.path.length; i++) {
+      assert.ok(river.path[i].bed <= river.path[i - 1].bed + 1e-9,
+        `${river.name} bed rises at step ${i}`);
+    }
+    river.fords.forEach((ford) => {
+      const dist = Math.min(...river.path.map((p) => Math.hypot(p.x - ford[0], p.z - ford[1])));
+      assert.ok(dist < 12, `${river.name} ford ${dist.toFixed(1)} m from the channel`);
+    });
+    if (!river.joins) return;
+    const main = terrain.rivers.find((r) => r.name === river.joins);
+    const mouth = river.path[river.path.length - 1];
+    let nearest = null, best = 1e18;
+    main.path.forEach((p) => {
+      const d = Math.hypot(p.x - mouth.x, p.z - mouth.z);
+      if (d < best) { best = d; nearest = p; }
+    });
+    assert.ok(best < 6, `${river.name} mouth ${best.toFixed(1)} m from ${main.name}`);
+    assert.ok(mouth.bed >= nearest.bed - 0.1 && mouth.bed <= nearest.bed + 1.5,
+      `${river.name} mouth bed ${mouth.bed} vs ${main.name} bed ${nearest.bed}`);
+  });
+});
+
+test("channels are narrow at the source and wider downstream", () => {
+  const half = (prog, width) => terrain.riverChannelHalfWidth(
+    { valley: 90, ford: 0, prog, width });
+  assert.ok(half(0, 1) < half(0.5, 1) && half(0.5, 1) < half(1, 1));
+  assert.ok(half(1, 0.62) < half(1, 1), "tributary stays narrower than its main river");
+});
+
+test("river water covers the channel without turning into swimming depth", () => {
+  terrain.rivers.forEach((river) => {
+    if (river.dry) return;
+    let samples = 0, covered = 0;
+    river.path.forEach((p) => {
+      const inLake = terrain.lakes.some((lake) =>
+        Math.hypot(p.x - lake.x, p.z - lake.z) < lake.r);
+      if (p.bed <= 0.4 || inLake) return;
+      samples++;
+      if (terrain.waterLevelAt(p.x, p.z) - terrain.groundHeightAt(p.x, p.z) > 0.25) covered++;
+      assert.ok(terrain.waterDepthAt(p.x, p.z) <= 0.9,
+        `${river.name} depth ${terrain.waterDepthAt(p.x, p.z)} at ${p.x},${p.z}`);
+    });
+    assert.ok(covered >= samples * 0.95,
+      `${river.name} water covers ${covered}/${samples} channel samples`);
+  });
+});

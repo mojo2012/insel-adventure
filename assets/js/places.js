@@ -244,12 +244,12 @@
       root.visible = false;
       group.add(root);
       caves.push({ place: place, field: field, root: root, seed: 9000 + caves.length * 31, built: false });
-      var inner = field.toWorld(0, -6), outer = field.toWorld(0, 2.4);
-      doors.push([inner.x, inner.z, outer.x, outer.z, place.h, field.door.r, field.door.r + 0.25, 0.8]);
+      var inner = field.toWorld(0, -6), outer = field.toWorld(0, 5.4);
+      doors.push([inner.x, inner.z, outer.x, outer.z, place.h, field.door.r, field.door.r + (3.4 - field.door.r) * 0.55, 0.62]);
       (field.plan.windows || []).forEach(function (w) {
         /* As far as the cut cliff reaches; the rest is open air. */
-        var t = (2.4 - w[0][0]) / (w[1][0] - w[0][0]);
-        inner = field.toWorld(w[0][1], w[0][0]); outer = field.toWorld(w[0][1] + (w[1][1] - w[0][1]) * t, 2.4);
+        var t = (5.4 - w[0][0]) / (w[1][0] - w[0][0]);
+        inner = field.toWorld(w[0][1], w[0][0]); outer = field.toWorld(w[0][1] + (w[1][1] - w[0][1]) * t, 5.4);
         doors.push([inner.x, inner.z, outer.x, outer.z, place.h + w[0][2], w[0][3], w[0][3] + (w[1][3] - w[0][3]) * t, 0]);
       });
     });
@@ -316,8 +316,9 @@
       /** Ground under feet at height y: cave floor, deck or null for terrain. */
       floorAt: function (x, z, y) {
         var cave = api.caveAt(x, z, y), top = boxes.floorAt(x, z, y);
-        if (cave && cave.field.toLocal(x, z).z < 1.5) return cave.field.floorAt(x, z, y);
-        return top;
+        if (!cave) return top;
+        var floor = cave.field.floorAt(x, z, y);
+        return cave.field.toLocal(x, z).z < 1.5 || o.ground(x, z) > floor ? floor : top;
       },
       resolve: function (x, z, y, radius) {
         var at = boxes.resolve(x, z, y, radius), cave = api.caveAt(at.x, at.z, y);

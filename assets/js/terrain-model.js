@@ -125,17 +125,31 @@
     { x: 1320, z: 1080, r: 350, h: 40 },
     { x: -1080, z: -1180, r: 330, h: 54 }
   ];
-  // River points are [x, z, bedHeight]. Fords are deliberately shallow and
-  // wide so cliff gorges remain crossable at known places.
+  // River points are [x, z, bedHeight] and only stake out the valley a
+  // river follows: RiverSystem bends the sampled course into meanders
+  // (see buildPath), so no authored straight line survives into the
+  // world. `meander` is the bend amplitude in metres at normal scale
+  // before the gradient confinement is applied - lowland rivers swing
+  // wide, mountain streams stay in their gorge. `width` scales the
+  // channel at the mouth; tributaries (`joins`) end on the main river
+  // they feed, a little above its bed, and stay narrower. Fords are
+  // deliberately shallow and wide so cliff gorges remain crossable at
+  // known places; the meander envelope dips to zero at fords and at
+  // tributary joins, so bridges and trails keep meeting the water.
   var AUTHORED_RIVERS = [
-    { name: "Bergfluss", valley: 64, pts: [[-110, -390, 94], [-260, -330, 80], [-360, -270, 56], [-410, -225, 32], [-448, -188, 10.8]], fords: [[-360, -270]] },
-    { name: "Vulkanfluss", valley: 72, pts: [[1040, -880, 72], [1150, -830, 40], [1240, -790, 15], [1380, -705, 3.5], [1560, -610, 1.8], [1760, -480, 0.4], [1990, -355, -2]], fords: [[1560, -610]] },
-    { name: "Südfluss", valley: 78, pts: [[170, 520, 34], [240, 700, 15], [300, 860, 12], [430, 1220, 6], [495, 1450, 0.9], [520, 1560, 0.5], [580, 1900, -1.2]], fords: [[365, 1040]] },
-    { name: "Westfluss", valley: 68, pts: [[-1060, 90, 52], [-1180, 180, 44], [-1220, 400, 30], [-1240, 620, 16], [-1310, 800, 4.5], [-1380, 980, 3], [-1480, 1330, -0.8], [-1530, 1500, -2]], fords: [[-1240, 620]] },
-    { name: "Nordfluss", valley: 62, pts: [[-400, -1160, 26], [-510, -1440, 20], [-555, -1700, 6], [-580, -1950, -0.5], [-590, -2090, -2.5]], fords: [[-555, -1700]] },
-    { name: "Seeabfluss", valley: 74, pts: [[-700, 120, 10.6], [-820, 430, 8.8], [-900, 800, 6.2], [-850, 1180, 3.4], [-700, 1560, 0.6], [-560, 1920, -0.8], [-545, 2070, -2.5]], fords: [[-850, 1180], [-700, 1560]] },
-    { name: "Ostbach", valley: 52, pts: [[1060, 290, 76], [985, 440, 52], [960, 470, 32], [925, 515, 19.5]], fords: [] },
-    { name: "Trockenschlucht", valley: 88, dry: true, pts: [[760, 790, 48], [1040, 1010, 25], [1330, 1240, 14], [1410, 1320, 5]], fords: [[1040, 1010]] }
+    { name: "Bergfluss", valley: 64, meander: 58, width: 0.85, pts: [[-110, -390, 94], [-260, -330, 80], [-360, -270, 56], [-410, -225, 32], [-448, -188, 10.8]], fords: [[-360, -270]] },
+    { name: "Vulkanfluss", valley: 72, meander: 38, width: 1, pts: [[1040, -880, 72], [1150, -830, 40], [1240, -790, 15], [1380, -705, 3.5], [1560, -610, 1.8], [1760, -480, 0.4], [1990, -355, -2]], fords: [[1560, -610]] },
+    { name: "Südfluss", valley: 78, meander: 55, width: 1, pts: [[170, 520, 34], [240, 700, 15], [300, 860, 12], [430, 1220, 6], [495, 1450, 0.9], [520, 1560, 0.5], [580, 1900, -1.2]], fords: [[365, 1040]] },
+    { name: "Westfluss", valley: 68, meander: 43, width: 1, pts: [[-1060, 90, 52], [-1180, 180, 44], [-1220, 400, 30], [-1240, 620, 16], [-1310, 800, 4.5], [-1380, 980, 3], [-1480, 1330, -0.8], [-1530, 1500, -2]], fords: [[-1240, 620]] },
+    { name: "Nordfluss", valley: 62, meander: 53, width: 0.9, pts: [[-400, -1160, 26], [-510, -1440, 20], [-555, -1700, 6], [-580, -1950, -0.5], [-590, -2090, -2.5]], fords: [[-555, -1700]] },
+    { name: "Seeabfluss", valley: 74, meander: 35, width: 1, pts: [[-700, 120, 10.6], [-820, 430, 8.8], [-900, 800, 6.2], [-850, 1180, 3.4], [-700, 1560, 0.6], [-560, 1920, -0.8], [-545, 2070, -2.5]], fords: [[-850, 1180], [-700, 1560]] },
+    { name: "Ostbach", valley: 52, meander: 42, width: 0.7, pts: [[1060, 290, 76], [985, 440, 52], [960, 470, 32], [925, 515, 19.5]], fords: [] },
+    { name: "Trockenschlucht", valley: 88, meander: 66, width: 0.9, dry: true, pts: [[870, 870, 44], [1040, 1010, 25], [1330, 1240, 14], [1410, 1320, 5]], fords: [[1040, 1010]] },
+    /* Tributaries: narrower side streams that join a main river. */
+    { name: "Südostbach", valley: 46, meander: 32, width: 0.62, joins: "Südfluss", pts: [[610, 700, 24], [500, 800, 18], [300, 860, 12.5]], fords: [[330, 852]] },
+    { name: "Westbach", valley: 46, meander: 36, width: 0.62, joins: "Westfluss", pts: [[-1010, 290, 34], [-1140, 465, 24], [-1240, 620, 16.5]], fords: [] },
+    { name: "Plateauabfluss", valley: 48, meander: 38, width: 0.65, joins: "Seeabfluss", pts: [[-260, 760, 24], [-540, 920, 15], [-850, 1180, 3.9]], fords: [] },
+    { name: "Vulkanbach", valley: 44, meander: 44, width: 0.6, joins: "Vulkanfluss", pts: [[1300, -260, 34], [1400, -430, 20], [1560, -610, 2.3]], fords: [] }
   ];
   // Low-density trail corridors keep key routes readable through the much
   // denser forest without turning them into roads.
@@ -153,14 +167,35 @@
    * query, which all current callers do.
    */
   class RiverSystem {
-    constructor(config, lakes) {
+    constructor(config, lakes, trails) {
       this.config = config;
       this.lakes = lakes;
+      this.trails = trails || [];
       this.segments = [];
       this.grid = {};
-      this.result = { dist: 1e9, bed: 0, valley: 60, prog: 0, ford: 0, dry: false, river: null };
+      this.result = { dist: 1e9, bed: 0, valley: 60, prog: 0, ford: 0, dry: false, width: 1, grad: 0, river: null };
       this.rivers = AUTHORED_RIVERS.map(function (authored) {
         return this.scaleRiver(authored);
+      }, this);
+      /* A tributary mouth is an anchor on its main river, like a ford:
+         the main river's meanders dip to zero there so the join stays
+         a join instead of the main channel wandering away from it. */
+      this.rivers.forEach(function (river) {
+        if (!river.joins) return;
+        var main = null;
+        this.rivers.forEach(function (other) {
+          if (other.name === river.joins) main = other;
+        });
+        if (main) {
+          var mouth = river.pts[river.pts.length - 1];
+          main.anchors.push([mouth[0], mouth[1]]);
+          /* A join at a ford is a ford on the tributary too, so its
+             mouth banks are as gentle as the main river's there. */
+          var atFord = main.fords.some(function (ford) {
+            return Math.hypot(ford[0] - mouth[0], ford[1] - mouth[1]) < 40;
+          });
+          if (atFord) river.fords.push([mouth[0], mouth[1]]);
+        }
       }, this);
       this.rivers.forEach(this.buildPath, this);
     }
@@ -174,22 +209,47 @@
     scaleRiver(authored) {
       var config = this.config, scale = config.scale;
       function place(p) { return placeOnIsland(p[0], p[1], config); }
+      var fords = (authored.fords || []).map(function (p) {
+        return place(p);
+      });
       return {
         name: authored.name,
         dry: !!authored.dry,
+        joins: authored.joins || null,
+        width: authored.width || 1,
+        meander: authored.meander || 40,
         valley: Math.max(38, authored.valley * scale),
         pts: authored.pts.map(function (p) {
           return place(p).concat(this.scaleBedHeight(p[2]));
         }, this),
-        fords: (authored.fords || []).map(function (p) {
-          return place(p);
-        }),
+        fords: fords,
+        /* Points the meander envelope must pass through: fords first,
+           tributary mouths are added by the constructor. */
+        anchors: fords.slice(),
         path: []
       };
     }
 
+    /**
+     * Sample the authored valley line, then bend it into a river.
+     *
+     * The meander offset is a sum of three sine bends of decreasing
+     * wavelength (a wide swing, a tighter bend inside it, and a small
+     * wiggle), phased per river from its name so no two rivers share a
+     * rhythm and every island size gets the same course shape. The
+     * amplitude is confined by the local bed gradient: steep reaches
+     * stay in their gorge, gentle lowland reaches swing wide, which is
+     * also where real rivers meander most. The envelope tapers to zero
+     * at the source and at the mouth (a spring and a lake/sea mouth
+     * stay put) and dips to zero at anchors - fords with their bridges
+     * and trails, and tributary joins - so those fixed points keep
+     * meeting the water. Everything downstream (carved channel, water
+     * ribbon, banks, reeds, map) reads this one path, so the whole
+     * river moves together.
+     */
     buildPath(river) {
       var i, k, s;
+      var raw = [];
       for (i = 0; i < river.pts.length - 1; i++) {
         var p1 = river.pts[i], p2 = river.pts[i + 1];
         var p0 = river.pts[Math.max(0, i - 1)];
@@ -204,20 +264,151 @@
           var z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t +
             (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
             (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
-          river.path.push({ x: x, z: z, bed: lerp(p1[2], p2[2], t), prog: 0, half: 6 });
+          raw.push({ x: x, z: z, bed: lerp(p1[2], p2[2], t) });
         }
       }
-      /* A stream drops into its lake instead of crossing it on a dam. */
-      river.path.forEach(function (p) {
-        this.lakes.forEach(function (lake) {
-          var out = Math.hypot(p.x - lake.x, p.z - lake.z) - lake.r * 0.97;
-          if (out < 0) p.bed = Math.min(p.bed, Math.max(lake.floor, lake.level - 1.2 + out * 0.12));
-          else p.bed = Math.min(p.bed, lake.level - 1.2 + out * 0.42);
+      /* Arc length along the valley line drives the meanders. */
+      var arc = [0];
+      for (i = 1; i < raw.length; i++) {
+        arc.push(arc[i - 1] + Math.hypot(raw[i].x - raw[i - 1].x, raw[i].z - raw[i - 1].z));
+      }
+      var total = arc[arc.length - 1] || 1;
+      var scale = this.config.scale;
+      var anchorArc = river.anchors.map(function (anchor) {
+        var best = 0, bestD = 1e18;
+        raw.forEach(function (p, idx) {
+          var d = (p.x - anchor[0]) * (p.x - anchor[0]) +
+            (p.z - anchor[1]) * (p.z - anchor[1]);
+          if (d < bestD) { bestD = d; best = idx; }
         });
-      }, this);
-      river.path.forEach(function (p, idx) {
-        p.prog = idx / (river.path.length - 1);
+        return arc[best];
       });
+      /* Per-river bend rhythm from the name: same shape on every size. */
+      var hash = 0;
+      for (i = 0; i < river.name.length; i++) {
+        hash = (Math.imul(hash, 31) + river.name.charCodeAt(i)) | 0;
+      }
+      function phase(salt) {
+        var h = Math.imul(hash ^ salt, 2654435761) >>> 0;
+        return (h % 6283) / 1000;
+      }
+      var wave = (385 + (Math.abs(hash) % 170)) * Math.pow(scale, 0.65);
+      var amp = river.meander * Math.pow(scale, 0.8);
+      var bends = [
+        { a: amp, k: 2 * Math.PI / wave, p: phase(101) },
+        { a: amp * 0.24, k: 2 * Math.PI / (wave * 0.45), p: phase(202) },
+        { a: amp * 0.07, k: 2 * Math.PI / (wave * 0.22), p: phase(303) }
+      ];
+      var srcTaper = Math.min(120 * Math.pow(scale, 0.7), total * 0.18);
+      var mouthTaper = Math.min(170 * Math.pow(scale, 0.7), total * 0.22);
+      var anchorWidth = 88 * Math.pow(scale, 0.7);
+      /* Gradient confinement, smoothed so the envelope has no kinks. */
+      var confine = raw.map(function (p, idx) {
+        var lo = idx, hi = idx;
+        while (lo > 0 && arc[idx] - arc[lo] < 45) lo--;
+        while (hi < raw.length - 1 && arc[hi] - arc[idx] < 45) hi++;
+        var grad = (raw[lo].bed - raw[hi].bed) /
+          Math.max(arc[hi] - arc[lo], 1);
+        return clamp(1.12 - grad * 4.2, 0.42, 1.12);
+      });
+      for (var pass = 0; pass < 2; pass++) {
+        confine = confine.map(function (v, idx) {
+          var sum = 0, count = 0;
+          for (var o = -4; o <= 4; o++) {
+            if (confine[idx + o] != null) { sum += confine[idx + o]; count++; }
+          }
+          return sum / count;
+        });
+      }
+      var lakes = this.lakes;
+      /* Meanders fade near trails: a river may only cross a trail
+         where the authored plan crosses it (a ford or a join), never
+         by swinging across it somewhere steep and bridgeless. Where a
+         trail follows a bank, the bends simply stay on their side. */
+      var trailSegments = [];
+      this.trails.forEach(function (trail) {
+        for (var ti = 0; ti < trail.length - 1; ti++) {
+          trailSegments.push([trail[ti], trail[ti + 1]]);
+        }
+      });
+      function trailDistance(x, z) {
+        var best = 1e18;
+        trailSegments.forEach(function (seg) {
+          var abx = seg[1][0] - seg[0][0], abz = seg[1][1] - seg[0][1];
+          var len2 = abx * abx + abz * abz || 1;
+          var tt = clamp(((x - seg[0][0]) * abx + (z - seg[0][1]) * abz) / len2, 0, 1);
+          var dx = x - (seg[0][0] + abx * tt), dz = z - (seg[0][1] + abz * tt);
+          best = Math.min(best, dx * dx + dz * dz);
+        });
+        return Math.sqrt(best);
+      }
+      var endInLake = lakes.some(function (lake) {
+        var end = raw[raw.length - 1];
+        return Math.hypot(end.x - lake.x, end.z - lake.z) < lake.r;
+      });
+      river.path = raw.map(function (p, idx) {
+        var a = raw[Math.max(0, idx - 1)], b = raw[Math.min(raw.length - 1, idx + 1)];
+        var tx = b.x - a.x, tz = b.z - a.z;
+        var tl = Math.hypot(tx, tz) || 1;
+        tx /= tl; tz /= tl;
+        var env = smooth(0, srcTaper, arc[idx]) *
+          smooth(total, total - mouthTaper, arc[idx]) * confine[idx];
+        anchorArc.forEach(function (at) {
+          var d = (arc[idx] - at) / anchorWidth;
+          env *= 1 - 0.94 * Math.exp(-d * d);
+        });
+        env *= 0.22 + 0.78 * smooth(14, 58, trailDistance(p.x, p.z));
+        var offset = 0;
+        bends.forEach(function (bend) {
+          offset += bend.a * Math.sin(bend.k * arc[idx] + bend.p);
+        });
+        offset *= env;
+        var x = p.x - tz * offset, z = p.z + tx * offset;
+        /* A bend must not push the channel into a lake the river does
+           not flow into or out of: the carved bed would stand as a
+           dam across the shore. Pull the offset back first, and if
+           even the authored line grazes the lake, push the point
+           radially out to the shore. */
+        lakes.forEach(function (lake) {
+          var start = raw[0], end = raw[raw.length - 1];
+          var touches =
+            (Math.hypot(start.x - lake.x, start.z - lake.z) < lake.r &&
+              start.bed < lake.level + 2) ||
+            (Math.hypot(end.x - lake.x, end.z - lake.z) < lake.r &&
+              end.bed < lake.level + 2);
+          if (touches) return;
+          for (var guard = 0; guard < 5 &&
+               Math.hypot(x - lake.x, z - lake.z) < lake.r * 1.02; guard++) {
+            offset *= 0.5;
+            x = p.x - tz * offset; z = p.z + tx * offset;
+          }
+          var dx = x - lake.x, dz = z - lake.z;
+          var dist = Math.hypot(dx, dz);
+          if (dist < lake.r * 1.02 && dist > 0) {
+            x = lake.x + dx / dist * lake.r * 1.02;
+            z = lake.z + dz / dist * lake.r * 1.02;
+          }
+        });
+        return { x: x, z: z, bed: p.bed, prog: arc[idx] / total, half: 6 };
+      });
+      /* A stream drops into its lake instead of crossing it on a dam.
+         Only inflows are clamped: an outflow starts below lake level
+         already, and a gorge that merely passes a lake must not have
+         its bed dragged down and back up again. */
+      if (endInLake) {
+        river.path.forEach(function (p) {
+          lakes.forEach(function (lake) {
+            var out = Math.hypot(p.x - lake.x, p.z - lake.z) - lake.r * 0.97;
+            if (out < 0) p.bed = Math.min(p.bed, Math.max(lake.floor, lake.level - 1.2 + out * 0.12));
+            else if (out < lake.r * 0.35) p.bed = Math.min(p.bed, lake.level - 1.2 + out * 0.42);
+          });
+        });
+      }
+      /* Water only flows downhill: the bed never rises downstream,
+         whatever the authored points and the lake clamp produced. */
+      for (i = 1; i < river.path.length; i++) {
+        river.path[i].bed = Math.min(river.path[i].bed, river.path[i - 1].bed);
+      }
       for (s = 0; s < river.path.length - 1; s++) {
         var segment = { river: river, a: river.path[s], b: river.path[s + 1] };
         var segmentIndex = this.segments.length;
@@ -265,13 +456,20 @@
       result.valley = best.river.valley;
       result.prog = lerp(best.a.prog, best.b.prog, bestT);
       result.dry = !!best.river.dry;
+      result.width = best.river.width || 1;
+      result.grad = Math.abs(best.a.bed - best.b.bed) / Math.sqrt(length2);
       result.river = best.river;
       result.ford = 0;
       var fords = best.river.fords || [];
+      /* The ford apron scales with the island: a fixed 95 m radius
+         would swallow whole valleys (and the trails along them) on
+         the small island. */
+      var fordRadius = 95 * Math.pow(this.config.scale, 0.7);
       for (var f = 0; f < fords.length; f++) {
         var fordDistance = Math.hypot(x - fords[f][0], z - fords[f][1]);
-        if (fordDistance < 95) {
-          result.ford = Math.max(result.ford, smooth(95, 28, fordDistance));
+        if (fordDistance < fordRadius) {
+          result.ford = Math.max(result.ford,
+            smooth(fordRadius, fordRadius * 0.3, fordDistance));
         }
       }
       return result;
@@ -331,7 +529,7 @@
       this.trails = AUTHORED_TRAILS.map(function (trail) {
         return trail.map(function (p) { return place(p[0], p[1]); });
       });
-      this.riverSystem = new RiverSystem(config, this.lakes);
+      this.riverSystem = new RiverSystem(config, this.lakes, this.trails);
       this.rivers = this.riverSystem.rivers;
       this.buildCoastline();
 
@@ -410,6 +608,38 @@
 
     coastDistance(x, z) {
       return Math.hypot(x, z) / this.coastRadius(Math.atan2(z, x));
+    }
+
+    /**
+     * Metres inland from the nearest sea shoreline (negative out at
+     * sea). The coastline is the radial coastRadius() curve with its
+     * peninsulas, bays and headlands, so the radial distance alone
+     * would miss the beach beside a narrow peninsula and overstate
+     * the distance where the shore runs diagonally; near the coast
+     * this searches the shoreline curve for its closest point.
+     * Unlike coastDistance() it does not grow with the island, so a
+     * beach band defined with it is the same width on every island
+     * size. Lake and river shores do not count: only the sea coast
+     * is beach. Far inland the radial value is returned as is; it is
+     * an upper bound and already far beyond any beach band.
+     */
+    shoreDistance(x, z) {
+      var theta = Math.atan2(z, x), r = Math.hypot(x, z);
+      var radial = this.coastRadius(theta) - r;
+      if (radial > 260 || radial < -260) return radial;
+      var self = this, best = Infinity, bestAngle = theta;
+      function probe(angle) {
+        var cr = self.coastRadius(angle);
+        var d = Math.hypot(x - Math.cos(angle) * cr, z - Math.sin(angle) * cr);
+        if (d < best) { best = d; bestAngle = angle; }
+      }
+      var step = Math.min(0.5, 320 / Math.max(r, 200)) / 24;
+      for (var i = -24; i <= 24; i++) probe(theta + i * step);
+      for (var round = 0; round < 3; round++) {
+        step /= 5;
+        for (var k = -5; k <= 5; k++) probe(bestAngle + k * step);
+      }
+      return radial >= 0 ? best : -best;
     }
 
     moistureAt(x, z) {
@@ -668,8 +898,13 @@
      */
     riverChannelHalfWidth(river) {
       var valley = river.valley * (1 + 1.05 * river.ford);
-      return Math.min(
-        (5.5 + 6.0 * river.prog) * (1 + 0.85 * river.ford), valley * 0.62);
+      /* Narrow at the source, wider downstream as tributaries add
+         water; a tributary itself stays narrower than its main river
+         all the way to the join. The source width is also the floor
+         the height grid can still resolve as a channel. */
+      var half = lerp(4.1, 11.5 * (river.width || 1),
+        Math.pow(river.prog, 1.15));
+      return Math.min(half * (1 + 0.85 * river.ford), valley * 0.62);
     }
 
     /** Analytic height after lakes and river gorges are carved. */
@@ -687,17 +922,24 @@
         /* The valley widens and narrows; walls are steep in the narrows. */
         var wander = this.noise.value(x * 0.006 + 40.0, z * 0.006 + 13.0) * 0.45 +
           this.noise.value(x * 0.021 + 4.0, z * 0.021 + 53.0) * 0.22;
-        var valley = Math.min(river.valley + 50, river.valley * (1 + 1.05 * river.ford) * (1 + wander));
+        var valley = Math.min(river.valley + 70, river.valley * (1 + 1.55 * river.ford) * (1 + wander));
         var bed = river.bed + river.ford * 0.5;
         var channel = this.riverChannelHalfWidth(river);
         if (river.dist <= channel) {
           // The channel floor is the bed, even where the surrounding
           // terrain lies below it; otherwise the water ribbon would
-          // float above the ground and depth would be meaningless.
-          h = bed;
+          // float above the ground and depth would be meaningless. On
+          // steep reaches the floor sits a little below the bed: the
+          // height grid interpolates the falling channel and would
+          // otherwise poke through the water surface as dry riffles.
+          var gridStep = this.config.terrainSize / this.config.terrainSegments;
+          h = bed - clamp(river.grad, 0, 0.4) * gridStep * 0.6;
         } else if (h > bed && river.dist < valley) {
-          // Steep gorge walls away from fords, gentle banks at fords.
-          var exponent = clamp(1.75 - wander * 1.3, 1.15, 2.6) * (1 - 0.35 * river.ford);
+          // Steep gorge walls away from fords. At a ford the profile
+          // exponent grows instead: a wide flat apron at bed level
+          // that only rises far from the channel, so the crossing
+          // ramps gently instead of climbing the gorge wall.
+          var exponent = clamp(1.75 - wander * 1.3, 1.15, 2.6) * (1 + 0.9 * river.ford);
           var f = Math.pow((river.dist - channel) / (valley - channel), exponent);
           h = lerp(bed, h, f);
         }
@@ -746,7 +988,7 @@
             return sum / count;
           });
           points.forEach(function (point, index) {
-            point.h = clamp(smoothed[index], point.carved - 35, point.carved + 12);
+            point.h = clamp(smoothed[index], point.carved - 35, point.carved + 5);
           });
           // Trails meet at their ends, so both must arrive at ground level.
           var last = points[points.length - 1];
@@ -755,13 +997,13 @@
           for (var f = 1; f < points.length; f++) {
             var fd = Math.hypot(points[f].x - points[f - 1].x,
               points[f].z - points[f - 1].z);
-            points[f].h = clamp(clamp(points[f].h, points[f - 1].h - fd * maxGrade, points[f - 1].h + fd * maxGrade), points[f].carved - 35, points[f].carved + 12);
+            points[f].h = clamp(clamp(points[f].h, points[f - 1].h - fd * maxGrade, points[f - 1].h + fd * maxGrade), points[f].carved - 35, points[f].carved + 5);
           }
           last.h = last.carved;
           for (var b2 = points.length - 2; b2 >= 0; b2--) {
             var bd = Math.hypot(points[b2].x - points[b2 + 1].x,
               points[b2].z - points[b2 + 1].z);
-            points[b2].h = clamp(clamp(points[b2].h, points[b2 + 1].h - bd * maxGrade, points[b2 + 1].h + bd * maxGrade), points[b2].carved - 35, points[b2].carved + 12);
+            points[b2].h = clamp(clamp(points[b2].h, points[b2 + 1].h - bd * maxGrade, points[b2 + 1].h + bd * maxGrade), points[b2].carved - 35, points[b2].carved + 5);
           }
         }
         for (var s = 0; s < points.length - 1; s++) {
@@ -814,9 +1056,13 @@
         var river = this.riverInfo(x, z);
         // Never let a trail profile lower (or raise) the river channel
         // itself: the bed stays the bed, so water depth at the channel
-        // is the designed depth and fords stay wadeable.
+        // is the designed depth and fords stay wadeable. The ford
+        // widening does not count here - its flat apron is exactly
+        // where a trail ramp belongs, and on small islands trails run
+        // along that apron.
         var inChannel = river && !river.dry &&
-          river.dist <= this.riverChannelHalfWidth(river);
+          river.dist <= this.riverChannelHalfWidth(river) /
+            (1 + 0.85 * river.ford) * 1.05;
         if (!inChannel) {
           var blend = smooth(32, 7, trail.dist) * 0.97;
           h = lerp(h, trail.height, blend);
@@ -950,6 +1196,14 @@
         smooth(-0.68, 0.28, moisture), clamp(pineCountry, 0, 1));
       mask *= 1 - smooth(0.62, 1.12, this.slopeAt(x, z));
       mask *= 0.18 + 0.82 * smooth(0.992, 0.94, d);
+      // The low beach band belongs to the palms: streamed broadleaf and
+      // pine forest starts behind it instead of mixing into the palm
+      // groves. Measured in metres from the shoreline so the band is
+      // the same on every island size; high cliff coasts (h above the
+      // fade) keep their forest right up to the edge.
+      var shore = this.shoreDistance(x, z);
+      mask *= 1 - (1 - smooth(70, 102, shore)) *
+        (1 - smooth(8.5, 14, h)) * 0.97;
 
       var river = this.riverInfo(x, z);
       if (river) mask *= smooth(15, 38, river.dist);
