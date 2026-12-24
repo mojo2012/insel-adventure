@@ -24,9 +24,11 @@
 
   /* weight(site): site.dry 0/1, site.wet 0..1, site.high 0..1 */
   var KINDS = {
+    /* Apples are counted one by one: 10 to 20 a tree (apple-trees.js),
+       13 to 19 on a wild tree and 16 on a planted one. */
     apple: {
       trunk: 1, width: 1, crown: 1, squash: 0.72, spread: 1, side: 1, leaf: [[1, 1, 1]], bark: [1, 1, 1],
-      count: 64, drop: 0.088, colours: [0xd92323, 0xc21818, 0xe03428, 0xd8642c, 0xb8121e],
+      count: 16, drop: 0.088, colours: [0xd92323, 0xc21818, 0xe03428, 0xd8642c, 0xb8121e],
       weight: function (site) { return 1.3 - site.dry * 0.8; }
     },
     /* Slim and pointed. */

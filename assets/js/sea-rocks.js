@@ -26,19 +26,29 @@
 
   /**
    * Sea stack: radius 1 at the waterline (y = 0), top at y = 1, and a foot
-   * below the water. Hard and soft layers, vertical cracks, a notch cut by
-   * the waves and a broken top.
+   * below the water. Stacked blocks in angular sectors and height bands,
+   * some jutting over the ones below, hard and soft strata, deep fissures,
+   * a notch cut by the waves and a broken flat top - no smooth cone.
    */
   function stackRadius(seed, a, y) {
-    var lobes = 1 + 0.30 * around(seed, a, y, 0.9, 0.5) + 0.12 * around(seed + 9, a, y, 2.6, 0.8);
-    var crack = 1 - 0.16 * Math.pow(1 - Math.abs(around(seed + 4, a, y, 2.1, 0.25)), 7);
+    var lobes = 1 + 0.18 * around(seed, a, y, 0.9, 0.5) + 0.07 * around(seed + 9, a, y, 2.6, 0.8);
+    var crack = 1 - 0.20 * Math.pow(1 - Math.abs(around(seed + 4, a, y, 2.1, 0.25)), 7);
     var layer = y * 7 + 1.1 * around(seed + 2, a, y, 1, 1.4), step = layer - Math.floor(layer);
-    var bench = 1 + 0.028 * (smooth(0.1, 0.5, step) - smooth(0.75, 1, step)) * (0.5 + around(seed + 6, 0, Math.floor(layer), 0, 1.7));
-    var taper = y < 0 ? 1 - y * 0.8 : mix(1, 0.50 + 0.12 * Math.sin(seed), Math.pow(y, 0.8));
+    var bench = 1 + 0.055 * (smooth(0.08, 0.42, step) - smooth(0.68, 1, step)) * (0.5 + around(seed + 6, 0, Math.floor(layer), 0, 1.7));
+    /* Block sectors: sharp steps across, bounded steps up, fissured seams. */
+    var sectors = 6 + (seed % 3), u = (((a / 6.28319) % 1) + 1) % 1 * sectors;
+    var sector = Math.floor(u), fu = u - sector;
+    var band = Math.floor(y * 5.5 + 0.4 * around(seed + 2, a, y, 1, 1.2));
+    var here = around(seed + 61, sector * 1.37, band * 0.83, 0, 1);
+    var next = around(seed + 61, (sector + 1) % sectors * 1.37, band * 0.83, 0, 1);
+    var above = around(seed + 61, sector * 1.37, (band + 1) * 0.83, 0, 1);
+    var block = 1 + 0.13 * mix(mix(here, next, smooth(0.88, 1, fu)), above, smooth(0.78, 1, y * 5.5 - band));
+    var edge = Math.min(fu, 1 - fu) * 6.28319 / sectors;
+    block *= 1 - 0.09 * smooth(0.12, 0.0, edge);
+    var taper = y < 0 ? 1 - y * 0.8 : mix(1, 0.68 + 0.10 * Math.sin(seed), Math.pow(y, 0.9));
     var notch = 1 - 0.13 * smooth(0.09, 0.02, Math.abs(y - 0.035));
-    /* Broken blocks: facets with sharp steps between them. */
-    var block = 0.085 * around(seed + 21, a, y, 4.6, 3.1) + 0.030 * Math.sign(around(seed + 23, a, y, 3.4, 2.3)) + 0.035 * around(seed + 25, a, y, 11, 9);
-    return lobes * crack * bench * taper * notch * (1 + block);
+    var flake = 0.045 * around(seed + 21, a, y, 4.6, 3.1) + 0.02 * Math.sign(around(seed + 23, a, y, 3.4, 2.3));
+    return lobes * crack * bench * taper * notch * block * (1 + flake);
   }
   function stackGeometry(THREE, seed, coarse) {
     var around_ = coarse ? 23 : 46, up = coarse ? 22 : 44, pos = [], idx = [], i, k;
@@ -46,7 +56,7 @@
       for (k = 0; k < around_; k++) {
         var a = k / around_ * 6.28319, y = Math.min(1, -0.35 + 1.35 * i / up), r = stackRadius(seed, a, y);
         /* The last rings close the uneven top. */
-        if (i > up) r *= [0.72, 0.38, 0.001][i - up - 1];
+        if (i > up) r *= [0.84, 0.58, 0.001][i - up - 1];
         var top = y > 0.8 ? (y - 0.8) * 5 : 0;
         y += top * 0.16 * around(seed + 12, a, r * 2, r * 1.6 + 0.2, 1) + (i > up ? 0.02 * (i - up) : 0);
         pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
@@ -87,9 +97,13 @@
       var layer = 0.5 + 0.5 * Math.sin(y * 25 + 7 * around(seed + 33, a, y, 1.3, 3)), stain = around(seed + 35, a, y * 0.3, 6, 1);
       var tone = 0.92 + 0.07 * layer + 0.14 * stain + 0.22 * Math.max(0, nor.getY(i)) * smooth(0.4, 0.9, y);
       var wet = smooth(0.115, 0.045, y + wave), weed = smooth(0.06, 0.02, y + wave * 1.5);
-      col[i * 3] = tone * mix(1.04, 0.46, wet) * mix(1, 0.72, weed);
-      col[i * 3 + 1] = tone * mix(1.00, 0.44, wet) * mix(1, 0.94, weed);
-      col[i * 3 + 2] = tone * mix(0.94, 0.42, wet) * mix(1, 0.60, weed);
+      /* Moss on the top and ledges, pale lichen on bare faces. */
+      var moss = smooth(0.45, 0.85, nor.getY(i)) * smooth(0.25, 0.8, y) *
+        (0.65 + 0.35 * around(seed + 37, a, y * 2, 5, 1));
+      var lichen = smooth(0.55, 0.85, around(seed + 41, a, y * 3, 6, 1.6)) * (1 - moss) * (1 - wet);
+      col[i * 3] = tone * mix(mix(1.04, 0.46, wet) * mix(1, 0.72, weed), 0.48, moss) + lichen * 0.20;
+      col[i * 3 + 1] = tone * mix(mix(1.00, 0.44, wet) * mix(1, 0.94, weed), 0.68, moss) + lichen * 0.22;
+      col[i * 3 + 2] = tone * mix(mix(0.94, 0.42, wet) * mix(1, 0.60, weed), 0.32, moss) + lichen * 0.14;
     }
     g.setAttribute("color", new THREE.BufferAttribute(col, 3));
     return g;

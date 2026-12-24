@@ -21,6 +21,10 @@ test("every kind can be picked, eaten, stored, planted and saved", () => {
   assert.deepEqual(Object.keys(IA.Catalogs.treeFruit).sort(), FruitTrees.NAMES.slice().sort());
 });
 
+test("an apple tree carries 10 to 20 apples, not a bunch count", () => {
+  assert.ok(FruitTrees.KINDS.apple.count >= 10 && FruitTrees.KINDS.apple.count <= 20);
+});
+
 test("all kinds grow on the island, neighbours mostly share one", () => {
   const seen = new Set();
   let same = 0, total = 0;

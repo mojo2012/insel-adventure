@@ -40,7 +40,7 @@ test("E harvests on a palm; descending is a separate deliberate control", () => 
   const slideToggle = app.indexOf("climb.slide = !climb.slide");
   assert.ok(palmBranch > 0 && slideToggle > palmBranch);
   // Harvest animation, inventory gain, crown depletion and persistence.
-  assert.match(app, /climb\.pick = \{ t: 0, done: false \}/);
+  assert.match(app, /climb\.pick = \{ t: 0, done: false, kind: "palm", dur: 0\.9 \}/);
   assert.match(app, /pickNut\(c\.tree\)/);
   assert.match(app, /showNuts\(palm\);\s+gainItem\("coconut"/);
   assert.match(app, /palmNuts: palmNuts\.serialize\(\)/);

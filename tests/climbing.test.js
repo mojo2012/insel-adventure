@@ -27,12 +27,27 @@ test("falls hurt with their height", () => {
   assert.ok(ClimbRules.fallDamage(40) <= 95 && ClimbRules.fallDamage(40) > 90);
 });
 
-test("a rock has one height per spot, a flat top and firm walls", () => {
+test("a rock is stacked blocks with overhangs, a broken top and firm walls", () => {
   const r = rock(), field = new VineRockField([r], flat);
+  let overhangs = 0, rimMin = 1e9, rimMax = 0;
+  for (let k = 0; k < 48; k++) {
+    const a = k / 48 * Math.PI * 2;
+    let last = r.radiusAt(a, -2);
+    for (let y = -1.5; y <= r.h; y += 0.45) {
+      const d = r.radiusAt(a, y);
+      if (d > last + 0.05) overhangs++;
+      assert.ok(Math.abs(d - last) < 0.75, "blocks step, they do not float");
+      assert.ok(d > r.r * 0.3 && d < r.r * 1.45, "the tower keeps its girth");
+      last = d;
+    }
+    rimMin = Math.min(rimMin, r.radiusAt(a, r.h));
+    rimMax = Math.max(rimMax, r.radiusAt(a, r.h));
+  }
+  assert.ok(overhangs > 40, "blocks jut out over the ones below: " + overhangs);
+  assert.ok(rimMax > r.r * 0.55, "the top is a broken plateau, not a cone point");
+  assert.ok(rimMax - rimMin > 0.8, "the crest is uneven block by block");
   for (let k = 0; k < 24; k++) {
     const a = k / 24 * Math.PI * 2;
-    let last = 1e9;
-    for (let y = -2; y <= r.h; y += 0.5) { const d = r.radiusAt(a, y); assert.ok(d <= last + 1e-6); last = d; }
     const top = r.heightAt(r.x + Math.cos(a) * 1.5, r.z + Math.sin(a) * 1.5);
     assert.ok(Math.abs(top - 17) < 0.8);
     /* Walking into the wall from outside stops in front of it. */

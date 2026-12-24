@@ -23,11 +23,22 @@ rivers, lakes, wells and seep pits you dug yourself (seawater does not help — 
 so when you actually try to drink or fill your vessel in the sea,
 never just for approaching, wading, swimming or diving), carry water in a
 drinking vessel made from a coconut, and rest or lie down to recover
-your stamina after long walks. Tall rocks overgrown with vines can be
-climbed safely with E and W/S as long as your stamina lasts. Bare rock
+your stamina after long walks. Tall rock formations of stacked, fissured sandstone blocks - some
+jutting out over the ones below, with strata ledges, moss, lichen and
+scree at the foot - overgrown with vines can be climbed safely with E and W/S as long as your stamina lasts. Bare rock
 faces can be climbed too, but every metre a hold may break — more often
 when you are tired or in the rain — and the fall hurts with its height.
 Trails, ramps, saddles, fords and log bridges are the safer way.
+Whenever a tool is in hand, a 120-degree sector on the ground in front
+of you shows where it can act (Mockup B: very light fill, dashed side
+lines and a dashed outer reach arc, following the terrain). The reach
+is the tool's own - a few metres for blades and digging tools, the
+cast for the rod, far for the bow. The sector is greenish while a
+valid target or context for the tool is inside it (a tree for the axe,
+water for the rod, game for bow and spear, diggable ground for the
+shovel) and reddish while there is none, and a valid target keeps its
+highlight ring. Empty hand, dialogs, swimming, diving, climbing and
+resting hide the sector.
 At a tree the hand decides what E does: the axe fells it, the empty hand
 climbs it, any other tool opens a menu to choose from. G opens the choice
 wherever more than one action is possible. In the crown you can catch your
@@ -38,6 +49,25 @@ while you stay up there; they grow back after two days and the picked
 state is saved. Coming down a palm is deliberate: S (or the joystick
 down) climbs down slowly, and G or the touch "Hinunterrutschen" button
 slides down on purpose.
+Every apple tree carries 10 to 20 visible apples (planted ones 16, at
+their original size). E at the trunk shakes the tree: the crown sways
+and a few apples fall, bounce and roll over the ground, where they are
+picked up one by one. Shaking can be repeated, but fewer apples fall
+every time and never all of them — a reserve hangs too firm to shake
+loose. For those, climb the tree with the empty hand (or G) and press
+E quite at the top of the crown: that picks every apple still hanging
+at once, and like on a palm E never slides you down; descending stays
+deliberate with S, G or the touch button. Planted apple trees follow
+the same rules and can be climbed once they are grown. Which apples
+are missing on which tree, and the fallen apples on the ground, are
+saved; picked apples grow back one after another over the following
+days.
+Apple trees are one of eight fruit and nut trees: pear, plum, cherry,
+orange, walnut, chestnut and hazelnut grow in groves where the ground
+suits them, each with its own shape, and their fruit hangs on the leaf
+sprays of the crown. E at the trunk picks the fruit of those kinds
+(only the fruit disappears); every kind can be eaten, stored in the
+cabinet and planted in a pit, where it grows into its own tree.
 Sleeping works by day and night at a mat, bed, hut or house: E opens
 "Wie lange möchtest du schlafen?" with "Bis zum Abend" (19:00), "Bis zum
 Morgen" (07:00), "Bis zum Mittag" (12:00), 3, 8 or 12 hours, each showing
@@ -373,6 +403,16 @@ fields with about 345 extra smashable boulders, roughly 1,030 extra
 gatherable stone piles and about 3,850 scree/medium rocks on top of
 the original stone — around three times as many boulders and stone
 piles in total (counts scale with island area).
+Both banks of every river and tributary are dressed along their whole
+meandering course as well: extra reed clumps in the shallows and on the
+wet bank edge where the water is calm (cuttable, regrowing like the
+others), scree and medium rocks at the waterline, and hammer-smashable
+boulders and gatherable stone piles on the dry bank above, more of them
+where the reach is steep. Cluster noise leaves open stretches to drink,
+fish and swim, and fords, log bridges, trails, the spawn and landmark
+clearings stay free; the new clumps, boulders and piles are appended
+after the original generation with their own seeded RNG, so the numbers
+in older save games stay valid.
 
 All visible stone shares one procedural PBR-style rock surface (no external
 texture assets): boulders, medium rocks, scree, gatherable piles, stone
@@ -825,8 +865,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/deadwood.js` — `DeadwoodRules`: where old trunks lie, derived from
   the place alone, so nothing is saved; `StormRules`: when and which way a
   storm fells a tree (both domain, no DOM); `Deadwood` draws the old trunks
-- `assets/js/vine-rocks.js` — tall rocks overgrown with vines: `TowerRock` is
-  one table of radii that mesh, collision, ground and climbing share
+- `assets/js/vine-rocks.js` — tall rocks overgrown with vines: stacked
+  block sectors in height bands with overhangs, fissures, strata,
+  shoulders, a broken crest and scree; `TowerRock` is one table of radii
+  that mesh (near and far), collision, ground and climbing share
 - `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in
   and by the sea; own random sequence, instanced in sectors
 - `assets/js/distant-islands.js` — `DistantIslands`: the horizon
