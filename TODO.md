@@ -72,6 +72,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] More tree variations (`tree-species.js`).
 - [x] Large boulders overgrown with vines that can be climbed safely
       (`vine-rocks.js`).
+- [x] Crags with cracks, ledges and overhangs on the mountain sides, dwarf pines
+      and fallen blocks (`crags.js`).
+- [ ] Measure the mountains with their crags on a real GPU.
 - [x] Climbing on bare rock faces, with a high risk of falling and losing
       health (`climbing.js`).
 - [x] Climbing trees with the empty hand, choice of actions with G,

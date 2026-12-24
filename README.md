@@ -274,6 +274,13 @@ trails is moved along with it (`TerrainModel.place`).
   slope, aspect and moisture - alpine grass, moss, lichen, scree
   tongues, soil in gullies and strata - with patchy shrubs, embedded
   outcrops, scree and small pines on ledges.
+- **Crags** (`crags.js`): rock breaks through the mountain sides in bands along
+  the slope - broken faces with cracks, ledges, niches and overhangs, split
+  pillars and tilted slabs on ridges, more of it the steeper the ground. Dwarf
+  pines and shrubs hold on to the ledges, blocks that broke off lie at the
+  foot, pines and leafy trees grow beside. The rock is solid: one bumps into
+  it, stands on it and shelters below an overhang. It leaves trails, rivers,
+  lakes, caves and landmarks free, and gives way to buildings in older saves.
 - **Trenches** (`trenches.js`): with the shovel in hand `2` switches between
   digging a hole, digging a trench and filling a trench in. A trench is real
   ground, up to 1.8 m deep: one walks through it, and grass goes. Where it
@@ -955,6 +962,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/deadwood.js` — `DeadwoodRules`: where old trunks lie, derived from
   the place alone, so nothing is saved; `StormRules`: when and which way a
   storm fells a tree (both domain, no DOM); `Deadwood` draws the old trunks
+- `assets/js/crags.js` — `Crags`: `build` makes the shapes out of blocks (from
+  which mesh, collision, floor and ledges come), `plan` finds the places,
+  `CragField` answers what stands where (all domain, no DOM); `geometry` builds
+  a detailed mesh for close by and plain boxes for farther away
 - `assets/js/vine-rocks.js` — tall rocks overgrown with vines: stacked
   block sectors in height bands with overhangs, fissures, strata,
   shoulders, a broken crest and scree; `TowerRock` is one table of radii
