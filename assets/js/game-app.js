@@ -1017,7 +1017,7 @@ class InstanceBatcher {
     this.dummy.position.set(entry.x + (entry.ox || 0), entry.y, entry.z + (entry.oz || 0));
     this.dummy.quaternion.copy(entry.q);
     var f = entry.gone ? 0.0001 : factor == null ? 1 : Math.max(factor, 0.0001);
-    this.dummy.scale.set(entry.sx * f, entry.sy * f, entry.sz * f);
+    this.dummy.scale.set(entry.sx * f, entry.sy * f * (entry.stubble || 1), entry.sz * f);
     this.dummy.updateMatrix();
     entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
     entry.mesh.instanceMatrix.needsUpdate = true;
@@ -2219,13 +2219,16 @@ function addUnderstory(x, z, s) {
   }
 }
 var REED_COLS = [0xffffff, 0xe6f0d8, 0xffeec4, 0xd2dfc4];
+var reedBeds = new IA.ReedBeds();
 function addReedCluster(x, z) {
+  var entries = [];
   for (var i = 0; i < 4; i++) {
     var rx = x + (rng() - 0.5) * 1.1, rz = z + (rng() - 0.5) * 1.1;
-    addInstance("reed", rx, groundH(rx, rz) - 0.15, rz,
+    entries.push(addInstance("reed", rx, groundH(rx, rz) - 0.15, rz,
       qEuler((rng() - 0.5) * 0.22, rng() * 3, (rng() - 0.5) * 0.22),
-      1.5 + rng(), 1.15 + rng() * 0.9, 1.5 + rng(), pick(REED_COLS));
+      1.5 + rng(), 1.15 + rng() * 0.9, 1.5 + rng(), pick(REED_COLS)));
   }
+  reedBeds.add(x, z, entries);
 }
 function addRock(x, z, s) {
   if (siteTaken(x, z, s)) return;
@@ -2460,9 +2463,9 @@ function addRock(x, z, s) {
         var bx = lk.x + dx * (bd + row * 1.3) + (beltRng() - 0.5) * 1.6, bz = lk.z + dz * (bd + row * 1.3) + (beltRng() - 0.5) * 1.6;
         var by = groundH(bx, bz), wide = 1.5 + beltRng() * 0.9;
         if (by > lk.level + 0.35 || by < lk.level - 1.1) continue;
-        addInstance("reed", bx, by - 0.1, bz,
+        reedBeds.add(bx, bz, [addInstance("reed", bx, by - 0.1, bz,
           qEuler((beltRng() - 0.5) * 0.16, beltRng() * 6, (beltRng() - 0.5) * 0.16),
-          wide, 1.2 + beltRng() * 0.7, wide, REED_COLS[Math.floor(beltRng() * REED_COLS.length)]);
+          wide, 1.2 + beltRng() * 0.7, wide, REED_COLS[Math.floor(beltRng() * REED_COLS.length)])]);
       }
     }
   });
@@ -3458,7 +3461,7 @@ function buildingClearings() {
   var list = huts.map(function (h) {
     return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return hutInside(h, x, z, 0.35); } };
   });
-  [[campfires, 1.6], [mats, 1.3], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35]].forEach(function (kind) {
+  [[campfires, 1.6], [mats, 1.6], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35]].forEach(function (kind) {
     kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
   });
   return list;
@@ -5037,29 +5040,17 @@ function collideHutWalls(px, pz) {
   }
   return { x: px, z: pz };
 }
-/* Small mat: woven sleeping mat that follows the slope. */
+/* Sleeping mat of bound reeds; every stalk follows the ground. */
+var reedMatMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 function buildMat(x, z, rotY) {
-  var g = new THREE.Group();
-  var cols = [0xc2a15a, 0xa8834a, 0x7d9a52, 0xc2a15a, 0xb3552e, 0xc2a15a, 0xa8834a];
-  for (var i = 0; i < 7; i++) {
-    var strip = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 2.5), mat(cols[i], 1));
-    strip.position.set(-1.02 + i * 0.34, 0.035, 0);
-    strip.castShadow = true; strip.receiveShadow = true;
-    g.add(strip);
-  }
-  var roll = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 2.3, 10), mat(0xa8834a, 1));
-  roll.rotation.x = Math.PI / 2;
-  roll.position.set(0, 0.17, -1.05);
-  roll.castShadow = true;
-  g.add(roll);
-  var pillow = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.20, 0.55), mat(0xf0e7d3, 1));
-  pillow.position.set(0, 0.16, -0.78);
-  pillow.castShadow = true;
-  g.add(pillow);
-  g.position.set(x, groundH(x, z) + 0.02, z);
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
-    groundNormal(x, z).clone());
-  g.rotateY(rotY);
+  var y = groundH(x, z), c = Math.cos(rotY), sn = Math.sin(rotY);
+  var shape = IA.ReedMat.build(function (lx, lz) { return groundH(x + lx * c + lz * sn, z - lx * sn + lz * c) - y; },
+    Math.round(Math.abs(x * 13 + z * 7)) + 1);
+  var g = new THREE.Mesh(IA.MeshTools.bufferGeometry(THREE, { position: shape.position, normal: shape.normal, color: shape.color }, shape.index),
+    reedMatMaterial);
+  g.castShadow = g.receiveShadow = true;
+  g.position.set(x, y + 0.015, z);
+  g.rotation.y = rotY;
   scene.add(g);
   var m = { x: x, z: z, rot: rotY, group: g, kind: "mat" };
   mats.push(m);
@@ -5429,7 +5420,9 @@ var ICONS = {
   fire: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M16 2c2 5 8 8.5 8 15a8 8 0 1 1-16 0c0-4 2.4-6.6 4.4-9.4.7 2 1.8 3.2 3.6 4C15.4 8.4 15.2 5 16 2z" fill="#f59a23"/><path d="M16 13c1.2 2.6 4 4.2 4 7.4a4 4 0 1 1-8 0c0-3.2 2.8-4.8 4-7.4z" fill="#ffd23e"/></svg>',
   hut: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M3 15 16 4l13 11-2.4 2.6L16 8.4 5.4 17.6z" fill="#c2a15a"/><rect x="8" y="16" width="16" height="11" fill="#9a7448"/><rect x="13.5" y="19" width="5" height="8" fill="#4a3820"/><path d="M8 20h16M8 23.5h16" stroke="#75543a" stroke-width="1.3"/></svg>',
   house: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M2 14 16 3l14 11-2.4 2.6L16 7.4 4.4 16.6z" fill="#9a4a38"/><rect x="6" y="15" width="20" height="13" fill="#e6d9bd"/><rect x="13.5" y="19" width="5" height="9" fill="#5f4128"/><rect x="8" y="18" width="4" height="4" fill="#ffd98a"/><rect x="20" y="18" width="4" height="4" fill="#ffd98a"/><rect x="22" y="5" width="3.4" height="6" fill="#8d7a6a"/></svg>',
-  mat: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="3" y="12" width="26" height="11" rx="2" fill="#c2a15a"/><path d="M8 12v11M13 12v11M18 12v11M23 12v11" stroke="#a8834a" stroke-width="2.4"/><rect x="5" y="8" width="9" height="5" rx="2.4" fill="#f0e7d3"/></svg>',
+  mat: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M9 7h20l-6 19H3z" fill="#c9a862"/><path d="M8.2 9.6h20M7.4 12.2h20M6.6 14.8h20M5.8 17.4h20M5 20h20M4.2 22.6h20" stroke="#a07f42" stroke-width="1"/><path d="m13 7-6 19M19 7l-6 19M25 7l-6 19" stroke="#6b4f2a" stroke-width="1.1"/><rect x="8" y="4" width="22" height="5" rx="2.5" fill="#dcbf7c" stroke="#8a6a35" stroke-width=".8"/></svg>',
+  sleepMat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 9h17v14H8z" fill="#c9a862"/><path d="M8 11.8h17M8 14.6h17M8 17.4h17M8 20.2h17" stroke="#a07f42" stroke-width="1"/><ellipse cx="25" cy="16" rx="3.6" ry="7" fill="#dcbf7c"/><path d="M25 11.4c2.6 1.4 2.6 7.6 0 9.2-2-1-2-6 0-6.4 1 .4 1 3 0 3.6" fill="none" stroke="#7d5f30" stroke-width="1.1"/><path d="M8 9c-3 2-3 12 0 14" fill="#b8954f"/><path d="M12 8.6v14.8M19.5 8.6v14.8" stroke="#6b4f2a" stroke-width="1.8"/></svg>',
+  reed: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 29C10 20 9 14 7 8M16 29V6M21 29c1-9 2-14 4-19" stroke="#7f9a4c" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M15 28C13 20 10 17 5 16c4 3 7 7 8 12zM18 28c1-9 4-12 9-14-4 4-6 8-7 14z" fill="#94ad5a"/><rect x="14" y="4" width="4" height="9" rx="2" fill="#7a4a26"/><rect x="5" y="6" width="3.6" height="7.5" rx="1.8" fill="#8a552d" transform="rotate(-12 7 10)"/></svg>',
   well: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="6" y="7" width="2.8" height="17" fill="#7c4a26"/><rect x="23.2" y="7" width="2.8" height="17" fill="#7c4a26"/><path d="M4 9 16 2.5 28 9" fill="none" stroke="#8a4f35" stroke-width="3" stroke-linecap="round"/><rect x="8.8" y="10.5" width="14.4" height="2.4" fill="#9a6b3f"/><path d="M16 13v4.5" stroke="#5f4128" stroke-width="1.5"/><path d="M13.8 17.5h4.4l-.8 3.6h-2.8z" fill="#6b4a2c"/><ellipse cx="16" cy="26.5" rx="11" ry="3.8" fill="#8d979f"/><ellipse cx="16" cy="25.5" rx="8.6" ry="2.7" fill="#3f9ec9"/></svg>',
   cabinet: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="4" y="3" width="24" height="3" rx="1" fill="#6d4423"/><rect x="6" y="6" width="20" height="21" fill="#8a5a33"/><rect x="8" y="8.5" width="7" height="7.5" fill="#a06a3a"/><rect x="17" y="8.5" width="7" height="7.5" fill="#96622f"/><rect x="8" y="17.5" width="7" height="7" fill="#96622f"/><rect x="17" y="17.5" width="7" height="7" fill="#a06a3a"/><path d="M16 6v21" stroke="#5f3d1e" stroke-width="1.6"/><circle cx="14.2" cy="16.5" r="1.3" fill="#3d2c1a"/><circle cx="17.8" cy="16.5" r="1.3" fill="#3d2c1a"/><rect x="5" y="27" width="22" height="2.4" fill="#6d4423"/></svg>',
   vessel: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 11h20c0 8-4.4 14-10 14S6 19 6 11z" fill="#6b4a2c"/><ellipse cx="16" cy="11" rx="10" ry="3.2" fill="#f3ead8"/><ellipse cx="16" cy="11" rx="8.2" ry="2.3" fill="#4fc3e8"/><path d="M9 17c1.6 2.6 4 4 7 4" stroke="#8a6238" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
@@ -5525,7 +5518,7 @@ var INV_ITEMS = ["coconut", "apple", "berry", "fish", "crab",
   "starfish", "shell",
   "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
   "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-  "wood", "stone", "birchBark", "clay", "clayPot", "birchGlue",
+  "wood", "stone", "reed", "birchBark", "clay", "clayPot", "birchGlue", "sleepMat",
   "axe", "shovel", "hammer", "rod", "knife", "vessel"];
 var INV_SLOTS = 32;
 var invSelected = "coconut";
@@ -5572,14 +5565,16 @@ function invItemInfo(type) {
   else if (type === "clay") desc = "Beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See. Aus 3 Lehm formst du ein Tongefäß. Im Schrank einlagerbar.";
   else if (type === "clayPot") desc = "Arbeitsgefäß aus Lehm zum Birkenkleber-Herstellen am Lagerfeuer — kein Trinkgefäß, es wird dabei nicht verbraucht. Im Schrank einlagerbar.";
   else if (type === "birchGlue") desc = "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen — für spätere Rezepte. Im Schrank einlagerbar.";
+  else if (type === "reed") desc = "Am Ufer von Seen und Flüssen mit dem Messer geschnitten. Baumaterial: Aus 6 Schilf bindest du eine Matte. Im Schrank einlagerbar.";
+  else if (type === "sleepMat") desc = "Eingerollte Schilfmatte. Auslegen, darauf schlafen und wieder mitnehmen. Im Schrank einlagerbar.";
   else if (food) desc = "Essen gegen Hunger" +
     (type === "coconut" ? " und Durst" : "") + ". Im Schrank einlagerbar.";
   else desc = "Baumaterial für Werkzeuge und Bauwerke. Im Schrank einlagerbar.";
   return {
     name: item.plural, count: String(S.inv[type] || 0), owned: true,
     desc: desc,
-    action: food ? "Essen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
-    actionKind: food ? "eat" : "none"
+    action: food ? "Essen" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
+    actionKind: food ? "eat" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : "none"
   };
 }
 function refreshInventoryPanel(force) {
@@ -5636,6 +5631,8 @@ function inventoryAction(type) {
   if (kind === "eat") { eat(type); refreshInventoryPanel(true); }
   else if (kind === "equip") { equipTool(type, true); refreshInventoryPanel(true); }
   else if (kind === "vessel") { vesselAction(); refreshInventoryPanel(true); }
+  else if (kind === "layMat") { toggleInventory(false); layMat(); }
+  else if (kind === "craftMat") { toggleInventory(false); openBuildTab("furniture"); }
   else if (kind === "craftTool") { toggleInventory(false); openBuildTab("tools"); }
   else if (kind === "craftVessel") { toggleInventory(false); openBuildTab("supplies"); }
 }
@@ -5719,7 +5716,7 @@ function refreshRail() {
 })();
 
 var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
-  clay: "Lehm", birchBark: "Birkenrinde" };
+  clay: "Lehm", birchBark: "Birkenrinde", reed: "Schilf" };
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
@@ -5960,7 +5957,7 @@ function startLargeBuild(key, spot, rotY) {
   activeBuild = {
     key: key, x: spot.x, z: spot.z, rot: rotY,
     duration: b.buildTime, progress: 0,
-    cost: { wood: b.cost.wood || 0, stone: b.cost.stone || 0 },
+    cost: Object.assign({}, b.cost),
     site: site,
     collider: addCollider(spot.x, spot.z,
       Math.max(0.9, (BUILD_RADIUS[key] || 2) * 0.82), true)
@@ -6000,7 +5997,7 @@ function completeLargeBuild() {
   toast(key === "fire"
     ? (campfires.length > 1 ? "Noch ein Lagerfeuer! So kommst du auch weit weg vom Strand durch die Nacht."
       : "Lagerfeuer brennt! Bleibe in der Nacht in der Nähe.")
-    : key === "mat" ? "Matte liegt bereit. In der Nacht kannst du hier schlafen."
+    : key === "mat" ? "Matte liegt bereit. Schlafen mit E, einrollen und mitnehmen mit G."
     : key === "bed" ? "Bett steht! Hier schläfst du besonders gut."
     : key === "cabinet" ? "Dein Schrank steht! Gehe hin und öffne ihn mit Taste E, um Vorräte einzulagern."
     : key === "well" ? "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen."
@@ -6340,7 +6337,7 @@ function buildingBuildCard(key) {
 }
 function refreshBuildPanel(force) {
   var sig = buildTab + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
-    "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," +
+    "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," + (S.inv.reed || 0) + "," +
     (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," +
     (nearCampfire() ? 1 : 0) +
     "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
@@ -7984,6 +7981,88 @@ function pruneBark() {
     }
   });
 }
+/* ================= Reeds and the mat made of them ================= */
+var REED_REACH = 2.4;
+/** Shows clumps as they are: full grown, or cut down to the stubble. */
+function showReeds(clumps) {
+  clumps.forEach(function (clump) {
+    clump.entries.forEach(function (entry) {
+      entry.stubble = reedBeds.isCut(clump.id) ? 0.15 : 1;
+      if (entry.mesh) writeEntry(entry);
+    });
+  });
+}
+function cutReed(clump) {
+  if (!clump || reedBeds.isCut(clump.id)) return;
+  if (!S.tools.knife) {
+    toast("Zum Schilfschneiden brauchst du ein Messer (1 Holz, 1 Stein — Taste B).");
+    sfx.denied();
+    return;
+  }
+  if (S.stamina < 2) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  if (S.tools.equipped !== "knife") equipTool("knife", false);
+  beginAction("cut", { x: clump.x, z: clump.z, r: 0.2 }, function () {
+    var got = reedBeds.cut(clump.id, absHours());
+    if (!got) return;
+    showReeds([clump]);
+    S.stamina = clamp(S.stamina - 2, 0, 100);
+    S.inv.reed = (S.inv.reed || 0) + got;
+    bumpChip("reed");
+    noiseBurst(0.18, 3200, 0.14);
+    chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 9, 1.2, 1.4);
+    var need = BUILDINGS.mat.cost.reed;
+    toast("+" + got + " Schilf" + (S.inv.reed < need ? " — für eine Matte brauchst du " + need + " (du hast " + S.inv.reed + ")."
+      : " (" + S.inv.reed + ") — genug für eine Matte, Taste B."));
+    refreshHUD();
+    saveGame("action");
+  });
+}
+function clearForMat(spot) {
+  clearFelledTrees(spot.x, spot.z, BUILD_RADIUS.mat + 0.4);
+  forestStreamer.addExclusion(spot.x, spot.z, 3.0);
+}
+/** Unroll a mat from the inventory right in front of the player. */
+function layMat() {
+  if (S.mode !== "playing" || S.sleeping || climb || S.swimming || !(S.inv.sleepMat > 0)) return;
+  var spot = { x: S.px + Math.sin(S.face) * 2.1, z: S.pz + Math.cos(S.face) * 2.1 };
+  if (!spotValid(spot, "mat")) {
+    toast("Hier ist kein Platz für die Matte — suche dir eine freie, ebene Stelle an Land.");
+    sfx.denied();
+    return;
+  }
+  endResting();
+  S.inv.sleepMat--;
+  clearForMat(spot);
+  buildMat(spot.x, spot.z, Math.atan2(S.px - spot.x, S.pz - spot.z));
+  sfx.build();
+  toast("Matte ausgerollt. Hier kannst du schlafen.");
+  refreshHUD();
+  saveGame("action");
+}
+/** Roll a mat up again and carry it along. */
+function takeMat(m) {
+  if (mats.indexOf(m) < 0 || S.sleeping) return;
+  beginAction("pick", { x: m.x, z: m.z, r: 0.35 }, function () {
+    var at = mats.indexOf(m);
+    if (at < 0) return;
+    mats.splice(at, 1);
+    scene.remove(m.group);
+    m.group.geometry.dispose();
+    S.inv.sleepMat = (S.inv.sleepMat || 0) + 1;
+    bumpChip("sleepMat");
+    sfx.pickup();
+    toast("Matte eingerollt und eingepackt. Auslegen im Inventar (Taste I).");
+    refreshHUD();
+    saveGame("action");
+  });
+}
+function takeMatChoice(m) {
+  return { icon: ICONS.sleepMat, title: "Matte einrollen", desc: "Nimmt die Matte ins Inventar. Du kannst sie woanders wieder auslegen.", enabled: true, run: function () { takeMat(m); } };
+}
 /** Cut one strip of bark from a living birch with the knife. */
 function cutBark(tree) {
   if (!tree || tree.felled || !isBirch(tree)) return;
@@ -8077,6 +8156,7 @@ function chopStreamedTree(tree) {
 function regrowCheck() {
   var now = absHours();
   pruneBark();
+  showReeds(reedBeds.regrown(absHours()));
   forestStreamer.regrow(now);
   palmTrees.forEach(showNuts);
   treeRegistry.forEach(function (tree) {
@@ -8844,6 +8924,18 @@ function actionsHere() {
       : "Mit der Axt, noch " + tree.hp + (tree.hp === 1 ? " Schlag." : " Schläge."), enabled: S.tools.axe && S.stamina >= 4,
       run: function () { equipTool("axe", false); chopTree(tree); } });
   }
+  if (S.nearReed) {
+    var clump = S.nearReed;
+    list.push({ icon: ICONS.reed, title: "Schilf schneiden",
+      desc: !S.tools.knife ? "Dafür brauchst du ein Messer (1 Holz, 1 Stein — Taste B)."
+        : S.stamina < 2 ? "Dafür bist du zu erschöpft." : "Mit dem Messer. Baumaterial, zum Beispiel für eine Matte.",
+      enabled: S.tools.knife && S.stamina >= 2, run: function () { cutReed(clump); } });
+  }
+  if (S.nearSleep && S.nearSleep.kind === "mat") {
+    var bedroll = S.nearSleep;
+    list.push({ icon: ICONS.mat, title: "Auf der Matte schlafen", desc: "Dauer im nächsten Schritt wählen.", enabled: true, run: function () { openSleepMenu(bedroll); } });
+    list.push(takeMatChoice(bedroll.ref));
+  }
   if (nearCampfire()) {
     var glueOption = IA.BirchRules.recipeOption("birchGlue", {
       inv: S.inv, nearFire: true
@@ -9085,6 +9177,7 @@ function openSleepMenu(spot) {
         run: function () { sleepAt(spot, plan); }
       }));
     });
+    if (spot.kind === "mat" && spot.ref) wrap.appendChild(menuChoiceButton(takeMatChoice(spot.ref)));
     wrap.appendChild(menuChoiceButton({
       icon: "",
       title: "Abbrechen",
@@ -9216,6 +9309,9 @@ function interact() {
   else if (act.kind === "collect") collect(act.node);
   else if (act.kind === "chop") chopTree(act.tree);
   else if (act.kind === "cutBark") cutBark(act.tree);
+  else if (act.kind === "cutReed") cutReed(act.clump);
+  else if (act.kind === "equipKnife") equipTool("knife", true);
+  else if (act.kind === "craftKnife") openBuildTab("tools");
   else if (act.kind === "glue") openBuildTab("supplies");
   else if (act.kind === "cutUp") cutWindfall(act.windfall);
   else if (act.kind === "pitMenu") openPitMenu(act.hole);
@@ -9332,6 +9428,7 @@ function resetGame() {
   wildlife.reset();
   forage.reset();
   palmNuts.reset();
+  showReeds(reedBeds.reset());
   palmTrees.forEach(showNuts);
   removeConstructionSite();
   activeBuild = null;
@@ -9474,11 +9571,13 @@ function saveGame(reason) {
       buttercup: S.inv.buttercup || 0, lavender: S.inv.lavender || 0,
       clover: S.inv.clover || 0,
       birchBark: S.inv.birchBark || 0, clay: S.inv.clay || 0,
-      clayPot: S.inv.clayPot || 0, birchGlue: S.inv.birchGlue || 0 },
+      clayPot: S.inv.clayPot || 0, birchGlue: S.inv.birchGlue || 0,
+      reed: S.inv.reed || 0, sleepMat: S.inv.sleepMat || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     forageCollected: forage.serializeCollected(),
     palmNuts: palmNuts.serialize(),
+    reeds: reedBeds.serialize(),
     announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
@@ -9733,6 +9832,7 @@ function applySave(d) {
     });
   }
   palmNuts.restore(sameWorld ? d.palmNuts : null, absHours());
+  showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
   updatePlanted();
   regrowCheck();
   cleanupOverlappingPits();
@@ -10358,6 +10458,7 @@ function nearestInteract() {
   S.nearCabinet = nearestCabinet(3.4);
   S.nearBoulder = nearestBoulder();
   S.nearSleep = nearestSleepSpot();
+  S.nearReed = S.swimming || climb ? null : reedBeds.nearest(S.px, S.pz, REED_REACH);
   S.nearHut = S.nearSleep && S.nearSleep.ref ? S.nearSleep.ref : null;
   S.nearAction = null;
   var i, dx, dz, d;
@@ -10516,6 +10617,9 @@ function nearestInteract() {
       prompt: "<b>E</b> — " + forageLabel + " pflücken" +
         (foragePickup.type === "flyAgaric" ? " (giftig — nicht essen!)" : ""),
       x: foragePickup.x, z: foragePickup.z, ringScale: 0.55 };
+  } else if (S.nearReed && S.tools.knife && S.tools.equipped === "knife") {
+    act = { kind: "cutReed", clump: S.nearReed, label: "Schilf schneiden", prompt: "<b>E</b> — Schilf schneiden",
+      x: S.nearReed.x, z: S.nearReed.z, ringScale: 0.9 };
   } else if (S.diving) {
     act = { kind: "diveSearch", label: "Am Grund suchen",
       prompt: "<b>E</b> — am Grund suchen. Sichtbare Muscheln, Seesterne und Krebse findest du fast sicher, sonst nur selten etwas. <b>Leertaste</b> — auftauchen.",
@@ -10634,10 +10738,17 @@ function nearestInteract() {
           prompt: "<b>E</b> — Loch graben",
           x: spot.x, z: spot.z, ringScale: 1.1 };
   }
+  if (S.nearReed && (!act || act.kind === "fill" || act.kind === "drink")) {
+    /* Reeds stand where one drinks: mention them, but leave the water first. */
+    var reedHint = S.tools.knife ? "<b>5</b> — Messer nehmen und Schilf schneiden" : "Schilf: zum Schneiden brauchst du ein Messer (Taste <b>B</b>)";
+    if (act) act.prompt += " · " + reedHint;
+    else act = { kind: S.tools.knife ? "equipKnife" : "craftKnife", label: S.tools.knife ? "Messer nehmen" : "Messer herstellen", prompt: reedHint,
+      x: S.nearReed.x, z: S.nearReed.z, ringScale: 0.9 };
+  }
   S.nearAction = act;
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
     climb.surface.tree && !climb.done && !climb.pick);
-  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall) && actionsHere().length > 1;
+  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall || S.nearReed || act.kind === "sleep") && actionsHere().length > 1;
   $("btnMore").style.display = more ? "" : "none";
   /* Descending gets its own touch button; jump/rest make room for it. */
   $("btnDescend").style.display = climbChoice ? "flex" : "none";

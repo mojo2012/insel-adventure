@@ -214,6 +214,8 @@
       lavender: { label: "Lavendel", plural: "Lavendel", give: 1, respawn: 280, verb: "pflücken" },
       clover: { label: "Kleeblüte", plural: "Kleeblüten", give: 1, respawn: 240, verb: "pflücken" },
       birchBark: { label: "Birkenrinde", plural: "Birkenrinde", give: 1, respawn: 0, verb: "schneiden" },
+      reed: { label: "Schilf", plural: "Schilf", give: 2, respawn: 0, verb: "schneiden" },
+      sleepMat: { label: "Matte", plural: "Matten", give: 1, respawn: 0, verb: "einrollen" },
       clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
       clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
       birchGlue: { label: "Birkenkleber", plural: "Birkenkleber", give: 1, respawn: 0, verb: "herstellen" }
@@ -223,7 +225,7 @@
       shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben und Äpfel pflanzen" },
       hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Hütte, Haus und Brunnen; zertrümmert große Felsen" },
       rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" },
-      knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Birkenrinde von lebenden Birken schneiden (Taste 5, dann E an der Birke)" }
+      knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" }
     }),
     toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife"]),
     /* Hand-crafted materials. The clay pot is a work vessel for making
@@ -238,7 +240,7 @@
     recipeOrder: Object.freeze(["clayPot", "birchGlue"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
-      mat: { label: "Kleine Matte", cost: { wood: 2, stone: 0 }, buildTime: 4, desc: "Einfache Schlafmatte für die Nacht" },
+      mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
       bed: { label: "Bett", cost: { wood: 10, stone: 0 }, buildTime: 8, desc: "Bequem schlafen und gut erholen", hammer: true },
       cabinet: { label: "Schrank", cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
       hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
@@ -402,7 +404,7 @@
      "fish", "crab", "starfish", "shell",
      "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
      "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-     "birchBark", "clay", "clayPot", "birchGlue"]);
+     "birchBark", "clay", "clayPot", "birchGlue", "reed", "sleepMat"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -789,7 +791,7 @@
         "fish", "crab", "starfish", "shell",
         "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
         "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-        "birchBark", "clay", "clayPot", "birchGlue"];
+        "birchBark", "clay", "clayPot", "birchGlue", "reed", "sleepMat"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1438,7 +1440,7 @@
                porcini: 0, chanterelle: 0, parasol: 0, russula: 0,
                flyAgaric: 0, daisy: 0, poppy: 0, cornflower: 0,
                buttercup: 0, lavender: 0, clover: 0,
-               birchBark: 0, clay: 0, clayPot: 0, birchGlue: 0 },
+               birchBark: 0, clay: 0, clayPot: 0, birchGlue: 0, reed: 0, sleepMat: 0 },
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,

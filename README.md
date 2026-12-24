@@ -380,7 +380,8 @@ known from the start (build menu, key `B`):
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
-| Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
+| Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut reeds along lakes and rivers (2 per clump, grows back after three days, a building material) and birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
+| Reed mat (Schilfmatte) | 6 reeds | Laid out to sleep on. `G` rolls it up into the inventory, from where it can be laid out again or stored in a cabinet |
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
 | Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
 | Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
@@ -557,6 +558,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, risk of slipping,
   fall damage), `SlopeSurface`, the rock faces of the terrain, and
   `TreeSurface`, the trunks (domain, no DOM)
+- `assets/js/reeds.js` — `ReedBeds`: which reed clumps were cut and when they
+  have grown back; `ReedMat`: the geometry of the woven sleeping mat
 - `assets/js/palm-nuts.js` — `PalmNuts`: which palms were picked and when
   their coconuts are ripe again (domain, no DOM)
 - `assets/js/river-surface.js` — `RiverSurface`: how the water lies in the
