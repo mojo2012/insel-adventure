@@ -124,6 +124,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Player animations: gait by speed, both hands on axe and shovel, feet on
       slopes, sitting down, soft transitions (`player-animation.js`).
 - [x] Weather with rain, fog, wind and thunderstorms (`weather.js`).
+- [x] Gusts of a thunderstorm slow, push and shove the player; forest and huts
+      shelter. First thunderstorm on the second afternoon.
 - [ ] Let the weather matter: fires in the rain, rain water, cold when wet.
 - [ ] Add or improve inventory, tool, and building icons if they support the
       overall visual quality.

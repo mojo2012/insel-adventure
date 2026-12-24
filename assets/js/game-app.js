@@ -247,7 +247,7 @@ for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THR
 /** Reserved for a village, temple, cave ...: nothing is planted or strewn. */
 function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
-var groundColors, groundAttrs, groundGeo;
+var groundColors, groundAttrs, groundGeo, groundTiles = [];
 /* Metres from the camera at which the shadows of trees end and painted shade takes over. */
 var treeShade = { value: softwareRenderer ? -30 : 52 };
 
@@ -269,7 +269,7 @@ var treeShade = { value: softwareRenderer ? -30 : 52 };
   var tiles = [], tileSize = 88;
   for (var tz = 0; tz < seg; tz += tileSize) {
     for (var tx = 0; tx < seg; tx += tileSize) {
-      var tile = { from: ii, low: 1e9, high: -1e9, half: tileSize * TERRAIN_STEP / 2 };
+      var tile = { from: ii, low: 1e9, high: -1e9, cell: { x: tx, z: tz, size: tileSize }, half: tileSize * TERRAIN_STEP / 2 };
       tile.x = -size / 2 + tx * TERRAIN_STEP + tile.half; tile.z = -size / 2 + tz * TERRAIN_STEP + tile.half;
       for (var iz2 = tz; iz2 < Math.min(seg, tz + tileSize); iz2 += stride) {
         for (var ix2 = tx; ix2 < Math.min(seg, tx + tileSize); ix2 += stride) {
@@ -457,8 +457,25 @@ var treeShade = { value: softwareRenderer ? -30 : 52 };
     /* The dearest surface comes after everything that stands on it and hides it. */
     m.renderOrder = 2;
     scene.add(m);
+    if (softwareRenderer) return;
+    var levels = [{ from: 0, geo: g }];
+    [2, 4].forEach(function (stride) {
+      var coarse = new THREE.BufferGeometry();
+      Object.keys(g.attributes).forEach(function (name) { coarse.setAttribute(name, g.attributes[name]); });
+      coarse.setIndex(new THREE.BufferAttribute(new Uint32Array(IA.TerrainTiles.indices(tile.cell, row, stride)), 1));
+      coarse.boundingSphere = g.boundingSphere;
+      levels.push({ from: IA.TerrainTiles.reach(IA.TerrainTiles.error(tile.cell, row, stride, heights)), geo: coarse });
+    });
+    groundTiles.push({ x: tile.x, z: tile.z, half: tile.half, mesh: m, levels: levels });
   });
 })();
+/** Distant ground gets by with fewer triangles. */
+function updateGroundTiles(cx, cz) {
+  groundTiles.forEach(function (t) {
+    var away = Math.hypot(Math.max(0, Math.abs(cx - t.x) - t.half), Math.max(0, Math.abs(cz - t.z) - t.half));
+    t.mesh.geometry = t.levels[IA.TerrainTiles.pick(t.levels, away)].geo;
+  });
+}
 function terrainNormals(row, step) {
   var normals = new Float32Array(row * row * 3);
   for (var i = 0; i < row * row; i++) {
@@ -1103,7 +1120,7 @@ function addInstance(part, x, y, z, quat, sx, sy, sz, color, ref) {
 }
 function writeEntry(entry, factor) { instanceBatcher.write(entry, factor); }
 function finalizeInstances() { instanceBatcher.finalize(); }
-function updateChunkVisibility(cx, cz) { instanceBatcher.updateVisibility(cx, cz); }
+function updateChunkVisibility(cx, cz) { instanceBatcher.updateVisibility(cx, cz); updateGroundTiles(cx, cz); }
 
 /* Everything solid on the ground; see collision.js. */
 var collisionGrid = new IA.CollisionGrid(40);
@@ -5492,6 +5509,8 @@ var sfx = {
     src.buffer = buf; f.type = "lowpass"; f.frequency.value = 180 + strength * 900; g.gain.value = 0.35 + strength * 0.8;
     src.connect(f); f.connect(g); g.connect(masterGain);
     src.start(AC.currentTime + delay);
+    /* Close by it cracks before it rolls. */
+    if (strength > 0.95) setTimeout(function () { noiseBurst(0.35, 2400, 0.55); noiseBurst(0.6, 700, 0.5); }, delay * 1000);
   },
   pickup: function () { tone(620, 0.14, "sine", 980, 0.22); noiseBurst(0.08, 1800, 0.10); },
   eat: function () { noiseBurst(0.16, 700, 0.28); setTimeout(function () { noiseBurst(0.16, 600, 0.24); }, 170); tone(340, 0.2, "sine", 520, 0.12); },
@@ -11137,11 +11156,15 @@ var weatherView = IA.Weather.create(THREE, {
 });
 scene.add(weatherView.group);
 var rainLight = new THREE.Color();
+var windDir = { x: 0.92, z: 0.39 }, gustClock = 0;   // where the wind blows, like the rain
 function updateWeather(dt) {
   weatherNow = weatherModel.at(absHours());
-  var wind = weatherNow.wind, hut = playerInHut();
-  windTime.value += dt * (0.75 + wind * 1.1);
-  windForce.value = 0.55 + wind * 1.9;
+  if (S.mode === "playing") gustClock += dt;
+  weatherNow.gust = IA.WindRules.gust(weatherNow, gustClock);
+  if (!weatherNow.storm) S.announced.wind = false;
+  var wind = weatherNow.wind, blow = wind + weatherNow.gust * 0.6, hut = playerInHut();
+  windTime.value += dt * (0.75 + blow * 1.1);
+  windForce.value = 0.55 + blow * 1.9;
   rainLight.copy(atmosphere.hemi.color).multiplyScalar(0.32 + atmosphere.hemi.intensity * 0.42);
   var room = !hut && places.inside(S.px, S.pz, S.py), cover = null;
   if (room && room.place) {
@@ -11157,7 +11180,7 @@ function updateWeather(dt) {
     var t = AC.currentTime, inside = room && room.place ? 0.05 + 0.3 * places.daylight() : hut || room || S.diving ? 0.35 : 1;
     weatherSound.rain.gain.setTargetAtTime(S.mode === "playing" ? weatherNow.rain * 0.34 * inside : 0, t, 0.6);
     weatherSound.tone.frequency.setTargetAtTime(hut || room ? 900 : S.diving ? 260 : 5200, t, 0.3);
-    weatherSound.wind.gain.setTargetAtTime(S.mode === "playing" ? Math.max(0, wind - 0.3) * 0.30 * inside : 0, t, 1.2);
+    weatherSound.wind.gain.setTargetAtTime(S.mode === "playing" ? Math.max(0, blow - 0.3) * 0.34 * inside : 0, t, 0.5);
   }
 }
 
@@ -12085,6 +12108,7 @@ function walk(dt) {
   if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
   else if (S.wading) speed *= 0.58;
   speed *= IA.TallGrass.pace(grassHold);
+  var force = S.resting ? 0 : windHold();
   S.speedNow = speed;
 
   if (ilen > 0.05) {
@@ -12094,6 +12118,7 @@ function walk(dt) {
     var mz = fwdZ * iz + rightZ * ix;
     var ml = Math.hypot(mx, mz) || 1;
     mx /= ml; mz /= ml;
+    if (force) S.speedNow = speed *= IA.WindRules.pace(force, mx * windDir.x + mz * windDir.z);
     /* Steep slopes slow the player. */
     var slopeAhead = 0;
     /* The hill above a cave mouth is no slope to climb: one walks into it. */
@@ -12148,7 +12173,32 @@ function walk(dt) {
     if (slopeAhead > 0.35) stamRate += 0.85;
     S.stamina = clamp(S.stamina - dt * stamRate, 0, 100);
   }
+  if (force) blowAlong(IA.WindRules.drift(force, ilen > 0.05 || !S.grounded) * dt, dt);
   return { wants: wantsToWalk, sprint: sprint };
+}
+/** Force of the wind on the player, 0..1. */
+function windHold() {
+  if (!weatherNow.gust) return 0;
+  return weatherNow.gust * IA.WindRules.exposure({
+    inside: !!playerInHut() || !!places.inside(S.px, S.pz, S.py),
+    diving: S.diving, swimming: S.swimming, woods: canopyHere
+  });
+}
+/** The wind shoves the player, but never over an edge or up a slope. */
+function blowAlong(way, dt) {
+  if (way <= 0 || S.sleeping) return;
+  var x = S.px + windDir.x * way, z = S.pz + windDir.z * way;
+  if (S.grounded && !S.swimming) {
+    var ahead = standingHeight(S.px + windDir.x * 0.8, S.pz + windDir.z * 0.8, S.py) - S.py;
+    if (Math.abs(ahead) > 0.7 || waterDepthAt(x, z) > waterDepthAt(S.px, S.pz) && waterDepthAt(x, z) > 0.4) return;
+  }
+  var pace = S.speedNow, to = movePlayer(x, z, dt);
+  S.speedNow = pace;
+  S.px = to.x; S.pz = to.z;
+  if (!S.announced.wind) {
+    S.announced.wind = true;
+    toast("Sturmböen! Gegen den Wind kommst du langsamer voran. Im Wald und in Hütten bist du geschützt.");
+  }
 }
 /** Gravity, ground, swimming and diving. True after a deadly fall. */
 function settleBody(dt, tNow) {

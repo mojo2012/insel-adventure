@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-const { WeatherModel, KINDS } = require("../assets/js/weather.js");
+const { WeatherModel, WindRules, KINDS } = require("../assets/js/weather.js");
 
 test("the same hour of a game always has the same weather", () => {
   const a = new WeatherModel(), b = new WeatherModel();
@@ -41,4 +41,35 @@ test("the ground gets wet in the rain and dries afterwards", () => {
   assert.equal(model.at(5).wet, 0);
   assert.ok(model.at(14).wet > 0.8);
   assert.ok(model.at(18.5).wet < 0.1);
+});
+
+test("a thunderstorm comes on the second afternoon, not out of a blue sky", () => {
+  const model = new WeatherModel();
+  for (let h = 0; h < 38; h += 0.5) assert.ok(model.at(h).storm < 0.4, "too early at " + h);
+  assert.equal(model.at(40.5).kind, "storm");
+  assert.ok(model.at(38).cloud > 0.8);
+});
+
+test("only a thunderstorm has gusts, with lulls between them", () => {
+  let most = 0, lulls = 0;
+  for (let t = 0; t < 300; t += 0.25) {
+    assert.equal(WindRules.gust(KINDS.rain, t), 0);
+    const g = WindRules.gust(KINDS.storm, t);
+    assert.ok(g >= 0 && g <= 1);
+    assert.ok(Math.abs(WindRules.gust(KINDS.storm, t + 0.016) - g) < 0.05, "jumps at " + t);
+    most = Math.max(most, g);
+    if (g < 0.1) lulls++;
+  }
+  assert.ok(most > 0.9);
+  assert.ok(lulls > 200 && lulls < 900, String(lulls));
+});
+
+test("wind holds back, pushes on and spares whoever has shelter", () => {
+  assert.ok(WindRules.pace(1, -1) < 0.7 && WindRules.pace(1, -1) > 0.4);
+  assert.ok(WindRules.pace(1, 1) > 1.1);
+  assert.equal(WindRules.pace(1, 0), 1);
+  assert.equal(WindRules.exposure({ inside: true, woods: 0 }), 0);
+  assert.ok(WindRules.exposure({ woods: 1 }) < 0.4);
+  assert.equal(WindRules.drift(0.5, false), 0);
+  assert.ok(WindRules.drift(1, true) > WindRules.drift(1, false));
 });

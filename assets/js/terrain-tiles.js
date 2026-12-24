@@ -1,0 +1,65 @@
+/**
+ * Insel Adventure - simpler triangles for distant ground.
+ *
+ * TerrainTiles picks triangles from the shared height grid. A coarse tile uses
+ * only every second or fourth grid point inside but all of them along its
+ * border, so that it meets a finer neighbour without gaps. Pure logic.
+ */
+(function (global) {
+  "use strict";
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  class TerrainTiles {
+    /**
+     * Indices of a tile. tile: { x, z, size } in grid cells, row: points per
+     * grid row, stride: 1, 2 or 4 cells per side of a square.
+     */
+    static indices(tile, row, stride) {
+      var out = [], x1 = tile.x + tile.size, z1 = tile.z + tile.size;
+      for (var z = tile.z; z < z1; z += stride) {
+        for (var x = tile.x; x < x1; x += stride) {
+          var a = z * row + x, b = a + stride, c = a + row * stride, d = c + stride;
+          var west = x === tile.x, north = z === tile.z, east = x + stride === x1, south = z + stride === z1;
+          if (stride === 1 || !(west || north || east || south)) {
+            out.push(a, c, b, b, c, d);
+            continue;
+          }
+          /* A fan around the middle, through every point on the border. */
+          var ring = [], k;
+          for (k = 0; k < stride; k++) if (!k || west) ring.push(a + k * row);
+          for (k = 0; k < stride; k++) if (!k || south) ring.push(c + k);
+          for (k = 0; k < stride; k++) if (!k || east) ring.push(d - k * row);
+          for (k = 0; k < stride; k++) if (!k || north) ring.push(b - k);
+          var middle = a + (row + 1) * stride / 2;
+          for (k = 0; k < ring.length; k++) out.push(middle, ring[k], ring[(k + 1) % ring.length]);
+        }
+      }
+      return out;
+    }
+    /** Greatest height the coarse squares are off, in metres. */
+    static error(tile, row, stride, heights) {
+      var worst = 0;
+      for (var z = tile.z; z < tile.z + tile.size; z += stride) {
+        for (var x = tile.x; x < tile.x + tile.size; x += stride) {
+          var a = z * row + x, ha = heights[a], hb = heights[a + stride], hc = heights[a + row * stride], hd = heights[a + (row + 1) * stride];
+          for (var j = 0; j <= stride; j++) {
+            for (var i = 0; i <= stride; i++) {
+              var u = i / stride, v = j / stride;
+              var flat = u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+              worst = Math.max(worst, Math.abs(heights[a + j * row + i] - flat));
+            }
+          }
+        }
+      }
+      return worst;
+    }
+    /** Distance from which an error of that many metres is lost on the screen. */
+    static reach(error) { return Math.max(180, error * 420); }
+    /** Which of the levels [{ from }], finest first, fits the distance. */
+    static pick(levels, distance) {
+      for (var i = levels.length - 1; i > 0; i--) if (distance >= levels[i].from) return i;
+      return 0;
+    }
+  }
+  InselAdventure.TerrainTiles = TerrainTiles;
+})(typeof window !== "undefined" ? window : globalThis);

@@ -625,6 +625,8 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
   water: light nets, the surface from below, fading colors
+- `assets/js/terrain-tiles.js` — `TerrainTiles`: fewer triangles for distant
+  ground, without gaps between the levels
 - `assets/js/frame-governor.js` — `FrameGovernor`: draws at most about three
   million pixels and keeps the game at 60 frames
   per second by drawing fewer pixels when frames take too long, and only then

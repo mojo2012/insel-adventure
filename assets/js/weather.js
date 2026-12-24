@@ -44,8 +44,10 @@
   class WeatherModel {
     constructor(seed) {
       this.seed = seed == null ? 7 : seed;
-      /* The first day shows it all once: a fine morning, rain after noon. */
-      this.kinds = ["clear", "clear", "fair", "overcast", "rain", "fair", "clear", "clear"];
+      /* The first two days show it all once: a fine morning and rain after
+         noon, a thunderstorm on the second afternoon. */
+      this.kinds = ["clear", "clear", "fair", "overcast", "rain", "fair", "clear", "clear",
+        "fair", "clear", "fair", "fair", "overcast", "storm", "rain", "overcast"];
     }
     kindOf(block) {
       while (this.kinds.length <= block) {
@@ -85,6 +87,29 @@
     }
   }
 
+  /** What a gale does to someone on foot. Directions are unit vectors { x, z }. */
+  class WindRules {
+    /** Gusts of a thunderstorm, 0..1: swelling, breaking off, with lulls between. */
+    static gust(weather, seconds) {
+      var storm = smooth(0.4, 0.9, weather.storm);
+      if (!storm) return 0;
+      var swell = 0.5 + 0.5 * Math.sin(seconds * 0.55 + 2.1 * Math.sin(seconds * 0.17));
+      var flutter = 0.12 * Math.sin(seconds * 2.3 + Math.sin(seconds * 1.1));
+      return storm * clamp(smooth(0.35, 0.95, swell) + flutter * swell, 0, 1);
+    }
+    /** Share of the wind that reaches someone; woods: 0 open .. 1 dense forest. */
+    static exposure(place) {
+      if (place.inside || place.diving) return 0;
+      return (1 - 0.7 * clamp(place.woods, 0, 1)) * (place.swimming ? 0.5 : 1);
+    }
+    /** Factor of the walking speed; along: -1 against the wind .. 1 with it. */
+    static pace(force, along) { return 1 + force * along * (along < 0 ? 0.42 : 0.18); }
+    /** Metres per second the wind shoves; standing firm only a strong gust does. */
+    static drift(force, walking) {
+      return walking ? 1.1 * force : 0.5 * smooth(0.6, 1, force);
+    }
+  }
+
   /* ---------- Presentation ---------- */
   /**
    * options: quality, ground(x, z), water(x, z) surface height, flash(k),
@@ -94,7 +119,7 @@
     var low = options.quality === "low", DROPS = low ? 1400 : options.quality === "high" ? 9000 : 5500;
     var BOX = 36, HEIGHT = 22, group = new THREE.Group();
     var uniforms = {
-      uTime: { value: 0 }, uRain: { value: 0 }, uWind: { value: new THREE.Vector2() },
+      uTime: { value: 0 }, uRain: { value: 0 }, uWind: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
       uCenter: { value: new THREE.Vector3() }, uLight: { value: new THREE.Color(1, 1, 1) },
       /* Roof overhead: middle x/z, half width and depth; sin, cos, eaves. */
       uPixel: { value: 0.001 },   // half a pixel at one metre distance
@@ -110,13 +135,13 @@
     var rain = new THREE.Mesh(quad, new THREE.ShaderMaterial({
       uniforms: uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
       vertexShader: [
-        "attribute vec4 aSeed; uniform float uTime, uRain; uniform vec2 uWind; uniform vec3 uCenter; uniform vec4 uRoof; uniform vec3 uRoofTurn; uniform float uPixel;",
+        "attribute vec4 aSeed; uniform float uTime, uRain; uniform vec2 uWind, uDrift; uniform vec3 uCenter; uniform vec4 uRoof; uniform vec3 uRoofTurn; uniform float uPixel;",
         "varying float vAlpha; varying float vAcross;",
         "void main() {",
         "  float speed = 8.5 + aSeed.w * 3.0;",
         "  vec3 fall = vec3(uWind.x, -speed, uWind.y);",
         "  vec3 size = vec3(" + BOX.toFixed(1) + ", " + HEIGHT.toFixed(1) + ", " + BOX.toFixed(1) + ");",
-        "  vec3 p = aSeed.xyz * size + fall * uTime;",
+        "  vec3 p = aSeed.xyz * size + vec3(uDrift.x, -speed * uTime, uDrift.y);",
         "  p = mod(p - uCenter + size * 0.5, size) - size * 0.5 + uCenter;",
         "  vec3 dir = normalize(fall), look = p - cameraPosition;",
         "  float dist = length(look);",
@@ -197,7 +222,7 @@
     var flash = { t: 9, next: 6, power: 0 }, right = new THREE.Vector3(), tmp = new THREE.Vector3();
     /** Lightning somewhere, or at a given spot { x, z }. */
     function strike(camera, target) {
-      var a = Math.random() * 6.283, d = 550 + Math.random() * 1500, pos = [], idx = [];
+      var a = Math.random() * 6.283, d = Math.random() < 0.25 ? 160 + Math.random() * 300 : 550 + Math.random() * 1500, pos = [], idx = [];
       if (Math.random() < 0.7) {
         /* Most strokes are seen: somewhere in front of the camera. */
         camera.getWorldDirection(tmp);
@@ -246,7 +271,11 @@
         clock += dt;
         uniforms.uTime.value = clock % 4000;
         uniforms.uRain.value = k;
-        uniforms.uWind.value.set(1.2 + state.wind * 5.2, 0.4 + state.wind * 2.2);
+        var blow = state.wind + (state.gust || 0) * 0.7, drift = uniforms.uDrift.value;
+        uniforms.uWind.value.set(1.2 + blow * 5.2, 0.4 + blow * 2.2);
+        /* Summed up, so that the drops do not jump when the wind changes. */
+        drift.addScaledVector(uniforms.uWind.value, dt);
+        drift.set(drift.x % BOX, drift.y % BOX);
         uniforms.uLight.value.copy(light);
         center.copy(camera.position);
         uniforms.uPixel.value = 0.75 * Math.tan(camera.fov * Math.PI / 360) / (options.height ? options.height() : 800) * 1.2;
@@ -290,6 +319,7 @@
   }
 
   InselAdventure.WeatherModel = WeatherModel;
+  InselAdventure.WindRules = WindRules;
   InselAdventure.Weather = { create: create, KINDS: KINDS };
-  if (typeof module !== "undefined" && module.exports) module.exports = { WeatherModel: WeatherModel, KINDS: KINDS };
+  if (typeof module !== "undefined" && module.exports) module.exports = { WeatherModel: WeatherModel, WindRules: WindRules, KINDS: KINDS };
 })(typeof globalThis !== "undefined" ? globalThis : this);
