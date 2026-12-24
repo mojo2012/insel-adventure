@@ -15,6 +15,8 @@
   var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var tools = InselAdventure.NatureModels.textureTools;
   var RADIUS = 0.78, DEPTH = 0.62;
+  /** Middle of the heap from the middle of the pit (m). */
+  var HEAP_AT = 1.68;
 
   var shared = null;
   function materials(THREE) {
@@ -42,12 +44,27 @@
     return shared;
   }
 
+  /**
+   * Sand or gravel as it lies around the pit: the texture of the terrain on
+   * the walls and the heap, its colour in the vertices. scale is the size of
+   * the texture and gain the brightness GroundCover gives it.
+   */
+  function looseSurface(THREE, ground, y) {
+    var sandy = y < 2.7, key = sandy ? "sand" : "gravel", mats = materials(THREE);
+    if (!mats[key]) mats[key] = new THREE.MeshStandardMaterial({
+      map: ground.textures[key], vertexColors: true, roughness: 0.98, metalness: 0, envMapIntensity: 0.10, side: THREE.DoubleSide
+    });
+    return { material: mats[key], scale: sandy ? 1 / 4.2 : 1 / 2.7, gain: sandy ? 1.5 : 2.4 };
+  }
+
   /** Shape of one pit: height above the ground by offset from its middle.
-      depthScale > 1 is a pit deepened while digging for water. */
-  function shapeOf(seed, depthScale) {
+      depthScale > 1 is a pit deepened while digging for water, side the
+      direction in which the soil was thrown (without: by the seed). */
+  function shapeOf(seed, depthScale, side) {
     var depth = DEPTH * (depthScale || 1);
     var r = tools.randomSource(seed), p1 = r() * 6.283, p2 = r() * 6.283, heapAngle = r() * 6.283;
-    var hx = Math.cos(heapAngle) * 1.62, hz = Math.sin(heapAngle) * 1.62;
+    if (side != null) heapAngle = side;
+    var hx = Math.cos(heapAngle) * HEAP_AT, hz = Math.sin(heapAngle) * HEAP_AT;
     function edge(a) { return RADIUS * (1 + 0.07 * Math.sin(a * 3 + p1) + 0.05 * Math.sin(a * 5 + p2)); }
     function patchEdge(a) {
       return RADIUS * 1.22 * (1 + 0.13 * Math.sin(a * 3 + p1) +
@@ -103,12 +120,14 @@
     return m;
   };
   /** Earth disc around the origin that follows the ground and a height map. */
-  function earth(soup, rings, segments, ground, height, tone) {
+  function earth(soup, rings, segments, ground, height, tone, scale) {
+    scale = scale || 0.62;
+    var climb = scale === 0.62 ? 0.35 : scale;
     for (var i = 0; i < rings.length; i++) {
       for (var k = 0; k <= segments; k++) {
         var a = k / segments * 6.28319, d = rings[i](a), x = Math.cos(a) * d, z = Math.sin(a) * d, y = height(x, z);
         /* Bring the texture up steep walls instead of stretching it. */
-        soup.point([x, ground(x, z) + y, z], [x * 0.62 + y * 0.35 * Math.cos(a), z * 0.62 + y * 0.35 * Math.sin(a)], tone(x, y, z, i / (rings.length - 1)));
+        soup.point([x, ground(x, z) + y, z], [x * scale + y * climb * Math.cos(a), z * scale + y * climb * Math.sin(a)], tone(x, y, z, i / (rings.length - 1)));
         if (i && k < segments) {
           var n = segments + 1, q = soup.pos.length / 3 - 1;
           soup.idx.push(q, q - n, q - n + 1, q, q - n + 1, q + 1);
@@ -130,16 +149,53 @@
   }
 
   /**
-   * options: { seed, groundAt(x, z) } with ground height relative to the
-   * pit's origin. The group's userData.heightAt gives the walkable height
+   * The ground around the mouth, in the material of the terrain itself, so
+   * that no edge shows where the pit begins. World coordinates, because that
+   * material reads its textures from them.
+   */
+  function apron(THREE, shape, options) {
+    var o = options.origin, land = options.loose, pos = [], nor = [], col = [], cover = [], idx = [], segments = 48;
+    var rings = [0.99, 1.06, 1.15, 1.28, 1.45, 1.68, 1.95], n = segments + 1;
+    function height(x, z) {
+      var d = Math.hypot(x, z) / shape.edge(Math.atan2(z, x));
+      return options.groundAt(x, z) + mix(shape.open(x, z) - Math.max(0, shape.heap(x, z)) + 0.014, -0.03, smooth(1.55, 1.95, d));
+    }
+    rings.forEach(function (f, i) {
+      for (var k = 0; k <= segments; k++) {
+        var a = k / segments * 6.28319, d = shape.edge(a) * f, x = Math.cos(a) * d, z = Math.sin(a) * d, skin = land.skin(o.x + x, o.z + z), e = 0.06;
+        var nx = (height(x - e, z) - height(x + e, z)) / (2 * e), nz = (height(x, z - e) - height(x, z + e)) / (2 * e), l = Math.hypot(nx, 1, nz);
+        /* Trodden and thrown over, still damp next to the hole. */
+        var tone = mix(0.86, 1, smooth(1.0, 1.6, f));
+        pos.push(o.x + x, o.y + height(x, z), o.z + z); nor.push(nx / l, 1 / l, nz / l);
+        col.push(skin[0] * tone, skin[1] * tone, skin[2] * tone); cover.push(skin[3], skin[4], skin[5]);
+        if (i && k < segments) { var q = i * n + k; idx.push(q, q - n, q - n + 1, q, q - n + 1, q + 1); }
+      }
+    });
+    var mesh = new THREE.Mesh(MeshTools.bufferGeometry(THREE, { position: pos, normal: nor, color: col, aGround: cover }, idx), land.material);
+    mesh.position.set(-o.x, -o.y, -o.z);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /**
+   * options: { seed, groundAt(x, z), depthScale, side, patch } with ground
+   * height relative to the pit's origin. On sand and gravel also origin
+   * { x, y, z } and loose { material (terrain), skin(x, z), textures }: then
+   * the pit is made of the ground it lies in. The group's userData.heightAt gives the walkable height
    * above the ground.
    */
   function create(THREE, options, filled) {
-    var shape = shapeOf(options.seed, options.depthScale), r = tools.randomSource(options.seed + 9), ground = options.groundAt;
+    var shape = shapeOf(options.seed, options.depthScale, options.side), r = tools.randomSource(options.seed + 9), ground = options.groundAt;
     var mats = materials(THREE), group = new THREE.Group(), soup = new Soup();
     var humus = [0.17, 0.115, 0.070], clay = [0.34, 0.225, 0.130], dry = [0.38, 0.28, 0.18];
-    /* On the beach the pit is dug into sand, damp further down. */
-    if (options.sandy) { humus = [0.52, 0.43, 0.29]; clay = [0.40, 0.31, 0.20]; dry = [0.70, 0.60, 0.42]; }
+    var brown = [0.30, 0.195, 0.105], paleBrown = [0.46, 0.33, 0.20], surface = mats.soil, scale = 0.62;
+    if (options.loose) {
+      /* The colour lying around: damp where it was just dug, darker below. */
+      var own = looseSurface(THREE, options.loose, options.origin.y), skin = options.loose.skin(options.origin.x, options.origin.z).slice(0, 3);
+      var damp = function (f) { return skin.map(function (c, i) { return c * own.gain * f * [1, 0.965, 0.92][i]; }); };
+      surface = own.material; scale = own.scale;
+      humus = damp(0.80); clay = damp(0.60); dry = damp(0.92); brown = damp(0.70); paleBrown = damp(0.90);
+    }
     var ring = function (f) { return function (a) { return shape.edge(a) * f; }; };
     if (filled && options.patch) {
       /* The brown patch a filled-in pit leaves behind: clearly
@@ -148,7 +204,6 @@
       var patchRing = function (f) {
         return function (a) { return shape.patchEdge(a) * f; };
       };
-      var brown = [0.30, 0.195, 0.105], paleBrown = [0.46, 0.33, 0.20];
       earth(soup, [0.001, 0.22, 0.42, 0.62, 0.80, 0.92, 1.02, 1.14].map(patchRing), 40,
         function (x, z) { return ground(x, z) + 0.014; }, shape.patch,
         function (x, y, z, edge) {
@@ -156,7 +211,7 @@
           return brown.map(function (c, i) {
             return mix(c, paleBrown[i], t);
           }).concat(2 * smooth(1.04, 0.80, edge));
-        });
+        }, scale);
       var patchClods = new Soup();
       for (var ci = 0; ci < 52; ci++) {
         var ca = r() * 6.283, cd = Math.sqrt(r()) * 0.92;
@@ -170,27 +225,29 @@
             return mix(c, paleBrown[i], r() * 0.7) * shade;
           }));
       }
-      var patchCrumbs = patchClods.mesh(THREE, mats.soil);
+      var patchCrumbs = patchClods.mesh(THREE, surface);
       patchCrumbs.castShadow = true;
       group.add(patchCrumbs);
     } else if (filled) {
       earth(soup, [0.001, 0.25, 0.5, 0.75, 0.95, 1.1, 1.25].map(ring), 30, function (x, z) { return ground(x, z) + 0.012; }, shape.filled, function (x, y, z, edge) {
         var t = clamp01(y / 0.19); return humus.map(function (c, i) { return mix(c * 0.9, dry[i] * 0.8, t); }).concat(2 * smooth(1.05, 0.72, edge));
-      });
+      }, scale);
     } else {
-      earth(soup, [0.001, 0.2, 0.38, 0.52, 0.62, 0.71, 0.79, 0.87, 0.94, 1.0, 1.07, 1.16, 1.3, 1.48, 1.68].map(ring), 44, function (x, z) { return ground(x, z) + 0.012 * smooth(1.9, 1, Math.hypot(x, z)); },
+      earth(soup, [0.001, 0.2, 0.38, 0.52, 0.62, 0.71, 0.79, 0.87, 0.94, 1.0, 1.07].concat(options.loose ? [] : [1.16, 1.3, 1.48, 1.68]).map(ring), 44, function (x, z) { return ground(x, z) + 0.012 * smooth(1.9, 1, Math.hypot(x, z)); },
         function (x, z) { return Math.min(shape.open(x, z) - Math.max(0, shape.heap(x, z)), 0.2); }, function (x, y, z, edge) {
           /* Dark humus on top, paler clay below, little light at the bottom. */
           var deep = clamp01(-y / (DEPTH * (options.depthScale || 1))), layer = smooth(0.22, 0.40, deep + 0.04 * shape.rough(x, z)), light = mix(1, 0.34, Math.pow(deep, 0.8));
+          if (options.loose) edge = 0;
           return humus.map(function (c, i) { return mix(y > 0.03 ? mix(c, dry[i], 0.6) : c, clay[i], layer) * light; }).concat(2 * smooth(1.02, 0.72, edge));
-        });
+        }, scale);
+      if (options.loose) group.add(apron(THREE, shape, options));
       /* The dug-out heap, pale and dry on top. */
       var heap = new Soup(), n = 40, reach = 2.55, i, k;
       for (i = 0; i <= n; i++) {
         for (k = 0; k <= n; k++) {
           var x = (i / n - 0.5) * 2 * reach, z = (k / n - 0.5) * 2 * reach, y = shape.heap(x, z);
           var tone = mix(0.55, 1.05, smooth(0.0, 0.35, y)) * (0.92 + 0.08 * shape.rough(x * 1.7, z));
-          heap.point([x, ground(x, z) + y + 0.02, z], [x * 0.62 + y * 0.3, z * 0.62 + y * 0.3], clay.map(function (c, j) { return mix(c, dry[j], 0.5) * tone; }).concat(2 * smooth(0.0, 0.05, y)));
+          heap.point([x, ground(x, z) + y + (options.loose ? mix(-0.03, 0.02, smooth(0, 0.06, y)) : 0.02), z], [x * scale + y * 0.3, z * scale + y * 0.3], clay.map(function (c, j) { return options.loose ? mix(mix(dry[j] * 1.08, clay[j] * 1.12, smooth(0.0, 0.07, y)), dry[j] * 1.02, smooth(0.08, 0.36, y)) * (0.93 + 0.07 * shape.rough(x * 1.7, z)) : mix(c, dry[j], 0.5) * tone; }).concat(2 * smooth(0.0, 0.05, y)));
           if (i < n && k < n) {
             /* Only where the heap is. */
             var cx = x + reach / n, cz = z + reach / n;
@@ -198,21 +255,21 @@
           }
         }
       }
-      var pile = heap.mesh(THREE, mats.soil);
+      var pile = heap.mesh(THREE, surface);
       pile.castShadow = true;
       group.add(pile);
       /* Clods rolled off the heap, some fell back into the pit. */
       var clods = new Soup();
-      for (i = 0; i < 70; i++) {
+      for (i = 0; i < (options.loose ? 34 : 70); i++) {
         var a = r() * 6.283, d = i < 7 ? r() * 0.4 : RADIUS * (1.02 + r() * 1.25), px = Math.cos(a) * d, pz = Math.sin(a) * d, size = 0.012 + r() * r() * r() * 0.055;
         var shade = (i < 7 ? 0.4 : 0.75) + r() * 0.3, pebble = r() < 0.18;
         clod(clods, r, [px, ground(px, pz) + shape.open(px, pz) + size * 0.4 + 0.01, pz], size, (pebble ? [0.44, 0.42, 0.38] : clay).map(function (c) { return c * shade; }));
       }
-      var crumbs = clods.mesh(THREE, mats.soil);
+      var crumbs = clods.mesh(THREE, surface);
       crumbs.castShadow = true;
       group.add(crumbs);
       /* Torn roots sticking out of the wall below the turf. */
-      for (i = 0; !options.sandy && i < 6; i++) {
+      for (i = 0; !options.loose && i < 6; i++) {
         var ra = r() * 6.283, from = shape.edge(ra) * 0.96, len = 0.12 + r() * 0.16, turn = (r() - 0.5) * 0.9, points = [];
         for (k = 0; k <= 4; k++) {
           var f = k / 4, rd = from - f * len, rr = ra + turn * f * f * 0.4;
@@ -226,7 +283,7 @@
         }
       }
     }
-    group.add(soup.mesh(THREE, mats.soil));
+    group.add(soup.mesh(THREE, surface));
     group.userData.heightAt = filled && options.patch ? shape.patch
       : filled ? shape.filled : shape.open;
     /* For the ground shader: outline phases of the hole (see edge()). */

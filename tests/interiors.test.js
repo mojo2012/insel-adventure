@@ -22,6 +22,27 @@ for (const size of ["small", "normal", "large", "huge"]) {
       assert.ok(cover > 0.8, cave.place.id + " at " + n[0] + ": cover " + cover.toFixed(1));
     }
   });
+  test("no opening in sight is ever missing: " + size, () => {
+    for (const cave of caves) {
+      const rooms = cave.plan.paths.flatMap(p => p.filter(n => n[0] < -5)), doors = [[0.5, 0, 0, cave.door.r, cave.door.h]].concat((cave.plan.windows || []).map(w => w[1]));
+      for (const n of rooms) for (let k = 0; k < 6; k++) {
+        const x = n[1] + (k % 3 - 1) * n[3] * 0.6, y = n[2] + (k < 3 ? 0.8 : n[4] * 0.8), z = n[0];
+        const at = cave.toWorld(x, z), exits = cave.exitsFrom(at.x, y + cave.place.h, at.z);
+        if (!exits) continue;
+        doors.forEach(d => {
+          for (let i = 0; i < 12; i++) {
+            const tx = d[1] + d[3] * 0.8 * (i % 4 / 1.5 - 1), ty = d[2] + d[4] * (0.2 + 0.3 * Math.floor(i / 4));
+            let open = true;
+            for (let t = 0.01; t < 0.99 && open; t += 0.01) open = cave.caveLocal(x + (tx - x) * t, y + (ty - y) * t, z + (d[0] - z) * t) < 0;
+            const door = cave.toWorld(d[1], d[0]);
+            if (open) assert.ok(exits.some(e => Math.hypot(e.x - door.x, e.z - door.z) < 0.01), cave.place.id + " from " + [x, y, z]);
+          }
+        });
+      }
+      const end = cave.plan.paths[0].at(-1), far = cave.toWorld(end[1], end[0]);
+      if (cave.planName === "pool" || cave.planName === "crack") assert.deepStrictEqual(cave.exitsFrom(far.x, cave.place.h + end[2] + 1.6, far.z), []);
+    }
+  });
   test("caves can be walked from the door to the end: " + size, () => {
     for (const cave of caves) for (const path of cave.plan.paths) {
       const from = path[0][0] > 0 ? 1 : 0;

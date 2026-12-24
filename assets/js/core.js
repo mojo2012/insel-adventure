@@ -1422,7 +1422,7 @@
         hole.depth || 1,
         hole.water == null ? null : hole.water,
         hole.waterAt || 0,
-        PitRules.isPatch(hole) ? 1 : null];
+        PitRules.isPatch(hole) ? 1 : null].concat(hole.side == null ? [] : [hole.side]);
     }
 
     /**
@@ -1445,7 +1445,7 @@
       var filledIn = plantedAt == null && entry[8] === 1;
       var water = plantedAt == null && !filledIn && isFinite(entry[6])
         ? MathUtils.clamp(entry[6], 0, PitRules.WATER_CAPACITY) : null;
-      return {
+      return Object.assign({
         x: entry[0], z: entry[1],
         plantedAt: plantedAt,
         lastHarvest: isFinite(entry[3]) ? Math.max(0, entry[3]) : 0,
@@ -1455,7 +1455,8 @@
         water: water,
         waterAt: isFinite(entry[7]) ? Math.max(0, entry[7]) : 0,
         filledIn: filledIn
-      };
+      /* Newer entries know to which side the soil was thrown. */
+      }, typeof entry[9] === "number" && isFinite(entry[9]) ? { side: entry[9] } : null);
     }
   }
   PitRules.MAX_DEPTH = 3;

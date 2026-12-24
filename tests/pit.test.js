@@ -305,3 +305,13 @@ test("save cleanup converts an overlapping open pit to the brown patch", () => {
   assert.equal(restored.filledIn, true);
   assert.equal(restored.water, null);
 });
+
+test("a pit remembers to which side the soil was thrown", () => {
+  const hole = PitRules.migrateHole([1, 2, null, 0, null, 1, null, 0, null, 0.5]);
+  assert.strictEqual(hole.side, 0.5);
+  assert.strictEqual(PitRules.migrateHole(PitRules.serializeHole(hole)).side, 0.5);
+  /* Older saves know nothing about it. */
+  const old = PitRules.migrateHole([1, 2, null, 0]);
+  assert.ok(!("side" in old));
+  assert.strictEqual(PitRules.serializeHole(old).length, 9);
+});

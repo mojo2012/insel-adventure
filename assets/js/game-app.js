@@ -114,7 +114,8 @@ function coastalPalmBandAt(x, z) {
 IA.Atmosphere.install(THREE);   // before any material exists
 var scene = new THREE.Scene();
 var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, Math.max(9000, D(6200)));
-var renderer = new THREE.WebGLRenderer({ antialias: true });
+/* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
+var renderer = new THREE.WebGLRenderer({ antialias: /[?&]graphics=low\b/.test(window.location.search) });
 renderer.setSize(innerWidth, innerHeight);
 /* A small screen, not merely a narrow window. */
 var phone = Math.min(screen.width, screen.height) < 700;
@@ -165,6 +166,10 @@ var starMat, starPoints;
   var g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.7, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+  /* At the very back, however near the far plane is in haze. */
+  starMat.onBeforeCompile = function (shader) {
+    shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\ngl_Position = gl_Position.xyww;");
+  };
   starPoints = new THREE.Points(g, starMat);
   starPoints.frustumCulled = false;
   scene.add(starPoints);
@@ -240,6 +245,7 @@ var nature = IA.NatureModels.create(THREE, renderer, {
 var groundTex = IA.GroundCover.textures(THREE);
 /* Nearest open pits: x, z and outline phases; unused slots lie far away. */
 var pitUniform = { value: [] };
+var pitSizes = { value: [1, 1, 1, 1, 1, 1] };   // below 1 while a pit is being dug
 for (var pitSlot = 0; pitSlot < 6; pitSlot++) pitUniform.value.push(new THREE.Vector4(1e7, 1e7, 0, 0));
 /* Cave mouths and windows: two entries each, see GroundCover.surface. */
 var doorUniform = { value: [] };
@@ -442,7 +448,7 @@ var treeShade = { value: softwareRenderer ? -30 : 52 };
   /* The hillside around a cave mouth is outside, see CAVE_GLSL. */
   terrainMat.defines = Object.assign({ OPEN_GROUND: "" }, terrainMat.defines);
   groundMaterial = terrainMat;
-  IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade);
+  IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade, pitSizes);
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTextures,
     "1.0 - smoothstep(0.80, 0.94, worldN.y)", H(118), { object: false });
@@ -840,6 +846,24 @@ function qDir(dx, dy, dz) {
  * distance. Entries stay addressable so individual trees/nodes can be
  * hidden, shaken or regrown without rebuilding a chunk.
  */
+/**
+ * A geometry with attributes of its own beside those of another one, whose
+ * vertices exist only once in memory.
+ */
+function sharedGeometry(base) {
+  var geo = new THREE.BufferGeometry(), shared = Object.keys(base.attributes);
+  shared.forEach(function (name) { geo.setAttribute(name, base.attributes[name]); });
+  geo.setIndex(base.index);
+  base.groups.forEach(function (g) { geo.addGroup(g.start, g.count, g.materialIndex); });
+  geo.boundingBox = base.boundingBox; geo.boundingSphere = base.boundingSphere;
+  /* Disposing frees the buffers of all attributes: let go of the borrowed ones first. */
+  geo.dispose = function () {
+    shared.forEach(function (name) { geo.deleteAttribute(name); });
+    geo.setIndex(null);
+    THREE.BufferGeometry.prototype.dispose.call(geo);
+  };
+  return geo;
+}
 class InstanceBatcher {
   constructor(sceneRef, parts, software) {
     this.scene = sceneRef;
@@ -884,7 +908,7 @@ class InstanceBatcher {
    * levels, and folded-up instances would still cost all their vertices.
    */
   addView(chunk, source, geo, material, cast) {
-    var n = source.count, view = new THREE.InstancedMesh(geo.clone(), material, n);
+    var n = source.count, view = new THREE.InstancedMesh(sharedGeometry(geo), material, n);
     view.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (source.instanceColor) view.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
     if (source.userData.fadeAttr) view.geometry.setAttribute("aFade", new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));
@@ -899,16 +923,20 @@ class InstanceBatcher {
   }
   /** Chooses again what a view draws; picked instances are copied to the front. */
   pickView(view, cx, cz) {
-    var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, picked = view.userData.picked;
-    picked.length = 0;
+    var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, picked = view.userData.picked, count = 0, same = !view.userData.stale;
     for (var i = 0, n = view.userData.source.count; i < n; i++) {
       var d = Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz);
-      if (role ? lodNeeded(role, d - margin, d + margin) : d < reach) picked.push(i);
+      if (!(role ? lodNeeded(role, d - margin, d + margin) : d < reach)) continue;
+      if (picked[count] !== i) { picked[count] = i; same = false; }
+      count++;
     }
-    this.copyView(view);
+    if (picked.length !== count) { picked.length = count; same = false; }
+    /* Standing still or walking a few steps mostly changes nothing. */
+    if (same) view.visible = count > 0; else this.copyView(view);
   }
   copyView(view) {
     var source = view.userData.source, picked = view.userData.picked;
+    view.userData.stale = false;
     view.count = picked.length;
     view.visible = picked.length > 0;
     [[source.instanceMatrix, view.instanceMatrix, 16], [source.instanceColor, view.instanceColor, 3], [source.userData.fadeAttr, view.geometry.attributes.aFade, 1]].forEach(function (pair) {
@@ -924,7 +952,10 @@ class InstanceBatcher {
   flush() {
     for (var i = 0; i < this.chunkList.length; i++) {
       var views = this.chunkList[i].views;
-      for (var j = 0; j < views.length; j++) if (views[j].visible && views[j].userData.source.userData.changed) this.copyView(views[j]);
+      for (var j = 0; j < views.length; j++) {
+        if (!views[j].userData.source.userData.changed) continue;
+        if (views[j].visible) this.copyView(views[j]); else views[j].userData.stale = true;
+      }
       for (j = 0; j < views.length; j++) views[j].userData.source.userData.changed = false;
     }
   }
@@ -1032,7 +1063,7 @@ class InstanceBatcher {
           self.addView(chunk, mesh, lod.geo, lod.material, mesh.castShadow).userData.role = "mid";
           return;
         }
-        var twin = new THREE.InstancedMesh(lod.geo.clone(), lod.material, 1);
+        var twin = new THREE.InstancedMesh(sharedGeometry(lod.geo), lod.material, 1);
         twin.geometry.setAttribute("aFade", mesh.userData.fadeAttr);
         twin.instanceMatrix = mesh.instanceMatrix;
         twin.instanceColor = mesh.instanceColor;
@@ -3105,7 +3136,7 @@ function addTreeFade(material, role) {
    attribute (the shared part geometry cannot hold per-mesh counts). */
 function ensureFadeAttribute(mesh, count, part) {
   mesh.userData.wood = /trunk|branch/i.test(part);
-  mesh.geometry = mesh.geometry.clone();
+  mesh.geometry = sharedGeometry(mesh.geometry);
   var values = new Float32Array(count).fill(1);
   var attr = new THREE.InstancedBufferAttribute(values, 1);
   attr.setUsage(THREE.DynamicDrawUsage);
@@ -3201,7 +3232,7 @@ function setClimbedTree(tree) {
   [before, tree].forEach(function (t) { if (t && fadedTrees.has(t)) applyTreeFade(t, fadedTrees.get(t)); });
 }
 var fadedTrees = new Map();   // tree/entry -> current fade value
-var fadeTargets = new Map();
+var fadeTargets = new Map(), fadeKeys = new Set();
 var fadeSearchTimer = 0;
 function updateTreeFading(dt) {
   if (!camera || typeof S === "undefined" || !S) return;
@@ -3211,7 +3242,8 @@ function updateTreeFading(dt) {
   fadeSearchTimer -= dt;
   var searching = fadeSearchTimer <= 0;
   if (searching) fadeSearchTimer = 0.05;
-  var targets = searching ? new Map() : fadeTargets;
+  var targets = fadeTargets;
+  if (searching) targets.clear();
   function consider(tree, spec) {
     if (tree.felled) return;
     var target = treeFadeTarget(spec, ax, ay, az, bx, by, bz);
@@ -3241,14 +3273,13 @@ function updateTreeFading(dt) {
       consider(entry, streamedTreeFadeSpec(entry));
     });
   }
-  fadeTargets = targets;
   }
   // Smooth every fading/restoring tree toward its target; no popping.
   var step = 1 - Math.exp(-dt * 6.5);
-  var keys = new Set();
-  fadedTrees.forEach(function (v, tree) { keys.add(tree); });
-  targets.forEach(function (v, tree) { keys.add(tree); });
-  keys.forEach(function (tree) {
+  fadeKeys.clear();
+  fadedTrees.forEach(function (v, tree) { fadeKeys.add(tree); });
+  targets.forEach(function (v, tree) { fadeKeys.add(tree); });
+  fadeKeys.forEach(function (tree) {
     var current = fadedTrees.has(tree) ? fadedTrees.get(tree) : 1;
     var target = targets.has(tree) ? targets.get(tree) : 1;
     var next = current + (target - current) * step;
@@ -3363,81 +3394,97 @@ function addGroundSet(cfg) {
 })();
 function refreshLocalGround(px, pz) {
   lastGroundX = px; lastGroundZ = pz;
+  groundQueue = null;
   var clearings = buildingClearings(), cover = {};
-  groundSets.forEach(function (set) {
-    var cfg = set.cfg, period = cfg.r * 2;
-    set.quarters.forEach(function (quarter) { quarter.inst.count = 0; quarter.box.makeEmpty(); });
-    for (var i = 0; i < set.items.length; i++) {
-      var t = set.items[i];
-      var wx = t.ox + Math.round((px - t.ox) / period) * period;
-      var wz = t.oz + Math.round((pz - t.oz) / period) * period;
-      var dist = Math.hypot(wx - px, wz - pz);
-      var s = 0, gy = 0;
-      if (dist < cfg.r + 6) {
-        var h = groundH(wx, wz), deep = waterDepthAt(wx, wz);
-        if (cfg.water) {
-          if (deep > cfg.water[0] && deep < cfg.water[1] && cfg.sea === (waterLevelAt(wx, wz) < 0.05) &&
-              vnoise(wx * cfg.patchScale + cfg.patchOff, wz * cfg.patchScale + cfg.patchOff * 1.7) > cfg.patchThresh &&
-              Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope) {
-            s = Math.min(t.s, deep * 0.8) * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
-            gy = h - 0.03;
-            _tmpColor.fromArray(t.tint);
-          }
-        } else if (deep < 0.02 && h > cfg.hMin && h < cfg.hMax) {
-          var moist = moisture(wx, wz);
-          var ri = riverInfo(wx, wz);
-          var volc = Math.hypot(wx - VOLCANO.x, wz - VOLCANO.z);
-          var patch = vnoise(wx * cfg.patchScale + cfg.patchOff,
-            wz * cfg.patchScale + cfg.patchOff * 1.7);
-          var slopeOK = !cfg.maxSlope ||
-            Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope;
-          /* Only sparse dune grass patches on the beach. */
-          var sandOK = h >= 2.7 || (cfg.sandPatch != null && patch > cfg.sandPatch);
-          var inWreck = wrecks.some(function (w) { return Math.hypot(w.x - wx, w.z - wz) < 5.4; });
-          var blocked = inWreck || clearings.some(function (c) {
-            return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r;
-          });
-          if (!blocked && cfg.forestMin) { sampleGround(wx, wz, cover); blocked = cover.forest < cfg.forestMin; }
-          if (!blocked && moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&
-              volc > cfg.volcMin && slopeOK && sandOK &&
-              !(ri && ri.dist < cfg.riverMin)) {
-            s = t.s * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
-            if (h < 2.7) s *= 0.75;
-            gy = h - 0.03;
-            _tmpColor.fromArray(t.tint);
-            if (cfg.tintByGround) {
-              /* Lush green in moist hollows, straw-like in dry spots. */
-              var dryness = clamp(0.5 - moist * 0.75, 0, 1);
-              if (h < 2.7) dryness = Math.max(dryness, 0.85);
-              if (h > 70) dryness = clamp(dryness + (h - 70) * 0.012, 0, 1);
-              _tmpColor.setRGB(
-                lerp(0.80, 1.28, dryness),
-                lerp(1.02, 1.14, dryness),
-                lerp(0.76, 0.60, dryness));
-            }
+  groundSets.forEach(function (set) { refreshGroundSet(set, px, pz, clearings, cover); });
+}
+var groundQueue = null;
+/** The same spread over some frames, kind by kind: plants keep their places, so nobody sees it. */
+function followLocalGround(px, pz) {
+  var away = Math.hypot(px - lastGroundX, pz - lastGroundZ);
+  if (away > 40) { refreshLocalGround(px, pz); return; }
+  if (!groundQueue && away > 7) {
+    lastGroundX = px; lastGroundZ = pz;
+    groundQueue = { sets: groundSets.slice(), x: px, z: pz, clearings: buildingClearings(), cover: {} };
+  }
+  if (!groundQueue) return;
+  var q = groundQueue, until = performance.now() + 1.2;
+  while (q.sets.length && performance.now() < until) refreshGroundSet(q.sets.shift(), q.x, q.z, q.clearings, q.cover);
+  if (!q.sets.length) groundQueue = null;
+}
+function refreshGroundSet(set, px, pz, clearings, cover) {
+  var cfg = set.cfg, period = cfg.r * 2;
+  set.quarters.forEach(function (quarter) { quarter.inst.count = 0; quarter.box.makeEmpty(); });
+  for (var i = 0; i < set.items.length; i++) {
+    var t = set.items[i];
+    var wx = t.ox + Math.round((px - t.ox) / period) * period;
+    var wz = t.oz + Math.round((pz - t.oz) / period) * period;
+    var dist = Math.hypot(wx - px, wz - pz);
+    var s = 0, gy = 0;
+    if (dist < cfg.r + 6) {
+      var h = groundH(wx, wz), deep = waterDepthAt(wx, wz);
+      if (cfg.water) {
+        if (deep > cfg.water[0] && deep < cfg.water[1] && cfg.sea === (waterLevelAt(wx, wz) < 0.05) &&
+            vnoise(wx * cfg.patchScale + cfg.patchOff, wz * cfg.patchScale + cfg.patchOff * 1.7) > cfg.patchThresh &&
+            Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope) {
+          s = Math.min(t.s, deep * 0.8) * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
+          gy = h - 0.03;
+          _tmpColor.fromArray(t.tint);
+        }
+      } else if (deep < 0.02 && h > cfg.hMin && h < cfg.hMax) {
+        var moist = moisture(wx, wz);
+        var ri = riverInfo(wx, wz);
+        var volc = Math.hypot(wx - VOLCANO.x, wz - VOLCANO.z);
+        var patch = vnoise(wx * cfg.patchScale + cfg.patchOff,
+          wz * cfg.patchScale + cfg.patchOff * 1.7);
+        var slopeOK = !cfg.maxSlope ||
+          Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope;
+        /* Only sparse dune grass patches on the beach. */
+        var sandOK = h >= 2.7 || (cfg.sandPatch != null && patch > cfg.sandPatch);
+        var inWreck = wrecks.some(function (w) { return Math.hypot(w.x - wx, w.z - wz) < 5.4; });
+        var blocked = inWreck || clearings.some(function (c) {
+          return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r;
+        });
+        if (!blocked && cfg.forestMin) { sampleGround(wx, wz, cover); blocked = cover.forest < cfg.forestMin; }
+        if (!blocked && moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&
+            volc > cfg.volcMin && slopeOK && sandOK &&
+            !(ri && ri.dist < cfg.riverMin)) {
+          s = t.s * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
+          if (h < 2.7) s *= 0.75;
+          gy = h - 0.03;
+          _tmpColor.fromArray(t.tint);
+          if (cfg.tintByGround) {
+            /* Lush green in moist hollows, straw-like in dry spots. */
+            var dryness = clamp(0.5 - moist * 0.75, 0, 1);
+            if (h < 2.7) dryness = Math.max(dryness, 0.85);
+            if (h > 70) dryness = clamp(dryness + (h - 70) * 0.012, 0, 1);
+            _tmpColor.setRGB(
+              lerp(0.80, 1.28, dryness),
+              lerp(1.02, 1.14, dryness),
+              lerp(0.76, 0.60, dryness));
           }
         }
       }
-      if (!s) continue;
-      _dummy.position.set(wx, gy, wz);
-      _dummy.rotation.set(0, t.rot, 0);
-      _dummy.scale.set(s, s, s);
-      _dummy.updateMatrix();
-      var quarter = set.quarters[(wx < px ? 0 : 1) + (wz < pz ? 0 : 2)];
-      quarter.box.expandByPoint(_dummy.position);
-      quarter.inst.setMatrixAt(quarter.inst.count, _dummy.matrix);
-      quarter.inst.setColorAt(quarter.inst.count++, _tmpColor);
     }
-    /* Only plants that really grow here are drawn. */
-    set.quarters.forEach(function (quarter) {
-      var inst = quarter.inst;
-      inst.visible = inst.count > 0;
-      if (!inst.visible) return;
-      quarter.box.getBoundingSphere(inst.boundingSphere);
-      inst.boundingSphere.radius += 5;   // height of the largest plants, sway
-      inst.instanceMatrix.needsUpdate = true;
-      inst.instanceColor.needsUpdate = true;
-    });
+    if (!s) continue;
+    _dummy.position.set(wx, gy, wz);
+    _dummy.rotation.set(0, t.rot, 0);
+    _dummy.scale.set(s, s, s);
+    _dummy.updateMatrix();
+    var quarter = set.quarters[(wx < px ? 0 : 1) + (wz < pz ? 0 : 2)];
+    quarter.box.expandByPoint(_dummy.position);
+    quarter.inst.setMatrixAt(quarter.inst.count, _dummy.matrix);
+    quarter.inst.setColorAt(quarter.inst.count++, _tmpColor);
+  }
+  /* Only plants that really grow here are drawn. */
+  set.quarters.forEach(function (quarter) {
+    var inst = quarter.inst;
+    inst.visible = inst.count > 0;
+    if (!inst.visible) return;
+    quarter.box.getBoundingSphere(inst.boundingSphere);
+    inst.boundingSphere.radius += 5;   // height of the largest plants, sway
+    inst.instanceMatrix.needsUpdate = true;
+    inst.instanceColor.needsUpdate = true;
   });
 }
 
@@ -4077,23 +4124,32 @@ var lavaMats = [], volcanoSmoke = null, volcanoEmbers = null, craterY = 0;
   lavaMats.push(lavaRibbon(0.42, 0.48, 0xffd23e).material);
   /* Smoke plume and ember particles above the crater. */
   var sprite = glowTexture(0.55, 0.45);
-  function makePoints(n, size, color, opacity, additive) {
-    var pos = new Float32Array(n * 3);
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  function makePoints(n, size, color, opacity, additive, height, way) {
+    var geo = new THREE.BufferGeometry(), seeds = new Float32Array(n), uniform = { value: 0 };
+    for (var i = 0; i < n; i++) seeds[i] = rng();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(height * 0.31, height / 2, 0), height * 0.85 + size);
     var pts = new THREE.Points(geo, new THREE.PointsMaterial({
       map: sprite, color: color, size: size, transparent: true, opacity: opacity,
       depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
     }));
-    pts.frustumCulled = false;
+    /* Every particle rises to its height and starts again below. */
+    pts.material.onBeforeCompile = function (shader) {
+      shader.uniforms.uTime = uniform;
+      shader.vertexShader = "attribute float aSeed;\nuniform float uTime;\n" + shader.vertexShader
+        .replace("#include <begin_vertex>", "float up = mod(" + way.time + " + aSeed * " + height.toFixed(1) + ", " + height.toFixed(1) + ");\nvec3 transformed = " + way.at + ";");
+    };
+    pts.material.customProgramCacheKey = function () { return "volcano-" + height; };
+    pts.position.set(VOLCANO.x, craterY + way.from, VOLCANO.z);
     pts.renderOrder = 6;
     scene.add(pts);
-    var seeds = [];
-    for (var i = 0; i < n; i++) seeds.push(rng());
-    return { pts: pts, seeds: seeds };
+    return uniform;
   }
-  volcanoSmoke = makePoints(110, 34, 0xb4babe, 0.30, false);
-  volcanoEmbers = makePoints(70, 1.7, 0xffa03e, 0.95, true);
+  volcanoSmoke = makePoints(110, 34, 0xb4babe, 0.30, false, 210, { time: "uTime * 6.5", from: 16,
+    at: "vec3(up * 0.62 + sin(aSeed * 40.0 + up * 0.05) * (6.0 + up * 0.12), up, cos(aSeed * 31.0 + up * 0.04) * (6.0 + up * 0.10))" });
+  volcanoEmbers = makePoints(70, 1.7, 0xffa03e, 0.95, true, 34, { time: "uTime * 9.0", from: 3,
+    at: "vec3(sin(aSeed * 80.0 + up * 0.35), 0.0, cos(aSeed * 64.0 + up * 0.3)) * (4.0 + up * 0.55) + vec3(0.0, up, 0.0)" });
 })();
 
 /* ================= Player character =================
@@ -4722,11 +4778,41 @@ var ring = new THREE.Mesh(new THREE.RingGeometry(0.965, 1.0, 64),
   new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
 ring.visible = false; ring.renderOrder = 3;
 scene.add(ring);
+/* What the ring belongs to right now, and how it gets there: it follows its
+   target exactly, but the step from one target to the next is spread out. */
+var ringGoal = { on: false, kind: "", position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: 1 };
+var ringShown = { kind: "", at: new THREE.Vector3(), off: new THREE.Vector3(), scaleOff: 0, opacity: 0 };
+function moveRing(dt, tNow) {
+  var goal = ringGoal, shown = ringShown;
+  if (goal.on) {
+    var jump = goal.position.distanceTo(shown.at), far = jump > 4.5 || shown.opacity < 0.02;
+    /* Far away: fade out here first, then in over there. */
+    if (far && goal.kind !== shown.kind && shown.opacity >= 0.02) { fadeRing(0, dt, tNow); return; }
+    if (far) { shown.off.set(0, 0, 0); shown.scaleOff = 0; ring.quaternion.copy(goal.quaternion); }
+    else if (goal.kind !== shown.kind || jump > 0.8) {
+      shown.off.subVectors(ring.position, goal.position);
+      shown.scaleOff = ring.scale.x - goal.scale;
+    }
+    shown.kind = goal.kind; shown.at.copy(goal.position);
+    var keep = Math.exp(-dt * 8);
+    shown.off.multiplyScalar(keep); shown.scaleOff *= keep;
+    ring.position.addVectors(goal.position, shown.off);
+    ring.scale.setScalar(goal.scale + shown.scaleOff);
+    ring.quaternion.slerp(goal.quaternion, 1 - Math.exp(-dt * 12));
+  }
+  fadeRing(goal.on ? 1 : 0, dt, tNow);
+}
+function fadeRing(to, dt, tNow) {
+  var shown = ringShown;
+  shown.opacity += (to - shown.opacity) * (1 - Math.exp(-dt * 9));
+  ring.material.opacity = shown.opacity * (0.30 + Math.sin(tNow * 2.2) * 0.07);
+  ring.visible = shown.opacity > 0.02;
+}
 var ghostRing = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 44),
   new THREE.MeshBasicMaterial({ color: 0x7bc96f, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
 ghostRing.visible = false; ghostRing.renderOrder = 3;
 /* Lay ring/marker exactly on the ground surface (slope). */
-var _zAxis = new THREE.Vector3(0, 0, 1);
+var _zAxis = new THREE.Vector3(0, 0, 1), _yAxis = new THREE.Vector3(0, 1, 0);
 function layFlat(mesh, x, z, yOff) {
   mesh.position.set(x, groundH(x, z) + (yOff || 0.12), z);
   mesh.quaternion.setFromUnitVectors(_zAxis, groundNormal(x, z).clone());
@@ -6444,7 +6530,6 @@ function buildCabinet(x, z, rotY, contents, floor) {
   [[-0.58, 0.62, 0.72], [0.42, 0.58, 0.66], [-0.45, 1.42, 0.62], [0.55, 2.22, 0.58]].forEach(function (c, idx) {
     var crate = new THREE.Mesh(new THREE.BoxGeometry(c[2], 0.52, 0.62), mat(crateCols[idx % 3], 1, true));
     crate.position.set(c[0], c[1], -0.08);
-    crate.castShadow = true;
     g.add(crate);
     var lid = new THREE.Mesh(new THREE.BoxGeometry(c[2] + 0.05, 0.07, 0.67), woodDarkM);
     lid.position.set(c[0], c[1] + 0.29, -0.08);
@@ -6453,7 +6538,6 @@ function buildCabinet(x, z, rotY, contents, floor) {
   [[0.62, 1.32], [-0.62, 2.12], [0.1, 2.92]].forEach(function (j) {
     var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.44, 10), mat(0xb3552e, 0.85, true));
     jar.position.set(j[0], j[1], -0.05);
-    jar.castShadow = true;
     g.add(jar);
     var jarLid = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 10), woodDarkM);
     jarLid.position.set(j[0], j[1] + 0.25, -0.05);
@@ -8539,6 +8623,14 @@ function mapClick(e) {
   toast("Wegpunkt gesetzt — " + dist + " m entfernt. Der Pfeil oben zeigt die Richtung.");
 }
 /** Direction arrow + distance to the waypoint, relative to the camera. */
+/** Write to the page only what changed: even equal values cost work there. */
+function putStyle(el, name, value) {
+  var had = el._put || (el._put = {});
+  if (had[name] !== value) el.style[name] = had[name] = value;
+}
+function putText(el, value) {
+  if (el.textContent !== value) el.textContent = value;
+}
 function updateWaypointHud() {
   var hud = $("waypointHud");
   if (!hud) return;
@@ -8552,12 +8644,12 @@ function updateWaypointHud() {
   hud.classList.toggle("arrived", arrived);
   var rel = IA.MapRules.relativeBearing(
     IA.MapRules.bearing({ x: S.px, z: S.pz }, S.waypoint), S.yaw);
-  $("waypointArrow").style.transform =
-    "rotate(" + (arrived ? 0 : rel) + "rad)";
-  $("waypointArrow").textContent = arrived ? "✓" : "↑";
-  $("waypointText").textContent = arrived
+  putStyle($("waypointArrow"), "transform",
+    "rotate(" + (arrived ? 0 : rel).toFixed(3) + "rad)");
+  putText($("waypointArrow"), arrived ? "✓" : "↑");
+  putText($("waypointText"), arrived
     ? "Wegpunkt erreicht"
-    : "Wegpunkt · " + Math.round(dist) + " m";
+    : "Wegpunkt · " + Math.round(dist) + " m");
 }
 
 function refreshHUD() {
@@ -9154,7 +9246,7 @@ function trowelDig() {
     sfx.denied();
     return;
   }
-  var spot = digSpot();
+  var spot = digSpot("trowel");
   beginAction("trowel", { x: spot.x, z: spot.z, r: 0 }, function () {
     S.stamina = clamp(S.stamina - 1.2, 0, 100);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
@@ -9872,7 +9964,7 @@ function stepAction(dt, wanting) {
       (wanting && a.walk > 0 && a.t === 0)) { playerAction = null; return; }
   if (a.target) {
     var dx = a.target.x - S.px, dz = a.target.z - S.pz, d = Math.hypot(dx, dz) || 1, need = a.reach.distance;
-    var walking = a.walk > 0 && Math.abs(d - need) > 0.10;
+    var walking = a.walk > 0 && Math.abs(d - need) > (a.reach.slack || 0.10);
     var face = Math.atan2(dx, dz) - (walking && d > need ? 0 : a.reach.turn), diff = IA.MathUtils.turn(S.face, face);
     if (d > 0.05) S.face += diff * Math.min(1, dt * 9);
     if (walking) {
@@ -10732,6 +10824,7 @@ toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
     var gained = IA.BoulderRules.yieldFor(Math.random());
     b.hitsLeft--;
     b.shake = 1;
+    shakingBoulders.add(b);
     S.inv.stone += gained;
     S.totals.stone += gained;
     bumpChip("stone");
@@ -11331,8 +11424,9 @@ function holeFruitReady(hole) {
 }
 /* Pit depth stage 1-3 as a model scale for the hollow. */
 function pitDepthScale(hole) {
-  return 1 + ((hole.depth || 1) - 1) * 0.45;
+  return Math.min(wantedPitDepth(hole), Math.max(0.5, (hole.y - 0.15) / IA.PitModel.DEPTH));
 }
+function wantedPitDepth(hole) { return 1 + ((hole.depth || 1) - 1) * 0.45; }
 /* Current seep water in sips, refilled lazily by elapsed game time. */
 function pitWaterAmount(hole) {
   if (hole.water == null) return 0;
@@ -11523,6 +11617,10 @@ function refreshHoleVisual(hole) {
   } else if (hole.water != null) {
     stage = "water";
     waterLevel = pitWaterAmount(hole) / IA.PitRules.WATER_CAPACITY;
+  } else if ((hole.depth || 1) > 1 && wantedPitDepth(hole) > pitDepthScale(hole)) {
+    /* Down to the level of the sea: salt water stands at the bottom. */
+    stage = "salt";
+    waterLevel = 0.2;
   } else stage = "hole";
   var key = stage + "|" + (hole.fruit || "") + "|" + (hole.depth || 1) +
     "|" + Math.round(scale * 12) + "|" + (fruit ? 1 : 0) +
@@ -11535,7 +11633,7 @@ function refreshHoleVisual(hole) {
   if (hole.stageGroup) {
     hole.group.remove(hole.stageGroup);
     /* The seep's water disc owns its geometry and material. */
-    if (prevStage === "water") {
+    if (prevStage === "water" || prevStage === "salt") {
       hole.stageGroup.geometry.dispose();
       hole.stageGroup.material.dispose();
     }
@@ -11554,7 +11652,9 @@ function refreshHoleVisual(hole) {
     hole.pitDepth = hole.depth || 1;
     hole.pit = IA.PitModel.create(THREE, {
       seed: Math.round(hole.x * 10) * 7919 + Math.round(hole.z * 10),
-      sandy: pitInSand(hole),
+      side: hole.side,
+      origin: hole,
+      loose: pitInLoose(hole) ? { material: groundMaterial, skin: groundSkin, textures: groundTex } : null,
       patch: IA.PitRules.isPatch(hole),
       depthScale: pitDepthScale(hole),
       groundAt: function (dx, dz) { return groundH(hole.x + dx, hole.z + dz) - hole.y; }
@@ -11579,7 +11679,7 @@ function refreshHoleVisual(hole) {
       hole.collider = addCollider(hole.x, hole.z,
         (hole.fruit === "berry" ? 0.34 : 0.44) * config.treeScale, true);
     }
-  } else if (stage === "water") {
+  } else if (stage === "water" || stage === "salt") {
     hole.stageGroup = IA.PitModel.waterSurface(
       THREE, waterLevel, pitDepthScale(hole));
     hole.stageGroup.position.x = hole.x;
@@ -11599,6 +11699,7 @@ function buildHole(x, z, state) {
     water: state.water == null ? null : state.water,
     waterAt: state.waterAt || 0,
     filledIn: state.filledIn === true,
+    side: state.side == null ? null : state.side,
     seed: holes.length + 1,
     group: new THREE.Group(),
     stageGroup: null, visualKey: "", stage: "hole", scale: 0, collider: null,
@@ -11609,11 +11710,19 @@ function buildHole(x, z, state) {
   refreshHoleVisual(hole);
   return hole;
 }
-function pitInSand(hole) {
-  var ground = {};
-  sampleGround(hole.x, hole.z, ground);
-  return ground.meadow < 0.3 && hole.y < 4;
+/** Sand or gravel instead of soil under grass or leaves? */
+function pitInLoose(hole) { return groundSkin(hole.x, hole.z)[3] < 0.45; }
+/** A new pit opens and its heap rises while the shovel still moves. */
+var growingPit = null;
+function growPit(dt) {
+  if (!growingPit) return;
+  var hole = growingPit;
+  hole.grown = Math.min(1, hole.grown + dt / 0.8);
+  if (!hole.pit || hole.grown >= 1) growingPit = null;
+  if (hole.pit) hole.pit.scale.setScalar(pitSize(hole));
+  updatePitCutouts(true);
 }
+function pitSize(hole) { return hole.grown == null ? 1 : 0.35 + 0.65 * smooth(0, 1, hole.grown); }
 function removePit(hole) {
   hole.group.remove(hole.pit);
   hole.pit.children.forEach(function (mesh) { mesh.geometry.dispose(); });
@@ -11626,7 +11735,7 @@ function removeHoleVisual(hole) {
     hole.pit.children.forEach(function (mesh) { mesh.geometry.dispose(); });
     hole.pit = null;
   }
-  if (hole.stageGroup && hole.stage === "water") {
+  if (hole.stageGroup && (hole.stage === "water" || hole.stage === "salt")) {
     hole.stageGroup.geometry.dispose();
     hole.stageGroup.material.dispose();
   }
@@ -11650,6 +11759,7 @@ function updatePitCutouts(force) {
     var h = open[i];
     if (h) slot.set(h.x, h.z, h.pit.userData.outline[0], h.pit.userData.outline[1]);
     else slot.set(1e7, 1e7, 0, 0);
+    pitSizes.value[i] = h ? pitSize(h) : 1;
   });
 }
 function updatePlanted() {
@@ -11659,11 +11769,10 @@ function updatePlanted() {
 function anyNear(list, spot, distance) {
   return list.some(function (o) { return Math.hypot(spot.x - o.x, spot.z - o.z) < distance; });
 }
-function digSpot() {
-  return {
-    x: S.px + Math.sin(S.face) * 2.3,
-    z: S.pz + Math.cos(S.face) * 2.3
-  };
+/** Where the tool reaches the ground without taking a step. */
+function digSpot(move) {
+  var ahead = IA.PlayerAnimation.reachFor(move || "dig", 0).distance;
+  return { x: S.px + Math.sin(S.face) * ahead, z: S.pz + Math.cos(S.face) * ahead };
 }
 var DIG_BLOCK_REASONS = {
   stump: "Hier ist ein Baumstumpf im Weg.",
@@ -11858,7 +11967,12 @@ function digHole() {
     /* Digging where a filled-in patch lies replaces the patch. */
     var patch = IA.PitRules.clearPatch(holes, spot.x, spot.z, 1.6);
     if (patch) removeHoleVisual(patch);
-    buildHole(spot.x, spot.z, null);
+    /* The shovel swings out to the right: there the heap grows, never under
+       the feet. */
+    var side = Math.atan2(Math.sin(S.face) + 0.35 * Math.cos(S.face), 0.35 * Math.sin(S.face) - Math.cos(S.face));
+    growingPit = buildHole(spot.x, spot.z, { side: side });
+    growingPit.grown = 0;
+    growPit(0);
     /* No message here: what happens with the hole is chosen later
        in the pit menu, when the player presses the action at it.
        Clay is the exception: finding it is worth a word. */
@@ -13054,6 +13168,7 @@ function saveGame(reason) {
       if (entry[2] != null) entry[2] = r1(entry[2]);
       entry[3] = r1(entry[3]);
       if (entry[6] != null) entry[6] = r2(entry[6]);
+      if (entry[9] != null) entry[9] = r2(entry[9]);
       entry[7] = r1(entry[7]);
       return entry;
     }),
@@ -14184,7 +14299,7 @@ function nearestInteract() {
   if (streamed && streamed.dist < bestTree) S.nearTree = streamed.tree;
   var prompt = $("prompt"), actBtn = $("btnAct");
   if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || choiceMenuOpen()) {
-    prompt.classList.remove("show"); ring.visible = false;
+    prompt.classList.remove("show"); ringGoal.on = false;
     actBtn.classList.remove("ready");
     $("btnMore").style.display = "none";
     $("btnDescend").style.display = "none";
@@ -14576,18 +14691,19 @@ function nearestInteract() {
                 x: S.px, z: S.pz, ringScale: 1 };
         })();
   } else if (S.tools.trowel && S.tools.equipped === "trowel" && !S.swimming) {
+    var small = digSpot("trowel");
     act = { kind: "trowelDig", label: "Klein graben",
       prompt: "<b>E</b> — mit der Handschaufel klein graben (Lehm suchen, wenig Ausdauer; großes Loch nur mit Schaufel <b>2</b>)",
-      x: S.px + Math.sin(S.face) * 2.3, z: S.pz + Math.cos(S.face) * 2.3, ringScale: 1.1 };
+      x: small.x, z: small.z, ringScale: 0.45 };
   } else if (S.tools.shovel && S.tools.equipped === "shovel") {
     var spot = digSpot();
     var digReason = digBlockReason(spot);
     act = digReason
       ? { kind: "info", label: "Graben", prompt: digReason, info: digReason,
-          x: spot.x, z: spot.z, ringScale: 1.1 }
+          x: spot.x, z: spot.z, ringScale: 1.05 }
       : { kind: "dig", label: "Graben",
           prompt: "<b>E</b> — Loch graben",
-          x: spot.x, z: spot.z, ringScale: 1.1 };
+          x: spot.x, z: spot.z, ringScale: 1.05 };
   }
   if (S.nearReed && (!act || act.kind === "fill" || act.kind === "drink")) {
     /* Reeds stand where one drinks: mention them, but leave the water first. */
@@ -14621,24 +14737,22 @@ function nearestInteract() {
     setHtml(actBtn, act.label + " <small>E</small>");
     actBtn.classList.add("ready");
     /* Nothing to point at when the action happens where the player stands. */
-    ring.visible = Math.hypot(act.x - S.px, act.z - S.pz) > 0.1;
+    ringGoal.on = Math.hypot(act.x - S.px, act.z - S.pz) > 0.1;
+    ringGoal.kind = act.kind;
+    ringGoal.scale = act.ringScale || 1;
     if (act.kind === "sleep" && act.spot.ref) {
-      ring.position.set(act.x, act.spot.ref.floorY + 0.14, act.z);
-      ring.rotation.set(-Math.PI / 2, 0, 0);
-      ring.scale.setScalar(4.6);
+      ringGoal.position.set(act.x, act.spot.ref.floorY + 0.14, act.z);
+      ringGoal.quaternion.setFromUnitVectors(_zAxis, _yAxis);
+      ringGoal.scale = 4.6;
     } else if (act.kind === "reel" || act.kind === "cast") {
-      ring.position.set(act.x, waterLevelAt(act.x, act.z) + 0.06, act.z);
-      ring.rotation.set(-Math.PI / 2, 0, 0);
-      ring.scale.setScalar(act.ringScale || 1);
-    } else {
-      layFlat(ring, act.x, act.z, 0.13);
-      ring.scale.setScalar(act.ringScale || 1);
-    }
+      ringGoal.position.set(act.x, waterLevelAt(act.x, act.z) + 0.06, act.z);
+      ringGoal.quaternion.setFromUnitVectors(_zAxis, _yAxis);
+    } else layFlat(ringGoal, act.x, act.z, 0.13);
   } else {
     prompt.classList.remove("show");
     setHtml(actBtn, (S.tools.equipped === "shovel" && S.tools.shovel ? "Graben" : "Sammeln") + " <small>E</small>");
     actBtn.classList.remove("ready");
-    ring.visible = false;
+    ringGoal.on = false;
   }
 }
 
@@ -14704,28 +14818,7 @@ function animateWorld(dt, tNow) {
   lavaMats.forEach(function (m, idx) {
     m.color.setHex(idx % 2 ? 0xffc93e : 0xff6a1e).multiplyScalar(lavaPulse);
   });
-  if (volcanoSmoke) {
-    var sp = volcanoSmoke.pts.geometry.attributes.position;
-    for (var si = 0; si < sp.count; si++) {
-      var seed = volcanoSmoke.seeds[si];
-      var rise = ((tNow * 6.5 + seed * 210) % 210);
-      sp.setXYZ(si,
-        VOLCANO.x + rise * 0.62 + Math.sin(seed * 40 + rise * 0.05) * (6 + rise * 0.12),
-        craterY + 16 + rise,
-        VOLCANO.z + Math.cos(seed * 31 + rise * 0.04) * (6 + rise * 0.10));
-    }
-    sp.needsUpdate = true;
-    var ep = volcanoEmbers.pts.geometry.attributes.position;
-    for (var ei = 0; ei < ep.count; ei++) {
-      var es = volcanoEmbers.seeds[ei];
-      var er = ((tNow * 9 + es * 34) % 34);
-      ep.setXYZ(ei,
-        VOLCANO.x + Math.sin(es * 80 + er * 0.35) * (4 + er * 0.55),
-        craterY + 3 + er,
-        VOLCANO.z + Math.cos(es * 64 + er * 0.3) * (4 + er * 0.55));
-    }
-    ep.needsUpdate = true;
-  }
+  if (volcanoSmoke) volcanoSmoke.value = volcanoEmbers.value = tNow;
   birds.forEach(function (b) {
     var a = tNow * b.sp * Math.PI * 2 + b.ph;
     b.g.position.set(S.px + Math.cos(a) * b.r, S.py + b.h + Math.sin(tNow * 0.8 + b.ph) * 1.8, S.pz + Math.sin(a) * b.r);
@@ -14750,7 +14843,7 @@ function animateWorld(dt, tNow) {
     noise: stance.noise * (stance.low > 0.8 && grassHold > 0.3 ? 0.65 : 1)
   });
 }
-var shakingTrees = new Set();
+var shakingTrees = new Set(), shakingBoulders = new Set();
 /** Trees shake briefly after an axe hit. */
 function shakeTrees(dt, tNow) {
   shakingTrees.forEach(function (shTree) {
@@ -14781,8 +14874,8 @@ function animateBuildings(dt, tNow) {
     }
   });
   /* Boulders shudder briefly after a hammer hit. */
-  boulders.forEach(function (b) {
-    if (!b.shake) return;
+  shakingBoulders.forEach(function (b) {
+    if (!b.shake) { shakingBoulders.delete(b); return; }
     b.shake = Math.max(0, b.shake - dt * 3.2);
     var off = Math.sin(tNow * 46 + b.id) * 0.05 * b.shake;
     b.main.position.x = off;
@@ -14834,7 +14927,11 @@ function animateBuildings(dt, tNow) {
   updateFishTraps(dt);
 }
 /** Gathered things grow back after a while. */
+var regrowWait = 0;
 function regrowNodes(dt) {
+  regrowWait += dt;
+  if (regrowWait < 0.5) return;
+  dt = regrowWait; regrowWait = 0;
   nodes.forEach(function (n) {
     if (n.available || n.tree && (n.tree.felled || n.tree.removed)) return;
     n.timer -= dt;
@@ -14860,9 +14957,7 @@ function refreshSurroundings(dt) {
   updateGrass();
   updatePitCutouts(false);
   forestStreamer.step();
-  if (Math.hypot(S.px - lastGroundX, S.pz - lastGroundZ) > 7) {
-    refreshLocalGround(S.px, S.pz);
-  }
+  followLocalGround(S.px, S.pz);
 }
 /** Ring on the ground where the chosen building would stand. */
 function showBuildSpot() {
@@ -15475,7 +15570,8 @@ function update(dt, tNow) {
   animateBuildings(dt, tNow);
   regrowNodes(dt);
   refreshSurroundings(dt);
-  ring.material.opacity = 0.30 + Math.sin(tNow * 2.2) * 0.07;
+  growPit(dt);
+  moveRing(dt, tNow);
   showBuildSpot();
   if (S.mode === "menu") {
     if (!reducedMotion) S.menuAngle += dt * 0.045;
@@ -15552,7 +15648,7 @@ function update(dt, tNow) {
   var heading = Math.atan2(-Math.sin(S.yaw), Math.cos(S.yaw));
   var deg = ((heading * 180 / Math.PI) + 360) % 360;
   var stripW = 47.5 * 8;
-  $("compassStrip").style.transform = "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW) + "px)";
+  putStyle($("compassStrip"), "transform", "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW).toFixed(1) + "px)");
   updateWaypointHud();
 }
 
@@ -15753,6 +15849,37 @@ var lastT = performance.now(), lastRenderT = lastT;
    value changes, so it stays steady and costs no per-frame DOM work. */
 var fpsEl = $("fpsCounter");
 var fpsValue = 0, fpsFrames = 0, fpsWindowStart = lastT;
+var stillFrames = 0, shelterFrame = 0, hiddenOutside = [], caveExits = null;
+var _viewFrustum = new THREE.Frustum(), _viewMatrix = new THREE.Matrix4(), _exitSphere = new THREE.Sphere();
+/** Is this part of the outside world, or something a player in a cave may have around? */
+function isOutside(o) {
+  if (o.isLight || !o.visible || o === places.group || o === player || o === camera) return false;
+  if (o.isPoints && bursts.some(function (b) { return b.pts === o; })) return false;
+  var p = o.position;
+  if (p.x === 0 && p.z === 0) return !!(o.isInstancedMesh || o.isGroup || o.geometry && o.geometry.boundingSphere && o.geometry.boundingSphere.radius > 40);
+  return Math.hypot(p.x - S.px, p.z - S.pz) > 90;
+}
+/** Is the camera deep in a cave with no opening in the picture? */
+function outsideUnseen() {
+  if (S.mode !== "playing") return false;
+  if (!(shelterFrame = (shelterFrame + 1) % 6)) caveExits = places.exitsFrom(camera.position.x, camera.position.y, camera.position.z);
+  if (!caveExits) return false;
+  if (!caveExits.length) return true;
+  camera.updateMatrixWorld();
+  _viewFrustum.setFromProjectionMatrix(_viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  return !caveExits.some(function (e) {
+    _exitSphere.center.set(e.x, e.y, e.z); _exitSphere.radius = e.r;
+    return _viewFrustum.intersectsSphere(_exitSphere);
+  });
+}
+/** Draws the picture, without the world outside where nobody can see it. */
+function renderView() {
+  atmosphere.sheltered = outsideUnseen();
+  hiddenOutside.length = 0;
+  if (atmosphere.sheltered) scene.children.forEach(function (o) { if (isOutside(o)) { o.visible = false; hiddenOutside.push(o); } });
+  try { atmosphere.render(camera); }
+  finally { hiddenOutside.forEach(function (o) { o.visible = true; }); }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   try {
@@ -15773,6 +15900,8 @@ function frame(now) {
       fpsFrames = 0;
       fpsWindowStart = now;
     }
+    /* Everything stands still behind this dialog, so the last picture stays good. */
+    if (restartDialogOpen && (stillFrames = (stillFrames + 1) % 20)) { lastRenderT = now; return; }
     if (!restartDialogOpen) update(dt, now / 1000);
     updateTreeFading(dt);
     instanceBatcher.flush();
@@ -15784,7 +15913,7 @@ function frame(now) {
       forestStreamer.refreshLod();
     }
     lastRenderT = now;
-    atmosphere.render(camera);
+    renderView();
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
   }

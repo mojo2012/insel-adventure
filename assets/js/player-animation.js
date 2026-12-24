@@ -47,6 +47,7 @@
   /**
    * Where to stand for a movement: distance from the middle of the target
    * and how far the figure turns to the right of it (radians). r: radius.
+   * slack: how far off it may stand without stepping (default 0.10 m).
    */
   function reachFor(type, r) {
     if (type === "chop") {
@@ -59,7 +60,8 @@
     if (type === "thrust") return { distance: r + 1.15, turn: 0 };
     if (type === "shoot" || type === "throw") return { distance: r + 0.4, turn: 0 };
     if (type === "trowel") return { distance: 0.8, turn: 0 };
-    if (type === "dig") return { distance: 0.95, turn: 0 };
+    /* At the edge of the pit; the blade goes in on the near side. */
+    if (type === "dig") return { distance: 1.45, turn: 0, slack: 0.5 };
     if (type === "hoe") return { distance: 1.10, turn: 0 };
     if (type === "mow") return { distance: 1.20, turn: 0 };
     return { distance: r + 0.52, turn: 0 };

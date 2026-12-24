@@ -9,10 +9,10 @@
  * and moss. A few rocky satellite islets and sea stacks break up the
  * groups so no two islands read as clones.
  *
- * Everything is baked once at boot into one merged, vertex-coloured
+ * Every island is baked once at boot into one merged, vertex-coloured
  * geometry (plus one foam ribbon mesh) with a shared procedural grain
- * texture, so the whole archipelago costs two draw calls and nothing
- * per frame. The material is a plain built-in material, which means the
+ * texture, so an island costs two draw calls, none behind the camera, and
+ * nothing per frame. The material is a plain built-in material, which means the
  * atmosphere haze, sun and day/night lighting apply to the distant
  * islands exactly as they do to the home island: nearer islands keep
  * their contrast, farther ones fade into the horizon on their own.
@@ -443,8 +443,15 @@
     var sectors = quality === "high" ? 104 : quality === "low" ? 56 : 80;
     var canopyScale = quality === "high" ? 1 : quality === "low" ? 0.4 : 0.7;
     var paint = makePainter(THREE);
-    var land = new Builder();
-    var foam = new Builder();
+    var land, foam, triangles = 0, group = new THREE.Group();
+    var landMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true, map: grainTexture(THREE),
+      roughness: 1, metalness: 0, envMapIntensity: 0.15
+    });
+    var foamMaterial = new THREE.MeshLambertMaterial({
+      vertexColors: true, transparent: true, opacity: 0.52,
+      depthWrite: false
+    });
     var rgb = [0, 0, 0];
     var foamRgb = new THREE.Color(PALETTE.foam);
     var foamOuter = foamRgb.clone().lerp(new THREE.Color(0xbfd4d2), 0.55);
@@ -460,6 +467,7 @@
 
     SPECS.forEach(function (spec) {
       var rng = InselAdventure.SeededRandom.source(spec.seed * 7919);
+      land = new Builder(); foam = new Builder();
       var cx = D(spec.x), cz = D(spec.z);
 
       function worldVertex(x, z, h) {
@@ -652,26 +660,16 @@
           foam.triangle(surfInner[sfq], surfInner[sfq2], surfOuter[sfq2]);
         }
       }
+      /* A mesh for each island: those behind the camera are not drawn. */
+      var foamMesh = new THREE.Mesh(foam.build(THREE), foamMaterial);
+      foamMesh.renderOrder = 3; /* above the sea surface */
+      group.add(new THREE.Mesh(land.build(THREE), landMaterial), foamMesh);
+      triangles += (land.index.length + foam.index.length) / 3;
     });
 
-    var group = new THREE.Group();
-    var landMesh = new THREE.Mesh(land.build(THREE),
-      new THREE.MeshStandardMaterial({
-        vertexColors: true, map: grainTexture(THREE),
-        roughness: 1, metalness: 0, envMapIntensity: 0.15
-      }));
-    landMesh.frustumCulled = false;
-    var foamMesh = new THREE.Mesh(foam.build(THREE),
-      new THREE.MeshLambertMaterial({
-        vertexColors: true, transparent: true, opacity: 0.52,
-        depthWrite: false
-      }));
-    foamMesh.frustumCulled = false;
-    foamMesh.renderOrder = 3; /* above the sea surface */
-    group.add(landMesh, foamMesh);
     group.userData = {
       islandCount: SPECS.length,
-      triangles: (land.index.length + foam.index.length) / 3
+      triangles: triangles
     };
     return group;
   }

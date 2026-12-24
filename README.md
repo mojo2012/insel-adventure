@@ -775,7 +775,8 @@ Three.js dependency and can be tested in Node.
   that slow the player down and only have a solid core. Stones, stumps and
   trunks have an upper side to stand on
 - `assets/js/pit-model.js` — `PitModel`: dug pits as real hollows with
-  heap, clods and roots, deepened stages, the soil mound over a planted
+  heap, clods and roots, made of the ground they are dug in (sand, gravel
+  or soil), deepened stages, the soil mound over a planted
   fruit, the seep water surface and the flat brown loose-earth patch a
   filled-in pit leaves behind; the terrain shader leaves out the ground
   inside open pits. Planting, groundwater, filling-in and

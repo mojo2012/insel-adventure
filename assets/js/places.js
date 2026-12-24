@@ -412,6 +412,20 @@
         }
         return false;
       },
+      /**
+       * Openings to the outside that the camera at a point in a cave could see
+       * (see CaveField.exitsFrom); null when it is outside or near an opening.
+       */
+      exitsFrom: function (x, y, z) {
+        for (var i = 0; i < caves.length; i++) {
+          var field = caves[i].field;
+          if (!field.near(x, z) || Math.abs(y - caves[i].place.h) > 16 || !field.contains(x, z, y - 0.9)) continue;
+          var l = field.toLocal(x, z), exits = field.exitsFrom(x, y, z);
+          /* In the daylight things outside still throw their shadows. */
+          return exits && exits.length && field.daylight(l.x, y - caves[i].place.h, l.z) > 0.12 ? null : exits;
+        }
+        return null;
+      },
       /** Closest find within reach. */
       nearestFind: function (x, y, z) {
         var best = null, bestD = 2.3;

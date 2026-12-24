@@ -392,7 +392,10 @@
       make: function (kind, variant) {
         var b = this.build(kind), root = new THREE.Group(), body = new THREE.Group(), bones = makeBones(THREE, b.layout), mesh = new THREE.SkinnedMesh(b.geometry, b.material);
         mesh.add(bones[0]); mesh.bind(new THREE.Skeleton(bones));
-        mesh.castShadow = true; mesh.receiveShadow = !low; mesh.frustumCulled = false;
+        mesh.castShadow = true; mesh.receiveShadow = !low;
+        /* Room for every pose, so that nothing vanishes at the edge of the picture. */
+        if (!b.geometry.boundingSphere) b.geometry.computeBoundingSphere();
+        mesh.boundingSphere = b.geometry.boundingSphere.clone(); mesh.boundingSphere.radius *= 1.9;
         if (b.eyes) {
           var e = b.spec.eye, h = b.spec.joints[3];
           [1, -1].forEach(function (s) { var eye = new THREE.Mesh(b.eyes, gloss); eye.position.set(e[0] * s - h[0], e[1] - h[1], e[2] - h[2]); bones[3].add(eye); });
