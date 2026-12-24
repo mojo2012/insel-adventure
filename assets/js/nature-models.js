@@ -979,7 +979,7 @@
       (textures && textures.worldSize) || 1;
     var detail = options.detail == null ?
       (textures && textures.detail != null ? textures.detail : 2) : options.detail;
-    var key = "rock-v3-" + amount + "-d" + detail + (environment ? "-env" : "");
+    var key = "rock-v4-" + amount + "-d" + detail + (environment ? "-env" : "");
     return patch(material, key, function (shader) {
       shader.uniforms.uRockSurface = { value: surface };
       shader.uniforms.uRockMask = { value: mask };
@@ -1028,7 +1028,16 @@
         "    vec4 rockMacroMask = rockFineMask;",
         "    vec3 rockMacroRelief = vec3(0.0);"].join("\n");
       var microGlsl = detail >= 2 ?
-        "    vec4 rockMicroSurface = rockTriplanar(uRockSurface, (vRockPos + rockOffset * 2.13) / 0.78 + 0.41, rockW);" :
+        [ "    /* The finest grain is even grey once a pixel covers much of a tile. */",
+          "    vec4 rockMicroSurface = vec4(0.5);",
+          "    float rockMicroPixel = max(length(dFdx(vRockPos)), length(dFdy(vRockPos))) / 0.78;",
+          "    float rockMicroNear = 1.0 - smoothstep(0.25, 0.45, rockMicroPixel);",
+          "    if (rockMicroNear > 0.0) {",
+          "      vec3 q = (vRockPos + rockOffset * 2.13) / 0.78 + 0.41;",
+          "      float lod = log2(max(rockMicroPixel * float(textureSize(uRockSurface, 0).x) * 0.7, 1.0));",
+          "      rockMicroSurface = mix(rockMicroSurface, textureLod(uRockSurface, q.zy, lod) * rockW.x +",
+          "        textureLod(uRockSurface, q.xz, lod) * rockW.y + textureLod(uRockSurface, q.xy, lod) * rockW.z, rockMicroNear);",
+          "    }"].join("\n") :
         "    vec4 rockMicroSurface = vec4(0.5, 0.5, 0.5, rockFineSurface.a);";
 
       /* Capture the base colour before any ground-surface patch runs, then

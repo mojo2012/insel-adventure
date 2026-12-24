@@ -3513,8 +3513,12 @@ function refreshGroundSet(set, px, pz, clearings, cover) {
     if (!inst.visible) return;
     quarter.box.getBoundingSphere(inst.boundingSphere);
     inst.boundingSphere.radius += 5;   // height of the largest plants, sway
-    inst.instanceMatrix.needsUpdate = true;
-    inst.instanceColor.needsUpdate = true;
+    /* Only what is used goes to the graphics card. */
+    [inst.instanceMatrix, inst.instanceColor].forEach(function (values) {
+      values.clearUpdateRanges();
+      values.addUpdateRange(0, inst.count * values.itemSize);
+      values.needsUpdate = true;
+    });
   });
 }
 
@@ -16830,7 +16834,8 @@ var lastT = performance.now(), lastRenderT = lastT;
    value changes, so it stays steady and costs no per-frame DOM work. */
 var fpsEl = $("fpsCounter");
 var fpsValue = 0, fpsFrames = 0, fpsWindowStart = lastT;
-var stillFrames = 0, shelterFrame = 0, hiddenOutside = [], caveExits = null;
+var STILL_STEP = 30;   // ms between two pictures where a slow one will do
+var stillFrames = 0, lastPicture = 0, shelterFrame = 0, hiddenOutside = [], caveExits = null;
 var _viewFrustum = new THREE.Frustum(), _viewMatrix = new THREE.Matrix4(), _exitSphere = new THREE.Sphere();
 /** Is this part of the outside world, or something a player in a cave may have around? */
 function isOutside(o) {
@@ -16886,7 +16891,10 @@ function frame(now) {
     if (!restartDialogOpen) update(dt, now / 1000);
     updateTreeFading(dt);
     instanceBatcher.flush();
-    if (atmosphere.monitor((now - lastRenderT) / 1000)) {
+    /* End screens and the large map do with half the pictures; a machine
+       slower than that draws every one. They say nothing about its speed. */
+    var calm = S.mode === "over" || S.mode === "win" || mapExpanded();
+    if (!calm && atmosphere.monitor((now - lastRenderT) / 1000)) {
       seaLife.setQuality(atmosphere.quality);
       grass.setQuality(atmosphere.quality);
       tallGrassView.setQuality(atmosphere.quality);
@@ -16894,6 +16902,8 @@ function frame(now) {
       forestStreamer.refreshLod();
     }
     lastRenderT = now;
+    if (calm && now - lastPicture < STILL_STEP) return;
+    lastPicture = now;
     renderView();
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));

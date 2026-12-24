@@ -196,16 +196,27 @@ pictures stayed the same):
 
 Open:
 
-- [ ] Trim the simulation in menu mode and behind the expanded map.
 - [ ] Reduce `discard` in `addTreeFade()` so opaque trees outside the blend
       bands keep early-Z. Needs separate materials (more draw calls): measure
       on a real phone GPU first.
-- [ ] Trim the triplanar rock shader on distant cliffs (up to 16 texture taps
-      per pixel in `nature-models.js`); measure on a real GPU.
 - [ ] Evaluate `samples: 4/2` MSAA on the `HalfFloatType` target on a real GPU.
-- [ ] Ground set quarters still allocate the full `cfg.count` each.
-- [ ] Check whether occlusion culling behind hills, cliffs, or the volcano is
-      worth adding.
+
+Done or settled later:
+
+- [x] Large map and end screens draw at most about 30 pictures a second. The
+      simulation is left alone (0.9 ms per frame on the start screen), and so is the start
+      screen, because there the frame governor finds the right quality.
+- [x] The finest rock grain is not sampled where a pixel covers much of a
+      tile: 2-5 % less time in the software renderer. Skipping weak triplanar
+      directions with `textureGrad` was slower there and is not used.
+- [x] Ground sets send only the used part of their buffers to the GPU. The
+      buffers stay as large as before: 3 to 4 MB
+      in total is not worth more code.
+- [x] A changed base reuses the vertex arrays of unchanged pieces: about
+      2.4 ms instead of 10 ms for 113 pieces.
+- [x] Occlusion culling behind hills: tried with a terrain skyline and dropped.
+      It saved 2-3 % of the draw calls and triangles on average over 16 places
+      (12 % at best) and cost about 0.45 ms per frame with a moving camera.
 
 ### Visual rules to preserve
 
