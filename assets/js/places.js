@@ -469,6 +469,7 @@
           fields: caves.filter(function (c) { return c.place.kind === "cliffCave"; }).map(function (c) { return c.field; })
         });
         group.add(cliff.mesh);
+        api.cliffMesh = cliff.mesh;
         var plants = new Parts.Kit(THREE, mats, 555);
         cliff.spots.forEach(function (p) { plants.shrub(p[0], p[1] + 0.2, p[2], 0.45 + plants.r() * 0.75, [0xc2e2a4, 0xd6ecba, 0xbfe0ae][Math.floor(plants.r() * 3)]); });
         plants.finish(group, o.nature.geo.shrub);

@@ -1888,11 +1888,15 @@ function pruneInlandPalms() {
     }
   });
 }
+/* Which trees stay must not depend on their species: saves know loose wood,
+   stones and fruit by their number, and that follows from the trees. plain is
+   the size a broad tree or fir would have in the same place. */
 function thinTrees() {
-  function rank(tree) { return (tree.giant ? 1000 : tree.type === "apple" ? 500 : 0) + tree.height; }
+  function plain(tree) { return tree.plain || { height: tree.height, r: tree.collider.r }; }
+  function rank(tree) { return (tree.giant ? 1000 : tree.type === "apple" ? 500 : 0) + plain(tree).height; }
   treeRegistry.slice().sort(function (a, b) { return rank(b) - rank(a) || a.id - b.id; }).forEach(function (tree) {
-    var room = IA.TreeSpacingRules.radiusFor(tree.height, tree.type);
-    if (siteTaken(tree.x, tree.z, 2) || !treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, tree.collider.r + 0.2) ||
+    var room = IA.TreeSpacingRules.radiusFor(plain(tree).height, tree.type);
+    if (siteTaken(tree.x, tree.z, 2) || !treeRoomAt(tree.x, tree.z, room) || rockWithin(tree.x, tree.z, plain(tree).r + 0.2) ||
         ((tree.ageFactor || 0) > 2.3 && trailDist(tree.x, tree.z) < 14)) {
       tree.removed = true;
       instanceBatcher.drop(tree.entries);
@@ -2056,6 +2060,7 @@ function addLeafy(x, z, s, dry) {
   var leafyTree = registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
     th + mainRad * squash * 1.6);
   leafyTree.ageFactor = ageF;
+  if (form !== BROAD && !dry) leafyTree.plain = { height: th / like.trunk + mainRad / like.crown * BROAD.squash * 1.6, r: Math.max(0.12, 0.25 * tsx / like.width) };
   leafyTree.label = IA.TreeSpecies.labelFor(form, false, ageF > 2.3 ? "ancient" : "");
   return leafyTree;
 }
@@ -2138,6 +2143,7 @@ function addPine(x, z, s) {
   var col = addCollider(x, z, Math.max(0.12, 0.25 * 1.05 * s * widthF));
   var pineTree = registerTree("pine", x, z, s, entries, col, th * 0.6 + ph);
   pineTree.ageFactor = ageF;
+  if (form !== FIR) pineTree.plain = { height: th / trunkK * 0.6 + ph / crownK, r: col.r };
   pineTree.label = IA.TreeSpecies.labelFor(form, true, ageF > 2.3 ? "ancient" : "");
   return pineTree;
 }
@@ -3397,7 +3403,7 @@ function sampleGround(x, z, out) {
   out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
   /* Marram grass in small clumps on the upper beach. */
   out.dune = 0;
-  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z)) { out.meadow = 0; return; }
+  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || vineRocks && vineRocks.near(x, z, -0.6)) { out.meadow = 0; return; }
   if (at(groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
     var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
     /* Clumps between the stones, thicker away from the middle of a trail. */
@@ -4350,6 +4356,25 @@ var seaRocks = IA.SeaRocks.create(THREE, {
   addSolid: function (ax, az, bx, bz, r) { collisionGrid.addCapsule(ax, az, bx, bz, r, { rock: true }); }
 });
 scene.add(seaRocks);
+/* Tall rocks overgrown with vines, to be climbed (vine-rocks.js). Placed last:
+   they only take ground where nothing else stands. */
+var vineRocks = IA.VineRocks.create(THREE, {
+  world: {
+    ground: groundH, spawn: SPAWN, count: Math.max(5, Math.min(26, config.areaCount(14))),
+    coastRadius: coastRadius,
+    free: function (x, z, radius) {
+      var h = groundH(x, z), ri = riverInfo(x, z), free = true;
+      if (h < 3 || h > H(80) || groundSlope(x, z) > 0.5 || inLake(x, z, 20 + radius) || ri && ri.dist < 26 + radius ||
+          trailDist(x, z) < 6 + radius || landmarkDist(x, z) < 40 || siteTaken(x, z, 12 + radius) ||
+          Math.hypot(x - SPAWN.x, z - SPAWN.z) < 70 || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(380)) return false;
+      collisionGrid.near(x, z, function (c) { if (!c.soft && IA.CollisionGrid.distance(c, x, z) < radius + 1.4) free = false; });
+      return free && nodes.every(function (n) { return Math.hypot(n.x - x, n.z - z) > radius + 1.5; });
+    }
+  },
+  rockMaterial: nature.rockMaterial(0x958f84, H(118), { mossScale: 0.8 })
+});
+scene.add(vineRocks.group);
+vineRocks.rocks.forEach(function (rock) { forestStreamer.exclusions.push({ x: rock.x, z: rock.z, r: rock.reach + 3.5 }); });
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
 forestStreamer.update(SPAWN.x, SPAWN.z, true);
@@ -4375,7 +4400,6 @@ scene.add(ghostRing);
 /* ================= Buildings ================= */
 var softSprite = glowTexture(0.5, 0.55);
 
-/* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
 /* Caves, mine, old buildings and what there is to find in them. */
 var places = IA.Places.create(THREE, {
   terrain: terrain, nature: nature, sandMap: groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
@@ -4384,8 +4408,12 @@ var places = IA.Places.create(THREE, {
 scene.add(places.group);
 places.buildAll();
 /* Everything that can be discovered and is then shown on the map. */
-var SIGHTS = LANDMARKS.concat(places.sights);
+var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {
+  /* Only counts for those who stand on top. */
+  return { name: ["der Rankenfels", "der Papageienfels", "der Himmelsstein"][i], x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.reach + 1, found: false };
+}));
 
+/* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
 var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [];
 
 /* ================= Wildlife =================
@@ -4416,7 +4444,7 @@ var wildlife = IA.Wildlife.create(THREE, {
   passable: function (x, z, animal) {
     var rules = animal.rules, free = true, h = groundH(x, z);
     if (h < 0.5 || waterDepthAt(x, z) > 0.25 || groundSlope(x, z) > rules.slope && Math.abs(h - groundH(animal.x, animal.z)) > 0.02) return false;
-    if (!places.boxes.open(x, h + 0.75, z, rules.radius)) return false;
+    if (!places.boxes.open(x, h + 0.75, z, rules.radius) || vineRocks.near(x, z, rules.radius)) return false;
     if (huts.some(function (hut) { return Math.hypot(hut.x - x, hut.z - z) < 5.5; })) return false;
     /* Something solid is only in the way when the step leads further into it. */
     collisionGrid.near(x, z, function (c) {
@@ -4768,6 +4796,8 @@ function standingHeight(x, z, y) {
   var h = groundH(x, z), inside = y == null ? null : places.floorAt(x, z, y);
   /* A cave floor lies below the terrain, a deck above it. */
   if (inside !== null && (inside > h || places.caveAt(x, z, y))) return inside;
+  var rockTop = y == null ? null : vineRocks.floorAt(x, z, y);
+  if (rockTop !== null) return Math.max(h, rockTop);
   for (var i = 0; i < holes.length; i++) {
     var hole = holes[i], dx = x - hole.x, dz = z - hole.z;
     if (hole.pit && dx * dx + dz * dz < 6) h += hole.pit.userData.heightAt(dx, dz);
@@ -6741,7 +6771,8 @@ function spotValid(spot, key) {
   if (maxH - minH > maxDiff) return false;
   if (groundSlope(spot.x, spot.z) > 0.72) return false;
   if (forestStreamer.hasTreeWithin(spot.x, spot.z, radius + 1.1)) return false;
-  /* Do not build into other buildings, holes or trees. */
+  /* Do not build into other buildings, holes, rocks or trees. */
+  if (vineRocks.near(spot.x, spot.z, radius + 0.6)) return false;
   var i;
   if (anyNear(campfires, spot, radius + 2.2)) return false;
   for (i = 0; i < huts.length; i++) {
@@ -7774,7 +7805,7 @@ function digValid(spot) {
   if (groundSlope(spot.x, spot.z) > 0.65) return false;
   var ri = riverInfo(spot.x, spot.z);
   if (ri && !ri.dry && ri.dist < 9) return false;
-  if (inLake(spot.x, spot.z)) return false;
+  if (inLake(spot.x, spot.z) || vineRocks.near(spot.x, spot.z, 1.4)) return false;
   var i;
   for (i = 0; i < huts.length; i++) {
     if (hutInside(huts[i], spot.x, spot.z, 1.2)) return false;
@@ -8140,6 +8171,7 @@ function interact() {
   if (pitMenuOpen()) { closePitMenu(); return; }
   if (openCabinet) { closeStorage(); return; }
   if (S.resting) { standUp(); return; }
+  if (climb) { if (!climb.fall && !climb.done) letGo(""); return; }
   if (actionBusy()) return;
   var act = S.nearAction;
   if (!act) {
@@ -8168,6 +8200,7 @@ function interact() {
   else if (act.kind === "stand") standUp();
   else if (act.kind === "equipAxe") equipTool("axe", true);
   else if (act.kind === "craftAxe") { toggleBuild(true); }
+  else if (act.kind === "climb") startClimb(act.spot);
   else if (act.kind === "info") toast(act.info);
   if (playerAction && !playerAction.kind) playerAction.kind = act.kind;
 }
@@ -8220,6 +8253,7 @@ function loseGame(reason) {
   S.px = wake.x; S.pz = wake.z;
   S.py = standingHeight(S.px, S.pz, 0);
   S.vy = 0; S.grounded = true;
+  climb = fallFrom = null;
   S.health = 60;
   S.hunger = Math.max(S.hunger, 45);
   S.thirst = Math.max(S.thirst, 45);
@@ -8242,6 +8276,7 @@ function loseGame(reason) {
 }
 
 function resetGame() {
+  climb = fallFrom = null;
   closePitMenu();
   campfires.forEach(function (f) { scene.remove(f.group); });
   huts.forEach(function (h) { scene.remove(h.group); });
@@ -8470,8 +8505,9 @@ function applySave(d) {
   var safe = terrain.findSafePosition(d.px, d.pz);
   S.px = safe.x; S.pz = safe.z;
   S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
-  /* Saved inside a cave or on a deck: stay there. */
-  if (sameWorld && isFinite(d.py) && places.floorAt(d.px, d.pz, d.py + 0.2) !== null) {
+  climb = fallFrom = null;
+  /* Saved inside a cave, on a deck or on top of a rock: stay there. */
+  if (sameWorld && isFinite(d.py) && (places.floorAt(d.px, d.pz, d.py + 0.2) !== null || vineRocks.floorAt(d.px, d.pz, d.py + 0.2) !== null)) {
     S.px = d.px; S.pz = d.pz;
     S.py = standingHeight(d.px, d.pz, d.py + 0.2);
   }
@@ -8630,6 +8666,8 @@ function applySave(d) {
   updatePlanted();
   regrowCheck();
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
+  /* Saves from before the rocks existed may have buildings in their place. */
+  vineRocks.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes), 1);
   if (Array.isArray(d.landmarks)) {
     SIGHTS.forEach(function (lm, i) { lm.found = !!d.landmarks[i]; });
   }
@@ -8825,6 +8863,7 @@ window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 window.addEventListener("blur", function () { keys = {}; });
 
 function jump() {
+  if (climb) return;
   if (S.resting) { standUp(); return; }
   if (S.mode !== "playing" || S.sleeping) return;
   if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
@@ -9195,7 +9234,7 @@ function endResting() {
   refreshHUD();
 }
 function toggleRest() {
-  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.mode !== "playing" || S.sleeping || climb) return;
   if (S.resting) { standUp(); return; }
   if (S.swimming) { toast("Im Wasser kannst du dich nicht hinsetzen."); return; }
   if (!S.grounded) return;
@@ -9282,7 +9321,7 @@ function nearestInteract() {
     actBtn.classList.remove("ready");
     return;
   }
-  var act = null;
+  var act = null, wall = climbSpot();
   var hole = S.nearHole, find = S.swimming && !S.diving ? null : places.nearestFind(S.px, S.py, S.pz);
   var fresh = freshWaterNear();
   var waterAct = IA.DrinkRules.contextAction(drinkContext(fresh));
@@ -9296,10 +9335,16 @@ function nearestInteract() {
     act = { kind: "stand", label: "Aufstehen",
       prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
       x: S.px, z: S.pz, ringScale: 1.6 };
+  } else if (climb) {
+    act = { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, ringScale: 1,
+      prompt: climb.fall || climb.done ? "" : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — seitlich, <b>E</b> — loslassen" };
   } else if (find) {
     act = { kind: "find", find: find, label: find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
       prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
       x: S.px, z: S.pz, ringScale: 1 };
+  } else if (wall && wall.safe) {
+    act = { kind: "climb", spot: wall, label: wall.down ? "Hinunterklettern" : "Klettern", x: S.px, z: S.pz, ringScale: 1,
+      prompt: "<b>E</b> — an den Ranken " + (wall.down ? "hinunterklettern" : "hochklettern") };
   } else if (S.nearCabinet) {
     var cabUsed = S.nearCabinet.storage.usedSlots();
     act = { kind: "cabinet", cabinet: S.nearCabinet, label: "Schrank öffnen",
@@ -9425,6 +9470,8 @@ function nearestInteract() {
         (S.vessel.owned && S.vessel.water < 3
           ? " · <b>R</b> — Trinkgefäß füllen" : ""),
       x: fresh.x, z: fresh.z, ringScale: 1.7 };
+  } else if (wall) {
+    act = { kind: "climb", spot: wall, label: "Klettern", x: S.px, z: S.pz, ringScale: 1, prompt: "<b>E</b> — Felswand hochklettern (Absturzgefahr!)" };
   } else if (waterAct === "saltDrink") {
     /* Neutral drink action only: no seawater hint until the player
        actually selects it (see saltWaterHint). */
@@ -9450,7 +9497,7 @@ function nearestInteract() {
   S.nearAction = act;
   if (act) {
     setHtml(prompt, act.prompt);
-    prompt.classList.add("show");
+    prompt.classList.toggle("show", !!act.prompt);
     setHtml(actBtn, act.label + " <small>E</small>");
     actBtn.classList.add("ready");
     /* Nothing to point at when the action happens where the player stands. */
@@ -9499,6 +9546,7 @@ function movePlayer(toX, toZ, dt) {
     at = forestStreamer.collide(at.x, at.z);
     at = collideHutWalls(at.x, at.z);
     at = places.resolve(at.x, at.z, S.py, 0.42);
+    at = vineRocks.resolve(at.x, at.z, S.py, 0.42);
     x = at.x; z = at.z;
   }
   if (soft) brushBush(soft, depth, dt);
@@ -9734,16 +9782,21 @@ function discoverSights(dt) {
     });
   }
 }
+/** Where keys and joystick point: x to the right, z ahead. */
+function wishedDirection() {
+  var x = 0, z = 0;
+  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !findOpen() && !pitMenuOpen()) {
+    if (keys.KeyW || keys.ArrowUp) z += 1;
+    if (keys.KeyS || keys.ArrowDown) z -= 1;
+    if (keys.KeyD || keys.ArrowRight) x += 1;
+    if (keys.KeyA || keys.ArrowLeft) x -= 1;
+    x += joyVec.x; z -= joyVec.y;
+  }
+  return { x: x, z: z };
+}
 /** Movement by keys and joystick; tells what the player was up to. */
 function walk(dt) {
-  var ix = 0, iz = 0;
-  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !findOpen() && !pitMenuOpen()) {
-    if (keys.KeyW || keys.ArrowUp) iz += 1;
-    if (keys.KeyS || keys.ArrowDown) iz -= 1;
-    if (keys.KeyD || keys.ArrowRight) ix += 1;
-    if (keys.KeyA || keys.ArrowLeft) ix -= 1;
-    ix += joyVec.x; iz -= joyVec.y;
-  }
+  var wish = wishedDirection(), ix = wish.x, iz = wish.z;
   var ilen = Math.hypot(ix, iz);
   /* Work movements hold the player until they may be broken off. */
   var wantsToWalk = ilen > 0.05;
@@ -9759,7 +9812,7 @@ function walk(dt) {
   }
   if (S.stamina > 42) S.announced.stamina = false;
   /* On cave floors, stairs and decks the terrain does not count. */
-  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null;
+  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || vineRocks.floorAt(S.px, S.pz, S.py) !== null;
   var gHeight = onFloor ? standingHeight(S.px, S.pz, S.py) : groundH(S.px, S.pz);
   var wLevel = waterLevelAt(S.px, S.pz);
   var depth = onFloor ? Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight) : waterDepthAt(S.px, S.pz);
@@ -9808,7 +9861,7 @@ function walk(dt) {
         }
         if (!S.announced.cliff) {
           S.announced.cliff = true;
-          toast("Zu steil — diese Kliffwand kannst du nicht hinauf. Suche einen Weg, eine Rampe oder eine Furt.");
+          toast("Zu steil zum Gehen. Suche einen Weg — oder klettere mit E, aber an nacktem Fels stürzt man leicht ab.");
           setTimeout(function () { S.announced.cliff = false; }, 9000);
         }
       }
@@ -9841,6 +9894,7 @@ function settleBody(dt, tNow) {
   var depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
   updateSwimState(depth);
   var floorY = S.swimming ? wLevel - 0.95 : gHeight;
+  if (S.grounded || S.swimming) fallFrom = null;
   if (S.resting) {
     S.vy = 0; S.grounded = true; S.swimming = false; S.wading = false;
     S.diving = false; S.breath = 100;
@@ -9852,7 +9906,8 @@ function settleBody(dt, tNow) {
       S.py = floorY; S.vy = 0; S.grounded = true;
       landedWith = impact;
       noiseBurst(0.07, 320, 0.12);
-      if (!S.swimming && impact > 14) {
+      if (!S.swimming && fallFrom !== null) fatalFall = climbHurt(fallFrom - S.py);
+      else if (!S.swimming && impact > 14) {
         var fallDamage = Math.min(45, (impact - 14) * 2.6);
         S.health = clamp(S.health - fallDamage, 0, 100);
         fatalFall = S.health <= 0;
@@ -9924,6 +9979,7 @@ function survive(dt, sprint) {
   var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
     sprinting: sprint,
     nearFire: nearFire,
+    climbing: !!climb,
     sheltered: !!playerInHut() || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
   });
   if (survivalFlags.starving) toast("Du verhungerst! Iss etwas, schnell!");
@@ -9951,6 +10007,133 @@ function deathReason(fell) {
   if (S.thirst <= 0) return "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit.";
   if (S.breath <= 0 && S.diving) return "Unter Wasser ist dir die Luft ausgegangen. Tauche rechtzeitig mit der Leertaste auf.";
   return "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und in Hütte oder Haus schläfst du sicher bis zum Morgen.";
+}
+/* ================= Climbing =================
+   Rules and surfaces live in climbing.js and vine-rocks.js. climb.fall is the
+   tumble down a rock face; off a tower the player simply drops. */
+var climb = null, fallFrom = null;
+var slopeWorld = { ground: groundH };
+/** What could be climbed from here: { surface, safe, down } or null. */
+function climbSpot() {
+  if (climb || S.diving || !S.grounded && !S.swimming || S.resting) return null;
+  var fx = Math.sin(S.face), fz = Math.cos(S.face), spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
+  if (spot || vineRocks.floorAt(S.px, S.pz, S.py) !== null || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
+  var face = IA.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
+  return face ? { surface: face, safe: false, down: false } : null;
+}
+function startClimb(spot) {
+  if (S.stamina < 12) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
+  playerAction = null;
+  climb = { surface: spot.surface, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null };
+  if (spot.surface.y != null && !spot.down) spot.surface.y = Math.max(spot.surface.y, spot.surface.floor() + 0.15);
+  fallFrom = null;
+  if (!spot.safe && !S.announced.climb) {
+    S.announced.climb = true;
+    toast("Vorsicht: Am nackten Fels kann jeder Griff brechen. Müde oder bei Regen noch leichter.");
+  }
+}
+/** Lose hold of the wall. */
+function letGo(text) {
+  var at = climb.surface.at();
+  if (text) { toast(text); sfx.denied(); }
+  noiseBurst(0.16, 900, 0.22);
+  if (at.safe != null && climb.surface.rock) {
+    S.px = at.x + at.nx * 0.75; S.pz = at.z + at.nz * 0.75; S.py = at.y;
+    S.vy = -0.5; S.grounded = false; fallFrom = S.py; climb = null;
+    return;
+  }
+  climb.fall = { from: S.py, vy: -1, speed: 1.2, calm: 0 };
+}
+/** Hurt from a fall off a wall; true if it was the last. */
+function climbHurt(height) {
+  var hurt = IA.Climbing.ClimbRules.fallDamage(height);
+  fallFrom = null;
+  if (hurt <= 0) return false;
+  S.health = clamp(S.health - hurt, 0, 100);
+  landedWith = Math.min(16, 6 + height);
+  noiseBurst(0.10, 260, 0.3);
+  toast("Abgestürzt! " + Math.round(height) + " Meter tief — das hat wehgetan.");
+  sfx.denied();
+  refreshHUD();
+  return S.health <= 0;
+}
+/** Sliding and bouncing down a rock face until the ground gets level or wet. */
+function tumble(dt) {
+  var f = climb.fall, w = 1.2, gx = groundH(S.px + w, S.pz) - groundH(S.px - w, S.pz), gz = groundH(S.px, S.pz + w) - groundH(S.px, S.pz - w);
+  var l = Math.hypot(gx, gz) || 1, slope = l / (2 * w);
+  f.speed = Math.min(7, f.speed + dt * 6 * Math.min(1.5, slope));
+  var at = movePlayer(S.px - gx / l * f.speed * dt, S.pz - gz / l * f.speed * dt, dt);
+  S.px = at.x; S.pz = at.z;
+  S.face += dt * 2.2;
+  f.vy -= 19 * dt;
+  var ground = standingHeight(S.px, S.pz, S.py);
+  S.py += f.vy * dt;
+  if (S.py <= ground) { S.py = ground; f.vy = 1.4 * Math.min(1, slope); if (Math.random() < dt * 9) noiseBurst(0.06, 420, 0.16); }
+  S.vy = -6; S.grounded = false;
+  f.calm = slope < 0.85 ? f.calm + dt : 0;
+  if (f.calm < 0.25 && waterDepthAt(S.px, S.pz) < 1.2) return false;
+  /* Deep water takes most of the blow. */
+  var height = (f.from - S.py) * (waterDepthAt(S.px, S.pz) > 1.2 ? 0.35 : 1);
+  climb = null; S.vy = 0; S.grounded = true;
+  return climbHurt(height);
+}
+/** One step on the wall; true after a deadly fall. */
+function stepClimb(dt) {
+  var rules = IA.Climbing.ClimbRules, c = climb, wish = wishedDirection(), at = c.surface.at();
+  landedWith = 0; c.t += dt;
+  S.vy = 0; S.grounded = true; S.speedNow = 0; S.swimming = S.wading = S.diving = false; S.breath = 100;
+  if (c.fall) return tumble(dt);
+  if (c.done) {
+    /* Over the edge: up first, then onto it. */
+    c.done.t += dt / 0.7;
+    var k = Math.min(1, c.done.t), a = c.done.from, b = c.done.to, rise = smooth(0, 0.65, k), go = smooth(0.35, 1, k);
+    S.px = lerp(a.x, b.x, go); S.pz = lerp(a.z, b.z, go); S.py = lerp(a.y, b.y, rise);
+    if (k >= 1) { climb = null; S.py = standingHeight(S.px, S.pz, b.y + 0.3); }
+    return false;
+  }
+  var kind = at.safe ? rules.vine : rules.rock, up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
+  var tired = S.stamina <= 0.5;
+  up *= kind.speed * dt / n; side *= kind.speed * 0.7 * dt / n;
+  if (tired && at.safe) { up = -0.9 * dt; side = 0; }   // slides down the vines
+  var way = Math.hypot(up, side);
+  S.stamina = clamp(S.stamina - dt * (way > 0 ? kind.stamina : rules.hold), 0, 100);
+  S.hunger = clamp(S.hunger - dt * (way > 0 ? 0.06 : 0.02), 0, 100);
+  if (!at.safe && (tired || way > 0 && rules.slips(way, weatherNow.rain, S.stamina, Math.random()))) {
+    letGo(tired ? "Deine Arme geben nach — du stürzt!" : "Der Griff bricht aus — du stürzt!");
+    return false;
+  }
+  var before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
+  c.way += up; c.side += side;
+  if (Math.floor(c.way / 0.8) !== before) noiseBurst(0.05, at.safe ? 2200 : 700, 0.06);
+  at = c.surface.at();
+  S.face = Math.atan2(-at.nx, -at.nz);
+  c.out += (cliffFace(at) - c.out) * Math.min(1, dt * 6);
+  S.px = at.x + at.nx * (0.30 + c.out); S.pz = at.z + at.nz * (0.30 + c.out); S.py = at.y;
+  /* Look at the wall at first; after that the view is free. */
+  if (c.t < 1.3) S.yaw += IA.MathUtils.turn(S.yaw, Math.atan2(at.nx, at.nz)) * Math.min(1, dt * 4);
+  if (end) c.done = { t: 0, from: { x: S.px, y: S.py, z: S.pz }, to: c.surface.exit(end) };
+  return false;
+}
+/** How far the sheet of rock at the great cliff stands before the terrain. */
+var _cliffRay = new THREE.Raycaster();
+function cliffFace(at) {
+  if (climb.surface.rock || !places.cliffMesh) return 0;
+  _cliffRay.near = 0; _cliffRay.far = 9;
+  _cliffRay.ray.origin.set(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7);
+  _cliffRay.ray.direction.set(-at.nx, 0, -at.nz);
+  var hit = _cliffRay.intersectObject(places.cliffMesh, false)[0];
+  return hit ? clamp(7 - hit.distance, 0, 5) : 0;
+}
+
+/** Puts the figure where the player is; on a wall it leans with the rock. */
+function showPlayer() {
+  var lean = 0;
+  player.position.set(S.px, S.py, S.pz);
+  if (climb && !climb.fall) {
+    lean = climb.surface.at().lean * (climb.done ? 1 - smooth(0.2, 0.8, climb.done.t) : 1);
+    if (climb.t < 0.4) player.position.lerpVectors(climb.from, player.position, smooth(0, 0.4, climb.t));
+  }
+  player.rotation.set(lean, S.face, 0, "YXZ");
 }
 function update(dt, tNow) {
   /* The environment is always alive. */
@@ -9993,13 +10176,15 @@ function update(dt, tNow) {
 
   advanceDay(dt);
   discoverSights(dt);
-  var moving = walk(dt);
-  stepAction(dt, moving.wants);
-  stepResting(dt);
-
-  var fatalFall = settleBody(dt, tNow);
-  player.position.set(S.px, S.py, S.pz);
-  player.rotation.y = S.face;
+  var moving = { sprint: false }, fatalFall;
+  if (climb) fatalFall = stepClimb(dt);
+  else {
+    moving = walk(dt);
+    stepAction(dt, moving.wants);
+    stepResting(dt);
+    fatalFall = settleBody(dt, tNow);
+  }
+  showPlayer();
   animatePlayer(dt, tNow);
 
   survive(dt, moving.sprint);
@@ -10052,7 +10237,8 @@ function animatePlayer(dt, tNow) {
     time: tNow, speed: S.speedNow, face: S.face, grounded: S.grounded, vy: S.vy, landed: landedWith,
     wading: S.wading, swimming: S.swimming, diving: S.diving,
     torch: S.torch > 0,
-    carrying: S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
+    climb: climb && !climb.fall ? climb : null,
+    carrying: !climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
     ground: groundBelow, rest: S.resting ? restMove : null,
     action: playerAction && (playerAction.t > 0 || !playerAction.walk) ? playerAction : null,
     fishing: fishing.phase !== "idle", reeling: fishing.phase === "reeling", bite: fishing.phase === "bite"
@@ -10071,10 +10257,11 @@ function orbitCam(dt, tNow, slowOrbit) {
   var cy = S.py + 1.7 + Math.sin(S.pitch) * d;
   var room = !S.diving && places.inside(S.px, S.pz, S.py), near = room ? 0.12 : 0.5;
   if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
-  if (room || !slowOrbit && places.boxes.count) {
+  if (room || !slowOrbit) {
     /* Never behind a wall: come closer instead. */
     var eyeY = S.py + 1.55, vx = cx - S.px, vy = S.py + 1.7 + Math.sin(S.pitch) * d - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
     var free = places.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
+    free = vineRocks.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
     camReach = free < camReach ? free : Math.min(free, camReach + dt * 7);
     if (camReach < reach - 0.01) {
       camera.position.set(S.px + vx / reach * camReach, eyeY + vy / reach * camReach, S.pz + vz / reach * camReach);

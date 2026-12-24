@@ -1,0 +1,97 @@
+/**
+ * Insel Adventure - climbing rules and the surfaces to climb on.
+ *
+ * Vines hold: climbing them only costs stamina. Bare rock does not: every
+ * metre may be the one where a hold breaks, more so when tired or in rain.
+ *
+ * A surface has:
+ *   at()             { x, y, z, nx, nz, lean, safe }: a point on the wall, the
+ *                    direction out of it, how far the wall leans back
+ *                    (radians from upright) and whether vines hold there
+ *   move(up, side)   metres along the wall, side to the right; returns
+ *                    "top", "bottom" or null
+ *   exit(end)        where the climber stands after reaching that end
+ * No DOM, no Three.js.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, smooth = MathUtils.smooth;
+
+  var ClimbRules = {
+    /* Metres per second up the wall, stamina per second while moving. */
+    vine: { speed: 1.30, stamina: 2.6 },
+    rock: { speed: 0.80, stamina: 3.0 },
+    /** Hanging still still tires the arms. */
+    hold: 0.9,
+    /** Chance to lose the hold per metre of bare rock. rain 0..1, stamina 0..100. */
+    slipPerMetre: function (rain, stamina) {
+      return clamp(0.075 * (1 + 1.3 * rain) * (1 + 1.8 * smooth(45, 5, stamina)), 0, 0.6);
+    },
+    /** Does the climber slip on this stretch? roll 0..1. */
+    slips: function (metres, rain, stamina, roll) {
+      return roll < 1 - Math.pow(1 - ClimbRules.slipPerMetre(rain, stamina), metres);
+    },
+    /** Health lost by falling off a wall from this height. */
+    fallDamage: function (height) {
+      return height < 1.2 ? 0 : Math.min(95, 6 + 3.2 * height);
+    }
+  };
+
+  /** Slope of the ground (rise per metre) that can no longer be walked up. */
+  var STEEP = 1.55, EDGE = 1.0;
+
+  /** Rock face of the terrain itself. world: { ground(x, z), slopeVector(x, z) }. */
+  class SlopeSurface {
+    constructor(world, x, z) { this.world = world; this.x = x; this.z = z; this.uphill(); }
+    /** Direction of the steepest climb, kept where the ground is level. */
+    uphill() {
+      /* Over a few metres, so that one odd triangle does not turn the climber. */
+      var g = this.world.ground, w = 1.6, x = this.x, z = this.z;
+      var ux = g(x + w, z) - g(x - w, z), uz = g(x, z + w) - g(x, z - w), l = Math.hypot(ux, uz);
+      if (l > 0.5) { this.ux = ux / l; this.uz = uz / l; }
+      else if (this.ux == null) { this.ux = 0; this.uz = 1; }
+      this.slope = l / (2 * w);
+    }
+    ahead(distance) {
+      return (this.world.ground(this.x + this.ux * distance, this.z + this.uz * distance) - this.world.ground(this.x, this.z)) / distance;
+    }
+    at() {
+      return { x: this.x, y: this.world.ground(this.x, this.z), z: this.z, nx: -this.ux, nz: -this.uz,
+        lean: Math.PI / 2 - Math.atan(Math.max(this.slope, 0.8)), safe: false };
+    }
+    move(up, side) {
+      /* Down to the waterline, not along the sea bed. */
+      if (up < 0 && this.world.ground(this.x, this.z) < -0.4) return "bottom";
+      var flat = up / Math.hypot(1, Math.max(this.slope, 0.5));
+      /* Facing uphill, the right hand points to (-uz, ux). */
+      this.x += this.ux * flat - this.uz * side; this.z += this.uz * flat + this.ux * side;
+      this.uphill();
+      if (up > 0 && this.ahead(1.4) < EDGE) return "top";
+      return up < 0 && this.ahead(-1.4) < EDGE ? "bottom" : null;
+    }
+    exit(end) {
+      var step = end === "top" ? 1.4 : -1.2, x = this.x + this.ux * step, z = this.z + this.uz * step;
+      return { x: x, y: this.world.ground(x, z), z: z };
+    }
+    /**
+     * A wall in front of someone at a point who looks along (fx, fz), or null.
+     * Swimmers find it farther off, where the rock leaves the water.
+     */
+    static find(world, x, z, fx, fz, swimming) {
+      var h = swimming ? 0 : world.ground(x, z);
+      /* As far as a step: the foot of a face starts gently. */
+      for (var d = 0; d <= (swimming ? 6 : 1.2); d += 0.6) {
+        if (swimming && world.ground(x + fx * d, z + fz * d) < -0.3) continue;
+        var s = new SlopeSurface(world, x + fx * d, z + fz * d);
+        if (s.ux * fx + s.uz * fz > 0.35 && s.ahead(3) > STEEP && s.ahead(1.2) > EDGE && world.ground(s.x, s.z) - h < 1.6) return s;
+      }
+      return null;
+    }
+  }
+
+  var api = { ClimbRules: ClimbRules, SlopeSurface: SlopeSurface, STEEP: STEEP };
+  InselAdventure.Climbing = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

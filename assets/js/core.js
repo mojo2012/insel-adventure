@@ -564,7 +564,7 @@
           state.health = clamp(state.health + dt *
             ((state.restingOn === "bed" || state.restingOn === "mat") ? 0.6 : 0.35), 0, 100);
         }
-      } else if (state.speedNow <= 0.4 && !state.swimming && state.grounded) {
+      } else if (state.speedNow <= 0.4 && !state.swimming && state.grounded && !context.climbing) {
         state.stamina = clamp(state.stamina +
           dt * 4.6 * (state.thirst < 20 ? 0.5 : 1), 0, 100);
       }

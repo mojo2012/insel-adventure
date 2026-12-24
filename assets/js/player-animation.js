@@ -367,6 +367,28 @@
       return blend({}, up, flat, forward);
     }
 
+    /**
+     * On a wall: hands and feet hold while the body rises past them, then
+     * reach for the next hold. way and side are the metres climbed so far.
+     */
+    function climbing(climb, t) {
+      function hold(k) {
+        /* 0..1 down the hold (0.68 of the stride), then up again off the wall. */
+        k -= Math.floor(k);
+        var free = smooth(0.68, 1, k);
+        return { y: k < 0.68 ? 1 - k / 0.68 : free, off: Math.sin(free * Math.PI) };
+      }
+      var k = climb.way / 0.84 + Math.abs(climb.side) / 1.1, a = hold(k), b = hold(k + 0.5), sway = (a.y - b.y), breath = Math.sin(t * 2.1);
+      return pose({
+        hx: -sway * 0.035, hy: 0.93, hz: -0.10, hrx: 0.10, hrz: sway * 0.09, srx: 0.06, srz: -sway * 0.07, nrx: -0.34, nry: sway * 0.12,
+        lx: 0.17, ly: 0.04 + b.y * 0.50, lz: 0.10 - b.off * 0.10, lp: -0.10, lt: 0.35, kl: 0.75,
+        rx: -0.17, ry: 0.04 + a.y * 0.50, rz: 0.10 - a.off * 0.10, rp: -0.10, rt: 0.35, kr: 0.75, stick: 0,
+        ihl: 1, hlx: 0.24, hly: 1.34 + a.y * 0.50, hlz: 0.20 - a.off * 0.12, wl: -0.5,
+        ihr: 1, hrx_: -0.24, hry_: 1.34 + b.y * 0.50, hrz_: 0.20 - b.off * 0.12, wr: -0.5,
+        breath: breath
+      });
+    }
+
     function sitting(rest, t) {
       var b = Math.sin(t * 1.3), p, look = Math.sin(t * 0.19) + 0.6 * Math.sin(t * 0.47 + 2);
       if (rest.leaving) p = along(SIT_DOWN, SIT_TIME * (1 - smooth(0, 1, rest.t / STAND_TIME)));
@@ -552,7 +574,7 @@
       dip = clamp(dip + dipSpeed * dt, -0.04, 0.34);
 
       var full = spec && !spec.upper;
-      var next = input.swimming ? "swim" : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
+      var next = input.swimming ? "swim" : input.climb ? "climb" : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
       if (next !== state) {
         for (var i = 0; i < KEYS.length; i++) from[KEYS[i]] = current[KEYS[i]];
         fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? 0.16 : next === "swim" || state === "swim" ? 0.45 : 0.28;
@@ -560,6 +582,7 @@
       }
       var p;
       if (state === "swim") p = swimming(t, input);
+      else if (state === "climb") p = climbing(input.climb, t);
       else if (state === "rest") p = sitting(input.rest, t);
       else if (state === "air") p = airborne(input.vy);
       else if (full) p = BODY[action.type] ? along(BODY[action.type], action.t) : action.type === "build" ? building(action) : handWork(action, action.t);
@@ -576,7 +599,7 @@
         /* The torch is held up beside the head and swings little. */
         p.alx = p.alx * 0.12 - 1.02; p.alz = 0.30; p.el = -1.05 + p.el * 0.08;
       }
-      if (spec && spec.upper && state !== "swim") handToMouth(p, action, action.t);
+      if (spec && spec.upper && state !== "swim" && state !== "climb") handToMouth(p, action, action.t);
       fade = fadeTime ? Math.min(1, fade + dt / fadeTime) : 1;
       blend(current, from, p, smooth(0, 1, fade));
       apply(current, input, dt);

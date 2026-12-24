@@ -68,9 +68,10 @@ assets, materials, lighting, vegetation, and performance optimization.
       village with piers, relics of the old people and of later settlers.
 - [ ] A real sea cliff on one side with caves people once lived in.
 - [x] More tree variations (`tree-species.js`).
-- [ ] Large boulders overgrown with vines that can be climbed safely.
-- [ ] Climbing on bare rock faces, with a high risk of falling and losing
-      health.
+- [x] Large boulders overgrown with vines that can be climbed safely
+      (`vine-rocks.js`).
+- [x] Climbing on bare rock faces, with a high risk of falling and losing
+      health (`climbing.js`).
 - [x] Peaceful animals in the forest, sharks in the sea.
 - [ ] Add decorative stumps and small rocks to the undergrowth.
 - [ ] Measure the tree blending on real GPUs: the mid model costs about 40 %
