@@ -202,7 +202,10 @@ test("hunting: projectile arc, sphere hits, loot", () => {
   assert.ok(HuntingRules.HEALTH.deer > HuntingRules.DAMAGE.bow,
     "a deer needs more than one arrow");
   const app = read("assets/js/game-app.js");
-  assert.match(app, /function shootBow/, "bow shooting");
+  assert.match(app, /function startBowDraw/, "bow draw in first person");
+  assert.match(app, /function releaseBowDraw/, "bow release along the marker");
+  assert.match(app, /function cancelBowDraw/, "bow can be lowered");
+  assert.match(app, /function retrieveArrow/, "stuck arrows come back");
   assert.match(app, /function throwSpear/, "spear throw");
   assert.match(app, /function retrieveSpear/, "spear retrieve");
   assert.match(app, /visibleFishNear/, "fish can be hit");

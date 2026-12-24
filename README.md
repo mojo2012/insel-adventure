@@ -182,7 +182,8 @@ island. The player name is entered in the start menu, stored locally
 (`insel-adventure-player-name`), and shown above the head in
 multiplayer only; each player also gets a random garment tint
 (clothing only, not skin or hair) that is the same for every peer.
-Player position, facing, speed, tool, stance and action sync at 15 Hz
+Player position, facing, speed, tool, stance, action and bow aim (draw
+power and pitch, plus each loosed arrow's flight) sync at 15 Hz
 with interpolation; world changes (felled trees, gathered nodes,
 built structures, holes, modular bases, damaged rocks, picked sea and
 forage finds) travel as additive deltas derived from the save format,
@@ -217,7 +218,20 @@ Deer, wild boars, monkeys, iguanas and macaws live on land; reef sharks, mantas
 and turtles in the sea. All are peaceful: land animals look up and run when you
 come close, sharks may circle a swimmer but never bite. Deer, boars and
 iguanas can be hunted with the spear (key `8`, thrust or throw) or the bow
-(key `7`): a hit counts more while the animal has not noticed anybody, so
+(key `7`): holding `E` (or the left mouse button, the touch action button
+or the gamepad's right trigger) draws the bow and moves the camera into
+first person, with a small marker in the middle of the picture — the
+mouse-steering dot with a ring that fills while drawing — exactly where
+the arrow will go. Mouse, touch drag, keys and the right stick aim;
+letting go looses the arrow along the marker with gravity drop (aim above
+distant targets), `Esc`, right mouse button or a tool switch lowers the
+bow without spending an arrow, and after the shot the camera blends back
+behind the figure. A longer draw flies faster and flatter; holding costs
+stamina and eventually sways. Arrows stick in ground, trunks and rocks
+and are picked back up with `E`; in water they sink. While aiming one
+walks slowly and cannot sprint, swim, climb or lie down. In multiplayer
+the draw pose and the loosed arrow are shown to the other players. A hit
+counts more while the animal has not noticed anybody, so
 crouching (`C`) or crawling (`V`) up on it pays — low also means slower,
 quieter, smaller below beams and steadier in storm gusts. The body stays
 lying there and is butchered with the knife (`E`) into raw meat, which
@@ -579,7 +593,7 @@ before, so the wood is finite.
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
 | Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
 | Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
-| Bow (Bogen) | 3 branches, 2 reeds | Tool-belt key `7`; `E` shoots an arrow along the view direction with a gravity arc. Arrows can hit wildlife (it flees; deer and boar take two hits) and visible fish in the water; hunted animals yield meat (Fleisch, food) |
+| Bow (Bogen) | 3 branches, 2 reeds | Tool-belt key `7`; hold `E` to draw and aim in first person at the centre marker, release to loose the arrow with a gravity arc, `Esc` lowers the bow. Arrows can hit wildlife (it flees; deer and boar take two hits) and visible fish in the water, stick in ground and trees and are picked back up; hunted animals yield meat (Fleisch, food) |
 | Spear (Speer) | 2 branches, 1 stone | Tool-belt key `8`; `E` thrusts at nearby wildlife or throws the spear along the view direction - it sticks where it lands and is picked up again with `E` (persisted) |
 | Sickle (Sichel) | 1 branch, 2 stone | Tool-belt key `9`; cuts reeds faster with better yield (+1 reed, +1 grass tuft) and cuts tall grass |
 | Trowel (Handschaufel) | 1 branch, 1 stone | Via `Q`/inventory/belt; small digging for clay and forage at low stamina - it cannot replace the shovel for pits and wells |
@@ -596,6 +610,10 @@ before, so the wood is finite.
 | Charcoal (Holzkohle) | 3 wood, at a kiln, yields 2 | Carbonised slowly in the Köhlerei under a smoking earth mound; the hot fuel for furnace (one extra brick) and forge. Hidden until first made, storable in a cabinet |
 | Iron bar (Eisenbarren) / copper bar (Kupferbarren) | 2 iron ore / 2 copper ore + 1 charcoal or coal, at a forge | Smelted in the Schmiede; wood alone is not hot enough, so charcoal or mined coal is required and rare ores stay rare. Hidden until first smelted |
 | Metal parts (Metallteile) | 1 iron bar + 1 copper bar, at a forge, yields 4 | Forged at the anvil; fittings for stone-tier doors, floors and stairs in modular building. Hidden until first forged |
+| Grilled food (Grillfisch, Braten, Gegrillter Krebs, Gegrillte Froschschenkel) | 1 raw piece, at a campfire | Turns on a stick over the fire and browns while the job runs; progresses only near the fire. Hunger: fish 48 (raw 36), meat 56 (42), crab 34 (24), frog 26 (16). Storable in a cabinet |
+| Pan (Pfanne) | 1 iron bar + 1 branch, at a forge | Never used up. Every player starts with one, older saves get one once |
+| Pan dishes (Bratfisch, Steak, Gebratener Krebs, Gebratene Froschschenkel) | 2 raw pieces + pan, at a campfire, yields 2 | Fried in the pan at the edge of the fire. Hunger: fish 55, meat 65, crab 40, frog 32 |
+| Island pan (Inselpfanne) | 1 fish, 1 meat, 1 porcini + pan, at a campfire, yields 2 | Hunger 80, the best meal on the island |
 | Smoked fish / meat / crab (Geräucherter Fisch / Geräuchertes Fleisch / Geräucherter Krebs) | 2 raw fish, meat or crab + 1 wood or charcoal, at a smokehouse, yields 2 | Hung in the Räucherkammer over wood or charcoal smoke; the job only progresses while you stay near the smokehouse, which smokes and glows while working. Smoked food restores far more hunger than the same piece raw (fish 58 instead of 36, meat 68 instead of 42, crab 42 instead of 24) and keeps as a reserve in a cabinet; hidden in the inventory until first smoked |
 | Fish trap (Fischreuse) | 4 branches, 4 reeds | Woven basket with funnel mouth, stake and red-and-white buoy. Lay it in shallow sea, river or lake water (inventory action, empty hand + `E` facing the water, or `G`); it then fishes passively over game time - faster where fish are visible, sea traps also catch crab - up to 4 pieces, sleeping included. `E` empties it, `G` repairs the weave (2 reeds, 1 branch) or packs it back up; every emptying and every day soaking wears it, and a worn-out trap catches nothing until repaired. Traps, catch and wear persist in the save and show on the map |
 | Salt (Salz) | seawater + 1 wood or charcoal, at a salt pan near the sea, yields 2 | Boiled down in the Salzsiedepfanne; the job only progresses while you stay near the pan and the sea, which steams and glows while boiling. Hidden until first boiled, storable in a cabinet |
@@ -738,7 +756,7 @@ shows the frame rate averaged over half-second windows.
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
 | Mouse wheel | Camera distance (starts one step closer than before) |
 | Gamepad | Left stick move, right stick look, A action (E), B jump, X choice (G), Y eat, LB/RB cycle tools; autofocuses like keys and touch |
-| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; shoot the bow, thrust/throw the spear, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; bake bread at a campfire; till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
+| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow (hold/release, first-person marker), thrust/throw the spear, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms) or deliberately sliding down |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
 | F | Eat |
@@ -855,6 +873,8 @@ Three.js dependency and can be tested in Node.
   `player-animation.js`
 - `assets/js/hunting.js` — `Hunt`: game animals, aiming, flight of a weapon,
   hits and the recovery of herds. Spear and bow are lines in `Hunt.WEAPONS`
+- `assets/js/bow-aim.js` — `BowAim`: the bow draw (power curve, stamina,
+  sway), the centre-marker direction and gravity drop
 - `assets/js/farming.js` — `Farm`: tilled cells, sowing, ripening, wild grain;
   `Farming` draws furrows and stalks around the player. A new harvesting tool is
   one line in `Farm.TOOLS`
@@ -883,6 +903,8 @@ Three.js dependency and can be tested in Node.
   filled-in pit leaves behind; the terrain shader leaves out the ground
   inside open pits. Planting, groundwater, filling-in and
   save-migration rules live in `core.js` (`PitRules`)
+- `assets/js/cooking-model.js` — `CookingModel`: spit, pan and food over the
+  campfire while cooking (rules: `CookRules` in `core.js`)
 - `assets/js/campfire-model.js` — `CampfireModel`: the campfire's fire -
   crossed shader flame planes with rising noise tongues, ember bed,
   coals, charred log ends, heat glow, sparks and smoke, all leaning

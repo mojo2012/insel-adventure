@@ -45,7 +45,7 @@ test("player state encodes compactly and rejects garbage", () => {
     speed: 4.2, tool: "axe", low: 1, swim: true, act: "chop" });
   assert.deepEqual(s, { x: 1.23, y: 2, z: -3.46, face: 1.5, speed: 4.2,
     tool: "axe", low: 1, swim: true, dive: false, rest: false,
-    ground: true, act: "chop" });
+    ground: true, act: "chop", aim: 0, pitch: 0 });
   assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, tool: "laser" }).tool, "hand");
   assert.equal(MP.decodeState({ x: "a", y: 0, z: 0 }), null);
   assert.equal(MP.decodeState(null), null);
@@ -139,4 +139,31 @@ test("every tool of the game and caught frogs reach the other players", () => {
     assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, tool }).tool, tool);
   }
   assert.deepEqual(MP.pickWorld({ frogs: [["1,2,0", 30]], inv: {} }), { frogs: [["1,2,0", 30]] });
+});
+
+test("bow aim rides in the player state and interpolates", () => {
+  const s = MP.encodeState({ x: 0, y: 0, z: 0, face: 0, tool: "bow",
+    aim: 0.75, pitch: -0.2 });
+  assert.equal(s.aim, 0.75);
+  assert.equal(s.pitch, -0.2);
+  assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, aim: 9 }).aim, 1);
+  assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0 }).aim, 0);
+  const it = new MP.Interpolator(0);
+  it.push(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, aim: 0, pitch: 0 }), 1000);
+  it.push(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, aim: 1, pitch: 0.4 }), 1100);
+  const mid = it.sample(1050);
+  assert.ok(Math.abs(mid.aim - 0.5) < 0.01);
+  assert.ok(Math.abs(mid.pitch - 0.2) < 0.01);
+});
+
+test("a loosed arrow is validated and clamped for the others", () => {
+  const msg = MP.validateMessage({ t: "shot", id: "g1",
+    shot: { x: 1, y: 2, z: 3, vx: 0, vy: 3, vz: -36 } });
+  assert.equal(msg.shot.vz, -36);
+  const fast = MP.validateMessage({ t: "shot", id: "g1",
+    shot: { x: 0, y: 0, z: 0, vx: 400, vy: 0, vz: 0 } });
+  assert.ok(Math.hypot(fast.shot.vx, fast.shot.vy, fast.shot.vz) <= 45.01);
+  assert.equal(MP.validateMessage({ t: "shot", shot: { x: "a" } }), null);
+  assert.equal(MP.validateMessage({ t: "shot",
+    shot: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 } }), null);
 });
