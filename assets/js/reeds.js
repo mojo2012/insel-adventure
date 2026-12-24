@@ -32,7 +32,7 @@
         for (var j = cz - 1; j <= cz + 1; j++) {
           (this.grid.get(i + "," + j) || []).forEach(function (clump) {
             var d = Math.hypot(clump.x - x, clump.z - z);
-            if (d < bestD && !this.cutAt.has(clump.id)) { best = clump; bestD = d; }
+            if (d < bestD && !clump.gone && !this.cutAt.has(clump.id)) { best = clump; bestD = d; }
           }, this);
         }
       }

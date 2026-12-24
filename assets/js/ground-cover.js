@@ -191,8 +191,9 @@
    * Terrain material. The geometry carries aGround: meadow, sand or gravel,
    * and forest-floor amounts per vertex.
    */
-  function surface(material, tex, pits, doors) {
+  function surface(material, tex, pits, doors, treeShade) {
     material.onBeforeCompile = function (shader) {
+      shader.uniforms.uTreeShade = treeShade;
       shader.uniforms.uMeadow = { value: tex.meadow };
       shader.uniforms.uLitter = { value: tex.litter };
       shader.uniforms.uSand = { value: tex.sand };
@@ -211,7 +212,9 @@
           "varying float vUp;",
           "uniform vec4 uPits[" + pits.value.length + "];",
           "uniform vec4 uDoors[" + doors.value.length + "];",
-          "float gSurfaceHeight = 0.0;"].join("\n"))
+          "uniform float uTreeShade;",
+          "float gSurfaceHeight = 0.0, gWoods = 0.0;",
+          "const vec3 MOSS = vec3(0.050, 0.070, 0.022);"].join("\n"))
         .replace("#include <clipping_planes_fragment>", [
           "#include <clipping_planes_fragment>",
           "/* Leave out the ground inside dug pits; PitModel fills the gap. */",
@@ -246,7 +249,9 @@
           "  float meadowWide = texture2D(uMeadow, turned / 31.0 + 0.37).a;",
           "  meadow.rgb = mix(vec3(0.118, 0.135, 0.066), meadow.rgb, 0.25 + 0.75 * detail) * (0.62 + 0.75 * meadowWide) * 3.0;",
           "  vec4 litter = texture2D(uLitter, turned / 3.1);",
-          "  litter.rgb = mix(vec3(0.060, 0.040, 0.021), litter.rgb, 0.25 + 0.75 * detail) * (0.75 + 0.9 * broad) * 1.35;",
+          "  litter.rgb = mix(vec3(0.060, 0.040, 0.021), litter.rgb, 0.25 + 0.75 * detail) * (0.75 + 0.9 * broad) * 1.75;",
+          "  /* Cushions of moss between the leaves. */",
+          "  litter.rgb = mix(litter.rgb, MOSS * (0.6 + 1.3 * litter.a), smoothstep(0.42, 0.62, patchy + (litter.a - 0.4) * 0.35) * 0.75);",
           "  vec4 sand = texture2D(uSand, xz / 4.2);",
           "  sand.rgb = mix(vec3(0.53, 0.51, 0.46), sand.rgb, 0.3 + 0.7 * detail) * (1.15 + 0.7 * broad);",
           "  vec4 gravel = texture2D(uGravel, turned / 2.7);",
@@ -268,6 +273,26 @@
           "  float woods = smoothstep(0.28, 0.62, vGround.z * (0.62 + 0.75 * patchy) + (litter.a - meadow.a) * 0.4 * near) * green;",
           "  diffuseColor.rgb = mix(diffuseColor.rgb, litter.rgb, woods * 0.88);",
           "  gSurfaceHeight = mix(gSurfaceHeight, litter.a * 0.045, woods);",
+          "  gWoods = smoothstep(0.12, 0.55, vGround.z);",
+          "  /* Under the sea: rippled sand, darker silt further down. Lakes and river",
+          "     pools (aGround.y = 2): soft mud with drifted leaves. */",
+          "  float sea = smoothstep(-0.1, -0.7, vSurface.y), mud = smoothstep(1.15, 1.7, vGround.y);",
+          "  if (sea > 0.0) {",
+          "    float warp = broad * 5.0 + patchy * 3.0;",
+          "    float ripple = 0.5 + 0.5 * sin(dot(xz, vec2(0.35, 0.94)) * 7.0 + warp * 2.2 + sin(xz.x * 0.55) * 1.4);",
+          "    float silt = smoothstep(0.40, 0.66, broad) * 0.55 + smoothstep(-4.0, -16.0, vSurface.y) * 0.35;",
+          "    vec3 bed = mix(vec3(0.44, 0.37, 0.25), vec3(0.13, 0.125, 0.085), silt) * (0.62 + 0.55 * sand.a) * (0.86 + 0.22 * ripple * near);",
+          "    bed = mix(bed, gravel.rgb * vec3(0.20, 0.21, 0.17), smoothstep(0.60, 0.72, patchy) * 0.6);",
+          "    diffuseColor.rgb = mix(diffuseColor.rgb, bed, sea);",
+          "    gSurfaceHeight = mix(gSurfaceHeight, ripple * 0.035 + sand.a * 0.02, sea);",
+          "  }",
+          "  if (mud > 0.0) {",
+          "    vec3 bed = mix(vec3(0.105, 0.080, 0.050), vec3(0.055, 0.060, 0.032), smoothstep(0.35, 0.65, broad)) * (0.6 + 0.9 * sand.a);",
+          "    bed = mix(bed, litter.rgb * 0.8, smoothstep(0.50, 0.66, litter.a) * 0.45);",
+          "    diffuseColor.rgb = mix(diffuseColor.rgb, bed, mud);",
+          "    gSurfaceHeight = mix(gSurfaceHeight, sand.a * 0.012, mud);",
+          "    gWoods *= 1.0 - mud;",
+          "  }",
           "  /* Mountain detail: multi-scale moss, lichen, dry alpine grass,",
           "     scree and strata bands, so high slopes never read as one",
           "     repeated texture. Fades out under snow and on dark basalt. */",
@@ -292,6 +317,16 @@
           "    gSurfaceHeight = mix(gSurfaceHeight, m2 * 0.05, alpine * steep);",
           "  }",
           "  gSurfaceHeight *= near;",
+          "}"].join("\n"))
+        .replace("#include <lights_fragment_end>", [
+          "#include <lights_fragment_end>",
+          "/* The forest floor lies in the shade of its crowns, with flecks of sun.",
+          "   Real shadows reach only so far; beyond them this takes over. */",
+          "if (gWoods > 0.0) {",
+          "  float fleck = texture2D(uSand, vSurface.xz / 23.0).a * 0.6 + texture2D(uGravel, vSurface.zx / 9.0).a * 0.4;",
+          "  float shade = gWoods * smoothstep(uTreeShade, uTreeShade + 24.0, length(vViewPosition));",
+          "  reflectedLight.directDiffuse *= 1.0 - shade * (1.0 - 0.75 * smoothstep(0.46, 0.68, fleck)) * 0.86;",
+          "  reflectedLight.indirectDiffuse *= 1.0 - 0.12 * gWoods;",
           "}"].join("\n"))
         .replace("#include <normal_fragment_maps>", [
           "#include <normal_fragment_maps>",
@@ -460,6 +495,7 @@
     var x0 = cx * TILE, z0 = cz * TILE, baseY = o.heightAt(x0 + TILE / 2, z0 + TILE / 2), n = 0;
     var clear = o.clearings(x0 + TILE / 2, z0 + TILE / 2, TILE * 0.75), low = 0, high = 0;
     var tuft = tile.shared.aTuft.array, tint = tile.shared.aTint.array, slope = tile.shared.aSlope.array;
+    var tufts = [];
     for (var i = 0; i < this.capacity; i++) {
       var lx = r() * TILE, lz = r() * TILE, luck = r(), size = r(), turn = r(), shade = r();
       var x = x0 + lx, z = z0 + lz;
@@ -475,17 +511,21 @@
       if (sx * sx + sz * sz > 0.8) continue;
       var tall = (0.22 + 0.42 * out.tall) * (0.65 + 0.7 * size), sandy = dune > lawn;
       if (sandy) tall = 0.34 + 0.30 * size;
-      tuft.set([lx, y - baseY, lz, tall], n * 4);
+      var item = { order: turn * 37 % 1 * 0.8, tuft: [lx, y - baseY, lz, tall], tint: null, slope: [sx, sz] };
       low = Math.min(low, y - baseY); high = Math.max(high, y - baseY);
-      var bright = 0.80 + shade * 0.40, dry = sandy ? 0.6 : smooth(0.84, 1, turn) * 0.7;
-      if (sandy) tint.set([0.17 * bright, 0.19 * bright, 0.07 * bright, turn], n * 4);
+      var bright = (0.80 + shade * 0.40) * (1 - 0.35 * smooth(0.12, 0.6, out.forest)), dry = sandy ? 0.6 : smooth(0.84, 1, turn) * 0.7;
+      if (sandy) item.tint = [0.17 * bright, 0.19 * bright, 0.07 * bright, turn];
       else {
-        tint.set([mix(out.r * 0.47, 0.30, dry * 0.5) * bright, mix(out.g * 0.50, 0.25, dry * 0.5) * bright,
-          mix(out.b * 0.26, 0.09, dry * 0.5) * bright, turn], n * 4);
+        item.tint = [mix(out.r * 0.47, 0.30, dry * 0.5) * bright, mix(out.g * 0.50, 0.25, dry * 0.5) * bright,
+          mix(out.b * 0.26, 0.09, dry * 0.5) * bright, turn];
       }
-      slope.set([sx, sz], n * 2);
-      n++;
+      tufts.push(item);
     }
+    /* In the order in which they vanish with distance, so far tiles can be cut short. */
+    tufts.sort(function (a, b) { return a.order - b.order; });
+    n = tufts.length;
+    tufts.forEach(function (item, i) { tuft.set(item.tuft, i * 4); tint.set(item.tint, i * 4); slope.set(item.slope, i * 2); });
+    tile.orders = tufts.map(function (item) { return item.order; });
     tile.count = n; tile.x = x0 + TILE / 2; tile.z = z0 + TILE / 2;
     tile.mesh.position.set(x0, baseY, z0);
     tile.mesh.updateMatrixWorld();
@@ -529,7 +569,11 @@
       var tile = this.tiles[key], dist = Math.hypot(tile.x - x, tile.z - z);
       tile.mesh.visible = tile.count > 0;
       tile.mesh.geometry = dist < this.level.near + TILE * 0.5 && this.level.near ? tile.near : tile.far;
-      tile.near.instanceCount = tile.far.instanceCount = tile.count;
+      /* Tufts beyond their vanishing distance (see createMaterial) are not drawn. */
+      var nearest = Math.max(0, dist - TILE * 0.71 - 3), last = (1 - nearest / R) * 1.7, from = 0, to = tile.count;
+      while (from < to) { var middle = (from + to) >> 1; if (tile.orders[middle] < last) from = middle + 1; else to = middle; }
+      tile.near.instanceCount = tile.far.instanceCount = from;
+      if (!from) tile.mesh.visible = false;
     }
   };
   /** Rebuild the grass around a spot, for example after building there. */

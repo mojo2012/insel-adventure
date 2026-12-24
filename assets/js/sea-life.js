@@ -426,6 +426,7 @@
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false;
       m.castShadow = true;
+      m.count = 0;
       root.add(m);
     });
     var starTints = [0xe8762c, 0xd94f30, 0x9a5aa8, 0xe8a13a, 0xc24a6a];

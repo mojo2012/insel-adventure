@@ -263,7 +263,8 @@ no percentage display, only subtle feedback about the water.
 
 While swimming you can **dive**: hold `C` (or Ctrl, or the touch
 "Tauchen" button) to go under and `Space` ("Auftauchen") to rise.
-The camera follows underwater with blue-green light, rays and
+The camera follows underwater, where light nets play over rippled sand,
+eelgrass and kelp (mud and pondweed in lakes and river pools), with rays and
 bubbles; a breath meter (about 30 seconds) drains while your head is
 under, warns when it runs low, and forces you up — staying under on
 empty breath costs health. Underwater, the context action searches
@@ -454,7 +455,7 @@ shows the frame rate averaged over half-second windows.
 | 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
 | M | Island map |
 | Shift | Sprint (uses stamina) |
-| Space | Jump |
+| Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across |
 
 On touch devices: virtual joystick (bottom left) to move, swipe to look
 around, tap the tool belt to equip hand/tools, use the left icon rail
@@ -524,7 +525,11 @@ Three.js dependency and can be tested in Node.
 - `assets/js/atmosphere.js` — `Atmosphere`: light over the day, sky with
   clouds, haze, color grading and post-processing (ambient occlusion, sun
   shafts, bloom). Quality starts by device and steps down when frames stay
-  slow; `?graphics=low`, `medium` or `high` pins it
+  slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
+  water: light nets, the surface from below, fading colors
+- `assets/js/frame-governor.js` — `FrameGovernor`: keeps the game at 60 frames
+  per second by drawing fewer pixels when frames take too long, and only then
+  by a lower quality level
 - `assets/js/nature-models.js` — `NatureModels`: crowns and pines from
   leaf and needle cards, palms with single leaflets, flat distant stand-ins photographed from them at
   boot, sculpted rocks, and the bark, foliage and procedural PBR-style rock
@@ -535,7 +540,8 @@ Three.js dependency and can be tested in Node.
   by plank, with mast, sail and flotsam
 - `assets/js/collision.js` — `CollisionGrid`: solid circles and capsules
   (rocks, trunks, every plank wall of the stranded boats) and soft bushes
-  that slow the player down and only have a solid core
+  that slow the player down and only have a solid core. Stones, stumps and
+  trunks have an upper side to stand on
 - `assets/js/pit-model.js` — `PitModel`: dug pits as real hollows with
   heap, clods and roots, deepened stages, the soil mound over a planted
   fruit, the seep water surface and the flat brown loose-earth patch a
@@ -550,6 +556,7 @@ Three.js dependency and can be tested in Node.
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
 - `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
+  broad-leaved plants, saplings, eelgrass, kelp, pondweed,
   the five mushroom varieties and fallen twigs as small vertex-colored
   geometry; `game-app.js`
   scatters them around the player. Trees blend per pixel between their near,

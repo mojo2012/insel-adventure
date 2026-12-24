@@ -246,6 +246,8 @@ for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THR
 function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
 var groundColors, groundAttrs, groundGeo;
+/* Metres from the camera at which the shadows of trees end; none are cast below high quality. */
+var treeShade = { value: atmosphere.quality === "high" ? 40 : -30 };
 
 /* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
 (function island() {
@@ -437,7 +439,7 @@ var groundColors, groundAttrs, groundGeo;
   });
   /* The hillside around a cave mouth is outside, see CAVE_GLSL. */
   terrainMat.defines = Object.assign({ OPEN_GROUND: "" }, terrainMat.defines);
-  IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform);
+  IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade);
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTextures,
     "1.0 - smoothstep(0.80, 0.94, worldN.y)", H(118), { object: false });
@@ -973,6 +975,7 @@ var PARTS = {};
   var birchMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
   var birchLimbMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb }), birchLimbFarMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
   var birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
+  [barkMat, barkFarMat].forEach(function (m) { IA.NatureModels.barkScale(m, 1.4, 0.5); });
   function palmMaterial(bump) {
     return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
   }
@@ -1054,6 +1057,63 @@ class InstanceBatcher {
     this.dummy.updateMatrix();
     entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
     entry.mesh.instanceMatrix.needsUpdate = true;
+    entry.mesh.userData.changed = true;
+  }
+  /**
+   * Draws only those instances of a source mesh that are close enough for a
+   * level of detail. A chunk is far wider than the reach of the detailed
+   * levels, and folded-up instances would still cost all their vertices.
+   */
+  addView(chunk, source, geo, material, cast) {
+    var n = source.count, view = new THREE.InstancedMesh(geo.clone(), material, n);
+    view.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    if (source.instanceColor) view.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    if (source.userData.fadeAttr) view.geometry.setAttribute("aFade", new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));
+    view.boundingSphere = source.boundingSphere;
+    view.castShadow = cast; view.receiveShadow = source.receiveShadow;
+    view.matrixAutoUpdate = view.visible = false;
+    view.count = 0;
+    view.userData.source = source; view.userData.picked = [];
+    this.scene.add(view);
+    chunk.views.push(view);
+    return view;
+  }
+  /** Chooses again what a view draws; picked instances are copied to the front. */
+  pickView(view, cx, cz) {
+    var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, picked = view.userData.picked;
+    picked.length = 0;
+    for (var i = 0, n = view.userData.source.count; i < n; i++) {
+      var d = Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz);
+      if (role ? lodNeeded(role, d - margin, d + margin) : d < reach) picked.push(i);
+    }
+    this.copyView(view);
+  }
+  copyView(view) {
+    var source = view.userData.source, picked = view.userData.picked;
+    view.count = picked.length;
+    view.visible = picked.length > 0;
+    [[source.instanceMatrix, view.instanceMatrix, 16], [source.instanceColor, view.instanceColor, 3], [source.userData.fadeAttr, view.geometry.attributes.aFade, 1]].forEach(function (pair) {
+      if (!pair[0] || !picked.length) return;
+      var from = pair[0].array, to = pair[1].array, size = pair[2];
+      for (var i = 0; i < picked.length; i++) for (var k = 0, a = picked[i] * size, b = i * size; k < size; k++) to[b + k] = from[a + k];
+      pair[1].clearUpdateRanges();
+      pair[1].addUpdateRange(0, picked.length * size);
+      pair[1].needsUpdate = true;
+    });
+  }
+  /** Call every frame: carry changes of single instances over to what is drawn. */
+  flush() {
+    for (var i = 0; i < this.chunkList.length; i++) {
+      var views = this.chunkList[i].views;
+      for (var j = 0; j < views.length; j++) if (views[j].visible && views[j].userData.source.userData.changed) this.copyView(views[j]);
+      for (j = 0; j < views.length; j++) views[j].userData.source.userData.changed = false;
+    }
+  }
+  /** All entries of some parts before finalize(). */
+  pending(parts) {
+    var self = this, list = [];
+    Object.keys(this.buckets).forEach(function (key) { if (parts[self.buckets[key].part]) list.push.apply(list, self.buckets[key].entries); });
+    return list;
   }
   /** Take entries out before finalize(), e.g. of thinned-out trees. */
   drop(entries) {
@@ -1109,7 +1169,6 @@ class InstanceBatcher {
       }
       mesh.castShadow = !!def.cast;
       mesh.receiveShadow = !!def.receive;
-      if (def.lods) mesh.userData.role = "near";
       mesh.boundingSphere =
         chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();
       mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
@@ -1132,18 +1191,28 @@ class InstanceBatcher {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.updateMatrix();
-      self.scene.add(mesh);
       var ckey = bucket.cx + "," + bucket.cz;
       var chunk = self.chunkMap[ckey];
       if (!chunk) {
         chunk = self.chunkMap[ckey] = {
-          cx: (bucket.cx + 0.5) * CHUNK, cz: (bucket.cz + 0.5) * CHUNK, meshes: []
+          cx: (bucket.cx + 0.5) * CHUNK, cz: (bucket.cz + 0.5) * CHUNK, meshes: [], views: []
         };
         self.chunkList.push(chunk);
       }
-      chunk.meshes.push(mesh);
+      var reach = SMALL_PARTS[bucket.part];
+      if (def.lods || reach) {
+        var view = self.addView(chunk, mesh, def.geo, def.material, mesh.castShadow);
+        if (def.lods) view.userData.role = "near"; else view.userData.reach = reach;
+      } else {
+        self.scene.add(mesh);
+        chunk.meshes.push(mesh);
+      }
       /* Simpler twins share the matrices, colours and fading. */
       (def.lods || []).forEach(function (lod) {
+        if (lod.role === "mid") {
+          self.addView(chunk, mesh, lod.geo, lod.material, false).userData.role = "mid";
+          return;
+        }
         var twin = new THREE.InstancedMesh(lod.geo.clone(), lod.material, 1);
         twin.geometry.setAttribute("aFade", mesh.userData.fadeAttr);
         twin.instanceMatrix = mesh.instanceMatrix;
@@ -1164,7 +1233,10 @@ class InstanceBatcher {
     for (var i = 0; i < this.chunkList.length; i++) {
       var chunk = this.chunkList[i];
       var dx = chunk.cx - cx, dz = chunk.cz - cz;
-      var d2 = dx * dx + dz * dz;
+      var d2 = dx * dx + dz * dz, near = d2 < Math.pow(CHUNK * 0.71 + 150, 2);
+      for (var v = 0; v < chunk.views.length; v++) {
+        if (near) this.pickView(chunk.views[v], cx, cz); else chunk.views[v].visible = false;
+      }
       for (var j = 0; j < chunk.meshes.length; j++) {
         var vd = chunk.meshes[j].userData.viewDist || 980;
         chunk.meshes[j].visible = d2 < vd * vd;
@@ -1217,6 +1289,8 @@ function isBirch(tree) {
 }
 /* Ripe and green coconuts in the crown of a palm. */
 var RIPE_NUT = 0x9a7348, GREEN_NUT = 0x86a044;
+/* Fruit is too small to be seen beyond this many metres. */
+var SMALL_PARTS = { apple: 110, coconut: 110, berry: 80, palmHeart: 180 };
 var PICKUP_PARTS = { coconut: 1, berry: 1, shrub: 1, log: 1, rock: 1 };
 var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
 var _dummy = new THREE.Object3D();
@@ -1234,15 +1308,20 @@ function updateChunkVisibility(cx, cz) { instanceBatcher.updateVisibility(cx, cz
 /* Everything solid on the ground; see collision.js. */
 var collisionGrid = new IA.CollisionGrid(40);
 function addCollider(x, z, r, built) { return collisionGrid.add(x, z, r, built); }
+/* Stones too low to be in the way: one steps onto them. Kept apart, because
+   planting looks at everything in collisionGrid. */
+var stepStones = new IA.CollisionGrid(40);
 /** Rocks are solid when they are too high to step over. */
 function addRockCollider(entry) {
   var axes = [[1, 0, 0, entry.sx], [0, 1, 0, entry.sy * 0.9], [0, 0, 1, entry.sz]].map(function (a) {
     return new THREE.Vector3(a[0], a[1], a[2]).applyQuaternion(entry.q).multiplyScalar(a[3] * 0.95).toArray();
   });
   var top = entry.y + 0.9 * Math.hypot(axes[0][1], axes[1][1], axes[2][1]) - groundH(entry.x, entry.z);
-  if (top < 0.42) return;
-  var f = IA.ellipsoidFootprint(entry.x, entry.z, axes);
-  collisionGrid.addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, { rock: true });
+  if (top < 0.12) return;
+  var f = IA.ellipsoidFootprint(entry.x, entry.z, axes), low = top < 0.42;
+  (low ? stepStones : collisionGrid).addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, {
+    rock: true, top: IA.ellipsoidTop(entry.x, entry.y, entry.z, axes, low ? null : 0.3)
+  });
 }
 /** Bushes give way: the player can wade in, only the middle is solid. */
 function addBushCollider(entry) {
@@ -1493,7 +1572,7 @@ class ForestStreamer {
       for (var ix = 0; ix < steps; ix++) {
         var gx = cx * steps + ix, gz = cz * steps + iz;
         var spot = this.candidateAt(gx, gz);
-        if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z)) continue;
+        if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z) || this.terrain.waterDepthAt(spot.x, spot.z) > 0.05) continue;
         var id = gx + ":" + gz, isPine = spot.pine, height = spot.height;
         var ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
         var hp = IA.TreeAgeRules.hitsFor(ageFactor, isPine ? 8 : 6);
@@ -2653,6 +2732,12 @@ function updateBoulderVisual(b) {
     b.collider.dead = b.hitsLeft <= 0;
   }
 }
+/** Highest point of a boulder's mesh above its middle. */
+function boulderHeight(mesh) {
+  var at = mesh.geometry.attributes.position, m = mesh.matrix.elements, high = 0;
+  for (var i = 0; i < at.count; i++) high = Math.max(high, m[1] * at.getX(i) + m[5] * at.getY(i) + m[9] * at.getZ(i));
+  return high;
+}
 function addBoulder(x, z, s) {
   var geos = boulderGeometries();
   var mats = boulderMaterials();
@@ -2718,7 +2803,8 @@ function addBoulder(x, z, s) {
     id: id, x: x, z: z, s: s, group: g, main: main, cracks: cracks,
     rubble: rubble, maxHits: maxHits, hitsLeft: maxHits, shake: 0,
     nearVisible: true,
-    collider: collisionGrid.addShape({ x: x, z: z, r: s * 0.92, rock: true })
+    collider: collisionGrid.addShape({ x: x, z: z, r: s * 0.92, rock: true,
+      top: IA.ellipsoidTop(x, g.position.y, z, [[s, 0, 0], [0, boulderHeight(main), 0], [0, 0, s]], 0.35) })
   };
   boulders.push(b);
   updateBoulderVisual(b);
@@ -3182,6 +3268,7 @@ function ensureFadeAttribute(mesh, count, part) {
   attr.setUsage(THREE.DynamicDrawUsage);
   mesh.geometry.setAttribute("aFade", attr);
   mesh.userData.fadeAttr = attr;
+  attr.owner = mesh;
   return attr;
 }
 /* Non-instanced fadeable trees: {uniforms, current, fixed|positions}. */
@@ -3340,7 +3427,7 @@ function updateTreeFading(dt) {
     item.current = next;
     item.uniforms.forEach(function (uniform) { uniform.value = next; });
   });
-  fadeDirtyAttrs.forEach(function (attr) { attr.needsUpdate = true; });
+  fadeDirtyAttrs.forEach(function (attr) { attr.needsUpdate = attr.owner.userData.changed = true; });
   fadeDirtyAttrs.clear();
 }
 function plantCanvas(w, h) {
@@ -3406,6 +3493,19 @@ function addGroundSet(cfg) {
   addGroundSet({ kind: "fern", count: 620, r: 52, h: 0.85,
     wind: 0.05, sMin: 1.15, sMax: 2.0, hMin: 3, hMax: H(100), moistMin: -0.35, moistMax: 9,
     patchScale: 0.035, patchThresh: -0.15, patchOff: 87.7, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0, forestMin: 0.3 });
+  addGroundSet({ kind: "broadleaf", count: 1500, r: 46, h: 0.7,
+    wind: 0.05, sMin: 0.9, sMax: 1.9, hMin: 3, hMax: H(92), moistMin: -0.45, moistMax: 9,
+    patchScale: 0.041, patchThresh: -0.22, patchOff: 133.1, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0, forestMin: 0.22 });
+  addGroundSet({ kind: "sapling", count: 420, r: 56, h: 1.4,
+    wind: 0.05, sMin: 0.6, sMax: 1.5, hMin: 3, hMax: H(100), moistMin: -0.6, moistMax: 9,
+    patchScale: 0.05, patchThresh: -0.2, patchOff: 151.9, riverMin: 5, volcMin: D(380), maxSlope: 0.9, forestMin: 0.25 });
+  /* Under water; s is limited so that nothing sticks out. */
+  addGroundSet({ kind: "seagrass", count: 2600, r: 40, h: 1, wind: 0.16, sMin: 0.5, sMax: 1.1, water: [0.7, 9], sea: true,
+    patchScale: 0.045, patchThresh: 0.0, patchOff: 171.3, maxSlope: 1.0 });
+  addGroundSet({ kind: "kelp", count: 360, r: 46, h: 1, wind: 0.10, sMin: 1.6, sMax: 4.2, water: [2.2, 16], sea: true,
+    patchScale: 0.03, patchThresh: 0.12, patchOff: 191.7, maxSlope: 1.6 });
+  addGroundSet({ kind: "pondweed", count: 700, r: 38, h: 1, wind: 0.10, sMin: 0.5, sMax: 1.5, water: [0.5, 8], sea: false,
+    patchScale: 0.05, patchThresh: -0.12, patchOff: 211.9, maxSlope: 1.0 });
   /* Mushrooms are the pickable forage varieties (dense forest only),
      not decoration - see forage.js. */
   addGroundSet({ kind: "twigs", count: 260, r: 54, h: 0.3,
@@ -3424,8 +3524,16 @@ function refreshLocalGround(px, pz) {
       var dist = Math.hypot(wx - px, wz - pz);
       var s = 0, gy = 0;
       if (dist < cfg.r + 6) {
-        var h = groundH(wx, wz);
-        if (h > cfg.hMin && h < cfg.hMax && !inLake(wx, wz)) {
+        var h = groundH(wx, wz), deep = waterDepthAt(wx, wz);
+        if (cfg.water) {
+          if (deep > cfg.water[0] && deep < cfg.water[1] && cfg.sea === (waterLevelAt(wx, wz) < 0.05) &&
+              vnoise(wx * cfg.patchScale + cfg.patchOff, wz * cfg.patchScale + cfg.patchOff * 1.7) > cfg.patchThresh &&
+              Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope) {
+            s = Math.min(t.s, deep * 0.8) * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
+            gy = h - 0.03;
+            _tmpColor.fromArray(t.tint);
+          }
+        } else if (deep < 0.02 && h > cfg.hMin && h < cfg.hMax) {
           var moist = moisture(wx, wz);
           var ri = riverInfo(wx, wz);
           var volc = Math.hypot(wx - VOLCANO.x, wz - VOLCANO.z);
@@ -3492,7 +3600,7 @@ function sampleGround(x, z, out) {
   out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
   /* Marram grass in small clumps on the upper beach. */
   out.dune = 0;
-  if (inLake(x, z, 12) && waterDepthAt(x, z) > 0 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || vineRocks && vineRocks.near(x, z, -0.6) || bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
+  if (waterDepthAt(x, z) > 0.02 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || vineRocks && vineRocks.near(x, z, -0.6) || bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
   if (at(groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
     var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
     /* Clumps between the stones, thicker away from the middle of a trail. */
@@ -4509,6 +4617,11 @@ function raisedFloorAt(x, z, y) {
   });
   return floor;
 }
+/** Top of a stone, stump or lying trunk under feet at height y, else null. */
+function stoneFloorAt(x, z, y) {
+  var a = collisionGrid.floorAt(x, z, y), b = stepStones.floorAt(x, z, y);
+  return a === null ? b : b === null ? a : Math.max(a, b);
+}
 /* Waterfall mouths: where a river drops into a lake, dress the
    transition - plunge-pool foam, spray, wet boulders along the lip
    and reeds in the shallows - so it reads as a cascade meeting the
@@ -4635,6 +4748,32 @@ var fallsSpray = [];
   }
 })();
 
+/* The rivers got their real banks after everything was planted: nothing that
+   belongs on land may stand in their pools. */
+(function clearDrowned() {
+  function drowned(x, z) { return waterDepthAt(x, z) > 0.15; }
+  var owned = new Set();
+  treeRegistry.forEach(function (tree) {
+    if (tree.removed) return;
+    tree.entries.forEach(function (e) { owned.add(e); });
+    if (!drowned(tree.x, tree.z)) return;
+    tree.removed = true;
+    instanceBatcher.drop(tree.entries);
+    collisionGrid.remove(tree.collider);
+  });
+  Object.keys(treeGrid).forEach(function (key) {
+    treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; });
+  });
+  nodes.forEach(function (n) { if (n.tree && n.tree.removed) { n.gone = true; n.available = false; } });
+  reedBeds.clumps.forEach(function (clump) {
+    if (waterDepthAt(clump.x, clump.z) > 1.15) { clump.gone = true; instanceBatcher.drop(clump.entries); }
+  });
+  instanceBatcher.drop(instanceBatcher.pending({ shrub: 1, frond: 1, berry: 1, reed: 1 }).filter(function (e) {
+    if (owned.has(e)) return false;
+    return e.part === "reed" ? waterDepthAt(e.x, e.z) > 1.15 : drowned(e.x, e.z);
+  }));
+  collisionGrid.colliders.filter(function (c) { return c.entry && c.entry.dropped; }).forEach(function (c) { collisionGrid.remove(c); });
+})();
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
 forestStreamer.update(SPAWN.x, SPAWN.z, true);
@@ -4671,6 +4810,16 @@ scene.add(places.group);
   terrain.settleCliffFoot().forEach(function (i) { position.array[i * 3 + 1] = terrainHeights[i]; });
   groundGeo.attributes.normal.array.set(terrainNormals(TERRAIN_SEG + 1, TERRAIN_STEP));
   position.needsUpdate = groundGeo.attributes.normal.needsUpdate = true;
+  /* Beds of lakes and river pools are mud, see GroundCover.surface. */
+  for (var i = 0; i < terrainHeights.length; i++) {
+    if (terrainHeights[i] < 0.5) continue;
+    var deep = waterDepthAt(position.array[i * 3], position.array[i * 3 + 2]);
+    if (deep < 0.05) continue;
+    groundAttrs[i * 3] *= 1 - smooth(0, 0.4, deep);
+    groundAttrs[i * 3 + 1] = lerp(groundAttrs[i * 3 + 1], 2, smooth(0.1, 0.8, deep));
+    groundAttrs[i * 3 + 2] *= 1 - smooth(0, 0.4, deep);
+  }
+  groundGeo.attributes.aGround.needsUpdate = true;
 })();
 places.buildAll();
 /* Everything that can be discovered and is then shown on the map. */
@@ -5048,7 +5197,8 @@ function standingHeight(x, z, y) {
     if (hole.pit && dx * dx + dz * dz < 6) h += hole.pit.userData.heightAt(dx, dz);
   }
   wrecks.forEach(function (w) { h = Math.max(h, w.floorAt(x, z)); });
-  return Math.max(h, hutGroundAt(x, z, y));
+  var stone = y == null ? null : stoneFloorAt(x, z, y);
+  return Math.max(h, hutGroundAt(x, z, y), stone === null ? h : stone);
 }
 /* Wall collision as segments with a door gap. */
 function hutWalls(h) {
@@ -7663,7 +7813,7 @@ function layFelledTree(tree, dir, animate) {
   rec.stump.add(felledMesh(trunk.part, trunkPiece(shape, 0, cut, radial, 3), [trunk.matrix], [trunk.color]),
     felledMesh("cut", wild ? splinters(shape, cut, size, tree.x) : cutFace(true), [trunk.matrix], [white]));
   scene.add(rec.stump);
-  rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3 }));
+  rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3, top: function () { return hinge.y; } }));
   felledTrees.set(felledKey(tree), rec);
   if (dir == null) return;
 
@@ -7719,7 +7869,9 @@ function layFelledTree(tree, dir, animate) {
     var reach = length * Math.cos(pitch), ex = bx + dx * reach, ez = bz + dz * reach;
     var rad = lerp(shape.base, shape.top, 0.45) * wide;
     rec.lying = { ax: bx, az: bz, bx: bx + dx * reach, bz: bz + dz * reach, x: (bx + ex) / 2, z: (bz + ez) / 2, r: rad };
-    if (rad > 0.13) rec.colliders.push(collisionGrid.addCapsule(bx, bz, bx + dx * reach * 0.9, bz + dz * reach * 0.9, rad, { fallen: true }));
+    if (rad > 0.13) rec.colliders.push(collisionGrid.addCapsule(bx, bz, bx + dx * reach * 0.9, bz + dz * reach * 0.9, rad, {
+      fallen: true, top: IA.trunkTop(bx, by, bz, ex, by + length * Math.sin(pitch), ez, rad)
+    }));
     if (crown > 0.8) rec.colliders.push(collisionGrid.addShape({ x: ex, z: ez, r: Math.min(crown, 30) * 0.75, soft: true, fallen: true }));
     rec.landed = true;
   };
@@ -9502,7 +9654,7 @@ function resetGame() {
   places.refresh();
   setTorch(false);
   nodes.forEach(function (n) {
-    n.available = true; n.timer = 0;
+    n.available = !n.gone; n.timer = 0;
     setNodeScale(n, 1, false);
   });
   var mode = S.mode;
@@ -10106,6 +10258,7 @@ function jump() {
   if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
   if (!S.grounded || (playerAction && !MOVES[playerAction.type].upper && playerAction.t < MOVES[playerAction.type].free)) return;
   S.vy = 6.4; S.grounded = false;
+  S.hopsOff = !!S.onStone;
   S.hunger = clamp(S.hunger - 0.25, 0, 100);
   sfx.jump();
 }
@@ -10242,7 +10395,10 @@ function updateWeather(dt) {
   }
 }
 
+var skyFrame = 0, canopyHere = 0;
 function updateSky() {
+  if (terrain.forestMaskAt && !((skyFrame = (skyFrame + 1) % 20))) canopyHere = S.diving ? 0 : terrain.forestMaskAt(S.px, S.pz);
+  atmosphere.canopy += (canopyHere - atmosphere.canopy) * 0.02;
   atmosphere.update(S.hour, S.px, S.py, S.pz, camera, performance.now() / 1000);
   starPoints.position.copy(camera.position);
   starMat.opacity = Math.max(0, atmosphere.night * 1.4 - 0.5) * (1 - weatherNow.cloud);
@@ -10849,12 +11005,12 @@ function movePlayer(toX, toZ, dt) {
   var x = S.px, z = S.pz, soft = null, depth = 0;
   /* Branches hold the player back the deeper they push into a bush. */
   if (places.inside(x, z, S.py) && places.caveAt(x, z, S.py)) return moveInCave(toX, toZ);
-  var start = collisionGrid.resolve(x, z, 0.42), drag = 1 - 0.68 * start.depth;
+  var start = collisionGrid.resolve(x, z, 0.42, S.py), drag = 1 - 0.68 * start.depth;
   var dx = (toX - x) * drag, dz = (toZ - z) * drag;
   S.speedNow *= drag;
   var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
   for (var i = 0; i < steps; i++) {
-    var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42);
+    var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42, S.py);
     if (at.depth > depth) { depth = at.depth; soft = at.soft; }
     at = forestStreamer.collide(at.x, at.z);
     at = collideHutWalls(at.x, at.z);
@@ -11140,7 +11296,7 @@ function walk(dt) {
   }
   if (S.stamina > 42) S.announced.stamina = false;
   /* On cave floors, stairs and decks the terrain does not count. */
-  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null;
+  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null || S.onStone;
   var gHeight = onFloor ? standingHeight(S.px, S.pz, S.py) : groundH(S.px, S.pz);
   var wLevel = waterLevelAt(S.px, S.pz);
   var depth = onFloor ? Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight) : waterDepthAt(S.px, S.pz);
@@ -11168,6 +11324,9 @@ function walk(dt) {
       if (slopeAhead > 0.35) speed *= clamp(1 - (slopeAhead - 0.35) * 0.85, 0.18, 1);
       S.speedNow = speed;
     }
+    /* A jump at walking pace ends on the stone or trunk below, a sprint
+       carries across; from one stone to the next nothing holds back. */
+    if (!S.grounded && !S.swimming && !sprint && !S.hopsOff && stoneFloorAt(S.px, S.pz, S.py) !== null) speed *= 0.12;
     var nx = S.px + mx * speed * dt;
     var nz = S.pz + mz * speed * dt;
     if (!S.swimming && S.grounded && slopeAhead > 1.55) {
@@ -11217,7 +11376,7 @@ function walk(dt) {
 function settleBody(dt, tNow) {
   var fatalFall = false;
   landedWith = 0;
-  var gHeight = standingHeight(S.px, S.pz, S.py);
+  var gHeight = standingHeight(S.px, S.pz, S.py), stoneTop = stoneFloorAt(S.px, S.pz, S.py);
   var wLevel = waterLevelAt(S.px, S.pz);
   // A hut floor above the water keeps the player dry inside.
   var depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
@@ -11230,6 +11389,11 @@ function settleBody(dt, tNow) {
   } else if (!S.grounded) {
     S.vy -= 19 * dt;
     S.py += S.vy * dt;
+    /* Sliding down the side of a stone or trunk, not into it. */
+    if (S.vy < 0 && !S.swimming) {
+      var beside = movePlayer(S.px, S.pz, dt);
+      S.px = beside.x; S.pz = beside.z;
+    }
     if (S.py <= floorY) {
       var impact = -S.vy;
       S.py = floorY; S.vy = 0; S.grounded = true;
@@ -11290,12 +11454,16 @@ function settleBody(dt, tNow) {
       S.breath = clamp(S.breath + dt * 34, 0, 100);
       if (S.breath > 40) S.announced.breath = false;
     }
-  } else if (gHeight < S.py - 1.35 && !playerInHut()) {
+  } else if (gHeight < S.py - (S.onStone ? 0.3 : 1.35) && !playerInHut()) {
     // Walked off a ledge or cliff edge: fall instead of snapping down.
     S.grounded = false;
     S.vy = Math.min(S.vy, -0.5);
+    S.onStone = false;
   } else {
-    S.py = gHeight;
+    /* Stepping onto a stone takes a moment. */
+    var onStone = !S.swimming && stoneTop !== null && stoneTop >= gHeight - 0.01 && stoneTop > groundH(S.px, S.pz) + 0.05;
+    S.py = onStone ? Math.min(gHeight, S.py + dt * 3.6) : gHeight;
+    S.onStone = onStone;
     S.diving = false;
     S.breath = clamp(S.breath + dt * 40, 0, 100);
   }
@@ -11664,7 +11832,9 @@ function update(dt, tNow) {
   var camWater = waterLevelAt(camera.position.x, camera.position.z);
   var underF = clamp((camWater - camera.position.y) / 1.4, 0, 1);
   var underEl = $("underwater");
-  if (underEl) underEl.style.opacity = underF * 0.92;
+  /* Only a stand-in where the water is not drawn (Atmosphere.setDive). */
+  if (underEl) underEl.style.opacity = atmosphere.quality === "low" ? underF * 0.92 : 0;
+  atmosphere.setDive(waterDepthAt(camera.position.x, camera.position.z) > 0 ? camWater - camera.position.y : 0, camWater > 0.05);
 
   hudTimer -= dt;
   if (hudTimer <= 0) { hudTimer = 0.18; refreshHUD(); }
@@ -11762,6 +11932,9 @@ function chaseCam(dt, slowOrbit) {
     ? groundH(cx, cz) + 0.45
     : Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;
   if (cy < minY) cy = minY;
+  /* Whoever dives keeps the view under water. */
+  var deepest = waterLevelAt(cx, cz) - 0.35;
+  if (S.diving && S.py + 1.2 < deepest && minY < deepest) cy = Math.min(cy, deepest);
   camera.position.set(cx, cy, cz);
   camera.lookAt(S.px, S.py + (S.diving ? 1.15 : 1.55), S.pz);
 }
@@ -11894,9 +12067,11 @@ function frame(now) {
     }
     if (!restartDialogOpen) update(dt, now / 1000);
     updateTreeFading(dt);
+    instanceBatcher.flush();
     if (atmosphere.monitor((now - lastRenderT) / 1000)) {
       seaLife.setQuality(atmosphere.quality);
       forestStreamer.setShadows(atmosphere.quality === "high");
+      treeShade.value = atmosphere.quality === "high" ? 40 : -30;
       grass.setQuality(atmosphere.quality);
       setTreeLod(atmosphere.quality);
       forestStreamer.refreshLod();

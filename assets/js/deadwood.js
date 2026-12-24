@@ -256,6 +256,9 @@
       return parts;
     }
 
+    function topOf(log) {
+      return InselAdventure.trunkTop(log.x, log.y, log.z, log.ex, log.y + Math.tan(log.pitch) * log.length, log.ez, log.radius);
+    }
     function drop(key) {
       squares[key].colliders.forEach(function (c) { options.grid.remove(c); });
       delete squares[key];
@@ -264,7 +267,7 @@
     function add(key, chunk) {
       var logs = DeadwoodRules.plan({ x: chunk.cx * options.size, z: chunk.cz * options.size, size: options.size }, options.site), colliders = [];
       logs.forEach(function (log) {
-        colliders.push(options.grid.addCapsule(log.x, log.z, log.ex, log.ez, log.radius * 0.95, { fallen: true }));
+        colliders.push(options.grid.addCapsule(log.x, log.z, log.ex, log.ez, log.radius * 0.95, { fallen: true, top: topOf(log) }));
         if (KINDS[log.kind].crown && !KINDS[log.kind].palm) {
           colliders.push(options.grid.addShape({ x: log.ex, z: log.ez, r: 1.8 * log.scale, soft: true, fallen: true }));
         }

@@ -89,8 +89,8 @@
     "vec3 filmGrade(vec3 color) {",
     "  /* Earthy vegetation: move excess green toward olive. */",
     "  float green = max(0.0, color.g - max(color.r, color.b));",
-    "  color += green * vec3(0.20, -0.12, 0.02);",
-    "  color = mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 1.06);",
+    "  color += green * vec3(0.24, -0.20, 0.05);",
+    "  color = mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 0.92);",
     "  /* ACES filmic curve (Stephen Hill fit). */",
     "  color = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (color / 0.6);",
     "  color = (color * (color + 0.0245786) - 0.000090537) / (color * (0.983729 * color + 0.4329510) + 0.238081);",
@@ -265,6 +265,35 @@
     "varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tAO; uniform sampler2D tBloom; uniform sampler2D tShafts;",
     "uniform vec2 uAoTexel; uniform float uAoOn; uniform float uBloom; uniform vec3 uShaftColor; uniform float uExposure;",
     GRADE_GLSL,
+    VIEW_POS,
+    "uniform vec4 uDive; uniform mat4 uCamera; uniform float uTime;",
+    "/* Light nets that the waves throw on whatever lies below. */",
+    "float caustic(vec2 p) {",
+    "  float v = 0.0;",
+    "  for (int i = 0; i < 3; i++) {",
+    "    float f = float(i);",
+    "    p += 0.55 * sin(p.yx * (1.3 + f * 0.6) + uTime * vec2(0.8, -0.65) + f * 2.1);",
+    "    v += 1.0 - abs(sin(p.x * 1.4 + f) + sin(p.y * 1.4 - f)) * 0.5;",
+    "  }",
+    "  return pow(clamp(v / 3.0, 0.0, 1.0), 5.0);",
+    "}",
+    "/* uDive: colour of the water, w = metres the camera is below its surface. */",
+    "vec3 underWater(vec3 c) {",
+    "  vec3 p = viewPos(vUv), ray = (uCamera * vec4(normalize(p), 0.0)).xyz;",
+    "  float dist = length(p), up = ray.y > 0.001 ? uDive.w / ray.y : 1e6;",
+    "  vec3 spot = uCamera[3].xyz + ray * min(dist, up);",
+    "  if (up < dist) {",
+    "    /* The surface from below: bright straight up, a mirror of the deep further out. */",
+    "    float wave = caustic(spot.xz * 0.55);",
+    "    c = uDive.rgb * (0.9 + 3.2 * smoothstep(0.45, 0.95, ray.y + (wave - 0.3) * 0.25) + 1.6 * wave);",
+    "  } else {",
+    "    float below = max(uDive.w - ray.y * dist, 0.0);",
+    "    c *= exp(-below * vec3(0.16, 0.045, 0.040)) * (1.0 + 1.5 * caustic(spot.xz * 0.9) * exp(-below * 0.16) * smoothstep(0.02, 0.10, c.g));",
+    "  }",
+    "  float way = min(dist, up);",
+    "  c *= exp(-way * vec3(0.14, 0.042, 0.036));",
+    "  return mix(c, uDive.rgb * (0.85 + 0.5 * ray.y) * exp(-max(uDive.w, 0.0) * 0.035), 1.0 - exp(-way * 0.075));",
+    "}",
     "void main() {",
     "  vec3 c = texture2D(tScene, vUv).rgb;",
     "  if (uAoOn > 0.5) {",
@@ -274,6 +303,7 @@
     "    /* Direct light keeps more of its strength than shaded areas. */",
     "    c *= mix(ao, 1.0, 0.45 * smoothstep(0.1, 0.8, max(c.r, c.g)));",
     "  }",
+    "  if (uDive.w > 0.0) c = underWater(c);",
     "  c += texture2D(tBloom, vUv).rgb * uBloom + texture2D(tShafts, vUv).r * uShaftColor;",
     "  vec2 q = vUv - 0.5;",
     "  c = filmGrade(c * uExposure * (1.0 - dot(q, q) * 0.42));",
@@ -288,7 +318,7 @@
 
   /**
    * options: { quality: "low"|"medium"|"high", fixedQuality, radius }.
-   * With fixedQuality false the level steps down when frames stay slow.
+   * With fixedQuality false a FrameGovernor lowers resolution and level when frames stay slow.
    */
   class Atmosphere {
     constructor(THREE, renderer, scene, options) {
@@ -297,12 +327,17 @@
       this.scene = scene;
       this.quality = options.quality;
       this.fixedQuality = !!options.fixedQuality;
-      this.slowTime = 0;
+      this.governor = new InselAdventure.FrameGovernor();
+      this.pixelRatio = renderer.getPixelRatio();
       this.sunDir = new THREE.Vector3(0, 1, 0);
       this.moonDir = new THREE.Vector3(0, 1, 0);
       this.night = 0;
       this.envHour = -99;
       this.envCover = 0;
+      /** 0..1: how much the player is under a closed canopy; the eye adapts and mist hangs there. */
+      this.canopy = 0;
+      /** Colour of the water around the camera and its depth below the surface, 0 = not under water. */
+      this.dive = new THREE.Vector4(0, 0, 0, 0);
       /** State of WeatherModel.at() plus flash (0..1); null = fair. */
       this.weather = null;
       this.tmp = new THREE.Vector3();
@@ -381,7 +416,7 @@
       u.uCloudLight.value.copy(this.sun.color).multiplyScalar(0.10 + this.sun.intensity * 0.22).lerp(haze, 0.25 + 0.6 * this.night);
       u.uCloudShade.value.copy(haze).lerp(u.uTop.value, 0.35).multiplyScalar(0.72);
       atmos[0] = haze.r; atmos[1] = haze.g; atmos[2] = haze.b;
-      atmos[3] = 0.00052 * num("mist");
+      atmos[3] = 0.00078 * num("mist") * (1 + 1.1 * this.canopy);
       atmos[4] = this.sunDir.x; atmos[5] = this.sunDir.y; atmos[6] = this.sunDir.z;
       atmos[7] = num("glow") * 0.75;
       atmos[8] = this.sun.color.r; atmos[9] = this.sun.color.g; atmos[10] = this.sun.color.b;
@@ -432,6 +467,11 @@
         this.envCover = this.uniforms.uCover.value;
         this.refreshEnvironment();
       }
+    }
+    /** depth: metres of the camera below the water surface, negative above it. */
+    setDive(depth, fresh) {
+      var c = this.dive, r = atmos[0], g = atmos[1], b = atmos[2];
+      if (fresh) c.set(r * 0.13, g * 0.21, b * 0.10, Math.max(0, depth)); else c.set(r * 0.05, g * 0.26, b * 0.34, Math.max(0, depth));
     }
     aim(light, dir, minY, x, y, z) {
       /* Move in whole shadow texels, seen from the light, so shadow edges
@@ -492,7 +532,8 @@
         final: pass(FINAL_FRAGMENT, {
           tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null },
           uAoTexel: v2(), uAoOn: { value: 0 }, uBloom: { value: 0.055 },
-          uShaftColor: { value: new THREE.Color() }, uExposure: { value: 1 }
+          uShaftColor: { value: new THREE.Color() }, uExposure: { value: 1 },
+          tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uCamera: { value: null }, uTime: this.uniforms.uTime
         })
       };
       this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.passes.final);
@@ -568,23 +609,25 @@
       u = p.final.uniforms;
       u.tScene.value = t.scene.texture;
       u.tAO.value = t.ao.texture;
+      u.tDepth.value = depth;
+      u.uInvProj.value = camera.projectionMatrixInverse;
+      u.uCamera.value = camera.matrixWorld;
       u.tBloom.value = t.bloom[0].texture;
       u.tShafts.value = t.shafts.texture;
       u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
       u.uAoOn.value = this.quality === "high" ? 1 : 0;
-      u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.42 * shaft * Math.min(1, this.sun.intensity));
-      u.uExposure.value = renderer.toneMappingExposure;
+      u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
+      u.uExposure.value = renderer.toneMappingExposure * (1 + 0.38 * this.canopy);
       this.draw(p.final, null);
       renderer.autoClear = autoClear;
     }
 
     /** Feed real frame times; returns true when the level was lowered. */
     monitor(seconds) {
-      if (this.fixedQuality || this.quality === "low" || seconds > 0.5) return false;
-      /* About three seconds below 30 frames per second in sum. */
-      this.slowTime = Math.max(0, this.slowTime + (seconds > 0.034 ? seconds : -seconds * 1.5));
-      if (this.slowTime < 3) return false;
-      this.slowTime = 0;
+      if (this.fixedQuality) return false;
+      var change = this.governor.add(seconds);
+      if (change === "scale") this.renderer.setPixelRatio(this.pixelRatio * this.governor.scale);
+      if (change !== "level" || this.quality === "low") return false;
       this.setQuality(LEVELS[LEVELS.indexOf(this.quality) - 1]);
       return true;
     }

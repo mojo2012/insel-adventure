@@ -96,12 +96,12 @@
       ctx.beginPath(); ctx.rect(ox + 6, oy + 6, cell - 12, cell - 12); ctx.clip();
       /* Three layers: dark leaves behind, sunlit ones in front. */
       for (var layer = 0; layer < 3; layer++) {
-        var twigs = 11 - layer * 2;
+        var twigs = 14 - layer * 2;
         for (var t = 0; t < twigs; t++) {
           var a = (t + r() * 0.8) / twigs * Math.PI * 2;
           var len = cell * (0.40 - layer * 0.05) * (0.72 + r() * 0.28);
           var bend = (r() - 0.5) * 0.9, x = ox + cell / 2, y = oy + cell / 2;
-          var steps = 8;
+          var steps = 11;
           for (var s = 1; s <= steps; s++) {
             var dir = a + bend * s / steps;
             var nx = x + Math.cos(dir) * len / steps, ny = y + Math.sin(dir) * len / steps;
@@ -110,10 +110,10 @@
             ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
             x = nx; y = ny;
             for (var side = -1; side <= 1; side += 2) {
-              leafAt(x, y, dir + side * (0.6 + r() * 0.6), layer / 2, 44);
+              leafAt(x, y, dir + side * (0.6 + r() * 0.6), layer / 2, 33);
             }
           }
-          leafAt(x, y, a + bend, layer / 2, 46);
+          leafAt(x, y, a + bend, layer / 2, 35);
         }
       }
       ctx.restore();
@@ -538,10 +538,10 @@
     var b = new Builder(), r = randomSource(seed);
     var core = new THREE.IcosahedronGeometry(1, coreDetail), cp = core.attributes.position, i;
     function radiusAt(x, y, z) {
-      return 1 + 0.10 * Math.sin(x * 3.1 + 1.7) * Math.sin(z * 3.7 - 0.6) + 0.07 * Math.sin(y * 5.3 + x * 2.9 + 0.4);
+      return 1 + 0.16 * Math.sin(x * 3.1 + 1.7) * Math.sin(z * 3.7 - 0.6) + 0.09 * Math.sin(y * 5.3 + x * 2.9 + 0.4);
     }
     for (i = 0; i < cp.count; i++) {
-      var n = [cp.getX(i), cp.getY(i), cp.getZ(i)], k = 0.70 * radiusAt(n[0], n[1], n[2]);
+      var n = [cp.getX(i), cp.getY(i), cp.getZ(i)], k = 0.60 * radiusAt(n[0], n[1], n[2]);
       var cuv = core.attributes.uv;
       var cu = 0.02 + 0.46 * (Math.abs(cuv.getX(i) * 2 % 1)), cv = 0.52 + 0.46 * clamp01(cuv.getY(i));
       b.idx.push(b.vertex([n[0] * k, n[1] * k * 0.86, n[2] * k], n, cu, cv, 0.42 + 0.22 * n[1]));
@@ -550,7 +550,7 @@
       /* Even spread over the ball with a little jitter. */
       var y = 1 - (i + 0.5) / cards * 2, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + (r() - 0.5) * 0.5;
       var dir = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring);
-      var rad = radiusAt(dir.x, dir.y, dir.z) * (0.98 - cardSize * 0.30 - r() * 0.12);
+      var rad = radiusAt(dir.x, dir.y, dir.z) * (1.04 - cardSize * 0.30 - r() * 0.30);
       var face = dir.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5)).normalize();
       var side = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(face).normalize();
       var up = new THREE.Vector3().crossVectors(face, side);
@@ -867,6 +867,20 @@
     };
     material.customProgramCacheKey = function () { return (hadKey ? beforeKey.call(material) : "") + "+" + key; };
     return material;
+  }
+  /**
+   * Bark keeps its size on trunks of any width and height: whole repeats
+   * around the trunk, so there is no seam. around/up: repeats per metre of an
+   * instance's scale; the texture's own repeat is left out.
+   */
+  function barkScale(material, around, up) {
+    return patch(material, "bark-scale-" + around + "-" + up, function (shader) {
+      function scaled(name) {
+        return name + " = vec2(uv.x * max(1.0, floor(length(instanceMatrix[0].xyz) * " + around.toFixed(2) + " + 0.5)), uv.y * max(1.0, length(instanceMatrix[1].xyz) * " + up.toFixed(2) + "));";
+      }
+      shader.vertexShader = shader.vertexShader.replace("#include <uv_vertex>", ["#include <uv_vertex>", "#ifdef USE_INSTANCING",
+        scaled("vMapUv"), "#ifdef USE_BUMPMAP", scaled("vBumpMapUv"), "#endif", "#endif"].join("\n"));
+    });
   }
   /**
    * Leaves: both card sides share the crown normal, sun shines through, and
@@ -1262,7 +1276,7 @@
   }
 
   InselAdventure.NatureModels = {
-    create: create, foliage: foliage, rock: rock, creaseNormals: creaseNormals,
+    create: create, foliage: foliage, barkScale: barkScale, rock: rock, creaseNormals: creaseNormals,
     textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf }
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -34,6 +34,24 @@
     this.tri(base, l, tip, c0, cm, c1);
     this.tri(base, tip, r, c0, c1, cm);
   };
+  /** Broad rounded leaf with a point, folded and drooping along its axis. */
+  Plant.prototype.blade = function (base, dir, side, len, width, droop, c0, c1) {
+    var up = unit(cross(side, dir)), rows = [[0, 0.02], [0.22, 0.42], [0.5, 0.5], [0.78, 0.32], [1, 0]], last = null;
+    rows.forEach(function (row, k) {
+      var at = add(add(base, dir, len * row[0]), up, -droop * row[0] * row[0]), tone = c0.map(function (v, i) { return mix(v, c1[i], row[0]); });
+      var rib = tone.map(function (v) { return v * 1.22; });
+      var now = { at: at, l: add(add(at, side, -width * row[1]), up, width * row[1] * 0.35), r: add(add(at, side, width * row[1]), up, width * row[1] * 0.35), tone: tone, rib: rib };
+      if (last) {
+        this.tri(last.at, last.l, now.at, last.rib, last.tone, now.rib);
+        this.tri(last.at, now.at, last.r, last.rib, now.rib, last.tone);
+        if (k < rows.length - 1) {
+          this.tri(last.l, now.l, now.at, last.tone, now.tone, now.rib);
+          this.tri(last.r, now.at, now.r, last.tone, now.rib, now.tone);
+        }
+      }
+      last = now;
+    }, this);
+  };
   /** Thin stem: two crossed ribbons. */
   Plant.prototype.stem = function (from, to, width, c0, c1) {
     for (var k = 0; k < 2; k++) {
@@ -260,6 +278,72 @@
           }
           last = at;
         }
+      }
+    },
+    /** Eelgrass: a tuft of long, limp ribbons. */
+    seagrass: function (p) {
+      for (var i = 0; i < 16; i++) {
+        var a = i * 2.4 + p.r(), d = Math.sqrt(i / 16) * 0.26, h = 0.55 + p.r() * 0.45, lean = 0.18 + p.r() * 0.42, side = [-Math.sin(a) * 0.013, 0, Math.cos(a) * 0.013], last = null;
+        for (var k = 0; k <= 3; k++) {
+          var t = k / 3, at = [Math.cos(a) * (d + lean * t * t), h * t, Math.sin(a) * (d + lean * t * t)], w = k === 3 ? 0.2 : 1, c = p.hsl(96 - 22 * t, 34, 15 + 17 * t);
+          var now = [add(at, side, w), add(at, side, -w), c];
+          if (last) { p.tri(last[0], last[1], now[0], last[2], last[2], now[2]); p.tri(last[1], now[1], now[0], last[2], now[2], now[2]); }
+          last = now;
+        }
+      }
+    },
+    /** Kelp: ruffled blades along swaying stalks. */
+    kelp: function (p) {
+      for (var i = 0; i < 4; i++) {
+        var a = i * 1.7 + p.r(), foot = [Math.cos(a) * 0.09, 0, Math.sin(a) * 0.09], high = 0.75 + p.r() * 0.28, last = foot, bend = 0.12 + p.r() * 0.16;
+        for (var k = 1; k <= 6; k++) {
+          var t = k / 6, at = [foot[0] + Math.cos(a) * bend * t * t, high * t, foot[2] + Math.sin(a) * bend * t * t];
+          p.stem(last, at, 0.012, p.hsl(46, 48, 16), p.hsl(48, 48, 22));
+          for (var e = 0; e < 2; e++) {
+            var turn = k * 2.1 + e * 3.1 + i, out = [Math.cos(turn), 0.75, Math.sin(turn)], across = [-Math.sin(turn), 0, Math.cos(turn)];
+            p.blade(at, unit(out), across, 0.24 + 0.06 * (1 - t), 0.055, 0.07, p.hsl(50, 46, 17), p.hsl(62, 44, 28));
+          }
+          last = at;
+        }
+      }
+    },
+    /** Pondweed: soft stalks with small leaves, for lakes and river pools. */
+    pondweed: function (p) {
+      for (var i = 0; i < 6; i++) {
+        var a = i * 2.4 + p.r(), d = 0.05 + p.r() * 0.16, last = [Math.cos(a) * d, 0, Math.sin(a) * d], high = 0.55 + p.r() * 0.45;
+        for (var k = 1; k <= 6; k++) {
+          var t = k / 6, at = [Math.cos(a) * (d + 0.16 * t * t), high * t, Math.sin(a) * (d + 0.16 * t * t)];
+          p.stem(last, at, 0.008, p.hsl(74, 30, 18), p.hsl(80, 32, 24));
+          for (var e = 0; e < 3; e++) {
+            var turn = k * 0.9 + e * 2.094, out = unit([Math.cos(turn), 0.35, Math.sin(turn)]);
+            p.leaf(at, out, [-Math.sin(turn), 0, Math.cos(turn)], 0.12, 0.034, -0.02, p.hsl(92, 34, 17), p.hsl(82, 38, 30));
+          }
+          last = at;
+        }
+      }
+    },
+    /** Big soft leaves arching out of one root. */
+    broadleaf: function (p) {
+      for (var i = 0; i < 11; i++) {
+        var a = i * 2.4 + p.r() * 0.5, up = 0.35 + 0.6 * (1 - i / 11) + p.r() * 0.15, out = [Math.cos(a), 0, Math.sin(a)], side = [-out[2], 0, out[0]];
+        var L = 0.34 + p.r() * 0.20, tone = p.r() * 10, foot = add([0, 0, 0], out, 0.03), knee = [out[0] * L * 0.45, L * up, out[2] * L * 0.45];
+        p.stem(foot, knee, 0.012, p.hsl(80, 30, 22), p.hsl(84, 34, 30));
+        p.blade(knee, unit([out[0], 0.30 * up + 0.10, out[2]]), side, L * 1.1, L * 0.62, L * 0.55, p.hsl(100 - tone, 36, 19), p.hsl(90 - tone, 40, 31));
+      }
+    },
+    /** Young tree: a thin stem with leaves in loose whorls. */
+    sapling: function (p) {
+      var last = [0, 0, 0], drift = p.r() * 6.3;
+      for (var k = 1; k <= 6; k++) {
+        var at = [Math.cos(drift) * 0.02 * k * k * 0.5, k * 0.235, Math.sin(drift) * 0.02 * k * k * 0.5];
+        p.stem(last, at, 0.022 * (1 - k * 0.11), p.hsl(34, 24, 20), p.hsl(48, 26, 26));
+        for (var i = 0; k > 1 && i < 6; i++) {
+          var a = i * 1.047 + k * 0.6 + p.r() * 0.6, reach = (0.36 - k * 0.03) * (0.7 + p.r() * 0.5), out = unit([Math.cos(a), 0.45, Math.sin(a)]), side = [-Math.sin(a), 0, Math.cos(a)];
+          var tip = add(at, out, reach);
+          p.stem(at, tip, 0.008, p.hsl(40, 24, 22), p.hsl(80, 30, 26));
+          for (var e = -1; e <= 1; e++) p.leaf(add(at, out, reach * (e ? 0.62 : 1)), unit(add(add([0, -0.25, 0], out, 1), side, e * 0.9)), unit(add(add([0, 0, 0], side, 1), out, -e * 0.9)), 0.17, 0.085, -0.02, p.hsl(100 - k * 2, 36, 22), p.hsl(88, 42, 34 + k));
+        }
+        last = at;
       }
     },
     /** Dry seed-bearing grass above the lawn. */
