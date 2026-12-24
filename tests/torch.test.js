@@ -38,7 +38,7 @@ test("torches live in inventory, cabinet, save and old-save migration", () => {
   assert.equal(fresh.inv.torch, 5);
   const app = read("assets/js/game-app.js");
   assert.match(app, /torch: S\.inv\.torch \|\| 0/, "saved");
-  assert.match(app, /"birchGlue", "torch", "sleepMat"/, "inventory grid");
+  assert.match(app, /ItemCatalog\.visible/, "inventory grid shows known items");
   assert.match(app, /torch: '<svg/, "icon");
   assert.match(app, /Mache Fackeln aus Birkenkleber und Holz/, "plan objective");
 });

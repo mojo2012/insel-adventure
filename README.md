@@ -143,9 +143,14 @@ fallen mast and dived into through the hole in its side.
 
 Deer, wild boars, monkeys, iguanas and macaws live on land; reef sharks, mantas
 and turtles in the sea. All are peaceful: land animals look up and run when you
-come close, sharks may circle a swimmer but never bite. Deer, boars and iguanas
-can be hunted with the spear (key 9): a hit counts more while the animal has not
-noticed anybody, and a herd needs three days to recover. Finds tell
+come close, sharks may circle a swimmer but never bite. Deer, boars and
+iguanas can be hunted with the spear (key `8`, thrust or throw) or the bow
+(key `7`): a hit counts more while the animal has not noticed anybody, so
+crouching (`C`) or crawling (`V`) up on it pays — low also means slower,
+quieter, smaller below beams and steadier in storm gusts. The body stays
+lying there and is butchered with the knife (`E`) into raw meat, which
+roasts at a campfire or smokes in the smokehouse; a herd needs three days
+to recover. Finds tell
 what happened; the inventory lists them and shows their text again. Finds
 marked `stays` in `relics.js` are looked at, all others are taken along.
 
@@ -331,11 +336,11 @@ their meadow habitats whether flowers are picked or not.
 
 **Fields of tall grass** cover open, gentle country, most of them near rivers
 and lakes. Standing grass halves the walking speed and nobody can sprint in
-it; a mown path is free. With the knife in hand, `E` mows a narrow swath (the
-machete, still to come, a wide one); it grows back over four days and is kept in the save (optional field `tallGrass`). Cut grass is
-not an item yet. Tools that mow are listed in `TallGrass.TOOLS`
-(radius of a stroke, stamina), `machete` already is; `tallGrass.cut()` returns the square metres
-that were cut, for tools that should give hay.
+it; a mown path is free. With the knife in hand, `E` mows a narrow swath, the
+sickle (`9`) and the machete (via `Q`) wider ones that also yield grass
+tufts; it grows back over four days and is kept in the save (optional field
+`tallGrass`). Tools that mow are listed in `TallGrass.TOOLS` (radius of a
+stroke, stamina); `tallGrass.cut()` returns the square metres that were cut.
 
 ## Stone and stone fields
 
@@ -379,6 +384,35 @@ varies with the surface, so damp crevices and wet bases keep a subtle sheen
 while dry stone stays matte; texture resolution, anisotropy and shader
 detail scale with the graphics quality tier.
 
+Rare bonus materials hide in the rock: every successful hammer hit
+on a boulder or on a mined rock face has about an 8% chance to also
+yield one piece of a rare material, weighted by rarity - coal
+(Kohle), quartz crystal (Quarzkristall), iron ore (Eisenerz),
+copper ore (Kupfererz), sulfur (Schwefel) and, very rarely, a gold
+nugget (Goldklumpen). The find is announced in German and entered
+in the logbook; the item only appears in the inventory and cabinet
+after its first find (discovery visibility, persisted in the
+autosave and migrated from carried/stored counts). The test
+starting kit never grants rare materials, hunted meat, bricks, charcoal,
+bars or metal parts, so they
+stay undiscovered until earned.
+
+Rock faces can be mined directly: with the hammer equipped and
+facing a sufficiently steep exposed mountain or cliff wall within
+reach, `E` ("Felsen abbauen", also the touch action button) strikes
+the wall for the usual 1-3 stone plus the same rare-material
+chance. The terrain never deforms; instead crack marks appear at
+the hit spot, deepening and branching with repeated hits, with
+dust and chip feedback. Cracks persist in the autosave (bounded,
+nearby spots merge) and survive reloads and streaming. After six
+hits a spot is exhausted: it yields at most one stone and a much
+reduced rare chance until it regenerates over game days (one hit
+worth per day), so moving to another rock face pays off; the game
+says so in German. Mining is refused on gentle slopes, through
+buildings, caves, ruins and wrecks, on decks and vine rocks, and
+while swimming or climbing; where a wall is also climbable, `G`
+offers both actions.
+
 ## How to run
 
 No build step and no dependencies to install. Open `index.html`
@@ -395,14 +429,18 @@ A device with WebGL support is required. It runs on desktop and mobile.
 ## Tools and crafting
 
 Test starting kit: you start with every tool on your belt (axe `1`,
-shovel `2`, hammer `3`, fishing rod `4`, knife `5`, saw `6`), a full
-drinking vessel, and five of every stackable item in the catalog
-(food, wood/stone, sea and forage finds, birch bark, clay, clay pot,
-birch glue, reeds, sleep mat, torches). Older save games are migrated
-exactly once (a `starterKit` flag in the save): missing tools and the
-vessel are granted and every stackable item is topped up to at least
-five, never reducing larger counts and never repeating on reload;
-materials reserved for a queued tool or vessel craft are refunded.
+shovel `2`, hammer `3`, fishing rod `4`, knife `5`, saw `6`, bow
+`7`, spear `8`, sickle `9`, trowel, machete, bandsaw, hoe and scythe via `Q` cycling, the
+inventory or tapping the belt), a full drinking vessel, and five of
+every known stackable item (food, wood/stone, sea and forage finds,
+birch bark, clay, clay pot, birch glue, reeds, sleep mat, torches,
+branches, grass tufts, arrows). Rare bonus materials and hunted
+meat are excluded so they remain undiscovered. Older save games are
+migrated exactly once per kit (the `starterKit` and `expansionKit`
+flags in the save): missing tools and the vessel are granted and
+known items are topped up to at least five, never reducing larger
+counts and never repeating on reload; materials reserved for a
+queued tool or vessel craft are refunded.
 Crafting replacements stays possible. The recipes below stay known
 from the start (build menu, key `B`):
 
@@ -428,7 +466,44 @@ before, so the wood is finite.
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
 | Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
 | Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
+| Bow (Bogen) | 3 branches, 2 reeds | Tool-belt key `7`; `E` shoots an arrow along the view direction with a gravity arc. Arrows can hit wildlife (it flees; deer and boar take two hits) and visible fish in the water; hunted animals yield meat (Fleisch, food) |
+| Spear (Speer) | 2 branches, 1 stone | Tool-belt key `8`; `E` thrusts at nearby wildlife or throws the spear along the view direction - it sticks where it lands and is picked up again with `E` (persisted) |
+| Sickle (Sichel) | 1 branch, 2 stone | Tool-belt key `9`; cuts reeds faster with better yield (+1 reed, +1 grass tuft) and cuts tall grass |
+| Trowel (Handschaufel) | 1 branch, 1 stone | Via `Q`/inventory/belt; small digging for clay and forage at low stamina - it cannot replace the shovel for pits and wells |
+| Machete | 1 branch, 3 stone | Via `Q`/inventory/belt; cuts a path through tall grass (grass tufts, sometimes a branch) and prunes branches off living trees (2 branches, limited per tree, crown visibly thins, regrows over days, persisted) without felling them |
+| Branches (Äste) | pruned / tall grass | Material for bow, spear, sickle, trowel, machete and arrows |
+| Grass tufts (Grasbüschel) | sickle/machete, tall grass | Arrow fletching material |
+| Arrows (Pfeile) | 1 branch + 1 stone + 1 grass tuft, yields 3 | Ammunition for the bow |
+| Hoe (Hacke) | 2 wood, 2 stone | Via `Q`/inventory/belt; `E` tills a meadow cell into a field, `E` again sows one grain. Wild grain grows in meadow patches and grain also lies in old jars; a sown cell ripens over days and yields more grain than was sown. Fields, growth and wild-grain regrowth persist in the save; older saves receive hoe, scythe and grain once via the farming kit |
+| Scythe (Sense) | 3 wood, 2 stone | Via `Q`/inventory/belt; `E` harvests ripe grain over a wide sweep (several cells at once, the sickle takes fewer) and mows tall grass wider than sickle or machete |
+| Grain (Körner) | wild grain, fields, old jars | Seed for tilled fields (one grain per cell, several back at harvest); storable in a cabinet. Grind 3 grain into flour anywhere; bake bread from 2 flour at a campfire (hunger +45), storable in a cabinet |
+| Bandsaw (Bandsäge) | 3 wood, 2 branches, 2 iron ore | Via `Q`/inventory/belt; the only tool that fells ancient giant trees (see below) and the most efficient on lying trunks (+2 wood per segment, least stamina) |
+| Bricks (Ziegel) | 2 clay + 1 wood, charcoal or coal, at a furnace, yields 2 (3 with charcoal) | Fired in the Schmelzofen (wood is used before charcoal and rare coal); the job only progresses while you stay near the furnace, which glows while firing and stays hot for a while. Building material for stone-tier foundations and walls; hidden in the inventory until first fired, storable in a cabinet |
+| Charcoal (Holzkohle) | 3 wood, at a kiln, yields 2 | Carbonised slowly in the Köhlerei under a smoking earth mound; the hot fuel for furnace (one extra brick) and forge. Hidden until first made, storable in a cabinet |
+| Iron bar (Eisenbarren) / copper bar (Kupferbarren) | 2 iron ore / 2 copper ore + 1 charcoal or coal, at a forge | Smelted in the Schmiede; wood alone is not hot enough, so charcoal or mined coal is required and rare ores stay rare. Hidden until first smelted |
+| Metal parts (Metallteile) | 1 iron bar + 1 copper bar, at a forge, yields 4 | Forged at the anvil; fittings for stone-tier doors, floors and stairs in modular building. Hidden until first forged |
+| Smoked fish / meat / crab (Geräucherter Fisch / Geräuchertes Fleisch / Geräucherter Krebs) | 2 raw fish, meat or crab + 1 wood or charcoal, at a smokehouse, yields 2 | Hung in the Räucherkammer over wood or charcoal smoke; the job only progresses while you stay near the smokehouse, which smokes and glows while working. Smoked food restores far more hunger than the same piece raw (fish 58 instead of 36, meat 68 instead of 42, crab 42 instead of 24) and keeps as a reserve in a cabinet; hidden in the inventory until first smoked |
 | Torch (Fackel) | 1 birch glue + 1 wood, yields 2 | Crafted ahead of time in the supplies tab (queueable like the other small recipes, storable in a cabinet); `T` lights one crafted torch and consumes it, it burns for five minutes and goes out in water or while sleeping. With none carried, `T` and the dark hint say how to make more instead of burning a piece of wood directly |
+
+Tall-grass patches grow on open meadows: walking through them is
+slowed to about half speed (the game says why), until a sickle, machete or scythe cuts a path through the patch, yielding grass tufts (and
+sometimes a branch with the machete). The scythe mows the widest swath. Cut patches stay short for
+three game days, then regrow; the cut state persists in the
+autosave. Branches are their own stackable material, pruned from
+living trees with the machete a limited number of times per tree.
+
+Ancient giant trees - the rare ~55 m deciduous and ~65 m pine
+class and the landmark giants - cannot be felled with the axe, the
+normal saw or the machete: trying gives a clear German message
+that the trunk is far too thick and the bandsaw is required, with
+no damage and no stamina spent. Only the bandsaw (via `Q`,
+inventory or belt tap; crafted from 3 wood, 2 branches and 2 iron
+ore, and part of the test starting kit with a one-time migration)
+cuts through, pass by pass with a longer animation, heavy stamina
+cost, sawdust and a visible notch deepening in the trunk. The
+giant then falls normally, leaving stump and lying trunk whose
+segments yield scaled wood, most efficiently with the bandsaw.
+Normal trees stay axe-fellable as before.
 
 ## Building
 
@@ -441,6 +516,10 @@ before, so the wood is finite.
 | Hut | 10 wood, 4 stone | Hammer required; enterable |
 | House | 15 wood, 4 stone | Hammer required; enterable, windows, chimney, porch |
 | Well | 12 stone | Hammer and shovel required; drink and fill your vessel without limit (a dug seep holds only a few sips) |
+| Furnace (Schmelzofen) | 10 stone, 2 clay | Hammer required; stone dome with clay-lined mouth and chimney. `E` at the furnace fires bricks (2 clay + 1 wood, charcoal or coal = 2 bricks, 3 with charcoal); it glows and warms while hot, and its remaining heat persists in the save |
+| Charcoal kiln (Köhlerei) | 8 wood, 4 stone, 2 clay | Hammer required; earth mound over a wood stack with stone ring and smoke hole. `E` carbonises 3 wood into 2 charcoal over time, with rising smoke and glowing vents; heat persists in the save |
+| Forge (Schmiede) | 8 stone, 6 wood, 4 clay | Hammer required; stone hearth with hood and chimney, bellows that pump while hot, anvil on a stump and quench barrel. `E` opens the supplies recipes: smelt iron/copper ore with charcoal or coal into bars and forge metal parts; heat persists in the save |
+| Smokehouse (Räucherofen) | 6 stone, 6 wood, 3 clay | Hammer required; stone firebox under a slatted wooden smoking chamber with pitched roof, chimney and fish, meat and crab hanging from a rod in the open front. `E` opens the supplies recipes: smoke 2 raw fish, meat or crab with 1 wood or charcoal into 2 smoked pieces, far more filling than raw and storable in a cabinet; smoke rises and the firebox glows while smoking, heat persists in the save |
 
 Building placement rejects cliff faces, water and trees in the
 footprint; building clears streamed forest from the plot.
@@ -454,14 +533,14 @@ with `E`. The preview is green where the piece fits and red where it does
 not, with the reason below it. The set of pieces, their rules, texts and
 models are the game's own.
 
-| Piece | Branches and reed | Boards | Stone and clay | Rule |
+| Piece | Branches and reed | Boards | Stone and bricks | Rule |
 | --- | --- | --- | --- | --- |
-| Fundament | 3 wood | 4 wood, 1 stone | 5 stone, 1 clay | First piece of a base, then edge to edge |
-| Wand / Fensterwand, Türrahmen | 2 wood | 3 wood | 3 stone, 1 clay / 1 wood, 2 stone, 1 clay | On the edge of a foundation or floor, or on a wall below; they bear |
-| Tür | 1 wood, 1 reed | 3 wood | 3 wood, 1 stone | In a door frame; `E` opens and closes it |
+| Fundament | 3 wood | 4 wood, 1 stone | 5 stone, 2 bricks | First piece of a base, then edge to edge |
+| Wand / Fensterwand, Türrahmen | 2 wood | 3 wood | 2 stone, 2 bricks / 1 wood, 1 stone, 2 bricks | On the edge of a foundation or floor, or on a wall below; they bear |
+| Tür | 1 wood, 1 reed | 3 wood | 2 wood, 1 metal part | In a door frame; `E` opens and closes it |
 | Halbe Wand | 1 wood | 2 wood | 2 stone | Parapet, bears nothing |
-| Boden | 2 wood | 3 wood | 2 wood, 2 stone | On a bearing wall, or one cell away from such a floor |
-| Treppe | 3 wood | 4 wood | 4 stone | On a floor, with an opening above |
+| Boden | 2 wood | 3 wood | 2 wood, 1 stone, 1 metal part | On a bearing wall, or one cell away from such a floor |
+| Treppe | 3 wood | 4 wood | 3 stone, 1 metal part | On a floor, with an opening above |
 | Stufen | 2 wood | 3 wood | 3 stone | Outside, from the ground to a foundation |
 | Dach, Dachecke | 1 wood, 2 reed | 3 wood | 2 wood, 2 clay | Like a floor; slopes rise towards the ridge |
 | Giebel | 1 wood, 1 reed | 2 wood | 1 wood, 1 clay | Closes the side of a roof |
@@ -499,9 +578,17 @@ Queue, progress and the active site are part of the autosave.
 ## Interface
 
 The HUD follows a Factorio-style layout. The slim bar at the bottom
-shows only your hand and tools (keys `0`–`6`); food and resources
-live in the inventory grid (key `I`) with icons, counts, empty slots
-and per-item actions (eat, equip, drink/fill, craft). The icon rail
+shows only your hand and tools (keys `0`-`9`, `Q` cycles on to the
+trowel and machete; the belt scrolls so the equipped tool stays
+visible on narrow screens); food and resources live in the
+inventory (key `I`), a Factorio-style grid with category tabs -
+Alle (all), Nahrung (food), Materialien (materials), Werkzeuge
+(tools), Baustoffe (building materials), Sonstiges (other) - with
+icons, counts, empty slots and per-item actions (eat, equip,
+drink/fill, craft). Items never found yet (rare bonus materials,
+hunted meat) have no slot at all until their first find, then stay
+visible even at zero count; the same discovery rule applies to the
+cabinet panel. The icon rail
 on the left opens the build menu (`B`), the inventory (`I`) and
 opens the logbook ("Logbuch", `L`). There is no permanent side task
 list any more: the logbook is a notebook overlay with three tabs -
@@ -529,7 +616,7 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Mouse wheel | Camera distance |
-| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; cut birch bark with the knife at a birch; make birch glue at a campfire; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
+| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; shoot the bow, thrust/throw the spear, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; bake bread at a campfire; till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms) or deliberately sliding down |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
 | F | Eat |
@@ -540,9 +627,10 @@ shows the frame rate averaged over half-second windows.
 | 3 (hammer already in hand) | Choose a building piece; then `E` places it, `R` turns it, `B` chooses another, Esc ends placing |
 | I | Inventory grid (open/close; Esc also closes) |
 | L | Open/close the logbook (Aufgaben / Entdeckungen / Notizen; Esc also closes) |
-| 0 / 1 / 2 / 3 / 4 / 5 / 6 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife / saw |
-| C (hold) | Dive while swimming (Space rises; watch your breath) |
-| Q | Cycle owned tools |
+| 0 / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; trowel, machete, bandsaw, hoe and scythe via `Q`, inventory or belt tap |
+| C | Crouch and sneak on land (again or Space stands up); hold to dive while swimming (Space rises; watch your breath) |
+| V | Lie down and crawl (again or Space stands up); animals notice a low player much later, tall grass hides them further |
+| Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe and scythe) |
 | 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
 | M | Island map (expanded map is rendered at device-pixel resolution; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
 | ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
@@ -631,7 +719,7 @@ Three.js dependency and can be tested in Node.
   body height, noise and hold in the wind follow from it. Poses are in
   `player-animation.js`
 - `assets/js/hunting.js` — `Hunt`: game animals, aiming, flight of a weapon,
-  hits and the recovery of herds. A new weapon is one line in `Hunt.WEAPONS`
+  hits and the recovery of herds. Spear and bow are lines in `Hunt.WEAPONS`
 - `assets/js/farming.js` — `Farm`: tilled cells, sowing, ripening, wild grain;
   `Farming` draws furrows and stalks around the player. A new harvesting tool is
   one line in `Farm.TOOLS`

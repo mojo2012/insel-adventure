@@ -22,14 +22,14 @@
 
   /* slot: what a piece takes up. bears: carries the storey above. */
   var PIECES = {
-    foundation: { slot: "cover", label: "Fundament", time: 2.4, cost: [{ wood: 3 }, { wood: 4, stone: 1 }, { stone: 5, clay: 1 }], desc: "Damit beginnt jedes Bauwerk. Pfosten gleichen unebenen Boden aus." },
-    wall: { slot: "edge", bears: true, label: "Wand", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { stone: 3, clay: 1 }], desc: "Steht am Rand von Fundament oder Boden und trägt das Stockwerk darüber." },
-    window: { slot: "edge", bears: true, label: "Fensterwand", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 1, stone: 2, clay: 1 }], desc: "Wand mit Ausblick, trägt wie eine Wand." },
-    doorway: { slot: "edge", bears: true, label: "Türrahmen", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 1, stone: 2, clay: 1 }], desc: "Durchgang, trägt wie eine Wand. Eine Tür passt hinein." },
-    door: { slot: "door", label: "Tür", time: 1.2, cost: [{ wood: 1, reed: 1 }, { wood: 3 }, { wood: 3, stone: 1 }], desc: "Kommt in einen Türrahmen. Öffnen und schließen mit E." },
+    foundation: { slot: "cover", label: "Fundament", time: 2.4, cost: [{ wood: 3 }, { wood: 4, stone: 1 }, { stone: 5, brick: 2 }], desc: "Damit beginnt jedes Bauwerk. Pfosten gleichen unebenen Boden aus." },
+    wall: { slot: "edge", bears: true, label: "Wand", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { stone: 2, brick: 2 }], desc: "Steht am Rand von Fundament oder Boden und trägt das Stockwerk darüber." },
+    window: { slot: "edge", bears: true, label: "Fensterwand", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 1, stone: 1, brick: 2 }], desc: "Wand mit Ausblick, trägt wie eine Wand." },
+    doorway: { slot: "edge", bears: true, label: "Türrahmen", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 1, stone: 1, brick: 2 }], desc: "Durchgang, trägt wie eine Wand. Eine Tür passt hinein." },
+    door: { slot: "door", label: "Tür", time: 1.2, cost: [{ wood: 1, reed: 1 }, { wood: 3 }, { wood: 2, metalParts: 1 }], desc: "Kommt in einen Türrahmen. Öffnen und schließen mit E." },
     halfwall: { slot: "edge", label: "Halbe Wand", time: 1.2, cost: [{ wood: 1 }, { wood: 2 }, { stone: 2 }], desc: "Brüstung für Terrasse und Treppenloch. Trägt nichts." },
-    floor: { slot: "cover", label: "Boden / Decke", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 2, stone: 2 }], desc: "Liegt auf Wänden: Decke unten, Boden für das nächste Stockwerk." },
-    stairs: { slot: "stairs", label: "Treppe", time: 2.4, cost: [{ wood: 3 }, { wood: 4 }, { stone: 4 }], desc: "Führt ein Stockwerk hinauf. Darüber muss das Feld offen bleiben." },
+    floor: { slot: "cover", label: "Boden / Decke", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 2, stone: 1, metalParts: 1 }], desc: "Liegt auf Wänden: Decke unten, Boden für das nächste Stockwerk." },
+    stairs: { slot: "stairs", label: "Treppe", time: 2.4, cost: [{ wood: 3 }, { wood: 4 }, { stone: 3, metalParts: 1 }], desc: "Führt ein Stockwerk hinauf. Darüber muss das Feld offen bleiben." },
     steps: { slot: "steps", label: "Stufen", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { stone: 3 }], desc: "Vom Gelände hinauf an den Rand eines Fundaments." },
     roof: { slot: "cover", label: "Dach", time: 1.8, cost: [{ wood: 1, reed: 2 }, { wood: 3 }, { wood: 2, clay: 2 }], desc: "Schräges Dach auf Wänden. Reihen hintereinander steigen weiter an." },
     corner: { slot: "cover", label: "Dachecke", time: 1.8, cost: [{ wood: 1, reed: 2 }, { wood: 3 }, { wood: 2, clay: 2 }], desc: "Verbindet zwei Dachseiten über einer Hausecke." },
@@ -39,7 +39,7 @@
   var TIERS = [
     { label: "Äste und Schilf", short: "Äste" },
     { label: "Bretter", short: "Bretter" },
-    { label: "Stein und Lehm", short: "Stein" }
+    { label: "Stein und Ziegel", short: "Stein" }
   ];
 
   var REASONS = {

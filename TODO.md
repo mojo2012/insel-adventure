@@ -114,16 +114,23 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Measure the denser forest, the waterfalls and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes and calm rivers.
 - [x] Fields of tall grass that can be mown and grow back.
+- [x] Sickle and machete for the tall grass (see `TallGrass.TOOLS`).
 - [x] Tall grass slows the player and forbids sprinting; mown paths are free.
+- [x] Furnace (Schmelzofen) firing bricks from clay with wood or coal;
+      bricks are the building material of stone-tier foundations and walls.
+- [x] Charcoal kiln (Köhlerei) carbonising wood into charcoal, and a forge
+      (Schmiede) smelting iron/copper ore into bars and forging metal parts
+      for stone-tier doors, floors and stairs.
 - [x] Farming: till with the hoe, sow grain, harvest with the scythe; wild grain on
       meadows and grain in old jars.
+- [x] Smokehouse (Räucherofen): smoke fish, meat and crab over wood or
+      charcoal; smoked food is far more filling than raw and keeps in a cabinet.
 - [x] Grain is ground to flour and baked to bread at the campfire.
 - [ ] Rain speeds up the growth of grain.
-- [x] Hunting with a thrown spear, butchering and roasting meat.
-- [ ] Hunting: connect the bow (`Hunt.WEAPONS`), hides and leather.
+- [x] Hunting with a thrown spear (and the bow), butchering and roasting meat.
+- [ ] Hides and leather from hunted animals.
 - [x] Crouching, sneaking, lying down and crawling.
-- [ ] Machete as a tool (id `machete`, its stroke is already in `TallGrass.TOOLS`),
-      and hay as an item.
+- [ ] Hay as an item.
 - [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.
 - [x] New player character with skinned body, clothing and hand tools

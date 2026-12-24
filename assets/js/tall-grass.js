@@ -86,6 +86,7 @@
   /** Tools that cut grass: radius of one stroke in metres and the strength it takes. */
   TallGrass.TOOLS = {
     knife: { radius: 0.8, stamina: 2 },
+    sickle: { radius: 1.7, stamina: 1 },
     machete: { radius: 1.4, stamina: 1.5 },
     scythe: { radius: 1.9, stamina: 1.5 }
   };

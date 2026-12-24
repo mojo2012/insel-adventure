@@ -54,7 +54,7 @@ test("herds recover after a while and hunting survives saving", () => {
 });
 
 test("spear, meat and roast belong to the game", () => {
-  assert.equal(Catalogs.toolOrder[8], "spear");
+  assert.equal(Catalogs.toolOrder[7], "spear");   // merged belt: bow 7, spear 8, sickle 9
   assert.equal(BirchRules.recipeOption("roast", { inv: { meat: 1 } }).reason, "fire");
   assert.ok(BirchRules.recipeOption("roast", { inv: { meat: 1 }, nearFire: true }).enabled);
   for (const item of ["meat", "roast"]) assert.ok(CabinetStorage.ITEMS.includes(item));

@@ -41,7 +41,7 @@ test("work movements take a realistic time and hit before they can be left", () 
 
 test("every tool on the belt has a place in the fist", () => {
   const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/js/player-animation.js"), "utf8");
-  const fist = source.match(/var FIST = \{(.*?)\};/)[1];
+  const fist = source.match(/var FIST = \{([\s\S]*?)\};/)[1];
   const { Catalogs } = require("../assets/js/core.js");
   for (const tool of Catalogs.toolOrder) assert.ok(fist.includes(tool + ":"), tool);
 });

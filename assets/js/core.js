@@ -218,13 +218,30 @@
       grain: { label: "Körner", plural: "Körner", give: 1, respawn: 0, verb: "ernten" },
       flour: { label: "Mehl", plural: "Mehl", give: 1, respawn: 0, verb: "mahlen" },
       bread: { label: "Brot", plural: "Brote", give: 1, respawn: 0, verb: "backen" },
-      meat: { label: "Rohes Fleisch", plural: "Rohes Fleisch", give: 1, respawn: 0, verb: "zerlegen" },
-      roast: { label: "Braten", plural: "Braten", give: 1, respawn: 0, verb: "braten" },
       sleepMat: { label: "Matte", plural: "Matten", give: 1, respawn: 0, verb: "einrollen" },
       clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
       clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
       birchGlue: { label: "Birkenkleber", plural: "Birkenkleber", give: 1, respawn: 0, verb: "herstellen" },
-      torch: { label: "Fackel", plural: "Fackeln", give: 1, respawn: 0, verb: "herstellen" }
+      torch: { label: "Fackel", plural: "Fackeln", give: 1, respawn: 0, verb: "herstellen" },
+      branch: { label: "Ast", plural: "Äste", give: 1, respawn: 0, verb: "abschneiden" },
+      grassTuft: { label: "Grasbüschel", plural: "Grasbüschel", give: 1, respawn: 0, verb: "schneiden" },
+      arrow: { label: "Pfeil", plural: "Pfeile", give: 1, respawn: 0, verb: "herstellen" },
+      meat: { label: "Rohes Fleisch", plural: "Rohes Fleisch", give: 1, respawn: 0, verb: "zerlegen" },
+      roast: { label: "Braten", plural: "Braten", give: 1, respawn: 0, verb: "braten" },
+      smokedFish: { label: "Geräucherter Fisch", plural: "Geräucherte Fische", give: 1, respawn: 0, verb: "räuchern" },
+      smokedMeat: { label: "Geräuchertes Fleisch", plural: "Geräuchertes Fleisch", give: 1, respawn: 0, verb: "räuchern" },
+      smokedCrab: { label: "Geräucherter Krebs", plural: "Geräucherte Krebse", give: 1, respawn: 0, verb: "räuchern" },
+      coal: { label: "Kohle", plural: "Kohle", give: 1, respawn: 0, verb: "abbauen" },
+      quartz: { label: "Quarzkristall", plural: "Quarzkristalle", give: 1, respawn: 0, verb: "abbauen" },
+      ironOre: { label: "Eisenerz", plural: "Eisenerz", give: 1, respawn: 0, verb: "abbauen" },
+      copperOre: { label: "Kupfererz", plural: "Kupfererz", give: 1, respawn: 0, verb: "abbauen" },
+      sulfur: { label: "Schwefel", plural: "Schwefel", give: 1, respawn: 0, verb: "abbauen" },
+      goldNugget: { label: "Goldklumpen", plural: "Goldklumpen", give: 1, respawn: 0, verb: "abbauen" },
+      brick: { label: "Ziegel", plural: "Ziegel", give: 1, respawn: 0, verb: "brennen" },
+      charcoal: { label: "Holzkohle", plural: "Holzkohle", give: 1, respawn: 0, verb: "köhlern" },
+      ironBar: { label: "Eisenbarren", plural: "Eisenbarren", give: 1, respawn: 0, verb: "schmelzen" },
+      copperBar: { label: "Kupferbarren", plural: "Kupferbarren", give: 1, respawn: 0, verb: "schmelzen" },
+      metalParts: { label: "Metallteile", plural: "Metallteile", give: 1, respawn: 0, verb: "schmieden" }
     }),
     tools: Object.freeze({
       axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
@@ -233,11 +250,16 @@
       rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" },
       knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" },
       saw: { label: "Säge", cost: { wood: 1, stone: 2 }, craftTime: 3, desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt" },
-      hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste 7, dann E)" },
-      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste 8, dann E)" },
-      spear: { label: "Speer", cost: { wood: 2, stone: 1 }, craftTime: 3, desc: "Zum Jagen werfen (Taste 9, dann E): Hirsche, Wildschweine und Leguane. Danach wieder aufheben" }
+      bow: { label: "Bogen", cost: { branch: 3, reed: 2 }, craftTime: 4, desc: "Mit Pfeilen schießen (Taste 7, dann E): ziele mit der Blickrichtung, der Pfeil fliegt im Bogen" },
+      spear: { label: "Speer", cost: { branch: 2, stone: 1 }, craftTime: 3.5, desc: "Zum Jagen stoßen oder werfen (Taste 8, dann E): Hirsche, Wildschweine und Leguane. Schleich dich geduckt an (C) — bei ahnungslosen Tieren wirkt ein Treffer stärker. Den Speer wieder aufheben, die Beute mit dem Messer zerlegen" },
+      sickle: { label: "Sichel", cost: { branch: 1, stone: 2 }, craftTime: 3, desc: "Schilf und hohes Gras schnell schneiden (Taste 9, dann E): mehr Ertrag, weniger Ausdauer" },
+      trowel: { label: "Handschaufel", cost: { branch: 1, stone: 1 }, craftTime: 2.5, desc: "Klein graben, Lehm suchen und sammeln (Taste Q oder Inventar): wenig Ausdauer, ersetzt aber kein großes Loch und keinen Brunnen" },
+      machete: { label: "Machete", cost: { branch: 1, stone: 3 }, craftTime: 3.5, desc: "Hohes Gras freischneiden und Äste von lebenden Bäumen abschneiden (Taste Q oder Inventar), ohne den Baum zu fällen" },
+      bandsaw: { label: "Bandsäge", cost: { wood: 3, branch: 2, ironOre: 2 }, craftTime: 6, desc: "Nur damit lassen sich die ganz großen, uralten Riesenbäume fällen — Axt und normale Säge kommen durch den dicken Stamm nicht durch. Am liegenden Stamm gibt sie am meisten Holz (Taste Q oder Inventar)" },
+      hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste Q oder Inventar, dann E)" },
+      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste Q oder Inventar, dann E)" }
     }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe", "spear"]),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe"]),
     /* Hand-crafted materials. The clay pot is a work vessel for making
        birch glue at a campfire, not a drinking vessel. */
     recipes: Object.freeze({
@@ -253,14 +275,51 @@
       torch: { label: "Fackel", cost: { birchGlue: 1, wood: 1 }, craftTime: 3,
         yield: 2,
         desc: "Ergibt 2 Fackeln: Holzstab mit Birkenkleber-Kopf. Mit T anzünden, jede brennt fünf Minuten" },
+      arrow: { label: "Pfeile", cost: { branch: 1, stone: 1, grassTuft: 1 }, craftTime: 2.5,
+        yield: 3,
+        desc: "Ergibt 3 Pfeile: Ast mit Steinspitze und Grasbüschel als Befiederung. Für den Bogen (Taste 7)" },
+      /* Bricks are fired in a furnace: clay plus one piece of fuel,
+         wood first so rare coal is kept. One batch makes two. */
+      brick: { label: "Ziegel", cost: { clay: 2 }, fuel: ["wood", "charcoal", "coal"],
+        requiresFurnace: true, craftTime: 8, yield: 2,
+        desc: "Ergibt 2 Ziegel: 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle im Schmelzofen brennen — dafür musst du am Ofen stehen. Mit Holzkohle wird es heißer und ergibt 3 Ziegel. Baustoff für Fundamente und Wände aus Stein (Bauteile, Taste B)" },
+      /* Charcoal is made in the kiln, slowly and with much smoke;
+         it burns hotter than wood and is the forge fuel. */
+      charcoal: { label: "Holzkohle", cost: { wood: 3 }, requiresKiln: true,
+        craftTime: 20, yield: 2,
+        desc: "Ergibt 2 Holzkohle: 3 Holz im Kohlenmeiler der Köhlerei langsam verkohlen lassen — dafür musst du in der Nähe bleiben. Heißer Brennstoff für Schmelzofen und Schmiede" },
+      ironBar: { label: "Eisenbarren", cost: { ironOre: 2 },
+        fuel: ["charcoal", "coal"], requiresForge: true, craftTime: 12, yield: 1,
+        desc: "2 Eisenerz mit 1 Holzkohle oder 1 Kohle in der Schmiede schmelzen — dafür musst du an der Schmiede stehen. Holz allein wird dafür nicht heiß genug" },
+      copperBar: { label: "Kupferbarren", cost: { copperOre: 2 },
+        fuel: ["charcoal", "coal"], requiresForge: true, craftTime: 12, yield: 1,
+        desc: "2 Kupfererz mit 1 Holzkohle oder 1 Kohle in der Schmiede schmelzen — dafür musst du an der Schmiede stehen" },
+      metalParts: { label: "Metallteile", cost: { ironBar: 1, copperBar: 1 },
+        requiresForge: true, craftTime: 10, yield: 4,
+        desc: "Ergibt 4 Metallteile: 1 Eisenbarren und 1 Kupferbarren am Amboss der Schmiede zu Beschlägen schmieden. Für Türen, Böden und Treppen aus Stein (Bauteile, Taste B)" },
+      /* Smoking: two raw pieces hang in the smokehouse over one
+         piece of wood or charcoal and come out far more filling
+         than raw, and they keep in the cabinet as a reserve. */
+      smokedFish: { label: "Geräucherter Fisch", cost: { fish: 2 },
+        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
+        craftTime: 18, yield: 2,
+        desc: "Ergibt 2 geräucherte Fische: 2 rohe Fische mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräucherter Fisch macht deutlich satter als roher und lässt sich im Schrank als Vorrat einlagern" },
+      smokedMeat: { label: "Geräuchertes Fleisch", cost: { meat: 2 },
+        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
+        craftTime: 20, yield: 2,
+        desc: "Ergibt 2-mal geräuchertes Fleisch: 2-mal rohes Fleisch mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräuchertes Fleisch macht deutlich satter als rohes und lässt sich im Schrank als Vorrat einlagern" },
+      smokedCrab: { label: "Geräucherter Krebs", cost: { crab: 2 },
+        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
+        craftTime: 16, yield: 2,
+        desc: "Ergibt 2 geräucherte Krebse: 2 rohe Krebse mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräucherter Krebs macht deutlich satter als roher und lässt sich im Schrank als Vorrat einlagern" },
       flour: { label: "Mehl", cost: { grain: 3 }, craftTime: 3,
-        desc: "Körner zwischen zwei Steinen gemahlen — zum Brotbacken" },
-      bread: { label: "Brot", cost: { flour: 2 }, craftTime: 8, requiresFire: true,
-        desc: "Am Lagerfeuer gebacken. Macht satter als alles andere" },
+        desc: "Körner zwischen zwei Steinen gemahlen — zum Brotbacken (Taste B, Versorgung)" },
       roast: { label: "Braten", cost: { meat: 1 }, craftTime: 6, requiresFire: true,
-        desc: "Fleisch vom Jagen, am Lagerfeuer gebraten" }
+        desc: "Rohes Fleisch vom Jagen, am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft; im Schrank einlagerbar" },
+      bread: { label: "Brot", cost: { flour: 2 }, craftTime: 8, requiresFire: true,
+        desc: "Am Lagerfeuer gebacken. Macht richtig satt und lässt sich im Schrank als Vorrat einlagern" }
     }),
-    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "flour", "bread", "roast"]),
+    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "flour", "roast", "bread"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
@@ -268,9 +327,13 @@
       cabinet: { label: "Schrank", cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
       hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
       house: { label: "Haus", cost: { wood: 15, stone: 4 }, buildTime: 18, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
-      well: { label: "Brunnen", cost: { wood: 0, stone: 12 }, buildTime: 12, desc: "Steinbrunnen mit frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true }
+      well: { label: "Brunnen", cost: { wood: 0, stone: 12 }, buildTime: 12, desc: "Steinbrunnen mit frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true },
+      furnace: { label: "Schmelzofen", cost: { stone: 10, clay: 2 }, buildTime: 12, desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein", hammer: true },
+      kiln: { label: "Köhlerei", cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, desc: "Kohlenmeiler aus Holz, Erde und Stein: Darin verkohlt Holz langsam zu Holzkohle (an der Köhlerei E drücken) — heißer Brennstoff für Schmelzofen und Schmiede", hammer: true },
+      forge: { label: "Schmiede", cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, desc: "Schmiede aus Stein, Holz und Lehm mit Esse, Blasebalg und Amboss: Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren schmelzen und Metallteile schmieden (an der Schmiede E drücken)", hammer: true },
+      smokehouse: { label: "Räucherofen", cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)", hammer: true }
     }),
-    buildOrder: Object.freeze(["fire", "mat", "bed", "cabinet", "hut", "house", "well"]),
+    buildOrder: Object.freeze(["fire", "mat", "bed", "cabinet", "hut", "house", "well", "furnace", "kiln", "forge", "smokehouse"]),
     vesselCraftTime: 2.5
   });
 
@@ -477,7 +540,10 @@
      "fish", "crab", "starfish", "shell",
      "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
      "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain", "flour", "bread", "meat", "roast"]);
+     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
+     "branch", "grassTuft", "arrow", "meat",
+     "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
+     "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -864,7 +930,10 @@
         "fish", "crab", "starfish", "shell",
         "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
         "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain", "flour", "bread", "meat", "roast"];
+        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
+        "branch", "grassTuft", "arrow", "meat",
+        "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
+        "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1478,6 +1547,18 @@
       if (recipe.requiresFire && !ctx.nearFire) {
         return { enabled: false, reason: "fire", recipe: recipe };
       }
+      if (recipe.requiresFurnace && !ctx.nearFurnace) {
+        return { enabled: false, reason: "furnace", recipe: recipe };
+      }
+      if (recipe.requiresKiln && !ctx.nearKiln) {
+        return { enabled: false, reason: "kiln", recipe: recipe };
+      }
+      if (recipe.requiresForge && !ctx.nearForge) {
+        return { enabled: false, reason: "forge", recipe: recipe };
+      }
+      if (recipe.requiresSmokehouse && !ctx.nearSmokehouse) {
+        return { enabled: false, reason: "smokehouse", recipe: recipe };
+      }
       if (recipe.requiresItem && (inv[recipe.requiresItem] || 0) < 1) {
         return { enabled: false, reason: "vessel", recipe: recipe };
       }
@@ -1485,7 +1566,14 @@
         return (inv[item] || 0) >= recipe.cost[item];
       });
       if (!afford) return { enabled: false, reason: "material", recipe: recipe };
-      return { enabled: true, reason: null, recipe: recipe };
+      /* Fuel recipes take one piece of the first fuel carried. */
+      var cost = Object.assign({}, recipe.cost), fuel = null;
+      if (recipe.fuel) {
+        fuel = FurnaceRules.fuelFor(recipe, inv);
+        if (!fuel) return { enabled: false, reason: "fuel", recipe: recipe };
+        cost[fuel] = (cost[fuel] || 0) + 1;
+      }
+      return { enabled: true, reason: null, recipe: recipe, cost: cost, fuel: fuel };
     }
 
     /** Does a queued job still have what it needs to progress? */
@@ -1494,8 +1582,79 @@
       if (!recipe) return true;
       ctx = ctx || {};
       if (recipe.requiresFire && !ctx.nearFire) return false;
+      if (recipe.requiresFurnace && !ctx.nearFurnace) return false;
+      if (recipe.requiresKiln && !ctx.nearKiln) return false;
+      if (recipe.requiresForge && !ctx.nearForge) return false;
+      if (recipe.requiresSmokehouse && !ctx.nearSmokehouse) return false;
       if (recipe.requiresItem && ((ctx.inv || {})[recipe.requiresItem] || 0) < 1) return false;
       return true;
+    }
+  }
+
+  /**
+   * Furnace rules: bricks are fired from clay with one piece of
+   * fuel (wood before rare coal) at a built furnace. The furnace
+   * keeps its heat for a while after a batch, so it visibly glows
+   * and the heat state persists in the save as seconds left.
+   */
+  class FurnaceRules {
+    /** First fuel of the recipe the inventory carries, or null. */
+    static fuelFor(recipe, inv) {
+      var fuels = (recipe && recipe.fuel) || [];
+      for (var i = 0; i < fuels.length; i++) {
+        if (((inv || {})[fuels[i]] || 0) >= 1) return fuels[i];
+      }
+      return null;
+    }
+    /** Full cost of one firing, or null without fuel. */
+    static firingCost(inv) {
+      var recipe = Catalogs.recipes.brick;
+      var fuel = FurnaceRules.fuelFor(recipe, inv);
+      if (!fuel) return null;
+      var cost = Object.assign({}, recipe.cost);
+      cost[fuel] = (cost[fuel] || 0) + 1;
+      return cost;
+    }
+    /** Seconds a furnace stays hot after one batch. */
+    static get HEAT_SECONDS() { return 90; }
+    /** Clean a loaded furnace list: [{x, z, rot, heat}] bounded. */
+    static normalizeFurnaces(list) {
+      var out = [];
+      (Array.isArray(list) ? list : []).slice(0, 200).forEach(function (f) {
+        if (!Array.isArray(f) || !isFinite(f[0]) || !isFinite(f[1])) return;
+        var rot = Number(f[2]), heat = Number(f[3]);
+        out.push({ x: f[0], z: f[1],
+          rot: isFinite(rot) ? MathUtils.clamp(rot, -20, 20) : 0,
+          heat: isFinite(heat) ? MathUtils.clamp(heat, 0, 600) : 0 });
+      });
+      return out;
+    }
+    /** Save form of one furnace with its remaining heat. */
+    static serializeFurnace(furnace, playTime) {
+      var left = Math.max(0, (furnace.heatUntil || 0) - (playTime || 0));
+      return [furnace.x, furnace.z, furnace.rot || 0,
+        Math.round(Math.min(left, 600) * 10) / 10];
+    }
+  }
+
+  /**
+   * Smokehouse rules: raw fish, meat and crab hang over wood or
+   * charcoal smoke and come out much more filling than raw. There
+   * is no spoilage on the island, so smoking pays through satiety
+   * and a storable reserve in the cabinet.
+   */
+  class SmokeRules {
+    static get RAW() {
+      return { smokedFish: "fish", smokedMeat: "meat", smokedCrab: "crab" };
+    }
+    static isSmoked(type) {
+      return Object.prototype.hasOwnProperty.call(SmokeRules.RAW, type);
+    }
+    /** Hunger restored by eating one piece, raw or smoked. */
+    static hunger(type) {
+      var table = { fish: 36, meat: 42, crab: 24,
+        smokedFish: 58, smokedMeat: 68, smokedCrab: 42 };
+      return table[type] || 0;
     }
   }
 
@@ -1631,14 +1790,301 @@
       var base = Math.floor(total / segs);
       var index = segs - Math.max(1, Math.floor(leftBefore) || 1);
       var gained = base + (index < total % segs ? 1 : 0);
-      return gained + (tool === "saw" ? 1 : 0);
+      return gained + (tool === "bandsaw" ? 2 : tool === "saw" ? 1 : 0);
     }
-    static staminaFor(tool) { return tool === "saw" ? 1.2 : 2.2; }
+    static staminaFor(tool) {
+      return tool === "bandsaw" ? 0.9 : tool === "saw" ? 1.2 : 2.2;
+    }
     /** Clean a stored segment count; null when absent (old save). */
     static normalizeLeft(value, total) {
       if (value == null || !isFinite(Number(value))) return null;
       return MathUtils.clamp(Math.floor(Number(value)), 0,
         Math.max(0, Math.floor(total) || 0));
+    }
+  }
+
+  /**
+   * Inventory catalog: Factorio-style categories and discovery
+   * visibility. Basic items are known from the start; rare bonus
+   * materials and hunted meat stay completely hidden (no slot, no
+   * name, no count) until first obtained, then stay discovered
+   * forever, even at zero count. Known items persist in the save;
+   * older saves migrate from positive inventory/cabinet counts.
+   */
+  class ItemCatalog {
+    static get CATEGORIES() {
+      return [
+        { id: "all", label: "Alle" },
+        { id: "food", label: "Nahrung" },
+        { id: "materials", label: "Materialien" },
+        { id: "tools", label: "Werkzeuge" },
+        { id: "building", label: "Baustoffe" },
+        { id: "other", label: "Sonstiges" }
+      ];
+    }
+    static get RARE() {
+      return ["coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget"];
+    }
+    static get HIDDEN_UNTIL_FOUND() {
+      return ItemCatalog.RARE.concat(["meat", "roast", "brick", "charcoal", "ironBar", "copperBar", "metalParts",
+        "smokedFish", "smokedMeat", "smokedCrab"]);
+    }
+    static categoryOf(type) {
+      if (Catalogs.tools[type] || type === "vessel" || type === "arrow") return "tools";
+      var map = {
+        coconut: "food", apple: "food", berry: "food", fish: "food",
+        crab: "food", grain: "food", flour: "food", bread: "food", smokedFish: "food",
+        smokedMeat: "food", smokedCrab: "food", roast: "food",
+        porcini: "food", chanterelle: "food",
+        parasol: "food", russula: "food", meat: "food",
+        birchBark: "materials", birchGlue: "materials", branch: "materials",
+        grassTuft: "materials", coal: "materials", quartz: "materials",
+        ironOre: "materials", copperOre: "materials", sulfur: "materials",
+        goldNugget: "materials", charcoal: "materials", ironBar: "materials",
+        copperBar: "materials", metalParts: "materials",
+        wood: "building", stone: "building", reed: "building",
+        clay: "building", clayPot: "building", sleepMat: "building", brick: "building"
+      };
+      return map[type] || "other";
+    }
+    /** Every inventory entry (stackables, tools, vessel) in order. */
+    static allEntries() {
+      return CabinetStorage.ITEMS.concat(Catalogs.toolOrder, ["vessel"]);
+    }
+    static knownInitially() {
+      return ItemCatalog.allEntries().filter(function (type) {
+        return ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
+      });
+    }
+    static isKnown(known, type) {
+      return ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0 ||
+        (Array.isArray(known) && known.indexOf(type) >= 0);
+    }
+    /** Visible entries for a tab; unknown items never appear. */
+    static visible(known, category) {
+      return ItemCatalog.allEntries().filter(function (type) {
+        return ItemCatalog.isKnown(known, type) &&
+          (!category || category === "all" ||
+            ItemCatalog.categoryOf(type) === category);
+      });
+    }
+    /** Record a first find in `known` (mutated). True when new. */
+    static discover(known, type) {
+      if (!Array.isArray(known) || !Catalogs.items[type]) return false;
+      if (known.indexOf(type) >= 0) return false;
+      known.push(type);
+      return true;
+    }
+    /**
+     * Clean a loaded known list and migrate: basics are always
+     * known, and anything already carried or stored in a cabinet
+     * counts as discovered.
+     */
+    static normalizeKnown(list, inv, cabinetContents) {
+      var known = ItemCatalog.knownInitially();
+      (Array.isArray(list) ? list : []).forEach(function (type) {
+        if (Catalogs.items[type] && known.indexOf(type) < 0) known.push(type);
+      });
+      CabinetStorage.ITEMS.forEach(function (type) {
+        var carried = inv && Number(inv[type]) > 0;
+        var stored = (Array.isArray(cabinetContents) ? cabinetContents : [])
+          .some(function (c) { return c && Number(c[type]) > 0; });
+        if ((carried || stored) && known.indexOf(type) < 0) known.push(type);
+      });
+      return known;
+    }
+  }
+
+  /**
+   * Rare bonus materials from smashing boulders and mining rock
+   * faces: about 8% total chance per successful hammer hit for one
+   * extra piece, weighted from common coal to a very rare gold
+   * nugget. The normal 1-3 stones are always yielded on top.
+   */
+  class RareDropRules {
+    static get TABLE() {
+      return [
+        ["coal", 0.028], ["quartz", 0.020], ["ironOre", 0.014],
+        ["copperOre", 0.010], ["sulfur", 0.006], ["goldNugget", 0.002]
+      ];
+    }
+    static get TOTAL_CHANCE() {
+      return RareDropRules.TABLE.reduce(function (sum, e) { return sum + e[1]; }, 0);
+    }
+    /** Bonus type for a roll 0..1, or null. factor scales the chance. */
+    static roll(randomValue, factor) {
+      var r = (randomValue == null ? Math.random() : randomValue) /
+        Math.max(0.0001, factor == null ? 1 : factor);
+      var acc = 0;
+      for (var i = 0; i < RareDropRules.TABLE.length; i++) {
+        acc += RareDropRules.TABLE[i][1];
+        if (r < acc) return RareDropRules.TABLE[i][0];
+      }
+      return null;
+    }
+  }
+
+  /**
+   * Mining exposed rock faces with the hammer. The terrain never
+   * deforms; instead each worked spot keeps crack marks that deepen
+   * with repeated hits. A spot worked several times is exhausted
+   * (much less stone, rare finds unlikely) and regenerates over
+   * game days, so moving to another face pays. Spots merge when
+   * close, the list is bounded, and everything persists.
+   */
+  class MiningRules {
+    static get MAX_SPOTS() { return 120; }
+    static get MERGE_METRES() { return 2.4; }
+    static get EXHAUST_HITS() { return 6; }
+    static get REGEN_HOURS_PER_HIT() { return 24; }
+    /**
+     * Is this an exposed, steep rock face the hammer can work?
+     * sample: { slopeAhead (rise per metre over the next metres),
+     * rise (height gained), facing (dot of look and uphill),
+     * blocked (building/cave/ruin/wreck in the way), swimming,
+     * climbing, hammer }. Gentle or grassy slopes are rejected.
+     */
+    static isRockFace(sample) {
+      if (!sample || sample.blocked || sample.swimming || sample.climbing) return false;
+      if (!sample.hammer) return false;
+      return sample.slopeAhead >= 1.15 && sample.rise >= 2.2 &&
+        sample.facing >= 0.45;
+    }
+    /** Hits still counting against a spot after regeneration. */
+    static effectiveHits(spot, now) {
+      if (!spot) return 0;
+      var regrown = Math.floor(Math.max(0, (now || 0) - (spot.lastHour || 0)) /
+        MiningRules.REGEN_HOURS_PER_HIT);
+      return Math.max(0, (spot.hits || 0) - regrown);
+    }
+    static exhausted(spot, now) {
+      return MiningRules.effectiveHits(spot, now) >= MiningRules.EXHAUST_HITS;
+    }
+    /**
+     * Yield of one hit: normal stone plus the rare bonus roll.
+     * An exhausted spot usually gives a single stone and only a
+     * quarter of the rare chance.
+     */
+    static yieldFor(spot, now, stoneRoll, rareRoll) {
+      var tired = MiningRules.exhausted(spot, now);
+      var stone = BoulderRules.yieldFor(stoneRoll);
+      if (tired) stone = (stoneRoll == null ? Math.random() : stoneRoll) < 0.6 ? 1 : 0;
+      return {
+        stone: stone,
+        rare: RareDropRules.roll(rareRoll, tired ? 0.25 : 1),
+        exhausted: tired
+      };
+    }
+    /** Find the stored spot near a point, or null. */
+    static spotNear(spots, x, y, z) {
+      var best = null, bestD = MiningRules.MERGE_METRES;
+      (Array.isArray(spots) ? spots : []).forEach(function (spot) {
+        var d = Math.hypot(spot.x - x, (spot.y - y) * 0.7, spot.z - z);
+        if (d < bestD) { bestD = d; best = spot; }
+      });
+      return best;
+    }
+    /**
+     * Record a hit at a point in `spots` (mutated, bounded):
+     * nearby hits deepen the same crack spot instead of adding
+     * new ones. Returns the spot.
+     */
+    static recordHit(spots, point, now) {
+      var spot = MiningRules.spotNear(spots, point.x, point.y, point.z);
+      if (!spot) {
+        spot = { x: point.x, y: point.y, z: point.z,
+                 nx: point.nx || 0, nz: point.nz || 1,
+                 hits: 0, lastHour: now || 0,
+                 seed: Math.abs(Math.sin(point.x * 12.9898 + point.z * 78.233)) };
+        spots.push(spot);
+        while (spots.length > MiningRules.MAX_SPOTS) spots.shift();
+      }
+      /* Regenerated hits are forgiven before counting the new one. */
+      spot.hits = MiningRules.effectiveHits(spot, now) + 1;
+      spot.lastHour = now || 0;
+      return spot;
+    }
+    /** Clean a loaded spot list: finite, bounded, merged. */
+    static normalizeSpots(list) {
+      var out = [];
+      (Array.isArray(list) ? list : []).forEach(function (e) {
+        if (!e || !isFinite(e.x) || !isFinite(e.y) || !isFinite(e.z)) return;
+        var spot = MiningRules.spotNear(out, e.x, e.y, e.z);
+        if (spot) {
+          spot.hits = Math.max(spot.hits, Math.floor(Number(e.hits)) || 0);
+          spot.lastHour = Math.max(spot.lastHour, Number(e.lastHour) || 0);
+          return;
+        }
+        out.push({
+          x: e.x, y: e.y, z: e.z,
+          nx: isFinite(e.nx) ? e.nx : 0, nz: isFinite(e.nz) ? e.nz : 1,
+          hits: Math.max(0, Math.min(40, Math.floor(Number(e.hits)) || 0)),
+          lastHour: Math.max(0, Number(e.lastHour) || 0),
+          seed: isFinite(e.seed) ? e.seed : 0.5
+        });
+      });
+      return out.slice(-MiningRules.MAX_SPOTS);
+    }
+  }
+
+  /**
+   * Hunting with bow and spear. Animals stay peaceful otherwise;
+   * a hit startles the herd, enough hits bring the animal down
+   * and yield meat (fish yield a fish). Projectiles fly with
+   * gravity and are tested against a simple sphere per animal.
+   */
+  class HuntingRules {
+    static get HEALTH() {
+      return { deer: 3, boar: 3, monkey: 2, iguana: 1, macaw: 1, fish: 1 };
+    }
+    static get DAMAGE() { return { bow: 2, spearThrow: 2, spearMelee: 1 }; }
+    static lootFor(kind) {
+      if (kind === "fish") return { fish: 1 };
+      if (kind === "deer" || kind === "boar") return { meat: 2 };
+      if (kind === "monkey" || kind === "iguana" || kind === "macaw") return { meat: 1 };
+      return {};
+    }
+    /** Advance a projectile {x,y,z,vx,vy,vz} by dt seconds. */
+    static stepProjectile(p, dt) {
+      p.vy -= 9.8 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      return p;
+    }
+    static hitsSphere(p, centre, radius) {
+      return Math.hypot(p.x - centre.x, p.y - centre.y, p.z - centre.z) <= radius;
+    }
+  }
+
+  /**
+   * Tall grass and pruning. Tall-grass patches slow walking until
+   * cut with sickle or machete; cut patches regrow over days.
+   * Branches can be pruned from a living tree a few times without
+   * felling it; they regrow over days too. Both persist.
+   */
+  class GrowthRules {
+    static get GRASS_REGROW_HOURS() { return 72; }
+    static get PRUNE_REGROW_HOURS() { return 72; }
+    static get PRUNE_MAX() { return 3; }
+    static slowFactor(inTallGrass) { return inTallGrass ? 0.55 : 1; }
+    /** Cut times still in effect at `now` (game hours). */
+    static activeCuts(cuts, now, regrowHours) {
+      return (Array.isArray(cuts) ? cuts : []).filter(function (at) {
+        return isFinite(at) && now - at < regrowHours;
+      });
+    }
+    static pruneLeft(cuts, now) {
+      return Math.max(0, GrowthRules.PRUNE_MAX -
+        GrowthRules.activeCuts(cuts, now, GrowthRules.PRUNE_REGROW_HOURS).length);
+    }
+    /** Clean a loaded { key: [hours] } map, bounded. */
+    static normalizeCutMap(map, now, regrowHours) {
+      var out = {};
+      if (!map || typeof map !== "object") return out;
+      Object.keys(map).slice(0, 2000).forEach(function (key) {
+        var cuts = GrowthRules.activeCuts(map[key], now, regrowHours).slice(0, 8);
+        if (cuts.length) out[key] = cuts;
+      });
+      return out;
     }
   }
 
@@ -1650,7 +2096,13 @@
    * never duplicating the unique tools.
    */
   class StarterKit {
-    static items() { return CabinetStorage.ITEMS; }
+    /* Rare bonus materials and hunted meat stay undiscovered: the
+       test kit never grants them, so they only appear once found. */
+    static items() {
+      return CabinetStorage.ITEMS.filter(function (type) {
+        return ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
+      });
+    }
     static apply(state) {
       Catalogs.toolOrder.forEach(function (type) { state.tools[type] = true; });
       state.vessel.owned = true;
@@ -1668,8 +2120,59 @@
       StarterKit.apply(state);
       return true;
     }
+    /**
+     * One-time expansion for saves that already had the old kit:
+     * the five new tools join the belt and branches, grass tufts
+     * and arrows are topped up to five. Rare materials and meat
+     * are never granted. Returns true when applied.
+     */
+    static migrateExpansion(state, alreadyApplied) {
+      if (alreadyApplied) return false;
+      Catalogs.toolOrder.forEach(function (type) { state.tools[type] = true; });
+      ["branch", "grassTuft", "arrow"].forEach(function (type) {
+        state.inv[type] = Math.max(StarterKit.AMOUNT,
+          Math.floor(state.inv[type]) || 0);
+      });
+      return true;
+    }
+    /** One-time grant of a single later tool (the bandsaw). */
+    static migrateTool(state, type, alreadyApplied) {
+      if (alreadyApplied) return false;
+      state.tools[type] = true;
+      return true;
+    }
+    /**
+     * One-time farming kit for saves from before the hoe and the
+     * scythe: both tools join the belt and grain is topped up to
+     * five, exactly like the earlier kits and never repeating.
+     */
+    static migrateFarming(state, alreadyApplied) {
+      if (alreadyApplied) return false;
+      state.tools.hoe = true;
+      state.tools.scythe = true;
+      state.inv.grain = Math.max(StarterKit.AMOUNT,
+        Math.floor(state.inv.grain) || 0);
+      return true;
+    }
   }
   StarterKit.AMOUNT = 5;
+
+  /**
+   * Ancient giant trees (the ~55 m deciduous / ~65 m pine class and
+   * the landmark giants) are far too thick for axe, saw or machete:
+   * only the bandsaw fells them, slowly. Normal trees are unaffected.
+   */
+  class GiantTreeRules {
+    static isGiant(tree) {
+      if (!tree) return false;
+      return !!tree.giant || tree.ageClass === "ancient" ||
+        (tree.ageFactor || 0) > 2.3 || (tree.height || 0) >= 48;
+    }
+    static canFell(tool, tree) {
+      return !GiantTreeRules.isGiant(tree) || tool === "bandsaw";
+    }
+  }
+  GiantTreeRules.BANDSAW_DAMAGE = 3;
 
   class GameState {
     static create(spawn, groundY) {
@@ -1685,7 +2188,12 @@
                porcini: 5, chanterelle: 5, parasol: 5, russula: 5,
                flyAgaric: 5, daisy: 5, poppy: 5, cornflower: 5,
                buttercup: 5, lavender: 5, clover: 5,
-               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5, grain: 5, flour: 5, bread: 5, meat: 5, roast: 5 },
+               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5,
+               branch: 5, grassTuft: 5, arrow: 5, meat: 0,
+               coal: 0, quartz: 0, ironOre: 0, copperOre: 0, sulfur: 0, goldNugget: 0, brick: 0,
+               charcoal: 0, ironBar: 0, copperBar: 0, metalParts: 0, grain: 5,
+               smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0 },
+        knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,
@@ -1693,7 +2201,10 @@
         // Test starting kit: every tool is on the belt from the
         // beginning (crafting replacements stays possible), and the
         // inventory above holds five of every stackable item.
-        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true, hoe: true, scythe: true, spear: true, equipped: "axe", stowed: null },
+        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true,
+                 bow: true, spear: true, sickle: true, trowel: true, machete: true,
+                 bandsaw: true, hoe: true, scythe: true,
+                 equipped: "axe", stowed: null },
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
@@ -1723,9 +2234,17 @@
   InselAdventure.DrinkRules = DrinkRules;
   InselAdventure.PitRules = PitRules;
   InselAdventure.BirchRules = BirchRules;
+  InselAdventure.FurnaceRules = FurnaceRules;
+  InselAdventure.SmokeRules = SmokeRules;
   InselAdventure.LogbookRules = LogbookRules;
   InselAdventure.LogRules = LogRules;
   InselAdventure.StarterKit = StarterKit;
+  InselAdventure.ItemCatalog = ItemCatalog;
+  InselAdventure.RareDropRules = RareDropRules;
+  InselAdventure.MiningRules = MiningRules;
+  InselAdventure.HuntingRules = HuntingRules;
+  InselAdventure.GrowthRules = GrowthRules;
+  InselAdventure.GiantTreeRules = GiantTreeRules;
   InselAdventure.MapRules = MapRules;
   InselAdventure.GameState = GameState;
 

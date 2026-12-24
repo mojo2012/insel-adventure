@@ -186,7 +186,10 @@
     position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 12px);
     display: flex; gap: 6px; padding: 6px; z-index: 6;
+    max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none;
   }
+  #toolbelt::-webkit-scrollbar { display: none; }
+  .toolSlot { flex: 0 0 auto; }
   .toolSlot {
     position: relative; display: grid; place-items: center;
     width: 52px; height: 52px; padding: 0; border-radius: 11px; cursor: pointer;
@@ -287,6 +290,13 @@
   #findCard h2 { margin: 6px 0 8px; font-size: 21px; }
   #findCard p { margin: 0 0 16px; font-size: 15px; line-height: 1.55; color: #f1e6cf; }
   #invPanel .invSub { margin: 0 0 12px; font-size: 12.5px; color: rgba(244,241,230,.78); }
+  #invTabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .invTab {
+    flex: 1 1 auto; min-height: 40px; padding: 7px 8px; border-radius: 11px; cursor: pointer;
+    border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07);
+    color: inherit; font: inherit; font-size: 13.5px; font-weight: 800;
+  }
+  .invTab.active { border-color: #ffd97a; background: rgba(245,184,61,.26); }
   #invGrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
   .invSlot {
     position: relative; aspect-ratio: 1; padding: 0; border-radius: 11px; cursor: pointer;
@@ -773,7 +783,7 @@
     #minimap.expanded .maplbl { display: block; }
     #fpsCounter { display: none; } /* no free corner left */
     #toolbelt { gap: 5px; padding: 5px; }
-    .toolSlot { width: min(48px, calc((100vw - 58px) / 10)); height: 48px; }
+    .toolSlot { width: min(48px, calc((100vw - 58px) / 9)); height: 48px; }
     .toolSlot svg { width: 29px; height: 29px; }
     #rail { left: 8px; gap: 8px; top: calc(max(12px, env(safe-area-inset-top)) + 272px); }
     .railBtn { width: 50px; height: 50px; border-radius: 14px; }
@@ -836,15 +846,15 @@
     #joy { width: 104px; height: 104px; bottom: 60px; }
     #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: 12px; }
     .abtn { min-width: 104px; min-height: 42px; font-size: 13.5px; padding: 6px 10px; }
-    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 120px); }
-    .toolSlot { width: min(42px, calc((100vw - 316px) / 10)); height: 42px; }
+    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 60px); }
+    .toolSlot { width: 42px; height: 42px; }
     .toolSlot svg { width: 26px; height: 26px; }
     #craftHome #craftPanel { left: 216px; width: 240px; top: calc(max(12px, env(safe-area-inset-top)) + 138px); bottom: auto; padding: 6px 9px; }
     #craftHome .craftQueue { display: none; }
     #toast { top: 72px; bottom: auto; left: 455px; transform: translate(-50%, 0); font-size: 14px; border-radius: 16px; width: max-content; max-width: 260px; padding: 7px 14px; }
     #warn { top: auto; bottom: 170px; font-size: 13px; }
     #prompt { bottom: 68px; left: calc(50% - 60px); }
-    #saveNote { left: 136px; bottom: 72px; }
+    #saveNote { bottom: 36px; }
     #buildPanel, #storagePanel { bottom: 10px; max-height: calc(100dvh - 20px); left: auto; right: 12px; width: min(430px, calc(100vw - 236px)); z-index: 9; }
     #buildTabs { flex-wrap: nowrap; margin: 0 0 5px; }
     .buildTab { min-height: 34px; padding: 4px 6px; font-size: 12px; }
@@ -926,7 +936,8 @@
     <div class="dlgHead"><h2>Inventar</h2>
       <button class="dlgClose" id="btnInvClose" type="button" aria-label="Inventar schließen">✕</button></div>
     <div class="dlgBody">
-    <p class="invSub">Alles, was du dabeihast. Tippe auf ein Fach für Details und Aktionen. Schließen mit I, Esc oder dem ✕.</p>
+    <p class="invSub">Alles, was du dabeihast — nach Kategorien sortiert. Was du noch nie gefunden hast, taucht hier gar nicht auf. Tippe auf ein Fach für Details und Aktionen. Schließen mit I, Esc oder dem ✕.</p>
+    <div id="invTabs" role="tablist" aria-label="Inventar-Kategorien"></div>
     <div id="invGrid"></div>
     <div id="invDetail"></div>
     <h3 id="findsTitle"></h3>
@@ -1003,7 +1014,7 @@
     <button class="dlgClose" id="btnStorageClose" type="button" aria-label="Schrank schließen">✕</button></div>
   <div class="dlgBody">
   <p><span id="storageCapacity"></span><br>
-  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du Kokosnüsse, Äpfel, Beeren, Fische, Krebse, Seesterne, Muscheln, Schwammerl, Blumen, Holz, Stein, Birkenrinde, Lehm, Tongefäße, Birkenkleber und Fackeln. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
+  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du alles Stapelbare, was du schon entdeckt hast: Nahrung (auch Fleisch), Holz, Stein, Schilf, Äste, Grasbüschel, Pfeile, Birkenrinde, Lehm, Tongefäße, Birkenkleber, Fackeln, Schlafmatten, Ziegel, Holzkohle, Eisen- und Kupferbarren, Metallteile und seltene Funde wie Kohle, Quarzkristalle, Eisenerz, Kupfererz, Schwefel und Goldklumpen — Hergestelltes und seltene Funde tauchen hier erst nach dem ersten Herstellen beziehungsweise Fund auf. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
   <div class="storageHead"><span>Sorte</span><span>Einlagern</span><span>Entnehmen</span></div>
   <div id="storageRows"></div>
   <p id="storageNote">Schließen mit E, Esc oder dem ✕. Der Inhalt wird automatisch gespeichert.</p>
@@ -1014,8 +1025,8 @@
   <button class="abtn" id="btnRise" type="button" style="display:none">Auftauchen <small>␣</small></button>
   <button class="abtn" id="btnDive" type="button" style="display:none">Tauchen <small>C</small></button>
   <button class="abtn" id="btnJump" type="button">Springen <small>␣</small></button>
-  <button class="abtn" id="btnLow" type="button">Ducken</button>
   <button class="abtn" id="btnTorch" type="button">Fackel <small>T</small></button>
+  <button class="abtn" id="btnLow" type="button">Ducken</button>
   <button class="abtn" id="btnRest" type="button">Hinsetzen <small>X</small></button>
   <button class="abtn" id="btnEat" type="button">Essen <small>F</small></button>
   <button class="abtn" id="btnDescend" type="button" style="display:none" aria-label="Bewusst am Stamm hinunterrutschen">Hinunterrutschen</button>
@@ -1060,17 +1071,21 @@
         <div><span class="key">W A S D</span> umhergehen (auch Pfeiltasten)</div>
         <div><span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand</div>
         <div><span class="key">Shift</span> rennen (kostet Ausdauer) · <span class="key">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber</div>
-        <div><span class="key">C</span> ducken und schleichen · <span class="key">V</span> hinlegen und kriechen · nochmal drücken oder <span class="key">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später</div>
+        <div><span class="key">C</span> ducken und schleichen · <span class="key">V</span> hinlegen und kriechen · nochmal drücken oder <span class="key">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran</div>
         <div>Im Wasser: <span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
         <div><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse und rutscht nie hinunter — hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
-        <div><span class="key">0 – 9</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Hacke / Sense / Speer wählen, <span class="key">Q</span> wechselt durch deine Werkzeuge — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet</div>
+        <div><span class="key">0–9</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Bogen / Speer / Sichel wählen; <span class="key">Q</span> wechselt durch alle Werkzeuge und erreicht so auch Handschaufel, Machete, Bandsäge, Hacke und Sense (oder im Inventar antippen) — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet</div>
       </div>
       <h3 class="helpHeading">Aktionen</h3>
       <div class="controls">
         <div><span class="key">E</span> sammeln / fällen / graben / Schrank öffnen / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten)</div>
-        <div><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Birkenkleber herstellen</div>
+        <div><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Birkenkleber herstellen; am Schmelzofen: Ziegel brennen (2 Lehm + 1 Holz, 1 Holzkohle oder 1 Kohle = 2 Ziegel, mit Holzkohle 3); an der Köhlerei: Holzkohle machen (3 Holz = 2 Holzkohle); an der Schmiede: Erz zu Barren schmelzen und Metallteile schmieden; am Räucherofen: Fisch, Fleisch und Krebse räuchern; am Lagerfeuer mit 2 Mehl: Brot backen</div>
         <div><span class="key">E</span> an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück</div>
-        <div><span class="key">G</span> Auswahlmenü, wenn mehr als eine Aktion möglich ist</div>
+        <div><span class="key">E</span> mit Hammer (3) an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde</div>
+        <div><span class="key">E</span> mit Bogen (7): Pfeil schießen, zielen mit der Blickrichtung (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit Speer (8): ein Tier anschauen und werfen oder nah zustoßen, danach den Speer wieder aufheben. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit <span class="key">E</span> zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an (<span class="key">C</span>). Fische im Wasser kannst du auch treffen</div>
+        <div><span class="key">E</span> mit Sichel (9): Schilf und hohes Gras schnell schneiden. Hohes Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete (<span class="key">Q</span>) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel (<span class="key">Q</span>): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)</div>
+        <div>Die ganz großen, uralten Riesenbäume sind zu dick für Axt, normale Säge und Machete — nur die <b>Bandsäge</b> (<span class="key">Q</span> durchwechseln, herstellen aus 3 Holz, 2 Ästen und 2 Eisenerz) fällt sie, Durchgang für Durchgang mit sichtbarer Kerbe. Am liegenden Riesenstamm gibt sie am meisten Holz.</div>
+        <div><span class="key">G</span> Auswahlmenü, wenn mehr als eine Aktion möglich ist (zum Beispiel Klettern oder Felsen abbauen)</div>
         <div><span class="key">F</span> essen</div>
         <div><span class="key">R</span> trinken / Trinkgefäß füllen</div>
         <div><span class="key">T</span> hergestellte Fackel anzünden / löschen (verbraucht 1 Fackel, brennt fünf Minuten; Fackeln aus 1 Birkenkleber + 1 Holz = 2 Stück, Taste B, Versorgung)</div>
@@ -1079,10 +1094,9 @@
       </div>
       <h3 class="helpHeading">Menüs und Karte</h3>
       <div class="controls">
-        <div><span class="key">I</span> Inventar öffnen / schließen</div>
+        <div><span class="key">I</span> Inventar öffnen / schließen, mit Reitern: Alle, Nahrung, Materialien, Werkzeuge, Baustoffe, Sonstiges. Seltene Funde erscheinen erst, wenn du sie zum ersten Mal gefunden hast</div>
         <div><span class="key">B</span> bauen &amp; herstellen (oder Symbol links); Zahlentasten 1–7 bauen im Menü</div>
-        <div><span class="key">7</span> Hacke: mit <span class="key">E</span> ein Feld umackern, nochmal <span class="key">E</span> sät ein Korn; <span class="key">8</span> Sense: reifes Getreide ernten. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
-        <div><span class="key">9</span> Speer: ein Tier anschauen und mit <span class="key">E</span> werfen. Schleich dich geduckt an (<span class="key">C</span>) — bei ahnungslosen Tieren wirkt ein Treffer stärker. Den Speer hebst du beim Hingehen wieder auf, die Beute zerlegst du mit <span class="key">E</span> (Messer nötig)</div>
+        <div><span class="key">Q</span> Hacke wählen: mit <span class="key">E</span> ein Feld umackern, nochmal <span class="key">E</span> sät ein Korn; <span class="key">Q</span> Sense wählen: reifes Getreide ernten und hohes Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
         <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key">E</span> setzt das Teil, <span class="key">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
         <div><span class="key">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
         <div><span class="key">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt</div>
@@ -1102,9 +1116,13 @@
       </div>
       <h3 class="helpHeading">Gut zu wissen</h3>
       <ul class="helpNotes">
-        <li>Zum Testen startest du mit allen Werkzeugen am Gürtel (Axt, Schaufel, Hammer, Angel, Messer und Säge), einem gefüllten Trinkgefäß und je 5 Stück von jedem stapelbaren Gegenstand im Inventar. Fälle Bäume für Holz und zerlege den liegenden Stamm danach mit Säge oder Axt in Stücke.</li>
+<li>Zum Testen startest du mit allen Werkzeugen am Gürtel (Axt, Schaufel, Hammer, Angel, Messer, Säge, Bogen, Speer, Sichel, Handschaufel, Machete, Bandsäge, Hacke und Sense), einem gefüllten Trinkgefäß und je 5 Stück von den bekannten Gegenständen im Inventar — seltene Bonusmaterialien, Fleisch, Ziegel, Holzkohle, Barren und Metallteile musst du erst finden beziehungsweise herstellen, sie sind vorher im Inventar gar nicht zu sehen. Fälle Bäume für Holz und zerlege den liegenden Stamm danach mit Säge oder Axt in Stücke.</li>
         <li>Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen, Brunnen und Wasserlöchern, ruhe dich aus und setze dich zum Erholen hin.</li>
         <li>Birken mit weißer Rinde wachsen in Hainen an feuchten Waldrändern: Mit einem Messer (1 Holz, 1 Stein) schneidest du Birkenrinde, Lehm findest du beim Graben in feuchter Erde nahe am Wasser, daraus formst du ein Tongefäß und schmilzt am Lagerfeuer Birkenkleber aus.</li>
+        <li>Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig, Taste B, Versorgung). Darin brennst du mit E Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein bei den Bauteilen. Der Ofen glüht beim Brennen und bleibt eine Weile heiß.</li>
+        <li>In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz langsam zu Holzkohle — der Meiler raucht dabei. In der Schmiede (8 Stein, 6 Holz, 4 Lehm) schmilzt du mit Holzkohle oder Kohle Eisenerz und Kupfererz zu Barren und schmiedest am Amboss Metallteile für Türen, Böden und Treppen aus Stein. Holz allein wird zum Schmelzen nicht heiß genug.</li>
+        <li>Einen Räucherofen baust du aus 6 Stein, 6 Holz und 3 Lehm (Hammer nötig, Taste B, Versorgung). In seiner Räucherkammer hängst du mit E je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse über 1 Holz oder 1 Holzkohle in den Rauch — bleib in der Nähe, bis es fertig ist. Geräuchertes macht deutlich satter als Rohes und lässt sich im Schrank als Vorrat einlagern. Beim Räuchern steigt Rauch aus dem Schornstein und die Feuerstelle glüht.</li>
+        <li>Aus 3 Körnern mahlst du Mehl (Taste B, Versorgung); am Lagerfeuer backst du aus 2 Mehl ein Brot — bleib in der Nähe, bis es fertig ist. Brot macht richtig satt und lässt sich im Schrank als Vorrat einlagern.</li>
         <li>Palmen wachsen nur am Strand, Kokosnüsse liegen direkt unter ihnen. Schwammerl wachsen nur im dichten Wald — der rote Fliegenpilz ist giftig!</li>
         <li>Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling. Die Jahreszeit steht oben neben dem Tag.</li>
         <li>Dein Spielstand wird automatisch gespeichert.</li>

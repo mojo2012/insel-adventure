@@ -31,9 +31,14 @@
     fill:   { duration: 1.90, impact: 0.95, free: 1.30 },
     cast:   { duration: 1.50, impact: 0.82, free: 1.10 },
     cut:    { duration: 2.20, impact: 1.45, free: 1.80 },
+    swing:  { duration: 1.20, impact: 0.55, free: 0.80 },
+    shoot:  { duration: 1.20, impact: 0.72, free: 0.90 },
+    thrust: { duration: 1.20, impact: 0.52, free: 0.75 },
+    throw:  { duration: 1.20, impact: 0.68, free: 0.90 },
+    trowel: { duration: 1.45, impact: 0.90, free: 1.15 },
+    bandsaw: { duration: 2.60, impact: 1.90, free: 2.25 },
     hoe:    { duration: 1.60, impact: 0.86, free: 1.15 },
     mow:    { duration: 1.70, impact: 0.86, free: 1.20 },
-    throw:  { duration: 1.30, impact: 0.74, free: 1.00 },
     /* Upper body only, possible while walking. */
     drink:  { duration: 1.90, impact: 0.70, free: 0, upper: true },
     eat:    { duration: 2.00, impact: 0.55, free: 0, upper: true }
@@ -50,7 +55,10 @@
       return { distance: Math.hypot(x, z), turn: Math.atan2(x, z) };
     }
     if (type === "smash") return { distance: r + 0.60, turn: -0.10 };
-    if (type === "cut") return { distance: r + 0.58, turn: 0.08 };
+    if (type === "cut" || type === "swing") return { distance: r + 0.58, turn: 0.08 };
+    if (type === "thrust") return { distance: r + 1.15, turn: 0 };
+    if (type === "shoot" || type === "throw") return { distance: r + 0.4, turn: 0 };
+    if (type === "trowel") return { distance: 0.8, turn: 0 };
     if (type === "dig") return { distance: 0.95, turn: 0 };
     if (type === "hoe") return { distance: 1.10, turn: 0 };
     if (type === "mow") return { distance: 1.20, turn: 0 };
@@ -181,6 +189,44 @@
       [1.75, [-0.14, 0.98, 0.42], [0.08, 0.55, 0.83], [0.85, -0.32, 0.42], 0],
       [2.20, [-0.18, 1.02, 0.36], [0.10, 0.72, 0.69], [0.85, -0.30, 0.42], 0]
     ],
+    swing: [
+      [0.00, [-0.24, 1.02, 0.34], [0.30, 0.55, 0.78], [0.55, -0.75, 0.35], 0],
+      [0.32, [-0.34, 1.28, 0.16], [-0.30, 0.80, 0.52], [0.75, 0.25, 0.62], 0],
+      [0.55, [0.05, 0.92, 0.56], [0.55, 0.05, 0.83], [0.80, -0.55, -0.24], 2],
+      [1.05, [-0.24, 1.02, 0.34], [0.30, 0.55, 0.78], [0.55, -0.75, 0.35], 0]
+    ],
+    shoot: [
+      [0.00, [-0.20, 1.05, 0.36], [0.05, 0.95, 0.30], [0, -0.30, 0.95], 0],
+      [0.45, [-0.16, 1.32, 0.46], [0.02, 0.98, 0.18], [0, -0.18, 0.98], 0],
+      [0.72, [-0.16, 1.34, 0.50], [0.02, 0.98, 0.18], [0, -0.18, 0.98], 2],
+      [1.15, [-0.20, 1.05, 0.36], [0.05, 0.95, 0.30], [0, -0.30, 0.95], 0]
+    ],
+    thrust: [
+      [0.00, [-0.24, 1.02, 0.30], [0.10, 0.35, 0.93], [0, -0.93, 0.35], 0],
+      [0.30, [-0.30, 1.12, 0.08], [0.10, 0.30, 0.95], [0, -0.95, 0.30], 0],
+      [0.52, [-0.10, 1.18, 0.72], [0.05, 0.18, 0.98], [0, -0.98, 0.18], 2],
+      [1.00, [-0.24, 1.02, 0.30], [0.10, 0.35, 0.93], [0, -0.93, 0.35], 0]
+    ],
+    throw: [
+      [0.00, [-0.24, 1.02, 0.30], [0.10, 0.35, 0.93], [0, -0.93, 0.35], 0],
+      [0.40, [-0.36, 1.55, -0.12], [-0.15, 0.55, -0.82], [0, 0.82, 0.55], 0],
+      [0.68, [-0.12, 1.42, 0.58], [0.05, 0.25, 0.97], [0, -0.97, 0.25], 2],
+      [1.20, [-0.24, 1.02, 0.30], [0.10, 0.35, 0.93], [0, -0.93, 0.35], 0]
+    ],
+    trowel: [
+      [0.00, [-0.20, 0.92, 0.40], [0.42, 0.86, -0.30], [0, 0.35, 0.93], 0],
+      [0.50, [-0.14, 0.72, 0.58], [0.18, 0.95, -0.24], [0, 0.26, 0.96], 2],
+      [0.90, [-0.16, 0.62, 0.60], [0.30, 0.75, -0.58], [0, 0.58, 0.75], 0],
+      [1.45, [-0.20, 0.92, 0.40], [0.42, 0.86, -0.30], [0, 0.35, 0.93], 0]
+    ],
+    bandsaw: [
+      [0.00, [-0.22, 1.00, 0.38], [0.15, 0.45, 0.88], [0.30, -0.85, 0.42], 0],
+      [0.55, [-0.16, 1.02, 0.58], [0.15, 0.40, 0.90], [0.30, -0.85, 0.42], 0],
+      [1.05, [-0.24, 0.98, 0.36], [0.15, 0.45, 0.88], [0.30, -0.85, 0.42], 0],
+      [1.55, [-0.16, 1.02, 0.58], [0.15, 0.40, 0.90], [0.30, -0.85, 0.42], 0],
+      [1.90, [-0.20, 1.00, 0.48], [0.15, 0.42, 0.89], [0.30, -0.85, 0.42], 2],
+      [2.60, [-0.22, 1.00, 0.38], [0.15, 0.45, 0.88], [0.30, -0.85, 0.42], 0]
+    ],
     /* Hoe: lifted over the shoulder, struck into the ground, drawn back. */
     hoe: [
       [0.00, [-0.20, 0.98, 0.34], [0.05, 0.50, 0.86], [0, -0.86, 0.50], 0],
@@ -197,13 +243,6 @@
       [0.86, [-0.12, 0.92, 0.42], [0.05, -0.64, 0.77], [0.99, 0, -0.06], 1],
       [1.10, [0.06, 0.94, 0.34], [0.62, -0.62, 0.48], [0.61, 0, -0.79], 0],
       [1.70, [-0.20, 0.96, 0.32], [0.10, -0.62, 0.78], [0.95, 0, -0.12], 0]
-    ],
-    /* Spear: drawn back over the shoulder, point ahead, and let go. */
-    throw: [
-      [0.00, [-0.24, 1.10, 0.28], [0, 0.45, 0.89], [0, -0.89, 0.45], 0],
-      [0.48, [-0.36, 1.60, -0.24], [0.06, 0.16, 0.98], [0, -0.98, 0.16], 0],
-      [0.74, [-0.20, 1.66, 0.44], [0, 0.10, 0.99], [0, -0.99, 0.10], 1],
-      [1.30, [-0.18, 1.10, 0.40], [0, -0.10, 0.99], [0, -0.99, -0.10], 0]
     ],
     cast: [
       [0.00, [-0.20, 1.02, 0.34], [0, 0.72, 0.69], [0, -0.69, 0.72], 0],
@@ -263,13 +302,6 @@
       [0.86, stance({ hry: 0.02, sry: 0.06, srx: 0.32, hy: 0.87, nrx: 0.10 })],
       [1.10, stance({ hry: 0.32, sry: 0.46, srx: 0.26, hy: 0.885, nry: -0.40, nrx: 0.10 })],
       [1.70, stance({ srx: 0.24, nrx: 0.10 })]
-    ],
-    throw: [
-      [0.00, stance({ srx: 0.04, alx: -0.4, el: -0.5 })],
-      [0.48, stance({ hry: -0.36, sry: -0.46, srx: -0.14, hz: -0.09, nry: 0.72, alx: -1.35, alz: 0.20, el: -0.25, arx: -1.6, er: -1.5 })],
-      [0.74, stance({ hry: 0.18, sry: 0.30, srx: 0.22, hz: 0.09, hy: 0.87, nry: -0.20, alx: 0.15, alz: 0.35, el: -0.6, arx: -2.2, er: -0.3, rp: 0.35 })],
-      [0.95, stance({ hry: 0.20, sry: 0.32, srx: 0.30, hz: 0.09, hy: 0.86, nry: -0.20, nrx: -0.14, alx: 0.3, alz: 0.35, el: -0.6, arx: -0.7, er: -0.4, rp: 0.35 })],
-      [1.30, stance({ srx: 0.08, alx: -0.2, el: -0.5 })]
     ],
     cast: [
       [0.00, stance({ srx: 0.04, alx: -0.3, el: -0.7 })],
@@ -644,7 +676,10 @@
       limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
     }
     /* How far a tool may lie turned in the fist (radians around the grip). */
-    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3], saw: [0.7, 2.3], hoe: [0.6, 2.9], scythe: [1.0, 2.9], spear: [0.6, 2.9], shovel: [-2.6, -0.35] };
+    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3],
+      shovel: [-2.6, -0.35], saw: [0.7, 2.3], bow: [-0.6, 1.2], spear: [0.8, 2.4],
+      sickle: [0.7, 2.3], trowel: [-2.4, -0.3], machete: [0.7, 2.3], bandsaw: [0.7, 2.3],
+      hoe: [0.6, 2.9], scythe: [1.0, 2.9] };
     /**
      * Both arms from the place of the tool; weight fades it in and out. both:
      * place of the left hand on the tool. The handle turns in the fist as far
@@ -709,7 +744,6 @@
       lean = clamp(turn * speed * 0.006, -0.22, 0.22);
       var rise = (input.ground(0, 0.55) - input.ground(0, -0.55)) / 1.1;
       slope += (clamp(rise, -0.75, 0.75) - slope) * (1 - Math.exp(-dt * 10));
-
       var low = input.low || 0;
       if (low > 1) across += (clamp((input.ground(0.4, 0) - input.ground(-0.4, 0)) / 0.8, -0.75, 0.75) - across) * (1 - Math.exp(-dt * 10));
 
@@ -741,11 +775,11 @@
         if (low > 0) p = lowered(p, low, t, input);
         if (input.fishing && !input.reeling) { p.srx += 0.03; p.nry *= 0.3; p.nrx = 0.05; }
       }
-      if (input.torch && !full && low <= 1 && (state === "walk" || state === "air")) {
+      if (input.torch && !full && (state === "walk" || state === "air")) {
         /* The torch is held up beside the head and swings little. */
         p.alx = p.alx * 0.12 - 1.02; p.alz = 0.30; p.el = -1.05 + p.el * 0.08;
       }
-      if (spec && spec.upper && state !== "swim" && state !== "climb" && low < 1.3) handToMouth(p, action, action.t);
+      if (spec && spec.upper && state !== "swim" && state !== "climb") handToMouth(p, action, action.t);
       fade = fadeTime ? Math.min(1, fade + dt / fadeTime) : 1;
       blend(current, from, p, smooth(0, 1, fade));
       apply(current, input, dt);
@@ -759,11 +793,6 @@
           : action.type === "hoe" ? [0, -0.20, 0] : action.type === "mow" ? [0, 0.34, 0] : null;
       } else if (full && action.type === "build" && type) {
         toolAt(BUILD_TOOL, (action.t % 0.6), tool.p, tool.q);
-        want = 1;
-      } else if (type && low > 1.3 && state === "walk") {
-        /* Lying: the tool is pushed along flat above the ground. */
-        tool.p.set(current.hrx_, Math.max(0.075, current.hry_), current.hrz_ + 0.06);
-        frame([0, 0, type === "shovel" ? [-0.10, -0.05, -1] : [0.10, 0.05, 1], [1, 0.1, 0]], tool.q);
         want = 1;
       } else if (input.fishing && type === "rod" && state === "walk") {
         tool.p.set(-0.12, 1.02 + Math.sin(t * 1.3) * 0.006, 0.34);

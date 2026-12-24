@@ -698,6 +698,57 @@
       teeth.push([0.010, 0.575], [-0.030, 0.520]);
       forged(teeth, 0.006, 0.030, steel);
       add(new THREE.CylinderGeometry(0.011, 0.011, 0.034, 8), iron, 0, 0.055, 0.005, 0, 0, Math.PI / 2);
+    } else if (type === "bow") {
+      /* Bow: curved limbs above and below the grip, string between
+         the tips, an arrow resting ready. */
+      var limbMat = new THREE.MeshStandardMaterial({ color: 0x6d4c2f, roughness: 0.75 });
+      [[1], [-1]].forEach(function (side) {
+        var seg = add(new THREE.CylinderGeometry(0.011, 0.016, 0.62, 7), limbMat,
+          0, side[0] * 0.31, 0.045);
+        seg.rotation.x = side[0] * 0.16;
+        add(new THREE.SphereGeometry(0.016, 7, 6), wrap, 0, side[0] * 0.615, 0.095);
+      });
+      add(new THREE.CylinderGeometry(0.019, 0.019, 0.13, 8), wrap, 0, 0, 0);
+      var stringMat = new THREE.LineBasicMaterial({ color: 0xe8e4d4 });
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, -0.615, 0.095), new THREE.Vector3(0, 0, 0.115),
+        new THREE.Vector3(0, 0.615, 0.095)]), stringMat));
+      var shaft = add(new THREE.CylinderGeometry(0.005, 0.005, 0.72, 6), wood, 0.02, 0, 0.30);
+      shaft.rotation.x = Math.PI / 2;
+      add(new THREE.ConeGeometry(0.014, 0.05, 6), steel, 0.02, 0, 0.68, Math.PI / 2, 0, 0);
+    } else if (type === "spear") {
+      handle([[-0.75, 0, 0.016], [-0.2, 0, 0.015], [0.45, 0, 0.014], [0.85, 0, 0.013]]);
+      add(new THREE.CylinderGeometry(0.017, 0.017, 0.16, 8), wrap, 0, 0, 0);
+      forged([[-0.030, 0.85], [0.030, 0.85], [0.018, 1.02], [0, 1.14], [-0.018, 1.02]],
+        0.008, 0.0, steel);
+      add(new THREE.CylinderGeometry(0.019, 0.019, 0.07, 8), iron, 0, 0.83, 0);
+    } else if (type === "sickle") {
+      handle([[-0.09, 0, 0.017], [0, 0, 0.016], [0.09, 0.01, 0.015]]);
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.10, 8), wrap, 0, -0.01, 0);
+      var sickleBlade = add(new THREE.TorusGeometry(0.17, 0.016, 6, 18, Math.PI * 1.15),
+        steel, 0, 0.24, 0.02);
+      sickleBlade.rotation.z = -0.5;
+      sickleBlade.scale.set(1, 1, 0.35);
+    } else if (type === "trowel") {
+      handle([[-0.07, 0, 0.016], [0, 0, 0.015], [0.08, 0, 0.014]]);
+      add(new THREE.CylinderGeometry(0.017, 0.017, 0.09, 8), wrap, 0, -0.01, 0);
+      forged([[-0.045, 0.09], [0.045, 0.09], [0.030, 0.22], [0, 0.28], [-0.030, 0.22]],
+        0.006, 0.0, iron);
+    } else if (type === "bandsaw") {
+      handle([[-0.09, -0.004, 0.017], [-0.02, 0, 0.016], [0.06, 0.002, 0.015]]);
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 8), wrap, 0, -0.02, 0);
+      /* C-frame with the endless band running between two wheels. */
+      add(new THREE.BoxGeometry(0.045, 0.56, 0.06), wood, 0, 0.30, -0.10);
+      add(new THREE.BoxGeometry(0.045, 0.06, 0.34), wood, 0, 0.57, 0.05);
+      add(new THREE.BoxGeometry(0.045, 0.06, 0.34), wood, 0, 0.03, 0.05);
+      add(new THREE.BoxGeometry(0.012, 0.52, 0.045), steel, 0, 0.30, 0.20);
+      add(new THREE.TorusGeometry(0.085, 0.020, 6, 16), iron, 0, 0.57, 0.20, 0, Math.PI / 2, 0);
+      add(new THREE.TorusGeometry(0.085, 0.020, 6, 16), iron, 0, 0.03, 0.20, 0, Math.PI / 2, 0);
+    } else if (type === "machete") {
+      handle([[-0.09, -0.004, 0.017], [-0.02, 0, 0.016], [0.06, 0.002, 0.015]]);
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 8), wrap, 0, -0.02, 0);
+      forged([[-0.020, 0.06], [0.035, 0.06], [0.055, 0.28], [0.045, 0.46],
+        [0.010, 0.54], [-0.016, 0.40], [-0.018, 0.18]], 0.007, 0.01, steel);
     } else if (type === "hoe") {
       /* Hoe ("Hacke"): long handle, broad blade square to it. */
       handle([[-0.36, 0, 0.018], [0, 0, 0.0165], [0.45, 0, 0.016], [0.88, 0, 0.018]]);
@@ -717,12 +768,6 @@
       var bladeGeo = new THREE.ExtrudeGeometry(arc, { depth: 0.005, steps: 1, bevelEnabled: false });
       bladeGeo.rotateY(-Math.PI / 2);
       add(bladeGeo, steel, 0.003, 0, 0.03);
-    } else if (type === "spear") {
-      /* Spear ("Speer"): long shaft, stone point bound on with cord. */
-      handle([[-0.80, 0, 0.012], [-0.30, 0, 0.0155], [0, 0, 0.016], [0.45, 0, 0.0155], [0.86, 0, 0.013]]);
-      add(new THREE.CylinderGeometry(0.0195, 0.0185, 0.12, 10), wrap, 0, 0, 0);
-      add(new THREE.CylinderGeometry(0.018, 0.017, 0.09, 8), wrap, 0, 0.83, 0);
-      add(new THREE.CylinderGeometry(0.001, 0.036, 0.21, 4), iron, 0, 0.97, 0).scale.set(0.35, 1, 1);
     } else {
       handle([[-0.16, -0.006, 0.019], [-0.08, 0, 0.016], [0.12, 0, 0.0155], [0.31, 0, 0.017]]);
       add(new THREE.CylinderGeometry(0.0195, 0.0195, 0.13, 10), wrap, 0, -0.01, 0);
@@ -899,13 +944,20 @@
       rod: { bone: spine, p: [-0.16, 0.16, -0.300], r: [0.05, 0, 0.72] },
       knife: { bone: hips, p: [-0.225, -0.16, 0.045], r: [0.10, Math.PI, -0.08] },
       saw: { bone: hips, p: [0.228, -0.30, 0.03], r: [0.12, Math.PI, 0.06] },
+      bow: { bone: spine, p: [0.10, 0.14, -0.310], r: [0.05, 0, -0.85] },
+      spear: { bone: spine, p: [-0.05, 0.18, -0.315], r: [0.03, 0, 0.55] },
+      sickle: { bone: hips, p: [-0.228, -0.24, -0.05], r: [0.10, Math.PI, -0.06] },
+      trowel: { bone: hips, p: [0.225, -0.18, 0.09], r: [0.10, Math.PI, 0.08] },
+      machete: { bone: hips, p: [-0.230, -0.34, 0.10], r: [0.12, Math.PI, -0.04] },
+      bandsaw: { bone: spine, p: [0.16, 0.02, -0.305], r: [0.05, 0, 0.45] },
       hoe: { bone: spine, p: [0.10, -0.10, -0.315], r: [0.03, 0, 0.35] },
-      scythe: { bone: spine, p: [-0.04, -0.20, -0.330], r: [0.03, 0, -0.30] },
-      spear: { bone: spine, p: [0.13, 0.02, -0.330], r: [0.03, 0, -0.12] }
+      scythe: { bone: spine, p: [-0.04, -0.20, -0.330], r: [0.03, 0, -0.30] }
     };
     /* Grip direction: axe and hammer point forward-up, shovel blade
        forward-down, the rod angles forward-up over the water. */
-    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05, saw: 1.05, hoe: 1.15, scythe: 0.55, spear: 1.1 };
+    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05, saw: 1.05,
+      bow: 0.15, spear: 1.35, sickle: 1.05, trowel: -1.05, machete: 1.05, bandsaw: 1.05,
+      hoe: 1.15, scythe: 0.55 };
     parts.handTools = {};
     parts.beltTools = {};
     Object.keys(stow).forEach(function (type) {
@@ -924,7 +976,9 @@
       stowed.position.set(s.p[0], s.p[1], s.p[2]);
       stowed.rotation.set(s.r[0], s.r[1], s.r[2]);
       stowed.add(createTool(THREE, type));
-      stowed.scale.setScalar(type === "rod" ? 0.58 : type === "scythe" ? 0.72 : type === "hoe" ? 0.80 : type === "shovel" ? 0.88 : 0.95);
+      stowed.scale.setScalar(type === "rod" ? 0.58 : type === "spear" ? 0.62
+        : type === "scythe" ? 0.72 : type === "hoe" ? 0.80
+        : type === "bow" ? 0.8 : type === "shovel" ? 0.88 : 0.95);
       stowed.visible = false;
       s.bone.add(stowed);
       parts.beltTools[type] = stowed;

@@ -69,6 +69,28 @@ test("hoe, scythe and grain belong to the game", () => {
   assert.equal(SeaLifeRules.migrateInventory({}, {}).inv.grain, 0);
 });
 
+test("older saves get hoe, scythe and grain exactly once", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const old = GameState.create({ x: 0, z: 0 }, 0);
+  old.tools.hoe = false; old.tools.scythe = false; old.inv.grain = 1;
+  assert.equal(StarterKit.migrateFarming(old, false), true);
+  assert.equal(old.tools.hoe, true);
+  assert.equal(old.tools.scythe, true);
+  assert.equal(old.inv.grain, 5);
+  old.inv.grain = 0;
+  assert.equal(StarterKit.migrateFarming(old, true), false);
+  assert.equal(old.inv.grain, 0, "flag stops repeats");
+  const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+  assert.match(app, /farmingKit: true/, "flag saved");
+  assert.match(app, /migrateFarming\(S, !!d\.farmingKit\)/, "flag loaded");
+  assert.match(app, /function buildSmokehouse|function fieldAction/, "farming wired");
+  assert.match(app, /act = huntAction\(act\) \|\| fieldAction\(act\) \|\| act/, "field action offered");
+  const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  assert.match(html, /farming\.js/, "farming script loaded");
+  assert.match(html, /Hacke wählen/, "help explains the hoe via Q");
+});
+
 test("grain becomes flour anywhere and bread at the fire only", () => {
   const { BirchRules, CabinetStorage } = require("../assets/js/core.js");
   assert.ok(BirchRules.recipeOption("flour", { inv: { grain: 3 } }).enabled);

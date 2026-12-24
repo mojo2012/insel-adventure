@@ -22,7 +22,8 @@
   };
   /* speed in m/s; reach: farthest animal to aim at; unaware: factor for a calm animal. */
   var WEAPONS = {
-    spear: { speed: 19, damage: 62, reach: 24, unaware: 1.7 }
+    spear: { speed: 19, damage: 62, reach: 24, unaware: 1.7 },
+    bow: { speed: 34, damage: 45, reach: 30, unaware: 1.7 }
   };
 
   /** Middle of the body of an animal. */

@@ -13,10 +13,10 @@ test("the saw is a queueable tool on the belt (key 6)", () => {
   assert.deepEqual(Catalogs.tools.saw.cost, { wood: 1, stone: 2 });
   const app = read("assets/js/game-app.js");
   assert.match(app, /saw: '<svg/, "icon");
-  assert.match(app, /"knife", "saw", "hoe", "scythe", "spear", "vessel"/, "inventory grid");
-  assert.match(app, /Digit\[1-9\]/, "number keys");
+  assert.match(app, /ItemCatalog\.visible/, "inventory grid");
+  assert.match(app, /Digit\[1-9\]/, "number key 6");
   assert.match(read("assets/js/player-model.js"), /type === "saw"/, "held model");
-  assert.match(read("index.html"), /Messer \/ Säge/, "help dialog");
+  assert.match(read("index.html"), /0–9/, "help dialog");
 });
 
 test("lying trunks are cut segment by segment, saw yields more", () => {
@@ -52,7 +52,10 @@ test("test starting kit: all tools, vessel, five of everything", () => {
   const fresh = IA.GameState.create({ x: 0, z: 0 }, 0);
   for (const type of Catalogs.toolOrder) assert.equal(fresh.tools[type], true, type);
   assert.equal(fresh.vessel.owned, true);
-  for (const type of CabinetStorage.ITEMS) assert.equal(fresh.inv[type], 5, type);
+  for (const type of IA.StarterKit.items()) assert.equal(fresh.inv[type], 5, type);
+  for (const type of IA.ItemCatalog.HIDDEN_UNTIL_FOUND) {
+    assert.equal(fresh.inv[type], 0, type + " stays undiscovered");
+  }
   // One-time migration: top up, never reduce, never repeat.
   const old = IA.GameState.create({ x: 0, z: 0 }, 0);
   old.tools.rod = false; old.tools.saw = false; old.vessel.owned = false;

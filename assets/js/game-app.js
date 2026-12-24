@@ -3448,7 +3448,7 @@ function buildingClearings() {
   var list = huts.map(function (h) {
     return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return hutInside(h, x, z, 0.35); } };
   });
-  [[campfires, 1.6], [mats, 1.6], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35]].forEach(function (kind) {
+  [[campfires, 1.6], [mats, 1.6], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35], [furnaces, 1.7], [kilns, 1.9], [forges, 2.0], [smokehouses, 1.8]].forEach(function (kind) {
     kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
   });
   farm.cells.forEach(function (c) {
@@ -3462,7 +3462,7 @@ var grassBuildings = 0;
 function updateGrass() {
   /* One more building stands next to the player; other changes (loading,
      restarting) can be anywhere. */
-  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length + parts.version + farm.changes;
+  var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length + furnaces.length + kilns.length + forges.length + smokehouses.length + parts.version + farm.changes;
   var built = now === grassBuildings + 1;
   if (built) { grass.refresh(S.px, S.pz, 12); tallGrassView.refresh(S.px, S.pz, 12); }
   else if (now !== grassBuildings) { grass.refresh(); tallGrassView.refresh(); }
@@ -4050,7 +4050,8 @@ function refreshToolVisibility() {
   if (typeof S === "undefined" || !S || !S.tools) return;
   TOOL_ORDER.forEach(function (type) {
     var owned = !!S.tools[type];
-    var equipped = owned && S.tools.equipped === type;
+    var equipped = owned && S.tools.equipped === type &&
+      !(type === "spear" && typeof thrownSpear !== "undefined" && thrownSpear);
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
     if (pParts.beltTools[type]) pParts.beltTools[type].visible = owned && !equipped;
   });
@@ -4716,7 +4717,7 @@ var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(fun
 }));
 
 /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
-var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [];
+var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [], furnaces = [], kilns = [], forges = [], smokehouses = [];
 /* Bases built piece by piece; their boxes lie with those of the old places,
    so walking, camera, animals and shelter know them already. */
 var parts = IA.BuildingMode.create(THREE, {
@@ -4735,7 +4736,7 @@ function partBlocked(x, z, y, radius) {
   if (why || y > groundH(x, z) + 3.5) return why;
   if (wrecks.some(function (w) { return Math.hypot(w.x - x, w.z - z) < radius + 4.8; })) return "Zu nah am Bootswrack.";
   if (huts.some(function (h) { return Math.hypot(h.x - x, h.z - z) < radius + Math.max(h.w, h.d) * 0.62; }) ||
-      anyNear(campfires, spot, radius + 1.6) || anyNear(wells, spot, radius + 1.6)) return "Zu nah an einem anderen Bauwerk.";
+      anyNear(campfires, spot, radius + 1.6) || anyNear(wells, spot, radius + 1.6) || anyNear(furnaces, spot, radius + 1.6) || anyNear(kilns, spot, radius + 1.6) || anyNear(forges, spot, radius + 1.6) || anyNear(smokehouses, spot, radius + 1.6)) return "Zu nah an einem anderen Bauwerk.";
   if (anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return "Hier stehen Möbel im Weg.";
   if (anyNear(holes.filter(function (h) { return !IA.PitRules.isPatch(h); }), spot, radius + 1.2)) return "Hier ist eine Grube im Weg.";
   for (var n = 0; n < 9; n++) {
@@ -4749,8 +4750,7 @@ function sameLevel(f) { return f.y == null ? S.py - groundH(f.x, f.z) < 2.4 : Ma
 
 /* ================= Wildlife =================
    Deer, boars, monkeys, iguanas and macaws on land, sharks, mantas and
-   turtles in the sea (wildlife.js). Deer, boars and
-   iguanas can be hunted (hunting.js). */
+   turtles in the sea (wildlife.js). They are only there to be met. */
 var animalVoices = {
   deerAlarm: function (v) { tone(520, 0.22, "sawtooth", 260, 0.10 * v); noiseBurst(0.12, 900, 0.10 * v); },
   boar: function (v) { [0, 160, 300].forEach(function (at) { setTimeout(function () { noiseBurst(0.10, 240, 0.35 * v); tone(95, 0.09, "sawtooth", 70, 0.09 * v); }, at); }); },
@@ -5297,6 +5297,608 @@ function buildWell(x, z, rotY) {
   return well;
 }
 /**
+ * Stone furnace ("Schmelzofen"): a squat stone dome with a clay-lined
+ * mouth, chimney and a stack of fired bricks beside it. While bricks
+ * fire (and for a while after) the mouth glows, flames lick out and
+ * the light flickers; cold, it is dark stone. The front (+z) faces
+ * the player who built it.
+ */
+function buildFurnace(x, z, rotY, heat) {
+  var gy = groundH(x, z);
+  var baseY = groundBaseY(x, z, 1.5);
+  var g = new THREE.Group();
+  g.position.set(x, gy, z);
+  g.rotation.y = rotY;
+  var stoneMat = builtStoneMaterial(0x8d8578, 0.6),
+    stoneDark = builtStoneMaterial(0x6e675c, 0.6),
+    clayMat = mat(0xa9714b, 1, true),
+    brickMat = mat(0xb3552e, 0.95, true),
+    brickDark = mat(0x9a4526, 0.95, true);
+  var foundH = Math.max(0.5, gy - baseY + 0.5);
+  var found = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.75, foundH, 14), stoneDark);
+  found.position.y = (baseY - gy) + foundH / 2 - 0.28;
+  found.castShadow = true; found.receiveShadow = true;
+  g.add(found);
+  /* Stone dome of stacked rings, narrowing to the chimney. */
+  var rings = [[1.28, 0.42, 0.30], [1.22, 0.44, 0.74], [1.08, 0.42, 1.16],
+    [0.88, 0.40, 1.56], [0.64, 0.38, 1.94]];
+  rings.forEach(function (ring, ri) {
+    var n = 11 - ri;
+    for (var k = 0; k < n; k++) {
+      var a = (k / n) * Math.PI * 2 + ri * 0.3;
+      var st = new THREE.Mesh(new THREE.BoxGeometry(0.62, ring[1], 0.5),
+        (k + ri) % 3 ? stoneMat : stoneDark);
+      st.position.set(Math.cos(a) * ring[0], ring[2], Math.sin(a) * ring[0]);
+      st.rotation.y = -a + Math.PI / 2;
+      st.castShadow = true; st.receiveShadow = true;
+      g.add(st);
+    }
+  });
+  var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.58, 0.5, 12), stoneDark);
+  cap.position.y = 2.32; cap.castShadow = true;
+  g.add(cap);
+  var chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.75, 10), clayMat);
+  chimney.position.y = 2.85; chimney.castShadow = true;
+  g.add(chimney);
+  /* Clay-lined mouth on the front, dark inside until it glows. */
+  var mouth = new THREE.Mesh(new THREE.CircleGeometry(0.52, 18),
+    new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1,
+      emissive: 0xff5a14, emissiveIntensity: 0 }));
+  mouth.position.set(0, 0.72, 1.24);
+  g.add(mouth);
+  var arch = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.13, 8, 18, Math.PI), clayMat);
+  arch.position.set(0, 0.72, 1.26);
+  arch.castShadow = true;
+  g.add(arch);
+  [-0.56, 0.56].forEach(function (px) {
+    var jamb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.3), clayMat);
+    jamb.position.set(px, 0.42, 1.22);
+    jamb.castShadow = true;
+    g.add(jamb);
+  });
+  var sill = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 0.55), stoneDark);
+  sill.position.set(0, 0.09, 1.35);
+  sill.castShadow = true; sill.receiveShadow = true;
+  g.add(sill);
+  /* Embers and flame cones inside the mouth, shown while hot. */
+  var embers = new THREE.Mesh(new THREE.CircleGeometry(0.4, 14),
+    new THREE.MeshStandardMaterial({ color: 0x2a1408, roughness: 1,
+      emissive: 0xff7a1e, emissiveIntensity: 0 }));
+  embers.rotation.x = -Math.PI / 2;
+  embers.position.set(0, 0.3, 1.05);
+  g.add(embers);
+  var flames = new THREE.Group();
+  [[0, 0.62, 1.08, 0.34, 0.85, 0xf59a23], [-0.2, 0.52, 1.12, 0.22, 0.6, 0xff7a1e],
+   [0.2, 0.55, 1.1, 0.24, 0.66, 0xffd23e]].forEach(function (f) {
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(f[3], f[4], 9),
+      new THREE.MeshStandardMaterial({ color: f[5], roughness: 1,
+        emissive: f[5], emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }));
+    cone.position.set(f[0], f[1], f[2]);
+    flames.add(cone);
+  });
+  flames.visible = false;
+  g.add(flames);
+  /* A neat stack of fired bricks cooling beside the furnace. */
+  for (var row = 0; row < 3; row++) {
+    for (var col = 0; col < 2; col++) {
+      var brick = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.2, 0.26),
+        (row + col) % 2 ? brickMat : brickDark);
+      brick.position.set(1.55 + (row % 2) * 0.06, 0.12 + row * 0.22,
+        0.55 + col * 0.3);
+      brick.rotation.y = (row % 2) * 0.12;
+      brick.castShadow = true; brick.receiveShadow = true;
+      g.add(brick);
+    }
+  }
+  var light = new THREE.PointLight(0xff8c3a, 0, 18, 1.7);
+  light.position.set(0, 1.1, 1.7);
+  g.add(light);
+  scene.add(g);
+  addCollider(x, z, 1.45, true);
+  var furnace = { x: x, z: z, rot: rotY, group: g, kind: "furnace",
+    mouth: mouth, embers: embers, flames: flames, light: light,
+    heatUntil: heat > 0 ? S.playTime + heat : 0 };
+  furnaces.push(furnace);
+  return furnace;
+}
+/** Nearest furnace within reach, or null. Bricks fire here. */
+function nearFurnace() {
+  var best = null, bestD = 4.6;
+  furnaces.forEach(function (f) {
+    var d = Math.hypot(f.x - S.px, f.z - S.pz);
+    if (d < bestD) { bestD = d; best = f; }
+  });
+  return best;
+}
+function nearKiln() {
+  var best = null, bestD = 5.0;
+  kilns.forEach(function (f) {
+    var d = Math.hypot(f.x - S.px, f.z - S.pz);
+    if (d < bestD) { bestD = d; best = f; }
+  });
+  return best;
+}
+function nearForge() {
+  var best = null, bestD = 5.2;
+  forges.forEach(function (f) {
+    var d = Math.hypot(f.x - S.px, f.z - S.pz);
+    if (d < bestD) { bestD = d; best = f; }
+  });
+  return best;
+}
+function nearSmokehouse() {
+  var best = null, bestD = 5.0;
+  smokehouses.forEach(function (f) {
+    var d = Math.hypot(f.x - S.px, f.z - S.pz);
+    if (d < bestD) { bestD = d; best = f; }
+  });
+  return best;
+}
+/** Where the player stands, for recipes that need a workplace. */
+function craftContext() {
+  return { inv: S.inv, nearFire: !!nearCampfire(),
+    nearFurnace: !!nearFurnace(), nearKiln: !!nearKiln(),
+    nearForge: !!nearForge(), nearSmokehouse: !!nearSmokehouse() };
+}
+/** Keep every furnace's glow in step with its heat. */
+function updateFurnaces(dt) {
+  furnaces.forEach(function (f) {
+    var hot = S.playTime < f.heatUntil;
+    var dx = f.x - S.px, dz = f.z - S.pz;
+    if (!hot || dx * dx + dz * dz > 160 * 160) {
+      f.flames.visible = false;
+      f.light.intensity = 0;
+      f.mouth.material.emissiveIntensity = hot ? 0.55 : 0;
+      f.embers.material.emissiveIntensity = hot ? 0.8 : 0;
+      return;
+    }
+    var flicker = 0.82 + 0.18 * Math.sin(S.playTime * 11 + f.x) *
+      Math.sin(S.playTime * 7.3 + f.z);
+    f.flames.visible = true;
+    f.flames.scale.set(1, flicker, 1);
+    f.mouth.material.emissiveIntensity = 1.15 * flicker;
+    f.embers.material.emissiveIntensity = 1.7 * flicker;
+    f.light.intensity = (isNight() ? 20 : 11) * flicker;
+  });
+}
+
+/**
+ * Charcoal kiln ("Köhlerei"): a wood stack under an earth mound with
+ * a stone ring and a smoke hole on top. While wood carbonises, thick
+ * smoke rises and the vents glow; the heat state persists.
+ */
+function buildKiln(x, z, rotY, heat) {
+  var gy = groundH(x, z);
+  var baseY = groundBaseY(x, z, 1.9);
+  var g = new THREE.Group();
+  g.position.set(x, gy, z);
+  g.rotation.y = rotY;
+  var earthMat = mat(0x5d4a33, 1, true), earthDark = mat(0x4a3a28, 1, true),
+    stoneMat = builtStoneMaterial(0x8d8578, 0.6),
+    logMat = mat(0x7c4a26, 1, true), logDark = mat(0x2e2118, 1, true);
+  var foundH = Math.max(0.5, gy - baseY + 0.5);
+  var found = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.25, foundH, 16), earthDark);
+  found.position.y = (baseY - gy) + foundH / 2 - 0.28;
+  found.castShadow = true; found.receiveShadow = true;
+  g.add(found);
+  /* Earth mound over the wood stack. */
+  var mound = new THREE.Mesh(new THREE.SphereGeometry(1.75, 18, 12), earthMat);
+  mound.scale.set(1, 0.72, 1);
+  mound.position.y = 0.25;
+  mound.castShadow = true; mound.receiveShadow = true;
+  g.add(mound);
+  var moundTop = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 10), earthDark);
+  moundTop.scale.set(1, 0.62, 1);
+  moundTop.position.y = 0.95;
+  moundTop.castShadow = true;
+  g.add(moundTop);
+  /* Stone ring and stacked logs at the front opening. */
+  for (var k = 0; k < 13; k++) {
+    var a = (k / 13) * Math.PI * 2;
+    var st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3, 0), stoneMat);
+    st.position.set(Math.cos(a) * 1.85, 0.22, Math.sin(a) * 1.85);
+    st.rotation.set(k, k * 2.1, k * 0.7);
+    st.castShadow = true;
+    g.add(st);
+  }
+  for (var row = 0; row < 3; row++) {
+    for (var col = 0; col < 3 - (row === 2 ? 1 : 0); col++) {
+      var log = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 1.1, 8),
+        row === 2 ? logDark : logMat);
+      log.rotation.x = Math.PI / 2;
+      log.position.set(-0.32 + col * 0.32 + row * 0.08, 0.2 + row * 0.27, 1.62);
+      log.castShadow = true;
+      g.add(log);
+    }
+  }
+  var vent = new THREE.Mesh(new THREE.CircleGeometry(0.34, 14),
+    new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1,
+      emissive: 0xff5a14, emissiveIntensity: 0 }));
+  vent.rotation.x = -Math.PI / 2;
+  vent.position.y = 1.68;
+  g.add(vent);
+  /* Smoke puffs, shown and risen while the kiln works. */
+  var smoke = new THREE.Group();
+  for (var s = 0; s < 7; s++) {
+    var puff = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xb8b4ac, roughness: 1,
+        transparent: true, opacity: 0.4 }));
+    puff.position.set(0, 1.9 + s * 0.55, 0);
+    smoke.add(puff);
+  }
+  smoke.visible = false;
+  g.add(smoke);
+  var light = new THREE.PointLight(0xff8c3a, 0, 14, 1.7);
+  light.position.set(0, 1.2, 1.9);
+  g.add(light);
+  scene.add(g);
+  addCollider(x, z, 1.85, true);
+  var kiln = { x: x, z: z, rot: rotY, group: g, kind: "kiln",
+    vent: vent, smoke: smoke, light: light,
+    heatUntil: heat > 0 ? S.playTime + heat : 0 };
+  kilns.push(kiln);
+  return kiln;
+}
+function updateKilns(dt) {
+  kilns.forEach(function (f) {
+    var hot = S.playTime < f.heatUntil;
+    var dx = f.x - S.px, dz = f.z - S.pz;
+    var near = dx * dx + dz * dz <= 160 * 160;
+    f.smoke.visible = hot && near;
+    f.vent.material.emissiveIntensity = hot ? 0.9 : 0;
+    f.light.intensity = hot && near ? (isNight() ? 9 : 5) : 0;
+    if (!f.smoke.visible) return;
+    f.smoke.children.forEach(function (puff, i) {
+      var phase = (S.playTime * 0.16 + i / 7) % 1;
+      puff.position.set(Math.sin(phase * 5 + f.x) * 0.35 * phase,
+        1.9 + phase * 3.6, Math.cos(phase * 4 + f.z) * 0.3 * phase);
+      var scale = 0.7 + phase * 1.7;
+      puff.scale.set(scale, scale * 0.8, scale);
+      puff.material.opacity = 0.42 * (1 - phase);
+    });
+  });
+}
+
+/**
+ * Forge ("Schmiede"): stone hearth with glowing coals under a hood,
+ * bellows beside it, anvil on a stump and a quench barrel. While
+ * smelting or forging, the coals glow, flames show and the bellows
+ * pump; the heat state persists.
+ */
+function buildForge(x, z, rotY, heat) {
+  var gy = groundH(x, z);
+  var baseY = groundBaseY(x, z, 1.9);
+  var g = new THREE.Group();
+  g.position.set(x, gy, z);
+  g.rotation.y = rotY;
+  var stoneMat = builtStoneMaterial(0x8d8578, 0.55),
+    stoneDark = builtStoneMaterial(0x6e675c, 0.55),
+    clayMat = mat(0xa9714b, 1, true),
+    woodMat = mat(0x7c4a26, 0.95, true), woodDark = mat(0x5f4128, 0.95, true),
+    ironMat = mat(0x4a4f55, 0.55, true), ironLight = mat(0x9aa2ab, 0.4, true);
+  var foundH = Math.max(0.5, gy - baseY + 0.5);
+  var found = new THREE.Mesh(new THREE.BoxGeometry(4.4, foundH, 3.6), stoneDark);
+  found.position.y = (baseY - gy) + foundH / 2 - 0.28;
+  found.castShadow = true; found.receiveShadow = true;
+  g.add(found);
+  /* Hearth: stone block with a coal bed on top, hood and chimney. */
+  var hearth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.15, 1.7), stoneMat);
+  hearth.position.set(-0.7, 0.58, -0.5);
+  hearth.castShadow = true; hearth.receiveShadow = true;
+  g.add(hearth);
+  var coals = new THREE.Mesh(new THREE.CircleGeometry(0.72, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1,
+      emissive: 0xff6a16, emissiveIntensity: 0.12 }));
+  coals.rotation.x = -Math.PI / 2;
+  coals.position.set(-0.7, 1.17, -0.5);
+  g.add(coals);
+  for (var k = 0; k < 9; k++) {
+    var lump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0),
+      k % 3 ? mat(0x24201c, 1, true) : clayMat);
+    lump.position.set(-0.7 + Math.cos(k * 2.4) * 0.45, 1.22,
+      -0.5 + Math.sin(k * 2.4) * 0.4);
+    g.add(lump);
+  }
+  var flames = new THREE.Group();
+  [[-0.7, 1.55, -0.5, 0.34, 0.8, 0xf59a23], [-0.95, 1.45, -0.35, 0.22, 0.55, 0xffd23e],
+   [-0.45, 1.48, -0.65, 0.24, 0.6, 0xff7a1e]].forEach(function (f) {
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(f[3], f[4], 9),
+      new THREE.MeshStandardMaterial({ color: f[5], roughness: 1,
+        emissive: f[5], emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }));
+    cone.position.set(f[0], f[1], f[2]);
+    flames.add(cone);
+  });
+  flames.visible = false;
+  g.add(flames);
+  [-1.65, 0.25].forEach(function (px) {
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 2.9, 8), woodMat);
+    post.position.set(px, 1.45, -0.5);
+    post.castShadow = true;
+    g.add(post);
+  });
+  var hood = new THREE.Mesh(new THREE.ConeGeometry(1.55, 1.15, 4), clayMat);
+  hood.rotation.y = Math.PI / 4;
+  hood.position.set(-0.7, 3.15, -0.5);
+  hood.castShadow = true;
+  g.add(hood);
+  var chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 1.1, 10), stoneDark);
+  chimney.position.set(-0.7, 4.05, -0.5);
+  chimney.castShadow = true;
+  g.add(chimney);
+  /* Bellows beside the hearth; they pump while the forge is hot. */
+  var bellows = new THREE.Group();
+  bellows.position.set(0.75, 0.95, -0.9);
+  bellows.rotation.y = -0.5;
+  var bag = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 9),
+    mat(0x9a6a44, 1, true));
+  bag.scale.set(1.25, 0.55, 0.8);
+  bag.castShadow = true;
+  bellows.add(bag);
+  [-0.34, 0.34].forEach(function (py) {
+    var board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.09, 0.85), woodMat);
+    board.position.y = py;
+    board.castShadow = true;
+    bellows.add(board);
+  });
+  var nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, 0.7, 8), ironMat);
+  nozzle.rotation.z = Math.PI / 2;
+  nozzle.position.x = -1.0;
+  bellows.add(nozzle);
+  var handle = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.14), woodDark);
+  handle.position.set(1.05, 0.34, 0);
+  bellows.add(handle);
+  g.add(bellows);
+  var bellowsStand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.95, 0.18), woodDark);
+  bellowsStand.position.set(0.75, 0.48, -0.9);
+  bellowsStand.castShadow = true;
+  g.add(bellowsStand);
+  /* Anvil on a stump, hammer resting on it. */
+  var stump = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.72, 12), woodDark);
+  stump.position.set(1.15, 0.36, 0.85);
+  stump.castShadow = true; stump.receiveShadow = true;
+  g.add(stump);
+  var anvilBase = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 0.4), ironMat);
+  anvilBase.position.set(1.15, 0.83, 0.85);
+  anvilBase.castShadow = true;
+  g.add(anvilBase);
+  var anvilTop = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.24, 0.34), ironLight);
+  anvilTop.position.set(1.15, 1.06, 0.85);
+  anvilTop.castShadow = true;
+  g.add(anvilTop);
+  var horn = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.55, 10), ironLight);
+  horn.rotation.z = Math.PI / 2;
+  horn.position.set(1.95, 1.06, 0.85);
+  horn.castShadow = true;
+  g.add(horn);
+  var hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.16), ironMat);
+  hammerHead.position.set(0.95, 1.26, 0.85);
+  g.add(hammerHead);
+  var hammerGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.62, 7), woodMat);
+  hammerGrip.rotation.z = 1.1;
+  hammerGrip.position.set(1.22, 1.32, 0.85);
+  g.add(hammerGrip);
+  /* Quench barrel with water. */
+  var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.85, 12, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95,
+      side: THREE.DoubleSide }));
+  barrel.position.set(-1.7, 0.43, 0.95);
+  barrel.castShadow = true;
+  g.add(barrel);
+  var barrelWater = new THREE.Mesh(new THREE.CircleGeometry(0.38, 14), waterLook.basin);
+  barrelWater.rotation.x = -Math.PI / 2;
+  barrelWater.position.set(-1.7, 0.78, 0.95);
+  barrelWater.renderOrder = 2;
+  g.add(barrelWater);
+  var light = new THREE.PointLight(0xff8c3a, 0, 20, 1.7);
+  light.position.set(-0.7, 1.9, -0.2);
+  g.add(light);
+  scene.add(g);
+  addCollider(x, z, 1.9, true);
+  var forge = { x: x, z: z, rot: rotY, group: g, kind: "forge",
+    coals: coals, flames: flames, bellows: bellows, light: light,
+    heatUntil: heat > 0 ? S.playTime + heat : 0 };
+  forges.push(forge);
+  return forge;
+}
+function updateForges(dt) {
+  forges.forEach(function (f) {
+    var hot = S.playTime < f.heatUntil;
+    var dx = f.x - S.px, dz = f.z - S.pz;
+    var near = dx * dx + dz * dz <= 160 * 160;
+    var flicker = 0.82 + 0.18 * Math.sin(S.playTime * 12 + f.x) *
+      Math.sin(S.playTime * 8.1 + f.z);
+    f.flames.visible = hot && near;
+    if (f.flames.visible) f.flames.scale.set(1, flicker, 1);
+    f.coals.material.emissiveIntensity = hot ? 1.8 * flicker : 0.12;
+    f.light.intensity = hot && near ? (isNight() ? 22 : 12) * flicker : 0;
+    /* The bellows pump while the forge works. */
+    var pump = hot && near ? 1 + 0.28 * Math.sin(S.playTime * 3.4) : 1;
+    f.bellows.scale.set(1, pump, 1);
+  });
+}
+
+/**
+ * Smokehouse ("Räucherofen"): a stone firebox under a wooden smoking
+ * chamber with slatted walls, a pitched roof and a chimney. Fish,
+ * meat and crab hang from a rod in the open front. While smoking,
+ * thick smoke rises from the chimney, the firebox glows and flames
+ * show; the heat state persists like the furnace's.
+ */
+function buildSmokehouse(x, z, rotY, heat) {
+  var gy = groundH(x, z);
+  var baseY = groundBaseY(x, z, 1.6);
+  var g = new THREE.Group();
+  g.position.set(x, gy, z);
+  g.rotation.y = rotY;
+  var stoneMat = builtStoneMaterial(0x8d8578, 0.6),
+    stoneDark = builtStoneMaterial(0x6e675c, 0.6),
+    clayMat = mat(0xa9714b, 1, true),
+    woodMat = mat(0x7c4a26, 0.95, true), woodDark = mat(0x5f4128, 0.95, true),
+    woodLight = mat(0x9a6b3f, 0.95, true);
+  var foundH = Math.max(0.5, gy - baseY + 0.5);
+  var found = new THREE.Mesh(new THREE.BoxGeometry(2.9, foundH, 2.5), stoneDark);
+  found.position.y = (baseY - gy) + foundH / 2 - 0.28;
+  found.castShadow = true; found.receiveShadow = true;
+  g.add(found);
+  /* Stone firebox with a clay-lined mouth on the front. */
+  var firebox = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.95, 1.9), stoneMat);
+  firebox.position.y = 0.48;
+  firebox.castShadow = true; firebox.receiveShadow = true;
+  g.add(firebox);
+  var mouth = new THREE.Mesh(new THREE.CircleGeometry(0.36, 16),
+    new THREE.MeshStandardMaterial({ color: 0x1c130c, roughness: 1,
+      emissive: 0xff5a14, emissiveIntensity: 0 }));
+  mouth.position.set(0, 0.46, 0.96);
+  g.add(mouth);
+  var arch = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.1, 8, 16, Math.PI), clayMat);
+  arch.position.set(0, 0.46, 0.97);
+  arch.castShadow = true;
+  g.add(arch);
+  var embers = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12),
+    new THREE.MeshStandardMaterial({ color: 0x2a1408, roughness: 1,
+      emissive: 0xff7a1e, emissiveIntensity: 0 }));
+  embers.rotation.x = -Math.PI / 2;
+  embers.position.set(0, 0.22, 0.82);
+  g.add(embers);
+  var flames = new THREE.Group();
+  [[0, 0.48, 0.86, 0.22, 0.58, 0xf59a23], [-0.16, 0.4, 0.9, 0.15, 0.42, 0xff7a1e],
+   [0.16, 0.42, 0.88, 0.16, 0.46, 0xffd23e]].forEach(function (f) {
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(f[3], f[4], 9),
+      new THREE.MeshStandardMaterial({ color: f[5], roughness: 1,
+        emissive: f[5], emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }));
+    cone.position.set(f[0], f[1], f[2]);
+    flames.add(cone);
+  });
+  flames.visible = false;
+  g.add(flames);
+  /* Log pile beside the firebox. */
+  for (var row = 0; row < 2; row++) {
+    for (var col = 0; col < 3 - row; col++) {
+      var log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.85, 8),
+        row ? woodDark : woodMat);
+      log.rotation.x = Math.PI / 2;
+      log.position.set(1.55, 0.13 + row * 0.21, -0.25 + col * 0.25 + row * 0.1);
+      log.castShadow = true;
+      g.add(log);
+    }
+  }
+  /* Smoking chamber: corner posts, slatted side and back walls,
+     an open front so the hanging goods stay visible. */
+  [[-1.05, -0.85], [1.05, -0.85], [-1.05, 0.85], [1.05, 0.85]].forEach(function (p) {
+    var post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.9, 0.16), woodDark);
+    post.position.set(p[0], 1.9, p[1]);
+    post.castShadow = true;
+    g.add(post);
+  });
+  for (var slat = 0; slat < 6; slat++) {
+    var sy = 1.12 + slat * 0.3;
+    [-1.05, 1.05].forEach(function (px) {
+      var side = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.2, 1.75),
+        slat % 2 ? woodMat : woodLight);
+      side.position.set(px, sy, 0);
+      side.castShadow = true; side.receiveShadow = true;
+      g.add(side);
+    });
+    var back = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.2, 0.07),
+      slat % 2 ? woodLight : woodMat);
+    back.position.set(0, sy, -0.85);
+    back.castShadow = true; back.receiveShadow = true;
+    g.add(back);
+  }
+  var chamberFloor = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.12, 1.85), woodDark);
+  chamberFloor.position.y = 1.0;
+  chamberFloor.castShadow = true; chamberFloor.receiveShadow = true;
+  g.add(chamberFloor);
+  var lintel = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.18, 0.14), woodDark);
+  lintel.position.set(0, 2.82, 0.85);
+  lintel.castShadow = true;
+  g.add(lintel);
+  /* Pitched roof and clay chimney. */
+  [-1, 1].forEach(function (s) {
+    var roof = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.1, 2.35), clayMat);
+    roof.position.set(s * 0.62, 3.22, 0);
+    roof.rotation.z = -s * 0.62;
+    roof.castShadow = true;
+    g.add(roof);
+  });
+  var ridge = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 2.35), woodDark);
+  ridge.position.y = 3.62;
+  ridge.castShadow = true;
+  g.add(ridge);
+  var chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.85, 10), clayMat);
+  chimney.position.set(0.55, 3.65, -0.45);
+  chimney.castShadow = true;
+  g.add(chimney);
+  /* Hanging rod with fish, meat and crab in the smoke. */
+  var hanging = new THREE.Group();
+  var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.9, 8), woodDark);
+  rod.rotation.z = Math.PI / 2;
+  rod.position.set(0, 2.62, 0.35);
+  hanging.add(rod);
+  var fishMat = mat(0xb5763a, 0.8, true), meatMat = mat(0x9a4a34, 0.85, true),
+    crabMat = mat(0xc47a45, 0.85, true), stringMat = mat(0xd9c9a8, 1, true);
+  [[-0.62, fishMat, 0.34], [-0.05, meatMat, 0.4], [0.55, crabMat, 0.3]].forEach(function (h) {
+    var string = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.34, 5), stringMat);
+    string.position.set(h[0], 2.45, 0.35);
+    hanging.add(string);
+    var piece = new THREE.Mesh(new THREE.SphereGeometry(h[2], 10, 8), h[1]);
+    piece.scale.set(0.55, 1.25, 0.32);
+    piece.position.set(h[0], 1.98, 0.35);
+    piece.castShadow = true;
+    hanging.add(piece);
+  });
+  g.add(hanging);
+  /* Smoke puffs from the chimney, shown and risen while smoking. */
+  var smoke = new THREE.Group();
+  for (var s = 0; s < 7; s++) {
+    var puff = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xcac4ba, roughness: 1,
+        transparent: true, opacity: 0.4 }));
+    puff.position.set(0.55, 4.15 + s * 0.5, -0.45);
+    smoke.add(puff);
+  }
+  smoke.visible = false;
+  g.add(smoke);
+  var light = new THREE.PointLight(0xff8c3a, 0, 15, 1.7);
+  light.position.set(0, 1.0, 1.5);
+  g.add(light);
+  scene.add(g);
+  addCollider(x, z, 1.55, true);
+  var smokehouse = { x: x, z: z, rot: rotY, group: g, kind: "smokehouse",
+    mouth: mouth, embers: embers, flames: flames, smoke: smoke,
+    hanging: hanging, light: light,
+    heatUntil: heat > 0 ? S.playTime + heat : 0 };
+  smokehouses.push(smokehouse);
+  return smokehouse;
+}
+function updateSmokehouses(dt) {
+  smokehouses.forEach(function (f) {
+    var hot = S.playTime < f.heatUntil;
+    var dx = f.x - S.px, dz = f.z - S.pz;
+    var near = dx * dx + dz * dz <= 160 * 160;
+    var flicker = 0.82 + 0.18 * Math.sin(S.playTime * 10 + f.x) *
+      Math.sin(S.playTime * 6.7 + f.z);
+    f.smoke.visible = hot && near;
+    f.flames.visible = hot && near;
+    if (f.flames.visible) f.flames.scale.set(1, flicker, 1);
+    f.mouth.material.emissiveIntensity = hot ? 1.0 * flicker : 0;
+    f.embers.material.emissiveIntensity = hot ? 1.5 * flicker : 0;
+    f.light.intensity = hot && near ? (isNight() ? 14 : 7) * flicker : 0;
+    /* The goods sway gently in the rising smoke. */
+    f.hanging.rotation.z = hot && near ? 0.03 * Math.sin(S.playTime * 1.7 + f.x) : 0;
+    if (!f.smoke.visible) return;
+    f.smoke.children.forEach(function (puff, i) {
+      var phase = (S.playTime * 0.14 + i / 7) % 1;
+      puff.position.set(0.55 + Math.sin(phase * 5 + f.x) * 0.4 * phase,
+        4.15 + phase * 3.4, -0.45 + Math.cos(phase * 4 + f.z) * 0.32 * phase);
+      var scale = 0.7 + phase * 1.8;
+      puff.scale.set(scale, scale * 0.8, scale);
+      puff.material.opacity = 0.42 * (1 - phase);
+    });
+  });
+}
+
+/**
  * Wooden wardrobe ("Schrank") with two hinged doors and shelves.
  * The front (+z) faces the player who built it, like the hut door.
  * A buried plinth levels the slope so the cabinet always stands
@@ -5579,14 +6181,40 @@ var ICONS = {
   birchBark: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 4c5-1.6 11-1.6 16 0v20c-5 1.8-11 1.8-16 0z" fill="#f4efe2"/><path d="M8 4c2 6.4 2 13.6 0 20 2.4.9 5 1.4 7.6 1.4C13.8 18.6 13.6 11 15.4 3.2 12.8 3.2 10.3 3.5 8 4z" fill="#e2d8c2"/><path d="M11 9h5M18 12h6M12 17h6M19 21h5M11 22.5h3.4" stroke="#2c2620" stroke-width="1.9" stroke-linecap="round"/></svg>',
   clay: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 23c-1-5 2.4-9 7-9.4C13.4 9.6 17.4 7 21 8.6c4 1.8 5.6 6.4 4 10.4 1.8 1.6 1.4 4.6-.8 5.6H8.4C6.4 24.4 5.4 24 5 23z" fill="#a9714b"/><path d="M10 18c2.4-1.4 5.4-1.6 8-.4M13 22h8" stroke="#8a5636" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="20" cy="13" r="2" fill="#c08a5e"/></svg>',
   clayPot: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M10 6h12l-1 3.4c3 1.8 4.6 4.8 4.6 8.2 0 5-4 8.4-9.6 8.4S6.4 22.6 6.4 17.6c0-3.4 1.6-6.4 4.6-8.2z" fill="#b3552e"/><ellipse cx="16" cy="6.4" rx="6" ry="1.9" fill="#7c3a20"/><ellipse cx="16" cy="6.2" rx="4.6" ry="1.3" fill="#3d2417"/><path d="M9.4 15c1.8 1 4 1.5 6.6 1.5s4.8-.5 6.6-1.5" stroke="#8f4426" stroke-width="2" fill="none"/></svg>',
+  brick: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="3" y="7" width="26" height="8" rx="1.6" fill="#b3552e"/><rect x="3" y="17" width="26" height="8" rx="1.6" fill="#a04a28"/><path d="M11 7v8M21 7v8M6 17v8M16 17v8M26 17v8M3 15h26" stroke="#e8d9c2" stroke-width="1.7"/><path d="M5 10.5h4M23 20.5h4" stroke="#c97a4e" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  furnace: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M6 27c-1-8 1-14 5-17.6C13.4 7 15 6.4 16 6.4s2.6.6 5 3c4 3.6 6 9.6 5 17.6z" fill="#8d8578"/><path d="M13.4 6.6h5.2L17.8 2h-3.6z" fill="#a9714b"/><path d="M7 16.4c5.6-1.4 12.4-1.4 18 0M8 21.6c5-1.2 11-1.2 16 0" stroke="#6e675c" stroke-width="1.7" fill="none"/><path d="M11.6 27v-5.4a4.4 4.4 0 0 1 8.8 0V27z" fill="#2a1408"/><path d="M16 17.6c1 1.8 2.6 2.8 2.6 4.8a2.7 2.7 0 1 1-5.4 0c0-2 1.8-3 2.8-4.8z" fill="#f59a23"/><rect x="4" y="27" width="24" height="2.4" fill="#6e675c"/></svg>',
+  charcoal: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 22 9 11l7-3 6 5 3 9z" fill="#2b2723"/><path d="M9 11l7 5 6-3M16 16l-1 6" stroke="#57504a" stroke-width="1.7" fill="none"/><path d="M9 11l7-3 2 4-6 3z" fill="#45403a"/><circle cx="13" cy="20" r="1.4" fill="#ff7a1e"/></svg>',
+  ironBar: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 20 10 12h14l3 8z" fill="#9aa2ab"/><path d="M10 12h14l-2 4H12z" fill="#c3ccd4"/><path d="M5 20h22v3H5z" fill="#6e767f"/></svg>',
+  copperBar: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 20 10 12h14l3 8z" fill="#c47a45"/><path d="M10 12h14l-2 4H12z" fill="#e0a06a"/><path d="M5 20h22v3H5z" fill="#9a5a30"/></svg>',
+  metalParts: '<svg width="30" height="30" viewBox="0 0 32 32"><circle cx="12" cy="13" r="6.4" fill="none" stroke="#9aa2ab" stroke-width="3.4"/><path d="M12 4v4M12 18v4M3 13h4M17 13h4M6 7l3 3M15 16l3 3M18 7l-3 3" stroke="#9aa2ab" stroke-width="3"/><path d="M19 24h9M23.5 19.5v9" stroke="#c47a45" stroke-width="3.2" stroke-linecap="round"/></svg>',
+  kiln: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M4 27c1-8 5.4-13 12-13s11 5 12 13z" fill="#5d4a33"/><path d="M7 21c5.4-1.6 12.6-1.6 18 0M10 16.4c3.8-1.2 8.2-1.2 12 0" stroke="#4a3a28" stroke-width="1.8" fill="none"/><ellipse cx="16" cy="13.6" rx="3.4" ry="1.5" fill="#2a1408"/><path d="M14 10c-1.4-2.4 1.4-3.4 0-6M19 10.6c-1.4-2.4 1.4-3.4 0-6" stroke="#b8b4ac" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="3" y="27" width="26" height="2.4" fill="#6e675c"/></svg>',
+  forge: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M5 13 16 5l11 8-2 2.4L16 9.4l-9 6z" fill="#a9714b"/><rect x="14.6" y="1.6" width="2.8" height="4.4" fill="#6e675c"/><rect x="7" y="16" width="12" height="9" fill="#8d8578"/><ellipse cx="13" cy="16.4" rx="4.6" ry="1.8" fill="#2a1408"/><path d="M13 10.4c.8 1.8 2.2 2.6 2.2 4.4a2.3 2.3 0 1 1-4.6 0c0-1.8 1.6-2.6 2.4-4.4z" fill="#f59a23"/><path d="M20 25h9l-2.4-3.4h-4z" fill="#9aa2ab"/><rect x="23" y="25" width="3" height="4" fill="#6e767f"/></svg>',
+  smokehouse: '<svg width="38" height="38" viewBox="0 0 32 32"><path d="M4 12 16 4l12 8-2 2.4L16 7.4 6 14.4z" fill="#a9714b"/><rect x="21" y="2" width="3" height="6" fill="#8d7a6a"/><path d="M22.5 0c-1 1.4 1 2 0 3.4" stroke="#b8b4ac" stroke-width="1.6" fill="none"/><rect x="7" y="13" width="18" height="10" fill="#7c4a26"/><path d="M7 16.4h18M7 19.8h18" stroke="#5f4128" stroke-width="1.6"/><path d="M12 13v6M16 13v7M20 13v6" stroke="#d9c9a8" stroke-width="1.2"/><ellipse cx="12" cy="20.5" rx="1.8" ry="2.8" fill="#b5763a"/><ellipse cx="16" cy="21.5" rx="2" ry="3" fill="#9a4a34"/><ellipse cx="20" cy="20.5" rx="1.8" ry="2.6" fill="#c47a45"/><rect x="5" y="23" width="22" height="5" fill="#8d8578"/><path d="M16 23.6c.8 1.2 1.8 1.8 1.8 3a1.9 1.9 0 1 1-3.8 0c0-1.2.8-2 2-3z" fill="#f59a23"/></svg>',
+  smokedFish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 17c4-6 9-9 15-9 5 0 9 3.4 11 9-2 5.6-6 9-11 9-6 0-11-3-15-9z" fill="#b5763a"/><path d="M5 17 1.5 10.5c2.4.4 4.6 1.8 6 4L6 17l1.5 2.5c-1.4 2.2-3.6 3.6-6 4z" fill="#96602e"/><path d="M9 12c1.6 3.4 1.6 6.6 0 10M15 10.4c1.8 4.4 1.8 8.8 0 13.2" stroke="#7c4a26" stroke-width="1.8" fill="none"/><circle cx="23.5" cy="14.5" r="1.9" fill="#241408"/><path d="M11 7c-1-2 1-3 0-5M17 7c-1-2 1-3 0-5" stroke="#b8b4ac" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>',
+  smokedMeat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20.6 6.4c5 1 7.8 5.4 6.6 10.2-1 4.4-5 7.4-9.6 7.6l-3.2 3.2c-1.8 1.8-4.6 1.8-6.2.2S6.4 23.4 8.2 21.6l3.2-3.2c.2-4.6 3.2-8.6 7.6-9.6z" fill="#9a4a34"/><path d="M15 14.4c1.8-2.4 5-3.2 7.6-1.8" stroke="#c97a5a" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="8.6" cy="26" r="2.6" fill="#f4ead2"/><circle cx="12" cy="28.6" r="2.2" fill="#f4ead2"/><path d="M18 5c-1-2 1-3 0-5M24 5c-1-2 1-3 0-5" stroke="#b8b4ac" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>',
+  smokedCrab: '<svg width="30" height="30" viewBox="0 0 32 32"><ellipse cx="16" cy="19" rx="8.5" ry="6" fill="#b5763a"/><path d="M9 16c2.4-1.6 11.6-1.6 14 0" stroke="#7c4a26" stroke-width="1.8" fill="none"/><circle cx="12.5" cy="11.5" r="1.8" fill="#241408"/><circle cx="19.5" cy="11.5" r="1.8" fill="#241408"/><path d="M8 14C5 12 3.4 9.6 3.8 6.6c2.8.2 5 1.8 6 4.4zM24 14c3-2 4.6-4.4 4.2-7.4-2.8.2-5 1.8-6 4.4z" fill="#c98a4e"/><path d="M8 22 3 26M9.5 24.5 6 29M24 22l5 4M22.5 24.5 26 29" stroke="#8a5a30" stroke-width="2.2" stroke-linecap="round"/><path d="M13 6c-1-2 1-3 0-5M19 6c-1-2 1-3 0-5" stroke="#b8b4ac" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>',
   birchGlue: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 5h10v4l2.4 3.4c.8 1.2 1.2 2.6 1.2 4.2v7c0 2-1.6 3.4-3.6 3.4H11c-2 0-3.6-1.4-3.6-3.4v-7c0-1.6.4-3 1.2-4.2L11 9z" fill="#4a3220"/><path d="M11 5h10v4H11z" fill="#6d4c2f"/><path d="M10 17c2 1.2 4 1.8 6 1.8s4-.6 6-1.8v5.4c0 1.2-1 2.2-2.2 2.2h-7.6C11 24.6 10 23.6 10 22.4z" fill="#2e1f13"/><ellipse cx="13" cy="14" rx="1.7" ry="2.6" fill="#8a6238" opacity=".8"/></svg>',
   torch: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M13 29 18.5 13l3.4 1.2L16.4 30z" fill="#8a6544"/><path d="M17.2 15.5c-1.8-2.4-1.4-5.4.6-8.4.6 1.8 1.6 2.8 3 3.4C20.2 7.6 21 4.6 23 2c.4 3.4 3.4 5.6 3.4 9.4a5.6 5.6 0 1 1-11.2 0c0-1.6.7-3 2-4.1z" fill="#f59a23" transform="translate(-3.4 1)"/><path d="M17.6 13.6c.8-1.8 2.4-2.8 2.4-5 1.4 1.6 2.6 2.8 2.6 4.8a2.9 2.9 0 1 1-5.8 0c0-.8.3-1.6.8-2.2z" fill="#ffd23e" transform="translate(-3.4 1)"/><path d="M17.8 14.8l4.6 1.6-1 2.8-4.6-1.6z" fill="#2e1f13"/></svg>',
   saw: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 24 12 16" stroke="#9a6b3f" stroke-width="4.4" stroke-linecap="round"/><path d="M10 18 24 4l4 4-9 9-5 4z" fill="#c7d0d7"/><path d="M14 20l2-2 1.6 1.6L20 17l1.6 1.6L24 16l1.6 1.6L28 15" stroke="#8d979f" stroke-width="1.7" fill="none"/><path d="M15 13l7-7" stroke="#e8eef2" stroke-width="2"/></svg>',
+  branch: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 27C11 20 18 12 26 5" stroke="#7c4a26" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M14 18c-3-1-5-3-6-6 3 0 5.4 1.6 6.8 4.4zM19 13c.4-3.2 2-5.6 4.6-7 .4 3.2-1 6-3.8 7.8z" fill="#5da24e"/><circle cx="9" cy="23" r="2" fill="#a9714b"/></svg>',
+  grassTuft: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 28C8 19 6.6 12 3.4 6.4M13 28c0-9-.8-16-3.4-22.4M17 28V4M21 28c.6-8.4 2.4-14.6 5.6-19.6M25 28c.4-6.4 1.8-11 4.4-14.6" stroke="#6f9a3e" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M6 28h21" stroke="#8a6238" stroke-width="2.6" stroke-linecap="round"/></svg>',
+  arrow: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 27 24 8" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M20 4.6 27.4 4.6 27.4 12 23 8.4z" fill="#b9c2c9"/><path d="M5 27l-1.4-6.4 5 2.2zM5 27l6.4 1.4-2.2-5z" fill="#7f9a4c"/></svg>',
+  roast: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 20l6 6" stroke="#f1e6d2" stroke-width="3.400" stroke-linecap="round"/><circle cx="26.500" cy="24.500" r="2.200" fill="#f1e6d2"/><circle cx="24.500" cy="26.500" r="2.200" fill="#f1e6d2"/><path d="M4 13c0-5 4-8.500 9.500-8.500S24 9 23 15s-5 7.500-9 7S4 18 4 13z" fill="#8a4a22"/><path d="M7.500 11c1.500-2.600 4-3.600 7-3.300" stroke="#c98a4e" stroke-width="2.200" fill="none" stroke-linecap="round"/></svg>',
+  meat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20.6 5.4c5 1 7.8 5.4 6.6 10.2-1 4.4-5 7.4-9.6 7.6l-3.2 3.2c-1.8 1.8-4.6 1.8-6.2.2S6.4 22.4 8.2 20.6l3.2-3.2c.2-4.6 3.2-8.6 7.6-9.6z" fill="#b8433a"/><path d="M15 13.4c1.8-2.4 5-3.2 7.6-1.8" stroke="#e88a7a" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="8.6" cy="25" r="2.6" fill="#f4ead2"/><circle cx="12" cy="27.6" r="2.2" fill="#f4ead2"/></svg>',
+  coal: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-6 9 7 1 11z" fill="#2c2c30"/><path d="M9 12l8 5 9-4M17 17l-1 7" stroke="#55555e" stroke-width="1.8" fill="none"/><path d="M11 14l4-3 2 4-5 2z" fill="#4a4a52"/></svg>',
+  quartz: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 3l5 7v14l-5 5-5-5V10z" fill="#dfe9ee"/><path d="M16 3v26M11 10h10M16 10l-5 14M16 10l5 14" stroke="#9fb6c2" stroke-width="1.6" fill="none"/><path d="M7 27l3-8 3 5zM25 27l-3-8-3 5z" fill="#c8d8e0"/></svg>',
+  ironOre: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-6 9 7 1 11z" fill="#8d7a6a"/><circle cx="14" cy="15" r="2.6" fill="#c96a3a"/><circle cx="21" cy="19" r="2.2" fill="#b8552e"/><circle cx="12" cy="21" r="1.8" fill="#d97e4a"/><path d="M9 12l8 5 9-4" stroke="#6d5a4a" stroke-width="1.6" fill="none"/></svg>',
+  copperOre: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-6 9 7 1 11z" fill="#7a6a5e"/><circle cx="14" cy="15" r="2.6" fill="#3fae8a"/><circle cx="21" cy="19" r="2.2" fill="#c97a4a"/><circle cx="12" cy="21" r="1.8" fill="#57c49a"/><path d="M9 12l8 5 9-4" stroke="#5e5044" stroke-width="1.6" fill="none"/></svg>',
+  sulfur: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-6 9 7 1 11z" fill="#c9b458"/><circle cx="14" cy="15" r="2.8" fill="#f5d921"/><circle cx="21" cy="20" r="2.4" fill="#e8c91a"/><circle cx="11" cy="21" r="1.8" fill="#ffe95e"/><path d="M9 12l8 5 9-4" stroke="#a08a3a" stroke-width="1.6" fill="none"/></svg>',
+  goldNugget: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 23c-1.4-5 1.6-9.4 6-10.4C14.4 8.4 18.4 6 22 7.6c4 1.8 5.4 6.4 3.8 10.4 1.6 1.8 1 4.6-1.2 5.4H9.4C8.2 23.4 7.4 23.2 7 23z" fill="#e8b921"/><path d="M11 17c2.4-1.6 5.6-1.8 8.4-.6M13 21h8" stroke="#b8891a" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="20" cy="12" r="2" fill="#ffe95e"/></svg>',
+  bow: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M10 3c6 4.4 9 8.6 9 13s-3 8.6-9 13" stroke="#7c4a26" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M10 3v26" stroke="#e8e4d4" stroke-width="1.6"/><path d="M4 16h20M20 12.4 24.6 16 20 19.6" stroke="#9a6b3f" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
+  spear: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 27 22 11" stroke="#9a6b3f" stroke-width="3" stroke-linecap="round"/><path d="M19 4.6 27.4 4.6 27.4 13 21.4 10.6z" fill="#b9c2c9"/><path d="M18.6 13.4l2.8-2.8" stroke="#6d4c2f" stroke-width="2.4"/></svg>',
+  sickle: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M9 27l4.6-8.4" stroke="#9a6b3f" stroke-width="3.6" stroke-linecap="round"/><path d="M13.4 19.4C10 12.6 12.6 5.4 20 3c4.6-1.4 8.6.6 10 4-4.6-1.8-9.4-.4-12.4 3.2-2.2 2.6-2.8 6-2 9.4z" fill="#b9c2c9"/></svg>',
+  trowel: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 25l6.4-6.4" stroke="#9a6b3f" stroke-width="3.8" stroke-linecap="round"/><path d="M13 19 24.6 7.4c1.8 4.4.6 9.4-3 12.6-3.2 2.8-7 3.4-10.6 2.4z" fill="#9aa4ab"/><path d="M16 16l6-6" stroke="#e3eaef" stroke-width="1.8"/></svg>',
+  machete: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 26l5-5" stroke="#5f4128" stroke-width="4" stroke-linecap="round"/><path d="M11 21 24 8c2.4-2.4 5-3.4 7-3.2-.2 2.4-1.4 5-3.8 7.4L15 24.4z" fill="#c7d0d7"/><path d="M15 19l9.4-9.4" stroke="#eef3f6" stroke-width="1.8"/></svg>',
+  bandsaw: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 28V5h13" stroke="#7c4a26" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M8 28h13" stroke="#7c4a26" stroke-width="3.4" stroke-linecap="round"/><path d="M21 5v23" stroke="#b9c2c9" stroke-width="2.4"/><circle cx="21" cy="7" r="3.4" fill="none" stroke="#8b9094" stroke-width="2"/><circle cx="21" cy="26" r="3.4" fill="none" stroke="#8b9094" stroke-width="2"/><path d="M11 16h7" stroke="#9a6b3f" stroke-width="2.4" stroke-linecap="round"/></svg>',
   hoe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 28 22 6" stroke="#9a6b3f" stroke-width="3.2" stroke-linecap="round"/><path d="M19.5 3.5 26 8l-1.6 2.4-6-4z" fill="#8d979f"/><path d="M24.4 7.4c3 2.4 4.4 6 4 10l-6.6-4.6c1.4-1.4 2.2-3.2 2.6-5.4z" fill="#c7d0d7"/></svg>',
   scythe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M21 29C19 21 17 13 11 5" stroke="#9a6b3f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 17l4-2" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M9.6 5.4C17 1.6 25 4 29.4 12 23.4 7.6 17.400 6.800 11.800 8.800z" fill="#c7d0d7"/></svg>',
-  spear: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 28 23 9" stroke="#9a6b3f" stroke-width="2.800" stroke-linecap="round"/><path d="M20.500 8 29 3l-5 8.500z" fill="#aab3ba" stroke="#7c868e"/><path d="M18.500 11.500l2 2M20 10l2 2" stroke="#d9c9a0" stroke-width="1.600"/></svg>',
-  meat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 17C5 9 12 5 19 6s9 7 7 12-8 8-13 8-8-4-8-9z" fill="#b8393a"/><path d="M8 17c0-5 5-8 10-7.500s6.500 4.500 5 8-6 5.500-9.500 5.500S8 20.500 8 17z" fill="#d9605c"/><ellipse cx="18" cy="14" rx="3.400" ry="2.800" fill="#f5e6d6"/><ellipse cx="18" cy="14" rx="1.500" ry="1.200" fill="#c9a58c"/></svg>',
-  roast: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 20l6 6" stroke="#f1e6d2" stroke-width="3.400" stroke-linecap="round"/><circle cx="26.500" cy="24.500" r="2.200" fill="#f1e6d2"/><circle cx="24.500" cy="26.500" r="2.200" fill="#f1e6d2"/><path d="M4 13c0-5 4-8.500 9.500-8.500S24 9 23 15s-5 7.500-9 7S4 18 4 13z" fill="#8a4a22"/><path d="M7.500 11c1.500-2.600 4-3.600 7-3.300" stroke="#c98a4e" stroke-width="2.200" fill="none" stroke-linecap="round"/></svg>',
   grain: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 29V12" stroke="#b88a34" stroke-width="2"/><g fill="#e0b24a"><ellipse cx="16" cy="6" rx="2.400" ry="4"/><ellipse cx="11.600" cy="10.500" rx="2.200" ry="4" transform="rotate(-28 11.600 10.500)"/><ellipse cx="20.400" cy="10.500" rx="2.200" ry="4" transform="rotate(28 20.400 10.500)"/><ellipse cx="11.600" cy="16.500" rx="2.200" ry="4" transform="rotate(-28 11.600 16.500)"/><ellipse cx="20.400" cy="16.500" rx="2.200" ry="4" transform="rotate(28 20.400 16.500)"/></g></svg>',
   flour: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M9 10h14c3 5 4 10 3 16-6 2.4-14 2.4-20 0-1-6 0-11 3-16z" fill="#c9a87a"/><path d="M8.600 5.500c4-1.400 10.800-1.400 14.800 0L22 10H10z" fill="#b08d5e"/><ellipse cx="16" cy="6" rx="6" ry="2" fill="#fbf6ea"/><path d="M10 10h12" stroke="#7a5a34" stroke-width="2"/><path d="M16 23v-7M13 17l3 2.500 3-2.500" stroke="#8a6a3e" stroke-width="1.700" fill="none"/></svg>',
   bread: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 18C3 11 9 7 16 7s13 4 13 11c0 4.500-3 7-6 7H9c-3 0-6-2.500-6-7z" fill="#b8743a"/><path d="M5 17c.6-5 5.400-8 11-8s10.400 3 11 8c-6-2-16-2-22 0z" fill="#d99a55"/><path d="M10 10.500l3 4.500M15.500 9.500l3 4.700M21 10.500l3 4.500" stroke="#f3dcb0" stroke-width="1.900" stroke-linecap="round"/></svg>',
@@ -5617,7 +6245,7 @@ var handSlot = null;
     b.type = "button";
     b.className = "toolSlot";
     b.id = "tool-" + type;
-    b.innerHTML = '<span class="tkey">' + (idx + 1) + "</span>" + ICONS[type];
+    b.innerHTML = '<span class="tkey">' + (idx < 9 ? idx + 1 : "Q") + "</span>" + ICONS[type];
     b.setAttribute("aria-label", TOOLS[type].label);
     b.addEventListener("click", function () {
       initAudio();
@@ -5641,11 +6269,17 @@ function refreshToolBelt() {
     if (!el) return;
     el.classList.toggle("equipped", !!S.tools[type] && S.tools.equipped === type);
     el.classList.toggle("locked", !S.tools[type]);
+    var keyHint = TOOL_ORDER.indexOf(type) < 9
+      ? "Taste " + (TOOL_ORDER.indexOf(type) + 1)
+      : "Taste Q (durchwechseln) oder Inventar";
     el.title = S.tools[type]
-      ? TOOLS[type].label + (S.tools.equipped === type ? " (ausgerüstet)"
-        : S.tools.stowed === type ? " (im Wasser weggesteckt — an Land wieder in der Hand)"
+      ? TOOLS[type].label + " (" + keyHint + ")" + (S.tools.equipped === type ? " — ausgerüstet"
+        : S.tools.stowed === type ? " — im Wasser weggesteckt, an Land wieder in der Hand"
         : " — antippen zum Ausrüsten")
       : TOOLS[type].label + " herstellen: " + costText(TOOLS[type].cost);
+    if (S.tools.equipped === type && el.scrollIntoView) {
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   });
 }
 
@@ -5653,14 +6287,43 @@ function refreshToolBelt() {
    Factorio-style grid with every carried item. The panel is rebuilt
    only when its data signature changes (refreshHUD runs several
    times per second; rebuilding constantly made frames flicker). */
-var INV_ITEMS = ["coconut", "apple", "berry", "fish", "crab",
-  "starfish", "shell",
-  "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
-  "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-  "wood", "stone", "reed", "birchBark", "clay", "clayPot", "birchGlue", "torch", "sleepMat", "grain", "flour", "bread", "meat", "roast",
-  "axe", "shovel", "hammer", "rod", "knife", "saw", "hoe", "scythe", "spear", "vessel"];
-var INV_SLOTS = 40;
+/* Category tabs (Alle / Nahrung / Materialien / Werkzeuge /
+   Baustoffe / Sonstiges). Unknown items - rare bonus materials
+   and hunted meat - have no slot at all until first found. */
+var INV_ITEMS = IA.ItemCatalog.allEntries();
+var INV_SLOTS = 48;
+var invTab = "all";
 var invSelected = "coconut";
+function knownItems() {
+  if (!Array.isArray(S.knownItems)) {
+    S.knownItems = IA.ItemCatalog.normalizeKnown(null, S.inv, []);
+  }
+  return S.knownItems;
+}
+/**
+ * First time an item is obtained: it becomes permanently visible
+ * in the inventory, with a toast and a logbook entry. Returns
+ * true when this was the discovery.
+ */
+function discoverItem(type) {
+  if (!IA.ItemCatalog.discover(knownItems(), type)) return false;
+  recordDiscovery("find", "item-" + type,
+    ITEMS[type].label + " entdeckt");
+  toast("Neu entdeckt: " + ITEMS[type].label +
+    "! Ab jetzt im Inventar (Taste I) und im Logbuch eingetragen.");
+  sfx.fanfare();
+  return true;
+}
+/** Bank a rare bonus material: count, discovery, clear message. */
+function gainRare(type) {
+  S.inv[type] = (S.inv[type] || 0) + 1;
+  var isNew = discoverItem(type);
+  if (!isNew) {
+    toast("Seltener Fund: +1 " + ITEMS[type].label +
+      " (" + S.inv[type] + " dabei).");
+  }
+  bumpChip(type);
+}
 var invSignature = "";
 var invSlotEls = {};
 function invItemInfo(type) {
@@ -5692,48 +6355,84 @@ function invItemInfo(type) {
     };
   }
   var item = ITEMS[type];
-  var food = ["coconut", "apple", "berry", "fish", "crab", "bread", "roast",
+  var food = ["coconut", "apple", "berry", "fish", "crab", "meat", "roast", "bread",
+    "smokedFish", "smokedMeat", "smokedCrab",
     "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
   var desc;
-  if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Im Schrank einlagerbar.";
-  else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger. Im Schrank einlagerbar.";
+  if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
+  else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger — im Räucherofen wird daraus besonders sättigender geräucherter Krebs. Im Schrank einlagerbar.";
   else if (type === "starfish") desc = "Am Strand oder tauchend am Meeresgrund gefunden. Ein hübsches Fundstück — im Schrank einlagerbar.";
   else if (type === "shell") desc = "Kleine Muschel vom Strand oder vom Meeresgrund. Sammelstück — im Schrank einlagerbar.";
   else if (type === "flyAgaric") desc = "Giftig! Der Fliegenpilz ist kein Essen — nur ein hübsches, gefährliches Fundstück aus dem dichten Wald. Im Schrank einlagerbar.";
   else if (IA.ForageRules.isMushroom(type)) desc = "Im dichten Wald gepflückt. Essen gegen Hunger. Im Schrank einlagerbar.";
   else if (IA.ForageRules.isFlower(type)) desc = "Auf der Blumenwiese gepflückt. Ein hübsches Fundstück — im Schrank einlagerbar.";
   else if (type === "birchBark") desc = "Von einer lebenden Birke geschnitten. Im Tongefäß über dem Lagerfeuer wird daraus Birkenkleber. Im Schrank einlagerbar.";
-  else if (type === "clay") desc = "Beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See. Aus 3 Lehm formst du ein Tongefäß. Im Schrank einlagerbar.";
+  else if (type === "clay") desc = "Beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See. Aus 3 Lehm formst du ein Tongefäß, im Schmelzofen brennst du daraus Ziegel. Im Schrank einlagerbar.";
   else if (type === "clayPot") desc = "Arbeitsgefäß aus Lehm zum Birkenkleber-Herstellen am Lagerfeuer — kein Trinkgefäß, es wird dabei nicht verbraucht. Im Schrank einlagerbar.";
   else if (type === "birchGlue") desc = "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen — daraus machst du mit Holz Fackeln (Taste B, Versorgung). Im Schrank einlagerbar.";
   else if (type === "torch") desc = "Aus 1 Birkenkleber und 1 Holz hergestellt (ergibt 2 Stück). Mit T anzünden — jede Fackel brennt fünf Minuten und wird dabei verbraucht. Im Schrank einlagerbar.";
   else if (type === "reed") desc = "Am Ufer von Seen und Flüssen mit dem Messer geschnitten. Baumaterial: Aus 6 Schilf bindest du eine Matte. Im Schrank einlagerbar.";
   else if (type === "grain") desc = "Aus wildem Getreide auf der Wiese, von deinem Feld oder aus alten Tonkrügen. Mit der Hacke ein Feld umackern, dann säen: Aus 1 Korn werden " + IA.Farm.YIELD + ". 3 Körner ergeben 1 Mehl für Brot. Im Schrank einlagerbar.";
   else if (type === "flour") desc = "Aus 3 Körnern gemahlen (Taste B, Versorgung). Am Lagerfeuer backst du aus 2 Mehl ein Brot. Im Schrank einlagerbar.";
-  else if (type === "meat") desc = "Vom Jagen. Roh isst du es besser nicht — brate es am Lagerfeuer (Taste E). Im Schrank einlagerbar.";
-  else if (type === "roast") desc = "Am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft. Im Schrank einlagerbar.";
-  else if (type === "bread") desc = "Am Lagerfeuer gebacken. Macht satter als alles andere auf der Insel. Im Schrank einlagerbar.";
+  else if (type === "bread") desc = "Am Lagerfeuer gebacken. Macht richtig satt. Im Schrank einlagerbar.";
   else if (type === "sleepMat") desc = "Eingerollte Schilfmatte. Auslegen, darauf schlafen und wieder mitnehmen. Im Schrank einlagerbar.";
+  else if (type === "branch") desc = "Ast von einem lebenden Baum (Machete, Taste Q) oder aus hohem Gras. Material für Bogen, Speer, Sichel, Handschaufel, Machete und Pfeile. Im Schrank einlagerbar.";
+  else if (type === "grassTuft") desc = "Mit Sichel (9) oder Machete (Q) aus hohem Gras geschnitten. Befiederung für Pfeile und Material für den Bogen. Im Schrank einlagerbar.";
+  else if (type === "arrow") desc = "Pfeil für den Bogen (Taste 7, dann E schießen). Herstellen aus 1 Ast, 1 Stein und 1 Grasbüschel ergibt 3 Pfeile. Im Schrank einlagerbar.";
+  else if (type === "meat") desc = "Rohes Fleisch von der Jagd mit Bogen oder Speer, mit dem Messer aus der Beute zerlegt. Am Lagerfeuer wird daraus ein Braten, im Räucherofen besonders sättigendes geräuchertes Fleisch. Essen gegen Hunger. Im Schrank einlagerbar.";
+  else if (type === "roast") desc = "Am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft. Im Schrank einlagerbar.";
+  else if (type === "smokedFish") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
+  else if (type === "smokedMeat") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als rohes Fleisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
+  else if (type === "smokedCrab") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Krebs und hält als Vorrat im Schrank. Essen gegen Hunger.";
+  else if (type === "coal") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Schwarze Kohle — Brennstoff für Schmelzofen und Schmiede. Im Schrank einlagerbar.";
+  else if (type === "brick") desc = "Im Schmelzofen aus Lehm gebrannt (2 Lehm + 1 Holz, Holzkohle oder Kohle = 2 Ziegel, mit Holzkohle 3). Baustoff für Fundamente und Wände aus Stein (Taste B, Bauteile). Im Schrank einlagerbar.";
+  else if (type === "charcoal") desc = "In der Köhlerei aus Holz verkohlt (3 Holz = 2 Holzkohle). Heißer Brennstoff: im Schmelzofen gibt er einen Ziegel mehr, in der Schmiede schmilzt er Erz. Im Schrank einlagerbar.";
+  else if (type === "ironBar") desc = "In der Schmiede aus 2 Eisenerz geschmolzen. Mit einem Kupferbarren schmiedest du daraus 4 Metallteile. Im Schrank einlagerbar.";
+  else if (type === "copperBar") desc = "In der Schmiede aus 2 Kupfererz geschmolzen. Mit einem Eisenbarren schmiedest du daraus 4 Metallteile. Im Schrank einlagerbar.";
+  else if (type === "metalParts") desc = "Am Amboss der Schmiede aus Eisen- und Kupferbarren geschmiedet (ergibt 4). Beschläge für Türen, Böden und Treppen aus Stein (Taste B, Bauteile). Im Schrank einlagerbar.";
+  else if (type === "quartz") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Ein klarer Quarzkristall. Im Schrank einlagerbar.";
+  else if (type === "ironOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Rostrotes Eisenerz. Im Schrank einlagerbar.";
+  else if (type === "copperOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Kupfererz mit grünen Adern. Im Schrank einlagerbar.";
+  else if (type === "sulfur") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Gelber Schwefel, riecht nach faulen Eiern. Im Schrank einlagerbar.";
+  else if (type === "goldNugget") desc = "Sehr seltenes Bonusmaterial aus Felsen und Felswänden. Ein echter Goldklumpen! Im Schrank einlagerbar.";
   else if (food) desc = "Essen gegen Hunger" +
     (type === "coconut" ? " und Durst" : "") + ". Im Schrank einlagerbar.";
   else desc = "Baumaterial für Werkzeuge und Bauwerke. Im Schrank einlagerbar.";
   return {
     name: item.plural, count: String(S.inv[type] || 0), owned: true,
     desc: desc,
-    action: food ? "Essen" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
-    actionKind: food ? "eat" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : "none"
+    action: food ? "Essen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
+    actionKind: food ? "eat" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
   };
 }
 function refreshInventoryPanel(force) {
   if (!S.inventoryOpen) return;
-  var sig = INV_ITEMS.map(function (type) { return invItemInfo(type).count; }).join(",") +
-    "|" + S.tools.equipped + "|" + invSelected;
+  var visible = IA.ItemCatalog.visible(knownItems(), invTab);
+  if (visible.indexOf(invSelected) < 0) invSelected = visible[0] || "coconut";
+  var sig = invTab + "|" + visible.map(function (type) {
+    return type + ":" + invItemInfo(type).count;
+  }).join(",") + "|" + S.tools.equipped + "|" + invSelected;
   if (!force && sig === invSignature) return;
   invSignature = sig;
+  var tabsWrap = $("invTabs");
+  tabsWrap.innerHTML = "";
+  IA.ItemCatalog.CATEGORIES.forEach(function (cat) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "invTab" + (cat.id === invTab ? " active" : "");
+    b.textContent = cat.label;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", cat.id === invTab ? "true" : "false");
+    b.addEventListener("click", function () {
+      invTab = cat.id;
+      refreshInventoryPanel(true);
+    });
+    tabsWrap.appendChild(b);
+  });
   var grid = $("invGrid");
   grid.innerHTML = "";
   invSlotEls = {};
-  INV_ITEMS.forEach(function (type) {
+  visible.forEach(function (type) {
     var info = invItemInfo(type);
     var b = document.createElement("button");
     b.type = "button";
@@ -5750,7 +6449,7 @@ function refreshInventoryPanel(force) {
     grid.appendChild(b);
     invSlotEls[type] = b;
   });
-  for (var i = INV_ITEMS.length; i < INV_SLOTS; i++) {
+  for (var i = visible.length; i < INV_SLOTS; i++) {
     var empty = document.createElement("div");
     empty.className = "invSlot empty";
     empty.setAttribute("aria-hidden", "true");
@@ -5784,6 +6483,8 @@ function inventoryAction(type) {
   else if (kind === "craftVessel") { toggleInventory(false); openBuildTab("supplies"); }
   else if (kind === "lightTorch") { toggleInventory(false); toggleTorch(); }
   else if (kind === "craftTorch") { toggleInventory(false); openBuildTab("supplies"); }
+  else if (kind === "craftArrow") { toggleInventory(false); openBuildTab("supplies"); }
+  else if (kind === "craftBrick") { toggleInventory(false); openBuildTab("supplies"); }
 }
 /* ================= One dialog at a time =================
    Whatever opens closes everything else, and the running craft jobs move into
@@ -5886,6 +6587,18 @@ function syncDiscoveries(day) {
   if (huts.some(function (h) { return h.kind === "hut"; })) recordDiscovery("milestone", "hut", "Hütte gebaut", day);
   if (huts.some(function (h) { return h.kind === "house"; })) recordDiscovery("milestone", "house", "Haus gebaut", day);
   if (wells.length) recordDiscovery("milestone", "well", "Brunnen gebaut", day);
+  if (furnaces.length) recordDiscovery("milestone", "furnace", "Schmelzofen gebaut", day);
+  if ((S.inv.brick || 0) > 0) recordDiscovery("recipe", "brick", "Ziegel gebrannt", day);
+  if (kilns.length) recordDiscovery("milestone", "kiln", "Köhlerei gebaut", day);
+  if (forges.length) recordDiscovery("milestone", "forge", "Schmiede gebaut", day);
+  if (smokehouses.length) recordDiscovery("milestone", "smokehouse", "Räucherofen gebaut", day);
+  if ((S.inv.smokedFish || 0) > 0) recordDiscovery("recipe", "smokedFish", "Fisch geräuchert", day);
+  if ((S.inv.smokedMeat || 0) > 0) recordDiscovery("recipe", "smokedMeat", "Fleisch geräuchert", day);
+  if ((S.inv.smokedCrab || 0) > 0) recordDiscovery("recipe", "smokedCrab", "Krebs geräuchert", day);
+  if ((S.inv.charcoal || 0) > 0) recordDiscovery("recipe", "charcoal", "Holzkohle geköhlert", day);
+  if ((S.inv.ironBar || 0) > 0) recordDiscovery("recipe", "ironBar", "Eisenbarren geschmolzen", day);
+  if ((S.inv.copperBar || 0) > 0) recordDiscovery("recipe", "copperBar", "Kupferbarren geschmolzen", day);
+  if ((S.inv.metalParts || 0) > 0) recordDiscovery("recipe", "metalParts", "Metallteile geschmiedet", day);
   if (S.day > 1) recordDiscovery("milestone", "night", "Erste Nacht überlebt", day);
 }
 function toggleLogbook(force) {
@@ -6004,7 +6717,8 @@ function refreshRail() {
 })();
 
 var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
-  clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf", grain: "Körner", flour: "Mehl", meat: "Rohes Fleisch" };
+  clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf",
+  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", grain: "Körner", flour: "Mehl" };
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
@@ -6117,7 +6831,7 @@ function craftTool(type) {
   payCost(t.cost);
   enqueueCraft({
     kind: "tool", type: type, duration: t.craftTime, progress: 0,
-    cost: { wood: t.cost.wood || 0, stone: t.cost.stone || 0 }
+    cost: Object.assign({}, t.cost)
   });
   toast(craftQueue.length > 1
     ? t.label + " eingereiht — wird nach dem aktuellen Stück hergestellt."
@@ -6149,29 +6863,57 @@ function craftVessel() {
 /** Queue a material recipe (clay pot, birch glue, torches). */
 function craftItem(type) {
   if (S.mode !== "playing" || S.sleeping) return;
-  var option = IA.BirchRules.recipeOption(type, {
-    inv: S.inv, nearFire: !!nearCampfire()
-  });
+  var option = IA.BirchRules.recipeOption(type, craftContext());
   var recipe = option.recipe;
   if (!option.enabled) {
     toast(option.reason === "fire"
-      ? recipe.label + (type === "bread" ? " bäckst" : type === "roast" ? " machst" : " stellst") + " du am Lagerfeuer" + (type === "birchGlue" ? " her" : "") + " — geh zu einem Feuer."
-      : option.reason === "vessel"
-        ? "Für Birkenkleber brauchst du ein Tongefäß (3 Lehm, Taste B)."
-        : "Dir fehlt Material: " + recipe.label + " kostet " +
-          costText(recipe.cost) + ".");
+      ? recipe.label + (type === "bread" ? " bäckst" : type === "roast" ? " machst" : " stellst") + " du am Lagerfeuer" + (type === "bread" || type === "roast" ? "" : " her") + " — geh zu einem Feuer."
+      : option.reason === "furnace"
+        ? "Ziegel brennst du im Schmelzofen — geh zu einem Ofen (bauen: Taste B, Versorgung, 10 Stein und 2 Lehm)."
+        : option.reason === "kiln"
+          ? "Holzkohle machst du in der Köhlerei — geh zu einem Kohlenmeiler (bauen: Taste B, Versorgung, 8 Holz, 4 Stein und 2 Lehm)."
+          : option.reason === "forge"
+            ? "Das geht nur in der Schmiede — geh zu einer Schmiede (bauen: Taste B, Versorgung, 8 Stein, 6 Holz und 4 Lehm)."
+            : option.reason === "smokehouse"
+              ? "Räuchern geht nur im Räucherofen — geh zu einer Räucherkammer (bauen: Taste B, Versorgung, 6 Stein, 6 Holz und 3 Lehm)."
+            : option.reason === "fuel"
+              ? "Dafür brauchst du Brennstoff: " +
+                (type === "brick" ? "1 Holz, 1 Holzkohle oder 1 Kohle"
+                  : IA.SmokeRules.isSmoked(type) ? "1 Holz oder 1 Holzkohle für den Rauch"
+                  : "1 Holzkohle oder 1 Kohle — Holz wird nicht heiß genug") + "."
+              : option.reason === "vessel"
+                ? "Für Birkenkleber brauchst du ein Tongefäß (3 Lehm, Taste B)."
+                : "Dir fehlt Material: " + recipe.label + " kostet " +
+                  costText(recipe.cost) + ".");
     sfx.denied();
     return;
   }
-  payCost(recipe.cost);
+  payCost(option.cost || recipe.cost);
   enqueueCraft({
     kind: "item", type: type, duration: recipe.craftTime, progress: 0,
-    cost: Object.assign({}, recipe.cost)
+    cost: Object.assign({}, option.cost || recipe.cost)
   });
   toast(type === "birchGlue"
     ? "Birkenkleber wird im Tongefäß über dem Feuer ausgeschmolzen … Bleib in der Nähe des Feuers."
+    : type === "brick"
+      ? (craftQueue.length > 1
+        ? "Ziegel eingereiht — aus 2 Lehm und " +
+          (option.fuel === "coal" ? "1 Kohle" : option.fuel === "charcoal" ? "1 Holzkohle (ergibt 3)" : "1 Holz") + "."
+        : "Ziegel werden im Schmelzofen gebrannt — aus 2 Lehm und " +
+          (option.fuel === "coal" ? "1 Kohle" : option.fuel === "charcoal" ? "1 Holzkohle, das wird heißer und ergibt 3" : "1 Holz") + ". Bleib in der Nähe des Ofens.")
+    : type === "charcoal"
+      ? "Holzkohle wird im Meiler verkohlt — 3 Holz ergeben 2 Holzkohle. Bleib in der Nähe der Köhlerei, es dauert."
+    : type === "ironBar" || type === "copperBar"
+      ? recipe.label + " wird in der Schmiede geschmolzen … Bleib in der Nähe der Schmiede."
+    : type === "metalParts"
+      ? "Metallteile werden am Amboss geschmiedet — 1 Eisen- und 1 Kupferbarren ergeben 4 Stück."
+    : IA.SmokeRules.isSmoked(type)
+      ? recipe.label + " hängt im Rauch — 2 rohe Stück mit " +
+        (option.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") +
+        " ergeben 2 geräucherte. Bleib in der Nähe des Räucherofens, es dauert."
     : type === "roast" ? "Das Fleisch brät über dem Feuer … Bleib in der Nähe."
     : type === "bread" ? "Brot bäckt über dem Feuer … Bleib in der Nähe."
+    : type === "flour" ? "Körner werden zwischen zwei Steinen zu Mehl gemahlen …"
     : type === "torch"
       ? (craftQueue.length > 1
         ? "Fackeln eingereiht — 2 Stück aus 1 Birkenkleber und 1 Holz."
@@ -6202,21 +6944,50 @@ function completeCraftJob(job) {
     recordDiscovery("recipe", job.type,
       job.type === "torch" ? "Fackeln hergestellt"
       : job.type === "birchGlue" ? "Birkenkleber ausgeschmolzen"
+      : job.type === "arrow" ? "Pfeile hergestellt"
+      : job.type === "brick" ? "Ziegel gebrannt"
+      : job.type === "charcoal" ? "Holzkohle geköhlert"
+      : job.type === "ironBar" ? "Eisenbarren geschmolzen"
+      : job.type === "copperBar" ? "Kupferbarren geschmolzen"
+      : job.type === "metalParts" ? "Metallteile geschmiedet"
+      : job.type === "smokedFish" ? "Fisch geräuchert"
+      : job.type === "smokedMeat" ? "Fleisch geräuchert"
+      : job.type === "smokedCrab" ? "Krebs geräuchert"
       : job.type === "flour" ? "Mehl gemahlen"
-      : job.type === "bread" ? "Brot gebacken"
       : job.type === "roast" ? "Fleisch gebraten"
+      : job.type === "bread" ? "Brot gebacken"
       : "Tongefäß geformt");
     var made = (IA.Catalogs.recipes[job.type] || {}).yield || 1;
+    /* Charcoal burns hotter: one more brick from the batch. */
+    if (job.type === "brick" && job.cost.charcoal) made += 1;
     S.inv[job.type] = (S.inv[job.type] || 0) + made;
+    if (["brick", "charcoal", "ironBar", "copperBar", "metalParts",
+        "smokedFish", "smokedMeat", "smokedCrab", "roast"]
+        .indexOf(job.type) >= 0) discoverItem(job.type);
+    if (job.type === "roast") recordDiscovery("recipe", "roast", "Braten gemacht");
     bumpChip(job.type);
     toast(job.type === "birchGlue"
       ? "Birkenkleber fertig! Das Tongefäß bleibt dir erhalten."
       : job.type === "torch"
         ? "2 Fackeln fertig! Mit T zündest du eine an — jede brennt fünf Minuten."
-      : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
-      : job.type === "roast" ? "Braten fertig!"
-      : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
-        : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
+        : job.type === "arrow"
+          ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) schießt du mit E."
+          : job.type === "brick"
+            ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauteile)."
+            : job.type === "charcoal"
+              ? "2 Holzkohle fertig! Heißer Brennstoff für Schmelzofen und Schmiede."
+              : job.type === "ironBar"
+                ? "Eisenbarren fertig! Mit einem Kupferbarren schmiedest du daraus Metallteile."
+                : job.type === "copperBar"
+                  ? "Kupferbarren fertig! Mit einem Eisenbarren schmiedest du daraus Metallteile."
+                  : job.type === "metalParts"
+                    ? "4 Metallteile fertig! Für Türen, Böden und Treppen aus Stein (Taste B, Bauteile)."
+                    : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
+                    : job.type === "roast" ? "Braten fertig! Das gibt Kraft."
+                    : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
+                    : IA.SmokeRules.isSmoked(job.type)
+                      ? "2× " + IA.Catalogs.recipes[job.type].label + " fertig! Macht deutlich satter als roh — iss es mit Taste I oder lagere es im Schrank als Vorrat ein."
+                      : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
   } else {
     if (job.type === "rod") recordDiscovery("recipe", "rod", "Angel hergestellt");
     if (job.type === "knife") recordDiscovery("recipe", "knife", "Messer hergestellt");
@@ -6235,7 +7006,8 @@ function completeCraftJob(job) {
 var BUILD_FOOTPRINT = {
   fire: [3.2, 3.2, 1.6], mat: [2.4, 2.8, 0.5], bed: [1.9, 3.1, 1.2],
   cabinet: [2.3, 1.15, 3.4], hut: [8.6, 7.4, 5.8],
-  house: [11.6, 9.8, 7.3], well: [3.4, 3.4, 3.4]
+  house: [11.6, 9.8, 7.3], well: [3.4, 3.4, 3.4], furnace: [3.2, 3.2, 3.4],
+  kiln: [4.0, 4.0, 2.2], forge: [4.4, 3.6, 4.2], smokehouse: [3.4, 2.9, 3.8]
 };
 function makeConstructionSite(key, x, z, rotY, floor) {
   var fp = BUILD_FOOTPRINT[key] || [3, 3, 2];
@@ -6331,12 +7103,18 @@ function completeLargeBuild() {
   recordDiscovery("milestone", key,
     { fire: "Erstes Lagerfeuer gebaut", mat: "Schilfmatte gebunden",
       bed: "Bett gebaut", cabinet: "Schrank gebaut", hut: "Hütte gebaut",
-      house: "Haus gebaut", well: "Brunnen gebaut" }[key] || BUILDINGS[key].label);
+      house: "Haus gebaut", well: "Brunnen gebaut", furnace: "Schmelzofen gebaut",
+      kiln: "Köhlerei gebaut", forge: "Schmiede gebaut",
+      smokehouse: "Räucherofen gebaut" }[key] || BUILDINGS[key].label);
   if (key === "fire") buildCampfire(done.x, done.z);
   else if (key === "mat") buildMat(done.x, done.z, done.rot, done.y);
   else if (key === "bed") buildBed(done.x, done.z, done.rot, done.y);
   else if (key === "cabinet") buildCabinet(done.x, done.z, done.rot, null, done.y);
   else if (key === "well") buildWell(done.x, done.z, done.rot);
+  else if (key === "furnace") buildFurnace(done.x, done.z, done.rot, 0);
+  else if (key === "kiln") buildKiln(done.x, done.z, done.rot, 0);
+  else if (key === "forge") buildForge(done.x, done.z, done.rot, 0);
+  else if (key === "smokehouse") buildSmokehouse(done.x, done.z, done.rot, 0);
   else buildHut(done.x, done.z, done.rot, key);
   sfx.build();
   toast(key === "fire"
@@ -6346,6 +7124,10 @@ function completeLargeBuild() {
     : key === "bed" ? "Bett steht! Hier schläfst du besonders gut."
     : key === "cabinet" ? "Dein Schrank steht! Gehe hin und öffne ihn mit Taste E, um Vorräte einzulagern."
     : key === "well" ? "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen."
+    : key === "furnace" ? "Dein Schmelzofen steht! Mit E brennst du hier Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle."
+    : key === "kiln" ? "Deine Köhlerei steht! Mit E verkohlst du hier 3 Holz zu 2 Holzkohle."
+    : key === "forge" ? "Deine Schmiede steht! Mit E schmilzt du hier Erz zu Barren und schmiedest Metallteile."
+    : key === "smokehouse" ? "Dein Räucherofen steht! Mit E hängst du hier Fisch, Fleisch und Krebse in den Rauch — geräuchert macht es deutlich satter und hält als Vorrat im Schrank."
     : key === "hut"
       ? (buildCount("hut") > 1 ? "Noch eine Hütte! Dein Stützpunkt-Netz wächst."
         : "Deine Hütte steht! Gehe hinein und schlafe dich aus.")
@@ -6363,8 +7145,19 @@ function updateCrafting(dt) {
     /* Birch glue only renders at the fire, in the clay pot: away
        from either, the job waits instead of finishing by itself. */
     var canProgress = job.kind !== "item" || IA.BirchRules.jobCanProgress(
-      job.type, { inv: S.inv, nearFire: !!nearCampfire() });
-    if (canProgress) job.progress += dt;
+      job.type, craftContext());
+    if (canProgress) {
+      job.progress += dt;
+      /* Work heats its workplace; it stays hot a while after. */
+      var workplace = job.type === "brick" ? nearFurnace()
+        : job.type === "charcoal" ? nearKiln()
+        : ["ironBar", "copperBar", "metalParts"].indexOf(job.type) >= 0
+          ? nearForge()
+          : IA.SmokeRules.isSmoked(job.type) ? nearSmokehouse() : null;
+      if (workplace) {
+        workplace.heatUntil = S.playTime + IA.FurnaceRules.HEAT_SECONDS;
+      }
+    }
     changed = true;
     if (job.progress >= job.duration) {
       craftQueue.shift();
@@ -6400,8 +7193,8 @@ function craftJobRow(job, index, isCurrent) {
     '<span class="craftName">' + craftJobLabel(job) +
     (isCurrent ? '<span class="craftRemain">' +
       (job.kind === "item" && !IA.BirchRules.jobCanProgress(job.type,
-        { inv: S.inv, nearFire: !!nearCampfire() })
-        ? "wartet am Lagerfeuer · noch " : "noch ") + remain + " s</span>"
+        craftContext())
+        ? (job.type === "brick" ? "wartet am Schmelzofen · noch " : job.type === "charcoal" ? "wartet an der Köhlerei · noch " : ["ironBar", "copperBar", "metalParts"].indexOf(job.type) >= 0 ? "wartet an der Schmiede · noch " : "wartet am Lagerfeuer · noch ") : "noch ") + remain + " s</span>"
       : "<span>Warteschlange</span>") + "</span>" +
     (isCurrent ? '<span class="craftPct">' + pct + " %</span>" : "");
   row.appendChild(head);
@@ -6531,12 +7324,17 @@ function objectives() {
     { text: "Stelle Birkenkleber her: Messer (Taste B) für Birkenrinde, Lehm beim Graben nahe Fluss oder See, Tongefäß formen, am Lagerfeuer ausschmelzen", prog: "", done: (S.inv.birchGlue || 0) > 0 || (S.inv.torch || 0) > 0 },
     { text: "Mache Fackeln aus Birkenkleber und Holz (1 Birkenkleber + 1 Holz = 2 Fackeln, Taste B, Versorgung) und zünde eine mit T an", prog: "", done: (S.inv.torch || 0) > 0 || S.torch > 0 },
     { text: "Ernte Getreide mit der Sense, mahle Mehl (Taste B, Versorgung) und backe am Lagerfeuer ein Brot", prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "bread"; }) },
-    { text: "Jage mit dem Speer (Taste 9), zerlege die Beute mit dem Messer und brate das Fleisch am Lagerfeuer", prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },
     { text: "Fange einen Fisch mit der Angel (4 Holz, Taste B) oder sammle Krebs, Seestern und Muschel am Strand — tauchen geht mit C", prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
     { text: "Pflücke Blumen auf der Wiese oder Schwammerl im dichten Wald — Vorsicht vor dem giftigen Fliegenpilz", prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
     { text: "Grabe einen Brunnen (12 Stein, Hammer und Schaufel nötig)", prog: "", done: wells.length > 0 },
+    { text: "Baue einen Schmelzofen (10 Stein, 2 Lehm, Hammer nötig) und brenne Ziegel aus Lehm mit Holz, Holzkohle oder Kohle — Baustoff für Stein-Fundamente und -Wände", prog: "", done: (S.inv.brick || 0) > 0 },
+    { text: "Baue eine Köhlerei und eine Schmiede: Holzkohle aus Holz, dann Eisenerz und Kupfererz zu Barren schmelzen und Metallteile schmieden", prog: "", done: (S.inv.metalParts || 0) > 0 },
+    { text: "Baue einen Räucherofen (6 Stein, 6 Holz, 3 Lehm, Hammer nötig) und räuchere Fisch, Fleisch oder Krebse über Holz- oder Holzkohlerauch — geräuchert macht deutlich satter und hält als Vorrat im Schrank", prog: "", done: (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) > 0 },
+    { text: "Lege ein Feld an: Hacke mit Q wählen, mit E umackern, Körner säen und reifes Getreide mit der Sense (Q) ernten", prog: "", done: (S.inv.grain || 0) > 5 || farm.cells.size > 0 },
     { text: "Baue eine Hütte, ein Haus oder dein eigenes Bauwerk mit Dach (Hammer nötig)", prog: "", done: huts.length > 0 || parts.hasRoof() },
     { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
+    { text: "Baue mit dem Hammer (3) an einer steilen Felswand Felsen ab — selten gibt es Kohle, Erze oder sogar Gold", prog: "", done: IA.ItemCatalog.RARE.some(function (t) { return (S.inv[t] || 0) > 0; }) },
+    { text: "Schleiche dich geduckt (C) an und jage mit Speer (8) oder Bogen (7) einen Hirsch, ein Wildschwein oder einen Leguan; zerlege die Beute mit dem Messer und brate das Fleisch am Lagerfeuer", prog: "", done: (S.inv.roast || 0) > 0 || S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },
     { text: "Erkunde die Insel: See, Berge, Vulkan, Leuchtturm …", prog: foundLandmarks() + "/" + SIGHTS.length, done: foundLandmarks() >= SIGHTS.length },
     { text: "Finde heraus, was hier geschah: Suche Fundstücke in Höhlen, Ruinen und verlassenen Orten", prog: places.log.count() + "/" + places.log.total(), done: places.log.count() >= places.log.total() }
   ];
@@ -6547,6 +7345,10 @@ function buildCount(key) {
     : key === "bed" ? beds.length
     : key === "cabinet" ? cabinets.length
     : key === "well" ? wells.length
+    : key === "furnace" ? furnaces.length
+    : key === "kiln" ? kilns.length
+    : key === "forge" ? forges.length
+    : key === "smokehouse" ? smokehouses.length
     : key === "hut" ? huts.filter(function (h) { return h.kind === "hut"; }).length
     : huts.filter(function (h) { return h.kind === "house"; }).length;
 }
@@ -6565,15 +7367,15 @@ function costHtml(cost) {
    flicker. Hover itself only recolors a fixed-width border. */
 var BUILD_TABS = [
   { id: "tools", label: "Werkzeuge",
-    intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme in Stücke und gibt mehr Holz als die Axt. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
+    intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme, Bogen (7) schießt Pfeile, Speer (8) stößt und wirft, Sichel (9) schneidet Schilf und Gras; Handschaufel, Machete, Bandsäge, Hacke und Sense wählst du mit Q (durchwechseln), im Inventar oder hier per Antippen. Mit der Hacke ackerst du ein Feld um und säst Körner, mit der Sense erntest du reifes Getreide und mähst hohes Gras. Die ganz großen, uralten Riesenbäume lassen sich nur mit der Bandsäge fällen. Äste schneidest du mit der Machete von lebenden Bäumen. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
   { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "parts", label: "Bauteile",
     intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E oder „Bauen“. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
     intro: "Der grüne Ring zeigt, wo das Möbelstück hinkommt. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
-  { id: "supplies", label: "Versorgung", buildings: ["fire"],
-    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten." }
+  { id: "supplies", label: "Versorgung", buildings: ["fire", "furnace", "kiln", "forge", "smokehouse"],
+    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank." }
 ];
 var buildTab = "tools";
 var buildPanelSignature = "";
@@ -6623,9 +7425,7 @@ function vesselBuildCard() {
 }
 function recipeBuildCard(type) {
   var recipe = IA.Catalogs.recipes[type];
-  var option = IA.BirchRules.recipeOption(type, {
-    inv: S.inv, nearFire: !!nearCampfire()
-  });
+  var option = IA.BirchRules.recipeOption(type, craftContext());
   var queued = craftQueue.filter(function (j) {
     return j.kind === "item" && j.type === type;
   }).length;
@@ -6635,7 +7435,17 @@ function recipeBuildCard(type) {
   btn.disabled = !option.enabled;
   var reason = option.reason === "fire"
     ? ' · <span class="need">Nur am Lagerfeuer — geh zu einem Feuer</span>'
-    : option.reason === "vessel"
+    : option.reason === "furnace"
+      ? ' · <span class="need">Nur am Schmelzofen — geh zu einem Ofen</span>'
+      : option.reason === "kiln"
+        ? ' · <span class="need">Nur an der Köhlerei — geh zu einem Meiler</span>'
+        : option.reason === "forge"
+          ? ' · <span class="need">Nur an der Schmiede — geh zu einer Schmiede</span>'
+          : option.reason === "smokehouse"
+            ? ' · <span class="need">Nur am Räucherofen — geh zu einer Räucherkammer</span>'
+            : option.reason === "fuel"
+              ? ' · <span class="need">Brennstoff nötig: ' + (IA.SmokeRules.isSmoked(type) ? "1 Holz oder 1 Holzkohle" : "1 Holzkohle oder 1 Kohle") + '</span>'
+            : option.reason === "vessel"
       ? ' · <span class="need">Tongefäß nötig (3 Lehm)</span>'
       : option.reason === "material" && type === "torch"
         ? ' · <span class="need">Dafür brauchst du 1 Birkenkleber und 1 Holz</span>' : "";
@@ -6643,7 +7453,7 @@ function recipeBuildCard(type) {
     (recipe.yield > 1 ? " ×" + recipe.yield : "") + "</b> " +
     '<span class="cost">' + ((S.inv[type] || 0) > 0
       ? "✓ " + S.inv[type] + " dabei · noch einmal: " : "") +
-    costHtml(recipe.cost) + " · " + recipe.craftTime + " s · einreihbar" +
+    costHtml(option.cost || recipe.cost) + (recipe.fuel && !option.cost ? (type === "brick" ? " + 1 Holz, Holzkohle oder Kohle" : IA.SmokeRules.isSmoked(type) ? " + 1 Holz oder Holzkohle" : " + 1 Holzkohle oder Kohle") : "") + " · " + recipe.craftTime + " s · einreihbar" +
     (queued ? " · ⏳ " + queued + "× in der Warteschlange" : "") + reason +
     "</span><br>" +
     '<span class="cost">' + recipe.desc + "</span></span>";
@@ -6678,8 +7488,16 @@ function buildingBuildCard(key) {
 function refreshBuildPanel(force) {
   var sig = buildTab + partTier + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
     "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," + (S.inv.reed || 0) + "," +
-    (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," + (S.inv.torch || 0) + "," + (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.meat || 0) + "," +
-    (nearCampfire() ? 1 : 0) +
+    (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," + (S.inv.torch || 0) + "," +
+    (S.inv.branch || 0) + "," + (S.inv.grassTuft || 0) + "," + (S.inv.arrow || 0) + "," +
+    (S.inv.brick || 0) + "," + (S.inv.coal || 0) + "," + (S.inv.charcoal || 0) + "," +
+    (S.inv.ironOre || 0) + "," + (S.inv.copperOre || 0) + "," +
+    (S.inv.ironBar || 0) + "," + (S.inv.copperBar || 0) + "," + (S.inv.metalParts || 0) + "," +
+    (S.inv.fish || 0) + "," + (S.inv.meat || 0) + "," + (S.inv.crab || 0) + "," +
+    (S.inv.smokedFish || 0) + "," + (S.inv.smokedMeat || 0) + "," + (S.inv.smokedCrab || 0) + "," +
+    (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.bread || 0) + "," +
+    (nearCampfire() ? 1 : 0) + (nearFurnace() ? 2 : 0) +
+    (nearKiln() ? 4 : 0) + (nearForge() ? 8 : 0) + (nearSmokehouse() ? 16 : 0) +
     "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
     S.tools.equipped +
     "|" + (S.vessel.owned ? S.vessel.water : -1) +
@@ -7066,6 +7884,10 @@ function drawMinimap() {
     }
   });
   campfires.forEach(function (f) { dot(f.x, f.z, 6.5, "#f59a23", "#fff2d8"); });
+  furnaces.forEach(function (f) { dot(f.x, f.z, 6.5, "#b3552e", "#ffe2cc"); });
+  kilns.forEach(function (f) { dot(f.x, f.z, 6.5, "#5d4a33", "#e8dcc2"); });
+  forges.forEach(function (f) { dot(f.x, f.z, 6.5, "#9aa2ab", "#ffffff"); });
+  smokehouses.forEach(function (f) { dot(f.x, f.z, 6.5, "#b5763a", "#fff2d8"); });
   mats.forEach(function (m) { dot(m.x, m.z, 5, "#c2a15a", "#fff2d8"); });
   beds.forEach(function (b) { dot(b.x, b.z, 5.5, "#3e7a8a", "#fff2d8"); });
   huts.forEach(function (h) {
@@ -7209,9 +8031,11 @@ function refreshHUD() {
     : (S.inv.torch || 0) > 0 ? "Fackel anzünden (verbraucht 1, brennt fünf Minuten)"
     : "Keine Fackel dabei — aus 1 Birkenkleber und 1 Holz herstellen (Taste B, Versorgung)";
   $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
-  $("btnLow").textContent = ["Ducken", "Hinlegen", "Aufstehen"][stance.want];
-  $("btnLow").style.display = S.swimming || S.resting || climb ? "none" : "";
   $("btnRest").innerHTML = S.resting ? "Aufstehen <small>X</small>" : "Hinsetzen <small>X</small>";
+  if (typeof stance !== "undefined" && stance) {
+    $("btnLow").textContent = ["Ducken", "Hinlegen", "Aufstehen"][stance.want];
+    $("btnLow").style.display = S.swimming || S.resting || climb ? "none" : "";
+  }
   var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
   $("clockTxt").textContent = "Tag " + S.day + " · " +
     IA.TimeSystem.seasonForDay(S.day) + " · " +
@@ -7219,7 +8043,8 @@ function refreshHUD() {
     " · " + weatherNow.label;
   $("clock").classList.toggle("night", isNight());
   $("btnEat").disabled = S.inv.coconut + S.inv.apple + S.inv.berry +
-    S.inv.fish + S.inv.crab + S.inv.bread + (S.inv.roast || 0) === 0;
+    S.inv.fish + S.inv.crab + (S.inv.meat || 0) + (S.inv.roast || 0) + (S.inv.bread || 0) +
+    (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) === 0;
   var breathRow = $("breathRow");
   if (breathRow) {
     breathRow.style.display = S.swimming || S.diving ? "flex" : "none";
@@ -7247,6 +8072,556 @@ function bumpChip(type) {
   c.classList.remove("bump");
   void c.offsetWidth;
   c.classList.add("bump");
+}
+
+/* ================= Rare finds, rock mining, new tools =================
+   Rare bonus materials drop from smashed boulders and mined rock
+   faces (about 8% per hammer hit). Rock faces never deform: crack
+   marks deepen per spot, a worked-out spot yields little until it
+   regenerates over game days. Bow, spear, sickle, trowel and
+   machete join the belt (7/8/9, then Q cycles to trowel/machete);
+   tall grass slows walking until cut, branches prune off living
+   trees without felling them. */
+var mineSpots = [];
+var crackMeshes = new Map();
+var mineCooldownUntil = 0;
+function crackGeometry(spot) {
+  var hits = Math.max(1, Math.min(10, spot.hits || 1));
+  var rnd = IA.SeededRandom.source(Math.floor((spot.seed || 0.5) * 1e6) + 7);
+  var pos = [];
+  var branches = 2 + hits;
+  for (var b = 0; b < branches; b++) {
+    var ang = (b / branches) * Math.PI * 2 + rnd() * 0.7;
+    var len = 0.25 + hits * 0.09 + rnd() * 0.2;
+    var x = 0, y = 0, steps = 3 + Math.floor(rnd() * 3);
+    for (var i = 0; i < steps; i++) {
+      var nx = x + Math.cos(ang) * len / steps;
+      var ny = y + Math.sin(ang) * len / steps;
+      pos.push(x, y, 0, nx, ny, 0);
+      if (hits >= 4 && rnd() < 0.55) {
+        var bang = ang + (rnd() < 0.5 ? 0.8 : -0.8);
+        pos.push(nx, ny, 0, nx + Math.cos(bang) * len * 0.35,
+          ny + Math.sin(bang) * len * 0.35, 0);
+      }
+      x = nx; y = ny;
+      ang += (rnd() - 0.5) * 0.55;
+    }
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  return geo;
+}
+function refreshCrack(spot) {
+  var old = crackMeshes.get(spot);
+  if (old) {
+    scene.remove(old);
+    old.geometry.dispose();
+    old.material.dispose();
+  }
+  var mesh = new THREE.LineSegments(crackGeometry(spot),
+    new THREE.LineBasicMaterial({ color: 0x1e1a16, transparent: true, opacity: 0.88 }));
+  mesh.position.set(spot.x + (spot.nx || 0) * 0.07, spot.y,
+    spot.z + (spot.nz || 0) * 0.07);
+  mesh.rotation.y = Math.atan2(spot.nx || 0, spot.nz || 1);
+  scene.add(mesh);
+  crackMeshes.set(spot, mesh);
+}
+function refreshAllCracks() {
+  crackMeshes.forEach(function (mesh) {
+    scene.remove(mesh);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  });
+  crackMeshes.clear();
+  mineSpots.forEach(refreshCrack);
+}
+/**
+ * Exposed steep rock face in front of the player, or null.
+ * Buildings, caves, ruins, wrecks, decks and vine rocks are
+ * excluded, as are gentle slopes; swimming/climbing never mine.
+ */
+function rockFaceHere() {
+  if (S.swimming || S.diving || climb || S.resting || !S.grounded) return null;
+  if (!S.tools.hammer || S.tools.equipped !== "hammer") return null;
+  if (places.floorAt(S.px, S.pz, S.py + 0.2) !== null ||
+      raisedFloorAt(S.px, S.pz, S.py + 0.2) !== null) return null;
+  if (places.caveAt(S.px, S.pz, S.py) || parts.near(S.px, S.pz, 2.2)) return null;
+  if (vineRocks.near(S.px, S.pz, 2.0)) return null;
+  if (waterDepthAt(S.px, S.pz) > 0.25) return null;
+  var fx = Math.sin(S.face), fz = Math.cos(S.face);
+  var h0 = groundH(S.px, S.pz);
+  var hNear = groundH(S.px + fx * 1.6, S.pz + fz * 1.6);
+  var hFar = groundH(S.px + fx * 4.2, S.pz + fz * 4.2);
+  var grad = terrain.slopeVectorAt(S.px + fx * 2.2, S.pz + fz * 2.2);
+  var gl = Math.hypot(grad.x, grad.z) || 1;
+  var sample = {
+    slopeAhead: (hFar - hNear) / 2.6,
+    rise: hFar - h0,
+    facing: (grad.x * fx + grad.z * fz) / gl,
+    blocked: false, swimming: false, climbing: false, hammer: true
+  };
+  if (!IA.MiningRules.isRockFace(sample)) return null;
+  return {
+    x: S.px + fx * 1.7, y: S.py + 1.25, z: S.pz + fz * 1.7,
+    nx: -fx, nz: -fz
+  };
+}
+function mineRock(face) {
+  if (!face) return;
+  if (performance.now() < mineCooldownUntil) return;
+  if (S.stamina < 4) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  mineCooldownUntil = performance.now() + 900;
+  beginAction("smash", { x: face.x, z: face.z, r: 0.4, stay: true }, function () {
+    var now = absHours();
+    var spot = IA.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
+    var result = IA.MiningRules.yieldFor(spot, now, Math.random(), Math.random());
+    spot = IA.MiningRules.recordHit(mineSpots, face, now);
+    refreshCrack(spot);
+    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    sfx.smash();
+    chipBurst(face.x, face.y, face.z, 0x8d8a80, 16, 3.2, 2.6);
+    chipBurst(face.x, face.y, face.z, 0xcbbfa8, 8, 1.6, 1.2);
+    if (result.stone > 0) {
+      S.inv.stone += result.stone;
+      S.totals.stone += result.stone;
+      bumpChip("stone");
+    }
+    var tired = IA.MiningRules.exhausted(spot, now);
+    if (result.rare) {
+      gainRare(result.rare);
+      if (result.stone > 0) {
+        setTimeout(function () {
+          toast("Dazu +" + result.stone + " Stein aus der Felswand.");
+        }, 2600);
+      }
+    } else if (result.exhausted || tired) {
+      toast((result.stone > 0 ? "+" + result.stone + " Stein — " : "") +
+        "diese Stelle ist ausgelaugt. Die Risse zeigen es: Hier gibt es " +
+        "kaum noch etwas, bis sich der Fels in ein paar Tagen erholt. " +
+        "Suche dir eine andere Felswand.");
+    } else {
+      toast("+" + result.stone + " Stein — Felsen abgebaut. " +
+        "Die Risse an der Wand werden tiefer.");
+    }
+    refreshHUD();
+    saveGame("action");
+  });
+}
+
+/* Tall grass itself lives in tall-grass.js (fields that can be
+   mown, cut state and regrowth); sickle and machete are registered
+   in TallGrass.TOOLS and yield grass tufts when cutting. */
+/* ---------- Pruning branches ---------- */
+var pruneCuts = {};
+function pruneLeft(tree) {
+  return IA.GrowthRules.pruneLeft(pruneCuts[felledKey(tree)], absHours());
+}
+function refreshPruneVisual(tree) {
+  if (!tree || tree.streamed || !tree.entries) return;
+  var active = IA.GrowthRules.PRUNE_MAX - pruneLeft(tree);
+  var factor = 1 - 0.08 * active;
+  tree.entries.forEach(function (e) {
+    if (!/canopy|frond|pine/i.test(e.part)) return;
+    if (!e._pruneOrig) e._pruneOrig = [e.sx, e.sy, e.sz];
+    e.sx = e._pruneOrig[0] * factor;
+    e.sy = e._pruneOrig[1] * (1 - 0.04 * active);
+    e.sz = e._pruneOrig[2] * factor;
+    if (e.mesh && !tree.felled) writeEntry(e, 1);
+  });
+}
+function pruneBranches(tree) {
+  if (!tree || tree.felled) return;
+  if (pruneLeft(tree) < 1) {
+    toast(tree.label + " ist schon ausgelichtet — die Äste wachsen in ein paar Tagen nach.");
+    sfx.denied();
+    return;
+  }
+  if (S.stamina < 3) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  beginAction("swing", { x: tree.x, z: tree.z, r: trunkRadiusOf(tree) }, function () {
+    if (tree.felled || pruneLeft(tree) < 1) return;
+    var key = felledKey(tree);
+    (pruneCuts[key] = pruneCuts[key] || []).push(absHours());
+    refreshPruneVisual(tree);
+    S.stamina = clamp(S.stamina - 2, 0, 100);
+    S.inv.branch = (S.inv.branch || 0) + 2;
+    bumpChip("branch");
+    noiseBurst(0.18, 2400, 0.16);
+    chipBurst(tree.x, groundH(tree.x, tree.z) + 2.2, tree.z, 0x6fae4e, 14, 2.0, 1.4);
+    var left = pruneLeft(tree);
+    toast("+2 Äste von " + tree.label + " abgeschnitten, ohne ihn zu fällen" +
+      (left > 0 ? " — noch " + left + (left === 1 ? " Mal" : " Mal") + " möglich."
+        : " — jetzt ist er ausgelichtet, die Äste wachsen nach."));
+    refreshHUD();
+    saveGame("action");
+  });
+}
+
+/* ---------- Hunting: bow, spear, projectiles ---------- */
+var projectiles = [];
+var thrownSpear = null;
+function projectileMesh(kind) {
+  var g = new THREE.Group();
+  var shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.012, 0.012, kind === "spear" ? 1.7 : 0.72, 6),
+    mat(0x9a6b3f, 0.85, true));
+  shaft.rotation.x = Math.PI / 2;
+  var tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 6),
+    mat(0xb9c2c9, 0.4, true));
+  tip.rotation.x = Math.PI / 2;
+  tip.position.z = kind === "spear" ? 0.9 : 0.42;
+  g.add(shaft, tip);
+  scene.add(g);
+  return g;
+}
+function aimDirection() {
+  var flat = Math.cos(S.pitch);
+  return {
+    x: -Math.sin(S.yaw) * flat,
+    y: -Math.sin(S.pitch) + 0.06,
+    z: -Math.cos(S.yaw) * flat
+  };
+}
+function launchProjectile(kind, speed, velocity) {
+  var dir = aimDirection();
+  var len = Math.hypot(dir.x, dir.y, dir.z) || 1;
+  S.face = Math.atan2(dir.x, dir.z);
+  var p = {
+    kind: kind,
+    x: S.px + dir.x * 0.6, y: S.py + 1.45, z: S.pz + dir.z * 0.6,
+    vx: velocity ? velocity.x : dir.x / len * speed,
+    vy: velocity ? velocity.y : dir.y / len * speed,
+    vz: velocity ? velocity.z : dir.z / len * speed,
+    mesh: projectileMesh(kind), life: 6, stuck: false
+  };
+  projectiles.push(p);
+  return p;
+}
+function shootBow() {
+  if (!S.tools.bow || S.tools.equipped !== "bow") return;
+  if ((S.inv.arrow || 0) < 1) {
+    toast("Keine Pfeile mehr. Stelle Pfeile aus 1 Ast, 1 Stein und 1 Grasbüschel her (Taste B, Versorgung) — das ergibt 3 Stück.");
+    sfx.denied();
+    return;
+  }
+  if (S.stamina < 2) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  beginAction("shoot", { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, function () {
+    if ((S.inv.arrow || 0) < 1) return;
+    S.inv.arrow -= 1;
+    S.stamina = clamp(S.stamina - 1.2, 0, 100);
+    noiseBurst(0.12, 1800, 0.14);
+    launchProjectile("arrow", 34);
+    refreshHUD();
+    saveGame("action");
+  });
+}
+function nearestAnimal(maxDist, frontOnly) {
+  var best = null, bestD = maxDist;
+  wildlife.list().forEach(function (a) {
+    if (a.dead || a.flight) return;
+    var at = a.brain || a;
+    var d = Math.hypot(at.x - S.px, at.z - S.pz);
+    if (d >= bestD) return;
+    if (frontOnly && d > 0.01) {
+      var dot = ((at.x - S.px) * Math.sin(S.face) +
+        (at.z - S.pz) * Math.cos(S.face)) / d;
+      if (dot < 0.35) return;
+    }
+    bestD = d;
+    best = a;
+  });
+  return best;
+}
+function animalCentre(a) {
+  var at = a.brain || a;
+  var y = a.y != null ? a.y : groundH(at.x, at.z);
+  return { x: at.x, y: y + 0.75 * (a.size || 1), z: at.z };
+}
+var GAME_NAMES = { deer: "Hirsch", boar: "Wildschwein", iguana: "Leguan" };
+/** Game animals as the hunting rules see them. */
+function gameAround() {
+  return wildlife.list().filter(function (a) { return a.brain && IA.Hunt.isGame(a.kind); }).map(function (a) {
+    return { ref: a, kind: a.kind, size: a.size, dead: a.dead, x: a.brain.x,
+      y: a.y == null ? groundH(a.brain.x, a.brain.z) : a.y, z: a.brain.z,
+      heading: a.brain.heading, speed: a.brain.speed };
+  });
+}
+/** A carcass at the feet comes first: butcher it with the knife. */
+function huntAction(act) {
+  if (S.swimming || climb || S.resting || !S.grounded) return null;
+  var near = null, least = 2.2;
+  gameAround().forEach(function (a) {
+    var d = Math.hypot(a.x - S.px, a.z - S.pz);
+    if (a.dead && d < least && Math.abs(a.y - S.py) < 2) { least = d; near = a; }
+  });
+  if (!near) return null;
+  var name = GAME_NAMES[near.kind], can = S.tools.knife;
+  return { kind: can ? "butcher" : "info", animal: near.ref,
+    label: name + (can ? " zerlegen" : ""), x: near.x, z: near.z, ringScale: 1.2,
+    prompt: can ? "<b>E</b> — " + name + " zerlegen"
+      : name + ": zum Zerlegen brauchst du ein Messer (Taste <b>B</b>)",
+    info: "Zum Zerlegen brauchst du ein Messer (1 Holz, 1 Stein — Taste B)." };
+}
+function butcher(animal) {
+  beginAction("pick", { x: animal.brain.x, z: animal.brain.z, r: 0.35 }, function () {
+    if (!animal.dead || animal.gone) return;
+    animal.gone = true;
+    var meat = IA.Hunt.meatOf(animal);
+    hunt.take(animal.herd, absHours());
+    wildlife.remove(animal);
+    S.inv.meat = (S.inv.meat || 0) + meat;
+    discoverItem("meat");
+    bumpChip("meat");
+    sfx.pickup();
+    toast("+" + meat + " rohes Fleisch — brate es am Lagerfeuer oder räuchere es im Räucherofen.");
+    refreshHUD();
+    saveGame("action");
+  });
+}
+function hitAnimal(a, damage, from, weapon) {
+  if (!a || a.dead) return;
+  if (IA.Hunt.isGame(a.kind)) {
+    /* Deer, boar and iguana: a hit on a calm animal counts more, and
+       the body stays lying there to be butchered with the knife. */
+    var calm = a.brain && a.brain.state !== "flee" && a.brain.state !== "alert";
+    var down = weapon ? IA.Hunt.wound(a, weapon, calm)
+      : (a.life = (a.life == null ? IA.Hunt.GAME[a.kind].life : a.life) - 30) <= 0;
+    var centre0 = animalCentre(a);
+    chipBurst(centre0.x, centre0.y, centre0.z, 0xb8433a, 10, 1.6, 1.4);
+    noiseBurst(0.12, 300, 0.3);
+    if (down) {
+      wildlife.fell(a);
+      recordDiscovery("milestone", "hunt", "Erstes Tier erlegt");
+      toast(GAME_NAMES[a.kind] + " erlegt. " + (S.tools.knife
+        ? "Mit E zerlegst du die Beute."
+        : "Zum Zerlegen brauchst du ein Messer (Taste B)."));
+    } else {
+      if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
+      toast("Getroffen! " + (a.kind === "boar"
+        ? "Das Wildschwein flieht verletzt."
+        : "Der " + GAME_NAMES[a.kind] + " flieht verletzt."));
+    }
+    wildlife.scare(a.brain.x, a.brain.z, 14);
+    refreshHUD();
+    saveGame("action");
+    return;
+  }
+  if (a.hp == null) a.hp = IA.HuntingRules.HEALTH[a.kind] || 2;
+  a.hp -= damage;
+  if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
+  var centre = animalCentre(a);
+  chipBurst(centre.x, centre.y, centre.z, 0xb8433a, 10, 1.6, 1.4);
+  if (a.hp > 0) {
+    toast("Getroffen! Das Tier flieht — noch ein Treffer wäre nötig.");
+    return;
+  }
+  a.dead = true;
+  if (a.model && a.model.root) a.model.root.visible = false;
+  var loot = IA.HuntingRules.lootFor(a.kind);
+  var names = { deer: "Reh", boar: "Wildschwein", monkey: "Affe",
+    iguana: "Leguan", macaw: "Ara", fish: "Fisch" };
+  Object.keys(loot).forEach(function (type) {
+    S.inv[type] = (S.inv[type] || 0) + loot[type];
+    bumpChip(type);
+    if (type === "meat") discoverItem("meat");
+  });
+  sfx.pickup();
+  toast((names[a.kind] || "Tier") + " erlegt: +" +
+    Object.keys(loot).map(function (t) {
+      return loot[t] + " " + ITEMS[t].label;
+    }).join(", ") + ".");
+  recordDiscovery("milestone", "hunt", "Erstes Tier erlegt");
+  refreshHUD();
+  saveGame("action");
+}
+function throwSpear() {
+  if (!S.tools.spear || S.tools.equipped !== "spear" || thrownSpear) return;
+  if (S.stamina < 3) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  beginAction("throw", { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, function () {
+    S.stamina = clamp(S.stamina - 2, 0, 100);
+    noiseBurst(0.14, 1400, 0.12);
+    /* Looking at game in reach: the throw is aimed at it, leading a
+       running animal; nobody throws exactly the same twice. */
+    var dir = aimDirection(), len = Math.hypot(dir.x, dir.y, dir.z) || 1;
+    var from = { x: S.px + dir.x / len * 0.6, y: S.py + 1.45, z: S.pz + dir.z / len * 0.6 };
+    var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, S.face, "spear", gameAround());
+    var velocity = game && IA.Hunt.aim(from, game, "spear");
+    if (velocity) {
+      var off = (Math.random() + Math.random() - 1) * 0.018;
+      velocity = { x: velocity.x + velocity.z * off,
+        y: velocity.y + (Math.random() - 0.5) * 0.3,
+        z: velocity.z - velocity.x * off };
+    }
+    thrownSpear = launchProjectile("spear", 26, velocity);
+    refreshToolVisibility();
+    saveGame("action");
+  });
+}
+function thrustSpear(a) {
+  if (!a || thrownSpear) return;
+  beginAction("thrust", { x: (a.brain || a).x, z: (a.brain || a).z, r: 0.5 }, function () {
+    S.stamina = clamp(S.stamina - 1.6, 0, 100);
+    noiseBurst(0.12, 1200, 0.14);
+    if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < 3.2) {
+      hitAnimal(a, IA.HuntingRules.DAMAGE.spearMelee);
+    } else {
+      toast("Daneben — das Tier ist schon weg.");
+    }
+    refreshHUD();
+  });
+}
+function retrieveSpear() {
+  if (!thrownSpear || !thrownSpear.stuck) return;
+  var p = thrownSpear;
+  beginAction("pick", { x: p.x, z: p.z, r: 0.2 }, function () {
+    scene.remove(p.mesh);
+    projectiles = projectiles.filter(function (q) { return q !== p; });
+    thrownSpear = null;
+    equipTool("spear", false);
+    refreshToolVisibility();
+    sfx.pickup();
+    toast("Speer wieder aufgehoben.");
+    refreshHUD();
+    saveGame("action");
+  });
+}
+function updateProjectiles(dt) {
+  for (var i = projectiles.length - 1; i >= 0; i--) {
+    var p = projectiles[i];
+    if (p.stuck) continue;
+    p.life -= dt;
+    var steps = 3;
+    var done = false;
+    for (var step = 0; step < steps && !done; step++) {
+      IA.HuntingRules.stepProjectile(p, dt / steps);
+      var hit = null;
+      wildlife.list().forEach(function (a) {
+        if (hit || a.dead) return;
+        var centre = animalCentre(a);
+        if (IA.HuntingRules.hitsSphere(p, centre, 0.85 * (a.size || 1) + 0.25)) hit = a;
+      });
+      if (hit) {
+        hitAnimal(hit, p.kind === "spear"
+          ? IA.HuntingRules.DAMAGE.spearThrow : IA.HuntingRules.DAMAGE.bow,
+          { x: S.px, z: S.pz }, p.kind === "spear" ? "spear" : "bow");
+        done = true;
+        break;
+      }
+      var wl = waterLevelAt(p.x, p.z);
+      if (p.y <= wl && wl > groundH(p.x, p.z)) {
+        var seen = seaLife.visibleFishNear(p.x, p.z, 1.5);
+        if (seen.count > 0) {
+          S.inv.fish = (S.inv.fish || 0) + 1;
+          S.totals.sea = (S.totals.sea || 0) + 1;
+          bumpChip("fish");
+          seaLife.scatterFish(p.x, p.z, 4, true, performance.now() / 1000);
+          sfx.splash();
+          toast("+1 Fisch getroffen!");
+          refreshHUD();
+          saveGame("action");
+        } else {
+          sfx.splash();
+          chipBurst(p.x, wl + 0.1, p.z, 0x9fd4e8, 8, 1.4, 1.6);
+        }
+        done = true;
+        break;
+      }
+      if (p.y <= groundH(p.x, p.z) + 0.05) {
+        chipBurst(p.x, p.y + 0.1, p.z, 0x9a8a72, 7, 1.4, 1.2);
+        wildlife.scare(p.x, p.z, 9);
+        done = true;
+        break;
+      }
+    }
+    p.mesh.position.set(p.x, p.y, p.z);
+    p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+    if (done || p.life <= 0) {
+      if (p.kind === "spear") {
+        p.stuck = true;
+        p.y = Math.max(p.y, groundH(p.x, p.z) + 0.35);
+        p.mesh.position.set(p.x, p.y, p.z);
+        toast("Der Speer steckt fest — gehe hin und hebe ihn mit E wieder auf.");
+        saveGame("action");
+      } else {
+        scene.remove(p.mesh);
+        projectiles.splice(i, 1);
+      }
+    }
+  }
+}
+
+/* ---------- Sickle, trowel ---------- */
+function cutReedWith(clump, tool) {
+  if (tool === "sickle") {
+    if (!clump || reedBeds.isCut(clump.id)) return;
+    if (S.stamina < 2) {
+      toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+      sfx.denied();
+      return;
+    }
+    beginAction("swing", { x: clump.x, z: clump.z, r: 0.2 }, function () {
+      var got = reedBeds.cut(clump.id, absHours());
+      if (!got) return;
+      showReeds([clump]);
+      S.stamina = clamp(S.stamina - 1, 0, 100);
+      S.inv.reed = (S.inv.reed || 0) + got + 1;
+      S.inv.grassTuft = (S.inv.grassTuft || 0) + 1;
+      bumpChip("reed");
+      bumpChip("grassTuft");
+      noiseBurst(0.18, 3200, 0.14);
+      chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 10, 1.4, 1.4);
+      toast("+" + (got + 1) + " Schilf und +1 Grasbüschel — die Sichel schneidet schneller und gibt mehr.");
+      refreshHUD();
+      saveGame("action");
+    });
+    return;
+  }
+  cutReed(clump);
+}
+function trowelDig() {
+  if (!S.tools.trowel || S.tools.equipped !== "trowel") return;
+  if (S.swimming || climb) {
+    toast("Hier kannst du nicht graben.");
+    sfx.denied();
+    return;
+  }
+  if (S.stamina < 2) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  var spot = digSpot();
+  beginAction("trowel", { x: spot.x, z: spot.z, r: 0 }, function () {
+    S.stamina = clamp(S.stamina - 1.2, 0, 100);
+    chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
+    var clay = findClay(spot.x, spot.z, false);
+    if (clay > 0) {
+      toast("Lehm gefunden! +" + clay + " Lehm — mit der Handschaufel ganz ohne großes Loch.");
+    } else if (Math.random() < 0.3) {
+      S.inv.grassTuft = (S.inv.grassTuft || 0) + 1;
+      bumpChip("grassTuft");
+      toast("+1 Grasbüschel ausgegraben.");
+    } else {
+      toast("Nur Erde. Für ein richtiges Loch oder einen Brunnen brauchst du die große Schaufel (Taste 2).");
+    }
+    refreshHUD();
+    saveGame("action");
+  });
 }
 
 /* ================= Actions ================= */
@@ -7309,32 +8684,41 @@ function pickNut(palm) {
 function eat(type) {
   if (S.mode !== "playing" || S.sleeping) return;
   if (type && !IA.ForageRules.isEdible(type) &&
-      ["coconut", "apple", "berry", "fish", "crab", "bread", "roast"].indexOf(type) < 0) {
-    toast(type === "meat" ? "Rohes Fleisch isst du lieber nicht — brate es am Lagerfeuer." : "Den Fliegenpilz isst du lieber nicht — er ist giftig!");
+      ["coconut", "apple", "berry", "fish", "crab", "meat", "roast", "bread",
+       "smokedFish", "smokedMeat", "smokedCrab"].indexOf(type) < 0) {
+    toast("Den Fliegenpilz isst du lieber nicht — er ist giftig!");
     sfx.denied();
     return;
   }
-  if (!type) type = S.inv.fish > 0 ? "fish" : S.inv.coconut > 0 ? "coconut"
+  if (!type) type = S.inv.smokedMeat > 0 ? "smokedMeat" : S.inv.roast > 0 ? "roast" : S.inv.smokedFish > 0 ? "smokedFish"
+    : S.inv.smokedCrab > 0 ? "smokedCrab"
+    : S.inv.meat > 0 ? "meat" : S.inv.fish > 0 ? "fish" : S.inv.coconut > 0 ? "coconut"
     : S.inv.crab > 0 ? "crab" : S.inv.porcini > 0 ? "porcini"
     : S.inv.parasol > 0 ? "parasol" : S.inv.chanterelle > 0 ? "chanterelle"
     : S.inv.russula > 0 ? "russula" : S.inv.apple > 0 ? "apple"
-    : S.inv.berry > 0 ? "berry" : S.inv.roast > 0 ? "roast" : S.inv.bread > 0 ? "bread" : null;
+    : S.inv.berry > 0 ? "berry" : S.inv.bread > 0 ? "bread" : null;
   if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Äpfel oder Beeren — oder fange einen Fisch!"); sfx.denied(); return; }
   if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
   S.inv[type]--;
   S.totals.eaten++;
-  var gain = type === "bread" ? 45 : type === "roast" ? 40 : type === "fish" ? 36 : type === "coconut" ? 30
-    : type === "crab" ? 24 : type === "porcini" ? 22
+  /* Smoked food is far more filling than the same piece raw. */
+  var gain = IA.SmokeRules.hunger(type) || (type === "bread" ? 45 : type === "roast" ? 40 : type === "coconut" ? 30
+    : type === "porcini" ? 22
     : type === "parasol" ? 20 : type === "chanterelle" ? 18
-    : type === "russula" ? 14 : (type === "apple" ? 20 : 16);
+    : type === "russula" ? 14 : (type === "apple" ? 20 : 16));
   S.hunger = clamp(S.hunger + gain, 0, 100);
   S.thirst = clamp(S.thirst + (type === "bread" || type === "roast" ? 0 : type === "coconut" ? 14 : type === "apple" ? 7 : 5), 0, 100);
-  S.health = clamp(S.health + (type === "roast" ? 12 : type === "fish" || type === "bread" ? 8 : type === "coconut" ? 7
+  S.health = clamp(S.health + (IA.SmokeRules.isSmoked(type) || type === "roast" ? 12
+    : type === "fish" || type === "bread" ? 8 : type === "coconut" ? 7
     : type === "crab" ? 6 : (type === "apple" ? 5 : 4)), 0, 100);
   sfx.eat();
   beginAction("eat");
-  toast(type === "roast" ? "Braten gegessen. Das gibt Kraft!"
-    : type === "bread" ? "Brot gegessen. Frisch gebacken und richtig sättigend!"
+  toast(type === "bread" ? "Brot gegessen. Frisch gebacken und richtig sättigend!"
+    : type === "smokedMeat" ? "Geräuchertes Fleisch gegessen. Deutlich sättigender als roh!"
+    : type === "smokedFish" ? "Geräucherter Fisch gegessen. Deutlich sättigender als roh!"
+    : type === "smokedCrab" ? "Geräucherter Krebs gegessen. Deutlich sättigender als roh!"
+    : type === "roast" ? "Braten gegessen. Das gibt Kraft!"
+    : type === "meat" ? "Rohes Fleisch gegessen. Kräftig und gut — gebraten wäre es besser!"
     : type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
     : type === "crab" ? "Krebs gegessen. Knackig und gut."
     : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
@@ -7746,8 +9130,8 @@ function updateFishing(dt, tNow) {
   pos.needsUpdate = true;
 }
 
-var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, hut: 7.8, house: 10.2, well: 5.4 };
-var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, hut: 5.6, house: 7.2, well: 2.1 };
+var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, hut: 7.8, house: 10.2, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4 };
+var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1 };
 function buildSpot(key) {
   var inside = IA.Catalogs.buildings[key] && ["mat", "bed", "cabinet"].indexOf(key) >= 0 && floorSpot(key);
   if (inside) return inside;
@@ -7809,6 +9193,10 @@ function spotValid(spot, key) {
     return !IA.PitRules.isPatch(h);
   }), spot, radius + 1.6)) return false;
   if (anyNear(wells, spot, radius + 2.1)) return false;
+  if (anyNear(furnaces, spot, radius + 2.0)) return false;
+  if (anyNear(kilns, spot, radius + 2.2)) return false;
+  if (anyNear(forges, spot, radius + 2.4)) return false;
+  if (anyNear(smokehouses, spot, radius + 2.1)) return false;
   if (anyNear(cabinets, spot, radius + 1.9)) return false;
   for (i = 0; i < boulders.length; i++) {
     if (boulders[i].hitsLeft > 0 &&
@@ -7841,7 +9229,11 @@ function tryBuild(key) {
   if (missingTools.length) {
     toast("Für " + (key === "bed" ? "ein Bett" : key === "hut" ? "eine Hütte"
         : key === "cabinet" ? "einen Schrank"
-        : key === "well" ? "einen Brunnen" : "ein Haus") +
+        : key === "well" ? "einen Brunnen"
+        : key === "furnace" ? "einen Schmelzofen"
+        : key === "kiln" ? "eine Köhlerei"
+        : key === "forge" ? "eine Schmiede"
+        : key === "smokehouse" ? "einen Räucherofen" : "ein Haus") +
       " brauchst du noch: " + missingTools.join(" und ") +
       ". Stelle die Werkzeuge im Reiter „Werkzeuge“ her.");
     sfx.denied();
@@ -7863,7 +9255,7 @@ function tryBuild(key) {
   clearFelledTrees(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.4);
   forestStreamer.addExclusion(spot.x, spot.z,
     key === "fire" ? 3.2 : key === "mat" ? 3.0 : key === "bed" ? 3.6 :
-    key === "cabinet" ? 3.4 : key === "well" ? 3.8 : 8.6);
+    key === "cabinet" ? 3.4 : key === "well" ? 3.8 : key === "furnace" ? 3.6 : key === "kiln" ? 4.0 : key === "forge" ? 4.2 : key === "smokehouse" ? 3.9 : 8.6);
   var rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
   startLargeBuild(key, spot, rotToPlayer);
   if (b.hammer) {
@@ -7891,7 +9283,7 @@ function beginAction(type, target, onImpact) {
     return;
   }
   endResting();
-  if (stance.want === 2) stance.set(1);   // nobody works lying down
+  if (typeof stance !== "undefined" && stance && stance.want === 2) stance.set(1);   // nobody works lying down
   var reach = IA.PlayerAnimation.reachFor(type, target && target.r || 0);
   playerAction = {
     type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false,
@@ -8032,6 +9424,7 @@ function refreshStoragePanel() {
   var wrap = $("storageRows");
   wrap.innerHTML = "";
   IA.CabinetStorage.ITEMS.forEach(function (type) {
+    if (!IA.ItemCatalog.isKnown(knownItems(), type)) return;
     var carried = S.inv[type];
     var stored = storage.contents[type];
     var fits = storage.freeCapacityFor(type);
@@ -8618,7 +10011,7 @@ function updateStorm(dt) {
 /** Any tree around that can fall without hitting the player or a building. */
 function stormVictim() {
   var wind = weatherView.uniforms.uWind.value, blows = Math.atan2(wind.x, wind.y), reach = 130;
-  var keep = [{ x: S.px, z: S.pz, r: 4 }].concat([].concat(huts, mats, beds, wells, cabinets, campfires, holes).map(function (b) {
+  var keep = [{ x: S.px, z: S.pz, r: 4 }].concat([].concat(huts, mats, beds, wells, cabinets, campfires, holes, furnaces, kilns, forges, smokehouses).map(function (b) {
     return { x: b.x, z: b.z, r: Math.max(b.w || 0, b.d || 0) / 2 + 3 };
   }));
   function near(t) { return !t.felled && !t.removed && Math.hypot(t.x - S.px, t.z - S.pz) < reach; }
@@ -8683,13 +10076,14 @@ function nearestWindfall() {
 }
 /** One cut with axe or saw: a segment comes off, wood goes in. */
 function cutWindfall(at) {
-  var tool = S.tools.equipped === "saw" ? "saw" : "axe";
+  var tool = S.tools.equipped === "bandsaw" ? "bandsaw"
+    : S.tools.equipped === "saw" ? "saw" : "axe";
   if (S.stamina < 4) {
     toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
     sfx.denied();
     return;
   }
-  beginAction("chop", chopSpot(at, at.r), function () {
+  beginAction(tool === "bandsaw" ? "bandsaw" : "chop", chopSpot(at, at.r), function () {
     var left, total, totalWood, label;
     if (at.kind === "tree") {
       var rec = at.rec;
@@ -8776,9 +10170,15 @@ toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
     S.inv.stone += gained;
     S.totals.stone += gained;
     bumpChip("stone");
+    var rare = IA.RareDropRules.roll(Math.random(), 1);
     chipBurst(playerAction.hitX, S.py + 1.25, playerAction.hitZ, 0x8d8a80, 16, 3.6, 3.0);
     updateBoulderVisual(b);
-    if (b.hitsLeft <= 0) {
+    if (rare) {
+      gainRare(rare);
+      setTimeout(function () {
+        toast("Dazu +" + gained + " Stein aus dem Felsen.");
+      }, 2600);
+    } else if (b.hitsLeft <= 0) {
       toast("+" + gained + " Stein — der Felsen ist komplett zertrümmert!");
       sfx.fell();
     } else {
@@ -8898,138 +10298,26 @@ function cutTallGrass(spot) {
     sfx.denied();
     return;
   }
-  beginAction(S.tools.equipped === "scythe" ? "mow" : "cut", { x: spot.x, z: spot.z, r: 0.3, stay: true }, function () {
-    if (!tallGrass.cut(spot.x, spot.z, tool.radius, absHours())) return;
+  var toolName = S.tools.equipped;
+  beginAction(toolName === "scythe" ? "mow" : toolName === "knife" ? "cut" : "swing",
+      { x: spot.x, z: spot.z, r: 0.3, stay: true }, function () {
+    var area = tallGrass.cut(spot.x, spot.z, tool.radius, absHours());
+    if (!area) return;
     tallGrassView.replant(spot.x, spot.z, tool.radius);
     S.stamina = clamp(S.stamina - tool.stamina, 0, 100);
     noiseBurst(0.18, 3200, 0.14);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.6, spot.z, 0xb0a860, 12, 1.4, 1.5);
-    refreshHUD();
-    saveGame("action");
-  });
-}
-/* ================= Hunting =================
-   Rules and flight in hunting.js, the animals in wildlife.js. A thrown spear
-   leaves the belt and lies in the world until somebody walks up to it. */
-var GAME_NAMES = { deer: "Hirsch", boar: "Wildschwein", iguana: "Leguan" };
-var spears = [], spearUp = new THREE.Vector3(0, 1, 0), spearWay = new THREE.Vector3();
-/** Animals as the hunting rules see them. */
-function gameAround() {
-  return wildlife.list().filter(function (a) { return a.brain && IA.Hunt.isGame(a.kind); }).map(function (a) {
-    return { ref: a, kind: a.kind, size: a.size, dead: a.dead, x: a.brain.x, y: a.y == null ? groundH(a.brain.x, a.brain.z) : a.y, z: a.brain.z, heading: a.brain.heading, speed: a.brain.speed };
-  });
-}
-/** Carcass at the feet or an animal to throw at; act: what E would do otherwise. */
-function huntAction(act) {
-  if (S.swimming || climb || S.resting || !S.grounded) return null;
-  var armed = S.tools.equipped === "spear" && S.tools.spear, list = gameAround(), near = null, least = 2.2;
-  list.forEach(function (a) {
-    var d = Math.hypot(a.x - S.px, a.z - S.pz);
-    if (a.dead && d < least && Math.abs(a.y - S.py) < 2) { least = d; near = a; }
-  });
-  if (near) {
-    var name = GAME_NAMES[near.kind], can = S.tools.knife;
-    return { kind: can ? "butcher" : "info", animal: near.ref, label: name + (can ? " zerlegen" : ""), x: near.x, z: near.z, ringScale: 1.2,
-      prompt: can ? "<b>E</b> — " + name + " zerlegen" : name + ": zum Zerlegen brauchst du ein Messer (Taste <b>B</b>)",
-      info: "Zum Zerlegen brauchst du ein Messer (1 Holz, 1 Stein — Taste B)." };
-  }
-  if (!armed) return null;
-  var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, S.face, "spear", list);
-  if (game) return { kind: "throw", animal: game.ref, label: "Speer werfen", x: game.x, z: game.z, ringScale: 1.1,
-    prompt: "<b>E</b> — Speer werfen: " + GAME_NAMES[game.kind] + ", " + Math.round(Math.hypot(game.x - S.px, game.z - S.pz)) + " m" };
-  return act ? null : { kind: "throw", animal: null, label: "Speer werfen", x: S.px + Math.sin(S.face) * 9, z: S.pz + Math.cos(S.face) * 9, ringScale: 0.8, prompt: "<b>E</b> — Speer werfen" };
-}
-function throwSpear(animal) {
-  if (!S.tools.spear || tooTiredFor(4)) return;
-  var far = { x: S.px + Math.sin(S.face) * 9, z: S.pz + Math.cos(S.face) * 9, stay: true };
-  beginAction("throw", animal ? { x: animal.brain.x, z: animal.brain.z, stay: true } : far, function () {
-    if (!S.tools.spear) return;
-    var sin = Math.sin(S.face), cos = Math.cos(S.face), from = { x: S.px + sin * 0.6 - cos * 0.2, y: S.py + 1.66, z: S.pz + cos * 0.6 + sin * 0.2 };
-    var game = animal && !animal.dead && gameAround().filter(function (a) { return a.ref === animal; })[0], speed = IA.Hunt.WEAPONS.spear.speed;
-    var v = game && IA.Hunt.aim(from, game, "spear") || { x: sin * speed * 0.98, y: speed * 0.18, z: cos * speed * 0.98 };
-    /* Nobody throws exactly the same twice. */
-    var off = (Math.random() + Math.random() - 1) * 0.018, vx = v.x + v.z * off, vz = v.z - v.x * off;
-    var mesh = IA.PlayerModel.createTool(THREE, "spear");
-    mesh.traverse(function (o) { if (o.isMesh) o.castShadow = true; });
-    scene.add(mesh);
-    spears.push({ mesh: mesh, flight: new IA.Hunt.Missile("spear", from, { x: vx, y: v.y + (Math.random() - 0.5) * 0.3, z: vz }) });
-    S.tools.spear = false;
-    S.tools.equipped = "hand";
-    S.stamina = clamp(S.stamina - 4, 0, 100);
-    noiseBurst(0.16, 1500, 0.16);
-    refreshToolBelt();
-    refreshToolVisibility();
-    refreshHUD();
-  });
-}
-/** Is something solid in the way at this height? */
-function solidAt(x, y, z) {
-  var hit = !places.boxes.open(x, y, z, 0.03) || !!vineRocks.near(x, z, 0);
-  if (!hit) collisionGrid.near(x, z, function (c) {
-    if (!hit && !c.soft && IA.CollisionGrid.distance(c, x, z) < 0 && (c.top ? y < c.top(x, z) : y < groundH(x, z) + 6)) hit = true;
-  });
-  return hit;
-}
-function updateSpears(dt) {
-  if (!spears.length) return;
-  var world = null;
-  for (var i = spears.length - 1; i >= 0; i--) {
-    var s = spears[i], f = s.flight, m = s.mesh;
-    if (f) {
-      world = world || { ground: groundH, solid: solidAt, animals: gameAround(), water: function (x, z) { var depth = waterDepthAt(x, z); return depth > 0 ? groundH(x, z) + depth : -Infinity; } };
-      var wet = f.wet, hit = f.step(dt, world);
-      if (f.wet && !wet) { chipBurst(f.x, f.y + 0.1, f.z, 0xdff4ff, 14, 1.6, 2.2); noiseBurst(0.2, 900, 0.14); }
-      m.quaternion.setFromUnitVectors(spearUp, spearWay.set(f.vx, f.vy, f.vz).normalize());
-      if (hit) {
-        s.flight = null;
-        if (hit.animal) spearHits(hit.animal);
-        else if (!f.wet) { noiseBurst(0.08, hit.solid ? 900 : 400, 0.22); wildlife.scare(f.x, f.z, 9); }
-        /* It ends up slanting in the ground, point down. */
-        if (!hit.ground) spearWay.set(f.vx * 0.3, -6, f.vz * 0.3).normalize();
-        else if (spearWay.y > -0.35) { spearWay.y = -0.35; spearWay.normalize(); }
-        m.quaternion.setFromUnitVectors(spearUp, spearWay);
-        f.y = groundH(f.x, f.z);
-        m.position.set(f.x, f.y, f.z).addScaledVector(spearWay, -0.90);
-        s.x = f.x; s.y = f.y; s.z = f.z;
-      } else m.position.set(f.x, f.y, f.z).addScaledVector(spearWay, -0.97);
-    } else if (!S.tools.spear && S.mode === "playing" && !climb && Math.hypot(s.x - S.px, s.z - S.pz) < 1.3 && Math.abs(s.y - S.py) < 2) {
-      scene.remove(m);
-      spears.splice(i, 1);
-      S.tools.spear = true;
-      if (inDeepWater()) S.tools.stowed = S.tools.stowed || "spear";
-      else if (S.tools.equipped === "hand") S.tools.equipped = "spear";
-      sfx.pickup();
-      toast("Speer aufgehoben.");
-      refreshToolBelt();
-      refreshToolVisibility();
-      saveGame("action");
+    var got = Math.max(1, Math.round(area / (toolName === "sickle" ? 2.2 : 3.2)));
+    S.inv.grassTuft = (S.inv.grassTuft || 0) + got;
+    bumpChip("grassTuft");
+    var extra = "";
+    if (toolName === "machete" && Math.random() < 0.3) {
+      S.inv.branch = (S.inv.branch || 0) + 1;
+      bumpChip("branch");
+      extra = " und +1 Ast";
     }
-  }
-}
-function clearSpears() {
-  spears.forEach(function (s) { scene.remove(s.mesh); });
-  spears = [];
-}
-function spearHits(game) {
-  var a = game.ref, calm = a.brain.state !== "flee" && a.brain.state !== "alert", down = IA.Hunt.wound(a, "spear", calm);
-  noiseBurst(0.12, 300, 0.3);
-  if (down) {
-    wildlife.fell(a);
-    toast(GAME_NAMES[a.kind] + " erlegt. " + (S.tools.knife ? "Mit E zerlegst du die Beute." : "Zum Zerlegen brauchst du ein Messer (Taste B)."));
-  } else toast("Getroffen! " + (a.kind === "boar" ? "Das Wildschwein flieht verletzt." : "Der " + GAME_NAMES[a.kind] + " flieht verletzt."));
-  wildlife.scare(a.brain.x, a.brain.z, 14);
-}
-function butcher(animal) {
-  beginAction("pick", { x: animal.brain.x, z: animal.brain.z, r: 0.35 }, function () {
-    if (!animal.dead || animal.gone) return;
-    animal.gone = true;
-    var meat = IA.Hunt.meatOf(animal);
-    hunt.take(animal.herd, absHours());
-    wildlife.remove(animal);
-    S.inv.meat = (S.inv.meat || 0) + meat;
-    bumpChip("meat");
-    sfx.pickup();
-    toast("+" + meat + " rohes Fleisch — brate es am Lagerfeuer.");
+    toast("+" + got + " Grasbüschel" + extra +
+      " — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.");
     refreshHUD();
     saveGame("action");
   });
@@ -9095,7 +10383,7 @@ function fieldAction(act) {
   if (!tool && (found = farm.ripeNear(S.px + fx, S.pz + fz, 1.2, now))) {
     if (act && act.kind !== "info") return null;
     return { kind: S.tools.scythe ? "equipScythe" : "info", label: S.tools.scythe ? "Sense nehmen" : "Reifes Getreide", x: found.x, z: found.z, ringScale: 0.9,
-      prompt: S.tools.scythe ? "<b>8</b> — Sense nehmen und Getreide ernten" : "Reifes Getreide: zum Ernten brauchst du eine Sense (Taste <b>B</b>)",
+      prompt: S.tools.scythe ? "<b>E</b> — Sense nehmen und Getreide ernten" : "Reifes Getreide: zum Ernten brauchst du eine Sense (Taste <b>B</b>)",
       info: "Zum Ernten brauchst du eine Sense (3 Holz, 2 Stein — Taste B)." };
   }
   if (!hoe) return null;
@@ -9159,7 +10447,7 @@ function reapGrain(found) {
     bumpChip("grain");
     noiseBurst(0.22, 3000, 0.16);
     chipBurst(x, groundH(x, z) + 0.6, z, 0xd9b45a, 16, 1.6, 1.6);
-    toast("+" + got + " Körner" + (ripe.cells.length ? "" : " — mit der Hacke (7) legst du ein eigenes Feld an."));
+    toast("+" + got + " Körner" + (ripe.cells.length ? "" : " — mit der Hacke (Taste Q oder Inventar) legst du ein eigenes Feld an."));
     refreshHUD();
     saveGame("action");
   });
@@ -9181,7 +10469,7 @@ function wadeThroughGrass(dt, moving, wantSprint) {
   }
   if (wantSprint && !IA.TallGrass.canSprint(grassHold) && !S.announced.grass) {
     S.announced.grass = true;
-    toast("Im hohen Gras kannst du nicht rennen. Schneide dir einen Weg frei.");
+    toast("Im hohen Gras kannst du nicht rennen. Mit Sichel (9) oder Machete (Q) schneidest du dir einen Weg frei.");
     setTimeout(function () { S.announced.grass = false; }, 60000);
   }
 }
@@ -9281,7 +10569,46 @@ function cutBark(tree) {
     saveGame("action");
   });
 }
+function isGiantTree(tree) { return IA.GiantTreeRules.isGiant(tree); }
+function giantReject(tree) {
+  toast(tree.label + " ist ein uralter Riese — der Stamm ist viel zu dick " +
+    "für Axt, normale Säge oder Machete. Nur die Bandsäge kommt da durch " +
+    "(Taste Q durchwechseln oder Inventar; herstellen aus 3 Holz, 2 Ästen " +
+    "und 2 Eisenerz, Taste B).");
+  sfx.denied();
+}
+/** Visible saw notch in a giant trunk, deepening with progress. */
+function refreshGiantNotch(tree) {
+  if (!tree || tree.felled) return;
+  var done = 1 - Math.max(0, tree.hp) / Math.max(1, tree.maxHp || tree.hp);
+  if (!tree._notch) {
+    tree._notch = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3),
+      new THREE.MeshLambertMaterial({ color: 0x2e2015 }));
+    scene.add(tree._notch);
+  }
+  var fx = S.px - tree.x, fz = S.pz - tree.z;
+  var fl = Math.hypot(fx, fz) || 1;
+  var r = trunkRadiusOf(tree);
+  tree._notch.position.set(tree.x + fx / fl * r * 0.92,
+    groundH(tree.x, tree.z) + 1.05, tree.z + fz / fl * r * 0.92);
+  tree._notch.rotation.y = Math.atan2(fx, fz);
+  tree._notch.scale.set(1 + done * 2.2, 1, 0.4 + done * 1.6);
+}
+function clearGiantNotch(tree) {
+  if (tree && tree._notch) {
+    scene.remove(tree._notch);
+    tree._notch.geometry.dispose();
+    tree._notch.material.dispose();
+    tree._notch = null;
+  }
+}
 function chopTree(tree) {
+  if (tree && !tree.felled && isGiantTree(tree) &&
+      S.tools.equipped !== "bandsaw") { giantReject(tree); return; }
+  if (tree && !tree.felled && S.tools.equipped === "bandsaw") {
+    bandsawTree(tree);
+    return;
+  }
   if (!tree || tree.felled) return;
   if (tree.streamed) { chopStreamedTree(tree); return; }
   if (S.stamina < 4) {
@@ -9303,6 +10630,64 @@ function chopTree(tree) {
 }
 /** Target of an axe blow at a trunk of radius r. */
 function chopSpot(tree, r) { return { x: tree.x, z: tree.z, r: clamp(r, 0.08, 3.2) }; }
+function bandsawTree(tree) {
+  if (!S.tools.bandsaw) { giantReject(tree); return; }
+  if (S.stamina < 8) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  var spot = chopSpot(tree, tree.streamed
+    ? forestStreamer.trunkRadius(tree)
+    : (tree.collider ? tree.collider.r : 0.3));
+  beginAction("bandsaw", spot, function () {
+    if (tree.felled) return;
+    S.stamina = clamp(S.stamina - 4.5, 0, 100);
+    noiseBurst(0.5, 2600, 0.16);
+    tone(180, 0.4, "sawtooth", 140, 0.05);
+    var gy = groundH(tree.x, tree.z);
+    chipBurst(playerAction.hitX, gy + 1.05, playerAction.hitZ, 0xd8b878, 22, 2.0, 1.6);
+    refreshGiantNotch(tree);
+    if (tree.streamed) {
+      tree.hp -= IA.GiantTreeRules.BANDSAW_DAMAGE - 1;
+      if (forestStreamer.chop(tree, absHours())) {
+        clearGiantNotch(tree);
+        var dir = fallDirection(tree);
+        forestStreamer.felled.get(tree.id).dir = dir;
+        initLogSegments(tree);
+        layFelledTree(tree, dir, true);
+        chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 24, 5, 1.5);
+        sfx.fell();
+        toast(tree.label + " fällt! Der Riesenstamm liegt — zerlege ihn " +
+          "Stück für Stück, mit der Bandsäge gibt es am meisten Holz.");
+        recordDiscovery("milestone", "giant", "Riesenbaum mit der Bandsäge gefällt");
+        refreshHUD();
+        saveGame("action");
+      } else {
+        toast("Die Bandsäge frisst sich durch den Riesenstamm — noch " +
+          Math.max(1, Math.ceil(tree.hp / IA.GiantTreeRules.BANDSAW_DAMAGE)) +
+          " Durchgänge.");
+      }
+      return;
+    }
+    tree.hp -= IA.GiantTreeRules.BANDSAW_DAMAGE;
+    tree.shake = 1;
+    shakingTrees.add(tree);
+    if (tree.hp <= 0) {
+      clearGiantNotch(tree);
+      fellTree(tree, false);
+      toast(tree.label + " fällt! Der Riesenstamm liegt — zerlege ihn " +
+        "Stück für Stück, mit der Bandsäge gibt es am meisten Holz.");
+      recordDiscovery("milestone", "giant", "Riesenbaum mit der Bandsäge gefällt");
+    } else {
+      refreshGiantNotch(tree);
+      toast("Die Bandsäge frisst sich durch den Riesenstamm — die Kerbe " +
+        "wird tiefer, noch " +
+        Math.max(1, Math.ceil(tree.hp / IA.GiantTreeRules.BANDSAW_DAMAGE)) +
+        " Durchgänge.");
+    }
+  });
+}
 function chopStreamedTree(tree) {
   if (S.stamina < 4) {
     toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
@@ -9785,6 +11170,18 @@ function digObstacles(spot, ignoreHole) {
   wells.forEach(function (w) {
     list.push({ kind: "building", x: w.x, z: w.z, r: 1.7 });
   });
+  furnaces.forEach(function (f) {
+    list.push({ kind: "building", x: f.x, z: f.z, r: 1.5 });
+  });
+  kilns.forEach(function (f) {
+    list.push({ kind: "building", x: f.x, z: f.z, r: 1.8 });
+  });
+  forges.forEach(function (f) {
+    list.push({ kind: "building", x: f.x, z: f.z, r: 1.9 });
+  });
+  smokehouses.forEach(function (f) {
+    list.push({ kind: "building", x: f.x, z: f.z, r: 1.7 });
+  });
   huts.forEach(function (h) {
     list.push({ kind: "building", x: h.x, z: h.z, rot: h.rot || 0,
       hw: (h.w || 8) / 2, hd: (h.d || 7) / 2 });
@@ -10100,9 +11497,19 @@ function actionsHere() {
         enabled: S.tools.knife && strips >= 1 && S.stamina >= 3,
         run: function () { equipTool("knife", false); cutBark(tree); } });
     }
-    list.push({ icon: ICONS.axe, title: "Fällen", desc: !S.tools.axe ? "Dafür brauchst du eine Axt (Taste B)." : S.stamina < 4 ? "Dafür bist du zu erschöpft."
+    /* Ancient giants are far too thick for the axe: only the bandsaw
+       entry below is offered for them. */
+    if (!isGiantTree(tree)) list.push({ icon: ICONS.axe, title: "Fällen", desc: !S.tools.axe ? "Dafür brauchst du eine Axt (Taste B)." : S.stamina < 4 ? "Dafür bist du zu erschöpft."
       : "Mit der Axt, noch " + tree.hp + (tree.hp === 1 ? " Schlag." : " Schläge."), enabled: S.tools.axe && S.stamina >= 4,
       run: function () { equipTool("axe", false); chopTree(tree); } });
+  if (tree && isGiantTree(tree)) {
+    list.push({ icon: ICONS.bandsaw, title: "Mit Bandsäge fällen",
+      desc: S.tools.bandsaw
+        ? "Dieser uralte Riese ist zu dick für Axt, Säge und Machete — nur die Bandsäge kommt durch, Durchgang für Durchgang."
+        : "Dieser uralte Riese ist zu dick für Axt, Säge und Machete. Stelle eine Bandsäge her (3 Holz, 2 Äste, 2 Eisenerz).",
+      enabled: !!S.tools.bandsaw && S.stamina >= 8,
+      run: function () { equipTool("bandsaw", false); chopTree(tree); } });
+  }
   }
   if (S.nearReed) {
     var clump = S.nearReed;
@@ -10128,7 +11535,8 @@ function actionsHere() {
     var glueOption = IA.BirchRules.recipeOption("birchGlue", {
       inv: S.inv, nearFire: true
     });
-    if (S.inv.meat > 0) list.push({ icon: ICONS.roast, title: "Fleisch braten", desc: "1 rohes Fleisch über dem Feuer.", enabled: true, run: function () { craftItem("roast"); } });
+    if (S.inv.meat > 0) list.push({ icon: ICONS.roast, title: "Fleisch braten", desc: "1 rohes Fleisch über dem Feuer.",
+      enabled: true, run: function () { craftItem("roast"); } });
     list.push({ icon: ICONS.bread, title: "Brot backen", desc: S.inv.flour >= 2 ? "Aus 2 Mehl über dem Feuer." : "Dafür brauchst du 2 Mehl (je 3 Körner — Taste B, Versorgung).",
       enabled: S.inv.flour >= 2, run: function () { craftItem("bread"); } });
     list.push({ icon: ICONS.birchGlue, title: "Birkenkleber herstellen",
@@ -10140,9 +11548,100 @@ function actionsHere() {
       enabled: true,
       run: function () { openBuildTab("supplies"); } });
   }
+  if (nearFurnace()) {
+    var brickOption = IA.BirchRules.recipeOption("brick", {
+      inv: S.inv, nearFurnace: true
+    });
+    list.push({ icon: ICONS.brick, title: "Ziegel brennen",
+      desc: brickOption.enabled
+        ? "2 Lehm mit " + (brickOption.fuel === "coal" ? "1 Kohle" : "1 Holz") +
+          " im Schmelzofen zu 2 Ziegeln brennen."
+        : brickOption.reason === "fuel"
+          ? "Dafür brauchst du 1 Holz oder 1 Kohle als Brennstoff."
+          : "Dafür brauchst du 2 Lehm (beim Graben nahe Fluss oder See).",
+      enabled: brickOption.enabled,
+      run: function () { craftItem("brick"); } });
+  }
+  if (nearKiln()) {
+    var charcoalOption = IA.BirchRules.recipeOption("charcoal", {
+      inv: S.inv, nearKiln: true
+    });
+    list.push({ icon: ICONS.charcoal, title: "Holzkohle köhlern",
+      desc: charcoalOption.enabled
+        ? "3 Holz im Meiler zu 2 Holzkohle verkohlen lassen."
+        : "Dafür brauchst du 3 Holz.",
+      enabled: charcoalOption.enabled,
+      run: function () { craftItem("charcoal"); } });
+  }
+  if (nearForge()) {
+    ["ironBar", "copperBar", "metalParts"].forEach(function (type) {
+      var forgeOption = IA.BirchRules.recipeOption(type, {
+        inv: S.inv, nearForge: true
+      });
+      list.push({ icon: ICONS[type],
+        title: IA.Catalogs.recipes[type].label +
+          (type === "metalParts" ? " schmieden" : " schmelzen"),
+        desc: forgeOption.enabled
+          ? IA.Catalogs.recipes[type].desc
+          : forgeOption.reason === "fuel"
+            ? "Dafür brauchst du 1 Holzkohle oder 1 Kohle — Holz wird nicht heiß genug."
+            : "Dir fehlt Material: " + costText(IA.Catalogs.recipes[type].cost) + ".",
+        enabled: forgeOption.enabled,
+        run: function () { craftItem(type); } });
+    });
+  }
+  if (nearSmokehouse()) {
+    ["smokedFish", "smokedMeat", "smokedCrab"].forEach(function (type) {
+      var smokeOption = IA.BirchRules.recipeOption(type, {
+        inv: S.inv, nearSmokehouse: true
+      });
+      list.push({ icon: ICONS[type],
+        title: IA.Catalogs.recipes[type].label + " räuchern",
+        desc: smokeOption.enabled
+          ? IA.Catalogs.recipes[type].desc
+          : smokeOption.reason === "fuel"
+            ? "Dafür brauchst du 1 Holz oder 1 Holzkohle für den Rauch."
+            : "Dir fehlt Material: " + costText(IA.Catalogs.recipes[type].cost) + ".",
+        enabled: smokeOption.enabled,
+        run: function () { craftItem(type); } });
+    });
+  }
   var wall = climbSpot();
   if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
     enabled: S.stamina >= 12, run: function () { startClimb(wall); } });
+  if (S.tools.hammer) {
+    var faceHere = (function () {
+      var keep = S.tools.equipped;
+      S.tools.equipped = "hammer";
+      var f = rockFaceHere();
+      S.tools.equipped = keep;
+      return f;
+    })();
+    if (faceHere) list.push({ icon: ICONS.hammer, title: "Felsen abbauen",
+      desc: "Mit dem Hammer Stein und seltene Funde aus der Felswand schlagen. Risse bleiben, ausgelaugte Stellen erholen sich über Tage.",
+      enabled: S.stamina >= 4,
+      run: function () { equipTool("hammer", false); mineRock(faceHere); } });
+  }
+  if (tree && S.tools.machete) {
+    var pruneN2 = pruneLeft(tree);
+    list.push({ icon: ICONS.machete, title: "Äste abschneiden",
+      desc: pruneN2 < 1 ? "Dieser Baum ist ausgelichtet — die Äste wachsen nach."
+        : "Mit der Machete Äste abschneiden, ohne den Baum zu fällen (noch " + pruneN2 + " Mal).",
+      enabled: pruneN2 >= 1 && S.stamina >= 3,
+      run: function () { equipTool("machete", false); pruneBranches(tree); } });
+  }
+  if ((S.tools.sickle || S.tools.machete) &&
+      tallGrass.stands(S.px + Math.sin(S.face) * 1.6,
+        S.pz + Math.cos(S.face) * 1.6, absHours())) {
+    list.push({ icon: ICONS.grassTuft, title: "Hohes Gras freischneiden",
+      desc: "Mit Sichel oder Machete einen Weg freischneiden und Grasbüschel sammeln.",
+      enabled: S.stamina >= 3,
+      run: function () {
+        equipTool(S.tools.sickle ? "sickle" : "machete", false);
+        var spot = tallGrassAhead();
+        if (spot) cutTallGrass(spot);
+      } });
+  }
   if (S.tools.shovel && !tree && !S.nearHole) {
     var digReason = digBlockReason(digSpot());
     list.push({ icon: ICONS.shovel, title: "Loch graben",
@@ -10387,7 +11886,7 @@ function advanceCraftingForSleep(seconds) {
       var job = craftQueue[0];
       var jobCanProgress = job.kind !== "item" ||
         IA.BirchRules.jobCanProgress(job.type,
-          { inv: S.inv, nearFire: !!nearCampfire() });
+          craftContext());
       if (jobCanProgress) {
         canProgress = true;
         step = Math.min(step, Math.max(0, job.duration - job.progress));
@@ -10485,6 +11984,10 @@ function interact() {
   if (!act) {
     if (S.tools.equipped === "shovel" && S.tools.shovel) digHole();
     else if (S.tools.equipped === "rod" && S.tools.rod) startCast();
+    else if (S.tools.equipped === "bow" && S.tools.bow) shootBow();
+    else if (S.tools.equipped === "spear" && S.tools.spear && !thrownSpear) throwSpear();
+    else if (S.tools.equipped === "trowel" && S.tools.trowel) trowelDig();
+    else if (tallGrassAhead()) cutTallGrass(tallGrassAhead());
     return;
   }
   if (act.kind === "place") placePart();
@@ -10498,13 +12001,22 @@ function interact() {
   else if (act.kind === "diveSearch") diveSearch();
   else if (act.kind === "cabinet") openStorage(act.cabinet);
   else if (act.kind === "smash") smashBoulder(act.boulder);
+  else if (act.kind === "mine") mineRock(act.face);
+  else if (act.kind === "shoot") shootBow();
+  else if (act.kind === "throwSpear") throwSpear();
+  else if (act.kind === "thrustSpear") thrustSpear(act.animal);
+  else if (act.kind === "butcher") butcher(act.animal);
+  else if (act.kind === "retrieveSpear") retrieveSpear();
+  else if (act.kind === "cutGrass") cutTallGrass(act.spot);
+  else if (act.kind === "prune") pruneBranches(act.tree);
+  else if (act.kind === "trowelDig") trowelDig();
   else if (act.kind === "equipHammer") equipTool("hammer", true);
   else if (act.kind === "sleep") openSleepMenu(act.spot);
   else if (act.kind === "collect") collect(act.node);
   else if (act.kind === "chop") chopTree(act.tree);
+  else if (act.kind === "giantInfo") giantReject(act.tree);
   else if (act.kind === "cutBark") cutBark(act.tree);
-  else if (act.kind === "cutReed") cutReed(act.clump);
-  else if (act.kind === "cutGrass") cutTallGrass(act.spot);
+  else if (act.kind === "cutReed") cutReedWith(act.clump, S.tools.equipped);
   else if (act.kind === "till") tillField(act.spot);
   else if (act.kind === "sow") sowField(act.spot);
   else if (act.kind === "reap") reapGrain(act.found);
@@ -10512,9 +12024,11 @@ function interact() {
   else if (act.kind === "equipKnife") equipTool("knife", true);
   else if (act.kind === "craftKnife") openBuildTab("tools");
   else if (act.kind === "glue") openBuildTab("supplies");
-  else if (act.kind === "bake") craftItem(act.meal);
-  else if (act.kind === "throw") throwSpear(act.animal);
-  else if (act.kind === "butcher") butcher(act.animal);
+  else if (act.kind === "furnace") craftItem("brick");
+  else if (act.kind === "kiln") craftItem("charcoal");
+  else if (act.kind === "forge") openBuildTab("supplies");
+  else if (act.kind === "smokehouse") openBuildTab("supplies");
+  else if (act.kind === "bake") craftItem(act.meal || "bread");
   else if (act.kind === "cutUp") cutWindfall(act.windfall);
   else if (act.kind === "equipSaw") equipTool("saw", true);
   else if (act.kind === "pitMenu") openPitMenu(act.hole);
@@ -10585,7 +12099,8 @@ function loseGame(reason) {
   S.hunger = Math.max(S.hunger, 45);
   S.thirst = Math.max(S.thirst, 45);
   S.stamina = Math.max(S.stamina, 70);
-  S.resting = false; S.restingOn = null; stance.reset();
+  S.resting = false; S.restingOn = null;
+  if (typeof stance !== "undefined" && stance) stance.reset();
   S.diving = false; S.swimming = false; S.breath = 100;
   syncSwimTool();
   endFishing();
@@ -10612,11 +12127,15 @@ function resetGame() {
   beds.forEach(function (b) { scene.remove(b.group); });
   holes.forEach(function (h) { scene.remove(h.group); });
   wells.forEach(function (w) { scene.remove(w.group); });
+  furnaces.forEach(function (f) { scene.remove(f.group); });
+  kilns.forEach(function (f) { scene.remove(f.group); });
+  forges.forEach(function (f) { scene.remove(f.group); });
+  smokehouses.forEach(function (f) { scene.remove(f.group); });
   cabinets.forEach(function (c) { scene.remove(c.group); });
   cabinets.forEach(function (c) { if (c.box) places.boxes.remove(c.box); });
   parts.reset();
   Array.from(felledTrees.values()).forEach(function (rec) { removeFelledTree(rec.tree); });
-  campfires = []; huts = []; mats = []; beds = []; holes = []; wells = []; cabinets = [];
+  campfires = []; huts = []; mats = []; beds = []; holes = []; wells = []; cabinets = []; furnaces = []; kilns = []; forges = []; smokehouses = [];
   openCabinet = null;
   $("storagePanel").classList.remove("open");
   boulders.forEach(function (b) {
@@ -10631,9 +12150,9 @@ function resetGame() {
   });
   endFishing();
   seaLife.reset();
-  clearSpears();
-  hunt.reset();
   wildlife.reset();
+  hunt.reset();
+  if (typeof stance !== "undefined" && stance) stance.reset();
   forage.reset();
   palmNuts.reset();
   showReeds(reedBeds.reset());
@@ -10646,6 +12165,12 @@ function resetGame() {
   refreshCraftPanel(true);
   deadwoodCut = {};
   deadwood.rebuild();
+  mineSpots = [];
+  refreshAllCracks();
+  pruneCuts = {};
+  projectiles.forEach(function (pr) { scene.remove(pr.mesh); });
+  projectiles = [];
+  thrownSpear = null;
   treeRegistry.forEach(function (tree) {
     if (tree.felled) {
       tree.felled = false;
@@ -10734,7 +12259,7 @@ function startGame() {
     $("menuOverlay").classList.remove("open");
     toast(saveLoaded
       ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
-      : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6, Hacke 7, Sense 8, Speer 9) und je 5 Stück von allem im Inventar (Taste I). Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
+      : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6, Bogen 7, Speer 8, Sichel 9, Handschaufel, Machete, Bandsäge, Hacke und Sense mit Q) und je 5 Stück von den bekannten Sachen im Inventar (Taste I). Seltene Funde musst du erst entdecken. Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
     saveGame("action");
     if (saveLoaded) flashSaveNote("✓ Spielstand geladen");
   }
@@ -10774,6 +12299,18 @@ function saveGame(reason) {
     thirst: r1(S.thirst), stamina: r1(S.stamina),
     vessel: { owned: !!S.vessel.owned, water: S.vessel.water },
     starterKit: true,
+    expansionKit: true,
+    bandsawKit: true,
+    farmingKit: true,
+    knownItems: knownItems(),
+    mineSpots: mineSpots.map(function (spot) {
+      return { x: r2(spot.x), y: r2(spot.y), z: r2(spot.z),
+        nx: r2(spot.nx || 0), nz: r2(spot.nz || 0),
+        hits: spot.hits, lastHour: r1(spot.lastHour), seed: r3(spot.seed || 0.5) };
+    }),
+    pruneCuts: pruneCuts,
+    thrownSpear: thrownSpear && thrownSpear.stuck
+      ? { x: r2(thrownSpear.x), y: r2(thrownSpear.y), z: r2(thrownSpear.z) } : null,
     hour: r3(S.hour), day: S.day, playTime: Math.round(S.playTime),
     cam: r1(camDist),
     inv: { coconut: S.inv.coconut, apple: S.inv.apple, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone,
@@ -10787,7 +12324,18 @@ function saveGame(reason) {
       clover: S.inv.clover || 0,
       birchBark: S.inv.birchBark || 0, clay: S.inv.clay || 0,
       clayPot: S.inv.clayPot || 0, birchGlue: S.inv.birchGlue || 0, torch: S.inv.torch || 0,
-      reed: S.inv.reed || 0, sleepMat: S.inv.sleepMat || 0, grain: S.inv.grain || 0, flour: S.inv.flour || 0, bread: S.inv.bread || 0, meat: S.inv.meat || 0, roast: S.inv.roast || 0 },
+      reed: S.inv.reed || 0, sleepMat: S.inv.sleepMat || 0,
+      branch: S.inv.branch || 0, grassTuft: S.inv.grassTuft || 0,
+      arrow: S.inv.arrow || 0, meat: S.inv.meat || 0,
+      coal: S.inv.coal || 0, quartz: S.inv.quartz || 0,
+      ironOre: S.inv.ironOre || 0, copperOre: S.inv.copperOre || 0,
+      sulfur: S.inv.sulfur || 0, goldNugget: S.inv.goldNugget || 0,
+      brick: S.inv.brick || 0, charcoal: S.inv.charcoal || 0,
+      ironBar: S.inv.ironBar || 0, copperBar: S.inv.copperBar || 0,
+      metalParts: S.inv.metalParts || 0, grain: S.inv.grain || 0,
+      smokedFish: S.inv.smokedFish || 0, smokedMeat: S.inv.smokedMeat || 0,
+      smokedCrab: S.inv.smokedCrab || 0,
+      flour: S.inv.flour || 0, bread: S.inv.bread || 0, roast: S.inv.roast || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
     forageCollected: forage.serializeCollected(),
@@ -10800,9 +12348,10 @@ function saveGame(reason) {
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
       hammer: !!S.tools.hammer, rod: !!S.tools.rod, knife: !!S.tools.knife,
-      saw: !!S.tools.saw, hoe: !!S.tools.hoe, scythe: !!S.tools.scythe,
-      /* A spear lying somewhere is back on the belt after loading. */
-      spear: !!S.tools.spear || spears.length > 0,
+      saw: !!S.tools.saw, bow: !!S.tools.bow, spear: !!S.tools.spear,
+      sickle: !!S.tools.sickle, trowel: !!S.tools.trowel,
+      machete: !!S.tools.machete, bandsaw: !!S.tools.bandsaw,
+      hoe: !!S.tools.hoe, scythe: !!S.tools.scythe,
       equipped: S.tools.equipped, stowed: S.tools.stowed || null
     },
     logbook: { notes: S.notes || "", discoveries: S.discoveries || [] },
@@ -10812,6 +12361,22 @@ function saveGame(reason) {
     mats: mats.map(function (m) { return [r2(m.x), r2(m.z), r3(m.rot)].concat(m.y != null ? r2(m.y) : []); }),
     beds: beds.map(function (b) { return [r2(b.x), r2(b.z), r3(b.rot)].concat(b.y != null ? r2(b.y) : []); }),
     wells: wells.map(function (w) { return [r1(w.x), r1(w.z), r3(w.rot)]; }),
+    furnaces: furnaces.map(function (f) {
+      var entry = IA.FurnaceRules.serializeFurnace(f, S.playTime);
+      return [r1(entry[0]), r1(entry[1]), r3(entry[2]), entry[3]];
+    }),
+    kilns: kilns.map(function (f) {
+      var entry = IA.FurnaceRules.serializeFurnace(f, S.playTime);
+      return [r1(entry[0]), r1(entry[1]), r3(entry[2]), entry[3]];
+    }),
+    forges: forges.map(function (f) {
+      var entry = IA.FurnaceRules.serializeFurnace(f, S.playTime);
+      return [r1(entry[0]), r1(entry[1]), r3(entry[2]), entry[3]];
+    }),
+    smokehouses: smokehouses.map(function (f) {
+      var entry = IA.FurnaceRules.serializeFurnace(f, S.playTime);
+      return [r1(entry[0]), r1(entry[1]), r3(entry[2]), entry[3]];
+    }),
     cabinets: cabinets.map(function (c) {
       return [r2(c.x), r2(c.z), r3(c.rot), c.storage.serialize()].concat(c.y != null ? r2(c.y) : []);
     }),
@@ -10819,7 +12384,12 @@ function saveGame(reason) {
     boulders: boulders.filter(function (b) { return b.hitsLeft < b.maxHits; })
       .map(function (b) { return [b.id, b.hitsLeft]; }),
     craftQueue: craftQueue.map(function (job) {
-      return [job.kind, job.type, r2(job.progress)];
+      var entry = [job.kind, job.type, r2(job.progress)];
+      /* A firing remembers which fuel was reserved for it. */
+      if (job.cost && (job.cost.coal || job.cost.charcoal)) {
+        entry.push(job.cost.coal ? "coal" : "charcoal");
+      } else if (job.type === "brick" || IA.SmokeRules.isSmoked(job.type)) entry.push("wood");
+      return entry;
     }),
     activeBuild: activeBuild
       ? [activeBuild.key, r1(activeBuild.x), r1(activeBuild.z),
@@ -10894,7 +12464,8 @@ function applySave(d) {
   S.hunger = saveNum(d.hunger, 85, 0, 100);
   S.thirst = saveNum(d.thirst, 85, 0, 100);
   S.stamina = saveNum(d.stamina, 100, 0, 100);
-  S.resting = false; S.restingOn = null; stance.reset();
+  S.resting = false; S.restingOn = null;
+  if (typeof stance !== "undefined" && stance) stance.reset();
   if (d.vessel && typeof d.vessel === "object") {
     S.vessel.owned = !!d.vessel.owned;
     S.vessel.water = S.vessel.owned
@@ -10922,9 +12493,14 @@ function applySave(d) {
     S.tools.rod = !!d.tools.rod;
     S.tools.knife = !!d.tools.knife;
     S.tools.saw = !!d.tools.saw;
+    S.tools.bow = !!d.tools.bow;
+    S.tools.spear = !!d.tools.spear;
+    S.tools.sickle = !!d.tools.sickle;
+    S.tools.trowel = !!d.tools.trowel;
+    S.tools.machete = !!d.tools.machete;
+    S.tools.bandsaw = !!d.tools.bandsaw;
     S.tools.hoe = !!d.tools.hoe;
     S.tools.scythe = !!d.tools.scythe;
-    S.tools.spear = !!d.tools.spear;
     S.tools.equipped = d.tools.equipped;
     S.tools.stowed = TOOLS[d.tools.stowed] ? d.tools.stowed : null;
   }
@@ -10934,6 +12510,13 @@ function applySave(d) {
   // with the next autosave, so reloading never repeats it and
   // larger counts are never reduced.
   IA.StarterKit.migrate(S, !!d.starterKit);
+  /* Expansion kit, exactly once: new tools on the belt and
+     branches/grass/arrows topped up; rare finds stay hidden. */
+  IA.StarterKit.migrateExpansion(S, !!d.expansionKit);
+  IA.StarterKit.migrateTool(S, "bandsaw", !!d.bandsawKit);
+  /* Farming kit, exactly once: hoe and scythe on the belt and
+     grain topped up for saves from before the fields. */
+  IA.StarterKit.migrateFarming(S, !!d.farmingKit);
   if (S.tools.equipped !== "hand" && !S.tools[S.tools.equipped]) {
     S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
   }
@@ -10976,9 +12559,42 @@ function applySave(d) {
   restore(d.mats, 3.0, function (m) { buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20), savedFloor(m[3])); });
   restore(d.beds, 3.6, function (b) { buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20), savedFloor(b[3])); });
   restore(d.wells, 3.8, function (w) { buildWell(w[0], w[1], saveNum(w[2], 0, -20, 20)); });
+  IA.FurnaceRules.normalizeFurnaces(d.furnaces).forEach(function (f) {
+    forestStreamer.addExclusion(f.x, f.z, 3.6);
+    buildFurnace(f.x, f.z, f.rot, f.heat);
+  });
+  IA.FurnaceRules.normalizeFurnaces(d.kilns).forEach(function (f) {
+    forestStreamer.addExclusion(f.x, f.z, 4.0);
+    buildKiln(f.x, f.z, f.rot, f.heat);
+  });
+  IA.FurnaceRules.normalizeFurnaces(d.forges).forEach(function (f) {
+    forestStreamer.addExclusion(f.x, f.z, 4.2);
+    buildForge(f.x, f.z, f.rot, f.heat);
+  });
+  IA.FurnaceRules.normalizeFurnaces(d.smokehouses).forEach(function (f) {
+    forestStreamer.addExclusion(f.x, f.z, 3.9);
+    buildSmokehouse(f.x, f.z, f.rot, f.heat);
+  });
   restore(d.cabinets, 3.4, function (c) {
     buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
   });
+  /* Discovery visibility migrates from what is carried/stored. */
+  S.knownItems = IA.ItemCatalog.normalizeKnown(d.knownItems, S.inv,
+    cabinets.map(function (c) { return c.storage.contents; }));
+  mineSpots = IA.MiningRules.normalizeSpots(sameWorld ? d.mineSpots : []);
+  refreshAllCracks();
+  if (thrownSpear) { scene.remove(thrownSpear.mesh); thrownSpear = null; }
+  projectiles.forEach(function (pr) { scene.remove(pr.mesh); });
+  projectiles = [];
+  if (sameWorld && d.thrownSpear && isFinite(d.thrownSpear.x)) {
+    thrownSpear = {
+      kind: "spear", x: d.thrownSpear.x, y: d.thrownSpear.y,
+      z: d.thrownSpear.z, vx: 0, vy: 0, vz: 1,
+      mesh: projectileMesh("spear"), life: 0, stuck: true
+    };
+    thrownSpear.mesh.position.set(thrownSpear.x, thrownSpear.y, thrownSpear.z);
+    projectiles.push(thrownSpear);
+  }
   if (Array.isArray(d.craftQueue)) {
     craftQueue = [];
     var refundedTools = {};
@@ -10990,7 +12606,7 @@ function applySave(d) {
         craftQueue.push({
           kind: "tool", type: entry[1], duration: t.craftTime,
           progress: saveNum(entry[2], 0, 0, t.craftTime),
-          cost: { wood: t.cost.wood || 0, stone: t.cost.stone || 0 }
+          cost: Object.assign({}, t.cost)
         });
       } else if (entry[0] === "tool" && TOOLS[entry[1]] &&
           S.tools[entry[1]] && !refundedTools[entry[1]]) {
@@ -11000,10 +12616,16 @@ function applySave(d) {
         refundCost(TOOLS[entry[1]].cost);
       } else if (entry[0] === "item" && IA.Catalogs.recipes[entry[1]]) {
         var recipe = IA.Catalogs.recipes[entry[1]];
+        var itemCost = Object.assign({}, recipe.cost);
+        if (recipe.fuel) {
+          var savedFuel = recipe.fuel.indexOf(entry[3]) >= 0
+            ? entry[3] : recipe.fuel[0];
+          itemCost[savedFuel] = (itemCost[savedFuel] || 0) + 1;
+        }
         craftQueue.push({
           kind: "item", type: entry[1], duration: recipe.craftTime,
           progress: saveNum(entry[2], 0, 0, recipe.craftTime),
-          cost: Object.assign({}, recipe.cost)
+          cost: itemCost
         });
       } else if (entry[0] === "vessel" && S.vessel.owned &&
           !refundedTools.vessel) {
@@ -11025,7 +12647,7 @@ function applySave(d) {
     var abKey = d.activeBuild[0];
     forestStreamer.addExclusion(d.activeBuild[1], d.activeBuild[2],
       abKey === "fire" ? 3.2 : abKey === "mat" ? 3.0 : abKey === "bed" ? 3.6 :
-      abKey === "cabinet" ? 3.4 : abKey === "well" ? 3.8 : 8.6);
+      abKey === "cabinet" ? 3.4 : abKey === "well" ? 3.8 : abKey === "furnace" ? 3.6 : abKey === "kiln" ? 4.0 : abKey === "forge" ? 4.2 : abKey === "smokehouse" ? 3.9 : 8.6);
     startLargeBuild(abKey,
       { x: d.activeBuild[1], z: d.activeBuild[2], y: savedFloor(d.activeBuild[5]) },
       saveNum(d.activeBuild[3], 0, -20, 20));
@@ -11100,19 +12722,17 @@ function applySave(d) {
   showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
   tallGrass.restore(sameWorld ? d.tallGrass : null, absHours());
   farm.restore(sameWorld ? d.farm : null, absHours());
-  clearSpears();
   hunt.restore(sameWorld ? d.hunted : null, absHours());
-  wildlife.reset();
   tallGrassView.refresh();
   updatePlanted();
   regrowCheck();
   cleanupOverlappingPits();
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
   /* Saves from before the rocks existed may have buildings in their place. */
-  vineRocks.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes), 1);
+  vineRocks.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes, furnaces, kilns, forges, smokehouses), 1);
   /* In a world that has changed since, no tree may stand in a building. */
   if (!sameWorld) treeRegistry.forEach(function (tree) {
-    if (tree.removed || tree.felled || !huts.concat(beds, wells, cabinets, campfires, mats).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
+    if (tree.removed || tree.felled || !huts.concat(beds, wells, cabinets, campfires, mats, furnaces, kilns, forges, smokehouses).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
     tree.removed = true;
     setTreeVisible(tree, false);
     nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });
@@ -11744,7 +13364,7 @@ var restMove = null;
 function sitDownAt(spot) {
   var on = spot && spot.ref && (spot.kind === "mat" || spot.kind === "bed"), x = S.px, z = S.pz;
   playerAction = null;
-  stance.reset();
+  if (typeof stance !== "undefined" && stance) stance.reset();
   if (on) { x = spot.x; z = spot.z; }
   S.restingOn = spot ? spot.kind : "ground";
   S.restY = on ? (spot.ref.y != null ? spot.ref.y : groundH(x, z)) + (spot.kind === "bed" ? 0.88 : 0.09)
@@ -11920,6 +13540,47 @@ function nearestInteract() {
       prompt: "<b>E</b> — Schrank öffnen (" + cabUsed + "/" +
         IA.CabinetStorage.SLOTS + " Fächer belegt)",
       x: S.nearCabinet.x, z: S.nearCabinet.z, ringScale: 1.8 };
+  } else if (nearFurnace() && !S.swimming) {
+    var furnaceHere = nearFurnace();
+    var brickOpt = IA.BirchRules.recipeOption("brick", {
+      inv: S.inv, nearFurnace: true
+    });
+    var furnaceHot = S.playTime < furnaceHere.heatUntil;
+    act = { kind: "furnace", furnace: furnaceHere, label: "Ziegel brennen",
+      prompt: "<b>E</b> — Am Schmelzofen Ziegel brennen" +
+        (brickOpt.enabled
+          ? " (2 Lehm + " + (brickOpt.fuel === "coal" ? "1 Kohle = 2 Ziegel" : brickOpt.fuel === "charcoal" ? "1 Holzkohle = 3 Ziegel" : "1 Holz = 2 Ziegel") + ")"
+          : brickOpt.reason === "fuel"
+            ? " — dafür brauchst du 1 Holz, 1 Holzkohle oder 1 Kohle als Brennstoff"
+            : " — dafür brauchst du 2 Lehm (beim Graben nahe Wasser)") +
+        (furnaceHot ? " · Der Ofen glüht noch." : ""),
+      x: furnaceHere.x, z: furnaceHere.z, ringScale: 1.9 };
+  } else if (nearKiln() && !S.swimming) {
+    var kilnHere = nearKiln();
+    var charcoalOpt = IA.BirchRules.recipeOption("charcoal", {
+      inv: S.inv, nearKiln: true
+    });
+    act = { kind: "kiln", kiln: kilnHere, label: "Holzkohle köhlern",
+      prompt: "<b>E</b> — An der Köhlerei Holzkohle machen" +
+        (charcoalOpt.enabled
+          ? " (3 Holz = 2 Holzkohle, dauert eine Weile)"
+          : " — dafür brauchst du 3 Holz") +
+        (S.playTime < kilnHere.heatUntil ? " · Der Meiler raucht noch." : ""),
+      x: kilnHere.x, z: kilnHere.z, ringScale: 2.1 };
+  } else if (nearForge() && !S.swimming) {
+    var forgeHere = nearForge();
+    act = { kind: "forge", forge: forgeHere, label: "Schmiede öffnen",
+      prompt: "<b>E</b> — An der Schmiede Erz schmelzen und Metallteile schmieden" +
+        (S.playTime < forgeHere.heatUntil ? " · Die Esse glüht noch." : "") +
+        " (Rezepte im Menü Versorgung)",
+      x: forgeHere.x, z: forgeHere.z, ringScale: 2.2 };
+  } else if (nearSmokehouse() && !S.swimming) {
+    var smokeHere = nearSmokehouse();
+    act = { kind: "smokehouse", smokehouse: smokeHere, label: "Räucherofen öffnen",
+      prompt: "<b>E</b> — Am Räucherofen Fisch, Fleisch und Krebse räuchern" +
+        (S.playTime < smokeHere.heatUntil ? " · Es raucht noch aus dem Schornstein." : "") +
+        " (Rezepte im Menü Versorgung)",
+      x: smokeHere.x, z: smokeHere.z, ringScale: 2.0 };
   } else if (S.nearBoulder) {
     var bd = S.nearBoulder;
     if (S.tools.hammer && S.tools.equipped === "hammer") {
@@ -11938,6 +13599,20 @@ function nearestInteract() {
         info: "Rüste den Hammer aus (Taste 3), dann kannst du große Felsen zertrümmern.",
         x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
     }
+  } else if (thrownSpear && thrownSpear.stuck &&
+      Math.hypot(thrownSpear.x - S.px, thrownSpear.z - S.pz) < 3.2) {
+    act = { kind: "retrieveSpear", label: "Speer aufheben",
+      prompt: "<b>E</b> — Speer wieder aufheben",
+      x: thrownSpear.x, z: thrownSpear.z, ringScale: 0.8 };
+  } else if (rockFaceHere()) {
+    var face = rockFaceHere();
+    var spotHere = IA.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
+    var tiredHere = spotHere && IA.MiningRules.exhausted(spotHere, absHours());
+    act = { kind: "mine", face: face, label: "Felsen abbauen",
+      prompt: tiredHere
+        ? "<b>E</b> — Felsen abbauen (diese Stelle ist ausgelaugt und erholt sich erst in ein paar Tagen) · <b>G</b> — andere Aktion"
+        : "<b>E</b> — Felsen abbauen: Stein und seltene Funde aus der Felswand · <b>G</b> — andere Aktion",
+      x: face.x, z: face.z, ringScale: 1.1 };
   } else if (S.nearSleep) {
     act = { kind: "sleep", spot: S.nearSleep,
       label: "Schlafen",
@@ -11985,8 +13660,12 @@ function nearestInteract() {
       prompt: "<b>E</b> — " + forageLabel + " pflücken" +
         (foragePickup.type === "flyAgaric" ? " (giftig — nicht essen!)" : ""),
       x: foragePickup.x, z: foragePickup.z, ringScale: 0.55 };
-  } else if (S.nearReed && S.tools.knife && S.tools.equipped === "knife") {
-    act = { kind: "cutReed", clump: S.nearReed, label: "Schilf schneiden", prompt: "<b>E</b> — Schilf schneiden",
+  } else if (S.nearReed && ((S.tools.knife && S.tools.equipped === "knife") ||
+      (S.tools.sickle && S.tools.equipped === "sickle"))) {
+    act = { kind: "cutReed", clump: S.nearReed, label: "Schilf schneiden",
+      prompt: S.tools.equipped === "sickle"
+        ? "<b>E</b> — Schilf mit der Sichel schneiden (mehr Ertrag)"
+        : "<b>E</b> — Schilf schneiden",
       x: S.nearReed.x, z: S.nearReed.z, ringScale: 0.9 };
   } else if (S.diving) {
     act = { kind: "diveSearch", label: "Am Grund suchen",
@@ -12015,7 +13694,18 @@ function nearestInteract() {
     /* The hand decides: the axe fells, the empty hand climbs, with any other
        tool one has to choose. */
     var t = S.nearTree, trunk = treeClimbSpot(t);
-    if (isBirch(t) && S.tools.knife && S.tools.equipped === "knife") {
+    if (S.tools.machete && S.tools.equipped === "machete") {
+      var pruneN = pruneLeft(t);
+      act = pruneN >= 1
+        ? { kind: "prune", tree: t, label: "Äste abschneiden",
+            prompt: "<b>E</b> — " + t.label + ": Äste mit der Machete abschneiden (noch " +
+              pruneN + " Mal, Baum bleibt stehen)",
+            x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 }
+        : { kind: "info", tree: t, label: t.label,
+            prompt: t.label + " ist ausgelichtet — die Äste wachsen in ein paar Tagen nach.",
+            info: "Dieser Baum ist ausgelichtet. Die Äste wachsen in ein paar Tagen nach.",
+            x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+    } else if (isBirch(t) && S.tools.knife && S.tools.equipped === "knife") {
       var strips = barkStripsLeft(t);
       act = strips >= 1
         ? { kind: "cutBark", tree: t, label: "Rinde schneiden",
@@ -12026,6 +13716,19 @@ function nearestInteract() {
             prompt: t.label + " ist abgeschält — die Rinde wächst in wenigen Tagen nach.",
             info: "Diese Birke ist abgeschält. Die Rinde wächst in wenigen Tagen nach.",
             x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+    } else if (isGiantTree(t) && S.tools.bandsaw && S.tools.equipped === "bandsaw") {
+      act = { kind: "chop", tree: t, label: "Mit Bandsäge fällen",
+        prompt: "<b>E</b> — " + t.label + " mit der Bandsäge fällen (noch " +
+          Math.max(1, Math.ceil(t.hp / IA.GiantTreeRules.BANDSAW_DAMAGE)) +
+          " Durchgänge, viel Ausdauer)",
+        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+    } else if (isGiantTree(t) &&
+        ["axe", "saw", "machete"].indexOf(S.tools.equipped) >= 0) {
+      act = { kind: "giantInfo", tree: t, label: t.label,
+        prompt: t.label + " ist ein uralter Riese — viel zu dick für " +
+          TOOLS[S.tools.equipped].label + ". Nur die Bandsäge kommt durch " +
+          "(<b>Q</b> durchwechseln). <b>E</b> für Details.",
+        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
     } else if (S.tools.axe && S.tools.equipped === "axe") {
       act = { kind: "chop", tree: t, label: "Fällen",
         prompt: "<b>E</b> — " + t.label + " fällen (noch " + t.hp +
@@ -12065,10 +13768,14 @@ function nearestInteract() {
       inv: S.inv, nearFire: true
     });
     var meal = ["roast", "bread"].filter(function (type) {
-      return IA.BirchRules.recipeOption(type, { inv: S.inv, nearFire: true }).enabled && !craftQueue.some(function (j) { return j.type === type; });
+      return S.inv[IA.Catalogs.recipes[type].cost.meat ? "meat" : "flour"] >=
+        (IA.Catalogs.recipes[type].cost.meat || IA.Catalogs.recipes[type].cost.flour) &&
+        !craftQueue.some(function (j) { return j.type === type; });
     })[0];
     if (meal) {
-      act = { kind: "bake", meal: meal, label: meal === "roast" ? "Fleisch braten" : "Brot backen", prompt: "<b>E</b> — Am Lagerfeuer " + (meal === "roast" ? "Fleisch braten" : "Brot backen (2 Mehl)"), x: fire.x, z: fire.z, ringScale: 1.6 };
+      act = { kind: "bake", meal: meal, label: meal === "roast" ? "Fleisch braten" : "Brot backen",
+        prompt: "<b>E</b> — Am Lagerfeuer " + (meal === "roast" ? "Fleisch braten" : "Brot backen (2 Mehl)"),
+        x: fire.x, z: fire.z, ringScale: 1.6 };
     } else act = { kind: "glue", label: "Birkenkleber",
       prompt: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen" +
         (glueOpt.enabled ? " (2 Birkenrinde im Tongefäß)"
@@ -12107,6 +13814,32 @@ function nearestInteract() {
       prompt: "<b>C</b> gedrückt halten — tauchen und am Grund Muscheln, Seesterne und Krebse suchen. <b>Leertaste</b> — auftauchen.",
       info: "Halte C gedrückt, um zu tauchen. Achte auf deine Luft!",
       x: S.px, z: S.pz, ringScale: 1.4 };
+  } else if (S.tools.bow && S.tools.equipped === "bow" && !S.swimming) {
+    act = { kind: "shoot", label: "Schießen",
+      prompt: "<b>E</b> — Pfeil schießen (" + (S.inv.arrow || 0) +
+        " Pfeile dabei). Zielen mit der Blickrichtung.",
+      x: S.px, z: S.pz, ringScale: 1 };
+  } else if (S.tools.spear && S.tools.equipped === "spear" && !S.swimming && !thrownSpear) {
+    var prey = nearestAnimal(2.8, true);
+    act = prey
+      ? { kind: "thrustSpear", animal: prey, label: "Zustoßen",
+          prompt: "<b>E</b> — mit dem Speer zustoßen",
+          x: (prey.brain || prey).x, z: (prey.brain || prey).z, ringScale: 0.9 }
+      : (function () {
+          var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, S.face, "spear", gameAround());
+          return game
+            ? { kind: "throwSpear", label: "Speer werfen",
+                prompt: "<b>E</b> — Speer werfen: " + GAME_NAMES[game.kind] + ", " +
+                  Math.round(Math.hypot(game.x - S.px, game.z - S.pz)) + " m",
+                x: game.x, z: game.z, ringScale: 1.1 }
+            : { kind: "throwSpear", label: "Speer werfen",
+                prompt: "<b>E</b> — Speer werfen (danach wieder aufheben). Zielen mit der Blickrichtung.",
+                x: S.px, z: S.pz, ringScale: 1 };
+        })();
+  } else if (S.tools.trowel && S.tools.equipped === "trowel" && !S.swimming) {
+    act = { kind: "trowelDig", label: "Klein graben",
+      prompt: "<b>E</b> — mit der Handschaufel klein graben (Lehm suchen, wenig Ausdauer; großes Loch nur mit Schaufel <b>2</b>)",
+      x: S.px + Math.sin(S.face) * 2.3, z: S.pz + Math.cos(S.face) * 2.3, ringScale: 1.1 };
   } else if (S.tools.shovel && S.tools.equipped === "shovel") {
     var spot = digSpot();
     var digReason = digBlockReason(spot);
@@ -12126,12 +13859,18 @@ function nearestInteract() {
   }
   /* Whoever mows a path is not stopped by every tree beside it; G still offers the rest. */
   var grassSpot = !act || ["choose", "climb", "equipAxe", "equipHammer", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
-  if (grassSpot) act = { kind: "cutGrass", spot: grassSpot, label: "Gras schneiden", prompt: "<b>E</b> — hohes Gras schneiden", x: grassSpot.x, z: grassSpot.z, ringScale: grassSpot.r };
+  if (grassSpot) act = { kind: "cutGrass", spot: grassSpot, label: "Gras schneiden",
+    prompt: "<b>E</b> — hohes Gras " +
+      (S.tools.equipped === "sickle" ? "mit der Sichel" :
+       S.tools.equipped === "machete" ? "mit der Machete" :
+       S.tools.equipped === "scythe" ? "mit der Sense" : "mit dem Messer") +
+      " schneiden (Grasbüschel sammeln, Weg wird frei)",
+    x: grassSpot.x, z: grassSpot.z, ringScale: grassSpot.r };
   act = huntAction(act) || fieldAction(act) || act;
   S.nearAction = act;
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
     climb.surface.tree && !climb.done && !climb.pick);
-  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
+  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
   $("btnMore").style.display = more ? "" : "none";
   /* Descending gets its own touch button; jump/rest make room for it. */
   $("btnDescend").style.display = climbChoice ? "flex" : "none";
@@ -12271,7 +14010,6 @@ function animateWorld(dt, tNow) {
     /* Tall grass hides whoever keeps low in it. */
     noise: stance.noise * (stance.low > 0.8 && grassHold > 0.3 ? 0.65 : 1)
   });
-  updateSpears(dt);
 }
 var shakingTrees = new Set();
 /** Trees shake briefly after an axe hit. */
@@ -12349,6 +14087,10 @@ function animateBuildings(dt, tNow) {
     var nightBoost = isNight() ? 1.0 : 0.45;
     fire.light.intensity = 29 * flicker * nightBoost;
   });
+  updateFurnaces(dt);
+  updateKilns(dt);
+  updateForges(dt);
+  updateSmokehouses(dt);
 }
 /** Gathered things grow back after a while. */
 function regrowNodes(dt) {
@@ -12450,10 +14192,10 @@ function walk(dt) {
   if (playerAction && !MOVES[playerAction.type].upper) { stepAction(0, wantsToWalk); }
   if (playerAction && !MOVES[playerAction.type].upper) { ix = 0; iz = 0; ilen = 0; }
   if (ilen > 1) { ix /= ilen; iz /= ilen; ilen = 1; }
+  if (S.resting && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
   stepStance(dt);
   /* Whoever starts to run gets up from a crouch; on the belly there is no running. */
   if (stance.want === 1 && ilen > 0.05 && (keys.ShiftLeft || keys.ShiftRight)) getUp();
-  if (S.resting && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
   var wantSprint = stance.low < 0.3 && (keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && joyPointer != null);
   wadeThroughGrass(dt, ilen > 0.05, wantSprint);
   var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold);
@@ -12474,6 +14216,7 @@ function walk(dt) {
   else if (S.thirst < 12) speed *= 0.85;
   if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
   else if (S.wading) speed *= 0.58;
+  /* The grass holds back in proportion to how thick it stands; mown paths are free. */
   speed *= IA.TallGrass.pace(grassHold) * stance.pace;
   var force = S.resting ? 0 : windHold();
   S.speedNow = speed;
@@ -12673,6 +14416,13 @@ function survive(dt, sprint) {
   var nearFire = false;
   for (var fi = 0; fi < campfires.length; fi++) {
     if (Math.hypot(campfires[fi].x - S.px, campfires[fi].z - S.pz) < 9) { nearFire = true; break; }
+  }
+  if (!nearFire) {
+    var hotPlaces = furnaces.concat(forges, smokehouses);
+    for (var fui = 0; fui < hotPlaces.length; fui++) {
+      if (S.playTime < hotPlaces[fui].heatUntil &&
+          Math.hypot(hotPlaces[fui].x - S.px, hotPlaces[fui].z - S.pz) < 7) { nearFire = true; break; }
+    }
   }
   var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
     sprinting: sprint,
@@ -12958,6 +14708,7 @@ function update(dt, tNow) {
   if (S.mode === "playing") updateFishing(dt, tNow);
   updateStorm(dt);
   updateFelledTrees(dt);
+  updateProjectiles(dt);
   updateBushes(dt, tNow);
   updateBursts(dt);
   shakeTrees(dt, tNow);
@@ -13107,7 +14858,7 @@ function chaseCam(dt, slowOrbit) {
   if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
   /* Inside a hut the camera moves closer; while diving it follows
      under water, closer and above the seabed instead of the surface. */
-  var down = S.diving || S.resting ? 0 : (IA.Stance.at([0, 0.42, 1.05], stance.low));
+  var down = S.diving || S.resting ? 0 : IA.Stance.at([0, 0.42, 1.05], stance.low);
   var d = playerInHut() ? Math.min(camDist, 4.2)
     : S.diving ? Math.min(camDist, 8.5) : camDist;
   var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;
