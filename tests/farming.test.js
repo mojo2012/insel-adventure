@@ -68,3 +68,15 @@ test("hoe, scythe and grain belong to the game", () => {
   assert.equal(SeaLifeRules.migrateInventory({ grain: 4 }, {}).inv.grain, 4);
   assert.equal(SeaLifeRules.migrateInventory({}, {}).inv.grain, 0);
 });
+
+test("grain becomes flour anywhere and bread at the fire only", () => {
+  const { BirchRules, CabinetStorage } = require("../assets/js/core.js");
+  assert.ok(BirchRules.recipeOption("flour", { inv: { grain: 3 } }).enabled);
+  assert.equal(BirchRules.recipeOption("flour", { inv: { grain: 2 } }).reason, "material");
+  assert.equal(BirchRules.recipeOption("bread", { inv: { flour: 2 } }).reason, "fire");
+  assert.ok(BirchRules.recipeOption("bread", { inv: { flour: 2 }, nearFire: true }).enabled);
+  for (const item of ["flour", "bread"]) {
+    assert.ok(CabinetStorage.ITEMS.includes(item));
+    assert.equal(SeaLifeRules.migrateInventory({ [item]: 2 }, {}).inv[item], 2);
+  }
+});

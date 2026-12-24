@@ -216,6 +216,8 @@
       birchBark: { label: "Birkenrinde", plural: "Birkenrinde", give: 1, respawn: 0, verb: "schneiden" },
       reed: { label: "Schilf", plural: "Schilf", give: 2, respawn: 0, verb: "schneiden" },
       grain: { label: "Körner", plural: "Körner", give: 1, respawn: 0, verb: "ernten" },
+      flour: { label: "Mehl", plural: "Mehl", give: 1, respawn: 0, verb: "mahlen" },
+      bread: { label: "Brot", plural: "Brote", give: 1, respawn: 0, verb: "backen" },
       sleepMat: { label: "Matte", plural: "Matten", give: 1, respawn: 0, verb: "einrollen" },
       clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
       clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
@@ -247,9 +249,13 @@
          it; it then burns for five minutes. */
       torch: { label: "Fackel", cost: { birchGlue: 1, wood: 1 }, craftTime: 3,
         yield: 2,
-        desc: "Ergibt 2 Fackeln: Holzstab mit Birkenkleber-Kopf. Mit T anzünden, jede brennt fünf Minuten" }
+        desc: "Ergibt 2 Fackeln: Holzstab mit Birkenkleber-Kopf. Mit T anzünden, jede brennt fünf Minuten" },
+      flour: { label: "Mehl", cost: { grain: 3 }, craftTime: 3,
+        desc: "Körner zwischen zwei Steinen gemahlen — zum Brotbacken" },
+      bread: { label: "Brot", cost: { flour: 2 }, craftTime: 8, requiresFire: true,
+        desc: "Am Lagerfeuer gebacken. Macht satter als alles andere" }
     }),
-    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch"]),
+    recipeOrder: Object.freeze(["clayPot", "birchGlue", "torch", "flour", "bread"]),
     buildings: Object.freeze({
       fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
       mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
@@ -466,7 +472,7 @@
      "fish", "crab", "starfish", "shell",
      "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
      "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain"]);
+     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain", "flour", "bread"]);
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -853,7 +859,7 @@
         "fish", "crab", "starfish", "shell",
         "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
         "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain"];
+        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat", "grain", "flour", "bread"];
       var outInv = {};
       items.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
@@ -1674,7 +1680,7 @@
                porcini: 5, chanterelle: 5, parasol: 5, russula: 5,
                flyAgaric: 5, daisy: 5, poppy: 5, cornflower: 5,
                buttercup: 5, lavender: 5, clover: 5,
-               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5, grain: 5 },
+               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5, grain: 5, flour: 5, bread: 5 },
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,

@@ -117,7 +117,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Tall grass slows the player and forbids sprinting; mown paths are free.
 - [x] Farming: till with the hoe, sow grain, harvest with the scythe; wild grain on
       meadows and grain in old jars.
-- [ ] Use for grain: flour and bread at the campfire; rain speeds up growth.
+- [x] Grain is ground to flour and baked to bread at the campfire.
+- [ ] Rain speeds up the growth of grain.
 - [ ] Machete as a tool (id `machete`, its stroke is already in `TallGrass.TOOLS`),
       and hay as an item.
 - [ ] Measure the grass cost on a real GPU and on phones.
