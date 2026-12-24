@@ -166,6 +166,33 @@ always asks for confirmation first. Cancelling leaves the running game
 completely untouched; confirming deletes the save and starts fresh at
 the starting beach, in the island size chosen in the dialog.
 
+## Multiplayer (prototype)
+
+Co-op for 2-4 players (host plus up to three guests; a fifth join is
+rejected) works peer-to-peer over WebRTC via PeerJS — no own server.
+The host opens **„Multiplayer“**, gets a short room code (`INSEL-XXXX`)
+and shares it; guests join with that code. Only the free public PeerJS
+broker introduces the peers (PeerJS 1.5.5 is vendored locally in
+`assets/js/peerjs.min.js`, MIT); game traffic flows directly between
+the browsers. The host is authoritative for world, time, weather and
+season. Guests receive the host's world as a save snapshot, spawn
+beside the host, keep their own inventory and tools, and never write
+the host's world into their own save — leaving returns to their own
+island. The player name is entered in the start menu, stored locally
+(`insel-adventure-player-name`), and shown above the head in
+multiplayer only; each player also gets a random garment tint
+(clothing only, not skin or hair) that is the same for every peer.
+Player position, facing, speed, tool, stance and action sync at 15 Hz
+with interpolation; world changes (felled trees, gathered nodes,
+built structures, holes, modular bases, damaged rocks, picked sea and
+forage finds) travel as additive deltas derived from the save format,
+best-effort. Chat lives in the multiplayer dialog. If the host closes
+the game the session ends for everyone; guests retry the connection a
+few times after a dropout. Known prototype limits: cabinet contents,
+crafting queues, animals and respawn timing are not shared, and
+strict NAT setups may fail without a TURN relay. Protocol logic lives
+in `assets/js/multiplayer.js` with tests in `tests/multiplayer.test.js`.
+
 ## Places to explore
 
 On the west coast a cliff of up to 45 m drops into the sea. A ledge half way

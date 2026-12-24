@@ -1,0 +1,133 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const MP = require("../assets/js/multiplayer.js");
+
+test("room codes are short, unambiguous and round-trip", () => {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 200; i++) {
+    const code = MP.randomCode(rnd);
+    assert.match(code, /^INSEL-[A-HJKMNP-Z2-9]{4}$/);
+    assert.equal(MP.normalizeCode(code), code);
+    assert.equal(MP.normalizeCode(code.toLowerCase()), code);
+    assert.equal(MP.normalizeCode(code.slice(6)), code);
+    assert.equal(MP.normalizeCode(" insel " + code.slice(6) + " "), code);
+    assert.equal(MP.peerIdForCode(code),
+      "insel-adventure-" + code.slice(6).toLowerCase());
+  }
+  assert.equal(MP.normalizeCode("INSEL-IO01"), null);
+  assert.equal(MP.normalizeCode("INSEL-ABC"), null);
+  assert.equal(MP.normalizeCode(""), null);
+  assert.equal(MP.normalizeCode(null), null);
+  assert.equal(MP.peerIdForCode("nope"), null);
+});
+
+test("names and chat are sanitised and capped", () => {
+  assert.equal(MP.sanitizeName("  <b>Max</b>  Mustermann "), "bMax/b Musterman");
+  assert.equal(MP.sanitizeName(""), "Spieler");
+  assert.equal(MP.sanitizeName(null, "Gast"), "Gast");
+  assert.equal(MP.sanitizeName("x".repeat(40)).length, 16);
+  assert.equal(MP.sanitizeChat("  hallo   <welt> "), "hallo welt");
+  assert.equal(MP.sanitizeChat("y".repeat(300)).length, 160);
+  assert.equal(MP.sanitizeChat(42), "");
+});
+
+test("seats map to distinct colours for up to four players", () => {
+  const colors = [0, 1, 2, 3].map(MP.colorForSeat);
+  assert.equal(new Set(colors).size, 4);
+  assert.equal(MP.MAX_PLAYERS, 4);
+  assert.equal(MP.colorForSeat(99), colors[3]);
+});
+
+test("player state encodes compactly and rejects garbage", () => {
+  const s = MP.encodeState({ x: 1.234, y: 2, z: -3.456, face: 1.5,
+    speed: 4.2, tool: "axe", low: 1, swim: true, act: "chop" });
+  assert.deepEqual(s, { x: 1.23, y: 2, z: -3.46, face: 1.5, speed: 4.2,
+    tool: "axe", low: 1, swim: true, dive: false, rest: false,
+    ground: true, act: "chop" });
+  assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, tool: "laser" }).tool, "hand");
+  assert.equal(MP.decodeState({ x: "a", y: 0, z: 0 }), null);
+  assert.equal(MP.decodeState(null), null);
+});
+
+test("message validation accepts the protocol and drops the rest", () => {
+  assert.equal(MP.validateMessage(null), null);
+  assert.equal(MP.validateMessage({ t: "eval", code: "x" }), null);
+  assert.equal(MP.validateMessage({ t: "hello", v: 999, name: "Max" }), null);
+  assert.deepEqual(MP.validateMessage({ t: "hello", v: MP.PROTOCOL, name: " Max " }),
+    { t: "hello", name: "Max", tint: null });
+  const tinted = MP.validateMessage({ t: "hello", v: MP.PROTOCOL, name: "Max",
+    tint: MP.GARMENT_TINTS[2] });
+  assert.equal(tinted.tint, MP.GARMENT_TINTS[2]);
+  assert.equal(MP.validateMessage({ t: "hello", v: MP.PROTOCOL, name: "Max",
+    tint: "#000000" }).tint, null);
+  const welcome = MP.validateMessage({ t: "welcome", v: MP.PROTOCOL, id: "g1",
+    seat: 2, islandSize: "large",
+    players: [{ id: "host", name: "Anna", seat: 0 }, null],
+    snapshot: { day: 3 } });
+  assert.equal(welcome.seat, 2);
+  assert.equal(welcome.players.length, 1);
+  assert.equal(welcome.snapshot.day, 3);
+  assert.equal(MP.validateMessage({ t: "state", id: "g1", s: { x: 1 } }), null);
+  const state = MP.validateMessage({ t: "state", id: "g1",
+    s: { x: 1, y: 2, z: 3, face: 0, tool: "hammer" } });
+  assert.equal(state.s.tool, "hammer");
+  assert.equal(MP.validateMessage({ t: "chat", text: "   " }), null);
+  assert.equal(MP.validateMessage({ t: "chat", name: "Max", text: "hi" }).text, "hi");
+});
+
+test("world deltas carry shared world fields, never player fields", () => {
+  const save = { day: 5, hour: 9.5, felled: [[1]], nodes: [[2, 30]],
+    fires: [[1, 2]], bases: [{}], holes: [],
+    px: 10, pz: 20, inv: { wood: 99 }, health: 3, tools: { axe: true } };
+  const world = MP.pickWorld(save);
+  assert.equal(world.day, 5);
+  assert.deepEqual(world.felled, [[1]]);
+  assert.equal(world.px, undefined);
+  assert.equal(world.inv, undefined);
+  assert.equal(world.health, undefined);
+  assert.equal(world.tools, undefined);
+  assert.equal(MP.pickWorld(null), null);
+  const msg = MP.validateMessage({ t: "world", id: "g1", w: save });
+  assert.equal(msg.w.inv, undefined);
+  assert.equal(msg.w.fires.length, 1);
+});
+
+test("interpolation plays states back smoothly in the past", () => {
+  const it = new MP.Interpolator(100);
+  assert.equal(it.sample(0), null);
+  const base = { y: 0, z: 0, face: 0, speed: 2, tool: "hand", low: 0,
+    swim: false, dive: false, rest: false, ground: true, act: null };
+  it.push({ ...base, x: 0 }, 1000);
+  it.push({ ...base, x: 10, face: Math.PI }, 1100);
+  assert.equal(it.sample(1000).x, 0);
+  const mid = it.sample(1150);
+  assert.ok(Math.abs(mid.x - 5) < 0.001);
+  assert.ok(Math.abs(Math.abs(mid.face) - Math.PI / 2) < 0.001);
+  assert.equal(it.sample(5000).x, 10);
+  it.clear();
+  assert.equal(it.sample(5000), null);
+});
+
+test("angle interpolation takes the short way around", () => {
+  const a = Math.PI - 0.1, b = -Math.PI + 0.1;
+  const mid = MP.angleLerp(a, b, 0.5);
+  assert.ok(Math.abs(Math.abs(mid) - Math.PI) < 0.001);
+});
+
+test("garment tints are random per player and validated", () => {
+  assert.ok(MP.GARMENT_TINTS.length >= MP.MAX_PLAYERS);
+  assert.equal(new Set(MP.GARMENT_TINTS).size, MP.GARMENT_TINTS.length);
+  let seed = 3;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const seen = new Set();
+  for (let i = 0; i < 100; i++) {
+    const tint = MP.randomTint(rnd);
+    assert.ok(MP.GARMENT_TINTS.includes(tint));
+    seen.add(tint);
+  }
+  assert.ok(seen.size > 3);
+  assert.equal(MP.sanitizeTint("red"), null);
+  assert.equal(MP.sanitizeTint(null), null);
+});
