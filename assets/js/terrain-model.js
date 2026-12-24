@@ -1107,6 +1107,24 @@
     }
 
     /**
+     * Single grid points in a river bed that dropped far below everything
+     * around them are lifted to the bed. Like settleCliffFoot() only
+     * after planting. Returns the changed grid points.
+     */
+    fillRiverPits() {
+      var row = this.terrainSegments + 1, h = this.heights, changed = [];
+      for (var i = row + 1; i < row * (row - 1) - 1; i++) {
+        var around = (h[i - 1] + h[i + 1] + h[i - row] + h[i + row] + h[i - row - 1] + h[i - row + 1] + h[i + row - 1] + h[i + row + 1]) / 8;
+        if (h[i] < 1 || around - h[i] < 7) continue;
+        var x = -this.terrainSize / 2 + (i % row) * this.terrainStep, z = -this.terrainSize / 2 + Math.floor(i / row) * this.terrainStep;
+        var river = this.riverInfo(x, z);
+        if (!river || river.dry || river.dist > this.riverChannelHalfWidth(river) + this.terrainStep / 2) continue;
+        if (river.bed - h[i] > 6) changed.push([i, Math.min(around, river.bed) - 0.6]);
+      }
+      return changed.map(function (c) { h[c[0]] = c[1]; return c[0]; });
+    }
+
+    /**
      * Height of the rendered terrain triangle at (x,z). This is the single
      * grounding query for gameplay and placement.
      */

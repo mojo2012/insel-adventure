@@ -216,3 +216,11 @@ test("flattening the foot of the cliff wall touches nothing but that strip", () 
     assert.ok(model.heights[i] <= before[i] + 0.01, "only ever lower");
   });
 });
+
+test("no single point of a river bed is left far below its surroundings", () => {
+  const model = new TerrainModel(new GameConfig("normal")), before = Float32Array.from(model.heights), changed = model.fillRiverPits();
+  assert.ok(changed.length > 0 && changed.length < 40, "changed " + changed.length);
+  const touched = new Set(changed);
+  before.forEach((h, i) => { if (touched.has(i)) assert.ok(model.heights[i] > h + 5); else assert.equal(model.heights[i], h); });
+  assert.equal(model.fillRiverPits().length, 0);
+});

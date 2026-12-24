@@ -12,7 +12,7 @@
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
   /* Numbers per vertex; everything not listed has three. */
-  var ITEM_SIZE = { uv: 2, skinIndex: 4, skinWeight: 4, aDay: 1, aFoam: 1 };
+  var ITEM_SIZE = { uv: 2, skinIndex: 4, skinWeight: 4, aDay: 1 };
 
   /**
    * BufferGeometry from { position: [...], normal: [...], ... }. Plain arrays

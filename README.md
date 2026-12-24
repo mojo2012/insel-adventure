@@ -175,8 +175,8 @@ trails is moved along with it (`TerrainModel.place`).
   bank inside a lake disc is dry land (depth zero), fish stay in real
   water, and the player only swims chest-deep and leaves the swim
   pose promptly at the shore. River ribbons stay channel-width,
-  settle onto lake level at inflows (with plunge-pool foam, spray,
-  lip boulders and reeds at waterfall mouths) and leave at lake level
+  settle onto lake level at inflows (with lip boulders and reeds at
+  waterfall mouths) and leave at lake level
   at outflows. Mountain and volcano slopes are coloured by altitude,
   slope, aspect and moisture - alpine grass, moss, lichen, scree
   tongues, soil in gullies and strata - with patchy shrubs, embedded
@@ -662,6 +662,18 @@ Three.js dependency and can be tested in Node.
   finished channels: level from bank to bank, never above the lower bank,
   backed up behind sills, dropping from pool to pool where it is steep and
   ending in lake or sea. Mesh, swimming, drinking and bridges read it.
+- `assets/js/waterfall.js` — `WaterCourse`: how the river gets from one level
+  to the next. Pure plan (`plan`, `particles`): flat water up to an uneven lip,
+  steps between stones, and at cliffs columns of water that fly in a parabola
+  and slide on where they hit the rock; also stones, wet rock, foam behind
+  stones, sills over pits and the sun hours of every stretch. `create` makes
+  the meshes: one per 180 m of river, one instanced draw call of drops and
+  mist per group of falls, all moved in the shaders. Fewer particles at lower
+  quality and with distance, slower with reduced motion.
+- `assets/js/water-material.js` — `WaterMaterial`: the one shader of sea,
+  lakes, rivers, wells and falling water. The depth under each pixel comes
+  from the terrain grid (clear shallows, soft shore), ripples and foam lace
+  from one small tiling texture made at start
 - `assets/js/log-bridge.js` — `LogBridge`: finds the shortest crossing at a
   ford, bank to bank; deck height for walking, passing below and the mesh all
   come from it (domain, no DOM); `LogBridgeMesh` builds the timber

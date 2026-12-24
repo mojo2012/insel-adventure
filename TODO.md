@@ -105,7 +105,11 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] After fainting, wake up in a modular house too, not only in a hut.
 - [ ] Rebuild only the changed part of a big base (about 30 ms per placed piece at
       144 pieces).
-- [ ] Measure the denser forest and the underwater view on real GPUs.
+- [x] Waterfalls of separate strands, drops and drifting mist, rapids as steps
+      between stones, and one depth-aware shader for sea, lakes and rivers.
+- [ ] Soften the stepped look of the long chute into the valley lake from afar
+      and the straight edges of the sea foam on some beaches.
+- [ ] Measure the denser forest, the waterfalls and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes.
 - [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.

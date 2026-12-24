@@ -42,11 +42,6 @@ test("a steep reach falls in steps and foams there", () => {
 test("at the mouth the river ends in the sea without an edge above it", () => {
   const s = make().rivers[0].stations, last = s[s.length - 1];
   assert.ok(Math.abs(last.level) < 0.05, "ends at " + last.level);
-  const mesh = RiverSurface.ribbon({ stations: s }, ground);
-  assert.equal(mesh.position.length / 3, s.length * 7);
-  assert.equal(mesh.aEdge.length, s.length * 7);
-  assert.ok(mesh.index.every((i) => i < s.length * 7));
-  assert.ok(mesh.position.every(Number.isFinite));
 });
 
 test("dry rivers have no water", () => {

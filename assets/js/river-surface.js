@@ -5,7 +5,7 @@
  * water really lies in it. Across the river it is level and reaches from bank
  * to bank, never above the lower bank. Downstream it only falls: it backs up
  * behind every sill and, where the bed is steep, drops from pool to pool.
- * Mesh, swimming, drinking and bridges read the same numbers. No Three.js.
+ * Mesh (waterfall.js), swimming, drinking and bridges read the same numbers. No Three.js.
  */
 (function (global) {
   "use strict";
@@ -138,39 +138,6 @@
         }
       }
       return best;
-    }
-
-    /**
-     * Vertex data of one river: position, uv (metres across and downstream),
-     * aFoam, aEdge (1 at the shore, 0 where it is deep) and index. The rims reach into the banks, so the terrain draws the shore.
-     */
-    static ribbon(river, ground) {
-      var pos = [], uv = [], foam = [], edge = [], index = [], list = river.stations, across = [-1.18, -1, -0.55, 0, 0.55, 1, 1.18], n = across.length;
-      list.forEach(function (p, i) {
-        function widest(side) {
-          var d = p[side].d;
-          for (var k = Math.max(0, i - 1); k <= Math.min(list.length - 1, i + 1); k++) if (!list[k][side].open) d = Math.max(d, Math.min(list[k][side].d, p[side].d + 3));
-          return p[side].open ? p[side].d : d;
-        }
-        var reach = { left: widest("left"), right: widest("right") };
-        across.forEach(function (c) {
-          var side = c < 0 ? "left" : "right", rim = Math.abs(c) > 1, off = c * reach[side], y = p.level;
-          if (rim) off = Math.sign(c) * (reach[side] + (p[side].open ? 0.8 : 1.6));
-          var x = p.x - p.tz * off, z = p.z + p.tx * off;
-          if (p[side].open && c) y = Math.min(y, ground(x, z) + (rim ? -0.15 : FILM));
-          if (p.lake || p.pool === 0) y += p.lake ? 0.03 : -0.02;
-          pos.push(x, y, z);
-          uv.push(off, i * STEP);
-          edge.push(Math.abs(c) >= 1 ? 1 : clamp(1 - (p.level - ground(x, z)) / 0.9, 0, 1));
-          foam.push(p.fall * 0.9);
-        });
-        if (!i) return;
-        for (var k = 0; k < n - 1; k++) {
-          var a = (i - 1) * n + k, b = a + n;
-          index.push(a, a + 1, b, a + 1, b + 1, b);
-        }
-      });
-      return { position: pos, uv: uv, aFoam: foam, aEdge: edge, index: index };
     }
   }
   RiverSurface.STEP = STEP;
