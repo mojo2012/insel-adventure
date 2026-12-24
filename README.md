@@ -400,6 +400,41 @@ known from the start (build menu, key `B`):
 Building placement rejects cliff faces, water and trees in the
 footprint; building clears streamed forest from the plot.
 
+## Modular building
+
+Besides the finished buildings above, bases can be put together piece by
+piece. Press `3` twice (or tap the hammer twice, or open the tab "Bauteile"
+in the build menu), choose material and piece, look at the spot and place it
+with `E`. The preview is green where the piece fits and red where it does
+not, with the reason below it. The set of pieces, their rules, texts and
+models are the game's own.
+
+| Piece | Branches and reed | Boards | Stone and clay | Rule |
+| --- | --- | --- | --- | --- |
+| Fundament | 3 wood | 4 wood, 1 stone | 5 stone, 1 clay | First piece of a base, then edge to edge |
+| Wand / Fensterwand, Türrahmen | 2 wood | 3 wood | 3 stone, 1 clay / 1 wood, 2 stone, 1 clay | On the edge of a foundation or floor, or on a wall below; they bear |
+| Tür | 1 wood, 1 reed | 3 wood | 3 wood, 1 stone | In a door frame; `E` opens and closes it |
+| Halbe Wand | 1 wood | 2 wood | 2 stone | Parapet, bears nothing |
+| Boden | 2 wood | 3 wood | 2 wood, 2 stone | On a bearing wall, or one cell away from such a floor |
+| Treppe | 3 wood | 4 wood | 4 stone | On a floor, with an opening above |
+| Stufen | 2 wood | 3 wood | 3 stone | Outside, from the ground to a foundation |
+| Dach, Dachecke | 1 wood, 2 reed | 3 wood | 2 wood, 2 clay | Like a floor; slopes rise towards the ridge |
+| Giebel | 1 wood, 1 reed | 2 wood | 1 wood, 1 clay | Closes the side of a roof |
+
+- The first foundation sets position, height and direction of the grid (cells
+  of 3 m, storeys of 3 m, up to five levels). Posts, boards or masonry close
+  the gap to uneven ground, up to a drop of 3 m; steeper ground, deep water,
+  trees, rocks and other buildings refuse it.
+- With the hammer in hand, `E` on a finished piece opens its menu: upgrade to
+  the next material (its price less half of the old piece) or demolish (half
+  of the material comes back). A piece that still carries something cannot be
+  removed; the menu names what rests on it.
+- Pieces are paid for when they are finished, after a few hammer strokes.
+- A roof or floor above keeps the rain off and shelters sleep. Mat, bed and
+  cabinet can stand on foundations and floors, on every storey.
+- Saved in the optional field `bases`; furniture on a floor carries its height
+  as an additional last entry. Saves without them load as before.
+
 ## Crafting queue and construction
 
 Hand crafting works Factorio-style: small items (tools and the
@@ -425,7 +460,7 @@ and per-item actions (eat, equip, drink/fill, craft). The icon rail
 on the left opens the build menu (`B`), the inventory (`I`) and
 toggles the "Dein Plan" objectives panel (`P`, visibility is saved).
 The build menu has category tabs: Werkzeuge (tools), Bauen
-(buildings), Möbel (furniture) and Versorgung (supplies). Clickable
+(buildings), Bauteile (pieces of modular bases), Möbel (furniture) and Versorgung (supplies). Clickable
 shortcut buttons are shown on touch devices only; on desktop a small
 keyboard-hint bar is shown instead. A discreet FPS counter in the
 bottom-left corner (below the touch joystick, clear of the tool belt)
@@ -445,7 +480,8 @@ shows the frame rate averaged over half-second windows.
 | T | Light or put out a torch (1 wood, burns five minutes) |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
-| B | Build & crafting menu (tabs: Werkzeuge, Bauen, Möbel, Versorgung) |
+| B | Build & crafting menu (tabs: Werkzeuge, Bauen, Bauteile, Möbel, Versorgung) |
+| 3 (hammer already in hand) | Choose a building piece; then `E` places it, `R` turns it, `B` chooses another, Esc ends placing |
 | I | Inventory grid (open/close; Esc also closes) |
 | P | Show/hide the "Dein Plan" objectives panel |
 | 0 / 1 / 2 / 3 / 4 / 5 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife |
@@ -461,7 +497,8 @@ around, tap the tool belt to equip hand/tools, use the left icon rail
 for building, inventory and the plan panel, and the on-screen shortcut
 buttons (right) for the context action, eating, sitting down and jumping;
 while swimming, extra "Tauchen"/"Auftauchen" buttons dive and rise, and
-while climbing a trunk a "Hinunterrutschen" button (plus "Auswahl")
+while a building piece is chosen, "Bauen", "Drehen", "Anderes Teil" and
+"Fertig" take their place; while climbing a trunk a "Hinunterrutschen" button (plus "Auswahl")
 appears, so the context action on a palm stays "Kokosnüsse ernten".
 Crafting progress sits on the left above the joystick and tool belt.
 
@@ -506,6 +543,13 @@ Three.js dependency and can be tested in Node.
   (hewn stone, timber, pottery, reliefs, paintings), the furnished places and
   the rock face of the cliff. The ground shader leaves cave mouths open
   (`uDoors` in `ground-cover.js`)
+- `assets/js/building-grid.js` — `BuildingGrid`: modular building without DOM
+  or Three.js: pieces, prices, snapping, support, the boxes one walks on, saving
+- `assets/js/building-models.js` — `BuildingModels`: the look of the pieces in
+  three materials; every base is merged into one mesh per material, doors apart
+- `assets/js/building-mode.js` — `BuildingMode`: all bases in the world, the
+  preview, the piece one looks at. Its boxes go into `places.boxes`, so
+  movement, camera, animals and shelter need no special case
 - `assets/js/save-repository.js` — `SaveGameRepository`: localStorage
   persistence under `insel-adventure-save-v1`, versioned with migration
 - `assets/js/player-model.js` — `PlayerModel`: the player character,

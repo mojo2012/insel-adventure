@@ -142,7 +142,7 @@
       for (var gx = cellX - 2; gx <= cellX + 2; gx++) {
         for (var gz = cellZ - 2; gz <= cellZ + 2; gz++) {
           generateCell(gx, gz).forEach(function (item) {
-            activeFinds.push(item);
+            if (!opts.builtOver || !opts.builtOver(item.x, item.z)) activeFinds.push(item);
           });
         }
       }
@@ -245,6 +245,8 @@
 
     return {
       update: update,
+      /** Something was built or torn down on the ground. */
+      refresh: function () { findsDirty = true; },
       setNowHours: function (h) { nowHours = h; },
       nearestPickup: nearestPickup,
       collect: collect,

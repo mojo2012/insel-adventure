@@ -3521,7 +3521,7 @@ function updateGrass() {
   var built = now === grassBuildings + 1;
   if (built) grass.refresh(S.px, S.pz, 12);
   else if (now !== grassBuildings) grass.refresh();
-  if (now !== grassBuildings) lastGroundX = 1e9;   // replant the flowers too
+  if (now !== grassBuildings) { lastGroundX = 1e9; forage.refresh(); }   // replant the flowers too
   grassBuildings = now;
   grass.update(S.px, S.py, S.pz, built);
 }
@@ -4126,6 +4126,7 @@ var forage = IA.Forage.create(THREE, {
   inLake: inLake,
   riverInfo: riverInfo,
   coastDist: coastDist,
+  builtOver: function (x, z) { return !!parts && parts.near(x, z, 0.3); },
   maxMushroomH: H(95)
 });
 
@@ -4696,6 +4697,7 @@ function partBlocked(x, z, y, radius) {
   collisionGrid.near(x, z, function (c) {
     if (!c.soft && !c.fallen && IA.CollisionGrid.distance(c, x, z) < radius) why = "Hier steht etwas im Weg.";
   });
+  if (!why && nodes.some(function (n) { return n.available && !n.tree && Math.hypot(n.x - x, n.z - z) < radius + 0.4; })) why = "Hier liegt noch etwas. Sammle es zuerst ein.";
   if (why || y > groundH(x, z) + 3.5) return why;
   if (wrecks.some(function (w) { return Math.hypot(w.x - x, w.z - z) < radius + 4.8; })) return "Zu nah am Bootswrack.";
   if (huts.some(function (h) { return Math.hypot(h.x - x, h.z - z) < radius + Math.max(h.w, h.d) * 0.62; }) ||
@@ -6321,7 +6323,7 @@ var BUILD_TABS = [
   { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
     intro: "Der grüne Ring zeigt, wo das Bauwerk hinkommt. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "parts", label: "Bauteile",
-    intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
+    intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E oder „Bauen“. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "cabinet"],
     intro: "Der grüne Ring zeigt, wo das Möbelstück hinkommt. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
   { id: "supplies", label: "Versorgung", buildings: ["fire"],
@@ -9962,7 +9964,9 @@ function applySave(d) {
   /* Ids of trees, boulders and gathered things only fit the same terrain. */
   var sameWorld = d.v === saveRepository.version;
   parts.restore(d.bases);
-  parts.footprints(function (x, z) { forestStreamer.addExclusion(x, z, 2.9); });
+  /* One rebuild for the whole base, not one for each foundation. */
+  parts.footprints(function (x, z) { forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 }); });
+  if (parts.bases.length) forestStreamer.rebuildLoaded();
   var safe = terrain.findSafePosition(d.px, d.pz);
   S.px = safe.x; S.pz = safe.z;
   S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
@@ -10875,7 +10879,8 @@ function nearestInteract() {
       x: S.px, z: S.pz, ringScale: 1 };
   } else if (parts.chosen && !S.swimming) {
     act = placingAction();
-  } else if (door) {
+  } else if (door && !(parts.aimed && parts.aimed.piece.type !== "door")) {
+    /* With the hammer the piece looked at comes first, a door only when meant. */
     act = { kind: "door", door: door, label: door.piece.open ? "Tür schließen" : "Tür öffnen",
       prompt: "<b>E</b> — Tür " + (door.piece.open ? "schließen" : "öffnen"), x: S.px, z: S.pz, ringScale: 1 };
   } else if (wall && wall.safe) {
@@ -11322,7 +11327,9 @@ function regrowNodes(dt) {
   nodes.forEach(function (n) {
     if (n.available || n.tree && (n.tree.felled || n.tree.removed)) return;
     n.timer -= dt;
-    if (n.timer <= 0) {
+    /* Nothing grows through the floor of a house. */
+    if (n.timer <= 0 && parts.near(n.x, n.z, 0.4)) n.timer = 60;
+    else if (n.timer <= 0) {
       n.available = true;
       setNodeScale(n, 1, false);
     }

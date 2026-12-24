@@ -13,7 +13,7 @@
   var C = Grid.CELL, H = C / 2, TOP = Grid.STOREY - Grid.SLAB, IN = H - 0.09, RISE = Grid.RISE, LIFT = 0.10;
   var DOOR = Grid.DOOR_W / 2, DOOR_H = Grid.DOOR_H, WIN = { x: 0.6, y0: 1.0, y1: 2.1 };
   /* Poles with bark, sawn boards, dark timber. */
-  var WOODS = [[0.66, 0.53, 0.38], [0.86, 0.70, 0.50], [0.50, 0.39, 0.29]], REED = [0.92, 0.88, 0.74], CLAY = [0.86, 0.74, 0.58], TILE = [0.74, 0.37, 0.24];
+  var WOODS = [[0.66, 0.53, 0.38], [0.86, 0.70, 0.50], [0.50, 0.39, 0.29]], REED = [1.25, 1.17, 0.94], CLAY = [0.86, 0.74, 0.58], TILE = [0.74, 0.37, 0.24];
 
   function tone(c, t) { return [c[0] * t, c[1] * t, c[2] * t]; }
 
@@ -103,24 +103,30 @@
   }
   function post(kit, tier, x, y0, y1, size) {
     if (tier === 0) log(kit, [x, y0, 0], [x, y1, 0], size || 0.07);
-    else board(kit, [x, y0, 0], [x, y1, 0], tier === 1 ? 0.13 : 0.19, tier === 1 ? 0.13 : 0.17, tier);
+    else board(kit, [x, y0, 0], [x, y1, 0], tier === 1 ? 0.13 : 0.207, tier === 1 ? 0.13 : 0.17, tier);
+  }
+
+  /** Beam on top of a wall; it closes the height of the floor above as well. */
+  function plate(kit, tier) {
+    if (tier === 0) { log(kit, [-IN, TOP - 0.05, 0], [IN, TOP - 0.05, 0], 0.075); log(kit, [-IN, TOP + 0.08, 0], [IN, TOP + 0.08, 0], 0.07); }
+    else board(kit, [-IN, TOP + 0.01, 0], [IN, TOP + 0.01, 0], tier === 1 ? 0.15 : 0.21, 0.27, tier);
   }
 
   var WALLS = {
     wall: function (kit, tier) {
       fill(kit, tier, -IN, IN, 0, TOP);
-      rail(kit, tier, -IN, IN, TOP - 0.07); if (tier < 2) rail(kit, tier, -IN, IN, 0.06);
+      plate(kit, tier); if (tier < 2) rail(kit, tier, -IN, IN, 0.06);
       if (tier === 1) rail(kit, tier, -IN, IN, 1.4);
       if (tier === 2) {
         rail(kit, tier, -IN, IN, 0.98); post(kit, tier, 0, 1.05, TOP - 0.14);
         var s = kit.r() < 0.5 ? 1 : -1;
-        [-1, 1].forEach(function (e) { board(kit, [e * 0.12, s * e > 0 ? 1.08 : 2.6, 0], [e * (IN - 0.05), s * e > 0 ? 2.6 : 1.08, 0], 0.175, 0.13, 2); });
+        [-1, 1].forEach(function (e) { board(kit, [e * 0.12, s * e > 0 ? 1.08 : 2.6, 0], [e * (IN - 0.05), s * e > 0 ? 2.6 : 1.08, 0], 0.205, 0.13, 2); });
       }
     },
     window: function (kit, tier) {
       fill(kit, tier, -IN, -WIN.x, 0, TOP); fill(kit, tier, WIN.x, IN, 0, TOP);
       fill(kit, tier, -WIN.x, WIN.x, 0, WIN.y0); fill(kit, tier, -WIN.x, WIN.x, WIN.y1, TOP);
-      rail(kit, tier, -IN, IN, TOP - 0.07); if (tier < 2) rail(kit, tier, -IN, IN, 0.06);
+      plate(kit, tier); if (tier < 2) rail(kit, tier, -IN, IN, 0.06);
       post(kit, tier, -WIN.x, tier === 2 ? 1 : 0, TOP - 0.1); post(kit, tier, WIN.x, tier === 2 ? 1 : 0, TOP - 0.1);
       rail(kit, tier, -WIN.x - 0.12, WIN.x + 0.12, WIN.y0); rail(kit, tier, -WIN.x, WIN.x, WIN.y1);
       if (tier === 0) return;
@@ -130,7 +136,7 @@
     },
     doorway: function (kit, tier) {
       fill(kit, tier, -IN, -DOOR, 0, TOP); fill(kit, tier, DOOR, IN, 0, TOP); fill(kit, tier, -DOOR, DOOR, DOOR_H, TOP);
-      rail(kit, tier, -IN, IN, TOP - 0.07);
+      plate(kit, tier);
       post(kit, tier, -DOOR - 0.07, 0, TOP - 0.1); post(kit, tier, DOOR + 0.07, 0, TOP - 0.1); rail(kit, tier, -DOOR - 0.1, DOOR + 0.1, DOOR_H + 0.07);
     },
     halfwall: function (kit, tier) {
@@ -181,7 +187,7 @@
     }
   }
   function doorLeaf(kit, tier) {
-    var w = DOOR * 2 - 0.05, h = DOOR_H - 0.06, i, n;
+    var w = DOOR * 2 - 0.05, h = DOOR_H - 0.015, i, n;
     if (tier === 0) {
       for (n = 11, i = 0; i < n; i++) log(kit, [(i + 0.5) * w / n, 0.05, 0], [(i + 0.5) * w / n, h - kit.r() * 0.05, 0], 0.058);
       [0.35, 1.1, 1.85].forEach(function (y) { log(kit, [0, y, 0.065], [w, y, 0.065], 0.035, 0.8); log(kit, [0, y, -0.065], [w, y, -0.065], 0.035, 0.8); });
@@ -248,7 +254,7 @@
       });
     }
     /* Boards and rafters below. */
-    if (tier) for (n = 0; n < 6; n++) row(mix(from * 0.9, 1, n / 6), mix(from * 0.9, 1, (n + 0.98) / 6), 0.02, 0.02, function (a0, a1, w, p) {
+    if (tier) for (n = 0; n < 6; n++) row(mix(from * 0.9, 1, n / 6), mix(from * 0.9, 1, (n + 1.02) / 6), 0.02, 0.02, function (a0, a1, w, p) {
       var v = kit.r() * 4;
       quadUp(kit.of("wood"), [p(a0), p(x1), p(x1, 1), p(a1, 1)], [[a0 / 2, v], [x1 / 2, v], [x1 / 2, v + 0.5], [a1 / 2, v + 0.5]], tone(WOODS[1], 0.62 + kit.r() * 0.2), true);
     });
@@ -286,13 +292,13 @@
       if (Math.max(a, c) < 0.09) continue;
       if (tier === 0) { log(kit, [x, 0, 0], [x, Math.max(0.05, top(x) - 0.02), 0], 0.074); continue; }
       [1, -1].forEach(function (s) {
-        var z = s * (tier === 1 ? 0.03 + (i % 2) * 0.01 : 0.07), e = tier === 1 ? 0.004 : 0, q = [[l + e, 0, z], [r - e, 0, z], [r - e, c, z], [l + e, a, z]];
+        var z = s * (tier === 1 ? 0.03 + (i % 2) * 0.01 : 0.07), e = tier === 1 ? -0.008 : 0, q = [[l + e, 0, z], [r - e, 0, z], [r - e, c, z], [l + e, a, z]];
         var uv = tier === 1 ? [[0, u], [0, u + w], [c / 2, u + w], [a / 2, u]] : [[l / 1.6, 0], [r / 1.6, 0], [r / 1.6, c / 1.6], [l / 1.6, a / 1.6]];
         if (s < 0) { q.reverse(); uv.reverse(); }
         kit.of(tier === 1 ? "wood" : "clay").quad(q, uv, tier === 1 ? tone(WOODS[1], t) : CLAY);
       });
     }
-    if (tier) board(kit, [-H, 0.06, 0], [H, 0.06, 0], tier === 1 ? 0.12 : 0.19, 0.14, tier);
+    if (tier) board(kit, [-H, 0.02, 0], [H, 0.02, 0], tier === 1 ? 0.14 : 0.2, 0.16, tier);
     if (tier === 2 && Math.max(h0, h1) > 1) { var m = h0 > h1 ? -0.75 : h1 > h0 ? 0.75 : 0; board(kit, [m, 0.1, 0], [m, top(m) - 0.05, 0], 0.17, 0.15, 2); }
   }
 
@@ -389,7 +395,7 @@
           if (WALLS[p.type]) {
             for (var e = 0; e < 2; e++) {
               var i = p.i + (p.a ? 0 : e), k = p.k + (p.a ? e : 0), key = i + "," + k + "," + p.l, had = posts[key] || (posts[key] = { x: (i - 0.5) * C, z: (k - 0.5) * C, y: p.l * Grid.STOREY, tier: 0, h: 0 });
-              had.tier = Math.max(had.tier, p.tier); had.h = Math.max(had.h, p.type === "halfwall" ? 1.06 : TOP);
+              had.tier = Math.max(had.tier, p.tier); had.h = Math.max(had.h, p.type === "halfwall" ? 1.06 : Grid.STOREY - 0.03);
             }
           } else if (p.type === "roof") {
             var d = Grid.DIRS[p.d], next = base.cover(p.i + d[0], p.k + d[1], p.l);
