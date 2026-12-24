@@ -705,6 +705,9 @@ var treeGeo = {
   canopyBirch: nature.geo.canopyBirch,
   canopyBirchMid: nature.geo.canopyBirchMid,
   canopyBirchFar: nature.geo.canopyBirchFar,
+  canopyWillow: nature.geo.canopyWillow,
+  canopyWillowMid: nature.geo.canopyWillowMid,
+  canopyWillowFar: nature.geo.canopyWillowFar,
   canopy: nature.geo.canopy,
   canopyBig: nature.geo.canopyBig,
   pine: nature.geo.pine,
@@ -818,6 +821,8 @@ var PARTS = {};
     birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
     canopyBirch:{ geo: treeGeo.canopyBirch, material: nature.birchLeafMaterial(), cast: true, lods: [
       { role: "mid", geo: treeGeo.canopyBirchMid, material: nature.birchLeafMaterial() }, { role: "far", geo: treeGeo.canopyBirchFar, material: nature.farMaterial("canopyBirchFar") }] },
+    canopyWillow:{ geo: treeGeo.canopyWillow, material: nature.willowLeafMaterial(), cast: true, lods: [
+      { role: "mid", geo: treeGeo.canopyWillowMid, material: nature.willowLeafMaterial() }, { role: "far", geo: treeGeo.canopyWillowFar, material: nature.farMaterial("canopyWillowFar") }] },
     branch:   { geo: treeGeo.branch, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: barkFarMat }] },
     frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
     palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
@@ -984,7 +989,7 @@ class InstanceBatcher {
     // so a tree can never lose its crown while its trunk stays visible.
     var viewDistances = {
       shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
-      trunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, branch: 980, canopy: 980, pine: 980,
+      trunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, canopyWillow: 980, branch: 980, canopy: 980, pine: 980,
       canopyBig: 980, frond: 980, palmHeart: 980, coconut: 130
     };
     // One bounding sphere per chunk, shared by every part mesh in it:
@@ -1133,7 +1138,9 @@ function treeFormAt(x, z, y, pine, roll) {
     wet: Math.max(smooth(-0.1, 0.5, moist), fresh * 0.92),
     bloom: smooth(0.62, 0.80, 0.5 + 0.5 * vnoise(x * 0.0062 + 41.3, z * 0.0062 - 17.9)),
     grove: smooth(0.58, 0.82, 0.5 + 0.5 * vnoise(x * 0.0048 - 23.1, z * 0.0048 + 31.7)),
-    high: smooth(H(60), H(120), y)
+    high: smooth(H(60), H(120), y),
+    /* Measured from the edge of the water, not from the middle of the river. */
+    bank: 1 - smooth(10, 45, Math.min(freshDist, ri && !ri.dry ? Math.max(0, ri.dist - (ri.width || 0) / 2) : 9999))
   });
 }
 /** Is this tree (detailed or streamed) a birch? */
@@ -1315,7 +1322,7 @@ class ForestStreamer {
     // Main crown centred exactly over the bent trunk end.
     var top = place(0.06 * trunkW, trunkH, 0);
     var mainRad = form.mainRad * H * crownF;
-    var sink = form.sink || 0.58, cy = top.y + mainRad * form.squash * sink, crownPart = birch ? "canopyBirch" : "canopy";
+    var sink = form.sink || 0.58, cy = top.y + mainRad * form.squash * sink, crownPart = birch ? "canopyBirch" : form.crown || "canopy";
     if (!form.bare) push(crownPart, { x: top.x, y: cy, z: top.z },
       qEuler(form.tilt, entry.yaw + form.spin, -form.tilt * 0.7),
       mainRad, mainRad * form.squash, mainRad, leafCol(9));
@@ -1435,7 +1442,7 @@ class ForestStreamer {
     var steps = Math.floor(size / this.spacing);
     var self = this;
     var entries = [];
-    var partLists = { trunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], branch: [], canopy: [], pine: [] };
+    var partLists = { trunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], canopyWillow: [], branch: [], canopy: [], pine: [] };
     for (var iz = 0; iz < steps; iz++) {
       for (var ix = 0; ix < steps; ix++) {
         var gx = cx * steps + ix, gz = cz * steps + iz;
@@ -1908,10 +1915,11 @@ function thinTrees() {
 function registerTree(type, x, z, s, entries, collider, height) {
   return treeRegistryObject.register(type, x, z, s, entries, collider, height);
 }
-function crownBlob(x, y, z, rad, squash, col, entries, birch) {
-  var upright = birch ? 0.2 : 1, turn = qEuler(rng() * 0.7 * upright, rng() * 3, rng() * 0.7 * upright);
+/** part: crowns with hanging twigs have their own and stay upright. */
+function crownBlob(x, y, z, rad, squash, col, entries, part) {
+  var upright = part ? 0.2 : 1, turn = qEuler(rng() * 0.7 * upright, rng() * 3, rng() * 0.7 * upright);
   if (col === null) return null;   // a dead tree
-  var e = addInstance(birch ? "canopyBirch" : rad > 7 ? "canopyBig" : "canopy", x, y, z, turn,
+  var e = addInstance(part || (rad > 7 ? "canopyBig" : "canopy"), x, y, z, turn,
     rad, rad * squash, rad, col);
   if (entries) entries.push(e);
   return e;
@@ -2032,14 +2040,14 @@ function addLeafy(x, z, s, dry) {
   var th = (dry ? 2.5 + rng() * 1.1 : (2.9 + rng() * 1.5) * like.trunk) * s;
   var tq = qEuler((rng() - 0.5) * 0.10, rng() * 3, (rng() - 0.5) * 0.10);
   var tsx = (dry ? 1.0 : 1.18 * like.width) * s * widthF;
-  var birch = form.id === "birch" && !dry;
+  var birch = form.id === "birch" && !dry, crownPart = birch ? "canopyBirch" : form.crown;
   entries.push(addInstance(birch ? "birchTrunk" : "trunk", x, y, z, tq, tsx, th, tsx,
     birch ? pick([0xffffff, 0xf4efe4, 0xece6d8]) : tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1)));
   var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
   var mainRad = (dry ? 2.5 + rng() * 0.8 : (1.75 + rng() * 0.65) * like.crown) * s * crownF;
   var squash = dry ? 0.34 : form.squash;
   var cy = top.y + mainRad * squash * (!dry && form.sink || 0.58);
-  crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : leaf(), entries, birch);
+  crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
   var sides = dry ? 3 : ageF < 0.42 ? 1 : ageF < 0.78 ? 2
     : ageF > 2.3 ? 5 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 3);
   for (var i = 0; i < sides && !birch || birch && i < Math.max(sides, form.sides.length); i++) {
@@ -2054,7 +2062,7 @@ function addLeafy(x, z, s, dry) {
     var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
     if (birch) { leaf(); rng(); rng(); rng(); birchLimbAt(i); continue; }
     addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s * widthF, entries, null);
-    crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries);
+    crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
   }
   /** Limb and side crown number i of the form; a tree is 7 s high. */
   function birchLimbAt(i) {
@@ -3060,6 +3068,9 @@ addWind(PARTS.canopy.lods[1].material, 0.030, 1.0);
 addWind(PARTS.canopyBirch.material, 0.045, 1.0);
 addWind(PARTS.canopyBirch.lods[0].material, 0.045, 1.0);
 addWind(PARTS.canopyBirch.lods[1].material, 0.045, 1.0);
+addWind(PARTS.canopyWillow.material, 0.050, 1.0);
+addWind(PARTS.canopyWillow.lods[0].material, 0.050, 1.0);
+addWind(PARTS.canopyWillow.lods[1].material, 0.050, 1.0);
 addWind(PARTS.canopyBig.material, 0.012, 1.0);
 addWind(PARTS.canopyBig.lods[0].material, 0.012, 1.0);
 addWind(PARTS.shrub.material, 0.036, 1.0);
@@ -3079,7 +3090,7 @@ addWind(PARTS.pine.lods[1].material, 0.020, 1.0);
    buffer and there is no transparent sorting to flicker. Non-instanced
    trees (landmark giant, planted apple trees) fade through a uFade
    uniform on their own materials instead. */
-var FADE_PARTS = { trunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
+var FADE_PARTS = { trunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
 var FADE_MIN = 0.30;
 /* Which screen-door cells each level of detail keeps: neighbours are exact
    complements, so a blending tree never shows holes. */
@@ -10896,6 +10907,7 @@ function felledMaterial(part) {
   if (part === "birchTrunk") made = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
   else if (part === "birchBranch") made = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
   else if (part === "canopyBirch") made = nature.birchLeafMaterial();
+  else if (part === "canopyWillow") made = nature.willowLeafMaterial();
   else if (part === "trunk" || part === "branch") made = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
   else if (part === "palmTrunk") made = new THREE.MeshLambertMaterial({ map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 });
   else if (part === "frond") made = nature.frondMaterial();

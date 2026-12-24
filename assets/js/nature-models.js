@@ -314,6 +314,45 @@
   }
 
   /**
+   * Willow foliage, two cells side by side: long yellow twigs that hang
+   * straight down, with narrow leaves. The second cell is denser.
+   */
+  function willowAtlas(THREE) {
+    var w = 512, h = 768, cv = global.document.createElement("canvas");
+    cv.width = w * 2; cv.height = h;
+    var ctx = cv.getContext("2d", { willReadFrequently: true }), r = randomSource(61507);
+    ctx.lineCap = "round";
+    function strand(x, length, depth) {
+      var phase = r() * 6.28, sway = 3 + r() * 7, hue = 68 + r() * 16, y = 0, px = x, step = 11;
+      for (; y < length; y += step) {
+        var f = y / length, nx = x + Math.sin(phase + y * 0.012) * sway;
+        ctx.strokeStyle = "hsl(52,38%," + (18 + depth * 14) + "%)"; ctx.lineWidth = 4.2 - f * 2.2;
+        ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(nx, y + step); ctx.stroke();
+        px = nx;
+        for (var q = -1; q <= 1; q += 2) {
+          if (r() < 0.16) continue;
+          var a = Math.PI / 2 - q * (0.28 + r() * 0.50), len = (34 + r() * 16) * (1 - f * 0.35);
+          ctx.save(); ctx.translate(nx, y); ctx.rotate(a);
+          ctx.fillStyle = "hsl(" + (hue + r() * 10) + "," + (36 + r() * 14) + "%," + (19 + depth * 15 + r() * 9) + "%)";
+          ctx.beginPath(); ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(len * 0.4, -5.5, len, 0); ctx.quadraticCurveTo(len * 0.4, 5.5, 0, 0);
+          ctx.fill(); ctx.restore();
+        }
+      }
+    }
+    [[0, 4], [w, 6]].forEach(function (cell) {
+      for (var layer = 0; layer < 3; layer++) {
+        for (var k = 0; k < cell[1]; k++) {
+          strand(cell[0] + 42 + (k + 0.15 + r() * 0.7) / cell[1] * (w - 84), (h - 50) * (0.62 + r() * 0.38), layer / 2);
+        }
+      }
+    });
+    var data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
+    fillTransparent(data);
+    return dataTexture(THREE, data, w * 2, h, true);
+  }
+
+  /**
    * Procedural PBR-style rock maps, generated once and sampled triplanar in
    * world space by the shader below (so sculpted rocks need no UVs and
    * cliffs share the same surface without stretching).
@@ -593,6 +632,32 @@
           return b.vertex(p, [p[0], p[1] * 0.7 + 0.45, p[2]], u0 + (q + 1) / 4, 0.995 * f + 0.002, shade);
         }));
         if (k) b.quad(rows[k - 1][0], rows[k - 1][1], rows[k][1], rows[k][0]);
+      }
+    }
+    return b.build(THREE);
+  }
+  /**
+   * Weeping crown: every card starts on the dome, arches outward and then
+   * falls straight down. Reaches from 0.85 above to 1.5 below its middle.
+   */
+  function willowCrownGeometry(THREE, cards, width, segments, seed) {
+    var b = new Builder(), r = randomSource(seed);
+    for (var i = 0; i < cards; i++) {
+      var from = Math.sqrt((i + 0.5) / cards) * 0.80, a = i * 2.39996 + (r() - 0.5) * 0.4, inner = i % 5 === 4;
+      var reach = Math.min(1.02, from + 0.20 + r() * 0.16) * (inner ? 0.72 : 1), start = 0.85 - 0.62 * from * from;
+      var bottom = (inner ? -0.75 : -1.18) + (r() - 0.5) * 0.62, half = width * (0.8 + r() * 0.4) / 2;
+      /* On top the cards lie flat like a roof, below they face outward. */
+      var turn = a + Math.PI / 2 + (r() - 0.5) * 0.8, sx = Math.cos(turn), sz = Math.sin(turn), u0 = inner ? 0.5 : 0, last = null;
+      for (var k = 0; k <= segments; k++) {
+        var f = k / segments, out = mix(from * 0.75, reach, 1 - Math.pow(1 - f, 3));
+        var y = mix(start, bottom, Math.pow(f, 1.45)), x = Math.cos(a) * out, z = Math.sin(a) * out;
+        var shade = (inner ? 0.62 : 1) * mix(0.72, 1.08, smooth(-1.4, 0.6, y)) * mix(0.75, 1, smooth(0.3, 0.9, out + Math.max(0, y)));
+        var row = [-1, 1].map(function (q) {
+          var p = [x + sx * half * q, y, z + sz * half * q];
+          return b.vertex(p, [p[0], Math.max(0, y) + 0.45, p[2]], u0 + (q + 1) / 4, 0.995 * f + 0.002, shade);
+        });
+        if (last) b.quad(last[0], last[1], row[1], row[0]);
+        last = row;
       }
     }
     return b.build(THREE);
@@ -1218,7 +1283,7 @@
     } catch (e) { /* Keep the conservative default. */ }
     var anisotropy = Math.min(maxAnisotropy,
       quality === "low" ? 4 : quality === "medium" ? 8 : 16);
-    var atlas = foliageAtlas(THREE), birchLeaves = birchAtlas(THREE), bark = barkTextures(THREE);
+    var atlas = foliageAtlas(THREE), birchLeaves = birchAtlas(THREE), willowLeaves = willowAtlas(THREE), bark = barkTextures(THREE);
     var rockTex = rockTextures(THREE, quality === "low" ? 256 : 512, anisotropy);
     rockTex.environment = options.rockEnvironment || null;
     rockTex.worldSize = options.rockWorldSize || 1;
@@ -1228,6 +1293,9 @@
       canopyBirch: birchCrownGeometry(THREE, 72, 0.74, 0.70, 505),
       canopyBirchMid: birchCrownGeometry(THREE, 26, 1.08, 0.95, 505),
       canopyBirchFar: standInGeometry(THREE, -1.2, 1.02, true),
+      canopyWillow: willowCrownGeometry(THREE, 76, 0.52, 4, 506),
+      canopyWillowMid: willowCrownGeometry(THREE, 26, 0.92, 3, 506),
+      canopyWillowFar: standInGeometry(THREE, -1.5, 0.92, true),
       canopyBig: crownGeometry(THREE, 420, 0.30, 2, 502),
       canopyMid: crownGeometry(THREE, 13, 1.34, 0, 501),
       canopyFar: standInGeometry(THREE, -1.02, 1.02, true),
@@ -1243,6 +1311,7 @@
       foliage: atlas,
       canopyFar: bakeStandIn(THREE, renderer, geo.canopy, atlas, -1.02, 1.02),
       canopyBirchFar: bakeStandIn(THREE, renderer, geo.canopyBirch, birchLeaves, -1.2, 1.02),
+      canopyWillowFar: bakeStandIn(THREE, renderer, geo.canopyWillow, willowLeaves, -1.5, 0.92),
       pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12),
       leaflet: leafletTexture(THREE)
     };
@@ -1271,6 +1340,7 @@
       rockTextures: rockTex,
       leafMaterial: function (color) { return leaves(atlas, { color: color == null ? 0xffffff : color }); },
       birchLeafMaterial: function () { return leaves(birchLeaves); },
+      willowLeafMaterial: function () { return leaves(willowLeaves); },
       farMaterial: function (kind) { return leaves(maps[kind]); },
       rockMaterial: function (color, mossTop, rockOptions) {
         var material = new THREE.MeshStandardMaterial({

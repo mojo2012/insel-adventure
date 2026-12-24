@@ -42,3 +42,16 @@ test("a place always gives the same tree and names follow kind and age", () => {
   assert.equal(labelFor(PINE[0], true, "sapling"), "Junge Kiefer");
   assert.equal(labelFor(leafy(0.999, site({})), false, "ancient"), "Abgestorbener Baum");
 });
+
+test("weeping willows stand on the banks of fresh water and nowhere else", () => {
+  const willow = LEAFY.find((form) => form.id === "willow");
+  assert.ok(share(leafy, "willow", site({ wet: 1, bank: 1 })) > 0.3);
+  assert.equal(share(leafy, "willow", site({ wet: 1, bank: 0 })), 0);
+  assert.equal(share(leafy, "willow", site({ wet: 1 })), 0);
+  assert.equal(share(leafy, "willow", site({ wet: 1, bank: 1, high: 1 })), 0);
+  assert.equal(labelFor(willow, false, "mature"), "Trauerweide");
+  assert.equal(labelFor(willow, false, "sapling"), "Junge Trauerweide");
+  // The twigs hang low, but the crown does not lie on the ground.
+  const low = willow.trunkFrac + willow.mainRad * willow.squash * (willow.sink - 1.5);
+  assert.ok(low > 0.05 && low < 0.25, "lowest twigs at " + low);
+});

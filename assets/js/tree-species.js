@@ -9,6 +9,8 @@
  *                          dy from the main crown, baseFrac up the trunk
  *   bark, leaf             colour factors over the textures (one is picked)
  *   bare                   branches without leaves
+ *   sink                   how far the main crown sits over the trunk end
+ *   crown                  part its leaves are made of, if not the plain one
  *   ageless                the name says nothing about the age
  *   tiers                  conifer: { from, height, rad } of the needle crown
  * No DOM, no Three.js.
@@ -24,7 +26,8 @@
   var DARK_LEAF = [[0.62, 0.74, 0.58], [0.70, 0.82, 0.62]];
 
   /* weight(site): site.dry 0/1, site.wet 0..1, site.bloom 0..1 (flower
-     groves), site.grove 0..1 (birch groves), site.high 0..1. */
+     groves), site.grove 0..1 (birch groves), site.high 0..1,
+     site.bank 0..1 (1 at the edge of a river or lake). */
   function broad() { return 0.9; }
   var LEAFY = [
     { id: "broad", trunkFrac: 0.58, trunkWidth: 0.190, mainRad: 0.340, squash: 0.82, tilt: 0.30, spin: 0.4, weight: broad,
@@ -68,6 +71,12 @@
         return (0.015 + site.wet * site.wet * 0.60 + (site.grove || 0) * site.wet * 1.2) * (1 - (site.high || 0) * 0.75);
       },
       sides: [side(1.4, 0.082, 0.114, -0.050, 0.75), side(4.2, 0.103, 0.121, -0.130, 0.62), side(2.8, 0.107, 0.108, -0.190, 0.53), side(5.7, 0.099, 0.102, -0.225, 0.48)] },
+    /* Weeping willow: short thick trunk, a dome with curtains of thin twigs
+       that hang almost to the ground. Only on the banks of fresh water. */
+    { id: "willow", label: "Trauerweide", crown: "canopyWillow", trunkFrac: 0.52, trunkWidth: 0.200, mainRad: 0.330, squash: 0.92, sink: 0.30, tilt: 0.05, spin: 0.7, bark: GREY_BARK,
+      leaf: [[1.00, 1.00, 0.82], [0.92, 1.00, 0.80], [1.08, 1.04, 0.78]],
+      weight: function (site) { return (site.bank || 0) * 3.2 * (1 - (site.high || 0)); },
+      sides: [side(0.5, 0.235, 0.215, -0.045, 0.72), side(2.5, 0.215, 0.235, -0.020, 0.80), side(4.4, 0.250, 0.205, -0.060, 0.66)] },
     /* Dead, its bark gone grey. */
     { id: "bare", label: "Abgestorbener Baum", trunkFrac: 0.86, trunkWidth: 0.135, mainRad: 0.200, squash: 0.5, tilt: 0, spin: 0, bark: GREY_BARK, bare: true, ageless: true,
       weight: function (site) { return 0.10 + site.dry * 0.25; },
@@ -114,7 +123,7 @@
   function labelFor(form, pine, ageClass) {
     var name = form.label || (pine ? "Kiefer" : "Baum");
     if (form.ageless) return name;
-    var e = /(kiefer|fichte|birke)$/i.test(name) ? "e" : "er";
+    var e = /(kiefer|fichte|birke|weide)$/i.test(name) ? "e" : "er";
     if (ageClass === "sapling") return "Jung" + e + " " + name;
     if (ageClass === "huge") return "Alt" + e + " " + name;
     if (ageClass === "ancient") return "Uralt" + e + " " + name;
