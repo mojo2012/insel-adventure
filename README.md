@@ -260,6 +260,15 @@ trails is moved along with it (`TerrainModel.place`).
   slope, aspect and moisture - alpine grass, moss, lichen, scree
   tongues, soil in gullies and strata - with patchy shrubs, embedded
   outcrops, scree and small pines on ledges.
+- **Trenches** (`trenches.js`): with the shovel in hand `2` switches between
+  digging a hole, digging a trench and filling a trench in. A trench is real
+  ground, up to 1.8 m deep: one walks through it, and grass goes. Where it
+  meets a river or lake and lies lower than the water, it fills up bit by bit,
+  never above its lowest bank; filled in, it cuts the water off and the rest
+  drains away. One can drink from it, and fields within 4 m of the water grow
+  half as fast again. Rivers keep their own course. Trenches are saved and
+  shared with other players. Not on the beach, on steep ground, under bridges
+  or where something stands or lies.
 - **Gravel, mud, morass and bog** (`soft-ground.js`): gravel lies on river
   and lake banks and on stretches of the beach; mud on damp banks, in hollows
   and around the morass; morass on still banks and in wet hollows of the
@@ -561,7 +570,7 @@ before, so the wood is finite.
 | Item | Cost | Use |
 | --- | --- | --- |
 | Axe | 3 wood, 2 stone | Fell trees for wood |
-| Shovel | 2 wood, 3 stone | Dig holes. At a hole the action key opens a menu: put a fruit in and cover it (any tree fruit or nut grows into its own tree and bears after 3 to 6 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
+| Shovel | 2 wood, 3 stone | Dig holes, or trenches after pressing `2` again (see **Trenches**). At a hole the action key opens a menu: put a fruit in and cover it (any tree fruit or nut grows into its own tree and bears after 3 to 6 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
@@ -912,6 +921,8 @@ Three.js dependency and can be tested in Node.
   the meshes: one per 180 m of river, one instanced draw call of drops and
   mist per group of falls, all moved in the shaders. Fewer particles at lower
   quality and with distance, slower with reduced motion.
+- `assets/js/trenches.js` — `Trenches`: ground dug away in small cells, and
+  the water that finds its way in; `Trenches.view` draws both.
 - `assets/js/water-material.js` — `WaterMaterial`: the one shader of sea,
   lakes, rivers, wells and falling water. The depth under each pixel comes
   from the terrain grid (clear shallows, soft shore), ripples and foam lace

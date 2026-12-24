@@ -253,7 +253,7 @@ for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THR
 /** Reserved for a village, temple, cave ...: nothing is planted or strewn. */
 function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }
 /* Ground colours and cover per terrain vertex, filled by island(). */
-var groundColors, groundAttrs, groundSoft, groundGeo, groundMaterial, groundTiles = [];
+var groundColors, groundAttrs, groundSoft, groundGeo, groundMaterial, groundTiles = [], trenchView = null;
 /* Metres from the camera at which the shadows of trees end and painted shade takes over. */
 var treeShade = { value: softwareRenderer ? -30 : 52 };
 
@@ -454,7 +454,7 @@ var treeShade = { value: softwareRenderer ? -30 : 52 };
   IA.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade, pitSizes);
   /* Cliffs get the same rock surface as the boulders. */
   IA.NatureModels.rock(terrainMat, nature.rockTextures,
-    "1.0 - smoothstep(0.80, 0.94, worldN.y)", H(118), { object: false });
+    "(1.0 - smoothstep(0.80, 0.94, worldN.y)) * (1.0 - smoothstep(0.5, 0.9, vSoft.x))", H(118), { object: false });
   /* Tiles share all vertices; only those in view are drawn. */
   tiles.forEach(function (tile) {
     var g = new THREE.BufferGeometry();
@@ -476,14 +476,28 @@ var treeShade = { value: softwareRenderer ? -30 : 52 };
       coarse.boundingSphere = g.boundingSphere;
       levels.push({ from: IA.TerrainTiles.reach(IA.TerrainTiles.error(tile.cell, row, stride, heights)), geo: coarse });
     });
-    groundTiles.push({ x: tile.x, z: tile.z, half: tile.half, mesh: m, levels: levels });
+    groundTiles.push({ cell: tile.cell, x: tile.x, z: tile.z, half: tile.half, mesh: m, levels: levels });
   });
 })();
 /** Distant ground gets by with fewer triangles. */
+/** Take one cell out of the finest ground, for a finer mesh in its place, or put it back. */
+function cutGround(key, open) {
+  var gx = key % TERRAIN_SEG, gz = Math.floor(key / TERRAIN_SEG), row = TERRAIN_SEG + 1, a = gz * row + gx;
+  var tile = groundTiles.find(function (t) { return gx >= t.cell.x && gx < t.cell.x + t.cell.size && gz >= t.cell.z && gz < t.cell.z + t.cell.size; });
+  if (!tile) return;   // the software renderer has no fine ground
+  var index = tile.levels[0].geo.index, from = ((gz - tile.cell.z) * tile.cell.size + gx - tile.cell.x) * 6;
+  index.array.set(open ? [a, a, a, a, a, a] : [a, a + row, a + 1, a + 1, a + row, a + row + 1], from);
+  index.addUpdateRange(from, 6);
+  index.needsUpdate = true;
+}
 function updateGroundTiles(cx, cz) {
   groundTiles.forEach(function (t) {
     var away = Math.hypot(Math.max(0, Math.abs(cx - t.x) - t.half), Math.max(0, Math.abs(cz - t.z) - t.half));
     t.mesh.geometry = t.levels[IA.TerrainTiles.pick(t.levels, away)].geo;
+  });
+  if (trenchView) trenchView.show(function (tx, tz) {
+    var tile = groundTiles.find(function (t) { return t.cell.x === tx * t.cell.size && t.cell.z === tz * t.cell.size; });
+    return !!tile && tile.mesh.geometry === tile.levels[0].geo;
   });
 }
 function terrainNormals(row, step) {
@@ -3673,6 +3687,8 @@ function buildingClearings() {
     list.push({ x: c.x, z: c.z, r: half, covers: function (x, z) { return Math.abs(x - c.x) < half && Math.abs(z - c.z) < half; } });
   });
   if (parts) parts.footprints(function (x, z, covers) { list.push({ x: x, z: z, r: 2.4, covers: covers }); });
+  /* Nothing is left standing where a trench runs. */
+  if (trenches.size) list.push({ x: 0, z: 0, r: 1e9, covers: function (x, z) { return trenches.depthAt(x, z) > 0.04; } });
   return list;
 }
 var grassBuildings = 0;
@@ -4683,7 +4699,12 @@ var filledPits = terrain.fillRiverPits();
    world was laid out with the planned levels; from here on these count. */
 terrain.riverSurface = new IA.RiverSurface(RIVERS.map(function (rv) {
   return { path: rv.path, dry: rv.dry, joins: rv.joins, halfAt: function (p) { return terrain.riverChannelHalfWidth(riverInfo(p.x, p.z)); } };
-}), { ground: groundH, lakes: LAKES });
+}), { ground: function (x, z) { return terrain.naturalHeightAt(x, z); }, lakes: LAKES });
+/* Trenches dug with the shovel, and the river water that runs into them (trenches.js). */
+var trenches = terrain.trenches = new IA.Trenches({
+  heights: terrainHeights, segments: TERRAIN_SEG, size: TERRAIN_SIZE,
+  water: function (x, z) { return terrain.naturalWaterAt(x, z) || null; }
+});
 /* Log bridges at the fords, from bank to bank (log-bridge.js). */
 var logBridges = [];
 [[365, 1040, 360, -130], [-850, 1180, 380, -50], [1560, -610, 130, -200], [-1240, 620, 360, 140]].forEach(function (ford) {
@@ -5203,6 +5224,7 @@ function sectorContext(act, windfall) {
     if (act.kind === "catchFrog") ctx.frog = true;
     if (act.kind === "reap") ctx.grain = true;
     if (act.kind === "till") ctx.fieldGround = true;
+    if (act.kind === "trench") ctx.ground = true;
     if (act.kind === "sow") ctx.sowField = true;
     if (act.kind === "butcher") ctx.carcass = true;
     if (act.kind === "cutGrass") ctx.grass = true;
@@ -5219,7 +5241,7 @@ function sectorContext(act, windfall) {
   if (tool === "shovel" || tool === "trowel") {
     /* An open pit can be deepened, planted or filled in. */
     if (S.nearHole && inside(S.nearHole.x, S.nearHole.z)) ctx.ground = true;
-    else if (!digBlockReason(digSpot())) ctx.ground = true;
+    else if ((tool === "trowel" || !shovelMode) && !digBlockReason(digSpot())) ctx.ground = true;
   }
   if (!ctx.grass && IA.TallGrass.TOOLS[tool] && tallGrassAhead()) ctx.grass = true;
   return ctx;
@@ -5348,6 +5370,10 @@ scene.add(oldPathsView.group);
   groundSoft.array.set(softGround.data);
   groundSoft.needsUpdate = true;
   groundGeo.attributes.aGround.needsUpdate = true;
+  trenchView = IA.Trenches.view(THREE, {
+    trenches: trenches, material: groundMaterial, water: waterLook.ditch, scene: scene, cut: cutGround,
+    ground: { normals: groundGeo.attributes.normal.array, colors: groundColors, cover: groundAttrs, soft: groundSoft.array }
+  });
   /* Fields of tall grass are seen from far beyond the drawn blades. */
   var cover = {};
   for (i = 0; i < terrainHeights.length; i++) {
@@ -8690,7 +8716,9 @@ function stopPlacing() {
 function takeTool(type) {
   if (type === "hammer" && S.tools.equipped === "hammer" && S.mode === "playing") openBuildTab("parts");
   else {
+    if (type === "shovel" && S.tools.equipped === "shovel") shovelMode = (shovelMode + 1) % SHOVEL_MODES.length;
     equipTool(type, true);
+    if (type === "shovel") toast(SHOVEL_MODES[shovelMode].told + " Noch einmal Taste 2 oder antippen: " + SHOVEL_MODES[(shovelMode + 1) % SHOVEL_MODES.length].name + ".");
     if (type === "hammer") toast("Hammer ausgerüstet. Noch einmal Taste 3 oder antippen: Bauteile wählen.");
   }
 }
@@ -12799,6 +12827,7 @@ function digBlockReason(spot, opts) {
   opts = opts || {};
   if (parts.near(spot.x, spot.z, 1.2)) return "Hier steht dein Bauwerk.";
   if (farm.spotAt(spot.x, spot.z).cell) return "Hier ist dein Feld.";
+  if (!opts.obstaclesOnly && trenches.near(spot.x, spot.z, 1.5)) return "Hier ist schon ein Graben.";
   if (!opts.obstaclesOnly) {
     if (S.swimming) return "Im Wasser kannst du nicht graben.";
     if (coastDist(spot.x, spot.z) > 0.99 ||
@@ -12825,6 +12854,77 @@ function digBlockReason(spot, opts) {
   }
   var kind = IA.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
   return kind ? DIG_BLOCK_REASONS[kind] : null;
+}
+/** What the shovel does; pressing its key again takes the next. */
+var SHOVEL_MODES = [
+  { name: "Loch graben", told: "Schaufel: Loch graben." },
+  { name: "Graben ziehen", told: "Schaufel: Graben ziehen. Vom Fluss oder See aus läuft Wasser hinein." },
+  { name: "Graben zuschütten", told: "Schaufel: Graben zuschütten." }
+];
+var shovelMode = 0;
+/** Why no trench can be dug or filled in here, or null. */
+function trenchBlockReason(spot, filling) {
+  if (filling) return trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) ? null : "Hier ist kein Graben zum Zuschütten.";
+  if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
+  if (S.swimming || terrain.naturalWaterAt(spot.x, spot.z) > 0) return "Im Wasser kannst du nicht graben. Beginne am Ufer.";
+  if (trenches.full) return "Mehr Gräben kannst du nicht ziehen. Schütte zuerst einen zu.";
+  if (terrain.naturalHeightAt(spot.x, spot.z) < 0.6) return "So nah am Meer fällt jeder Graben wieder zusammen.";
+  if (trenches.depthAt(spot.x, spot.z) > IA.Trenches.MAX_DEPTH - 0.08) return "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne.";
+  var e = 1.4, x = spot.x, z = spot.z;
+  if (Math.hypot(terrain.naturalHeightAt(x + e, z) - terrain.naturalHeightAt(x - e, z), terrain.naturalHeightAt(x, z + e) - terrain.naturalHeightAt(x, z - e)) > 0.65 * 2 * e) return "Hier ist der Boden zu steil zum Graben.";
+  if (vineRocks.near(x, z, 1.4)) return DIG_BLOCK_REASONS.rock;
+  if (bridgeNear(x, z, 1)) return "Unter der Brücke kannst du nicht graben.";
+  if (siteTaken(x, z, 1)) return "Hier liegen alte Steine im Boden.";
+  var why = digBlockReason(spot, { obstaclesOnly: true });
+  if (why) return why;
+  var taken = nodeCovers(x, z);
+  collisionGrid.near(x, z, function (c) { if (IA.CollisionGrid.distance(c, x, z) < 0.7) taken = true; });
+  return taken ? "Hier liegt oder wächst etwas im Weg." : null;
+}
+/** Everything that follows from changed trenches. */
+function showTrenches(keys, everywhere) {
+  if (!keys.size) return;
+  trenchView.refresh(keys);
+  updateGroundTiles(camera.position.x, camera.position.z);
+  if (everywhere) { grass.refresh(); tallGrassView.refresh(); }
+  else { grass.refresh(S.px, S.pz, 6); tallGrassView.refresh(S.px, S.pz, 6); }
+  lastGroundX = 1e9; forage.refresh();
+}
+function digTrench() {
+  var spot = digSpot(), filling = shovelMode === 2, why = trenchBlockReason(spot, filling);
+  if (why) { toast(why); sfx.denied(); return; }
+  if (tooTiredFor(4)) return;
+  setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
+  beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
+    if (trenchBlockReason(spot, filling)) return;
+    var changed = filling ? trenches.fill(spot.x, spot.z) : trenches.dig(spot.x, spot.z);
+    if (!changed.size) { toast(filling ? "Hier ist schon alles zu." : "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne."); return; }
+    S.stamina = clamp(S.stamina - 2, 0, 100);
+    chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
+    showTrenches(changed);
+    if (!filling && !S.announced.trench) {
+      S.announced.trench = true;
+      toast("Grabe Stück für Stück weiter. Wo der Graben an Fluss oder See stößt und tiefer liegt als das Wasser, läuft er voll.");
+    }
+    saveGame("action");
+  });
+}
+/** With the shovel set to trenches, digging goes before drinking and fishing. */
+function trenchAction(act) {
+  if (!shovelMode || !S.tools.shovel || S.tools.equipped !== "shovel" || S.swimming || climb || S.resting) return null;
+  if (act && ["fill", "drink", "saltDrink", "dig", "info", "climb", "placeFishTrap", "cutGrass"].indexOf(act.kind) < 0) return null;
+  var spot = digSpot(), why = trenchBlockReason(spot, shovelMode === 2), mode = SHOVEL_MODES[shovelMode], hint = " · <b>2</b> — " + SHOVEL_MODES[(shovelMode + 1) % 3].name;
+  return { kind: why ? "info" : "trench", label: mode.name, prompt: (why || "<b>E</b> — " + mode.name) + hint, info: why, x: spot.x, z: spot.z, markerScale: 1.05 };
+}
+/** Water runs, and fields beside a full trench grow half as fast again. */
+var irrigatedAt = null;
+function runTrenches(dt) {
+  trenchView.update(dt);
+  var now = absHours();
+  if (irrigatedAt === null || now < irrigatedAt || now - irrigatedAt > 24) irrigatedAt = now;
+  if (now - irrigatedAt < 0.5) return;
+  if (trenches.size) farm.water((now - irrigatedAt) * 0.5, now, function (x, z) { return trenches.wetNear(x, z, 4); });
+  irrigatedAt = now;
 }
 function digValid(spot) {
   return !digBlockReason(spot);
@@ -13678,7 +13778,7 @@ function interact() {
   if (actionBusy()) return;
   var act = S.nearAction;
   if (!act) {
-    if (S.tools.equipped === "shovel" && S.tools.shovel) digHole();
+    if (S.tools.equipped === "shovel" && S.tools.shovel) { if (shovelMode) digTrench(); else digHole(); }
     else if (S.tools.equipped === "rod" && S.tools.rod) startCast();
     else if (S.tools.equipped === "bow" && S.tools.bow) shootBow();
     else if (S.tools.equipped === "spear" && S.tools.spear && !thrownSpear) throwSpear();
@@ -13749,6 +13849,7 @@ function interact() {
   else if (act.kind === "pitMenu") openPitMenu(act.hole);
   else if (act.kind === "harvest") harvestHole(act.hole);
   else if (act.kind === "dig") digHole();
+  else if (act.kind === "trench") digTrench();
   else if (act.kind === "drink") drinkDirect(act.src);
   else if (act.kind === "saltDrink") saltWaterHint();
   else if (act.kind === "fill") fillVessel(act.src);
@@ -13886,6 +13987,7 @@ function resetGame() {
   showReeds(reedBeds.reset());
   tallGrass.reset();
   farm.reset();
+  trenchView.reset();
   tallGrassView.refresh();
   palmTrees.forEach(showNuts);
   removeConstructionSite();
@@ -14094,6 +14196,7 @@ function saveGame(reason) {
     reeds: reedBeds.serialize(),
     tallGrass: tallGrass.serialize(),
     farm: farm.serialize(),
+    trenches: trenches.serialize(),
     hunted: hunt.serialize(),
     announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
     tools: {
@@ -14211,6 +14314,12 @@ function applySave(d) {
   /* One rebuild for the whole base, not one for each foundation. */
   parts.footprints(function (x, z) { forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 }); });
   if (parts.bases.length) forestStreamer.rebuildLoaded();
+  trenchView.reset();
+  if (sameWorld) {
+    showTrenches(trenches.restore(d.trenches), true);
+    trenches.settle();
+    trenchView.refresh([]);
+  }
   var safe = terrain.findSafePosition(d.px, d.pz);
   S.px = safe.x; S.pz = safe.z;
   S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
@@ -15142,6 +15251,7 @@ function freshWaterNear() {
   if (wl > 0.3 && wl - gH > 0.18) {
     return { kind: "water", label: "im Wasser", x: S.px, z: S.pz };
   }
+  if (trenches.wetNear(S.px, S.pz, 1.8)) return { kind: "water", label: "am Graben", x: S.px, z: S.pz };
   var ri = riverInfo(S.px, S.pz);
   if (ri && !ri.dry && ri.bed > 0.35 && ri.dist < 15 && gH < ri.bed + 2.7) {
     return { kind: "river", label: "am Fluss", x: S.px, z: S.pz };
@@ -15898,7 +16008,7 @@ function nearestInteract() {
       ? { kind: "info", label: "Graben", prompt: digReason, info: digReason,
           x: spot.x, z: spot.z, markerScale: 1.05 }
       : { kind: "dig", label: "Graben",
-          prompt: "<b>E</b> — Loch graben",
+          prompt: "<b>E</b> — Loch graben · <b>2</b> — Graben ziehen",
           x: spot.x, z: spot.z, markerScale: 1.05 };
   }
   if (S.nearReed && (!act || act.kind === "fill" || act.kind === "drink")) {
@@ -15918,6 +16028,7 @@ function nearestInteract() {
       " schneiden (Grasbüschel sammeln, Weg wird frei)",
     x: grassSpot.x, z: grassSpot.z, markerScale: grassSpot.r };
   act = huntAction(act) || fieldAction(act) || act;
+  act = trenchAction(act) || act;
   act = frogAction(act, forward) || act;
   /* The sector is the truth about where E acts: a target outside it
      is no target, however near it stands. Sleeping where one stands
@@ -16190,6 +16301,7 @@ function refreshSurroundings(dt) {
   }
   updateGrass();
   updatePitCutouts(false);
+  runTrenches(dt);
   forestStreamer.step();
   followLocalGround(S.px, S.pz);
 }
@@ -17481,6 +17593,7 @@ function mpApplyWorld(w, fromHost) {
       forestStreamer.rebuildLoaded();
     }
   }
+  if (Array.isArray(w.trenches)) showTrenches(trenches.restore(w.trenches), true);
   if (Array.isArray(w.boulders)) {
     w.boulders.slice(0, 2000).forEach(function (entry) {
       if (!Array.isArray(entry)) return;

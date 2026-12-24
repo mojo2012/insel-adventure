@@ -75,8 +75,14 @@
     "uniform float uSunAngle;",
     SUN_GLSL,
     "#endif",
+    "#ifdef DITCH",
+    "attribute float aDepth; varying float vDepth;",
+    "#endif",
     "void main() {",
     "  vUv = uv;",
+    "#ifdef DITCH",
+    "  vDepth = aDepth;",
+    "#endif",
     "#ifdef RIVER",
     "  vFlow = aFlow; vSun = sunReaches(aSun, uSunAngle);",
     "#endif",
@@ -101,6 +107,9 @@
     "/* turbulence, falling (above 1: loose strands in front, -1: foam only, -2: wet rock), across -1..1, share of the river where it joins lake or sea */",
     "varying vec4 vFlow; varying float vSun;",
     "#endif",
+    "#ifdef DITCH",
+    "varying float vDepth;",
+    "#endif",
     "vec2 ripple(vec2 p) { return texture2D(uLace, p).rg * 2.0 - 1.0; }",
     "/* Height of the ground under a point, on the same triangles as the mesh. */",
     "float groundUnder(vec2 at) {",
@@ -115,6 +124,8 @@
     "void main() {",
     "#ifdef BASIN",
     "  float depth = 0.7;",
+    "#elif defined(DITCH)",
+    "  float depth = vDepth;",
     "#else",
     "  float depth = vWorld.y - groundUnder(vWorld.xz);",
     "#endif",
@@ -226,6 +237,8 @@
     "  /* Runs out softly on the land. */",
     "#ifdef SEA",
     "#elif defined(BASIN)",
+    "#elif defined(DITCH)",
+    "  alpha *= smoothstep(0.0, 0.08, depth);",
     "#elif defined(LAKE)",
     "  alpha *= smoothstep(0.0, 0.10, depth) * (1.0 - smoothstep(0.88, 1.0, length(vUv - 0.5) * 2.0));",
     "#else",
@@ -242,7 +255,8 @@
 
   /**
    * Materials of one island. land: { heights, segments, size } of the terrain
-   * mesh; basins (wells, buckets) have no ground to measure against.
+   * mesh; basins (wells, buckets) have no ground to measure against, and
+   * trenches (ditch) bring their depth along as aDepth.
    */
   function create(THREE, land) {
     var lookup = new THREE.DataTexture(land.heights, land.segments + 1, land.segments + 1, THREE.RedFormat, THREE.FloatType);
@@ -255,7 +269,7 @@
     laceMap.needsUpdate = true;
     function material(kind, defines) {
       var made = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, fog: true, side: kind === "river" ? THREE.DoubleSide : THREE.FrontSide,
+        transparent: true, depthWrite: false, fog: true, side: defines.RIVER ? THREE.DoubleSide : THREE.FrontSide,
         defines: defines, vertexShader: VERTEX, fragmentShader: FRAGMENT,
         uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
           uTime: { value: 0 }, uSunAngle: { value: 1 }, uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) },
@@ -268,8 +282,9 @@
       made.uniforms.uGround = { value: lookup };
       return made;
     }
-    var all = { sea: material("sea", { SEA: 1 }), lake: material("lake", { LAKE: 1 }), basin: material("lake", { LAKE: 1, BASIN: 1 }), river: material("river", { RIVER: 1 }) };
-    var list = [all.sea, all.lake, all.basin, all.river];
+    var all = { sea: material("sea", { SEA: 1 }), lake: material("lake", { LAKE: 1 }), basin: material("lake", { LAKE: 1, BASIN: 1 }), river: material("river", { RIVER: 1 }),
+      ditch: material("river", { LAKE: 1, DITCH: 1 }) };
+    var list = [all.sea, all.lake, all.basin, all.river, all.ditch];
     all.lace = laceMap;
     /** Take over time and light; atmosphere: see atmosphere.js. */
     all.update = function (seconds, atmosphere) {

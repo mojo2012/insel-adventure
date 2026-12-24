@@ -1129,6 +1129,12 @@
      * grounding query for gameplay and placement.
      */
     groundHeightAt(x, z) {
+      var height = this.naturalHeightAt(x, z), dug = this.trenches;
+      return dug && dug.open.size ? height - dug.depthAt(x, z) : height;
+    }
+
+    /** The ground as it was before anybody dug (trenches.js). */
+    naturalHeightAt(x, z) {
       var gx = (x + this.terrainSize / 2) / this.terrainStep;
       var gz = (z + this.terrainSize / 2) / this.terrainStep;
       var ix = clamp(Math.floor(gx), 0, this.terrainSegments - 1);
@@ -1177,6 +1183,13 @@
      * banks), not across the whole valley.
      */
     waterLevelAt(x, z) {
+      var level = this.naturalWaterAt(x, z), dug = this.trenches;
+      if (!dug || !dug.open.size) return level;
+      return Math.max(level, dug.levelAt(x, z) || 0);
+    }
+
+    /** The same without trenches: rivers and lakes only. */
+    naturalWaterAt(x, z) {
       var level = 0;
       for (var i = 0; i < this.lakes.length; i++) {
         var lake = this.lakes[i];
@@ -1191,7 +1204,7 @@
           level = Math.max(0, river.bed + 0.85);
         }
       }
-      return this.groundHeightAt(x, z) < level ? level : 0;
+      return this.naturalHeightAt(x, z) < level ? level : 0;
     }
 
     /**

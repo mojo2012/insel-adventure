@@ -71,6 +71,15 @@
       this.version++;
       return found.cells.length * Farm.YIELD + found.wild.length * Farm.WILD_YIELD;
     }
+    /** Crops where wet(x, z) are hours further than time alone would have them. */
+    water(hours, now, wet) {
+      var changed = false;
+      this.cells.forEach(function (cell) {
+        if (cell.sown === null || Farm.growth(cell, now) >= 1 || !wet(cell.x, cell.z)) return;
+        cell.sown -= hours; changed = true;
+      });
+      if (changed) this.version++;
+    }
     /** Makes room, for example for a building. */
     clear(x, z, radius) {
       this.cells.forEach(function (cell, key) {

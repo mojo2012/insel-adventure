@@ -38,7 +38,7 @@
     "fires", "huts", "mats", "beds", "wells", "furnaces", "kilns",
     "forges", "smokehouses", "saltPans", "cabinets", "bases", "holes",
     "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
-    "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut"];
+    "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut", "trenches"];
 
   function randomCode(random) {
     var rnd = typeof random === "function" ? random : Math.random;
