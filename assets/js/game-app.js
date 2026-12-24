@@ -763,7 +763,8 @@ function smoothNormals(geo) {
 var TRUNK_SHAPES = {
   trunk: { top: 0.128, base: 0.24, flare: 0.45, bend: 0.06, ridge: 0.07 },
   palmTrunk: { top: 0.078, base: 0.112, flare: 0.75, bend: 0.85, ridge: 0.03, palm: true },
-  birchTrunk: { top: 0.128, base: 0.24, flare: 0.30, bend: 0.06, ridge: 0.02 },
+  birchTrunk: { top: 0.050, base: 0.235, flare: 0.34, bend: 0.06, ridge: 0.025 },
+  birchBranch: { top: 0.007, base: 0.052, flare: 0.35, bend: 0.20, ridge: 0.03 },
   branch: { top: 0.030, base: 0.085, flare: 0.3, bend: 0.16, ridge: 0.10 }
 };
 /* Sideways offset of the trunk axis. Palms lean out low and then grow
@@ -785,6 +786,17 @@ function trunkPiece(shape, y0, y1, radial, heightSegs) {
     uv.setY(i, y);
   }
   return smoothNormals(g);
+}
+/** Limb of a birch: arched, with thin twigs leaving it towards the end. */
+function birchLimb(radial, segs, twigs) {
+  var shape = TRUNK_SHAPES.birchBranch, parts = [{ geo: trunkPiece(shape, 0, 1, radial, segs) }];
+  (twigs ? [[0.40, 0.75, 0.6], [0.55, -0.8, 2.6], [0.68, 0.7, 4.4], [0.80, -0.6, 5.6]] : []).forEach(function (twig) {
+    var geo = trunkPiece({ top: 0.004, base: 0.015, flare: 0, bend: 0.10, ridge: 0 }, 0, 1, 3, 2), uv = geo.attributes.uv;
+    for (var i = 0; i < uv.count; i++) uv.setY(i, 0.6 + 0.4 * uv.getY(i));
+    var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, twig[2], twig[1], "YXZ"));
+    parts.push({ geo: geo, matrix: new THREE.Matrix4().compose(new THREE.Vector3(trunkBend(shape, twig[0]), twig[0], 0), q, new THREE.Vector3(1, 0.34, 1)) });
+  });
+  return IA.MeshTools.mergeParts(THREE, parts);
 }
 function trunkRadius(shape, y) {
   return lerp(shape.base, shape.top, y) *
@@ -848,6 +860,13 @@ var treeGeo = {
   trunk: trunkPiece(TRUNK_SHAPES.trunk, 0, 1, 8, 4),
   palmTrunk: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 10, 12),
   branch: trunkPiece(TRUNK_SHAPES.branch, 0, 1, 6, 2),
+  birchTrunk: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 10, 7),
+  birchTrunkFar: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 5, 2),
+  birchBranch: birchLimb(6, 5, true),
+  birchBranchFar: birchLimb(3, 2, false),
+  canopyBirch: nature.geo.canopyBirch,
+  canopyBirchMid: nature.geo.canopyBirchMid,
+  canopyBirchFar: nature.geo.canopyBirchFar,
   canopy: nature.geo.canopy,
   canopyBig: nature.geo.canopyBig,
   pine: nature.geo.pine,
@@ -942,6 +961,7 @@ var PARTS = {};
   var barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
   var barkFarMat = new THREE.MeshLambertMaterial({ map: treeTex.bark });
   var birchMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
+  var birchLimbMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb }), birchLimbFarMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
   var birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
   function palmMaterial(bump) {
     return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
@@ -954,7 +974,10 @@ var PARTS = {};
   PARTS = {
     trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
     palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial() }] },
-    birchTrunk:{ geo: treeGeo.trunk, material: birchMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: birchFarMat }] },
+    birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
+    birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
+    canopyBirch:{ geo: treeGeo.canopyBirch, material: nature.birchLeafMaterial(), cast: true, lods: [
+      { role: "mid", geo: treeGeo.canopyBirchMid, material: nature.birchLeafMaterial() }, { role: "far", geo: treeGeo.canopyBirchFar, material: nature.farMaterial("canopyBirchFar") }] },
     branch:   { geo: treeGeo.branch, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: barkFarMat }] },
     frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
     palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
@@ -1038,7 +1061,7 @@ class InstanceBatcher {
     // so a tree can never lose its crown while its trunk stays visible.
     var viewDistances = {
       shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
-      trunk: 980, palmTrunk: 980, birchTrunk: 980, branch: 980, canopy: 980, pine: 980,
+      trunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, branch: 980, canopy: 980, pine: 980,
       canopyBig: 980, frond: 980, palmHeart: 980, apple: 980, coconut: 130
     };
     // One bounding sphere per chunk, shared by every part mesh in it:
@@ -1336,20 +1359,20 @@ class ForestStreamer {
     // Main crown centred exactly over the bent trunk end.
     var top = place(0.06 * trunkW, trunkH, 0);
     var mainRad = form.mainRad * H * crownF;
-    var cy = top.y + mainRad * form.squash * 0.58;
-    if (!form.bare) push("canopy", { x: top.x, y: cy, z: top.z },
+    var sink = form.sink || 0.58, cy = top.y + mainRad * form.squash * sink, crownPart = birch ? "canopyBirch" : "canopy";
+    if (!form.bare) push(crownPart, { x: top.x, y: cy, z: top.z },
       qEuler(form.tilt, entry.yaw + form.spin, -form.tilt * 0.7),
       mainRad, mainRad * form.squash, mainRad, leafCol(9));
     // Side crowns, each carried by a branch from inside the trunk into
     // the underside of its foliage mass.
     /* Young trees carry fewer side crowns; veterans the full set. */
-    var sideCount = age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
+    var sideCount = birch ? form.sides.length : age < 0.42 ? 1 : age < 0.78 ? 2 : form.sides.length;
     var sides = form.sides.slice(0, sideCount);
     sides.forEach(function (side, i) {
       var rad = side.rad * H * crownF;
       var blob = place(
         0.06 * trunkW + Math.cos(side.angle) * side.dist * H,
-        trunkH + mainRad * form.squash * 0.58 + side.dy * H,
+        trunkH + mainRad * form.squash * sink + side.dy * H,
         Math.sin(side.angle) * side.dist * H);
       var base = place(
         0.06 * side.baseFrac * side.baseFrac * trunkW,
@@ -1359,9 +1382,8 @@ class ForestStreamer {
       var dz = blob.z - base.z;
       var len = Math.hypot(dx, dy, dz);
       var thick = 0.215 * H * widthF;
-      push("branch", base, qDir(dx, dy, dz), thick, len * 1.18, thick,
-        birch ? 0x4a3a30 : trunkCol);
-      if (!form.bare) push("canopy", blob,
+      push(birch ? "birchBranch" : "branch", base, qDir(dx, dy, dz), thick, len * 1.18, thick, trunkCol);
+      if (!form.bare) push(crownPart, blob,
         qEuler(form.tilt * (i % 2 ? -0.8 : 0.9), entry.yaw + form.spin + i * 1.7,
           form.tilt * 0.6),
         rad, rad * form.squash, rad, leafCol(20 + i));
@@ -1456,7 +1478,7 @@ class ForestStreamer {
     var steps = Math.floor(size / this.spacing);
     var self = this;
     var entries = [];
-    var partLists = { trunk: [], birchTrunk: [], branch: [], canopy: [], pine: [] };
+    var partLists = { trunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], branch: [], canopy: [], pine: [] };
     for (var iz = 0; iz < steps; iz++) {
       for (var ix = 0; ix < steps; ix++) {
         var gx = cx * steps + ix, gz = cz * steps + iz;
@@ -1937,19 +1959,19 @@ function thinTrees() {
 function registerTree(type, x, z, s, entries, collider, height) {
   return treeRegistryObject.register(type, x, z, s, entries, collider, height);
 }
-function crownBlob(x, y, z, rad, squash, col, entries) {
-  var turn = qEuler(rng() * 0.7, rng() * 3, rng() * 0.7);
+function crownBlob(x, y, z, rad, squash, col, entries, birch) {
+  var upright = birch ? 0.2 : 1, turn = qEuler(rng() * 0.7 * upright, rng() * 3, rng() * 0.7 * upright);
   if (col === null) return null;   // a dead tree
-  var e = addInstance(rad > 7 ? "canopyBig" : "canopy", x, y, z, turn,
+  var e = addInstance(birch ? "canopyBirch" : rad > 7 ? "canopyBig" : "canopy", x, y, z, turn,
     rad, rad * squash, rad, col);
   if (entries) entries.push(e);
   return e;
 }
 /* Branch from trunk into canopy: base inside trunk, tip inside foliage. */
-function addBranchTo(from, toX, toY, toZ, thick, entries, color) {
+function addBranchTo(from, toX, toY, toZ, thick, entries, color, part) {
   var dx = toX - from.x, dy = toY - from.y, dz = toZ - from.z;
   var len = Math.hypot(dx, dy, dz);
-  var e = addInstance("branch", from.x, from.y, from.z, qDir(dx, dy, dz),
+  var e = addInstance(part || "branch", from.x, from.y, from.z, qDir(dx, dy, dz),
     thick, len * 1.18, thick, color == null ? pick(TRUNK_COLS) : color);
   if (entries) entries.push(e);
   return e;
@@ -2067,11 +2089,13 @@ function addLeafy(x, z, s, dry) {
   var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
   var mainRad = (dry ? 2.5 + rng() * 0.8 : (1.75 + rng() * 0.65) * like.crown) * s * crownF;
   var squash = dry ? 0.34 : form.squash;
-  var cy = top.y + mainRad * squash * 0.58;
-  crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : leaf(), entries);
+  var cy = top.y + mainRad * squash * (!dry && form.sink || 0.58);
+  crownBlob(top.x, cy, top.z, mainRad, squash, dry ? pick(DRY_COLS) : leaf(), entries, birch);
   var sides = dry ? 3 : ageF < 0.42 ? 1 : ageF < 0.78 ? 2
     : ageF > 2.3 ? 5 + Math.floor(rng() * 3) : 2 + Math.floor(rng() * 3);
-  for (var i = 0; i < sides; i++) {
+  for (var i = 0; i < sides && !birch || birch && i < Math.max(sides, form.sides.length); i++) {
+    /* A birch has more limbs than the shared random numbers are drawn for. */
+    if (birch && i >= sides) { birchLimbAt(i); continue; }
     var a = rng() * Math.PI * 2;
     var dist = (dry ? 1.9 + rng() * 1.1 : (1.25 + rng() * 0.85) * like.spread) * s;
     var rad = (dry ? 1.5 + rng() * 0.7 : (1.05 + rng() * 0.55) * like.side) * s * crownF;
@@ -2079,9 +2103,18 @@ function addLeafy(x, z, s, dry) {
     var by = cy + (dry ? (rng() - 0.5) * 0.35 : like.drop + (-0.25 + rng() * 0.75) * like.lift) * s;
     var ly = 0.62 + rng() * 0.24;
     var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
-    addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s * widthF, entries,
-      birch ? 0x4a3a30 : null);
+    if (birch) { leaf(); rng(); rng(); rng(); birchLimbAt(i); continue; }
+    addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s * widthF, entries, null);
     crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries);
+  }
+  /** Limb and side crown number i of the form; a tree is 7 s high. */
+  function birchLimbAt(i) {
+    var at = form.sides[i % form.sides.length], turn = roll * 40 + at.angle + (i >= form.sides.length ? 0.6 : 0), size = 7 * s;
+    var from = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * at.baseFrac * at.baseFrac, at.baseFrac, 0), r = at.rad * size * crownF;
+    var bx = top.x + Math.cos(turn) * at.dist * size, bz = top.z + Math.sin(turn) * at.dist * size, by = cy + at.dy * size;
+    addBranchTo(from, bx, by - r * squash * 0.25, bz, 1.5 * s * widthF, entries, 0xffffff, "birchBranch");
+    entries.push(addInstance("canopyBirch", bx, by, bz, qEuler(form.tilt * (i % 2 ? -1 : 1), turn + i * 1.7, form.tilt),
+      r, r * squash, r, tinted(LEAF_COLS[i % LEAF_COLS.length], form.leaf, roll * 7 % 1)));
   }
   var col = addCollider(x, z, Math.max(0.12, 0.25 * tsx));
   var leafyTree = registerTree(dry ? "acacia" : "leafy", x, z, s, entries, col,
@@ -3040,6 +3073,9 @@ function addWind(material, strength, height, cards) {
 addWind(PARTS.canopy.material, 0.030, 1.0);
 addWind(PARTS.canopy.lods[0].material, 0.030, 1.0);
 addWind(PARTS.canopy.lods[1].material, 0.030, 1.0);
+addWind(PARTS.canopyBirch.material, 0.045, 1.0);
+addWind(PARTS.canopyBirch.lods[0].material, 0.045, 1.0);
+addWind(PARTS.canopyBirch.lods[1].material, 0.045, 1.0);
 addWind(PARTS.canopyBig.material, 0.012, 1.0);
 addWind(PARTS.canopyBig.lods[0].material, 0.012, 1.0);
 addWind(PARTS.shrub.material, 0.036, 1.0);
@@ -3059,7 +3095,7 @@ addWind(PARTS.pine.lods[1].material, 0.020, 1.0);
    buffer and there is no transparent sorting to flicker. Non-instanced
    trees (landmark giant, planted apple trees) fade through a uFade
    uniform on their own materials instead. */
-var FADE_PARTS = { trunk: 1, palmTrunk: 1, birchTrunk: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
+var FADE_PARTS = { trunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
 var FADE_MIN = 0.30;
 /* Which screen-door cells each level of detail keeps: neighbours are exact
    complements, so a blending tree never shows holes. */
@@ -7485,6 +7521,8 @@ function felledMaterial(part) {
   if (_felledMats[part]) return _felledMats[part];
   var made;
   if (part === "birchTrunk") made = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
+  else if (part === "birchBranch") made = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
+  else if (part === "canopyBirch") made = nature.birchLeafMaterial();
   else if (part === "trunk" || part === "branch") made = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
   else if (part === "palmTrunk") made = new THREE.MeshLambertMaterial({ map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 });
   else if (part === "frond") made = nature.frondMaterial();

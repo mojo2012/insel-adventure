@@ -94,6 +94,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Eroded terrain with bays, sea stacks, arches, reefs and shallow-water
       colors (`terrain-erosion.js`, `sea-rocks.js`).
 - [ ] Measure the finer terrain mesh and the sea rocks on a real GPU.
+- [x] Birches with layered white bark, thin limbs and airy foliage of their own.
+- [x] Reeds can be cut with the knife; a woven mat that can be carried along.
+- [x] One dialog at a time, close buttons that cover nothing, tidy HUD on phones.
 - [x] Reeds with leaves and cattails, in belts along the lakes.
 - [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.

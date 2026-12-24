@@ -204,38 +204,113 @@
   }
 
   /**
-   * Birch bark: white with horizontal black lenticel dashes and a
-   * dark, rough base. v runs up the whole trunk (no vertical repeat),
-   * so the black foot stays at the bottom.
+   * Birch bark: papery white with fine horizontal lenticels, black scars where
+   * branches were shed, and a foot of dark, cracked bark. v runs up the whole
+   * trunk (no vertical repeat); towards the top the bark turns thin and tan.
    */
   function birchBarkTextures(THREE) {
-    var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
-      var fine = tileFbm(u, v, 28, 40, 3, 131);
-      var tone = 0.90 + (fine - 0.5) * 0.13;
-      /* Papery white, faintly warm and grey in patches. */
-      var patch = smooth(0.55, 0.8, tileFbm(u, v, 4, 5, 3, 137)) * 0.35;
-      var r = mix(0.96, 0.78, patch) * tone;
-      var g = mix(0.95, 0.77, patch) * tone;
-      var b = mix(0.92, 0.74, patch) * tone;
-      /* Horizontal black dashes: noise stretched along u, thin in v. */
-      var dash = tileFbm(u, v, 5, 64, 2, 139);
-      var dash2 = tileFbm(u + 0.37, v, 9, 96, 2, 149);
-      var mark = Math.max(smooth(0.68, 0.78, dash), smooth(0.72, 0.82, dash2) * 0.8);
-      /* Larger black scars, mostly low on the trunk. */
-      var scar = smooth(0.62, 0.8, tileFbm(u, v, 7, 10, 3, 151)) *
-        (1 - smooth(0.10, 0.55, v));
-      var dark = clamp01(Math.max(mark, scar));
-      r = mix(r, 0.10, dark); g = mix(g, 0.09, dark); b = mix(b, 0.085, dark);
-      /* Rough black foot at the very base. */
-      var foot = (1 - smooth(0.015, 0.11, v)) *
-        (0.55 + 0.45 * tileFbm(u, v, 16, 22, 3, 157));
-      r = mix(r, 0.13, foot); g = mix(g, 0.11, foot); b = mix(b, 0.10, foot);
-      texel[0] = r; texel[1] = g; texel[2] = b;
-      texel[3] = 0.72 - dark * 0.25 - foot * 0.3 + (fine - 0.5) * 0.12;
+    var r = randomSource(1310), scars = [], i;
+    for (i = 0; i < 13; i++) scars.push({ u: r(), v: 0.14 + (i + r() * 0.8) / 13 * 0.84, w: 0.045 + r() * 0.05, h: 0.0035 + r() * 0.0035, arms: r() < 0.7 ? 0.06 + r() * 0.07 : 0 });
+    var out = paintSurface(THREE, 256, 1024, function (u, v, texel) {
+      var fine = tileFbm(u, v, 24, 150, 2, 131), sheet = tileFbm(u, v, 3, 44, 3, 137);
+      var tone = 0.88 + (fine - 0.5) * 0.12 + (sheet - 0.5) * 0.22;
+      /* Where a layer has peeled, the bark below is warm and tan. */
+      var peel = smooth(0.60, 0.74, tileFbm(u + 0.31, v, 3, 30, 3, 141)) * 0.55;
+      var red = mix(0.95, 0.86, peel) * tone, green = mix(0.93, 0.74, peel) * tone, blue = mix(0.89, 0.62, peel) * tone;
+      var thin = smooth(0.72, 1.0, v) * 0.75;
+      red = mix(red, 0.62 * tone, thin); green = mix(green, 0.47 * tone, thin); blue = mix(blue, 0.37 * tone, thin);
+      /* Lenticels: short dashes, at most one per cell of a loose grid. */
+      var dark = 0, height = 0.70 + (sheet - 0.5) * 0.25 - peel * 0.12;
+      for (var layer = 0; layer < 2; layer++) {
+        var rows = layer ? 61 : 128, cols = layer ? 3 : 6, row = Math.floor(v * rows);
+        var cu = u * cols + hash(row, 3, 150 + layer), cell = Math.floor(cu), id = ((cell % cols) + cols) % cols;
+        if (hash(id, row, 153 + layer) < (layer ? 0.62 : 0.50)) continue;
+        var half = (0.12 + hash(id, row, 156 + layer) * 0.32), mid = 0.5 + (hash(id, row, 159) - 0.5) * (1 - 2 * half);
+        var along = Math.abs(cu - cell - mid) / half, across = Math.abs(v * rows - row - 0.5) / (layer ? 0.15 : 0.21);
+        if (along < 1) dark = Math.max(dark, (1 - smooth(0.55, 1.0, across + along * along * 0.45)) * (0.45 + 0.4 * hash(id, row, 162)));
+      }
+      red = mix(red, 0.15, dark); green = mix(green, 0.125, dark); blue = mix(blue, 0.11, dark);
+      /* Scars: a black eye with two arms hanging down beside it. */
+      var black = 0, ragged = (fine - 0.5) * 0.9;
+      scars.forEach(function (scar) {
+        var du = Math.abs(u - scar.u); du = Math.min(du, 1 - du);
+        var dv = v - scar.v;
+        if (du > 0.2 || Math.abs(dv) > 0.03) return;
+        black = Math.max(black, 1 - smooth(0.75, 1.15, Math.hypot(du / scar.w, dv / scar.h) + ragged));
+        if (scar.arms) black = Math.max(black, (1 - smooth(0.6, 1.2, Math.abs(dv + du * 0.075) / 0.0016 + ragged)) * (1 - smooth(scar.arms, scar.arms + 0.05, du)));
+      });
+      /* The foot: thick black bark, split into blocks with pale remains. */
+      var crack = tileFbm(u, v, 9, 46, 3, 157), reach = 0.10 + tileFbm(u, 0.5, 6, 1, 2, 160) * 0.16;
+      var foot = smooth(0.30, 0.62, (1 - smooth(0.0, reach, v)) * 0.85 + (crack - 0.5) * 0.9);
+      var rough = 0.55 + tileFbm(u, v, 30, 160, 2, 163) * 0.9;
+      black = Math.max(black, foot);
+      red = mix(red, 0.145 * rough, black); green = mix(green, 0.125 * rough, black); blue = mix(blue, 0.11 * rough, black);
+      texel[0] = red; texel[1] = green; texel[2] = blue;
+      texel[3] = mix(height - dark * 0.18, 0.18 + crack * 0.55, black) + (fine - 0.5) * 0.10;
     });
-    out.map.repeat.set(2, 1);
-    out.bump.repeat.set(2, 1);
     return out;
+  }
+  /** Birch limb: white where it leaves the trunk, red-brown twigs at the end. */
+  function birchLimbTexture(THREE) {
+    return paintSurface(THREE, 64, 256, function (u, v, texel) {
+      var fine = tileFbm(u, v, 8, 60, 3, 171), brown = smooth(0.10, 0.50, v + (tileFbm(u, v, 4, 9, 2, 173) - 0.5) * 0.25);
+      var dash = smooth(0.66, 0.76, tileFbm(u, v, 4, 70, 2, 175)) * 0.75, tone = 0.8 + fine * 0.35;
+      texel[0] = mix(mix(0.86, 0.30, brown) * tone, 0.13, dash);
+      texel[1] = mix(mix(0.82, 0.19, brown) * tone, 0.10, dash);
+      texel[2] = mix(mix(0.76, 0.14, brown) * tone, 0.09, dash);
+      texel[3] = 0.6 + (fine - 0.5) * 0.4;
+    }).map;
+  }
+  /**
+   * Birch foliage, two cells side by side: fine twigs that fan out from the
+   * middle of the upper edge and droop, with small leaves. The first is sparse, the
+   * second denser, for the inside of the crown.
+   */
+  function birchAtlas(THREE) {
+    var w = 512, h = 768, cv = global.document.createElement("canvas");
+    cv.width = w * 2; cv.height = h;
+    var ctx = cv.getContext("2d", { willReadFrequently: true }), r = randomSource(52011);
+    ctx.lineCap = "round";
+    /** A pointed rhombus, broadest near the stalk. */
+    function leaf(x, y, a, size, depth) {
+      var hue = 82 + r() * 18, light = 19 + depth * 16 + r() * 8;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      for (var side = -1; side <= 1; side += 2) {
+        ctx.fillStyle = "hsl(" + hue + "," + (32 + r() * 14) + "%," + (light + side * 2.5) + "%)";
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(size * 0.12, side * size * 0.40, size * 0.38, side * size * 0.36);
+        ctx.quadraticCurveTo(size * 0.72, side * size * 0.20, size, 0);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+    /** A thin twig: leaves the limb at an angle from straight down, then droops. */
+    function twig(ox, x, y, angle, length, depth, size, side) {
+      var steps = Math.round(length / 17), droop = 0.55 + r() * 0.35;
+      for (var s = 0; s < steps; s++) {
+        var f = s / steps, a = angle * (1 - droop * f) + (r() - 0.5) * 0.25, nx = x + Math.sin(a) * 17, ny = y + Math.cos(a) * 17;
+        if (nx < ox + 34 || nx > ox + w - 34 || ny > h - 40) break;
+        ctx.strokeStyle = "hsl(16,28%," + (12 + depth * 8) + "%)"; ctx.lineWidth = (side ? 2.2 : 4) * (1 - f) + 1.1;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+        x = nx; y = ny;
+        for (var q = -1; q <= 1; q += 2) {
+          if (r() < 0.62) leaf(x, y, Math.PI / 2 - a - q * (0.5 + r() * 0.9), size * (0.7 + r() * 0.5), depth);
+        }
+        if (!side && s % 4 === 2) twig(ox, x, y, a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.5), length * (0.30 + r() * 0.22), depth, size, true);
+      }
+      leaf(x, y, Math.PI / 2 - angle * 0.3, size, depth);
+    }
+    [[0, 3], [w, 5]].forEach(function (cell) {
+      for (var layer = 0; layer < 3; layer++) {
+        for (var k = 0; k < cell[1]; k++) {
+          var f = (k + 0.2 + r() * 0.6) / cell[1] * 2 - 1;
+          twig(cell[0], cell[0] + w / 2, 10 + r() * 60, f * 1.25, h * (0.62 + r() * 0.35), layer / 2, 33);
+        }
+      }
+    });
+    var data = new Uint8Array(ctx.getImageData(0, 0, w * 2, h).data.buffer);
+    fillTransparent(data);
+    return dataTexture(THREE, data, w * 2, h, true);
   }
 
   /**
@@ -486,6 +561,31 @@
         ids.push(b.vertex(at, [p.x, p.y + 0.25, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 4, crownShade(at)));
       });
       b.quad(ids[0], ids[1], ids[2], ids[3]);
+    }
+    return b.build(THREE);
+  }
+  /**
+   * Birch crown: light curtains of hanging twigs around a loose inside, no
+   * solid core, so that sky and limbs show through. Rounded above, uneven below.
+   */
+  function birchCrownGeometry(THREE, cards, width, length, seed) {
+    var b = new Builder(), r = randomSource(seed);
+    for (var i = 0; i < cards; i++) {
+      var inner = i % 4 === 3, y = 1 - (i + 0.5) / cards * 1.85, ring = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + (r() - 0.5) * 0.6;
+      var out = (inner ? 0.40 : 0.72) * (0.88 + r() * 0.24), cx = Math.cos(a) * ring * out, cz = Math.sin(a) * ring * out;
+      /* Hangs from its upper edge; the higher up, the more it leans outward. */
+      var len = length * (0.75 + r() * 0.5), half = width * (0.8 + r() * 0.4) / 2, top = Math.min(y * 0.9 + len * 0.40, 1.0 - 0.4 * ring * ring);
+      var turn = a + Math.PI / 2 + (r() - 0.5) * 1.9, sx = Math.cos(turn), sz = Math.sin(turn);
+      var lean = 0.30 + 0.45 * Math.max(0, y) + (r() - 0.5) * 0.3, u0 = inner ? 0.5 : 0, rows = [];
+      for (var k = 0; k <= 2; k++) {
+        var f = k / 2, push = lean * len * (1 - (1 - f) * (1 - f)), x = cx + Math.cos(a) * push, z = cz + Math.sin(a) * push, py = top - len * f * (1 - 0.12 * f);
+        rows.push([-1, 1].map(function (q) {
+          var p = [x + sx * half * q, py, z + sz * half * q], deep = Math.hypot(p[0], p[1], p[2]);
+          var shade = mix(0.62, 1.06, smooth(0.35, 0.95, deep)) * mix(0.74, 1.05, smooth(-0.9, 0.5, p[1]));
+          return b.vertex(p, [p[0], p[1] * 0.7 + 0.45, p[2]], u0 + (q + 1) / 4, 0.995 * f + 0.002, shade);
+        }));
+        if (k) b.quad(rows[k - 1][0], rows[k - 1][1], rows[k][1], rows[k][0]);
+      }
     }
     return b.build(THREE);
   }
@@ -1088,13 +1188,16 @@
     } catch (e) { /* Keep the conservative default. */ }
     var anisotropy = Math.min(maxAnisotropy,
       quality === "low" ? 4 : quality === "medium" ? 8 : 16);
-    var atlas = foliageAtlas(THREE), bark = barkTextures(THREE);
+    var atlas = foliageAtlas(THREE), birchLeaves = birchAtlas(THREE), bark = barkTextures(THREE);
     var rockTex = rockTextures(THREE, quality === "low" ? 256 : 512, anisotropy);
     rockTex.environment = options.rockEnvironment || null;
     rockTex.worldSize = options.rockWorldSize || 1;
     rockTex.detail = detail;
     var geo = {
       canopy: crownGeometry(THREE, 60, 0.74, 0, 501),
+      canopyBirch: birchCrownGeometry(THREE, 72, 0.74, 0.70, 505),
+      canopyBirchMid: birchCrownGeometry(THREE, 26, 1.08, 0.95, 505),
+      canopyBirchFar: standInGeometry(THREE, -1.2, 1.02, true),
       canopyBig: crownGeometry(THREE, 420, 0.30, 2, 502),
       canopyMid: crownGeometry(THREE, 13, 1.34, 0, 501),
       canopyFar: standInGeometry(THREE, -1.02, 1.02, true),
@@ -1109,6 +1212,7 @@
     var maps = {
       foliage: atlas,
       canopyFar: bakeStandIn(THREE, renderer, geo.canopy, atlas, -1.02, 1.02),
+      canopyBirchFar: bakeStandIn(THREE, renderer, geo.canopyBirch, birchLeaves, -1.2, 1.02),
       pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12),
       leaflet: leafletTexture(THREE)
     };
@@ -1131,11 +1235,12 @@
           ? { map: maps.frond, alphaTest: 0.5, side: THREE.DoubleSide }
           : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
       },
-      geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), palmBark: palmBarkTextures(THREE),
+      geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE),
       rockTexture: rockTex.surface,
       rockMaskTexture: rockTex.mask,
       rockTextures: rockTex,
       leafMaterial: function (color) { return leaves(atlas, { color: color == null ? 0xffffff : color }); },
+      birchLeafMaterial: function () { return leaves(birchLeaves); },
       farMaterial: function (kind) { return leaves(maps[kind]); },
       rockMaterial: function (color, mossTop, rockOptions) {
         var material = new THREE.MeshStandardMaterial({

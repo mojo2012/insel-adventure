@@ -54,20 +54,20 @@
     /* Birch: slender white trunk with black marks (its own bark
        texture), a light airy crown. Grows in groves on moist forest
        edges and near rivers and lakes; rare on dry or high ground. */
-    { id: "birch", label: "Birke", trunkFrac: 0.72, trunkWidth: 0.105, mainRad: 0.235, squash: 1.08, tilt: 0.12, spin: 1.6,
-      leaf: [[1.18, 1.28, 0.82], [1.05, 1.20, 0.78]],
+    { id: "birch", label: "Birke", trunkFrac: 0.78, trunkWidth: 0.100, mainRad: 0.165, squash: 1.35, sink: 0.30, tilt: 0.06, spin: 1.6,
+      leaf: [[1.06, 1.06, 0.92], [0.96, 1.02, 0.86]],
       weight: function (site) {
         if (site.dry) return 0.02;
         return (0.02 + site.wet * site.wet * 0.85 + (site.grove || 0) * site.wet * 1.7) * (1 - (site.high || 0) * 0.75);
       },
-      sides: [side(0.7, 0.150, 0.145, 0.110, 0.82), side(2.9, 0.135, 0.125, -0.060, 0.68), side(5.1, 0.160, 0.135, 0.030, 0.76)] },
-    { id: "birch", label: "Birke", trunkFrac: 0.66, trunkWidth: 0.095, mainRad: 0.205, squash: 1.18, tilt: -0.18, spin: 3.8,
-      leaf: [[1.10, 1.22, 0.80], [1.22, 1.30, 0.86]],
+      sides: [side(0.7, 0.095, 0.127, -0.060, 0.72), side(2.9, 0.116, 0.133, -0.140, 0.60), side(5.1, 0.082, 0.121, 0.010, 0.82), side(1.8, 0.125, 0.121, -0.200, 0.53), side(4.0, 0.120, 0.121, -0.235, 0.48)] },
+    { id: "birch", label: "Birke", trunkFrac: 0.74, trunkWidth: 0.090, mainRad: 0.148, squash: 1.5, sink: 0.32, tilt: -0.08, spin: 3.8,
+      leaf: [[0.98, 1.02, 0.88], [1.10, 1.06, 0.90]],
       weight: function (site) {
         if (site.dry) return 0.015;
         return (0.015 + site.wet * site.wet * 0.60 + (site.grove || 0) * site.wet * 1.2) * (1 - (site.high || 0) * 0.75);
       },
-      sides: [side(1.4, 0.125, 0.120, 0.130, 0.86), side(4.2, 0.145, 0.130, -0.040, 0.72)] },
+      sides: [side(1.4, 0.082, 0.114, -0.050, 0.75), side(4.2, 0.103, 0.121, -0.130, 0.62), side(2.8, 0.107, 0.108, -0.190, 0.53), side(5.7, 0.099, 0.102, -0.225, 0.48)] },
     /* Dead, its bark gone grey. */
     { id: "bare", label: "Abgestorbener Baum", trunkFrac: 0.86, trunkWidth: 0.135, mainRad: 0.200, squash: 0.5, tilt: 0, spin: 0, bark: GREY_BARK, bare: true, ageless: true,
       weight: function (site) { return 0.10 + site.dry * 0.25; },

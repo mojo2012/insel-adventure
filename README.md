@@ -381,7 +381,6 @@ known from the start (build menu, key `B`):
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
 | Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut reeds along lakes and rivers (2 per clump, grows back after three days, a building material) and birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
-| Reed mat (Schilfmatte) | 6 reeds | Laid out to sleep on. `G` rolls it up into the inventory, from where it can be laid out again or stored in a cabinet |
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
 | Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
 | Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
@@ -391,7 +390,7 @@ known from the start (build menu, key `B`):
 | Building | Cost | Notes |
 | --- | --- | --- |
 | Campfire | 5 wood, 3 stone | Warmth at night; layered shader flames with a white-yellow core, orange tongues and deep red edges lean with the weather wind over a glowing ember bed with charred log ends, sparks and smoke drift downwind |
-| Small mat | 2 wood | Sleep/rest by day or night, with a choice of sleep duration |
+| Reed mat (Schilfmatte) | 6 reeds | Sleep/rest by day or night, with a choice of sleep duration. `G` rolls it up into the inventory, from where it can be laid out again or stored in a cabinet |
 | Bed | 10 wood | Hammer required; best rest |
 | Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
 | Hut | 10 wood, 4 stone | Hammer required; enterable |

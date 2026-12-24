@@ -158,3 +158,18 @@ test("new items live in inventory, cabinet and old-save migration", () => {
   assert.match(app, /knife: !!S\.tools\.knife/);
   assert.match(app, /entry\[0\] === "item"/);
 });
+
+test("birches have limbs and foliage of their own, on standing and on lying trees", () => {
+  const app = read("assets/js/game-app.js"), nature = read("assets/js/nature-models.js");
+  for (const part of ["birchTrunk", "birchBranch", "canopyBirch"]) {
+    assert.match(app, new RegExp("\\n    " + part + ":\\{ geo"), part + " is drawn");
+    assert.match(app, new RegExp("part === \"" + part + "\""), part + " survives felling");
+    assert.match(app.match(/var FADE_PARTS = .*/)[0], new RegExp(part + ": 1"));
+    assert.match(app.match(/var partLists = .*/)[0], new RegExp(part + ": \\[\\]"));
+  }
+  assert.match(nature, /birchCrownGeometry/);
+  for (const birch of LEAFY.filter((f) => f.id === "birch")) {
+    assert.ok(birch.squash > 1.2 && birch.sides.length >= 4, "tall and loose");
+    for (const at of birch.sides) assert.ok(at.baseFrac < 0.85 && at.dy < 0.02, "limbs start along the trunk");
+  }
+});
