@@ -1150,9 +1150,40 @@ var PICKUP_PARTS = { coconut: 1, berry: 1, shrub: 1, log: 1, rock: 1 };
 var instanceBatcher = new InstanceBatcher(scene, PARTS, softwareRenderer);
 var _dummy = new THREE.Object3D();
 var _tmpColor = new THREE.Color();
+/* Every visible stone of some size is hammer work, not only the big
+   registered boulders: the medium rocks and scree of the stone
+   fields, river banks and coasts are instanced "rock" parts, so they
+   are registered here as they are placed. A registered rock shrinks
+   per hammer hit, yields stone (and rarely more) and finally goes;
+   its remaining hits persist in the save by registration id, exactly
+   like the boulders. */
+var hammerRocks = [], hammerRockGrid = {};
+function registerHammerRock(entry) {
+  var size = Math.max(entry.sx, entry.sz);
+  if (size < 0.4) return;
+  var maxHits = clamp(Math.round(size * size * 2.2), 2, 14);
+  var rock = { id: hammerRocks.length, x: entry.x, z: entry.z, s: size,
+    entry: entry, y0: entry.y, maxHits: maxHits, hitsLeft: maxHits,
+    shake: 0, colliderR: entry.collider ? entry.collider.r : 0 };
+  entry.hammerRock = rock;
+  hammerRocks.push(rock);
+  var key = Math.floor(entry.x / 8) + "," + Math.floor(entry.z / 8);
+  (hammerRockGrid[key] = hammerRockGrid[key] || []).push(rock);
+}
+/** Shrink a registered rock to its remaining hits, or take it away. */
+function updateHammerRock(rock) {
+  var entry = rock.entry, scale = IA.BoulderRules.scaleFor(rock.hitsLeft, rock.maxHits);
+  entry.gone = rock.hitsLeft <= 0;
+  entry.y = rock.y0 - (1 - scale) * rock.s * 0.3;
+  if (entry.mesh && !entry.dropped) writeEntry(entry, scale);
+  if (entry.collider) {
+    entry.collider.dead = rock.hitsLeft <= 0;
+    entry.collider.r = rock.colliderR * scale;
+  }
+}
 function addInstance(part, x, y, z, quat, sx, sy, sz, color, ref) {
   var entry = instanceBatcher.add(part, x, y, z, quat, sx, sy, sz, color, ref);
-  if (part === "rock") addRockCollider(entry);
+  if (part === "rock") { entry.collider = addRockCollider(entry); registerHammerRock(entry); }
   else if (part === "shrub") addBushCollider(entry);
   return entry;
 }
@@ -1183,9 +1214,9 @@ function addRockCollider(entry) {
     return new THREE.Vector3(a[0], a[1], a[2]).applyQuaternion(entry.q).multiplyScalar(a[3] * 0.95).toArray();
   });
   var top = entry.y + 0.9 * Math.hypot(axes[0][1], axes[1][1], axes[2][1]) - groundH(entry.x, entry.z);
-  if (top < 0.12) return;
+  if (top < 0.12) return null;
   var f = IA.ellipsoidFootprint(entry.x, entry.z, axes), low = top < 0.42;
-  (low ? stepStones : collisionGrid).addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, {
+  return (low ? stepStones : collisionGrid).addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, {
     rock: true, top: low ? IA.ellipsoidTop(entry.x, entry.y, entry.z, axes, null) : stoneTop(nature.geo.rock, function () {
       return new THREE.Matrix4().compose(new THREE.Vector3(entry.x, entry.y, entry.z), entry.q, new THREE.Vector3(entry.sx, entry.sy, entry.sz));
     })
@@ -1653,19 +1684,19 @@ class ForestStreamer {
   hasTreeWithin(x, z, radius) {
     return this.entriesNear(x, z, radius).length > 0;
   }
-  nearestTree(x, z, face) {
-    var best = null, bestDist = 1e9;
+  nearestTree(x, z, heading) {
+    var best = null, bestScore = 1e9;
     this.entriesNear(x, z, 7.5).forEach(function (entry) {
-      var dx = entry.x - x, dz = entry.z - z;
-      var d = Math.hypot(dx, dz);
+      var d = Math.hypot(entry.x - x, entry.z - z);
       /* Reach grows with the trunk: an ancient giant is chopped
-         from beside its wide trunk, not from its centre. */
-      if (d > Math.max(3.6, entry.r + 1.7) || d >= bestDist) return;
-      var facing = d < 0.01 ? 1 : (dx * Math.sin(face) + dz * Math.cos(face)) / d;
-      if (facing < -0.35 && d > 2.0) return;
-      bestDist = d; best = entry;
+         from beside its wide trunk, not from its centre. Only the
+         forward sector counts, nearest the centre line first. */
+      if (d > Math.max(3.6, entry.r + 1.7)) return;
+      var score = IA.ActionSector.score(x, z, heading, entry.x, entry.z, entry.r);
+      if (score >= bestScore) return;
+      bestScore = score; best = entry;
     });
-    return best ? { tree: best, dist: bestDist } : null;
+    return best ? { tree: best, dist: bestScore } : null;
   }
   /** Trunk radius of a tree returned by nearestTree. */
   trunkRadius(tree) {
@@ -4956,56 +4987,53 @@ forestStreamer.update(SPAWN.x, SPAWN.z, true);
 updateChunkVisibility(SPAWN.x, SPAWN.z);
 refreshLocalGround(SPAWN.x, SPAWN.z);
 
-/* Selection ring: a thin, faint line around what E would use. */
-var ring = new THREE.Mesh(new THREE.RingGeometry(0.965, 1.0, 64),
-  new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
-ring.visible = false; ring.renderOrder = 3;
-scene.add(ring);
-/* What the ring belongs to right now, and how it gets there: it follows its
-   target exactly, but the step from one target to the next is spread out. */
-var ringGoal = { on: false, kind: "", position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: 1, color: new THREE.Color(0xfff1cf) };
-var ringShown = { kind: "", at: new THREE.Vector3(), off: new THREE.Vector3(), scaleOff: 0, opacity: 0 };
-function moveRing(dt, tNow) {
-  var goal = ringGoal, shown = ringShown;
-  if (goal.on) {
-    var jump = goal.position.distanceTo(shown.at), far = jump > 4.5 || shown.opacity < 0.02;
-    /* Far away: fade out here first, then in over there. */
-    if (far && goal.kind !== shown.kind && shown.opacity >= 0.02) { fadeRing(0, dt, tNow); return; }
-    if (far) {
-      shown.off.set(0, 0, 0); shown.scaleOff = 0;
-      ring.quaternion.copy(goal.quaternion); ring.material.color.copy(goal.color);
-      /* With a tool in hand the ring draws together out of the action sector. */
-      if (sectorState.shown > 0.2) {
-        var out = Math.min(sectorState.reach * 0.5, 2.2);
-        shown.off.set(S.px + Math.sin(S.face) * out - goal.position.x, 0, S.pz + Math.cos(S.face) * out - goal.position.z);
-        if (shown.off.length() > 3) shown.off.setLength(3);
-        shown.scaleOff = Math.max(0.5, out - goal.scale);
-      }
-    }
-    else if (goal.kind !== shown.kind || jump > 0.8) {
-      shown.off.subVectors(ring.position, goal.position);
-      shown.scaleOff = ring.scale.x - goal.scale;
-    }
-    shown.kind = goal.kind; shown.at.copy(goal.position);
-    var keep = Math.exp(-dt * 8);
-    shown.off.multiplyScalar(keep); shown.scaleOff *= keep;
-    ring.position.addVectors(goal.position, shown.off);
-    ring.scale.setScalar(goal.scale + shown.scaleOff);
-    ring.quaternion.slerp(goal.quaternion, 1 - Math.exp(-dt * 12));
-    ring.material.color.lerp(goal.color, 1 - Math.exp(-dt * 8));
-  }
-  fadeRing(goal.on ? 1 : 0, dt, tNow);
+/* Control mode: steering with the mouse shows a small translucent
+   dot in the middle of the picture and the aim heading decides the
+   target in the sector; steering with keys, a gamepad or touch
+   autofocuses the object nearest the sector's centre line. The last
+   input used decides (ActionSector.inputMode). There is no focus
+   ring: the autofocus only gets a small, quiet ground marker. */
+var inputMode = "auto";
+function aimHeading() { return Math.atan2(-Math.sin(S.yaw), -Math.cos(S.yaw)); }
+function controlHeading() {
+  return IA.ActionSector.heading(inputMode, S.face, aimHeading());
 }
-function fadeRing(to, dt, tNow) {
-  var shown = ringShown;
-  shown.opacity += (to - shown.opacity) * (1 - Math.exp(-dt * 9));
-  ring.material.opacity = shown.opacity * (0.30 + Math.sin(tNow * 2.2) * 0.07);
-  ring.visible = shown.opacity > 0.02;
+function setInputMode(kind) {
+  var mode = IA.ActionSector.inputMode(kind);
+  if (mode) inputMode = mode;
+}
+var aimDotState = "";
+function updateAimDot() {
+  var show = inputMode === "mouse" && S && S.mode === "playing" && !S.sleeping &&
+    !document.body.classList.contains("dialogOpen");
+  var valid = show && !!(S.nearAction && IA.ActionSector.inForward(
+    S.px, S.pz, controlHeading(), S.nearAction.x, S.nearAction.z));
+  var state = show ? (valid ? "show valid" : "show") : "";
+  if (state !== aimDotState) { aimDotState = state; $("aimDot").className = state; }
+}
+var focusMarker = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20),
+  new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0,
+    depthWrite: false, side: THREE.DoubleSide }));
+focusMarker.visible = false; focusMarker.renderOrder = 3;
+scene.add(focusMarker);
+var markerGoal = { on: false, x: 0, z: 0, y: null };
+var markerOpacity = 0;
+function fadeMarker(dt, tNow) {
+  var on = markerGoal.on && inputMode !== "mouse";
+  markerOpacity += ((on ? 1 : 0) - markerOpacity) * (1 - Math.exp(-dt * 9));
+  focusMarker.material.opacity = markerOpacity * (0.42 + Math.sin(tNow * 2.2) * 0.08);
+  focusMarker.visible = markerOpacity > 0.02;
+  if (markerGoal.on) {
+    if (markerGoal.y != null) {
+      focusMarker.position.set(markerGoal.x, markerGoal.y, markerGoal.z);
+      focusMarker.quaternion.setFromUnitVectors(_zAxis, _yAxis);
+    } else layFlat(focusMarker, markerGoal.x, markerGoal.z, 0.15);
+  }
 }
 var ghostRing = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.0, 44),
   new THREE.MeshBasicMaterial({ color: 0x7bc96f, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
 ghostRing.visible = false; ghostRing.renderOrder = 3;
-/* Lay ring/marker exactly on the ground surface (slope). */
+/* Lay a marker exactly on the ground surface (slope). */
 var _zAxis = new THREE.Vector3(0, 0, 1), _yAxis = new THREE.Vector3(0, 1, 0);
 function layFlat(mesh, x, z, yOff) {
   mesh.position.set(x, groundH(x, z) + (yOff || 0.12), z);
@@ -5013,11 +5041,12 @@ function layFlat(mesh, x, z, yOff) {
 }
 scene.add(ghostRing);
 
-/* Action sector (Mockup B): while a tool is in hand, a 120-degree
-   sector on the ground shows where it can act - very light fill,
-   dashed side lines and a dashed outer reach arc, following the
-   terrain and the player's facing. Greenish with a valid target or
-   context inside, reddish without. */
+/* Action sector: while a tool is in hand, a 120-degree sector on
+   the ground shows where E can act - near-invisible fill and a
+   narrow round-cornered outline ribbon, following
+   the terrain and the control heading (mouse aim or facing).
+   Greenish with a valid target or context inside, reddish without.
+   It is a hint at the edge of attention, never the picture itself. */
 var SECTOR_RINGS = 12, SECTOR_SEGS = 28;
 var sectorGeo = new THREE.BufferGeometry();
 sectorGeo.setAttribute("position", new THREE.BufferAttribute(
@@ -5033,54 +5062,65 @@ sectorGeo.setAttribute("position", new THREE.BufferAttribute(
   sectorGeo.setIndex(index);
 })();
 var sectorFill = new THREE.Mesh(sectorGeo, new THREE.MeshBasicMaterial({
-  color: 0x9fe8b0, transparent: true, opacity: 0.10,
+  color: 0x9fe8b0, transparent: true, opacity: 0.02,
   depthWrite: false, side: THREE.DoubleSide }));
 sectorFill.visible = false; sectorFill.renderOrder = 2;
 sectorFill.frustumCulled = false;
 scene.add(sectorFill);
+/* The outline is a narrow ribbon on the ground, not a 1px line:
+   about a third thicker than a hairline, with rounded joins - a
+   small arc around the feet instead of a sharp apex and filleted
+   corners where the sides meet the reach arc. */
+var SECTOR_EDGE_W = 0.055;
+var SECTOR_POINTS = SECTOR_SEGS + 17;
 var sectorLineGeo = new THREE.BufferGeometry();
 sectorLineGeo.setAttribute("position", new THREE.BufferAttribute(
-  new Float32Array((SECTOR_SEGS + 3) * 3), 3));
-var sectorLine = new THREE.Line(sectorLineGeo, new THREE.LineDashedMaterial({
-  color: 0xeaffea, transparent: true, opacity: 0.85,
-  dashSize: 0.35, gapSize: 0.22, depthWrite: false }));
+  new Float32Array(SECTOR_POINTS * 2 * 3), 3));
+(function () {
+  var index = [];
+  for (var i = 0; i < SECTOR_POINTS; i++) {
+    var a = i * 2, b = a + 1, c = ((i + 1) % SECTOR_POINTS) * 2, d = c + 1;
+    index.push(a, b, c, b, d, c);
+  }
+  sectorLineGeo.setIndex(index);
+})();
+var sectorLine = new THREE.Mesh(sectorLineGeo, new THREE.MeshBasicMaterial({
+  color: 0xeaffea, transparent: true, opacity: 0.38,
+  depthWrite: false, side: THREE.DoubleSide }));
 sectorLine.visible = false; sectorLine.renderOrder = 3;
 sectorLine.frustumCulled = false;
 scene.add(sectorLine);
-/* shown: how far the sector is faded in; focus: how far it stands back
-   because the ring marks a target. */
-var sectorState = { key: "", valid: false, on: false, reach: 0, shown: 0, focus: 0 };
+/* shown: how far the sector is faded in. */
+var sectorState = { key: "", valid: false, on: false, reach: 0, shown: 0 };
 var SECTOR_LOOK = {
-  valid: { fill: new THREE.Color(0x9fe8b0), line: new THREE.Color(0xeaffea), opacity: 0.12 },
-  idle: { fill: new THREE.Color(0xe86a5a), line: new THREE.Color(0xffb0a0), opacity: 0.09 }
+  valid: { fill: new THREE.Color(0x9fe8b0), line: new THREE.Color(0xd8ffd8), opacity: 0.022 },
+  idle: { fill: new THREE.Color(0xe86a5a), line: new THREE.Color(0xffc0b0), opacity: 0.017 }
 };
 function hideActionSector() {
   sectorState.on = false;
   sectorState.key = "";
   sectorState.valid = false;
 }
-/** Sector and ring flow into each other instead of switching. */
 function fadeSector(dt) {
   var st = sectorState, look = st.valid ? SECTOR_LOOK.valid : SECTOR_LOOK.idle;
   var ease = 1 - Math.exp(-dt * 7);
   /* What appears has its right colour at once, later changes flow. */
   var tint = st.shown < 0.02 ? 1 : ease;
   st.shown += ((st.on ? 1 : 0) - st.shown) * ease;
-  st.focus += ((ringGoal.on ? 1 : 0) - st.focus) * ease;
   if (st.on) {
     sectorFill.material.color.lerp(look.fill, tint);
     sectorLine.material.color.lerp(look.line, tint);
   }
-  var strength = st.shown * (1 - 0.6 * st.focus);
-  sectorFill.material.opacity = look.opacity * st.shown * (1 - 0.85 * st.focus);
-  sectorLine.material.opacity = 0.85 * strength;
+  sectorFill.material.opacity = look.opacity * st.shown;
+  sectorLine.material.opacity = 0.38 * st.shown;
   sectorFill.visible = sectorLine.visible = st.shown > 0.02;
 }
 /** What is around that the equipped tool could work on. */
 function sectorContext(act, windfall) {
   var tool = S.tools.equipped, reach = IA.ActionSector.reach(tool), ctx = {};
-  function inside(x, z) {
-    return IA.ActionSector.inSector(S.px, S.pz, S.face, x, z, reach);
+  var heading = controlHeading();
+  function inside(x, z, r) {
+    return IA.ActionSector.inSectorRadius(S.px, S.pz, heading, x, z, reach, r || 0);
   }
   var tree = S.nearTree;
   if (tree && !tree.felled && inside(tree.x, tree.z)) {
@@ -5088,7 +5128,13 @@ function sectorContext(act, windfall) {
     if ((tree.form ? tree.form.id : tree.formId) === "birch") ctx.birch = true;
   }
   if (windfall && inside(windfall.x, windfall.z)) ctx.trunk = true;
-  if (S.nearBoulder && inside(S.nearBoulder.x, S.nearBoulder.z)) ctx.boulder = true;
+  if (S.nearBoulder && inside(S.nearBoulder.x, S.nearBoulder.z, S.nearBoulder.s * 0.92)) ctx.boulder = true;
+  if (tool === "hammer") {
+    /* Stones and rock faces are hammer work: the sector turns green
+       for a stone pile and for a cliff wall, not only for boulders. */
+    if (S.nearNode && S.nearNode.type === "stone" && inside(S.nearNode.x, S.nearNode.z)) ctx.stone = true;
+    if (rockFaceHere()) ctx.rockFace = true;
+  }
   if (S.nearReed && inside(S.nearReed.x, S.nearReed.z)) ctx.reed = true;
   if (parts.aimed) ctx.building = true;
   if (act) {
@@ -5097,6 +5143,9 @@ function sectorContext(act, windfall) {
     if (act.kind === "sow") ctx.sowField = true;
     if (act.kind === "butcher") ctx.carcass = true;
     if (act.kind === "cutGrass") ctx.grass = true;
+    if (act.kind === "smash") ctx.boulder = true;
+    if (act.kind === "mine") ctx.rockFace = true;
+    if (act.kind === "smashStonePile") ctx.stone = true;
   }
   if (tool === "rod" && castSpot()) ctx.water = true;
   if (tool === "bow" || tool === "spear") {
@@ -5126,42 +5175,66 @@ function updateActionSector(act, windfall) {
   sectorState.on = true;
   sectorState.reach = reach;
   /* Rebuild the terrain-following fan only when something moved. */
+  var heading = controlHeading();
   var key = tool + "|" + Math.round(S.px * 100) + "|" + Math.round(S.pz * 100) +
-    "|" + Math.round(S.face * 200);
+    "|" + Math.round(heading * 200);
   if (key !== sectorState.key) {
     sectorState.key = key;
+    var inner = Math.min(0.38, reach * 0.22);
     var pos = sectorGeo.attributes.position.array, i = 0;
     for (var r = 0; r <= SECTOR_RINGS; r++) {
-      var dist = reach * r / SECTOR_RINGS;
+      var dist = inner + (reach - inner) * r / SECTOR_RINGS;
       for (var s = 0; s <= SECTOR_SEGS; s++) {
-        var heading = S.face - IA.ActionSector.HALF +
+        var heading2 = heading - IA.ActionSector.HALF +
           IA.ActionSector.HALF * 2 * s / SECTOR_SEGS;
-        var x = S.px + Math.sin(heading) * dist;
-        var z = S.pz + Math.cos(heading) * dist;
+        var x = S.px + Math.sin(heading2) * dist;
+        var z = S.pz + Math.cos(heading2) * dist;
         pos[i++] = x;
         pos[i++] = Math.max(groundH(x, z), waterLevelAt(x, z)) + 0.14;
         pos[i++] = z;
       }
     }
     sectorGeo.attributes.position.needsUpdate = true;
-    var line = sectorLineGeo.attributes.position.array, j = 0;
-    line[j++] = S.px;
-    line[j++] = Math.max(groundH(S.px, S.pz), waterLevelAt(S.px, S.pz)) + 0.16;
-    line[j++] = S.pz;
-    for (var s2 = 0; s2 <= SECTOR_SEGS; s2++) {
-      var h2 = S.face - IA.ActionSector.HALF +
-        IA.ActionSector.HALF * 2 * s2 / SECTOR_SEGS;
-      var x2 = S.px + Math.sin(h2) * reach;
-      var z2 = S.pz + Math.cos(h2) * reach;
-      line[j++] = x2;
-      line[j++] = Math.max(groundH(x2, z2), waterLevelAt(x2, z2)) + 0.16;
-      line[j++] = z2;
+    /* Outline path with rounded joins: inner arc, filleted outer
+       corners, reach arc. Fixed point count, see SECTOR_POINTS. */
+    var fillet = Math.min(0.45, reach * 0.18), pts = [];
+    function polar(angle, d) {
+      return [S.px + Math.sin(angle) * d, S.pz + Math.cos(angle) * d];
     }
-    line[j++] = S.px;
-    line[j++] = Math.max(groundH(S.px, S.pz), waterLevelAt(S.px, S.pz)) + 0.16;
-    line[j++] = S.pz;
+    function bezier(p0, pc, p1) {
+      for (var k = 1; k <= 4; k++) {
+        var t = k / 4, u = 1 - t;
+        pts.push([u * u * p0[0] + 2 * u * t * pc[0] + t * t * p1[0],
+          u * u * p0[1] + 2 * u * t * pc[1] + t * t * p1[1]]);
+      }
+    }
+    var a0 = heading - IA.ActionSector.HALF, a1 = heading + IA.ActionSector.HALF;
+    var inset = fillet / reach;
+    pts.push(polar(a0, inner), polar(a0, reach - fillet));
+    bezier(polar(a0, reach - fillet), polar(a0, reach), polar(a0 + inset, reach));
+    for (var s2 = 1; s2 < SECTOR_SEGS; s2++) {
+      pts.push(polar(a0 + inset + (IA.ActionSector.HALF * 2 - inset * 2) * s2 / SECTOR_SEGS, reach));
+    }
+    bezier(polar(a1 - inset, reach), polar(a1, reach), polar(a1, reach - fillet));
+    pts.push(polar(a1, inner));
+    for (var s3 = 1; s3 < 8; s3++) {
+      pts.push(polar(a1 - IA.ActionSector.HALF * 2 * s3 / 8, inner));
+    }
+    var line = sectorLineGeo.attributes.position.array, j = 0;
+    for (var n = 0; n < SECTOR_POINTS; n++) {
+      var at = pts[n], prev = pts[(n + SECTOR_POINTS - 1) % SECTOR_POINTS];
+      var next = pts[(n + 1) % SECTOR_POINTS];
+      var tx = next[0] - prev[0], tz = next[1] - prev[1];
+      var tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl;
+      for (var side = -1; side <= 1; side += 2) {
+        var vx = at[0] + nx * SECTOR_EDGE_W / 2 * side;
+        var vz = at[1] + nz * SECTOR_EDGE_W / 2 * side;
+        line[j++] = vx;
+        line[j++] = Math.max(groundH(vx, vz), waterLevelAt(vx, vz)) + 0.17;
+        line[j++] = vz;
+      }
+    }
     sectorLineGeo.attributes.position.needsUpdate = true;
-    sectorLine.computeLineDistances();
   }
 }
 
@@ -6709,8 +6782,9 @@ function nearFishTrap() {
  * only in shallow water, away from other traps.
  */
 function fishTrapSpot() {
-  var x = S.px + Math.sin(S.face) * 2.4;
-  var z = S.pz + Math.cos(S.face) * 2.4;
+  var heading = controlHeading();
+  var x = S.px + Math.sin(heading) * 2.4;
+  var z = S.pz + Math.cos(heading) * 2.4;
   var depth = waterDepthAt(x, z);
   var wl = waterLevelAt(x, z);
   var habitat = wl > 0.05 ? "fresh" : "sea";
@@ -8606,7 +8680,7 @@ function placingAction() {
   var chosen = parts.chosen, piece = PARTS_OF.PIECES[chosen.type], cost = piece.cost[chosen.tier], target = parts.target;
   var why = parts.job ? "wird gebaut …" : !target ? (parts.bases.length ? "Schau auf einen freien Platz an deinem Bauwerk." : PARTS_OF.REASONS.noBase) : target.reason || (canAfford(cost) ? "" : "Dir fehlt Material.");
   var keysToo = window.matchMedia("(pointer: fine)").matches ? " · <b>E</b> bauen · <b>R</b> drehen · <b>B</b> anderes Teil · <b>Esc</b> fertig" : "";
-  return { kind: "place", label: "Bauen", x: S.px, z: S.pz, ringScale: 1,
+  return { kind: "place", label: "Bauen", x: S.px, z: S.pz, markerScale: 1,
     prompt: "<b>" + piece.label + "</b> · " + costHtml(cost) + (why ? ' · <span class="' + (parts.job ? "" : "lack") + '">' + why + "</span>" : keysToo) };
 }
 /** Hammer strokes for a while, then done(). */
@@ -9153,7 +9227,7 @@ function rockFaceHere() {
   if (places.caveAt(S.px, S.pz, S.py) || parts.near(S.px, S.pz, 2.2)) return null;
   if (vineRocks.near(S.px, S.pz, 2.0)) return null;
   if (waterDepthAt(S.px, S.pz) > 0.25) return null;
-  var fx = Math.sin(S.face), fz = Math.cos(S.face);
+  var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
   var h0 = groundH(S.px, S.pz);
   var hNear = groundH(S.px + fx * 1.6, S.pz + fz * 1.6);
   var hFar = groundH(S.px + fx * 4.2, S.pz + fz * 4.2);
@@ -9338,11 +9412,7 @@ function nearestAnimal(maxDist, frontOnly) {
     var at = a.brain || a;
     var d = Math.hypot(at.x - S.px, at.z - S.pz);
     if (d >= bestD) return;
-    if (frontOnly && d > 0.01) {
-      var dot = ((at.x - S.px) * Math.sin(S.face) +
-        (at.z - S.pz) * Math.cos(S.face)) / d;
-      if (dot < 0.35) return;
-    }
+    if (frontOnly && !IA.ActionSector.inForward(S.px, S.pz, controlHeading(), at.x, at.z)) return;
     bestD = d;
     best = a;
   });
@@ -9373,7 +9443,7 @@ function huntAction(act) {
   if (!near) return null;
   var name = GAME_NAMES[near.kind], can = S.tools.knife;
   return { kind: can ? "butcher" : "info", animal: near.ref,
-    label: name + (can ? " zerlegen" : ""), x: near.x, z: near.z, ringScale: 1.2,
+    label: name + (can ? " zerlegen" : ""), x: near.x, z: near.z, markerScale: 1.2,
     prompt: can ? "<b>E</b> — " + name + " zerlegen"
       : name + ": zum Zerlegen brauchst du ein Messer (Taste <b>B</b>)",
     info: "Zum Zerlegen brauchst du ein Messer (1 Holz, 1 Stein — Taste B)." };
@@ -9464,7 +9534,7 @@ function throwSpear() {
        running animal; nobody throws exactly the same twice. */
     var dir = aimDirection(), len = Math.hypot(dir.x, dir.y, dir.z) || 1;
     var from = { x: S.px + dir.x / len * 0.6, y: S.py + 1.45, z: S.pz + dir.z / len * 0.6 };
-    var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, S.face, "spear", gameAround());
+    var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), "spear", gameAround());
     var velocity = game && IA.Hunt.aim(from, game, "spear");
     if (velocity) {
       var off = (Math.random() + Math.random() - 1) * 0.018;
@@ -9648,6 +9718,25 @@ function collect(node) {
     node.timer = item.respawn;
     setNodeScale(node, 0.0001, node.type === "berry" || isTreeFruit(node.type));
     gainItem(node.type, item.give);
+  });
+}
+/** A stone pile under the hammer: smashed apart, a little more stone. */
+function smashStonePile(node) {
+  if (!node || node.type !== "stone" || !node.available) return;
+  if (S.stamina < 3) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  beginAction("smash", { x: node.x, z: node.z, r: 0.35 }, function () {
+    if (!node.available) return;
+    node.available = false;
+    node.timer = ITEMS.stone.respawn;
+    setNodeScale(node, 0.0001, false);
+    S.stamina = clamp(S.stamina - 2, 0, 100);
+    sfx.smash();
+    chipBurst(playerAction.hitX, S.py + 0.6, playerAction.hitZ, 0x8d8a80, 12, 2.6, 2.2);
+    gainItem("stone", ITEMS.stone.give + (Math.random() < 0.5 ? 1 : 0));
   });
 }
 /** Gathered: into the inventory, with sound and message. */
@@ -10292,7 +10381,7 @@ function castSpot() {
     var ri = riverInfo(S.px, S.pz);
     if (!ri || ri.dry || ri.dist > 26) return null;
   }
-  var fx = Math.sin(S.face), fz = Math.cos(S.face);
+  var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
   var best = null;
   for (var d = 5; d <= 16; d += 1) {
     var x = S.px + fx * d, z = S.pz + fz * d;
@@ -11375,7 +11464,8 @@ function nearestWindfall() {
   function consider(at) {
     var c = at, on = IA.CollisionGrid.axisPoint(c, S.px, S.pz);
     var dx = on.x - S.px, dz = on.z - S.pz, d = Math.hypot(dx, dz);
-    if (d - c.r > least || d > 0.01 && (dx * Math.sin(S.face) + dz * Math.cos(S.face)) / d < -0.2) return;
+    if (d - c.r > least) return;
+    if (!IA.ActionSector.inSectorRadius(S.px, S.pz, controlHeading(), on.x, on.z, 1.7, c.r)) return;
     least = d - c.r;
     at.x = on.x; at.z = on.z; at.reach = least;
     best = at;
@@ -11462,14 +11552,30 @@ function cutWindfall(at) {
     saveGame("action");
   });
 }
-/* Nearest smashable boulder within hammer reach. */
+/**
+ * The hammer target in the sector: a big boulder or a registered
+ * stone, whichever fits the centre line (or the mouse aim) best.
+ * The body counts, so a rock beside the player whose flank reaches
+ * into the sector is a target even when its centre is past the
+ * side line. Reach measures to the near edge.
+ */
 function nearestBoulder() {
-  var best = null, bestD = 1e9;
-  for (var i = 0; i < boulders.length; i++) {
-    var b = boulders[i];
-    if (b.hitsLeft <= 0) continue;
-    var d = Math.hypot(b.x - S.px, b.z - S.pz);
-    if (d < b.s + 2.7 && d < bestD) { bestD = d; best = b; }
+  var heading = controlHeading(), reach = IA.ActionSector.reach("hammer");
+  var best = null, bestScore = Infinity;
+  function consider(b) {
+    if (!b || b.hitsLeft <= 0) return;
+    if (b.entry && (b.entry.dropped || b.entry.gone)) return;
+    var r = b.s * 0.92;
+    if (!IA.ActionSector.inSectorRadius(S.px, S.pz, heading, b.x, b.z, reach, r)) return;
+    var score = IA.ActionSector.score(S.px, S.pz, heading, b.x, b.z, r);
+    if (score < bestScore) { bestScore = score; best = b; }
+  }
+  boulders.forEach(consider);
+  var cx = Math.floor(S.px / 8), cz = Math.floor(S.pz / 8);
+  for (var gx = cx - 1; gx <= cx + 1; gx++) {
+    for (var gz = cz - 1; gz <= cz + 1; gz++) {
+      (hammerRockGrid[gx + "," + gz] || []).forEach(consider);
+    }
   }
   return best;
 }
@@ -11492,13 +11598,13 @@ toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
     var gained = IA.BoulderRules.yieldFor(Math.random());
     b.hitsLeft--;
     b.shake = 1;
-    shakingBoulders.add(b);
+    if (!b.entry) shakingBoulders.add(b);
     S.inv.stone += gained;
     S.totals.stone += gained;
     bumpChip("stone");
     var rare = IA.RareDropRules.roll(Math.random(), 1);
     chipBurst(playerAction.hitX, S.py + 1.25, playerAction.hitZ, 0x8d8a80, 16, 3.6, 3.0);
-    updateBoulderVisual(b);
+    if (b.entry) updateHammerRock(b); else updateBoulderVisual(b);
     if (rare) {
       gainRare(rare);
       setTimeout(function () {
@@ -11613,7 +11719,8 @@ function cutReed(clump) {
 function tallGrassAhead() {
   var tool = IA.TallGrass.TOOLS[S.tools.equipped];
   if (!tool || S.swimming || climb) return null;
-  var d = 0.5 + tool.radius, x = S.px + Math.sin(S.face) * d, z = S.pz + Math.cos(S.face) * d;
+  var d = 0.5 + tool.radius, heading = controlHeading();
+  var x = S.px + Math.sin(heading) * d, z = S.pz + Math.cos(heading) * d;
   return tallGrass.stands(x, z, absHours()) ? { x: x, z: z, r: tool.radius } : null;
 }
 function cutTallGrass(spot) {
@@ -11686,19 +11793,19 @@ function fieldAction(act) {
   var yields = ["choose", "climb", "equipAxe", "craftAxe", "equipHammer", "info", "cutGrass", "drink", "fill", "saltDrink"];
   if (tool || hoe) yields.push("foragePickup");   // flowers are ploughed in or mown
   if (act && yields.indexOf(act.kind) < 0) return null;
-  var fx = Math.sin(S.face), fz = Math.cos(S.face), found;
+  var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading), found;
   if (tool) {
     var d = 0.4 + tool.radius;
     found = farm.ripeNear(S.px + fx * d, S.pz + fz * d, tool.radius, now);
-    if (found) return { kind: "reap", found: found, label: "Ernten", prompt: "<b>E</b> — Getreide ernten", x: S.px + fx * d, z: S.pz + fz * d, ringScale: tool.radius };
+    if (found) return { kind: "reap", found: found, label: "Ernten", prompt: "<b>E</b> — Getreide ernten", x: S.px + fx * d, z: S.pz + fz * d, markerScale: tool.radius };
   }
-  var spot = farm.spotAt(S.px + fx * 1.35, S.pz + fz * 1.35), info = { kind: "info", x: spot.x, z: spot.z, ringScale: 0.9 };
+  var spot = farm.spotAt(S.px + fx * 1.35, S.pz + fz * 1.35), info = { kind: "info", x: spot.x, z: spot.z, markerScale: 0.9 };
   function tell(label, text) { info.label = label; info.prompt = info.info = text; return info; }
   if (spot.cell) {
     var grown = IA.Farm.growth(spot.cell, now);
     if (grown === null) {
       return S.inv.grain > 0
-        ? { kind: "sow", spot: spot, label: "Säen", prompt: "<b>E</b> — Körner säen (du hast " + S.inv.grain + ")", x: spot.x, z: spot.z, ringScale: 0.9 }
+        ? { kind: "sow", spot: spot, label: "Säen", prompt: "<b>E</b> — Körner säen (du hast " + S.inv.grain + ")", x: spot.x, z: spot.z, markerScale: 0.9 }
         : tell("Feld", "Umgeackert. Zum Säen brauchst du Körner — aus wildem Getreide oder alten Tonkrügen.");
     }
     if (grown < 1) {
@@ -11708,14 +11815,14 @@ function fieldAction(act) {
   }
   if (!tool && (found = farm.ripeNear(S.px + fx, S.pz + fz, 1.2, now))) {
     if (act && act.kind !== "info") return null;
-    return { kind: S.tools.scythe ? "equipScythe" : "info", label: S.tools.scythe ? "Sense nehmen" : "Reifes Getreide", x: found.x, z: found.z, ringScale: 0.9,
+    return { kind: S.tools.scythe ? "equipScythe" : "info", label: S.tools.scythe ? "Sense nehmen" : "Reifes Getreide", x: found.x, z: found.z, markerScale: 0.9,
       prompt: S.tools.scythe ? "<b>E</b> — Sense nehmen und Getreide ernten" : "Reifes Getreide: zum Ernten brauchst du eine Sense (Taste <b>B</b>)",
       info: "Zum Ernten brauchst du eine Sense (3 Holz, 2 Stein — Taste B)." };
   }
   if (!hoe) return null;
   var why = tillBlockReason(spot);
   return why ? tell("Umackern", why)
-    : { kind: "till", spot: spot, label: "Umackern", prompt: "<b>E</b> — Boden umackern", x: spot.x, z: spot.z, ringScale: 0.9 };
+    : { kind: "till", spot: spot, label: "Umackern", prompt: "<b>E</b> — Boden umackern", x: spot.x, z: spot.z, markerScale: 0.9 };
 }
 function tillBlockReason(spot) {
   if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
@@ -11763,7 +11870,8 @@ function sowField(spot) {
 function reapGrain(found) {
   var tool = IA.Farm.TOOLS[S.tools.equipped];
   if (!tool || tooTiredFor(tool.stamina)) return;
-  var radius = tool.radius, d = 0.4 + radius, x = S.px + Math.sin(S.face) * d, z = S.pz + Math.cos(S.face) * d;
+  var radius = tool.radius, d = 0.4 + radius, heading = controlHeading();
+  var x = S.px + Math.sin(heading) * d, z = S.pz + Math.cos(heading) * d;
   beginAction("mow", { x: x, z: z, r: 0.3, stay: true }, function () {
     var ripe = farm.ripeNear(x, z, radius, absHours()), got = ripe ? farm.harvest(ripe, absHours()) : 0;
     if (!got) return;
@@ -12510,7 +12618,8 @@ function anyNear(list, spot, distance) {
 /** Where the tool reaches the ground without taking a step. */
 function digSpot(move) {
   var ahead = IA.PlayerAnimation.reachFor(move || "dig", 0).distance;
-  return { x: S.px + Math.sin(S.face) * ahead, z: S.pz + Math.cos(S.face) * ahead };
+  var heading = controlHeading();
+  return { x: S.px + Math.sin(heading) * ahead, z: S.pz + Math.cos(heading) * ahead };
 }
 var DIG_BLOCK_REASONS = {
   stump: "Hier ist ein Baumstumpf im Weg.",
@@ -13507,6 +13616,17 @@ function interact() {
     else if (S.tools.equipped === "spear" && S.tools.spear && !thrownSpear) throwSpear();
     else if (S.tools.equipped === "trowel" && S.tools.trowel) trowelDig();
     else if (tallGrassAhead()) cutTallGrass(tallGrassAhead());
+    else if (S.tools.equipped !== "hand" && S.tools[S.tools.equipped] && !S.swimming) {
+      /* No valid target in the sector: the tool swings into empty
+         air, forward - towards the aim with the mouse, along the
+         facing otherwise. It never reaches behind the player. */
+      var heading = controlHeading();
+      S.face = heading;
+      beginAction("swing", { x: S.px + Math.sin(heading) * 1.2,
+        z: S.pz + Math.cos(heading) * 1.2, r: 0.3, stay: true }, null);
+      if (playerAction) playerAction.kind = "emptySwing";
+      noiseBurst(0.10, 900, 0.05);
+    }
     return;
   }
   if (act.kind === "place") placePart();
@@ -13520,6 +13640,7 @@ function interact() {
   else if (act.kind === "diveSearch") diveSearch();
   else if (act.kind === "cabinet") openStorage(act.cabinet);
   else if (act.kind === "smash") smashBoulder(act.boulder);
+  else if (act.kind === "smashStonePile") smashStonePile(act.node);
   else if (act.kind === "mine") mineRock(act.face);
   else if (act.kind === "shoot") shootBow();
   else if (act.kind === "throwSpear") throwSpear();
@@ -13670,6 +13791,11 @@ function resetGame() {
     b.hitsLeft = b.maxHits;
     b.shake = 0;
     updateBoulderVisual(b);
+  });
+  hammerRocks.forEach(function (rock) {
+    rock.hitsLeft = rock.maxHits;
+    rock.shake = 0;
+    updateHammerRock(rock);
   });
   craftQueue = [];
   Object.keys(barkCuts).forEach(function (key) {
@@ -13933,6 +14059,8 @@ function saveGame(reason) {
     bases: parts.serialize(),
     boulders: boulders.filter(function (b) { return b.hitsLeft < b.maxHits; })
       .map(function (b) { return [b.id, b.hitsLeft]; }),
+    rocks: hammerRocks.filter(function (r) { return r.hitsLeft < r.maxHits; })
+      .map(function (r) { return [r.id, r.hitsLeft]; }),
     craftQueue: craftQueue.map(function (job) {
       var entry = [job.kind, job.type, r2(job.progress)];
       /* A firing remembers which fuel was reserved for it. */
@@ -14025,7 +14153,7 @@ function applySave(d) {
   S.hour = saveNum(d.hour, 7.5, 0, 23.999);
   S.day = Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999)));
   S.playTime = saveNum(d.playTime, 0, 0, 1e7);
-  camDist = saveNum(d.cam, 11.5, 6, 20);
+  camDist = saveNum(d.cam, 10.1, 6, 20);   // one wheel step closer than before
   /* Older saves have no sea items yet: migrateInventory fills the
      missing fields with zero and keeps every existing count. */
   var migrated = IA.SeaLifeRules.migrateInventory(d.inv, d.totals);
@@ -14223,6 +14351,15 @@ function applySave(d) {
       if (!b) return;
       b.hitsLeft = Math.floor(saveNum(entry[1], b.maxHits, 0, b.maxHits));
       updateBoulderVisual(b);
+    });
+  }
+  if (sameWorld && Array.isArray(d.rocks)) {
+    d.rocks.slice(0, 4000).forEach(function (entry) {
+      if (!Array.isArray(entry)) return;
+      var rock = hammerRocks[entry[0]];
+      if (!rock) return;
+      rock.hitsLeft = Math.floor(saveNum(entry[1], rock.maxHits, 0, rock.maxHits));
+      updateHammerRock(rock);
     });
   }
   if (Array.isArray(d.holes)) {
@@ -14477,6 +14614,12 @@ window.addEventListener("keydown", function (e) {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) e.preventDefault();
   if (e.repeat) return;
   keys[e.code] = true;
+  /* Moving by keys alone autofocuses; while the mouse is captured
+     the keys are half of mouse steering and change nothing. */
+  if (!mouseCaptured() && ["KeyW", "KeyA", "KeyS", "KeyD",
+      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.code) >= 0) {
+    setInputMode("keyboardMove");
+  }
   if (S.mode === "menu" && (e.code === "Enter" || e.code === "Space")) { startGame(); return; }
   if (S.mode !== "playing") return;
   if (findOpen()) {
@@ -14632,17 +14775,20 @@ document.addEventListener("pointerlockchange", function () {
 });
 document.addEventListener("mousemove", function (e) {
   if (!mouseCaptured() || mouseNeeded()) return;
+  setInputMode("mouseLook");
   /* Some browsers report one wild jump now and then. */
   if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) look(e.movementX, e.movementY);
 });
 cvs.addEventListener("pointerdown", function (e) {
   if (S.mode !== "playing" || mouseCaptured() || e.pointerType === "mouse" && e.button === 1) return;
+  setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
   lookPointer = e.pointerId;
   lookLast = { x: e.clientX, y: e.clientY };
   cvs.setPointerCapture(e.pointerId);
 });
 cvs.addEventListener("pointermove", function (e) {
   if (e.pointerId !== lookPointer || S.mode !== "playing") return;
+  setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
   var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
   lookLast = { x: e.clientX, y: e.clientY };
   look(dx, dy);
@@ -14651,9 +14797,50 @@ function endLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
 cvs.addEventListener("pointerup", endLook);
 cvs.addEventListener("pointercancel", endLook);
 cvs.addEventListener("wheel", function (e) {
+  setInputMode("mouseWheel");
   camDist = clamp(camDist + Math.sign(e.deltaY) * 1.4, 6, 20);
 }, { passive: true });
+/* Any touch anywhere (buttons included) is touch steering. */
+document.addEventListener("pointerdown", function (e) {
+  if (e.pointerType === "touch") setInputMode("touch");
+}, true);
 document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+/* Gamepad: left stick walks, right stick looks, A acts (E), B
+   jumps, X opens the choice (G), Y eats, LB/RB cycle the tools.
+   Any gamepad activity switches to autofocus, like keys and touch. */
+var padVec = { x: 0, y: 0 }, padButtons = [];
+function pollGamepad(dt) {
+  padVec.x = 0; padVec.y = 0;
+  if (!navigator.getGamepads || S.mode !== "playing") return;
+  var pad = null, pads = navigator.getGamepads();
+  for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
+  if (!pad) return;
+  function axis(n) {
+    var v = pad.axes[n] || 0;
+    return Math.abs(v) < 0.18 ? 0 : v;
+  }
+  var lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
+  var pressed = pad.buttons.map(function (b) { return !!(b && b.pressed); });
+  if (lx || ly || rx || ry || pressed.some(Boolean)) setInputMode("gamepad");
+  if (document.body.classList.contains("dialogOpen")) { padButtons = pressed; return; }
+  padVec.x = lx; padVec.y = ly;
+  if (rx || ry) look(rx * dt * 430, ry * dt * 300);
+  function tapped(n) { return pressed[n] && !padButtons[n]; }
+  if (tapped(0)) interact();
+  else if (tapped(1)) jump();
+  else if (tapped(2)) openActionMenu();
+  else if (tapped(3)) eat();
+  else if (tapped(4) || tapped(5)) {
+    var owned = TOOL_ORDER.filter(function (t) { return S.tools[t]; });
+    if (owned.length > 1) {
+      var current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
+      var step = tapped(5) ? 1 : owned.length - 1;
+      equipTool(owned[(owned.indexOf(current) + step) % owned.length], true);
+    }
+  }
+  padButtons = pressed;
+}
 
 /* Joystick. */
 var joyVec = { x: 0, y: 0 }, joyPointer = null;
@@ -14669,6 +14856,7 @@ function joyUpdate(e) {
   joyVec.x = dx / max; joyVec.y = dy / max;
 }
 joyEl.addEventListener("pointerdown", function (e) {
+  setInputMode("touch");
   joyPointer = e.pointerId;
   joyEl.setPointerCapture(e.pointerId);
   joyUpdate(e);
@@ -14801,7 +14989,10 @@ function updateSky() {
 }
 
 /* ================= Update ================= */
-var camDist = 11.5;
+/* Default camera distance: the next closer zoom step (11.5 - 1.4)
+   is the default now; the 1.4 m wheel steps and the saved distance
+   of an existing game stay as they were. */
+var camDist = 10.1;
 var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer = 8, plantedTimer = 2;
 
 /* ================= Swimming and wading =================
@@ -15060,15 +15251,25 @@ function setHtml(el, html) {
   el.innerHTML = html;
 }
 function nearestInteract() {
+  /* One selection rule for every control mode: only what lies in
+     the forward sector around the control heading (mouse aim or
+     facing) can be meant, nearest the centre line first. Nothing
+     behind the player is ever selected. */
+  var heading = controlHeading();
+  function forward(x, z, r) {
+    return IA.ActionSector.inSectorRadius(S.px, S.pz, heading, x, z, 1e9, r || 0);
+  }
   S.nearNode = null; S.nearTree = null; S.nearHole = null;
   S.nearCabinet = nearestCabinet(3.4);
+  if (S.nearCabinet && !forward(S.nearCabinet.x, S.nearCabinet.z)) S.nearCabinet = null;
   S.nearBoulder = nearestBoulder();
   S.nearSleep = nearestSleepSpot();
   S.nearReed = S.swimming || climb ? null : reedBeds.nearest(S.px, S.pz, REED_REACH);
+  if (S.nearReed && !forward(S.nearReed.x, S.nearReed.z)) S.nearReed = null;
   S.nearHut = S.nearSleep && S.nearSleep.ref ? S.nearSleep.ref : null;
   S.nearAction = null;
   var i, dx, dz, d;
-  var bestNode = 3.4 * 3.4;
+  var bestNode = Infinity;
   for (i = 0; i < nodes.length; i++) {
     var n = nodes[i];
     if (!n.available) continue;
@@ -15077,17 +15278,21 @@ function nearestInteract() {
     if (dx > 4 || dx < -4 || dz > 4 || dz < -4) continue;
     /* A bare apple tree is just a tree again: climb or fell it. */
     if (n.type === "apple" && applesLeft(n.tree) <= 0) continue;
-    d = dx * dx + dz * dz;
-    if (d < bestNode) { bestNode = d; S.nearNode = n; }
+    d = Math.hypot(dx, dz);
+    if (d > 3.4) continue;
+    var nodeScore = IA.ActionSector.score(S.px, S.pz, heading, n.x, n.z, 0);
+    if (nodeScore < bestNode) { bestNode = nodeScore; S.nearNode = n; }
   }
-  var bestHole = 3.1 * 3.1;
+  var bestHole = Infinity;
   for (i = 0; i < holes.length; i++) {
     /* A filled-in patch is no pit: no menu, no prompt, and it
        does not block digging a new hole there. */
     if (IA.PitRules.isPatch(holes[i])) continue;
     dx = holes[i].x - S.px; dz = holes[i].z - S.pz;
-    d = dx * dx + dz * dz;
-    if (d < bestHole) { bestHole = d; S.nearHole = holes[i]; }
+    d = Math.hypot(dx, dz);
+    if (d > 3.1) continue;
+    var holeScore = IA.ActionSector.score(S.px, S.pz, heading, holes[i].x, holes[i].z, 0.6);
+    if (holeScore < bestHole) { bestHole = holeScore; S.nearHole = holes[i]; }
   }
   var cellX = Math.floor(S.px / 40), cellZ = Math.floor(S.pz / 40);
   var bestTree = 1e9;
@@ -15101,20 +15306,20 @@ function nearestInteract() {
         dx = tree.x - S.px; dz = tree.z - S.pz;
         d = Math.hypot(dx, dz);
         var reach = 3.3 + (tree.collider ? tree.collider.r * 0.55 : 0);
-        if (d > reach || d >= bestTree) continue;
-        var facing = d < 0.01 ? 1 :
-          (dx * Math.sin(S.face) + dz * Math.cos(S.face)) / d;
-        if (facing < -0.35 && d > 2.0) continue;
-        bestTree = d;
+        if (d > reach) continue;
+        var treeScore = IA.ActionSector.score(S.px, S.pz, heading, tree.x, tree.z,
+          tree.collider ? tree.collider.r : 0.3);
+        if (treeScore >= bestTree) continue;
+        bestTree = treeScore;
         S.nearTree = tree;
       }
     }
   }
-  var streamed = forestStreamer.nearestTree(S.px, S.pz, S.face);
+  var streamed = forestStreamer.nearestTree(S.px, S.pz, heading);
   if (streamed && streamed.dist < bestTree) S.nearTree = streamed.tree;
   var prompt = $("prompt"), actBtn = $("btnAct");
   if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || choiceMenuOpen()) {
-    prompt.classList.remove("show"); ringGoal.on = false;
+    prompt.classList.remove("show"); markerGoal.on = false;
     hideActionSector();
     actBtn.classList.remove("ready");
     $("btnMore").style.display = "none";
@@ -15123,20 +15328,23 @@ function nearestInteract() {
   }
   var act = null, wall = climbSpot(), windfall = S.swimming || climb ? null : nearestWindfall();
   var hole = S.nearHole, find = S.swimming && !S.diving ? null : places.nearestFind(S.px, S.py, S.pz);
-  var door = S.swimming ? null : parts.nearestDoor(S.px, S.py, S.pz, S.face);
+  var door = S.swimming ? null : parts.nearestDoor(S.px, S.py, S.pz, heading);
   var fresh = freshWaterNear();
   var waterAct = IA.DrinkRules.contextAction(drinkContext(fresh));
   var seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
+  if (seaPickup && !forward(seaPickup.x, seaPickup.z)) seaPickup = null;
   var foragePickup = S.swimming ? null : forage.nearestPickup(S.px, S.pz, 2.0);
+  if (foragePickup && !forward(foragePickup.x, foragePickup.z)) foragePickup = null;
   var fallen = S.swimming || climb ? null : nearestFallenApple(2.3);
+  if (fallen && !forward(fallen.x, fallen.z)) fallen = null;
   if (openCabinet) {
     act = { kind: "cabinet", cabinet: openCabinet, label: "Schließen",
       prompt: "Schrank ist offen — <b>E</b> oder <b>Esc</b> schließt ihn wieder.",
-      x: openCabinet.x, z: openCabinet.z, ringScale: 1.8 };
+      x: openCabinet.x, z: openCabinet.z, markerScale: 1.8 };
   } else if (S.resting) {
     act = { kind: "stand", label: "Aufstehen",
       prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
-      x: S.px, z: S.pz, ringScale: 1.6 };
+      x: S.px, z: S.pz, markerScale: 1.6 };
   } else if (climb) {
     var palm = climb.tree && climb.tree.type === "palm";
     var appleTree = climb.tree && climb.tree.type === "apple";
@@ -15145,7 +15353,7 @@ function nearestInteract() {
     var atCrown = (palm || appleTree) && climb.surface.atCrown;
     act = palm ? { kind: "climbing",
       label: atCrown && nuts === 0 ? "Keine reifen Nüsse" : "Kokosnüsse ernten",
-      x: S.px, z: S.pz, ringScale: 1,
+      x: S.px, z: S.pz, markerScale: 1,
       prompt: climb.done ? "" : atCrown
         ? (nuts > 0
           ? "<b>E</b>: Kokosnüsse ernten (noch " + nuts + " reife) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl"
@@ -15153,35 +15361,35 @@ function nearestInteract() {
         : "<b>W</b>: Zur Krone klettern · <b>E</b>: Kokosnüsse ernten (erst in der Krone) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl" }
     : appleTree ? { kind: "climbing",
       label: atCrown && hanging === 0 ? "Keine Äpfel mehr" : "Äpfel ernten",
-      x: S.px, z: S.pz, ringScale: 1,
+      x: S.px, z: S.pz, markerScale: 1,
       prompt: climb.done ? "" : atCrown
         ? (hanging > 0
           ? "<b>E</b>: Äpfel ernten (noch " + hanging + " oben, alle auf einmal) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl"
           : "<b>E</b>: Keine Äpfel mehr an diesem Baum · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl")
         : "<b>W</b>: Zur Krone klettern · <b>E</b>: Äpfel ernten (erst ganz oben in der Krone) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl" }
-    : climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, ringScale: 1,
+    : climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, markerScale: 1,
       prompt: climb.done ? "" : (climb.surface.perched ? "In der Krone kannst du verschnaufen. " : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — um den Stamm, ") + "<b>E</b> — hinunterrutschen · <b>G</b> — Auswahl" }
-    : { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, ringScale: 1,
+    : { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, markerScale: 1,
       prompt: climb.fall || climb.done ? "" : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — seitlich, <b>E</b> — loslassen" };
   } else if (find) {
     act = { kind: "find", find: find, label: find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
       prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
-      x: S.px, z: S.pz, ringScale: 1 };
+      x: S.px, z: S.pz, markerScale: 1 };
   } else if (parts.chosen && !S.swimming) {
     act = placingAction();
   } else if (door && !(parts.aimed && parts.aimed.piece.type !== "door")) {
     /* With the hammer the piece looked at comes first, a door only when meant. */
     act = { kind: "door", door: door, label: door.piece.open ? "Tür schließen" : "Tür öffnen",
-      prompt: "<b>E</b> — Tür " + (door.piece.open ? "schließen" : "öffnen"), x: S.px, z: S.pz, ringScale: 1 };
+      prompt: "<b>E</b> — Tür " + (door.piece.open ? "schließen" : "öffnen"), x: S.px, z: S.pz, markerScale: 1 };
   } else if (wall && wall.safe) {
-    act = { kind: "climb", spot: wall, label: wall.down ? "Hinunterklettern" : "Klettern", x: S.px, z: S.pz, ringScale: 1,
+    act = { kind: "climb", spot: wall, label: wall.down ? "Hinunterklettern" : "Klettern", x: S.px, z: S.pz, markerScale: 1,
       prompt: "<b>E</b> — an den Ranken " + (wall.down ? "hinunterklettern" : "hochklettern") };
   } else if (S.nearCabinet) {
     var cabUsed = S.nearCabinet.storage.usedSlots();
     act = { kind: "cabinet", cabinet: S.nearCabinet, label: "Schrank öffnen",
       prompt: "<b>E</b> — Schrank öffnen (" + cabUsed + "/" +
         IA.CabinetStorage.SLOTS + " Fächer belegt)",
-      x: S.nearCabinet.x, z: S.nearCabinet.z, ringScale: 1.8 };
+      x: S.nearCabinet.x, z: S.nearCabinet.z, markerScale: 1.8 };
   } else if (nearFurnace() && !S.swimming) {
     var furnaceHere = nearFurnace();
     var brickOpt = IA.BirchRules.recipeOption("brick", {
@@ -15196,7 +15404,7 @@ function nearestInteract() {
             ? " — dafür brauchst du 1 Holz, 1 Holzkohle oder 1 Kohle als Brennstoff"
             : " — dafür brauchst du 2 Lehm (beim Graben nahe Wasser)") +
         (furnaceHot ? " · Der Ofen glüht noch." : ""),
-      x: furnaceHere.x, z: furnaceHere.z, ringScale: 1.9 };
+      x: furnaceHere.x, z: furnaceHere.z, markerScale: 1.9 };
   } else if (nearKiln() && !S.swimming) {
     var kilnHere = nearKiln();
     var charcoalOpt = IA.BirchRules.recipeOption("charcoal", {
@@ -15208,21 +15416,21 @@ function nearestInteract() {
           ? " (3 Holz = 2 Holzkohle, dauert eine Weile)"
           : " — dafür brauchst du 3 Holz") +
         (S.playTime < kilnHere.heatUntil ? " · Der Meiler raucht noch." : ""),
-      x: kilnHere.x, z: kilnHere.z, ringScale: 2.1 };
+      x: kilnHere.x, z: kilnHere.z, markerScale: 2.1 };
   } else if (nearForge() && !S.swimming) {
     var forgeHere = nearForge();
     act = { kind: "forge", forge: forgeHere, label: "Schmiede öffnen",
       prompt: "<b>E</b> — An der Schmiede Erz schmelzen und Metallteile schmieden" +
         (S.playTime < forgeHere.heatUntil ? " · Die Esse glüht noch." : "") +
         " (Rezepte im Menü Versorgung)",
-      x: forgeHere.x, z: forgeHere.z, ringScale: 2.2 };
+      x: forgeHere.x, z: forgeHere.z, markerScale: 2.2 };
   } else if (nearSmokehouse() && !S.swimming) {
     var smokeHere = nearSmokehouse();
     act = { kind: "smokehouse", smokehouse: smokeHere, label: "Räucherofen öffnen",
       prompt: "<b>E</b> — Am Räucherofen Fisch, Fleisch und Krebse räuchern" +
         (S.playTime < smokeHere.heatUntil ? " · Es raucht noch aus dem Schornstein." : "") +
         " (Rezepte im Menü Versorgung)",
-      x: smokeHere.x, z: smokeHere.z, ringScale: 2.0 };
+      x: smokeHere.x, z: smokeHere.z, markerScale: 2.0 };
   } else if (nearSaltPan() && !S.swimming) {
     var panHere = nearSaltPan();
     var saltOpt = IA.BirchRules.recipeOption("salt", craftContext());
@@ -15235,7 +15443,7 @@ function nearestInteract() {
             : " — dafür brauchst du 1 Holz oder 1 Holzkohle") +
         (S.playTime < panHere.heatUntil ? " · Die Pfanne dampft noch." : "") +
         " · <b>G</b> — Fisch und Fleisch salzen",
-      x: panHere.x, z: panHere.z, ringScale: 2.0 };
+      x: panHere.x, z: panHere.z, markerScale: 2.0 };
   } else if (nearFishTrap()) {
     var trapNear = nearFishTrap();
     IA.FishTrapRules.advance(trapNear, absHours());
@@ -15250,7 +15458,14 @@ function nearestInteract() {
             (trapTotal > 1 ? " Stück drin" : " Stück drin") +
             ") · <b>G</b> — reparieren oder einpacken"
           : "<b>E</b> — Fischreuse: noch leer, sie fischt weiter. <b>G</b> — reparieren oder einpacken",
-      x: trapNear.x, z: trapNear.z, ringScale: 1.0 };
+      x: trapNear.x, z: trapNear.z, markerScale: 1.0 };
+  } else if (S.tools.hammer && S.tools.equipped === "hammer" &&
+      S.nearNode && S.nearNode.type === "stone" &&
+      (!S.nearBoulder || IA.ActionSector.score(S.px, S.pz, heading, S.nearNode.x, S.nearNode.z, 0) <=
+        IA.ActionSector.score(S.px, S.pz, heading, S.nearBoulder.x, S.nearBoulder.z, S.nearBoulder.s * 0.92))) {
+    act = { kind: "smashStonePile", node: S.nearNode, label: "Steinhaufen zertrümmern",
+      prompt: "<b>E</b> — Steinhaufen mit dem Hammer zertrümmern",
+      x: S.nearNode.x, z: S.nearNode.z, markerScale: 0.72 };
   } else if (S.nearBoulder) {
     var bd = S.nearBoulder;
     if (S.tools.hammer && S.tools.equipped === "hammer") {
@@ -15258,22 +15473,22 @@ function nearestInteract() {
         prompt: "<b>E</b> — Felsen mit dem Hammer zertrümmern (noch " +
           bd.hitsLeft + (bd.hitsLeft === 1 ? " Schlag" : " Schläge") +
           ", je 1–3 Stein)",
-        x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
+        x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
     } else if (S.tools.hammer && !S.swimming) {
       act = { kind: "equipHammer", boulder: bd, label: "Hammer ausrüsten",
         prompt: "<b>3</b> — Hammer ausrüsten, dann den Felsen zertrümmern",
-        x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
+        x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
     } else {
       act = { kind: "info", boulder: bd, label: "Felsen",
         prompt: "<b>3</b> — Hammer ausrüsten, dann den Felsen zertrümmern",
         info: "Rüste den Hammer aus (Taste 3), dann kannst du große Felsen zertrümmern.",
-        x: bd.x, z: bd.z, ringScale: 1.1 + bd.s * 0.75 };
+        x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
     }
   } else if (thrownSpear && thrownSpear.stuck &&
       Math.hypot(thrownSpear.x - S.px, thrownSpear.z - S.pz) < 3.2) {
     act = { kind: "retrieveSpear", label: "Speer aufheben",
       prompt: "<b>E</b> — Speer wieder aufheben",
-      x: thrownSpear.x, z: thrownSpear.z, ringScale: 0.8 };
+      x: thrownSpear.x, z: thrownSpear.z, markerScale: 0.8 };
   } else if (rockFaceHere()) {
     var face = rockFaceHere();
     var spotHere = IA.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
@@ -15282,20 +15497,20 @@ function nearestInteract() {
       prompt: tiredHere
         ? "<b>E</b> — Felsen abbauen (diese Stelle ist ausgelaugt und erholt sich erst in ein paar Tagen) · <b>G</b> — andere Aktion"
         : "<b>E</b> — Felsen abbauen: Stein und seltene Funde aus der Felswand · <b>G</b> — andere Aktion",
-      x: face.x, z: face.z, ringScale: 1.1 };
+      x: face.x, z: face.z, markerScale: 1.1 };
   } else if (S.nearSleep) {
     act = { kind: "sleep", spot: S.nearSleep,
       label: "Schlafen",
       prompt: "<b>E</b> — " + S.nearSleep.label +
         " schlafen: Wie lange möchtest du schlafen?",
-      x: S.nearSleep.x, z: S.nearSleep.z, ringScale: 2.2 };
+      x: S.nearSleep.x, z: S.nearSleep.z, markerScale: 2.2 };
   } else if (parts.aimed) {
     act = { kind: "part", hit: parts.aimed, label: "Bauteil",
-      prompt: "<b>E</b> — " + partName(parts.aimed.piece) + ": ausbauen oder abreißen · <b>3</b> — weiterbauen", x: S.px, z: S.pz, ringScale: 1 };
+      prompt: "<b>E</b> — " + partName(parts.aimed.piece) + ": ausbauen oder abreißen · <b>3</b> — weiterbauen", x: S.px, z: S.pz, markerScale: 1 };
   } else if (fallen) {
     act = { kind: "fallenApple", apple: fallen, label: "Apfel aufheben",
       prompt: "<b>E</b> — Apfel aufheben",
-      x: fallen.x, z: fallen.z, ringScale: 0.55 };
+      x: fallen.x, z: fallen.z, markerScale: 0.55 };
   } else if (hole && isPlantedAppleHole(hole) && hole.stage === "tree" &&
       holeAgeDays(hole) >= IA.PitRules.fruitInfo("apple").matureDays) {
     var own = plantedAppleTree(hole);
@@ -15304,41 +15519,41 @@ function nearestInteract() {
       act = { kind: "shakeApples", tree: own, label: "Baum schütteln",
         prompt: "<b>E</b> — Deinen Apfelbaum schütteln (noch " + ownLeft +
           " Äpfel oben, ein paar fallen herunter)",
-        x: hole.x, z: hole.z, ringScale: 1.5 };
+        x: hole.x, z: hole.z, markerScale: 1.5 };
     } else if (ownLeft > 0 && ownSpot && S.tools.equipped === "hand") {
       act = { kind: "climb", spot: ownSpot, label: "Hochklettern",
         prompt: "Die restlichen " + ownLeft + " Äpfel sitzen zu fest zum " +
           "Schütteln — <b>E</b> — hochklettern und oben alle ernten",
-        x: hole.x, z: hole.z, ringScale: 1.5 };
+        x: hole.x, z: hole.z, markerScale: 1.5 };
     } else if (ownLeft > 0) {
       act = { kind: "choose", label: "Aktion wählen",
         prompt: "Die restlichen " + ownLeft + " Äpfel sitzen zu fest zum " +
           "Schütteln — <b>G</b> — hochklettern und oben alle ernten",
-        x: hole.x, z: hole.z, ringScale: 1.5 };
+        x: hole.x, z: hole.z, markerScale: 1.5 };
     } else {
       act = { kind: "info", hole: hole, label: "Dein Apfelbaum",
         prompt: "Dein Apfelbaum trägt gerade keine Äpfel — sie wachsen " +
           "über die nächsten Tage nach.",
         info: "Dein Apfelbaum trägt gerade keine Äpfel. Gepflückte Äpfel " +
           "wachsen über die nächsten Tage nach.",
-        x: hole.x, z: hole.z, ringScale: 1.5 };
+        x: hole.x, z: hole.z, markerScale: 1.5 };
     }
   } else if (hole && holeFruitReady(hole)) {
     var harvestType = hole.fruit || "apple";
     act = { kind: "harvest", hole: hole,
       label: ITEMS[harvestType].plural + " ernten",
       prompt: "<b>E</b> — " + ITEMS[harvestType].plural + " ernten",
-      x: hole.x, z: hole.z, ringScale: 1.5 };
+      x: hole.x, z: hole.z, markerScale: 1.5 };
   } else if (hole && hole.plantedAt == null) {
     /* Neutral prompt only: the choices appear in the pit menu. */
     act = { kind: "pitMenu", hole: hole, label: "Aktion wählen",
       prompt: "<b>E</b> — " + (hole.water != null ? "Wasserloch" : "Loch") +
         ": Aktion wählen",
-      x: hole.x, z: hole.z, ringScale: 1.3 };
+      x: hole.x, z: hole.z, markerScale: 1.3 };
   } else if (fishing.phase === "bite") {
     act = { kind: "reel", label: "Jetzt einholen!",
       prompt: "<b>E</b> — Es beißt! Jetzt schnell einholen!",
-      x: fishing.x, z: fishing.z, ringScale: 0.8 };
+      x: fishing.x, z: fishing.z, markerScale: 0.8 };
   } else if (fishing.phase === "waiting" || fishing.phase === "casting") {
     var seenFish = seaLife.visibleFishNear(fishing.x, fishing.z, 6.5);
     act = { kind: "reel", label: "Einholen",
@@ -15347,38 +15562,38 @@ function nearestInteract() {
         : (seenFish.count > 0
           ? "Fische sind beim Schwimmer — warte auf den Biss. <b>E</b> holt die Angel ein."
           : "Ruhiges Wasser beim Schwimmer. <b>E</b> holt die Angel ein — bei sichtbaren Fischen beißt es öfter."),
-      x: fishing.x, z: fishing.z, ringScale: 0.8 };
+      x: fishing.x, z: fishing.z, markerScale: 0.8 };
   } else if (seaPickup) {
     var seaLabel = ITEMS[seaPickup.type].label;
     act = { kind: "seaPickup", pickup: seaPickup,
       label: seaPickup.type === "fish" ? "Fisch fangen" : "Aufnehmen",
       prompt: "<b>E</b> — " + seaLabel +
         (seaPickup.type === "fish" ? " fangen" : " aufnehmen"),
-      x: seaPickup.x, z: seaPickup.z, ringScale: 0.55 };
+      x: seaPickup.x, z: seaPickup.z, markerScale: 0.55 };
   } else if (foragePickup) {
     var forageLabel = ITEMS[foragePickup.type].label;
     act = { kind: "foragePickup", pickup: foragePickup, label: "Pflücken",
       prompt: "<b>E</b> — " + forageLabel + " pflücken" +
         (foragePickup.type === "flyAgaric" ? " (giftig — nicht essen!)" : ""),
-      x: foragePickup.x, z: foragePickup.z, ringScale: 0.55 };
+      x: foragePickup.x, z: foragePickup.z, markerScale: 0.55 };
   } else if (S.nearReed && ((S.tools.knife && S.tools.equipped === "knife") ||
       (S.tools.sickle && S.tools.equipped === "sickle"))) {
     act = { kind: "cutReed", clump: S.nearReed, label: "Schilf schneiden",
       prompt: S.tools.equipped === "sickle"
         ? "<b>E</b> — Schilf mit der Sichel schneiden (mehr Ertrag)"
         : "<b>E</b> — Schilf schneiden",
-      x: S.nearReed.x, z: S.nearReed.z, ringScale: 0.9 };
+      x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 };
   } else if (S.diving) {
     act = { kind: "diveSearch", label: "Am Grund suchen",
       prompt: "<b>E</b> — am Grund suchen. Sichtbare Muscheln, Seesterne und Krebse findest du fast sicher, sonst nur selten etwas. <b>Leertaste</b> — auftauchen.",
-      x: S.px, z: S.pz, ringScale: 1.1 };
+      x: S.px, z: S.pz, markerScale: 1.1 };
   } else if (windfall && (!S.nearTree || windfall.reach < Math.hypot(S.nearTree.x - S.px, S.nearTree.z - S.pz) - 0.6)) {
     var withSaw = S.tools.saw && S.tools.equipped === "saw";
     var withAxe = S.tools.axe && S.tools.equipped === "axe";
     var canCut = withSaw || withAxe;
     act = { kind: canCut ? "cutUp" : "equipSaw", windfall: windfall, tree: windfall.tree,
       label: canCut ? (withSaw ? "Sägen" : "Zerlegen") : "Säge ausrüsten",
-      x: windfall.x, z: windfall.z, ringScale: 0.9,
+      x: windfall.x, z: windfall.z, markerScale: 0.9,
       prompt: canCut
         ? "<b>E</b> — " + windfall.label + (withSaw ? " sägen" : " zerlegen") +
           " (noch " + windfall.left + (windfall.left === 1 ? " Stück" : " Stücke") +
@@ -15392,17 +15607,17 @@ function nearestInteract() {
       act = { kind: "shakeApples", tree: appleTarget, label: "Baum schütteln",
         prompt: "<b>E</b> — Apfelbaum schütteln (noch " + hangingLeft +
           " Äpfel oben, ein paar fallen herunter)",
-        x: S.nearNode.x, z: S.nearNode.z, ringScale: 1.1 };
+        x: S.nearNode.x, z: S.nearNode.z, markerScale: 1.1 };
     } else if (trunkSpot && S.tools.equipped === "hand") {
       act = { kind: "climb", spot: trunkSpot, label: "Hochklettern",
         prompt: "Die restlichen " + hangingLeft + " Äpfel sitzen zu fest " +
           "zum Schütteln — <b>E</b> — hochklettern und oben alle ernten",
-        x: S.nearNode.x, z: S.nearNode.z, ringScale: 1.1 };
+        x: S.nearNode.x, z: S.nearNode.z, markerScale: 1.1 };
     } else {
       act = { kind: "choose", label: "Aktion wählen",
         prompt: "Die restlichen " + hangingLeft + " Äpfel sitzen zu fest " +
           "zum Schütteln — <b>G</b> — hochklettern und oben alle ernten",
-        x: S.nearNode.x, z: S.nearNode.z, ringScale: 1.1 };
+        x: S.nearNode.x, z: S.nearNode.z, markerScale: 1.1 };
     }
   } else if (S.nearNode) {
     var item = ITEMS[S.nearNode.type];
@@ -15410,7 +15625,7 @@ function nearestInteract() {
       label: item.verb === "pflücken" ? "Pflücken" : "Sammeln",
       prompt: "<b>E</b> — " + item.label + " " + item.verb,
       x: S.nearNode.x, z: S.nearNode.z,
-      ringScale: S.nearNode.type === "berry" ? 1.25 : 0.72 };
+      markerScale: S.nearNode.type === "berry" ? 1.25 : 0.72 };
   } else if (S.nearTree) {
     /* The hand decides: the axe fells, the empty hand climbs, with any other
        tool one has to choose. */
@@ -15421,54 +15636,54 @@ function nearestInteract() {
         ? { kind: "prune", tree: t, label: "Äste abschneiden",
             prompt: "<b>E</b> — " + t.label + ": Äste mit der Machete abschneiden (noch " +
               pruneN + " Mal, Baum bleibt stehen)",
-            x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 }
+            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 }
         : { kind: "info", tree: t, label: t.label,
             prompt: t.label + " ist ausgelichtet — die Äste wachsen in ein paar Tagen nach.",
             info: "Dieser Baum ist ausgelichtet. Die Äste wachsen in ein paar Tagen nach.",
-            x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (isBirch(t) && S.tools.knife && S.tools.equipped === "knife") {
       var strips = barkStripsLeft(t);
       act = strips >= 1
         ? { kind: "cutBark", tree: t, label: "Rinde schneiden",
             prompt: "<b>E</b> — " + t.label + ": Birkenrinde schneiden (noch " +
               strips + (strips === 1 ? " Streifen" : " Streifen") + ")",
-            x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 }
+            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 }
         : { kind: "info", tree: t, label: t.label,
             prompt: t.label + " ist abgeschält — die Rinde wächst in wenigen Tagen nach.",
             info: "Diese Birke ist abgeschält. Die Rinde wächst in wenigen Tagen nach.",
-            x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (isGiantTree(t) && S.tools.bandsaw && S.tools.equipped === "bandsaw") {
       act = { kind: "chop", tree: t, label: "Mit Bandsäge fällen",
         prompt: "<b>E</b> — " + t.label + " mit der Bandsäge fällen (noch " +
           Math.max(1, Math.ceil(t.hp / IA.GiantTreeRules.BANDSAW_DAMAGE)) +
           " Durchgänge, viel Ausdauer)",
-        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (isGiantTree(t) &&
         ["axe", "saw", "machete"].indexOf(S.tools.equipped) >= 0) {
       act = { kind: "giantInfo", tree: t, label: t.label,
         prompt: t.label + " ist ein uralter Riese — viel zu dick für " +
           TOOLS[S.tools.equipped].label + ". Nur die Bandsäge kommt durch " +
           "(<b>Q</b> durchwechseln). <b>E</b> für Details.",
-        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (S.tools.axe && S.tools.equipped === "axe") {
       act = { kind: "chop", tree: t, label: "Fällen",
         prompt: "<b>E</b> — " + t.label + " fällen (noch " + t.hp +
           (t.hp === 1 ? " Schlag" : " Schläge") + ")",
-        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (trunk && S.tools.equipped === "hand") {
       act = { kind: "climb", spot: trunk, label: "Hochklettern", prompt: "<b>E</b> — " + t.label + " hochklettern",
-        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (trunk) {
       act = { kind: "choose", label: "Aktion wählen", prompt: "<b>E</b> — " + t.label + ": Aktion wählen",
-        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else if (S.tools.axe && !S.swimming) {
       act = { kind: "equipAxe", tree: t, label: "Axt ausrüsten",
         prompt: "<b>1</b> — Axt ausrüsten, dann " + t.label + " fällen",
-        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     } else {
       act = { kind: "craftAxe", tree: t, label: "Axt herstellen",
         prompt: "Für diesen Baum brauchst du eine Axt (Taste <b>B</b>).",
-        x: t.x, z: t.z, ringScale: 0.75 + t.s * 0.28 };
+        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
     }
   } else if (hole) {
     var age = holeAgeDays(hole);
@@ -15486,7 +15701,7 @@ function nearestInteract() {
           (fruitInfo.regrowHours > 24 ? "in 2 Tagen" : "morgen") +
           " wieder " + ITEMS[hole.fruit || "apple"].plural + ".";
     act = { kind: "info", hole: hole, label: fruitInfo.treeLabel,
-      prompt: info, info: info, x: hole.x, z: hole.z, ringScale: 1.5 };
+      prompt: info, info: info, x: hole.x, z: hole.z, markerScale: 1.5 };
   } else if (nearCampfire()) {
     var fire = nearCampfire();
     var glueOpt = IA.BirchRules.recipeOption("birchGlue", {
@@ -15500,13 +15715,13 @@ function nearestInteract() {
     if (meal) {
       act = { kind: "bake", meal: meal, label: meal === "roast" ? "Fleisch braten" : "Brot backen",
         prompt: "<b>E</b> — Am Lagerfeuer " + (meal === "roast" ? "Fleisch braten" : "Brot backen (2 Mehl)"),
-        x: fire.x, z: fire.z, ringScale: 1.6 };
+        x: fire.x, z: fire.z, markerScale: 1.6 };
     } else act = { kind: "glue", label: "Birkenkleber",
       prompt: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen" +
         (glueOpt.enabled ? " (2 Birkenrinde im Tongefäß)"
           : glueOpt.reason === "vessel" ? " — dafür brauchst du ein Tongefäß aus 3 Lehm"
           : " — dafür brauchst du 2 Birkenrinde"),
-      x: fire.x, z: fire.z, ringScale: 1.6 };
+      x: fire.x, z: fire.z, markerScale: 1.6 };
   } else if ((S.inv.fishTrap || 0) > 0 && S.tools.equipped === "hand" &&
       !S.swimming && fishTrapSpot().valid) {
     var trapSpotHere = fishTrapSpot();
@@ -15517,82 +15732,82 @@ function nearestInteract() {
           : trapSpotHere.habitat === "sea"
             ? ". Im Meer fängt sie Fische und Krebse."
             : ". Sie fängt dann von selbst Fische."),
-      x: trapSpotHere.x, z: trapSpotHere.z, ringScale: 0.9 };
+      x: trapSpotHere.x, z: trapSpotHere.z, markerScale: 0.9 };
   } else if (castSpot()) {
     var castSeen = seaLife.visibleFishNear(
-      S.px + Math.sin(S.face) * 10, S.pz + Math.cos(S.face) * 10, 7);
+      S.px + Math.sin(controlHeading()) * 10, S.pz + Math.cos(controlHeading()) * 10, 7);
     act = { kind: "cast", label: "Angel auswerfen",
       prompt: "<b>E</b> — Angel auswerfen" + (castSeen.count > 0
         ? ". Da sind Fische im Wasser — gute Stelle!"
         : ". Keine Fische zu sehen — hier beißt es seltener."),
-      x: S.px + Math.sin(S.face) * 9, z: S.pz + Math.cos(S.face) * 9,
-      ringScale: 0.9 };
+      x: S.px + Math.sin(controlHeading()) * 9, z: S.pz + Math.cos(controlHeading()) * 9,
+      markerScale: 0.9 };
   } else if (waterAct === "fill") {
     act = { kind: "fill", src: fresh, label: "Gefäß füllen",
       prompt: "<b>E</b> — Trinkgefäß " + fresh.label + " füllen",
-      x: fresh.x, z: fresh.z, ringScale: 1.7 };
+      x: fresh.x, z: fresh.z, markerScale: 1.7 };
   } else if (waterAct === "drink") {
     act = { kind: "drink", src: fresh, label: "Trinken",
       prompt: "<b>E</b> — " + fresh.label + " trinken" +
         (S.vessel.owned && S.vessel.water < 3
           ? " · <b>R</b> — Trinkgefäß füllen" : ""),
-      x: fresh.x, z: fresh.z, ringScale: 1.7 };
+      x: fresh.x, z: fresh.z, markerScale: 1.7 };
   } else if (wall) {
-    act = { kind: "climb", spot: wall, label: "Klettern", x: S.px, z: S.pz, ringScale: 1, prompt: "<b>E</b> — Felswand hochklettern (Absturzgefahr!)" };
+    act = { kind: "climb", spot: wall, label: "Klettern", x: S.px, z: S.pz, markerScale: 1, prompt: "<b>E</b> — Felswand hochklettern (Absturzgefahr!)" };
   } else if (waterAct === "saltDrink") {
     /* Neutral drink action only: no seawater hint until the player
        actually selects it (see saltWaterHint). */
     act = { kind: "saltDrink", label: "Trinken",
       prompt: "<b>E</b> — trinken",
-      x: S.px, z: S.pz, ringScale: 1.7 };
+      x: S.px, z: S.pz, markerScale: 1.7 };
   } else if (S.swimming) {
     act = { kind: "info", label: "Tauchen",
       prompt: "<b>C</b> gedrückt halten — tauchen und am Grund Muscheln, Seesterne und Krebse suchen. <b>Leertaste</b> — auftauchen.",
       info: "Halte C gedrückt, um zu tauchen. Achte auf deine Luft!",
-      x: S.px, z: S.pz, ringScale: 1.4 };
+      x: S.px, z: S.pz, markerScale: 1.4 };
   } else if (S.tools.bow && S.tools.equipped === "bow" && !S.swimming) {
     act = { kind: "shoot", label: "Schießen",
       prompt: "<b>E</b> — Pfeil schießen (" + (S.inv.arrow || 0) +
         " Pfeile dabei). Zielen mit der Blickrichtung.",
-      x: S.px, z: S.pz, ringScale: 1 };
+      x: S.px, z: S.pz, markerScale: 1 };
   } else if (S.tools.spear && S.tools.equipped === "spear" && !S.swimming && !thrownSpear) {
     var prey = nearestAnimal(2.8, true);
     act = prey
       ? { kind: "thrustSpear", animal: prey, label: "Zustoßen",
           prompt: "<b>E</b> — mit dem Speer zustoßen",
-          x: (prey.brain || prey).x, z: (prey.brain || prey).z, ringScale: 0.9 }
+          x: (prey.brain || prey).x, z: (prey.brain || prey).z, markerScale: 0.9 }
       : (function () {
-          var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, S.face, "spear", gameAround());
+          var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), "spear", gameAround());
           return game
             ? { kind: "throwSpear", label: "Speer werfen",
                 prompt: "<b>E</b> — Speer werfen: " + GAME_NAMES[game.kind] + ", " +
                   Math.round(Math.hypot(game.x - S.px, game.z - S.pz)) + " m",
-                x: game.x, z: game.z, ringScale: 1.1 }
+                x: game.x, z: game.z, markerScale: 1.1 }
             : { kind: "throwSpear", label: "Speer werfen",
                 prompt: "<b>E</b> — Speer werfen (danach wieder aufheben). Zielen mit der Blickrichtung.",
-                x: S.px, z: S.pz, ringScale: 1 };
+                x: S.px, z: S.pz, markerScale: 1 };
         })();
   } else if (S.tools.trowel && S.tools.equipped === "trowel" && !S.swimming) {
     var small = digSpot("trowel");
     act = { kind: "trowelDig", label: "Klein graben",
       prompt: "<b>E</b> — mit der Handschaufel klein graben (Lehm suchen, wenig Ausdauer; großes Loch nur mit Schaufel <b>2</b>)",
-      x: small.x, z: small.z, ringScale: 0.45 };
+      x: small.x, z: small.z, markerScale: 0.45 };
   } else if (S.tools.shovel && S.tools.equipped === "shovel") {
     var spot = digSpot();
     var digReason = digBlockReason(spot);
     act = digReason
       ? { kind: "info", label: "Graben", prompt: digReason, info: digReason,
-          x: spot.x, z: spot.z, ringScale: 1.05 }
+          x: spot.x, z: spot.z, markerScale: 1.05 }
       : { kind: "dig", label: "Graben",
           prompt: "<b>E</b> — Loch graben",
-          x: spot.x, z: spot.z, ringScale: 1.05 };
+          x: spot.x, z: spot.z, markerScale: 1.05 };
   }
   if (S.nearReed && (!act || act.kind === "fill" || act.kind === "drink")) {
     /* Reeds stand where one drinks: mention them, but leave the water first. */
     var reedHint = S.tools.knife ? "<b>5</b> — Messer nehmen und Schilf schneiden" : "Schilf: zum Schneiden brauchst du ein Messer (Taste <b>B</b>)";
     if (act) act.prompt += " · " + reedHint;
     else act = { kind: S.tools.knife ? "equipKnife" : "craftKnife", label: S.tools.knife ? "Messer nehmen" : "Messer herstellen", prompt: reedHint,
-      x: S.nearReed.x, z: S.nearReed.z, ringScale: 0.9 };
+      x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 };
   }
   /* Whoever mows a path is not stopped by every tree beside it; G still offers the rest. */
   var grassSpot = !act || ["choose", "climb", "equipAxe", "equipHammer", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
@@ -15602,8 +15817,16 @@ function nearestInteract() {
        S.tools.equipped === "machete" ? "mit der Machete" :
        S.tools.equipped === "scythe" ? "mit der Sense" : "mit dem Messer") +
       " schneiden (Grasbüschel sammeln, Weg wird frei)",
-    x: grassSpot.x, z: grassSpot.z, ringScale: grassSpot.r };
+    x: grassSpot.x, z: grassSpot.z, markerScale: grassSpot.r };
   act = huntAction(act) || fieldAction(act) || act;
+  /* The sector is the truth about where E acts: a target outside it
+     is no target, however near it stands. Sleeping where one stands
+     and reeling in a cast line stay exempt - both happen here, not
+     over there. With no act left, E swings into empty air. */
+  if (act && ["sleep", "reel", "climbing", "stand"].indexOf(act.kind) < 0 &&
+      !forward(act.x, act.z, act.kind === "smash" && act.boulder ? act.boulder.s * 0.92 : 0)) {
+    act = null;
+  }
   S.nearAction = act;
   updateActionSector(act, windfall);
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
@@ -15619,25 +15842,20 @@ function nearestInteract() {
     prompt.classList.toggle("show", !!act.prompt);
     setHtml(actBtn, act.label + " <small>E</small>");
     actBtn.classList.add("ready");
-    /* Nothing to point at when the action happens where the player stands. */
-    ringGoal.on = Math.hypot(act.x - S.px, act.z - S.pz) > 0.1;
-    ringGoal.kind = act.kind;
-    ringGoal.scale = act.ringScale || 1;
-    /* A valid tool target in the sector gets the greenish highlight. */
-    ringGoal.color.setHex(sectorState.valid ? 0xb8ffc4 : 0xfff1cf);
-    if (act.kind === "sleep" && act.spot.ref) {
-      ringGoal.position.set(act.x, act.spot.ref.floorY + 0.14, act.z);
-      ringGoal.quaternion.setFromUnitVectors(_zAxis, _yAxis);
-      ringGoal.scale = 4.6;
-    } else if (act.kind === "reel" || act.kind === "cast") {
-      ringGoal.position.set(act.x, waterLevelAt(act.x, act.z) + 0.06, act.z);
-      ringGoal.quaternion.setFromUnitVectors(_zAxis, _yAxis);
-    } else layFlat(ringGoal, act.x, act.z, 0.13);
+    /* Autofocus marker: a small quiet dot at the selected target.
+       With the mouse the centre dot aims instead, so no marker.
+       Nothing to point at where the player already stands. */
+    markerGoal.on = Math.hypot(act.x - S.px, act.z - S.pz) > 0.35;
+    markerGoal.x = act.x; markerGoal.z = act.z;
+    markerGoal.y = act.kind === "sleep" && act.spot.ref
+      ? act.spot.ref.floorY + 0.15
+      : act.kind === "reel" || act.kind === "cast"
+        ? waterLevelAt(act.x, act.z) + 0.07 : null;
   } else {
     prompt.classList.remove("show");
     setHtml(actBtn, (S.tools.equipped === "shovel" && S.tools.shovel ? "Graben" : "Sammeln") + " <small>E</small>");
     actBtn.classList.remove("ready");
-    ringGoal.on = false;
+    markerGoal.on = false;
   }
 }
 
@@ -15931,7 +16149,7 @@ function wishedDirection() {
     if (keys.KeyS || keys.ArrowDown) z -= 1;
     if (keys.KeyD || keys.ArrowRight) x += 1;
     if (keys.KeyA || keys.ArrowLeft) x -= 1;
-    x += joyVec.x; z -= joyVec.y;
+    x += joyVec.x + padVec.x; z -= joyVec.y + padVec.y;
   }
   return { x: x, z: z };
 }
@@ -15959,7 +16177,7 @@ function walk(dt) {
   stepStance(dt);
   /* Whoever starts to run gets up from a crouch; on the belly there is no running. */
   if (stance.want === 1 && ilen > 0.05 && (keys.ShiftLeft || keys.ShiftRight)) getUp();
-  var wantSprint = stance.low < 0.3 && (keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && joyPointer != null);
+  var wantSprint = stance.low < 0.3 && (keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && (joyPointer != null || Math.hypot(padVec.x, padVec.y) > 0.92));
   wadeThroughGrass(dt, ilen > 0.05, wantSprint);
   sinkIn(dt, ilen > 0.05);
   var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold) && footing.canSprint;
@@ -16230,7 +16448,8 @@ var slopeWorld = { ground: groundH };
 /** What could be climbed from here: { surface, safe, down } or null. */
 function climbSpot() {
   if (climb || S.diving || !S.grounded && !S.swimming || S.resting) return null;
-  var fx = Math.sin(S.face), fz = Math.cos(S.face), spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
+  var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
+  var spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
   if (spot || raisedFloorAt(S.px, S.pz, S.py) !== null || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
   var face = IA.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
   return face ? { surface: face, safe: false, down: false } : null;
@@ -16535,6 +16754,7 @@ function showPlayer() {
   player.rotation.set(lean, S.face, 0, "YXZ");
 }
 function update(dt, tNow) {
+  pollGamepad(dt);
   /* The environment is always alive. */
   animateWorld(dt, tNow);
   if (S.mode === "playing") updateFishing(dt, tNow);
@@ -16555,7 +16775,7 @@ function update(dt, tNow) {
   regrowNodes(dt);
   refreshSurroundings(dt);
   growPit(dt);
-  moveRing(dt, tNow); fadeSector(dt);
+  fadeMarker(dt, tNow); fadeSector(dt); updateAimDot();
   showBuildSpot();
   if (S.mode === "menu") {
     if (!reducedMotion) S.menuAngle += dt * 0.045;
@@ -16918,6 +17138,9 @@ window.InselAdventureGame = {
   get state() { return S; },
   get cabinets() { return cabinets; },
   get boulders() { return boulders; },
+  get hammerRocks() { return hammerRocks; },
+  get inputMode() { return inputMode; },
+  get camDist() { return camDist; },
   get nodes() { return nodes; },
   get stoneFields() { return stoneFields; },
   get stoneStats() { return stoneStats; },
