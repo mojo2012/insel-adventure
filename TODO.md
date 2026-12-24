@@ -249,9 +249,13 @@ on mobile.
 
 ## Multiplayer co-op plan
 
-Documentation only for now: no prototype, no server code and no protocol code
-yet. This section records the agreed direction so the refactor work below can
-prepare for it without painting the game into a corner.
+A PeerJS peer-to-peer prototype is built (room code `INSEL-XXXX`, host
+authoritative in the browser, 2-4 players hard limit, name plates and
+random garment tints, 15 Hz state sync, save-derived world deltas,
+chat, reconnect retries; see README "Multiplayer (prototype)"). The
+plan below remains the direction for a durable server-backed version;
+prototype limits to close there: cabinet contents, crafting queues,
+animals, respawn timing, TURN relay for strict NAT, host migration.
 
 ### Goal
 

@@ -768,6 +768,22 @@
       var bladeGeo = new THREE.ExtrudeGeometry(arc, { depth: 0.005, steps: 1, bevelEnabled: false });
       bladeGeo.rotateY(-Math.PI / 2);
       add(bladeGeo, steel, 0.003, 0, 0.03);
+    } else if (type === "net") {
+      /* Landing net ("Kescher"): long handle, wooden hoop, bag of cord
+         that hangs away from the side which comes down first. */
+      handle([[-0.36, 0, 0.016], [0, 0, 0.015], [0.40, 0, 0.0145], [0.84, 0, 0.014]]);
+      add(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), wrap, 0, 0, 0);
+      add(new THREE.CylinderGeometry(0.019, 0.019, 0.08, 8), wrap, 0, 0.82, 0);
+      add(new THREE.TorusGeometry(0.185, 0.011, 7, 28), wood, 0, 1.03, 0);
+      var cords = [], rows = 7, around = 16;
+      function knot(row, k) {
+        var f = row / rows, w = (k + (row % 2) / 2) / around * Math.PI * 2, wide = 0.183 * Math.sqrt(Math.max(0, 1 - f * f * 0.98));
+        return new THREE.Vector3(Math.cos(w) * wide, 1.03 + Math.sin(w) * wide - f * 0.03, -f * 0.27);
+      }
+      for (var row = 0; row < rows; row++) for (var k = 0; k < around; k++) {
+        cords.push(knot(row, k), knot(row + 1, k), knot(row, k), knot(row + 1, k + (row % 2 ? 1 : -1)));
+      }
+      g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cords), new THREE.LineBasicMaterial({ color: 0xcfc39c })));
     } else {
       handle([[-0.16, -0.006, 0.019], [-0.08, 0, 0.016], [0.12, 0, 0.0155], [0.31, 0, 0.017]]);
       add(new THREE.CylinderGeometry(0.0195, 0.0195, 0.13, 10), wrap, 0, -0.01, 0);
@@ -985,13 +1001,14 @@
       machete: { bone: hips, p: [-0.230, -0.34, 0.10], r: [0.12, Math.PI, -0.04] },
       bandsaw: { bone: spine, p: [0.16, 0.02, -0.305], r: [0.05, 0, 0.45] },
       hoe: { bone: spine, p: [0.10, -0.10, -0.315], r: [0.03, 0, 0.35] },
-      scythe: { bone: spine, p: [-0.04, -0.20, -0.330], r: [0.03, 0, -0.30] }
+      scythe: { bone: spine, p: [-0.04, -0.20, -0.330], r: [0.03, 0, -0.30] },
+      net: { bone: spine, p: [0.02, -0.06, -0.335], r: [0.03, 0, 0.16] }
     };
     /* Grip direction: axe and hammer point forward-up, shovel blade
        forward-down, the rod angles forward-up over the water. */
     var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05, saw: 1.05,
       bow: 0.15, spear: 1.35, sickle: 1.05, trowel: -1.05, machete: 1.05, bandsaw: 1.05,
-      hoe: 1.15, scythe: 0.55 };
+      hoe: 1.15, scythe: 0.55, net: 1.10 };
     parts.handTools = {};
     parts.beltTools = {};
     Object.keys(stow).forEach(function (type) {
@@ -1011,7 +1028,7 @@
       stowed.rotation.set(s.r[0], s.r[1], s.r[2]);
       toolModel.children.forEach(function (c) { if (c.isMesh || c.isLine) stowed.add(c.clone()); });
       stowed.scale.setScalar(type === "rod" ? 0.58 : type === "spear" ? 0.62
-        : type === "scythe" ? 0.72 : type === "hoe" ? 0.80
+        : type === "scythe" ? 0.72 : type === "net" ? 0.74 : type === "hoe" ? 0.80
         : type === "bow" ? 0.8 : type === "shovel" ? 0.88 : 0.95);
       stowed.visible = false;
       s.bone.add(stowed);

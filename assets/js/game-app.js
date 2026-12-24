@@ -4305,6 +4305,26 @@ var seaLife = IA.SeaLife.create(THREE, {
   quality: atmosphere.quality,
   software: softwareRenderer
 });
+/* Water lilies and frogs on calm fresh water (pond-life.js). */
+var pondLife = IA.PondLife.create(THREE, {
+  scene: scene,
+  software: softwareRenderer,
+  world: {
+    levelAt: waterLevelAt, depthAt: waterDepthAt, groundAt: groundH,
+    flowAt: function (x, z) {
+      if (inLake(x, z)) return 0;
+      var river = riverInfo(x, z);
+      return river ? river.grad + river.ford * 0.02 : 0;
+    },
+    blocked: function (x, z) { return rockWithin(x, z, 0.3) || bridgeNear(x, z, 1.5); }
+  },
+  onSplash: function (x, y, z, distance) {
+    if (S.mode !== "playing" || distance > 25) return;
+    chipBurst(x, y + 0.04, z, 0xd8ecf2, 9, 0.9, 1.5);
+    noiseBurst(0.14, 1500, 0.16 * (1 - distance / 25));
+  },
+  onCroak: function (distance, tone) { if (S.mode === "playing" && distance < 35) sfx.croak(1 - distance / 35, tone); }
+});
 /* Pickable mushrooms (dense forest only) and flower clumps. */
 var forage = IA.Forage.create(THREE, {
   scene: scene,
@@ -5180,6 +5200,7 @@ function sectorContext(act, windfall) {
   if (S.nearReed && inside(S.nearReed.x, S.nearReed.z)) ctx.reed = true;
   if (parts.aimed) ctx.building = true;
   if (act) {
+    if (act.kind === "catchFrog") ctx.frog = true;
     if (act.kind === "reap") ctx.grain = true;
     if (act.kind === "till") ctx.fieldGround = true;
     if (act.kind === "sow") ctx.sowField = true;
@@ -7174,6 +7195,12 @@ var sfx = {
   plant: function () { tone(520, 0.18, "sine", 780, 0.18); noiseBurst(0.14, 600, 0.16); },
   fell: function () { noiseBurst(0.7, 240, 0.55); tone(90, 0.8, "triangle", 45, 0.4); },
   drink: function () { tone(420, 0.16, "sine", 300, 0.16); setTimeout(function () { tone(480, 0.16, "sine", 320, 0.16); }, 150); setTimeout(function () { tone(560, 0.2, "sine", 380, 0.14); }, 300); },
+  croak: function (near, tone01) {
+    /* Two or three rattling calls. */
+    for (var call = 0; call < 2 + Math.round(tone01); call++) for (var k = 0; k < 5; k++) {
+      setTimeout(function () { tone(230 + tone01 * 140, 0.035, "sawtooth", 170 + tone01 * 90, 0.07 * near * near); }, call * 330 + k * 38);
+    }
+  },
   splash: function () { noiseBurst(0.3, 1200, 0.22); tone(500, 0.2, "sine", 760, 0.10); }
 };
 
@@ -7208,6 +7235,8 @@ var ICONS = {
   backpack: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 9a5 5 0 0 1 10 0" fill="none" stroke="#5f4128" stroke-width="2.6"/><rect x="6" y="9" width="20" height="19" rx="5" fill="#3e7a8a"/><rect x="10" y="17" width="12" height="8" rx="3" fill="#2f5f6d"/><path d="M6 14h20" stroke="#2f5f6d" stroke-width="2.4"/><rect x="13.6" y="12.2" width="4.8" height="3.6" rx="1" fill="#ffd97a"/></svg>',
   fish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 16c4-6 9-9 15-9 5 0 9 3.4 11 9-2 5.6-6 9-11 9-6 0-11-3-15-9z" fill="#3d8a96"/><path d="M5 16 1.5 9.5c2.4.4 4.6 1.8 6 4L6 16l1.5 2.5c-1.4 2.2-3.6 3.6-6 4z" fill="#2e6f7e"/><path d="M8 13.5c5-2 11-2 16 0" stroke="#e8b34b" stroke-width="2.2" fill="none"/><circle cx="23.5" cy="13.5" r="1.9" fill="#10181c"/><circle cx="24.2" cy="12.8" r=".6" fill="#fff"/><path d="M14 9c1.5-2.4 4-3.4 6.4-3-0.8 2.2-2.4 3.8-4.6 4.6z" fill="#4d8b96"/></svg>',
   crab: '<svg width="30" height="30" viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="8.5" ry="6" fill="#a3542f"/><path d="M9 15c2.4-1.6 11.6-1.6 14 0" stroke="#6e3b26" stroke-width="1.8" fill="none"/><circle cx="12.5" cy="10.5" r="1.8" fill="#14100c"/><circle cx="19.5" cy="10.5" r="1.8" fill="#14100c"/><path d="M12.8 12.2 13.4 14M19.2 12.2 18.6 14" stroke="#7a4a2e" stroke-width="1.8"/><path d="M8 13C5 11 3.4 8.6 3.8 5.6c2.8.2 5 1.8 6 4.4zM24 13c3-2 4.6-4.4 4.2-7.4-2.8.2-5 1.8-6 4.4z" fill="#c47a45"/><path d="M8 21 3 25M9.5 23.5 6 28M24 21l5 4M22.5 23.5 26 28" stroke="#7a452a" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  frog: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 25c-2-5 1-9 4-10 1-4 4-6 7-6s6 2 7 6c3 1 6 5 4 10l-5 1H10z" fill="#5f9a3a"/><ellipse cx="16" cy="21.5" rx="6" ry="4.5" fill="#d9dfa4"/><circle cx="11" cy="9.5" r="3.2" fill="#5f9a3a"/><circle cx="21" cy="9.5" r="3.2" fill="#5f9a3a"/><circle cx="11" cy="9.2" r="1.5" fill="#1c1c12"/><circle cx="21" cy="9.2" r="1.5" fill="#1c1c12"/><path d="M11 15c3 2 7 2 10 0" stroke="#2f5a1e" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>',
+  net: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 28 16 15" stroke="#9a6b3f" stroke-width="3" stroke-linecap="round"/><path d="M14 13c-1 7 3 11 10 12 4-5 5-10 3-15" fill="#e9e2c4" fill-opacity=".35" stroke="#cfc39c" stroke-width="1"/><path d="M17 15l8 9M21 14l5 6M15 19l11-6M18 23l9-6" stroke="#cfc39c" stroke-width="1"/><ellipse cx="20.5" cy="10.5" rx="7.5" ry="5" transform="rotate(-20 20.5 10.5)" fill="none" stroke="#9a6b3f" stroke-width="2.2"/></svg>',
   starfish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 3l3.2 8.2 8.8.6-6.8 5.6 2.2 8.6L16 21.4 8.6 26l2.2-8.6L4 11.8l8.8-.6z" fill="#e8762c"/><circle cx="16" cy="15" r="2" fill="#f6c88a"/><circle cx="16" cy="9" r="1.2" fill="#f6c88a"/><circle cx="10" cy="14" r="1.2" fill="#f6c88a"/><circle cx="22" cy="14" r="1.2" fill="#f6c88a"/><circle cx="12.5" cy="20.5" r="1.2" fill="#f6c88a"/><circle cx="19.5" cy="20.5" r="1.2" fill="#f6c88a"/></svg>',
   shell: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 4c6 0 11 5.4 11 12.4 0 5-3 8.6-6.4 10.6H11.4C8 25 5 21.4 5 16.4 5 9.4 10 4 16 4z" fill="#f2e2cc"/><path d="M16 6v20M10.5 8.5 12.5 26M21.5 8.5 19.5 26M6.5 13h19M7.5 19h17" stroke="#d9a88a" stroke-width="1.7" fill="none"/><rect x="11" y="25.5" width="10" height="3" rx="1.4" fill="#cbb59a"/></svg>',
   rod: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 28 25 4" stroke="#4a5d3a" stroke-width="2.6" stroke-linecap="round"/><path d="M6 28l3.4-4.4" stroke="#c8a06a" stroke-width="4" stroke-linecap="round"/><circle cx="11" cy="19" r="3" fill="none" stroke="#9a7a3c" stroke-width="2"/><path d="M25 4c2.4 4 2.4 8.4 0 12.4" stroke="#e8e4d4" stroke-width="1.4" fill="none"/><circle cx="25" cy="18.5" r="2.4" fill="#d93a2e"/><path d="M22.6 18.5h4.8" stroke="#f4f1e6" stroke-width="1.6"/></svg>',
@@ -7249,7 +7278,7 @@ var ICONS = {
   branch: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 27C11 20 18 12 26 5" stroke="#7c4a26" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M14 18c-3-1-5-3-6-6 3 0 5.4 1.6 6.8 4.4zM19 13c.4-3.2 2-5.6 4.6-7 .4 3.2-1 6-3.8 7.8z" fill="#5da24e"/><circle cx="9" cy="23" r="2" fill="#a9714b"/></svg>',
   grassTuft: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 28C8 19 6.6 12 3.4 6.4M13 28c0-9-.8-16-3.4-22.4M17 28V4M21 28c.6-8.4 2.4-14.6 5.6-19.6M25 28c.4-6.4 1.8-11 4.4-14.6" stroke="#6f9a3e" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M6 28h21" stroke="#8a6238" stroke-width="2.6" stroke-linecap="round"/></svg>',
   arrow: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M5 27 24 8" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M20 4.6 27.4 4.6 27.4 12 23 8.4z" fill="#b9c2c9"/><path d="M5 27l-1.4-6.4 5 2.2zM5 27l6.4 1.4-2.2-5z" fill="#7f9a4c"/></svg>',
-  roast: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 20l6 6" stroke="#f1e6d2" stroke-width="3.400" stroke-linecap="round"/><circle cx="26.500" cy="24.500" r="2.200" fill="#f1e6d2"/><circle cx="24.500" cy="26.500" r="2.200" fill="#f1e6d2"/><path d="M4 13c0-5 4-8.500 9.500-8.500S24 9 23 15s-5 7.500-9 7S4 18 4 13z" fill="#8a4a22"/><path d="M7.500 11c1.500-2.600 4-3.600 7-3.300" stroke="#c98a4e" stroke-width="2.200" fill="none" stroke-linecap="round"/></svg>',
+  roast: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 20l6 6" stroke="#f1e6d2" stroke-width="3.4" stroke-linecap="round"/><circle cx="26.5" cy="24.5" r="2.2" fill="#f1e6d2"/><circle cx="24.5" cy="26.5" r="2.2" fill="#f1e6d2"/><path d="M4 13c0-5 4-8.500 9.500-8.500S24 9 23 15s-5 7.500-9 7S4 18 4 13z" fill="#8a4a22"/><path d="M7.500 11c1.500-2.600 4-3.600 7-3.300" stroke="#c98a4e" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>',
   meat: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20.6 5.4c5 1 7.8 5.4 6.6 10.2-1 4.4-5 7.4-9.6 7.6l-3.2 3.2c-1.8 1.8-4.6 1.8-6.2.2S6.4 22.4 8.2 20.6l3.2-3.2c.2-4.6 3.2-8.6 7.6-9.6z" fill="#b8433a"/><path d="M15 13.4c1.8-2.4 5-3.2 7.6-1.8" stroke="#e88a7a" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="8.6" cy="25" r="2.6" fill="#f4ead2"/><circle cx="12" cy="27.6" r="2.2" fill="#f4ead2"/></svg>',
   coal: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M6 24 9 12l8-6 9 7 1 11z" fill="#2c2c30"/><path d="M9 12l8 5 9-4M17 17l-1 7" stroke="#55555e" stroke-width="1.8" fill="none"/><path d="M11 14l4-3 2 4-5 2z" fill="#4a4a52"/></svg>',
   quartz: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 3l5 7v14l-5 5-5-5V10z" fill="#dfe9ee"/><path d="M16 3v26M11 10h10M16 10l-5 14M16 10l5 14" stroke="#9fb6c2" stroke-width="1.6" fill="none"/><path d="M7 27l3-8 3 5zM25 27l-3-8-3 5z" fill="#c8d8e0"/></svg>',
@@ -7265,9 +7294,9 @@ var ICONS = {
   bandsaw: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M8 28V5h13" stroke="#7c4a26" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M8 28h13" stroke="#7c4a26" stroke-width="3.4" stroke-linecap="round"/><path d="M21 5v23" stroke="#b9c2c9" stroke-width="2.4"/><circle cx="21" cy="7" r="3.4" fill="none" stroke="#8b9094" stroke-width="2"/><circle cx="21" cy="26" r="3.4" fill="none" stroke="#8b9094" stroke-width="2"/><path d="M11 16h7" stroke="#9a6b3f" stroke-width="2.4" stroke-linecap="round"/></svg>',
   hoe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M7 28 22 6" stroke="#9a6b3f" stroke-width="3.2" stroke-linecap="round"/><path d="M19.5 3.5 26 8l-1.6 2.4-6-4z" fill="#8d979f"/><path d="M24.4 7.4c3 2.4 4.4 6 4 10l-6.6-4.6c1.4-1.4 2.2-3.2 2.6-5.4z" fill="#c7d0d7"/></svg>',
   scythe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M21 29C19 21 17 13 11 5" stroke="#9a6b3f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 17l4-2" stroke="#9a6b3f" stroke-width="2.6" stroke-linecap="round"/><path d="M9.6 5.4C17 1.6 25 4 29.4 12 23.4 7.6 17.400 6.800 11.800 8.800z" fill="#c7d0d7"/></svg>',
-  grain: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 29V12" stroke="#b88a34" stroke-width="2"/><g fill="#e0b24a"><ellipse cx="16" cy="6" rx="2.400" ry="4"/><ellipse cx="11.600" cy="10.500" rx="2.200" ry="4" transform="rotate(-28 11.600 10.500)"/><ellipse cx="20.400" cy="10.500" rx="2.200" ry="4" transform="rotate(28 20.400 10.500)"/><ellipse cx="11.600" cy="16.500" rx="2.200" ry="4" transform="rotate(-28 11.600 16.500)"/><ellipse cx="20.400" cy="16.500" rx="2.200" ry="4" transform="rotate(28 20.400 16.500)"/></g></svg>',
-  flour: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M9 10h14c3 5 4 10 3 16-6 2.4-14 2.4-20 0-1-6 0-11 3-16z" fill="#c9a87a"/><path d="M8.600 5.500c4-1.400 10.800-1.400 14.800 0L22 10H10z" fill="#b08d5e"/><ellipse cx="16" cy="6" rx="6" ry="2" fill="#fbf6ea"/><path d="M10 10h12" stroke="#7a5a34" stroke-width="2"/><path d="M16 23v-7M13 17l3 2.500 3-2.500" stroke="#8a6a3e" stroke-width="1.700" fill="none"/></svg>',
-  bread: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 18C3 11 9 7 16 7s13 4 13 11c0 4.500-3 7-6 7H9c-3 0-6-2.500-6-7z" fill="#b8743a"/><path d="M5 17c.6-5 5.400-8 11-8s10.400 3 11 8c-6-2-16-2-22 0z" fill="#d99a55"/><path d="M10 10.500l3 4.500M15.500 9.500l3 4.700M21 10.500l3 4.500" stroke="#f3dcb0" stroke-width="1.900" stroke-linecap="round"/></svg>',
+  grain: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 29V12" stroke="#b88a34" stroke-width="2"/><g fill="#e0b24a"><ellipse cx="16" cy="6" rx="2.4" ry="4"/><ellipse cx="11.600" cy="10.5" rx="2.2" ry="4" transform="rotate(-28 11.600 10.500)"/><ellipse cx="20.4" cy="10.5" rx="2.2" ry="4" transform="rotate(28 20.400 10.500)"/><ellipse cx="11.600" cy="16.5" rx="2.2" ry="4" transform="rotate(-28 11.600 16.500)"/><ellipse cx="20.4" cy="16.5" rx="2.2" ry="4" transform="rotate(28 20.400 16.500)"/></g></svg>',
+  flour: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M9 10h14c3 5 4 10 3 16-6 2.4-14 2.4-20 0-1-6 0-11 3-16z" fill="#c9a87a"/><path d="M8.600 5.500c4-1.400 10.800-1.400 14.800 0L22 10H10z" fill="#b08d5e"/><ellipse cx="16" cy="6" rx="6" ry="2" fill="#fbf6ea"/><path d="M10 10h12" stroke="#7a5a34" stroke-width="2"/><path d="M16 23v-7M13 17l3 2.500 3-2.5" stroke="#8a6a3e" stroke-width="1.700" fill="none"/></svg>',
+  bread: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 18C3 11 9 7 16 7s13 4 13 11c0 4.500-3 7-6 7H9c-3 0-6-2.500-6-7z" fill="#b8743a"/><path d="M5 17c.6-5 5.400-8 11-8s10.400 3 11 8c-6-2-16-2-22 0z" fill="#d99a55"/><path d="M10 10.500l3 4.500M15.500 9.500l3 4.700M21 10.500l3 4.5" stroke="#f3dcb0" stroke-width="1.900" stroke-linecap="round"/></svg>',
   logbook: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="8" y="3" width="19" height="26" rx="3" fill="#f4ead2"/><path d="M8 3h4v26H8z" fill="#b3552e"/><circle cx="10" cy="8" r="1.5" fill="#5c4630"/><circle cx="10" cy="14" r="1.5" fill="#5c4630"/><circle cx="10" cy="20" r="1.5" fill="#5c4630"/><circle cx="10" cy="26" r="1.5" fill="#5c4630"/><path d="M15.5 10h8M15.5 15h8M15.5 20h5.5" stroke="#8a6a45" stroke-width="2" stroke-linecap="round"/><path d="M20.5 26.5 27 20l2.4 2.4-6.5 6.5-3.2.8z" fill="#f5b921"/></svg>'
 };
 
@@ -7406,11 +7435,12 @@ function invItemInfo(type) {
   }
   var item = ITEMS[type];
   var food = isTreeFruit(type) || ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
-    "smokedFish", "smokedMeat", "smokedCrab", "saltedFish", "saltedMeat",
+    "smokedFish", "smokedMeat", "smokedCrab", "saltedFish", "saltedMeat", "frog",
     "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
   var desc;
   if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
   else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger — im Räucherofen wird daraus besonders sättigender geräucherter Krebs. Im Schrank einlagerbar.";
+  else if (type === "frog") desc = "Mit dem Kescher am ruhigen Ufer gefangen, wo Seerosen wachsen. Froschschenkel stillen etwas Hunger. Im Schrank einlagerbar.";
   else if (type === "starfish") desc = "Am Strand oder tauchend am Meeresgrund gefunden. Ein hübsches Fundstück — im Schrank einlagerbar.";
   else if (type === "shell") desc = "Kleine Muschel vom Strand oder vom Meeresgrund. Sammelstück — im Schrank einlagerbar.";
   else if (type === "flyAgaric") desc = "Giftig! Der Fliegenpilz ist kein Essen — nur ein hübsches, gefährliches Fundstück aus dem dichten Wald. Im Schrank einlagerbar.";
@@ -8550,7 +8580,7 @@ function refreshBuildPanel(force) {
     (S.inv.brick || 0) + "," + (S.inv.coal || 0) + "," + (S.inv.charcoal || 0) + "," +
     (S.inv.ironOre || 0) + "," + (S.inv.copperOre || 0) + "," +
     (S.inv.ironBar || 0) + "," + (S.inv.copperBar || 0) + "," + (S.inv.metalParts || 0) + "," +
-    (S.inv.fish || 0) + "," + (S.inv.meat || 0) + "," + (S.inv.crab || 0) + "," +
+    (S.inv.fish || 0) + "," + (S.inv.meat || 0) + "," + (S.inv.crab || 0) + "," + (S.inv.frog || 0) + "," +
     (S.inv.smokedFish || 0) + "," + (S.inv.smokedMeat || 0) + "," + (S.inv.smokedCrab || 0) + "," +
     (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.bread || 0) + "," +
     (S.inv.fishTrap || 0) + "," + (S.inv.salt || 0) + "," +
@@ -10074,7 +10104,7 @@ function eat(type) {
   if (type && !IA.ForageRules.isEdible(type) && !isTreeFruit(type) &&
       ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
        "smokedFish", "smokedMeat", "smokedCrab",
-       "saltedFish", "saltedMeat"].indexOf(type) < 0) {
+       "saltedFish", "saltedMeat", "frog"].indexOf(type) < 0) {
     toast("Den Fliegenpilz isst du lieber nicht — er ist giftig!");
     sfx.denied();
     return;
@@ -10113,6 +10143,7 @@ function eat(type) {
     : type === "meat" ? "Rohes Fleisch gegessen. Kräftig und gut — gebraten wäre es besser!"
     : type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
     : type === "crab" ? "Krebs gegessen. Knackig und gut."
+    : type === "frog" ? "Froschschenkel gegessen. Zart, aber nicht viel dran."
     : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
     : IA.ForageRules.isMushroom(type)
       ? ITEMS[type].label + " gegessen. Waldfrisch und gut."
@@ -10152,6 +10183,46 @@ function pickupSea(pickup) {
   /* Swimming hands need no bending down, and fast animals do not wait. */
   if (S.swimming) { take(); return; }
   beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: pickup.y - S.py }, take);
+}
+/* ================= Frogs ================= */
+/** Catch a frog within reach of the net, or a hint what one needs for it. */
+function frogAction(act, forward) {
+  if (S.swimming || S.diving || climb) return null;
+  var frog = pondLife.pond.nearest(S.px, S.pz, IA.PondLife.REACH, forward);
+  if (!frog) return null;
+  if (S.tools.net && S.tools.equipped === "net") {
+    return { kind: "catchFrog", frog: frog, label: "Frosch fangen", prompt: "<b>E</b> — Frosch mit dem Kescher fangen", x: frog.x, z: frog.z, markerScale: 0.45 };
+  }
+  if (act && act.kind !== "fill" && act.kind !== "drink") return null;
+  if (act) { act.prompt += S.tools.net ? " · <b>Q</b> — Kescher wählen und Frosch fangen" : " · Frosch: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)"; return act; }
+  return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? "Kescher nehmen" : "Kescher herstellen",
+    prompt: S.tools.net ? "<b>E</b> — Kescher nehmen und Frosch fangen" : "Frosch: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)", x: frog.x, z: frog.z, markerScale: 0.45 };
+}
+function catchFrog(frog) {
+  if (S.stamina < 2) { toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X)."); sfx.denied(); return; }
+  /* The net comes down where the frog sat when the stroke began. */
+  var x = frog.x, z = frog.z;
+  beginAction("net", { x: x, z: z, r: 0 }, function () {
+    var got = pondLife.pond.net(x, z), wet = waterDepthAt(x, z) > 0.05;
+    S.stamina = clamp(S.stamina - 2, 0, 100);
+    noiseBurst(0.12, wet ? 1300 : 2400, 0.2);
+    if (wet) chipBurst(x, waterLevelAt(x, z) + 0.05, z, 0xd8ecf2, 12, 1.1, 1.6);
+    pondLife.pond.startle(x, z, 3.5);
+    if (!got) {
+      toast("Daneben — der Frosch war schneller. Schleich dich geduckt an (C).");
+      refreshHUD();
+      return;
+    }
+    S.inv.frog = (S.inv.frog || 0) + 1;
+    S.totals.food += 1;
+    sfx.pickup();
+    sfx.croak(0.8, got.home.tone);
+    bumpChip("frog");
+    toast("+1 Frosch gefangen!");
+    recordDiscovery("milestone", "frog", "Ersten Frosch gefangen");
+    refreshHUD();
+    saveGame("action");
+  });
 }
 /* ================= Finds and torch ================= */
 function showFind(relic) {
@@ -13659,6 +13730,8 @@ function interact() {
   else if (act.kind === "till") tillField(act.spot);
   else if (act.kind === "sow") sowField(act.spot);
   else if (act.kind === "reap") reapGrain(act.found);
+  else if (act.kind === "catchFrog") catchFrog(act.frog);
+  else if (act.kind === "equipNet") equipTool("net", true);
   else if (act.kind === "equipScythe") equipTool("scythe", true);
   else if (act.kind === "equipKnife") equipTool("knife", true);
   else if (act.kind === "craftKnife") openBuildTab("tools");
@@ -13805,6 +13878,7 @@ function resetGame() {
   hunt.reset();
   if (typeof stance !== "undefined" && stance) stance.reset();
   forage.reset();
+  pondLife.reset();
   palmNuts.reset();
   appleCrop.reset();
   clearFallenApples();
@@ -13903,6 +13977,10 @@ function navigateToIslandSize(sizeId) {
 
 function startGame() {
   initAudio();
+  if (typeof mpSetName === "function") {
+    var nameInput = $("playerNameInput");
+    if (nameInput && nameInput.value.trim()) mpSetName(nameInput.value, true);
+  }
   if (S.mode === "menu" && !existingSave &&
       selectedIslandSize() !== config.islandSize) {
     navigateToIslandSize(selectedIslandSize());
@@ -13940,6 +14018,14 @@ function flashSaveNote(text) {
 }
 function saveGame(reason) {
   if (!S || S.mode === "menu" || leavingPage) return false;
+  /* A guest never writes the host's world into their own save; their
+     actions travel to the host as world deltas instead. "snapshot"
+     only serialises (for joining guests and deltas), never persists. */
+  if (typeof mp !== "undefined" && mp && mp.role === "guest" &&
+      reason !== "snapshot") {
+    if (reason === "action") mpQueueWorld();
+    return false;
+  }
   var depleted = [];
   for (var i = 0; i < nodes.length; i++) {
     /* Apple trees remember their apples in the crop state below. */
@@ -13960,6 +14046,7 @@ function saveGame(reason) {
     expansionKit: true,
     bandsawKit: true,
     farmingKit: true,
+    netKit: true,
     knownItems: knownItems(),
     mineSpots: mineSpots.map(function (spot) {
       return { x: r2(spot.x), y: r2(spot.y), z: r2(spot.z),
@@ -13974,7 +14061,7 @@ function saveGame(reason) {
     inv: { coconut: S.inv.coconut, apple: S.inv.apple, pear: S.inv.pear || 0, plum: S.inv.plum || 0, cherry: S.inv.cherry || 0, orange: S.inv.orange || 0,
       walnut: S.inv.walnut || 0, chestnut: S.inv.chestnut || 0, hazelnut: S.inv.hazelnut || 0, berry: S.inv.berry, wood: S.inv.wood, stone: S.inv.stone,
       fish: S.inv.fish || 0, crab: S.inv.crab || 0,
-      starfish: S.inv.starfish || 0, shell: S.inv.shell || 0,
+      frog: S.inv.frog || 0, starfish: S.inv.starfish || 0, shell: S.inv.shell || 0,
       porcini: S.inv.porcini || 0, chanterelle: S.inv.chanterelle || 0,
       parasol: S.inv.parasol || 0, russula: S.inv.russula || 0,
       flyAgaric: S.inv.flyAgaric || 0, daisy: S.inv.daisy || 0,
@@ -13999,6 +14086,7 @@ function saveGame(reason) {
       saltedFish: S.inv.saltedFish || 0, saltedMeat: S.inv.saltedMeat || 0 },
     totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
     seaCollected: seaLife.serializeCollected(),
+    frogs: pondLife.pond.serialize(),
     forageCollected: forage.serializeCollected(),
     palmNuts: palmNuts.serialize(),
     appleCrop: appleCrop.serialize(),
@@ -14014,7 +14102,7 @@ function saveGame(reason) {
       saw: !!S.tools.saw, bow: !!S.tools.bow, spear: !!S.tools.spear,
       sickle: !!S.tools.sickle, trowel: !!S.tools.trowel,
       machete: !!S.tools.machete, bandsaw: !!S.tools.bandsaw,
-      hoe: !!S.tools.hoe, scythe: !!S.tools.scythe,
+      hoe: !!S.tools.hoe, scythe: !!S.tools.scythe, net: !!S.tools.net,
       equipped: S.tools.equipped, stowed: S.tools.stowed || null
     },
     logbook: { notes: S.notes || "", discoveries: S.discoveries || [] },
@@ -14095,8 +14183,11 @@ function saveGame(reason) {
     landmarks: SIGHTS.map(function (lm) { return lm.found ? 1 : 0; }),
     nodes: depleted
   };
+  if (reason === "snapshot") return data;
   if (!saveRepository.save(data)) return false;
   existingSave = data;
+  if (typeof mp !== "undefined" && mp && mp.role === "host" &&
+      reason === "action") mpQueueWorld();
   var now = Date.now();
   if (reason === "action" || now - saveNoteAt > 30000) {
     saveNoteAt = now;
@@ -14177,6 +14268,7 @@ function applySave(d) {
     S.tools.bandsaw = !!d.tools.bandsaw;
     S.tools.hoe = !!d.tools.hoe;
     S.tools.scythe = !!d.tools.scythe;
+    S.tools.net = !!d.tools.net;
     S.tools.equipped = d.tools.equipped;
     S.tools.stowed = TOOLS[d.tools.stowed] ? d.tools.stowed : null;
   }
@@ -14193,6 +14285,7 @@ function applySave(d) {
   /* Farming kit, exactly once: hoe and scythe on the belt and
      grain topped up for saves from before the fields. */
   IA.StarterKit.migrateFarming(S, !!d.farmingKit);
+  IA.StarterKit.migrateTool(S, "net", !!d.netKit);
   if (S.tools.equipped !== "hand" && !S.tools[S.tools.equipped]) {
     S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
   }
@@ -14428,6 +14521,7 @@ function applySave(d) {
     });
   }
   showAllWildApples();
+  pondLife.pond.restore(sameWorld ? d.frogs : null, absHours());
   showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
   tallGrass.restore(sameWorld ? d.tallGrass : null, absHours());
   farm.restore(sameWorld ? d.farm : null, absHours());
@@ -14528,6 +14622,14 @@ function initSave() {
    confirmation first; cancelling leaves the running game untouched. */
 var restartDialogOpen = false;
 function openRestartDialog() {
+  /* Restarting would delete the save or desync the shared world;
+     in multiplayer, leave the room first. */
+  if (typeof mp !== "undefined" && mp && mp.role) {
+    toast(mp.role === "guest"
+      ? "Als Gast kannst du nicht neu starten — dein eigener Spielstand bleibt, wie er ist. Trenne die Verbindung im Multiplayer-Dialog, um zurückzukehren."
+      : "Im Multiplayer kannst du nicht neu starten. Beende zuerst das Multiplayer-Spiel im Multiplayer-Dialog.");
+    return;
+  }
   var restartSelect = $("restartIslandSizeSelect");
   if (restartSelect) restartSelect.value = selectedIslandSize();
   /* Show the confirmation first: closing the other dialogs must never
@@ -15816,6 +15918,7 @@ function nearestInteract() {
       " schneiden (Grasbüschel sammeln, Weg wird frei)",
     x: grassSpot.x, z: grassSpot.z, markerScale: grassSpot.r };
   act = huntAction(act) || fieldAction(act) || act;
+  act = frogAction(act, forward) || act;
   /* The sector is the truth about where E acts: a target outside it
      is no target, however near it stands. Sleeping where one stands
      and reeling in a cast line stay exempt - both happen here, not
@@ -15937,6 +16040,7 @@ function animateWorld(dt, tNow) {
     x: S.px, y: S.py, z: S.pz, face: S.face,
     swimming: S.swimming, diving: S.diving
   });
+  pondLife.update(dt, { x: S.px, z: S.pz, speed: S.speedNow, noise: stance.noise }, S.hour, absHours());
   wildlife.update(dt, tNow, {
     x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming,
     /* Tall grass hides whoever keeps low in it. */
@@ -16767,6 +16871,7 @@ function update(dt, tNow) {
   pollGamepad(dt);
   /* The environment is always alive. */
   animateWorld(dt, tNow);
+  mpTick(dt, tNow);
   if (S.mode === "playing") updateFishing(dt, tNow);
   updateStorm(dt);
   updateFelledTrees(dt);
@@ -16956,6 +17061,902 @@ function chaseCam(dt, slowOrbit) {
   camera.position.set(cx, cy, cz);
   camera.lookAt(S.px, S.py + (S.diving ? 1.15 : 1.55 - down), S.pz);
 }
+
+/* ================= Multiplayer (PeerJS room code) =================
+   Peer-to-peer co-op without an own server: the host's browser is
+   authoritative for world, time and weather; the free public PeerJS
+   broker only introduces the peers, game traffic is direct WebRTC.
+   A room is a short code (INSEL-XXXX) mapping to a deterministic
+   PeerJS id. Guests receive the host's world as a save snapshot,
+   spawn beside the host and keep their own inventory; their local
+   save is never written while visiting, so leaving (page reload)
+   returns to their own island untouched. Player states sync at
+   15 Hz with interpolation; world changes (felled trees, gathered
+   nodes, built structures, holes, bases, rocks) travel as additive
+   deltas derived from the save format, best-effort. */
+var MP = IA.Multiplayer;
+var mp = {
+  role: null,            // null | "host" | "guest"
+  tint: null,            // own random garment tint for this session
+  peer: null, code: null, name: "", seat: 0, myId: "host",
+  conns: {},             // host: guestId -> {conn, name, seat}
+  hostConn: null,        // guest: connection to the host
+  players: {},           // id -> {name, seat} (including self)
+  remotes: {},           // id -> remote avatar record
+  sendTimer: 0, worldTimer: 0, worldDirty: false, worldSentAt: 0,
+  snapshotApplied: false, hostClosed: false, reconnects: 0,
+  leaveArmed: false, chatLines: [], busy: false
+};
+function mpEl(id) { return $(id); }
+function mpStatus(text, isError) {
+  var el = mpEl("mpStatus");
+  if (el) { el.textContent = text || ""; el.classList.toggle("error", !!isError); }
+}
+var MP_NAME_KEY = "insel-adventure-player-name";
+function mpStoredName() {
+  try { return MP.sanitizeName(window.localStorage.getItem(MP_NAME_KEY) || "", ""); }
+  catch (e) { return ""; }
+}
+function mpSetName(name, persist) {
+  var clean = MP.sanitizeName(name, "");
+  ["mpNameInput", "playerNameInput"].forEach(function (id) {
+    var input = mpEl(id);
+    if (input && input.value !== clean) input.value = clean;
+  });
+  if (persist && clean) {
+    try { window.localStorage.setItem(MP_NAME_KEY, clean); } catch (e) { /* private mode */ }
+  }
+  return clean;
+}
+function mpMyName() {
+  var input = mpEl("mpNameInput");
+  var start = mpEl("playerNameInput");
+  var name = MP.sanitizeName(
+    (input && input.value) || (start && start.value) || mpStoredName(),
+    mp.role === "host" ? "Gastgeber" : "Gast");
+  mpSetName(name, true);
+  return name;
+}
+/* Own name plate: only in multiplayer, never in single player.
+   Other players see it through their remote avatar of us. */
+var mpOwnSprite = null, mpOwnSpriteKey = "";
+function mpUpdateOwnNamePlate() {
+  var show = !!mp.role && S.mode === "playing";
+  /* Own garment takes the session tint in multiplayer and its normal
+     colour again in single player. */
+  if (pParts.clothMesh && pParts.clothMesh.material.color) {
+    var want = show && mp.tint ? mp.tint : "#ffffff";
+    if (pParts.clothMesh.material.color.getHexString() !== want.slice(1)) {
+      pParts.clothMesh.material.color.set(want);
+    }
+  }
+  if (!show) { if (mpOwnSprite) mpOwnSprite.visible = false; return; }
+  var name = mp.name || mpMyName();
+  var key = name + "|" + mp.seat + "|" + (mp.tint || "");
+  if (!mpOwnSprite || mpOwnSpriteKey !== key) {
+    if (mpOwnSprite) scene.remove(mpOwnSprite);
+    mpOwnSprite = mpNameSprite(name, mp.tint || MP.colorForSeat(mp.seat));
+    mpOwnSpriteKey = key;
+    scene.add(mpOwnSprite);
+  }
+  mpOwnSprite.visible = true;
+  mpOwnSprite.position.set(S.px, S.py + 2.05, S.pz);
+}
+function mpRefreshUI() {
+  var live = !!mp.role;
+  mpEl("btnMultiplayer").classList.toggle("live", live);
+  mpEl("btnMultiplayer").textContent = live
+    ? "Multiplayer · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS
+    : "Multiplayer";
+  mpEl("mpSetup").style.display = live ? "none" : "";
+  mpEl("mpCodeBox").classList.toggle("show", mp.role === "host" && !!mp.code);
+  if (mp.code) mpEl("mpCode").textContent = mp.code;
+  mpEl("btnMpLeave").hidden = !live;
+  mpEl("mpChatLog").classList.toggle("show", live);
+  mpEl("mpChatRow").classList.toggle("show", live);
+  var list = mpEl("mpPlayers");
+  list.innerHTML = "";
+  Object.keys(mp.players).map(function (id) { return mp.players[id]; })
+    .sort(function (a, b) { return a.seat - b.seat; })
+    .forEach(function (p) {
+      var li = document.createElement("li");
+      var dot = document.createElement("span");
+      dot.className = "dot"; dot.style.background = p.tint || MP.colorForSeat(p.seat);
+      li.appendChild(dot);
+      li.appendChild(document.createTextNode(p.name));
+      var role = document.createElement("span");
+      role.className = "mpRole";
+      role.textContent = p.seat === 0 ? "Gastgeber" : "Gast";
+      li.appendChild(role);
+      list.appendChild(li);
+    });
+  var hud = mpEl("mpHud");
+  if (live && S.mode === "playing") {
+    hud.classList.add("show");
+    var head = mp.role === "host"
+      ? "Raum " + mp.code + " · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS + " Spieler"
+      : "Zu Gast bei " + ((mp.players.host || {}).name || "Gastgeber") +
+        " · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS + " Spieler";
+    hud.innerHTML = "";
+    var title = document.createElement("div"); title.textContent = head;
+    hud.appendChild(title);
+    mp.chatLines.slice(-2).forEach(function (line) {
+      var div = document.createElement("div");
+      div.className = "mpHudChat"; div.textContent = line;
+      hud.appendChild(div);
+    });
+  } else hud.classList.remove("show");
+}
+function mpChat(name, text, system) {
+  var log = mpEl("mpChatLog");
+  var div = document.createElement("div");
+  if (system) div.textContent = text;
+  else {
+    var b = document.createElement("b"); b.textContent = name + ": ";
+    div.appendChild(b); div.appendChild(document.createTextNode(text));
+  }
+  log.appendChild(div);
+  while (log.children.length > 40) log.removeChild(log.firstChild);
+  log.scrollTop = log.scrollHeight;
+  mp.chatLines.push(system ? text : name + ": " + text);
+  if (mp.chatLines.length > 6) mp.chatLines.shift();
+  mpRefreshUI();
+}
+function mpOpen() {
+  mpEl("mpOverlay").classList.add("open");
+  mpRefreshUI();
+}
+function mpClose() { mpEl("mpOverlay").classList.remove("open"); }
+function mpPeerError(err, context) {
+  var type = err && err.type ? err.type : "";
+  if (type === "peer-unavailable") {
+    mpStatus("Kein Spiel mit diesem Raumcode gefunden. Läuft das Spiel beim Gastgeber noch, und stimmt der Code?", true);
+  } else if (type === "unavailable-id") {
+    mpStatus("Dieser Raumcode ist gerade vergeben — ich versuche einen neuen …");
+    return true;   // host retries with a fresh code
+  } else if (type === "network" || type === "server-error" ||
+             type === "socket-error" || type === "socket-closed") {
+    mpStatus("Der Vermittlungsdienst ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+  } else if (type === "browser-incompatible") {
+    mpStatus("Dieser Browser unterstützt keine Peer-to-Peer-Verbindung (WebRTC).", true);
+  } else {
+    mpStatus("Verbindung fehlgeschlagen" + (type ? " (" + type + ")" : "") +
+      ". Bitte noch einmal versuchen.", true);
+  }
+  mp.busy = false;
+  mpEl("btnMpHost").disabled = false;
+  mpEl("btnMpJoin").disabled = false;
+  return false;
+}
+function mpRequirePeer() {
+  if (typeof window.Peer === "function") return true;
+  mpStatus("Die Multiplayer-Bibliothek konnte nicht geladen werden. Bitte die Seite neu laden.", true);
+  return false;
+}
+function mpSend(conn, msg) {
+  try { if (conn && conn.open) conn.send(msg); } catch (e) { /* peer gone */ }
+}
+function mpBroadcast(msg, exceptId) {
+  Object.keys(mp.conns).forEach(function (id) {
+    if (id !== exceptId) mpSend(mp.conns[id].conn, msg);
+  });
+}
+function mpLocalState() {
+  return MP.encodeState({
+    x: S.px, y: S.py, z: S.pz, face: S.face, speed: S.speedNow || 0,
+    tool: S.tools.equipped, low: stance.low,
+    swim: S.swimming, dive: S.diving, rest: S.resting,
+    ground: S.grounded,
+    act: playerAction && playerAction.t > 0 ? playerAction.type : null
+  });
+}
+function mpQueueWorld() {
+  if (mp.role) mp.worldDirty = true;
+}
+function mpSendWorld() {
+  var snapshot = saveGame("snapshot");
+  if (!snapshot) return;
+  var msg = { t: "world", id: mp.myId, w: MP.pickWorld(snapshot) };
+  if (mp.role === "host") mpBroadcast(msg);
+  else if (mp.role === "guest") mpSend(mp.hostConn, msg);
+  mp.worldDirty = false;
+  mp.worldSentAt = performance.now();
+}
+
+/* ---- remote avatars ---- */
+function mpNameSprite(name, color) {
+  var canvas = document.createElement("canvas");
+  canvas.width = 256; canvas.height = 64;
+  var ctx = canvas.getContext("2d");
+  ctx.font = "900 30px system-ui, sans-serif";
+  var w = Math.min(240, ctx.measureText(name).width + 36);
+  ctx.fillStyle = "rgba(9,34,42,.72)";
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect((256 - w) / 2, 10, w, 44, 22);
+  else ctx.rect((256 - w) / 2, 10, w, 44);
+  ctx.fill();
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc((256 - w) / 2 + 20, 32, 8, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#f4f1e6"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(name, 128 + 10, 33);
+  var texture = new THREE.CanvasTexture(canvas);
+  var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: texture, transparent: true, depthTest: false }));
+  sprite.scale.set(1.9, 0.475, 1);
+  sprite.position.y = 2.05;
+  sprite.renderOrder = 20;
+  return sprite;
+}
+function mpEnsureRemote(id, name, seat, tint) {
+  if (id === mp.myId) return null;
+  var remote = mp.remotes[id];
+  if (remote) {
+    if (name && remote.name !== name) {
+      remote.name = name;
+      remote.root.remove(remote.sprite);
+      remote.sprite = mpNameSprite(name, remote.tint || MP.colorForSeat(seat));
+      remote.root.add(remote.sprite);
+    }
+    return remote;
+  }
+  var model = IA.PlayerModel.create(THREE, { detail: 2.4 });
+  var garment = MP.sanitizeTint(tint) || MP.colorForSeat(seat);
+  var tintColor = new THREE.Color(garment);
+  /* Garment only: shirt, sleeves and trousers take the player's tint;
+     skin, hair and leather keep their own colours. */
+  if (model.parts.clothMesh) {
+    model.parts.clothMesh.material = model.parts.clothMesh.material.clone();
+    model.parts.clothMesh.material.color.copy(tintColor);
+  }
+  var ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.34, 0.44, 28),
+    new THREE.MeshBasicMaterial({ color: tintColor, transparent: true,
+      opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  model.root.add(ring);
+  var sprite = mpNameSprite(name || "Spieler", garment);
+  model.root.add(sprite);
+  model.root.visible = false;
+  scene.add(model.root);
+  remote = {
+    id: id, name: name || "Spieler", seat: seat, tint: garment, root: model.root,
+    parts: model.parts, sprite: sprite,
+    animation: IA.PlayerAnimation.create(THREE, model.parts,
+      { reducedMotion: reducedMotion }),
+    interp: new MP.Interpolator(140), lastSeen: 0, tool: "hand"
+  };
+  mp.remotes[id] = remote;
+  return remote;
+}
+function mpRemoveRemote(id) {
+  var remote = mp.remotes[id];
+  if (!remote) return;
+  scene.remove(remote.root);
+  delete mp.remotes[id];
+}
+function mpUpdateRemotes(dt, tNow) {
+  var now = performance.now();
+  Object.keys(mp.remotes).forEach(function (id) {
+    var remote = mp.remotes[id];
+    var s = remote.interp.sample(now);
+    if (!s || now - remote.lastSeen > 6000) { remote.root.visible = false; return; }
+    remote.root.visible = true;
+    remote.root.position.set(s.x, s.y, s.z);
+    remote.root.rotation.y = s.face;
+    if (remote.tool !== s.tool) {
+      remote.tool = s.tool;
+      Object.keys(remote.parts.handTools).forEach(function (type) {
+        remote.parts.handTools[type].visible = type === s.tool;
+      });
+      remote.parts.rightFistMesh.visible = s.tool !== "hand";
+      remote.parts.rightOpenMesh.visible = s.tool === "hand";
+    }
+    remote.animation.update(dt, {
+      time: tNow, speed: s.speed, face: s.face, grounded: s.ground,
+      vy: 0, landed: 0, wading: false, swimming: s.swim, diving: s.dive,
+      torch: false, climb: null,
+      carrying: s.tool !== "hand" ? s.tool : null,
+      ground: function () { return 0; },
+      rest: s.rest ? { t: 99, leaving: false, asleep: 0 } : null, low: s.low,
+      action: s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
+      fishing: false, reeling: false, bite: false
+    });
+  });
+}
+
+/* ---- shared world deltas ---- */
+function mpNear(list, x, z, dist) {
+  return list.some(function (item) {
+    return Math.hypot(item.x - x, item.z - z) < dist;
+  });
+}
+function mpMergeCollected(current, incoming) {
+  var merged = {};
+  (current || []).concat(incoming || []).forEach(function (entry) {
+    if (Array.isArray(entry) && isFinite(entry[1])) {
+      merged[entry[0]] = Math.max(merged[entry[0]] || 0, entry[1]);
+    }
+  });
+  return Object.keys(merged).map(function (id) { return [id, merged[id]]; });
+}
+function mpApplyWorld(w, fromHost) {
+  if (!w) return;
+  if (fromHost && isFinite(w.day) && isFinite(w.hour)) {
+    /* Host time is authoritative (weather and season follow from it). */
+    S.day = Math.max(1, Math.floor(w.day));
+    S.hour = ((w.hour % 24) + 24) % 24;
+  }
+  if (Array.isArray(w.felled)) {
+    w.felled.slice(0, 4000).forEach(function (f) {
+      if (!Array.isArray(f)) return;
+      var tree = treeRegistry[f[0]];
+      if (!tree || tree.felled || tree.removed) return;
+      tree.felled = true;
+      tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
+      tree.hp = 0;
+      tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
+      tree.windfall = windfallKind(f[3]);
+      tree.logLeft = typeof f[4] === "number" && isFinite(f[4])
+        ? Math.max(0, Math.floor(f[4])) : null;
+      layFelledTree(tree, tree.fallDir, false);
+      setTreeVisible(tree, false);
+      nodes.forEach(function (n) {
+        if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
+      });
+    });
+  }
+  if (w.forestFelled) forestStreamer.restoreFelled(w.forestFelled);
+  if (Array.isArray(w.nodes)) {
+    w.nodes.slice(0, 4000).forEach(function (nd) {
+      if (!Array.isArray(nd)) return;
+      var n = nodes[nd[0]];
+      if (!n || !n.available || n.type === "apple") return;
+      n.available = false;
+      n.timer = saveNum(nd[1], ITEMS[n.type] ? ITEMS[n.type].respawn : 600, 1, 3600);
+      setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
+    });
+  }
+  function buildMissing(list, entries, dist, build) {
+    if (!Array.isArray(entries)) return;
+    entries.slice(0, 200).forEach(function (entry) {
+      if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) return;
+      if (mpNear(list, entry[0], entry[1], dist)) return;
+      forestStreamer.addExclusion(entry[0], entry[1], dist + 0.4);
+      build(entry);
+    });
+  }
+  buildMissing(campfires, w.fires, 1.2, function (f) { buildCampfire(f[0], f[1]); });
+  buildMissing(huts, w.huts, 2.5, function (h) {
+    buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
+  });
+  buildMissing(mats, w.mats, 1.2, function (m) {
+    buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20),
+      typeof m[3] === "number" ? m[3] : undefined);
+  });
+  buildMissing(beds, w.beds, 1.2, function (b) {
+    buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20),
+      typeof b[3] === "number" ? b[3] : undefined);
+  });
+  buildMissing(wells, w.wells, 1.5, function (e) {
+    buildWell(e[0], e[1], saveNum(e[2], 0, -20, 20));
+  });
+  buildMissing(furnaces, w.furnaces, 1.5, function (f) {
+    buildFurnace(f[0], f[1], saveNum(f[2], 0, -20, 20), f[3]);
+  });
+  buildMissing(kilns, w.kilns, 1.5, function (f) {
+    buildKiln(f[0], f[1], saveNum(f[2], 0, -20, 20), f[3]);
+  });
+  buildMissing(forges, w.forges, 1.5, function (f) {
+    buildForge(f[0], f[1], saveNum(f[2], 0, -20, 20), f[3]);
+  });
+  buildMissing(smokehouses, w.smokehouses, 1.5, function (f) {
+    buildSmokehouse(f[0], f[1], saveNum(f[2], 0, -20, 20), f[3]);
+  });
+  buildMissing(saltPans, w.saltPans, 1.5, function (f) {
+    buildSaltPan(f[0], f[1], saveNum(f[2], 0, -20, 20), f[3]);
+  });
+  buildMissing(cabinets, w.cabinets, 1.2, function (c) {
+    buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
+      typeof c[4] === "number" ? c[4] : undefined);
+  });
+  if (Array.isArray(w.holes)) {
+    w.holes.slice(0, 400).forEach(function (h) {
+      var state = IA.PitRules.migrateHole(h);
+      if (!state || mpNear(holes, state.x, state.z, 1.2)) return;
+      buildHole(state.x, state.z, state);
+    });
+  }
+  if (Array.isArray(w.bases) && w.bases.length) {
+    var known = {};
+    parts.serialize().forEach(function (entry) { known[JSON.stringify(entry)] = 1; });
+    var fresh = w.bases.filter(function (entry) {
+      return !known[JSON.stringify(entry)];
+    });
+    if (fresh.length) {
+      parts.restore(fresh);
+      parts.footprints(function (x, z) {
+        forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 });
+      });
+      forestStreamer.rebuildLoaded();
+    }
+  }
+  if (Array.isArray(w.boulders)) {
+    w.boulders.slice(0, 2000).forEach(function (entry) {
+      if (!Array.isArray(entry)) return;
+      var b = boulders[entry[0]];
+      if (!b || !isFinite(entry[1])) return;
+      var hits = Math.max(0, Math.min(b.hitsLeft, Math.floor(entry[1])));
+      if (hits !== b.hitsLeft) { b.hitsLeft = hits; updateBoulderVisual(b); }
+    });
+  }
+  if (Array.isArray(w.rocks)) {
+    w.rocks.slice(0, 4000).forEach(function (entry) {
+      if (!Array.isArray(entry)) return;
+      var rock = hammerRocks[entry[0]];
+      if (!rock || !isFinite(entry[1])) return;
+      var hits = Math.max(0, Math.min(rock.hitsLeft, Math.floor(entry[1])));
+      if (hits !== rock.hitsLeft) { rock.hitsLeft = hits; updateHammerRock(rock); }
+    });
+  }
+  if (Array.isArray(w.seaCollected)) {
+    seaLife.restoreCollected(
+      mpMergeCollected(seaLife.serializeCollected(), w.seaCollected), absHours());
+  }
+  if (Array.isArray(w.frogs)) {
+    pondLife.pond.restore(mpMergeCollected(pondLife.pond.serialize(), w.frogs), absHours());
+  }
+  if (Array.isArray(w.forageCollected)) {
+    forage.restoreCollected(
+      mpMergeCollected(forage.serializeCollected(), w.forageCollected), absHours());
+  }
+}
+
+/* ---- hosting ---- */
+function mpHost(attempt) {
+  if (!mpRequirePeer() || mp.busy) return;
+  if (mp.role === "guest") {
+    mpStatus("Du bist gerade Gast in einem Spiel. Trenne zuerst die Verbindung.", true);
+    return;
+  }
+  if (S.mode === "menu") {
+    if (!existingSave && selectedIslandSize() !== config.islandSize) {
+      var params = new URLSearchParams(window.location.search);
+      params.set("island", selectedIslandSize());
+      params.set("host", "1");
+      params.set("name", mpMyName());
+      leavingPage = true;
+      window.location.search = "?" + params.toString();
+      return;
+    }
+    startGame();
+  }
+  mp.busy = true;
+  mpEl("btnMpHost").disabled = true;
+  mpEl("btnMpJoin").disabled = true;
+  var code = MP.randomCode();
+  mpStatus("Raum wird geöffnet …");
+  var peer = new window.Peer(MP.peerIdForCode(code), { debug: 0 });
+  mp.peer = peer;
+  var openTimer = setTimeout(function () {
+    if (mp.role !== "host" && mp.peer === peer) {
+      mpStatus("Der Vermittlungsdienst antwortet nicht. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+      mp.busy = false;
+      mpEl("btnMpHost").disabled = false;
+      mpEl("btnMpJoin").disabled = false;
+      try { peer.destroy(); } catch (e) { /* gone */ }
+    }
+  }, 20000);
+  peer.on("open", function () {
+    clearTimeout(openTimer);
+    mp.busy = false;
+    mp.role = "host"; mp.code = code; mp.seat = 0; mp.myId = "host";
+    mp.name = mpMyName();
+    mp.tint = MP.randomTint();
+    mp.players = { host: { name: mp.name, seat: 0, tint: mp.tint } };
+    mpStatus("Du hostest das Spiel. Gib den Raumcode an deine Mitspieler weiter — sie treten über „Multiplayer“ bei.");
+    mpChat("", "Raum " + code + " ist offen. Warte auf Mitspieler …", true);
+    toast("Multiplayer läuft: Raumcode " + code);
+    mpRefreshUI();
+  });
+  peer.on("connection", function (conn) { mpHostConnection(conn); });
+  peer.on("error", function (err) {
+    if (err && err.type === "unavailable-id" && (attempt || 0) < 5) {
+      try { peer.destroy(); } catch (e) { /* already gone */ }
+      mp.busy = false;
+      mpHost((attempt || 0) + 1);
+      return;
+    }
+    if (mp.role !== "host") { mp.busy = false; mpPeerError(err); }
+  });
+  peer.on("disconnected", function () {
+    if (mp.role === "host") {
+      mpStatus("Verbindung zum Vermittlungsdienst verloren — neue Mitspieler können gerade nicht beitreten. Ich versuche, mich wieder zu verbinden …", true);
+      try { peer.reconnect(); } catch (e) { /* stays offline */ }
+    }
+  });
+}
+function mpFreeSeat() {
+  var taken = {};
+  Object.keys(mp.players).forEach(function (id) { taken[mp.players[id].seat] = 1; });
+  for (var seat = 1; seat < MP.MAX_PLAYERS; seat++) if (!taken[seat]) return seat;
+  return -1;
+}
+function mpHostConnection(conn) {
+  var greeted = false;
+  var timer = setTimeout(function () {
+    if (!greeted) { try { conn.close(); } catch (e) { /* gone */ } }
+  }, 12000);
+  conn.on("data", function (raw) {
+    var msg = MP.validateMessage(raw);
+    if (!msg) return;
+    if (!greeted) {
+      if (msg.t !== "hello") return;
+      greeted = true;
+      clearTimeout(timer);
+      var seat = mpFreeSeat();
+      if (seat < 0) {
+        mpSend(conn, { t: "full" });
+        setTimeout(function () { try { conn.close(); } catch (e) { /* gone */ } }, 300);
+        return;
+      }
+      var id = conn.peer;
+      var tint = MP.sanitizeTint(msg.tint) || MP.randomTint();
+      var takenTints = Object.keys(mp.players).map(function (pid) {
+        return mp.players[pid].tint;
+      });
+      if (takenTints.indexOf(tint) >= 0) {
+        tint = MP.GARMENT_TINTS.filter(function (c) {
+          return takenTints.indexOf(c) < 0;
+        })[0] || tint;
+      }
+      mp.conns[id] = { conn: conn, name: msg.name, seat: seat, tint: tint };
+      mp.players[id] = { name: msg.name, seat: seat, tint: tint };
+      mpEnsureRemote(id, msg.name, seat, tint);
+      mpSend(conn, {
+        t: "welcome", v: MP.PROTOCOL, id: id, seat: seat, tint: tint,
+        islandSize: config.islandSize,
+        players: Object.keys(mp.players).map(function (pid) {
+          return { id: pid, name: mp.players[pid].name,
+            seat: mp.players[pid].seat, tint: mp.players[pid].tint };
+        }),
+        snapshot: saveGame("snapshot")
+      });
+      mpBroadcast({ t: "join", id: id, name: msg.name, seat: seat, tint: tint }, id);
+      mpChat("", msg.name + " ist beigetreten.", true);
+      toast(msg.name + " ist deinem Spiel beigetreten.");
+      mpRefreshUI();
+      return;
+    }
+    var guest = mp.conns[conn.peer];
+    if (!guest) return;
+    if (msg.t === "state") {
+      var remote = mpEnsureRemote(conn.peer, guest.name, guest.seat);
+      if (remote) { remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now(); }
+      mpBroadcast({ t: "state", id: conn.peer, s: msg.s }, conn.peer);
+    } else if (msg.t === "world") {
+      mpApplyWorld(msg.w, false);
+      saveGame();
+      mpQueueWorld();
+    } else if (msg.t === "chat") {
+      mpChat(guest.name, msg.text);
+      mpBroadcast({ t: "chat", id: conn.peer, name: guest.name, text: msg.text }, conn.peer);
+    }
+  });
+  conn.on("close", function () {
+    clearTimeout(timer);
+    var guest = mp.conns[conn.peer];
+    if (!guest) return;
+    delete mp.conns[conn.peer];
+    delete mp.players[conn.peer];
+    mpRemoveRemote(conn.peer);
+    mpBroadcast({ t: "leave", id: conn.peer, name: guest.name, seat: guest.seat });
+    mpChat("", guest.name + " hat das Spiel verlassen.", true);
+    toast(guest.name + " hat das Spiel verlassen.");
+    mpRefreshUI();
+  });
+  conn.on("error", function () { /* close follows */ });
+}
+
+/* ---- joining ---- */
+function mpJoin(codeInput) {
+  if (!mpRequirePeer() || mp.busy) return;
+  if (mp.role === "host") {
+    mpStatus("Du hostest gerade ein Spiel. Trenne zuerst die Verbindung.", true);
+    return;
+  }
+  var code = MP.normalizeCode(codeInput);
+  if (!code) {
+    mpStatus("Das ist kein gültiger Raumcode. Er sieht so aus: INSEL-7K3P.", true);
+    return;
+  }
+  mp.busy = true;
+  mp.code = code;
+  mp.hostClosed = false;
+  mpEl("btnMpHost").disabled = true;
+  mpEl("btnMpJoin").disabled = true;
+  mpStatus("Verbinde mit Raum " + code + " …");
+  var peer = new window.Peer({ debug: 0 });
+  mp.peer = peer;
+  var openTimer = setTimeout(function () {
+    if (mp.role !== "guest" && mp.peer === peer) {
+      mpStatus("Der Vermittlungsdienst antwortet nicht. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+      mpResetGuest();
+    }
+  }, 20000);
+  peer.on("open", function () {
+    clearTimeout(openTimer);
+    var conn = peer.connect(MP.peerIdForCode(code), { reliable: true });
+    mp.hostConn = conn;
+    var welcomed = false;
+    var timer = setTimeout(function () {
+      if (!welcomed) {
+        mpStatus("Der Gastgeber antwortet nicht. Läuft sein Spiel noch? Bitte noch einmal versuchen.", true);
+        mpResetGuest();
+      }
+    }, 15000);
+    conn.on("open", function () {
+      if (!mp.tint) mp.tint = MP.randomTint();
+      mpSend(conn, { t: "hello", v: MP.PROTOCOL, name: mpMyName(), tint: mp.tint });
+    });
+    conn.on("data", function (raw) {
+      var msg = MP.validateMessage(raw);
+      if (!msg) return;
+      if (msg.t === "full") {
+        clearTimeout(timer);
+        mpStatus("Dieses Spiel ist schon voll (4 Spieler).", true);
+        mpResetGuest();
+      } else if (msg.t === "welcome") {
+        welcomed = true;
+        clearTimeout(timer);
+        mpOnWelcome(msg);
+      } else if (msg.t === "state") {
+        var p = mp.players[msg.id];
+        var remote = mpEnsureRemote(msg.id, p ? p.name : "Spieler",
+          p ? p.seat : 1, p ? p.tint : null);
+        if (remote) { remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now(); }
+      } else if (msg.t === "world") {
+        mpApplyWorld(msg.w, true);
+      } else if (msg.t === "chat") {
+        mpChat(msg.name, msg.text);
+      } else if (msg.t === "join") {
+        mp.players[msg.id] = { name: msg.name, seat: msg.seat, tint: msg.tint };
+        mpEnsureRemote(msg.id, msg.name, msg.seat, msg.tint);
+        mpChat("", msg.name + " ist beigetreten.", true);
+        toast(msg.name + " ist beigetreten.");
+        mpRefreshUI();
+      } else if (msg.t === "leave") {
+        delete mp.players[msg.id];
+        mpRemoveRemote(msg.id);
+        mpChat("", msg.name + " hat das Spiel verlassen.", true);
+        mpRefreshUI();
+      } else if (msg.t === "host-close") {
+        mp.hostClosed = true;
+        mpChat("", "Der Gastgeber hat das Spiel beendet.", true);
+        mpStatus("Der Gastgeber hat das Spiel beendet. Trenne die Verbindung, um zu deinem eigenen Spielstand zurückzukehren.", true);
+        toast("Der Gastgeber hat das Spiel beendet.");
+      }
+    });
+    conn.on("close", function () {
+      clearTimeout(timer);
+      if (mp.role !== "guest" || mp.hostClosed) return;
+      if (mp.reconnects < 5) {
+        mp.reconnects++;
+        mpStatus("Verbindung verloren — neuer Versuch " + mp.reconnects + " von 5 …", true);
+        mp.busy = false;
+        setTimeout(function () { if (mp.role === "guest" && !mp.hostClosed) mpJoin(mp.code); }, 2500);
+      } else {
+        mpStatus("Die Verbindung zum Gastgeber ist abgerissen. Trenne die Verbindung, um zu deinem eigenen Spielstand zurückzukehren.", true);
+        toast("Verbindung zum Gastgeber verloren.");
+      }
+    });
+    conn.on("error", function () { /* close follows */ });
+  });
+  peer.on("error", function (err) {
+    if (mp.role === "guest" && err && err.type === "peer-unavailable" && mp.reconnects > 0) return;
+    mpPeerError(err);
+    if (mp.role !== "guest") mpResetGuest();
+  });
+}
+function mpResetGuest() {
+  mp.busy = false;
+  mpEl("btnMpHost").disabled = false;
+  mpEl("btnMpJoin").disabled = false;
+  if (mp.peer && mp.role !== "guest") {
+    try { mp.peer.destroy(); } catch (e) { /* gone */ }
+    mp.peer = null;
+  }
+}
+function mpOnWelcome(msg) {
+  mp.busy = false;
+  mp.reconnects = 0;
+  mpEl("btnMpHost").disabled = false;
+  mpEl("btnMpJoin").disabled = false;
+  if (!mp.snapshotApplied &&
+      (msg.islandSize !== config.islandSize || S.mode === "playing")) {
+    /* The host world needs its island size and a fresh world state:
+       reload into it and rejoin automatically. */
+    var params = new URLSearchParams(window.location.search);
+    params.set("island", msg.islandSize);
+    params.set("join", mp.code);
+    params.set("name", mpMyName());
+    leavingPage = true;
+    mpStatus("Die Insel des Gastgebers wird geladen …");
+    window.location.search = "?" + params.toString();
+    return;
+  }
+  mp.role = "guest";
+  mp.myId = msg.id;
+  mp.seat = msg.seat;
+  mp.name = mpMyName();
+  if (MP.sanitizeTint(msg.tint)) mp.tint = msg.tint;
+  mp.players = {};
+  msg.players.forEach(function (p) {
+    mp.players[p.id] = { name: p.name, seat: p.seat, tint: p.tint };
+  });
+  mp.players[mp.myId] = { name: mp.name, seat: mp.seat, tint: mp.tint };
+  Object.keys(mp.players).forEach(function (id) {
+    if (id !== mp.myId) mpEnsureRemote(id, mp.players[id].name,
+      mp.players[id].seat, mp.players[id].tint);
+  });
+  if (!mp.snapshotApplied && msg.snapshot) {
+    /* Keep the guest's own inventory, tools and vitals; take over the
+       host's world and spawn beside the host. */
+    var own = {
+      inv: S.inv, tools: S.tools, knownItems: S.knownItems,
+      health: S.health, hunger: S.hunger, thirst: S.thirst,
+      stamina: S.stamina, vessel: S.vessel, totals: S.totals,
+      notes: S.notes, discoveries: S.discoveries, waypoint: S.waypoint
+    };
+    applySave(msg.snapshot);
+    S.inv = own.inv; S.tools = own.tools; S.knownItems = own.knownItems;
+    S.health = own.health; S.hunger = own.hunger; S.thirst = own.thirst;
+    S.stamina = own.stamina; S.vessel = own.vessel; S.totals = own.totals;
+    S.notes = own.notes; S.discoveries = own.discoveries;
+    S.waypoint = own.waypoint;
+    var angle = mp.seat * 2.1;
+    var safe = terrain.findSafePosition(
+      msg.snapshot.px + Math.cos(angle) * 3,
+      msg.snapshot.pz + Math.sin(angle) * 3);
+    S.px = safe.x; S.pz = safe.z;
+    S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
+    S.face = Math.atan2(msg.snapshot.px - S.px, msg.snapshot.pz - S.pz);
+    S.yaw = S.face + Math.PI;
+    refreshToolBelt();
+    refreshToolVisibility();
+    refreshHUD();
+    mp.snapshotApplied = true;
+  }
+  if (S.mode === "menu") startGame();
+  mpStatus("Du bist im Spiel von " +
+    ((mp.players.host || {}).name || "Gastgeber") +
+    ". Dein eigener Spielstand bleibt unangetastet.");
+  mpChat("", "Verbunden mit Raum " + mp.code + ".", true);
+  toast("Multiplayer: Du bist auf der Insel des Gastgebers.");
+  mpRefreshUI();
+}
+
+/* ---- leaving ---- */
+function mpLeave() {
+  if (mp.role === "host") {
+    mpBroadcast({ t: "host-close" });
+    Object.keys(mp.conns).forEach(function (id) {
+      try { mp.conns[id].conn.close(); } catch (e) { /* gone */ }
+    });
+    if (mp.peer) { try { mp.peer.destroy(); } catch (e) { /* gone */ } }
+    Object.keys(mp.remotes).forEach(mpRemoveRemote);
+    mp.role = null; mp.peer = null; mp.code = null; mp.conns = {}; mp.tint = null;
+    mp.players = {}; mp.chatLines = []; mp.leaveArmed = false;
+    mpEl("btnMpLeave").textContent = "Verbindung trennen";
+    mpStatus("Multiplayer beendet. Du spielst allein weiter, dein Spielstand bleibt.");
+    toast("Multiplayer beendet.");
+    mpRefreshUI();
+  } else if (mp.role === "guest") {
+    if (!mp.leaveArmed) {
+      mp.leaveArmed = true;
+      mpEl("btnMpLeave").textContent = "Wirklich trennen? Zurück zu deinem Spielstand";
+      return;
+    }
+    leavingPage = true;
+    var params = new URLSearchParams(window.location.search);
+    params.delete("join"); params.delete("host"); params.delete("name");
+    window.location.search = params.toString() ? "?" + params.toString() : "";
+    if (!params.toString()) window.location.reload();
+  }
+}
+function mpSendChat() {
+  var input = mpEl("mpChatInput");
+  var text = MP.sanitizeChat(input.value);
+  if (!text || !mp.role) return;
+  input.value = "";
+  mpChat(mp.name || mpMyName(), text);
+  var msg = { t: "chat", id: mp.myId, name: mp.name || mpMyName(), text: text };
+  if (mp.role === "host") mpBroadcast(msg);
+  else mpSend(mp.hostConn, msg);
+}
+
+/* ---- per-frame multiplayer tick ---- */
+function mpTick(dt, tNow) {
+  mpUpdateOwnNamePlate();
+  if (!mp.role) return;
+  mpUpdateRemotes(dt, tNow);
+  if (S.mode !== "playing") return;
+  mp.sendTimer -= dt;
+  if (mp.sendTimer <= 0) {
+    mp.sendTimer = 1 / 15;
+    var msg = { t: "state", id: mp.myId, s: mpLocalState() };
+    if (mp.role === "host") mpBroadcast(msg);
+    else mpSend(mp.hostConn, msg);
+  }
+  mp.worldTimer -= dt;
+  if (mp.role === "host" && mp.worldTimer <= 0) {
+    /* Periodic authoritative sync: time, weather and any missed delta. */
+    mp.worldTimer = 6;
+    mp.worldDirty = true;
+  }
+  if (mp.worldDirty && performance.now() - mp.worldSentAt > 900) mpSendWorld();
+}
+
+/* ---- wiring ---- */
+mpEl("btnMultiplayer").addEventListener("click", function () { mpOpen(); initAudio(); });
+mpEl("btnMenuMultiplayer").addEventListener("click", function () { mpOpen(); initAudio(); });
+mpEl("btnMpClose").addEventListener("click", mpClose);
+mpEl("mpOverlay").addEventListener("click", function (e) {
+  if (e.target === mpEl("mpOverlay")) mpClose();
+});
+mpEl("btnMpHost").addEventListener("click", function () { mpHost(0); });
+mpEl("btnMpJoin").addEventListener("click", function () {
+  mpJoin(mpEl("mpCodeInput").value);
+});
+mpEl("mpCodeInput").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") mpJoin(mpEl("mpCodeInput").value);
+});
+mpEl("btnMpLeave").addEventListener("click", mpLeave);
+mpEl("btnMpChatSend").addEventListener("click", mpSendChat);
+mpEl("mpChatInput").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") mpSendChat();
+});
+mpEl("btnMpCopy").addEventListener("click", function () {
+  if (!mp.code) return;
+  function done() { mpStatus("Raumcode " + mp.code + " kopiert — einfach an deine Mitspieler schicken."); }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(mp.code).then(done, function () {
+      mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
+    });
+  } else mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
+});
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape" && mpEl("mpOverlay").classList.contains("open") &&
+      e.target && (e.target.tagName === "INPUT")) mpClose();
+});
+window.addEventListener("beforeunload", function () {
+  if (mp.role === "host") mpBroadcast({ t: "host-close" });
+});
+/* The player name is entered at the start, kept locally and shown
+   above the head in multiplayer (never in single player). */
+["mpNameInput", "playerNameInput"].forEach(function (id) {
+  mpEl(id).addEventListener("change", function () { mpSetName(this.value, true); });
+  mpEl(id).addEventListener("input", function () {
+    var other = mpEl(id === "mpNameInput" ? "playerNameInput" : "mpNameInput");
+    if (other) other.value = this.value;
+  });
+});
+mpSetName(mpStoredName(), false);
+/* Auto-join / auto-host after the island-size reload. */
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var name = params.get("name");
+  if (name) mpSetName(name, true);
+  var join = MP.normalizeCode(params.get("join") || "");
+  if (join) {
+    mpEl("mpCodeInput").value = join;
+    mpOpen();
+    setTimeout(function () { mpJoin(join); }, 350);
+  } else if (params.get("host") === "1") {
+    mpOpen();
+    setTimeout(function () { mpHost(0); }, 350);
+  }
+})();
 
 /* ================= Main loop ================= */
 initSave();
@@ -17168,6 +18169,7 @@ window.InselAdventureGame = {
   get holes() { return holes; },
   get trees() { return treeRegistry; },
   get climb() { return climb; },
+  get multiplayer() { return mp; },
   shoreDistance: shoreDistance,
   palmHabitatAt: palmHabitatAt,
   groundH: groundH,

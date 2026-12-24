@@ -1,0 +1,262 @@
+/**
+ * Insel Adventure - multiplayer protocol (pure logic, no DOM/Three.js).
+ *
+ * Peer-to-peer co-op over WebRTC via PeerJS: the host's browser is the
+ * server, the free public PeerJS broker only introduces the peers.
+ * A room is addressed by a short code ("INSEL-7K3P") that maps to a
+ * deterministic PeerJS id, so a guest only needs the code.
+ *
+ * This module owns everything that can be tested without a network:
+ * room codes, name/chat sanitising, message validation, the player
+ * state shape, remote-player interpolation and the world-delta subset
+ * of a save game that is shared between players.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  var PROTOCOL = 1;
+  var MAX_PLAYERS = 4;
+  /* Unambiguous alphabet: no 0/O, 1/I/L confusion when read aloud. */
+  var CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  var CODE_LENGTH = 4;
+  var PEER_PREFIX = "insel-adventure-";
+  /* One colour per seat: host first, then guests in join order. */
+  var PLAYER_COLORS = ["#ffd97a", "#7fd4c1", "#f0765a", "#a8c8f0"];
+  /* Random garment tints: one per player, chosen by the player and
+     relayed by the host so every peer sees the same colour. Only the
+     clothing is tinted, never skin or hair. */
+  var GARMENT_TINTS = ["#c0392b", "#2471a3", "#229954", "#b7950b",
+    "#7d3c98", "#ca6f1e", "#148f77", "#a9326e"];
+  var TOOLS = ["hand", "axe", "shovel", "hammer", "rod", "knife", "saw",
+    "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net"];
+  /* Save-game fields that describe the shared world (not one player).
+     A delta carries exactly these; applying one is additive/idempotent,
+     so receiving the same delta twice changes nothing. */
+  var WORLD_KEYS = ["day", "hour", "felled", "forestFelled", "nodes",
+    "fires", "huts", "mats", "beds", "wells", "furnaces", "kilns",
+    "forges", "smokehouses", "saltPans", "cabinets", "bases", "holes",
+    "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
+    "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut"];
+
+  function randomCode(random) {
+    var rnd = typeof random === "function" ? random : Math.random;
+    var code = "";
+    for (var i = 0; i < CODE_LENGTH; i++) {
+      code += CODE_ALPHABET[Math.floor(rnd() * CODE_ALPHABET.length) %
+        CODE_ALPHABET.length];
+    }
+    return "INSEL-" + code;
+  }
+
+  /** Accept "insel-7k3p", "7K3P", " INSEL 7K3P " and friends. */
+  function normalizeCode(input) {
+    if (typeof input !== "string") return null;
+    var text = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (text.indexOf("INSEL") === 0) text = text.slice(5);
+    if (text.length !== CODE_LENGTH) return null;
+    for (var i = 0; i < text.length; i++) {
+      if (CODE_ALPHABET.indexOf(text[i]) < 0) return null;
+    }
+    return "INSEL-" + text;
+  }
+
+  function peerIdForCode(code) {
+    var normalized = normalizeCode(code);
+    return normalized ? PEER_PREFIX + normalized.slice(6).toLowerCase() : null;
+  }
+
+  function sanitizeName(input, fallback) {
+    var name = typeof input === "string"
+      ? input.replace(/[<>&"']/g, "").replace(/\s+/g, " ").trim() : "";
+    name = name.slice(0, 16).trim();
+    return name || fallback || "Spieler";
+  }
+
+  function sanitizeChat(input) {
+    if (typeof input !== "string") return "";
+    return input.replace(/[<>&]/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
+  }
+
+  function randomTint(random) {
+    var rnd = typeof random === "function" ? random : Math.random;
+    return GARMENT_TINTS[Math.floor(rnd() * GARMENT_TINTS.length) %
+      GARMENT_TINTS.length];
+  }
+  function sanitizeTint(input) {
+    return typeof input === "string" && GARMENT_TINTS.indexOf(input) >= 0
+      ? input : null;
+  }
+  function colorForSeat(seat) {
+    var i = Math.max(0, Math.min(PLAYER_COLORS.length - 1, seat | 0));
+    return PLAYER_COLORS[i];
+  }
+
+  function num(value, fallback, min, max) {
+    var n = Number(value);
+    if (!isFinite(n)) return fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
+  /** The per-player state broadcast at 10-20 Hz. */
+  function encodeState(state) {
+    return {
+      x: Math.round(state.x * 100) / 100,
+      y: Math.round(state.y * 100) / 100,
+      z: Math.round(state.z * 100) / 100,
+      face: Math.round(state.face * 1000) / 1000,
+      speed: Math.round(num(state.speed, 0, 0, 30) * 100) / 100,
+      tool: TOOLS.indexOf(state.tool) >= 0 ? state.tool : "hand",
+      low: Math.round(num(state.low, 0, 0, 2) * 100) / 100,
+      swim: !!state.swim, dive: !!state.dive, rest: !!state.rest,
+      ground: state.ground !== false,
+      act: typeof state.act === "string" ? state.act.slice(0, 24) : null
+    };
+  }
+
+  function decodeState(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (!isFinite(raw.x) || !isFinite(raw.y) || !isFinite(raw.z)) return null;
+    return encodeState(raw);
+  }
+
+  var MESSAGE_TYPES = ["hello", "welcome", "full", "state", "world",
+    "chat", "join", "leave", "host-close", "ping"];
+
+  /** Validate an incoming message; returns a clean copy or null. */
+  function validateMessage(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    if (MESSAGE_TYPES.indexOf(raw.t) < 0) return null;
+    var msg = { t: raw.t };
+    if (raw.t === "hello") {
+      if (raw.v !== PROTOCOL) return null;
+      msg.name = sanitizeName(raw.name);
+      msg.tint = sanitizeTint(raw.tint);
+    } else if (raw.t === "welcome") {
+      if (raw.v !== PROTOCOL) return null;
+      msg.id = String(raw.id || "").slice(0, 64);
+      msg.seat = num(raw.seat, 1, 0, MAX_PLAYERS - 1);
+      msg.tint = sanitizeTint(raw.tint);
+      msg.islandSize = typeof raw.islandSize === "string"
+        ? raw.islandSize.slice(0, 16) : "normal";
+      msg.players = Array.isArray(raw.players) ? raw.players.slice(0, MAX_PLAYERS)
+        .map(function (p) {
+          return p && typeof p === "object"
+            ? { id: String(p.id || "").slice(0, 64),
+                name: sanitizeName(p.name), seat: num(p.seat, 0, 0, 3),
+                tint: sanitizeTint(p.tint) }
+            : null;
+        }).filter(Boolean) : [];
+      msg.snapshot = raw.snapshot && typeof raw.snapshot === "object"
+        ? raw.snapshot : null;
+    } else if (raw.t === "state") {
+      msg.id = String(raw.id || "").slice(0, 64);
+      msg.s = decodeState(raw.s);
+      if (!msg.s) return null;
+    } else if (raw.t === "world") {
+      msg.id = String(raw.id || "").slice(0, 64);
+      msg.w = pickWorld(raw.w);
+      if (!msg.w) return null;
+    } else if (raw.t === "chat") {
+      msg.id = String(raw.id || "").slice(0, 64);
+      msg.name = sanitizeName(raw.name);
+      msg.text = sanitizeChat(raw.text);
+      if (!msg.text) return null;
+    } else if (raw.t === "join" || raw.t === "leave") {
+      msg.id = String(raw.id || "").slice(0, 64);
+      msg.name = sanitizeName(raw.name);
+      msg.seat = num(raw.seat, 0, 0, MAX_PLAYERS - 1);
+      msg.tint = sanitizeTint(raw.tint);
+    }
+    return msg;
+  }
+
+  /** Extract the shared-world subset of a save/snapshot object. */
+  function pickWorld(save) {
+    if (!save || typeof save !== "object") return null;
+    var world = {};
+    WORLD_KEYS.forEach(function (key) {
+      if (save[key] !== undefined) world[key] = save[key];
+    });
+    return world;
+  }
+
+  function angleLerp(a, b, t) {
+    var diff = (b - a) % (Math.PI * 2);
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * t;
+  }
+
+  /**
+   * Remote-player interpolation: states arrive at 10-20 Hz and are
+   * played back slightly in the past so movement stays smooth.
+   */
+  class Interpolator {
+    constructor(delayMs) {
+      this.delay = delayMs == null ? 140 : delayMs;
+      this.buffer = [];
+    }
+    push(state, now) {
+      var last = this.buffer[this.buffer.length - 1];
+      if (last && now <= last.at) now = last.at + 1;
+      this.buffer.push({ s: state, at: now });
+      while (this.buffer.length > 2 &&
+             this.buffer[1].at < now - this.delay - 250) {
+        this.buffer.shift();
+      }
+    }
+    /** Interpolated state for render time `now`, or null if empty. */
+    sample(now) {
+      if (!this.buffer.length) return null;
+      var target = now - this.delay;
+      var buf = this.buffer;
+      if (target <= buf[0].at) return buf[0].s;
+      for (var i = 1; i < buf.length; i++) {
+        if (target <= buf[i].at) {
+          var a = buf[i - 1], b = buf[i];
+          var t = (target - a.at) / Math.max(1, b.at - a.at);
+          return {
+            x: a.s.x + (b.s.x - a.s.x) * t,
+            y: a.s.y + (b.s.y - a.s.y) * t,
+            z: a.s.z + (b.s.z - a.s.z) * t,
+            face: angleLerp(a.s.face, b.s.face, t),
+            speed: a.s.speed + (b.s.speed - a.s.speed) * t,
+            tool: b.s.tool, low: a.s.low + (b.s.low - a.s.low) * t,
+            swim: b.s.swim, dive: b.s.dive, rest: b.s.rest,
+            ground: b.s.ground, act: b.s.act
+          };
+        }
+      }
+      /* Past the newest state: hold it (no extrapolation overshoot). */
+      return buf[buf.length - 1].s;
+    }
+    clear() { this.buffer = []; }
+  }
+
+  var api = {
+    PROTOCOL: PROTOCOL,
+    MAX_PLAYERS: MAX_PLAYERS,
+    PLAYER_COLORS: PLAYER_COLORS,
+    WORLD_KEYS: WORLD_KEYS,
+    randomCode: randomCode,
+    normalizeCode: normalizeCode,
+    peerIdForCode: peerIdForCode,
+    sanitizeName: sanitizeName,
+    sanitizeChat: sanitizeChat,
+    colorForSeat: colorForSeat,
+    GARMENT_TINTS: GARMENT_TINTS,
+    randomTint: randomTint,
+    sanitizeTint: sanitizeTint,
+    encodeState: encodeState,
+    decodeState: decodeState,
+    validateMessage: validateMessage,
+    pickWorld: pickWorld,
+    angleLerp: angleLerp,
+    Interpolator: Interpolator
+  };
+
+  InselAdventure.Multiplayer = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);
