@@ -3408,6 +3408,30 @@ function sampleGround(x, z, out) {
     } else if (h > 1.3 && h < 3) out.dune = smooth(0.42, 0.62, vnoise(x * 0.30 + 40, z * 0.30)) * smooth(-0.1, 0.4, vnoise(x * 0.03, z * 0.03 + 60));
   }
 }
+/* ================= Fields of tall grass ================= */
+/**
+ * How much tall grass belongs to a spot, 0..1: wide patches in open, gentle
+ * country below the mountains, most of them near rivers and lakes.
+ */
+function tallGrassAt(x, z, cover) {
+  var patch = vnoise(x * 0.0085 + 91.3, z * 0.0085 + 17.9) + 0.22 * vnoise(x * 0.05 + 5.7, z * 0.05 + 33.1);
+  if (patch < -0.2) return 0;
+  var h = groundH(x, z);
+  if (h < 2.6 || h > H(80)) return 0;
+  var ri = riverInfo(x, z), wet = ri && !ri.dry ? smooth(110, 30, ri.dist) : 0;
+  LAKES.forEach(function (lk) { wet = Math.max(wet, smooth(80, 10, Math.hypot(x - lk.x, z - lk.z) - lk.r)); });
+  var amount = smooth(0.22, 0.36, patch + wet * 0.4);
+  if (amount <= 0) return 0;
+  amount *= smooth(30, 60, Math.hypot(x - SPAWN.x, z - SPAWN.z)) * smooth(3, 8, trailDist(x, z)) * smooth(0.55, 0.3, groundSlope(x, z));
+  if (amount <= 0 || siteTaken(x, z, 3) || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r * 1.1) return 0;
+  sampleGround(x, z, cover || (cover = {}));
+  return amount * smooth(0.3, 0.7, cover.meadow) * smooth(0.45, 0.12, cover.forest);
+}
+/** 0 lush green .. 1 straw. */
+function tallGrassDryness(x, z) {
+  return clamp(0.55 - moisture(x, z) * 0.7 + 0.35 * vnoise(x * 0.02 + 8, z * 0.02 + 61), 0.05, 1);
+}
+var tallGrass = new IA.TallGrass(function (x, z) { return tallGrassAt(x, z); });
 function buildingClearings() {
   if (!huts) return [];   // first planting happens before any building exists
   var list = huts.map(function (h) {
@@ -3425,19 +3449,33 @@ function updateGrass() {
      restarting) can be anywhere. */
   var now = campfires.length + huts.length + mats.length + beds.length + wells.length + cabinets.length + holes.length + parts.version;
   var built = now === grassBuildings + 1;
-  if (built) grass.refresh(S.px, S.pz, 12);
-  else if (now !== grassBuildings) grass.refresh();
+  if (built) { grass.refresh(S.px, S.pz, 12); tallGrassView.refresh(S.px, S.pz, 12); }
+  else if (now !== grassBuildings) { grass.refresh(); tallGrassView.refresh(); }
   if (now !== grassBuildings) { lastGroundX = 1e9; forage.refresh(); }   // replant the flowers too
   grassBuildings = now;
   grass.update(S.px, S.py, S.pz, built);
+  tallGrassView.update(S.px, S.py, S.pz, built);
+}
+/* No grass inside boats, buildings and camps. */
+function grassClearings(x, z, r) {
+  return wrecks.map(function (w) { return { x: w.x, z: w.z, r: 4.4 }; })
+    .concat(buildingClearings()).filter(function (c) { return Math.hypot(c.x - x, c.z - z) < c.r + r; });
 }
 var grass = new IA.GroundCover.Grass(THREE, scene, {
-  sample: sampleGround, heightAt: groundH, wind: windTime, sway: reducedMotion ? 0.3 : 1,
-  quality: atmosphere.quality, software: softwareRenderer,
-  /* No grass inside boats, buildings and camps. */
-  clearings: function (x, z, r) {
-    return wrecks.map(function (w) { return { x: w.x, z: w.z, r: 4.4 }; })
-      .concat(buildingClearings()).filter(function (c) { return Math.hypot(c.x - x, c.z - z) < c.r + r; });
+  /* Little grows in the shade of tall grass. */
+  sample: function (x, z, out) { sampleGround(x, z, out); if (out.meadow > 0) out.meadow *= 1 - 0.72 * tallGrassAt(x, z); },
+  heightAt: groundH, wind: windTime, sway: reducedMotion ? 0.3 : 1,
+  quality: atmosphere.quality, software: softwareRenderer, clearings: grassClearings
+});
+var tallGrassView = new IA.GroundCover.Grass(THREE, scene, {
+  tallGrass: true, heightAt: groundH, wind: windTime, sway: reducedMotion ? 0.12 : 0.4,
+  quality: atmosphere.quality, software: softwareRenderer, clearings: grassClearings,
+  sample: function (x, z, out) {
+    out.meadow = out.forest = out.dune = out.tall = 0;
+    out.high = tallGrassAt(x, z);
+    if (!out.high) return;
+    out.grown = typeof S === "undefined" || !S ? 1 : tallGrass.grown(x, z, absHours());
+    out.dry = tallGrassDryness(x, z);
   }
 });
 
@@ -4470,6 +4508,49 @@ waterCourse.plan.stones.forEach(function (q, i) {
   addInstance("rock", q.x, q.y, q.z, qEuler(q.tilt, q.turn, q.tilt * 0.6), q.sx, q.sy, q.sz, WET_STONE_COLS[i % WET_STONE_COLS.length]);
 });
 
+/* Dense reeds in the shallows of calm rivers and on the shores of the lakes.
+   They come last because saved games know a clump by its number. */
+(function plantReedBelts() {
+  var rrng = mulberry(77002);
+  function plant(x, z, level) {
+    var y = groundH(x, z);
+    if (y > level + 0.5 || y < level - 0.95 || y < 0.5) return;
+    if (siteTaken(x, z, 1) || bridgeNear(x, z, 3.5) || trailDist(x, z) < 4 || nodeCovers(x, z) || vineRocks.near(x, z, 0)) return;
+    var wide = 1.7 + rrng() * 1.0;
+    reedBeds.add(x, z, [addInstance("reed", x, y - 0.1, z,
+      qEuler((rrng() - 0.5) * 0.18, rrng() * 6, (rrng() - 0.5) * 0.18),
+      wide, 1.15 + rrng() * 0.85, wide, REED_COLS[Math.floor(rrng() * REED_COLS.length)])]);
+  }
+  /** Belts have gaps to drink, fish and swim. */
+  function dense(x, z) { return smooth(-0.12, 0.25, vnoise(x * 0.03 + 71, z * 0.03 + 13)); }
+  terrain.riverSurface.rivers.forEach(function (river) {
+    river.stations.forEach(function (p, i, list) {
+      var next = list[Math.min(i + 1, list.length - 1)];
+      if (p.level < 0.4 || p.level - next.level > 0.12) return;
+      ["left", "right"].forEach(function (name) {
+        var side = name === "left" ? -1 : 1;
+        for (var row = 0; row < 4; row++) {
+          var off = side * (p[name].d + 0.9 - row * 0.85 + (rrng() - 0.5)), along = (rrng() - 0.5) * 2;
+          if (off * side < 2.2) continue;   // the middle of a brook stays open
+          var x = p.x - p.tz * off + p.tx * along, z = p.z + p.tx * off + p.tz * along;
+          if (rrng() < dense(x, z) * 0.85) plant(x, z, p.level);
+        }
+      });
+    });
+  });
+  LAKES.forEach(function (lk) {
+    for (var a = 0; a < Math.PI * 2; a += 1.1 / lk.r) {
+      var dx = Math.cos(a), dz = Math.sin(a), d = lk.r * 0.5;
+      while (d < lk.r * 1.4 && groundH(lk.x + dx * d, lk.z + dz * d) < lk.level - 0.9) d += 0.7;
+      if (d >= lk.r * 1.4) continue;
+      for (var row = 0; row < 6; row++) {
+        var x = lk.x + dx * (d + row * 1.05) + (rrng() - 0.5) * 1.5, z = lk.z + dz * (d + row * 1.05) + (rrng() - 0.5) * 1.5;
+        if (rrng() < dense(x, z) * 0.8) plant(x, z, lk.level);
+      }
+    }
+  });
+})();
+
 /* Mountain slope dressing: patchy alpine shrubs, embedded rock
    outcrops, scree and small wind-bent pines on ledges and gentler
    pockets. Clustered by noise, never on cliffs, trails or in water;
@@ -4596,6 +4677,18 @@ scene.add(places.group);
     groundAttrs[i * 3 + 2] *= 1 - smooth(0, 0.4, deep);
   }
   groundGeo.attributes.aGround.needsUpdate = true;
+  /* Fields of tall grass are seen from far beyond the drawn blades. */
+  var cover = {};
+  for (i = 0; i < terrainHeights.length; i++) {
+    if (terrainHeights[i] < 2.4) continue;
+    var gx = position.array[i * 3], gz = position.array[i * 3 + 2], high = tallGrassAt(gx, gz, cover);
+    if (high < 0.02) continue;
+    var dry = tallGrassDryness(gx, gz), k = high * 0.6;
+    groundColors[i * 3] = lerp(groundColors[i * 3], lerp(0.16, 0.36, dry), k);
+    groundColors[i * 3 + 1] = lerp(groundColors[i * 3 + 1], lerp(0.23, 0.29, dry), k);
+    groundColors[i * 3 + 2] = lerp(groundColors[i * 3 + 2], lerp(0.07, 0.12, dry), k);
+  }
+  groundGeo.attributes.color.needsUpdate = true;
 })();
 places.buildAll();
 /* Everything that can be discovered and is then shown on the map. */
@@ -8737,6 +8830,41 @@ function cutReed(clump) {
     saveGame("action");
   });
 }
+/* ================= Cutting tall grass ================= */
+/** Where the next stroke of the tool in hand would cut tall grass, or null. */
+function tallGrassAhead() {
+  var tool = IA.TallGrass.TOOLS[S.tools.equipped];
+  if (!tool || S.swimming || climb) return null;
+  var d = 0.5 + tool.radius, x = S.px + Math.sin(S.face) * d, z = S.pz + Math.cos(S.face) * d;
+  return tallGrass.stands(x, z, absHours()) ? { x: x, z: z, r: tool.radius } : null;
+}
+function cutTallGrass(spot) {
+  var tool = IA.TallGrass.TOOLS[S.tools.equipped];
+  if (!tool) return;
+  if (S.stamina < tool.stamina) {
+    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+    sfx.denied();
+    return;
+  }
+  beginAction("cut", { x: spot.x, z: spot.z, r: 0.3, stay: true }, function () {
+    if (!tallGrass.cut(spot.x, spot.z, tool.radius, absHours())) return;
+    tallGrassView.replant(spot.x, spot.z, tool.radius);
+    S.stamina = clamp(S.stamina - tool.stamina, 0, 100);
+    noiseBurst(0.18, 3200, 0.14);
+    chipBurst(spot.x, groundH(spot.x, spot.z) + 0.6, spot.z, 0xb0a860, 12, 1.4, 1.5);
+    refreshHUD();
+    saveGame("action");
+  });
+}
+/** Cut grass gets taller step by step. */
+var tallGrassStage = 0;
+function regrowTallGrass() {
+  var stage = Math.floor(absHours() / 6);
+  if (stage === tallGrassStage) return;
+  tallGrassStage = stage;
+  tallGrass.cuts.forEach(function (c) { tallGrassView.refresh(c.x, c.z, c.r); });
+  tallGrass.prune(absHours());
+}
 function clearForMat(spot) {
   clearFelledTrees(spot.x, spot.z, BUILD_RADIUS.mat + 0.4);
   forestStreamer.addExclusion(spot.x, spot.z, 3.0);
@@ -8874,6 +9002,7 @@ function regrowCheck() {
   var now = absHours();
   pruneBark();
   showReeds(reedBeds.regrown(absHours()));
+  regrowTallGrass();
   forestStreamer.regrow(now);
   palmTrees.forEach(showNuts);
   treeRegistry.forEach(function (tree) {
@@ -9392,6 +9521,7 @@ function cleanupOverlappingPits() {
   if (changed) {
     updatePitCutouts(true);
     grass.refresh(S.px, S.pz, 40);
+    tallGrassView.refresh(S.px, S.pz, 40);
   }
 }
 /** Clay found while digging here, or 0. Toasts and banks it. */
@@ -9565,6 +9695,7 @@ function fillInPit(hole) {
     /* The patch keeps its grass clearing: no blades grow through
        the loose earth, however long it lies there. */
     grass.refresh(hole.x, hole.z, 12);
+    tallGrassView.refresh(hole.x, hole.z, 12);
     if (S.nearHole === hole) S.nearHole = null;
     toast(result.losesWater
       ? "Grube zugeschüttet — das Wasserloch ist weg. Eine braune Erdfläche bleibt, wo es war."
@@ -10040,6 +10171,7 @@ function interact() {
   else if (act.kind === "chop") chopTree(act.tree);
   else if (act.kind === "cutBark") cutBark(act.tree);
   else if (act.kind === "cutReed") cutReed(act.clump);
+  else if (act.kind === "cutGrass") cutTallGrass(act.spot);
   else if (act.kind === "equipKnife") equipTool("knife", true);
   else if (act.kind === "craftKnife") openBuildTab("tools");
   else if (act.kind === "glue") openBuildTab("supplies");
@@ -10163,6 +10295,8 @@ function resetGame() {
   forage.reset();
   palmNuts.reset();
   showReeds(reedBeds.reset());
+  tallGrass.reset();
+  tallGrassView.refresh();
   palmTrees.forEach(showNuts);
   removeConstructionSite();
   activeBuild = null;
@@ -10316,6 +10450,7 @@ function saveGame(reason) {
     forageCollected: forage.serializeCollected(),
     palmNuts: palmNuts.serialize(),
     reeds: reedBeds.serialize(),
+    tallGrass: tallGrass.serialize(),
     announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
     tools: {
       axe: !!S.tools.axe, shovel: !!S.tools.shovel,
@@ -10613,6 +10748,8 @@ function applySave(d) {
   }
   palmNuts.restore(sameWorld ? d.palmNuts : null, absHours());
   showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
+  tallGrass.restore(sameWorld ? d.tallGrass : null, absHours());
+  tallGrassView.refresh();
   updatePlanted();
   regrowCheck();
   cleanupOverlappingPits();
@@ -11586,6 +11723,8 @@ function nearestInteract() {
     else act = { kind: S.tools.knife ? "equipKnife" : "craftKnife", label: S.tools.knife ? "Messer nehmen" : "Messer herstellen", prompt: reedHint,
       x: S.nearReed.x, z: S.nearReed.z, ringScale: 0.9 };
   }
+  var grassSpot = act ? null : tallGrassAhead();
+  if (grassSpot) act = { kind: "cutGrass", spot: grassSpot, label: "Gras schneiden", prompt: "<b>E</b> — hohes Gras schneiden", x: grassSpot.x, z: grassSpot.z, ringScale: grassSpot.r };
   S.nearAction = act;
   var climbChoice = !!(act && act.kind === "climbing" && climb &&
     climb.surface.tree && !climb.done && !climb.pick);
@@ -12697,6 +12836,7 @@ function frame(now) {
       forestStreamer.setShadows(atmosphere.quality === "high");
       treeShade.value = atmosphere.quality === "high" ? 40 : -30;
       grass.setQuality(atmosphere.quality);
+      tallGrassView.setQuality(atmosphere.quality);
       setTreeLod(atmosphere.quality);
       forestStreamer.refreshLod();
     }

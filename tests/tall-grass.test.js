@@ -1,0 +1,45 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { TallGrass } = require("../assets/js/tall-grass.js");
+/** Grass only where x > 0. */
+const half = () => new TallGrass((x) => (x > 0 ? 1 : 0));
+
+test("a stroke gives the square metres it cut, and nothing a second time", () => {
+  const grass = half();
+  assert.ok(Math.abs(grass.cut(10, 0, 1, 100) - Math.PI) < 1e-9);
+  assert.equal(grass.cut(10, 0, 1, 101), 0);
+  assert.equal(grass.cut(-10, 0, 1, 101), 0);
+  const edge = grass.cut(0, 20, 1, 101);
+  assert.ok(edge > 1 && edge < 2, String(edge));
+  assert.equal(grass.cuts.length, 2);
+});
+
+test("cut grass grows back slowly", () => {
+  const grass = half();
+  grass.cut(10, 0, 1, 0);
+  assert.equal(grass.grown(10, 0, 0), 0);
+  assert.equal(grass.grown(12, 0, 0), 1);
+  assert.equal(grass.stands(10, 0, 40), false);
+  assert.equal(grass.stands(10, 0, 50), true);
+  grass.prune(TallGrass.REGROW_HOURS - 1); assert.equal(grass.cuts.length, 1);
+  grass.prune(TallGrass.REGROW_HOURS); assert.equal(grass.cuts.length, 0);
+  assert.equal(grass.grown(10, 0, 96), 1);
+});
+
+test("cuts survive saving, broken entries do not", () => {
+  const grass = half(), again = half();
+  grass.cut(10, 3, 1.5, 50);
+  const list = JSON.parse(JSON.stringify(grass.serialize()));
+  again.restore(list.concat([null, [1, 2], ["a", 1, 1, 50], [1, 1, 99, 50], [1, 1, 1, 900], [1, 1, 1, -90]]), 60);
+  assert.deepEqual(again.serialize(), [[10, 3, 1.5, 50]]);
+  assert.equal(again.stands(10, 3, 60), false);
+  again.restore(undefined, 60); assert.equal(again.cuts.length, 0);
+});
+
+test("only the newest cuts are remembered", () => {
+  const grass = half();
+  for (let i = 0; i < TallGrass.MOST + 20; i++) grass.cut(5 + i * 3, 0, 1, i / 1000);
+  assert.equal(grass.cuts.length, TallGrass.MOST);
+  assert.equal(grass.grown(5, 0, 2), 1);
+});

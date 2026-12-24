@@ -324,8 +324,15 @@ about it. **Flowers** — Gänseblümchen, Mohnblume, Kornblume,
 Hahnenfuß, Lavendel and Kleeblüte — grow in the meadow patches and
 can be picked ("Pflücken", key `E`) like the mushrooms; picked
 clumps disappear and regrow after a few game hours, persisted in
-the autosave. Decorative grass stays scenery, and butterflies keep
+the autosave. Decorative short grass stays scenery, and butterflies keep
 their meadow habitats whether flowers are picked or not.
+
+**Fields of tall grass** cover open, gentle country, most of them near rivers
+and lakes. With the knife in hand, `E` mows a narrow swath; it grows back over
+four days and is kept in the save (optional field `tallGrass`). Cut grass is
+not an item yet. A new blade only needs a line in `TallGrass.TOOLS`
+(radius of a stroke, stamina); `tallGrass.cut()` returns the square metres
+that were cut, for tools that should give hay.
 
 ## Stone and stone fields
 
@@ -656,6 +663,9 @@ Three.js dependency and can be tested in Node.
   `TreeSurface`, the trunks (domain, no DOM)
 - `assets/js/reeds.js` — `ReedBeds`: which reed clumps were cut and when they
   have grown back; `ReedMat`: the geometry of the woven sleeping mat
+- `assets/js/tall-grass.js` — `TallGrass`: where tall grass was cut, how far it
+  has grown back and which tools cut it (domain, no DOM); `ground-cover.js`
+  draws the blades
 - `assets/js/palm-nuts.js` — `PalmNuts`: which palms were picked and when
   their coconuts are ripe again (domain, no DOM)
 - `assets/js/river-surface.js` — `RiverSurface`: how the water lies in the

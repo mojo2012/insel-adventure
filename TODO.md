@@ -110,7 +110,9 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Soften the stepped look of the long chute into the valley lake from afar
       and the straight edges of the sea foam on some beaches.
 - [ ] Measure the denser forest, the waterfalls and the underwater view on real GPUs.
-- [x] Reeds with leaves and cattails, in belts along the lakes.
+- [x] Reeds with leaves and cattails, in belts along the lakes and calm rivers.
+- [x] Fields of tall grass that can be mown and grow back.
+- [ ] Sickle or machete for the tall grass (see `TallGrass.TOOLS`), and hay as an item.
 - [ ] Measure the grass cost on a real GPU and on phones.
 - [ ] Measure the post-processing cost on a real GPU and on phones.
 - [x] New player character with skinned body, clothing and hand tools

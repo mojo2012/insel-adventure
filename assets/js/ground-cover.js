@@ -11,7 +11,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var tools = InselAdventure.NatureModels.textureTools;
 
   /* ---------- Ground textures: alpha holds the surface height ---------- */
@@ -350,6 +350,14 @@
     low: { radius: 24, density: 3, near: 0 },
     software: { radius: 18, density: 1.2, near: 0 }
   };
+  /** Tall grass: fewer and bigger tufts, seen from farther away. */
+  var TALL_TILE = 18;
+  var TALL_LEVELS = {
+    high: { radius: 90, density: 1.4, near: 12 },
+    medium: { radius: 60, density: 1.1, near: 7 },
+    low: { radius: 40, density: 0.9, near: 0 },
+    software: { radius: 26, density: 0.5, near: 0 }
+  };
   /** One tuft: ribbons that narrow to a point; height 1, bent outward. */
   function tuftGeometry(THREE, blades, segments, seed) {
     var r = tools.randomSource(seed), pos = [], side = [], root = [], index = [];
@@ -380,27 +388,64 @@
   }
 
   /**
+   * One tuft of tall grass, height 1: arching leaves, and stalks that carry a
+   * loose seed head. Stalks have 2 added to aRoot.z.
+   */
+  function tallTuftGeometry(THREE, leaves, stalks, segments, seed) {
+    var r = tools.randomSource(seed), pos = [], side = [], root = [], index = [];
+    for (var b = 0; b < leaves + stalks; b++) {
+      var stalk = b >= leaves, a = b * 2.4 + r(), dist = Math.sqrt(r()) * 0.46, face = r() * 6.283;
+      var lean = stalk ? 0.04 + r() * 0.16 : 0.10 + r() * r() * 0.5, high = stalk ? 0.84 + r() * 0.2 : 0.5 + r() * 0.42;
+      var width = (0.010 + r() * 0.008) * (segments < 4 ? 1.7 : 1), start = pos.length / 3, vary = 0.8 + r() * 0.4;
+      for (var k = 0; k <= segments; k++) {
+        var t = k / segments, ends = k === segments ? 1 : 2, w = width * (1 - Math.pow(t, 2.2));
+        if (stalk) w = t > 0.65 ? (segments < 4 ? 0.013 : 0.0085) * (0.8 + r() * 0.4) : segments < 4 ? 0.007 : 0.0035;
+        for (var e = 0; e < ends; e++) {
+          var s = ends === 1 ? 0 : e ? 1 : -1;
+          pos.push(Math.cos(a) * lean * t * t, high * t * (1 - 0.3 * lean * t), Math.sin(a) * lean * t * t);
+          side.push(Math.cos(face) * w * s, Math.sin(face) * w * s, t);
+          root.push(Math.cos(a) * dist, Math.sin(a) * dist, vary + (stalk ? 2 : 0));
+        }
+        if (k < segments) {
+          var o = start + k * 2;
+          index.push(o, o + 1, o + 2);
+          if (k < segments - 1) index.push(o + 1, o + 3, o + 2);
+        }
+      }
+    }
+    return {
+      position: new THREE.Float32BufferAttribute(pos, 3), aSide: new THREE.Float32BufferAttribute(side, 3),
+      aRoot: new THREE.Float32BufferAttribute(root, 3), index: index
+    };
+  }
+
+  /**
    * options:
    *   sample(x, z, out)  ground color out.r/g/b (linear), out.meadow,
    *                      out.forest and out.dune (loose clumps) amounts 0..1
    *   heightAt(x, z), clearings(x, z, r) -> [{x, z, r, covers(x, z)?}], wind {value},
    *   sway, quality, software
+   *   tallGrass          draw fields of tall grass instead: out.high says where
+   *                      (0..1), out.grown how far they have grown back (0..1)
    */
   function Grass(THREE, scene, options) {
     this.THREE = THREE; this.scene = scene; this.options = options;
     this.tiles = {}; this.free = []; this.out = {};
+    this.tile = options.tallGrass ? TALL_TILE : TILE;
+    this.levels = options.tallGrass ? TALL_LEVELS : LEVELS;
     this.uniforms = {
       uWindTime: options.wind, uSway: { value: options.sway }, uRadius: { value: 1 },
       uCenter: { value: new THREE.Vector3() }
     };
-    this.nearParts = tuftGeometry(THREE, 12, 3, 8101);
-    this.farParts = tuftGeometry(THREE, 7, 2, 8102);
+    this.nearParts = options.tallGrass ? tallTuftGeometry(THREE, 19, 8, 5, 8103) : tuftGeometry(THREE, 12, 3, 8101);
+    this.farParts = options.tallGrass ? tallTuftGeometry(THREE, 9, 3, 3, 8104) : tuftGeometry(THREE, 7, 2, 8102);
     this.material = this.createMaterial();
     this.setQuality(options.quality);
   }
   Grass.prototype.createMaterial = function () {
     var uniforms = this.uniforms;
     var material = new this.THREE.MeshLambertMaterial({ side: this.THREE.DoubleSide });
+    if (this.options.tallGrass) material.defines = { TALL_GRASS: 1 };
     material.onBeforeCompile = function (shader) {
       Object.keys(uniforms).forEach(function (k) { shader.uniforms[k] = uniforms[k]; });
       shader.vertexShader = shader.vertexShader
@@ -424,10 +469,15 @@
           "/* Tufts vanish one by one toward the edge; the rest get wider. */",
           "float order = fract(aTint.w * 37.0) * 0.8;",
           "float shown = smoothstep(order, order + 0.2, (1.0 - away) * 1.7);",
-          "float tall = aTuft.w * aRoot.z * (0.35 + 0.65 * shown);",
+          "float stalk = step(2.0, aRoot.z), vary = aRoot.z - 2.0 * stalk;",
+          "float tall = aTuft.w * vary * (0.35 + 0.65 * shown);",
+          "#ifdef TALL_GRASS",
+          "/* Do not grow into the lens. */",
+          "tall *= mix(0.25, 1.0, smoothstep(0.5, 2.2, distance(foot.xz, cameraPosition.xz)));",
+          "#endif",
           "vec2 at = spin * aRoot.xy;",
           "float gust = sin(uWindTime * 1.1 + foot.x * 0.11 + foot.z * 0.07) * 0.5 + 0.5;",
-          "float flutter = sin(uWindTime * 3.4 + foot.x * 0.9 - foot.z * 0.7 + aRoot.z * 9.0);",
+          "float flutter = sin(uWindTime * 3.4 + foot.x * 0.9 - foot.z * 0.7 + vary * 9.0);",
           "vec2 bend = lean + vec2(0.8, 0.45) * uSway * (gust * 0.55 + flutter * 0.13) * t * t;",
           "/* The player pushes blades aside. */",
           "vec2 apart = foot.xz + at - uCenter.xz;",
@@ -437,7 +487,10 @@
           "transformed.xz += at + bend * tall + (spin * aSide.xy) * (1.0 + 2.4 * away) * step(0.001, shown);",
           "transformed.y += dot(at + bend * tall, aSlope) + position.y * tall * (1.0 - push * 0.65) - 0.02;",
           "if (shown < 0.001) transformed = aTuft.xyz - vec3(0.0, 1.0, 0.0);",
-          "vBlade = aTint.rgb * mix(0.55, 1.75, t) * (0.72 + 0.32 * aRoot.z);",
+          "vBlade = aTint.rgb * mix(0.55, 1.75, t) * (0.72 + 0.32 * vary);",
+          "#ifdef TALL_GRASS",
+          "vBlade = mix(vBlade, vec3(0.33, 0.24, 0.115) * vary, stalk * smoothstep(0.35, 0.75, t) * 0.85);",
+          "#endif",
           "vBlade = mix(vBlade, aTint.rgb, smoothstep(0.55, 1.0, away));"].join("\n"));
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vBlade;")
@@ -457,19 +510,19 @@
   };
   Grass.prototype.setQuality = function (quality) {
     var self = this;
-    this.level = LEVELS[this.options.software ? "software" : quality];
+    this.level = this.levels[this.options.software ? "software" : quality];
     Object.keys(this.tiles).concat(this.free.map(function (tile, i) { return -1 - i; })).forEach(function (key) {
       var tile = self.tiles[key] || self.free[-1 - key];
       self.scene.remove(tile.mesh);
       tile.near.dispose(); tile.far.dispose();
     });
     this.tiles = {}; this.free = [];
-    this.capacity = Math.ceil(TILE * TILE * this.level.density);
+    this.capacity = Math.ceil(this.tile * this.tile * this.level.density);
     this.uniforms.uRadius.value = this.level.radius;
     this.queued = true;
   };
   Grass.prototype.createTile = function () {
-    var THREE = this.THREE, n = this.capacity;
+    var THREE = this.THREE, n = this.capacity, size = this.tile;
     var shared = {
       aTuft: new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4),
       aTint: new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4),
@@ -481,7 +534,7 @@
       g.setAttribute("normal", parts.position.clone());   // unused, but without it three.js shades flat
       Object.keys(shared).forEach(function (k) { g.setAttribute(k, shared[k]); });
       g.setIndex(parts.index);
-      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(TILE / 2, 0, TILE / 2), TILE);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, 0, size / 2), size);
       return g;
     }
     var tile = { shared: shared, near: geometry(this.nearParts), far: geometry(this.farParts), count: 0 };
@@ -492,16 +545,16 @@
   };
   Grass.prototype.fill = function (tile, cx, cz) {
     var o = this.options, out = this.out, r = tools.randomSource(Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663));
-    var x0 = cx * TILE, z0 = cz * TILE, baseY = o.heightAt(x0 + TILE / 2, z0 + TILE / 2), n = 0;
-    var clear = o.clearings(x0 + TILE / 2, z0 + TILE / 2, TILE * 0.75), low = 0, high = 0;
+    var x0 = cx * this.tile, z0 = cz * this.tile, baseY = o.heightAt(x0 + this.tile / 2, z0 + this.tile / 2), n = 0, wide = this.tile;
+    var clear = o.clearings(x0 + this.tile / 2, z0 + this.tile / 2, this.tile * 0.75), low = 0, high = 0;
     var tuft = tile.shared.aTuft.array, tint = tile.shared.aTint.array, slope = tile.shared.aSlope.array;
     var tufts = [];
     for (var i = 0; i < this.capacity; i++) {
-      var lx = r() * TILE, lz = r() * TILE, luck = r(), size = r(), turn = r(), shade = r();
+      var lx = r() * this.tile, lz = r() * this.tile, luck = r(), size = r(), turn = r(), shade = r();
       var x = x0 + lx, z = z0 + lz;
       o.sample(x, z, out);
       var lawn = smooth(0.15, 0.6, out.meadow) * (1 - 0.72 * smooth(0.25, 0.7, out.forest)), dune = out.dune;
-      if (luck > Math.max(lawn, dune)) continue;
+      if (o.tallGrass ? luck > smooth(0.1, 0.7, out.high) : luck > Math.max(lawn, dune)) continue;
       var blocked = false;
       for (var c = 0; c < clear.length && !blocked; c++) {
         blocked = clear[c].covers ? clear[c].covers(x, z) : Math.hypot(clear[c].x - x, clear[c].z - z) < clear[c].r;
@@ -511,10 +564,14 @@
       if (sx * sx + sz * sz > 0.8) continue;
       var tall = (0.22 + 0.42 * out.tall) * (0.65 + 0.7 * size), sandy = dune > lawn;
       if (sandy) tall = 0.34 + 0.30 * size;
+      if (o.tallGrass) tall = (0.75 + 0.55 * size) * (0.62 + 0.58 * out.high) * mix(0.12, 1, out.grown);
       var item = { order: turn * 37 % 1 * 0.8, tuft: [lx, y - baseY, lz, tall], tint: null, slope: [sx, sz] };
       low = Math.min(low, y - baseY); high = Math.max(high, y - baseY);
       var bright = (0.80 + shade * 0.40) * (1 - 0.35 * smooth(0.12, 0.6, out.forest)), dry = sandy ? 0.6 : smooth(0.84, 1, turn) * 0.7;
-      if (sandy) item.tint = [0.17 * bright, 0.19 * bright, 0.07 * bright, turn];
+      if (o.tallGrass) {
+        dry = clamp(out.dry + (shade - 0.5) * 0.5, 0, 1); bright = 0.8 + shade * 0.4;
+        item.tint = [mix(0.085, 0.235, dry) * bright, mix(0.150, 0.180, dry) * bright, mix(0.035, 0.070, dry) * bright, turn];
+      } else if (sandy) item.tint = [0.17 * bright, 0.19 * bright, 0.07 * bright, turn];
       else {
         item.tint = [mix(out.r * 0.47, 0.30, dry * 0.5) * bright, mix(out.g * 0.50, 0.25, dry * 0.5) * bright,
           mix(out.b * 0.26, 0.09, dry * 0.5) * bright, turn];
@@ -526,19 +583,19 @@
     n = tufts.length;
     tufts.forEach(function (item, i) { tuft.set(item.tuft, i * 4); tint.set(item.tint, i * 4); slope.set(item.slope, i * 2); });
     tile.orders = tufts.map(function (item) { return item.order; });
-    tile.count = n; tile.x = x0 + TILE / 2; tile.z = z0 + TILE / 2;
+    tile.count = n; tile.x = x0 + this.tile / 2; tile.z = z0 + this.tile / 2;
     tile.mesh.position.set(x0, baseY, z0);
     tile.mesh.updateMatrixWorld();
     [tile.near, tile.far].forEach(function (g) {
       g.boundingSphere.center.y = (low + high) / 2;
-      g.boundingSphere.radius = Math.hypot(TILE * 0.72, (high - low) / 2 + 1);
+      g.boundingSphere.radius = Math.hypot(wide * 0.72, (high - low) / 2 + 1.5);
     });
     Object.keys(tile.shared).forEach(function (k) { tile.shared[k].needsUpdate = true; });
   };
   /** Call every frame. all = true fills every missing tile at once. */
   Grass.prototype.update = function (x, y, z, all) {
     this.uniforms.uCenter.value.set(x, y, z);
-    var R = this.level.radius, reach = R + TILE * 0.71, key;
+    var R = this.level.radius, reach = R + this.tile * 0.71, key;
     var hereX = Math.floor(x / 2), hereZ = Math.floor(z / 2);
     if (!all && !this.queued && hereX === this.lastX && hereZ === this.lastZ) return;
     this.lastX = hereX; this.lastZ = hereZ;
@@ -548,11 +605,11 @@
         old.mesh.visible = false; this.free.push(old); delete this.tiles[key];
       }
     }
-    var missing = [], x0 = Math.floor((x - reach) / TILE), x1 = Math.floor((x + reach) / TILE);
-    var z0 = Math.floor((z - reach) / TILE), z1 = Math.floor((z + reach) / TILE);
+    var missing = [], x0 = Math.floor((x - reach) / this.tile), x1 = Math.floor((x + reach) / this.tile);
+    var z0 = Math.floor((z - reach) / this.tile), z1 = Math.floor((z + reach) / this.tile);
     for (var cx = x0; cx <= x1; cx++) {
       for (var cz = z0; cz <= z1; cz++) {
-        var d = Math.hypot((cx + 0.5) * TILE - x, (cz + 0.5) * TILE - z);
+        var d = Math.hypot((cx + 0.5) * this.tile - x, (cz + 0.5) * this.tile - z);
         if (d < reach && !this.tiles[cx + "," + cz]) missing.push([d, cx, cz]);
       }
     }
@@ -568,9 +625,9 @@
     for (key in this.tiles) {
       var tile = this.tiles[key], dist = Math.hypot(tile.x - x, tile.z - z);
       tile.mesh.visible = tile.count > 0;
-      tile.mesh.geometry = dist < this.level.near + TILE * 0.5 && this.level.near ? tile.near : tile.far;
+      tile.mesh.geometry = dist < this.level.near + this.tile * 0.5 && this.level.near ? tile.near : tile.far;
       /* Tufts beyond their vanishing distance (see createMaterial) are not drawn. */
-      var nearest = Math.max(0, dist - TILE * 0.71 - 3), last = (1 - nearest / R) * 1.7, from = 0, to = tile.count;
+      var nearest = Math.max(0, dist - this.tile * 0.71 - 3), last = (1 - nearest / R) * 1.7, from = 0, to = tile.count;
       while (from < to) { var middle = (from + to) >> 1; if (tile.orders[middle] < last) from = middle + 1; else to = middle; }
       tile.near.instanceCount = tile.far.instanceCount = from;
       if (!from) tile.mesh.visible = false;
@@ -580,9 +637,18 @@
   Grass.prototype.refresh = function (x, z, r) {
     for (var key in this.tiles) {
       var tile = this.tiles[key];
-      if (x == null || Math.hypot(tile.x - x, tile.z - z) < r + TILE) {
+      if (x == null || Math.hypot(tile.x - x, tile.z - z) < r + this.tile) {
         tile.mesh.visible = false; this.free.push(tile); delete this.tiles[key];
       }
+    }
+    this.queued = true;
+  };
+
+  /** Plant the tiles around a spot anew right away, for example after cutting there. */
+  Grass.prototype.replant = function (x, z, r) {
+    for (var key in this.tiles) {
+      var tile = this.tiles[key], at = key.split(",");
+      if (Math.abs(tile.x - x) < r + this.tile / 2 && Math.abs(tile.z - z) < r + this.tile / 2) this.fill(tile, +at[0], +at[1]);
     }
     this.queued = true;
   };
