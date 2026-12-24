@@ -211,6 +211,13 @@
       this.count++;
       return box;
     }
+    remove(box) {
+      for (var key in this.cells) {
+        var i = this.cells[key].indexOf(box);
+        if (i >= 0) this.cells[key].splice(i, 1);
+      }
+      this.count--;
+    }
     at(x, z) { return this.cells[Math.floor(x / CELL) + "," + Math.floor(z / CELL)]; }
     static top(b, lz) { return mix(b.y1, b.y2, clamp((lz + b.hz) / (2 * b.hz), 0, 1)); }
     /**
@@ -245,7 +252,7 @@
       for (var i = 0; i < list.length; i++) {
         var b = list[i], dx = x - b.x, dz = z - b.z, lx = dx * b.cos - dz * b.sin, lz = dx * b.sin + dz * b.cos;
         var ox = b.hx + radius - Math.abs(lx), oz = b.hz + radius - Math.abs(lz);
-        if (b.off || ox <= 0 || oz <= 0 || SolidBoxes.top(b, lz) <= y + STEP || b.y0 >= y + 1.65) continue;
+        if (b.off || ox <= 0 || oz <= 0 || SolidBoxes.top(b, lz) <= y + STEP || b.y0 >= y + 1.65 || b.slab && y < b.y0) continue;
         if (ox < oz) lx += lx < 0 ? -ox : ox; else lz += lz < 0 ? -oz : oz;
         x = b.x + lx * b.cos + lz * b.sin; z = b.z - lx * b.sin + lz * b.cos;
       }

@@ -101,6 +101,10 @@ assets, materials, lighting, vegetation, and performance optimization.
       its size on thick trunks; pixels drop before quality to hold 60 fps.
 - [x] Sea and lake beds of their own, with eelgrass, kelp and pondweed.
 - [x] Stones, stumps and lying trunks can be jumped onto.
+- [x] Modular building: snapping pieces in three materials, storeys, stairs, doors.
+- [ ] After fainting, wake up in a modular house too, not only in a hut.
+- [ ] Rebuild only the changed part of a big base (about 30 ms per placed piece at
+      144 pieces).
 - [ ] Measure the denser forest and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes.
 - [ ] Measure the grass cost on a real GPU and on phones.
