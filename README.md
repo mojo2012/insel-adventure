@@ -29,6 +29,8 @@ scree at the foot - overgrown with vines can be climbed safely with E and W/S as
 faces can be climbed too, but every metre a hold may break — more often
 when you are tired or in the rain — and the fall hurts with its height.
 Trails, ramps, saddles, fords and log bridges are the safer way.
+Up in the mountains natural rock arches span the slopes, two of them over a
+trail; you can walk through below, and each counts as a place to discover.
 E acts only inside a 120-degree sector in front of you; with no valid
 target in it the tool swings into empty air, never behind you.
 Whenever a tool is in hand, that sector shows on the ground as a
@@ -938,6 +940,9 @@ Three.js dependency and can be tested in Node.
   block sectors in height bands with overhangs, fissures, strata,
   shoulders, a broken crest and scree; `TowerRock` is one table of radii
   that mesh (near and far), collision, ground and climbing share
+- `assets/js/rock-arches.js` — `RockArch`: natural arches in the mountains, some
+  over a trail, all open to walk through; one solid field is shared by mesh,
+  collision, camera and the ground on top (domain, no DOM)
 - `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in
   and by the sea; own random sequence, instanced in sectors
 - `assets/js/distant-islands.js` — `DistantIslands`: the horizon

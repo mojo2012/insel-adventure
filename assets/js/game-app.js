@@ -2885,6 +2885,7 @@ function updateBoulderVisibility(cx, cz) {
 function updateDistantDetail(cx, cz) {
   seaRocks.userData.look(cx, cz);
   vineRocks.look(cx, cz);
+  rockArches.look(cx, cz);
   wrecks.forEach(function (w) { w.group.visible = Math.hypot(w.x - cx, w.z - cz) < 700; });
 }
 (function plantStoneFields() {
@@ -3626,7 +3627,7 @@ function sampleGround(x, z, out) {
   out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
   /* Marram grass in small clumps on the upper beach. */
   out.dune = 0;
-  if (waterDepthAt(x, z) > 0.02 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || vineRocks && vineRocks.near(x, z, -0.6) || bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
+  if (waterDepthAt(x, z) > 0.02 || nodeCells && nodeCovers(x, z) || places && places.bare(x, z) || rockNear(x, z, -0.6) || bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
   if (at(groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
     var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
     /* Clumps between the stones, thicker away from the middle of a trail. */
@@ -4678,6 +4679,28 @@ var vineRocks = IA.VineRocks.create(THREE, {
 });
 scene.add(vineRocks.group);
 vineRocks.rocks.forEach(function (rock) { forestStreamer.exclusions.push({ x: rock.x, z: rock.z, r: rock.reach + 3.5 }); });
+/* Natural arches in the mountains to walk through (rock-arches.js). */
+var rockArches = IA.RockArches.create(THREE, {
+  world: {
+    ground: groundH, peaks: PEAKS, trails: terrain.trails, least: H(24), count: Math.max(4, Math.min(10, config.areaCount(6))),
+    free: function (x, z, radius, foot) {
+      var ri = riverInfo(x, z), free = true;
+      if (inLake(x, z, 8 + radius) || ri && ri.dist < 14 + radius || foot && trailDist(x, z) < 1.2 + radius || landmarkDist(x, z) < 45 ||
+          siteTaken(x, z, 8 + radius) || vineRocks.near(x, z, 10) || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(330)) return false;
+      collisionGrid.near(x, z, function (c) { if (IA.CollisionGrid.distance(c, x, z) < radius + 0.8) free = false; });
+      return free && nodes.every(function (n) { return Math.hypot(n.x - x, n.z - z) > radius + 0.8; });
+    }
+  },
+  rockMaterial: nature.rockMaterial(0x9a9184, H(118), { mossScale: 0.8 })
+});
+scene.add(rockArches.group);
+rockArches.arches.forEach(function (a) {
+  /* No tree in the feet, in the way through or in front of it. */
+  for (var u = -1; u <= 1; u += 0.5) forestStreamer.exclusions.push({ x: a.x + a.c * a.reach * u, z: a.z + a.s * a.reach * u, r: 5 });
+  for (var v = -9; v <= 9; v += 6) forestStreamer.exclusions.push({ x: a.x - a.s * v, z: a.z + a.c * v, r: 4.5 });
+});
+/** Does a tall rock or the foot of an arch stand here? */
+function rockNear(x, z, margin) { return !!vineRocks && !!(vineRocks.near(x, z, margin) || rockArches && rockArches.near(x, z, margin)); }
 var filledPits = terrain.fillRiverPits();
 /* The rivers as they really lie in the finished land (river-surface.js). The
    world was laid out with the planned levels; from here on these count. */
@@ -4710,7 +4733,8 @@ logBridges.forEach(function (bridge) {
 function bridgeNear(x, z, margin) { return !!logBridges && logBridges.some(function (b) { return b.near(x, z, margin); }); }
 /** Bridge deck or top of a tall rock under feet at height y, else null. */
 function raisedFloorAt(x, z, y) {
-  var floor = vineRocks.floorAt(x, z, y);
+  var floor = vineRocks.floorAt(x, z, y), arch = rockArches.floorAt(x, z, y);
+  if (arch !== null && (floor === null || arch > floor)) floor = arch;
   logBridges.forEach(function (b) {
     var deck = b.floorAt(x, z, y);
     if (deck !== null && (floor === null || deck > floor)) floor = deck;
@@ -4783,7 +4807,7 @@ waterCourse.plan.stones.forEach(function (q, i) {
   function plant(x, z, level) {
     var y = groundH(x, z);
     if (y > level + 0.5 || y < level - 0.95 || y < 0.5) return;
-    if (siteTaken(x, z, 1) || bridgeNear(x, z, 3.5) || trailDist(x, z) < 4 || nodeCovers(x, z) || vineRocks.near(x, z, 0)) return;
+    if (siteTaken(x, z, 1) || bridgeNear(x, z, 3.5) || trailDist(x, z) < 4 || nodeCovers(x, z) || rockNear(x, z, 0)) return;
     var wide = 1.7 + rrng() * 1.0;
     reedBeds.add(x, z, [addInstance("reed", x, y - 0.1, z,
       qEuler((rrng() - 0.5) * 0.18, rrng() * 6, (rrng() - 0.5) * 0.18),
@@ -4842,7 +4866,7 @@ var bankStats = { reeds: 0, scree: 0, mediumRocks: 0, boulders: 0, stoneNodes: 0
     function clear(x, z, margin, fordLimit) {
       if (siteTaken(x, z, 1) || bridgeNear(x, z, margin) ||
           trailDist(x, z) < margin || nodeCovers(x, z) ||
-          vineRocks.near(x, z, 0) || landmarkDist(x, z) < 26 ||
+          rockNear(x, z, 0) || landmarkDist(x, z) < 26 ||
           Math.hypot(x - SPAWN.x, z - SPAWN.z) < 42) return false;
       var ri = riverInfo(x, z);
       return !(ri && ri.ford > fordLimit);
@@ -5005,7 +5029,7 @@ var bankStats = { reeds: 0, scree: 0, mediumRocks: 0, boulders: 0, stoneNodes: 0
 
 /* Mud, morass, bog and gravel (soft-ground.js): only the surface changes, so
    everything planted so far keeps its place. */
-var softGround = IA.SoftGround.onIsland(terrain, function (x, z) { return bridgeNear(x, z, 3) || vineRocks.near(x, z, 1) ? 0 : 1; });
+var softGround = IA.SoftGround.onIsland(terrain, function (x, z) { return bridgeNear(x, z, 3) || rockNear(x, z, 1) ? 0 : 1; });
 /* Reeds stand in the morass too; last again, see plantReedBelts. */
 (function plantMireReeds() {
   var mrng = mulberry(77003), soft = {};
@@ -5366,6 +5390,8 @@ places.buildAll();
 var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {
   /* Only counts for those who stand on top. */
   return { name: ["der Rankenfels", "der Papageienfels", "der Himmelsstein"][i], x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.reach + 1, found: false };
+}), rockArches.arches.map(function (a, i) {
+  return { name: ["das Felsentor", "der Windbogen", "das Steinauge", "der Adlerbogen", "das Wolkentor", "der Mondbogen", "das Drachentor", "der Echobogen", "das Himmelstor", "der Riesenbogen"][i], x: a.x, z: a.z, r: 13, found: false };
 }));
 
 /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
@@ -5380,7 +5406,7 @@ var parts = IA.BuildingMode.create(THREE, {
 function partBlocked(x, z, y, radius) {
   if (forestStreamer.hasTreeWithin(x, z, radius + 0.3)) return "Ein Baum steht im Weg. Fälle ihn zuerst.";
   var spot = { x: x, z: z }, why = null;
-  if (bridgeNear(x, z, radius) || vineRocks.near(x, z, radius + 0.4)) return "Hier ist kein Platz.";
+  if (bridgeNear(x, z, radius) || rockNear(x, z, radius + 0.4)) return "Hier ist kein Platz.";
   collisionGrid.near(x, z, function (c) {
     if (!c.soft && !c.fallen && IA.CollisionGrid.distance(c, x, z) < radius) why = "Hier steht etwas im Weg.";
   });
@@ -5429,7 +5455,7 @@ var wildlife = IA.Wildlife.create(THREE, {
   passable: function (x, z, animal) {
     var rules = animal.rules, free = true, h = groundH(x, z);
     if (h < 0.5 || waterDepthAt(x, z) > 0.25 || groundSlope(x, z) > rules.slope && Math.abs(h - groundH(animal.x, animal.z)) > 0.02) return false;
-    if (!places.boxes.open(x, h + 0.75, z, rules.radius) || vineRocks.near(x, z, rules.radius)) return false;
+    if (!places.boxes.open(x, h + 0.75, z, rules.radius) || rockNear(x, z, rules.radius)) return false;
     if (huts.some(function (hut) { return Math.hypot(hut.x - x, hut.z - z) < 5.5; })) return false;
     /* Something solid is only in the way when the step leads further into it. */
     collisionGrid.near(x, z, function (c) {
@@ -9383,7 +9409,7 @@ function rockFaceHere() {
   if (places.floorAt(S.px, S.pz, S.py + 0.2) !== null ||
       raisedFloorAt(S.px, S.pz, S.py + 0.2) !== null) return null;
   if (places.caveAt(S.px, S.pz, S.py) || parts.near(S.px, S.pz, 2.2)) return null;
-  if (vineRocks.near(S.px, S.pz, 2.0)) return null;
+  if (rockNear(S.px, S.pz, 2.0)) return null;
   if (waterDepthAt(S.px, S.pz) > 0.25) return null;
   var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
   var h0 = groundH(S.px, S.pz);
@@ -10783,7 +10809,7 @@ function spotValid(spot, key) {
   if (groundSlope(spot.x, spot.z) > 0.72) return false;
   if (forestStreamer.hasTreeWithin(spot.x, spot.z, radius + 1.1)) return false;
   /* Do not build into other buildings, holes, rocks or trees. */
-  if (vineRocks.near(spot.x, spot.z, radius + 0.6) || bridgeNear(spot.x, spot.z, radius)) return false;
+  if (rockNear(spot.x, spot.z, radius + 0.6) || rockArches.at(spot.x, spot.z, radius) || bridgeNear(spot.x, spot.z, radius)) return false;
   var i;
   if (anyNear(campfires, spot, radius + 2.2)) return false;
   for (i = 0; i < huts.length; i++) {
@@ -12954,7 +12980,7 @@ function digBlockReason(spot, opts) {
     }
     var soft = softGround.at(spot.x, spot.z);
     if (Math.max(soft.mire, soft.bog) > 0.4) return "Im Sumpf läuft jedes Loch sofort zu — suche dir festen Boden.";
-    if (vineRocks.near(spot.x, spot.z, 1.4)) return DIG_BLOCK_REASONS.rock;
+    if (rockNear(spot.x, spot.z, 1.4)) return DIG_BLOCK_REASONS.rock;
     if (bridgeNear(spot.x, spot.z, 1)) return "Unter der Brücke kannst du nicht graben.";
   }
   var kind = IA.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
@@ -14686,6 +14712,7 @@ function applySave(d) {
   S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
   /* Saves from before the rocks existed may have buildings in their place. */
   vineRocks.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes, furnaces, kilns, forges, smokehouses, saltPans), 1);
+  rockArches.giveWay([].concat(huts, mats, beds, wells, cabinets, campfires, holes, furnaces, kilns, forges, smokehouses, saltPans), 1);
   /* In a world that has changed since, no tree may stand in a building. */
   if (!sameWorld) treeRegistry.forEach(function (tree) {
     if (tree.removed || tree.felled || !huts.concat(beds, wells, cabinets, campfires, mats, furnaces, kilns, forges, smokehouses, saltPans).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
@@ -16138,6 +16165,7 @@ function movePlayer(toX, toZ, dt) {
     at = collideHutWalls(at.x, at.z);
     at = places.resolve(at.x, at.z, S.py, 0.42, stance.height);
     at = vineRocks.resolve(at.x, at.z, S.py, 0.42);
+    at = rockArches.resolve(at.x, at.z, S.py, 0.42, stance.height);
     logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, S.py, 0.35, S.swimming ? 1.2 : 1.7); });
     x = at.x; z = at.z;
   }
@@ -17293,6 +17321,7 @@ function chaseCam(dt, slowOrbit) {
     var eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = S.py + 1.7 - down + Math.sin(S.pitch) * d - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
     var free = places.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
     free = vineRocks.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
+    free = rockArches.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
     camReach = free < camReach ? free : Math.min(free, camReach + dt * 7);
     if (camReach < reach - 0.01) {
       camera.position.set(S.px + vx / reach * camReach, eyeY + vy / reach * camReach, S.pz + vz / reach * camReach);
