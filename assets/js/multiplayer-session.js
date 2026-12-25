@@ -326,7 +326,7 @@
           fishing: false, reeling: false, bite: false
         });
         if (!s.swim && !s.dive && !s.rest) {
-          tracks.follow(remote.walker, { parts: remote.parts, animation: remote.animation, y: s.y, face: s.face, grounded: s.ground, low: s.low });
+          tracks.follow(remote.walker, { parts: remote.parts, animation: remote.animation, x: s.x, y: s.y, z: s.z, face: s.face, grounded: s.ground, low: s.low });
         }
       });
     }

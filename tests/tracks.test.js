@@ -36,3 +36,24 @@ test("standing and flying leave nothing, landing leaves both feet", () => {
   assert.deepEqual(walker.step(still), ["L", "R"]);
   assert.deepEqual(walker.step(still), []);
 });
+
+test("crawling lays a trail without gaps, rounded off at both ends", () => {
+  const trail = new Tracks.Trail(), pieces = [];
+  for (let i = 0; i <= 100; i++) pieces.push(...trail.step(Math.sin(i / 40) * 2, i * 0.02));
+  pieces.push(...trail.end());
+  assert.deepEqual(pieces.map((p) => p.cap), [true, ...pieces.slice(2).map(() => false), true]);
+  const laid = pieces.slice(1, -1), end = (p, way) => [p.x + Math.sin(p.face) * p.size * way, p.z + Math.cos(p.face) * p.size * way];
+  laid.slice(1).forEach((piece, i) => {
+    const [ax, az] = end(laid[i], 0.5), [bx, bz] = end(piece, -0.5);
+    assert.ok(Math.hypot(ax - bx, az - bz) < 1e-9);
+    assert.ok(Math.abs(piece.from - laid[i].from - laid[i].size) < 1e-9);
+  });
+  assert.deepEqual(trail.end(), []);
+});
+
+test("a jump to another place does not draw a trail across the island", () => {
+  const trail = new Tracks.Trail();
+  trail.step(0, 0);
+  assert.deepEqual(trail.step(300, 40), []);
+  assert.deepEqual(trail.end(), []);
+});
