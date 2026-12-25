@@ -168,7 +168,7 @@
       f.body = block();
       (functions[f.name] || (functions[f.name] = [])).push(f);
     }
-    return { globals: globals, functions: functions };
+    return { globals: globals, functions: functions, words: new Set(t) };
   }
 
   function returns(s) {
@@ -215,13 +215,13 @@
   /**
    * One stage of a shader while Three.js puts its nodes together.
    * names: nodes, or objects with nodes as fields, for the names Three.js
-   * provides; uniforms: { name: { value } }; geometry: for its attributes.
+   * provides; hold: { name: type } of those that are computed; uniforms: { name: { value } }; geometry: for its attributes.
    */
   class Program {
     constructor(THREE, tree, options) {
       this.THREE = THREE; this.T = THREE.TSL; this.tree = tree; this.uniforms = options.uniforms || {};
       this.geometry = options.geometry; this.names = options.names || {}; this.hooks = options.hooks || {};
-      this.topDown = !!options.topDown;
+      this.topDown = !!options.topDown; this.hold = options.hold || {};
       this.scope = Object.create(null);
       this.begun = false;
       this.count = 0;   // from the start every time: equal text shares one pipeline
@@ -234,6 +234,13 @@
     begin() {
       if (this.begun) return;
       this.begun = true;
+      /* Three.js keeps a computed node where it is first used. Inside an if
+         the value would be missing for everything after it. */
+      Object.keys(this.hold).forEach(function (name) {
+        if (!this.tree.words.has(name)) return;
+        this.scope[name] = this.variable(name, this.hold[name]);
+        this.scope[name].assign(this.names[name]);
+      }, this);
       this.tree.globals.forEach(function (d) { this.global(d); }, this);
     }
     global(d) {

@@ -31,6 +31,11 @@ Differences to remember:
 - Pictures that were drawn are stored from the top down, and depth runs from 0
   to 1. The first is handled in `glsl-nodes.js`, the second by `ndcDepth()` in
   `atmosphere.js` (`#ifdef WEBGPU`).
+- Three.js keeps a computed node where it is first used. If that is inside an
+  `if`, everything after it reads zero. Computed names that shaders share belong
+  into `hold` of `Program`.
+- Low quality also goes through the last pass, so the picture is a little darker
+  towards its edges than with WebGL.
 - Instanced geometry needs a finite `instanceCount`.
 - Points are drawn as instanced squares; WebGPU only knows points of one pixel.
 - Pixels can only be read back later (`bakeStandIn` in `nature-models.js`).

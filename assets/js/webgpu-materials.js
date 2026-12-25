@@ -188,7 +188,7 @@
       var THREE = this.THREE, T = THREE.TSL, object = this.builder.object, geometry = this.builder.geometry;
       var names = Object.assign(this.names(), { gl_VertexID: T.int(T.vertexIndex), positionLocal: T.positionLocal });
       this.at = names.gl_Position = T.property("vec4", "clipAt"); this.dot = names.gl_PointSize = T.property("float", "dotSize");
-      var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, hooks: hooks, topDown: this.topDown });
+      var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, hold: object.isInstancedMesh ? { instanceMatrix: "mat4" } : {}, hooks: hooks, topDown: this.topDown });
       ["position", "normal", "uv", "color"].forEach(function (name) { names[name] = function () { return program.attribute(name, name === "uv" ? "vec2" : "vec3"); }; });
       if (object.isInstancedMesh) {
         names.instanceMatrix = instanceMatrix(THREE, object.instanceMatrix);
@@ -220,7 +220,7 @@
       this.light = names.reflectedLight = {};
       ["directDiffuse", "directSpecular", "indirectDiffuse", "indirectSpecular"].forEach(function (k) { names.reflectedLight[k] = T.property("vec3", k + "Sum"); });
       if (sun) names.directionalLights = [sunNodes(THREE)];
-      this.program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.fragmentShader, this.defines), { uniforms: this.uniforms, geometry: this.builder.geometry, names: names, hooks: hooks, topDown: this.topDown });
+      this.program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.fragmentShader, this.defines), { uniforms: this.uniforms, geometry: this.builder.geometry, names: names, hold: { vViewPosition: "vec3", vNormal: "vec3" }, hooks: hooks, topDown: this.topDown });
       return this.program;
     }
   }
@@ -323,7 +323,7 @@
       var pixel = T.property("vec4", "hazy"), names = { cameraPosition: T.cameraPosition, viewMatrix: T.cameraViewMatrix, gl_FragColor: pixel, vFogView: T.positionView };
       pixel.assign(T.output);
       var tree = treeOf("#include <fog_pars_fragment>\nvoid main() {\n#include <tonemapping_fragment>\n}", { USE_FOG: "1", HAZE_ONLY: "1" });
-      new InselAdventure.GlslNodes.Program(THREE, tree, { uniforms: shared.uniforms, names: names }).main();
+      new InselAdventure.GlslNodes.Program(THREE, tree, { uniforms: shared.uniforms, names: names, hold: { vFogView: "vec3" } }).main();
       return pixel;
     })();
   }
