@@ -462,6 +462,7 @@
       this.applyDetail();
       /** Draws the shadow map of the sun, see sun-shadow.js. */
       this.shadow = new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
+      this.order = new InselAdventure.DrawOrder(THREE, renderer);
       this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
       this.plain = false;
@@ -713,6 +714,7 @@
     render(camera) {
       var far = camera.far;
       this.updateShadow();
+      this.order.update(this.scene.children, camera.position);
       camera.far = Math.min(far, this.sightRange(camera));
       if (camera.far !== far) camera.updateProjectionMatrix();
       this.sky.visible = !this.sheltered && camera.far !== DIVE_SIGHT;

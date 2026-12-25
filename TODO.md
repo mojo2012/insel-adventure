@@ -215,24 +215,23 @@ Open:
       bands keep early-Z. Needs separate materials (more draw calls): measure
       on a real phone GPU first.
 - [ ] Evaluate `samples: 4/2` MSAA on the `HalfFloatType` target on a real GPU.
-- [ ] Upscaling: draw the island with about 40 % fewer pixels, then enlarge and
-      sharpen the picture in the final pass (in the manner of FSR 1). HUD and
-      text stay at full resolution. Likely the largest gain left, because
-      pixels are the limit on the slow Mac. Compare pictures of grass, leaves
-      and distant trees first: they suffer most.
-- [ ] Cut leaves overlap a lot in the forest at high quality: 2.1 of the 2.9
-      times each pixel is shaded there. Tighter leaf cards, or drawing near
-      crowns first.
-- [ ] Rocks overlap at the crags (1.25 times per pixel on their own): draw them
-      near to far, so hidden ones are rejected before shading.
+- [ ] Tighter leaf cards: even near to far, cut leaves are shaded about twice
+      per pixel in the forest at high quality.
 
 How often each pixel is shaded (three places, discarded leaf pixels not
-counted): 1.3-2.1 times on low, 1.7-2.9 on high. The ground covers about half
+counted), before that: 1.3-2.1 times on low, 1.7-2.9 on high. The ground covers about half
 of the picture. So hidden surfaces are not the main cost outside the forest;
 the number of pixels and the work for each one are.
 
 Done or settled later:
 
+- [x] Upscaling (`upscale.js`): 60 % of the pixels on medium, 36-60 % on low
+      (large screens), then enlarged along the edges. Software renderer:
+      22-27 % less time on medium.
+- [x] Near before far (`draw-order.js`) and crags after the ground, which hides
+      most of them: pixels shaded 2.9 -> 1.9 times at the crags, 2.9 -> 2.6 in
+      the forest (high quality), same picture, 7-26 % less time. Sorting the
+      leaves within a crown gained only 1 % and is not used.
 - [x] Large map and end screens draw at most about 30 pictures a second. The
       simulation is left alone (0.9 ms per frame on the start screen), and so is the start
       screen, because there the frame governor finds the right quality.

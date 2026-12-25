@@ -204,23 +204,27 @@
         view.matrixAutoUpdate = view.visible = false;
         view.count = 0;
         view.userData.shadowShare = source.userData.shadowShare;
-        view.userData.source = source; view.userData.picked = [];
+        view.renderOrder = source.renderOrder;
+        view.userData.source = source; view.userData.picked = []; view.userData.members = [];
         this.scene.add(view);
         chunk.views.push(view);
         return view;
       }
       /** Chooses again what a view draws; picked instances are copied to the front. */
       pickView(view, cx, cz) {
-        var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, picked = view.userData.picked, count = 0, same = !view.userData.stale;
+        var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, members = view.userData.members, count = 0, same = !view.userData.stale;
         for (var i = 0, n = view.userData.source.count; i < n; i++) {
           var d = Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz);
           if (!(role ? lodNeeded(role, d - margin, d + margin) : reach > 0 ? d < reach : d >= -reach)) continue;
-          if (picked[count] !== i) { picked[count] = i; same = false; }
+          if (members[count] !== i) { members[count] = i; same = false; }
           count++;
         }
-        if (picked.length !== count) { picked.length = count; same = false; }
+        if (members.length !== count) { members.length = count; same = false; }
         /* Standing still or walking a few steps mostly changes nothing. */
-        if (same) view.visible = count > 0; else this.copyView(view);
+        if (same) { view.visible = count > 0; return; }
+        function far(i) { return Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz); }
+        view.userData.picked = members.slice().sort(function (a, b) { return far(a) - far(b); });   // near ones hide far ones
+        this.copyView(view);
       }
       copyView(view) {
         var source = view.userData.source, picked = view.userData.picked;
@@ -308,6 +312,7 @@
           }
           mesh.castShadow = !!def.cast;
           mesh.receiveShadow = !!def.receive;
+          if (def.close) mesh.renderOrder = InselAdventure.DrawOrder.CRAGS;
           mesh.userData.shadowShare = share;
           mesh.boundingSphere =
             chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();

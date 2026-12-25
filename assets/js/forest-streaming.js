@@ -359,6 +359,7 @@
               if ((!entry.felled || InselAdventure.TreeSpecies.FOOT_PARTS[part]) && lodNeeded(lod.role, entry.camDist - margin, entry.camDist + margin)) picked.push(i);
             });
             if (!picked.length) return;
+            picked.sort(function (a, b) { return data.entries[a].camDist - data.entries[b].camDist; });   // near ones hide far ones
             var mesh = new THREE.InstancedMesh(lod.geo, lod.material, picked.length);
             var fade = game.fading.ensureFadeAttribute(mesh, picked.length, part), colors = new Float32Array(picked.length * 3);
             picked.forEach(function (from, to) {

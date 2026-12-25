@@ -946,6 +946,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/view-culling.js` — `ViewCulling`: tests blocks of trees, plants and
   rocks against the picture with a box around the instances they really hold,
   instead of the wide sphere Three.js uses.
+- `assets/js/draw-order.js` — `DrawOrder`: draws near things before far ones and
+  the crags after the ground that hides most of them, so fewer pixels are
+  shaded twice.
 - `assets/js/sun-shadow.js` — `SunShadow`: the shadow map of the sun, with the
   player drawn enlarged in a corner of it. What
   stands still is drawn in four shares, one per picture, into a second map;
