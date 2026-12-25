@@ -1592,7 +1592,7 @@ window.addEventListener("pageshow", function (e) {
 });
 
 var input = IA.PlayerInput.create({
-  holdState: work.holdState, holdPress: work.holdPress, holdRelease: work.holdRelease, armHold: work.armHold, clamp, camera, renderer,
+  holdState: work.holdState, holdPress: work.holdPress, holdRelease: work.holdRelease, armHold: work.armHold, workAct: work.act, clamp, camera, renderer,
   get softwareRenderer() { return softwareRenderer; }, isBound, atmosphere, hungerBy, updateChunkVisibility: instancing.updateChunkVisibility,
   refreshLocalGround: meadow.refreshLocalGround, player, setInputMode: aiming.setInputMode, places, S, parts, TOOLS, TOOL_ORDER,
   initAudio: sound.initAudio, noiseBurst: sound.noiseBurst, sfx: sound.sfx, get helpOpen() { return dialogs.helpOpen; },
@@ -1605,7 +1605,7 @@ var input = IA.PlayerInput.create({
   teleportToWaypoint,
   refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim,
   startBowDraw: hunting.startBowDraw, cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw,
-  canAim: hunting.canAim, startAim: hunting.startAim, cancelAim: hunting.cancelAim, releaseAim: hunting.releaseAim, eat: gathering.eat,
+  canAim: hunting.canAim, startAim: hunting.startAim, cancelAim: hunting.cancelAim, releaseAim: hunting.releaseAim, releaseClick: hunting.releaseClick, eat: gathering.eat,
   closeFind: finds.closeFind, findOpen: finds.findOpen, toggleTorch: finds.toggleTorch, endFishing: angling.endFishing, MOVES: work.MOVES,
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,

@@ -77,7 +77,7 @@
        when game stands close in front (interaction-prompt). */
     var bowAim = {
       draw: new InselAdventure.BowAim.Draw(), source: null, kind: null,
-      elevation: 0.05, releasedAt: 0
+      elevation: 0.05, releasedAt: 0, loose: false
     };
     function bowDrawing() { return bowAim.draw.drawing; }
     function canAim(kind) {
@@ -109,6 +109,7 @@
       bowAim.kind = kind;
       bowAim.elevation = 0.05;
       bowAim.source = source;
+      bowAim.loose = false;
       bowAim.draw.start();
       noiseBurst(0.10, kind === "bow" ? 1500 : 1100, 0.05);
       return true;
@@ -271,6 +272,12 @@
       game.saving.saveGame("action");
       return true;
     }
+    /** The mouse button is up: a mere click still draws far enough for a real shot. */
+    function releaseClick() {
+      if (!bowDrawing()) return;
+      if (bowAim.draw.held < InselAdventure.BowAim.CLICK_DRAW) bowAim.loose = true;
+      else releaseAim();
+    }
     function releaseBowDraw() { return releaseAim(); }
     /** A shot from another player: show the flight, resolve nothing. */
     function remoteShot(shot) {
@@ -304,6 +311,7 @@
           : "Die Arme zittern — du senkst den Bogen. Ruhe dich aus (Taste X).");
         return;
       }
+      if (bowAim.loose && bowAim.draw.held >= InselAdventure.BowAim.CLICK_DRAW) { releaseAim(); return; }
       updateTrajectory(tNow);
     }
     function nearestAnimal(maxDist, frontOnly) {
@@ -621,7 +629,7 @@
     return {
       get projectiles() { return projectiles; }, set projectiles(value) { projectiles = value; },
       get thrownSpear() { return thrownSpear; }, set thrownSpear(value) { thrownSpear = value; }, projectileMesh, bowAim, bowDrawing, canBowAim,
-      startBowDraw, cancelBowDraw, releaseBowDraw, canAim, startAim, cancelAim, releaseAim, startSpearAim, remoteShot, updateBowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, butcher, throwSpear,
+      startBowDraw, cancelBowDraw, releaseBowDraw, canAim, startAim, cancelAim, releaseAim, releaseClick, startSpearAim, remoteShot, updateBowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, butcher, throwSpear,
       thrustSpear, stuckArrowNear, retrieveArrow, retrieveSpear, updateProjectiles
     };
   }

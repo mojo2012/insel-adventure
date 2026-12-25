@@ -19,9 +19,17 @@
        and only then plays a movement of player-animation.js; onImpact
        runs when the tool or hand does its work. Fresh movement input
        before the impact cancels the approach and the swing alike.
+       Started by a click (act("mouse")) the player only turns, no step.
        target: { x, z, r radius, height above the feet, stay }. */
     var MOVES = InselAdventure.PlayerAnimation.ACTIONS;
     var playerAction = null;
+    /* A click works from where the player stands; E steps up to the target. */
+    var stay = false;
+    /** interact() for one press; source "mouse" never moves the player. */
+    function act(source) {
+      stay = source === "mouse";
+      try { interact(source); } finally { stay = false; }
+    }
     function beginAction(type, target, onImpact) {
       if (MOVES[type].upper) {
         if (playerAction && !MOVES[playerAction.type].upper) return;
@@ -33,7 +41,7 @@
       var reach = InselAdventure.PlayerAnimation.reachFor(type, target && target.r || 0);
       playerAction = {
         type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false,
-        walk: target && !target.stay ? 2.6 : 0, turned: 0, stuck: 0, pace: 0, wantHeld: null, distance: reach.distance,
+        walk: target && !target.stay && !stay ? 2.6 : 0, source: stay ? "mouse" : undefined, turned: 0, stuck: 0, pace: 0, wantHeld: null, distance: reach.distance,
         height: target && target.height, hitX: target ? target.x : S.px, hitZ: target ? target.z : S.pz
       };
     }
@@ -83,7 +91,7 @@
         busy: false, blocked: false
       })) { InselAdventure.HoldAction.stop(holdState); return; }
       var kind = holdState.kind;
-      interact();
+      act(holdState.sources.mouse ? "mouse" : undefined);
       /* Denied (stamina, target spent) or turned into something else:
          stop instead of retrying every frame. */
       if (!playerAction || playerAction.kind !== kind) InselAdventure.HoldAction.stop(holdState);
@@ -151,7 +159,7 @@
       }
       if (playerAction !== a) return;
       if (a.type === "build" && a.t >= 0.6 && (crafting.activeBuild || parts.job)) { a.t -= 0.6; a.done = false; }
-      else if (a.again && a.t >= move.free) { playerAction = null; game.prompt.nearestInteract(); if (S.nearAction && S.nearAction.kind === a.kind) interact(); }
+      else if (a.again && a.t >= move.free) { playerAction = null; game.prompt.nearestInteract(); if (S.nearAction && S.nearAction.kind === a.kind) act(a.source); }
       else if (a.t >= move.duration) playerAction = null;
     }
     function toggleBuild(force) {
@@ -168,7 +176,7 @@
     }
 
     return {
-      MOVES, get playerAction() { return playerAction; }, set playerAction(value) { playerAction = value; }, beginAction, actionBusy, holdState,
+      MOVES, get playerAction() { return playerAction; }, set playerAction(value) { playerAction = value; }, beginAction, actionBusy, act, holdState,
       holdPress, holdRelease, armHold, stepHoldAction, stepAction, toggleBuild
     };
   }

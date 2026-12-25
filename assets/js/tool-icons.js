@@ -1,0 +1,104 @@
+/**
+ * Insel Adventure - the pictures of the tools and weapons.
+ *
+ * Every tool has a silhouette of its own that still reads at 26 pixels: the
+ * part that does the work is drawn too large, everything has the same ink
+ * outline, and tools that resemble each other (shovel and trowel, knife and
+ * machete, sickle and scythe, the saws) differ in posture and shape. They are
+ * drawings of the field book: sepia ink, hatching and thin, dull washes.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  var WOOD = "#8a5a33", PALE = "#b58a58", STEEL = "#aeb0a4", DARK = "#74756c", EDGE = "#efe5c9", INK = "#33241a", RUST = "#9b4a30";
+
+  /** A shape with the ink outline of the group. */
+  function shape(d, fill) { return '<path d="' + d + '" fill="' + fill + '"/>'; }
+  /** A line without outline: grain, gleam, edge. */
+  function line(d, color, width) { return '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + (width || 1.6) + '"/>'; }
+  /** A line with outline: shafts and wires. */
+  function bar(d, color, width) { return line(d, INK, width + 3.4) + line(d, color, width); }
+  /** Pen strokes on the side away from the light. */
+  function hatch(d) { return '<path d="' + d + '" fill="none" stroke-width="1" stroke-opacity=".62"/>'; }
+  function icon(body, turn) {
+    return '<svg width="30" height="30" viewBox="-2 -2 52 52"><g stroke="' + INK + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"' +
+      (turn ? ' transform="translate(2.4 2.4) scale(.9) rotate(' + turn + ' 24 24)"' : "") + ">" + body + "</g></svg>";
+  }
+
+  InselAdventure.ToolIcons = {
+    hand: icon(
+      shape("M15 45C14 38 6 33 4 27c-1-4 4-5 6-2l4 5V11c0-4 6-4 6 0V6c0-4 6-4 6 0v4c0-4 6-4 6 0v5c0-4 6-4 6 0v16c0 6-3 8-4 14z", "#cfa27a") +
+      line("M20 11v12M26 10v13M32 15v9", INK, 1.5) + line("M18 33c5-3 11-3 15 0", "#8f6240", 1.6) +
+      hatch("M29 40l5-9M25 42l4-7M33 38l3-6")),
+    axe: icon(
+      shape("M23 1h6c0 14-1 24 2 36l3 8c-3 3-7 3-9 0-2-10-2-28-2-44z", WOOD) + line("M26 25c0 6 1 11 3 17", PALE, 1.6) +
+      shape("M34 5v14H22C16 19 11 23 6 30-1 21-1 8 6-1 11 3 16 5 22 5z", STEEL) + shape("M34 5h5v14h-5z", DARK) +
+      shape("M6-1C-1 8-1 21 6 30l3-4C4 18 4 10 9.5 1.5z", EDGE) + line("M23 8.5v7", DARK, 2) +
+      hatch("M13 14l-4 9M17 12l-5 13M21 12l-4 7M30 11l-2 7M33 11l-2 7"), 14),
+    shovel: icon(
+      bar("M24 10v16", WOOD, 4) + shape("M12-1h24v4c0 5-5 9-12 9S12 8 12 3zM17 3c0 3 3 4.5 7 4.5S31 6 31 3z", PALE).replace("/>", ' fill-rule="evenodd"/>') +
+      shape("M9 22h10l2-3h6l2 3h10v11c0 7-8 12-15 16C17 45 9 40 9 33z", STEEL) + line("M24 22v14", DARK, 3) + line("M13 26v7c0 4 3 6.5 6 8.5", EDGE, 2.4) +
+      line("M10 23.5h8M30 23.5h8", INK, 2.4) +
+      hatch("M34 27l-7 7M36 30l-9 9M36 34l-9 8M33 40l-6 4"), 28),
+    hammer: icon(
+      shape("M21 16h6v29h-6z", WOOD) + line("M24 21v21", PALE, 1.4) +
+      shape("M5 4h38v15H5z", STEEL) + shape("M5 4h7v15H5zM36 4h7v15h-7z", DARK) + line("M14.5 7h19", EDGE, 2) +
+      hatch("M17 17l5-6M22 17l5-6M27 17l5-6M32 17l3-4M7 17l3-5"), -16),
+    rod: icon(
+      bar("M5 45C16 34 28 20 33 4", PALE, 2.6) + bar("M5 45l8-9", WOOD, 4.6) + shape("M20 38a5.5 5.5 0 1 1-11-1 5.5 5.5 0 0 1 11 1z", STEEL) +
+      line("M33 4c5 5 6 9 6 15", INK, 1.5) + shape("M44 23a5 5 0 1 1-10 0 5 5 0 0 1 10 0z", EDGE) + shape("M34 23a5 5 0 0 1 10 0z", RUST) +
+      line("M39 28v10c0 7-9 7-9 0l3 2", INK, 2.2)),
+    knife: icon(
+      shape("M20 25L34 4c5 4 6 13-3 26z", STEEL) + line("M35 8c2 6 0 12-5 19", EDGE, 2.2) +
+      shape("M15 21l17 10-2.5 4.5-17-10z", DARK) + shape("M17 27l10 6-7 11c-2 3-12-2-10-6z", "#654022") + line("M18.5 33.500h.1M16 38h.1", PALE, 2.6) +
+      hatch("M28 24l5-7M31 26l5-8M33 28l4-7")),
+    saw: icon(
+      shape("M2 17L30 11v20l-3 4-3-5-3 5.5-3-5.5-3 5-3-5.5-3 5-3-5.500L4 28z", STEEL) + line("M5 19l23-5", EDGE, 2) +
+      shape("M29 9c6-3 17-2 17 4 0 4-3 5-3 9s4 6 3 11c-1 6-13 5-17 1zM35 16c-2 3-2 8 0 12 5 2 5-2 3-6 0-3 1-6-3-6z", WOOD) +
+      hatch("M8 26l4-5M13 27l5-7M19 28l5-8M25 28l4-6")),
+    bow: icon(
+      line("M8 14L18 30 34 40", INK, 1.6) + bar("M8 14C10 2 40 1 45 5 47 9 46 38 34 40", WOOD, 3.6) + bar("M17 31L33 15", PALE, 2) +
+      shape("M40 8l-3 11-8-8z", STEEL) + shape("M18 30l-3 8-9 4 4-9z", RUST)),
+    spear: icon(
+      bar("M4 44L30 18", WOOD, 3) + shape("M25 23c-1-10 6-17 20-20-3 14-10 21-20 20z", STEEL) + line("M28 20L40 8", DARK, 2) +
+      line("M21 21l6 6M18 24l6 6", INK, 5) + line("M21 21l6 6M18 24l6 6", "#d8c698", 2.2) +
+      hatch("M33 20l3-6M37 17l3-7M29 22l2-4")),
+    sickle: icon(
+      shape("M16 32C2 22 6 3 24 2c14-1 22 10 21 23-3-10-10-15-19-14-9 0-12 9-5 17z", STEEL) + line("M43 18C40 10 33 6 25 7c-10 0-14 10-9 18", EDGE, 2.2) +
+      shape("M15 28l8 5-6 11c-2 4-11 0-9-5z", WOOD) + line("M13.5 32.500l7 4", PALE, 2) +
+      hatch("M16 21l-4-3M15 16l-5-3M18 11l-4-5M24 9l-1-5")),
+    trowel: icon(
+      shape("M23 17l8 8C31 37 18 45 3 45 3 30 11 17 23 17z", STEEL) + line("M7 41L24 24", DARK, 2.2) + line("M6 37c1-8 6-15 14-17", EDGE, 1.8) +
+      bar("M26 22c5-1 1-7 6-8", DARK, 2.6) + shape("M29 13L38 3c3-3 10 4 7 7L35 19z", RUST) + line("M35 12l5-5", "#c98a6c", 1.8) +
+      hatch("M14 38l3-7M19 36l3-8M24 32l2-6")),
+    machete: icon(
+      shape("M20 33C19 22 17 12 19 0c10 2 15 9 14 17-1 6-4 9-5 16z", STEEL) + line("M31 9c2 9-3 13-5 21", EDGE, 2.4) + line("M22 26c-1-8-1.5-13-1-19", DARK, 1.5) +
+      shape("M16 32h16v4H16z", DARK) + shape("M19 36h10l2 9c2 4-10 5-11 1z", "#3c2a1c") + line("M24 39.5v.1M25 43.5v.1", PALE, 2.4) +
+      hatch("M23 28l5-5M24 23l6-6M25 18l6-7"), -38),
+    bandsaw: icon(
+      shape("M31 3h13v42H31v-6h6V9h-6z", WOOD) + shape("M32 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0zM32 36a10 10 0 1 1-20 0 10 10 0 0 1 20 0z", STEEL) +
+      shape("M25 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM25 36a3 3 0 1 1-6 0 3 3 0 0 1 6 0z", DARK) +
+      shape("M13 10v28h-4l-6-3 6-2-6-3 6-2-6-3 6-2-6-3 6-2-6-3 6-2V10z", EDGE) +
+      hatch("M39 8l4-3M39 16l4-3M39 24l4-3M39 32l4-3M39 40l4-3")),
+    hoe: icon(
+      bar("M41 45L20 8", WOOD, 3.4) + bar("M21 9C19 4 13 4 11 10", DARK, 3) + shape("M6 9h13l3 20H1z", STEEL) + line("M4 26.500h15", EDGE, 2.4) + line("M11.5 12v8", DARK, 1.8) +
+      hatch("M7 23l4-8M11 23l4-8M15 23l2-5")),
+    scythe: icon(
+      bar("M39 6C32 18 38 30 29 45", WOOD, 3.2) + bar("M35 21h-8M34 33h-8", PALE, 2.6) +
+      shape("M43 3L39 12C25 9 12 12 2 25 4 10 20 0 43 3z", STEEL) + line("M37 10.500C24 7.5 13 11 6 19", EDGE, 2) +
+      hatch("M34 9l2-5M28 9l2-6M22 10l2-6M16 13l1-6")),
+    net: icon(
+      bar("M4 45L20 27", WOOD, 3.4) + '<path d="M18 13c-4 14 2 30 13 32 10-3 15-18 15-32z" fill="#efe5c9" fill-opacity=".75"/>' +
+      line("M20 24h24M22 32h20M26 40h12M25 16c0 12 2 21 6 28M38 16c0 12-2 21-6 28M31.5 17v27", "#7c6a48", 1.5) +
+      '<ellipse cx="32" cy="13" rx="14" ry="8" fill="none" stroke="' + INK + '" stroke-width="6"/><ellipse cx="32" cy="13" rx="14" ry="8" fill="none" stroke="' + PALE + '" stroke-width="2.6"/>'),
+    torch: icon(
+      shape("M20 27h9l-3 19h-4z", WOOD) + shape("M24 1c1 6 12 11 11 20-1 6-5 9-11 9s-11-3-11-9c0-5 4-7 5-11 2 2 3 4 3 6 3-4 4-9 3-15z", "#c8702c") +
+      '<path d="M24 13c1 4 6 6 5 10-1 3-3 4-5 4s-5-1-5-4 4-5 5-10z" fill="#e9c56a" stroke="none"/>' + shape("M17 27h15l-2 6H19z", "#54412f")),
+    arrow: icon(
+      bar("M8 40L36 12", PALE, 2.4) + shape("M45 3l-4 15-11-11z", STEEL) + shape("M15 33l1 7-8 7-1-6-6-1 7-8z", RUST) + line("M7 41l7-7", INK, 1.6))
+  };
+
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.ToolIcons;
+})(typeof window !== "undefined" ? window : globalThis);

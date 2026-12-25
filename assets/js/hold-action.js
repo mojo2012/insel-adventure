@@ -15,7 +15,7 @@
  * bow, whose hold already draws - never repeat.
  *
  * Pure rules only: no DOM, no Three.js. The game supplies the input
- * sources ("key", "touch", "pad") and the current context.
+ * sources ("key", "mouse", "touch", "pad") and the current context.
  */
 (function (global) {
   "use strict";
