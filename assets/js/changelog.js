@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Steuerung", title: "Mausklick statt E",
+      text: "Ein Linksklick macht jetzt dasselbe wie E, nur bleibt deine Figur dabei stehen, statt näher heranzugehen. Gedrückt halten wiederholt die Arbeit. Mit Bogen und Speer schießt ein Klick sofort, gedrückt halten zielt." },
+    { tag: "Anzeige", title: "Neue Werkzeugbilder",
+      text: "Alle Werkzeuge und Waffen sind neu gezeichnet: mit Tusche auf Papierzetteln, die im Gürtel stecken. Axt, Schaufel und die anderen sind jetzt auf einen Blick zu unterscheiden." },
     { tag: "Leistung", title: "Verdecktes wird seltener gemalt",
       text: "Nahe Bäume und Pflanzen werden jetzt vor den fernen gezeichnet, und Klippen erst nach dem Boden, in dem sie stecken. Das Bild ist genau dasselbe, aber vor allem an Klippen und im Wald braucht es weniger Rechenzeit." },
     { tag: "Leistung", title: "Schärfer mit weniger Bildpunkten",

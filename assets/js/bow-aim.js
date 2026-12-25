@@ -26,6 +26,8 @@
   var DRAW_TIME = 0.85;
   /* A tap still looses a weak arrow instead of nothing. */
   var MIN_POWER = 0.3;
+  /* A mouse click draws this long by itself before it looses (seconds). */
+  var CLICK_DRAW = 0.45;
   /* Arrow speed at a tap and at full draw, metres per second. */
   var MIN_SPEED = 15;
   var FULL_SPEED = 36;
@@ -170,7 +172,7 @@
   var api = {
     GRAVITY: GRAVITY,
     DRAW_TIME: DRAW_TIME,
-    MIN_POWER: MIN_POWER,
+    MIN_POWER: MIN_POWER, CLICK_DRAW: CLICK_DRAW,
     MIN_SPEED: MIN_SPEED,
     FULL_SPEED: FULL_SPEED,
     SPEAR_MIN_SPEED: SPEAR_MIN_SPEED,

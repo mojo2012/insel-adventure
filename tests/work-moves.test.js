@@ -7,7 +7,7 @@ require("../assets/js/hold-action.js");
 const WorkMoves = require("../assets/js/work-moves.js");
 
 /* A figure at the origin facing +z, on flat ground, nothing in the way. */
-function setup() {
+function setup(interact) {
   const S = {
     px: 0, pz: 0, face: 0, speedNow: 0, swimming: false, grounded: true,
     tools: { equipped: "axe" }
@@ -20,7 +20,7 @@ function setup() {
     crafting: {}, buildMenu: {}, stopPlacing() {},
     hunting: { bowDrawing: () => false },
     findOpen: () => false,
-    interact() {},
+    interact: interact || (() => {}),
     resting: { endResting() {} },
     input: null,
     movement: { movePlayer: (x, z) => ({ x, z }) },
@@ -123,4 +123,23 @@ test("standing too close steps back a little, facing the target", () => {
   run(work, 4);
   assert.ok(hitAt !== null && hitAt > 0.8, "backed off to " + (hitAt && hitAt.toFixed(2)) + " m");
   assert.ok(Math.abs(S.face) < 0.35, "still facing the stone");
+});
+
+test("a click works from where the player stands, E steps up", () => {
+  for (const source of ["mouse", undefined]) {
+    let hits = 0;
+    const made = setup(() => made.work.beginAction("chop", { x: 0, z: 2.6, r: 0.3 }, () => { hits++; }));
+    made.work.act(source);
+    run(made.work, 4);
+    assert.equal(hits, 1);
+    assert.equal(made.S.pz === 0, source === "mouse", "stands still only with the mouse");
+  }
+});
+
+test("work begun without the mouse steps up again after a click", () => {
+  const made = setup();
+  made.work.act("mouse");
+  made.work.beginAction("chop", { x: 0, z: 2.6, r: 0.3 }, null);
+  run(made.work, 4);
+  assert.ok(made.S.pz > 0.5);
 });

@@ -825,6 +825,7 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
+| Left click | Does what E does, from where the player stands (E steps up to the target); held it repeats the work, dragging looks around instead. Bow and spear: a click draws and looses, holding aims |
 | Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m); all the way in: first-person view |
 | Gamepad | Left stick move, right stick look, A action (E), B jump, X choice (G), Y eat, LB/RB cycle tools; autofocuses like keys and touch |
 | E | Context action: gather, chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
@@ -1186,6 +1187,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/aim-view.js` — `AimView`: where the player aims: control mode,
   centre dot, marker and action sector
 - `assets/js/game-sound.js` — `GameSound`: all sounds, made in the browser
+- `assets/js/tool-icons.js` — `ToolIcons`: the ink drawings of tools and weapons.
 - `assets/js/inventory-panel.js` — `InventoryPanel`: icons, tool belt and the
   inventory
 - `assets/js/dialog-desk.js` — `DialogDesk`: one dialog at a time: which are

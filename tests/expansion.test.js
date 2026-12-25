@@ -130,7 +130,7 @@ test("new tools: recipes, keys 7-9 plus Q, models and icons", () => {
   for (const type of ["bow", "spear", "sickle", "trowel", "machete",
       "branch", "grassTuft", "arrow", "meat",
       "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget"]) {
-    assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
+    assert.ok(require("../assets/js/tool-icons.js")[type] || app.includes(type + ": '<svg"), type + " icon");
   }
   const model = read("assets/js/player-model.js");
   for (const type of ["bow", "spear", "sickle", "trowel", "machete"]) {
@@ -273,7 +273,7 @@ test("bandsaw: only tool for ancient giant trees", () => {
   old.tools.bandsaw = false;
   assert.equal(StarterKit.migrateTool(old, "bandsaw", true), false);
   const app = require("./app-source.js").appSource;
-  assert.match(app, /bandsaw: '<svg/, "icon");
+  assert.match(require("../assets/js/tool-icons.js").bandsaw, /^<svg/, "icon");
   assert.match(app, /viel zu dick/, "German rejection");
   assert.match(app, /function bandsawTree/, "bandsaw felling");
   assert.match(app, /if \(!isGiantTree\(tree\)\) list\.push\(\{ icon: ICONS\.axe/,

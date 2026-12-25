@@ -13,7 +13,7 @@
       TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
       costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint,
       refreshHUD, bowAim, bowDrawing, cancelBowDraw,
-      canAim, startAim, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
+      canAim, startAim, releaseClick, workAct, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
       MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, openRestartDialog,
       closeRestartDialog, vesselAction, toggleRest, standUp
     } = game;
@@ -154,6 +154,7 @@
     /* Without focus no keyup arrives; release everything. */
     window.addEventListener("blur", function () {
       keys = {};
+      endPress();
       InselAdventure.HoldAction.releaseAll(holdState);
       if (typeof bowAim !== "undefined") cancelBowDraw(true);
     });
@@ -239,19 +240,46 @@
         else if (mouseWanted && !mouseCaptured()) captureMouse();
       }, 0);
     }
+    /* ================= The left button does what E does =================
+       Weapons draw and loose; everything else works from where the player
+       stands (see act() in work-moves.js). While the mouse is captured the
+       press counts at once. Otherwise the same button also looks around by
+       dragging: a click counts when let go, and kept still it starts the
+       work that goes on while held. */
+    var CLICK_REACH = 6, CLICK_HOLD = 260;   // pixels it may move, milliseconds
+    var press = null, lastPointer = "mouse";
+    function mouseAct() {
+      initAudio();
+      if (S.mode !== "playing" || document.body.classList.contains("dialogOpen")) return;
+      holdPress("mouse");
+      workAct("mouse");
+      armHold();
+    }
+    function startPress(e) {
+      if (mouseCaptured()) { mouseAct(); return; }
+      endPress();
+      press = { x: e.clientX, y: e.clientY, timer: setTimeout(function () { press = null; mouseAct(); }, CLICK_HOLD) };
+    }
+    /** Forgets a press that has not counted yet; returns whether there was one. */
+    function endPress() {
+      if (!press) return false;
+      clearTimeout(press.timer); press = null;
+      return true;
+    }
     /* mousedown, unlike pointerdown, also comes while another button is held. */
     cvs.addEventListener("mousedown", function (e) {
       if (typeof bowAim !== "undefined" && bowDrawing() && e.button === 2) {
         cancelBowDraw();
         return;
       }
-      if (e.button === 0 && typeof bowAim !== "undefined" &&
+      if (e.button === 0 && lastPointer === "mouse" && typeof bowAim !== "undefined" &&
           (canAim("bow") || canAim("spear")) &&
           !(S.nearAction && S.nearAction.kind === "thrustSpear")) {
         setInputMode("mouseLook");
         startAim(S.tools.equipped, "mouse");
         return;
       }
+      if (e.button === 0 && lastPointer === "mouse" && S.mode === "playing") { startPress(e); return; }
       if (e.button !== 1) return;
       e.preventDefault();   // no scrolling mode of the browser
       if (mouseCaptured()) { mouseWanted = false; document.exitPointerLock(); }
@@ -259,7 +287,10 @@
     });
     document.addEventListener("mouseup", function (e) {
       if (e.button === 0 && typeof bowAim !== "undefined" &&
-          bowDrawing() && bowAim.source === "mouse") releaseAim();
+          bowDrawing() && bowAim.source === "mouse") releaseClick();
+      if (e.button !== 0) return;
+      if (endPress()) mouseAct();
+      holdRelease("mouse");
     });
     document.addEventListener("pointerlockchange", function () {
       if (!mouseCaptured()) { if (!mouseNeeded()) mouseWanted = false; }   // Esc or another window
@@ -273,13 +304,18 @@
     });
     cvs.addEventListener("pointerdown", function (e) {
       if (S.mode !== "playing" || mouseCaptured() || e.pointerType === "mouse" && e.button === 1) return;
-      setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
+      /* A click acts on the marked target; only looking around changes how it is chosen. */
+      if (e.pointerType !== "mouse") setInputMode("touch");
       lookPointer = e.pointerId;
       lookLast = { x: e.clientX, y: e.clientY };
       cvs.setPointerCapture(e.pointerId);
     });
     cvs.addEventListener("pointermove", function (e) {
       if (e.pointerId !== lookPointer || S.mode !== "playing") return;
+      if (press) {
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) <= CLICK_REACH) return;
+        endPress();
+      }
       setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
       var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
       lookLast = { x: e.clientX, y: e.clientY };
@@ -298,6 +334,7 @@
     }, { passive: true });
     /* Any touch anywhere (buttons included) is touch steering. */
     document.addEventListener("pointerdown", function (e) {
+      lastPointer = e.pointerType || "mouse";
       if (e.pointerType === "touch") setInputMode("touch");
     }, true);
     document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
