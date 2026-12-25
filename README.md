@@ -892,6 +892,12 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
   water: light nets, the surface from below, fading colors
+- `assets/js/sun-shadow.js` — `SunShadow`: the shadow map of the sun. What
+  stands still is drawn in four shares, one per picture, into a second map;
+  every picture copies the finished one and adds only what moves
+- `assets/js/perf-meter.js` — `PerfMeter`: with `?perf=1` a plate shows
+  processor time, draw calls and triangles; key P leaves out shadows, grass,
+  trees, water and so on in turn and lists what each of them costs
 - `assets/js/build-notice.js` — `BuildNotice`: build number and time at the
   bottom left, asks the server for a newer build.
 - `assets/js/settings.js` — `GameSettings`: the rebindable actions with

@@ -260,6 +260,12 @@
   /* ---------- HUD: discreet FPS counter (bottom left) ----------
      Sits in the free corner below the joystick and left of the tool
      belt; panels and overlays layer above it. */
+  /* Only with ?perf=1. */
+  #perfMeter {
+    position: fixed; z-index: 7; top: calc(max(12px, env(safe-area-inset-top)) + 86px); right: 12px; width: min(400px, calc(100vw - 24px));
+    max-height: calc(100vh - 190px); overflow: auto; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; background: rgba(10,32,38,.82); color: #f4f1e6; font-size: 12px;
+  }
+  #perfMeter pre { margin: 0 0 8px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; user-select: text; }
   #fpsCounter {
     position: fixed; z-index: 6; pointer-events: none;
     left: calc(10px + env(safe-area-inset-left, 0px));
@@ -1436,6 +1442,8 @@
 <script src="assets/js/player-animation.js"></script>
 <script src="assets/js/frame-governor.js"></script>
 <script src="assets/js/terrain-tiles.js"></script>
+<script src="assets/js/sun-shadow.js"></script>
+<script src="assets/js/perf-meter.js"></script>
 <script src="assets/js/atmosphere.js"></script>
 <script src="assets/js/weather.js"></script>
 <script src="assets/js/tree-species.js"></script>

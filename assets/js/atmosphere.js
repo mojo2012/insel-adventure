@@ -356,6 +356,8 @@
   var LEVELS = ["low", "medium", "high"];
   /* Half the width of the shadowed area around the player, metres. */
   var SHADOW_REACH = 76;
+  /* Share of the glow around bright things in the picture. */
+  var BLOOM = 0.055;
   /* Under water less than a thousandth is left after so many metres. */
   var DIVE_SIGHT = 110;
   /* Way through haze of density 1, up to a height of 300 m, that leaves one percent. */
@@ -410,6 +412,10 @@
       sun.shadow.normalBias = 0.045;
       this.moon = new THREE.DirectionalLight(0x86a4dc, 0);
       scene.add(sun, sun.target, this.moon, this.moon.target);
+      /** Draws the shadow map of the sun, see sun-shadow.js. */
+      this.shadow = new InselAdventure.SunShadow(THREE, renderer, scene, sun);
+      /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
+      this.plain = false;
 
       this.uniforms = {
         uAtmos: { value: atmos },
@@ -512,8 +518,9 @@
       this.time(hour);
       this.uniforms.uTime.value = seconds;
       this.sky.position.copy(camera.position);
-      this.aim(this.sun, this.sunDir, 0.04, x, y, z);
-      this.aim(this.moon, this.moonDir, 0.05, x, y, z);
+      this.aim(this.shadow.wanted.position, this.shadow.wanted.target, this.sunDir, 0.04, x, y, z);
+      this.aim(this.moon.position, this.moon.target.position, this.moonDir, 0.05, x, y, z);
+      this.moon.target.updateMatrixWorld();
       if (this.quality !== "low" && (Math.abs(hour - this.envHour) > 0.4 || Math.abs(this.uniforms.uCover.value - this.envCover) > 0.12)) {
         this.envHour = hour;
         this.envCover = this.uniforms.uCover.value;
@@ -525,7 +532,7 @@
       var c = this.dive, r = atmos[0], g = atmos[1], b = atmos[2];
       if (fresh) c.set(r * 0.13, g * 0.21, b * 0.10, Math.max(0, depth)); else c.set(r * 0.05, g * 0.26, b * 0.34, Math.max(0, depth));
     }
-    aim(light, dir, minY, x, y, z) {
+    aim(position, target, dir, minY, x, y, z) {
       /* Move in whole shadow texels, seen from the light, so shadow edges
          stand still while walking. */
       var texel = 2 * SHADOW_REACH / this.sun.shadow.mapSize.x * 8, lift = Math.max(dir.y, minY);
@@ -534,9 +541,8 @@
       var side = x * sx + z * sz, up = x * ux + y * uy + z * uz;
       side = Math.round(side / texel) * texel - side; up = Math.round(up / texel) * texel - up;
       x += sx * side + ux * up; y += uy * up; z += sz * side + uz * up;
-      light.target.position.set(x, y, z);
-      light.position.set(x + dir.x * 330, y + Math.max(dir.y, minY) * 330, z + dir.z * 330);
-      light.target.updateMatrixWorld();
+      target.set(x, y, z);
+      position.set(x + dir.x * 330, y + Math.max(dir.y, minY) * 330, z + dir.z * 330);
     }
     /** Sky reflection for metal, leather and skin (standard materials). */
     refreshEnvironment() {
@@ -587,7 +593,7 @@
         up: pass(UP_FRAGMENT, { tMap: { value: null }, uTexel: v2() }, THREE.AdditiveBlending),
         final: pass(FINAL_FRAGMENT, {
           tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null },
-          uAoTexel: v2(), uAoOn: { value: 0 }, uBloom: { value: 0.055 },
+          uAoTexel: v2(), uAoOn: { value: 0 }, uBloom: { value: BLOOM },
           uShaftColor: { value: new THREE.Color() }, uExposure: { value: 1 },
           tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uCamera: { value: null }, uTime: this.uniforms.uTime
         })
@@ -617,9 +623,8 @@
     updateShadow() {
       var shadow = this.sun.shadow, bright = this.sheltered ? 0 : this.sun.intensity;
       this.shadowWait = (this.shadowWait || 0) + 1;
-      var due = !shadow.map || this.shadowWait >= (bright > 0.5 ? 1 : 3) && bright > 0.02;
-      shadow.autoUpdate = false;
-      if (due) { shadow.needsUpdate = true; this.shadowWait = 0; }
+      var due = this.shadow.due = !shadow.map || this.shadowWait >= (bright > 0.5 ? 1 : 3) && bright > 0.02;
+      if (due) this.shadowWait = 0;
     }
     /** Metres from the camera at which water or fog has swallowed everything. */
     sightRange(camera) {
@@ -649,7 +654,7 @@
       var autoClear = renderer.autoClear;
       renderer.autoClear = false;
       var depth = t.scene.depthTexture;
-      if (this.quality === "high") {
+      if (this.quality === "high" && !this.plain) {
         u = p.ao.uniforms;
         u.tDepth.value = depth;
         u.uInvProj.value = camera.projectionMatrixInverse;
@@ -664,7 +669,7 @@
       /* Shafts only while the sun is in or near the picture. */
       var sun = this.tmp.copy(this.sunDir).transformDirection(camera.matrixWorldInverse);
       var facing = -sun.z, shaft = 0;
-      if (facing > 0.15 && this.sunDir.y > -0.03 && !this.sheltered) {
+      if (facing > 0.15 && this.sunDir.y > -0.03 && !this.sheltered && !this.plain) {
         /* A closed cover lets no beam through. */
         shaft = Math.min(1, (facing - 0.15) * 2.5) * (1 - this.night) * this.beam;
       }
@@ -680,7 +685,7 @@
       } else shaft = 0;
       /* Bloom: blur by walking down and back up the size chain. */
       var from = t.scene.texture, fw = t.w, fh = t.h;
-      for (i = 0; i < t.bloom.length; i++) {
+      for (i = 0; i < t.bloom.length && !this.plain; i++) {
         u = p.down.uniforms;
         u.tMap.value = from;
         u.uTexel.value.set(0.5 / fw, 0.5 / fh);
@@ -688,7 +693,7 @@
         this.draw(p.down, t.bloom[i]);
         from = t.bloom[i].texture; fw = t.bloom[i].width; fh = t.bloom[i].height;
       }
-      for (i = t.bloom.length - 1; i > 0; i--) {
+      for (i = t.bloom.length - 1; i > 0 && !this.plain; i--) {
         u = p.up.uniforms;
         u.tMap.value = t.bloom[i].texture;
         u.uTexel.value.set(1 / t.bloom[i].width, 1 / t.bloom[i].height);
@@ -703,7 +708,8 @@
       u.tBloom.value = t.bloom[0].texture;
       u.tShafts.value = t.shafts.texture;
       u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
-      u.uAoOn.value = this.quality === "high" ? 1 : 0;
+      u.uAoOn.value = this.quality === "high" && !this.plain ? 1 : 0;
+      u.uBloom.value = this.plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
       u.uExposure.value = renderer.toneMappingExposure * (1 + 0.38 * this.canopy);
       this.draw(p.final, null);
