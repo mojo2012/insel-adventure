@@ -28,6 +28,9 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ActionSector = {
+    /* Switched off for now: true draws the sector on the ground again. Where
+       E acts does not depend on it. */
+    DRAWN: false,
     ANGLE: 120,                    // degrees, forward sector, not a circle
     HALF: 60 * Math.PI / 180,      // half of it, in radians
     FEET: 0.9,                     // this close counts, whichever way

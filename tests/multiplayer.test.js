@@ -110,6 +110,21 @@ test("interpolation plays states back smoothly in the past", () => {
   assert.equal(it.sample(5000), null);
 });
 
+test("a teleport jump snaps instead of gliding across the island", () => {
+  const it = new MP.Interpolator(100);
+  const base = { y: 0, z: 0, face: 0, speed: 0, tool: "hand", low: 0,
+    swim: false, dive: false, rest: false, ground: true, act: null };
+  it.push({ ...base, x: 0 }, 1000);
+  it.push({ ...base, x: 2 }, 1100);
+  // F12 to the far side of the island: no in-between places.
+  it.push({ ...base, x: 900, z: -700 }, 1200);
+  assert.equal(it.sample(1150).x, 900);
+  assert.equal(it.sample(1250).z, -700);
+  // Walking on from there interpolates again.
+  it.push({ ...base, x: 902, z: -700 }, 1300);
+  assert.ok(Math.abs(it.sample(1350).x - 901) < 0.001);
+});
+
 test("angle interpolation takes the short way around", () => {
   const a = Math.PI - 0.1, b = -Math.PI + 0.1;
   const mid = MP.angleLerp(a, b, 0.5);

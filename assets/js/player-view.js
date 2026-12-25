@@ -256,7 +256,7 @@
     }
 
     return {
-      get landedWith() { return landedWith; }, set landedWith(value) { landedWith = value; }, animatePlayer, ownEyes, orbitCam, menuTop, menuView
+      get landedWith() { return landedWith; }, set landedWith(value) { landedWith = value; }, animatePlayer, playerAnimation, ownEyes, orbitCam, menuTop, menuView
     };
   }
 

@@ -11,7 +11,7 @@
     var {
       holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
       TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
-      costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick,
+      costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint,
       refreshHUD, bowAim, bowDrawing, cancelBowDraw,
       canAim, startAim, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
       MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, openRestartDialog,
@@ -25,6 +25,22 @@
       if (game.bindingCapture) {
         e.preventDefault();
         if (!e.repeat) captureBinding(e.code);
+        return;
+      }
+      /* F12, for testing: straight to the red cross on the map. The
+         browser's own F12 never fires, and no cross means nothing
+         happens. From the open map it works - that is where the cross
+         was just set - behind any other dialog it does not. */
+      if (e.code === "F12") {
+        e.preventDefault();
+        if (e.repeat || S.mode !== "playing" || game.siting) return;
+        var f12Tag = e.target && e.target.tagName;
+        if (f12Tag === "SELECT" || f12Tag === "INPUT" || f12Tag === "TEXTAREA") return;
+        var openDialog = document.body.dataset.dialog;
+        if (openDialog && openDialog !== "map") return;
+        if ($("mpOverlay").classList.contains("open")) return;
+        keys[e.code] = false;
+        teleportToWaypoint();
         return;
       }
       if (game.settingsOpen) {
@@ -452,6 +468,11 @@
     });
     $("btnMapIn").addEventListener("click", function (e) { e.stopPropagation(); zoomMap(1.6); });
     $("btnMapOut").addEventListener("click", function (e) { e.stopPropagation(); zoomMap(1 / 1.6); });
+    /* Same test teleport as F12, for fingers: straight to the red cross. */
+    $("btnWaypointGo").addEventListener("click", function (e) {
+      e.stopPropagation();
+      teleportToWaypoint();
+    });
     $("btnWaypointClear").addEventListener("click", function (e) {
       e.stopPropagation();
       setWaypoint(null);

@@ -457,6 +457,7 @@ var playerModel = IA.PlayerModel.create(THREE, {
 var player = playerModel.root;
 var pParts = playerModel.parts;
 scene.add(player);
+atmosphere.shadow.figure = player;
 /* Show hand/belt tools by ownership and selection. */
 function refreshToolVisibility() {
   if (typeof S === "undefined" || !S) return;
@@ -1465,6 +1466,59 @@ function resetGame() {
 }
 
 var leavingPage = false;   // blocks the unload autosave after a restart
+/**
+ * F12, for testing: straight to the red cross on the map, feet on the
+ * ground there - or swimming at the surface where the cross lies in
+ * deep water. Whatever was going on at the old place ends: no climb,
+ * rest, work, cast or drawn bow travels along. The map closes so the
+ * new place is in view, the surroundings are built around it at once,
+ * and the position is saved like any other. In multiplayer the usual
+ * state broadcast carries the new place to the others (their figures
+ * jump, they do not glide: see the interpolator), and a guest's own
+ * save stays untouched, as everywhere. Without a cross, nothing
+ * happens and nothing is said.
+ */
+function teleportToWaypoint() {
+  if (S.mode !== "playing" || S.sleeping || !S.waypoint) return false;
+  var wp = IA.MapRules.normalizeWaypoint(S.waypoint, minimap.MAP_RANGE);
+  if (!wp) return false;
+  if (hunting) hunting.cancelAim(true);
+  angling.endFishing();
+  work.playerAction = null;
+  IA.HoldAction.stop(work.holdState);
+  climbing.climb = climbing.fallFrom = null;
+  S.resting = false; S.restingOn = null;
+  if (input && input.stance) input.stance.reset();
+  S.px = wp.x; S.pz = wp.z;
+  /* Ground level at the cross: terrain, pit and hut floor count, a
+     roof or deck above it does not. */
+  var ground = home.standingHeight(wp.x, wp.z);
+  var landing = IA.MapRules.teleportLanding(ground,
+    waterLevelAt(wp.x, wp.z), waterDepthAt(wp.x, wp.z),
+    drinking.SWIM_ENTER_DEPTH);
+  S.py = landing.y;
+  S.vy = 0; S.grounded = true; S.onStone = false;
+  S.pulled = false; S.hopsOff = false; S.speedNow = 0;
+  S.diving = false; S.breath = 100;
+  /* Fresh eyes on the water: the swim threshold counts from standing,
+     not from wherever the player was before. */
+  S.swimming = false;
+  drinking.updateSwimState(landing.depth);
+  syncSwimTool();
+  minimap.toggleMap(false);
+  forest.forestStreamer.update(S.px, S.pz, true);
+  felling.deadwood.update(S.px, S.pz, true);
+  instancing.updateChunkVisibility(S.px, S.pz);
+  meadow.refreshLocalGround(S.px, S.pz);
+  minimap.drawMinimap();
+  minimap.updateWaypointHud();
+  hud.refreshHUD();
+  saving.saveGame("action");
+  hud.toast(landing.swimming
+    ? "Zum roten Kreuz transportiert — du schwimmst dort."
+    : "Zum roten Kreuz transportiert.");
+  return true;
+}
 function startGame() {
   if (!islandReady) return;
   sound.initAudio();
@@ -1548,6 +1602,7 @@ var input = IA.PlayerInput.create({
   pickBuildEntry: buildMenu.pickBuildEntry, runBuildEntry: buildMenu.runBuildEntry, get siting() { return building.siting; },
   stopPlacing: building.stopPlacing, takeTool: building.takeTool, drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap,
   zoomMap: minimap.zoomMap, get minimap() { return minimap; }, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick,
+  teleportToWaypoint,
   refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim,
   startBowDraw: hunting.startBowDraw, cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw,
   canAim: hunting.canAim, startAim: hunting.startAim, cancelAim: hunting.cancelAim, releaseAim: hunting.releaseAim, eat: gathering.eat,
@@ -1829,6 +1884,10 @@ function update(dt, tNow) {
   }
   showPlayer();
   playerView.animatePlayer(dt, tNow);
+  tracks.update(dt, {
+    parts: pParts, animation: playerView.playerAnimation, low: input.stance.low, wet: sky.weatherNow.rain,
+    free: !S.swimming && !climbing.climb && !S.resting && !S.onStone
+  });
 
   if (!S.sleeping) survive(dt, moving.sprint);
   showWarning();
@@ -1879,6 +1938,15 @@ var playerView = IA.PlayerView.create(THREE, {
   get restMove() { return resting.restMove; }, climbing
 });
 
+var tracks = IA.Tracks.create(THREE, {
+  S, scene, groundHeight: meadow.bankedGroundH, skinAt: meadow.groundSkin, softGround: shore.softGround, absHours,
+  low: softwareRenderer || atmosphere.quality === "low",
+  firm: function (x, z, y) {
+    return waterDepthAt(x, z) > 0.05 || oldPaths.cover(x, z) > 0.4 || places.floorAt(x, z, y) !== null || riverside.raisedFloorAt(x, z, y) !== null ||
+      meadow.grassClearings(x, z, 0).some(function (c) { return !c.covers || c.covers(x, z); });
+  }
+});
+
 var session = IA.MultiplayerSession.create(THREE, {
   showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks: instancing.hammerRocks, updateHammerRock: instancing.updateHammerRock,
   forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds,
@@ -1896,7 +1964,7 @@ var session = IA.MultiplayerSession.create(THREE, {
   setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind, showReeds: fields.showReeds,
   farm: fields.farm, buildHole: pits.buildHole, leadRivers: pits.leadRivers, showTrenches: pits.showTrenches,
   get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, startGame, saveGame: saving.saveGame,
-  saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook
+  saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook, tracks
 });
 /* ================= Main loop ================= */
 await loadStep(97, "Spielstand wird geladen …");

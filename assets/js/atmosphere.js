@@ -108,27 +108,50 @@
 
   /* Sun shadows: sharp at the foot of a thing, blurred far below a crown. What
      still lies in shadow when lifted 6 m towards the sun has its caster high
-     above. Beyond 35 m nobody sees the difference. A negative radius asks for the
-     plain kind: everything equally sharp, with a third of the readings. */
-  var SHADOW_GLSL = [
-    "radius = abs( shadowRadius ) * texelSize.x;",
-    "float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;",
-    "int taps = 4;",
-    "if ( shadowRadius > 0.0 && gl_FragCoord.w > 0.0286 ) {",
-    "float high = 0.0;",
-    "for ( int i = 0; i < 4; i ++ ) high += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 4, phi ) * radius * 5.0, shadowCoord.z - 0.008 ) );",
-    "radius *= 1.0 + 3.2 * ( 1.0 - high * 0.25 );",
-    "taps = high < 4.0 ? 8 : 5;",
+     above. Beyond 35 m nobody sees the difference, and a negative radius asks
+     for the plain kind everywhere (low quality).
+     The samples keep to the texels of the map, never to the pixels of the
+     screen: noise there would swim over the ground with every step.
+     uClose: corner and size of the window around the player in the map, and
+     the share of the map in which that window is drawn enlarged (SunShadow). */
+  var close = new Float32Array(4);
+  var SHADOW_HELPERS = [
+    "uniform vec4 uClose;",
+    "/* 3 x 3 samples, weighted 1 2 1; step: distance between them in texture units. */",
+    "float softShadow( sampler2DShadow map, vec2 uv, float z, float gap ) {",
+    "  vec3 d = vec3( gap, 0.0, -gap );",
+    "  float corners = texture( map, vec3( uv + d.xx, z ) ) + texture( map, vec3( uv + d.xz, z ) ) + texture( map, vec3( uv + d.zx, z ) ) + texture( map, vec3( uv + d.zz, z ) );",
+    "  float sides = texture( map, vec3( uv + d.xy, z ) ) + texture( map, vec3( uv + d.zy, z ) ) + texture( map, vec3( uv + d.yx, z ) ) + texture( map, vec3( uv + d.yz, z ) );",
+    "  return ( corners + 2.0 * sides + 4.0 * texture( map, vec3( uv, z ) ) ) / 16.0;",
     "}",
-    "shadow = 0.0;",
-    "for ( int i = 0; i < taps; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, taps, phi ) * radius, shadowCoord.z ) );",
-    "shadow /= float( taps );"].join("\n");
+    "/* An even blur over 3 x 3 texels with four samples. */",
+    "float plainShadow( sampler2DShadow map, vec2 uv, float z, vec2 size ) {",
+    "  vec2 p = uv * size + 0.5, cell = floor( p ), s = p - cell, a = 3.0 - 2.0 * s, b = 1.0 + 2.0 * s;",
+    "  vec2 low = ( cell - 0.5 + ( 2.0 - s ) / a - 1.0 ) / size, up = ( cell - 0.5 + s / b + 1.0 ) / size;",
+    "  return ( a.x * a.y * texture( map, vec3( low, z ) ) + b.x * a.y * texture( map, vec3( up.x, low.y, z ) ) +",
+    "    a.x * b.y * texture( map, vec3( low.x, up.y, z ) ) + b.x * b.y * texture( map, vec3( up, z ) ) ) / 16.0;",
+    "}", ""
+  ].join("\n");
+  var SHADOW_GLSL = [
+    "vec2 spot = shadowCoord.xy;",
+    "/* The corner with the enlarged player is no part of the island. */",
+    "if ( max( spot.x, spot.y ) < uClose.w + 0.002 ) shadow = 1.0;",
+    "else if ( shadowRadius > 0.0 && gl_FragCoord.w > 0.0286 ) {",
+    "  float lift = shadowCoord.z - 0.008; vec2 o = vec2( 1.5, -1.5 ) * texelSize.x;",
+    "  float high = texture( shadowMap, vec3( spot + o.xx, lift ) ) + texture( shadowMap, vec3( spot + o.xy, lift ) ) + texture( shadowMap, vec3( spot + o.yx, lift ) ) + texture( shadowMap, vec3( spot + o.yy, lift ) );",
+    "  shadow = softShadow( shadowMap, spot, shadowCoord.z, ( 0.9 + 1.2 * ( 1.0 - high * 0.25 ) ) * texelSize.x );",
+    "} else shadow = plainShadow( shadowMap, spot, shadowCoord.z, shadowMapSize );",
+    "if ( uClose.w > 0.0 ) {",
+    "  vec2 near = ( spot - uClose.xy ) / uClose.z;",
+    "  if ( min( near.x, near.y ) > 0.01 && max( near.x, near.y ) < 0.99 ) shadow = min( shadow, softShadow( shadowMap, near * uClose.w, shadowCoord.z, 1.4 * texelSize.x ) );",
+    "}"].join("\n");
 
   function install(THREE) {
     var chunk = THREE.ShaderChunk;
     /* Only the first getShadow, the one for directional lights with PCF. */
     chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace(
-      /float radius = shadowRadius \* texelSize\.x;\s*float phi[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, "float " + SHADOW_GLSL);
+      /float radius = shadowRadius \* texelSize\.x;\s*float phi[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, SHADOW_GLSL)
+      .replace("float getShadow( sampler2DShadow shadowMap", SHADOW_HELPERS + "float getShadow( sampler2DShadow shadowMap");
     chunk.fog_pars_vertex = "#ifdef USE_FOG\n  varying vec3 vFogView;\n#endif";
     chunk.fog_vertex = "#ifdef USE_FOG\n  vFogView = mvPosition.xyz;\n#endif";
     chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n  uniform vec4 uCave[3];\n  uniform vec4 uTorch;\n" + HAZE_GLSL + "\n#endif";
@@ -150,12 +173,14 @@
     THREE.UniformsLib.fog.uWeather = { value: weather };
     THREE.UniformsLib.fog.uCave = { value: cave };
     THREE.UniformsLib.fog.uTorch = { value: torch };
+    THREE.UniformsLib.fog.uClose = { value: close };
     chunk.lights_physical_fragment = WET_GLSL.replace("WET_GLOSS", "roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.34), soaked * 0.75);") + chunk.lights_physical_fragment;
     chunk.lights_lambert_fragment = WET_GLSL.replace("WET_GLOSS", "") + chunk.lights_lambert_fragment;
     chunk.lights_fragment_end += "\n" + CAVE_GLSL;
     Object.keys(THREE.ShaderLib).forEach(function (key) {
       THREE.ShaderLib[key].uniforms.uCave = { value: cave };
       THREE.ShaderLib[key].uniforms.uTorch = { value: torch };
+      THREE.ShaderLib[key].uniforms.uClose = { value: close };
       THREE.ShaderLib[key].uniforms.uAtmos = { value: atmos };
       THREE.ShaderLib[key].uniforms.uWeather = { value: weather };
     });
@@ -365,6 +390,9 @@
   var LEVELS = ["low", "medium", "high"], SHARPNESS = { low: 2, medium: 4, high: 8 };
   /* Half the width of the shadowed area around the player, metres. */
   var SHADOW_REACH = 76;
+  /* So far the sun moves (radians) before its shadows follow: a tenth of a
+     second, too little to see. Larger steps would show as jumps. */
+  var SHADOW_STEP = 0.0005;
   /* Share of the glow around bright things in the picture. */
   var BLOOM = 0.055;
   /* Under water less than a thousandth is left after so many metres. */
@@ -428,7 +456,8 @@
       this.surfaces = [];
       this.applyDetail();
       /** Draws the shadow map of the sun, see sun-shadow.js. */
-      this.shadow = new InselAdventure.SunShadow(THREE, renderer, scene, sun);
+      this.shadow = new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
+      this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
       this.plain = false;
 
@@ -536,7 +565,9 @@
       this.time(hour);
       this.uniforms.uTime.value = seconds;
       this.sky.position.copy(camera.position);
-      this.aim(this.shadow.wanted.position, this.shadow.wanted.target, this.sunDir, 0.04, x, y, z);
+      if (this.shadowDir.angleTo(this.sunDir) > SHADOW_STEP) this.shadowDir.copy(this.sunDir);
+      if (Math.hypot(x - this.shadowAnchor.x, y - this.shadowAnchor.y, z - this.shadowAnchor.z) > 60) this.shadowAnchor.set(x, y, z);
+      this.aim(this.shadow.wanted.position, this.shadow.wanted.target, this.shadowDir, 0.04, x, y, z, this.shadowAnchor);
       this.aim(this.moon.position, this.moon.target.position, this.moonDir, 0.05, x, y, z);
       this.moon.target.updateMatrixWorld();
       if (this.quality !== "low" && (Math.abs(hour - this.envHour) > 0.4 || Math.abs(this.uniforms.uCover.value - this.envCover) > 0.12)) {
@@ -550,13 +581,15 @@
       var c = this.dive, r = atmos[0], g = atmos[1], b = atmos[2];
       if (fresh) c.set(r * 0.13, g * 0.21, b * 0.10, Math.max(0, depth)); else c.set(r * 0.05, g * 0.26, b * 0.34, Math.max(0, depth));
     }
-    aim(position, target, dir, minY, x, y, z) {
+    aim(position, target, dir, minY, x, y, z, anchor) {
       /* Move in whole shadow texels, seen from the light, so shadow edges
-         stand still while walking. */
+         stand still while walking. The grid of texels turns with the light:
+         around the anchor, which is near, or it would sweep over the ground. */
       var texel = 2 * SHADOW_REACH / this.sun.shadow.mapSize.x * 8, lift = Math.max(dir.y, minY);
       var len = Math.hypot(dir.x, dir.z) || 1, sx = -dir.z / len, sz = dir.x / len;
       var full = Math.hypot(len, lift), ux = -dir.x / len * lift / full, uy = len / full, uz = -dir.z / len * lift / full;
-      var side = x * sx + z * sz, up = x * ux + y * uy + z * uz;
+      var ax = anchor ? x - anchor.x : x, ay = anchor ? y - anchor.y : y, az = anchor ? z - anchor.z : z;
+      var side = ax * sx + az * sz, up = ax * ux + ay * uy + az * uz;
       side = Math.round(side / texel) * texel - side; up = Math.round(up / texel) * texel - up;
       x += sx * side + ux * up; y += uy * up; z += sz * side + uz * up;
       target.set(x, y, z);
