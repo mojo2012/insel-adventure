@@ -227,6 +227,7 @@
         view.userData.stale = false;
         view.count = picked.length;
         view.visible = picked.length > 0;
+        if (picked.length) InselAdventure.ViewCulling.enclose(THREE, view, source.instanceMatrix.array, picked);
         [[source.instanceMatrix, view.instanceMatrix, 16], [source.instanceColor, view.instanceColor, 3], [source.userData.fadeAttr, view.geometry.attributes.aFade, 1]].forEach(function (pair) {
           if (!pair[0] || !picked.length) return;
           var from = pair[0].array, to = pair[1].array, size = pair[2];
@@ -330,6 +331,7 @@
           mesh.instanceMatrix.needsUpdate = true;
           if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
           mesh.updateMatrix();
+          InselAdventure.ViewCulling.enclose(THREE, mesh);
           var ckey = bucket.cx + "," + bucket.cz;
           var chunk = self.chunkMap[ckey];
           if (!chunk) {
@@ -365,6 +367,7 @@
             twin.instanceMatrix = mesh.instanceMatrix;
             twin.instanceColor = mesh.instanceColor;
             twin.count = bucket.entries.length;
+            InselAdventure.ViewCulling.enclose(THREE, twin);
             twin.boundingSphere = mesh.boundingSphere;
             twin.userData.viewDist = mesh.userData.viewDist;
             twin.userData.role = lod.role;

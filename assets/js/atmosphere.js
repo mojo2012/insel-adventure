@@ -19,9 +19,10 @@
   /**
    * Shared by reference with every material (three.js clones uniform values,
    * except typed arrays): [0] haze colour, density; [1] sun direction, glow
-   * strength; [2] glow colour, haze scale height.
+   * strength; [2] glow colour, haze scale height; [3] colour of the sky above,
+   * one over the distance at which the far veil closes (0 = there is none).
    */
-  var atmos = new Float32Array(12);
+  var atmos = new Float32Array(16);
 
   /** Shared weather: x wetness of surfaces, y wind force (1 = gale). */
   var weather = new Float32Array(4);
@@ -70,12 +71,16 @@
   ].join("\n");
 
   var HAZE_GLSL = [
-    "uniform vec4 uAtmos[3];",
+    "uniform vec4 uAtmos[4];",
     "/* Haze is brighter and warmer toward the sun. */",
     "vec3 hazeColor(vec3 dir) {",
     "  float toSun = max(dot(dir, uAtmos[1].xyz), 0.0);",
     "  return uAtmos[0].rgb + uAtmos[2].rgb * uAtmos[1].w * (0.25 * pow(toSun, 2.0) + 0.75 * pow(toSun, 8.0));",
     "}",
+    "/* The sky without clouds: whatever fades into it leaves no edge behind. */",
+    "vec3 clearSky(vec3 dir) { return mix(hazeColor(dir), uAtmos[3].rgb, 1.0 - exp(-max(dir.y, 0.0) * 4.2)); }",
+    "/* Thin over most of the way, then closing softly. */",
+    "float farVeil(float dist) { return 1.0 - exp(-4.5 * pow(dist * uAtmos[3].w, 3.5)); }",
     "float hazeAmount(vec3 from, vec3 ray) {",
     "  float dist = length(ray);",
     "  /* Mean density along the ray for haze thinning out with height. */",
@@ -103,12 +108,13 @@
 
   /* Sun shadows: sharp at the foot of a thing, blurred far below a crown. What
      still lies in shadow when lifted 6 m towards the sun has its caster high
-     above. Beyond 35 m nobody sees the difference. */
+     above. Beyond 35 m nobody sees the difference. A negative radius asks for the
+     plain kind: everything equally sharp, with a third of the readings. */
   var SHADOW_GLSL = [
-    "radius = shadowRadius * texelSize.x;",
+    "radius = abs( shadowRadius ) * texelSize.x;",
     "float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;",
     "int taps = 4;",
-    "if ( gl_FragCoord.w > 0.0286 ) {",
+    "if ( shadowRadius > 0.0 && gl_FragCoord.w > 0.0286 ) {",
     "float high = 0.0;",
     "for ( int i = 0; i < 4; i ++ ) high += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 4, phi ) * radius * 5.0, shadowCoord.z - 0.008 ) );",
     "radius *= 1.0 + 3.2 * ( 1.0 - high * 0.25 );",
@@ -133,6 +139,7 @@
       "{",
       "  vec3 hazeRay = (vec4(vFogView, 0.0) * viewMatrix).xyz;",
       "  gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor(normalize(hazeRay)), hazeAmount(cameraPosition, hazeRay));",
+      "  if (uAtmos[3].w > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, clearSky(normalize(hazeRay)), farVeil(length(hazeRay)));",
       "}",
       "#endif",
       chunk.tonemapping_fragment].join("\n");
@@ -213,6 +220,8 @@
     "      col = mix(col, c, d * mix(0.88, 1.0, uCover) * smoothstep(0.015, 0.22, dir.y));",
     "    }",
     "  }",
+    "  /* Clouds behind the far veil are veiled too. */",
+    "  if (uAtmos[3].w > 0.0) col = mix(col, clearSky(dir), smoothstep(0.34, 0.06, dir.y));",
     "  gl_FragColor = vec4(col, 1.0);",
     "#include <tonemapping_fragment>",
     "#include <colorspace_fragment>",
@@ -353,7 +362,7 @@
     "  gl_FragColor = vec4(c + grain / 255.0, 1.0);",
     "}"].join("\n");
 
-  var LEVELS = ["low", "medium", "high"];
+  var LEVELS = ["low", "medium", "high"], SHARPNESS = { low: 2, medium: 4, high: 8 };
   /* Half the width of the shadowed area around the player, metres. */
   var SHADOW_REACH = 76;
   /* Share of the glow around bright things in the picture. */
@@ -362,6 +371,8 @@
   var DIVE_SIGHT = 110;
   /* Way through haze of density 1, up to a height of 300 m, that leaves one percent. */
   var FOG_SIGHT = 6.2;
+  /* On the lowest level distance ends here in a veil of haze, and nothing beyond is drawn. */
+  var VEIL_SIGHT = 850;
 
   /**
    * options: { quality: "low"|"medium"|"high", fixedQuality, radius }.
@@ -412,6 +423,10 @@
       sun.shadow.normalBias = 0.045;
       this.moon = new THREE.DirectionalLight(0x86a4dc, 0);
       scene.add(sun, sun.target, this.moon, this.moon.target);
+      this.shadowRadius = sun.shadow.radius;
+      /** Textures of the ground and the rock, the dearest things in the picture; see setSurfaces. */
+      this.surfaces = [];
+      this.applyDetail();
       /** Draws the shadow map of the sun, see sun-shadow.js. */
       this.shadow = new InselAdventure.SunShadow(THREE, renderer, scene, sun);
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
@@ -479,6 +494,9 @@
       atmos[8] = this.sun.color.r; atmos[9] = this.sun.color.g; atmos[10] = this.sun.color.b;
       atmos[11] = 260;
       if (this.weather) this.applyWeather(this.weather, haze);
+      var top = u.uTop.value;
+      atmos[12] = top.r; atmos[13] = top.g; atmos[14] = top.b;
+      atmos[15] = this.quality === "low" ? 1 / VEIL_SIGHT : 0;
     }
 
     /** Clouds take the sun away, rain and fog take the distance. */
@@ -629,7 +647,8 @@
     /** Metres from the camera at which water or fog has swallowed everything. */
     sightRange(camera) {
       if (this.dive.w > 0 && this.quality !== "low") return DIVE_SIGHT;
-      return FOG_SIGHT / atmos[3] * Math.exp(Math.max(0, camera.position.y) / atmos[11] / 1.3);
+      var veil = atmos[15] ? 1 / atmos[15] : Infinity;
+      return Math.min(veil, FOG_SIGHT / atmos[3] * Math.exp(Math.max(0, camera.position.y) / atmos[11] / 1.3));
     }
     render(camera) {
       var far = camera.far;
@@ -734,6 +753,21 @@
       this.pixelRatio = ratio;
       this.applyScale();
     }
+    /** These textures are read as sharply at a flat angle as the quality level allows. */
+    setSurfaces(textures) { this.surfaces = textures.filter(Boolean); this.applyDetail(); }
+    applyDetail() {
+      var renderer = this.renderer, most = SHARPNESS[this.quality];
+      this.sun.shadow.radius = this.shadowRadius * (this.quality === "low" ? -1 : 1);
+      this.surfaces.forEach(function (texture) {
+        if (texture.anisotropy === most) return;
+        texture.anisotropy = most;
+        /* Already on the graphics card: change it there instead of sending it all again. */
+        var gl = renderer.getContext(), more = renderer.extensions.get("EXT_texture_filter_anisotropic"), there = renderer.properties.get(texture).__webglTexture;
+        if (!there || !more) return;
+        renderer.state.bindTexture(gl.TEXTURE_2D, there);
+        gl.texParameterf(gl.TEXTURE_2D, more.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(most, renderer.capabilities.getMaxAnisotropy()));
+      });
+    }
     applyScale() {
       var most = 1;
       if (this.quality === "low") {
@@ -746,6 +780,7 @@
       if (LEVELS.indexOf(level) < 0 || level === this.quality) return;
       this.quality = level;
       this.applyScale();
+      this.applyDetail();
       this.disposeTargets();
       if (level === "low") {
         this.scene.environment = null;

@@ -253,7 +253,12 @@
           "}"].join("\n"))
         .replace("#include <color_fragment>", [
           "#include <color_fragment>",
-          "{",
+          "/* Bare rock covers the ground completely in places, see NatureModels.rock. */",
+          "#ifndef GROUND_SHOWN",
+          "#define GROUND_SHOWN true",
+          "#endif",
+          "gWoods = smoothstep(0.12, 0.55, vGround.z);",
+          "if (GROUND_SHOWN) {",
           "  vec2 xz = vSurface.xz, turned = mat2(0.8, -0.6, 0.6, 0.8) * xz;",
           "  float dist = length(vViewPosition);",
           "  float near = exp(-dist * 0.012), detail = exp(-dist * 0.0021);",
@@ -288,7 +293,6 @@
           "  float woods = smoothstep(0.28, 0.62, vGround.z * (0.62 + 0.75 * patchy) + (litter.a - meadow.a) * 0.4 * near) * green;",
           "  diffuseColor.rgb = mix(diffuseColor.rgb, litter.rgb, woods * 0.88);",
           "  gSurfaceHeight = mix(gSurfaceHeight, litter.a * 0.045, woods);",
-          "  gWoods = smoothstep(0.12, 0.55, vGround.z);",
           "  /* Under the sea: rippled sand, darker silt further down. Lakes and river",
           "     pools (aGround.y = 2): soft mud with drifted leaves. */",
           "  float sea = smoothstep(-0.1, -0.7, vSurface.y), mud = smoothstep(1.15, 1.7, vGround.y);",

@@ -1124,18 +1124,24 @@
     "}",
     "vec3 rockWeights(vec3 n) {",
     "  vec3 w = pow(abs(n), vec3(5.0));",
-    "  return w / max(w.x + w.y + w.z, 0.0001);",
+    "  /* A direction that hardly shows counts for nothing, so it need not be read. */",
+    "  w = max(w / max(w.x + w.y + w.z, 0.0001) - 0.04, 0.0);",
+    "  return w / (w.x + w.y + w.z);",
     "}",
     "/* Triplanar sampling in world space: no UV stretching or seams on the",
     "   sculpted rocks, and cliff faces use exactly the same surface. */",
     "vec4 rockTriplanar(sampler2D tex, vec3 p, vec3 w) {",
-    "  return texture2D(tex, p.zy) * w.x + texture2D(tex, p.xz) * w.y +",
-    "    texture2D(tex, p.xy) * w.z;",
+    "  vec4 sum = vec4(0.0);",
+    "  if (w.x > 0.0) sum += texture2D(tex, p.zy) * w.x;",
+    "  if (w.y > 0.0) sum += texture2D(tex, p.xz) * w.y;",
+    "  if (w.z > 0.0) sum += texture2D(tex, p.xy) * w.z;",
+    "  return sum;",
     "}",
     "vec4 rockMaskSample(vec3 p, vec3 w, out vec3 relief) {",
-    "  vec4 x = texture2D(uRockMask, p.zy);",
-    "  vec4 y = texture2D(uRockMask, p.xz);",
-    "  vec4 z = texture2D(uRockMask, p.xy);",
+    "  vec4 x = vec4(0.5), y = vec4(0.5), z = vec4(0.5);",
+    "  if (w.x > 0.0) x = texture2D(uRockMask, p.zy);",
+    "  if (w.y > 0.0) y = texture2D(uRockMask, p.xz);",
+    "  if (w.z > 0.0) z = texture2D(uRockMask, p.xy);",
     "  vec2 sx = (x.ba - 0.5) * 2.0;",
     "  vec2 sy = (y.ba - 0.5) * 2.0;",
     "  vec2 sz = (z.ba - 0.5) * 2.0;",
@@ -1233,21 +1239,27 @@
          the meadow/gravel tint instead of being multiplied by it. */
       var groundHeightGlsl = shader.fragmentShader.indexOf("gSurfaceHeight") >= 0 ?
         "  gSurfaceHeight *= 1.0 - bare;" : "";
-      var rockMain = [
-          "float rockRoughness = 0.96;",
-          "float rockBare = 0.0;",
-          "vec3 rockReliefWorld = vec3(0.0);",
+      /* How bare the rock is comes first: where it covers the ground completely,
+         the ground need not be worked out (GROUND_SHOWN in ground-cover.js). */
+      var rockFirst = [
+          "vec3 rockBaseDiffuse = diffuseColor.rgb;",
           "vec3 rockWorldNormal = normalize(vRockNormal);",
+          "float rockLum = dot(rockBaseDiffuse, vec3(0.2126, 0.7152, 0.0722)), rockBare;",
           "{",
           "  vec3 worldN = rockWorldNormal;",
-          "  float bare = clamp(" + amount + ", 0.0, 1.0);",
-          "  float baseLum = dot(rockBaseDiffuse, vec3(0.2126, 0.7152, 0.0722));",
+          "  rockBare = clamp(" + amount + ", 0.0, 1.0);",
           "  float baseSat = max(rockBaseDiffuse.r, max(rockBaseDiffuse.g, rockBaseDiffuse.b)) -",
           "    min(rockBaseDiffuse.r, min(rockBaseDiffuse.g, rockBaseDiffuse.b));",
           "  /* Snowy cliff tops keep their snow instead of turning into rock. */",
-          "  float snow = smoothstep(0.55, 0.78, baseLum) * (1.0 - smoothstep(0.07, 0.20, baseSat));",
-          "  bare *= 1.0 - snow * 0.94;",
-          "  rockBare = bare;",
+          "  float snow = smoothstep(0.55, 0.78, rockLum) * (1.0 - smoothstep(0.07, 0.20, baseSat));",
+          "  rockBare *= 1.0 - snow * 0.94;",
+          "}"].join("\n");
+      var rockMain = [
+          "float rockRoughness = 0.96;",
+          "vec3 rockReliefWorld = vec3(0.0);",
+          "{",
+          "  vec3 worldN = rockWorldNormal;",
+          "  float bare = rockBare;",
           groundHeightGlsl,
           "  if (bare > 0.01) {",
           "    /* A stable seed per stone (its world origin) shifts the texture",
@@ -1345,7 +1357,7 @@
           "    float rockShadeSide = 0.5 - 0.5 * worldN.z;",
           "    float rockAltitude = smoothstep(0.7, 3.2, vRockPos.y) *",
           "      (1.0 - smoothstep(uMossTop * 0.68, uMossTop, vRockPos.y));",
-          "    float rockBasalt = 1.0 - smoothstep(0.022, 0.082, baseLum);",
+          "    float rockBasalt = 1.0 - smoothstep(0.022, 0.082, rockLum);",
           "    float rockEnvSuit = clamp(0.22 + rockEnv.r * 0.46 + rockEnv.g * 0.42 +",
           "      rockEnv.b * 0.58 - rockEnv.a * 0.54, 0.0, 1.25);",
           "    float rockOrientation = clamp(0.34 + rockUp * 0.48 + rockShadeSide * 0.22 +",
@@ -1397,9 +1409,9 @@
       var hasRoughness = shader.fragmentShader.indexOf("#include <roughnessmap_fragment>") >= 0;
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\n" +
-          (environment ? "uniform sampler2D uRockEnvironment;\n" : "") + ROCK_GLSL)
+          (environment ? "uniform sampler2D uRockEnvironment;\n" : "") + "#define GROUND_SHOWN (rockBare < 0.99)\n" + ROCK_GLSL)
         .replace("#include <color_fragment>",
-          "#include <color_fragment>\nvec3 rockBaseDiffuse = diffuseColor.rgb;" +
+          "#include <color_fragment>\n" + rockFirst +
           (hasRoughness ? "" : "\n" + rockMain))
         .replace("#include <roughnessmap_fragment>", rockMain +
           "\n#include <roughnessmap_fragment>\n" +
