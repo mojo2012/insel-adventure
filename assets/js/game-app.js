@@ -20,9 +20,11 @@
  */
 (function () {
 "use strict";
-// Building the island takes a moment; boot after the page has loaded so
-// the menu is visible immediately.
-function boot() {
+// Building the island takes a moment. The loading screen is up from the
+// first paint; boot yields at real generation steps so its progress bar
+// moves, and the menu (name, island size, start) only appears once the
+// island is fully built and the first picture is drawn.
+async function boot() {
 var errBox = document.getElementById("errBox");
 function showErr(msg) { errBox.style.display = "block"; errBox.textContent = "Fehler: " + msg; }
 window.addEventListener("error", function (e) { showErr(e.message || "unbekannt"); });
@@ -30,6 +32,37 @@ window.addEventListener("unhandledrejection", function (e) { showErr(String(e.re
 
 var IA = window.InselAdventure;
 var $ = function (id) { return document.getElementById(id); };
+/* Loading screen: real steps of the island generation below call
+   loadStep(pct, label) before their block of work; the bar only ever
+   moves forward. showLoading also covers restarts and the reloads for
+   another island size, so no half-ready menu is ever clickable. */
+var islandReady = false;
+var loadShownPct = 0;
+function setLoad(pct, label) {
+  loadShownPct = Math.max(loadShownPct, Math.min(100, pct));
+  var fill = $("loadFill"), pctEl = $("loadPct"), bar = $("loadBar");
+  if (fill) fill.style.width = loadShownPct + "%";
+  if (pctEl) pctEl.textContent = Math.round(loadShownPct) + " %";
+  if (bar) bar.setAttribute("aria-valuenow", String(Math.round(loadShownPct)));
+  if (label && $("loadStep")) $("loadStep").textContent = label;
+}
+function showLoading(pct, label) {
+  loadShownPct = 0;
+  setLoad(pct, label);
+  $("loadingOverlay").classList.add("open");
+}
+function hideLoading() { $("loadingOverlay").classList.remove("open"); }
+/** Paint the bar, then let the next block of generation run. */
+function loadStep(pct, label) {
+  setLoad(pct, label);
+  return new Promise(function (resolve) {
+    var done = false;
+    function finish() { if (!done) { done = true; resolve(); } }
+    requestAnimationFrame(function () { requestAnimationFrame(finish); });
+    /* A hidden tab gets no animation frames; never stall the build. */
+    setTimeout(finish, 150);
+  });
+}
 var clamp = IA.MathUtils.clamp;
 var lerp = IA.MathUtils.lerp;
 var smooth = IA.MathUtils.smooth;
@@ -45,6 +78,7 @@ var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matche
 var saveRepository = new IA.SaveGameRepository();
 var existingSave = saveRepository.load();
 var config = IA.GameConfig.fromSaveAndUrl(existingSave, window.location.search);
+await loadStep(6, "Gelände wird geformt …");
 var terrain = new IA.TerrainModel(config);
 function D(value) { return config.distance(value); }  // authored distance
 function H(value) { return config.height(value); }    // authored height
@@ -258,6 +292,7 @@ var groundColors, groundAttrs, groundSoft, groundGeo, groundMaterial, groundTile
 var treeShade = { value: softwareRenderer ? -30 : 52 };
 
 /* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
+await loadStep(20, "Küste, Berge und Flüsse …");
 (function island() {
   var size = TERRAIN_SIZE, seg = TERRAIN_SEG;
   var heights = terrainHeights;
@@ -512,6 +547,7 @@ function terrainNormals(row, step) {
   return normals;
 }
 
+await loadStep(32, "Meer, Seen und Wasserfälle …");
 /* ================= Water ================= */
 /** Soft white dot for smoke and glow; alpha is its opacity at a fraction of the radius. */
 function glowTexture(at, alpha) {
@@ -583,6 +619,7 @@ LAKES.forEach(function (lk) {
   });
 })();
 
+await loadStep(38, "Bäume wachsen …");
 /* ================= Trees: textures and geometry =================
    Bark, leaves, pine needles and palm fronds are procedurally painted and applied to deformed geometry. All parts are unit geometries and instanced; canopies sit exactly on trunk ends. */
 var treeTex = {
@@ -2352,6 +2389,7 @@ function addRock(x, z, s) {
     Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r ? pick(BASALT_COLS) : pick(ROCK_COLS));
 }
 
+await loadStep(46, "Wald wird gepflanzt …");
 (function plantIsland() {
   var i, k, a, d, x, z, h, cx, cz, count, at;
   function clearOf(x, z, r) {
@@ -2798,6 +2836,7 @@ function addBoulder(x, z, s) {
   }
   return b;
 }
+await loadStep(58, "Felsen und Steine …");
 (function plantBoulders() {
   function validSpot(x, z, s) {
     var h = groundH(x, z);
@@ -3464,6 +3503,7 @@ function addGroundSet(cfg) {
   }
   groundSets.push({ cfg: cfg, quarters: quarters, items: items });
 }
+await loadStep(66, "Wiesen, Blumen und hohes Gras …");
 (function plantMeadow() {
   addGroundSet({ kind: "straw", count: 460, r: 70, h: 1.15,
     wind: 0.13, sMin: 0.8, sMax: 1.3, hMin: 2.6, hMax: H(72), moistMin: -9, moistMax: 0.05,
@@ -4051,6 +4091,7 @@ function updateButterflies(dt, tNow) {
   }
 }
 
+await loadStep(74, "Wracks und besondere Orte …");
 /* ================= Wrecks and landmarks ================= */
 var wrecks = [];   // no meadow plants grow through these
 function makeWreck(x, z, rotY, seed) {
@@ -4564,6 +4605,7 @@ addCoconutNodeNear(SPAWN.x + 24, SPAWN.z - 12);
 addNode("berry", SPAWN.x - 27, SPAWN.z - 52);
 /* Then spread over the whole huge island: every fallen coconut
    under a palm crown, loose wood beside trees in the forest. */
+await loadStep(80, "Vorräte werden verteilt …");
 scatterCoconutNodes(config.areaCount(430));
 scatterNode("berry", config.areaCount(620), function (x, z, h) { return h > 2.4 && h < H(108) && moisture(x, z) > -0.45; });
 scatterWoodNodes(config.areaCount(500));
@@ -4840,6 +4882,7 @@ waterCourse.plan.stones.forEach(function (q, i) {
 
 /* Dense reeds in the shallows of calm rivers and on the shores of the lakes.
    They come last because saved games know a clump by its number. */
+await loadStep(86, "Ufer, Schilf und Felsbögen …");
 (function plantReedBelts() {
   var rrng = mulberry(77002);
   function plant(x, z, level) {
@@ -5197,6 +5240,7 @@ var crags = null;
   Object.keys(treeGrid).forEach(function (key) { treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; }); });
 })();
 forestStreamer.natural = forestStreamer.exclusions.length;
+await loadStep(90, "Insel wird fertiggestellt …");
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
 updateDistantDetail(SPAWN.x, SPAWN.z);
@@ -5569,6 +5613,7 @@ function partBlocked(x, z, y, radius) {
 /** Furniture on the ground or on this storey of a base? */
 function sameLevel(f) { return f.y == null ? S.py - groundH(f.x, f.z) < 2.4 : Math.abs(f.y - S.py) < 1.6; }
 
+await loadStep(94, "Tiere ziehen ein …");
 /* ================= Wildlife =================
    Deer, boars, monkeys, iguanas and macaws on land, sharks, mantas and
    turtles in the sea (wildlife.js). They are only there to be met. */
@@ -14619,6 +14664,7 @@ function syncIslandSizeUI() {
 }
 var leavingPage = false;   // blocks the unload autosave after a restart
 function navigateToIslandSize(sizeId) {
+  showLoading(8, "Neue Insel wird aufgebaut …");
   leavingPage = true;
   var params = new URLSearchParams(window.location.search);
   params.delete("insel");   // old German parameter name
@@ -14627,6 +14673,7 @@ function navigateToIslandSize(sizeId) {
 }
 
 function startGame() {
+  if (!islandReady) return;
   initAudio();
   if (typeof mpSetName === "function") {
     var nameInput = $("playerNameInput");
@@ -15318,7 +15365,7 @@ function closeRestartDialog() {
   $("restartOverlay").classList.remove("open");
   dialogsChanged();
 }
-function confirmRestart() {
+async function confirmRestart() {
   var restartSelect = $("restartIslandSizeSelect");
   var sizeId = IA.GameConfig.normalizeIslandSize(
     restartSelect ? restartSelect.value : config.islandSize);
@@ -15328,7 +15375,11 @@ function confirmRestart() {
     navigateToIslandSize(sizeId);
     return;
   }
+  showLoading(35, "Neue Insel wird aufgebaut …");
+  await loadStep(55, "Alles wird zurückgesetzt …");
   resetGame();
+  await loadStep(100, "Bereit!");
+  hideLoading();
   S.mode = "playing";
   document.body.classList.remove("menuOpen");
   $("menuOverlay").classList.remove("open");
@@ -18482,6 +18533,7 @@ function mpHost(attempt) {
       params.set("host", "1");
       params.set("name", mpMyName());
       leavingPage = true;
+      showLoading(8, "Neue Insel wird aufgebaut …");
       window.location.search = "?" + params.toString();
       return;
     }
@@ -18743,6 +18795,7 @@ function mpOnWelcome(msg) {
     params.set("name", mpMyName());
     leavingPage = true;
     mpStatus("Die Insel des Gastgebers wird geladen …");
+    showLoading(8, "Die Insel des Gastgebers wird aufgebaut …");
     window.location.search = "?" + params.toString();
     return;
   }
@@ -18819,6 +18872,7 @@ function mpLeave() {
       return;
     }
     leavingPage = true;
+    showLoading(8, "Deine Insel wird aufgebaut …");
     var params = new URLSearchParams(window.location.search);
     params.delete("join"); params.delete("host"); params.delete("name");
     window.location.search = params.toString() ? "?" + params.toString() : "";
@@ -18920,6 +18974,7 @@ mpSetName(mpStoredName(), false);
 })();
 
 /* ================= Main loop ================= */
+await loadStep(97, "Spielstand wird geladen …");
 initSave();
 var estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
 IA.diagnostics = {
@@ -19102,8 +19157,11 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
-$("btnStart").disabled = false;
-$("loadNote").hidden = true;
+await loadStep(100, "Bereit!");
+islandReady = true;
+hideLoading();
+$("menuOverlay").classList.add("open");
+try { $("btnStart").focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
 /* Small debug/test handle: lets automated checks and the browser
    console inspect live state without reaching into the closure. */
 window.InselAdventureGame = {
@@ -19148,10 +19206,19 @@ window.InselAdventureGame = {
   toggleLogbook: toggleLogbook
 };
 }
+function bootSafely() {
+  boot().catch(function (err) {
+    var box = document.getElementById("errBox");
+    if (box) {
+      box.style.display = "block";
+      box.textContent = "Fehler: " + (err && err.message ? err.message : String(err));
+    }
+  });
+}
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", function () { setTimeout(boot, 30); });
+  document.addEventListener("DOMContentLoaded", function () { setTimeout(bootSafely, 30); });
 } else {
-  setTimeout(boot, 30);
+  setTimeout(bootSafely, 30);
 }
 })();
 
