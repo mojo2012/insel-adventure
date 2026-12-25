@@ -1564,10 +1564,7 @@ var sky = IA.WeatherSky.create(THREE, {
 });
 
 /* ================= Update ================= */
-/* Default camera distance: the next closer zoom step (11.5 - 1.4)
-   is the default now; the 1.4 m wheel steps and the saved distance
-   of an existing game stay as they were. */
-var camDist = 10.1;
+var camDist = IA.CameraDistance.START;
 var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer = 8, plantedTimer = 2;
 var drinking = IA.Drinking.create({
   clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches: riverside.trenches, riverCourses: riverside.riverCourses,

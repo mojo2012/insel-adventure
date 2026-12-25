@@ -2517,7 +2517,22 @@
     }
   }
 
+  /* How far the camera stands behind the player (metres). */
+  var CameraDistance = {
+    START: 6.7, NEAREST: 4, FARTHEST: 20, STEP: 1.4,
+    /** One notch of the wheel; direction: 1 away, -1 closer. */
+    zoom: function (distance, direction) {
+      return MathUtils.clamp(distance + direction * CameraDistance.STEP, CameraDistance.NEAREST, CameraDistance.FARTHEST);
+    },
+    /** Of a saved game. 10.1 was the start distance before: whoever never zoomed gets the new one. */
+    restored: function (saved) {
+      if (typeof saved !== "number" || !isFinite(saved) || saved === 10.1) return CameraDistance.START;
+      return MathUtils.clamp(saved, CameraDistance.NEAREST, CameraDistance.FARTHEST);
+    }
+  };
+
   InselAdventure.MathUtils = MathUtils;
+  InselAdventure.CameraDistance = CameraDistance;
   InselAdventure.SeededRandom = SeededRandom;
   InselAdventure.GameConfig = GameConfig;
   InselAdventure.Catalogs = Catalogs;

@@ -266,7 +266,7 @@
     cvs.addEventListener("pointercancel", endLook);
     cvs.addEventListener("wheel", function (e) {
       setInputMode("mouseWheel");
-      game.camDist = clamp(game.camDist + Math.sign(e.deltaY) * 1.4, 6, 20);
+      game.camDist = InselAdventure.CameraDistance.zoom(game.camDist, Math.sign(e.deltaY));
     }, { passive: true });
     /* Any touch anywhere (buttons included) is touch steering. */
     document.addEventListener("pointerdown", function (e) {

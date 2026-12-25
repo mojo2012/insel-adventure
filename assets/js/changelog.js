@@ -17,6 +17,8 @@
       text: "Äste sind nicht mehr dicker als ihr Stamm und haben dieselbe Rinde. Am Hang reichen Stämme bis in den Boden, mit etwas Erde rundherum. Die Kamera taucht am Hang nicht mehr unter das Gelände, Felsblöcke haben keine offenen Kanten mehr, und beim Klettern bleibt die Krone dicht — nur um dich herum öffnet sich ein Guckloch." },
     { tag: "Verbessert", title: "Das Feldbuch ist besser lesbar",
       text: "Die Schrift in allen Fenstern und Hinweisen ist kräftiger und dunkler. Und das Papier liegt jetzt schon bereit, wenn du ein Fenster zum ersten Mal öffnest." },
+    { tag: "Kamera", title: "Näher an der Figur",
+      text: "Die Kamera steht jetzt von Anfang an um ein Drittel näher, und mit dem Mausrad kommst du auch um ein Drittel näher heran als bisher." },
     { tag: "Karte", title: "Orte und Werkzeuge erklären sich",
       text: "Entdeckte Orte stehen mit ihrem Zeichen auf der kleinen und der großen Karte: Dorf, Ruinen und Tempel, Festung, Wrack, Höhlen, Mine und Steinkreis. Fahr mit der Maus über ein Zeichen oder tippe es an (am Handy auch lange drücken), dann steht auf einem Zettel, was dort ist und wie weit es weg ist. Auch die Werkzeuge am Gürtel zeigen so ihren Namen, ihre Taste und wofür sie gut sind." },
     { tag: "Aussehen", title: "Zettel, Buntstift und ein Ledergürtel",

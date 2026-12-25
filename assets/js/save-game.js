@@ -245,7 +245,7 @@
       S.hour = saveNum(d.hour, 7.5, 0, 23.999);
       S.day = Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999)));
       S.playTime = saveNum(d.playTime, 0, 0, 1e7);
-      game.camDist = saveNum(d.cam, 10.1, 6, 20);   // one wheel step closer than before
+      game.camDist = InselAdventure.CameraDistance.restored(d.cam);
       /* Older saves have no sea items yet: migrateInventory fills the
          missing fields with zero and keeps every existing count. */
       var migrated = InselAdventure.SeaLifeRules.migrateInventory(d.inv, d.totals);

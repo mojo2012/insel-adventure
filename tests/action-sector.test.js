@@ -192,12 +192,13 @@ test("hammer works on boulders, stones and rock faces in both modes", () => {
   assert.ok(app.includes("refreshCrack(spot);"));
 });
 
-test("the camera defaults one zoom step closer, steps and save kept", () => {
-  const app = require("./app-source.js").appSource;
-  assert.ok(app.includes("var camDist = 10.1;"), "11.5 - 1.4 is the default");
-  assert.ok(app.includes("camDist = saveNum(d.cam, 10.1, 6, 20);"),
-    "no saved distance also starts closer; a saved one is kept");
-  assert.ok(app.includes("camDist = clamp(camDist + Math.sign(e.deltaY) * 1.4, 6, 20);"),
-    "wheel steps unchanged");
-  assert.ok(!app.includes("var camDist = 11.5;"));
+test("the camera starts close, zooms in steps and keeps a saved distance", () => {
+  const { CameraDistance } = require("../assets/js/core.js");
+  assert.ok(Math.abs(CameraDistance.zoom(CameraDistance.START, -1) - 5.3) < 1e-9);
+  assert.equal(CameraDistance.zoom(5, -1), 4);
+  assert.equal(CameraDistance.zoom(19.5, 1), 20);
+  assert.equal(CameraDistance.restored(undefined), CameraDistance.START);
+  assert.equal(CameraDistance.restored(10.1), CameraDistance.START, "the old start distance");
+  assert.equal(CameraDistance.restored(8.7), 8.7);
+  assert.equal(CameraDistance.restored(1), 4);
 });
