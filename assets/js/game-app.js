@@ -149,7 +149,12 @@ IA.Atmosphere.install(THREE);   // before any material exists
 var scene = new THREE.Scene();
 var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, Math.max(9000, D(6200)));
 /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
-var renderer = new THREE.WebGLRenderer({ antialias: /[?&]graphics=low\b/.test(window.location.search) });
+var renderer = (function () {
+  var antialias = /[?&]graphics=low\b/.test(window.location.search), canvas = document.createElement("canvas");
+  /* Without alpha: leaf edges write their coverage there, and on low quality the page's blue would shine through every leaf. */
+  var context = canvas.getContext("webgl2", { alpha: false, antialias: antialias, depth: true, stencil: false });
+  return new THREE.WebGLRenderer(context ? { canvas: canvas, context: context, antialias: antialias } : { antialias: antialias });
+})();
 renderer.setSize(innerWidth, innerHeight);
 /* A small screen, not merely a narrow window. */
 var phone = Math.min(screen.width, screen.height) < 700;

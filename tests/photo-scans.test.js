@@ -68,3 +68,8 @@ test("flowers use the photographs when there are some and are painted otherwise"
     assert.ok([...photo.attributes.uv.array].every((v) => v >= 0 && v <= 1), kind);
   }
 });
+
+test("the page does not shine through the edges of leaves", () => {
+  const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+  assert.match(app, /getContext\("webgl2", \{ alpha: false/);
+});
