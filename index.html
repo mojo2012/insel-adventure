@@ -679,21 +679,6 @@
     box-shadow: 0 6px 20px rgba(0,0,0,.35);
   }
   #btnRestart:active { transform: scale(.96); }
-  .islandSizeRow {
-    display: flex; align-items: center; justify-content: center;
-    gap: 10px; flex-wrap: wrap; margin: 0 auto 16px;
-    font-size: 14px; font-weight: 700; color: rgba(244,241,230,.9);
-  }
-  .islandSizeRow select {
-    font: inherit; font-weight: 800; color: #f4f1e6;
-    background: rgba(255,255,255,.12);
-    border: 1px solid rgba(255,255,255,.35); border-radius: 10px;
-    padding: 9px 12px; min-height: 44px; cursor: pointer;
-  }
-  .islandSizeRow .sizeNote {
-    flex-basis: 100%; font-size: 12.5px; font-weight: 600;
-    color: rgba(244,241,230,.72);
-  }
   /* Above the top menubar (z-index 60): the confirmation is modal,
      nothing up there can steal its clicks or close it from behind. */
   #restartOverlay { z-index: 70; }
@@ -962,7 +947,6 @@
     }
     .card h1 { font-size: 34px; }
     .card p.story { font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
-    .islandSizeRow { margin-bottom: 12px; }
   }
   /* Phones held sideways: map and icons move beside the bars,
      the thumbs keep the lower corners. */
@@ -1191,16 +1175,6 @@
   <div class="card">
     <div class="kicker">Gestrandet</div>
     <h1>Insel <span class="accent">Adventure</span></h1>
-    <div class="islandSizeRow">
-      <label for="islandSizeSelect">Inselgröße beim Start:</label>
-      <select id="islandSizeSelect" aria-label="Inselgröße beim Start">
-        <option value="small">Klein</option>
-        <option value="normal" selected>Normal</option>
-        <option value="large">Groß</option>
-        <option value="huge">Riesig</option>
-      </select>
-      <span class="sizeNote" id="islandSizeNote"></span>
-    </div>
     <div class="mpRow" style="justify-content:center">
       <label for="playerNameInput">Dein Name:</label>
       <input class="mpInput" id="playerNameInput" type="text" maxlength="16" placeholder="z. B. Matthias" autocomplete="off" style="flex:0 1 220px">
@@ -1210,6 +1184,7 @@
       <button class="mpBtn ghost" id="btnMenuMultiplayer" type="button">Zusammen spielen (Multiplayer)</button>
     </div>
     <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts.</p>
+    <p id="saveNews" class="story" hidden>Die Insel ist jetzt für alle gleich und so groß wie nie. Dein alter Spielstand passt nicht mehr dazu, darum beginnst du neu.</p>
     <div id="saveRow" hidden>
       <span id="saveInfo"></span>
       <button id="btnResetSave" type="button">Neu anfangen</button>
@@ -1312,15 +1287,6 @@
     <div class="kicker">Neu starten</div>
     <h1 id="restartTitle">Wirklich <span class="accent">neu starten?</span></h1>
     <p class="story">Dein aktueller Spielstand wird gelöscht und du beginnst wieder am Startstrand. Abbrechen lässt dein Spiel unverändert.</p>
-    <div class="islandSizeRow">
-      <label for="restartIslandSizeSelect">Inselgröße:</label>
-      <select id="restartIslandSizeSelect" aria-label="Inselgröße für den Neustart">
-        <option value="small">Klein</option>
-        <option value="normal">Normal</option>
-        <option value="large">Groß</option>
-        <option value="huge">Riesig</option>
-      </select>
-    </div>
     <div class="restartActions">
       <button class="bigbtn ghost" id="btnRestartCancel" type="button" style="margin-left:0">Abbrechen</button>
       <button class="bigbtn" id="btnRestartConfirm" type="button">Ja, neu starten</button>

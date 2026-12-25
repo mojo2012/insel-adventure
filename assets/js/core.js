@@ -167,19 +167,10 @@
       return aliases[id] || "normal";
     }
 
-    /**
-     * Resolve the island size before world generation.
-     * An existing save wins so continuing a game always rebuilds the same
-     * island. For a new game, ?island=small|normal|large|huge can
-     * preselect the size; ?insel= still works for old links.
-     */
-    static fromSaveAndUrl(save, search) {
-      if (save && save.islandSize) return new GameConfig(save.islandSize);
-      var params = new URLSearchParams(search || "");
-      return new GameConfig(params.get("island") || params.get("insel") || "normal");
-    }
   }
 
+  /** The one island of the game. The other sizes only prove in tests that the world scales. */
+  GameConfig.ISLAND = "huge";
   GameConfig.PRESETS = Object.freeze({
     small: Object.freeze({ id: "small", label: "Klein", scale: 0.55 }),
     normal: Object.freeze({ id: "normal", label: "Normal", scale: 1 }),
@@ -796,18 +787,23 @@
    * returned flags into toasts/sound; this class never touches the DOM.
    */
   class SurvivalSystem {
+    /** Share of the original hunger and thirst that still counts: needs stay in the background of the adventure. */
+    static get NEED() { return 0.3; }
+    /** Share of the original strain of running, climbing and working. */
+    static get EFFORT() { return 0.35; }
+
     static tick(state, dt, context) {
       var clamp = MathUtils.clamp;
       var flags = {};
       // Already dead (e.g. from a fall): regeneration must not revive.
       if (state.health <= 0) return flags;
 
-      state.hunger = clamp(state.hunger - dt * 0.045, 0, 100);
+      state.hunger = clamp(state.hunger - dt * 0.045 * SurvivalSystem.NEED, 0, 100);
       var thirstRate = 0.052 +
         (state.hour > 10 && state.hour < 16.5 ? 0.022 : 0) +
         (state.speedNow > 0.4 ? 0.02 : 0) +
         (context.sprinting ? 0.032 : 0);
-      state.thirst = clamp(state.thirst - dt * thirstRate, 0, 100);
+      state.thirst = clamp(state.thirst - dt * thirstRate * SurvivalSystem.NEED, 0, 100);
 
       if (state.resting) {
         var restRate = (state.restingOn === "bed" || state.restingOn === "mat") ? 17 : 11;
@@ -929,8 +925,8 @@
         ? 0 : SleepRules.nightHours(start, plan.hours);
       var hungerBefore = state.hunger, thirstBefore = state.thirst;
       var staminaBefore = state.stamina, healthBefore = state.health;
-      state.hunger = clamp(state.hunger - rates.hunger * plan.hours, 4, 100);
-      state.thirst = clamp(state.thirst - rates.thirst * plan.hours, 4, 100);
+      state.hunger = clamp(state.hunger - rates.hunger * SurvivalSystem.NEED * plan.hours, 4, 100);
+      state.thirst = clamp(state.thirst - rates.thirst * SurvivalSystem.NEED * plan.hours, 4, 100);
       var nourished = Math.min(state.hunger, state.thirst);
       var recovery = nourished <= 4 ? 0.35
         : nourished < 20 ? 0.65

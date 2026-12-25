@@ -72,12 +72,10 @@ var rng = mulberry(20261212);
 var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ================= Configuration and terrain (domain model) =================
-   Resolve configuration before generating anything: an existing save wins
-   (continuing rebuilds the same island size), then the ?island= URL
-   parameter, then the normal default. */
+   There is one island, the same for everybody (GameConfig.ISLAND). */
 var saveRepository = new IA.SaveGameRepository();
 var existingSave = saveRepository.load();
-var config = IA.GameConfig.fromSaveAndUrl(existingSave, window.location.search);
+var config = new IA.GameConfig(IA.GameConfig.ISLAND);
 await loadStep(6, "Gelände wird geformt …");
 var terrain = new IA.TerrainModel(config);
 function D(value) { return config.distance(value); }  // authored distance
@@ -190,6 +188,11 @@ var atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
 function mat(color, rough, flat) {
   return new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.9 : rough, metalness: 0, flatShading: !!flat });
 }
+
+/* Everything that costs strength or makes hungry goes through these two;
+   how much of it counts is set in SurvivalSystem. */
+function tire(amount) { S.stamina = clamp(S.stamina - amount * IA.SurvivalSystem.EFFORT, 0, 100); }
+function hungerBy(amount) { S.hunger = clamp(S.hunger - amount * IA.SurvivalSystem.NEED, 0, 100); }
 
 /** Names the scan a plain material gets when the thing is set up, see Surfaces.dress. */
 function clad(kind, material) { material.userData.surface = kind; return material; }
@@ -9248,7 +9251,7 @@ function placePart() {
     var reason = parts.check(job.base, job.piece) || (canAfford(cost) ? "" : "Dir fehlt Material.");
     if (reason) { toast(reason); sfx.denied(); return; }
     payCost(cost);
-    S.stamina = clamp(S.stamina - 1, 0, 100);
+    tire(1);
     if (job.piece.type === "foundation" || job.piece.type === "steps") {
       var at = job.base.centre(job.piece);
       clearFelledTrees(at.x, at.z, 2.0);
@@ -9828,7 +9831,7 @@ function mineRock(face) {
     var result = IA.MiningRules.yieldFor(spot, now, Math.random(), Math.random());
     spot = IA.MiningRules.recordHit(mineSpots, face, now);
     refreshCrack(spot);
-    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    tire(2.2);
     sfx.smash();
     chipBurst(face.x, face.y, face.z, 0x8d8a80, 16, 3.2, 2.6);
     chipBurst(face.x, face.y, face.z, 0xcbbfa8, 8, 1.6, 1.2);
@@ -9897,7 +9900,7 @@ function pruneBranches(tree) {
     var key = felledKey(tree);
     (pruneCuts[key] = pruneCuts[key] || []).push(absHours());
     refreshPruneVisual(tree);
-    S.stamina = clamp(S.stamina - 2, 0, 100);
+    tire(2);
     S.inv.branch = (S.inv.branch || 0) + 2;
     bumpChip("branch");
     noiseBurst(0.18, 2400, 0.16);
@@ -10103,7 +10106,7 @@ function updateBowAim(dt, tNow) {
     if (!canBowAim()) cancelBowDraw(true);
     else {
       var cost = bowAim.draw.step(dt);
-      S.stamina = clamp(S.stamina - cost, 0, 100);
+      tire(cost);
       S.face = S.yaw + Math.PI;
       if (S.stamina <= 0) {
         cancelBowDraw(true);
@@ -10260,7 +10263,7 @@ function throwSpear() {
     return;
   }
   beginAction("throw", { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, function () {
-    S.stamina = clamp(S.stamina - 2, 0, 100);
+    tire(2);
     noiseBurst(0.14, 1400, 0.12);
     /* Looking at game in reach: the throw is aimed at it, leading a
        running animal; nobody throws exactly the same twice. */
@@ -10282,7 +10285,7 @@ function throwSpear() {
 function thrustSpear(a) {
   if (!a || thrownSpear) return;
   beginAction("thrust", { x: (a.brain || a).x, z: (a.brain || a).z, r: 0.5 }, function () {
-    S.stamina = clamp(S.stamina - 1.6, 0, 100);
+    tire(1.6);
     noiseBurst(0.12, 1200, 0.14);
     if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < 3.2) {
       hitAnimal(a, IA.HuntingRules.DAMAGE.spearMelee);
@@ -10475,7 +10478,7 @@ function cutReedWith(clump, tool) {
       var got = reedBeds.cut(clump.id, absHours());
       if (!got) return;
       showReeds([clump]);
-      S.stamina = clamp(S.stamina - 1, 0, 100);
+      tire(1);
       S.inv.reed = (S.inv.reed || 0) + got + 1;
       S.inv.grassTuft = (S.inv.grassTuft || 0) + 1;
       bumpChip("reed");
@@ -10504,7 +10507,7 @@ function trowelDig() {
   }
   var spot = digSpot("trowel");
   beginAction("trowel", { x: spot.x, z: spot.z, r: 0 }, function () {
-    S.stamina = clamp(S.stamina - 1.2, 0, 100);
+    tire(1.2);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
     var clay = findClay(spot.x, spot.z, false);
     if (clay > 0) {
@@ -10555,7 +10558,7 @@ function smashStonePile(node) {
     node.available = false;
     node.timer = ITEMS.stone.respawn;
     setNodeScale(node, 0.0001, false);
-    S.stamina = clamp(S.stamina - 2, 0, 100);
+    tire(2);
     sfx.smash();
     chipBurst(playerAction.hitX, S.py + 0.6, playerAction.hitZ, 0x8d8a80, 12, 2.6, 2.2);
     gainItem("stone", ITEMS.stone.give + (Math.random() < 0.5 ? 1 : 0));
@@ -10847,7 +10850,7 @@ function shakeAppleTree(target) {
         sfx.denied();
         return;
       }
-      S.stamina = clamp(S.stamina - 2, 0, 100);
+      tire(2);
       if (target.planted) {
         target.hole.lastHarvest = absHours();
         target.hole.shake = 1.6;
@@ -10998,7 +11001,7 @@ function catchFrog(frog) {
   var x = frog.x, z = frog.z;
   beginAction("net", { x: x, z: z, r: 0 }, function () {
     var got = pondLife.pond.net(x, z), wet = waterDepthAt(x, z) > 0.05;
-    S.stamina = clamp(S.stamina - 2, 0, 100);
+    tire(2);
     noiseBurst(0.12, wet ? 1300 : 2400, 0.2);
     if (wet) chipBurst(x, waterLevelAt(x, z) + 0.05, z, 0xd8ecf2, 12, 1.1, 1.6);
     pondLife.pond.startle(x, z, 3.5);
@@ -11172,7 +11175,7 @@ function diveSearch() {
   var now = performance.now() / 1000;
   if (now < diveSearchCooldown) return;
   diveSearchCooldown = now + 1.1;
-  S.stamina = clamp(S.stamina - 1.2, 0, 100);
+  tire(1.2);
   /* Something visible within a short swim: very likely to get it. */
   var visible = seaLife.nearestPickup(S.px, S.py, S.pz, 3.1, true);
   var chance = IA.SeaLifeRules.diveFindChance(visible ? 1 : 0);
@@ -11529,7 +11532,7 @@ function tryBuild(key) {
   if (b.hammer) {
     equipTool("hammer", false);
     beginAction("build", { x: spot.x, z: spot.z, r: Math.max(0.9, (BUILD_RADIUS[key] || 2) * 0.82) });
-    S.stamina = clamp(S.stamina - 4, 0, 100);
+    tire(4);
   }
   sfx.build();
   toast("Baustelle begonnen: " + b.label + " (" + b.buildTime +
@@ -12379,7 +12382,7 @@ function cutWindfall(at) {
       totalWood = Math.round(at.log.length * (at.log.kind === "fresh" ? 1.8 : 1.3));
       label = at.label;
     }
-    S.stamina = clamp(S.stamina - IA.LogRules.staminaFor(tool), 0, 100);
+    tire(IA.LogRules.staminaFor(tool));
     sfx.chop();
     chipBurst(playerAction.hitX, S.py + 0.5, playerAction.hitZ, 0xb08a64, 14, 2.4, 2.2);
     var gained = IA.LogRules.yieldFor(totalWood, total, left, tool);
@@ -12460,7 +12463,7 @@ toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
   }
   beginAction("smash", { x: b.x, z: b.z, r: b.collider ? b.collider.r : b.s * 0.9 }, function () {
     if (b.hitsLeft <= 0) return;
-    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    tire(2.2);
     sfx.smash();
     var gained = IA.BoulderRules.yieldFor(Math.random());
     b.hitsLeft--;
@@ -12569,7 +12572,7 @@ function cutReed(clump) {
     var got = reedBeds.cut(clump.id, absHours());
     if (!got) return;
     showReeds([clump]);
-    S.stamina = clamp(S.stamina - 2, 0, 100);
+    tire(2);
     S.inv.reed = (S.inv.reed || 0) + got;
     bumpChip("reed");
     noiseBurst(0.18, 3200, 0.14);
@@ -12604,7 +12607,7 @@ function cutTallGrass(spot) {
     var area = tallGrass.cut(spot.x, spot.z, tool.radius, absHours());
     if (!area) return;
     tallGrassView.replant(spot.x, spot.z, tool.radius);
-    S.stamina = clamp(S.stamina - tool.stamina, 0, 100);
+    tire(tool.stamina);
     noiseBurst(0.18, 3200, 0.14);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.6, spot.z, 0xb0a860, 12, 1.4, 1.5);
     var got = Math.max(1, Math.round(area / (toolName === "sickle" ? 2.2 : 3.2)));
@@ -12709,7 +12712,7 @@ function tillField(spot) {
   if (tooTiredFor(2.5)) return;
   beginAction("hoe", { x: spot.x, z: spot.z, r: 0, stay: true }, function () {
     if (tillBlockReason(spot) || !farm.till(spot.x, spot.z, absHours())) return;
-    S.stamina = clamp(S.stamina - 2.5, 0, 100);
+    tire(2.5);
     sfx.dig();
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.2, spot.z, 0x5d4226, 14, 1.8, 2.0);
     if (!S.announced.field) {
@@ -12743,7 +12746,7 @@ function reapGrain(found) {
     var ripe = farm.ripeNear(x, z, radius, absHours()), got = ripe ? farm.harvest(ripe, absHours()) : 0;
     if (!got) return;
     if (tallGrass.cut(x, z, radius, absHours())) tallGrassView.replant(x, z, radius);
-    S.stamina = clamp(S.stamina - tool.stamina, 0, 100);
+    tire(tool.stamina);
     S.inv.grain = (S.inv.grain || 0) + got;
     bumpChip("grain");
     noiseBurst(0.22, 3000, 0.16);
@@ -12887,7 +12890,7 @@ function cutBark(tree) {
     }, { knife: S.tools.knife, stamina: S.stamina, now: absHours() });
     if (!result.ok) return;
     state.cuts = state.cuts;   // cutBark appended in place
-    S.stamina = clamp(S.stamina - result.stamina, 0, 100);
+    tire(result.stamina);
     S.inv.birchBark = (S.inv.birchBark || 0) + result.bark;
     bumpChip("birchBark");
     noiseBurst(0.16, 2400, 0.16);
@@ -12950,7 +12953,7 @@ function chopTree(tree) {
   }
   beginAction("chop", chopSpot(tree, tree.collider ? tree.collider.r : 0.3), function () {
     if (tree.felled) return;
-    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    tire(2.2);
     sfx.chop();
     tree.hp--;
     tree.shake = 1;
@@ -12974,7 +12977,7 @@ function bandsawTree(tree) {
     : (tree.collider ? tree.collider.r : 0.3));
   beginAction("bandsaw", spot, function () {
     if (tree.felled) return;
-    S.stamina = clamp(S.stamina - 4.5, 0, 100);
+    tire(4.5);
     noiseBurst(0.5, 2600, 0.16);
     tone(180, 0.4, "sawtooth", 140, 0.05);
     var gy = groundH(tree.x, tree.z);
@@ -13028,7 +13031,7 @@ function chopStreamedTree(tree) {
   }
   beginAction("chop", chopSpot(tree, forestStreamer.trunkRadius(tree)), function () {
     if (tree.felled || forestStreamer.felled.has(tree.id)) return;
-    S.stamina = clamp(S.stamina - 2.2, 0, 100);
+    tire(2.2);
     sfx.chop();
     var gy = groundH(tree.x, tree.z);
     chipBurst(playerAction.hitX, S.py + 1.08, playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
@@ -13718,7 +13721,7 @@ function digTrench() {
     var dam = filling && !(trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
     var changed = !filling ? trenches.dig(spot.x, spot.z) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
     if (!changed.size) { toast(filling ? "Hier ist schon alles zu." : "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne."); return; }
-    S.stamina = clamp(S.stamina - 2, 0, 100);
+    tire(2);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
     leadRivers(changed, true);
     showTrenches(changed);
@@ -13817,7 +13820,7 @@ function digHole() {
   setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
   beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
     if (!digValid(spot)) return;   // blocked meanwhile: no pit, no clay
-    S.stamina = clamp(S.stamina - 3, 0, 100);
+    tire(3);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
     /* Digging where a filled-in patch lies replaces the patch. */
     var patch = IA.PitRules.clearPatch(holes, spot.x, spot.z, 1.6);
@@ -13900,7 +13903,7 @@ function digForWater(hole) {
   if (S.tools.equipped !== "shovel") equipTool("shovel", false);
   setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
   beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-    S.stamina = clamp(S.stamina - 8, 0, 100);
+    tire(8);
     hole.depth = Math.min(IA.PitRules.MAX_DEPTH, (hole.depth || 1) + 1);
     var outcome = IA.PitRules.waterOutcome(
       pitSite(hole, hole.depth), Math.random());
@@ -13955,7 +13958,7 @@ function fillInPit(hole) {
       shovel: S.tools.shovel, stamina: S.stamina
     });
     if (!result.ok) return;
-    S.stamina = clamp(S.stamina - result.stamina, 0, 100);
+    tire(result.stamina);
     chipBurst(hole.x, groundH(hole.x, hole.z) + 0.35, hole.z,
       0x6b4a2c, 18, 2.6, 2.4);
     hole.visualKey = "";
@@ -14895,55 +14898,13 @@ function resetGame() {
   refreshHUD();
 }
 
-/* ================= Island size selection =================
-   The size is chosen before world generation. Continuing a save always
-   rebuilds its stored size; choosing another size applies to a new game
-   (start menu) or a restart and reloads the page with ?island=<size>. */
-function selectedIslandSize() {
-  var select = $("islandSizeSelect");
-  return IA.GameConfig.normalizeIslandSize(select ? select.value : config.islandSize);
-}
-function islandSizeNote(sizeId) {
-  var preset = IA.GameConfig.PRESETS[sizeId];
-  var minutes = Math.round(new IA.GameConfig(sizeId).crossingSeconds / 60);
-  var note = preset.label + ": etwa " + minutes +
-    " Minuten von Küste zu Küste.";
-  if (existingSave) {
-    note += " Dein Spielstand bleibt auf der Inselgröße " +
-      IA.GameConfig.PRESETS[config.islandSize].label +
-      "; eine andere Größe gilt erst beim Neu starten.";
-  }
-  return note;
-}
-function syncIslandSizeUI() {
-  var menuSelect = $("islandSizeSelect");
-  var restartSelect = $("restartIslandSizeSelect");
-  if (menuSelect) menuSelect.value = config.islandSize;
-  if (restartSelect) restartSelect.value = config.islandSize;
-  var note = $("islandSizeNote");
-  if (note) note.textContent = islandSizeNote(config.islandSize);
-}
 var leavingPage = false;   // blocks the unload autosave after a restart
-function navigateToIslandSize(sizeId) {
-  showLoading(8, "Neue Insel wird aufgebaut …");
-  leavingPage = true;
-  var params = new URLSearchParams(window.location.search);
-  params.delete("insel");   // old German parameter name
-  params.set("island", sizeId);
-  window.location.search = "?" + params.toString();
-}
-
 function startGame() {
   if (!islandReady) return;
   initAudio();
   if (typeof mpSetName === "function") {
     var nameInput = $("playerNameInput");
     if (nameInput && nameInput.value.trim()) mpSetName(nameInput.value, true);
-  }
-  if (S.mode === "menu" && !existingSave &&
-      selectedIslandSize() !== config.islandSize) {
-    navigateToIslandSize(selectedIslandSize());
-    return;
   }
   if (S.mode === "menu") {
     S.mode = "playing";
@@ -15573,7 +15534,7 @@ function refreshSaveMenu(d) {
   var btn = $("btnResetSave");
   btn.textContent = "Neu anfangen";
   btn.classList.remove("confirm");
-  syncIslandSizeUI();
+  $("saveNews").hidden = !saveRepository.discarded;
   if (!d) {
     row.hidden = true;
     $("btnStart").textContent = "Los geht's!";
@@ -15591,7 +15552,7 @@ function refreshSaveMenu(d) {
   }
   $("saveInfo").textContent =
     "Spielstand: Tag " + Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999))) +
-    " · Inselgröße " + IA.GameConfig.PRESETS[config.islandSize].label + whenTxt;
+    whenTxt;
 }
 function initSave() {
   var d = existingSave;
@@ -15604,7 +15565,6 @@ function initSave() {
       d = null;
     }
   }
-  syncIslandSizeUI();
   refreshSaveMenu(saveLoaded ? d : null);
 }
 
@@ -15621,8 +15581,6 @@ function openRestartDialog() {
       : "Im Multiplayer kannst du nicht neu starten. Beende zuerst das Multiplayer-Spiel im Multiplayer-Dialog.");
     return;
   }
-  var restartSelect = $("restartIslandSizeSelect");
-  if (restartSelect) restartSelect.value = selectedIslandSize();
   /* Show the confirmation first: closing the other dialogs must never
      be able to keep it from appearing. */
   restartDialogOpen = true;
@@ -15637,15 +15595,8 @@ function closeRestartDialog() {
   dialogsChanged();
 }
 async function confirmRestart() {
-  var restartSelect = $("restartIslandSizeSelect");
-  var sizeId = IA.GameConfig.normalizeIslandSize(
-    restartSelect ? restartSelect.value : config.islandSize);
   closeRestartDialog();
   clearSave();
-  if (sizeId !== config.islandSize) {
-    navigateToIslandSize(sizeId);
-    return;
-  }
   showLoading(35, "Neue Insel wird aufgebaut …");
   await loadStep(55, "Alles wird zurückgesetzt …");
   resetGame();
@@ -15667,15 +15618,6 @@ $("restartOverlay").addEventListener("click", function (e) {
   if (e.target === $("restartOverlay")) closeRestartDialog();
 });
 $("btnResetSave").addEventListener("click", openRestartDialog);
-$("islandSizeSelect").addEventListener("change", function () {
-  var sizeId = selectedIslandSize();
-  $("restartIslandSizeSelect").value = sizeId;
-  $("islandSizeNote").textContent = islandSizeNote(sizeId);
-});
-$("restartIslandSizeSelect").addEventListener("change", function () {
-  $("islandSizeSelect").value = this.value;
-  $("islandSizeNote").textContent = islandSizeNote(this.value);
-});
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "hidden") saveGame();
 });
@@ -15837,7 +15779,7 @@ function jump() {
   if (!S.grounded || (playerAction && !MOVES[playerAction.type].upper && playerAction.t < MOVES[playerAction.type].free)) return;
   S.vy = 6.4 * footing.jump; S.grounded = false; S.pulled = false;
   S.hopsOff = !!S.onStone;
-  S.hunger = clamp(S.hunger - 0.25, 0, 100);
+  hungerBy(0.25);
   sfx.jump();
 }
 
@@ -17350,7 +17292,7 @@ function pullUp(dirX, dirZ) {
   if (rise < 0.4 || rise > PULL_REACH) return;
   S.vy = Math.sqrt(2 * 19 * (rise - 0.15));
   S.pulled = true;
-  S.stamina = Math.max(0, S.stamina - 3);
+  tire(3);
 }
 /** Movement by keys and joystick; tells what the player was up to. */
 function walk(dt) {
@@ -17451,12 +17393,12 @@ function walk(dt) {
     var targetFace = Math.atan2(mx, mz);
     var diff = IA.MathUtils.turn(S.face, targetFace);
     S.face += diff * Math.min(1, dt * 11);
-    S.hunger = clamp(S.hunger - dt * (sprint ? 0.085 : 0.024), 0, 100);
+    hungerBy(dt * (sprint ? 0.085 : 0.024));
     /* Stamina: walking drains slowly; sprinting, uphill and swimming faster. */
     var stamRate = sprint ? 2.7 : S.diving ? 2.6 : S.swimming ? 1.9 : 0.55;
     if (slopeAhead > 0.35) stamRate += 0.85;
     stamRate += footing.effort;
-    S.stamina = clamp(S.stamina - dt * stamRate, 0, 100);
+    tire(dt * stamRate);
   }
   if (force) blowAlong(IA.WindRules.drift(force, ilen > 0.05 || !S.grounded) * dt, dt);
   return { wants: wantsToWalk, sprint: sprint };
@@ -18085,8 +18027,8 @@ function stepClimb(dt) {
   /* In the fork of the crown one sits well: no strain (see SurvivalSystem). */
   if (perched) { up = 0; way = Math.abs(side); }
   c.resting = (perched || crownRest) && !way;
-  if (!c.resting && !c.slide) S.stamina = clamp(S.stamina - dt * (way > 0 ? kind.stamina : steady ? 0 : rules.hold), 0, 100);
-  S.hunger = clamp(S.hunger - dt * (way > 0 ? 0.06 : 0.02), 0, 100);
+  if (!c.resting && !c.slide) tire(dt * (way > 0 ? kind.stamina : steady ? 0 : rules.hold));
+  hungerBy(dt * (way > 0 ? 0.06 : 0.02));
   if (!at.safe && (tired || way > 0 && rules.slips(way, weatherNow.rain, S.stamina, Math.random()))) {
     letGo(tired ? "Deine Arme geben nach — du stürzt!" : "Der Griff bricht aus — du stürzt!");
     return false;
@@ -18304,8 +18246,8 @@ function menuView() {
       });
     },
     crowded: function (x, y, z) {
-      function near(t) { return !t.felled && Math.hypot(t.x - x, t.z - z) < 7 && groundH(t.x, t.z) + (t.height || 12) > y - 2; }
-      return treeRegistry.some(near) || forestStreamer.entriesNear(x, z, 7).length > 0;
+      function near(t) { return !t.felled && Math.hypot(t.x - x, t.z - z) < 13 && groundH(t.x, t.z) + (t.height || 12) > y - 2; }
+      return treeRegistry.some(near) || forestStreamer.entriesNear(x, z, 13).length > 0;
     }
   }), { at: at, px: S.px, py: S.py, pz: S.pz });
   return menuSeen;
@@ -18821,19 +18763,7 @@ function mpHost(attempt) {
     mpStatus("Du bist gerade Gast in einem Spiel. Trenne zuerst die Verbindung.", true);
     return;
   }
-  if (S.mode === "menu") {
-    if (!existingSave && selectedIslandSize() !== config.islandSize) {
-      var params = new URLSearchParams(window.location.search);
-      params.set("island", selectedIslandSize());
-      params.set("host", "1");
-      params.set("name", mpMyName());
-      leavingPage = true;
-      showLoading(8, "Neue Insel wird aufgebaut …");
-      window.location.search = "?" + params.toString();
-      return;
-    }
-    startGame();
-  }
+  if (S.mode === "menu") startGame();
   mp.busy = true;
   mpEl("btnMpHost").disabled = true;
   mpEl("btnMpJoin").disabled = true;
@@ -19080,12 +19010,14 @@ function mpOnWelcome(msg) {
   mp.reconnects = 0;
   mpEl("btnMpHost").disabled = false;
   mpEl("btnMpJoin").disabled = false;
-  if (!mp.snapshotApplied &&
-      (msg.islandSize !== config.islandSize || S.mode === "playing")) {
-    /* The host world needs its island size and a fresh world state:
-       reload into it and rejoin automatically. */
+  if (msg.islandSize !== config.islandSize) {
+    if (mp.peer) { try { mp.peer.destroy(); } catch (e) { /* gone */ } mp.peer = null; }
+    mpStatus("Der Gastgeber spielt noch eine ältere Version mit einer anderen Insel. Ladet beide die Seite neu.", true);
+    return;
+  }
+  if (!mp.snapshotApplied && S.mode === "playing") {
+    /* The host world needs a fresh world state: reload and rejoin automatically. */
     var params = new URLSearchParams(window.location.search);
-    params.set("island", msg.islandSize);
     params.set("join", mp.code);
     params.set("name", mpMyName());
     leavingPage = true;
@@ -19169,7 +19101,7 @@ function mpLeave() {
     leavingPage = true;
     showLoading(8, "Deine Insel wird aufgebaut …");
     var params = new URLSearchParams(window.location.search);
-    params.delete("join"); params.delete("host"); params.delete("name");
+    params.delete("join"); params.delete("name");
     window.location.search = params.toString() ? "?" + params.toString() : "";
     if (!params.toString()) window.location.reload();
   }
@@ -19252,7 +19184,7 @@ window.addEventListener("beforeunload", function () {
   });
 });
 mpSetName(mpStoredName(), false);
-/* Auto-join / auto-host after the island-size reload. */
+/* Join again after the reload into a fresh world. */
 (function () {
   var params = new URLSearchParams(window.location.search);
   var name = params.get("name");
@@ -19262,9 +19194,6 @@ mpSetName(mpStoredName(), false);
     mpEl("mpCodeInput").value = join;
     mpOpen();
     setTimeout(function () { mpJoin(join); }, 350);
-  } else if (params.get("host") === "1") {
-    mpOpen();
-    setTimeout(function () { mpHost(0); }, 350);
   }
 })();
 

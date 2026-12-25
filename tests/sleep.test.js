@@ -54,8 +54,8 @@ test("a daytime nap advances time and vitals together", () => {
   const result = SleepRules.apply(s, SleepRules.plan(s, "hours3"), "bed", {});
   assert.deepEqual([s.day, s.hour], [3, 13]);
   assert.equal(result.hours, 3);
-  assert.ok(s.hunger < 80 && s.hunger > 70);
-  assert.ok(s.thirst < 80 && s.thirst > 70);
+  assert.ok(s.hunger < 80 && s.hunger > 75);
+  assert.ok(s.thirst < 80 && s.thirst > 75);
   assert.ok(s.stamina > 20 && s.stamina <= 100);
   assert.ok(s.health > 50 && s.health < 60, "bounded recovery, no full heal");
 });
@@ -68,8 +68,8 @@ test("night sleep in a bed still recovers like before", () => {
   assert.deepEqual([s.day, s.hour, s.wasNight], [3, 7, false]);
   assert.equal(s.stamina, 100);
   assert.ok(s.health > 72 && s.health < 80);
-  assert.ok(s.hunger > 74 && s.hunger < 80);
-  assert.ok(s.thirst > 74 && s.thirst < 80);
+  assert.ok(s.hunger > 84 && s.hunger < 90);
+  assert.ok(s.thirst > 84 && s.thirst < 90);
 });
 
 test("sleeping hungry, thirsty or cold neither kills nor heals by magic", () => {

@@ -23,7 +23,7 @@ test("start screen stays slim and the ? help carries the controls", () => {
   const menu = html.slice(html.indexOf('id="menuOverlay"'), html.indexOf('id="helpOverlay"'));
   assert.doesNotMatch(menu, /class="controls"/);
   assert.doesNotMatch(menu, /Dein Boot ist kaputt/);
-  for (const keep of ["btnStart", "islandSizeSelect", "saveRow", "saveInfo", "btnResetSave", "saveHint"]) {
+  for (const keep of ["btnStart", "saveNews", "saveRow", "saveInfo", "btnResetSave", "saveHint"]) {
     assert.ok(menu.includes('id="' + keep + '"'), keep);
   }
   assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnHelp"[^>]*>\?<\/button>[\s\S]*?id="btnRestart"/);
@@ -46,14 +46,11 @@ test("restart always opens its confirmation, on the start screen and in game", (
   assert.match(app, /\$\("btnAgain"\)\.addEventListener\("click", function \(\) \{\s*openRestartDialog\(\);/);
   assert.ok(app.includes('$("btnRestartCancel").addEventListener("click", closeRestartDialog);'));
   assert.ok(app.includes('$("btnRestartConfirm").addEventListener("click", confirmRestart);'));
-  // The dialog is shown before anything else can fail, and it carries
-  // the island-size choice.
+  // The dialog is shown before anything else can fail.
   const open = app.slice(app.indexOf("function openRestartDialog()"),
     app.indexOf("function closeRestartDialog()"));
   assert.ok(open.indexOf('classList.add("open")') <
     open.indexOf('closeOtherDialogs("restart")'));
-  assert.ok(open.includes("restartIslandSizeSelect"));
-  assert.ok(html.includes('id="restartIslandSizeSelect"'));
   // Modal above the top menubar, so no click is stolen from behind.
   assert.match(html, /#restartOverlay \{ z-index: 70; \}/);
   assert.match(html, /#topBar \{\s*position: fixed; z-index: 60;/);

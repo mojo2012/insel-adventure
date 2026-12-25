@@ -31,12 +31,11 @@ test("a well-fed living player regenerates", () => {
   assert.ok(s.health > 50);
 });
 
-test("island sizes use English ids and accept old German ones", () => {
-  const size = (save, search) => GameConfig.fromSaveAndUrl(save, search).islandSize;
-  assert.deepStrictEqual(
-    ["klein", "Groß", "riesig", "large", "?"].map(GameConfig.normalizeIslandSize),
-    ["small", "large", "huge", "large", "normal"]);
-  assert.strictEqual(size(null, "?island=huge"), "huge");
-  assert.strictEqual(size(null, "?insel=klein"), "small");
-  assert.strictEqual(size({ islandSize: "gross" }, "?island=small"), "large");
+test("there is one island, the largest, whatever the address says", () => {
+  const island = new GameConfig(GameConfig.ISLAND);
+  assert.equal(island.islandSize, "huge");
+  assert.ok(Object.values(GameConfig.PRESETS).every((p) => p.scale <= island.scale));
+  const fs = require("node:fs"), path = require("node:path"), root = path.join(__dirname, "..");
+  assert.match(fs.readFileSync(path.join(root, "assets/js/game-app.js"), "utf8"), /new IA\.GameConfig\(IA\.GameConfig\.ISLAND\)/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, "index.html"), "utf8"), /islandSize/i);
 });

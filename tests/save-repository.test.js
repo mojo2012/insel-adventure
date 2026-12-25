@@ -14,22 +14,29 @@ function repoWith(data) {
   return new IA.SaveGameRepository(storage);
 }
 
-test("the current world saves as version 9 and still loads older worlds", () => {
-  assert.equal(IA.SaveGameRepository.VERSION, 9);
-  // Version 5 was written by the new island outline and by coastal
-  // palms with ancient giants, version 6 is their merged world; all
-  // must load so their inventory, buildings and progress survive into
-  // the current one. Version 7 bent the rivers, version 8 added the cliff,
-  // version 9 banks along the rivers.
-  for (const v of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
-    const save = { v, px: 10, pz: -20, inv: { coconut: 3, wood: 7 } };
-    const loaded = repoWith(save).load();
-    assert.ok(loaded, "version " + v + " loads");
-    assert.equal(loaded.inv.coconut, 3);
-    assert.equal(loaded.inv.wood, 7);
+test("games from the former islands are thrown away once", () => {
+  assert.equal(IA.SaveGameRepository.VERSION, 10);
+  for (const v of [1, 5, 9]) {
+    let stored = JSON.stringify({ v, px: 10, pz: -20, islandSize: "small" });
+    const storage = { getItem: () => stored, setItem: (k, d) => { stored = d; }, removeItem: () => { stored = null; } };
+    const repo = new IA.SaveGameRepository(storage);
+    assert.equal(repo.load(), null, "version " + v);
+    assert.ok(repo.discarded && stored === null);
+    /* The new game stays. */
+    repo.save({ v: 10, px: 1, pz: 2, inv: { wood: 7 } });
+    const next = new IA.SaveGameRepository(storage);
+    assert.equal(next.load().inv.wood, 7);
+    assert.equal(next.discarded, false);
   }
-  assert.equal(repoWith({ v: 10, px: 0, pz: 0 }).load(), null);
-  assert.equal(repoWith({ v: 5, px: "x", pz: 0 }).load(), null);
+});
+
+test("a save from a newer version or a broken one is not loaded, but not deleted", () => {
+  for (const save of [{ v: 11, px: 0, pz: 0 }, { v: 10, px: "x", pz: 0 }, { px: 0, pz: 0 }]) {
+    let removed = false;
+    const repo = new IA.SaveGameRepository({ getItem: () => JSON.stringify(save), removeItem: () => { removed = true; } });
+    assert.equal(repo.load(), null);
+    assert.equal(removed, false);
+  }
 });
 
 test("inventory migration keeps every count from an older save", () => {

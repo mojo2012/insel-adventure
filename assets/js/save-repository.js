@@ -3,8 +3,7 @@
  *
  * The save game is stored in the browser's localStorage under the key
  * "insel-adventure-save-v1". That is the only persistent storage used by the
- * game; the selected island size is part of the save payload itself, so no
- * separate configuration key is needed. Storage is injectable to keep this
+ * game. Storage is injectable to keep this
  * class testable outside a browser.
  */
 (function (global) {
@@ -16,6 +15,8 @@
     constructor(storage) {
       this.key = SaveGameRepository.KEY;
       this.version = SaveGameRepository.VERSION;
+      /** True when load() threw away a game from an island that is gone. */
+      this.discarded = false;
       this.storage = storage || SaveGameRepository.defaultStorage();
     }
 
@@ -34,7 +35,12 @@
         var raw = this.storage.getItem(this.key);
         if (!raw) return null;
         var data = JSON.parse(raw);
-        if (!data || [1, 2, 3, 4, 5, 6, 7, 8, this.version].indexOf(data.v) < 0) return null;
+        if (!data || !(data.v >= 1 && data.v <= this.version)) return null;
+        if (data.v < SaveGameRepository.OLDEST) {
+          this.discarded = true;
+          this.clear();
+          return null;
+        }
         if (!isFinite(data.px) || !isFinite(data.pz) ||
             Math.abs(data.px) > 6500 || Math.abs(data.pz) > 6500) return null;
         return data;
@@ -84,7 +90,10 @@
   // clears trees and stones there; it also keeps finds and torch.
   // Version 9 gives the rivers real banks and depth, which moves what grows
   // there and shifts the ids after it.
-  SaveGameRepository.VERSION = 9;
+  // Version 10 begins with the one large island for everybody. Games from
+  // before were on other islands and are thrown away once, on loading.
+  SaveGameRepository.VERSION = 10;
+  SaveGameRepository.OLDEST = 10;
 
   InselAdventure.SaveGameRepository = SaveGameRepository;
 

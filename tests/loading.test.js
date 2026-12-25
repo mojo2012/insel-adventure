@@ -33,10 +33,9 @@ test("the bar moves at real generation steps, in order", () => {
   assert.match(app, /async function boot\(\)/);
 });
 
-test("restart and island-size changes show the loading screen too", () => {
+test("restarting shows the loading screen too", () => {
   assert.match(app, /async function confirmRestart\(\)/);
   assert.match(app, /showLoading\(35, "Neue Insel wird aufgebaut …"\)/);
-  assert.match(app, /function navigateToIslandSize\(sizeId\) \{\n  showLoading\(/);
-  assert.ok((app.match(/showLoading\(8,/g) || []).length >= 4,
+  assert.ok((app.match(/showLoading\(8,/g) || []).length >= 2,
     "every reload path shows the bar");
 });

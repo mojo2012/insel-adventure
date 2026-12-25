@@ -18,7 +18,9 @@ crabs scuttle along the beach, and starfish and shells wait in the
 sand and on the seabed: craft a fishing rod, cast where you can see
 fish, or dive down and search the bottom yourself.
 
-Watch your health, hunger, thirst and stamina. Drink directly from
+Watch your health, hunger, thirst and stamina. Hunger and thirst sink slowly and
+strength lasts long; both are set in one place (`SurvivalSystem.NEED` and
+`EFFORT` in `core.js`). Drink directly from
 rivers, lakes, wells and seep pits you dug yourself (seawater does not help — the game only says
 so when you actually try to drink or fill your vessel in the sea,
 never just for approaching, wading, swimming or diving), carry water in a
@@ -102,25 +104,12 @@ grows back like a felled one.
 > Note: the in-game UI is in standard German on purpose. Code, comments
 > and documentation are in English.
 
-## Island size
+## The island
 
-The starting island size is selectable in the start menu and in the
-restart dialog:
-
-| Size | Coast radius | Coast-to-coast walk |
-| --- | ---: | ---: |
-| Klein (small) | 1089 | about 6 minutes |
-| Normal (default) | 1980 | about 10 minutes |
-| Groß (large) | 2673 | about 14 minutes |
-| Riesig (huge) | 3366 | about 18 minutes |
-
-For a new game the size can also be preselected with a URL parameter,
-for example `index.html?island=large` (`small|normal|large|huge`). Old
-links and saves with the former German ids still work. The chosen size is stored in the
-save game, so continuing a game always rebuilds the same island size.
-Choosing a different size applies to a new game or restart and reloads
-the page to regenerate the island. Saves from older versions migrate to
-the normal size, keeping position, inventory, buildings and progress.
+There is one island, the same for everybody: coast radius 3366, about 18
+minutes on foot from coast to coast (`GameConfig.ISLAND` in `core.js`). The
+other sizes in `GameConfig.PRESETS` only serve the tests, which check that the
+world scales.
 
 ## Dialogs
 
@@ -133,11 +122,11 @@ is open; `body[data-dialog]` lets the HUD step aside.
 Before the start screen, a loading screen with a progress bar covers the
 whole page while the island is generated; the bar advances at the real
 generation steps (terrain, forest, places, wildlife, save game), and the
-menu — name entry, island size and start button, all active — only appears
-once the island is ready and the first picture is drawn. Restarting and
-changing the island size show the same loading screen.
+menu — name entry and start button, both active — only appears
+once the island is ready and the first picture is drawn. Restarting
+shows the same loading screen.
 
-The start screen stays slim: title, continue/start, island size, restart and
+The start screen stays slim: title, continue/start, restart and
 the essential save info. The full controls list lives in the help dialog
 ("Hilfe und Steuerung"), opened with the **„?“** button in the top menubar
 (next to „Neu starten“, on the start screen and in game, desktop and mobile)
@@ -147,19 +136,11 @@ shortcuts stay inert while it is open.
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
-the exact key **`insel-adventure-save-v1`** (save format version 9).
-Version 4 came with the eroded terrain; version 5 was written by two
-world changes at once (the new island outline, and coastal-only palms
-with ancient giant trees), so version 6 is the merged world; version 7
-bends the rivers into meanders and adds tributaries; version 8 adds the
-great cliff and clears the sites of the old places; version 9 gives the
-rivers real banks and depth. Older
-saves keep position, inventory (including collected coconuts), vitals,
-tools and buildings, but the state of single trees, boulders and
-gathered things starts fresh, because those stand elsewhere now.
+the exact key **`insel-adventure-save-v1`** (save format version 10). Version 10 begins with
+the one large island: older games were on other islands and are thrown away once,
+on loading, and the start screen says so.
 Raise the version again whenever a change moves the generated world.
-That is the only persistent storage; the island size is part of the
-save payload, so there is no separate configuration key. The save
+That is the only persistent storage. The save
 contains position, view direction, vitals, inventory, tools, day/time,
 buildings (including each cabinet's contents), planting holes, felled
 trees, damaged/depleted boulders, the hand-crafting queue, an active
@@ -173,7 +154,7 @@ below) without losing their depleted state.
 The **„Neu starten“** (restart) button at the top right of the HUD
 always asks for confirmation first. Cancelling leaves the running game
 completely untouched; confirming deletes the save and starts fresh at
-the starting beach, in the island size chosen in the dialog.
+the starting beach.
 
 ## Multiplayer (prototype)
 
