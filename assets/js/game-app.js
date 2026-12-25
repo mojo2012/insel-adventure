@@ -181,9 +181,31 @@ $("game").appendChild(renderer.domElement);
    device and steps down when frames stay slow. */
 var requestedQuality = new URLSearchParams(window.location.search).get("graphics");
 if (["low", "medium", "high"].indexOf(requestedQuality) < 0) requestedQuality = null;
+/* Player settings (gear button): graphics quality and key bindings,
+   kept in their own storage key so a restart never loses them. The
+   ?graphics= parameter still wins for one visit. */
+var SETTINGS_KEY = "insel-adventure-settings-v1";
+var gameSettings = IA.GameSettings.normalize((function () {
+  try { return JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "null"); }
+  catch (e) { return null; }
+})());
+function saveSettings() {
+  try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(gameSettings)); }
+  catch (e) { /* settings simply do not persist on this device */ }
+}
+function boundCode(id) { return gameSettings.bindings[id] || null; }
+function isBound(id, code) { return !!code && boundCode(id) === code; }
+function held(id) { var code = boundCode(id); return !!(code && keys[code]); }
+function sprintHeld() {
+  var code = boundCode("sprint");
+  if (code === "ShiftLeft" || code === "ShiftRight") return !!(keys.ShiftLeft || keys.ShiftRight);
+  return !!(code && keys[code]);
+}
+var pinnedQuality = requestedQuality ||
+  (gameSettings.quality !== "auto" ? gameSettings.quality : null);
 var atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
-  quality: requestedQuality || (softwareRenderer ? "low" : phone ? "medium" : "high"),
-  phone: phone, fixedQuality: !!requestedQuality,
+  quality: pinnedQuality || (softwareRenderer ? "low" : phone ? "medium" : "high"),
+  phone: phone, fixedQuality: !!pinnedQuality,
   radius: Math.max(4300, D(4300))
 });
 
@@ -8061,6 +8083,7 @@ var DIALOGS = {
   find: { shown: findOpen, close: closeFind },
   logbook: { shown: function () { return !!S.logbookOpen; }, close: function () { toggleLogbook(false); } },
   help: { shown: function () { return helpOpen; }, close: function () { toggleHelp(false); } },
+  settings: { shown: function () { return settingsOpen; }, close: function () { toggleSettings(false); } },
   restart: { shown: function () { return restartDialogOpen; }, close: closeRestartDialog }
 };
 function closeOtherDialogs(keep) {
@@ -8095,6 +8118,182 @@ $("btnHelpClose").addEventListener("click", function () { toggleHelp(false); });
 $("helpOverlay").addEventListener("click", function (e) {
   if (e.target === $("helpOverlay")) toggleHelp(false);
 });
+/* Settings (gear button in the top menubar): graphics quality, key
+   bindings, help, restart and quitting back to the start menu. One
+   dialog at a time like the others, on the start screen too. */
+var settingsOpen = false;
+var bindingCapture = null;   // action id waiting for its new key
+var QUALITY_LABELS = { auto: "Automatisch", low: "Niedrig", medium: "Mittel", high: "Hoch" };
+function refreshHelpKeys() {
+  document.querySelectorAll("#helpPanel [data-bind]").forEach(function (chip) {
+    var id = chip.getAttribute("data-bind");
+    if (id === "move") {
+      chip.textContent = ["forward", "left", "back", "right"]
+        .map(function (a) { return IA.GameSettings.label(boundCode(a)); }).join(" ");
+    } else if (id === "climb") {
+      chip.textContent = IA.GameSettings.label(boundCode("forward")) + " " +
+        IA.GameSettings.label(boundCode("back"));
+    } else chip.textContent = IA.GameSettings.label(boundCode(id));
+  });
+  [["btnRailBuild", "build", "Bauen & Herstellen"],
+   ["btnRailInv", "inventory", "Inventar"],
+   ["btnRailLogbook", "logbook", "Logbuch"]].forEach(function (rail) {
+    var btn = $(rail[0]), key = IA.GameSettings.label(boundCode(rail[1]));
+    var chip = btn.querySelector(".tkey");
+    if (chip) chip.textContent = key;
+    btn.title = rail[2] + " (" + key + ")";
+    btn.setAttribute("aria-label", rail[2] + " (Taste " + key + ")");
+  });
+}
+function renderSettings() {
+  document.querySelectorAll("#qualityRow .qualityBtn").forEach(function (btn) {
+    btn.setAttribute("aria-pressed",
+      btn.getAttribute("data-quality") === gameSettings.quality ? "true" : "false");
+  });
+  $("qualityNow").textContent = "Gerade aktiv: " + QUALITY_LABELS[atmosphere.quality] +
+    (gameSettings.quality === "auto" ? " (wird automatisch angepasst)" : " (fest eingestellt)") + ".";
+  var list = $("keyBindList");
+  list.textContent = "";
+  var group = null;
+  IA.GameSettings.ACTIONS.forEach(function (action) {
+    if (action.group !== group) {
+      group = action.group;
+      var head = document.createElement("div");
+      head.className = "bindGroupHead";
+      head.textContent = group;
+      list.appendChild(head);
+    }
+    var row = document.createElement("div");
+    row.className = "bindRow";
+    var label = document.createElement("span");
+    label.className = "bindLabel";
+    label.textContent = action.label;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "bindKey" + (bindingCapture === action.id ? " listening" : "");
+    btn.textContent = bindingCapture === action.id
+      ? "Taste drücken …" : IA.GameSettings.label(boundCode(action.id));
+    btn.setAttribute("aria-label", action.label + ": Taste " +
+      IA.GameSettings.label(boundCode(action.id)) + ". Antippen und neue Taste drücken.");
+    btn.addEventListener("click", function () {
+      bindingCapture = bindingCapture === action.id ? null : action.id;
+      $("keyBindStatus").textContent = bindingCapture
+        ? "Drücke jetzt die neue Taste für „" + action.label + "“ (Esc bricht ab)."
+        : "";
+      renderSettings();
+    });
+    row.appendChild(label);
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+  var inGame = S && S.mode === "playing";
+  $("btnQuit").disabled = !inGame;
+  $("quitNote").textContent = inGame
+    ? "„Spiel beenden“ speichert zuerst und bringt dich zurück ins Startmenü. Neu starten löscht den Spielstand und fragt vorher nach."
+    : "Du bist im Startmenü. Neu starten löscht den Spielstand und fragt vorher nach.";
+}
+function applyQuality(choice) {
+  gameSettings.quality = choice;
+  saveSettings();
+  if (choice === "auto") {
+    atmosphere.fixedQuality = false;   // the frame governor takes over again
+  } else {
+    atmosphere.fixedQuality = true;
+    if (atmosphere.quality !== choice) {
+      atmosphere.setQuality(choice);
+      seaLife.setQuality(choice);
+      grass.setQuality(choice);
+      tallGrassView.setQuality(choice);
+      setTreeLod(choice);
+      forestStreamer.refreshLod();
+    }
+  }
+  renderSettings();
+  toast("Grafikqualität: " + QUALITY_LABELS[choice] +
+    (choice === "auto" ? " (gerade " + QUALITY_LABELS[atmosphere.quality] + ")" : "") + ".");
+}
+function captureBinding(code) {
+  var id = bindingCapture;
+  bindingCapture = null;
+  if (code === "Escape") {
+    $("keyBindStatus").textContent = "Belegen abgebrochen, nichts geändert.";
+    renderSettings();
+    return;
+  }
+  var result = IA.GameSettings.assign(gameSettings.bindings, id, code);
+  if (result.error) {
+    $("keyBindStatus").textContent = "Diese Taste ist fest belegt (Esc, Eingabe, Zahlen und F-Tasten gehen nicht). Nichts geändert.";
+    renderSettings();
+    return;
+  }
+  gameSettings.bindings = result.bindings;
+  saveSettings();
+  refreshHelpKeys();
+  var action = IA.GameSettings.actionById(id);
+  $("keyBindStatus").textContent = "„" + action.label + "“ liegt jetzt auf " +
+    IA.GameSettings.label(code) + "." + (result.swappedWith
+      ? " „" + IA.GameSettings.actionById(result.swappedWith).label +
+        "“ hat dafür die alte Taste " + IA.GameSettings.label(boundCode(result.swappedWith)) + " bekommen."
+      : "");
+  renderSettings();
+}
+function quitToMenu() {
+  if (!S || S.mode !== "playing") return;
+  if (S.sleeping) { toast("Du schläfst gerade — erst aufwachen, dann beenden."); return; }
+  /* In multiplayer, leaving the room comes first: a guest returns to
+     their own island (their save was never touched), the host ends the
+     round for everyone and keeps their own world. */
+  if (typeof mp !== "undefined" && mp && mp.role === "guest") {
+    mp.leaveArmed = true;
+    mpLeave();
+    return;
+  }
+  if (typeof mp !== "undefined" && mp && mp.role === "host") mpLeave();
+  saveGame("action");
+  toggleSettings(false);
+  closeOtherDialogs("none");
+  if (typeof bowAim !== "undefined") cancelBowDraw(true);
+  Object.keys(keys).forEach(function (k) { keys[k] = false; });
+  joyVec.x = 0; joyVec.y = 0;
+  S.mode = "menu";
+  document.body.classList.add("menuOpen");
+  $("menuOverlay").classList.add("open");
+  refreshSaveMenu(existingSave);
+  refreshHUD();
+  flashSaveNote("✓ Spielstand gespeichert");
+  try { $("btnStart").focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
+}
+function toggleSettings(force) {
+  var open = force != null ? force : !settingsOpen;
+  if (open) closeOtherDialogs("settings");
+  settingsOpen = open;
+  if (!open) bindingCapture = null;
+  Object.keys(keys).forEach(function (k) { keys[k] = false; });
+  joyVec.x = 0; joyVec.y = 0;
+  $("settingsOverlay").classList.toggle("open", open);
+  $("btnSettings").setAttribute("aria-expanded", open ? "true" : "false");
+  dialogsChanged();
+  if (open) { renderSettings(); $("btnSettingsClose").focus(); }
+}
+$("btnSettings").addEventListener("click", function () { initAudio(); toggleSettings(); });
+$("btnSettingsClose").addEventListener("click", function () { toggleSettings(false); });
+$("settingsOverlay").addEventListener("click", function (e) {
+  if (e.target === $("settingsOverlay")) toggleSettings(false);
+});
+document.querySelectorAll("#qualityRow .qualityBtn").forEach(function (btn) {
+  btn.addEventListener("click", function () { applyQuality(btn.getAttribute("data-quality")); });
+});
+$("btnKeysReset").addEventListener("click", function () {
+  gameSettings.bindings = IA.GameSettings.defaults();
+  bindingCapture = null;
+  saveSettings();
+  refreshHelpKeys();
+  $("keyBindStatus").textContent = "Alle Tasten sind wieder auf Standard.";
+  renderSettings();
+});
+$("btnSettingsHelp").addEventListener("click", function () { toggleHelp(true); });
+$("btnQuit").addEventListener("click", quitToMenu);
+refreshHelpKeys();
 function toggleInventory(force) {
   var open = force != null ? force : !S.inventoryOpen;
   if (open && S.mode !== "playing") return;
@@ -8250,9 +8449,9 @@ function refreshRail() {
   if (log) log.classList.toggle("active", !!S.logbookOpen);
 }
 (function buildRail() {
-  $("btnRailBuild").innerHTML = '<span class="tkey">B</span>' + ICONS.hammer;
-  $("btnRailInv").innerHTML = '<span class="tkey">I</span>' + ICONS.backpack;
-  $("btnRailLogbook").innerHTML = '<span class="tkey">L</span>' + ICONS.logbook;
+  $("btnRailBuild").innerHTML = '<span class="tkey">' + IA.GameSettings.label(boundCode("build")) + '</span>' + ICONS.hammer;
+  $("btnRailInv").innerHTML = '<span class="tkey">' + IA.GameSettings.label(boundCode("inventory")) + '</span>' + ICONS.backpack;
+  $("btnRailLogbook").innerHTML = '<span class="tkey">' + IA.GameSettings.label(boundCode("logbook")) + '</span>' + ICONS.logbook;
   $("btnRailBuild").addEventListener("click", function () {
     initAudio();
     if (S.mode === "playing") toggleBuild();
@@ -15689,6 +15888,16 @@ window.addEventListener("pageshow", function (e) {
 /* ================= Input ================= */
 var keys = {};
 window.addEventListener("keydown", function (e) {
+  if (bindingCapture) {
+    e.preventDefault();
+    if (!e.repeat) captureBinding(e.code);
+    return;
+  }
+  if (settingsOpen) {
+    keys[e.code] = false;
+    if (e.code === "Escape") toggleSettings(false);
+    return;
+  }
   if (restartDialogOpen) {
     if (e.code === "Escape") closeRestartDialog();
     return;
@@ -15710,8 +15919,9 @@ window.addEventListener("keydown", function (e) {
   keys[e.code] = true;
   /* Moving by keys alone autofocuses; while the mouse is captured
      the keys are half of mouse steering and change nothing. */
-  if (!mouseCaptured() && ["KeyW", "KeyA", "KeyS", "KeyD",
-      "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.code) >= 0) {
+  if (!mouseCaptured() && (isBound("forward", e.code) || isBound("back", e.code) ||
+      isBound("left", e.code) || isBound("right", e.code) ||
+      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.code) >= 0)) {
     setInputMode("keyboardMove");
   }
   if (S.mode === "menu" && (e.code === "Enter" || e.code === "Space")) { startGame(); return; }
@@ -15721,45 +15931,46 @@ window.addEventListener("keydown", function (e) {
     return;
   }
   if (findOpen()) {
-    if (["Escape", "KeyE", "Enter", "Space"].indexOf(e.code) >= 0) closeFind();
+    if (e.code === "Escape" || e.code === "Enter" || e.code === "Space" ||
+        isBound("interact", e.code)) closeFind();
     return;
   }
   if (openCabinet) {
-    if (e.code === "Escape" || e.code === "KeyE") closeStorage();
+    if (e.code === "Escape" || isBound("interact", e.code)) closeStorage();
     return;
   }
   if (S.inventoryOpen) {
-    if (e.code === "Escape" || e.code === "KeyI") toggleInventory(false);
+    if (e.code === "Escape" || isBound("inventory", e.code)) toggleInventory(false);
     return;
   }
   if (S.logbookOpen) {
     keys[e.code] = false;
-    if (e.code === "Escape" || e.code === "KeyL") toggleLogbook(false);
+    if (e.code === "Escape" || isBound("logbook", e.code)) toggleLogbook(false);
     return;
   }
   if (choiceMenuOpen()) {
     /* Movement and tool keys stay inert while choosing; Esc/E
        leaves the hole, number keys pick an enabled choice. */
     keys[e.code] = false;
-    if (e.code === "Escape" || e.code === "KeyE") closeChoiceMenu();
+    if (e.code === "Escape" || isBound("interact", e.code)) closeChoiceMenu();
     else if (/^Digit[1-9]$/.test(e.code)) {
       var run = menuChoices[Number(e.code.slice(5)) - 1];
       if (run) { closeChoiceMenu(); run(); }
     }
     return;
   }
-  if (e.code === "KeyE") interact();
-  else if (e.code === "KeyG") openActionMenu();
-  else if (e.code === "KeyF") eat();
-  else if (e.code === "KeyR") { if (parts.chosen) parts.turn(); else vesselAction(); }
-  else if (e.code === "KeyX") toggleRest();
-  else if (e.code === "KeyC" && !S.swimming) lowerStance(1);
-  else if (e.code === "KeyV") lowerStance(2);
-  else if (e.code === "KeyT") toggleTorch();
-  else if (e.code === "KeyB") toggleBuild();
-  else if (e.code === "KeyI") toggleInventory(true);
-  else if (e.code === "KeyL") toggleLogbook();
-  else if (e.code === "KeyM") toggleMap();
+  if (isBound("interact", e.code)) interact();
+  else if (isBound("choice", e.code)) openActionMenu();
+  else if (isBound("eat", e.code)) eat();
+  else if (isBound("drink", e.code)) { if (parts.chosen) parts.turn(); else vesselAction(); }
+  else if (isBound("rest", e.code)) toggleRest();
+  else if (isBound("crouch", e.code) && !S.swimming) lowerStance(1);
+  else if (isBound("prone", e.code)) lowerStance(2);
+  else if (isBound("torch", e.code)) toggleTorch();
+  else if (isBound("build", e.code)) toggleBuild();
+  else if (isBound("inventory", e.code)) toggleInventory(true);
+  else if (isBound("logbook", e.code)) toggleLogbook();
+  else if (isBound("map", e.code)) toggleMap();
   else if (e.code === "Digit0") equipTool("hand", true);
   else if (S.buildOpen && buildTab === "parts" && /^Digit[1-9]$/.test(e.code)) choosePart(IA.BuildingGrid.ORDER[Number(e.code.slice(5)) - 1]);
   else if (S.buildOpen && /^Digit[1-7]$/.test(e.code)) {
@@ -15771,7 +15982,7 @@ window.addEventListener("keydown", function (e) {
     else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
       costText(TOOLS[toolType].cost) + ").");
   }
-  else if (e.code === "KeyQ") {
+  else if (isBound("toolCycle", e.code)) {
     var owned = TOOL_ORDER.filter(function (t) { return S.tools[t]; });
     if (owned.length > 1) {
       var current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
@@ -15779,7 +15990,7 @@ window.addEventListener("keydown", function (e) {
       equipTool(next, true);
     }
   }
-  else if (e.code === "Space") jump();
+  else if (isBound("jump", e.code)) jump();
   else if (e.code === "Escape") {
     if (parts.chosen && !S.buildOpen && !$("minimap").classList.contains("expanded")) stopPlacing();
     toggleBuild(false); toggleMap(false);
@@ -15787,7 +15998,7 @@ window.addEventListener("keydown", function (e) {
 });
 window.addEventListener("keyup", function (e) {
   keys[e.code] = false;
-  if (e.code === "KeyE" && typeof bowAim !== "undefined" &&
+  if (isBound("interact", e.code) && typeof bowAim !== "undefined" &&
       bowDrawing() && bowAim.source === "key") releaseBowDraw();
 });
 /* Without focus no keyup arrives; release everything. */
@@ -17333,10 +17544,10 @@ function discoverSights(dt) {
 function wishedDirection() {
   var x = 0, z = 0;
   if (!S.sleeping && !openCabinet && !S.inventoryOpen && !S.logbookOpen && !findOpen() && !choiceMenuOpen()) {
-    if (keys.KeyW || keys.ArrowUp) z += 1;
-    if (keys.KeyS || keys.ArrowDown) z -= 1;
-    if (keys.KeyD || keys.ArrowRight) x += 1;
-    if (keys.KeyA || keys.ArrowLeft) x -= 1;
+    if (held("forward") || keys.ArrowUp) z += 1;
+    if (held("back") || keys.ArrowDown) z -= 1;
+    if (held("right") || keys.ArrowRight) x += 1;
+    if (held("left") || keys.ArrowLeft) x -= 1;
     x += joyVec.x + padVec.x; z -= joyVec.y + padVec.y;
   }
   return { x: x, z: z };
@@ -17364,9 +17575,9 @@ function walk(dt) {
   if (S.resting && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
   stepStance(dt);
   /* Whoever starts to run gets up from a crouch; on the belly there is no running. */
-  if (stance.want === 1 && ilen > 0.05 && (keys.ShiftLeft || keys.ShiftRight)) getUp();
+  if (stance.want === 1 && ilen > 0.05 && sprintHeld()) getUp();
   var wantSprint = !(typeof bowAim !== "undefined" && bowAim.draw.drawing) &&
-    stance.low < 0.3 && (keys.ShiftLeft || keys.ShiftRight || ilen > 0.92 && (joyPointer != null || Math.hypot(padVec.x, padVec.y) > 0.92));
+    stance.low < 0.3 && (sprintHeld() || ilen > 0.92 && (joyPointer != null || Math.hypot(padVec.x, padVec.y) > 0.92));
   wadeThroughGrass(dt, ilen > 0.05, wantSprint);
   sinkIn(dt, ilen > 0.05);
   var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold) && footing.canSprint;
@@ -17469,12 +17680,21 @@ function windHold() {
     diving: S.diving, swimming: S.swimming, woods: canopyHere
   });
 }
-/** The wind shoves the player, but never over an edge or up a slope. */
+/** The wind shoves the player, but never over an edge or up a slope:
+    on terrain the uphill part of the gust is projected out, so only
+    the contour and downhill share remains. On a built floor or stone
+    the hillside underneath does not count, and in water there is no
+    uphill to begin with. */
 function blowAlong(way, dt) {
   if (way <= 0 || S.sleeping) return;
-  var x = S.px + windDir.x * way, z = S.pz + windDir.z * way;
+  var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null || S.onStone;
+  var push = IA.WindRules.shove(way, windDir,
+    S.swimming || onFloor ? null : terrain.slopeVectorAt(S.px, S.pz));
+  if (!push.x && !push.z) return;   // blowing straight uphill: nobody moves
+  var x = S.px + push.x, z = S.pz + push.z;
   if (S.grounded && !S.swimming) {
-    var ahead = standingHeight(S.px + windDir.x * 0.8, S.pz + windDir.z * 0.8, S.py) - S.py;
+    var len = Math.hypot(push.x, push.z);
+    var ahead = standingHeight(S.px + push.x / len * 0.8, S.pz + push.z / len * 0.8, S.py) - S.py;
     if (Math.abs(ahead) > 0.7 || waterDepthAt(x, z) > waterDepthAt(S.px, S.pz) && waterDepthAt(x, z) > 0.4) return;
   }
   var pace = S.speedNow, to = movePlayer(x, z, dt);
@@ -17531,8 +17751,8 @@ function settleBody(dt, tNow) {
        the player to the surface. Breath drains while the head is
        under water and refills at the surface; empty breath forces
        surfacing and hurts until the player can breathe again. */
-    var diveHeld = !!(keys.KeyC || keys.ControlLeft || keys.ControlRight || diveTouch);
-    var riseHeld = !!(keys.Space || riseTouch || S.risePulse > 0);
+    var diveHeld = !!(held("crouch") || keys.ControlLeft || keys.ControlRight || diveTouch);
+    var riseHeld = !!(held("jump") || riseTouch || S.risePulse > 0);
     if (S.risePulse > 0) S.risePulse -= dt;
     var minY = gHeight + 0.35;
     var targetVy;

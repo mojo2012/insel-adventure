@@ -126,7 +126,7 @@ test("new tools: recipes, keys 7-9 plus Q, models and icons", () => {
   assert.equal(Catalogs.recipes.arrow.yield, 3);
   const app = read("assets/js/game-app.js");
   assert.match(app, /Digit\[1-9\]/, "keys 7-9 equip bow/spear/sickle");
-  assert.match(app, /KeyQ/, "Q cycles to trowel/machete");
+  assert.match(app, /isBound\("toolCycle", e\.code\)/, "Q (rebindable) cycles to trowel/machete");
   for (const type of ["bow", "spear", "sickle", "trowel", "machete",
       "branch", "grassTuft", "arrow", "meat",
       "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget"]) {

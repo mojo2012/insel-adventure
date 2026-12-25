@@ -1,0 +1,88 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { GameSettings } = require("../assets/js/settings.js");
+
+test("defaults bind every action exactly once", () => {
+  const bindings = GameSettings.defaults();
+  const codes = Object.values(bindings);
+  assert.equal(codes.length, GameSettings.ACTIONS.length);
+  assert.equal(new Set(codes).size, codes.length);
+  assert.equal(bindings.interact, "KeyE");
+  assert.equal(bindings.forward, "KeyW");
+});
+
+test("normalize repairs corrupt stored settings", () => {
+  assert.deepEqual(GameSettings.normalize(null), {
+    quality: "auto", bindings: GameSettings.defaults()
+  });
+  const repaired = GameSettings.normalize({
+    quality: "ultra",
+    bindings: { interact: "KeyF", eat: "KeyF", jump: "Escape", map: 42, bogus: "KeyZ" }
+  });
+  assert.equal(repaired.quality, "auto");
+  assert.equal(repaired.bindings.interact, "KeyF");
+  // Eat lost the duplicate and fell back to its default, which interact
+  // took, so it stays unbound instead of sharing the key.
+  assert.equal(repaired.bindings.eat, null);
+  assert.equal(repaired.bindings.jump, "Space");
+  assert.equal(repaired.bindings.map, "KeyM");
+  assert.equal(repaired.bindings.bogus, undefined);
+  const codes = Object.values(repaired.bindings).filter(Boolean);
+  assert.equal(new Set(codes).size, codes.length);
+  assert.equal(GameSettings.normalize({ quality: "low" }).quality, "low");
+});
+
+test("assigning a taken key swaps the two actions", () => {
+  const before = GameSettings.defaults();
+  const result = GameSettings.assign(before, "interact", "KeyF");
+  assert.equal(result.swappedWith, "eat");
+  assert.equal(result.bindings.interact, "KeyF");
+  assert.equal(result.bindings.eat, "KeyE");
+  assert.equal(before.interact, "KeyE", "the old layout is untouched");
+  const free = GameSettings.assign(before, "interact", "KeyU");
+  assert.equal(free.swappedWith, null);
+  assert.equal(free.bindings.interact, "KeyU");
+});
+
+test("reserved keys cannot be bound", () => {
+  for (const code of ["Escape", "Enter", "Tab", "Digit1", "F5", "AltLeft", "", null]) {
+    assert.equal(GameSettings.assign(GameSettings.defaults(), "interact", code).error,
+      "reserved", String(code));
+  }
+  assert.equal(GameSettings.assign(GameSettings.defaults(), "bogus", "KeyU").error, "unknown");
+});
+
+test("key labels read well in German", () => {
+  assert.equal(GameSettings.label("KeyE"), "E");
+  assert.equal(GameSettings.label("Space"), "Leertaste");
+  assert.equal(GameSettings.label("ShiftLeft"), "Shift links");
+  assert.equal(GameSettings.label("ArrowUp"), "↑");
+  assert.equal(GameSettings.label(null), "—");
+});
+
+test("the settings menu is wired into the page and the game", () => {
+  const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  const app = fs.readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
+  assert.ok(html.includes('src="assets/js/settings.js"'));
+  assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"[\s\S]*?id="btnHelp"/);
+  const panel = html.slice(html.indexOf('id="settingsOverlay"'), html.indexOf('id="endOverlay"'));
+  for (const id of ["btnSettingsClose", "qualityRow", "keyBindList",
+      "btnKeysReset", "btnSettingsHelp", "btnRestart", "btnQuit"]) {
+    assert.ok(panel.includes('id="' + id + '"'), id);
+  }
+  for (const quality of ["auto", "low", "medium", "high"]) {
+    assert.ok(panel.includes('data-quality="' + quality + '"'), quality);
+  }
+  assert.ok(app.includes('closeOtherDialogs("settings")'));
+  assert.match(app, /\n  settings: \{ shown:/);
+  // Quitting saves first, then returns to the start menu.
+  const quit = app.slice(app.indexOf("function quitToMenu()"),
+    app.indexOf("function toggleSettings("));
+  assert.ok(quit.indexOf('saveGame("action")') < quit.indexOf('S.mode = "menu"'));
+  assert.ok(quit.includes('$("menuOverlay").classList.add("open")'));
+  // Bindings and quality persist under their own storage key.
+  assert.ok(app.includes('"insel-adventure-settings-v1"'));
+  assert.ok(app.includes("IA.GameSettings.normalize"));
+});

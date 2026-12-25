@@ -140,7 +140,10 @@ changing the island size show the same loading screen.
 The start screen stays slim: title, continue/start, island size, restart and
 the essential save info. The full controls list lives in the help dialog
 ("Hilfe und Steuerung"), opened with the **„?“** button in the top menubar
-(next to „Neu starten“, on the start screen and in game, desktop and mobile)
+(next to the gear button, on the start screen and in game, desktop and
+mobile). The help is grouped into cards per topic — moving, actions, menus,
+touch, and notes — with the key in its own column and long explanations
+spanning the full width; the key chips follow the player's own bindings.
 or the `?` key; `Esc`, the ✕ or tapping outside closes it, and movement and
 shortcuts stay inert while it is open.
 
@@ -158,8 +161,9 @@ saves keep position, inventory (including collected coconuts), vitals,
 tools and buildings, but the state of single trees, boulders and
 gathered things starts fresh, because those stand elsewhere now.
 Raise the version again whenever a change moves the generated world.
-That is the only persistent storage; the island size is part of the
-save payload, so there is no separate configuration key. The save
+The island size is part of the save payload. Player settings — graphics
+quality and key bindings from the gear menu — persist separately under
+`insel-adventure-settings-v1`, so restarting the game keeps them. The save
 contains position, view direction, vitals, inventory, tools, day/time,
 buildings (including each cabinet's contents), planting holes, felled
 trees, damaged/depleted boulders, the hand-crafting queue, an active
@@ -170,10 +174,17 @@ starfish, shell, mushroom and flower varieties) start at zero and
 misplaced coconut/wood nodes relocate to their proper habitat (see
 below) without losing their depleted state.
 
-The **„Neu starten“** (restart) button at the top right of the HUD
-always asks for confirmation first. Cancelling leaves the running game
-completely untouched; confirming deletes the save and starts fresh at
-the starting beach, in the island size chosen in the dialog.
+The **gear button** at the top right of the HUD opens the settings:
+graphics quality (automatic, or pinned low/medium/high — applied at once
+and remembered), key rebinding for every action (click a key, press the
+new one; a taken key swaps the two actions, Esc cancels, and a reset
+restores the defaults; arrow keys always move and digits always pick
+tools), the help, **„Neu starten“** (restart) and **„Spiel beenden“**
+(quit), which saves first and returns to the start menu — in multiplayer
+it leaves the room first. Restart always asks for confirmation first.
+Cancelling leaves the running game completely untouched; confirming
+deletes the save and starts fresh at the starting beach, in the island
+size chosen in the dialog.
 
 ## Multiplayer (prototype)
 
@@ -890,8 +901,11 @@ Three.js dependency and can be tested in Node.
   target and applies the effect at that moment
 - `assets/js/weather.js` — `WeatherModel`: clouds, rain, wind, fog and
   thunderstorms as a pure function of the game hour, so saves hold no
-  weather; `Weather` draws rain, splashes, rings on water and lightning.
-  Light, sky and wet surfaces react in `atmosphere.js`
+  weather; `WindRules` holds what gusts do on foot (pace, shelter, and
+  the shove, which on a slope keeps only its contour and downhill share,
+  so nobody is blown uphill); `Weather` draws rain, splashes, rings on
+  water and lightning. Light, sky and wet surfaces react in
+  `atmosphere.js`
 - `assets/js/atmosphere.js` — `Atmosphere`: light over the day, sky with
   clouds, haze, color grading and post-processing (ambient occlusion, sun
   shafts, bloom). Quality starts by device and steps down when frames stay
@@ -899,6 +913,10 @@ Three.js dependency and can be tested in Node.
   water: light nets, the surface from below, fading colors
 - `assets/js/build-notice.js` — `BuildNotice`: build number and time at the
   bottom left, asks the server for a newer build.
+- `assets/js/settings.js` — `GameSettings`: the rebindable actions with
+  their German labels and defaults, reserved keys, conflict swapping and
+  repair of stored settings (domain, no DOM); `game-app.js` persists them
+  under `insel-adventure-settings-v1` and draws the gear menu
 - `assets/js/stance.js` — `Stance`: upright, crouched (C) and lying (V); pace,
   body height, noise and hold in the wind follow from it. Poses are in
   `player-animation.js`
