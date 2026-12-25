@@ -1610,7 +1610,7 @@ var movement = IA.PlayerMovement.create({
   get openCabinet() { return storage.openCabinet; }, get grassHold() { return fields.grassHold; }, wadeThroughGrass: fields.wadeThroughGrass,
   footing: fields.footing, sinkIn: fields.sinkIn, menus, input, get weatherNow() { return sky.weatherNow; }, windDir: sky.windDir,
   get canopyHere() { return sky.canopyHere; }, updateSwimState: drinking.updateSwimState, standUp: resting.standUp, get motion() { return motion; },
-  get climbing() { return climbing; }, get playerView() { return playerView; }
+  get climbing() { return climbing; }, get playerView() { return playerView; }, get angling() { return angling; }
 });
 var motion = IA.WorldMotion.create({
   camera, renderer, atmosphere, waterLook: waters.waterLook, birds, writeEntry: instancing.writeEntry,

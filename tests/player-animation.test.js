@@ -45,3 +45,29 @@ test("every tool on the belt has a place in the fist", () => {
   const { Catalogs } = require("../assets/js/core.js");
   for (const tool of Catalogs.toolOrder) assert.ok(fist.includes(tool + ":"), tool);
 });
+
+test("turning on the spot: one foot at a time steps, the other stays planted", () => {
+  const { footwork } = require("../assets/js/player-animation.js");
+  for (const way of [1, -1]) for (const rate of [1, 2.5, 4.5]) {
+    const feet = footwork(), dt = 1 / 60;
+    let face = 0, before = null, steps = [], lifted = "";
+    for (let i = 0; i < 240; i++) {
+      const left = way * rate * 1.5 - face, v = Math.max(-rate, Math.min(rate, left * 7));
+      face += v * dt;
+      const f = { ...feet.update(dt, face, v) };
+      assert.ok(!(f.liftL > 0.001 && f.liftR > 0.001), "both feet in the air");
+      if (before) for (const [k, lift] of [["l", "liftL"], ["r", "liftR"]]) {
+        if (f[lift] < 1e-6 && before[lift] < 1e-6) assert.ok(Math.abs(f[k] + face - before.world[k]) < 1e-6, "foot slides at " + rate);
+      }
+      const up = f.liftL > 0.001 ? "l" : f.liftR > 0.001 ? "r" : "";
+      if (up && up !== lifted) steps.push(up);
+      lifted = up;
+      before = { ...f, world: { l: f.l + face, r: f.r + face } };
+    }
+    assert.equal(steps[0], way > 0 ? "l" : "r", "the foot on the side of the turn begins");
+    /* A short correction at the end may be made by the same foot. */
+    const again = steps.filter((s, i) => i && s === steps[i - 1]).length;
+    assert.ok(steps.length >= 4 && again <= 1, "feet alternate: " + steps.join(""));
+    assert.ok(Math.abs(before.l) < 0.08 && Math.abs(before.r) < 0.08, "feet end under the body");
+  }
+});

@@ -117,6 +117,57 @@
     return { z: v[0] - lead * lead * q * up * g.stride * 0.3, y: Math.max(0, v[1]), pitch: v[2], contact: false };
   }
 
+  /* ---------- Turning on the spot ---------- */
+  /**
+   * Feet of somebody who turns without walking: each foot stays where it is on
+   * the ground until the body has turned away from it, then steps after it,
+   * one at a time. update() returns for both feet how far they are turned
+   * against the body (radians), how high they are lifted (0..1) and how far
+   * the current step has got.
+   */
+  function footwork() {
+    var yaw = null, stepping = null, last = "", quiet = 0;
+    var out = { l: 0, r: 0, liftL: 0, liftR: 0, step: 0 };
+    function reset(face) { yaw = { l: face, r: face }; stepping = null; last = ""; }
+    return {
+      reset: reset,
+      update: function (dt, face, rate) {
+        if (!yaw) reset(face);
+        var fast = Math.abs(rate);
+        if (!stepping) {
+          var dl = MathUtils.turn(face, yaw.l), dr = MathUtils.turn(face, yaw.r), turning = fast > 0.2;
+          /* While the body turns only the foot left behind counts; at rest both draw level. */
+          var needL = turning ? -dl * Math.sign(rate) : Math.abs(dl), needR = turning ? -dr * Math.sign(rate) : Math.abs(dr);
+          var enough = turning ? mix(0.22, 0.12, smooth(2, 4, fast)) : 0.07;
+          if (Math.max(needL, needR) > enough) {
+            /* The foot on the side of the turn opens, then they take turns. */
+            var foot = last ? (last === "l" ? "r" : "l") : Math.abs(needL - needR) < 0.04 ? (dl < 0 ? "l" : "r") : needL > needR ? "l" : "r";
+            if ((foot === "l" ? needL : needR) < 0.07) foot = foot === "l" ? "r" : "l";
+            last = foot;
+            stepping = { foot: foot, from: yaw[foot], t: 0, time: mix(0.34, 0.165, smooth(0.4, 3, fast)) };
+          }
+          /* After standing a while either foot may begin. */
+          quiet = stepping ? 0 : quiet + dt;
+          if (quiet > 0.5) last = "";
+        }
+        out.liftL = out.liftR = out.step = 0;
+        if (stepping) {
+          stepping.t = Math.min(1, stepping.t + dt / stepping.time);
+          /* Set down a little ahead of the turn, where the body will be. */
+          var goal = face + clamp(rate * stepping.time * 0.9, -0.5, 0.5);
+          yaw[stepping.foot] = stepping.from + MathUtils.turn(stepping.from, goal) * smooth(0, 1, stepping.t);
+          out[stepping.foot === "l" ? "liftL" : "liftR"] = Math.sin(Math.PI * stepping.t);
+          out.step = stepping.t;
+          if (stepping.t >= 1) stepping = null;
+        }
+        /* No hip turns further than this; then the foot is dragged along. */
+        out.l = clamp(MathUtils.turn(face, yaw.l), -0.95, 0.95); yaw.l = face + out.l;
+        out.r = clamp(MathUtils.turn(face, yaw.r), -0.95, 0.95); yaw.r = face + out.r;
+        return out;
+      }
+    };
+  }
+
   /* ---------- Poses ----------
      A pose is a flat object of numbers so that poses can be mixed. */
   var REST = {
@@ -371,7 +422,7 @@
 
   var timing = {
     ACTIONS: ACTIONS, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME,
-    reachFor: reachFor, gait: gait, footPath: footPath
+    reachFor: reachFor, gait: gait, footPath: footPath, footwork: footwork
   };
 
   /* ---------- Figure ---------- */
@@ -450,6 +501,25 @@
       });
     }
 
+    var feet = footwork();
+    /** Turning on the spot: the head leads, the feet step after the body. */
+    function steppingAround(p, dt, face, w) {
+      var f = feet.update(dt, face, turn), middle = (f.l + f.r) / 2, lead = clamp(turn * 0.11, -0.5, 0.5) * w;
+      function around(name, angle) {
+        var c = Math.cos(angle * w), s = Math.sin(angle * w), x = p[name + "x"], z = p[name + "z"];
+        p[name + "x"] = x * c + z * s; p[name + "z"] = z * c - x * s;
+      }
+      around("l", f.l); around("r", f.r);
+      p.lt += f.l * w; p.rt -= f.r * w; p.kl += f.l * 0.6 * w; p.kr -= f.r * 0.6 * w;
+      p.ly += f.liftL * 0.075 * w; p.ry += f.liftR * 0.075 * w;
+      /* The heel comes off first, the sole is set down flat. */
+      p.lp += f.liftL * (1 - f.step) * 0.75 * w; p.rp += f.liftR * (1 - f.step) * 0.75 * w;
+      /* The weight goes over the standing leg; the pelvis stays with the feet. */
+      p.hx += (f.liftR - f.liftL) * 0.028 * w; p.hrz += (f.liftR - f.liftL) * 0.035 * w; p.hy -= (f.liftL + f.liftR) * 0.012 * w;
+      p.hry += middle * 0.45 * w; p.sry += lead * 0.35 - middle * 0.45 * w; p.nry += lead * 0.65;
+      p.alx += (f.liftR - f.liftL) * 0.10 * w; p.arx += (f.liftL - f.liftR) * 0.10 * w;
+    }
+
     /** Steps of somebody sneaking or crawling. */
     function lowGait(low) {
       return low > 1.5 ? { stride: 0.95, duty: 0.6, contact: 0.57, run: 0 } : { stride: 1.45, duty: 0.60, contact: 0.87, run: 0 };
@@ -489,8 +559,8 @@
       return blend({}, p, q, walking);
     }
     /** From upright (0) over crouched (1) and hands and knees to lying (2). */
-    function lowered(p, low, t, input) {
-      var walking = smooth(0.05, 0.6, speed);
+    function lowered(p, low, t, input, pace) {
+      var walking = smooth(0.05, 0.6, pace);
       if (low <= 1) return blend({}, p, crouched(t, input, walking), smooth(0, 1, low));
       if (low < 1.5) return blend({}, crouched(t, input, walking), pose(FOURS), smooth(1, 1.5, low));
       return blend({}, pose(FOURS), lying(t, input, walking), smooth(1.5, 2, low));
@@ -773,6 +843,7 @@
       dip = clamp(dip + dipSpeed * dt, -0.04, 0.34);
 
       var full = spec && !spec.upper;
+      if (state !== "walk") feet.reset(input.face);
       var next = input.swimming ? "swim" : input.climb ? "climb" : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
       if (next !== state) {
         for (var i = 0; i < KEYS.length; i++) from[KEYS[i]] = current[KEYS[i]];
@@ -792,7 +863,12 @@
           phase = (phase + dt * speed / g.stride) % 1;
           p = blend({}, p, moving(input, g), smooth(0.12, 1.1, speed));
         }
-        if (low > 0) p = lowered(p, low, t, input);
+        /* Whoever lies turns by crawling around. */
+        var pivot = low > 1.3 ? Math.abs(turn) * 0.35 : 0;
+        if (pivot > speed) phase = (phase + dt * pivot / lowGait(low).stride) % 1;
+        if (low > 0) p = lowered(p, low, t, input, Math.max(speed, pivot));
+        var still = (1 - smooth(0.12, 1.1, speed)) * (1 - smooth(1, 1.3, low));
+        if (still > 0) steppingAround(p, dt, input.face, still); else feet.reset(input.face);
         if (input.fishing && !input.reeling) { p.srx += 0.03; p.nry *= 0.3; p.nrx = 0.05; }
       }
       if (input.torch && !full && (state === "walk" || state === "air")) {
