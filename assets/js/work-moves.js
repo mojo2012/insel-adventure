@@ -13,9 +13,13 @@
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Work movements =================
-       beginAction walks the player to the target, turns to it and plays a
-       movement of player-animation.js; onImpact runs when the tool or hand does
-       its work. target: { x, z, r radius, height above the feet, stay }. */
+       beginAction turns the player to the target the way looking around
+       with the mouse turns the figure, steps up to it (or back) with a
+       natural pace when it stands too far off inside the action range,
+       and only then plays a movement of player-animation.js; onImpact
+       runs when the tool or hand does its work. Fresh movement input
+       before the impact cancels the approach and the swing alike.
+       target: { x, z, r radius, height above the feet, stay }. */
     var MOVES = InselAdventure.PlayerAnimation.ACTIONS;
     var playerAction = null;
     function beginAction(type, target, onImpact) {
@@ -29,7 +33,7 @@
       var reach = InselAdventure.PlayerAnimation.reachFor(type, target && target.r || 0);
       playerAction = {
         type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false,
-        walk: target && !target.stay ? 2.2 : 0, turned: 0, stuck: 0, distance: reach.distance,
+        walk: target && !target.stay ? 2.6 : 0, turned: 0, stuck: 0, pace: 0, wantHeld: null, distance: reach.distance,
         height: target && target.height, hitX: target ? target.x : S.px, hitZ: target ? target.z : S.pz
       };
     }
@@ -89,27 +93,51 @@
       var a = playerAction;
       if (!a) return;
       var move = MOVES[a.type];
-      if (S.swimming || (!S.grounded && !move.upper) || (wanting && !move.upper && a.t >= move.free) ||
-          (wanting && a.walk > 0 && a.t === 0)) { playerAction = null; return; }
+      if (S.swimming || (!S.grounded && !move.upper)) { playerAction = null; return; }
+      /* Movement input cancels: fresh input before the impact breaks off
+         the approach or the swing, after it the movement's free point
+         decides as before. Input already held when the action began
+         (walking up to the tree, then E) does not cancel it - only
+         letting go and pressing again does. */
+      if (!move.upper) {
+        if (wanting) {
+          if (a.wantHeld === null) a.wantHeld = true;
+          else if ((!a.wantHeld && !a.done) || a.t >= move.free) { playerAction = null; return; }
+        } else a.wantHeld = false;
+      }
       if (a.target) {
         var dx = a.target.x - S.px, dz = a.target.z - S.pz, d = Math.hypot(dx, dz) || 1, need = a.reach.distance;
-        var walking = a.walk > 0 && Math.abs(d - need) > (a.reach.slack || 0.10);
-        var face = Math.atan2(dx, dz) - (walking && d > need ? 0 : a.reach.turn), diff = InselAdventure.MathUtils.turn(S.face, face);
-        if (d > 0.05) S.face += diff * Math.min(1, dt * 9);
+        var gap = d - need, walking = a.walk > 0 && Math.abs(gap) > (a.reach.slack || 0.14);
+        var face = Math.atan2(dx, dz) - (walking && gap > 0 ? 0 : a.reach.turn), diff = InselAdventure.MathUtils.turn(S.face, face);
+        /* Turn the way looking around turns the figure: quick at first,
+           gently to a stop, never a snap. The feet step after it in
+           player-animation.js, so the turn rate stays human. */
+        if (d > 0.05) {
+          var turnStep = diff * (1 - Math.exp(-dt * 6));
+          S.face += Math.max(-3.4 * dt, Math.min(3.4 * dt, turnStep));
+        }
         if (walking) {
-          /* Step up to it (or back), but not longer than it can take. */
-          var step = Math.min(Math.abs(d - need), 2.6 * dt) * (d > need ? 1 : -1);
+          /* Step up to it (or back) with a pace that gathers and eases
+             out at the standing point, slower while still turning to it
+             or backing away, but not longer than it can take. The gait
+             follows the real pace, so the feet do not slide. */
+          var wanted = Math.max(0.5, Math.min(gap > 0 ? 2.3 : 1.1, Math.abs(gap) * 2.4));
+          if (Math.abs(diff) > 0.9) wanted = Math.min(wanted, 0.7);
+          a.pace += (wanted - a.pace) * Math.min(1, dt * 7);
+          var step = Math.min(Math.abs(gap), a.pace * dt) * (gap > 0 ? 1 : -1);
           var at = game.movement.movePlayer(S.px + dx / d * step, S.pz + dz / d * step, dt), gone = Math.hypot(at.x - S.px, at.z - S.pz);
           a.stuck = gone < Math.abs(step) * 0.35 ? a.stuck + dt : 0;
           if (Math.abs(terrain.slopeAt(at.x, at.z)) < 1.6) { S.px = at.x; S.pz = at.z; } else a.stuck = 1;
-          S.speedNow = 2.0;
+          S.speedNow = dt > 0 ? gone / dt : a.pace;
           a.walk -= dt;
           if (a.stuck > 0.15) a.walk = 0;
           return;
         }
         a.walk = 0;
+        a.pace = 0;
         a.turned += dt;
-        if (Math.abs(diff) > 0.35 && a.turned < 0.5) return;
+        /* The swing waits until the figure really faces its target. */
+        if (Math.abs(diff) > 0.14 && a.turned < 0.9) return;
         a.distance = d - (a.target.r || 0);
         /* Point the tool or hand meets the target. */
         var near = (a.target.r || 0) * 0.95, side = a.type === "chop" ? a.reach.turn : 0;
