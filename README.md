@@ -50,7 +50,9 @@ the sector's centre line and mark it with a small quiet ground dot.
 The last input used decides which of the two applies. Empty hand,
 dialogs, swimming, diving, climbing and resting hide the sector. The
 camera starts 6.7 m behind the player and comes as close as 4 m
-(`CameraDistance` in core.js); a saved distance is kept.
+(`CameraDistance` in core.js); a saved distance is kept. Standing
+still and looking around turns the figure after the camera, feet
+stepping one at a time (`footwork` in player-animation.js).
 At a tree the hand decides what E does: the axe fells it, the empty hand
 climbs it, any other tool opens a menu to choose from. G opens the choice
 wherever more than one action is possible. In the crown you can catch your
@@ -237,18 +239,19 @@ and turtles in the sea. All are peaceful: land animals look up and run when you
 come close, sharks may circle a swimmer but never bite. Deer, boars and
 iguanas can be hunted with the spear (key `8`, thrust or throw) or the bow
 (key `7`): holding `E` (or the left mouse button, the touch action button
-or the gamepad's right trigger) draws the bow and moves the camera into
-first person, with a small marker in the middle of the picture — the
-mouse-steering dot with a ring that fills while drawing — exactly where
-the arrow will go. Mouse, touch drag, keys and the right stick aim;
-letting go looses the arrow along the marker with gravity drop (aim above
-distant targets), `Esc`, right mouse button or a tool switch lowers the
-bow without spending an arrow, and after the shot the camera blends back
-behind the figure. A longer draw flies faster and flatter; holding costs
-stamina and eventually sways. Arrows stick in ground, trunks and rocks
+or the gamepad's right trigger) draws the bow or winds up the spear throw
+while the camera stays behind the figure. A white line shows the flight
+path with gravity drop and a ring marks where the arrow or spear will
+land; a small ring in the middle of the picture fills with the draw
+power. Mouse, touch drag, arrow keys and the right stick aim (up/down
+raises and lowers the shot); letting go looses it exactly along the line,
+`Esc`, right mouse button or a tool switch lowers the weapon without
+spending anything. A longer hold flies faster and flatter; holding costs
+stamina and eventually sways (the line sways with it). The spear still
+thrusts in melee when game stands close in front. Arrows stick in ground, trunks and rocks
 and are picked back up with `E`; in water they sink. While aiming one
 walks slowly and cannot sprint, swim, climb or lie down. In multiplayer
-the draw pose and the loosed arrow are shown to the other players. A hit
+the draw/wind-up pose and the loosed arrow or thrown spear are shown to the other players. A hit
 counts more while the animal has not noticed anybody, so
 crouching (`C`) or crawling (`V`) up on it pays — low also means slower,
 quieter, smaller below beams and steadier in storm gusts. The body stays
@@ -636,8 +639,8 @@ before, so the wood is finite.
 | Rope (Seil) | 4 grass tufts or 3 reeds | Tied into the crown of a tree (climb up, `G`): from then on that tree is climbed quickly by the rope and left even faster. Untied in the crown; also needed for the ladder and the well |
 | Ladder (Leiter) | 3 wood, 4 branches, 2 ropes | A good five metres long. `G` at a tree leans it on your side of the trunk or takes it down again; twice as fast as bare hands, hardly any stamina, and one can rest on it. Above it the climb goes on by rope or trunk. It also leans on rock faces, where nobody slips off a ladder; at its upper end `G` sets the next one on top, up to the edge. If the tree falls, ladder and rope come back to you |
 | Birch glue (Birkenkleber) | 2 birch bark + clay pot, at a campfire | Material rendered from bark in the clay pot over the fire; the job only progresses while you stay near the fire with the pot, and the build menu says what is missing (fire, pot or bark) |
-| Bow (Bogen) | 3 branches, 2 reeds | Tool-belt key `7`; hold `E` to draw and aim in first person at the centre marker, release to loose the arrow with a gravity arc, `Esc` lowers the bow. Arrows can hit wildlife (it flees; deer and boar take two hits) and visible fish in the water, stick in ground and trees and are picked back up; hunted animals yield meat (Fleisch, food) |
-| Spear (Speer) | 2 branches, 1 stone | Tool-belt key `8`; `E` thrusts at nearby wildlife or throws the spear along the view direction - it sticks where it lands and is picked up again with `E` (persisted) |
+| Bow (Bogen) | 3 branches, 2 reeds | Tool-belt key `7`; hold `E` to draw and aim from behind the figure — a white line shows the flight path and landing point — release to loose the arrow along it, `Esc` lowers the bow. Arrows can hit wildlife (it flees; deer and boar take two hits) and visible fish in the water, stick in ground and trees and are picked back up; hunted animals yield meat (Fleisch, food) |
+| Spear (Speer) | 2 branches, 1 stone | Tool-belt key `8`; `E` thrusts at nearby wildlife; otherwise holding `E` winds up the throw with a white flight-path line and landing ring, releasing throws along it - it sticks where it lands and is picked up again with `E` (persisted) |
 | Sickle (Sichel) | 1 branch, 2 stone | Tool-belt key `9`; cuts reeds faster with better yield (+1 reed, +1 grass tuft) and cuts tall grass |
 | Trowel (Handschaufel) | 1 branch, 1 stone | Via `Q`/inventory/belt; small digging for clay and forage at low stamina - it cannot replace the shovel for pits and wells |
 | Machete | 1 branch, 3 stone | Via `Q`/inventory/belt; cuts a path through tall grass (grass tufts, sometimes a branch) and prunes branches off living trees (2 branches, limited per tree, crown visibly thins, regrows over days, persisted) without felling them |
@@ -821,9 +824,9 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
-| Mouse wheel | Camera distance (starts one step closer than before) |
+| Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m) |
 | Gamepad | Left stick move, right stick look, A action (E), B jump, X choice (G), Y eat, LB/RB cycle tools; autofocuses like keys and touch |
-| E | Context action: gather, chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow (hold/release, first-person marker), thrust/throw the spear, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
+| E | Context action: gather, chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
 | F | Eat |

@@ -57,90 +57,201 @@
       projectiles.push(p);
       return p;
     }
-    /* ---------- Bow aiming through the figure's own eyes ----------
-       Holding the action with the bow equipped draws the string and
-       moves the camera into first person: a small marker in the middle
-       of the picture (the mouse-steering dot, with a ring that fills
-       while drawing) is exactly where the arrow goes. Mouse, touch
-       drag, keys and the gamepad's right stick aim; letting go looses
-       the arrow along the marker with gravity drop, Esc / right mouse
-       / tool switch lowers the bow without spending an arrow. After
-       the shot or a cancel the camera blends back behind the figure.
-       share runs 0 (behind) to 1 (own eyes), like ownEyes in tight
-       rooms; pitchBefore is the outside view to return to. */
+    /* ---------- Aiming bow and spear from behind the figure ----------
+       Holding the action with the bow or spear equipped draws the
+       string or winds up the throw while the camera stays behind the
+       figure. A white line shows the flight path with gravity drop
+       and a ring marks where the arrow or spear will land; both
+       follow the aim and the growing power. Mouse, touch drag, arrow
+       keys and the gamepad's right stick aim (sideways turns the
+       figure, up/down raises and lowers the shot); letting go looses
+       it along the line, Esc / right mouse / tool switch lowers the
+       weapon without spending anything. A spear still thrusts in
+       melee when game stands close in front (interaction-prompt). */
     var bowAim = {
-      draw: new InselAdventure.BowAim.Draw(), share: 0, source: null,
-      pitchBefore: null, pitchFrom: 0, looked: false, nocked: false,
-      releasedAt: 0
+      draw: new InselAdventure.BowAim.Draw(), source: null, kind: null,
+      elevation: 0.05, releasedAt: 0
     };
     function bowDrawing() { return bowAim.draw.drawing; }
-    function canBowAim() {
-      return S.mode === "playing" && !S.sleeping && S.tools.bow &&
-        S.tools.equipped === "bow" && !S.swimming && !S.diving && !game.climbing.climb &&
+    function canAim(kind) {
+      return S.mode === "playing" && !S.sleeping && S.tools[kind] &&
+        S.tools.equipped === kind && !S.swimming && !S.diving && !game.climbing.climb &&
         !S.resting && S.grounded && game.input.stance.want < 2 &&
         !document.body.classList.contains("dialogOpen") && !game.menus.choiceMenuOpen() &&
-        !game.openCabinet && !S.inventoryOpen && !S.logbookOpen;
+        !game.openCabinet && !S.inventoryOpen && !S.logbookOpen &&
+        (kind !== "spear" || !thrownSpear);
     }
-    /** Begin drawing; source: "key" | "mouse" | "touch" | "pad". */
-    function startBowDraw(source) {
-      if (bowDrawing() || !canBowAim()) return false;
-      if ((S.inv.arrow || 0) < 1) {
+    function canBowAim() { return canAim("bow"); }
+    /** Begin drawing/winding up; source: "key" | "mouse" | "touch" | "pad". */
+    function startAim(kind, source) {
+      if (bowDrawing() || !canAim(kind)) return false;
+      if (kind === "bow" && (S.inv.arrow || 0) < 1) {
         toast("Keine Pfeile mehr. Stelle Pfeile aus 1 Ast, 1 Stein und 1 Grasbüschel her (Taste B, Versorgung) — das ergibt 3 Stück.");
         sfx.denied();
         return false;
       }
-      if (S.stamina < 2) {
+      if (S.stamina < (kind === "spear" ? 3 : 2)) {
         toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
         sfx.denied();
         return false;
       }
       if (game.playerAction && !game.MOVES[game.playerAction.type].upper) game.playerAction = null;
-      bowAim.pitchBefore = S.pitch;
-      bowAim.looked = false;
       /* Keys, touch and gamepad aim where the figure faces; the mouse
          already aims with the view, so its direction stays. */
       if (game.inputMode !== "mouse") S.yaw = S.face + Math.PI;
-      S.pitch = clamp(S.pitch, -0.35, 0.35) * 0.25;
+      bowAim.kind = kind;
+      bowAim.elevation = 0.05;
       bowAim.source = source;
-      bowAim.nocked = true;
       bowAim.draw.start();
-      noiseBurst(0.10, 1500, 0.05);
+      noiseBurst(0.10, kind === "bow" ? 1500 : 1100, 0.05);
       return true;
     }
-    /** Lower the bow without a shot; no arrow is spent. */
-    function cancelBowDraw(quiet) {
+    function startBowDraw(source) { return startAim("bow", source); }
+    function startSpearAim(source) { return startAim("spear", source); }
+    /** Lower the weapon without a shot; nothing is spent. */
+    function cancelAim(quiet) {
       if (!bowAim.draw.cancel()) return false;
       bowAim.source = null;
-      bowAim.nocked = false;
-      bowAim.pitchFrom = S.pitch;
+      bowAim.kind = null;
+      hideTrajectory();
       if (!quiet) noiseBurst(0.08, 900, 0.04);
       return true;
     }
-    /** Loose the arrow along the centre marker. */
-    function releaseBowDraw() {
-      if (!bowDrawing()) return false;
+    function cancelBowDraw(quiet) { return cancelAim(quiet); }
+    /**
+     * Where the shot starts and how fast it leaves right now, sway of
+     * a long hold included, so the white line and the real flight
+     * always agree.
+     */
+    function aimShot(tNow) {
       var sway = bowAim.draw.sway();
-      var shot = bowAim.draw.release();
-      bowAim.source = null;
-      bowAim.nocked = false;
-      bowAim.pitchFrom = S.pitch;
-      bowAim.releasedAt = performance.now();
-      if ((S.inv.arrow || 0) < 1) return false;
-      S.inv.arrow -= 1;
-      /* A long hold sways a little; the marker shows the middle. */
-      var yaw = S.yaw + Math.sin(performance.now() / 640) * sway;
-      var pitch = S.pitch + Math.cos(performance.now() / 530) * sway * 0.7;
-      var velocity = InselAdventure.BowAim.velocity(yaw, pitch, shot.power);
+      var yaw = S.yaw + Math.sin(tNow / 0.64) * sway;
+      var pitch = -bowAim.elevation + Math.cos(tNow / 0.53) * sway * 0.7;
       var dir = InselAdventure.BowAim.direction(yaw, pitch);
-      var eyeY = S.py - game.footing.sink + game.input.stance.eye - 0.07;
-      var from = { x: S.px + dir.x * 0.45, y: eyeY + dir.y * 0.45,
-        z: S.pz + dir.z * 0.45 };
-      S.face = Math.atan2(dir.x, dir.z);
-      noiseBurst(0.12, 1800, 0.14);
-      var p = launchProjectile("arrow", shot.speed, velocity, from);
+      var speed = InselAdventure.BowAim.speedFor(bowAim.kind, bowAim.draw.power);
+      var shoulderY = S.py - game.footing.sink + game.input.stance.eye - 0.07;
+      return {
+        from: { x: S.px + dir.x * 0.45, y: shoulderY + dir.y * 0.45,
+          z: S.pz + dir.z * 0.45 },
+        velocity: { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed },
+        dir: dir, speed: speed
+      };
+    }
+    /** What a point of the flight would hit, in projectile order. */
+    function flightStop(p) {
+      var hit = null;
+      wildlife.list().forEach(function (a) {
+        if (hit || a.dead) return;
+        if (InselAdventure.HuntingRules.hitsSphere(p, animalCentre(a),
+            0.85 * (a.size || 1) + 0.25)) hit = "animal";
+      });
+      if (hit) return hit;
+      if (projectileSolid(p.x, p.y, p.z)) return "solid";
+      var wl = waterLevelAt(p.x, p.z);
+      if (p.y <= wl && wl > groundH(p.x, p.z)) return "water";
+      if (p.y <= groundH(p.x, p.z) + 0.05) return "ground";
+      return null;
+    }
+    /* The white flight line: a narrow ribbon facing the camera (a
+       plain line would be one pixel), drawn over the world so the
+       landing point stays visible, with a ring and dot at impact. */
+    var TRAJ_MAX = 512;
+    var trajGeo = new THREE.BufferGeometry();
+    trajGeo.setAttribute("position", new THREE.BufferAttribute(
+      new Float32Array(TRAJ_MAX * 2 * 3), 3));
+    (function () {
+      var index = [];
+      for (var i = 0; i < TRAJ_MAX - 1; i++) {
+        var a = i * 2;
+        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      trajGeo.setIndex(index);
+    })();
+    var trajLine = new THREE.Mesh(trajGeo, new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.85,
+      depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+    trajLine.visible = false; trajLine.renderOrder = 20;
+    trajLine.frustumCulled = false;
+    scene.add(trajLine);
+    var impactMark = new THREE.Group();
+    var impactRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true,
+        opacity: 0.95, depthTest: false, depthWrite: false,
+        side: THREE.DoubleSide }));
+    var impactDot = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16),
+      impactRing.material);
+    impactMark.add(impactRing, impactDot);
+    impactMark.visible = false; impactMark.renderOrder = 21;
+    impactRing.renderOrder = 21; impactDot.renderOrder = 21;
+    scene.add(impactMark);
+    function hideTrajectory() {
+      trajLine.visible = false;
+      impactMark.visible = false;
+    }
+    var _camDir = new THREE.Vector3(), _seg = new THREE.Vector3(),
+      _side = new THREE.Vector3();
+    function updateTrajectory(tNow) {
+      var shot = aimShot(tNow);
+      var path = InselAdventure.BowAim.trajectory(shot.from, shot.velocity,
+        flightStop);
+      var points = path.points.slice(0, TRAJ_MAX);
+      var pos = trajGeo.attributes.position.array;
+      camera.getWorldDirection(_camDir);
+      for (var i = 0; i < points.length; i++) {
+        var at = points[i];
+        var other = points[Math.min(i + 1, points.length - 1)];
+        var before = points[Math.max(i - 1, 0)];
+        _seg.set(other.x - before.x, other.y - before.y, other.z - before.z);
+        _side.crossVectors(_seg, _camDir);
+        var len = _side.length() || 1;
+        /* A touch wider far away, so the end stays readable. */
+        var half = 0.02 + Math.hypot(at.x - camera.position.x,
+          at.y - camera.position.y, at.z - camera.position.z) * 0.0012;
+        var sx = _side.x / len * half, sy = _side.y / len * half,
+          sz = _side.z / len * half;
+        pos.set([at.x - sx, at.y - sy, at.z - sz,
+          at.x + sx, at.y + sy, at.z + sz], i * 6);
+      }
+      trajGeo.setDrawRange(0, Math.max(0, (points.length - 1) * 6));
+      trajGeo.attributes.position.needsUpdate = true;
+      trajLine.visible = points.length > 1;
+      impactMark.position.set(path.impact.x, path.impact.y, path.impact.z);
+      impactMark.quaternion.copy(camera.quaternion);
+      var pulse = 1 + Math.sin(tNow * 6) * 0.12;
+      impactMark.scale.set(pulse, pulse, pulse);
+      impactMark.visible = !!path.hit;
+      return path;
+    }
+    /** Loose the arrow / throw the spear along the white line. */
+    function releaseAim() {
+      if (!bowDrawing()) return false;
+      var kind = bowAim.kind;
+      var shot = aimShot(performance.now() / 1000);
+      bowAim.draw.release();
+      bowAim.source = null;
+      bowAim.kind = null;
+      bowAim.releasedAt = performance.now();
+      hideTrajectory();
+      if (kind === "bow") {
+        if ((S.inv.arrow || 0) < 1) return false;
+        S.inv.arrow -= 1;
+      } else {
+        tire(2);
+        beginAction("throw", { x: S.px + Math.sin(S.face),
+          z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, null);
+      }
+      S.face = Math.atan2(shot.dir.x, shot.dir.z);
+      noiseBurst(0.12, kind === "bow" ? 1800 : 1400, 0.14);
+      var p = launchProjectile(kind === "bow" ? "arrow" : "spear",
+        shot.speed, shot.velocity, shot.from);
+      if (kind === "spear") {
+        thrownSpear = p;
+        refreshToolVisibility();
+      }
       if (game.session.mp.role) {
         var msg = { t: "shot", id: game.session.mp.myId,
-          shot: { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz } };
+          shot: { kind: p.kind, x: p.x, y: p.y, z: p.z,
+            vx: p.vx, vy: p.vy, vz: p.vz } };
         if (game.session.mp.role === "host") game.session.mpBroadcast(msg);
         else game.session.mpSend(game.session.mp.hostConn, msg);
       }
@@ -148,96 +259,40 @@
       game.saving.saveGame("action");
       return true;
     }
+    function releaseBowDraw() { return releaseAim(); }
     /** A shot from another player: show the flight, resolve nothing. */
     function remoteShot(shot) {
       if (!shot) return;
-      launchProjectile("arrow", 0,
+      launchProjectile(shot.kind === "spear" ? "spear" : "arrow", 0,
         { x: shot.vx, y: shot.vy, z: shot.vz },
         { x: shot.x, y: shot.y, z: shot.z }, true);
     }
-    /* The bow in first person, low in the picture so the marker stays
-       free; the string and nocked arrow pull back with the draw. */
-    var bowView = null, bowString = null, bowArrowView = null;
-    function buildBowView() {
-      var g = new THREE.Group();
-      var limbMat = new THREE.MeshStandardMaterial({ color: 0x6d4c2f, roughness: 0.75 });
-      var wrap = new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.9 });
-      [[1], [-1]].forEach(function (side) {
-        var seg = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.010, 0.015, 0.58, 7), limbMat);
-        seg.position.set(0, side[0] * 0.29, -0.035);
-        seg.rotation.x = -side[0] * 0.15;
-        g.add(seg);
-        var tip = new THREE.Mesh(new THREE.SphereGeometry(0.014, 7, 6), wrap);
-        tip.position.set(0, side[0] * 0.575, -0.078);
-        g.add(tip);
-      });
-      var grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.12, 8), wrap);
-      g.add(grip);
-      bowString = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(0, -0.575, -0.078), new THREE.Vector3(0, 0, -0.02),
-          new THREE.Vector3(0, 0.575, -0.078)]),
-        new THREE.LineBasicMaterial({ color: 0xe8e4d4 }));
-      g.add(bowString);
-      bowArrowView = new THREE.Group();
-      var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.66, 6),
-        new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.85 }));
-      shaft.rotation.x = Math.PI / 2;
-      shaft.position.z = -0.30;
-      var tipMesh = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.045, 6),
-        new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.4 }));
-      tipMesh.rotation.x = -Math.PI / 2;
-      tipMesh.position.z = -0.65;
-      bowArrowView.add(shaft, tipMesh);
-      bowArrowView.position.set(0.035, 0.012, 0);
-      g.add(bowArrowView);
-      g.position.set(-0.21, -0.16, -0.52);
-      g.rotation.z = 0.06;
-      g.visible = false;
-      camera.add(g);
-      scene.add(camera);
-      return g;
-    }
-    /** Advance the draw, the camera blend and the bow view. */
+    /** Advance the draw, the arrow-key aim and the white line. */
     function updateBowAim(dt, tNow) {
-      if (bowDrawing()) {
-        if (!canBowAim()) cancelBowDraw(true);
-        else {
-          var cost = bowAim.draw.step(dt);
-          tire(cost);
-          S.face = S.yaw + Math.PI;
-          if (S.stamina <= 0) {
-            cancelBowDraw(true);
-            toast("Die Arme zittern — du senkst den Bogen. Ruhe dich aus (Taste X).");
-          }
-        }
+      if (!bowDrawing()) { hideTrajectory(); return; }
+      if (!canAim(bowAim.kind)) { cancelAim(true); return; }
+      var cost = bowAim.draw.step(dt);
+      tire(cost);
+      S.face = S.yaw + Math.PI;
+      /* Arrow keys aim while holding: left/right turn, up/down raise
+         and lower the shot (WASD still walks, slowly). */
+      var keys = game.input && game.input.keys;
+      if (keys) {
+        if (keys.ArrowLeft) S.yaw += dt * 1.6;
+        if (keys.ArrowRight) S.yaw -= dt * 1.6;
+        if (keys.ArrowUp) bowAim.elevation += dt * 0.9;
+        if (keys.ArrowDown) bowAim.elevation -= dt * 0.9;
+        bowAim.elevation = clamp(bowAim.elevation, -0.6, 1.0);
       }
-      var goal = bowDrawing() ? 1 : 0;
-      bowAim.share = clamp(bowAim.share +
-        (goal ? dt / 0.32 : -dt / 0.42), 0, 1);
-      /* Blend the view back to the outside pitch while leaving, unless
-         the player is already looking around again. */
-      if (!bowDrawing() && bowAim.share > 0 && bowAim.pitchBefore != null &&
-          !bowAim.looked) {
-        S.pitch = lerp(bowAim.pitchBefore, bowAim.pitchFrom,
-          smooth(0, 1, bowAim.share));
+      if (S.stamina <= 0) {
+        var tiredKind = bowAim.kind;
+        cancelAim(true);
+        toast(tiredKind === "spear"
+          ? "Die Arme zittern — du senkst den Speer. Ruhe dich aus (Taste X)."
+          : "Die Arme zittern — du senkst den Bogen. Ruhe dich aus (Taste X).");
+        return;
       }
-      if (!bowDrawing() && bowAim.share === 0) bowAim.pitchBefore = null;
-      if (!bowView) bowView = buildBowView();
-      var show = bowAim.share > 0.45 && (bowDrawing() || bowAim.nocked);
-      bowView.visible = show;
-      if (show) {
-        var power = bowDrawing() ? bowAim.draw.power : 0;
-        var pull = power * 0.16;
-        var pos = bowString.geometry.attributes.position;
-        pos.setZ(1, -0.02 + pull);
-        pos.needsUpdate = true;
-        bowArrowView.visible = bowAim.nocked;
-        bowArrowView.position.z = pull * 0.9;
-        bowView.position.y = -0.16 + Math.sin(tNow * 1.7) * 0.0025 -
-          bowAim.draw.sway() * 1.4 * Math.sin(tNow * 2.4);
-      }
+      updateTrajectory(tNow);
     }
     function nearestAnimal(maxDist, frontOnly) {
       var best = null, bestD = maxDist;
@@ -354,33 +409,9 @@
       refreshHUD();
       game.saving.saveGame("action");
     }
-    function throwSpear() {
-      if (!S.tools.spear || S.tools.equipped !== "spear" || thrownSpear) return;
-      if (S.stamina < 3) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
-        sfx.denied();
-        return;
-      }
-      beginAction("throw", { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, function () {
-        tire(2);
-        noiseBurst(0.14, 1400, 0.12);
-        /* Looking at game in reach: the throw is aimed at it, leading a
-           running animal; nobody throws exactly the same twice. */
-        var dir = aimDirection(), len = Math.hypot(dir.x, dir.y, dir.z) || 1;
-        var from = { x: S.px + dir.x / len * 0.6, y: S.py + 1.45, z: S.pz + dir.z / len * 0.6 };
-        var prey = InselAdventure.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), "spear", gameAround());
-        var velocity = prey && InselAdventure.Hunt.aim(from, prey, "spear");
-        if (velocity) {
-          var off = (Math.random() + Math.random() - 1) * 0.018;
-          velocity = { x: velocity.x + velocity.z * off,
-            y: velocity.y + (Math.random() - 0.5) * 0.3,
-            z: velocity.z - velocity.x * off };
-        }
-        thrownSpear = launchProjectile("spear", 26, velocity);
-        refreshToolVisibility();
-        game.saving.saveGame("action");
-      });
-    }
+    /* Throwing is aiming now: hold to wind up along the white line,
+       release to throw. Kept under its old name for the interact key. */
+    function throwSpear(source) { return startSpearAim(source || "key"); }
     function thrustSpear(a) {
       if (!a || thrownSpear) return;
       beginAction("thrust", { x: (a.brain || a).x, z: (a.brain || a).z, r: 0.5 }, function () {
@@ -567,7 +598,7 @@
     return {
       get projectiles() { return projectiles; }, set projectiles(value) { projectiles = value; },
       get thrownSpear() { return thrownSpear; }, set thrownSpear(value) { thrownSpear = value; }, projectileMesh, bowAim, bowDrawing, canBowAim,
-      startBowDraw, cancelBowDraw, releaseBowDraw, remoteShot, updateBowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, butcher, throwSpear,
+      startBowDraw, cancelBowDraw, releaseBowDraw, canAim, startAim, cancelAim, releaseAim, startSpearAim, remoteShot, updateBowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, butcher, throwSpear,
       thrustSpear, stuckArrowNear, retrieveArrow, retrieveSpear, updateProjectiles
     };
   }
