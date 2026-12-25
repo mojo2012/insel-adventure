@@ -69,6 +69,7 @@
         islandSize: config.islandSize,
         px: r2(S.px), py: r2(S.py), pz: r2(S.pz), torch: Math.round(S.torch || 0),
         face: r3(S.face), yaw: r3(S.yaw), pitch: r3(game.ownEyes.on ? game.ownEyes.pitch : S.pitch),
+        eyes: game.ownEyes.wanted ? 1 : 0,
         health: r1(S.health), hunger: r1(S.hunger),
         thirst: r1(S.thirst), stamina: r1(S.stamina),
         vessel: { owned: !!S.vessel.owned, water: S.vessel.water },
@@ -231,6 +232,7 @@
       S.face = saveNum(d.face, Math.PI, -20, 20);
       S.yaw = saveNum(d.yaw, 0, -20, 20);
       S.pitch = saveNum(d.pitch, 0.34, -0.55, 1.15);
+      game.ownEyes.want(d.eyes === 1);
       S.health = saveNum(d.health, 100, 5, 100);
       S.hunger = saveNum(d.hunger, 85, 0, 100);
       S.thirst = saveNum(d.thirst, 85, 0, 100);

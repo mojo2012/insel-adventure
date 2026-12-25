@@ -21,7 +21,8 @@
     { id: "jump", label: "Springen / auftauchen", group: "Bewegen", code: "Space" },
     { id: "sprint", label: "Rennen", group: "Bewegen", code: "ShiftLeft" },
     { id: "crouch", label: "Ducken / tauchen", group: "Bewegen", code: "KeyC" },
-    { id: "prone", label: "Hinlegen / kriechen", group: "Bewegen", code: "KeyV" },
+    { id: "prone", label: "Hinlegen / kriechen", group: "Bewegen", code: "KeyH" },
+    { id: "view", label: "Sicht durch die Augen / von hinten", group: "Bewegen", code: "KeyV" },
     { id: "interact", label: "Aktion (sammeln, bauen, schlafen …)", group: "Aktionen", code: "KeyE" },
     { id: "choice", label: "Auswahlmenü", group: "Aktionen", code: "KeyG" },
     { id: "eat", label: "Essen", group: "Aktionen", code: "KeyF" },
@@ -69,6 +70,8 @@
     var source = raw && typeof raw === "object" ? raw : {};
     var stored = source.bindings && typeof source.bindings === "object" ? source.bindings : {};
     var bindings = {}, used = {};
+    /* V was for lying down before there was a key for the view. */
+    if (stored.prone === "KeyV" && !stored.view) stored = Object.assign({}, stored, { prone: "KeyH" });
     ACTIONS.forEach(function (action) {
       var code = stored[action.id];
       if (reserved(code) || used[code]) code = action.code;

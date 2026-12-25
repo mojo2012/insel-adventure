@@ -38,38 +38,80 @@
     }
 
     var camReach = 20;   // how far the camera currently is, where walls limit it
-    /* In tight rooms one looks through the eyes of the figure. share runs from the
-       camera behind (0) to the eyes (1); pitch is the outside view to return to. */
-    var ownEyes = { on: false, wait: 0, share: 0, pitch: 0 };
+    /* Through the eyes of the figure: when the player wants it, in tight rooms and
+       where rock leaves the camera no room behind. share runs from the camera behind
+       (0) to the eyes (1); pitch is the outside view to return to. */
+    var SQUEEZED = 2.6, ROOMY = 3.4;   // metres left for the camera
+    var ownEyes = {
+      on: false, wait: 0, share: 0, pitch: 0, wanted: false, refused: false,
+      want: function (on) { ownEyes.wanted = on; ownEyes.refused = false; },
+      /** The key: into the eyes or out of them, also where the game chose them itself. */
+      toggle: function () {
+        if (S.mode !== "playing") return;
+        var inside = ownEyes.wanted || ownEyes.on;
+        ownEyes.wanted = !inside; ownEyes.refused = inside;
+        ownEyes.wait = 1;
+      }
+    };
     function tightRoom() {
       if (S.mode === "menu" || climbing.climb || S.diving || S.swimming) return false;
       if (home.playerInHut() || parts.roofed(S.px, S.pz, S.py)) return true;
+      if (camReach < Math.min(game.camDist, ownEyes.on ? ROOMY : SQUEEZED) - 0.05) return true;
       var room = places.inside(S.px, S.pz, S.py);
       return !!room && (!room.roof || room.roof - S.py < 4.5);
     }
     function updateOwnEyes(dt) {
+      /* Nothing flips the view while bow or spear are aimed. */
+      if (hunting && hunting.bowAim.draw.drawing) return;
       var tight = tightRoom();
+      if (!tight) ownEyes.refused = false;
+      var eyes = ownEyes.wanted || tight && !ownEyes.refused;
       /* A step through a gate or out for a moment does not flip the view. */
-      ownEyes.wait = tight === ownEyes.on ? 0 : ownEyes.wait + dt;
-      if (ownEyes.wait > (tight ? 0.15 : 0.35)) {
-        ownEyes.on = tight; ownEyes.wait = 0;
-        if (tight) { ownEyes.pitch = S.pitch; S.pitch = 0.08; } else S.pitch = ownEyes.pitch;
+      ownEyes.wait = eyes === ownEyes.on ? 0 : ownEyes.wait + dt;
+      if (ownEyes.wait > (ownEyes.wanted ? 0 : eyes ? 0.12 : 0.5)) {
+        ownEyes.on = eyes; ownEyes.wait = 0;
+        if (eyes) { ownEyes.pitch = S.pitch; S.pitch = 0.08; } else S.pitch = ownEyes.pitch;
       }
-      ownEyes.share = clamp(ownEyes.share + (ownEyes.on ? dt : -dt) / 0.4, 0, 1);
+      ownEyes.share = clamp(ownEyes.share + (ownEyes.on ? dt : -dt) / 0.3, 0, 1);
+    }
+    /* Where the head is against the feet, followed softly so that work does not shake the view. */
+    var head = new THREE.Vector3(), headAt = { x: 0, y: 1.62, z: 0, known: false };
+    function followHead(dt) {
+      player.updateWorldMatrix(false, true);
+      head.setFromMatrixPosition(pParts.head.matrixWorld);
+      /* On the feet the eyes keep their height; climbing and in the water they go with the head. */
+      var free = climbing.climb || S.swimming || S.diving, follow = headAt.known ? 1 - Math.exp(-dt * (free ? 14 : 9)) : 1;
+      var y = free ? head.y - S.py + 0.10 : (S.resting ? 1.0 : input.stance.eye) - footing.sink;
+      headAt.x += (clamp(head.x - S.px, -0.9, 0.9) - headAt.x) * follow; headAt.z += (clamp(head.z - S.pz, -0.9, 0.9) - headAt.z) * follow;
+      headAt.y += (y - headAt.y) * follow;
+      headAt.known = true;
+    }
+    /* What hangs on the back would reach into the picture when the body leans. */
+    var stowedSeen = true;
+    function showStowed(seen) {
+      if (seen === stowedSeen) return;
+      stowedSeen = seen;
+      Object.keys(pParts.beltTools).forEach(function (type) {
+        pParts.beltTools[type].traverse(function (o) { o.layers.set(seen ? 0 : 1); });
+      });
     }
     function orbitCam(dt, tNow, slowOrbit) {
       if (!slowOrbit) updateOwnEyes(dt);
       else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
       chaseCam(dt, slowOrbit);
-      /* Aiming bow or spear never moves the camera into the eyes;
-         only tight rooms do. */
-      if (slowOrbit || !ownEyes.share) return;
-      var share = smooth(0, 1, ownEyes.share), eye = S.py - footing.sink + (S.resting ? 1.0 : input.stance.eye), flat = Math.cos(S.pitch);
-      var stride = S.grounded && !S.resting && S.speedNow > 0.1 ? Math.sin(tNow * 9) * 0.025 : 0;
-      camera.position.set(lerp(camera.position.x, S.px, share), lerp(camera.position.y, eye + stride, share), lerp(camera.position.z, S.pz, share));
+      if (slowOrbit || !ownEyes.share) { headAt.known = false; showStowed(true); return; }
+      followHead(dt);
+      var share = smooth(0, 1, ownEyes.share), flat = Math.cos(S.pitch);
+      var stride = S.grounded && !S.resting && S.speedNow > 0.1 && !reducedMotion ? Math.sin(tNow * 9) * 0.02 : 0, ahead = 0.07 + 0.17 * Math.max(0, Math.sin(S.pitch));   // looking down past the chest
+      camera.position.set(lerp(camera.position.x, S.px + headAt.x - Math.sin(S.yaw) * ahead, share), lerp(camera.position.y, S.py + headAt.y + stride, share),
+        lerp(camera.position.z, S.pz + headAt.z - Math.cos(S.yaw) * ahead, share));
       camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
       if (camera.near !== 0.12) { camera.near = 0.12; camera.updateProjectionMatrix(); }
-      if (share > 0.55) { player.visible = false; S.face = S.yaw + Math.PI; }
+      /* One sees one's own arms and body, but not on the way through the back;
+         the head leaves itself out (player-model.js). */
+      if (share > 0.4) player.visible = share > 0.98;
+      showStowed(share <= 0.4);
+      if (share > 0.55 && !climbing.climb && !S.resting && !(game.playerAction && !InselAdventure.PlayerAnimation.ACTIONS[game.playerAction.type].upper)) S.face = S.yaw + Math.PI;
     }
     /* The view behind the main menu (menu-view.js), chosen anew when the player stands elsewhere. */
     var menuSeen = null;
@@ -99,14 +141,16 @@
       var down = (S.diving || S.resting ? 0 : InselAdventure.Stance.at([0, 0.42, 1.05], input.stance.low)) + footing.sink * 0.6;
       var d = home.playerInHut() ? Math.min(game.camDist, 4.2)
         : S.diving ? Math.min(game.camDist, 8.5) : game.camDist;
-      var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;
-      var cz = S.pz + Math.cos(S.yaw) * Math.cos(S.pitch) * d;
-      var cy = S.py + 1.7 - down + Math.sin(S.pitch) * d;
+      /* While looking through the eyes: where the camera would be otherwise. */
+      var pitch = ownEyes.on ? ownEyes.pitch : S.pitch;
+      var cx = S.px + Math.sin(S.yaw) * Math.cos(pitch) * d;
+      var cz = S.pz + Math.cos(S.yaw) * Math.cos(pitch) * d;
+      var cy = S.py + 1.7 - down + Math.sin(pitch) * d;
       var room = !S.diving && places.inside(S.px, S.pz, S.py), near = room ? 0.12 : 0.5;
       if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
       if (room || !slowOrbit) {
         /* Never behind a wall: come closer instead. */
-        var eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = S.py + 1.7 - down + Math.sin(S.pitch) * d - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
+        var eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = S.py + 1.7 - down + Math.sin(pitch) * d - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
         var free = places.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
         free = vineRocks.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
         free = rockArches.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);

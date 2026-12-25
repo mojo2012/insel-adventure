@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Kamera", title: "Mit den eigenen Augen sehen",
+      text: "Mit V oder wenn du ganz hineinzoomst, siehst du durch die Augen deiner Figur, samt Händen und Werkzeug. V oder Herauszoomen bringt dich zurück. Wo Felsen der Kamera keinen Platz lassen, wechselt sie jetzt früher von selbst. Hinlegen liegt dafür auf H." },
+    { tag: "Leistung", title: "Flüssiger auf großen Bildschirmen",
+      text: "Auch bei fest eingestellter Grafikstufe passt sich jetzt die Auflösung an, wenn dein Gerät nicht mitkommt. Auf „Niedrig“ wird auf großen Bildschirmen von Anfang an mit weniger Bildpunkten gezeichnet." },
     { tag: "Klettern", title: "An Vorsprüngen hochziehen",
       text: "Stell dich vor einen Felsvorsprung, eine Mauer oder einen großen Stein und spring: Deine Figur greift nach der Kante, zieht sich hoch und steigt hinauf, bis knapp drei Meter Höhe. Das kostet etwas Ausdauer." },
     { tag: "Kamera", title: "Näher an der Figur",

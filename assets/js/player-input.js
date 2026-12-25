@@ -12,8 +12,8 @@
       holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
       TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
       costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick,
-      refreshHUD, bowAim, bowDrawing, canBowAim, startBowDraw, cancelBowDraw, releaseBowDraw,
-      canAim, startAim, cancelAim, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
+      refreshHUD, bowAim, bowDrawing, cancelBowDraw,
+      canAim, startAim, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
       MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, openRestartDialog,
       closeRestartDialog, vesselAction, toggleRest, standUp
     } = game;
@@ -101,6 +101,7 @@
       else if (isBound("rest", e.code)) toggleRest();
       else if (isBound("crouch", e.code) && !S.swimming) lowerStance(1);
       else if (isBound("prone", e.code)) lowerStance(2);
+      else if (isBound("view", e.code)) game.ownEyes.toggle();
       else if (isBound("torch", e.code)) toggleTorch();
       else if (isBound("build", e.code)) toggleBuild();
       else if (isBound("inventory", e.code)) toggleInventory(true);
@@ -273,6 +274,10 @@
     cvs.addEventListener("pointercancel", endLook);
     cvs.addEventListener("wheel", function (e) {
       setInputMode("mouseWheel");
+      if (!e.deltaY) return;
+      /* All the way in one looks through the eyes of the figure. */
+      if (game.ownEyes.wanted) { if (e.deltaY > 0) game.ownEyes.toggle(); return; }
+      if (e.deltaY < 0 && game.camDist <= InselAdventure.CameraDistance.NEAREST) { game.ownEyes.want(true); return; }
       game.camDist = InselAdventure.CameraDistance.zoom(game.camDist, Math.sign(e.deltaY));
     }, { passive: true });
     /* Any touch anywhere (buttons included) is touch steering. */
@@ -319,6 +324,7 @@
       }
       else if (tapped(2)) openActionMenu();
       else if (tapped(3)) eat();
+      else if (tapped(11)) game.ownEyes.toggle();
       else if (tapped(4) || tapped(5)) {
         var owned = TOOL_ORDER.filter(function (t) { return S.tools[t]; });
         if (owned.length > 1) {

@@ -8,7 +8,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, lerp, smooth, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer, treeRegistry, boulders, refreshToolVisibility, seaLife,
+      clamp, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer, treeRegistry, boulders, refreshToolVisibility, seaLife,
       ITEMS, controlHeading, S, hunt, wildlife, noiseBurst, sfx, discoverItem, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, beginAction,
       absHours, chipBurst
     } = game;

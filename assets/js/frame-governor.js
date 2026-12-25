@@ -18,6 +18,7 @@
   var WINDOW = 1.0;        // seconds that make one measurement
   var SLOW = 1 / 54;       // slower than this on average: too slow
   var SMOOTH = 1 / 57.5;   // faster than this: a step up may be tried
+  var LOW_PIXELS = 1.7e6;  // on the simplest level
   var PIXELS = 3e6;        // more are not drawn, however fine the screen is
 
   class FrameGovernor {
@@ -33,6 +34,10 @@
     /** Pixels drawn per CSS pixel on a screen of this density. */
     static pixelRatio(density, width, height) {
       return Math.min(density || 1, 1.6, Math.max(1, Math.sqrt(PIXELS / Math.max(1, width * height))));
+    }
+    /** Share of that ratio on the simplest level: about half the pixels on a large screen. */
+    static lowShare(ratio, width, height) {
+      return Math.min(1, Math.max(0.7, Math.sqrt(LOW_PIXELS / Math.max(1, width * height * ratio * ratio))));
     }
     get scale() { return SCALES[this.step]; }
     /** There is no simpler level left: be content with how it runs now. */

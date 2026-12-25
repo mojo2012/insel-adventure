@@ -824,7 +824,7 @@ shows the frame rate averaged over half-second windows.
 | W A S D / arrow keys | Move |
 | Drag mouse | Look around |
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
-| Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m) |
+| Mouse wheel | Camera distance (starts at 6.7 m, nearest 4 m); all the way in: first-person view |
 | Gamepad | Left stick move, right stick look, A action (E), B jump, X choice (G), Y eat, LB/RB cycle tools; autofocuses like keys and touch |
 | E | Context action: gather, chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow and wind up and throw the spear (hold/release, white flight-path line with landing ring), thrust the spear at close game, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
 | G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
@@ -839,7 +839,8 @@ shows the frame rate averaged over half-second windows.
 | L | Open/close the logbook (Aufgaben / Entdeckungen / Notizen; Esc also closes) |
 | 0 / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; trowel, machete, bandsaw, hoe, scythe and net via `Q`, inventory or belt tap |
 | C | Crouch and sneak on land (again or Space stands up); hold to dive while swimming (Space rises; watch your breath) |
-| V | Lie down and crawl (again or Space stands up); animals notice a low player much later, tall grass hides them further |
+| V | Look through the eyes of the figure and back; zooming all the way in does the same. Happens by itself in huts, caves and where rock leaves the camera no room |
+| H | Lie down and crawl (again or Space stands up); animals notice a low player much later, tall grass hides them further |
 | Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe, scythe and net) |
 | 1–9 (in build menu) | Choose an entry of the list; E or Enter builds it |
 | M | Island map, drawn in ink: coast, slopes, trees, rivers and the places found so far (wheel, pinch or + and − zoom, dragging moves it; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
