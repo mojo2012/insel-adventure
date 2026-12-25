@@ -938,6 +938,8 @@
 
     return {
       update: update,
+      /** Where in the stride it is (0: the left heel comes down), and whether the legs walk at all. */
+      get phase() { return phase; }, get walking() { return state === "walk"; },
       /** For checks: the pose last shown. */
       get pose() { return current; }
     };

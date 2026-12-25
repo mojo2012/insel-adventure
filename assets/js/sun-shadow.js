@@ -7,6 +7,10 @@
  * the still map and adds only what moves. So shadows of standing things are a
  * few pictures old, and each picture costs about the same.
  *
+ * The player is drawn on its own: enlarged, into a corner of the same map that
+ * lies so far out that nobody misses it. Texels there are a centimetre wide
+ * instead of five to ten, for the price of a few samples close to the player.
+ *
  * A mesh takes part when it is a child of the scene with a number in
  * userData.shadowShare. Meshes that replace each other (levels of detail)
  * need the same number, otherwise a shadow could be missing for a moment.
@@ -19,6 +23,8 @@
   /* Farther than this from where the still map was made (metres), or with the
      light turned by more than this (radians), it is made anew in one go. */
   var MAX_SHIFT = 12, MAX_TURN = 0.02;
+  /* The window around the player: half its width (metres), and about the share of the map it is drawn in. */
+  var CLOSE_HALF = 2.4, CLOSE_SHARE = 1 / 6;
 
   /** Plan of the shares: which are drawn next, and is the still map replaced after them? Pure logic. */
   class ShadowPlan {
@@ -36,13 +42,13 @@
     }
   }
 
-  /** Sorts the things in a scene: one list per share, and one of all that moves. */
-  function sortCasters(children, shares, moving) {
+  /** Sorts the things in a scene: one list per share, and one of all that moves, but for the figure. */
+  function sortCasters(children, shares, moving, figure) {
     shares.forEach(function (list) { list.length = 0; });
     moving.length = 0;
     for (var i = 0; i < children.length; i++) {
       var o = children[i], share = o.userData.shadowShare;
-      if (!o.visible || o.isLight) continue;
+      if (!o.visible || o.isLight || o === figure) continue;
       if (share == null) moving.push(o); else if (o.castShadow) shares[share % PARTS].push(o);
     }
   }
@@ -56,13 +62,16 @@
 
   class SunShadow {
     /** Takes over drawing the shadow map of this light. */
-    constructor(THREE, renderer, scene, sun) {
+    constructor(THREE, renderer, scene, sun, close) {
       var self = this, shadows = renderer.shadowMap, draw = shadows.render;
       this.THREE = THREE; this.renderer = renderer; this.scene = scene; this.sun = sun;
       this.plan = new ShadowPlan();
       /** Where the light should be: set it every frame, the sun follows when its map is ready. */
       this.wanted = { position: new THREE.Vector3(0, 330, 0), target: new THREE.Vector3() };
       this.due = true;
+      /** The player: drawn enlarged when set. close: where, for the shader (atmosphere.js). */
+      this.figure = null;
+      this.close = close || new Float32Array(4);
       /** "shared", "whole" (everything in every picture) or "none"; for measuring. */
       this.mode = "shared";
       this.shares = Array.from({ length: PARTS }, function () { return []; });
@@ -75,6 +84,7 @@
           self.root.children = children;
           light.shadow.needsUpdate = true;
           if (!clear) renderer.clear = function () {};
+          else if (typeof clear === "function") renderer.clear = function () { clear(wipe); };
           try { draw.call(shadows, [light], self.root, camera); } finally { renderer.clear = wipe; }
         });
         draw.call(shadows, lights, from, camera);
@@ -98,12 +108,14 @@
       if (!renderer.shadowMap.enabled || this.mode !== "shared") {
         moveLight(sun, this.wanted);
         this.plan.reset();
+        this.close[3] = 0;
         if (renderer.shadowMap.enabled && this.due) drawMap(sun, this.mode === "none" ? [] : this.scene.children, true);
         return;
       }
       if (!this.due) return;
       if (!this.building) { this.building = this.twin(); this.still = this.twin(); }
-      sortCasters(this.scene.children, this.shares, this.moving);
+      var figure = this.figure && this.figure.visible ? this.figure : null;
+      sortCasters(this.scene.children, this.shares, this.moving, figure);
       var step = this.plan.step(!this.fits()), self = this;
       if (step.start) moveLight(this.building, this.wanted);
       step.shares.forEach(function (share, i) { drawMap(self.building, self.shares[share], step.start && !i); });
@@ -115,6 +127,37 @@
       if (!sun.shadow.map) drawMap(sun, [], true);
       renderer.copyTextureToTexture(this.still.shadow.map.depthTexture, sun.shadow.map.depthTexture);
       drawMap(sun, this.moving, false);
+      this.close[3] = 0;
+      if (figure) this.drawClose(drawMap, figure);
+    }
+    /** The figure through a narrow window of the same light, into the corner of the map. */
+    drawClose(drawMap, figure) {
+      var THREE = this.THREE, renderer = this.renderer, from = this.sun.shadow, size = from.mapSize.x, light = this.closeLight;
+      if (!light) {
+        light = this.closeLight = this.twin();
+        this.middle = new THREE.Vector3(); this.corner = new THREE.Vector4();
+      }
+      var cells = Math.floor(size * CLOSE_SHARE), wide = from.camera.right - from.camera.left, texel = 2 * CLOSE_HALF / cells, camera = light.shadow.camera;
+      light.shadow.getViewport(0).set(0, 0, cells / size, cells / size);
+      this.middle.copy(figure.position); this.middle.y += 0.95;
+      this.middle.applyMatrix4(from.camera.matrixWorldInverse);
+      var x = Math.round(this.middle.x / texel) * texel, y = Math.round(this.middle.y / texel) * texel;
+      camera.left = x - CLOSE_HALF; camera.right = x + CLOSE_HALF;
+      camera.bottom = y - CLOSE_HALF; camera.top = y + CLOSE_HALF;
+      camera.updateProjectionMatrix();
+      moveLight(light, { position: this.sun.position, target: this.sun.target.position });
+      light.shadow.map = from.map;
+      var corner = this.corner.set(0, 0, cells + 4, cells + 4);
+      drawMap(light, [figure], function (wipe) {
+        renderer.state.setScissorTest(true);
+        renderer.state.scissor(corner);
+        wipe.call(renderer);
+        renderer.state.setScissorTest(false);
+      });
+      this.close[0] = (camera.left - from.camera.left) / wide;
+      this.close[1] = (camera.bottom - from.camera.bottom) / wide;
+      this.close[2] = 2 * CLOSE_HALF / wide;
+      this.close[3] = cells / size;
     }
   }
   SunShadow.PARTS = PARTS;

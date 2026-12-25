@@ -59,3 +59,35 @@ test("the map is copied before the moving things are added, and only when due", 
   shadow.due = false;
   assert.equal(picture(), "");
 });
+
+test("shadows are sampled on the grid of the map, without noise from the screen", () => {
+  const loaded = require("../assets/three.min.js"), THREE = loaded.Color ? loaded : globalThis.THREE;
+  require("../assets/js/core.js");
+  require("../assets/js/atmosphere.js");
+  globalThis.InselAdventure.Atmosphere.install(THREE);
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, sun = chunk.slice(chunk.indexOf("float getShadow("), chunk.indexOf("return mix( 1.0, shadow"));
+  assert.match(sun, /softShadow\( shadowMap/);
+  assert.doesNotMatch(sun, /interleavedGradientNoise|vogelDiskSample/);
+  assert.equal(chunk.split("uniform vec4 uClose;").length, 2);
+});
+
+test("the grid of the shadow map stays put around the player while walking and while the sun moves", () => {
+  const { prototype } = globalThis.InselAdventure.Atmosphere, map = { sun: { shadow: { mapSize: { x: 2048 } } } };
+  const vector = () => ({ set(x, y, z) { Object.assign(this, { x, y, z }); } });
+  const anchor = { x: 2000, y: 20, z: 1500 }, texel = 152 / 2048;
+  const phase = (turn, walked) => {
+    const dir = { x: Math.cos(turn) * 0.8, y: 0.6, z: Math.sin(turn) * 0.8 }, target = vector();
+    prototype.aim.call(map, vector(), target, dir, 0.04, anchor.x + walked, anchor.y, anchor.z, anchor);
+    return ((target.x - anchor.x) * -Math.sin(turn) + (target.z - anchor.z) * Math.cos(turn)) / texel;
+  };
+  for (const [turn, walked] of [[0.3, 0], [0.3, 3.7], [0.31, 0], [0.35, 7.1]]) {
+    const cells = phase(turn, walked);
+    assert.ok(Math.abs(cells - Math.round(cells)) < 1e-6, turn + " " + walked + ": " + cells);
+  }
+});
+
+test("the player is left to its own window", () => {
+  const player = { visible: true, userData: {} }, deer = { visible: true, userData: {} }, moving = [];
+  SunShadow.sortCasters([player, deer], [[], [], [], []], moving, player);
+  assert.deepEqual(moving, [deer]);
+});

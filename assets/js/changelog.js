@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Verbessert", title: "Ruhige, klare Schatten",
+      text: "Die Schatten wabern nicht mehr, wenn du gehst oder dich umsiehst. Dein eigener Schatten ist viel schärfer: Man erkennt Arme, Beine und sogar das Werkzeug am Rücken." },
+    { tag: "Landschaft", title: "Spuren in Schnee und Matsch",
+      text: "Wer durch Schnee, Matsch, Morast oder Moor geht, hinterlässt Stiefelabdrücke, beim Kriechen eine Schleifspur. Sie bleiben einige Minuten: im Schnee etwa sechs, im Matsch fünf, im nassen Moor zwei. Bei Regen und Schneefall verschwinden sie schneller. Auch deine Mitspieler hinterlassen Spuren." },
     { tag: "Anzeige", title: "Kein Fächer mehr am Boden",
       text: "Der Fächer, der die Reichweite des Werkzeugs zeigte, ist vorerst ausgeschaltet. Werkzeuge wirken wie bisher auf das, was vor dir liegt." },
     { tag: "Kamera", title: "Mit den eigenen Augen sehen",

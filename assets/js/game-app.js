@@ -456,6 +456,7 @@ var playerModel = IA.PlayerModel.create(THREE, {
 var player = playerModel.root;
 var pParts = playerModel.parts;
 scene.add(player);
+atmosphere.shadow.figure = player;
 /* Show hand/belt tools by ownership and selection. */
 function refreshToolVisibility() {
   if (typeof S === "undefined" || !S) return;
@@ -1826,6 +1827,10 @@ function update(dt, tNow) {
   }
   showPlayer();
   playerView.animatePlayer(dt, tNow);
+  tracks.update(dt, {
+    parts: pParts, animation: playerView.playerAnimation, low: input.stance.low, wet: sky.weatherNow.rain,
+    free: !S.swimming && !climbing.climb && !S.resting && !S.onStone
+  });
 
   if (!S.sleeping) survive(dt, moving.sprint);
   showWarning();
@@ -1876,6 +1881,15 @@ var playerView = IA.PlayerView.create(THREE, {
   get restMove() { return resting.restMove; }, climbing
 });
 
+var tracks = IA.Tracks.create(THREE, {
+  S, scene, groundHeight: meadow.bankedGroundH, skinAt: meadow.groundSkin, softGround: shore.softGround, absHours,
+  low: softwareRenderer || atmosphere.quality === "low",
+  firm: function (x, z, y) {
+    return waterDepthAt(x, z) > 0.05 || oldPaths.cover(x, z) > 0.4 || places.floorAt(x, z, y) !== null || riverside.raisedFloorAt(x, z, y) !== null ||
+      meadow.grassClearings(x, z, 0).some(function (c) { return !c.covers || c.covers(x, z); });
+  }
+});
+
 var session = IA.MultiplayerSession.create(THREE, {
   showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks: instancing.hammerRocks, updateHammerRock: instancing.updateHammerRock,
   forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds,
@@ -1893,7 +1907,7 @@ var session = IA.MultiplayerSession.create(THREE, {
   setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind, showReeds: fields.showReeds,
   farm: fields.farm, buildHole: pits.buildHole, leadRivers: pits.leadRivers, showTrenches: pits.showTrenches,
   get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, startGame, saveGame: saving.saveGame,
-  saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook
+  saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook, tracks
 });
 /* ================= Main loop ================= */
 await loadStep(97, "Spielstand wird geladen …");

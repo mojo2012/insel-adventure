@@ -15,7 +15,7 @@
       setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, buildMat, buildBed, buildWell, buildCabinet, buildChest,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
       plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, setTreeVisible, layFelledTree, windfallKind, showReeds, farm, buildHole,
-      leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook
+      leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -284,7 +284,7 @@
         parts: model.parts, sprite: sprite,
         animation: InselAdventure.PlayerAnimation.create(THREE, model.parts,
           { reducedMotion: reducedMotion }),
-        interp: new MP.Interpolator(140), lastSeen: 0, tool: "hand"
+        walker: new tracks.Walker(), interp: new MP.Interpolator(140), lastSeen: 0, tool: "hand"
       };
       mp.remotes[id] = remote;
       return remote;
@@ -325,6 +325,9 @@
             : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
           fishing: false, reeling: false, bite: false
         });
+        if (!s.swim && !s.dive && !s.rest) {
+          tracks.follow(remote.walker, { parts: remote.parts, animation: remote.animation, y: s.y, face: s.face, grounded: s.ground, low: s.low });
+        }
       });
     }
 

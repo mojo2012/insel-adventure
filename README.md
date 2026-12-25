@@ -942,7 +942,8 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
   water: light nets, the surface from below, fading colors
-- `assets/js/sun-shadow.js` — `SunShadow`: the shadow map of the sun. What
+- `assets/js/sun-shadow.js` — `SunShadow`: the shadow map of the sun, with the
+  player drawn enlarged in a corner of it. What
   stands still is drawn in four shares, one per picture, into a second map;
   every picture copies the finished one and adds only what moves
 - `assets/js/perf-meter.js` — `PerfMeter`: with `?perf=1` a plate shows
@@ -1034,6 +1035,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/tall-grass.js` — `TallGrass`: where tall grass was cut, how far it
   has grown back and which tools cut it (domain, no DOM); `ground-cover.js`
   draws the blades
+- `assets/js/tracks.js` — `Tracks`: boot prints in snow and mud that fade after
+  a few minutes, sooner in rain; for all players of a room, never saved
 - `assets/js/soft-ground.js` — `SoftGround`: where gravel, mud, morass and bog
   lie, kept per point of the terrain grid for shader, plants, map and walking;
   `Footing`: sinking in, pace and jump; plus the list of plants (domain, no DOM)
