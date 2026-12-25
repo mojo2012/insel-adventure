@@ -1,0 +1,92 @@
+/**
+ * Insel Adventure - the surfaces of sea, lakes and rivers.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(THREE, game) {
+    var {
+      clamp, smooth, D, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, groundH, scene
+    } = game;
+
+    /* ================= Water ================= */
+    /** Soft white dot for smoke and glow; alpha is its opacity at a fraction of the radius. */
+    function glowTexture(at, alpha) {
+      var cv = document.createElement("canvas"); cv.width = cv.height = 64;
+      var ctx = cv.getContext("2d"), grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(at, "rgba(255,255,255," + alpha + ")");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(cv);
+    }
+    var waterLook = InselAdventure.WaterMaterial.create(THREE, { heights: terrainHeights, segments: TERRAIN_SEG, size: TERRAIN_SIZE });
+    var water = new THREE.Mesh(new THREE.CircleGeometry(Math.max(7200, D(7200)), 64), waterLook.sea);
+    water.rotation.x = -Math.PI / 2; water.position.y = 0;
+    water.renderOrder = 2;
+    scene.add(water);
+    LAKES.forEach(function (lk) {
+      var lake = new THREE.Mesh(new THREE.CircleGeometry(lk.r * 1.07, 64), waterLook.lake);
+      lake.rotation.x = -Math.PI / 2;
+      lake.position.set(lk.x, lk.level, lk.z);
+      lake.renderOrder = 2;
+      scene.add(lake);
+    });
+
+    /* Planned width of the rivers. Reeds, trees and rocks along the banks are
+       placed by it; the water itself comes from river-surface.js. */
+    (function measureRivers() {
+      RIVERS.forEach(function (rv) {
+        if (rv.dry) return;
+        var path = rv.path;
+        /* Measure bank width from the terrain and smooth it. */
+        var halves = path.map(function (p, i) {
+          var dir = pathDirection(path, i), tx = dir.x, tz = dir.z;
+          var sum = 0;
+          for (var side = -1; side <= 1; side += 2) {
+            var found = 26;
+            for (var d = 2; d <= 30; d += 2) {
+              if (groundH(p.x - tz * side * d, p.z + tx * side * d) > p.bed + 1.05) { found = d; break; }
+            }
+            sum += found;
+          }
+          /* A river is a channel, not a sheet: cap the measured width so
+             steep reaches and lake shores do not become a white ramp
+             tens of metres wide lying over dry banks. */
+          var half = clamp(sum / 2, 3.2, 11);
+          if (p.bed < 0.4) half = Math.max(half, Math.min(13, 8 + p.prog * 6));
+          return half;
+        });
+        for (var sm = 0; sm < 2; sm++) {
+          halves = halves.map(function (h, i) {
+            var a = halves[Math.max(0, i - 1)], b = halves[Math.min(halves.length - 1, i + 1)];
+            return (a + h * 2 + b) / 4;
+          });
+        }
+        /* Lake transitions: an inflow narrows and its surface settles
+           onto the lake level (plunge pool), an outflow leaves at lake
+           level - no rectangular sheet overlapping the lake disc. */
+        function lakeAt(pt) {
+          for (var li = 0; li < LAKES.length; li++) {
+            if (Math.hypot(pt.x - LAKES[li].x, pt.z - LAKES[li].z) < LAKES[li].r) return LAKES[li];
+          }
+          return null;
+        }
+        var endLake = lakeAt(path[path.length - 1]);
+        var startLake = lakeAt(path[0]);
+        path.forEach(function (p, i) {
+          p.half = halves[i] * (endLake ? 1 - smooth(0.86, 1, p.prog) * 0.42 : 1) * (startLake ? 1 - smooth(0.14, 0, p.prog) * 0.30 : 1);
+        });
+      });
+    })();
+
+    return {
+      glowTexture, waterLook
+    };
+  }
+
+  InselAdventure.IslandWater = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.IslandWater;
+})(typeof window !== "undefined" ? window : globalThis);

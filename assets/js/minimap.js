@@ -13,6 +13,11 @@
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
+    /* Island map rendered from real height data with relief, cliffs, rivers
+       and volcano. Rendered well above the largest display size so the
+       expanded map stays crisp on high-density screens instead of being
+       an upscaled thumbnail; overlays are drawn per frame at the canvas
+       backing-store resolution. */
     /* ================= Island map =================
        Drawn by paper-map.js as ink on paper. The small one shows the surroundings
        of the player, the large one (M) the whole island, with mouse wheel, two

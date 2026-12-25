@@ -114,7 +114,7 @@ world scales.
 ## Dialogs
 
 Only one dialog is ever open: every opener calls `closeOtherDialogs(name)` and
-`dialogsChanged()` (`DIALOGS` in `game-app.js`). Dialogs use the classes
+`dialogsChanged()` (`DIALOGS` in `dialog-desk.js`). Dialogs use the classes
 `dlg`, `dlgHead` (title and close button in a row of their own) and `dlgBody`
 (the part that scrolls). Running craft jobs move into the build panel while it
 is open; `body[data-dialog]` lets the HUD step aside.
@@ -918,7 +918,7 @@ Three.js dependency and can be tested in Node.
   figure. Computes a pose per frame (gait by speed, jump, swimming, sitting,
   work movements), solves legs and working arms from where feet and hands
   have to be, and fades between activities. `ACTIONS` holds duration and
-  moment of impact; `beginAction` in `game-app.js` walks the player to the
+  moment of impact; `beginAction` in `work-moves.js` walks the player to the
   target and applies the effect at that moment
 - `assets/js/weather.js` — `WeatherModel`: clouds, rain, wind, fog and
   thunderstorms as a pure function of the game hour, so saves hold no
@@ -949,7 +949,7 @@ Three.js dependency and can be tested in Node.
   at the top for every change worth telling the player about.
 - `assets/js/settings.js` — `GameSettings`: the rebindable actions with
   their German labels and defaults, reserved keys, conflict swapping and
-  repair of stored settings (domain, no DOM); `game-app.js` persists them
+  repair of stored settings (domain, no DOM); `dialog-desk.js` shows them
   under `insel-adventure-settings-v1` and draws the gear menu
 - `assets/js/stance.js` — `Stance`: upright, crouched (C) and lying (V); pace,
   body height, noise and hold in the wind follow from it. Poses are in
@@ -1008,7 +1008,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
   broad-leaved plants, saplings, eelgrass, kelp, pondweed, bog and marsh plants,
   the five mushroom varieties and fallen twigs as small vertex-colored
-  geometry; `game-app.js`
+  geometry; `meadow.js`
   scatters them around the player. Trees blend per pixel between their near,
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, risk of slipping,
@@ -1127,10 +1127,80 @@ Three.js dependency and can be tested in Node.
   multiplayer game: hosting and joining by room code, the other players in the
   world, chat, and what is sent and taken over. The rules without a browser are
   in multiplayer.js
-- `assets/js/game-app.js` — presentation and orchestration: Three.js
-  scene, `InstanceBatcher` (chunked instancing),
-  `ForestStreamer` (dense streamed forest), `TreeRegistry`, player
-  view/animation, HUD, dialogs, restart dialog and the wiring of all parts.
+- `assets/js/island-ground.js` — `IslandGround`: the ground of the island: mesh,
+  colours, cover, tiles and holes cut into it
+- `assets/js/island-water.js` — `IslandWater`: the surfaces of sea, lakes and
+  rivers
+- `assets/js/tree-shapes.js` — `TreeShapes`: textures and geometry of trunks,
+  limbs, crowns, fruit and bushes
+- `assets/js/instancing.js` — `Instancing`: everything drawn many times: parts
+  with their levels of detail, the batcher that draws them in chunks, and the
+  grid of colliders that belongs to them
+- `assets/js/forest-streaming.js` — `ForestStreaming`: the dense forest, grown
+  and dropped chunk by chunk around the player
+- `assets/js/tree-planting.js` — `TreePlanting`: the detailed trees: one
+  function per kind, their registry and where they stand
+- `assets/js/stone-planting.js` — `StonePlanting`: large boulders and the stone
+  fields
+- `assets/js/tree-fading.js` — `TreeFading`: wind in leaves and grass, and trees
+  that fade when they hide the player
+- `assets/js/meadow.js` — `Meadow`: flowers, grass and tall grass around the
+  player
+- `assets/js/butterfly-meadows.js` — `ButterflyMeadows`: butterflies and the
+  flower meadows they live in
+- `assets/js/landmarks.js` — `Landmarks`: wrecks, lighthouse, stone circle and
+  the volcano with its smoke
+- `assets/js/resource-nodes.js` — `ResourceNodes`: what lies about to be
+  gathered, and where it is strewn
+- `assets/js/river-scenery.js` — `RiverScenery`: river beds, courses, log
+  bridges and falls, and the floors above the ground
+- `assets/js/shore-planting.js` — `ShorePlanting`: reeds, stones and plants on
+  banks, slopes and in the mire
+- `assets/js/crag-scenery.js` — `CragScenery`: crags on the mountains, river
+  shores mended after them, and what cannot be dug
+- `assets/js/aim-view.js` — `AimView`: where the player aims: control mode,
+  centre dot, marker and action sector
+- `assets/js/game-sound.js` — `GameSound`: all sounds, made in the browser
+- `assets/js/inventory-panel.js` — `InventoryPanel`: icons, tool belt and the
+  inventory
+- `assets/js/dialog-desk.js` — `DialogDesk`: one dialog at a time: which are
+  open, help, settings and back to the menu
+- `assets/js/logbook-panel.js` — `LogbookPanel`: the logbook with its
+  discoveries, and the icon rail
+- `assets/js/game-hud.js` — `GameHud`: compass, messages, tasks, bars and
+  counters
+- `assets/js/part-building.js` — `PartBuilding`: building piece by piece with
+  the hammer, and choosing the place of a building
+- `assets/js/rock-work.js` — `RockWork`: mining rock faces, and cutting branches
+- `assets/js/gathering.js` — `Gathering`: picking up, collecting, eating, frogs
+  and digging with the trowel
+- `assets/js/finds-and-torch.js` — `FindsAndTorch`: found relics with their
+  cards, and the torch
+- `assets/js/build-placing.js` — `BuildPlacing`: where a building may stand
+- `assets/js/work-moves.js` — `WorkMoves`: the movements of work: begin, hit,
+  repeat while E is held
+- `assets/js/storage-panel.js` — `StoragePanel`: the panel of chests and
+  cabinets
+- `assets/js/field-work.js` — `FieldWork`: reeds, tall grass, fields and grain,
+  and soft ground under the feet
+- `assets/js/tree-work.js` — `TreeWork`: chopping, sawing, bark, regrowth and
+  the sleeping mat
+- `assets/js/sleeping.js` — `Sleeping`: where and how long to sleep, and what
+  the world does meanwhile
+- `assets/js/restart-dialog.js` — `RestartDialog`: the question before a new
+  game
+- `assets/js/weather-sky.js` — `WeatherSky`: weather, light and sky of the
+  moment
+- `assets/js/drinking.js` — `Drinking`: swimming or wading, and drinking from
+  water and vessel
+- `assets/js/resting.js` — `Resting`: sitting down, resting and getting up
+- `assets/js/world-motion.js` — `WorldMotion`: what moves by itself: bushes,
+  shaken trees, flames, flags, doors, regrowth
+- `assets/js/player-movement.js` — `PlayerMovement`: walking, sprinting,
+  swimming, slopes, wind and landing
+- `assets/js/player-view.js` — `PlayerView`: the animated figure and the camera
+- `assets/js/game-app.js` — the order in which the island is built, the wiring
+  of all parts, what `E` starts, winning, losing, starting over, the main loop.
   The parts from `workshops.js` on are split off from it: each is a
   `create(game)` that lists at its top what it needs. A variable the game
   reassigns is handed over as `get`/`set` and used as `game.name`;

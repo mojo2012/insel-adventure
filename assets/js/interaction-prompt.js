@@ -18,6 +18,7 @@
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
+    /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
       if (el.__html === html) return;
       el.__html = html;

@@ -1,0 +1,183 @@
+/**
+ * Insel Adventure - crags on the mountains, river shores mended after them, and what cannot be dug.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(THREE, game) {
+    var {
+      lerp, smooth, mulberry, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, vnoise, riverInfo, coastDist, inLake,
+      groundH, groundSlope, groundBaseY, siteTaken, waterLook, qEuler, instanceBatcher, writeEntry, collisionGrid, forestStreamer, LEAF_COLS,
+      PINE_COLS, pick, treeGrid, addLeafy, addPine, addRock, boulders, trailDist, landmarkDist, groundSkin, nodes, nodeCells, nodeCovers, vineRocks,
+      rockArches, filledPits, trenches, bridgeNear
+    } = game;
+
+    /* ================= Crags =================
+       Rock breaks through the mountain sides (crags.js), with fallen blocks at its
+       foot, dwarf pines on its ledges and trees that found hold around it. Comes
+       last and draws its own random numbers, so everything else stays in place. */
+    var crags = null;
+    (function raiseCrags() {
+      var shapes = InselAdventure.Crags.build(), lift = config.heightScale;
+      function blocked(x, z, reach) {
+        /* The way through a rock arch stays open. */
+        if (rockArches.arches.some(function (a) { return Math.hypot(a.x - x, a.z - z) < reach + 14; })) return true;
+        if (trailDist(x, z) < reach + 4 || landmarkDist(x, z) < reach + 24 || siteTaken(x, z, reach) || riverNear(x, z, reach + 5) || inLake(x, z, reach + 2) ||
+          Math.hypot(x - SPAWN.x, z - SPAWN.z) < 90 || vineRocks.near(x, z, reach) || bridgeNear(x, z, reach) || coastDist(x, z) > 0.97 ||
+          Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.crater * 1.5 + reach) return true;
+        var far = reach * 0.8;
+        for (var i = Math.floor((x - far) / 4); i <= Math.floor((x + far) / 4); i++) {
+          for (var j = Math.floor((z - far) / 4); j <= Math.floor((z + far) / 4); j++) if (nodeCells[i + "," + j]) return true;
+        }
+        return boulders.some(function (b) { return Math.hypot(b.x - x, b.z - z) < far + b.s; }) || treesWithin(x, z, reach * 0.7).length > 3;
+      }
+      function riverNear(x, z, r) { var river = riverInfo(x, z); return !!river && river.dist < r + terrain.riverChannelHalfWidth(river); }
+      /** Bent by the wind, too thin to be worth an axe. */
+      function dwarfPine(x, y, z, high) {
+        var q = qEuler((random() - 0.5) * 0.3, random() * 6, (random() - 0.5) * 0.3), wide = high * (0.30 + random() * 0.14);
+        instanceBatcher.add("pineTrunk", x, y, z, q, high * 0.16, high * 0.5, high * 0.16, 0x8a6f55);
+        instanceBatcher.add("pine", x, y + high * 0.2, z, q, wide, high, wide, pick(PINE_COLS));
+      }
+      function cushion(x, y, z, r) { instanceBatcher.add("shrub", x, y + r * 0.35, z, qEuler(0, random() * 6, 0), r * 1.25, r * 0.8, r * 1.1, pick(LEAF_COLS)); }
+      function treesWithin(x, z, r) {
+        var out = [];
+        for (var i = Math.floor((x - r) / 40) - 1; i <= Math.floor((x + r) / 40) + 1; i++) for (var j = Math.floor((z - r) / 40) - 1; j <= Math.floor((z + r) / 40) + 1; j++) {
+          (treeGrid[i + "," + j] || []).forEach(function (tree) { if (!tree.removed && Math.hypot(tree.x - x, tree.z - z) < r) out.push(tree); });
+        }
+        return out;
+      }
+      var list = InselAdventure.Crags.plan({
+        size: TERRAIN_SIZE * 0.86, ground: groundH, low: 14 * lift, count: config.areaCount(2700), seed: 8181,
+        noise: function (x, z) { return 0.7 * vnoise(x * 0.006 + 3.7, z * 0.006 + 8.1) + 0.5 * vnoise(x * 0.021 + 1.3, z * 0.021 + 5.9); },
+        free: function (x, z, reach) { return !blocked(x, z, reach); }
+      });
+      crags = new InselAdventure.Crags.CragField(list);
+      var random = mulberry(77041), main = game.rng, grey = new THREE.Color(0x8f8a80), lost = new Set();
+      game.rng = random;
+      try {
+        list.forEach(function (c) {
+          var shape = shapes[c.shape], skin = groundSkin(c.x, c.z), basalt = Math.hypot(c.x - VOLCANO.x, c.z - VOLCANO.z) < VOLCANO.r, light = 0.92 + random() * 0.22;
+          var tint = [grey.r, grey.g, grey.b].map(function (v, k) { return lerp(skin[k], v, basalt ? 0.12 : 0.5) * light; }), s = c.size;
+          c.entry = instanceBatcher.add("crag:" + shape.kind.id, c.x, c.y, c.z, qEuler(0, c.face, 0), s, s, s, tint);
+          treesWithin(c.x, c.z, c.reach + 1).forEach(function (tree) { if (crags.covers(tree.x, tree.z, groundH(tree.x, tree.z), 0.8)) lost.add(tree); });
+          var alive = smooth(168 * lift, 120 * lift, c.y) * (basalt ? 0.25 : 1);
+          shape.ledges.forEach(function (p) {
+            var at = InselAdventure.Crags.CragField.outOf(c, p.x, p.z), y = c.y + p.y * s;
+            if (random() > 0.42 * alive || groundH(at.x, at.z) > y - 0.1) return;
+            if (random() < 0.45) dwarfPine(at.x, y - 0.12, at.z, 1.1 + random() * 1.9);
+            else cushion(at.x, y, at.z, 0.35 + random() * 0.5);
+          });
+          /* What broke off lies at the foot. */
+          for (var n = 2 + Math.floor(random() * 6); n > 0; n--) {
+            var foot = InselAdventure.Crags.CragField.outOf(c, (random() - 0.5) * shape.kind.width, 5 + random() * 8);
+            if (!crags.covers(foot.x, foot.z, groundH(foot.x, foot.z), 0.5) && !nodeCovers(foot.x, foot.z) && trailDist(foot.x, foot.z) > 4) addRock(foot.x, foot.z, 0.35 + random() * random() * 1.3);
+          }
+          /* Trees beside and above, where the rock holds water and wind breaks. */
+          for (n = Math.floor(random() * 3.4 * alive); n > 0; n--) {
+            var side = random() * 6.283, d = shape.spread * s * (0.8 + random() * 0.8), tx = c.x + Math.cos(side) * d, tz = c.z + Math.sin(side) * d;
+            if (blocked(tx, tz, 3) || treesWithin(tx, tz, 5).length || groundSlope(tx, tz) > 0.95 || crags.covers(tx, tz, groundH(tx, tz), 1.3)) continue;
+            if (groundH(tx, tz) > 48 * lift || random() < 0.5) addPine(tx, tz, 0.45 + random() * 0.6); else addLeafy(tx, tz, 0.5 + random() * 0.5);
+          }
+        });
+        /* Dwarf pines, shrubs and loose stones all over the slopes, in patches. */
+        for (var n = config.areaCount(7000); n > 0; n--) {
+          var x = (random() - 0.5) * TERRAIN_SIZE * 0.86, z = (random() - 0.5) * TERRAIN_SIZE * 0.86, roll = random(), much = random(), y = groundH(x, z);
+          if (y < 20 * lift || y > 165 * lift) continue;
+          var steep = groundSlope(x, z), low = smooth(165 * lift, 110 * lift, y);
+          if (steep < 0.32 || steep > 1.25 || vnoise(x * 0.019 + 7.1, z * 0.019 + 2.3) < 0.05 - 0.25 * low || blocked(x, z, 1) || crags.covers(x, z, y, 0.6)) continue;
+          if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r * 0.8) roll = 1;
+          if (roll < 0.40 * low) dwarfPine(x, groundBaseY(x, z, 0.3), z, 0.9 + much * 1.8);
+          else if (roll < 0.74) cushion(x, y, z, 0.3 + much * 0.6);
+          else if (roll < 0.82 && steep < 0.9) { if (!treesWithin(x, z, 5).length) addPine(x, z, 0.4 + much * 0.6); }
+          else addRock(x, z, 0.18 + much * much * 1.1);
+        }
+      } finally { game.rng = main; }
+      lost.forEach(function (tree) {
+        tree.removed = true;
+        instanceBatcher.drop(tree.entries);
+        collisionGrid.remove(tree.collider);
+        nodes.forEach(function (n) { if (n.tree === tree) { n.gone = true; n.available = false; } });
+      });
+      Object.keys(treeGrid).forEach(function (key) { treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; }); });
+    })();
+    forestStreamer.natural = forestStreamer.exclusions.length;
+    var newShore = [];   // grid points that were sea floor
+    /* The banks of the river mouths are mended last of all, so that whatever grows
+       there keeps its number in saved games; it only rises with the ground. */
+    (function mendRiverShores() {
+      var before = Float32Array.from(terrainHeights), all = {};
+      terrain.mendRiverShores().forEach(function (i) { filledPits.push(i); if (before[i] < 0.3) newShore.push(i); });
+      waterLook.landChanged();
+      Object.keys(game.PARTS).forEach(function (part) { all[part] = 1; });
+      function lift(x, z) {
+        var now = terrain.naturalHeightAt(x, z);
+        if (now > 4 || now < -12) return 0;
+        terrain.heights = before;
+        var by = now - terrain.naturalHeightAt(x, z);
+        terrain.heights = terrainHeights;
+        return by < 0.01 ? 0 : by;
+      }
+      instanceBatcher.pending(all).forEach(function (entry) {
+        var by = lift(entry.x, entry.z);
+        if (!by) return;
+        entry.y += by; entry.lifted = by;
+        if (entry.collider) entry.collider.sunk = -by;
+        if (entry.hammerRock) entry.hammerRock.y0 += by;
+      });
+      boulders.forEach(function (b) { b.group.position.y += lift(b.x, b.z); });
+    })();
+    /* What stands and lies on the ground from the beginning. Rivers on a new course
+       run around the trees and big rocks; smaller things sink with the river bed. */
+    game.fixtures = (function () {
+      var CELL = 8, solid = new Map(), loose = new Map();
+      function put(map, x, z, what) {
+        var key = Math.floor(z / CELL) * 10000 + Math.floor(x / CELL);
+        if (map.has(key)) map.get(key).push(what); else map.set(key, [what]);
+      }
+      collisionGrid.colliders.forEach(function (c) {
+        if (c.soft || c.built || c.rock && c.ax != null && c.r < 1) return;
+        /* A copy: what gets felled or smashed later still counts, as in every other game. */
+        var kept = { x: c.x, z: c.z, r: c.r, ax: c.ax, az: c.az, bx: c.bx, bz: c.bz }, reach = c.r + (c.ax == null ? 0 : Math.hypot(c.bx - c.ax, c.bz - c.az) / 2) + 2.1;
+        for (var x = Math.floor((c.x - reach) / CELL); x <= Math.floor((c.x + reach) / CELL); x++) {
+          for (var z = Math.floor((c.z - reach) / CELL); z <= Math.floor((c.z + reach) / CELL); z++) put(solid, x * CELL, z * CELL, kept);
+        }
+      });
+      instanceBatcher.pending({ rock: 1, reed: 1, shrub: 1, berry: 1, log: 1, coconut: 1 }).forEach(function (entry) { if (!entry.dropped) put(loose, entry.x, entry.z, entry); });
+      return {
+        /** Metres to the nearest of them, 9 where none is near. */
+        apart: function (x, z) {
+          return (solid.get(Math.floor(z / CELL) * 10000 + Math.floor(x / CELL)) || []).reduce(function (d, c) { return Math.min(d, InselAdventure.CollisionGrid.distance(c, x, z)); }, 9);
+        },
+        /** Let everything in these cells of the ground lie on the bed of the river. */
+        settle: function (keys) {
+          var size = TERRAIN_SIZE / TERRAIN_SEG, seen = new Set();
+          keys.forEach(function (key) {
+            var x0 = key % TERRAIN_SEG * size - TERRAIN_SIZE / 2, z0 = Math.floor(key / TERRAIN_SEG) * size - TERRAIN_SIZE / 2;
+            for (var x = Math.floor(x0 / CELL); x <= Math.floor((x0 + size) / CELL); x++) for (var z = Math.floor(z0 / CELL); z <= Math.floor((z0 + size) / CELL); z++) seen.add(z * 10000 + x);
+          });
+          seen.forEach(function (key) {
+            (loose.get(key) || []).forEach(function (entry) {
+              var sunk = Math.max(0, trenches.depthAt(entry.x, entry.z)), by = sunk - (entry.sunk || 0);
+              if (Math.abs(by) < 0.02) return;
+              entry.sunk = sunk;
+              entry.y -= by;
+              if (entry.collider) entry.collider.sunk = sunk - (entry.lifted || 0);
+              var rock = entry.hammerRock;
+              if (rock) rock.y0 -= by;
+              if (entry.mesh) writeEntry(entry, entry.factor);
+            });
+          });
+        }
+      };
+    })();
+
+    return {
+      get crags() { return crags; }, newShore
+    };
+  }
+
+  InselAdventure.CragScenery = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.CragScenery;
+})(typeof window !== "undefined" ? window : globalThis);
