@@ -149,7 +149,13 @@
     "}"].join("\n");
 
   function install(THREE) {
-    if (InselAdventure.WebGpu.active) return;
+    if (InselAdventure.WebGpu.active) {
+      InselAdventure.WebGpuMaterials.install(THREE, InselAdventure.WebGpu.renderer, {
+        uniforms: { uAtmos: { value: atmos }, uWeather: { value: weather }, uCave: { value: cave }, uTorch: { value: torch }, uShare: { value: share } },
+        haze: HAZE_GLSL, wet: WET_GLSL, cave: CAVE_GLSL
+      });
+      return;
+    }
     var chunk = THREE.ShaderChunk;
     /* Only the first getShadow, the one for directional lights with PCF. */
     chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace(
@@ -442,6 +448,7 @@
       this.gpu = null;
       if (InselAdventure.WebGpu.active) {
         this.light = InselAdventure.WebGpuLight.create(THREE, { atmos: atmos, weather: weather, cave: cave, torch: torch, close: close });
+        InselAdventure.WebGpuMaterials.light(sun);
         this.gpu = new InselAdventure.WebGpuLight.View(THREE, renderer, scene, this.light, { samples: 4 });
         scene.fogNode = this.light.throughAir(THREE.TSL.output);
       } else {
