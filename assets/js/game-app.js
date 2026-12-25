@@ -15129,6 +15129,7 @@ function startGame() {
    buildings, holes, felled trees, depleted nodes and landmarks. */
 var saveLoaded = false;
 var saveNoteAt = 0;
+var saveFailed = false;   // said once until saving works again
 function r1(v) { return Math.round(v * 10) / 10; }
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
@@ -15313,7 +15314,12 @@ function saveGame(reason) {
     nodes: depleted
   };
   if (reason === "snapshot") return data;
-  if (!saveRepository.save(data)) return false;
+  if (!saveRepository.save(data)) {
+    if (!saveFailed) toast("Dein Browser kann den Spielstand gerade nicht speichern – der Speicher ist voll oder gesperrt.");
+    saveFailed = true;
+    return false;
+  }
+  saveFailed = false;
   existingSave = data;
   if (typeof mp !== "undefined" && mp && mp.role === "host" &&
       reason === "action") mpQueueWorld();
@@ -15510,6 +15516,7 @@ function applySave(d) {
     cabinets.map(function (c) { return c.storage.contents; }));
   mineSpots = IA.MiningRules.normalizeSpots(sameWorld ? d.mineSpots : []);
   refreshAllCracks();
+  pruneCuts = IA.GrowthRules.normalizeCutMap(sameWorld ? d.pruneCuts : null, absHours(), IA.GrowthRules.PRUNE_REGROW_HOURS);
   if (thrownSpear) { scene.remove(thrownSpear.mesh); thrownSpear = null; }
   projectiles.forEach(function (pr) { scene.remove(pr.mesh); });
   projectiles = [];
@@ -15732,12 +15739,26 @@ function applySave(d) {
   updateChunkVisibility(S.px, S.pz);
   refreshLocalGround(S.px, S.pz);
 }
+/* A game that cannot be loaded is set aside (SaveGameRepository.setAside),
+   and the start screen says so. */
+var BUILD = (IA.BuildNotice.newest(window.InselBuilds || []) || { number: 0 }).number;
+var saveTrouble = saveRepository.unreadable;
+var SAVE_TROUBLE = {
+  newer: "Dein Spielstand stammt aus einer neueren Version des Spiels. Lade die Seite neu, dann geht er weiter. Er bleibt auch aufgehoben, wenn du hier neu beginnst.",
+  broken: "Dein Spielstand ist beschädigt und lässt sich nicht laden. Eine Kopie bleibt aufgehoben, du beginnst neu.",
+  failed: "Dein Spielstand konnte nicht geladen werden. Er bleibt aufgehoben und lässt sich zurückholen, sobald eine neue Version des Spiels da ist."
+};
 function refreshSaveMenu(d) {
   var row = $("saveRow");
   var btn = $("btnResetSave");
   btn.textContent = "Neu anfangen";
   btn.classList.remove("confirm");
-  $("saveNews").hidden = !saveRepository.discarded;
+  var news = saveRepository.discarded
+    ? "Alter Spielstand passt nicht mehr zur Insel – du beginnst neu. Mehr unter „Neuigkeiten“."
+    : SAVE_TROUBLE[saveTrouble] || "";
+  $("saveNews").textContent = news;
+  $("saveNews").hidden = !news;
+  $("saveBackRow").hidden = !saveRepository.keptGame(BUILD);
   if (!d) {
     row.hidden = true;
     $("btnStart").textContent = "Los geht's!";
@@ -15764,12 +15785,21 @@ function initSave() {
       applySave(d);
       saveLoaded = true;
     } catch (e) {
+      console.error("[Insel Adventure] save game not loaded:", e);
       saveLoaded = false;
-      d = null;
+      saveTrouble = "failed";
+      saveRepository.setAside("failed", BUILD);
+      /* Nothing half loaded may stay behind. */
+      resetGame();
     }
   }
   refreshSaveMenu(saveLoaded ? d : null);
 }
+$("btnSaveBack").addEventListener("click", function () {
+  if (!saveRepository.bringBack(BUILD)) return;
+  leavingPage = true;
+  window.location.reload();
+});
 
 /* ================= Restart =================
    The restart button sits at the top right. It always asks for
@@ -18830,14 +18860,11 @@ function mpNear(list, x, z, dist) {
     return Math.hypot(item.x - x, item.z - z) < dist;
   });
 }
-function mpMergeCollected(current, incoming) {
-  var merged = {};
-  (current || []).concat(incoming || []).forEach(function (entry) {
-    if (Array.isArray(entry) && isFinite(entry[1])) {
-      merged[entry[0]] = Math.max(merged[entry[0]] || 0, entry[1]);
-    }
-  });
-  return Object.keys(merged).map(function (id) { return [id, merged[id]]; });
+/** Joins received state into the own one; `take` only runs when there is news. */
+function mpJoinState(merge, own, received, take) {
+  if (received === undefined) return;
+  var joined = merge(own, received);
+  if (JSON.stringify(joined) !== JSON.stringify(own)) take(joined);
 }
 function mpApplyWorld(w, fromHost) {
   if (!w) return;
@@ -18967,17 +18994,28 @@ function mpApplyWorld(w, fromHost) {
       if (hits !== rock.hitsLeft) { rock.hitsLeft = hits; updateHammerRock(rock); }
     });
   }
-  if (Array.isArray(w.seaCollected)) {
-    seaLife.restoreCollected(
-      mpMergeCollected(seaLife.serializeCollected(), w.seaCollected), absHours());
-  }
-  if (Array.isArray(w.frogs)) {
-    pondLife.pond.restore(mpMergeCollected(pondLife.pond.serialize(), w.frogs), absHours());
-  }
-  if (Array.isArray(w.forageCollected)) {
-    forage.restoreCollected(
-      mpMergeCollected(forage.serializeCollected(), w.forageCollected), absHours());
-  }
+  mpJoinState(MP.mergeTimes, seaLife.serializeCollected(), w.seaCollected, function (list) { seaLife.restoreCollected(list, absHours()); });
+  mpJoinState(MP.mergeTimes, pondLife.pond.serialize(), w.frogs, function (list) { pondLife.pond.restore(list, absHours()); });
+  mpJoinState(MP.mergeTimes, forage.serializeCollected(), w.forageCollected, function (list) { forage.restoreCollected(list, absHours()); });
+  mpJoinState(MP.mergeTimes, reedBeds.serialize(), w.reeds, function (list) { showReeds(reedBeds.restore(list, absHours())); });
+  mpJoinState(MP.mergeCuts, tallGrass.serialize(), w.tallGrass, function (list) {
+    tallGrass.restore(list, absHours());
+    tallGrassView.refresh();
+  });
+  mpJoinState(MP.mergeFarm, farm.serialize(), w.farm, function (state) { farm.restore(state, absHours()); });
+  mpJoinState(MP.mergeApples, appleCrop.serialize(), w.appleCrop, function (list) {
+    appleCrop.restore(list, absHours());
+    showAllWildApples();
+    holes.forEach(function (hole) { if (isPlantedAppleHole(hole)) showApples(plantedAppleTree(hole)); });
+  });
+  mpJoinState(MP.mergeNuts, palmNuts.serialize(), w.palmNuts, function (list) {
+    palmNuts.restore(list, absHours());
+    palmTrees.forEach(showNuts);
+  });
+  mpJoinState(MP.mergeLeft, deadwoodCut, w.deadwoodCut, function (left) {
+    deadwoodCut = left;
+    deadwood.rebuild();
+  });
 }
 
 /* ---- hosting ---- */

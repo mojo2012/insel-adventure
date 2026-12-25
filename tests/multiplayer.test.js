@@ -167,3 +167,32 @@ test("a loosed arrow is validated and clamped for the others", () => {
   assert.equal(MP.validateMessage({ t: "shot",
     shot: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 } }), null);
 });
+
+test("joining world states keeps what either side did and is repeatable", () => {
+  const cases = [
+    [MP.mergeTimes, [[3, 10], ["a", 5]], [[3, 12], [4, 1]], [[3, 12], ["a", 5], [4, 1]]],
+    [MP.mergeNuts, [[7, 50, 50]], [[7, 50, 51], [8, 60]], [[7, 50, 50, 51], [8, 60]]],
+    [MP.mergeApples, [[2, 0, 50, 3, 56]], [[2, 3, 58, 4, 60], ["p1,2", 1, 9]], [[2, 0, 50, 3, 58, 4, 60], ["p1,2", 1, 9]]],
+    [MP.mergeCuts, [[1, 2, 1.7, 10]], [[1, 2, 1.7, 12], [5, 5, 1.7, 3]], [[1, 2, 1.7, 12], [5, 5, 1.7, 3]]],
+    [MP.mergeLeft, { a: 2, b: 1 }, { a: 1, b: 3, c: 0 }, { a: 1, b: 1, c: 0 }]
+  ];
+  for (const [merge, own, other, joined] of cases) {
+    assert.deepEqual(merge(own, other), joined);
+    assert.deepEqual(merge(joined, other), joined, "a second time changes nothing");
+    assert.deepEqual(merge(own, own), own, "no news");
+    assert.deepEqual(merge(own, null), own, "rubbish");
+  }
+});
+
+test("a harvested field is not brought back by the older state of another player", () => {
+  const ripe = { cells: [[1, 1, 5, 6]], wild: [] }, harvested = { cells: [[1, 1, 70, null]], wild: [[4, 70]] };
+  assert.deepEqual(MP.mergeFarm(harvested, ripe), harvested);
+  assert.deepEqual(MP.mergeFarm(ripe, harvested), harvested);
+  assert.deepEqual(MP.mergeFarm(harvested, { cells: [[1, 1, 70, 71]] }).cells, [[1, 1, 70, 71]]);
+});
+
+test("the game applies every world field it sends", () => {
+  const app = require("node:fs").readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
+  const from = app.indexOf("function mpApplyWorld("), body = app.slice(from, app.indexOf("\n}\n", from));
+  assert.deepEqual(MP.WORLD_KEYS.filter((key) => !new RegExp("w\\." + key + "\\b").test(body)), []);
+});

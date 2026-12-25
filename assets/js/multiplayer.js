@@ -211,6 +211,84 @@
     return world;
   }
 
+  /* ---- Joining two states of the shared world ----
+     Every function takes the own and the received list in the form of the
+     save game and returns the joined one. Joining the same list twice changes
+     nothing, and without news the result equals the own list. */
+
+  function entries(list) { return (Array.isArray(list) ? list : []).filter(Array.isArray); }
+
+  /** [[id, hour], ...]: the later hour counts. */
+  function mergeTimes(own, other) {
+    var merged = new Map();
+    entries(own).concat(entries(other)).forEach(function (e) {
+      if (!Number.isFinite(e[1])) return;
+      if (!merged.has(e[0]) || merged.get(e[0]) < e[1]) merged.set(e[0], e[1]);
+    });
+    return Array.from(merged);
+  }
+
+  /** [[palm id, ripe hour, ...], ...]: every nut picked on either side is gone. */
+  function mergeNuts(own, other) {
+    var merged = new Map();
+    entries(own).forEach(function (e) { merged.set(e[0], e.slice(1)); });
+    entries(other).forEach(function (e) {
+      var have = (merged.get(e[0]) || []).slice(), rest = have.slice();
+      e.slice(1).forEach(function (at) {
+        var i = rest.indexOf(at);
+        if (i >= 0) rest.splice(i, 1); else have.push(at);
+      });
+      merged.set(e[0], have);
+    });
+    return Array.from(merged, function (e) { return [e[0]].concat(e[1]); });
+  }
+
+  /** [[tree key, apple index, ripe hour, index, hour, ...], ...] */
+  function mergeApples(own, other) {
+    var merged = new Map();
+    function pairs(e) {
+      var out = [];
+      for (var i = 1; i + 1 < e.length; i += 2) out.push([e[i], e[i + 1]]);
+      return out;
+    }
+    entries(own).concat(entries(other)).forEach(function (e) {
+      merged.set(e[0], mergeTimes(merged.get(e[0]), pairs(e)));
+    });
+    return Array.from(merged, function (e) { return [e[0]].concat.apply([e[0]], e[1]); });
+  }
+
+  /** [[x, z, radius, hour], ...]: the latest cut of every spot. */
+  function mergeCuts(own, other) {
+    var merged = new Map();
+    entries(own).concat(entries(other)).forEach(function (e) {
+      var key = e[0] + "," + e[1] + "," + e[2], old = merged.get(key);
+      if (!old || old[3] < e[3]) merged.set(key, e);
+    });
+    return Array.from(merged.values());
+  }
+
+  /** { cells: [[i, j, tilled, sown]], wild: [[index, hour]] }: the cell worked on last counts. */
+  function mergeFarm(own, other) {
+    var merged = new Map();
+    function worked(e) { return Math.max(e[2], e[3] == null ? -Infinity : e[3]); }
+    own = own || {}; other = other || {};
+    entries(own.cells).concat(entries(other.cells)).forEach(function (e) {
+      var key = e[0] + "," + e[1], old = merged.get(key);
+      if (!old || worked(e) > worked(old)) merged.set(key, e);
+    });
+    return { cells: Array.from(merged.values()), wild: mergeTimes(own.wild, other.wild) };
+  }
+
+  /** { key: segments left }: what is cut up on either side is gone. */
+  function mergeLeft(own, other) {
+    var merged = Object.assign({}, own);
+    Object.keys(other && typeof other === "object" ? other : {}).slice(0, 4000).forEach(function (key) {
+      var left = Math.floor(Number(other[key]));
+      if (isFinite(left) && left >= 0 && !(merged[key] <= left)) merged[key] = left;
+    });
+    return merged;
+  }
+
   function angleLerp(a, b, t) {
     var diff = (b - a) % (Math.PI * 2);
     if (diff > Math.PI) diff -= Math.PI * 2;
@@ -285,6 +363,12 @@
     decodeShot: decodeShot,
     validateMessage: validateMessage,
     pickWorld: pickWorld,
+    mergeTimes: mergeTimes,
+    mergeNuts: mergeNuts,
+    mergeApples: mergeApples,
+    mergeCuts: mergeCuts,
+    mergeFarm: mergeFarm,
+    mergeLeft: mergeLeft,
     angleLerp: angleLerp,
     Interpolator: Interpolator
   };

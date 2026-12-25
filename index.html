@@ -787,7 +787,7 @@
     margin: 10px auto 0; max-width: 42ch; font-size: 13.5px; line-height: 1.45;
     color: #ffd97a; font-weight: 700;
   }
-  #saveNews[hidden] { display: none; }
+  #saveNews[hidden], #saveBackRow[hidden] { display: none; }
   #newsPanel {
     margin-top: 12px; padding: 12px 14px; text-align: left;
     max-height: min(42dvh, 340px); overflow-y: auto;
@@ -1265,7 +1265,10 @@
     <div class="mpRow" style="justify-content:center">
       <button class="mpBtn ghost" id="btnNews" type="button" aria-expanded="false" aria-controls="newsPanel">Neuigkeiten <span id="newsChevron" aria-hidden="true">▸</span></button>
     </div>
-    <p id="saveNews" hidden>Alter Spielstand passt nicht mehr zur Insel – du beginnst neu. Mehr unter „Neuigkeiten“.</p>
+    <p id="saveNews" hidden></p>
+    <div class="mpRow" id="saveBackRow" style="justify-content:center" hidden>
+      <button class="mpBtn ghost" id="btnSaveBack" type="button">Aufgehobenen Spielstand zurückholen</button>
+    </div>
     <div id="newsPanel" role="region" aria-label="Neuigkeiten" hidden>
       <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts, Einstellungen beim Zahnrad daneben.</p>
       <ul id="newsList"></ul>

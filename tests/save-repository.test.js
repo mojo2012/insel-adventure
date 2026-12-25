@@ -55,3 +55,49 @@ test("inventory migration keeps every count from an older save", () => {
   assert.equal(migrated.inv.fish, 0);
   assert.equal(migrated.totals.food, 4);
 });
+
+function memory(entries) {
+  const data = new Map(Object.entries(entries || {}));
+  return { getItem: (k) => data.has(k) ? data.get(k) : null, setItem: (k, v) => { data.set(k, v); }, removeItem: (k) => { data.delete(k); } };
+}
+const KEY = IA.SaveGameRepository.KEY, NOW = IA.SaveGameRepository.VERSION;
+const game = (v, day) => JSON.stringify({ v, px: 1, pz: 2, islandSize: "normal", day });
+
+test("a game from a newer version survives a new start and comes back", () => {
+  const storage = memory({ [KEY]: game(NOW + 1, 42) });
+  const old = new IA.SaveGameRepository(storage);
+  assert.equal(old.load(), null);
+  assert.equal(old.unreadable, "newer");
+  assert.equal(old.keptGame(5), null, "this version cannot read it");
+  old.save(JSON.parse(game(NOW, 1)));
+  const next = new IA.SaveGameRepository(storage);
+  next.version = NOW + 1;
+  assert.equal(next.load().day, 1);
+  assert.ok(next.keptGame(6));
+  assert.ok(next.bringBack(6));
+  assert.equal(next.load().day, 42);
+  /* The two changed places. */
+  assert.equal(JSON.parse(next.keptGame(6).raw).day, 1);
+});
+
+test("a game that failed to load is offered again by a later build only", () => {
+  const storage = memory({ [KEY]: game(NOW, 42) });
+  const repo = new IA.SaveGameRepository(storage);
+  assert.equal(repo.load().day, 42);
+  assert.ok(repo.setAside("failed", 7));
+  repo.save(JSON.parse(game(NOW, 1)));
+  assert.equal(repo.keptGame(7), null);
+  assert.ok(repo.keptGame(8));
+});
+
+test("damaged games are kept without crashing, three at most", () => {
+  const storage = memory({ [KEY]: "{broken" });
+  const repo = new IA.SaveGameRepository(storage);
+  assert.equal(repo.load(), null);
+  assert.equal(repo.unreadable, "broken");
+  assert.equal(repo.keptGame(1), null);
+  repo.load();
+  assert.equal(repo.keptGames().length, 1, "the same game is kept once");
+  for (let day = 1; day < 6; day++) { storage.setItem(KEY, game(NOW, day)); repo.setAside("swapped", 1); }
+  assert.equal(repo.keptGames().length, 3);
+});

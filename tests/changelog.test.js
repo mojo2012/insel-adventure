@@ -28,9 +28,10 @@ test("the open list scrolls on its own, also on a phone", () => {
 });
 
 test("only the discarded-save line stays outside, short and conditional", () => {
-  assert.match(menu, /<p id="saveNews" hidden>Alter Spielstand passt nicht mehr zur Insel – du beginnst neu\. Mehr unter „Neuigkeiten“\.<\/p>/);
+  assert.match(menu, /<p id="saveNews" hidden><\/p>/);
   const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
-  assert.ok(app.includes('$("saveNews").hidden = !saveRepository.discarded;'));
+  assert.match(app, /saveRepository\.discarded\s*\? "Alter Spielstand passt nicht mehr zur Insel – du beginnst neu\. Mehr unter „Neuigkeiten“\."/);
+  assert.ok(app.includes('$("saveNews").hidden = !news;'));
 });
 
 test("entries are complete summaries, newest first, old-save note included", () => {
@@ -39,7 +40,7 @@ test("entries are complete summaries, newest first, old-save note included", () 
     assert.ok(entry.tag && entry.title && entry.text, JSON.stringify(entry));
   }
   const all = ENTRIES.map((e) => e.title + " " + e.text).join("\n");
-  assert.match(ENTRIES[0].title, /normale Insel, für alle gleich/);
+  assert.match(all, /normale Insel, für alle gleich/);
   assert.match(all, /von anderen Größen passen nicht mehr, darum beginnst du dort neu/);
   assert.doesNotMatch(all, /größte Insel/);
 });

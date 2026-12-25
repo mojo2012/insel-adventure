@@ -18,6 +18,8 @@
       this.version = SaveGameRepository.VERSION;
       /** True when load() threw away a game from an island that is gone. */
       this.discarded = false;
+      /** Why load() found a game it could not read: "newer", "broken" or null. */
+      this.unreadable = null;
       this.storage = storage || SaveGameRepository.defaultStorage();
     }
 
@@ -32,21 +34,84 @@
     /** Read and minimally validate a save. Returns null when absent/corrupt. */
     load() {
       if (!this.storage) return null;
+      this.unreadable = null;
       try {
         var raw = this.storage.getItem(this.key);
         if (!raw) return null;
-        var data = JSON.parse(raw);
-        if (!data || !(data.v >= 1 && data.v <= this.version)) return null;
+        var data = SaveGameRepository.parse(raw);
+        if (!data || !(data.v >= 1 && data.v <= this.version)) {
+          this.unreadable = data && data.v > this.version ? "newer" : "broken";
+          this.setAside(this.unreadable);
+          return null;
+        }
         if (!SaveGameRepository.fits(data)) {
           this.discarded = true;
           this.clear();
           return null;
         }
         if (!isFinite(data.px) || !isFinite(data.pz) ||
-            Math.abs(data.px) > 6500 || Math.abs(data.pz) > 6500) return null;
+            Math.abs(data.px) > 6500 || Math.abs(data.pz) > 6500) {
+          this.unreadable = "broken";
+          this.setAside("broken");
+          return null;
+        }
         return data;
       } catch (error) {
         return null;
+      }
+    }
+
+    static parse(raw) {
+      try { return JSON.parse(raw); } catch (error) { return null; }
+    }
+
+    /* A game that cannot be loaded is never lost: a copy goes into a second
+       entry of the storage before the next save writes over it. */
+
+    /** [{ reason, build, raw }], the oldest first. */
+    keptGames() {
+      var list = this.storage ? SaveGameRepository.parse(this.storage.getItem(SaveGameRepository.KEPT_KEY)) : null;
+      return (Array.isArray(list) ? list : []).filter(function (e) { return e && typeof e.raw === "string"; });
+    }
+
+    /** Keep a copy of the stored game. build: number of the running build. */
+    setAside(reason, build) {
+      if (!this.storage) return false;
+      try {
+        var raw = this.storage.getItem(this.key);
+        if (!raw) return false;
+        var list = this.keptGames().filter(function (e) { return e.raw !== raw; });
+        list.push({ reason: reason, build: build || 0, raw: raw });
+        this.storage.setItem(SaveGameRepository.KEPT_KEY, JSON.stringify(list.slice(-SaveGameRepository.KEPT)));
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    /** The latest kept game this build can load, or null. */
+    keptGame(build) {
+      var version = this.version, current = this.storage && this.storage.getItem(this.key);
+      return this.keptGames().filter(function (e) {
+        var data = SaveGameRepository.parse(e.raw);
+        /* What failed to load in this very build would fail again. */
+        return e.raw !== current && data && data.v >= 1 && data.v <= version && isFinite(data.px) && isFinite(data.pz) &&
+          SaveGameRepository.fits(data) && (e.reason !== "failed" || build > e.build);
+      }).pop() || null;
+    }
+
+    /** Make the kept game the stored one; the game stored now is kept instead. */
+    bringBack(build) {
+      var kept = this.keptGame(build);
+      if (!kept) return false;
+      if (this.storage.getItem(this.key) && !this.setAside("swapped", build)) return false;
+      try {
+        this.storage.setItem(this.key, kept.raw);
+        this.storage.setItem(SaveGameRepository.KEPT_KEY, JSON.stringify(
+          this.keptGames().filter(function (e) { return e.raw !== kept.raw; })));
+        return true;
+      } catch (error) {
+        return false;
       }
     }
 
@@ -78,6 +143,8 @@
   }
 
   SaveGameRepository.KEY = "insel-adventure-save-v1";
+  SaveGameRepository.KEPT_KEY = "insel-adventure-save-kept";
+  SaveGameRepository.KEPT = 3;
   // Version 3 adds islandSize and streamed-forest felling state. Versions 1
   // and 2 migrate to the normal island size; their position, inventory,
   // buildings and progress are kept.

@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Spielstand", title: "Kein Spielstand geht mehr verloren",
+      text: "Lässt sich ein Spielstand nicht laden, bleibt eine Kopie aufgehoben, die du auf dem Startbildschirm zurückholen kannst. Zu zweit seht ihr jetzt auch gemähtes Gras, Felder, Schilf, gepflückte Äpfel und Kokosnüsse des anderen." },
     { tag: "Insel", title: "Wieder die normale Insel, für alle gleich",
       text: "Die ganz große Insel war zu weitläufig. Jetzt spielen alle auf der normalen, etwa 10 Minuten zu Fuß von Küste zu Küste. Spielstände von der normalen Insel gehen weiter, solche von anderen Größen passen nicht mehr, darum beginnst du dort neu." },
     { tag: "Neu", title: "Neuigkeiten aufklappen statt immer lesen",
