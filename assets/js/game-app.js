@@ -18107,9 +18107,9 @@ function update(dt, tNow) {
   showBuildSpot(dt);
   if (S.mode === "menu") {
     if (!reducedMotion) S.menuAngle += dt * 0.045;
-    var sway = Math.sin(S.menuAngle) * 26;
-    camera.position.set(S.px + sway, S.py + 15, S.pz + 54);
-    camera.lookAt(S.px, S.py + 4.5, S.pz - 60);
+    var view = menuView(), eye = IA.MenuView.place(view, view.at, Math.sin(S.menuAngle), menuTop);
+    camera.position.set(eye.x, eye.y, eye.z);
+    camera.lookAt(view.at.x - view.x * 60, view.at.y + 4.5, view.at.z - view.z * 60);
     player.position.set(S.px, S.py, S.pz);
     player.rotation.y = S.face;
     animatePlayer(dt, tNow);
@@ -18241,6 +18241,27 @@ function orbitCam(dt, tNow, slowOrbit) {
   camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
   if (camera.near !== 0.12) { camera.near = 0.12; camera.updateProjectionMatrix(); }
   if (share > 0.55) { player.visible = false; S.face = S.yaw + Math.PI; }
+}
+/* The view behind the main menu (menu-view.js), chosen anew when the player stands elsewhere. */
+var menuSeen = null;
+function menuTop(x, z) { return Math.max(groundH(x, z), waterLevelAt(x, z)); }
+function menuView() {
+  if (menuSeen && menuSeen.px === S.px && menuSeen.pz === S.pz && menuSeen.py === S.py) return menuSeen;
+  var at = { x: S.px, y: Math.max(S.py, menuTop(S.px, S.pz)), z: S.pz };
+  menuSeen = Object.assign(IA.MenuView.choose(at, {
+    top: menuTop,
+    free: function (from, to) {
+      var x = to.x - from.x, y = to.y - from.y, z = to.z - from.z, way = Math.hypot(x, y, z);
+      return [places, vineRocks, rockArches, crags].every(function (rock) {
+        return rock.sight(from.x, from.y, from.z, x / way, y / way, z / way, way) >= way - 0.01;
+      });
+    },
+    crowded: function (x, y, z) {
+      function near(t) { return !t.felled && Math.hypot(t.x - x, t.z - z) < 7 && groundH(t.x, t.z) + (t.height || 12) > y - 2; }
+      return treeRegistry.some(near) || forestStreamer.entriesNear(x, z, 7).length > 0;
+    }
+  }), { at: at, px: S.px, py: S.py, pz: S.pz });
+  return menuSeen;
 }
 function chaseCam(dt, slowOrbit) {
   if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
