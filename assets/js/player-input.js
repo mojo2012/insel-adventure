@@ -12,8 +12,8 @@
       holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
       TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
       costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick,
-      refreshHUD, bowAim, bowDrawing, canBowAim, startBowDraw, cancelBowDraw, releaseBowDraw,
-      canAim, startAim, cancelAim, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
+      refreshHUD, bowAim, bowDrawing, cancelBowDraw,
+      canAim, startAim, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
       MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, openRestartDialog,
       closeRestartDialog, vesselAction, toggleRest, standUp
     } = game;
