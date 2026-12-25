@@ -26,8 +26,39 @@
   /* Blurring what moves behind costs every frame: only for open dialogs. */
   .plate.dlg { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 
+  /* ---------- HUD layout: reserved slots, panels never overlap ----------
+     The left column stacks vitals, clock, minimap, waypoint, the
+     multiplayer room/chat panel, the icon rail, messages and the
+     crafting progress in flow. Whatever grows - the breath row, chat
+     lines, a longer craft queue - pushes the panels below it or
+     scrolls inside its own slot, it never covers a neighbour. On wide
+     screens compass, clock, waypoint and the centre messages leave
+     the column for fixed centre slots with reserved heights; on
+     narrow screens they join the column. The bottom of the column
+     keeps clear of the tool belt, and of the joystick on touch
+     screens. FPS and build info stack in the bottom-left corner. */
+  #hudLeft {
+    position: fixed; z-index: 9; left: 12px;
+    top: max(12px, env(safe-area-inset-top));
+    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 88px);
+    display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+    max-width: calc(100vw - 24px); overflow: hidden; pointer-events: none;
+  }
+  #hudLeft > * { flex: 0 0 auto; pointer-events: none; }
+  #hudLeft > :is(#minimap, #rail, #mpHud, #craftHome) { pointer-events: auto; }
+  @media (pointer: coarse) {
+    /* Above the joystick (bottom 92px + 124px tall) with room to spare. */
+    #hudLeft { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 228px); }
+  }
+  #hudBottomLeft {
+    position: fixed; z-index: 6; left: 12px;
+    bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+    max-width: calc(100vw - 24px); pointer-events: none;
+  }
+
   /* ---------- HUD: vitals ---------- */
-  #vitals { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; padding: 10px 12px; width: 196px; z-index: 5; }
+  #vitals { padding: 10px 12px; width: 196px; }
   .vital { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
   .vital svg { flex: 0 0 18px; }
   .vital .bar { flex: 1; height: 12px; border-radius: 7px; background: rgba(255,255,255,.16); overflow: hidden; box-shadow: inset 0 1px 3px rgba(0,0,0,.5); }
@@ -54,7 +85,7 @@
   /* ---------- HUD: compass + clock ---------- */
   #compass {
     position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-    width: 190px; height: 30px; overflow: hidden; z-index: 5; border-radius: 15px;
+    width: 190px; height: 30px; overflow: hidden; border-radius: 15px;
   }
   #compassStrip { position: absolute; top: 0; left: 0; height: 30px; white-space: nowrap; will-change: transform; }
   #compassStrip span {
@@ -69,16 +100,17 @@
   #clock {
     position: fixed; top: max(50px, calc(env(safe-area-inset-top) + 38px)); left: 50%; transform: translateX(-50%);
     max-width: calc(100vw - 24px); white-space: nowrap;
-    padding: 3px 12px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; z-index: 5; border-radius: 11px;
+    padding: 3px 12px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 11px;
     display: flex; gap: 7px; align-items: center;
   }
+  #clock .dot { flex: 0 0 auto; }
+  #clockTxt { overflow: hidden; text-overflow: ellipsis; }
   #clock .dot { width: 9px; height: 9px; border-radius: 50%; background: #ffd97a; box-shadow: 0 0 8px #ffd97a; }
   #clock.night .dot { background: #b9c8ff; box-shadow: 0 0 8px #b9c8ff; }
 
   /* ---------- HUD: minimap ---------- */
   #minimap {
-    position: fixed; left: 12px; z-index: 5; width: 146px; height: 146px; padding: 6px;
-    top: calc(max(12px, env(safe-area-inset-top)) + 122px); cursor: pointer;
+    position: relative; width: 146px; height: 146px; padding: 6px; cursor: pointer;
   }
   #minimap canvas { width: 100%; height: 100%; display: block; border-radius: 50%; }
   #minimap .north {
@@ -91,6 +123,7 @@
     background: rgba(10,32,38,.55); padding: 1px 8px; border-radius: 999px;
   }
   #minimap.expanded {
+    position: fixed;
     width: min(94vw, 86dvh, 760px); height: min(94vw, 86dvh, 760px);
     left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 16; border-radius: 26px;
     cursor: crosshair; touch-action: manipulation;
@@ -106,14 +139,16 @@
   #btnWaypointClear { top: 12px; left: 12px; white-space: nowrap; }
   #btnWaypointClear[hidden] { display: none; }
   #minimap.expanded .maplbl { bottom: 10px; font-size: 12.5px; padding: 4px 12px; width: max-content; max-width: calc(100% - 24px); white-space: normal; text-align: center; }
-  /* Waypoint direction + distance, under the clock. */
+  /* Waypoint direction + distance, in its slot under the clock. */
   #waypointHud {
     position: fixed; left: 50%; transform: translateX(-50%);
-    top: calc(max(12px, env(safe-area-inset-top)) + 96px); z-index: 5;
+    top: calc(max(12px, env(safe-area-inset-top)) + 71px);
     display: none; align-items: center; gap: 8px; padding: 6px 14px;
     font-size: 14px; font-weight: 800; color: #f4f1e6; white-space: nowrap;
     font-variant-numeric: tabular-nums;
+    max-width: min(560px, calc(100vw - 680px));
   }
+  #waypointText { overflow: hidden; text-overflow: ellipsis; }
   #waypointHud.show { display: flex; }
   #waypointArrow { display: inline-block; color: #ff8a5c; font-size: 18px; line-height: 1; transition: transform .12s linear; }
   #waypointHud.arrived { color: #b9e6a8; }
@@ -184,14 +219,14 @@
 
   /* ---------- HUD: build number and date ---------- */
   #buildInfo {
-    position: fixed; left: max(6px, env(safe-area-inset-left)); z-index: 5; pointer-events: none;
-    bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
     font-size: 10px; line-height: 12px; color: rgba(244,241,230,.75); text-shadow: 0 1px 2px rgba(0,0,0,.7);
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
   /* Under the buttons at the top right, the one corner free in every layout. */
   #updateNotice {
     position: fixed; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 54px); z-index: 19;
+    max-width: calc(100vw - 24px);
     padding: 9px 14px; border-radius: 12px; border: 1px solid rgba(255,217,122,.6); cursor: pointer;
     background: rgba(10,32,38,.85); color: #f4f1e6; font: inherit; font-size: 13px;
   }
@@ -203,7 +238,8 @@
     position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 12px);
     display: flex; gap: 6px; padding: 6px; z-index: 6;
-    max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none;
+    /* Capped so its left edge stays right of the FPS/build stack. */
+    max-width: calc(100vw - 240px); overflow-x: auto; scrollbar-width: none;
   }
   #toolbelt::-webkit-scrollbar { display: none; }
   .toolSlot { flex: 0 0 auto; }
@@ -231,10 +267,7 @@
 
   /* ---------- HUD: left icon rail (build / inventory / logbook) ---------- */
   #rail {
-    /* Below the minimap on the left edge. */
-    position: fixed; left: 12px;
-    top: calc(max(12px, env(safe-area-inset-top)) + 292px);
-    display: flex; flex-direction: column; gap: 10px; z-index: 6;
+    display: flex; flex-direction: column; gap: 10px;
   }
   .railBtn {
     position: relative; width: 54px; height: 54px; padding: 0; border-radius: 15px;
@@ -262,14 +295,15 @@
      belt; panels and overlays layer above it. */
   /* Only with ?perf=1. */
   #perfMeter {
-    position: fixed; z-index: 7; top: calc(max(12px, env(safe-area-inset-top)) + 86px); right: 12px; width: min(400px, calc(100vw - 24px));
-    max-height: calc(100vh - 190px); overflow: auto; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; background: rgba(10,32,38,.82); color: #f4f1e6; font-size: 12px;
+    position: fixed; z-index: 7; top: calc(max(12px, env(safe-area-inset-top)) + 118px); right: 12px; width: min(400px, calc(100vw - 24px));
+    max-height: calc(100vh - 210px); overflow: auto; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; background: rgba(10,32,38,.82); color: #f4f1e6; font-size: 12px;
+  }
+  @media (pointer: coarse) {
+    /* Keep clear of the touch action buttons on the right edge. */
+    #perfMeter { right: 144px; width: min(400px, calc(100vw - 168px)); }
   }
   #perfMeter pre { margin: 0 0 8px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; user-select: text; }
   #fpsCounter {
-    position: fixed; z-index: 6; pointer-events: none;
-    left: calc(10px + env(safe-area-inset-left, 0px));
-    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px);
     min-width: 56px; padding: 3px 8px; border-radius: 999px; text-align: center;
     background: rgba(10,32,38,.42); border: 1px solid rgba(255,255,255,.14);
     color: rgba(244,241,230,.82); font-size: 11.5px; font-weight: 700; line-height: 1.35;
@@ -367,15 +401,33 @@
   body.dialogOpen #craftHome { display: none; }
   @media (max-width: 860px) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   @media (pointer: coarse) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
-  /* Messages stand beside the build panel, or above it on small screens. */
-  @media (min-width: 861px) { body[data-dialog="build"] #toast, body[data-dialog="build"] #warn { left: calc(50vw + 201px); width: max-content; max-width: calc(100vw - 940px); min-width: 240px; font-size: 14.5px; border-radius: 20px; } }
-  @media (max-width: 1200px) { body[data-dialog="build"] #toast { left: calc(50vw + 326px); max-width: calc(100vw - 690px); min-width: 160px; } }
+  /* While the build or storage panel is open, compass, clock,
+     waypoint and messages leave their centre slots and join the left
+     column, so none of them can slide under the panel. The room/chat
+     panel and the debug meter step aside for every dialog. */
+  body.dialogOpen #mpHud, body.dialogOpen #perfMeter { display: none; }
+  body[data-dialog="build"] :is(#compass, #clock, #waypointHud, #toast, #warn),
+  body[data-dialog="storage"] :is(#compass, #clock, #waypointHud, #toast, #warn) {
+    position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
+    width: fit-content; max-width: min(320px, calc(100vw - 24px));
+    flex: 0 1 auto; min-height: 0; overflow: hidden;
+  }
+  body[data-dialog="build"] #compass, body[data-dialog="storage"] #compass { position: relative; width: 190px; }
+  body[data-dialog="build"] :is(#toast, #warn),
+  body[data-dialog="storage"] :is(#toast, #warn) { display: none; text-align: left; }
+  body[data-dialog="build"] :is(#toast.show, #warn.show),
+  body[data-dialog="storage"] :is(#toast.show, #warn.show) { display: block; opacity: 1; }
+  /* The expanded map is the only panel on screen. */
+  body[data-dialog="map"] #hudLeft > :not(#minimap),
+  body[data-dialog="map"] :is(#hudBottomLeft, #toolbelt, #actions, #joy) { display: none; }
   @media (max-width: 860px) {
-    body[data-dialog="build"] #toast, body[data-dialog="storage"] #toast {
-      top: max(8px, env(safe-area-inset-top)); left: 50%; width: max-content; min-width: 0; max-width: calc(100vw - 16px); max-height: 74px;
-      overflow: hidden; padding: 5px 12px; font-size: 12.5px; line-height: 1.25; border-radius: 14px;
+    body[data-dialog="build"] :is(#rail, #vitals, #minimap, #clock, #compass, #waypointHud),
+    body[data-dialog="storage"] :is(#rail, #vitals, #minimap, #clock, #compass, #waypointHud) { display: none; }
+    /* Toast and warning share the strip above the panel. */
+    body[data-dialog="build"] :is(#toast, #warn),
+    body[data-dialog="storage"] :is(#toast, #warn) {
+      max-height: 34px; padding: 5px 12px; font-size: 13px; line-height: 1.25; border-radius: 14px;
     }
-    body[data-dialog="build"] :is(#rail, #vitals, #minimap, #clock, #compass), body[data-dialog="storage"] :is(#rail, #vitals, #minimap, #clock, #compass) { display: none; }
   }
 
   /* ---------- choice menu (dug holes, trees) ---------- */
@@ -424,8 +476,11 @@
   #actions {
     position: fixed; right: 14px; z-index: 6;
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 86px);
+    /* Bounded so the column can never reach the top-right panels. */
+    max-height: calc(100dvh - 220px); overflow-y: auto; scrollbar-width: none;
     display: none; flex-direction: column; gap: 10px; align-items: flex-end;
   }
+  #actions::-webkit-scrollbar { display: none; }
   @media (pointer: coarse) { #actions { display: flex; } }
   .abtn {
     min-width: 118px; min-height: 52px; padding: 8px 16px; border-radius: 16px;
@@ -447,7 +502,8 @@
 
   /* ---------- build panel ---------- */
   #buildPanel {
-    position: fixed; left: 222px; z-index: 7; width: min(430px, calc(100vw - 234px)); padding: 12px;
+    /* Right of the left HUD column (widest slot: room/chat, 320px). */
+    position: fixed; left: 344px; z-index: 7; width: min(430px, calc(100vw - 356px)); padding: 12px;
     max-height: calc(100dvh - 182px);
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 96px);
   }
@@ -501,8 +557,9 @@
 
   /* ---------- cabinet storage panel ---------- */
   #storagePanel {
-    position: fixed; right: 14px; z-index: 9; width: 372px; padding: 14px;
-    max-width: calc(100vw - 28px); max-height: calc(100dvh - 170px);
+    /* Right side, never reaching into the left HUD column. */
+    position: fixed; right: 14px; z-index: 9; padding: 14px;
+    width: min(372px, calc(100vw - 356px)); max-height: calc(100dvh - 170px);
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 86px);
   }
   #storagePanel p { margin: 0 0 10px; font-size: 12.5px; color: rgba(244,241,230,.82); line-height: 1.45; }
@@ -536,12 +593,13 @@
   #storageNote { margin-top: 10px; }
 
   /* ---------- crafting / construction progress ----------
-     Left side, clearly above the slim tool belt with free space
-     between them (never underneath/behind the belt). */
+     Bottom slot of the left column, above the tool belt. A long
+     queue scrolls inside the panel instead of growing over the
+     panels above it. */
+  #craftHome { margin-top: auto; flex: 0 1 auto; min-height: 0; max-width: 100%; }
   #craftPanel {
-    /* Right of the icon rail, so neither covers the other. */
-    position: fixed; left: 78px; z-index: 9; width: 292px; padding: 11px 13px;
-    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 118px);
+    width: 292px; max-width: calc(100vw - 24px); padding: 11px 13px;
+    max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
     display: none;
   }
   #craftPanel.open { display: block; }
@@ -576,20 +634,19 @@
   .craftQueued svg { flex: 0 0 24px; width: 24px; height: 24px; }
   .craftQueued .craftName { flex: 1; min-width: 0; }
   .craftQueued .craftCancel { min-width: 32px; min-height: 32px; font-size: 12px; }
-  @media (pointer: coarse) {
-    /* Above joystick and tool belt; shortcut buttons stay free. */
-    #craftPanel {
-      bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 222px);
-    }
-  }
 
   /* ---------- prompt + toast ---------- */
   #prompt {
-    position: fixed; left: 50%; transform: translateX(-50%); z-index: 5;
+    position: fixed; left: 316px; right: 12px; width: fit-content; margin-inline: auto;
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 82px);
     padding: 6px 13px; border-radius: 999px; font-size: 13px; font-weight: 600;
-    max-width: min(92vw, 620px); text-align: center; line-height: 1.35;
+    max-width: min(620px, calc(100vw - 328px)); max-height: 120px; overflow: hidden;
+    text-align: center; line-height: 1.35;
     opacity: 0; transition: opacity .18s ease; pointer-events: none;
+  }
+  @media (pointer: coarse) {
+    /* Keep clear of the touch action buttons on the right edge. */
+    #prompt { right: 144px; max-width: min(620px, calc(100vw - 460px)); }
   }
   #prompt.show { opacity: .86; }
   #prompt b { color: #ffd97a; }
@@ -624,18 +681,25 @@
     border-radius: 50%; background: rgba(255,255,255,.85);
     box-shadow: 0 0 4px rgba(0,0,0,.45);
   }
-  #toast {
-    position: fixed; left: 50%; top: 21%; transform: translate(-50%, -8px); z-index: 8;
-    padding: 10px 20px; border-radius: 999px; font-size: 17px; font-weight: 800; text-align: center;
-    opacity: 0; transition: opacity .25s ease, transform .25s ease; pointer-events: none; max-width: 92vw;
-  }
-  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  /* Centre message slots with reserved heights, below compass,
+     clock and waypoint and between the left column and the
+     top-right buttons: warning, then toast, then the save note. */
   #warn {
-    position: fixed; left: 50%; top: 15%; transform: translateX(-50%); z-index: 8;
+    position: fixed; left: 50%; transform: translateX(-50%);
+    top: calc(max(12px, env(safe-area-inset-top)) + 112px);
     padding: 8px 18px; border-radius: 999px; font-size: 15px; font-weight: 800; color: #cfe4ff;
     background: rgba(16,38,84,.7); border: 1px solid rgba(160,190,255,.5);
-    opacity: 0; transition: opacity .3s ease; pointer-events: none; white-space: nowrap;
+    opacity: 0; transition: opacity .3s ease; pointer-events: none; text-align: center;
+    width: fit-content; max-width: min(560px, calc(100vw - 680px)); max-height: 54px; overflow: hidden;
   }
+  #toast {
+    position: fixed; left: 50%;
+    top: calc(max(12px, env(safe-area-inset-top)) + 176px); transform: translate(-50%, -8px);
+    padding: 10px 20px; border-radius: 999px; font-size: 17px; font-weight: 800; text-align: center;
+    opacity: 0; transition: opacity .25s ease, transform .25s ease; pointer-events: none;
+    width: fit-content; max-width: min(560px, calc(100vw - 680px)); max-height: 88px; overflow: hidden;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
   #warn.show { opacity: 1; }
   #coldVin {
     position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 1s ease;
@@ -871,11 +935,13 @@
   }
   #btnResetSave.confirm { background: rgba(217,35,35,.85); border-color: #ff8a7a; }
   #saveNote {
-    position: fixed; left: 14px; z-index: 8; pointer-events: none;
-    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px);
+    position: fixed; left: 50%; transform: translateX(-50%); pointer-events: none;
+    top: calc(max(12px, env(safe-area-inset-top)) + 276px);
     font-size: 11.5px; font-weight: 700; color: rgba(244,241,230,.9);
     background: rgba(10,32,38,.45); padding: 3px 10px; border-radius: 999px;
     opacity: 0; transition: opacity .5s ease;
+    width: fit-content; max-width: min(560px, calc(100vw - 680px));
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #saveNote.show { opacity: 1; }
   .stats { display: flex; justify-content: center; gap: 26px; margin: 14px 0 20px; flex-wrap: wrap; }
@@ -946,10 +1012,13 @@
   #mpChatRow { display: none; }
   #mpChatRow.show { display: flex; }
   #mpHud {
-    position: fixed; left: 14px; z-index: 9; display: none;
-    top: calc(max(12px, env(safe-area-inset-top)) + 150px);
-    max-width: min(320px, 72vw); padding: 8px 12px; border-radius: 14px;
-    font-size: 12.5px; font-weight: 800; color: #f4f1e6; pointer-events: none;
+    /* Below the minimap in the left column; more chat lines scroll
+       inside the panel instead of covering the map. */
+    display: none; width: min(320px, calc(100vw - 24px));
+    max-height: 96px; overflow-y: auto; overscroll-behavior: contain;
+    flex: 0 1 auto; min-height: 34px;
+    padding: 8px 12px; border-radius: 14px;
+    font-size: 12.5px; font-weight: 800; color: #f4f1e6;
   }
   #mpHud.show { display: block; }
   #mpHud .mpHudChat { font-weight: 600; color: rgba(244,241,230,.9);
@@ -965,27 +1034,58 @@
     font-family: ui-monospace, monospace; white-space: pre-wrap; word-break: break-word;
   }
 
+  /* Narrow screens have no free centre: compass goes away, clock,
+     waypoint and messages join the left column in flow. Short
+     screens lay the icon rail out as a row to save height. */
+  @media (max-width: 900px) {
+    #compass { display: none; }
+    #clock, #waypointHud, #toast, #warn, #prompt, #saveNote {
+      position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
+      width: fit-content; max-width: min(320px, calc(100vw - 24px));
+      flex: 0 1 auto; min-height: 0; overflow: hidden;
+    }
+    #toast, #warn, #prompt, #saveNote { display: none; text-align: left; }
+    #toast.show, #warn.show, #prompt.show, #saveNote.show { display: block; opacity: 1; }
+    #prompt.show { opacity: .86; }
+    #warn { white-space: normal; }
+  }
+  @media (max-height: 640px) {
+    #rail { flex-direction: row; }
+  }
   @media (max-width: 700px) {
+    /* The column ends above the joystick; room/chat and crafting
+       progress take reserved slots on the right, beside the map. */
+    #hudLeft { gap: 8px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 208px); }
+    #mpHud {
+      position: fixed; left: 188px; right: 12px; width: auto;
+      top: calc(max(12px, env(safe-area-inset-top)) + 52px); max-height: 84px;
+    }
+    #craftHome {
+      position: fixed; left: 118px; right: 12px; margin-top: 0;
+      top: calc(max(12px, env(safe-area-inset-top)) + 144px);
+    }
+    #craftPanel { width: auto; max-width: none; max-height: 80px; padding: 8px 10px; }
     #vitals { width: 152px; padding: 8px 10px; }
     #logPanel { padding: 14px 14px 12px 38px; }
     .logTab { font-size: 14px; padding: 8px 6px; }
     .obj, .logEntry { font-size: 14px; }
     #logNotesText { min-height: 180px; }
-    #compass { display: none; }
     #clock {
-      top: calc(max(12px, env(safe-area-inset-top)) + 116px); left: 12px; transform: none;
-      max-width: calc(100vw - 24px); padding: 3px 9px; font-size: 12px; gap: 5px;
+      /* Narrow enough to stay left of the room/chat slot; the text
+         wraps to a second line instead of being cut off. */
+      max-width: min(164px, calc(100vw - 212px)); padding: 3px 9px; font-size: 12px; gap: 5px;
+      white-space: normal; line-height: 1.25;
     }
-    #minimap { width: 98px; height: 98px; top: calc(max(12px, env(safe-area-inset-top)) + 152px); }
+    #minimap { width: 98px; height: 98px; }
     #minimap .maplbl { display: none; }
     #minimap.expanded { width: min(96vw, 88dvh); height: min(96vw, 88dvh); top: 50%; }
-    #waypointHud { top: calc(max(12px, env(safe-area-inset-top)) + 150px); font-size: 13px; }
+    #waypointHud { font-size: 13px; }
     #minimap.expanded .maplbl { display: block; }
     #fpsCounter { display: none; } /* no free corner left */
-    #toolbelt { gap: 5px; padding: 5px; }
+    #toolbelt { gap: 5px; padding: 5px; max-width: calc(100vw - 16px); }
     .toolSlot { width: min(48px, calc((100vw - 58px) / 9)); height: 48px; }
     .toolSlot svg { width: 29px; height: 29px; }
-    #rail { left: 8px; gap: 8px; top: calc(max(12px, env(safe-area-inset-top)) + 272px); }
+    #rail { flex-direction: row; gap: 8px; }
     .railBtn { width: 50px; height: 50px; border-radius: 14px; }
     .railBtn svg { width: 29px; height: 29px; }
     #invGrid { grid-template-columns: repeat(6, 1fr); gap: 6px; }
@@ -1006,17 +1106,12 @@
     }
     .storageHead span:nth-child(2), .storageHead span:nth-child(3) { min-width: 78px; }
     .storageBtn { min-width: 36px; padding: 5px 5px; }
-    /* Beside the small map; what waits in the queue is listed in the build panel. */
-    #craftHome #craftPanel {
-      left: 118px; right: 12px; width: auto; padding: 8px 10px; bottom: auto;
-      top: calc(max(12px, env(safe-area-inset-top)) + 156px);
-    }
+    /* What waits in the queue is listed in the build panel. */
     #craftHome .craftQueue { display: none; }
-    #toast { top: 300px; font-size: 15px; border-radius: 18px; width: max-content; max-width: calc(100vw - 150px); }
-    #warn { top: 270px; font-size: 13px; }
+    #toast { font-size: 15px; border-radius: 18px; }
+    #warn { font-size: 13px; }
     #joy { width: 112px; height: 112px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px); }
-    #prompt { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 322px); font-size: 14px; }
-    #saveNote { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 200px); }
+    #prompt { font-size: 14px; }
     .controls { grid-template-columns: 1fr; gap: 6px; } .bindKey { min-width: 92px; }
     #btnHelp, #btnSettings { width: 44px; min-height: 44px; }
     .overlay { padding-top: 66px; }
@@ -1028,15 +1123,39 @@
     .card p.story { font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
     #newsPanel { max-height: 36dvh; }
   }
-  /* Phones held sideways: map and icons move beside the bars,
-     the thumbs keep the lower corners. */
+  /* Phones held sideways: the left stack wraps into rows beside
+     the bars, room/chat and crafting keep reserved slots under the
+     top-right buttons, the thumbs keep the lower corners. */
   @media (max-height: 520px) and (min-width: 560px) {
-    #minimap:not(.expanded) { left: 216px; width: 84px; height: 84px; top: max(12px, env(safe-area-inset-top)); }
+    #hudLeft {
+      flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 8px;
+      bottom: auto; max-width: calc(100vw - 292px);
+      max-height: calc(100dvh - 176px);
+    }
+    #clock, #waypointHud, #toast, #warn, #prompt, #saveNote {
+      position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
+      width: fit-content; max-width: min(320px, calc(100vw - 292px));
+      flex: 0 1 auto; min-height: 0; overflow: hidden;
+    }
+    #toast, #warn, #prompt, #saveNote { display: none; text-align: left; }
+    #toast.show, #warn.show, #prompt.show, #saveNote.show { display: block; opacity: 1; }
+    #prompt.show { opacity: .86; }
+    #warn { white-space: normal; }
+    #mpHud {
+      position: fixed; left: auto; right: 12px; width: 260px;
+      top: calc(max(12px, env(safe-area-inset-top)) + 52px); max-height: 84px;
+    }
+    #craftHome {
+      position: fixed; left: auto; right: 12px; width: 260px; margin-top: 0;
+      top: calc(max(12px, env(safe-area-inset-top)) + 144px);
+    }
+    #craftPanel { width: auto; max-width: none; max-height: 84px; padding: 6px 9px; }
+    #minimap:not(.expanded) { width: 84px; height: 84px; }
     #minimap:not(.expanded) .maplbl { display: none; }
     #minimap.expanded { width: min(94dvh, 92vw); height: min(94dvh, 92vw); }
     #compass { display: none; }
-    #clock { left: 12px; transform: none; top: calc(max(12px, env(safe-area-inset-top)) + 108px); font-size: 12px; }
-    #rail { left: 312px; top: max(12px, env(safe-area-inset-top)); flex-direction: row; gap: 6px; }
+    #clock { font-size: 12px; }
+    #rail { flex-direction: row; gap: 6px; }
     .railBtn { width: 44px; height: 44px; border-radius: 12px; }
     .railBtn svg { width: 26px; height: 26px; }
     #logPanel { max-height: calc(100dvh - 20px); }
@@ -1045,15 +1164,12 @@
     #joy { width: 104px; height: 104px; bottom: 60px; }
     #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: 12px; }
     .abtn { min-width: 104px; min-height: 42px; font-size: 13.5px; padding: 6px 10px; }
-    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 60px); }
+    #toolbelt { gap: 4px; padding: 4px; left: calc(50% - 60px); max-width: calc(100vw - 360px); }
     .toolSlot { width: 42px; height: 42px; }
     .toolSlot svg { width: 26px; height: 26px; }
-    #craftHome #craftPanel { left: 216px; width: 240px; top: calc(max(12px, env(safe-area-inset-top)) + 138px); bottom: auto; padding: 6px 9px; }
     #craftHome .craftQueue { display: none; }
-    #toast { top: 72px; bottom: auto; left: 455px; transform: translate(-50%, 0); font-size: 14px; border-radius: 16px; width: max-content; max-width: 260px; padding: 7px 14px; }
-    #warn { top: auto; bottom: 170px; font-size: 13px; }
-    #prompt { bottom: 68px; left: calc(50% - 60px); }
-    #saveNote { bottom: 36px; }
+    #toast { font-size: 14px; border-radius: 16px; padding: 7px 14px; }
+    #warn { font-size: 13px; }
     #buildPanel, #storagePanel { bottom: 10px; max-height: calc(100dvh - 20px); left: auto; right: 12px; width: min(430px, calc(100vw - 236px)); z-index: 9; }
     #buildTabs { flex-wrap: nowrap; margin: 0 0 5px; }
     .buildTab { min-height: 34px; padding: 4px 6px; font-size: 12px; }
@@ -1061,8 +1177,14 @@
     .dlgHead { padding-bottom: 5px; }
     .dlgClose { width: 36px; height: 36px; }
     body[data-dialog="build"] #rail, body[data-dialog="storage"] #rail, body[data-dialog="build"] #toolbelt, body[data-dialog="storage"] #toolbelt { display: none; }
-    body[data-dialog="build"] :is(#vitals, #minimap, #clock), body[data-dialog="storage"] :is(#vitals, #minimap, #clock) { display: block; }
-    body[data-dialog="build"] #toast, body[data-dialog="storage"] #toast { left: 112px; top: 140px; bottom: auto; max-width: 200px; max-height: none; font-size: 12.5px; }
+    /* The panel takes the right side; the stack keeps the strip
+       left of it, with vitals, clock and messages only. */
+    body[data-dialog="build"] #hudLeft, body[data-dialog="storage"] #hudLeft { max-width: calc(100vw - 454px); }
+    body[data-dialog="build"] :is(#minimap, #compass, #waypointHud),
+    body[data-dialog="storage"] :is(#minimap, #compass, #waypointHud) { display: none; }
+    body[data-dialog="build"] #vitals, body[data-dialog="storage"] #vitals { display: block; }
+    body[data-dialog="build"] #clock, body[data-dialog="storage"] #clock { display: flex; }
+    body[data-dialog="build"] #toast, body[data-dialog="storage"] #toast { font-size: 12.5px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .vital.low .bar { animation: none; }
@@ -1078,9 +1200,11 @@
   <button id="btnSettings" type="button" aria-label="Einstellungen öffnen" aria-expanded="false" title="Einstellungen"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg></button>
   <button id="btnHelp" type="button" aria-label="Hilfe und Steuerung öffnen" aria-expanded="false" title="Hilfe und Steuerung (?)">?</button>
 </nav>
-<div id="mpHud" class="plate" aria-live="polite"></div>
 <div id="coldVin"></div>
 <div id="underwater"></div>
+
+<div id="hudLeft">
+<div id="compass" class="plate" aria-hidden="true"><div id="compassStrip"></div></div>
 
 <div id="vitals" class="plate">
   <div class="vital" id="healthRow">
@@ -1105,7 +1229,6 @@
   </div>
 </div>
 
-<div id="compass" class="plate" aria-hidden="true"><div id="compassStrip"></div></div>
 <div id="clock" class="plate"><span class="dot"></span><span id="clockTxt">Tag 1 · Frühling · 07:30</span></div>
 
 <div id="minimap" class="plate" role="button" aria-label="Inselkarte vergrößern">
@@ -1117,19 +1240,27 @@
 </div>
 <div id="waypointHud" class="plate" aria-live="polite"><span id="waypointArrow" aria-hidden="true">↑</span><span id="waypointText"></span></div>
 
-<div id="warn"></div>
-<div id="toast" class="plate"></div>
-<div id="saveNote" aria-live="polite"></div>
-<div id="prompt" class="plate"></div>
-
-<div id="fpsCounter" aria-hidden="true">– FPS</div>
-<div id="toolbelt" class="plate" aria-label="Werkzeuggürtel"></div>
+<div id="mpHud" class="plate" aria-live="polite"></div>
 
 <nav id="rail" aria-label="Menüs">
   <button class="railBtn" id="btnRailBuild" type="button" aria-label="Bauen und herstellen (Taste B)" title="Bauen &amp; Herstellen (B)"></button>
   <button class="railBtn" id="btnRailInv" type="button" aria-label="Inventar (Taste I)" title="Inventar (I)"></button>
   <button class="railBtn" id="btnRailLogbook" type="button" aria-label="Logbuch öffnen (Taste L)" title="Logbuch (L)"></button>
 </nav>
+
+<div id="toast" class="plate"></div>
+<div id="warn"></div>
+<div id="prompt" class="plate"></div>
+<div id="saveNote" aria-live="polite"></div>
+<div id="craftHome"><div id="craftPanel" class="plate" aria-live="polite"></div></div>
+</div>
+
+<div id="hudBottomLeft">
+<div id="fpsCounter" aria-hidden="true">– FPS</div>
+<div id="buildInfo"></div>
+</div>
+<div id="toolbelt" class="plate" aria-label="Werkzeuggürtel"></div>
+
 
 
 <div id="invOverlay">
@@ -1194,8 +1325,6 @@
     </div>
   </div>
 </div>
-
-<div id="craftHome"><div id="craftPanel" class="plate" aria-live="polite"></div></div>
 
 <div id="joy" aria-label="Steuerung"><div id="joyKnob"></div></div>
 
@@ -1455,7 +1584,6 @@
   </div>
 </div>
 
-<div id="buildInfo"></div>
 <button id="updateNotice" type="button" hidden>Neue Version — <b>neu laden</b></button>
 <div id="fade"></div>
 <div id="errBox"></div>
