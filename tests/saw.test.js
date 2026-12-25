@@ -12,7 +12,7 @@ test("the saw is a queueable tool on the belt (key 6)", () => {
   assert.equal(Catalogs.tools.saw.label, "Säge");
   assert.deepEqual(Catalogs.tools.saw.cost, { wood: 1, stone: 2 });
   const app = require("./app-source.js").appSource;
-  assert.match(app, /saw: '<svg/, "icon");
+  assert.match(require("../assets/js/tool-icons.js").saw, /^<svg/, "icon");
   assert.match(app, /ItemCatalog\.visible/, "inventory grid");
   assert.match(app, /Digit\[1-9\]/, "number key 6");
   assert.match(read("assets/js/player-model.js"), /type === "saw"/, "held model");
