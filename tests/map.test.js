@@ -53,6 +53,48 @@ test("waypoints are validated and clamped to the map", () => {
   assert.equal(MapRules.normalizeWaypoint(undefined, RANGE), null);
 });
 
+test("F12 lands on the ground at the cross, or swimming in deep water", () => {
+  const swim = 1.32;
+  // Dry hill: feet on the ground there.
+  assert.deepEqual(MapRules.teleportLanding(42, 0, 0, swim),
+    { y: 42, depth: 0, swimming: false });
+  // Shallow water: still standing on the bed, wading.
+  assert.deepEqual(MapRules.teleportLanding(-0.5, 0, 0.5, swim),
+    { y: -0.5, depth: 0.5, swimming: false });
+  // Chest-deep and more: swimming at the surface, never on the bed.
+  const deep = MapRules.teleportLanding(-8, 0, 8, swim);
+  assert.equal(deep.swimming, true);
+  assert.equal(deep.y, -0.95);
+  assert.equal(deep.depth, 8);
+  // A lake surface above sea level counts the same way.
+  assert.equal(MapRules.teleportLanding(10, 14, 4, swim).y, 14 - 0.95);
+  // A hut floor above the water stays dry even over a deep bed.
+  assert.deepEqual(MapRules.teleportLanding(2, 0, 8, swim),
+    { y: 2, depth: 0, swimming: false });
+  // Exactly at the threshold one still stands; past it one swims.
+  assert.equal(MapRules.teleportLanding(-swim, 0, swim, swim).swimming, false);
+  assert.equal(MapRules.teleportLanding(-swim - 0.01, 0, swim + 0.01, swim).swimming, true);
+});
+
+test("F12 teleports to the waypoint and is kept from the browser", () => {
+  const app = require("./app-source.js").appSource;
+  const html = read("index.html");
+  assert.match(app, /e\.code === "F12"/);
+  assert.match(app, /F12[\s\S]{0,400}e\.preventDefault\(\)/, "no devtools");
+  assert.match(app, /function teleportToWaypoint\(\)/);
+  assert.match(app, /!S\.waypoint\) return false/, "no cross, nothing happens");
+  assert.match(app, /standingHeight\(wp\.x, wp\.z\)/, "ground level at the cross");
+  assert.match(app, /teleportLanding\(ground/);
+  assert.match(app, /toggleMap\(false\)/, "the map closes on arrival");
+  assert.match(app, /saveGame\("action"\)/, "the new place is saved");
+  assert.match(html, /F12/, "the help says so");
+  // Fingers have no F12: the map itself carries a "Zum Kreuz" button,
+  // shown only while a cross is set, wired to the same teleport.
+  assert.match(html, /id="btnWaypointGo"[^>]*hidden>Zum Kreuz</);
+  assert.match(app, /\$\("btnWaypointGo"\)\.hidden = !S\.waypoint/);
+  assert.match(app, /\$\("btnWaypointGo"\)\.addEventListener\("click"[\s\S]{0,200}teleportToWaypoint\(\)/);
+});
+
 test("bearing runs clockwise from north; HUD arrow is camera-relative", () => {
   const from = { x: 0, z: 0 };
   assert.ok(near(MapRules.bearing(from, { x: 0, z: -100 }), 0), "north");

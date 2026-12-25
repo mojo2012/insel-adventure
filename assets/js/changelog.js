@@ -21,6 +21,8 @@
       text: "Der Fächer, der die Reichweite des Werkzeugs zeigte, ist vorerst ausgeschaltet. Werkzeuge wirken wie bisher auf das, was vor dir liegt." },
     { tag: "Aussehen", title: "Bäume wachsen aus dem Fels",
       text: "Bäume an und auf Felsen haben jetzt einen richtigen Fuß: angesammelte Erde, Wurzeln, die sich an den Stein klammern, und oft einen kleinen Busch. Die Kiefern auf Felsstufen stehen auf dem Stein und schweben nicht mehr." },
+    { tag: "Testen", title: "F12 oder „Zum Kreuz“ bringt dich zum roten Kreuz",
+      text: "Setz auf der großen Karte (M) ein rotes Kreuz und drück F12 — oder tipp auf der Karte auf „Zum Kreuz“, das geht auch am Handy: Du stehst sofort dort, auf Bodenniveau — liegt das Kreuz im tiefen Wasser, schwimmst du an der Oberfläche. Ohne Kreuz passiert nichts. Die Karte schließt sich dabei, und der neue Platz wird gespeichert. Der Aktionsradius am Boden wird vorerst nicht mehr gezeichnet; wo E wirkt, bleibt gleich." },
     { tag: "Jagd", title: "Zielen von der Seite, mit Reichweite",
       text: "Beim Spannen des Bogens oder Ausholen mit dem Speer rückt die Kamera jetzt zur Seite über die Schulter, damit du die Krümmung der Flugbahn von der Seite siehst statt als kurzen Strich von hinten. Weiße Punkte zeigen den Bogen des Schusses, ein Ring den Einschlag. Unendlich weit fliegt nichts mehr: Ein Pfeil trägt etwa 70 Meter, ein Speer etwa 30 Meter, danach fällt er zu Boden — dort enden auch die Punkte. Der Aktionsradius am Boden bleibt bei Bogen und Speer weg." },
     { tag: "Kamera", title: "Mit den eigenen Augen sehen",

@@ -307,6 +307,14 @@
     }
     push(state, now) {
       var last = this.buffer[this.buffer.length - 1];
+      /* A jump across the island (the F12 test teleport, waking up
+         elsewhere) is no walk: drop the old states so the figure
+         appears at the new place instead of gliding over there. */
+      if (last && Math.hypot(state.x - last.s.x, state.y - last.s.y,
+          state.z - last.s.z) > 25) {
+        this.buffer = [];
+        last = null;
+      }
       if (last && now <= last.at) now = last.at + 1;
       this.buffer.push({ s: state, at: now });
       while (this.buffer.length > 2 &&

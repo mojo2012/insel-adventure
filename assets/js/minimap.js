@@ -203,6 +203,7 @@
       $("mapGoal").textContent = S.waypoint ? "Rotes Kreuz: mein Ziel, noch " + Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint)) + " Meter" : "";
       $("mapLabel").textContent = mapHint();
       $("btnWaypointClear").hidden = !S.waypoint;
+      $("btnWaypointGo").hidden = !S.waypoint;
     }
     function toggleMap(force) {
       InselAdventure.Tips.hide();
