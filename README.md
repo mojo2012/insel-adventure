@@ -35,6 +35,7 @@ Up in the mountains natural rock arches stand among the cliffs, each with a
 foot at a rock face, never out in a meadow; you can walk through below, and each counts as a place to discover.
 E acts only inside a 120-degree sector in front of you; with no valid
 target in it the tool swings into empty air, never behind you.
+The drawing of the sector is switched off for now (`ActionSector.DRAWN`).
 Whenever a tool is in hand, that sector shows on the ground as a
 barely-there, round-cornered hint (near-invisible fill, a narrow
 outline ribbon following the terrain). The reach is the tool's own -

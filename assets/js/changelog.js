@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Anzeige", title: "Kein Fächer mehr am Boden",
+      text: "Der Fächer, der die Reichweite des Werkzeugs zeigte, ist vorerst ausgeschaltet. Werkzeuge wirken wie bisher auf das, was vor dir liegt." },
     { tag: "Aussehen", title: "Lebendiges Feuer an der Fackel",
       text: "Die Flamme der Fackel züngelt, reißt ab und sprüht Funken. Sie weht beim Laufen nach hinten, neigt sich im Wind und wird klein, kurz bevor die Fackel abgebrannt ist." },
     { tag: "Verbessert", title: "Bäume, Felsen und Kamera am Hang",
