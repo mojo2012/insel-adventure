@@ -1125,6 +1125,48 @@
     }
 
     /**
+     * Along its last stretch a river lies little above the sea, and the coarse
+     * grid leaves holes in its banks through which the sea shows. This piles up
+     * an even bank on both sides, down to where the river meets the sea, and
+     * closes small holes below sea level that the sea does not reach. Like
+     * settleCliffFoot() only after planting; the river itself stays as it was.
+     * Returns the changed grid points.
+     */
+    mendRiverShores() {
+      var row = this.terrainSegments + 1, step = this.terrainStep, half = this.terrainSize / 2, h = this.heights, changed = new Set(), i;
+      function raise(i, to) { if (to > h[i] + 0.01) { h[i] = to; changed.add(i); } }
+      for (i = 0; i < h.length; i++) {
+        if (h[i] > 3.5 || h[i] < -12) continue;
+        var x = i % row * step - half, z = Math.floor(i / row) * step - half, river = this.riverInfo(x, z);
+        if (!river || river.dry || river.bed < -0.1 || river.bed > 2.2 || this.inLake(x, z, 20)) continue;
+        var bed = river.bed + river.ford * 0.5, out = river.dist - this.riverChannelHalfWidth(river), share = smooth(-0.1, 0.25, river.bed) * smooth(2.2, 1.5, river.bed);
+        if (out <= 0) continue;
+        /* A whole cell wide at the top, then a beach that runs out into the sea. */
+        var top = bed + 1.0 * smooth(step * 0.2, step * 1.1, out) * (1 - 0.8 * river.ford) - Math.max(0, out - step * 1.3) * 0.12 - Math.max(0, out - step * 2.6) * 0.35;
+        raise(i, lerp(h[i], top, share));
+      }
+      /* What the sea reaches from the edge of the map. */
+      var beside = [1, -1, row, -row, row - 1, 1 - row], sea = new Uint8Array(h.length), open = [0];
+      sea[0] = 1;
+      while (open.length) {
+        var at = open.pop();
+        beside.forEach(function (d) { var to = at + d; if (h[to] < 0 && !sea[to]) { sea[to] = 1; open.push(to); } });
+      }
+      for (i = 0; i < h.length; i++) {
+        if (h[i] >= 0 || sea[i]) continue;
+        var hole = [i];
+        sea[i] = 1;
+        for (var k = 0; k < hole.length; k++) beside.forEach(function (d) { var to = hole[k] + d; if (h[to] < 0 && !sea[to]) { sea[to] = 1; hole.push(to); } });
+        if (hole.length > 30) continue;
+        hole.forEach(function (at) {
+          var near = this.riverInfo(at % row * step - half, Math.floor(at / row) * step - half);
+          raise(at, near && !near.dry && near.dist < this.riverChannelHalfWidth(near) ? 0.06 : 0.25);
+        }, this);
+      }
+      return Array.from(changed);
+    }
+
+    /**
      * Height of the rendered terrain triangle at (x,z). This is the single
      * grounding query for gameplay and placement.
      */

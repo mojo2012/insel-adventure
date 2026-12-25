@@ -149,11 +149,11 @@ IA.Atmosphere.install(THREE);   // before any material exists
 var scene = new THREE.Scene();
 var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, Math.max(9000, D(6200)));
 /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
+/* A canvas without alpha: soft leaf edges must not let the page shine through.
+   Three.js always asks for one with alpha, so the context is made here. */
 var renderer = (function () {
-  var antialias = /[?&]graphics=low\b/.test(window.location.search), canvas = document.createElement("canvas");
-  /* Without alpha: leaf edges write their coverage there, and on low quality the page's blue would shine through every leaf. */
-  var context = canvas.getContext("webgl2", { alpha: false, antialias: antialias, depth: true, stencil: false });
-  return new THREE.WebGLRenderer(context ? { canvas: canvas, context: context, antialias: antialias } : { antialias: antialias });
+  var canvas = document.createElement("canvas"), antialias = /[?&]graphics=low\b/.test(window.location.search);
+  return new THREE.WebGLRenderer({ canvas: canvas, antialias: antialias, context: canvas.getContext("webgl2", { alpha: false, antialias: antialias, stencil: false }) || undefined });
 })();
 renderer.setSize(innerWidth, innerHeight);
 /* A small screen, not merely a narrow window. */
@@ -936,9 +936,13 @@ var PARTS = {};
   };
   var fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
   /* The same surface as the slopes, so the crags belong to the mountain. */
-  var cragMat = IA.NatureModels.rock(new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, envMapIntensity: 0.10 }), nature.rockTextures, "1.0", H(118), { object: false });
+  function cragMaterial(side) {
+    return IA.NatureModels.rock(new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, envMapIntensity: 0.10, side: side }), nature.rockTextures, "1.0", H(118), { object: false });
+  }
+  /* The skin for the distance is open behind; where a crag tops a ridge one looks at it from there. */
+  var cragMat = cragMaterial(THREE.FrontSide), cragFarMat = cragMaterial(THREE.DoubleSide);
   IA.Crags.build().forEach(function (shape) {
-    PARTS["crag:" + shape.kind.id] = { geo: IA.Crags.geometry(THREE, shape), close: IA.Crags.geometry(THREE, shape, true, IA.NatureModels.creaseNormals), material: cragMat, cast: true, receive: true };
+    PARTS["crag:" + shape.kind.id] = { geo: IA.Crags.geometry(THREE, shape, false, IA.NatureModels.creaseNormals), close: IA.Crags.geometry(THREE, shape, true, IA.NatureModels.creaseNormals), material: cragFarMat, closeMaterial: cragMat, cast: true, receive: true };
   });
   IA.FruitTrees.NAMES.forEach(function (kind) { PARTS[kind] = { geo: treeGeo[kind], material: fruitMat }; });
 })();
@@ -1160,7 +1164,7 @@ class InstanceBatcher {
       var reach = SMALL_PARTS[bucket.part];
       if (def.close) {
         /* Detailed next to the viewer, plain beyond (negative reach); a far chunk is drawn as a whole. */
-        self.addView(chunk, mesh, def.close, def.material, true).userData.reach = CRAG_NEAR;
+        self.addView(chunk, mesh, def.close, def.closeMaterial, true).userData.reach = CRAG_NEAR;
         self.addView(chunk, mesh, def.geo, def.material, false).userData.reach = -CRAG_NEAR;   // out of reach of the sun's shadow map
         mesh.castShadow = false;
         mesh.userData.farOnly = true;
@@ -4952,6 +4956,7 @@ riverView = IA.RiverCourses.view(THREE, {
 });
 riverCourses.arrange();
 riverView.refresh();
+waterLook.cover(terrain.riverSurface.rivers);
 var riverbedStones = [];
 riverView.shown.forEach(function (made) { riverbedStones = riverbedStones.concat(made.course.plan.stones); });
 riverbedStones.forEach(function (q, i) {
@@ -5318,6 +5323,31 @@ var crags = null;
   Object.keys(treeGrid).forEach(function (key) { treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; }); });
 })();
 forestStreamer.natural = forestStreamer.exclusions.length;
+var newShore = [];   // grid points that were sea floor
+/* The banks of the river mouths are mended last of all, so that whatever grows
+   there keeps its number in saved games; it only rises with the ground. */
+(function mendRiverShores() {
+  var before = Float32Array.from(terrainHeights), all = {};
+  terrain.mendRiverShores().forEach(function (i) { filledPits.push(i); if (before[i] < 0.3) newShore.push(i); });
+  waterLook.landChanged();
+  Object.keys(PARTS).forEach(function (part) { all[part] = 1; });
+  function lift(x, z) {
+    var now = terrain.naturalHeightAt(x, z);
+    if (now > 4 || now < -12) return 0;
+    terrain.heights = before;
+    var by = now - terrain.naturalHeightAt(x, z);
+    terrain.heights = terrainHeights;
+    return by < 0.01 ? 0 : by;
+  }
+  instanceBatcher.pending(all).forEach(function (entry) {
+    var by = lift(entry.x, entry.z);
+    if (!by) return;
+    entry.y += by; entry.lifted = by;
+    if (entry.collider) entry.collider.sunk = -by;
+    if (entry.hammerRock) entry.hammerRock.y0 += by;
+  });
+  boulders.forEach(function (b) { b.group.position.y += lift(b.x, b.z); });
+})();
 /* What stands and lies on the ground from the beginning. Rivers on a new course
    run around the trees and big rocks; smaller things sink with the river bed. */
 fixtures = (function () {
@@ -5353,7 +5383,7 @@ fixtures = (function () {
           if (Math.abs(by) < 0.02) return;
           entry.sunk = sunk;
           entry.y -= by;
-          if (entry.collider) entry.collider.sunk = sunk;
+          if (entry.collider) entry.collider.sunk = sunk - (entry.lifted || 0);
           var rock = entry.hammerRock;
           if (rock) rock.y0 -= by;
           if (entry.mesh) writeEntry(entry, entry.factor);
@@ -5655,6 +5685,20 @@ scene.add(oldPathsView.group);
   filledPits.concat(terrain.settleCliffFoot()).forEach(function (i) { position.array[i * 3 + 1] = terrainHeights[i]; });
   groundGeo.attributes.normal.array.set(terrainNormals(TERRAIN_SEG + 1, TERRAIN_STEP));
   position.needsUpdate = groundGeo.attributes.normal.needsUpdate = true;
+  /* What was sea floor looks like the bank beside it, from the outside in. */
+  var row = TERRAIN_SEG + 1, left = new Set(newShore);
+  for (var round = 0; round < 6 && left.size; round++) {
+    var done = [];
+    left.forEach(function (i) {
+      var near = [1, -1, row, -row, row + 1, -row - 1, row - 1, 1 - row].map(function (d) { return i + d; }).filter(function (k) { return !left.has(k) && terrainHeights[k] > 0; });
+      if (!near.length) return;
+      [[groundColors, 3], [groundAttrs, 3], [softGround.data, 4]].forEach(function (one) {
+        for (var c = 0; c < one[1]; c++) one[0][i * one[1] + c] = near.reduce(function (sum, k) { return sum + one[0][k * one[1] + c]; }, 0) / near.length;
+      });
+      done.push(i);
+    });
+    done.forEach(function (i) { left.delete(i); });
+  }
   /* Beds of lakes and river pools are mud, see GroundCover.surface. */
   for (var i = 0; i < terrainHeights.length; i++) {
     if (terrainHeights[i] < 0.5) continue;
@@ -13639,6 +13683,7 @@ function leadRivers(changed, tell) {
   var before = riverCourses.streams.length, dams = riverCourses.dams.length;
   riverCourses.solve().forEach(function (key) { changed.add(key); });
   riverView.refresh();
+  waterLook.cover(terrain.riverSurface.rivers);
   trenches.rivers.clear();
   trenches.survey();
   if (!tell) return;
@@ -13649,6 +13694,7 @@ function leadRivers(changed, tell) {
 function forgetRivers() {
   var keys = Array.from(trenches.cells.keys());
   riverCourses.reset(); riverCourses.arrange(); riverView.refresh();
+  waterLook.cover(terrain.riverSurface.rivers);
   trenches.reset();
   fixtures.settle(keys);
 }
@@ -13709,7 +13755,7 @@ function runTrenches(dt) {
         }));
         clearStreamBeds();
       }
-      if (!riverCourses.moving) { trenches.rivers.clear(); trenches.survey(); }
+      if (!riverCourses.moving) { trenches.rivers.clear(); trenches.survey(); waterLook.cover(terrain.riverSurface.rivers); }
     }
   }
   var now = absHours();
@@ -15138,6 +15184,7 @@ function applySave(d) {
       leadRivers(dug);
       riverCourses.settle().forEach(function (key) { dug.add(key); });
       riverView.refresh();
+      waterLook.cover(terrain.riverSurface.rivers);
       trenches.rivers.clear(); trenches.survey();
       showTrenches(dug, true);
       clearStreamBeds();

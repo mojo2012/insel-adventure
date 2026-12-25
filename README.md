@@ -833,7 +833,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/terrain-model.js` — `TerrainModel` and `RiverSystem`:
   authored island features scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding
-  queries, forest-density mask and safe-position lookup for old saves
+  queries, forest-density mask and safe-position lookup for old saves;
+  `mendRiverShores` piles up even banks where a river runs just above the sea
 - `assets/js/tree-species.js` — `TreeSpecies`: the kinds of trees, their
   proportions and colours, and which ground each of them likes: weeping and
   white willow, poplar and plane on banks, ash and elm in the floodplain, oak,
@@ -996,7 +997,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/water-material.js` — `WaterMaterial`: the one shader of sea,
   lakes, rivers, wells and falling water. The depth under each pixel comes
   from the terrain grid (clear shallows, soft shore), ripples and foam lace
-  from one small tiling texture made at start
+  from one small tiling texture made at start; `coverOf` says where the sea
+  gives way to a river above it, so that both blend at the mouth
 - `assets/js/log-bridge.js` — `LogBridge`: finds the shortest crossing at a
   ford, bank to bank; deck height for walking, passing below and the mesh all
   come from it (domain, no DOM); `LogBridgeMesh` builds the timber
@@ -1006,7 +1008,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/crags.js` — `Crags`: `build` makes the shapes out of blocks (from
   which mesh, collision, floor and ledges come), `plan` finds the places,
   `CragField` answers what stands where (all domain, no DOM); `geometry` builds
-  a detailed mesh for close by and plain boxes for farther away
+  a detailed mesh for close by, and for farther away one uneven skin over all
+  blocks that takes fewer triangles than plain boxes would
 - `assets/js/vine-rocks.js` — tall rocks overgrown with vines: stacked
   block sectors in height bands with overhangs, fissures, strata,
   shoulders, a broken crest and scree; `TowerRock` is one table of radii

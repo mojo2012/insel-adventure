@@ -61,6 +61,12 @@
       return fx + fz <= 1 ? h[a] + (b - h[a]) * fx + (c - h[a]) * fz : h[a + s + 2] + (c - h[a + s + 2]) * (1 - fx) + (b - h[a + s + 2]) * (1 - fz);
     }
     floor(gx, gz, own) { return this.plain(gx, gz) - (own ? this.dugAt(gx, gz) : this.depth(gx, gz)); }
+    /** Level of the river or lake that covers a small point, or null. */
+    natural(gx, gz) {
+      var key = gz * this.row + gx, level = this.rivers.get(key);
+      if (level === undefined) { level = this.land.water(this.x(gx), this.x(gz)); this.rivers.set(key, level); }
+      return level;
+    }
     /** Height of the water on a small point, or DRY. */
     level(gx, gz) {
       var cell = this.cells.get(this.cellOf(gx, gz));
@@ -223,12 +229,7 @@
       });
       this.dug = dug;
       /* Springs: points in the river or lake itself, or right beside it. */
-      var levels = this.rivers;
-      function natural(gx, gz) {
-        var key = gz * self.row + gx, level = levels.get(key);
-        if (level === undefined) { level = self.land.water(self.x(gx), self.x(gz)); levels.set(key, level); }
-        return level;
-      }
+      function natural(gx, gz) { return self.natural(gx, gz); }
       function push(point, level) {
         var i = heap.length;
         heap.push({ point: point, level: level });
@@ -438,6 +439,12 @@
       tiles.set(id, made);
     }
 
+    /**
+     * Rivers and lakes know only the depth from before anybody dug, so at their
+     * old shore they fade out. The water in the trench goes on below them and
+     * adds just the depth they lack: what both swallow of the light together is
+     * what the whole depth would. aDepth: that depth, share of the river above.
+     */
     function buildWater() {
       if (waterMesh) { drop(waterMesh); waterMesh = null; }
       var at = new Map(), position = [], depths = [], index = [], quads = new Set();
@@ -451,15 +458,15 @@
       function corner(gx, gz) {
         var key = gz * t.row + gx, found = at.get(key);
         if (found !== undefined) return found;
-        var y = height(gx, gz);
+        var own = t.natural(gx, gz), y = own === null ? height(gx, gz) : own, above = own === null ? 0 : Math.max(0, own - t.plain(gx, gz));
         found = position.length / 3;
         position.push(t.x(gx), y - 0.004, t.x(gz));
-        depths.push(y - t.floor(gx, gz));
+        depths.push(y - t.floor(gx, gz) - above, smooth(0, 0.1, above));
         at.set(key, found);
         return found;
       }
       t.dug.forEach(function (p) {
-        if (p.own !== null || p.cell.level[p.slot] === DRY) return;
+        if (p.cell.level[p.slot] === DRY) return;
         for (var k = 0; k < 4; k++) quads.add((p.gz - (k >> 1)) * t.row + p.gx - (k & 1));
       });
       if (!quads.size) return;
@@ -470,7 +477,7 @@
       });
       var geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
-      geometry.setAttribute("aDepth", new THREE.Float32BufferAttribute(depths, 1));
+      geometry.setAttribute("aDepth", new THREE.Float32BufferAttribute(depths, 2));
       geometry.setIndex(index);
       geometry.computeBoundingSphere();
       waterMesh = mesh(geometry, options.water, 3);

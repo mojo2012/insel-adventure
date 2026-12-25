@@ -61,6 +61,36 @@
     return data;
   }
 
+  /**
+   * How far the sea has to give way to a river that still flows above it, for
+   * every grid point 0..255: seen through the river it would show with the edges
+   * of the coarse ground. Over the last stations both blend into each other.
+   * rivers: [{ stations, sink, limit }] as in RiverSurface.
+   */
+  function coverOf(rivers, land, out) {
+    var row = land.segments + 1, step = land.size / land.segments, LAST = 8;
+    out = out || new Uint8Array(row * row);
+    out.fill(0);
+    rivers.forEach(function (river) {
+      var list = river.stations, last = list.length - 1;
+      if (river.sink > 0.05) return;
+      for (var i = last; i >= 0 && list[i].level < 3; i--) {
+        var p = list[i], share = Math.min(1, (last - i) / LAST), reach = Math.max(p.left.d, p.right.d) + step;
+        if (i > river.limit || p.level < 0 || p.lake) continue;
+        share = Math.round(255 * share * share * (3 - 2 * share));
+        var x0 = Math.max(0, Math.ceil((p.x - reach + land.size / 2) / step)), x1 = Math.min(row - 1, Math.floor((p.x + reach + land.size / 2) / step));
+        var z0 = Math.max(0, Math.ceil((p.z - reach + land.size / 2) / step)), z1 = Math.min(row - 1, Math.floor((p.z + reach + land.size / 2) / step));
+        for (var gz = z0; gz <= z1; gz++) for (var gx = x0; gx <= x1; gx++) {
+          var dx = gx * step - land.size / 2 - p.x, dz = gz * step - land.size / 2 - p.z, along = dx * p.tx + dz * p.tz, off = dz * p.tx - dx * p.tz;
+          if (Math.abs(along) > step * 0.75 || off > p.right.d + step * 0.5 || -off > p.left.d + step * 0.5) continue;
+          var at = gz * row + gx;
+          if (share > out[at]) out[at] = share;
+        }
+      }
+    });
+    return out;
+  }
+
   /* Sunlight behind mountains: aSun holds the sun angles between which a
      place is lit (see Waterfall.daylight); white water would glow otherwise. */
   var SUN_GLSL = "float sunReaches(vec2 lit, float angle) { return smoothstep(lit.x - 0.05, lit.x + 0.05, angle) * (1.0 - smoothstep(lit.y - 0.05, lit.y + 0.05, angle)); }";
@@ -76,7 +106,11 @@
     SUN_GLSL,
     "#endif",
     "#ifdef DITCH",
+    "#ifdef RIVER",
     "attribute float aDepth; varying float vDepth;",
+    "#else",
+    "attribute vec2 aDepth; varying vec2 vDepth;",
+    "#endif",
     "#endif",
     "void main() {",
     "  vUv = uv;",
@@ -100,6 +134,9 @@
     "uniform vec3 uSunDir, uDeep, uShallow, uSky, uSunColor, uAmbient;",
     "uniform sampler2D uLace;",
     "uniform highp sampler2D uGround;",
+    "#ifdef SEA",
+    "uniform sampler2D uCover; // where a river flows above the sea",
+    "#endif",
     "uniform vec3 uGrid; // size of the land, cells, metres per cell",
     "varying vec3 vWorld;",
     "varying vec2 vUv;",
@@ -108,7 +145,11 @@
     "varying vec4 vFlow; varying float vSun;",
     "#endif",
     "#ifdef DITCH",
+    "#ifdef RIVER",
     "varying float vDepth;",
+    "#else",
+    "varying vec2 vDepth; // depth, and the share of a river or lake that lies above",
+    "#endif",
     "#endif",
     "vec2 ripple(vec2 p) { return texture2D(uLace, p).rg * 2.0 - 1.0; }",
     "/* Height of the ground under a point, on the same triangles as the mesh. */",
@@ -125,7 +166,11 @@
     "#ifdef BASIN",
     "  float depth = 0.7;",
     "#elif defined(DITCH)",
+    "#ifdef RIVER",
     "  float depth = vDepth;",
+    "#else",
+    "  float depth = vDepth.x;",
+    "#endif",
     "#else",
     "  float depth = vWorld.y - groundUnder(vWorld.xz);",
     "#endif",
@@ -177,6 +222,10 @@
     "  /* Reflection: haze at the horizon, blue overhead; between banks the dark of the trees. */",
     "  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0);",
     "  fres = min(fres, 0.74);",
+    "#if defined(DITCH) && !defined(RIVER)",
+    "  float bare = 1.0 - vDepth.y; // the river above has the reflections and the foam",
+    "  fres *= bare;",
+    "#endif",
     "  vec3 R = reflect(-V, N); R.y = abs(R.y);",
     "  vec3 mirror = mix(hazeColor(R), uSky, 1.0 - exp(-R.y * 4.2));",
     "#ifdef RIVER",
@@ -188,6 +237,9 @@
     "  vec3 H = normalize(V + normalize(uSunDir));",
     "  float facing = max(dot(N, H), 0.0);",
     "  vec3 glint = uSunColor * smoothstep(-0.02, 0.10, uSunDir.y) * sunlit * (1.5 * pow(facing, 420.0) + 0.10 * pow(facing, 48.0));",
+    "#if defined(DITCH) && !defined(RIVER)",
+    "  glint *= bare;",
+    "#endif",
     "  float over = alpha * (1.0 - fres) + fres;",
     "  col = (col * alpha * (1.0 - fres) + mirror * fres) / max(over, 0.001) + glint;",
     "  alpha = clamp(over + dot(glint, vec3(0.3)), 0.0, 1.0);",
@@ -203,6 +255,9 @@
     "  foamBand = 0.85 * clamp(max(surf, wash) * step(-0.9, depth), 0.0, 1.0);",
     "#elif !defined(BASIN)",
     "  foamBand = max(foamBand, 0.42 * smoothstep(0.17, 0.02, depth));",
+    "#endif",
+    "#if defined(DITCH) && !defined(RIVER)",
+    "  foamBand *= bare;",
     "#endif",
     "  foamBand = min(1.0, foamBand * (0.55 + 0.75 * texture2D(uLace, lacePos * 0.31 + 0.2).a));",
     "  float foam = smoothstep(0.96 - foamBand, 1.42 - foamBand, foamN) * smoothstep(0.0, 0.15, foamBand);",
@@ -236,6 +291,7 @@
     "  alpha = max(alpha, clamp(foam, 0.0, 1.0) * 0.94);",
     "  /* Runs out softly on the land. */",
     "#ifdef SEA",
+    "  alpha *= 1.0 - texture2D(uCover, ((w + uGrid.x * 0.5) / uGrid.z + 0.5) / (uGrid.y + 1.0)).r;",
     "#elif defined(BASIN)",
     "#elif defined(DITCH) && !defined(RIVER)",
     "  alpha *= smoothstep(0.0, 0.08, depth);",
@@ -284,6 +340,15 @@
     }
     var all = { sea: material("sea", { SEA: 1 }), lake: material("lake", { LAKE: 1 }), basin: material("lake", { LAKE: 1, BASIN: 1 }), river: material("river", { RIVER: 1 }),
       ditch: material("river", { LAKE: 1, DITCH: 1 }), stream: material("river", { RIVER: 1, DITCH: 1 }) };
+    var covered = new THREE.DataTexture(new Uint8Array((land.segments + 1) * (land.segments + 1)), land.segments + 1, land.segments + 1, THREE.RedFormat, THREE.UnsignedByteType);
+    covered.unpackAlignment = 1;
+    covered.magFilter = covered.minFilter = THREE.LinearFilter;
+    covered.needsUpdate = true;
+    all.sea.uniforms.uCover = { value: covered };
+    /** The rivers run differently now: where the sea gives way to them. */
+    all.cover = function (rivers) { coverOf(rivers, land, covered.image.data); covered.needsUpdate = true; };
+    /** The heights of the land were changed. */
+    all.landChanged = function () { lookup.needsUpdate = true; };
     var list = [all.sea, all.lake, all.basin, all.river, all.ditch, all.stream];
     all.lace = laceMap;
     /** Take over time and light; atmosphere: see atmosphere.js. */
@@ -303,6 +368,6 @@
   /** 0 in the east at sunrise, pi in the west at sunset. */
   function sunAngle(dir) { return Math.atan2(dir.y / 0.87, dir.x); }
 
-  InselAdventure.WaterMaterial = { create: create, lace: lace, sunAngle: sunAngle, SUN_GLSL: SUN_GLSL };
+  InselAdventure.WaterMaterial = { create: create, lace: lace, coverOf: coverOf, sunAngle: sunAngle, SUN_GLSL: SUN_GLSL };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.WaterMaterial;
 })(typeof window !== "undefined" ? window : globalThis);
