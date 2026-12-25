@@ -7354,6 +7354,7 @@ function closeOtherDialogs(keep) {
 }
 function dialogsChanged() {
   var open = Object.keys(DIALOGS).filter(function (name) { return S && DIALOGS[name].shown(); });
+  if (open.length) IA.HoldAction.stop(holdState);   // a dialog ends a held repeat
   document.body.classList.toggle("dialogOpen", open.length > 0);
   document.body.dataset.dialog = open[0] || "";
   var craft = $("craftPanel"), home = open[0] === "build" ? $("buildJobs") : $("craftHome");
@@ -7766,6 +7767,7 @@ function equipTool(type, announce) {
   /* In deep water no tool is held or usable: a deliberate choice is
      only remembered and takes effect back on land (see ToolBelt). */
   if (!toolBelt.select(type, inDeepWater())) return false;
+  IA.HoldAction.stop(holdState);   // switching tools ends a held repeat
   if (type !== "hammer") stopPlacing();
   if (playerAction && !MOVES[playerAction.type].upper && playerAction.type !== "build") playerAction = null;
   refreshToolBelt();
@@ -10910,6 +10912,50 @@ function actionBusy() {
   if (playerAction.done) playerAction.again = true;
   return true;
 }
+/* Holding E (touch button, gamepad A) repeats the work it started -
+   sawing, chopping, hammering, gathering - once the running movement
+   is free again, while the same kind of target stays in reach with
+   the same tool. Release, tool switch, dialog and walking stop it;
+   a denied repeat (exhausted, target gone) latches off until the
+   next press, so stamina and target checks stay the actions' own.
+   The bow keeps its hold-draw and never repeats. See hold-action.js. */
+var holdState = IA.HoldAction.create();
+function holdPress(source) { IA.HoldAction.press(holdState, source); }
+function holdRelease(source) { IA.HoldAction.release(holdState, source); }
+/** After a fresh press: remember repeatable work, latch the rest off. */
+function armHold() {
+  IA.HoldAction.arm(holdState,
+    playerAction && playerAction.kind, S.tools.equipped);
+}
+function stepHoldAction(wanting) {
+  if (!holdState.latched) return;
+  var blocked = S.mode !== "playing" || S.sleeping || !!climb || S.resting ||
+    document.body.classList.contains("dialogOpen") || choiceMenuOpen() ||
+    !!openCabinet || findOpen() || wanting ||
+    (typeof bowAim !== "undefined" && bowDrawing());
+  if (blocked || S.tools.equipped !== holdState.tool) {
+    IA.HoldAction.stop(holdState);
+    return;
+  }
+  if (playerAction) {
+    var move = MOVES[playerAction.type];
+    /* The movement's own pace is the cooldown: chain at its free
+       point, exactly like tapping E again would. */
+    if (move.upper || playerAction.type === "build" ||
+        !playerAction.done || playerAction.t < move.free) return;
+    playerAction = null;
+    nearestInteract();
+  }
+  if (!IA.HoldAction.canRepeat(holdState, {
+    kind: S.nearAction && S.nearAction.kind, tool: S.tools.equipped,
+    busy: false, blocked: false
+  })) { IA.HoldAction.stop(holdState); return; }
+  var kind = holdState.kind;
+  interact();
+  /* Denied (stamina, target spent) or turned into something else:
+     stop instead of retrying every frame. */
+  if (!playerAction || playerAction.kind !== kind) IA.HoldAction.stop(holdState);
+}
 /** Advances the movement; wanting: the player wants to walk. */
 function stepAction(dt, wanting) {
   var a = playerAction;
@@ -13954,12 +14000,22 @@ function interact() {
   if (actionBusy()) return;
   var act = S.nearAction;
   if (!act) {
-    if (S.tools.equipped === "shovel" && S.tools.shovel) { if (shovelMode) digTrench(); else digHole(); }
+    /* Ground work carries its kind, so holding E can repeat it. */
+    if (S.tools.equipped === "shovel" && S.tools.shovel) {
+      if (shovelMode) digTrench(); else digHole();
+      if (playerAction) playerAction.kind = shovelMode ? "trench" : "dig";
+    }
     else if (S.tools.equipped === "rod" && S.tools.rod) startCast();
     else if (S.tools.equipped === "bow" && S.tools.bow) startBowDraw("key");
     else if (S.tools.equipped === "spear" && S.tools.spear && !thrownSpear) throwSpear();
-    else if (S.tools.equipped === "trowel" && S.tools.trowel) trowelDig();
-    else if (tallGrassAhead()) cutTallGrass(tallGrassAhead());
+    else if (S.tools.equipped === "trowel" && S.tools.trowel) {
+      trowelDig();
+      if (playerAction) playerAction.kind = "trowelDig";
+    }
+    else if (tallGrassAhead()) {
+      cutTallGrass(tallGrassAhead());
+      if (playerAction) playerAction.kind = "cutGrass";
+    }
     else if (S.tools.equipped !== "hand" && S.tools[S.tools.equipped] && !S.swimming) {
       /* No valid target in the sector: the tool swings into empty
          air, forward - towards the aim with the mouse, along the
@@ -14974,7 +15030,7 @@ window.addEventListener("keydown", function (e) {
     return;
   }
   if (S.buildOpen && (isBound("interact", e.code) || e.code === "Enter")) { e.preventDefault(); runBuildEntry(); }
-  else if (isBound("interact", e.code)) interact();
+  else if (isBound("interact", e.code)) { holdPress("key"); interact(); armHold(); }
   else if (isBound("choice", e.code)) openActionMenu();
   else if (isBound("eat", e.code)) eat();
   else if (isBound("drink", e.code)) { if (parts.chosen) parts.turn(); else vesselAction(); }
@@ -15010,12 +15066,14 @@ window.addEventListener("keydown", function (e) {
 });
 window.addEventListener("keyup", function (e) {
   keys[e.code] = false;
+  if (isBound("interact", e.code)) holdRelease("key");
   if (isBound("interact", e.code) && typeof bowAim !== "undefined" &&
       bowDrawing() && bowAim.source === "key") releaseBowDraw();
 });
 /* Without focus no keyup arrives; release everything. */
 window.addEventListener("blur", function () {
   keys = {};
+  IA.HoldAction.releaseAll(holdState);
   if (typeof bowAim !== "undefined") cancelBowDraw(true);
 });
 
@@ -15157,10 +15215,10 @@ document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 var padVec = { x: 0, y: 0 }, padButtons = [];
 function pollGamepad(dt) {
   padVec.x = 0; padVec.y = 0;
-  if (!navigator.getGamepads || S.mode !== "playing") return;
+  if (!navigator.getGamepads || S.mode !== "playing") { holdRelease("pad"); return; }
   var pad = null, pads = navigator.getGamepads();
   for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
-  if (!pad) return;
+  if (!pad) { holdRelease("pad"); return; }
   function axis(n) {
     var v = pad.axes[n] || 0;
     return Math.abs(v) < 0.18 ? 0 : v;
@@ -15168,7 +15226,9 @@ function pollGamepad(dt) {
   var lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
   var pressed = pad.buttons.map(function (b) { return !!(b && b.pressed); });
   if (lx || ly || rx || ry || pressed.some(Boolean)) setInputMode("gamepad");
-  if (document.body.classList.contains("dialogOpen")) { padButtons = pressed; return; }
+  if (document.body.classList.contains("dialogOpen")) {
+    holdRelease("pad"); padButtons = pressed; return;
+  }
   padVec.x = lx; padVec.y = ly;
   if (rx || ry) look(rx * dt * 430, ry * dt * 300);
   function tapped(n) { return pressed[n] && !padButtons[n]; }
@@ -15176,7 +15236,8 @@ function pollGamepad(dt) {
       canBowAim()) startBowDraw("pad");
   else if (typeof bowAim !== "undefined" && !pressed[7] && bowDrawing() &&
       bowAim.source === "pad") releaseBowDraw();
-  if (tapped(0)) interact();
+  if (pressed[0]) holdPress("pad"); else holdRelease("pad");
+  if (tapped(0)) { interact(); armHold(); }
   else if (tapped(1)) {
     if (typeof bowAim !== "undefined" && bowDrawing()) cancelBowDraw();
     else jump();
@@ -15240,22 +15301,31 @@ $("btnAgain").addEventListener("click", function () {
   openRestartDialog();
   initAudio();
 });
+var btnActHandled = false;   // pointerdown acted; the click is spent
 $("btnAct").addEventListener("pointerdown", function (e) {
   initAudio();
+  btnActHandled = true;
+  holdPress("touch");
   if (typeof bowAim !== "undefined" && canBowAim() &&
       S.nearAction && S.nearAction.kind === "shoot") {
-    startBowDraw("touch");
-    e.preventDefault();
+    startBowDraw("touch");   // the bow hold-draw, unchanged
+    IA.HoldAction.stop(holdState);
+  } else {
+    interact();
+    armHold();   // keeping the button down repeats the work
   }
+  e.preventDefault();
 });
 ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
   $("btnAct").addEventListener(ev, function () {
+    holdRelease("touch");
     if (typeof bowAim !== "undefined" && bowDrawing() &&
         bowAim.source === "touch") releaseBowDraw();
   });
 });
 $("btnAct").addEventListener("click", function () {
   initAudio();
+  if (btnActHandled) { btnActHandled = false; return; }
   /* The hold already drew and loosed; the click after it is spent. */
   if (typeof bowAim !== "undefined" &&
       performance.now() - bowAim.releasedAt < 350) return;
@@ -17438,6 +17508,7 @@ function update(dt, tNow) {
   lookAtParts(dt);
   updateTorch(dt, tNow);
   nearestInteract();
+  stepHoldAction(moving.wants);
   orbitCam(dt, tNow, false);
   updateSky();
   var camWater = waterLevelAt(camera.position.x, camera.position.z);
