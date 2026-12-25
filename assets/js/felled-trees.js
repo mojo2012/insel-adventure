@@ -9,7 +9,7 @@
 
   function create(THREE, game) {
     var {
-      cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, smoothNormals, TRUNK_SHAPES,
+      cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, smoothNormals, TRUNK_SHAPES, stumpPiece,
       trunkBend, trunkPiece, trunkRadius, isBirch, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
       treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding,
       noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
@@ -70,6 +70,7 @@
     function setTreeVisible(tree, visible) {
       tree.entries.forEach(function (e) {
         e.ox = 0; e.oz = 0;
+        if (e.part === "treeSoil") return;   // stays around the stump
         if (e.mesh) writeEntry(e, visible ? 1 : 0.0001);
       });
       if (tree.collider) tree.collider.dead = !visible;
@@ -93,14 +94,14 @@
       else if (part === "birchBranch") made = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
       else if (part === "canopyBirch") made = nature.birchLeafMaterial();
       else if (part === "canopyWillow") made = nature.willowLeafMaterial();
-      else if (part === "pineTrunk") made = new THREE.MeshLambertMaterial({ map: nature.pineBark.map, bumpMap: nature.pineBark.bump, bumpScale: 4 });
+      else if (part === "pineTrunk" || part === "pineBranch") made = new THREE.MeshLambertMaterial({ map: nature.pineBark.map, bumpMap: nature.pineBark.bump, bumpScale: 4 });
       else if (part === "trunk" || part === "branch") made = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
       else if (part === "palmTrunk") made = new THREE.MeshLambertMaterial({ map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 });
       else if (part === "frond") made = nature.frondMaterial();
       else if (part === "cut") made = new THREE.MeshLambertMaterial({ map: cutWoodTexture() });
       else if (FADE_PARTS[part]) made = nature.leafMaterial();
       else made = game.PARTS[part].material;
-      if (/^(trunk|pineTrunk|branch)$/.test(part)) InselAdventure.NatureModels.weathered(made);
+      if (/^(trunk|pineTrunk|branch|pineBranch)$/.test(part)) InselAdventure.NatureModels.weathered(made);
       return (_felledMats[part] = made);
     }
     function felledMesh(part, geo, matrices, colors) {
@@ -216,7 +217,7 @@
       var radial = trunk.part === "palmTrunk" ? 10 : 9, white = new THREE.Color(0xffffff);
       /* Lightning leaves the wood charred. */
       if (wild === STRUCK) { trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42); }
-      rec.stump.add(felledMesh(trunk.part, trunkPiece(shape, 0, cut, radial, 6), [trunk.matrix], [trunk.color]),
+      rec.stump.add(felledMesh(trunk.part, stumpPiece(shape, cut, radial, 6), [trunk.matrix], [trunk.color]),
         felledMesh("cut", wild ? splinters(shape, cut, size, tree.x) : cutFace(true), [trunk.matrix], [white]));
       scene.add(rec.stump);
       rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3, top: function () { return hinge.y; } }));
@@ -235,7 +236,7 @@
       rec.trunkPart = trunk.part; rec.trunkColor = trunk.color; rec.cutWhite = white;
       var groups = {}, crown = 0, at = new THREE.Vector3(), scale = new THREE.Vector3();
       parts.forEach(function (p) {
-        if (p === trunk || isTreeFruit(p.part)) return;
+        if (p === trunk || p.part === "treeSoil" || isTreeFruit(p.part)) return;
         var g = groups[p.part] = groups[p.part] || { m: [], c: [] };
         g.m.push(intoLog.clone().multiply(p.matrix)); g.c.push(p.color);
         p.matrix.decompose(at, turn, scale);

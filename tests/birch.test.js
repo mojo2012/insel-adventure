@@ -31,7 +31,7 @@ test("birches grow in moist groves near fresh water, not on dry or high ground",
   // Both rendering paths draw the white birch trunk.
   const app = require("./app-source.js").appSource;
   assert.match(app, /birchTrunk/);
-  assert.match(app, /push\(birch \? "birchTrunk"/);
+  assert.match(app, /trunkPart = birch \? "birchTrunk"/);
   assert.match(app, /addInstance\(birch \? "birchTrunk"/);
   assert.match(read("assets/js/nature-models.js"), /birchBarkTextures/);
 });

@@ -83,6 +83,7 @@
         var shakeOff = Math.sin(tNow * 34 + shTree.id) * 0.055 * shTree.s * sway;
         var shakeOffZ = Math.cos(tNow * 29 + shTree.id * 1.7) * 0.04 * shTree.s * sway;
         shTree.entries.forEach(function (e) {
+          if (e.part === "treeSoil") return;
           var part = e.part === "trunk" || e.part === "palmTrunk" ? 0.35
             : e.part === "branch" ? 0.7 : 1;
           e.ox = shakeOff * part;

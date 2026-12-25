@@ -48,9 +48,19 @@
       birchBranch: { top: 0.007, base: 0.052, flare: 0.35, bend: 0.20, ridge: 0.03 },
       branch: { top: 0.022, base: 0.072, flare: 0.3, bend: 0.16, ridge: 0.10 }
     };
+    /* A trunk does not end where the crown sits on it: it runs out to a point
+       inside, this much of its height further up. Without it a climber looks
+       into an open tube, and a dead tree ends like a pipe. */
+    var TIP = 0.14, TIP_RINGS = [1.035, 1.075, 1.11, 1 + TIP];
+    /* On a slope the ground falls away below the foot, so a trunk goes on
+       underground, by this much of its height. */
+    var FOOT = 0.35;
     /* Sideways offset of the trunk axis. Palms lean out low and then grow
        upright; other trunks curve toward the tip. */
     function trunkBend(shape, y) {
+      if (y < 0) return 0;
+      /* The last bit is gnarled. */
+      if (y > 1) return shape.bend * y * y + shape.top * 1.1 * Math.sin((y - 1) / TIP * 4);
       return shape.bend * (shape.palm ? y * (1.75 - 0.75 * y) : y * y);
     }
     /* Trunk/branch between two heights (fractions of the whole). A felled tree's
@@ -63,15 +73,15 @@
       var p = g.attributes.position, uv = g.attributes.uv;
       for (var i = 0; i < p.count; i++) {
         var x = p.getX(i), at = p.getY(i), y = lerp(y0, y1, rings.length ? rings[Math.round(at * segs)] : at), z = p.getZ(i), ang = Math.atan2(z, x);
-        var f = trunkRadius(shape, y) + lerp(shape.base, shape.top, y) *
+        var f = trunkRadius(shape, y) + (y > 1 ? trunkRadius(shape, y) : lerp(shape.base, shape.top, Math.max(0, y))) *
           (shape.ridge * Math.sin(ang * 5 + y * 3.1) + shape.ridge * 0.6 * Math.sin(ang * 9 - y * 5.3));
         /* Roots run out from the foot in uneven ridges. */
         if (shape.roots) {
-          var low = Math.pow(Math.max(0, 1 - y / 0.16), 2.4);
+          var low = Math.pow(Math.max(0, 1 - Math.max(0, y) / 0.16), 2.4);
           f += shape.base * shape.roots * low * (Math.pow(0.5 + 0.5 * Math.sin(ang * 4 + 1.3), 2) + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(ang * 3 - 0.8), 3) - 0.25);
         }
         p.setXYZ(i, x * f + trunkBend(shape, y), y, z * f);
-        uv.setY(i, y);
+        uv.setY(i, y > 1 ? 2 - y : Math.abs(y));
       }
       return smoothNormals(g);
     }
@@ -97,8 +107,53 @@
       return InselAdventure.MeshTools.mergeParts(THREE, parts);
     }
     function trunkRadius(shape, y) {
+      if (y < 0) y = 0;
+      if (y > 1) return shape.top * Math.max(0.06, 1 - Math.pow((y - 1) / TIP, 0.8));
       return lerp(shape.base, shape.top, y) *
         (1 + shape.flare * Math.pow(Math.max(0, 1 - y * (shape.palm ? 9 : 3)), 2.2));
+    }
+    /** Width scale of a limb leaving a trunk at a height (0..1): never thicker
+        than the wood it grows from, or its open end would stick out of it. */
+    function limbWidth(trunk, trunkWide, at, wanted, limb) {
+      var foot = TRUNK_SHAPES[trunk], arm = TRUNK_SHAPES[limb === "birchBranch" ? "birchBranch" : "branch"];
+      return Math.min(wanted, 0.62 * lerp(foot.base, foot.top, at) * trunkWide / trunkRadius(arm, 0));
+    }
+    /** Lower end of a felled trunk, with what is underground. */
+    function stumpPiece(shape, cut, radial, rings) {
+      var from = FOOT / (FOOT + cut), at = [0];
+      for (var i = 0; i <= rings; i++) at.push(lerp(from, 1, i / rings));
+      return trunkPiece(shape, -FOOT, cut, radial, at);
+    }
+    /** Loose earth around the foot of a tree on a slope: a flat, uneven mound of
+        radius 1 whose edge frays out (vertex alpha, see PitModel.soil). */
+    function makeMoundGeo() {
+      var rings = [0, 0.35, 0.6, 0.8, 0.92, 1.06], around = 20, pos = [], uv = [], col = [], index = [];
+      rings.forEach(function (r, j) {
+        for (var i = 0; i <= around; i++) {
+          var a = i / around * 6.28318, wide = r * (1 + 0.10 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5 + 4)), x = Math.cos(a) * wide, z = Math.sin(a) * wide;
+          var lump = 0.03 * Math.sin(x * 7 + 1) * Math.sin(z * 6 + 2), tone = 0.85 + 4 * lump;
+          pos.push(x, 0.15 * Math.pow(Math.max(0, 1 - r * r), 0.8) + lump * (1 - r) - (r > 1 ? 0.06 : 0), z);
+          uv.push(x * 1.6, z * 1.6);
+          col.push(0.30 * tone, 0.225 * tone, 0.145 * tone, r > 1 ? 0 : r > 0.9 ? 1 : 6);   // the soil picture itself is full of holes, only the edge may show them
+          if (j && i) { var b = j * (around + 1) + i, c = b - around - 1; index.push(c - 1, c, b - 1, c, b, b - 1); }
+        }
+      });
+      var g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
+      g.setIndex(index);
+      return smoothNormals(g);
+    }
+    /** Where the mound of a trunk of this width scale lies, or null on gentle ground. */
+    function moundAt(ground, x, z, trunkWide) {
+      var r = Math.max(0.6, trunkWide * 0.95), e = r * 0.7;
+      var dx = (ground(x + e, z) - ground(x - e, z)) / (2 * e), dz = (ground(x, z + e) - ground(x, z - e)) / (2 * e), slope = Math.hypot(dx, dz);
+      if (slope < 0.3) return null;
+      /* Earth creeps downhill. */
+      var mx = x - dx / slope * r * 0.2, mz = z - dz / slope * r * 0.2;
+      return { x: mx, y: ground(mx, mz), z: mz, r: r,
+        q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dx, 1, -dz).normalize()) };
     }
     /* Apple with stem; body tinted red per instance, stem brown via vertex colour. */
     function makeAppleGeo() {
@@ -155,12 +210,13 @@
       // kind (streamed, detailed, palm, apple, planted, giant, falling)
       // shares these geometries, so all of them slim down together while
       // heights, crown size and crown anchoring stay unchanged.
-      trunk: trunkPiece(TRUNK_SHAPES.trunk, 0, 1, 18, [0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1]),
-      pineTrunk: trunkPiece(TRUNK_SHAPES.pineTrunk, 0, 1, 16, [0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1]),
+      trunk: trunkPiece(TRUNK_SHAPES.trunk, 0, 1, 18, [-FOOT, 0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1].concat(TIP_RINGS)),
+      pineTrunk: trunkPiece(TRUNK_SHAPES.pineTrunk, 0, 1, 16, [-FOOT, 0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1].concat(TIP_RINGS)),
       palmTrunk: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 10, 12),
+      mound: makeMoundGeo(),
       branch: treeLimb(),
-      birchTrunk: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 12, [0, 0.03, 0.07, 0.13, 0.28, 0.45, 0.64, 0.82, 1]),
-      birchTrunkFar: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 5, 2),
+      birchTrunk: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 12, [-FOOT, 0, 0.03, 0.07, 0.13, 0.28, 0.45, 0.64, 0.82, 1].concat(TIP_RINGS)),
+      birchTrunkFar: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 5, [-FOOT, 0, 0.5, 1, 1 + TIP]),
       birchBranch: birchLimb(6, 5, true),
       birchBranchFar: birchLimb(3, 2, false),
       canopyBirch: nature.geo.canopyBirch,
@@ -173,7 +229,7 @@
       canopyBig: nature.geo.canopyBig,
       pine: nature.geo.pine,
       // Far twins with the same bend, flare and outline, fewer triangles.
-      trunkFar: trunkPiece(Object.assign({}, TRUNK_SHAPES.trunk, { flare: 0.10, roots: 0 }), 0, 1, 5, 1),
+      trunkFar: trunkPiece(Object.assign({}, TRUNK_SHAPES.trunk, { flare: 0.10, roots: 0 }), 0, 1, 5, [-FOOT, 0, 1, 1 + TIP]),
       palmTrunkFar: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 6, 5),
       branchFar: trunkPiece(TRUNK_SHAPES.branch, 0, 1, 4, 1),
       canopyMid: nature.geo.canopyMid,
@@ -192,7 +248,7 @@
     Object.assign(treeGeo, InselAdventure.FruitTrees.geometries(THREE));
 
     return {
-      treeTex, smoothNormals, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, treeGeo
+      treeTex, smoothNormals, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo
     };
   }
 

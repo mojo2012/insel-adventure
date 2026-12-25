@@ -9,7 +9,7 @@
   function create(THREE, game) {
     var {
       reducedMotion, mat, _up, pParts, ITEMS, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
-      refreshHUD, bumpChip
+      refreshHUD, bumpChip, isNight
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -79,16 +79,12 @@
       var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.52, 7), mat(0x5a3d26, 1, true));
       var head = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.024, 0.13, 9), mat(0x1e1712, 1, true));
       stick.position.y = 0.12; head.position.y = 0.40;
-      var cv = document.createElement("canvas"); cv.width = 64; cv.height = 128;
-      var c = cv.getContext("2d");
-      for (var i = 0; i < 40; i++) {
-        var f = i / 40, grad = c.createRadialGradient(32, 96 - f * 78, 0, 32, 96 - f * 78, 26 * (1 - f) + 3);
-        grad.addColorStop(0, "rgba(255," + Math.round(235 - f * 130) + "," + Math.round(150 - f * 130) + ",.22)"); grad.addColorStop(1, "rgba(255,90,10,0)");
-        c.fillStyle = grad; c.fillRect(0, 0, 64, 128);
-      }
-      var flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-      flame.position.y = 0.56; flame.scale.set(0.24, 0.44, 1);
-      g.add(stick, head, flame);
+      /* The burning top of the wrapped head. */
+      var ember = new THREE.Mesh(new THREE.SphereGeometry(0.031, 9, 5, 0, 6.2832, 0, 1.5708), new THREE.MeshBasicMaterial({ color: 0xff8a2c }));
+      ember.position.y = 0.462; ember.scale.y = 0.55;
+      var flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: reducedMotion });
+      flame.mesh.position.y = 0.455;
+      g.add(stick, head, ember, flame.mesh);
       g.position.set(-0.022, -0.108, 0);   // in the fist
       g.visible = false;
       g.userData.flame = flame;
@@ -97,6 +93,7 @@
     })();
     function setTorch(on) {
       S.torch = on ? TORCH_SECONDS : 0;
+      if (on) torchModel.userData.flame.reset();
       torchModel.visible = pParts.leftFistMesh.visible = !!on;
       pParts.leftOpenMesh.visible = !on;
     }
@@ -133,11 +130,12 @@
         }
       }
       if (S.torch > 0) {
-        var flicker = reducedMotion ? 1 : 0.90 + 0.07 * Math.sin(tNow * 11.3) + 0.05 * Math.sin(tNow * 23.7 + 1);
         holdTorchUpright();
-        torchModel.userData.flame.getWorldPosition(torchAt);
-        torchModel.userData.flame.scale.set(0.24 * flicker, 0.44 * (2 - flicker), 1);
-        out[0] = torchAt.x; out[1] = torchAt.y + 0.1; out[2] = torchAt.z; out[3] = 3.4 * flicker * Math.min(1, S.torch / 20 + 0.35);
+        /* Under the ground there is no wind; the last seconds burn low. */
+        var flame = torchModel.userData.flame, day = places.daylight(), wind = 0.13 * game.sky.weatherNow.wind * Math.min(1, day * 2), power = Math.min(1, S.torch / 20 + 0.35);
+        var flicker = flame.update(dt, { power: power, night: isNight() ? 1 : 1 - day, windX: game.sky.windDir.x * wind, windZ: game.sky.windDir.z * wind });
+        flame.mesh.getWorldPosition(torchAt);
+        out[0] = torchAt.x; out[1] = torchAt.y + 0.2; out[2] = torchAt.z; out[3] = 3.4 * flicker * power;
       } else out[3] = 0;
       var dark = places.daylight() < 0.16;
       if (dark && !darkHint && !(S.torch > 0)) toast((S.inv.torch || 0) > 0

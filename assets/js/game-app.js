@@ -54,6 +54,21 @@ function showLoading(pct, label) {
   $("loadingOverlay").classList.add("open");
 }
 function hideLoading() { $("loadingOverlay").classList.remove("open"); }
+/* The papers of closed dialogs: a browser only fetches a CSS picture once its
+   box is shown, so a dialog would open as bare writing over the game. */
+var paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear",
+  "planks", "scrap", "strip", "tab0", "tab1", "tab2", "tab3", "slip", "label", "chip", "belt", "patch"].map(function (name) {
+  var picture = new Image();
+  picture.src = "assets/ui/" + name + ".webp";
+  return picture;
+});
+/** Wait until the papers can be shown, but never longer than a few seconds. */
+function papersReady() {
+  return Promise.race([
+    Promise.all(paperPictures.map(function (picture) { return picture.decode().catch(function () {}); })),
+    new Promise(function (resolve) { setTimeout(resolve, 4000); })
+  ]);
+}
 /** Paint the bar, then let the next block of generation run. */
 function loadStep(pct, label) {
   setLoad(pct, label);
@@ -374,7 +389,7 @@ var instancing = IA.Instancing.create(THREE, {
   get forest() { return forest; }, get fading() { return fading; }
 });
 var forest = IA.ForestStreaming.create(THREE, {
-  config, terrain, D, H, scene, phone, get softwareRenderer() { return softwareRenderer; }, TREE_LOD: instancing.TREE_LOD,
+  limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, config, terrain, D, H, scene, phone, get softwareRenderer() { return softwareRenderer; }, TREE_LOD: instancing.TREE_LOD,
   lodNeeded: instancing.lodNeeded, get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, qDir: instancing.qDir,
   setTint: instancing.setTint, tinted: instancing.tinted, treeFormAt: instancing.treeFormAt, rockWithin: instancing.rockWithin,
   get planting() { return planting; }, get fading() { return fading; }, get riverside() { return riverside; }, get cliffs() { return cliffs; },
@@ -385,7 +400,7 @@ await loadStep(46, "Wald wird gepflanzt …");
 var planting = IA.TreePlanting.create(THREE, {
   smooth, mulberry, get rng() { return rng; }, config, D, H, LAKES, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, islandPoint, moisture,
   pathDirection, riverInfo, inLake, groundH, groundSlope, groundBaseY, shoreDistance, palmHabitatAt, coastalPalmBandAt, siteTaken: ground.siteTaken,
-  TRUNK_SHAPES: shapes.TRUNK_SHAPES, treeGeo: shapes.treeGeo, qEuler: instancing.qEuler, qDir: instancing.qDir, tinted: instancing.tinted,
+  TRUNK_SHAPES: shapes.TRUNK_SHAPES, limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, treeGeo: shapes.treeGeo, qEuler: instancing.qEuler, qDir: instancing.qDir, tinted: instancing.tinted,
   treeFormAt: instancing.treeFormAt, RIPE_NUT: instancing.RIPE_NUT, GREEN_NUT: instancing.GREEN_NUT, instanceBatcher: instancing.instanceBatcher,
   addInstance: instancing.addInstance, collisionGrid: instancing.collisionGrid, addCollider: instancing.addCollider,
   rockWithin: instancing.rockWithin, get stones() { return stones; }
@@ -996,7 +1011,7 @@ var finds = IA.FindsAndTorch.create(THREE, {
   reducedMotion, mat, _up: instancing._up, pParts, ITEMS: resources.ITEMS, places, S, initAudio: sound.initAudio, noiseBurst: sound.noiseBurst,
   sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, recordDiscovery: logbook.recordDiscovery,
   toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() { return work; }, get saving() { return saving; },
-  get input() { return input; }
+  get input() { return input; }, get sky() { return sky; }, isNight
 });
 var angling = IA.Fishing.create(THREE, {
   clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,
@@ -1072,7 +1087,7 @@ function updateBursts(dt) {
 var felling = IA.FelledTrees.create(THREE, {
   cutWoodTexture: riverside.cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera,
   get softwareRenderer() { return softwareRenderer; }, tire, photoScans, nature, siteTaken: ground.siteTaken, treeTex: shapes.treeTex,
-  smoothNormals: shapes.smoothNormals, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend, trunkPiece: shapes.trunkPiece,
+  smoothNormals: shapes.smoothNormals, TRUNK_SHAPES: shapes.TRUNK_SHAPES, stumpPiece: shapes.stumpPiece, trunkBend: shapes.trunkBend, trunkPiece: shapes.trunkPiece,
   trunkRadius: shapes.trunkRadius, get PARTS() { return instancing.PARTS; }, isBirch: instancing.isBirch, hammerRockGrid: instancing.hammerRockGrid,
   updateHammerRock: instancing.updateHammerRock, writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid,
   rockWithin: instancing.rockWithin, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid,
@@ -2101,6 +2116,7 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+await papersReady();
 await loadStep(100, "Bereit!");
 islandReady = true;
 hideLoading();

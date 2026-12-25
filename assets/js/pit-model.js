@@ -348,8 +348,11 @@
     return disc;
   }
 
+  /** Earth for other models: vertex alpha below 1 frays it into crumbs. */
+  function soil(THREE) { return materials(THREE).soil.clone(); }
+
   InselAdventure.PitModel = {
-    RADIUS: RADIUS, DEPTH: DEPTH, create: create, seedling: seedling,
+    RADIUS: RADIUS, DEPTH: DEPTH, create: create, seedling: seedling, soil: soil,
     waterSurface: waterSurface
   };
 })(typeof window !== "undefined" ? window : globalThis);
