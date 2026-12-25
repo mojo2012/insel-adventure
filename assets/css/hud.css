@@ -1,0 +1,140 @@
+/*
+ * What is on screen while playing, in the look of the field book: numbers and
+ * hints are written on slips of paper, tools hang on a leather belt. Colours
+ * and fonts come from fieldbook.css, sizes and places from index.html, the
+ * pictures from tools/bake-paper.py. Nothing here blurs or filters large
+ * areas, because it is drawn over the moving game.
+ */
+
+/* ---------- slips of paper ---------- */
+#vitals, #clock, #compass, #waypointHud, #toast, #warn, #prompt, #mpHud, #saveNote, #craftHome #craftPanel,
+#btnMultiplayer, #btnSettings, #btnHelp, #updateNotice, .abtn {
+  border: 1px solid transparent; border-image: url(../ui/slip.webp) 30 fill / 20px / 4px stretch; border-radius: 0;
+  background: none; box-shadow: none; color: var(--ink); font-family: var(--serif);
+}
+/* One line needs a picture of its own shape, or the paper looks squeezed. */
+#clock, #compass, #waypointHud, #warn, #prompt, #saveNote, #btnMultiplayer, .abtn { border-image: url(../ui/label.webp) 24 33 fill / 16px 22px / 4px stretch; }
+#btnSettings, #btnHelp { border-image: url(../ui/chip.webp) 27 fill / 18px / 4px stretch; }
+#warn, #prompt { padding: 8px 20px; }
+#toast { font-size: 19px; line-height: 1.25; font-weight: 700; }
+#warn { color: #1d3557; font-size: 17px; font-weight: 700; }
+#prompt { font-size: 16px; font-weight: 400; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 98px); }
+#prompt.show { opacity: 1; }
+#prompt b { color: var(--red); }
+#prompt .lack { color: var(--red); font-weight: 700; }
+#saveNote { font: 13px/1.3 var(--typed); padding: 5px 12px 3px; }
+#mpHud { font-size: 15px; font-weight: 700; padding: 8px 14px; }
+#mpHud .mpHudChat { font-weight: 400; color: var(--soft); }
+
+/* ---------- vitals: bars hatched with coloured pencils ---------- */
+#vitals { width: 212px; padding: 13px 15px 11px 14px; }
+.vital svg { filter: sepia(.35) saturate(1.3) brightness(.55) contrast(1.15); }
+.vital .bar { height: 13px; border: 1.5px solid var(--ink); border-radius: var(--drawn); background: rgba(36,26,18,.08); box-shadow: none; }
+.vital .fill { --pencil: #a02a1e; border-radius: 0; }
+#vitals .fill { background: repeating-linear-gradient(112deg, var(--pencil) 0 3.2px, transparent 3.2px 5px), color-mix(in srgb, var(--pencil) 38%, transparent); }
+#hungerFill { --pencil: #b06a12; }
+#thirstFill { --pencil: #1f5a80; }
+#staminaFill { --pencil: #4c6b22; }
+#breathFill { --pencil: #1f7580; }
+.vital .num { font: 15px/1 var(--typed); padding-top: 3px; }
+.vital.low .num { color: var(--red); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 2.5px var(--red); } }
+
+/* ---------- compass: a paper scale running past a red pencil mark ---------- */
+#compass { height: 38px; border-image-outset: 4px 20px; }
+body[data-dialog="storage"] #compass { border-image-outset: 4px 0; }
+body[data-dialog="storage"] #clock { max-width: min(370px, calc(100vw - 24px)); }
+#compassStrip { height: 36px; background: repeating-linear-gradient(90deg, var(--ink) 0 1.2px, transparent 1.2px 11.875px) 23.2px 100% / 100% 6px no-repeat; }
+#compassStrip span { position: relative; line-height: 35px; font: 13px/34px var(--typed); letter-spacing: 0; color: var(--soft); }
+#compassStrip span.cardinal { font: 700 19px/31px var(--serif); color: var(--ink); }
+#compassStrip span:nth-child(8n+1) { color: var(--red); }
+#compass::after { top: 1px; border: 5px solid transparent; border-top: 8px solid var(--red); }
+
+/* ---------- clock and way to the goal ---------- */
+#clock { top: max(55px, calc(env(safe-area-inset-top) + 43px)); padding: 6px 14px 3px; font: 14px/1.3 var(--typed); }
+#clock .dot { width: 11px; height: 11px; margin-top: -3px; border: 1.5px solid var(--ink); background: #c98a1c; box-shadow: none; }
+/* At night the sun becomes a crescent. */
+#clock.night .dot { background: none; border: 0; box-shadow: inset 3.5px -1.5px 0 0 #1d3557; }
+#waypointHud { top: calc(max(12px, env(safe-area-inset-top)) + 77px); font-size: 17px; font-weight: 700; }
+#waypointArrow, #waypointHud.arrived #waypointArrow { color: var(--red); }
+#waypointHud.arrived { color: #3d5a1c; }
+
+/* ---------- leather belt with the tools ---------- */
+#toolbelt {
+  --stitch: repeating-linear-gradient(90deg, rgba(214,184,132,.62) 0 6px, transparent 6px 11px);
+  padding: 12px 13px; border: 1px solid transparent; border-image: url(../ui/belt.webp) 25 fill / 20px / 4px stretch; border-radius: 0; box-shadow: none;
+  background: var(--stitch) 9px 5px / calc(100% - 18px) 1.5px no-repeat, var(--stitch) 9px calc(100% - 6px) / calc(100% - 18px) 1.5px no-repeat;
+}
+.toolSlot { border: 1.5px solid rgba(0,0,0,.42); border-radius: 7px; background: rgba(14,8,4,.38); box-shadow: inset 0 3px 6px rgba(0,0,0,.45), 0 1px 0 rgba(214,184,132,.2); }
+.toolSlot svg { filter: sepia(.28); }
+.toolSlot:hover { border-color: rgba(214,184,132,.8); }
+/* In the hand: a paper tag lies behind it, circled in red. */
+.toolSlot.equipped { border: 2.5px solid var(--red); border-radius: var(--drawn); background: #cdbb90; box-shadow: 0 2px 5px rgba(0,0,0,.5); }
+.toolSlot .tkey, .railBtn .tkey { padding: 2px 4px 0; border: 0; border-radius: 1px; background: #cdbb90; color: var(--ink); font: 11px/1 var(--typed); }
+.toolSlot .tkey { top: 1px; left: 1px; }
+.toolSlot.equipped .tkey { background: var(--red); color: var(--light); }
+
+/* ---------- leather patches: build, inventory, logbook ---------- */
+.railBtn { border: 1px solid transparent; border-image: url(../ui/patch.webp) 33 fill / 20px / 4px stretch; border-radius: 0; background: none; box-shadow: none; }
+.railBtn svg { filter: sepia(.28); }
+.railBtn .tkey { top: 4px; right: 4px; }
+.railBtn:hover { filter: brightness(1.2); }
+.railBtn.active { border: 1px solid transparent; border-image: url(../ui/slip.webp) 30 fill / 18px / 3px stretch; background: none; box-shadow: none; }
+
+/* ---------- buttons at the top right ---------- */
+#btnMultiplayer { font-size: 17px; font-weight: 700; }
+#btnSettings, #btnHelp { color: var(--ink); font-weight: 700; font-size: 25px; }
+:is(#btnMultiplayer, #btnSettings, #btnHelp, #updateNotice):hover { filter: brightness(1.1); }
+#btnMultiplayer.live { background: none; color: #3d5a1c; }
+#btnHelp[aria-expanded="true"], #btnSettings[aria-expanded="true"] { background: none; color: var(--red); }
+#updateNotice { font-size: 15px; }
+#updateNotice b { color: var(--red); }
+
+/* ---------- what is being made ---------- */
+#craftHome .craftHead svg, #craftHome .craftQueued svg { filter: sepia(.7) brightness(.72) contrast(1.15); }
+#craftHome .craftName { font-size: 16px; font-weight: 700; }
+#craftHome .craftHead .craftName span { font-size: 13.5px; font-weight: 400; color: var(--soft); }
+#craftHome .craftPct { font: 15px/1 var(--typed); color: var(--red); }
+#craftHome .craftBar { border: 1.5px solid var(--ink); border-radius: var(--drawn); background: rgba(36,26,18,.08); box-shadow: none; }
+#craftHome .craftFill { border-radius: 0; background: repeating-linear-gradient(112deg, var(--red) 0 3.2px, transparent 3.2px 6px); }
+#craftHome .craftQueued { border: 0; border-top: 1.2px solid var(--line); border-radius: 0; background: none; }
+#craftHome .craftCancel { border: 0; background: none; color: var(--red); font-size: 19px; }
+
+/* ---------- touch: buttons and joystick ---------- */
+.abtn { font-weight: 700; }
+.abtn.ready { border: 1px solid transparent; border-image: url(../ui/strip.webp) 24 44 fill / 15px 26px / 4px stretch; background: none; color: var(--light); }
+#joy { border: 0; background: radial-gradient(circle, rgba(36,26,18,.16) 0 56%, rgba(36,26,18,.5) 57% 100%); box-shadow: inset 0 0 0 2px rgba(214,184,132,.55), inset 0 0 0 5px rgba(36,26,18,.4); }
+#joyKnob { background: radial-gradient(circle at 38% 32%, #8a5f3c, #4a2f1e 75%); box-shadow: 0 3px 9px rgba(0,0,0,.55), inset 0 0 0 2px rgba(214,184,132,.5); }
+
+/* ---------- small print ---------- */
+#fpsCounter { border: 0; background: rgba(36,26,18,.5); font-family: var(--typed); font-weight: 400; padding-top: 5px; }
+#buildInfo { font-family: var(--typed); }
+
+@media (max-width: 700px) {
+  #vitals { width: 162px; padding: 11px 12px 9px; }
+  #mpHud { font-size: 14px; }
+  #clock { max-width: min(172px, calc(100vw - 206px)); padding: 7px 12px 4px; font-size: 13px; line-height: 1.25; }
+  #toast, #warn, #prompt { font-size: 15.5px; padding: 8px 14px; }
+  #toast { max-height: 112px; }
+  /* Below the clock, which may need three lines. */
+  #craftHome { top: calc(max(12px, env(safe-area-inset-top)) + 184px); }
+  #btnMultiplayer { font-size: 15px; padding: 8px 12px; }
+  #toolbelt { padding: 10px 9px; }
+  #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 90px); }
+  .toolSlot { width: min(48px, calc((100vw - 74px) / 8)); }
+}
+@media (max-height: 520px) and (min-width: 560px) {
+  #vitals { width: 172px; padding: 9px 12px 7px; }
+  .vital { margin: 1px 0; }
+  #clock { font-size: 13px; }
+  #toast, #warn, #prompt { font-size: 15px; padding: 7px 14px; }
+  #toolbelt { padding: 9px; }
+  /* Row three of the stack is not high enough: messages get a place of their own. */
+  body:not([data-dialog="storage"]) :is(#toast, #warn, #prompt) { position: fixed; left: 122px; top: calc(max(12px, env(safe-area-inset-top)) + 150px); max-width: calc(100vw - 380px); }
+  body:not([data-dialog="storage"]) #warn { top: calc(max(12px, env(safe-area-inset-top)) + 206px); }
+  body:not([data-dialog="storage"]) #prompt { top: auto; left: 150px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 82px); }
+}
+@media (max-width: 900px) {
+  #toast.show { transform: none; }
+  #prompt { margin-inline: 0; }
+}

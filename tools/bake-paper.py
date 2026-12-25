@@ -6,8 +6,8 @@ scans: fabric_leather_02.jpg and dark_wooden_planks.jpg from polyhaven.com (CC0)
 
 Every sheet comes as two pictures: the sheet itself, and what the wear rubs
 off ("-wear"): the same paper, visible only along folds, scuffs and torn edges,
-which the page lays over the writing. "note" and "sheet" are cut into nine by
-CSS (border-image), so their folds must run through the edge strips only.
+which the page lays over the writing. "note", "sheet" and the pictures of "hud" are
+cut into nine by CSS (border-image), so their folds must run through the edge strips only.
 All sizes are CSS pixels. Needs numpy, scipy and Pillow.
 """
 import os, sys
@@ -240,11 +240,25 @@ def scraps():
     Canvas(470, 76).put(p, m, 3, 3, shadow=(2, 3, .35)).save("strip", 1.5)
 
 
+def hud():
+    """Slips of three sizes, belt and patch of the display during the game, cut into nine as well."""
+    p, m, _ = paper(256, 120, 91, pad=5, rag=.42, soot=.6, bites=((256, 0, 13, 10),))
+    Canvas(264, 128).put(p, m, 3, 3, shadow=(2, 4, .55)).save("slip", 1.5)
+    p, m, _ = paper(232, 40, 95, pad=3, rag=.24, soot=.4)
+    Canvas(240, 48).put(p, m, 3, 3, shadow=(2, 3, .55)).save("label", 1.5)
+    p, m, _ = paper(48, 48, 98, pad=3, rag=.24, soot=.4)
+    Canvas(56, 56).put(p, m, 3, 3, shadow=(2, 3, .55)).save("chip", 1.5)
+    c, m = leather(720, 72, 17, radius=11, tone=(.42, .33, .30))
+    Canvas(728, 80).put(c, m, 3, 2, shadow=(2, 5, .6)).save("belt", 1.25)
+    c, m = leather(76, 76, 23, radius=13, tone=(.42, .33, .30))
+    Canvas(84, 84).put(c, m, 3, 2, shadow=(2, 4, .55)).save("patch", 1.5)
+
+
 def run(name):
     ALL[name]()
 
 
-ALL = {"planks": planks, "map": map_sheet, "book": book, "note": note, "sheet": sheet, "scraps": scraps}
+ALL = {"planks": planks, "map": map_sheet, "book": book, "note": note, "sheet": sheet, "scraps": scraps, "hud": hud}
 if __name__ == "__main__":
     with Pool() as pool:
         pool.map(run, sys.argv[3:] or list(ALL), 1)

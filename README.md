@@ -127,6 +127,11 @@ book has one page. Papers and planks are pictures in `assets/ui`, made by
 because Firefox refuses font files when the page is opened from disk (licenses
 in `FONT-LICENSES.txt` next to it).
 
+The display during the game follows the same look (`assets/css/hud.css`):
+vitals, clock, compass, hints and buttons are slips of paper, the bars are
+hatched with coloured pencils, the tools hang on a leather belt. Sizes and
+places stay in `index.html`.
+
 Before the start screen, a loading screen with a progress bar covers the
 whole page while the island is generated; the bar advances at the real
 generation steps (terrain, forest, places, wildlife, save game), and the

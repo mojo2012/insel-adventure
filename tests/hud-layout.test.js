@@ -103,3 +103,13 @@ test("narrow and landscape screens keep every panel in its slot", () => {
   assert.match(landscape, /#mpHud \{\s*position: fixed; left: auto; right: 12px; width: 260px;/);
   assert.match(landscape, /#craftHome \{\s*position: fixed; left: auto; right: 12px; width: 260px;/);
 });
+
+test("the display is dressed after the layout and uses pictures that exist", () => {
+  assert.ok(html.indexOf("assets/css/hud.css") > html.indexOf("assets/css/fieldbook.css"));
+  for (const file of ["hud.css", "fieldbook.css"]) {
+    const css = fs.readFileSync(__dirname + "/../assets/css/" + file, "utf8");
+    for (const [, picture] of css.matchAll(/url\(\.\.\/(ui\/[\w-]+\.webp)\)/g)) {
+      assert.ok(fs.existsSync(__dirname + "/../assets/" + picture), picture);
+    }
+  }
+});
