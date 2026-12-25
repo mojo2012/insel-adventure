@@ -1010,7 +1010,7 @@ var finds = IA.FindsAndTorch.create(THREE, {
   reducedMotion, mat, _up: instancing._up, pParts, ITEMS: resources.ITEMS, places, S, initAudio: sound.initAudio, noiseBurst: sound.noiseBurst,
   sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, recordDiscovery: logbook.recordDiscovery,
   toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() { return work; }, get saving() { return saving; },
-  get input() { return input; }
+  get input() { return input; }, get sky() { return sky; }, isNight
 });
 var angling = IA.Fishing.create(THREE, {
   clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,

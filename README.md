@@ -1179,6 +1179,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/rock-work.js` — `RockWork`: mining rock faces, and cutting branches
 - `assets/js/gathering.js` — `Gathering`: picking up, collecting, eating, frogs
   and digging with the trowel
+- `assets/js/torch-flame.js` — `TorchFlame`: the flame of the torch, with halo
+  and sparks; it trails behind the hand and leans with the wind
 - `assets/js/finds-and-torch.js` — `FindsAndTorch`: found relics with their
   cards, and the torch
 - `assets/js/build-placing.js` — `BuildPlacing`: where a building may stand

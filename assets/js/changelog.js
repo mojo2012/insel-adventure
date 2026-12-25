@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Aussehen", title: "Lebendiges Feuer an der Fackel",
+      text: "Die Flamme der Fackel züngelt, reißt ab und sprüht Funken. Sie weht beim Laufen nach hinten, neigt sich im Wind und wird klein, kurz bevor die Fackel abgebrannt ist." },
     { tag: "Verbessert", title: "Bäume, Felsen und Kamera am Hang",
       text: "Äste sind nicht mehr dicker als ihr Stamm und haben dieselbe Rinde. Am Hang reichen Stämme bis in den Boden, mit etwas Erde rundherum. Die Kamera taucht am Hang nicht mehr unter das Gelände, Felsblöcke haben keine offenen Kanten mehr, und beim Klettern bleibt die Krone dicht — nur um dich herum öffnet sich ein Guckloch." },
     { tag: "Verbessert", title: "Das Feldbuch ist besser lesbar",
