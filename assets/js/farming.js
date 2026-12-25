@@ -163,12 +163,16 @@
   }
 
   /**
-   * options: farm, heightAt(x, z), map (soil texture), wind(material).
+   * options: farm, heightAt(x, z), map (soil texture), soil (scan of soil, optional), wind(material).
    * Returns { group, update(x, z, now) }.
    */
   function create(THREE, options) {
     var farm = options.farm, group = new THREE.Group(), CELL = Farm.CELL;
     var soil = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshLambertMaterial({ map: options.map, vertexColors: true }));
+    if (options.soil) {
+      soil.material.map = options.soil.map; soil.material.bumpMap = options.soil.bump; soil.material.bumpScale = 3;
+      soil.material.color.setScalar(0.51 / options.soil.mean[1]);   // as light as the sand before
+    }
     soil.receiveShadow = true; soil.frustumCulled = true; soil.visible = false;
     var stalkGeo = clumpGeometry(THREE);
     var stalkMat = options.wind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));

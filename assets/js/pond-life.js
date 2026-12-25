@@ -254,8 +254,9 @@
 
   /* ---------- Models ---------- */
   /** Floating leaf of radius 1 with its notch, veins and a slightly raised rim. */
-  function padGeometry(THREE) {
-    var pos = [], nor = [], col = [], idx = [], n = 30, rings = [0, 0.35, 0.72, 0.95, 1], gap = 0.20;
+  /** leaf: place of a photographed round leaf on its sheet (PhotoScans.leafUv), optional. */
+  function padGeometry(THREE, leaf) {
+    var pos = [], nor = [], col = [], uv = [], idx = [], n = 30, rings = [0, 0.35, 0.72, 0.95, 1], gap = 0.20;
     rings.forEach(function (f, i) {
       for (var k = 0; k <= n; k++) {
         var a = gap + k / n * (Math.PI * 2 - gap * 2), r = f * (1 + 0.025 * Math.sin(a * 5)), vein = k % 3 === 0 ? 1.22 : 0.96;
@@ -263,11 +264,12 @@
         nor.push(-Math.cos(a) * (i > 2 ? 0.35 : 0), 1, -Math.sin(a) * (i > 2 ? 0.35 : 0));
         /* Green in the middle, reddish at the rim. */
         var rim = smooth(0.7, 1, f);
+        if (leaf) uv.push(mix(leaf[0], leaf[1], 0.47 + Math.sin(a) * f * 0.36), mix(leaf[3], leaf[2], 0.43 + Math.cos(a) * f * 0.34));
         col.push(mix(0.075, 0.16, rim) * vein, mix(0.205, 0.17, rim) * vein, mix(0.040, 0.045, rim) * vein);
         if (i && k < n) { var q = i * (n + 1) + k, p = q - n - 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
       }
     });
-    return InselAdventure.MeshTools.bufferGeometry(THREE, { position: pos, normal: nor, color: col }, idx);
+    return InselAdventure.MeshTools.bufferGeometry(THREE, leaf ? { position: pos, normal: nor, color: col.map(function (v) { return v * 3; }), uv: uv } : { position: pos, normal: nor, color: col }, idx);
   }
   /** Flower of radius 1: whorls of pointed petals around yellow stamens. */
   function flowerGeometry(THREE) {
@@ -369,7 +371,7 @@
   /* ---------- Picture ---------- */
   var MAX_PADS = 900, MAX_FLOWERS = 220, MAX_FROGS = 40;
   /**
-   * options: scene, world, software, onSplash(x, y, z, distance), onCroak(distance).
+   * options: scene, world, software, leafSheet (texture of the photographed leaves, optional), onSplash(x, y, z, distance), onCroak(distance).
    * Returns update(dt, player { x, z, speed, noise }, hour), pond, reset().
    */
   function create(THREE, options) {
@@ -377,6 +379,7 @@
     var group = new THREE.Group();
     options.scene.add(group);
     var padMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    if (options.leafSheet) padMat.map = options.leafSheet;
     var flowerMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     var frogMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 });
     frogMat.onBeforeCompile = function (shader) {
@@ -388,7 +391,7 @@
       group.add(mesh);
       return mesh;
     }
-    var pads = pool(padGeometry(THREE), padMat, MAX_PADS), flowers = pool(flowerGeometry(THREE), flowerMat, MAX_FLOWERS);
+    var pads = pool(padGeometry(THREE, options.leafSheet && InselAdventure.PhotoScans.leafUv("round", 0)), padMat, MAX_PADS), flowers = pool(flowerGeometry(THREE), flowerMat, MAX_FLOWERS);
     var frogGeo = frogGeometry(THREE), stretch = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FROGS), 1);
     stretch.setUsage(THREE.DynamicDrawUsage);
     frogGeo.setAttribute("aStretch", stretch);

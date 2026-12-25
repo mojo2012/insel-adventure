@@ -624,8 +624,10 @@
     var size = 1.55 / Math.sqrt(billows);
     for (i = 0; i < billows; i++) {
       var y = 1 - (i + 0.5) / billows * 2, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + (r() - 0.5) * 0.7;
-      var axis = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring), round = size * (0.84 + r() * 0.36);
-      var middle = axis.clone().multiplyScalar(0.98 - round * 0.72 - cardSize * 0.26 - r() * 0.10), own = 0.92 + r() * 0.16;
+      var axis = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring), round = size * (0.70 + r() * 0.52);
+      /* Limbs reach out unevenly, and little hangs below the middle. */
+      var reach = (0.70 + 0.50 * hash(i, billows, seed)) * mix(0.74, 1, smooth(-0.9, 0.0, y));
+      var middle = axis.clone().multiplyScalar((0.98 - round * 0.72 - cardSize * 0.26 - r() * 0.10) * reach), own = 0.92 + r() * 0.16;
       for (k = 0; k < boughs; k++) {
         /* From the middle of the billow to its rim. */
         var tilt = Math.sqrt((k + 0.4) / boughs) * 1.75, turn = k * 2.39996 + r() * 0.6;
@@ -746,18 +748,19 @@
     for (s = 0; s < 6; s++) {
       /* The trunk goes on inside: one texel, tinted brown. */
       var a0 = s / 6 * Math.PI * 2, a1 = (s + 1) / 6 * Math.PI * 2;
-      var i0 = b.vertex([Math.cos(a0) * 0.11, 0.08, Math.sin(a0) * 0.11], [Math.cos(a0), 0.2, Math.sin(a0)], 0.25, 0.75, [0.34, 0.13, 0.17]);
-      var i1 = b.vertex([Math.cos(a1) * 0.11, 0.08, Math.sin(a1) * 0.11], [Math.cos(a1), 0.2, Math.sin(a1)], 0.25, 0.75, [0.34, 0.13, 0.17]);
+      var i0 = b.vertex([Math.cos(a0) * 0.07, 0.08, Math.sin(a0) * 0.07], [Math.cos(a0), 0.2, Math.sin(a0)], 0.25, 0.75, [0.34, 0.13, 0.17]);
+      var i1 = b.vertex([Math.cos(a1) * 0.07, 0.08, Math.sin(a1) * 0.07], [Math.cos(a1), 0.2, Math.sin(a1)], 0.25, 0.75, [0.34, 0.13, 0.17]);
       var i2 = b.vertex([0, 0.95, 0], [Math.cos(a0), 0.6, Math.sin(a0)], 0.25, 0.75, [0.34, 0.13, 0.17]);
       b.idx.push(i0, i2, i1);
     }
     for (w = 0; w < whorls; w++) {
       var f = w / (whorls - 1), many = Math.max(3, Math.round(perWhorl * (1 - f * 0.45))), from = r() * 6.283;
       for (k = 0; k < many; k++) {
-        var y = 0.06 + f * 0.90 + (r() - 0.5) * 0.030, l = (Math.pow(1 - f, 0.85) * 0.93 + 0.09) * (0.70 + r() * 0.38);
-        var a = from + (k + (r() - 0.5) * 0.7) / many * Math.PI * 2, cos = Math.cos(a), sin = Math.sin(a), hw = (l * 0.36 + 0.045) * (widen || 1);
+        /* Whorls stand closer towards the top, which ends in a slender spire. */
+        var rise = 1 - Math.pow(1 - f, 1.45), y = 0.06 + rise * 0.915 + (r() - 0.5) * 0.030 * (1 - f), l = (Math.pow(1 - rise, 0.78) * 0.92 + 0.030) * (0.66 + r() * 0.46);
+        var a = from + (k + (r() - 0.5) * 0.7) / many * Math.PI * 2, cos = Math.cos(a), sin = Math.sin(a), hw = (l * 0.36 + 0.030 * (1 - f)) * (widen || 1);
         /* Low boughs hang, the top ones reach upward. */
-        var drop = 0.03 + 0.105 * l + r() * 0.03 - f * 0.12, roll = (r() - 0.5) * 0.07 * l, own = 0.88 + r() * 0.24, last = null;
+        var drop = 0.115 * l + (0.02 + r() * 0.03) * (1 - f) - f * 0.045, roll = (r() - 0.5) * 0.07 * l, own = 0.88 + r() * 0.24, last = null;
         for (e = 0; e <= segments; e++) {
           var t = e / segments, dist = t * l, sag = drop * (segments > 1 ? 1.55 * t - 0.62 * t * t * t : t), row = [];
           for (q = -1; q <= 1; q++) {
@@ -860,7 +863,12 @@
     return g;
   }
   /** Palm bark: grey-brown with uneven leaf scars and fine fibres. */
-  function palmBarkTextures(THREE) {
+  function palmBarkTextures(THREE, scans) {
+    if (scans) {
+      var photo = scans.surfaces.get(THREE, "palm");
+      photo.map.repeat.set(1, 6); photo.bump.repeat.set(1, 6);
+      return photo;
+    }
     var rings = 11;
     var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
       var wave = (tileFbm(u, v, 4, 5, 3, 901) - 0.5) * 0.9 + Math.sin(u * 6.28318 + 1) * 0.12;
@@ -875,13 +883,28 @@
     out.map.repeat.set(1, 5); out.bump.repeat.set(1, 5);
     return out;
   }
+  /** Scaly bark of spruces and pines; without scans the common one. */
+  function pineBarkTextures(THREE, scans, bark) {
+    if (!scans) return bark;
+    var photo = scans.surfaces.get(THREE, "pineBark");
+    photo.map.repeat.set(1, 3); photo.bump.repeat.set(1, 3);
+    return photo;
+  }
   /** One leaflet: pale midrib, darker blade, dry tip. */
-  function leafletTexture(THREE) {
+  function leafletTexture(THREE, stamps) {
     var w = 16, h = 64, data = new Uint8Array(w * h * 4);
+    if (stamps) {
+      /* The veins of a broad blade of grass, stretched over the whole leaflet. */
+      var canvas = global.document.createElement("canvas"), g = canvas.getContext("2d");
+      w = canvas.width = 32; h = canvas.height = 256; data = new Uint8Array(w * h * 4);
+      g.fillStyle = "rgb(153,153,153)"; g.fillRect(0, 0, w, h);
+      g.save(); g.scale(1, -1); g.drawImage(stamps.sheet, 774, 780, 26, 236, 0, -h, w, h); g.restore();
+      var px = g.getImageData(0, 0, w, h).data;
+    }
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
         var i = (y * w + x) * 4, u = Math.abs((x + 0.5) / w * 2 - 1), v = y / h, rib = smooth(0.22, 0.0, u), dry = smooth(0.86, 1, v);
-        var tone = 0.72 + 0.10 * hash(x, 1, 5) + rib * 0.22 - u * 0.08;
+        var tone = 0.72 + (px ? (px[i + 1] / 153 - 1) * 1.1 : 0.10 * hash(x, 1, 5)) + rib * 0.22 - u * 0.08;
         data[i] = 255 * clamp01(mix(tone * 0.80, 0.80, dry * 0.6)); data[i + 1] = 255 * clamp01(mix(tone * 0.86, 0.62, dry * 0.6));
         data[i + 2] = 255 * clamp01(mix(tone * 0.62, 0.36, dry * 0.6)); data[i + 3] = 255;
       }
@@ -1001,6 +1024,36 @@
    * around the trunk, so there is no seam. around/up: repeats per metre of an
    * instance's scale; the texture's own repeat is left out.
    */
+  /** Bark of living trees is far greyer than its tint, which tells the kinds apart. */
+  function weathered(material) {
+    return patch(material, "weathered", function (shader) {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <color_fragment>",
+        "#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15))) * vec3(1.08, 1.0, 0.90), diffuseColor.rgb, 0.42);");
+    });
+  }
+  /**
+   * Birch bark from close by: the peeling rings of a scanned palm trunk give
+   * the painted white bark its grain and the black scars their ragged edges.
+   */
+  function peeling(THREE, material, scans) {
+    if (!scans) return material;
+    var photo = scans.surfaces.get(THREE, "palm");
+    return patch(material, "peeling", function (shader) {
+      shader.uniforms.uPeel = { value: photo.map };
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vPeel;")
+        .replace("#include <uv_vertex>", ["#include <uv_vertex>", "#ifdef USE_INSTANCING",
+          "vPeel = uv * vec2(max(1.0, floor(length(instanceMatrix[0].xyz) * 0.9 + 0.5)), length(instanceMatrix[1].xyz) * 0.62);",
+          "#else", "vPeel = uv * vec2(2.0, 8.0);", "#endif"].join("\n"));
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uPeel;\nvarying vec2 vPeel;")
+        .replace("#include <map_fragment>", ["#include <map_fragment>", "{",
+          "  float grain = texture2D(uPeel, vPeel).g / " + photo.mean[1].toFixed(4) + " - 1.0, light = dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15));",
+          "  float low = 1.0 - smoothstep(0.58, 0.72, vMapUv.y);   // the thin top is tan, not black and white",
+          "  float white = mix(1.0, smoothstep(0.15, 0.27, light + grain * 0.13), low);",
+          "  vec3 pale = diffuseColor.rgb / max(light, 0.04) * mix(light, max(light, 0.55), low);",
+          "  diffuseColor.rgb = mix(vec3(0.050, 0.044, 0.038) * (1.0 + 2.2 * grain), pale * (1.0 + 0.62 * grain), white);",
+          "}"].join("\n"));
+    });
+  }
   function barkScale(material, around, up) {
     return patch(material, "bark-scale-" + around + "-" + up, function (shader) {
       function scaled(name) {
@@ -1411,7 +1464,7 @@
       canopyBirchFar: bakeStandIn(THREE, renderer, geo.canopyBirch, birchLeaves, -1.2, 1.02),
       canopyWillowFar: bakeStandIn(THREE, renderer, geo.canopyWillow, willowLeaves, -1.5, 0.92),
       pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12),
-      leaflet: leafletTexture(THREE)
+      leaflet: leafletTexture(THREE, stamps)
     };
     geo.frond = frondGeometry(THREE, 23);
     geo.frondFar = frondCard(THREE, 5);
@@ -1432,7 +1485,8 @@
           ? { map: maps.frond, alphaTest: 0.5, side: THREE.DoubleSide }
           : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
       },
-      geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE),
+      geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE, options.scans),
+      pineBark: pineBarkTextures(THREE, options.scans, bark),
       rockTexture: rockTex.surface,
       rockMaskTexture: rockTex.mask,
       rockTextures: rockTex,
@@ -1452,7 +1506,7 @@
   }
 
   InselAdventure.NatureModels = {
-    create: create, foliage: foliage, barkScale: barkScale, rock: rock, creaseNormals: creaseNormals,
+    create: create, foliage: foliage, barkScale: barkScale, weathered: weathered, peeling: peeling, rock: rock, creaseNormals: creaseNormals,
     textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf }
   };
 })(typeof window !== "undefined" ? window : globalThis);

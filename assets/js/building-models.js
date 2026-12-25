@@ -19,7 +19,8 @@
 
   /** Smoothed clay, also the burnt clay of the tiles: tinted by the vertices. */
   function clayMaterial(THREE) {
-    var tools = InselAdventure.NatureModels.textureTools, t = tools.paintSurface(THREE, 256, 256, function (u, v, texel) {
+    var tools = InselAdventure.NatureModels.textureTools, photos = InselAdventure.PhotoScans && InselAdventure.PhotoScans.surfaces;
+    var t = photos ? photos.get(THREE, "clay") : tools.paintSurface(THREE, 256, 256, function (u, v, texel) {
       var trowel = tools.tileFbm(u, v, 4, 7, 4, 911), grain = tools.tileFbm(u, v, 34, 34, 3, 921);
       var crack = Math.max(0, 1 - Math.abs(tools.tileFbm(u, v, 5, 5, 3, 931) - 0.5) * 45) * Math.max(0, tools.tileFbm(u, v, 4, 4, 2, 941) - 0.48) * 3;
       var shade = 0.74 + trowel * 0.24 + grain * 0.12 - crack * 0.4;

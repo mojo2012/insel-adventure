@@ -50,13 +50,16 @@
       line([[0.44, 0.56], [0.56, 0.54]], 0.04, 60);
     }
   }
+  function photos() { return InselAdventure.PhotoScans && InselAdventure.PhotoScans.surfaces; }
   function heightTextures(THREE, canvas, wear) {
+    var rock = photos() && photos().pixels.rock[0], rockSize = rock && Math.sqrt(rock.length / 4);
     var w = canvas.width, h = canvas.height, src = canvas.getContext("2d").getImageData(0, 0, w, h).data;
     var color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4);
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
       /* Canvas rows run down, texture rows run up. */
       var i = (y * w + x) * 4, s = ((h - 1 - y) * w + x) * 4, u = x / w, v = y / h;
       var rough = tools.tileFbm(u, v, 12, 12, 4, 611), worn = smooth(0.52, 0.72, tools.tileFbm(u, v, 3, 3, 3, 621)) * wear;
+      if (rock) rough = clamp01(0.5 + (rock[(Math.floor(v * 2 % 1 * rockSize) * rockSize + Math.floor(u * 2 % 1 * rockSize)) * 4 + 3] / 255 - 0.5) * 1.6);
       var level = mix(src[s] / 255, 0.62, worn) * 0.8 + rough * 0.2, green = smooth(0.50, 0.70, tools.tileFbm(u, v, 4, 5, 4, 631)) * 0.55;
       var tone = 0.34 + level * 0.62;
       color[i] = 255 * clamp01(tone * mix(0.80, 0.42, green)); color[i + 1] = 255 * clamp01(tone * mix(0.76, 0.50, green)); color[i + 2] = 255 * clamp01(tone * mix(0.66, 0.28, green));
@@ -87,6 +90,14 @@
       [0, -w, w].forEach(function (o) {
         g.beginPath(); g.moveTo(x + o, y); g.quadraticCurveTo(x + o + (r() - 0.5) * 8, y + len * 0.5, x + o + (r() - 0.5) * 18, Math.min(h - 2, y + len)); g.stroke();
       });
+    }
+    if (photos()) {
+      /* The scan fills the painted, frayed outline. */
+      var straw = document.createElement("canvas"), px = photos().pixels.thatch[0];
+      straw.width = straw.height = 512;
+      straw.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length), 512, 512), 0, 0);
+      g.globalCompositeOperation = "source-atop"; g.globalAlpha = 0.86;
+      g.drawImage(straw, 0, 0, w, h);
     }
     var map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4;

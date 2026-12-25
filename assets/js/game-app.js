@@ -186,6 +186,9 @@ function mat(color, rough, flat) {
   return new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.9 : rough, metalness: 0, flatShading: !!flat });
 }
 
+/** Names the scan a plain material gets when the thing is set up, see Surfaces.dress. */
+function clad(kind, material) { material.userData.surface = kind; return material; }
+
 /* Stars */
 var starMat, starPoints;
 (function stars() {
@@ -652,11 +655,12 @@ function smoothNormals(geo) {
 /* Trunk shapes: radii at tip and base, root flare, sideways bend of the tip,
    ribs. Unit height, base at y = 0. */
 var TRUNK_SHAPES = {
-  trunk: { top: 0.128, base: 0.24, flare: 0.45, bend: 0.06, ridge: 0.07, roots: 0.85 },
+  trunk: { top: 0.082, base: 0.190, flare: 0.42, bend: 0.06, ridge: 0.06, roots: 0.85 },
+  pineTrunk: { top: 0.090, base: 0.185, flare: 0.36, bend: 0.06, ridge: 0.03, roots: 0.55 },
   palmTrunk: { top: 0.078, base: 0.112, flare: 0.75, bend: 0.85, ridge: 0.03, palm: true },
   birchTrunk: { top: 0.050, base: 0.235, flare: 0.34, bend: 0.06, ridge: 0.025, roots: 0.45 },
   birchBranch: { top: 0.007, base: 0.052, flare: 0.35, bend: 0.20, ridge: 0.03 },
-  branch: { top: 0.030, base: 0.085, flare: 0.3, bend: 0.16, ridge: 0.10 }
+  branch: { top: 0.022, base: 0.072, flare: 0.3, bend: 0.16, ridge: 0.10 }
 };
 /* Sideways offset of the trunk axis. Palms lean out low and then grow
    upright; other trunks curve toward the tip. */
@@ -766,6 +770,7 @@ var treeGeo = {
   // shares these geometries, so all of them slim down together while
   // heights, crown size and crown anchoring stay unchanged.
   trunk: trunkPiece(TRUNK_SHAPES.trunk, 0, 1, 18, [0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1]),
+  pineTrunk: trunkPiece(TRUNK_SHAPES.pineTrunk, 0, 1, 16, [0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1]),
   palmTrunk: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 10, 12),
   branch: treeLimb(),
   birchTrunk: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 12, [0, 0.03, 0.07, 0.13, 0.28, 0.45, 0.64, 0.82, 1]),
@@ -865,17 +870,30 @@ function lodNeeded(role, minDist, maxDist) {
   if (role === "mid") return maxDist > near.x && minDist < far.y;
   return maxDist > (role === "far" ? far.x : near.x);
 }
+/* Photographed leaves and blossoms of the undergrowth and the reeds. */
+var leafSheet = photoScans && (function () {
+  var texture = new THREE.CanvasTexture(photoScans.leaves.sheet);
+  texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false; texture.anisotropy = 4;
+  return texture;
+})();
+/** Material of plants whose geometry lies on that sheet. */
+function sheetMaterial() {
+  var material = new THREE.MeshLambertMaterial({ map: leafSheet, alphaTest: 0.42, alphaToCoverage: true, vertexColors: true, side: THREE.DoubleSide });
+  return IA.NatureModels.foliage(material);
+}
 var PARTS = {};
 (function defineParts() {
-  var reedMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  var reedMat = leafSheet ? sheetMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), leafUv = leafSheet && IA.PhotoScans.leafUv;
   var foamGeo = new THREE.CircleGeometry(1, 10);
   foamGeo.rotateX(-Math.PI / 2);
   var barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
   var barkFarMat = new THREE.MeshLambertMaterial({ map: treeTex.bark });
+  var pineMat = new THREE.MeshLambertMaterial({ map: nature.pineBark.map, bumpMap: nature.pineBark.bump, bumpScale: 4 }), pineFarMat = new THREE.MeshLambertMaterial({ map: nature.pineBark.map });
   var birchMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
   var birchLimbMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb }), birchLimbFarMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
   var birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
-  [barkMat, barkFarMat].forEach(function (m) { IA.NatureModels.barkScale(m, 2.0, 0.75); });
+  IA.NatureModels.peeling(THREE, birchMat, photoScans);
+  [barkMat, barkFarMat, pineMat, pineFarMat].forEach(function (m) { IA.NatureModels.barkScale(m, 2.0, 0.75); IA.NatureModels.weathered(m); });
   function palmMaterial(bump) {
     return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
   }
@@ -886,6 +904,7 @@ var PARTS = {};
      distance (see TREE_LOD). far: twin for whole distant chunks. */
   PARTS = {
     trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
+    pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: pineFarMat }] },
     palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial() }] },
     birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
     birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
@@ -907,7 +926,7 @@ var PARTS = {};
     coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
     berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
     log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, vertexColors: true, color: 0xc7a87f }), cast: true, receive: true },
-    reed:     { geo: IA.GroundCover.reedGeometry(THREE), material: reedMat, receive: true, far: { geo: IA.GroundCover.reedGeometry(THREE, true), material: reedMat } },
+    reed:     { geo: IA.GroundCover.reedGeometry(THREE, false, leafUv), material: reedMat, receive: true, far: { geo: IA.GroundCover.reedGeometry(THREE, true, leafUv), material: reedMat } },
     foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
   };
   var fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
@@ -1064,7 +1083,7 @@ class InstanceBatcher {
     // so a tree can never lose its crown while its trunk stays visible.
     var viewDistances = {
       shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
-      trunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, canopyWillow: 980, branch: 980, canopy: 980, pine: 980,
+      trunk: 980, pineTrunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, canopyWillow: 980, branch: 980, canopy: 980, pine: 980,
       canopyBig: 980, frond: 980, palmHeart: 980, coconut: 130
     };
     // One bounding sphere per chunk, shared by every part mesh in it:
@@ -1427,7 +1446,7 @@ class ForestStreamer {
     var widthF = IA.TreeAgeRules.trunkWidthFactor(age);
     var crownF = IA.TreeAgeRules.crownFactor(age);
     var trunkH = form.trunkFrac * H, trunkW = form.trunkWidth * H * widthF;
-    push(birch ? "birchTrunk" : "trunk", { x: entry.x, y: entry.y, z: entry.z },
+    push(birch ? "birchTrunk" : IA.TreeSpecies.PINE.indexOf(form) >= 0 ? "pineTrunk" : "trunk", { x: entry.x, y: entry.y, z: entry.z },
       qEuler(0, entry.yaw, 0), trunkW, trunkH, trunkW, trunkCol);
     if (form.tiers) {
       // The needle tiers wrap the trunk axis, which bends with the height.
@@ -1562,7 +1581,7 @@ class ForestStreamer {
     var steps = Math.floor(size / this.spacing);
     var self = this;
     var entries = [];
-    var partLists = { trunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], canopyWillow: [], branch: [], canopy: [], pine: [] };
+    var partLists = { trunk: [], pineTrunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], canopyWillow: [], branch: [], canopy: [], pine: [] };
     for (var iz = 0; iz < steps; iz++) {
       for (var ix = 0; ix < steps; ix++) {
         var gx = cx * steps + ix, gz = cz * steps + iz;
@@ -2307,7 +2326,7 @@ function addPine(x, z, s) {
   var entries = [];
   var th = 2.3 * s * trunkK, up = form === FIR ? 0.6 : tiers.from / form.trunkFrac;
   var tq = qEuler((rng() - 0.5) * 0.05, rng() * 3, (rng() - 0.5) * 0.05);
-  if (!open) entries.push(addInstance("trunk", x, y, z, tq, 1.05 * s * widthF, th, 1.05 * s * widthF, tinted(0xa37f5c, form.bark, roll * 5 % 1)));
+  if (!open) entries.push(addInstance("pineTrunk", x, y, z, tq, 1.05 * s * widthF, th, 1.05 * s * widthF, tinted(0xa37f5c, form.bark, roll * 5 % 1)));
   var base = axisPoint(x, y, z, tq, 1.05 * s * widthF, th, 1.05 * s * widthF, 0.06 * up * up, up, 0);
   var ph = (4.7 + rng() * 1.7) * s * crownK, pr = (1.5 + rng() * 0.45) * s * crownF * radK;
   var needles = pick(PINE_COLS);
@@ -2329,7 +2348,7 @@ function openPine(form, x, y, z, s, tq, full, age, roll) {
     entries.push(addInstance("canopy", cx, cy, cz, qEuler(form.tilt * (i % 2 ? -0.8 : 0.9), roll * 40 + i * 1.7, form.tilt * 0.6),
       rad, rad * squash, rad, tinted(PINE_COLS[i % PINE_COLS.length], form.leaf, roll * 7 % 1)));
   }
-  entries.push(addInstance("trunk", x, y, z, tq, wide, th, wide, bark));
+  entries.push(addInstance("pineTrunk", x, y, z, tq, wide, th, wide, bark));
   var mainRad = form.mainRad * h * age.crown, cy = top.y + mainRad * squash * (form.sink || 0.58);
   crown(top.x, cy, top.z, mainRad, 0);
   form.sides.forEach(function (at, i) {
@@ -3244,7 +3263,7 @@ addWind(PARTS.pine.lods[1].material, 0.020, 1.0);
    buffer and there is no transparent sorting to flicker. Non-instanced
    trees (landmark giant, planted apple trees) fade through a uFade
    uniform on their own materials instead. */
-var FADE_PARTS = { trunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
+var FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
 var FADE_MIN = 0.30;
 /* Which screen-door cells each level of detail keeps: neighbours are exact
    complements, so a blending tree never shows holes. */
@@ -3492,20 +3511,11 @@ function finishPlantTex(cv) {
   t.anisotropy = 4;
   return t;
 }
-/* Photographed leaves of the undergrowth. */
-var leafSheet = photoScans && (function () {
-  var texture = new THREE.CanvasTexture(photoScans.leaves.sheet);
-  texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false; texture.anisotropy = 4;
-  return texture;
-})();
 var groundSets = [], lastGroundX = 1e9, lastGroundZ = 1e9;
 function addGroundSet(cfg) {
   if (softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.25) });
-  var geometry = IA.Undergrowth.geometry(THREE, cfg.kind, leafSheet && IA.PhotoScans.leafUv), material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  if (geometry.attributes.uv) {
-    material.map = leafSheet; material.alphaTest = 0.42; material.alphaToCoverage = true;
-    IA.NatureModels.foliage(material);
-  }
+  var geometry = IA.Undergrowth.geometry(THREE, cfg.kind, leafSheet && IA.PhotoScans.leafUv);
+  var material = geometry.attributes.uv ? sheetMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   addWind(material, cfg.wind, cfg.h, true);
   /* One mesh for each quarter around the player: what lies behind the camera
      is then not drawn at all. */
@@ -3582,6 +3592,9 @@ await loadStep(66, "Wiesen, Blumen und hohes Gras …");
   addGroundSet({ kind: "twigs", count: 260, r: 54, h: 0.3,
     wind: 0, sMin: 1.3, sMax: 2.4, hMin: 3, hMax: H(108), moistMin: -9, moistMax: 9,
     patchScale: 0.03, patchThresh: -0.4, patchOff: 97.1, riverMin: 5, volcMin: D(380), maxSlope: 0.7, forestMin: 0.25 });
+  addGroundSet({ kind: "dandelion", count: 420, r: 52, h: 0.3,
+    wind: 0.03, sMin: 0.9, sMax: 1.4, hMin: 2.7, hMax: H(90), moistMin: -0.4, moistMax: 9,
+    patchScale: 0.024, patchThresh: 0.02, patchOff: 233.7, riverMin: 6, volcMin: D(380), maxSlope: 0.8 });
   /* What grows on mud, morass and bog. */
   IA.SoftGround.PLANTS.forEach(addGroundSet);
 })();
@@ -4410,7 +4423,7 @@ var seaLife = IA.SeaLife.create(THREE, {
 });
 /* Water lilies and frogs on calm fresh water (pond-life.js). */
 var pondLife = IA.PondLife.create(THREE, {
-  scene: scene,
+  scene: scene, leafSheet: leafSheet,
   software: softwareRenderer,
   world: {
     levelAt: waterLevelAt, depthAt: waterDepthAt, groundAt: groundH,
@@ -5204,7 +5217,7 @@ var crags = null;
   /** Bent by the wind, too thin to be worth an axe. */
   function dwarfPine(x, y, z, high) {
     var q = qEuler((random() - 0.5) * 0.3, random() * 6, (random() - 0.5) * 0.3), wide = high * (0.30 + random() * 0.14);
-    instanceBatcher.add("trunk", x, y, z, q, high * 0.16, high * 0.5, high * 0.16, 0x8a6f55);
+    instanceBatcher.add("pineTrunk", x, y, z, q, high * 0.16, high * 0.5, high * 0.16, 0x8a6f55);
     instanceBatcher.add("pine", x, y + high * 0.2, z, q, wide, high, wide, pick(PINE_COLS));
   }
   function cushion(x, y, z, r) { instanceBatcher.add("shrub", x, y + r * 0.35, z, qEuler(0, random() * 6, 0), r * 1.25, r * 0.8, r * 1.1, pick(LEAF_COLS)); }
@@ -5706,6 +5719,7 @@ function animalHomes() {
 
 /** Puts a finished model into the world: what stands of its kind, and how wide it is in the way. */
 function raise(made, list, radius) {
+  if (photoScans) photoScans.surfaces.dress(THREE, made.group);
   scene.add(made.group);
   if (radius) addCollider(made.x, made.z, radius, true);
   list.push(made);
@@ -5730,7 +5744,7 @@ function campfireModel(x, z) {
     s.castShadow = true; g.add(s);
   }
   for (var l = 0; l < 5; l++) {
-    var log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 7), mat(0x5f4128, 1, true));
+    var log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 7), clad("wood", mat(0x5f4128, 1, true)));
     var la = (l / 5) * Math.PI * 2;
     log.position.set(Math.cos(la) * 0.38, 0.30, Math.sin(la) * 0.38);
     log.rotation.set(Math.sin(la) * 0.85, 0, Math.cos(la) * 0.85);
@@ -5781,12 +5795,12 @@ function hutModel(x, z, rotY, kind) {
   }
   var floorY = maxH + 0.12;
   var isHouse = kind === "house";
-  var postM = mat(isHouse ? 0x5f4128 : 0x75543a, 1, true);
-  var plankM = mat(isHouse ? 0xe6d9bd : 0x9a7448, 1, true);
-  var plankM2 = mat(isHouse ? 0xdccdaa : 0x8a6544, 1, true);
-  var thatchM = new THREE.MeshStandardMaterial({ color: isHouse ? 0x9a4a38 : 0xc2a15a, roughness: 1, flatShading: true, transparent: true });
-  var thatchM2 = new THREE.MeshStandardMaterial({ color: isHouse ? 0x843c2e : 0xae8c48, roughness: 1, flatShading: true, transparent: true });
-  var gableM = new THREE.MeshStandardMaterial({ color: isHouse ? 0xe6d9bd : 0x8a6544, roughness: 1, flatShading: true, transparent: true });
+  var postM = clad("wood", mat(isHouse ? 0x5f4128 : 0x75543a, 1, true));
+  var plankM = clad("wood", mat(isHouse ? 0xe6d9bd : 0x9a7448, 1, true));
+  var plankM2 = clad("wood", mat(isHouse ? 0xdccdaa : 0x8a6544, 1, true));
+  var thatchM = clad(isHouse ? "clay" : "thatch", new THREE.MeshStandardMaterial({ color: isHouse ? 0x9a4a38 : 0xc2a15a, roughness: 1, flatShading: true, transparent: true }));
+  var thatchM2 = clad(isHouse ? "clay" : "thatch", new THREE.MeshStandardMaterial({ color: isHouse ? 0x843c2e : 0xae8c48, roughness: 1, flatShading: true, transparent: true }));
+  var gableM = clad("wood", new THREE.MeshStandardMaterial({ color: isHouse ? 0xe6d9bd : 0x8a6544, roughness: 1, flatShading: true, transparent: true }));
   var FLOOR = 0.24;               /* Local floor top edge. */
   var wallTop = FLOOR + D.wallH;
   var hw = D.w / 2, hd = D.d / 2;
@@ -5894,9 +5908,9 @@ function hutModel(x, z, rotY, kind) {
   g.add(roofGroup);
 
   /* Furniture: bed, table, crate, lantern. */
-  var bed = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 3.3), mat(0x4c9448, 1, true));
+  var bed = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 3.3), clad("cloth", mat(0x4c9448, 1, true)));
   bed.position.set(-hw + 1.25, FLOOR + 0.25, -hd + 2.1); bed.castShadow = true; g.add(bed);
-  var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 0.8), mat(0xf0e7d3, 1));
+  var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 0.8), clad("cloth", mat(0xf0e7d3, 1)));
   pillow.position.set(-hw + 1.25, FLOOR + 0.62, -hd + 0.85); g.add(pillow);
   var tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.3), plankM);
   tableTop.position.set(hw - 1.9, FLOOR + 1.15, -hd + 1.6); tableTop.castShadow = true; g.add(tableTop);
@@ -5961,7 +5975,7 @@ function hutModel(x, z, rotY, kind) {
     porchRoof.renderOrder = 1;
     g.add(porchRoof);
     /* Rug inside. */
-    var rug = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 2.6), mat(0xa83a3a, 1));
+    var rug = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 2.6), clad("cloth", mat(0xa83a3a, 1)));
     rug.position.set(0.4, FLOOR + 0.03, 0.4);
     rug.receiveShadow = true;
     g.add(rug);
@@ -6084,23 +6098,23 @@ function buildMat(x, z, rotY, floor) { return raise(matModel(x, z, rotY, floor),
 /* Bed: frame, mattress, blanket, pillow, headboard; platform levels the slope. */
 function bedModel(x, z, rotY, floor) {
   var g = new THREE.Group();
-  var frameM = mat(0x75543a, 1, true);
+  var frameM = clad("wood", mat(0x75543a, 1, true));
   var standY = floor != null ? floor : groundH(x, z);
   var baseY = floor != null ? floor + 0.7 : groundBaseY(x, z, 1.5);
   var topY = standY + 0.62;
-  var platform = new THREE.Mesh(new THREE.BoxGeometry(1.9, topY - baseY + 0.7, 3.1), mat(0x8a6544, 1, true));
+  var platform = new THREE.Mesh(new THREE.BoxGeometry(1.9, topY - baseY + 0.7, 3.1), clad("wood", mat(0x8a6544, 1, true)));
   platform.position.y = (topY - 0.32 + baseY - 0.7) / 2 - standY;
   platform.castShadow = true; platform.receiveShadow = true;
   g.add(platform);
-  var mattress = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.30, 2.9), mat(0xe8e0cc, 1));
+  var mattress = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.30, 2.9), clad("cloth", mat(0xe8e0cc, 1)));
   mattress.position.y = 0.62;
   mattress.castShadow = true; mattress.receiveShadow = true;
   g.add(mattress);
-  var blanket = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.16, 1.95), mat(0x3e7a8a, 1));
+  var blanket = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.16, 1.95), clad("cloth", mat(0x3e7a8a, 1)));
   blanket.position.set(0, 0.80, 0.42);
   blanket.castShadow = true;
   g.add(blanket);
-  var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.62), mat(0xffffff, 1));
+  var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.62), clad("cloth", mat(0xffffff, 1)));
   pillow.position.set(0, 0.86, -1.02);
   pillow.castShadow = true;
   g.add(pillow);
@@ -6131,7 +6145,7 @@ function wellModel(x, z, rotY) {
   g.rotation.y = rotY;
   var stoneMat = builtStoneMaterial(0x8d979f, 0.75),
     stoneDark = builtStoneMaterial(0x6e7a82, 0.75);
-  var woodMat = mat(0x7c4a26), woodDark = mat(0x5f4128);
+  var woodMat = clad("wood", mat(0x7c4a26)), woodDark = clad("wood", mat(0x5f4128));
   /* Foundation below the lowest point of the footprint. */
   var foundH = Math.max(0.55, gy - baseY + 0.55);
   var found = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 2.0, foundH, 14), stoneDark);
@@ -6176,17 +6190,17 @@ function wellModel(x, z, rotY) {
   crank.position.set(1.72, 2.2, 0); crank.rotation.x = 0.5;
   g.add(crank);
   [-1, 1].forEach(function (side) {
-    var roof = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.12, 1.75), mat(0x8a4f35));
+    var roof = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.12, 1.75), clad("wood", mat(0x8a4f35)));
     roof.position.set(0, 3.12, side * 0.66);
     roof.rotation.x = side * -0.62;
     roof.castShadow = true;
     g.add(roof);
   });
-  var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 5), mat(0xcbb58a));
+  var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 5), clad("thatch", mat(0xcbb58a)));
   rope.position.y = 1.9;
   g.add(rope);
   var bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.24, 0.44, 10, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide }));
+    clad("wood", new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide })));
   bucket.position.y = 1.18; bucket.castShadow = true;
   g.add(bucket);
   var bucketWater = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), waterLook.basin);
@@ -6211,9 +6225,9 @@ function furnaceModel(x, z, rotY, heat) {
   g.rotation.y = rotY;
   var stoneMat = builtStoneMaterial(0x8d8578, 0.6),
     stoneDark = builtStoneMaterial(0x6e675c, 0.6),
-    clayMat = mat(0xa9714b, 1, true),
-    brickMat = mat(0xb3552e, 0.95, true),
-    brickDark = mat(0x9a4526, 0.95, true);
+    clayMat = clad("clay", mat(0xa9714b, 1, true)),
+    brickMat = clad("clay", mat(0xb3552e, 0.95, true)),
+    brickDark = clad("clay", mat(0x9a4526, 0.95, true));
   var foundH = Math.max(0.5, gy - baseY + 0.5);
   var found = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.75, foundH, 14), stoneDark);
   found.position.y = (baseY - gy) + foundH / 2 - 0.28;
@@ -6384,9 +6398,9 @@ function kilnModel(x, z, rotY, heat) {
   var g = new THREE.Group();
   g.position.set(x, gy, z);
   g.rotation.y = rotY;
-  var earthMat = mat(0x5d4a33, 1, true), earthDark = mat(0x4a3a28, 1, true),
+  var earthMat = clad("soil", mat(0x5d4a33, 1, true)), earthDark = clad("soil", mat(0x4a3a28, 1, true)),
     stoneMat = builtStoneMaterial(0x8d8578, 0.6),
-    logMat = mat(0x7c4a26, 1, true), logDark = mat(0x2e2118, 1, true);
+    logMat = clad("wood", mat(0x7c4a26, 1, true)), logDark = clad("wood", mat(0x2e2118, 1, true));
   var foundH = Math.max(0.5, gy - baseY + 0.5);
   var found = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.25, foundH, 16), earthDark);
   found.position.y = (baseY - gy) + foundH / 2 - 0.28;
@@ -6482,9 +6496,9 @@ function forgeModel(x, z, rotY, heat) {
   g.rotation.y = rotY;
   var stoneMat = builtStoneMaterial(0x8d8578, 0.55),
     stoneDark = builtStoneMaterial(0x6e675c, 0.55),
-    clayMat = mat(0xa9714b, 1, true),
-    woodMat = mat(0x7c4a26, 0.95, true), woodDark = mat(0x5f4128, 0.95, true),
-    ironMat = mat(0x4a4f55, 0.55, true), ironLight = mat(0x9aa2ab, 0.4, true);
+    clayMat = clad("clay", mat(0xa9714b, 1, true)),
+    woodMat = clad("wood", mat(0x7c4a26, 0.95, true)), woodDark = clad("wood", mat(0x5f4128, 0.95, true)),
+    ironMat = clad("iron", mat(0x4a4f55, 0.55, true)), ironLight = clad("iron", mat(0x9aa2ab, 0.4, true));
   var foundH = Math.max(0.5, gy - baseY + 0.5);
   var found = new THREE.Mesh(new THREE.BoxGeometry(4.4, foundH, 3.6), stoneDark);
   found.position.y = (baseY - gy) + foundH / 2 - 0.28;
@@ -6539,7 +6553,7 @@ function forgeModel(x, z, rotY, heat) {
   bellows.position.set(0.75, 0.95, -0.9);
   bellows.rotation.y = -0.5;
   var bag = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 9),
-    mat(0x9a6a44, 1, true));
+    clad("wood", mat(0x9a6a44, 1, true)));
   bag.scale.set(1.25, 0.55, 0.8);
   bag.castShadow = true;
   bellows.add(bag);
@@ -6588,8 +6602,8 @@ function forgeModel(x, z, rotY, heat) {
   g.add(hammerGrip);
   /* Quench barrel with water. */
   var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.85, 12, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95,
-      side: THREE.DoubleSide }));
+    clad("wood", new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95,
+      side: THREE.DoubleSide })));
   barrel.position.set(-1.7, 0.43, 0.95);
   barrel.castShadow = true;
   g.add(barrel);
@@ -6639,9 +6653,9 @@ function smokehouseModel(x, z, rotY, heat) {
   g.rotation.y = rotY;
   var stoneMat = builtStoneMaterial(0x8d8578, 0.6),
     stoneDark = builtStoneMaterial(0x6e675c, 0.6),
-    clayMat = mat(0xa9714b, 1, true),
-    woodMat = mat(0x7c4a26, 0.95, true), woodDark = mat(0x5f4128, 0.95, true),
-    woodLight = mat(0x9a6b3f, 0.95, true);
+    clayMat = clad("clay", mat(0xa9714b, 1, true)),
+    woodMat = clad("wood", mat(0x7c4a26, 0.95, true)), woodDark = clad("wood", mat(0x5f4128, 0.95, true)),
+    woodLight = clad("wood", mat(0x9a6b3f, 0.95, true));
   var foundH = Math.max(0.5, gy - baseY + 0.5);
   var found = new THREE.Mesh(new THREE.BoxGeometry(2.9, foundH, 2.5), stoneDark);
   found.position.y = (baseY - gy) + foundH / 2 - 0.28;
@@ -6818,8 +6832,8 @@ function saltPanModel(x, z, rotY, heat) {
   g.rotation.y = rotY;
   var stoneMat = builtStoneMaterial(0x8d8578, 0.6),
     stoneDark = builtStoneMaterial(0x6e675c, 0.6),
-    clayMat = mat(0xa9714b, 1, true),
-    woodMat = mat(0x7c4a26, 0.95, true), woodDark = mat(0x5f4128, 0.95, true);
+    clayMat = clad("clay", mat(0xa9714b, 1, true)),
+    woodMat = clad("wood", mat(0x7c4a26, 0.95, true)), woodDark = clad("wood", mat(0x5f4128, 0.95, true));
   var foundH = Math.max(0.5, gy - baseY + 0.5);
   var found = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, foundH, 14), stoneDark);
   found.position.y = (baseY - gy) + foundH / 2 - 0.28;
@@ -6893,7 +6907,7 @@ function saltPanModel(x, z, rotY, heat) {
   g.add(saltHeap);
   /* Bucket for fetching seawater, log pile beside the firebox. */
   var bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.23, 0.42, 10, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide }));
+    clad("wood", new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide })));
   bucket.position.set(-1.7, 0.21, 0.85);
   bucket.castShadow = true;
   g.add(bucket);
@@ -6965,8 +6979,8 @@ function buildFishTrap(state) {
   var g = new THREE.Group();
   g.position.set(state.x, gy, state.z);
   g.rotation.y = state.rot || 0;
-  var ribMat = mat(0x7c4a26, 0.95, true),
-    reedMat = mat(0xc9a862, 1, true), reedDark = mat(0xa07f42, 1, true);
+  var ribMat = clad("wood", mat(0x7c4a26, 0.95, true)),
+    reedMat = clad("thatch", mat(0xc9a862, 1, true)), reedDark = clad("thatch", mat(0xa07f42, 1, true));
   /* Woven basket: reed rings narrowing to the back, branch ribs. */
   var rings = [[0.52, 0.18], [0.5, 0.42], [0.44, 0.66], [0.36, 0.88], [0.26, 1.05]];
   rings.forEach(function (ring, ri) {
@@ -6992,8 +7006,8 @@ function buildFishTrap(state) {
   g.add(base);
   /* Funnel mouth on top: fish swim in, the weave keeps them. */
   var funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.3, 0.42, 12, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0xc9a862, roughness: 1,
-      side: THREE.DoubleSide }));
+    clad("thatch", new THREE.MeshStandardMaterial({ color: 0xc9a862, roughness: 1,
+      side: THREE.DoubleSide })));
   funnel.position.y = 1.12;
   g.add(funnel);
   /* Caught fish inside, shown by count. */
@@ -7030,10 +7044,11 @@ function buildFishTrap(state) {
   buoy.position.set(0.35, surfaceY + 0.04, 0.15);
   g.add(buoy);
   var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, surfaceY, 5),
-    mat(0xcbb58a, 1, true));
+    clad("thatch", mat(0xcbb58a, 1, true)));
   rope.position.set(0.3, surfaceY / 2 + 0.35, 0.13);
   rope.rotation.z = 0.1;
   g.add(rope);
+  if (photoScans) photoScans.surfaces.dress(THREE, g);
   scene.add(g);
   var trap = Object.assign({}, state, {
     group: g, kind: "fishTrap", buoy: buoy, catchFish: catchFish,
@@ -7212,10 +7227,10 @@ function cabinetModel(x, z, rotY, contents, floor) {
   var g = new THREE.Group();
   g.position.set(x, gy, z);
   g.rotation.y = rotY;
-  var woodM = mat(0x8a5a33, 0.92, true);
-  var woodDarkM = mat(0x6d4423, 0.95, true);
-  var woodLightM = mat(0xa06a3a, 0.92, true);
-  var innerM = mat(0x7a5230, 1, true);
+  var woodM = clad("wood", mat(0x8a5a33, 0.92, true));
+  var woodDarkM = clad("wood", mat(0x6d4423, 0.95, true));
+  var woodLightM = clad("wood", mat(0xa06a3a, 0.92, true));
+  var innerM = clad("wood", mat(0x7a5230, 1, true));
   var W = 2.3, H = 3.25, D = 1.15, T = 0.13;
   /* Plinth/foundation down below the lowest footprint point. */
   var plinthH = Math.max(0.5, gy - baseY + 0.55);
@@ -7261,7 +7276,7 @@ function cabinetModel(x, z, rotY, contents, floor) {
   });
   var crateCols = [0x9a7448, 0x8a6544, 0xa8834a];
   [[-0.58, 0.62, 0.72], [0.42, 0.58, 0.66], [-0.45, 1.42, 0.62], [0.55, 2.22, 0.58]].forEach(function (c, idx) {
-    var crate = new THREE.Mesh(new THREE.BoxGeometry(c[2], 0.52, 0.62), mat(crateCols[idx % 3], 1, true));
+    var crate = new THREE.Mesh(new THREE.BoxGeometry(c[2], 0.52, 0.62), clad("wood", mat(crateCols[idx % 3], 1, true)));
     crate.position.set(c[0], c[1], -0.08);
     g.add(crate);
     var lid = new THREE.Mesh(new THREE.BoxGeometry(c[2] + 0.05, 0.07, 0.67), woodDarkM);
@@ -7269,7 +7284,7 @@ function cabinetModel(x, z, rotY, contents, floor) {
     g.add(lid);
   });
   [[0.62, 1.32], [-0.62, 2.12], [0.1, 2.92]].forEach(function (j) {
-    var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.44, 10), mat(0xb3552e, 0.85, true));
+    var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.44, 10), clad("clay", mat(0xb3552e, 0.85, true)));
     jar.position.set(j[0], j[1], -0.05);
     g.add(jar);
     var jarLid = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 10), woodDarkM);
@@ -7304,7 +7319,7 @@ function cabinetModel(x, z, rotY, contents, floor) {
       groove.position.set(-s * doorW * pg / 3, 0.22 + H / 2, 0.055);
       pivot.add(groove);
     }
-    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), mat(0x3d2c1a, 0.7));
+    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), clad("wood", mat(0x3d2c1a, 0.7)));
     knob.position.set(-s * (doorW - 0.16), 1.72, 0.13);
     knob.castShadow = true;
     pivot.add(knob);
@@ -7336,7 +7351,7 @@ function chestModel(x, z, rotY, contents, floor) {
   var g = new THREE.Group(), W = 1.30, D = 0.80, H = 0.62, T = 0.06, FOOT = 0.10;
   g.position.set(x, gy, z);
   g.rotation.y = rotY;
-  var planks = [mat(0x8a5a33, 0.92, true), mat(0x96622f, 0.92, true), mat(0x7f5230, 0.92, true)], dark = mat(0x5f3d1e, 0.95, true), iron = mat(0x3b3a3a, 0.6, true), rope = mat(0xc2a878, 1, true);
+  var planks = [clad("wood", mat(0x8a5a33, 0.92, true)), clad("wood", mat(0x96622f, 0.92, true)), clad("wood", mat(0x7f5230, 0.92, true))], dark = clad("wood", mat(0x5f3d1e, 0.95, true)), iron = clad("iron", mat(0x3b3a3a, 0.6, true)), rope = clad("thatch", mat(0xc2a878, 1, true));
   function box(parent, w, h, d, m, px, py, pz) {
     var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
     mesh.position.set(px, py, pz);
@@ -7363,11 +7378,11 @@ function chestModel(x, z, rotY, contents, floor) {
     g.add(handle);
   });
   /* Something to see inside: a sack and two jars. */
-  var sack = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), mat(0xb59a6a, 1, true));
+  var sack = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), clad("cloth", mat(0xb59a6a, 1, true)));
   sack.position.set(-0.28, FOOT + 0.24, 0); sack.scale.set(1, 0.85, 0.95);
   g.add(sack);
   [[0.16, -0.12], [0.38, 0.12]].forEach(function (q) {
-    var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.36, 10), mat(0xb3552e, 0.85, true));
+    var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.36, 10), clad("clay", mat(0xb3552e, 0.85, true)));
     jar.position.set(q[0], FOOT + 0.24, q[1]);
     g.add(jar);
   });
@@ -11693,16 +11708,18 @@ var _felledMats = {};
 function felledMaterial(part) {
   if (_felledMats[part]) return _felledMats[part];
   var made;
-  if (part === "birchTrunk") made = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
+  if (part === "birchTrunk") made = IA.NatureModels.peeling(THREE, new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 }), photoScans);
   else if (part === "birchBranch") made = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
   else if (part === "canopyBirch") made = nature.birchLeafMaterial();
   else if (part === "canopyWillow") made = nature.willowLeafMaterial();
+  else if (part === "pineTrunk") made = new THREE.MeshLambertMaterial({ map: nature.pineBark.map, bumpMap: nature.pineBark.bump, bumpScale: 4 });
   else if (part === "trunk" || part === "branch") made = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
   else if (part === "palmTrunk") made = new THREE.MeshLambertMaterial({ map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 });
   else if (part === "frond") made = nature.frondMaterial();
   else if (part === "cut") made = new THREE.MeshLambertMaterial({ map: cutWoodTexture() });
   else if (FADE_PARTS[part]) made = nature.leafMaterial();
   else made = PARTS[part].material;
+  if (/^(trunk|pineTrunk|branch)$/.test(part)) IA.NatureModels.weathered(made);
   return (_felledMats[part] = made);
 }
 /** End grain: growth rings, drying cracks and a rim of bark. */
@@ -12490,7 +12507,7 @@ var farm = new IA.Farm((function wildGrain() {
   return list;
 })());
 var farmView = IA.Farming.create(THREE, {
-  farm: farm, heightAt: groundH, map: groundTex.sand,
+  farm: farm, heightAt: groundH, map: groundTex.sand, soil: photoScans && photoScans.surfaces.get(THREE, "soil"),
   wind: function (material) { return addWind(material, 0.05, 1.0, true); }
 });
 scene.add(farmView.group);

@@ -16,19 +16,57 @@
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
   function unit(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
 
-  function Plant(THREE, seed) {
+  /** leafUv: the plant lies on the sheet of photographs, plain parts on its even patch. */
+  function Plant(THREE, seed, leafUv) {
     this.THREE = THREE; this.r = tools.randomSource(seed);
+    this.leafUv = leafUv; this.uv = []; this.cards = 0; this.foliage = null;
+    this.gain = leafUv ? 3 : 1;   // the photographs are 0.6 bright
+    if (leafUv) { var even = leafUv("plain", 0); this.plain = [(even[0] + even[1]) / 2, (even[2] + even[3]) / 2]; }
     this.pos = []; this.col = []; this.tmp = new THREE.Color();
   }
   Plant.prototype.hsl = function (h, s, l) {
-    return this.tmp.setHSL(h / 360, s / 100, l / 100, this.THREE.SRGBColorSpace).toArray();
+    var gain = this.gain;
+    return this.tmp.setHSL(h / 360, s / 100, l / 100, this.THREE.SRGBColorSpace).toArray().map(function (v) { return v * gain; });
   };
   Plant.prototype.tri = function (a, b, c, ca, cb, cc) {
     this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
     this.col.push.apply(this.col, ca); this.col.push.apply(this.col, cb || ca); this.col.push.apply(this.col, cc || ca);
+    if (this.leafUv) this.uv.push(this.plain[0], this.plain[1], this.plain[0], this.plain[1], this.plain[0], this.plain[1]);
+  };
+  /** Triangle on the sheet of photographs; ua, ub, uc: places on it. */
+  Plant.prototype.photoTri = function (a, b, c, ua, ub, uc, ca, cb, cc) {
+    this.tri(a, b, c, ca, cb, cc);
+    this.uv.splice(-6, 6, ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
+  };
+  /** Photographed leaf as a folded card; the kind of leaf is this.foliage. */
+  Plant.prototype.card = function (base, dir, side, len, lift, c0, c1) {
+    var kind = this.foliage, at = this.leafUv(kind, this.cards++), up = unit(cross(side, dir)), half = len * CARD_WIDTH[kind] / 2, rows = [], self = this;
+    [0, 0.5, 1].forEach(function (t) {
+      var p = add(add(base, dir, len * t), up, lift * t * t * 2 + (t === 0.5 ? len * 0.05 : 0)), v = mix(at[2], at[3], t), c = c0.map(function (x, i) { return mix(x, c1[i], t); });
+      rows.push([[add(p, side, -half), [at[0], v], c], [add(p, side, half), [at[1], v], c]]);
+    });
+    [0, 1].forEach(function (k) {
+      var a = rows[k][0], b = rows[k][1], c = rows[k + 1][1], d = rows[k + 1][0];
+      self.photoTri(a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]);
+      self.photoTri(a[0], c[0], d[0], a[1], c[1], d[1], a[2], c[2], d[2]);
+    });
+  };
+  /** Photographed blossom as a shallow bowl; false without photographs. */
+  Plant.prototype.blossom = function (kind, at, axis, radius, cup) {
+    if (!this.leafUv) return false;
+    var f = frame(axis), box = this.leafUv(kind, 0), turn = this.r() * 6.2832, tone = 0.86 + this.r() * 0.24, rim = [], sides = 8, r = radius * (0.88 + this.r() * 0.24);
+    var mid = [(box[0] + box[1]) / 2, (box[2] + box[3]) / 2], wide = (box[1] - box[0]) / 2, high = (box[2] - box[3]) / 2, light = [tone, tone, tone], dim = [tone * 0.8, tone * 0.8, tone * 0.8];
+    for (var i = 0; i <= sides; i++) {
+      var a = i / sides * 6.2832, c = Math.cos(a), s = Math.sin(a), p = add(add(at, f[0], Math.cos(a + turn) * r), f[1], Math.sin(a + turn) * r);
+      rim.push([add(p, axis, cup * r * (0.8 + 0.4 * this.r())), [mid[0] + c * wide, mid[1] + s * high]]);
+    }
+    rim[sides][0] = rim[0][0];
+    for (i = 0; i < sides; i++) this.photoTri(at, rim[i][0], rim[i + 1][0], mid, rim[i][1], rim[i + 1][1], dim, light, light);
+    return true;
   };
   /** Pointed leaf or petal: widest in the middle, folded along its axis. */
   Plant.prototype.leaf = function (base, dir, side, len, width, lift, c0, c1) {
+    if (this.foliage && this.leafUv) { this.card(base, dir, side, len, lift, c0, c1); return; }
     var up = unit(cross(side, dir)), mid = add(add(base, dir, len * 0.55), up, lift * 0.6), tip = add(add(base, dir, len), up, lift);
     var l = add(mid, side, -width / 2), r = add(mid, side, width / 2), cm = c0.map(function (v, i) { return mix(v, c1[i], 0.6); });
     this.tri(base, l, tip, c0, cm, c1);
@@ -86,6 +124,7 @@
   };
   /** Stems in a loose clump; head(plant, tip, axis) draws each blossom. */
   Plant.prototype.clump = function (o, head) {
+    var foliage = this.leafUv && o.foliage;
     for (var i = 0; i < o.stems; i++) {
       var a = i * 2.4 + this.r(), d = Math.sqrt((i + 0.4) / o.stems) * o.spread, h = o.height * (0.68 + this.r() * 0.38);
       var foot = [Math.cos(a) * d, 0, Math.sin(a) * d], bend = 0.10 + this.r() * 0.16;
@@ -97,7 +136,9 @@
       for (var k = 0; k < o.leaves; k++) {
         var la = this.r() * 6.2832, y = h * (0.06 + 0.5 * k / o.leaves), t = y / h;
         var at = [mix(foot[0], tip[0], t * 0.6), y, mix(foot[2], tip[2], t * 0.6)], dir = unit([Math.cos(la), 0.75, Math.sin(la)]);
-        this.leaf(at, dir, [-Math.sin(la), 0, Math.cos(la)], o.leafLen * (0.7 + this.r() * 0.6), o.leafWidth, -0.03, c0, this.hsl(90 + this.r() * 14, 36, 30 + this.r() * 8));
+        this.foliage = foliage;
+        this.leaf(at, dir, [-Math.sin(la), 0, Math.cos(la)], o.leafLen * (0.7 + this.r() * 0.6) * (foliage ? 1.25 : 1), o.leafWidth, -0.03, c0, this.hsl(90 + this.r() * 14, 36, 30 + this.r() * 8));
+        this.foliage = null;
       }
       head.call(this, tip, unit([Math.cos(a) * 0.45 + (this.r() - 0.5) * 0.5, 1, Math.sin(a) * 0.45 + (this.r() - 0.5) * 0.5]), i);
     }
@@ -108,6 +149,7 @@
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", new THREE.BufferAttribute(up, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    if (this.leafUv) g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
     return g;
   };
 
@@ -204,17 +246,19 @@
 
   var KINDS = {
     daisy: function (p) {
-      p.clump({ stems: 6, spread: 0.17, height: 0.46, leaves: 3, leafLen: 0.13, leafWidth: 0.030 }, function (tip, axis) {
+      p.clump({ stems: 6, spread: 0.17, height: 0.46, leaves: 3, leafLen: 0.13, leafWidth: 0.030, foliage: "lobed" }, function (tip, axis) {
+        if (this.blossom("daisy", tip, axis, 0.050, 0.16)) return;
         this.petals(tip, axis, 13, 0.042, 0.014, 0.12, this.r(), this.hsl(50, 14, 74), this.hsl(48, 20, 92));
         this.knob(add(tip, axis, 0.002), axis, 0.015, 0.012, 6, this.hsl(38, 80, 38), this.hsl(46, 88, 54));
       });
     },
     poppy: function (p) {
-      p.clump({ stems: 5, spread: 0.19, height: 0.62, leaves: 3, leafLen: 0.17, leafWidth: 0.035, thick: 0.008 }, function (tip, axis, i) {
+      p.clump({ stems: 5, spread: 0.19, height: 0.62, leaves: 3, leafLen: 0.17, leafWidth: 0.035, thick: 0.008, foliage: "jagged" }, function (tip, axis, i) {
         if (i === 4) {   // a closed, nodding bud
           this.knob(tip, [0.4, -0.9, 0], 0.014, 0.04, 5, this.hsl(90, 26, 34), this.hsl(88, 24, 24));
           return;
         }
+        if (this.blossom("poppy", tip, axis, 0.066, 0.62)) { this.blossom("poppy", add(tip, axis, 0.005), axis, 0.056, 0.95); this.knob(add(tip, axis, 0.006), axis, 0.011, 0.018, 6, this.hsl(280, 14, 10), this.hsl(88, 20, 30)); return; }
         var dark = this.hsl(4, 74, 20), red = this.hsl(6 + this.r() * 6, 76, 44);
         this.petals(tip, axis, 4, 0.062, 0.074, 0.55, i, dark, red);
         this.petals(add(tip, axis, 0.004), axis, 4, 0.052, 0.062, 0.85, i + 0.8, dark, this.hsl(10, 78, 48));
@@ -222,22 +266,36 @@
       });
     },
     cornflower: function (p) {
-      p.clump({ stems: 6, spread: 0.17, height: 0.60, leaves: 4, leafLen: 0.15, leafWidth: 0.014 }, function (tip, axis) {
+      p.clump({ stems: 6, spread: 0.17, height: 0.60, leaves: 4, leafLen: 0.15, leafWidth: 0.014, foliage: "willow" }, function (tip, axis) {
         this.knob(add(tip, axis, -0.022), axis, 0.012, 0.03, 5, this.hsl(80, 24, 22), this.hsl(84, 24, 30));
+        if (this.blossom("cornflower", tip, axis, 0.044, 0.45)) { this.blossom("cornflower", tip, axis, 0.027, 1.2); return; }
         this.petals(tip, axis, 9, 0.040, 0.019, 0.45, this.r(), this.hsl(226, 48, 34), this.hsl(222 + this.r() * 8, 58, 56));
         this.petals(tip, axis, 6, 0.021, 0.009, 1.4, this.r(), this.hsl(264, 38, 24), this.hsl(274, 42, 44));
       });
     },
     buttercup: function (p) {
-      p.clump({ stems: 8, spread: 0.18, height: 0.44, leaves: 3, leafLen: 0.10, leafWidth: 0.040 }, function (tip, axis) {
+      p.clump({ stems: 8, spread: 0.18, height: 0.44, leaves: 3, leafLen: 0.10, leafWidth: 0.040, foliage: "lobed" }, function (tip, axis, i) {
+        if (this.blossom(i % 4 === 3 ? "celandine" : "buttercup", tip, axis, 0.030, i % 4 === 3 ? 0.2 : 0.6)) return;
         this.petals(tip, axis, 5, 0.026, 0.026, 0.65, this.r(), this.hsl(44, 82, 38), this.hsl(50, 90, 54));
         this.knob(tip, axis, 0.008, 0.010, 5, this.hsl(52, 60, 34), this.hsl(48, 80, 48));
       });
     },
+    /** Dandelion: a rosette of jagged leaves flat on the ground. */
+    dandelion: function (p) {
+      for (var i = 0; i < 9; i++) {
+        var a = i * 2.4 + p.r() * 0.5, out = [Math.cos(a), 0.28 + p.r() * 0.25, Math.sin(a)], len = 0.15 + p.r() * 0.08;
+        p.foliage = "jagged"; p.leaf([out[0] * 0.01, 0.01, out[2] * 0.01], unit(out), [-Math.sin(a), 0, Math.cos(a)], len, 0.04, -0.03, p.hsl(96, 36, 20), p.hsl(92, 40, 31)); p.foliage = null;
+      }
+      p.clump({ stems: 4, spread: 0.07, height: 0.24, leaves: 0, thick: 0.007 }, function (tip, axis) {
+        if (this.blossom("dandelion", tip, axis, 0.027, 0.35)) { this.blossom("dandelion", add(tip, axis, 0.003), axis, 0.020, 0.7); return; }
+        this.petals(tip, axis, 14, 0.026, 0.008, 0.35, this.r(), this.hsl(44, 90, 42), this.hsl(48, 94, 54));
+      });
+    },
     lavender: function (p) {
-      p.clump({ stems: 9, spread: 0.17, height: 0.44, leaves: 3, leafLen: 0.16, leafWidth: 0.010, thick: 0.006 }, function (tip, axis) {
+      p.clump({ stems: 9, spread: 0.17, height: 0.44, leaves: 3, leafLen: 0.16, leafWidth: 0.010, thick: 0.006, foliage: "willow" }, function (tip, axis) {
         for (var w = 0; w < 6; w++) {
           var at = add(tip, axis, w * 0.022 + (w ? 0.006 : -0.02)), size = 0.018 * (1 - w * 0.10);
+          if (this.leafUv) { this.blossom("violet", at, unit(add(axis, [Math.cos(w * 2.4), 0, Math.sin(w * 2.4)], 0.5)), size * 1.15, 0.5); this.blossom("violet", at, unit(add(axis, [Math.cos(w * 2.4 + 3.1), -0.2, Math.sin(w * 2.4 + 3.1)], 1.1)), size, 0.4); continue; }
           this.petals(at, axis, 4, size, size * 0.75, 0.8, w * 0.8, this.hsl(262, 26, 30), this.hsl(258 + this.r() * 16, 34, 48 + w * 1.5));
         }
       });
@@ -248,12 +306,14 @@
         a = i * 2.4; var d = Math.sqrt(i / 13) * 0.24, at = [Math.cos(a) * d, 0.10 + p.r() * 0.11, Math.sin(a) * d];
         var dark = p.hsl(104, 30, 18), light = p.hsl(100 + p.r() * 12, 34, 30 + p.r() * 9);
         p.stem([at[0] * 0.8, 0, at[2] * 0.8], at, 0.004, dark, light);
+        if (p.leafUv) { p.foliage = "trefoil"; p.leaf([at[0] - Math.cos(a) * 0.042, at[1], at[2] - Math.sin(a) * 0.042], unit([Math.cos(a), 0.12, Math.sin(a)]), [-Math.sin(a), 0, Math.cos(a)], 0.084, 0, 0, light, light); p.foliage = null; continue; }
         for (k = 0; k < 3; k++) {
           var b = a + k * 2.0944, dir = [Math.cos(b), 0.22, Math.sin(b)];
           p.leaf(at, unit(dir), [-Math.sin(b), 0, Math.cos(b)], 0.036, 0.034, -0.006, dark, light);
         }
       }
       p.clump({ stems: 5, spread: 0.2, height: 0.27, leaves: 0, thick: 0.006 }, function (tip, axis) {
+        if (this.blossom("clover", tip, axis, 0.021, 0.5)) { this.blossom("clover", add(tip, axis, 0.006), axis, 0.018, 1.3); this.blossom("clover", tip, axis, 0.021, -0.2); return; }
         for (var ring = 0; ring < 3; ring++) {
           this.petals(add(tip, axis, ring * 0.008), axis, 7 - ring, 0.021 - ring * 0.003, 0.009, 0.3 + ring * 0.9, ring,
             this.hsl(330, 26, 52), this.hsl(328, 40, 68));
@@ -380,9 +440,11 @@
         var a = i * 2.4 + p.r() * 0.4, d = 0.07 + Math.sqrt(i / 12) * 0.20, out = [Math.cos(a), 0, Math.sin(a)], side = [-out[2], 0, out[0]];
         var at = [out[0] * d, 0.10 + p.r() * 0.09, out[2] * d], L = 0.10 + p.r() * 0.05;
         p.stem([out[0] * d * 0.3, 0, out[2] * d * 0.3], at, 0.008, p.hsl(84, 34, 20), p.hsl(92, 36, 28));
+        if (p.leafUv) { p.foliage = "round"; p.leaf(add(at, out, -L * 0.35), unit([out[0], 0.12, out[2]]), side, L * 1.5, 0, -0.02, p.hsl(108, 42, 20), p.hsl(100, 44, 29)); p.foliage = null; continue; }
         p.blade(add(at, out, -L * 0.3), unit([out[0], 0.12, out[2]]), side, L * 1.3, L * 1.25, 0.02, p.hsl(112, 42, 17), p.hsl(100, 44, 29));
       }
-      p.clump({ stems: 8, spread: 0.18, height: 0.33, leaves: 1, leafLen: 0.06, leafWidth: 0.05 }, function (tip, axis) {
+      p.clump({ stems: 8, spread: 0.18, height: 0.33, leaves: 1, leafLen: 0.06, leafWidth: 0.05, foliage: "round" }, function (tip, axis) {
+        if (this.blossom("buttercup", tip, axis, 0.040, 0.45)) return;
         this.petals(tip, axis, 5, 0.036, 0.036, 0.5, this.r(), this.hsl(44, 92, 42), this.hsl(48, 96, 54));
         this.knob(tip, axis, 0.012, 0.010, 6, this.hsl(62, 60, 36), this.hsl(46, 90, 48));
       });
@@ -599,12 +661,16 @@
     return g;
   }
 
+  /** Width of a photographed leaf as a share of its length. */
+  var CARD_WIDTH = { jagged: 0.5, lobed: 0.5, willow: 0.17, trefoil: 1, round: 1 };
+  /** Kinds with photographed leaves, blossoms or at least stems lit like them. */
+  var PHOTOGRAPHED = ["daisy", "poppy", "cornflower", "buttercup", "lavender", "clover", "dandelion", "marigold"];
   /** leafUv (PhotoScans): use photographed leaves where the kind has some; the geometry then has uv. */
   function geometry(THREE, kind, leafUv) {
     if (leafUv && (kind === "fern" || kind === "broadleaf" || kind === "sapling")) return leafCards(THREE, kind, leafUv);
     var seed = 6100, k;
     for (k = 0; k < kind.length; k++) seed = seed * 31 + kind.charCodeAt(k) | 0;
-    var plant = new Plant(THREE, seed);
+    var plant = new Plant(THREE, seed, PHOTOGRAPHED.indexOf(kind) >= 0 ? leafUv : null);
     KINDS[kind](plant);
     return plant.build();
   }

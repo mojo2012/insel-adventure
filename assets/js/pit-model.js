@@ -18,10 +18,20 @@
   /** Middle of the heap from the middle of the pit (m). */
   var HEAP_AT = 1.68;
 
+  /** Scanned soil; its height frays the outer edge into crumbs, like the painted one. */
+  function scannedSoil(THREE, scan) {
+    var data = new Uint8Array(scan[0].length), n = Math.sqrt(data.length / 4);
+    for (var i = 0; i < data.length; i += 4) {
+      for (var k = 0; k < 3; k++) data[i + k] = scan[0][i + k];
+      data[i + 3] = 255 * clamp01(0.55 + (scan[1][i] / 255 - 0.5) * 1.1);
+    }
+    return { map: tools.dataTexture(THREE, data, n, n, true), bump: tools.dataTexture(THREE, scan[1], n, n, false) };
+  }
   var shared = null;
   function materials(THREE) {
     if (shared) return shared;
-    var soil = tools.paintSurface(THREE, 256, 256, function (u, v, texel) {
+    var photos = InselAdventure.PhotoScans && InselAdventure.PhotoScans.surfaces;
+    var soil = photos ? scannedSoil(THREE, photos.pixels.soil) : tools.paintSurface(THREE, 256, 256, function (u, v, texel) {
       /* Lumps with dark gaps between them, fine crumbs on top. */
       var lumps = Math.abs(tools.tileFbm(u, v, 14, 14, 2, 811) - 0.5) * 2, fine = tools.tileFbm(u, v, 44, 44, 3, 841);
       var broad = tools.tileFbm(u, v, 3, 3, 3, 821), crumbs = clamp01(0.30 + Math.sqrt(lumps) * 0.45 + (fine - 0.5) * 0.9);

@@ -188,9 +188,10 @@
     if (scans) {
       var out = {};
       ["meadow", "litter", "sand", "gravel"].forEach(function (name) { out[name] = tools.dataTexture(THREE, scans[name], scans.size, scans.size, true); });
+      out.mud = tools.dataTexture(THREE, scans.mud, scans.mudSize, scans.mudSize, false);
       return out;
     }
-    return { meadow: meadowTexture(THREE), litter: litterTexture(THREE), sand: sandTexture(THREE), gravel: gravelTexture(THREE) };
+    return { mud: tools.dataTexture(THREE, new Uint8Array([128, 128, 128, 128]), 1, 1, false), meadow: meadowTexture(THREE), litter: litterTexture(THREE), sand: sandTexture(THREE), gravel: gravelTexture(THREE) };
   }
 
   /**
@@ -206,6 +207,7 @@
       shader.uniforms.uLitter = { value: tex.litter };
       shader.uniforms.uSand = { value: tex.sand };
       shader.uniforms.uGravel = { value: tex.gravel };
+      shader.uniforms.uMud = { value: tex.mud };
       shader.uniforms.uPits = pits;
       shader.uniforms.uPitSizes = pitSizes;
       shader.uniforms.uDoors = doors;
@@ -216,6 +218,7 @@
         .replace("#include <common>", [
           "#include <common>",
           "uniform sampler2D uMeadow, uLitter, uSand, uGravel;",
+          "uniform sampler2D uMud;   // light, and height in alpha",
           "varying vec3 vGround;",
           "varying vec4 vSoft;",
           "varying vec3 vSurface;",
@@ -224,7 +227,7 @@
           "uniform float uPitSizes[" + pits.value.length + "];",
           "uniform vec4 uDoors[" + doors.value.length + "];",
           "uniform float uTreeShade;",
-          "float gSurfaceHeight = 0.0, gWoods = 0.0, gPool = 0.0, gDamp = 0.0;",
+          "float gSurfaceHeight = 0.0, gWoods = 0.0, gPool = 0.0, gDamp = 0.0, gSnow = 0.0;",
           "const vec3 MOSS = vec3(0.050, 0.070, 0.022);"].join("\n"))
         .replace("#include <clipping_planes_fragment>", [
           "#include <clipping_planes_fragment>",
@@ -315,7 +318,8 @@
           "    gSurfaceHeight = mix(gSurfaceHeight, gravel.a * 0.055, soft.w);",
           "    /* Hollows hold water: a few puddles in mud, more in morass, dark pools in bog. */",
           "    float dip = 1.0 - (broad * 0.55 + patchy * 0.45 + (sand.a - 0.5) * 0.10);",
-          "    float churned = 0.55 * sand.a + 0.45 * litter.a;",
+          "    vec2 mudScan = texture2D(uMud, turned / 2.9).ra;",
+          "    float churned = (0.55 * sand.a + 0.45 * litter.a) * (0.45 + 1.1 * mix(0.5, mudScan.x, detail));",
           "    vec3 mudTone = mix(vec3(0.150, 0.100, 0.058), vec3(0.082, 0.054, 0.031), smoothstep(0.35, 0.65, dip)) * (0.55 + 0.95 * churned);",
           "    vec3 mireTone = mix(vec3(0.074, 0.060, 0.034), vec3(0.036, 0.032, 0.019), smoothstep(0.35, 0.65, dip)) * (0.55 + 0.95 * churned);",
           "    mireTone = mix(mireTone, vec3(0.070, 0.092, 0.026) * (0.5 + litter.a), smoothstep(0.42, 0.60, patchy) * 0.55);",
@@ -325,7 +329,7 @@
           "    float wetGround = clamp(soft.x + soft.y + soft.z, 0.0, 1.0);",
           "    vec3 tone3 = (mudTone * soft.x + mireTone * soft.y + bogTone * soft.z) / max(soft.x + soft.y + soft.z, 0.001);",
           "    diffuseColor.rgb = mix(diffuseColor.rgb, tone3, wetGround);",
-          "    gSurfaceHeight = mix(gSurfaceHeight, churned * 0.05 * (soft.x + soft.y) + cushion * 0.045 * soft.z, wetGround);",
+          "    gSurfaceHeight = mix(gSurfaceHeight, (churned * 0.03 + mudScan.y * 0.040) * (soft.x + soft.y) + cushion * 0.045 * soft.z, wetGround);",
           "    gPool = max(max(soft.x * smoothstep(0.63, 0.70, dip) * 0.75, soft.y * smoothstep(0.60, 0.69, dip) * 0.85), soft.z * smoothstep(0.62, 0.68, dip));",
           "    gPool *= smoothstep(0.93, 0.985, vUp);",
           "    gDamp = wetGround * (1.0 - 0.7 * soft.z);",
@@ -355,6 +359,19 @@
           "    diffuseColor.rgb = mix(diffuseColor.rgb, slopeTone, alpine * 0.62);",
           "    gSurfaceHeight = mix(gSurfaceHeight, m2 * 0.05, alpine * steep);",
           "  }",
+          "  /* Snow: drifts shaped by the wind, thin at the edges where stones show through. */",
+          "  float white = smoothstep(0.30, 0.68, vColor.b) * smoothstep(55.0, 80.0, vSurface.y);",
+          "  if (white > 0.01) {",
+          "    vec2 wind = vec2(dot(xz, vec2(0.88, 0.47)), dot(xz, vec2(-0.47, 0.88)));",
+          "    /* Wind works snow like sand: the same ripples, larger and softer. */",
+          "    float drifts = texture2D(uSand, wind / vec2(61.0, 23.0) + 0.3).a, ridges = texture2D(uSand, wind.yx / vec2(9.0, 13.0) + drifts * 0.15, 1.0).a;",
+          "    float deep = white + (drifts - 0.5) * 0.7 + (ridges - 0.5) * 0.25 - (gravel.a - 0.45) * 0.35 * near;",
+          "    gSnow = smoothstep(0.34, 0.52, deep);",
+          "    float light = 0.80 + 0.22 * (ridges - 0.5) + 0.30 * (drifts - 0.5) + 0.12 * (sand.a - 0.5) * near;",
+          "    vec3 snowTone = mix(vec3(0.52, 0.64, 0.84), vec3(0.80, 0.86, 0.96), clamp(light, 0.0, 1.0)) * (0.55 + 0.45 * light);",
+          "    diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.45, white * (1.0 - gSnow)), snowTone, gSnow);",
+          "    gSurfaceHeight = mix(gSurfaceHeight, ridges * 0.30 + sand.a * 0.02, gSnow);",
+          "  }",
           "  gSurfaceHeight *= near;",
           "}"].join("\n"))
         .replace("#include <lights_physical_fragment>", [
@@ -362,6 +379,14 @@
           "#include <lights_physical_fragment>"].join("\n"))
         .replace("#include <lights_fragment_end>", [
           "#include <lights_fragment_end>",
+          "/* Single crystals of the snow flash up as one walks past. */",
+          "#if NUM_DIR_LIGHTS > 0",
+          "if (gSnow > 0.5 && length(vViewPosition) < 26.0) {",
+          "  vec2 cell = floor(vSurface.xz * 55.0);",
+          "  float glint = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), turn = fract(glint * 91.7 + dot(normalize(vViewPosition), vec3(3.1, 5.3, 4.7)));",
+          "  reflectedLight.directSpecular += directionalLights[0].color * step(0.985, glint) * smoothstep(0.93, 1.0, turn) * 0.8 * smoothstep(26.0, 6.0, length(vViewPosition));",
+          "}",
+          "#endif",
           "/* Puddles mirror the sky. */",
           "#ifdef USE_FOG",
           "if (gPool > 0.0) {",
@@ -717,10 +742,18 @@
   };
 
   /* ---------- Reeds ---------- */
-  /** Clump of reeds, 1.7 high like the instances expect; far = few leaves. */
-  function reedGeometry(THREE, far) {
-    var r = tools.randomSource(9201), pos = [], col = [], index = [];
-    function vertex(x, y, z, c) { pos.push(x, y, z); col.push(c[0], c[1], c[2]); return pos.length / 3 - 1; }
+  /**
+   * Clump of reeds, 1.7 high like the instances expect; far = few leaves.
+   * leafUv (PhotoScans): the leaves are photographed blades of grass.
+   */
+  function reedGeometry(THREE, far, leafUv) {
+    var r = tools.randomSource(9201), pos = [], col = [], uv = [], index = [];
+    var plain = leafUv && leafUv("plain", 0), gain = leafUv ? 3 : 1, blade = plain;
+    function vertex(x, y, z, c, u, v) {
+      pos.push(x, y, z); col.push(c[0] * gain, c[1] * gain, c[2] * gain);
+      if (leafUv) uv.push(u == null ? (plain[0] + plain[1]) / 2 : mix(blade[0], blade[1], u), u == null ? (plain[2] + plain[3]) / 2 : mix(blade[2], blade[3], v));
+      return pos.length / 3 - 1;
+    }
     function shade(t, warm) { return [mix(0.09, 0.27, t) * warm, mix(0.15, 0.37, t), mix(0.045, 0.10, t)]; }
     function tube(x, z, lx, lz, y0, y1, r0, r1, sides, c) {
       var o = pos.length / 3;
@@ -741,12 +774,14 @@
       var a = i * 2.4 + r(), d = Math.sqrt(r()) * 0.17, out = 0.05 + r() * r() * 0.5, high = 1.0 + r() * 0.62;
       var face = a + 1.57 + (r() - 0.5), w = (far ? 0.022 : 0.012) + r() * 0.005, droop = r() < 0.3 ? 0.35 : 0.06, warm = 0.8 + r() * 0.5;
       var last = null;
+      /* A photographed blade tapers by itself. */
+      if (leafUv) blade = leafUv("blade", i % 5 === 4 ? 2 : i);
       for (var k = 0; k <= segments; k++) {
-        var t = k / segments, reach = d + out * t * t, wide = w * (t < 0.3 ? 0.75 + t : 1.05 * (1 - Math.pow((t - 0.3) / 0.7, 1.7)));
+        var t = k / segments, reach = d + out * t * t, wide = leafUv ? w * 1.55 : w * (t < 0.3 ? 0.75 + t : 1.05 * (1 - Math.pow((t - 0.3) / 0.7, 1.7)));
         var y = high * (t - droop * t * t * t), c = shade(t, warm);
         var x = Math.cos(a) * reach, z = Math.sin(a) * reach;
-        var p = vertex(x - Math.cos(face) * wide, y, z - Math.sin(face) * wide, c);
-        var q = vertex(x + Math.cos(face) * wide, y, z + Math.sin(face) * wide, c);
+        var p = vertex(x - Math.cos(face) * wide, y, z - Math.sin(face) * wide, c, 0, t);
+        var q = vertex(x + Math.cos(face) * wide, y, z + Math.sin(face) * wide, c, 1, t);
         if (last) index.push(last[0], last[1], p, last[1], q, p);
         last = [p, q];
       }
@@ -755,11 +790,11 @@
       var sa = i * 2.1 + r(), sd = 0.04 + r() * 0.10, lx = (r() - 0.5) * 0.2, lz = (r() - 0.5) * 0.2, top = 1.38 + r() * 0.3;
       var sx = Math.cos(sa) * sd, sz = Math.sin(sa) * sd, head = 0.15 + r() * 0.05;
       if (!far) tube(sx, sz, lx, lz, 0, top, 0.006, 0.004, 3, [0.24, 0.27, 0.10]);
-      tube(sx, sz, lx, lz, top - head - 0.07, top - head - 0.05, 0.004, 0.016, 5, [0.10, 0.045, 0.018]);
-      tube(sx, sz, lx, lz, top - head - 0.05, top - 0.07, 0.016, 0.016, 5, [0.13, 0.055, 0.020]);
-      tube(sx, sz, lx, lz, top - 0.07, top - 0.05, 0.016, 0.004, 5, [0.15, 0.07, 0.03]);
+      tube(sx, sz, lx, lz, top - head - 0.07, top - head - 0.05, 0.004, 0.016, 5, [0.070, 0.038, 0.018]);
+      tube(sx, sz, lx, lz, top - head - 0.05, top - 0.07, 0.016, 0.016, 5, [0.085, 0.046, 0.022]);
+      tube(sx, sz, lx, lz, top - 0.07, top - 0.05, 0.016, 0.004, 5, [0.105, 0.060, 0.030]);
     }
-    var g = MeshTools.bufferGeometry(THREE, { position: pos, color: col }, index);
+    var g = MeshTools.bufferGeometry(THREE, leafUv ? { position: pos, color: col, uv: uv } : { position: pos, color: col }, index);
     g.computeVertexNormals();
     return g;
   }

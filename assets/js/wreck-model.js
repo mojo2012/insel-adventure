@@ -130,7 +130,9 @@
   };
 
   /* ---------- Textures ---------- */
+  function photos() { return InselAdventure.PhotoScans && InselAdventure.PhotoScans.surfaces; }
   function woodTextures(THREE, tools) {
+    if (photos()) return photos().get(THREE, "wood");
     return tools.paintSurface(THREE, 512, 512, function (u, v, texel) {
       var wave = (tools.tileFbm(u, v, 3, 5, 3, 301) - 0.5) * 0.07;
       var grain = tools.tileFbm(u, v + wave, 3, 40, 4, 311);
@@ -148,12 +150,12 @@
   }
   /** Sailcloth with seams, stains, holes and frayed edges. */
   function clothTexture(THREE, tools) {
-    var n = 512, data = new Uint8Array(n * n * 4);
+    var n = 512, data = new Uint8Array(n * n * 4), scan = photos() && photos().pixels.cloth[0];
     for (var y = 0; y < n; y++) {
       for (var x = 0; x < n; x++) {
         var u = x / n, v = y / n, i = (y * n + x) * 4;
         var stain = tools.tileFbm(u, v, 4, 4, 4, 401), rough = tools.tileFbm(u, v, 14, 14, 4, 411);
-        var weave = 0.94 + 0.06 * Math.sin(x * 1.6) * Math.sin(y * 1.6);
+        var weave = scan ? 0.25 + 1.05 * scan[(((y * 2) & 511) * 512 + ((x * 2) & 511)) * 4 + 1] / 255 : 0.94 + 0.06 * Math.sin(x * 1.6) * Math.sin(y * 1.6);
         var seam = Math.abs((u * 5) % 1 - 0.5) > 0.485 ? 0.80 : 1;
         var tone = (0.62 + 0.34 * stain) * weave * seam;
         var edge = Math.min(u, 1 - u, (1 - v) * 0.8);
@@ -169,10 +171,10 @@
   var shared = null;
   function materials(THREE, sandMap) {
     if (shared) return shared;
-    var tools = InselAdventure.NatureModels.textureTools, wood = woodTextures(THREE, tools);
+    var tools = InselAdventure.NatureModels.textureTools, wood = woodTextures(THREE, tools), iron = photos() && photos().get(THREE, "iron");
     shared = {
       wood: new THREE.MeshLambertMaterial({ map: wood.map, bumpMap: wood.bump, bumpScale: 4, vertexColors: true, side: THREE.DoubleSide }),
-      iron: new THREE.MeshStandardMaterial({ map: wood.map, vertexColors: true, roughness: 0.8, metalness: 0.35 }),
+      iron: new THREE.MeshStandardMaterial({ map: (iron || wood).map, bumpMap: iron ? iron.bump : null, bumpScale: 0.6, vertexColors: true, roughness: 0.8, metalness: 0.35 }),
       cloth: new THREE.MeshLambertMaterial({ map: clothTexture(THREE, tools), alphaTest: 0.5, side: THREE.DoubleSide }),
       sand: new THREE.MeshLambertMaterial({ map: sandMap, color: new THREE.Color(0xeed9a3).multiplyScalar(1.45) })
     };
