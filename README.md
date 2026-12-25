@@ -741,7 +741,25 @@ Queue, progress and the active site are part of the autosave.
 
 ## Interface
 
-The HUD follows a Factorio-style layout. The slim bar at the bottom
+The HUD follows a Factorio-style layout, and its panels never
+overlap: vitals, clock, minimap, waypoint, the multiplayer room/chat
+panel, the icon rail, messages and the crafting progress stack in
+flow in a left column (`#hudLeft` in `index.html`), so whatever grows
+- the breath row while swimming, chat lines, a longer craft queue -
+pushes the panels below it or scrolls inside its own slot. On wide
+screens compass, clock, waypoint and the centre messages (warning,
+toast, save note) use fixed centre slots with reserved heights
+between the column and the top-right buttons, and the prompt stands
+right of the column above the tool belt; under 900 px wide they join
+the column instead. On phones the room/chat panel and the crafting
+progress take reserved slots on the right, beside the map and below
+each other, and sideways phones wrap the column into rows on the
+left with those two slots under the top-right buttons. FPS and build
+info stack in the bottom-left corner, and the tool belt is capped so
+it never grows under them. While the build or storage panel is open,
+compass, clock, waypoint and messages join the column and the
+room/chat panel steps aside; the expanded map hides every other
+panel. The slim bar at the bottom
 shows only your hand and tools (keys `0`-`9`, `Q` cycles on to the
 trowel and machete; the belt scrolls so the equipped tool stays
 visible on narrow screens); food and resources live in the
