@@ -365,7 +365,7 @@
 
   /**
    * options: { quality: "low"|"medium"|"high", fixedQuality, radius }.
-   * With fixedQuality false a FrameGovernor lowers resolution and level when frames stay slow.
+   * A FrameGovernor lowers the resolution when frames stay slow, and with fixedQuality false the level too.
    */
   class Atmosphere {
     constructor(THREE, renderer, scene, options) {
@@ -718,10 +718,11 @@
 
     /** Feed real frame times; returns true when the level changed. */
     monitor(seconds) {
-      if (this.fixedQuality) return false;
       var change = this.governor.add(seconds);
       if (!change) return false;
-      this.renderer.setPixelRatio(this.pixelRatio * this.governor.scale);
+      /* A level the player chose stays; only the number of pixels follows the machine. */
+      if (this.fixedQuality && change !== "scale") { this.governor.settle(); this.applyScale(); return false; }
+      this.applyScale();
       if (change === "scale") return false;
       var level = LEVELS[LEVELS.indexOf(this.quality) + (change === "level" ? -1 : 1)];
       if (!level) { this.governor.settle(); return false; }
@@ -731,11 +732,20 @@
     /** Pixels per CSS pixel at full resolution, after the window changed. */
     setPixelRatio(ratio) {
       this.pixelRatio = ratio;
-      this.renderer.setPixelRatio(ratio * this.governor.scale);
+      this.applyScale();
+    }
+    applyScale() {
+      var most = 1;
+      if (this.quality === "low") {
+        var size = this.renderer.getSize(this.sizeTmp || (this.sizeTmp = new this.THREE.Vector2()));
+        most = InselAdventure.FrameGovernor.lowShare(this.pixelRatio, size.x, size.y);
+      }
+      this.renderer.setPixelRatio(this.pixelRatio * Math.min(most, Math.max(this.governor.scale, most * 0.72)));
     }
     setQuality(level) {
       if (LEVELS.indexOf(level) < 0 || level === this.quality) return;
       this.quality = level;
+      this.applyScale();
       this.disposeTargets();
       if (level === "low") {
         this.scene.environment = null;

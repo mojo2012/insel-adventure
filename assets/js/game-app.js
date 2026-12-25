@@ -223,6 +223,7 @@ var atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
   phone: phone, fixedQuality: !!pinnedQuality,
   radius: Math.max(4300, D(4300))
 });
+if (!softwareRenderer) atmosphere.applyScale();
 
 function mat(color, rough, flat) {
   return new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.9 : rough, metalness: 0, flatShading: !!flat });

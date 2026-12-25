@@ -15,6 +15,10 @@
   var ENTRIES = [
     { tag: "Anzeige", title: "Kein Fächer mehr am Boden",
       text: "Der Fächer, der die Reichweite des Werkzeugs zeigte, ist vorerst ausgeschaltet. Werkzeuge wirken wie bisher auf das, was vor dir liegt." },
+    { tag: "Kamera", title: "Mit den eigenen Augen sehen",
+      text: "Mit V oder wenn du ganz hineinzoomst, siehst du durch die Augen deiner Figur, samt Händen und Werkzeug. V oder Herauszoomen bringt dich zurück. Wo Felsen der Kamera keinen Platz lassen, wechselt sie jetzt früher von selbst. Hinlegen liegt dafür auf H." },
+    { tag: "Leistung", title: "Flüssiger auf großen Bildschirmen",
+      text: "Auch bei fest eingestellter Grafikstufe passt sich jetzt die Auflösung an, wenn dein Gerät nicht mitkommt. Auf „Niedrig“ wird auf großen Bildschirmen von Anfang an mit weniger Bildpunkten gezeichnet." },
     { tag: "Aussehen", title: "Lebendiges Feuer an der Fackel",
       text: "Die Flamme der Fackel züngelt, reißt ab und sprüht Funken. Sie weht beim Laufen nach hinten, neigt sich im Wind und wird klein, kurz bevor die Fackel abgebrannt ist." },
     { tag: "Verbessert", title: "Bäume, Felsen und Kamera am Hang",

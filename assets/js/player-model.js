@@ -484,6 +484,14 @@
    * Standard material with triplanar detail in bind-pose space, so the grain
    * sticks to the surface while it bends and no UV layout is needed.
    */
+  /* What is closer to the camera than this is the own head, seen from inside.
+     Only the picture leaves it out: the shadow keeps its head. */
+  var OWN_HEAD = "#include <clipping_planes_fragment>\nif (dot(vViewPosition, vViewPosition) < 0.085) discard;";
+  function besideOwnHead(material) {
+    material.onBeforeCompile = function (shader) { shader.fragmentShader = shader.fragmentShader.replace("#include <clipping_planes_fragment>", OWN_HEAD); };
+    material.customProgramCacheKey = function () { return "player-head"; };
+    return material;
+  }
   function detailMaterial(THREE, options) {
     var m = new THREE.MeshStandardMaterial({
       vertexColors: true, roughness: options.roughness, metalness: 0,
@@ -505,6 +513,7 @@
         "  vec3 p = vBindPos * uDetailParams.x;",
         "  return texture2D(uDetail, p.zy).r * w.x + texture2D(uDetail, p.xz).r * w.y + texture2D(uDetail, p.xy).r * w.z;",
         "}\n"].join("\n") + shader.fragmentShader
+        .replace("#include <clipping_planes_fragment>", OWN_HEAD)
         .replace("#include <color_fragment>", [
           "#include <color_fragment>",
           "float detailH = detailHeight();",
@@ -973,7 +982,7 @@
       eyeCol.push(tint.r, tint.g, tint.b);
     }
     eyeGeo.setAttribute("color", new THREE.Float32BufferAttribute(eyeCol, 3));
-    var eyeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12 });
+    var eyeMat = besideOwnHead(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12 }));
     [-1, 1].forEach(function (side) {
       var eye = new THREE.Mesh(eyeGeo, eyeMat);
       eye.position.set(side * 0.031, 0.1275, 0.0755);

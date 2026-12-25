@@ -72,3 +72,8 @@ test("pauses do not count", () => {
   const g = new FrameGovernor();
   for (let i = 0; i < 50; i++) assert.strictEqual(g.add(3), null);
 });
+test("the simplest level draws about half the pixels of a large screen, all of a small one", () => {
+  assert.strictEqual(FrameGovernor.lowShare(1, 1280, 720), 1);
+  const share = FrameGovernor.lowShare(1, 2473, 1367);
+  assert.ok(share >= 0.7 && share < 0.72, "share " + share);
+});

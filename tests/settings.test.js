@@ -86,3 +86,12 @@ test("the settings menu is wired into the page and the game", () => {
   assert.ok(app.includes('"insel-adventure-settings-v1"'));
   assert.ok(app.includes("IA.GameSettings.normalize"));
 });
+
+test("V became the view: whoever never chose a key for lying down gets the new one", () => {
+  const old = Object.assign(GameSettings.defaults(), { prone: "KeyV" });
+  delete old.view;
+  const b = GameSettings.normalize({ bindings: old }).bindings;
+  assert.deepEqual([b.prone, b.view], ["KeyH", "KeyV"]);
+  const swapped = GameSettings.normalize({ bindings: Object.assign(GameSettings.defaults(), { prone: "KeyV", view: "KeyH" }) }).bindings;
+  assert.deepEqual([swapped.prone, swapped.view], ["KeyV", "KeyH"], "chosen on purpose");
+});
