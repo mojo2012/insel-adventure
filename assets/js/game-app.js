@@ -1028,6 +1028,7 @@ class InstanceBatcher {
     view.castShadow = cast; view.receiveShadow = source.receiveShadow;
     view.matrixAutoUpdate = view.visible = false;
     view.count = 0;
+    view.userData.shadowShare = source.userData.shadowShare;
     view.userData.source = source; view.userData.picked = [];
     this.scene.add(view);
     chunk.views.push(view);
@@ -1121,7 +1122,7 @@ class InstanceBatcher {
           (Number(parts[1]) + 0.5) * CHUNK),
         Math.hypot(CHUNK / 2, CHUNK / 2, halfY) + 48);
     });
-    Object.keys(this.buckets).forEach(function (key) {
+    Object.keys(this.buckets).forEach(function (key, share) {
       var bucket = self.buckets[key];
       var def = self.parts[bucket.part];
       var mesh = new THREE.InstancedMesh(def.geo, def.material, bucket.entries.length);
@@ -1131,6 +1132,7 @@ class InstanceBatcher {
       }
       mesh.castShadow = !!def.cast;
       mesh.receiveShadow = !!def.receive;
+      mesh.userData.shadowShare = share;
       mesh.boundingSphere =
         chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();
       mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
@@ -1191,6 +1193,7 @@ class InstanceBatcher {
         twin.boundingSphere = mesh.boundingSphere;
         twin.userData.viewDist = mesh.userData.viewDist;
         twin.userData.role = lod.role;
+        twin.userData.shadowShare = share;
         twin.castShadow = mesh.castShadow && lod.role !== "far";
         twin.matrixAutoUpdate = false;
         self.scene.add(twin);
@@ -1690,7 +1693,7 @@ class ForestStreamer {
       entry.parts = [];
       entry.camDist = Math.hypot(entry.x - self.camX, entry.z - self.camZ);
     });
-    Object.keys(chunk.parts).forEach(function (part) {
+    Object.keys(chunk.parts).forEach(function (part, share) {
       var data = chunk.parts[part], def = self.parts[part];
       [{ role: "near", geo: def.geo, material: def.material }].concat(def.lods).forEach(function (lod) {
         var picked = [];
@@ -1710,6 +1713,7 @@ class ForestStreamer {
         mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
         /* Every tree within the reach of the shadow map casts one, however simply it is drawn. */
         mesh.castShadow = !!def.cast && lod.role !== "far";
+        mesh.userData.shadowShare = share + (chunk.cx & 1) + (chunk.cz & 1) * 2;
         // Shared by all parts: a chunk is culled as a whole, so no tree
         // loses its crown while its trunk stays visible.
         mesh.boundingSphere = chunk.sphere;
@@ -19400,11 +19404,46 @@ function outsideUnseen() {
     return _viewFrustum.intersectsSphere(_exitSphere);
   });
 }
+/* ?perf=1 shows where the time goes; its test leaves out one part after the other. */
+var perfMeter = null, perfRuns = false, leftOut = null;
+if (new URLSearchParams(window.location.search).get("perf")) (function () {
+  function without(name, unwanted) {
+    return { name: name, off: function () { leftOut = unwanted; }, on: function () { leftOut = null; } };
+  }
+  function shadows(name, mode) {
+    return { name: name, off: function () { atmosphere.shadow.mode = mode; }, on: function () { atmosphere.shadow.mode = "shared"; } };
+  }
+  var info = renderer.info, cost = { calls: 0, triangles: 0 }, ratio = 1;
+  info.autoReset = false;
+  perfMeter = new IA.PerfMeter({
+    host: document.body, gl: renderer.getContext(),
+    hold: function (running) { perfRuns = running; },
+    cases: [
+      shadows("Schatten", "none"),
+      shadows("Schatten wie früher (Vergleich)", "whole"),
+      without("Bäume, Pflanzen und Felsen", function (o) { return o.userData.shadowShare != null; }),
+      without("Gras", function (o) { return o.material && (o.material === grass.material || o.material === tallGrassView.material); }),
+      without("Wasser", function (o) { return o === riverGroup || o.material && (o.material === waterLook.sea || o.material === waterLook.lake); }),
+      { name: "Nachbearbeitung", off: function () { atmosphere.plain = true; }, on: function () { atmosphere.plain = false; } },
+      { name: "ein Drittel der Bildpunkte", off: function () { ratio = renderer.getPixelRatio(); renderer.setPixelRatio(ratio * 0.816); }, on: function () { renderer.setPixelRatio(ratio); } }
+    ],
+    facts: function () {
+      var c = renderer.domElement;
+      return [cost.calls + " Zeichenaufrufe, " + (cost.triangles / 1e6).toFixed(2).replace(".", ",") + " Mio. Dreiecke",
+        c.width + " × " + c.height + " Punkte, Qualität: " + ({ low: "niedrig", medium: "mittel", high: "hoch" })[atmosphere.quality],
+        "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, rendererName];
+    }
+  });
+  perfMeter.draw = function () {
+    info.reset(); renderView();
+    cost.calls = info.render.calls; cost.triangles = info.render.triangles;
+  };
+})();
 /** Draws the picture, without the world outside where nobody can see it. */
 function renderView() {
   atmosphere.sheltered = outsideUnseen();
   hiddenOutside.length = 0;
-  if (atmosphere.sheltered) scene.children.forEach(function (o) { if (isOutside(o)) { o.visible = false; hiddenOutside.push(o); } });
+  if (atmosphere.sheltered || leftOut) scene.children.forEach(function (o) { if (o.visible && (atmosphere.sheltered && isOutside(o) || leftOut && leftOut(o))) { o.visible = false; hiddenOutside.push(o); } });
   try { atmosphere.render(camera); }
   finally { hiddenOutside.forEach(function (o) { o.visible = true; }); }
 }
@@ -19413,6 +19452,7 @@ function frame(now) {
   try {
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
+    var begun = performance.now();
     fpsFrames++;
     var fpsElapsed = now - fpsWindowStart;
     if (fpsElapsed >= 500) {
@@ -19436,7 +19476,8 @@ function frame(now) {
     /* End screens and the large map do with half the pictures; a machine
        slower than that draws every one. They say nothing about its speed. */
     var calm = S.mode === "over" || S.mode === "win" || mapExpanded();
-    if (!calm && atmosphere.monitor((now - lastRenderT) / 1000)) {
+    var sinceLast = now - lastRenderT;
+    if (!calm && !perfRuns && atmosphere.monitor((now - lastRenderT) / 1000)) {
       seaLife.setQuality(atmosphere.quality);
       grass.setQuality(atmosphere.quality);
       tallGrassView.setQuality(atmosphere.quality);
@@ -19446,7 +19487,7 @@ function frame(now) {
     lastRenderT = now;
     if (calm && now - lastPicture < STILL_STEP) return;
     lastPicture = now;
-    renderView();
+    if (perfMeter) perfMeter.measure(perfMeter.draw, performance.now() - begun, sinceLast); else renderView();
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
   }

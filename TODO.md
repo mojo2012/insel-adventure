@@ -202,8 +202,14 @@ pictures stayed the same):
       boulders, `regrowNodes()` twice a second, HUD writes only on change.
 - [x] The picture rests behind the restart dialog.
 
+- [x] Standing things are drawn into the shadow map in four shares, one per
+      picture (`SunShadow`): 1.62-1.97 instead of 2.03-2.51 million triangles
+      in a whole picture at medium quality, same picture.
+
 Open:
 
+- [ ] Read the result of `?perf=1` (key P) on the slow Mac and work on the
+      dearest part next.
 - [ ] Reduce `discard` in `addTreeFade()` so opaque trees outside the blend
       bands keep early-Z. Needs separate materials (more draw calls): measure
       on a real phone GPU first.
