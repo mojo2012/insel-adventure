@@ -270,13 +270,15 @@ function rockEnvironmentTexture() {
 }
 
 /* Shared tree and rock parts with their textures (nature-models.js). */
+var photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
 var nature = IA.NatureModels.create(THREE, renderer, {
+  scans: photoScans,
   quality: atmosphere.quality,
   rockEnvironment: rockEnvironmentTexture(),
   rockWorldSize: TERRAIN_SIZE
 });
 
-var groundTex = IA.GroundCover.textures(THREE);
+var groundTex = IA.GroundCover.textures(THREE, photoScans);
 /* Nearest open pits: x, z and outline phases; unused slots lie far away. */
 var pitUniform = { value: [] };
 var pitSizes = { value: [1, 1, 1, 1, 1, 1] };   // below 1 while a pit is being dug

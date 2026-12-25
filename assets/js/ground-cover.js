@@ -183,7 +183,13 @@
     }
     return tools.dataTexture(THREE, data, SIZE, SIZE, true);
   }
-  function textures(THREE) {
+  /** scans: see PhotoScans; else everything is painted. */
+  function textures(THREE, scans) {
+    if (scans) {
+      var out = {};
+      ["meadow", "litter", "sand", "gravel"].forEach(function (name) { out[name] = tools.dataTexture(THREE, scans[name], scans.size, scans.size, true); });
+      return out;
+    }
     return { meadow: meadowTexture(THREE), litter: litterTexture(THREE), sand: sandTexture(THREE), gravel: gravelTexture(THREE) };
   }
 

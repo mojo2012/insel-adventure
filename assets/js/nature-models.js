@@ -197,8 +197,8 @@
     return { map: dataTexture(THREE, color, w, h, true), bump: dataTexture(THREE, bump, w, h, false) };
   }
   /** Bark: raised plates parted by deep furrows that split and join again. */
-  function barkTextures(THREE) {
-    var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
+  function barkTextures(THREE, scans) {
+    var out = scans ? { map: dataTexture(THREE, scans.bark, scans.size, scans.size, true), bump: dataTexture(THREE, scans.barkHeight, scans.size, scans.size, false) } : paintSurface(THREE, 256, 512, function (u, v, texel) {
       var warp = (tileFbm(u, v, 4, 5, 3, 11) - 0.5) * 0.15;
       /* Long furrows and, across them, the short breaks between two plates. */
       var a = Math.abs(tileFbm(u + warp, v, 8, 2, 3, 23) * 2 - 1);
@@ -1344,8 +1344,11 @@
     } catch (e) { /* Keep the conservative default. */ }
     var anisotropy = Math.min(maxAnisotropy,
       quality === "low" ? 4 : quality === "medium" ? 8 : 16);
-    var atlas = foliageAtlas(THREE), birchLeaves = birchAtlas(THREE), willowLeaves = willowAtlas(THREE), bark = barkTextures(THREE);
-    var rockTex = rockTextures(THREE, quality === "low" ? 256 : 512, anisotropy);
+    var atlas = foliageAtlas(THREE), birchLeaves = birchAtlas(THREE), willowLeaves = willowAtlas(THREE), bark = barkTextures(THREE, options.scans);
+    var scans = options.scans, rockTex = scans ? {
+      surface: dataTexture(THREE, scans.rock, scans.size, scans.size, false, anisotropy),
+      mask: dataTexture(THREE, scans.rockMask, scans.size, scans.size, false, anisotropy)
+    } : rockTextures(THREE, quality === "low" ? 256 : 512, anisotropy);
     rockTex.environment = options.rockEnvironment || null;
     rockTex.worldSize = options.rockWorldSize || 1;
     rockTex.detail = detail;

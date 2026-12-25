@@ -499,8 +499,8 @@ clearings stay free; the new clumps, boulders and piles are appended
 after the original generation with their own seeded RNG, so the numbers
 in older save games stay valid.
 
-All visible stone shares one procedural PBR-style rock surface (no external
-texture assets): boulders, medium rocks, scree, gatherable piles, stone
+All visible stone shares one PBR-style rock surface, its fine structure from a
+photo scan: boulders, medium rocks, scree, gatherable piles, stone
 fields, cliffs, the stone circle, ruins, well, campfire ring and building
 foundations. Multi-scale mineral grain, quartz veins and flecks, mica,
 brown/ochre/rust staining, sedimentary strata, fractured blocks, cracks,
@@ -928,6 +928,10 @@ Three.js dependency and can be tested in Node.
   crossed shader flame planes with rising noise tongues, ember bed,
   coals, charred log ends, heat glow, sparks and smoke, all leaning
   and drifting with the weather wind
+- `assets/js/photo-scans.js`, `assets/js/photo-textures.js` — `PhotoScans`:
+  scans of meadow, forest floor, sand, pebbles, rock and bark
+  (polyhaven.com, CC0), packed into a script so the game still runs straight from disk. Baked by
+  `tools/bake-photo-textures.py`; without them the painted textures are used
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
