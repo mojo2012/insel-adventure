@@ -988,16 +988,16 @@
         scaled("vMapUv"), "#ifdef USE_BUMPMAP", scaled("vBumpMapUv"), "#endif",
         "{ vec3 axis = instanceMatrix[1].xyz; float high = length(axis);",
         "  vMoss = vec4(normalize(mat3(instanceMatrix) * normal), axis.y / high > 0.93 ? position.y * high : 40.0); }",
-        "#endif"].join("\n")).replace("#include <common>", "#include <common>\nvarying vec4 vMoss;");
+        "#else", "vMoss = vec4(0.0, 1.0, 0.0, -1.0);", "#endif"].join("\n")).replace("#include <common>", "#include <common>\nvarying vec4 vMoss;");
       /* Damp foot of a standing trunk, moss on its shady side and on roots. */
       shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMoss;")
-        .replace("#include <color_fragment>", ["#include <color_fragment>", "#ifdef USE_INSTANCING", "{",
+        .replace("#include <color_fragment>", ["#include <color_fragment>", "/* Three.js defines USE_INSTANCING for the vertex shader only. */", "if (vMoss.w > -0.5) {",
           "  float high = max(vMoss.w, 0.0), shady = dot(normalize(vMoss.xyz), vec3(-0.35, 0.55, -0.80));",
           "  float rough = dot(diffuseColor.rgb, vec3(0.9));",
-          "  float moss = smoothstep(-0.20, 0.55, shady + 0.9 * exp(-high * 1.3) - high * 0.10 + (rough - 0.30) * 0.9);",
-          "  diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 1.1, high));",
-          "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.19, 0.035) * (0.35 + rough * 2.4), moss * 0.8);",
-          "}", "#endif"].join("\n"));
+          "  float moss = smoothstep(0.25, 1.05, shady + 0.7 * exp(-high * 1.3) - high * 0.12 + (rough - 0.30) * 1.6);",
+          "  diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 1.1, high));",
+          "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.19, 0.035) * (0.35 + rough * 2.4), moss * 0.7);",
+          "}"].join("\n"));
     });
   }
   /**
