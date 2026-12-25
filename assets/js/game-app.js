@@ -52,6 +52,21 @@ function showLoading(pct, label) {
   $("loadingOverlay").classList.add("open");
 }
 function hideLoading() { $("loadingOverlay").classList.remove("open"); }
+/* The papers of closed dialogs: a browser only fetches a CSS picture once its
+   box is shown, so a dialog would open as bare writing over the game. */
+var paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear",
+  "planks", "scrap", "strip", "tab0", "tab1", "tab2", "tab3", "slip", "label", "chip", "belt", "patch"].map(function (name) {
+  var picture = new Image();
+  picture.src = "assets/ui/" + name + ".webp";
+  return picture;
+});
+/** Wait until the papers can be shown, but never longer than a few seconds. */
+function papersReady() {
+  return Promise.race([
+    Promise.all(paperPictures.map(function (picture) { return picture.decode().catch(function () {}); })),
+    new Promise(function (resolve) { setTimeout(resolve, 4000); })
+  ]);
+}
 /** Paint the bar, then let the next block of generation run. */
 function loadStep(pct, label) {
   setLoad(pct, label);
@@ -10844,6 +10859,7 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+await papersReady();
 await loadStep(100, "Bereit!");
 islandReady = true;
 hideLoading();

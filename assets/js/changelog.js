@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Verbessert", title: "Das Feldbuch ist besser lesbar",
+      text: "Die Schrift in allen Fenstern und Hinweisen ist kräftiger und dunkler. Und das Papier liegt jetzt schon bereit, wenn du ein Fenster zum ersten Mal öffnest." },
     { tag: "Aussehen", title: "Zettel, Buntstift und ein Ledergürtel",
       text: "Auch die Anzeigen im Spiel gehören jetzt zum Feldbuch: Leben, Hunger, Durst und Ausdauer sind mit Buntstift schraffiert, Uhr, Kompass und Hinweise stehen auf Papierzetteln, und die Werkzeuge stecken in einem Ledergürtel. Was du in der Hand hast, ist rot umrandet." },
     { tag: "Aussehen", title: "Ein altes Feldbuch und eine gezeichnete Karte",

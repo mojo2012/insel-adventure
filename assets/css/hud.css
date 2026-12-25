@@ -10,7 +10,7 @@
 #vitals, #clock, #compass, #waypointHud, #toast, #warn, #prompt, #mpHud, #saveNote, #craftHome #craftPanel,
 #btnMultiplayer, #btnSettings, #btnHelp, #updateNotice, .abtn {
   border: 1px solid transparent; border-image: url(../ui/slip.webp) 30 fill / 20px / 4px stretch; border-radius: 0;
-  background: none; box-shadow: none; color: var(--ink); font-family: var(--serif);
+  background: none; box-shadow: none; color: var(--ink); font-family: var(--serif); font-variant-numeric: lining-nums;
 }
 /* One line needs a picture of its own shape, or the paper looks squeezed. */
 #clock, #compass, #waypointHud, #warn, #prompt, #saveNote, #btnMultiplayer, .abtn { border-image: url(../ui/label.webp) 24 33 fill / 16px 22px / 4px stretch; }
