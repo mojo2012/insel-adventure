@@ -291,14 +291,25 @@ trails is moved along with it (`TerrainModel.place`).
   it, stands on it and shelters below an overhang. It leaves trails, rivers,
   lakes, caves and landmarks free, and gives way to buildings in older saves.
 - **Trenches** (`trenches.js`): with the shovel in hand `2` switches between
-  digging a hole, digging a trench and filling a trench in. A trench is real
+  digging a hole, digging a trench and heaping earth up. A trench is real
   ground, up to 1.8 m deep: one walks through it, and grass goes. Where it
   meets a river or lake and lies lower than the water, it fills up bit by bit,
   never above its lowest bank; filled in, it cuts the water off and the rest
   drains away. One can drink from it, and fields within 4 m of the water grow
-  half as fast again. Rivers keep their own course. Trenches are saved and
+  half as fast again. Trenches are saved and
   shared with other players. Not on the beach, on steep ground, under bridges
   or where something stands or lies.
+- **Diverting rivers** (`river-courses.js`): a trench that leads from a river
+  or lake to lower ground lets the water out. It runs down the lowest way,
+  washes out its own bed a few metres at a time, falls over steps, goes around
+  trees, rocks, old places and buildings, and ends in another river, a lake,
+  the sea, or seeps away in a hollow; the old river gets lower. Earth heaped
+  up from bank to bank makes a dam: alone, the water backs up and runs over
+  it; with a trench above it, the old bed falls dry down to the next
+  tributary. Dig the dam away or fill the trench in, and the river comes back.
+  New courses can be drunk from, fished in and swum in, water fields, and
+  appear on the map. Only the dug and heaped earth is saved and shared; the
+  courses follow from it.
 - **Gravel, mud, morass and bog** (`soft-ground.js`): gravel lies on river
   and lake banks and on stretches of the beach; mud on damp banks, in hollows
   and around the morass; morass on still banks and in wet hollows of the
@@ -966,7 +977,12 @@ Three.js dependency and can be tested in Node.
   mist per group of falls, all moved in the shaders. Fewer particles at lower
   quality and with distance, slower with reduced motion.
 - `assets/js/trenches.js` — `Trenches`: ground dug away in small cells, and
-  the water that finds its way in; `Trenches.view` draws both.
+  the water that finds its way in; also earth heaped up and beds washed out by
+  rivers. `Trenches.view` draws them.
+- `assets/js/river-courses.js` — `RiverCourses`: finds dams and ways out of
+  rivers and lakes, searches the lowest way down, lays the new bed and cuts
+  the old rivers into wet and dry pieces (`solve`), and lets the water run on
+  (`flow`, `settle`). `RiverCourses.view` draws the pieces with `waterfall.js`.
 - `assets/js/water-material.js` — `WaterMaterial`: the one shader of sea,
   lakes, rivers, wells and falling water. The depth under each pixel comes
   from the terrain grid (clear shallows, soft shore), ripples and foam lace

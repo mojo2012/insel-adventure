@@ -237,7 +237,7 @@
     "  /* Runs out softly on the land. */",
     "#ifdef SEA",
     "#elif defined(BASIN)",
-    "#elif defined(DITCH)",
+    "#elif defined(DITCH) && !defined(RIVER)",
     "  alpha *= smoothstep(0.0, 0.08, depth);",
     "#elif defined(LAKE)",
     "  alpha *= smoothstep(0.0, 0.10, depth) * (1.0 - smoothstep(0.88, 1.0, length(vUv - 0.5) * 2.0));",
@@ -256,7 +256,7 @@
   /**
    * Materials of one island. land: { heights, segments, size } of the terrain
    * mesh; basins (wells, buckets) have no ground to measure against, and
-   * trenches (ditch) bring their depth along as aDepth.
+   * trenches (ditch) and new river courses (stream) bring their depth along as aDepth.
    */
   function create(THREE, land) {
     var lookup = new THREE.DataTexture(land.heights, land.segments + 1, land.segments + 1, THREE.RedFormat, THREE.FloatType);
@@ -283,8 +283,8 @@
       return made;
     }
     var all = { sea: material("sea", { SEA: 1 }), lake: material("lake", { LAKE: 1 }), basin: material("lake", { LAKE: 1, BASIN: 1 }), river: material("river", { RIVER: 1 }),
-      ditch: material("river", { LAKE: 1, DITCH: 1 }) };
-    var list = [all.sea, all.lake, all.basin, all.river, all.ditch];
+      ditch: material("river", { LAKE: 1, DITCH: 1 }), stream: material("river", { RIVER: 1, DITCH: 1 }) };
+    var list = [all.sea, all.lake, all.basin, all.river, all.ditch, all.stream];
     all.lace = laceMap;
     /** Take over time and light; atmosphere: see atmosphere.js. */
     all.update = function (seconds, atmosphere) {

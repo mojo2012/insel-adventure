@@ -974,6 +974,7 @@ class InstanceBatcher {
     return entry;
   }
   write(entry, factor) {
+    entry.factor = factor;
     this.dummy.position.set(entry.x + (entry.ox || 0), entry.y, entry.z + (entry.oz || 0));
     this.dummy.quaternion.copy(entry.q);
     var f = entry.gone ? 0.0001 : factor == null ? 1 : Math.max(factor, 0.0001);
@@ -1476,6 +1477,7 @@ class ForestStreamer {
     return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
   }
   excluded(x, z) {
+    if (riverCourses && riverCourses.streams.length && riverCourses.inStream(x, z, 0.3)) return true;
     if (typeof oldPaths !== "undefined" && oldPaths && oldPaths.keepsFree(x, z)) return true;
     if (typeof crags !== "undefined" && crags && crags.near(x, z, 1.4)) return true;
     for (var i = 0; i < this.exclusions.length; i++) {
@@ -1876,6 +1878,9 @@ class ForestStreamer {
   rebuildLoaded() { this.rebuild(Object.keys(this.chunks)); }
   addExclusion(x, z, r) {
     this.exclusions.push({ x: x, z: z, r: r });
+    this.rebuildAround(x, z, r);
+  }
+  rebuildAround(x, z, r) {
     var affected = [];
     var self = this;
     Object.keys(this.chunks).forEach(function (key) {
@@ -4796,12 +4801,26 @@ var filledPits = terrain.fillRiverPits();
    world was laid out with the planned levels; from here on these count. */
 terrain.riverSurface = new IA.RiverSurface(RIVERS.map(function (rv) {
   return { path: rv.path, dry: rv.dry, joins: rv.joins, halfAt: function (p) { return terrain.riverChannelHalfWidth(riverInfo(p.x, p.z)); } };
-}), { ground: function (x, z) { return terrain.naturalHeightAt(x, z); }, lakes: LAKES });
+}), { ground: groundH, lakes: LAKES });
 /* Trenches dug with the shovel, and the river water that runs into them (trenches.js). */
 var trenches = terrain.trenches = new IA.Trenches({
   heights: terrainHeights, segments: TERRAIN_SEG, size: TERRAIN_SIZE,
   water: function (x, z) { return terrain.naturalWaterAt(x, z) || null; }
 });
+/* Rivers led away through a trench or held back by a dam (river-courses.js). */
+var riverCourses = new IA.RiverCourses({
+  surface: terrain.riverSurface, trenches: trenches, lakes: LAKES,
+  blocked: function (x, z) { return rockNear(x, z, 0.5) || !!crags && crags.near(x, z, 0.5) || siteTaken(x, z, 1.5) || parts.near(x, z, 2.5) || fixtures.apart(x, z) < 1.8; },
+  /* Roots and big stones hold the ground: the water washes around them. */
+  firm: function (x, z) {
+    var key = Math.round(x * 8) * 1e5 + Math.round(z * 8), firm = firmGround.get(key);
+    if (firm === undefined) {
+      firm = rockNear(x, z, 0.8) || crags.near(x, z, 0.8) || siteTaken(x, z, 1) ? 1 : 1 - smooth(0.5, 2, fixtures.apart(x, z));
+      firmGround.set(key, firm);
+    }
+    return firm || (parts.bases.length && parts.near(x, z, 1.5) ? 1 : 0);
+  }
+}), riverView = null, fixtures = null, firmGround = new Map();
 /* Log bridges at the fords, from bank to bank (log-bridge.js). */
 var logBridges = [];
 [[365, 1040, 360, -130], [-850, 1180, 380, -50], [1560, -610, 130, -200], [-1240, 620, 360, 140]].forEach(function (ford) {
@@ -4881,19 +4900,30 @@ function stoneFloorAt(x, z, y) {
 })();
 
 /* The rivers as they flow and fall (waterfall.js), with their stones. */
-var waterCourse = IA.WaterCourse.create(THREE, IA.WaterCourse.plan(terrain.riverSurface.rivers, {
+var riverStones = {
   ground: groundH,
   free: function (x, z, r) {
     var free = !siteTaken(x, z, r) && !bridgeNear(x, z, r + 2.5) && trailDist(x, z) > 3 + r;
     collisionGrid.near(x, z, function (c) { if (!c.soft && IA.CollisionGrid.distance(c, x, z) < r * 0.6) free = false; });
     return free;
   }
-}), {
+}, riverLook = {
   water: waterLook, ground: groundH, quality: function () { return softwareRenderer ? "low" : atmosphere.quality; },
   reducedMotion: reducedMotion, wind: { value: new THREE.Vector2(1, 0.4) }, rockMaterial: nature.rockMaterial(0x6f6b62, H(118), { mossScale: 0.45 })
+}, riverGroup = new THREE.Group();
+scene.add(riverGroup);
+riverView = IA.RiverCourses.view(THREE, {
+  courses: riverCourses, group: riverGroup,
+  /* The stones lie where they are, also in a bed that fell dry; a new course has none yet. */
+  build: function (stations, isNew) {
+    return IA.WaterCourse.create(THREE, IA.WaterCourse.plan([{ stations: stations }], isNew ? { ground: groundH, free: function () { return false; } } : riverStones), Object.assign({ stream: isNew }, riverLook));
+  }
 });
-scene.add(waterCourse.group);
-waterCourse.plan.stones.forEach(function (q, i) {
+riverCourses.arrange();
+riverView.refresh();
+var riverbedStones = [];
+riverView.shown.forEach(function (made) { riverbedStones = riverbedStones.concat(made.course.plan.stones); });
+riverbedStones.forEach(function (q, i) {
   addInstance("rock", q.x, q.y, q.z, qEuler(q.tilt, q.turn, q.tilt * 0.6), q.sx, q.sy, q.sz, WET_STONE_COLS[i % WET_STONE_COLS.length]);
 });
 
@@ -5257,6 +5287,50 @@ var crags = null;
   Object.keys(treeGrid).forEach(function (key) { treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; }); });
 })();
 forestStreamer.natural = forestStreamer.exclusions.length;
+/* What stands and lies on the ground from the beginning. Rivers on a new course
+   run around the trees and big rocks; smaller things sink with the river bed. */
+fixtures = (function () {
+  var CELL = 8, solid = new Map(), loose = new Map();
+  function put(map, x, z, what) {
+    var key = Math.floor(z / CELL) * 10000 + Math.floor(x / CELL);
+    if (map.has(key)) map.get(key).push(what); else map.set(key, [what]);
+  }
+  collisionGrid.colliders.forEach(function (c) {
+    if (c.soft || c.built || c.rock && c.ax != null && c.r < 1) return;
+    /* A copy: what gets felled or smashed later still counts, as in every other game. */
+    var kept = { x: c.x, z: c.z, r: c.r, ax: c.ax, az: c.az, bx: c.bx, bz: c.bz }, reach = c.r + (c.ax == null ? 0 : Math.hypot(c.bx - c.ax, c.bz - c.az) / 2) + 2.1;
+    for (var x = Math.floor((c.x - reach) / CELL); x <= Math.floor((c.x + reach) / CELL); x++) {
+      for (var z = Math.floor((c.z - reach) / CELL); z <= Math.floor((c.z + reach) / CELL); z++) put(solid, x * CELL, z * CELL, kept);
+    }
+  });
+  instanceBatcher.pending({ rock: 1, reed: 1, shrub: 1, berry: 1, log: 1, coconut: 1 }).forEach(function (entry) { if (!entry.dropped) put(loose, entry.x, entry.z, entry); });
+  return {
+    /** Metres to the nearest of them, 9 where none is near. */
+    apart: function (x, z) {
+      return (solid.get(Math.floor(z / CELL) * 10000 + Math.floor(x / CELL)) || []).reduce(function (d, c) { return Math.min(d, IA.CollisionGrid.distance(c, x, z)); }, 9);
+    },
+    /** Let everything in these cells of the ground lie on the bed of the river. */
+    settle: function (keys) {
+      var size = TERRAIN_SIZE / TERRAIN_SEG, seen = new Set();
+      keys.forEach(function (key) {
+        var x0 = key % TERRAIN_SEG * size - TERRAIN_SIZE / 2, z0 = Math.floor(key / TERRAIN_SEG) * size - TERRAIN_SIZE / 2;
+        for (var x = Math.floor(x0 / CELL); x <= Math.floor((x0 + size) / CELL); x++) for (var z = Math.floor(z0 / CELL); z <= Math.floor((z0 + size) / CELL); z++) seen.add(z * 10000 + x);
+      });
+      seen.forEach(function (key) {
+        (loose.get(key) || []).forEach(function (entry) {
+          var sunk = Math.max(0, trenches.depthAt(entry.x, entry.z)), by = sunk - (entry.sunk || 0);
+          if (Math.abs(by) < 0.02) return;
+          entry.sunk = sunk;
+          entry.y -= by;
+          if (entry.collider) entry.collider.sunk = sunk;
+          var rock = entry.hammerRock;
+          if (rock) rock.y0 -= by;
+          if (entry.mesh) writeEntry(entry, entry.factor);
+        });
+      });
+    }
+  };
+})();
 await loadStep(90, "Insel wird fertiggestellt …");
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
@@ -9322,6 +9396,18 @@ function drawMinimap() {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(mapBase, 0, 0, W, W);
+  /* Rivers the player led away: dry beds first, then the new courses. */
+  if (riverCourses.changed) [true, false].forEach(function (dry) {
+    riverCourses.pieces.forEach(function (p) {
+      if (dry ? !p.goal : !p.stream) return;
+      ctx.beginPath();
+      p.stations.forEach(function (at, i) { if (i <= p.limit) ctx.lineTo(C + at.x * scale, C + at.z * scale); });
+      ctx.lineWidth = (dry ? 4 : 2.4) * W / 380;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.strokeStyle = dry ? "#b08d57" : "#2f9cc4";
+      ctx.stroke();
+    });
+  });
   function dot(x, z, r, color, stroke) {
     ctx.beginPath();
     ctx.arc(C + x * scale, C + z * scale, r * u, 0, Math.PI * 2);
@@ -11071,7 +11157,7 @@ function castSpot() {
   if (!S.tools.rod || S.tools.equipped !== "rod" || S.swimming || S.resting) return null;
   if (coastDist(S.px, S.pz) < 0.90 && !inLake(S.px, S.pz, 42)) {
     var ri = riverInfo(S.px, S.pz);
-    if (!ri || ri.dry || ri.dist > 26) return null;
+    if ((!ri || ri.dry || ri.dist > 26) && !riverCourses.inStream(S.px, S.pz, 14)) return null;
   }
   var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
   var best = null;
@@ -13454,16 +13540,42 @@ function digBlockReason(spot, opts) {
   var kind = IA.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
   return kind ? DIG_BLOCK_REASONS[kind] : null;
 }
+/** Forest trees in the way are carried off. */
+function clearStreamBeds() {
+  riverCourses.streams.forEach(function (s) {
+    var step = IA.RiverCourses.STEP, from = s.cleared || 0, to = s.front >= s.length ? s.length : Math.floor(s.front / 45) * 45;
+    if (to <= from) return;
+    s.cleared = to;
+    if (to - from > 150) { forestStreamer.rebuildLoaded(); return; }
+    var p = s.path[Math.min(s.path.length - 1, Math.round((from + to) / 2 / step))];
+    forestStreamer.rebuildAround(p.x, p.z, (to - from) / 2);
+  });
+}
 /** What the shovel does; pressing its key again takes the next. */
 var SHOVEL_MODES = [
   { name: "Loch graben", told: "Schaufel: Loch graben." },
   { name: "Graben ziehen", told: "Schaufel: Graben ziehen. Vom Fluss oder See aus läuft Wasser hinein." },
-  { name: "Graben zuschütten", told: "Schaufel: Graben zuschütten." }
+  { name: "Erde aufschütten", told: "Schaufel: Erde aufschütten. Schließt Gräben und staut im Fluss das Wasser." }
 ];
 var shovelMode = 0;
+/** How high a dam can grow here: a little above the water, or null where none can stand. */
+function damTop(spot) {
+  var surface = terrain.riverSurface, there = surface.locate(spot.x, spot.z, 2.2) || riverCourses.inStream(spot.x, spot.z, 1) && surface.nearest(surface.grid, spot.x, spot.z, 2);
+  if (!there || there.level < 0.6 || LAKES.some(function (l) { return Math.hypot(l.x - spot.x, l.z - spot.z) < l.r && terrain.naturalHeightAt(spot.x, spot.z) < l.level; })) return null;
+  return there.level + 0.45;
+}
+function heapUnder(spot) { return trenches.depthAt(spot.x, spot.z) < -0.05; }
 /** Why no trench can be dug or filled in here, or null. */
 function trenchBlockReason(spot, filling) {
-  if (filling) return trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) ? null : "Hier ist kein Graben zum Zuschütten.";
+  if (filling) {
+    if (trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0)) return null;
+    if (bridgeNear(spot.x, spot.z, 2)) return "Unter der Brücke kannst du nichts aufschütten.";
+    if (S.swimming) return "Hier ist das Wasser zu tief für einen Damm.";
+    if (damTop(spot) === null) return "Aufschütten kannst du nur in einem Graben oder im Fluss.";
+    if (trenches.full) return "Mehr Erde kannst du nicht bewegen. Mach zuerst einen Graben oder Damm rückgängig.";
+    return groundH(spot.x, spot.z) > damTop(spot) - 0.06 ? "Höher wird der Damm hier nicht. Schütte daneben weiter auf." : null;
+  }
+  if (heapUnder(spot)) return null;
   if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
   if (S.swimming || terrain.naturalWaterAt(spot.x, spot.z) > 0) return "Im Wasser kannst du nicht graben. Beginne am Ufer.";
   if (trenches.full) return "Mehr Gräben kannst du nicht ziehen. Schütte zuerst einen zu.";
@@ -13480,10 +13592,29 @@ function trenchBlockReason(spot, filling) {
   collisionGrid.near(x, z, function (c) { if (IA.CollisionGrid.distance(c, x, z) < 0.7) taken = true; });
   return taken ? "Hier liegt oder wächst etwas im Weg." : null;
 }
+/** The rivers find their way anew; adds the ground they changed to the cells in changed. */
+function leadRivers(changed, tell) {
+  var before = riverCourses.streams.length, dams = riverCourses.dams.length;
+  riverCourses.solve().forEach(function (key) { changed.add(key); });
+  riverView.refresh();
+  trenches.rivers.clear();
+  trenches.survey();
+  if (!tell) return;
+  if (riverCourses.streams.length > before) { toast("Das Wasser bricht durch und sucht sich einen neuen Weg!"); sfx.splash(); }
+  else if (riverCourses.dams.length > dams) toast(riverCourses.dams.some(function (d) { return d.held; }) ? "Der Damm hält. Das alte Flussbett fällt trocken." : "Der Fluss staut sich und rinnt über den Damm. Mit einem Graben oberhalb leitest du ihn um.");
+}
+/** No trenches, no dams: the island as it was. */
+function forgetRivers() {
+  var keys = Array.from(trenches.cells.keys());
+  riverCourses.reset(); riverCourses.arrange(); riverView.refresh();
+  trenches.reset();
+  fixtures.settle(keys);
+}
 /** Everything that follows from changed trenches. */
 function showTrenches(keys, everywhere) {
   if (!keys.size) return;
   trenchView.refresh(keys);
+  fixtures.settle(keys);
   updateGroundTiles(camera.position.x, camera.position.z);
   if (everywhere) { grass.refresh(); tallGrassView.refresh(); }
   else { grass.refresh(S.px, S.pz, 6); tallGrassView.refresh(S.px, S.pz, 6); }
@@ -13496,10 +13627,12 @@ function digTrench() {
   setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
   beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
     if (trenchBlockReason(spot, filling)) return;
-    var changed = filling ? trenches.fill(spot.x, spot.z) : trenches.dig(spot.x, spot.z);
+    var dam = filling && !(trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
+    var changed = !filling ? trenches.dig(spot.x, spot.z) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
     if (!changed.size) { toast(filling ? "Hier ist schon alles zu." : "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne."); return; }
     S.stamina = clamp(S.stamina - 2, 0, 100);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
+    leadRivers(changed, true);
     showTrenches(changed);
     if (!filling && !S.announced.trench) {
       S.announced.trench = true;
@@ -13517,12 +13650,30 @@ function trenchAction(act) {
 }
 /** Water runs, and fields beside a full trench grow half as fast again. */
 var irrigatedAt = null;
+var riverWait = 0;
 function runTrenches(dt) {
   trenchView.update(dt);
+  riverWait += dt;
+  if (riverWait > 0.1) {
+    var opened = riverCourses.flow(Math.min(riverWait, 0.5));
+    riverWait = 0;
+    if (opened) {
+      riverView.move();
+      if (opened.size) {
+        trenches.rivers.clear(); trenches.survey();
+        showTrenches(opened, riverCourses.streams.some(function (s) {
+          var p = s.path[Math.min(s.path.length - 1, Math.round(s.front / IA.RiverCourses.STEP))];
+          return s.front < s.length && Math.hypot(p.x - S.px, p.z - S.pz) < 90;
+        }));
+        clearStreamBeds();
+      }
+      if (!riverCourses.moving) { trenches.rivers.clear(); trenches.survey(); }
+    }
+  }
   var now = absHours();
   if (irrigatedAt === null || now < irrigatedAt || now - irrigatedAt > 24) irrigatedAt = now;
   if (now - irrigatedAt < 0.5) return;
-  if (trenches.size) farm.water((now - irrigatedAt) * 0.5, now, function (x, z) { return trenches.wetNear(x, z, 4); });
+  if (trenches.size) farm.water((now - irrigatedAt) * 0.5, now, function (x, z) { return trenches.wetNear(x, z, 4) || riverCourses.inStream(x, z, 4); });
   irrigatedAt = now;
 }
 function digValid(spot) {
@@ -14598,6 +14749,7 @@ function resetGame() {
   showReeds(reedBeds.reset());
   tallGrass.reset();
   farm.reset();
+  forgetRivers();
   trenchView.reset();
   tallGrassView.refresh();
   palmTrees.forEach(showNuts);
@@ -14932,9 +15084,18 @@ function applySave(d) {
   /* One rebuild for the whole base, not one for each foundation. */
   parts.footprints(function (x, z) { forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 }); });
   if (parts.bases.length) forestStreamer.rebuildLoaded();
+  forgetRivers();
   trenchView.reset();
   if (sameWorld) {
-    showTrenches(trenches.restore(d.trenches), true);
+    var dug = trenches.restore(d.trenches);
+    if (dug.size) {
+      leadRivers(dug);
+      riverCourses.settle().forEach(function (key) { dug.add(key); });
+      riverView.refresh();
+      trenches.rivers.clear(); trenches.survey();
+      showTrenches(dug, true);
+      clearStreamBeds();
+    }
     trenches.settle();
     trenchView.refresh([]);
   }
@@ -15938,9 +16099,9 @@ function freshWaterNear() {
   if (wl > 0.3 && wl - gH > 0.18) {
     return { kind: "water", label: "im Wasser", x: S.px, z: S.pz };
   }
-  if (trenches.wetNear(S.px, S.pz, 1.8)) return { kind: "water", label: "am Graben", x: S.px, z: S.pz };
+  if (trenches.wetNear(S.px, S.pz, 1.8) || riverCourses.inStream(S.px, S.pz, 1.5)) return { kind: "water", label: "am Graben", x: S.px, z: S.pz };
   var ri = riverInfo(S.px, S.pz);
-  if (ri && !ri.dry && ri.bed > 0.35 && ri.dist < 15 && gH < ri.bed + 2.7) {
+  if (ri && !ri.dry && ri.bed > 0.35 && ri.dist < 15 && gH < ri.bed + 2.7 && (!riverCourses.changed || terrain.riverSurface.flowsNear(S.px, S.pz, 6))) {
     return { kind: "river", label: "am Fluss", x: S.px, z: S.pz };
   }
   for (i = 0; i < LAKES.length; i++) {
@@ -16832,8 +16993,8 @@ function updateBushes(dt, tNow) {
 /** Water, lava, weather, plants and animals: alive in the menu too. */
 function animateWorld(dt, tNow) {
   waterLook.update(tNow, atmosphere);
-  waterCourse.wind.copy(weatherView.uniforms.uWind.value);
-  waterCourse.update(tNow, camera, renderer.domElement.height);
+  riverLook.wind.value.copy(weatherView.uniforms.uWind.value);
+  riverView.update(tNow, camera, renderer.domElement.height);
   var lavaPulse = 0.86 + Math.sin(tNow * 2.3) * 0.14;
   lavaMats.forEach(function (m, idx) {
     m.color.setHex(idx % 2 ? 0xffc93e : 0xff6a1e).multiplyScalar(lavaPulse);
@@ -18504,7 +18665,10 @@ function mpApplyWorld(w, fromHost) {
       forestStreamer.rebuildLoaded();
     }
   }
-  if (Array.isArray(w.trenches)) showTrenches(trenches.restore(w.trenches), true);
+  if (Array.isArray(w.trenches)) {
+    var redug = trenches.restore(w.trenches);
+    if (redug.size) { leadRivers(redug); showTrenches(redug, true); }
+  }
   if (Array.isArray(w.boulders)) {
     w.boulders.slice(0, 2000).forEach(function (entry) {
       if (!Array.isArray(entry)) return;

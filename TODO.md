@@ -117,7 +117,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Measure the denser forest, the waterfalls and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes and calm rivers.
 - [x] Trenches dug with the shovel fill with water from rivers and lakes (`trenches.js`).
-- [ ] Let a river itself take a new course through a trench, and its old bed run dry.
+- [x] Let a river itself take a new course through a trench, and its old bed run dry
+      (`river-courses.js`).
 - [x] Fields of tall grass that can be mown and grow back.
 - [x] Gravel, mud, morass and bog with their own plants; the feet sink in
       (`soft-ground.js`).

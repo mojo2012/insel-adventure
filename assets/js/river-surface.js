@@ -5,7 +5,9 @@
  * water really lies in it. Across the river it is level and reaches from bank
  * to bank, never above the lower bank. Downstream it only falls: it backs up
  * behind every sill and, where the bed is steep, drops from pool to pool.
- * Mesh (waterfall.js), swimming, drinking and bridges read the same numbers. No Three.js.
+ * Mesh (waterfall.js), swimming, drinking and bridges read the same numbers.
+ * When the player leads a river away (river-courses.js), show() takes the
+ * rivers as they run then. No Three.js.
  */
 (function (global) {
   "use strict";
@@ -20,9 +22,14 @@
     /** world: ground(x, z), lakes [{ x, z, r, level }]; rivers: [{ path [{ x, z, bed }], dry, halfAt(point) }] */
     constructor(rivers, world) {
       this.world = world;
-      this.grid = new Map();
-      this.rivers = rivers.filter(function (r) { return !r.dry && r.path.length > 1; }).map(function (r) { return this.trace(r); }, this);
-      this.rivers.forEach(this.index, this);
+      this.natural = rivers.filter(function (r) { return !r.dry && r.path.length > 1; }).map(function (r) { return this.trace(r); }, this);
+      this.first = this.index(this.natural);
+      this.show(null);
+    }
+    /** Other rivers than the natural ones: [{ stations, sink (metres fallen), limit (stations reached) }]; null: as they were. */
+    show(rivers) {
+      this.rivers = rivers || this.natural;
+      this.grid = rivers ? this.index(rivers) : this.first;
     }
 
     /** Stations every few metres with level and reach to both banks. */
@@ -54,7 +61,7 @@
         var up = stations[Math.max(0, i - 1)];
         stations[i].fall = clamp((up.level - stations[i].level) / STEP * 2.2 - 0.12, 0, 1);
       }
-      return { stations: this.cutAtSea(stations) };
+      return { stations: this.cutAtSea(stations), source: river };
     }
     /** Nothing to draw or to find once the river is part of the sea. */
     cutAtSea(stations) {
@@ -111,13 +118,40 @@
       }
     }
 
-    index(river) {
-      river.stations.forEach(function (p, i) {
-        if (!i) return;
-        var key = Math.floor(p.x / CELL) + "," + Math.floor(p.z / CELL);
-        if (!this.grid.has(key)) this.grid.set(key, []);
-        this.grid.get(key).push({ a: river.stations[i - 1], b: p });
-      }, this);
+    index(rivers) {
+      var grid = new Map();
+      rivers.forEach(function (river) {
+        river.stations.forEach(function (p, i) {
+          if (!i || i > river.limit) return;
+          var key = Math.floor(p.x / CELL) + "," + Math.floor(p.z / CELL);
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key).push({ a: river.stations[i - 1], b: p, river: river, i: i });
+        });
+      });
+      return grid;
+    }
+    /** Where a point lies in the natural rivers: { river, i (station), level, out (metres outside the shore) } or null. */
+    locate(x, z, margin) { return this.nearest(this.first, x, z, margin); }
+    /** Does water flow within r metres of here? */
+    flowsNear(x, z, r) { return !!this.nearest(this.grid, x, z, r); }
+    nearest(grid, x, z, margin) {
+      var cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), best = null, least = 1e9;
+      for (var gx = cx - 1; gx <= cx + 1; gx++) {
+        for (var gz = cz - 1; gz <= cz + 1; gz++) {
+          var cell = grid.get(gx + "," + gz);
+          for (var i = 0; cell && i < cell.length; i++) {
+            var a = cell[i].a, b = cell[i].b, dx = b.x - a.x, dz = b.z - a.z;
+            var t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+            var ox = x - a.x - dx * t, oz = z - a.z - dz * t, d = Math.hypot(ox, oz);
+            if (d >= least) continue;
+            var side = -ox * a.tz + oz * a.tx > 0 ? "right" : "left", out = d - mix(a[side].d, b[side].d, t);
+            if (out > margin) continue;
+            least = d;
+            best = { river: cell[i].river, i: cell[i].i - 1 + t, level: mix(a.level, b.level, t), out: out };
+          }
+        }
+      }
+      return best;
     }
     /** Height of the river surface over a point, or null beside the rivers. */
     levelAt(x, z) {
@@ -132,7 +166,7 @@
             if (d >= least) continue;
             var side = -ox * a.tz + oz * a.tx > 0 ? "right" : "left";
             if (d > mix(a[side].d, b[side].d, t) + 0.3) continue;
-            least = d; best = mix(a.level, b.level, t);
+            least = d; best = mix(a.level, b.level, t) - (cell[i].river.sink || 0);
             if (b[side].open) best = Math.min(best, this.world.ground(x, z) + FILM);
           }
         }
