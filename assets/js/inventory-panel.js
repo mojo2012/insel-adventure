@@ -122,9 +122,39 @@
     };
 
     /* Slim tool belt: hand + tools only. Food and resources live in the
-       inventory overlay (key I), not permanently on screen. */
+       inventory overlay (key I), not permanently on screen. Every slot
+       explains itself: hover or focus shows name, key and short use on
+       the tooltip slip, a touch long-press does the same without
+       equipping, and title/aria-label carry the same words. */
     var toolSlots = {};
     var handSlot = null;
+    function toolKey(type) {
+      var idx = TOOL_ORDER.indexOf(type);
+      return idx < 9 ? "Taste " + (idx + 1) : "Taste Q (durchwechseln) oder Inventar";
+    }
+    function toolTip(type) {
+      if (type === "hand") {
+        return { title: "Hand · Taste 0", text: "Ohne Werkzeug: sammeln, pflücken und alles anfassen." +
+          (S.tools.equipped === "hand" ? " Gerade in der Hand." : " Antippen, um das Werkzeug wegzustecken.") };
+      }
+      var tool = TOOLS[type];
+      var status = !S.tools[type] ? " Noch nicht hergestellt: " + costText(tool.cost) + "."
+        : S.tools.equipped === type ? " Gerade in der Hand."
+        : S.tools.stowed === type ? " Im Wasser weggesteckt, an Land wieder in der Hand."
+        : " Antippen zum Ausrüsten.";
+      return { title: tool.label + " · " + toolKey(type), text: tool.desc + "." + status };
+    }
+    function attachToolTip(el, type) {
+      function show() {
+        var tip = toolTip(type), rect = el.getBoundingClientRect();
+        InselAdventure.Tips.show(tip.title, tip.text, rect.left + rect.width / 2, rect.top);
+      }
+      el.addEventListener("mouseenter", show);
+      el.addEventListener("focus", show);
+      el.addEventListener("mouseleave", function () { InselAdventure.Tips.hide(); });
+      el.addEventListener("blur", function () { InselAdventure.Tips.hide(); });
+      return InselAdventure.Tips.longPress(el, show);
+    }
     (function buildToolBelt() {
       var belt = $("toolbelt");
       var hb = document.createElement("button");
@@ -132,9 +162,10 @@
       hb.className = "toolSlot";
       hb.id = "tool-hand";
       hb.innerHTML = '<span class="tkey">0</span>' + ICONS.hand;
-      hb.setAttribute("aria-label", "Hand (kein Werkzeug)");
-      hb.title = "Hand — kein Werkzeug (Taste 0)";
+      var swallowHand = attachToolTip(hb, "hand");
       hb.addEventListener("click", function () {
+        if (swallowHand()) return;
+        InselAdventure.Tips.hide();
         initAudio();
         equipTool("hand", true);
       });
@@ -146,8 +177,10 @@
         b.className = "toolSlot";
         b.id = "tool-" + type;
         b.innerHTML = '<span class="tkey">' + (idx < 9 ? idx + 1 : "Q") + "</span>" + ICONS[type];
-        b.setAttribute("aria-label", TOOLS[type].label);
+        var swallow = attachToolTip(b, type);
         b.addEventListener("click", function () {
+          if (swallow()) return;
+          InselAdventure.Tips.hide();
           initAudio();
           if (S.tools[type]) game.building.takeTool(type);
           else {
@@ -163,20 +196,18 @@
     function refreshToolBelt() {
       if (handSlot) {
         handSlot.classList.toggle("equipped", S.tools.equipped === "hand");
+        var hand = toolTip("hand");
+        handSlot.title = hand.title + " — " + hand.text;
+        handSlot.setAttribute("aria-label", handSlot.title);
       }
       TOOL_ORDER.forEach(function (type) {
         var el = toolSlots[type];
         if (!el) return;
         el.classList.toggle("equipped", !!S.tools[type] && S.tools.equipped === type);
         el.classList.toggle("locked", !S.tools[type]);
-        var keyHint = TOOL_ORDER.indexOf(type) < 9
-          ? "Taste " + (TOOL_ORDER.indexOf(type) + 1)
-          : "Taste Q (durchwechseln) oder Inventar";
-        el.title = S.tools[type]
-          ? TOOLS[type].label + " (" + keyHint + ")" + (S.tools.equipped === type ? " — ausgerüstet"
-            : S.tools.stowed === type ? " — im Wasser weggesteckt, an Land wieder in der Hand"
-            : " — antippen zum Ausrüsten")
-          : TOOLS[type].label + " herstellen: " + costText(TOOLS[type].cost);
+        var tip = toolTip(type);
+        el.title = tip.title + " — " + tip.text;
+        el.setAttribute("aria-label", el.title);
         if (S.tools.equipped === type && el.scrollIntoView) {
           el.scrollIntoView({ block: "nearest", inline: "nearest" });
         }

@@ -138,3 +138,18 @@ body[data-dialog="storage"] #clock { max-width: min(370px, calc(100vw - 24px)); 
   #toast.show { transform: none; }
   #prompt { margin-inline: 0; }
 }
+
+/* ---------- tooltip slip: map marks and tool belt ---------- */
+#hudTip {
+  position: fixed; z-index: 40; pointer-events: none;
+  max-width: min(280px, calc(100vw - 16px)); padding: 8px 12px 9px;
+  border: 1.6px solid var(--ink); border-radius: var(--drawn);
+  background: #e9dcba; color: var(--ink);
+  box-shadow: 0 3px 10px rgba(20,12,4,.45);
+  font-family: var(--serif); font-size: 15px; line-height: 1.35;
+  transform: rotate(-.6deg);
+}
+#hudTip[hidden] { display: none; }
+#hudTip b { display: block; font-size: 16px; }
+#hudTip span { display: block; margin-top: 2px; }
+.toolSlot { -webkit-touch-callout: none; }
