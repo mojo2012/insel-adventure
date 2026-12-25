@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Leistung", title: "Schnelleres Bild, auf „Niedrig“ mit Dunst",
+      text: "Boden und Fels werden viel sparsamer gezeichnet, ohne anders auszusehen, und was außerhalb des Bildes liegt, fällt jetzt genauer weg. Auf der Stufe „Niedrig“ verschwindet die Ferne außerdem in natürlichem Dunst, der zur Tageszeit passt. Auf „Mittel“ und „Hoch“ siehst du so weit wie bisher." },
     { tag: "Verbessert", title: "Ruhige, klare Schatten",
       text: "Die Schatten wabern nicht mehr, wenn du gehst oder dich umsiehst. Dein eigener Schatten ist viel schärfer: Man erkennt Arme, Beine und sogar das Werkzeug am Rücken." },
     { tag: "Landschaft", title: "Spuren in Schnee und Matsch",

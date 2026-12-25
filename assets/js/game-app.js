@@ -160,6 +160,7 @@ function coastalPalmBandAt(x, z) {
   return IA.PalmHabitatRules.isCoastalBand(shoreDistance(x, z), groundH(x, z));
 }
 
+IA.ViewCulling.install(THREE);
 IA.Atmosphere.install(THREE);   // before any material exists
 var scene = new THREE.Scene();
 var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, Math.max(9000, D(6200)));
@@ -637,6 +638,7 @@ var aiming = IA.AimView.create(THREE, {
 });
 
 /* ================= Buildings ================= */
+atmosphere.setSurfaces(Object.values(ground.groundTex).concat(nature.rockTextures.surface, nature.rockTextures.mask));
 var softSprite = waters.glowTexture(0.5, 0.55);
 
 /* Caves, mine, old buildings and what there is to find in them. */

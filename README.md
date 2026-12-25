@@ -942,6 +942,9 @@ Three.js dependency and can be tested in Node.
   shafts, bloom). Quality starts by device and steps down when frames stay
   slow; `?graphics=low`, `medium` or `high` pins it. Also draws the view under
   water: light nets, the surface from below, fading colors
+- `assets/js/view-culling.js` — `ViewCulling`: tests blocks of trees, plants and
+  rocks against the picture with a box around the instances they really hold,
+  instead of the wide sphere Three.js uses.
 - `assets/js/sun-shadow.js` — `SunShadow`: the shadow map of the sun, with the
   player drawn enlarged in a corner of it. What
   stands still is drawn in four shares, one per picture, into a second map;

@@ -375,6 +375,7 @@
             // Shared by all parts: a chunk is culled as a whole, so no tree
             // loses its crown while its trunk stays visible.
             mesh.boundingSphere = chunk.sphere;
+            InselAdventure.ViewCulling.enclose(THREE, mesh);
             mesh.matrixAutoUpdate = false;
             self.scene.add(mesh);
             chunk.meshes.push(mesh);
