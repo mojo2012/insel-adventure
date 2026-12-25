@@ -2031,20 +2031,12 @@
   }
 
   /**
-   * Island-map rules: coordinate conversion between the square map
-   * (fraction 0..1 across, north up) and world metres, plus the
-   * waypoint bearing/distance the HUD arrow shows. North is -z and
+   * Island-map rules: which waypoints are allowed, and the
+   * bearing/distance the HUD arrow shows (the drawing: paper-map.js). North is -z and
    * east is +x, matching how the map is drawn; a bearing runs
    * clockwise from north, like a compass.
    */
   class MapRules {
-    /** World point for a map fraction; range is the half-width in m. */
-    static worldFromFraction(fx, fy, range) {
-      return { x: (fx * 2 - 1) * range, z: (fy * 2 - 1) * range };
-    }
-    static fractionFromWorld(x, z, range) {
-      return { fx: (x / range + 1) / 2, fy: (z / range + 1) / 2 };
-    }
     /** Clean a loaded/clicked waypoint, or null. Clamped to the map. */
     static normalizeWaypoint(wp, range) {
       if (!wp || typeof wp !== "object") return null;
@@ -2518,7 +2510,7 @@
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,
-        buildOpen: false, buildKind: "fire", sleeping: false,
+        buildOpen: false, sleeping: false,
         inventoryOpen: false, logbookOpen: false, notes: "", discoveries: [], waypoint: null,
         announced: {}
       };

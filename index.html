@@ -108,37 +108,8 @@
   #clock .dot { width: 9px; height: 9px; border-radius: 50%; background: #ffd97a; box-shadow: 0 0 8px #ffd97a; }
   #clock.night .dot { background: #b9c8ff; box-shadow: 0 0 8px #b9c8ff; }
 
-  /* ---------- HUD: minimap ---------- */
-  #minimap {
-    position: relative; width: 146px; height: 146px; padding: 6px; cursor: pointer;
-  }
-  #minimap canvas { width: 100%; height: 100%; display: block; border-radius: 50%; }
-  #minimap .north {
-    position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
-    font-size: 11px; font-weight: 900; color: #ffd97a; text-shadow: 0 1px 3px rgba(0,0,0,.7);
-  }
-  #minimap .maplbl {
-    position: absolute; bottom: 7px; left: 50%; transform: translateX(-50%); white-space: nowrap;
-    font-size: 10.5px; font-weight: 800; color: rgba(244,241,230,.92);
-    background: rgba(10,32,38,.55); padding: 1px 8px; border-radius: 999px;
-  }
-  #minimap.expanded {
-    position: fixed;
-    width: min(94vw, 86dvh, 760px); height: min(94vw, 86dvh, 760px);
-    left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 16; border-radius: 26px;
-    cursor: crosshair; touch-action: manipulation;
-  }
-  #minimap.expanded canvas { border-radius: 20px; }
-  #minimap .mapBtn {
-    position: absolute; display: none; min-height: 44px; padding: 8px 14px;
-    border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 800;
-    border: 1.5px solid rgba(255,217,122,.65); background: rgba(10,32,38,.88); color: #f4f1e6;
-  }
-  #minimap.expanded .mapBtn { display: block; }
-  #btnMapClose { top: 12px; right: 12px; width: 44px; padding: 8px 0; }
-  #btnWaypointClear { top: 12px; left: 12px; white-space: nowrap; }
-  #btnWaypointClear[hidden] { display: none; }
-  #minimap.expanded .maplbl { bottom: 10px; font-size: 12.5px; padding: 4px 12px; width: max-content; max-width: calc(100% - 24px); white-space: normal; text-align: center; }
+  /* ---------- HUD: minimap (looks and large map: fieldbook.css) ---------- */
+  #minimap { position: relative; width: 230px; height: 230px; cursor: pointer; }
   /* Waypoint direction + distance, in its slot under the clock. */
   #waypointHud {
     position: fixed; left: 50%; transform: translateX(-50%);
@@ -153,69 +124,6 @@
   #waypointArrow { display: inline-block; color: #ff8a5c; font-size: 18px; line-height: 1; transition: transform .12s linear; }
   #waypointHud.arrived { color: #b9e6a8; }
   #waypointHud.arrived #waypointArrow { color: #7bc96f; }
-
-  /* ---------- logbook (notebook overlay, key L) ---------- */
-  #logOverlay {
-    position: fixed; inset: 0; z-index: 18; display: none; place-items: center;
-    padding: 16px 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
-    background: rgba(6,24,32,.45);
-  }
-  #logOverlay.open { display: grid; }
-  #logPanel {
-    width: min(620px, 94vw); position: relative;
-    max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
-    border-radius: 10px 18px 18px 10px;
-    padding: 16px 20px 14px 44px;
-    color: #3a2c1c;
-    background:
-      radial-gradient(circle at 16px 26px, rgba(58,44,28,.35) 5px, transparent 6px),
-      linear-gradient(90deg, rgba(178,74,56,.55) 0 2px, transparent 2px) 34px 0 / 100% 100% no-repeat,
-      linear-gradient(160deg, #f7efdb, #efe2c4);
-    box-shadow: 0 18px 50px rgba(0,0,0,.45), inset 0 0 0 1px rgba(122,84,16,.25);
-  }
-  #logPanel::before {
-    /* Spiral rings down the left edge. */
-    content: ""; position: absolute; left: 9px; top: 14px; bottom: 14px; width: 14px;
-    background: repeating-radial-gradient(circle at 7px 12px, transparent 0 5px, rgba(90,70,45,.85) 5px 7px, transparent 7px 26px);
-    pointer-events: none;
-  }
-  #logPanel .dlgHead h2 { font-family: Georgia, "Times New Roman", serif; font-size: 24px; letter-spacing: .02em; }
-  #logPanel .dlgClose { border-color: rgba(90,70,45,.45); background: rgba(255,252,240,.6); color: #3a2c1c; }
-  #logTabs { display: flex; gap: 6px; margin: 4px 0 10px; flex-wrap: wrap; }
-  .logTab {
-    flex: 1 1 auto; min-height: 44px; padding: 8px 10px; cursor: pointer;
-    border: 1.5px solid rgba(122,84,16,.4); border-bottom-width: 3px;
-    border-radius: 10px 10px 4px 4px; background: rgba(255,252,240,.45);
-    color: #5c4630; font: inherit; font-size: 15px; font-weight: 800;
-  }
-  .logTab.active { background: #fffaf0; color: #2e2114; border-color: rgba(122,84,16,.75); }
-  .logIntro { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: rgba(58,44,28,.78); }
-  .obj { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; font-size: 15px; line-height: 1.4; color: rgba(58,44,28,.62); border-bottom: 1px solid rgba(122,84,16,.14); }
-  .obj .box {
-    flex: 0 0 19px; width: 19px; height: 19px; margin-top: 1px; border-radius: 5px;
-    border: 2px solid rgba(90,70,45,.5); display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #fff;
-  }
-  .obj.current { color: #2e2114; font-weight: 700; }
-  .obj.current .box { border-color: #b26a1b; }
-  .obj.done { color: rgba(58,44,28,.5); text-decoration: line-through; }
-  .obj.done .box { background: #5d9c4e; border-color: #5d9c4e; }
-  .obj .prog { color: #9a5a10; font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 800; }
-  .logEntry { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid rgba(122,84,16,.14); font-size: 15px; line-height: 1.4; }
-  .logEntry .logKind {
-    flex: 0 0 auto; font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase;
-    color: #7a5410; border: 1px solid rgba(122,84,16,.45); border-radius: 999px; padding: 2px 8px;
-  }
-  .logEntry .logWhen { margin-left: auto; flex: 0 0 auto; font-size: 12.5px; color: rgba(58,44,28,.65); white-space: nowrap; }
-  #logNotesText {
-    width: 100%; box-sizing: border-box; min-height: 220px; resize: vertical;
-    border: 1.5px solid rgba(122,84,16,.4); border-radius: 8px; padding: 10px 12px;
-    font: inherit; font-size: 16px; line-height: 1.65; color: #2e2114;
-    background:
-      repeating-linear-gradient(180deg, transparent 0 25px, rgba(122,84,16,.22) 25px 26px),
-      #fffaf0;
-  }
-  #logNotesText:focus { outline: 2px solid rgba(178,106,27,.65); outline-offset: 1px; }
-  .logNoteFoot { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12.5px; color: rgba(58,44,28,.7); }
 
   /* ---------- HUD: build number and date ---------- */
   #buildInfo {
@@ -310,167 +218,37 @@
     font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.6);
   }
 
-  /* ---------- inventory overlay (Factorio-style grid) ---------- */
-  #invOverlay {
-    position: fixed; inset: 0; z-index: 18; display: none; place-items: center;
-    padding: 16px 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
-    background: rgba(6,24,32,.45);
-  }
-  #invOverlay.open { display: grid; }
-  #invPanel {
-    width: min(580px, 94vw); padding: 16px 18px 14px; position: relative;
-    max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
-    border-radius: 18px;
-    background: rgba(9,34,42,.92);
-  }
-  #findsTitle { margin: 14px 0 6px; font-size: 15px; }
-  #findsList { font-size: 13px; color: rgba(244,241,230,.78); display: flex; flex-wrap: wrap; gap: 6px; }
-  .findItem { padding: 7px 11px; border-radius: 9px; border: 1px solid rgba(255,217,122,.45); background: rgba(255,217,122,.12); color: #ffe9b0; font: inherit; cursor: pointer; }
-  #findOverlay { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; padding: 16px; background: rgba(6,16,20,.45); }
-  #findOverlay.open { display: grid; }
-  #findCard { width: min(460px, 94vw); padding: 20px 22px; border-radius: 16px; background: rgba(38,28,18,.94); border-color: rgba(255,217,122,.4); }
-  #findCard .kicker { font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #ffd97a; }
-  #findCard h2 { margin: 6px 0 8px; font-size: 21px; }
-  #findCard p { margin: 0 0 16px; font-size: 15px; line-height: 1.55; color: #f1e6cf; }
-  #invPanel .invSub { margin: 0 0 12px; font-size: 12.5px; color: rgba(244,241,230,.78); }
-  #invTabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
-  .invTab {
-    flex: 1 1 auto; min-height: 40px; padding: 7px 8px; border-radius: 11px; cursor: pointer;
-    border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07);
-    color: inherit; font: inherit; font-size: 13.5px; font-weight: 800;
-  }
-  .invTab.active { border-color: #ffd97a; background: rgba(245,184,61,.26); }
-  #invGrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
-  .invSlot {
-    position: relative; aspect-ratio: 1; padding: 0; border-radius: 11px; cursor: pointer;
-    display: grid; place-items: center;
-    border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07);
-    color: inherit; font: inherit;
-    transition: border-color .12s ease, background .12s ease;
-  }
-  .invSlot svg { width: 34px; height: 34px; pointer-events: none; }
-  .invSlot .cnt {
-    position: absolute; right: 5px; bottom: 3px; font-size: 14px; font-weight: 900;
-    font-variant-numeric: tabular-nums; color: #fff;
-    text-shadow: 0 1px 3px rgba(0,0,0,.85); pointer-events: none;
-  }
-  .invSlot:hover { border-color: rgba(255,217,122,.8); }
-  .invSlot.selected {
-    border-color: #ffd97a; background: rgba(245,184,61,.26);
-    box-shadow: inset 0 0 0 1px #ffd97a;
-  }
-  .invSlot.empty { border-style: dashed; border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.03); cursor: default; }
-  .invSlot.notOwned { opacity: .45; }
-  .invSlot.notOwned svg { filter: grayscale(1); }
-  .invSlot.bump { animation: bump .35s ease; }
-  @keyframes bump { 40% { transform: scale(1.12); background: rgba(245,184,61,.4); } }
-  #invDetail {
-    display: flex; align-items: center; gap: 12px; margin-top: 13px;
-    padding: 10px 12px; border-radius: 13px;
-    border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06);
-    min-height: 64px;
-  }
-  #invDetail .dIcon svg { width: 38px; height: 38px; display: block; }
-  #invDetail .dText { flex: 1; min-width: 0; }
-  #invDetail .dText b { display: block; font-size: 15.5px; }
-  #invDetail .dText span { font-size: 12.5px; color: rgba(244,241,230,.82); line-height: 1.35; }
-  #invAction {
-    flex: 0 0 auto; min-height: 44px; padding: 8px 16px; border-radius: 12px; cursor: pointer;
-    border: 1px solid rgba(255,217,122,.65); background: rgba(245,184,61,.22);
-    color: #f4f1e6; font: inherit; font-size: 14.5px; font-weight: 800;
-  }
-  #invAction:disabled { opacity: .45; cursor: default; }
-  #invAction:not(:disabled):active { transform: scale(.96); }
-
-  /* ---------- head of every dialog ----------
-     Title and close button share a row of their own that stays in place while
-     the rest scrolls beneath it: the button never covers any content. */
-  .dlg { display: none; flex-direction: column; overflow: hidden; }
+  /* ---------- dialogs: which one is open; their looks are in fieldbook.css ---------- */
+  .dlg { display: none; }
   .dlg.open, .open > .dlg { display: flex; }
-  .dlgHead { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding-bottom: 9px; }
-  .dlgHead h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; line-height: 1.2; }
-  .dlgClose {
-    flex: 0 0 auto; width: 40px; height: 40px; border-radius: 11px;
-    border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.10); color: #f4f1e6;
-    font-size: 16px; font-weight: 800; cursor: pointer;
-  }
-  .dlgClose:hover { border-color: #ffd97a; }
-  .dlgBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 3px; }
   /* While a dialog is open, hints and running jobs step aside. */
   body.dialogOpen #saveNote, body.dialogOpen #prompt { display: none; }
   body.dialogOpen #craftHome { display: none; }
   @media (max-width: 860px) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   @media (pointer: coarse) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
-  /* While the build or storage panel is open, compass, clock,
-     waypoint and messages leave their centre slots and join the left
-     column, so none of them can slide under the panel. The room/chat
+  /* While the storage panel is open, compass, clock, waypoint and
+     messages leave their centre slots and join the left column, so
+     none of them can slide under the panel. The room/chat
      panel and the debug meter step aside for every dialog. */
   body.dialogOpen #mpHud, body.dialogOpen #perfMeter { display: none; }
-  body[data-dialog="build"] :is(#compass, #clock, #waypointHud, #toast, #warn),
   body[data-dialog="storage"] :is(#compass, #clock, #waypointHud, #toast, #warn) {
     position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto;
     width: fit-content; max-width: min(320px, calc(100vw - 24px));
     flex: 0 1 auto; min-height: 0; overflow: hidden;
   }
-  body[data-dialog="build"] #compass, body[data-dialog="storage"] #compass { position: relative; width: 190px; }
-  body[data-dialog="build"] :is(#toast, #warn),
+  body[data-dialog="storage"] #compass { position: relative; width: 190px; }
   body[data-dialog="storage"] :is(#toast, #warn) { display: none; text-align: left; }
-  body[data-dialog="build"] :is(#toast.show, #warn.show),
   body[data-dialog="storage"] :is(#toast.show, #warn.show) { display: block; opacity: 1; }
   /* The expanded map is the only panel on screen. */
   body[data-dialog="map"] #hudLeft > :not(#minimap),
   body[data-dialog="map"] :is(#hudBottomLeft, #toolbelt, #actions, #joy) { display: none; }
   @media (max-width: 860px) {
-    body[data-dialog="build"] :is(#rail, #vitals, #minimap, #clock, #compass, #waypointHud),
     body[data-dialog="storage"] :is(#rail, #vitals, #minimap, #clock, #compass, #waypointHud) { display: none; }
     /* Toast and warning share the strip above the panel. */
-    body[data-dialog="build"] :is(#toast, #warn),
     body[data-dialog="storage"] :is(#toast, #warn) {
       max-height: 34px; padding: 5px 12px; font-size: 13px; line-height: 1.25; border-radius: 14px;
     }
   }
-
-  /* ---------- choice menu (dug holes, trees) ---------- */
-  #pitOverlay {
-    position: fixed; inset: 0; z-index: 18; display: none; place-items: center;
-    padding: 16px 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
-    background: rgba(6,24,32,.45);
-  }
-  #pitOverlay.open { display: grid; }
-  #pitPanel {
-    width: min(480px, 94vw); padding: 16px 18px 14px; position: relative;
-    max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
-    border-radius: 18px;
-    background: rgba(9,34,42,.94);
-  }
-  #pitSub { margin: 0 0 6px; font-size: 12.5px; color: rgba(244,241,230,.82); line-height: 1.45; }
-  .pitHeading {
-    margin: 12px 0 2px; font-size: 12px; letter-spacing: .14em;
-    text-transform: uppercase; color: #ffd97a; font-weight: 800;
-  }
-  .pitOption {
-    width: 100%; display: flex; gap: 11px; align-items: center; text-align: left;
-    padding: 10px; margin-top: 8px; border-radius: 13px; cursor: pointer;
-    min-height: 52px;
-    border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07);
-    color: inherit; font: inherit;
-    transition: border-color .12s ease, background .12s ease, box-shadow .12s ease;
-  }
-  .pitOption svg { flex: 0 0 34px; pointer-events: none; }
-  .pitOption .pitText { flex: 1; min-width: 0; }
-  .pitOption b { font-size: 15px; display: block; line-height: 1.25; }
-  .pitOption .pitDesc { font-size: 12.5px; color: rgba(244,241,230,.8); line-height: 1.35; }
-  .pitOption .pitKey {
-    flex: 0 0 auto; font-size: 11px; font-weight: 700; opacity: .65;
-    border: 1px solid rgba(255,255,255,.4); border-radius: 5px; padding: 0 5px;
-  }
-  .pitOption:disabled { opacity: .5; cursor: default; }
-  .pitOption:not(:disabled):hover {
-    border-color: #ffd97a; background: rgba(245,184,61,.14);
-    box-shadow: inset 0 0 0 1px rgba(255,217,122,.85);
-  }
-  .pitOption:not(:disabled):active { transform: scale(.98); }
-  #pitNote { margin: 12px 0 0; font-size: 12px; color: rgba(244,241,230,.65); }
 
   /* ---------- action buttons (touch only; desktop uses keys) ---------- */
   #actions {
@@ -500,98 +278,13 @@
   body.placing :is(#btnJump, #btnLow, #btnRest, #btnEat, #btnTorch, #btnMore) { display: none !important; }
   #prompt .lack { color: #ff9a86; font-weight: 800; }
 
-  /* ---------- build panel ---------- */
-  #buildPanel {
-    /* Right of the left HUD column (widest slot: room/chat, 320px). */
-    position: fixed; left: 344px; z-index: 7; width: min(430px, calc(100vw - 356px)); padding: 12px;
-    max-height: calc(100dvh - 182px);
-    bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 96px);
-  }
-  /* The jobs in progress have a place of their own in the panel. */
-  #buildPanel #craftPanel { position: static; width: auto; margin: 0 0 9px; box-shadow: none; max-height: 30vh; overflow-y: auto; }
-  #buildJobs { flex: 0 0 auto; }
-  #buildPanel p { margin: 0 0 10px; font-size: 12.5px; color: rgba(244,241,230,.8); line-height: 1.4; }
-  #buildTabs { flex: 0 0 auto; display: flex; gap: 6px; margin: 4px 0 6px; flex-wrap: wrap; }
-  .buildTab {
-    flex: 1 1 auto; min-height: 42px; padding: 7px 10px; border-radius: 11px; cursor: pointer;
-    border: 1.5px solid rgba(255,255,255,.20); background: rgba(255,255,255,.06);
-    color: rgba(244,241,230,.85); font: inherit; font-size: 13.5px; font-weight: 800;
-    transition: border-color .12s ease, background .12s ease, color .12s ease;
-  }
-  .buildTab:hover { border-color: rgba(255,217,122,.8); }
-  .buildTab.active {
-    border-color: #ffd97a; background: rgba(245,184,61,.28); color: #fff;
-    box-shadow: inset 0 0 0 1px #ffd97a;
-  }
-  .buildCard {
-    width: 100%; display: flex; gap: 11px; align-items: center; text-align: left;
-    padding: 10px; margin-top: 8px; border-radius: 13px; cursor: pointer;
-    /* Fixed border width in every state: hover only recolors, so the
-       card never changes size and the frame cannot flicker. */
-    border: 1.5px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: inherit; font: inherit;
-    transition: border-color .12s ease, background .12s ease, box-shadow .12s ease;
-  }
-  .buildCard svg { flex: 0 0 38px; pointer-events: none; }
-  .buildCard b { font-size: 15.5px; display: block; }
-  .buildCard .cost { font-size: 12.5px; color: rgba(244,241,230,.8); font-variant-numeric: tabular-nums; }
-  .buildCard .cost .lack { color: #ff9a86; font-weight: 800; }
-  .buildCard:disabled { opacity: .5; cursor: default; }
-  .buildCard:not(:disabled):hover {
-    border-color: #ffd97a; background: rgba(245,184,61,.14);
-    box-shadow: inset 0 0 0 1px rgba(255,217,122,.85);
-  }
-  .buildCard.built { border-color: rgba(123,201,111,.7); }
-  #buildTabs { flex-wrap: nowrap; gap: 5px; }
-  #buildTabs .buildTab { flex: 1 1 auto; padding-left: 5px; padding-right: 5px; font-size: 13px; }
-  @media (max-width: 440px) { #buildTabs { gap: 4px; } #buildTabs .buildTab { padding-left: 2px; padding-right: 2px; font-size: 12px; } }
-  .partTiers { display: flex; gap: 6px; margin: 2px 0 4px; }
-  .partGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  .partGrid .buildCard { margin-top: 0; padding: 8px 9px; gap: 9px; align-items: flex-start; }
-  .partGrid .buildCard svg { flex: 0 0 32px; width: 32px; height: 32px; }
-  .partGrid .buildCard b { font-size: 14px; }
-  .partGrid .buildCard .cost { font-size: 11.5px; line-height: 1.3; display: block; }
-  .buildCard.locked { opacity: .72; border-style: dashed; }
-  .buildCard .need { color: #ffd97a; font-weight: 800; }
-  .buildSection { margin: 14px 0 2px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #ffd97a; }
-  .buildSection:first-child { margin-top: 2px; }
-
   /* ---------- cabinet storage panel ---------- */
   #storagePanel {
     /* Right side, never reaching into the left HUD column. */
-    position: fixed; right: 14px; z-index: 9; padding: 14px;
-    width: min(372px, calc(100vw - 356px)); max-height: calc(100dvh - 170px);
+    position: fixed; right: 14px; z-index: 9;
+    width: min(470px, calc(100vw - 356px)); max-height: calc(100dvh - 150px);
     bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 86px);
   }
-  #storagePanel p { margin: 0 0 10px; font-size: 12.5px; color: rgba(244,241,230,.82); line-height: 1.45; }
-  #storageCapacity { font-weight: 800; color: #ffd97a; font-variant-numeric: tabular-nums; }
-  .storageHead, .storageRow {
-    display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center;
-  }
-  .storageHead {
-    font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
-    color: rgba(244,241,230,.65); padding: 2px 2px 6px;
-  }
-  .storageHead span:nth-child(2), .storageHead span:nth-child(3) { text-align: center; min-width: 86px; }
-  .storageRow {
-    padding: 7px 8px; margin-top: 6px; border-radius: 12px;
-    border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06);
-  }
-  .storageItem { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .storageItem svg { flex: 0 0 30px; }
-  .storageItem b { display: block; font-size: 14.5px; line-height: 1.15; }
-  .storageItem span { font-size: 11.5px; color: rgba(244,241,230,.72); font-variant-numeric: tabular-nums; }
-  .storageBtns { display: flex; gap: 4px; }
-  .storageBtn {
-    min-width: 40px; min-height: 40px; padding: 5px 7px; border-radius: 10px; cursor: pointer;
-    border: 1px solid rgba(255,217,122,.55); background: rgba(245,184,61,.18);
-    color: #f4f1e6; font: inherit; font-size: 12.5px; font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
-  .storageBtn.withdraw { border-color: rgba(127,212,193,.55); background: rgba(63,158,201,.20); }
-  .storageBtn:disabled { opacity: .35; cursor: default; }
-  .storageBtn:not(:disabled):active { transform: scale(.94); }
-  #storageNote { margin-top: 10px; }
-
   /* ---------- crafting / construction progress ----------
      Bottom slot of the left column, above the tool belt. A long
      queue scrolls inside the panel instead of growing over the
@@ -745,195 +438,21 @@
   /* Above the top menubar (z-index 60): the confirmation is modal,
      nothing up there can steal its clicks or close it from behind. */
   #restartOverlay { z-index: 70; }
-  #restartOverlay .card { width: min(480px, 94vw); }
-  .restartActions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-  #btnRestartConfirm {
-    background: linear-gradient(180deg, #e86a5a, #c23b2e); color: #fff;
-    box-shadow: 0 10px 28px rgba(194,59,46,.4), inset 0 1px 0 rgba(255,255,255,.45);
-  }
-
   /* ---------- overlays ---------- */
-  .overlay {
-    position: fixed; inset: 0; z-index: 30; display: none; place-items: center;
-    padding: 18px 18px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 18px);
-    background: linear-gradient(180deg, rgba(6,24,32,.25), rgba(6,24,32,.62));
+  .overlay, #logOverlay, #invOverlay, #pitOverlay, #findOverlay, #helpOverlay, #settingsOverlay {
+    position: fixed; inset: 0; display: none; place-items: center;
+    padding: 12px 12px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 12px);
+    background: rgba(18,14,8,.42);
   }
-  .overlay.open { display: grid; }
-  .card {
-    width: min(560px, 94vw);
-    max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 36px);
-    overflow: auto; padding: 26px 28px 24px;
-    border-radius: 22px; background: rgba(9,34,42,.88); border: 1px solid rgba(255,255,255,.18);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 24px 70px rgba(0,0,0,.55); text-align: center;
-  }
-  .card .kicker { font-size: 12px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #7fd4c1; }
-  .card h1 { margin: 6px 0 8px; font-size: clamp(34px, 8vw, 52px); line-height: 1.02; letter-spacing: -.01em; }
-  .card h1 .accent { color: #ffd97a; }
-  .card p.story { margin: 0 auto 16px; max-width: 42ch; font-size: 15.5px; line-height: 1.55; color: rgba(244,241,230,.88); }
-  #helpOverlay, #settingsOverlay {
-    position: fixed; inset: 0; z-index: 46; display: none; place-items: center;
-    padding: 16px 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
-    background: rgba(6,24,32,.45);
-  }
-  #helpOverlay.open, #settingsOverlay.open { display: grid; }
-  #helpPanel, #settingsPanel {
-    width: min(780px, 96vw); padding: 16px 18px 14px; position: relative;
-    max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
-    border-radius: 18px; background: rgba(9,34,42,.94); text-align: left;
-  }
-  #settingsPanel { width: min(620px, 96vw); }
-  /* Help: one card per topic, key chip in its own column, long
-     explanations span the full width instead of squeezing into half. */
-  .helpGroup, .setGroup {
-    margin: 0 0 12px; padding: 12px 14px 13px; border-radius: 14px;
-    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.10);
-  }
-  .helpGroup:last-child, .setGroup:last-child { margin-bottom: 2px; }
-  .helpHeading, .setHeading {
-    margin: 0 0 10px; font-size: 15px; letter-spacing: .02em;
-    color: #ffd97a; font-weight: 900;
-  }
-  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; font-size: 13.5px; }
-  .controls > div {
-    display: flex; gap: 10px; align-items: flex-start; min-width: 0;
-    padding: 8px 10px; border-radius: 10px; background: rgba(6,24,32,.38);
-    color: rgba(244,241,230,.92); line-height: 1.5;
-  }
-  .controls > div.wide { grid-column: 1 / -1; }
-  .controls > div > .key:first-child { flex: 0 0 auto; margin-top: 1px; }
-  .helpNotes { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; color: rgba(244,241,230,.9); }
-  .helpNotes li { margin: 0 0 7px; }
-  .helpNotes li:last-child { margin-bottom: 0; }
-  /* Settings: quality picker, key list, game actions. */
-  .setNote { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: rgba(244,241,230,.82); }
-  .setNote:last-child { margin-bottom: 0; }
-  .qualityRow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-  .qualityBtn, .setBtn {
-    min-height: 46px; padding: 9px 16px; border-radius: 12px; cursor: pointer;
-    border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08);
-    color: #f4f1e6; font: inherit; font-size: 14.5px; font-weight: 800;
-  }
-  .qualityBtn { flex: 1 1 110px; }
-  .qualityBtn[aria-pressed="true"] {
-    background: rgba(245,184,61,.30); border-color: #ffd97a; color: #ffd97a;
-  }
-  .qualityBtn:active, .setBtn:active { transform: scale(.97); }
-  .setBtn.danger { border-color: rgba(240,118,90,.7); color: #ffb4a3; }
-  .setBtn:disabled { opacity: .45; cursor: default; transform: none; }
-  .setActions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-  .setActions .setBtn { flex: 1 1 150px; }
-  .bindGroupHead {
-    margin: 12px 0 4px; font-size: 12px; font-weight: 900; letter-spacing: .12em;
-    text-transform: uppercase; color: rgba(127,212,193,.95);
-  }
-  .bindGroupHead:first-child { margin-top: 0; }
-  .bindRow {
-    display: flex; align-items: center; gap: 10px; padding: 5px 0;
-    border-bottom: 1px solid rgba(255,255,255,.07); font-size: 14px;
-  }
-  .bindRow:last-child { border-bottom: none; }
-  .bindRow .bindLabel { flex: 1; min-width: 0; line-height: 1.35; }
-  .bindKey {
-    flex: 0 0 auto; min-width: 104px; min-height: 42px; padding: 7px 12px;
-    border-radius: 9px; cursor: pointer; text-align: center;
-    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.32);
-    border-bottom-width: 3px; color: #fff; font: inherit; font-size: 13.5px; font-weight: 800;
-  }
-  .bindKey:hover { border-color: #ffd97a; }
-  .bindKey.listening {
-    background: rgba(245,184,61,.35); border-color: #ffd97a; color: #ffd97a;
-  }
-  #saveHint { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; color: rgba(244,241,230,.82); font-weight: 600; }
-  /* News hide behind a collapsible button; the list scrolls on its own. */
-  #btnNews:focus-visible { outline: 3px solid #ffd97a; outline-offset: 2px; }
-  #saveNews {
-    margin: 10px auto 0; max-width: 42ch; font-size: 13.5px; line-height: 1.45;
-    color: #ffd97a; font-weight: 700;
-  }
-  #saveNews[hidden], #saveBackRow[hidden] { display: none; }
-  #newsPanel {
-    margin-top: 12px; padding: 12px 14px; text-align: left;
-    max-height: min(42dvh, 340px); overflow-y: auto;
-    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
-    border-radius: 14px; background: rgba(0,0,0,.28);
-    border: 1px solid rgba(255,255,255,.14);
-  }
-  #newsPanel[hidden] { display: none; }
-  #newsList { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-  #newsList li {
-    display: grid; gap: 2px; padding-bottom: 10px;
-    border-bottom: 1px solid rgba(255,255,255,.09);
-  }
-  #newsList li:last-child { padding-bottom: 0; border-bottom: none; }
-  .newsTag {
-    font-size: 11px; font-weight: 900; letter-spacing: .12em;
-    text-transform: uppercase; color: #7fd4c1;
-  }
-  .newsTitle { font-size: 14.5px; line-height: 1.35; color: #f4f1e6; }
-  .newsText { font-size: 13.5px; line-height: 1.5; color: rgba(244,241,230,.85); }
-  .key {
-    flex: 0 0 auto; min-width: 30px; text-align: center; padding: 2px 7px; border-radius: 6px;
-    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
-    border-bottom-width: 3px; font-weight: 800; font-size: 12px; color: #fff;
-  }
-  .bigbtn {
-    min-height: 58px; padding: 12px 38px; border-radius: 17px; border: none; cursor: pointer;
-    font: inherit; font-size: 19px; font-weight: 900; color: #2a1a05;
-    background: linear-gradient(180deg, #ffc95e, #e8941e);
-    box-shadow: 0 10px 28px rgba(232,148,30,.45), inset 0 1px 0 rgba(255,255,255,.6);
-  }
-  .bigbtn:hover { filter: brightness(1.06); }
-  .bigbtn:active { transform: scale(.97); }
-  .bigbtn.ghost {
-    background: rgba(255,255,255,.10); color: #f4f1e6;
-    border: 1px solid rgba(255,255,255,.28); box-shadow: none;
-    min-height: 50px; font-size: 16px; margin-left: 10px;
-  }
-  /* ---------- autosave ---------- */
-  #saveRow {
-    margin-top: 16px; display: flex; align-items: center; justify-content: center;
-    gap: 12px; flex-wrap: wrap;
-  }
-  #saveRow[hidden] { display: none; }
-  .bigbtn:disabled { opacity: .55; cursor: wait; }
+  .overlay, #findOverlay { z-index: 30; }
+  #logOverlay, #invOverlay, #pitOverlay { z-index: 18; }
+  .overlay.open, #logOverlay.open, #invOverlay.open, #pitOverlay.open, #findOverlay.open, #helpOverlay.open, #settingsOverlay.open { display: grid; }
+  #helpOverlay, #settingsOverlay { z-index: 46; }
+
   /* ---------- loading screen: first the island, then the menu ----------
      Above the top menubar, help, multiplayer and restart dialogs, so
      nothing half-ready can be clicked while the island is built. */
-  #loadingOverlay {
-    z-index: 80;
-    background: linear-gradient(180deg, #0b2e3d 0%, #0e4256 55%, #14606e 100%);
-  }
-  #loadingOverlay .card { width: min(480px, 94vw); }
-  #loadStep {
-    margin: 14px auto 0; min-height: 1.5em; font-size: 15px; font-weight: 700;
-    color: rgba(244,241,230,.92);
-  }
-  .loadBar {
-    margin: 16px auto 8px; height: 16px; border-radius: 999px; overflow: hidden;
-    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28);
-    box-shadow: inset 0 2px 6px rgba(0,0,0,.45);
-  }
-  #loadFill {
-    height: 100%; width: 0%; border-radius: 999px;
-    background: linear-gradient(90deg, #7fd4c1, #ffd97a);
-    transition: width .3s ease;
-  }
-  #loadPct {
-    font-size: 13px; font-weight: 800; color: rgba(244,241,230,.8);
-    font-variant-numeric: tabular-nums;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    #loadFill { transition: none; }
-  }
-  #saveInfo { font-size: 13.5px; color: rgba(244,241,230,.78); font-weight: 600; }
-  #btnResetSave {
-    font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
-    color: #f4f1e6; background: rgba(255,255,255,.08);
-    border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 7px 14px;
-    min-height: 36px;
-  }
-  #btnResetSave.confirm { background: rgba(217,35,35,.85); border-color: #ff8a7a; }
+  #loadingOverlay { z-index: 80; }
   #saveNote {
     position: fixed; left: 50%; transform: translateX(-50%); pointer-events: none;
     top: calc(max(12px, env(safe-area-inset-top)) + 276px);
@@ -944,9 +463,6 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   #saveNote.show { opacity: 1; }
-  .stats { display: flex; justify-content: center; gap: 26px; margin: 14px 0 20px; flex-wrap: wrap; }
-  .stats div b { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
-  .stats div span { font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: rgba(244,241,230,.65); font-weight: 700; }
   body.menuOpen #toolbelt, body.menuOpen #actions, body.menuOpen #rail,
   body.menuOpen #joy, body.menuOpen #minimap { display: none; }
 
@@ -961,56 +477,6 @@
   #btnMultiplayer:active { transform: scale(.96); }
   #btnMultiplayer.live { background: rgba(38,120,100,.85); color: #eafff8; }
   #mpOverlay { z-index: 65; }
-  #mpOverlay .card { width: min(520px, 94vw); text-align: left; }
-  #mpOverlay h2 { margin: 0 0 4px; font-size: 26px; }
-  #mpOverlay .mpIntro { margin: 0 0 14px; font-size: 13.5px; line-height: 1.5;
-    color: rgba(244,241,230,.82); font-weight: 600; }
-  .mpRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
-  .mpRow label { font-size: 13px; font-weight: 800; color: rgba(244,241,230,.85); }
-  .mpInput {
-    font: inherit; font-weight: 800; color: #f4f1e6; min-height: 46px;
-    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35);
-    border-radius: 12px; padding: 10px 14px; flex: 1 1 150px; min-width: 0;
-  }
-  .mpInput::placeholder { color: rgba(244,241,230,.45); }
-  #mpCodeInput { text-transform: uppercase; letter-spacing: .12em; }
-  .mpBtn {
-    min-height: 46px; padding: 10px 20px; border-radius: 13px; border: none;
-    cursor: pointer; font: inherit; font-size: 15px; font-weight: 900;
-    color: #2a1a05; background: linear-gradient(180deg, #ffc95e, #e8941e);
-    box-shadow: 0 8px 22px rgba(232,148,30,.35), inset 0 1px 0 rgba(255,255,255,.6);
-  }
-  .mpBtn.ghost { background: rgba(255,255,255,.10); color: #f4f1e6;
-    border: 1px solid rgba(255,255,255,.28); box-shadow: none; }
-  .mpBtn:disabled { opacity: .5; cursor: wait; }
-  #mpCodeBox {
-    display: none; text-align: center; margin: 12px 0; padding: 14px;
-    border-radius: 16px; background: rgba(127,212,193,.14);
-    border: 1px dashed rgba(127,212,193,.6);
-  }
-  #mpCodeBox.show { display: block; }
-  #mpCodeBox .mpCodeLabel { font-size: 12px; font-weight: 800; letter-spacing: .14em;
-    text-transform: uppercase; color: #7fd4c1; }
-  #mpCode { font-size: clamp(30px, 8vw, 42px); font-weight: 900; letter-spacing: .14em;
-    color: #ffd97a; margin: 2px 0 8px; user-select: text; -webkit-user-select: text; }
-  #mpStatus { font-size: 13.5px; font-weight: 700; line-height: 1.5;
-    color: rgba(244,241,230,.88); margin: 10px 0; min-height: 20px; }
-  #mpStatus.error { color: #ffb3a3; }
-  #mpPlayers { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
-  #mpPlayers li { display: flex; align-items: center; gap: 9px; font-size: 14px;
-    font-weight: 800; color: #f4f1e6; }
-  #mpPlayers .dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto;
-    box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
-  #mpPlayers .mpRole { font-size: 11.5px; font-weight: 700; color: rgba(244,241,230,.65); }
-  #mpChatLog {
-    max-height: 150px; overflow-y: auto; margin: 10px 0; padding: 10px 12px;
-    border-radius: 12px; background: rgba(0,0,0,.28); font-size: 13.5px;
-    line-height: 1.5; color: rgba(244,241,230,.92); display: none;
-  }
-  #mpChatLog.show { display: block; }
-  #mpChatLog b { color: #ffd97a; }
-  #mpChatRow { display: none; }
-  #mpChatRow.show { display: flex; }
   #mpHud {
     /* Below the minimap in the left column; more chat lines scroll
        inside the panel instead of covering the map. */
@@ -1049,7 +515,7 @@
     #prompt.show { opacity: .86; }
     #warn { white-space: normal; }
   }
-  @media (max-height: 640px) {
+  @media (max-height: 860px) {
     #rail { flex-direction: row; }
   }
   @media (max-width: 700px) {
@@ -1066,10 +532,6 @@
     }
     #craftPanel { width: auto; max-width: none; max-height: 80px; padding: 8px 10px; }
     #vitals { width: 152px; padding: 8px 10px; }
-    #logPanel { padding: 14px 14px 12px 38px; }
-    .logTab { font-size: 14px; padding: 8px 6px; }
-    .obj, .logEntry { font-size: 14px; }
-    #logNotesText { min-height: 180px; }
     #clock {
       /* Narrow enough to stay left of the room/chat slot; the text
          wraps to a second line instead of being cut off. */
@@ -1078,9 +540,7 @@
     }
     #minimap { width: 98px; height: 98px; }
     #minimap .maplbl { display: none; }
-    #minimap.expanded { width: min(96vw, 88dvh); height: min(96vw, 88dvh); top: 50%; }
     #waypointHud { font-size: 13px; }
-    #minimap.expanded .maplbl { display: block; }
     #fpsCounter { display: none; } /* no free corner left */
     #toolbelt { gap: 5px; padding: 5px; max-width: calc(100vw - 16px); }
     .toolSlot { width: min(48px, calc((100vw - 58px) / 9)); height: 48px; }
@@ -1088,40 +548,20 @@
     #rail { flex-direction: row; gap: 8px; }
     .railBtn { width: 50px; height: 50px; border-radius: 14px; }
     .railBtn svg { width: 29px; height: 29px; }
-    #invGrid { grid-template-columns: repeat(6, 1fr); gap: 6px; }
-    .invSlot svg { width: 30px; height: 30px; }
-    #invPanel { padding: 14px 14px 12px; }
     #actions { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px); }
     .abtn { min-width: 104px; min-height: 50px; font-size: 15px; }
-    #buildPanel {
-      left: 8px; right: 8px; width: auto;
-      bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px);
-      max-height: calc(100dvh - 168px);
-    }
-    .buildTab { font-size: 12.5px; padding: 7px 6px; }
     #storagePanel {
       left: 8px; right: 8px; width: auto;
       bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 78px);
       max-height: calc(100dvh - 190px);
     }
-    .storageHead span:nth-child(2), .storageHead span:nth-child(3) { min-width: 78px; }
-    .storageBtn { min-width: 36px; padding: 5px 5px; }
     /* What waits in the queue is listed in the build panel. */
     #craftHome .craftQueue { display: none; }
     #toast { font-size: 15px; border-radius: 18px; }
     #warn { font-size: 13px; }
     #joy { width: 112px; height: 112px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px); }
     #prompt { font-size: 14px; }
-    .controls { grid-template-columns: 1fr; gap: 6px; } .bindKey { min-width: 92px; }
     #btnHelp, #btnSettings { width: 44px; min-height: 44px; }
-    .overlay { padding-top: 66px; }
-    .card {
-      padding: 18px 18px 16px;
-      max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 84px);
-    }
-    .card h1 { font-size: 34px; }
-    .card p.story { font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
-    #newsPanel { max-height: 36dvh; }
   }
   /* Phones held sideways: the left stack wraps into rows beside
      the bars, room/chat and crafting keep reserved slots under the
@@ -1152,14 +592,11 @@
     #craftPanel { width: auto; max-width: none; max-height: 84px; padding: 6px 9px; }
     #minimap:not(.expanded) { width: 84px; height: 84px; }
     #minimap:not(.expanded) .maplbl { display: none; }
-    #minimap.expanded { width: min(94dvh, 92vw); height: min(94dvh, 92vw); }
     #compass { display: none; }
     #clock { font-size: 12px; }
     #rail { flex-direction: row; gap: 6px; }
     .railBtn { width: 44px; height: 44px; border-radius: 12px; }
     .railBtn svg { width: 26px; height: 26px; }
-    #logPanel { max-height: calc(100dvh - 20px); }
-    #logNotesText { min-height: 120px; }
     #btnHelp, #btnSettings { width: 40px; min-height: 40px; font-size: 19px; }
     #joy { width: 104px; height: 104px; bottom: 60px; }
     #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: 12px; }
@@ -1170,27 +607,22 @@
     #craftHome .craftQueue { display: none; }
     #toast { font-size: 14px; border-radius: 16px; padding: 7px 14px; }
     #warn { font-size: 13px; }
-    #buildPanel, #storagePanel { bottom: 10px; max-height: calc(100dvh - 20px); left: auto; right: 12px; width: min(430px, calc(100vw - 236px)); z-index: 9; }
-    #buildTabs { flex-wrap: nowrap; margin: 0 0 5px; }
-    .buildTab { min-height: 34px; padding: 4px 6px; font-size: 12px; }
-    #buildPanel #craftPanel { max-height: 64px; padding: 5px 9px; margin-bottom: 5px; }
-    .dlgHead { padding-bottom: 5px; }
-    .dlgClose { width: 36px; height: 36px; }
-    body[data-dialog="build"] #rail, body[data-dialog="storage"] #rail, body[data-dialog="build"] #toolbelt, body[data-dialog="storage"] #toolbelt { display: none; }
+    #storagePanel { bottom: 10px; max-height: calc(100dvh - 20px); left: auto; right: 12px; width: min(430px, calc(100vw - 236px)); z-index: 9; }
+    body[data-dialog="storage"] :is(#rail, #toolbelt) { display: none; }
     /* The panel takes the right side; the stack keeps the strip
        left of it, with vitals, clock and messages only. */
-    body[data-dialog="build"] #hudLeft, body[data-dialog="storage"] #hudLeft { max-width: calc(100vw - 454px); }
-    body[data-dialog="build"] :is(#minimap, #compass, #waypointHud),
+    body[data-dialog="storage"] #hudLeft { max-width: calc(100vw - 454px); }
     body[data-dialog="storage"] :is(#minimap, #compass, #waypointHud) { display: none; }
-    body[data-dialog="build"] #vitals, body[data-dialog="storage"] #vitals { display: block; }
-    body[data-dialog="build"] #clock, body[data-dialog="storage"] #clock { display: flex; }
-    body[data-dialog="build"] #toast, body[data-dialog="storage"] #toast { font-size: 12.5px; }
+    body[data-dialog="storage"] #vitals { display: block; }
+    body[data-dialog="storage"] #clock { display: flex; }
+    body[data-dialog="storage"] #toast { font-size: 12.5px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .vital.low .bar { animation: none; }
-    .invSlot.bump { animation: none; }
   }
 </style>
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/fieldbook.css">
 </head>
 <body class="menuOpen">
 <div id="game"></div>
@@ -1203,6 +635,7 @@
 <div id="coldVin"></div>
 <div id="underwater"></div>
 
+<div id="dim"></div>
 <div id="hudLeft">
 <div id="compass" class="plate" aria-hidden="true"><div id="compassStrip"></div></div>
 
@@ -1231,11 +664,19 @@
 
 <div id="clock" class="plate"><span class="dot"></span><span id="clockTxt">Tag 1 · Frühling · 07:30</span></div>
 
-<div id="minimap" class="plate" role="button" aria-label="Inselkarte vergrößern">
+<div id="minimap" role="button" aria-label="Inselkarte vergrößern">
   <canvas id="mapCanvas" width="520" height="520"></canvas>
-  <span class="north">N</span>
-  <span class="maplbl" id="mapLabel">Inselkarte · M</span>
-  <button class="mapBtn" id="btnMapClose" type="button" aria-label="Karte schließen">✕</button>
+  <div id="mapNotes">
+    <h2 class="inked">Die Insel</h2>
+    <p class="hand" id="mapBy"></p>
+    <div id="mapSigns" hidden><h3>Zeichen</h3><ul class="hand" id="mapLegend"></ul></div>
+    <svg id="mapRose" viewBox="-74 -96 148 170" aria-hidden="true" fill="none" stroke="#241a12" stroke-width="1.3"><g filter="url(#ink)"><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(45)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(45)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(135)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(135)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(225)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(225)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(315)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(315)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(0)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(0)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(90)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(90)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(180)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(180)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(270)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(270)"/><circle r="64"/><circle r="68"/></g><text y="-78" text-anchor="middle" font-family="Special Elite, monospace" font-size="19" fill="#241a12" stroke="none">N</text></svg>
+    <p class="hand" id="mapGoal"></p>
+  </div>
+  <span class="maplbl" id="mapLabel">M</span>
+  <button class="mapBtn cross" id="btnMapClose" type="button" aria-label="Karte schließen">✕</button>
+  <button class="mapBtn" id="btnMapIn" type="button" aria-label="Karte näher">+</button>
+  <button class="mapBtn" id="btnMapOut" type="button" aria-label="Karte weiter weg">−</button>
   <button class="mapBtn" id="btnWaypointClear" type="button" hidden>Wegpunkt löschen</button>
 </div>
 <div id="waypointHud" class="plate" aria-live="polite"><span id="waypointArrow" aria-hidden="true">↑</span><span id="waypointText"></span></div>
@@ -1264,22 +705,23 @@
 
 
 <div id="invOverlay">
-  <div id="invPanel" class="plate dlg" role="dialog" aria-label="Inventar">
-    <div class="dlgHead"><h2>Inventar</h2>
-      <button class="dlgClose" id="btnInvClose" type="button" aria-label="Inventar schließen">✕</button></div>
-    <div class="dlgBody">
-    <p class="invSub">Alles, was du dabeihast — nach Kategorien sortiert. Was du noch nie gefunden hast, taucht hier gar nicht auf. Tippe auf ein Fach für Details und Aktionen. Schließen mit I, Esc oder dem ✕.</p>
-    <div id="invTabs" role="tablist" aria-label="Inventar-Kategorien"></div>
-    <div id="invGrid"></div>
-    <div id="invDetail"></div>
-    <h3 id="findsTitle"></h3>
-    <div id="findsList"></div>
+  <div id="invPanel" class="dlg book" role="dialog" aria-label="Inventar">
+    <div id="invTabs" class="slips" role="tablist" aria-label="Inventar-Kategorien"></div>
+    <div class="pageL">
+      <div class="dlgHead"><h2>Inventar</h2>
+        <button class="dlgClose" id="btnInvClose" type="button" aria-label="Inventar schließen">✕</button></div>
+      <div class="dlgBody"><div id="invGrid"></div></div>
+    </div>
+    <div class="pageR">
+      <div id="invDetail"></div>
+      <h3 id="findsTitle"></h3>
+      <div class="dlgBody"><div id="findsList"></div></div>
     </div>
   </div>
 </div>
 
 <div id="logOverlay">
-  <div id="logPanel" class="dlg" role="dialog" aria-label="Logbuch">
+  <div id="logPanel" class="dlg note" role="dialog" aria-label="Logbuch">
     <div class="dlgHead"><h2>Logbuch</h2>
       <button class="dlgClose" id="btnLogClose" type="button" aria-label="Logbuch schließen">✕</button></div>
     <div id="logTabs" role="tablist" aria-label="Logbuch-Kapitel">
@@ -1306,7 +748,7 @@
 </div>
 
 <div id="findOverlay">
-  <div id="findCard" class="plate" role="dialog" aria-labelledby="findName">
+  <div id="findCard" class="card sheet" role="dialog" aria-labelledby="findName">
     <div class="kicker" id="findKicker"></div>
     <h2 id="findName"></h2>
     <p id="findText"></p>
@@ -1315,7 +757,7 @@
 </div>
 
 <div id="pitOverlay">
-  <div id="pitPanel" class="plate dlg" role="dialog" aria-label="Loch">
+  <div id="pitPanel" class="dlg sheet" role="dialog" aria-label="Loch">
     <div class="dlgHead"><h2 id="pitTitle">Loch</h2>
       <button class="dlgClose" id="btnPitClose" type="button" aria-label="Menü schließen">✕</button></div>
     <div class="dlgBody">
@@ -1328,23 +770,35 @@
 
 <div id="joy" aria-label="Steuerung"><div id="joyKnob"></div></div>
 
-<div id="buildPanel" class="plate dlg" role="dialog" aria-label="Bauen und Herstellen">
-  <div class="dlgHead"><h2>Bauen &amp; Herstellen</h2>
-    <button class="dlgClose" id="btnBuildClose" type="button" aria-label="Bau-Menü schließen">✕</button></div>
-  <div id="buildTabs" role="tablist" aria-label="Baukategorien"></div>
-  <div id="buildJobs"></div>
-  <div class="dlgBody">
-  <p id="buildIntro"></p>
-  <div id="buildCards"></div>
+<div id="buildPanel" class="dlg book" role="dialog" aria-label="Bauen und Herstellen">
+  <div id="buildTabs" class="slips" role="tablist" aria-label="Baukategorien"></div>
+  <div class="pageL">
+    <div class="dlgHead"><h2>Bauen &amp; Herstellen</h2>
+      <button class="dlgClose" id="btnBuildClose" type="button" aria-label="Bau-Menü schließen">✕</button></div>
+    <p class="hand" id="buildIntro"></p>
+    <div id="buildTiers" role="group" aria-label="Material" hidden></div>
+    <div class="dlgBody" id="buildCards"></div>
+  </div>
+  <div class="pageR">
+    <div id="buildDrawing" aria-hidden="true"></div>
+    <h3 class="inked" id="buildName"></h3>
+    <div class="dlgBody" id="buildText" aria-live="polite">
+      <p id="buildDesc"></p>
+      <ul class="hand" id="buildCosts"></ul>
+      <p id="buildFacts"></p>
+      <p id="buildNeed"></p>
+    </div>
+    <div id="buildJobs"></div>
+    <button class="strip" id="btnBuildDo" type="button"></button>
   </div>
 </div>
 
-<div id="storagePanel" class="plate dlg" role="dialog" aria-label="Schrank">
+<div id="storagePanel" class="dlg sheet" role="dialog" aria-label="Schrank">
   <div class="dlgHead"><h2 id="storageTitle">Schrank</h2>
     <button class="dlgClose" id="btnStorageClose" type="button" aria-label="Schrank schließen">✕</button></div>
   <div class="dlgBody">
   <p><span id="storageCapacity"></span><br>
-  Jedes Fach fasst bis zu 20 Stück einer Sorte. Einlagern kannst du alles Stapelbare, was du schon entdeckt hast: Nahrung (auch Fleisch), Holz, Stein, Schilf, Äste, Grasbüschel, Pfeile, Birkenrinde, Lehm, Tongefäße, Birkenkleber, Fackeln, Schlafmatten, Ziegel, Holzkohle, Eisen- und Kupferbarren, Metallteile und seltene Funde wie Kohle, Quarzkristalle, Eisenerz, Kupfererz, Schwefel und Goldklumpen — Hergestelltes und seltene Funde tauchen hier erst nach dem ersten Herstellen beziehungsweise Fund auf. Werkzeuge bleiben am Werkzeuggürtel und das Trinkgefäß bei dir.</p>
+  Jedes Fach fasst bis zu 20 Stück einer Sorte. Hergestelltes und seltene Funde stehen hier, sobald du sie einmal hattest. Werkzeuge und Trinkgefäß bleiben bei dir.</p>
   <div class="storageHead"><span>Sorte</span><span>Einlagern</span><span>Entnehmen</span></div>
   <div id="storageRows"></div>
   <p id="storageNote">Schließen mit E, Esc oder dem ✕. Der Inhalt wird automatisch gespeichert.</p>
@@ -1367,35 +821,50 @@
   <button class="abtn" id="btnAct" type="button">Sammeln <small>E</small></button>
 </div>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 3.55" result="g"/><feComposite in="d" in2="g" operator="in"/></filter></defs></svg>
 <div class="overlay open" id="loadingOverlay" role="status" aria-label="Insel wird aufgebaut">
-  <div class="card">
-    <div class="kicker">Gestrandet</div>
-    <h1>Insel <span class="accent">Adventure</span></h1>
-    <p id="loadStep">Insel wird aufgebaut …</p>
-    <div class="loadBar" role="progressbar" aria-label="Fortschritt beim Aufbau der Insel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loadBar">
-      <div id="loadFill"></div>
+  <div class="loadMap"><div class="loadPage">
+    <svg id="loadIsle" viewBox="-300 -262 700 540" aria-hidden="true" fill="none" stroke="#241a12" stroke-linejoin="round"><g filter="url(#ink)">
+<path opacity=".2" d="M-240 -262V278M-120 -262V278M0 -262V278M120 -262V278M240 -262V278M-300 -180H300M-300 -60H300M-300 60H300M-300 180H300"/>
+<path stroke-width="1" opacity=".7" d="M10 -228L26 -228L55 -212L62 -197L70 -189L84 -196L91 -194L107 -198L155 -220L168 -219L179 -213L189 -215L197 -211L216 -211L231 -204L240 -194L247 -146L236 -124L219 -97L223 -87L220 -79L205 -65L198 -47L195 -45L190 -48L189 -45L193 -23L188 -9L186 8L203 23L212 36L211 53L217 61L219 69L211 76L184 83L177 92L123 91L101 102L97 107L91 126L94 175L81 195L74 202L63 204L57 201L53 206L38 206L31 204L21 196L-3 193L-55 208L-64 204L-70 196L-70 209L-77 214L-85 216L-113 206L-165 235L-172 235L-181 231L-192 215L-220 202L-224 195L-233 201L-239 201L-256 194L-262 185L-263 173L-259 162L-260 148L-215 82L-212 67L-181 33L-186 25L-176 3L-186 -8L-181 -18L-189 -30L-198 -80L-206 -106L-201 -121L-206 -147L-194 -163L-173 -173L-138 -197L-128 -198L-123 -205L-114 -207L-106 -214L-94 -214L-80 -205L-55 -197L-43 -201L-31 -199L-16 -207L-3 -220L10 -228"/>
+<path stroke-width="1" opacity=".45" d="M9 -233L28 -233L57 -217L72 -196L84 -201L106 -204L157 -225L168 -225L180 -219L217 -216L236 -207L245 -197L252 -146L241 -121L226 -99L229 -87L225 -77L209 -60L207 -50L197 -38L198 -21L192 1L193 8L207 19L217 34L217 52L225 67L223 74L213 80L186 89L177 98L124 97L105 107L97 128L99 177L85 199L74 208L40 212L28 209L19 202L-3 199L-52 213L-63 211L-71 217L-84 222L-113 212L-162 239L-170 240L-184 236L-195 219L-209 211L-226 205L-241 206L-260 199L-267 187L-269 173L-264 160L-265 146L-222 80L-216 63L-190 35L-191 25L-184 4L-191 -8L-189 -18L-195 -30L-211 -106L-207 -121L-212 -143L-209 -151L-197 -168L-107 -219L-92 -219L-80 -211L-57 -204L-33 -206L-19 -212L-6 -225L9 -233"/>
+<path stroke-width="1" opacity=".28" d="M-278 169L-275 162L-276 148L-272 138L-231 77L-223 57L-201 31L-196 8L-221 -106L-217 -121L-221 -148L-206 -174L-150 -208L-104 -230L-92 -229L-75 -220L-57 -214L-35 -216L-25 -221L-3 -238L13 -244L26 -243L40 -238L66 -223L75 -209L101 -212L151 -235L168 -235L184 -229L216 -226L243 -215L256 -194L262 -153L253 -124L237 -97L238 -85L234 -74L219 -55L208 -33L208 -21L202 -1L215 13L228 35L228 48L235 67L231 79L221 87L195 96L179 108L129 107L112 114L107 129L110 175L103 190L85 213L67 220L40 222L14 212L-3 209L-35 220L-60 223L-84 232L-111 223L-155 246L-172 250L-190 244L-202 227L-212 221L-228 215L-243 216L-267 206L-278 181"/>
+<path stroke-width="2.6" fill="rgba(110,80,40,.13)" d="M11 -226L-3 -219L-16 -206L-33 -197L-45 -200L-55 -195L-81 -204L-94 -213L-106 -213L-114 -205L-121 -204L-126 -197L-140 -195L-149 -187L-158 -182L-172 -172L-179 -170L-195 -162L-200 -151L-204 -146L-204 -135L-200 -123L-205 -107L-204 -101L-197 -82L-196 -69L-189 -44L-188 -31L-180 -19L-180 -14L-185 -9L-175 3L-182 16L-182 21L-184 25L-180 30L-181 35L-210 67L-214 82L-233 107L-244 129L-251 136L-258 148L-257 162L-261 172L-261 179L-258 190L-253 195L-241 200L-234 200L-221 190L-220 201L-206 205L-190 214L-184 227L-179 231L-172 234L-165 233L-114 205L-107 205L-99 210L-85 214L-77 213L-71 209L-73 199L-72 191L-67 196L-64 202L-55 207L-33 202L-11 193L-1 192L23 195L31 202L40 205L53 205L55 204L54 197L59 190L63 181L63 188L58 199L62 203L67 203L75 200L81 194L85 185L92 179L93 167L89 126L94 109L100 101L113 97L118 92L124 89L175 92L182 82L194 80L217 70L217 63L210 53L212 41L211 36L201 23L186 11L184 4L185 -8L192 -26L189 -39L189 -50L196 -47L201 -53L202 -62L205 -67L217 -77L222 -87L216 -92L218 -99L226 -114L235 -124L246 -148L242 -175L239 -184L239 -194L231 -202L214 -210L197 -210L189 -213L179 -212L170 -217L162 -219L148 -216L109 -197L91 -193L82 -194L70 -187L62 -195L55 -210L44 -214L27 -226L19 -227L11 -226"/>
+<path stroke-width="1.1" opacity=".5" d="M113 -186L97 -180L77 -178L75 -174L69 -171L60 -173L46 -157L41 -159L38 -156L30 -162L32 -170L23 -175L11 -163L6 -163L4 -167L-14 -162L-21 -175L-26 -179L-37 -180L-44 -165L-40 -148L-9 -117L3 -121L6 -102L9 -99L4 -90L-18 -100L-28 -92L-45 -90L-52 -94L-60 -109L-84 -107L-91 -115L-92 -112L-100 -113L-101 -126L-112 -131L-109 -138L-122 -136L-128 -128L-130 -136L-124 -137L-124 -140L-139 -140L-135 -133L-146 -133L-146 -140L-140 -147L-131 -148L-145 -151L-150 -158L-140 -162L-124 -160L-116 -155L-114 -148L-111 -150L-116 -155L-114 -159L-107 -160L-104 -154L-102 -157L-113 -165L-111 -170L-117 -175L-131 -179L-150 -163L-166 -157L-188 -135L-180 -99L-183 -92L-169 -74L-165 -72L-162 -59L-153 -67L-141 -65L-138 -76L-135 -69L-129 -70L-123 -58L-125 -55L-106 -43L-101 -44L-99 -47L-94 -44L-80 -51L-83 -41L-73 -36L-55 -35L-35 -41L-38 -25L-28 -12L-21 -11L6 -33L8 -53L14 -67L19 -72L40 -71L41 -67L55 -59L74 -56L77 -60L68 -94L64 -97L72 -92L77 -94L84 -88L92 -89L96 -84L104 -87L107 -85L113 -89L129 -93L151 -129L171 -129L162 -144L155 -143L143 -169L118 -186L113 -186M146 -52L132 -36L104 -26L84 -8L86 -1L82 -2L80 3L85 35L101 43L113 45L118 52L131 54L133 67L138 70L144 62L153 58L150 38L141 21L155 13L155 -4L157 -11L163 -14L160 -40L151 -28L142 -26L136 -21L133 -23L134 -31L146 -38L146 -52M-146 -35L-160 -26L-162 -13L-165 -9L-157 3L-159 14L-151 21L-156 38L-141 38L-133 35L-129 14L-116 10L-115 13L-123 18L-123 26L-121 31L-114 30L-111 35L-124 44L-128 55L-121 57L-97 31L-106 18L-116 -19L-136 -35L-146 -35M3 -10L-4 -7L-17 11L-28 15L-32 26L-41 31L-40 38L-52 34L-54 41L-47 62L-32 67L-33 59L-38 58L-30 55L-23 59L-14 75L-9 78L1 75L1 67L11 57L4 50L9 40L7 36L9 34L4 33L10 28L4 13L14 6L5 -4L6 -9L3 -10M53 44L45 54L36 57L34 65L38 91L50 87L51 77L57 75L55 62L63 50L62 47L53 44M-40 77L-58 85L-70 99L-77 101L-106 93L-121 116L-114 134L-107 140L-94 132L-85 132L-80 116L-67 102L-43 99L-33 86L-26 87L-31 78L-40 77M-35 103L-50 110L-62 109L-74 126L-76 138L-58 153L-47 157L-41 168L-36 169L-28 167L-25 162L-23 140L-34 123L-35 103"/>
+<path stroke-width="1.1" opacity=".5" d="M107 -174L89 -170L83 -163L69 -158L59 -143L67 -131L67 -122L96 -102L103 -106L114 -104L121 -109L131 -120L137 -136L135 -155L114 -173L107 -174M-165 -114L-167 -113L-164 -102L-168 -93L-155 -93L-146 -86L-144 -91L-147 -99L-141 -98L-134 -94L-131 -84L-116 -71L-111 -70L-112 -63L-106 -55L-99 -59L-82 -61L-64 -52L-72 -45L-60 -38L-53 -37L-35 -43L-21 -42L-21 -38L-31 -35L-34 -30L-19 -25L-8 -29L-1 -36L3 -57L13 -76L26 -82L30 -89L40 -90L47 -87L49 -89L45 -96L19 -110L17 -109L20 -106L20 -97L8 -81L-6 -91L-18 -92L-23 -86L-60 -82L-61 -91L-70 -99L-87 -99L-92 -106L-109 -103L-141 -113L-150 -108L-157 -115L-165 -114M-145 -26L-144 -16L-148 -11L-145 4L-138 9L-124 6L-126 -18L-137 -26L-145 -26M109 12L93 33L111 39L122 30L126 35L124 43L132 45L127 35L131 28L130 23L109 12"/>
+<path stroke="#2f4f58" stroke-width="1.6" d="M159 -135L182 -128L189 -120L193 -62L190 -50L196 -35M20 62L29 91L46 129L44 150L63 166L64 180L62 189L56 198L65 213M-112 10L-126 17L-128 38L-157 57L-162 77L-170 83L-181 95L-193 101L-196 117L-206 137L-220 142L-226 149L-226 165L-217 183L-227 202L-223 219M-44 -126L-48 -133L-49 -155L-57 -166L-60 -187L-55 -199L-59 -210M-81 14L-87 20L-90 37L-116 61L-115 83L-131 117L-118 145L-117 155L-107 173L-73 190L-66 206L-59 213L-58 220M-115 33L-129 39L-134 53L-143 65L-162 69L-168 81L-174 87M-31 89L-41 102L-64 106L-75 117L-83 137L-103 145L-114 159"/>
+<path d="M-30 268C-50 240 6 226 4 192" stroke="#8c2218" stroke-width="4" stroke-dasharray="12 9" stroke-linecap="round"/><path d="M-8 176c8 8 16 14 24 24m-2-26c-8 9-14 16-23 25" stroke="#8c2218" stroke-width="5" stroke-linecap="round"/>
+</g></svg>
+    <div class="loadTitle inked"><p class="typed">Gestrandet</p>
+    <h1>Insel <br><span class="accent">Adventure</span></h1></div>
+    <p class="hand loadNote">hier an Land gespült</p>
+    <div class="loadWork">
+      <p class="hand" id="loadStep">Insel wird aufgebaut …</p>
+      <div class="loadBar" role="progressbar" aria-label="Fortschritt beim Aufbau der Insel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loadBar">
+        <svg viewBox="0 0 420 30" preserveAspectRatio="none" aria-hidden="true" fill="none"><path d="M2 5C140 2 300 7 416 3L418 26C280 29 130 24 3 27Z" stroke="#241a12" stroke-width="2.2"/></svg>
+        <div id="loadFill"><svg viewBox="0 0 420 30" aria-hidden="true" fill="none"><path d="M0 1l15 17M9 0l13 16M23 2l15 17M31 1l13 16M46 1l15 17M53 0l13 16M66 2l15 17M75 1l13 16M89 1l15 17M97 0l13 16M112 2l15 17M119 1l13 16M132 1l15 17M141 0l13 16M155 2l15 17M163 1l13 16M178 1l15 17M185 0l13 16M198 2l15 17M207 1l13 16M221 1l15 17M229 0l13 16M244 2l15 17M251 1l13 16M264 1l15 17M273 0l13 16M287 2l15 17M295 1l13 16M310 1l15 17M317 0l13 16M330 2l15 17M339 1l13 16M353 1l15 17M361 0l13 16M376 2l15 17M383 1l13 16M396 1l15 17M405 0l13 16" transform="translate(4 6)" stroke="#8c2218" stroke-width="4" stroke-linecap="round"/></svg></div>
+      </div>
+      <div id="loadPct">0 %</div>
     </div>
-    <div id="loadPct">0 %</div>
-  </div>
+  </div></div>
 </div>
 
 <div class="overlay" id="menuOverlay">
-  <div class="card">
-    <div class="kicker">Gestrandet</div>
-    <h1>Insel <span class="accent">Adventure</span></h1>
-    <div class="mpRow" style="justify-content:center">
+  <div class="card note"><div class="cardBody">
+    <div class="menuTitle inked"><p class="typed">Gestrandet</p>
+    <h1>Insel <br><span class="accent">Adventure</span></h1></div>
+    <div class="mpRow">
       <label for="playerNameInput">Dein Name:</label>
-      <input class="mpInput" id="playerNameInput" type="text" maxlength="16" placeholder="z. B. Matthias" autocomplete="off" style="flex:0 1 220px">
+      <input class="mpInput" id="playerNameInput" type="text" maxlength="16" placeholder="z. B. Matthias" autocomplete="off">
     </div>
-    <button class="bigbtn" id="btnStart" type="button">Los geht's!</button>
-    <div class="mpRow" style="justify-content:center">
-      <button class="mpBtn ghost" id="btnMenuMultiplayer" type="button">Zusammen spielen (Multiplayer)</button>
-    </div>
-    <div class="mpRow" style="justify-content:center">
-      <button class="mpBtn ghost" id="btnNews" type="button" aria-expanded="false" aria-controls="newsPanel">Neuigkeiten <span id="newsChevron" aria-hidden="true">▸</span></button>
-    </div>
+    <nav class="menuList" aria-label="Startmenü">
+      <button class="first" id="btnStart" type="button">Los geht's!</button>
+      <button id="btnMenuMultiplayer" type="button">Zusammen spielen</button>
+      <button id="btnMenuSettings" type="button">Einstellungen</button>
+      <button id="btnNews" type="button" aria-expanded="false" aria-controls="newsPanel">Neuigkeiten <span id="newsChevron" aria-hidden="true">▸</span></button>
+    </nav>
     <p id="saveNews" hidden></p>
-    <div class="mpRow" id="saveBackRow" style="justify-content:center" hidden>
+    <div class="mpRow" id="saveBackRow" hidden>
       <button class="mpBtn ghost" id="btnSaveBack" type="button">Aufgehobenen Spielstand zurückholen</button>
     </div>
     <div id="newsPanel" role="region" aria-label="Neuigkeiten" hidden>
@@ -1406,11 +875,11 @@
       <span id="saveInfo"></span>
       <button id="btnResetSave" type="button">Neu anfangen</button>
     </div>
-  </div>
+  </div></div>
 </div>
 
 <div id="helpOverlay">
-  <div id="helpPanel" class="plate dlg" role="dialog" aria-modal="true" aria-label="Hilfe und Steuerung">
+  <div id="helpPanel" class="dlg sheet" role="dialog" aria-modal="true" aria-label="Hilfe und Steuerung">
     <div class="dlgHead"><h2>Hilfe und Steuerung</h2>
       <button class="dlgClose" id="btnHelpClose" type="button" aria-label="Hilfe schließen">✕</button></div>
     <div class="dlgBody">
@@ -1490,7 +959,7 @@
 
 
 <div id="settingsOverlay">
-  <div id="settingsPanel" class="plate dlg" role="dialog" aria-modal="true" aria-label="Einstellungen">
+  <div id="settingsPanel" class="dlg sheet" role="dialog" aria-modal="true" aria-label="Einstellungen">
     <div class="dlgHead"><h2>Einstellungen</h2>
       <button class="dlgClose" id="btnSettingsClose" type="button" aria-label="Einstellungen schließen">✕</button></div>
     <div class="dlgBody">
@@ -1526,19 +995,19 @@
 </div>
 
 <div class="overlay" id="endOverlay">
-  <div class="card">
+  <div class="card sheet"><div class="cardBody">
     <div class="kicker" id="endKicker">Geschafft</div>
     <h1 id="endTitle">Du hast es <span class="accent">geschafft!</span></h1>
     <p class="story" id="endStory"></p>
     <div class="stats" id="endStats"></div>
     <button class="bigbtn" id="btnContinue" type="button" hidden>Weiter spielen</button>
     <button class="bigbtn ghost" id="btnAgain" type="button">Neu anfangen</button>
-  </div>
+  </div></div>
 </div>
 
 
 <div class="overlay" id="restartOverlay" role="dialog" aria-modal="true" aria-labelledby="restartTitle">
-  <div class="card">
+  <div class="card sheet"><div class="cardBody">
     <div class="kicker">Neu starten</div>
     <h1 id="restartTitle">Wirklich <span class="accent">neu starten?</span></h1>
     <p class="story">Dein aktueller Spielstand wird gelöscht und du beginnst wieder am Startstrand. Abbrechen lässt dein Spiel unverändert.</p>
@@ -1546,11 +1015,11 @@
       <button class="bigbtn ghost" id="btnRestartCancel" type="button" style="margin-left:0">Abbrechen</button>
       <button class="bigbtn" id="btnRestartConfirm" type="button">Ja, neu starten</button>
     </div>
-  </div>
+  </div></div>
 </div>
 
 <div class="overlay" id="mpOverlay" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
-  <div class="card">
+  <div class="card sheet"><div class="cardBody">
     <div class="kicker">Zusammen spielen</div>
     <h2 id="mpTitle">Multiplayer</h2>
     <p class="mpIntro">Einer startet das Spiel und gibt den Raumcode weiter, die anderen treten damit bei — bis zu 4 Spieler auf derselben Insel. Die Verbindung läuft direkt zwischen euren Browsern, ganz ohne eigenen Server. Der Gastgeber bestimmt Welt, Zeit und Wetter; sein Spielstand bleibt der gemeinsame. Als Gast bleibt dein eigener Spielstand unangetastet.</p>
@@ -1561,7 +1030,7 @@
     <div id="mpSetup">
       <div class="mpRow">
         <button class="mpBtn" id="btnMpHost" type="button">Spiel hosten</button>
-        <span style="font-size:13px;font-weight:700;color:rgba(244,241,230,.75)">Du bekommst einen Raumcode für deine Mitspieler.</span>
+        <span class="setNote">Du bekommst einen Raumcode für deine Mitspieler.</span>
       </div>
       <div class="mpRow">
         <input class="mpInput" id="mpCodeInput" type="text" maxlength="12" placeholder="Raumcode, z. B. INSEL-7K3P" autocomplete="off" autocapitalize="characters">
@@ -1584,7 +1053,7 @@
       <button class="mpBtn ghost" id="btnMpLeave" type="button" hidden>Verbindung trennen</button>
       <button class="mpBtn" id="btnMpClose" type="button">Schließen</button>
     </div>
-  </div>
+  </div></div>
 </div>
 
 <button id="updateNotice" type="button" hidden>Neue Version — <b>neu laden</b></button>
@@ -1609,6 +1078,7 @@
 <script src="assets/js/frame-governor.js"></script>
 <script src="assets/js/terrain-tiles.js"></script>
 <script src="assets/js/sun-shadow.js"></script>
+<script src="assets/js/paper-map.js"></script>
 <script src="assets/js/perf-meter.js"></script>
 <script src="assets/js/atmosphere.js"></script>
 <script src="assets/js/weather.js"></script>

@@ -12,7 +12,7 @@ const { chromium } = require("playwright");
 
 const ROOT = path.join(__dirname, "..");
 const KEY = "insel-adventure-save-v1";
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".css": "text/css" };
 
 require("../assets/js/core.js");
 require("../assets/js/save-repository.js");

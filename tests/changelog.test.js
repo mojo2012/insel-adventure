@@ -19,12 +19,11 @@ test("the news hide behind a collapsible button, closed by default", () => {
   assert.ok(html.includes('<script src="assets/js/changelog.js"></script>'));
 });
 
-test("the open list scrolls on its own, also on a phone", () => {
-  const panel = html.match(/#newsPanel \{[^}]*\}/)[0];
-  assert.match(panel, /overflow-y: auto/);
-  assert.match(panel, /max-height:/);
-  assert.match(html, /#newsPanel\[hidden\] \{ display: none; \}/);
-  assert.match(html, /@media \(max-width: 700px\) \{[\s\S]*?#newsPanel \{ max-height:/);
+test("the open list scrolls with the page of the start screen", () => {
+  const css = fs.readFileSync(path.join(__dirname, "../assets/css/fieldbook.css"), "utf8");
+  assert.match(css, /\.cardBody \{[^}]*overflow-y: auto/);
+  assert.match(css, /#newsPanel\[hidden\]/);
+  assert.match(html, /class="cardBody">(?:(?!class="cardBody")[\s\S])*id="newsPanel"/);
 });
 
 test("only the discarded-save line stays outside, short and conditional", () => {

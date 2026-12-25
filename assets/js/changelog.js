@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Aussehen", title: "Ein altes Feldbuch und eine gezeichnete Karte",
+      text: "Ladebildschirm, Startmenü und alle Dialoge sehen jetzt aus wie das zerschlissene Notizbuch eines Reisenden. Die Inselkarte ist mit Tinte gezeichnet und füllt fast den ganzen Bildschirm; mit Mausrad oder zwei Fingern kommst du näher, und besondere Orte trägst du ein, sobald du sie gefunden hast. Beim Bauen wählst du links aus, rechts steht alles dazu, und den Platz suchst du dir danach draußen aus." },
     { tag: "Spielstand", title: "Kein Spielstand geht mehr verloren",
       text: "Lässt sich ein Spielstand nicht laden, bleibt eine Kopie aufgehoben, die du auf dem Startbildschirm zurückholen kannst. Zu zweit seht ihr jetzt auch gemähtes Gras, Felder, Schilf, gepflückte Äpfel und Kokosnüsse des anderen." },
     { tag: "Insel", title: "Wieder die normale Insel, für alle gleich",
@@ -72,6 +74,7 @@
     render(document, list);
     button.addEventListener("click", function () {
       toggle(button, panel, document.getElementById("newsChevron"));
+      if (!panel.hidden && button.scrollIntoView) button.scrollIntoView({ block: "start", behavior: "smooth" });
     });
   }
 

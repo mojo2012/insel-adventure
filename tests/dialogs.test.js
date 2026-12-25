@@ -9,7 +9,8 @@ test("every close button sits in the head row, outside of what scrolls", () => {
   const closers = html.match(/<button class="dlgClose"[^>]*aria-label="[^"]*schließen"[^>]*>✕/g);
   assert.equal(closers.length, 7);
   assert.equal(html.match(/class="dlgHead"><h2[^>]*>[^<]*<\/h2>\s*<button class="dlgClose"/g).length, 7);
-  assert.doesNotMatch(html.match(/\.dlgClose \{[^}]*\}/)[0], /absolute/);
+  const css = fs.readFileSync(require("node:path").join(__dirname, "../assets/css/fieldbook.css"), "utf8");
+  assert.match(css, /\.dlgHead \{ flex: 0 0 auto/);
 });
 
 test("whatever opens a dialog closes all others", () => {

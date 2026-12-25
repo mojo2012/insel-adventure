@@ -6968,7 +6968,7 @@ var ICONS = {
   bed: '<svg width="38" height="38" viewBox="0 0 32 32"><rect x="3" y="9" width="4" height="15" fill="#75543a"/><rect x="3" y="17" width="26" height="5" fill="#8a6544"/><rect x="7" y="13.5" width="22" height="4.5" rx="1.6" fill="#e8e0cc"/><rect x="15" y="14.5" width="14" height="4" rx="1.4" fill="#3e7a8a"/><rect x="7.5" y="11.5" width="7" height="3.6" rx="1.6" fill="#ffffff"/><path d="M5 22v5M27 22v5" stroke="#75543a" stroke-width="2.6"/></svg>',
   axe: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M13 29 21 9" stroke="#9a6b3f" stroke-width="3.4" stroke-linecap="round"/><path d="M17 3c5-1 9 2 10 7-3.6.4-6.4-.6-8.6-3L16 12l-3.4-3.4L16 5.2C16.3 4.3 16.6 3.6 17 3z" fill="#b9c2c9"/><path d="M23.6 5.4c1.9 1.2 3 2.8 3.4 4.6-1.6.2-3.1-.1-4.4-.9z" fill="#e3eaef"/></svg>',
   shovel: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M20 4l-8.5 13" stroke="#9a6b3f" stroke-width="3.2" stroke-linecap="round"/><path d="M17.5 2.5h6l1 4.5-4.2 1.6-3.8-2.4z" fill="#5f4128"/><path d="M11.5 16.5c-3.4 2-5 6-4.6 10.6 4.4.6 8.4-1.2 10.4-4.6l-3-4z" fill="#b9c2c9"/><path d="M9 25.5c2.4.2 4.8-.8 6.4-2.8" stroke="#e3eaef" stroke-width="1.8" fill="none"/></svg>',
-  hammer: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M12 29 19 13" stroke="#9a6b3f" stroke-width="3.4" stroke-linecap="round"/><path d="M13 5.5c4.6-2.6 10-2.2 13.6 1-1.8 1.2-2.8 2.8-3 4.8l-5.4-1.6c.2-1.8-.4-3.2-1.6-4.2z" fill="#b9c2c9"/><rect x="14.6" y="9.4" width="6.4" height="5" rx="1" transform="rotate(24 17.8 11.9)" fill="#8d979f"/></svg>',
+  hammer: '<svg width="30" height="30" viewBox="0 0 32 32"><g transform="rotate(28 16 16)"><path d="M16 9v20" stroke="#9a6b3f" stroke-width="3.6" stroke-linecap="round"/><path d="M7 4.6h5.4l1.2 1.2h4.8l1.2-1.2H25v8.2h-5.4l-1.2-1.2h-4.8l-1.2 1.2H7z" fill="#b9c2c9"/><path d="M7 10h5.8l1 1h4.4l1-1H25v2.8h-5.4l-1.2-1.2h-4.8l-1.2 1.2H7zM7 4.6h2v8.2H7zM23 4.6h2v8.2h-2z" fill="#8d979f"/></g></svg>',
   hand: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M10 27V13.5a2.2 2.2 0 0 1 4.4 0V9a2.2 2.2 0 0 1 4.4 0v4.2a2.2 2.2 0 0 1 4.4 0v2.6a2.2 2.2 0 0 1 4.4.6c.4 5.6-1.2 9.4-4.4 11.6-3.4 2.3-8.6 1.8-11.2-1z" fill="#e8b98a"/><path d="M10 20c-2-1-4.4.4-4.2 2.6.2 2.6 2.6 4.4 5.2 4.8" fill="#d9a06b"/></svg>',
   backpack: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M11 9a5 5 0 0 1 10 0" fill="none" stroke="#5f4128" stroke-width="2.6"/><rect x="6" y="9" width="20" height="19" rx="5" fill="#3e7a8a"/><rect x="10" y="17" width="12" height="8" rx="3" fill="#2f5f6d"/><path d="M6 14h20" stroke="#2f5f6d" stroke-width="2.4"/><rect x="13.6" y="12.2" width="4.8" height="3.6" rx="1" fill="#ffd97a"/></svg>',
   fish: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 16c4-6 9-9 15-9 5 0 9 3.4 11 9-2 5.6-6 9-11 9-6 0-11-3-15-9z" fill="#3d8a96"/><path d="M5 16 1.5 9.5c2.4.4 4.6 1.8 6 4L6 16l1.5 2.5c-1.4 2.2-3.6 3.6-6 4z" fill="#2e6f7e"/><path d="M8 13.5c5-2 11-2 16 0" stroke="#e8b34b" stroke-width="2.2" fill="none"/><circle cx="23.5" cy="13.5" r="1.9" fill="#10181c"/><circle cx="24.2" cy="12.8" r=".6" fill="#fff"/><path d="M14 9c1.5-2.4 4-3.4 6.4-3-0.8 2.2-2.4 3.8-4.6 4.6z" fill="#4d8b96"/></svg>',
@@ -8392,22 +8392,19 @@ function costHtml(cost) {
   });
   return parts.join(" · ");
 }
-/* Factorio-style build menu with category tabs. Rebuilt only when
-   its data signature changes: refreshHUD runs several times per
-   second and rebuilding the cards constantly made the hover frame
-   flicker. Hover itself only recolors a fixed-width border. */
+/* The field book for building: slips on top for the chapters, on the left page
+   the list, on the right the drawing and all details of what is chosen there.
+   Rebuilt only when its data signature changes, as refreshHUD runs several
+   times per second. */
 var BUILD_TABS = [
-  { id: "tools", label: "Werkzeuge",
-    intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme, Bogen (7) spannt bei gedrücktem E und zielt in Egoperspektive mit Marker in der Bildmitte, Loslassen schießt, Speer (8) stößt und wirft, Sichel (9) schneidet Schilf und Gras; Handschaufel, Machete, Bandsäge, Hacke und Sense wählst du mit Q (durchwechseln), im Inventar oder hier per Antippen. Mit der Hacke ackerst du ein Feld um und säst Körner, mit der Sense erntest du reifes Getreide und mähst hohes Gras. Die ganz großen, uralten Riesenbäume lassen sich nur mit der Bandsäge fällen. Äste schneidest du mit der Machete von lebenden Bäumen. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
-  { id: "parts", label: "Bauen",
-    intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E oder „Bauen“. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
-  { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "chest", "cabinet"],
-    intro: "Das durchsichtige Möbelstück zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer, für die Kiste nicht. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
+  { id: "tools", label: "Werkzeuge", intro: "Steckt am Gürtel, was du hast. Ersatz stellst du hier her." },
+  { id: "parts", label: "Bauen", intro: "Stück für Stück: Alles rastet am ersten Fundament ein." },
+  { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "chest", "cabinet"], intro: "Den Platz suchst du danach draußen aus." },
   { id: "supplies", label: "Versorgung", buildings: ["fire", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
-    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, ein Brunnen (Hammer und Schaufel nötig), dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank. Eine Fischreuse (4 Äste, 4 Schilf) legst du im Flachwasser von Meer, Fluss oder See aus — sie fängt von selbst, Schwimmer und Stange markieren sie, mit E leerst du sie und mit G reparierst oder packst du sie ein. In der Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz, nahe am Meer bauen) kochst du Meerwasser mit 1 Holz oder 1 Holzkohle zu 2 Salz ein; mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält im Schrank." }
+    intro: "Feuer, Öfen und alles, was daraus entsteht." }
 ];
 var buildTab = "tools";
-var buildPanelSignature = "";
+var buildPanelSignature = "", buildPicked = {};   // what is chosen in each chapter
 function openBuildTab(tabId) {
   toggleBuild(true);
   buildTab = tabId;
@@ -8419,106 +8416,100 @@ function buildTabDef() {
   }
   return BUILD_TABS[0];
 }
-function toolBuildCard(type) {
-  var t = TOOLS[type];
-  var owned = !!S.tools[type];
-  var queued = queuedCraft("tool", type);
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "buildCard" + (owned || queued ? " built" : "");
-  btn.disabled = !owned && (queued || !canAfford(t.cost));
-  btn.innerHTML = ICONS[type] + "<span><b>" + t.label + "</b> " +
-    '<span class="cost">' + (owned
-      ? (S.tools.equipped === type ? "✓ ausgerüstet" : "✓ am Gürtel — antippen zum Ausrüsten")
-      : queued ? "⏳ in Arbeit"
-      : costHtml(t.cost) + " · " + t.craftTime + " s · einreihbar") + "</span><br>" +
-    '<span class="cost">' + t.desc + "</span></span>";
-  btn.addEventListener("click", function () { craftTool(type); });
-  return btn;
+/* An entry of the book: { id, icon, name, cost, extra (cost in words), state (note in
+   the list), have (it is there already), desc, facts (lines below the costs),
+   need (what is missing besides material), act (name of the button), able, run }. */
+function toolEntry(type) {
+  var t = TOOLS[type], owned = !!S.tools[type], queued = queuedCraft("tool", type), worn = S.tools.equipped === type;
+  return { id: type, icon: ICONS[type], name: t.label, cost: t.cost, have: owned, desc: t.desc,
+    state: worn ? "in der Hand" : owned ? "am Gürtel" : queued ? "in Arbeit" : "",
+    facts: [t.craftTime + " Sekunden Arbeit"], act: worn ? "Schon in der Hand" : owned ? "In die Hand nehmen" : queued ? "In Arbeit" : "Herstellen",
+    able: owned ? !worn : !queued && canAfford(t.cost), run: function () { craftTool(type); } };
 }
-function vesselBuildCard() {
-  var vesselQueued = queuedCraft("vessel", "vessel");
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "buildCard" + (S.vessel.owned || vesselQueued ? " built" : "");
-  btn.disabled = !S.vessel.owned && (vesselQueued || S.inv.coconut < 1);
-  btn.innerHTML = ICONS.vessel + "<span><b>Trinkgefäß</b> " +
-    '<span class="cost">' + (S.vessel.owned
-      ? "✓ gebastelt — Wasser: " + S.vessel.water + "/3 Schluck (Taste R)"
-      : vesselQueued ? "⏳ in Arbeit"
-      : '<span class="' + (S.inv.coconut >= 1 ? "" : "lack") + '">' + S.inv.coconut + "/1 Kokosnuss</span> · ohne Werkzeuge · " + IA.Catalogs.vesselCraftTime + " s · einreihbar") +
-    "</span><br>" +
-    '<span class="cost">Aus einer Kokosnuss gebastelt. An Fluss, See oder Brunnen füllen, unterwegs daraus trinken.</span></span>';
-  btn.addEventListener("click", function () { craftVessel(); });
-  return btn;
+function vesselEntry() {
+  var owned = S.vessel.owned, queued = queuedCraft("vessel", "vessel"), cost = { coconut: 1 };
+  return { id: "vessel", icon: ICONS.vessel, name: "Trinkgefäß", cost: cost, have: owned, state: owned ? S.vessel.water + " von 3 Schluck" : queued ? "in Arbeit" : "",
+    desc: "Aus einer Kokosnuss gebastelt. An Fluss, See oder Brunnen füllen, unterwegs daraus trinken (Taste R).",
+    facts: ["ohne Werkzeug", IA.Catalogs.vesselCraftTime + " Sekunden Arbeit"], act: owned ? "Füllen oder trinken" : queued ? "In Arbeit" : "Herstellen",
+    able: owned || !queued && S.inv.coconut >= 1, run: function () { craftVessel(); } };
 }
-function recipeBuildCard(type) {
-  var recipe = IA.Catalogs.recipes[type];
-  var option = IA.BirchRules.recipeOption(type, craftContext());
-  var queued = craftQueue.filter(function (j) {
-    return j.kind === "item" && j.type === type;
-  }).length;
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "buildCard" + ((S.inv[type] || 0) > 0 ? " built" : "");
-  btn.disabled = !option.enabled;
-  var reason = option.reason === "fire"
-    ? ' · <span class="need">Nur am Lagerfeuer — geh zu einem Feuer</span>'
-    : option.reason === "furnace"
-      ? ' · <span class="need">Nur am Schmelzofen — geh zu einem Ofen</span>'
-      : option.reason === "kiln"
-        ? ' · <span class="need">Nur an der Köhlerei — geh zu einem Meiler</span>'
-        : option.reason === "forge"
-          ? ' · <span class="need">Nur an der Schmiede — geh zu einer Schmiede</span>'
-          : option.reason === "smokehouse"
-            ? ' · <span class="need">Nur am Räucherofen — geh zu einer Räucherkammer</span>'
-            : option.reason === "saltPan"
-              ? ' · <span class="need">Nur an der Salzsiedepfanne — geh zu einer Pfanne</span>'
-              : option.reason === "sea"
-                ? ' · <span class="need">Meerwasser nötig — die Pfanne muss nahe am Meer stehen</span>'
-            : option.reason === "fuel"
-              ? ' · <span class="need">Brennstoff nötig: ' + (IA.SmokeRules.isSmoked(type) || type === "salt" ? "1 Holz oder 1 Holzkohle" : "1 Holzkohle oder 1 Kohle") + '</span>'
-            : option.reason === "pan" ? ' · <span class="need">Pfanne nötig (Schmiede)</span>'
-            : option.reason === "vessel"
-      ? ' · <span class="need">Tongefäß nötig (3 Lehm)</span>'
-      : option.reason === "material" && type === "torch"
-        ? ' · <span class="need">Dafür brauchst du 1 Birkenkleber und 1 Holz</span>' : "";
-  btn.innerHTML = ICONS[type] + "<span><b>" + recipe.label +
-    (recipe.yield > 1 ? " ×" + recipe.yield : "") + "</b> " +
-    '<span class="cost">' + ((S.inv[type] || 0) > 0
-      ? "✓ " + S.inv[type] + " dabei · noch einmal: " : "") +
-    (type === "salt" ? "Meerwasser" + (option.cost ? " · " : "") : "") +
-    costHtml(option.cost || recipe.cost) + (recipe.altCost && !option.cost ? " oder " + costHtml(recipe.altCost) : "") + (recipe.fuel && !option.cost ? (type === "brick" ? " + 1 Holz, Holzkohle oder Kohle" : IA.SmokeRules.isSmoked(type) || type === "salt" ? " + 1 Holz oder Holzkohle" : " + 1 Holzkohle oder Kohle") : "") + " · " + recipe.craftTime + " s · einreihbar" +
-    (queued ? " · ⏳ " + queued + "× in der Warteschlange" : "") + reason +
-    "</span><br>" +
-    '<span class="cost">' + recipe.desc + "</span></span>";
-  btn.addEventListener("click", function () { craftItem(type); });
-  return btn;
+var RECIPE_NEEDS = {
+  fire: "Nur am Lagerfeuer — geh zu einem Feuer", furnace: "Nur am Schmelzofen — geh zu einem Ofen", kiln: "Nur an der Köhlerei — geh zu einem Meiler",
+  forge: "Nur an der Schmiede — geh zu einer Schmiede", smokehouse: "Nur am Räucherofen — geh zu einer Räucherkammer",
+  saltPan: "Nur an der Salzsiedepfanne — geh zu einer Pfanne", sea: "Meerwasser nötig — die Pfanne muss nahe am Meer stehen",
+  pan: "Pfanne nötig (Schmiede)", vessel: "Tongefäß nötig (3 Lehm)"
+};
+function recipeEntry(type) {
+  var recipe = IA.Catalogs.recipes[type], option = IA.BirchRules.recipeOption(type, craftContext()), have = S.inv[type] || 0;
+  var queued = craftQueue.filter(function (j) { return j.kind === "item" && j.type === type; }).length;
+  var light = IA.SmokeRules.isSmoked(type) || type === "salt", need = RECIPE_NEEDS[option.reason] || "";
+  if (option.reason === "fuel") need = "Brennstoff nötig: " + (light ? "1 Holz oder 1 Holzkohle" : "1 Holzkohle oder 1 Kohle");
+  if (option.reason === "material" && type === "torch") need = "Dafür brauchst du 1 Birkenkleber und 1 Holz";
+  var facts = [recipe.craftTime + " Sekunden Arbeit"];
+  if (type === "salt") facts.unshift("dazu Meerwasser");
+  if (recipe.altCost && !option.cost) facts.unshift("oder " + costText(recipe.altCost));
+  if (recipe.fuel && !option.cost) facts.unshift("dazu " + (type === "brick" ? "1 Holz, Holzkohle oder Kohle" : light ? "1 Holz oder Holzkohle" : "1 Holzkohle oder Kohle"));
+  if (queued) facts.push(queued + "× in der Warteschlange");
+  return { id: type, icon: ICONS[type], name: recipe.label + (recipe.yield > 1 ? " ×" + recipe.yield : ""), cost: option.cost || recipe.cost, have: have > 0,
+    state: have ? have + " dabei" : "", desc: recipe.desc, facts: facts, need: need, act: "Herstellen", able: option.enabled, run: function () { craftItem(type); } };
 }
-function buildingBuildCard(key) {
-  var b = BUILDINGS[key];
-  var builtCount = buildCount(key);
-  var needsHammer = b.hammer && !S.tools.hammer;
-  var needsShovel = b.shovel && !S.tools.shovel;
-  var needsTool = needsHammer || needsShovel;
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "buildCard" + (builtCount ? " built" : "") + (needsTool ? " locked" : "");
-  btn.disabled = !needsTool && !canAfford(b.cost);
-  var costLine = (activeBuild && activeBuild.key === key
-      ? "⏳ Baustelle läuft links · "
-      : builtCount ? "Steht schon " + builtCount + "× ✓ · noch einmal: " : "") +
-    costHtml(b.cost) + " · Bauzeit " + b.buildTime + " s" +
-    (needsHammer && needsShovel ? ' · <span class="need">🔨 Hammer und Schaufel nötig</span>'
-      : needsHammer ? ' · <span class="need">🔨 Hammer nötig</span>'
-      : needsShovel ? ' · <span class="need">Schaufel nötig</span>' : "");
-  btn.innerHTML = ICONS[key] + "<span><b>" + b.label + "</b> " +
-    '<span class="cost">' + costLine + "</span><br>" +
-    '<span class="cost">' + b.desc + "</span></span>";
-  btn.addEventListener("mouseenter", function () { S.buildKind = key; });
-  btn.addEventListener("focus", function () { S.buildKind = key; });
-  btn.addEventListener("click", function () { S.buildKind = key; tryBuild(key); });
-  return btn;
+function buildingEntry(key) {
+  var b = BUILDINGS[key], built = buildCount(key), missing = [];
+  if (b.hammer && !S.tools.hammer) missing.push("Hammer");
+  if (b.shovel && !S.tools.shovel) missing.push("Schaufel");
+  var underWay = activeBuild && activeBuild.key === key;
+  return { id: key, icon: ICONS[key], name: b.label, cost: b.cost, have: built > 0, state: underWay ? "im Bau" : built ? "steht " + built + "×" : "", desc: b.desc,
+    facts: [b.buildTime + " Sekunden Bauzeit"], need: missing.length ? missing.join(" und ") + " nötig" : "", act: "Platz aussuchen",
+    able: !missing.length && !activeBuild && canAfford(b.cost), run: function () { chooseSite(key); } };
+}
+function partEntry(type) {
+  var piece = PARTS_OF.PIECES[type], cost = piece.cost[partTier];
+  return { id: type, icon: PART_ICONS[type], name: piece.label, cost: cost, state: "", desc: piece.desc,
+    facts: [piece.time + " Sekunden Bauzeit", "Schau draußen dorthin, wo es hin soll. Grün passt, Rot geht nicht."], act: "Platz aussuchen", able: true, run: function () { choosePart(type); } };
+}
+function buildEntries() {
+  if (buildTab === "tools") return TOOL_ORDER.map(toolEntry);
+  if (buildTab === "parts") return PARTS_OF.ORDER.map(partEntry);
+  var places = buildTabDef().buildings.map(buildingEntry);
+  return buildTab === "supplies" ? places.concat(vesselEntry(), IA.Catalogs.recipeOrder.map(recipeEntry)) : places;
+}
+function pickedEntry(entries) {
+  return entries.find(function (e) { return e.id === buildPicked[buildTab]; }) || entries[0];
+}
+/** Chooses the entry with this number in the list. */
+function pickBuildEntry(index) {
+  var entry = buildEntries()[index];
+  if (entry) { buildPicked[buildTab] = entry.id; refreshBuildPanel(true); }
+}
+function runBuildEntry() {
+  var entry = pickedEntry(buildEntries());
+  if (entry.able) entry.run(); else sfx.denied();
+}
+function buildRow(entry, chosen) {
+  var row = document.createElement("button"), short = !canAfford(entry.cost);
+  row.type = "button";
+  row.className = "buildCard" + (chosen ? " chosen" : "") + (entry.have ? " built" : "") + (!entry.able && !entry.have ? " locked" : "");
+  row.setAttribute("aria-pressed", chosen ? "true" : "false");
+  row.innerHTML = entry.icon + "<b>" + entry.name + '</b><span class="cost' + (entry.state ? " state" : short ? " lack" : "") + '">' + (entry.state || costText(entry.cost)) + "</span>";
+  row.addEventListener("click", function () { buildPicked[buildTab] = entry.id; refreshBuildPanel(true); });
+  row.addEventListener("dblclick", runBuildEntry);
+  return row;
+}
+function buildDetail(entry) {
+  var lines = Object.keys(entry.cost || {}).filter(function (type) { return entry.cost[type]; }).map(function (type) {
+    var one = {}, have = S.inv[type] || 0;
+    one[type] = entry.cost[type];
+    return '<li class="' + (have >= entry.cost[type] ? "" : "lack") + '"><span>' + costText(one) + "</span><span>habe " + have + "</span></li>";
+  });
+  $("buildDrawing").innerHTML = entry.icon;
+  $("buildName").textContent = entry.name;
+  $("buildDesc").textContent = entry.desc + (/[.!]$/.test(entry.desc) ? "" : ".");
+  $("buildCosts").innerHTML = lines.join("");
+  $("buildFacts").textContent = entry.facts.join(" · ");
+  $("buildNeed").textContent = entry.need || "";
+  var act = $("btnBuildDo");
+  act.textContent = entry.act;
+  act.disabled = !entry.able;
 }
 function refreshBuildPanel(force) {
   var sig = buildTab + partTier + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
@@ -8555,30 +8546,23 @@ function refreshBuildPanel(force) {
     b.setAttribute("aria-selected", tab.id === buildTab ? "true" : "false");
     b.addEventListener("click", function () {
       buildTab = tab.id;
-      var def = buildTabDef();
-      if (def.buildings && def.buildings.length) S.buildKind = def.buildings[0];
       refreshBuildPanel(true);
     });
     tabsWrap.appendChild(b);
   });
-  var def = buildTabDef();
-  $("buildIntro").textContent = def.intro;
-  var wrap = $("buildCards");
-  wrap.innerHTML = "";
-  if (buildTab === "tools") {
-    TOOL_ORDER.forEach(function (type) { wrap.appendChild(toolBuildCard(type)); });
-  } else if (buildTab === "parts") {
-    fillPartCards(wrap);
-  } else if (buildTab === "supplies") {
-    wrap.appendChild(vesselBuildCard());
-    IA.Catalogs.recipeOrder.forEach(function (type) {
-      wrap.appendChild(recipeBuildCard(type));
-    });
-    def.buildings.forEach(function (key) { wrap.appendChild(buildingBuildCard(key)); });
-  } else {
-    def.buildings.forEach(function (key) { wrap.appendChild(buildingBuildCard(key)); });
-  }
+  $("buildIntro").textContent = buildTabDef().intro;
+  var entries = buildEntries(), chosen = pickedEntry(entries), wrap = $("buildCards"), list = document.createDocumentFragment();
+  $("buildTiers").hidden = buildTab !== "parts";
+  if (buildTab === "parts") fillPartTiers();
+  entries.forEach(function (entry) { list.appendChild(buildRow(entry, entry === chosen)); });
+  /* The list stays where it was scrolled to. */
+  var top = wrap.scrollTop;
+  wrap.replaceChildren(list);
+  wrap.scrollTop = buildShownTab === buildTab ? top : 0;
+  buildShownTab = buildTab;
+  buildDetail(chosen);
 }
+var buildShownTab = "";
 
 /* ================= Building piece by piece =================
    Rules, prices and snapping live in building-grid.js, preview and meshes in
@@ -8599,27 +8583,17 @@ var PART_ICONS = (function () {
   return icons;
 })();
 function partName(p) { return PARTS_OF.PIECES[p.type].label + " (" + PARTS_OF.TIERS[p.tier].short + ")"; }
-function fillPartCards(wrap) {
-  var tiers = document.createElement("div"), grid = document.createElement("div");
-  tiers.className = "partTiers"; grid.className = "partGrid";
-  PARTS_OF.TIERS.forEach(function (tier, i) {
+/** Choice of the material above the list of pieces. */
+function fillPartTiers() {
+  $("buildTiers").replaceChildren.apply($("buildTiers"), PARTS_OF.TIERS.map(function (tier, i) {
     var b = document.createElement("button");
     b.type = "button";
-    b.className = "buildTab" + (i === partTier ? " active" : "");
+    b.className = "tierBtn" + (i === partTier ? " active" : "");
     b.textContent = tier.label;
     b.setAttribute("aria-pressed", i === partTier ? "true" : "false");
     b.addEventListener("click", function () { partTier = i; refreshBuildPanel(true); });
-    tiers.appendChild(b);
-  });
-  PARTS_OF.ORDER.forEach(function (type) {
-    var piece = PARTS_OF.PIECES[type], b = document.createElement("button");
-    b.type = "button";
-    b.className = "buildCard";
-    b.innerHTML = PART_ICONS[type] + "<span><b>" + piece.label + '</b><span class="cost">' + costHtml(piece.cost[partTier]) + '</span><span class="cost">' + piece.desc + "</span></span>";
-    b.addEventListener("click", function () { choosePart(type); });
-    grid.appendChild(b);
-  });
-  wrap.appendChild(tiers); wrap.appendChild(grid);
+    return b;
+  }));
 }
 function choosePart(type) {
   if (!type || S.mode !== "playing" || S.sleeping) return;
@@ -8630,9 +8604,27 @@ function choosePart(type) {
   document.body.classList.add("placing");
 }
 function stopPlacing() {
-  if (!parts.chosen) return;
-  parts.stop();
-  document.body.classList.remove("placing");
+  if (parts.chosen) parts.stop();
+  siting = null;
+  document.body.classList.remove("placing", "siting");
+}
+/* Furniture, fires and ovens: the book closes and a see-through picture shows
+   where the thing would stand, until E sets it down or Esc gives up. */
+var siting = null;
+function chooseSite(key) {
+  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.swimming || climb) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
+  toggleBuild(false);
+  stopPlacing();
+  siting = key;
+  document.body.classList.add("placing", "siting");
+}
+function sitingAction() {
+  var b = BUILDINGS[siting], fits = spotValid(buildSpot(siting), siting), paid = canAfford(b.cost);
+  var why = !fits ? "Hier passt es nicht. Geh ein Stück weiter oder dreh dich um." : paid ? "" : "Dir fehlt Material.";
+  return { kind: "site", label: "Bauen", x: S.px, z: S.pz, markerScale: 1,
+    prompt: "<b>" + b.label + "</b> · " + costHtml(b.cost) + (why ? ' · <span class="lack">' + why + "</span>"
+      : window.matchMedia("(pointer: fine)").matches ? " · <b>E</b> hier bauen · <b>B</b> etwas anderes · <b>Esc</b> aufhören" : "") };
 }
 /** The hammer already in hand opens the choice of pieces. */
 function takeTool(type) {
@@ -8765,243 +8757,149 @@ function openPartMenu(hit) {
   });
 }
 
-/* Island map rendered from real height data with relief, cliffs, rivers
-   and volcano. Rendered well above the largest display size so the
-   expanded map stays crisp on high-density screens instead of being
-   an upscaled thumbnail; overlays are drawn per frame at the canvas
-   backing-store resolution. */
+/* ================= Island map =================
+   Drawn by paper-map.js as ink on paper. The small one shows the surroundings
+   of the player, the large one (M) the whole island, with mouse wheel, two
+   fingers or the buttons also closer. Each has a painted sheet that is made
+   anew in the background; player and waypoint are drawn on top every time. */
 var MAP_RANGE = D(2320);
-var mapBase = (function () {
-  var SIZE = 1024, K = SIZE / 380;
-  var cv = document.createElement("canvas");
-  cv.width = cv.height = SIZE;
-  var ctx = cv.getContext("2d");
-  var range = MAP_RANGE, cells = 256, step = SIZE / cells;
-  var hs = new Float32Array(cells * cells);
-  var gx, gy, x, z, h;
-  for (gy = 0; gy < cells; gy++) {
-    for (gx = 0; gx < cells; gx++) {
-      x = (gx / (cells - 1) * 2 - 1) * range;
-      z = (gy / (cells - 1) * 2 - 1) * range;
-      hs[gy * cells + gx] = groundH(x, z);
-    }
-  }
-  var c = new THREE.Color(), mapTone = new THREE.Color(), mapSoft = {};
-  for (gy = 0; gy < cells; gy++) {
-    for (gx = 0; gx < cells; gx++) {
-      x = (gx / (cells - 1) * 2 - 1) * range;
-      z = (gy / (cells - 1) * 2 - 1) * range;
-      h = hs[gy * cells + gx];
-      if (h < -0.35) continue;
-      var vdist = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
-      /* Lake water is flat cartographic blue. River water is drawn
-         as a ribbon over the terrain below, never as shaded terrain
-         cells: a sampled channel cell beside the line would read as
-         a dark offset edge - a shadow the river does not have. */
-      var lakeWater = LAKES.some(function (lake) {
-        return Math.hypot(x - lake.x, z - lake.z) < lake.r * 0.97 && h < lake.level;
-      });
-      var mapRiver = riverInfo(x, z);
-      var nearRiver = mapRiver && mapRiver.dist < D(64);
-      if (lakeWater) c.setHex(0x2a9db8);
-      else if (vdist < VOLCANO.r * 0.95 && h > H(52)) c.setHex(0x4a4540);
-      else if (h < 2.3) c.setHex(0xeed9a3);
-      else if (h > H(150) && vdist > VOLCANO.r) c.setHex(0xf4f7f7);
-      else if (h > H(118)) c.setHex(0x8d8a80);
-      else if (h > H(90)) c.setHex(0x7d8f5a);
-      else if (h < H(62) && moisture(x, z) < -0.25) c.setHex(0xa9a355);
-      else if (moisture(x, z) > 0.18) c.setHex(0x2f6331);
-      else c.setHex(0x5da24e);
-      if (!lakeWater && h > 0.4) {
-        softGround.at(x, z, mapSoft);
-        [["mire", 0x4d4a2a], ["bog", 0x7a5a3c], ["gravel", 0xb9b2a4]].forEach(function (tone) {
-          c.lerp(mapTone.setHex(tone[1]), smooth(0.2, 0.6, mapSoft[tone[0]]) * 0.75);
-        });
-      }
-      /* Slope shading so mountains and valleys stay readable - but
-         never on water, on the shore, or in the floodplain beside a
-         river. There the directional shading darkened one bank and
-         the bright river line on top of it looked like a tube with
-         a drop shadow instead of a flat map symbol. */
-      var hE = hs[gy * cells + Math.min(gx + 1, cells - 1)];
-      var hN = hs[Math.max(gy - 1, 0) * cells + gx];
-      var mapSlope = Math.hypot(hE - h, hN - h) / (range * 2 / cells);
-      if (!lakeWater && !nearRiver && h >= 2.3) {
-        if (mapSlope > 0.55) c.lerp(new THREE.Color(0x6d6a61), clamp((mapSlope - 0.55) * 1.1, 0, 0.75));
-        var shade = clamp(0.86 + (h - hE) * 0.030 + (h - hN) * 0.018, 0.50, 1.28);
-        c.multiplyScalar(shade);
-      }
-      ctx.fillStyle = "#" + c.getHexString();
-      ctx.fillRect(gx * step, gy * step, step + 0.6 * K, step + 0.6 * K);
-    }
-  }
-  var scale = SIZE / (range * 2);
-  function mx(wx) { return SIZE / 2 + wx * scale; }
-  function mz(wz) { return SIZE / 2 + wz * scale; }
-  /* Rivers and dry gorge as flat cartographic ribbons that follow
-     the real course: narrow at the source, wider downstream,
-     tributaries narrower than their main river. One flat colour, no
-     shadow, no dark offset stroke and no highlight - the line is the
-     water, nothing sits under or beside it. */
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 0;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  RIVERS.forEach(function (rv) {
-    ctx.strokeStyle = rv.dry ? "rgba(176,141,87,.9)" : "rgba(47,156,196,.95)";
-    for (var idx = 1; idx < rv.path.length; idx++) {
-      var a = rv.path[idx - 1], b = rv.path[idx];
-      var prog = (a.prog + b.prog) / 2;
-      ctx.lineWidth = Math.max(0.9, (rv.dry
-        ? 0.9 + 1.1 * prog
-        : 1.15 + 2.5 * Math.pow(prog, 1.1)) * (rv.width || 1)) * K;
-      ctx.beginPath();
-      ctx.moveTo(mx(a.x), mz(a.z));
-      ctx.lineTo(mx(b.x), mz(b.z));
-      ctx.stroke();
-    }
-  });
-  /* Volcano symbol. */
-  var vx = mx(VOLCANO.x), vz = mz(VOLCANO.z);
-  ctx.beginPath();
-  ctx.moveTo(vx, vz - 11 * K);
-  ctx.lineTo(vx + 12 * K, vz + 9 * K);
-  ctx.lineTo(vx - 12 * K, vz + 9 * K);
-  ctx.closePath();
-  ctx.fillStyle = "#4a4540";
-  ctx.fill();
-  ctx.lineWidth = 1.6 * K;
-  ctx.strokeStyle = "rgba(255,255,255,.85)";
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(vx, vz - 3 * K, 3.4 * K, 0, Math.PI * 2);
-  ctx.fillStyle = "#ff6a1e";
-  ctx.fill();
-  return cv;
-})();
-function mapExpanded() { return $("minimap").classList.contains("expanded"); }
-/** Size the canvas backing store to its CSS size x devicePixelRatio. */
-function fitMapCanvas() {
-  var cv = $("mapCanvas");
-  var css = cv.clientWidth || 146;
-  var dpr = Math.min(window.devicePixelRatio || 1, 3);
-  var px = Math.max(146, Math.round(css * dpr));
-  if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
-  return cv;
+var paperMap = new IA.PaperMap((function () {
+  var ground = {};
+  return {
+    range: MAP_RANGE, height: groundH, trees: treeRegistry, lakes: LAKES, rivers: RIVERS,
+    soft: function (x, z) { softGround.at(x, z, ground); return Math.max(ground.mire || 0, ground.bog || 0); }
+  };
+})());
+var smallSheet = new IA.MapSheet(paperMap), largeSheet = new IA.MapSheet(paperMap);
+var mapView = null, mapFit = null, mapSettled = 0;   // section on the large map, the whole island, when to repaint
+var SMALL_MAP_SCALE = 0.27, MAP_ZOOM = 6;            // pixels per metre; how much closer it goes
+
+/* Signs of the places, by their names; whatever is left is an arch of rock. */
+var SIGHT_SIGNS = [[/Vulkan/, "volcano"], [/Leuchtturm/, "light"], [/tempel/i, "temple"], [/dorf/i, "village"], [/Wrack/, "wreck"], [/festung/i, "fort"],
+  [/Steinkreis/, "stones"], [/Riesenbaum/, "tree"], [/Mine/, "mine"], [/Grab/, "grave"], [/See$|see$/, null], [/Höhle/, "cave"], [/fels$|stein$|gipfel$/, "peak"], [/./, "arch"]];
+function sightSign(name) { return SIGHT_SIGNS.find(function (s) { return s[0].test(name); })[1]; }
+/** "das zweite Wrack im Nordwesten" is written as "zweites Wrack". */
+function sightTitle(name) {
+  return name.replace(/^das (\S+e) /, "$1s ").replace(/^der (\S+e) /, "$1r ").replace(/^(der|die|das|ein|eine) /, "").replace(/ (mit|an|im) .*/, "");
 }
-function drawMinimap() {
-  var cv = fitMapCanvas();
-  var ctx = cv.getContext("2d");
-  var W = cv.width, C = W / 2, range = MAP_RANGE, scale = C / range;
-  var u = W / 520;   // overlay unit: sizes were tuned at 520 px
-  var expanded = mapExpanded();
-  var grad = ctx.createRadialGradient(C, C, 40 * u, C, C, C);
-  grad.addColorStop(0, "#2b8aa5");
-  grad.addColorStop(1, "#155e78");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, W);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(mapBase, 0, 0, W, W);
-  /* Rivers the player led away: dry beds first, then the new courses. */
+var OWN_SIGNS = { house: "mein Haus", fire: "Lagerfeuer", well: "Brunnen", work: "Werkstatt", bed: "Schlafplatz", chest: "Vorräte", trap: "Fischreuse", plant: "gepflanzt" };
+/** Everything the player knows: found places and what they built. */
+function mapMarks() {
+  var marks = [];
+  function own(list, symbol, text) { list.forEach(function (o) { marks.push({ x: o.x, z: o.z, symbol: symbol, own: true, red: !!text, text: text || "" }); }); }
+  marks.push({ x: SPAWN.x + 34, z: SPAWN.z + 20, symbol: null, text: "Startstrand" });
+  SIGHTS.forEach(function (lm) {
+    var sign = sightSign(lm.name);
+    if (lm.found || sign === "volcano") marks.push({ x: lm.x, z: lm.z, symbol: sign, text: lm.found ? sightTitle(lm.name) : "" });
+  });
+  own(huts.filter(function (h) { return h.kind === "house"; }).concat(parts.houses()), "house", "mein Haus");
+  own(huts.filter(function (h) { return h.kind !== "house"; }), "house", "meine Hütte");
+  own(campfires, "fire"); own(wells, "well");
+  workshops.each(function (f) { own([f], "work"); });
+  own(mats.concat(beds), "bed"); own(cabinets, "chest"); own(fishTraps, "trap");
+  own(holes.filter(function (h) { return h.plantedAt != null; }), "plant");
+  own(holes.filter(function (h) { return h.plantedAt == null && h.water != null; }), "pond");
+  return marks;
+}
+/** Rivers the player led away: dry beds first, then the new courses. */
+function mapRivers() {
+  var list = [];
   if (riverCourses.changed) [true, false].forEach(function (dry) {
     riverCourses.pieces.forEach(function (p) {
       if (dry ? !p.goal : !p.stream) return;
-      ctx.beginPath();
-      p.stations.forEach(function (at, i) { if (i <= p.limit) ctx.lineTo(C + at.x * scale, C + at.z * scale); });
-      ctx.lineWidth = (dry ? 4 : 2.4) * W / 380;
-      ctx.lineCap = ctx.lineJoin = "round";
-      ctx.strokeStyle = dry ? "#b08d57" : "#2f9cc4";
-      ctx.stroke();
+      list.push({ dry: dry, width: 1, path: p.stations.filter(function (_, i) { return i <= p.limit; }) });
     });
   });
-  function dot(x, z, r, color, stroke) {
-    ctx.beginPath();
-    ctx.arc(C + x * scale, C + z * scale, r * u, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-    if (stroke) { ctx.lineWidth = 2.5 * u; ctx.strokeStyle = stroke; ctx.stroke(); }
+  return list;
+}
+function mapExpanded() { return $("minimap").classList.contains("expanded"); }
+/** Size the canvas backing store to its CSS size x devicePixelRatio. */
+function fitMapCanvas() {
+  var cv = $("mapCanvas"), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  var w = Math.max(40, cv.clientWidth), h = Math.max(40, cv.clientHeight);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  return { cv: cv, w: w, h: h, dpr: dpr };
+}
+/** Where the whole island lies between title, legend and compass. */
+function wholeIsland(w, h) {
+  var wide = w > 820 && w > h * 1.35;
+  return IA.MapView.fit(w, h, paperMap.bounds, wide ? [w * 0.27, 14, w * 0.13, 14] : w > h ? [w * 0.24, 22, w * 0.16, 22] : [22, 84, 22, 84]);
+}
+function drawMinimap() {
+  var size = fitMapCanvas(), cx = size.cv.getContext("2d"), expanded = mapExpanded(), marks = mapMarks(), rivers = mapRivers(), view, sheet, style;
+  if (expanded) {
+    var fit = wholeIsland(size.w, size.h);
+    if (!fit.same(mapFit)) { mapFit = fit; mapView = fit; }
+    view = mapView; sheet = largeSheet;
+    style = { size: size.w > 820 ? 1.12 : 0.9, letters: size.w > 820 ? 21 : 18, rivers: rivers };
+  } else {
+    sheet = smallSheet;
+    view = new IA.MapView(size.w, size.h, S.px, S.pz, SMALL_MAP_SCALE * Math.min(1, size.w / 190));
+    style = { size: 1, letters: 17, rivers: rivers };
+    marks.forEach(function (m) { m.text = ""; });
   }
-  var written = [];   // places of the names so far: none covers another
-  function label(x, z, text, dy) {
-    ctx.font = "800 " + Math.round(15 * u) + "px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.lineWidth = 4 * u;
-    ctx.strokeStyle = "rgba(8,28,36,.85)";
-    var lx = C + x * scale, wide = ctx.measureText(text).width / 2 + 4 * u, ly = [dy || -14, -34, -54, -74].map(function (off) { return C + z * scale + off * u; }).filter(function (y) {
-      return !written.some(function (w) { return Math.abs(w.x - lx) < w.wide + wide && Math.abs(w.y - y) < 18 * u; });
-    })[0];
-    if (ly === undefined) return;
-    written.push({ x: lx, y: ly, wide: wide });
-    ctx.strokeText(text, lx, ly);
-    ctx.fillStyle = "#fff7e0";
-    ctx.fillText(text, lx, ly);
+  var key = marks.map(function (m) { return m.symbol + Math.round(m.x) + "," + Math.round(m.z) + m.text; }).join() + rivers.map(function (r) { return r.dry + "" + r.path.length; }).join();
+  /* A sheet wider than the section, so that walking and moving it need no new one at once. */
+  var on = sheet.job ? sheet.job.view : sheet.view, whole = view === mapFit, much = whole ? 1 : expanded ? 1.5 : 2;
+  var w = Math.round(size.w * much), h = Math.round(size.h * much), spare = (much - 1) / 2 * 0.8;
+  var stays = on && on.w === w && on.h === h && on.s === view.s && Math.abs(on.x - view.x) * view.s < size.w * spare && Math.abs(on.z - view.z) * view.s < size.h * spare;
+  if (stays || !expanded || performance.now() >= mapSettled) {
+    sheet.want(stays && !whole ? on : whole ? view : new IA.MapView(w, h, view.x, view.z, view.s), marks, style, size.dpr, key);
   }
-  dot(SPAWN.x + 34, SPAWN.z + 20, 5, "#9a7448", "rgba(255,255,255,.8)");
-  if (expanded) label(SPAWN.x + 34, SPAWN.z + 20, "Startstrand");
-  SIGHTS.forEach(function (lm) {
-    if (lm.found) {
-      dot(lm.x, lm.z, 7, "#ffd97a", "#7a5410");
-      if (expanded) label(lm.x, lm.z, lm.name.replace(/^der |^die |^das /, ""));
-    }
+  if (sheet.job || expanded && performance.now() < mapSettled) paintMaps();
+  cx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+  cx.clearRect(0, 0, size.w, size.h);
+  sheet.draw(cx, view);
+  if (S.waypoint) IA.PaperMap.cross(cx, view.px(S.waypoint.x), view.py(S.waypoint.z));
+  IA.PaperMap.arrow(cx, view.px(S.px), view.py(S.pz), S.face, expanded ? 1 : 0.85);
+  if (expanded) drawMapScale(cx, view);
+}
+/** The bar with its metres, bottom left. */
+function drawMapScale(cx, view) {
+  var metres = [1000, 500, 200, 100, 50].find(function (m) { return m * view.s < 190; }) || 50, long = metres * view.s, x = view.w > 820 ? 34 : 16, y = view.h - 44;
+  cx.strokeStyle = cx.fillStyle = "#2a1b0f"; cx.lineCap = "butt"; cx.lineWidth = 2;
+  cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + long, y); cx.moveTo(x, y - 7); cx.lineTo(x, y + 7); cx.moveTo(x + long, y - 7); cx.lineTo(x + long, y + 7); cx.stroke();
+  cx.fillRect(x, y - 3, long / 2, 6);
+  cx.font = '14px "Special Elite", monospace'; cx.textAlign = "center"; cx.textBaseline = "top";
+  cx.fillText("0", x + 4, y + 12); cx.fillText(metres + " m", x + long, y + 12);
+}
+/** Goes on painting the sheets between the pictures of the game. */
+var mapsPainting = false;
+function paintMaps() {
+  if (mapsPainting) return;
+  mapsPainting = true;
+  requestAnimationFrame(function () {
+    mapsPainting = false;
+    var waiting = mapExpanded() && performance.now() < mapSettled, sheet = mapExpanded() ? largeSheet : smallSheet;
+    if (sheet.step(mapExpanded() ? 24 : 7) || !waiting && !sheet.job) drawMinimap();
+    else if (sheet.job || waiting) paintMaps();
   });
-  campfires.forEach(function (f) { dot(f.x, f.z, 6.5, "#f59a23", "#fff2d8"); });
-  workshops.each(function (f, kind) { dot(f.x, f.z, 6.5, kind.dot[0], kind.dot[1]); });
-  fishTraps.forEach(function (f) { dot(f.x, f.z, 5.5, "#c23b2e", "#fff2d8"); });
-  mats.forEach(function (m) { dot(m.x, m.z, 5, "#c2a15a", "#fff2d8"); });
-  beds.forEach(function (b) { dot(b.x, b.z, 5.5, "#3e7a8a", "#fff2d8"); });
-  huts.forEach(function (h) {
-    dot(h.x, h.z, h.kind === "house" ? 8 : 6.5,
-      h.kind === "house" ? "#e6d9bd" : "#f0e7d3", "#75543a");
-    if (expanded) label(h.x, h.z, h.kind === "house" ? "Dein Haus" : "Deine Hütte");
+}
+/** A canvas writes with a font only once it is there. */
+if (document.fonts && document.fonts.load) Promise.all(['20px "La Belle Aurore"', '14px "Special Elite"'].map(function (f) { return document.fonts.load(f); })).then(function () {
+  smallSheet.key = largeSheet.key = "";
+}, function () {});
+function mapHint() {
+  return S.waypoint ? "Klicken: Ziel versetzen · Kreuz antippen: löschen · M: schließen" : "Klicken: Ziel setzen · Mausrad oder zwei Finger: näher · M: schließen";
+}
+/** Title, legend and the note about the waypoint beside the island. */
+function refreshMapNotes() {
+  var name = $("playerNameInput").value.trim(), used = {}, legend = $("mapLegend");
+  $("mapBy").textContent = "gezeichnet von " + (name || "eigener Hand");
+  mapMarks().forEach(function (m) { if (OWN_SIGNS[m.symbol]) used[m.symbol] = true; });
+  legend.innerHTML = "";
+  Object.keys(OWN_SIGNS).forEach(function (symbol) {
+    if (!used[symbol]) return;
+    var row = document.createElement("li"), cv = document.createElement("canvas"), cx = cv.getContext("2d");
+    cv.width = cv.height = 60; cx.scale(2, 2);
+    IA.PaperMap.symbol(cx, symbol, 15, 16, 1.2);
+    row.appendChild(cv); row.appendChild(document.createTextNode(OWN_SIGNS[symbol]));
+    legend.appendChild(row);
   });
-  parts.houses().forEach(function (h) {
-    dot(h.x, h.z, 8, "#e6d9bd", "#75543a");
-    if (expanded) label(h.x, h.z, "Dein Haus");
-  });
-  wells.forEach(function (w) { dot(w.x, w.z, 6, "#4fc3e8", "#e8f7fd"); });
-  cabinets.forEach(function (c) { dot(c.x, c.z, c.kind === "chest" ? 4.5 : 5.5, "#a06a3a", "#fff2d8"); });
-  holes.forEach(function (h) {
-    if (h.plantedAt != null) dot(h.x, h.z, 5, "#7bc96f", "#1e4620");
-    else if (h.water != null) dot(h.x, h.z, 5, "#4fc3e8", "#14425c");
-  });
-  /* Waypoint pin. */
-  if (S.waypoint) {
-    var wx = C + S.waypoint.x * scale, wz = C + S.waypoint.z * scale;
-    ctx.save();
-    ctx.translate(wx, wz);
-    ctx.beginPath();
-    ctx.moveTo(0, 4 * u);
-    ctx.bezierCurveTo(-11 * u, -8 * u, -9 * u, -22 * u, 0, -22 * u);
-    ctx.bezierCurveTo(9 * u, -22 * u, 11 * u, -8 * u, 0, 4 * u);
-    ctx.fillStyle = "#e04a2e";
-    ctx.fill();
-    ctx.lineWidth = 2.4 * u;
-    ctx.strokeStyle = "#fff2d8";
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, -14 * u, 4.4 * u, 0, Math.PI * 2);
-    ctx.fillStyle = "#fff7e0";
-    ctx.fill();
-    ctx.restore();
-    if (expanded) label(S.waypoint.x, S.waypoint.z, "Wegpunkt", 22);
-  }
-  /* Player as an arrow in view direction. */
-  var px = C + S.px * scale, pz = C + S.pz * scale;
-  var ang = Math.atan2(Math.cos(S.face), Math.sin(S.face));
-  ctx.save();
-  ctx.translate(px, pz);
-  ctx.rotate(ang);
-  ctx.scale(u, u);
-  ctx.beginPath();
-  ctx.moveTo(13, 0); ctx.lineTo(-9, -8); ctx.lineTo(-4, 0); ctx.lineTo(-9, 8);
-  ctx.closePath();
-  ctx.fillStyle = "#ffffff";
-  ctx.strokeStyle = "#c23b2e";
-  ctx.lineWidth = 3;
-  ctx.fill(); ctx.stroke();
-  ctx.restore();
+  $("mapSigns").hidden = !legend.children.length;
+  $("mapGoal").textContent = S.waypoint ? "Rotes Kreuz: mein Ziel, noch " + Math.round(IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint)) + " Meter" : "";
+  $("mapLabel").textContent = mapHint();
+  $("btnWaypointClear").hidden = !S.waypoint;
 }
 function toggleMap(force) {
   var el = $("minimap");
@@ -9011,24 +8909,30 @@ function toggleMap(force) {
   el.setAttribute("aria-label", open
     ? "Inselkarte: klicken setzt einen Wegpunkt, M oder ✕ schließt"
     : "Inselkarte vergrößern");
-  $("mapLabel").textContent = open
-    ? (S.waypoint
-      ? "Klicken: Wegpunkt verschieben · Marker antippen: löschen · M: schließen"
-      : "Auf die Karte klicken, um einen Wegpunkt zu setzen · M: schließen")
-    : "Inselkarte · M";
-  $("btnWaypointClear").hidden = !(open && S.waypoint);
+  if (open) { showMapSection(mapFit); refreshMapNotes(); } else $("mapLabel").textContent = "M";
   dialogsChanged();
+  drawMinimap();
+}
+/** Shows this section of the large map; it is painted afresh once it rests. */
+function showMapSection(view) {
+  mapView = view;
+  if (view && view !== mapFit) {
+    mapView = view.kept(paperMap.bounds);
+    if (view.s <= mapFit.s * 1.02) mapView = mapFit;
+  }
+  $("minimap").classList.toggle("zoomed", !!mapFit && mapView !== mapFit);
+}
+function zoomMap(factor, x, y) {
+  if (!mapExpanded() || !mapView) return;
+  if (x == null) { x = mapView.w / 2; y = mapView.h / 2; }
+  showMapSection(mapView.zoomed(factor, x, y, mapFit.s, mapFit.s * MAP_ZOOM));
+  mapSettled = performance.now() + 160;
   drawMinimap();
 }
 /** Set, move or clear the waypoint; persists and refreshes HUD/map. */
 function setWaypoint(wp) {
   S.waypoint = IA.MapRules.normalizeWaypoint(wp, MAP_RANGE);
-  if (mapExpanded()) {
-    $("btnWaypointClear").hidden = !S.waypoint;
-    $("mapLabel").textContent = S.waypoint
-      ? "Klicken: Wegpunkt verschieben · Marker antippen: löschen · M: schließen"
-      : "Auf die Karte klicken, um einen Wegpunkt zu setzen · M: schließen";
-  }
+  if (mapExpanded()) refreshMapNotes();
   drawMinimap();
   updateWaypointHud();
   saveGame("action");
@@ -9036,25 +8940,49 @@ function setWaypoint(wp) {
 function mapClick(e) {
   if (S.mode !== "playing") return;
   if (!mapExpanded()) { toggleMap(true); return; }
-  var rect = $("mapCanvas").getBoundingClientRect();
-  var fx = (e.clientX - rect.left) / rect.width;
-  var fy = (e.clientY - rect.top) / rect.height;
-  if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
+  var rect = $("mapCanvas").getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+  if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
   /* Tapping the marker itself clears it instead of moving it. */
-  if (S.waypoint) {
-    var f = IA.MapRules.fractionFromWorld(S.waypoint.x, S.waypoint.z, MAP_RANGE);
-    var dxPx = (fx - f.fx) * rect.width, dyPx = (fy - f.fy) * rect.height;
-    if (Math.hypot(dxPx, dyPx) < 24) {
-      setWaypoint(null);
-      toast("Wegpunkt gelöscht.");
-      return;
-    }
+  if (S.waypoint && Math.hypot(mapView.px(S.waypoint.x) - x, mapView.py(S.waypoint.z) - y) < 22) {
+    setWaypoint(null);
+    toast("Wegpunkt gelöscht.");
+    return;
   }
-  var wp = IA.MapRules.worldFromFraction(fx, fy, MAP_RANGE);
-  setWaypoint(wp);
+  setWaypoint(mapView.worldAt(x, y));
   var dist = Math.round(IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
   toast("Wegpunkt gesetzt — " + dist + " m entfernt. Der Pfeil oben zeigt die Richtung.");
 }
+/* Moving and zooming the large map: drag, wheel or two fingers. A drag is no click. */
+var mapFingers = new Map(), mapDragged = false;
+$("mapCanvas").addEventListener("pointerdown", function (e) {
+  if (!mapExpanded()) return;
+  if (!mapFingers.size) mapDragged = false;
+  mapFingers.set(e.pointerId, { x: e.clientX, y: e.clientY, way: 0 });
+  this.setPointerCapture(e.pointerId);
+});
+$("mapCanvas").addEventListener("pointermove", function (e) {
+  var finger = mapFingers.get(e.pointerId);
+  if (!finger || !mapExpanded()) return;
+  var dx = e.clientX - finger.x, dy = e.clientY - finger.y, other = null;
+  mapFingers.forEach(function (f, id) { if (id !== e.pointerId) other = f; });
+  finger.way += Math.hypot(dx, dy);
+  if (finger.way < 6 && !mapDragged) return;
+  mapDragged = true;
+  if (other) {
+    var rect = this.getBoundingClientRect(), was = Math.hypot(finger.x - other.x, finger.y - other.y) || 1, is = Math.hypot(e.clientX - other.x, e.clientY - other.y) || 1;
+    zoomMap(is / was, (e.clientX + other.x) / 2 - rect.left, (e.clientY + other.y) / 2 - rect.top);
+  } else if (mapView !== mapFit) { showMapSection(mapView.moved(dx, dy)); mapSettled = performance.now() + 60; drawMinimap(); }
+  finger.x = e.clientX; finger.y = e.clientY;
+});
+["pointerup", "pointercancel"].forEach(function (type) {
+  $("mapCanvas").addEventListener(type, function (e) { mapFingers.delete(e.pointerId); });
+});
+$("mapCanvas").addEventListener("wheel", function (e) {
+  if (!mapExpanded()) return;
+  e.preventDefault();
+  var rect = this.getBoundingClientRect();
+  zoomMap(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022), e.clientX - rect.left, e.clientY - rect.top);
+}, { passive: false });
 /** Direction arrow + distance to the waypoint, relative to the camera. */
 /** Write to the page only what changed: even equal values cost work there. */
 function putStyle(el, name, value) {
@@ -10950,7 +10878,7 @@ function tryBuild(key) {
   sfx.build();
   toast("Baustelle begonnen: " + b.label + " (" + b.buildTime +
     " Sekunden). Fortschritt links über dem Werkzeuggürtel — abbrechen geht dort auch.");
-  toggleBuild(false);
+  stopPlacing();
   refreshHUD();
   saveGame("action");
 }
@@ -14046,6 +13974,7 @@ function interact() {
     return;
   }
   if (act.kind === "place") placePart();
+  else if (act.kind === "site") tryBuild(siting);
   else if (act.kind === "door") toggleDoor(act.door);
   else if (act.kind === "part") openPartMenu(act.hit);
   else if (act.kind === "find") takeFind(act.find);
@@ -15044,7 +14973,8 @@ window.addEventListener("keydown", function (e) {
     }
     return;
   }
-  if (isBound("interact", e.code)) interact();
+  if (S.buildOpen && (isBound("interact", e.code) || e.code === "Enter")) { e.preventDefault(); runBuildEntry(); }
+  else if (isBound("interact", e.code)) interact();
   else if (isBound("choice", e.code)) openActionMenu();
   else if (isBound("eat", e.code)) eat();
   else if (isBound("drink", e.code)) { if (parts.chosen) parts.turn(); else vesselAction(); }
@@ -15057,10 +14987,7 @@ window.addEventListener("keydown", function (e) {
   else if (isBound("logbook", e.code)) toggleLogbook();
   else if (isBound("map", e.code)) toggleMap();
   else if (e.code === "Digit0") equipTool("hand", true);
-  else if (S.buildOpen && buildTab === "parts" && /^Digit[1-9]$/.test(e.code)) choosePart(IA.BuildingGrid.ORDER[Number(e.code.slice(5)) - 1]);
-  else if (S.buildOpen && /^Digit[1-7]$/.test(e.code)) {
-    tryBuild(BUILD_ORDER[Number(e.code.slice(5)) - 1]);
-  }
+  else if (S.buildOpen && /^Digit[1-9]$/.test(e.code)) pickBuildEntry(Number(e.code.slice(5)) - 1);
   else if (/^Digit[1-9]$/.test(e.code) && TOOL_ORDER[Number(e.code.slice(5)) - 1]) {
     var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
     if (S.tools[toolType]) takeTool(toolType);
@@ -15077,7 +15004,7 @@ window.addEventListener("keydown", function (e) {
   }
   else if (isBound("jump", e.code)) jump();
   else if (e.code === "Escape") {
-    if (parts.chosen && !S.buildOpen && !$("minimap").classList.contains("expanded")) stopPlacing();
+    if ((parts.chosen || siting) && !S.buildOpen && !$("minimap").classList.contains("expanded")) stopPlacing();
     toggleBuild(false); toggleMap(false);
   }
 });
@@ -15297,6 +15224,7 @@ joyEl.addEventListener("pointerup", joyEnd);
 joyEl.addEventListener("pointercancel", joyEnd);
 
 $("btnStart").addEventListener("click", startGame);
+$("btnMenuSettings").addEventListener("click", function () { initAudio(); toggleSettings(true); });
 $("btnContinue").addEventListener("click", function () {
   initAudio();
   $("endOverlay").classList.remove("open");
@@ -15357,16 +15285,21 @@ $("btnPitClose").addEventListener("click", function () { closeChoiceMenu(); });
 $("pitOverlay").addEventListener("click", function (e) {
   if (e.target === this) closeChoiceMenu();
 });
+$("btnBuildDo").addEventListener("click", function () { initAudio(); runBuildEntry(); });
+$("dim").addEventListener("click", function () { if (S.buildOpen) toggleBuild(false); });
 $("btnBuildClose").addEventListener("click", function () { toggleBuild(false); });
 $("btnStorageClose").addEventListener("click", function () { closeStorage(); });
 $("minimap").addEventListener("click", function (e) {
   if (e.target.closest(".mapBtn")) return;
+  if (mapDragged) { mapDragged = false; return; }
   mapClick(e);
 });
 $("btnMapClose").addEventListener("click", function (e) {
   e.stopPropagation();
   toggleMap(false);
 });
+$("btnMapIn").addEventListener("click", function (e) { e.stopPropagation(); zoomMap(1.6); });
+$("btnMapOut").addEventListener("click", function (e) { e.stopPropagation(); zoomMap(1 / 1.6); });
 $("btnWaypointClear").addEventListener("click", function (e) {
   e.stopPropagation();
   setWaypoint(null);
@@ -15829,6 +15762,8 @@ function nearestInteract() {
     act = { kind: "find", find: find, label: find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
       prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
       x: S.px, z: S.pz, markerScale: 1 };
+  } else if (siting && !S.swimming) {
+    act = sitingAction();
   } else if (parts.chosen && !S.swimming) {
     act = placingAction();
   } else if (door && !(parts.aimed && parts.aimed.piece.type !== "door")) {
@@ -16562,12 +16497,12 @@ function refreshSurroundings(dt) {
 /** The chosen building, to see through, where it would stand; red where it cannot. */
 var preview = null;
 function showBuildSpot(dt) {
-  if (!(S.buildOpen && S.mode === "playing" && buildTab !== "tools" && buildTab !== "parts")) {
+  if (!siting || S.mode !== "playing" || S.swimming || document.body.classList.contains("dialogOpen")) {
     if (preview) preview.ghost.dispose();
     preview = null;
     return;
   }
-  var key = S.buildKind, spot = buildSpot(key), rot = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
+  var key = siting, spot = buildSpot(key), rot = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
   var moved = preview ? Math.hypot(spot.x - preview.x, spot.z - preview.z) + Math.abs(IA.MathUtils.turn(preview.rot, rot)) : 0;
   if (preview) preview.rest = moved > 0.01 && Math.hypot(spot.x - preview.lastX, spot.z - preview.lastZ) < 0.005 ? preview.rest + dt : 0;
   /* It is made for the ground below it, so once the player stands still it is made anew. */

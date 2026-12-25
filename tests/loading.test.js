@@ -11,7 +11,6 @@ test("the loading screen comes first, the menu only when the island is ready", (
   assert.match(html, /id="loadBar"[^>]*|role="progressbar"/);
   assert.match(html, /<div class="overlay" id="menuOverlay">/);
   assert.doesNotMatch(html, /id="btnStart"[^>]*disabled/);
-  assert.doesNotMatch(html, /loadNote/);
   const finish = app.slice(app.indexOf("requestAnimationFrame(frame);"));
   assert.ok(finish.indexOf('loadStep(100, "Bereit!")') <
     finish.indexOf('$("menuOverlay").classList.add("open")'));

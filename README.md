@@ -119,6 +119,14 @@ Only one dialog is ever open: every opener calls `closeOtherDialogs(name)` and
 (the part that scrolls). Running craft jobs move into the build panel while it
 is open; `body[data-dialog]` lets the HUD step aside.
 
+All of them look like the worn field book of a traveller around 1900
+(`assets/css/fieldbook.css`): build menu and inventory are an open book, start
+menu and logbook a leather notebook, the rest loose torn sheets. On phones the
+book has one page. Papers and planks are pictures in `assets/ui`, made by
+`tools/bake-paper.py`; the fonts are embedded in `assets/css/fonts.css`
+because Firefox refuses font files when the page is opened from disk (licenses
+in `FONT-LICENSES.txt` next to it).
+
 Before the start screen, a loading screen with a progress bar covers the
 whole page while the island is generated; the bar advances at the real
 generation steps (terrain, forest, places, wildlife, save game), and the
@@ -129,7 +137,7 @@ shows the same loading screen.
 The start screen stays slim: title, name, continue/start, multiplayer and
 a collapsible "Neuigkeiten" (news) button. The news — change summaries,
 newest first, from `assets/js/changelog.js` — stay hidden until the button
-opens them as a scrollable list; only a discarded old save keeps one short
+opens them; the page then scrolls; only a discarded old save keeps one short
 line outside the list, pointing into it. The full controls list lives in the help dialog
 ("Hilfe und Steuerung"), opened with the **„?“** button in the top menubar
 (next to the gear button, on the start screen and in game, desktop and
@@ -756,7 +764,8 @@ progress take reserved slots on the right, beside the map and below
 each other, and sideways phones wrap the column into rows on the
 left with those two slots under the top-right buttons. FPS and build
 info stack in the bottom-left corner, and the tool belt is capped so
-it never grows under them. While the build or storage panel is open,
+it never grows under them. The open book of build menu and inventory covers
+the HUD, only messages stay on its lower edge. While the storage panel is open,
 compass, clock, waypoint and messages join the column and the
 room/chat panel steps aside; the expanded map hides every other
 panel. The slim bar at the bottom
@@ -785,7 +794,11 @@ loses nothing. `L`, `Esc` or the close button leave the logbook, it
 is one dialog at a time like the others, and typing in the notes
 never triggers game shortcuts or movement.
 The build menu has category tabs: Werkzeuge (tools), Bauen
-(pieces of houses), Möbel (furniture) and Versorgung (supplies). Clickable
+(pieces of houses), Möbel (furniture) and Versorgung (supplies). The left page
+lists what there is, the right page shows the chosen entry: what it needs,
+what of it is there, how long it takes. For fire, mat, chest and the like the
+book then closes and a ghost in the world shows the place; `E` or the button
+builds it there, `Esc` stops. Clickable
 shortcut buttons are shown on touch devices only; on desktop the keys are
 listed in the help behind the `?` button. A discreet FPS counter in the
 bottom-left corner (below the touch joystick, clear of the tool belt)
@@ -815,8 +828,8 @@ shows the frame rate averaged over half-second windows.
 | C | Crouch and sneak on land (again or Space stands up); hold to dive while swimming (Space rises; watch your breath) |
 | V | Lie down and crawl (again or Space stands up); animals notice a low player much later, tall grass hides them further |
 | Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe, scythe and net) |
-| 1–7 (in build menu) | Build fire, mat, bed, chest, cabinet, well, furnace |
-| M | Island map (expanded map is rendered at device-pixel resolution; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
+| 1–9 (in build menu) | Choose an entry of the list; E or Enter builds it |
+| M | Island map, drawn in ink: coast, slopes, trees, rivers and the places found so far (wheel, pinch or + and − zoom, dragging moves it; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
 | ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
 | Shift | Sprint (uses stamina) |
 | Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; keep walking towards a higher rock and the hands pull you up its edge |
@@ -922,6 +935,10 @@ Three.js dependency and can be tested in Node.
   trees, water and so on in turn and lists what each of them costs
 - `assets/js/build-notice.js` — `BuildNotice`: build number and time at the
   bottom left, asks the server for a newer build.
+- `assets/js/paper-map.js` — `PaperMap`: draws the island in ink from the
+  terrain (coast lines, hachures, trees, signs), a few milliseconds per
+  picture; `MapView` says which part is shown, `MapSheet` keeps a finished
+  drawing until the view changes
 - `assets/js/changelog.js` — `Changelog`: the "Neuigkeiten" entries behind
   the collapsible button on the start screen, newest first; add one entry
   at the top for every change worth telling the player about.

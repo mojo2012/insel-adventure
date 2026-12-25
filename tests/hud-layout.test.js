@@ -71,11 +71,12 @@ test("centre messages keep reserved slots between the side panels", () => {
 });
 
 test("build and storage panels keep clear of the left column", () => {
-  assert.match(rule("#buildPanel"), /left: 344px/);
-  assert.match(rule("#storagePanel"), /width: min\(372px, calc\(100vw - 356px\)\)/);
-  /* Compass, clock, waypoint and messages join the column instead
-     of sliding under either panel; room/chat steps aside. */
-  assert.match(html, /body\[data-dialog="build"\] :is\(#compass, #clock, #waypointHud, #toast, #warn\)/);
+  assert.match(rule("#storagePanel"), /width: min\(470px, calc\(100vw - 356px\)\)/);
+  /* Beside the chest, compass, clock, waypoint and messages join the column. */
+  assert.match(html, /body\[data-dialog="storage"\] :is\(#compass, #clock, #waypointHud, #toast, #warn\)/);
+  /* The open book covers the HUD: only messages stay, on top of it. */
+  const book = fs.readFileSync(require("node:path").join(__dirname, "../assets/css/fieldbook.css"), "utf8");
+  assert.match(book, /\[data-dialog="build"\][^{]*#hudLeft > :not\(#toast, #warn\) \{ display: none; \}/);
   assert.match(html, /body\.dialogOpen #mpHud, body\.dialogOpen #perfMeter \{ display: none; \}/);
   /* The expanded map is the only panel on screen. */
   assert.match(html, /body\[data-dialog="map"\] #hudLeft > :not\(#minimap\)/);

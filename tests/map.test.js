@@ -4,22 +4,43 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const IA = require("../assets/js/core.js");
-const { MapRules } = IA;
+require("../assets/js/paper-map.js");
+const { MapRules, MapView, PaperMap } = IA;
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 const RANGE = 2320;
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
-test("map fractions and world metres convert both ways", () => {
-  assert.deepEqual(MapRules.worldFromFraction(0.5, 0.5, RANGE), { x: 0, z: 0 });
-  assert.deepEqual(MapRules.worldFromFraction(0, 0, RANGE),
-    { x: -RANGE, z: -RANGE }, "top-left is north-west");
-  assert.deepEqual(MapRules.worldFromFraction(1, 1, RANGE),
-    { x: RANGE, z: RANGE });
-  for (const [x, z] of [[-800, 300], [1234, -987], [0, -2320]]) {
-    const f = MapRules.fractionFromWorld(x, z, RANGE);
-    const w = MapRules.worldFromFraction(f.fx, f.fy, RANGE);
-    assert.ok(near(w.x, x) && near(w.z, z), x + "," + z);
-  }
+/* A round island of 300 m with one lake. */
+const land = {
+  range: 500, height: (x, z) => (300 - Math.hypot(x, z)) / 12, soft: () => 0,
+  trees: [{ x: 50, z: 50 }], lakes: [], rivers: [],
+};
+
+test("a picture of the map converts both ways, fits the island and zooms at the pointer", () => {
+  const view = MapView.fit(1200, 700, { x0: -300, x1: 300, z0: -300, z1: 300 }, [300, 20, 100, 20]);
+  assert.ok(view.px(-300) >= 300 - 1e-6 && view.px(300) <= 1100 + 1e-6, "keeps the margins");
+  assert.ok(near(view.py(-300), 20) && near(view.py(300), 680), "north is up, full height");
+  const at = view.worldAt(420, 130);
+  assert.ok(near(view.px(at.x), 420) && near(view.py(at.z), 130));
+  const close = view.zoomed(3, 420, 130, view.s, view.s * 6), same = close.worldAt(420, 130);
+  assert.ok(near(close.s, view.s * 3) && near(same.x, at.x) && near(same.z, at.z), "the point under the pointer stays");
+  assert.equal(view.zoomed(0.1, 0, 0, view.s, view.s * 6).s, view.s, "never smaller than the whole island");
+  const pushed = view.moved(99999, 0).kept({ x0: -300, x1: 300, z0: -300, z1: 300 });
+  assert.equal(pushed.x, -300, "the island cannot be pushed out of the picture");
+});
+
+test("the coast is one closed line at sea level", () => {
+  const paper = new PaperMap(land), coast = paper.coast.slice().sort((a, b) => b.length - a.length)[0];
+  coast.forEach(([x, z]) => assert.ok(Math.abs(Math.hypot(x, z) - 300) < 6));
+  assert.deepEqual(coast[0], coast[coast.length - 1]);
+  assert.ok(Math.abs(paper.bounds.x0 + 300) < 8 && Math.abs(paper.bounds.z1 - 300) < 8);
+});
+
+test("every place the game knows has a sign on the map", () => {
+  const app = read("assets/js/game-app.js"), table = app.match(/var SIGHT_SIGNS = \[[\s\S]*?\]\];/)[0];
+  const signs = [...table.matchAll(/, "(\w+)"\]/g)].map((m) => m[1]);
+  assert.ok(signs.length > 5);
+  signs.forEach((name) => assert.ok(PaperMap.SYMBOLS.includes(name), name));
 });
 
 test("waypoints are validated and clamped to the map", () => {
@@ -52,7 +73,7 @@ test("expanded map is crisp, waypoint persists and HUD shows the way", () => {
   const app = read("assets/js/game-app.js");
   const html = read("index.html");
   assert.match(app, /devicePixelRatio/, "DPR-aware backing store");
-  assert.match(app, /var SIZE = 1024/, "high-resolution map base");
+  assert.match(html, /<script src="assets\/js\/paper-map\.js">/);
   assert.match(app, /waypoint: S\.waypoint \? \{ x: r1\(S\.waypoint\.x\)/, "saved");
   assert.match(app, /S\.waypoint = IA\.MapRules\.normalizeWaypoint\(d\.waypoint/);
   assert.match(app, /function mapClick\(e\)/);
