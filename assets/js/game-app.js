@@ -6450,6 +6450,7 @@ function closeOtherDialogs(keep) {
 }
 function dialogsChanged() {
   var open = Object.keys(DIALOGS).filter(function (name) { return S && DIALOGS[name].shown(); });
+  if (open.length) IA.HoldAction.stop(holdState);   // a dialog ends a held repeat
   document.body.classList.toggle("dialogOpen", open.length > 0);
   document.body.dataset.dialog = open[0] || "";
   var craft = $("craftPanel"), slot = open[0] === "build" ? $("buildJobs") : $("craftHome");
@@ -6862,6 +6863,7 @@ function equipTool(type, announce) {
   /* In deep water no tool is held or usable: a deliberate choice is
      only remembered and takes effect back on land (see ToolBelt). */
   if (!toolBelt.select(type, inDeepWater())) return false;
+  IA.HoldAction.stop(holdState);   // switching tools ends a held repeat
   if (type !== "hammer") stopPlacing();
   if (playerAction && !MOVES[playerAction.type].upper && playerAction.type !== "build") playerAction = null;
   refreshToolBelt();
@@ -6898,11 +6900,13 @@ function syncSwimTool() {
   refreshToolVisibility();
 }
 var crafting = IA.Crafting.create(THREE, {
-  clamp, scene, addCollider, softSprite, S, toolBelt, get campfires() { return campfires; }, workshops, campfireModel: home.campfireModel, buildCampfire: home.buildCampfire, hutModel: home.hutModel,
-  buildHut: home.buildHut, matModel: home.matModel, buildMat: home.buildMat, bedModel: home.bedModel, buildBed: home.buildBed, wellModel: home.wellModel, buildWell: home.buildWell, nearSea: home.nearSea, craftContext: home.craftContext, cabinetModel: home.cabinetModel, buildCabinet: home.buildCabinet, chestModel: home.chestModel, buildChest: home.buildChest,
-  BUILDINGS, TOOLS, noiseBurst, sfx, ICONS, discoverItem, recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool, toast, buildCount,
-  get buildMenu() { return buildMenu; }, refreshHUD, bumpChip, get BUILD_RADIUS() { return BUILD_RADIUS; }, get saving() { return saving; },
-  vesselAction
+  clamp, scene, addCollider, softSprite, S, toolBelt, get campfires() { return campfires; }, workshops, campfireModel: home.campfireModel,
+  buildCampfire: home.buildCampfire, hutModel: home.hutModel, buildHut: home.buildHut, matModel: home.matModel, buildMat: home.buildMat,
+  bedModel: home.bedModel, buildBed: home.buildBed, wellModel: home.wellModel, buildWell: home.buildWell, nearSea: home.nearSea,
+  craftContext: home.craftContext, cabinetModel: home.cabinetModel, buildCabinet: home.buildCabinet, chestModel: home.chestModel,
+  buildChest: home.buildChest, BUILDINGS, TOOLS, noiseBurst, sfx, ICONS, discoverItem, recordDiscovery, costText, canAfford, payCost, inDeepWater,
+  equipTool, toast, buildCount, get buildMenu() { return buildMenu; }, refreshHUD, bumpChip, get BUILD_RADIUS() { return BUILD_RADIUS; },
+  get saving() { return saving; }, vesselAction
 });
 (function buildCompass() {
   var strip = $("compassStrip");
@@ -6965,8 +6969,9 @@ function buildCount(key) {
 }
 var buildMenu = IA.BuildMenu.create({
   S, workshops, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS, COST_LABELS, canAfford,
-  get craftQueue() { return crafting.craftQueue; }, get activeBuild() { return crafting.activeBuild; }, nearCampfire: crafting.nearCampfire, queuedCraft: crafting.queuedCraft, craftTool: crafting.craftTool, craftVessel: crafting.craftVessel, craftItem: crafting.craftItem,
-  buildCount, get partTier() { return partTier; }, fillPartCards, tryBuild, toggleBuild
+  get craftQueue() { return crafting.craftQueue; }, get activeBuild() { return crafting.activeBuild; }, nearCampfire: crafting.nearCampfire,
+  queuedCraft: crafting.queuedCraft, craftTool: crafting.craftTool, craftVessel: crafting.craftVessel, craftItem: crafting.craftItem, buildCount,
+  get partTier() { return partTier; }, fillPartCards, tryBuild, toggleBuild
 });
 /* ================= Building piece by piece =================
    Rules, prices and snapping live in building-grid.js, preview and meshes in
@@ -7422,10 +7427,10 @@ function pruneBranches(tree) {
 var hunting = IA.HuntingActions.create(THREE, {
   clamp, lerp, smooth, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer, treeRegistry, boulders, refreshToolVisibility, seaLife,
   ITEMS, get inputMode() { return inputMode; }, controlHeading, S, hunt, wildlife, noiseBurst, sfx, discoverItem, recordDiscovery, equipTool, toast,
-  refreshHUD, bumpChip, get MOVES() { return MOVES; },
-  get playerAction() { return playerAction; }, set playerAction(value) { playerAction = value; }, beginAction,
-  get openCabinet() { return openCabinet; }, absHours, chipBurst, get footing() { return footing; }, get menus() { return menus; },
-  get saving() { return saving; }, get input() { return input; }, get climbing() { return climbing; }, get session() { return session; }
+  refreshHUD, bumpChip, get MOVES() { return MOVES; }, get playerAction() { return playerAction; },
+  set playerAction(value) { playerAction = value; }, beginAction, get openCabinet() { return openCabinet; }, absHours, chipBurst,
+  get footing() { return footing; }, get menus() { return menus; }, get saving() { return saving; }, get input() { return input; },
+  get climbing() { return climbing; }, get session() { return session; }
 });
 
 /* ---------- Sickle, trowel ---------- */
@@ -8014,6 +8019,50 @@ function actionBusy() {
   if (playerAction.done) playerAction.again = true;
   return true;
 }
+/* Holding E (touch button, gamepad A) repeats the work it started -
+   sawing, chopping, hammering, gathering - once the running movement
+   is free again, while the same kind of target stays in reach with
+   the same tool. Release, tool switch, dialog and walking stop it;
+   a denied repeat (exhausted, target gone) latches off until the
+   next press, so stamina and target checks stay the actions' own.
+   The bow keeps its hold-draw and never repeats. See hold-action.js. */
+var holdState = IA.HoldAction.create();
+function holdPress(source) { IA.HoldAction.press(holdState, source); }
+function holdRelease(source) { IA.HoldAction.release(holdState, source); }
+/** After a fresh press: remember repeatable work, latch the rest off. */
+function armHold() {
+  IA.HoldAction.arm(holdState,
+    playerAction && playerAction.kind, S.tools.equipped);
+}
+function stepHoldAction(wanting) {
+  if (!holdState.latched) return;
+  var blocked = S.mode !== "playing" || S.sleeping || !!climbing.climb || S.resting ||
+    document.body.classList.contains("dialogOpen") || menus.choiceMenuOpen() ||
+    !!openCabinet || findOpen() || wanting ||
+    hunting.bowDrawing();
+  if (blocked || S.tools.equipped !== holdState.tool) {
+    IA.HoldAction.stop(holdState);
+    return;
+  }
+  if (playerAction) {
+    var move = MOVES[playerAction.type];
+    /* The movement's own pace is the cooldown: chain at its free
+       point, exactly like tapping E again would. */
+    if (move.upper || playerAction.type === "build" ||
+        !playerAction.done || playerAction.t < move.free) return;
+    playerAction = null;
+    prompt.nearestInteract();
+  }
+  if (!IA.HoldAction.canRepeat(holdState, {
+    kind: S.nearAction && S.nearAction.kind, tool: S.tools.equipped,
+    busy: false, blocked: false
+  })) { IA.HoldAction.stop(holdState); return; }
+  var kind = holdState.kind;
+  interact();
+  /* Denied (stamina, target spent) or turned into something else:
+     stop instead of retrying every frame. */
+  if (!playerAction || playerAction.kind !== kind) IA.HoldAction.stop(holdState);
+}
 /** Advances the movement; wanting: the player wants to walk. */
 function stepAction(dt, wanting) {
   var a = playerAction;
@@ -8226,12 +8275,13 @@ function updateBursts(dt) {
 }
 
 var felling = IA.FelledTrees.create(THREE, {
-  cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera, get softwareRenderer() { return softwareRenderer; }, tire, photoScans, nature,
-  siteTaken, treeTex, smoothNormals, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, get PARTS() { return PARTS; }, isBirch, hammerRockGrid,
-  updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer, treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual,
-  FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding, noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop: apples.appleCrop,
-  appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples, get playerAction() { return playerAction; }, beginAction, absHours, chipBurst, get farm() { return farm; },
-  chopSpot, get saving() { return saving; }, get weatherNow() { return weatherNow; }, get weatherView() { return weatherView; },
+  cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera, get softwareRenderer() { return softwareRenderer; }, tire,
+  photoScans, nature, siteTaken, treeTex, smoothNormals, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, get PARTS() { return PARTS; }, isBirch,
+  hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer, treeRegistry, treeGrid, isTreeFruit, boulders,
+  updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding, noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip,
+  appleCrop: apples.appleCrop, appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples,
+  get playerAction() { return playerAction; }, beginAction, absHours, chipBurst, get farm() { return farm; }, chopSpot,
+  get saving() { return saving; }, get weatherNow() { return weatherNow; }, get weatherView() { return weatherView; },
   get shakingBoulders() { return shakingBoulders; }, get climbing() { return climbing; }
 });
 /* ================= Reeds and the mat made of them ================= */
@@ -8776,17 +8826,23 @@ var pits = IA.PitWork.create(THREE, {
   get fixtures() { return fixtures; }, bridgeNear, raisedFloorAt, softGround, get crags() { return crags; }, controlHeading, places, S,
   get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; },
   get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, workshops, parts, sfx, equipTool, toast,
-  refreshHUD, bumpChip, isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, showApples: apples.showApples, shakeAppleTree: apples.shakeAppleTree, get playerAction() { return playerAction; },
-  beginAction, absHours, chipBurst, farm, tooTiredFor, get saving() { return saving; }, get climbing() { return climbing; }
+  refreshHUD, bumpChip, isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
+  showApples: apples.showApples, shakeAppleTree: apples.shakeAppleTree, get playerAction() { return playerAction; }, beginAction, absHours,
+  chipBurst, farm, tooTiredFor, get saving() { return saving; }, get climbing() { return climbing; }
 });
 var menus = IA.ActionMenu.create({
-  palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, workshops, parts, craftContext: home.craftContext, refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap, fishTrapSpot: home.fishTrapSpot,
-  placeFishTrap: home.placeFishTrap, collectFishTrap: home.collectFishTrap, repairFishTrap: home.repairFishTrap, takeFishTrap: home.takeFishTrap, initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText, canAfford, equipTool,
-  nearCampfire: crafting.nearCampfire, craftItem: crafting.craftItem, PAN_NEEDED: crafting.PAN_NEEDED, toast, openBuildTab: buildMenu.openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft, pruneBranches,
-  collect, isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, appleReserve: apples.appleReserve, shakeAppleTree: apples.shakeAppleTree, fishing: angling.fishing, actionBusy,
-  get openCabinet() { return openCabinet; }, absHours, barkStripsLeft: felling.barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, takeMatChoice, cutBark, isGiantTree,
-  chopTree, holeAgeDays: pits.holeAgeDays, pitWaterAmount: pits.pitWaterAmount, digSpot: pits.digSpot, digBlockReason: pits.digBlockReason, digHole: pits.digHole, pitSite: pits.pitSite, plantFruit: pits.plantFruit, digForWater: pits.digForWater, fillInPit: pits.fillInPit, openSleepMenu,
-  get input() { return input; }, drinkDirect, fillVessel, get climbing() { return climbing; }
+  palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, workshops, parts, craftContext: home.craftContext,
+  refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap, fishTrapSpot: home.fishTrapSpot,
+  placeFishTrap: home.placeFishTrap, collectFishTrap: home.collectFishTrap, repairFishTrap: home.repairFishTrap, takeFishTrap: home.takeFishTrap,
+  initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText, canAfford, equipTool, nearCampfire: crafting.nearCampfire,
+  craftItem: crafting.craftItem, PAN_NEEDED: crafting.PAN_NEEDED, toast, openBuildTab: buildMenu.openBuildTab, partName, toggleDoor, openPartMenu,
+  rockFaceHere, mineRock, pruneLeft, pruneBranches, collect, isPlantedAppleHole: apples.isPlantedAppleHole,
+  plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, appleReserve: apples.appleReserve, shakeAppleTree: apples.shakeAppleTree,
+  fishing: angling.fishing, actionBusy, get openCabinet() { return openCabinet; }, absHours, barkStripsLeft: felling.barkStripsLeft, cutReed,
+  tallGrassAhead, cutTallGrass, takeMatChoice, cutBark, isGiantTree, chopTree, holeAgeDays: pits.holeAgeDays, pitWaterAmount: pits.pitWaterAmount,
+  digSpot: pits.digSpot, digBlockReason: pits.digBlockReason, digHole: pits.digHole, pitSite: pits.pitSite, plantFruit: pits.plantFruit,
+  digForWater: pits.digForWater, fillInPit: pits.fillInPit, openSleepMenu, get input() { return input; }, drinkDirect, fillVessel,
+  get climbing() { return climbing; }
 });
 
 /* ================= Sleeping ================= */
@@ -8963,12 +9019,22 @@ function interact() {
   if (actionBusy()) return;
   var act = S.nearAction;
   if (!act) {
-    if (S.tools.equipped === "shovel" && S.tools.shovel) { if (pits.shovelMode) pits.digTrench(); else pits.digHole(); }
+    /* Ground work carries its kind, so holding E can repeat it. */
+    if (S.tools.equipped === "shovel" && S.tools.shovel) {
+      if (pits.shovelMode) pits.digTrench(); else pits.digHole();
+      if (playerAction) playerAction.kind = pits.shovelMode ? "trench" : "dig";
+    }
     else if (S.tools.equipped === "rod" && S.tools.rod) angling.startCast();
     else if (S.tools.equipped === "bow" && S.tools.bow) hunting.startBowDraw("key");
     else if (S.tools.equipped === "spear" && S.tools.spear && !hunting.thrownSpear) hunting.throwSpear();
-    else if (S.tools.equipped === "trowel" && S.tools.trowel) trowelDig();
-    else if (tallGrassAhead()) cutTallGrass(tallGrassAhead());
+    else if (S.tools.equipped === "trowel" && S.tools.trowel) {
+      trowelDig();
+      if (playerAction) playerAction.kind = "trowelDig";
+    }
+    else if (tallGrassAhead()) {
+      cutTallGrass(tallGrassAhead());
+      if (playerAction) playerAction.kind = "cutGrass";
+    }
     else if (S.tools.equipped !== "hand" && S.tools[S.tools.equipped] && !S.swimming) {
       /* No valid target in the sector: the tool swings into empty
          air, forward - towards the aim with the mouse, along the
@@ -9258,21 +9324,27 @@ var saving = IA.SaveGame.create({
   get riverView() { return riverView; }, raisedFloorAt, get crags() { return crags; }, places, SIGHTS, S, get campfires() { return campfires; },
   get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; }, get holes() { return holes; },
   get wells() { return wells; }, get cabinets() { return cabinets; }, get fishTraps() { return fishTraps; }, workshops, everyBuilding, parts, hunt,
-  buildCampfire: home.buildCampfire, buildHut: home.buildHut, hutGroundAt: home.hutGroundAt, standingHeight: home.standingHeight, buildMat: home.buildMat, buildBed: home.buildBed, buildWell: home.buildWell, buildFishTrap: home.buildFishTrap, refreshFishTrapVisual: home.refreshFishTrapVisual, buildCabinet: home.buildCabinet,
-  buildChest: home.buildChest, saveStorage, storagesOf, BUILDINGS, TOOLS, TOOL_ORDER, refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool,
-  get craftQueue() { return crafting.craftQueue; }, set craftQueue(value) { crafting.craftQueue = value; }, get activeBuild() { return crafting.activeBuild; }, queuedCraft: crafting.queuedCraft,
-  refundCost: crafting.refundCost, updateConstructionVisual: crafting.updateConstructionVisual, startLargeBuild: crafting.startLargeBuild, refreshCraftPanel: crafting.refreshCraftPanel, toast, MAP_RANGE: minimap.MAP_RANGE,
-  get mineSpots() { return mineSpots; }, set mineSpots(value) { mineSpots = value; }, refreshAllCracks,
-  get pruneCuts() { return pruneCuts; }, set pruneCuts(value) { pruneCuts = value; },
+  buildCampfire: home.buildCampfire, buildHut: home.buildHut, hutGroundAt: home.hutGroundAt, standingHeight: home.standingHeight,
+  buildMat: home.buildMat, buildBed: home.buildBed, buildWell: home.buildWell, buildFishTrap: home.buildFishTrap,
+  refreshFishTrapVisual: home.refreshFishTrapVisual, buildCabinet: home.buildCabinet, buildChest: home.buildChest, saveStorage, storagesOf,
+  BUILDINGS, TOOLS, TOOL_ORDER, refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, get craftQueue() { return crafting.craftQueue; },
+  set craftQueue(value) { crafting.craftQueue = value; }, get activeBuild() { return crafting.activeBuild; }, queuedCraft: crafting.queuedCraft,
+  refundCost: crafting.refundCost, updateConstructionVisual: crafting.updateConstructionVisual, startLargeBuild: crafting.startLargeBuild,
+  refreshCraftPanel: crafting.refreshCraftPanel, toast, MAP_RANGE: minimap.MAP_RANGE, get mineSpots() { return mineSpots; },
+  set mineSpots(value) { mineSpots = value; }, refreshAllCracks, get pruneCuts() { return pruneCuts; }, set pruneCuts(value) { pruneCuts = value; },
   get projectiles() { return hunting.projectiles; }, set projectiles(value) { hunting.projectiles = value; },
-  get thrownSpear() { return hunting.thrownSpear; }, set thrownSpear(value) { hunting.thrownSpear = value; }, projectileMesh: hunting.projectileMesh, isNight, palmNuts, appleCrop: apples.appleCrop,
-  isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples, showAllWildApples: apples.showAllWildApples, serializeFallenApples: apples.serializeFallenApples, restoreFallenApples: apples.restoreFallenApples,
-  TORCH_SECONDS, setTorch, absHours, barkCuts: felling.barkCuts, get deadwoodCut() { return felling.deadwoodCut; }, set deadwoodCut(value) { felling.deadwoodCut = value; }, deadwood: felling.deadwood,
-  setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind, refreshBarkPatch: felling.refreshBarkPatch, showReeds, farm, regrowCheck, pitWaterAmount: pits.pitWaterAmount, buildHole: pits.buildHole, updatePlanted: pits.updatePlanted,
-  clearStreamBeds: pits.clearStreamBeds, leadRivers: pits.leadRivers, forgetRivers: pits.forgetRivers, showTrenches: pits.showTrenches, cleanupOverlappingPits: pits.cleanupOverlappingPits, resetGame,
-  get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, get input() { return input; },
-  get camDist() { return camDist; }, set camDist(value) { camDist = value; }, get SWIM_ENTER_DEPTH() { return SWIM_ENTER_DEPTH; },
-  get climbing() { return climbing; }, get ownEyes() { return ownEyes; }, get session() { return session; }
+  get thrownSpear() { return hunting.thrownSpear; }, set thrownSpear(value) { hunting.thrownSpear = value; }, projectileMesh: hunting.projectileMesh,
+  isNight, palmNuts, appleCrop: apples.appleCrop, isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree,
+  appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples, showAllWildApples: apples.showAllWildApples,
+  serializeFallenApples: apples.serializeFallenApples, restoreFallenApples: apples.restoreFallenApples, TORCH_SECONDS, setTorch, absHours,
+  barkCuts: felling.barkCuts, get deadwoodCut() { return felling.deadwoodCut; }, set deadwoodCut(value) { felling.deadwoodCut = value; },
+  deadwood: felling.deadwood, setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind,
+  refreshBarkPatch: felling.refreshBarkPatch, showReeds, farm, regrowCheck, pitWaterAmount: pits.pitWaterAmount, buildHole: pits.buildHole,
+  updatePlanted: pits.updatePlanted, clearStreamBeds: pits.clearStreamBeds, leadRivers: pits.leadRivers, forgetRivers: pits.forgetRivers,
+  showTrenches: pits.showTrenches, cleanupOverlappingPits: pits.cleanupOverlappingPits, resetGame, get leavingPage() { return leavingPage; },
+  set leavingPage(value) { leavingPage = value; }, get input() { return input; }, get camDist() { return camDist; },
+  set camDist(value) { camDist = value; }, get SWIM_ENTER_DEPTH() { return SWIM_ENTER_DEPTH; }, get climbing() { return climbing; },
+  get ownEyes() { return ownEyes; }, get session() { return session; }
 });
 /* ================= Restart =================
    The restart button sits at the top right. It always asks for
@@ -9335,17 +9407,19 @@ window.addEventListener("pageshow", function (e) {
 });
 
 var input = IA.PlayerInput.create({
-  clamp, camera, renderer, get softwareRenderer() { return softwareRenderer; }, isBound, atmosphere, hungerBy, updateChunkVisibility,
-  refreshLocalGround, player, setInputMode, places, S, parts, BUILD_ORDER, TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx,
-  get helpOpen() { return helpOpen; }, toggleHelp, get settingsOpen() { return settingsOpen; }, get bindingCapture() { return bindingCapture; },
-  captureBinding, toggleSettings, toggleInventory, toggleLogbook, costText, inDeepWater, equipTool, toast, get buildTab() { return buildMenu.buildTab; },
-  openBuildTab: buildMenu.openBuildTab, choosePart, stopPlacing, takeTool, drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick, refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim,
-  startBowDraw: hunting.startBowDraw, cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw, eat, closeFind, findOpen, toggleTorch, endFishing: angling.endFishing, tryBuild, MOVES,
-  get playerAction() { return playerAction; }, set playerAction(value) { playerAction = value; }, toggleBuild,
-  get openCabinet() { return openCabinet; }, closeStorage, footing, get menuChoices() { return menus.menuChoices; }, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
-  closeChoiceMenu: menus.closeChoiceMenu, interact, startGame, get restartDialogOpen() { return restartDialogOpen; }, openRestartDialog, closeRestartDialog,
-  get camDist() { return camDist; }, set camDist(value) { camDist = value; }, vesselAction, toggleRest, standUp, get climbing() { return climbing; },
-  get ownEyes() { return ownEyes; }
+  holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, get softwareRenderer() { return softwareRenderer; }, isBound, atmosphere,
+  hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts, BUILD_ORDER, TOOLS, TOOL_ORDER, initAudio, noiseBurst,
+  sfx, get helpOpen() { return helpOpen; }, toggleHelp, get settingsOpen() { return settingsOpen; }, get bindingCapture() { return bindingCapture; },
+  captureBinding, toggleSettings, toggleInventory, toggleLogbook, costText, inDeepWater, equipTool, toast,
+  get buildTab() { return buildMenu.buildTab; }, openBuildTab: buildMenu.openBuildTab, choosePart, stopPlacing, takeTool,
+  drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick, refreshHUD,
+  bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim, startBowDraw: hunting.startBowDraw,
+  cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw, eat, closeFind, findOpen, toggleTorch,
+  endFishing: angling.endFishing, tryBuild, MOVES, get playerAction() { return playerAction; }, set playerAction(value) { playerAction = value; },
+  toggleBuild, get openCabinet() { return openCabinet; }, closeStorage, footing, get menuChoices() { return menus.menuChoices; },
+  choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu, closeChoiceMenu: menus.closeChoiceMenu, interact, startGame,
+  get restartDialogOpen() { return restartDialogOpen; }, openRestartDialog, closeRestartDialog, get camDist() { return camDist; },
+  set camDist(value) { camDist = value; }, vesselAction, toggleRest, standUp, get climbing() { return climbing; }, get ownEyes() { return ownEyes; }
 });
 /* ================= Day / night ================= */
 /* ================= Weather ================= */
@@ -9659,13 +9733,18 @@ function standUp() {
 /** Write markup only when it changed: the browser lays out every write again. */
 var prompt = IA.InteractionPrompt.create({
   waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
-  updateActionSector, places, S, get holes() { return holes; }, workshops, parts, craftContext: home.craftContext, refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap, fishTrapSpot: home.fishTrapSpot,
-  STORAGE_WORDS, TOOLS, nearCampfire: crafting.nearCampfire, partName, placingAction, get mineSpots() { return mineSpots; }, rockFaceHere, pruneLeft,
-  get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, GAME_NAMES: hunting.GAME_NAMES, gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, nutsLeft, isPlantedAppleHole: apples.isPlantedAppleHole,
-  plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, frogAction, fishing: angling.fishing, castSpot: angling.castSpot, get openCabinet() { return openCabinet; },
-  nearestCabinet, absHours, nearestWindfall: felling.nearestWindfall, nearestBoulder: felling.nearestBoulder, barkStripsLeft: felling.barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree, holeAgeDays: pits.holeAgeDays,
-  holeFruitInfo: pits.holeFruitInfo, holeFruitReady: pits.holeFruitReady, digSpot: pits.digSpot, digBlockReason: pits.digBlockReason, trenchAction: pits.trenchAction, choiceMenuOpen: menus.choiceMenuOpen, actionsHere: menus.actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
-  get climbing() { return climbing; }
+  updateActionSector, places, S, get holes() { return holes; }, workshops, parts, craftContext: home.craftContext,
+  refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap, fishTrapSpot: home.fishTrapSpot, STORAGE_WORDS, TOOLS,
+  nearCampfire: crafting.nearCampfire, partName, placingAction, get mineSpots() { return mineSpots; }, rockFaceHere, pruneLeft,
+  get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, GAME_NAMES: hunting.GAME_NAMES,
+  gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, nutsLeft,
+  isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
+  appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, frogAction, fishing: angling.fishing, castSpot: angling.castSpot,
+  get openCabinet() { return openCabinet; }, nearestCabinet, absHours, nearestWindfall: felling.nearestWindfall,
+  nearestBoulder: felling.nearestBoulder, barkStripsLeft: felling.barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree,
+  holeAgeDays: pits.holeAgeDays, holeFruitInfo: pits.holeFruitInfo, holeFruitReady: pits.holeFruitReady, digSpot: pits.digSpot,
+  digBlockReason: pits.digBlockReason, trenchAction: pits.trenchAction, choiceMenuOpen: menus.choiceMenuOpen, actionsHere: menus.actionsHere,
+  nearestSleepSpot, freshWaterNear, drinkContext, get climbing() { return climbing; }
 });
 /* Trees and stones on the hill above do not matter down here. */
 /* Walk to a spot in short steps, so no thin wall is ever jumped over. */
@@ -10271,11 +10350,14 @@ function deathReason(fell) {
 }
 var climbing = IA.PlayerClimbing.create(THREE, {
   clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, forestStreamer, treeRegistry,
-  player, vineRocks, raisedFloorAt, get crags() { return crags; }, controlHeading, places, S, get holes() { return holes; }, standingHeight: home.standingHeight,
-  noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip, nutsLeft, pickNut, isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, appleKeyOf: apples.appleKeyOf, applesLeft: apples.applesLeft,
-  pickAllApples: apples.pickAllApples, get playerAction() { return playerAction; }, set playerAction(value) { playerAction = value; }, absHours, felledKey: felling.felledKey, treePartsOf: felling.treePartsOf,
-  choiceMenuOpen: menus.choiceMenuOpen, openChoiceMenu: menus.openChoiceMenu, menuChoiceButton: menus.menuChoiceButton, saveGame: saving.saveGame, get weatherNow() { return weatherNow; }, movePlayer, wishedDirection,
-  get landedWith() { return landedWith; }, set landedWith(value) { landedWith = value; }, get session() { return session; }
+  player, vineRocks, raisedFloorAt, get crags() { return crags; }, controlHeading, places, S, get holes() { return holes; },
+  standingHeight: home.standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip, nutsLeft, pickNut,
+  isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, appleKeyOf: apples.appleKeyOf,
+  applesLeft: apples.applesLeft, pickAllApples: apples.pickAllApples, get playerAction() { return playerAction; },
+  set playerAction(value) { playerAction = value; }, absHours, felledKey: felling.felledKey, treePartsOf: felling.treePartsOf,
+  choiceMenuOpen: menus.choiceMenuOpen, openChoiceMenu: menus.openChoiceMenu, menuChoiceButton: menus.menuChoiceButton, saveGame: saving.saveGame,
+  get weatherNow() { return weatherNow; }, movePlayer, wishedDirection, get landedWith() { return landedWith; },
+  set landedWith(value) { landedWith = value; }, get session() { return session; }
 });
 /** Puts the figure where the player is; on a wall it leans with the rock. */
 function showPlayer() {
@@ -10371,6 +10453,7 @@ function update(dt, tNow) {
   lookAtParts(dt);
   updateTorch(dt, tNow);
   prompt.nearestInteract();
+  stepHoldAction(moving.wants);
   orbitCam(dt, tNow, false);
   updateSky();
   var camWater = waterLevelAt(camera.position.x, camera.position.z);
@@ -10518,12 +10601,16 @@ var session = IA.MultiplayerSession.create(THREE, {
   boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale,
   palmTrees, trenches, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; },
   get beds() { return beds; }, get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, workshops, parts,
-  buildCampfire: home.buildCampfire, buildHut: home.buildHut, buildMat: home.buildMat, buildBed: home.buildBed, buildWell: home.buildWell, buildCabinet: home.buildCabinet, buildChest: home.buildChest, initAudio, refreshToolBelt, toast, refreshHUD, bowAim: hunting.bowAim,
-  bowDrawing: hunting.bowDrawing, remoteShot: hunting.remoteShot, palmNuts, showNuts, appleCrop: apples.appleCrop, isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, showApples: apples.showApples, showAllWildApples: apples.showAllWildApples,
-  get playerAction() { return playerAction; }, absHours, get deadwoodCut() { return felling.deadwoodCut; }, set deadwoodCut(value) { felling.deadwoodCut = value; },
-  deadwood: felling.deadwood, setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind, showReeds, farm, buildHole: pits.buildHole, leadRivers: pits.leadRivers, showTrenches: pits.showTrenches,
-  get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, startGame, saveGame: saving.saveGame, saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance,
-  gearBook: climbing.gearBook
+  buildCampfire: home.buildCampfire, buildHut: home.buildHut, buildMat: home.buildMat, buildBed: home.buildBed, buildWell: home.buildWell,
+  buildCabinet: home.buildCabinet, buildChest: home.buildChest, initAudio, refreshToolBelt, toast, refreshHUD, bowAim: hunting.bowAim,
+  bowDrawing: hunting.bowDrawing, remoteShot: hunting.remoteShot, palmNuts, showNuts, appleCrop: apples.appleCrop,
+  isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, showApples: apples.showApples,
+  showAllWildApples: apples.showAllWildApples, get playerAction() { return playerAction; }, absHours,
+  get deadwoodCut() { return felling.deadwoodCut; }, set deadwoodCut(value) { felling.deadwoodCut = value; }, deadwood: felling.deadwood,
+  setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind, showReeds, farm,
+  buildHole: pits.buildHole, leadRivers: pits.leadRivers, showTrenches: pits.showTrenches, get leavingPage() { return leavingPage; },
+  set leavingPage(value) { leavingPage = value; }, startGame, saveGame: saving.saveGame, saveNum: saving.saveNum, applySave: saving.applySave,
+  stance: input.stance, gearBook: climbing.gearBook
 });
 /* ================= Main loop ================= */
 await loadStep(97, "Spielstand wird geladen …");

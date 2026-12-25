@@ -9,7 +9,7 @@
 
   function create(game) {
     var {
-      clamp, camera, renderer, isBound, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
+      holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
       BUILD_ORDER, TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
       costText, inDeepWater, equipTool, toast, openBuildTab, choosePart, stopPlacing, takeTool, drawMinimap, toggleMap, setWaypoint, mapClick,
       refreshHUD, bowAim, bowDrawing, canBowAim, startBowDraw, cancelBowDraw, releaseBowDraw, eat, closeFind, findOpen, toggleTorch, endFishing,
@@ -92,7 +92,7 @@
         }
         return;
       }
-      if (isBound("interact", e.code)) interact();
+      if (isBound("interact", e.code)) { holdPress("key"); interact(); armHold(); }
       else if (isBound("choice", e.code)) openActionMenu();
       else if (isBound("eat", e.code)) eat();
       else if (isBound("drink", e.code)) { if (parts.chosen) parts.turn(); else vesselAction(); }
@@ -131,12 +131,14 @@
     });
     window.addEventListener("keyup", function (e) {
       keys[e.code] = false;
+      if (isBound("interact", e.code)) holdRelease("key");
       if (isBound("interact", e.code) && typeof bowAim !== "undefined" &&
           bowDrawing() && bowAim.source === "key") releaseBowDraw();
     });
     /* Without focus no keyup arrives; release everything. */
     window.addEventListener("blur", function () {
       keys = {};
+      InselAdventure.HoldAction.releaseAll(holdState);
       if (typeof bowAim !== "undefined") cancelBowDraw(true);
     });
 
@@ -278,10 +280,10 @@
     var padVec = { x: 0, y: 0 }, padButtons = [];
     function pollGamepad(dt) {
       padVec.x = 0; padVec.y = 0;
-      if (!navigator.getGamepads || S.mode !== "playing") return;
+      if (!navigator.getGamepads || S.mode !== "playing") { holdRelease("pad"); return; }
       var pad = null, pads = navigator.getGamepads();
       for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
-      if (!pad) return;
+      if (!pad) { holdRelease("pad"); return; }
       function axis(n) {
         var v = pad.axes[n] || 0;
         return Math.abs(v) < 0.18 ? 0 : v;
@@ -289,7 +291,9 @@
       var lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
       var pressed = pad.buttons.map(function (b) { return !!(b && b.pressed); });
       if (lx || ly || rx || ry || pressed.some(Boolean)) setInputMode("gamepad");
-      if (document.body.classList.contains("dialogOpen")) { padButtons = pressed; return; }
+      if (document.body.classList.contains("dialogOpen")) {
+        holdRelease("pad"); padButtons = pressed; return;
+      }
       padVec.x = lx; padVec.y = ly;
       if (rx || ry) look(rx * dt * 430, ry * dt * 300);
       function tapped(n) { return pressed[n] && !padButtons[n]; }
@@ -297,7 +301,8 @@
           canBowAim()) startBowDraw("pad");
       else if (typeof bowAim !== "undefined" && !pressed[7] && bowDrawing() &&
           bowAim.source === "pad") releaseBowDraw();
-      if (tapped(0)) interact();
+      if (pressed[0]) holdPress("pad"); else holdRelease("pad");
+      if (tapped(0)) { interact(); armHold(); }
       else if (tapped(1)) {
         if (typeof bowAim !== "undefined" && bowDrawing()) cancelBowDraw();
         else jump();
@@ -360,22 +365,30 @@
       openRestartDialog();
       initAudio();
     });
+    var btnActHandled = false;   // pointerdown acted; the click is spent
     $("btnAct").addEventListener("pointerdown", function (e) {
       initAudio();
-      if (typeof bowAim !== "undefined" && canBowAim() &&
-          S.nearAction && S.nearAction.kind === "shoot") {
-        startBowDraw("touch");
-        e.preventDefault();
+      btnActHandled = true;
+      holdPress("touch");
+      if (canBowAim() && S.nearAction && S.nearAction.kind === "shoot") {
+        startBowDraw("touch");   // the bow hold-draw, unchanged
+        InselAdventure.HoldAction.stop(holdState);
+      } else {
+        interact();
+        armHold();   // keeping the button down repeats the work
       }
+      e.preventDefault();
     });
     ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
       $("btnAct").addEventListener(ev, function () {
+        holdRelease("touch");
         if (typeof bowAim !== "undefined" && bowDrawing() &&
             bowAim.source === "touch") releaseBowDraw();
       });
     });
     $("btnAct").addEventListener("click", function () {
       initAudio();
+      if (btnActHandled) { btnActHandled = false; return; }
       /* The hold already drew and loosed; the click after it is spent. */
       if (typeof bowAim !== "undefined" &&
           performance.now() - bowAim.releasedAt < 350) return;

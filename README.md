@@ -598,7 +598,12 @@ A felled or storm-fallen tree, and old deadwood, lie as a trunk that
 is worked segment by segment with the axe or the saw (`E`): every
 cut removes one visible segment (the trunk, its branches and its
 collision capsule shorten; the crown goes first) and yields wood,
-until only the stump remains. Segment count and yield scale with
+until only the stump remains. Holding `E` (the touch action button,
+gamepad `A`) repeats work such as sawing, chopping, hammering and
+gathering while a valid target of the same kind stays in reach with
+the same tool; releasing, switching tools, opening a dialog or
+walking stops it, and a denied repeat (exhausted, target gone)
+latches off until the next press. The bow's hold-draw is unchanged. Segment count and yield scale with
 tree size and species; the saw yields one extra wood per segment
 and costs less stamina. Remaining segments persist in the autosave
 and across chunk streaming; the tree regrows after three days as
@@ -1130,8 +1135,13 @@ npx eslint@9.39.5 .
 node tools/smoke.js
 ```
 
-The last one starts the real game in a browser, plays a little, saves, reloads and
-fails on any error; it needs `npm install --no-save playwright` once.
+```bash
+node tools/smoke-multiplayer.js
+```
+
+The last two start the real game in a browser: one plays a little, saves, reloads
+and fails on any error, the other lets two games play together. They need
+`npm install --no-save playwright` once.
 
 All scripts are classic scripts (no modules, no build step). A runtime
 summary is available in the browser console and as
