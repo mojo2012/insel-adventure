@@ -265,7 +265,8 @@ Done or settled later:
 
 ### WebGPU
 
-Decision: not now, worth another look later. WebGPU replaces WebGL as the way to
+In progress behind `?renderer=webgpu`; status and next steps are in
+`docs/webgpu.md`. WebGPU replaces WebGL as the way to
 the graphics card; the game itself stays JavaScript and Three.js
 (`WebGPURenderer`).
 
@@ -281,15 +282,14 @@ Advantages:
 
 Against it:
 
-- Our own shaders (ground, rock, water, haze, shadows, wind, fading) are GLSL
-  patches of Three.js materials. All have to be written again as node
-  materials (TSL).
+- Our own shaders are GLSL patches of Three.js materials. They are translated
+  while the game starts, which takes time and has to keep up with Three.js.
 - The expected gain is small while pixels are the limit: a frame takes about
   8 ms of CPU out of 40 ms on the slow Mac, and shading a pixel costs the same.
 - Older browsers and devices still need the WebGL fallback, so both have to be
   tested.
 
-- [ ] First do the cheaper steps under "Performance audit findings".
+- [ ] Finish the open points in `docs/webgpu.md`, measure, then decide.
 - [ ] Then a small trial: one forest chunk with culling on the graphics card,
       measured on the slow Mac, before anything is converted.
 

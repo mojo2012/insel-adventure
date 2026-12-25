@@ -12,17 +12,27 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var wanted = /[?&]renderer=webgpu\b/.test(global.location ? global.location.search : "");
 
+  /** The same address, asking for no renderer. */
+  function withoutChoice(href) {
+    var url = new URL(href);
+    url.searchParams.delete("renderer");
+    return url.href;
+  }
+
   var WebGpu = {
     active: wanted,
     renderer: null,
+    withoutChoice: withoutChoice,
     /** Loads the game: tag is the script element of game-app.js as text. */
     start: function (tag) {
       var doc = global.document;
       if (!wanted) { doc.write(tag); return; }
       var THREE = global.THREE;
       InselAdventure.WebGpuMaterials.fillGaps(THREE);
-      var renderer = WebGpu.renderer = new THREE.WebGPURenderer({ antialias: false, alpha: false, forceWebGL: /[?&]backend=webgl\b/.test(global.location.search) });
+      var renderer = WebGpu.renderer = new THREE.WebGPURenderer({ antialias: false, alpha: false });
       renderer.init().then(function () {
+        /* Without WebGPU Three.js would imitate it with WebGL; our own WebGL picture is the better one. */
+        if (!renderer.backend.isWebGPUBackend) { global.location.replace(withoutChoice(global.location.href)); return; }
         var script = doc.createElement("script");
         script.src = /src="([^"]+)"/.exec(tag)[1];
         doc.body.appendChild(script);

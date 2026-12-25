@@ -258,7 +258,9 @@
       }
       return node;
     }
-    variable(name, type) { return this.T.property(type, name + "_" + (++this.count)); }
+    /** GLSL does not allow two underscores next to each other. */
+    unique(name) { return name.replace(/_+$/, "") + "_" + (++this.count); }
+    variable(name, type) { return this.T.property(type, this.unique(name)); }
     keep(type, value) { var v = this.variable("t", type); v.assign(value); return v; }
     declare(d, scope) {
       if (d.size) throw new Error("GLSL: no local arrays: " + d.name);
@@ -303,7 +305,7 @@
       var d = s.start.k === "declare" && s.start.list[0], u = s.until, self = this;
       if (returns(s.body)) throw new Error("GLSL: return inside a loop");
       if (!d || u.k !== "binary" || u.a.name !== d.name || s.step.k !== "assign" || s.step.op !== "+=" || !s.step.value.value) throw new Error("GLSL: only for (int i = a; i < b; i += c)");
-      var name = d.name + "_" + (++this.count);
+      var name = this.unique(d.name);
       this.T.Loop({ start: this.eval(d.init, scope), end: this.eval(u.b, scope), type: d.type, condition: u.op, update: s.step.value.value, name: name }, function (at) {
         var inside = Object.create(scope);
         inside[d.name] = at[name];
