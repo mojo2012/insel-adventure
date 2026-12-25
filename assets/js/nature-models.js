@@ -1044,7 +1044,7 @@
       (textures && textures.worldSize) || 1;
     var detail = options.detail == null ?
       (textures && textures.detail != null ? textures.detail : 2) : options.detail;
-    var key = "rock-v4-" + amount + "-d" + detail + (environment ? "-env" : "");
+    var key = "rock-v5-" + amount + "-d" + detail + (environment ? "-env" : "");
     return patch(material, key, function (shader) {
       shader.uniforms.uRockSurface = { value: surface };
       shader.uniforms.uRockMask = { value: mask };
@@ -1138,12 +1138,12 @@
           "    vec3 rockW = rockWeights(worldN);",
           "    /* Walls and slopes are many tiles wide: bent coordinates and,",
           "       further off, the broad pattern hide the repetition. */",
-          "    vec3 rockBend = (1.0 - uRockObject) * (0.9 * sin(vRockPos.yzx * 0.31 + vRockPos.zxy * 0.17) +",
-          "      0.5 * sin(vRockPos.zxy * 0.83 + vRockPos.yzx * 0.29 + 2.0));",
+          "    vec3 rockBend = (1.0 - uRockObject) * (0.9 * sin(vRockPos.yzx * 0.17 + vRockPos.zxy * 0.09) +",
+          "      0.22 * sin(vRockPos.zxy * 0.61 + vRockPos.yzx * 0.29 + 2.0));",
           "    vec3 rockFinePos = (vRockPos + rockBend + rockOffset) / 2.75;",
-          "    float rockFar = (1.0 - uRockObject) * smoothstep(0.012, 0.055, max(length(dFdx(vRockPos)), length(dFdy(vRockPos))) / 2.75);",
+          "    float rockFar = smoothstep(0.012, 0.055, max(length(dFdx(vRockPos)), length(dFdy(vRockPos))) / 2.75);",
           "    float rockMacroTile = mix(15.0, clamp(vRockScale * 4.6, 1.7, 15.0), uRockObject);",
-          "    vec3 rockMacroPos = (vRockPos.yzx + rockBend.zxy * 2.6 + rockOffset.zxy * 1.37) / rockMacroTile + 0.173;",
+          "    vec3 rockMacroPos = (vRockPos.yzx + rockBend.zxy * 1.6 + rockOffset.zxy * 1.37) / rockMacroTile + 0.173;",
           "    vec4 rockFineSurface = rockTriplanar(uRockSurface, rockFinePos, rockW);",
           "    vec3 rockFineRelief;",
           "    vec4 rockFineMask = rockMaskSample(rockFinePos, rockW, rockFineRelief);",
@@ -1170,7 +1170,10 @@
           "    rockSeedTint = mix(rockSeedTint, vec3(0.93, 0.99, 0.91), smoothstep(0.72, 0.95, seedC) * 0.25);",
           "    rockSeedTint = mix(vec3(1.0), rockSeedTint, uRockObject);",
           "    vec3 rockAlbedo = rockBaseDiffuse * rockMineral * 1.08;",
-          "    rockAlbedo *= mix(vec3(1.0), rockMacroMineral, 0.20);",
+          "    /* On mountains the broad pattern takes over where the fine one blurs. */",
+          "    float rockBroad = rockFar * (1.0 - uRockObject);",
+          "    rockAlbedo *= mix(vec3(1.0), rockMacroMineral, 0.20 + 0.50 * rockBroad);",
+          "    rockAlbedo *= 1.0 - rockBroad * 0.45 * smoothstep(0.50, 0.18, rockMacroSurface.a);",
           "    rockAlbedo *= rockSeedTint;",
           "    rockAlbedo *= mix(vec3(1.0), rockMicroSurface.rgb * 2.0, 0.15 * rockDetailFade);",
           "",
@@ -1180,8 +1183,9 @@
           "      seedA * 1.6 * uRockObject + sin(vRockPos.x * 0.018 + vRockPos.z * 0.013) * 0.65;",
           "    float rockStrata = 0.5 + 0.5 * sin(rockStrataPhase * 3.14159);",
           "    float rockStrataBand = smoothstep(0.16, 0.84, rockStrata);",
-          "    /* Layers thinner than a pixel would shimmer on far mountains. */",
-          "    float rockStrataNear = 1.0 - smoothstep(0.12, 0.45, fwidth(vRockPos.y) * 0.40);",
+          "    /* Layers thinner than a pixel would shimmer on far mountains; on gentle",
+          "       slopes they would look like ripples in sand. */",
+          "    float rockStrataNear = (1.0 - smoothstep(0.12, 0.45, fwidth(vRockPos.y) * 0.40)) * max(uRockObject, smoothstep(0.62, 0.40, worldN.y));",
           "    rockStrataBand = mix(0.5, rockStrataBand, rockStrataNear);",
           "    float rockStrataLine = rockStrataNear * smoothstep(0.055, 0.0, abs(fract(rockStrataPhase + 0.5) - 0.5));",
           "    rockAlbedo *= 0.96 + rockStrataBand * 0.07;",
@@ -1252,7 +1256,7 @@
           "",
           "    /* Relief normal from the height slope; moss softens it, distance",
           "       fades it so far cliffs do not shimmer. */",
-          "    rockReliefWorld = (rockFineRelief * 0.42 + rockMacroRelief * 0.07) *",
+          "    rockReliefWorld = (rockFineRelief * 0.42 + rockMacroRelief * (0.07 + 0.55 * rockBroad)) *",
           "      (0.34 + 0.66 * rockDetailFade) * bare * (1.0 - rockMoss * 0.55);",
           "  }",
           "}"].join("\n");
