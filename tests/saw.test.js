@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const IA = require("../assets/js/core.js");
-const { Catalogs, CabinetStorage, LogRules, StarterKit } = IA;
+const { Catalogs, LogRules, StarterKit } = IA;
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("the saw is a queueable tool on the belt (key 6)", () => {

@@ -16,7 +16,7 @@
   "use strict";
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof require === "function" && !InselAdventure.MathUtils) require("./core.js");
-  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
   function source(seed) { return InselAdventure.SeededRandom.source(seed); }
 
   function block(x0, x1, y0, y1, z0, z1, turn, dip) {

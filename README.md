@@ -1073,7 +1073,23 @@ Three.js dependency and can be tested in Node.
 - `assets/three.min.js` — bundled Three.js (MIT-licensed,
   © Three.js Authors), the only dependency
 
-Run the domain tests with `node --test` (Node 18+, no dependencies).
+Every push runs three checks (`.github/workflows/checks.yml`); run them before
+you push. The game itself needs neither npm nor a build:
+
+```bash
+(cd tests && node --test *.test.js)
+```
+
+```bash
+npx eslint@9.39.5 .
+```
+
+```bash
+node tools/smoke.js
+```
+
+The last one starts the real game in a browser, plays a little, saves, reloads and
+fails on any error; it needs `npm install --no-save playwright` once.
 
 All scripts are classic scripts (no modules, no build step). A runtime
 summary is available in the browser console and as

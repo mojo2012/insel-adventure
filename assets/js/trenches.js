@@ -400,7 +400,7 @@
       var cover = new Float32Array(count * 3), soft = new Uint8Array(count * 4);
       keys.forEach(function (key, n) {
         var cx = key % s, cz = Math.floor(key / s), a = cz * row + cx, corners = [a, a + 1, a + row, a + row + 1];
-        for (var k = 0; k < indices.length; k++) index[n * indices.length + k] = indices[k] + v;
+        for (var m = 0; m < indices.length; m++) index[n * indices.length + m] = indices[m] + v;
         for (var z = 0; z < W; z++) for (var x = 0; x < W; x++, v++) {
           var gx = cx * N + x, gz = cz * N + z, fx = x / N, fz = z / N, depth = t.depth(gx, gz), dug = smooth(0.02, 0.22, Math.abs(depth));
           /* The same triangles as the coarse ground, so nothing shows where they meet. */

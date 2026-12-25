@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { ReedBeds, ReedMat } = require("../assets/js/reeds.js");
-const { Catalogs, CabinetStorage, SeaLifeRules, GameState } = globalThis.InselAdventure;
+const { Catalogs, CabinetStorage, SeaLifeRules } = globalThis.InselAdventure;
 
 test("a clump gives reeds once and grows back after three days", () => {
   const beds = new ReedBeds();

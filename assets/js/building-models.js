@@ -9,7 +9,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var MeshTools = InselAdventure.MeshTools, Grid = InselAdventure.BuildingGrid, mix = InselAdventure.MathUtils.lerp;
+  var Grid = InselAdventure.BuildingGrid, mix = InselAdventure.MathUtils.lerp;
   var C = Grid.CELL, H = C / 2, TOP = Grid.STOREY - Grid.SLAB, IN = H - 0.09, RISE = Grid.RISE, LIFT = 0.10;
   var DOOR = Grid.DOOR_W / 2, DOOR_H = Grid.DOOR_H, WIN = { x: 0.6, y0: 1.0, y1: 2.1 };
   /* Poles with bark, sawn boards, dark timber. */

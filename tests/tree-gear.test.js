@@ -109,7 +109,7 @@ test("a ladder on a rock face leads over the edge and down again, without slippi
 });
 
 test("on a high face ladders stand on one another", () => {
-  const { world, book, wallAt, find } = onSlope(13), wall = SlopeSurface.find(world, -0.5, 0, 1, 0, false);
+  const { world, book, find } = onSlope(13), wall = SlopeSurface.find(world, -0.5, 0, 1, 0, false);
   book.set("w1", "ladder", TreeGear.ladderOnRock(wall, world.ground, null), 1);
   let way = find(-0.4, 5).surface, count = 1;
   while (!way.leadsUp && count < 8) {

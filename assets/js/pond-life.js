@@ -17,7 +17,7 @@
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof require === "function" && !InselAdventure.SeededRandom) require("./core.js");
-  var MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+  var MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   var CELL = 24;            // metres; at most one colony of lilies per cell
   var BACK_HOURS = 24;      // a caught frog is replaced after a day

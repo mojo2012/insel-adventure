@@ -275,8 +275,8 @@
       /* Clods rolled off the heap, some fell back into the pit. */
       var clods = new Soup();
       for (i = 0; i < (options.loose ? 34 : 70); i++) {
-        var a = r() * 6.283, d = i < 7 ? r() * 0.4 : RADIUS * (1.02 + r() * 1.25), px = Math.cos(a) * d, pz = Math.sin(a) * d, size = 0.012 + r() * r() * r() * 0.055;
-        var shade = (i < 7 ? 0.4 : 0.75) + r() * 0.3, pebble = r() < 0.18;
+        var a = r() * 6.283, d = i < 7 ? r() * 0.4 : RADIUS * (1.02 + r() * 1.25); px = Math.cos(a) * d, pz = Math.sin(a) * d, size = 0.012 + r() * r() * r() * 0.055;
+        shade = (i < 7 ? 0.4 : 0.75) + r() * 0.3; var pebble = r() < 0.18;
         clod(clods, r, [px, ground(px, pz) + shape.open(px, pz) + size * 0.4 + 0.01, pz], size, (pebble ? [0.44, 0.42, 0.38] : clay).map(function (c) { return c * shade; }));
       }
       var crumbs = clods.mesh(THREE, surface);

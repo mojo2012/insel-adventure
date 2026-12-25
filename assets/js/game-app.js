@@ -145,7 +145,7 @@ function coastalPalmBandAt(x, z) {
 
 IA.Atmosphere.install(THREE);   // before any material exists
 var scene = new THREE.Scene();
-var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, Math.max(9000, D(6200)));
+var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, Math.max(9000, D(6200)));
 /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
 /* A canvas without alpha: soft leaf edges must not let the page shine through.
    Three.js always asks for one with alpha, so the context is made here. */
@@ -153,10 +153,10 @@ var renderer = (function () {
   var canvas = document.createElement("canvas"), antialias = /[?&]graphics=low\b/.test(window.location.search);
   return new THREE.WebGLRenderer({ canvas: canvas, antialias: antialias, context: canvas.getContext("webgl2", { alpha: false, antialias: antialias, stencil: false }) || undefined });
 })();
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(window.innerWidth, window.innerHeight);
 /* A small screen, not merely a narrow window. */
 var phone = Math.min(screen.width, screen.height) < 700;
-renderer.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, innerWidth, innerHeight));
+renderer.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, window.innerWidth, window.innerHeight));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 /* Software rendering (preview environments without a GPU) is extremely slow: fewer pixels, no shadows, coarser terrain mesh, shorter part view distances and thinner meadow cards there. Tree completeness, density and crowns are unchanged; real GPU devices keep full quality. */
@@ -464,8 +464,8 @@ await loadStep(20, "Küste, Berge und Flüsse …");
       if (vdist < VOLCANO.crater * 1.7) {
         c.lerp(cAsh, smooth(VOLCANO.crater * 1.7, VOLCANO.crater * 0.5, vdist) * 0.55);
       }
-      var streak = 0.5 + 0.5 * Math.sin(Math.atan2(z - VOLCANO.z, x - VOLCANO.x) * 23 + vdist * 0.02);
-      c.lerp(cRockDark, vf * streak * 0.30);
+      var ash = 0.5 + 0.5 * Math.sin(Math.atan2(z - VOLCANO.z, x - VOLCANO.x) * 23 + vdist * 0.02);
+      c.lerp(cRockDark, vf * ash * 0.30);
     }
     if (h > -0.28 && h < 0.38) c.lerp(cFoam, 0.5);
     var v = 0.92 + n * 0.13;
@@ -7859,7 +7859,6 @@ function refreshToolBelt() {
 /* Category tabs (Alle / Nahrung / Materialien / Werkzeuge /
    Baustoffe / Sonstiges). Unknown items - rare bonus materials
    and hunted meat - have no slot at all until first found. */
-var INV_ITEMS = IA.ItemCatalog.allEntries();
 var INV_SLOTS = 48;
 var invTab = "all";
 var invSelected = "coconut";
@@ -13092,7 +13091,6 @@ function cutBark(tree) {
       ageFactor: tree.ageFactor || 1, cuts: state.cuts
     }, { knife: S.tools.knife, stamina: S.stamina, now: absHours() });
     if (!result.ok) return;
-    state.cuts = state.cuts;   // cutBark appended in place
     tire(result.stamina);
     S.inv.birchBark = (S.inv.birchBark || 0) + result.bark;
     bumpChip("birchBark");
@@ -16265,10 +16263,10 @@ $("btnWaypointClear").addEventListener("click", function (e) {
 });
 
 window.addEventListener("resize", function () {
-  camera.aspect = innerWidth / innerHeight;
+  camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  if (!softwareRenderer) atmosphere.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, innerWidth, innerHeight));
-  renderer.setSize(innerWidth, innerHeight);
+  if (!softwareRenderer) atmosphere.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, window.innerWidth, window.innerHeight));
+  renderer.setSize(window.innerWidth, window.innerHeight);
   drawMinimap();
 });
 

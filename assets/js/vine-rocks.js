@@ -321,7 +321,8 @@
     InselAdventure.NatureModels.creaseNormals(THREE, g, 0.70);
     /* Strata bands in warm and cool stone, moss on ledges, the top, the
        shaded side and in the fissures, pale lichen on bare faces. */
-    var at = g.attributes.position, nor = g.attributes.normal, col = new Float32Array(at.count * 3);
+    at = g.attributes.position;
+    var nor = g.attributes.normal, col = new Float32Array(at.count * 3);
     for (i = 0; i < at.count; i++) {
       var y = at.getY(i), ang = Math.atan2(at.getZ(i), at.getX(i));
       var layer = y * 0.42 + 0.9 * around(rock.seed + 2, ang, y * 0.1, 1, 1.4);

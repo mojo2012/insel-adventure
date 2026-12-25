@@ -4,7 +4,7 @@ const assert = require("node:assert");
 require("../assets/js/core.js");
 require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
-const { GameConfig, TerrainModel, NoiseField } = require("../assets/js/terrain-model.js");
+const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const { CaveField, SolidBoxes } = require("../assets/js/interiors.js");
 
 const plans = place => place.kind === "cliffCave" ? place.room : place.kind === "mine" ? "mine" : ["", "crack", "tomb", "pool"][place.index];

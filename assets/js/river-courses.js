@@ -231,7 +231,7 @@
 
     /** A smooth line with a bed that only falls: [{ x, z, bed, prog }], a point every STEP metres. */
     course(way, stream) {
-      var t = this.land.trenches, nodes = way.nodes, intake = stream.from, line = nodes.map(function (n) { return { x: n.x, z: n.z, bed: 0 }; }), end = way.end, self = this;
+      var nodes = way.nodes, intake = stream.from, line = nodes.map(function (n) { return { x: n.x, z: n.z, bed: 0 }; }), end = way.end, self = this;
       if (intake.river) {
         var s = intake.river.stations[Math.round(intake.i)];
         line.unshift({ x: mix(line[0].x, s.x, 0.35), z: mix(line[0].z, s.z, 0.35), bed: 0 });

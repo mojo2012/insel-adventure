@@ -16,7 +16,7 @@ test("an error page of the server is no newer build", () => {
 });
 test("the file written by the hook is understood", () => {
   const text = fs.readFileSync(path.join(__dirname, "../assets/js/build-info.js"), "utf8"), window = {};
-  new Function("window", text)(window);
+  require("node:vm").runInNewContext(text, { window: window });
   assert.equal(newest(window.InselBuilds).number, numberIn(text));
   assert.match(label(newest(window.InselBuilds)), /^Build \d+ · \d\d\.\d\d\.\d{4} \d\d:\d\d$/);
 });
