@@ -5,7 +5,9 @@
  * digs, its cells are divided into N x N small ones that remember how deep the
  * ground was dug and how high water stands. Water enters where a trench cuts
  * into a river or lake, runs along as far as the bottom lies below it, and
- * never rises above the lowest bank beside it. Trenches is pure logic and runs
+ * never rises above the lowest bank beside it. Earth can be heaped up too, for
+ * a dam, and a river that finds a new course (river-courses.js) washes out its
+ * bed in the same small cells. Trenches is pure logic and runs
  * without Three.js; view() draws the dug ground and the water.
  */
 (function (global) {
@@ -13,6 +15,7 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var N = 16, SIZE = N * N;
   var MAX_DEPTH = 1.8, BITE = 0.75, BLADE = 1.3;   // metres: deepest trench, one stroke, its radius
+  var HIGHEST = 2.5, HEAP = 1.9;                  // metres: highest dam, radius of one stroke for it
   var MOST = 300;                                 // cells of the height grid that may be dug up
   var DRY = -1e4, FILM = 0.02, FREEBOARD = 0.06, RISE = 0.5, RIM = 4;
 
@@ -25,25 +28,31 @@
       this.step = land.size / land.segments;
       this.fine = this.step / N;
       this.row = land.segments * N + 1;
-      this.rivers = new Map();    // natural water at small points; it never changes
+      this.rivers = new Map();    // rivers and lakes at small points
       this.reset();
     }
     reset() {
       this.cells = new Map();
+      this.mine = 0;              // cells that somebody dug in or heaped earth on
       this.open = new Set();      // grid cells that are no longer plain ground
       this.dug = [];              // small points deeper than nothing
       this.moving = false;        // water still rises or falls
     }
     get size() { return this.open.size; }
-    get full() { return this.cells.size >= MOST; }
+    get full() { return this.mine >= MOST; }
 
     /* ---------- Small points ---------- */
     cellOf(gx, gz) { return (gz >> 4) * this.land.segments + (gx >> 4); }
     slot(gx, gz) { return (gz & 15) * N + (gx & 15); }
     depth(gx, gz) {
       var cell = this.cells.get(this.cellOf(gx, gz));
-      return cell ? cell.depth[this.slot(gx, gz)] / 100 : 0;
+      if (!cell) return 0;
+      var slot = this.slot(gx, gz);
+      return (Math.max(cell.depth[slot], cell.bed ? cell.bed[slot] : 0) - (cell.heap ? cell.heap[slot] : 0)) / 100;
     }
+    /** Only what the shovel took away, and what it heaped up. */
+    dugAt(gx, gz) { var cell = this.cells.get(this.cellOf(gx, gz)); return cell ? cell.depth[this.slot(gx, gz)] / 100 : 0; }
+    heapAt(gx, gz) { var cell = this.cells.get(this.cellOf(gx, gz)); return cell && cell.heap ? cell.heap[this.slot(gx, gz)] / 100 : 0; }
     x(gx) { return gx * this.fine - this.land.size / 2; }
     /** Ground before anybody dug, on the triangles of the coarse grid. */
     plain(gx, gz) {
@@ -51,7 +60,7 @@
       var h = this.land.heights, a = iz * (s + 1) + ix, b = h[a + 1], c = h[a + s + 1];
       return fx + fz <= 1 ? h[a] + (b - h[a]) * fx + (c - h[a]) * fz : h[a + s + 2] + (c - h[a + s + 2]) * (1 - fx) + (b - h[a + s + 2]) * (1 - fz);
     }
-    floor(gx, gz) { return this.plain(gx, gz) - this.depth(gx, gz); }
+    floor(gx, gz, own) { return this.plain(gx, gz) - (own ? this.dugAt(gx, gz) : this.depth(gx, gz)); }
     /** Height of the water on a small point, or DRY. */
     level(gx, gz) {
       var cell = this.cells.get(this.cellOf(gx, gz));
@@ -102,6 +111,8 @@
     /* ---------- Shovel ---------- */
     /** One stroke; returns the changed grid cells, empty when nothing gives any more. */
     dig(x, z) {
+      var heap = this.heapAt(Math.round((x + this.land.size / 2) / this.fine), Math.round((z + this.land.size / 2) / this.fine));
+      if (heap > 0.05) return this.shape(x, z, HEAP, function (high, d) { var left = high - BITE * 1.2 * (1 - smooth(0.6, 1, d)); return left < 0.05 ? 0 : left; }, true);
       return this.shape(x, z, BLADE, function (depth, d, plain) {
         var share = 1 - smooth(0.35, 1, d);
         /* Never below the sea: there every hole would be part of it. */
@@ -115,17 +126,27 @@
         return left < 0.05 ? 0 : left;
       });
     }
-    shape(x, z, r, rule) {
+    /** Heap earth up to a height above sea level: a dam. */
+    heap(x, z, top) {
+      return this.shape(x, z, HEAP, function (high, d, plain) {
+        var share = 1 - smooth(0.5, 1, d);
+        return Math.max(high, Math.min(high + BITE * 1.2 * share, HIGHEST * share, (top - plain) * Math.min(1, share * 1.6)));
+      }, true);
+    }
+    /** rule(now, share of the radius, plain ground) gives the new depth, or with up the new height of the heap. */
+    shape(x, z, r, rule, up) {
       var self = this, touched = new Set();
       this.inReach(x, z, r, function (gx, gz, d) {
-        var key = self.cellOf(gx, gz), cell = self.cells.get(key), slot = self.slot(gx, gz), old = cell ? cell.depth[slot] : 0;
+        var key = self.cellOf(gx, gz), cell = self.cells.get(key), slot = self.slot(gx, gz), old = !cell ? 0 : !up ? cell.depth[slot] : cell.heap ? cell.heap[slot] : 0;
         var now = Math.round(Math.max(0, rule(old / 100, d, self.plain(gx, gz))) * 100);
         if (now === old) return;
-        if (!cell) {
+        if (!cell || !cell.mine) {
           if (self.full) return;
-          cell = self.make(key);
+          cell = cell || self.make(key);
+          cell.mine = true; self.mine++;
         }
-        cell.depth[slot] = now;
+        if (up && !cell.heap) cell.heap = new Uint8Array(SIZE);
+        (up ? cell.heap : cell.depth)[slot] = now;
         touched.add(key);
       });
       touched.forEach(function (key) { self.cells.get(key).rev++; });
@@ -133,9 +154,45 @@
       return this.around(touched);
     }
     make(key) {
-      var cell = { depth: new Uint8Array(SIZE), level: new Float32Array(SIZE).fill(DRY), goal: new Float32Array(SIZE).fill(DRY), rev: 0 };
+      var cell = { depth: new Uint8Array(SIZE), level: new Float32Array(SIZE).fill(DRY), goal: new Float32Array(SIZE).fill(DRY), rev: 0, mine: false, heap: null, bed: null };
       this.cells.set(key, cell);
       return cell;
+    }
+    /** The grid cells around a point are no longer plain ground. */
+    expose(key, gx, gz) {
+      var s = this.land.segments, left = !(gx & 15) && gx, up = !(gz & 15) && gz;
+      this.open.add(key);
+      if (left) this.open.add(key - 1);
+      if (up) this.open.add(key - s);
+      if (left && up) this.open.add(key - s - 1);
+    }
+    /** Running water deepens a point of its bed. */
+    wash(gx, gz, depth, touched) {
+      var key = this.cellOf(gx, gz), cell = this.cells.get(key) || this.make(key), slot = this.slot(gx, gz), now = Math.min(250, Math.round(depth * 100));
+      cell.bed = cell.bed || new Uint8Array(SIZE);
+      if (now <= cell.bed[slot]) return;
+      cell.bed[slot] = now;
+      this.expose(key, gx, gz);
+      touched.add(key);
+    }
+    /** All washed out beds are gone; returns their cells. */
+    clearBeds() {
+      var self = this, touched = new Set();
+      this.cells.forEach(function (cell, key) {
+        if (!cell.bed) return;
+        cell.bed = null;
+        touched.add(key);
+        if (!cell.mine) self.cells.delete(key);
+      });
+      return touched;
+    }
+    /** Small points with earth heaped on them. */
+    heaped() {
+      var out = [], s = this.land.segments;
+      this.cells.forEach(function (cell, key) {
+        for (var i = 0; cell.heap && i < SIZE; i++) if (cell.heap[i] > 10) out.push({ gx: key % s * N + (i & 15), gz: Math.floor(key / s) * N + (i >> 4) });
+      });
+      return out;
     }
     /** A cell shares its borders: whatever changes in one is seen in its neighbours too. */
     around(keys) {
@@ -153,13 +210,13 @@
         var x0 = key % s * N, z0 = Math.floor(key / s) * N;
         for (var i = 0; i < SIZE; i++) {
           cell.goal[i] = DRY;
-          if (!cell.depth[i]) { cell.level[i] = DRY; continue; }
+          if (!cell.depth[i]) cell.level[i] = DRY;
+          if (!cell.depth[i] && !(cell.heap && cell.heap[i]) && !(cell.bed && cell.bed[i])) continue;
           var dx = i & 15, dz = i >> 4, gx = x0 + dx, gz = z0 + dz, plain = self.plain(gx, gz);
-          self.open.add(key);
-          if (!dx && x0) self.open.add(key - 1);
-          if (!dz && z0) self.open.add(key - s);
-          if (!dx && !dz && x0 && z0) self.open.add(key - s - 1);
-          var point = { cell: cell, slot: i, gx: gx, gz: gz, plain: plain, floor: plain - cell.depth[i] / 100, spring: false, found: DRY };
+          self.expose(key, gx, gz);
+          /* Where a river runs through, the water is its own. */
+          if (!cell.depth[i] || cell.bed && cell.bed[i] > 5) { cell.level[i] = DRY; continue; }
+          var point = { cell: cell, slot: i, gx: gx, gz: gz, plain: plain, floor: self.floor(gx, gz), spring: false, found: DRY };
           at.set(gz * self.row + gx, point);
           dug.push(point);
         }
@@ -264,11 +321,12 @@
     }
 
     /* ---------- Saving ---------- */
-    /** [cell, revision, depths]: also what was filled in again, so that others hear of it. */
+    /** [cell, revision, depths, heaps]: also what was filled in again, so that others hear of it. */
     serialize() {
-      return Array.from(this.cells, function (entry) {
-        var depth = entry[1].depth;
-        return [entry[0], entry[1].rev, depth.some(Boolean) ? global.btoa(String.fromCharCode.apply(null, depth)) : ""];
+      function text(values) { return values && values.some(Boolean) ? global.btoa(String.fromCharCode.apply(null, values)) : ""; }
+      return Array.from(this.cells).filter(function (entry) { return entry[1].mine; }).map(function (entry) {
+        var heap = text(entry[1].heap), out = [entry[0], entry[1].rev, text(entry[1].depth)];
+        return heap ? out.concat(heap) : out;
       });
     }
     /** Takes over what is newer than the own state; returns the changed cells. */
@@ -276,18 +334,24 @@
       var self = this, touched = new Set(), last = this.land.segments * this.land.segments;
       (Array.isArray(list) ? list : []).slice(0, MOST).forEach(function (entry) {
         if (!Array.isArray(entry) || !Number.isInteger(entry[0]) || entry[0] < 0 || entry[0] >= last || !Number.isInteger(entry[1]) || typeof entry[2] !== "string") return;
-        var cell = self.cells.get(entry[0]), text = "";
-        if (cell && cell.rev > entry[1] || !cell && self.full) return;
-        try { text = global.atob(entry[2]); } catch (e) { return; }
-        if (text && text.length !== SIZE) return;
-        var both = !!cell && cell.rev === entry[1], changed = false;
+        var cell = self.cells.get(entry[0]), text = "", high = "";
+        if (cell && cell.mine && cell.rev > entry[1] || !(cell && cell.mine) && self.full) return;
+        try { text = global.atob(entry[2]); high = typeof entry[3] === "string" ? global.atob(entry[3]) : ""; } catch (e) { return; }
+        if (text && text.length !== SIZE || high && high.length !== SIZE) return;
+        var both = !!cell && cell.mine && cell.rev === entry[1], changed = false;
         cell = cell || self.make(entry[0]);
+        if (!cell.mine) { cell.mine = true; self.mine++; }
+        if (high && !cell.heap) cell.heap = new Uint8Array(SIZE);
         cell.rev = entry[1];
         for (var i = 0; i < SIZE; i++) {
           var depth = text ? Math.min(MAX_DEPTH * 100, text.charCodeAt(i)) : 0;
           /* Two players at the same time: both have dug. */
           if (both) depth = Math.max(depth, cell.depth[i]);
           if (depth !== cell.depth[i]) { cell.depth[i] = depth; changed = true; }
+          if (!cell.heap) continue;
+          var heap = high ? Math.min(HIGHEST * 100, high.charCodeAt(i)) : 0;
+          if (both) heap = Math.max(heap, cell.heap[i]);
+          if (heap !== cell.heap[i]) { cell.heap[i] = heap; changed = true; }
         }
         if (changed) touched.add(entry[0]);
       });
@@ -295,11 +359,11 @@
       return this.around(touched);
     }
   }
-  Trenches.N = N; Trenches.DRY = DRY; Trenches.MAX_DEPTH = MAX_DEPTH; Trenches.BLADE = BLADE;
+  Trenches.HEAP = HEAP; Trenches.N = N; Trenches.DRY = DRY; Trenches.MAX_DEPTH = MAX_DEPTH; Trenches.BLADE = BLADE;
 
   /* ---------- Presentation ---------- */
 
-  var TILE = 88;                       // grid cells drawn together, as in the ground mesh
+  var TILE = 11, GROUND = 88;          // grid cells drawn together here, and in the ground mesh
   var EARTH = [0.098, 0.068, 0.041];   // freshly dug, linear
 
   /**
@@ -315,7 +379,7 @@
       var a = z * W + x;
       indices.push(a, a + W, a + 1, a + 1, a + W, a + W + 1);
     }
-    function tileOf(key) { return Math.floor(Math.floor(key / s) / TILE) * 1000 + Math.floor(key % s / TILE); }
+    function tileOf(key) { return Math.floor(Math.floor(key / s) / TILE) * 10000 + Math.floor(key % s / TILE); }
     function mesh(geometry, material, order) {
       var made = new THREE.Mesh(geometry, material);
       made.renderOrder = order;
@@ -337,7 +401,7 @@
         var cx = key % s, cz = Math.floor(key / s), a = cz * row + cx, corners = [a, a + 1, a + row, a + row + 1];
         for (var k = 0; k < indices.length; k++) index[n * indices.length + k] = indices[k] + v;
         for (var z = 0; z < W; z++) for (var x = 0; x < W; x++, v++) {
-          var gx = cx * N + x, gz = cz * N + z, fx = x / N, fz = z / N, depth = t.depth(gx, gz), dug = smooth(0.02, 0.22, depth);
+          var gx = cx * N + x, gz = cz * N + z, fx = x / N, fz = z / N, depth = t.depth(gx, gz), dug = smooth(0.02, 0.22, Math.abs(depth));
           /* The same triangles as the coarse ground, so nothing shows where they meet. */
           var w = fx + fz <= 1 ? [1 - fx - fz, fx, fz, 0] : [0, 1 - fz, 1 - fx, fx + fz - 1];
           position[v * 3] = t.x(gx); position[v * 3 + 1] = t.plain(gx, gz) - depth; position[v * 3 + 2] = t.x(gz);
@@ -439,7 +503,7 @@
       },
       /** Far away the coarse ground covers the trenches. */
       show: function (visible) {
-        tiles.forEach(function (made, id) { made.visible = visible(id % 1000, Math.floor(id / 1000)); });
+        tiles.forEach(function (made, id) { made.visible = visible(Math.floor(id % 10000 * TILE / GROUND), Math.floor(Math.floor(id / 10000) * TILE / GROUND)); });
       },
       reset: function () {
         t.reset();

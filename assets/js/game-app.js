@@ -995,6 +995,7 @@ class InstanceBatcher {
     return entry;
   }
   write(entry, factor) {
+    entry.factor = factor;
     this.dummy.position.set(entry.x + (entry.ox || 0), entry.y, entry.z + (entry.oz || 0));
     this.dummy.quaternion.copy(entry.q);
     var f = entry.gone ? 0.0001 : factor == null ? 1 : Math.max(factor, 0.0001);
@@ -1497,6 +1498,7 @@ class ForestStreamer {
     return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
   }
   excluded(x, z) {
+    if (riverCourses && riverCourses.streams.length && riverCourses.inStream(x, z, 0.3)) return true;
     if (typeof oldPaths !== "undefined" && oldPaths && oldPaths.keepsFree(x, z)) return true;
     if (typeof crags !== "undefined" && crags && crags.near(x, z, 1.4)) return true;
     for (var i = 0; i < this.exclusions.length; i++) {
@@ -1897,6 +1899,9 @@ class ForestStreamer {
   rebuildLoaded() { this.rebuild(Object.keys(this.chunks)); }
   addExclusion(x, z, r) {
     this.exclusions.push({ x: x, z: z, r: r });
+    this.rebuildAround(x, z, r);
+  }
+  rebuildAround(x, z, r) {
     var affected = [];
     var self = this;
     Object.keys(this.chunks).forEach(function (key) {
@@ -4822,12 +4827,26 @@ var filledPits = terrain.fillRiverPits();
    world was laid out with the planned levels; from here on these count. */
 terrain.riverSurface = new IA.RiverSurface(RIVERS.map(function (rv) {
   return { path: rv.path, dry: rv.dry, joins: rv.joins, halfAt: function (p) { return terrain.riverChannelHalfWidth(riverInfo(p.x, p.z)); } };
-}), { ground: function (x, z) { return terrain.naturalHeightAt(x, z); }, lakes: LAKES });
+}), { ground: groundH, lakes: LAKES });
 /* Trenches dug with the shovel, and the river water that runs into them (trenches.js). */
 var trenches = terrain.trenches = new IA.Trenches({
   heights: terrainHeights, segments: TERRAIN_SEG, size: TERRAIN_SIZE,
   water: function (x, z) { return terrain.naturalWaterAt(x, z) || null; }
 });
+/* Rivers led away through a trench or held back by a dam (river-courses.js). */
+var riverCourses = new IA.RiverCourses({
+  surface: terrain.riverSurface, trenches: trenches, lakes: LAKES,
+  blocked: function (x, z) { return rockNear(x, z, 0.5) || !!crags && crags.near(x, z, 0.5) || siteTaken(x, z, 1.5) || parts.near(x, z, 2.5) || fixtures.apart(x, z) < 1.8; },
+  /* Roots and big stones hold the ground: the water washes around them. */
+  firm: function (x, z) {
+    var key = Math.round(x * 8) * 1e5 + Math.round(z * 8), firm = firmGround.get(key);
+    if (firm === undefined) {
+      firm = rockNear(x, z, 0.8) || crags.near(x, z, 0.8) || siteTaken(x, z, 1) ? 1 : 1 - smooth(0.5, 2, fixtures.apart(x, z));
+      firmGround.set(key, firm);
+    }
+    return firm || (parts.bases.length && parts.near(x, z, 1.5) ? 1 : 0);
+  }
+}), riverView = null, fixtures = null, firmGround = new Map();
 /* Log bridges at the fords, from bank to bank (log-bridge.js). */
 var logBridges = [];
 [[365, 1040, 360, -130], [-850, 1180, 380, -50], [1560, -610, 130, -200], [-1240, 620, 360, 140]].forEach(function (ford) {
@@ -4907,19 +4926,30 @@ function stoneFloorAt(x, z, y) {
 })();
 
 /* The rivers as they flow and fall (waterfall.js), with their stones. */
-var waterCourse = IA.WaterCourse.create(THREE, IA.WaterCourse.plan(terrain.riverSurface.rivers, {
+var riverStones = {
   ground: groundH,
   free: function (x, z, r) {
     var free = !siteTaken(x, z, r) && !bridgeNear(x, z, r + 2.5) && trailDist(x, z) > 3 + r;
     collisionGrid.near(x, z, function (c) { if (!c.soft && IA.CollisionGrid.distance(c, x, z) < r * 0.6) free = false; });
     return free;
   }
-}), {
+}, riverLook = {
   water: waterLook, ground: groundH, quality: function () { return softwareRenderer ? "low" : atmosphere.quality; },
   reducedMotion: reducedMotion, wind: { value: new THREE.Vector2(1, 0.4) }, rockMaterial: nature.rockMaterial(0x6f6b62, H(118), { mossScale: 0.45 })
+}, riverGroup = new THREE.Group();
+scene.add(riverGroup);
+riverView = IA.RiverCourses.view(THREE, {
+  courses: riverCourses, group: riverGroup,
+  /* The stones lie where they are, also in a bed that fell dry; a new course has none yet. */
+  build: function (stations, isNew) {
+    return IA.WaterCourse.create(THREE, IA.WaterCourse.plan([{ stations: stations }], isNew ? { ground: groundH, free: function () { return false; } } : riverStones), Object.assign({ stream: isNew }, riverLook));
+  }
 });
-scene.add(waterCourse.group);
-waterCourse.plan.stones.forEach(function (q, i) {
+riverCourses.arrange();
+riverView.refresh();
+var riverbedStones = [];
+riverView.shown.forEach(function (made) { riverbedStones = riverbedStones.concat(made.course.plan.stones); });
+riverbedStones.forEach(function (q, i) {
   addInstance("rock", q.x, q.y, q.z, qEuler(q.tilt, q.turn, q.tilt * 0.6), q.sx, q.sy, q.sz, WET_STONE_COLS[i % WET_STONE_COLS.length]);
 });
 
@@ -5283,6 +5313,50 @@ var crags = null;
   Object.keys(treeGrid).forEach(function (key) { treeGrid[key] = treeGrid[key].filter(function (tree) { return !tree.removed; }); });
 })();
 forestStreamer.natural = forestStreamer.exclusions.length;
+/* What stands and lies on the ground from the beginning. Rivers on a new course
+   run around the trees and big rocks; smaller things sink with the river bed. */
+fixtures = (function () {
+  var CELL = 8, solid = new Map(), loose = new Map();
+  function put(map, x, z, what) {
+    var key = Math.floor(z / CELL) * 10000 + Math.floor(x / CELL);
+    if (map.has(key)) map.get(key).push(what); else map.set(key, [what]);
+  }
+  collisionGrid.colliders.forEach(function (c) {
+    if (c.soft || c.built || c.rock && c.ax != null && c.r < 1) return;
+    /* A copy: what gets felled or smashed later still counts, as in every other game. */
+    var kept = { x: c.x, z: c.z, r: c.r, ax: c.ax, az: c.az, bx: c.bx, bz: c.bz }, reach = c.r + (c.ax == null ? 0 : Math.hypot(c.bx - c.ax, c.bz - c.az) / 2) + 2.1;
+    for (var x = Math.floor((c.x - reach) / CELL); x <= Math.floor((c.x + reach) / CELL); x++) {
+      for (var z = Math.floor((c.z - reach) / CELL); z <= Math.floor((c.z + reach) / CELL); z++) put(solid, x * CELL, z * CELL, kept);
+    }
+  });
+  instanceBatcher.pending({ rock: 1, reed: 1, shrub: 1, berry: 1, log: 1, coconut: 1 }).forEach(function (entry) { if (!entry.dropped) put(loose, entry.x, entry.z, entry); });
+  return {
+    /** Metres to the nearest of them, 9 where none is near. */
+    apart: function (x, z) {
+      return (solid.get(Math.floor(z / CELL) * 10000 + Math.floor(x / CELL)) || []).reduce(function (d, c) { return Math.min(d, IA.CollisionGrid.distance(c, x, z)); }, 9);
+    },
+    /** Let everything in these cells of the ground lie on the bed of the river. */
+    settle: function (keys) {
+      var size = TERRAIN_SIZE / TERRAIN_SEG, seen = new Set();
+      keys.forEach(function (key) {
+        var x0 = key % TERRAIN_SEG * size - TERRAIN_SIZE / 2, z0 = Math.floor(key / TERRAIN_SEG) * size - TERRAIN_SIZE / 2;
+        for (var x = Math.floor(x0 / CELL); x <= Math.floor((x0 + size) / CELL); x++) for (var z = Math.floor(z0 / CELL); z <= Math.floor((z0 + size) / CELL); z++) seen.add(z * 10000 + x);
+      });
+      seen.forEach(function (key) {
+        (loose.get(key) || []).forEach(function (entry) {
+          var sunk = Math.max(0, trenches.depthAt(entry.x, entry.z)), by = sunk - (entry.sunk || 0);
+          if (Math.abs(by) < 0.02) return;
+          entry.sunk = sunk;
+          entry.y -= by;
+          if (entry.collider) entry.collider.sunk = sunk;
+          var rock = entry.hammerRock;
+          if (rock) rock.y0 -= by;
+          if (entry.mesh) writeEntry(entry, entry.factor);
+        });
+      });
+    }
+  };
+})();
 await loadStep(90, "Insel wird fertiggestellt …");
 finalizeInstances();
 updateBoulderVisibility(SPAWN.x, SPAWN.z);
@@ -7810,11 +7884,11 @@ function invItemInfo(type) {
   else if (type === "saltedFish") desc = "Mit Salz haltbar gemacht. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank — macht aber durstig. Essen gegen Hunger.";
   else if (type === "saltedMeat") desc = "Mit Salz haltbar gemacht. Macht deutlich satter als rohes Fleisch und hält als Vorrat im Schrank — macht aber durstig. Essen gegen Hunger.";
   else if (type === "coal") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Schwarze Kohle — Brennstoff für Schmelzofen und Schmiede. Im Schrank einlagerbar.";
-  else if (type === "brick") desc = "Im Schmelzofen aus Lehm gebrannt (2 Lehm + 1 Holz, Holzkohle oder Kohle = 2 Ziegel, mit Holzkohle 3). Baustoff für Fundamente und Wände aus Stein (Taste B, Bauteile). Im Schrank einlagerbar.";
+  else if (type === "brick") desc = "Im Schmelzofen aus Lehm gebrannt (2 Lehm + 1 Holz, Holzkohle oder Kohle = 2 Ziegel, mit Holzkohle 3). Baustoff für Fundamente und Wände aus Stein (Taste B, Bauen). Im Schrank einlagerbar.";
   else if (type === "charcoal") desc = "In der Köhlerei aus Holz verkohlt (3 Holz = 2 Holzkohle). Heißer Brennstoff: im Schmelzofen gibt er einen Ziegel mehr, in der Schmiede schmilzt er Erz. Im Schrank einlagerbar.";
   else if (type === "ironBar") desc = "In der Schmiede aus 2 Eisenerz geschmolzen. Mit einem Kupferbarren schmiedest du daraus 4 Metallteile. Im Schrank einlagerbar.";
   else if (type === "copperBar") desc = "In der Schmiede aus 2 Kupfererz geschmolzen. Mit einem Eisenbarren schmiedest du daraus 4 Metallteile. Im Schrank einlagerbar.";
-  else if (type === "metalParts") desc = "Am Amboss der Schmiede aus Eisen- und Kupferbarren geschmiedet (ergibt 4). Beschläge für Türen, Böden und Treppen aus Stein (Taste B, Bauteile). Im Schrank einlagerbar.";
+  else if (type === "metalParts") desc = "Am Amboss der Schmiede aus Eisen- und Kupferbarren geschmiedet (ergibt 4). Beschläge für Türen, Böden und Treppen aus Stein (Taste B, Bauen). Im Schrank einlagerbar.";
   else if (type === "quartz") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Ein klarer Quarzkristall. Im Schrank einlagerbar.";
   else if (type === "ironOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Rostrotes Eisenerz. Im Schrank einlagerbar.";
   else if (type === "copperOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Kupfererz mit grünen Adern. Im Schrank einlagerbar.";
@@ -8028,6 +8102,7 @@ function syncDiscoveries(day) {
   if (storagesOf("chest").length) recordDiscovery("milestone", "chest", "Kiste gebaut", day);
   if (huts.some(function (h) { return h.kind === "hut"; })) recordDiscovery("milestone", "hut", "Hütte gebaut", day);
   if (huts.some(function (h) { return h.kind === "house"; })) recordDiscovery("milestone", "house", "Haus gebaut", day);
+  if (parts.hasRoof()) recordDiscovery("milestone", "ownHouse", "Eigenes Haus gebaut", day);
   if (wells.length) recordDiscovery("milestone", "well", "Brunnen gebaut", day);
   if (furnaces.length) recordDiscovery("milestone", "furnace", "Schmelzofen gebaut", day);
   if ((S.inv.brick || 0) > 0) recordDiscovery("recipe", "brick", "Ziegel gebrannt", day);
@@ -8445,7 +8520,7 @@ function completeCraftJob(job) {
         : job.type === "arrow"
           ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) hältst du E gedrückt, zielst durch die Augen der Figur und lässt zum Schießen los."
           : job.type === "brick"
-            ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauteile)."
+            ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauen)."
             : job.type === "charcoal"
               ? "2 Holzkohle fertig! Heißer Brennstoff für Schmelzofen und Schmiede."
               : job.type === "ironBar"
@@ -8453,7 +8528,7 @@ function completeCraftJob(job) {
                 : job.type === "copperBar"
                   ? "Kupferbarren fertig! Mit einem Eisenbarren schmiedest du daraus Metallteile."
                   : job.type === "metalParts"
-                    ? "4 Metallteile fertig! Für Türen, Böden und Treppen aus Stein (Taste B, Bauteile)."
+                    ? "4 Metallteile fertig! Für Türen, Böden und Treppen aus Stein (Taste B, Bauen)."
                     : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
                     : IA.CookRules.isCooked(job.type)
                       ? (made > 1 ? made + "× " : "") + IA.Catalogs.recipes[job.type].label + " fertig! Iss es warm (Taste I) oder lagere es im Schrank ein."
@@ -8803,8 +8878,8 @@ function objectives() {
     { text: "Baue einen Räucherofen (6 Stein, 6 Holz, 3 Lehm, Hammer nötig) und räuchere Fisch, Fleisch oder Krebse über Holz- oder Holzkohlerauch — geräuchert macht deutlich satter und hält als Vorrat im Schrank", prog: "", done: (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) > 0 },
     { text: "Flechte eine Fischreuse (4 Äste, 4 Schilf — Taste B, Versorgung), lege sie im Flachwasser aus und leere sie später mit E; baue nahe am Meer eine Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz) und siede Salz, um Fisch und Fleisch zu salzen", prog: "", done: (S.inv.saltedFish || 0) + (S.inv.saltedMeat || 0) > 0 },
     { text: "Lege ein Feld an: Hacke mit Q wählen, mit E umackern, Körner säen und reifes Getreide mit der Sense (Q) ernten", prog: "", done: (S.inv.grain || 0) > 5 || farm.cells.size > 0 },
-    { text: "Baue eine Hütte, ein Haus oder dein eigenes Bauwerk mit Dach (Hammer nötig)", prog: "", done: huts.length > 0 || parts.hasRoof() },
-    { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
+    { text: "Baue dein eigenes Haus aus Bauteilen: Fundament, Wände und ein Dach (Hammer nötig, Taste B, Bauen)", prog: "", done: huts.length > 0 || parts.hasRoof() },
+    { text: "Überlebe die Nacht — schlafe im Bett oder auf der Matte, am besten unter deinem Dach", prog: "", done: S.day > 1 },
     { text: "Baue mit dem Hammer (3) an einer steilen Felswand Felsen ab — selten gibt es Kohle, Erze oder sogar Gold", prog: "", done: IA.ItemCatalog.RARE.some(function (t) { return (S.inv[t] || 0) > 0; }) },
     { text: "Schleiche dich geduckt (C) an und jage mit Speer (8) oder Bogen (7) einen Hirsch, ein Wildschwein oder einen Leguan; zerlege die Beute mit dem Messer und brate das Fleisch am Lagerfeuer", prog: "", done: (S.inv.roast || 0) > 0 || S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },
     { text: "Grille am Lagerfeuer einen Fang am Stock oder brate ihn in der Pfanne — aus Fisch, Fleisch und Steinpilz wird die Inselpfanne", prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && IA.CookRules.isCooked(d.key); }) },
@@ -8842,14 +8917,12 @@ function costHtml(cost) {
 var BUILD_TABS = [
   { id: "tools", label: "Werkzeuge",
     intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme, Bogen (7) spannt bei gedrücktem E und zielt in Egoperspektive mit Marker in der Bildmitte, Loslassen schießt, Speer (8) stößt und wirft, Sichel (9) schneidet Schilf und Gras; Handschaufel, Machete, Bandsäge, Hacke und Sense wählst du mit Q (durchwechseln), im Inventar oder hier per Antippen. Mit der Hacke ackerst du ein Feld um und säst Körner, mit der Sense erntest du reifes Getreide und mähst hohes Gras. Die ganz großen, uralten Riesenbäume lassen sich nur mit der Bandsäge fällen. Äste schneidest du mit der Machete von lebenden Bäumen. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
-  { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
-    intro: "Das durchsichtige Bauwerk zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
-  { id: "parts", label: "Bauteile",
+  { id: "parts", label: "Bauen",
     intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E oder „Bauen“. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "chest", "cabinet"],
     intro: "Das durchsichtige Möbelstück zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer, für die Kiste nicht. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
-  { id: "supplies", label: "Versorgung", buildings: ["fire", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
-    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank. Eine Fischreuse (4 Äste, 4 Schilf) legst du im Flachwasser von Meer, Fluss oder See aus — sie fängt von selbst, Schwimmer und Stange markieren sie, mit E leerst du sie und mit G reparierst oder packst du sie ein. In der Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz, nahe am Meer bauen) kochst du Meerwasser mit 1 Holz oder 1 Holzkohle zu 2 Salz ein; mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält im Schrank." }
+  { id: "supplies", label: "Versorgung", buildings: ["fire", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
+    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, ein Brunnen (Hammer und Schaufel nötig), dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank. Eine Fischreuse (4 Äste, 4 Schilf) legst du im Flachwasser von Meer, Fluss oder See aus — sie fängt von selbst, Schwimmer und Stange markieren sie, mit E leerst du sie und mit G reparierst oder packst du sie ein. In der Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz, nahe am Meer bauen) kochst du Meerwasser mit 1 Holz oder 1 Holzkohle zu 2 Salz ein; mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält im Schrank." }
 ];
 var buildTab = "tools";
 var buildPanelSignature = "";
@@ -9350,6 +9423,18 @@ function drawMinimap() {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(mapBase, 0, 0, W, W);
+  /* Rivers the player led away: dry beds first, then the new courses. */
+  if (riverCourses.changed) [true, false].forEach(function (dry) {
+    riverCourses.pieces.forEach(function (p) {
+      if (dry ? !p.goal : !p.stream) return;
+      ctx.beginPath();
+      p.stations.forEach(function (at, i) { if (i <= p.limit) ctx.lineTo(C + at.x * scale, C + at.z * scale); });
+      ctx.lineWidth = (dry ? 4 : 2.4) * W / 380;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.strokeStyle = dry ? "#b08d57" : "#2f9cc4";
+      ctx.stroke();
+    });
+  });
   function dot(x, z, r, color, stroke) {
     ctx.beginPath();
     ctx.arc(C + x * scale, C + z * scale, r * u, 0, Math.PI * 2);
@@ -9357,12 +9442,17 @@ function drawMinimap() {
     ctx.fill();
     if (stroke) { ctx.lineWidth = 2.5 * u; ctx.strokeStyle = stroke; ctx.stroke(); }
   }
+  var written = [];   // places of the names so far: none covers another
   function label(x, z, text, dy) {
     ctx.font = "800 " + Math.round(15 * u) + "px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 4 * u;
     ctx.strokeStyle = "rgba(8,28,36,.85)";
-    var lx = C + x * scale, ly = C + z * scale + (dy || -14) * u;
+    var lx = C + x * scale, wide = ctx.measureText(text).width / 2 + 4 * u, ly = [dy || -14, -34, -54, -74].map(function (off) { return C + z * scale + off * u; }).filter(function (y) {
+      return !written.some(function (w) { return Math.abs(w.x - lx) < w.wide + wide && Math.abs(w.y - y) < 18 * u; });
+    })[0];
+    if (ly === undefined) return;
+    written.push({ x: lx, y: ly, wide: wide });
     ctx.strokeText(text, lx, ly);
     ctx.fillStyle = "#fff7e0";
     ctx.fillText(text, lx, ly);
@@ -9388,6 +9478,10 @@ function drawMinimap() {
     dot(h.x, h.z, h.kind === "house" ? 8 : 6.5,
       h.kind === "house" ? "#e6d9bd" : "#f0e7d3", "#75543a");
     if (expanded) label(h.x, h.z, h.kind === "house" ? "Dein Haus" : "Deine Hütte");
+  });
+  parts.houses().forEach(function (h) {
+    dot(h.x, h.z, 8, "#e6d9bd", "#75543a");
+    if (expanded) label(h.x, h.z, "Dein Haus");
   });
   wells.forEach(function (w) { dot(w.x, w.z, 6, "#4fc3e8", "#e8f7fd"); });
   cabinets.forEach(function (c) { dot(c.x, c.z, c.kind === "chest" ? 4.5 : 5.5, "#a06a3a", "#fff2d8"); });
@@ -11099,7 +11193,7 @@ function castSpot() {
   if (!S.tools.rod || S.tools.equipped !== "rod" || S.swimming || S.resting) return null;
   if (coastDist(S.px, S.pz) < 0.90 && !inLake(S.px, S.pz, 42)) {
     var ri = riverInfo(S.px, S.pz);
-    if (!ri || ri.dry || ri.dist > 26) return null;
+    if ((!ri || ri.dry || ri.dist > 26) && !riverCourses.inStream(S.px, S.pz, 14)) return null;
   }
   var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
   var best = null;
@@ -11254,7 +11348,7 @@ function updateFishing(dt, tNow) {
   pos.needsUpdate = true;
 }
 
-var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, chest: 2.8, hut: 7.8, house: 10.2, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
+var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, chest: 2.8, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
 var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, chest: 1.0, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1, saltPan: 2.0 };
 function buildSpot(key) {
   var inside = IA.Catalogs.buildings[key] && ["mat", "bed", "chest", "cabinet"].indexOf(key) >= 0 && floorSpot(key);
@@ -11299,8 +11393,7 @@ function spotValid(spot, key) {
     if (sh < minH) minH = sh;
     if (sh > maxH) maxH = sh;
   }
-  var maxDiff = (key === "hut" || key === "house") ? 2.6 : 1.5;
-  if (maxH - minH > maxDiff) return false;
+  if (maxH - minH > 1.5) return false;
   if (groundSlope(spot.x, spot.z) > 0.72) return false;
   if (forestStreamer.hasTreeWithin(spot.x, spot.z, radius + 1.1)) return false;
   /* Do not build into other buildings, holes, rocks or trees. */
@@ -11352,14 +11445,14 @@ function tryBuild(key) {
   if (b.hammer && !S.tools.hammer) missingTools.push("Hammer (" + costText(TOOLS.hammer.cost) + ")");
   if (b.shovel && !S.tools.shovel) missingTools.push("Schaufel (" + costText(TOOLS.shovel.cost) + ")");
   if (missingTools.length) {
-    toast("Für " + (key === "bed" ? "ein Bett" : key === "hut" ? "eine Hütte"
+    toast("Für " + (key === "bed" ? "ein Bett"
         : key === "cabinet" ? "einen Schrank"
         : key === "well" ? "einen Brunnen"
         : key === "furnace" ? "einen Schmelzofen"
         : key === "kiln" ? "eine Köhlerei"
         : key === "forge" ? "eine Schmiede"
         : key === "smokehouse" ? "einen Räucherofen"
-        : key === "saltPan" ? "eine Salzsiedepfanne" : "ein Haus") +
+        : "eine Salzsiedepfanne") +
       " brauchst du noch: " + missingTools.join(" und ") +
       ". Stelle die Werkzeuge im Reiter „Werkzeuge“ her.");
     sfx.denied();
@@ -13484,16 +13577,42 @@ function digBlockReason(spot, opts) {
   var kind = IA.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
   return kind ? DIG_BLOCK_REASONS[kind] : null;
 }
+/** Forest trees in the way are carried off. */
+function clearStreamBeds() {
+  riverCourses.streams.forEach(function (s) {
+    var step = IA.RiverCourses.STEP, from = s.cleared || 0, to = s.front >= s.length ? s.length : Math.floor(s.front / 45) * 45;
+    if (to <= from) return;
+    s.cleared = to;
+    if (to - from > 150) { forestStreamer.rebuildLoaded(); return; }
+    var p = s.path[Math.min(s.path.length - 1, Math.round((from + to) / 2 / step))];
+    forestStreamer.rebuildAround(p.x, p.z, (to - from) / 2);
+  });
+}
 /** What the shovel does; pressing its key again takes the next. */
 var SHOVEL_MODES = [
   { name: "Loch graben", told: "Schaufel: Loch graben." },
   { name: "Graben ziehen", told: "Schaufel: Graben ziehen. Vom Fluss oder See aus läuft Wasser hinein." },
-  { name: "Graben zuschütten", told: "Schaufel: Graben zuschütten." }
+  { name: "Erde aufschütten", told: "Schaufel: Erde aufschütten. Schließt Gräben und staut im Fluss das Wasser." }
 ];
 var shovelMode = 0;
+/** How high a dam can grow here: a little above the water, or null where none can stand. */
+function damTop(spot) {
+  var surface = terrain.riverSurface, there = surface.locate(spot.x, spot.z, 2.2) || riverCourses.inStream(spot.x, spot.z, 1) && surface.nearest(surface.grid, spot.x, spot.z, 2);
+  if (!there || there.level < 0.6 || LAKES.some(function (l) { return Math.hypot(l.x - spot.x, l.z - spot.z) < l.r && terrain.naturalHeightAt(spot.x, spot.z) < l.level; })) return null;
+  return there.level + 0.45;
+}
+function heapUnder(spot) { return trenches.depthAt(spot.x, spot.z) < -0.05; }
 /** Why no trench can be dug or filled in here, or null. */
 function trenchBlockReason(spot, filling) {
-  if (filling) return trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) ? null : "Hier ist kein Graben zum Zuschütten.";
+  if (filling) {
+    if (trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0)) return null;
+    if (bridgeNear(spot.x, spot.z, 2)) return "Unter der Brücke kannst du nichts aufschütten.";
+    if (S.swimming) return "Hier ist das Wasser zu tief für einen Damm.";
+    if (damTop(spot) === null) return "Aufschütten kannst du nur in einem Graben oder im Fluss.";
+    if (trenches.full) return "Mehr Erde kannst du nicht bewegen. Mach zuerst einen Graben oder Damm rückgängig.";
+    return groundH(spot.x, spot.z) > damTop(spot) - 0.06 ? "Höher wird der Damm hier nicht. Schütte daneben weiter auf." : null;
+  }
+  if (heapUnder(spot)) return null;
   if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
   if (S.swimming || terrain.naturalWaterAt(spot.x, spot.z) > 0) return "Im Wasser kannst du nicht graben. Beginne am Ufer.";
   if (trenches.full) return "Mehr Gräben kannst du nicht ziehen. Schütte zuerst einen zu.";
@@ -13510,10 +13629,29 @@ function trenchBlockReason(spot, filling) {
   collisionGrid.near(x, z, function (c) { if (IA.CollisionGrid.distance(c, x, z) < 0.7) taken = true; });
   return taken ? "Hier liegt oder wächst etwas im Weg." : null;
 }
+/** The rivers find their way anew; adds the ground they changed to the cells in changed. */
+function leadRivers(changed, tell) {
+  var before = riverCourses.streams.length, dams = riverCourses.dams.length;
+  riverCourses.solve().forEach(function (key) { changed.add(key); });
+  riverView.refresh();
+  trenches.rivers.clear();
+  trenches.survey();
+  if (!tell) return;
+  if (riverCourses.streams.length > before) { toast("Das Wasser bricht durch und sucht sich einen neuen Weg!"); sfx.splash(); }
+  else if (riverCourses.dams.length > dams) toast(riverCourses.dams.some(function (d) { return d.held; }) ? "Der Damm hält. Das alte Flussbett fällt trocken." : "Der Fluss staut sich und rinnt über den Damm. Mit einem Graben oberhalb leitest du ihn um.");
+}
+/** No trenches, no dams: the island as it was. */
+function forgetRivers() {
+  var keys = Array.from(trenches.cells.keys());
+  riverCourses.reset(); riverCourses.arrange(); riverView.refresh();
+  trenches.reset();
+  fixtures.settle(keys);
+}
 /** Everything that follows from changed trenches. */
 function showTrenches(keys, everywhere) {
   if (!keys.size) return;
   trenchView.refresh(keys);
+  fixtures.settle(keys);
   updateGroundTiles(camera.position.x, camera.position.z);
   if (everywhere) { grass.refresh(); tallGrassView.refresh(); }
   else { grass.refresh(S.px, S.pz, 6); tallGrassView.refresh(S.px, S.pz, 6); }
@@ -13526,10 +13664,12 @@ function digTrench() {
   setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
   beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
     if (trenchBlockReason(spot, filling)) return;
-    var changed = filling ? trenches.fill(spot.x, spot.z) : trenches.dig(spot.x, spot.z);
+    var dam = filling && !(trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
+    var changed = !filling ? trenches.dig(spot.x, spot.z) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
     if (!changed.size) { toast(filling ? "Hier ist schon alles zu." : "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne."); return; }
     S.stamina = clamp(S.stamina - 2, 0, 100);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
+    leadRivers(changed, true);
     showTrenches(changed);
     if (!filling && !S.announced.trench) {
       S.announced.trench = true;
@@ -13547,12 +13687,30 @@ function trenchAction(act) {
 }
 /** Water runs, and fields beside a full trench grow half as fast again. */
 var irrigatedAt = null;
+var riverWait = 0;
 function runTrenches(dt) {
   trenchView.update(dt);
+  riverWait += dt;
+  if (riverWait > 0.1) {
+    var opened = riverCourses.flow(Math.min(riverWait, 0.5));
+    riverWait = 0;
+    if (opened) {
+      riverView.move();
+      if (opened.size) {
+        trenches.rivers.clear(); trenches.survey();
+        showTrenches(opened, riverCourses.streams.some(function (s) {
+          var p = s.path[Math.min(s.path.length - 1, Math.round(s.front / IA.RiverCourses.STEP))];
+          return s.front < s.length && Math.hypot(p.x - S.px, p.z - S.pz) < 90;
+        }));
+        clearStreamBeds();
+      }
+      if (!riverCourses.moving) { trenches.rivers.clear(); trenches.survey(); }
+    }
+  }
   var now = absHours();
   if (irrigatedAt === null || now < irrigatedAt || now - irrigatedAt > 24) irrigatedAt = now;
   if (now - irrigatedAt < 0.5) return;
-  if (trenches.size) farm.water((now - irrigatedAt) * 0.5, now, function (x, z) { return trenches.wetNear(x, z, 4); });
+  if (trenches.size) farm.water((now - irrigatedAt) * 0.5, now, function (x, z) { return trenches.wetNear(x, z, 4) || riverCourses.inStream(x, z, 4); });
   irrigatedAt = now;
 }
 function digValid(spot) {
@@ -14530,7 +14688,7 @@ function loseGame(reason) {
   if (S.mode !== "playing") return;
   S.mode = "over";
   mouseFollowsDialogs();
-  /* No restart from zero: wake at the nearest hut or starting beach; items and buildings remain. */
+  /* No restart from zero: wake at the nearest house, bed, mat or the starting beach; items and buildings remain. */
   var wake = { x: SPAWN.x, z: SPAWN.z }, wakeName = "am Startstrand";
   var bestD = Infinity;
   huts.forEach(function (h) {
@@ -14540,6 +14698,10 @@ function loseGame(reason) {
       wakeName = h.kind === "house" ? "in deinem Haus" : "bei deiner Hütte";
     }
   });
+  var refuge = parts.refuge(S.px, S.pz);
+  if (refuge && Math.hypot(refuge.x - S.px, refuge.z - S.pz) < bestD) {
+    bestD = Math.hypot(refuge.x - S.px, refuge.z - S.pz); wake = refuge; wakeName = "in deinem Haus";
+  }
   beds.forEach(function (b) {
     var d = Math.hypot(b.x - S.px, b.z - S.pz);
     if (d < bestD) { bestD = d; wake = b; wakeName = "bei deinem Bett"; }
@@ -14628,6 +14790,7 @@ function resetGame() {
   showReeds(reedBeds.reset());
   tallGrass.reset();
   farm.reset();
+  forgetRivers();
   trenchView.reset();
   tallGrassView.refresh();
   palmTrees.forEach(showNuts);
@@ -14962,9 +15125,18 @@ function applySave(d) {
   /* One rebuild for the whole base, not one for each foundation. */
   parts.footprints(function (x, z) { forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 }); });
   if (parts.bases.length) forestStreamer.rebuildLoaded();
+  forgetRivers();
   trenchView.reset();
   if (sameWorld) {
-    showTrenches(trenches.restore(d.trenches), true);
+    var dug = trenches.restore(d.trenches);
+    if (dug.size) {
+      leadRivers(dug);
+      riverCourses.settle().forEach(function (key) { dug.add(key); });
+      riverView.refresh();
+      trenches.rivers.clear(); trenches.survey();
+      showTrenches(dug, true);
+      clearStreamBeds();
+    }
     trenches.settle();
     trenchView.refresh([]);
   }
@@ -15968,9 +16140,9 @@ function freshWaterNear() {
   if (wl > 0.3 && wl - gH > 0.18) {
     return { kind: "water", label: "im Wasser", x: S.px, z: S.pz };
   }
-  if (trenches.wetNear(S.px, S.pz, 1.8)) return { kind: "water", label: "am Graben", x: S.px, z: S.pz };
+  if (trenches.wetNear(S.px, S.pz, 1.8) || riverCourses.inStream(S.px, S.pz, 1.5)) return { kind: "water", label: "am Graben", x: S.px, z: S.pz };
   var ri = riverInfo(S.px, S.pz);
-  if (ri && !ri.dry && ri.bed > 0.35 && ri.dist < 15 && gH < ri.bed + 2.7) {
+  if (ri && !ri.dry && ri.bed > 0.35 && ri.dist < 15 && gH < ri.bed + 2.7 && (!riverCourses.changed || terrain.riverSurface.flowsNear(S.px, S.pz, 6))) {
     return { kind: "river", label: "am Fluss", x: S.px, z: S.pz };
   }
   for (i = 0; i < LAKES.length; i++) {
@@ -16862,8 +17034,8 @@ function updateBushes(dt, tNow) {
 /** Water, lava, weather, plants and animals: alive in the menu too. */
 function animateWorld(dt, tNow) {
   waterLook.update(tNow, atmosphere);
-  waterCourse.wind.copy(weatherView.uniforms.uWind.value);
-  waterCourse.update(tNow, camera, renderer.domElement.height);
+  riverLook.wind.value.copy(weatherView.uniforms.uWind.value);
+  riverView.update(tNow, camera, renderer.domElement.height);
   var lavaPulse = 0.86 + Math.sin(tNow * 2.3) * 0.14;
   lavaMats.forEach(function (m, idx) {
     m.color.setHex(idx % 2 ? 0xffc93e : 0xff6a1e).multiplyScalar(lavaPulse);
@@ -17077,8 +17249,8 @@ function advanceDay(dt) {
   if (timeEvents.survivedNight) {
     recordDiscovery("milestone", "night", "Erste Nacht überlebt");
     if (S.announced.won) toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
-    else if (campfires.length && huts.length) winGame();
-    else toast("Du hast die Nacht überlebt! Baue noch " + (!campfires.length ? "ein Lagerfeuer" : "eine Hütte oder ein Haus") + ".");
+    else if (campfires.length && (huts.length || parts.hasRoof())) winGame();
+    else toast("Du hast die Nacht überlebt! Baue noch " + (!campfires.length ? "ein Lagerfeuer" : "ein Haus mit Dach") + ".");
   }
   if (!S.announced.dusk && S.hour >= 18.2 && S.hour < 19.2) {
     S.announced.dusk = true;
@@ -17258,7 +17430,7 @@ function blowAlong(way, dt) {
   S.px = to.x; S.pz = to.z;
   if (!S.announced.wind) {
     S.announced.wind = true;
-    toast("Sturmböen! Gegen den Wind kommst du langsamer voran. Im Wald und in Hütten bist du geschützt.");
+    toast("Sturmböen! Gegen den Wind kommst du langsamer voran. Im Wald und unter einem Dach bist du geschützt.");
   }
 }
 /** Gravity, ground, swimming and diving. True after a deadly fall. */
@@ -17379,7 +17551,7 @@ function survive(dt, sprint) {
     sprinting: sprint,
     nearFire: nearFire,
     climbing: !!climb && !climb.resting,
-    sheltered: !!playerInHut() || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
+    sheltered: !!playerInHut() || !!parts.roofed(S.px, S.pz, S.py) || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
   });
   if (survivalFlags.starving) toast("Du verhungerst! Iss etwas, schnell!");
   if (survivalFlags.thirsty) toast("Du verdurstest! Trinke an Fluss, See oder Brunnen!");
@@ -17393,7 +17565,7 @@ function showWarning() {
   $("coldVin").style.opacity = S.cold ? 1 : 0;
   var warn = $("warn"), text =
     S.diving && S.breath < 38 ? "Luft wird knapp — mit Leertaste auftauchen!" :
-    S.cold ? "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe in eine Hütte." :
+    S.cold ? "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe unter ein Dach." :
     S.thirst < 18 ? "Du hast großen Durst! Trinke an Fluss, See oder Brunnen." :
     S.hunger < 18 ? "Du hast einen Riesenhunger!" :
     S.stamina < 15 ? "Du bist erschöpft — ruhe dich aus oder setze dich hin (X)." : "";
@@ -17405,7 +17577,7 @@ function deathReason(fell) {
   if (S.hunger <= 0) return "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig.";
   if (S.thirst <= 0) return "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit.";
   if (S.breath <= 0 && S.diving) return "Unter Wasser ist dir die Luft ausgegangen. Tauche rechtzeitig mit der Leertaste auf.";
-  return "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und in Hütte oder Haus schläfst du sicher bis zum Morgen.";
+  return "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und unter einem Dach schläfst du sicher bis zum Morgen.";
 }
 /* ================= Climbing =================
    Rules and surfaces live in climbing.js and vine-rocks.js. climb.fall is the
@@ -18534,7 +18706,10 @@ function mpApplyWorld(w, fromHost) {
       forestStreamer.rebuildLoaded();
     }
   }
-  if (Array.isArray(w.trenches)) showTrenches(trenches.restore(w.trenches), true);
+  if (Array.isArray(w.trenches)) {
+    var redug = trenches.restore(w.trenches);
+    if (redug.size) { leadRivers(redug); showTrenches(redug, true); }
+  }
   if (Array.isArray(w.boulders)) {
     w.boulders.slice(0, 2000).forEach(function (entry) {
       if (!Array.isArray(entry)) return;

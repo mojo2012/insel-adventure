@@ -291,14 +291,25 @@ trails is moved along with it (`TerrainModel.place`).
   it, stands on it and shelters below an overhang. It leaves trails, rivers,
   lakes, caves and landmarks free, and gives way to buildings in older saves.
 - **Trenches** (`trenches.js`): with the shovel in hand `2` switches between
-  digging a hole, digging a trench and filling a trench in. A trench is real
+  digging a hole, digging a trench and heaping earth up. A trench is real
   ground, up to 1.8 m deep: one walks through it, and grass goes. Where it
   meets a river or lake and lies lower than the water, it fills up bit by bit,
   never above its lowest bank; filled in, it cuts the water off and the rest
   drains away. One can drink from it, and fields within 4 m of the water grow
-  half as fast again. Rivers keep their own course. Trenches are saved and
+  half as fast again. Trenches are saved and
   shared with other players. Not on the beach, on steep ground, under bridges
   or where something stands or lies.
+- **Diverting rivers** (`river-courses.js`): a trench that leads from a river
+  or lake to lower ground lets the water out. It runs down the lowest way,
+  washes out its own bed a few metres at a time, falls over steps, goes around
+  trees, rocks, old places and buildings, and ends in another river, a lake,
+  the sea, or seeps away in a hollow; the old river gets lower. Earth heaped
+  up from bank to bank makes a dam: alone, the water backs up and runs over
+  it; with a trench above it, the old bed falls dry down to the next
+  tributary. Dig the dam away or fill the trench in, and the river comes back.
+  New courses can be drunk from, fished in and swum in, water fields, and
+  appear on the map. Only the dug and heaped earth is saved and shared; the
+  courses follow from it.
 - **Gravel, mud, morass and bog** (`soft-ground.js`): gravel lies on river
   and lake banks and on stretches of the beach; mud on damp banks, in hollows
   and around the morass; morass on still banks and in wet hollows of the
@@ -601,7 +612,7 @@ before, so the wood is finite.
 | --- | --- | --- |
 | Axe | 3 wood, 2 stone | Fell trees for wood |
 | Shovel | 2 wood, 3 stone | Dig holes, or trenches after pressing `2` again (see **Trenches**). At a hole the action key opens a menu: put a fruit in and cover it (any tree fruit or nut grows into its own tree and bears after 3 to 6 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
-| Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
+| Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, well, building pieces); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
 | Saw (Säge) | 1 wood, 2 stone | Tool-belt key `6`; cut lying trunks (felled, storm-fallen, deadwood) into segments, one extra wood per segment over the axe and less stamina |
@@ -667,8 +678,6 @@ Normal trees stay axe-fellable as before.
 | Bed | 10 wood | Hammer required; best rest |
 | Chest (Kiste) | 6 wood | No hammer needed; like the cabinet, but small: 12 compartments, its own contents, a lid that opens with `E`. Outdoors or on a floor |
 | Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
-| Hut | 10 wood, 4 stone | Hammer required; enterable |
-| House | 15 wood, 4 stone | Hammer required; enterable, windows, chimney, porch |
 | Well | 12 stone, 1 rope | Hammer and shovel required; drink and fill your vessel without limit (a dug seep holds only a few sips) |
 | Furnace (Schmelzofen) | 10 stone, 2 clay | Hammer required; stone dome with clay-lined mouth and chimney. `E` at the furnace fires bricks (2 clay + 1 wood, charcoal or coal = 2 bricks, 3 with charcoal); it glows and warms while hot, and its remaining heat persists in the save |
 | Charcoal kiln (Köhlerei) | 8 wood, 4 stone, 2 clay | Hammer required; earth mound over a wood stack with stone ring and smoke hole. `E` carbonises 3 wood into 2 charcoal over time, with rising smoke and glowing vents; heat persists in the save |
@@ -682,8 +691,10 @@ footprint; building clears streamed forest from the plot.
 
 ## Modular building
 
-Besides the finished buildings above, bases can be put together piece by
-piece. Press `3` twice (or tap the hammer twice, or open the tab "Bauteile"
+Houses are put together piece by piece; the ready-made hut and house are gone
+from the menu, those in older saves stay usable. A building with a roof keeps
+warm at night, counts for the goal, shows on the map, and is where one wakes
+after fainting if it is the nearest place. Press `3` twice (or tap the hammer twice, or open the tab "Bauen"
 in the build menu), choose material and piece, look at the spot and place it
 with `E`. The preview is green where the piece fits and red where it does
 not, with the reason below it. The set of pieces, their rules, texts and
@@ -760,7 +771,7 @@ loses nothing. `L`, `Esc` or the close button leave the logbook, it
 is one dialog at a time like the others, and typing in the notes
 never triggers game shortcuts or movement.
 The build menu has category tabs: Werkzeuge (tools), Bauen
-(buildings), Bauteile (pieces of modular bases), Möbel (furniture) and Versorgung (supplies). Clickable
+(pieces of houses), Möbel (furniture) and Versorgung (supplies). Clickable
 shortcut buttons are shown on touch devices only; on desktop the keys are
 listed in the help behind the `?` button. A discreet FPS counter in the
 bottom-left corner (below the touch joystick, clear of the tool belt)
@@ -782,7 +793,7 @@ shows the frame rate averaged over half-second windows.
 | T | Light or put out a crafted torch (consumes 1 torch from the inventory, burns five minutes; torches are made from 1 birch glue + 1 wood = 2 torches) |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
-| B | Build & crafting menu (tabs: Werkzeuge, Bauen, Bauteile, Möbel, Versorgung) |
+| B | Build & crafting menu (tabs: Werkzeuge, Bauen, Möbel, Versorgung) |
 | 3 (hammer already in hand) | Choose a building piece; then `E` places it, `R` turns it, `B` chooses another, Esc ends placing |
 | I | Inventory grid (open/close; Esc also closes) |
 | L | Open/close the logbook (Aufgaben / Entdeckungen / Notizen; Esc also closes) |
@@ -790,7 +801,7 @@ shows the frame rate averaged over half-second windows.
 | C | Crouch and sneak on land (again or Space stands up); hold to dive while swimming (Space rises; watch your breath) |
 | V | Lie down and crawl (again or Space stands up); animals notice a low player much later, tall grass hides them further |
 | Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe, scythe and net) |
-| 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
+| 1–7 (in build menu) | Build fire, mat, bed, chest, cabinet, well, furnace |
 | M | Island map (expanded map is rendered at device-pixel resolution; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
 | ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
 | Shift | Sprint (uses stamina) |
@@ -974,7 +985,12 @@ Three.js dependency and can be tested in Node.
   mist per group of falls, all moved in the shaders. Fewer particles at lower
   quality and with distance, slower with reduced motion.
 - `assets/js/trenches.js` — `Trenches`: ground dug away in small cells, and
-  the water that finds its way in; `Trenches.view` draws both.
+  the water that finds its way in; also earth heaped up and beds washed out by
+  rivers. `Trenches.view` draws them.
+- `assets/js/river-courses.js` — `RiverCourses`: finds dams and ways out of
+  rivers and lakes, searches the lowest way down, lays the new bed and cuts
+  the old rivers into wet and dry pieces (`solve`), and lets the water run on
+  (`flow`, `settle`). `RiverCourses.view` draws the pieces with `waterfall.js`.
 - `assets/js/water-material.js` — `WaterMaterial`: the one shader of sea,
   lakes, rivers, wells and falling water. The depth under each pixel comes
   from the terrain grid (clear shallows, soft shore), ripples and foam lace

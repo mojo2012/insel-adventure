@@ -45,7 +45,8 @@
     }
     /**
      * Collider flags: soft (bush), core (solid share of a soft radius),
-     * built (building, dropped on restart), fallen (lying tree or stump).
+     * built (building, dropped on restart), fallen (lying tree or stump),
+     * sunk (metres its upper side came down with the ground).
      */
     addShape(collider) {
       this.colliders.push(collider);
@@ -125,7 +126,7 @@
     /** Upper side of a shape at the point nearest to x, z. */
     static topAt(c, x, z) {
       var p = CollisionGrid.axisPoint(c, x, z), dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), k = d > c.r ? c.r / d : 1;
-      return c.top(p.x + dx * k, p.z + dz * k);
+      return c.top(p.x + dx * k, p.z + dz * k) - (c.sunk || 0);
     }
     /** Highest upper side that feet at height y stand on or step onto, or null. */
     floorAt(x, z, y) {

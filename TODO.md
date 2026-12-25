@@ -109,7 +109,7 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Sea and lake beds of their own, with eelgrass, kelp and pondweed.
 - [x] Stones, stumps and lying trunks can be jumped onto.
 - [x] Modular building: snapping pieces in three materials, storeys, stairs, doors.
-- [ ] After fainting, wake up in a modular house too, not only in a hut.
+- [x] After fainting, wake up in a modular house too, not only in a hut.
 - [ ] Rebuild only the changed part of a big base (about 30 ms per placed piece at
       144 pieces).
 - [x] Waterfalls of separate strands, drops and drifting mist, rapids as steps
@@ -119,7 +119,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [ ] Measure the denser forest, the waterfalls and the underwater view on real GPUs.
 - [x] Reeds with leaves and cattails, in belts along the lakes and calm rivers.
 - [x] Trenches dug with the shovel fill with water from rivers and lakes (`trenches.js`).
-- [ ] Let a river itself take a new course through a trench, and its old bed run dry.
+- [x] Let a river itself take a new course through a trench, and its old bed run dry
+      (`river-courses.js`).
 - [x] Fields of tall grass that can be mown and grow back.
 - [x] Gravel, mud, morass and bog with their own plants; the feet sink in
       (`soft-ground.js`).

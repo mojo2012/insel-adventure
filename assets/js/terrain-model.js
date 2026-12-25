@@ -1204,7 +1204,7 @@
           level = Math.max(0, river.bed + 0.85);
         }
       }
-      return this.naturalHeightAt(x, z) < level ? level : 0;
+      return this.groundHeightAt(x, z) < level ? level : 0;
     }
 
     /**
