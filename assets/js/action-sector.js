@@ -8,7 +8,9 @@
  * The reach is the tool's own. The sector is greenish while a valid
  * target or context for the tool is inside it and reddish while there
  * is none - a fishing rod on a meadow, say. Empty hand, dialogs,
- * swimming and climbing hide it.
+ * swimming and climbing hide it. So do the pure weapons, bow and
+ * spear: they act along their flight path, not on the ground at
+ * one's feet, and the white dots while aiming say where they land.
  *
  * Two control modes share the sector. Steering with the mouse shows
  * a small translucent dot in the middle of the picture and the aim
@@ -38,6 +40,9 @@
       machete: 2.8, scythe: 3.0, net: 2.6,
       rod: 16, bow: 20, spear: 9
     },
+
+    /* Pure weapons: no ground sector, the flight dots are the hint. */
+    WEAPONS: { bow: true, spear: true },
 
     /* Contexts in which each tool can do its work. */
     TARGETS: {
@@ -184,6 +189,7 @@
      */
     shown: function (state) {
       if (!state || !state.tool || state.tool === "hand" || !state.owned) return false;
+      if (ActionSector.WEAPONS[state.tool]) return false;
       if (!ActionSector.REACH[state.tool]) return false;
       if (state.mode !== "playing") return false;
       return !(state.swimming || state.diving || state.climbing ||

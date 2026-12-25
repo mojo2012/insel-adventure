@@ -50,24 +50,31 @@
         vx: velocity ? velocity.x : dir.x / len * speed,
         vy: velocity ? velocity.y : dir.y / len * speed,
         vz: velocity ? velocity.z : dir.z / len * speed,
-        mesh: projectileMesh(kind), life: 6, stuck: false, remote: !!remote
+        mesh: projectileMesh(kind), life: 6, stuck: false, remote: !!remote,
+        /* Past its carrying range the shot is spent and falls. */
+        ox: 0, oz: 0, spent: false,
+        range: InselAdventure.BowAim.maxRange(kind === "spear" ? "spear" : "bow")
       };
+      p.ox = p.x; p.oz = p.z;
       p.mesh.position.set(p.x, p.y, p.z);
       p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
       projectiles.push(p);
       return p;
     }
-    /* ---------- Aiming bow and spear from behind the figure ----------
+    /* ---------- Aiming bow and spear over the shoulder ----------
        Holding the action with the bow or spear equipped draws the
-       string or winds up the throw while the camera stays behind the
-       figure. A white line shows the flight path with gravity drop
-       and a ring marks where the arrow or spear will land; both
-       follow the aim and the growing power. Mouse, touch drag, arrow
-       keys and the gamepad's right stick aim (sideways turns the
-       figure, up/down raises and lowers the shot); letting go looses
-       it along the line, Esc / right mouse / tool switch lowers the
-       weapon without spending anything. A spear still thrusts in
-       melee when game stands close in front (interaction-prompt). */
+       string or winds up the throw while the camera slides to the
+       side (player-view.js), so the arc of the flight is seen from
+       the side instead of foreshortened from behind. White dots
+       show the flight path with gravity drop and a ring marks
+       where the arrow or spear will land; both follow the aim and
+       the growing power, and the dots end where the shot is spent
+       (BowAim.maxRange). Mouse, touch drag, arrow keys and the
+       gamepad's right stick aim (sideways turns the figure, up/down
+       raises and lowers the shot); letting go looses it along the
+       dots, Esc / right mouse / tool switch lowers the weapon
+       without spending anything. A spear still thrusts in melee
+       when game stands close in front (interaction-prompt). */
     var bowAim = {
       draw: new InselAdventure.BowAim.Draw(), source: null, kind: null,
       elevation: 0.05, releasedAt: 0
@@ -120,7 +127,7 @@
     function cancelBowDraw(quiet) { return cancelAim(quiet); }
     /**
      * Where the shot starts and how fast it leaves right now, sway of
-     * a long hold included, so the white line and the real flight
+     * a long hold included, so the white dots and the real flight
      * always agree.
      */
     function aimShot(tNow) {
@@ -152,29 +159,34 @@
       if (p.y <= groundH(p.x, p.z) + 0.05) return "ground";
       return null;
     }
-    /* The white flight line: a narrow ribbon facing the camera (a
-       plain line would be one pixel), drawn over the world so the
-       landing point stays visible, with a ring and dot at impact. */
-    var TRAJ_MAX = 512;
+    /* The white flight dots: a row of round dots along the arc,
+       drawn over the world so the landing point stays visible,
+       with a ring and dot at impact. Dots, not a line: from the
+       side camera each dot is a step of the flight, and the gaps
+       between them show how fast and how far it still carries.
+       The dot has a dark rim so it reads against a bright sky. */
+    var TRAJ_MAX = 160;
     var trajGeo = new THREE.BufferGeometry();
     trajGeo.setAttribute("position", new THREE.BufferAttribute(
-      new Float32Array(TRAJ_MAX * 2 * 3), 3));
-    (function () {
-      var index = [];
-      for (var i = 0; i < TRAJ_MAX - 1; i++) {
-        var a = i * 2;
-        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
-      trajGeo.setIndex(index);
+      new Float32Array(TRAJ_MAX * 3), 3));
+    var trajLine = (function () {
+      var cv = document.createElement("canvas"); cv.width = cv.height = 64;
+      var c = cv.getContext("2d");
+      c.beginPath(); c.arc(32, 32, 26, 0, 6.2832);
+      c.fillStyle = "rgba(30,26,20,0.55)"; c.fill();
+      c.beginPath(); c.arc(32, 32, 19, 0, 6.2832);
+      c.fillStyle = "rgba(255,255,255,0.98)"; c.fill();
+      var dots = new THREE.Points(trajGeo, new THREE.PointsMaterial({
+        map: new THREE.CanvasTexture(cv), size: 0.30, sizeAttenuation: true,
+        transparent: true, opacity: 0.95, depthTest: false,
+        depthWrite: false }));
+      dots.visible = false; dots.renderOrder = 20;
+      dots.frustumCulled = false;
+      scene.add(dots);
+      return dots;
     })();
-    var trajLine = new THREE.Mesh(trajGeo, new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.85,
-      depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
-    trajLine.visible = false; trajLine.renderOrder = 20;
-    trajLine.frustumCulled = false;
-    scene.add(trajLine);
     var impactMark = new THREE.Group();
-    var impactRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 28),
+    var impactRing = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.23, 28),
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true,
         opacity: 0.95, depthTest: false, depthWrite: false,
         side: THREE.DoubleSide }));
@@ -188,41 +200,41 @@
       trajLine.visible = false;
       impactMark.visible = false;
     }
-    var _camDir = new THREE.Vector3(), _seg = new THREE.Vector3(),
-      _side = new THREE.Vector3();
     function updateTrajectory(tNow) {
       var shot = aimShot(tNow);
       var path = InselAdventure.BowAim.trajectory(shot.from, shot.velocity,
-        flightStop);
-      var points = path.points.slice(0, TRAJ_MAX);
-      var pos = trajGeo.attributes.position.array;
-      camera.getWorldDirection(_camDir);
-      for (var i = 0; i < points.length; i++) {
-        var at = points[i];
-        var other = points[Math.min(i + 1, points.length - 1)];
-        var before = points[Math.max(i - 1, 0)];
-        _seg.set(other.x - before.x, other.y - before.y, other.z - before.z);
-        _side.crossVectors(_seg, _camDir);
-        var len = _side.length() || 1;
-        /* A touch wider far away, so the end stays readable. */
-        var half = 0.02 + Math.hypot(at.x - camera.position.x,
-          at.y - camera.position.y, at.z - camera.position.z) * 0.0012;
-        var sx = _side.x / len * half, sy = _side.y / len * half,
-          sz = _side.z / len * half;
-        pos.set([at.x - sx, at.y - sy, at.z - sz,
-          at.x + sx, at.y + sy, at.z + sz], i * 6);
+        flightStop, InselAdventure.BowAim.maxRange(bowAim.kind));
+      /* One dot every step of the flight, a little wider apart the
+         farther it flies, so the whole arc stays a readable row. */
+      var pos = trajGeo.attributes.position.array, count = 0;
+      /* The first dot waits until the shot has left the figure. */
+      var spacing = bowAim.kind === "spear" ? 0.7 : 1.0, walked = -1.1;
+      for (var i = 1; i < path.points.length && count < TRAJ_MAX; i++) {
+        var a = path.points[i - 1], b = path.points[i];
+        walked += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+        if (walked < spacing) continue;
+        walked = 0;
+        pos[count * 3] = b.x; pos[count * 3 + 1] = b.y;
+        pos[count * 3 + 2] = b.z;
+        count++;
       }
-      trajGeo.setDrawRange(0, Math.max(0, (points.length - 1) * 6));
+      trajGeo.setDrawRange(0, count);
       trajGeo.attributes.position.needsUpdate = true;
-      trajLine.visible = points.length > 1;
+      trajLine.visible = count > 0;
       impactMark.position.set(path.impact.x, path.impact.y, path.impact.z);
       impactMark.quaternion.copy(camera.quaternion);
-      var pulse = 1 + Math.sin(tNow * 6) * 0.12;
+      /* The ring grows with its distance, so a far landing point
+         reads as clearly as a near one. */
+      var far = Math.hypot(path.impact.x - camera.position.x,
+        path.impact.y - camera.position.y,
+        path.impact.z - camera.position.z);
+      var pulse = (1 + Math.sin(tNow * 6) * 0.12) *
+        Math.max(1, Math.min(3.2, far * 0.055));
       impactMark.scale.set(pulse, pulse, pulse);
       impactMark.visible = !!path.hit;
       return path;
     }
-    /** Loose the arrow / throw the spear along the white line. */
+    /** Loose the arrow / throw the spear along the white dots. */
     function releaseAim() {
       if (!bowDrawing()) return false;
       var kind = bowAim.kind;
@@ -267,7 +279,7 @@
         { x: shot.vx, y: shot.vy, z: shot.vz },
         { x: shot.x, y: shot.y, z: shot.z }, true);
     }
-    /** Advance the draw, the arrow-key aim and the white line. */
+    /** Advance the draw, the arrow-key aim and the white dots. */
     function updateBowAim(dt, tNow) {
       if (!bowDrawing()) { hideTrajectory(); return; }
       if (!canAim(bowAim.kind)) { cancelAim(true); return; }
@@ -409,7 +421,7 @@
       refreshHUD();
       game.saving.saveGame("action");
     }
-    /* Throwing is aiming now: hold to wind up along the white line,
+    /* Throwing is aiming now: hold to wind up along the white dots,
        release to throw. Kept under its old name for the interact key. */
     function throwSpear(source) { return startSpearAim(source || "key"); }
     function thrustSpear(a) {
@@ -498,8 +510,19 @@
         var steps = Math.max(3, Math.min(16, Math.ceil(speed * dt / 0.16)));
         var done = false, stuckIn = null;
         for (var step = 0; step < steps && !done; step++) {
+          /* Past its carrying range the shot is spent: it sheds its
+             speed and drops where the white dots ended, and game
+             beyond that point is safe from it. */
+          if (!p.spent && Math.hypot(p.x - p.ox, p.z - p.oz) >= p.range) {
+            p.spent = true;
+          }
+          if (p.spent) {
+            var drag = Math.exp(-5 * dt / steps);
+            p.vx *= drag; p.vz *= drag;
+            if (p.vy > 0) p.vy *= drag;
+          }
           InselAdventure.HuntingRules.stepProjectile(p, dt / steps);
-          if (!p.remote) {
+          if (!p.remote && !p.spent) {
             var hit = null;
             wildlife.list().forEach(function (a) {
               if (hit || a.dead) return;

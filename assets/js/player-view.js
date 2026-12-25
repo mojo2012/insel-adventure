@@ -99,6 +99,10 @@
       if (!slowOrbit) updateOwnEyes(dt);
       else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
       chaseCam(dt, slowOrbit);
+      /* Aiming bow or spear is never through the eyes, even when the
+         player chose that view: the camera slides over the shoulder
+         instead (chaseCam), and the eyes return after the shot. */
+      if (hunting && hunting.bowAim.draw.drawing) { headAt.known = false; showStowed(true); return; }
       if (slowOrbit || !ownEyes.share) { headAt.known = false; showStowed(true); return; }
       followHead(dt);
       var share = smooth(0, 1, ownEyes.share), flat = Math.cos(S.pitch);
@@ -148,8 +152,19 @@
       for (var s = 0.5; s < limit; s += 0.5) if (groundH(S.px + dx * s, S.pz + dz * s) + 0.15 > eyeY + dy * s) return Math.max(0.3, s - 0.5);
       return limit;
     }
+    /* Aiming bow or spear: the camera slides sideways, over the
+       shoulder, and closer, so the white flight dots are seen from
+       the side and their arc can be judged - from directly behind,
+       the whole arc foreshortens into a short upright stroke.
+       aimSide runs 0 (behind) to 1 (over the shoulder) and eases
+       both ways, so drawing and loosing never jump the picture. */
+    var aimSide = 0;
     function chaseCam(dt, slowOrbit) {
       if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
+      var aiming = !slowOrbit && hunting && hunting.bowAim.draw.drawing &&
+        S.mode === "playing";
+      aimSide = clamp(aimSide + (aiming ? dt / 0.38 : -dt / 0.30), 0, 1);
+      var aimBlend = smooth(0, 1, aimSide);
       /* Inside a hut the camera moves closer; while diving it follows
          under water, closer and above the seabed instead of the surface. */
       var down = (S.diving || S.resting ? 0 : InselAdventure.Stance.at([0, 0.42, 1.05], input.stance.low)) + footing.sink * 0.6;
@@ -171,6 +186,7 @@
       }
       function lens(near) { if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); } }
       lens(room ? 0.12 : 0.5);
+      var lookY = S.py + (S.diving ? 1.15 : 1.55 - down);
       if (room || !slowOrbit) {
         /* Never behind a wall: come closer instead. */
         var eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = cy - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
@@ -182,18 +198,17 @@
         if (!room && !S.diving) free = groundSight(eyeY, vx / reach, vy / reach, vz / reach, free);
         camReach = free < camReach ? free : Math.min(free, camReach + dt * 7);
         if (camReach < reach - 0.01) {
-          camera.position.set(S.px + vx / reach * camReach, eyeY + vy / reach * camReach, S.pz + vz / reach * camReach);
-          camera.position.y = Math.max(camera.position.y, waterLevelAt(camera.position.x, camera.position.z) + 0.3);
+          cx = S.px + vx / reach * camReach;
+          cy = eyeY + vy / reach * camReach;
+          cz = S.pz + vz / reach * camReach;
+          cy = Math.max(cy, waterLevelAt(cx, cz) + 0.3);
           if (!room) {
-            camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z) + 0.4);
+            cy = Math.max(cy, groundH(cx, cz) + 0.4);
             if (camReach < 4) lens(0.2);   // the slope beside a close camera must not be cut open
           }
-          camera.lookAt(S.px, S.py + 1.55 - down, S.pz);
           player.visible = camReach > 0.75;
-          return;
-        }
-      }
-      player.visible = true;
+        } else player.visible = true;
+      } else player.visible = true;
       var minY = S.diving
         ? groundH(cx, cz) + 0.45
         : Math.max(groundH(cx, cz), waterLevelAt(cx, cz)) + 0.7;
@@ -201,8 +216,43 @@
       /* Whoever dives keeps the view under water. */
       var deepest = waterLevelAt(cx, cz) - 0.35;
       if (S.diving && S.py + 1.2 < deepest && minY < deepest) cy = Math.min(cy, deepest);
+      var lookX = S.px, lookZ = S.pz;
+      if (aimBlend > 0) {
+        /* Over the right shoulder: back a little, well to the side,
+           looking past the figure along the shot, raised and lowered
+           with the aim. The figure stands left in the picture and
+           the arc of dots crosses it from the side. A wall or slope
+           on that side pulls the camera in along the same ray, so
+           it never ends up inside the hill. */
+        var fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw);
+        var rx = Math.cos(S.yaw), rz = -Math.sin(S.yaw);
+        var ax = S.px - fx * 3.4 + rx * 2.9;
+        var az = S.pz - fz * 3.4 + rz * 2.9;
+        var ay = S.py + 2.15 - down;
+        var eyeY2 = S.py + 1.55 - down;
+        var wx = ax - S.px, wy = ay - eyeY2, wz = az - S.pz;
+        var want = Math.hypot(wx, wy, wz);
+        var clear = places.sight(S.px, eyeY2, S.pz, wx / want, wy / want, wz / want, want);
+        clear = vineRocks.sight(S.px, eyeY2, S.pz, wx / want, wy / want, wz / want, clear);
+        clear = rockArches.sight(S.px, eyeY2, S.pz, wx / want, wy / want, wz / want, clear);
+        clear = game.crags.sight(S.px, eyeY2, S.pz, wx / want, wy / want, wz / want, clear);
+        clear = groundSight(eyeY2, wx / want, wy / want, wz / want, clear);
+        if (clear < want) {
+          var pull = Math.max(clear, 0.7) / want;
+          ax = S.px + wx * pull; ay = eyeY2 + wy * pull; az = S.pz + wz * pull;
+        }
+        ay = Math.max(ay, Math.max(groundH(ax, az), waterLevelAt(ax, az)) + 0.55);
+        var elevation = hunting.bowAim.elevation || 0;
+        cx = lerp(cx, ax, aimBlend);
+        cy = lerp(cy, ay, aimBlend);
+        cz = lerp(cz, az, aimBlend);
+        lookX = lerp(lookX, S.px + fx * 8, aimBlend);
+        lookY = lerp(lookY, S.py + 1.30 - down + elevation * 3.0, aimBlend);
+        lookZ = lerp(lookZ, S.pz + fz * 8, aimBlend);
+        player.visible = true;
+      }
       camera.position.set(cx, cy, cz);
-      camera.lookAt(S.px, S.py + (S.diving ? 1.15 : 1.55 - down), S.pz);
+      camera.lookAt(lookX, lookY, lookZ);
     }
 
     return {

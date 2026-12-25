@@ -48,6 +48,16 @@ test("green only with a valid target or context in the sector", () => {
   assert.equal(Sector.applicable("hand", { tree: true }), null);
 });
 
+test("pure weapons show no ground sector, tools still do", () => {
+  const base = { owned: true, mode: "playing" };
+  assert.ok(!Sector.shown({ ...base, tool: "bow" }), "bow: dots, no sector");
+  assert.ok(!Sector.shown({ ...base, tool: "spear" }), "spear: dots, no sector");
+  // Knife and machete are tools as well as weapons: sector stays.
+  assert.ok(Sector.shown({ ...base, tool: "knife" }));
+  assert.ok(Sector.shown({ ...base, tool: "machete" }));
+  assert.ok(Sector.shown({ ...base, tool: "rod" }));
+});
+
 test("empty hand, dialogs and swimming hide the sector", () => {
   const base = { tool: "axe", owned: true, mode: "playing" };
   assert.ok(Sector.shown(base));
