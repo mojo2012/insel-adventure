@@ -130,6 +130,13 @@ Only one dialog is ever open: every opener calls `closeOtherDialogs(name)` and
 (the part that scrolls). Running craft jobs move into the build panel while it
 is open; `body[data-dialog]` lets the HUD step aside.
 
+Before the start screen, a loading screen with a progress bar covers the
+whole page while the island is generated; the bar advances at the real
+generation steps (terrain, forest, places, wildlife, save game), and the
+menu — name entry, island size and start button, all active — only appears
+once the island is ready and the first picture is drawn. Restarting and
+changing the island size show the same loading screen.
+
 The start screen stays slim: title, continue/start, island size, restart and
 the essential save info. The full controls list lives in the help dialog
 ("Hilfe und Steuerung"), opened with the **„?“** button in the top menubar
@@ -768,8 +775,8 @@ shows the frame rate averaged over half-second windows.
 | Middle mouse button | Capture the mouse to look around without holding a button; again or Esc releases it. Dialogs release it while they are open |
 | Mouse wheel | Camera distance (starts one step closer than before) |
 | Gamepad | Left stick move, right stick look, A action (E), B jump, X choice (G), Y eat, LB/RB cycle tools; autofocuses like keys and touch |
-| E | Context action: gather, chop, dig, drink, open cabinet, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow (hold/release, first-person marker), thrust/throw the spear, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
-| G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms) or deliberately sliding down |
+| E | Context action: gather, chop, dig, drink, open cabinet or chest, smash boulder, sleep (at a mat, bed, hut or house it opens the sleep-duration dialog, by day or night); at a dug hole it opens the pit menu (plant fruit / dig for water / fill the pit in / cancel, number keys choose, Esc leaves); pick up shells/starfish/crabs, pick flowers and mushrooms; cast/reel the fishing rod; mine a steep rock face with the hammer; draw and loose the bow (hold/release, first-person marker), thrust/throw the spear, cut reeds/tall grass with the sickle, prune branches or cut grass with the machete, small-dig with the trowel; cut birch bark with the knife at a birch; make birch glue at a campfire; fire bricks at a furnace; make charcoal at a kiln; smelt and forge at a forge; smoke fish, meat and crab at a smokehouse; boil salt at a salt pan; lay a fish trap in shallow water with an empty hand and empty a laid trap; grill, fry in the pan or bake bread at a campfire (`E` asks when several dishes are possible); till and sow with the hoe, harvest grain and mow tall grass with the scythe; search the seabed while diving; on a palm it harvests coconuts in the crown and never slides down; at a lying trunk it cuts off one segment with the equipped axe or saw |
+| G | Choice menu where more than one action is possible; on a trunk it offers harvesting (palms), deliberately sliding down, leaning a ladder on or taking it down again (also at a rock face, stacked on high rock), and up in the crown tying or untying a rope |
 | S / arrow down (while climbing) | Climb down slowly; on a palm this, G, or the touch descend button is the way down, never E |
 | F | Eat |
 | T | Light or put out a crafted torch (consumes 1 torch from the inventory, burns five minutes; torches are made from 1 birch glue + 1 wood = 2 torches) |
