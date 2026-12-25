@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Steuerung", title: "Die Figur wendet sich dem Ziel zu",
+      text: "Arbeitest du mit einem Werkzeug an einem Baum, Stein oder anderen Ziel, dreht sich deine Figur jetzt ruhig dorthin — so wie beim Umsehen mit der Maus — und macht ein paar Schritte näher heran, wenn sie zu weit weg steht, bevor sie zuschlägt. Wer dabei losläuft, bricht die Arbeit ab." },
     { tag: "Leistung", title: "Schnelleres Bild, auf „Niedrig“ mit Dunst",
       text: "Boden und Fels werden viel sparsamer gezeichnet, ohne anders auszusehen, und was außerhalb des Bildes liegt, fällt jetzt genauer weg. Auf der Stufe „Niedrig“ verschwindet die Ferne außerdem in natürlichem Dunst, der zur Tageszeit passt. Auf „Mittel“ und „Hoch“ siehst du so weit wie bisher." },
     { tag: "Verbessert", title: "Ruhige, klare Schatten",
