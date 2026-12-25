@@ -1,10 +1,13 @@
 /**
  * Insel Adventure - bow and spear aiming (pure logic, no DOM/Three.js).
  *
- * The camera stays behind the figure. Holding the action draws the
- * bow or winds up the spear throw; a white line shows the flight
- * path with gravity drop and a marker where the arrow or spear will
+ * Holding the action draws the bow or winds up the spear throw;
+ * the camera slides to the side (over the shoulder) so the arc of
+ * the flight can be judged, and white dots show the flight path
+ * with gravity drop and a marker where the arrow or spear will
  * land. The longer the hold, the faster (and flatter) it flies.
+ * Neither flies forever: past its range the shot is spent and
+ * drops, and the dots end there.
  * Letting go looses it along that line, cancelling lowers the weapon
  * without spending anything. Holding a full draw costs stamina and
  * the aim starts to sway, so nobody holds forever.
@@ -29,6 +32,12 @@
   /* Spear throw speed at a tap and at a full wind-up. */
   var SPEAR_MIN_SPEED = 13;
   var SPEAR_FULL_SPEED = 27;
+  /* How far a shot carries, in metres of horizontal flight. Past
+     this it is spent: it loses its speed and falls, and can no
+     longer hit game. A lobbed full-draw arrow would otherwise
+     cross half the island, a lobbed spear far past any throw. */
+  var BOW_MAX_RANGE = 70;
+  var SPEAR_MAX_RANGE = 30;
   /* Stamina per second while drawing and holding. */
   var HOLD_STAMINA = 2.0;
   /* After this long at full draw the aim sways (radians, growing). */
@@ -68,15 +77,22 @@
     return speedAt(power);
   }
 
+  /** Carrying range of a weapon ("bow" | "spear"), in metres. */
+  function maxRange(kind) {
+    return kind === "spear" ? SPEAR_MAX_RANGE : BOW_MAX_RANGE;
+  }
+
   /**
    * The flight path from `from` with velocity `vel`, stepped exactly
    * like a real projectile (gravity first, then the move). `stop(p)`
    * is asked after every small step and returns what was hit (a
    * string) or null while flying; the path ends at that point, which
-   * is also the impact. Without a hit it ends after the projectile's
-   * lifetime. Points are spaced for drawing a line.
+   * is also the impact. `range` caps the horizontal flight: past it
+   * the shot is spent and the path ends with hit "range" where it
+   * starts to fall. Without a hit it ends after the projectile's
+   * lifetime. Points are spaced for drawing the dots.
    */
-  function trajectory(from, vel, stop) {
+  function trajectory(from, vel, stop, range) {
     var dt = 1 / 240, p = { x: from.x, y: from.y, z: from.z,
       vx: vel.x, vy: vel.y, vz: vel.z };
     var points = [{ x: p.x, y: p.y, z: p.z }], hit = null;
@@ -84,6 +100,8 @@
       p.vy -= GRAVITY * dt;
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
       hit = stop ? stop(p) : null;
+      if (!hit && range > 0 &&
+          Math.hypot(p.x - from.x, p.z - from.z) >= range) hit = "range";
       if (hit || step % 3 === 0) points.push({ x: p.x, y: p.y, z: p.z });
       if (hit) break;
     }
@@ -157,6 +175,9 @@
     FULL_SPEED: FULL_SPEED,
     SPEAR_MIN_SPEED: SPEAR_MIN_SPEED,
     SPEAR_FULL_SPEED: SPEAR_FULL_SPEED,
+    BOW_MAX_RANGE: BOW_MAX_RANGE,
+    SPEAR_MAX_RANGE: SPEAR_MAX_RANGE,
+    maxRange: maxRange,
     speedFor: speedFor,
     trajectory: trajectory,
     HOLD_STAMINA: HOLD_STAMINA,

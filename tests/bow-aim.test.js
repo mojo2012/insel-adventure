@@ -135,3 +135,64 @@ test("aiming never takes the camera into the figure's eyes", () => {
   assert.ok(hunting.includes("trajLine") && hunting.includes("impactMark"));
   assert.ok(hunting.includes("startSpearAim") && hunting.includes("thrustSpear"));
 });
+
+test("a shot carries only so far: bow about 70 m, spear about 30 m", () => {
+  assert.ok(BowAim.BOW_MAX_RANGE >= 60 && BowAim.BOW_MAX_RANGE <= 80);
+  assert.ok(BowAim.SPEAR_MAX_RANGE >= 25 && BowAim.SPEAR_MAX_RANGE <= 35);
+  assert.equal(BowAim.maxRange("bow"), BowAim.BOW_MAX_RANGE);
+  assert.equal(BowAim.maxRange("spear"), BowAim.SPEAR_MAX_RANGE);
+  const from = { x: 0, y: 1.6, z: 0 };
+  const ground = (p) => (p.y <= 0.05 ? "ground" : null);
+  // A lobbed full-draw arrow would fly well past its range uncapped...
+  const lobbed = BowAim.velocity(Math.PI, -0.6, 1);
+  const free = BowAim.trajectory(from, lobbed, ground);
+  assert.ok(free.impact.z > BowAim.BOW_MAX_RANGE + 20, "uncapped " + free.impact.z);
+  // ...but capped, the dots end at the range, still in the air.
+  const capped = BowAim.trajectory(from, lobbed, ground, BowAim.maxRange("bow"));
+  assert.equal(capped.hit, "range");
+  assert.ok(Math.abs(capped.impact.z - BowAim.BOW_MAX_RANGE) < 0.5);
+  assert.ok(capped.impact.y > 1, "ends where it starts to fall, not on the ground");
+  // The spear is capped much sooner.
+  const spearVel = { x: 0, y: BowAim.SPEAR_FULL_SPEED * 0.6, z: BowAim.SPEAR_FULL_SPEED * 0.8 };
+  const spear = BowAim.trajectory(from, spearVel, ground, BowAim.maxRange("spear"));
+  assert.equal(spear.hit, "range");
+  assert.ok(Math.abs(spear.impact.z - BowAim.SPEAR_MAX_RANGE) < 0.5);
+  // A level shot lands long before its range and is not cut short.
+  const level = BowAim.trajectory(from, BowAim.velocity(Math.PI, 0, 1),
+    ground, BowAim.maxRange("bow"));
+  assert.equal(level.hit, "ground");
+  assert.ok(level.impact.z < BowAim.BOW_MAX_RANGE);
+});
+
+test("the spent shot falls and cannot hit, the dots are capped too", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  const hunting = read("assets/js/hunting-actions.js");
+  // Trajectory preview and real projectile share the same range.
+  assert.ok(hunting.includes("BowAim.maxRange(bowAim.kind)"));
+  assert.ok(hunting.includes("range: InselAdventure.BowAim.maxRange("));
+  assert.ok(hunting.includes("p.spent = true"));
+  assert.ok(hunting.includes("if (!p.remote && !p.spent)"),
+    "a spent shot hits no game");
+  // Dots, not a ribbon line.
+  assert.ok(hunting.includes("THREE.Points"), "flight shown as dots");
+  assert.ok(!hunting.includes("TRAJ_MAX * 2 * 3"), "no ribbon geometry left");
+});
+
+test("aiming slides the camera over the shoulder, easing both ways", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  const view = read("assets/js/player-view.js");
+  assert.ok(view.includes("aimSide"), "side blend exists");
+  assert.ok(view.includes("hunting.bowAim.draw.drawing"),
+    "drawing drives the side camera");
+  assert.ok(view.includes("dt / 0.38") && view.includes("dt / 0.30"),
+    "eases in and back out");
+  // Sideways offset, not just closer behind: a right vector is used.
+  assert.ok(view.includes("rx * 2.9"), "camera stands beside the figure");
+  assert.ok(view.includes("groundSight(eyeY2"), "slope collision for the side camera");
+  // Still never first person.
+  assert.ok(!view.includes("bowAim.share"));
+});

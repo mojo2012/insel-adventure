@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Jagd", title: "Zielen von der Seite, mit Reichweite",
+      text: "Beim Spannen des Bogens oder Ausholen mit dem Speer rückt die Kamera jetzt zur Seite über die Schulter, damit du die Krümmung der Flugbahn von der Seite siehst statt als kurzen Strich von hinten. Weiße Punkte zeigen den Bogen des Schusses, ein Ring den Einschlag. Unendlich weit fliegt nichts mehr: Ein Pfeil trägt etwa 70 Meter, ein Speer etwa 30 Meter, danach fällt er zu Boden — dort enden auch die Punkte. Der Aktionsradius am Boden bleibt bei Bogen und Speer weg." },
     { tag: "Kamera", title: "Mit den eigenen Augen sehen",
       text: "Mit V oder wenn du ganz hineinzoomst, siehst du durch die Augen deiner Figur, samt Händen und Werkzeug. V oder Herauszoomen bringt dich zurück. Wo Felsen der Kamera keinen Platz lassen, wechselt sie jetzt früher von selbst. Hinlegen liegt dafür auf H." },
     { tag: "Leistung", title: "Flüssiger auf großen Bildschirmen",
@@ -28,7 +30,7 @@
     { tag: "Kamera", title: "Näher an der Figur",
       text: "Die Kamera steht jetzt von Anfang an um ein Drittel näher, und mit dem Mausrad kommst du auch um ein Drittel näher heran als bisher. Drehst du dich auf der Stelle, machen die Füße kleine Schritte mit, statt über den Boden zu rutschen." },
     { tag: "Jagd", title: "Weiße Flugbahn bei Bogen und Speer",
-      text: "Die Kamera bleibt jetzt auch beim Zielen hinter der Figur. Hältst du E (oder Maustaste, Finger, Gamepad-Trigger) mit Bogen oder Speer gedrückt, zeigt eine weiße Linie die Flugbahn und ein Ring, wo Pfeil oder Speer einschlagen wird — je länger du hältst, desto weiter und flacher fliegt es. Loslassen schießt oder wirft genau entlang der Linie. Mit dem Speer stößt du bei einem Tier ganz nah weiterhin zu." },
+      text: "Hältst du E (oder Maustaste, Finger, Gamepad-Trigger) mit Bogen oder Speer gedrückt, zeigen weiße Punkte die Flugbahn und ein Ring, wo Pfeil oder Speer einschlagen wird — je länger du hältst, desto weiter und flacher fliegt es. Loslassen schießt oder wirft genau entlang der Punkte. Mit dem Speer stößt du bei einem Tier ganz nah weiterhin zu." },
     { tag: "Karte", title: "Orte und Werkzeuge erklären sich",
       text: "Entdeckte Orte stehen mit ihrem Zeichen auf der kleinen und der großen Karte: Dorf, Ruinen und Tempel, Festung, Wrack, Höhlen, Mine und Steinkreis. Fahr mit der Maus über ein Zeichen oder tippe es an (am Handy auch lange drücken), dann steht auf einem Zettel, was dort ist und wie weit es weg ist. Auch die Werkzeuge am Gürtel zeigen so ihren Namen, ihre Taste und wofür sie gut sind." },
     { tag: "Aussehen", title: "Zettel, Buntstift und ein Ledergürtel",
