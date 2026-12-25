@@ -204,10 +204,10 @@
         tool: S.tools.equipped, low: stance.low,
         swim: S.swimming, dive: S.diving, rest: S.resting,
         ground: S.grounded,
-        act: bowDrawing() ? "shoot"
+        act: bowDrawing() ? (bowAim.kind === "spear" ? "throw" : "shoot")
           : game.playerAction && game.playerAction.t > 0 ? game.playerAction.type : null,
         aim: bowDrawing() ? bowAim.draw.power : 0,
-        pitch: bowDrawing() ? S.pitch : 0
+        pitch: bowDrawing() ? bowAim.elevation : 0
       });
     }
     function mpQueueWorld() {
@@ -320,7 +320,8 @@
           ground: function () { return 0; },
           rest: s.rest ? { t: 99, leaving: false, asleep: 0 } : null, low: s.low,
           action: s.aim > 0.02
-            ? { type: "shoot", t: 0.15 + s.aim * 0.55, walk: 0 }
+            ? { type: s.tool === "spear" ? "throw" : "shoot",
+                t: 0.15 + s.aim * 0.45, walk: 0 }
             : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
           fishing: false, reeling: false, bite: false
         });

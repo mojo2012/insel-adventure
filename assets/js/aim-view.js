@@ -30,8 +30,9 @@
     }
     var aimDotState = "";
     function updateAimDot() {
-      /* While the bow is drawn the centre marker is the aim point for
-         every input mode, with a ring filling as the string draws. */
+      /* While bow or spear is held, a ring in the middle fills with
+         the draw/wind-up power; the white line in the world, not this
+         ring, shows where the shot will land. */
       var aiming = game.hunting && game.hunting.bowAim.draw.drawing &&
         game.S && game.S.mode === "playing";
       var show = inputMode === "mouse" && game.S && game.S.mode === "playing" && !game.S.sleeping &&
@@ -196,7 +197,7 @@
     function updateActionSector(act, windfall) {
       var tool = game.S.tools.equipped;
       var dialogOpen = document.body.classList.contains("dialogOpen");
-      if (game.hunting && (game.hunting.bowAim.draw.drawing || game.hunting.bowAim.share > 0.3)) {
+      if (game.hunting && game.hunting.bowAim.draw.drawing) {
         hideActionSector(); return;
       }
       if (!InselAdventure.ActionSector.shown({

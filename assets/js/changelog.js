@@ -14,7 +14,9 @@
 
   var ENTRIES = [
     { tag: "Kamera", title: "Näher an der Figur",
-      text: "Die Kamera steht jetzt von Anfang an um ein Drittel näher, und mit dem Mausrad kommst du auch um ein Drittel näher heran als bisher." },
+      text: "Die Kamera steht jetzt von Anfang an um ein Drittel näher, und mit dem Mausrad kommst du auch um ein Drittel näher heran als bisher. Drehst du dich auf der Stelle, machen die Füße kleine Schritte mit, statt über den Boden zu rutschen." },
+    { tag: "Jagd", title: "Weiße Flugbahn bei Bogen und Speer",
+      text: "Die Kamera bleibt jetzt auch beim Zielen hinter der Figur. Hältst du E (oder Maustaste, Finger, Gamepad-Trigger) mit Bogen oder Speer gedrückt, zeigt eine weiße Linie die Flugbahn und ein Ring, wo Pfeil oder Speer einschlagen wird — je länger du hältst, desto weiter und flacher fliegt es. Loslassen schießt oder wirft genau entlang der Linie. Mit dem Speer stößt du bei einem Tier ganz nah weiterhin zu." },
     { tag: "Karte", title: "Orte und Werkzeuge erklären sich",
       text: "Entdeckte Orte stehen mit ihrem Zeichen auf der kleinen und der großen Karte: Dorf, Ruinen und Tempel, Festung, Wrack, Höhlen, Mine und Steinkreis. Fahr mit der Maus über ein Zeichen oder tippe es an (am Handy auch lange drücken), dann steht auf einem Zettel, was dort ist und wie weit es weg ist. Auch die Werkzeuge am Gürtel zeigen so ihren Namen, ihre Taste und wofür sie gut sind." },
     { tag: "Aussehen", title: "Zettel, Buntstift und ein Ledergürtel",

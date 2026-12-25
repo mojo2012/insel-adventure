@@ -89,9 +89,13 @@
     function busyPrompt() {
       var act = null;
       if (bowAim.draw.drawing) {
-        act = { kind: "shoot", label: "Schießen",
-          prompt: "Loslassen — Pfeil abfeuern (" + (S.inv.arrow || 0) +
-            " Pfeile) · <b>Esc</b> — Bogen senken",
+        var spear = bowAim.kind === "spear";
+        act = { kind: spear ? "throwSpear" : "shoot",
+          label: spear ? "Werfen" : "Schießen",
+          prompt: "Die weiße Linie zeigt die Flugbahn, der Ring den Einschlag. " +
+            (spear ? "Loslassen — Speer werfen"
+              : "Loslassen — Pfeil abfeuern (" + (S.inv.arrow || 0) + " Pfeile)") +
+            " · <b>Esc</b> — " + (spear ? "Speer" : "Bogen") + " senken",
           x: S.px, z: S.pz, markerScale: 1 };
       } else if (game.openCabinet) {
         act = { kind: "cabinet", cabinet: game.openCabinet, label: "Schließen",
@@ -591,7 +595,7 @@
       var act = null;
       if (S.tools.bow && S.tools.equipped === "bow" && !S.swimming) {
         act = { kind: "shoot", label: "Zielen",
-          prompt: "<b>E</b> halten — Bogen spannen und zielen (" +
+          prompt: "<b>E</b> halten — Bogen spannen: die weiße Linie zeigt, wo der Pfeil einschlägt (" +
             (S.inv.arrow || 0) + " Pfeile). Loslassen schießt.",
           x: S.px, z: S.pz, markerScale: 1 };
       } else if (S.tools.spear && S.tools.equipped === "spear" && !S.swimming && !game.thrownSpear) {
@@ -604,11 +608,12 @@
               var target = InselAdventure.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), "spear", gameAround());
               return target
                 ? { kind: "throwSpear", label: "Speer werfen",
-                    prompt: "<b>E</b> — Speer werfen: " + GAME_NAMES[target.kind] + ", " +
-                      Math.round(Math.hypot(target.x - S.px, target.z - S.pz)) + " m",
+                    prompt: "<b>E</b> halten — Speer werfen: " + GAME_NAMES[target.kind] + ", " +
+                      Math.round(Math.hypot(target.x - S.px, target.z - S.pz)) +
+                      " m. Die weiße Linie zeigt, wo er einschlägt; Loslassen wirft.",
                     x: target.x, z: target.z, markerScale: 1.1 }
                 : { kind: "throwSpear", label: "Speer werfen",
-                    prompt: "<b>E</b> — Speer werfen (danach wieder aufheben). Zielen mit der Blickrichtung.",
+                    prompt: "<b>E</b> halten — Speer werfen (danach wieder aufheben). Die weiße Linie zeigt, wo er einschlägt; Loslassen wirft.",
                     x: S.px, z: S.pz, markerScale: 1 };
             })();
       } else if (S.tools.trowel && S.tools.equipped === "trowel" && !S.swimming) {
