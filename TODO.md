@@ -215,6 +215,21 @@ Open:
       bands keep early-Z. Needs separate materials (more draw calls): measure
       on a real phone GPU first.
 - [ ] Evaluate `samples: 4/2` MSAA on the `HalfFloatType` target on a real GPU.
+- [ ] Upscaling: draw the island with about 40 % fewer pixels, then enlarge and
+      sharpen the picture in the final pass (in the manner of FSR 1). HUD and
+      text stay at full resolution. Likely the largest gain left, because
+      pixels are the limit on the slow Mac. Compare pictures of grass, leaves
+      and distant trees first: they suffer most.
+- [ ] Cut leaves overlap a lot in the forest at high quality: 2.1 of the 2.9
+      times each pixel is shaded there. Tighter leaf cards, or drawing near
+      crowns first.
+- [ ] Rocks overlap at the crags (1.25 times per pixel on their own): draw them
+      near to far, so hidden ones are rejected before shading.
+
+How often each pixel is shaded (three places, discarded leaf pixels not
+counted): 1.3-2.1 times on low, 1.7-2.9 on high. The ground covers about half
+of the picture. So hidden surfaces are not the main cost outside the forest;
+the number of pixels and the work for each one are.
 
 Done or settled later:
 
@@ -248,6 +263,36 @@ Done or settled later:
 - [ ] In-game UI is standard German until it becomes multilingual; code,
       identifiers, URL parameters, comments, documentation, and commit
       messages are always English.
+
+### WebGPU
+
+Decision: not now, worth another look later. WebGPU replaces WebGL as the way to
+the graphics card; the game itself stays JavaScript and Three.js
+(`WebGPURenderer`).
+
+Advantages:
+
+- The graphics card can decide itself what is visible (compute shaders and
+  indirect drawing): trees and rocks behind hills or other trees are left out
+  without asking the CPU. Hidden today, depending on the place: about a quarter
+  to half of the triangles.
+- Far less CPU work per draw call, so more separate objects are affordable.
+- Compute shaders for grass, rain, smoke, water and animals in large numbers.
+- Better building blocks for light and upscaling over several frames.
+
+Against it:
+
+- Our own shaders (ground, rock, water, haze, shadows, wind, fading) are GLSL
+  patches of Three.js materials. All have to be written again as node
+  materials (TSL).
+- The expected gain is small while pixels are the limit: a frame takes about
+  8 ms of CPU out of 40 ms on the slow Mac, and shading a pixel costs the same.
+- Older browsers and devices still need the WebGL fallback, so both have to be
+  tested.
+
+- [ ] First do the cheaper steps under "Performance audit findings".
+- [ ] Then a small trial: one forest chunk with culling on the graphics card,
+      measured on the slow Mac, before anything is converted.
 
 ### Gaussian splats
 
