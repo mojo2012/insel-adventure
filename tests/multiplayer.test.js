@@ -194,5 +194,11 @@ test("a harvested field is not brought back by the older state of another player
 test("the game applies every world field it sends", () => {
   const app = require("node:fs").readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
   const from = app.indexOf("function mpApplyWorld("), body = app.slice(from, app.indexOf("\n}\n", from));
-  assert.deepEqual(MP.WORLD_KEYS.filter((key) => !new RegExp("w\\." + key + "\\b").test(body)), []);
+  require("../assets/js/core.js");
+  const { workshops, toolOrder } = globalThis.InselAdventure.Catalogs, made = Object.values(workshops).map((row) => row.list);
+  assert.match(body, /workshops\.restore\(w,/);
+  assert.deepEqual(made.filter((key) => !MP.WORLD_KEYS.includes(key)), []);
+  assert.deepEqual(MP.WORLD_KEYS.filter((key) => !made.includes(key) && !new RegExp("w\\." + key + "\\b").test(body)), []);
+  /* Every tool is shown in the hand of the others. */
+  for (const tool of toolOrder) assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, tool }).tool, tool);
 });

@@ -388,22 +388,35 @@
         desc: "Ergibt 2-mal gesalzenes Fleisch: 2-mal rohes Fleisch mit 1 Salz einreiben. Macht deutlich satter als rohes Fleisch, hält als Vorrat im Schrank — macht aber durstig" }
     }),
     recipeOrder: Object.freeze(["rope", "ladder", "clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "fishTrap", "salt", "saltedFish", "saltedMeat", "flour", "roast", "grilledFish", "grilledCrab", "grilledFrog", "pan", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "bread"]),
+    /* one: accusative for sentences, built: entry in the logbook, clear: metres
+       around it that stay free of the streamed forest. */
     buildings: Object.freeze({
-      fire: { label: "Lagerfeuer", cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
-      mat: { label: "Schilfmatte", cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
-      bed: { label: "Bett", cost: { wood: 10, stone: 0 }, buildTime: 8, desc: "Bequem schlafen und gut erholen", hammer: true },
-      chest: { label: "Kiste", cost: { wood: 6, stone: 0 }, buildTime: 5, desc: "Einfache Holzkiste mit Deckel — Vorräte einlagern (12 Fächer), ganz ohne Hammer" },
-      cabinet: { label: "Schrank", cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
+      fire: { label: "Lagerfeuer", one: "ein Lagerfeuer", built: "Erstes Lagerfeuer gebaut", clear: 3.2, cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
+      mat: { label: "Schilfmatte", one: "eine Schilfmatte", built: "Schilfmatte gebunden", clear: 3.0, cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
+      bed: { label: "Bett", one: "ein Bett", built: "Bett gebaut", clear: 3.6, cost: { wood: 10, stone: 0 }, buildTime: 8, desc: "Bequem schlafen und gut erholen", hammer: true },
+      chest: { label: "Kiste", one: "eine Kiste", built: "Kiste gebaut", clear: 2.4, cost: { wood: 6, stone: 0 }, buildTime: 5, desc: "Einfache Holzkiste mit Deckel — Vorräte einlagern (12 Fächer), ganz ohne Hammer" },
+      cabinet: { label: "Schrank", one: "einen Schrank", built: "Schrank gebaut", clear: 3.4, cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
       /* Hut and house can no longer be built (building-mode.js does that now);
          older saves still have them, also half finished. */
-      hut: { label: "Hütte", cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
-      house: { label: "Haus", cost: { wood: 15, stone: 4 }, buildTime: 18, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
-      well: { label: "Brunnen", cost: { wood: 0, stone: 12, rope: 1 }, buildTime: 12, desc: "Steinbrunnen mit Eimer am Seil und frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true },
-      furnace: { label: "Schmelzofen", cost: { stone: 10, clay: 2 }, buildTime: 12, desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein", hammer: true },
-      kiln: { label: "Köhlerei", cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, desc: "Kohlenmeiler aus Holz, Erde und Stein: Darin verkohlt Holz langsam zu Holzkohle (an der Köhlerei E drücken) — heißer Brennstoff für Schmelzofen und Schmiede", hammer: true },
-      forge: { label: "Schmiede", cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, desc: "Schmiede aus Stein, Holz und Lehm mit Esse, Blasebalg und Amboss: Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren schmelzen und Metallteile schmieden (an der Schmiede E drücken)", hammer: true },
-      smokehouse: { label: "Räucherofen", cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)", hammer: true },
-      saltPan: { label: "Salzsiedepfanne", cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, desc: "Flache Pfanne aus Stein und Lehm über einer eigenen Feuerstelle: Baue sie nahe am Meer und koche darin Meerwasser mit Holz oder Holzkohle zu Salz ein (an der Pfanne E drücken). Mit Salz machst du Fisch und Fleisch haltbar", hammer: true }
+      hut: { label: "Hütte", one: "eine Hütte", built: "Hütte gebaut", clear: 8.6, cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
+      house: { label: "Haus", one: "ein Haus", built: "Haus gebaut", clear: 8.6, cost: { wood: 15, stone: 4 }, buildTime: 18, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
+      well: { label: "Brunnen", one: "einen Brunnen", built: "Brunnen gebaut", clear: 3.8, cost: { wood: 0, stone: 12, rope: 1 }, buildTime: 12, desc: "Steinbrunnen mit Eimer am Seil und frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true },
+      furnace: { label: "Schmelzofen", one: "einen Schmelzofen", built: "Schmelzofen gebaut", clear: 3.6, cost: { stone: 10, clay: 2 }, buildTime: 12, desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein", hammer: true },
+      kiln: { label: "Köhlerei", one: "eine Köhlerei", built: "Köhlerei gebaut", clear: 4.0, cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, desc: "Kohlenmeiler aus Holz, Erde und Stein: Darin verkohlt Holz langsam zu Holzkohle (an der Köhlerei E drücken) — heißer Brennstoff für Schmelzofen und Schmiede", hammer: true },
+      forge: { label: "Schmiede", one: "eine Schmiede", built: "Schmiede gebaut", clear: 4.2, cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, desc: "Schmiede aus Stein, Holz und Lehm mit Esse, Blasebalg und Amboss: Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren schmelzen und Metallteile schmieden (an der Schmiede E drücken)", hammer: true },
+      smokehouse: { label: "Räucherofen", one: "einen Räucherofen", built: "Räucherofen gebaut", clear: 3.9, cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)", hammer: true },
+      saltPan: { label: "Salzsiedepfanne", one: "eine Salzsiedepfanne", built: "Salzsiedepfanne gebaut", clear: 3.8, cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, desc: "Flache Pfanne aus Stein und Lehm über einer eigenen Feuerstelle: Baue sie nahe am Meer und koche darin Meerwasser mit Holz oder Holzkohle zu Salz ein (an der Pfanne E drücken). Mit Salz machst du Fisch und Fleisch haltbar", hammer: true }
+    }),
+    /* Buildings something is made at (workshops.js). list: name in the save game;
+       metres: reach of the player, collider, grass kept away, pits kept away, room
+       other buildings leave; dot: colours on the map; warms: a hot one keeps the
+       night cold away; makes: what is made there. */
+    workshops: Object.freeze({
+      furnace: { list: "furnaces", reach: 4.6, collider: 1.45, grass: 1.7, pit: 1.5, room: 2.0, dot: ["#b3552e", "#ffe2cc"], warms: true, makes: ["brick"] },
+      kiln: { list: "kilns", reach: 5.0, collider: 1.85, grass: 1.9, pit: 1.8, room: 2.2, dot: ["#5d4a33", "#e8dcc2"], warms: false, makes: ["charcoal"] },
+      forge: { list: "forges", reach: 5.2, collider: 1.9, grass: 2.0, pit: 1.9, room: 2.4, dot: ["#9aa2ab", "#ffffff"], warms: true, makes: ["ironBar", "copperBar", "metalParts", "pan"] },
+      smokehouse: { list: "smokehouses", reach: 5.0, collider: 1.55, grass: 1.8, pit: 1.7, room: 2.1, dot: ["#b5763a", "#fff2d8"], warms: true, makes: ["smokedFish", "smokedMeat", "smokedCrab"] },
+      saltPan: { list: "saltPans", reach: 5.0, collider: 1.6, grass: 1.8, pit: 1.7, room: 2.0, dot: ["#f7f3e8", "#a9714b"], warms: true, makes: ["salt"] }
     }),
     buildOrder: Object.freeze(["fire", "mat", "bed", "chest", "cabinet", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"]),
     vesselCraftTime: 2.5
@@ -1008,19 +1021,8 @@
      * migrating never loses or duplicates anything.
      */
     static migrateInventory(inv, totals) {
-      var items = ["coconut", "apple", "berry", "wood", "stone",
-        "fish", "crab", "starfish", "shell",
-        "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
-        "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-        "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
-        "branch", "grassTuft", "arrow", "meat",
-        "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
-        "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
-        "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-        "fishTrap", "salt", "saltedFish", "saltedMeat", "frog",
-        "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "rope", "ladder"];
       var outInv = {};
-      items.forEach(function (type) {
+      CabinetStorage.ITEMS.forEach(function (type) {
         var raw = inv && typeof inv === "object" ? Number(inv[type]) : 0;
         outInv[type] = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
       });
@@ -1649,6 +1651,14 @@
       return (roll2 == null ? Math.random() : roll2) < chance - 0.38 ? 2 : 1;
     }
 
+    /** The first place a recipe needs ("fire", "kiln", "sea", ...) that is not near, or null. */
+    static missingPlace(recipe, ctx) {
+      return ["fire"].concat(Object.keys(Catalogs.workshops), "sea").filter(function (place) {
+        var name = place.charAt(0).toUpperCase() + place.slice(1);
+        return recipe["requires" + name] && !ctx["near" + name];
+      })[0] || null;
+    }
+
     /**
      * May this recipe be queued? ctx: { inv, nearFire }. Returns the
      * first blocking reason so the UI can say what is missing.
@@ -1658,27 +1668,8 @@
       if (!recipe) return { enabled: false, reason: "recipe" };
       ctx = ctx || {};
       var inv = ctx.inv || {};
-      if (recipe.requiresFire && !ctx.nearFire) {
-        return { enabled: false, reason: "fire", recipe: recipe };
-      }
-      if (recipe.requiresFurnace && !ctx.nearFurnace) {
-        return { enabled: false, reason: "furnace", recipe: recipe };
-      }
-      if (recipe.requiresKiln && !ctx.nearKiln) {
-        return { enabled: false, reason: "kiln", recipe: recipe };
-      }
-      if (recipe.requiresForge && !ctx.nearForge) {
-        return { enabled: false, reason: "forge", recipe: recipe };
-      }
-      if (recipe.requiresSmokehouse && !ctx.nearSmokehouse) {
-        return { enabled: false, reason: "smokehouse", recipe: recipe };
-      }
-      if (recipe.requiresSaltPan && !ctx.nearSaltPan) {
-        return { enabled: false, reason: "saltPan", recipe: recipe };
-      }
-      if (recipe.requiresSea && !ctx.nearSea) {
-        return { enabled: false, reason: "sea", recipe: recipe };
-      }
+      var missing = BirchRules.missingPlace(recipe, ctx);
+      if (missing) return { enabled: false, reason: missing, recipe: recipe };
       if (recipe.requiresItem && (inv[recipe.requiresItem] || 0) < 1) {
         return { enabled: false, reason: recipe.requiresItem === "pan" ? "pan" : "vessel", recipe: recipe };
       }
@@ -1704,13 +1695,7 @@
       var recipe = Catalogs.recipes[type];
       if (!recipe) return true;
       ctx = ctx || {};
-      if (recipe.requiresFire && !ctx.nearFire) return false;
-      if (recipe.requiresFurnace && !ctx.nearFurnace) return false;
-      if (recipe.requiresKiln && !ctx.nearKiln) return false;
-      if (recipe.requiresForge && !ctx.nearForge) return false;
-      if (recipe.requiresSmokehouse && !ctx.nearSmokehouse) return false;
-      if (recipe.requiresSaltPan && !ctx.nearSaltPan) return false;
-      if (recipe.requiresSea && !ctx.nearSea) return false;
+      if (BirchRules.missingPlace(recipe, ctx)) return false;
       if (recipe.requiresItem && ((ctx.inv || {})[recipe.requiresItem] || 0) < 1) return false;
       return true;
     }
@@ -2510,6 +2495,9 @@
 
   class GameState {
     static create(spawn, groundY) {
+      var inv = {}, tools = { equipped: "axe", stowed: null }, kit = StarterKit.items();
+      CabinetStorage.ITEMS.forEach(function (type) { inv[type] = type === "pan" ? 1 : kit.indexOf(type) >= 0 ? StarterKit.AMOUNT : 0; });
+      Catalogs.toolOrder.forEach(function (type) { tools[type] = true; });
       return {
         mode: "menu",
         px: spawn.x, pz: spawn.z, py: groundY, vy: 0, grounded: true,
@@ -2517,20 +2505,7 @@
         health: 100, hunger: 85, thirst: 85, stamina: 100,
         resting: false, restingOn: null, restY: 0,
         vessel: { owned: true, water: 3 },
-        inv: { coconut: 5, apple: 5, berry: 5, wood: 5, stone: 5,
-               fish: 5, crab: 5, starfish: 5, shell: 5,
-               porcini: 5, chanterelle: 5, parasol: 5, russula: 5,
-               flyAgaric: 5, daisy: 5, poppy: 5, cornflower: 5,
-               buttercup: 5, lavender: 5, clover: 5,
-               birchBark: 5, clay: 5, clayPot: 5, birchGlue: 5, torch: 5, reed: 5, sleepMat: 5,
-               branch: 5, grassTuft: 5, arrow: 5, meat: 0,
-               coal: 0, quartz: 0, ironOre: 0, copperOre: 0, sulfur: 0, goldNugget: 0, brick: 0,
-               charcoal: 0, ironBar: 0, copperBar: 0, metalParts: 0, grain: 5,
-               smokedFish: 0, smokedMeat: 0, smokedCrab: 0, flour: 5, bread: 5, roast: 0,
-               pear: 5, plum: 5, cherry: 5, orange: 5, walnut: 5, chestnut: 5, hazelnut: 5,
-               fishTrap: 5, salt: 0, saltedFish: 0, saltedMeat: 0, frog: 0,
-               pan: 1, grilledFish: 0, grilledCrab: 0, grilledFrog: 0, panFish: 0, panMeat: 0, panCrab: 0, panFrog: 0, islandPan: 0,
-               rope: 5, ladder: 5 },
+        inv: inv,
         knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
@@ -2539,10 +2514,7 @@
         // Test starting kit: every tool is on the belt from the
         // beginning (crafting replacements stays possible), and the
         // inventory above holds five of every stackable item.
-        tools: { axe: true, shovel: true, hammer: true, rod: true, knife: true, saw: true,
-                 bow: true, spear: true, sickle: true, trowel: true, machete: true,
-                 bandsaw: true, hoe: true, scythe: true, net: true,
-                 equipped: "axe", stowed: null },
+        tools: tools,
 
         nearNode: null, nearHut: null, nearAction: null, nearTree: null,
         nearHole: null, nearSleep: null, nearCabinet: null, nearBoulder: null,

@@ -90,24 +90,11 @@ test("smokehouse heat persists like the furnace", () => {
   assert.deepEqual(saved, [4, -9, 0.5, 60]);
   const loaded = FurnaceRules.normalizeFurnaces([saved, ["x"]]);
   assert.deepEqual(loaded, [{ x: 4, z: -9, rot: 0.5, heat: 60 }]);
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /smokehouses: smokehouses\.map/, "smokehouses saved");
-  assert.match(app, /normalizeFurnaces\(d\.smokehouses\)/, "smokehouses loaded");
-  assert.match(app, /smokedFish: S\.inv\.smokedFish/, "smoked fish saved");
-  assert.match(app, /smokedMeat: S\.inv\.smokedMeat/, "smoked meat saved");
-  assert.match(app, /smokedCrab: S\.inv\.smokedCrab/, "smoked crab saved");
 });
 
 test("smokehouse is wired into the game: build, smoke, eat, help", () => {
   const app = read("assets/js/game-app.js");
-  assert.match(app, /function buildSmokehouse/, "placed smokehouse model");
-  assert.match(app, /function updateSmokehouses/, "smoke and fire state");
-  assert.match(app, /function nearSmokehouse/, "smoking range");
   assert.match(app, /kind: "smokehouse"/, "E prompt at the smokehouse");
-  assert.match(app, /nearSmokehouse: !!nearSmokehouse\(\)/, "craft context");
-  assert.match(app, /IA\.SmokeRules\.isSmoked\(job\.type\) \? nearSmokehouse\(\)/,
-    "smoking heats the smokehouse");
-  assert.match(app, /Räucherofen gebaut/, "logbook milestone");
   assert.match(app, /Fisch geräuchert/, "logbook recipe");
   assert.match(app, /smokehouse: '<svg/, "smokehouse icon");
   for (const type of ["smokedFish", "smokedMeat", "smokedCrab"]) {

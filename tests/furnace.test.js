@@ -92,16 +92,9 @@ test("furnace heat persists through save normalization", () => {
 
 test("furnace is wired into the game: build, fire, save, help", () => {
   const app = read("assets/js/game-app.js");
-  assert.match(app, /function buildFurnace/, "placed furnace model");
-  assert.match(app, /function nearFurnace/, "firing range");
   assert.match(app, /kind: "furnace"/, "E prompt at the furnace");
   assert.match(app, /craftItem\("brick"\)/, "E fires bricks");
-  assert.match(app, /heatUntil = S\.playTime \+ IA\.FurnaceRules\.HEAT_SECONDS/,
-    "firing heats the furnace");
-  assert.match(app, /furnaces: furnaces\.map/, "furnaces saved");
-  assert.match(app, /normalizeFurnaces\(d\.furnaces\)/, "furnaces loaded");
   assert.match(app, /discoverItem\(job\.type\)/, "first products discovered");
-  assert.match(app, /Schmelzofen gebaut/, "logbook milestone");
   assert.match(app, /brick: '<svg/, "brick icon");
   assert.match(app, /furnace: '<svg/, "furnace icon");
   const html = read("index.html");

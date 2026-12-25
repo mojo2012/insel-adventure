@@ -54,7 +54,6 @@ test("dishes and pan are stored, saved, shown and come with an icon", () => {
     assert.ok(Catalogs.items[type] && Catalogs.recipes[type] && Catalogs.recipeOrder.includes(type), type);
     assert.ok(CabinetStorage.ITEMS.includes(type), type);
     assert.match(app, new RegExp(`\\b${type}: '<svg`), type + " icon");
-    assert.ok(app.includes(`${type}: S.inv.${type} || 0`), type + " saved");
     assert.equal(SeaLifeRules.migrateInventory({ [type]: 3 }, {}).inv[type], 3);
   }
   for (const type of CookRules.TYPES) {

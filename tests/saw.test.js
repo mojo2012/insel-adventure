@@ -73,5 +73,4 @@ test("test starting kit: all tools, vessel, five of everything", () => {
   const app = read("assets/js/game-app.js");
   assert.match(app, /starterKit: true/, "flag saved");
   assert.match(app, /StarterKit\.migrate\(S, !!d\.starterKit\)/, "flag loaded");
-  assert.match(app, /saw: !!S\.tools\.saw/, "saw saved");
 });

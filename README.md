@@ -1065,6 +1065,10 @@ Three.js dependency and can be tested in Node.
   forest only) and flower clumps (meadow habitats) as deterministic
   streamed cells with regrowth state; habitat/edibility rules live in
   `core.js` (`ForageRules`)
+- `assets/js/workshops.js` — `Workshops`: furnace, charcoal kiln, forge,
+  smokehouse and salt pan with their models, glow, reach, saving and loading.
+  All numbers are in `Catalogs.workshops`; a new place is one line there, one in
+  `Catalogs.buildings` and a model
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing),
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player

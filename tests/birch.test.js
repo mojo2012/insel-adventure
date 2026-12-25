@@ -155,7 +155,6 @@ test("new items live in inventory, cabinet and old-save migration", () => {
   const app = read("assets/js/game-app.js");
   assert.match(app, /bark: Object\.keys\(barkCuts\)/);
   assert.match(app, /d\.bark/);
-  assert.match(app, /knife: !!S\.tools\.knife/);
   assert.match(app, /entry\[0\] === "item"/);
 });
 

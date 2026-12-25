@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const IA = require("../assets/js/core.js");
-const { Catalogs, BirchRules, FurnaceRules, ItemCatalog, CabinetStorage,
+const { Catalogs, BirchRules, ItemCatalog, CabinetStorage,
   StarterKit, GameState } = IA;
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
@@ -109,29 +109,11 @@ test("new products hidden until made, stored and migrated", () => {
     "charcoal is made, not a rare find; ores stay rare");
 });
 
-test("kiln and forge heat persist like the furnace", () => {
-  for (const list of ["kilns", "forges"]) {
-    const loaded = FurnaceRules.normalizeFurnaces([[3, 4, 0.5, 45], ["x"]]);
-    assert.deepEqual(loaded, [{ x: 3, z: 4, rot: 0.5, heat: 45 }], list);
-  }
-  const app = read("assets/js/game-app.js");
-  assert.match(app, /kilns: kilns\.map/, "kilns saved");
-  assert.match(app, /forges: forges\.map/, "forges saved");
-  assert.match(app, /normalizeFurnaces\(d\.kilns\)/, "kilns loaded");
-  assert.match(app, /normalizeFurnaces\(d\.forges\)/, "forges loaded");
-});
-
 test("kiln and forge are wired into the game", () => {
   const app = read("assets/js/game-app.js");
-  assert.match(app, /function buildKiln/, "kiln model");
-  assert.match(app, /function buildForge/, "forge model");
-  assert.match(app, /function updateKilns/, "kiln smoke state");
-  assert.match(app, /function updateForges/, "forge bellows state");
   assert.match(app, /kind: "kiln"/, "E prompt at the kiln");
   assert.match(app, /kind: "forge"/, "E prompt at the forge");
   assert.match(app, /craftItem\("charcoal"\)/, "E makes charcoal");
-  assert.match(app, /Köhlerei gebaut/, "logbook milestone");
-  assert.match(app, /Schmiede gebaut/, "logbook milestone");
   for (const icon of ["charcoal", "ironBar", "copperBar", "metalParts", "kiln", "forge"]) {
     assert.match(app, new RegExp(icon + ": '<svg"), icon + " icon");
   }

@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
 async function main() {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const url = "http://127.0.0.1:" + server.address().port + "/?graphics=low";
-  const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
+  const browser = await chromium.launch({ channel: process.env.SMOKE_CHANNEL || undefined, args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   const page = await browser.newPage({ viewport: { width: 480, height: 300 } });
   page.setDefaultTimeout(120000);
   const errors = [];

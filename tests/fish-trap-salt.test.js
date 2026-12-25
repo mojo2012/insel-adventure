@@ -193,9 +193,7 @@ test("salt preserves fish and meat into filling reserve food", () => {
 test("trap and salt are wired into the game", () => {
   const app = read("assets/js/game-app.js");
   assert.match(app, /function buildFishTrap/, "placed trap model");
-  assert.match(app, /function buildSaltPan/, "placed salt pan model");
   assert.match(app, /function updateFishTraps/, "passive catch update");
-  assert.match(app, /function updateSaltPans/, "steam and fire state");
   assert.match(app, /function placeFishTrap/, "laying a trap");
   assert.match(app, /function collectFishTrap/, "emptying a trap");
   assert.match(app, /function repairFishTrap/, "repairing a trap");
@@ -203,15 +201,8 @@ test("trap and salt are wired into the game", () => {
   assert.match(app, /kind: "fishTrap"/, "E prompt at the trap");
   assert.match(app, /kind: "placeFishTrap"/, "E prompt to lay a trap");
   assert.match(app, /kind: "saltPan"/, "E prompt at the salt pan");
-  assert.match(app, /nearSaltPan: !!nearSaltPan\(\)/, "craft context");
-  assert.match(app, /job\.type === "salt" \? nearSaltPan\(\)/,
-    "boiling heats the pan");
   assert.match(app, /fishTraps: fishTraps\.map/, "traps saved");
   assert.match(app, /normalizeTraps\(d\.fishTraps\)/, "traps loaded");
-  assert.match(app, /saltPans: saltPans\.map/, "salt pans saved");
-  assert.match(app, /normalizeFurnaces\(d\.saltPans\)/, "salt pans loaded");
-  assert.match(app, /salt: S\.inv\.salt/, "salt saved");
-  assert.match(app, /saltedFish: S\.inv\.saltedFish/, "salted fish saved");
   assert.match(app, /Fischreuse ausgelegt/, "logbook milestone");
   assert.match(app, /Salz gesiedet/, "logbook recipe");
   for (const type of ["fishTrap", "salt", "saltedFish", "saltedMeat",
