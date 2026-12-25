@@ -23,7 +23,7 @@ test("start screen stays slim and the ? help carries the controls", () => {
   const menu = html.slice(html.indexOf('id="menuOverlay"'), html.indexOf('id="helpOverlay"'));
   assert.doesNotMatch(menu, /class="controls"/);
   assert.doesNotMatch(menu, /Dein Boot ist kaputt/);
-  for (const keep of ["btnStart", "saveNews", "saveRow", "saveInfo", "btnResetSave", "saveHint"]) {
+  for (const keep of ["btnStart", "btnNews", "newsPanel", "newsList", "saveNews", "saveRow", "saveInfo", "btnResetSave", "saveHint"]) {
     assert.ok(menu.includes('id="' + keep + '"'), keep);
   }
   assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"[\s\S]*?id="btnHelp"[^>]*>\?<\/button>/);

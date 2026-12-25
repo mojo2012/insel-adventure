@@ -780,7 +780,34 @@
   .bindKey.listening {
     background: rgba(245,184,61,.35); border-color: #ffd97a; color: #ffd97a;
   }
-  #saveHint { margin: 14px auto 0; font-size: 13.5px; color: rgba(244,241,230,.78); font-weight: 600; }
+  #saveHint { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5; color: rgba(244,241,230,.82); font-weight: 600; }
+  /* News hide behind a collapsible button; the list scrolls on its own. */
+  #btnNews:focus-visible { outline: 3px solid #ffd97a; outline-offset: 2px; }
+  #saveNews {
+    margin: 10px auto 0; max-width: 42ch; font-size: 13.5px; line-height: 1.45;
+    color: #ffd97a; font-weight: 700;
+  }
+  #saveNews[hidden] { display: none; }
+  #newsPanel {
+    margin-top: 12px; padding: 12px 14px; text-align: left;
+    max-height: min(42dvh, 340px); overflow-y: auto;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    border-radius: 14px; background: rgba(0,0,0,.28);
+    border: 1px solid rgba(255,255,255,.14);
+  }
+  #newsPanel[hidden] { display: none; }
+  #newsList { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  #newsList li {
+    display: grid; gap: 2px; padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255,255,255,.09);
+  }
+  #newsList li:last-child { padding-bottom: 0; border-bottom: none; }
+  .newsTag {
+    font-size: 11px; font-weight: 900; letter-spacing: .12em;
+    text-transform: uppercase; color: #7fd4c1;
+  }
+  .newsTitle { font-size: 14.5px; line-height: 1.35; color: #f4f1e6; }
+  .newsText { font-size: 13.5px; line-height: 1.5; color: rgba(244,241,230,.85); }
   .key {
     flex: 0 0 auto; min-width: 30px; text-align: center; padding: 2px 7px; border-radius: 6px;
     background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
@@ -999,6 +1026,7 @@
     }
     .card h1 { font-size: 34px; }
     .card p.story { font-size: 14px; line-height: 1.45; margin-bottom: 12px; }
+    #newsPanel { max-height: 36dvh; }
   }
   /* Phones held sideways: map and icons move beside the bars,
      the thumbs keep the lower corners. */
@@ -1234,8 +1262,14 @@
     <div class="mpRow" style="justify-content:center">
       <button class="mpBtn ghost" id="btnMenuMultiplayer" type="button">Zusammen spielen (Multiplayer)</button>
     </div>
-    <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts, Einstellungen beim Zahnrad daneben.</p>
-    <p id="saveNews" class="story" hidden>Die Insel ist jetzt für alle gleich und so groß wie nie. Dein alter Spielstand passt nicht mehr dazu, darum beginnst du neu.</p>
+    <div class="mpRow" style="justify-content:center">
+      <button class="mpBtn ghost" id="btnNews" type="button" aria-expanded="false" aria-controls="newsPanel">Neuigkeiten <span id="newsChevron" aria-hidden="true">▸</span></button>
+    </div>
+    <p id="saveNews" hidden>Alter Spielstand passt nicht mehr zur Insel – du beginnst neu. Mehr unter „Neuigkeiten“.</p>
+    <div id="newsPanel" role="region" aria-label="Neuigkeiten" hidden>
+      <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts, Einstellungen beim Zahnrad daneben.</p>
+      <ul id="newsList"></ul>
+    </div>
     <div id="saveRow" hidden>
       <span id="saveInfo"></span>
       <button id="btnResetSave" type="button">Neu anfangen</button>
@@ -1428,6 +1462,7 @@
 
 <script src="assets/js/build-info.js"></script>
 <script src="assets/js/build-notice.js"></script>
+<script src="assets/js/changelog.js"></script>
 <script src="assets/three.min.js"></script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/photo-textures.js"></script>

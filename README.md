@@ -126,8 +126,11 @@ menu — name entry and start button, both active — only appears
 once the island is ready and the first picture is drawn. Restarting
 shows the same loading screen.
 
-The start screen stays slim: title, continue/start, restart and
-the essential save info. The full controls list lives in the help dialog
+The start screen stays slim: title, name, continue/start, multiplayer and
+a collapsible "Neuigkeiten" (news) button. The news — change summaries,
+newest first, from `assets/js/changelog.js` — stay hidden until the button
+opens them as a scrollable list; only a discarded old save keeps one short
+line outside the list, pointing into it. The full controls list lives in the help dialog
 ("Hilfe und Steuerung"), opened with the **„?“** button in the top menubar
 (next to the gear button, on the start screen and in game, desktop and
 mobile). The help is grouped into cards per topic — moving, actions, menus,
@@ -141,7 +144,8 @@ shortcuts stay inert while it is open.
 Progress is saved automatically in the browser's **localStorage** under
 the exact key **`insel-adventure-save-v1`** (save format version 10). Version 10 begins with
 the one large island: older games were on other islands and are thrown away once,
-on loading, and the start screen says so.
+on loading; the start screen shows one short line about it and the full
+note sits in the "Neuigkeiten" list.
 Raise the version again whenever a change moves the generated world.
 Player settings — graphics
 quality and key bindings from the gear menu — persist separately under
@@ -900,6 +904,9 @@ Three.js dependency and can be tested in Node.
   trees, water and so on in turn and lists what each of them costs
 - `assets/js/build-notice.js` — `BuildNotice`: build number and time at the
   bottom left, asks the server for a newer build.
+- `assets/js/changelog.js` — `Changelog`: the "Neuigkeiten" entries behind
+  the collapsible button on the start screen, newest first; add one entry
+  at the top for every change worth telling the player about.
 - `assets/js/settings.js` — `GameSettings`: the rebindable actions with
   their German labels and defaults, reserved keys, conflict swapping and
   repair of stored settings (domain, no DOM); `game-app.js` persists them

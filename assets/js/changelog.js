@@ -1,0 +1,77 @@
+/**
+ * Insel Adventure - news ("Neuigkeiten") on the start screen.
+ *
+ * The start screen stays slim: the news hide behind a collapsible button
+ * and only open as a scrollable list when the player asks for them.
+ * Newest entry first; add one line at the top for every change worth
+ * telling the player about. Loaded early, so the button works even if
+ * the game itself fails to start.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  var ENTRIES = [
+    { tag: "Neu", title: "Neuigkeiten aufklappen statt immer lesen",
+      text: "Die Hinweise auf dem Startbildschirm stehen jetzt hier in dieser Liste. Der Startbildschirm zeigt nur noch Name, Start und diesen Knopf." },
+    { tag: "Build 127", title: "Flüssigeres Bild",
+      text: "Die Schatten der Sonne werden in Anteilen gezeichnet, damit das Bild auch auf schwächeren Geräten ruhig läuft." },
+    { tag: "Insel", title: "Die Insel ist jetzt für alle gleich und so groß wie nie",
+      text: "Es gibt nur noch die größte Insel, die Größenwahl ist weg. Dein alter Spielstand passt nicht mehr dazu, darum beginnst du neu. Hunger und Durst sinken dafür nur noch mit 30 % Tempo, Anstrengung kostet 35 %." },
+    { tag: "Einstellungen", title: "Grafik, Tasten und Hilfe im Zahnrad-Menü",
+      text: "Oben rechts beim Zahnrad stellst du die Grafikqualität ein, belegst die Tasten neu und findest die Hilfe als saubere Themen-Karten. Dort stehen auch „Neu starten“ und „Spiel beenden“. Böen verblasen dich flach und bergab, aber nie bergauf." },
+    { tag: "Welt", title: "Foto-Scans und Flüsse umleiten",
+      text: "Palmen, Blumen, Schilf, Gebäude und Wracks haben fotografierte Oberflächen. Mit Gräben und Dämmen leitest du Flüsse um, und Häuser baust du Stück für Stück selbst." },
+    { tag: "Welt", title: "Foto-Texturen, echte Wolken, zerklüftete Berge",
+      text: "Boden, Fels und Rinde kommen von Fotos, dazu fotografierte Blätter, weicheres Licht und echte Wolken über den Bergen." },
+    { tag: "Welt", title: "Reichere Bäume",
+      text: "Wogende Kronen, geschichtete Nadelbäume, Wurzeln und Moos am Stammfuß." },
+    { tag: "Start", title: "Ladebalken vor dem Menü",
+      text: "Erst baut sich die Insel mit Ladebalken auf, dann kommt das Menü mit Namen und allen Knöpfen. Dazu Gräben, die sich mit Fluss- und Seewasser füllen, Leitern an Felswänden, eine Holzkiste, Seile und Felsbögen." },
+    { tag: "Spiel", title: "Bogen, Kochen und Multiplayer",
+      text: "Mit dem Bogen zielst du aus den Augen der Figur, am Lagerfeuer kochst du, und über einen Raumcode spielen bis zu vier Spieler auf derselben Insel." }
+  ];
+
+  /** Flip the panel; returns whether it is open now. */
+  function toggle(button, panel, chevron) {
+    panel.hidden = !panel.hidden;
+    button.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+    if (chevron) chevron.textContent = panel.hidden ? "▸" : "▾";
+    return !panel.hidden;
+  }
+
+  function render(document, list) {
+    ENTRIES.forEach(function (entry) {
+      var item = document.createElement("li");
+      var tag = document.createElement("span");
+      tag.className = "newsTag";
+      tag.textContent = entry.tag;
+      var title = document.createElement("b");
+      title.className = "newsTitle";
+      title.textContent = entry.title;
+      var text = document.createElement("span");
+      text.className = "newsText";
+      text.textContent = entry.text;
+      item.appendChild(tag);
+      item.appendChild(title);
+      item.appendChild(text);
+      list.appendChild(item);
+    });
+  }
+
+  function start(document) {
+    var button = document.getElementById("btnNews");
+    var panel = document.getElementById("newsPanel");
+    var list = document.getElementById("newsList");
+    if (!button || !panel || !list) return;
+    render(document, list);
+    button.addEventListener("click", function () {
+      toggle(button, panel, document.getElementById("newsChevron"));
+    });
+  }
+
+  InselAdventure.Changelog = { ENTRIES: ENTRIES, toggle: toggle, render: render };
+  if (global.document) start(global.document);
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Changelog;
+})(typeof window !== "undefined" ? window : globalThis);
