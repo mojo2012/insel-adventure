@@ -170,7 +170,7 @@
   }
 
   /** The one island of the game. The other sizes only prove in tests that the world scales. */
-  GameConfig.ISLAND = "huge";
+  GameConfig.ISLAND = "normal";
   GameConfig.PRESETS = Object.freeze({
     small: Object.freeze({ id: "small", label: "Klein", scale: 0.55 }),
     normal: Object.freeze({ id: "normal", label: "Normal", scale: 1 }),

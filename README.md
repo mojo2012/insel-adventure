@@ -1,7 +1,7 @@
 # Insel Adventure
 
 A 3D browser survival game built with [Three.js](https://threejs.org/).
-You are stranded on a huge procedural island with steep cliffs, deep
+You are stranded on a procedural island with steep cliffs, deep
 gorges, high plateaus, dense forests and giant trees. Gather coconuts,
 fruit, nuts, berries, wood and stone, fell trees with your axe, plant your
 own fruit trees and berry bushes (palms only on the beach), build anything from a sleeping mat to a proper house,
@@ -106,7 +106,7 @@ grows back like a felled one.
 
 ## The island
 
-There is one island, the same for everybody: coast radius 3366, about 18
+There is one island, the same for everybody: coast radius 1980, about 10
 minutes on foot from coast to coast (`GameConfig.ISLAND` in `core.js`). The
 other sizes in `GameConfig.PRESETS` only serve the tests, which check that the
 world scales.
@@ -142,8 +142,8 @@ shortcuts stay inert while it is open.
 ## Save game and restart
 
 Progress is saved automatically in the browser's **localStorage** under
-the exact key **`insel-adventure-save-v1`** (save format version 10). Version 10 begins with
-the one large island: older games were on other islands and are thrown away once,
+the exact key **`insel-adventure-save-v1`** (save format version 11). Games from the
+normal island go on, those from an island of another size are thrown away once,
 on loading; the start screen shows one short line about it and the full
 note sits in the "Neuigkeiten" list.
 Raise the version again whenever a change moves the generated world.

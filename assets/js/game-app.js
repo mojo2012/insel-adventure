@@ -15335,7 +15335,7 @@ function saveNum(v, fallback, min, max) {
 }
 function applySave(d) {
   /* Ids of trees, boulders and gathered things only fit the same terrain. */
-  var sameWorld = d.v === saveRepository.version;
+  var sameWorld = d.v >= IA.SaveGameRepository.SAME_WORLD;
   parts.restore(d.bases);
   /* One rebuild for the whole base, not one for each foundation. */
   parts.footprints(function (x, z) { forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 }); });

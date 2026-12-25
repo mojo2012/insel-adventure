@@ -39,9 +39,9 @@ test("entries are complete summaries, newest first, old-save note included", () 
     assert.ok(entry.tag && entry.title && entry.text, JSON.stringify(entry));
   }
   const all = ENTRIES.map((e) => e.title + " " + e.text).join("\n");
-  assert.match(all, /Insel ist jetzt für alle gleich und so groß wie nie/);
-  assert.match(all, /alter Spielstand passt nicht mehr dazu, darum beginnst du neu/);
-  assert.match(ENTRIES[0].title, /Neuigkeiten/);
+  assert.match(ENTRIES[0].title, /normale Insel, für alle gleich/);
+  assert.match(all, /von anderen Größen passen nicht mehr, darum beginnst du dort neu/);
+  assert.doesNotMatch(all, /größte Insel/);
 });
 
 test("toggling flips panel, aria state and chevron", () => {

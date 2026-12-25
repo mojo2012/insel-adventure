@@ -37,7 +37,7 @@
         if (!raw) return null;
         var data = JSON.parse(raw);
         if (!data || !(data.v >= 1 && data.v <= this.version)) return null;
-        if (data.v < SaveGameRepository.OLDEST) {
+        if (!SaveGameRepository.fits(data)) {
           this.discarded = true;
           this.clear();
           return null;
@@ -48,6 +48,12 @@
       } catch (error) {
         return null;
       }
+    }
+
+    /** Was this game played on the island there is today? The oldest games name no size: they were on the normal one. */
+    static fits(data) {
+      var Config = InselAdventure.GameConfig;
+      return Config.normalizeIslandSize(data.islandSize) === Config.ISLAND;
     }
 
     save(data) {
@@ -91,10 +97,12 @@
   // clears trees and stones there; it also keeps finds and torch.
   // Version 9 gives the rivers real banks and depth, which moves what grows
   // there and shifts the ids after it.
-  // Version 10 begins with the one large island for everybody. Games from
-  // before were on other islands and are thrown away once, on loading.
-  SaveGameRepository.VERSION = 10;
-  SaveGameRepository.OLDEST = 10;
+  // Version 10 was the time when everybody had the largest island, version 11
+  // has the normal one for everybody. Games from an island of another size
+  // are thrown away once, on loading; those from the normal one go on.
+  SaveGameRepository.VERSION = 11;
+  // Since this version everything on the normal island is where it is now.
+  SaveGameRepository.SAME_WORLD = 9;
 
   InselAdventure.SaveGameRepository = SaveGameRepository;
 

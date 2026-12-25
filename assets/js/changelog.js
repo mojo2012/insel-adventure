@@ -13,12 +13,14 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Insel", title: "Wieder die normale Insel, für alle gleich",
+      text: "Die ganz große Insel war zu weitläufig. Jetzt spielen alle auf der normalen, etwa 10 Minuten zu Fuß von Küste zu Küste. Spielstände von der normalen Insel gehen weiter, solche von anderen Größen passen nicht mehr, darum beginnst du dort neu." },
     { tag: "Neu", title: "Neuigkeiten aufklappen statt immer lesen",
       text: "Die Hinweise auf dem Startbildschirm stehen jetzt hier in dieser Liste. Der Startbildschirm zeigt nur noch Name, Start und diesen Knopf." },
     { tag: "Build 127", title: "Flüssigeres Bild",
       text: "Die Schatten der Sonne werden in Anteilen gezeichnet, damit das Bild auch auf schwächeren Geräten ruhig läuft." },
-    { tag: "Insel", title: "Die Insel ist jetzt für alle gleich und so groß wie nie",
-      text: "Es gibt nur noch die größte Insel, die Größenwahl ist weg. Dein alter Spielstand passt nicht mehr dazu, darum beginnst du neu. Hunger und Durst sinken dafür nur noch mit 30 % Tempo, Anstrengung kostet 35 %." },
+    { tag: "Insel", title: "Eine Insel für alle, weniger Hunger und Durst",
+      text: "Die Größenwahl ist weg. Hunger und Durst sinken nur noch mit 30 % Tempo, Anstrengung kostet 35 %." },
     { tag: "Einstellungen", title: "Grafik, Tasten und Hilfe im Zahnrad-Menü",
       text: "Oben rechts beim Zahnrad stellst du die Grafikqualität ein, belegst die Tasten neu und findest die Hilfe als saubere Themen-Karten. Dort stehen auch „Neu starten“ und „Spiel beenden“. Böen verblasen dich flach und bergab, aber nie bergauf." },
     { tag: "Welt", title: "Foto-Scans und Flüsse umleiten",
