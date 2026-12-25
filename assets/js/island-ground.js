@@ -235,7 +235,7 @@
         var m = new THREE.Mesh(g, terrainMat);
         m.receiveShadow = true;
         /* The dearest surface comes after everything that stands on it and hides it. */
-        m.renderOrder = 2;
+        m.renderOrder = InselAdventure.DrawOrder.GROUND;
         scene.add(m);
         if (game.softwareRenderer) return;
         var levels = [{ from: 0, geo: g }];

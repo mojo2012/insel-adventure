@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Leistung", title: "Verdecktes wird seltener gemalt",
+      text: "Nahe Bäume und Pflanzen werden jetzt vor den fernen gezeichnet, und Klippen erst nach dem Boden, in dem sie stecken. Das Bild ist genau dasselbe, aber vor allem an Klippen und im Wald braucht es weniger Rechenzeit." },
     { tag: "Leistung", title: "Schärfer mit weniger Bildpunkten",
       text: "Auf „Niedrig“ und „Mittel“ wird die Insel jetzt mit rund 40 % weniger Bildpunkten gezeichnet und danach entlang der Kanten vergrößert und geschärft. Schrift und Anzeigen bleiben gestochen scharf. Auf „Hoch“ passiert das nur, wenn dein Gerät sonst nicht mitkommt." },
     { tag: "Steuerung", title: "Die Figur wendet sich dem Ziel zu",
