@@ -653,7 +653,7 @@
         0.055, -0.13, -0.075, 0, 0, 1.1);
       add(new THREE.SphereGeometry(0.016, 8, 6), wrap, 0.085, -0.16, -0.075);
       /* Short line from the reel through the guides to the tip, with a
-         hook and bobber hanging ready. The cast line in game-app.js
+         hook and bobber hanging ready. The cast line in fishing.js
          takes over from the tip marker while fishing. */
       var lineMat = new THREE.LineBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: 0.85 });
       var linePts = [new THREE.Vector3(0, -0.10, -0.05),

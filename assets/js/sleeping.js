@@ -1,0 +1,181 @@
+/**
+ * Insel Adventure - where and how long to sleep, and what the world does meanwhile.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(game) {
+    var {
+      seaLife, forage, S, parts, sameLevel, home, ICONS, crafting, toast, refreshHUD, isNight, setTorch, angling, absHours, takeMatChoice,
+      regrowCheck, pits, menus, winGame
+    } = game;
+    var $ = function (id) { return document.getElementById(id); };
+
+
+    /* ================= Sleeping ================= */
+    function nearestSleepSpot() {
+      var i, d;
+      for (i = 0; i < game.mats.length; i++) {
+        d = Math.hypot(game.mats[i].x - S.px, game.mats[i].z - S.pz);
+        if (d < 2.9 && sameLevel(game.mats[i])) return { kind: "mat", label: "auf der Matte", x: game.mats[i].x, z: game.mats[i].z, ref: game.mats[i] };
+      }
+      for (i = 0; i < game.beds.length; i++) {
+        d = Math.hypot(game.beds[i].x - S.px, game.beds[i].z - S.pz);
+        if (d < 3.4 && sameLevel(game.beds[i])) return { kind: "bed", label: "im Bett", x: game.beds[i].x, z: game.beds[i].z, ref: game.beds[i] };
+      }
+      for (i = 0; i < game.huts.length; i++) {
+        var h = game.huts[i];
+        if (home.hutInside(h, S.px, S.pz, 0.6) ||
+            Math.hypot(h.x - S.px, h.z - S.pz) < Math.max(h.w, h.d) * 0.72) {
+          return {
+            kind: h.kind,
+            label: h.kind === "house" ? "im Haus" : "in der Hütte",
+            x: h.x, z: h.z, ref: h
+          };
+        }
+      }
+      return null;
+    }
+    function formatClock(hour) {
+      var total = Math.round(hour * 60) % 1440;
+      var hh = Math.floor(total / 60), mm = total % 60;
+      return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+    }
+    function formatSleepDuration(hours) {
+      var total = Math.round(hours * 60);
+      var hh = Math.floor(total / 60), mm = total % 60;
+      if (hh && mm) return hh + " Std. " + mm + " Min.";
+      if (hh) return hh + (hh === 1 ? " Stunde" : " Stunden");
+      return mm + " Min.";
+    }
+    /** Sleep is possible by day and night; first choose how long. */
+    function openSleepMenu(spot) {
+      if (!spot || S.mode !== "playing" || S.sleeping || game.climbing.climb ||
+          S.swimming || S.diving || angling.fishing.phase !== "idle" && angling.fishing.phase) return;
+      menus.openChoiceMenu(spot, function (wrap) {
+        $("pitTitle").textContent = "Wie lange möchtest du schlafen?";
+        $("pitSub").textContent = "Du schläfst " + spot.label +
+          ". Jetzt ist Tag " + S.day + " · " +
+          InselAdventure.TimeSystem.seasonForDay(S.day) + ", " +
+          formatClock(S.hour) + " Uhr.";
+        InselAdventure.SleepRules.plans(S).forEach(function (plan) {
+          wrap.appendChild(menus.menuChoiceButton({
+            icon: ICONS[spot.kind] || ICONS.bed,
+            title: plan.label,
+            desc: "Aufwachen: Tag " + plan.wakeDay + " · " +
+              InselAdventure.TimeSystem.seasonForDay(plan.wakeDay) + ", " +
+              formatClock(plan.wakeHour) + " Uhr · Schlafdauer " +
+              formatSleepDuration(plan.hours),
+            enabled: true,
+            run: function () { sleepAt(spot, plan); }
+          }));
+        });
+        if (spot.kind === "mat" && spot.ref) wrap.appendChild(menus.menuChoiceButton(takeMatChoice(spot.ref)));
+        wrap.appendChild(menus.menuChoiceButton({
+          icon: "",
+          title: "Abbrechen",
+          desc: "Doch nicht schlafen.",
+          enabled: true,
+          run: function () {}
+        }));
+      });
+    }
+    /** Timers that run in real seconds, advanced by the slept game time. */
+    function advanceCraftingForSleep(seconds) {
+      var remaining = seconds;
+      while (remaining > 0 && (crafting.craftQueue.length || crafting.activeBuild)) {
+        var step = remaining, canProgress = false;
+        if (crafting.craftQueue.length) {
+          var job = crafting.craftQueue[0];
+          var jobCanProgress = job.kind !== "item" ||
+            InselAdventure.BirchRules.jobCanProgress(job.type,
+              home.craftContext());
+          if (jobCanProgress) {
+            canProgress = true;
+            step = Math.min(step, Math.max(0, job.duration - job.progress));
+          }
+        }
+        if (crafting.activeBuild) {
+          canProgress = true;
+          step = Math.min(step,
+            Math.max(0, crafting.activeBuild.duration - crafting.activeBuild.progress));
+        }
+        if (!canProgress) break;
+        if (step <= 0) step = Math.min(remaining, 0.01);
+        crafting.updateCrafting(step);
+        remaining -= step;
+      }
+      crafting.refreshCraftPanel(true);
+    }
+    /**
+     * Everything that keeps living while the player sleeps: plants, trees,
+     * bark, palm nuts, forage and sea finds, seeps, gathered nodes, weather,
+     * crafting/build timers and the torch. Absolute-hour systems only need
+     * the new time; real-second timers get the slept span (one game day is
+     * 20 real minutes, so one game hour is 50 real seconds).
+     */
+    function advanceWorldForSleep(plan) {
+      var seconds = plan.hours * 50;
+      game.holes.forEach(function (hole) {
+        if (hole.water != null) pits.pitWaterAmount(hole);
+      });
+      pits.updatePlanted();
+      regrowCheck();
+      game.motion.regrowNodes(seconds);
+      seaLife.setNowHours(absHours());
+      forage.setNowHours(absHours());
+      advanceCraftingForSleep(seconds);
+      if (S.torch > 0) {
+        S.torch -= seconds;
+        if (S.torch <= 0) setTorch(false);
+      }
+      game.sky.updateWeather(0);
+      game.sky.updateSky();
+    }
+    function sleepAt(spot, plan) {
+      if (!spot || !plan || S.mode !== "playing" || S.sleeping || game.climbing.climb ||
+          S.swimming || S.diving) return;
+      /* Recompute from now: time kept running while the dialog was open. */
+      plan = InselAdventure.SleepRules.plan(S, plan.id) || plan;
+      var start = absHours();
+      var crossedNight = InselAdventure.SleepRules.nightHours(start, plan.hours) > 0;
+      if (!S.resting) game.resting.sitDownAt(spot);
+      S.sleeping = true;
+      /* Sit down and nod off before the picture fades. */
+      setTimeout(function () { if (S.sleeping) $("fade").classList.add("on"); }, 1700);
+      setTimeout(function () {
+        if (!S.sleeping) return;
+        InselAdventure.SleepRules.apply(S, plan, spot.kind, {
+          nearFire: !!crafting.nearCampfire(),
+          sheltered: spot.kind === "hut" || spot.kind === "house" ||
+            !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
+        });
+        advanceWorldForSleep(plan);
+        game.resting.standUp();
+        $("fade").classList.remove("on");
+        S.sleeping = false;
+        refreshHUD();
+        if (crossedNight && !isNight() && game.campfires.length && (game.huts.length || parts.hasRoof()) &&
+            !S.announced.won) {
+          winGame();
+        } else {
+          toast((S.hour >= 5 && S.hour < 10.5 ? "Guten Morgen! " : "") +
+            "Du hast " + formatSleepDuration(plan.hours) +
+            " geschlafen und wachst auf: Tag " + S.day + " · " +
+            InselAdventure.TimeSystem.seasonForDay(S.day) + ", " +
+            formatClock(S.hour) + " Uhr.");
+          game.saving.saveGame("action");
+        }
+      }, 3100);
+    }
+
+    return {
+      nearestSleepSpot, openSleepMenu
+    };
+  }
+
+  InselAdventure.Sleeping = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Sleeping;
+})(typeof window !== "undefined" ? window : globalThis);

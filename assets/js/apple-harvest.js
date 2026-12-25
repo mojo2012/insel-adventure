@@ -13,6 +13,12 @@
       beginAction, absHours, chipBurst
     } = game;
 
+    /* Apples on wild and planted apple trees (rules in apple-trees.js).
+       A target is either a registered wild tree or the pseudo-tree of a
+       planted one; both carry 10 to 20 visible apples at their original
+       size. Shaking drops a diminishing few as pickable fallen apples and
+       never the reserve; climbing into the crown and pressing E picks
+       every apple that is still hanging. */
     var appleCrop = new InselAdventure.AppleCrop();
     var shakingHoles = new Set();
     function isPlantedAppleHole(hole) {

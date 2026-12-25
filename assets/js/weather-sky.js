@@ -1,0 +1,74 @@
+/**
+ * Insel Adventure - weather, light and sky of the moment.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(THREE, game) {
+    var {
+      reducedMotion, terrain, waterLevelAt, groundH, scene, camera, renderer, atmosphere, windTime, windForce, places, S, parts, home, sfx, isNight,
+      absHours
+    } = game;
+
+    /* ================= Day / night ================= */
+    /* ================= Weather ================= */
+    var weatherModel = new InselAdventure.WeatherModel(), weatherNow = weatherModel.at(0);
+    var weatherView = InselAdventure.Weather.create(THREE, {
+      quality: atmosphere.quality, ground: groundH, water: waterLevelAt,
+      height: function () { return renderer.domElement.height; },
+      thunder: function (delay, strength) { sfx.thunder(delay, strength); }
+    });
+    scene.add(weatherView.group);
+    var rainLight = new THREE.Color();
+    var windDir = { x: 0.92, z: 0.39 }, gustClock = 0;   // where the wind blows, like the rain
+    function updateWeather(dt) {
+      weatherNow = weatherModel.at(absHours());
+      if (S.mode === "playing") gustClock += dt;
+      weatherNow.gust = InselAdventure.WindRules.gust(weatherNow, gustClock);
+      if (!weatherNow.storm) S.announced.wind = false;
+      var wind = weatherNow.wind, blow = wind + weatherNow.gust * 0.6, hut = home.playerInHut();
+      windTime.value += dt * (0.75 + blow * 1.1);
+      windForce.value = 0.55 + blow * 1.9;
+      rainLight.copy(atmosphere.hemi.color).multiplyScalar(0.32 + atmosphere.hemi.intensity * 0.42);
+      var room = !hut && places.inside(S.px, S.pz, S.py), cover = null;
+      if (room && room.place) {
+        var rock = room.field.bounds, half = -rock.z0 / 2 + 0.5, mid = room.field.toWorld(0, -half);
+        cover = { x: mid.x, z: mid.z, rot: room.place.rot, w: Math.max(rock.x1, -rock.x0), d: half, top: room.place.h + rock.y1 };
+      } else if (room) cover = parts.dryBox(S.px, S.pz, S.py) || { x: S.px, z: S.pz, rot: 0, w: 3, d: 3, top: room.roof + 2.5 };
+      weatherView.update(dt, weatherNow, camera, rainLight, cover || hut && {
+        x: hut.x, z: hut.z, rot: hut.rot, w: hut.w / 2 + 0.5, d: hut.d / 2 + 0.5, top: hut.floorY + hut.wallH + hut.roofRise
+      });
+      weatherNow.flash = reducedMotion ? 0 : weatherView.flash;
+      atmosphere.weather = weatherNow;
+      if (game.weatherSound) {
+        var t = game.AC.currentTime, inside = room && room.place ? 0.05 + 0.3 * places.daylight() : hut || room || S.diving ? 0.35 : 1;
+        game.weatherSound.rain.gain.setTargetAtTime(S.mode === "playing" ? weatherNow.rain * 0.34 * inside : 0, t, 0.6);
+        game.weatherSound.tone.frequency.setTargetAtTime(hut || room ? 900 : S.diving ? 260 : 5200, t, 0.3);
+        game.weatherSound.wind.gain.setTargetAtTime(S.mode === "playing" ? Math.max(0, blow - 0.3) * 0.34 * inside : 0, t, 0.5);
+      }
+    }
+
+    var skyFrame = 0, canopyHere = 0;
+    function updateSky() {
+      if (terrain.forestMaskAt && !((skyFrame = (skyFrame + 1) % 20))) canopyHere = S.diving ? 0 : terrain.forestMaskAt(S.px, S.pz);
+      atmosphere.canopy += (canopyHere - atmosphere.canopy) * 0.02;
+      atmosphere.update(S.hour, S.px, S.py, S.pz, camera, performance.now() / 1000);
+      game.starPoints.position.copy(camera.position);
+      game.starMat.opacity = Math.max(0, atmosphere.night * 1.4 - 0.5) * (1 - weatherNow.cloud);
+      if (game.lighthouseBeam) {
+        game.lighthouseBeam.visible = isNight();
+        game.lighthouseBeam.rotation.y = performance.now() * 0.00035;
+        game.lighthouseLamp.material.color.setHex(isNight() ? 0xfff3c0 : 0xffe9a8);
+      }
+    }
+
+    return {
+      get weatherNow() { return weatherNow; }, weatherView, windDir, updateWeather, get canopyHere() { return canopyHere; }, updateSky
+    };
+  }
+
+  InselAdventure.WeatherSky = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.WeatherSky;
+})(typeof window !== "undefined" ? window : globalThis);

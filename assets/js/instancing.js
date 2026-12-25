@@ -1,0 +1,538 @@
+/**
+ * Insel Adventure - everything drawn many times: parts with their levels of detail, the batcher
+ * that draws them in chunks, and the grid of colliders that belongs to them.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(THREE, game) {
+    var {
+      clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, atmosphere, photoScans, nature, updateGroundTiles,
+      treeTex, treeGeo
+    } = game;
+
+
+    /* ================= Instanced rendering =================
+       Tens of thousands of detailed trees/objects are grouped into chunks;
+       only chunks near the camera are rendered. The much denser background
+       forest is streamed separately by ForestStreamer below. */
+    var CHUNK = 288, CRAG_NEAR = 80;
+    /* Distances from the camera where trees blend from one level of detail to
+       the next: full -> simpler (near), simpler -> flat stand-in (far). Every
+       tree blends on its own in the shader, so nothing switches visibly. */
+    var TREE_LOD_RANGES = {
+      high: { near: [35, 52], far: [88, 125] }, medium: { near: [28, 44], far: [68, 94] },
+      low: { near: [20, 32], far: [48, 66] }, software: { near: [18, 26], far: [30, 38] }
+    };
+    var TREE_LOD = { near: { value: new THREE.Vector2() }, far: { value: new THREE.Vector2() } };
+    function setTreeLod(quality) {
+      var range = TREE_LOD_RANGES[game.softwareRenderer ? "software" : quality];
+      TREE_LOD.near.value.fromArray(range.near);
+      TREE_LOD.far.value.fromArray(range.far);
+    }
+    setTreeLod(atmosphere.quality);
+    /** Is a level of detail needed anywhere between two distances? */
+    function lodNeeded(role, minDist, maxDist) {
+      var near = TREE_LOD.near.value, far = TREE_LOD.far.value;
+      if (role === "near") return minDist < near.y;
+      if (role === "mid") return maxDist > near.x && minDist < far.y;
+      return maxDist > (role === "far" ? far.x : near.x);
+    }
+    /* Photographed leaves and blossoms of the undergrowth and the reeds. */
+    var leafSheet = photoScans && (function () {
+      var texture = new THREE.CanvasTexture(photoScans.leaves.sheet);
+      texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false; texture.anisotropy = 4;
+      return texture;
+    })();
+    /** Material of plants whose geometry lies on that sheet. */
+    function sheetMaterial() {
+      var material = new THREE.MeshLambertMaterial({ map: leafSheet, alphaTest: 0.42, alphaToCoverage: true, vertexColors: true, side: THREE.DoubleSide });
+      return InselAdventure.NatureModels.foliage(material);
+    }
+    var PARTS = {};
+    (function defineParts() {
+      var reedMat = leafSheet ? sheetMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), leafUv = leafSheet && InselAdventure.PhotoScans.leafUv;
+      var foamGeo = new THREE.CircleGeometry(1, 10);
+      foamGeo.rotateX(-Math.PI / 2);
+      var barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
+      var barkFarMat = new THREE.MeshLambertMaterial({ map: treeTex.bark });
+      var pineMat = new THREE.MeshLambertMaterial({ map: nature.pineBark.map, bumpMap: nature.pineBark.bump, bumpScale: 4 }), pineFarMat = new THREE.MeshLambertMaterial({ map: nature.pineBark.map });
+      var birchMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
+      var birchLimbMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb }), birchLimbFarMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
+      var birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
+      InselAdventure.NatureModels.peeling(THREE, birchMat, photoScans);
+      [barkMat, barkFarMat, pineMat, pineFarMat].forEach(function (m) { InselAdventure.NatureModels.barkScale(m, 2.0, 0.75); InselAdventure.NatureModels.weathered(m); });
+      function palmMaterial(bump) {
+        return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
+      }
+      var crownMidMat = nature.leafMaterial();
+      var crownFarMat = nature.farMaterial("canopyFar");
+      var rockMat = nature.rockMaterial(0xffffff, H(118));
+      /* lods: simpler twins of tree parts that every tree blends into with
+         distance (see TREE_LOD). far: twin for whole distant chunks. */
+      PARTS = {
+        trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
+        pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: pineFarMat }] },
+        palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial() }] },
+        birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
+        birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
+        canopyBirch:{ geo: treeGeo.canopyBirch, material: nature.birchLeafMaterial(), cast: true, lods: [
+          { role: "mid", geo: treeGeo.canopyBirchMid, material: nature.birchLeafMaterial() }, { role: "far", geo: treeGeo.canopyBirchFar, material: nature.farMaterial("canopyBirchFar") }] },
+        canopyWillow:{ geo: treeGeo.canopyWillow, material: nature.willowLeafMaterial(), cast: true, lods: [
+          { role: "mid", geo: treeGeo.canopyWillowMid, material: nature.willowLeafMaterial() }, { role: "far", geo: treeGeo.canopyWillowFar, material: nature.farMaterial("canopyWillowFar") }] },
+        branch:   { geo: treeGeo.branch, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: barkFarMat }] },
+        frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
+        palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
+        canopy:   { geo: treeGeo.canopy, material: nature.leafMaterial(), cast: true, lods: [
+          { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
+        canopyBig:{ geo: treeGeo.canopyBig, material: nature.leafMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.canopy, material: nature.leafMaterial() }] },
+        pine:     { geo: treeGeo.pine, material: nature.leafMaterial(), cast: true, lods: [
+          { role: "mid", geo: treeGeo.pineMid, material: nature.leafMaterial() }, { role: "far", geo: treeGeo.pineFar, material: nature.farMaterial("pineFar") }] },
+        shrub:    { geo: treeGeo.shrub, material: nature.leafMaterial(), lods: [
+          { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
+        rock:     { geo: nature.geo.rock, material: rockMat, cast: true, receive: true, far: { geo: nature.geo.rockFar, material: rockMat } },
+        coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
+        berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
+        log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, vertexColors: true, color: 0xc7a87f }), cast: true, receive: true },
+        reed:     { geo: InselAdventure.GroundCover.reedGeometry(THREE, false, leafUv), material: reedMat, receive: true, far: { geo: InselAdventure.GroundCover.reedGeometry(THREE, true, leafUv), material: reedMat } },
+        foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
+      };
+      var fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
+      /* The same surface as the slopes, so the crags belong to the mountain. */
+      function cragMaterial(side) {
+        return InselAdventure.NatureModels.rock(new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, envMapIntensity: 0.10, side: side }), nature.rockTextures, "1.0", H(118), { object: false });
+      }
+      /* The skin for the distance is open behind; where a crag tops a ridge one looks at it from there. */
+      var cragMat = cragMaterial(THREE.FrontSide), cragFarMat = cragMaterial(THREE.DoubleSide);
+      InselAdventure.Crags.build().forEach(function (shape) {
+        PARTS["crag:" + shape.kind.id] = { geo: InselAdventure.Crags.geometry(THREE, shape, false, InselAdventure.NatureModels.creaseNormals), close: InselAdventure.Crags.geometry(THREE, shape, true, InselAdventure.NatureModels.creaseNormals), material: cragFarMat, closeMaterial: cragMat, cast: true, receive: true };
+      });
+      InselAdventure.FruitTrees.NAMES.forEach(function (kind) { PARTS[kind] = { geo: treeGeo[kind], material: fruitMat }; });
+    })();
+    var _up = new THREE.Vector3(0, 1, 0);
+    function qEuler(x, y, z) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z)); }
+    function qDir(dx, dy, dz) {
+      return new THREE.Quaternion().setFromUnitVectors(_up, new THREE.Vector3(dx, dy, dz).normalize());
+    }
+
+    /**
+     * Batches static instanced parts into spatial chunks and culls chunks by
+     * distance. Entries stay addressable so individual trees/nodes can be
+     * hidden, shaken or regrown without rebuilding a chunk.
+     */
+    /**
+     * A geometry with attributes of its own beside those of another one, whose
+     * vertices exist only once in memory.
+     */
+    function sharedGeometry(base) {
+      var geo = new THREE.BufferGeometry(), shared = Object.keys(base.attributes);
+      shared.forEach(function (name) { geo.setAttribute(name, base.attributes[name]); });
+      geo.setIndex(base.index);
+      base.groups.forEach(function (g) { geo.addGroup(g.start, g.count, g.materialIndex); });
+      geo.boundingBox = base.boundingBox; geo.boundingSphere = base.boundingSphere;
+      /* Disposing frees the buffers of all attributes: let go of the borrowed ones first. */
+      geo.dispose = function () {
+        shared.forEach(function (name) { geo.deleteAttribute(name); });
+        geo.setIndex(null);
+        THREE.BufferGeometry.prototype.dispose.call(geo);
+      };
+      return geo;
+    }
+    class InstanceBatcher {
+      constructor(sceneRef, parts, software) {
+        this.scene = sceneRef;
+        this.parts = parts;
+        this.software = software;
+        this.buckets = {};
+        this.chunkMap = {};
+        this.chunkList = [];
+        this.lastKey = "";
+        this.lastBucket = null;
+        this.dummy = new THREE.Object3D();
+        this.tmpColor = new THREE.Color();
+      }
+      add(part, x, y, z, quat, sx, sy, sz, color, ref) {
+        var cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+        var key = cx + "," + cz + "|" + part;
+        var bucket;
+        if (key === this.lastKey) bucket = this.lastBucket;
+        else {
+          bucket = this.buckets[key];
+          if (!bucket) bucket = this.buckets[key] = { part: part, cx: cx, cz: cz, entries: [] };
+          this.lastKey = key; this.lastBucket = bucket;
+        }
+        var entry = { part: part, x: x, y: y, z: z, q: quat, sx: sx, sy: sy, sz: sz, color: color, mesh: null, index: -1 };
+        bucket.entries.push(entry);
+        if (ref) ref.entry = entry;
+        return entry;
+      }
+      write(entry, factor) {
+        entry.factor = factor;
+        this.dummy.position.set(entry.x + (entry.ox || 0), entry.y, entry.z + (entry.oz || 0));
+        this.dummy.quaternion.copy(entry.q);
+        var f = entry.gone ? 0.0001 : factor == null ? 1 : Math.max(factor, 0.0001);
+        this.dummy.scale.set(entry.sx * f, entry.sy * f * (entry.stubble || 1), entry.sz * f);
+        this.dummy.updateMatrix();
+        entry.mesh.setMatrixAt(entry.index, this.dummy.matrix);
+        entry.mesh.instanceMatrix.needsUpdate = true;
+        entry.mesh.userData.changed = true;
+      }
+      /**
+       * Draws only those instances of a source mesh that are close enough for a
+       * level of detail. A chunk is far wider than the reach of the detailed
+       * levels, and folded-up instances would still cost all their vertices.
+       */
+      addView(chunk, source, geo, material, cast) {
+        var n = source.count, view = new THREE.InstancedMesh(sharedGeometry(geo), material, n);
+        view.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        if (source.instanceColor) view.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+        if (source.userData.fadeAttr) view.geometry.setAttribute("aFade", new THREE.InstancedBufferAttribute(new Float32Array(n).fill(1), 1));
+        view.boundingSphere = source.boundingSphere;
+        view.castShadow = cast; view.receiveShadow = source.receiveShadow;
+        view.matrixAutoUpdate = view.visible = false;
+        view.count = 0;
+        view.userData.shadowShare = source.userData.shadowShare;
+        view.userData.source = source; view.userData.picked = [];
+        this.scene.add(view);
+        chunk.views.push(view);
+        return view;
+      }
+      /** Chooses again what a view draws; picked instances are copied to the front. */
+      pickView(view, cx, cz) {
+        var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, picked = view.userData.picked, count = 0, same = !view.userData.stale;
+        for (var i = 0, n = view.userData.source.count; i < n; i++) {
+          var d = Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz);
+          if (!(role ? lodNeeded(role, d - margin, d + margin) : reach > 0 ? d < reach : d >= -reach)) continue;
+          if (picked[count] !== i) { picked[count] = i; same = false; }
+          count++;
+        }
+        if (picked.length !== count) { picked.length = count; same = false; }
+        /* Standing still or walking a few steps mostly changes nothing. */
+        if (same) view.visible = count > 0; else this.copyView(view);
+      }
+      copyView(view) {
+        var source = view.userData.source, picked = view.userData.picked;
+        view.userData.stale = false;
+        view.count = picked.length;
+        view.visible = picked.length > 0;
+        [[source.instanceMatrix, view.instanceMatrix, 16], [source.instanceColor, view.instanceColor, 3], [source.userData.fadeAttr, view.geometry.attributes.aFade, 1]].forEach(function (pair) {
+          if (!pair[0] || !picked.length) return;
+          var from = pair[0].array, to = pair[1].array, size = pair[2];
+          for (var i = 0; i < picked.length; i++) for (var k = 0, a = picked[i] * size, b = i * size; k < size; k++) to[b + k] = from[a + k];
+          pair[1].clearUpdateRanges();
+          pair[1].addUpdateRange(0, picked.length * size);
+          pair[1].needsUpdate = true;
+        });
+      }
+      /** Call every frame: carry changes of single instances over to what is drawn. */
+      flush() {
+        for (var i = 0; i < this.chunkList.length; i++) {
+          var views = this.chunkList[i].views;
+          for (var j = 0; j < views.length; j++) {
+            if (!views[j].userData.source.userData.changed) continue;
+            if (views[j].visible) this.copyView(views[j]); else views[j].userData.stale = true;
+          }
+          for (j = 0; j < views.length; j++) views[j].userData.source.userData.changed = false;
+        }
+      }
+      /** All entries of some parts before finalize(). */
+      pending(parts) {
+        var self = this, list = [];
+        Object.keys(this.buckets).forEach(function (key) { if (parts[self.buckets[key].part]) list.push.apply(list, self.buckets[key].entries); });
+        return list;
+      }
+      /** Take entries out before finalize(), e.g. of thinned-out trees. */
+      drop(entries) {
+        entries.forEach(function (entry) { entry.dropped = true; });
+      }
+      finalize() {
+        var self = this;
+        Object.keys(this.buckets).forEach(function (key) {
+          var bucket = self.buckets[key];
+          bucket.entries = bucket.entries.filter(function (entry) { return !entry.dropped; });
+          if (!bucket.entries.length) delete self.buckets[key];
+        });
+        // View distances grew with the doubled tree size. Every part of a
+        // tree (trunk, branches, crown/fronds, fruit) shares one distance,
+        // so a tree can never lose its crown while its trunk stays visible.
+        var viewDistances = {
+          shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
+          trunk: 980, pineTrunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, canopyWillow: 980, branch: 980, canopy: 980, pine: 980,
+          canopyBig: 980, frond: 980, palmHeart: 980, coconut: 130
+        };
+        // One bounding sphere per chunk, shared by every part mesh in it:
+        // frustum culling then makes a single coherent decision for the
+        // whole chunk instead of culling trunk, branches and canopy
+        // independently (which left bare trunks without crowns on screen).
+        var chunkSpheres = {};
+        Object.keys(this.buckets).forEach(function (key) {
+          var bucket = self.buckets[key];
+          var ckey = bucket.cx + "," + bucket.cz;
+          var range = chunkSpheres[ckey];
+          if (!range) range = chunkSpheres[ckey] = { minY: 1e9, maxY: -1e9 };
+          bucket.entries.forEach(function (entry) {
+            range.minY = Math.min(range.minY, entry.y);
+            range.maxY = Math.max(range.maxY, entry.y + Math.abs(entry.sy));
+          });
+        });
+        Object.keys(chunkSpheres).forEach(function (ckey) {
+          var parts = ckey.split(",");
+          var range = chunkSpheres[ckey];
+          var halfY = Math.max((range.maxY - range.minY) / 2, 1);
+          range.sphere = new THREE.Sphere(
+            new THREE.Vector3((Number(parts[0]) + 0.5) * CHUNK,
+              (range.minY + range.maxY) / 2,
+              (Number(parts[1]) + 0.5) * CHUNK),
+            Math.hypot(CHUNK / 2, CHUNK / 2, halfY) + 48);
+        });
+        Object.keys(this.buckets).forEach(function (key, share) {
+          var bucket = self.buckets[key];
+          var def = self.parts[bucket.part];
+          var mesh = new THREE.InstancedMesh(def.geo, def.material, bucket.entries.length);
+          if (game.fading.FADE_PARTS[bucket.part]) game.fading.ensureFadeAttribute(mesh, bucket.entries.length, bucket.part);
+          if (def.far) {
+            mesh.userData.lods = [{ geo: mesh.geometry, material: mesh.material }, def.far];
+          }
+          mesh.castShadow = !!def.cast;
+          mesh.receiveShadow = !!def.receive;
+          mesh.userData.shadowShare = share;
+          mesh.boundingSphere =
+            chunkSpheres[bucket.cx + "," + bucket.cz].sphere.clone();
+          mesh.userData.viewDist = (viewDistances[bucket.part] || 980) *
+            (self.software ? 0.07 : (phone ? 0.72 : 1));
+          /* Distances count from the chunk centre: what can be picked up must
+             show even to a player standing in the chunk's far corner. */
+          if (PICKUP_PARTS[bucket.part]) {
+            mesh.userData.viewDist = Math.max(mesh.userData.viewDist, CHUNK * 0.71 + 45);
+          }
+          mesh.matrixAutoUpdate = false;
+          bucket.entries.forEach(function (entry, idx) {
+            entry.mesh = mesh; entry.index = idx;
+            self.dummy.position.set(entry.x, entry.y, entry.z);
+            self.dummy.quaternion.copy(entry.q);
+            self.dummy.scale.set(entry.sx, entry.sy, entry.sz);
+            self.dummy.updateMatrix();
+            mesh.setMatrixAt(idx, self.dummy.matrix);
+            if (entry.color != null) mesh.setColorAt(idx, setTint(self.tmpColor, entry.color));
+          });
+          mesh.instanceMatrix.needsUpdate = true;
+          if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+          mesh.updateMatrix();
+          var ckey = bucket.cx + "," + bucket.cz;
+          var chunk = self.chunkMap[ckey];
+          if (!chunk) {
+            chunk = self.chunkMap[ckey] = {
+              cx: (bucket.cx + 0.5) * CHUNK, cz: (bucket.cz + 0.5) * CHUNK, meshes: [], views: []
+            };
+            self.chunkList.push(chunk);
+          }
+          var reach = SMALL_PARTS[bucket.part];
+          if (def.close) {
+            /* Detailed next to the viewer, plain beyond (negative reach); a far chunk is drawn as a whole. */
+            self.addView(chunk, mesh, def.close, def.closeMaterial, true).userData.reach = CRAG_NEAR;
+            self.addView(chunk, mesh, def.geo, def.material, false).userData.reach = -CRAG_NEAR;   // out of reach of the sun's shadow map
+            mesh.castShadow = false;
+            mesh.userData.farOnly = true;
+            self.scene.add(mesh);
+            chunk.meshes.push(mesh);
+          } else if (def.lods || reach) {
+            var view = self.addView(chunk, mesh, def.geo, def.material, mesh.castShadow);
+            if (def.lods) view.userData.role = "near"; else view.userData.reach = reach;
+          } else {
+            self.scene.add(mesh);
+            chunk.meshes.push(mesh);
+          }
+          /* Simpler twins share the matrices, colours and fading. */
+          (def.lods || []).forEach(function (lod) {
+            if (lod.role === "mid") {
+              self.addView(chunk, mesh, lod.geo, lod.material, mesh.castShadow).userData.role = "mid";
+              return;
+            }
+            var twin = new THREE.InstancedMesh(sharedGeometry(lod.geo), lod.material, 1);
+            twin.geometry.setAttribute("aFade", mesh.userData.fadeAttr);
+            twin.instanceMatrix = mesh.instanceMatrix;
+            twin.instanceColor = mesh.instanceColor;
+            twin.count = bucket.entries.length;
+            twin.boundingSphere = mesh.boundingSphere;
+            twin.userData.viewDist = mesh.userData.viewDist;
+            twin.userData.role = lod.role;
+            twin.userData.shadowShare = share;
+            twin.castShadow = mesh.castShadow && lod.role !== "far";
+            twin.matrixAutoUpdate = false;
+            self.scene.add(twin);
+            chunk.meshes.push(twin);
+          });
+        });
+        this.buckets = {};
+      }
+      updateVisibility(cx, cz) {
+        var farDist = phone ? 270 : 330;   // from the chunk centre
+        for (var i = 0; i < this.chunkList.length; i++) {
+          var chunk = this.chunkList[i];
+          var dx = chunk.cx - cx, dz = chunk.cz - cz;
+          var d2 = dx * dx + dz * dz, near = d2 < Math.pow(CHUNK * 0.71 + 150, 2);
+          for (var v = 0; v < chunk.views.length; v++) {
+            if (near) this.pickView(chunk.views[v], cx, cz); else chunk.views[v].visible = false;
+          }
+          for (var j = 0; j < chunk.meshes.length; j++) {
+            var vd = chunk.meshes[j].userData.viewDist || 980;
+            chunk.meshes[j].visible = d2 < vd * vd && !(near && chunk.meshes[j].userData.farOnly);
+            var role = chunk.meshes[j].userData.role, reach = CHUNK * 0.71 + 14;
+            if (role && !lodNeeded(role, Math.sqrt(d2) - reach, Math.sqrt(d2) + reach)) chunk.meshes[j].visible = false;
+            var lods = chunk.meshes[j].userData.lods;
+            if (lods) {
+              var lod = lods[d2 > farDist * farDist ? 1 : 0];
+              chunk.meshes[j].geometry = lod.geo;
+              chunk.meshes[j].material = lod.material;
+            }
+          }
+        }
+        if (game.forest) {
+          game.forest.forestStreamer.update(cx, cz, false);
+        }
+      }
+    }
+    /** Instance colours are hex values or, where they go beyond white, linear [r, g, b]. */
+    function setTint(color, value) { return Array.isArray(value) ? color.fromArray(value) : color.setHex(value); }
+    /** A hex tint times one of a form's colour factors. */
+    function tinted(hex, factors, roll) {
+      if (!factors) return hex;
+      var f = factors[Math.min(factors.length - 1, Math.floor(roll * factors.length))], c = new THREE.Color(hex);
+      return [c.r * f[0], c.g * f[1], c.b * f[2]];
+    }
+    /** Kind of tree that grows at a place; roll 0..1 chooses among those that like it there. */
+    function treeFormAt(x, z, y, pine, roll) {
+      var moist = moisture(x, z);
+      /* Fresh water makes its banks moist whatever the noise says:
+         birches gather there and on moist forest edges, in groves. */
+      var ri = riverInfo(x, z), freshDist = ri && !ri.dry ? ri.dist : 9999;
+      for (var i = 0; i < LAKES.length; i++) {
+        freshDist = Math.min(freshDist,
+          Math.max(0, Math.hypot(LAKES[i].x - x, LAKES[i].z - z) - LAKES[i].r * 0.9));
+      }
+      var fresh = 1 - smooth(18, 170, freshDist);
+      return InselAdventure.TreeSpecies[pine ? "pine" : "leafy"](roll, {
+        dry: moist < -0.3 && fresh < 0.25 ? 1 : 0,
+        wet: Math.max(smooth(-0.1, 0.5, moist), fresh * 0.92),
+        bloom: smooth(0.62, 0.80, 0.5 + 0.5 * vnoise(x * 0.0062 + 41.3, z * 0.0062 - 17.9)),
+        grove: smooth(0.58, 0.82, 0.5 + 0.5 * vnoise(x * 0.0048 - 23.1, z * 0.0048 + 31.7)),
+        high: smooth(H(60), H(120), y),
+        upland: smooth(H(16), H(44), y),
+        steep: smooth(0.45, 0.85, groundSlope(x, z)),
+        warm: smooth(D(-100), D(320), z),
+        fresh: fresh,
+        /* From the edge of the water: a river is some 6 m wide to either side. */
+        bank: 1 - smooth(6, 40, ri && !ri.dry ? Math.min(freshDist, Math.max(0, ri.dist - 6 * ri.width)) : freshDist)
+      });
+    }
+    /** Is this tree (detailed or streamed) a birch? */
+    function isBirch(tree) {
+      return !!tree &&
+        (tree.form ? tree.form.id === "birch" : tree.formId === "birch");
+    }
+    /* Ripe and green coconuts in the crown of a palm. */
+    var RIPE_NUT = 0x9a7348, GREEN_NUT = 0x86a044;
+    /* Fruit is too small to be seen beyond this many metres. */
+    var SMALL_PARTS = { coconut: 110, berry: 80, palmHeart: 180 };
+    InselAdventure.FruitTrees.NAMES.forEach(function (kind) { SMALL_PARTS[kind] = 90; });
+    var PICKUP_PARTS = { coconut: 1, berry: 1, shrub: 1, log: 1, rock: 1 };
+    var instanceBatcher = new InstanceBatcher(scene, PARTS, game.softwareRenderer);
+    var _dummy = new THREE.Object3D();
+    var _tmpColor = new THREE.Color();
+    /* Every visible stone of some size is hammer work, not only the big
+       registered boulders: the medium rocks and scree of the stone
+       fields, river banks and coasts are instanced "rock" parts, so they
+       are registered here as they are placed. A registered rock shrinks
+       per hammer hit, yields stone (and rarely more) and finally goes;
+       its remaining hits persist in the save by registration id, exactly
+       like the boulders. */
+    var hammerRocks = [], hammerRockGrid = {};
+    function registerHammerRock(entry) {
+      var size = Math.max(entry.sx, entry.sz);
+      if (size < 0.4) return;
+      var maxHits = clamp(Math.round(size * size * 2.2), 2, 14);
+      var rock = { id: hammerRocks.length, x: entry.x, z: entry.z, s: size,
+        entry: entry, y0: entry.y, maxHits: maxHits, hitsLeft: maxHits,
+        shake: 0, colliderR: entry.collider ? entry.collider.r : 0 };
+      entry.hammerRock = rock;
+      hammerRocks.push(rock);
+      var key = Math.floor(entry.x / 8) + "," + Math.floor(entry.z / 8);
+      (hammerRockGrid[key] = hammerRockGrid[key] || []).push(rock);
+    }
+    /** Shrink a registered rock to its remaining hits, or take it away. */
+    function updateHammerRock(rock) {
+      var entry = rock.entry, scale = InselAdventure.BoulderRules.scaleFor(rock.hitsLeft, rock.maxHits);
+      entry.gone = rock.hitsLeft <= 0;
+      entry.y = rock.y0 - (1 - scale) * rock.s * 0.3;
+      if (entry.mesh && !entry.dropped) writeEntry(entry, scale);
+      if (entry.collider) {
+        entry.collider.dead = rock.hitsLeft <= 0;
+        entry.collider.r = rock.colliderR * scale;
+      }
+    }
+    function addInstance(part, x, y, z, quat, sx, sy, sz, color, ref) {
+      var entry = instanceBatcher.add(part, x, y, z, quat, sx, sy, sz, color, ref);
+      if (part === "rock") { entry.collider = addRockCollider(entry); registerHammerRock(entry); }
+      else if (part === "shrub") addBushCollider(entry);
+      return entry;
+    }
+    function writeEntry(entry, factor) { instanceBatcher.write(entry, factor); }
+    function finalizeInstances() { instanceBatcher.finalize(); }
+    function updateChunkVisibility(cx, cz) { instanceBatcher.updateVisibility(cx, cz); updateGroundTiles(cx, cz); }
+
+    /* Everything solid on the ground; see collision.js. */
+    var collisionGrid = new InselAdventure.CollisionGrid(40);
+    function addCollider(x, z, r, built) { return collisionGrid.add(x, z, r, built); }
+    /* Stones too low to be in the way: one steps onto them. Kept apart, because
+       planting looks at everything in collisionGrid. */
+    var stepStones = new InselAdventure.CollisionGrid(40);
+    /** Upper side of a drawn stone; matrix() is asked when someone comes near. */
+    function stoneTop(geo, matrix) {
+      return InselAdventure.meshTop(function () {
+        var at = geo.attributes.position, index = geo.index, m = matrix(), v = new THREE.Vector3(), out = [];
+        for (var i = 0, n = index ? index.count : at.count; i < n; i++) {
+          v.fromBufferAttribute(at, index ? index.getX(i) : i).applyMatrix4(m);
+          out.push(v.x, v.y, v.z);
+        }
+        return out;
+      });
+    }
+    /** Rocks are solid when they are too high to step over. */
+    function addRockCollider(entry) {
+      var axes = [[1, 0, 0, entry.sx], [0, 1, 0, entry.sy * 0.9], [0, 0, 1, entry.sz]].map(function (a) {
+        return new THREE.Vector3(a[0], a[1], a[2]).applyQuaternion(entry.q).multiplyScalar(a[3] * 0.95).toArray();
+      });
+      var top = entry.y + 0.9 * Math.hypot(axes[0][1], axes[1][1], axes[2][1]) - groundH(entry.x, entry.z);
+      if (top < 0.12) return null;
+      var f = InselAdventure.ellipsoidFootprint(entry.x, entry.z, axes), low = top < 0.42;
+      return (low ? stepStones : collisionGrid).addCapsule(f.ax, f.az, f.bx, f.bz, f.r * 0.92, {
+        rock: true, top: low ? InselAdventure.ellipsoidTop(entry.x, entry.y, entry.z, axes, null) : stoneTop(nature.geo.rock, function () {
+          return new THREE.Matrix4().compose(new THREE.Vector3(entry.x, entry.y, entry.z), entry.q, new THREE.Vector3(entry.sx, entry.sy, entry.sz));
+        })
+      });
+    }
+    /** Bushes give way: the player can wade in, only the middle is solid. */
+    function addBushCollider(entry) {
+      collisionGrid.addShape({ x: entry.x, z: entry.z, r: entry.sx * 0.95, soft: true, core: entry.sx > 0.55 ? 0.40 : 0, entry: entry });
+    }
+    /* Trees need room: collects what a spot in the forest has to keep clear of. */
+    function rockWithin(x, z, r) {
+      var hit = false;
+      collisionGrid.near(x, z, function (c) {
+        if (c.rock && InselAdventure.CollisionGrid.distance(c, x, z) < r) hit = true;
+      });
+      return hit;
+    }
+
+    return {
+      TREE_LOD, setTreeLod, lodNeeded, leafSheet, sheetMaterial, get PARTS() { return PARTS; }, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
+      treeFormAt, isBirch, RIPE_NUT, GREEN_NUT, instanceBatcher, _dummy, _tmpColor, hammerRocks, hammerRockGrid, updateHammerRock, addInstance,
+      writeEntry, finalizeInstances, updateChunkVisibility, collisionGrid, addCollider, stepStones, stoneTop, rockWithin
+    };
+  }
+
+  InselAdventure.Instancing = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Instancing;
+})(typeof window !== "undefined" ? window : globalThis);

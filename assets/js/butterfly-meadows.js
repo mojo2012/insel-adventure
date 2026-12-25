@@ -1,0 +1,327 @@
+/**
+ * Insel Adventure - butterflies and the flower meadows they live in.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(THREE, game) {
+    var {
+      clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, meadowRng,
+      plantCanvas, finishPlantTex, isNight
+    } = game;
+
+
+    /* ================= Butterflies =================
+       They flutter over meadows by day, seek flower patches and rest occasionally; at night they are gone. */
+    function wingTexture(hue, sat, light, edgeHue) {
+      var cv = plantCanvas(128, 128), ctx = cv.getContext("2d"), i;
+      function wingPath() {
+        ctx.beginPath();
+        ctx.moveTo(6, 64);
+        ctx.bezierCurveTo(30, 14, 84, 2, 108, 16);
+        ctx.bezierCurveTo(126, 27, 118, 56, 84, 63);
+        ctx.bezierCurveTo(58, 68, 26, 68, 6, 64);
+        ctx.moveTo(6, 64);
+        ctx.bezierCurveTo(44, 62, 96, 68, 101, 92);
+        ctx.bezierCurveTo(104, 114, 72, 127, 44, 119);
+        ctx.bezierCurveTo(22, 112, 9, 88, 6, 64);
+        ctx.closePath();
+      }
+      var grad = ctx.createLinearGradient(0, 0, 128, 0);
+      grad.addColorStop(0, "hsl(" + hue + "," + sat + "%," + Math.max(light - 16, 10) + "%)");
+      grad.addColorStop(0.55, "hsl(" + hue + "," + sat + "%," + light + "%)");
+      grad.addColorStop(1, "hsl(" + (hue + 14) + "," + sat + "%," + (light + 12) + "%)");
+      wingPath(); ctx.fillStyle = grad; ctx.fill();
+      ctx.save(); wingPath(); ctx.clip();
+      /* Veins from the body outward. */
+      ctx.strokeStyle = "hsla(" + edgeHue + ",45%,16%,0.4)"; ctx.lineWidth = 2;
+      [[104, 20], [112, 44], [92, 62], [96, 94], [66, 116]].forEach(function (pt) {
+        ctx.beginPath(); ctx.moveTo(8, 64); ctx.lineTo(pt[0], pt[1]); ctx.stroke();
+      });
+      /* Bright patch inside. */
+      var glow = ctx.createRadialGradient(38, 58, 2, 38, 58, 42);
+      glow.addColorStop(0, "hsla(" + hue + ",90%,82%,0.55)");
+      glow.addColorStop(1, "hsla(" + hue + ",90%,82%,0)");
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, 128, 128);
+      ctx.restore();
+      /* Dark rim with bright dots. */
+      wingPath();
+      ctx.strokeStyle = "hsl(" + edgeHue + ",45%,15%)"; ctx.lineWidth = 8; ctx.stroke();
+      ctx.fillStyle = "hsla(48,70%,92%,0.95)";
+      [[100, 24], [112, 42], [98, 58], [94, 88], [72, 112], [44, 114]].forEach(function (pt) {
+        ctx.beginPath(); ctx.arc(pt[0], pt[1], 3.4, 0, Math.PI * 2); ctx.fill();
+      });
+      for (i = 0; i < 3; i++) {
+        ctx.fillStyle = "hsla(" + edgeHue + ",50%,18%,0.5)";
+        ctx.beginPath();
+        ctx.arc(56 + i * 18, 34 + (i % 2) * 44, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return finishPlantTex(cv);
+    }
+    var butterflies = [];
+    /**
+     * Butterfly habitats are fixed flower-meadow areas, never the player.
+     * A habitat score reuses the flower sets' own distribution rules
+     * (species patch noise, moisture and height bands from plantMeadow),
+     * so butterflies live exactly where the flowers grow - not in dense
+     * forest, on the beach, on cliffs or over water. Habitats are found
+     * deterministically per world grid cell and cached; the butterfly
+     * pool is only streamed in for habitats near the player, each
+     * butterfly stays in its home meadow, and leaving a meadow leaves
+     * its butterflies behind.
+     */
+    var FLOWER_PATCHES = [
+      /* patchScale, patchThresh, patchOff, moistMin, moistMax, hMax */
+      [0.021, 0.12, 21.3, -0.55, 9, 80],     /* daisy */
+      [0.020, 0.18, 31.9, -0.75, 0.45, 64],  /* poppy */
+      [0.020, 0.16, 41.2, -0.50, 0.60, 76],  /* cornflower */
+      [0.021, 0.05, 51.6, -0.15, 9, 108],    /* buttercup */
+      [0.020, 0.22, 61.4, -0.90, 0.10, 70],  /* lavender */
+      [0.022, -0.05, 71.8, -0.20, 9, 78]     /* clover */
+    ];
+    function flowerHabitatAt(x, z) {
+      var h = groundH(x, z);
+      if (h < 2.7 || h > H(82) || inLake(x, z)) return 0;
+      if (groundSlope(x, z) > 0.85) return 0;
+      if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(380)) return 0;
+      var ri = riverInfo(x, z);
+      if (ri && !ri.dry && ri.dist < 7) return 0;
+      /* Dense forest has no flower meadow under the canopy. */
+      if (terrain.forestMaskAt(x, z) > 0.55) return 0;
+      var moist = moisture(x, z);
+      var score = 0;
+      for (var i = 0; i < FLOWER_PATCHES.length; i++) {
+        var p = FLOWER_PATCHES[i];
+        if (h > H(p[5]) || moist < p[3] || moist > p[4]) continue;
+        var patch = vnoise(x * p[0] + p[2], z * p[0] + p[2] * 1.7);
+        if (patch > p[1]) score += 0.35 + (patch - p[1]);
+      }
+      return score;
+    }
+    var HABITAT_CELL = 110;
+    var habitatCache = {};
+    function habitatsInCell(cx, cz) {
+      var key = cx + "," + cz;
+      if (habitatCache[key]) return habitatCache[key];
+      /* Deterministic candidates inside this world cell. */
+      var r = mulberry((cx * 374761393 + cz * 668265263) | 0);
+      var found = [];
+      for (var tries = 0; tries < 26 && found.length < 2; tries++) {
+        var x = cx * HABITAT_CELL + r() * HABITAT_CELL;
+        var z = cz * HABITAT_CELL + r() * HABITAT_CELL;
+        var score = flowerHabitatAt(x, z);
+        if (score < 0.55) continue;
+        var tooClose = false;
+        for (var i = 0; i < found.length; i++) {
+          if (Math.hypot(x - found[i].x, z - found[i].z) < 46) tooClose = true;
+        }
+        if (tooClose) continue;
+        found.push({
+          key: key + ":" + found.length, x: x, z: z,
+          radius: 20 + r() * 12, score: score
+        });
+      }
+      habitatCache[key] = found;
+      return found;
+    }
+    function habitatsNear(px, pz, radius) {
+      var result = [];
+      var c0x = Math.floor((px - radius) / HABITAT_CELL);
+      var c1x = Math.floor((px + radius) / HABITAT_CELL);
+      var c0z = Math.floor((pz - radius) / HABITAT_CELL);
+      var c1z = Math.floor((pz + radius) / HABITAT_CELL);
+      for (var cx = c0x; cx <= c1x; cx++) {
+        for (var cz = c0z; cz <= c1z; cz++) {
+          habitatsInCell(cx, cz).forEach(function (hab) {
+            var d = Math.hypot(hab.x - px, hab.z - pz);
+            if (d < radius) result.push({ hab: hab, dist: d });
+          });
+        }
+      }
+      result.sort(function (a, b) { return a.dist - b.dist; });
+      return result;
+    }
+    /* Next flower spot inside the butterfly's own home meadow. */
+    function pickButterflyAnchor(b) {
+      var hab = b.home;
+      if (!hab) return;
+      var best = null, bestScore = -1;
+      for (var tries = 0; tries < 7; tries++) {
+        var a = meadowRng() * Math.PI * 2;
+        var r = Math.sqrt(meadowRng()) * hab.radius;
+        var x = hab.x + Math.cos(a) * r, z = hab.z + Math.sin(a) * r;
+        var score = flowerHabitatAt(x, z) + meadowRng() * 0.25;
+        if (score > bestScore) { bestScore = score; best = { x: x, z: z }; }
+      }
+      var low = meadowRng() < 0.35;
+      b.anchor.set(best.x,
+        groundH(best.x, best.z) + (low ? 0.45 : 0.85 + meadowRng() * 1.4),
+        best.z);
+      b.low = low;
+    }
+    var butterflyStreamTimer = 0;
+    function streamButterflies() {
+      /* Keep butterflies whose meadow is still in range; release the
+         rest instead of letting them follow the player. */
+      butterflies.forEach(function (b) {
+        if (b.home && Math.hypot(b.home.x - game.S.px, b.home.z - game.S.pz) > 300) {
+          b.home = null;
+          b.g.visible = false;
+        }
+      });
+      var near = habitatsNear(game.S.px, game.S.pz, 260);
+      var perHabitat = {};
+      butterflies.forEach(function (b) {
+        if (b.home) perHabitat[b.home.key] = (perHabitat[b.home.key] || 0) + 1;
+      });
+      var idle = butterflies.filter(function (b) { return !b.home; });
+      for (var i = 0; i < near.length && idle.length; i++) {
+        var hab = near[i].hab;
+        var want = Math.min(5, 2 + Math.round(hab.score * 2));
+        while ((perHabitat[hab.key] || 0) < want && idle.length) {
+          var b = idle.pop();
+          b.home = hab;
+          perHabitat[hab.key] = (perHabitat[hab.key] || 0) + 1;
+          /* Local butterflies of this meadow: start inside it. Habitats
+             stream in from 260 units away, long before the player
+             arrives, so this never pops in next to the player. */
+          pickButterflyAnchor(b);
+          b.g.position.copy(b.anchor);
+          b.g.position.x += (meadowRng() - 0.5) * 10;
+          b.g.position.z += (meadowRng() - 0.5) * 10;
+          b.g.position.y = groundH(b.g.position.x, b.g.position.z) + 1 + meadowRng();
+          b.vel.set(0, 0, 0);
+          b.rest = 0;
+          b.timer = 2 + meadowRng() * 4;
+        }
+      }
+    }
+    (function makeButterflies() {
+      var morphs = [
+        wingTexture(28, 88, 52, 24),   /* Orange like a red admiral. */
+        wingTexture(212, 78, 56, 228), /* Blue. */
+        wingTexture(48, 82, 74, 36),   /* Yellow-white. */
+        wingTexture(275, 58, 58, 262)  /* Violet. */
+      ];
+      var bodyMat = new THREE.MeshLambertMaterial({ color: 0x2e241c });
+      var wingGeo = new THREE.PlaneGeometry(0.36, 0.36);
+      wingGeo.translate(0.18, 0, 0);
+      wingGeo.rotateX(-Math.PI / 2);
+      var bodyGeo = new THREE.CylinderGeometry(0.02, 0.032, 0.36, 6);
+      bodyGeo.rotateX(Math.PI / 2);
+      var headGeo = new THREE.SphereGeometry(0.038, 8, 6);
+      var antennaGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.17, 4);
+      antennaGeo.translate(0, 0.085, 0);
+      for (var i = 0; i < 30; i++) {
+        var g = new THREE.Group();
+        var wingMat = new THREE.MeshLambertMaterial({
+          map: morphs[i % morphs.length], alphaTest: 0.45, side: THREE.DoubleSide
+        });
+        var lp = new THREE.Group(), rp = new THREE.Group();
+        lp.add(new THREE.Mesh(wingGeo, wingMat));
+        rp.add(new THREE.Mesh(wingGeo, wingMat));
+        rp.scale.x = -1;
+        var body = new THREE.Mesh(bodyGeo, bodyMat);
+        var head = new THREE.Mesh(headGeo, bodyMat);
+        head.position.set(0, 0.015, 0.2);
+        var antL = new THREE.Mesh(antennaGeo, bodyMat);
+        antL.position.set(0.02, 0.03, 0.22); antL.rotation.set(-0.9, 0, -0.45);
+        var antR = new THREE.Mesh(antennaGeo, bodyMat);
+        antR.position.set(-0.02, 0.03, 0.22); antR.rotation.set(-0.9, 0, 0.45);
+        g.add(lp, rp, body, head, antL, antR);
+        var scale = (1.3 + meadowRng() * 0.45) * 0.28;   // wingspan about 30 cm
+        g.scale.set(scale, scale, scale);
+        scene.add(g);
+        var b = {
+          g: g, lp: lp, rp: rp,
+          vel: new THREE.Vector3(),
+          anchor: new THREE.Vector3(), home: null, low: false, rest: 0,
+          timer: meadowRng() * 4, phase: meadowRng() * 20,
+          flapFreq: (16 + meadowRng() * 6) * (reducedMotion ? 0.55 : 1),
+          yaw: meadowRng() * Math.PI * 2, bank: 0
+        };
+        /* No home meadow yet: streamed in by streamButterflies(). */
+        g.visible = false;
+        butterflies.push(b);
+      }
+    })();
+    var _bfTarget = new THREE.Vector3(), _bfDesired = new THREE.Vector3();
+    function updateButterflies(dt, tNow) {
+      var night = isNight();
+      butterflyStreamTimer -= dt;
+      if (butterflyStreamTimer <= 0) {
+        butterflyStreamTimer = 1.5;
+        streamButterflies();
+      }
+      for (var i = 0; i < butterflies.length; i++) {
+        var b = butterflies[i];
+        /* Only butterflies with a home meadow near the player exist;
+           they never follow or teleport to the player. */
+        b.g.visible = !night && !!b.home;
+        if (night || !b.home) continue;
+        var pos = b.g.position;
+        var distAnchor = pos.distanceTo(b.anchor);
+        b.timer -= dt;
+        if (b.rest > 0) {
+          b.rest -= dt;
+          b.vel.multiplyScalar(Math.max(0, 1 - dt * 6));
+          pos.y += (b.anchor.y - pos.y) * Math.min(1, dt * 5);
+          if (b.rest <= 0) {
+            pickButterflyAnchor(b);
+            b.timer = 4 + meadowRng() * 5;
+          }
+        } else {
+          if (b.timer <= 0 || distAnchor < 1.3) {
+            if (b.low && distAnchor < 1.8) {
+              b.rest = 1.1 + meadowRng() * 1.8;
+            } else {
+              pickButterflyAnchor(b);
+              b.timer = 4 + meadowRng() * 5;
+            }
+          }
+          /* Fluttering flight: target wobbles around the anchor. */
+          _bfTarget.set(
+            b.anchor.x + Math.sin(tNow * 0.9 + b.phase) * 1.7,
+            b.anchor.y + Math.sin(tNow * 2.3 + b.phase * 2) * 0.35,
+            b.anchor.z + Math.cos(tNow * 0.75 + b.phase * 1.4) * 1.7);
+          var speed = clamp(distAnchor * 0.55, 0.9, 3.2);
+          _bfDesired.copy(_bfTarget).sub(pos);
+          var dl = _bfDesired.length() || 1;
+          _bfDesired.multiplyScalar(speed / dl);
+          b.vel.lerp(_bfDesired, Math.min(1, dt * 2.2));
+          pos.addScaledVector(b.vel, dt);
+          var groundY = groundH(pos.x, pos.z) + 0.35;
+          if (pos.y < groundY) pos.y = groundY;
+        }
+        /* Flight direction, banking and wing beats with glides. */
+        var hSpeed = Math.hypot(b.vel.x, b.vel.z);
+        if (hSpeed > 0.25) {
+          var targetYaw = Math.atan2(b.vel.x, b.vel.z);
+          var diff = InselAdventure.MathUtils.turn(b.yaw, targetYaw);
+          b.yaw += diff * Math.min(1, dt * 4.5);
+          b.bank += (clamp(-diff * 1.1, -0.6, 0.6) - b.bank) * Math.min(1, dt * 3.5);
+        }
+        b.g.rotation.set(clamp(-b.vel.y * 0.16, -0.35, 0.35), b.yaw, b.bank);
+        var flap;
+        if (b.rest > 0) {
+          flap = 0.18 + Math.sin(tNow * 3.2 + b.phase) * 0.22;
+        } else {
+          var glide = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(tNow * 0.55 + b.phase * 3), 1.5);
+          flap = Math.sin(tNow * b.flapFreq + b.phase) * 0.95 * glide + 0.12;
+        }
+        b.lp.rotation.z = flap;
+        b.rp.rotation.z = -flap;
+      }
+    }
+
+    return {
+      flowerHabitatAt, updateButterflies
+    };
+  }
+
+  InselAdventure.ButterflyMeadows = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.ButterflyMeadows;
+})(typeof window !== "undefined" ? window : globalThis);

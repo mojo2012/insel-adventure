@@ -1,0 +1,323 @@
+/**
+ * Insel Adventure - walking, sprinting, swimming, slopes, wind and landing.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(game) {
+    var {
+      clamp, terrain, WALK_SPEED, SPRINT_SPEED, coastRadius, waterLevelAt, waterDepthAt, groundH, held, sprintHeld, tire, hungerBy, collisionGrid,
+      forestStreamer, vineRocks, rockArches, logBridges, raisedFloorAt, stoneFloorAt, places, S, home, noiseBurst, sfx, syncSwimTool, toast,
+      refreshHUD, hunting, findOpen, MOVES, stepAction, wadeThroughGrass, footing, sinkIn, menus, input, windDir, updateSwimState, standUp
+    } = game;
+
+    /* Trees and stones on the hill above do not matter down here. */
+    /* Walk to a spot in short steps, so no thin wall is ever jumped over. */
+    function moveInCave(toX, toZ) {
+      var x = S.px, z = S.pz, steps = Math.max(1, Math.ceil(Math.hypot(toX - x, toZ - z) / 0.15)), dx = (toX - x) / steps, dz = (toZ - z) / steps;
+      for (var i = 0; i < steps; i++) {
+        var at = places.resolve(x + dx, z + dz, S.py, 0.42, input.stance.height);
+        x = at.x; z = at.z;
+      }
+      return { x: x, z: z };
+    }
+    function movePlayer(toX, toZ, dt) {
+      var x = S.px, z = S.pz, soft = null, depth = 0;
+      /* Branches hold the player back the deeper they push into a bush. */
+      if (places.inside(x, z, S.py) && places.caveAt(x, z, S.py)) return moveInCave(toX, toZ);
+      var start = collisionGrid.resolve(x, z, 0.42, S.py), drag = 1 - 0.68 * start.depth;
+      var dx = (toX - x) * drag, dz = (toZ - z) * drag;
+      S.speedNow *= drag;
+      var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
+      for (var i = 0; i < steps; i++) {
+        var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42, S.py);
+        if (at.depth > depth) { depth = at.depth; soft = at.soft; }
+        at = forestStreamer.collide(at.x, at.z);
+        at = home.collideHutWalls(at.x, at.z);
+        at = places.resolve(at.x, at.z, S.py, 0.42, input.stance.height);
+        at = vineRocks.resolve(at.x, at.z, S.py, 0.42);
+        at = rockArches.resolve(at.x, at.z, S.py, 0.42, input.stance.height);
+        at = game.crags.resolve(at.x, at.z, S.py, 0.42, input.stance.height, { x: x, z: z });
+        logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, S.py, 0.35, S.swimming ? 1.2 : 1.7); });
+        x = at.x; z = at.z;
+      }
+      if (soft) game.motion.brushBush(soft, depth, dt);
+      return { x: x, z: z };
+    }
+
+    /** Where keys and joystick point: x to the right, z ahead. */
+    function wishedDirection() {
+      var x = 0, z = 0;
+      if (!S.sleeping && !game.openCabinet && !S.inventoryOpen && !S.logbookOpen && !findOpen() && !menus.choiceMenuOpen()) {
+        if (held("forward") || input.keys.ArrowUp) z += 1;
+        if (held("back") || input.keys.ArrowDown) z -= 1;
+        if (held("right") || input.keys.ArrowRight) x += 1;
+        if (held("left") || input.keys.ArrowLeft) x -= 1;
+        x += input.joyVec.x + input.padVec.x; z -= input.joyVec.y + input.padVec.y;
+      }
+      return { x: x, z: z };
+    }
+    /** Jumping at a stone or trunk that is higher than the jump: the hands reach
+        its edge once and pull the body up. */
+    var PULL_REACH = 1.35;
+    function pullUp(dirX, dirZ) {
+      if (S.pulled || S.vy > 2.5) return;
+      var edge = Math.max(-Infinity, collisionGrid.floorAt(S.px + dirX * 0.65, S.pz + dirZ * 0.65, Infinity) || -Infinity), rise = edge - S.py;
+      if (rise < 0.4 || rise > PULL_REACH) return;
+      S.vy = Math.sqrt(2 * 19 * (rise - 0.15));
+      S.pulled = true;
+      tire(3);
+    }
+    /** Movement by keys and joystick; tells what the player was up to. */
+    function walk(dt) {
+      var wish = wishedDirection(), ix = wish.x, iz = wish.z;
+      var ilen = Math.hypot(ix, iz);
+      /* Work movements hold the player until they may be broken off. */
+      var wantsToWalk = ilen > 0.05;
+      if (game.playerAction && !MOVES[game.playerAction.type].upper) { stepAction(0, wantsToWalk); }
+      if (game.playerAction && !MOVES[game.playerAction.type].upper) { ix = 0; iz = 0; ilen = 0; }
+      if (ilen > 1) { ix /= ilen; iz /= ilen; ilen = 1; }
+      if (S.resting && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
+      input.stepStance(dt);
+      /* Whoever starts to run gets up from a crouch; on the belly there is no running. */
+      if (input.stance.want === 1 && ilen > 0.05 && sprintHeld()) input.getUp();
+      var wantSprint = !(hunting && hunting.bowAim.draw.drawing) &&
+        input.stance.low < 0.3 && (sprintHeld() || ilen > 0.92 && (input.joyPointer != null || Math.hypot(input.padVec.x, input.padVec.y) > 0.92));
+      wadeThroughGrass(dt, ilen > 0.05, wantSprint);
+      sinkIn(dt, ilen > 0.05);
+      var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && InselAdventure.TallGrass.canSprint(game.grassHold) && footing.canSprint;
+      if (wantSprint && ilen > 0.05 && !sprint && S.stamina <= 16 && !S.announced.stamina) {
+        S.announced.stamina = true;
+        toast("Du bist erschöpft und kannst nicht rennen. Ruhe dich aus oder setze dich hin (Taste X).");
+      }
+      if (S.stamina > 42) S.announced.stamina = false;
+      /* On cave floors, stairs and decks the terrain does not count. */
+      var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null || S.onStone;
+      var gHeight = onFloor ? home.standingHeight(S.px, S.pz, S.py) : groundH(S.px, S.pz);
+      var wLevel = waterLevelAt(S.px, S.pz);
+      var depth = onFloor ? Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight) : waterDepthAt(S.px, S.pz);
+      updateSwimState(depth);
+      var speed = (sprint ? SPRINT_SPEED : WALK_SPEED) * ilen;
+      if (S.resting) speed = 0;
+      if (S.stamina < 18) speed *= 0.62;
+      else if (S.thirst < 12) speed *= 0.85;
+      if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
+      else if (S.wading) speed *= 0.58;
+      /* The grass holds back in proportion to how thick it stands; mown paths are free. */
+      speed *= InselAdventure.TallGrass.pace(game.grassHold) * input.stance.pace * footing.pace;
+      /* A drawn bow is carried slowly and carefully. */
+      if (hunting && hunting.bowAim.draw.drawing) speed *= 0.35;
+      var force = S.resting ? 0 : windHold();
+      S.speedNow = speed;
+
+      if (ilen > 0.05) {
+        var fwdX = -Math.sin(S.yaw), fwdZ = -Math.cos(S.yaw);
+        var rightX = Math.cos(S.yaw), rightZ = -Math.sin(S.yaw);
+        var mx = fwdX * iz + rightX * ix;
+        var mz = fwdZ * iz + rightZ * ix;
+        var ml = Math.hypot(mx, mz) || 1;
+        mx /= ml; mz /= ml;
+        if (force) S.speedNow = speed *= InselAdventure.WindRules.pace(force, mx * windDir.x + mz * windDir.z);
+        /* Steep slopes slow the player. */
+        var slopeAhead = 0;
+        /* The hill above a cave mouth is no slope to climb: one walks into it. */
+        if (!S.swimming && !onFloor && !places.caveAt(S.px + mx * 3, S.pz + mz * 3, S.py)) {
+          slopeAhead = (groundH(S.px + mx * 3, S.pz + mz * 3) - gHeight) / 3;
+          if (slopeAhead > 0.35) speed *= clamp(1 - (slopeAhead - 0.35) * 0.85, 0.18, 1);
+          S.speedNow = speed;
+        }
+        /* A jump at walking pace ends on the stone or trunk below, a sprint
+           carries across; from one stone to the next nothing holds back. */
+        if (!S.grounded && !S.swimming && !sprint && !S.hopsOff && stoneFloorAt(S.px, S.pz, S.py) !== null) speed *= 0.12;
+        var nx = S.px + mx * speed * dt;
+        var nz = S.pz + mz * speed * dt;
+        if (!S.swimming && S.grounded && slopeAhead > 1.55) {
+          // Slide along the cliff contour: keep only the movement component
+          // that does not climb the face, so ramps and ledges stay usable.
+          var slopeVector = terrain.slopeVectorAt(S.px, S.pz);
+          var gradientLength = Math.hypot(slopeVector.x, slopeVector.z) || 1;
+          var uphillX = slopeVector.x / gradientLength;
+          var uphillZ = slopeVector.z / gradientLength;
+          var intoCliff = mx * uphillX + mz * uphillZ;
+          if (intoCliff > 0) {
+            var slideX = mx - uphillX * intoCliff;
+            var slideZ = mz - uphillZ * intoCliff;
+            var slideLength = Math.hypot(slideX, slideZ);
+            if (slideLength < 0.18) {
+              nx = S.px; nz = S.pz; speed = 0; S.speedNow = 0;
+            } else {
+              nx = S.px + slideX * speed * dt;
+              nz = S.pz + slideZ * speed * dt;
+            }
+            if (!S.announced.cliff) {
+              S.announced.cliff = true;
+              toast("Zu steil zum Gehen. Suche einen Weg — oder klettere mit E, aber an nacktem Fels stürzt man leicht ab.");
+              setTimeout(function () { S.announced.cliff = false; }, 9000);
+            }
+          }
+        }
+        var moved = movePlayer(nx, nz, dt);
+        nx = moved.x; nz = moved.z;
+        if (!S.grounded && !S.swimming) pullUp(mx, mz);
+        /* The sea ends eventually: at most 85 units from the coast. */
+        var rr = Math.hypot(nx, nz);
+        var maxR = coastRadius(Math.atan2(nz, nx)) + 85;
+        if (rr > maxR) { nx = nx / rr * maxR; nz = nz / rr * maxR; }
+        S.px = nx; S.pz = nz;
+        var targetFace = Math.atan2(mx, mz);
+        var diff = InselAdventure.MathUtils.turn(S.face, targetFace);
+        S.face += diff * Math.min(1, dt * 11);
+        hungerBy(dt * (sprint ? 0.085 : 0.024));
+        /* Stamina: walking drains slowly; sprinting, uphill and swimming faster. */
+        var stamRate = sprint ? 2.7 : S.diving ? 2.6 : S.swimming ? 1.9 : 0.55;
+        if (slopeAhead > 0.35) stamRate += 0.85;
+        stamRate += footing.effort;
+        tire(dt * stamRate);
+      }
+      if (force) blowAlong(InselAdventure.WindRules.drift(force, ilen > 0.05 || !S.grounded) * dt, dt);
+      return { wants: wantsToWalk, sprint: sprint };
+    }
+    /** Force of the wind on the player, 0..1. */
+    function windHold() {
+      if (!game.weatherNow.gust) return 0;
+      return game.weatherNow.gust * input.stance.wind * InselAdventure.WindRules.exposure({
+        inside: !!home.playerInHut() || !!places.inside(S.px, S.pz, S.py),
+        diving: S.diving, swimming: S.swimming, woods: game.canopyHere
+      });
+    }
+    /** The wind shoves the player, but never over an edge or up a slope:
+        on terrain the uphill part of the gust is projected out, so only
+        the contour and downhill share remains. On a built floor or stone
+        the hillside underneath does not count, and in water there is no
+        uphill to begin with. */
+    function blowAlong(way, dt) {
+      if (way <= 0 || S.sleeping) return;
+      var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null || S.onStone;
+      var push = InselAdventure.WindRules.shove(way, windDir,
+        S.swimming || onFloor ? null : terrain.slopeVectorAt(S.px, S.pz));
+      if (!push.x && !push.z) return;   // blowing straight uphill: nobody moves
+      var x = S.px + push.x, z = S.pz + push.z;
+      if (S.grounded && !S.swimming) {
+        var len = Math.hypot(push.x, push.z);
+        var ahead = home.standingHeight(S.px + push.x / len * 0.8, S.pz + push.z / len * 0.8, S.py) - S.py;
+        if (Math.abs(ahead) > 0.7 || waterDepthAt(x, z) > waterDepthAt(S.px, S.pz) && waterDepthAt(x, z) > 0.4) return;
+      }
+      var pace = S.speedNow, to = movePlayer(x, z, dt);
+      S.speedNow = pace;
+      S.px = to.x; S.pz = to.z;
+      if (!S.announced.wind) {
+        S.announced.wind = true;
+        toast("Sturmböen! Gegen den Wind kommst du langsamer voran. Im Wald und unter einem Dach bist du geschützt.");
+      }
+    }
+    /** Gravity, ground, swimming and diving. True after a deadly fall. */
+    function settleBody(dt, tNow) {
+      var fatalFall = false;
+      game.playerView.landedWith = 0;
+      var gHeight = home.standingHeight(S.px, S.pz, S.py), stoneTop = stoneFloorAt(S.px, S.pz, S.py);
+      var wLevel = waterLevelAt(S.px, S.pz);
+      // A hut floor above the water keeps the player dry inside.
+      var depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
+      updateSwimState(depth);
+      var floorY = S.swimming ? wLevel - 0.95 : gHeight;
+      if (S.grounded || S.swimming) game.climbing.fallFrom = null;
+      if (S.resting) {
+        S.vy = 0; S.grounded = true; S.swimming = false; S.wading = false;
+        S.diving = false; S.breath = 100;
+        if (S.tools.stowed) syncSwimTool();
+      } else if (!S.grounded) {
+        S.vy -= 19 * dt;
+        S.py += S.vy * dt;
+        /* Sliding down the side of a stone or trunk, not into it. */
+        if (S.vy < 0 && !S.swimming) {
+          var beside = movePlayer(S.px, S.pz, dt);
+          S.px = beside.x; S.pz = beside.z;
+        }
+        var ceiling = S.vy > 0 ? places.boxes.ceilingAt(S.px, S.pz, S.py + 0.9) : null;
+        if (ceiling !== null && S.py + 1.72 > ceiling) { S.py = ceiling - 1.72; S.vy = 0; }
+        if (S.py <= floorY) {
+          var impact = -S.vy;
+          S.py = floorY; S.vy = 0; S.grounded = true;
+          game.playerView.landedWith = impact;
+          noiseBurst(0.07, 320, 0.12);
+          if (!S.swimming && game.climbing.fallFrom !== null) fatalFall = game.climbing.climbHurt(game.climbing.fallFrom - S.py);
+          else if (!S.swimming && impact > 14) {
+            var fallDamage = Math.min(45, (impact - 14) * 2.6);
+            S.health = clamp(S.health - fallDamage, 0, 100);
+            fatalFall = S.health <= 0;
+            toast("Harter Sturz! Du hast dir wehgetan — Kliffs sind gefährlich.");
+            sfx.denied();
+            refreshHUD();
+          }
+        }
+      } else if (S.swimming) {
+        /* Diving: C / Ctrl (or the touch button) swims down, Space (or
+           the rise button) swims up; otherwise gentle buoyancy returns
+           the player to the surface. Breath drains while the head is
+           under water and refills at the surface; empty breath forces
+           surfacing and hurts until the player can breathe again. */
+        var diveHeld = !!(held("crouch") || input.keys.ControlLeft || input.keys.ControlRight || input.diveTouch);
+        var riseHeld = !!(held("jump") || input.riseTouch || S.risePulse > 0);
+        if (S.risePulse > 0) S.risePulse -= dt;
+        var minY = gHeight + 0.35;
+        var targetVy;
+        if (S.breath <= 0) targetVy = 2.3;
+        else if (diveHeld && depth > 1.55) targetVy = -1.75;
+        else if (riseHeld) targetVy = 2.05;
+        else if (S.diving) targetVy = 0.38;
+        else targetVy = 0;
+        S.vy += (targetVy - S.vy) * Math.min(1, dt * 5);
+        S.py += S.vy * dt;
+        if (!diveHeld && S.py >= floorY - 0.03) {
+          S.py = floorY + Math.sin(tNow * 2.1) * 0.07;
+          S.vy = 0;
+        }
+        /* Never clamp above the surface: in the exit band the bed is
+           closer than minY, and the old clamp lifted the body into the
+           air over the bank while still in the swim pose. */
+        S.py = Math.min(Math.max(S.py, Math.min(minY, floorY + 0.05)), floorY + 0.05);
+        /* Decks and piers are a ceiling for a diver below. */
+        var above = places.boxes.ceilingAt(S.px, S.pz, S.py + 0.5);
+        if (above !== null && above < wLevel + 0.6) S.py = Math.max(minY, Math.min(S.py, above - 1.6));
+        var wasDiving = S.diving;
+        S.diving = S.py < wLevel - 1.28 && depth > 1.55;
+        if (S.diving && !wasDiving) sfx.splash();
+        if (S.diving) {
+          S.breath = clamp(S.breath - dt * 100 / InselAdventure.SeaLifeRules.breathSeconds(), 0, 100);
+          if (S.breath <= 0) {
+            S.health = clamp(S.health - dt * 2.4, 0, 100);
+            if (!S.announced.breath) {
+              S.announced.breath = true;
+              toast("Dir geht die Luft aus! Schnell auftauchen!");
+            }
+          }
+        } else {
+          S.breath = clamp(S.breath + dt * 34, 0, 100);
+          if (S.breath > 40) S.announced.breath = false;
+        }
+      } else if (gHeight < S.py - (S.onStone ? 0.3 : 1.35) && !home.playerInHut()) {
+        // Walked off a ledge or cliff edge: fall instead of snapping down.
+        S.grounded = false;
+        S.vy = Math.min(S.vy, -0.5);
+        S.onStone = false;
+      } else {
+        /* Stepping onto a stone takes a moment. */
+        var onStone = !S.swimming && stoneTop !== null && stoneTop >= gHeight - 0.01 && stoneTop > groundH(S.px, S.pz) + 0.05;
+        S.py = onStone ? Math.min(gHeight, S.py + dt * 3.6) : gHeight;
+        S.onStone = onStone;
+        S.diving = false;
+        S.breath = clamp(S.breath + dt * 40, 0, 100);
+      }
+      return fatalFall;
+    }
+
+    return {
+      movePlayer, wishedDirection, walk, settleBody
+    };
+  }
+
+  InselAdventure.PlayerMovement = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.PlayerMovement;
+})(typeof window !== "undefined" ? window : globalThis);

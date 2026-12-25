@@ -15,10 +15,9 @@
 
 - [ ] Extend the tests in `tests/` (run `node --test`) and move game rules
       still in `game-app.js`, such as the win condition, into `core.js`.
-- [ ] Go on splitting `game-app.js` (about 10,800 lines, down from 19,700):
-      saving, multiplayer, building, prompts, input, climbing, digging, felling,
-      hunting and the map are modules of their own. Still inside `boot()`: the
-      island (terrain, forest, stones, meadow), HUD and inventory, movement.
+- [ ] Break up the longest functions left: `actionsHere` (action-menu.js, the G
+      menu) and `resetGame` and `interact` in `game-app.js`, which is now only
+      the wiring and the main loop.
 
 ## Multilingual UI
 

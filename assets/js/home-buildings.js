@@ -14,6 +14,7 @@
       controlHeading, softSprite, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
     } = game;
 
+    /** Puts a finished model into the world: what stands of its kind, and how wide it is in the way. */
     function raise(made, list, radius) {
       if (photoScans) photoScans.surfaces.dress(THREE, made.group);
       scene.add(made.group);
