@@ -49,8 +49,8 @@ target, while keys, a gamepad or touch autofocus the object nearest
 the sector's centre line and mark it with a small quiet ground dot.
 The last input used decides which of the two applies. Empty hand,
 dialogs, swimming, diving, climbing and resting hide the sector. The
-camera starts one zoom step closer than it used to; the wheel steps
-and a saved distance are unchanged.
+camera starts 6.7 m behind the player and comes as close as 4 m
+(`CameraDistance` in core.js); a saved distance is kept.
 At a tree the hand decides what E does: the axe fells it, the empty hand
 climbs it, any other tool opens a menu to choose from. G opens the choice
 wherever more than one action is possible. In the crown you can catch your

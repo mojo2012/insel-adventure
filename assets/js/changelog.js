@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Kamera", title: "Näher an der Figur",
+      text: "Die Kamera steht jetzt von Anfang an um ein Drittel näher, und mit dem Mausrad kommst du auch um ein Drittel näher heran als bisher." },
     { tag: "Karte", title: "Orte und Werkzeuge erklären sich",
       text: "Entdeckte Orte stehen mit ihrem Zeichen auf der kleinen und der großen Karte: Dorf, Ruinen und Tempel, Festung, Wrack, Höhlen, Mine und Steinkreis. Fahr mit der Maus über ein Zeichen oder tippe es an (am Handy auch lange drücken), dann steht auf einem Zettel, was dort ist und wie weit es weg ist. Auch die Werkzeuge am Gürtel zeigen so ihren Namen, ihre Taste und wofür sie gut sind." },
     { tag: "Aussehen", title: "Zettel, Buntstift und ein Ledergürtel",
