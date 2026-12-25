@@ -149,6 +149,7 @@
     "}"].join("\n");
 
   function install(THREE) {
+    if (InselAdventure.WebGpu.active) return;
     var chunk = THREE.ShaderChunk;
     /* Only the first getShadow, the one for directional lights with PCF. */
     chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace(
@@ -437,9 +438,17 @@
       this.c1 = new THREE.Color();
       this.c2 = new THREE.Color();
 
-      renderer.toneMapping = THREE.CustomToneMapping;
+      /** Draws with WebGPU instead of the shaders in this file, see webgpu-light.js. */
+      this.gpu = null;
+      if (InselAdventure.WebGpu.active) {
+        this.light = InselAdventure.WebGpuLight.create(THREE, { atmos: atmos, weather: weather, cave: cave, torch: torch, close: close });
+        this.gpu = new InselAdventure.WebGpuLight.View(THREE, renderer, scene, this.light, { samples: 4 });
+        scene.fogNode = this.light.throughAir(THREE.TSL.output);
+      } else {
+        renderer.toneMapping = THREE.CustomToneMapping;
+        scene.fog = new THREE.Fog(0xffffff, 1, 2);   // enables haze; values live in uAtmos
+      }
       renderer.toneMappingExposure = 1.0;
-      scene.fog = new THREE.Fog(0xffffff, 1, 2);   // enables haze; values live in uAtmos
 
       this.hemi = new THREE.HemisphereLight(0xffffff, 0x8f8468, 1);
       scene.add(this.hemi);
@@ -461,7 +470,7 @@
       this.surfaces = [];
       this.applyDetail();
       /** Draws the shadow map of the sun, see sun-shadow.js. */
-      this.shadow = new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
+      this.shadow = this.gpu ? new InselAdventure.WebGpuLight.Shadow(THREE, sun) : new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
       this.order = new InselAdventure.DrawOrder(THREE, renderer);
       this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
@@ -476,7 +485,7 @@
         uCloudLight: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
         uTime: { value: 0 }, uNight: { value: 0 }, uDiscs: { value: 1 }, uCover: { value: 0 }
       };
-      this.sky = new THREE.Mesh(new THREE.SphereGeometry(options.radius, 32, 20), new THREE.ShaderMaterial({
+      this.sky = new THREE.Mesh(new THREE.SphereGeometry(options.radius, 32, 20), this.gpu ? this.light.skyMaterial(this.uniforms, skyDetail(this.quality)) : new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
         defines: skyDetail(this.quality),
         vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }",
@@ -718,7 +727,10 @@
       camera.far = Math.min(far, this.sightRange(camera));
       if (camera.far !== far) camera.updateProjectionMatrix();
       this.sky.visible = !this.sheltered && camera.far !== DIVE_SIGHT;
-      this.renderPasses(camera);
+      if (this.gpu) {
+        this.shadow.update();
+        this.gpu.render(camera, share[0], this.renderer.toneMappingExposure * (1 + 0.38 * this.canopy));
+      } else this.renderPasses(camera);
       if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     }
     renderPasses(camera) {
@@ -829,6 +841,7 @@
       this.surfaces.forEach(function (texture) {
         if (texture.anisotropy === most) return;
         texture.anisotropy = most;
+        if (renderer.isWebGPURenderer) { texture.needsUpdate = true; return; }
         /* Already on the graphics card: change it there instead of sending it all again. */
         var gl = renderer.getContext(), more = renderer.extensions.get("EXT_texture_filter_anisotropic"), there = renderer.properties.get(texture).__webglTexture;
         if (!there || !more) return;
@@ -852,7 +865,7 @@
         this.scene.environment = null;
       } else this.envHour = -99;
       var detail = skyDetail(level);
-      if (this.sky.material.defines.OCTAVES !== detail.OCTAVES) {
+      if (!this.gpu && this.sky.material.defines.OCTAVES !== detail.OCTAVES) {
         this.sky.material.defines = detail;
         this.sky.material.needsUpdate = true;
       }

@@ -167,7 +167,7 @@ var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHei
 /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
 /* A canvas without alpha: soft leaf edges must not let the page shine through.
    Three.js always asks for one with alpha, so the context is made here. */
-var renderer = (function () {
+var renderer = IA.WebGpu.renderer || (function () {
   var canvas = document.createElement("canvas"), antialias = /[?&]graphics=low\b/.test(window.location.search);
   return new THREE.WebGLRenderer({ canvas: canvas, antialias: antialias, context: canvas.getContext("webgl2", { alpha: false, antialias: antialias, stencil: false }) || undefined });
 })();

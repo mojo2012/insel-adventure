@@ -1058,7 +1058,8 @@
 <script src="assets/js/build-info.js"></script>
 <script src="assets/js/build-notice.js"></script>
 <script src="assets/js/changelog.js"></script>
-<script src="assets/three.min.js"></script>
+<script>document.write(/[?&]renderer=webgpu\b/.test(location.search) ? '<script src="assets/three.webgpu.min.js"><\/script>' : '<script src="assets/three.min.js"><\/script>');</script>
+<script src="assets/js/webgpu-start.js"></script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/photo-textures.js"></script>
 <script src="assets/js/photo-scans.js"></script>
@@ -1075,6 +1076,7 @@
 <script src="assets/js/upscale.js"></script>
 <script src="assets/js/terrain-tiles.js"></script>
 <script src="assets/js/sun-shadow.js"></script>
+<script src="assets/js/webgpu-light.js"></script>
 <script src="assets/js/view-culling.js"></script>
 <script src="assets/js/draw-order.js"></script>
 <script src="assets/js/paper-map.js"></script>
@@ -1194,6 +1196,6 @@
 <script src="assets/js/tree-shapes.js"></script>
 <script src="assets/js/island-water.js"></script>
 <script src="assets/js/island-ground.js"></script>
-<script src="assets/js/game-app.js"></script>
+<script>InselAdventure.WebGpu.start('<script src="assets/js/game-app.js"><\/script>');</script>
 </body>
 </html>
