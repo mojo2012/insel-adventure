@@ -842,7 +842,7 @@ shows the frame rate averaged over half-second windows.
 | M | Island map, drawn in ink: coast, slopes, trees, rivers and the places found so far (wheel, pinch or + and − zoom, dragging moves it; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
 | ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
 | Shift | Sprint (uses stamina) |
-| Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; keep walking towards a higher rock and the hands pull you up its edge |
+| Space | Jump; at walking pace you land on stones, stumps and lying trunks up to about 1.2 m, a sprint carries you across; in front of a ledge (up to about 2.9 m) you grab its edge and pull yourself up |
 
 On touch devices: virtual joystick (bottom left) to move, swipe to look
 around, tap the tool belt to equip hand/tools, use the left icon rail
@@ -1016,6 +1016,8 @@ Three.js dependency and can be tested in Node.
   geometry; `meadow.js`
   scatters them around the player. Trees blend per pixel between their near,
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
+- `assets/js/ledge-pull.js` — `LedgePull`: finds the edge of a ledge in front of
+  somebody who jumps and moves the body over it (no DOM, no Three.js)
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, risk of slipping,
   fall damage), `SlopeSurface`, the rock faces of the terrain, and
   `TreeSurface`, the trunks (domain, no DOM)

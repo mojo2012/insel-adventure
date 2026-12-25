@@ -1,0 +1,59 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("../assets/js/core.js");
+const { find, Pull, HIGH } = require("../assets/js/ledge-pull.js");
+
+/** Boxes [x0, x1, z0, z1, bottom, top] on level ground. */
+function world(...boxes) {
+  const inside = (b, x, z, r) => x > b[0] - r && x < b[1] + r && z > b[2] - r && z < b[3] + r;
+  return {
+    floorAt: (x, z, cap) => boxes.filter((b) => inside(b, x, z, 0) && b[5] <= cap).reduce((h, b) => h === null ? b[5] : Math.max(h, b[5]), null),
+    fits: (x, y, z) => !boxes.some((b) => inside(b, x, z, 0.35) && b[5] > y + 0.4 && b[4] < y + 1.65)
+  };
+}
+const me = { x: 0, y: 0, z: 0 }, ahead = { x: 0, z: 1 };
+
+test("a ledge in reach is found, with room to stand on it", () => {
+  const l = find(world([-3, 3, 0.7, 4, 0, 1.6]), me, ahead);
+  assert.ok(Math.abs(l.z - 0.7) < 0.02 && l.y === 1.6);
+  assert.ok(l.to.z > 1 && l.to.y === 1.6);
+});
+
+test("too low, too high, too far or too narrow is no ledge", () => {
+  assert.equal(find(world([-3, 3, 0.7, 4, 0, 0.5]), me, ahead), null);
+  assert.equal(find(world([-3, 3, 0.7, 4, 0, HIGH + 0.1]), me, ahead), null);
+  assert.equal(find(world([-3, 3, 1.6, 4, 0, 1.5]), me, ahead), null);
+  assert.equal(find(world([-3, 3, 0.7, 0.9, 0, 1.5]), me, ahead), null, "a thin wall");
+  assert.equal(find(world([-3, 3, 0.7, 4, 0, 1.5]), me, { x: 0, z: -1 }), null, "behind");
+});
+
+test("nobody is pulled into rock: a roof over the ledge or over the head", () => {
+  assert.equal(find(world([-3, 3, 0.7, 4, 0, 1.5], [-3, 3, 0.7, 4, 2.4, 6]), me, ahead), null);
+  assert.equal(find(world([-3, 3, 0.7, 4, 0, 1.5], [-3, 3, -2, 4, 2.0, 6]), me, ahead), null);
+  /* A slab that sticks out is fine as long as one stands before it. */
+  assert.ok(find(world([-3, 3, 0.7, 4, 1.1, 1.6]), me, ahead));
+});
+
+test("the body turns square to the edge", () => {
+  const slope = (x) => 0.7 + x * 0.4;
+  const w = { floorAt: (x, z, cap) => z > slope(x) && cap >= 1.5 ? 1.5 : null, fits: (x, y, z) => y > 1.1 || z < slope(x) - 0.3 };
+  const l = find(w, me, ahead), n = Math.hypot(0.4, 1);
+  assert.ok(Math.hypot(l.nx + 0.4 / n, l.nz - 1 / n) < 0.05, l.nx + " " + l.nz);
+});
+
+test("the pull goes up without jumps and ends on top", () => {
+  for (const top of [0.65, 1.1, 1.9]) {
+    const l = find(world([-3, 3, 0.7, 4, 0, top]), me, ahead), pull = new Pull(l, me);
+    let last = me, n = 0;
+    while (!pull.done && n++ < 400) {
+      const at = pull.step(1 / 60);
+      assert.ok(Math.hypot(at.y - last.y, at.z - last.z) < 0.09, top + " jumps at " + pull.t);
+      /* Over the edge only once the feet are nearly up. */
+      if (at.z > 0.7) assert.ok(at.y > top - 0.4, "through the rock");
+      last = at;
+    }
+    assert.ok(pull.time > 0.8 && pull.time < 2);
+    assert.ok(Math.abs(last.y - l.to.y) < 1e-6 && Math.abs(last.z - l.to.z) < 1e-6);
+  }
+});

@@ -265,6 +265,24 @@
         toast("Vorsicht: Am nackten Fels kann jeder Griff brechen. Müde oder bei Regen noch leichter.");
       }
     }
+    /** Hands on the edge of a ledge (ledge-pull.js): from here on the body goes over it by itself. */
+    function startLedge(ledge) {
+      game.playerAction = null;
+      var pull = new InselAdventure.LedgePull.Pull(ledge, { x: S.px, y: S.py, z: S.pz }), hold = { lean: 0, nx: -ledge.nx, nz: -ledge.nz, safe: true };
+      climb = { ledge: pull, surface: { at: function () { return hold; } }, t: 0, reach: 0, done: { t: 0 }, fall: null };
+      fallFrom = null;
+      pull.step(0);
+      noiseBurst(0.07, 700, 0.12);
+    }
+    function stepLedge(dt) {
+      var pull = climb.ledge, l = pull.ledge, at = pull.step(dt);
+      S.px = at.x; S.py = at.y; S.pz = at.z;
+      S.face += InselAdventure.MathUtils.turn(S.face, Math.atan2(l.nx, l.nz)) * Math.min(1, dt * 14);
+      if (!pull.done) return;
+      climb = null;
+      S.py = standingHeight(S.px, S.pz, l.to.y + 0.3);
+      noiseBurst(0.06, 320, 0.10);
+    }
     /**
      * E on a palm: harvest in the crown, otherwise explain and stay put.
      * Any slide started by the separate descend control is stopped, so E can
@@ -430,6 +448,7 @@
       S.vy = 0; S.grounded = true; S.speedNow = 0; S.swimming = S.wading = S.diving = false; S.breath = 100;
       if (S.tools.stowed) syncSwimTool();
       if (c.fall) return tumble(dt);
+      if (c.ledge) { stepLedge(dt); return false; }
       if (c.done) {
         /* Over the edge: up first, then onto it. */
         c.done.t += dt / 0.7;
@@ -503,7 +522,7 @@
       get climb() { return climb; }, set climb(value) { climb = value; },
       get fallFrom() { return fallFrom; }, set fallFrom(value) { fallFrom = value; }, climbSpot,
       get gearMine() { return gearMine; }, set gearMine(value) { gearMine = value; }, gearBook, checkTreeGear, ladderPlace, leanLadder, gearChoices,
-      climbTitle, leanOnRock, rockLadderChoices, treeClimbSpot, plantedClimbSpot, startClimb, harvestPalmNuts, harvestTreeApples, descendTree,
+      climbTitle, leanOnRock, rockLadderChoices, treeClimbSpot, plantedClimbSpot, startClimb, startLedge, harvestPalmNuts, harvestTreeApples, descendTree,
       openClimbMenu, letGo, climbHurt, stepClimb
     };
   }

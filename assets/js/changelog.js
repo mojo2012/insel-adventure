@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Klettern", title: "An Vorsprüngen hochziehen",
+      text: "Stell dich vor einen Felsvorsprung, eine Mauer oder einen großen Stein und spring: Deine Figur greift nach der Kante, zieht sich hoch und steigt hinauf, bis knapp drei Meter Höhe. Das kostet etwas Ausdauer." },
     { tag: "Kamera", title: "Näher an der Figur",
       text: "Die Kamera steht jetzt von Anfang an um ein Drittel näher, und mit dem Mausrad kommst du auch um ein Drittel näher heran als bisher." },
     { tag: "Karte", title: "Orte und Werkzeuge erklären sich",
