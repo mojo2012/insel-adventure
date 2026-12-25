@@ -95,3 +95,16 @@ test("close by no gap opens along the edges of a block", () => {
     assert.equal([...edges.values()].filter((n) => n !== 0).length, 0, shape.kind.id);
   }
 });
+
+test("plants on a ledge stand on the stone one sees, most of them with room around", () => {
+  let all = 0, found = 0, roomy = 0;
+  for (const shape of Crags.build()) for (const p of shape.ledges) {
+    all++;
+    if (!p.spot) continue;
+    found++;
+    if (p.spot.room >= 0.4) roomy++;
+    assert.ok(p.spot.top < p.y + 0.7 && p.spot.top > p.y - 1.3, shape.kind.id);
+  }
+  assert.ok(found > all * 0.8, found + " of " + all);
+  assert.ok(roomy > all * 0.6, roomy + " of " + all + " with room");
+});

@@ -79,7 +79,7 @@
        buffer and there is no transparent sorting to flicker. Non-instanced
        trees (landmark giant, planted apple trees) fade through a uFade
        uniform on their own materials instead. */
-    var FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, pineBranch: 1, canopy: 1, canopyBig: 1, pine: 1, treeSoil: 1, frond: 1, shrub: 1 };
+    var FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, pineBranch: 1, canopy: 1, canopyBig: 1, pine: 1, treeSoil: 1, treeRoots: 1, frond: 1, shrub: 1 };
     var FADE_MIN = 0.30;
     /* A crown somebody climbs in stays dense; only around the figure there is
        a hole to look through: its middle on the screen, radius and distance. */

@@ -31,8 +31,8 @@
     var aimDotState = "";
     function updateAimDot() {
       /* While bow or spear is held, a ring in the middle fills with
-         the draw/wind-up power; the white line in the world, not this
-         ring, shows where the shot will land. */
+         the draw/wind-up power; the white dots in the world, not this
+         ring, show where the shot will land. */
       var aiming = game.hunting && game.hunting.bowAim.draw.drawing &&
         game.S && game.S.mode === "playing";
       var show = inputMode === "mouse" && game.S && game.S.mode === "playing" && !game.S.sleeping &&

@@ -91,6 +91,7 @@
           { role: "mid", geo: treeGeo.canopyWillowMid, material: nature.willowLeafMaterial() }, { role: "far", geo: treeGeo.canopyWillowFar, material: nature.farMaterial("canopyWillowFar") }] },
         branch:   { geo: treeGeo.branch, material: limbMaterial(nature.bark, 3), cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.bark) }] },
         treeSoil: { geo: treeGeo.mound, material: InselAdventure.PitModel.soil(THREE), receive: true, lods: [] },
+        treeRoots: { geo: treeGeo.roots, material: limbMaterial(nature.bark, 3), cast: true, receive: true, lods: [] },
         pineBranch:{ geo: treeGeo.branch, material: limbMaterial(nature.pineBark, 4), cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.pineBark) }] },
         frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
         palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
