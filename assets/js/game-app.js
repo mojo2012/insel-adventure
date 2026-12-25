@@ -613,9 +613,9 @@ function smoothNormals(geo) {
 /* Trunk shapes: radii at tip and base, root flare, sideways bend of the tip,
    ribs. Unit height, base at y = 0. */
 var TRUNK_SHAPES = {
-  trunk: { top: 0.128, base: 0.24, flare: 0.45, bend: 0.06, ridge: 0.07 },
+  trunk: { top: 0.128, base: 0.24, flare: 0.45, bend: 0.06, ridge: 0.07, roots: 0.85 },
   palmTrunk: { top: 0.078, base: 0.112, flare: 0.75, bend: 0.85, ridge: 0.03, palm: true },
-  birchTrunk: { top: 0.050, base: 0.235, flare: 0.34, bend: 0.06, ridge: 0.025 },
+  birchTrunk: { top: 0.050, base: 0.235, flare: 0.34, bend: 0.06, ridge: 0.025, roots: 0.45 },
   birchBranch: { top: 0.007, base: 0.052, flare: 0.35, bend: 0.20, ridge: 0.03 },
   branch: { top: 0.030, base: 0.085, flare: 0.3, bend: 0.16, ridge: 0.10 }
 };
@@ -625,19 +625,36 @@ function trunkBend(shape, y) {
   return shape.bend * (shape.palm ? y * (1.75 - 0.75 * y) : y * y);
 }
 /* Trunk/branch between two heights (fractions of the whole). A felled tree's
-   stump and trunk are pieces of exactly the shape that stood there. */
-function trunkPiece(shape, y0, y1, radial, heightSegs) {
-  var g = new THREE.CylinderGeometry(1, 1, 1, radial, heightSegs, true);
+   stump and trunk are pieces of exactly the shape that stood there.
+   rings: their number, or their heights (0..1) from the bottom up. */
+function trunkPiece(shape, y0, y1, radial, rings) {
+  var segs = rings.length ? rings.length - 1 : rings;
+  var g = new THREE.CylinderGeometry(1, 1, 1, radial, segs, true);
   g.translate(0, 0.5, 0);
   var p = g.attributes.position, uv = g.attributes.uv;
   for (var i = 0; i < p.count; i++) {
-    var x = p.getX(i), y = lerp(y0, y1, p.getY(i)), z = p.getZ(i), ang = Math.atan2(z, x);
+    var x = p.getX(i), at = p.getY(i), y = lerp(y0, y1, rings.length ? rings[Math.round(at * segs)] : at), z = p.getZ(i), ang = Math.atan2(z, x);
     var f = trunkRadius(shape, y) + lerp(shape.base, shape.top, y) *
       (shape.ridge * Math.sin(ang * 5 + y * 3.1) + shape.ridge * 0.6 * Math.sin(ang * 9 - y * 5.3));
+    /* Roots run out from the foot in uneven ridges. */
+    if (shape.roots) {
+      var low = Math.pow(Math.max(0, 1 - y / 0.16), 2.4);
+      f += shape.base * shape.roots * low * (Math.pow(0.5 + 0.5 * Math.sin(ang * 4 + 1.3), 2) + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(ang * 3 - 0.8), 3) - 0.25);
+    }
     p.setXYZ(i, x * f + trunkBend(shape, y), y, z * f);
     uv.setY(i, y);
   }
   return smoothNormals(g);
+}
+/** Limb of a broad tree: it forks on its way into the crown. */
+function treeLimb() {
+  var shape = TRUNK_SHAPES.branch, parts = [{ geo: trunkPiece(shape, 0, 1, 7, 4) }];
+  [[0.42, 0.72, 0.5, 0.44, 0.62], [0.58, -0.66, 2.7, 0.38, 0.54], [0.74, 0.60, 4.6, 0.26, 0.42]].forEach(function (fork) {
+    var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, fork[2], fork[1], "YXZ"));
+    parts.push({ geo: trunkPiece(shape, 0, 1, 5, 2), matrix: new THREE.Matrix4().compose(
+      new THREE.Vector3(trunkBend(shape, fork[0]), fork[0], 0), q, new THREE.Vector3(fork[4], fork[3], fork[4])) });
+  });
+  return IA.MeshTools.mergeParts(THREE, parts);
 }
 /** Limb of a birch: arched, with thin twigs leaving it towards the end. */
 function birchLimb(radial, segs, twigs) {
@@ -709,10 +726,10 @@ var treeGeo = {
   // kind (streamed, detailed, palm, apple, planted, giant, falling)
   // shares these geometries, so all of them slim down together while
   // heights, crown size and crown anchoring stay unchanged.
-  trunk: trunkPiece(TRUNK_SHAPES.trunk, 0, 1, 8, 4),
+  trunk: trunkPiece(TRUNK_SHAPES.trunk, 0, 1, 18, [0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1]),
   palmTrunk: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 10, 12),
-  branch: trunkPiece(TRUNK_SHAPES.branch, 0, 1, 6, 2),
-  birchTrunk: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 10, 7),
+  branch: treeLimb(),
+  birchTrunk: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 12, [0, 0.03, 0.07, 0.13, 0.28, 0.45, 0.64, 0.82, 1]),
   birchTrunkFar: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 5, 2),
   birchBranch: birchLimb(6, 5, true),
   birchBranchFar: birchLimb(3, 2, false),
@@ -726,7 +743,7 @@ var treeGeo = {
   canopyBig: nature.geo.canopyBig,
   pine: nature.geo.pine,
   // Far twins with the same bend, flare and outline, fewer triangles.
-  trunkFar: trunkPiece(Object.assign({}, TRUNK_SHAPES.trunk, { flare: 0.10 }), 0, 1, 5, 1),
+  trunkFar: trunkPiece(Object.assign({}, TRUNK_SHAPES.trunk, { flare: 0.10, roots: 0 }), 0, 1, 5, 1),
   palmTrunkFar: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 6, 5),
   branchFar: trunkPiece(TRUNK_SHAPES.branch, 0, 1, 4, 1),
   canopyMid: nature.geo.canopyMid,
@@ -819,7 +836,7 @@ var PARTS = {};
   var birchMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 });
   var birchLimbMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb }), birchLimbFarMat = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
   var birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
-  [barkMat, barkFarMat].forEach(function (m) { IA.NatureModels.barkScale(m, 1.4, 0.5); });
+  [barkMat, barkFarMat].forEach(function (m) { IA.NatureModels.barkScale(m, 2.0, 0.75); });
   function palmMaterial(bump) {
     return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
   }
@@ -11768,7 +11785,7 @@ function layFelledTree(tree, dir, animate) {
   var radial = trunk.part === "palmTrunk" ? 10 : 9, white = new THREE.Color(0xffffff);
   /* Lightning leaves the wood charred. */
   if (wild === STRUCK) { trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42); }
-  rec.stump.add(felledMesh(trunk.part, trunkPiece(shape, 0, cut, radial, 3), [trunk.matrix], [trunk.color]),
+  rec.stump.add(felledMesh(trunk.part, trunkPiece(shape, 0, cut, radial, 6), [trunk.matrix], [trunk.color]),
     felledMesh("cut", wild ? splinters(shape, cut, size, tree.x) : cutFace(true), [trunk.matrix], [white]));
   scene.add(rec.stump);
   rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3, top: function () { return hinge.y; } }));

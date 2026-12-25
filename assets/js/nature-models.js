@@ -88,55 +88,66 @@
     var r = randomSource(41207);
     ctx.lineCap = "round";
     function leafAt(x, y, a, depth, size) {
-      drawLeaf(ctx, x, y, a, size * (0.8 + r() * 0.5), size * (0.26 + r() * 0.10),
-        78 + r() * 24, 34 + r() * 16, 20 + depth * 20 + r() * 8);
+      drawLeaf(ctx, x, y, a, size * (0.8 + r() * 0.45), size * (0.27 + r() * 0.09),
+        76 + r() * 24 + (1 - depth) * 10, 34 + r() * 16, 14 + depth * 22 + r() * 11);
     }
-    function spray(ox, oy) {
+    /**
+     * A bough that grows from the edge v = 0 and forks into leafy twigs. Its
+     * outline is ragged and open, so crowns end in leaves and not in discs.
+     */
+    function spray(ox, oy, turn) {
+      /* Lobed outline: 1 at the rim. */
+      function reach(x, y) {
+        var dx = (x - ox - cell * 0.5) / cell, dy = (y - oy - cell * 0.47) / cell, a = Math.atan2(dy, dx);
+        return Math.hypot(dx, dy) / (0.335 + 0.055 * Math.sin(a * 5 + turn) + 0.035 * Math.sin(a * 9 - turn * 2));
+      }
+      function twig(x, y, dir, len, depth, thick, forks) {
+        var steps = Math.max(4, Math.round(len / 19)), bend = (r() - 0.5) * 0.8, step = len / steps;
+        for (var s = 1; s <= steps; s++) {
+          var a = dir + bend * s / steps, nx = x + Math.cos(a) * step, ny = y + Math.sin(a) * step, f = s / steps;
+          if (ny > oy + cell * 0.3 && reach(nx, ny) > 1) return;
+          if (depth < 0.9) {
+            ctx.strokeStyle = "hsl(40,26%," + (13 + depth * 8) + "%)";
+            ctx.lineWidth = thick * (1 - f * 0.75) + 0.8;
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+          }
+          x = nx; y = ny;
+          var side = s % 2 ? 1 : -1;
+          if (forks && f > 0.08 && f < 0.94) twig(x, y, a + side * (0.6 + r() * 0.5), len * (0.60 - f * 0.32) * (0.8 + r() * 0.4), depth, thick * 0.5, 0);
+          else for (var k = -1; k <= 1; k += 2) if (r() > 0.18 + depth * 0.22) leafAt(x, y, a + k * (0.5 + r() * 0.8), depth, 38);
+        }
+        leafAt(x, y, dir + bend, depth, 42);
+      }
       ctx.save();
-      ctx.beginPath(); ctx.rect(ox + 6, oy + 6, cell - 12, cell - 12); ctx.clip();
+      ctx.beginPath(); ctx.rect(ox + 4, oy, cell - 8, cell - 4); ctx.clip();
       /* Three layers: dark leaves behind, sunlit ones in front. */
       for (var layer = 0; layer < 3; layer++) {
-        var twigs = 14 - layer * 2;
-        for (var t = 0; t < twigs; t++) {
-          var a = (t + r() * 0.8) / twigs * Math.PI * 2;
-          var len = cell * (0.40 - layer * 0.05) * (0.72 + r() * 0.28);
-          var bend = (r() - 0.5) * 0.9, x = ox + cell / 2, y = oy + cell / 2;
-          var steps = 11;
-          for (var s = 1; s <= steps; s++) {
-            var dir = a + bend * s / steps;
-            var nx = x + Math.cos(dir) * len / steps, ny = y + Math.sin(dir) * len / steps;
-            ctx.strokeStyle = "hsl(34,24%," + (16 + layer * 6) + "%)";
-            ctx.lineWidth = 4.5 * (1 - s / steps) + 1;
-            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
-            x = nx; y = ny;
-            for (var side = -1; side <= 1; side += 2) {
-              leafAt(x, y, dir + side * (0.6 + r() * 0.6), layer / 2, 33);
-            }
-          }
-          leafAt(x, y, a + bend, layer / 2, 35);
+        for (var b = -1; b <= 1; b++) {
+          twig(ox + cell * 0.5, oy + 2, Math.PI / 2 - b * (0.52 + r() * 0.2) + (r() - 0.5) * 0.25,
+            cell * (b ? 0.70 : 0.84) * (0.94 + r() * 0.12), layer / 2, 6, 1);
         }
       }
       ctx.restore();
     }
-    spray(0, 0);
-    spray(cell, 0);
+    spray(0, 0, 0.7);
+    spray(cell, 0, 3.1);
     /* Dense foliage, dark, for the inside of crowns. */
     ctx.save();
     ctx.beginPath(); ctx.rect(0, cell, cell, cell); ctx.clip();
     ctx.fillStyle = "hsl(96,34%,11%)"; ctx.fillRect(0, cell, cell, cell);
     for (var i = 0; i < 1500; i++) leafAt(r() * cell, cell + r() * cell, r() * 6.283, i / 1500 * 0.75, 40);
     ctx.restore();
-    /* Needle branch: side twigs with needles on both sides. */
+    /* Needle branch: flat side twigs with gaps between them, fresh pale tips. */
     function needles(x0, y0, x1, y1, len, light) {
       var dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-      ctx.strokeStyle = "hsl(28,26%,20%)"; ctx.lineWidth = 3;
+      ctx.strokeStyle = "hsl(28,28%,18%)"; ctx.lineWidth = 3.4;
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      for (var d = 0; d < l; d += 2.6) {
+      for (var d = 0; d < l; d += 2.3) {
         for (var side = -1; side <= 1; side += 2) {
-          var na = a + side * (0.55 + r() * 0.5), nl = len * (0.7 + r() * 0.5) * (1 - 0.45 * d / l);
-          var sx = x0 + dx * d / l, sy = y0 + dy * d / l;
-          ctx.strokeStyle = "hsl(" + (98 + r() * 34) + "," + (24 + r() * 14) + "%," + (light + r() * 13) + "%)";
-          ctx.lineWidth = 2.3;
+          var f = d / l, na = a + side * (0.62 + r() * 0.35) * (1 - f * 0.5), nl = len * (0.75 + r() * 0.4) * (1 - 0.35 * f);
+          var sx = x0 + dx * f, sy = y0 + dy * f, tip = smooth(0.70, 1, f);
+          ctx.strokeStyle = "hsl(" + (118 + r() * 26 - tip * 30) + "," + (24 + r() * 14 + tip * 8) + "%," + (light + r() * 12 + tip * 9) + "%)";
+          ctx.lineWidth = 2.5;
           ctx.beginPath(); ctx.moveTo(sx, sy);
           ctx.lineTo(sx + Math.cos(na) * nl, sy + Math.sin(na) * nl); ctx.stroke();
         }
@@ -146,16 +157,19 @@
     ctx.beginPath(); ctx.rect(cell + 6, cell, cell - 12, cell - 8); ctx.clip();
     var cx = cell * 1.5, top = cell + 2;
     for (var pass = 0; pass < 2; pass++) {
-      for (var k = 0; k < 15; k++) {
-        var f = (k + 0.5 + r() * 0.4) / 15, by = top + f * (cell - 60);
+      var pairs = 11 - pass;
+      for (var k = 0; k < pairs; k++) {
+        var f = (k + 0.3 + pass * 0.4 + r() * 0.25) / pairs, by = top + f * (cell - 90);
         /* Longest twigs in the first half, pointed tip. */
-        var tl = cell * 0.42 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.22 + f * 0.75)), 0.8) * (0.8 + r() * 0.25);
+        var tl = cell * 0.47 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.20 + f * 0.76)), 0.75) * (0.72 + r() * 0.34);
         for (var sd = -1; sd <= 1; sd += 2) {
-          needles(cx, by, cx + sd * tl * 0.88, by + tl * (0.42 + r() * 0.2), 30, 14 + pass * 9);
+          var ex = cx + sd * tl * 0.86, ey = by + tl * (0.46 + r() * 0.24);
+          needles(cx, by, ex, ey, 21, 13 + pass * 9);
+          if (tl > 110) needles(mix(cx, ex, 0.45), mix(by, ey, 0.45), mix(cx, ex, 0.62) + sd * 8, mix(by, ey, 0.45) + tl * 0.36, 17, 15 + pass * 9);
         }
       }
     }
-    needles(cx, top, cx, top + cell - 40, 34, 24);
+    needles(cx, top, cx, top + cell - 34, 24, 22);
     ctx.restore();
     var data = new Uint8Array(ctx.getImageData(0, 0, cell * 2, cell * 2).data.buffer);
     fillTransparent(data);
@@ -182,20 +196,22 @@
     }
     return { map: dataTexture(THREE, color, w, h, true), bump: dataTexture(THREE, bump, w, h, false) };
   }
-  /** Bark with deep vertical furrows; height in the second texture. */
+  /** Bark: raised plates parted by deep furrows that split and join again. */
   function barkTextures(THREE) {
     var out = paintSurface(THREE, 256, 512, function (u, v, texel) {
-      var warp = tileFbm(u, v, 3, 4, 3, 11) * 0.16;
-      /* Long plates: ridged noise stretched along the trunk. */
-      var a = Math.abs(tileFbm(u + warp, v, 9, 3, 3, 23) * 2 - 1);
-      var b = Math.abs(tileFbm(u + warp, v + warp, 14, 9, 2, 37) * 2 - 1);
-      var fine = tileFbm(u, v, 32, 24, 3, 51);
-      var height = clamp01(smooth(0.02, 0.32, a) * 0.62 + smooth(0, 0.3, b) * 0.22 + fine * 0.22);
-      var moss = smooth(0.56, 0.74, tileFbm(u, v, 4, 3, 4, 71)) * 0.45;
-      var tone = 0.52 + height * 0.50 + (fine - 0.5) * 0.20;
-      texel[0] = mix(0.66, 0.52, moss) * tone;
-      texel[1] = mix(0.70, 0.66, moss) * tone;
-      texel[2] = mix(0.74, 0.44, moss) * tone;
+      var warp = (tileFbm(u, v, 4, 5, 3, 11) - 0.5) * 0.15;
+      /* Long furrows and, across them, the short breaks between two plates. */
+      var a = Math.abs(tileFbm(u + warp, v, 8, 2, 3, 23) * 2 - 1);
+      var b = Math.abs(tileFbm(u + warp * 0.6, v + warp * 0.5, 13, 8, 2, 37) * 2 - 1);
+      var fine = tileFbm(u + warp * 0.3, v, 48, 20, 2, 51), grain = tileFbm(u, v, 80, 100, 1, 57);
+      var furrow = smooth(-0.04, 0.42, a), plate = smooth(-0.05, 0.34, b);
+      var height = clamp01(furrow * (0.42 + plate * 0.36) + (fine - 0.5) * 0.34 + (grain - 0.5) * 0.10 + 0.12);
+      /* Weathered silver on the ridges, warm brown in the furrows. */
+      var ridge = smooth(0.55, 0.95, height), tone = 0.36 + 0.46 * smooth(0.05, 0.85, height) + (grain - 0.5) * 0.10;
+      var stain = tileFbm(u, v, 3, 3, 3, 71) - 0.5;
+      texel[0] = tone * mix(0.72, 0.82, ridge) * (1 + stain * 0.20);
+      texel[1] = tone * mix(0.68, 0.84, ridge);
+      texel[2] = tone * mix(0.63, 0.86, ridge) * (1 - stain * 0.16);
       texel[3] = height;
     });
     out.map.repeat.set(2, 3);
@@ -564,48 +580,56 @@
     return g;
   };
 
-  /** Crown darkness by depth inside the crown and by height. */
-  function crownShade(p) {
-    var depth = Math.hypot(p[0], p[1] / 0.86, p[2]);
-    return mix(0.40, 1.0, smooth(0.45, 1.0, depth)) * mix(0.62, 1.05, smooth(-0.8, 0.6, p[1]));
+  /** Leaf colour: shaded ones deep and cool, sunlit ones bright and warm. */
+  function leafTone(shade) {
+    var sun = smooth(0.35, 1.1, shade) - 0.5;
+    return [shade * (1 + 0.26 * sun), shade * (1 + 0.05 * sun), shade * (1 - 0.30 * sun)];
   }
   /**
-   * Leafy crown: leaf sprays on an uneven ball around a dark core. Normals
-   * point away from the crown centre, so many flat cards shade as one mass.
+   * Leafy crown: billows of leaves around a dark core, as light falls on real
+   * trees. In each billow the boughs fan out from its middle and droop at the
+   * rim; its normals are those of the billow, so every one has a light and a
+   * dark side, with deep gaps between them.
    */
-  function crownGeometry(THREE, cards, cardSize, coreDetail, seed) {
-    var b = new Builder(), r = randomSource(seed), twigs = [];
-    var core = new THREE.IcosahedronGeometry(1, coreDetail), cp = core.attributes.position, i;
-    function radiusAt(x, y, z) {
-      return 1 + 0.16 * Math.sin(x * 3.1 + 1.7) * Math.sin(z * 3.7 - 0.6) + 0.09 * Math.sin(y * 5.3 + x * 2.9 + 0.4);
-    }
+  function crownGeometry(THREE, billows, boughs, cardSize, coreDetail, seed) {
+    var b = new Builder(), r = randomSource(seed), twigs = [], i, k;
+    var core = new THREE.IcosahedronGeometry(1, coreDetail), cp = core.attributes.position, cuv = core.attributes.uv;
     for (i = 0; i < cp.count; i++) {
-      var n = [cp.getX(i), cp.getY(i), cp.getZ(i)], k = 0.60 * radiusAt(n[0], n[1], n[2]);
-      var cuv = core.attributes.uv;
+      var n = [cp.getX(i), cp.getY(i), cp.getZ(i)];
       var cu = 0.02 + 0.46 * (Math.abs(cuv.getX(i) * 2 % 1)), cv = 0.52 + 0.46 * clamp01(cuv.getY(i));
-      b.idx.push(b.vertex([n[0] * k, n[1] * k * 0.86, n[2] * k], n, cu, cv, 0.42 + 0.22 * n[1]));
+      b.idx.push(b.vertex([n[0] * 0.60, n[1] * 0.52, n[2] * 0.60], n, cu, cv, 0.40 + 0.20 * n[1]));
     }
-    for (i = 0; i < cards; i++) {
-      /* Even spread over the ball with a little jitter. */
-      var y = 1 - (i + 0.5) / cards * 2, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + (r() - 0.5) * 0.5;
-      var dir = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring);
-      var rad = radiusAt(dir.x, dir.y, dir.z) * (1.04 - cardSize * 0.30 - r() * 0.30);
-      var face = dir.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5)).normalize();
-      var side = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(face).normalize();
-      var up = new THREE.Vector3().crossVectors(face, side);
-      var half = cardSize * (0.8 + r() * 0.4) / 2, u0 = r() < 0.5 ? 0 : 0.5, ids = [];
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
-        var p = dir.clone().multiplyScalar(rad).addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
-        var at = [p.x, p.y * 0.86, p.z];
-        ids.push(b.vertex(at, [p.x, p.y + 0.25, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 4, crownShade(at)));
-      });
-      b.quad(ids[0], ids[1], ids[2], ids[3]);
-      /* Along the outer end of the spray's middle twig, where fruit can hang. */
-      var outward = up.dot(dir) < 0 ? -half : half;
-      [0.1, 0.3, 0.5].forEach(function (k) {
-        var p = dir.clone().multiplyScalar(rad).addScaledVector(up, k * outward);
-        twigs.push([p.x, p.y * 0.86, p.z]);
-      });
+    var size = 1.55 / Math.sqrt(billows);
+    for (i = 0; i < billows; i++) {
+      var y = 1 - (i + 0.5) / billows * 2, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + (r() - 0.5) * 0.7;
+      var axis = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring), round = size * (0.84 + r() * 0.36);
+      var middle = axis.clone().multiplyScalar(0.98 - round * 0.72 - cardSize * 0.26 - r() * 0.10), own = 0.92 + r() * 0.16;
+      for (k = 0; k < boughs; k++) {
+        /* From the middle of the billow to its rim. */
+        var tilt = Math.sqrt((k + 0.4) / boughs) * 1.75, turn = k * 2.39996 + r() * 0.6;
+        var e1 = new THREE.Vector3(axis.z, 0.2, -axis.x).cross(axis).normalize(), e2 = new THREE.Vector3().crossVectors(axis, e1);
+        var away = e1.multiplyScalar(Math.cos(turn)).addScaledVector(e2, Math.sin(turn));
+        var dir = axis.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(away, Math.sin(tilt));
+        var face = dir.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.9)).normalize();
+        var up = away.multiplyScalar(0.8).addScaledVector(axis, 0.45);
+        up.y -= 0.30;
+        up.addScaledVector(face, -up.dot(face)).normalize();
+        var side = new THREE.Vector3().crossVectors(up, face), half = cardSize * (0.8 + r() * 0.4) / 2, ids = [];
+        var at = middle.clone().addScaledVector(dir, round * (0.62 + r() * 0.24)), u0 = r() < 0.5 ? 0 : 0.5, flip = r() < 0.5 ? -1 : 1;
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
+          var p = at.clone().addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
+          var open = smooth(-0.35, 0.85, dir.dot(axis)), high = smooth(-0.9, 0.7, p.y * 0.86);
+          var shade = own * mix(0.50, 1.06, open) * mix(0.60, 1.06, high) * (c[1] < 0 ? 0.86 : 1.06) * mix(0.72, 1, smooth(0.45, 0.85, p.length()));
+          var out = p.clone().multiplyScalar(0.42).addScaledVector(dir, 0.75);
+          ids.push(b.vertex([p.x, p.y * 0.86, p.z], [out.x, out.y + 0.16, out.z], u0 + (c[0] * flip + 1) / 4, (c[1] + 1) / 2 * 0.496 + 0.002, leafTone(shade)));
+        });
+        b.quad(ids[0], ids[1], ids[2], ids[3]);
+        /* Along the outer end of the bough, where fruit can hang. */
+        [0.1, 0.3, 0.5].forEach(function (f) {
+          var p = at.clone().addScaledVector(up, f * half);
+          twigs.push([p.x, p.y * 0.86, p.z]);
+        });
+      }
     }
     var geometry = b.build(THREE);
     geometry.userData.twigs = twigs;
@@ -690,34 +714,43 @@
     }
     return b.build(THREE);
   }
-  function pineGeometry(THREE, branches, seed, widen) {
-    var b = new Builder(), r = randomSource(seed);
+  /**
+   * Conifer: whorls of boughs with air between them. A bough leaves the trunk,
+   * sags under its weight and lifts its tip again; light needles at the end.
+   */
+  function pineGeometry(THREE, whorls, perWhorl, seed, widen, segments) {
+    var b = new Builder(), r = randomSource(seed), s, w, k, e, q;
     /* Heights are stretched about threefold in the world: keep drops small. */
-    for (var s = 0; s < 6; s++) {
-      /* Plain dark core (one texel) so the sky does not shine through. */
+    for (s = 0; s < 6; s++) {
+      /* The trunk goes on inside: one texel, tinted brown. */
       var a0 = s / 6 * Math.PI * 2, a1 = (s + 1) / 6 * Math.PI * 2;
-      var i0 = b.vertex([Math.cos(a0) * 0.22, 0.08, Math.sin(a0) * 0.22], [Math.cos(a0), 0.2, Math.sin(a0)], 0.25, 0.75, 0.16);
-      var i1 = b.vertex([Math.cos(a1) * 0.22, 0.08, Math.sin(a1) * 0.22], [Math.cos(a1), 0.2, Math.sin(a1)], 0.25, 0.75, 0.16);
-      var i2 = b.vertex([0, 0.95, 0], [Math.cos(a0), 0.6, Math.sin(a0)], 0.25, 0.75, 0.22);
+      var i0 = b.vertex([Math.cos(a0) * 0.11, 0.08, Math.sin(a0) * 0.11], [Math.cos(a0), 0.2, Math.sin(a0)], 0.25, 0.75, [0.34, 0.13, 0.17]);
+      var i1 = b.vertex([Math.cos(a1) * 0.11, 0.08, Math.sin(a1) * 0.11], [Math.cos(a1), 0.2, Math.sin(a1)], 0.25, 0.75, [0.34, 0.13, 0.17]);
+      var i2 = b.vertex([0, 0.95, 0], [Math.cos(a0), 0.6, Math.sin(a0)], 0.25, 0.75, [0.34, 0.13, 0.17]);
       b.idx.push(i0, i2, i1);
     }
-    for (var n = 0; n < branches; n++) {
-      var f = n / (branches - 1), y = 0.07 + f * 0.90 + (r() - 0.5) * 0.03;
-      var l = (Math.pow(1 - f, 0.8) * 0.92 + 0.10) * (0.72 + r() * 0.34);
-      var a = n * 2.39996 + (r() - 0.5) * 0.7, cos = Math.cos(a), sin = Math.sin(a), hw = (l * 0.38 + 0.05) * (widen || 1);
-      /* Low branches hang, the top ones reach upward. */
-      var drop = 0.02 + 0.10 * l + r() * 0.03 - f * 0.10, roll = (r() - 0.5) * 0.05 * l, rows = [];
-      for (var e = 0; e < 2; e++) {
-        for (var q = -1; q <= 1; q++) {
-          var dist = e * l, py = y - e * drop - Math.abs(q) * 0.055 * l + q * roll;
-          var shade = mix(0.45, 1.12, e) * mix(0.80, 1.08, f);
-          rows.push(b.vertex([cos * dist - sin * q * hw, py, sin * dist + cos * q * hw],
-            [cos * (0.6 + e * 0.4) - sin * q * 0.7, 0.55, sin * (0.6 + e * 0.4) + cos * q * 0.7],
-            0.75 + q * 0.245, 0.5 + e * 0.495, shade));
+    for (w = 0; w < whorls; w++) {
+      var f = w / (whorls - 1), many = Math.max(3, Math.round(perWhorl * (1 - f * 0.45))), from = r() * 6.283;
+      for (k = 0; k < many; k++) {
+        var y = 0.06 + f * 0.90 + (r() - 0.5) * 0.030, l = (Math.pow(1 - f, 0.85) * 0.93 + 0.09) * (0.70 + r() * 0.38);
+        var a = from + (k + (r() - 0.5) * 0.7) / many * Math.PI * 2, cos = Math.cos(a), sin = Math.sin(a), hw = (l * 0.36 + 0.045) * (widen || 1);
+        /* Low boughs hang, the top ones reach upward. */
+        var drop = 0.03 + 0.105 * l + r() * 0.03 - f * 0.12, roll = (r() - 0.5) * 0.07 * l, own = 0.88 + r() * 0.24, last = null;
+        for (e = 0; e <= segments; e++) {
+          var t = e / segments, dist = t * l, sag = drop * (segments > 1 ? 1.55 * t - 0.62 * t * t * t : t), row = [];
+          for (q = -1; q <= 1; q++) {
+            var tone = leafTone(own * mix(0.34, 1.16, smooth(0, 1, t)) * mix(0.78, 1.06, f));
+            row.push(b.vertex([cos * dist - sin * q * hw, y - sag - Math.abs(q) * 0.050 * l + q * roll, sin * dist + cos * q * hw],
+              [cos * (0.5 + t * 0.6) - sin * q * 0.6, 0.60, sin * (0.5 + t * 0.6) + cos * q * 0.6],
+              0.75 + q * 0.245, 0.502 + t * 0.493, tone));
+          }
+          if (last) {
+            b.quad(last[0], last[1], row[1], row[0]);
+            b.quad(last[1], last[2], row[2], row[1]);
+          }
+          last = row;
         }
       }
-      b.quad(rows[0], rows[1], rows[4], rows[3]);
-      b.quad(rows[1], rows[2], rows[5], rows[4]);
     }
     return b.build(THREE);
   }
@@ -952,15 +985,27 @@
         return name + " = vec2(uv.x * max(1.0, floor(length(instanceMatrix[0].xyz) * " + around.toFixed(2) + " + 0.5)), uv.y * max(1.0, length(instanceMatrix[1].xyz) * " + up.toFixed(2) + "));";
       }
       shader.vertexShader = shader.vertexShader.replace("#include <uv_vertex>", ["#include <uv_vertex>", "#ifdef USE_INSTANCING",
-        scaled("vMapUv"), "#ifdef USE_BUMPMAP", scaled("vBumpMapUv"), "#endif", "#endif"].join("\n"));
+        scaled("vMapUv"), "#ifdef USE_BUMPMAP", scaled("vBumpMapUv"), "#endif",
+        "{ vec3 axis = instanceMatrix[1].xyz; float high = length(axis);",
+        "  vMoss = vec4(normalize(mat3(instanceMatrix) * normal), axis.y / high > 0.93 ? position.y * high : 40.0); }",
+        "#endif"].join("\n")).replace("#include <common>", "#include <common>\nvarying vec4 vMoss;");
+      /* Damp foot of a standing trunk, moss on its shady side and on roots. */
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vMoss;")
+        .replace("#include <color_fragment>", ["#include <color_fragment>", "#ifdef USE_INSTANCING", "{",
+          "  float high = max(vMoss.w, 0.0), shady = dot(normalize(vMoss.xyz), vec3(-0.35, 0.55, -0.80));",
+          "  float rough = dot(diffuseColor.rgb, vec3(0.9));",
+          "  float moss = smoothstep(-0.20, 0.55, shady + 0.9 * exp(-high * 1.3) - high * 0.10 + (rough - 0.30) * 0.9);",
+          "  diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(0.0, 1.1, high));",
+          "  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.19, 0.035) * (0.35 + rough * 2.4), moss * 0.8);",
+          "}", "#endif"].join("\n"));
     });
   }
   /**
    * Leaves: both card sides share the crown normal, sun shines through, and
    * leaves keep their coverage in small mipmaps instead of thinning out.
    */
-  function foliage(material, faceUp) {
-    return patch(material, "foliage" + (faceUp ? "-up" : ""), function (shader) {
+  function foliage(material, faceUp, sprays) {
+    return patch(material, "foliage" + (faceUp ? "-up" : "") + (sprays ? "-sprays" : ""), function (shader) {
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <map_fragment>", [
           "#include <map_fragment>",
@@ -968,6 +1013,9 @@
           "  vec2 texels = vMapUv * vec2(textureSize(map, 0));",
           "  float level = 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels))));",
           "  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + max(level, 0.0) * 0.28));",
+          /* A spray seen edge-on is a line, not leaves: let it go. */
+          sprays ? "  vec3 flat_ = cross(dFdx(vViewPosition), dFdy(vViewPosition));\n" +
+            "  if (vMapUv.y < 0.5) diffuseColor.a *= smoothstep(0.10, 0.34, abs(dot(normalize(flat_), normalize(vViewPosition))));" : "",
           "}"].join("\n"))
         .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + (faceUp
           ? "normal = dot(normal, viewMatrix[1].xyz) < 0.0 ? -normal : normal;"
@@ -1302,18 +1350,18 @@
     rockTex.worldSize = options.rockWorldSize || 1;
     rockTex.detail = detail;
     var geo = {
-      canopy: crownGeometry(THREE, 60, 0.74, 0, 501),
+      canopy: crownGeometry(THREE, 15, 9, 0.62, 0, 501),
       canopyBirch: birchCrownGeometry(THREE, 72, 0.74, 0.70, 505),
       canopyBirchMid: birchCrownGeometry(THREE, 26, 1.08, 0.95, 505),
       canopyBirchFar: standInGeometry(THREE, -1.2, 1.02, true),
       canopyWillow: willowCrownGeometry(THREE, 76, 0.52, 4, 506),
       canopyWillowMid: willowCrownGeometry(THREE, 26, 0.92, 3, 506),
       canopyWillowFar: standInGeometry(THREE, -1.5, 0.92, true),
-      canopyBig: crownGeometry(THREE, 420, 0.30, 2, 502),
-      canopyMid: crownGeometry(THREE, 13, 1.34, 0, 501),
+      canopyBig: crownGeometry(THREE, 58, 9, 0.34, 2, 502),
+      canopyMid: crownGeometry(THREE, 9, 2, 1.12, 0, 501),
       canopyFar: standInGeometry(THREE, -1.02, 1.02, true),
-      pine: pineGeometry(THREE, 84, 503),
-      pineMid: pineGeometry(THREE, 30, 503, 1.6),
+      pine: pineGeometry(THREE, 15, 8, 503, 1, 2),
+      pineMid: pineGeometry(THREE, 9, 5, 503, 1.35, 1),
       shrub: shrubGeometry(THREE, 58, 504),
       pineFar: standInGeometry(THREE, -0.08, 1.12, false),
       rock: rockGeometry(THREE, 2, 21, 0.95, 0.9),
@@ -1339,7 +1387,7 @@
     function leaves(map, leafOptions, Kind) {
       return foliage(new (Kind || THREE.MeshLambertMaterial)(Object.assign({
         map: map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true
-      }, leafOptions)));
+      }, leafOptions)), false, map === atlas);
     }
     return {
       frondMaterial: function (far) {
