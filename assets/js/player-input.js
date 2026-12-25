@@ -189,8 +189,10 @@
        captured (middle click). */
     var lookPointer = null, lookLast = { x: 0, y: 0 };
     var cvs = renderer.domElement;
+    var turnToView = false;   // looked aside: the figure turns after the camera
     function look(dx, dy) {
       S.yaw -= dx * 0.0052;
+      if (dx) turnToView = true;
       var eyes = game.ownEyes.on ||
         (typeof bowAim !== "undefined" && (bowAim.draw.drawing || bowAim.share > 0.3));
       S.pitch = clamp(S.pitch + dy * 0.0042, eyes ? -1.25 : -0.55, eyes ? 1.25 : 1.15);
@@ -447,6 +449,7 @@
     });
 
     return {
+      get turnToView() { return turnToView; }, set turnToView(v) { turnToView = v; },
       get keys() { return keys; }, stance, getUp, stepStance, mouseFollowsDialogs, padVec, pollGamepad, joyVec,
       get joyPointer() { return joyPointer; }, get diveTouch() { return diveTouch; }, get riseTouch() { return riseTouch; }
     };

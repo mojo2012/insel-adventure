@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Figur", title: "Die Figur dreht sich mit",
+      text: "Schaust du dich im Stehen um, dreht sich deine Figur mit: erst der Kopf, dann der Körper, und die Füße steigen Schritt für Schritt nach. Auch geduckt und im Liegen." },
     { tag: "Aussehen", title: "Zettel, Buntstift und ein Ledergürtel",
       text: "Auch die Anzeigen im Spiel gehören jetzt zum Feldbuch: Leben, Hunger, Durst und Ausdauer sind mit Buntstift schraffiert, Uhr, Kompass und Hinweise stehen auf Papierzetteln, und die Werkzeuge stecken in einem Ledergürtel. Was du in der Hand hast, ist rot umrandet." },
     { tag: "Aussehen", title: "Ein altes Feldbuch und eine gezeichnete Karte",

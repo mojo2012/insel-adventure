@@ -71,6 +71,20 @@
       tire(3);
     }
     /** Movement by keys and joystick; tells what the player was up to. */
+    /**
+     * Standing still the figure turns after the camera, once the player looks
+     * around: quickly at first, then gently to a stop. It keeps its place while
+     * sitting, working or fishing. The steps are made in player-animation.js.
+     */
+    function turnWithView(dt) {
+      if (!input.turnToView) return;
+      if (S.resting || game.angling.fishing.phase !== "idle" ||
+          (game.playerAction && !MOVES[game.playerAction.type].upper)) { input.turnToView = false; return; }
+      var diff = InselAdventure.MathUtils.turn(S.face, S.yaw + Math.PI);
+      if (Math.abs(diff) < 0.01) { input.turnToView = false; return; }
+      var most = input.stance.low > 1.3 ? 1.8 : input.stance.low > 0.5 ? 3 : 4.5;
+      S.face += clamp(diff * (1 - Math.exp(-dt * 7)), -most * dt, most * dt);
+    }
     function walk(dt) {
       var wish = wishedDirection(), ix = wish.x, iz = wish.z;
       var ilen = Math.hypot(ix, iz);
@@ -175,7 +189,8 @@
         if (slopeAhead > 0.35) stamRate += 0.85;
         stamRate += footing.effort;
         tire(dt * stamRate);
-      }
+        input.turnToView = false;
+      } else turnWithView(dt);
       if (force) blowAlong(InselAdventure.WindRules.drift(force, ilen > 0.05 || !S.grounded) * dt, dt);
       return { wants: wantsToWalk, sprint: sprint };
     }

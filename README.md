@@ -919,7 +919,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/player-model.js` — `PlayerModel`: the player character,
   sculpted from distance fields at boot, skinned to a small skeleton and
   textured procedurally, plus the hand tools
-- `assets/js/player-animation.js` — `PlayerAnimation`: movement of the
+- `assets/js/player-animation.js` — `PlayerAnimation`: movement (and turning on the spot, `footwork`) of the
   figure. Computes a pose per frame (gait by speed, jump, swimming, sitting,
   work movements), solves legs and working arms from where feet and hands
   have to be, and fades between activities. `ACTIONS` holds duration and
