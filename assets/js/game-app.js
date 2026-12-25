@@ -7856,11 +7856,11 @@ function invItemInfo(type) {
   else if (type === "saltedFish") desc = "Mit Salz haltbar gemacht. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank — macht aber durstig. Essen gegen Hunger.";
   else if (type === "saltedMeat") desc = "Mit Salz haltbar gemacht. Macht deutlich satter als rohes Fleisch und hält als Vorrat im Schrank — macht aber durstig. Essen gegen Hunger.";
   else if (type === "coal") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Schwarze Kohle — Brennstoff für Schmelzofen und Schmiede. Im Schrank einlagerbar.";
-  else if (type === "brick") desc = "Im Schmelzofen aus Lehm gebrannt (2 Lehm + 1 Holz, Holzkohle oder Kohle = 2 Ziegel, mit Holzkohle 3). Baustoff für Fundamente und Wände aus Stein (Taste B, Bauteile). Im Schrank einlagerbar.";
+  else if (type === "brick") desc = "Im Schmelzofen aus Lehm gebrannt (2 Lehm + 1 Holz, Holzkohle oder Kohle = 2 Ziegel, mit Holzkohle 3). Baustoff für Fundamente und Wände aus Stein (Taste B, Bauen). Im Schrank einlagerbar.";
   else if (type === "charcoal") desc = "In der Köhlerei aus Holz verkohlt (3 Holz = 2 Holzkohle). Heißer Brennstoff: im Schmelzofen gibt er einen Ziegel mehr, in der Schmiede schmilzt er Erz. Im Schrank einlagerbar.";
   else if (type === "ironBar") desc = "In der Schmiede aus 2 Eisenerz geschmolzen. Mit einem Kupferbarren schmiedest du daraus 4 Metallteile. Im Schrank einlagerbar.";
   else if (type === "copperBar") desc = "In der Schmiede aus 2 Kupfererz geschmolzen. Mit einem Eisenbarren schmiedest du daraus 4 Metallteile. Im Schrank einlagerbar.";
-  else if (type === "metalParts") desc = "Am Amboss der Schmiede aus Eisen- und Kupferbarren geschmiedet (ergibt 4). Beschläge für Türen, Böden und Treppen aus Stein (Taste B, Bauteile). Im Schrank einlagerbar.";
+  else if (type === "metalParts") desc = "Am Amboss der Schmiede aus Eisen- und Kupferbarren geschmiedet (ergibt 4). Beschläge für Türen, Böden und Treppen aus Stein (Taste B, Bauen). Im Schrank einlagerbar.";
   else if (type === "quartz") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Ein klarer Quarzkristall. Im Schrank einlagerbar.";
   else if (type === "ironOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Rostrotes Eisenerz. Im Schrank einlagerbar.";
   else if (type === "copperOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Kupfererz mit grünen Adern. Im Schrank einlagerbar.";
@@ -8074,6 +8074,7 @@ function syncDiscoveries(day) {
   if (storagesOf("chest").length) recordDiscovery("milestone", "chest", "Kiste gebaut", day);
   if (huts.some(function (h) { return h.kind === "hut"; })) recordDiscovery("milestone", "hut", "Hütte gebaut", day);
   if (huts.some(function (h) { return h.kind === "house"; })) recordDiscovery("milestone", "house", "Haus gebaut", day);
+  if (parts.hasRoof()) recordDiscovery("milestone", "ownHouse", "Eigenes Haus gebaut", day);
   if (wells.length) recordDiscovery("milestone", "well", "Brunnen gebaut", day);
   if (furnaces.length) recordDiscovery("milestone", "furnace", "Schmelzofen gebaut", day);
   if ((S.inv.brick || 0) > 0) recordDiscovery("recipe", "brick", "Ziegel gebrannt", day);
@@ -8491,7 +8492,7 @@ function completeCraftJob(job) {
         : job.type === "arrow"
           ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) hältst du E gedrückt, zielst durch die Augen der Figur und lässt zum Schießen los."
           : job.type === "brick"
-            ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauteile)."
+            ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauen)."
             : job.type === "charcoal"
               ? "2 Holzkohle fertig! Heißer Brennstoff für Schmelzofen und Schmiede."
               : job.type === "ironBar"
@@ -8499,7 +8500,7 @@ function completeCraftJob(job) {
                 : job.type === "copperBar"
                   ? "Kupferbarren fertig! Mit einem Eisenbarren schmiedest du daraus Metallteile."
                   : job.type === "metalParts"
-                    ? "4 Metallteile fertig! Für Türen, Böden und Treppen aus Stein (Taste B, Bauteile)."
+                    ? "4 Metallteile fertig! Für Türen, Böden und Treppen aus Stein (Taste B, Bauen)."
                     : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
                     : IA.CookRules.isCooked(job.type)
                       ? (made > 1 ? made + "× " : "") + IA.Catalogs.recipes[job.type].label + " fertig! Iss es warm (Taste I) oder lagere es im Schrank ein."
@@ -8849,8 +8850,8 @@ function objectives() {
     { text: "Baue einen Räucherofen (6 Stein, 6 Holz, 3 Lehm, Hammer nötig) und räuchere Fisch, Fleisch oder Krebse über Holz- oder Holzkohlerauch — geräuchert macht deutlich satter und hält als Vorrat im Schrank", prog: "", done: (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) > 0 },
     { text: "Flechte eine Fischreuse (4 Äste, 4 Schilf — Taste B, Versorgung), lege sie im Flachwasser aus und leere sie später mit E; baue nahe am Meer eine Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz) und siede Salz, um Fisch und Fleisch zu salzen", prog: "", done: (S.inv.saltedFish || 0) + (S.inv.saltedMeat || 0) > 0 },
     { text: "Lege ein Feld an: Hacke mit Q wählen, mit E umackern, Körner säen und reifes Getreide mit der Sense (Q) ernten", prog: "", done: (S.inv.grain || 0) > 5 || farm.cells.size > 0 },
-    { text: "Baue eine Hütte, ein Haus oder dein eigenes Bauwerk mit Dach (Hammer nötig)", prog: "", done: huts.length > 0 || parts.hasRoof() },
-    { text: "Überlebe die Nacht — schlafe in Hütte, Haus, Bett oder auf der Matte", prog: "", done: S.day > 1 },
+    { text: "Baue dein eigenes Haus aus Bauteilen: Fundament, Wände und ein Dach (Hammer nötig, Taste B, Bauen)", prog: "", done: huts.length > 0 || parts.hasRoof() },
+    { text: "Überlebe die Nacht — schlafe im Bett oder auf der Matte, am besten unter deinem Dach", prog: "", done: S.day > 1 },
     { text: "Baue mit dem Hammer (3) an einer steilen Felswand Felsen ab — selten gibt es Kohle, Erze oder sogar Gold", prog: "", done: IA.ItemCatalog.RARE.some(function (t) { return (S.inv[t] || 0) > 0; }) },
     { text: "Schleiche dich geduckt (C) an und jage mit Speer (8) oder Bogen (7) einen Hirsch, ein Wildschwein oder einen Leguan; zerlege die Beute mit dem Messer und brate das Fleisch am Lagerfeuer", prog: "", done: (S.inv.roast || 0) > 0 || S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },
     { text: "Grille am Lagerfeuer einen Fang am Stock oder brate ihn in der Pfanne — aus Fisch, Fleisch und Steinpilz wird die Inselpfanne", prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && IA.CookRules.isCooked(d.key); }) },
@@ -8888,14 +8889,12 @@ function costHtml(cost) {
 var BUILD_TABS = [
   { id: "tools", label: "Werkzeuge",
     intro: "Zum Testen hast du alle Werkzeuge von Anfang an am Werkzeuggürtel — antippen rüstet sie aus: Axt (1) fällt Bäume, Schaufel (2) gräbt, Hammer (3) baut und zertrümmert Felsen, Angel (4) wirfst du am Ufer mit E ins Wasser, Messer (5) schneidet Schilf und Birkenrinde, Säge (6) zerlegt liegende Stämme, Bogen (7) spannt bei gedrücktem E und zielt in Egoperspektive mit Marker in der Bildmitte, Loslassen schießt, Speer (8) stößt und wirft, Sichel (9) schneidet Schilf und Gras; Handschaufel, Machete, Bandsäge, Hacke und Sense wählst du mit Q (durchwechseln), im Inventar oder hier per Antippen. Mit der Hacke ackerst du ein Feld um und säst Körner, mit der Sense erntest du reifes Getreide und mähst hohes Gras. Die ganz großen, uralten Riesenbäume lassen sich nur mit der Bandsäge fällen. Äste schneidest du mit der Machete von lebenden Bäumen. Ersatz kannst du hier herstellen; Material wird beim Einreihen reserviert, Abbrechen gibt es zurück." },
-  { id: "build", label: "Bauen", buildings: ["hut", "house", "well"],
-    intro: "Das durchsichtige Bauwerk zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann auf das Bauwerk. Für Hütte und Haus brauchst du einen Hammer, für den Brunnen Hammer und Schaufel. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
-  { id: "parts", label: "Bauteile",
+  { id: "parts", label: "Bauen",
     intro: "Baue Stück für Stück. Wähle Material und Bauteil, schau dorthin, wo es hin soll, und setze es mit E oder „Bauen“. Grün passt, Rot geht nicht. Alles rastet am ersten Fundament ein. Was andere Teile trägt, lässt sich erst abreißen, wenn nichts mehr darauf ruht." },
   { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "chest", "cabinet"],
     intro: "Das durchsichtige Möbelstück zeigt, wo es hinkommt; rot heißt, dass es dort nicht geht. Drehe dich, bis die Position passt, und tippe dann darauf. Für Bett und Schrank brauchst du einen Hammer, für die Kiste nicht. Große Bauten gehen nur einzeln als Baustelle — Fortschritt links über dem Werkzeuggürtel." },
-  { id: "supplies", label: "Versorgung", buildings: ["fire", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
-    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank. Eine Fischreuse (4 Äste, 4 Schilf) legst du im Flachwasser von Meer, Fluss oder See aus — sie fängt von selbst, Schwimmer und Stange markieren sie, mit E leerst du sie und mit G reparierst oder packst du sie ein. In der Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz, nahe am Meer bauen) kochst du Meerwasser mit 1 Holz oder 1 Holzkohle zu 2 Salz ein; mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält im Schrank." }
+  { id: "supplies", label: "Versorgung", buildings: ["fire", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
+    intro: "Lagerfeuer und Trinkgefäß für die Nacht und unterwegs, ein Brunnen (Hammer und Schaufel nötig), dazu Werkstoffe: Aus Lehm (beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See) formst du ein Tongefäß. Birkenkleber schmilzt du aus Birkenrinde im Tongefäß über dem Lagerfeuer aus — dafür musst du am Feuer stehen, das Gefäß bleibt erhalten. Aus 1 Birkenkleber und 1 Holz machst du 2 Fackeln; mit T zündest du eine an, sie brennt fünf Minuten. Pfeile machst du aus 1 Ast, 1 Stein und 1 Grasbüschel (ergibt 3) für den Bogen (Taste 7). Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig); darin brennst du Ziegel aus 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein. In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz zu Holzkohle, dem heißen Brennstoff für die Schmiede (8 Stein, 6 Holz, 4 Lehm): Dort schmilzt du Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren und schmiedest Metallteile für Türen, Böden und Treppen aus Stein. Im Räucherofen (6 Stein, 6 Holz, 3 Lehm) hängst du je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse mit 1 Holz oder 1 Holzkohle in den Rauch — geräuchert macht es deutlich satter als roh und hält als Vorrat im Schrank. Eine Fischreuse (4 Äste, 4 Schilf) legst du im Flachwasser von Meer, Fluss oder See aus — sie fängt von selbst, Schwimmer und Stange markieren sie, mit E leerst du sie und mit G reparierst oder packst du sie ein. In der Salzsiedepfanne (6 Stein, 4 Lehm, 2 Holz, nahe am Meer bauen) kochst du Meerwasser mit 1 Holz oder 1 Holzkohle zu 2 Salz ein; mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält im Schrank." }
 ];
 var buildTab = "tools";
 var buildPanelSignature = "";
@@ -9415,12 +9414,17 @@ function drawMinimap() {
     ctx.fill();
     if (stroke) { ctx.lineWidth = 2.5 * u; ctx.strokeStyle = stroke; ctx.stroke(); }
   }
+  var written = [];   // places of the names so far: none covers another
   function label(x, z, text, dy) {
     ctx.font = "800 " + Math.round(15 * u) + "px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 4 * u;
     ctx.strokeStyle = "rgba(8,28,36,.85)";
-    var lx = C + x * scale, ly = C + z * scale + (dy || -14) * u;
+    var lx = C + x * scale, wide = ctx.measureText(text).width / 2 + 4 * u, ly = [dy || -14, -34, -54, -74].map(function (off) { return C + z * scale + off * u; }).filter(function (y) {
+      return !written.some(function (w) { return Math.abs(w.x - lx) < w.wide + wide && Math.abs(w.y - y) < 18 * u; });
+    })[0];
+    if (ly === undefined) return;
+    written.push({ x: lx, y: ly, wide: wide });
     ctx.strokeText(text, lx, ly);
     ctx.fillStyle = "#fff7e0";
     ctx.fillText(text, lx, ly);
@@ -9446,6 +9450,10 @@ function drawMinimap() {
     dot(h.x, h.z, h.kind === "house" ? 8 : 6.5,
       h.kind === "house" ? "#e6d9bd" : "#f0e7d3", "#75543a");
     if (expanded) label(h.x, h.z, h.kind === "house" ? "Dein Haus" : "Deine Hütte");
+  });
+  parts.houses().forEach(function (h) {
+    dot(h.x, h.z, 8, "#e6d9bd", "#75543a");
+    if (expanded) label(h.x, h.z, "Dein Haus");
   });
   wells.forEach(function (w) { dot(w.x, w.z, 6, "#4fc3e8", "#e8f7fd"); });
   cabinets.forEach(function (c) { dot(c.x, c.z, c.kind === "chest" ? 4.5 : 5.5, "#a06a3a", "#fff2d8"); });
@@ -11312,7 +11320,7 @@ function updateFishing(dt, tNow) {
   pos.needsUpdate = true;
 }
 
-var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, chest: 2.8, hut: 7.8, house: 10.2, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
+var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, chest: 2.8, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
 var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, chest: 1.0, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1, saltPan: 2.0 };
 function buildSpot(key) {
   var inside = IA.Catalogs.buildings[key] && ["mat", "bed", "chest", "cabinet"].indexOf(key) >= 0 && floorSpot(key);
@@ -11357,8 +11365,7 @@ function spotValid(spot, key) {
     if (sh < minH) minH = sh;
     if (sh > maxH) maxH = sh;
   }
-  var maxDiff = (key === "hut" || key === "house") ? 2.6 : 1.5;
-  if (maxH - minH > maxDiff) return false;
+  if (maxH - minH > 1.5) return false;
   if (groundSlope(spot.x, spot.z) > 0.72) return false;
   if (forestStreamer.hasTreeWithin(spot.x, spot.z, radius + 1.1)) return false;
   /* Do not build into other buildings, holes, rocks or trees. */
@@ -11410,14 +11417,14 @@ function tryBuild(key) {
   if (b.hammer && !S.tools.hammer) missingTools.push("Hammer (" + costText(TOOLS.hammer.cost) + ")");
   if (b.shovel && !S.tools.shovel) missingTools.push("Schaufel (" + costText(TOOLS.shovel.cost) + ")");
   if (missingTools.length) {
-    toast("Für " + (key === "bed" ? "ein Bett" : key === "hut" ? "eine Hütte"
+    toast("Für " + (key === "bed" ? "ein Bett"
         : key === "cabinet" ? "einen Schrank"
         : key === "well" ? "einen Brunnen"
         : key === "furnace" ? "einen Schmelzofen"
         : key === "kiln" ? "eine Köhlerei"
         : key === "forge" ? "eine Schmiede"
         : key === "smokehouse" ? "einen Räucherofen"
-        : key === "saltPan" ? "eine Salzsiedepfanne" : "ein Haus") +
+        : "eine Salzsiedepfanne") +
       " brauchst du noch: " + missingTools.join(" und ") +
       ". Stelle die Werkzeuge im Reiter „Werkzeuge“ her.");
     sfx.denied();
@@ -14651,7 +14658,7 @@ function loseGame(reason) {
   if (S.mode !== "playing") return;
   S.mode = "over";
   mouseFollowsDialogs();
-  /* No restart from zero: wake at the nearest hut or starting beach; items and buildings remain. */
+  /* No restart from zero: wake at the nearest house, bed, mat or the starting beach; items and buildings remain. */
   var wake = { x: SPAWN.x, z: SPAWN.z }, wakeName = "am Startstrand";
   var bestD = Infinity;
   huts.forEach(function (h) {
@@ -14661,6 +14668,10 @@ function loseGame(reason) {
       wakeName = h.kind === "house" ? "in deinem Haus" : "bei deiner Hütte";
     }
   });
+  var refuge = parts.refuge(S.px, S.pz);
+  if (refuge && Math.hypot(refuge.x - S.px, refuge.z - S.pz) < bestD) {
+    bestD = Math.hypot(refuge.x - S.px, refuge.z - S.pz); wake = refuge; wakeName = "in deinem Haus";
+  }
   beds.forEach(function (b) {
     var d = Math.hypot(b.x - S.px, b.z - S.pz);
     if (d < bestD) { bestD = d; wake = b; wakeName = "bei deinem Bett"; }
@@ -17208,8 +17219,8 @@ function advanceDay(dt) {
   if (timeEvents.survivedNight) {
     recordDiscovery("milestone", "night", "Erste Nacht überlebt");
     if (S.announced.won) toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
-    else if (campfires.length && huts.length) winGame();
-    else toast("Du hast die Nacht überlebt! Baue noch " + (!campfires.length ? "ein Lagerfeuer" : "eine Hütte oder ein Haus") + ".");
+    else if (campfires.length && (huts.length || parts.hasRoof())) winGame();
+    else toast("Du hast die Nacht überlebt! Baue noch " + (!campfires.length ? "ein Lagerfeuer" : "ein Haus mit Dach") + ".");
   }
   if (!S.announced.dusk && S.hour >= 18.2 && S.hour < 19.2) {
     S.announced.dusk = true;
@@ -17389,7 +17400,7 @@ function blowAlong(way, dt) {
   S.px = to.x; S.pz = to.z;
   if (!S.announced.wind) {
     S.announced.wind = true;
-    toast("Sturmböen! Gegen den Wind kommst du langsamer voran. Im Wald und in Hütten bist du geschützt.");
+    toast("Sturmböen! Gegen den Wind kommst du langsamer voran. Im Wald und unter einem Dach bist du geschützt.");
   }
 }
 /** Gravity, ground, swimming and diving. True after a deadly fall. */
@@ -17510,7 +17521,7 @@ function survive(dt, sprint) {
     sprinting: sprint,
     nearFire: nearFire,
     climbing: !!climb && !climb.resting,
-    sheltered: !!playerInHut() || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
+    sheltered: !!playerInHut() || !!parts.roofed(S.px, S.pz, S.py) || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
   });
   if (survivalFlags.starving) toast("Du verhungerst! Iss etwas, schnell!");
   if (survivalFlags.thirsty) toast("Du verdurstest! Trinke an Fluss, See oder Brunnen!");
@@ -17524,7 +17535,7 @@ function showWarning() {
   $("coldVin").style.opacity = S.cold ? 1 : 0;
   var warn = $("warn"), text =
     S.diving && S.breath < 38 ? "Luft wird knapp — mit Leertaste auftauchen!" :
-    S.cold ? "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe in eine Hütte." :
+    S.cold ? "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe unter ein Dach." :
     S.thirst < 18 ? "Du hast großen Durst! Trinke an Fluss, See oder Brunnen." :
     S.hunger < 18 ? "Du hast einen Riesenhunger!" :
     S.stamina < 15 ? "Du bist erschöpft — ruhe dich aus oder setze dich hin (X)." : "";
@@ -17536,7 +17547,7 @@ function deathReason(fell) {
   if (S.hunger <= 0) return "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig.";
   if (S.thirst <= 0) return "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit.";
   if (S.breath <= 0 && S.diving) return "Unter Wasser ist dir die Luft ausgegangen. Tauche rechtzeitig mit der Leertaste auf.";
-  return "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und in Hütte oder Haus schläfst du sicher bis zum Morgen.";
+  return "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und unter einem Dach schläfst du sicher bis zum Morgen.";
 }
 /* ================= Climbing =================
    Rules and surfaces live in climbing.js and vine-rocks.js. climb.fall is the

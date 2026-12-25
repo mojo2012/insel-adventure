@@ -219,6 +219,20 @@
       /** Box { x, z, rot, w, d, top } without rain, or null outside. */
       dryBox: function (x, z, y) { var b = roofed(x, z, y); return b && b.cover2; },
       hasRoof: function () { return bases.some(function (b) { return !!b.cover2; }); },
+      /** Nearest foundation below a roof: { x, y, z } or null. */
+      refuge: function (x, z) {
+        var best = null, least = Infinity;
+        bases.forEach(function (b) {
+          if (b.cover2) b.pieces.forEach(function (p) {
+            if (p.type !== "foundation") return;
+            var c = b.centre(p), d = Math.hypot(c.x - x, c.z - z);
+            if (d < least && b.covered(c.x, c.z, b.y)) { least = d; best = { x: c.x, y: b.y, z: c.z }; }
+          });
+        });
+        return best;
+      },
+      /** Middle of every building with a roof. */
+      houses: function () { return bases.filter(function (b) { return b.cover2; }).map(function (b) { return b.cover2; }); },
       /** Top of the foundation or floor under feet at height y, or null. */
       deckAt: function (x, z, y) {
         for (var n = 0; n < bases.length; n++) {

@@ -612,7 +612,7 @@ before, so the wood is finite.
 | --- | --- | --- |
 | Axe | 3 wood, 2 stone | Fell trees for wood |
 | Shovel | 2 wood, 3 stone | Dig holes, or trenches after pressing `2` again (see **Trenches**). At a hole the action key opens a menu: put a fruit in and cover it (any tree fruit or nut grows into its own tree and bears after 3 to 6 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
-| Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, hut, house, well); smashes large boulders (random 1–3 stone per hit, finite material by size) |
+| Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, well, building pieces); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
 | Saw (Säge) | 1 wood, 2 stone | Tool-belt key `6`; cut lying trunks (felled, storm-fallen, deadwood) into segments, one extra wood per segment over the axe and less stamina |
@@ -678,8 +678,6 @@ Normal trees stay axe-fellable as before.
 | Bed | 10 wood | Hammer required; best rest |
 | Chest (Kiste) | 6 wood | No hammer needed; like the cabinet, but small: 12 compartments, its own contents, a lid that opens with `E`. Outdoors or on a floor |
 | Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
-| Hut | 10 wood, 4 stone | Hammer required; enterable |
-| House | 15 wood, 4 stone | Hammer required; enterable, windows, chimney, porch |
 | Well | 12 stone, 1 rope | Hammer and shovel required; drink and fill your vessel without limit (a dug seep holds only a few sips) |
 | Furnace (Schmelzofen) | 10 stone, 2 clay | Hammer required; stone dome with clay-lined mouth and chimney. `E` at the furnace fires bricks (2 clay + 1 wood, charcoal or coal = 2 bricks, 3 with charcoal); it glows and warms while hot, and its remaining heat persists in the save |
 | Charcoal kiln (Köhlerei) | 8 wood, 4 stone, 2 clay | Hammer required; earth mound over a wood stack with stone ring and smoke hole. `E` carbonises 3 wood into 2 charcoal over time, with rising smoke and glowing vents; heat persists in the save |
@@ -693,8 +691,10 @@ footprint; building clears streamed forest from the plot.
 
 ## Modular building
 
-Besides the finished buildings above, bases can be put together piece by
-piece. Press `3` twice (or tap the hammer twice, or open the tab "Bauteile"
+Houses are put together piece by piece; the ready-made hut and house are gone
+from the menu, those in older saves stay usable. A building with a roof keeps
+warm at night, counts for the goal, shows on the map, and is where one wakes
+after fainting if it is the nearest place. Press `3` twice (or tap the hammer twice, or open the tab "Bauen"
 in the build menu), choose material and piece, look at the spot and place it
 with `E`. The preview is green where the piece fits and red where it does
 not, with the reason below it. The set of pieces, their rules, texts and
@@ -771,7 +771,7 @@ loses nothing. `L`, `Esc` or the close button leave the logbook, it
 is one dialog at a time like the others, and typing in the notes
 never triggers game shortcuts or movement.
 The build menu has category tabs: Werkzeuge (tools), Bauen
-(buildings), Bauteile (pieces of modular bases), Möbel (furniture) and Versorgung (supplies). Clickable
+(pieces of houses), Möbel (furniture) and Versorgung (supplies). Clickable
 shortcut buttons are shown on touch devices only; on desktop the keys are
 listed in the help behind the `?` button. A discreet FPS counter in the
 bottom-left corner (below the touch joystick, clear of the tool belt)
@@ -793,7 +793,7 @@ shows the frame rate averaged over half-second windows.
 | T | Light or put out a crafted torch (consumes 1 torch from the inventory, burns five minutes; torches are made from 1 birch glue + 1 wood = 2 torches) |
 | R | Drink from / fill the coconut vessel |
 | X | Lie down / stand up (fast stamina recovery) |
-| B | Build & crafting menu (tabs: Werkzeuge, Bauen, Bauteile, Möbel, Versorgung) |
+| B | Build & crafting menu (tabs: Werkzeuge, Bauen, Möbel, Versorgung) |
 | 3 (hammer already in hand) | Choose a building piece; then `E` places it, `R` turns it, `B` chooses another, Esc ends placing |
 | I | Inventory grid (open/close; Esc also closes) |
 | L | Open/close the logbook (Aufgaben / Entdeckungen / Notizen; Esc also closes) |
@@ -801,7 +801,7 @@ shows the frame rate averaged over half-second windows.
 | C | Crouch and sneak on land (again or Space stands up); hold to dive while swimming (Space rises; watch your breath) |
 | V | Lie down and crawl (again or Space stands up); animals notice a low player much later, tall grass hides them further |
 | Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe, scythe and net) |
-| 1–7 (in build menu) | Build fire, mat, bed, cabinet, hut, house, well |
+| 1–7 (in build menu) | Build fire, mat, bed, chest, cabinet, well, furnace |
 | M | Island map (expanded map is rendered at device-pixel resolution; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
 | ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
 | Shift | Sprint (uses stamina) |
