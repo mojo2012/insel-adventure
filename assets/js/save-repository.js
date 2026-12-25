@@ -2,8 +2,9 @@
  * Save-game persistence.
  *
  * The save game is stored in the browser's localStorage under the key
- * "insel-adventure-save-v1". That is the only persistent storage used by the
- * game. Storage is injectable to keep this
+ * "insel-adventure-save-v1". Player settings (graphics, key bindings) live under
+ * their own key in settings.js/game-app.js, so a restart keeps them.
+ * Storage is injectable to keep this
  * class testable outside a browser.
  */
 (function (global) {

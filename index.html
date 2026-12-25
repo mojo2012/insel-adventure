@@ -358,7 +358,7 @@
   .dlgBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 3px; }
   /* While a dialog is open, hints and running jobs step aside. */
   body.dialogOpen #saveNote, body.dialogOpen #prompt { display: none; }
-  body.dialogOpen #craftHome, body.dialogOpen:not([data-dialog="restart"]) #btnRestart { display: none; }
+  body.dialogOpen #craftHome { display: none; }
   @media (max-width: 860px) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   @media (pointer: coarse) { body.dialogOpen #actions, body.dialogOpen #joy { display: none; } }
   /* Messages stand beside the build panel, or above it on small screens. */
@@ -653,7 +653,7 @@
   @media (pointer: coarse) { #joy { display: block; } .abtn small { display: none; } }
 
 
-  /* ---------- top menubar: help (?) and restart, top right ----------
+  /* ---------- top menubar: settings (gear) and help (?), top right ----------
      Above the start screen and every dialog except the expanded map,
      whose own close button needs that corner. */
   #topBar {
@@ -662,23 +662,16 @@
     display: flex; gap: 8px; align-items: stretch;
   }
   body[data-dialog="map"] #topBar { display: none; }
-  #btnHelp {
+  #btnHelp, #btnSettings {
     width: 46px; min-height: 46px; padding: 0; border-radius: 14px;
     border: 1px solid rgba(255,217,122,.65);
     background: rgba(10,32,38,.78); color: #ffd97a;
     font: inherit; font-size: 22px; font-weight: 900; cursor: pointer;
     box-shadow: 0 6px 20px rgba(0,0,0,.35);
   }
-  #btnHelp:active { transform: scale(.96); }
-  #btnHelp[aria-expanded="true"] { background: rgba(245,184,61,.35); }
-  #btnRestart {
-    min-height: 46px; padding: 10px 18px; border-radius: 14px;
-    border: 1px solid rgba(255,217,122,.65);
-    background: rgba(10,32,38,.78); color: #ffd97a;
-    font: inherit; font-size: 15px; font-weight: 900; cursor: pointer;
-    box-shadow: 0 6px 20px rgba(0,0,0,.35);
-  }
-  #btnRestart:active { transform: scale(.96); }
+  #btnHelp:active, #btnSettings:active { transform: scale(.96); }
+  #btnHelp[aria-expanded="true"], #btnSettings[aria-expanded="true"] { background: rgba(245,184,61,.35); }
+  #btnSettings { display: grid; place-items: center; }
   /* Above the top menubar (z-index 60): the confirmation is modal,
      nothing up there can steal its clicks or close it from behind. */
   #restartOverlay { z-index: 70; }
@@ -708,25 +701,79 @@
   .card h1 { margin: 6px 0 8px; font-size: clamp(34px, 8vw, 52px); line-height: 1.02; letter-spacing: -.01em; }
   .card h1 .accent { color: #ffd97a; }
   .card p.story { margin: 0 auto 16px; max-width: 42ch; font-size: 15.5px; line-height: 1.55; color: rgba(244,241,230,.88); }
-  #helpOverlay {
+  #helpOverlay, #settingsOverlay {
     position: fixed; inset: 0; z-index: 46; display: none; place-items: center;
     padding: 16px 16px calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px);
     background: rgba(6,24,32,.45);
   }
-  #helpOverlay.open { display: grid; }
-  #helpPanel {
-    width: min(680px, 94vw); padding: 16px 18px 14px; position: relative;
+  #helpOverlay.open, #settingsOverlay.open { display: grid; }
+  #helpPanel, #settingsPanel {
+    width: min(780px, 96vw); padding: 16px 18px 14px; position: relative;
     max-height: calc(100dvh - max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) - 32px);
     border-radius: 18px; background: rgba(9,34,42,.94); text-align: left;
   }
-  .helpHeading {
-    margin: 14px 0 6px; font-size: 12px; letter-spacing: .14em;
-    text-transform: uppercase; color: #ffd97a; font-weight: 800;
+  #settingsPanel { width: min(620px, 96vw); }
+  /* Help: one card per topic, key chip in its own column, long
+     explanations span the full width instead of squeezing into half. */
+  .helpGroup, .setGroup {
+    margin: 0 0 12px; padding: 12px 14px 13px; border-radius: 14px;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.10);
   }
-  .helpHeading:first-child { margin-top: 0; }
-  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 16px; text-align: left; font-size: 13px; }
-  .controls div { display: flex; gap: 8px; align-items: flex-start; color: rgba(244,241,230,.88); min-width: 0; line-height: 1.4; }
-  .helpNotes { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; color: rgba(244,241,230,.88); }
+  .helpGroup:last-child, .setGroup:last-child { margin-bottom: 2px; }
+  .helpHeading, .setHeading {
+    margin: 0 0 10px; font-size: 15px; letter-spacing: .02em;
+    color: #ffd97a; font-weight: 900;
+  }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: left; font-size: 13.5px; }
+  .controls > div {
+    display: flex; gap: 10px; align-items: flex-start; min-width: 0;
+    padding: 8px 10px; border-radius: 10px; background: rgba(6,24,32,.38);
+    color: rgba(244,241,230,.92); line-height: 1.5;
+  }
+  .controls > div.wide { grid-column: 1 / -1; }
+  .controls > div > .key:first-child { flex: 0 0 auto; margin-top: 1px; }
+  .helpNotes { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; color: rgba(244,241,230,.9); }
+  .helpNotes li { margin: 0 0 7px; }
+  .helpNotes li:last-child { margin-bottom: 0; }
+  /* Settings: quality picker, key list, game actions. */
+  .setNote { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: rgba(244,241,230,.82); }
+  .setNote:last-child { margin-bottom: 0; }
+  .qualityRow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .qualityBtn, .setBtn {
+    min-height: 46px; padding: 9px 16px; border-radius: 12px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.28); background: rgba(255,255,255,.08);
+    color: #f4f1e6; font: inherit; font-size: 14.5px; font-weight: 800;
+  }
+  .qualityBtn { flex: 1 1 110px; }
+  .qualityBtn[aria-pressed="true"] {
+    background: rgba(245,184,61,.30); border-color: #ffd97a; color: #ffd97a;
+  }
+  .qualityBtn:active, .setBtn:active { transform: scale(.97); }
+  .setBtn.danger { border-color: rgba(240,118,90,.7); color: #ffb4a3; }
+  .setBtn:disabled { opacity: .45; cursor: default; transform: none; }
+  .setActions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .setActions .setBtn { flex: 1 1 150px; }
+  .bindGroupHead {
+    margin: 12px 0 4px; font-size: 12px; font-weight: 900; letter-spacing: .12em;
+    text-transform: uppercase; color: rgba(127,212,193,.95);
+  }
+  .bindGroupHead:first-child { margin-top: 0; }
+  .bindRow {
+    display: flex; align-items: center; gap: 10px; padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,.07); font-size: 14px;
+  }
+  .bindRow:last-child { border-bottom: none; }
+  .bindRow .bindLabel { flex: 1; min-width: 0; line-height: 1.35; }
+  .bindKey {
+    flex: 0 0 auto; min-width: 104px; min-height: 42px; padding: 7px 12px;
+    border-radius: 9px; cursor: pointer; text-align: center;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.32);
+    border-bottom-width: 3px; color: #fff; font: inherit; font-size: 13.5px; font-weight: 800;
+  }
+  .bindKey:hover { border-color: #ffd97a; }
+  .bindKey.listening {
+    background: rgba(245,184,61,.35); border-color: #ffd97a; color: #ffd97a;
+  }
   #saveHint { margin: 14px auto 0; font-size: 13.5px; color: rgba(244,241,230,.78); font-weight: 600; }
   .key {
     flex: 0 0 auto; min-width: 30px; text-align: center; padding: 2px 7px; border-radius: 6px;
@@ -875,8 +922,8 @@
   #mpHud .mpHudChat { font-weight: 600; color: rgba(244,241,230,.9);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 640px) {
-    #btnMultiplayer, #btnRestart { padding: 8px 10px; font-size: 13px; min-height: 42px; }
-    #btnHelp { width: 40px; min-height: 42px; font-size: 19px; }
+    #btnMultiplayer { padding: 8px 10px; font-size: 13px; min-height: 42px; }
+    #btnHelp, #btnSettings { width: 40px; min-height: 42px; font-size: 19px; }
     #topBar { gap: 6px; right: 8px; }
   }
   #errBox {
@@ -887,7 +934,6 @@
 
   @media (max-width: 700px) {
     #vitals { width: 152px; padding: 8px 10px; }
-    #btnRestart { min-height: 44px; padding: 9px 14px; font-size: 14px; }
     #logPanel { padding: 14px 14px 12px 38px; }
     .logTab { font-size: 14px; padding: 8px 6px; }
     .obj, .logEntry { font-size: 14px; }
@@ -938,8 +984,8 @@
     #joy { width: 112px; height: 112px; bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 84px); }
     #prompt { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 322px); font-size: 14px; }
     #saveNote { bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 200px); }
-    .controls { grid-template-columns: 1fr; gap: 5px; }
-    #btnHelp { width: 44px; min-height: 44px; }
+    .controls { grid-template-columns: 1fr; gap: 6px; } .bindKey { min-width: 92px; }
+    #btnHelp, #btnSettings { width: 44px; min-height: 44px; }
     .overlay { padding-top: 66px; }
     .card {
       padding: 18px 18px 16px;
@@ -961,8 +1007,7 @@
     .railBtn svg { width: 26px; height: 26px; }
     #logPanel { max-height: calc(100dvh - 20px); }
     #logNotesText { min-height: 120px; }
-    #btnRestart { min-height: 40px; padding: 7px 12px; font-size: 13px; }
-    #btnHelp { width: 40px; min-height: 40px; font-size: 19px; }
+    #btnHelp, #btnSettings { width: 40px; min-height: 40px; font-size: 19px; }
     #joy { width: 104px; height: 104px; bottom: 60px; }
     #actions { flex-flow: row wrap; justify-content: flex-end; width: 226px; gap: 6px; bottom: 12px; }
     .abtn { min-width: 104px; min-height: 42px; font-size: 13.5px; padding: 6px 10px; }
@@ -996,8 +1041,8 @@
 <div id="aimDot" aria-hidden="true"></div>
 <nav id="topBar" aria-label="Menüleiste">
   <button id="btnMultiplayer" type="button" aria-label="Multiplayer öffnen" title="Zusammen spielen (Multiplayer)">Multiplayer</button>
+  <button id="btnSettings" type="button" aria-label="Einstellungen öffnen" aria-expanded="false" title="Einstellungen"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg></button>
   <button id="btnHelp" type="button" aria-label="Hilfe und Steuerung öffnen" aria-expanded="false" title="Hilfe und Steuerung (?)">?</button>
-  <button id="btnRestart" type="button" aria-label="Spiel neu starten">↻ Neu starten</button>
 </nav>
 <div id="mpHud" class="plate" aria-live="polite"></div>
 <div id="coldVin"></div>
@@ -1183,7 +1228,7 @@
     <div class="mpRow" style="justify-content:center">
       <button class="mpBtn ghost" id="btnMenuMultiplayer" type="button">Zusammen spielen (Multiplayer)</button>
     </div>
-    <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts.</p>
+    <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts, Einstellungen beim Zahnrad daneben.</p>
     <p id="saveNews" class="story" hidden>Die Insel ist jetzt für alle gleich und so groß wie nie. Dein alter Spielstand passt nicht mehr dazu, darum beginnst du neu.</p>
     <div id="saveRow" hidden>
       <span id="saveInfo"></span>
@@ -1197,60 +1242,61 @@
     <div class="dlgHead"><h2>Hilfe und Steuerung</h2>
       <button class="dlgClose" id="btnHelpClose" type="button" aria-label="Hilfe schließen">✕</button></div>
     <div class="dlgBody">
-      <h3 class="helpHeading">Bewegen und umsehen</h3>
+      <section class="helpGroup"><h3 class="helpHeading">Bewegen und umsehen</h3>
       <div class="controls">
-        <div><span class="key">W A S D</span> umhergehen (auch Pfeiltasten)</div>
-        <div><span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand · <span class="key">Mittelklick</span> = Maus fangen und ohne Taste umsehen, nochmal oder <span class="key">Esc</span> lässt sie los. Beim Steuern mit der Maus zeigt ein kleiner weißer Punkt in der Bildmitte, wohin <span class="key">E</span> wirkt</div>
-        <div><span class="key">Gamepad</span> linker Stick = gehen, rechter Stick = umsehen, <span class="key">A</span> = Aktion (E), <span class="key">B</span> = springen, <span class="key">X</span> = Auswahl (G), <span class="key">Y</span> = essen, <span class="key">LB/RB</span> = Werkzeug wechseln</div>
+        <div><span class="key" data-bind="move">W A S D</span> umhergehen (auch Pfeiltasten)</div>
+        <div class="wide"><span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand · <span class="key">Mittelklick</span> = Maus fangen und ohne Taste umsehen, nochmal oder <span class="key">Esc</span> lässt sie los. Beim Steuern mit der Maus zeigt ein kleiner weißer Punkt in der Bildmitte, wohin <span class="key" data-bind="interact">E</span> wirkt</div>
+        <div><span class="key">Gamepad</span> linker Stick = gehen, rechter Stick = umsehen, <span class="key">A</span> = Aktion, <span class="key">B</span> = springen, <span class="key">X</span> = Auswahl, <span class="key">Y</span> = essen, <span class="key">LB/RB</span> = Werkzeug wechseln</div>
         <div>Mit Tasten, Gamepad oder Touch wird das Ziel vor dir automatisch ausgewählt und dezent markiert; die zuletzt benutzte Steuerung entscheidet, ob Punkt oder Markierung gilt</div>
-        <div><span class="key">Shift</span> rennen (kostet Ausdauer) · <span class="key">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. An höheren Felsen beim Springen weiter auf sie zugehen: du ziehst dich hoch</div>
-        <div><span class="key">C</span> ducken und schleichen · <span class="key">V</span> hinlegen und kriechen · nochmal drücken oder <span class="key">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran</div>
-        <div>Im Wasser: <span class="key">C</span> gedrückt halten = tauchen · <span class="key">␣</span> = auftauchen (Luft beachten!)</div>
-        <div><span class="key">W S</span> am Stamm klettern; an einer Palme erntet <span class="key">E</span> oben die Kokosnüsse, an einem Apfelbaum oben alle Äpfel, die noch hängen — <span class="key">E</span> rutscht dabei nie hinunter, hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key">G</span></div>
-        <div><span class="key">G</span> an einem Baum: eine Leiter anlehnen oder wieder abnehmen (3 Holz, 4 Äste, 2 Seile) — damit steigst du doppelt so schnell hinauf. Das geht auch an Felswänden: Reicht sie nicht bis zur Kante, setzt du am oberen Ende mit <span class="key">G</span> die nächste an. Oben in der Krone bindet <span class="key">G</span> ein Seil fest (4 Grasbüschel oder 3 Schilf): daran kommst du jederzeit schnell hinauf und hinunter</div>
-        <div><span class="key">E</span> an einem Apfelbaum: den Stamm schütteln, dann fallen ein paar Äpfel herunter und du hebst sie vom Boden auf. Das geht mehrmals, jedes Mal fallen weniger — alle bekommst du vom Boden nie, der Rest hängt zu fest. Für den Rest kletterst du mit leerer Hand oder über die Auswahl <span class="key">G</span> hinauf und erntest oben mit <span class="key">E</span> alle übrigen Äpfel. Jeder Apfelbaum trägt 10 bis 20 Äpfel, gepflückte wachsen über die nächsten Tage nach — auch an deinem eigenen gepflanzten Apfelbaum</div>
-        <div><span class="key">E</span> an einem anderen Obst- oder Nussbaum (Birne, Pflaume, Kirsche, Orange, Walnuss, Kastanie, Haselnuss): die Früchte pflücken — nur die Früchte verschwinden, der Baum bleibt stehen. Jede Art kannst du essen, einlagern und in einer Grube pflanzen</div>
-        <div><span class="key">0–9</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Bogen / Speer / Sichel wählen; <span class="key">Q</span> wechselt durch alle Werkzeuge und erreicht so auch Handschaufel, Machete, Bandsäge, Hacke, Sense und Kescher (oder im Inventar antippen) — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet. Mit einem Werkzeug in der Hand zeigt ein kaum sichtbarer Sektor am Boden vor dir seine Reichweite: grünlich, wenn ein passendes Ziel darin liegt, rötlich, wenn nicht (zum Beispiel die Angel auf einer Wiese ohne Wasser). <span class="key">E</span> wirkt nur in diesem Sektor nach vorne — liegt kein gültiges Ziel darin, schwingt das Werkzeug ins Leere, nie hinter dich</div>
+        <div class="wide"><span class="key" data-bind="sprint">Shift</span> rennen (kostet Ausdauer) · <span class="key" data-bind="jump">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. An höheren Felsen beim Springen weiter auf sie zugehen: du ziehst dich hoch</div>
+        <div class="wide"><span class="key" data-bind="crouch">C</span> ducken und schleichen · <span class="key" data-bind="prone">V</span> hinlegen und kriechen · nochmal drücken oder <span class="key" data-bind="jump">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran</div>
+        <div>Im Wasser: <span class="key" data-bind="crouch">C</span> gedrückt halten = tauchen · <span class="key" data-bind="jump">␣</span> = auftauchen (Luft beachten!)</div>
+        <div class="wide"><span class="key" data-bind="climb">W S</span> am Stamm klettern; an einer Palme erntet <span class="key" data-bind="interact">E</span> oben die Kokosnüsse, an einem Apfelbaum oben alle Äpfel, die noch hängen — <span class="key" data-bind="interact">E</span> rutscht dabei nie hinunter, hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key" data-bind="choice">G</span></div>
+        <div class="wide"><span class="key" data-bind="choice">G</span> an einem Baum: eine Leiter anlehnen oder wieder abnehmen (3 Holz, 4 Äste, 2 Seile) — damit steigst du doppelt so schnell hinauf. Das geht auch an Felswänden: Reicht sie nicht bis zur Kante, setzt du am oberen Ende mit <span class="key" data-bind="choice">G</span> die nächste an. Oben in der Krone bindet <span class="key" data-bind="choice">G</span> ein Seil fest (4 Grasbüschel oder 3 Schilf): daran kommst du jederzeit schnell hinauf und hinunter</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> an einem Apfelbaum: den Stamm schütteln, dann fallen ein paar Äpfel herunter und du hebst sie vom Boden auf. Das geht mehrmals, jedes Mal fallen weniger — alle bekommst du vom Boden nie, der Rest hängt zu fest. Für den Rest kletterst du mit leerer Hand oder über die Auswahl <span class="key" data-bind="choice">G</span> hinauf und erntest oben mit <span class="key" data-bind="interact">E</span> alle übrigen Äpfel. Jeder Apfelbaum trägt 10 bis 20 Äpfel, gepflückte wachsen über die nächsten Tage nach — auch an deinem eigenen gepflanzten Apfelbaum</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> an einem anderen Obst- oder Nussbaum (Birne, Pflaume, Kirsche, Orange, Walnuss, Kastanie, Haselnuss): die Früchte pflücken — nur die Früchte verschwinden, der Baum bleibt stehen. Jede Art kannst du essen, einlagern und in einer Grube pflanzen</div>
+        <div class="wide"><span class="key">0–9</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Bogen / Speer / Sichel wählen; <span class="key" data-bind="toolCycle">Q</span> wechselt durch alle Werkzeuge und erreicht so auch Handschaufel, Machete, Bandsäge, Hacke, Sense und Kescher (oder im Inventar antippen) — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet. Mit einem Werkzeug in der Hand zeigt ein kaum sichtbarer Sektor am Boden vor dir seine Reichweite: grünlich, wenn ein passendes Ziel darin liegt, rötlich, wenn nicht (zum Beispiel die Angel auf einer Wiese ohne Wasser). <span class="key" data-bind="interact">E</span> wirkt nur in diesem Sektor nach vorne — liegt kein gültiges Ziel darin, schwingt das Werkzeug ins Leere, nie hinter dich</div>
       </div>
-      <h3 class="helpHeading">Aktionen</h3>
+      </section><section class="helpGroup"><h3 class="helpHeading">Aktionen</h3>
       <div class="controls">
-        <div><span class="key">E</span> sammeln / fällen / graben / Schrank oder Kiste öffnen / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten)</div>
-        <div><span class="key">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; an ruhigen Ufern mit Seerosen: Frösche mit dem Kescher fangen (geduckt anschleichen); mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Fisch, Fleisch, Krebse und Frösche am Stock grillen oder zu zweit in der Pfanne braten (Pfanne: 1 Eisenbarren + 1 Ast in der Schmiede), Birkenkleber herstellen; am Schmelzofen: Ziegel brennen (2 Lehm + 1 Holz, 1 Holzkohle oder 1 Kohle = 2 Ziegel, mit Holzkohle 3); an der Köhlerei: Holzkohle machen (3 Holz = 2 Holzkohle); an der Schmiede: Erz zu Barren schmelzen und Metallteile schmieden; am Räucherofen: Fisch, Fleisch und Krebse räuchern; an der Salzsiedepfanne: Salz sieden; mit leerer Hand im Flachwasser: Fischreuse auslegen, an der Reuse: Fang leeren; am Lagerfeuer mit 2 Mehl: Brot backen</div>
-        <div><span class="key">E</span> an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück</div>
-        <div><span class="key">E</span> mit Hammer (3) an Steinen, Steinhaufen und großen Felsen: zertrümmern und Stein gewinnen; an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde</div>
-        <div><span class="key">E</span> mit Bogen (7) gedrückt halten: Du siehst durch die Augen der Figur, ein kleiner Marker in der Bildmitte zeigt, wohin der Pfeil fliegt. Mit Maus, Tasten, Gamepad (rechter Stick, rechter Trigger spannt) oder Finger zielen, Loslassen schießt — je länger gespannt, desto schneller und flacher fliegt der Pfeil, auf Entfernung also etwas über das Ziel halten. <span class="key">Esc</span> oder rechte Maustaste senkt den Bogen ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit <span class="key">E</span> wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit Speer (8): ein Tier anschauen und werfen oder nah zustoßen, danach den Speer wieder aufheben. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit <span class="key">E</span> zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an (<span class="key">C</span>). Fische im Wasser kannst du auch treffen</div>
-        <div><span class="key">E</span> mit Sichel (9): Schilf und hohes Gras schnell schneiden. Hohes Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete (<span class="key">Q</span>) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel (<span class="key">Q</span>): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)</div>
-        <div>Die ganz großen, uralten Riesenbäume sind zu dick für Axt, normale Säge und Machete — nur die <b>Bandsäge</b> (<span class="key">Q</span> durchwechseln, herstellen aus 3 Holz, 2 Ästen und 2 Eisenerz) fällt sie, Durchgang für Durchgang mit sichtbarer Kerbe. Am liegenden Riesenstamm gibt sie am meisten Holz.</div>
-        <div><span class="key">G</span> Auswahlmenü, wenn mehr als eine Aktion möglich ist (zum Beispiel Klettern oder Felsen abbauen)</div>
-        <div><span class="key">F</span> essen</div>
-        <div><span class="key">R</span> trinken / Trinkgefäß füllen</div>
-        <div><span class="key">T</span> hergestellte Fackel anzünden / löschen (verbraucht 1 Fackel, brennt fünf Minuten; Fackeln aus 1 Birkenkleber + 1 Holz = 2 Stück, Taste B, Versorgung)</div>
-        <div><span class="key">X</span> hinsetzen / aufstehen</div>
-        <div><span class="key">E</span> an Matte oder Bett = schlafen, auch am Tag; im Dialog „Wie lange möchtest du schlafen?“ Dauer wählen (Zahlentaste oder Klicken, Esc bricht ab)</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> sammeln / fällen / graben / Schrank oder Kiste öffnen / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten)</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; an ruhigen Ufern mit Seerosen: Frösche mit dem Kescher fangen (geduckt anschleichen); mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Fisch, Fleisch, Krebse und Frösche am Stock grillen oder zu zweit in der Pfanne braten (Pfanne: 1 Eisenbarren + 1 Ast in der Schmiede), Birkenkleber herstellen; am Schmelzofen: Ziegel brennen (2 Lehm + 1 Holz, 1 Holzkohle oder 1 Kohle = 2 Ziegel, mit Holzkohle 3); an der Köhlerei: Holzkohle machen (3 Holz = 2 Holzkohle); an der Schmiede: Erz zu Barren schmelzen und Metallteile schmieden; am Räucherofen: Fisch, Fleisch und Krebse räuchern; an der Salzsiedepfanne: Salz sieden; mit leerer Hand im Flachwasser: Fischreuse auslegen, an der Reuse: Fang leeren; am Lagerfeuer mit 2 Mehl: Brot backen</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> mit Hammer (3) an Steinen, Steinhaufen und großen Felsen: zertrümmern und Stein gewinnen; an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> mit Bogen (7) gedrückt halten: Du siehst durch die Augen der Figur, ein kleiner Marker in der Bildmitte zeigt, wohin der Pfeil fliegt. Mit Maus, Tasten, Gamepad (rechter Stick, rechter Trigger spannt) oder Finger zielen, Loslassen schießt — je länger gespannt, desto schneller und flacher fliegt der Pfeil, auf Entfernung also etwas über das Ziel halten. <span class="key">Esc</span> oder rechte Maustaste senkt den Bogen ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit <span class="key" data-bind="interact">E</span> wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit Speer (8): ein Tier anschauen und werfen oder nah zustoßen, danach den Speer wieder aufheben. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit <span class="key" data-bind="interact">E</span> zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an (<span class="key" data-bind="crouch">C</span>). Fische im Wasser kannst du auch treffen</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> mit Sichel (9): Schilf und hohes Gras schnell schneiden. Hohes Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete (<span class="key" data-bind="toolCycle">Q</span>) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel (<span class="key" data-bind="toolCycle">Q</span>): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)</div>
+        <div>Die ganz großen, uralten Riesenbäume sind zu dick für Axt, normale Säge und Machete — nur die <b>Bandsäge</b> (<span class="key" data-bind="toolCycle">Q</span> durchwechseln, herstellen aus 3 Holz, 2 Ästen und 2 Eisenerz) fällt sie, Durchgang für Durchgang mit sichtbarer Kerbe. Am liegenden Riesenstamm gibt sie am meisten Holz.</div>
+        <div><span class="key" data-bind="choice">G</span> Auswahlmenü, wenn mehr als eine Aktion möglich ist (zum Beispiel Klettern oder Felsen abbauen)</div>
+        <div><span class="key" data-bind="eat">F</span> essen</div>
+        <div><span class="key" data-bind="drink">R</span> trinken / Trinkgefäß füllen</div>
+        <div><span class="key" data-bind="torch">T</span> hergestellte Fackel anzünden / löschen (verbraucht 1 Fackel, brennt fünf Minuten; Fackeln aus 1 Birkenkleber + 1 Holz = 2 Stück, Taste B, Versorgung)</div>
+        <div><span class="key" data-bind="rest">X</span> hinsetzen / aufstehen</div>
+        <div><span class="key" data-bind="interact">E</span> an Matte oder Bett = schlafen, auch am Tag; im Dialog „Wie lange möchtest du schlafen?“ Dauer wählen (Zahlentaste oder Klicken, Esc bricht ab)</div>
       </div>
-      <h3 class="helpHeading">Menüs und Karte</h3>
+      </section><section class="helpGroup"><h3 class="helpHeading">Menüs und Karte</h3>
       <div class="controls">
-        <div><span class="key">I</span> Inventar öffnen / schließen, mit Reitern: Alle, Nahrung, Materialien, Werkzeuge, Baustoffe, Sonstiges. Seltene Funde erscheinen erst, wenn du sie zum ersten Mal gefunden hast</div>
-        <div><span class="key">B</span> bauen &amp; herstellen (oder Symbol links); Zahlentasten 1–7 bauen im Menü</div>
-        <div><span class="key">Q</span> Hacke wählen: mit <span class="key">E</span> ein Feld umackern, nochmal <span class="key">E</span> sät ein Korn; <span class="key">Q</span> Sense wählen: reifes Getreide ernten und hohes Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
-        <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key">E</span> setzt das Teil, <span class="key">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
-        <div><span class="key">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
-        <div><span class="key">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt</div>
+        <div><span class="key" data-bind="inventory">I</span> Inventar öffnen / schließen, mit Reitern: Alle, Nahrung, Materialien, Werkzeuge, Baustoffe, Sonstiges. Seltene Funde erscheinen erst, wenn du sie zum ersten Mal gefunden hast</div>
+        <div><span class="key" data-bind="build">B</span> bauen &amp; herstellen (oder Symbol links); Zahlentasten 1–7 bauen im Menü</div>
+        <div><span class="key" data-bind="toolCycle">Q</span> Hacke wählen: mit <span class="key" data-bind="interact">E</span> ein Feld umackern, nochmal <span class="key" data-bind="interact">E</span> sät ein Korn; <span class="key" data-bind="toolCycle">Q</span> Sense wählen: reifes Getreide ernten und hohes Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
+        <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key" data-bind="interact">E</span> setzt das Teil, <span class="key" data-bind="drink">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key" data-bind="interact">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
+        <div><span class="key" data-bind="logbook">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
+        <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt</div>
         <div><span class="key">?</span> diese Hilfe öffnen / schließen</div>
+        <div><span class="key">⚙</span> Einstellungen oben rechts: Grafikqualität, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)</div>
         <div><span class="key">Esc</span> offenes Menü schließen</div>
       </div>
-      <h3 class="helpHeading">Touch-Steuerung</h3>
+      </section><section class="helpGroup"><h3 class="helpHeading">Touch-Steuerung</h3>
       <div class="controls">
         <div><span class="key">Joystick</span> links unten = umhergehen</div>
         <div><span class="key">Wischen</span> auf dem Bild = umsehen</div>
         <div><span class="key">Werkzeuggürtel</span> unten antippen = Hand / Werkzeug wählen; im Wasser wird das Werkzeug weggesteckt und an Land wieder ausgerüstet</div>
         <div><span class="key">Hammer</span> zweimal antippen = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts</div>
         <div><span class="key">Symbole links</span> bauen, Inventar, Logbuch (Aufgaben, Entdeckungen, Notizen)</div>
-        <div><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, Fackel, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, an einem Apfelbaum schüttelt sie unten den Stamm und erntet oben alle übrigen Äpfel, „Hinunterrutschen“ steigt bewusst ab</div>
-        <div><span class="key">Karte</span> antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg</div>
-        <div><span class="key">?</span> oben rechts = diese Hilfe, daneben „Neu starten“</div>
+        <div class="wide"><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, Fackel, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, an einem Apfelbaum schüttelt sie unten den Stamm und erntet oben alle übrigen Äpfel, „Hinunterrutschen“ steigt bewusst ab</div>
+        <div class="wide"><span class="key">Karte</span> antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg</div>
+        <div><span class="key">?</span> oben rechts = diese Hilfe, das Zahnrad daneben öffnet die Einstellungen (Grafik, Tasten, Neu starten, Spiel beenden)</div>
       </div>
-      <h3 class="helpHeading">Gut zu wissen</h3>
+      </section><section class="helpGroup"><h3 class="helpHeading">Gut zu wissen</h3>
       <ul class="helpNotes">
 <li>Zum Testen startest du mit allen Werkzeugen am Gürtel (Axt, Schaufel, Hammer, Angel, Messer, Säge, Bogen, Speer, Sichel, Handschaufel, Machete, Bandsäge, Hacke und Sense), einem gefüllten Trinkgefäß und je 5 Stück von den bekannten Gegenständen im Inventar — seltene Bonusmaterialien, Fleisch, Ziegel, Holzkohle, Barren und Metallteile musst du erst finden beziehungsweise herstellen, sie sind vorher im Inventar gar nicht zu sehen. Fälle Bäume für Holz und zerlege den liegenden Stamm danach mit Säge oder Axt in Stücke.</li>
         <li>Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen, Brunnen und Wasserlöchern, ruhe dich aus und setze dich zum Erholen hin.</li>
@@ -1265,7 +1311,44 @@
         <li>Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling. Die Jahreszeit steht oben neben dem Tag.</li>
         <li>Dein Spielstand wird automatisch gespeichert.</li>
         <li><b>Multiplayer:</b> Deinen Namen gibst du im Startmenü ein; er wird auf diesem Gerät gespeichert und steht im Multiplayer über deinem Kopf, damit dich die anderen erkennen — im Einzelspieler wird er nicht angezeigt. Jeder Spieler bekommt außerdem eine eigene Kleidungsfarbe, die alle gleich sehen. Über „Multiplayer“ oben rechts hostest du ein Spiel und bekommst einen Raumcode (z. B. INSEL-7K3P), den du deinen Mitspielern gibst — sie treten mit dem Code bei, bis zu 4 Spieler. Die Verbindung läuft direkt zwischen den Browsern (WebRTC), ohne eigenen Server. Die Welt des Gastgebers gilt für alle; als Gast wird dein eigener Spielstand nicht überschrieben. Gefällte Bäume, gesammelte Sachen und Gebautes sehen alle. Im Multiplayer-Dialog kannst du auch chatten. Schließt der Gastgeber das Spiel, endet die Runde für alle.</li>
-      </ul>
+      </ul></section>
+    </div>
+  </div>
+</div>
+
+
+<div id="settingsOverlay">
+  <div id="settingsPanel" class="plate dlg" role="dialog" aria-modal="true" aria-label="Einstellungen">
+    <div class="dlgHead"><h2>Einstellungen</h2>
+      <button class="dlgClose" id="btnSettingsClose" type="button" aria-label="Einstellungen schließen">✕</button></div>
+    <div class="dlgBody">
+      <section class="setGroup" aria-labelledby="setGraphicsHead">
+        <h3 class="setHeading" id="setGraphicsHead">Grafik</h3>
+        <p class="setNote">„Automatisch“ passt die Qualität an dein Gerät und die Bildrate an. Eine feste Stufe bleibt, wie du sie wählst.</p>
+        <div class="qualityRow" id="qualityRow" role="group" aria-label="Grafikqualität">
+          <button type="button" class="qualityBtn" data-quality="auto" aria-pressed="true">Automatisch</button>
+          <button type="button" class="qualityBtn" data-quality="low" aria-pressed="false">Niedrig</button>
+          <button type="button" class="qualityBtn" data-quality="medium" aria-pressed="false">Mittel</button>
+          <button type="button" class="qualityBtn" data-quality="high" aria-pressed="false">Hoch</button>
+        </div>
+        <p class="setNote" id="qualityNow" aria-live="polite"></p>
+      </section>
+      <section class="setGroup" aria-labelledby="setKeysHead">
+        <h3 class="setHeading" id="setKeysHead">Tastenbelegung</h3>
+        <p class="setNote">Tippe auf eine Taste und drücke dann die neue. Ist sie schon belegt, tauschen die beiden Aktionen ihre Tasten. Pfeiltasten gehen immer, die Zahlen 0–9 wählen immer Werkzeuge. Esc bricht das Belegen ab.</p>
+        <div id="keyBindList"></div>
+        <p class="setNote" id="keyBindStatus" aria-live="polite"></p>
+        <button type="button" class="setBtn" id="btnKeysReset">Tasten auf Standard zurücksetzen</button>
+      </section>
+      <section class="setGroup" aria-labelledby="setGameHead">
+        <h3 class="setHeading" id="setGameHead">Spiel</h3>
+        <div class="setActions">
+          <button type="button" class="setBtn" id="btnSettingsHelp">Hilfe und Steuerung</button>
+          <button type="button" class="setBtn danger" id="btnRestart">↻ Neu starten</button>
+          <button type="button" class="setBtn" id="btnQuit">Spiel beenden</button>
+        </div>
+        <p class="setNote" id="quitNote">„Spiel beenden“ speichert zuerst und bringt dich zurück ins Startmenü. Neu starten löscht den Spielstand und fragt vorher nach.</p>
+      </section>
     </div>
   </div>
 </div>
@@ -1376,6 +1459,7 @@
 <script src="assets/js/farming.js"></script>
 <script src="assets/js/hunting.js"></script>
 <script src="assets/js/stance.js"></script>
+<script src="assets/js/settings.js"></script>
 <script src="assets/js/vine-rocks.js"></script>
 <script src="assets/js/rock-arches.js"></script>
 <script src="assets/js/crags.js"></script>

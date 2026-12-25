@@ -108,6 +108,24 @@
     static drift(force, walking) {
       return walking ? 1.1 * force : 0.5 * smooth(0.6, 1, force);
     }
+    /**
+     * Displacement of one gust shove: `way` metres along the unit wind
+     * direction, but never uphill. The component along the terrain
+     * gradient (pointing uphill) is projected out, so on a slope only
+     * the part along the contour or downhill remains; a gust blowing
+     * straight up the hill moves nobody, however gentle the slope.
+     * Without a gradient (flat floor, water) the full shove applies.
+     */
+    static shove(way, wind, gradient) {
+      var x = wind.x * way, z = wind.z * way;
+      if (!gradient) return { x: x, z: z };
+      var slope = Math.hypot(gradient.x, gradient.z);
+      if (!slope) return { x: x, z: z };
+      var upX = gradient.x / slope, upZ = gradient.z / slope;
+      var uphill = x * upX + z * upZ;
+      if (uphill <= 0) return { x: x, z: z };
+      return { x: x - upX * uphill, z: z - upZ * uphill };
+    }
   }
 
   /* ---------- Presentation ---------- */
