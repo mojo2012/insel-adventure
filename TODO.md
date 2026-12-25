@@ -15,8 +15,10 @@
 
 - [ ] Extend the tests in `tests/` (run `node --test`) and move game rules
       still in `game-app.js`, such as the win condition, into `core.js`.
-- [ ] Split `game-app.js` (about 10,200 lines, nearly all inside `boot()`) into
-      forest, buildings, player, HUD and input.
+- [ ] Go on splitting `game-app.js` (about 10,800 lines, down from 19,700):
+      saving, multiplayer, building, prompts, input, climbing, digging, felling,
+      hunting and the map are modules of their own. Still inside `boot()`: the
+      island (terrain, forest, stones, meadow), HUD and inventory, movement.
 
 ## Multilingual UI
 

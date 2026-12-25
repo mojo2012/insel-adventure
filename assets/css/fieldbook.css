@@ -367,9 +367,9 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
 #mapLegend canvas { width: 30px; height: 30px; }
 #mapRose { right: 5.6%; top: 11%; width: clamp(90px, 11.5vw, 180px); }
 #mapGoal { right: 3.6%; top: calc(11% + clamp(110px, 14vw, 220px)); width: 15%; min-width: 150px; font-size: clamp(20px, 2vw, 30px); color: var(--red); transform: rotate(-2deg); }
-#minimap.expanded .mapBtn { display: grid; place-items: center; position: absolute; z-index: 2; min-width: 46px; min-height: 46px; padding: 2px 12px; border: 1.6px solid var(--ink); border-radius: var(--drawn); background: rgba(196,178,136,.86); color: var(--ink); font: 700 17px/1 var(--serif); cursor: pointer; }
-#minimap.expanded .mapBtn[hidden] { display: none; }
-#minimap.expanded #btnMapClose { top: 4.5%; right: 2.8%; border: 0; background-color: transparent; font-size: 0; }
+#minimap.expanded .mapBtn:not(#btnMapClose) { display: grid; place-items: center; position: absolute; z-index: 2; min-width: 46px; min-height: 46px; padding: 2px 12px; border: 1.6px solid var(--ink); border-radius: var(--drawn); background: rgba(196,178,136,.86); color: var(--ink); font: 700 17px/1 var(--serif); cursor: pointer; }
+#minimap.expanded .mapBtn[hidden]:not(#btnMapClose) { display: none; }
+#minimap.expanded #btnMapClose { display: block; position: absolute; z-index: 2; top: 4.5%; right: 2.8%; cursor: pointer; }
 #btnMapIn, #btnMapOut { right: 4%; font-size: 26px !important; }
 #btnMapIn { bottom: calc(9% + 54px); }
 #btnMapOut { bottom: 9%; }

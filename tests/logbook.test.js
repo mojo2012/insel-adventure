@@ -45,7 +45,7 @@ test("loaded discoveries and notes are sanitized", () => {
 
 test("the side task list is gone; the logbook replaces it", () => {
   const html = read("index.html");
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.doesNotMatch(html, /Dein Plan|id="objectives"|hiddenPlan/);
   assert.doesNotMatch(app, /planVisible|togglePlan|KeyP/);
   for (const tab of ["Aufgaben", "Entdeckungen", "Notizen"]) {
@@ -60,7 +60,7 @@ test("the side task list is gone; the logbook replaces it", () => {
 });
 
 test("notes persist, typing triggers no shortcuts, old saves migrate", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /logbook: \{ notes: S\.notes/, "notes saved");
   assert.match(app, /S\.notes = IA\.LogbookRules\.sanitizeNotes\(d\.logbook/);
   assert.match(app, /syncDiscoveries\(null\)/, "backfill without a day");

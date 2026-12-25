@@ -191,7 +191,7 @@ test("salt preserves fish and meat into filling reserve food", () => {
 });
 
 test("trap and salt are wired into the game", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /function buildFishTrap/, "placed trap model");
   assert.match(app, /function updateFishTraps/, "passive catch update");
   assert.match(app, /function placeFishTrap/, "laying a trap");

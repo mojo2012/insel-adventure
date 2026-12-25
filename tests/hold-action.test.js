@@ -84,7 +84,7 @@ test("a denied first press latches off until release", () => {
 });
 
 test("the game wires key, touch button and gamepad A to the hold", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /holdPress\("key"\); interact\(\); armHold\(\);/);
   assert.match(app, /holdRelease\("key"\)/);
   assert.match(app, /holdPress\("touch"\)/);

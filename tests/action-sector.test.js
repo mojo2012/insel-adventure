@@ -117,7 +117,7 @@ test("the last input decides dot or autofocus", () => {
 });
 
 test("the sector is wired into the game, quiet and round-cornered", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const html = read("index.html");
   assert.ok(html.includes('<script src="assets/js/action-sector.js"></script>'));
   assert.ok(app.includes("function updateActionSector("));
@@ -141,7 +141,7 @@ test("the sector is wired into the game, quiet and round-cornered", () => {
 });
 
 test("no focus ring: centre dot for the mouse, quiet marker otherwise", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const html = read("index.html");
   assert.ok(!app.includes("ringGoal"), "ring goal gone");
   assert.ok(!app.includes("moveRing"), "ring movement gone");
@@ -162,7 +162,7 @@ test("no focus ring: centre dot for the mouse, quiet marker otherwise", () => {
 });
 
 test("E swings into empty air without a target, never behind", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.ok(app.includes('playerAction.kind = "emptySwing"'));
   assert.ok(app.includes("swings into empty"));
   // The final gate in nearestInteract drops targets outside the sector.
@@ -170,7 +170,7 @@ test("E swings into empty air without a target, never behind", () => {
 });
 
 test("hammer works on boulders, stones and rock faces in both modes", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   // Registered instanced rocks are hammer targets like boulders.
   assert.ok(app.includes("function registerHammerRock("));
   assert.ok(app.includes("hammerRockGrid"));
@@ -193,7 +193,7 @@ test("hammer works on boulders, stones and rock faces in both modes", () => {
 });
 
 test("the camera defaults one zoom step closer, steps and save kept", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.ok(app.includes("var camDist = 10.1;"), "11.5 - 1.4 is the default");
   assert.ok(app.includes("camDist = saveNum(d.cam, 10.1, 6, 20);"),
     "no saved distance also starts closer; a saved one is kept");

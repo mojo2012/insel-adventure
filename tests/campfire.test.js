@@ -35,8 +35,7 @@ test("flames are layered noise tongues, not solid cones", () => {
   const model = fs.readFileSync(
     path.join(__dirname, "..", "assets", "js", "campfire-model.js"), "utf8");
   assert.doesNotMatch(model, /ConeGeometry/);
-  const app = fs.readFileSync(
-    path.join(__dirname, "..", "assets", "js", "game-app.js"), "utf8");
+  const app = require("./app-source.js").appSource;
   assert.doesNotMatch(app, /fire\.flames/);
   assert.match(app, /CampfireModel\.create/);
 });

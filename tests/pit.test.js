@@ -289,8 +289,7 @@ test("digging is blocked by stumps, trunks, buildings and rocks, not by a brown 
 });
 
 test("save cleanup converts an overlapping open pit to the brown patch", () => {
-  const app = require("node:fs").readFileSync(
-    require("node:path").join(__dirname, "..", "assets/js/game-app.js"), "utf8");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /function cleanupOverlappingPits\(\)/);
   assert.match(app, /cleanupOverlappingPits\(\);/);
   assert.match(app, /hole\.plantedAt != null \|\| IA\.PitRules\.isPatch\(hole\)/);

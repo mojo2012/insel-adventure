@@ -20,6 +20,6 @@ test("the test finds what each part of the picture costs", () => {
 });
 
 test("the game offers the meter only when asked", () => {
-  const game = require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/js/game-app.js"), "utf8");
+  const game = require("./app-source.js").appSource;
   assert.match(game, /get\("perf"\)\) \(function/);
 });

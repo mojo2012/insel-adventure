@@ -193,11 +193,11 @@ function saveSettings() {
 }
 function boundCode(id) { return gameSettings.bindings[id] || null; }
 function isBound(id, code) { return !!code && boundCode(id) === code; }
-function held(id) { var code = boundCode(id); return !!(code && keys[code]); }
+function held(id) { var code = boundCode(id); return !!(code && input.keys[code]); }
 function sprintHeld() {
   var code = boundCode("sprint");
-  if (code === "ShiftLeft" || code === "ShiftRight") return !!(keys.ShiftLeft || keys.ShiftRight);
-  return !!(code && keys[code]);
+  if (code === "ShiftLeft" || code === "ShiftRight") return !!(input.keys.ShiftLeft || input.keys.ShiftRight);
+  return !!(code && input.keys[code]);
 }
 var pinnedQuality = requestedQuality ||
   (gameSettings.quality !== "auto" ? gameSettings.quality : null);
@@ -1692,7 +1692,7 @@ class ForestStreamer {
     this.chunks[key] = chunk;
     this.generatedChunks++;
     entries.forEach(function (entry) {
-      if (entry.felled) layFelledTree(entry, self.felled.get(entry.id).dir, false);
+      if (entry.felled) felling.layFelledTree(entry, self.felled.get(entry.id).dir, false);
     });
     return chunk;
   }
@@ -1773,7 +1773,7 @@ class ForestStreamer {
     var chunk = this.chunks[key];
     if (!chunk) return;
     this.removeMeshes(chunk);
-    chunk.entries.forEach(function (entry) { if (entry.felled) removeFelledTree(entry); });
+    chunk.entries.forEach(function (entry) { if (entry.felled) felling.removeFelledTree(entry); });
     delete this.chunks[key];
   }
   /** Queue missing and outdated chunks for step() and dispose far ones; force: do it all now. */
@@ -1964,7 +1964,7 @@ class ForestStreamer {
     if (Array.isArray(list)) {
       list.slice(0, 20000).forEach(function (item) {
         if (Array.isArray(item) && typeof item[0] === "string" && isFinite(item[1])) {
-          this.felled.set(item[0], { at: item[1], dir: typeof item[2] === "number" && isFinite(item[2]) ? item[2] : null, windfall: windfallKind(item[3]),
+          this.felled.set(item[0], { at: item[1], dir: typeof item[2] === "number" && isFinite(item[2]) ? item[2] : null, windfall: felling.windfallKind(item[3]),
             segs: typeof item[4] === "number" && isFinite(item[4]) ? Math.max(0, Math.floor(item[4])) : null });
         }
       }, this);
@@ -3477,7 +3477,7 @@ var fadeTargets = new Map(), fadeKeys = new Set();
 var fadeSearchTimer = 0;
 function updateTreeFading(dt) {
   if (!camera || typeof S === "undefined" || !S) return;
-  setClimbedTree(climb && climb.tree);
+  setClimbedTree(climbing.climb && climbing.climb.tree);
   var ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
   var bx = S.px, by = S.py + 1.35, bz = S.pz;
   fadeSearchTimer -= dt;
@@ -3819,7 +3819,7 @@ var tallGrass = new IA.TallGrass(function (x, z) { return tallGrassAt(x, z); });
 function buildingClearings() {
   if (!huts) return [];   // first planting happens before any building exists
   var list = huts.map(function (h) {
-    return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return hutInside(h, x, z, 0.35); } };
+    return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return home.hutInside(h, x, z, 0.35); } };
   });
   [[campfires, 1.6], [mats, 1.6], [beds, 1.5], [wells, 1.7], [cabinets, 1.0], [holes, 1.35]].forEach(function (kind) {
     kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
@@ -4438,7 +4438,7 @@ function refreshToolVisibility() {
   TOOL_ORDER.forEach(function (type) {
     var owned = !!S.tools[type];
     var equipped = owned && S.tools.equipped === type &&
-      !(type === "spear" && typeof thrownSpear !== "undefined" && thrownSpear);
+      !(type === "spear" && hunting && hunting.thrownSpear);
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
     if (pParts.beltTools[type]) pParts.beltTools[type].visible = owned && !equipped;
   });
@@ -4887,6 +4887,31 @@ var riverCourses = new IA.RiverCourses({
   }
 }), riverView = null, fixtures = null, firmGround = new Map();
 /* Log bridges at the fords, from bank to bank (log-bridge.js). */
+/** End grain: growth rings, drying cracks and a rim of bark. */
+function cutWoodTexture() {
+  var cv = document.createElement("canvas"), ctx = cv.getContext("2d"), rand = mulberry(4711), i, k;
+  cv.width = cv.height = 256;
+  ctx.fillStyle = "#6b4e34"; ctx.fillRect(0, 0, 256, 256);
+  for (i = 0; i < 26; i++) {
+    ctx.fillStyle = "hsl(" + (31 + rand() * 5) + "," + (36 + rand() * 10) + "%," + (i % 2 ? 62 : 52 + rand() * 6) + "%)";
+    ctx.beginPath();
+    for (k = 0; k <= 40; k++) {
+      var a = k / 40 * Math.PI * 2, d = (118 - i * 4.5) * (1 + 0.025 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 5));
+      ctx.lineTo(128 + Math.cos(a) * d, 128 + Math.sin(a) * d);
+    }
+    ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(70,45,25,.55)";
+  for (i = 0; i < 7; i++) {
+    var t = rand() * 6.283, from = rand() * 30, to = 60 + rand() * 50;
+    ctx.lineWidth = 0.8 + rand() * 1.6;
+    ctx.beginPath(); ctx.moveTo(128 + Math.cos(t) * from, 128 + Math.sin(t) * from);
+    ctx.lineTo(128 + Math.cos(t + 0.06) * to, 128 + Math.sin(t + 0.06) * to); ctx.stroke();
+  }
+  var tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 var logBridges = [];
 [[365, 1040, 360, -130], [-850, 1180, 380, -50], [1560, -610, 130, -200], [-1240, 620, 360, 140]].forEach(function (ford) {
   var at = terrain.place(ford[0], ford[1]);
@@ -5449,7 +5474,7 @@ var aimDotState = "";
 function updateAimDot() {
   /* While the bow is drawn the centre marker is the aim point for
      every input mode, with a ring filling as the string draws. */
-  var aiming = typeof bowAim !== "undefined" && bowAim.draw.drawing &&
+  var aiming = hunting && hunting.bowAim.draw.drawing &&
     S && S.mode === "playing";
   var show = inputMode === "mouse" && S && S.mode === "playing" && !S.sleeping &&
     !document.body.classList.contains("dialogOpen");
@@ -5459,7 +5484,7 @@ function updateAimDot() {
   if (state !== aimDotState) { aimDotState = state; $("aimDot").className = state; }
   if (aiming) {
     $("aimDot").style.setProperty("--draw",
-      bowAim.draw.power.toFixed(3));
+      hunting.bowAim.draw.power.toFixed(3));
   }
 }
 var focusMarker = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20),
@@ -5596,16 +5621,16 @@ function sectorContext(act, windfall) {
     if (act.kind === "mine") ctx.rockFace = true;
     if (act.kind === "smashStonePile") ctx.stone = true;
   }
-  if (tool === "rod" && castSpot()) ctx.water = true;
+  if (tool === "rod" && angling.castSpot()) ctx.water = true;
   if (tool === "bow" || tool === "spear") {
-    gameAround().forEach(function (a) {
+    hunting.gameAround().forEach(function (a) {
       if (!a.dead && inside(a.x, a.z)) ctx.animal = true;
     });
   }
   if (tool === "shovel" || tool === "trowel") {
     /* An open pit can be deepened, planted or filled in. */
     if (S.nearHole && inside(S.nearHole.x, S.nearHole.z)) ctx.ground = true;
-    else if ((tool === "trowel" || !shovelMode) && !digBlockReason(digSpot())) ctx.ground = true;
+    else if ((tool === "trowel" || !pits.shovelMode) && !pits.digBlockReason(pits.digSpot())) ctx.ground = true;
   }
   if (!ctx.grass && IA.TallGrass.TOOLS[tool] && tallGrassAhead()) ctx.grass = true;
   return ctx;
@@ -5613,12 +5638,12 @@ function sectorContext(act, windfall) {
 function updateActionSector(act, windfall) {
   var tool = S.tools.equipped;
   var dialogOpen = document.body.classList.contains("dialogOpen");
-  if (typeof bowAim !== "undefined" && (bowAim.draw.drawing || bowAim.share > 0.3)) {
+  if (hunting && (hunting.bowAim.draw.drawing || hunting.bowAim.share > 0.3)) {
     hideActionSector(); return;
   }
   if (!IA.ActionSector.shown({
     tool: tool, owned: !!S.tools[tool], mode: S.mode,
-    swimming: S.swimming, diving: S.diving, climbing: !!climb,
+    swimming: S.swimming, diving: S.diving, climbing: !!climbing.climb,
     resting: S.resting, sleeping: S.sleeping, dialogOpen: dialogOpen
   })) { hideActionSector(); return; }
   var reach = IA.ActionSector.reach(tool);
@@ -5788,7 +5813,7 @@ var inventory = new IA.Inventory(S), toolBelt = new IA.ToolBelt(S);
 var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [], fishTraps = [];
 var workshops = IA.Workshops.create(THREE, {
   S: S, groundH: groundH, groundBaseY: groundBaseY, mat: mat, clad: clad, waterLook: waterLook,
-  builtStoneMaterial: builtStoneMaterial, isNight: isNight, raise: raise
+  builtStoneMaterial: builtStoneMaterial, isNight: isNight, raise: (...args) => home.raise(...args)
 });
 /** Everything that was built or dug, without the pieces of modular bases. */
 function everyBuilding() { return [].concat(huts, mats, beds, wells, cabinets, campfires, holes, workshops.all()); }
@@ -5810,9 +5835,9 @@ function partBlocked(x, z, y, radius) {
   if (why || y > groundH(x, z) + 3.5) return why;
   if (wrecks.some(function (w) { return Math.hypot(w.x - x, w.z - z) < radius + 4.8; })) return "Zu nah am Bootswrack.";
   if (huts.some(function (h) { return Math.hypot(h.x - x, h.z - z) < radius + Math.max(h.w, h.d) * 0.62; }) ||
-      anyNear(campfires, spot, radius + 1.6) || anyNear(wells, spot, radius + 1.6) || anyNear(workshops.all(), spot, radius + 1.6)) return "Zu nah an einem anderen Bauwerk.";
-  if (anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return "Hier stehen Möbel im Weg.";
-  if (anyNear(holes.filter(function (h) { return !IA.PitRules.isPatch(h); }), spot, radius + 1.2)) return "Hier ist eine Grube im Weg.";
+      pits.anyNear(campfires, spot, radius + 1.6) || pits.anyNear(wells, spot, radius + 1.6) || pits.anyNear(workshops.all(), spot, radius + 1.6)) return "Zu nah an einem anderen Bauwerk.";
+  if (pits.anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return "Hier stehen Möbel im Weg.";
+  if (pits.anyNear(holes.filter(function (h) { return !IA.PitRules.isPatch(h); }), spot, radius + 1.2)) return "Hier ist eine Grube im Weg.";
   for (var n = 0; n < 9; n++) {
     var old = places.boxes.some(x + (n % 3 - 1) * 1.4, z + (Math.floor(n / 3) - 1) * 1.4, function (b, lx, lz) { return !b.piece && Math.abs(lx) < b.hx && Math.abs(lz) < b.hz; });
     if (old) return "Zu nah an altem Gemäuer.";
@@ -5884,946 +5909,17 @@ function animalHomes() {
 }
 
 /** Puts a finished model into the world: what stands of its kind, and how wide it is in the way. */
-function raise(made, list, radius) {
-  if (photoScans) photoScans.surfaces.dress(THREE, made.group);
-  scene.add(made.group);
-  if (radius) addCollider(made.x, made.z, radius, true);
-  list.push(made);
-  return made;
-}
-/** Ash, stones and logs of a campfire, without the fire. */
-function campfireModel(x, z) {
-  var g = new THREE.Group();
-  var y = groundH(x, z), rnd = mulberry(Math.round(x * 10) * 7919 + Math.round(z * 10));
-  var ash = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20),
-    new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1 }));
-  ash.rotation.x = -Math.PI / 2;
-  ash.position.y = 0.045;
-  ash.receiveShadow = true;
-  g.add(ash);
-  for (var k = 0; k < 9; k++) {
-    var a = (k / 9) * Math.PI * 2;
-    var s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.30 + rnd() * 0.14, 0),
-      boulderMaterials()[k % boulderMaterials().length]);
-    s.position.set(Math.cos(a) * 1.05, 0.2, Math.sin(a) * 1.05);
-    s.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-    s.castShadow = true; g.add(s);
-  }
-  for (var l = 0; l < 5; l++) {
-    var log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 7), clad("wood", mat(0x5f4128, 1, true)));
-    var la = (l / 5) * Math.PI * 2;
-    log.position.set(Math.cos(la) * 0.38, 0.30, Math.sin(la) * 0.38);
-    log.rotation.set(Math.sin(la) * 0.85, 0, Math.cos(la) * 0.85);
-    log.castShadow = true; g.add(log);
-  }
-  g.position.set(x, y - 0.03, z);
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
-    groundNormal(x, z).clone());
-  return { x: x, z: z, group: g };
-}
-function buildCampfire(x, z) {
-  var made = campfireModel(x, z), g = made.group;
-  /* The fire itself: layered shader flames, ember bed, charred log
-     ends, sparks and smoke (campfire-model.js). The seed comes from
-     the spot, so a restored fire burns like the one that was saved,
-     and two campfires never flicker in step. */
-  var fireSeed = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-  var fire = IA.CampfireModel.create(THREE, {
-    quality: atmosphere.quality, software: softwareRenderer,
-    seed: fireSeed, softTexture: softSprite,
-    reducedMotion: reducedMotion
-  });
-  g.add(fire.group);
-  var light = new THREE.PointLight(0xff8c3a, 0, 26, 1.6);
-  light.position.y = 1.6; g.add(light);
-  made.fire = fire; made.light = light;
-  return raise(made, campfires, 1.25);
-}
-
-/* Hut/house: walk-in gabled building, floor on a slope-proof foundation. */
-var HUT = { w: 8.6, d: 7.4, wallH: 3.6, doorW: 2.0, doorH: 2.95 };
-var HOUSE = { w: 11.6, d: 9.8, wallH: 4.4, doorW: 2.4, doorH: 3.5 };
-function hutModel(x, z, rotY, kind) {
-  kind = kind === "house" ? "house" : "hut";
-  var D = kind === "house" ? HOUSE : HUT;
-  var g = new THREE.Group();
-  /* Floor height: highest terrain point in the footprint plus a little; foundation stays buried downhill. */
-  var maxH = -Infinity, minH = Infinity;
-  for (var sx = -2; sx <= 2; sx++) {
-    for (var sz = -2; sz <= 2; sz++) {
-      var lx = sx * D.w / 4, lz = sz * D.d / 4;
-      var wx = x + lx * Math.cos(rotY) + lz * Math.sin(rotY);
-      var wz = z - lx * Math.sin(rotY) + lz * Math.cos(rotY);
-      var th = groundH(wx, wz);
-      if (th > maxH) maxH = th;
-      if (th < minH) minH = th;
-    }
-  }
-  var floorY = maxH + 0.12;
-  var isHouse = kind === "house";
-  var postM = clad("wood", mat(isHouse ? 0x5f4128 : 0x75543a, 1, true));
-  var plankM = clad("wood", mat(isHouse ? 0xe6d9bd : 0x9a7448, 1, true));
-  var plankM2 = clad("wood", mat(isHouse ? 0xdccdaa : 0x8a6544, 1, true));
-  var thatchM = clad(isHouse ? "clay" : "thatch", new THREE.MeshStandardMaterial({ color: isHouse ? 0x9a4a38 : 0xc2a15a, roughness: 1, flatShading: true, transparent: true }));
-  var thatchM2 = clad(isHouse ? "clay" : "thatch", new THREE.MeshStandardMaterial({ color: isHouse ? 0x843c2e : 0xae8c48, roughness: 1, flatShading: true, transparent: true }));
-  var gableM = clad("wood", new THREE.MeshStandardMaterial({ color: isHouse ? 0xe6d9bd : 0x8a6544, roughness: 1, flatShading: true, transparent: true }));
-  var FLOOR = 0.24;               /* Local floor top edge. */
-  var wallTop = FLOOR + D.wallH;
-  var hw = D.w / 2, hd = D.d / 2;
-
-  /* Foundation and wooden floor. */
-  var slabH = (floorY - minH) + 1.6;
-  var slab = new THREE.Mesh(new THREE.BoxGeometry(D.w + 0.5, slabH, D.d + 0.5),
-    builtStoneMaterial(0x7d7668, 0.35));
-  slab.position.y = FLOOR - 0.06 - slabH / 2;
-  slab.castShadow = true; slab.receiveShadow = true; g.add(slab);
-  for (var fp = 0; fp < 8; fp++) {
-    var floorPlank = new THREE.Mesh(new THREE.BoxGeometry(D.w, 0.07, D.d / 8 - 0.04), fp % 2 ? plankM : plankM2);
-    floorPlank.position.set(0, FLOOR - 0.035, -hd + (fp + 0.5) * D.d / 8);
-    floorPlank.receiveShadow = true; g.add(floorPlank);
-  }
-  /* Corner posts. */
-  [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(function (c) {
-    var post = new THREE.Mesh(new THREE.BoxGeometry(0.36, D.wallH, 0.36), postM);
-    post.position.set(c[0], FLOOR + D.wallH / 2, c[1]);
-    post.castShadow = true; g.add(post);
-  });
-  /* Back wall of planks. */
-  var backCount = 10, backW = D.w / backCount;
-  for (var b = 0; b < backCount; b++) {
-    var back = new THREE.Mesh(new THREE.BoxGeometry(backW - 0.05, D.wallH, 0.16), b % 2 ? plankM : plankM2);
-    back.position.set(-hw + (b + 0.5) * backW, FLOOR + D.wallH / 2, -hd);
-    back.castShadow = true; g.add(back);
-  }
-  /* Side walls. */
-  [-hw, hw].forEach(function (wx2) {
-    var sideCount = 9, sideW = D.d / sideCount;
-    for (var b2 = 0; b2 < sideCount; b2++) {
-      var side = new THREE.Mesh(new THREE.BoxGeometry(0.16, D.wallH, sideW - 0.05), b2 % 2 ? plankM2 : plankM);
-      side.position.set(wx2, FLOOR + D.wallH / 2, -hd + (b2 + 0.5) * sideW);
-      side.castShadow = true; g.add(side);
-    }
-  });
-  /* Front wall with door opening in the middle. */
-  var frontSeg = (D.w - D.doorW) / 2;
-  [-1, 1].forEach(function (s) {
-    var count = 4, pw = frontSeg / count;
-    for (var b3 = 0; b3 < count; b3++) {
-      var front = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.05, D.wallH, 0.16), b3 % 2 ? plankM : plankM2);
-      front.position.set(s * (D.doorW / 2 + (b3 + 0.5) * pw), FLOOR + D.wallH / 2, hd);
-      front.castShadow = true; g.add(front);
-    }
-    /* Door posts. */
-    var doorPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, D.doorH, 0.28), postM);
-    doorPost.position.set(s * (D.doorW / 2 + 0.06), FLOOR + D.doorH / 2, hd);
-    doorPost.castShadow = true; g.add(doorPost);
-  });
-  /* Lintel above the door. */
-  var lintelH = D.wallH - D.doorH;
-  var lintel = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 0.36, lintelH, 0.18), postM);
-  lintel.position.set(0, FLOOR + D.doorH + lintelH / 2, hd);
-  lintel.castShadow = true; g.add(lintel);
-  /* Ramp in front of the door down into the terrain. */
-  var doorGround = groundH(x + Math.sin(rotY) * (hd + 1.7), z + Math.cos(rotY) * (hd + 1.7));
-  var rampDrop = Math.max(0.12, floorY - doorGround);
-  var rampLen = 1.7;
-  var ramp = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 0.3, 0.14, Math.hypot(rampLen, rampDrop) + 0.3), plankM2);
-  ramp.position.set(0, FLOOR - rampDrop / 2, hd + rampLen / 2);
-  ramp.rotation.x = Math.atan2(rampDrop, rampLen);
-  ramp.castShadow = true; ramp.receiveShadow = true; g.add(ramp);
-
-  /* Gabled roof: eaves low outside, ridge high in the middle. */
-  var eaveY = wallTop + 0.06, eaveZ = hd + 0.6, ridgeY = wallTop + (isHouse ? 2.9 : 2.2);
-  var slopeDy = ridgeY - eaveY, slopeDz = eaveZ;
-  var slopeLen = Math.hypot(slopeDy, slopeDz);
-  var slopeAng = Math.atan2(slopeDy, slopeDz);
-  var roofGroup = new THREE.Group();
-  [-1, 1].forEach(function (s) {
-    var panel = new THREE.Mesh(new THREE.BoxGeometry(D.w + 1.1, 0.22, slopeLen + 0.25), s > 0 ? thatchM : thatchM2);
-    panel.position.set(0, (eaveY + ridgeY) / 2, s * eaveZ / 2);
-    panel.rotation.x = s * slopeAng;
-    panel.castShadow = true;
-    panel.renderOrder = 1;
-    /* Straw rows lie exactly on the roof face. */
-    for (var r2 = 0; r2 < 5; r2++) {
-      var strip = new THREE.Mesh(new THREE.BoxGeometry(D.w + 1.12, 0.09, 0.72), r2 % 2 ? thatchM2 : thatchM);
-      strip.position.set(0, 0.15, -slopeLen / 2 + 0.55 + r2 * (slopeLen - 0.9) / 4);
-      strip.renderOrder = 1;
-      panel.add(strip);
-    }
-    roofGroup.add(panel);
-  });
-  /* Ridge beam exactly on the roof peak. */
-  var ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, D.w + 1.25, 9), postM);
-  ridge.rotation.z = Math.PI / 2;
-  ridge.position.set(0, ridgeY + 0.10, 0);
-  ridge.castShadow = true;
-  roofGroup.add(ridge);
-  /* Gable triangles close the ends. */
-  var gableShape = new THREE.Shape();
-  gableShape.moveTo(-hd, 0); gableShape.lineTo(hd, 0); gableShape.lineTo(0, ridgeY - wallTop);
-  gableShape.closePath();
-  [-1, 1].forEach(function (s) {
-    var gable = new THREE.Mesh(new THREE.ExtrudeGeometry(gableShape, { depth: 0.18, bevelEnabled: false }), gableM);
-    gable.rotation.y = Math.PI / 2;
-    gable.position.set(s * hw - 0.09, wallTop, 0);
-    gable.castShadow = true;
-    gable.renderOrder = 1;
-    roofGroup.add(gable);
-  });
-  g.add(roofGroup);
-
-  /* Furniture: bed, table, crate, lantern. */
-  var bed = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 3.3), clad("cloth", mat(0x4c9448, 1, true)));
-  bed.position.set(-hw + 1.25, FLOOR + 0.25, -hd + 2.1); bed.castShadow = true; g.add(bed);
-  var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 0.8), clad("cloth", mat(0xf0e7d3, 1)));
-  pillow.position.set(-hw + 1.25, FLOOR + 0.62, -hd + 0.85); g.add(pillow);
-  var tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.3), plankM);
-  tableTop.position.set(hw - 1.9, FLOOR + 1.15, -hd + 1.6); tableTop.castShadow = true; g.add(tableTop);
-  [[-0.95, -0.5], [0.95, -0.5], [-0.95, 0.5], [0.95, 0.5]].forEach(function (c) {
-    var leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 0.14), postM);
-    leg.position.set(hw - 1.9 + c[0], FLOOR + 0.55, -hd + 1.6 + c[1]); g.add(leg);
-  });
-  var crate = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), plankM2);
-  crate.position.set(hw - 1.15, FLOOR + 0.53, hd - 1.3);
-  crate.rotation.y = 0.4; crate.castShadow = true; g.add(crate);
-  var lantern = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8),
-    new THREE.MeshBasicMaterial({ color: 0xffc95e }));
-  lantern.position.set(0, wallTop + 0.9, 0); g.add(lantern);
-  var lanternCord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 5), postM);
-  lanternCord.position.set(0, wallTop + 1.55, 0); g.add(lanternCord);
-
-  if (isHouse) {
-    /* Windows with warm light and wooden frames. */
-    var winM = new THREE.MeshStandardMaterial({
-      color: 0xffd98a, emissive: 0xffa63e, emissiveIntensity: 0.85, roughness: 0.4 });
-    function windowAt(wx3, wz3, rotY3) {
-      var wg = new THREE.Group();
-      var frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.55, 0.12), postM);
-      frame.castShadow = true;
-      wg.add(frame);
-      var glass = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.32, 0.14), winM);
-      wg.add(glass);
-      var crossV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.32, 0.16), postM);
-      wg.add(crossV);
-      var crossH = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.07, 0.16), postM);
-      wg.add(crossH);
-      wg.position.set(wx3, FLOOR + 2.35, wz3);
-      wg.rotation.y = rotY3;
-      g.add(wg);
-    }
-    windowAt(-hw + 2.2, hd + 0.03, 0);
-    windowAt(hw - 2.2, hd + 0.03, 0);
-    windowAt(-hw - 0.03, 0, -Math.PI / 2);
-    windowAt(hw + 0.03, 0, Math.PI / 2);
-    windowAt(0, -hd - 0.03, Math.PI);
-    /* Chimney on the roof. */
-    var chimney = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.4, 0.95),
-      builtStoneMaterial(0x8d7a6a, 0.18));
-    chimney.position.set(hw - 2.4, ridgeY + 0.7, 0);
-    chimney.castShadow = true;
-    g.add(chimney);
-    var chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.28, 1.25),
-      builtStoneMaterial(0x6d5a4a, 0.18));
-    chimneyCap.position.set(hw - 2.4, ridgeY + 2.5, 0);
-    g.add(chimneyCap);
-    /* Porch posts and step in front of the door. */
-    [-1, 1].forEach(function (sgn) {
-      var porchPost = new THREE.Mesh(new THREE.BoxGeometry(0.26, D.doorH + 0.5, 0.26), postM);
-      porchPost.position.set(sgn * (D.doorW / 2 + 1.15), FLOOR + (D.doorH + 0.5) / 2, hd + 1.85);
-      porchPost.castShadow = true;
-      g.add(porchPost);
-    });
-    var porchRoof = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 3.1, 0.16, 2.3), thatchM);
-    porchRoof.position.set(0, FLOOR + D.doorH + 0.62, hd + 1.0);
-    porchRoof.rotation.x = 0.24;
-    porchRoof.castShadow = true;
-    porchRoof.renderOrder = 1;
-    g.add(porchRoof);
-    /* Rug inside. */
-    var rug = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 2.6), clad("cloth", mat(0xa83a3a, 1)));
-    rug.position.set(0.4, FLOOR + 0.03, 0.4);
-    rug.receiveShadow = true;
-    g.add(rug);
-  }
-  g.position.set(x, floorY - FLOOR, z);
-  g.rotation.y = rotY;
-  var shelter = {
-    x: x, z: z, rot: rotY, floorY: floorY, group: g, kind: kind,
-    w: D.w, d: D.d, wallH: D.wallH, doorW: D.doorW, doorH: D.doorH,
-    roofRise: isHouse ? 2.9 : 2.2,
-    roofMats: [thatchM, thatchM2, gableM], roofFade: 1
-  };
-  return shelter;
-}
-function buildHut(x, z, rotY, kind) { return raise(hutModel(x, z, rotY, kind), huts, 0); }
-/* World-to-hut coordinates (and back). */
-function hutLocal(h, px, pz) {
-  var dx = px - h.x, dz = pz - h.z;
-  var c = Math.cos(h.rot), s = Math.sin(h.rot);
-  return { lx: dx * c - dz * s, lz: dx * s + dz * c };
-}
-function hutInside(h, px, pz, pad) {
-  var p = hutLocal(h, px, pz);
-  var m = pad || 0;
-  return Math.abs(p.lx) < h.w / 2 + m && Math.abs(p.lz) < h.d / 2 + m;
-}
-function playerInHut() {
-  for (var i = 0; i < huts.length; i++) {
-    if (S.py < huts[i].floorY + huts[i].wallH - 0.3 && hutInside(huts[i], S.px, S.pz, 0.2)) return huts[i];
-  }
-  return null;
-}
-/* Ground height through huts: floor inside, roof surface on top. */
-function hutGroundAt(px, pz, py) {
-  var best = -Infinity;
-  for (var i = 0; i < huts.length; i++) {
-    var h = huts[i];
-    var p = hutLocal(h, px, pz);
-    if (Math.abs(p.lx) > h.w / 2 + 0.5 || Math.abs(p.lz) > h.d / 2 + 0.5) continue;
-    var eaveAbove = h.wallH + 0.06;
-    var roofY = h.floorY + eaveAbove + (1 - Math.min(Math.abs(p.lz), h.d / 2 + 0.6) / (h.d / 2 + 0.6)) * h.roofRise + 0.15;
-    var cand = py > roofY - 0.7 ? roofY : h.floorY;
-    if (cand > best) best = cand;
-  }
-  return best;
-}
-/* What the player's feet stand on: ground, pits and their heaps, hut floors
-   and the sand inside a stranded boat. */
-function standingHeight(x, z, y) {
-  var h = bankedGroundH(x, z), inside = y == null ? null : places.floorAt(x, z, y);
-  /* A cave floor lies below the terrain, a deck above it. */
-  if (inside !== null && (inside > h || places.caveAt(x, z, y))) return inside;
-  var rockTop = y == null ? null : raisedFloorAt(x, z, y);
-  if (rockTop !== null) return Math.max(h, rockTop);
-  for (var i = 0; i < holes.length; i++) {
-    var hole = holes[i], dx = x - hole.x, dz = z - hole.z;
-    if (hole.pit && dx * dx + dz * dz < 6) h += hole.pit.userData.heightAt(dx, dz);
-  }
-  wrecks.forEach(function (w) { h = Math.max(h, w.floorAt(x, z)); });
-  var stone = y == null ? null : stoneFloorAt(x, z, y);
-  return Math.max(h, hutGroundAt(x, z, y), stone === null ? h : stone);
-}
-/* Wall collision as segments with a door gap. */
-function hutWalls(h) {
-  var hw2 = h.w / 2, hd2 = h.d / 2;
-  return [
-    [-hw2, -hd2, hw2, -hd2],
-    [-hw2, -hd2, -hw2, hd2],
-    [hw2, -hd2, hw2, hd2],
-    [-hw2, hd2, -h.doorW / 2, hd2],
-    [h.doorW / 2, hd2, hw2, hd2]
-  ];
-}
-function collideHutWalls(px, pz) {
-  for (var i = 0; i < huts.length; i++) {
-    var h = huts[i];
-    if (Math.hypot(px - h.x, pz - h.z) > Math.max(h.w, h.d) * 0.85 + 2) continue;
-    if (S.py > h.floorY + h.wallH - 0.3) continue;   /* on the roof */
-    var p = hutLocal(h, px, pz);
-    var lx = p.lx, lz = p.lz, moved = false;
-    var walls = hutWalls(h);
-    for (var w = 0; w < walls.length; w++) {
-      var seg = walls[w];
-      var vx = seg[2] - seg[0], vz = seg[3] - seg[1];
-      var t = ((lx - seg[0]) * vx + (lz - seg[1]) * vz) / (vx * vx + vz * vz);
-      t = clamp(t, 0, 1);
-      var cx = seg[0] + vx * t, cz = seg[1] + vz * t;
-      var dx = lx - cx, dz = lz - cz;
-      var d = Math.hypot(dx, dz), min = 0.52;
-      if (d < min) {
-        if (d < 0.001) { dx = 0; dz = 1; d = 1; }
-        lx = cx + dx / d * min;
-        lz = cz + dz / d * min;
-        moved = true;
-      }
-    }
-    if (moved) {
-      var c = Math.cos(h.rot), s = Math.sin(h.rot);
-      px = h.x + lx * c + lz * s;
-      pz = h.z - lx * s + lz * c;
-    }
-  }
-  return { x: px, z: pz };
-}
-/* Sleeping mat of bound reeds; every stalk follows the ground. */
-var reedMatMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-function matModel(x, z, rotY, floor) {
-  var y = floor != null ? floor : groundH(x, z), c = Math.cos(rotY), sn = Math.sin(rotY);
-  var shape = IA.ReedMat.build(function (lx, lz) { return floor != null ? 0 : groundH(x + lx * c + lz * sn, z - lx * sn + lz * c) - y; },
-    Math.round(Math.abs(x * 13 + z * 7)) + 1);
-  var g = new THREE.Mesh(IA.MeshTools.bufferGeometry(THREE, { position: shape.position, normal: shape.normal, color: shape.color }, shape.index),
-    reedMatMaterial);
-  g.castShadow = g.receiveShadow = true;
-  g.position.set(x, y + 0.015, z);
-  g.rotation.y = rotY;
-  var m = { x: x, z: z, y: floor, rot: rotY, group: g, kind: "mat" };
-  return m;
-}
-function buildMat(x, z, rotY, floor) { return raise(matModel(x, z, rotY, floor), mats, 0); }
-/* Bed: frame, mattress, blanket, pillow, headboard; platform levels the slope. */
-function bedModel(x, z, rotY, floor) {
-  var g = new THREE.Group();
-  var frameM = clad("wood", mat(0x75543a, 1, true));
-  var standY = floor != null ? floor : groundH(x, z);
-  var baseY = floor != null ? floor + 0.7 : groundBaseY(x, z, 1.5);
-  var topY = standY + 0.62;
-  var platform = new THREE.Mesh(new THREE.BoxGeometry(1.9, topY - baseY + 0.7, 3.1), clad("wood", mat(0x8a6544, 1, true)));
-  platform.position.y = (topY - 0.32 + baseY - 0.7) / 2 - standY;
-  platform.castShadow = true; platform.receiveShadow = true;
-  g.add(platform);
-  var mattress = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.30, 2.9), clad("cloth", mat(0xe8e0cc, 1)));
-  mattress.position.y = 0.62;
-  mattress.castShadow = true; mattress.receiveShadow = true;
-  g.add(mattress);
-  var blanket = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.16, 1.95), clad("cloth", mat(0x3e7a8a, 1)));
-  blanket.position.set(0, 0.80, 0.42);
-  blanket.castShadow = true;
-  g.add(blanket);
-  var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.62), clad("cloth", mat(0xffffff, 1)));
-  pillow.position.set(0, 0.86, -1.02);
-  pillow.castShadow = true;
-  g.add(pillow);
-  var headboard = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.25, 0.16), frameM);
-  headboard.position.set(0, 0.95, -1.52);
-  headboard.castShadow = true;
-  g.add(headboard);
-  [[-0.85, -1.45], [0.85, -1.45], [-0.85, 1.45], [0.85, 1.45]].forEach(function (c) {
-    var post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.15, 8), frameM);
-    post.position.set(c[0], 0.55, c[1]);
-    post.castShadow = true;
-    g.add(post);
-    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.10, 9, 8), frameM);
-    knob.position.set(c[0], 1.16, c[1]);
-    g.add(knob);
-  });
-  g.position.set(x, standY, z);
-  g.rotation.y = rotY;
-  var b = { x: x, z: z, rot: rotY, group: g, kind: "bed", y: floor };
-  return b;
-}
-function buildBed(x, z, rotY, floor) { return raise(bedModel(x, z, rotY, floor), beds, 1.45); }
-function wellModel(x, z, rotY) {
-  var gy = groundH(x, z);
-  var baseY = groundBaseY(x, z, 1.7);
-  var g = new THREE.Group();
-  g.position.set(x, gy, z);
-  g.rotation.y = rotY;
-  var stoneMat = builtStoneMaterial(0x8d979f, 0.75),
-    stoneDark = builtStoneMaterial(0x6e7a82, 0.75);
-  var woodMat = clad("wood", mat(0x7c4a26)), woodDark = clad("wood", mat(0x5f4128));
-  /* Foundation below the lowest point of the footprint. */
-  var foundH = Math.max(0.55, gy - baseY + 0.55);
-  var found = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 2.0, foundH, 14), stoneDark);
-  found.position.y = (baseY - gy) + foundH / 2 - 0.3;
-  found.receiveShadow = true;
-  g.add(found);
-  /* Stone ring of individual stones, two rows. */
-  for (var ring = 0; ring < 2; ring++) {
-    for (var k = 0; k < 11; k++) {
-      var a = (k / 11) * Math.PI * 2 + ring * 0.28;
-      var st = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.44, 0.52),
-        (k + ring) % 3 ? stoneMat : stoneDark);
-      st.position.set(Math.cos(a) * 1.3, 0.26 + ring * 0.45, Math.sin(a) * 1.3);
-      st.rotation.y = -a + Math.PI / 2;
-      st.castShadow = true; st.receiveShadow = true;
-      g.add(st);
-    }
-  }
-  var rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.15, 8, 24), stoneMat);
-  rim.rotation.x = Math.PI / 2; rim.position.y = 0.95; rim.castShadow = true;
-  g.add(rim);
-  /* Dark shaft with visible water. */
-  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.14, 0.95, 18, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x2c2f30, roughness: 1, side: THREE.BackSide }));
-  shaft.position.y = 0.5;
-  g.add(shaft);
-  var water = new THREE.Mesh(new THREE.CircleGeometry(1.14, 24), waterLook.basin);
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = 0.68;
-  water.renderOrder = 2;
-  g.add(water);
-  /* Posts, winch, roof, rope and bucket. */
-  [-1.5, 1.5].forEach(function (px) {
-    var post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 2.8, 8), woodMat);
-    post.position.set(px, 1.4, 0); post.castShadow = true;
-    g.add(post);
-  });
-  var axle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.2, 8), woodDark);
-  axle.rotation.z = Math.PI / 2; axle.position.y = 2.4; axle.castShadow = true;
-  g.add(axle);
-  var crank = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), woodDark);
-  crank.position.set(1.72, 2.2, 0); crank.rotation.x = 0.5;
-  g.add(crank);
-  [-1, 1].forEach(function (side) {
-    var roof = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.12, 1.75), clad("wood", mat(0x8a4f35)));
-    roof.position.set(0, 3.12, side * 0.66);
-    roof.rotation.x = side * -0.62;
-    roof.castShadow = true;
-    g.add(roof);
-  });
-  var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 5), clad("thatch", mat(0xcbb58a)));
-  rope.position.y = 1.9;
-  g.add(rope);
-  var bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.24, 0.44, 10, 1, true),
-    clad("wood", new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide })));
-  bucket.position.y = 1.18; bucket.castShadow = true;
-  g.add(bucket);
-  var bucketWater = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), waterLook.basin);
-  bucketWater.rotation.x = -Math.PI / 2; bucketWater.position.y = 1.34; bucketWater.renderOrder = 2;
-  g.add(bucketWater);
-  var well = { x: x, z: z, rot: rotY, group: g, kind: "well" };
-  return well;
-}
-function buildWell(x, z, rotY) { return raise(wellModel(x, z, rotY), wells, 1.6); }
-/** Close enough to the sea to fetch seawater for the salt pan. */
-function nearSea() {
-  return shoreDistance(S.px, S.pz) < 32;
-}
-/** Where the player stands, for recipes that need a workplace. */
-function craftContext() {
-  var context = { inv: S.inv, nearFire: !!nearCampfire(), nearSea: nearSea() };
-  workshops.KINDS.forEach(function (kind) { context["near" + kind.charAt(0).toUpperCase() + kind.slice(1)] = !!workshops.near(kind); });
-  return context;
-}
-
-/**
- * Fish trap ("Fischreuse"): a woven basket of branch ribs and reed
- * rings with a funnel mouth, laid on the bed in shallow water. A
- * stake and a red-and-white buoy on a rope mark it at the surface
- * so it can be found again; caught fish show inside the basket.
- * It fishes passively (IA.FishTrapRules) until emptied with E.
- */
-function buildFishTrap(state) {
-  var gy = groundH(state.x, state.z);
-  var wl = waterLevelAt(state.x, state.z);
-  var g = new THREE.Group();
-  g.position.set(state.x, gy, state.z);
-  g.rotation.y = state.rot || 0;
-  var ribMat = clad("wood", mat(0x7c4a26, 0.95, true)),
-    reedMat = clad("thatch", mat(0xc9a862, 1, true)), reedDark = clad("thatch", mat(0xa07f42, 1, true));
-  /* Woven basket: reed rings narrowing to the back, branch ribs. */
-  var rings = [[0.52, 0.18], [0.5, 0.42], [0.44, 0.66], [0.36, 0.88], [0.26, 1.05]];
-  rings.forEach(function (ring, ri) {
-    var hoop = new THREE.Mesh(new THREE.TorusGeometry(ring[0], 0.045, 7, 18),
-      ri % 2 ? reedDark : reedMat);
-    hoop.rotation.x = Math.PI / 2;
-    hoop.position.y = ring[1];
-    hoop.castShadow = true;
-    g.add(hoop);
-  });
-  for (var rib = 0; rib < 12; rib++) {
-    var a = (rib / 12) * Math.PI * 2;
-    var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1.15, 6), ribMat);
-    stick.position.set(Math.cos(a) * 0.42, 0.58, Math.sin(a) * 0.42);
-    stick.rotation.z = Math.cos(a) * 0.24;
-    stick.rotation.x = -Math.sin(a) * 0.24;
-    stick.castShadow = true;
-    g.add(stick);
-  }
-  var base = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.12, 14), reedDark);
-  base.position.y = 0.08;
-  base.castShadow = true; base.receiveShadow = true;
-  g.add(base);
-  /* Funnel mouth on top: fish swim in, the weave keeps them. */
-  var funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.3, 0.42, 12, 1, true),
-    clad("thatch", new THREE.MeshStandardMaterial({ color: 0xc9a862, roughness: 1,
-      side: THREE.DoubleSide })));
-  funnel.position.y = 1.12;
-  g.add(funnel);
-  /* Caught fish inside, shown by count. */
-  var catchFish = [];
-  var fishMat = mat(0x7fa8b8, 0.55, true), crabMat = mat(0xc47a45, 0.85, true);
-  for (var fi = 0; fi < IA.FishTrapRules.MAX_CATCH; fi++) {
-    var fish = new THREE.Mesh(new THREE.SphereGeometry(0.17, 9, 7),
-      fi === 3 ? crabMat : fishMat);
-    fish.scale.set(1.7, 0.55, 0.5);
-    fish.position.set(Math.cos(fi * 1.9) * 0.2, 0.3 + fi * 0.13,
-      Math.sin(fi * 1.9) * 0.2);
-    fish.rotation.y = fi * 1.9;
-    fish.visible = false;
-    g.add(fish);
-    catchFish.push(fish);
-  }
-  /* Stake and buoy above the surface: the visible marker. */
-  var surfaceY = Math.max(0.9, wl - gy);
-  var stake = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, surfaceY + 0.85, 7), ribMat);
-  stake.position.set(0.72, (surfaceY + 0.85) / 2 - 0.1, 0.3);
-  stake.rotation.z = 0.07;
-  stake.castShadow = true;
-  g.add(stake);
-  var buoy = new THREE.Group();
-  var floatLow = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.16, 10),
-    mat(0xc23b2e, 0.8, true));
-  floatLow.position.y = -0.05;
-  buoy.add(floatLow);
-  var floatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.18, 10),
-    mat(0xf4ead2, 0.85, true));
-  floatTop.position.y = 0.12;
-  floatTop.castShadow = true;
-  buoy.add(floatTop);
-  buoy.position.set(0.35, surfaceY + 0.04, 0.15);
-  g.add(buoy);
-  var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, surfaceY, 5),
-    clad("thatch", mat(0xcbb58a, 1, true)));
-  rope.position.set(0.3, surfaceY / 2 + 0.35, 0.13);
-  rope.rotation.z = 0.1;
-  g.add(rope);
-  if (photoScans) photoScans.surfaces.dress(THREE, g);
-  scene.add(g);
-  var trap = Object.assign({}, state, {
-    group: g, kind: "fishTrap", buoy: buoy, catchFish: catchFish,
-    surfaceY: surfaceY, shownCatch: -1
-  });
-  fishTraps.push(trap);
-  refreshFishTrapVisual(trap);
-  return trap;
-}
-function refreshFishTrapVisual(trap) {
-  var total = IA.FishTrapRules.totalCatch(trap);
-  if (trap.shownCatch === total) return;
-  trap.shownCatch = total;
-  trap.catchFish.forEach(function (fish, i) { fish.visible = i < total; });
-}
-var fishTrapTimer = 0;
-function updateFishTraps(dt) {
-  fishTrapTimer -= dt;
-  var advance = fishTrapTimer <= 0;
-  if (advance) fishTrapTimer = 0.5;
-  fishTraps.forEach(function (trap) {
-    if (advance) {
-      IA.FishTrapRules.advance(trap, absHours());
-      refreshFishTrapVisual(trap);
-    }
-    var dx = trap.x - S.px, dz = trap.z - S.pz;
-    if (dx * dx + dz * dz > 160 * 160) return;
-    /* The buoy rides the little waves over the trap. */
-    trap.buoy.position.y = trap.surfaceY + 0.04 +
-      Math.sin(S.playTime * 1.9 + trap.x * 0.7 + trap.z) * 0.045;
-    trap.buoy.rotation.z = Math.sin(S.playTime * 1.4 + trap.z) * 0.14;
-    trap.buoy.rotation.x = Math.cos(S.playTime * 1.6 + trap.x) * 0.11;
-  });
-}
-/** Nearest laid fish trap within reach, or null. */
-function nearFishTrap() {
-  var best = null, bestD = 3.8;
-  fishTraps.forEach(function (trap) {
-    var d = Math.hypot(trap.x - S.px, trap.z - S.pz);
-    if (d < bestD) { bestD = d; best = trap; }
-  });
-  return best;
-}
-/**
- * The spot in front of the player for laying a trap, measured:
- * depth, habitat (sea or fresh) and the fish seen there. Valid
- * only in shallow water, away from other traps.
- */
-function fishTrapSpot() {
-  var heading = controlHeading();
-  var x = S.px + Math.sin(heading) * 2.4;
-  var z = S.pz + Math.cos(heading) * 2.4;
-  var depth = waterDepthAt(x, z);
-  var wl = waterLevelAt(x, z);
-  var habitat = wl > 0.05 ? "fresh" : "sea";
-  var spot = { x: x, z: z, rot: S.face, depth: depth, habitat: habitat,
-    quality: IA.FishTrapRules.canPlace(depth)
-      ? seaLife.visibleFishNear(x, z, 6.5).score : 0 };
-  spot.valid = IA.FishTrapRules.canPlace(depth) &&
-    !fishTraps.some(function (trap) {
-      return Math.hypot(trap.x - x, trap.z - z) < 4;
-    });
-  return spot;
-}
-function placeFishTrap() {
-  if (S.mode !== "playing" || S.sleeping) return;
-  if ((S.inv.fishTrap || 0) < 1) {
-    toast("Du hast keine Fischreuse dabei — flechte eine aus 4 Ästen und 4 Schilf (Taste B, Versorgung).");
-    sfx.denied();
-    return;
-  }
-  var spot = fishTrapSpot();
-  if (!spot.valid) {
-    toast(IA.FishTrapRules.canPlace(spot.depth)
-      ? "Hier liegt schon eine Reuse — lege sie ein Stück weiter aus."
-      : "Eine Fischreuse gehört ins Flachwasser: Stelle dich ans Ufer von Meer, Fluss oder See und schaue aufs Wasser, etwa knie- bis hüfttief.");
-    sfx.denied();
-    return;
-  }
-  S.inv.fishTrap -= 1;
-  var trap = buildFishTrap(IA.FishTrapRules.lay(spot, absHours()));
-  recordDiscovery("milestone", "fishTrap", "Fischreuse ausgelegt");
-  sfx.splash();
-  toast(spot.quality > 1.2
-    ? "Fischreuse ausgelegt — hier sind Fische zu sehen, das wird sich lohnen. Schwimmer und Stange markieren die Stelle; mit E leerst du sie später."
-    : spot.habitat === "sea"
-      ? "Fischreuse im Meer ausgelegt. Sie fängt von selbst Fische und Krebse — Schwimmer und Stange markieren die Stelle, mit E leerst du sie später."
-      : "Fischreuse ausgelegt. Sie fängt von selbst Fische — Schwimmer und Stange markieren die Stelle, mit E leerst du sie später.");
-  refreshHUD();
-  saveGame("action");
-  return trap;
-}
-function collectFishTrap(trap) {
-  var out = IA.FishTrapRules.collect(trap, absHours());
-  refreshFishTrapVisual(trap);
-  var total = out.fish + out.crab;
-  if (total <= 0) {
-    toast(IA.FishTrapRules.isBroken(trap)
-      ? "Die Reuse ist abgenutzt und fängt nichts mehr — repariere sie mit 2 Schilf und 1 Ast (Taste G)."
-      : "Die Reuse ist noch leer. Lass ihr ein paar Stunden Zeit — über Nacht füllt sie sich am besten.");
-    sfx.denied();
-    return;
-  }
-  S.inv.fish = (S.inv.fish || 0) + out.fish;
-  S.inv.crab = (S.inv.crab || 0) + out.crab;
-  S.totals.sea = (S.totals.sea || 0) + total;
-  S.totals.food += total;
-  sfx.splash();
-  setTimeout(function () { sfx.pickup(); }, 160);
-  if (out.fish) bumpChip("fish");
-  if (out.crab) bumpChip("crab");
-  toast("Reuse geleert: " +
-    [out.fish ? "+" + out.fish + (out.fish > 1 ? " Fische" : " Fisch") : "",
-     out.crab ? "+" + out.crab + (out.crab > 1 ? " Krebse" : " Krebs") : ""]
-      .filter(Boolean).join(", ") + "." +
-    (IA.FishTrapRules.isBroken(trap)
-      ? " Das Geflecht ist jetzt abgenutzt — repariere die Reuse mit 2 Schilf und 1 Ast (Taste G), sonst fängt sie nichts mehr."
-      : trap.durability <= 2
-        ? " Das Geflecht wird dünn (noch " + trap.durability +
-          " Leerungen) — reparieren geht mit 2 Schilf und 1 Ast (Taste G)."
-        : " Sie fischt gleich weiter."));
-  refreshHUD();
-  saveGame("action");
-}
-function repairFishTrap(trap) {
-  if (trap.durability >= IA.FishTrapRules.MAX_DURABILITY) {
-    toast("Die Reuse ist noch ganz in Ordnung.");
-    return;
-  }
-  if (!canAfford(IA.FishTrapRules.REPAIR_COST)) {
-    toast("Zum Reparieren brauchst du 2 Schilf und 1 Ast.");
-    sfx.denied();
-    return;
-  }
-  payCost(IA.FishTrapRules.REPAIR_COST);
-  IA.FishTrapRules.repair(trap);
-  sfx.build();
-  toast("Reuse repariert — das Geflecht hält wieder.");
-  refreshHUD();
-  saveGame("action");
-}
-function takeFishTrap(trap) {
-  var index = fishTraps.indexOf(trap);
-  if (index < 0) return;
-  /* Empty whatever is inside before lifting it out. */
-  var out = IA.FishTrapRules.collect(trap, absHours());
-  S.inv.fish = (S.inv.fish || 0) + out.fish;
-  S.inv.crab = (S.inv.crab || 0) + out.crab;
-  S.totals.sea = (S.totals.sea || 0) + out.fish + out.crab;
-  S.totals.food += out.fish + out.crab;
-  fishTraps.splice(index, 1);
-  scene.remove(trap.group);
-  sfx.splash();
-  if (IA.FishTrapRules.isBroken(trap)) {
-    S.inv.branch = (S.inv.branch || 0) + 2;
-    toast("Abgenutzte Reuse herausgeholt — die Äste kannst du noch brauchen (+2 Äste)." +
-      (out.fish + out.crab ? " Fang war auch drin." : ""));
-  } else {
-    S.inv.fishTrap = (S.inv.fishTrap || 0) + 1;
-    toast("Fischreuse wieder eingepackt." +
-      (out.fish + out.crab ? " Den Fang hast du gleich mitgenommen." : ""));
-  }
-  refreshHUD();
-  saveGame("action");
-}
-
-/**
- * Wooden wardrobe ("Schrank") with two hinged doors and shelves.
- * The front (+z) faces the player who built it, like the hut door.
- * A buried plinth levels the slope so the cabinet always stands
- * grounded; each cabinet owns its own CabinetStorage contents.
- */
-function cabinetModel(x, z, rotY, contents, floor) {
-  var gy = floor != null ? floor : groundH(x, z);
-  var baseY = floor != null ? floor : groundBaseY(x, z, 1.35);
-  var g = new THREE.Group();
-  g.position.set(x, gy, z);
-  g.rotation.y = rotY;
-  var woodM = clad("wood", mat(0x8a5a33, 0.92, true));
-  var woodDarkM = clad("wood", mat(0x6d4423, 0.95, true));
-  var woodLightM = clad("wood", mat(0xa06a3a, 0.92, true));
-  var innerM = clad("wood", mat(0x7a5230, 1, true));
-  var W = 2.3, H = 3.25, D = 1.15, T = 0.13;
-  /* Plinth/foundation down below the lowest footprint point. */
-  var plinthH = Math.max(0.5, gy - baseY + 0.55);
-  var plinth = new THREE.Mesh(new THREE.BoxGeometry(W + 0.22, plinthH, D + 0.22), woodDarkM);
-  plinth.position.y = (baseY - gy) + plinthH / 2 - 0.28;
-  plinth.castShadow = true; plinth.receiveShadow = true;
-  g.add(plinth);
-  /* Carcass: sides, top, bottom and back. */
-  [-1, 1].forEach(function (s) {
-    var side = new THREE.Mesh(new THREE.BoxGeometry(T, H, D), woodM);
-    side.position.set(s * (W / 2 - T / 2), 0.22 + H / 2, 0);
-    side.castShadow = true; side.receiveShadow = true;
-    g.add(side);
-  });
-  var bottom = new THREE.Mesh(new THREE.BoxGeometry(W, T, D), woodM);
-  bottom.position.y = 0.22 + T / 2;
-  bottom.castShadow = true; bottom.receiveShadow = true;
-  g.add(bottom);
-  var top = new THREE.Mesh(new THREE.BoxGeometry(W, T, D), woodM);
-  top.position.y = 0.22 + H - T / 2;
-  top.castShadow = true;
-  g.add(top);
-  var back = new THREE.Mesh(new THREE.BoxGeometry(W - T * 2, H - T * 2, 0.07), innerM);
-  back.position.set(0, 0.22 + H / 2, -D / 2 + 0.08);
-  back.receiveShadow = true;
-  g.add(back);
-  /* Cornice on top and a trim strip above the doors. */
-  var cornice = new THREE.Mesh(new THREE.BoxGeometry(W + 0.34, 0.2, D + 0.34), woodDarkM);
-  cornice.position.y = 0.22 + H + 0.1;
-  cornice.castShadow = true;
-  g.add(cornice);
-  var cornice2 = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, 0.14, D + 0.16), woodLightM);
-  cornice2.position.y = 0.22 + H + 0.27;
-  cornice2.castShadow = true;
-  g.add(cornice2);
-  /* Shelves with a few stored crates and jars for looks. */
-  var shelfYs = [0.95, 1.75, 2.55];
-  shelfYs.forEach(function (sy) {
-    var shelf = new THREE.Mesh(new THREE.BoxGeometry(W - T * 2 - 0.04, 0.09, D - 0.22), woodLightM);
-    shelf.position.set(0, sy, -0.03);
-    shelf.castShadow = true; shelf.receiveShadow = true;
-    g.add(shelf);
-  });
-  var crateCols = [0x9a7448, 0x8a6544, 0xa8834a];
-  [[-0.58, 0.62, 0.72], [0.42, 0.58, 0.66], [-0.45, 1.42, 0.62], [0.55, 2.22, 0.58]].forEach(function (c, idx) {
-    var crate = new THREE.Mesh(new THREE.BoxGeometry(c[2], 0.52, 0.62), clad("wood", mat(crateCols[idx % 3], 1, true)));
-    crate.position.set(c[0], c[1], -0.08);
-    g.add(crate);
-    var lid = new THREE.Mesh(new THREE.BoxGeometry(c[2] + 0.05, 0.07, 0.67), woodDarkM);
-    lid.position.set(c[0], c[1] + 0.29, -0.08);
-    g.add(lid);
-  });
-  [[0.62, 1.32], [-0.62, 2.12], [0.1, 2.92]].forEach(function (j) {
-    var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.44, 10), clad("clay", mat(0xb3552e, 0.85, true)));
-    jar.position.set(j[0], j[1], -0.05);
-    g.add(jar);
-    var jarLid = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 10), woodDarkM);
-    jarLid.position.set(j[0], j[1] + 0.25, -0.05);
-    g.add(jarLid);
-  });
-  /* Two hinged doors; pivot groups sit on the outer edges so the
-     doors swing open when the storage panel is shown. */
-  var doors = [];
-  [-1, 1].forEach(function (s) {
-    var pivot = new THREE.Group();
-    pivot.position.set(s * (W / 2 - T - 0.02), 0, D / 2 - 0.02);
-    var doorW = W / 2 - T - 0.04;
-    var door = new THREE.Mesh(new THREE.BoxGeometry(doorW, H - 0.34, 0.09),
-      s < 0 ? woodM : woodLightM);
-    door.position.set(-s * doorW / 2, 0.22 + H / 2, 0);
-    door.castShadow = true; door.receiveShadow = true;
-    pivot.add(door);
-    /* Recessed panel frames on each door. */
-    [1.05, 2.35].forEach(function (py) {
-      var frame = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.3, 1.05, 0.045), woodDarkM);
-      frame.position.set(-s * doorW / 2, py, 0.055);
-      pivot.add(frame);
-      var panel = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.44, 0.9, 0.05),
-        s < 0 ? woodLightM : woodM);
-      panel.position.set(-s * doorW / 2, py, 0.06);
-      pivot.add(panel);
-    });
-    /* Vertical plank grooves. */
-    for (var pg = 1; pg <= 2; pg++) {
-      var groove = new THREE.Mesh(new THREE.BoxGeometry(0.035, H - 0.5, 0.03), woodDarkM);
-      groove.position.set(-s * doorW * pg / 3, 0.22 + H / 2, 0.055);
-      pivot.add(groove);
-    }
-    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), clad("wood", mat(0x3d2c1a, 0.7)));
-    knob.position.set(-s * (doorW - 0.16), 1.72, 0.13);
-    knob.castShadow = true;
-    pivot.add(knob);
-    g.add(pivot);
-    doors.push(pivot);
-  });
-  /* Lower below a ceiling. */
-  if (floor != null) g.scale.set(0.85, 0.70, 0.85);
-  var cabinet = {
-    box: null,
-    x: x, z: z, y: floor, rot: rotY, group: g, kind: "cabinet",
-    storage: new IA.CabinetStorage(contents),
-    doors: doors, doorOpen: 0
-  };
-  return cabinet;
-}
-function buildCabinet(x, z, rotY, contents, floor) {
-  var cabinet = raise(cabinetModel(x, z, rotY, contents, floor), cabinets, floor != null ? 0 : 1.28);
-  /* In the way on its own storey only. */
-  if (floor != null) cabinet.box = places.boxes.add({ x: x, z: z, hx: 1.0, hz: 0.52, rot: rotY, y0: floor, y1: floor + 2.6 });
-  return cabinet;
-}
-/**
- * Wooden chest ("Kiste"): planks between dark battens, rope handles and a
- * lid that opens with the storage panel. Lives in the list of cabinets.
- */
-function chestModel(x, z, rotY, contents, floor) {
-  var gy = floor != null ? floor : groundH(x, z), baseY = floor != null ? floor : groundBaseY(x, z, 0.8);
-  var g = new THREE.Group(), W = 1.30, D = 0.80, H = 0.62, T = 0.06, FOOT = 0.10;
-  g.position.set(x, gy, z);
-  g.rotation.y = rotY;
-  var planks = [clad("wood", mat(0x8a5a33, 0.92, true)), clad("wood", mat(0x96622f, 0.92, true)), clad("wood", mat(0x7f5230, 0.92, true))], dark = clad("wood", mat(0x5f3d1e, 0.95, true)), iron = clad("iron", mat(0x3b3a3a, 0.6, true)), rope = clad("thatch", mat(0xc2a878, 1, true));
-  function box(parent, w, h, d, m, px, py, pz) {
-    var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    mesh.position.set(px, py, pz);
-    mesh.castShadow = mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
-  }
-  /* Runners reach down to the lowest ground under the chest. */
-  var deep = Math.max(0, gy - baseY) + 0.12;
-  [-1, 1].forEach(function (s) { box(g, 0.14, FOOT + deep, D - 0.06, dark, s * (W / 2 - 0.2), (FOOT - deep) / 2, 0); });
-  box(g, W - 0.02, T, D - 0.02, planks[2], 0, FOOT + T / 2, 0);
-  for (var row = 0; row < 3; row++) {
-    var h = H / 3, y = FOOT + (row + 0.5) * h;
-    [-1, 1].forEach(function (s) {
-      box(g, W, h - 0.012, T, planks[(row + (s > 0 ? 0 : 1)) % 3], 0, y, s * (D / 2 - T / 2));
-      box(g, T, h - 0.012, D - T * 2, planks[(row + 2) % 3], s * (W / 2 - T / 2), y, 0);
-    });
-  }
-  [-1, 1].forEach(function (s) {
-    [-1, 1].forEach(function (f) { box(g, 0.10, H, 0.035, dark, s * (W / 2 - 0.13), FOOT + H / 2, f * (D / 2 + 0.012)); });
-    var handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 6, 12, Math.PI), rope);
-    handle.position.set(s * (W / 2 + 0.018), FOOT + H * 0.66, 0);
-    handle.rotation.set(Math.PI, Math.PI / 2, 0);
-    g.add(handle);
-  });
-  /* Something to see inside: a sack and two jars. */
-  var sack = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), clad("cloth", mat(0xb59a6a, 1, true)));
-  sack.position.set(-0.28, FOOT + 0.24, 0); sack.scale.set(1, 0.85, 0.95);
-  g.add(sack);
-  [[0.16, -0.12], [0.38, 0.12]].forEach(function (q) {
-    var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.36, 10), clad("clay", mat(0xb3552e, 0.85, true)));
-    jar.position.set(q[0], FOOT + 0.24, q[1]);
-    g.add(jar);
-  });
-  /* Lid on its hinge at the back. */
-  var lid = new THREE.Group();
-  lid.position.set(0, FOOT + H + 0.005, -D / 2);
-  for (var k = 0; k < 4; k++) box(lid, W + 0.08, 0.055, (D + 0.08) / 4 - 0.01, planks[k % 3], 0, 0.028, -0.02 + (k + 0.5) * (D + 0.08) / 4);
-  [-1, 1].forEach(function (s) { box(lid, 0.10, 0.04, D + 0.09, dark, s * (W / 2 - 0.13), 0.072, D / 2 + 0.02); });
-  box(lid, 0.15, 0.17, 0.03, iron, 0, -0.03, D + 0.075);
-  g.add(lid);
-  return { box: null, x: x, z: z, y: floor, rot: rotY, group: g, kind: "chest", lid: lid, doorOpen: 0,
-    storage: new IA.CabinetStorage(contents, IA.CabinetStorage.CHEST_SLOTS) };
-}
-function buildChest(x, z, rotY, contents, floor) {
-  var chest = raise(chestModel(x, z, rotY, contents, floor), cabinets, floor != null ? 0 : 0.72);
-  if (floor != null) chest.box = places.boxes.add({ x: x, z: z, hx: 0.68, hz: 0.44, rot: rotY, y0: floor, y1: floor + 0.8 });
-  return chest;
-}
+var home = IA.HomeBuildings.create(THREE, {
+  clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene,
+  get softwareRenderer() { return softwareRenderer; }, atmosphere, mat, clad, photoScans, waterLook, addCollider, boulderMaterials,
+  builtStoneMaterial, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt, controlHeading, softSprite, places, S,
+  get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; },
+  get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, get fishTraps() { return fishTraps; },
+  workshops, get sfx() { return sfx; }, recordDiscovery, canAfford, payCost, get crafting() { return crafting; }, toast, refreshHUD, bumpChip,
+  absHours, get saving() { return saving; }
+});
 /** Cabinets and chests share one list; this is one kind of it. */
-function saveStorage(c) { return [r2(c.x), r2(c.z), r3(c.rot), c.storage.serialize()].concat(c.y != null ? r2(c.y) : []); }
+function saveStorage(c) { return [saving.r2(c.x), saving.r2(c.z), saving.r3(c.rot), c.storage.serialize()].concat(c.y != null ? saving.r2(c.y) : []); }
 function storagesOf(kind) { return cabinets.filter(function (c) { return c.kind === kind; }); }
 /** What the open or near storage is called: der Schrank, die Kiste. */
 var STORAGE_WORDS = {
@@ -7077,7 +6173,7 @@ var handSlot = null;
       initAudio();
       if (S.tools[type]) takeTool(type);
       else {
-        openBuildTab("tools");
+        buildMenu.openBuildTab("tools");
         toast(TOOLS[type].label + " hast du noch nicht — stelle das Werkzeug im Bau-Menü her (" +
           costText(TOOLS[type].cost) + ").");
       }
@@ -7313,26 +6409,26 @@ function inventoryAction(type) {
   else if (kind === "equip") { equipTool(type, true); refreshInventoryPanel(true); }
   else if (kind === "vessel") { vesselAction(); refreshInventoryPanel(true); }
   else if (kind === "layMat") { toggleInventory(false); layMat(); }
-  else if (kind === "craftMat") { toggleInventory(false); openBuildTab("furniture"); }
-  else if (kind === "craftTool") { toggleInventory(false); openBuildTab("tools"); }
-  else if (kind === "craftVessel") { toggleInventory(false); openBuildTab("supplies"); }
+  else if (kind === "craftMat") { toggleInventory(false); buildMenu.openBuildTab("furniture"); }
+  else if (kind === "craftTool") { toggleInventory(false); buildMenu.openBuildTab("tools"); }
+  else if (kind === "craftVessel") { toggleInventory(false); buildMenu.openBuildTab("supplies"); }
   else if (kind === "lightTorch") { toggleInventory(false); toggleTorch(); }
-  else if (kind === "craftTorch") { toggleInventory(false); openBuildTab("supplies"); }
-  else if (kind === "craftArrow") { toggleInventory(false); openBuildTab("supplies"); }
-  else if (kind === "craftBrick") { toggleInventory(false); openBuildTab("supplies"); }
-  else if (kind === "placeTrap") { toggleInventory(false); placeFishTrap(); }
+  else if (kind === "craftTorch") { toggleInventory(false); buildMenu.openBuildTab("supplies"); }
+  else if (kind === "craftArrow") { toggleInventory(false); buildMenu.openBuildTab("supplies"); }
+  else if (kind === "craftBrick") { toggleInventory(false); buildMenu.openBuildTab("supplies"); }
+  else if (kind === "placeTrap") { toggleInventory(false); home.placeFishTrap(); }
   else if (kind === "leanLadder") {
     toggleInventory(false);
-    var leanTree = S.nearTree, leanSpot = leanTree && treeClimbSpot(leanTree);
-    if (leanSpot && !leanSpot.surface.gear && ladderPlace(leanTree, leanSpot.surface.trunk)) leanLadder(leanTree, leanSpot.surface.trunk);
+    var leanTree = S.nearTree, leanSpot = leanTree && climbing.treeClimbSpot(leanTree);
+    if (leanSpot && !leanSpot.surface.gear && climbing.ladderPlace(leanTree, leanSpot.surface.trunk)) climbing.leanLadder(leanTree, leanSpot.surface.trunk);
     else {
-      var leanWall = leanTree ? null : climbSpot();
-      if (!leanWall || leanWall.down || leanWall.surface.ladder || !leanOnRock(leanWall)) {
+      var leanWall = leanTree ? null : climbing.climbSpot();
+      if (!leanWall || leanWall.down || leanWall.surface.ladder || !climbing.leanOnRock(leanWall)) {
         toast("Stell dich dafür vor einen Baum oder eine Felswand, an der noch keine Leiter lehnt."); sfx.denied();
       }
     }
   }
-  else if (kind === "craftTrap") { toggleInventory(false); openBuildTab("supplies"); }
+  else if (kind === "craftTrap") { toggleInventory(false); buildMenu.openBuildTab("supplies"); }
 }
 /* ================= One dialog at a time =================
    Whatever opens closes everything else, and the running craft jobs move into
@@ -7340,14 +6436,14 @@ function inventoryAction(type) {
 var DIALOGS = {
   inventory: { shown: function () { return S.inventoryOpen; }, close: function () { toggleInventory(false); } },
   build: { shown: function () { return S.buildOpen; }, close: function () { toggleBuild(false); } },
-  storage: { shown: function () { return !!openCabinet; }, close: closeStorage },
-  choice: { shown: choiceMenuOpen, close: closeChoiceMenu },
-  map: { shown: function () { return $("minimap").classList.contains("expanded"); }, close: function () { toggleMap(false); } },
-  find: { shown: findOpen, close: closeFind },
+  storage: { shown: function () { return !!openCabinet; }, close: function () { closeStorage(); } },
+  choice: { shown: function () { return menus.choiceMenuOpen(); }, close: function () { menus.closeChoiceMenu(); } },
+  map: { shown: function () { return $("minimap").classList.contains("expanded"); }, close: function () { minimap.toggleMap(false); } },
+  find: { shown: function () { return findOpen(); }, close: function () { closeFind(); } },
   logbook: { shown: function () { return !!S.logbookOpen; }, close: function () { toggleLogbook(false); } },
   help: { shown: function () { return helpOpen; }, close: function () { toggleHelp(false); } },
   settings: { shown: function () { return settingsOpen; }, close: function () { toggleSettings(false); } },
-  restart: { shown: function () { return restartDialogOpen; }, close: closeRestartDialog }
+  restart: { shown: function () { return restartDialogOpen; }, close: function () { closeRestartDialog(); } }
 };
 function closeOtherDialogs(keep) {
   Object.keys(DIALOGS).forEach(function (name) { if (name !== keep && DIALOGS[name].shown()) DIALOGS[name].close(); });
@@ -7357,9 +6453,9 @@ function dialogsChanged() {
   if (open.length) IA.HoldAction.stop(holdState);   // a dialog ends a held repeat
   document.body.classList.toggle("dialogOpen", open.length > 0);
   document.body.dataset.dialog = open[0] || "";
-  var craft = $("craftPanel"), home = open[0] === "build" ? $("buildJobs") : $("craftHome");
-  if (craft.parentNode !== home) home.appendChild(craft);
-  mouseFollowsDialogs();
+  var craft = $("craftPanel"), slot = open[0] === "build" ? $("buildJobs") : $("craftHome");
+  if (craft.parentNode !== slot) slot.appendChild(craft);
+  input.mouseFollowsDialogs();
 }
 /* Help ("?" in the top menubar, or the ? key): the full controls list
    that used to overload the start screen. One dialog at a time like
@@ -7370,8 +6466,8 @@ function toggleHelp(force) {
   if (open) closeOtherDialogs("help");
   helpOpen = open;
   /* No stuck movement keys while reading. */
-  Object.keys(keys).forEach(function (k) { keys[k] = false; });
-  joyVec.x = 0; joyVec.y = 0;
+  Object.keys(input.keys).forEach(function (k) { input.keys[k] = false; });
+  input.joyVec.x = 0; input.joyVec.y = 0;
   $("helpOverlay").classList.toggle("open", open);
   $("btnHelp").setAttribute("aria-expanded", open ? "true" : "false");
   dialogsChanged();
@@ -7507,24 +6603,24 @@ function quitToMenu() {
   /* In multiplayer, leaving the room comes first: a guest returns to
      their own island (their save was never touched), the host ends the
      round for everyone and keeps their own world. */
-  if (typeof mp !== "undefined" && mp && mp.role === "guest") {
-    mp.leaveArmed = true;
-    mpLeave();
+  if (session && session.mp && session.mp.role === "guest") {
+    session.mp.leaveArmed = true;
+    session.mpLeave();
     return;
   }
-  if (typeof mp !== "undefined" && mp && mp.role === "host") mpLeave();
-  saveGame("action");
+  if (session && session.mp && session.mp.role === "host") session.mpLeave();
+  saving.saveGame("action");
   toggleSettings(false);
   closeOtherDialogs("none");
-  if (typeof bowAim !== "undefined") cancelBowDraw(true);
-  Object.keys(keys).forEach(function (k) { keys[k] = false; });
-  joyVec.x = 0; joyVec.y = 0;
+  if (hunting) hunting.cancelBowDraw(true);
+  Object.keys(input.keys).forEach(function (k) { input.keys[k] = false; });
+  input.joyVec.x = 0; input.joyVec.y = 0;
   S.mode = "menu";
   document.body.classList.add("menuOpen");
   $("menuOverlay").classList.add("open");
-  refreshSaveMenu(existingSave);
+  saving.refreshSaveMenu(existingSave);
   refreshHUD();
-  flashSaveNote("✓ Spielstand gespeichert");
+  saving.flashSaveNote("✓ Spielstand gespeichert");
   try { $("btnStart").focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
 }
 function toggleSettings(force) {
@@ -7532,8 +6628,8 @@ function toggleSettings(force) {
   if (open) closeOtherDialogs("settings");
   settingsOpen = open;
   if (!open) bindingCapture = null;
-  Object.keys(keys).forEach(function (k) { keys[k] = false; });
-  joyVec.x = 0; joyVec.y = 0;
+  Object.keys(input.keys).forEach(function (k) { input.keys[k] = false; });
+  input.joyVec.x = 0; input.joyVec.y = 0;
   $("settingsOverlay").classList.toggle("open", open);
   $("btnSettings").setAttribute("aria-expanded", open ? "true" : "false");
   dialogsChanged();
@@ -7565,8 +6661,8 @@ function toggleInventory(force) {
   S.inventoryOpen = open;
   if (open) {
     /* No stuck movement keys while rummaging. */
-    Object.keys(keys).forEach(function (k) { keys[k] = false; });
-    joyVec.x = 0; joyVec.y = 0;
+    Object.keys(input.keys).forEach(function (k) { input.keys[k] = false; });
+    input.joyVec.x = 0; input.joyVec.y = 0;
     invSignature = "";
   }
   $("invOverlay").classList.toggle("open", open);
@@ -7588,7 +6684,7 @@ function recordDiscovery(kind, key, title, day) {
     kind: kind, key: key, title: title,
     day: day === undefined ? S.day : day
   });
-  if (added && S.mode === "playing") saveGame();
+  if (added && S.mode === "playing") saving.saveGame();
   return added;
 }
 /** Backfill discoveries an older save already earned (day unknown). */
@@ -7640,8 +6736,8 @@ function toggleLogbook(force) {
   if (open) closeOtherDialogs("logbook");
   S.logbookOpen = open;
   /* No stuck movement keys while reading or writing. */
-  Object.keys(keys).forEach(function (k) { keys[k] = false; });
-  joyVec.x = 0; joyVec.y = 0;
+  Object.keys(input.keys).forEach(function (k) { input.keys[k] = false; });
+  input.joyVec.x = 0; input.joyVec.y = 0;
   if (!open && document.activeElement === $("logNotesText")) {
     $("logNotesText").blur();
   }
@@ -7741,7 +6837,7 @@ function refreshRail() {
     if (this.value !== S.notes) this.value = S.notes;
     $("logNotesCount").textContent = S.notes.length + " / " +
       IA.LogbookRules.NOTE_LIMIT + " Zeichen";
-    saveGame();
+    saving.saveGame();
   });
   $("btnInvClose").addEventListener("click", function () { toggleInventory(false); });
   $("invOverlay").addEventListener("click", function (e) {
@@ -7763,7 +6859,7 @@ function canAfford(cost) { return inventory.canAfford(cost); }
 function payCost(cost) { return inventory.pay(cost); }
 function inDeepWater() { return !!(S.swimming || S.diving); }
 function equipTool(type, announce) {
-  if (type !== "bow" && typeof bowAim !== "undefined") cancelBowDraw(true);
+  if (type !== "bow" && hunting) hunting.cancelBowDraw(true);
   /* In deep water no tool is held or usable: a deliberate choice is
      only remembered and takes effect back on land (see ToolBelt). */
   if (!toolBelt.select(type, inDeepWater())) return false;
@@ -7779,7 +6875,7 @@ function equipTool(type, announce) {
     : type === "hand"
       ? "Hand — kein Werkzeug ausgerüstet."
       : TOOLS[type].label + " ausgerüstet.");
-  saveGame();
+  saving.saveGame();
   return true;
 }
 /**
@@ -7792,9 +6888,9 @@ function syncSwimTool() {
   if (inDeepWater()) {
     var before = S.tools.equipped;
     toolBelt.stowForSwim();
-    if (before !== "hand" && typeof fishing !== "undefined" &&
-        fishing.phase !== "idle") {
-      endFishing();
+    if (before !== "hand" && angling &&
+        angling.fishing.phase !== "idle") {
+      angling.endFishing();
       toast("Angel eingeholt — im Wasser bleibt die Hand leer.");
     }
   } else {
@@ -7803,529 +6899,15 @@ function syncSwimTool() {
   refreshToolBelt();
   refreshToolVisibility();
 }
-/* ================= Hand crafting queue + construction =================
-   Factorio-style: small items (tools, drinking vessel) can be queued
-   one after another; materials are reserved (deducted) when queued
-   and refunded on cancel. Tools are unique on the belt, so a tool
-   that is owned or already queued cannot be queued again. Large
-   placed builds cannot be queued: only one construction site at a
-   time, shown transparent until it becomes usable on
-   completion. Queue, progress and the active site persist in the
-   autosave, so reloading neither loses nor duplicates work. */
-var craftQueue = [];
-var activeBuild = null;
-var craftPanelTimer = 0;
-function craftJobLabel(job) {
-  return job.kind === "vessel" ? "Trinkgefäß"
-    : job.kind === "item" ? IA.Catalogs.recipes[job.type].label
-    : TOOLS[job.type].label;
-}
-function craftJobIcon(job) {
-  return job.kind === "vessel" ? ICONS.vessel : ICONS[job.type];
-}
-/** Nearest campfire within reach, or null. Glue is made at the fire. */
-function nearCampfire() {
-  var best = null, bestD = 4.4;
-  campfires.forEach(function (f) {
-    var d = Math.hypot(f.x - S.px, f.z - S.pz);
-    if (d < bestD) { bestD = d; best = f; }
-  });
-  return best;
-}
-function queuedCraft(kind, type) {
-  return craftQueue.some(function (job) {
-    return job.kind === kind && job.type === type;
-  });
-}
-function refundCost(cost) {
-  Object.keys(cost || {}).forEach(function (type) {
-    S.inv[type] = (S.inv[type] || 0) + (cost[type] || 0);
-  });
-}
-function enqueueCraft(job) {
-  craftQueue.push(job);
-  refreshCraftPanel(true);
-  if (S.buildOpen) refreshBuildPanel();
-  refreshHUD();
-  saveGame("action");
-}
-function craftTool(type) {
-  if (S.mode !== "playing" || S.sleeping) return;
-  var t = TOOLS[type];
-  if (S.tools[type]) { equipTool(type, true); return; }
-  if (queuedCraft("tool", type)) {
-    toast(t.label + " ist schon in der Warteschlange links.");
-    sfx.denied();
-    return;
-  }
-  if (!canAfford(t.cost)) {
-    toast("Dir fehlt Material: " + t.label + " kostet " + costText(t.cost) + ".");
-    sfx.denied();
-    return;
-  }
-  payCost(t.cost);
-  enqueueCraft({
-    kind: "tool", type: type, duration: t.craftTime, progress: 0,
-    cost: Object.assign({}, t.cost)
-  });
-  toast(craftQueue.length > 1
-    ? t.label + " eingereiht — wird nach dem aktuellen Stück hergestellt."
-    : t.label + " wird hergestellt … Fortschritt links über dem Werkzeuggürtel.");
-}
-function craftVessel() {
-  if (S.mode !== "playing" || S.sleeping) return;
-  if (S.vessel.owned) { vesselAction(); return; }
-  if (queuedCraft("vessel", "vessel")) {
-    toast("Das Trinkgefäß ist schon in der Warteschlange links.");
-    sfx.denied();
-    return;
-  }
-  if (S.inv.coconut < 1) {
-    toast("Für das Trinkgefäß brauchst du 1 Kokosnuss — ganz ohne Werkzeuge.");
-    sfx.denied();
-    return;
-  }
-  S.inv.coconut -= 1;
-  enqueueCraft({
-    kind: "vessel", type: "vessel",
-    duration: IA.Catalogs.vesselCraftTime, progress: 0,
-    cost: { coconut: 1 }
-  });
-  toast(craftQueue.length > 1
-    ? "Trinkgefäß eingereiht — wird nach dem aktuellen Stück gebastelt."
-    : "Trinkgefäß wird gebastelt … Fortschritt links über dem Werkzeuggürtel.");
-}
-/** Queue a material recipe (clay pot, birch glue, torches). */
-function craftItem(type) {
-  if (S.mode !== "playing" || S.sleeping) return;
-  var option = IA.BirchRules.recipeOption(type, craftContext());
-  var recipe = option.recipe;
-  if (!option.enabled) {
-    toast(option.reason === "fire"
-      ? recipe.label + (type === "bread" ? " bäckst" : IA.CookRules.isCooked(type) ? " machst" : " stellst") + " du am Lagerfeuer" + (type === "bread" || IA.CookRules.isCooked(type) ? "" : " her") + " — geh zu einem Feuer."
-      : option.reason === "pan"
-        ? PAN_NEEDED
-      : option.reason === "furnace"
-        ? "Ziegel brennst du im Schmelzofen — geh zu einem Ofen (bauen: Taste B, Versorgung, 10 Stein und 2 Lehm)."
-        : option.reason === "kiln"
-          ? "Holzkohle machst du in der Köhlerei — geh zu einem Kohlenmeiler (bauen: Taste B, Versorgung, 8 Holz, 4 Stein und 2 Lehm)."
-          : option.reason === "forge"
-            ? "Das geht nur in der Schmiede — geh zu einer Schmiede (bauen: Taste B, Versorgung, 8 Stein, 6 Holz und 4 Lehm)."
-            : option.reason === "smokehouse"
-              ? "Räuchern geht nur im Räucherofen — geh zu einer Räucherkammer (bauen: Taste B, Versorgung, 6 Stein, 6 Holz und 3 Lehm)."
-            : option.reason === "saltPan"
-              ? "Salz siedest du in der Salzsiedepfanne — geh zu einer Pfanne (bauen: Taste B, Versorgung, 6 Stein, 4 Lehm und 2 Holz, nahe am Meer)."
-            : option.reason === "sea"
-              ? "Für Salz brauchst du Meerwasser — diese Pfanne steht zu weit weg vom Meer. Baue eine Salzsiedepfanne nahe an der Küste."
-            : option.reason === "fuel"
-              ? "Dafür brauchst du Brennstoff: " +
-                (type === "brick" ? "1 Holz, 1 Holzkohle oder 1 Kohle"
-                  : IA.SmokeRules.isSmoked(type) ? "1 Holz oder 1 Holzkohle für den Rauch"
-                  : type === "salt" ? "1 Holz oder 1 Holzkohle zum Einkochen"
-                  : "1 Holzkohle oder 1 Kohle — Holz wird nicht heiß genug") + "."
-              : option.reason === "vessel"
-                ? "Für Birkenkleber brauchst du ein Tongefäß (3 Lehm, Taste B)."
-                : "Dir fehlt Material: " + recipe.label + " kostet " +
-                  costText(recipe.cost) + (recipe.altCost ? " oder " + costText(recipe.altCost) : "") + ".");
-    sfx.denied();
-    return;
-  }
-  payCost(option.cost || recipe.cost);
-  enqueueCraft({
-    kind: "item", type: type, duration: recipe.craftTime, progress: 0,
-    cost: Object.assign({}, option.cost || recipe.cost)
-  });
-  toast(type === "birchGlue"
-    ? "Birkenkleber wird im Tongefäß über dem Feuer ausgeschmolzen … Bleib in der Nähe des Feuers."
-    : type === "brick"
-      ? (craftQueue.length > 1
-        ? "Ziegel eingereiht — aus 2 Lehm und " +
-          (option.fuel === "coal" ? "1 Kohle" : option.fuel === "charcoal" ? "1 Holzkohle (ergibt 3)" : "1 Holz") + "."
-        : "Ziegel werden im Schmelzofen gebrannt — aus 2 Lehm und " +
-          (option.fuel === "coal" ? "1 Kohle" : option.fuel === "charcoal" ? "1 Holzkohle, das wird heißer und ergibt 3" : "1 Holz") + ". Bleib in der Nähe des Ofens.")
-    : type === "charcoal"
-      ? "Holzkohle wird im Meiler verkohlt — 3 Holz ergeben 2 Holzkohle. Bleib in der Nähe der Köhlerei, es dauert."
-    : type === "ironBar" || type === "copperBar"
-      ? recipe.label + " wird in der Schmiede geschmolzen … Bleib in der Nähe der Schmiede."
-    : type === "metalParts"
-      ? "Metallteile werden am Amboss geschmiedet — 1 Eisen- und 1 Kupferbarren ergeben 4 Stück."
-    : IA.SmokeRules.isSmoked(type)
-      ? recipe.label + " hängt im Rauch — 2 rohe Stück mit " +
-        (option.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") +
-        " ergeben 2 geräucherte. Bleib in der Nähe des Räucherofens, es dauert."
-    : type === "salt"
-      ? "Meerwasser kocht in der Pfanne ein — bleib in der Nähe, daraus wird Salz (ergibt 2)."
-    : type === "fishTrap"
-      ? "Die Fischreuse wird aus Ästen und Schilf geflochten … Danach im Flachwasser auslegen."
-    : IA.SaltRules.isSalted(type)
-      ? recipe.label + " wird mit Salz eingerieben — ergibt 2 haltbare Stück für den Vorrat."
-    : IA.CookRules.isCooked(type)
-      ? recipe.label + (IA.CookRules.needsPan(type) ? " brutzelt in der Pfanne" : " grillt über dem Feuer") + " … Bleib in der Nähe."
-    : type === "bread" ? "Brot bäckt über dem Feuer … Bleib in der Nähe."
-    : type === "flour" ? "Körner werden zwischen zwei Steinen zu Mehl gemahlen …"
-    : type === "torch"
-      ? (craftQueue.length > 1
-        ? "Fackeln eingereiht — 2 Stück aus 1 Birkenkleber und 1 Holz."
-        : "Fackeln werden hergestellt — 2 Stück aus 1 Birkenkleber und 1 Holz …")
-    : craftQueue.length > 1
-      ? recipe.label + " eingereiht — wird nach dem aktuellen Stück hergestellt."
-      : recipe.label + " wird hergestellt … Fortschritt links über dem Werkzeuggürtel.");
-}
-function cancelCraftJob(index) {
-  var job = craftQueue[index];
-  if (!job) return;
-  craftQueue.splice(index, 1);
-  refundCost(job.cost);
-  toast(craftJobLabel(job) + " abgebrochen — Material zurückbekommen.");
-  refreshCraftPanel(true);
-  if (S.buildOpen) refreshBuildPanel();
-  refreshHUD();
-  saveGame("action");
-}
-function completeCraftJob(job) {
-  sfx.build();
-  if (job.kind === "vessel") {
-    recordDiscovery("recipe", "vessel", "Trinkgefäß gebastelt");
-    S.vessel.owned = true;
-    S.vessel.water = 0;
-    toast("Trinkgefäß fertig! Fülle es an Fluss, See oder Brunnen (Taste R).");
-  } else if (job.kind === "item") {
-    recordDiscovery("recipe", job.type,
-      job.type === "torch" ? "Fackeln hergestellt"
-      : job.type === "birchGlue" ? "Birkenkleber ausgeschmolzen"
-      : job.type === "arrow" ? "Pfeile hergestellt"
-      : job.type === "brick" ? "Ziegel gebrannt"
-      : job.type === "charcoal" ? "Holzkohle geköhlert"
-      : job.type === "ironBar" ? "Eisenbarren geschmolzen"
-      : job.type === "copperBar" ? "Kupferbarren geschmolzen"
-      : job.type === "metalParts" ? "Metallteile geschmiedet"
-      : job.type === "smokedFish" ? "Fisch geräuchert"
-      : job.type === "smokedMeat" ? "Fleisch geräuchert"
-      : job.type === "smokedCrab" ? "Krebs geräuchert"
-      : job.type === "fishTrap" ? "Fischreuse geflochten"
-      : job.type === "salt" ? "Salz gesiedet"
-      : job.type === "saltedFish" ? "Fisch gesalzen"
-      : job.type === "saltedMeat" ? "Fleisch gesalzen"
-      : job.type === "flour" ? "Mehl gemahlen"
-      : IA.CookRules.isCooked(job.type) ? IA.CookRules.DISHES[job.type].done
-      : job.type === "rope" ? "Seil gedreht"
-      : job.type === "ladder" ? "Leiter gebaut"
-      : job.type === "pan" ? "Pfanne geschmiedet"
-      : job.type === "bread" ? "Brot gebacken"
-      : "Tongefäß geformt");
-    var made = (IA.Catalogs.recipes[job.type] || {}).yield || 1;
-    /* Charcoal burns hotter: one more brick from the batch. */
-    if (job.type === "brick" && job.cost.charcoal) made += 1;
-    S.inv[job.type] = (S.inv[job.type] || 0) + made;
-    if (["brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab",
-        "salt", "saltedFish", "saltedMeat"]
-        .indexOf(job.type) >= 0 || IA.CookRules.isCooked(job.type)) discoverItem(job.type);
-    bumpChip(job.type);
-    toast(job.type === "birchGlue"
-      ? "Birkenkleber fertig! Das Tongefäß bleibt dir erhalten."
-      : job.type === "torch"
-        ? "2 Fackeln fertig! Mit T zündest du eine an — jede brennt fünf Minuten."
-        : job.type === "arrow"
-          ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) hältst du E gedrückt, zielst durch die Augen der Figur und lässt zum Schießen los."
-          : job.type === "brick"
-            ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauen)."
-            : job.type === "charcoal"
-              ? "2 Holzkohle fertig! Heißer Brennstoff für Schmelzofen und Schmiede."
-              : job.type === "ironBar"
-                ? "Eisenbarren fertig! Mit einem Kupferbarren schmiedest du daraus Metallteile."
-                : job.type === "copperBar"
-                  ? "Kupferbarren fertig! Mit einem Eisenbarren schmiedest du daraus Metallteile."
-                  : job.type === "metalParts"
-                    ? "4 Metallteile fertig! Für Türen, Böden und Treppen aus Stein (Taste B, Bauen)."
-                    : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
-                    : IA.CookRules.isCooked(job.type)
-                      ? (made > 1 ? made + "× " : "") + IA.Catalogs.recipes[job.type].label + " fertig! Iss es warm (Taste I) oder lagere es im Schrank ein."
-                    : job.type === "rope" ? "Seil fertig! Binde es oben in einer Baumkrone fest (dort G) oder baue damit."
-                    : job.type === "ladder" ? "Leiter fertig! Geh zu einem Baum oder einer Felswand und lehne sie mit G an."
-                    : job.type === "pan" ? "Pfanne fertig! Am Lagerfeuer brätst du damit Fisch, Fleisch, Krebse und Froschschenkel."
-                    : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
-                    : job.type === "fishTrap"
-                      ? "Fischreuse fertig! Lege sie im Flachwasser von Meer, Fluss oder See aus (Inventar oder leere Hand und E) — sie fängt dann von selbst."
-                      : job.type === "salt"
-                        ? "2 Salz fertig! Damit salzt du Fisch und Fleisch (Taste B, Versorgung) — haltbar und sättigend."
-                        : IA.SaltRules.isSalted(job.type)
-                          ? "2× " + IA.Catalogs.recipes[job.type].label + " fertig! Macht deutlich satter als roh — iss es mit Taste I oder lagere es im Schrank als Vorrat ein."
-                    : IA.SmokeRules.isSmoked(job.type)
-                      ? "2× " + IA.Catalogs.recipes[job.type].label + " fertig! Macht deutlich satter als roh — iss es mit Taste I oder lagere es im Schrank als Vorrat ein."
-                      : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
-  } else {
-    if (job.type === "rod") recordDiscovery("recipe", "rod", "Angel hergestellt");
-    if (job.type === "knife") recordDiscovery("recipe", "knife", "Messer hergestellt");
-    toolBelt.grant(job.type, false);
-    equipTool(job.type, false);
-    toast(TOOLS[job.type].label + (inDeepWater()
-      ? " fertig! An Land wird das Werkzeug ausgerüstet. "
-      : " fertig und ausgerüstet! ") + TOOLS[job.type].desc + ".");
-  }
-  refreshHUD();
-  if (S.buildOpen) refreshBuildPanel();
-  saveGame("action");
-}
-/** The finished look of a large building as something to see through. */
-function buildingGhost(key, x, z, rotY, floor) {
-  var made = key === "fire" ? campfireModel(x, z)
-    : key === "mat" ? matModel(x, z, rotY, floor)
-    : key === "bed" ? bedModel(x, z, rotY, floor)
-    : key === "cabinet" ? cabinetModel(x, z, rotY, null, floor)
-    : key === "chest" ? chestModel(x, z, rotY, null, floor)
-    : key === "well" ? wellModel(x, z, rotY)
-    : workshops.lists[key] ? workshops.model(key, x, z, rotY)
-    : hutModel(x, z, rotY, key);
-  var ghost = new IA.BuildGhost(THREE, made.group);
-  scene.add(ghost.group);
-  return ghost;
-}
-/** The site gets more solid as the work goes on. */
-function updateConstructionVisual() {
-  if (!activeBuild || !activeBuild.site) return;
-  activeBuild.site.show(0.35 + 0.5 * clamp(activeBuild.progress / activeBuild.duration, 0, 1), false);
-}
-function startLargeBuild(key, spot, rotY) {
-  var b = BUILDINGS[key];
-  var site = buildingGhost(key, spot.x, spot.z, rotY, spot.y);
-  activeBuild = {
-    key: key, x: spot.x, z: spot.z, y: spot.y, rot: rotY,
-    duration: b.buildTime, progress: 0,
-    cost: Object.assign({}, b.cost),
-    site: site,
-    collider: spot.y != null ? null : addCollider(spot.x, spot.z,
-      Math.max(0.9, (BUILD_RADIUS[key] || 2) * 0.82), true)
-  };
-  updateConstructionVisual();
-  refreshCraftPanel(true);
-}
-function removeConstructionSite() {
-  if (!activeBuild) return;
-  activeBuild.site.dispose();
-  if (activeBuild.collider) activeBuild.collider.dead = true;
-}
-function cancelLargeBuild() {
-  if (!activeBuild) return;
-  var label = BUILDINGS[activeBuild.key].label;
-  refundCost(activeBuild.cost);
-  removeConstructionSite();
-  activeBuild = null;
-  toast("Bau abgebrochen: " + label + " — Material zurückbekommen.");
-  refreshCraftPanel(true);
-  if (S.buildOpen) refreshBuildPanel();
-  refreshHUD();
-  saveGame("action");
-}
-function completeLargeBuild() {
-  var done = activeBuild;
-  removeConstructionSite();
-  activeBuild = null;
-  var key = done.key;
-  recordDiscovery("milestone", key, BUILDINGS[key].built);
-  if (key === "fire") buildCampfire(done.x, done.z);
-  else if (key === "mat") buildMat(done.x, done.z, done.rot, done.y);
-  else if (key === "bed") buildBed(done.x, done.z, done.rot, done.y);
-  else if (key === "cabinet") buildCabinet(done.x, done.z, done.rot, null, done.y);
-  else if (key === "chest") buildChest(done.x, done.z, done.rot, null, done.y);
-  else if (key === "well") buildWell(done.x, done.z, done.rot);
-  else if (workshops.lists[key]) workshops.build(key, done.x, done.z, done.rot);
-  else buildHut(done.x, done.z, done.rot, key);
-  sfx.build();
-  toast(key === "fire"
-    ? (campfires.length > 1 ? "Noch ein Lagerfeuer! So kommst du auch weit weg vom Strand durch die Nacht."
-      : "Lagerfeuer brennt! Bleibe in der Nacht in der Nähe.")
-    : key === "mat" ? "Matte liegt bereit. Schlafen mit E, einrollen und mitnehmen mit G."
-    : key === "bed" ? "Bett steht! Hier schläfst du besonders gut."
-    : key === "chest" ? "Deine Kiste steht! Öffne sie mit Taste E, um Vorräte einzulagern."
-    : key === "cabinet" ? "Dein Schrank steht! Gehe hin und öffne ihn mit Taste E, um Vorräte einzulagern."
-    : key === "well" ? "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen."
-    : key === "furnace" ? "Dein Schmelzofen steht! Mit E brennst du hier Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle."
-    : key === "kiln" ? "Deine Köhlerei steht! Mit E verkohlst du hier 3 Holz zu 2 Holzkohle."
-    : key === "forge" ? "Deine Schmiede steht! Mit E schmilzt du hier Erz zu Barren und schmiedest Metallteile."
-    : key === "smokehouse" ? "Dein Räucherofen steht! Mit E hängst du hier Fisch, Fleisch und Krebse in den Rauch — geräuchert macht es deutlich satter und hält als Vorrat im Schrank."
-    : key === "saltPan" ? (nearSea()
-        ? "Deine Salzsiedepfanne steht! Mit E kochst du hier Meerwasser mit Holz oder Holzkohle zu Salz ein."
-        : "Deine Salzsiedepfanne steht — aber hier gibt es kein Meerwasser. Salz sieden geht nur nahe am Meer; baue dort eine weitere Pfanne.")
-    : key === "hut"
-      ? (buildCount("hut") > 1 ? "Noch eine Hütte! Dein Stützpunkt-Netz wächst."
-        : "Deine Hütte steht! Gehe hinein und schlafe dich aus.")
-      : (buildCount("house") > 1 ? "Noch ein Haus! Die Insel wird zur Heimat."
-        : "Dein Haus steht! Gehe durch die Tür hinein — drinnen ist es warm und sicher."));
-  refreshCraftPanel(true);
-  refreshHUD();
-  saveGame("action");
-}
-/** The dish in work lies over the fire it was begun at. */
-var PAN_NEEDED = "Dafür brauchst du eine Pfanne (1 Eisenbarren und 1 Ast, in der Schmiede).";
-var cookView = null, cookFire = null, cookSizzle = 0;
-function updateCooking(dt) {
-  var job = craftQueue[0], cooking = job && job.kind === "item" && IA.CookRules.isCooked(job.type), near = cooking && nearCampfire();
-  if (!cooking || cookFire && campfires.indexOf(cookFire) < 0) cookFire = null;
-  if (near && near !== cookFire) {
-    cookFire = near;
-    if (!cookView) cookView = IA.CookingModel.create(THREE, { softTexture: softSprite });
-    near.group.add(cookView.group);
-    /* The handle of the pan points to the cook. */
-    cookView.group.rotation.y = Math.atan2(S.px - near.x, S.pz - near.z);
-  }
-  if (!cookFire) { if (cookView) cookView.hide(); return; }
-  var inPan = IA.CookRules.needsPan(job.type);
-  cookView.show(IA.CookRules.ingredients(job.type), inPan, job.progress / job.duration, S.playTime);
-  cookSizzle -= dt;
-  if (near && cookSizzle <= 0) {
-    cookSizzle = 0.16 + Math.random() * 0.22;
-    noiseBurst(0.22, 4200 + Math.random() * 1800, inPan ? 0.05 : 0.022);
-  }
-}
-/* Advance hand crafting and construction; called only while playing. */
-function updateCrafting(dt) {
-  var changed = false;
-  if (craftQueue.length) {
-    var job = craftQueue[0];
-    /* Birch glue only renders at the fire, in the clay pot: away
-       from either, the job waits instead of finishing by itself. */
-    var canProgress = job.kind !== "item" || IA.BirchRules.jobCanProgress(
-      job.type, craftContext());
-    if (canProgress) {
-      job.progress += dt;
-      /* Work heats its workplace; it stays hot a while after. */
-      workshops.heat(job.type);
-    }
-    changed = true;
-    if (job.progress >= job.duration) {
-      craftQueue.shift();
-      completeCraftJob(job);
-    }
-  }
-  if (activeBuild) {
-    activeBuild.progress += dt;
-    changed = true;
-    updateConstructionVisual();
-    if (activeBuild.progress >= activeBuild.duration) {
-      completeLargeBuild();
-    }
-  }
-  if (changed) {
-    craftPanelTimer -= dt;
-    if (craftPanelTimer <= 0) {
-      craftPanelTimer = 0.12;
-      refreshCraftPanel(false);
-    }
-  }
-}
-function craftJobRow(job, index, isCurrent) {
-  var row = document.createElement("div");
-  row.className = isCurrent ? "craftJob" : "craftQueued";
-  var pct = isCurrent
-    ? Math.min(100, Math.floor(job.progress / job.duration * 100)) : 0;
-  var remain = Math.max(0, Math.ceil(job.duration - job.progress));
-  var head = document.createElement("div");
-  head.className = "craftHead";
-  head.style.flex = "1";
-  head.innerHTML = craftJobIcon(job) +
-    '<span class="craftName">' + craftJobLabel(job) +
-    (isCurrent ? '<span class="craftRemain">' +
-      (job.kind === "item" && !IA.BirchRules.jobCanProgress(job.type,
-        craftContext())
-        ? (job.type === "brick" ? "wartet am Schmelzofen · noch " : job.type === "charcoal" ? "wartet an der Köhlerei · noch " : ["ironBar", "copperBar", "metalParts"].indexOf(job.type) >= 0 ? "wartet an der Schmiede · noch " : "wartet am Lagerfeuer · noch ") : "noch ") + remain + " s</span>"
-      : "<span>Warteschlange</span>") + "</span>" +
-    (isCurrent ? '<span class="craftPct">' + pct + " %</span>" : "");
-  row.appendChild(head);
-  var cancel = document.createElement("button");
-  cancel.type = "button";
-  cancel.className = "craftCancel";
-  cancel.textContent = "✕";
-  cancel.setAttribute("aria-label", craftJobLabel(job) + " abbrechen");
-  cancel.title = "Abbrechen (Material zurück)";
-  cancel.addEventListener("click", function () { cancelCraftJob(index); });
-  if (isCurrent) head.appendChild(cancel);
-  else row.appendChild(cancel);
-  if (isCurrent) {
-    var bar = document.createElement("div");
-    bar.className = "craftBar";
-    bar.innerHTML = '<div class="craftFill" style="width:' + pct + '%"></div>';
-    row.appendChild(bar);
-  }
-  return row;
-}
-var craftPanelSignature = "";
-function refreshCraftPanel(rebuild) {
-  var panel = $("craftPanel");
-  if (!panel) return;
-  var show = craftQueue.length > 0 || !!activeBuild;
-  panel.classList.toggle("open", show && S.mode === "playing");
-  if (!show) { panel.innerHTML = ""; craftPanelSignature = ""; return; }
-  /* Rebuild only when the queue/site structure changes; progress
-     values update in place so cancel buttons stay stable. */
-  var sig = craftQueue.map(function (j) { return j.kind + ":" + j.type; }).join(",") +
-    "|" + (activeBuild ? activeBuild.key : "");
-  if (!rebuild && sig === craftPanelSignature) {
-    var fills = panel.querySelectorAll(".craftFill");
-    var pcts = panel.querySelectorAll(".craftPct");
-    var remains = panel.querySelectorAll(".craftRemain");
-    var rows = [];
-    if (craftQueue.length) {
-      rows.push({ pct: Math.min(100, Math.floor(craftQueue[0].progress / craftQueue[0].duration * 100)),
-        remain: Math.max(0, Math.ceil(craftQueue[0].duration - craftQueue[0].progress)),
-        label: "" });
-    }
-    if (activeBuild) {
-      rows.push({ pct: Math.min(100, Math.floor(activeBuild.progress / activeBuild.duration * 100)),
-        remain: Math.max(0, Math.ceil(activeBuild.duration - activeBuild.progress)),
-        label: "Baustelle" });
-    }
-    rows.forEach(function (r, i) {
-      if (fills[i]) fills[i].style.width = r.pct + "%";
-      if (pcts[i]) pcts[i].textContent = r.pct + " %";
-      if (remains[i]) remains[i].textContent = (r.label ? r.label + " · noch " : "noch ") + r.remain + " s";
-    });
-    return;
-  }
-  craftPanelSignature = sig;
-  panel.innerHTML = "";
-  if (craftQueue.length) {
-    panel.appendChild(craftJobRow(craftQueue[0], 0, true));
-    if (craftQueue.length > 1) {
-      var queue = document.createElement("div");
-      queue.className = "craftQueue";
-      for (var i = 1; i < craftQueue.length; i++) {
-        queue.appendChild(craftJobRow(craftQueue[i], i, false));
-      }
-      panel.appendChild(queue);
-    }
-  }
-  if (activeBuild) {
-    var b = BUILDINGS[activeBuild.key];
-    var pct = Math.min(100,
-      Math.floor(activeBuild.progress / activeBuild.duration * 100));
-    var remain = Math.max(0,
-      Math.ceil(activeBuild.duration - activeBuild.progress));
-    var job = document.createElement("div");
-    job.className = "craftJob";
-    var head = document.createElement("div");
-    head.className = "craftHead";
-    head.innerHTML = ICONS[activeBuild.key] +
-      '<span class="craftName">' + b.label +
-      '<span class="craftRemain">Baustelle · noch ' + remain + " s</span></span>" +
-      '<span class="craftPct">' + pct + " %</span>";
-    var cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.className = "craftCancel";
-    cancel.textContent = "✕";
-    cancel.setAttribute("aria-label", "Bau abbrechen: " + b.label);
-    cancel.title = "Bau abbrechen (Material zurück)";
-    cancel.addEventListener("click", function () { cancelLargeBuild(); });
-    head.appendChild(cancel);
-    job.appendChild(head);
-    var bar = document.createElement("div");
-    bar.className = "craftBar";
-    bar.innerHTML = '<div class="craftFill build" style="width:' + pct + '%"></div>';
-    job.appendChild(bar);
-    panel.appendChild(job);
-  }
-}
-
+var crafting = IA.Crafting.create(THREE, {
+  clamp, scene, addCollider, softSprite, S, toolBelt, get campfires() { return campfires; }, workshops, campfireModel: home.campfireModel,
+  buildCampfire: home.buildCampfire, hutModel: home.hutModel, buildHut: home.buildHut, matModel: home.matModel, buildMat: home.buildMat,
+  bedModel: home.bedModel, buildBed: home.buildBed, wellModel: home.wellModel, buildWell: home.buildWell, nearSea: home.nearSea,
+  craftContext: home.craftContext, cabinetModel: home.cabinetModel, buildCabinet: home.buildCabinet, chestModel: home.chestModel,
+  buildChest: home.buildChest, BUILDINGS, TOOLS, noiseBurst, sfx, ICONS, discoverItem, recordDiscovery, costText, canAfford, payCost, inDeepWater,
+  equipTool, toast, buildCount, get buildMenu() { return buildMenu; }, refreshHUD, bumpChip, get BUILD_RADIUS() { return BUILD_RADIUS; },
+  get saving() { return saving; }, vesselAction
+});
 (function buildCompass() {
   var strip = $("compassStrip");
   var dirs = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
@@ -8385,187 +6967,13 @@ function buildCount(key) {
     : key === "hut" ? huts.filter(function (h) { return h.kind === "hut"; }).length
     : huts.filter(function (h) { return h.kind === "house"; }).length;
 }
-function costHtml(cost) {
-  var parts = [];
-  Object.keys(cost || {}).forEach(function (type) {
-    if (!cost[type]) return;
-    parts.push('<span class="' + ((S.inv[type] || 0) >= cost[type] ? "" : "lack") + '">' +
-      (S.inv[type] || 0) + "/" + cost[type] + " " + (COST_LABELS[type] || type) + "</span>");
-  });
-  return parts.join(" · ");
-}
-/* The field book for building: slips on top for the chapters, on the left page
-   the list, on the right the drawing and all details of what is chosen there.
-   Rebuilt only when its data signature changes, as refreshHUD runs several
-   times per second. */
-var BUILD_TABS = [
-  { id: "tools", label: "Werkzeuge", intro: "Steckt am Gürtel, was du hast. Ersatz stellst du hier her." },
-  { id: "parts", label: "Bauen", intro: "Stück für Stück: Alles rastet am ersten Fundament ein." },
-  { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "chest", "cabinet"], intro: "Den Platz suchst du danach draußen aus." },
-  { id: "supplies", label: "Versorgung", buildings: ["fire", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
-    intro: "Feuer, Öfen und alles, was daraus entsteht." }
-];
-var buildTab = "tools";
-var buildPanelSignature = "", buildPicked = {};   // what is chosen in each chapter
-function openBuildTab(tabId) {
-  toggleBuild(true);
-  buildTab = tabId;
-  refreshBuildPanel(true);
-}
-function buildTabDef() {
-  for (var i = 0; i < BUILD_TABS.length; i++) {
-    if (BUILD_TABS[i].id === buildTab) return BUILD_TABS[i];
-  }
-  return BUILD_TABS[0];
-}
-/* An entry of the book: { id, icon, name, cost, extra (cost in words), state (note in
-   the list), have (it is there already), desc, facts (lines below the costs),
-   need (what is missing besides material), act (name of the button), able, run }. */
-function toolEntry(type) {
-  var t = TOOLS[type], owned = !!S.tools[type], queued = queuedCraft("tool", type), worn = S.tools.equipped === type;
-  return { id: type, icon: ICONS[type], name: t.label, cost: t.cost, have: owned, desc: t.desc,
-    state: worn ? "in der Hand" : owned ? "am Gürtel" : queued ? "in Arbeit" : "",
-    facts: [t.craftTime + " Sekunden Arbeit"], act: worn ? "Schon in der Hand" : owned ? "In die Hand nehmen" : queued ? "In Arbeit" : "Herstellen",
-    able: owned ? !worn : !queued && canAfford(t.cost), run: function () { craftTool(type); } };
-}
-function vesselEntry() {
-  var owned = S.vessel.owned, queued = queuedCraft("vessel", "vessel"), cost = { coconut: 1 };
-  return { id: "vessel", icon: ICONS.vessel, name: "Trinkgefäß", cost: cost, have: owned, state: owned ? S.vessel.water + " von 3 Schluck" : queued ? "in Arbeit" : "",
-    desc: "Aus einer Kokosnuss gebastelt. An Fluss, See oder Brunnen füllen, unterwegs daraus trinken (Taste R).",
-    facts: ["ohne Werkzeug", IA.Catalogs.vesselCraftTime + " Sekunden Arbeit"], act: owned ? "Füllen oder trinken" : queued ? "In Arbeit" : "Herstellen",
-    able: owned || !queued && S.inv.coconut >= 1, run: function () { craftVessel(); } };
-}
-var RECIPE_NEEDS = {
-  fire: "Nur am Lagerfeuer — geh zu einem Feuer", furnace: "Nur am Schmelzofen — geh zu einem Ofen", kiln: "Nur an der Köhlerei — geh zu einem Meiler",
-  forge: "Nur an der Schmiede — geh zu einer Schmiede", smokehouse: "Nur am Räucherofen — geh zu einer Räucherkammer",
-  saltPan: "Nur an der Salzsiedepfanne — geh zu einer Pfanne", sea: "Meerwasser nötig — die Pfanne muss nahe am Meer stehen",
-  pan: "Pfanne nötig (Schmiede)", vessel: "Tongefäß nötig (3 Lehm)"
-};
-function recipeEntry(type) {
-  var recipe = IA.Catalogs.recipes[type], option = IA.BirchRules.recipeOption(type, craftContext()), have = S.inv[type] || 0;
-  var queued = craftQueue.filter(function (j) { return j.kind === "item" && j.type === type; }).length;
-  var light = IA.SmokeRules.isSmoked(type) || type === "salt", need = RECIPE_NEEDS[option.reason] || "";
-  if (option.reason === "fuel") need = "Brennstoff nötig: " + (light ? "1 Holz oder 1 Holzkohle" : "1 Holzkohle oder 1 Kohle");
-  if (option.reason === "material" && type === "torch") need = "Dafür brauchst du 1 Birkenkleber und 1 Holz";
-  var facts = [recipe.craftTime + " Sekunden Arbeit"];
-  if (type === "salt") facts.unshift("dazu Meerwasser");
-  if (recipe.altCost && !option.cost) facts.unshift("oder " + costText(recipe.altCost));
-  if (recipe.fuel && !option.cost) facts.unshift("dazu " + (type === "brick" ? "1 Holz, Holzkohle oder Kohle" : light ? "1 Holz oder Holzkohle" : "1 Holzkohle oder Kohle"));
-  if (queued) facts.push(queued + "× in der Warteschlange");
-  return { id: type, icon: ICONS[type], name: recipe.label + (recipe.yield > 1 ? " ×" + recipe.yield : ""), cost: option.cost || recipe.cost, have: have > 0,
-    state: have ? have + " dabei" : "", desc: recipe.desc, facts: facts, need: need, act: "Herstellen", able: option.enabled, run: function () { craftItem(type); } };
-}
-function buildingEntry(key) {
-  var b = BUILDINGS[key], built = buildCount(key), missing = [];
-  if (b.hammer && !S.tools.hammer) missing.push("Hammer");
-  if (b.shovel && !S.tools.shovel) missing.push("Schaufel");
-  var underWay = activeBuild && activeBuild.key === key;
-  return { id: key, icon: ICONS[key], name: b.label, cost: b.cost, have: built > 0, state: underWay ? "im Bau" : built ? "steht " + built + "×" : "", desc: b.desc,
-    facts: [b.buildTime + " Sekunden Bauzeit"], need: missing.length ? missing.join(" und ") + " nötig" : "", act: "Platz aussuchen",
-    able: !missing.length && !activeBuild && canAfford(b.cost), run: function () { chooseSite(key); } };
-}
-function partEntry(type) {
-  var piece = PARTS_OF.PIECES[type], cost = piece.cost[partTier];
-  return { id: type, icon: PART_ICONS[type], name: piece.label, cost: cost, state: "", desc: piece.desc,
-    facts: [piece.time + " Sekunden Bauzeit", "Schau draußen dorthin, wo es hin soll. Grün passt, Rot geht nicht."], act: "Platz aussuchen", able: true, run: function () { choosePart(type); } };
-}
-function buildEntries() {
-  if (buildTab === "tools") return TOOL_ORDER.map(toolEntry);
-  if (buildTab === "parts") return PARTS_OF.ORDER.map(partEntry);
-  var places = buildTabDef().buildings.map(buildingEntry);
-  return buildTab === "supplies" ? places.concat(vesselEntry(), IA.Catalogs.recipeOrder.map(recipeEntry)) : places;
-}
-function pickedEntry(entries) {
-  return entries.find(function (e) { return e.id === buildPicked[buildTab]; }) || entries[0];
-}
-/** Chooses the entry with this number in the list. */
-function pickBuildEntry(index) {
-  var entry = buildEntries()[index];
-  if (entry) { buildPicked[buildTab] = entry.id; refreshBuildPanel(true); }
-}
-function runBuildEntry() {
-  var entry = pickedEntry(buildEntries());
-  if (entry.able) entry.run(); else sfx.denied();
-}
-function buildRow(entry, chosen) {
-  var row = document.createElement("button"), short = !canAfford(entry.cost);
-  row.type = "button";
-  row.className = "buildCard" + (chosen ? " chosen" : "") + (entry.have ? " built" : "") + (!entry.able && !entry.have ? " locked" : "");
-  row.setAttribute("aria-pressed", chosen ? "true" : "false");
-  row.innerHTML = entry.icon + "<b>" + entry.name + '</b><span class="cost' + (entry.state ? " state" : short ? " lack" : "") + '">' + (entry.state || costText(entry.cost)) + "</span>";
-  row.addEventListener("click", function () { buildPicked[buildTab] = entry.id; refreshBuildPanel(true); });
-  row.addEventListener("dblclick", runBuildEntry);
-  return row;
-}
-function buildDetail(entry) {
-  var lines = Object.keys(entry.cost || {}).filter(function (type) { return entry.cost[type]; }).map(function (type) {
-    var one = {}, have = S.inv[type] || 0;
-    one[type] = entry.cost[type];
-    return '<li class="' + (have >= entry.cost[type] ? "" : "lack") + '"><span>' + costText(one) + "</span><span>habe " + have + "</span></li>";
-  });
-  $("buildDrawing").innerHTML = entry.icon;
-  $("buildName").textContent = entry.name;
-  $("buildDesc").textContent = entry.desc + (/[.!]$/.test(entry.desc) ? "" : ".");
-  $("buildCosts").innerHTML = lines.join("");
-  $("buildFacts").textContent = entry.facts.join(" · ");
-  $("buildNeed").textContent = entry.need || "";
-  var act = $("btnBuildDo");
-  act.textContent = entry.act;
-  act.disabled = !entry.able;
-}
-function refreshBuildPanel(force) {
-  var sig = buildTab + partTier + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
-    "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," + (S.inv.reed || 0) + "," +
-    (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," + (S.inv.torch || 0) + "," +
-    (S.inv.branch || 0) + "," + (S.inv.grassTuft || 0) + "," + (S.inv.arrow || 0) + "," +
-    (S.inv.brick || 0) + "," + (S.inv.coal || 0) + "," + (S.inv.charcoal || 0) + "," +
-    (S.inv.ironOre || 0) + "," + (S.inv.copperOre || 0) + "," +
-    (S.inv.ironBar || 0) + "," + (S.inv.copperBar || 0) + "," + (S.inv.metalParts || 0) + "," +
-    (S.inv.fish || 0) + "," + (S.inv.meat || 0) + "," + (S.inv.crab || 0) + "," + (S.inv.frog || 0) + "," +
-    (S.inv.smokedFish || 0) + "," + (S.inv.smokedMeat || 0) + "," + (S.inv.smokedCrab || 0) + "," +
-    (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.bread || 0) + "," +
-    (S.inv.fishTrap || 0) + "," + (S.inv.salt || 0) + "," +
-    (S.inv.saltedFish || 0) + "," + (S.inv.saltedMeat || 0) + "," + (S.inv.porcini || 0) + "," + (S.inv.pan || 0) + "," + (S.inv.rope || 0) + "," + (S.inv.ladder || 0) + "," +
-    IA.CookRules.TYPES.map(function (type) { return S.inv[type] || 0; }).join() + "," +
-    (nearCampfire() ? 1 : 0) + workshops.KINDS.map(function (kind) { return workshops.near(kind) ? kind : ""; }).join(",") +
-    (nearSea() ? 64 : 0) +
-    "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
-    S.tools.equipped +
-    "|" + (S.vessel.owned ? S.vessel.water : -1) +
-    "|" + craftQueue.map(function (j) { return j.kind + ":" + j.type; }).join(",") +
-    "|" + (activeBuild ? activeBuild.key : "") +
-    "|" + BUILD_ORDER.map(buildCount).join(",");
-  if (!force && sig === buildPanelSignature) return;
-  buildPanelSignature = sig;
-  var tabsWrap = $("buildTabs");
-  tabsWrap.innerHTML = "";
-  BUILD_TABS.forEach(function (tab) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "buildTab" + (tab.id === buildTab ? " active" : "");
-    b.textContent = tab.label;
-    b.setAttribute("role", "tab");
-    b.setAttribute("aria-selected", tab.id === buildTab ? "true" : "false");
-    b.addEventListener("click", function () {
-      buildTab = tab.id;
-      refreshBuildPanel(true);
-    });
-    tabsWrap.appendChild(b);
-  });
-  $("buildIntro").textContent = buildTabDef().intro;
-  var entries = buildEntries(), chosen = pickedEntry(entries), wrap = $("buildCards"), list = document.createDocumentFragment();
-  $("buildTiers").hidden = buildTab !== "parts";
-  if (buildTab === "parts") fillPartTiers();
-  entries.forEach(function (entry) { list.appendChild(buildRow(entry, entry === chosen)); });
-  /* The list stays where it was scrolled to. */
-  var top = wrap.scrollTop;
-  wrap.replaceChildren(list);
-  wrap.scrollTop = buildShownTab === buildTab ? top : 0;
-  buildShownTab = buildTab;
-  buildDetail(chosen);
-}
-var buildShownTab = "";
-
+var buildMenu = IA.BuildMenu.create({
+  S, workshops, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS, COST_LABELS, canAfford,
+  get craftQueue() { return crafting.craftQueue; }, get activeBuild() { return crafting.activeBuild; }, nearCampfire: crafting.nearCampfire,
+  queuedCraft: crafting.queuedCraft, craftTool: crafting.craftTool, craftVessel: crafting.craftVessel, craftItem: crafting.craftItem, buildCount,
+  get partTier() { return partTier; }, get PART_ICONS() { return PART_ICONS; }, fillPartTiers, choosePart, chooseSite, costText,
+  get sfx() { return sfx; }, toggleBuild
+});
 /* ================= Building piece by piece =================
    Rules, prices and snapping live in building-grid.js, preview and meshes in
    building-mode.js. Here: the choice of pieces, paying, hammering, the menu
@@ -8593,13 +7001,13 @@ function fillPartTiers() {
     b.className = "tierBtn" + (i === partTier ? " active" : "");
     b.textContent = tier.label;
     b.setAttribute("aria-pressed", i === partTier ? "true" : "false");
-    b.addEventListener("click", function () { partTier = i; refreshBuildPanel(true); });
+    b.addEventListener("click", function () { partTier = i; buildMenu.refreshBuildPanel(true); });
     return b;
   }));
 }
 function choosePart(type) {
   if (!type || S.mode !== "playing" || S.sleeping) return;
-  if (S.swimming || climb) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
+  if (S.swimming || climbing.climb) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
   equipTool("hammer", false);
   toggleBuild(false);
   parts.choose(type, partTier);
@@ -8615,7 +7023,7 @@ function stopPlacing() {
 var siting = null;
 function chooseSite(key) {
   if (S.mode !== "playing" || S.sleeping) return;
-  if (S.swimming || climb) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
+  if (S.swimming || climbing.climb) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
   toggleBuild(false);
   stopPlacing();
   siting = key;
@@ -8625,23 +7033,23 @@ function sitingAction() {
   var b = BUILDINGS[siting], fits = spotValid(buildSpot(siting), siting), paid = canAfford(b.cost);
   var why = !fits ? "Hier passt es nicht. Geh ein Stück weiter oder dreh dich um." : paid ? "" : "Dir fehlt Material.";
   return { kind: "site", label: "Bauen", x: S.px, z: S.pz, markerScale: 1,
-    prompt: "<b>" + b.label + "</b> · " + costHtml(b.cost) + (why ? ' · <span class="lack">' + why + "</span>"
+    prompt: "<b>" + b.label + "</b> · " + buildMenu.costHtml(b.cost) + (why ? ' · <span class="lack">' + why + "</span>"
       : window.matchMedia("(pointer: fine)").matches ? " · <b>E</b> hier bauen · <b>B</b> etwas anderes · <b>Esc</b> aufhören" : "") };
 }
 /** The hammer already in hand opens the choice of pieces. */
 function takeTool(type) {
-  if (type === "hammer" && S.tools.equipped === "hammer" && S.mode === "playing") openBuildTab("parts");
+  if (type === "hammer" && S.tools.equipped === "hammer" && S.mode === "playing") buildMenu.openBuildTab("parts");
   else {
-    if (type === "shovel" && S.tools.equipped === "shovel") shovelMode = (shovelMode + 1) % SHOVEL_MODES.length;
+    if (type === "shovel" && S.tools.equipped === "shovel") pits.shovelMode = (pits.shovelMode + 1) % pits.SHOVEL_MODES.length;
     equipTool(type, true);
-    if (type === "shovel") toast(SHOVEL_MODES[shovelMode].told + " Noch einmal Taste 2 oder antippen: " + SHOVEL_MODES[(shovelMode + 1) % SHOVEL_MODES.length].name + ".");
+    if (type === "shovel") toast(pits.SHOVEL_MODES[pits.shovelMode].told + " Noch einmal Taste 2 oder antippen: " + pits.SHOVEL_MODES[(pits.shovelMode + 1) % pits.SHOVEL_MODES.length].name + ".");
     if (type === "hammer") toast("Hammer ausgerüstet. Noch einmal Taste 3 oder antippen: Bauteile wählen.");
   }
 }
 var sightLine = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, reach: 6.5 };
 /** Preview and aimed piece follow the line of sight. */
 function lookAtParts(dt) {
-  var flat = Math.cos(S.pitch), idle = S.mode === "playing" && !S.sleeping && !climb && !S.resting && !S.swimming && !document.body.classList.contains("dialogOpen");
+  var flat = Math.cos(S.pitch), idle = S.mode === "playing" && !S.sleeping && !climbing.climb && !S.resting && !S.swimming && !document.body.classList.contains("dialogOpen");
   sightLine.x = S.px; sightLine.y = S.py + 1.55; sightLine.z = S.pz;
   sightLine.dx = -Math.sin(S.yaw) * flat; sightLine.dy = -Math.sin(S.pitch); sightLine.dz = -Math.cos(S.yaw) * flat;
   if (!idle && !parts.job) { parts.hide(); return; }
@@ -8653,7 +7061,7 @@ function placingAction() {
   var why = parts.job ? "wird gebaut …" : !target ? (parts.bases.length ? "Schau auf einen freien Platz an deinem Bauwerk." : PARTS_OF.REASONS.noBase) : target.reason || (canAfford(cost) ? "" : "Dir fehlt Material.");
   var keysToo = window.matchMedia("(pointer: fine)").matches ? " · <b>E</b> bauen · <b>R</b> drehen · <b>B</b> anderes Teil · <b>Esc</b> fertig" : "";
   return { kind: "place", label: "Bauen", x: S.px, z: S.pz, markerScale: 1,
-    prompt: "<b>" + piece.label + "</b> · " + costHtml(cost) + (why ? ' · <span class="' + (parts.job ? "" : "lack") + '">' + why + "</span>" : keysToo) };
+    prompt: "<b>" + piece.label + "</b> · " + buildMenu.costHtml(cost) + (why ? ' · <span class="' + (parts.job ? "" : "lack") + '">' + why + "</span>" : keysToo) };
 }
 /** Hammer strokes for a while, then done(). */
 function workOnPart(base, piece, seconds, done) {
@@ -8677,7 +7085,7 @@ function placePart() {
     tire(1);
     if (job.piece.type === "foundation" || job.piece.type === "steps") {
       var at = job.base.centre(job.piece);
-      clearFelledTrees(at.x, at.z, 2.0);
+      felling.clearFelledTrees(at.x, at.z, 2.0);
       forestStreamer.addExclusion(at.x, at.z, 2.9);
     }
     parts.add(job.base, job.piece);
@@ -8687,12 +7095,12 @@ function placePart() {
 function finishPart() {
   sfx.build();
   refreshHUD();
-  saveGame("action");
+  saving.saveGame("action");
 }
 function toggleDoor(door) {
   parts.toggleDoor(door.base, door.piece);
   noiseBurst(0.12, door.piece.open ? 700 : 420, 0.14); tone(door.piece.open ? 190 : 150, 0.10, "triangle", 110, 0.07);
-  saveGame("action");
+  saving.saveGame("action");
 }
 /** Furniture standing on a foundation or floor. */
 function furnitureOn(base, piece) {
@@ -8723,10 +7131,10 @@ function openPartMenu(hit) {
   var held = {}, resting = base.dependents(piece), next = PARTS_OF.upgradeCost(piece.type, piece.tier), back = PARTS_OF.refund(piece.type, piece.tier);
   resting.forEach(function (p) { var name = PARTS_OF.PIECES[p.type].label; held[name] = (held[name] || 0) + 1; });
   var load = Object.keys(held).map(function (name) { return held[name] + "× " + name; }).join(", ");
-  openChoiceMenu(at, function (wrap) {
+  menus.openChoiceMenu(at, function (wrap) {
     $("pitTitle").textContent = info.label;
     $("pitSub").textContent = "Material: " + PARTS_OF.TIERS[piece.tier].label + ". " + info.desc;
-    if (next) wrap.appendChild(menuChoiceButton({ icon: ICONS.hammer, title: "Ausbauen: " + PARTS_OF.TIERS[piece.tier + 1].label,
+    if (next) wrap.appendChild(menus.menuChoiceButton({ icon: ICONS.hammer, title: "Ausbauen: " + PARTS_OF.TIERS[piece.tier + 1].label,
       desc: (canAfford(next) ? "Kostet " : "Dir fehlt Material. Kostet ") + costText(next) + ".", enabled: canAfford(next),
       run: function () {
         workOnPart(base, piece, info.time, function () {
@@ -8737,283 +7145,39 @@ function openPartMenu(hit) {
           finishPart();
         });
       } }));
-    wrap.appendChild(menuChoiceButton({ icon: ICONS.axe, title: "Abreißen",
+    wrap.appendChild(menus.menuChoiceButton({ icon: ICONS.axe, title: "Abreißen",
       desc: load ? "Geht noch nicht: Darauf ruht " + load + ". Reiße das zuerst ab." : things.length ? "Geht noch nicht: Räume zuerst die Möbel weg." : "Du bekommst " + costText(back) + " zurück.",
       enabled: !load && !things.length,
       run: function () {
         workOnPart(base, piece, 0.9, function () {
           if (base.pieces.get(PARTS_OF.keyOf(piece)) !== piece || base.dependents(piece).length) return;
           parts.remove(base, piece);
-          refundCost(back);
+          crafting.refundCost(back);
           toast(info.label + " abgerissen: " + costText(back) + " zurück.");
           finishPart();
         });
       } }));
     things.forEach(function (f) {
-      if (f.kind === "mat") { wrap.appendChild(menuChoiceButton(takeMatChoice(f))); return; }
+      if (f.kind === "mat") { wrap.appendChild(menus.menuChoiceButton(takeMatChoice(f))); return; }
       var full = !!(f.storage && f.storage.usedSlots());
-      wrap.appendChild(menuChoiceButton({ icon: ICONS[f.kind], title: BUILDINGS[f.kind].label + " abbauen", desc: full ? "Räume " + (f.kind === "chest" ? "die Kiste" : "den Schrank") + " zuerst aus." : "Du bekommst die Hälfte des Holzes zurück.", enabled: !full, run: function () { removeFurniture(f); } }));
+      wrap.appendChild(menus.menuChoiceButton({ icon: ICONS[f.kind], title: BUILDINGS[f.kind].label + " abbauen", desc: full ? "Räume " + (f.kind === "chest" ? "die Kiste" : "den Schrank") + " zuerst aus." : "Du bekommst die Hälfte des Holzes zurück.", enabled: !full, run: function () { removeFurniture(f); } }));
     });
-    wrap.appendChild(menuChoiceButton({ icon: PART_ICONS.wall, title: "Weiterbauen", desc: "Bauteil auswählen.", enabled: true, run: function () { openBuildTab("parts"); } }));
-    wrap.appendChild(menuChoiceButton({ icon: "", title: "Abbrechen", desc: "Alles so lassen.", enabled: true, run: function () {} }));
+    wrap.appendChild(menus.menuChoiceButton({ icon: PART_ICONS.wall, title: "Weiterbauen", desc: "Bauteil auswählen.", enabled: true, run: function () { buildMenu.openBuildTab("parts"); } }));
+    wrap.appendChild(menus.menuChoiceButton({ icon: "", title: "Abbrechen", desc: "Alles so lassen.", enabled: true, run: function () {} }));
   });
 }
 
-/* ================= Island map =================
-   Drawn by paper-map.js as ink on paper. The small one shows the surroundings
-   of the player, the large one (M) the whole island, with mouse wheel, two
-   fingers or the buttons also closer. Each has a painted sheet that is made
-   anew in the background; player and waypoint are drawn on top every time. */
-var MAP_RANGE = D(2320);
-var paperMap = new IA.PaperMap((function () {
-  var ground = {};
-  return {
-    range: MAP_RANGE, height: groundH, trees: treeRegistry, lakes: LAKES, rivers: RIVERS,
-    soft: function (x, z) { softGround.at(x, z, ground); return Math.max(ground.mire || 0, ground.bog || 0); }
-  };
-})());
-var smallSheet = new IA.MapSheet(paperMap), largeSheet = new IA.MapSheet(paperMap);
-var mapView = null, mapFit = null, mapSettled = 0;   // section on the large map, the whole island, when to repaint
-var SMALL_MAP_SCALE = 0.27, MAP_ZOOM = 6;            // pixels per metre; how much closer it goes
-
-/* Signs of the places, by their names; whatever is left is an arch of rock. */
-var SIGHT_SIGNS = [[/Vulkan/, "volcano"], [/Leuchtturm/, "light"], [/tempel/i, "temple"], [/dorf/i, "village"], [/Wrack/, "wreck"], [/festung/i, "fort"],
-  [/Steinkreis/, "stones"], [/Riesenbaum/, "tree"], [/Mine/, "mine"], [/Grab/, "grave"], [/See$|see$/, null], [/Höhle/, "cave"], [/fels$|stein$|gipfel$/, "peak"], [/./, "arch"]];
-function sightSign(name) { return SIGHT_SIGNS.find(function (s) { return s[0].test(name); })[1]; }
-/** "das zweite Wrack im Nordwesten" is written as "zweites Wrack". */
-function sightTitle(name) {
-  return name.replace(/^das (\S+e) /, "$1s ").replace(/^der (\S+e) /, "$1r ").replace(/^(der|die|das|ein|eine) /, "").replace(/ (mit|an|im) .*/, "");
-}
-var OWN_SIGNS = { house: "mein Haus", fire: "Lagerfeuer", well: "Brunnen", work: "Werkstatt", bed: "Schlafplatz", chest: "Vorräte", trap: "Fischreuse", plant: "gepflanzt" };
-/** Everything the player knows: found places and what they built. */
-function mapMarks() {
-  var marks = [];
-  function own(list, symbol, text) { list.forEach(function (o) { marks.push({ x: o.x, z: o.z, symbol: symbol, own: true, red: !!text, text: text || "" }); }); }
-  marks.push({ x: SPAWN.x + 34, z: SPAWN.z + 20, symbol: null, text: "Startstrand" });
-  SIGHTS.forEach(function (lm) {
-    var sign = sightSign(lm.name);
-    if (lm.found || sign === "volcano") marks.push({ x: lm.x, z: lm.z, symbol: sign, text: lm.found ? sightTitle(lm.name) : "" });
-  });
-  own(huts.filter(function (h) { return h.kind === "house"; }).concat(parts.houses()), "house", "mein Haus");
-  own(huts.filter(function (h) { return h.kind !== "house"; }), "house", "meine Hütte");
-  own(campfires, "fire"); own(wells, "well");
-  workshops.each(function (f) { own([f], "work"); });
-  own(mats.concat(beds), "bed"); own(cabinets, "chest"); own(fishTraps, "trap");
-  own(holes.filter(function (h) { return h.plantedAt != null; }), "plant");
-  own(holes.filter(function (h) { return h.plantedAt == null && h.water != null; }), "pond");
-  return marks;
-}
-/** Rivers the player led away: dry beds first, then the new courses. */
-function mapRivers() {
-  var list = [];
-  if (riverCourses.changed) [true, false].forEach(function (dry) {
-    riverCourses.pieces.forEach(function (p) {
-      if (dry ? !p.goal : !p.stream) return;
-      list.push({ dry: dry, width: 1, path: p.stations.filter(function (_, i) { return i <= p.limit; }) });
-    });
-  });
-  return list;
-}
-function mapExpanded() { return $("minimap").classList.contains("expanded"); }
-/** Size the canvas backing store to its CSS size x devicePixelRatio. */
-function fitMapCanvas() {
-  var cv = $("mapCanvas"), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-  var w = Math.max(40, cv.clientWidth), h = Math.max(40, cv.clientHeight);
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  return { cv: cv, w: w, h: h, dpr: dpr };
-}
-/** Where the whole island lies between title, legend and compass. */
-function wholeIsland(w, h) {
-  var wide = w > 820 && w > h * 1.35;
-  return IA.MapView.fit(w, h, paperMap.bounds, wide ? [w * 0.27, 14, w * 0.13, 14] : w > h ? [w * 0.24, 22, w * 0.16, 22] : [22, 84, 22, 84]);
-}
-function drawMinimap() {
-  var size = fitMapCanvas(), cx = size.cv.getContext("2d"), expanded = mapExpanded(), marks = mapMarks(), rivers = mapRivers(), view, sheet, style;
-  if (expanded) {
-    var fit = wholeIsland(size.w, size.h);
-    if (!fit.same(mapFit)) { mapFit = fit; mapView = fit; }
-    view = mapView; sheet = largeSheet;
-    style = { size: size.w > 820 ? 1.12 : 0.9, letters: size.w > 820 ? 21 : 18, rivers: rivers };
-  } else {
-    sheet = smallSheet;
-    view = new IA.MapView(size.w, size.h, S.px, S.pz, SMALL_MAP_SCALE * Math.min(1, size.w / 190));
-    style = { size: 1, letters: 17, rivers: rivers };
-    marks.forEach(function (m) { m.text = ""; });
-  }
-  var key = marks.map(function (m) { return m.symbol + Math.round(m.x) + "," + Math.round(m.z) + m.text; }).join() + rivers.map(function (r) { return r.dry + "" + r.path.length; }).join();
-  /* A sheet wider than the section, so that walking and moving it need no new one at once. */
-  var on = sheet.job ? sheet.job.view : sheet.view, whole = view === mapFit, much = whole ? 1 : expanded ? 1.5 : 2;
-  var w = Math.round(size.w * much), h = Math.round(size.h * much), spare = (much - 1) / 2 * 0.8;
-  var stays = on && on.w === w && on.h === h && on.s === view.s && Math.abs(on.x - view.x) * view.s < size.w * spare && Math.abs(on.z - view.z) * view.s < size.h * spare;
-  if (stays || !expanded || performance.now() >= mapSettled) {
-    sheet.want(stays && !whole ? on : whole ? view : new IA.MapView(w, h, view.x, view.z, view.s), marks, style, size.dpr, key);
-  }
-  if (sheet.job || expanded && performance.now() < mapSettled) paintMaps();
-  cx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-  cx.clearRect(0, 0, size.w, size.h);
-  sheet.draw(cx, view);
-  if (S.waypoint) IA.PaperMap.cross(cx, view.px(S.waypoint.x), view.py(S.waypoint.z));
-  IA.PaperMap.arrow(cx, view.px(S.px), view.py(S.pz), S.face, expanded ? 1 : 0.85);
-  if (expanded) drawMapScale(cx, view);
-}
-/** The bar with its metres, bottom left. */
-function drawMapScale(cx, view) {
-  var metres = [1000, 500, 200, 100, 50].find(function (m) { return m * view.s < 190; }) || 50, long = metres * view.s, x = view.w > 820 ? 34 : 16, y = view.h - 44;
-  cx.strokeStyle = cx.fillStyle = "#2a1b0f"; cx.lineCap = "butt"; cx.lineWidth = 2;
-  cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + long, y); cx.moveTo(x, y - 7); cx.lineTo(x, y + 7); cx.moveTo(x + long, y - 7); cx.lineTo(x + long, y + 7); cx.stroke();
-  cx.fillRect(x, y - 3, long / 2, 6);
-  cx.font = '14px "Special Elite", monospace'; cx.textAlign = "center"; cx.textBaseline = "top";
-  cx.fillText("0", x + 4, y + 12); cx.fillText(metres + " m", x + long, y + 12);
-}
-/** Goes on painting the sheets between the pictures of the game. */
-var mapsPainting = false;
-function paintMaps() {
-  if (mapsPainting) return;
-  mapsPainting = true;
-  requestAnimationFrame(function () {
-    mapsPainting = false;
-    var waiting = mapExpanded() && performance.now() < mapSettled, sheet = mapExpanded() ? largeSheet : smallSheet;
-    if (sheet.step(mapExpanded() ? 24 : 7) || !waiting && !sheet.job) drawMinimap();
-    else if (sheet.job || waiting) paintMaps();
-  });
-}
-/** A canvas writes with a font only once it is there. */
-if (document.fonts && document.fonts.load) Promise.all(['20px "La Belle Aurore"', '14px "Special Elite"'].map(function (f) { return document.fonts.load(f); })).then(function () {
-  smallSheet.key = largeSheet.key = "";
-}, function () {});
-function mapHint() {
-  return S.waypoint ? "Klicken: Ziel versetzen · Kreuz antippen: löschen · M: schließen" : "Klicken: Ziel setzen · Mausrad oder zwei Finger: näher · M: schließen";
-}
-/** Title, legend and the note about the waypoint beside the island. */
-function refreshMapNotes() {
-  var name = $("playerNameInput").value.trim(), used = {}, legend = $("mapLegend");
-  $("mapBy").textContent = "gezeichnet von " + (name || "eigener Hand");
-  mapMarks().forEach(function (m) { if (OWN_SIGNS[m.symbol]) used[m.symbol] = true; });
-  legend.innerHTML = "";
-  Object.keys(OWN_SIGNS).forEach(function (symbol) {
-    if (!used[symbol]) return;
-    var row = document.createElement("li"), cv = document.createElement("canvas"), cx = cv.getContext("2d");
-    cv.width = cv.height = 60; cx.scale(2, 2);
-    IA.PaperMap.symbol(cx, symbol, 15, 16, 1.2);
-    row.appendChild(cv); row.appendChild(document.createTextNode(OWN_SIGNS[symbol]));
-    legend.appendChild(row);
-  });
-  $("mapSigns").hidden = !legend.children.length;
-  $("mapGoal").textContent = S.waypoint ? "Rotes Kreuz: mein Ziel, noch " + Math.round(IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint)) + " Meter" : "";
-  $("mapLabel").textContent = mapHint();
-  $("btnWaypointClear").hidden = !S.waypoint;
-}
-function toggleMap(force) {
-  var el = $("minimap");
-  var open = force != null ? force : !el.classList.contains("expanded");
-  if (open) closeOtherDialogs("map");
-  el.classList.toggle("expanded", open);
-  el.setAttribute("aria-label", open
-    ? "Inselkarte: klicken setzt einen Wegpunkt, M oder ✕ schließt"
-    : "Inselkarte vergrößern");
-  if (open) { showMapSection(mapFit); refreshMapNotes(); } else $("mapLabel").textContent = "M";
-  dialogsChanged();
-  drawMinimap();
-}
-/** Shows this section of the large map; it is painted afresh once it rests. */
-function showMapSection(view) {
-  mapView = view;
-  if (view && view !== mapFit) {
-    mapView = view.kept(paperMap.bounds);
-    if (view.s <= mapFit.s * 1.02) mapView = mapFit;
-  }
-  $("minimap").classList.toggle("zoomed", !!mapFit && mapView !== mapFit);
-}
-function zoomMap(factor, x, y) {
-  if (!mapExpanded() || !mapView) return;
-  if (x == null) { x = mapView.w / 2; y = mapView.h / 2; }
-  showMapSection(mapView.zoomed(factor, x, y, mapFit.s, mapFit.s * MAP_ZOOM));
-  mapSettled = performance.now() + 160;
-  drawMinimap();
-}
-/** Set, move or clear the waypoint; persists and refreshes HUD/map. */
-function setWaypoint(wp) {
-  S.waypoint = IA.MapRules.normalizeWaypoint(wp, MAP_RANGE);
-  if (mapExpanded()) refreshMapNotes();
-  drawMinimap();
-  updateWaypointHud();
-  saveGame("action");
-}
-function mapClick(e) {
-  if (S.mode !== "playing") return;
-  if (!mapExpanded()) { toggleMap(true); return; }
-  var rect = $("mapCanvas").getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
-  if (x < 0 || y < 0 || x > rect.width || y > rect.height) return;
-  /* Tapping the marker itself clears it instead of moving it. */
-  if (S.waypoint && Math.hypot(mapView.px(S.waypoint.x) - x, mapView.py(S.waypoint.z) - y) < 22) {
-    setWaypoint(null);
-    toast("Wegpunkt gelöscht.");
-    return;
-  }
-  setWaypoint(mapView.worldAt(x, y));
-  var dist = Math.round(IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
-  toast("Wegpunkt gesetzt — " + dist + " m entfernt. Der Pfeil oben zeigt die Richtung.");
-}
-/* Moving and zooming the large map: drag, wheel or two fingers. A drag is no click. */
-var mapFingers = new Map(), mapDragged = false;
-$("mapCanvas").addEventListener("pointerdown", function (e) {
-  if (!mapExpanded()) return;
-  if (!mapFingers.size) mapDragged = false;
-  mapFingers.set(e.pointerId, { x: e.clientX, y: e.clientY, way: 0 });
-  this.setPointerCapture(e.pointerId);
+/* Island map rendered from real height data with relief, cliffs, rivers
+   and volcano. Rendered well above the largest display size so the
+   expanded map stays crisp on high-density screens instead of being
+   an upscaled thumbnail; overlays are drawn per frame at the canvas
+   backing-store resolution. */
+var minimap = IA.Minimap.create({
+  clamp, D, LAKES, RIVERS, SPAWN, treeRegistry, groundH, riverCourses, softGround, SIGHTS, S,
+  get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; },
+  get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, get fishTraps() { return fishTraps; },
+  workshops, parts, closeOtherDialogs, dialogsChanged, toast, get saving() { return saving; }
 });
-$("mapCanvas").addEventListener("pointermove", function (e) {
-  var finger = mapFingers.get(e.pointerId);
-  if (!finger || !mapExpanded()) return;
-  var dx = e.clientX - finger.x, dy = e.clientY - finger.y, other = null;
-  mapFingers.forEach(function (f, id) { if (id !== e.pointerId) other = f; });
-  finger.way += Math.hypot(dx, dy);
-  if (finger.way < 6 && !mapDragged) return;
-  mapDragged = true;
-  if (other) {
-    var rect = this.getBoundingClientRect(), was = Math.hypot(finger.x - other.x, finger.y - other.y) || 1, is = Math.hypot(e.clientX - other.x, e.clientY - other.y) || 1;
-    zoomMap(is / was, (e.clientX + other.x) / 2 - rect.left, (e.clientY + other.y) / 2 - rect.top);
-  } else if (mapView !== mapFit) { showMapSection(mapView.moved(dx, dy)); mapSettled = performance.now() + 60; drawMinimap(); }
-  finger.x = e.clientX; finger.y = e.clientY;
-});
-["pointerup", "pointercancel"].forEach(function (type) {
-  $("mapCanvas").addEventListener(type, function (e) { mapFingers.delete(e.pointerId); });
-});
-$("mapCanvas").addEventListener("wheel", function (e) {
-  if (!mapExpanded()) return;
-  e.preventDefault();
-  var rect = this.getBoundingClientRect();
-  zoomMap(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0022), e.clientX - rect.left, e.clientY - rect.top);
-}, { passive: false });
-/** Direction arrow + distance to the waypoint, relative to the camera. */
-/** Write to the page only what changed: even equal values cost work there. */
-function putStyle(el, name, value) {
-  var had = el._put || (el._put = {});
-  if (had[name] !== value) el.style[name] = had[name] = value;
-}
-function putText(el, value) {
-  if (el.textContent !== value) el.textContent = value;
-}
-function updateWaypointHud() {
-  var hud = $("waypointHud");
-  if (!hud) return;
-  if (!S.waypoint || S.mode !== "playing") {
-    hud.classList.remove("show");
-    return;
-  }
-  var dist = IA.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint);
-  var arrived = dist <= IA.MapRules.ARRIVED_METRES;
-  hud.classList.add("show");
-  hud.classList.toggle("arrived", arrived);
-  var rel = IA.MapRules.relativeBearing(
-    IA.MapRules.bearing({ x: S.px, z: S.pz }, S.waypoint), S.yaw);
-  putStyle($("waypointArrow"), "transform",
-    "rotate(" + (arrived ? 0 : rel).toFixed(3) + "rad)");
-  putText($("waypointArrow"), arrived ? "✓" : "↑");
-  putText($("waypointText"), arrived
-    ? "Wegpunkt erreicht"
-    : "Wegpunkt · " + Math.round(dist) + " m");
-}
 
 function refreshHUD() {
   $("healthFill").style.width = clamp(S.health, 0, 100) + "%";
@@ -9035,9 +7199,9 @@ function refreshHUD() {
     : "Keine Fackel dabei — aus 1 Birkenkleber und 1 Holz herstellen (Taste B, Versorgung)";
   $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
   $("btnRest").innerHTML = S.resting ? "Aufstehen <small>X</small>" : "Hinsetzen <small>X</small>";
-  if (typeof stance !== "undefined" && stance) {
-    $("btnLow").textContent = ["Ducken", "Hinlegen", "Aufstehen"][stance.want];
-    $("btnLow").style.display = S.swimming || S.resting || climb ? "none" : "";
+  if (input && input.stance) {
+    $("btnLow").textContent = ["Ducken", "Hinlegen", "Aufstehen"][input.stance.want];
+    $("btnLow").style.display = S.swimming || S.resting || climbing.climb ? "none" : "";
   }
   var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
   $("clockTxt").textContent = "Tag " + S.day + " · " +
@@ -9065,9 +7229,9 @@ function refreshHUD() {
   refreshToolVisibility();
   if (S.inventoryOpen) refreshInventoryPanel(false);
   if (S.logbookOpen) renderLogbook(false);
-  drawMinimap();
-  if (S.buildOpen) refreshBuildPanel();
-  updateWaypointHud();
+  minimap.drawMinimap();
+  if (S.buildOpen) buildMenu.refreshBuildPanel();
+  minimap.updateWaypointHud();
 }
 function bumpChip(type) {
   /* Feedback pulse on the inventory slot when the grid is open;
@@ -9146,7 +7310,7 @@ function refreshAllCracks() {
  * excluded, as are gentle slopes; swimming/climbing never mine.
  */
 function rockFaceHere() {
-  if (S.swimming || S.diving || climb || S.resting || !S.grounded) return null;
+  if (S.swimming || S.diving || climbing.climb || S.resting || !S.grounded) return null;
   if (!S.tools.hammer || S.tools.equipped !== "hammer") return null;
   if (places.floorAt(S.px, S.pz, S.py + 0.2) !== null ||
       raisedFloorAt(S.px, S.pz, S.py + 0.2) !== null) return null;
@@ -9213,7 +7377,7 @@ function mineRock(face) {
         "Die Risse an der Wand werden tiefer.");
     }
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 
@@ -9223,7 +7387,7 @@ function mineRock(face) {
 /* ---------- Pruning branches ---------- */
 var pruneCuts = {};
 function pruneLeft(tree) {
-  return IA.GrowthRules.pruneLeft(pruneCuts[felledKey(tree)], absHours());
+  return IA.GrowthRules.pruneLeft(pruneCuts[felling.felledKey(tree)], absHours());
 }
 function refreshPruneVisual(tree) {
   if (!tree || tree.streamed || !tree.entries) return;
@@ -9250,9 +7414,9 @@ function pruneBranches(tree) {
     sfx.denied();
     return;
   }
-  beginAction("swing", { x: tree.x, z: tree.z, r: trunkRadiusOf(tree) }, function () {
+  beginAction("swing", { x: tree.x, z: tree.z, r: felling.trunkRadiusOf(tree) }, function () {
     if (tree.felled || pruneLeft(tree) < 1) return;
-    var key = felledKey(tree);
+    var key = felling.felledKey(tree);
     (pruneCuts[key] = pruneCuts[key] || []).push(absHours());
     refreshPruneVisual(tree);
     tire(2);
@@ -9265,560 +7429,18 @@ function pruneBranches(tree) {
       (left > 0 ? " — noch " + left + (left === 1 ? " Mal" : " Mal") + " möglich."
         : " — jetzt ist er ausgelichtet, die Äste wachsen nach."));
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 
-/* ---------- Hunting: bow, spear, projectiles ---------- */
-var projectiles = [];
-var thrownSpear = null;
-function projectileMesh(kind) {
-  var g = new THREE.Group();
-  var shaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.012, 0.012, kind === "spear" ? 1.7 : 0.72, 6),
-    mat(0x9a6b3f, 0.85, true));
-  shaft.rotation.x = Math.PI / 2;
-  var tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 6),
-    mat(0xb9c2c9, 0.4, true));
-  tip.rotation.x = Math.PI / 2;
-  tip.position.z = kind === "spear" ? 0.9 : 0.42;
-  g.add(shaft, tip);
-  scene.add(g);
-  return g;
-}
-function aimDirection() {
-  var flat = Math.cos(S.pitch);
-  return {
-    x: -Math.sin(S.yaw) * flat,
-    y: -Math.sin(S.pitch) + 0.06,
-    z: -Math.cos(S.yaw) * flat
-  };
-}
-function launchProjectile(kind, speed, velocity, from, remote) {
-  var dir = aimDirection();
-  var len = Math.hypot(dir.x, dir.y, dir.z) || 1;
-  if (!remote) S.face = Math.atan2(dir.x, dir.z);
-  var p = {
-    kind: kind,
-    x: from ? from.x : S.px + dir.x * 0.6,
-    y: from ? from.y : S.py + 1.45,
-    z: from ? from.z : S.pz + dir.z * 0.6,
-    vx: velocity ? velocity.x : dir.x / len * speed,
-    vy: velocity ? velocity.y : dir.y / len * speed,
-    vz: velocity ? velocity.z : dir.z / len * speed,
-    mesh: projectileMesh(kind), life: 6, stuck: false, remote: !!remote
-  };
-  p.mesh.position.set(p.x, p.y, p.z);
-  p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
-  projectiles.push(p);
-  return p;
-}
-/* ---------- Bow aiming through the figure's own eyes ----------
-   Holding the action with the bow equipped draws the string and
-   moves the camera into first person: a small marker in the middle
-   of the picture (the mouse-steering dot, with a ring that fills
-   while drawing) is exactly where the arrow goes. Mouse, touch
-   drag, keys and the gamepad's right stick aim; letting go looses
-   the arrow along the marker with gravity drop, Esc / right mouse
-   / tool switch lowers the bow without spending an arrow. After
-   the shot or a cancel the camera blends back behind the figure.
-   share runs 0 (behind) to 1 (own eyes), like ownEyes in tight
-   rooms; pitchBefore is the outside view to return to. */
-var bowAim = {
-  draw: new IA.BowAim.Draw(), share: 0, source: null,
-  pitchBefore: null, pitchFrom: 0, looked: false, nocked: false,
-  releasedAt: 0
-};
-function bowDrawing() { return bowAim.draw.drawing; }
-function canBowAim() {
-  return S.mode === "playing" && !S.sleeping && S.tools.bow &&
-    S.tools.equipped === "bow" && !S.swimming && !S.diving && !climb &&
-    !S.resting && S.grounded && stance.want < 2 &&
-    !document.body.classList.contains("dialogOpen") && !choiceMenuOpen() &&
-    !openCabinet && !S.inventoryOpen && !S.logbookOpen;
-}
-/** Begin drawing; source: "key" | "mouse" | "touch" | "pad". */
-function startBowDraw(source) {
-  if (bowDrawing() || !canBowAim()) return false;
-  if ((S.inv.arrow || 0) < 1) {
-    toast("Keine Pfeile mehr. Stelle Pfeile aus 1 Ast, 1 Stein und 1 Grasbüschel her (Taste B, Versorgung) — das ergibt 3 Stück.");
-    sfx.denied();
-    return false;
-  }
-  if (S.stamina < 2) {
-    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
-    sfx.denied();
-    return false;
-  }
-  if (playerAction && !MOVES[playerAction.type].upper) playerAction = null;
-  bowAim.pitchBefore = S.pitch;
-  bowAim.looked = false;
-  /* Keys, touch and gamepad aim where the figure faces; the mouse
-     already aims with the view, so its direction stays. */
-  if (inputMode !== "mouse") S.yaw = S.face + Math.PI;
-  S.pitch = clamp(S.pitch, -0.35, 0.35) * 0.25;
-  bowAim.source = source;
-  bowAim.nocked = true;
-  bowAim.draw.start();
-  noiseBurst(0.10, 1500, 0.05);
-  return true;
-}
-/** Lower the bow without a shot; no arrow is spent. */
-function cancelBowDraw(quiet) {
-  if (!bowAim.draw.cancel()) return false;
-  bowAim.source = null;
-  bowAim.nocked = false;
-  bowAim.pitchFrom = S.pitch;
-  if (!quiet) noiseBurst(0.08, 900, 0.04);
-  return true;
-}
-/** Loose the arrow along the centre marker. */
-function releaseBowDraw() {
-  if (!bowDrawing()) return false;
-  var sway = bowAim.draw.sway();
-  var shot = bowAim.draw.release();
-  bowAim.source = null;
-  bowAim.nocked = false;
-  bowAim.pitchFrom = S.pitch;
-  bowAim.releasedAt = performance.now();
-  if ((S.inv.arrow || 0) < 1) return false;
-  S.inv.arrow -= 1;
-  /* A long hold sways a little; the marker shows the middle. */
-  var yaw = S.yaw + Math.sin(performance.now() / 640) * sway;
-  var pitch = S.pitch + Math.cos(performance.now() / 530) * sway * 0.7;
-  var velocity = IA.BowAim.velocity(yaw, pitch, shot.power);
-  var dir = IA.BowAim.direction(yaw, pitch);
-  var eyeY = S.py - footing.sink + stance.eye - 0.07;
-  var from = { x: S.px + dir.x * 0.45, y: eyeY + dir.y * 0.45,
-    z: S.pz + dir.z * 0.45 };
-  S.face = Math.atan2(dir.x, dir.z);
-  noiseBurst(0.12, 1800, 0.14);
-  var p = launchProjectile("arrow", shot.speed, velocity, from);
-  if (mp.role) {
-    var msg = { t: "shot", id: mp.myId,
-      shot: { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz } };
-    if (mp.role === "host") mpBroadcast(msg);
-    else mpSend(mp.hostConn, msg);
-  }
-  refreshHUD();
-  saveGame("action");
-  return true;
-}
-/** A shot from another player: show the flight, resolve nothing. */
-function remoteShot(shot) {
-  if (!shot) return;
-  launchProjectile("arrow", 0,
-    { x: shot.vx, y: shot.vy, z: shot.vz },
-    { x: shot.x, y: shot.y, z: shot.z }, true);
-}
-/* The bow in first person, low in the picture so the marker stays
-   free; the string and nocked arrow pull back with the draw. */
-var bowView = null, bowString = null, bowArrowView = null;
-function buildBowView() {
-  var g = new THREE.Group();
-  var limbMat = new THREE.MeshStandardMaterial({ color: 0x6d4c2f, roughness: 0.75 });
-  var wrap = new THREE.MeshStandardMaterial({ color: 0x8a5a34, roughness: 0.9 });
-  [[1], [-1]].forEach(function (side) {
-    var seg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.010, 0.015, 0.58, 7), limbMat);
-    seg.position.set(0, side[0] * 0.29, -0.035);
-    seg.rotation.x = -side[0] * 0.15;
-    g.add(seg);
-    var tip = new THREE.Mesh(new THREE.SphereGeometry(0.014, 7, 6), wrap);
-    tip.position.set(0, side[0] * 0.575, -0.078);
-    g.add(tip);
-  });
-  var grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.12, 8), wrap);
-  g.add(grip);
-  bowString = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, -0.575, -0.078), new THREE.Vector3(0, 0, -0.02),
-      new THREE.Vector3(0, 0.575, -0.078)]),
-    new THREE.LineBasicMaterial({ color: 0xe8e4d4 }));
-  g.add(bowString);
-  bowArrowView = new THREE.Group();
-  var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.66, 6),
-    new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.85 }));
-  shaft.rotation.x = Math.PI / 2;
-  shaft.position.z = -0.30;
-  var tipMesh = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.045, 6),
-    new THREE.MeshStandardMaterial({ color: 0xb9c2c9, roughness: 0.4 }));
-  tipMesh.rotation.x = -Math.PI / 2;
-  tipMesh.position.z = -0.65;
-  bowArrowView.add(shaft, tipMesh);
-  bowArrowView.position.set(0.035, 0.012, 0);
-  g.add(bowArrowView);
-  g.position.set(-0.21, -0.16, -0.52);
-  g.rotation.z = 0.06;
-  g.visible = false;
-  camera.add(g);
-  scene.add(camera);
-  return g;
-}
-/** Advance the draw, the camera blend and the bow view. */
-function updateBowAim(dt, tNow) {
-  if (bowDrawing()) {
-    if (!canBowAim()) cancelBowDraw(true);
-    else {
-      var cost = bowAim.draw.step(dt);
-      tire(cost);
-      S.face = S.yaw + Math.PI;
-      if (S.stamina <= 0) {
-        cancelBowDraw(true);
-        toast("Die Arme zittern — du senkst den Bogen. Ruhe dich aus (Taste X).");
-      }
-    }
-  }
-  var goal = bowDrawing() ? 1 : 0;
-  bowAim.share = clamp(bowAim.share +
-    (goal ? dt / 0.32 : -dt / 0.42), 0, 1);
-  /* Blend the view back to the outside pitch while leaving, unless
-     the player is already looking around again. */
-  if (!bowDrawing() && bowAim.share > 0 && bowAim.pitchBefore != null &&
-      !bowAim.looked) {
-    S.pitch = lerp(bowAim.pitchBefore, bowAim.pitchFrom,
-      smooth(0, 1, bowAim.share));
-  }
-  if (!bowDrawing() && bowAim.share === 0) bowAim.pitchBefore = null;
-  if (!bowView) bowView = buildBowView();
-  var show = bowAim.share > 0.45 && (bowDrawing() || bowAim.nocked);
-  bowView.visible = show;
-  if (show) {
-    var power = bowDrawing() ? bowAim.draw.power : 0;
-    var pull = power * 0.16;
-    var pos = bowString.geometry.attributes.position;
-    pos.setZ(1, -0.02 + pull);
-    pos.needsUpdate = true;
-    bowArrowView.visible = bowAim.nocked;
-    bowArrowView.position.z = pull * 0.9;
-    bowView.position.y = -0.16 + Math.sin(tNow * 1.7) * 0.0025 -
-      bowAim.draw.sway() * 1.4 * Math.sin(tNow * 2.4);
-  }
-}
-function nearestAnimal(maxDist, frontOnly) {
-  var best = null, bestD = maxDist;
-  wildlife.list().forEach(function (a) {
-    if (a.dead || a.flight) return;
-    var at = a.brain || a;
-    var d = Math.hypot(at.x - S.px, at.z - S.pz);
-    if (d >= bestD) return;
-    if (frontOnly && !IA.ActionSector.inForward(S.px, S.pz, controlHeading(), at.x, at.z)) return;
-    bestD = d;
-    best = a;
-  });
-  return best;
-}
-function animalCentre(a) {
-  var at = a.brain || a;
-  var y = a.y != null ? a.y : groundH(at.x, at.z);
-  return { x: at.x, y: y + 0.75 * (a.size || 1), z: at.z };
-}
-var GAME_NAMES = { deer: "Hirsch", boar: "Wildschwein", iguana: "Leguan" };
-/** Game animals as the hunting rules see them. */
-function gameAround() {
-  return wildlife.list().filter(function (a) { return a.brain && IA.Hunt.isGame(a.kind); }).map(function (a) {
-    return { ref: a, kind: a.kind, size: a.size, dead: a.dead, x: a.brain.x,
-      y: a.y == null ? groundH(a.brain.x, a.brain.z) : a.y, z: a.brain.z,
-      heading: a.brain.heading, speed: a.brain.speed };
-  });
-}
-/** A carcass at the feet comes first: butcher it with the knife. */
-function huntAction(act) {
-  if (S.swimming || climb || S.resting || !S.grounded) return null;
-  var near = null, least = 2.2;
-  gameAround().forEach(function (a) {
-    var d = Math.hypot(a.x - S.px, a.z - S.pz);
-    if (a.dead && d < least && Math.abs(a.y - S.py) < 2) { least = d; near = a; }
-  });
-  if (!near) return null;
-  var name = GAME_NAMES[near.kind], can = S.tools.knife;
-  return { kind: can ? "butcher" : "info", animal: near.ref,
-    label: name + (can ? " zerlegen" : ""), x: near.x, z: near.z, markerScale: 1.2,
-    prompt: can ? "<b>E</b> — " + name + " zerlegen"
-      : name + ": zum Zerlegen brauchst du ein Messer (Taste <b>B</b>)",
-    info: "Zum Zerlegen brauchst du ein Messer (1 Holz, 1 Stein — Taste B)." };
-}
-function butcher(animal) {
-  beginAction("pick", { x: animal.brain.x, z: animal.brain.z, r: 0.35 }, function () {
-    if (!animal.dead || animal.gone) return;
-    animal.gone = true;
-    var meat = IA.Hunt.meatOf(animal);
-    hunt.take(animal.herd, absHours());
-    wildlife.remove(animal);
-    S.inv.meat = (S.inv.meat || 0) + meat;
-    discoverItem("meat");
-    bumpChip("meat");
-    sfx.pickup();
-    toast("+" + meat + " rohes Fleisch — brate es am Lagerfeuer oder räuchere es im Räucherofen.");
-    refreshHUD();
-    saveGame("action");
-  });
-}
-function hitAnimal(a, damage, from, weapon) {
-  if (!a || a.dead) return;
-  if (IA.Hunt.isGame(a.kind)) {
-    /* Deer, boar and iguana: a hit on a calm animal counts more, and
-       the body stays lying there to be butchered with the knife. */
-    var calm = a.brain && a.brain.state !== "flee" && a.brain.state !== "alert";
-    var down = weapon ? IA.Hunt.wound(a, weapon, calm)
-      : (a.life = (a.life == null ? IA.Hunt.GAME[a.kind].life : a.life) - 30) <= 0;
-    var centre0 = animalCentre(a);
-    chipBurst(centre0.x, centre0.y, centre0.z, 0xb8433a, 10, 1.6, 1.4);
-    noiseBurst(0.12, 300, 0.3);
-    if (down) {
-      wildlife.fell(a);
-      recordDiscovery("milestone", "hunt", "Erstes Tier erlegt");
-      toast(GAME_NAMES[a.kind] + " erlegt. " + (S.tools.knife
-        ? "Mit E zerlegst du die Beute."
-        : "Zum Zerlegen brauchst du ein Messer (Taste B)."));
-    } else {
-      if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
-      toast("Getroffen! " + (a.kind === "boar"
-        ? "Das Wildschwein flieht verletzt."
-        : "Der " + GAME_NAMES[a.kind] + " flieht verletzt."));
-    }
-    wildlife.scare(a.brain.x, a.brain.z, 14);
-    refreshHUD();
-    saveGame("action");
-    return;
-  }
-  if (a.hp == null) a.hp = IA.HuntingRules.HEALTH[a.kind] || 2;
-  a.hp -= damage;
-  if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
-  var centre = animalCentre(a);
-  chipBurst(centre.x, centre.y, centre.z, 0xb8433a, 10, 1.6, 1.4);
-  if (a.hp > 0) {
-    toast("Getroffen! Das Tier flieht — noch ein Treffer wäre nötig.");
-    return;
-  }
-  a.dead = true;
-  if (a.model && a.model.root) a.model.root.visible = false;
-  var loot = IA.HuntingRules.lootFor(a.kind);
-  var names = { deer: "Reh", boar: "Wildschwein", monkey: "Affe",
-    iguana: "Leguan", macaw: "Ara", fish: "Fisch" };
-  Object.keys(loot).forEach(function (type) {
-    S.inv[type] = (S.inv[type] || 0) + loot[type];
-    bumpChip(type);
-    if (type === "meat") discoverItem("meat");
-  });
-  sfx.pickup();
-  toast((names[a.kind] || "Tier") + " erlegt: +" +
-    Object.keys(loot).map(function (t) {
-      return loot[t] + " " + ITEMS[t].label;
-    }).join(", ") + ".");
-  recordDiscovery("milestone", "hunt", "Erstes Tier erlegt");
-  refreshHUD();
-  saveGame("action");
-}
-function throwSpear() {
-  if (!S.tools.spear || S.tools.equipped !== "spear" || thrownSpear) return;
-  if (S.stamina < 3) {
-    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
-    sfx.denied();
-    return;
-  }
-  beginAction("throw", { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, function () {
-    tire(2);
-    noiseBurst(0.14, 1400, 0.12);
-    /* Looking at game in reach: the throw is aimed at it, leading a
-       running animal; nobody throws exactly the same twice. */
-    var dir = aimDirection(), len = Math.hypot(dir.x, dir.y, dir.z) || 1;
-    var from = { x: S.px + dir.x / len * 0.6, y: S.py + 1.45, z: S.pz + dir.z / len * 0.6 };
-    var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), "spear", gameAround());
-    var velocity = game && IA.Hunt.aim(from, game, "spear");
-    if (velocity) {
-      var off = (Math.random() + Math.random() - 1) * 0.018;
-      velocity = { x: velocity.x + velocity.z * off,
-        y: velocity.y + (Math.random() - 0.5) * 0.3,
-        z: velocity.z - velocity.x * off };
-    }
-    thrownSpear = launchProjectile("spear", 26, velocity);
-    refreshToolVisibility();
-    saveGame("action");
-  });
-}
-function thrustSpear(a) {
-  if (!a || thrownSpear) return;
-  beginAction("thrust", { x: (a.brain || a).x, z: (a.brain || a).z, r: 0.5 }, function () {
-    tire(1.6);
-    noiseBurst(0.12, 1200, 0.14);
-    if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < 3.2) {
-      hitAnimal(a, IA.HuntingRules.DAMAGE.spearMelee);
-    } else {
-      toast("Daneben — das Tier ist schon weg.");
-    }
-    refreshHUD();
-  });
-}
-/** Nearest stuck arrow of one's own, for picking it back up. */
-function stuckArrowNear() {
-  var best = null, least = 2.0;
-  projectiles.forEach(function (p) {
-    if (p.kind !== "arrow" || !p.stuck || p.remote) return;
-    var d = Math.hypot(p.x - S.px, p.z - S.pz);
-    if (d < least && Math.abs(p.y - S.py) < 2.4) { least = d; best = p; }
-  });
-  return best;
-}
-function retrieveArrow(p) {
-  if (!p || !p.stuck) return;
-  beginAction("pick", { x: p.x, z: p.z, r: 0.2 }, function () {
-    scene.remove(p.mesh);
-    projectiles = projectiles.filter(function (q) { return q !== p; });
-    S.inv.arrow = (S.inv.arrow || 0) + 1;
-    bumpChip("arrow");
-    sfx.pickup();
-    toast("Pfeil wieder aufgehoben (" + S.inv.arrow + " Pfeile dabei).");
-    refreshHUD();
-    saveGame("action");
-  });
-}
-/** Trunk or boulder at a point, or null: arrows stick in both. */
-function projectileSolid(x, y, z) {
-  var entries = forestStreamer.entriesNear(x, z, 1.2);
-  for (var i = 0; i < entries.length; i++) {
-    var e = entries[i], gy = groundH(e.x, e.z);
-    if (Math.hypot(x - e.x, z - e.z) < Math.max(0.20, e.r || 0.3) &&
-        y > gy && y < gy + Math.min(e.height || 8, 14) * 0.8) return "tree";
-  }
-  for (var k = 0; k < treeRegistry.length; k++) {
-    var t = treeRegistry[k];
-    if (t.felled || Math.abs(t.x - x) > 1.2 || Math.abs(t.z - z) > 1.2) continue;
-    var tg = groundH(t.x, t.z);
-    if (Math.hypot(x - t.x, z - t.z) <
-          Math.max(0.20, t.collider ? t.collider.r : 0.3) &&
-        y > tg && y < tg + Math.min(t.height || 8, 14) * 0.8) return "tree";
-  }
-  for (var b = 0; b < boulders.length; b++) {
-    var rock = boulders[b];
-    if (rock.gone || Math.abs(rock.x - x) > 2 || Math.abs(rock.z - z) > 2) continue;
-    if (Math.hypot(x - rock.x, z - rock.z) < rock.s * 0.92 &&
-        y < groundH(rock.x, rock.z) + rock.s * 1.15) return "rock";
-  }
-  return null;
-}
-function retrieveSpear() {
-  if (!thrownSpear || !thrownSpear.stuck) return;
-  var p = thrownSpear;
-  beginAction("pick", { x: p.x, z: p.z, r: 0.2 }, function () {
-    scene.remove(p.mesh);
-    projectiles = projectiles.filter(function (q) { return q !== p; });
-    thrownSpear = null;
-    equipTool("spear", false);
-    refreshToolVisibility();
-    sfx.pickup();
-    toast("Speer wieder aufgehoben.");
-    refreshHUD();
-    saveGame("action");
-  });
-}
-function updateProjectiles(dt) {
-  for (var i = projectiles.length - 1; i >= 0; i--) {
-    var p = projectiles[i];
-    if (p.stuck) continue;
-    p.life -= dt;
-    /* Substeps keep a fast arrow from tunnelling through a trunk
-       or an animal between two frames. */
-    var speed = Math.hypot(p.vx, p.vy, p.vz);
-    var steps = Math.max(3, Math.min(16, Math.ceil(speed * dt / 0.16)));
-    var done = false, stuckIn = null;
-    for (var step = 0; step < steps && !done; step++) {
-      IA.HuntingRules.stepProjectile(p, dt / steps);
-      if (!p.remote) {
-        var hit = null;
-        wildlife.list().forEach(function (a) {
-          if (hit || a.dead) return;
-          var centre = animalCentre(a);
-          if (IA.HuntingRules.hitsSphere(p, centre, 0.85 * (a.size || 1) + 0.25)) hit = a;
-        });
-        if (hit) {
-          hitAnimal(hit, p.kind === "spear"
-            ? IA.HuntingRules.DAMAGE.spearThrow : IA.HuntingRules.DAMAGE.bow,
-            { x: S.px, z: S.pz }, p.kind === "spear" ? "spear" : "bow");
-          done = true;
-          break;
-        }
-      }
-      var solid = projectileSolid(p.x, p.y, p.z);
-      if (solid) {
-        if (!p.remote) {
-          chipBurst(p.x, p.y, p.z, solid === "tree" ? 0x8a6544 : 0x9a8a72,
-            6, 1.2, 1.0);
-          noiseBurst(0.08, solid === "tree" ? 700 : 420, 0.10);
-          if (p.kind === "arrow") {
-            toast(solid === "tree"
-              ? "Der Pfeil steckt im Baum — mit E holst du ihn zurück."
-              : "Der Pfeil prallt am Felsen ab und bleibt liegen — mit E holst du ihn zurück.");
-          }
-        }
-        stuckIn = solid;
-        done = true;
-        break;
-      }
-      var wl = waterLevelAt(p.x, p.z);
-      if (p.y <= wl && wl > groundH(p.x, p.z)) {
-        if (!p.remote) {
-          var seen = seaLife.visibleFishNear(p.x, p.z, 1.5);
-          if (seen.count > 0) {
-            S.inv.fish = (S.inv.fish || 0) + 1;
-            S.totals.sea = (S.totals.sea || 0) + 1;
-            bumpChip("fish");
-            seaLife.scatterFish(p.x, p.z, 4, true, performance.now() / 1000);
-            sfx.splash();
-            toast("+1 Fisch getroffen!");
-            refreshHUD();
-            saveGame("action");
-          } else {
-            sfx.splash();
-            chipBurst(p.x, wl + 0.1, p.z, 0x9fd4e8, 8, 1.4, 1.6);
-            if (p.kind === "arrow") toast("Der Pfeil versinkt im Wasser.");
-          }
-        }
-        done = true;
-        break;
-      }
-      if (p.y <= groundH(p.x, p.z) + 0.05) {
-        if (!p.remote) {
-          chipBurst(p.x, p.y + 0.1, p.z, 0x9a8a72, 7, 1.4, 1.2);
-          wildlife.scare(p.x, p.z, 9);
-        }
-        stuckIn = "ground";
-        done = true;
-        break;
-      }
-    }
-    p.mesh.position.set(p.x, p.y, p.z);
-    p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
-    if (done || p.life <= 0) {
-      if (p.kind === "spear" && !p.remote) {
-        p.stuck = true;
-        p.y = Math.max(p.y, groundH(p.x, p.z) + 0.35);
-        p.mesh.position.set(p.x, p.y, p.z);
-        toast("Der Speer steckt fest — gehe hin und hebe ihn mit E wieder auf.");
-        saveGame("action");
-      } else if (p.kind === "arrow" && stuckIn && !p.remote) {
-        /* The arrow stays where it landed and can be picked back
-           up; only the newest few are kept. */
-        p.stuck = true;
-        if (stuckIn === "ground") p.y = Math.max(p.y, groundH(p.x, p.z) + 0.10);
-        if (stuckIn === "rock") p.y = Math.max(p.y, groundH(p.x, p.z) + 0.12);
-        p.mesh.position.set(p.x, p.y, p.z);
-        var stuck = projectiles.filter(function (q) {
-          return q.kind === "arrow" && q.stuck && !q.remote;
-        });
-        while (stuck.length > IA.BowAim.MAX_STUCK) {
-          var oldest = stuck.shift();
-          scene.remove(oldest.mesh);
-          projectiles = projectiles.filter(function (q) { return q !== oldest; });
-        }
-        saveGame("action");
-      } else {
-        scene.remove(p.mesh);
-        projectiles.splice(i, 1);
-      }
-    }
-  }
-}
+var hunting = IA.HuntingActions.create(THREE, {
+  clamp, lerp, smooth, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer, treeRegistry, boulders, refreshToolVisibility, seaLife,
+  ITEMS, get inputMode() { return inputMode; }, controlHeading, S, hunt, wildlife, noiseBurst, sfx, discoverItem, recordDiscovery, equipTool, toast,
+  refreshHUD, bumpChip, get MOVES() { return MOVES; }, get playerAction() { return playerAction; },
+  set playerAction(value) { playerAction = value; }, beginAction, get openCabinet() { return openCabinet; }, absHours, chipBurst,
+  get footing() { return footing; }, get menus() { return menus; }, get saving() { return saving; }, get input() { return input; },
+  get climbing() { return climbing; }, get session() { return session; }
+});
 
 /* ---------- Sickle, trowel ---------- */
 function cutReedWith(clump, tool) {
@@ -9842,7 +7464,7 @@ function cutReedWith(clump, tool) {
       chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 10, 1.4, 1.4);
       toast("+" + (got + 1) + " Schilf und +1 Grasbüschel — die Sichel schneidet schneller und gibt mehr.");
       refreshHUD();
-      saveGame("action");
+      saving.saveGame("action");
     });
     return;
   }
@@ -9850,7 +7472,7 @@ function cutReedWith(clump, tool) {
 }
 function trowelDig() {
   if (!S.tools.trowel || S.tools.equipped !== "trowel") return;
-  if (S.swimming || climb) {
+  if (S.swimming || climbing.climb) {
     toast("Hier kannst du nicht graben.");
     sfx.denied();
     return;
@@ -9860,11 +7482,11 @@ function trowelDig() {
     sfx.denied();
     return;
   }
-  var spot = digSpot("trowel");
+  var spot = pits.digSpot("trowel");
   beginAction("trowel", { x: spot.x, z: spot.z, r: 0 }, function () {
     tire(1.2);
     chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
-    var clay = findClay(spot.x, spot.z, false);
+    var clay = pits.findClay(spot.x, spot.z, false);
     if (clay > 0) {
       toast("Lehm gefunden! +" + clay + " Lehm — mit der Handschaufel ganz ohne großes Loch.");
     } else if (Math.random() < 0.3) {
@@ -9875,7 +7497,7 @@ function trowelDig() {
       toast("Nur Erde. Für ein richtiges Loch oder einen Brunnen brauchst du die große Schaufel (Taste 2).");
     }
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 
@@ -9890,7 +7512,7 @@ function nodeHeight(node) {
 function collect(node) {
   /* Apples are never picked wholesale from the ground: shaking the
      trunk drops a few, climbing harvests the rest. */
-  if (node.type === "apple") { shakeAppleTree(node.tree); return; }
+  if (node.type === "apple") { apples.shakeAppleTree(node.tree); return; }
   beginAction("pick", { x: node.x, z: node.z, r: isTreeFruit(node.type) ? 0.3 : 0, height: nodeHeight(node) }, function () {
     if (!node.available) return;
     var item = ITEMS[node.type];
@@ -9934,7 +7556,7 @@ function gainItem(type, give) {
     setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume mit der Axt (1), Felsen in den Steinfeldern mit dem Hammer (3)."); }, 1300);
   }
   refreshHUD();
-  saveGame("action");
+  saving.saveGame("action");
 }
 
 /* Ripe (brown) coconuts in the crowns, for those who climb up there. */
@@ -9964,292 +7586,11 @@ function pickNut(palm) {
    size. Shaking drops a diminishing few as pickable fallen apples and
    never the reserve; climbing into the crown and pressing E picks
    every apple that is still hanging. */
-var appleCrop = new IA.AppleCrop();
-var shakingHoles = new Set();
-function isPlantedAppleHole(hole) {
-  return !!hole && hole.plantedAt != null && (hole.fruit === "apple" || !hole.fruit);
-}
-/** The planted apple tree of a pit as a climbable, shakeable target. */
-function plantedAppleTree(hole) {
-  var tree = hole._appleTree || (hole._appleTree = {
-    type: "apple", planted: true, hole: hole, label: "Dein Apfelbaum"
-  });
-  tree.x = hole.x; tree.z = hole.z;
-  tree.s = (hole.scale || 1) * config.treeScale;
-  tree.height = 5.2 * tree.s;
-  return tree;
-}
-function appleKeyOf(target) {
-  if (!target.planted) return target.id;
-  var hole = target.hole;
-  /* Rounded like the save file, so the key survives saving. */
-  return "p" + (Math.round(hole.x * 10) / 10) + "," + (Math.round(hole.z * 10) / 10);
-}
-function appleEntriesOf(tree) {
-  return tree.entries.filter(function (e) { return e.part === "apple"; });
-}
-function appleCapacity(target) {
-  return target.planted ? IA.AppleCrop.PLANTED : appleEntriesOf(target).length;
-}
-/** Apples still hanging on this tree. */
-function applesLeft(target) {
-  if (!target) return 0;
-  if (target.planted && holeAgeDays(target.hole) <
-      IA.PitRules.fruitInfo("apple").matureDays) return 0;
-  return appleCrop.left(appleKeyOf(target), appleCapacity(target), absHours());
-}
-/** Apples shaking can never bring down on this tree. */
-function appleReserve(target) {
-  return IA.AppleCrop.reserve(appleCapacity(target));
-}
-/** Shows exactly the apples that still hang on the tree. */
-function showApples(target) {
-  if (!target) return;
-  var present = {};
-  appleCrop.present(appleKeyOf(target), appleCapacity(target), absHours())
-    .forEach(function (index) { present[index] = true; });
-  if (target.planted) {
-    (target.hole.appleMeshes || []).forEach(function (mesh, index) {
-      mesh.visible = !!present[index];
-    });
-    return;
-  }
-  appleEntriesOf(target).forEach(function (entry, index) {
-    var gone = !present[index];
-    if (!!entry.gone === gone) return;
-    entry.gone = gone;
-    if (entry.mesh && !target.felled) writeEntry(entry, 1);
-  });
-}
-function showAllWildApples() {
-  appleTrees.forEach(function (t) { if (!t.tree.removed) showApples(t.tree); });
-}
-/** Where the hanging apples of a tree are, by apple index. */
-function applePositions(target) {
-  if (target.planted) {
-    var at = new THREE.Vector3(), size = new THREE.Vector3();
-    return (target.hole.appleMeshes || []).map(function (mesh) {
-      mesh.getWorldPosition(at);
-      mesh.getWorldScale(size);
-      return { x: at.x, y: at.y, z: at.z, scale: size.x, color: 0xd92323 };
-    });
-  }
-  return appleEntriesOf(target).map(function (entry) {
-    return { x: entry.x, y: entry.y, z: entry.z, scale: entry.sx, color: entry.color };
-  });
-}
-
-/* Fallen apples: they drop out of the crown, bounce, roll a little
-   and then lie under their tree until they are picked up. */
-var fallenApples = [];
-var fallenAppleMat = null;
-function spawnFallenApple(at, fromX, fromZ, delay, landed) {
-  if (!fallenAppleMat) {
-    fallenAppleMat = PARTS.apple.material.clone();
-    fallenAppleMat.color.setHex(0xd92323);
-  }
-  /* Never let fallen fruit pile up without bound. */
-  while (fallenApples.length >= 120) {
-    var old = fallenApples.findIndex(function (a) { return a.landed; });
-    removeFallenApple(fallenApples[old >= 0 ? old : 0]);
-  }
-  var mesh = new THREE.Mesh(treeGeo.apple, fallenAppleMat);
-  mesh.scale.setScalar(at.scale || 1.05);
-  mesh.position.set(at.x, at.y, at.z);
-  mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-  mesh.castShadow = true;
-  scene.add(mesh);
-  var dx = at.x - fromX, dz = at.z - fromZ, d = Math.hypot(dx, dz) || 1;
-  var out = 0.35 + Math.random() * 0.85;
-  var apple = {
-    mesh: mesh, x: at.x, y: at.y, z: at.z, scale: at.scale || 1.05,
-    radius: 0.09 * (at.scale || 1.05),
-    vx: dx / d * out + (Math.random() - 0.5) * 0.5, vy: 0,
-    vz: dz / d * out + (Math.random() - 0.5) * 0.5,
-    delay: delay || 0, landed: !!landed, bounces: 0,
-    rollSpeed: 0, rollDir: Math.random() * Math.PI * 2,
-    spinAxis: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5,
-      Math.random() - 0.5).normalize(),
-    spin: 3 + Math.random() * 5
-  };
-  if (apple.landed) apple.y = groundH(apple.x, apple.z) + apple.radius;
-  fallenApples.push(apple);
-  return apple;
-}
-function removeFallenApple(apple) {
-  var at = fallenApples.indexOf(apple);
-  if (at >= 0) fallenApples.splice(at, 1);
-  scene.remove(apple.mesh);
-}
-function clearFallenApples() {
-  fallenApples.slice().forEach(removeFallenApple);
-}
-function updateFallenApples(dt) {
-  for (var i = fallenApples.length - 1; i >= 0; i--) {
-    var a = fallenApples[i];
-    if (a.delay > 0) { a.delay -= dt; continue; }
-    if (a.landed) {
-      if (a.rollSpeed > 0.04) {
-        var nx = a.x + Math.sin(a.rollDir) * a.rollSpeed * dt;
-        var nz = a.z + Math.cos(a.rollDir) * a.rollSpeed * dt;
-        if (waterDepthAt(nx, nz) > 0.12) a.rollSpeed = 0;
-        else {
-          a.x = nx; a.z = nz;
-          a.y = groundH(a.x, a.z) + a.radius;
-          a.mesh.rotateOnWorldAxis(
-            new THREE.Vector3(Math.cos(a.rollDir), 0, -Math.sin(a.rollDir)),
-            a.rollSpeed * dt / Math.max(a.radius, 0.01));
-          a.rollSpeed *= Math.exp(-dt * 2.6);
-        }
-      }
-    } else {
-      a.vy -= 12 * dt;
-      a.x += a.vx * dt; a.y += a.vy * dt; a.z += a.vz * dt;
-      a.mesh.rotateOnWorldAxis(a.spinAxis, a.spin * dt);
-      var floor = groundH(a.x, a.z) + a.radius;
-      if (a.y <= floor) {
-        a.y = floor;
-        if (Math.abs(a.vy) > 1.3 && a.bounces < 3) {
-          a.vy = -a.vy * 0.38;
-          a.vx *= 0.72; a.vz *= 0.72;
-          a.bounces++;
-          if (Math.hypot(a.x - S.px, a.z - S.pz) < 16) {
-            noiseBurst(0.06, 500 + Math.random() * 300, 0.10);
-          }
-        } else {
-          a.landed = true;
-          a.vy = 0;
-          var speed = Math.hypot(a.vx, a.vz);
-          a.rollDir = speed > 0.05 ? Math.atan2(a.vx, a.vz)
-            : Math.random() * Math.PI * 2;
-          a.rollSpeed = speed * 0.8 + Math.random() * 0.35;
-          if (Math.hypot(a.x - S.px, a.z - S.pz) < 16) {
-            noiseBurst(0.07, 420, 0.12);
-          }
-        }
-      }
-    }
-    a.mesh.position.set(a.x, a.y, a.z);
-  }
-}
-function nearestFallenApple(maxDist) {
-  var best = null, bestD = maxDist;
-  fallenApples.forEach(function (a) {
-    if (!a.landed) return;
-    var d = Math.hypot(a.x - S.px, a.z - S.pz);
-    if (d < bestD) { bestD = d; best = a; }
-  });
-  return best;
-}
-function pickupFallenApple(apple) {
-  if (!apple || fallenApples.indexOf(apple) < 0) return;
-  beginAction("pick", { x: apple.x, z: apple.z, r: 0,
-    height: groundH(apple.x, apple.z) - S.py + 0.08 }, function () {
-    if (fallenApples.indexOf(apple) < 0) return;
-    removeFallenApple(apple);
-    gainItem("apple", 1);
-  });
-}
-function serializeFallenApples() {
-  return fallenApples.slice(0, 120).map(function (a) {
-    return [r2(a.x), r2(a.y), r2(a.z), r2(a.scale)];
-  });
-}
-function restoreFallenApples(list) {
-  clearFallenApples();
-  if (!Array.isArray(list)) return;
-  list.slice(0, 120).forEach(function (entry) {
-    if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[2])) return;
-    var scale = saveNum(entry[3], 1.05, 0.4, 2.5);
-    var ground = groundH(entry[0], entry[2]) + 0.09 * scale;
-    var y = isFinite(entry[1]) ? Math.max(entry[1], ground) : ground;
-    spawnFallenApple({ x: entry[0], y: y, z: entry[2], scale: scale },
-      entry[0], entry[2], 0, y <= ground + 0.05);
-  });
-}
-
-/** Shake an apple tree from the ground: a few apples fall down. */
-function shakeAppleTree(target) {
-  if (!target || target.felled) return false;
-  var left = applesLeft(target);
-  if (left <= appleReserve(target)) {
-    toast(left > 0
-      ? "Die restlichen " + left + " Äpfel sitzen zu fest — klettere " +
-        "hinauf und ernte sie oben in der Krone mit E."
-      : "Keine Äpfel mehr an diesem Baum — sie wachsen über die " +
-        "nächsten Tage nach.");
-    sfx.denied();
-    return false;
-  }
-  if (S.stamina < 2) {
-    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
-    sfx.denied();
-    return false;
-  }
-  beginAction("pick", { x: target.x, z: target.z, r: 0.3, height: 1.5 },
-    function () {
-      if (target.felled) return;
-      var positions = applePositions(target);
-      var present = appleCrop.present(appleKeyOf(target),
-        appleCapacity(target), absHours());
-      /* The lowest apples let go first, with a little chance mixed in. */
-      var ordered = present.slice().sort(function (a, b) {
-        return (positions[a].y + Math.random() * 1.4) -
-          (positions[b].y + Math.random() * 1.4);
-      });
-      var taken = appleCrop.shake(appleKeyOf(target),
-        appleCapacity(target), absHours(), Math.random(), ordered);
-      if (!taken.length) {
-        toast("Kein Apfel fällt — die restlichen sitzen zu fest. " +
-          "Klettere hinauf und ernte sie oben in der Krone mit E.");
-        sfx.denied();
-        return;
-      }
-      tire(2);
-      if (target.planted) {
-        target.hole.lastHarvest = absHours();
-        target.hole.shake = 1.6;
-        shakingHoles.add(target.hole);
-      } else {
-        target.shake = 1.6;
-        target.shakeAmp = 1.9;
-        shakingTrees.add(target);
-      }
-      showApples(target);
-      var crownY = groundH(target.x, target.z) + (target.height || 6) * 0.68;
-      noiseBurst(0.45, 2400, 0.20);
-      chipBurst(target.x, crownY, target.z, 0x5da24e, 18, 3.2, 1.2);
-      taken.forEach(function (index, order) {
-        spawnFallenApple(positions[index], target.x, target.z, order * 0.13);
-      });
-      var rest = applesLeft(target);
-      toast(taken.length + (taken.length === 1 ? " Apfel fällt" : " Äpfel fallen") +
-        " herunter — hebe " + (taken.length === 1 ? "ihn" : "sie") +
-        " vom Boden auf." +
-        (rest <= appleReserve(target)
-          ? " Die restlichen " + rest + " sitzen zu fest zum Schütteln; " +
-            "für die musst du hinaufklettern."
-          : " Noch " + rest + " Äpfel hängen oben."));
-      recordDiscovery("milestone", "appleShake", "Apfelbaum geschüttelt");
-      refreshHUD();
-      saveGame("action");
-    });
-  return true;
-}
-/** Pick every remaining apple from up in the crown. */
-function pickAllApples(target) {
-  var taken = appleCrop.takeAll(appleKeyOf(target),
-    appleCapacity(target), absHours());
-  if (!taken.length) return false;
-  if (target.planted) target.hole.lastHarvest = absHours();
-  showApples(target);
-  gainItem("apple", taken.length);
-  toast("+" + taken.length + " Äpfel — alle übrigen aus der Krone " +
-    "gepflückt! Sie wachsen über die nächsten Tage nach.");
-  recordDiscovery("milestone", "appleCrown", "Äpfel in der Krone geerntet");
-  saveGame("action");
-  return true;
-}
+var apples = IA.AppleHarvest.create(THREE, {
+  config, waterDepthAt, groundH, scene, tire, treeGeo, get PARTS() { return PARTS; }, writeEntry, appleTrees, S, noiseBurst, sfx, recordDiscovery,
+  toast, refreshHUD, gainItem, beginAction, absHours, chipBurst, get pits() { return pits; }, get saving() { return saving; },
+  get shakingTrees() { return shakingTrees; }
+});
 
 function eat(type) {
   if (S.mode !== "playing" || S.sleeping) return;
@@ -10301,7 +7642,7 @@ function eat(type) {
       ? ITEMS[type].label + " gegessen. Waldfrisch und gut."
       : "Beeren gegessen. Süß!");
   refreshHUD();
-  saveGame();
+  saving.saveGame();
 }
 
 /* ================= Sea finds, fishing and diving search =================
@@ -10325,7 +7666,7 @@ function collectSea(type, quiet) {
       : "+1 Muschel aufgenommen.");
   }
   refreshHUD();
-  saveGame("action");
+  saving.saveGame("action");
 }
 function pickupSea(pickup) {
   function take() {
@@ -10339,7 +7680,7 @@ function pickupSea(pickup) {
 /* ================= Frogs ================= */
 /** Catch a frog within reach of the net, or a hint what one needs for it. */
 function frogAction(act, forward) {
-  if (S.swimming || S.diving || climb) return null;
+  if (S.swimming || S.diving || climbing.climb) return null;
   var frog = pondLife.pond.nearest(S.px, S.pz, IA.PondLife.REACH, forward);
   if (!frog) return null;
   if (S.tools.net && S.tools.equipped === "net") {
@@ -10373,7 +7714,7 @@ function catchFrog(frog) {
     toast("+1 Frosch gefangen!");
     recordDiscovery("milestone", "frog", "Ersten Frosch gefangen");
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 /* ================= Finds and torch ================= */
@@ -10384,7 +7725,7 @@ function showFind(relic) {
   closeOtherDialogs("find");
   $("findOverlay").classList.add("open");
   dialogsChanged();
-  Object.keys(keys).forEach(function (k) { keys[k] = false; });
+  Object.keys(input.keys).forEach(function (k) { input.keys[k] = false; });
 }
 function closeFind() { $("findOverlay").classList.remove("open"); dialogsChanged(); }
 function findOpen() { return $("findOverlay").classList.contains("open"); }
@@ -10397,7 +7738,7 @@ function takeFind(find) {
     places.log.add(relic.id);
     sfx.fanfare(); noiseBurst(3.2, 180, 0.35);
     toast("Die Scheiben rasten ein. Das Tor versinkt knirschend im Boden!");
-    saveGame("action");
+    saving.saveGame("action");
     return;
   }
   function done() {
@@ -10416,7 +7757,7 @@ function takeFind(find) {
       showFind(relic);
     }
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   }
   /* Swimming hands need no bending down. */
   if (relic.stays || S.swimming) done();
@@ -10522,238 +7863,13 @@ function pickupForage(pickup) {
       ? "+1 Fliegenpilz gepflückt — giftig, nicht essen!"
       : "+1 " + ITEMS[type].label + " gepflückt.");
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
-var diveSearchCooldown = 0;
-function diveSearch() {
-  var now = performance.now() / 1000;
-  if (now < diveSearchCooldown) return;
-  diveSearchCooldown = now + 1.1;
-  tire(1.2);
-  /* Something visible within a short swim: very likely to get it. */
-  var visible = seaLife.nearestPickup(S.px, S.py, S.pz, 3.1, true);
-  var chance = IA.SeaLifeRules.diveFindChance(visible ? 1 : 0);
-  if (Math.random() < chance) {
-    if (visible) pickupSea(visible);
-    else collectSea(seaLife.hiddenFindType(S.px, S.pz));
-    chipBurst(S.px, S.py + 0.7, S.pz, 0xbfe8d8, 10, 1.2, 0.8);
-  } else {
-    toast(visible
-      ? "Knapp daneben — das Tier ist weggeflitzt. Noch einmal versuchen!"
-      : "Hier am Grund findest du nichts. Wo Muscheln oder Seesterne sichtbar sind, lohnt sich das Suchen mehr.");
-    sfx.splash();
-  }
-  refreshHUD();
-}
-
-var fishing = {
-  phase: "idle",        // idle | casting | waiting | bite | reeling
-  x: 0, z: 0, wl: 0, castX: 0, castZ: 0,
-  timer: 0, window: 0, fromX: 0, fromY: 0, fromZ: 0, caught: false
-};
-var bobber = (function () {
-  var g = new THREE.Group();
-  var top = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0xd93a2e, roughness: 0.35 }));
-  var bottom = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.35 }));
-  var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.11, 6),
-    new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.5 }));
-  stem.position.y = 0.07;
-  var hook = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 5, 10, Math.PI * 1.4),
-    new THREE.MeshStandardMaterial({ color: 0x8b9094, roughness: 0.4, metalness: 0.5 }));
-  hook.position.y = -0.16;
-  hook.rotation.z = 2.4;
-  g.add(top); g.add(bottom); g.add(stem); g.add(hook);
-  g.visible = false;
-  scene.add(g);
-  return g;
-})();
-var fishLineGeo = new THREE.BufferGeometry();
-fishLineGeo.setAttribute("position",
-  new THREE.BufferAttribute(new Float32Array(18 * 3), 3));
-var fishLine = new THREE.Line(fishLineGeo,
-  new THREE.LineBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: 0.9 }));
-fishLine.frustumCulled = false;
-fishLine.visible = false;
-scene.add(fishLine);
-var ripples = [];
-for (var rippleI = 0; rippleI < 5; rippleI++) {
-  var ripple = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 28),
-    new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  ripple.rotation.x = -Math.PI / 2;
-  ripple.visible = false;
-  ripple.renderOrder = 4;
-  scene.add(ripple);
-  ripples.push({ mesh: ripple, age: 99 });
-}
-function spawnRipple(x, y, z, big) {
-  var r = ripples.reduce(function (a, b) { return a.age > b.age ? a : b; });
-  r.age = 0;
-  r.big = big ? 2.2 : 1;
-  r.mesh.position.set(x, y + 0.03, z);
-  r.mesh.visible = true;
-}
-/** Water spot the rod can cast into from here, or null. */
-function castSpot() {
-  if (!S.tools.rod || S.tools.equipped !== "rod" || S.swimming || S.resting) return null;
-  if (coastDist(S.px, S.pz) < 0.90 && !inLake(S.px, S.pz, 42)) {
-    var ri = riverInfo(S.px, S.pz);
-    if ((!ri || ri.dry || ri.dist > 26) && !riverCourses.inStream(S.px, S.pz, 14)) return null;
-  }
-  var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
-  var best = null;
-  for (var d = 5; d <= 16; d += 1) {
-    var x = S.px + fx * d, z = S.pz + fz * d;
-    var depth = waterDepthAt(x, z);
-    if (depth < 0.55) continue;
-    var wl = waterLevelAt(x, z);
-    if (S.py - wl > 7.5 || S.py < wl - 0.6) return null;
-    var score = Math.abs(d - 10.5) - Math.min(depth, 3) * 0.7;
-    if (!best || score < best.score) best = { x: x, z: z, wl: wl, depth: depth, score: score };
-  }
-  return best;
-}
-function rodTipWorld(out) {
-  if (pParts.rodTip) return pParts.rodTip.getWorldPosition(out);
-  return out.set(S.px + Math.sin(S.face), S.py + 1.6, S.pz + Math.cos(S.face));
-}
-function startCast() {
-  var spot = castSpot();
-  if (!spot) {
-    toast("Hier kannst du nicht angeln. Stelle dich ans Ufer, auf einen Felsen oder ans Boot und schaue aufs Wasser.");
-    sfx.denied();
-    return;
-  }
-  beginAction("cast", { x: spot.x, z: spot.z, stay: true }, function () {
-    var tip = rodTipWorld(new THREE.Vector3());
-    fishing.phase = "casting";
-    fishing.timer = 0;
-    fishing.x = spot.x; fishing.z = spot.z; fishing.wl = spot.wl;
-    fishing.castX = S.px; fishing.castZ = S.pz;
-    fishing.fromX = tip.x; fishing.fromY = tip.y; fishing.fromZ = tip.z;
-    fishing.caught = false;
-    bobber.visible = true;
-    fishLine.visible = true;
-    if (pParts.rodIdleLine) pParts.rodIdleLine.visible = false;
-    noiseBurst(0.18, 2400, 0.10);
-    var seen = seaLife.visibleFishNear(spot.x, spot.z, 6.5);
-    toast(seen.count > 0
-      ? "Angel ausgeworfen — da sind Fische im Wasser!"
-      : "Angel ausgeworfen. Ruhiges Wasser hier …");
-  });
-}
-function endFishing() {
-  fishing.phase = "idle";
-  bobber.visible = false;
-  fishLine.visible = false;
-  if (pParts.rodIdleLine) pParts.rodIdleLine.visible = true;
-}
-function reelIn() {
-  if (fishing.phase === "bite") {
-    fishing.phase = "reeling";
-    fishing.timer = 0;
-    fishing.caught = true;
-    sfx.splash();
-    seaLife.scatterFish(fishing.x, fishing.z, 7, true, performance.now() / 1000);
-    spawnRipple(fishing.x, fishing.wl, fishing.z, true);
-    chipBurst(fishing.x, fishing.wl + 0.25, fishing.z, 0xdff4ff, 16, 2.2, 2.4);
-  } else if (fishing.phase === "waiting") {
-    fishing.phase = "reeling";
-    fishing.timer = 0;
-    fishing.caught = false;
-    toast("Angel eingeholt — nichts dran. Wirf sie dort aus, wo Fische sichtbar sind.");
-  }
-}
-function updateFishing(dt, tNow) {
-  ripples.forEach(function (r) {
-    if (r.age > 1.6) { r.mesh.visible = false; return; }
-    r.age += dt;
-    var f = r.age / 1.6;
-    r.mesh.scale.setScalar((0.5 + f * 2.6) * (r.big || 1));
-    r.mesh.material.opacity = 0.55 * (1 - f);
-  });
-  if (fishing.phase === "idle") return;
-  if (S.swimming || S.tools.equipped !== "rod" ||
-      Math.hypot(S.px - fishing.castX, S.pz - fishing.castZ) > 4.5) {
-    endFishing();
-    toast("Angel eingeholt.");
-    return;
-  }
-  fishing.timer += dt;
-  if (fishing.phase === "casting") {
-    var cf = clamp(fishing.timer / 0.75, 0, 1);
-    bobber.position.set(
-      lerp(fishing.fromX, fishing.x, cf),
-      lerp(fishing.fromY, fishing.wl, cf) + Math.sin(cf * Math.PI) * 2.6,
-      lerp(fishing.fromZ, fishing.z, cf));
-    if (cf >= 1) {
-      fishing.phase = "waiting";
-      fishing.timer = 0;
-      fishing.window = 2.6 + Math.random() * 2.4;
-      sfx.splash();
-      spawnRipple(fishing.x, fishing.wl, fishing.z, true);
-      seaLife.scatterFish(fishing.x, fishing.z, 2.2, false, tNow);
-    }
-  } else if (fishing.phase === "waiting") {
-    bobber.position.set(fishing.x,
-      fishing.wl + Math.sin(tNow * 2.3) * 0.035, fishing.z);
-    bobber.rotation.z = Math.sin(tNow * 1.9) * 0.18;
-    if (Math.random() < dt * 0.35) spawnRipple(fishing.x, fishing.wl, fishing.z, false);
-    if (fishing.timer >= fishing.window) {
-      fishing.timer = 0;
-      fishing.window = 2.8 + Math.random() * 2.6;
-      var seen = seaLife.visibleFishNear(fishing.x, fishing.z, 6.5);
-      var chance = IA.SeaLifeRules.fishingChance(seen.score);
-      if (Math.random() < chance) {
-        fishing.phase = "bite";
-        fishing.timer = 0;
-        sfx.splash();
-        tone(880, 0.16, "sine", 1240, 0.16);
-        spawnRipple(fishing.x, fishing.wl, fishing.z, true);
-      }
-    }
-  } else if (fishing.phase === "bite") {
-    /* The bobber dips and dances: reel in now. */
-    bobber.position.set(fishing.x + Math.sin(tNow * 17) * 0.05,
-      fishing.wl - 0.10 + Math.abs(Math.sin(tNow * 9)) * 0.05, fishing.z);
-    bobber.rotation.z = Math.sin(tNow * 15) * 0.5;
-    if (Math.random() < dt * 6) spawnRipple(fishing.x, fishing.wl, fishing.z, false);
-    if (fishing.timer > 1.7) {
-      fishing.phase = "waiting";
-      fishing.timer = 0;
-      fishing.window = 3 + Math.random() * 2.5;
-      seaLife.scatterFish(fishing.x, fishing.z, 6, false, tNow);
-      toast("Zu spät — der Fisch ist weg. Warte auf den nächsten Biss oder wirf neu aus.");
-    }
-  } else if (fishing.phase === "reeling") {
-    var rf = clamp(fishing.timer / 0.65, 0, 1);
-    var tip2 = rodTipWorld(new THREE.Vector3());
-    bobber.position.set(
-      lerp(fishing.x, tip2.x, rf),
-      lerp(fishing.wl, tip2.y - 0.25, rf) + Math.sin(rf * Math.PI) * 1.1,
-      lerp(fishing.z, tip2.z, rf));
-    if (rf >= 1) {
-      var wasCaught = fishing.caught;
-      endFishing();
-      if (wasCaught) collectSea("fish");
-    }
-  }
-  /* Line from the rod tip to the bobber, with a gentle sag. */
-  var tip = rodTipWorld(new THREE.Vector3());
-  var pos = fishLineGeo.attributes.position;
-  for (var i = 0; i < 18; i++) {
-    var f = i / 17;
-    var sag = Math.sin(f * Math.PI) *
-      (fishing.phase === "waiting" || fishing.phase === "bite" ? 0.55 : 0.12);
-    pos.setXYZ(i,
-      lerp(tip.x, bobber.position.x, f),
-      lerp(tip.y, bobber.position.y, f) - sag,
-      lerp(tip.z, bobber.position.z, f));
-  }
-  pos.needsUpdate = true;
-}
+var angling = IA.Fishing.create(THREE, {
+  clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses, controlHeading, S, tone,
+  noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, beginAction, chipBurst
+});
 
 var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, chest: 2.8, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
 var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, chest: 1.0, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1, saltPan: 2.0 };
@@ -10776,7 +7892,7 @@ function floorSpot(key) {
       var lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
       spot.free = !!there && there.base === deck.base && places.boxes.open(x, deck.y + 0.3, z, 0.02) && places.boxes.open(x, deck.y + 1.2, z, 0.02);
     }
-    spot.free = spot.free && !anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, key === "chest" ? 1.35 : key === "cabinet" ? 1.5 : 1.8);
+    spot.free = spot.free && !pits.anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, key === "chest" ? 1.35 : key === "cabinet" ? 1.5 : 1.8);
     if (spot.free) return spot;
   }
   return spot;
@@ -10806,27 +7922,27 @@ function spotValid(spot, key) {
   /* Do not build into other buildings, holes, rocks or trees. */
   if (rockNear(spot.x, spot.z, radius + 0.6) || crags.near(spot.x, spot.z, radius + 0.6) || rockArches.at(spot.x, spot.z, radius) || bridgeNear(spot.x, spot.z, radius)) return false;
   var i;
-  if (anyNear(campfires, spot, radius + 2.2)) return false;
+  if (pits.anyNear(campfires, spot, radius + 2.2)) return false;
   for (i = 0; i < huts.length; i++) {
     if (Math.hypot(spot.x - huts[i].x, spot.z - huts[i].z) < radius + Math.max(huts[i].w, huts[i].d) * 0.62) return false;
   }
-  if (anyNear(mats, spot, radius + 1.8)) return false;
-  if (anyNear(beds, spot, radius + 2.2)) return false;
+  if (pits.anyNear(mats, spot, radius + 1.8)) return false;
+  if (pits.anyNear(beds, spot, radius + 2.2)) return false;
   /* A filled-in patch is just loose earth, no obstacle to build on. */
-  if (anyNear(holes.filter(function (h) {
+  if (pits.anyNear(holes.filter(function (h) {
     return !IA.PitRules.isPatch(h);
   }), spot, radius + 1.6)) return false;
-  if (anyNear(wells, spot, radius + 2.1)) return false;
-  if (workshops.KINDS.some(function (kind) { return anyNear(workshops.lists[kind], spot, radius + workshops.TABLE[kind].room); })) return false;
-  if (anyNear(cabinets, spot, radius + 1.9)) return false;
+  if (pits.anyNear(wells, spot, radius + 2.1)) return false;
+  if (workshops.KINDS.some(function (kind) { return pits.anyNear(workshops.lists[kind], spot, radius + workshops.TABLE[kind].room); })) return false;
+  if (pits.anyNear(cabinets, spot, radius + 1.9)) return false;
   for (i = 0; i < boulders.length; i++) {
     if (boulders[i].hitsLeft > 0 &&
         Math.hypot(spot.x - boulders[i].x, spot.z - boulders[i].z) <
           radius + boulders[i].s + 0.6) return false;
   }
-  if (activeBuild &&
-      Math.hypot(spot.x - activeBuild.x, spot.z - activeBuild.z) <
-        radius + (BUILD_RADIUS[activeBuild.key] || 2)) return false;
+  if (crafting.activeBuild &&
+      Math.hypot(spot.x - crafting.activeBuild.x, spot.z - crafting.activeBuild.z) <
+        radius + (BUILD_RADIUS[crafting.activeBuild.key] || 2)) return false;
   /* Lying trees do not count: building clears them away. */
   var blocked = wrecks.some(function (w) { return Math.hypot(spot.x - w.x, spot.z - w.z) < radius + 4.8; });
   collisionGrid.near(spot.x, spot.z, function (c) {
@@ -10838,8 +7954,8 @@ function spotValid(spot, key) {
 function tryBuild(key) {
   if (S.mode !== "playing" || S.sleeping) return;
   var b = BUILDINGS[key];
-  if (activeBuild) {
-    toast("Es wird schon gebaut: " + BUILDINGS[activeBuild.key].label +
+  if (crafting.activeBuild) {
+    toast("Es wird schon gebaut: " + BUILDINGS[crafting.activeBuild.key].label +
       ". Große Bauten gehen nur einzeln — warte, bis die Baustelle fertig ist, oder brich sie links ab.");
     sfx.denied();
     return;
@@ -10852,7 +7968,7 @@ function tryBuild(key) {
       " brauchst du noch: " + missingTools.join(" und ") +
       ". Stelle die Werkzeuge im Reiter „Werkzeuge“ her.");
     sfx.denied();
-    refreshBuildPanel();
+    buildMenu.refreshBuildPanel();
     return;
   }
   if (!canAfford(b.cost)) {
@@ -10867,11 +7983,11 @@ function tryBuild(key) {
     return;
   }
   payCost(b.cost);
-  clearFelledTrees(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.4);
+  felling.clearFelledTrees(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.4);
   forestStreamer.addExclusion(spot.x, spot.z,
     b.clear);
   var rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
-  startLargeBuild(key, spot, rotToPlayer);
+  crafting.startLargeBuild(key, spot, rotToPlayer);
   if (b.hammer) {
     equipTool("hammer", false);
     beginAction("build", { x: spot.x, z: spot.z, r: Math.max(0.9, (BUILD_RADIUS[key] || 2) * 0.82) });
@@ -10882,7 +7998,7 @@ function tryBuild(key) {
     " Sekunden). Fortschritt links über dem Werkzeuggürtel — abbrechen geht dort auch.");
   stopPlacing();
   refreshHUD();
-  saveGame("action");
+  saving.saveGame("action");
 }
 /* ================= Work movements =================
    beginAction walks the player to the target, turns to it and plays a
@@ -10897,7 +8013,7 @@ function beginAction(type, target, onImpact) {
     return;
   }
   endResting();
-  if (typeof stance !== "undefined" && stance && stance.want === 2) stance.set(1);   // nobody works lying down
+  if (input && input.stance && input.stance.want === 2) input.stance.set(1);   // nobody works lying down
   var reach = IA.PlayerAnimation.reachFor(type, target && target.r || 0);
   playerAction = {
     type: type, t: 0, target: target, reach: reach, onImpact: onImpact, done: false, again: false,
@@ -10929,10 +8045,10 @@ function armHold() {
 }
 function stepHoldAction(wanting) {
   if (!holdState.latched) return;
-  var blocked = S.mode !== "playing" || S.sleeping || !!climb || S.resting ||
-    document.body.classList.contains("dialogOpen") || choiceMenuOpen() ||
+  var blocked = S.mode !== "playing" || S.sleeping || !!climbing.climb || S.resting ||
+    document.body.classList.contains("dialogOpen") || menus.choiceMenuOpen() ||
     !!openCabinet || findOpen() || wanting ||
-    (typeof bowAim !== "undefined" && bowDrawing());
+    hunting.bowDrawing();
   if (blocked || S.tools.equipped !== holdState.tool) {
     IA.HoldAction.stop(holdState);
     return;
@@ -10944,7 +8060,7 @@ function stepHoldAction(wanting) {
     if (move.upper || playerAction.type === "build" ||
         !playerAction.done || playerAction.t < move.free) return;
     playerAction = null;
-    nearestInteract();
+    prompt.nearestInteract();
   }
   if (!IA.HoldAction.canRepeat(holdState, {
     kind: S.nearAction && S.nearAction.kind, tool: S.tools.equipped,
@@ -10994,8 +8110,8 @@ function stepAction(dt, wanting) {
     if (a.onImpact) a.onImpact();
   }
   if (playerAction !== a) return;
-  if (a.type === "build" && a.t >= 0.6 && (activeBuild || parts.job)) { a.t -= 0.6; a.done = false; }
-  else if (a.again && a.t >= move.free) { playerAction = null; nearestInteract(); if (S.nearAction && S.nearAction.kind === a.kind) interact(); }
+  if (a.type === "build" && a.t >= 0.6 && (crafting.activeBuild || parts.job)) { a.t -= 0.6; a.done = false; }
+  else if (a.again && a.t >= move.free) { playerAction = null; prompt.nearestInteract(); if (S.nearAction && S.nearAction.kind === a.kind) interact(); }
   else if (a.t >= move.duration) playerAction = null;
 }
 function toggleBuild(force) {
@@ -11003,11 +8119,11 @@ function toggleBuild(force) {
   if (S.buildOpen) {
     closeOtherDialogs("build");
     stopPlacing();
-    if (buildTab === "tools" && S.tools.equipped === "hammer") buildTab = "parts";
+    if (buildMenu.buildTab === "tools" && S.tools.equipped === "hammer") buildMenu.buildTab = "parts";
   }
   $("buildPanel").classList.toggle("open", S.buildOpen);
   dialogsChanged();
-  if (S.buildOpen) refreshBuildPanel(true);
+  if (S.buildOpen) buildMenu.refreshBuildPanel(true);
   refreshRail();
 }
 
@@ -11045,7 +8161,7 @@ function closeStorage() {
   openCabinet = null;
   $("storagePanel").classList.remove("open");
   dialogsChanged();
-  saveGame("action");
+  saving.saveGame("action");
 }
 function storageTransfer(type, direction, amount) {
   if (!openCabinet) return;
@@ -11072,7 +8188,7 @@ function storageTransfer(type, direction, amount) {
     : moved + " × " + label + " " + word.from + " genommen.");
   refreshHUD();
   refreshStoragePanel();
-  saveGame("action");
+  saving.saveGame("action");
 }
 function refreshStoragePanel() {
   if (!openCabinet) return;
@@ -11167,770 +8283,16 @@ function updateBursts(dt) {
   }
 }
 
-/* ================= Felling trees (axe) =================
-   A felled tree is split at stump height: the stump stays, and everything
-   above it - the very parts that stood there - tips over, slides off the
-   stump and stays on the ground until the tree has regrown. */
-var felledTrees = new Map();   // felledKey(tree) -> visible stump and trunk
-/* Stripped birch bark: felledKey(tree) -> { cuts: [game hours],
-   x, z, r, angle } - the cuts regrow after three days, the tan
-   patch on the trunk shows where bark was taken. Saved. */
-var barkCuts = {};
-var barkPatches = {};
-/* Trunks that fell long before the player came; see deadwood.js.
-   Cut-up deadwood keeps its remaining segments in deadwoodCut
-   (key -> segments left), saved with the game. */
-var deadwoodCut = {};
-function deadwoodKey(log) {
-  return log.kind + ":" + Math.round(log.x * 10) + "," + Math.round(log.z * 10);
-}
-function deadwoodSegments(log) {
-  var total = IA.LogRules.segmentsFor(log.length * 1.6, log.length);
-  var left = IA.LogRules.normalizeLeft(deadwoodCut[deadwoodKey(log)], total);
-  return { total: total, left: left == null ? total : left };
-}
-var deadwood = IA.Deadwood.create(THREE, {
-  frac: function (log) {
-    var seg = deadwoodSegments(log);
-    return seg.total ? seg.left / seg.total : 0;
-  },
-  bark: nature.bark, palmBark: nature.palmBark, smooth: smoothNormals,
-  leaf: { geometry: PARTS.canopy.geo, material: nature.leafMaterial() },
-  frond: { geometry: PARTS.frond.geo, material: nature.frondMaterial() },
-  chunks: function () { return forestStreamer.chunks; }, size: forestStreamer.chunkSize,
-  grid: collisionGrid, distance: softwareRenderer ? 90 : 190,
-  site: {
-    height: groundH,
-    forest: function (x, z) { return terrain.forestMaskAt(x, z); },
-    palms: function (x, z) { return palmTrees.some(function (t) { return Math.abs(t.x - x) < 14 && Math.abs(t.z - z) < 14; }); },
-    free: function (x, z, room) {
-      if (groundH(x, z) < 1.2 || terrain.waterDepthAt(x, z) > 0 || siteTaken(x, z, 2) || forestStreamer.excluded(x, z) ||
-          terrain.trailDistanceAt(x, z) < 3.5 || rockWithin(x, z, room)) return false;
-      function away(o, own) { return Math.hypot(o.x - x, o.z - z) > room + own; }
-      var size = forestStreamer.chunkSize, chunk = forestStreamer.chunks[Math.floor(x / size) + "," + Math.floor(z / size)];
-      var cell = treeGrid[Math.floor(x / 40) + "," + Math.floor(z / 40)] || [];
-      /* Felled trees count too: they grow back. */
-      return (!chunk || chunk.entries.every(function (t) { return away(t, t.r); })) &&
-        cell.every(function (t) { return t.removed || away(t, t.collider ? t.collider.r : 0.3); }) &&
-        nodes.every(function (n) { return away(n, 0.5); });
-    }
-  }
+var felling = IA.FelledTrees.create(THREE, {
+  cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera, get softwareRenderer() { return softwareRenderer; }, tire,
+  photoScans, nature, siteTaken, treeTex, smoothNormals, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, get PARTS() { return PARTS; }, isBirch,
+  hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer, treeRegistry, treeGrid, isTreeFruit, boulders,
+  updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding, noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip,
+  appleCrop: apples.appleCrop, appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples,
+  get playerAction() { return playerAction; }, beginAction, absHours, chipBurst, get farm() { return farm; }, chopSpot,
+  get saving() { return saving; }, get weatherNow() { return weatherNow; }, get weatherView() { return weatherView; },
+  get shakingBoulders() { return shakingBoulders; }, get climbing() { return climbing; }
 });
-scene.add(deadwood.group);
-function felledKey(tree) { return (tree.streamed ? "s" : "r") + tree.id; }
-function setTreeVisible(tree, visible) {
-  tree.entries.forEach(function (e) {
-    e.ox = 0; e.oz = 0;
-    if (e.mesh) writeEntry(e, visible ? 1 : 0.0001);
-  });
-  if (tree.collider) tree.collider.dead = !visible;
-}
-function treePartsOf(tree) {
-  if (tree.streamed) return forestStreamer.partsOf(tree);
-  return tree.entries.filter(function (e) { return !e.gone; }).map(function (e) {
-    return {
-      part: e.part, matrix: new THREE.Matrix4().compose(new THREE.Vector3(e.x, e.y, e.z), e.q, new THREE.Vector3(e.sx, e.sy, e.sz)),
-      color: new THREE.Color(e.color == null ? 0xffffff : e.color)
-    };
-  });
-}
-/* Same looks as the standing parts, but without wind, distance blending
-   and fading, which all expect upright instanced trees. */
-var _felledMats = {};
-function felledMaterial(part) {
-  if (_felledMats[part]) return _felledMats[part];
-  var made;
-  if (part === "birchTrunk") made = IA.NatureModels.peeling(THREE, new THREE.MeshLambertMaterial({ map: nature.birchBark.map, bumpMap: nature.birchBark.bump, bumpScale: 1.2 }), photoScans);
-  else if (part === "birchBranch") made = new THREE.MeshLambertMaterial({ map: nature.birchLimb });
-  else if (part === "canopyBirch") made = nature.birchLeafMaterial();
-  else if (part === "canopyWillow") made = nature.willowLeafMaterial();
-  else if (part === "pineTrunk") made = new THREE.MeshLambertMaterial({ map: nature.pineBark.map, bumpMap: nature.pineBark.bump, bumpScale: 4 });
-  else if (part === "trunk" || part === "branch") made = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
-  else if (part === "palmTrunk") made = new THREE.MeshLambertMaterial({ map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 });
-  else if (part === "frond") made = nature.frondMaterial();
-  else if (part === "cut") made = new THREE.MeshLambertMaterial({ map: cutWoodTexture() });
-  else if (FADE_PARTS[part]) made = nature.leafMaterial();
-  else made = PARTS[part].material;
-  if (/^(trunk|pineTrunk|branch)$/.test(part)) IA.NatureModels.weathered(made);
-  return (_felledMats[part] = made);
-}
-/** End grain: growth rings, drying cracks and a rim of bark. */
-function cutWoodTexture() {
-  var cv = document.createElement("canvas"), ctx = cv.getContext("2d"), rand = mulberry(4711), i, k;
-  cv.width = cv.height = 256;
-  ctx.fillStyle = "#6b4e34"; ctx.fillRect(0, 0, 256, 256);
-  for (i = 0; i < 26; i++) {
-    ctx.fillStyle = "hsl(" + (31 + rand() * 5) + "," + (36 + rand() * 10) + "%," + (i % 2 ? 62 : 52 + rand() * 6) + "%)";
-    ctx.beginPath();
-    for (k = 0; k <= 40; k++) {
-      var a = k / 40 * Math.PI * 2, d = (118 - i * 4.5) * (1 + 0.025 * Math.sin(a * 3 + 1) + 0.02 * Math.sin(a * 5));
-      ctx.lineTo(128 + Math.cos(a) * d, 128 + Math.sin(a) * d);
-    }
-    ctx.fill();
-  }
-  ctx.strokeStyle = "rgba(70,45,25,.55)";
-  for (i = 0; i < 7; i++) {
-    var t = rand() * 6.283, from = rand() * 30, to = 60 + rand() * 50;
-    ctx.lineWidth = 0.8 + rand() * 1.6;
-    ctx.beginPath(); ctx.moveTo(128 + Math.cos(t) * from, 128 + Math.sin(t) * from);
-    ctx.lineTo(128 + Math.cos(t + 0.06) * to, 128 + Math.sin(t + 0.06) * to); ctx.stroke();
-  }
-  var tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-function felledMesh(part, geo, matrices, colors) {
-  var mesh = new THREE.InstancedMesh(geo, felledMaterial(part), matrices.length);
-  matrices.forEach(function (m, i) {
-    mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, colors[i]);
-  });
-  mesh.castShadow = true;
-  mesh.receiveShadow = part === "cut";
-  mesh.name = part;
-  return mesh;
-}
-/** Torn wood on the stump of a tree that broke, in the space of its trunk. */
-function splinters(shape, cut, size, seed) {
-  var random = mulberry(Math.floor(seed * 100)), r = trunkRadius(shape, cut), wide = r * size.x, pos = [], uv = [];
-  function at(a, f, up) {
-    pos.push(trunkBend(shape, cut) + Math.cos(a) * r * f, cut + up / size.y, Math.sin(a) * r * f);
-    uv.push(0.5 + Math.cos(a) * f * 0.5, 0.5 + Math.sin(a) * f * 0.5);
-  }
-  for (var i = 0; i < 17; i++) {
-    /* Wedges from the rim to the middle, longest on one side. */
-    var a = i / 17 * Math.PI * 2 + random() * 0.3, f = 0.3 + (i % 3) * 0.27, w = (0.16 + random() * 0.16) / f;
-    var up = wide * (0.3 + Math.pow(random(), 2) * 2.2) * (0.6 + 0.4 * Math.cos(a - 1)), tip = a + (random() - 0.5) * 0.3;
-    var ring = [[a - w, f], [a, f + 0.13], [a + w, f], [a, f - 0.22]];
-    for (var k = 0; k < 4; k++) {
-      var p = ring[k], q = ring[(k + 1) % 4];
-      at(q[0], q[1], -0.02); at(p[0], p[1], -0.02); at(tip, f * 0.9, up);
-    }
-  }
-  for (i = 0; i < 14; i++) { at((i + 1) / 14 * Math.PI * 2, 0.99, 0); at(i / 14 * Math.PI * 2, 0.99, 0); at(0, 0, 0); }
-  var geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geo.computeVertexNormals();
-  return geo;
-}
-/* Direction away from the player with the fewest standing trees in the way. */
-function fallDirection(tree) {
-  var away = Math.atan2(tree.x - S.px, tree.z - S.pz), length = tree.height * 0.8;
-  var others = forestStreamer.entriesNear(tree.x, tree.z, length);
-  [-1, 0, 1].forEach(function (gx) {
-    [-1, 0, 1].forEach(function (gz) {
-      others = others.concat((treeGrid[(Math.floor(tree.x / 40) + gx) + "," + (Math.floor(tree.z / 40) + gz)] || []).filter(function (t) { return !t.felled; }));
-    });
-  });
-  var best = away, least = 1e9;
-  [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1].forEach(function (turn) {
-    var dx = Math.sin(away + turn), dz = Math.cos(away + turn), cost = Math.abs(turn) * 0.4;
-    others.forEach(function (o) {
-      if (o === tree || o.id === tree.id && o.streamed === tree.streamed) return;
-      var along = (o.x - tree.x) * dx + (o.z - tree.z) * dz, side = Math.abs((o.x - tree.x) * dz - (o.z - tree.z) * dx);
-      if (along > 0 && along < length && side < 1.3) cost++;
-    });
-    if (cost < least) { least = cost; best = away + turn; }
-  });
-  return best;
-}
-/* Lying-trunk segments: a felled or storm-fallen tree keeps its
-   remaining segments on the tree (registry) or in the streamer's
-   felled info, so chunk streaming and the autosave preserve them. */
-function logSegmentsOf(tree) {
-  var total = IA.LogRules.segmentsFor(tree.wood, tree.height);
-  var stored = tree.streamed
-    ? (forestStreamer.felled.get(tree.id) || {})
-    : tree;
-  var left = IA.LogRules.normalizeLeft(
-    tree.streamed ? stored.segs : stored.logLeft, total);
-  return { total: total, left: left };
-}
-function setLogLeft(tree, left) {
-  if (tree.streamed) {
-    var info = forestStreamer.felled.get(tree.id);
-    if (info) info.segs = left;
-  } else tree.logLeft = left;
-}
-function initLogSegments(tree) {
-  var seg = logSegmentsOf(tree);
-  setLogLeft(tree, seg.total);
-  return seg.total;
-}
-/**
- * Show a felled tree's stump and, unless dir is null, its trunk: tipping
- * over (animate) or already lying in direction dir.
- */
-function layFelledTree(tree, dir, animate) {
-  removeFelledTree(tree);
-  /* The stripped patch stood on the upright trunk; the cuts stay
-     recorded so felling still only yields the bark that was left. */
-  var barkPatch = barkPatches[felledKey(tree)];
-  if (barkPatch) {
-    scene.remove(barkPatch);
-    barkPatch.children.forEach(function (m) { m.geometry.dispose(); });
-    delete barkPatches[felledKey(tree)];
-  }
-  var parts = treePartsOf(tree), trunk = parts.filter(function (p) { return /trunk/i.test(p.part); })[0];
-  if (!trunk) return;
-  var shape = TRUNK_SHAPES[trunk.part], size = new THREE.Vector3(), base = new THREE.Vector3(), turn = new THREE.Quaternion();
-  trunk.matrix.decompose(base, turn, size);
-  var cut = clamp(0.075 * size.y, 0.12, 1.3) / size.y, wide = Math.max(size.x, 0.01);
-  cut = Math.round(cut * 200) / 200 || 0.005;
-  var hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
-  var cutRadius = trunkRadius(shape, cut) * wide, rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: IA.StormRules.BLOWS };
-  var wild = windfallOf(tree);
-  function cutFace(up, f) {
-    f = f == null ? cut : f;
-    var disc = new THREE.CircleGeometry(trunkRadius(shape, f) * 0.99, 14);
-    disc.rotateX(up ? -Math.PI / 2 : Math.PI / 2);
-    disc.translate(trunkBend(shape, f), f, 0);
-    return disc;
-  }
-  rec.cutFace = cutFace;
-  var radial = trunk.part === "palmTrunk" ? 10 : 9, white = new THREE.Color(0xffffff);
-  /* Lightning leaves the wood charred. */
-  if (wild === STRUCK) { trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42); }
-  rec.stump.add(felledMesh(trunk.part, trunkPiece(shape, 0, cut, radial, 6), [trunk.matrix], [trunk.color]),
-    felledMesh("cut", wild ? splinters(shape, cut, size, tree.x) : cutFace(true), [trunk.matrix], [white]));
-  scene.add(rec.stump);
-  rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3, top: function () { return hinge.y; } }));
-  felledTrees.set(felledKey(tree), rec);
-  if (dir == null) return;
-
-  /* The log frame has its origin at the cut and falls toward +Z. */
-  var intoLog = new THREE.Matrix4().makeRotationY(-dir).multiply(new THREE.Matrix4().makeTranslation(-hinge.x, -hinge.y, -hinge.z));
-  rec.log = new THREE.Group();
-  rec.log.rotation.order = "YXZ";
-  rec.log.rotation.y = dir;
-  rec.body = new THREE.Group();
-  rec.log.add(rec.body);
-  var inLog = intoLog.clone().multiply(trunk.matrix);
-  rec.shape = shape; rec.cut = cut; rec.inLog = inLog; rec.radial = radial;
-  rec.trunkPart = trunk.part; rec.trunkColor = trunk.color; rec.cutWhite = white;
-  var groups = {}, crown = 0, at = new THREE.Vector3(), scale = new THREE.Vector3();
-  parts.forEach(function (p) {
-    if (p === trunk || isTreeFruit(p.part)) return;
-    var g = groups[p.part] = groups[p.part] || { m: [], c: [] };
-    g.m.push(intoLog.clone().multiply(p.matrix)); g.c.push(p.color);
-    p.matrix.decompose(at, turn, scale);
-    if (p.part === "frond" || p.part === "pine" || p.part.indexOf("canopy") === 0) crown = Math.max(crown, scale.x);
-  });
-  rec.groups = groups;
-  scene.add(rec.log);
-
-  /* While falling, the trunk rolls until its own curve and lean lie sideways
-     on the ground instead of digging into it. */
-  function axisAt(f) {
-    var y = lerp(cut, 1, f);
-    return new THREE.Vector3(trunkBend(shape, y), y, 0).applyMatrix4(inLog);
-  }
-  var yAxis = new THREE.Vector3(0, 1, 0);
-  rec.roll = new THREE.Quaternion().setFromUnitVectors(yAxis, axisAt(1).normalize());
-  rec.roll.invert();
-  var sag = axisAt(0.5).applyQuaternion(rec.roll);
-  rec.roll.premultiply(new THREE.Quaternion().setFromAxisAngle(yAxis, Math.atan2(sag.z, sag.x)));
-
-  /* Resting pose: cut end beside the stump, then as flat as the ground along
-     the whole trunk allows, the tip held up a little by the crown. */
-  var length = size.y * (1 - cut), dx = Math.sin(dir), dz = Math.cos(dir), off = cutRadius * 1.9;
-  var bx = hinge.x + dx * off, bz = hinge.z + dz * off, by = groundH(bx, bz) + cutRadius * 0.92, pitch = -1.0;
-  var prop = trunk.part === "palmTrunk" ? 0.35 : crown * 0.22;
-  for (var step = 1; step <= 16; step++) {
-    var f = step / 16, on = axisAt(f).applyQuaternion(rec.roll), rad = lerp(shape.base, shape.top, f) * wide;
-    var gx = bx + dx * on.y + dz * on.x, gz = bz + dz * on.y - dx * on.x;
-    pitch = Math.max(pitch, Math.atan2(groundH(gx, gz) + rad * 0.9 + (f === 1 ? prop : 0) - by, on.y));
-  }
-  rec.from = hinge; rec.to = new THREE.Vector3(bx, by, bz);
-  rec.angle = Math.PI / 2 - Math.min(pitch, 1.1);
-  rec.duration = clamp(1.1 + size.y * 0.09, 1.3, 5.0);
-  rec.land = function () {
-    var reach = length * Math.cos(pitch);
-    var rad = lerp(shape.base, shape.top, 0.45) * wide;
-    rec.reach = reach; rec.baseX = bx; rec.baseZ = bz; rec.logRad = rad;
-    rec.lying = { ax: bx, az: bz, bx: bx, bz: bz, x: bx, z: bz, r: rad };
-    rec.logTop = IA.trunkTop(bx, by, bz, bx + dx * reach, by + length * Math.sin(pitch), bz + dz * reach, rad);
-    rec.landed = true;
-    refreshLogCollider(rec);
-  };
-  rec.axisAt = axisAt;
-  rec.length = length; rec.crown = crown; rec.dirX = dx; rec.dirZ = dz;
-  rec.axisDir = axisAt(1).sub(axisAt(0)).normalize();
-  Object.keys(groups).forEach(function (part) {
-    groups[part].along = groups[part].m.map(function (m) {
-      var p = new THREE.Vector3().setFromMatrixPosition(m);
-      return p.sub(axisAt(0)).dot(rec.axisDir);
-    });
-  });
-  refreshLogSegments(rec);
-  if (animate) poseFelledTree(rec, 0, 0);
-  else { poseFelledTree(rec, 1, 0); rec.land(); }
-}
-/** Rebuild a lying trunk at its remaining segment fraction: the
-    trunk piece ends earlier, branches/crown beyond the cut are
-    gone, and a fresh cut face closes the end. */
-function refreshLogSegments(rec) {
-  if (!rec.body) return;
-  var seg = logSegmentsOf(rec.tree);
-  var left = seg.left == null ? (windfallOf(rec.tree) ? seg.total : 0) : seg.left;
-  rec.segsLeft = left; rec.segsTotal = seg.total;
-  var frac = seg.total ? left / seg.total : 0;
-  rec.logFrac = frac;
-  rec.body.children.slice().forEach(function (mesh) {
-    rec.body.remove(mesh);
-    if (mesh.geometry !== (PARTS[mesh.name] || {}).geo) mesh.geometry.dispose();
-    mesh.dispose();
-  });
-  if (frac <= 0) return;
-  var end = rec.cut + (1 - rec.cut) * frac;
-  rec.body.add(
-    felledMesh(rec.trunkPart, trunkPiece(rec.shape, rec.cut, end, rec.radial, 6), [rec.inLog], [rec.trunkColor]),
-    felledMesh("cut", rec.cutFace(false, end), [rec.inLog], [rec.cutWhite]));
-  Object.keys(rec.groups || {}).forEach(function (part) {
-    var g = rec.groups[part], m = [], c = [];
-    g.m.forEach(function (matrix, i) {
-      if (g.along[i] <= frac * rec.length * 1.02) { m.push(matrix); c.push(g.c[i]); }
-    });
-    if (m.length) rec.body.add(felledMesh(part, PARTS[part].geo, m, c));
-  });
-}
-/** The lying trunk's collision capsule and reach follow its
-    remaining length, so digging/building frees up as it shrinks. */
-function refreshLogCollider(rec) {
-  if (!rec.landed) return;
-  [rec.logCollider, rec.crownCollider].forEach(function (c) {
-    if (!c) return;
-    collisionGrid.remove(c);
-    var at = rec.colliders.indexOf(c);
-    if (at >= 0) rec.colliders.splice(at, 1);
-  });
-  rec.logCollider = rec.crownCollider = null;
-  var frac = rec.logFrac == null ? 1 : rec.logFrac;
-  var ex = rec.baseX + rec.dirX * rec.reach * frac;
-  var ez = rec.baseZ + rec.dirZ * rec.reach * frac;
-  rec.lying.bx = ex; rec.lying.bz = ez;
-  rec.lying.x = (rec.baseX + ex) / 2; rec.lying.z = (rec.baseZ + ez) / 2;
-  if (frac <= 0) return;
-  if (rec.logRad > 0.13) {
-    rec.logCollider = collisionGrid.addCapsule(rec.baseX, rec.baseZ,
-      rec.baseX + rec.dirX * rec.reach * frac * 0.9,
-      rec.baseZ + rec.dirZ * rec.reach * frac * 0.9, rec.logRad, { fallen: true, top: rec.logTop });
-    rec.colliders.push(rec.logCollider);
-  }
-  if (frac > 0.8 && rec.crown > 0.8) {
-    rec.crownCollider = collisionGrid.addShape({ x: ex, z: ez,
-      r: Math.min(rec.crown, 30) * 0.75, soft: true, fallen: true });
-    rec.colliders.push(rec.crownCollider);
-  }
-}
-var _upright = new THREE.Quaternion();
-function poseFelledTree(rec, k, bounce) {
-  /* Tips on the edge of the stump first, slips off it near the end. */
-  var slip = smooth(0.62, 1, k);
-  rec.log.position.lerpVectors(rec.from, rec.to, slip);
-  rec.log.position.y += Math.sin(slip * Math.PI) * 0.12;
-  rec.log.rotation.x = rec.angle * k - bounce;
-  rec.body.quaternion.slerpQuaternions(_upright, rec.roll, smooth(0, 1, k));
-}
-function updateFelledTrees(dt) {
-  felledTrees.forEach(function (rec) {
-    if (!rec.log || rec.settled) return;
-    if (rec.landed && !rec.t) { rec.settled = true; return; }
-    rec.t += dt;
-    var k = clamp(rec.t / rec.duration, 0, 1), after = rec.t - rec.duration;
-    poseFelledTree(rec, Math.pow(k, 2.4), after > 0 ? 0.03 * Math.exp(-after * 5) * Math.abs(Math.sin(after * 9)) : 0);
-    if (after > 0 && !rec.landed) {
-      rec.land();
-      noiseBurst(0.45, 170, 0.6);
-      var tip = rec.to.clone().add(new THREE.Vector3(Math.sin(rec.dir), 0, Math.cos(rec.dir)).multiplyScalar(rec.tree.height * 0.6));
-      chipBurst(tip.x, groundH(tip.x, tip.z) + 0.8, tip.z, 0x5d8a3e, 26, 4.5, 2.6);
-      chipBurst(rec.to.x, rec.to.y, rec.to.z, 0x8a6544, 10, 2.2, 1.6);
-    }
-    if (after > 1.4) { poseFelledTree(rec, 1, 0); rec.settled = true; }
-  });
-}
-function removeFelledTree(tree) {
-  var key = felledKey(tree), rec = felledTrees.get(key);
-  if (!rec) return;
-  [rec.stump, rec.log].forEach(function (group) {
-    if (!group) return;
-    scene.remove(group);
-    (group === rec.log ? rec.body : group).children.forEach(function (mesh) {
-      if (mesh.geometry !== (PARTS[mesh.name] || {}).geo) mesh.geometry.dispose();
-      mesh.dispose();
-    });
-  });
-  rec.colliders.forEach(function (c) { collisionGrid.remove(c); });
-  felledTrees.delete(key);
-}
-/** Building on a spot clears trunks and stumps out of the way for good. */
-function clearFelledTrees(x, z, r) {
-  farm.clear(x, z, r);   // whatever is built here takes the place of a field, too
-  Array.from(felledTrees.values()).forEach(function (rec) {
-    var hit = rec.colliders.some(function (c) { return IA.CollisionGrid.distance(c, x, z) < r; });
-    if (!hit) return;
-    var tree = rec.tree;
-    setLogLeft(tree, 0);
-    if (tree.streamed) { var info = forestStreamer.felled.get(tree.id); if (info) info.dir = null; }
-    else tree.fallDir = null;
-    layFelledTree(tree, null, false);
-    if (Math.hypot(tree.x - x, tree.z - z) < r) removeFelledTree(tree);
-  });
-}
-function updateFelledVisibility(cx, cz) {
-  felledTrees.forEach(function (rec) {
-    var near = Math.hypot(rec.tree.x - cx, rec.tree.z - cz) < (softwareRenderer ? 120 : 260);
-    rec.stump.visible = near;
-    if (rec.log) rec.log.visible = near;
-  });
-  Object.keys(barkPatches).forEach(function (key) {
-    var state = barkCuts[key];
-    barkPatches[key].visible = !!state &&
-      Math.hypot(state.x - cx, state.z - cz) < (softwareRenderer ? 90 : 220);
-  });
-}
-/** A tree is down: bark and fruit go into the bag at once, the wood
-    itself comes segment by segment from the lying trunk (axe or
-    saw). Extra names further finds. */
-function gainFelledWood(tree, extra, how) {
-  how = how || "gefällt";
-  /* A felled birch gives the bark that was still on it - never
-     more, so stripping first and felling after pays only once. */
-  if (isBirch(tree)) {
-    var key = felledKey(tree), state = barkCuts[key];
-    var bark = IA.BirchRules.fellingBark(tree.ageFactor || 1,
-      state ? state.cuts : [], absHours());
-    if (bark > 0) {
-      S.inv.birchBark = (S.inv.birchBark || 0) + bark;
-      bumpChip("birchBark");
-      extra += " und " + bark + "× Birkenrinde";
-    }
-    delete barkCuts[key];
-    refreshBarkPatch(key);
-  }
-  var segs = initLogSegments(tree);
-  toast(tree.wood > 0
-    ? tree.label + " " + how + (extra ? " — " + extra.replace(/^ und /, "") : "") +
-      "! Der Stamm liegt da: Zerlege ihn mit Säge (Taste 6, mehr Holz) oder Axt (Taste 1) in " +
-      segs + " Stücke."
-    : tree.label + " " + how + " — noch zu jung für Holz.");
-  refreshHUD();
-  saveGame("action");
-}
-function toastBlowsLeft(tree) {
-  toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
-}
-/** A felled apple tree loses its crop; the regrown tree starts over. */
-function dropAppleCrop(tree) {
-  if (tree.type !== "apple" || tree.streamed) return;
-  appleCrop.takeAll(appleKeyOf(tree), appleCapacity(tree), absHours());
-  showApples(tree);
-}
-function fellTree(tree, silent) {
-  dropAppleCrop(tree);
-  tree.felled = true;
-  tree.felledAt = absHours();
-  tree.shake = 0;
-  tree.windfall = 0;
-  tree.fallDir = fallDirection(tree);
-  initLogSegments(tree);
-  layFelledTree(tree, tree.fallDir, !silent);
-  setTreeVisible(tree, false);
-  if (!silent) {
-    chipBurst(tree.x, groundH(tree.x, tree.z) + 1.2, tree.z, 0x8a6544, 26, 4.5, 3.5);
-    chipBurst(tree.x, groundH(tree.x, tree.z) + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
-    sfx.fell();
-    gainFelledWood(tree, gainFelledFruit(tree));
-  }
-  pauseTreeNodes(tree);
-}
-/** This tree's fruit node pauses until it regrows. */
-function pauseTreeNodes(tree) {
-  nodes.forEach(function (n) {
-    if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
-  });
-}
-/** Fruit on a felled tree; returns what to add to the message. */
-function gainFelledFruit(tree) {
-  var type = tree.fruit || (tree.type === "palm" ? "coconut" : null), give = tree.fruit ? 2 : 1;
-  if (!type) return "";
-  S.inv[type] += give;
-  S.totals.food += give;
-  bumpChip(type);
-  return " und " + give + " " + (give > 1 ? ITEMS[type].plural : ITEMS[type].label);
-}
-
-/* ---------- Storms bring down trees ---------- */
-var BLOWN = 1, STRUCK = 2;   // tree.windfall: by the wind, by lightning; 0 = cut up or felled with the axe
-function windfallKind(value) { return value === BLOWN || value === STRUCK ? value : 0; }
-function windfallOf(tree) {
-  if (!tree.streamed) return tree.windfall || 0;
-  var info = forestStreamer.felled.get(tree.id);
-  return info && info.windfall || 0;
-}
-var stormPause = 20;
-function updateStorm(dt) {
-  if (S.mode !== "playing" || S.sleeping || !IA.StormRules.rages(weatherNow)) return;
-  stormPause -= dt;
-  if (stormPause > 0) return;
-  stormPause = IA.StormRules.pause(Math.random());
-  var victim = stormVictim();
-  if (victim) stormFell(victim.tree, victim.dir, IA.StormRules.lightning(Math.random()));
-}
-/** Any tree around that can fall without hitting the player or a building. */
-function stormVictim() {
-  var wind = weatherView.uniforms.uWind.value, blows = Math.atan2(wind.x, wind.y), reach = 130;
-  var keep = [{ x: S.px, z: S.pz, r: 4 }].concat(everyBuilding().map(function (b) {
-    return { x: b.x, z: b.z, r: Math.max(b.w || 0, b.d || 0) / 2 + 3 };
-  }));
-  function near(t) { return !t.felled && !t.removed && Math.hypot(t.x - S.px, t.z - S.pz) < reach; }
-  var trees = forestStreamer.entriesNear(S.px, S.pz, reach).concat(treeRegistry.filter(near));
-  for (var i = 0; i < 12 && trees.length; i++) {
-    var tree = trees[Math.floor(Math.random() * trees.length)], dir = IA.StormRules.direction(blows, Math.random());
-    if ((!climb || climb.tree !== tree) && IA.StormRules.mayFall(tree, dir, keep)) return { tree: tree, dir: dir };
-  }
-  return null;
-}
-function stormFell(tree, dir, struck) {
-  var kind = struck ? STRUCK : BLOWN, gy = groundH(tree.x, tree.z), dist = Math.hypot(tree.x - S.px, tree.z - S.pz);
-  if (tree.streamed) {
-    tree.hp = 1;
-    forestStreamer.chop(tree, absHours());
-    Object.assign(forestStreamer.felled.get(tree.id), { dir: dir, windfall: kind });
-  } else {
-    dropAppleCrop(tree);
-    Object.assign(tree, { felled: true, felledAt: absHours(), hp: 0, shake: 0, fallDir: dir, windfall: kind });
-  }
-  initLogSegments(tree);
-  layFelledTree(tree, dir, true);
-  if (!tree.streamed) { setTreeVisible(tree, false); pauseTreeNodes(tree); }
-  if (struck) {
-    weatherView.strike(camera, tree);
-    chipBurst(tree.x, gy + tree.height * 0.6, tree.z, 0xffc46a, 26, 6, 3);
-  }
-  chipBurst(tree.x, gy + 1, tree.z, 0x8a6544, 22, 4.5, 3.5);
-  if (dist < 90) sfx.fell();
-  if (dist < 70) toast(struck ? "Blitzeinschlag! Getroffen: " + tree.label + "." : "Der Sturm hat einen Baum umgeworfen: " + tree.label + ".");
-  saveGame("action");
-}
-/** Lying trunk within reach (felled, storm-fallen or old deadwood)
-    that still has segments, or null. */
-function nearestWindfall() {
-  var best = null, least = 1.7;
-  function consider(at) {
-    var c = at, on = IA.CollisionGrid.axisPoint(c, S.px, S.pz);
-    var dx = on.x - S.px, dz = on.z - S.pz, d = Math.hypot(dx, dz);
-    if (d - c.r > least) return;
-    if (!IA.ActionSector.inSectorRadius(S.px, S.pz, controlHeading(), on.x, on.z, 1.7, c.r)) return;
-    least = d - c.r;
-    at.x = on.x; at.z = on.z; at.reach = least;
-    best = at;
-  }
-  felledTrees.forEach(function (rec) {
-    if (!rec.landed || !rec.lying || !(rec.segsLeft > 0)) return;
-    consider({ kind: "tree", rec: rec, tree: rec.tree,
-      ax: rec.lying.ax, az: rec.lying.az, bx: rec.lying.bx, bz: rec.lying.bz,
-      r: rec.lying.r, left: rec.segsLeft, total: rec.segsTotal,
-      label: rec.tree.label });
-  });
-  deadwood.logs().forEach(function (log) {
-    var seg = deadwoodSegments(log);
-    if (!(seg.left > 0)) return;
-    var frac = seg.left / seg.total;
-    consider({ kind: "deadwood", log: log,
-      ax: log.x, az: log.z,
-      bx: log.x + (log.ex - log.x) * frac, bz: log.z + (log.ez - log.z) * frac,
-      r: log.radius, left: seg.left, total: seg.total,
-      label: log.kind === "palm" ? "Alter Palmenstamm" : "Alter Stamm" });
-  });
-  return best;
-}
-/** One cut with axe or saw: a segment comes off, wood goes in. */
-function cutWindfall(at) {
-  var tool = S.tools.equipped === "bandsaw" ? "bandsaw"
-    : S.tools.equipped === "saw" ? "saw" : "axe";
-  if (S.stamina < 4) {
-    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
-    sfx.denied();
-    return;
-  }
-  beginAction(tool === "bandsaw" ? "bandsaw" : "chop", chopSpot(at, at.r), function () {
-    var left, total, totalWood, label;
-    if (at.kind === "tree") {
-      var rec = at.rec;
-      if (!(rec.segsLeft > 0)) return;
-      left = rec.segsLeft; total = rec.segsTotal;
-      totalWood = at.tree.wood; label = at.tree.label;
-    } else {
-      var seg = deadwoodSegments(at.log);
-      if (!(seg.left > 0)) return;
-      left = seg.left; total = seg.total;
-      totalWood = Math.round(at.log.length * (at.log.kind === "fresh" ? 1.8 : 1.3));
-      label = at.label;
-    }
-    tire(IA.LogRules.staminaFor(tool));
-    sfx.chop();
-    chipBurst(playerAction.hitX, S.py + 0.5, playerAction.hitZ, 0xb08a64, 14, 2.4, 2.2);
-    var gained = IA.LogRules.yieldFor(totalWood, total, left, tool);
-    left--;
-    S.inv.wood += gained;
-    S.totals.wood += gained;
-    bumpChip("wood");
-    if (at.kind === "tree") {
-      var tree = at.tree, rec2 = at.rec;
-      setLogLeft(tree, left);
-      rec2.segsLeft = left;
-      if (left > 0) {
-        refreshLogSegments(rec2);
-        refreshLogCollider(rec2);
-        toast("+" + gained + " Holz — " + label + ": noch " + left +
-          (left === 1 ? " Stück Stamm." : " Stücke Stamm."));
-      } else {
-        var extra = windfallOf(tree) ? gainFelledFruit(tree) : "";
-        var info = tree.streamed ? forestStreamer.felled.get(tree.id) : tree;
-        info.windfall = 0;
-        info[tree.streamed ? "dir" : "fallDir"] = null;
-        layFelledTree(tree, null, false);
-        toast("+" + gained + " Holz — " + label + " ist komplett zerlegt" +
-          (extra ? " (" + extra.replace(/^ und /, "") + ")" : "") +
-          ". Nur der Stumpf bleibt.");
-      }
-    } else {
-      deadwoodCut[deadwoodKey(at.log)] = left;
-      deadwood.rebuild();
-      deadwood.update(S.px, S.pz, true);
-      toast(left > 0
-        ? "+" + gained + " Holz — " + label + ": noch " + left +
-          (left === 1 ? " Stück Stamm." : " Stücke Stamm.")
-        : "+" + gained + " Holz — " + label + " ist komplett zerlegt.");
-    }
-    refreshHUD();
-    saveGame("action");
-  });
-}
-/**
- * The hammer target in the sector: a big boulder or a registered
- * stone, whichever fits the centre line (or the mouse aim) best.
- * The body counts, so a rock beside the player whose flank reaches
- * into the sector is a target even when its centre is past the
- * side line. Reach measures to the near edge.
- */
-function nearestBoulder() {
-  var heading = controlHeading(), reach = IA.ActionSector.reach("hammer");
-  var best = null, bestScore = Infinity;
-  function consider(b) {
-    if (!b || b.hitsLeft <= 0) return;
-    if (b.entry && (b.entry.dropped || b.entry.gone)) return;
-    var r = b.s * 0.92;
-    if (!IA.ActionSector.inSectorRadius(S.px, S.pz, heading, b.x, b.z, reach, r)) return;
-    var score = IA.ActionSector.score(S.px, S.pz, heading, b.x, b.z, r);
-    if (score < bestScore) { bestScore = score; best = b; }
-  }
-  boulders.forEach(consider);
-  var cx = Math.floor(S.px / 8), cz = Math.floor(S.pz / 8);
-  for (var gx = cx - 1; gx <= cx + 1; gx++) {
-    for (var gz = cz - 1; gz <= cz + 1; gz++) {
-      (hammerRockGrid[gx + "," + gz] || []).forEach(consider);
-    }
-  }
-  return best;
-}
-function smashBoulder(b) {
-  if (!b || b.hitsLeft <= 0) return;
-  if (!S.tools.hammer || S.tools.equipped !== "hammer") {
-toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
-    sfx.denied();
-    return;
-  }
-  if (S.stamina < 4) {
-    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
-    sfx.denied();
-    return;
-  }
-  beginAction("smash", { x: b.x, z: b.z, r: b.collider ? b.collider.r : b.s * 0.9 }, function () {
-    if (b.hitsLeft <= 0) return;
-    tire(2.2);
-    sfx.smash();
-    var gained = IA.BoulderRules.yieldFor(Math.random());
-    b.hitsLeft--;
-    b.shake = 1;
-    if (!b.entry) shakingBoulders.add(b);
-    S.inv.stone += gained;
-    S.totals.stone += gained;
-    bumpChip("stone");
-    var rare = IA.RareDropRules.roll(Math.random(), 1);
-    chipBurst(playerAction.hitX, S.py + 1.25, playerAction.hitZ, 0x8d8a80, 16, 3.6, 3.0);
-    if (b.entry) updateHammerRock(b); else updateBoulderVisual(b);
-    if (rare) {
-      gainRare(rare);
-      setTimeout(function () {
-        toast("Dazu +" + gained + " Stein aus dem Felsen.");
-      }, 2600);
-    } else if (b.hitsLeft <= 0) {
-      toast("+" + gained + " Stein — der Felsen ist komplett zertrümmert!");
-      sfx.fell();
-    } else {
-      toast("+" + gained + " Stein (Felsen: noch " + b.hitsLeft +
-        (b.hitsLeft === 1 ? " Schlag" : " Schläge") + ")");
-    }
-    refreshHUD();
-    saveGame("action");
-  });
-}
-/** Trunk radius of a tree at cutting height, for reach and patch. */
-function trunkRadiusOf(tree) {
-  if (tree.streamed) return forestStreamer.trunkRadius(tree);
-  return tree.collider ? tree.collider.r : 0.3;
-}
-function barkState(tree) {
-  var key = felledKey(tree);
-  return barkCuts[key] || null;
-}
-function barkStripsLeft(tree) {
-  var state = barkState(tree);
-  return IA.BirchRules.stripsLeft(tree.ageFactor || 1,
-    state ? state.cuts : [], absHours());
-}
-/** Tan patch where bark strips were cut from this birch. */
-function refreshBarkPatch(key) {
-  var old = barkPatches[key];
-  if (old) {
-    scene.remove(old);
-    old.children.forEach(function (m) { m.geometry.dispose(); m.material.dispose(); });
-    delete barkPatches[key];
-  }
-  var state = barkCuts[key];
-  if (!state) return;
-  var cuts = IA.BirchRules.activeStrips(state.cuts, absHours());
-  if (!cuts.length) { delete barkCuts[key]; return; }
-  state.cuts = cuts;
-  var group = new THREE.Group();
-  var mat = new THREE.MeshLambertMaterial({
-    color: 0xb98a5e, side: THREE.DoubleSide });
-  cuts.forEach(function (at, i) {
-    var angle = state.angle + (i - (cuts.length - 1) / 2) * 0.95;
-    /* Slightly proud of the trunk surface so the stripped patch
-       never sinks into the tapered, ridged birch trunk. */
-    var r = Math.max(0.12, state.r * 1.18) + 0.015;
-    var geo = new THREE.CylinderGeometry(r * 0.92, r, 1.1, 7, 1, true,
-      angle - 0.52, 1.04);
-    var mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(state.x, groundH(state.x, state.z) + 1.28, state.z);
-    group.add(mesh);
-  });
-  scene.add(group);
-  barkPatches[key] = group;
-}
-/** Drop expired strips and their patches (bark regrown). */
-function pruneBark() {
-  Object.keys(barkCuts).forEach(function (key) {
-    if (!IA.BirchRules.activeStrips(barkCuts[key].cuts, absHours()).length) {
-      delete barkCuts[key];
-      refreshBarkPatch(key);
-    }
-  });
-}
 /* ================= Reeds and the mat made of them ================= */
 var REED_REACH = 2.4;
 /** Shows clumps as they are: full grown, or cut down to the stubble. */
@@ -11968,14 +8330,14 @@ function cutReed(clump) {
     toast("+" + got + " Schilf" + (S.inv.reed < need ? " — für eine Matte brauchst du " + need + " (du hast " + S.inv.reed + ")."
       : " (" + S.inv.reed + ") — genug für eine Matte, Taste B."));
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 /* ================= Cutting tall grass ================= */
 /** Where the next stroke of the tool in hand would cut tall grass, or null. */
 function tallGrassAhead() {
   var tool = IA.TallGrass.TOOLS[S.tools.equipped];
-  if (!tool || S.swimming || climb) return null;
+  if (!tool || S.swimming || climbing.climb) return null;
   var d = 0.5 + tool.radius, heading = controlHeading();
   var x = S.px + Math.sin(heading) * d, z = S.pz + Math.cos(heading) * d;
   return tallGrass.stands(x, z, absHours()) ? { x: x, z: z, r: tool.radius } : null;
@@ -12009,7 +8371,7 @@ function cutTallGrass(spot) {
     toast("+" + got + " Grasbüschel" + extra +
       " — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.");
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 /* ================= Fields and grain ================= */
@@ -12045,7 +8407,7 @@ var farmView = IA.Farming.create(THREE, {
 scene.add(farmView.group);
 /** What can be done with the ground or grain ahead; act: what E would do otherwise. */
 function fieldAction(act) {
-  if (S.swimming || climb || S.resting || !S.grounded) return null;
+  if (S.swimming || climbing.climb || S.resting || !S.grounded) return null;
   var now = absHours(), tool = IA.Farm.TOOLS[S.tools.equipped], hoe = S.tools.equipped === "hoe";
   var yields = ["choose", "climb", "equipAxe", "craftAxe", "equipHammer", "info", "cutGrass", "drink", "fill", "saltDrink"];
   if (tool || hoe) yields.push("foragePickup");   // flowers are ploughed in or mown
@@ -12086,7 +8448,7 @@ function tillBlockReason(spot) {
   if (groundSlope(spot.x, spot.z) > 0.38) return "Hier ist es zu steil für ein Feld.";
   if (groundH(spot.x, spot.z) < 2.4 || groundH(spot.x, spot.z) > H(100)) return "Hier wächst kein Getreide — suche dir eine Wiese.";
   if (farm.cells.size >= IA.Farm.MOST) return "Mehr Felder kannst du nicht bestellen.";
-  var why = digBlockReason(spot);
+  var why = pits.digBlockReason(spot);
   return why && why.replace("zum Graben", "für ein Feld").replace("graben.", "ackern.");
 }
 function tooTiredFor(cost) {
@@ -12107,7 +8469,7 @@ function tillField(spot) {
       toast(S.inv.grain > 0 ? "Umgeackert. Mit E säst du jetzt ein Korn." : "Umgeackert. Körner findest du in wildem Getreide auf der Wiese und in alten Tonkrügen.");
     }
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 function sowField(spot) {
@@ -12121,7 +8483,7 @@ function sowField(spot) {
       toast("Gesät. In etwa " + String(IA.Farm.GROW_HOURS / 24).replace(".", ",") + " Tagen kannst du ernten.");
     }
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 function reapGrain(found) {
@@ -12140,7 +8502,7 @@ function reapGrain(found) {
     chipBurst(x, groundH(x, z) + 0.6, z, 0xd9b45a, 16, 1.6, 1.6);
     toast("+" + got + " Körner" + (ripe.cells.length ? "" : " — mit der Hacke (Taste Q oder Inventar) legst du ein eigenes Feld an."));
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 /* Tall grass holds back whoever wades through it; looked up a few times a second. */
@@ -12175,20 +8537,20 @@ function sinkIn(dt, moving) {
   softTimer -= dt;
   if (softTimer <= 0) {
     softTimer = 0.1;
-    softFirm = S.swimming || !!climb || !S.grounded || S.onStone || !!S.restingOn && S.restingOn !== "ground" || S.waterDepth > 0.25 ||
+    softFirm = S.swimming || !!climbing.climb || !S.grounded || S.onStone || !!S.restingOn && S.restingOn !== "ground" || S.waterDepth > 0.25 ||
       places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null || oldPaths.cover(S.px, S.pz) > 0.4;
     softGround.at(S.px, S.pz, softHere);
     if (!softFirm && IA.SoftGround.kind(softHere)) {
       softFirm = grassClearings(S.px, S.pz, 0).some(function (c) { return !c.covers || c.covers(S.px, S.pz); });
     }
   }
-  footing.step(dt, softFirm ? null : softHere, { moving: moving, low: stance.low, rain: weatherNow.wet });
+  footing.step(dt, softFirm ? null : softHere, { moving: moving, low: input.stance.low, rain: weatherNow.wet });
   var kind = footing.kind;
   if (!kind || !moving || !S.grounded) return;
   if ((softStep -= dt * (0.35 + 0.65 * footing.pace)) <= 0) {
     softStep = 0.36 + Math.random() * 0.06;
-    if (kind.id === "gravel") noiseBurst(0.08 + Math.random() * 0.04, 2300 + Math.random() * 900, 0.07 * stance.noise);
-    else { noiseBurst(0.16 + Math.random() * 0.08, 340 + Math.random() * 160, 0.16 * stance.noise); tone(150, 0.12, "sine", 85 + Math.random() * 40, 0.05 * stance.noise); }
+    if (kind.id === "gravel") noiseBurst(0.08 + Math.random() * 0.04, 2300 + Math.random() * 900, 0.07 * input.stance.noise);
+    else { noiseBurst(0.16 + Math.random() * 0.08, 340 + Math.random() * 160, 0.16 * input.stance.noise); tone(150, 0.12, "sine", 85 + Math.random() * 40, 0.05 * input.stance.noise); }
   }
   if (SOFT_HINTS[kind.id] && !S.announced[kind.id]) {
     S.announced[kind.id] = true;
@@ -12205,12 +8567,12 @@ function regrowTallGrass() {
   tallGrass.prune(absHours());
 }
 function clearForMat(spot) {
-  clearFelledTrees(spot.x, spot.z, BUILD_RADIUS.mat + 0.4);
+  felling.clearFelledTrees(spot.x, spot.z, BUILD_RADIUS.mat + 0.4);
   forestStreamer.addExclusion(spot.x, spot.z, 3.0);
 }
 /** Unroll a mat from the inventory right in front of the player. */
 function layMat() {
-  if (S.mode !== "playing" || S.sleeping || climb || S.swimming || !(S.inv.sleepMat > 0)) return;
+  if (S.mode !== "playing" || S.sleeping || climbing.climb || S.swimming || !(S.inv.sleepMat > 0)) return;
   var spot = floorSpot("mat") || { x: S.px + Math.sin(S.face) * 2.1, z: S.pz + Math.cos(S.face) * 2.1 };
   if (!spotValid(spot, "mat")) {
     toast("Hier ist kein Platz für die Matte — suche dir eine freie, ebene Stelle an Land.");
@@ -12220,11 +8582,11 @@ function layMat() {
   endResting();
   S.inv.sleepMat--;
   clearForMat(spot);
-  buildMat(spot.x, spot.z, spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z), spot.y);
+  home.buildMat(spot.x, spot.z, spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z), spot.y);
   sfx.build();
   toast("Matte ausgerollt. Hier kannst du schlafen.");
   refreshHUD();
-  saveGame("action");
+  saving.saveGame("action");
 }
 /** Roll a mat up again and carry it along. */
 function takeMat(m) {
@@ -12240,7 +8602,7 @@ function takeMat(m) {
     sfx.pickup();
     toast("Matte eingerollt und eingepackt. Auslegen im Inventar (Taste I).");
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 function takeMatChoice(m) {
@@ -12259,16 +8621,16 @@ function cutBark(tree) {
     sfx.denied();
     return;
   }
-  if (barkStripsLeft(tree) < 1) {
+  if (felling.barkStripsLeft(tree) < 1) {
     toast(tree.label + " ist schon abgeschält — die Rinde wächst in wenigen Tagen nach.");
     sfx.denied();
     return;
   }
   if (S.tools.equipped !== "knife") equipTool("knife", false);
-  beginAction("cut", { x: tree.x, z: tree.z, r: trunkRadiusOf(tree) }, function () {
-    var key = felledKey(tree);
-    var state = barkCuts[key] || (barkCuts[key] = {
-      cuts: [], x: tree.x, z: tree.z, r: trunkRadiusOf(tree),
+  beginAction("cut", { x: tree.x, z: tree.z, r: felling.trunkRadiusOf(tree) }, function () {
+    var key = felling.felledKey(tree);
+    var state = felling.barkCuts[key] || (felling.barkCuts[key] = {
+      cuts: [], x: tree.x, z: tree.z, r: felling.trunkRadiusOf(tree),
       angle: Math.atan2(S.px - tree.x, S.pz - tree.z)
     });
     var result = IA.BirchRules.cutBark({
@@ -12281,13 +8643,13 @@ function cutBark(tree) {
     bumpChip("birchBark");
     noiseBurst(0.16, 2400, 0.16);
     chipBurst(tree.x, groundH(tree.x, tree.z) + 1.3, tree.z, 0xf4efe2, 10, 1.4, 1.2);
-    refreshBarkPatch(key);
+    felling.refreshBarkPatch(key);
     toast("+1 Birkenrinde" + (result.left > 0
       ? " — an dieser Birke geht noch " + result.left +
         (result.left === 1 ? " Streifen." : " Streifen.")
       : " — diese Birke ist jetzt abgeschält, die Rinde wächst nach."));
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 function isGiantTree(tree) { return IA.GiantTreeRules.isGiant(tree); }
@@ -12309,7 +8671,7 @@ function refreshGiantNotch(tree) {
   }
   var fx = S.px - tree.x, fz = S.pz - tree.z;
   var fl = Math.hypot(fx, fz) || 1;
-  var r = trunkRadiusOf(tree);
+  var r = felling.trunkRadiusOf(tree);
   tree._notch.position.set(tree.x + fx / fl * r * 0.92,
     groundH(tree.x, tree.z) + 1.05, tree.z + fz / fl * r * 0.92);
   tree._notch.rotation.y = Math.atan2(fx, fz);
@@ -12345,8 +8707,8 @@ function chopTree(tree) {
     tree.shake = 1;
     shakingTrees.add(tree);
     chipBurst(playerAction.hitX, S.py + 1.08, playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
-    if (tree.hp <= 0) fellTree(tree, false);
-    else toastBlowsLeft(tree);
+    if (tree.hp <= 0) felling.fellTree(tree, false);
+    else felling.toastBlowsLeft(tree);
   });
 }
 /** Target of an axe blow at a trunk of radius r. */
@@ -12373,17 +8735,17 @@ function bandsawTree(tree) {
       tree.hp -= IA.GiantTreeRules.BANDSAW_DAMAGE - 1;
       if (forestStreamer.chop(tree, absHours())) {
         clearGiantNotch(tree);
-        var dir = fallDirection(tree);
+        var dir = felling.fallDirection(tree);
         forestStreamer.felled.get(tree.id).dir = dir;
-        initLogSegments(tree);
-        layFelledTree(tree, dir, true);
+        felling.initLogSegments(tree);
+        felling.layFelledTree(tree, dir, true);
         chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 24, 5, 1.5);
         sfx.fell();
         toast(tree.label + " fällt! Der Riesenstamm liegt — zerlege ihn " +
           "Stück für Stück, mit der Bandsäge gibt es am meisten Holz.");
         recordDiscovery("milestone", "giant", "Riesenbaum mit der Bandsäge gefällt");
         refreshHUD();
-        saveGame("action");
+        saving.saveGame("action");
       } else {
         toast("Die Bandsäge frisst sich durch den Riesenstamm — noch " +
           Math.max(1, Math.ceil(tree.hp / IA.GiantTreeRules.BANDSAW_DAMAGE)) +
@@ -12396,7 +8758,7 @@ function bandsawTree(tree) {
     shakingTrees.add(tree);
     if (tree.hp <= 0) {
       clearGiantNotch(tree);
-      fellTree(tree, false);
+      felling.fellTree(tree, false);
       toast(tree.label + " fällt! Der Riesenstamm liegt — zerlege ihn " +
         "Stück für Stück, mit der Bandsäge gibt es am meisten Holz.");
       recordDiscovery("milestone", "giant", "Riesenbaum mit der Bandsäge gefällt");
@@ -12422,20 +8784,20 @@ function chopStreamedTree(tree) {
     var gy = groundH(tree.x, tree.z);
     chipBurst(playerAction.hitX, S.py + 1.08, playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
     if (forestStreamer.chop(tree, absHours())) {
-      var dir = fallDirection(tree);
+      var dir = felling.fallDirection(tree);
       forestStreamer.felled.get(tree.id).dir = dir;
-      initLogSegments(tree);
-      layFelledTree(tree, dir, true);
+      felling.initLogSegments(tree);
+      felling.layFelledTree(tree, dir, true);
       chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 20, 5, 1.5);
       sfx.fell();
-      gainFelledWood(tree, "");
-    } else toastBlowsLeft(tree);
+      felling.gainFelledWood(tree, "");
+    } else felling.toastBlowsLeft(tree);
   });
 }
 /* Felled trees regrow after three game days. */
 function regrowCheck() {
   var now = absHours();
-  pruneBark();
+  felling.pruneBark();
   showReeds(reedBeds.regrown(absHours()));
   regrowTallGrass();
   forestStreamer.regrow(now);
@@ -12447,1384 +8809,50 @@ function regrowCheck() {
       /* A palm outside the beach band never regrows, whatever the save says. */
       if (tree.type === "palm" && !palmHabitatAt(tree.x, tree.z)) {
         tree.removed = true;
-        removeFelledTree(tree);
+        felling.removeFelledTree(tree);
         return;
       }
       tree.hp = tree.maxHp;
       tree.logLeft = null;
-      setTreeVisible(tree, true);
-      removeFelledTree(tree);
+      felling.setTreeVisible(tree, true);
+      felling.removeFelledTree(tree);
       nodes.forEach(function (n) {
         if (n.tree === tree) { n.available = true; n.timer = 0; setNodeScale(n, 1, false); }
       });
     }
   });
   /* Picked apples ripen again one after another over the days. */
-  showAllWildApples();
+  apples.showAllWildApples();
 }
 
-/* ================= Dug pits: plant, dig for water, fill in =================
-   Digging a hole only digs it - no planting prompt follows. Pressing
-   the action at an open pit opens its menu (openPitMenu), where
-   the player chooses: put a fruit in and cover it with soil (apple
-   tree, berry bush, or a palm in the beach band), dig deeper for
-   groundwater (a small seep that refills slowly, weaker than a
-   built well), fill the pit in again - which leaves a permanent
-   brown patch of loose earth where it was - or leave the hole as
-   it is. Rules live in IA.PitRules; this layer measures the site
-   and shows the result. */
-var plantedLeafMat = null, plantedBarkMat = null;
-function holeAgeDays(hole) {
-  if (hole.plantedAt == null) return -1;
-  return Math.max(0, (absHours() - hole.plantedAt) / 24);
-}
-function holeFruitInfo(hole) {
-  return IA.PitRules.fruitInfo(hole.fruit || "apple");
-}
-function holeFruitReady(hole) {
-  var info = holeFruitInfo(hole);
-  if (hole.plantedAt == null || !info ||
-      holeAgeDays(hole) < info.matureDays) return false;
-  /* Apples hang one by one: ready while any are still on the tree.
-     Shaking and crown picking decide how they come down. */
-  if (isPlantedAppleHole(hole)) return applesLeft(plantedAppleTree(hole)) > 0;
-  return absHours() - (hole.lastHarvest || 0) >= info.regrowHours;
-}
-/* Pit depth stage 1-3 as a model scale for the hollow. */
-function pitDepthScale(hole) {
-  return Math.min(wantedPitDepth(hole), Math.max(0.5, (hole.y - 0.15) / IA.PitModel.DEPTH));
-}
-function wantedPitDepth(hole) { return 1 + ((hole.depth || 1) - 1) * 0.45; }
-/* Current seep water in sips, refilled lazily by elapsed game time. */
-function pitWaterAmount(hole) {
-  if (hole.water == null) return 0;
-  var now = absHours();
-  if (hole.waterAt && now > hole.waterAt) {
-    hole.water = IA.PitRules.refill(hole.water, now - hole.waterAt);
-  }
-  hole.waterAt = now;
-  return hole.water;
-}
-function ensurePlantedMats() {
-  if (!plantedLeafMat) {
-    plantedLeafMat = nature.leafMaterial(0xd6ecba);
-    plantedBarkMat = new THREE.MeshStandardMaterial({ map: treeTex.bark, color: 0xb08a64, roughness: 1 });
-    registerFadeUniformTree(
-      [addTreeFade(plantedLeafMat), addTreeFade(plantedBarkMat)], null,
-      function () {
-        return holes.filter(function (h) {
-          return h.stage === "tree" && (!h.fruit || isTreeFruit(h.fruit));
-        })
-          .map(function (h) {
-            var sc = (h.scale || 1) * config.treeScale;
-            return {
-              x: h.x, z: h.z, baseY: groundH(h.x, h.z),
-              height: 5.2 * sc, crownR: 2.9 * sc, trunkR: 0.7 * sc,
-              crownStart: 0.48
-            };
-          });
-      });
-  }
-}
-/** Leaf balls of a planted tree or bush. */
-function addPlantedCrown(g, blobs, flat, rnd) {
-  blobs.forEach(function (b) {
-    var blob = new THREE.Mesh(treeGeo.canopy, plantedLeafMat);
-    blob.position.set(b.x, b.y, b.z);
-    blob.scale.set(b.rad, b.rad * flat, b.rad);
-    blob.rotation.set(rnd() * 0.6, rnd() * 3, rnd() * 0.6);
-    blob.castShadow = true;
-    b.ball = leafBall(treeGeo.canopy, blob.position, blob.quaternion, blob.scale);
-    g.add(blob);
-  });
-}
-/**
- * Fruit on the leaf balls of a planted tree or bush. The group carries
- * config.treeScale for the tree, so the fruit is counter-scaled to its
- * real size (the growth scale still applies).
- */
-function hangFruit(g, blobs, rnd, part, count, look) {
-  var spots = IA.FruitTrees.hang(blobs.map(function (b) { return b.ball; }), count, rnd), at = new THREE.Object3D(), tint = new THREE.Color();
-  var fruit = new THREE.InstancedMesh(treeGeo[part], PARTS[part].material, spots.length);
-  spots.forEach(function (spot, i) {
-    var size = look.size * (1.05 + rnd() * 0.3) / config.treeScale;
-    at.position.set(spot[0], spot[1] - look.drop * size, spot[2]);
-    at.rotation.set((rnd() - 0.5) * 0.3, rnd() * 6.283, (rnd() - 0.5) * 0.3);
-    at.scale.setScalar(size);
-    at.updateMatrix();
-    fruit.setMatrixAt(i, at.matrix);
-    fruit.setColorAt(i, tint.setHex(look.colours[Math.floor(rnd() * look.colours.length)]));
-  });
-  g.add(fruit);
-}
-/**
- * The apples of a planted apple tree, one mesh each on the leaf sprays,
- * so the AppleCrop state can show exactly the ones still hanging.
- */
-function hangPlantedApples(g, blobs, rnd, form) {
-  var spots = IA.FruitTrees.hang(blobs.map(function (b) { return b.ball; }),
-    IA.AppleCrop.PLANTED, rnd);
-  var appleM = new THREE.MeshStandardMaterial({
-    color: 0xd92323, vertexColors: true, roughness: 0.38, metalness: 0 });
-  return spots.map(function (spot) {
-    var size = (1.05 + rnd() * 0.3) / config.treeScale;
-    var mesh = new THREE.Mesh(treeGeo.apple, appleM);
-    mesh.position.set(spot[0], spot[1] - form.drop * size, spot[2]);
-    mesh.rotation.set((rnd() - 0.5) * 0.3, rnd() * 6.283, (rnd() - 0.5) * 0.3);
-    mesh.scale.setScalar(size);
-    mesh.castShadow = true;
-    g.add(mesh);
-    return mesh;
-  });
-}
-function makePlantedTree(hole, scale, fruit) {
-  ensurePlantedMats();
-  var g = new THREE.Group();
-  var rnd = mulberry(9000 + hole.seed * 131), kind = hole.fruit || "apple", form = IA.FruitTrees.KINDS[kind];
-  var high = 2.6 * form.trunk, wide = 1.2 * form.width;
-  var trunk = new THREE.Mesh(treeGeo.trunk, plantedBarkMat);
-  trunk.scale.set(wide, high, wide);
-  trunk.castShadow = true;
-  g.add(trunk);
-  function limb(from, to, thick) {
-    var branch = new THREE.Mesh(treeGeo.branch, plantedBarkMat), dir = to.clone().sub(from);
-    branch.position.copy(from);
-    branch.quaternion.setFromUnitVectors(_up, dir.clone().normalize());
-    branch.scale.set(thick, dir.length() * 1.15, thick);
-    branch.castShadow = true;
-    g.add(branch);
-  }
-  var mainRad = 1.95 * form.crown, cy = high + mainRad * form.squash * 0.62;
-  var blobs = [{ x: 0.06 * wide, y: cy, z: 0, rad: mainRad }];
-  for (var i = 0; i < 4; i++) {
-    var a = (i + rnd() * 0.8) * Math.PI / 2, out = 1.35 * form.spread;
-    var at = new THREE.Vector3(0.06 * wide + Math.cos(a) * out, cy - 0.45 + rnd() * 0.8, Math.sin(a) * out);
-    blobs.push({ x: at.x, y: at.y, z: at.z, rad: (1.15 + rnd() * 0.4) * form.side });
-    at.y -= 0.3;
-    limb(new THREE.Vector3(0.06 * 0.53 * wide, high * 0.73, 0), at, 1.25 * Math.min(1, form.width));
-  }
-  for (i = 0; i < (form.stems || 0); i++) {
-    var sa = i / form.stems * 6.283;
-    limb(new THREE.Vector3(Math.cos(sa) * 0.16, 0, Math.sin(sa) * 0.16), new THREE.Vector3(Math.cos(sa) * 1.1, cy + rnd() * 0.3, Math.sin(sa) * 1.1), 1.2);
-  }
-  addPlantedCrown(g, blobs, form.squash, rnd);
-  /* A planted apple tree carries 16 apples at their original size,
-     one mesh each; which of them hang is the AppleCrop state. */
-  hole.appleMeshes = [];
-  if (fruit && kind === "apple") hole.appleMeshes = hangPlantedApples(g, blobs, rnd, form);
-  else if (fruit) hangFruit(g, blobs, rnd, kind, form.count, { size: 1, drop: form.drop, colours: form.colours });
-  g.scale.setScalar(scale);
-  return g;
-}
-/* A palm grown from a planted coconut: same parts and proportions
-   as the wild beach palms, scaled by the growth stage. */
-var plantedPalmMats = null;
-function makePlantedPalm(hole, scale, fruit) {
-  if (!plantedPalmMats) {
-    plantedPalmMats = {
-      trunk: PARTS.palmTrunk.material.clone(),
-      frond: PARTS.frond.material.clone(),
-      heart: PARTS.palmHeart.material,
-      coconut: PARTS.coconut.material
-    };
-    plantedPalmMats.trunk.color.setHex(0xe6d8c0);
-    plantedPalmMats.frond.color.setHex(0xd0eab2);
-  }
-  var g = new THREE.Group();
-  var rnd = mulberry(12000 + hole.seed * 131);
-  var hgt = 7.2, wide = 1.22;
-  var lean = (rnd() - 0.5) * 0.16, dir = rnd() * Math.PI * 2;
-  var trunk = new THREE.Mesh(treeGeo.palmTrunk, plantedPalmMats.trunk);
-  trunk.scale.set(wide, hgt, wide);
-  trunk.quaternion.copy(qEuler(Math.sin(dir) * lean, rnd() * 6.283, -Math.cos(dir) * lean));
-  trunk.castShadow = true;
-  g.add(trunk);
-  var top = axisPoint(0, 0, 0, trunk.quaternion, wide, hgt, wide,
-    TRUNK_SHAPES.palmTrunk.bend, 1, 0);
-  var heart = 0.105 * wide;
-  var heartMesh = new THREE.Mesh(treeGeo.palmHeart, plantedPalmMats.heart);
-  heartMesh.position.set(top.x, top.y + heart, top.z);
-  heartMesh.scale.set(heart, heart * 2.6, heart);
-  heartMesh.castShadow = true;
-  g.add(heartMesh);
-  if (fruit) {
-    for (var n = 0; n < 6; n++) {
-      var na = n * 2.1 + rnd() * 0.8, size = 1.15 + rnd() * 0.35;
-      var nut = new THREE.Mesh(treeGeo.coconut, plantedPalmMats.coconut);
-      nut.position.set(
-        top.x + Math.cos(na) * (heart * 1.05 + 0.10 * size),
-        top.y - (0.02 + (n % 3) * 0.085) ,
-        top.z + Math.sin(na) * (heart * 1.05 + 0.10 * size));
-      nut.scale.setScalar(size / config.treeScale);
-      nut.castShadow = true;
-      g.add(nut);
-    }
-  }
-  for (var f = 0; f < 17; f++) {
-    var age = f / 16, len = (f < 4 ? 2.7 + age * 5 : 4.35 - age * 0.55 + rnd() * 0.6);
-    var frond = new THREE.Mesh(treeGeo.frond, plantedPalmMats.frond);
-    frond.position.set(top.x, top.y + heart * (1.9 - age * 1.7), top.z);
-    frond.quaternion.copy(qYawPitch(
-      f * 2.39996 + rnd() * 0.55,
-      -0.22 + Math.pow(age, 0.85) * 1.34 + (rnd() - 0.5) * 0.22));
-    frond.scale.set(len * 0.46, len, len);
-    frond.castShadow = true;
-    g.add(frond);
-  }
-  g.scale.setScalar(scale);
-  return g;
-}
-/* A berry bush grown from planted berries. */
-function makeBerryBush(hole, scale, fruit) {
-  ensurePlantedMats();
-  var g = new THREE.Group();
-  var rnd = mulberry(15000 + hole.seed * 131);
-  var blobs = [
-    { x: 0, y: 0.85, z: 0, rad: 1.05 },
-    { x: 0.75, y: 0.62, z: 0.3, rad: 0.72 },
-    { x: -0.7, y: 0.66, z: -0.25, rad: 0.76 },
-    { x: 0.1, y: 0.58, z: 0.78, rad: 0.66 }
-  ];
-  addPlantedCrown(g, blobs, 0.78, rnd);
-  if (fruit) {
-    hangFruit(g, blobs, rnd, "berry", 30, { size: 1.6, drop: 0.02, colours: [0xffffff] });
-  }
-  g.scale.setScalar(scale);
-  return g;
-}
-function refreshHoleVisual(hole) {
-  var age = holeAgeDays(hole);
-  var info = holeFruitInfo(hole);
-  var stage, scale = 0, fruit = false, waterLevel = 0;
-  if (hole.plantedAt != null) {
-    if (age < info.sproutDays) stage = "sprout";
-    else {
-      stage = "tree";
-      var g = clamp(age / info.matureDays, 0, 1);
-      scale = 0.15 + 0.85 * Math.pow(g, 1.3);
-      /* Apple meshes exist from maturity on; the crop state decides
-         which of them hang, so regrowing apples reappear one by one
-         without rebuilding the tree. */
-      fruit = isPlantedAppleHole(hole)
-        ? age >= info.matureDays : holeFruitReady(hole);
-    }
-  } else if (IA.PitRules.isPatch(hole)) {
-    stage = "patch";
-  } else if (hole.water != null) {
-    stage = "water";
-    waterLevel = pitWaterAmount(hole) / IA.PitRules.WATER_CAPACITY;
-  } else if ((hole.depth || 1) > 1 && wantedPitDepth(hole) > pitDepthScale(hole)) {
-    /* Down to the level of the sea: salt water stands at the bottom. */
-    stage = "salt";
-    waterLevel = 0.2;
-  } else stage = "hole";
-  var key = stage + "|" + (hole.fruit || "") + "|" + (hole.depth || 1) +
-    "|" + Math.round(scale * 12) + "|" + (fruit ? 1 : 0) +
-    "|" + Math.round(waterLevel * 6);
-  if (hole.visualKey === key) {
-    if (stage === "tree" && isPlantedAppleHole(hole) && hole.appleMeshes) {
-      showApples(plantedAppleTree(hole));
-    }
-    return;
-  }
-  hole.visualKey = key;
-  var prevStage = hole.stage;
-  hole.stage = stage;
-  hole.scale = scale;
-  if (hole.stageGroup) {
-    hole.group.remove(hole.stageGroup);
-    /* The seep's water disc owns its geometry and material. */
-    if (prevStage === "water" || prevStage === "salt") {
-      hole.stageGroup.geometry.dispose();
-      hole.stageGroup.material.dispose();
-    }
-    hole.stageGroup = null;
-  }
-  /* Open or deepened pit, a seep with its water surface, a soil
-     mound once a fruit is planted, or the flat brown patch a
-     filled-in pit leaves behind. The pit model is rebuilt when
-     the filled state or the depth stage changes; a patch counts
-     as filled, so the ground shader stops cutting the terrain
-     open there and no heap or hollow remains. */
-  var filled = hole.plantedAt != null || IA.PitRules.isPatch(hole);
-  if (hole.pitFilled !== filled || hole.pitDepth !== (hole.depth || 1)) {
-    if (hole.pit) removePit(hole);
-    hole.pitFilled = filled;
-    hole.pitDepth = hole.depth || 1;
-    hole.pit = IA.PitModel.create(THREE, {
-      seed: Math.round(hole.x * 10) * 7919 + Math.round(hole.z * 10),
-      side: hole.side,
-      origin: hole,
-      loose: pitInLoose(hole) ? { material: groundMaterial, skin: groundSkin, soft: function (x, z) { return softGround.at(x, z); }, textures: groundTex } : null,
-      patch: IA.PitRules.isPatch(hole),
-      depthScale: pitDepthScale(hole),
-      groundAt: function (dx, dz) { return groundH(hole.x + dx, hole.z + dz) - hole.y; }
-    }, filled);
-    hole.pit.position.set(hole.x, hole.y, hole.z);
-    hole.group.add(hole.pit);
-    updatePitCutouts(true);
-  }
-  if (stage === "sprout") {
-    hole.stageGroup = IA.PitModel.seedling(THREE);
-    hole.stageGroup.position.set(hole.x, hole.y + 0.14, hole.z);
-    hole.group.add(hole.stageGroup);
-  } else if (stage === "tree") {
-    hole.stageGroup = hole.fruit === "coconut"
-      ? makePlantedPalm(hole, scale * config.treeScale, fruit)
-      : hole.fruit === "berry"
-        ? makeBerryBush(hole, scale * config.treeScale, fruit)
-        : makePlantedTree(hole, scale * config.treeScale, fruit);
-    hole.stageGroup.position.set(hole.x, hole.y, hole.z);
-    hole.group.add(hole.stageGroup);
-    if (isPlantedAppleHole(hole)) showApples(plantedAppleTree(hole));
-    if (scale > 0.4 && !hole.collider) {
-      hole.collider = addCollider(hole.x, hole.z,
-        (hole.fruit === "berry" ? 0.34 : 0.44) * config.treeScale, true);
-    }
-  } else if (stage === "water" || stage === "salt") {
-    hole.stageGroup = IA.PitModel.waterSurface(
-      THREE, waterLevel, pitDepthScale(hole));
-    hole.stageGroup.position.x = hole.x;
-    hole.stageGroup.position.z = hole.z;
-    hole.stageGroup.position.y += hole.y;
-    hole.group.add(hole.stageGroup);
-  }
-}
-function buildHole(x, z, state) {
-  state = state || {};
-  var hole = {
-    x: x, z: z,
-    plantedAt: state.plantedAt == null ? null : state.plantedAt,
-    lastHarvest: state.lastHarvest || 0,
-    fruit: state.fruit || null,
-    depth: state.depth || 1,
-    water: state.water == null ? null : state.water,
-    waterAt: state.waterAt || 0,
-    filledIn: state.filledIn === true,
-    side: state.side == null ? null : state.side,
-    seed: holes.length + 1,
-    group: new THREE.Group(),
-    stageGroup: null, visualKey: "", stage: "hole", scale: 0, collider: null,
-    y: groundH(x, z), pit: null, pitFilled: null, pitDepth: null
-  };
-  scene.add(hole.group);
-  holes.push(hole);
-  refreshHoleVisual(hole);
-  return hole;
-}
-/** Sand or gravel instead of soil under grass or leaves? */
-function pitInLoose(hole) { return groundSkin(hole.x, hole.z)[3] < 0.45 && softGround.at(hole.x, hole.z).mud < 0.3; }
-/** A new pit opens and its heap rises while the shovel still moves. */
-var growingPit = null;
-function growPit(dt) {
-  if (!growingPit) return;
-  var hole = growingPit;
-  hole.grown = Math.min(1, hole.grown + dt / 0.8);
-  if (!hole.pit || hole.grown >= 1) growingPit = null;
-  if (hole.pit) hole.pit.scale.setScalar(pitSize(hole));
-  updatePitCutouts(true);
-}
-function pitSize(hole) { return hole.grown == null ? 1 : 0.35 + 0.65 * smooth(0, 1, hole.grown); }
-function removePit(hole) {
-  hole.group.remove(hole.pit);
-  hole.pit.children.forEach(function (mesh) { mesh.geometry.dispose(); });
-  hole.pit = null;
-}
-/** Take one hole (pit, planted tree or patch) out of the world. */
-function removeHoleVisual(hole) {
-  scene.remove(hole.group);
-  if (hole.pit) {
-    hole.pit.children.forEach(function (mesh) { mesh.geometry.dispose(); });
-    hole.pit = null;
-  }
-  if (hole.stageGroup && (hole.stage === "water" || hole.stage === "salt")) {
-    hole.stageGroup.geometry.dispose();
-    hole.stageGroup.material.dispose();
-  }
-  hole.stageGroup = null;
-  if (hole.collider) {
-    collisionGrid.remove(hole.collider);
-    hole.collider = null;
-  }
-  if (S.nearHole === hole) S.nearHole = null;
-  if (S.nearAction && S.nearAction.hole === hole) S.nearAction = null;
-}
-/* Tell the ground shader which open pits are close enough to be seen. */
-var pitCheck = { x: 1e9, z: 1e9, count: -1 };
-function updatePitCutouts(force) {
-  if (!force && holes.length === pitCheck.count && Math.hypot(S.px - pitCheck.x, S.pz - pitCheck.z) < 4) return;
-  pitCheck = { x: S.px, z: S.pz, count: holes.length };
-  var open = holes.filter(function (h) { return h.pit && !h.pitFilled; }).sort(function (a, b) {
-    return Math.hypot(a.x - S.px, a.z - S.pz) - Math.hypot(b.x - S.px, b.z - S.pz);
-  });
-  pitUniform.value.forEach(function (slot, i) {
-    var h = open[i];
-    if (h) slot.set(h.x, h.z, h.pit.userData.outline[0], h.pit.userData.outline[1]);
-    else slot.set(1e7, 1e7, 0, 0);
-    pitSizes.value[i] = h ? pitSize(h) : 1;
-  });
-}
-function updatePlanted() {
-  holes.forEach(refreshHoleVisual);
-}
-/** Does anything in a list stand closer to a spot than a distance? */
-function anyNear(list, spot, distance) {
-  return list.some(function (o) { return Math.hypot(spot.x - o.x, spot.z - o.z) < distance; });
-}
-/** Where the tool reaches the ground without taking a step. */
-function digSpot(move) {
-  var ahead = IA.PlayerAnimation.reachFor(move || "dig", 0).distance;
-  var heading = controlHeading();
-  return { x: S.px + Math.sin(heading) * ahead, z: S.pz + Math.cos(heading) * ahead };
-}
-var DIG_BLOCK_REASONS = {
-  stump: "Hier ist ein Baumstumpf im Weg.",
-  lying: "Hier liegt ein umgestürzter Baum im Weg.",
-  tree: "Hier ist ein Baum im Weg.",
-  building: "Hier steht ein Bauwerk im Weg.",
-  rock: "Hier ist ein Felsen im Weg.",
-  pit: "Hier ist schon ein Loch.",
-  patch: "Grabe direkt auf der braunen Erdfläche, wenn du sie ersetzen willst."
-};
-/** Everything a new pit must not overlap, as PitRules obstacles. */
-function digObstacles(spot, ignoreHole) {
-  var list = [];
-  holes.forEach(function (hole) {
-    if (hole === ignoreHole) return;
-    if (IA.PitRules.isPatch(hole)) {
-      list.push({ kind: "patch", x: hole.x, z: hole.z, r: 0.95, allow: 1.25 });
-    } else {
-      list.push({ kind: "pit", x: hole.x, z: hole.z, r: 1.25 });
-    }
-  });
-  /* Stumps and lying trunks of felled trees, deadwood, rocks,
-     buildings and standing detailed trees all carry colliders. */
-  collisionGrid.near(spot.x, spot.z, function (c) {
-    if (c.soft) return;
-    if (ignoreHole && c === ignoreHole.collider) return;
-    var kind = c.rock ? "rock" : c.built ? "building"
-      : c.fallen ? (c.ax != null ? "lying" : "stump") : "tree";
-    list.push({ kind: kind, x: c.x, z: c.z, r: c.r,
-      ax: c.ax, az: c.az, bx: c.bx, bz: c.bz });
-  });
-  /* Standing streamed trees (detailed ones came via colliders). */
-  forestStreamer.entriesNear(spot.x, spot.z, 10).forEach(function (entry) {
-    list.push({ kind: "tree", x: entry.x, z: entry.z, r: entry.r });
-  });
-  /* Felled streamed trees whose chunk is not loaded still have
-     their stump (and lying trunk) in the world. */
-  forestStreamer.felled.forEach(function (info, id) {
-    if (info._cand === undefined) {
-      var g = id.split(":");
-      info._cand = forestStreamer.candidateAt(Number(g[0]), Number(g[1]));
-    }
-    var cand = info._cand;
-    if (!cand || Math.abs(cand.x - spot.x) > cand.height + 4 ||
-        Math.abs(cand.z - spot.z) > cand.height + 4) return;
-    list.push({ kind: "stump", x: cand.x, z: cand.z,
-      r: Math.max(0.18, cand.height * 0.022) });
-    if (info.dir != null) {
-      list.push({ kind: "lying", x: cand.x, z: cand.z,
-        r: Math.max(0.14, cand.height * 0.016),
-        ax: cand.x + Math.sin(info.dir) * 0.5,
-        az: cand.z + Math.cos(info.dir) * 0.5,
-        bx: cand.x + Math.sin(info.dir) * cand.height * 0.75,
-        bz: cand.z + Math.cos(info.dir) * cand.height * 0.75 });
-    }
-  });
-  treeRegistry.forEach(function (tree) {
-    if (tree.felled && !tree.removed &&
-        Math.abs(tree.x - spot.x) < 8 && Math.abs(tree.z - spot.z) < 8) {
-      list.push({ kind: "stump", x: tree.x, z: tree.z,
-        r: tree.collider ? tree.collider.r : 0.3 });
-    }
-  });
-  campfires.forEach(function (f) {
-    list.push({ kind: "building", x: f.x, z: f.z, r: 1.6 });
-  });
-  mats.forEach(function (m) {
-    list.push({ kind: "building", x: m.x, z: m.z, r: 1.3 });
-  });
-  beds.forEach(function (b) {
-    list.push({ kind: "building", x: b.x, z: b.z, r: 1.5 });
-  });
-  cabinets.forEach(function (c) {
-    list.push({ kind: "building", x: c.x, z: c.z, r: 1.28 });
-  });
-  wells.forEach(function (w) {
-    list.push({ kind: "building", x: w.x, z: w.z, r: 1.7 });
-  });
-  workshops.each(function (f, kind) { list.push({ kind: "building", x: f.x, z: f.z, r: kind.pit }); });
-  huts.forEach(function (h) {
-    list.push({ kind: "building", x: h.x, z: h.z, rot: h.rot || 0,
-      hw: (h.w || 8) / 2, hd: (h.d || 7) / 2 });
-  });
-  boulders.forEach(function (b) {
-    if (b.hitsLeft > 0) list.push({ kind: "rock", x: b.x, z: b.z, r: b.s + 0.25 });
-  });
-  return list;
-}
-/**
- * Why digging here is impossible, in standard German, or null.
- * opts.obstaclesOnly skips terrain (for save cleanup, where the
- * pit was dug legally and only overlaps matter).
- */
-function digBlockReason(spot, opts) {
-  opts = opts || {};
-  if (parts.near(spot.x, spot.z, 1.2)) return "Hier steht dein Bauwerk.";
-  if (farm.spotAt(spot.x, spot.z).cell) return "Hier ist dein Feld.";
-  if (!opts.obstaclesOnly && trenches.near(spot.x, spot.z, 1.5)) return "Hier ist schon ein Graben.";
-  if (!opts.obstaclesOnly) {
-    if (S.swimming) return "Im Wasser kannst du nicht graben.";
-    if (coastDist(spot.x, spot.z) > 0.99 ||
-        groundH(spot.x, spot.z) < waterLevelAt(spot.x, spot.z) + 0.5) {
-      return "Hier ist der Boden zu nass zum Graben.";
-    }
-    if (groundSlope(spot.x, spot.z) > 0.65) {
-      return "Hier ist der Boden zu steil zum Graben.";
-    }
-    var ri = riverInfo(spot.x, spot.z);
-    /* Dry bank inside a lake disc is diggable (and clay-rich); only
-       ground at or below the lake surface is too wet. */
-    var lakeWet = LAKES.some(function (lk) {
-      return Math.hypot(spot.x - lk.x, spot.z - lk.z) < lk.r + 3 &&
-        groundH(spot.x, spot.z) < lk.level + 0.5;
-    });
-    if ((ri && !ri.dry && ri.dist < 9) || lakeWet || waterDepthAt(spot.x, spot.z) > 0.02) {
-      return "Zu nah am Wasser — suche dir trockene Erde.";
-    }
-    var soft = softGround.at(spot.x, spot.z);
-    if (Math.max(soft.mire, soft.bog) > 0.4) return "Im Sumpf läuft jedes Loch sofort zu — suche dir festen Boden.";
-    if (rockNear(spot.x, spot.z, 1.4) || crags.near(spot.x, spot.z, 1.4)) return DIG_BLOCK_REASONS.rock;
-    if (bridgeNear(spot.x, spot.z, 1)) return "Unter der Brücke kannst du nicht graben.";
-  }
-  var kind = IA.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
-  return kind ? DIG_BLOCK_REASONS[kind] : null;
-}
-/** Forest trees in the way are carried off. */
-function clearStreamBeds() {
-  riverCourses.streams.forEach(function (s) {
-    var step = IA.RiverCourses.STEP, from = s.cleared || 0, to = s.front >= s.length ? s.length : Math.floor(s.front / 45) * 45;
-    if (to <= from) return;
-    s.cleared = to;
-    if (to - from > 150) { forestStreamer.rebuildLoaded(); return; }
-    var p = s.path[Math.min(s.path.length - 1, Math.round((from + to) / 2 / step))];
-    forestStreamer.rebuildAround(p.x, p.z, (to - from) / 2);
-  });
-}
-/** What the shovel does; pressing its key again takes the next. */
-var SHOVEL_MODES = [
-  { name: "Loch graben", told: "Schaufel: Loch graben." },
-  { name: "Graben ziehen", told: "Schaufel: Graben ziehen. Vom Fluss oder See aus läuft Wasser hinein." },
-  { name: "Erde aufschütten", told: "Schaufel: Erde aufschütten. Schließt Gräben und staut im Fluss das Wasser." }
-];
-var shovelMode = 0;
-/** How high a dam can grow here: a little above the water, or null where none can stand. */
-function damTop(spot) {
-  var surface = terrain.riverSurface, there = surface.locate(spot.x, spot.z, 2.2) || riverCourses.inStream(spot.x, spot.z, 1) && surface.nearest(surface.grid, spot.x, spot.z, 2);
-  if (!there || there.level < 0.6 || LAKES.some(function (l) { return Math.hypot(l.x - spot.x, l.z - spot.z) < l.r && terrain.naturalHeightAt(spot.x, spot.z) < l.level; })) return null;
-  return there.level + 0.45;
-}
-function heapUnder(spot) { return trenches.depthAt(spot.x, spot.z) < -0.05; }
-/** Why no trench can be dug or filled in here, or null. */
-function trenchBlockReason(spot, filling) {
-  if (filling) {
-    if (trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0)) return null;
-    if (bridgeNear(spot.x, spot.z, 2)) return "Unter der Brücke kannst du nichts aufschütten.";
-    if (S.swimming) return "Hier ist das Wasser zu tief für einen Damm.";
-    if (damTop(spot) === null) return "Aufschütten kannst du nur in einem Graben oder im Fluss.";
-    if (trenches.full) return "Mehr Erde kannst du nicht bewegen. Mach zuerst einen Graben oder Damm rückgängig.";
-    return groundH(spot.x, spot.z) > damTop(spot) - 0.06 ? "Höher wird der Damm hier nicht. Schütte daneben weiter auf." : null;
-  }
-  if (heapUnder(spot)) return null;
-  if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
-  if (S.swimming || terrain.naturalWaterAt(spot.x, spot.z) > 0) return "Im Wasser kannst du nicht graben. Beginne am Ufer.";
-  if (trenches.full) return "Mehr Gräben kannst du nicht ziehen. Schütte zuerst einen zu.";
-  if (terrain.naturalHeightAt(spot.x, spot.z) < 0.6) return "So nah am Meer fällt jeder Graben wieder zusammen.";
-  if (trenches.depthAt(spot.x, spot.z) > IA.Trenches.MAX_DEPTH - 0.08) return "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne.";
-  var e = 1.4, x = spot.x, z = spot.z;
-  if (Math.hypot(terrain.naturalHeightAt(x + e, z) - terrain.naturalHeightAt(x - e, z), terrain.naturalHeightAt(x, z + e) - terrain.naturalHeightAt(x, z - e)) > 0.65 * 2 * e) return "Hier ist der Boden zu steil zum Graben.";
-  if (rockNear(x, z, 1.4) || crags.near(x, z, 1.4)) return DIG_BLOCK_REASONS.rock;
-  if (bridgeNear(x, z, 1)) return "Unter der Brücke kannst du nicht graben.";
-  if (siteTaken(x, z, 1)) return "Hier liegen alte Steine im Boden.";
-  var why = digBlockReason(spot, { obstaclesOnly: true });
-  if (why) return why;
-  var taken = nodeCovers(x, z);
-  collisionGrid.near(x, z, function (c) { if (IA.CollisionGrid.distance(c, x, z) < 0.7) taken = true; });
-  return taken ? "Hier liegt oder wächst etwas im Weg." : null;
-}
-/** The rivers find their way anew; adds the ground they changed to the cells in changed. */
-function leadRivers(changed, tell) {
-  var before = riverCourses.streams.length, dams = riverCourses.dams.length;
-  riverCourses.solve().forEach(function (key) { changed.add(key); });
-  riverView.refresh();
-  waterLook.cover(terrain.riverSurface.rivers);
-  trenches.rivers.clear();
-  trenches.survey();
-  if (!tell) return;
-  if (riverCourses.streams.length > before) { toast("Das Wasser bricht durch und sucht sich einen neuen Weg!"); sfx.splash(); }
-  else if (riverCourses.dams.length > dams) toast(riverCourses.dams.some(function (d) { return d.held; }) ? "Der Damm hält. Das alte Flussbett fällt trocken." : "Der Fluss staut sich und rinnt über den Damm. Mit einem Graben oberhalb leitest du ihn um.");
-}
-/** No trenches, no dams: the island as it was. */
-function forgetRivers() {
-  var keys = Array.from(trenches.cells.keys());
-  riverCourses.reset(); riverCourses.arrange(); riverView.refresh();
-  waterLook.cover(terrain.riverSurface.rivers);
-  trenches.reset();
-  fixtures.settle(keys);
-}
-/** Everything that follows from changed trenches. */
-function showTrenches(keys, everywhere) {
-  if (!keys.size) return;
-  trenchView.refresh(keys);
-  fixtures.settle(keys);
-  updateGroundTiles(camera.position.x, camera.position.z);
-  if (everywhere) { grass.refresh(); tallGrassView.refresh(); }
-  else { grass.refresh(S.px, S.pz, 6); tallGrassView.refresh(S.px, S.pz, 6); }
-  lastGroundX = 1e9; forage.refresh();
-}
-function digTrench() {
-  var spot = digSpot(), filling = shovelMode === 2, why = trenchBlockReason(spot, filling);
-  if (why) { toast(why); sfx.denied(); return; }
-  if (tooTiredFor(4)) return;
-  setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
-  beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
-    if (trenchBlockReason(spot, filling)) return;
-    var dam = filling && !(trenches.near(spot.x, spot.z, IA.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
-    var changed = !filling ? trenches.dig(spot.x, spot.z) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
-    if (!changed.size) { toast(filling ? "Hier ist schon alles zu." : "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne."); return; }
-    tire(2);
-    chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
-    leadRivers(changed, true);
-    showTrenches(changed);
-    if (!filling && !S.announced.trench) {
-      S.announced.trench = true;
-      toast("Grabe Stück für Stück weiter. Wo der Graben an Fluss oder See stößt und tiefer liegt als das Wasser, läuft er voll.");
-    }
-    saveGame("action");
-  });
-}
-/** With the shovel set to trenches, digging goes before drinking and fishing. */
-function trenchAction(act) {
-  if (!shovelMode || !S.tools.shovel || S.tools.equipped !== "shovel" || S.swimming || climb || S.resting) return null;
-  if (act && ["fill", "drink", "saltDrink", "dig", "info", "climb", "placeFishTrap", "cutGrass"].indexOf(act.kind) < 0) return null;
-  var spot = digSpot(), why = trenchBlockReason(spot, shovelMode === 2), mode = SHOVEL_MODES[shovelMode], hint = " · <b>2</b> — " + SHOVEL_MODES[(shovelMode + 1) % 3].name;
-  return { kind: why ? "info" : "trench", label: mode.name, prompt: (why || "<b>E</b> — " + mode.name) + hint, info: why, x: spot.x, z: spot.z, markerScale: 1.05 };
-}
-/** Water runs, and fields beside a full trench grow half as fast again. */
-var irrigatedAt = null;
-var riverWait = 0;
-function runTrenches(dt) {
-  trenchView.update(dt);
-  riverWait += dt;
-  if (riverWait > 0.1) {
-    var opened = riverCourses.flow(Math.min(riverWait, 0.5));
-    riverWait = 0;
-    if (opened) {
-      riverView.move();
-      if (opened.size) {
-        trenches.rivers.clear(); trenches.survey();
-        showTrenches(opened, riverCourses.streams.some(function (s) {
-          var p = s.path[Math.min(s.path.length - 1, Math.round(s.front / IA.RiverCourses.STEP))];
-          return s.front < s.length && Math.hypot(p.x - S.px, p.z - S.pz) < 90;
-        }));
-        clearStreamBeds();
-      }
-      if (!riverCourses.moving) { trenches.rivers.clear(); trenches.survey(); waterLook.cover(terrain.riverSurface.rivers); }
-    }
-  }
-  var now = absHours();
-  if (irrigatedAt === null || now < irrigatedAt || now - irrigatedAt > 24) irrigatedAt = now;
-  if (now - irrigatedAt < 0.5) return;
-  if (trenches.size) farm.water((now - irrigatedAt) * 0.5, now, function (x, z) { return trenches.wetNear(x, z, 4) || riverCourses.inStream(x, z, 4); });
-  irrigatedAt = now;
-}
-function digValid(spot) {
-  return !digBlockReason(spot);
-}
-/**
- * Old saves can hold a pit dug through a stump or trunk. Such an
- * open pit becomes the brown filled-in patch on load - the stump
- * stands on flat earth again, planted pits and regrowth untouched.
- */
-function cleanupOverlappingPits() {
-  var changed = false;
-  holes.forEach(function (hole) {
-    if (hole.plantedAt != null || IA.PitRules.isPatch(hole)) return;
-    if (!digBlockReason(hole, { obstaclesOnly: true, ignoreHole: hole })) return;
-    hole.filledIn = true;
-    hole.water = null;
-    hole.waterAt = null;
-    hole.visualKey = "";
-    refreshHoleVisual(hole);
-    changed = true;
-  });
-  if (changed) {
-    updatePitCutouts(true);
-    grass.refresh(S.px, S.pz, 40);
-    tallGrassView.refresh(S.px, S.pz, 40);
-  }
-}
-/** Clay found while digging here, or 0. Toasts and banks it. */
-function findClay(x, z, deepening) {
-  var site = pitSite({ x: x, z: z, y: groundH(x, z) }, deepening ? 2 : 1);
-  site.deepening = !!deepening;
-  var found = IA.BirchRules.clayYield(site, Math.random(), Math.random());
-  if (found > 0) {
-    S.inv.clay = (S.inv.clay || 0) + found;
-    bumpChip("clay");
-  }
-  return found;
-}
-function digHole() {
-  if (S.stamina < 5) {
-    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
-    sfx.denied();
-    return;
-  }
-  var spot = digSpot();
-  var blockReason = digBlockReason(spot);
-  if (blockReason) {
-    toast(blockReason);
-    sfx.denied();
-    return;
-  }
-  setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
-  beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
-    if (!digValid(spot)) return;   // blocked meanwhile: no pit, no clay
-    tire(3);
-    chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
-    /* Digging where a filled-in patch lies replaces the patch. */
-    var patch = IA.PitRules.clearPatch(holes, spot.x, spot.z, 1.6);
-    if (patch) removeHoleVisual(patch);
-    /* The shovel swings out to the right: there the heap grows, never under
-       the feet. */
-    var side = Math.atan2(Math.sin(S.face) + 0.35 * Math.cos(S.face), 0.35 * Math.sin(S.face) - Math.cos(S.face));
-    growingPit = buildHole(spot.x, spot.z, { side: side });
-    growingPit.grown = 0;
-    growPit(0);
-    /* No message here: what happens with the hole is chosen later
-       in the pit menu, when the player presses the action at it.
-       Clay is the exception: finding it is worth a word. */
-    var clay = findClay(spot.x, spot.z, false);
-    if (clay > 0) {
-      toast("Lehm gefunden! +" + clay + " Lehm — aus 3 Lehm formst du ein Tongefäß (Taste B).");
-      refreshHUD();
-    }
-    saveGame("action");
-  });
-}
-/* Measured site values for the groundwater rule at one pit. */
-function pitSite(hole, depth) {
-  var ri = riverInfo(hole.x, hole.z);
-  var lakeDist = 9999;
-  for (var i = 0; i < LAKES.length; i++) {
-    var lk = LAKES[i];
-    lakeDist = Math.min(lakeDist,
-      Math.max(0, Math.hypot(lk.x - hole.x, lk.z - hole.z) - lk.r * 0.9));
-  }
-  return {
-    height: hole.y,
-    moisture: moisture(hole.x, hole.z),
-    slope: groundSlope(hole.x, hole.z),
-    freshDistance: Math.min(ri ? ri.dist : 9999, lakeDist),
-    shoreDistance: shoreDistance(hole.x, hole.z),
-    depth: depth
-  };
-}
-function plantFruit(hole, type) {
-  var info = IA.PitRules.fruitInfo(type);
-  if (!info || hole.plantedAt != null || hole.water != null ||
-      IA.PitRules.isPatch(hole)) return;
-  beginAction("plant", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-    var result = IA.PitRules.plant(S.inv, type, palmHabitatAt(hole.x, hole.z));
-    if (!result.ok) {
-      toast(result.reason === "palmHabitat"
-        ? "Eine Palme wächst nur am Strand — hier würde die Kokosnuss nicht keimen."
-        : "Du hast keine Frucht zum Einsetzen dabei.");
-      sfx.denied();
-      return;
-    }
-    hole.fruit = type;
-    hole.plantedAt = absHours();
-    hole.lastHarvest = 0;
-    hole.visualKey = "";
-    refreshHoleVisual(hole);
-    sfx.plant();
-    chipBurst(hole.x, groundH(hole.x, hole.z) + 0.4, hole.z, 0x5dbb63, 12, 1.8, 1.8);
-    toast(type === "berry" ? "Beeren eingesetzt und zugegraben! In 2 Tagen trägt der Strauch Beeren."
-      : type === "coconut" ? "Kokosnuss eingesetzt und zugegraben! In 6 Tagen trägt die Palme Kokosnüsse."
-      : info.plantLabel + " eingesetzt und zugegraben! Zuerst wächst ein kleiner " + info.treeLabel + ", nach " + info.matureDays + " Tagen trägt er " + ITEMS[type].plural + ".");
-    refreshHUD();
-    saveGame("action");
-  });
-}
-function digForWater(hole) {
-  if (hole.plantedAt != null || hole.water != null ||
-      IA.PitRules.isPatch(hole)) return;
-  if (!S.tools.shovel) {
-    toast("Zum Graben brauchst du eine Schaufel.");
-    sfx.denied();
-    return;
-  }
-  if (S.stamina < 8) {
-    toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
-    sfx.denied();
-    return;
-  }
-  if (S.tools.equipped !== "shovel") equipTool("shovel", false);
-  setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
-  beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-    tire(8);
-    hole.depth = Math.min(IA.PitRules.MAX_DEPTH, (hole.depth || 1) + 1);
-    var outcome = IA.PitRules.waterOutcome(
-      pitSite(hole, hole.depth), Math.random());
-    chipBurst(hole.x, groundH(hole.x, hole.z) + 0.35, hole.z,
-      outcome === "fresh" ? 0x4fc3e8 : 0x5d4226, 18, 2.6, 2.4);
-    if (outcome === "fresh") {
-      hole.water = 2;
-      hole.waterAt = absHours();
-      sfx.splash();
-      toast("Wasser! Das Loch füllt sich langsam — hier kannst du trinken und dein Trinkgefäß füllen. Ein Brunnen gibt mehr her.");
-    } else if (outcome === "salt") {
-      toast("Das Wasser im Loch ist salzig und nicht trinkbar. Suche dir einen Platz weiter weg vom Meer.");
-      sfx.denied();
-    } else {
-      toast(hole.depth >= IA.PitRules.MAX_DEPTH
-        ? "Immer noch trocken. Du kannst es noch einmal versuchen oder eine Frucht einsetzen."
-        : "Noch kein Wasser — das Loch ist jetzt tiefer. Du kannst weiter graben oder eine Frucht einsetzen.");
-    }
-    var clay = findClay(hole.x, hole.z, true);
-    if (clay > 0) {
-      toast("Lehm gefunden! +" + clay + " Lehm — aus 3 Lehm formst du ein Tongefäß (Taste B).");
-    }
-    hole.visualKey = "";
-    refreshHoleVisual(hole);
-    refreshHUD();
-    saveGame("action");
-  });
-}
-/**
- * Fill an open pit in again with the shovel. The hollow, heap and
- * any seep water go away; a flat brown patch of loose earth stays
- * where the pit was, for good, until digging there replaces it.
- * Planted pits never reach this (see IA.PitRules.canFillIn).
- */
-function fillInPit(hole) {
-  var option = IA.PitRules.fillInOption(hole, {
-    shovel: S.tools.shovel, stamina: S.stamina
-  });
-  if (!option.enabled) {
-    toast(option.reason === "shovel"
-      ? "Zum Zuschütten brauchst du eine Schaufel."
-      : option.reason === "stamina"
-        ? "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X)."
-        : "Diese Grube kannst du nicht zuschütten.");
-    sfx.denied();
-    return;
-  }
-  if (S.tools.equipped !== "shovel") equipTool("shovel", false);
-  setTimeout(function () { if (playerAction && playerAction.type === "dig") sfx.dig(); }, 720);
-  beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-    var result = IA.PitRules.fillIn(holes, hole, {
-      shovel: S.tools.shovel, stamina: S.stamina
-    });
-    if (!result.ok) return;
-    tire(result.stamina);
-    chipBurst(hole.x, groundH(hole.x, hole.z) + 0.35, hole.z,
-      0x6b4a2c, 18, 2.6, 2.4);
-    hole.visualKey = "";
-    refreshHoleVisual(hole);
-    updatePitCutouts(true);
-    /* The patch keeps its grass clearing: no blades grow through
-       the loose earth, however long it lies there. */
-    grass.refresh(hole.x, hole.z, 12);
-    tallGrassView.refresh(hole.x, hole.z, 12);
-    if (S.nearHole === hole) S.nearHole = null;
-    toast(result.losesWater
-      ? "Grube zugeschüttet — das Wasserloch ist weg. Eine braune Erdfläche bleibt, wo es war."
-      : "Grube zugeschüttet. Eine braune Erdfläche bleibt, wo das Loch war.");
-    refreshHUD();
-    saveGame("action");
-  });
-}
-function harvestHole(hole) {
-  /* A planted apple tree follows the wild rules: shake from the
-     ground, pick the rest from the crown. */
-  if (isPlantedAppleHole(hole)) { shakeAppleTree(plantedAppleTree(hole)); return; }
-  var info = holeFruitInfo(hole);
-  var type = hole.fruit || "apple";
-  beginAction("pick", { x: hole.x, z: hole.z, r: 0.25, height: 1.5 }, function () {
-    hole.lastHarvest = absHours();
-    hole.visualKey = "";
-    refreshHoleVisual(hole);
-    S.inv[type] += info.harvest;
-    S.totals.food += info.harvest;
-    sfx.pickup();
-    bumpChip(type);
-    toast("+" + info.harvest + " " + ITEMS[type].plural +
-      (isTreeFruit(type) ? " von deinem eigenen " + info.treeLabel + "! Morgen trägt er wieder."
-        : type === "berry" ? " von deinem Strauch! Morgen trägt er wieder."
-        : " von deiner Palme! In 2 Tagen trägt sie wieder."));
-    refreshHUD();
-    saveGame("action");
-  });
-}
-
-/* ================= Choice menu =================
-   Several things to do in one place: at a dug pit, at a tree or, with G,
-   wherever there is more than one action. While it is open
-   the player stands still: movement keys are ignored, Esc/E, the
-   close button, tapping outside or "Abbrechen" leave everything as
-   it is, and number keys pick an enabled choice on desktop. */
-var choiceMenuIsOpen = false;
-var menuChoices = [];
-function choiceMenuOpen() { return choiceMenuIsOpen; }
-/** at: the place to look at; fill(wrap) sets title and text and adds the choices. */
-function openChoiceMenu(at, fill) {
-  if (S.mode !== "playing" || S.sleeping) return;
-  closeOtherDialogs("choice");
-  choiceMenuIsOpen = true;
-  Object.keys(keys).forEach(function (k) { keys[k] = false; });
-  joyVec.x = 0; joyVec.y = 0;
-  S.face = Math.atan2(at.x - S.px, at.z - S.pz);
-  menuChoices = [];
-  $("pitOptions").innerHTML = "";
-  fill($("pitOptions"));
-  $("pitPanel").setAttribute("aria-label", $("pitTitle").textContent);
-  $("pitOverlay").classList.add("open");
-  dialogsChanged();
-}
-function openPitMenu(hole) {
-  if (hole) openChoiceMenu(hole, function (wrap) { fillPitMenu(wrap, hole); });
-}
-/** The shake choice for an apple tree, wild or planted. */
-function shakeChoice(target) {
-  var left = applesLeft(target), reserve = appleReserve(target);
-  return { icon: ICONS.apple, title: "Baum schütteln",
-    desc: left > reserve
-      ? "Den Stamm schütteln: ein paar Äpfel fallen herunter, jedes Mal " +
-        "weniger. Alle bekommst du vom Boden nie (noch " + left +
-        " Äpfel oben). Kostet etwas Ausdauer."
-      : left > 0
-        ? "Die restlichen " + left + " Äpfel sitzen zu fest zum " +
-          "Schütteln — die erntest du oben in der Krone."
-        : "Keine Äpfel mehr oben — sie wachsen über die nächsten Tage nach.",
-    enabled: left > reserve && S.stamina >= 2,
-    run: function () { shakeAppleTree(target); } };
-}
-/** Everything that can be done right here, whatever is in the hand. */
-function actionsHere() {
-  var list = [], node = S.nearNode, tree = S.nearTree, spot;
-  if (climb || S.resting || S.swimming || openCabinet || fishing.phase !== "idle" && fishing.phase) return list;
-  if (node && node.type === "apple") list.push(shakeChoice(node.tree));
-  else if (node) list.push({ icon: ICONS[node.type], title: ITEMS[node.type].label + " " + ITEMS[node.type].verb, desc: "Liegt oder hängt in Reichweite.", enabled: true, run: function () { collect(node); } });
-  if (isPlantedAppleHole(S.nearHole) && S.nearHole.stage === "tree" &&
-      holeAgeDays(S.nearHole) >= IA.PitRules.fruitInfo("apple").matureDays) {
-    var ownTree = plantedAppleTree(S.nearHole);
-    list.push(shakeChoice(ownTree));
-    var ownSpot = plantedClimbSpot(S.nearHole);
-    if (ownSpot) list.push({ icon: ICONS.hand, title: climbTitle(ownTree),
-      desc: !ownSpot.surface.gear && S.stamina < 12 ? "Dafür bist du zu erschöpft."
-        : "Den Stamm hinauf bis in die Krone und oben mit E alle " +
-          "übrigen Äpfel ernten. Kostet Ausdauer.",
-      enabled: S.stamina >= (ownSpot.surface.gear ? 3 : 12),
-      run: function () { startClimb(ownSpot); } });
-    list.push.apply(list, gearChoices(ownTree, ownSpot));
-  }
-  if (tree) {
-    spot = treeClimbSpot(tree);
-    if (spot) list.push({ icon: ICONS.hand, title: climbTitle(tree), desc: !spot.surface.gear && S.stamina < 12 ? "Dafür bist du zu erschöpft." : tree.type === "apple" ? "Den Stamm hinauf bis in die Krone und oben mit E alle übrigen Äpfel ernten. Kostet Ausdauer." : "Den Stamm hinauf bis in die Krone. Kostet Ausdauer.", enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () { startClimb(spot); } });
-    list.push.apply(list, gearChoices(tree, spot));
-    if (isBirch(tree)) {
-      var strips = barkStripsLeft(tree);
-      list.push({ icon: ICONS.knife, title: "Birkenrinde schneiden",
-        desc: !S.tools.knife ? "Dafür brauchst du ein Messer (1 Holz, 1 Stein — Taste B)."
-          : strips < 1 ? "Diese Birke ist abgeschält — die Rinde wächst in wenigen Tagen nach."
-          : S.stamina < 3 ? "Dafür bist du zu erschöpft."
-          : "Mit dem Messer einen Streifen Rinde lösen (noch " + strips +
-            (strips === 1 ? " Streifen" : " Streifen") + "). Kostet Ausdauer.",
-        enabled: S.tools.knife && strips >= 1 && S.stamina >= 3,
-        run: function () { equipTool("knife", false); cutBark(tree); } });
-    }
-    /* Ancient giants are far too thick for the axe: only the bandsaw
-       entry below is offered for them. */
-    if (!isGiantTree(tree)) list.push({ icon: ICONS.axe, title: "Fällen", desc: !S.tools.axe ? "Dafür brauchst du eine Axt (Taste B)." : S.stamina < 4 ? "Dafür bist du zu erschöpft."
-      : "Mit der Axt, noch " + tree.hp + (tree.hp === 1 ? " Schlag." : " Schläge."), enabled: S.tools.axe && S.stamina >= 4,
-      run: function () { equipTool("axe", false); chopTree(tree); } });
-  if (tree && isGiantTree(tree)) {
-    list.push({ icon: ICONS.bandsaw, title: "Mit Bandsäge fällen",
-      desc: S.tools.bandsaw
-        ? "Dieser uralte Riese ist zu dick für Axt, Säge und Machete — nur die Bandsäge kommt durch, Durchgang für Durchgang."
-        : "Dieser uralte Riese ist zu dick für Axt, Säge und Machete. Stelle eine Bandsäge her (3 Holz, 2 Äste, 2 Eisenerz).",
-      enabled: !!S.tools.bandsaw && S.stamina >= 8,
-      run: function () { equipTool("bandsaw", false); chopTree(tree); } });
-  }
-  }
-  if (S.nearReed) {
-    var clump = S.nearReed;
-    list.push({ icon: ICONS.reed, title: "Schilf schneiden",
-      desc: !S.tools.knife ? "Dafür brauchst du ein Messer (1 Holz, 1 Stein — Taste B)."
-        : S.stamina < 2 ? "Dafür bist du zu erschöpft." : "Mit dem Messer. Baumaterial, zum Beispiel für eine Matte.",
-      enabled: S.tools.knife && S.stamina >= 2, run: function () { cutReed(clump); } });
-  }
-  if (S.nearSleep && S.nearSleep.kind === "mat") {
-    var bedroll = S.nearSleep;
-    list.push({ icon: ICONS.mat, title: "Auf der Matte schlafen", desc: "Dauer im nächsten Schritt wählen.", enabled: true, run: function () { openSleepMenu(bedroll); } });
-    list.push(takeMatChoice(bedroll.ref));
-  } else if (S.nearSleep) {
-    var sleepSpot = S.nearSleep;
-    if (parts.aimed) list.push({ icon: ICONS.bed, title: "Schlafen", desc: "Dauer im nächsten Schritt wählen.", enabled: true, run: function () { openSleepMenu(sleepSpot); } });
-  }
-  if (parts.aimed) {
-    var hit = parts.aimed, near = parts.nearestDoor(S.px, S.py, S.pz, S.face);
-    if (near) list.push({ icon: "", title: near.piece.open ? "Tür schließen" : "Tür öffnen", desc: "", enabled: true, run: function () { toggleDoor(near); } });
-    list.push({ icon: ICONS.hammer, title: partName(hit.piece) + " bearbeiten", desc: "Mit dem Hammer ausbauen oder abreißen.", enabled: true, run: function () { openPartMenu(hit); } });
-  }
-  if (nearCampfire()) {
-    var glueOption = IA.BirchRules.recipeOption("birchGlue", {
-      inv: S.inv, nearFire: true
-    });
-    IA.CookRules.possible(S.inv).forEach(function (type) {
-      var inPan = IA.CookRules.needsPan(type), able = !inPan || S.inv.pan > 0, dish = IA.Catalogs.recipes[type];
-      list.push({ icon: ICONS[type], title: IA.CookRules.DISHES[type].title,
-        desc: able ? Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", ") + (dish.yield ? " für " + dish.yield + " Portionen" : "") + " · Hunger +" + IA.CookRules.hunger(type) + "."
-          : PAN_NEEDED,
-        enabled: able, run: function () { craftItem(type); } });
-    });
-    list.push({ icon: ICONS.bread, title: "Brot backen", desc: S.inv.flour >= 2 ? "Aus 2 Mehl über dem Feuer." : "Dafür brauchst du 2 Mehl (je 3 Körner — Taste B, Versorgung).",
-      enabled: S.inv.flour >= 2, run: function () { craftItem("bread"); } });
-    list.push({ icon: ICONS.birchGlue, title: "Birkenkleber herstellen",
-      desc: glueOption.enabled
-        ? "2 Birkenrinde im Tongefäß über dem Feuer ausschmelzen."
-        : glueOption.reason === "vessel"
-          ? "Dafür brauchst du ein Tongefäß (3 Lehm — Taste B, Versorgung)."
-          : "Dafür brauchst du 2 Birkenrinde von einer Birke (Messer, Taste 5).",
-      enabled: true,
-      run: function () { openBuildTab("supplies"); } });
-  }
-  if (workshops.near("furnace")) {
-    var brickOption = IA.BirchRules.recipeOption("brick", {
-      inv: S.inv, nearFurnace: true
-    });
-    list.push({ icon: ICONS.brick, title: "Ziegel brennen",
-      desc: brickOption.enabled
-        ? "2 Lehm mit " + (brickOption.fuel === "coal" ? "1 Kohle" : "1 Holz") +
-          " im Schmelzofen zu 2 Ziegeln brennen."
-        : brickOption.reason === "fuel"
-          ? "Dafür brauchst du 1 Holz oder 1 Kohle als Brennstoff."
-          : "Dafür brauchst du 2 Lehm (beim Graben nahe Fluss oder See).",
-      enabled: brickOption.enabled,
-      run: function () { craftItem("brick"); } });
-  }
-  if (workshops.near("kiln")) {
-    var charcoalOption = IA.BirchRules.recipeOption("charcoal", {
-      inv: S.inv, nearKiln: true
-    });
-    list.push({ icon: ICONS.charcoal, title: "Holzkohle köhlern",
-      desc: charcoalOption.enabled
-        ? "3 Holz im Meiler zu 2 Holzkohle verkohlen lassen."
-        : "Dafür brauchst du 3 Holz.",
-      enabled: charcoalOption.enabled,
-      run: function () { craftItem("charcoal"); } });
-  }
-  if (workshops.near("forge")) {
-    ["ironBar", "copperBar", "metalParts", "pan"].forEach(function (type) {
-      var forgeOption = IA.BirchRules.recipeOption(type, {
-        inv: S.inv, nearForge: true
-      });
-      list.push({ icon: ICONS[type],
-        title: IA.Catalogs.recipes[type].label +
-          (type === "metalParts" || type === "pan" ? " schmieden" : " schmelzen"),
-        desc: forgeOption.enabled
-          ? IA.Catalogs.recipes[type].desc
-          : forgeOption.reason === "fuel"
-            ? "Dafür brauchst du 1 Holzkohle oder 1 Kohle — Holz wird nicht heiß genug."
-            : "Dir fehlt Material: " + costText(IA.Catalogs.recipes[type].cost) + ".",
-        enabled: forgeOption.enabled,
-        run: function () { craftItem(type); } });
-    });
-  }
-  if (workshops.near("smokehouse")) {
-    ["smokedFish", "smokedMeat", "smokedCrab"].forEach(function (type) {
-      var smokeOption = IA.BirchRules.recipeOption(type, {
-        inv: S.inv, nearSmokehouse: true
-      });
-      list.push({ icon: ICONS[type],
-        title: IA.Catalogs.recipes[type].label + " räuchern",
-        desc: smokeOption.enabled
-          ? IA.Catalogs.recipes[type].desc
-          : smokeOption.reason === "fuel"
-            ? "Dafür brauchst du 1 Holz oder 1 Holzkohle für den Rauch."
-            : "Dir fehlt Material: " + costText(IA.Catalogs.recipes[type].cost) + ".",
-        enabled: smokeOption.enabled,
-        run: function () { craftItem(type); } });
-    });
-  }
-  if (workshops.near("saltPan")) {
-    var saltOption = IA.BirchRules.recipeOption("salt", craftContext());
-    list.push({ icon: ICONS.salt, title: "Salz sieden",
-      desc: saltOption.enabled
-        ? "Meerwasser mit " + (saltOption.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") +
-          " in der Pfanne zu 2 Salz einkochen."
-        : saltOption.reason === "sea"
-          ? "Hier gibt es kein Meerwasser — die Pfanne muss nahe am Meer stehen."
-          : "Dafür brauchst du 1 Holz oder 1 Holzkohle zum Einkochen.",
-      enabled: saltOption.enabled,
-      run: function () { craftItem("salt"); } });
-    ["saltedFish", "saltedMeat"].forEach(function (type) {
-      var saltedOption = IA.BirchRules.recipeOption(type, { inv: S.inv });
-      list.push({ icon: ICONS[type],
-        title: IA.Catalogs.recipes[type].label + " herstellen",
-        desc: saltedOption.enabled
-          ? IA.Catalogs.recipes[type].desc
-          : "Dir fehlt Material: " + costText(IA.Catalogs.recipes[type].cost) + ".",
-        enabled: saltedOption.enabled,
-        run: function () { craftItem(type); } });
-    });
-  }
-  var trapHere = nearFishTrap();
-  if (trapHere) {
-    IA.FishTrapRules.advance(trapHere, absHours());
-    refreshFishTrapVisual(trapHere);
-    var trapCatch = IA.FishTrapRules.totalCatch(trapHere);
-    list.push({ icon: ICONS.fishTrap, title: "Fischreuse leeren",
-      desc: IA.FishTrapRules.isBroken(trapHere)
-        ? "Das Geflecht ist abgenutzt — erst reparieren, dann fängt sie wieder."
-        : trapCatch > 0
-          ? trapCatch + (trapCatch > 1 ? " Stück sind" : " Stück ist") +
-            " in der Reuse. Leeren und gleich weiterfischen lassen."
-          : "Noch nichts drin. Lass ihr ein paar Stunden Zeit.",
-      enabled: trapCatch > 0,
-      run: function () { collectFishTrap(trapHere); } });
-    list.push({ icon: ICONS.reed, title: "Fischreuse reparieren",
-      desc: trapHere.durability >= IA.FishTrapRules.MAX_DURABILITY
-        ? "Das Geflecht ist noch ganz in Ordnung."
-        : "Mit 2 Schilf und 1 Ast das Geflecht erneuern (noch " +
-          trapHere.durability + " Leerungen haltbar).",
-      enabled: trapHere.durability < IA.FishTrapRules.MAX_DURABILITY &&
-        canAfford(IA.FishTrapRules.REPAIR_COST),
-      run: function () { repairFishTrap(trapHere); } });
-    list.push({ icon: ICONS.hand, title: "Fischreuse einpacken",
-      desc: IA.FishTrapRules.isBroken(trapHere)
-        ? "Abgenutzte Reuse herausholen; die Äste bleiben brauchbar."
-        : "Reuse samt Fang herausholen und mitnehmen.",
-      enabled: true,
-      run: function () { takeFishTrap(trapHere); } });
-  } else if ((S.inv.fishTrap || 0) > 0 && fishTrapSpot().valid) {
-    list.push({ icon: ICONS.fishTrap, title: "Fischreuse auslegen",
-      desc: "Hier im Flachwasser auslegen — sie fängt dann von selbst. Schwimmer und Stange markieren die Stelle.",
-      enabled: true,
-      run: function () { placeFishTrap(); } });
-  }
-  var wall = climbSpot();
-  if (wall && wall.surface.ladder) list.push({ icon: ICONS.ladder, title: wall.down ? "Leiter hinuntersteigen" : "Leiter hochsteigen", desc: "Sicher und fast ohne Anstrengung.", enabled: S.stamina >= 3, run: function () { startClimb(wall); } });
-  else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
-    enabled: S.stamina >= 12, run: function () { startClimb(wall); } });
-  if (wall) list.push.apply(list, rockLadderChoices(wall));
-  if (S.tools.hammer) {
-    var faceHere = (function () {
-      var keep = S.tools.equipped;
-      S.tools.equipped = "hammer";
-      var f = rockFaceHere();
-      S.tools.equipped = keep;
-      return f;
-    })();
-    if (faceHere) list.push({ icon: ICONS.hammer, title: "Felsen abbauen",
-      desc: "Mit dem Hammer Stein und seltene Funde aus der Felswand schlagen. Risse bleiben, ausgelaugte Stellen erholen sich über Tage.",
-      enabled: S.stamina >= 4,
-      run: function () { equipTool("hammer", false); mineRock(faceHere); } });
-  }
-  if (tree && S.tools.machete) {
-    var pruneN2 = pruneLeft(tree);
-    list.push({ icon: ICONS.machete, title: "Äste abschneiden",
-      desc: pruneN2 < 1 ? "Dieser Baum ist ausgelichtet — die Äste wachsen nach."
-        : "Mit der Machete Äste abschneiden, ohne den Baum zu fällen (noch " + pruneN2 + " Mal).",
-      enabled: pruneN2 >= 1 && S.stamina >= 3,
-      run: function () { equipTool("machete", false); pruneBranches(tree); } });
-  }
-  if ((S.tools.sickle || S.tools.machete) &&
-      tallGrass.stands(S.px + Math.sin(S.face) * 1.6,
-        S.pz + Math.cos(S.face) * 1.6, absHours())) {
-    list.push({ icon: ICONS.grassTuft, title: "Hohes Gras freischneiden",
-      desc: "Mit Sichel oder Machete einen Weg freischneiden und Grasbüschel sammeln.",
-      enabled: S.stamina >= 3,
-      run: function () {
-        equipTool(S.tools.sickle ? "sickle" : "machete", false);
-        var spot = tallGrassAhead();
-        if (spot) cutTallGrass(spot);
-      } });
-  }
-  if (S.tools.shovel && !tree && !S.nearHole) {
-    var digReason = digBlockReason(digSpot());
-    list.push({ icon: ICONS.shovel, title: "Loch graben",
-      desc: digReason || (S.stamina < 8
-        ? "Dafür bist du zu erschöpft." : "Mit der Schaufel. Kostet Ausdauer."),
-      enabled: !digReason && S.stamina >= 8,
-      run: function () { equipTool("shovel", false); digHole(); } });
-  }
-  return list;
-}
-/** The choice of actions; with only one or none there is nothing to choose. */
-function openActionMenu() {
-  if (S.mode !== "playing" || S.sleeping || actionBusy()) return;
-  if (climb) { openClimbMenu(); return; }
-  if (S.nearAction && S.nearAction.kind === "pitMenu") { openPitMenu(S.nearAction.hole); return; }
-  var list = actionsHere(), at = S.nearTree || S.nearNode || S.nearHole;
-  if (list.length < 2) { toast("Hier gibt es gerade nichts auszuwählen."); return; }
-  openChoiceMenu(at || { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
-    $("pitTitle").textContent = S.nearAction && S.nearAction.cooking ? "Am Lagerfeuer" : S.nearTree ? S.nearTree.label
-      : isPlantedAppleHole(S.nearHole) ? "Dein Apfelbaum" : "Aktion wählen";
-    $("pitSub").textContent = "Was möchtest du tun?";
-    list.concat({ title: "Abbrechen", desc: "Doch nichts davon.", enabled: true, run: function () {} }).forEach(function (choice) { wrap.appendChild(menuChoiceButton(choice)); });
-  });
-}
-function closeChoiceMenu() {
-  if (!choiceMenuIsOpen) return;
-  choiceMenuIsOpen = false;
-  menuChoices = [];
-  $("pitOverlay").classList.remove("open");
-  dialogsChanged();
-}
-function menuChoiceButton(choice) {
-  var btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "pitOption";
-  btn.disabled = !choice.enabled;
-  var key = choice.enabled && menuChoices.length < 9 ? menuChoices.length + 1 : null;
-  btn.innerHTML = (choice.icon || "") +
-    '<span class="pitText"><b>' + choice.title + "</b>" +
-    '<span class="pitDesc">' + choice.desc + "</span></span>" +
-    (key ? '<span class="pitKey">' + key + "</span>" : "");
-  if (choice.enabled) {
-    menuChoices.push(choice.run);
-    btn.addEventListener("click", function () {
-      initAudio();
-      var run = choice.run;
-      closeChoiceMenu();
-      run();
-    });
-  }
-  return btn;
-}
-function fillPitMenu(wrap, hole) {
-  function heading(text) {
-    var h = document.createElement("div");
-    h.className = "pitHeading";
-    h.textContent = text;
-    wrap.appendChild(h);
-  }
-  /* Every open pit can be filled in again, seep included; what
-     stays is the brown patch of loose earth. */
-  function fillInChoice() {
-    var option = IA.PitRules.fillInOption(hole, {
-      shovel: S.tools.shovel, stamina: S.stamina
-    });
-    heading("Grube zuschütten");
-    wrap.appendChild(menuChoiceButton({
-      icon: ICONS.shovel,
-      title: "Grube zuschütten",
-      desc: option.reason === "shovel"
-        ? "Dafür brauchst du eine Schaufel."
-        : option.reason === "stamina"
-          ? "Du bist zu erschöpft zum Zuschütten — ruhe dich aus."
-          : option.losesWater
-            ? "Mit der Schaufel zuschütten. Achtung: Das Wasserloch und sein Wasser sind dann weg — eine braune Erdfläche bleibt. Kostet Ausdauer."
-            : "Mit der Schaufel zuschütten. Eine braune Erdfläche bleibt, wo das Loch war. Kostet Ausdauer.",
-      enabled: option.enabled,
-      run: function () { fillInPit(hole); }
-    }));
-  }
-  if (hole.water != null) {
-    var amount = pitWaterAmount(hole);
-    $("pitTitle").textContent = "Wasserloch";
-    $("pitSub").textContent = "Wasserstand: " +
-      amount.toFixed(1).replace(".", ",") + " von " +
-      IA.PitRules.WATER_CAPACITY + " Schluck. Es füllt sich langsam " +
-      "wieder — ein Brunnen gibt mehr her.";
-    heading("Was möchtest du tun?");
-    wrap.appendChild(menuChoiceButton({
-      icon: ICONS.vessel,
-      title: "Trinken",
-      desc: amount < 1 ? "Fast leer — warte, bis es sich wieder füllt."
-        : S.thirst > 96 ? "Du bist nicht durstig."
-        : "Einen Schluck frisches Wasser trinken.",
-      enabled: amount >= 1 && S.thirst <= 96,
-      run: function () {
-        drinkDirect({ kind: "seep", label: "am Wasserloch", hole: hole, x: hole.x, z: hole.z });
-      }
-    }));
-    wrap.appendChild(menuChoiceButton({
-      icon: ICONS.vessel,
-      title: "Trinkgefäß füllen",
-      desc: !S.vessel.owned ? "Du hast noch kein Trinkgefäß (aus 1 Kokosnuss, Taste B)."
-        : S.vessel.water >= 3 ? "Dein Trinkgefäß ist schon voll (3/3)."
-        : amount < 1 ? "Fast leer — warte, bis es sich wieder füllt."
-        : "So viel Wasser ins Gefäß füllen, wie da ist.",
-      enabled: S.vessel.owned && S.vessel.water < 3 && amount >= 1,
-      run: function () {
-        fillVessel({ kind: "seep", label: "am Wasserloch", hole: hole, x: hole.x, z: hole.z });
-      }
-    }));
-  } else {
-    $("pitTitle").textContent = "Loch";
-    $("pitSub").textContent = "Tiefe: Stufe " + (hole.depth || 1) + " von " +
-      IA.PitRules.MAX_DEPTH + ". Was möchtest du mit dem Loch tun?";
-    heading("Frucht einsetzen und zugraben");
-    var palmOk = palmHabitatAt(hole.x, hole.z);
-    IA.PitRules.fruitOptions(S.inv, palmOk).filter(function (option) {
-      /* Of the many kinds only those at hand; the first shows where to look. */
-      return option.count > 0 || !isTreeFruit(option.type) || option.type === "apple";
-    }).forEach(function (option) {
-      var info = IA.PitRules.fruitInfo(option.type);
-      var desc = option.reason === "none"
-        ? "Keine dabei — sammle zuerst " +
-          (option.type === "apple" ? "Äpfel, anderes Obst oder Nüsse von einem Baum."
-            : option.type === "berry" ? "Beeren von einem Strauch."
-            : "Kokosnüsse unter einer Palme.")
-        : option.reason === "palmHabitat"
-          ? "Eine Palme wächst nur am Strand, nicht hier."
-          : isTreeFruit(option.type)
-            ? "Wächst zum " + info.treeLabel + ": trägt nach " + info.matureDays + " Tagen " + ITEMS[option.type].plural + "."
-            : option.type === "berry"
-              ? "Wächst zum Beerenstrauch: Beeren nach 2 Tagen."
-              : "Wächst zur Palme am Strand: Kokosnüsse nach 6 Tagen.";
-      wrap.appendChild(menuChoiceButton({
-        icon: ICONS[option.type],
-        title: info.plantLabel + " einsetzen und zugraben (" + option.count + " dabei)",
-        desc: desc,
-        enabled: option.enabled,
-        run: function () { plantFruit(hole, option.type); }
-      }));
-    });
-    heading("Nach Wasser graben");
-    var site = pitSite(hole, Math.min(IA.PitRules.MAX_DEPTH, (hole.depth || 1) + 1));
-    var chance = IA.PitRules.waterChance(site);
-    var hint = IA.PitRules.isSaltSite(site)
-      ? "Am Strand wird das Wasser salzig und nicht trinkbar."
-      : chance >= 0.55 ? "Feuchter, tiefer Boden — gute Aussichten auf Grundwasser."
-      : chance >= 0.3 ? "Der Boden könnte Wasser hergeben."
-      : "Trockener oder hoher Boden — schlechte Aussichten.";
-    wrap.appendChild(menuChoiceButton({
-      icon: ICONS.shovel,
-      title: "Nach Wasser graben",
-      desc: !S.tools.shovel ? "Dafür brauchst du eine Schaufel."
-        : S.stamina < 8 ? "Du bist zu erschöpft zum Graben — ruhe dich aus."
-        : hint + " Kostet Ausdauer.",
-      enabled: S.tools.shovel && S.stamina >= 8,
-      run: function () { digForWater(hole); }
-    }));
-  }
-  fillInChoice();
-  wrap.appendChild(menuChoiceButton({
-    icon: "",
-    title: "Abbrechen",
-    desc: hole.water != null ? "Das Wasserloch lassen, wie es ist."
-      : "Das Loch lassen, wie es ist.",
-    enabled: true,
-    run: function () {}
-  }));
-}
+var pits = IA.PitWork.create(THREE, {
+  clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope, shoreDistance,
+  palmHabitatAt, scene, camera, tire, nature, groundTex, pitUniform, pitSizes, siteTaken, get groundMaterial() { return groundMaterial; },
+  get trenchView() { return trenchView; }, updateGroundTiles, waterLook, treeTex, TRUNK_SHAPES, treeGeo, get PARTS() { return PARTS; }, _up, qEuler,
+  collisionGrid, addCollider, forestStreamer, axisPoint, qYawPitch, treeRegistry, isTreeFruit, leafBall, boulders, addTreeFade,
+  registerFadeUniformTree, get lastGroundX() { return lastGroundX; }, set lastGroundX(value) { lastGroundX = value; }, groundSkin, grass,
+  tallGrassView, forage, ITEMS, nodeCovers, rockNear, trenches, riverCourses, get riverView() { return riverView; },
+  get fixtures() { return fixtures; }, bridgeNear, raisedFloorAt, softGround, get crags() { return crags; }, controlHeading, places, S,
+  get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; },
+  get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, workshops, parts, sfx, equipTool, toast,
+  refreshHUD, bumpChip, isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
+  showApples: apples.showApples, shakeAppleTree: apples.shakeAppleTree, get playerAction() { return playerAction; }, beginAction, absHours,
+  chipBurst, farm, tooTiredFor, get saving() { return saving; }, get climbing() { return climbing; }
+});
+var menus = IA.ActionMenu.create({
+  palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, workshops, parts, craftContext: home.craftContext,
+  refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap, fishTrapSpot: home.fishTrapSpot,
+  placeFishTrap: home.placeFishTrap, collectFishTrap: home.collectFishTrap, repairFishTrap: home.repairFishTrap, takeFishTrap: home.takeFishTrap,
+  initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText, canAfford, equipTool, nearCampfire: crafting.nearCampfire,
+  craftItem: crafting.craftItem, PAN_NEEDED: crafting.PAN_NEEDED, toast, openBuildTab: buildMenu.openBuildTab, partName, toggleDoor, openPartMenu,
+  rockFaceHere, mineRock, pruneLeft, pruneBranches, collect, isPlantedAppleHole: apples.isPlantedAppleHole,
+  plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, appleReserve: apples.appleReserve, shakeAppleTree: apples.shakeAppleTree,
+  fishing: angling.fishing, actionBusy, get openCabinet() { return openCabinet; }, absHours, barkStripsLeft: felling.barkStripsLeft, cutReed,
+  tallGrassAhead, cutTallGrass, takeMatChoice, cutBark, isGiantTree, chopTree, holeAgeDays: pits.holeAgeDays, pitWaterAmount: pits.pitWaterAmount,
+  digSpot: pits.digSpot, digBlockReason: pits.digBlockReason, digHole: pits.digHole, pitSite: pits.pitSite, plantFruit: pits.plantFruit,
+  digForWater: pits.digForWater, fillInPit: pits.fillInPit, openSleepMenu, get input() { return input; }, drinkDirect, fillVessel,
+  get climbing() { return climbing; }
+});
 
 /* ================= Sleeping ================= */
 function nearestSleepSpot() {
@@ -13839,7 +8867,7 @@ function nearestSleepSpot() {
   }
   for (i = 0; i < huts.length; i++) {
     var h = huts[i];
-    if (hutInside(h, S.px, S.pz, 0.6) ||
+    if (home.hutInside(h, S.px, S.pz, 0.6) ||
         Math.hypot(h.x - S.px, h.z - S.pz) < Math.max(h.w, h.d) * 0.72) {
       return {
         kind: h.kind,
@@ -13864,16 +8892,16 @@ function formatSleepDuration(hours) {
 }
 /** Sleep is possible by day and night; first choose how long. */
 function openSleepMenu(spot) {
-  if (!spot || S.mode !== "playing" || S.sleeping || climb ||
-      S.swimming || S.diving || fishing.phase !== "idle" && fishing.phase) return;
-  openChoiceMenu(spot, function (wrap) {
+  if (!spot || S.mode !== "playing" || S.sleeping || climbing.climb ||
+      S.swimming || S.diving || angling.fishing.phase !== "idle" && angling.fishing.phase) return;
+  menus.openChoiceMenu(spot, function (wrap) {
     $("pitTitle").textContent = "Wie lange möchtest du schlafen?";
     $("pitSub").textContent = "Du schläfst " + spot.label +
       ". Jetzt ist Tag " + S.day + " · " +
       IA.TimeSystem.seasonForDay(S.day) + ", " +
       formatClock(S.hour) + " Uhr.";
     IA.SleepRules.plans(S).forEach(function (plan) {
-      wrap.appendChild(menuChoiceButton({
+      wrap.appendChild(menus.menuChoiceButton({
         icon: ICONS[spot.kind] || ICONS.bed,
         title: plan.label,
         desc: "Aufwachen: Tag " + plan.wakeDay + " · " +
@@ -13884,8 +8912,8 @@ function openSleepMenu(spot) {
         run: function () { sleepAt(spot, plan); }
       }));
     });
-    if (spot.kind === "mat" && spot.ref) wrap.appendChild(menuChoiceButton(takeMatChoice(spot.ref)));
-    wrap.appendChild(menuChoiceButton({
+    if (spot.kind === "mat" && spot.ref) wrap.appendChild(menus.menuChoiceButton(takeMatChoice(spot.ref)));
+    wrap.appendChild(menus.menuChoiceButton({
       icon: "",
       title: "Abbrechen",
       desc: "Doch nicht schlafen.",
@@ -13897,29 +8925,29 @@ function openSleepMenu(spot) {
 /** Timers that run in real seconds, advanced by the slept game time. */
 function advanceCraftingForSleep(seconds) {
   var remaining = seconds;
-  while (remaining > 0 && (craftQueue.length || activeBuild)) {
+  while (remaining > 0 && (crafting.craftQueue.length || crafting.activeBuild)) {
     var step = remaining, canProgress = false;
-    if (craftQueue.length) {
-      var job = craftQueue[0];
+    if (crafting.craftQueue.length) {
+      var job = crafting.craftQueue[0];
       var jobCanProgress = job.kind !== "item" ||
         IA.BirchRules.jobCanProgress(job.type,
-          craftContext());
+          home.craftContext());
       if (jobCanProgress) {
         canProgress = true;
         step = Math.min(step, Math.max(0, job.duration - job.progress));
       }
     }
-    if (activeBuild) {
+    if (crafting.activeBuild) {
       canProgress = true;
       step = Math.min(step,
-        Math.max(0, activeBuild.duration - activeBuild.progress));
+        Math.max(0, crafting.activeBuild.duration - crafting.activeBuild.progress));
     }
     if (!canProgress) break;
     if (step <= 0) step = Math.min(remaining, 0.01);
-    updateCrafting(step);
+    crafting.updateCrafting(step);
     remaining -= step;
   }
-  refreshCraftPanel(true);
+  crafting.refreshCraftPanel(true);
 }
 /**
  * Everything that keeps living while the player sleeps: plants, trees,
@@ -13931,9 +8959,9 @@ function advanceCraftingForSleep(seconds) {
 function advanceWorldForSleep(plan) {
   var seconds = plan.hours * 50;
   holes.forEach(function (hole) {
-    if (hole.water != null) pitWaterAmount(hole);
+    if (hole.water != null) pits.pitWaterAmount(hole);
   });
-  updatePlanted();
+  pits.updatePlanted();
   regrowCheck();
   regrowNodes(seconds);
   seaLife.setNowHours(absHours());
@@ -13947,7 +8975,7 @@ function advanceWorldForSleep(plan) {
   updateSky();
 }
 function sleepAt(spot, plan) {
-  if (!spot || !plan || S.mode !== "playing" || S.sleeping || climb ||
+  if (!spot || !plan || S.mode !== "playing" || S.sleeping || climbing.climb ||
       S.swimming || S.diving) return;
   /* Recompute from now: time kept running while the dialog was open. */
   plan = IA.SleepRules.plan(S, plan.id) || plan;
@@ -13960,9 +8988,9 @@ function sleepAt(spot, plan) {
   setTimeout(function () {
     if (!S.sleeping) return;
     IA.SleepRules.apply(S, plan, spot.kind, {
-      nearFire: !!nearCampfire(),
+      nearFire: !!crafting.nearCampfire(),
       sheltered: spot.kind === "hut" || spot.kind === "house" ||
-        !!playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
+        !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
     });
     advanceWorldForSleep(plan);
     standUp();
@@ -13978,23 +9006,23 @@ function sleepAt(spot, plan) {
         " geschlafen und wachst auf: Tag " + S.day + " · " +
         IA.TimeSystem.seasonForDay(S.day) + ", " +
         formatClock(S.hour) + " Uhr.");
-      saveGame("action");
+      saving.saveGame("action");
     }
   }, 3100);
 }
 
 function interact() {
   if (S.mode !== "playing" || S.sleeping) return;
-  if (choiceMenuOpen()) { closeChoiceMenu(); return; }
+  if (menus.choiceMenuOpen()) { menus.closeChoiceMenu(); return; }
   if (openCabinet) { closeStorage(); return; }
   if (S.resting) { standUp(); return; }
-  if (climb) {
-    if (climb.pick || climb.done) return;
+  if (climbing.climb) {
+    if (climbing.climb.pick || climbing.climb.done) return;
     /* On a fruit tree E only ever means the fruit, never sliding down. */
-    if (climb.tree && climb.tree.type === "palm") harvestPalmNuts();
-    else if (climb.tree && climb.tree.type === "apple") harvestTreeApples();
-    else if (climb.surface.tree || climb.surface.ladder) climb.slide = !climb.slide;
-    else if (!climb.fall) letGo("");
+    if (climbing.climb.tree && climbing.climb.tree.type === "palm") climbing.harvestPalmNuts();
+    else if (climbing.climb.tree && climbing.climb.tree.type === "apple") climbing.harvestTreeApples();
+    else if (climbing.climb.surface.tree || climbing.climb.surface.ladder) climbing.climb.slide = !climbing.climb.slide;
+    else if (!climbing.climb.fall) climbing.letGo("");
     return;
   }
   if (actionBusy()) return;
@@ -14002,12 +9030,12 @@ function interact() {
   if (!act) {
     /* Ground work carries its kind, so holding E can repeat it. */
     if (S.tools.equipped === "shovel" && S.tools.shovel) {
-      if (shovelMode) digTrench(); else digHole();
-      if (playerAction) playerAction.kind = shovelMode ? "trench" : "dig";
+      if (pits.shovelMode) pits.digTrench(); else pits.digHole();
+      if (playerAction) playerAction.kind = pits.shovelMode ? "trench" : "dig";
     }
-    else if (S.tools.equipped === "rod" && S.tools.rod) startCast();
-    else if (S.tools.equipped === "bow" && S.tools.bow) startBowDraw("key");
-    else if (S.tools.equipped === "spear" && S.tools.spear && !thrownSpear) throwSpear();
+    else if (S.tools.equipped === "rod" && S.tools.rod) angling.startCast();
+    else if (S.tools.equipped === "bow" && S.tools.bow) hunting.startBowDraw("key");
+    else if (S.tools.equipped === "spear" && S.tools.spear && !hunting.thrownSpear) hunting.throwSpear();
     else if (S.tools.equipped === "trowel" && S.tools.trowel) {
       trowelDig();
       if (playerAction) playerAction.kind = "trowelDig";
@@ -14036,27 +9064,27 @@ function interact() {
   else if (act.kind === "find") takeFind(act.find);
   else if (act.kind === "seaPickup") pickupSea(act.pickup);
   else if (act.kind === "foragePickup") pickupForage(act.pickup);
-  else if (act.kind === "cast") startCast();
-  else if (act.kind === "reel") reelIn();
-  else if (act.kind === "diveSearch") diveSearch();
+  else if (act.kind === "cast") angling.startCast();
+  else if (act.kind === "reel") angling.reelIn();
+  else if (act.kind === "diveSearch") angling.diveSearch();
   else if (act.kind === "cabinet") openStorage(act.cabinet);
-  else if (act.kind === "smash") smashBoulder(act.boulder);
+  else if (act.kind === "smash") felling.smashBoulder(act.boulder);
   else if (act.kind === "smashStonePile") smashStonePile(act.node);
   else if (act.kind === "mine") mineRock(act.face);
-  else if (act.kind === "shoot") startBowDraw("key");
-  else if (act.kind === "retrieveArrow") retrieveArrow(act.arrow);
-  else if (act.kind === "throwSpear") throwSpear();
-  else if (act.kind === "thrustSpear") thrustSpear(act.animal);
-  else if (act.kind === "butcher") butcher(act.animal);
-  else if (act.kind === "retrieveSpear") retrieveSpear();
+  else if (act.kind === "shoot") hunting.startBowDraw("key");
+  else if (act.kind === "retrieveArrow") hunting.retrieveArrow(act.arrow);
+  else if (act.kind === "throwSpear") hunting.throwSpear();
+  else if (act.kind === "thrustSpear") hunting.thrustSpear(act.animal);
+  else if (act.kind === "butcher") hunting.butcher(act.animal);
+  else if (act.kind === "retrieveSpear") hunting.retrieveSpear();
   else if (act.kind === "cutGrass") cutTallGrass(act.spot);
   else if (act.kind === "prune") pruneBranches(act.tree);
   else if (act.kind === "trowelDig") trowelDig();
   else if (act.kind === "equipHammer") equipTool("hammer", true);
   else if (act.kind === "sleep") openSleepMenu(act.spot);
   else if (act.kind === "collect") collect(act.node);
-  else if (act.kind === "shakeApples") shakeAppleTree(act.tree);
-  else if (act.kind === "fallenApple") pickupFallenApple(act.apple);
+  else if (act.kind === "shakeApples") apples.shakeAppleTree(act.tree);
+  else if (act.kind === "fallenApple") apples.pickupFallenApple(act.apple);
   else if (act.kind === "chop") chopTree(act.tree);
   else if (act.kind === "giantInfo") giantReject(act.tree);
   else if (act.kind === "cutBark") cutBark(act.tree);
@@ -14068,30 +9096,30 @@ function interact() {
   else if (act.kind === "equipNet") equipTool("net", true);
   else if (act.kind === "equipScythe") equipTool("scythe", true);
   else if (act.kind === "equipKnife") equipTool("knife", true);
-  else if (act.kind === "craftKnife") openBuildTab("tools");
-  else if (act.kind === "glue") openBuildTab("supplies");
-  else if (act.kind === "furnace") craftItem("brick");
-  else if (act.kind === "kiln") craftItem("charcoal");
-  else if (act.kind === "forge") openBuildTab("supplies");
-  else if (act.kind === "smokehouse") openBuildTab("supplies");
-  else if (act.kind === "saltPan") craftItem("salt");
-  else if (act.kind === "fishTrap") collectFishTrap(act.trap);
-  else if (act.kind === "placeFishTrap") placeFishTrap();
-  else if (act.kind === "bake") craftItem(act.meal || "bread");
-  else if (act.kind === "cutUp") cutWindfall(act.windfall);
+  else if (act.kind === "craftKnife") buildMenu.openBuildTab("tools");
+  else if (act.kind === "glue") buildMenu.openBuildTab("supplies");
+  else if (act.kind === "furnace") crafting.craftItem("brick");
+  else if (act.kind === "kiln") crafting.craftItem("charcoal");
+  else if (act.kind === "forge") buildMenu.openBuildTab("supplies");
+  else if (act.kind === "smokehouse") buildMenu.openBuildTab("supplies");
+  else if (act.kind === "saltPan") crafting.craftItem("salt");
+  else if (act.kind === "fishTrap") home.collectFishTrap(act.trap);
+  else if (act.kind === "placeFishTrap") home.placeFishTrap();
+  else if (act.kind === "bake") crafting.craftItem(act.meal || "bread");
+  else if (act.kind === "cutUp") felling.cutWindfall(act.windfall);
   else if (act.kind === "equipSaw") equipTool("saw", true);
-  else if (act.kind === "pitMenu") openPitMenu(act.hole);
-  else if (act.kind === "harvest") harvestHole(act.hole);
-  else if (act.kind === "dig") digHole();
-  else if (act.kind === "trench") digTrench();
+  else if (act.kind === "pitMenu") menus.openPitMenu(act.hole);
+  else if (act.kind === "harvest") pits.harvestHole(act.hole);
+  else if (act.kind === "dig") pits.digHole();
+  else if (act.kind === "trench") pits.digTrench();
   else if (act.kind === "drink") drinkDirect(act.src);
   else if (act.kind === "saltDrink") saltWaterHint();
   else if (act.kind === "fill") fillVessel(act.src);
   else if (act.kind === "stand") standUp();
   else if (act.kind === "equipAxe") equipTool("axe", true);
   else if (act.kind === "craftAxe") { toggleBuild(true); }
-  else if (act.kind === "climb") startClimb(act.spot);
-  else if (act.kind === "choose") openActionMenu();
+  else if (act.kind === "climb") climbing.startClimb(act.spot);
+  else if (act.kind === "choose") menus.openActionMenu();
   else if (act.kind === "info") toast(act.info);
   if (playerAction && !playerAction.kind) playerAction.kind = act.kind;
 }
@@ -14108,9 +9136,9 @@ function endStatsHtml() {
 function winGame() {
   if (S.mode !== "playing") return;
   S.mode = "win";
-  mouseFollowsDialogs();
+  input.mouseFollowsDialogs();
   S.announced.won = true;   // shown once per game, asleep or awake
-  saveGame("action");
+  saving.saveGame("action");
   document.body.classList.add("menuOpen");
   toggleBuild(false);
   $("endKicker").textContent = "Erste Nacht überlebt";
@@ -14124,7 +9152,7 @@ function winGame() {
 function loseGame(reason) {
   if (S.mode !== "playing") return;
   S.mode = "over";
-  mouseFollowsDialogs();
+  input.mouseFollowsDialogs();
   /* No restart from zero: wake at the nearest house, bed, mat or the starting beach; items and buildings remain. */
   var wake = { x: SPAWN.x, z: SPAWN.z }, wakeName = "am Startstrand";
   var bestD = Infinity;
@@ -14148,20 +9176,20 @@ function loseGame(reason) {
     if (d < bestD) { bestD = d; wake = m; wakeName = "bei deiner Matte"; }
   });
   S.px = wake.x; S.pz = wake.z;
-  S.py = standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
+  S.py = home.standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
   S.vy = 0; S.grounded = true;
-  climb = fallFrom = null;
+  climbing.climb = climbing.fallFrom = null;
   S.health = 60;
   S.hunger = Math.max(S.hunger, 45);
   S.thirst = Math.max(S.thirst, 45);
   S.stamina = Math.max(S.stamina, 70);
   S.resting = false; S.restingOn = null;
-  if (typeof stance !== "undefined" && stance) stance.reset();
+  if (input && input.stance) input.stance.reset();
   S.diving = false; S.swimming = false; S.breath = 100;
   syncSwimTool();
-  endFishing();
+  angling.endFishing();
   if (isNight()) IA.TimeSystem.skipToMorning(S, 7.0);
-  saveGame("action");
+  saving.saveGame("action");
   document.body.classList.add("menuOpen");
   toggleBuild(false);
   $("endKicker").textContent = "Vorbei";
@@ -14175,8 +9203,8 @@ function loseGame(reason) {
 }
 
 function resetGame() {
-  climb = fallFrom = null;
-  closeChoiceMenu();
+  climbing.climb = climbing.fallFrom = null;
+  menus.closeChoiceMenu();
   campfires.forEach(function (f) { scene.remove(f.group); });
   huts.forEach(function (h) { scene.remove(h.group); });
   mats.forEach(function (m) { scene.remove(m.group); });
@@ -14187,7 +9215,7 @@ function resetGame() {
   cabinets.forEach(function (c) { scene.remove(c.group); });
   cabinets.forEach(function (c) { if (c.box) places.boxes.remove(c.box); });
   parts.reset();
-  Array.from(felledTrees.values()).forEach(function (rec) { removeFelledTree(rec.tree); });
+  Array.from(felling.felledTrees.values()).forEach(function (rec) { felling.removeFelledTree(rec.tree); });
   campfires = []; huts = []; mats = []; beds = []; holes = []; wells = []; cabinets = []; fishTraps = [];
   workshops.reset(function (place) { scene.remove(place.group); });
   openCabinet = null;
@@ -14202,49 +9230,49 @@ function resetGame() {
     rock.shake = 0;
     updateHammerRock(rock);
   });
-  craftQueue = [];
-  Object.keys(barkCuts).forEach(function (key) {
-    delete barkCuts[key];
-    refreshBarkPatch(key);
+  crafting.craftQueue = [];
+  Object.keys(felling.barkCuts).forEach(function (key) {
+    delete felling.barkCuts[key];
+    felling.refreshBarkPatch(key);
   });
-  endFishing();
+  angling.endFishing();
   seaLife.reset();
   wildlife.reset();
   hunt.reset();
-  if (typeof stance !== "undefined" && stance) stance.reset();
+  if (input && input.stance) input.stance.reset();
   forage.reset();
   pondLife.reset();
-  gearBook.clear();
-  gearMine = {};
+  climbing.gearBook.clear();
+  climbing.gearMine = {};
   palmNuts.reset();
-  appleCrop.reset();
-  clearFallenApples();
-  shakingHoles.clear();
+  apples.appleCrop.reset();
+  apples.clearFallenApples();
+  apples.shakingHoles.clear();
   showReeds(reedBeds.reset());
   tallGrass.reset();
   farm.reset();
-  forgetRivers();
+  pits.forgetRivers();
   trenchView.reset();
   tallGrassView.refresh();
   palmTrees.forEach(showNuts);
-  removeConstructionSite();
-  activeBuild = null;
-  refreshCraftPanel(true);
-  deadwoodCut = {};
-  deadwood.rebuild();
+  crafting.removeConstructionSite();
+  crafting.activeBuild = null;
+  crafting.refreshCraftPanel(true);
+  felling.deadwoodCut = {};
+  felling.deadwood.rebuild();
   mineSpots = [];
   refreshAllCracks();
   pruneCuts = {};
-  projectiles.forEach(function (pr) { scene.remove(pr.mesh); });
-  projectiles = [];
-  thrownSpear = null;
+  hunting.projectiles.forEach(function (pr) { scene.remove(pr.mesh); });
+  hunting.projectiles = [];
+  hunting.thrownSpear = null;
   treeRegistry.forEach(function (tree) {
     if (tree.felled) {
       tree.felled = false;
       tree.windfall = 0;
       tree.logLeft = null;
       tree.hp = tree.maxHp;
-      setTreeVisible(tree, true);
+      felling.setTreeVisible(tree, true);
     }
   });
   collisionGrid.retainWorldColliders();
@@ -14257,7 +9285,7 @@ function resetGame() {
     n.available = !n.gone; n.timer = 0;
     setNodeScale(n, 1, false);
   });
-  showAllWildApples();
+  apples.showAllWildApples();
   var mode = S.mode;
   Object.keys(S).forEach(function (key) { delete S[key]; });
   Object.assign(S, freshState());
@@ -14265,13 +9293,13 @@ function resetGame() {
   refreshToolVisibility();
   S.mode = mode === "menu" ? "menu" : "playing";
   toggleBuild(false);
-  toggleMap(false);
+  minimap.toggleMap(false);
   document.body.classList.remove("menuOpen");
   $("endOverlay").classList.remove("open");
   $("coldVin").style.opacity = 0;
   $("warn").classList.remove("show");
   forestStreamer.update(S.px, S.pz, true);
-  deadwood.update(S.px, S.pz, true);
+  felling.deadwood.update(S.px, S.pz, true);
   updateChunkVisibility(S.px, S.pz);
   refreshLocalGround(S.px, S.pz);
   refreshHUD();
@@ -14281,620 +9309,53 @@ var leavingPage = false;   // blocks the unload autosave after a restart
 function startGame() {
   if (!islandReady) return;
   initAudio();
-  if (typeof mpSetName === "function") {
+  if (typeof (session && session.mpSetName) === "function") {
     var nameInput = $("playerNameInput");
-    if (nameInput && nameInput.value.trim()) mpSetName(nameInput.value, true);
+    if (nameInput && nameInput.value.trim()) session.mpSetName(nameInput.value, true);
   }
   if (S.mode === "menu") {
     S.mode = "playing";
     document.body.classList.remove("menuOpen");
     $("menuOverlay").classList.remove("open");
-    toast(saveLoaded
+    toast(saving.saveLoaded
       ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
       : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6, Bogen 7, Speer 8, Sichel 9, Handschaufel, Machete, Bandsäge, Hacke und Sense mit Q) und je 5 Stück von den bekannten Sachen im Inventar (Taste I). Seltene Funde musst du erst entdecken. Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
-    saveGame("action");
-    if (saveLoaded) flashSaveNote("✓ Spielstand geladen");
+    saving.saveGame("action");
+    if (saving.saveLoaded) saving.flashSaveNote("✓ Spielstand geladen");
   }
   refreshHUD();
 }
 
-/* ================= Autosave =================
-   The save game lives in the browser's localStorage under the key
-   "insel-adventure-save-v1" (see SaveGameRepository). It stores position,
-   view direction, vitals, inventory, tools, day/time, island size,
-   buildings, holes, felled trees, depleted nodes and landmarks. */
-var saveLoaded = false;
-var saveNoteAt = 0;
-var saveFailed = false;   // said once until saving works again
-function r1(v) { return Math.round(v * 10) / 10; }
-function r2(v) { return Math.round(v * 100) / 100; }
-function r3(v) { return Math.round(v * 1000) / 1000; }
-function flashSaveNote(text) {
-  var el = $("saveNote");
-  el.textContent = text;
-  el.classList.add("show");
-  clearTimeout(flashSaveNote._t);
-  flashSaveNote._t = setTimeout(function () { el.classList.remove("show"); }, 1800);
-}
-/** { axe: true, shovel: false, ... } for every tool there is. */
-function ownedTools(tools) {
-  var owned = {};
-  TOOL_ORDER.forEach(function (type) { owned[type] = !!tools[type]; });
-  return owned;
-}
-function saveGame(reason) {
-  if (!S || S.mode === "menu" || leavingPage) return false;
-  /* A guest never writes the host's world into their own save; their
-     actions travel to the host as world deltas instead. "snapshot"
-     only serialises (for joining guests and deltas), never persists. */
-  if (typeof mp !== "undefined" && mp && mp.role === "guest" &&
-      reason !== "snapshot") {
-    if (reason === "action") mpQueueWorld();
-    return false;
-  }
-  var depleted = [];
-  for (var i = 0; i < nodes.length; i++) {
-    /* Apple trees remember their apples in the crop state below. */
-    if (!nodes[i].available && nodes[i].type !== "apple") {
-      depleted.push([i, Math.ceil(nodes[i].timer)]);
-    }
-  }
-  var data = {
-    v: saveRepository.version,
-    savedAt: Date.now(),
-    islandSize: config.islandSize,
-    px: r2(S.px), py: r2(S.py), pz: r2(S.pz), torch: Math.round(S.torch || 0),
-    face: r3(S.face), yaw: r3(S.yaw), pitch: r3(ownEyes.on ? ownEyes.pitch : S.pitch),
-    health: r1(S.health), hunger: r1(S.hunger),
-    thirst: r1(S.thirst), stamina: r1(S.stamina),
-    vessel: { owned: !!S.vessel.owned, water: S.vessel.water },
-    starterKit: true,
-    expansionKit: true,
-    bandsawKit: true,
-    farmingKit: true,
-    netKit: true,
-    panKit: true,
-    knownItems: knownItems(),
-    mineSpots: mineSpots.map(function (spot) {
-      return { x: r2(spot.x), y: r2(spot.y), z: r2(spot.z),
-        nx: r2(spot.nx || 0), nz: r2(spot.nz || 0),
-        hits: spot.hits, lastHour: r1(spot.lastHour), seed: r3(spot.seed || 0.5) };
-    }),
-    pruneCuts: pruneCuts,
-    thrownSpear: thrownSpear && thrownSpear.stuck
-      ? { x: r2(thrownSpear.x), y: r2(thrownSpear.y), z: r2(thrownSpear.z) } : null,
-    hour: r3(S.hour), day: S.day, playTime: Math.round(S.playTime),
-    cam: r1(camDist),
-    inv: IA.SeaLifeRules.migrateInventory(S.inv).inv,
-    totals: { food: S.totals.food, wood: S.totals.wood, stone: S.totals.stone, eaten: S.totals.eaten, sea: S.totals.sea || 0, forage: S.totals.forage || 0 },
-    seaCollected: seaLife.serializeCollected(),
-    frogs: pondLife.pond.serialize(),
-    forageCollected: forage.serializeCollected(),
-    palmNuts: palmNuts.serialize(),
-    appleCrop: appleCrop.serialize(),
-    fallenApples: serializeFallenApples(),
-    reeds: reedBeds.serialize(),
-    tallGrass: tallGrass.serialize(),
-    farm: farm.serialize(),
-    trenches: trenches.serialize(),
-    hunted: hunt.serialize(),
-    announced: { food: !!S.announced.food, dusk: !!S.announced.dusk, won: !!S.announced.won },
-    tools: Object.assign(ownedTools(S.tools), { equipped: S.tools.equipped, stowed: S.tools.stowed || null }),
-    logbook: { notes: S.notes || "", discoveries: S.discoveries || [] },
-    waypoint: S.waypoint ? { x: r1(S.waypoint.x), z: r1(S.waypoint.z) } : null,
-    fires: campfires.map(function (f) { return [r1(f.x), r1(f.z)]; }),
-    huts: huts.map(function (h) { return [r1(h.x), r1(h.z), r3(h.rot), h.kind]; }),
-    mats: mats.map(function (m) { return [r2(m.x), r2(m.z), r3(m.rot)].concat(m.y != null ? r2(m.y) : []); }),
-    beds: beds.map(function (b) { return [r2(b.x), r2(b.z), r3(b.rot)].concat(b.y != null ? r2(b.y) : []); }),
-    wells: wells.map(function (w) { return [r1(w.x), r1(w.z), r3(w.rot)]; }),
-    fishTraps: fishTraps.map(function (trap) {
-      IA.FishTrapRules.advance(trap, absHours());
-      var entry = IA.FishTrapRules.serializeTrap(trap);
-      entry[0] = r2(entry[0]); entry[1] = r2(entry[1]); entry[2] = r3(entry[2]);
-      return entry;
-    }),
-    cabinets: storagesOf("cabinet").map(saveStorage),
-    chests: storagesOf("chest").map(saveStorage),
-    treeGear: gearBook.serialize(),
-    bases: parts.serialize(),
-    boulders: boulders.filter(function (b) { return b.hitsLeft < b.maxHits; })
-      .map(function (b) { return [b.id, b.hitsLeft]; }),
-    rocks: hammerRocks.filter(function (r) { return r.hitsLeft < r.maxHits; })
-      .map(function (r) { return [r.id, r.hitsLeft]; }),
-    craftQueue: craftQueue.map(function (job) {
-      var entry = [job.kind, job.type, r2(job.progress)];
-      /* A firing remembers which fuel was reserved for it. */
-      if (job.cost && (job.cost.coal || job.cost.charcoal)) {
-        entry.push(job.cost.coal ? "coal" : "charcoal");
-      } else if (job.type === "brick" || IA.SmokeRules.isSmoked(job.type) || job.type === "salt") entry.push("wood");
-      return entry;
-    }),
-    activeBuild: activeBuild
-      ? [activeBuild.key, r1(activeBuild.x), r1(activeBuild.z),
-         r3(activeBuild.rot), r2(activeBuild.progress)].concat(activeBuild.y != null ? r2(activeBuild.y) : [])
-      : null,
-    holes: holes.map(function (h) {
-      pitWaterAmount(h);
-      var entry = IA.PitRules.serializeHole(h);
-      entry[0] = r1(entry[0]); entry[1] = r1(entry[1]);
-      if (entry[2] != null) entry[2] = r1(entry[2]);
-      entry[3] = r1(entry[3]);
-      if (entry[6] != null) entry[6] = r2(entry[6]);
-      if (entry[9] != null) entry[9] = r2(entry[9]);
-      entry[7] = r1(entry[7]);
-      return entry;
-    }),
-    felled: treeRegistry.filter(function (t) { return t.felled; })
-      .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir),
-        t.windfall || 0, t.logLeft == null ? null : t.logLeft]; }),
-    deadwoodCut: Object.assign({}, deadwoodCut),
-    forestFelled: forestStreamer.serializeFelled(),
-    bark: Object.keys(barkCuts).map(function (key) {
-      var state = barkCuts[key];
-      return [key, state.cuts.map(r1), r1(state.x), r1(state.z),
-        r2(state.r), r2(state.angle)];
-    }),
-    relics: places.log.serialize(),
-    landmarks: SIGHTS.map(function (lm) { return lm.found ? 1 : 0; }),
-    nodes: depleted
-  };
-  Object.assign(data, workshops.serialize());
-  if (reason === "snapshot") return data;
-  if (!saveRepository.save(data)) {
-    if (!saveFailed) toast("Dein Browser kann den Spielstand gerade nicht speichern – der Speicher ist voll oder gesperrt.");
-    saveFailed = true;
-    return false;
-  }
-  saveFailed = false;
-  existingSave = data;
-  if (typeof mp !== "undefined" && mp && mp.role === "host" &&
-      reason === "action") mpQueueWorld();
-  var now = Date.now();
-  if (reason === "action" || now - saveNoteAt > 30000) {
-    saveNoteAt = now;
-    flashSaveNote("✓ Gespeichert");
-  }
-  return true;
-}
-function clearSave() {
-  saveRepository.clear();
-  existingSave = null;
-  saveLoaded = false;
-}
-function saveNum(v, fallback, min, max) {
-  v = Number(v);
-  return isFinite(v) ? clamp(v, min, max) : fallback;
-}
-function applySave(d) {
-  /* Ids of trees, boulders and gathered things only fit the same terrain. */
-  var sameWorld = d.v >= IA.SaveGameRepository.SAME_WORLD;
-  parts.restore(d.bases);
-  /* One rebuild for the whole base, not one for each foundation. */
-  parts.footprints(function (x, z) { forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 }); });
-  if (parts.bases.length) forestStreamer.rebuildLoaded();
-  forgetRivers();
-  trenchView.reset();
-  if (sameWorld) {
-    var dug = trenches.restore(d.trenches);
-    if (dug.size) {
-      leadRivers(dug);
-      riverCourses.settle().forEach(function (key) { dug.add(key); });
-      riverView.refresh();
-      waterLook.cover(terrain.riverSurface.rivers);
-      trenches.rivers.clear(); trenches.survey();
-      showTrenches(dug, true);
-      clearStreamBeds();
-    }
-    trenches.settle();
-    trenchView.refresh([]);
-  }
-  var safe = terrain.findSafePosition(d.px, d.pz);
-  S.px = safe.x; S.pz = safe.z;
-  S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
-  climb = fallFrom = null;
-  /* Saved inside a cave, on a deck or on top of a rock: stay there. */
-  if (sameWorld && isFinite(d.py) && (places.floorAt(d.px, d.pz, d.py + 0.2) !== null || raisedFloorAt(d.px, d.pz, d.py + 0.2) !== null)) {
-    S.px = d.px; S.pz = d.pz;
-    S.py = standingHeight(d.px, d.pz, d.py + 0.2);
-  }
-  places.log.restore(d.relics);
-  places.refresh();
-  setTorch(saveNum(d.torch, 0, 0, TORCH_SECONDS) > 0);
-  if (S.torch) S.torch = saveNum(d.torch, 0, 0, TORCH_SECONDS);
-  S.face = saveNum(d.face, Math.PI, -20, 20);
-  S.yaw = saveNum(d.yaw, 0, -20, 20);
-  S.pitch = saveNum(d.pitch, 0.34, -0.55, 1.15);
-  S.health = saveNum(d.health, 100, 5, 100);
-  S.hunger = saveNum(d.hunger, 85, 0, 100);
-  S.thirst = saveNum(d.thirst, 85, 0, 100);
-  S.stamina = saveNum(d.stamina, 100, 0, 100);
-  S.resting = false; S.restingOn = null;
-  if (typeof stance !== "undefined" && stance) stance.reset();
-  if (d.vessel && typeof d.vessel === "object") {
-    S.vessel.owned = !!d.vessel.owned;
-    S.vessel.water = S.vessel.owned
-      ? Math.floor(saveNum(d.vessel.water, 0, 0, 3)) : 0;
-  }
-  S.hour = saveNum(d.hour, 7.5, 0, 23.999);
-  S.day = Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999)));
-  S.playTime = saveNum(d.playTime, 0, 0, 1e7);
-  camDist = saveNum(d.cam, 10.1, 6, 20);   // one wheel step closer than before
-  /* Older saves have no sea items yet: migrateInventory fills the
-     missing fields with zero and keeps every existing count. */
-  var migrated = IA.SeaLifeRules.migrateInventory(d.inv, d.totals);
-  S.inv = migrated.inv;
-  S.totals = migrated.totals;
-  if (d.announced) {
-    S.announced.food = !!d.announced.food;
-    S.announced.dusk = !!d.announced.dusk;
-    S.announced.won = !!d.announced.won;
-  }
-  S.wasNight = isNight();
-  if (d.tools && typeof d.tools === "object") {
-    Object.assign(S.tools, ownedTools(d.tools));
-    S.tools.equipped = d.tools.equipped;
-    S.tools.stowed = TOOLS[d.tools.stowed] ? d.tools.stowed : null;
-  }
-  // Test starting kit migration, exactly once: older saves (no
-  // starterKit flag) get every missing tool, the vessel and a
-  // top-up to five of every stackable item. The flag is written
-  // with the next autosave, so reloading never repeats it and
-  // larger counts are never reduced.
-  IA.StarterKit.migrate(S, !!d.starterKit);
-  /* Expansion kit, exactly once: new tools on the belt and
-     branches/grass/arrows topped up; rare finds stay hidden. */
-  IA.StarterKit.migrateExpansion(S, !!d.expansionKit);
-  IA.StarterKit.migrateTool(S, "bandsaw", !!d.bandsawKit);
-  /* Farming kit, exactly once: hoe and scythe on the belt and
-     grain topped up for saves from before the fields. */
-  IA.StarterKit.migrateFarming(S, !!d.farmingKit);
-  IA.StarterKit.migrateTool(S, "net", !!d.netKit);
-  IA.StarterKit.migratePan(S, !!d.panKit);
-  if (S.tools.equipped !== "hand" && !S.tools[S.tools.equipped]) {
-    S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
-  }
-  if (S.tools.stowed && !S.tools[S.tools.stowed]) S.tools.stowed = null;
-  /* Loaded in deep water (old save with a tool in hand, or a save made
-     while swimming): the hand is empty there. Loaded ashore with a
-     stowed tool: it goes straight back into the hand. */
-  S.swimming = waterDepthAt(S.px, S.pz) > SWIM_ENTER_DEPTH &&
-    !(places.floorAt(S.px, S.pz, S.py + 0.2) !== null ||
-      raisedFloorAt(S.px, S.pz, S.py + 0.2) !== null);
-  S.diving = false;
-  syncSwimTool();
-  /* Logbook migration: the old save only stored whether the side
-     task list was visible - objective progress was always derived
-     from the game state, so nothing is lost by dropping it. Notes
-     and discoveries load from the logbook entry; discoveries an
-     older save earned are backfilled without a day below. */
-  S.notes = IA.LogbookRules.sanitizeNotes(d.logbook && d.logbook.notes);
-  S.discoveries = IA.LogbookRules.normalizeDiscoveries(
-    d.logbook && d.logbook.discoveries);
-  S.logbookOpen = false;
-  S.waypoint = IA.MapRules.normalizeWaypoint(d.waypoint, MAP_RANGE);
-  S.inventoryOpen = false;
-  refreshToolBelt();
-  refreshToolVisibility();
-  function savedFloor(y) { return typeof y === "number" && isFinite(y) ? y : undefined; }
-  function restore(list, radius, build) {
-    if (!Array.isArray(list)) return;
-    list.slice(0, 200).forEach(function (item) {
-      if (!Array.isArray(item) || !isFinite(item[0]) || !isFinite(item[1])) return;
-      forestStreamer.addExclusion(item[0], item[1], radius);
-      build(item);
-    });
-  }
-  restore(d.fires, BUILDINGS.fire.clear, function (f) { buildCampfire(f[0], f[1]); });
-  restore(d.huts, BUILDINGS.hut.clear, function (h) {
-    buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
-  });
-  restore(d.mats, BUILDINGS.mat.clear, function (m) { buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20), savedFloor(m[3])); });
-  restore(d.beds, BUILDINGS.bed.clear, function (b) { buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20), savedFloor(b[3])); });
-  restore(d.wells, BUILDINGS.well.clear, function (w) { buildWell(w[0], w[1], saveNum(w[2], 0, -20, 20)); });
-  workshops.restore(d, function (kind, x, z, rot, heat) {
-    forestStreamer.addExclusion(x, z, BUILDINGS[kind].clear);
-    workshops.build(kind, x, z, rot, heat);
-  });
-  IA.FishTrapRules.normalizeTraps(d.fishTraps).forEach(function (state) {
-    var trap = buildFishTrap(state);
-    IA.FishTrapRules.advance(trap, absHours());
-    refreshFishTrapVisual(trap);
-  });
-  restore(d.cabinets, BUILDINGS.cabinet.clear, function (c) {
-    buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
-  });
-  restore(d.chests, BUILDINGS.chest.clear, function (c) {
-    buildChest(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
-  });
-  /* Discovery visibility migrates from what is carried/stored. */
-  S.knownItems = IA.ItemCatalog.normalizeKnown(d.knownItems, S.inv,
-    cabinets.map(function (c) { return c.storage.contents; }));
-  mineSpots = IA.MiningRules.normalizeSpots(sameWorld ? d.mineSpots : []);
-  refreshAllCracks();
-  pruneCuts = IA.GrowthRules.normalizeCutMap(sameWorld ? d.pruneCuts : null, absHours(), IA.GrowthRules.PRUNE_REGROW_HOURS);
-  if (thrownSpear) { scene.remove(thrownSpear.mesh); thrownSpear = null; }
-  projectiles.forEach(function (pr) { scene.remove(pr.mesh); });
-  projectiles = [];
-  if (sameWorld && d.thrownSpear && isFinite(d.thrownSpear.x)) {
-    thrownSpear = {
-      kind: "spear", x: d.thrownSpear.x, y: d.thrownSpear.y,
-      z: d.thrownSpear.z, vx: 0, vy: 0, vz: 1,
-      mesh: projectileMesh("spear"), life: 0, stuck: true
-    };
-    thrownSpear.mesh.position.set(thrownSpear.x, thrownSpear.y, thrownSpear.z);
-    projectiles.push(thrownSpear);
-  }
-  if (Array.isArray(d.craftQueue)) {
-    craftQueue = [];
-    var refundedTools = {};
-    d.craftQueue.slice(0, 12).forEach(function (entry) {
-      if (!Array.isArray(entry)) return;
-      if (entry[0] === "tool" && TOOLS[entry[1]] && !S.tools[entry[1]] &&
-          !queuedCraft("tool", entry[1])) {
-        var t = TOOLS[entry[1]];
-        craftQueue.push({
-          kind: "tool", type: entry[1], duration: t.craftTime,
-          progress: saveNum(entry[2], 0, 0, t.craftTime),
-          cost: Object.assign({}, t.cost)
-        });
-      } else if (entry[0] === "tool" && TOOLS[entry[1]] &&
-          S.tools[entry[1]] && !refundedTools[entry[1]]) {
-        /* The starting-tool migration granted this tool, so the
-           materials reserved for crafting it are refunded once. */
-        refundedTools[entry[1]] = true;
-        refundCost(TOOLS[entry[1]].cost);
-      } else if (entry[0] === "item" && IA.Catalogs.recipes[entry[1]]) {
-        var recipe = IA.Catalogs.recipes[entry[1]];
-        var itemCost = Object.assign({}, recipe.cost);
-        if (recipe.fuel) {
-          var savedFuel = recipe.fuel.indexOf(entry[3]) >= 0
-            ? entry[3] : recipe.fuel[0];
-          itemCost[savedFuel] = (itemCost[savedFuel] || 0) + 1;
-        }
-        craftQueue.push({
-          kind: "item", type: entry[1], duration: recipe.craftTime,
-          progress: saveNum(entry[2], 0, 0, recipe.craftTime),
-          cost: itemCost
-        });
-      } else if (entry[0] === "vessel" && S.vessel.owned &&
-          !refundedTools.vessel) {
-        refundedTools.vessel = true;
-        refundCost({ coconut: 1 });
-      } else if (entry[0] === "vessel" && !S.vessel.owned &&
-          !queuedCraft("vessel", "vessel")) {
-        craftQueue.push({
-          kind: "vessel", type: "vessel",
-          duration: IA.Catalogs.vesselCraftTime,
-          progress: saveNum(entry[2], 0, 0, IA.Catalogs.vesselCraftTime),
-          cost: { coconut: 1 }
-        });
-      }
-    });
-  }
-  if (Array.isArray(d.activeBuild) && BUILDINGS[d.activeBuild[0]] &&
-      isFinite(d.activeBuild[1]) && isFinite(d.activeBuild[2])) {
-    var abKey = d.activeBuild[0];
-    forestStreamer.addExclusion(d.activeBuild[1], d.activeBuild[2],
-      BUILDINGS[abKey].clear);
-    startLargeBuild(abKey,
-      { x: d.activeBuild[1], z: d.activeBuild[2], y: savedFloor(d.activeBuild[5]) },
-      saveNum(d.activeBuild[3], 0, -20, 20));
-    activeBuild.progress = saveNum(d.activeBuild[4], 0, 0,
-      BUILDINGS[abKey].buildTime);
-    updateConstructionVisual();
-  }
-  refreshCraftPanel(true);
-  if (sameWorld && Array.isArray(d.boulders)) {
-    d.boulders.slice(0, 2000).forEach(function (entry) {
-      if (!Array.isArray(entry)) return;
-      var b = boulders[entry[0]];
-      if (!b) return;
-      b.hitsLeft = Math.floor(saveNum(entry[1], b.maxHits, 0, b.maxHits));
-      updateBoulderVisual(b);
-    });
-  }
-  if (sameWorld && Array.isArray(d.rocks)) {
-    d.rocks.slice(0, 4000).forEach(function (entry) {
-      if (!Array.isArray(entry)) return;
-      var rock = hammerRocks[entry[0]];
-      if (!rock) return;
-      rock.hitsLeft = Math.floor(saveNum(entry[1], rock.maxHits, 0, rock.maxHits));
-      updateHammerRock(rock);
-    });
-  }
-  if (Array.isArray(d.holes)) {
-    /* Old entries ([x, z, plantedAt, lastHarvest]) migrate to the
-       pit-menu state; new ones also carry fruit, depth, seep water
-       and the filled-in patch flag. See IA.PitRules.migrateHole. */
-    d.holes.slice(0, 400).forEach(function (h) {
-      var state = IA.PitRules.migrateHole(h);
-      if (state) buildHole(state.x, state.z, state);
-    });
-  }
-  if (sameWorld && Array.isArray(d.felled)) {
-    d.felled.slice(0, 4000).forEach(function (f) {
-      if (!Array.isArray(f)) return;
-      var tree = treeRegistry[f[0]];
-      if (!tree || tree.felled || tree.removed) return;
-      tree.felled = true;
-      tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
-      tree.hp = 0;
-      tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
-      tree.windfall = windfallKind(f[3]);
-      tree.logLeft = typeof f[4] === "number" && isFinite(f[4])
-        ? Math.max(0, Math.floor(f[4])) : null;
-      layFelledTree(tree, tree.fallDir, false);
-      setTreeVisible(tree, false);
-      nodes.forEach(function (n) {
-        if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
-      });
-    });
-  }
-  if (sameWorld) forestStreamer.restoreFelled(d.forestFelled);
-  if (sameWorld) gearBook.merge(d.treeGear);
-  deadwoodCut = {};
-  if (sameWorld && d.deadwoodCut && typeof d.deadwoodCut === "object") {
-    Object.keys(d.deadwoodCut).slice(0, 4000).forEach(function (key) {
-      var left = Math.floor(Number(d.deadwoodCut[key]));
-      if (isFinite(left) && left >= 0) deadwoodCut[key] = left;
-    });
-  }
-  deadwood.rebuild();
-  if (Array.isArray(d.bark)) {
-    d.bark.slice(0, 2000).forEach(function (entry) {
-      if (!Array.isArray(entry) || typeof entry[0] !== "string" ||
-          !Array.isArray(entry[1])) return;
-      var cuts = entry[1].filter(function (at) {
-        return isFinite(at) && absHours() - at < IA.BirchRules.REGROW_HOURS;
-      }).slice(0, 3);
-      if (!cuts.length || !isFinite(entry[2]) || !isFinite(entry[3])) return;
-      barkCuts[entry[0]] = {
-        cuts: cuts, x: entry[2], z: entry[3],
-        r: saveNum(entry[4], 0.25, 0.05, 2),
-        angle: saveNum(entry[5], 0, -20, 20)
-      };
-      refreshBarkPatch(entry[0]);
-    });
-  }
-  palmNuts.restore(sameWorld ? d.palmNuts : null, absHours());
-  appleCrop.restore(sameWorld ? d.appleCrop : null, absHours());
-  restoreFallenApples(sameWorld ? d.fallenApples : null);
-  /* Old saves harvested a planted apple tree wholesale: its apples
-     come back one by one from when they would have regrown. */
-  if (sameWorld && !d.appleCrop) {
-    holes.forEach(function (hole) {
-      if (!isPlantedAppleHole(hole) || !hole.lastHarvest) return;
-      var since = absHours() - hole.lastHarvest;
-      if (since < 0 || since >= 24) return;
-      var target = plantedAppleTree(hole);
-      appleCrop.takeAll(appleKeyOf(target), appleCapacity(target),
-        hole.lastHarvest + 24 - IA.AppleCrop.REGROW_HOURS);
-    });
-  }
-  showAllWildApples();
-  pondLife.pond.restore(sameWorld ? d.frogs : null, absHours());
-  showReeds(reedBeds.restore(sameWorld ? d.reeds : null, absHours()));
-  tallGrass.restore(sameWorld ? d.tallGrass : null, absHours());
-  farm.restore(sameWorld ? d.farm : null, absHours());
-  hunt.restore(sameWorld ? d.hunted : null, absHours());
-  tallGrassView.refresh();
-  updatePlanted();
-  regrowCheck();
-  cleanupOverlappingPits();
-  S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
-  /* Saves from before the rocks existed may have buildings in their place. */
-  vineRocks.giveWay(everyBuilding(), 1);
-  rockArches.giveWay(everyBuilding(), 1);
-  crags.giveWay(everyBuilding(), 1).forEach(function (c) {
-    c.entry.gone = true;
-    writeEntry(c.entry);
-  });
-  /* In a world that has changed since, no tree may stand in a building. */
-  if (!sameWorld) treeRegistry.forEach(function (tree) {
-    if (tree.removed || tree.felled || !huts.concat(beds, wells, cabinets, campfires, mats, workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
-    tree.removed = true;
-    setTreeVisible(tree, false);
-    nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });
-  });
-  if (Array.isArray(d.landmarks)) {
-    SIGHTS.forEach(function (lm, i) { lm.found = !!d.landmarks[i]; });
-  }
-  if (sameWorld && Array.isArray(d.nodes)) {
-    d.nodes.forEach(function (nd) {
-      if (!Array.isArray(nd)) return;
-      var n = nodes[nd[0]];
-      if (!n) return;
-      if (n.type === "apple") {
-        /* Old saves picked the tree bare: its apples ripen again one
-           by one from when the node would have respawned (the timer
-           counted real seconds, fifty to a game hour). */
-        if (n.tree && !n.tree.felled && !d.appleCrop) {
-          var timer = saveNum(nd[1], ITEMS.apple.respawn, 1, 3600);
-          appleCrop.takeAll(appleKeyOf(n.tree), appleCapacity(n.tree),
-            absHours() + timer / 50 - IA.AppleCrop.REGROW_HOURS);
-          showApples(n.tree);
-        }
-        return;
-      }
-      n.available = false;
-      n.timer = saveNum(nd[1], ITEMS[n.type].respawn, 1, 3600);
-      setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
-    });
-  }
-  if (sameWorld) {
-    seaLife.restoreCollected(d.seaCollected, absHours());
-    forage.restoreCollected(d.forageCollected, absHours());
-  }
-  S.diving = false;
-  S.breath = 100;
-  syncDiscoveries(null);
-  forestStreamer.update(S.px, S.pz, true);
-  deadwood.update(S.px, S.pz, true);
-  updateChunkVisibility(S.px, S.pz);
-  refreshLocalGround(S.px, S.pz);
-}
-/* A game that cannot be loaded is set aside (SaveGameRepository.setAside),
-   and the start screen says so. */
-var BUILD = (IA.BuildNotice.newest(window.InselBuilds || []) || { number: 0 }).number;
-var saveTrouble = saveRepository.unreadable;
-var SAVE_TROUBLE = {
-  newer: "Dein Spielstand stammt aus einer neueren Version des Spiels. Lade die Seite neu, dann geht er weiter. Er bleibt auch aufgehoben, wenn du hier neu beginnst.",
-  broken: "Dein Spielstand ist beschädigt und lässt sich nicht laden. Eine Kopie bleibt aufgehoben, du beginnst neu.",
-  failed: "Dein Spielstand konnte nicht geladen werden. Er bleibt aufgehoben und lässt sich zurückholen, sobald eine neue Version des Spiels da ist."
-};
-function refreshSaveMenu(d) {
-  var row = $("saveRow");
-  var btn = $("btnResetSave");
-  btn.textContent = "Neu anfangen";
-  btn.classList.remove("confirm");
-  var news = saveRepository.discarded
-    ? "Alter Spielstand passt nicht mehr zur Insel – du beginnst neu. Mehr unter „Neuigkeiten“."
-    : SAVE_TROUBLE[saveTrouble] || "";
-  $("saveNews").textContent = news;
-  $("saveNews").hidden = !news;
-  $("saveBackRow").hidden = !saveRepository.keptGame(BUILD);
-  if (!d) {
-    row.hidden = true;
-    $("btnStart").textContent = "Los geht's!";
-    return;
-  }
-  row.hidden = false;
-  $("btnStart").textContent = "Weiter spielen";
-  var whenTxt = "";
-  if (d.savedAt) {
-    var when = new Date(d.savedAt);
-    if (isFinite(when.getTime())) {
-      whenTxt = " · gespeichert am " + when.toLocaleDateString("de-AT") + " um " +
-        when.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
-    }
-  }
-  $("saveInfo").textContent =
-    "Spielstand: Tag " + Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999))) +
-    whenTxt;
-}
-function initSave() {
-  var d = existingSave;
-  if (d) {
-    try {
-      applySave(d);
-      saveLoaded = true;
-    } catch (e) {
-      console.error("[Insel Adventure] save game not loaded:", e);
-      saveLoaded = false;
-      saveTrouble = "failed";
-      saveRepository.setAside("failed", BUILD);
-      /* Nothing half loaded may stay behind. */
-      resetGame();
-    }
-  }
-  refreshSaveMenu(saveLoaded ? d : null);
-}
-$("btnSaveBack").addEventListener("click", function () {
-  if (!saveRepository.bringBack(BUILD)) return;
-  leavingPage = true;
-  window.location.reload();
+var saving = IA.SaveGame.create({
+  clamp, saveRepository, get existingSave() { return existingSave; }, set existingSave(value) { existingSave = value; }, config, terrain,
+  waterDepthAt, groundH, scene, get trenchView() { return trenchView; }, waterLook, hammerRocks, updateHammerRock, writeEntry, updateChunkVisibility,
+  forestStreamer, treeRegistry, isTreeFruit, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass, tallGrassView,
+  refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
+  get riverView() { return riverView; }, raisedFloorAt, get crags() { return crags; }, places, SIGHTS, S, get campfires() { return campfires; },
+  get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; }, get holes() { return holes; },
+  get wells() { return wells; }, get cabinets() { return cabinets; }, get fishTraps() { return fishTraps; }, workshops, everyBuilding, parts, hunt,
+  buildCampfire: home.buildCampfire, buildHut: home.buildHut, hutGroundAt: home.hutGroundAt, standingHeight: home.standingHeight,
+  buildMat: home.buildMat, buildBed: home.buildBed, buildWell: home.buildWell, buildFishTrap: home.buildFishTrap,
+  refreshFishTrapVisual: home.refreshFishTrapVisual, buildCabinet: home.buildCabinet, buildChest: home.buildChest, saveStorage, storagesOf,
+  BUILDINGS, TOOLS, TOOL_ORDER, refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, get craftQueue() { return crafting.craftQueue; },
+  set craftQueue(value) { crafting.craftQueue = value; }, get activeBuild() { return crafting.activeBuild; }, queuedCraft: crafting.queuedCraft,
+  refundCost: crafting.refundCost, updateConstructionVisual: crafting.updateConstructionVisual, startLargeBuild: crafting.startLargeBuild,
+  refreshCraftPanel: crafting.refreshCraftPanel, toast, MAP_RANGE: minimap.MAP_RANGE, get mineSpots() { return mineSpots; },
+  set mineSpots(value) { mineSpots = value; }, refreshAllCracks, get pruneCuts() { return pruneCuts; }, set pruneCuts(value) { pruneCuts = value; },
+  get projectiles() { return hunting.projectiles; }, set projectiles(value) { hunting.projectiles = value; },
+  get thrownSpear() { return hunting.thrownSpear; }, set thrownSpear(value) { hunting.thrownSpear = value; }, projectileMesh: hunting.projectileMesh,
+  isNight, palmNuts, appleCrop: apples.appleCrop, isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree,
+  appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples, showAllWildApples: apples.showAllWildApples,
+  serializeFallenApples: apples.serializeFallenApples, restoreFallenApples: apples.restoreFallenApples, TORCH_SECONDS, setTorch, absHours,
+  barkCuts: felling.barkCuts, get deadwoodCut() { return felling.deadwoodCut; }, set deadwoodCut(value) { felling.deadwoodCut = value; },
+  deadwood: felling.deadwood, setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind,
+  refreshBarkPatch: felling.refreshBarkPatch, showReeds, farm, regrowCheck, pitWaterAmount: pits.pitWaterAmount, buildHole: pits.buildHole,
+  updatePlanted: pits.updatePlanted, clearStreamBeds: pits.clearStreamBeds, leadRivers: pits.leadRivers, forgetRivers: pits.forgetRivers,
+  showTrenches: pits.showTrenches, cleanupOverlappingPits: pits.cleanupOverlappingPits, resetGame, get leavingPage() { return leavingPage; },
+  set leavingPage(value) { leavingPage = value; }, get input() { return input; }, get camDist() { return camDist; },
+  set camDist(value) { camDist = value; }, get SWIM_ENTER_DEPTH() { return SWIM_ENTER_DEPTH; }, get climbing() { return climbing; },
+  get ownEyes() { return ownEyes; }, get session() { return session; }
 });
-
 /* ================= Restart =================
    The restart button sits at the top right. It always asks for
    confirmation first; cancelling leaves the running game untouched. */
@@ -14902,8 +9363,8 @@ var restartDialogOpen = false;
 function openRestartDialog() {
   /* Restarting would delete the save or desync the shared world;
      in multiplayer, leave the room first. */
-  if (typeof mp !== "undefined" && mp && mp.role) {
-    toast(mp.role === "guest"
+  if (session && session.mp && session.mp.role) {
+    toast(session.mp.role === "guest"
       ? "Als Gast kannst du nicht neu starten — dein eigener Spielstand bleibt, wie er ist. Trenne die Verbindung im Multiplayer-Dialog, um zurückzukehren."
       : "Im Multiplayer kannst du nicht neu starten. Beende zuerst das Multiplayer-Spiel im Multiplayer-Dialog.");
     return;
@@ -14923,7 +9384,7 @@ function closeRestartDialog() {
 }
 async function confirmRestart() {
   closeRestartDialog();
-  clearSave();
+  saving.clearSave();
   showLoading(35, "Neue Insel wird aufgebaut …");
   await loadStep(55, "Alles wird zurückgesetzt …");
   resetGame();
@@ -14933,10 +9394,10 @@ async function confirmRestart() {
   document.body.classList.remove("menuOpen");
   $("menuOverlay").classList.remove("open");
   $("endOverlay").classList.remove("open");
-  refreshSaveMenu(null);
-  saveGame("action");
+  saving.refreshSaveMenu(null);
+  saving.saveGame("action");
   toast("Neuer Versuch. Die Kokosnuss wartet schon — und deine Axt ist am Gürtel.");
-  flashSaveNote("Spielstand gelöscht");
+  saving.flashSaveNote("Spielstand gelöscht");
 }
 $("btnRestart").addEventListener("click", function () { openRestartDialog(); initAudio(); });
 $("btnRestartCancel").addEventListener("click", closeRestartDialog);
@@ -14946,444 +9407,31 @@ $("restartOverlay").addEventListener("click", function (e) {
 });
 $("btnResetSave").addEventListener("click", openRestartDialog);
 document.addEventListener("visibilitychange", function () {
-  if (document.visibilityState === "hidden") saveGame();
+  if (document.visibilityState === "hidden") saving.saveGame();
 });
-window.addEventListener("pagehide", function () { saveGame(); });
-window.addEventListener("beforeunload", function () { saveGame(); });
+window.addEventListener("pagehide", function () { saving.saveGame(); });
+window.addEventListener("beforeunload", function () { saving.saveGame(); });
 /* Browser "back" may revive the abandoned game from cache: start clean. */
 window.addEventListener("pageshow", function (e) {
   if (e.persisted && leavingPage) window.location.reload();
 });
 
-/* ================= Input ================= */
-var keys = {};
-window.addEventListener("keydown", function (e) {
-  if (bindingCapture) {
-    e.preventDefault();
-    if (!e.repeat) captureBinding(e.code);
-    return;
-  }
-  if (settingsOpen) {
-    keys[e.code] = false;
-    if (e.code === "Escape") toggleSettings(false);
-    return;
-  }
-  if (restartDialogOpen) {
-    if (e.code === "Escape") closeRestartDialog();
-    return;
-  }
-  if (helpOpen) {
-    /* Movement and shortcuts stay inert while reading the help. */
-    keys[e.code] = false;
-    if (e.code === "Escape" || e.key === "?") toggleHelp(false);
-    return;
-  }
-  var tag = e.target && e.target.tagName;
-  /* Esc leaves the logbook even from the notes field; every other
-     key typed into the notes is just text, never a game shortcut. */
-  if (S.logbookOpen && e.code === "Escape") { toggleLogbook(false); return; }
-  if (tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA") return;
-  if (e.key === "?") { toggleHelp(true); return; }
-  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) e.preventDefault();
-  if (e.repeat) return;
-  keys[e.code] = true;
-  /* Moving by keys alone autofocuses; while the mouse is captured
-     the keys are half of mouse steering and change nothing. */
-  if (!mouseCaptured() && (isBound("forward", e.code) || isBound("back", e.code) ||
-      isBound("left", e.code) || isBound("right", e.code) ||
-      ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(e.code) >= 0)) {
-    setInputMode("keyboardMove");
-  }
-  if (S.mode === "menu" && (e.code === "Enter" || e.code === "Space")) { startGame(); return; }
-  if (S.mode !== "playing") return;
-  if (e.code === "Escape" && typeof bowAim !== "undefined" && bowDrawing()) {
-    cancelBowDraw();
-    return;
-  }
-  if (findOpen()) {
-    if (e.code === "Escape" || e.code === "Enter" || e.code === "Space" ||
-        isBound("interact", e.code)) closeFind();
-    return;
-  }
-  if (openCabinet) {
-    if (e.code === "Escape" || isBound("interact", e.code)) closeStorage();
-    return;
-  }
-  if (S.inventoryOpen) {
-    if (e.code === "Escape" || isBound("inventory", e.code)) toggleInventory(false);
-    return;
-  }
-  if (S.logbookOpen) {
-    keys[e.code] = false;
-    if (e.code === "Escape" || isBound("logbook", e.code)) toggleLogbook(false);
-    return;
-  }
-  if (choiceMenuOpen()) {
-    /* Movement and tool keys stay inert while choosing; Esc/E
-       leaves the hole, number keys pick an enabled choice. */
-    keys[e.code] = false;
-    if (e.code === "Escape" || isBound("interact", e.code)) closeChoiceMenu();
-    else if (/^Digit[1-9]$/.test(e.code)) {
-      var run = menuChoices[Number(e.code.slice(5)) - 1];
-      if (run) { closeChoiceMenu(); run(); }
-    }
-    return;
-  }
-  if (S.buildOpen && (isBound("interact", e.code) || e.code === "Enter")) { e.preventDefault(); runBuildEntry(); }
-  else if (isBound("interact", e.code)) { holdPress("key"); interact(); armHold(); }
-  else if (isBound("choice", e.code)) openActionMenu();
-  else if (isBound("eat", e.code)) eat();
-  else if (isBound("drink", e.code)) { if (parts.chosen) parts.turn(); else vesselAction(); }
-  else if (isBound("rest", e.code)) toggleRest();
-  else if (isBound("crouch", e.code) && !S.swimming) lowerStance(1);
-  else if (isBound("prone", e.code)) lowerStance(2);
-  else if (isBound("torch", e.code)) toggleTorch();
-  else if (isBound("build", e.code)) toggleBuild();
-  else if (isBound("inventory", e.code)) toggleInventory(true);
-  else if (isBound("logbook", e.code)) toggleLogbook();
-  else if (isBound("map", e.code)) toggleMap();
-  else if (e.code === "Digit0") equipTool("hand", true);
-  else if (S.buildOpen && /^Digit[1-9]$/.test(e.code)) pickBuildEntry(Number(e.code.slice(5)) - 1);
-  else if (/^Digit[1-9]$/.test(e.code) && TOOL_ORDER[Number(e.code.slice(5)) - 1]) {
-    var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
-    if (S.tools[toolType]) takeTool(toolType);
-    else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
-      costText(TOOLS[toolType].cost) + ").");
-  }
-  else if (isBound("toolCycle", e.code)) {
-    var owned = TOOL_ORDER.filter(function (t) { return S.tools[t]; });
-    if (owned.length > 1) {
-      var current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
-      var next = owned[(owned.indexOf(current) + 1) % owned.length];
-      equipTool(next, true);
-    }
-  }
-  else if (isBound("jump", e.code)) jump();
-  else if (e.code === "Escape") {
-    if ((parts.chosen || siting) && !S.buildOpen && !$("minimap").classList.contains("expanded")) stopPlacing();
-    toggleBuild(false); toggleMap(false);
-  }
+var input = IA.PlayerInput.create({
+  holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, get softwareRenderer() { return softwareRenderer; }, isBound, atmosphere,
+  hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts, TOOLS, TOOL_ORDER, initAudio, noiseBurst,
+  sfx, get helpOpen() { return helpOpen; }, toggleHelp, get settingsOpen() { return settingsOpen; }, get bindingCapture() { return bindingCapture; },
+  captureBinding, toggleSettings, toggleInventory, toggleLogbook, costText, inDeepWater, equipTool, toast,
+  openBuildTab: buildMenu.openBuildTab, pickBuildEntry: buildMenu.pickBuildEntry, runBuildEntry: buildMenu.runBuildEntry,
+  get siting() { return siting; }, stopPlacing, takeTool,
+  drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap, zoomMap: minimap.zoomMap, get minimap() { return minimap; }, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick, refreshHUD,
+  bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim, startBowDraw: hunting.startBowDraw,
+  cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw, eat, closeFind, findOpen, toggleTorch,
+  endFishing: angling.endFishing, MOVES, get playerAction() { return playerAction; }, set playerAction(value) { playerAction = value; },
+  toggleBuild, get openCabinet() { return openCabinet; }, closeStorage, footing, get menuChoices() { return menus.menuChoices; },
+  choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu, closeChoiceMenu: menus.closeChoiceMenu, interact, startGame,
+  get restartDialogOpen() { return restartDialogOpen; }, openRestartDialog, closeRestartDialog, get camDist() { return camDist; },
+  set camDist(value) { camDist = value; }, vesselAction, toggleRest, standUp, get climbing() { return climbing; }, get ownEyes() { return ownEyes; }
 });
-window.addEventListener("keyup", function (e) {
-  keys[e.code] = false;
-  if (isBound("interact", e.code)) holdRelease("key");
-  if (isBound("interact", e.code) && typeof bowAim !== "undefined" &&
-      bowDrawing() && bowAim.source === "key") releaseBowDraw();
-});
-/* Without focus no keyup arrives; release everything. */
-window.addEventListener("blur", function () {
-  keys = {};
-  IA.HoldAction.releaseAll(holdState);
-  if (typeof bowAim !== "undefined") cancelBowDraw(true);
-});
-
-/* ================= Crouching and lying ================= */
-var stance = new IA.Stance();
-/** 1 crouches, 2 lies down; the same again gets up. */
-function lowerStance(want) {
-  if (S.mode !== "playing" || S.sleeping || climb || S.swimming || !S.grounded) return;
-  if (S.resting) { standUp(); return; }
-  if (stance.want === want) { getUp(); return; }
-  if (S.waterDepth > (want === 2 ? 0.25 : 0.6)) { toast("Dafür ist das Wasser hier zu tief."); return; }
-  if (playerAction && !MOVES[playerAction.type].upper) playerAction = null;
-  if (want === 2) { endFishing(); if (typeof bowAim !== "undefined") cancelBowDraw(true); }
-  stance.set(want);
-  noiseBurst(0.12, 700, 0.05);
-  refreshHUD();
-}
-function getUp() {
-  stance.set(0);
-  if (IA.Stance.needed(roomAbove()) > 0) toast("Hier ist es zu niedrig zum Aufstehen.");
-  refreshHUD();
-}
-/** Free height above the feet. */
-function roomAbove() {
-  var above = places.boxes.ceilingAt(S.px, S.pz, S.py + 0.3);
-  return above === null ? Infinity : above - S.py;
-}
-function stepStance(dt) {
-  if (S.swimming || climb || S.resting) { if (stance.low) { stance.reset(); refreshHUD(); } return; }
-  if (S.waterDepth > 0.6) stance.set(0);
-  else if (S.waterDepth > 0.25) stance.set(Math.min(stance.want, 1));
-  if (stance.want || stance.low) stance.step(dt, roomAbove());
-}
-
-function jump() {
-  if (typeof bowAim !== "undefined") cancelBowDraw(true);
-  if (climb) return;
-  if (S.resting) { standUp(); return; }
-  if (S.mode !== "playing" || S.sleeping) return;
-  if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
-  if (stance.low > 0) { getUp(); return; }
-  if (!S.grounded || (playerAction && !MOVES[playerAction.type].upper && playerAction.t < MOVES[playerAction.type].free)) return;
-  S.vy = 6.4 * footing.jump; S.grounded = false; S.pulled = false;
-  S.hopsOff = !!S.onStone;
-  hungerBy(0.25);
-  sfx.jump();
-}
-
-/* Look around by dragging, or without holding a button while the mouse is
-   captured (middle click). */
-var lookPointer = null, lookLast = { x: 0, y: 0 };
-var cvs = renderer.domElement;
-function look(dx, dy) {
-  S.yaw -= dx * 0.0052;
-  var eyes = ownEyes.on ||
-    (typeof bowAim !== "undefined" && (bowAim.draw.drawing || bowAim.share > 0.3));
-  S.pitch = clamp(S.pitch + dy * 0.0042, eyes ? -1.25 : -0.55, eyes ? 1.25 : 1.15);
-  if (typeof bowAim !== "undefined" && !bowAim.draw.drawing) bowAim.looked = true;
-}
-/* The player's wish; dialogs only suspend it. */
-var mouseWanted = false;
-function mouseCaptured() { return document.pointerLockElement === cvs; }
-function captureMouse() {
-  if (!cvs.requestPointerLock) return;
-  var asked = cvs.requestPointerLock();
-  /* Browsers refuse for a moment after Esc; dragging still works then. */
-  if (asked && asked.catch) asked.catch(function () { mouseWanted = false; });
-}
-function mouseNeeded() { return S.mode !== "playing" || document.body.classList.contains("dialogOpen"); }
-/** Dialogs get the mouse back; the last one closed returns it to looking. */
-function mouseFollowsDialogs() {
-  if (!mouseWanted) return;
-  /* Later, because one dialog may close only for the next to open. */
-  setTimeout(function () {
-    if (mouseNeeded()) { if (mouseCaptured()) document.exitPointerLock(); }
-    else if (mouseWanted && !mouseCaptured()) captureMouse();
-  }, 0);
-}
-/* mousedown, unlike pointerdown, also comes while another button is held. */
-cvs.addEventListener("mousedown", function (e) {
-  if (typeof bowAim !== "undefined" && bowDrawing() && e.button === 2) {
-    cancelBowDraw();
-    return;
-  }
-  if (e.button === 0 && typeof bowAim !== "undefined" && canBowAim()) {
-    setInputMode("mouseLook");
-    startBowDraw("mouse");
-    return;
-  }
-  if (e.button !== 1) return;
-  e.preventDefault();   // no scrolling mode of the browser
-  if (mouseCaptured()) { mouseWanted = false; document.exitPointerLock(); }
-  else if (!mouseNeeded()) { mouseWanted = true; lookPointer = null; captureMouse(); }
-});
-document.addEventListener("mouseup", function (e) {
-  if (e.button === 0 && typeof bowAim !== "undefined" &&
-      bowDrawing() && bowAim.source === "mouse") releaseBowDraw();
-});
-document.addEventListener("pointerlockchange", function () {
-  if (!mouseCaptured()) { if (!mouseNeeded()) mouseWanted = false; }   // Esc or another window
-  else if (mouseNeeded()) document.exitPointerLock();
-});
-document.addEventListener("mousemove", function (e) {
-  if (!mouseCaptured() || mouseNeeded()) return;
-  setInputMode("mouseLook");
-  /* Some browsers report one wild jump now and then. */
-  if (Math.abs(e.movementX) < 300 && Math.abs(e.movementY) < 300) look(e.movementX, e.movementY);
-});
-cvs.addEventListener("pointerdown", function (e) {
-  if (S.mode !== "playing" || mouseCaptured() || e.pointerType === "mouse" && e.button === 1) return;
-  setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
-  lookPointer = e.pointerId;
-  lookLast = { x: e.clientX, y: e.clientY };
-  cvs.setPointerCapture(e.pointerId);
-});
-cvs.addEventListener("pointermove", function (e) {
-  if (e.pointerId !== lookPointer || S.mode !== "playing") return;
-  setInputMode(e.pointerType === "mouse" ? "mouseLook" : "touch");
-  var dx = e.clientX - lookLast.x, dy = e.clientY - lookLast.y;
-  lookLast = { x: e.clientX, y: e.clientY };
-  look(dx, dy);
-});
-function endLook(e) { if (e.pointerId === lookPointer) lookPointer = null; }
-cvs.addEventListener("pointerup", endLook);
-cvs.addEventListener("pointercancel", endLook);
-cvs.addEventListener("wheel", function (e) {
-  setInputMode("mouseWheel");
-  camDist = clamp(camDist + Math.sign(e.deltaY) * 1.4, 6, 20);
-}, { passive: true });
-/* Any touch anywhere (buttons included) is touch steering. */
-document.addEventListener("pointerdown", function (e) {
-  if (e.pointerType === "touch") setInputMode("touch");
-}, true);
-document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-
-/* Gamepad: left stick walks, right stick looks, A acts (E), B
-   jumps, X opens the choice (G), Y eats, LB/RB cycle the tools.
-   Any gamepad activity switches to autofocus, like keys and touch. */
-var padVec = { x: 0, y: 0 }, padButtons = [];
-function pollGamepad(dt) {
-  padVec.x = 0; padVec.y = 0;
-  if (!navigator.getGamepads || S.mode !== "playing") { holdRelease("pad"); return; }
-  var pad = null, pads = navigator.getGamepads();
-  for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
-  if (!pad) { holdRelease("pad"); return; }
-  function axis(n) {
-    var v = pad.axes[n] || 0;
-    return Math.abs(v) < 0.18 ? 0 : v;
-  }
-  var lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
-  var pressed = pad.buttons.map(function (b) { return !!(b && b.pressed); });
-  if (lx || ly || rx || ry || pressed.some(Boolean)) setInputMode("gamepad");
-  if (document.body.classList.contains("dialogOpen")) {
-    holdRelease("pad"); padButtons = pressed; return;
-  }
-  padVec.x = lx; padVec.y = ly;
-  if (rx || ry) look(rx * dt * 430, ry * dt * 300);
-  function tapped(n) { return pressed[n] && !padButtons[n]; }
-  if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
-      canBowAim()) startBowDraw("pad");
-  else if (typeof bowAim !== "undefined" && !pressed[7] && bowDrawing() &&
-      bowAim.source === "pad") releaseBowDraw();
-  if (pressed[0]) holdPress("pad"); else holdRelease("pad");
-  if (tapped(0)) { interact(); armHold(); }
-  else if (tapped(1)) {
-    if (typeof bowAim !== "undefined" && bowDrawing()) cancelBowDraw();
-    else jump();
-  }
-  else if (tapped(2)) openActionMenu();
-  else if (tapped(3)) eat();
-  else if (tapped(4) || tapped(5)) {
-    var owned = TOOL_ORDER.filter(function (t) { return S.tools[t]; });
-    if (owned.length > 1) {
-      var current = inDeepWater() && S.tools.stowed ? S.tools.stowed : S.tools.equipped;
-      var step = tapped(5) ? 1 : owned.length - 1;
-      equipTool(owned[(owned.indexOf(current) + step) % owned.length], true);
-    }
-  }
-  padButtons = pressed;
-}
-
-/* Joystick. */
-var joyVec = { x: 0, y: 0 }, joyPointer = null;
-var joyEl = $("joy"), knobEl = $("joyKnob");
-function joyUpdate(e) {
-  var r = joyEl.getBoundingClientRect();
-  var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  var dx = e.clientX - cx, dy = e.clientY - cy;
-  var max = r.width / 2 - 8;
-  var len = Math.hypot(dx, dy);
-  if (len > max) { dx = dx / len * max; dy = dy / len * max; }
-  knobEl.style.transform = "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px))";
-  joyVec.x = dx / max; joyVec.y = dy / max;
-}
-joyEl.addEventListener("pointerdown", function (e) {
-  setInputMode("touch");
-  joyPointer = e.pointerId;
-  joyEl.setPointerCapture(e.pointerId);
-  joyUpdate(e);
-  e.preventDefault();
-});
-joyEl.addEventListener("pointermove", function (e) { if (e.pointerId === joyPointer) joyUpdate(e); });
-function joyEnd(e) {
-  if (e.pointerId !== joyPointer) return;
-  joyPointer = null; joyVec.x = 0; joyVec.y = 0;
-  knobEl.style.transform = "translate(-50%,-50%)";
-}
-joyEl.addEventListener("pointerup", joyEnd);
-joyEl.addEventListener("pointercancel", joyEnd);
-
-$("btnStart").addEventListener("click", startGame);
-$("btnMenuSettings").addEventListener("click", function () { initAudio(); toggleSettings(true); });
-$("btnContinue").addEventListener("click", function () {
-  initAudio();
-  $("endOverlay").classList.remove("open");
-  document.body.classList.remove("menuOpen");
-  S.mode = "playing";
-  player.position.set(S.px, S.py, S.pz);
-  updateChunkVisibility(S.px, S.pz);
-  refreshLocalGround(S.px, S.pz);
-  refreshHUD();
-  toast("Weiter geht es auf der Insel!");
-});
-$("btnAgain").addEventListener("click", function () {
-  openRestartDialog();
-  initAudio();
-});
-var btnActHandled = false;   // pointerdown acted; the click is spent
-$("btnAct").addEventListener("pointerdown", function (e) {
-  initAudio();
-  btnActHandled = true;
-  holdPress("touch");
-  if (typeof bowAim !== "undefined" && canBowAim() &&
-      S.nearAction && S.nearAction.kind === "shoot") {
-    startBowDraw("touch");   // the bow hold-draw, unchanged
-    IA.HoldAction.stop(holdState);
-  } else {
-    interact();
-    armHold();   // keeping the button down repeats the work
-  }
-  e.preventDefault();
-});
-["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
-  $("btnAct").addEventListener(ev, function () {
-    holdRelease("touch");
-    if (typeof bowAim !== "undefined" && bowDrawing() &&
-        bowAim.source === "touch") releaseBowDraw();
-  });
-});
-$("btnAct").addEventListener("click", function () {
-  initAudio();
-  if (btnActHandled) { btnActHandled = false; return; }
-  /* The hold already drew and loosed; the click after it is spent. */
-  if (typeof bowAim !== "undefined" &&
-      performance.now() - bowAim.releasedAt < 350) return;
-  interact();
-});
-$("btnTurn").addEventListener("click", function () { initAudio(); parts.turn(); });
-$("btnPart").addEventListener("click", function () { initAudio(); openBuildTab("parts"); });
-$("btnPartDone").addEventListener("click", function () { initAudio(); stopPlacing(); });
-$("btnDescend").addEventListener("click", function () { initAudio(); descendTree(); });
-$("btnMore").addEventListener("click", function () { initAudio(); openActionMenu(); });
-var diveTouch = false, riseTouch = false;
-[["btnDive", function (v) { diveTouch = v; }],
- ["btnRise", function (v) { riseTouch = v; }]].forEach(function (cfg) {
-  var el = $(cfg[0]);
-  if (!el) return;
-  el.addEventListener("pointerdown", function (e) { initAudio(); cfg[1](true); e.preventDefault(); });
-  ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
-    el.addEventListener(ev, function () { cfg[1](false); });
-  });
-});
-$("btnEat").addEventListener("click", function () { initAudio(); eat(); });
-$("btnJump").addEventListener("click", function () { initAudio(); jump(); });
-/* On a phone one button goes round: crouch, lie down, get up. */
-$("btnLow").addEventListener("click", function () { initAudio(); if (stance.want === 2) getUp(); else lowerStance(stance.want + 1); });
-$("btnRest").addEventListener("click", function () { initAudio(); toggleRest(); });
-$("btnPitClose").addEventListener("click", function () { closeChoiceMenu(); });
-$("pitOverlay").addEventListener("click", function (e) {
-  if (e.target === this) closeChoiceMenu();
-});
-$("btnBuildDo").addEventListener("click", function () { initAudio(); runBuildEntry(); });
-$("dim").addEventListener("click", function () { if (S.buildOpen) toggleBuild(false); });
-$("btnBuildClose").addEventListener("click", function () { toggleBuild(false); });
-$("btnStorageClose").addEventListener("click", function () { closeStorage(); });
-$("minimap").addEventListener("click", function (e) {
-  if (e.target.closest(".mapBtn")) return;
-  if (mapDragged) { mapDragged = false; return; }
-  mapClick(e);
-});
-$("btnMapClose").addEventListener("click", function (e) {
-  e.stopPropagation();
-  toggleMap(false);
-});
-$("btnMapIn").addEventListener("click", function (e) { e.stopPropagation(); zoomMap(1.6); });
-$("btnMapOut").addEventListener("click", function (e) { e.stopPropagation(); zoomMap(1 / 1.6); });
-$("btnWaypointClear").addEventListener("click", function (e) {
-  e.stopPropagation();
-  setWaypoint(null);
-  toast("Wegpunkt gelöscht.");
-});
-
-window.addEventListener("resize", function () {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  if (!softwareRenderer) atmosphere.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, window.innerWidth, window.innerHeight));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  drawMinimap();
-});
-
 /* ================= Day / night ================= */
 /* ================= Weather ================= */
 var weatherModel = new IA.WeatherModel(), weatherNow = weatherModel.at(0);
@@ -15400,7 +9448,7 @@ function updateWeather(dt) {
   if (S.mode === "playing") gustClock += dt;
   weatherNow.gust = IA.WindRules.gust(weatherNow, gustClock);
   if (!weatherNow.storm) S.announced.wind = false;
-  var wind = weatherNow.wind, blow = wind + weatherNow.gust * 0.6, hut = playerInHut();
+  var wind = weatherNow.wind, blow = wind + weatherNow.gust * 0.6, hut = home.playerInHut();
   windTime.value += dt * (0.75 + blow * 1.1);
   windForce.value = 0.55 + blow * 1.9;
   rainLight.copy(atmosphere.hemi.color).multiplyScalar(0.32 + atmosphere.hemi.intensity * 0.42);
@@ -15533,7 +9581,7 @@ function saltWaterHint() {
 }
 function drinkDirect(src) {
   if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
-  if (src && src.kind === "seep" && pitWaterAmount(src.hole) < 1) {
+  if (src && src.kind === "seep" && pits.pitWaterAmount(src.hole) < 1) {
     toast("Das Wasserloch ist fast leer — es füllt sich langsam wieder.");
     sfx.denied();
     return;
@@ -15541,10 +9589,10 @@ function drinkDirect(src) {
   beginAction("scoop", src && (src.kind === "well" || src.kind === "seep")
     ? { x: src.x, z: src.z, r: 1.0, height: 0.75 } : null, function () {
     if (src && src.kind === "seep") {
-      if (pitWaterAmount(src.hole) < 1) return;
+      if (pits.pitWaterAmount(src.hole) < 1) return;
       src.hole.water -= 1;
       src.hole.visualKey = "";
-      refreshHoleVisual(src.hole);
+      pits.refreshHoleVisual(src.hole);
     }
     S.thirst = clamp(S.thirst + 58, 0, 100);
     sfx.drink();
@@ -15554,7 +9602,7 @@ function drinkDirect(src) {
         ? "Du trinkst aus dem Wasserloch. Der Durst ist gelöscht."
         : "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.");
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 function fillVessel(src) {
@@ -15564,7 +9612,7 @@ function fillVessel(src) {
     return;
   }
   if (S.vessel.water >= 3) { toast("Dein Trinkgefäß ist schon voll (3/3)."); return; }
-  if (src && src.kind === "seep" && pitWaterAmount(src.hole) < 1) {
+  if (src && src.kind === "seep" && pits.pitWaterAmount(src.hole) < 1) {
     toast("Das Wasserloch ist fast leer — es füllt sich langsam wieder.");
     sfx.denied();
     return;
@@ -15573,11 +9621,11 @@ function fillVessel(src) {
     if (src && src.kind === "seep") {
       /* Only as many whole sips as the seep currently holds. */
       var sips = Math.min(3 - S.vessel.water,
-        Math.floor(pitWaterAmount(src.hole)));
+        Math.floor(pits.pitWaterAmount(src.hole)));
       if (sips < 1) return;
       src.hole.water -= sips;
       src.hole.visualKey = "";
-      refreshHoleVisual(src.hole);
+      pits.refreshHoleVisual(src.hole);
       S.vessel.water += sips;
     } else {
       S.vessel.water = 3;
@@ -15586,7 +9634,7 @@ function fillVessel(src) {
     toast("Trinkgefäß gefüllt (" + S.vessel.water +
       "/3 Schluck). Unterwegs mit Taste R daraus trinken.");
     refreshHUD();
-    saveGame("action");
+    saving.saveGame("action");
   });
 }
 function drinkFromVessel() {
@@ -15607,14 +9655,14 @@ function drinkFromVessel() {
   sfx.drink();
   toast("Ein Schluck aus dem Trinkgefäß. Noch " + S.vessel.water + "/3 übrig.");
   refreshHUD();
-  saveGame("action");
+  saving.saveGame("action");
 }
 function vesselAction() {
   if (S.mode !== "playing" || S.sleeping) return;
   var outcome = IA.DrinkRules.vesselOutcome(drinkContext());
   if (outcome === "standUp") { standUp(); return; }
   if (outcome === "craftVessel") {
-    if (S.inv.coconut >= 1) craftVessel();
+    if (S.inv.coconut >= 1) crafting.craftVessel();
     else {
       toggleBuild(true);
       toast("Für das Trinkgefäß brauchst du 1 Kokosnuss — ganz ohne Werkzeuge.");
@@ -15632,11 +9680,11 @@ var restMove = null;
 function sitDownAt(spot) {
   var on = spot && spot.ref && (spot.kind === "mat" || spot.kind === "bed"), x = S.px, z = S.pz;
   playerAction = null;
-  if (typeof stance !== "undefined" && stance) stance.reset();
+  if (input && input.stance) input.stance.reset();
   if (on) { x = spot.x; z = spot.z; }
   S.restingOn = spot ? spot.kind : "ground";
   S.restY = on ? (spot.ref.y != null ? spot.ref.y : groundH(x, z)) + (spot.kind === "bed" ? 0.88 : 0.09)
-    : standingHeight(x, z, S.py);
+    : home.standingHeight(x, z, S.py);
   restMove = { t: 0, leaving: false, asleep: 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z,
     face: S.face, turn: on ? IA.MathUtils.turn(S.face, spot.ref.rot) : 0 };
   S.resting = true;
@@ -15653,19 +9701,19 @@ function stepResting(dt) {
   var f = smooth(0.05, 1.05, m.t);
   if (m.leaving) f = smooth(0.35, IA.PlayerAnimation.STAND_TIME, m.t);
   S.px = lerp(m.fromX, m.x, f); S.pz = lerp(m.fromZ, m.z, f);
-  S.py = lerp(m.fromY, m.leaving ? standingHeight(m.x, m.z, m.fromY) : S.restY, f);
+  S.py = lerp(m.fromY, m.leaving ? home.standingHeight(m.x, m.z, m.fromY) : S.restY, f);
   if (!m.leaving) S.face = m.face + m.turn * smooth(0, 0.9, m.t);
   if (m.leaving && m.t >= IA.PlayerAnimation.STAND_TIME) endResting();
 }
 function endResting() {
   if (!S.resting) return;
   S.resting = false; S.restingOn = null; restMove = null;
-  S.py = standingHeight(S.px, S.pz, S.restY || 0);
+  S.py = home.standingHeight(S.px, S.pz, S.restY || 0);
   S.vy = 0; S.grounded = true;
   refreshHUD();
 }
 function toggleRest() {
-  if (S.mode !== "playing" || S.sleeping || climb) return;
+  if (S.mode !== "playing" || S.sleeping || climbing.climb) return;
   if (S.resting) { standUp(); return; }
   if (S.swimming) { toast("Im Wasser kannst du dich nicht hinsetzen."); return; }
   if (!S.grounded) return;
@@ -15694,647 +9742,27 @@ function standUp() {
 }
 
 /** Write markup only when it changed: the browser lays out every write again. */
-function setHtml(el, html) {
-  if (el.__html === html) return;
-  el.__html = html;
-  el.innerHTML = html;
-}
-function nearestInteract() {
-  /* One selection rule for every control mode: only what lies in
-     the forward sector around the control heading (mouse aim or
-     facing) can be meant, nearest the centre line first. Nothing
-     behind the player is ever selected. */
-  var heading = controlHeading();
-  function forward(x, z, r) {
-    return IA.ActionSector.inSectorRadius(S.px, S.pz, heading, x, z, 1e9, r || 0);
-  }
-  S.nearNode = null; S.nearTree = null; S.nearHole = null;
-  S.nearCabinet = nearestCabinet(3.4);
-  if (S.nearCabinet && !forward(S.nearCabinet.x, S.nearCabinet.z)) S.nearCabinet = null;
-  S.nearBoulder = nearestBoulder();
-  S.nearSleep = nearestSleepSpot();
-  S.nearReed = S.swimming || climb ? null : reedBeds.nearest(S.px, S.pz, REED_REACH);
-  if (S.nearReed && !forward(S.nearReed.x, S.nearReed.z)) S.nearReed = null;
-  S.nearHut = S.nearSleep && S.nearSleep.ref ? S.nearSleep.ref : null;
-  S.nearAction = null;
-  var i, dx, dz, d;
-  var bestNode = Infinity;
-  for (i = 0; i < nodes.length; i++) {
-    var n = nodes[i];
-    if (!n.available) continue;
-    if (n.tree && (n.tree.felled || n.tree.removed)) continue;
-    dx = n.x - S.px; dz = n.z - S.pz;
-    if (dx > 4 || dx < -4 || dz > 4 || dz < -4) continue;
-    /* A bare apple tree is just a tree again: climb or fell it. */
-    if (n.type === "apple" && applesLeft(n.tree) <= 0) continue;
-    d = Math.hypot(dx, dz);
-    if (d > 3.4) continue;
-    var nodeScore = IA.ActionSector.score(S.px, S.pz, heading, n.x, n.z, 0);
-    if (nodeScore < bestNode) { bestNode = nodeScore; S.nearNode = n; }
-  }
-  var bestHole = Infinity;
-  for (i = 0; i < holes.length; i++) {
-    /* A filled-in patch is no pit: no menu, no prompt, and it
-       does not block digging a new hole there. */
-    if (IA.PitRules.isPatch(holes[i])) continue;
-    dx = holes[i].x - S.px; dz = holes[i].z - S.pz;
-    d = Math.hypot(dx, dz);
-    if (d > 3.1) continue;
-    var holeScore = IA.ActionSector.score(S.px, S.pz, heading, holes[i].x, holes[i].z, 0.6);
-    if (holeScore < bestHole) { bestHole = holeScore; S.nearHole = holes[i]; }
-  }
-  var cellX = Math.floor(S.px / 40), cellZ = Math.floor(S.pz / 40);
-  var bestTree = 1e9;
-  for (var gx = cellX - 1; gx <= cellX + 1; gx++) {
-    for (var gz = cellZ - 1; gz <= cellZ + 1; gz++) {
-      var cell = treeGrid[gx + "," + gz];
-      if (!cell) continue;
-      for (i = 0; i < cell.length; i++) {
-        var tree = cell[i];
-        if (tree.felled) continue;
-        dx = tree.x - S.px; dz = tree.z - S.pz;
-        d = Math.hypot(dx, dz);
-        var reach = 3.3 + (tree.collider ? tree.collider.r * 0.55 : 0);
-        if (d > reach) continue;
-        var treeScore = IA.ActionSector.score(S.px, S.pz, heading, tree.x, tree.z,
-          tree.collider ? tree.collider.r : 0.3);
-        if (treeScore >= bestTree) continue;
-        bestTree = treeScore;
-        S.nearTree = tree;
-      }
-    }
-  }
-  var streamed = forestStreamer.nearestTree(S.px, S.pz, heading);
-  if (streamed && streamed.dist < bestTree) S.nearTree = streamed.tree;
-  var prompt = $("prompt"), actBtn = $("btnAct");
-  if (S.mode !== "playing" || S.sleeping || S.inventoryOpen || choiceMenuOpen()) {
-    prompt.classList.remove("show"); markerGoal.on = false;
-    hideActionSector();
-    actBtn.classList.remove("ready");
-    $("btnMore").style.display = "none";
-    $("btnDescend").style.display = "none";
-    return;
-  }
-  var act = null, wall = climbSpot(), windfall = S.swimming || climb ? null : nearestWindfall();
-  var hole = S.nearHole, find = S.swimming && !S.diving ? null : places.nearestFind(S.px, S.py, S.pz);
-  var door = S.swimming ? null : parts.nearestDoor(S.px, S.py, S.pz, heading);
-  var fresh = freshWaterNear();
-  var waterAct = IA.DrinkRules.contextAction(drinkContext(fresh));
-  var seaPickup = seaLife.nearestPickup(S.px, S.py, S.pz, S.diving ? 2.1 : 1.9, S.diving);
-  if (seaPickup && !forward(seaPickup.x, seaPickup.z)) seaPickup = null;
-  var foragePickup = S.swimming ? null : forage.nearestPickup(S.px, S.pz, 2.0);
-  if (foragePickup && !forward(foragePickup.x, foragePickup.z)) foragePickup = null;
-  var fallen = S.swimming || climb ? null : nearestFallenApple(2.3);
-  if (fallen && !forward(fallen.x, fallen.z)) fallen = null;
-  if (typeof bowAim !== "undefined" && bowAim.draw.drawing) {
-    act = { kind: "shoot", label: "Schießen",
-      prompt: "Loslassen — Pfeil abfeuern (" + (S.inv.arrow || 0) +
-        " Pfeile) · <b>Esc</b> — Bogen senken",
-      x: S.px, z: S.pz, markerScale: 1 };
-  } else if (openCabinet) {
-    act = { kind: "cabinet", cabinet: openCabinet, label: "Schließen",
-      prompt: STORAGE_WORDS[openCabinet.kind].name + " ist offen — <b>E</b> oder <b>Esc</b> schließt " + STORAGE_WORDS[openCabinet.kind].it + " wieder.",
-      x: openCabinet.x, z: openCabinet.z, markerScale: 1.8 };
-  } else if (S.resting) {
-    act = { kind: "stand", label: "Aufstehen",
-      prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
-      x: S.px, z: S.pz, markerScale: 1.6 };
-  } else if (climb) {
-    var palm = climb.tree && climb.tree.type === "palm";
-    var appleTree = climb.tree && climb.tree.type === "apple";
-    var nuts = palm ? nutsLeft(climb.tree) : 0;
-    var hanging = appleTree ? applesLeft(climb.tree) : 0;
-    var atCrown = (palm || appleTree) && climb.surface.atCrown;
-    act = palm ? { kind: "climbing",
-      label: atCrown && nuts === 0 ? "Keine reifen Nüsse" : "Kokosnüsse ernten",
-      x: S.px, z: S.pz, markerScale: 1,
-      prompt: climb.done ? "" : atCrown
-        ? (nuts > 0
-          ? "<b>E</b>: Kokosnüsse ernten (noch " + nuts + " reife) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl"
-          : "<b>E</b>: Keine reifen Kokosnüsse · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl")
-        : "<b>W</b>: Zur Krone klettern · <b>E</b>: Kokosnüsse ernten (erst in der Krone) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl" }
-    : appleTree ? { kind: "climbing",
-      label: atCrown && hanging === 0 ? "Keine Äpfel mehr" : "Äpfel ernten",
-      x: S.px, z: S.pz, markerScale: 1,
-      prompt: climb.done ? "" : atCrown
-        ? (hanging > 0
-          ? "<b>E</b>: Äpfel ernten (noch " + hanging + " oben, alle auf einmal) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl"
-          : "<b>E</b>: Keine Äpfel mehr an diesem Baum · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl")
-        : "<b>W</b>: Zur Krone klettern · <b>E</b>: Äpfel ernten (erst ganz oben in der Krone) · <b>S</b>: Hinunterklettern · <b>G</b>: Auswahl" }
-    : climb.surface.ladder ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, markerScale: 1,
-      prompt: climb.done ? "" : climb.surface.perched ? "Hier endet die Leiter. <b>G</b> — nächste Leiter ansetzen oder weiterklettern · <b>S</b> — hinunter"
-        : "<b>W</b>/<b>S</b> — auf der Leiter hinauf und hinunter · <b>E</b> — hinunterrutschen" }
-    : climb.surface.tree ? { kind: "climbing", label: "Rutschen", x: S.px, z: S.pz, markerScale: 1,
-      prompt: climb.done ? "" : (climb.surface.perched ? "In der Krone kannst du verschnaufen. " : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — um den Stamm, ") + "<b>E</b> — hinunterrutschen · <b>G</b> — Auswahl" }
-    : { kind: "climbing", label: "Loslassen", x: S.px, z: S.pz, markerScale: 1,
-      prompt: climb.fall || climb.done ? "" : "<b>W</b>/<b>S</b> — klettern, <b>A</b>/<b>D</b> — seitlich, <b>E</b> — loslassen" };
-  } else if (find) {
-    act = { kind: "find", find: find, label: find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
-      prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
-      x: S.px, z: S.pz, markerScale: 1 };
-  } else if (siting && !S.swimming) {
-    act = sitingAction();
-  } else if (parts.chosen && !S.swimming) {
-    act = placingAction();
-  } else if (door && !(parts.aimed && parts.aimed.piece.type !== "door")) {
-    /* With the hammer the piece looked at comes first, a door only when meant. */
-    act = { kind: "door", door: door, label: door.piece.open ? "Tür schließen" : "Tür öffnen",
-      prompt: "<b>E</b> — Tür " + (door.piece.open ? "schließen" : "öffnen"), x: S.px, z: S.pz, markerScale: 1 };
-  } else if (wall && wall.surface.ladder) {
-    act = { kind: "climb", spot: wall, label: wall.down ? "Hinuntersteigen" : "Hochsteigen", x: S.px, z: S.pz, markerScale: 1,
-      prompt: "<b>E</b> — Leiter " + (wall.down ? "hinuntersteigen" : "hochsteigen") };
-  } else if (wall && wall.safe) {
-    act = { kind: "climb", spot: wall, label: wall.down ? "Hinunterklettern" : "Klettern", x: S.px, z: S.pz, markerScale: 1,
-      prompt: "<b>E</b> — an den Ranken " + (wall.down ? "hinunterklettern" : "hochklettern") };
-  } else if (S.nearCabinet) {
-    var cabUsed = S.nearCabinet.storage.usedSlots();
-    act = { kind: "cabinet", cabinet: S.nearCabinet, label: STORAGE_WORDS[S.nearCabinet.kind].name + " öffnen",
-      prompt: "<b>E</b> — " + STORAGE_WORDS[S.nearCabinet.kind].name + " öffnen (" + cabUsed + "/" +
-        S.nearCabinet.storage.slots + " Fächer belegt)",
-      x: S.nearCabinet.x, z: S.nearCabinet.z, markerScale: S.nearCabinet.kind === "chest" ? 1.0 : 1.8 };
-  } else if (workshops.near("furnace") && !S.swimming) {
-    var furnaceHere = workshops.near("furnace");
-    var brickOpt = IA.BirchRules.recipeOption("brick", {
-      inv: S.inv, nearFurnace: true
-    });
-    var furnaceHot = S.playTime < furnaceHere.heatUntil;
-    act = { kind: "furnace", furnace: furnaceHere, label: "Ziegel brennen",
-      prompt: "<b>E</b> — Am Schmelzofen Ziegel brennen" +
-        (brickOpt.enabled
-          ? " (2 Lehm + " + (brickOpt.fuel === "coal" ? "1 Kohle = 2 Ziegel" : brickOpt.fuel === "charcoal" ? "1 Holzkohle = 3 Ziegel" : "1 Holz = 2 Ziegel") + ")"
-          : brickOpt.reason === "fuel"
-            ? " — dafür brauchst du 1 Holz, 1 Holzkohle oder 1 Kohle als Brennstoff"
-            : " — dafür brauchst du 2 Lehm (beim Graben nahe Wasser)") +
-        (furnaceHot ? " · Der Ofen glüht noch." : ""),
-      x: furnaceHere.x, z: furnaceHere.z, markerScale: 1.9 };
-  } else if (workshops.near("kiln") && !S.swimming) {
-    var kilnHere = workshops.near("kiln");
-    var charcoalOpt = IA.BirchRules.recipeOption("charcoal", {
-      inv: S.inv, nearKiln: true
-    });
-    act = { kind: "kiln", kiln: kilnHere, label: "Holzkohle köhlern",
-      prompt: "<b>E</b> — An der Köhlerei Holzkohle machen" +
-        (charcoalOpt.enabled
-          ? " (3 Holz = 2 Holzkohle, dauert eine Weile)"
-          : " — dafür brauchst du 3 Holz") +
-        (S.playTime < kilnHere.heatUntil ? " · Der Meiler raucht noch." : ""),
-      x: kilnHere.x, z: kilnHere.z, markerScale: 2.1 };
-  } else if (workshops.near("forge") && !S.swimming) {
-    var forgeHere = workshops.near("forge");
-    act = { kind: "forge", forge: forgeHere, label: "Schmiede öffnen",
-      prompt: "<b>E</b> — An der Schmiede Erz schmelzen und Metallteile schmieden" +
-        (S.playTime < forgeHere.heatUntil ? " · Die Esse glüht noch." : "") +
-        " (Rezepte im Menü Versorgung)",
-      x: forgeHere.x, z: forgeHere.z, markerScale: 2.2 };
-  } else if (workshops.near("smokehouse") && !S.swimming) {
-    var smokeHere = workshops.near("smokehouse");
-    act = { kind: "smokehouse", smokehouse: smokeHere, label: "Räucherofen öffnen",
-      prompt: "<b>E</b> — Am Räucherofen Fisch, Fleisch und Krebse räuchern" +
-        (S.playTime < smokeHere.heatUntil ? " · Es raucht noch aus dem Schornstein." : "") +
-        " (Rezepte im Menü Versorgung)",
-      x: smokeHere.x, z: smokeHere.z, markerScale: 2.0 };
-  } else if (workshops.near("saltPan") && !S.swimming) {
-    var panHere = workshops.near("saltPan");
-    var saltOpt = IA.BirchRules.recipeOption("salt", craftContext());
-    act = { kind: "saltPan", saltPan: panHere, label: "Salz sieden",
-      prompt: "<b>E</b> — An der Salzsiedepfanne Salz sieden" +
-        (saltOpt.enabled
-          ? " (Meerwasser + " + (saltOpt.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") + " = 2 Salz)"
-          : saltOpt.reason === "sea"
-            ? " — hier gibt es kein Meerwasser, die Pfanne muss nahe am Meer stehen"
-            : " — dafür brauchst du 1 Holz oder 1 Holzkohle") +
-        (S.playTime < panHere.heatUntil ? " · Die Pfanne dampft noch." : "") +
-        " · <b>G</b> — Fisch und Fleisch salzen",
-      x: panHere.x, z: panHere.z, markerScale: 2.0 };
-  } else if (nearFishTrap()) {
-    var trapNear = nearFishTrap();
-    IA.FishTrapRules.advance(trapNear, absHours());
-    refreshFishTrapVisual(trapNear);
-    var trapTotal = IA.FishTrapRules.totalCatch(trapNear);
-    act = { kind: "fishTrap", trap: trapNear,
-      label: trapTotal > 0 ? "Reuse leeren" : "Fischreuse",
-      prompt: IA.FishTrapRules.isBroken(trapNear)
-        ? "<b>E</b> — Fischreuse: Das Geflecht ist abgenutzt und fängt nichts mehr. <b>G</b> — mit 2 Schilf und 1 Ast reparieren oder einpacken"
-        : trapTotal > 0
-          ? "<b>E</b> — Fischreuse leeren (" + trapTotal +
-            (trapTotal > 1 ? " Stück drin" : " Stück drin") +
-            ") · <b>G</b> — reparieren oder einpacken"
-          : "<b>E</b> — Fischreuse: noch leer, sie fischt weiter. <b>G</b> — reparieren oder einpacken",
-      x: trapNear.x, z: trapNear.z, markerScale: 1.0 };
-  } else if (S.tools.hammer && S.tools.equipped === "hammer" &&
-      S.nearNode && S.nearNode.type === "stone" &&
-      (!S.nearBoulder || IA.ActionSector.score(S.px, S.pz, heading, S.nearNode.x, S.nearNode.z, 0) <=
-        IA.ActionSector.score(S.px, S.pz, heading, S.nearBoulder.x, S.nearBoulder.z, S.nearBoulder.s * 0.92))) {
-    act = { kind: "smashStonePile", node: S.nearNode, label: "Steinhaufen zertrümmern",
-      prompt: "<b>E</b> — Steinhaufen mit dem Hammer zertrümmern",
-      x: S.nearNode.x, z: S.nearNode.z, markerScale: 0.72 };
-  } else if (S.nearBoulder) {
-    var bd = S.nearBoulder;
-    if (S.tools.hammer && S.tools.equipped === "hammer") {
-      act = { kind: "smash", boulder: bd, label: "Zertrümmern",
-        prompt: "<b>E</b> — Felsen mit dem Hammer zertrümmern (noch " +
-          bd.hitsLeft + (bd.hitsLeft === 1 ? " Schlag" : " Schläge") +
-          ", je 1–3 Stein)",
-        x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
-    } else if (S.tools.hammer && !S.swimming) {
-      act = { kind: "equipHammer", boulder: bd, label: "Hammer ausrüsten",
-        prompt: "<b>3</b> — Hammer ausrüsten, dann den Felsen zertrümmern",
-        x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
-    } else {
-      act = { kind: "info", boulder: bd, label: "Felsen",
-        prompt: "<b>3</b> — Hammer ausrüsten, dann den Felsen zertrümmern",
-        info: "Rüste den Hammer aus (Taste 3), dann kannst du große Felsen zertrümmern.",
-        x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
-    }
-  } else if (thrownSpear && thrownSpear.stuck &&
-      Math.hypot(thrownSpear.x - S.px, thrownSpear.z - S.pz) < 3.2) {
-    act = { kind: "retrieveSpear", label: "Speer aufheben",
-      prompt: "<b>E</b> — Speer wieder aufheben",
-      x: thrownSpear.x, z: thrownSpear.z, markerScale: 0.8 };
-  } else if (stuckArrowNear() && !S.swimming && !climb) {
-    var stuckArrow = stuckArrowNear();
-    act = { kind: "retrieveArrow", arrow: stuckArrow, label: "Pfeil aufheben",
-      prompt: "<b>E</b> — Pfeil wieder aufheben",
-      x: stuckArrow.x, z: stuckArrow.z, markerScale: 0.7 };
-  } else if (rockFaceHere()) {
-    var face = rockFaceHere();
-    var spotHere = IA.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
-    var tiredHere = spotHere && IA.MiningRules.exhausted(spotHere, absHours());
-    act = { kind: "mine", face: face, label: "Felsen abbauen",
-      prompt: tiredHere
-        ? "<b>E</b> — Felsen abbauen (diese Stelle ist ausgelaugt und erholt sich erst in ein paar Tagen) · <b>G</b> — andere Aktion"
-        : "<b>E</b> — Felsen abbauen: Stein und seltene Funde aus der Felswand · <b>G</b> — andere Aktion",
-      x: face.x, z: face.z, markerScale: 1.1 };
-  } else if (S.nearSleep) {
-    act = { kind: "sleep", spot: S.nearSleep,
-      label: "Schlafen",
-      prompt: "<b>E</b> — " + S.nearSleep.label +
-        " schlafen: Wie lange möchtest du schlafen?",
-      x: S.nearSleep.x, z: S.nearSleep.z, markerScale: 2.2 };
-  } else if (parts.aimed) {
-    act = { kind: "part", hit: parts.aimed, label: "Bauteil",
-      prompt: "<b>E</b> — " + partName(parts.aimed.piece) + ": ausbauen oder abreißen · <b>3</b> — weiterbauen", x: S.px, z: S.pz, markerScale: 1 };
-  } else if (fallen) {
-    act = { kind: "fallenApple", apple: fallen, label: "Apfel aufheben",
-      prompt: "<b>E</b> — Apfel aufheben",
-      x: fallen.x, z: fallen.z, markerScale: 0.55 };
-  } else if (hole && isPlantedAppleHole(hole) && hole.stage === "tree" &&
-      holeAgeDays(hole) >= IA.PitRules.fruitInfo("apple").matureDays) {
-    var own = plantedAppleTree(hole);
-    var ownLeft = applesLeft(own), ownSpot = plantedClimbSpot(hole);
-    if (ownLeft > appleReserve(own)) {
-      act = { kind: "shakeApples", tree: own, label: "Baum schütteln",
-        prompt: "<b>E</b> — Deinen Apfelbaum schütteln (noch " + ownLeft +
-          " Äpfel oben, ein paar fallen herunter)",
-        x: hole.x, z: hole.z, markerScale: 1.5 };
-    } else if (ownLeft > 0 && ownSpot && S.tools.equipped === "hand") {
-      act = { kind: "climb", spot: ownSpot, label: "Hochklettern",
-        prompt: "Die restlichen " + ownLeft + " Äpfel sitzen zu fest zum " +
-          "Schütteln — <b>E</b> — hochklettern und oben alle ernten",
-        x: hole.x, z: hole.z, markerScale: 1.5 };
-    } else if (ownLeft > 0) {
-      act = { kind: "choose", label: "Aktion wählen",
-        prompt: "Die restlichen " + ownLeft + " Äpfel sitzen zu fest zum " +
-          "Schütteln — <b>G</b> — hochklettern und oben alle ernten",
-        x: hole.x, z: hole.z, markerScale: 1.5 };
-    } else {
-      act = { kind: "info", hole: hole, label: "Dein Apfelbaum",
-        prompt: "Dein Apfelbaum trägt gerade keine Äpfel — sie wachsen " +
-          "über die nächsten Tage nach.",
-        info: "Dein Apfelbaum trägt gerade keine Äpfel. Gepflückte Äpfel " +
-          "wachsen über die nächsten Tage nach.",
-        x: hole.x, z: hole.z, markerScale: 1.5 };
-    }
-  } else if (hole && holeFruitReady(hole)) {
-    var harvestType = hole.fruit || "apple";
-    act = { kind: "harvest", hole: hole,
-      label: ITEMS[harvestType].plural + " ernten",
-      prompt: "<b>E</b> — " + ITEMS[harvestType].plural + " ernten",
-      x: hole.x, z: hole.z, markerScale: 1.5 };
-  } else if (hole && hole.plantedAt == null) {
-    /* Neutral prompt only: the choices appear in the pit menu. */
-    act = { kind: "pitMenu", hole: hole, label: "Aktion wählen",
-      prompt: "<b>E</b> — " + (hole.water != null ? "Wasserloch" : "Loch") +
-        ": Aktion wählen",
-      x: hole.x, z: hole.z, markerScale: 1.3 };
-  } else if (fishing.phase === "bite") {
-    act = { kind: "reel", label: "Jetzt einholen!",
-      prompt: "<b>E</b> — Es beißt! Jetzt schnell einholen!",
-      x: fishing.x, z: fishing.z, markerScale: 0.8 };
-  } else if (fishing.phase === "waiting" || fishing.phase === "casting") {
-    var seenFish = seaLife.visibleFishNear(fishing.x, fishing.z, 6.5);
-    act = { kind: "reel", label: "Einholen",
-      prompt: fishing.phase === "casting"
-        ? "Angel fliegt …"
-        : (seenFish.count > 0
-          ? "Fische sind beim Schwimmer — warte auf den Biss. <b>E</b> holt die Angel ein."
-          : "Ruhiges Wasser beim Schwimmer. <b>E</b> holt die Angel ein — bei sichtbaren Fischen beißt es öfter."),
-      x: fishing.x, z: fishing.z, markerScale: 0.8 };
-  } else if (seaPickup) {
-    var seaLabel = ITEMS[seaPickup.type].label;
-    act = { kind: "seaPickup", pickup: seaPickup,
-      label: seaPickup.type === "fish" ? "Fisch fangen" : "Aufnehmen",
-      prompt: "<b>E</b> — " + seaLabel +
-        (seaPickup.type === "fish" ? " fangen" : " aufnehmen"),
-      x: seaPickup.x, z: seaPickup.z, markerScale: 0.55 };
-  } else if (foragePickup) {
-    var forageLabel = ITEMS[foragePickup.type].label;
-    act = { kind: "foragePickup", pickup: foragePickup, label: "Pflücken",
-      prompt: "<b>E</b> — " + forageLabel + " pflücken" +
-        (foragePickup.type === "flyAgaric" ? " (giftig — nicht essen!)" : ""),
-      x: foragePickup.x, z: foragePickup.z, markerScale: 0.55 };
-  } else if (S.nearReed && ((S.tools.knife && S.tools.equipped === "knife") ||
-      (S.tools.sickle && S.tools.equipped === "sickle"))) {
-    act = { kind: "cutReed", clump: S.nearReed, label: "Schilf schneiden",
-      prompt: S.tools.equipped === "sickle"
-        ? "<b>E</b> — Schilf mit der Sichel schneiden (mehr Ertrag)"
-        : "<b>E</b> — Schilf schneiden",
-      x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 };
-  } else if (S.diving) {
-    act = { kind: "diveSearch", label: "Am Grund suchen",
-      prompt: "<b>E</b> — am Grund suchen. Sichtbare Muscheln, Seesterne und Krebse findest du fast sicher, sonst nur selten etwas. <b>Leertaste</b> — auftauchen.",
-      x: S.px, z: S.pz, markerScale: 1.1 };
-  } else if (windfall && (!S.nearTree || windfall.reach < Math.hypot(S.nearTree.x - S.px, S.nearTree.z - S.pz) - 0.6)) {
-    var withSaw = S.tools.saw && S.tools.equipped === "saw";
-    var withAxe = S.tools.axe && S.tools.equipped === "axe";
-    var canCut = withSaw || withAxe;
-    act = { kind: canCut ? "cutUp" : "equipSaw", windfall: windfall, tree: windfall.tree,
-      label: canCut ? (withSaw ? "Sägen" : "Zerlegen") : "Säge ausrüsten",
-      x: windfall.x, z: windfall.z, markerScale: 0.9,
-      prompt: canCut
-        ? "<b>E</b> — " + windfall.label + (withSaw ? " sägen" : " zerlegen") +
-          " (noch " + windfall.left + (windfall.left === 1 ? " Stück" : " Stücke") +
-          (withSaw ? ")" : "; Säge <b>6</b> gibt mehr Holz)")
-        : "<b>6</b> — Säge ausrüsten (oder Axt <b>1</b>), dann den liegenden Stamm zerlegen" };
-  } else if (S.nearNode && S.nearNode.type === "apple") {
-    var appleTarget = S.nearNode.tree;
-    var hangingLeft = applesLeft(appleTarget);
-    var trunkSpot = treeClimbSpot(appleTarget);
-    if (hangingLeft > appleReserve(appleTarget)) {
-      act = { kind: "shakeApples", tree: appleTarget, label: "Baum schütteln",
-        prompt: "<b>E</b> — Apfelbaum schütteln (noch " + hangingLeft +
-          " Äpfel oben, ein paar fallen herunter)",
-        x: S.nearNode.x, z: S.nearNode.z, markerScale: 1.1 };
-    } else if (trunkSpot && S.tools.equipped === "hand") {
-      act = { kind: "climb", spot: trunkSpot, label: "Hochklettern",
-        prompt: "Die restlichen " + hangingLeft + " Äpfel sitzen zu fest " +
-          "zum Schütteln — <b>E</b> — hochklettern und oben alle ernten",
-        x: S.nearNode.x, z: S.nearNode.z, markerScale: 1.1 };
-    } else {
-      act = { kind: "choose", label: "Aktion wählen",
-        prompt: "Die restlichen " + hangingLeft + " Äpfel sitzen zu fest " +
-          "zum Schütteln — <b>G</b> — hochklettern und oben alle ernten",
-        x: S.nearNode.x, z: S.nearNode.z, markerScale: 1.1 };
-    }
-  } else if (S.nearNode) {
-    var item = ITEMS[S.nearNode.type];
-    act = { kind: "collect", node: S.nearNode,
-      label: item.verb === "pflücken" ? "Pflücken" : "Sammeln",
-      prompt: "<b>E</b> — " + item.label + " " + item.verb,
-      x: S.nearNode.x, z: S.nearNode.z,
-      markerScale: S.nearNode.type === "berry" ? 1.25 : 0.72 };
-  } else if (S.nearTree) {
-    /* The hand decides: the axe fells, the empty hand climbs, with any other
-       tool one has to choose. */
-    var t = S.nearTree, trunk = treeClimbSpot(t);
-    if (S.tools.machete && S.tools.equipped === "machete") {
-      var pruneN = pruneLeft(t);
-      act = pruneN >= 1
-        ? { kind: "prune", tree: t, label: "Äste abschneiden",
-            prompt: "<b>E</b> — " + t.label + ": Äste mit der Machete abschneiden (noch " +
-              pruneN + " Mal, Baum bleibt stehen)",
-            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 }
-        : { kind: "info", tree: t, label: t.label,
-            prompt: t.label + " ist ausgelichtet — die Äste wachsen in ein paar Tagen nach.",
-            info: "Dieser Baum ist ausgelichtet. Die Äste wachsen in ein paar Tagen nach.",
-            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    } else if (isBirch(t) && S.tools.knife && S.tools.equipped === "knife") {
-      var strips = barkStripsLeft(t);
-      act = strips >= 1
-        ? { kind: "cutBark", tree: t, label: "Rinde schneiden",
-            prompt: "<b>E</b> — " + t.label + ": Birkenrinde schneiden (noch " +
-              strips + (strips === 1 ? " Streifen" : " Streifen") + ")",
-            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 }
-        : { kind: "info", tree: t, label: t.label,
-            prompt: t.label + " ist abgeschält — die Rinde wächst in wenigen Tagen nach.",
-            info: "Diese Birke ist abgeschält. Die Rinde wächst in wenigen Tagen nach.",
-            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    } else if (isGiantTree(t) && S.tools.bandsaw && S.tools.equipped === "bandsaw") {
-      act = { kind: "chop", tree: t, label: "Mit Bandsäge fällen",
-        prompt: "<b>E</b> — " + t.label + " mit der Bandsäge fällen (noch " +
-          Math.max(1, Math.ceil(t.hp / IA.GiantTreeRules.BANDSAW_DAMAGE)) +
-          " Durchgänge, viel Ausdauer)",
-        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    } else if (isGiantTree(t) &&
-        ["axe", "saw", "machete"].indexOf(S.tools.equipped) >= 0) {
-      act = { kind: "giantInfo", tree: t, label: t.label,
-        prompt: t.label + " ist ein uralter Riese — viel zu dick für " +
-          TOOLS[S.tools.equipped].label + ". Nur die Bandsäge kommt durch " +
-          "(<b>Q</b> durchwechseln). <b>E</b> für Details.",
-        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    } else if (S.tools.axe && S.tools.equipped === "axe") {
-      act = { kind: "chop", tree: t, label: "Fällen",
-        prompt: "<b>E</b> — " + t.label + " fällen (noch " + t.hp +
-          (t.hp === 1 ? " Schlag" : " Schläge") + ")",
-        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    } else if (trunk && S.tools.equipped === "hand") {
-      act = { kind: "climb", spot: trunk, label: climbTitle(t), prompt: "<b>E</b> — " + t.label + (trunk.surface.gear ? ": " + climbTitle(t) : " hochklettern"),
-        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    } else if (trunk) {
-      act = { kind: "choose", label: "Aktion wählen", prompt: "<b>E</b> — " + t.label + ": Aktion wählen",
-        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    } else if (S.tools.axe && !S.swimming) {
-      act = { kind: "equipAxe", tree: t, label: "Axt ausrüsten",
-        prompt: "<b>1</b> — Axt ausrüsten, dann " + t.label + " fällen",
-        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    } else {
-      act = { kind: "craftAxe", tree: t, label: "Axt herstellen",
-        prompt: "Für diesen Baum brauchst du eine Axt (Taste <b>B</b>).",
-        x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-    }
-  } else if (hole) {
-    var age = holeAgeDays(hole);
-    var fruitInfo = holeFruitInfo(hole);
-    var info = age < fruitInfo.matureDays
-      ? fruitInfo.ownLabel + " wächst. " +
-        ITEMS[hole.fruit || "apple"].plural + " trägt " +
-        fruitInfo.pronoun +
-        " in " + Math.max(1, Math.ceil(fruitInfo.matureDays - age)) + " Tagen."
-      : isPlantedAppleHole(hole)
-        ? fruitInfo.ownLabel + " trägt gerade keine Äpfel — sie wachsen " +
-          "über die nächsten Tage nach. Schütteln bringt ein paar " +
-          "herunter, oben in der Krone erntest du alle übrigen."
-        : fruitInfo.ownLabel + " trägt " +
-          (fruitInfo.regrowHours > 24 ? "in 2 Tagen" : "morgen") +
-          " wieder " + ITEMS[hole.fruit || "apple"].plural + ".";
-    act = { kind: "info", hole: hole, label: fruitInfo.treeLabel,
-      prompt: info, info: info, x: hole.x, z: hole.z, markerScale: 1.5 };
-  } else if (nearCampfire()) {
-    var fire = nearCampfire();
-    var glueOpt = IA.BirchRules.recipeOption("birchGlue", {
-      inv: S.inv, nearFire: true
-    });
-    /* One dish possible: E makes it. Several: E asks which. */
-    var meals = IA.CookRules.possible(S.inv).filter(function (type) { return !IA.CookRules.needsPan(type) || S.inv.pan > 0; })
-      .concat(S.inv.flour >= 2 ? ["bread"] : []);
-    if (meals.length > 1) {
-      act = { kind: "choose", cooking: true, label: "Kochen", prompt: "<b>E</b> — Am Lagerfeuer grillen und kochen",
-        x: fire.x, z: fire.z, markerScale: 1.6 };
-    } else if (meals.length) {
-      act = { kind: "bake", meal: meals[0], label: IA.Catalogs.recipes[meals[0]].label,
-        prompt: "<b>E</b> — Am Lagerfeuer " + (meals[0] === "bread" ? "Brot backen (2 Mehl)" : IA.CookRules.DISHES[meals[0]].title),
-        x: fire.x, z: fire.z, markerScale: 1.6 };
-    } else act = { kind: "glue", label: "Birkenkleber",
-      prompt: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen" +
-        (glueOpt.enabled ? " (2 Birkenrinde im Tongefäß)"
-          : glueOpt.reason === "vessel" ? " — dafür brauchst du ein Tongefäß aus 3 Lehm"
-          : " — dafür brauchst du 2 Birkenrinde"),
-      x: fire.x, z: fire.z, markerScale: 1.6 };
-  } else if ((S.inv.fishTrap || 0) > 0 && S.tools.equipped === "hand" &&
-      !S.swimming && fishTrapSpot().valid) {
-    var trapSpotHere = fishTrapSpot();
-    act = { kind: "placeFishTrap", label: "Reuse auslegen",
-      prompt: "<b>E</b> — Fischreuse hier im Flachwasser auslegen" +
-        (trapSpotHere.quality > 1.2
-          ? ". Da sind Fische zu sehen — gute Stelle!"
-          : trapSpotHere.habitat === "sea"
-            ? ". Im Meer fängt sie Fische und Krebse."
-            : ". Sie fängt dann von selbst Fische."),
-      x: trapSpotHere.x, z: trapSpotHere.z, markerScale: 0.9 };
-  } else if (castSpot()) {
-    var castSeen = seaLife.visibleFishNear(
-      S.px + Math.sin(controlHeading()) * 10, S.pz + Math.cos(controlHeading()) * 10, 7);
-    act = { kind: "cast", label: "Angel auswerfen",
-      prompt: "<b>E</b> — Angel auswerfen" + (castSeen.count > 0
-        ? ". Da sind Fische im Wasser — gute Stelle!"
-        : ". Keine Fische zu sehen — hier beißt es seltener."),
-      x: S.px + Math.sin(controlHeading()) * 9, z: S.pz + Math.cos(controlHeading()) * 9,
-      markerScale: 0.9 };
-  } else if (waterAct === "fill") {
-    act = { kind: "fill", src: fresh, label: "Gefäß füllen",
-      prompt: "<b>E</b> — Trinkgefäß " + fresh.label + " füllen",
-      x: fresh.x, z: fresh.z, markerScale: 1.7 };
-  } else if (waterAct === "drink") {
-    act = { kind: "drink", src: fresh, label: "Trinken",
-      prompt: "<b>E</b> — " + fresh.label + " trinken" +
-        (S.vessel.owned && S.vessel.water < 3
-          ? " · <b>R</b> — Trinkgefäß füllen" : ""),
-      x: fresh.x, z: fresh.z, markerScale: 1.7 };
-  } else if (wall) {
-    act = { kind: "climb", spot: wall, label: "Klettern", x: S.px, z: S.pz, markerScale: 1, prompt: "<b>E</b> — Felswand hochklettern (Absturzgefahr!)" };
-  } else if (waterAct === "saltDrink") {
-    /* Neutral drink action only: no seawater hint until the player
-       actually selects it (see saltWaterHint). */
-    act = { kind: "saltDrink", label: "Trinken",
-      prompt: "<b>E</b> — trinken",
-      x: S.px, z: S.pz, markerScale: 1.7 };
-  } else if (S.swimming) {
-    act = { kind: "info", label: "Tauchen",
-      prompt: "<b>C</b> gedrückt halten — tauchen und am Grund Muscheln, Seesterne und Krebse suchen. <b>Leertaste</b> — auftauchen.",
-      info: "Halte C gedrückt, um zu tauchen. Achte auf deine Luft!",
-      x: S.px, z: S.pz, markerScale: 1.4 };
-  } else if (S.tools.bow && S.tools.equipped === "bow" && !S.swimming) {
-    act = { kind: "shoot", label: "Zielen",
-      prompt: "<b>E</b> halten — Bogen spannen und zielen (" +
-        (S.inv.arrow || 0) + " Pfeile). Loslassen schießt.",
-      x: S.px, z: S.pz, markerScale: 1 };
-  } else if (S.tools.spear && S.tools.equipped === "spear" && !S.swimming && !thrownSpear) {
-    var prey = nearestAnimal(2.8, true);
-    act = prey
-      ? { kind: "thrustSpear", animal: prey, label: "Zustoßen",
-          prompt: "<b>E</b> — mit dem Speer zustoßen",
-          x: (prey.brain || prey).x, z: (prey.brain || prey).z, markerScale: 0.9 }
-      : (function () {
-          var game = IA.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), "spear", gameAround());
-          return game
-            ? { kind: "throwSpear", label: "Speer werfen",
-                prompt: "<b>E</b> — Speer werfen: " + GAME_NAMES[game.kind] + ", " +
-                  Math.round(Math.hypot(game.x - S.px, game.z - S.pz)) + " m",
-                x: game.x, z: game.z, markerScale: 1.1 }
-            : { kind: "throwSpear", label: "Speer werfen",
-                prompt: "<b>E</b> — Speer werfen (danach wieder aufheben). Zielen mit der Blickrichtung.",
-                x: S.px, z: S.pz, markerScale: 1 };
-        })();
-  } else if (S.tools.trowel && S.tools.equipped === "trowel" && !S.swimming) {
-    var small = digSpot("trowel");
-    act = { kind: "trowelDig", label: "Klein graben",
-      prompt: "<b>E</b> — mit der Handschaufel klein graben (Lehm suchen, wenig Ausdauer; großes Loch nur mit Schaufel <b>2</b>)",
-      x: small.x, z: small.z, markerScale: 0.45 };
-  } else if (S.tools.shovel && S.tools.equipped === "shovel") {
-    var spot = digSpot();
-    var digReason = digBlockReason(spot);
-    act = digReason
-      ? { kind: "info", label: "Graben", prompt: digReason, info: digReason,
-          x: spot.x, z: spot.z, markerScale: 1.05 }
-      : { kind: "dig", label: "Graben",
-          prompt: "<b>E</b> — Loch graben · <b>2</b> — Graben ziehen",
-          x: spot.x, z: spot.z, markerScale: 1.05 };
-  }
-  if (S.nearReed && (!act || act.kind === "fill" || act.kind === "drink")) {
-    /* Reeds stand where one drinks: mention them, but leave the water first. */
-    var reedHint = S.tools.knife ? "<b>5</b> — Messer nehmen und Schilf schneiden" : "Schilf: zum Schneiden brauchst du ein Messer (Taste <b>B</b>)";
-    if (act) act.prompt += " · " + reedHint;
-    else act = { kind: S.tools.knife ? "equipKnife" : "craftKnife", label: S.tools.knife ? "Messer nehmen" : "Messer herstellen", prompt: reedHint,
-      x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 };
-  }
-  /* Whoever mows a path is not stopped by every tree beside it; G still offers the rest. */
-  var grassSpot = !act || ["choose", "climb", "equipAxe", "equipHammer", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
-  if (grassSpot) act = { kind: "cutGrass", spot: grassSpot, label: "Gras schneiden",
-    prompt: "<b>E</b> — hohes Gras " +
-      (S.tools.equipped === "sickle" ? "mit der Sichel" :
-       S.tools.equipped === "machete" ? "mit der Machete" :
-       S.tools.equipped === "scythe" ? "mit der Sense" : "mit dem Messer") +
-      " schneiden (Grasbüschel sammeln, Weg wird frei)",
-    x: grassSpot.x, z: grassSpot.z, markerScale: grassSpot.r };
-  act = huntAction(act) || fieldAction(act) || act;
-  act = trenchAction(act) || act;
-  act = frogAction(act, forward) || act;
-  /* The sector is the truth about where E acts: a target outside it
-     is no target, however near it stands. Sleeping where one stands
-     and reeling in a cast line stay exempt - both happen here, not
-     over there. With no act left, E swings into empty air. */
-  if (act && ["sleep", "reel", "climbing", "stand"].indexOf(act.kind) < 0 &&
-      !forward(act.x, act.z, act.kind === "smash" && act.boulder ? act.boulder.s * 0.92 : 0)) {
-    act = null;
-  }
-  S.nearAction = act;
-  updateActionSector(act, windfall);
-  var climbChoice = !!(act && act.kind === "climbing" && climb &&
-    (climb.surface.tree || climb.surface.ladder) && !climb.done && !climb.pick);
-  var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "saltPan" || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
-  $("btnMore").style.display = more ? "" : "none";
-  /* Descending gets its own touch button; jump/rest make room for it. */
-  $("btnDescend").style.display = climbChoice ? "flex" : "none";
-  $("btnJump").style.display = climb ? "none" : "";
-  $("btnRest").style.display = climb ? "none" : "";
-  if (act) {
-    setHtml(prompt, act.prompt + (more && !climbChoice ? " · <b>G</b> — andere Aktion" : ""));
-    prompt.classList.toggle("show", !!act.prompt);
-    setHtml(actBtn, act.label + " <small>E</small>");
-    actBtn.classList.add("ready");
-    /* Autofocus marker: a small quiet dot at the selected target.
-       With the mouse the centre dot aims instead, so no marker.
-       Nothing to point at where the player already stands. */
-    markerGoal.on = Math.hypot(act.x - S.px, act.z - S.pz) > 0.35;
-    markerGoal.x = act.x; markerGoal.z = act.z;
-    markerGoal.y = act.kind === "sleep" && act.spot.ref
-      ? act.spot.ref.floorY + 0.15
-      : act.kind === "reel" || act.kind === "cast"
-        ? waterLevelAt(act.x, act.z) + 0.07 : null;
-  } else {
-    prompt.classList.remove("show");
-    setHtml(actBtn, (S.tools.equipped === "shovel" && S.tools.shovel ? "Graben" : "Sammeln") + " <small>E</small>");
-    actBtn.classList.remove("ready");
-    markerGoal.on = false;
-  }
-}
-
-/* Walk to a spot in short steps, so no thin wall is ever jumped over. */
+var prompt = IA.InteractionPrompt.create({
+  waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
+  updateActionSector, places, S, get holes() { return holes; }, workshops, parts, craftContext: home.craftContext,
+  refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap, fishTrapSpot: home.fishTrapSpot, STORAGE_WORDS, TOOLS,
+  nearCampfire: crafting.nearCampfire, partName, placingAction, sitingAction, get siting() { return siting; }, get mineSpots() { return mineSpots; }, rockFaceHere, pruneLeft,
+  get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, GAME_NAMES: hunting.GAME_NAMES,
+  gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, nutsLeft,
+  isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
+  appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, frogAction, fishing: angling.fishing, castSpot: angling.castSpot,
+  get openCabinet() { return openCabinet; }, nearestCabinet, absHours, nearestWindfall: felling.nearestWindfall,
+  nearestBoulder: felling.nearestBoulder, barkStripsLeft: felling.barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree,
+  holeAgeDays: pits.holeAgeDays, holeFruitInfo: pits.holeFruitInfo, holeFruitReady: pits.holeFruitReady, digSpot: pits.digSpot,
+  digBlockReason: pits.digBlockReason, trenchAction: pits.trenchAction, choiceMenuOpen: menus.choiceMenuOpen, actionsHere: menus.actionsHere,
+  nearestSleepSpot, freshWaterNear, drinkContext, get climbing() { return climbing; }
+});
 /* Trees and stones on the hill above do not matter down here. */
+/* Walk to a spot in short steps, so no thin wall is ever jumped over. */
 function moveInCave(toX, toZ) {
   var x = S.px, z = S.pz, steps = Math.max(1, Math.ceil(Math.hypot(toX - x, toZ - z) / 0.15)), dx = (toX - x) / steps, dz = (toZ - z) / steps;
   for (var i = 0; i < steps; i++) {
-    var at = places.resolve(x + dx, z + dz, S.py, 0.42, stance.height);
+    var at = places.resolve(x + dx, z + dz, S.py, 0.42, input.stance.height);
     x = at.x; z = at.z;
   }
   return { x: x, z: z };
@@ -16351,11 +9779,11 @@ function movePlayer(toX, toZ, dt) {
     var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42, S.py);
     if (at.depth > depth) { depth = at.depth; soft = at.soft; }
     at = forestStreamer.collide(at.x, at.z);
-    at = collideHutWalls(at.x, at.z);
-    at = places.resolve(at.x, at.z, S.py, 0.42, stance.height);
+    at = home.collideHutWalls(at.x, at.z);
+    at = places.resolve(at.x, at.z, S.py, 0.42, input.stance.height);
     at = vineRocks.resolve(at.x, at.z, S.py, 0.42);
-    at = rockArches.resolve(at.x, at.z, S.py, 0.42, stance.height);
-    at = crags.resolve(at.x, at.z, S.py, 0.42, stance.height, { x: x, z: z });
+    at = rockArches.resolve(at.x, at.z, S.py, 0.42, input.stance.height);
+    at = crags.resolve(at.x, at.z, S.py, 0.42, input.stance.height, { x: x, z: z });
     logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, S.py, 0.35, S.swimming ? 1.2 : 1.7); });
     x = at.x; z = at.z;
   }
@@ -16412,11 +9840,11 @@ function animateWorld(dt, tNow) {
     x: S.px, y: S.py, z: S.pz, face: S.face,
     swimming: S.swimming, diving: S.diving
   });
-  pondLife.update(dt, { x: S.px, z: S.pz, speed: S.speedNow, noise: stance.noise }, S.hour, absHours());
+  pondLife.update(dt, { x: S.px, z: S.pz, speed: S.speedNow, noise: input.stance.noise }, S.hour, absHours());
   wildlife.update(dt, tNow, {
     x: S.px, y: S.py, z: S.pz, speed: S.speedNow, swimming: S.swimming,
     /* Tall grass hides whoever keeps low in it. */
-    noise: stance.noise * (stance.low > 0.8 && grassHold > 0.3 ? 0.65 : 1)
+    noise: input.stance.noise * (input.stance.low > 0.8 && grassHold > 0.3 ? 0.65 : 1)
   });
 }
 var shakingTrees = new Set(), shakingBoulders = new Set();
@@ -16449,10 +9877,10 @@ function shakeTrees(dt, tNow) {
     }
   });
   /* A shaken planted apple tree sways around its root. */
-  shakingHoles.forEach(function (hole) {
+  apples.shakingHoles.forEach(function (hole) {
     if (!hole.shake || !hole.stageGroup) {
       if (hole.stageGroup) hole.stageGroup.rotation.set(0, 0, 0);
-      shakingHoles.delete(hole);
+      apples.shakingHoles.delete(hole);
       return;
     }
     hole.shake = Math.max(0, hole.shake - dt * 1.5);
@@ -16461,14 +9889,14 @@ function shakeTrees(dt, tNow) {
     hole.stageGroup.rotation.x = Math.cos(tNow * 26 + hole.z) * 0.025 * sway;
     if (hole.shake === 0) {
       hole.stageGroup.rotation.set(0, 0, 0);
-      shakingHoles.delete(hole);
+      apples.shakingHoles.delete(hole);
     }
   });
 }
 /** Roofs, cabinet doors and fires; boulders shudder after a hammer hit. */
 function animateBuildings(dt, tNow) {
   /* Roof fades when standing inside a hut so the camera stays clear. */
-  var insideHut = playerInHut();
+  var insideHut = home.playerInHut();
   huts.forEach(function (h) {
     var target = h === insideHut ? 0.16 : 1;
     if (Math.abs(h.roofFade - target) > 0.01) {
@@ -16526,9 +9954,9 @@ function animateBuildings(dt, tNow) {
     var nightBoost = isNight() ? 1.0 : 0.45;
     fire.light.intensity = 29 * flicker * nightBoost;
   });
-  updateCooking(dt);
+  crafting.updateCooking(dt);
   workshops.update();
-  updateFishTraps(dt);
+  home.updateFishTraps(dt);
 }
 /** Gathered things grow back after a while. */
 var regrowWait = 0;
@@ -16555,12 +9983,12 @@ function refreshSurroundings(dt) {
     updateChunkVisibility(camera.position.x, camera.position.z);
     updateBoulderVisibility(camera.position.x, camera.position.z);
     updateDistantDetail(camera.position.x, camera.position.z);
-    updateFelledVisibility(camera.position.x, camera.position.z);
-    deadwood.update(S.px, S.pz, false);
+    felling.updateFelledVisibility(camera.position.x, camera.position.z);
+    felling.deadwood.update(S.px, S.pz, false);
   }
   updateGrass();
-  updatePitCutouts(false);
-  runTrenches(dt);
+  pits.updatePitCutouts(false);
+  pits.runTrenches(dt);
   forestStreamer.step();
   followLocalGround(S.px, S.pz);
 }
@@ -16578,7 +10006,7 @@ function showBuildSpot(dt) {
   /* It is made for the ground below it, so once the player stands still it is made anew. */
   if (!preview || preview.key !== key || preview.floor !== spot.y || preview.rest > 0.12) {
     if (preview) preview.ghost.dispose();
-    var ghost = buildingGhost(key, spot.x, spot.z, rot, spot.y);
+    var ghost = crafting.buildingGhost(key, spot.x, spot.z, rot, spot.y);
     preview = { key: key, ghost: ghost, x: spot.x, z: spot.z, rot: rot, floor: spot.y, rest: 0,
       lift: spot.y != null ? 0 : ghost.group.position.y - groundH(spot.x, spot.z) };
   }
@@ -16592,7 +10020,7 @@ function showBuildSpot(dt) {
 function advanceDay(dt) {
   var timeEvents = IA.TimeSystem.advance(S, dt);
   if (timeEvents.newDay) {
-    updatePlanted();
+    pits.updatePlanted();
     regrowCheck();
   }
   if (timeEvents.survivedNight) {
@@ -16621,7 +10049,7 @@ function discoverSights(dt) {
         toast("Entdeckt: " + lm.name + "! (" + foundLandmarks() + "/" + SIGHTS.length + ") — im Logbuch eingetragen (L).");
         sfx.fanfare();
         refreshHUD();
-        saveGame("action");
+        saving.saveGame("action");
       }
     });
   }
@@ -16629,12 +10057,12 @@ function discoverSights(dt) {
 /** Where keys and joystick point: x to the right, z ahead. */
 function wishedDirection() {
   var x = 0, z = 0;
-  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !S.logbookOpen && !findOpen() && !choiceMenuOpen()) {
-    if (held("forward") || keys.ArrowUp) z += 1;
-    if (held("back") || keys.ArrowDown) z -= 1;
-    if (held("right") || keys.ArrowRight) x += 1;
-    if (held("left") || keys.ArrowLeft) x -= 1;
-    x += joyVec.x + padVec.x; z -= joyVec.y + padVec.y;
+  if (!S.sleeping && !openCabinet && !S.inventoryOpen && !S.logbookOpen && !findOpen() && !menus.choiceMenuOpen()) {
+    if (held("forward") || input.keys.ArrowUp) z += 1;
+    if (held("back") || input.keys.ArrowDown) z -= 1;
+    if (held("right") || input.keys.ArrowRight) x += 1;
+    if (held("left") || input.keys.ArrowLeft) x -= 1;
+    x += input.joyVec.x + input.padVec.x; z -= input.joyVec.y + input.padVec.y;
   }
   return { x: x, z: z };
 }
@@ -16659,11 +10087,11 @@ function walk(dt) {
   if (playerAction && !MOVES[playerAction.type].upper) { ix = 0; iz = 0; ilen = 0; }
   if (ilen > 1) { ix /= ilen; iz /= ilen; ilen = 1; }
   if (S.resting && ilen > 0.05) { standUp(); ix = 0; iz = 0; ilen = 0; }
-  stepStance(dt);
+  input.stepStance(dt);
   /* Whoever starts to run gets up from a crouch; on the belly there is no running. */
-  if (stance.want === 1 && ilen > 0.05 && sprintHeld()) getUp();
-  var wantSprint = !(typeof bowAim !== "undefined" && bowAim.draw.drawing) &&
-    stance.low < 0.3 && (sprintHeld() || ilen > 0.92 && (joyPointer != null || Math.hypot(padVec.x, padVec.y) > 0.92));
+  if (input.stance.want === 1 && ilen > 0.05 && sprintHeld()) input.getUp();
+  var wantSprint = !(hunting && hunting.bowAim.draw.drawing) &&
+    input.stance.low < 0.3 && (sprintHeld() || ilen > 0.92 && (input.joyPointer != null || Math.hypot(input.padVec.x, input.padVec.y) > 0.92));
   wadeThroughGrass(dt, ilen > 0.05, wantSprint);
   sinkIn(dt, ilen > 0.05);
   var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && IA.TallGrass.canSprint(grassHold) && footing.canSprint;
@@ -16674,7 +10102,7 @@ function walk(dt) {
   if (S.stamina > 42) S.announced.stamina = false;
   /* On cave floors, stairs and decks the terrain does not count. */
   var onFloor = places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null || S.onStone;
-  var gHeight = onFloor ? standingHeight(S.px, S.pz, S.py) : groundH(S.px, S.pz);
+  var gHeight = onFloor ? home.standingHeight(S.px, S.pz, S.py) : groundH(S.px, S.pz);
   var wLevel = waterLevelAt(S.px, S.pz);
   var depth = onFloor ? Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight) : waterDepthAt(S.px, S.pz);
   updateSwimState(depth);
@@ -16685,9 +10113,9 @@ function walk(dt) {
   if (S.swimming) speed *= S.diving ? 0.38 : 0.42;
   else if (S.wading) speed *= 0.58;
   /* The grass holds back in proportion to how thick it stands; mown paths are free. */
-  speed *= IA.TallGrass.pace(grassHold) * stance.pace * footing.pace;
+  speed *= IA.TallGrass.pace(grassHold) * input.stance.pace * footing.pace;
   /* A drawn bow is carried slowly and carefully. */
-  if (typeof bowAim !== "undefined" && bowAim.draw.drawing) speed *= 0.35;
+  if (hunting && hunting.bowAim.draw.drawing) speed *= 0.35;
   var force = S.resting ? 0 : windHold();
   S.speedNow = speed;
 
@@ -16761,8 +10189,8 @@ function walk(dt) {
 /** Force of the wind on the player, 0..1. */
 function windHold() {
   if (!weatherNow.gust) return 0;
-  return weatherNow.gust * stance.wind * IA.WindRules.exposure({
-    inside: !!playerInHut() || !!places.inside(S.px, S.pz, S.py),
+  return weatherNow.gust * input.stance.wind * IA.WindRules.exposure({
+    inside: !!home.playerInHut() || !!places.inside(S.px, S.pz, S.py),
     diving: S.diving, swimming: S.swimming, woods: canopyHere
   });
 }
@@ -16780,7 +10208,7 @@ function blowAlong(way, dt) {
   var x = S.px + push.x, z = S.pz + push.z;
   if (S.grounded && !S.swimming) {
     var len = Math.hypot(push.x, push.z);
-    var ahead = standingHeight(S.px + push.x / len * 0.8, S.pz + push.z / len * 0.8, S.py) - S.py;
+    var ahead = home.standingHeight(S.px + push.x / len * 0.8, S.pz + push.z / len * 0.8, S.py) - S.py;
     if (Math.abs(ahead) > 0.7 || waterDepthAt(x, z) > waterDepthAt(S.px, S.pz) && waterDepthAt(x, z) > 0.4) return;
   }
   var pace = S.speedNow, to = movePlayer(x, z, dt);
@@ -16795,13 +10223,13 @@ function blowAlong(way, dt) {
 function settleBody(dt, tNow) {
   var fatalFall = false;
   landedWith = 0;
-  var gHeight = standingHeight(S.px, S.pz, S.py), stoneTop = stoneFloorAt(S.px, S.pz, S.py);
+  var gHeight = home.standingHeight(S.px, S.pz, S.py), stoneTop = stoneFloorAt(S.px, S.pz, S.py);
   var wLevel = waterLevelAt(S.px, S.pz);
   // A hut floor above the water keeps the player dry inside.
   var depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
   updateSwimState(depth);
   var floorY = S.swimming ? wLevel - 0.95 : gHeight;
-  if (S.grounded || S.swimming) fallFrom = null;
+  if (S.grounded || S.swimming) climbing.fallFrom = null;
   if (S.resting) {
     S.vy = 0; S.grounded = true; S.swimming = false; S.wading = false;
     S.diving = false; S.breath = 100;
@@ -16821,7 +10249,7 @@ function settleBody(dt, tNow) {
       S.py = floorY; S.vy = 0; S.grounded = true;
       landedWith = impact;
       noiseBurst(0.07, 320, 0.12);
-      if (!S.swimming && fallFrom !== null) fatalFall = climbHurt(fallFrom - S.py);
+      if (!S.swimming && climbing.fallFrom !== null) fatalFall = climbing.climbHurt(climbing.fallFrom - S.py);
       else if (!S.swimming && impact > 14) {
         var fallDamage = Math.min(45, (impact - 14) * 2.6);
         S.health = clamp(S.health - fallDamage, 0, 100);
@@ -16837,8 +10265,8 @@ function settleBody(dt, tNow) {
        the player to the surface. Breath drains while the head is
        under water and refills at the surface; empty breath forces
        surfacing and hurts until the player can breathe again. */
-    var diveHeld = !!(held("crouch") || keys.ControlLeft || keys.ControlRight || diveTouch);
-    var riseHeld = !!(held("jump") || riseTouch || S.risePulse > 0);
+    var diveHeld = !!(held("crouch") || input.keys.ControlLeft || input.keys.ControlRight || input.diveTouch);
+    var riseHeld = !!(held("jump") || input.riseTouch || S.risePulse > 0);
     if (S.risePulse > 0) S.risePulse -= dt;
     var minY = gHeight + 0.35;
     var targetVy;
@@ -16876,7 +10304,7 @@ function settleBody(dt, tNow) {
       S.breath = clamp(S.breath + dt * 34, 0, 100);
       if (S.breath > 40) S.announced.breath = false;
     }
-  } else if (gHeight < S.py - (S.onStone ? 0.3 : 1.35) && !playerInHut()) {
+  } else if (gHeight < S.py - (S.onStone ? 0.3 : 1.35) && !home.playerInHut()) {
     // Walked off a ledge or cliff edge: fall instead of snapping down.
     S.grounded = false;
     S.vy = Math.min(S.vy, -0.5);
@@ -16902,8 +10330,8 @@ function survive(dt, sprint) {
   var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
     sprinting: sprint,
     nearFire: nearFire,
-    climbing: !!climb && !climb.resting,
-    sheltered: !!playerInHut() || !!parts.roofed(S.px, S.pz, S.py) || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
+    climbing: !!climbing.climb && !climbing.climb.resting,
+    sheltered: !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py) || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
   });
   if (survivalFlags.starving) toast("Du verhungerst! Iss etwas, schnell!");
   if (survivalFlags.thirsty) toast("Du verdurstest! Trinke an Fluss, See oder Brunnen!");
@@ -16921,7 +10349,7 @@ function showWarning() {
     S.thirst < 18 ? "Du hast großen Durst! Trinke an Fluss, See oder Brunnen." :
     S.hunger < 18 ? "Du hast einen Riesenhunger!" :
     S.stamina < 15 ? "Du bist erschöpft — ruhe dich aus oder setze dich hin (X)." : "";
-  if (text) setHtml(warn, text);
+  if (text) prompt.setHtml(warn, text);
   warn.classList.toggle("show", !!text);
 }
 function deathReason(fell) {
@@ -16931,525 +10359,53 @@ function deathReason(fell) {
   if (S.breath <= 0 && S.diving) return "Unter Wasser ist dir die Luft ausgegangen. Tauche rechtzeitig mit der Leertaste auf.";
   return "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und unter einem Dach schläfst du sicher bis zum Morgen.";
 }
-/* ================= Climbing =================
-   Rules and surfaces live in climbing.js and vine-rocks.js. climb.fall is the
-   tumble down a rock face; off a tower the player simply drops. */
-var climb = null, fallFrom = null;
-var slopeWorld = {
-  ground: function (x, z) {
-    var h = groundH(x, z), rock = crags.topAt(x, z);
-    return rock === null ? h : Math.max(h, rock);
-  }
-};
-/** What could be climbed from here: { surface, safe, down } or null. */
-function climbSpot() {
-  if (climb || S.diving || !S.grounded && !S.swimming || S.resting) return null;
-  var ladders = S.swimming ? null : IA.TreeGear.LadderWay.find(rockLadders(), wallAtLadder, S.px, S.py, S.pz);
-  if (ladders) return ladders;
-  var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
-  var spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
-  if (spot || raisedFloorAt(S.px, S.pz, S.py) !== null || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
-  var face = IA.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
-  return face ? { surface: face, safe: false, down: false } : null;
-}
-/* ================= Ladders and ropes on trees =================
-   What is put up lives in tree-gear.js, by tree. Taking a ladder down or
-   losing the tree gives the thing back. */
-var gearModels = IA.TreeGear.models(THREE), gearGroups = {}, gearMine = {};
-var gearBook = new IA.TreeGear.GearBook(function (id, entry) {
-  if (gearGroups[id]) {
-    scene.remove(gearGroups[id]);
-    gearGroups[id].traverse(function (m) { if (m.geometry) m.geometry.dispose(); });
-    delete gearGroups[id];
-  }
-  if (entry.at) scene.add(gearGroups[id] = gearModels[entry.kind](entry.at));
+var climbing = IA.PlayerClimbing.create(THREE, {
+  clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, forestStreamer, treeRegistry,
+  player, vineRocks, raisedFloorAt, get crags() { return crags; }, controlHeading, places, S, get holes() { return holes; },
+  standingHeight: home.standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip, nutsLeft, pickNut,
+  isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, appleKeyOf: apples.appleKeyOf,
+  applesLeft: apples.applesLeft, pickAllApples: apples.pickAllApples, get playerAction() { return playerAction; },
+  set playerAction(value) { playerAction = value; }, absHours, felledKey: felling.felledKey, treePartsOf: felling.treePartsOf,
+  choiceMenuOpen: menus.choiceMenuOpen, openChoiceMenu: menus.openChoiceMenu, menuChoiceButton: menus.menuChoiceButton, saveGame: saving.saveGame,
+  get weatherNow() { return weatherNow; }, movePlayer, wishedDirection, get landedWith() { return landedWith; },
+  set landedWith(value) { landedWith = value; }, get session() { return session; }
 });
-function gearKey(tree) { return tree.gearKey || (tree.planted ? appleKeyOf(tree) : felledKey(tree)); }
-/** Is the tree of this key no longer standing? */
-function gearTreeGone(key) {
-  if (key[0] === "w") return false;   // on rock
-  if (key[0] === "r") { var tree = treeRegistry[key.slice(1)]; return !tree || tree.felled || !!tree.removed; }
-  if (key[0] === "s") return forestStreamer.felled.has(key.slice(1));
-  return !holes.some(function (h) { return h.stage === "tree" && isPlantedAppleHole(h) && appleKeyOf(plantedAppleTree(h)) === key; });
-}
-function checkTreeGear() {
-  gearBook.pieces().forEach(function (e) {
-    if (!gearTreeGone(e.tree) || climb && climb.tree && gearKey(climb.tree) === e.tree) return;
-    var id = e.kind + ":" + e.tree;
-    gearBook.set(e.tree, e.kind, null, absHours());
-    /* Among several players only the owner gets it back. */
-    if (mp.role && !gearMine[id]) return;
-    gainGear(e.kind);
-    toast(e.kind === "ladder" ? "Der Baum steht nicht mehr — du hast deine Leiter wieder." : "Der Baum steht nicht mehr — du hast dein Seil wieder.");
-  });
-}
-function gainGear(kind) { S.inv[kind] = (S.inv[kind] || 0) + 1; bumpChip(kind); refreshHUD(); }
-function putGear(tree, kind, at, text) {
-  S.inv[kind]--;
-  gearMine[kind + ":" + gearKey(tree)] = true;
-  gearBook.set(gearKey(tree), kind, at, absHours());
-  noiseBurst(0.12, kind === "rope" ? 2400 : 520, 0.2);
-  toast(text);
-  refreshHUD(); saveGame("action");
-}
-function takeGear(tree, kind, text) {
-  if (!gearBook.get(gearKey(tree), kind)) return;
-  gearBook.set(gearKey(tree), kind, null, absHours());
-  gainGear(kind);
-  noiseBurst(0.10, 700, 0.16);
-  toast(text);
-  saveGame("action");
-}
-/** Where the ladder would stand on the player's side of the trunk, or null. */
-function ladderPlace(tree, trunk) {
-  var foot = trunk.axis(0), rope = gearBook.get(gearKey(tree), "rope");
-  /* Preferably below the rope, else on the side of the player. */
-  var a = rope ? rope.a : Math.atan2(S.pz - foot.z, S.px - foot.x), turns = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
-  /* On a slope the foot may only find hold a little to the side. */
-  for (var i = 0; i < turns.length; i++) {
-    var at = IA.TreeGear.ladderAt(trunk, a + turns[i], groundH);
-    if (at && waterDepthAt(at.x, at.z) < 0.5) return at;
-  }
-  return null;
-}
-function leanLadder(tree, trunk) {
-  var at = S.inv.ladder > 0 && !gearBook.get(gearKey(tree), "ladder") && ladderPlace(tree, trunk);
-  if (at) putGear(tree, "ladder", at, "Die Leiter lehnt am Baum. Mit leerer Hand und E steigst du hinauf.");
-}
-/** From the ground: put up or take down a ladder. spot: from treeClimbSpot. */
-function gearChoices(tree, spot) {
-  if (gearBook.get(gearKey(tree), "ladder")) return [{ icon: ICONS.ladder, title: "Leiter abnehmen", desc: "Du nimmst sie wieder mit.", enabled: true,
-    run: function () { takeGear(tree, "ladder", "Leiter abgenommen."); } }];
-  if (!spot || !(S.inv.ladder > 0)) return [];
-  var fits = !!ladderPlace(tree, spot.surface.trunk);
-  return [{ icon: ICONS.ladder, title: "Leiter anlehnen", enabled: fits,
-    desc: fits ? "Auf dieser Seite an den Stamm. Damit steigst du doppelt so schnell hinauf und wirst kaum müde." : "Hier findet die Leiter keinen Halt — versuche es von einer anderen Seite.",
-    run: function () { leanLadder(tree, spot.surface.trunk); } }];
-}
-/** Up in the crown: tie a rope or untie it. */
-function ropeChoice() {
-  var tree = climb.tree, surface = climb.surface, key = gearKey(tree), up = surface.atCrown;
-  if (gearBook.get(key, "rope")) return { icon: ICONS.rope, title: "Seil lösen", enabled: up,
-    desc: up ? "Du nimmst das Seil wieder mit und kletterst am Stamm hinunter." : "Erst oben in der Krone, beim Knoten.",
-    run: function () { takeGear(tree, "rope", "Seil gelöst."); surface.gear = gearBook.on(key); } };
-  return { icon: ICONS.rope, title: "Seil festbinden", enabled: up && S.inv.rope > 0,
-    desc: !(S.inv.rope > 0) ? "Dafür brauchst du ein Seil (4 Grasbüschel oder 3 Schilf, Taste B, Versorgung)."
-      : up ? "Es hängt dann bis zum Boden: schnell hinauf und noch schneller wieder hinunter." : "Erst oben in der Krone.",
-    run: function () {
-      var ladder = gearBook.get(key, "ladder");
-      putGear(tree, "rope", IA.TreeGear.ropeAt(surface.trunk, ladder ? ladder.a : surface.a, surface.top + 1.35, groundH), "Das Seil hängt bis zum Boden. Hinunter gleitest du mit G, und hinauf geht es ab jetzt viel schneller.");
-      surface.gear = gearBook.on(key);
-    } };
-}
-/** How climbing this tree is called, by what helps. */
-function climbTitle(tree) {
-  var gear = gearBook.on(gearKey(tree));
-  return !gear ? "Hochklettern" : gear.ladder ? "Leiter hochsteigen" : "Am Seil hochklettern";
-}
-/* ---------- Ladders on rock faces ---------- */
-function rockLadders() { return gearBook.pieces().filter(function (e) { return e.tree[0] === "w"; }); }
-/** The rock where a ladder ends: a tall rock, else the slope of the land. */
-function wallAtLadder(at) {
-  var c = Math.cos(at.a), s = Math.sin(at.a), rock = vineRocks.near(at.tx, at.tz, 1.6);
-  if (rock && at.ty < rock.y + rock.h + 0.6) return new IA.VineRocks.TowerSurface(rock, Math.atan2(at.tz - rock.z, at.tx - rock.x), at.ty - rock.y - 0.9, groundH);
-  /* A bulge may hold the ladder off: go in until the slope is met. */
-  for (var d = 0; d < 1.6 && groundH(at.tx - c * d, at.tz - s * d) < at.ty - 0.08; d += 0.1);
-  return new IA.Climbing.SlopeSurface(slopeWorld, at.tx - c * d, at.tz - s * d);
-}
-/** Where a ladder would stand on this wall, or null; way: the LadderWay it goes on top of. */
-function rockLadderPlace(wall, way) {
-  if (S.swimming) return null;
-  var at = IA.TreeGear.ladderOnRock(wall, groundH, way ? way.last : null);
-  if (!at || waterDepthAt(at.x, at.z) > 0.5 && !way) return null;
-  if (!wall.drops && !way) {
-    /* The great cliff stands before the terrain; the ladder leans on the cliff. */
-    var c = Math.cos(at.a), s = Math.sin(at.a), out = cliffFace({ x: at.tx, y: at.ty - 1, z: at.tz, nx: c, nz: s });
-    at.tx += c * out; at.tz += s * out; at.x += c * out; at.z += s * out;
-    if (out) at.y = groundH(at.x, at.z);
-  }
-  return at;
-}
-function putRockLadder(at, text) {
-  var key = "w" + [at.x, at.y, at.z].map(function (n) { return n.toFixed(2); }).join();
-  putGear({ gearKey: key }, "ladder", at, text);
-}
-function leanOnRock(wall) {
-  var at = S.inv.ladder > 0 && rockLadderPlace(wall.surface, null);
-  if (!at) return false;
-  putRockLadder(at, "Die Leiter lehnt am Fels. Mit E steigst du sicher hinauf.");
-  return true;
-}
-/** Take down all ladders of a way, from the top. */
-function takeRockLadders(way) {
-  way.entries.forEach(function (e) { gearBook.set(e.tree, "ladder", null, absHours()); });
-  S.inv.ladder = (S.inv.ladder || 0) + way.entries.length - 1;
-  gainGear("ladder");
-  noiseBurst(0.10, 700, 0.16);
-  toast(way.entries.length > 1 ? way.entries.length + " Leitern abgenommen." : "Leiter abgenommen.");
-  saveGame("action");
-}
-/** At the foot of a rock: what can be done with ladders. */
-function rockLadderChoices(wall) {
-  if (wall.surface.ladder) return wall.down ? [] : [{ icon: ICONS.ladder, title: "Leiter abnehmen", desc: wall.surface.parts.length > 1 ? "Du nimmst alle " + wall.surface.parts.length + " Leitern wieder mit." : "Du nimmst sie wieder mit.", enabled: true,
-    run: function () { takeRockLadders(wall.surface); } }];
-  if (wall.down || !(S.inv.ladder > 0)) return [];
-  var fits = !!rockLadderPlace(wall.surface, null);
-  return [{ icon: ICONS.ladder, title: "Leiter anlehnen", enabled: fits,
-    desc: fits ? "Du steigst dann sicher und schnell hinauf, statt zu klettern. Ist der Fels höher, setzt du oben die nächste Leiter an." : "Hier findet die Leiter keinen Halt — versuche es ein Stück daneben.",
-    run: function () { leanOnRock(wall); } }];
-}
-/** G while standing on ladders at a rock. */
-function openLadderMenu() {
-  var way = climb.surface, end = way.perched;
-  climb.slide = false;
-  openChoiceMenu({ x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
-    $("pitTitle").textContent = "Auf der Leiter";
-    $("pitSub").textContent = way.leadsUp ? "Sie reicht bis zur Kante." : end ? "Hier endet die Leiter, der Fels geht weiter." : "Oben endet sie, bevor der Fels zu Ende ist.";
-    if (!way.leadsUp) {
-      var at = end && S.inv.ladder > 0 ? rockLadderPlace(way.wall, way) : null;
-      wrap.appendChild(menuChoiceButton({ icon: ICONS.ladder, title: "Nächste Leiter ansetzen", enabled: !!at,
-        desc: !end ? "Erst ganz oben auf der Leiter." : at ? "Sie steht dann auf dieser hier (du hast " + S.inv.ladder + ")." : S.inv.ladder > 0 ? "Hier findet sie keinen Halt." : "Dafür brauchst du noch eine Leiter (3 Holz, 4 Äste, 2 Seile).",
-        run: function () {
-          putRockLadder(at, "Die nächste Leiter steht. Weiter hinauf mit W.");
-          var key = rockLadders().filter(function (e) { return e.at === at; });
-          climb.surface = new IA.TreeGear.LadderWay(way.entries.concat(key), wallAtLadder(at));
-          climb.surface.y = way.y;
-        } }));
-      wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: "Am Fels weiterklettern", enabled: end && S.stamina >= 12,
-        desc: !end ? "Erst ganz oben auf der Leiter." : way.wall.at().safe ? "Ab hier halten dich die Ranken." : "Gefährlich: Am nackten Fels kann jeder Griff ausbrechen.",
-        run: function () { startClimb({ surface: way.wall, safe: way.wall.at().safe, down: true }); } }));
-    }
-    wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: "Hinunterrutschen", desc: "An den Holmen hinunter bis zum Boden.", enabled: true, run: function () { climb.slide = true; } }));
-    wrap.appendChild(menuChoiceButton({ icon: "", title: "Abbrechen", desc: "Auf der Leiter bleiben.", enabled: true, run: function () {} }));
-  });
-}
-/** The trunk of a standing tree as something to climb, or null. */
-var trunkOf = { tree: null, trunk: null };
-function treeClimbSpot(tree) {
-  if (climb || S.swimming || S.diving || !S.grounded || S.resting || tree.felled) return null;
-  if (trunkOf.tree !== tree || !trunkOf.trunk) trunkOf = { tree: tree, trunk: trunkShapeOf(tree) };
-  if (!trunkOf.trunk) return null;
-  /* The needles of a fir reach far above its trunk, with a stem inside. */
-  var surface = new IA.Climbing.TreeSurface(trunkOf.trunk, S.px, S.pz, groundH, trunkOf.trunk.crown).equip(gearBook.on(gearKey(tree)));
-  return surface.climbable ? { tree: tree, surface: surface, safe: true, down: false } : null;
-}
-/** The trunk of a planted apple tree as something to climb, or null. */
-function plantedClimbSpot(hole) {
-  if (climb || S.swimming || S.diving || !S.grounded || S.resting) return null;
-  if (!isPlantedAppleHole(hole) || hole.stage !== "tree") return null;
-  var scale = hole.scale || 0;
-  if (scale < 0.55) return null;   // still too young and thin
-  var shape = TRUNK_SHAPES.trunk, wide = 1.2 * scale * config.treeScale;
-  var trunk = {
-    height: 2.6 * scale * config.treeScale,
-    radius: function (t) { return trunkRadius(shape, t) * wide; },
-    axis: function (t) {
-      return { x: hole.x + trunkBend(shape, t) * wide,
-        y: hole.y + t * 2.6 * scale * config.treeScale, z: hole.z };
-    }
-  };
-  var surface = new IA.Climbing.TreeSurface(trunk, S.px, S.pz, groundH, 0).equip(gearBook.on(gearKey(plantedAppleTree(hole))));
-  return surface.climbable
-    ? { tree: plantedAppleTree(hole), surface: surface, safe: true, down: false }
-    : null;
-}
-function trunkShapeOf(tree) {
-  var parts = treePartsOf(tree), trunk = parts.filter(function (p) { return /trunk/i.test(p.part); })[0];
-  var needles = parts.filter(function (p) { return /^pine/.test(p.part); })[0];
-  if (!trunk) return null;
-  var shape = TRUNK_SHAPES[trunk.part.replace("Far", "")], size = new THREE.Vector3(), base = new THREE.Vector3(), v = new THREE.Vector3();
-  trunk.matrix.decompose(base, new THREE.Quaternion(), size);
-  return {
-    height: size.y,
-    crown: needles ? Math.max(0, (needles.matrix.elements[13] + v.setFromMatrixScale(needles.matrix).y * 0.55) - (base.y + size.y)) : 0,
-    radius: function (t) { return trunkRadius(shape, t) * size.x; },
-    axis: function (t) { return v.set(trunkBend(shape, t), t, 0).applyMatrix4(trunk.matrix); }
-  };
-}
-function startClimb(spot) {
-  if (S.stamina < (spot.surface.gear || spot.surface.ladder ? 3 : 12)) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
-  playerAction = null;
-  climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4 };
-  /* From farther off it takes a few steps to get there. */
-  var hold = spot.surface.at();
-  climb.reach = Math.max(0.4, Math.hypot(hold.x - S.px, hold.z - S.pz) / 3.5);
-  if (spot.surface.y != null && !spot.down) spot.surface.y = Math.max(spot.surface.y, spot.surface.floor() + 0.15);
-  fallFrom = null;
-  if (!spot.safe && !S.announced.climb) {
-    S.announced.climb = true;
-    toast("Vorsicht: Am nackten Fels kann jeder Griff brechen. Müde oder bei Regen noch leichter.");
-  }
-}
-/**
- * E on a palm: harvest in the crown, otherwise explain and stay put.
- * Any slide started by the separate descend control is stopped, so E can
- * never be the thing that sends the climber back down.
- */
-function harvestPalmNuts() {
-  if (!climb || !climb.tree || climb.tree.type !== "palm" || climb.pick || climb.done) return false;
-  climb.slide = false;
-  var action = IA.Climbing.ClimbRules.treeAction(
-    true, climb.surface.atCrown, nutsLeft(climb.tree));
-  if (action === "harvest") {
-    climb.pick = { t: 0, done: false, kind: "palm", dur: 0.9 };
-    return true;
-  }
-  toast(action === "none"
-    ? "Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach."
-    : "Klettere noch bis zu den Kokosnüssen in der Krone hinauf.");
-  return false;
-}
-/**
- * E on an apple tree: quite at the top it picks every apple that is
- * still hanging, otherwise it explains and stays put. Like the palm,
- * it never starts the slide down; descending is deliberate (S, G or
- * the touch button).
- */
-function harvestTreeApples() {
-  if (!climb || !climb.tree || climb.tree.type !== "apple" || climb.pick || climb.done) return false;
-  climb.slide = false;
-  var action = IA.Climbing.ClimbRules.treeAction(
-    "apple", climb.surface.atCrown, applesLeft(climb.tree));
-  if (action === "harvest") {
-    climb.pick = { t: 0, done: false, kind: "apple", dur: 1.5 };
-    return true;
-  }
-  toast(action === "none"
-    ? "Keine Äpfel mehr an diesem Baum — sie wachsen über die nächsten Tage nach."
-    : "Klettere noch ganz bis in die Krone hinauf, dann erntest du mit E alle übrigen Äpfel.");
-  return false;
-}
-/** Deliberately slide down a trunk; never bound to E on a palm. */
-function descendTree() {
-  if (!climb || !climb.surface.tree && !climb.surface.ladder || climb.pick || climb.done || climb.fall) return;
-  climb.slide = true;
-}
-/** G while on a trunk: harvest (palms) or descend, chosen on purpose. */
-function openClimbMenu() {
-  if (climb && climb.surface.ladder && !climb.done) { openLadderMenu(); return; }
-  if (!climb || !climb.surface.tree || climb.pick || climb.done || climb.fall) return;
-  climb.slide = false;
-  var tree = climb.tree, palm = tree && tree.type === "palm";
-  var apple = tree && tree.type === "apple";
-  var atCrown = climb.surface.atCrown, nuts = palm ? nutsLeft(tree) : 0;
-  var hanging = apple ? applesLeft(tree) : 0;
-  openChoiceMenu(tree, function (wrap) {
-    $("pitTitle").textContent = palm ? "Palme" : (tree.label || "Baum");
-    $("pitSub").textContent = palm
-      ? (atCrown
-        ? (nuts > 0
-          ? "Du bist bei den Kokosnüssen. Noch " + nuts + " reife " +
-            (nuts === 1 ? "Kokosnuss hängt" : "Kokosnüsse hängen") + " in der Krone."
-          : "Du bist in der Krone, aber hier hängt keine reife Kokosnuss mehr.")
-        : "Klettere mit W oder dem Joystick nach oben bis zu den Kokosnüssen.")
-      : apple
-        ? (atCrown
-          ? (hanging > 0
-            ? "Du bist ganz oben in der Krone. Noch " + hanging + " " +
-              (hanging === 1 ? "Apfel hängt" : "Äpfel hängen") + " hier."
-            : "Du bist in der Krone, aber hier hängt kein Apfel mehr.")
-          : "Klettere mit W oder dem Joystick ganz nach oben in die Krone.")
-        : "Was möchtest du tun?";
-    if (apple) {
-      wrap.appendChild(menuChoiceButton({
-        icon: ICONS.apple,
-        title: "Äpfel ernten",
-        desc: !atCrown
-          ? "Erst ganz oben in der Krone, bei den Äpfeln."
-          : hanging > 0
-            ? "Alle übrigen " + hanging + " Äpfel auf einmal pflücken."
-            : "Keine Äpfel mehr — sie wachsen über die nächsten Tage nach.",
-        enabled: atCrown && hanging > 0,
-        run: function () { harvestTreeApples(); }
-      }));
-    }
-    if (palm) {
-      wrap.appendChild(menuChoiceButton({
-        icon: ICONS.coconut,
-        title: "Kokosnüsse ernten",
-        desc: !atCrown
-          ? "Erst oben in der Krone, bei den Kokosnüssen."
-          : nuts > 0
-            ? "Eine reife Kokosnuss pflücken (noch " + nuts + " reife)."
-            : "Keine reifen Kokosnüsse — sie wachsen in zwei Tagen nach.",
-        enabled: atCrown && nuts > 0,
-        run: function () { harvestPalmNuts(); }
-      }));
-    }
-    if (tree) wrap.appendChild(menuChoiceButton(ropeChoice()));
-    wrap.appendChild(menuChoiceButton({
-      icon: ICONS.hand,
-      title: "Hinunterrutschen",
-      desc: (climb.surface.gear && climb.surface.gear.rope ? "Schnell am Seil hinuntergleiten." : "Bewusst am Stamm hinunterrutschen.") + " Langsam hinunterklettern geht mit S oder dem Joystick nach unten.",
-      enabled: true,
-      run: function () { descendTree(); }
-    }));
-    wrap.appendChild(menuChoiceButton({
-      icon: "",
-      title: "Abbrechen",
-      desc: "Oben bleiben und nichts davon tun.",
-      enabled: true,
-      run: function () {}
-    }));
-  });
-}
-/** Lose hold of the wall. */
-function letGo(text) {
-  var at = climb.surface.at();
-  if (text) { toast(text); sfx.denied(); }
-  noiseBurst(0.16, 900, 0.22);
-  if (climb.surface.drops) {
-    S.px = at.x + at.nx * 0.75; S.pz = at.z + at.nz * 0.75; S.py = at.y;
-    S.vy = -0.5; S.grounded = false; fallFrom = S.py; climb = null;
-    return;
-  }
-  climb.fall = { from: S.py, vy: -1, speed: 1.2, calm: 0 };
-}
-/** Hurt from a fall off a wall; true if it was the last. */
-function climbHurt(height) {
-  var hurt = IA.Climbing.ClimbRules.fallDamage(height);
-  fallFrom = null;
-  if (hurt <= 0) return false;
-  S.health = clamp(S.health - hurt, 0, 100);
-  landedWith = Math.min(16, 6 + height);
-  noiseBurst(0.10, 260, 0.3);
-  toast("Abgestürzt! " + Math.round(height) + " Meter tief — das hat wehgetan.");
-  sfx.denied();
-  refreshHUD();
-  return S.health <= 0;
-}
-/** Sliding and bouncing down a rock face until the ground gets level or wet. */
-function tumble(dt) {
-  var f = climb.fall, w = 1.2, gx = groundH(S.px + w, S.pz) - groundH(S.px - w, S.pz), gz = groundH(S.px, S.pz + w) - groundH(S.px, S.pz - w);
-  var l = Math.hypot(gx, gz) || 1, slope = l / (2 * w);
-  f.speed = Math.min(7, f.speed + dt * 6 * Math.min(1.5, slope));
-  var at = movePlayer(S.px - gx / l * f.speed * dt, S.pz - gz / l * f.speed * dt, dt);
-  S.px = at.x; S.pz = at.z;
-  S.face += dt * 2.2;
-  f.vy -= 19 * dt;
-  var ground = standingHeight(S.px, S.pz, S.py);
-  S.py += f.vy * dt;
-  if (S.py <= ground) { S.py = ground; f.vy = 1.4 * Math.min(1, slope); if (Math.random() < dt * 9) noiseBurst(0.06, 420, 0.16); }
-  S.vy = -6; S.grounded = false;
-  f.calm = slope < 0.85 ? f.calm + dt : 0;
-  if (f.calm < 0.25 && waterDepthAt(S.px, S.pz) < 1.2) return false;
-  /* Deep water takes most of the blow. */
-  var height = (f.from - S.py) * (waterDepthAt(S.px, S.pz) > 1.2 ? 0.35 : 1);
-  climb = null; S.vy = 0; S.grounded = true;
-  return climbHurt(height);
-}
-/** One step on the wall; true after a deadly fall. */
-function stepClimb(dt) {
-  var rules = IA.Climbing.ClimbRules, c = climb, wish = wishedDirection(), at = c.surface.at();
-  landedWith = 0; c.t += dt;
-  S.vy = 0; S.grounded = true; S.speedNow = 0; S.swimming = S.wading = S.diving = false; S.breath = 100;
-  if (S.tools.stowed) syncSwimTool();
-  if (c.fall) return tumble(dt);
-  if (c.done) {
-    /* Over the edge: up first, then onto it. */
-    c.done.t += dt / 0.7;
-    var k = Math.min(1, c.done.t), a = c.done.from, b = c.done.to, rise = smooth(0, 0.65, k), go = smooth(0.35, 1, k);
-    S.px = lerp(a.x, b.x, go); S.pz = lerp(a.z, b.z, go); S.py = lerp(a.y, b.y, rise);
-    if (k >= 1) { climb = null; S.py = standingHeight(S.px, S.pz, b.y + 0.3); }
-    return false;
-  }
-  if (c.t < c.reach) wish = { x: 0, z: 0 };
-  var kind = rules[at.kind || (at.safe ? "vine" : "rock")], up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
-  var tired = S.stamina <= 0.5, steady = kind.hold === 0;
-  up *= kind.speed * dt / n; side *= kind.speed * 0.7 * dt / n;
-  if (up > 0) c.slide = false;
-  if (c.pick) {
-    /* One hand reaches for the fruit, the other holds on. */
-    c.pick.t += dt / (c.pick.dur || 0.9); up = side = 0;
-    if (c.pick.t >= 0.55 && !c.pick.done) {
-      c.pick.done = true;
-      if (c.pick.kind === "apple") {
-        if (!pickAllApples(c.tree)) toast("Keine Äpfel mehr an diesem Baum — sie wachsen über die nächsten Tage nach.");
-      } else if (!pickNut(c.tree)) toast("Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach.");
-    }
-    if (c.pick.t >= 1) c.pick = null;
-  }
-  /* Choosing with G holds the climber still; the menu must not slide. */
-  var choosing = choiceMenuOpen() && (c.surface.tree || c.surface.ladder);
-  if (choosing) { up = side = 0; c.slide = false; }
-  var perched = c.surface.perched && up >= 0 && !c.slide;
-  /* At the fruit one can hold on and harvest without sagging away,
-     even a little below the very top of the trunk. */
-  var crownRest = choosing || (c.tree &&
-    (c.tree.type === "palm" || c.tree.type === "apple") &&
-    c.surface.atCrown && up === 0 && !c.slide);
-  if (c.slide) { up = -(kind.slide || rules.slide) * dt; side = 0; }
-  else if (tired && steady) { up *= 0.5; }
-  else if (tired && at.safe && !perched && !crownRest) { up = -rules.sag * dt; side = 0; }
-  var way = Math.hypot(up, side);
-  /* In the fork of the crown one sits well: no strain (see SurvivalSystem). */
-  if (perched) { up = 0; way = Math.abs(side); }
-  c.resting = (perched || crownRest) && !way;
-  if (!c.resting && !c.slide) tire(dt * (way > 0 ? kind.stamina : steady ? 0 : rules.hold));
-  hungerBy(dt * (way > 0 ? 0.06 : 0.02));
-  if (!at.safe && (tired || way > 0 && rules.slips(way, weatherNow.rain, S.stamina, Math.random()))) {
-    letGo(tired ? "Deine Arme geben nach — du stürzt!" : "Der Griff bricht aus — du stürzt!");
-    return false;
-  }
-  var before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
-  c.way += up; c.side += side;
-  if (Math.floor(c.way / 0.8) !== before) noiseBurst(0.05, at.safe ? 2200 : 700, 0.06);
-  at = c.surface.at(); c.radius = at.radius || 0;
-  S.face = Math.atan2(-at.nx, -at.nz);
-  c.out += (cliffFace(at) - c.out) * Math.min(1, dt * 6);
-  S.px = at.x + at.nx * (0.30 + c.out); S.pz = at.z + at.nz * (0.30 + c.out); S.py = at.y;
-  /* Look at the wall at first; after that the view is free. */
-  if (c.t < 1.3) S.yaw += IA.MathUtils.turn(S.yaw, Math.atan2(at.nx, at.nz)) * Math.min(1, dt * 4);
-  if (end) c.done = { t: 0, from: { x: S.px, y: S.py, z: S.pz }, to: c.surface.exit(end) };
-  return false;
-}
-/** How far the sheet of rock at the great cliff stands before the terrain. */
-var _cliffRay = new THREE.Raycaster();
-function cliffFace(at) {
-  if (climb && climb.surface.drops || !places.cliffMesh) return 0;
-  _cliffRay.near = 0; _cliffRay.far = 9;
-  _cliffRay.ray.origin.set(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7);
-  _cliffRay.ray.direction.set(-at.nx, 0, -at.nz);
-  var hit = _cliffRay.intersectObject(places.cliffMesh, false)[0];
-  return hit ? clamp(7 - hit.distance, 0, 5) : 0;
-}
-
 /** Puts the figure where the player is; on a wall it leans with the rock. */
 function showPlayer() {
   var lean = 0;
-  if (climb) footing.reset();
+  if (climbing.climb) footing.reset();
   player.position.set(S.px, S.py - footing.sink, S.pz);
-  if (climb && !climb.fall) {
-    lean = climb.surface.at().lean * (climb.done ? 1 - smooth(0.2, 0.8, climb.done.t) : 1);
-    if (climb.t < climb.reach) player.position.lerpVectors(climb.from, player.position, smooth(0, climb.reach, climb.t));
+  if (climbing.climb && !climbing.climb.fall) {
+    lean = climbing.climb.surface.at().lean * (climbing.climb.done ? 1 - smooth(0.2, 0.8, climbing.climb.done.t) : 1);
+    if (climbing.climb.t < climbing.climb.reach) player.position.lerpVectors(climbing.climb.from, player.position, smooth(0, climbing.climb.reach, climbing.climb.t));
   }
   player.rotation.set(lean, S.face, 0, "YXZ");
 }
 function update(dt, tNow) {
-  pollGamepad(dt);
+  input.pollGamepad(dt);
   /* The environment is always alive. */
   animateWorld(dt, tNow);
-  mpTick(dt, tNow);
-  if (S.mode === "playing") updateFishing(dt, tNow);
-  updateStorm(dt);
-  updateFelledTrees(dt);
-  updateBowAim(dt, tNow);
-  updateProjectiles(dt);
+  session.mpTick(dt, tNow);
+  if (S.mode === "playing") angling.updateFishing(dt, tNow);
+  felling.updateStorm(dt);
+  felling.updateFelledTrees(dt);
+  hunting.updateBowAim(dt, tNow);
+  hunting.updateProjectiles(dt);
   updateBushes(dt, tNow);
   updateBursts(dt);
   shakeTrees(dt, tNow);
-  updateFallenApples(dt);
+  apples.updateFallenApples(dt);
   plantedTimer -= dt;
   if (plantedTimer <= 0) {
     plantedTimer = 2.5;
-    updatePlanted();
+    pits.updatePlanted();
     regrowCheck();
-    checkTreeGear();
+    climbing.checkTreeGear();
   }
   animateBuildings(dt, tNow);
   regrowNodes(dt);
   refreshSurroundings(dt);
-  growPit(dt);
+  pits.growPit(dt);
   fadeMarker(dt, tNow); fadeSector(dt); updateAimDot();
   showBuildSpot(dt);
   if (S.mode === "menu") {
@@ -17470,7 +10426,7 @@ function update(dt, tNow) {
   }
 
   S.playTime += dt;
-  if (!S.sleeping) updateCrafting(dt);
+  if (!S.sleeping) crafting.updateCrafting(dt);
 
   /* While the sleep fade runs, the chosen plan owns time and vitals:
      no clock, discovery or survival tick may race it or kill the sleeper. */
@@ -17479,7 +10435,7 @@ function update(dt, tNow) {
     discoverSights(dt);
   }
   var moving = { sprint: false }, fatalFall;
-  if (climb) fatalFall = stepClimb(dt);
+  if (climbing.climb) fatalFall = climbing.stepClimb(dt);
   else {
     moving = walk(dt);
     stepAction(dt, moving.wants);
@@ -17507,7 +10463,7 @@ function update(dt, tNow) {
   oldPathsView.update(S.px, S.pz);
   lookAtParts(dt);
   updateTorch(dt, tNow);
-  nearestInteract();
+  prompt.nearestInteract();
   stepHoldAction(moving.wants);
   orbitCam(dt, tNow, false);
   updateSky();
@@ -17522,14 +10478,14 @@ function update(dt, tNow) {
   if (hudTimer <= 0) { hudTimer = 0.18; refreshHUD(); }
   /* Autosave every 8 seconds. */
   saveTimer -= dt;
-  if (saveTimer <= 0) { saveTimer = 8; saveGame(); }
+  if (saveTimer <= 0) { saveTimer = 8; saving.saveGame(); }
 
   /* Compass. */
   var heading = Math.atan2(-Math.sin(S.yaw), Math.cos(S.yaw));
   var deg = ((heading * 180 / Math.PI) + 360) % 360;
   var stripW = 47.5 * 8;
-  putStyle($("compassStrip"), "transform", "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW).toFixed(1) + "px)");
-  updateWaypointHud();
+  minimap.putStyle($("compassStrip"), "transform", "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW).toFixed(1) + "px)");
+  minimap.updateWaypointHud();
 }
 
 var landedWith = 0;   // fall speed at the moment of landing, else 0
@@ -17538,20 +10494,20 @@ var playerAnimation = IA.PlayerAnimation.create(THREE, pParts, { reducedMotion: 
 function groundBelow(x, z) {
   if (S.swimming || S.restingOn === "bed" || S.restingOn === "mat") return 0;
   var c = Math.cos(S.face), s = Math.sin(S.face);
-  return standingHeight(S.px + c * x + s * z, S.pz - s * x + c * z, S.py) - S.py;
+  return home.standingHeight(S.px + c * x + s * z, S.pz - s * x + c * z, S.py) - S.py;
 }
 function animatePlayer(dt, tNow) {
   playerAnimation.update(dt, {
     time: tNow, speed: S.speedNow, face: S.face, grounded: S.grounded, vy: S.vy, landed: landedWith,
     wading: S.wading, swimming: S.swimming, diving: S.diving,
     torch: S.torch > 0,
-    climb: climb && !climb.fall ? climb : null,
-    carrying: !climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
-    ground: groundBelow, rest: S.resting ? restMove : null, low: stance.low,
-    action: typeof bowAim !== "undefined" && bowAim.draw.drawing
-      ? { type: "shoot", t: 0.15 + bowAim.draw.power * 0.55, walk: 0 }
+    climb: climbing.climb && !climbing.climb.fall ? climbing.climb : null,
+    carrying: !climbing.climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
+    ground: groundBelow, rest: S.resting ? restMove : null, low: input.stance.low,
+    action: hunting && hunting.bowAim.draw.drawing
+      ? { type: "shoot", t: 0.15 + hunting.bowAim.draw.power * 0.55, walk: 0 }
       : playerAction && (playerAction.t > 0 || !playerAction.walk) ? playerAction : null,
-    fishing: fishing.phase !== "idle", reeling: fishing.phase === "reeling", bite: fishing.phase === "bite"
+    fishing: angling.fishing.phase !== "idle", reeling: angling.fishing.phase === "reeling", bite: angling.fishing.phase === "bite"
   });
 }
 
@@ -17560,14 +10516,14 @@ var camReach = 20;   // how far the camera currently is, where walls limit it
    camera behind (0) to the eyes (1); pitch is the outside view to return to. */
 var ownEyes = { on: false, wait: 0, share: 0, pitch: 0 };
 function tightRoom() {
-  if (S.mode === "menu" || climb || S.diving || S.swimming) return false;
-  if (playerInHut() || parts.roofed(S.px, S.pz, S.py)) return true;
+  if (S.mode === "menu" || climbing.climb || S.diving || S.swimming) return false;
+  if (home.playerInHut() || parts.roofed(S.px, S.pz, S.py)) return true;
   var room = places.inside(S.px, S.pz, S.py);
   return !!room && (!room.roof || room.roof - S.py < 4.5);
 }
 function updateOwnEyes(dt) {
   /* Bow aiming owns the eyes; tight-room switching waits. */
-  if (typeof bowAim !== "undefined" && (bowAim.draw.drawing || bowAim.share > 0)) return;
+  if (hunting && (hunting.bowAim.draw.drawing || hunting.bowAim.share > 0)) return;
   var tight = tightRoom();
   /* A step through a gate or out for a moment does not flip the view. */
   ownEyes.wait = tight === ownEyes.on ? 0 : ownEyes.wait + dt;
@@ -17581,9 +10537,9 @@ function orbitCam(dt, tNow, slowOrbit) {
   if (!slowOrbit) updateOwnEyes(dt);
   else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
   chaseCam(dt, slowOrbit);
-  var bowShare = typeof bowAim !== "undefined" ? bowAim.share : 0;
+  var bowShare = hunting ? hunting.bowAim.share : 0;
   if (slowOrbit || (!ownEyes.share && !bowShare)) return;
-  var share = smooth(0, 1, Math.max(ownEyes.share, bowShare)), eye = S.py - footing.sink + (S.resting ? 1.0 : stance.eye), flat = Math.cos(S.pitch);
+  var share = smooth(0, 1, Math.max(ownEyes.share, bowShare)), eye = S.py - footing.sink + (S.resting ? 1.0 : input.stance.eye), flat = Math.cos(S.pitch);
   var stride = S.grounded && !S.resting && S.speedNow > 0.1 ? Math.sin(tNow * 9) * 0.025 : 0;
   camera.position.set(lerp(camera.position.x, S.px, share), lerp(camera.position.y, eye + stride, share), lerp(camera.position.z, S.pz, share));
   camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
@@ -17615,8 +10571,8 @@ function chaseCam(dt, slowOrbit) {
   if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
   /* Inside a hut the camera moves closer; while diving it follows
      under water, closer and above the seabed instead of the surface. */
-  var down = (S.diving || S.resting ? 0 : IA.Stance.at([0, 0.42, 1.05], stance.low)) + footing.sink * 0.6;
-  var d = playerInHut() ? Math.min(camDist, 4.2)
+  var down = (S.diving || S.resting ? 0 : IA.Stance.at([0, 0.42, 1.05], input.stance.low)) + footing.sink * 0.6;
+  var d = home.playerInHut() ? Math.min(camDist, 4.2)
     : S.diving ? Math.min(camDist, 8.5) : camDist;
   var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;
   var cz = S.pz + Math.cos(S.yaw) * Math.cos(S.pitch) * d;
@@ -17651,912 +10607,25 @@ function chaseCam(dt, slowOrbit) {
   camera.lookAt(S.px, S.py + (S.diving ? 1.15 : 1.55 - down), S.pz);
 }
 
-/* ================= Multiplayer (PeerJS room code) =================
-   Peer-to-peer co-op without an own server: the host's browser is
-   authoritative for world, time and weather; the free public PeerJS
-   broker only introduces the peers, game traffic is direct WebRTC.
-   A room is a short code (INSEL-XXXX) mapping to a deterministic
-   PeerJS id. Guests receive the host's world as a save snapshot,
-   spawn beside the host and keep their own inventory; their local
-   save is never written while visiting, so leaving (page reload)
-   returns to their own island untouched. Player states sync at
-   15 Hz with interpolation; world changes (felled trees, gathered
-   nodes, built structures, holes, bases, rocks) travel as additive
-   deltas derived from the save format, best-effort. */
-var MP = IA.Multiplayer;
-var mp = {
-  role: null,            // null | "host" | "guest"
-  tint: null,            // own random garment tint for this session
-  peer: null, code: null, name: "", seat: 0, myId: "host",
-  conns: {},             // host: guestId -> {conn, name, seat}
-  hostConn: null,        // guest: connection to the host
-  players: {},           // id -> {name, seat} (including self)
-  remotes: {},           // id -> remote avatar record
-  sendTimer: 0, worldTimer: 0, worldDirty: false, worldSentAt: 0,
-  snapshotApplied: false, hostClosed: false, reconnects: 0,
-  leaveArmed: false, chatLines: [], busy: false
-};
-function mpEl(id) { return $(id); }
-function mpStatus(text, isError) {
-  var el = mpEl("mpStatus");
-  if (el) { el.textContent = text || ""; el.classList.toggle("error", !!isError); }
-}
-var MP_NAME_KEY = "insel-adventure-player-name";
-function mpStoredName() {
-  try { return MP.sanitizeName(window.localStorage.getItem(MP_NAME_KEY) || "", ""); }
-  catch (e) { return ""; }
-}
-function mpSetName(name, persist) {
-  var clean = MP.sanitizeName(name, "");
-  ["mpNameInput", "playerNameInput"].forEach(function (id) {
-    var input = mpEl(id);
-    if (input && input.value !== clean) input.value = clean;
-  });
-  if (persist && clean) {
-    try { window.localStorage.setItem(MP_NAME_KEY, clean); } catch (e) { /* private mode */ }
-  }
-  return clean;
-}
-function mpMyName() {
-  var input = mpEl("mpNameInput");
-  var start = mpEl("playerNameInput");
-  var name = MP.sanitizeName(
-    (input && input.value) || (start && start.value) || mpStoredName(),
-    mp.role === "host" ? "Gastgeber" : "Gast");
-  mpSetName(name, true);
-  return name;
-}
-/* Own name plate: only in multiplayer, never in single player.
-   Other players see it through their remote avatar of us. */
-var mpOwnSprite = null, mpOwnSpriteKey = "";
-function mpUpdateOwnNamePlate() {
-  var show = !!mp.role && S.mode === "playing";
-  /* Own garment takes the session tint in multiplayer and its normal
-     colour again in single player. */
-  if (pParts.clothMesh && pParts.clothMesh.material.color) {
-    var want = show && mp.tint ? mp.tint : "#ffffff";
-    if (pParts.clothMesh.material.color.getHexString() !== want.slice(1)) {
-      pParts.clothMesh.material.color.set(want);
-    }
-  }
-  if (!show) { if (mpOwnSprite) mpOwnSprite.visible = false; return; }
-  var name = mp.name || mpMyName();
-  var key = name + "|" + mp.seat + "|" + (mp.tint || "");
-  if (!mpOwnSprite || mpOwnSpriteKey !== key) {
-    if (mpOwnSprite) scene.remove(mpOwnSprite);
-    mpOwnSprite = mpNameSprite(name, mp.tint || MP.colorForSeat(mp.seat));
-    mpOwnSpriteKey = key;
-    scene.add(mpOwnSprite);
-  }
-  mpOwnSprite.visible = true;
-  mpOwnSprite.position.set(S.px, S.py + 2.05, S.pz);
-}
-function mpRefreshUI() {
-  var live = !!mp.role;
-  mpEl("btnMultiplayer").classList.toggle("live", live);
-  mpEl("btnMultiplayer").textContent = live
-    ? "Multiplayer · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS
-    : "Multiplayer";
-  mpEl("mpSetup").style.display = live ? "none" : "";
-  mpEl("mpCodeBox").classList.toggle("show", mp.role === "host" && !!mp.code);
-  if (mp.code) mpEl("mpCode").textContent = mp.code;
-  mpEl("btnMpLeave").hidden = !live;
-  mpEl("mpChatLog").classList.toggle("show", live);
-  mpEl("mpChatRow").classList.toggle("show", live);
-  var list = mpEl("mpPlayers");
-  list.innerHTML = "";
-  Object.keys(mp.players).map(function (id) { return mp.players[id]; })
-    .sort(function (a, b) { return a.seat - b.seat; })
-    .forEach(function (p) {
-      var li = document.createElement("li");
-      var dot = document.createElement("span");
-      dot.className = "dot"; dot.style.background = p.tint || MP.colorForSeat(p.seat);
-      li.appendChild(dot);
-      li.appendChild(document.createTextNode(p.name));
-      var role = document.createElement("span");
-      role.className = "mpRole";
-      role.textContent = p.seat === 0 ? "Gastgeber" : "Gast";
-      li.appendChild(role);
-      list.appendChild(li);
-    });
-  var hud = mpEl("mpHud");
-  if (live && S.mode === "playing") {
-    hud.classList.add("show");
-    var head = mp.role === "host"
-      ? "Raum " + mp.code + " · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS + " Spieler"
-      : "Zu Gast bei " + ((mp.players.host || {}).name || "Gastgeber") +
-        " · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS + " Spieler";
-    hud.innerHTML = "";
-    var title = document.createElement("div"); title.textContent = head;
-    hud.appendChild(title);
-    mp.chatLines.slice(-2).forEach(function (line) {
-      var div = document.createElement("div");
-      div.className = "mpHudChat"; div.textContent = line;
-      hud.appendChild(div);
-    });
-  } else hud.classList.remove("show");
-}
-function mpChat(name, text, system) {
-  var log = mpEl("mpChatLog");
-  var div = document.createElement("div");
-  if (system) div.textContent = text;
-  else {
-    var b = document.createElement("b"); b.textContent = name + ": ";
-    div.appendChild(b); div.appendChild(document.createTextNode(text));
-  }
-  log.appendChild(div);
-  while (log.children.length > 40) log.removeChild(log.firstChild);
-  log.scrollTop = log.scrollHeight;
-  mp.chatLines.push(system ? text : name + ": " + text);
-  if (mp.chatLines.length > 6) mp.chatLines.shift();
-  mpRefreshUI();
-}
-function mpOpen() {
-  mpEl("mpOverlay").classList.add("open");
-  mpRefreshUI();
-}
-function mpClose() { mpEl("mpOverlay").classList.remove("open"); }
-function mpPeerError(err, context) {
-  var type = err && err.type ? err.type : "";
-  if (type === "peer-unavailable") {
-    mpStatus("Kein Spiel mit diesem Raumcode gefunden. Läuft das Spiel beim Gastgeber noch, und stimmt der Code?", true);
-  } else if (type === "unavailable-id") {
-    mpStatus("Dieser Raumcode ist gerade vergeben — ich versuche einen neuen …");
-    return true;   // host retries with a fresh code
-  } else if (type === "network" || type === "server-error" ||
-             type === "socket-error" || type === "socket-closed") {
-    mpStatus("Der Vermittlungsdienst ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
-  } else if (type === "browser-incompatible") {
-    mpStatus("Dieser Browser unterstützt keine Peer-to-Peer-Verbindung (WebRTC).", true);
-  } else {
-    mpStatus("Verbindung fehlgeschlagen" + (type ? " (" + type + ")" : "") +
-      ". Bitte noch einmal versuchen.", true);
-  }
-  mp.busy = false;
-  mpEl("btnMpHost").disabled = false;
-  mpEl("btnMpJoin").disabled = false;
-  return false;
-}
-function mpRequirePeer() {
-  if (typeof window.Peer === "function") return true;
-  mpStatus("Die Multiplayer-Bibliothek konnte nicht geladen werden. Bitte die Seite neu laden.", true);
-  return false;
-}
-function mpSend(conn, msg) {
-  try { if (conn && conn.open) conn.send(msg); } catch (e) { /* peer gone */ }
-}
-function mpBroadcast(msg, exceptId) {
-  Object.keys(mp.conns).forEach(function (id) {
-    if (id !== exceptId) mpSend(mp.conns[id].conn, msg);
-  });
-}
-function mpLocalState() {
-  return MP.encodeState({
-    x: S.px, y: S.py, z: S.pz, face: S.face, speed: S.speedNow || 0,
-    tool: S.tools.equipped, low: stance.low,
-    swim: S.swimming, dive: S.diving, rest: S.resting,
-    ground: S.grounded,
-    act: bowDrawing() ? "shoot"
-      : playerAction && playerAction.t > 0 ? playerAction.type : null,
-    aim: bowDrawing() ? bowAim.draw.power : 0,
-    pitch: bowDrawing() ? S.pitch : 0
-  });
-}
-function mpQueueWorld() {
-  if (mp.role) mp.worldDirty = true;
-}
-function mpSendWorld() {
-  var snapshot = saveGame("snapshot");
-  if (!snapshot) return;
-  var msg = { t: "world", id: mp.myId, w: MP.pickWorld(snapshot) };
-  if (mp.role === "host") mpBroadcast(msg);
-  else if (mp.role === "guest") mpSend(mp.hostConn, msg);
-  mp.worldDirty = false;
-  mp.worldSentAt = performance.now();
-}
-
-/* ---- remote avatars ---- */
-function mpNameSprite(name, color) {
-  var canvas = document.createElement("canvas");
-  canvas.width = 256; canvas.height = 64;
-  var ctx = canvas.getContext("2d");
-  ctx.font = "900 30px system-ui, sans-serif";
-  var w = Math.min(240, ctx.measureText(name).width + 36);
-  ctx.fillStyle = "rgba(9,34,42,.72)";
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect((256 - w) / 2, 10, w, 44, 22);
-  else ctx.rect((256 - w) / 2, 10, w, 44);
-  ctx.fill();
-  ctx.fillStyle = color;
-  ctx.beginPath(); ctx.arc((256 - w) / 2 + 20, 32, 8, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#f4f1e6"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText(name, 128 + 10, 33);
-  var texture = new THREE.CanvasTexture(canvas);
-  var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: texture, transparent: true, depthTest: false }));
-  sprite.scale.set(1.9, 0.475, 1);
-  sprite.position.y = 2.05;
-  sprite.renderOrder = 20;
-  return sprite;
-}
-function mpEnsureRemote(id, name, seat, tint) {
-  if (id === mp.myId) return null;
-  var remote = mp.remotes[id];
-  if (remote) {
-    if (name && remote.name !== name) {
-      remote.name = name;
-      remote.root.remove(remote.sprite);
-      remote.sprite = mpNameSprite(name, remote.tint || MP.colorForSeat(seat));
-      remote.root.add(remote.sprite);
-    }
-    return remote;
-  }
-  var model = IA.PlayerModel.create(THREE, { detail: 2.4 });
-  var garment = MP.sanitizeTint(tint) || MP.colorForSeat(seat);
-  var tintColor = new THREE.Color(garment);
-  /* Garment only: shirt, sleeves and trousers take the player's tint;
-     skin, hair and leather keep their own colours. */
-  if (model.parts.clothMesh) {
-    model.parts.clothMesh.material = model.parts.clothMesh.material.clone();
-    model.parts.clothMesh.material.color.copy(tintColor);
-  }
-  var ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.34, 0.44, 28),
-    new THREE.MeshBasicMaterial({ color: tintColor, transparent: true,
-      opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.06;
-  model.root.add(ring);
-  var sprite = mpNameSprite(name || "Spieler", garment);
-  model.root.add(sprite);
-  model.root.visible = false;
-  scene.add(model.root);
-  remote = {
-    id: id, name: name || "Spieler", seat: seat, tint: garment, root: model.root,
-    parts: model.parts, sprite: sprite,
-    animation: IA.PlayerAnimation.create(THREE, model.parts,
-      { reducedMotion: reducedMotion }),
-    interp: new MP.Interpolator(140), lastSeen: 0, tool: "hand"
-  };
-  mp.remotes[id] = remote;
-  return remote;
-}
-function mpRemoveRemote(id) {
-  var remote = mp.remotes[id];
-  if (!remote) return;
-  scene.remove(remote.root);
-  delete mp.remotes[id];
-}
-function mpUpdateRemotes(dt, tNow) {
-  var now = performance.now();
-  Object.keys(mp.remotes).forEach(function (id) {
-    var remote = mp.remotes[id];
-    var s = remote.interp.sample(now);
-    if (!s || now - remote.lastSeen > 6000) { remote.root.visible = false; return; }
-    remote.root.visible = true;
-    remote.root.position.set(s.x, s.y, s.z);
-    remote.root.rotation.y = s.face;
-    if (remote.tool !== s.tool) {
-      remote.tool = s.tool;
-      Object.keys(remote.parts.handTools).forEach(function (type) {
-        remote.parts.handTools[type].visible = type === s.tool;
-      });
-      remote.parts.rightFistMesh.visible = s.tool !== "hand";
-      remote.parts.rightOpenMesh.visible = s.tool === "hand";
-    }
-    remote.animation.update(dt, {
-      time: tNow, speed: s.speed, face: s.face, grounded: s.ground,
-      vy: 0, landed: 0, wading: false, swimming: s.swim, diving: s.dive,
-      torch: false, climb: null,
-      carrying: s.tool !== "hand" ? s.tool : null,
-      ground: function () { return 0; },
-      rest: s.rest ? { t: 99, leaving: false, asleep: 0 } : null, low: s.low,
-      action: s.aim > 0.02
-        ? { type: "shoot", t: 0.15 + s.aim * 0.55, walk: 0 }
-        : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
-      fishing: false, reeling: false, bite: false
-    });
-  });
-}
-
-/* ---- shared world deltas ---- */
-function mpNear(list, x, z, dist) {
-  return list.some(function (item) {
-    return Math.hypot(item.x - x, item.z - z) < dist;
-  });
-}
-/** Joins received state into the own one; `take` only runs when there is news. */
-function mpJoinState(merge, own, received, take) {
-  if (received === undefined) return;
-  var joined = merge(own, received);
-  if (JSON.stringify(joined) !== JSON.stringify(own)) take(joined);
-}
-function mpApplyWorld(w, fromHost) {
-  if (!w) return;
-  if (fromHost && isFinite(w.day) && isFinite(w.hour)) {
-    /* Host time is authoritative (weather and season follow from it). */
-    S.day = Math.max(1, Math.floor(w.day));
-    S.hour = ((w.hour % 24) + 24) % 24;
-  }
-  if (Array.isArray(w.felled)) {
-    w.felled.slice(0, 4000).forEach(function (f) {
-      if (!Array.isArray(f)) return;
-      var tree = treeRegistry[f[0]];
-      if (!tree || tree.felled || tree.removed) return;
-      tree.felled = true;
-      tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
-      tree.hp = 0;
-      tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
-      tree.windfall = windfallKind(f[3]);
-      tree.logLeft = typeof f[4] === "number" && isFinite(f[4])
-        ? Math.max(0, Math.floor(f[4])) : null;
-      layFelledTree(tree, tree.fallDir, false);
-      setTreeVisible(tree, false);
-      nodes.forEach(function (n) {
-        if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
-      });
-    });
-  }
-  if (w.forestFelled) forestStreamer.restoreFelled(w.forestFelled);
-  if (Array.isArray(w.nodes)) {
-    w.nodes.slice(0, 4000).forEach(function (nd) {
-      if (!Array.isArray(nd)) return;
-      var n = nodes[nd[0]];
-      if (!n || !n.available || n.type === "apple") return;
-      n.available = false;
-      n.timer = saveNum(nd[1], ITEMS[n.type] ? ITEMS[n.type].respawn : 600, 1, 3600);
-      setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
-    });
-  }
-  function buildMissing(list, entries, dist, build) {
-    if (!Array.isArray(entries)) return;
-    entries.slice(0, 200).forEach(function (entry) {
-      if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) return;
-      if (mpNear(list, entry[0], entry[1], dist)) return;
-      forestStreamer.addExclusion(entry[0], entry[1], dist + 0.4);
-      build(entry);
-    });
-  }
-  gearBook.merge(w.treeGear);
-  buildMissing(campfires, w.fires, 1.2, function (f) { buildCampfire(f[0], f[1]); });
-  buildMissing(huts, w.huts, 2.5, function (h) {
-    buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
-  });
-  buildMissing(mats, w.mats, 1.2, function (m) {
-    buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20),
-      typeof m[3] === "number" ? m[3] : undefined);
-  });
-  buildMissing(beds, w.beds, 1.2, function (b) {
-    buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20),
-      typeof b[3] === "number" ? b[3] : undefined);
-  });
-  buildMissing(wells, w.wells, 1.5, function (e) {
-    buildWell(e[0], e[1], saveNum(e[2], 0, -20, 20));
-  });
-  workshops.restore(w, function (kind, x, z, rot, heat) {
-    if (mpNear(workshops.lists[kind], x, z, 1.5)) return;
-    forestStreamer.addExclusion(x, z, 1.9);
-    workshops.build(kind, x, z, rot, heat);
-  });
-  buildMissing(cabinets, w.cabinets, 1.2, function (c) {
-    buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
-      typeof c[4] === "number" ? c[4] : undefined);
-  });
-  buildMissing(cabinets, w.chests, 1.2, function (c) {
-    buildChest(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
-      typeof c[4] === "number" ? c[4] : undefined);
-  });
-  if (Array.isArray(w.holes)) {
-    w.holes.slice(0, 400).forEach(function (h) {
-      var state = IA.PitRules.migrateHole(h);
-      if (!state || mpNear(holes, state.x, state.z, 1.2)) return;
-      buildHole(state.x, state.z, state);
-    });
-  }
-  if (Array.isArray(w.bases) && w.bases.length) {
-    var known = {};
-    parts.serialize().forEach(function (entry) { known[JSON.stringify(entry)] = 1; });
-    var fresh = w.bases.filter(function (entry) {
-      return !known[JSON.stringify(entry)];
-    });
-    if (fresh.length) {
-      parts.restore(fresh);
-      parts.footprints(function (x, z) {
-        forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 });
-      });
-      forestStreamer.rebuildLoaded();
-    }
-  }
-  if (Array.isArray(w.trenches)) {
-    var redug = trenches.restore(w.trenches);
-    if (redug.size) { leadRivers(redug); showTrenches(redug, true); }
-  }
-  if (Array.isArray(w.boulders)) {
-    w.boulders.slice(0, 2000).forEach(function (entry) {
-      if (!Array.isArray(entry)) return;
-      var b = boulders[entry[0]];
-      if (!b || !isFinite(entry[1])) return;
-      var hits = Math.max(0, Math.min(b.hitsLeft, Math.floor(entry[1])));
-      if (hits !== b.hitsLeft) { b.hitsLeft = hits; updateBoulderVisual(b); }
-    });
-  }
-  if (Array.isArray(w.rocks)) {
-    w.rocks.slice(0, 4000).forEach(function (entry) {
-      if (!Array.isArray(entry)) return;
-      var rock = hammerRocks[entry[0]];
-      if (!rock || !isFinite(entry[1])) return;
-      var hits = Math.max(0, Math.min(rock.hitsLeft, Math.floor(entry[1])));
-      if (hits !== rock.hitsLeft) { rock.hitsLeft = hits; updateHammerRock(rock); }
-    });
-  }
-  mpJoinState(MP.mergeTimes, seaLife.serializeCollected(), w.seaCollected, function (list) { seaLife.restoreCollected(list, absHours()); });
-  mpJoinState(MP.mergeTimes, pondLife.pond.serialize(), w.frogs, function (list) { pondLife.pond.restore(list, absHours()); });
-  mpJoinState(MP.mergeTimes, forage.serializeCollected(), w.forageCollected, function (list) { forage.restoreCollected(list, absHours()); });
-  mpJoinState(MP.mergeTimes, reedBeds.serialize(), w.reeds, function (list) { showReeds(reedBeds.restore(list, absHours())); });
-  mpJoinState(MP.mergeCuts, tallGrass.serialize(), w.tallGrass, function (list) {
-    tallGrass.restore(list, absHours());
-    tallGrassView.refresh();
-  });
-  mpJoinState(MP.mergeFarm, farm.serialize(), w.farm, function (state) { farm.restore(state, absHours()); });
-  mpJoinState(MP.mergeApples, appleCrop.serialize(), w.appleCrop, function (list) {
-    appleCrop.restore(list, absHours());
-    showAllWildApples();
-    holes.forEach(function (hole) { if (isPlantedAppleHole(hole)) showApples(plantedAppleTree(hole)); });
-  });
-  mpJoinState(MP.mergeNuts, palmNuts.serialize(), w.palmNuts, function (list) {
-    palmNuts.restore(list, absHours());
-    palmTrees.forEach(showNuts);
-  });
-  mpJoinState(MP.mergeLeft, deadwoodCut, w.deadwoodCut, function (left) {
-    deadwoodCut = left;
-    deadwood.rebuild();
-  });
-}
-
-/* ---- hosting ---- */
-function mpHost(attempt) {
-  if (!mpRequirePeer() || mp.busy) return;
-  if (mp.role === "guest") {
-    mpStatus("Du bist gerade Gast in einem Spiel. Trenne zuerst die Verbindung.", true);
-    return;
-  }
-  if (S.mode === "menu") startGame();
-  mp.busy = true;
-  mpEl("btnMpHost").disabled = true;
-  mpEl("btnMpJoin").disabled = true;
-  var code = MP.randomCode();
-  mpStatus("Raum wird geöffnet …");
-  var peer = new window.Peer(MP.peerIdForCode(code), { debug: 0 });
-  mp.peer = peer;
-  var openTimer = setTimeout(function () {
-    if (mp.role !== "host" && mp.peer === peer) {
-      mpStatus("Der Vermittlungsdienst antwortet nicht. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
-      mp.busy = false;
-      mpEl("btnMpHost").disabled = false;
-      mpEl("btnMpJoin").disabled = false;
-      try { peer.destroy(); } catch (e) { /* gone */ }
-    }
-  }, 20000);
-  peer.on("open", function () {
-    clearTimeout(openTimer);
-    mp.busy = false;
-    mp.role = "host"; mp.code = code; mp.seat = 0; mp.myId = "host";
-    mp.name = mpMyName();
-    mp.tint = MP.randomTint();
-    mp.players = { host: { name: mp.name, seat: 0, tint: mp.tint } };
-    mpStatus("Du hostest das Spiel. Gib den Raumcode an deine Mitspieler weiter — sie treten über „Multiplayer“ bei.");
-    mpChat("", "Raum " + code + " ist offen. Warte auf Mitspieler …", true);
-    toast("Multiplayer läuft: Raumcode " + code);
-    mpRefreshUI();
-  });
-  peer.on("connection", function (conn) { mpHostConnection(conn); });
-  peer.on("error", function (err) {
-    if (err && err.type === "unavailable-id" && (attempt || 0) < 5) {
-      try { peer.destroy(); } catch (e) { /* already gone */ }
-      mp.busy = false;
-      mpHost((attempt || 0) + 1);
-      return;
-    }
-    if (mp.role !== "host") { mp.busy = false; mpPeerError(err); }
-  });
-  peer.on("disconnected", function () {
-    if (mp.role === "host") {
-      mpStatus("Verbindung zum Vermittlungsdienst verloren — neue Mitspieler können gerade nicht beitreten. Ich versuche, mich wieder zu verbinden …", true);
-      try { peer.reconnect(); } catch (e) { /* stays offline */ }
-    }
-  });
-}
-function mpFreeSeat() {
-  var taken = {};
-  Object.keys(mp.players).forEach(function (id) { taken[mp.players[id].seat] = 1; });
-  for (var seat = 1; seat < MP.MAX_PLAYERS; seat++) if (!taken[seat]) return seat;
-  return -1;
-}
-function mpHostConnection(conn) {
-  var greeted = false;
-  var timer = setTimeout(function () {
-    if (!greeted) { try { conn.close(); } catch (e) { /* gone */ } }
-  }, 12000);
-  conn.on("data", function (raw) {
-    var msg = MP.validateMessage(raw);
-    if (!msg) return;
-    if (!greeted) {
-      if (msg.t !== "hello") return;
-      greeted = true;
-      clearTimeout(timer);
-      var seat = mpFreeSeat();
-      if (seat < 0) {
-        mpSend(conn, { t: "full" });
-        setTimeout(function () { try { conn.close(); } catch (e) { /* gone */ } }, 300);
-        return;
-      }
-      var id = conn.peer;
-      var tint = MP.sanitizeTint(msg.tint) || MP.randomTint();
-      var takenTints = Object.keys(mp.players).map(function (pid) {
-        return mp.players[pid].tint;
-      });
-      if (takenTints.indexOf(tint) >= 0) {
-        tint = MP.GARMENT_TINTS.filter(function (c) {
-          return takenTints.indexOf(c) < 0;
-        })[0] || tint;
-      }
-      mp.conns[id] = { conn: conn, name: msg.name, seat: seat, tint: tint };
-      mp.players[id] = { name: msg.name, seat: seat, tint: tint };
-      mpEnsureRemote(id, msg.name, seat, tint);
-      mpSend(conn, {
-        t: "welcome", v: MP.PROTOCOL, id: id, seat: seat, tint: tint,
-        islandSize: config.islandSize,
-        players: Object.keys(mp.players).map(function (pid) {
-          return { id: pid, name: mp.players[pid].name,
-            seat: mp.players[pid].seat, tint: mp.players[pid].tint };
-        }),
-        snapshot: saveGame("snapshot")
-      });
-      mpBroadcast({ t: "join", id: id, name: msg.name, seat: seat, tint: tint }, id);
-      mpChat("", msg.name + " ist beigetreten.", true);
-      toast(msg.name + " ist deinem Spiel beigetreten.");
-      mpRefreshUI();
-      return;
-    }
-    var guest = mp.conns[conn.peer];
-    if (!guest) return;
-    if (msg.t === "state") {
-      var remote = mpEnsureRemote(conn.peer, guest.name, guest.seat);
-      if (remote) { remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now(); }
-      mpBroadcast({ t: "state", id: conn.peer, s: msg.s }, conn.peer);
-    } else if (msg.t === "world") {
-      mpApplyWorld(msg.w, false);
-      saveGame();
-      mpQueueWorld();
-    } else if (msg.t === "shot") {
-      remoteShot(msg.shot);
-      mpBroadcast({ t: "shot", id: conn.peer, shot: msg.shot }, conn.peer);
-    } else if (msg.t === "chat") {
-      mpChat(guest.name, msg.text);
-      mpBroadcast({ t: "chat", id: conn.peer, name: guest.name, text: msg.text }, conn.peer);
-    }
-  });
-  conn.on("close", function () {
-    clearTimeout(timer);
-    var guest = mp.conns[conn.peer];
-    if (!guest) return;
-    delete mp.conns[conn.peer];
-    delete mp.players[conn.peer];
-    mpRemoveRemote(conn.peer);
-    mpBroadcast({ t: "leave", id: conn.peer, name: guest.name, seat: guest.seat });
-    mpChat("", guest.name + " hat das Spiel verlassen.", true);
-    toast(guest.name + " hat das Spiel verlassen.");
-    mpRefreshUI();
-  });
-  conn.on("error", function () { /* close follows */ });
-}
-
-/* ---- joining ---- */
-function mpJoin(codeInput) {
-  if (!mpRequirePeer() || mp.busy) return;
-  if (mp.role === "host") {
-    mpStatus("Du hostest gerade ein Spiel. Trenne zuerst die Verbindung.", true);
-    return;
-  }
-  var code = MP.normalizeCode(codeInput);
-  if (!code) {
-    mpStatus("Das ist kein gültiger Raumcode. Er sieht so aus: INSEL-7K3P.", true);
-    return;
-  }
-  mp.busy = true;
-  mp.code = code;
-  mp.hostClosed = false;
-  mpEl("btnMpHost").disabled = true;
-  mpEl("btnMpJoin").disabled = true;
-  mpStatus("Verbinde mit Raum " + code + " …");
-  var peer = new window.Peer({ debug: 0 });
-  mp.peer = peer;
-  var openTimer = setTimeout(function () {
-    if (mp.role !== "guest" && mp.peer === peer) {
-      mpStatus("Der Vermittlungsdienst antwortet nicht. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
-      mpResetGuest();
-    }
-  }, 20000);
-  peer.on("open", function () {
-    clearTimeout(openTimer);
-    var conn = peer.connect(MP.peerIdForCode(code), { reliable: true });
-    mp.hostConn = conn;
-    var welcomed = false;
-    var timer = setTimeout(function () {
-      if (!welcomed) {
-        mpStatus("Der Gastgeber antwortet nicht. Läuft sein Spiel noch? Bitte noch einmal versuchen.", true);
-        mpResetGuest();
-      }
-    }, 15000);
-    conn.on("open", function () {
-      if (!mp.tint) mp.tint = MP.randomTint();
-      mpSend(conn, { t: "hello", v: MP.PROTOCOL, name: mpMyName(), tint: mp.tint });
-    });
-    conn.on("data", function (raw) {
-      var msg = MP.validateMessage(raw);
-      if (!msg) return;
-      if (msg.t === "full") {
-        clearTimeout(timer);
-        mpStatus("Dieses Spiel ist schon voll (4 Spieler).", true);
-        mpResetGuest();
-      } else if (msg.t === "welcome") {
-        welcomed = true;
-        clearTimeout(timer);
-        mpOnWelcome(msg);
-      } else if (msg.t === "state") {
-        var p = mp.players[msg.id];
-        var remote = mpEnsureRemote(msg.id, p ? p.name : "Spieler",
-          p ? p.seat : 1, p ? p.tint : null);
-        if (remote) { remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now(); }
-      } else if (msg.t === "shot") {
-        remoteShot(msg.shot);
-      } else if (msg.t === "world") {
-        mpApplyWorld(msg.w, true);
-      } else if (msg.t === "chat") {
-        mpChat(msg.name, msg.text);
-      } else if (msg.t === "join") {
-        mp.players[msg.id] = { name: msg.name, seat: msg.seat, tint: msg.tint };
-        mpEnsureRemote(msg.id, msg.name, msg.seat, msg.tint);
-        mpChat("", msg.name + " ist beigetreten.", true);
-        toast(msg.name + " ist beigetreten.");
-        mpRefreshUI();
-      } else if (msg.t === "leave") {
-        delete mp.players[msg.id];
-        mpRemoveRemote(msg.id);
-        mpChat("", msg.name + " hat das Spiel verlassen.", true);
-        mpRefreshUI();
-      } else if (msg.t === "host-close") {
-        mp.hostClosed = true;
-        mpChat("", "Der Gastgeber hat das Spiel beendet.", true);
-        mpStatus("Der Gastgeber hat das Spiel beendet. Trenne die Verbindung, um zu deinem eigenen Spielstand zurückzukehren.", true);
-        toast("Der Gastgeber hat das Spiel beendet.");
-      }
-    });
-    conn.on("close", function () {
-      clearTimeout(timer);
-      if (mp.role !== "guest" || mp.hostClosed) return;
-      if (mp.reconnects < 5) {
-        mp.reconnects++;
-        mpStatus("Verbindung verloren — neuer Versuch " + mp.reconnects + " von 5 …", true);
-        mp.busy = false;
-        setTimeout(function () { if (mp.role === "guest" && !mp.hostClosed) mpJoin(mp.code); }, 2500);
-      } else {
-        mpStatus("Die Verbindung zum Gastgeber ist abgerissen. Trenne die Verbindung, um zu deinem eigenen Spielstand zurückzukehren.", true);
-        toast("Verbindung zum Gastgeber verloren.");
-      }
-    });
-    conn.on("error", function () { /* close follows */ });
-  });
-  peer.on("error", function (err) {
-    if (mp.role === "guest" && err && err.type === "peer-unavailable" && mp.reconnects > 0) return;
-    mpPeerError(err);
-    if (mp.role !== "guest") mpResetGuest();
-  });
-}
-function mpResetGuest() {
-  mp.busy = false;
-  mpEl("btnMpHost").disabled = false;
-  mpEl("btnMpJoin").disabled = false;
-  if (mp.peer && mp.role !== "guest") {
-    try { mp.peer.destroy(); } catch (e) { /* gone */ }
-    mp.peer = null;
-  }
-}
-function mpOnWelcome(msg) {
-  mp.busy = false;
-  mp.reconnects = 0;
-  mpEl("btnMpHost").disabled = false;
-  mpEl("btnMpJoin").disabled = false;
-  if (msg.islandSize !== config.islandSize) {
-    if (mp.peer) { try { mp.peer.destroy(); } catch (e) { /* gone */ } mp.peer = null; }
-    mpStatus("Der Gastgeber spielt noch eine ältere Version mit einer anderen Insel. Ladet beide die Seite neu.", true);
-    return;
-  }
-  if (!mp.snapshotApplied && S.mode === "playing") {
-    /* The host world needs a fresh world state: reload and rejoin automatically. */
-    var params = new URLSearchParams(window.location.search);
-    params.set("join", mp.code);
-    params.set("name", mpMyName());
-    leavingPage = true;
-    mpStatus("Die Insel des Gastgebers wird geladen …");
-    showLoading(8, "Die Insel des Gastgebers wird aufgebaut …");
-    window.location.search = "?" + params.toString();
-    return;
-  }
-  mp.role = "guest";
-  mp.myId = msg.id;
-  mp.seat = msg.seat;
-  mp.name = mpMyName();
-  if (MP.sanitizeTint(msg.tint)) mp.tint = msg.tint;
-  mp.players = {};
-  msg.players.forEach(function (p) {
-    mp.players[p.id] = { name: p.name, seat: p.seat, tint: p.tint };
-  });
-  mp.players[mp.myId] = { name: mp.name, seat: mp.seat, tint: mp.tint };
-  Object.keys(mp.players).forEach(function (id) {
-    if (id !== mp.myId) mpEnsureRemote(id, mp.players[id].name,
-      mp.players[id].seat, mp.players[id].tint);
-  });
-  if (!mp.snapshotApplied && msg.snapshot) {
-    /* Keep the guest's own inventory, tools and vitals; take over the
-       host's world and spawn beside the host. */
-    var own = {
-      inv: S.inv, tools: S.tools, knownItems: S.knownItems,
-      health: S.health, hunger: S.hunger, thirst: S.thirst,
-      stamina: S.stamina, vessel: S.vessel, totals: S.totals,
-      notes: S.notes, discoveries: S.discoveries, waypoint: S.waypoint
-    };
-    applySave(msg.snapshot);
-    S.inv = own.inv; S.tools = own.tools; S.knownItems = own.knownItems;
-    S.health = own.health; S.hunger = own.hunger; S.thirst = own.thirst;
-    S.stamina = own.stamina; S.vessel = own.vessel; S.totals = own.totals;
-    S.notes = own.notes; S.discoveries = own.discoveries;
-    S.waypoint = own.waypoint;
-    var angle = mp.seat * 2.1;
-    var safe = terrain.findSafePosition(
-      msg.snapshot.px + Math.cos(angle) * 3,
-      msg.snapshot.pz + Math.sin(angle) * 3);
-    S.px = safe.x; S.pz = safe.z;
-    S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
-    S.face = Math.atan2(msg.snapshot.px - S.px, msg.snapshot.pz - S.pz);
-    S.yaw = S.face + Math.PI;
-    refreshToolBelt();
-    refreshToolVisibility();
-    refreshHUD();
-    mp.snapshotApplied = true;
-  }
-  if (S.mode === "menu") startGame();
-  mpStatus("Du bist im Spiel von " +
-    ((mp.players.host || {}).name || "Gastgeber") +
-    ". Dein eigener Spielstand bleibt unangetastet.");
-  mpChat("", "Verbunden mit Raum " + mp.code + ".", true);
-  toast("Multiplayer: Du bist auf der Insel des Gastgebers.");
-  mpRefreshUI();
-}
-
-/* ---- leaving ---- */
-function mpLeave() {
-  if (mp.role === "host") {
-    mpBroadcast({ t: "host-close" });
-    Object.keys(mp.conns).forEach(function (id) {
-      try { mp.conns[id].conn.close(); } catch (e) { /* gone */ }
-    });
-    if (mp.peer) { try { mp.peer.destroy(); } catch (e) { /* gone */ } }
-    Object.keys(mp.remotes).forEach(mpRemoveRemote);
-    mp.role = null; mp.peer = null; mp.code = null; mp.conns = {}; mp.tint = null;
-    mp.players = {}; mp.chatLines = []; mp.leaveArmed = false;
-    mpEl("btnMpLeave").textContent = "Verbindung trennen";
-    mpStatus("Multiplayer beendet. Du spielst allein weiter, dein Spielstand bleibt.");
-    toast("Multiplayer beendet.");
-    mpRefreshUI();
-  } else if (mp.role === "guest") {
-    if (!mp.leaveArmed) {
-      mp.leaveArmed = true;
-      mpEl("btnMpLeave").textContent = "Wirklich trennen? Zurück zu deinem Spielstand";
-      return;
-    }
-    leavingPage = true;
-    showLoading(8, "Deine Insel wird aufgebaut …");
-    var params = new URLSearchParams(window.location.search);
-    params.delete("join"); params.delete("name");
-    window.location.search = params.toString() ? "?" + params.toString() : "";
-    if (!params.toString()) window.location.reload();
-  }
-}
-function mpSendChat() {
-  var input = mpEl("mpChatInput");
-  var text = MP.sanitizeChat(input.value);
-  if (!text || !mp.role) return;
-  input.value = "";
-  mpChat(mp.name || mpMyName(), text);
-  var msg = { t: "chat", id: mp.myId, name: mp.name || mpMyName(), text: text };
-  if (mp.role === "host") mpBroadcast(msg);
-  else mpSend(mp.hostConn, msg);
-}
-
-/* ---- per-frame multiplayer tick ---- */
-function mpTick(dt, tNow) {
-  mpUpdateOwnNamePlate();
-  if (!mp.role) return;
-  mpUpdateRemotes(dt, tNow);
-  if (S.mode !== "playing") return;
-  mp.sendTimer -= dt;
-  if (mp.sendTimer <= 0) {
-    mp.sendTimer = 1 / 15;
-    var msg = { t: "state", id: mp.myId, s: mpLocalState() };
-    if (mp.role === "host") mpBroadcast(msg);
-    else mpSend(mp.hostConn, msg);
-  }
-  mp.worldTimer -= dt;
-  if (mp.role === "host" && mp.worldTimer <= 0) {
-    /* Periodic authoritative sync: time, weather and any missed delta. */
-    mp.worldTimer = 6;
-    mp.worldDirty = true;
-  }
-  if (mp.worldDirty && performance.now() - mp.worldSentAt > 900) mpSendWorld();
-}
-
-/* ---- wiring ---- */
-mpEl("btnMultiplayer").addEventListener("click", function () { mpOpen(); initAudio(); });
-mpEl("btnMenuMultiplayer").addEventListener("click", function () { mpOpen(); initAudio(); });
-mpEl("btnMpClose").addEventListener("click", mpClose);
-mpEl("mpOverlay").addEventListener("click", function (e) {
-  if (e.target === mpEl("mpOverlay")) mpClose();
+var session = IA.MultiplayerSession.create(THREE, {
+  showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, treeRegistry, isTreeFruit, reedBeds,
+  boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale,
+  palmTrees, trenches, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; },
+  get beds() { return beds; }, get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, workshops, parts,
+  buildCampfire: home.buildCampfire, buildHut: home.buildHut, buildMat: home.buildMat, buildBed: home.buildBed, buildWell: home.buildWell,
+  buildCabinet: home.buildCabinet, buildChest: home.buildChest, initAudio, refreshToolBelt, toast, refreshHUD, bowAim: hunting.bowAim,
+  bowDrawing: hunting.bowDrawing, remoteShot: hunting.remoteShot, palmNuts, showNuts, appleCrop: apples.appleCrop,
+  isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, showApples: apples.showApples,
+  showAllWildApples: apples.showAllWildApples, get playerAction() { return playerAction; }, absHours,
+  get deadwoodCut() { return felling.deadwoodCut; }, set deadwoodCut(value) { felling.deadwoodCut = value; }, deadwood: felling.deadwood,
+  setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind, showReeds, farm,
+  buildHole: pits.buildHole, leadRivers: pits.leadRivers, showTrenches: pits.showTrenches, get leavingPage() { return leavingPage; },
+  set leavingPage(value) { leavingPage = value; }, startGame, saveGame: saving.saveGame, saveNum: saving.saveNum, applySave: saving.applySave,
+  stance: input.stance, gearBook: climbing.gearBook
 });
-mpEl("btnMpHost").addEventListener("click", function () { mpHost(0); });
-mpEl("btnMpJoin").addEventListener("click", function () {
-  mpJoin(mpEl("mpCodeInput").value);
-});
-mpEl("mpCodeInput").addEventListener("keydown", function (e) {
-  if (e.key === "Enter") mpJoin(mpEl("mpCodeInput").value);
-});
-mpEl("btnMpLeave").addEventListener("click", mpLeave);
-mpEl("btnMpChatSend").addEventListener("click", mpSendChat);
-mpEl("mpChatInput").addEventListener("keydown", function (e) {
-  if (e.key === "Enter") mpSendChat();
-});
-mpEl("btnMpCopy").addEventListener("click", function () {
-  if (!mp.code) return;
-  function done() { mpStatus("Raumcode " + mp.code + " kopiert — einfach an deine Mitspieler schicken."); }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(mp.code).then(done, function () {
-      mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
-    });
-  } else mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
-});
-document.addEventListener("keydown", function (e) {
-  if (e.key === "Escape" && mpEl("mpOverlay").classList.contains("open") &&
-      e.target && (e.target.tagName === "INPUT")) mpClose();
-});
-window.addEventListener("beforeunload", function () {
-  if (mp.role === "host") mpBroadcast({ t: "host-close" });
-});
-/* The player name is entered at the start, kept locally and shown
-   above the head in multiplayer (never in single player). */
-["mpNameInput", "playerNameInput"].forEach(function (id) {
-  mpEl(id).addEventListener("change", function () { mpSetName(this.value, true); });
-  mpEl(id).addEventListener("input", function () {
-    var other = mpEl(id === "mpNameInput" ? "playerNameInput" : "mpNameInput");
-    if (other) other.value = this.value;
-  });
-});
-mpSetName(mpStoredName(), false);
-/* Join again after the reload into a fresh world. */
-(function () {
-  var params = new URLSearchParams(window.location.search);
-  var name = params.get("name");
-  if (name) mpSetName(name, true);
-  var join = MP.normalizeCode(params.get("join") || "");
-  if (join) {
-    mpEl("mpCodeInput").value = join;
-    mpOpen();
-    setTimeout(function () { mpJoin(join); }, 350);
-  }
-})();
-
 /* ================= Main loop ================= */
 await loadStep(97, "Spielstand wird geladen …");
-initSave();
+saving.initSave();
 var estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
 IA.diagnostics = {
   islandSize: config.islandSize,
@@ -18757,7 +10826,7 @@ function frame(now) {
     instanceBatcher.flush();
     /* End screens and the large map do with half the pictures; a machine
        slower than that draws every one. They say nothing about its speed. */
-    var calm = S.mode === "over" || S.mode === "win" || mapExpanded();
+    var calm = S.mode === "over" || S.mode === "win" || minimap.mapExpanded();
     var sinceLast = now - lastRenderT;
     if (!calm && !perfRuns && atmosphere.monitor((now - lastRenderT) / 1000)) {
       seaLife.setQuality(atmosphere.quality);
@@ -18793,31 +10862,31 @@ window.InselAdventureGame = {
   get stoneFields() { return stoneFields; },
   get stoneStats() { return stoneStats; },
   get bankStats() { return bankStats; },
-  get craftQueue() { return craftQueue; },
-  get activeBuild() { return activeBuild; },
+  get craftQueue() { return crafting.craftQueue; },
+  get activeBuild() { return crafting.activeBuild; },
   get parts() { return parts; },
   get openCabinet() { return openCabinet; },
   get seaLife() { return seaLife; },
   get forage() { return forage; },
   get palmTrees() { return palmTrees; },
   get appleTrees() { return appleTrees; },
-  get appleCrop() { return appleCrop; },
-  get fallenApples() { return fallenApples; },
+  get appleCrop() { return apples.appleCrop; },
+  get fallenApples() { return apples.fallenApples; },
   get holes() { return holes; },
   get trees() { return treeRegistry; },
-  get climb() { return climb; },
-  get multiplayer() { return mp; },
-  get bowAim() { return bowAim; },
-  get projectiles() { return projectiles; },
-  startBowDraw: startBowDraw,
-  releaseBowDraw: releaseBowDraw,
-  cancelBowDraw: cancelBowDraw,
+  get climb() { return climbing.climb; },
+  get multiplayer() { return session.mp; },
+  get bowAim() { return hunting.bowAim; },
+  get projectiles() { return hunting.projectiles; },
+  startBowDraw: hunting.startBowDraw,
+  releaseBowDraw: hunting.releaseBowDraw,
+  cancelBowDraw: hunting.cancelBowDraw,
   shoreDistance: shoreDistance,
   palmHabitatAt: palmHabitatAt,
   groundH: groundH,
-  get fishing() { return fishing; },
-  castRod: startCast,
-  reelRod: reelIn,
+  get fishing() { return angling.fishing; },
+  castRod: angling.startCast,
+  reelRod: angling.reelIn,
   interact: interact,
   toggleBuild: toggleBuild,
   toggleInventory: toggleInventory,

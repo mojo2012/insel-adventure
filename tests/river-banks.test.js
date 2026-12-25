@@ -1,12 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("both banks of every river grow more reeds and stone", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const start = app.indexOf("function plantRiverBanks()");
   assert.ok(start > 0, "the river banks are planted");
   const body = app.slice(start, app.indexOf("function dressSlopes()", start));
@@ -29,7 +26,7 @@ test("both banks of every river grow more reeds and stone", () => {
 });
 
 test("crossings stay free and old saves keep their numbers", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const start = app.indexOf("function plantRiverBanks()");
   const body = app.slice(start, app.indexOf("function dressSlopes()", start));
   // Fords, bridges and trails keep a clear corridor.

@@ -11,7 +11,7 @@ test("the saw is a queueable tool on the belt (key 6)", () => {
   assert.equal(Catalogs.toolOrder[5], "saw");
   assert.equal(Catalogs.tools.saw.label, "Säge");
   assert.deepEqual(Catalogs.tools.saw.cost, { wood: 1, stone: 2 });
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /saw: '<svg/, "icon");
   assert.match(app, /ItemCatalog\.visible/, "inventory grid");
   assert.match(app, /Digit\[1-9\]/, "number key 6");
@@ -40,7 +40,7 @@ test("lying trunks are cut segment by segment, saw yields more", () => {
   assert.equal(LogRules.normalizeLeft(null, 4), null, "old save: absent");
   assert.equal(LogRules.normalizeLeft(99, 4), 4);
   assert.equal(LogRules.normalizeLeft(-2, 4), 0);
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /function refreshLogSegments/, "trunk visibly shortens");
   assert.match(app, /function refreshLogCollider/, "collision follows");
   assert.match(app, /deadwoodCut/, "deadwood segments persist");
@@ -70,7 +70,7 @@ test("test starting kit: all tools, vessel, five of everything", () => {
   old.inv.torch = 0; // spent after migration
   assert.equal(StarterKit.migrate(old, true), false, "flag stops repeats");
   assert.equal(old.inv.torch, 0);
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /starterKit: true/, "flag saved");
   assert.match(app, /StarterKit\.migrate\(S, !!d\.starterKit\)/, "flag loaded");
 });

@@ -1091,11 +1091,50 @@ Three.js dependency and can be tested in Node.
   smokehouse and salt pan with their models, glow, reach, saving and loading.
   All numbers are in `Catalogs.workshops`; a new place is one line there, one in
   `Catalogs.buildings` and a model
+- `assets/js/home-buildings.js` — `HomeBuildings`: models and rules in the world
+  of campfire, hut, mat, bed, well, fish trap, cabinet and chest. Workshops are
+  in workshops.js
+- `assets/js/crafting.js` — `Crafting`: the queue of hand crafting, building
+  sites and cooking
+- `assets/js/build-menu.js` — `BuildMenu`: the build and craft menu (B): the list
+  and the details of the chosen entry
+- `assets/js/minimap.js` — `Minimap`: the small and the large map (drawn by
+  paper-map.js), their marks, zooming and the waypoint
+- `assets/js/hunting-actions.js` — `HuntingActions`: bow and spear: aiming,
+  projectiles, game and its meat
+- `assets/js/apple-harvest.js` — `AppleHarvest`: apples on wild and planted
+  trees: showing, shaking, picking and the ones lying in the grass
+- `assets/js/fishing.js` — `Fishing`: fishing with the rod and searching the sea
+  floor
+- `assets/js/felled-trees.js` — `FelledTrees`: felled and fallen trees, their
+  logs, storms that bring trees down, big rocks and bark
+- `assets/js/pit-work.js` — `PitWork`: the shovel: pits, planting, wells of
+  ground water, trenches, dams and what is harvested from a planted pit
+- `assets/js/action-menu.js` — `ActionMenu`: the choice menu (G) and the pit
+  menu: everything that can be done at this spot
+- `assets/js/save-game.js` — `SaveGame`: what a save game holds: collecting it
+  from the running game and putting it back. Where it is kept is up to
+  save-repository.js
+- `assets/js/player-input.js` — `PlayerInput`: keyboard, mouse, touch and
+  gamepad, looking around, crouching and jumping, and the buttons of the page
+- `assets/js/interaction-prompt.js` — `InteractionPrompt`: what E does right
+  now: finds what the player means and shows the prompt, the button and the
+  marker for it. ActionMenu carries it out
+- `assets/js/player-climbing.js` — `PlayerClimbing`: climbing: rock faces,
+  trees, ladders and ropes, with their menus, the climb itself, letting go and
+  falling
+- `assets/js/multiplayer-session.js` — `MultiplayerSession`: a running
+  multiplayer game: hosting and joining by room code, the other players in the
+  world, chat, and what is sent and taken over. The rules without a browser are
+  in multiplayer.js
 - `assets/js/game-app.js` — presentation and orchestration: Three.js
   scene, `InstanceBatcher` (chunked instancing),
   `ForestStreamer` (dense streamed forest), `TreeRegistry`, player
-  view/animation, HUD, island map, input, restart dialog and wiring
-  between domain state and view
+  view/animation, HUD, dialogs, restart dialog and the wiring of all parts.
+  The parts from `workshops.js` on are split off from it: each is a
+  `create(game)` that lists at its top what it needs. A variable the game
+  reassigns is handed over as `get`/`set` and used as `game.name`;
+  `tests/wiring.test.js` checks that every name exists on both sides
 - `assets/three.min.js` — bundled Three.js (MIT-licensed,
   © Three.js Authors), the only dependency
 
@@ -1114,8 +1153,13 @@ npx eslint@9.39.5 .
 node tools/smoke.js
 ```
 
-The last one starts the real game in a browser, plays a little, saves, reloads and
-fails on any error; it needs `npm install --no-save playwright` once.
+```bash
+node tools/smoke-multiplayer.js
+```
+
+The last two start the real game in a browser: one plays a little, saves, reloads
+and fails on any error, the other lets two games play together. They need
+`npm install --no-save playwright` once.
 
 All scripts are classic scripts (no modules, no build step). A runtime
 summary is available in the browser console and as

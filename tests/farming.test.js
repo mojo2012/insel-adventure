@@ -81,7 +81,7 @@ test("older saves get hoe, scythe and grain exactly once", () => {
   old.inv.grain = 0;
   assert.equal(StarterKit.migrateFarming(old, true), false);
   assert.equal(old.inv.grain, 0, "flag stops repeats");
-  const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /farmingKit: true/, "flag saved");
   assert.match(app, /migrateFarming\(S, !!d\.farmingKit\)/, "flag loaded");
   assert.match(app, /function buildSmokehouse|function fieldAction/, "farming wired");

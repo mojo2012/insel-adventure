@@ -37,7 +37,7 @@ test("the coast is one closed line at sea level", () => {
 });
 
 test("every place the game knows has a sign on the map", () => {
-  const app = read("assets/js/game-app.js"), table = app.match(/var SIGHT_SIGNS = \[[\s\S]*?\]\];/)[0];
+  const app = read("assets/js/minimap.js"), table = app.match(/var SIGHT_SIGNS = \[[\s\S]*?\]\];/)[0];
   const signs = [...table.matchAll(/, "(\w+)"\]/g)].map((m) => m[1]);
   assert.ok(signs.length > 5);
   signs.forEach((name) => assert.ok(PaperMap.SYMBOLS.includes(name), name));
@@ -70,7 +70,7 @@ test("bearing runs clockwise from north; HUD arrow is camera-relative", () => {
 });
 
 test("expanded map is crisp, waypoint persists and HUD shows the way", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const html = read("index.html");
   assert.match(app, /devicePixelRatio/, "DPR-aware backing store");
   assert.match(html, /<script src="assets\/js\/paper-map\.js">/);
