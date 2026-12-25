@@ -239,7 +239,7 @@
           : job.type === "torch"
             ? "2 Fackeln fertig! Mit T zündest du eine an — jede brennt fünf Minuten."
             : job.type === "arrow"
-              ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) hältst du E gedrückt, zielst durch die Augen der Figur und lässt zum Schießen los."
+              ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) hältst du E gedrückt: Eine weiße Linie zeigt, wo der Pfeil einschlägt, Loslassen schießt."
               : job.type === "brick"
                 ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauen)."
                 : job.type === "charcoal"

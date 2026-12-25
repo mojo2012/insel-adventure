@@ -186,10 +186,9 @@
     function mapHint() {
       return S.waypoint ? "Klicken: Ziel versetzen · Zeichen antippen: was ist dort · Kreuz antippen: löschen · M: schließen" : "Klicken: Ziel setzen · Zeichen antippen: was ist dort · Mausrad oder zwei Finger: näher · M: schließen";
     }
-    /** Title, legend and the note about the waypoint beside the island. */
+    /** Legend and the note about the waypoint beside the island. */
     function refreshMapNotes() {
-      var name = $("playerNameInput").value.trim(), used = {}, legend = $("mapLegend");
-      $("mapBy").textContent = "gezeichnet von " + (name || "eigener Hand");
+      var used = {}, legend = $("mapLegend");
       mapMarks().forEach(function (m) { if (OWN_SIGNS[m.symbol]) used[m.symbol] = true; });
       legend.innerHTML = "";
       Object.keys(OWN_SIGNS).forEach(function (symbol) {

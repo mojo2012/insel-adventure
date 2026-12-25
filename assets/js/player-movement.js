@@ -23,6 +23,17 @@
       }
       return { x: x, z: z };
     }
+    /** Pushes a body at height y out of everything built, grown and fallen but bushes. */
+    function pushOut(at, y, from) {
+      at = forestStreamer.collide(at.x, at.z);
+      at = home.collideHutWalls(at.x, at.z);
+      at = places.resolve(at.x, at.z, y, 0.42, input.stance.height);
+      at = vineRocks.resolve(at.x, at.z, y, 0.42);
+      at = rockArches.resolve(at.x, at.z, y, 0.42, input.stance.height);
+      at = game.crags.resolve(at.x, at.z, y, 0.42, input.stance.height, from);
+      logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, y, 0.35, S.swimming ? 1.2 : 1.7); });
+      return at;
+    }
     function movePlayer(toX, toZ, dt) {
       var x = S.px, z = S.pz, soft = null, depth = 0;
       /* Branches hold the player back the deeper they push into a bush. */
@@ -34,13 +45,7 @@
       for (var i = 0; i < steps; i++) {
         var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42, S.py);
         if (at.depth > depth) { depth = at.depth; soft = at.soft; }
-        at = forestStreamer.collide(at.x, at.z);
-        at = home.collideHutWalls(at.x, at.z);
-        at = places.resolve(at.x, at.z, S.py, 0.42, input.stance.height);
-        at = vineRocks.resolve(at.x, at.z, S.py, 0.42);
-        at = rockArches.resolve(at.x, at.z, S.py, 0.42, input.stance.height);
-        at = game.crags.resolve(at.x, at.z, S.py, 0.42, input.stance.height, { x: x, z: z });
-        logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, S.py, 0.35, S.swimming ? 1.2 : 1.7); });
+        at = pushOut(at, S.py, { x: x, z: z });
         x = at.x; z = at.z;
       }
       if (soft) game.motion.brushBush(soft, depth, dt);
@@ -51,14 +56,42 @@
     function wishedDirection() {
       var x = 0, z = 0;
       if (!S.sleeping && !game.openCabinet && !S.inventoryOpen && !S.logbookOpen && !findOpen() && !menus.choiceMenuOpen()) {
-        if (held("forward") || input.keys.ArrowUp) z += 1;
-        if (held("back") || input.keys.ArrowDown) z -= 1;
-        if (held("right") || input.keys.ArrowRight) x += 1;
-        if (held("left") || input.keys.ArrowLeft) x -= 1;
+        /* While aiming bow or spear the arrow keys aim instead. */
+        var aiming = hunting && hunting.bowAim.draw.drawing;
+        if (held("forward") || (!aiming && input.keys.ArrowUp)) z += 1;
+        if (held("back") || (!aiming && input.keys.ArrowDown)) z -= 1;
+        if (held("right") || (!aiming && input.keys.ArrowRight)) x += 1;
+        if (held("left") || (!aiming && input.keys.ArrowLeft)) x -= 1;
         x += input.joyVec.x + input.padVec.x; z -= input.joyVec.y + input.padVec.y;
       }
       return { x: x, z: z };
     }
+    /* What the hands can hold on to (ledge-pull.js): rock, stones, trunks, walls and decks. */
+    var ledgeWorld = {
+      floorAt: function (x, z, cap) {
+        var best = null;
+        [raisedFloorAt(x, z, cap - 0.6), stoneFloorAt(x, z, cap - 0.4), places.floorAt(x, z, cap - 0.4)].forEach(function (h) {
+          if (h !== null && h <= cap && (best === null || h > best)) best = h;
+        });
+        return best !== null && best > groundH(x, z) ? best : null;
+      },
+      fits: function (x, y, z) {
+        var at = pushOut(collisionGrid.resolve(x, z, 0.42, y), y), roof = places.boxes.ceilingAt(x, z, y + 0.9);
+        return Math.hypot(at.x - x, at.z - z) < 0.12 && groundH(x, z) < y + 0.5 && (roof === null || roof > y + 1.7);
+      }
+    };
+    /** Jumping in front of a ledge: the hands grab its edge. True if they do. */
+    function grabLedge() {
+      if (S.pulled !== false || S.swimming || S.vy > 2.5 || places.caveAt(S.px, S.pz, S.py)) return false;
+      var ledge = InselAdventure.LedgePull.find(ledgeWorld, { x: S.px, y: S.py, z: S.pz }, heading || { x: Math.sin(S.face), z: Math.cos(S.face) });
+      if (!ledge) return false;
+      S.pulled = true;
+      if (S.stamina < InselAdventure.LedgePull.STAMINA) { toast("Du bist zu erschöpft, um dich hochzuziehen."); return false; }
+      tire(InselAdventure.LedgePull.STAMINA);
+      game.climbing.startLedge(ledge);
+      return true;
+    }
+    var heading = null;   // where the player is walking, null at rest
     /** Jumping at a stone or trunk that is higher than the jump: the hands reach
         its edge once and pull the body up. */
     var PULL_REACH = 1.35;
@@ -121,10 +154,11 @@
       else if (S.wading) speed *= 0.58;
       /* The grass holds back in proportion to how thick it stands; mown paths are free. */
       speed *= InselAdventure.TallGrass.pace(game.grassHold) * input.stance.pace * footing.pace;
-      /* A drawn bow is carried slowly and carefully. */
+      /* A drawn bow or wound-up spear is carried slowly and carefully. */
       if (hunting && hunting.bowAim.draw.drawing) speed *= 0.35;
       var force = S.resting ? 0 : windHold();
       S.speedNow = speed;
+      heading = null;
 
       if (ilen > 0.05) {
         var fwdX = -Math.sin(S.yaw), fwdZ = -Math.cos(S.yaw);
@@ -133,6 +167,7 @@
         var mz = fwdZ * iz + rightZ * ix;
         var ml = Math.hypot(mx, mz) || 1;
         mx /= ml; mz /= ml;
+        heading = { x: mx, z: mz };
         if (force) S.speedNow = speed *= InselAdventure.WindRules.pace(force, mx * windDir.x + mz * windDir.z);
         /* Steep slopes slow the player. */
         var slopeAhead = 0;
@@ -243,6 +278,7 @@
         S.diving = false; S.breath = 100;
         if (S.tools.stowed) syncSwimTool();
       } else if (!S.grounded) {
+        if (grabLedge()) return false;
         S.vy -= 19 * dt;
         S.py += S.vy * dt;
         /* Sliding down the side of a stone or trunk, not into it. */

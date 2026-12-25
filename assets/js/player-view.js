@@ -30,7 +30,8 @@
         carrying: !climbing.climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
         ground: groundBelow, rest: S.resting ? game.restMove : null, low: input.stance.low,
         action: hunting && hunting.bowAim.draw.drawing
-          ? { type: "shoot", t: 0.15 + hunting.bowAim.draw.power * 0.55, walk: 0 }
+          ? { type: hunting.bowAim.kind === "spear" ? "throw" : "shoot",
+              t: 0.15 + hunting.bowAim.draw.power * 0.45, walk: 0 }
           : game.playerAction && (game.playerAction.t > 0 || !game.playerAction.walk) ? game.playerAction : null,
         fishing: angling.fishing.phase !== "idle", reeling: angling.fishing.phase === "reeling", bite: angling.fishing.phase === "bite"
       });
@@ -47,8 +48,6 @@
       return !!room && (!room.roof || room.roof - S.py < 4.5);
     }
     function updateOwnEyes(dt) {
-      /* Bow aiming owns the eyes; tight-room switching waits. */
-      if (hunting && (hunting.bowAim.draw.drawing || hunting.bowAim.share > 0)) return;
       var tight = tightRoom();
       /* A step through a gate or out for a moment does not flip the view. */
       ownEyes.wait = tight === ownEyes.on ? 0 : ownEyes.wait + dt;
@@ -62,9 +61,10 @@
       if (!slowOrbit) updateOwnEyes(dt);
       else if (ownEyes.on) { S.pitch = ownEyes.pitch; ownEyes.on = false; ownEyes.share = 0; }
       chaseCam(dt, slowOrbit);
-      var bowShare = hunting ? hunting.bowAim.share : 0;
-      if (slowOrbit || (!ownEyes.share && !bowShare)) return;
-      var share = smooth(0, 1, Math.max(ownEyes.share, bowShare)), eye = S.py - footing.sink + (S.resting ? 1.0 : input.stance.eye), flat = Math.cos(S.pitch);
+      /* Aiming bow or spear never moves the camera into the eyes;
+         only tight rooms do. */
+      if (slowOrbit || !ownEyes.share) return;
+      var share = smooth(0, 1, ownEyes.share), eye = S.py - footing.sink + (S.resting ? 1.0 : input.stance.eye), flat = Math.cos(S.pitch);
       var stride = S.grounded && !S.resting && S.speedNow > 0.1 ? Math.sin(tNow * 9) * 0.025 : 0;
       camera.position.set(lerp(camera.position.x, S.px, share), lerp(camera.position.y, eye + stride, share), lerp(camera.position.z, S.pz, share));
       camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);

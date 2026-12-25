@@ -359,8 +359,6 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
 #minimap.expanded.zoomed { cursor: move; }
 #minimap.expanded.zoomed #mapNotes { opacity: 0; }
 #mapNotes > * { position: absolute; margin: 0; }
-#mapNotes h2 { left: 5.6%; top: 11%; font-size: clamp(34px, 4.5vw, 72px); line-height: 1; border-bottom: 5px double var(--ink); padding-bottom: 8px; }
-#mapBy { left: 5.7%; top: calc(11% + clamp(34px, 4.5vw, 72px) + 26px); max-width: 21%; font-size: clamp(20px, 2.1vw, 32px); }
 #mapSigns { left: 5.7%; top: 42%; }
 #mapSigns h3 { margin: 0 0 4px; font-size: 23px; }
 #mapLegend { list-style: none; margin: 0; padding: 0; font-size: 23px; }
@@ -434,9 +432,7 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
   #minimap.expanded::before { background: none; border: 50px solid transparent; border-image: url(../ui/sheet.webp) 75 fill / 50px stretch; }
   #minimap.expanded::after { background: none; border: 50px solid transparent; border-image: url(../ui/sheet-wear.webp) 60 fill / 50px stretch; }
   #minimap.expanded canvas#mapCanvas { inset: 18px; width: calc(100% - 36px); height: calc(100% - 36px); }
-  #mapNotes h2 { left: 34px; top: 30px; font-size: 32px; }
-  #mapBy { left: 36px; top: 82px; max-width: 70%; }
-  #mapRose, #mapSigns { display: none; }
+      #mapRose, #mapSigns { display: none; }
   #mapGoal { right: auto; left: 36px; top: 110px; width: 70%; }
   #minimap.expanded #btnMapClose { top: 20px; right: 18px; }
   #btnMapIn { bottom: 84px; right: 26px; }
@@ -469,8 +465,7 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
   .menuTitle h1 { font-size: 34px; }
   .menuTitle .typed { display: none; }
   .menuTitle { padding-bottom: 6px; }
-  #minimap.expanded .maplbl, #mapSigns, #mapBy { display: none; }
-  #btnMapIn { bottom: calc(9% + 50px); }
+  #minimap.expanded .maplbl, #mapSigns,   #btnMapIn { bottom: calc(9% + 50px); }
   #minimap:not(.expanded) { width: 96px; height: 96px; }
 }
 body.siting #btnTurn { display: none; }

@@ -12,7 +12,8 @@
       holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
       TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
       costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick,
-      refreshHUD, bowAim, bowDrawing, canBowAim, startBowDraw, cancelBowDraw, releaseBowDraw, eat, closeFind, findOpen, toggleTorch, endFishing,
+      refreshHUD, bowAim, bowDrawing, canBowAim, startBowDraw, cancelBowDraw, releaseBowDraw,
+      canAim, startAim, cancelAim, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
       MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, openRestartDialog,
       closeRestartDialog, vesselAction, toggleRest, standUp
     } = game;
@@ -131,7 +132,7 @@
       keys[e.code] = false;
       if (isBound("interact", e.code)) holdRelease("key");
       if (isBound("interact", e.code) && typeof bowAim !== "undefined" &&
-          bowDrawing() && bowAim.source === "key") releaseBowDraw();
+          bowDrawing() && bowAim.source === "key") releaseAim();
     });
     /* Without focus no keyup arrives; release everything. */
     window.addEventListener("blur", function () {
@@ -193,10 +194,14 @@
     function look(dx, dy) {
       S.yaw -= dx * 0.0052;
       if (dx) turnToView = true;
-      var eyes = game.ownEyes.on ||
-        (typeof bowAim !== "undefined" && (bowAim.draw.drawing || bowAim.share > 0.3));
+      /* Aiming bow or spear: up/down raises and lowers the shot along
+         its white line; the camera stays behind the figure. */
+      if (typeof bowAim !== "undefined" && bowDrawing()) {
+        bowAim.elevation = clamp(bowAim.elevation - dy * 0.0042, -0.6, 1.0);
+        return;
+      }
+      var eyes = game.ownEyes.on;
       S.pitch = clamp(S.pitch + dy * 0.0042, eyes ? -1.25 : -0.55, eyes ? 1.25 : 1.15);
-      if (typeof bowAim !== "undefined" && !bowAim.draw.drawing) bowAim.looked = true;
     }
     /* The player's wish; dialogs only suspend it. */
     var mouseWanted = false;
@@ -223,9 +228,11 @@
         cancelBowDraw();
         return;
       }
-      if (e.button === 0 && typeof bowAim !== "undefined" && canBowAim()) {
+      if (e.button === 0 && typeof bowAim !== "undefined" &&
+          (canAim("bow") || canAim("spear")) &&
+          !(S.nearAction && S.nearAction.kind === "thrustSpear")) {
         setInputMode("mouseLook");
-        startBowDraw("mouse");
+        startAim(S.tools.equipped, "mouse");
         return;
       }
       if (e.button !== 1) return;
@@ -235,7 +242,7 @@
     });
     document.addEventListener("mouseup", function (e) {
       if (e.button === 0 && typeof bowAim !== "undefined" &&
-          bowDrawing() && bowAim.source === "mouse") releaseBowDraw();
+          bowDrawing() && bowAim.source === "mouse") releaseAim();
     });
     document.addEventListener("pointerlockchange", function () {
       if (!mouseCaptured()) { if (!mouseNeeded()) mouseWanted = false; }   // Esc or another window
@@ -298,11 +305,14 @@
       if (rx || ry) look(rx * dt * 430, ry * dt * 300);
       function tapped(n) { return pressed[n] && !padButtons[n]; }
       if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
-          canBowAim()) startBowDraw("pad");
+          (canAim("bow") || canAim("spear")) &&
+          !(S.nearAction && S.nearAction.kind === "thrustSpear")) startAim(S.tools.equipped, "pad");
       else if (typeof bowAim !== "undefined" && !pressed[7] && bowDrawing() &&
-          bowAim.source === "pad") releaseBowDraw();
+          bowAim.source === "pad") releaseAim();
+      if (typeof bowAim !== "undefined" && !pressed[0] && bowDrawing() &&
+          bowAim.source === "padKey") releaseAim();
       if (pressed[0]) holdPress("pad"); else holdRelease("pad");
-      if (tapped(0)) { interact(); armHold(); }
+      if (tapped(0)) { interact("padKey"); armHold(); }
       else if (tapped(1)) {
         if (typeof bowAim !== "undefined" && bowDrawing()) cancelBowDraw();
         else jump();
@@ -371,8 +381,10 @@
       initAudio();
       btnActHandled = true;
       holdPress("touch");
-      if (canBowAim() && S.nearAction && S.nearAction.kind === "shoot") {
-        startBowDraw("touch");   // the bow hold-draw, unchanged
+      if (S.nearAction && (S.nearAction.kind === "shoot" ||
+            S.nearAction.kind === "throwSpear") &&
+          canAim(S.tools.equipped)) {
+        startAim(S.tools.equipped, "touch");   // hold to aim, release to loose
         InselAdventure.HoldAction.stop(holdState);
       } else {
         interact();
@@ -384,7 +396,7 @@
       $("btnAct").addEventListener(ev, function () {
         holdRelease("touch");
         if (typeof bowAim !== "undefined" && bowDrawing() &&
-            bowAim.source === "touch") releaseBowDraw();
+            bowAim.source === "touch") releaseAim();
       });
     });
     $("btnAct").addEventListener("click", function () {

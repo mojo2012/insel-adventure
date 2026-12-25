@@ -83,3 +83,55 @@ test("a long full hold sways, a fresh draw is steady", () => {
   draw.step(60);
   assert.ok(draw.sway() <= 0.012);
 });
+
+test("spear wind-up speed grows with the hold, below the bow", () => {
+  assert.equal(BowAim.speedFor("spear", 1), BowAim.SPEAR_FULL_SPEED);
+  assert.ok(BowAim.speedFor("spear", BowAim.MIN_POWER) > BowAim.SPEAR_MIN_SPEED);
+  assert.ok(BowAim.speedFor("spear", 1) < BowAim.speedFor("bow", 1));
+  assert.equal(BowAim.speedFor("bow", 1), BowAim.FULL_SPEED);
+});
+
+test("the white line ends where the projectile lands", () => {
+  // Level full-draw shot from shoulder height over flat ground.
+  const from = { x: 0, y: 1.6, z: 0 };
+  const vel = BowAim.velocity(Math.PI, 0, 1); // faces +z
+  const path = BowAim.trajectory(from, vel, (p) => (p.y <= 0.05 ? "ground" : null));
+  assert.equal(path.hit, "ground");
+  assert.ok(path.points.length > 10);
+  assert.ok(path.impact.y <= 0.05 && path.impact.z > 15);
+  // The same flight through the game's projectile step lands there too.
+  const p = { x: from.x, y: from.y, z: from.z, vx: vel.x, vy: vel.y, vz: vel.z };
+  let guard = 0;
+  while (p.y > 0.05 && guard++ < 10000) IA.HuntingRules.stepProjectile(p, 1 / 240);
+  assert.ok(Math.abs(p.z - path.impact.z) < 0.2, p.z + " vs " + path.impact.z);
+  // More power flies farther and flatter; aiming up carries farther.
+  const weak = BowAim.trajectory(from,
+    { x: 0, y: 0, z: BowAim.speedFor("spear", BowAim.MIN_POWER) },
+    (q) => (q.y <= 0.05 ? "ground" : null));
+  const strong = BowAim.trajectory(from,
+    { x: 0, y: 0, z: BowAim.speedFor("spear", 1) },
+    (q) => (q.y <= 0.05 ? "ground" : null));
+  assert.ok(strong.impact.z > weak.impact.z);
+  const lobbed = BowAim.trajectory(from, BowAim.velocity(Math.PI, -0.35, 1),
+    (q) => (q.y <= 0.05 ? "ground" : null));
+  assert.ok(lobbed.impact.z > path.impact.z);
+  // A wall stops the line at the wall, not behind it.
+  const walled = BowAim.trajectory(from, vel, (q) => (q.z >= 8 ? "solid" : null));
+  assert.equal(walled.hit, "solid");
+  assert.ok(walled.impact.z >= 8 && walled.impact.z < 8.3);
+});
+
+test("aiming never takes the camera into the figure's eyes", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  for (const file of ["assets/js/player-view.js", "assets/js/hunting-actions.js",
+      "assets/js/player-input.js", "assets/js/aim-view.js"]) {
+    assert.ok(!read(file).includes("bowAim.share"), file + " still blends to first person");
+  }
+  assert.ok(!read("assets/js/hunting-actions.js").includes("buildBowView"));
+  // The white line and its impact ring are drawn while aiming.
+  const hunting = read("assets/js/hunting-actions.js");
+  assert.ok(hunting.includes("trajLine") && hunting.includes("impactMark"));
+  assert.ok(hunting.includes("startSpearAim") && hunting.includes("thrustSpear"));
+});

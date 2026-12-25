@@ -355,8 +355,9 @@
   }
   #aimDot.show { display: block; }
   #aimDot.valid { background: rgba(255,255,255,.85); border-color: rgba(210,255,215,.8); }
-  /* Bow aiming through the figure's own eyes: the same small centre
-     marker, with a thin ring that fills while the string is drawn. */
+  /* Aiming bow or spear from behind the figure: a thin ring in the
+     middle fills with the draw/wind-up power. The white line in the
+     world shows the flight path and the landing point. */
   #aimDot.bow {
     width: 26px; height: 26px; background: transparent; border: none;
     box-shadow: none;
@@ -367,12 +368,6 @@
       rgba(255,255,255,.22) 0);
     -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%);
     mask: radial-gradient(circle, transparent 62%, #000 64%);
-  }
-  #aimDot.bow::after {
-    content: ""; position: absolute; left: 50%; top: 50%;
-    width: 5px; height: 5px; transform: translate(-50%, -50%);
-    border-radius: 50%; background: rgba(255,255,255,.85);
-    box-shadow: 0 0 4px rgba(0,0,0,.45);
   }
   /* Centre message slots with reserved heights, below compass,
      clock and waypoint and between the left column and the
@@ -668,8 +663,6 @@
 <div id="minimap" role="button" aria-label="Inselkarte vergrößern">
   <canvas id="mapCanvas" width="520" height="520"></canvas>
   <div id="mapNotes">
-    <h2 class="inked">Die Insel</h2>
-    <p class="hand" id="mapBy"></p>
     <div id="mapSigns" hidden><h3>Zeichen</h3><ul class="hand" id="mapLegend"></ul></div>
     <svg id="mapRose" viewBox="-74 -96 148 170" aria-hidden="true" fill="none" stroke="#241a12" stroke-width="1.3"><g filter="url(#ink)"><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(45)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(45)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(135)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(135)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(225)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(225)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(315)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(315)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(0)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(0)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(90)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(90)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(180)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(180)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(270)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(270)"/><circle r="64"/><circle r="68"/></g><text y="-78" text-anchor="middle" font-family="Special Elite, monospace" font-size="19" fill="#241a12" stroke="none">N</text></svg>
     <p class="hand" id="mapGoal"></p>
@@ -890,7 +883,7 @@
         <div class="wide"><span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand · <span class="key">Mittelklick</span> = Maus fangen und ohne Taste umsehen, nochmal oder <span class="key">Esc</span> lässt sie los. Beim Steuern mit der Maus zeigt ein kleiner weißer Punkt in der Bildmitte, wohin <span class="key" data-bind="interact">E</span> wirkt</div>
         <div><span class="key">Gamepad</span> linker Stick = gehen, rechter Stick = umsehen, <span class="key">A</span> = Aktion, <span class="key">B</span> = springen, <span class="key">X</span> = Auswahl, <span class="key">Y</span> = essen, <span class="key">LB/RB</span> = Werkzeug wechseln</div>
         <div>Mit Tasten, Gamepad oder Touch wird das Ziel vor dir automatisch ausgewählt und dezent markiert; die zuletzt benutzte Steuerung entscheidet, ob Punkt oder Markierung gilt</div>
-        <div class="wide"><span class="key" data-bind="sprint">Shift</span> rennen (kostet Ausdauer) · <span class="key" data-bind="jump">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. An höheren Felsen beim Springen weiter auf sie zugehen: du ziehst dich hoch</div>
+        <div class="wide"><span class="key" data-bind="sprint">Shift</span> rennen (kostet Ausdauer) · <span class="key" data-bind="jump">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. Vor einem Vorsprung, einer Mauer oder einem großen Stein (bis knapp drei Meter) greifst du beim Springen nach der Kante und ziehst dich hoch</div>
         <div class="wide"><span class="key" data-bind="crouch">C</span> ducken und schleichen · <span class="key" data-bind="prone">V</span> hinlegen und kriechen · nochmal drücken oder <span class="key" data-bind="jump">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran</div>
         <div>Im Wasser: <span class="key" data-bind="crouch">C</span> gedrückt halten = tauchen · <span class="key" data-bind="jump">␣</span> = auftauchen (Luft beachten!)</div>
         <div class="wide"><span class="key" data-bind="climb">W S</span> am Stamm klettern; an einer Palme erntet <span class="key" data-bind="interact">E</span> oben die Kokosnüsse, an einem Apfelbaum oben alle Äpfel, die noch hängen — <span class="key" data-bind="interact">E</span> rutscht dabei nie hinunter, hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key" data-bind="choice">G</span></div>
@@ -905,7 +898,7 @@
         <div class="wide"><span class="key" data-bind="interact">E</span> am Ufer mit Angel: auswerfen, beim Biss einholen; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; an ruhigen Ufern mit Seerosen: Frösche mit dem Kescher fangen (geduckt anschleichen); mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Fisch, Fleisch, Krebse und Frösche am Stock grillen oder zu zweit in der Pfanne braten (Pfanne: 1 Eisenbarren + 1 Ast in der Schmiede), Birkenkleber herstellen; am Schmelzofen: Ziegel brennen (2 Lehm + 1 Holz, 1 Holzkohle oder 1 Kohle = 2 Ziegel, mit Holzkohle 3); an der Köhlerei: Holzkohle machen (3 Holz = 2 Holzkohle); an der Schmiede: Erz zu Barren schmelzen und Metallteile schmieden; am Räucherofen: Fisch, Fleisch und Krebse räuchern; an der Salzsiedepfanne: Salz sieden; mit leerer Hand im Flachwasser: Fischreuse auslegen, an der Reuse: Fang leeren; am Lagerfeuer mit 2 Mehl: Brot backen</div>
         <div class="wide"><span class="key" data-bind="interact">E</span> an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück</div>
         <div class="wide"><span class="key" data-bind="interact">E</span> mit Hammer (3) an Steinen, Steinhaufen und großen Felsen: zertrümmern und Stein gewinnen; an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde</div>
-        <div class="wide"><span class="key" data-bind="interact">E</span> mit Bogen (7) gedrückt halten: Du siehst durch die Augen der Figur, ein kleiner Marker in der Bildmitte zeigt, wohin der Pfeil fliegt. Mit Maus, Tasten, Gamepad (rechter Stick, rechter Trigger spannt) oder Finger zielen, Loslassen schießt — je länger gespannt, desto schneller und flacher fliegt der Pfeil, auf Entfernung also etwas über das Ziel halten. <span class="key">Esc</span> oder rechte Maustaste senkt den Bogen ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit <span class="key" data-bind="interact">E</span> wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit Speer (8): ein Tier anschauen und werfen oder nah zustoßen, danach den Speer wieder aufheben. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit <span class="key" data-bind="interact">E</span> zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an (<span class="key" data-bind="crouch">C</span>). Fische im Wasser kannst du auch treffen</div>
+        <div class="wide"><span class="key" data-bind="interact">E</span> mit Bogen (7) oder Speer (8) gedrückt halten: Die Kamera bleibt hinter der Figur, und eine weiße Linie zeigt die Flugbahn samt Ring an der Stelle, wo Pfeil oder Speer einschlagen wird. Mit Maus, Pfeiltasten, Gamepad (rechter Stick, rechter Trigger spannt) oder Finger zielen — hoch/runter hebt und senkt den Schuss —, Loslassen schießt beziehungsweise wirft: Je länger du hältst, desto schneller und flacher fliegt es. <span class="key">Esc</span> oder rechte Maustaste senkt die Waffe ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit <span class="key" data-bind="interact">E</span> wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit dem Speer stößt du bei einem Tier ganz nah zu, statt zu werfen; nach einem Wurf hebst du ihn wieder auf. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit <span class="key" data-bind="interact">E</span> zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an (<span class="key" data-bind="crouch">C</span>). Fische im Wasser kannst du auch treffen</div>
         <div class="wide"><span class="key" data-bind="interact">E</span> mit Sichel (9): Schilf und hohes Gras schnell schneiden. Hohes Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete (<span class="key" data-bind="toolCycle">Q</span>) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel (<span class="key" data-bind="toolCycle">Q</span>): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)</div>
         <div>Die ganz großen, uralten Riesenbäume sind zu dick für Axt, normale Säge und Machete — nur die <b>Bandsäge</b> (<span class="key" data-bind="toolCycle">Q</span> durchwechseln, herstellen aus 3 Holz, 2 Ästen und 2 Eisenerz) fällt sie, Durchgang für Durchgang mit sichtbarer Kerbe. Am liegenden Riesenstamm gibt sie am meisten Holz.</div>
         <div><span class="key" data-bind="choice">G</span> Auswahlmenü, wenn mehr als eine Aktion möglich ist (zum Beispiel Klettern oder Felsen abbauen)</div>
@@ -1096,6 +1089,7 @@
 <script src="assets/js/sea-rocks.js"></script>
 <script src="assets/js/menu-view.js"></script>
 <script src="assets/js/climbing.js"></script>
+<script src="assets/js/ledge-pull.js"></script>
 <script src="assets/js/tree-gear.js"></script>
 <script src="assets/js/palm-nuts.js"></script>
 <script src="assets/js/apple-trees.js"></script>

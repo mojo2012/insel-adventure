@@ -890,7 +890,7 @@ function canAfford(cost) { return inventory.canAfford(cost); }
 function payCost(cost) { return inventory.pay(cost); }
 function inDeepWater() { return !!(S.swimming || S.diving); }
 function equipTool(type, announce) {
-  if (type !== "bow" && hunting) hunting.cancelBowDraw(true);
+  if (hunting && hunting.bowAim.kind !== type) hunting.cancelAim(true);
   /* In deep water no tool is held or usable: a deliberate choice is
      only remembered and takes effect back on land (see ToolBelt). */
   if (!toolBelt.select(type, inDeepWater())) return false;
@@ -1166,7 +1166,7 @@ var sleeping = IA.Sleeping.create({
   get climbing() { return climbing; }
 });
 
-function interact() {
+function interact(source) {
   if (S.mode !== "playing" || S.sleeping) return;
   if (menus.choiceMenuOpen()) { menus.closeChoiceMenu(); return; }
   if (storage.openCabinet) { storage.closeStorage(); return; }
@@ -1189,8 +1189,8 @@ function interact() {
       if (work.playerAction) work.playerAction.kind = pits.shovelMode ? "trench" : "dig";
     }
     else if (S.tools.equipped === "rod" && S.tools.rod) angling.startCast();
-    else if (S.tools.equipped === "bow" && S.tools.bow) hunting.startBowDraw("key");
-    else if (S.tools.equipped === "spear" && S.tools.spear && !hunting.thrownSpear) hunting.throwSpear();
+    else if (S.tools.equipped === "bow" && S.tools.bow) hunting.startBowDraw(source || "key");
+    else if (S.tools.equipped === "spear" && S.tools.spear && !hunting.thrownSpear) hunting.throwSpear(source || "key");
     else if (S.tools.equipped === "trowel" && S.tools.trowel) {
       gathering.trowelDig();
       if (work.playerAction) work.playerAction.kind = "trowelDig";
@@ -1226,9 +1226,9 @@ function interact() {
   else if (act.kind === "smash") felling.smashBoulder(act.boulder);
   else if (act.kind === "smashStonePile") gathering.smashStonePile(act.node);
   else if (act.kind === "mine") mining.mineRock(act.face);
-  else if (act.kind === "shoot") hunting.startBowDraw("key");
+  else if (act.kind === "shoot") hunting.startBowDraw(source || "key");
   else if (act.kind === "retrieveArrow") hunting.retrieveArrow(act.arrow);
-  else if (act.kind === "throwSpear") hunting.throwSpear();
+  else if (act.kind === "throwSpear") hunting.throwSpear(source || "key");
   else if (act.kind === "thrustSpear") hunting.thrustSpear(act.animal);
   else if (act.kind === "butcher") hunting.butcher(act.animal);
   else if (act.kind === "retrieveSpear") hunting.retrieveSpear();
@@ -1545,7 +1545,8 @@ var input = IA.PlayerInput.create({
   stopPlacing: building.stopPlacing, takeTool: building.takeTool, drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap,
   zoomMap: minimap.zoomMap, get minimap() { return minimap; }, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick,
   refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim,
-  startBowDraw: hunting.startBowDraw, cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw, eat: gathering.eat,
+  startBowDraw: hunting.startBowDraw, cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw,
+  canAim: hunting.canAim, startAim: hunting.startAim, cancelAim: hunting.cancelAim, releaseAim: hunting.releaseAim, eat: gathering.eat,
   closeFind: finds.closeFind, findOpen: finds.findOpen, toggleTorch: finds.toggleTorch, endFishing: angling.endFishing, MOVES: work.MOVES,
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,
@@ -2152,6 +2153,9 @@ window.InselAdventureGame = {
   startBowDraw: hunting.startBowDraw,
   releaseBowDraw: hunting.releaseBowDraw,
   cancelBowDraw: hunting.cancelBowDraw,
+  startAim: hunting.startAim,
+  releaseAim: hunting.releaseAim,
+  cancelAim: hunting.cancelAim,
   shoreDistance: shoreDistance,
   palmHabitatAt: palmHabitatAt,
   groundH: groundH,

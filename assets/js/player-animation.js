@@ -652,6 +652,26 @@
       });
     }
 
+    /**
+     * Over a ledge: hanging by the hands, then propped on them, then a foot
+     * is on top. h: height of the edge above the feet, d: distance to it.
+     */
+    function pullingUp(pull) {
+      var h = pull.h, d = pull.d, propped = smooth(1.25, 0.90, h), step = smooth(0.96, 0.66, h), follow = smooth(0.40, 0.04, h);
+      var bent = propped * smooth(-0.05, 0.40, h), kick = Math.sin(h * 9) * (1 - step), hands = smooth(0.22, 0.60, h);
+      return pose({
+        hy: 0.93 - bent * 0.10, hz: -0.06 - bent * 0.10, hrx: bent * 0.35, hrz: step * (1 - follow) * -0.08, srx: 0.04 + bent * 0.62, sry: (step - follow) * 0.12,
+        nrx: mix(-0.55, -0.42, propped) * smooth(0, 0.5, h),
+        /* The left foot climbs the rock and is set onto the edge, the right one is drawn after it. */
+        lx: 0.13, ly: mix(0.22 + kick * 0.14, Math.max(h, 0), step) + Math.sin(Math.PI * step) * 0.10, lz: mix(d - 0.17, d + 0.28, step), lp: mix(0.35, 0, step), lt: 0.2, kl: 0.45,
+        rx: -0.13, ry: mix(0.12 - kick * 0.12, Math.max(h, 0), follow) + Math.sin(Math.PI * follow) * 0.20, rz: mix(Math.max(d - 0.18, -0.35), d + 0.44, smooth(0.35, 1, follow)),
+        rp: 0.45 + step * 0.5 - follow * 0.95, rt: 0.2, kr: 0.35, stick: 0,
+        ihl: hands, hlx: 0.23, hly: h + mix(-0.05, 0.08, propped), hlz: d + mix(-0.03, 0.08, propped), wl: mix(-0.3, -1.1, propped) * hands,
+        ihr: hands, hrx_: -0.23, hry_: h + mix(-0.05, 0.08, propped), hrz_: d + mix(-0.03, 0.08, propped), wr: mix(-0.3, -1.1, propped) * hands,
+        breath: 0.6
+      });
+    }
+
     function sitting(rest, t) {
       var b = Math.sin(t * 1.3), p, look = Math.sin(t * 0.19) + 0.6 * Math.sin(t * 0.47 + 2);
       if (rest.leaving) p = along(SIT_DOWN, SIT_TIME * (1 - smooth(0, 1, rest.t / STAND_TIME)));
@@ -847,12 +867,12 @@
       var next = input.swimming ? "swim" : input.climb ? "climb" : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
       if (next !== state) {
         for (var i = 0; i < KEYS.length; i++) from[KEYS[i]] = current[KEYS[i]];
-        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? 0.16 : next === "swim" || state === "swim" ? 0.45 : 0.28;
+        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : 0.28;
         fade = 0; state = next;
       }
       var p;
       if (state === "swim") p = swimming(t, input);
-      else if (state === "climb") p = climbing(input.climb, t);
+      else if (state === "climb") p = input.climb.ledge ? pullingUp(input.climb.ledge) : climbing(input.climb, t);
       else if (state === "rest") p = sitting(input.rest, t);
       else if (state === "air") p = airborne(input.vy);
       else if (full) p = BODY[action.type] ? along(BODY[action.type], action.t) : action.type === "build" ? building(action) : handWork(action, action.t);
