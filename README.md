@@ -1004,7 +1004,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/crags.js` — `Crags`: `build` makes the shapes out of blocks (from
   which mesh, collision, floor and ledges come), `plan` finds the places,
   `CragField` answers what stands where (all domain, no DOM); `geometry` builds
-  a detailed mesh for close by and plain boxes for farther away
+  a detailed mesh for close by, and for farther away one uneven skin over all
+  blocks that takes fewer triangles than plain boxes would
 - `assets/js/vine-rocks.js` — tall rocks overgrown with vines: stacked
   block sectors in height bands with overhangs, fissures, strata,
   shoulders, a broken crest and scree; `TowerRock` is one table of radii

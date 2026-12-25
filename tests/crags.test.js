@@ -46,3 +46,41 @@ test("one is stopped by the face, stands on top and passes below an overhang", (
   assert.equal(field.giveWay([{ x: 100, z: 50 }], 1).length, 1);
   assert.equal(field.topAt(inside.x, inside.z), null, "gone");
 });
+
+const THREE = {
+  BufferGeometry: class { setAttribute(name, a) { this[name] = a; } },
+  Float32BufferAttribute: class { constructor(a) { this.array = a; } }
+};
+function triangles(shape, close) {
+  const p = Crags.geometry(THREE, shape, close, () => {}).position.array, out = [];
+  assert.ok(p.every(Number.isFinite), shape.kind.id);
+  for (let i = 0; i < p.length; i += 9) out.push([0, 3, 6].map((k) => [p[i + k], p[i + k + 1], p[i + k + 2]]));
+  return out;
+}
+
+test("from afar a crag is one uneven skin that is cheaper than its boxes and reaches as high", () => {
+  for (const shape of Crags.build()) {
+    const skin = triangles(shape, false), top = Math.max(...skin.flat().map((p) => p[1])), high = Math.max(...shape.solids.map((b) => b.y1));
+    assert.ok(Math.abs(top - high) < 1.3, shape.kind.id + " ends at " + top + " instead of " + high);
+    if (!shape.kind.crest) assert.ok(skin.length < shape.blocks.length * 8, shape.kind.id + ": " + skin.length);
+    /* No row of level steps: hardly any triangle lies flat. */
+    const flat = skin.filter((t) => Math.max(...t.map((p) => p[1])) - Math.min(...t.map((p) => p[1])) < 0.02).length;
+    assert.ok(flat < skin.length * 0.1, shape.kind.id + ": " + flat + " flat of " + skin.length);
+  }
+});
+
+test("rock on a ridge and every block close by is closed all around", () => {
+  /* What faces one way must be matched by what faces the other. */
+  function balance(list) {
+    const sum = [0, 0, 0]; let all = 0;
+    for (const [a, b, c] of list) {
+      const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+      n.forEach((v, i) => { sum[i] += v; }); all += Math.hypot(...n);
+    }
+    return Math.hypot(...sum) / all;
+  }
+  for (const shape of Crags.build()) {
+    assert.ok(balance(triangles(shape, true)) < 0.02, shape.kind.id + " close by");
+    if (shape.kind.crest) assert.ok(balance(triangles(shape, false)) < 0.02, shape.kind.id + " from afar");
+  }
+});

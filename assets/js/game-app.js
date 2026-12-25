@@ -149,7 +149,12 @@ IA.Atmosphere.install(THREE);   // before any material exists
 var scene = new THREE.Scene();
 var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, Math.max(9000, D(6200)));
 /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
-var renderer = new THREE.WebGLRenderer({ antialias: /[?&]graphics=low\b/.test(window.location.search) });
+/* A canvas without alpha: soft leaf edges must not let the page shine through.
+   Three.js always asks for one with alpha, so the context is made here. */
+var renderer = (function () {
+  var canvas = document.createElement("canvas"), antialias = /[?&]graphics=low\b/.test(window.location.search);
+  return new THREE.WebGLRenderer({ canvas: canvas, antialias: antialias, context: canvas.getContext("webgl2", { alpha: false, antialias: antialias, stencil: false }) || undefined });
+})();
 renderer.setSize(innerWidth, innerHeight);
 /* A small screen, not merely a narrow window. */
 var phone = Math.min(screen.width, screen.height) < 700;
@@ -931,9 +936,13 @@ var PARTS = {};
   };
   var fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });
   /* The same surface as the slopes, so the crags belong to the mountain. */
-  var cragMat = IA.NatureModels.rock(new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, envMapIntensity: 0.10 }), nature.rockTextures, "1.0", H(118), { object: false });
+  function cragMaterial(side) {
+    return IA.NatureModels.rock(new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0, envMapIntensity: 0.10, side: side }), nature.rockTextures, "1.0", H(118), { object: false });
+  }
+  /* The skin for the distance is open behind; where a crag tops a ridge one looks at it from there. */
+  var cragMat = cragMaterial(THREE.FrontSide), cragFarMat = cragMaterial(THREE.DoubleSide);
   IA.Crags.build().forEach(function (shape) {
-    PARTS["crag:" + shape.kind.id] = { geo: IA.Crags.geometry(THREE, shape), close: IA.Crags.geometry(THREE, shape, true, IA.NatureModels.creaseNormals), material: cragMat, cast: true, receive: true };
+    PARTS["crag:" + shape.kind.id] = { geo: IA.Crags.geometry(THREE, shape, false, IA.NatureModels.creaseNormals), close: IA.Crags.geometry(THREE, shape, true, IA.NatureModels.creaseNormals), material: cragFarMat, closeMaterial: cragMat, cast: true, receive: true };
   });
   IA.FruitTrees.NAMES.forEach(function (kind) { PARTS[kind] = { geo: treeGeo[kind], material: fruitMat }; });
 })();
@@ -1155,7 +1164,7 @@ class InstanceBatcher {
       var reach = SMALL_PARTS[bucket.part];
       if (def.close) {
         /* Detailed next to the viewer, plain beyond (negative reach); a far chunk is drawn as a whole. */
-        self.addView(chunk, mesh, def.close, def.material, true).userData.reach = CRAG_NEAR;
+        self.addView(chunk, mesh, def.close, def.closeMaterial, true).userData.reach = CRAG_NEAR;
         self.addView(chunk, mesh, def.geo, def.material, false).userData.reach = -CRAG_NEAR;   // out of reach of the sun's shadow map
         mesh.castShadow = false;
         mesh.userData.farOnly = true;

@@ -4,8 +4,10 @@
  * Every crag is built like real rock, from beds of blocks parted by joints:
  * some beds jut out over the ones below, some sectors broke away and left a
  * niche, and dark cracks stay open between the blocks. The list of blocks is
- * all there is: the detailed mesh, the simple one for the distance, the ledges
- * where something can grow, and what one bumps into or stands on come from it.
+ * all there is: the detailed mesh, the ledges where something can grow, and what
+ * one bumps into or stands on come from it. For the distance one skin of uneven
+ * triangles is drawn over all blocks: fewer triangles than bare boxes, and no
+ * row of flat steps that gives the blocks away.
  *
  * Blocks are boxes in the crag's own space: +z looks down the slope, y = 0 is
  * the ground in the middle. build(), plan() and CragField need no Three.js.
@@ -86,15 +88,16 @@
     return list;
   }
 
-  /* gentle, steep: slopes (rise per metre) it stands on; crest: also on ridges. */
+  /* net: metres between the points of the skin seen from afar; a wall takes fewer triangles than bare boxes would.
+     gentle, steep: slopes (rise per metre) it stands on; crest: also on ridges. */
   var KINDS = [
-    { id: "low", shape: face, seed: 11, gentle: 0.5, steep: 0.85, slope: 0.66, width: 26, low: -5, high: 8, out: 2.2, size: 13, dip: 0.10, niche: 1.6, roof: 0.8 },
-    { id: "roof", shape: face, seed: 58, gentle: 0.5, steep: 0.95, slope: 0.72, width: 21, low: -5, high: 10, out: 2.3, size: 14, dip: -0.07, niche: 2.6, roof: 1.6 },
-    { id: "face", shape: face, seed: 23, gentle: 0.8, steep: 1.3, slope: 1.02, width: 28, low: -6, high: 14, out: 2.6, size: 17, dip: -0.16, niche: 1.8, roof: 1.0 },
-    { id: "face2", shape: face, seed: 34, gentle: 0.8, steep: 1.3, slope: 1.05, width: 20, low: -6, high: 17, out: 2.7, size: 15, dip: 0.13, niche: 2.2, roof: 1.2 },
-    { id: "wall", shape: face, seed: 47, gentle: 1.2, steep: 9, slope: 1.6, width: 27, low: -8, high: 19, out: 2.6, size: 21, dip: 0.08, niche: 2.0, roof: 1.2 },
-    { id: "pillars", shape: pillars, seed: 71, gentle: 0.45, steep: 1.5, crest: true, width: 11, low: -5, high: 12, out: 1.8, bed: 3.4, joint: 2.6 },
-    { id: "slabs", shape: slabs, seed: 90, gentle: 0, steep: 0.9, crest: true, width: 9, high: 4.6, bed: 1.7, joint: 3.4, count: 4 }
+    { id: "low", shape: face, seed: 11, net: 1.6, gentle: 0.5, steep: 0.85, slope: 0.66, width: 26, low: -5, high: 8, out: 2.2, size: 13, dip: 0.10, niche: 1.6, roof: 0.8 },
+    { id: "roof", shape: face, seed: 58, net: 1.75, gentle: 0.5, steep: 0.95, slope: 0.72, width: 21, low: -5, high: 10, out: 2.3, size: 14, dip: -0.07, niche: 2.6, roof: 1.6 },
+    { id: "face", shape: face, seed: 23, net: 1.6, gentle: 0.8, steep: 1.3, slope: 1.02, width: 28, low: -6, high: 14, out: 2.6, size: 17, dip: -0.16, niche: 1.8, roof: 1.0 },
+    { id: "face2", shape: face, seed: 34, net: 1.6, gentle: 0.8, steep: 1.3, slope: 1.05, width: 20, low: -6, high: 17, out: 2.7, size: 15, dip: 0.13, niche: 2.2, roof: 1.2 },
+    { id: "wall", shape: face, seed: 47, net: 1.8, gentle: 1.2, steep: 9, slope: 1.6, width: 27, low: -8, high: 19, out: 2.6, size: 21, dip: 0.08, niche: 2.0, roof: 1.2 },
+    { id: "pillars", shape: pillars, seed: 71, net: 2.0, gentle: 0.45, steep: 1.5, crest: true, width: 11, low: -5, high: 12, out: 1.8, bed: 3.4, joint: 2.6 },
+    { id: "slabs", shape: slabs, seed: 90, net: 1.6, gentle: 0, steep: 0.9, crest: true, width: 9, high: 4.6, bed: 1.7, joint: 3.4, count: 4 }
   ];
 
   /** Upright boxes to bump into: { x0, x1, y0, y1, z0, z1, of (its block) }. A tilted slab becomes stairs. */
@@ -292,11 +295,11 @@
   function rough(x, y, z) {
     return 0.20 * Math.sin(x * 0.9 + y * 0.5 + 0.4) * Math.sin(z * 1.1 - y * 0.8 + 1.9) + 0.10 * Math.sin(x * 1.7 + y * 0.9 + 1.3) * Math.sin(z * 1.9 - y * 1.1) + 0.05 * Math.sin(x * 4.3 - z * 3.1 + 0.7) * Math.sin(y * 3.7 + z * 2.3 + 2.1);
   }
-  /** One block as triangles. fine: rounded, chipped and rough; otherwise the bare box without its back. */
-  function blockTriangles(b, index, fine, out) {
+  /** One block as triangles: rounded, chipped and rough. free: it stands in the open and is seen from all sides. */
+  function blockTriangles(b, index, free, out) {
     var h = [b.hx, b.hy, b.hz], r = source(900 + index * 13), c = Math.cos(b.turn), s = Math.sin(b.turn), cd = Math.cos(b.dip), sd = Math.sin(b.dip);
     var cuts = [];
-    for (var k = 0; fine && k < 6; k++) {
+    for (var k = 0; k < 6; k++) {
       /* Corners that broke off, mostly at the front. */
       var n = [r() < 0.5 ? -1 : 1, r() < 0.65 ? 1 : -1, r() < 0.8 ? 1 : 0.1].map(function (v) { return v * (0.35 + r() * 0.65); }), len = Math.hypot(n[0], n[1], n[2]);
       n = n.map(function (v) { return v / len; });
@@ -306,36 +309,33 @@
     var skew = [(r() - 0.5) * 0.44, (r() - 0.6) * 0.34, (r() - 0.5) * 0.30], bevel = Math.min(0.05 + 0.17 * r(), h[1] * 0.35);
     function place(p) {
       var x = p[0], y = p[1], z = p[2];
-      if (fine) {
-        /* Rounded edges: the inner box plus a ball. */
-        var q = [x, y, z].map(function (v, a) { return clamp(v, -h[a] + bevel, h[a] - bevel); }), dx = x - q[0], dy = y - q[1], dz = z - q[2], d = Math.hypot(dx, dy, dz);
-        if (d > bevel) { x = q[0] + dx / d * bevel; y = q[1] + dy / d * bevel; z = q[2] + dz / d * bevel; }
-        cuts.forEach(function (cut) {
-          var over = x * cut[0] + y * cut[1] + z * cut[2] - cut[3];
-          if (over > 0) { x -= cut[0] * over; y -= cut[1] * over; z -= cut[2] * over; }
-        });
-      }
+      /* Rounded edges: the inner box plus a ball. */
+      var q = [x, y, z].map(function (v, a) { return clamp(v, -h[a] + bevel, h[a] - bevel); }), dx = x - q[0], dy = y - q[1], dz = z - q[2], d = Math.hypot(dx, dy, dz);
+      if (d > bevel) { x = q[0] + dx / d * bevel; y = q[1] + dy / d * bevel; z = q[2] + dz / d * bevel; }
+      cuts.forEach(function (cut) {
+        var over = x * cut[0] + y * cut[1] + z * cut[2] - cut[3];
+        if (over > 0) { x -= cut[0] * over; y -= cut[1] * over; z -= cut[2] * over; }
+      });
       x += y * skew[0]; z += y * skew[1] + x * skew[2];
       var tx = x * c + z * s, tz = z * c - x * s;
       x = b.x + tx * cd - y * sd; y = b.y + tx * sd + y * cd; z = b.z + tz;
-      if (fine) { x += rough(z, y, x); y += rough(x + 5, z, y) * 0.6; z += rough(x, y, z + 3) * 1.4; }
+      x += rough(z, y, x); y += rough(x + 5, z, y) * 0.6; z += rough(x, y, z + 3) * 1.4;
       out.push(x, y, z);
     }
-    /* Faces: axis, side, and the two axes along it. The back is inside the mountain. */
-    [[2, 1, 0, 1], [1, 1, 2, 0], [0, 1, 1, 2], [0, -1, 2, 1], [1, -1, 0, 2]].forEach(function (f) {
-      if (!fine && f[0] === 1 && f[1] < 0) return;   // nobody sees undersides from afar
-      var u = f[2], v = f[3], nu = 1, nv = 1;
-      if (fine) {
-        nu = clamp(Math.round(h[u] * 2 / 1.25), 2, 5); nv = clamp(Math.round(h[v] * 2 / 1.25), 2, 5);
-        /* The far half of tops and sides is inside the mountain. */
+    /* Faces: axis, side, and the two axes along it. */
+    [[2, 1, 0, 1], [1, 1, 2, 0], [0, 1, 1, 2], [0, -1, 2, 1], [1, -1, 0, 2], [2, -1, 1, 0]].forEach(function (f) {
+      var u = f[2], v = f[3], nu = clamp(Math.round(h[u] * 2 / 1.25), 2, 5), nv = clamp(Math.round(h[v] * 2 / 1.25), 2, 5);
+      /* The far half of tops and sides is inside the mountain, and so is the back; only on a ridge it may show. */
+      if (!free) {
+        if (f[0] === 2 && f[1] < 0) nu = nv = 1;
         if (u === 2) nu = 2; if (v === 2) nv = 2;
       }
       function point(i, j) {
         var p = [0, 0, 0];
         p[f[0]] = f[1] * h[f[0]]; p[u] = (i / nu * 2 - 1) * h[u]; p[v] = (j / nv * 2 - 1) * h[v];
         /* Bevels need points close to the edges; depth counts only near the front. */
-        if (fine && i > 0 && i < nu && (nu < 3 || i === 1 || i === nu - 1)) p[u] = (i < nu / 2 ? -1 : 1) * Math.max(0, h[u] - Math.min(h[u] * 0.6, 0.42)) * (nu === 2 ? 0 : 1);
-        if (fine && j > 0 && j < nv && (nv < 3 || j === 1 || j === nv - 1)) p[v] = (j < nv / 2 ? -1 : 1) * Math.max(0, h[v] - Math.min(h[v] * 0.6, 0.42)) * (nv === 2 ? 0 : 1);
+        if (i > 0 && i < nu && (nu < 3 || i === 1 || i === nu - 1)) p[u] = (i < nu / 2 ? -1 : 1) * Math.max(0, h[u] - Math.min(h[u] * 0.6, 0.42)) * (nu === 2 ? 0 : 1);
+        if (j > 0 && j < nv && (nv < 3 || j === 1 || j === nv - 1)) p[v] = (j < nv / 2 ? -1 : 1) * Math.max(0, h[v] - Math.min(h[v] * 0.6, 0.42)) * (nv === 2 ? 0 : 1);
         return p;
       }
       for (var i = 0; i < nu; i++) for (var j = 0; j < nv; j++) {
@@ -344,12 +344,114 @@
       }
     });
   }
-  function geometry(THREE, shape, fine, crease) {
+  /** Front of a block at a spot of the face, or null beside it; way -1: its back. */
+  function frontOf(b, x, y, way) {
+    var dx = x - b.x, dy = y - b.y, cd = Math.cos(b.dip), sd = Math.sin(b.dip), c = Math.cos(b.turn), s = Math.sin(b.turn);
+    var along = (dx * cd + dy * sd - way * b.hz * s) / c, up = dy * cd - dx * sd, inside = Math.min(b.hx - Math.abs(along), b.hy - Math.abs(up));
+    /* The joints between the blocks are closed; edges are a little worn. */
+    if (inside < -0.14) return null;
+    var worn = Math.max(0, 1 - Math.max(0, inside) / 0.5);
+    return b.z + way * (b.hz * c - 0.3 * worn * worn) - along * s;
+  }
+  /**
+   * The skin for the distance: the blocks seen from the front as a relief, with
+   * one point per mesh of a net, put where the relief bends most. So the
+   * triangles follow the real edges and no two are alike.
+   */
+  function skinTriangles(shape, out) {
+    var FINE = 0.4, k = shape.kind, free = !!k.crest, net = k.net, blocks = shape.blocks, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    blocks.forEach(function (b) {
+      var w = Math.abs(Math.cos(b.dip)) * b.hx + Math.abs(Math.sin(b.dip)) * b.hy, h = Math.abs(Math.sin(b.dip)) * b.hx + Math.abs(Math.cos(b.dip)) * b.hy;
+      x0 = Math.min(x0, b.x - w); x1 = Math.max(x1, b.x + w); y0 = Math.min(y0, b.y - h); y1 = Math.max(y1, b.y + h);
+    });
+    x0 -= net; y0 -= net;
+    var per = net / FINE, cols = Math.ceil((x1 - x0) / net) + 2, rows = Math.ceil((y1 - y0) / net) + 2, nx = Math.ceil(cols * per) + 1, ny = Math.ceil(rows * per) + 1;
+    function relief(way) {
+      var z = new Float32Array(nx * ny).fill(NaN);
+      for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+        var x = x0 + i * FINE, y = y0 + j * FINE, best = null;
+        for (var n = 0; n < blocks.length; n++) {
+          var at = frontOf(blocks[n], x, y, way);
+          if (at !== null && (best === null || (at - best) * way > 0)) best = at;
+        }
+        if (best !== null) z[j * nx + i] = best + rough(x, y, best + 3) * 1.4;
+      }
+      return z;
+    }
+    var front = relief(1), back = free ? relief(-1) : null;
+    function read(z, i, j) { return i < 0 || j < 0 || i >= nx || j >= ny ? NaN : z[j * nx + i]; }
+    /* The point of every mesh: { x, y, z, rim } or null where there is no rock. */
+    function points(z) {
+      var list = [];
+      for (var j = 0; j <= rows; j++) for (var i = 0; i <= cols; i++) {
+        var ci = Math.round(i * per), cj = Math.round(j * per), reach = Math.round(per * 0.4), best = null, most = -1, rim = null, least = 1e9;
+        for (var b = -reach * 2; b <= reach * 2; b++) for (var a = -reach * 2; a <= reach * 2; a++) {
+          var h = read(z, ci + a, cj + b);
+          if (h !== h) continue;
+          var far = Math.hypot(a, b);
+          if (far < least) { least = far; rim = [ci + a, cj + b, h]; }
+          if (Math.abs(a) > reach || Math.abs(b) > reach) continue;
+          var bend = 0;
+          [[2, 0], [0, 2], [2, 2], [2, -2]].forEach(function (d) {
+            var p = read(z, ci + a + d[0], cj + b + d[1]), q = read(z, ci + a - d[0], cj + b - d[1]);
+            if (p === p && q === q) bend = Math.max(bend, Math.abs(h - (p + q) / 2) * (h * 2 > p + q ? 1.25 : 1));
+          });
+          bend -= 0.04 * far;
+          if (bend > most) { most = bend; best = [ci + a, cj + b, h]; }
+        }
+        var middle = read(z, ci, cj), take = middle === middle ? best || rim : rim;
+        list.push(take ? { x: x0 + take[0] * FINE, y: y0 + take[1] * FINE, z: take[2], rim: middle !== middle } : null);
+      }
+      return list;
+    }
+    var skin = points(front), behind = back && points(back), faces = [];
+    function weave(list) {
+      function triangle(a, b, c) {
+        var p = list[a], q = list[b], o = list[c];
+        if (!p || !q || !o || (q.x - p.x) * (o.y - p.y) - (q.y - p.y) * (o.x - p.x) < 0.02) return;
+        /* Between points of the rim there may be a gap or a thin piece of rock. */
+        if (p.rim && q.rim && o.rim) {
+          var h = read(front, Math.round(((p.x + q.x + o.x) / 3 - x0) / FINE), Math.round(((p.y + q.y + o.y) / 3 - y0) / FINE));
+          if (h !== h) return;
+        }
+        faces.push([a, b, c]);
+      }
+      for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
+        var a = j * (cols + 1) + i, b = a + 1, d = a + cols + 1, c = d + 1, A = list[a], B = list[b], C = list[c], D = list[d];
+        /* The fold runs along the smaller step. */
+        if (A && C && (!B || !D || Math.abs(A.z - C.z) < Math.abs(B.z - D.z))) { triangle(a, b, c); triangle(a, c, d); }
+        else { triangle(a, b, d); triangle(b, c, d); }
+      }
+    }
+    weave(skin);
+    function add(p, z) { out.push(p.x, p.y, z); }
+    /* The back lies under the same net; elsewhere it is inside the mountain. */
+    function deep(i) { return !free ? skin[i].z - 5 : behind[i] ? Math.min(behind[i].z, skin[i].z - 0.3) : skin[i].z - 1.5; }
+    var edges = new Map();
+    faces.forEach(function (f) {
+      f.forEach(function (i) { add(skin[i], skin[i].z); });
+      if (behind) [f[0], f[2], f[1]].forEach(function (i) { add(skin[i], deep(i)); });
+      f.forEach(function (i, k) {
+        var j = f[(k + 1) % 3], other = j + ":" + i;
+        if (!edges.delete(other)) edges.set(i + ":" + j, [i, j]);
+      });
+    });
+    /* Tops and sides close the skin; undersides nobody sees from afar. */
+    edges.forEach(function (edge) {
+      var i = edge[0], j = edge[1], a = skin[i], b = skin[j];
+      if (!free && b.x - a.x > Math.abs(b.y - a.y)) return;
+      add(a, a.z); add(b, deep(j)); add(b, b.z);
+      add(a, a.z); add(a, deep(i)); add(b, deep(j));
+    });
+  }
+  /** Mesh of a shape: for close by, or its skin for the distance. */
+  function geometry(THREE, shape, close, crease) {
     var out = [];
-    shape.blocks.forEach(function (b, i) { blockTriangles(b, i, fine, out); });
+    if (close) shape.blocks.forEach(function (b, i) { blockTriangles(b, i, !!shape.kind.crest, out); });
+    else skinTriangles(shape, out);
     var g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
-    if (fine) crease(THREE, g, 0.72); else g.computeVertexNormals();
+    crease(THREE, g, 0.72);
     return g;
   }
 

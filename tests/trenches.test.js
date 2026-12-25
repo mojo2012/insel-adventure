@@ -110,3 +110,28 @@ test("broken saves are ignored", () => {
   for (const bad of [null, 7, "x", [null, [1], [-1, 1, ""], [1.5, 1, ""], [5, 1, "%%"], [5, 1, "AAAA"], [1e9, 1, ""]]]) t.restore(bad);
   assert.equal(t.size, 0);
 });
+
+test("the water of a trench goes on below the river and adds only the depth that was dug", () => {
+  const THREE = {
+    BufferGeometry: class { constructor() { this.attributes = {}; } setAttribute(n, a) { this.attributes[n] = a; } setIndex(i) { this.index = i; } computeBoundingSphere() {} dispose() {} },
+    BufferAttribute: class { constructor(a, size) { this.array = a; this.itemSize = size; } },
+    Mesh: class { constructor(geometry) { this.geometry = geometry; } }
+  };
+  THREE.Float32BufferAttribute = THREE.BufferAttribute;
+  /* The river is 0.3 m deep at its shore x = 0. */
+  const t = meadow((x) => x < 0 ? 4.7 : 5.5), plain = new Float32Array(33 * 33 * 4).fill(1);
+  const view = Trenches.view(THREE, { trenches: t, scene: { add() {}, remove() {} }, cut() {}, ground: { normals: plain, colors: plain, cover: plain, soft: plain } });
+  const cells = new Set();
+  for (let x = -1.2; x <= 3; x += 0.6) for (let k = 0; k < 2; k++) t.dig(x, 3).forEach((c) => cells.add(c));
+  t.settle(); view.refresh(cells);
+  const { position, aDepth } = view.water.geometry.attributes;
+  let inside = 0;
+  for (let i = 0; i < position.array.length / 3; i++) {
+    const x = position.array[i * 3], z = position.array[i * 3 + 2], gx = Math.round((x + t.land.size / 2) / t.fine), gz = Math.round((z + t.land.size / 2) / t.fine);
+    if (x >= 0) { assert.equal(aDepth.array[i * 2 + 1], 0); continue; }
+    if (t.depth(gx, gz) > 0.5) inside++;
+    const above = Math.max(0, 5 - t.plain(gx, gz));
+    assert.ok(Math.abs(aDepth.array[i * 2] - (5 - t.floor(gx, gz) - above)) < 1e-4);
+  }
+  assert.ok(inside > 3, "water under the river too");
+});
