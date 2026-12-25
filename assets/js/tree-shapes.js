@@ -145,11 +145,36 @@
       g.setIndex(index);
       return smoothNormals(g);
     }
-    /** Where the mound of a trunk of this width scale lies, or null on gentle ground. */
-    function moundAt(ground, x, z, trunkWide) {
-      var r = Math.max(0.6, trunkWide * 0.95), e = r * 0.7;
+    /** Roots that creep over stone and grip it, from the trunk out to radius 1. */
+    function makeRootsGeo() {
+      var pos = [], uv = [], index = [], AROUND = 5, STEPS = 6;
+      for (var n = 0; n < 9; n++) {
+        var a = n * 0.698 + 0.25 * Math.sin(n * 5.1), long = 0.66 + 0.34 * Math.abs(Math.sin(n * 2.3 + 0.6)), thick = 0.085 + 0.035 * Math.sin(n * 3.7), wind = 0.35 * Math.sin(n * 1.9 + 1);
+        for (var j = 0; j <= STEPS; j++) {
+          var t = j / STEPS, r = 0.10 + t * long, turn = a + wind * t * t + 0.10 * Math.sin(t * 7 + n), wide = thick * (1 - 0.8 * t);
+          /* Down from the trunk, over the stone, and at last into a crack. */
+          var y = 0.30 * Math.pow(1 - t, 2.6) + 0.05 * (1 - t) + 0.03 * Math.sin(t * 9 + n * 2) - 0.14 * Math.pow(t, 5);
+          for (var i = 0; i <= AROUND; i++) {
+            var b = i / AROUND * 6.28318, side = Math.cos(b) * wide;
+            pos.push(Math.cos(turn) * r - Math.sin(turn) * side, y + Math.sin(b) * wide, Math.sin(turn) * r + Math.cos(turn) * side);
+            uv.push(i / AROUND, t);
+            if (j && i) { var c = pos.length / 3 - 1, d = c - AROUND - 1; index.push(d - 1, d, c - 1, d, c, c - 1); }
+          }
+        }
+      }
+      var g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(index);
+      return smoothNormals(g);
+    }
+    /** Where the mound of a trunk of this width scale lies, or null on
+        gentle ground. most: lies on any ground, but no wider than this. */
+    function moundAt(ground, x, z, trunkWide, most) {
+      var r = Math.min(Math.max(0.6, trunkWide * 0.95), most || Infinity), e = r * 0.7;
       var dx = (ground(x + e, z) - ground(x - e, z)) / (2 * e), dz = (ground(x, z + e) - ground(x, z - e)) / (2 * e), slope = Math.hypot(dx, dz);
-      if (slope < 0.3) return null;
+      if (slope < 0.3 && !most) return null;
+      if (slope < 0.001) slope = 1;   // level: straight up
       /* Earth creeps downhill. */
       var mx = x - dx / slope * r * 0.2, mz = z - dz / slope * r * 0.2;
       return { x: mx, y: ground(mx, mz), z: mz, r: r,
@@ -214,6 +239,7 @@
       pineTrunk: trunkPiece(TRUNK_SHAPES.pineTrunk, 0, 1, 16, [-FOOT, 0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1].concat(TIP_RINGS)),
       palmTrunk: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 10, 12),
       mound: makeMoundGeo(),
+      roots: makeRootsGeo(),
       branch: treeLimb(),
       birchTrunk: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 12, [-FOOT, 0, 0.03, 0.07, 0.13, 0.28, 0.45, 0.64, 0.82, 1].concat(TIP_RINGS)),
       birchTrunkFar: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 5, [-FOOT, 0, 0.5, 1, 1 + TIP]),

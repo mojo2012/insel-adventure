@@ -120,13 +120,65 @@
       return !boxes.some(function (o) { return o.y1 > p.y + 0.3 && o.y0 < p.y + 4 && p.x > o.x0 - 0.3 && p.x < o.x1 + 0.3 && p.z > o.z0 && p.z < o.z1 + 0.35; });
     });
   }
+  /** Height of what is seen of the rock at (x, z) near height y, or null: edges are worn and corners broke off. */
+  function surfaceAt(corners, x, z, y) {
+    var best = null;
+    for (var i = 0; i < corners.length; i += 9) {
+      var ax = corners[i], az = corners[i + 2], bx = corners[i + 3], bz = corners[i + 5], cx = corners[i + 6], cz = corners[i + 8];
+      if (x < Math.min(ax, bx, cx) || x > Math.max(ax, bx, cx) || z < Math.min(az, bz, cz) || z > Math.max(az, bz, cz)) continue;
+      var area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(area) < 1e-6) continue;
+      var u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      var h = u * corners[i + 1] + v * corners[i + 4] + (1 - u - v) * corners[i + 7];
+      if (h < y + 0.7 && h > y - 1.3 && (best === null || h > best)) best = h;
+    }
+    return best;
+  }
+  /**
+   * Where on its ledge a plant has the most stone around it. Adds spot: { x, z,
+   * top (height of the stone), fallX, fallZ (its slope), room (metres to the edge) },
+   * or null where the rock broke away.
+   */
+  function settle(ledge, corners) {
+    var E = 0.3, MOST = 0.85, spot = null;
+    /* Only what lies around the ledge, for speed. */
+    var close = [];
+    for (var i = 0; i < corners.length; i += 9) {
+      if (Math.min(corners[i], corners[i + 3], corners[i + 6]) < ledge.x + 2 && Math.max(corners[i], corners[i + 3], corners[i + 6]) > ledge.x - 2 &&
+        Math.min(corners[i + 2], corners[i + 5], corners[i + 8]) < ledge.z + 2 && Math.max(corners[i + 2], corners[i + 5], corners[i + 8]) > ledge.z - 2.5) for (var k = 0; k < 9; k++) close.push(corners[i + k]);
+    }
+    function height(x, z) { return surfaceAt(close, x, z, ledge.y); }
+    [0, -0.3, -0.6, -0.9].forEach(function (dz) {
+      [0, -0.5, 0.5].forEach(function (dx) {
+        if (spot && spot.room >= MOST) return;
+        var x = ledge.x + dx, z = ledge.z + dz, top = height(x, z);
+        if (top === null) return;
+        var a = height(x - E, z), b = height(x + E, z), c = height(x, z - E), d = height(x, z + E);
+        var fallX = a === null || b === null ? 0 : clamp((b - a) / (2 * E), -0.6, 0.6), fallZ = c === null || d === null ? 0 : clamp((d - c) / (2 * E), -0.6, 0.6), room = 0;
+        for (var r = 0.25; r <= MOST + 0.01; r += 0.15) {
+          for (var n = 0; n < 8; n++) {
+            var ox = Math.cos(n * 0.785) * r, oz = Math.sin(n * 0.785) * r, h = height(x + ox, z + oz);
+            if (h === null || Math.abs(h - top - ox * fallX - oz * fallZ) > 0.22) break;
+          }
+          if (n < 8) break;
+          room = r;
+        }
+        if (!spot || room > spot.room) spot = { x: x, z: z, top: top, fallX: fallX, fallZ: fallZ, room: room };
+      });
+    });
+    ledge.spot = spot;
+  }
   var made = null;
   /** All shapes: { kind, blocks, solids, ledges, reach (with what is buried), spread (sideways) }. */
   function build() {
     return made || (made = KINDS.map(function (kind) {
       var list = kind.shape(kind, source(kind.seed)), boxes = solids(list), reach = 0;
       boxes.forEach(function (b) { reach = Math.max(reach, Math.hypot(Math.max(-b.x0, b.x1), Math.max(Math.abs(b.z0), Math.abs(b.z1)))); });
-      return { kind: kind, blocks: list, solids: boxes, ledges: ledges(list, boxes), reach: reach, spread: Math.min(reach, kind.width / 2) };
+      var spots = ledges(list, boxes), corners = [];
+      list.forEach(function (b, i) { blockTriangles(b, i, !!kind.crest, corners); });
+      spots.forEach(function (p) { settle(p, corners); });
+      return { kind: kind, blocks: list, solids: boxes, ledges: spots, reach: reach, spread: Math.min(reach, kind.width / 2) };
     }));
   }
 

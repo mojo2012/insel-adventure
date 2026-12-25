@@ -70,7 +70,7 @@
     function setTreeVisible(tree, visible) {
       tree.entries.forEach(function (e) {
         e.ox = 0; e.oz = 0;
-        if (e.part === "treeSoil") return;   // stays around the stump
+        if (InselAdventure.TreeSpecies.FOOT_PARTS[e.part]) return;   // stays around the stump
         if (e.mesh) writeEntry(e, visible ? 1 : 0.0001);
       });
       if (tree.collider) tree.collider.dead = !visible;
@@ -236,7 +236,7 @@
       rec.trunkPart = trunk.part; rec.trunkColor = trunk.color; rec.cutWhite = white;
       var groups = {}, crown = 0, at = new THREE.Vector3(), scale = new THREE.Vector3();
       parts.forEach(function (p) {
-        if (p === trunk || p.part === "treeSoil" || isTreeFruit(p.part)) return;
+        if (p === trunk || InselAdventure.TreeSpecies.FOOT_PARTS[p.part] || isTreeFruit(p.part)) return;
         var g = groups[p.part] = groups[p.part] || { m: [], c: [] };
         g.m.push(intoLog.clone().multiply(p.matrix)); g.c.push(p.color);
         p.matrix.decompose(at, turn, scale);

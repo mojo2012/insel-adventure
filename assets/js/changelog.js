@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Aussehen", title: "Bäume wachsen aus dem Fels",
+      text: "Bäume an und auf Felsen haben jetzt einen richtigen Fuß: angesammelte Erde, Wurzeln, die sich an den Stein klammern, und oft einen kleinen Busch. Die Kiefern auf Felsstufen stehen auf dem Stein und schweben nicht mehr." },
     { tag: "Kamera", title: "Mit den eigenen Augen sehen",
       text: "Mit V oder wenn du ganz hineinzoomst, siehst du durch die Augen deiner Figur, samt Händen und Werkzeug. V oder Herauszoomen bringt dich zurück. Wo Felsen der Kamera keinen Platz lassen, wechselt sie jetzt früher von selbst. Hinlegen liegt dafür auf H." },
     { tag: "Leistung", title: "Flüssiger auf großen Bildschirmen",

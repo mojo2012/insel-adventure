@@ -195,7 +195,11 @@
     return name;
   }
 
+  /** Parts that join a tree to the ground; they stay when it falls. */
+  var FOOT_PARTS = { treeSoil: 1, treeRoots: 1 };
+
   InselAdventure.TreeSpecies = {
+    FOOT_PARTS: FOOT_PARTS,
     LEAFY: LEAFY, PINE: PINE, rollAt: rollAt, colourRoll: colourRoll, labelFor: labelFor,
     leafy: function (roll, site) { return choose(LEAFY, roll, site); },
     pine: function (roll, site) { return choose(PINE, roll, site); }
