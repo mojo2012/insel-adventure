@@ -2067,6 +2067,20 @@
     }
     /** Within this many metres the waypoint counts as reached. */
     static get ARRIVED_METRES() { return 8; }
+    /**
+     * Where the F12 test teleport puts the feet at the waypoint: on the
+     * ground there, or swimming at the surface when the water over that
+     * ground is chest-deep. A floor above the water (a hut floor, say)
+     * stays dry, because the depth counts from the ground given, not
+     * from the bed under the water.
+     */
+    static teleportLanding(ground, waterLevel, waterDepth, swimDepth) {
+      var depth = Math.min(Number(waterDepth) || 0, waterLevel - ground);
+      if (depth > swimDepth) {
+        return { y: waterLevel - 0.95, depth: depth, swimming: true };
+      }
+      return { y: ground, depth: Math.max(0, depth), swimming: false };
+    }
   }
 
   /**

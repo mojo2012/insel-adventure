@@ -58,6 +58,16 @@ test("pure weapons show no ground sector, tools still do", () => {
   assert.ok(Sector.shown({ ...base, tool: "rod" }));
 });
 
+test("the sector is not drawn for now, but E still acts inside it", () => {
+  assert.equal(Sector.DRAWN, false);
+  const base = { owned: true, mode: "playing" };
+  assert.ok(Sector.shown({ ...base, tool: "axe" }), "the rules stay");
+  assert.ok(!Sector.shown({ ...base, tool: "bow" }), "weapons stay sector-free");
+  const app = require("./app-source.js").appSource;
+  assert.match(app, /ActionSector\.DRAWN \|\| !IA\.ActionSector\.shown|ActionSector\.DRAWN \|\| !InselAdventure\.ActionSector\.shown/,
+    "the drawing is gated on the switch");
+});
+
 test("empty hand, dialogs and swimming hide the sector", () => {
   const base = { tool: "axe", owned: true, mode: "playing" };
   assert.ok(Sector.shown(base));
@@ -147,7 +157,10 @@ test("the sector is wired into the game, quiet and round-cornered", () => {
   assert.ok(app.includes("polar(a1 - IA.ActionSector.HALF * 2 * s3 / 8, inner)"),
     "rounded apex arc");
   assert.ok(app.includes("fadeSector(dt);"));
-  assert.ok(html.includes("kaum sichtbarer Sektor am Boden vor dir"));
+  // Switched off for now (DRAWN): the help no longer promises a drawing.
+  assert.ok(app.includes("!IA.ActionSector.DRAWN || !IA.ActionSector.shown({"));
+  assert.ok(!html.includes("kaum sichtbarer Sektor am Boden vor dir"));
+  assert.ok(html.includes("wirkt nur in einem Sektor nach vorne"));
 });
 
 test("no focus ring: centre dot for the mouse, quiet marker otherwise", () => {

@@ -1463,6 +1463,59 @@ function resetGame() {
 }
 
 var leavingPage = false;   // blocks the unload autosave after a restart
+/**
+ * F12, for testing: straight to the red cross on the map, feet on the
+ * ground there - or swimming at the surface where the cross lies in
+ * deep water. Whatever was going on at the old place ends: no climb,
+ * rest, work, cast or drawn bow travels along. The map closes so the
+ * new place is in view, the surroundings are built around it at once,
+ * and the position is saved like any other. In multiplayer the usual
+ * state broadcast carries the new place to the others (their figures
+ * jump, they do not glide: see the interpolator), and a guest's own
+ * save stays untouched, as everywhere. Without a cross, nothing
+ * happens and nothing is said.
+ */
+function teleportToWaypoint() {
+  if (S.mode !== "playing" || S.sleeping || !S.waypoint) return false;
+  var wp = IA.MapRules.normalizeWaypoint(S.waypoint, minimap.MAP_RANGE);
+  if (!wp) return false;
+  if (hunting) hunting.cancelAim(true);
+  angling.endFishing();
+  work.playerAction = null;
+  IA.HoldAction.stop(work.holdState);
+  climbing.climb = climbing.fallFrom = null;
+  S.resting = false; S.restingOn = null;
+  if (input && input.stance) input.stance.reset();
+  S.px = wp.x; S.pz = wp.z;
+  /* Ground level at the cross: terrain, pit and hut floor count, a
+     roof or deck above it does not. */
+  var ground = home.standingHeight(wp.x, wp.z);
+  var landing = IA.MapRules.teleportLanding(ground,
+    waterLevelAt(wp.x, wp.z), waterDepthAt(wp.x, wp.z),
+    drinking.SWIM_ENTER_DEPTH);
+  S.py = landing.y;
+  S.vy = 0; S.grounded = true; S.onStone = false;
+  S.pulled = false; S.hopsOff = false; S.speedNow = 0;
+  S.diving = false; S.breath = 100;
+  /* Fresh eyes on the water: the swim threshold counts from standing,
+     not from wherever the player was before. */
+  S.swimming = false;
+  drinking.updateSwimState(landing.depth);
+  syncSwimTool();
+  minimap.toggleMap(false);
+  forest.forestStreamer.update(S.px, S.pz, true);
+  felling.deadwood.update(S.px, S.pz, true);
+  instancing.updateChunkVisibility(S.px, S.pz);
+  meadow.refreshLocalGround(S.px, S.pz);
+  minimap.drawMinimap();
+  minimap.updateWaypointHud();
+  hud.refreshHUD();
+  saving.saveGame("action");
+  hud.toast(landing.swimming
+    ? "Zum roten Kreuz transportiert — du schwimmst dort."
+    : "Zum roten Kreuz transportiert.");
+  return true;
+}
 function startGame() {
   if (!islandReady) return;
   sound.initAudio();
@@ -1546,6 +1599,7 @@ var input = IA.PlayerInput.create({
   pickBuildEntry: buildMenu.pickBuildEntry, runBuildEntry: buildMenu.runBuildEntry, get siting() { return building.siting; },
   stopPlacing: building.stopPlacing, takeTool: building.takeTool, drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap,
   zoomMap: minimap.zoomMap, get minimap() { return minimap; }, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick,
+  teleportToWaypoint,
   refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim,
   startBowDraw: hunting.startBowDraw, cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw,
   canAim: hunting.canAim, startAim: hunting.startAim, cancelAim: hunting.cancelAim, releaseAim: hunting.releaseAim, eat: gathering.eat,

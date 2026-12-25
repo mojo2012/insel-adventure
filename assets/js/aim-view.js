@@ -200,7 +200,7 @@
       if (game.hunting && game.hunting.bowAim.draw.drawing) {
         hideActionSector(); return;
       }
-      if (!InselAdventure.ActionSector.shown({
+      if (!InselAdventure.ActionSector.DRAWN || !InselAdventure.ActionSector.shown({
         tool: tool, owned: !!game.S.tools[tool], mode: game.S.mode,
         swimming: game.S.swimming, diving: game.S.diving, climbing: !!game.climbing.climb,
         resting: game.S.resting, sleeping: game.S.sleeping, dialogOpen: dialogOpen
