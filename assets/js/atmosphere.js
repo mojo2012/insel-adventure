@@ -115,6 +115,8 @@
      uClose: corner and size of the window around the player in the map, and
      the share of the map in which that window is drawn enlarged (SunShadow). */
   var close = new Float32Array(4);
+  /* How much of the screen's width is really drawn. */
+  var share = new Float32Array([1]);
   var SHADOW_HELPERS = [
     "uniform vec4 uClose;",
     "/* 3 x 3 samples, weighted 1 2 1; step: distance between them in texture units. */",
@@ -152,6 +154,9 @@
     chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace(
       /float radius = shadowRadius \* texelSize\.x;\s*float phi[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, SHADOW_GLSL)
       .replace("float getShadow( sampler2DShadow shadowMap", SHADOW_HELPERS + "float getShadow( sampler2DShadow shadowMap");
+    /* Points have a size in pixels, so it follows the size of the picture. */
+    THREE.ShaderLib.points.uniforms.uShare = { value: share };
+    THREE.ShaderLib.points.vertexShader = THREE.ShaderLib.points.vertexShader.replace("uniform float size;", "uniform float size;\nuniform float uShare[1];").replace("gl_PointSize = size;", "gl_PointSize = size * uShare[0];");
     chunk.fog_pars_vertex = "#ifdef USE_FOG\n  varying vec3 vFogView;\n#endif";
     chunk.fog_vertex = "#ifdef USE_FOG\n  vFogView = mvPosition.xyz;\n#endif";
     chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n  uniform vec4 uCave[3];\n  uniform vec4 uTorch;\n" + HAZE_GLSL + "\n#endif";
@@ -460,6 +465,8 @@
       this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
       this.plain = false;
+      /** Changes the share of the screen that is drawn; for measuring, applyScale() puts it to use. */
+      this.testShare = function (wanted) { return wanted; };
 
       this.uniforms = {
         uAtmos: { value: atmos },
@@ -608,12 +615,27 @@
     }
 
     /* ---------- Rendering ---------- */
+    /** Width and height of the picture before it is enlarged. */
+    drawnSize() {
+      var size = this.renderer.getDrawingBufferSize(this.sizeTmp || (this.sizeTmp = new this.THREE.Vector2()));
+      return size.multiplyScalar(share[0]).round();
+    }
+    get drawnHeight() { return this.drawnSize().y; }
     createTargets(w, h) {
       var THREE = this.THREE;
       function target(width, height, type, extra) {
         return new THREE.WebGLRenderTarget(Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height)), Object.assign({
           type: type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter
         }, extra));
+      }
+      if (!this.passes) this.createPasses();
+      if (this.quality === "low") {
+        /* Materials write finished colours here, as they do on the screen: that
+           is what the flag means to Three.js, there is no headset involved. */
+        this.targets = { w: w, h: h, scene: target(w, h, THREE.UnsignedByteType, { depthBuffer: true, samples: 2, colorSpace: THREE.SRGBColorSpace }), others: [] };
+        this.targets.scene.isXRRenderTarget = true;
+        this.targets.scene.texture.internalFormat = "RGBA8";   // read back as written
+        return;
       }
       var high = this.quality === "high";
       /* Fine smoothing only where pixels are few; on dense screens it costs most and shows least. */
@@ -627,7 +649,11 @@
         bloom: []
       };
       for (var i = 1; i <= 5; i++) t.bloom.push(target(w >> i, h >> i, THREE.HalfFloatType));
-      if (this.passes) return;
+      t.graded = target(share[0] < 1 ? w : 1, share[0] < 1 ? h : 1, THREE.UnsignedByteType);
+      t.others = [t.ao, t.aoSoft, t.shafts, t.graded].concat(t.bloom);
+    }
+    createPasses() {
+      var THREE = this.THREE;
       function pass(fragment, uniforms, blending) {
         return new THREE.ShaderMaterial({
           vertexShader: FULLSCREEN_VERTEX, fragmentShader: fragment, uniforms: uniforms,
@@ -641,6 +667,7 @@
         aoBlur: pass(AO_BLUR_FRAGMENT, { tMap: { value: null }, uTexel: v2() }),
         shafts: pass(SHAFT_FRAGMENT, { tDepth: { value: null }, uInvProj: { value: null }, uSunUv: v2(), uViewUp: { value: new THREE.Vector3() }, uAspect: { value: 1 } }),
         down: pass(DOWN_FRAGMENT, { tMap: { value: null }, uTexel: v2(), uThreshold: { value: 0 } }),
+        enlarge: pass(InselAdventure.Upscale.FRAGMENT, { tMap: { value: null } }),
         up: pass(UP_FRAGMENT, { tMap: { value: null }, uTexel: v2() }, THREE.AdditiveBlending),
         final: pass(FINAL_FRAGMENT, {
           tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null },
@@ -658,8 +685,8 @@
     disposeTargets() {
       var t = this.targets;
       if (!t) return;
-      t.scene.depthTexture.dispose();
-      [t.scene, t.ao, t.aoSoft, t.shafts].concat(t.bloom).forEach(function (r) { r.dispose(); });
+      if (t.scene.depthTexture) t.scene.depthTexture.dispose();
+      [t.scene].concat(t.others).forEach(function (r) { r.dispose(); });
       this.targets = null;
     }
     draw(material, target) {
@@ -694,8 +721,8 @@
     }
     renderPasses(camera) {
       var renderer = this.renderer;
-      if (this.quality === "low") { renderer.render(this.scene, camera); return; }
-      var size = renderer.getDrawingBufferSize(this.sizeTmp || (this.sizeTmp = new this.THREE.Vector2()));
+      if (this.quality === "low" && share[0] === 1) { this.disposeTargets(); renderer.render(this.scene, camera); return; }
+      var size = this.drawnSize();
       if (!this.targets || this.targets.w !== size.x || this.targets.h !== size.y) {
         this.disposeTargets();
         this.createTargets(size.x, size.y);
@@ -703,6 +730,7 @@
       var t = this.targets, p = this.passes, u, i;
       renderer.setRenderTarget(t.scene);
       renderer.render(this.scene, camera);
+      if (this.quality === "low") { this.enlarge(t.scene); return; }
       var autoClear = renderer.autoClear;
       renderer.autoClear = false;
       var depth = t.scene.depthTexture;
@@ -764,8 +792,13 @@
       u.uBloom.value = this.plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
       u.uExposure.value = renderer.toneMappingExposure * (1 + 0.38 * this.canopy);
-      this.draw(p.final, null);
+      if (share[0] < 1) { this.draw(p.final, t.graded); this.enlarge(t.graded); } else this.draw(p.final, null);
       renderer.autoClear = autoClear;
+    }
+    /** Brings the finished picture to the size of the screen. */
+    enlarge(from) {
+      this.passes.enlarge.uniforms.tMap.value = from.texture;
+      this.draw(this.passes.enlarge, null);
     }
 
     /** Feed real frame times; returns true when the level changed. */
@@ -802,12 +835,10 @@
       });
     }
     applyScale() {
-      var most = 1;
-      if (this.quality === "low") {
-        var size = this.renderer.getSize(this.sizeTmp || (this.sizeTmp = new this.THREE.Vector2()));
-        most = InselAdventure.FrameGovernor.lowShare(this.pixelRatio, size.x, size.y);
-      }
-      this.renderer.setPixelRatio(this.pixelRatio * Math.min(most, Math.max(this.governor.scale, most * 0.72)));
+      var renderer = this.renderer;
+      if (renderer.getPixelRatio() !== this.pixelRatio) renderer.setPixelRatio(this.pixelRatio);
+      var size = renderer.getDrawingBufferSize(this.sizeTmp || (this.sizeTmp = new this.THREE.Vector2()));
+      share[0] = this.testShare(InselAdventure.FrameGovernor.share(this.quality, size.x * size.y, this.governor.scale));
     }
     setQuality(level) {
       if (LEVELS.indexOf(level) < 0 || level === this.quality) return;
