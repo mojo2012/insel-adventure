@@ -1617,7 +1617,7 @@ var input = IA.PlayerInput.create({
   get ownEyes() { return playerView.ownEyes; }
 });
 var sky = IA.WeatherSky.create(THREE, {
-  reducedMotion, terrain, waterLevelAt, groundH, scene, camera, renderer, atmosphere, get starMat() { return starMat; },
+  reducedMotion, terrain, waterLevelAt, groundH, scene, camera, atmosphere, get starMat() { return starMat; },
   get starPoints() { return starPoints; }, windTime: fading.windTime, windForce: fading.windForce,
   get lighthouseLamp() { return sights.lighthouseLamp; }, get lighthouseBeam() { return sights.lighthouseBeam; }, places, S, parts, home,
   get AC() { return sound.AC; }, get weatherSound() { return sound.weatherSound; }, sfx: sound.sfx, isNight, absHours
@@ -1670,7 +1670,7 @@ var movement = IA.PlayerMovement.create({
   get climbing() { return climbing; }, get playerView() { return playerView; }, get angling() { return angling; }
 });
 var motion = IA.WorldMotion.create({
-  camera, renderer, atmosphere, waterLook: waters.waterLook, birds, writeEntry: instancing.writeEntry,
+  camera, atmosphere, waterLook: waters.waterLook, birds, writeEntry: instancing.writeEntry,
   updateButterflies: butterflyLife.updateButterflies, lavaMats: sights.lavaMats, get volcanoSmoke() { return sights.volcanoSmoke; },
   get volcanoEmbers() { return sights.volcanoEmbers; }, seaLife, pondLife, forage, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   seaRocks, get riverView() { return riverside.riverView; }, riverLook: riverside.riverLook, S, get campfires() { return campfires; },
@@ -2107,7 +2107,11 @@ if (new URLSearchParams(window.location.search).get("perf")) (function () {
   function shadows(name, mode) {
     return { name: name, off: function () { atmosphere.shadow.mode = mode; }, on: function () { atmosphere.shadow.mode = "shared"; } };
   }
-  var info = renderer.info, cost = { calls: 0, triangles: 0 }, ratio = 1;
+  function pixels(name, change) {
+    function set(to) { atmosphere.testShare = to; atmosphere.applyScale(); }
+    return { name: name, off: function () { set(change); }, on: function () { set(function (wanted) { return wanted; }); } };
+  }
+  var info = renderer.info, cost = { calls: 0, triangles: 0 };
   info.autoReset = false;
   perfMeter = new IA.PerfMeter({
     host: document.body, gl: renderer.getContext(),
@@ -2119,12 +2123,13 @@ if (new URLSearchParams(window.location.search).get("perf")) (function () {
       without("Gras", function (o) { return o.material && (o.material === meadow.grass.material || o.material === meadow.tallGrassView.material); }),
       without("Wasser", function (o) { return o === riverside.riverGroup || o.material && (o.material === waters.waterLook.sea || o.material === waters.waterLook.lake); }),
       { name: "Nachbearbeitung", off: function () { atmosphere.plain = true; }, on: function () { atmosphere.plain = false; } },
-      { name: "ein Drittel der Bildpunkte", off: function () { ratio = renderer.getPixelRatio(); renderer.setPixelRatio(ratio * 0.816); }, on: function () { renderer.setPixelRatio(ratio); } }
+      pixels("ein Drittel der Bildpunkte", function (wanted) { return wanted * 0.816; }),
+      pixels("Vergrößern, dafür alle Bildpunkte (Vergleich)", function () { return 1; })
     ],
     facts: function () {
       var c = renderer.domElement;
       return [cost.calls + " Zeichenaufrufe, " + (cost.triangles / 1e6).toFixed(2).replace(".", ",") + " Mio. Dreiecke",
-        c.width + " × " + c.height + " Punkte, Qualität: " + ({ low: "niedrig", medium: "mittel", high: "hoch" })[atmosphere.quality],
+        atmosphere.drawnSize().toArray().join(" × ") + " Punkte, vergrößert auf " + c.width + " × " + c.height + ", Qualität: " + ({ low: "niedrig", medium: "mittel", high: "hoch" })[atmosphere.quality],
         "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, rendererName];
     }
   });

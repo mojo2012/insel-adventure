@@ -17,6 +17,8 @@
       text: "Ein Linksklick macht jetzt dasselbe wie E, nur bleibt deine Figur dabei stehen, statt näher heranzugehen. Gedrückt halten wiederholt die Arbeit. Mit Bogen und Speer schießt ein Klick sofort, gedrückt halten zielt." },
     { tag: "Anzeige", title: "Neue Werkzeugbilder",
       text: "Alle Werkzeuge und Waffen sind neu gezeichnet: mit Tusche auf Papierzetteln, die im Gürtel stecken. Axt, Schaufel und die anderen sind jetzt auf einen Blick zu unterscheiden." },
+    { tag: "Leistung", title: "Schärfer mit weniger Bildpunkten",
+      text: "Auf „Niedrig“ und „Mittel“ wird die Insel jetzt mit rund 40 % weniger Bildpunkten gezeichnet und danach entlang der Kanten vergrößert und geschärft. Schrift und Anzeigen bleiben gestochen scharf. Auf „Hoch“ passiert das nur, wenn dein Gerät sonst nicht mitkommt." },
     { tag: "Steuerung", title: "Die Figur wendet sich dem Ziel zu",
       text: "Arbeitest du mit einem Werkzeug an einem Baum, Stein oder anderen Ziel, dreht sich deine Figur jetzt ruhig dorthin — so wie beim Umsehen mit der Maus — und macht ein paar Schritte näher heran, wenn sie zu weit weg steht, bevor sie zuschlägt. Wer dabei losläuft, bricht die Arbeit ab." },
     { tag: "Leistung", title: "Schnelleres Bild, auf „Niedrig“ mit Dunst",

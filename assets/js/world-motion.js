@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      camera, renderer, atmosphere, waterLook, birds, writeEntry, updateButterflies, lavaMats, seaLife, pondLife, forage, nodes, setNodeScale,
+      camera, atmosphere, waterLook, birds, writeEntry, updateButterflies, lavaMats, seaLife, pondLife, forage, nodes, setNodeScale,
       seaRocks, riverLook, S, workshops, parts, wildlife, home, noiseBurst, crafting, isNight, apples, absHours, input, weatherView, updateWeather
     } = game;
 
@@ -38,7 +38,7 @@
     function animateWorld(dt, tNow) {
       waterLook.update(tNow, atmosphere);
       riverLook.wind.value.copy(weatherView.uniforms.uWind.value);
-      game.riverView.update(tNow, camera, renderer.domElement.height);
+      game.riverView.update(tNow, camera, atmosphere.drawnHeight);
       var lavaPulse = 0.86 + Math.sin(tNow * 2.3) * 0.14;
       lavaMats.forEach(function (m, idx) {
         m.color.setHex(idx % 2 ? 0xffc93e : 0xff6a1e).multiplyScalar(lavaPulse);
@@ -155,7 +155,7 @@
          burn near the player (see campfire-model.js). */
       var fireWeather = typeof game.weatherNow !== "undefined" && game.weatherNow
         ? game.weatherNow : { wind: 0.2, rain: 0 };
-      var firePixelScale = renderer.domElement.height /
+      var firePixelScale = atmosphere.drawnHeight /
         (2 * Math.tan(camera.fov * Math.PI / 360));
       game.campfires.forEach(function (fire) {
         var fdx = fire.x - S.px, fdz = fire.z - S.pz;

@@ -982,6 +982,10 @@ Three.js dependency and can be tested in Node.
   million pixels and keeps the game at 60 frames
   per second by drawing fewer pixels when frames take too long, and only then
   by a lower quality level
+- `assets/js/upscale.js` — `Upscale`: enlarges the finished picture along its
+  edges and sharpens it. On low and medium the island is drawn with about 40 %
+  fewer pixels than the screen has, on high only when the machine is too slow;
+  HUD and text always have full resolution
 - `assets/js/nature-models.js` — `NatureModels`: crowns and pines from
   leaf and needle cards, palms with single leaflets, flat distant stand-ins photographed from them at
   boot, sculpted rocks, and the bark, foliage and procedural PBR-style rock

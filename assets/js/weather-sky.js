@@ -8,7 +8,7 @@
 
   function create(THREE, game) {
     var {
-      reducedMotion, terrain, waterLevelAt, groundH, scene, camera, renderer, atmosphere, windTime, windForce, places, S, parts, home, sfx, isNight,
+      reducedMotion, terrain, waterLevelAt, groundH, scene, camera, atmosphere, windTime, windForce, places, S, parts, home, sfx, isNight,
       absHours
     } = game;
 
@@ -17,7 +17,7 @@
     var weatherModel = new InselAdventure.WeatherModel(), weatherNow = weatherModel.at(0);
     var weatherView = InselAdventure.Weather.create(THREE, {
       quality: atmosphere.quality, ground: groundH, water: waterLevelAt,
-      height: function () { return renderer.domElement.height; },
+      height: function () { return atmosphere.drawnHeight; },
       thunder: function (delay, strength) { sfx.thunder(delay, strength); }
     });
     scene.add(weatherView.group);

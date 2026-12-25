@@ -18,7 +18,10 @@
   var WINDOW = 1.0;        // seconds that make one measurement
   var SLOW = 1 / 54;       // slower than this on average: too slow
   var SMOOTH = 1 / 57.5;   // faster than this: a step up may be tried
-  var LOW_PIXELS = 1.7e6;  // on the simplest level
+  var LOW_PIXELS = 1.2e6;  // drawn on the simplest level
+  var FEW_PIXELS = 0.9e6;  // small screens are drawn in full
+  var UPSCALE = 0.77;      // 60 % of the pixels
+  var LEAST = 0.5;
   var PIXELS = 3e6;        // more are not drawn, however fine the screen is
 
   class FrameGovernor {
@@ -35,9 +38,14 @@
     static pixelRatio(density, width, height) {
       return Math.min(density || 1, 1.6, Math.max(1, Math.sqrt(PIXELS / Math.max(1, width * height))));
     }
-    /** Share of that ratio on the simplest level: about half the pixels on a large screen. */
-    static lowShare(ratio, width, height) {
-      return Math.min(1, Math.max(0.7, Math.sqrt(LOW_PIXELS / Math.max(1, width * height * ratio * ratio))));
+    /**
+     * Width of the drawn picture as a share of the screen's, enlarged by
+     * upscale.js. pixels: of the screen, scale: what the machine manages.
+     */
+    static share(level, pixels, scale) {
+      if (pixels < FEW_PIXELS) return 1;   // nothing to spare
+      var most = level === "high" ? 1 : level === "medium" ? UPSCALE : Math.min(UPSCALE, Math.max(0.6, Math.sqrt(LOW_PIXELS / pixels)));
+      return Math.max(LEAST, most * scale);
     }
     get scale() { return SCALES[this.step]; }
     /** There is no simpler level left: be content with how it runs now. */

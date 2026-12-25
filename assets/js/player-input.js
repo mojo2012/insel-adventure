@@ -519,8 +519,8 @@
     window.addEventListener("resize", function () {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
-      if (!game.softwareRenderer) atmosphere.setPixelRatio(InselAdventure.FrameGovernor.pixelRatio(devicePixelRatio, window.innerWidth, window.innerHeight));
       renderer.setSize(window.innerWidth, window.innerHeight);
+      if (!game.softwareRenderer) atmosphere.setPixelRatio(InselAdventure.FrameGovernor.pixelRatio(devicePixelRatio, window.innerWidth, window.innerHeight));
       drawMinimap();
     });
 
