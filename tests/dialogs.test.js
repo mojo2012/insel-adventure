@@ -7,13 +7,13 @@ const app = fs.readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
 
 test("every close button sits in the head row, outside of what scrolls", () => {
   const closers = html.match(/<button class="dlgClose"[^>]*aria-label="[^"]*schließen"[^>]*>✕/g);
-  assert.equal(closers.length, 6);
-  assert.equal(html.match(/class="dlgHead"><h2[^>]*>[^<]*<\/h2>\s*<button class="dlgClose"/g).length, 6);
+  assert.equal(closers.length, 7);
+  assert.equal(html.match(/class="dlgHead"><h2[^>]*>[^<]*<\/h2>\s*<button class="dlgClose"/g).length, 7);
   assert.doesNotMatch(html.match(/\.dlgClose \{[^}]*\}/)[0], /absolute/);
 });
 
 test("whatever opens a dialog closes all others", () => {
-  for (const name of ["inventory", "build", "storage", "choice", "map", "find", "logbook", "help", "restart"]) {
+  for (const name of ["inventory", "build", "storage", "choice", "map", "find", "logbook", "help", "settings", "restart"]) {
     assert.ok(app.includes('closeOtherDialogs("' + name + '")'), name);
     assert.match(app, new RegExp("\\n  " + name + ": \\{ shown:"));
   }
@@ -26,10 +26,12 @@ test("start screen stays slim and the ? help carries the controls", () => {
   for (const keep of ["btnStart", "islandSizeSelect", "saveRow", "saveInfo", "btnResetSave", "saveHint"]) {
     assert.ok(menu.includes('id="' + keep + '"'), keep);
   }
-  assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnHelp"[^>]*>\?<\/button>[\s\S]*?id="btnRestart"/);
+  assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"[\s\S]*?id="btnHelp"[^>]*>\?<\/button>/);
+  assert.ok(html.includes('id="settingsOverlay"'));
+  assert.ok(html.slice(html.indexOf('id="settingsOverlay"')).includes('id="btnRestart"'));
   const help = html.slice(html.indexOf('id="helpOverlay"'), html.indexOf('id="endOverlay"'));
   for (const key of ["W A S D", "E", "G", "F", "R", "T", "X", "C", "I", "B", "L", "M", "Q", "Esc", "Joystick", "Wischen"]) {
-    assert.ok(help.includes('<span class="key">' + key + "</span>"), key);
+    assert.ok(help.includes('>' + key + "</span>"), key);
   }
   assert.match(help, /class="dlgHead"><h2>Hilfe und Steuerung<\/h2>\s*<button class="dlgClose" id="btnHelpClose"/);
   assert.ok(app.includes('closeOtherDialogs("help")'));
