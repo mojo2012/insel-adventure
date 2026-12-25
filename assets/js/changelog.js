@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Steuerung", title: "E gedrückt halten arbeitet weiter",
+      text: "Sägen, Hacken, Hämmern und Sammeln wiederholen sich, solange du E (am Handy den Aktionsknopf, am Gamepad A) gedrückt hältst und ein passendes Ziel in Reichweite ist. Loslassen, Werkzeugwechsel oder ein Dialog beendet das Wiederholen. Werkstätten, Items und Werkzeuge stehen jetzt jeweils in einer Tabelle." },
     { tag: "Spielstand", title: "Kein Spielstand geht mehr verloren",
       text: "Lässt sich ein Spielstand nicht laden, bleibt eine Kopie aufgehoben, die du auf dem Startbildschirm zurückholen kannst. Zu zweit seht ihr jetzt auch gemähtes Gras, Felder, Schilf, gepflückte Äpfel und Kokosnüsse des anderen." },
     { tag: "Insel", title: "Wieder die normale Insel, für alle gleich",
