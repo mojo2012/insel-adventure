@@ -274,12 +274,19 @@
   var FULLSCREEN_VERTEX = "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
   var VIEW_POS = [
     "uniform sampler2D tDepth; uniform mat4 uInvProj;",
+    "float ndcDepth(float d) {",
+    "#ifdef WEBGPU",
+    "  return d;",
+    "#else",
+    "  return d * 2.0 - 1.0;",
+    "#endif",
+    "}",
     "vec3 viewPos(vec2 uv) {",
     "  /* The depth belongs to the middle of its texel: taking it for the point",
     "     beside it darkens slanted surfaces in stripes. */",
     "  vec2 size = vec2(textureSize(tDepth, 0));",
     "  uv = (floor(uv * size) + 0.5) / size;",
-    "  vec4 p = uInvProj * vec4(vec3(uv, texture2D(tDepth, uv).x) * 2.0 - 1.0, 1.0);",
+    "  vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, ndcDepth(texture2D(tDepth, uv).x), 1.0);",
     "  return p.xyz / p.w;",
     "}"].join("\n");
   var AO_FRAGMENT = [
@@ -444,13 +451,13 @@
       this.c1 = new THREE.Color();
       this.c2 = new THREE.Color();
 
-      /** Draws with WebGPU instead of the shaders in this file, see webgpu-light.js. */
-      this.gpu = null;
-      if (InselAdventure.WebGpu.active) {
-        this.light = InselAdventure.WebGpuLight.create(THREE, { atmos: atmos, weather: weather, cave: cave, torch: torch, close: close });
-        InselAdventure.WebGpuMaterials.light(sun);
-        this.gpu = new InselAdventure.WebGpuLight.View(THREE, renderer, scene, this.light, { samples: 4 });
-        scene.fogNode = this.light.throughAir(THREE.TSL.output);
+      /** Drawing with WebGPU, see webgpu-materials.js. */
+      this.gpu = InselAdventure.WebGpu.active;
+      if (this.gpu) {
+        /* The last pass writes finished colours, at every quality level. */
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+        scene.fogNode = InselAdventure.WebGpuMaterials.haze(THREE);
       } else {
         renderer.toneMapping = THREE.CustomToneMapping;
         scene.fog = new THREE.Fog(0xffffff, 1, 2);   // enables haze; values live in uAtmos
@@ -472,12 +479,13 @@
       sun.shadow.normalBias = 0.045;
       this.moon = new THREE.DirectionalLight(0x86a4dc, 0);
       scene.add(sun, sun.target, this.moon, this.moon.target);
+      if (this.gpu) InselAdventure.WebGpuMaterials.light(sun);
       this.shadowRadius = sun.shadow.radius;
       /** Textures of the ground and the rock, the dearest things in the picture; see setSurfaces. */
       this.surfaces = [];
       this.applyDetail();
       /** Draws the shadow map of the sun, see sun-shadow.js. */
-      this.shadow = this.gpu ? new InselAdventure.WebGpuLight.Shadow(THREE, sun) : new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
+      this.shadow = this.gpu ? new InselAdventure.WebGpuShadow(THREE, sun) : new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
       this.order = new InselAdventure.DrawOrder(THREE, renderer);
       this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
@@ -492,7 +500,7 @@
         uCloudLight: { value: new THREE.Color() }, uCloudShade: { value: new THREE.Color() },
         uTime: { value: 0 }, uNight: { value: 0 }, uDiscs: { value: 1 }, uCover: { value: 0 }
       };
-      this.sky = new THREE.Mesh(new THREE.SphereGeometry(options.radius, 32, 20), this.gpu ? this.light.skyMaterial(this.uniforms, skyDetail(this.quality)) : new THREE.ShaderMaterial({
+      this.sky = new THREE.Mesh(new THREE.SphereGeometry(options.radius, 32, 20), new THREE.ShaderMaterial({
         side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
         defines: skyDetail(this.quality),
         vertexShader: "varying vec3 vDir; void main() { vDir = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }",
@@ -646,7 +654,7 @@
         }, extra));
       }
       if (!this.passes) this.createPasses();
-      if (this.quality === "low") {
+      if (this.direct) {
         /* Materials write finished colours here, as they do on the screen: that
            is what the flag means to Three.js, there is no headset involved. */
         this.targets = { w: w, h: h, scene: target(w, h, THREE.UnsignedByteType, { depthBuffer: true, samples: 2, colorSpace: THREE.SRGBColorSpace }), others: [] };
@@ -697,7 +705,7 @@
       this.quad.frustumCulled = false;
       this.quadScene = new THREE.Scene();
       this.quadScene.add(this.quad);
-      this.quadCamera = new THREE.Camera();
+      this.quadCamera = new THREE.OrthographicCamera();
     }
     disposeTargets() {
       var t = this.targets;
@@ -734,15 +742,16 @@
       camera.far = Math.min(far, this.sightRange(camera));
       if (camera.far !== far) camera.updateProjectionMatrix();
       this.sky.visible = !this.sheltered && camera.far !== DIVE_SIGHT;
-      if (this.gpu) {
-        this.shadow.update();
-        this.gpu.render(camera, share[0], this.renderer.toneMappingExposure * (1 + 0.38 * this.canopy));
-      } else this.renderPasses(camera);
+      if (this.gpu) this.shadow.update();
+      this.renderPasses(camera);
       if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     }
+    /** On low quality materials write finished colours, without a last pass. WebGPU always has that. */
+    get direct() { return this.quality === "low" && !this.gpu; }
     renderPasses(camera) {
       var renderer = this.renderer;
-      if (this.quality === "low" && share[0] === 1) { this.disposeTargets(); renderer.render(this.scene, camera); return; }
+      var plain = this.plain || this.quality === "low";
+      if (this.direct && share[0] === 1) { this.disposeTargets(); renderer.render(this.scene, camera); return; }
       var size = this.drawnSize();
       if (!this.targets || this.targets.w !== size.x || this.targets.h !== size.y) {
         this.disposeTargets();
@@ -751,11 +760,11 @@
       var t = this.targets, p = this.passes, u, i;
       renderer.setRenderTarget(t.scene);
       renderer.render(this.scene, camera);
-      if (this.quality === "low") { this.enlarge(t.scene); return; }
+      if (this.direct) { this.enlarge(t.scene); return; }
       var autoClear = renderer.autoClear;
       renderer.autoClear = false;
       var depth = t.scene.depthTexture;
-      if (this.quality === "high" && !this.plain) {
+      if (this.quality === "high" && !plain) {
         u = p.ao.uniforms;
         u.tDepth.value = depth;
         u.uInvProj.value = camera.projectionMatrixInverse;
@@ -770,7 +779,7 @@
       /* Shafts only while the sun is in or near the picture. */
       var sun = this.tmp.copy(this.sunDir).transformDirection(camera.matrixWorldInverse);
       var facing = -sun.z, shaft = 0;
-      if (facing > 0.15 && this.sunDir.y > -0.03 && !this.sheltered && !this.plain) {
+      if (facing > 0.15 && this.sunDir.y > -0.03 && !this.sheltered && !plain) {
         /* A closed cover lets no beam through. */
         shaft = Math.min(1, (facing - 0.15) * 2.5) * (1 - this.night) * this.beam;
       }
@@ -786,7 +795,7 @@
       } else shaft = 0;
       /* Bloom: blur by walking down and back up the size chain. */
       var from = t.scene.texture, fw = t.w, fh = t.h;
-      for (i = 0; i < t.bloom.length && !this.plain; i++) {
+      for (i = 0; i < t.bloom.length && !plain; i++) {
         u = p.down.uniforms;
         u.tMap.value = from;
         u.uTexel.value.set(0.5 / fw, 0.5 / fh);
@@ -794,7 +803,7 @@
         this.draw(p.down, t.bloom[i]);
         from = t.bloom[i].texture; fw = t.bloom[i].width; fh = t.bloom[i].height;
       }
-      for (i = t.bloom.length - 1; i > 0 && !this.plain; i--) {
+      for (i = t.bloom.length - 1; i > 0 && !plain; i--) {
         u = p.up.uniforms;
         u.tMap.value = t.bloom[i].texture;
         u.uTexel.value.set(1 / t.bloom[i].width, 1 / t.bloom[i].height);
@@ -809,8 +818,8 @@
       u.tBloom.value = t.bloom[0].texture;
       u.tShafts.value = t.shafts.texture;
       u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
-      u.uAoOn.value = this.quality === "high" && !this.plain ? 1 : 0;
-      u.uBloom.value = this.plain ? 0 : BLOOM;
+      u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
+      u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
       u.uExposure.value = renderer.toneMappingExposure * (1 + 0.38 * this.canopy);
       if (share[0] < 1) { this.draw(p.final, t.graded); this.enlarge(t.graded); } else this.draw(p.final, null);
@@ -872,7 +881,7 @@
         this.scene.environment = null;
       } else this.envHour = -99;
       var detail = skyDetail(level);
-      if (!this.gpu && this.sky.material.defines.OCTAVES !== detail.OCTAVES) {
+      if (this.sky.material.defines.OCTAVES !== detail.OCTAVES) {
         this.sky.material.defines = detail;
         this.sky.material.needsUpdate = true;
       }

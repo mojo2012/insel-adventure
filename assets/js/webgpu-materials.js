@@ -104,7 +104,7 @@
       "#endif"].join("\n")
   };
   /** Set by install: pieces that atmosphere.js puts into every material. */
-  var shared = { uniforms: {} }, sun = null, matrices = new WeakMap(), trees = new Map(), instances = new WeakMap();
+  var shared = { uniforms: {} }, sun = null, matrices = new WeakMap(), trees = new Map(), instances = new WeakMap(), around = new WeakMap();
 
   function include(source) {
     for (var i = 0; i < 4 && /#include/.test(source); i++) {
@@ -148,7 +148,8 @@
       this.basic = !!(material.isMeshBasicMaterial || material.isPointsMaterial || material.isLineBasicMaterial || material.isSpriteMaterial);
       var defines = this.defines = Object.assign({}, material.defines), own = !!material.isShaderMaterial;
       function set(name, on) { if (on) defines[name] = "1"; }
-      set("USE_FOG", material.fog && builder.fogNode);
+      this.topDown = builder.renderer.coordinateSystem === THREE.WebGPUCoordinateSystem;
+      set("WEBGPU", this.topDown); set("USE_FOG", material.fog && builder.fogNode);
       set("USE_MAP", material.map); set("USE_BUMPMAP", material.bumpMap);
       set("USE_COLOR", material.vertexColors && builder.geometry.hasAttribute("color"));
       set("USE_ALPHATEST", material.alphaTest > 0); set("FLAT_SHADED", material.flatShading || !own && !this.basic && !builder.geometry.hasAttribute("normal"));
@@ -187,7 +188,7 @@
       var THREE = this.THREE, T = THREE.TSL, object = this.builder.object, geometry = this.builder.geometry;
       var names = Object.assign(this.names(), { gl_VertexID: T.int(T.vertexIndex), positionLocal: T.positionLocal });
       this.at = names.gl_Position = T.property("vec4", "clipAt"); this.dot = names.gl_PointSize = T.property("float", "dotSize");
-      var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, hooks: hooks });
+      var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, hooks: hooks, topDown: this.topDown });
       ["position", "normal", "uv", "color"].forEach(function (name) { names[name] = function () { return program.attribute(name, name === "uv" ? "vec2" : "vec3"); }; });
       if (object.isInstancedMesh) {
         names.instanceMatrix = instanceMatrix(THREE, object.instanceMatrix);
@@ -219,7 +220,7 @@
       this.light = names.reflectedLight = {};
       ["directDiffuse", "directSpecular", "indirectDiffuse", "indirectSpecular"].forEach(function (k) { names.reflectedLight[k] = T.property("vec3", k + "Sum"); });
       if (sun) names.directionalLights = [sunNodes(THREE)];
-      this.program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.fragmentShader, this.defines), { uniforms: this.uniforms, geometry: this.builder.geometry, names: names, hooks: hooks });
+      this.program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.fragmentShader, this.defines), { uniforms: this.uniforms, geometry: this.builder.geometry, names: names, hooks: hooks, topDown: this.topDown });
       return this.program;
     }
   }
@@ -242,6 +243,13 @@
     var list = program.tree.functions.main[0].body.list, scope = Object.create(program.scope), parts = [[]];
     list.forEach(function (s) { if (s.k === "do" && s.e.name === "cut") parts.push([]); else parts[parts.length - 1].push(s); });
     return { scope: scope, run: function (i) { program.list(parts[i], scope, { type: "void" }, 0); } };
+  }
+
+  /** The photographed surroundings, blurred for every direction and roughness. */
+  function surroundings(THREE, node) {
+    if (!node.isTextureNode) return node;
+    if (!around.has(node.value)) around.set(node.value, THREE.TSL.pmremTexture(node.value));
+    return around.get(node.value);
   }
 
   /** A node material that draws like the classic one with its pieces of GLSL. */
@@ -276,6 +284,11 @@
           var theirs = b.context.reflectedLight, ours = self.shader.light;
           start.call(model, b);
           Object.keys(ours).forEach(function (k) { ours[k].assign(theirs[k]); });
+          /* WebGL gives Lambert materials the light of the surroundings too. */
+          if (b.material.isMeshLambertMaterial && b.environmentNode) {
+            var glow = surroundings(THREE, b.environmentNode).context({ getUV: function () { return T.normalWorld; }, getTextureLevel: function () { return T.float(1); } });
+            ours.indirectDiffuse.addAssign(T.diffuseColor.rgb.mul(glow.rgb).mul(T.materialEnvIntensity));
+          }
           self.part.run(1);
           Object.keys(ours).forEach(function (k) { theirs[k].assign(ours[k]); });
         };
@@ -301,6 +314,18 @@
         return super.setup(builder);
       }
     };
+  }
+
+  /** For scene.fogNode: the colour of a thing seen through the air between it and the eye. */
+  function haze(THREE) {
+    var T = THREE.TSL;
+    return T.Fn(function () {
+      var pixel = T.property("vec4", "hazy"), names = { cameraPosition: T.cameraPosition, viewMatrix: T.cameraViewMatrix, gl_FragColor: pixel, vFogView: T.positionView };
+      pixel.assign(T.output);
+      var tree = treeOf("#include <fog_pars_fragment>\nvoid main() {\n#include <tonemapping_fragment>\n}", { USE_FOG: "1", HAZE_ONLY: "1" });
+      new InselAdventure.GlslNodes.Program(THREE, tree, { uniforms: shared.uniforms, names: names }).main();
+      return pixel;
+    })();
   }
 
   /** Stand-ins for what only the WebGL build of Three.js has. */
@@ -351,7 +376,7 @@
   function install(THREE, renderer, parts) {
     shared = parts;
     Object.assign(THREE.UniformsLib.fog, parts.uniforms);
-    CHUNKS.fog_pars_fragment = "#ifdef USE_FOG\nvarying vec3 vFogView;\nuniform vec4 uWeather;\nuniform vec4 uCave[3];\nuniform vec4 uTorch;\n" + parts.haze + "\n#endif";
+    CHUNKS.fog_pars_fragment = "#ifdef USE_FOG\n#ifndef HAZE_ONLY\nvarying vec3 vFogView;\n#endif\nuniform vec4 uWeather;\nuniform vec4 uCave[3];\nuniform vec4 uTorch;\n" + parts.haze + "\n#endif";
     CHUNKS.fog_fragment = "";
     CHUNKS.lights_physical_fragment = parts.wet.replace("WET_GLOSS", "roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.34), soaked * 0.75);");
     CHUNKS.lights_lambert_fragment = parts.wet.replace("WET_GLOSS", "");
@@ -379,5 +404,5 @@
     };
   }
 
-  InselAdventure.WebGpuMaterials = { fillGaps: fillGaps, install: install, light: function (light) { sun = light; } };
+  InselAdventure.WebGpuMaterials = { fillGaps: fillGaps, install: install, haze: haze, light: function (light) { sun = light; } };
 })(typeof window !== "undefined" ? window : globalThis);

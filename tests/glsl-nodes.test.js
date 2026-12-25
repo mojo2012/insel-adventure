@@ -1,0 +1,42 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { preprocess, parse } = require("../assets/js/glsl-nodes.js");
+require("../assets/js/upscale.js");
+
+const lines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+
+test("the preprocessor keeps what the defines ask for", () => {
+  const source = "#ifdef RIVER\na;\n#elif defined(DITCH) && !defined(LAKE)\nb; // rest\n#else\nc;\n#endif\n#if LIGHTS > 0\n/* two\nlines */ d;\n#endif";
+  assert.deepEqual(lines(preprocess(source, { RIVER: "" })), ["a;"]);
+  assert.deepEqual(lines(preprocess(source, { DITCH: "", LIGHTS: "1" })), ["b;", "d;"]);
+  assert.deepEqual(lines(preprocess(source, { DITCH: "", LAKE: "" })), ["c;"]);
+});
+test("macros are written out, also those of the text itself, and fields keep their names", () => {
+  assert.deepEqual(lines(preprocess("#define SHOWN (bare < 0.99)\n#ifndef SHOWN\n#define SHOWN true\n#endif\nif (SHOWN) x = v.SHOWN;", {})), ["if ((bare < 0.99)) x = v.SHOWN;"]);
+});
+test("an inner #if inside a part that is left out stays out", () => {
+  assert.deepEqual(lines(preprocess("#ifdef A\n#ifdef B\nx;\n#else\ny;\n#endif\n#endif\nz;", { B: "1" })), ["z;"]);
+});
+test("operators bind as in GLSL", () => {
+  const value = parse("void main() { a = b + c * -d.x < 1.0 && e ? 1.0 : 2.0; }", {}).functions.main[0].body.list[0].e.value;
+  assert.equal(value.k, "choice");
+  assert.equal(value.test.op, "&&");
+  assert.equal(value.test.a.op, "<");
+  assert.equal(value.test.a.a.op, "+");
+  assert.equal(value.test.a.a.b.op, "*");
+});
+test("whole numbers and decimals are told apart", () => {
+  const list = parse("void main() { f(1, 1.0, .5, 1e6); }", {}).functions.main[0].body.list[0].e.args;
+  assert.deepEqual(list.map((n) => [n.value, n.int]), [[1, true], [1, false], [0.5, false], [1e6, false]]);
+});
+test("a whole shader of the game is understood", () => {
+  const tree = parse(globalThis.InselAdventure.Upscale.FRAGMENT, {});
+  assert.deepEqual(Object.keys(tree.functions).sort(), ["add", "at", "light", "look", "main"]);
+  assert.ok(tree.functions.look[0].params[0].q.inout);
+});
+test("what it does not know is an error, not a wrong picture", () => {
+  assert.throws(() => parse("void main() { a = b $ c; }", {}), /not understood/);
+  assert.throws(() => parse("#include <nothing>", {}), /unknown/);
+  assert.throws(() => parse("struct A { float b; };", {}), /no type/);
+});

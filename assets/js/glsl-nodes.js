@@ -31,8 +31,15 @@
       return Object.prototype.hasOwnProperty.call(macros, a || b) ? "1" : "0";
     });
     text = expand(text, macros).replace(/[A-Za-z_]\w*/g, "0");
-    if (!/^[\d\s.()<>=!&|+*\/-]*$/.test(text)) throw new Error("#if " + condition);
-    return !!Function("return (" + (text.trim() || "0") + ")")();   // digits and operators only, see above
+    return !!worth(parse("void main() { return " + (text.trim() || "0") + "; }", {}).functions.main[0].body.list[0].value);
+  }
+  /** Value of an expression made of numbers, for #if. */
+  function worth(e) {
+    if (e.k === "number") return e.value;
+    if (e.k === "unary") return e.op === "!" ? Number(!worth(e.a)) : -worth(e.a);
+    if (e.k !== "binary") throw new Error("#if with " + e.k);
+    var a = worth(e.a), b = worth(e.b);
+    return Number({ "||": a || b, "&&": a && b, "==": a === b, "!=": a !== b, "<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b, "+": a + b, "-": a - b, "*": a * b, "/": a / b }[e.op]);
   }
   /** Leaves out comments and what #if rules out, and writes macros out. */
   function preprocess(source, defines) {
@@ -214,6 +221,7 @@
     constructor(THREE, tree, options) {
       this.THREE = THREE; this.T = THREE.TSL; this.tree = tree; this.uniforms = options.uniforms || {};
       this.geometry = options.geometry; this.names = options.names || {}; this.hooks = options.hooks || {};
+      this.topDown = !!options.topDown;
       this.scope = Object.create(null);
       this.begun = false;
       this.count = 0;   // from the start every time: equal text shares one pipeline
@@ -229,7 +237,7 @@
       this.tree.globals.forEach(function (d) { this.global(d); }, this);
     }
     global(d) {
-      var T = this.T, size = d.size && d.size.value;
+      var size = d.size && d.size.value;
       if (d.q.uniform) {
         var holder = this.uniforms[d.name];
         if (holder) this.scope[d.name] = link(this.THREE, holder, d.type, size);
@@ -362,8 +370,11 @@
     }
     sample(e, scope) {
       var T = this.T, map = this.eval(e.args[0], scope), at = e.args[1] && this.eval(e.args[1], scope), third = e.args[2] && this.eval(e.args[2], scope);
+      /* WebGPU stores pictures it has drawn from the top down. */
+      var drawn = map.value.isRenderTargetTexture || map.value.isDepthTexture, turned = drawn && this.topDown;
       if (e.name === "textureSize") return T.textureSize(T.textureLoad(map.value), third || at);
-      if (e.name === "texelFetch") return this.follow(T.textureLoad(map.value, at, third), map);
+      if (e.name === "texelFetch") return this.follow(T.textureLoad(map.value, turned ? T.ivec2(at.x, T.textureSize(T.textureLoad(map.value), T.int(0)).y.sub(1).sub(at.y)) : at, third), map);
+      if (turned) at = T.vec2(at.x, at.y.oneMinus());
       if (e.name === "textureLod") return this.follow(T.texture(map.value, at, third), map);
       return this.follow(third ? T.texture(map.value, at).bias(third) : T.texture(map.value, at), map);
     }
