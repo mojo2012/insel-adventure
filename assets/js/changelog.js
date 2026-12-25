@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Aussehen", title: "Zettel, Buntstift und ein Ledergürtel",
+      text: "Auch die Anzeigen im Spiel gehören jetzt zum Feldbuch: Leben, Hunger, Durst und Ausdauer sind mit Buntstift schraffiert, Uhr, Kompass und Hinweise stehen auf Papierzetteln, und die Werkzeuge stecken in einem Ledergürtel. Was du in der Hand hast, ist rot umrandet." },
     { tag: "Aussehen", title: "Ein altes Feldbuch und eine gezeichnete Karte",
       text: "Ladebildschirm, Startmenü und alle Dialoge sehen jetzt aus wie das zerschlissene Notizbuch eines Reisenden. Die Inselkarte ist mit Tinte gezeichnet und füllt fast den ganzen Bildschirm; mit Mausrad oder zwei Fingern kommst du näher, und besondere Orte trägst du ein, sobald du sie gefunden hast. Beim Bauen wählst du links aus, rechts steht alles dazu, und den Platz suchst du dir danach draußen aus." },
     { tag: "Steuerung", title: "E gedrückt halten arbeitet weiter",
