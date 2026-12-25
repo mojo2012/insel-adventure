@@ -96,7 +96,7 @@
         var bDir = new THREE.Vector3(blobX - bFrom.x, blobY - blobRad * 0.2 - bFrom.y, blobZ - bFrom.z);
         gBranch.position.copy(bFrom);
         gBranch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bDir.clone().normalize());
-        gBranch.scale.set(22, bDir.length() * 1.15, 22);
+        gBranch.scale.set(16.5, bDir.length() * 1.15, 16.5);
         gBranch.castShadow = true;
         scene.add(gBranch);
         var blobMat = nature.leafMaterial(pick(LEAF_COLS));

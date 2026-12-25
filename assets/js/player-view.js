@@ -92,6 +92,20 @@
       }), { at: at, px: S.px, py: S.py, pz: S.pz });
       return menuSeen;
     }
+    /** How far above the eyes the camera at (cx, cz) has to be so that no ground
+        lies between: on a slope it looks over the hill, never from inside it. */
+    function groundRise(eyeY, cx, cz) {
+      var steepest = -1e9, steps = 14;
+      for (var i = 2; i <= steps; i++) {
+        var f = i / steps, x = lerp(S.px, cx, f), z = lerp(S.pz, cz, f);
+        steepest = Math.max(steepest, (groundH(x, z) + 0.7 * f - eyeY) / f);
+      }
+      return steepest;
+    }
+    function groundSight(eyeY, dx, dy, dz, limit) {
+      for (var s = 0.5; s < limit; s += 0.5) if (groundH(S.px + dx * s, S.pz + dz * s) + 0.15 > eyeY + dy * s) return Math.max(0.3, s - 0.5);
+      return limit;
+    }
     function chaseCam(dt, slowOrbit) {
       if (slowOrbit && !reducedMotion) S.yaw += dt * 0.12;
       /* Inside a hut the camera moves closer; while diving it follows
@@ -102,19 +116,34 @@
       var cx = S.px + Math.sin(S.yaw) * Math.cos(S.pitch) * d;
       var cz = S.pz + Math.cos(S.yaw) * Math.cos(S.pitch) * d;
       var cy = S.py + 1.7 - down + Math.sin(S.pitch) * d;
-      var room = !S.diving && places.inside(S.px, S.pz, S.py), near = room ? 0.12 : 0.5;
-      if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
+      var room = !S.diving && places.inside(S.px, S.pz, S.py);
+      if (!room && !S.diving && !slowOrbit) {
+        var eyes = S.py + 1.55 - down, flat = Math.hypot(cx - S.px, cz - S.pz), rise = Math.min(groundRise(eyes, cx, cz), flat * 1.3);
+        if (cy < eyes + rise) {
+          /* Up over the hill, but not farther away. */
+          var share = Math.min(1, d / Math.hypot(flat, rise));
+          cx = S.px + (cx - S.px) * share; cz = S.pz + (cz - S.pz) * share; cy = eyes + rise * share;
+        }
+      }
+      function lens(near) { if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); } }
+      lens(room ? 0.12 : 0.5);
       if (room || !slowOrbit) {
         /* Never behind a wall: come closer instead. */
-        var eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = S.py + 1.7 - down + Math.sin(S.pitch) * d - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
+        var eyeY = S.py + 1.55 - down, vx = cx - S.px, vy = cy - eyeY, vz = cz - S.pz, reach = Math.hypot(vx, vy, vz);
         var free = places.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, Math.min(reach, room ? 5.2 : reach));
         free = vineRocks.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
         free = rockArches.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
         free = game.crags.sight(S.px, eyeY, S.pz, vx / reach, vy / reach, vz / reach, free);
+        /* A wall of earth steeper than that. */
+        if (!room && !S.diving) free = groundSight(eyeY, vx / reach, vy / reach, vz / reach, free);
         camReach = free < camReach ? free : Math.min(free, camReach + dt * 7);
         if (camReach < reach - 0.01) {
           camera.position.set(S.px + vx / reach * camReach, eyeY + vy / reach * camReach, S.pz + vz / reach * camReach);
           camera.position.y = Math.max(camera.position.y, waterLevelAt(camera.position.x, camera.position.z) + 0.3);
+          if (!room) {
+            camera.position.y = Math.max(camera.position.y, groundH(camera.position.x, camera.position.z) + 0.4);
+            if (camReach < 4) lens(0.2);   // the slope beside a close camera must not be cut open
+          }
           camera.lookAt(S.px, S.py + 1.55 - down, S.pz);
           player.visible = camReach > 0.75;
           return;

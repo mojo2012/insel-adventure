@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Verbessert", title: "Bäume, Felsen und Kamera am Hang",
+      text: "Äste sind nicht mehr dicker als ihr Stamm und haben dieselbe Rinde. Am Hang reichen Stämme bis in den Boden, mit etwas Erde rundherum. Die Kamera taucht am Hang nicht mehr unter das Gelände, Felsblöcke haben keine offenen Kanten mehr, und beim Klettern bleibt die Krone dicht — nur um dich herum öffnet sich ein Guckloch." },
     { tag: "Verbessert", title: "Das Feldbuch ist besser lesbar",
       text: "Die Schrift in allen Fenstern und Hinweisen ist kräftiger und dunkler. Und das Papier liegt jetzt schon bereit, wenn du ein Fenster zum ersten Mal öffnest." },
     { tag: "Aussehen", title: "Zettel, Buntstift und ein Ledergürtel",

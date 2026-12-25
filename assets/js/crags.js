@@ -325,9 +325,9 @@
     /* Faces: axis, side, and the two axes along it. */
     [[2, 1, 0, 1], [1, 1, 2, 0], [0, 1, 1, 2], [0, -1, 2, 1], [1, -1, 0, 2], [2, -1, 1, 0]].forEach(function (f) {
       var u = f[2], v = f[3], nu = clamp(Math.round(h[u] * 2 / 1.25), 2, 5), nv = clamp(Math.round(h[v] * 2 / 1.25), 2, 5);
-      /* The far half of tops and sides is inside the mountain, and so is the back; only on a ridge it may show. */
+      /* The far half of tops and sides is inside the mountain; only on a ridge it may show.
+         Faces that meet need the same points along their edge, or a gap opens there. */
       if (!free) {
-        if (f[0] === 2 && f[1] < 0) nu = nv = 1;
         if (u === 2) nu = 2; if (v === 2) nv = 2;
       }
       function point(i, j) {

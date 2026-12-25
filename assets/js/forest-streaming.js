@@ -110,8 +110,12 @@
         var widthF = InselAdventure.TreeAgeRules.trunkWidthFactor(age);
         var crownF = InselAdventure.TreeAgeRules.crownFactor(age);
         var trunkH = form.trunkFrac * H, trunkW = form.trunkWidth * H * widthF;
-        push(birch ? "birchTrunk" : InselAdventure.TreeSpecies.PINE.indexOf(form) >= 0 ? "pineTrunk" : "trunk", { x: entry.x, y: entry.y, z: entry.z },
+        var trunkPart = birch ? "birchTrunk" : InselAdventure.TreeSpecies.PINE.indexOf(form) >= 0 ? "pineTrunk" : "trunk";
+        var limbPart = { birchTrunk: "birchBranch", pineTrunk: "pineBranch", trunk: "branch" }[trunkPart];
+        push(trunkPart, { x: entry.x, y: entry.y, z: entry.z },
           qEuler(0, entry.yaw, 0), trunkW, trunkH, trunkW, trunkCol);
+        var mound = game.moundAt(function (x, z) { return self.terrain.groundHeightAt(x, z); }, entry.x, entry.z, trunkW);
+        if (mound) push("treeSoil", mound, mound.q, mound.r, mound.r, mound.r, 0xffffff);
         if (form.tiers) {
           // The needle tiers wrap the trunk axis, which bends with the height.
           var along = form.tiers.from / form.trunkFrac, tierRad = form.tiers.rad * H * crownF;
@@ -146,8 +150,8 @@
           var dy = blob.y - rad * form.squash * 0.25 - base.y;
           var dz = blob.z - base.z;
           var len = Math.hypot(dx, dy, dz);
-          var thick = 0.215 * H * widthF;
-          push(birch ? "birchBranch" : "branch", base, qDir(dx, dy, dz), thick, len * 1.18, thick, trunkCol);
+          var thick = game.limbWidth(trunkPart, trunkW, side.baseFrac, 0.215 * H * widthF, limbPart);
+          push(limbPart, base, qDir(dx, dy, dz), thick, len * 1.18, thick, trunkCol);
           if (!form.bare) push(crownPart, blob,
             qEuler(form.tilt * (i % 2 ? -0.8 : 0.9), entry.yaw + form.spin + i * 1.7,
               form.tilt * 0.6),
@@ -246,7 +250,7 @@
         var steps = Math.floor(size / this.spacing);
         var self = this;
         var entries = [];
-        var partLists = { trunk: [], pineTrunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], canopyWillow: [], branch: [], canopy: [], pine: [] };
+        var partLists = { trunk: [], pineTrunk: [], birchTrunk: [], birchBranch: [], canopyBirch: [], canopyWillow: [], treeSoil: [], branch: [], pineBranch: [], canopy: [], pine: [] };
         for (var iz = 0; iz < steps; iz++) {
           for (var ix = 0; ix < steps; ix++) {
             var gx = cx * steps + ix, gz = cz * steps + iz;
@@ -349,7 +353,7 @@
           [{ role: "near", geo: def.geo, material: def.material }].concat(def.lods).forEach(function (lod) {
             var picked = [];
             data.entries.forEach(function (entry, i) {
-              if (!entry.felled && lodNeeded(lod.role, entry.camDist - margin, entry.camDist + margin)) picked.push(i);
+              if ((!entry.felled || part === "treeSoil") && lodNeeded(lod.role, entry.camDist - margin, entry.camDist + margin)) picked.push(i);
             });
             if (!picked.length) return;
             var mesh = new THREE.InstancedMesh(lod.geo, lod.material, picked.length);
@@ -359,7 +363,7 @@
               for (k = 0; k < 16; k++) mesh.instanceMatrix.array[to * 16 + k] = data.matrix[from * 16 + k];
               for (k = 0; k < 3; k++) colors[to * 3 + k] = data.color[from * 3 + k];
               entry.parts.push({ mesh: mesh, index: to });
-              if (game.fading.fadedTrees && game.fading.fadedTrees.has(entry) && !(entry === game.fading.climbedTree && mesh.userData.wood)) fade.array[to] = game.fading.fadedTrees.get(entry);
+              if (game.fading.fadedTrees && (entry === game.fading.climbedTree || game.fading.fadedTrees.has(entry))) fade.array[to] = game.fading.fadeOf(entry, mesh, game.fading.fadedTrees.get(entry));
             });
             mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
             /* Every tree within the reach of the shadow map casts one, however simply it is drawn. */
@@ -526,9 +530,10 @@
         this.hits.delete(entry.id);
         entry.felled = true;
         this.felled.set(entry.id, { at: felledAt, dir: null });
-        // Hide every part instance of this tree (trunk, branches, crown).
+        // Hide every part instance of this tree (trunk, branches, crown); the earth stays around the stump.
         var self = this;
         (entry.parts || []).forEach(function (part) {
+          if (part.mesh.material === self.parts.treeSoil.material) return;
           self.dummy.position.set(entry.x, entry.y, entry.z);
           self.dummy.quaternion.identity();
           self.dummy.scale.setScalar(0.0001);

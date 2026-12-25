@@ -84,3 +84,14 @@ test("rock on a ridge and every block close by is closed all around", () => {
     if (shape.kind.crest) assert.ok(balance(triangles(shape, false)) < 0.02, shape.kind.id + " from afar");
   }
 });
+
+test("close by no gap opens along the edges of a block", () => {
+  for (const shape of Crags.build()) {
+    const edges = new Map(), key = (p) => p.map((v) => Math.round(v * 1e4)).join(",");
+    for (const t of triangles(shape, true)) for (let i = 0; i < 3; i++) {
+      const a = key(t[i]), b = key(t[(i + 1) % 3]);
+      if (a !== b) { edges.set(a + "|" + b, (edges.get(a + "|" + b) || 0) + 1); edges.set(b + "|" + a, (edges.get(b + "|" + a) || 0) - 1); }
+    }
+    assert.equal([...edges.values()].filter((n) => n !== 0).length, 0, shape.kind.id);
+  }
+});

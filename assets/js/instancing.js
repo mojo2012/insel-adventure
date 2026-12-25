@@ -64,6 +64,13 @@
       var birchFarMat = new THREE.MeshLambertMaterial({ map: nature.birchBark.map });
       InselAdventure.NatureModels.peeling(THREE, birchMat, photoScans);
       [barkMat, barkFarMat, pineMat, pineFarMat].forEach(function (m) { InselAdventure.NatureModels.barkScale(m, 2.0, 0.75); InselAdventure.NatureModels.weathered(m); });
+      /* Limbs are much thinner than their "around" scale says for a trunk; with
+         the trunk's repeats the bark would turn into long stripes. */
+      function limbMaterial(bark, scale) {
+        var material = new THREE.MeshLambertMaterial(scale ? { map: bark.map, bumpMap: bark.bump, bumpScale: scale } : { map: bark.map });
+        InselAdventure.NatureModels.barkScale(material, 0.85, 0.75);
+        return InselAdventure.NatureModels.weathered(material);
+      }
       function palmMaterial(bump) {
         return new THREE.MeshLambertMaterial(bump ? { map: treeTex.palmBark, bumpMap: nature.palmBark.bump, bumpScale: 3 } : { map: treeTex.palmBark });
       }
@@ -82,7 +89,9 @@
           { role: "mid", geo: treeGeo.canopyBirchMid, material: nature.birchLeafMaterial() }, { role: "far", geo: treeGeo.canopyBirchFar, material: nature.farMaterial("canopyBirchFar") }] },
         canopyWillow:{ geo: treeGeo.canopyWillow, material: nature.willowLeafMaterial(), cast: true, lods: [
           { role: "mid", geo: treeGeo.canopyWillowMid, material: nature.willowLeafMaterial() }, { role: "far", geo: treeGeo.canopyWillowFar, material: nature.farMaterial("canopyWillowFar") }] },
-        branch:   { geo: treeGeo.branch, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: barkFarMat }] },
+        branch:   { geo: treeGeo.branch, material: limbMaterial(nature.bark, 3), cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.bark) }] },
+        treeSoil: { geo: treeGeo.mound, material: InselAdventure.PitModel.soil(THREE), receive: true, lods: [] },
+        pineBranch:{ geo: treeGeo.branch, material: limbMaterial(nature.pineBark, 4), cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.pineBark) }] },
         frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
         palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
         canopy:   { geo: treeGeo.canopy, material: nature.leafMaterial(), cast: true, lods: [
@@ -259,7 +268,7 @@
         // so a tree can never lose its crown while its trunk stays visible.
         var viewDistances = {
           shrub: 520, reed: 480, foam: 580, berry: 260, log: 320, rock: 840,
-          trunk: 980, pineTrunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, canopyWillow: 980, branch: 980, canopy: 980, pine: 980,
+          trunk: 980, pineTrunk: 980, palmTrunk: 980, birchTrunk: 980, birchBranch: 980, canopyBirch: 980, canopyWillow: 980, branch: 980, pineBranch: 980, canopy: 980, pine: 980,
           canopyBig: 980, frond: 980, palmHeart: 980, coconut: 130
         };
         // One bounding sphere per chunk, shared by every part mesh in it:

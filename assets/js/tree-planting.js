@@ -9,7 +9,7 @@
   function create(THREE, game) {
     var {
       smooth, mulberry, config, D, H, LAKES, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, islandPoint, moisture, pathDirection, riverInfo,
-      inLake, groundH, groundSlope, groundBaseY, shoreDistance, palmHabitatAt, coastalPalmBandAt, siteTaken, TRUNK_SHAPES, treeGeo, qEuler, qDir,
+      inLake, groundH, groundSlope, groundBaseY, shoreDistance, palmHabitatAt, coastalPalmBandAt, siteTaken, TRUNK_SHAPES, limbWidth, moundAt, treeGeo, qEuler, qDir,
       tinted, treeFormAt, RIPE_NUT, GREEN_NUT, instanceBatcher, addInstance, collisionGrid, addCollider, rockWithin
     } = game;
 
@@ -130,6 +130,9 @@
       });
     }
     function registerTree(type, x, z, s, entries, collider, height) {
+      var trunk = type !== "palm" && entries.find(function (e) { return e && /trunk/i.test(e.part); });
+      var mound = trunk && moundAt(groundH, trunk.x, trunk.z, trunk.sx);
+      if (mound) entries.push(addInstance("treeSoil", mound.x, mound.y, mound.z, mound.q, mound.r, mound.r, mound.r, null));
       return treeRegistryObject.register(type, x, z, s, entries, collider, height);
     }
     /** part: crowns with hanging twigs have their own and stay upright. */
@@ -259,8 +262,8 @@
       var tq = qEuler((game.rng() - 0.5) * 0.10, game.rng() * 3, (game.rng() - 0.5) * 0.10);
       var tsx = (dry ? 1.0 : 1.18 * like.width) * s * widthF;
       var birch = form.id === "birch" && !dry, crownPart = birch ? "canopyBirch" : form.crown;
-      entries.push(addInstance(birch ? "birchTrunk" : "trunk", x, y, z, tq, tsx, th, tsx,
-        birch ? pick([0xffffff, 0xf4efe4, 0xece6d8]) : tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1)));
+      var barkCol = birch ? pick([0xffffff, 0xf4efe4, 0xece6d8]) : tinted(pick(TRUNK_COLS), form.bark, roll * 5 % 1);
+      entries.push(addInstance(birch ? "birchTrunk" : "trunk", x, y, z, tq, tsx, th, tsx, barkCol));
       var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
       var mainRad = (dry ? 2.5 + game.rng() * 0.8 : (1.75 + game.rng() * 0.65) * like.crown) * s * crownF;
       var squash = dry ? 0.34 : form.squash;
@@ -279,7 +282,8 @@
         var ly = 0.62 + game.rng() * 0.24;
         var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
         if (birch) { leaf(); game.rng(); game.rng(); game.rng(); birchLimbAt(i); continue; }
-        addBranchTo(base, bx, by - rad * squash * 0.25, bz, (dry ? 1.15 : 1.35) * s * widthF, entries, null);
+        pick(TRUNK_COLS);   // the draw belongs to the world; limbs have the colour of their trunk
+        addBranchTo(base, bx, by - rad * squash * 0.25, bz, limbWidth("trunk", tsx, ly, (dry ? 1.15 : 1.35) * s * widthF), entries, barkCol);
         crownBlob(bx, by, bz, rad, squash, dry ? pick(DRY_COLS) : leaf(), entries, crownPart);
       }
       /** Limb and side crown number i of the form; a tree is 7 s high. */
@@ -287,7 +291,7 @@
         var at = form.sides[i % form.sides.length], turn = roll * 40 + at.angle + (i >= form.sides.length ? 0.6 : 0), size = 7 * s;
         var from = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * at.baseFrac * at.baseFrac, at.baseFrac, 0), r = at.rad * size * crownF;
         var bx = top.x + Math.cos(turn) * at.dist * size, bz = top.z + Math.sin(turn) * at.dist * size, by = cy + at.dy * size;
-        addBranchTo(from, bx, by - r * squash * 0.25, bz, 1.5 * s * widthF, entries, 0xffffff, "birchBranch");
+        addBranchTo(from, bx, by - r * squash * 0.25, bz, limbWidth("birchTrunk", tsx, at.baseFrac, 1.5 * s * widthF, "birchBranch"), entries, barkCol, "birchBranch");
         entries.push(addInstance("canopyBirch", bx, by, bz, qEuler(form.tilt * (i % 2 ? -1 : 1), turn + i * 1.7, form.tilt),
           r, r * squash, r, tinted(LEAF_COLS[i % LEAF_COLS.length], form.leaf, roll * 7 % 1)));
       }
@@ -343,7 +347,8 @@
       var plainTh = (2.1 + game.rng() * 0.8) * s, th = plainTh * form.trunk;
       var tq = qEuler((game.rng() - 0.5) * 0.12, game.rng() * 3, (game.rng() - 0.5) * 0.12);
       var tsx = 1.25 * s * form.width;
-      entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, bark()));
+      var barkCol = bark();
+      entries.push(addInstance("trunk", x, y, z, tq, tsx, th, tsx, barkCol));
       var top = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06, 1, 0);
       var plainRad = (1.85 + game.rng() * 0.5) * s, mainRad = plainRad * form.crown;
       var cy = top.y + mainRad * form.squash * 0.55;
@@ -357,7 +362,8 @@
         var by = cy + (-0.35 + game.rng() * 0.6) * s * (form.squash > 1 ? 1.5 : 1);
         var ly = 0.6 + game.rng() * 0.25;
         var base = axisPoint(x, y, z, tq, tsx, th, tsx, 0.06 * ly * ly, ly, 0);
-        addBranchTo(base, bx, by - rad * 0.18, bz, 1.3 * s * Math.min(1, form.width), entries, bark());
+        bark();   // the draw belongs to the world
+        addBranchTo(base, bx, by - rad * 0.18, bz, limbWidth("trunk", tsx, ly, 1.3 * s * Math.min(1, form.width)), entries, barkCol);
         blobs.push(crownBlob(bx, by, bz, rad, form.squash, leaf(), entries));
         reach = Math.max(reach, dist + rad);
       }
@@ -429,7 +435,7 @@
       crown(top.x, cy, top.z, mainRad, 0);
       form.sides.forEach(function (at, i) {
         var turn = roll * 40 + at.angle, rad = at.rad * h * age.crown, bx = top.x + Math.cos(turn) * at.dist * h, bz = top.z + Math.sin(turn) * at.dist * h, by = cy + at.dy * h;
-        addBranchTo(axisPoint(x, y, z, tq, wide, th, wide, 0.06 * at.baseFrac * at.baseFrac, at.baseFrac, 0), bx, by - rad * squash * 0.25, bz, 0.2 * h * age.width, entries, bark);
+        addBranchTo(axisPoint(x, y, z, tq, wide, th, wide, 0.06 * at.baseFrac * at.baseFrac, at.baseFrac, 0), bx, by - rad * squash * 0.25, bz, limbWidth("pineTrunk", wide, at.baseFrac, 0.2 * h * age.width), entries, bark, "pineBranch");
         crown(bx, by, bz, rad, i + 1);
       });
       var tree = registerTree("pine", x, z, s, entries, addCollider(x, z, Math.max(0.12, 0.25 * wide)), cy + mainRad * squash - y);

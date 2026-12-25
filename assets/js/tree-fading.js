@@ -79,8 +79,11 @@
        buffer and there is no transparent sorting to flicker. Non-instanced
        trees (landmark giant, planted apple trees) fade through a uFade
        uniform on their own materials instead. */
-    var FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, canopy: 1, canopyBig: 1, pine: 1, frond: 1, shrub: 1 };
+    var FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, pineBranch: 1, canopy: 1, canopyBig: 1, pine: 1, treeSoil: 1, frond: 1, shrub: 1 };
     var FADE_MIN = 0.30;
+    /* A crown somebody climbs in stays dense; only around the figure there is
+       a hole to look through: its middle on the screen, radius and distance. */
+    var PEEK = 2, peek = { value: new THREE.Vector4(0, 0, 1, 0) }, peekWide = { value: 1 };
     /* Which screen-door cells each level of detail keeps: neighbours are exact
        complements, so a blending tree never shows holes. */
     var LOD_KEEP = {
@@ -96,11 +99,14 @@
       material.onBeforeCompile = function (shader, renderer) {
         if (prevCompile) prevCompile(shader, renderer);
         shader.uniforms.uFade = uniform;
+        shader.uniforms.uPeek = peek;
+        shader.uniforms.uPeekWide = peekWide;
         shader.uniforms.uLodNear = TREE_LOD.near;
         shader.uniforms.uLodFar = TREE_LOD.far;
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>",
-            "#include <common>\nattribute float aFade;\nuniform float uFade;\nuniform vec2 uLodNear, uLodFar;\nvarying float vFade;\nvarying vec2 vLod;")
+            "#include <common>\nattribute float aFade;\nuniform float uFade;\nuniform vec2 uLodNear, uLodFar;\nvarying float vFade;\nvarying vec2 vLod;\nvarying vec4 vPeekAt;")
+          .replace("#include <project_vertex>", "#include <project_vertex>\nvPeekAt = gl_Position;")
           .replace("#include <begin_vertex>", [
             "#include <begin_vertex>",
             "#ifdef USE_INSTANCING",
@@ -117,14 +123,20 @@
             "#endif"
           ].join("\n"));
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", "#include <common>\nvarying float vFade;\nvarying vec2 vLod;")
+          .replace("#include <common>", "#include <common>\nvarying float vFade;\nvarying vec2 vLod;\nvarying vec4 vPeekAt;\nuniform vec4 uPeek;\nuniform float uPeekWide;")
           .replace("#include <color_fragment>", [
             "#include <color_fragment>",
-            "if (vFade < 0.999) {",
+            "float shown = vFade;",
+            "if (vFade > 1.5) {",
+            "  float off = length((vPeekAt.xy / vPeekAt.w - uPeek.xy) * vec2(uPeekWide, 1.0)) / uPeek.z;",
+            "  shown = smoothstep(1.6, 3.2, vPeekAt.w);",
+            "  if (vPeekAt.w < uPeek.w + 0.4) shown = min(shown, smoothstep(0.55, 1.0, off));",
+            "}",
+            "if (shown < 0.999) {",
             "  vec2 fp = mod(gl_FragCoord.xy, 4.0);",
             "  float fth = (mod(fp.x, 2.0) * 8.0 + mod(fp.y, 2.0) * 4.0",
             "    + floor(fp.x / 2.0) * 2.0 + floor(fp.y / 2.0)) / 16.0;",
-            "  if (vFade <= fth) discard;",
+            "  if (shown <= fth) discard;",
             "}",
             "#ifdef USE_INSTANCING",
             "{ float cell = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));",
@@ -149,7 +161,7 @@
     /* Give an InstancedMesh its own geometry clone carrying the aFade
        attribute (the shared part geometry cannot hold per-mesh counts). */
     function ensureFadeAttribute(mesh, count, part) {
-      mesh.userData.wood = /trunk|branch/i.test(part);
+      mesh.userData.wood = /trunk|branch|soil/i.test(part);
       mesh.geometry = sharedGeometry(mesh.geometry);
       var values = new Float32Array(count).fill(1);
       var attr = new THREE.InstancedBufferAttribute(values, 1);
@@ -232,10 +244,13 @@
       list.forEach(function (part) {
         var attr = part.mesh && part.mesh.userData.fadeAttr;
         if (!attr) return;
-        /* Whoever climbs a tree must not seem to hang in the air. */
-        attr.array[part.index] = tree !== climbedTree ? value : part.mesh.userData.wood ? 1 : Math.max(value, 0.55);
+        attr.array[part.index] = fadeOf(tree, part.mesh, value);
         fadeDirtyAttrs.add(attr);
       });
+    }
+    /** Whoever climbs a tree must not seem to hang in the air. */
+    function fadeOf(tree, mesh, value) {
+      return tree !== climbedTree ? value : mesh.userData.wood ? 1 : PEEK;
     }
     var climbedTree = null;
     /** The tree someone is climbing, or null. */
@@ -243,7 +258,15 @@
       var before = climbedTree;
       if (tree === before) return;
       climbedTree = tree;
-      [before, tree].forEach(function (t) { if (t && fadedTrees.has(t)) applyTreeFade(t, fadedTrees.get(t)); });
+      [before, tree].forEach(function (t) { if (t) applyTreeFade(t, fadedTrees.has(t) ? fadedTrees.get(t) : 1); });
+    }
+    var peekEye = new THREE.Vector3();
+    /** Keeps the hole in the climbed crown on the figure. */
+    function aimPeek() {
+      peekEye.set(game.S.px, game.S.py + 1.1, game.S.pz).applyMatrix4(camera.matrixWorldInverse);
+      var far = Math.max(0.5, -peekEye.z), lens = camera.projectionMatrix.elements;
+      peek.value.set(peekEye.x * lens[0] / far, peekEye.y * lens[5] / far, 1.9 * lens[5] / far, far);
+      peekWide.value = lens[5] / lens[0];
     }
     var fadedTrees = new Map();   // tree/entry -> current fade value
     var fadeTargets = new Map(), fadeKeys = new Set();
@@ -251,6 +274,7 @@
     function updateTreeFading(dt) {
       if (!camera || typeof game.S === "undefined" || !game.S) return;
       setClimbedTree(game.climbing.climb && game.climbing.climb.tree);
+      if (climbedTree) aimPeek();
       var ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
       var bx = game.S.px, by = game.S.py + 1.35, bz = game.S.pz;
       fadeSearchTimer -= dt;
@@ -321,7 +345,7 @@
 
     return {
       meadowRng, windTime, windForce, addWind, FADE_PARTS, addTreeFade, ensureFadeAttribute, registerFadeUniformTree,
-      get climbedTree() { return climbedTree; }, fadedTrees, updateTreeFading
+      get climbedTree() { return climbedTree; }, fadedTrees, fadeOf, updateTreeFading
     };
   }
 

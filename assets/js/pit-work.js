@@ -155,7 +155,7 @@
         var at = new THREE.Vector3(0.06 * wide + Math.cos(a) * out, cy - 0.45 + rnd() * 0.8, Math.sin(a) * out);
         blobs.push({ x: at.x, y: at.y, z: at.z, rad: (1.15 + rnd() * 0.4) * form.side });
         at.y -= 0.3;
-        limb(new THREE.Vector3(0.06 * 0.53 * wide, high * 0.73, 0), at, 1.25 * Math.min(1, form.width));
+        limb(new THREE.Vector3(0.06 * 0.53 * wide, high * 0.73, 0), at, 0.85 * Math.min(1, form.width));
       }
       for (i = 0; i < (form.stems || 0); i++) {
         var sa = i / form.stems * 6.283;
