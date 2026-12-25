@@ -81,13 +81,19 @@
    * 2 x 2 atlas: two leaf sprays, dense foliage for crown cores, and one
    * needle branch whose base lies at v = 0.
    */
-  function foliageAtlas(THREE) {
+  function foliageAtlas(THREE, stamps) {
     var cell = 512, cv = global.document.createElement("canvas");
     cv.width = cv.height = cell * 2;
     var ctx = cv.getContext("2d", { willReadFrequently: true });
     var r = randomSource(41207);
     ctx.lineCap = "round";
     function leafAt(x, y, a, depth, size) {
+      if (stamps) {
+        /* Photographed leaves are broader: fewer of them leave the same gaps. */
+        if (y < cell && r() < 0.40) return;
+        stamps.draw(ctx, "broad", Math.floor(r() * 4), x, y, a, size * (0.80 + r() * 0.40), 74 + r() * 20 + (1 - depth) * 8, 28 + r() * 16, 12 + depth * 20 + r() * 11);
+        return;
+      }
       drawLeaf(ctx, x, y, a, size * (0.8 + r() * 0.45), size * (0.27 + r() * 0.09),
         76 + r() * 24 + (1 - depth) * 10, 34 + r() * 16, 14 + depth * 22 + r() * 11);
     }
@@ -106,6 +112,8 @@
         for (var s = 1; s <= steps; s++) {
           var a = dir + bend * s / steps, nx = x + Math.cos(a) * step, ny = y + Math.sin(a) * step, f = s / steps;
           if (ny > oy + cell * 0.3 && reach(nx, ny) > 1) return;
+          /* Nothing may reach the edge of the card: it would show as a straight line. */
+          if (stamps && Math.abs(nx - ox - cell * 0.5) > cell * 0.10 + (ny - oy) * 1.1) return;
           if (depth < 0.9) {
             ctx.strokeStyle = "hsl(40,26%," + (13 + depth * 8) + "%)";
             ctx.lineWidth = thick * (1 - f * 0.75) + 0.8;
@@ -156,7 +164,19 @@
     ctx.save();
     ctx.beginPath(); ctx.rect(cell + 6, cell, cell - 12, cell - 8); ctx.clip();
     var cx = cell * 1.5, top = cell + 2;
-    for (var pass = 0; pass < 2; pass++) {
+    if (stamps) {
+      /* Photographed twigs, the shaded ones behind. */
+      for (var deep = 0; deep < 3; deep++) {
+        for (var n = 0; n < 9; n++) {
+          var nf = (n + 0.2 + deep * 0.3) / 9.4, ny = top + nf * (cell - 120);
+          var nl = cell * 0.56 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.22 + nf * 0.72)), 0.7) * (0.85 + r() * 0.3);
+          for (var ns = -1; ns <= 1; ns += 2) {
+            stamps.draw(ctx, "fir", Math.floor(r() * 4), cx, ny, Math.PI / 2 - ns * (0.95 - nf * 0.35 + (r() - 0.5) * 0.3), nl, 96 + r() * 20, 24 + r() * 10, 13 + deep * 7 + r() * 5);
+          }
+        }
+      }
+      for (n = 0; n < 4; n++) stamps.draw(ctx, "fir", n, cx, top + n * cell * 0.21, Math.PI / 2 + (r() - 0.5) * 0.2, cell * 0.36, 92, 30, 30);
+    } else for (var pass = 0; pass < 2; pass++) {
       var pairs = 11 - pass;
       for (var k = 0; k < pairs; k++) {
         var f = (k + 0.3 + pass * 0.4 + r() * 0.25) / pairs, by = top + f * (cell - 90);
@@ -169,7 +189,7 @@
         }
       }
     }
-    needles(cx, top, cx, top + cell - 34, 24, 22);
+    if (!stamps) needles(cx, top, cx, top + cell - 34, 24, 22);
     ctx.restore();
     var data = new Uint8Array(ctx.getImageData(0, 0, cell * 2, cell * 2).data.buffer);
     fillTransparent(data);
@@ -282,7 +302,7 @@
    * middle of the upper edge and droop, with small leaves. The first is sparse, the
    * second denser, for the inside of the crown.
    */
-  function birchAtlas(THREE) {
+  function birchAtlas(THREE, stamps) {
     var w = 512, h = 768, cv = global.document.createElement("canvas");
     cv.width = w * 2; cv.height = h;
     var ctx = cv.getContext("2d", { willReadFrequently: true }), r = randomSource(52011);
@@ -290,6 +310,7 @@
     /** A pointed rhombus, broadest near the stalk. */
     function leaf(x, y, a, size, depth) {
       var hue = 82 + r() * 18, light = 19 + depth * 16 + r() * 8;
+      if (stamps) { stamps.draw(ctx, "birch", Math.floor(r() * 3), x, y, a, size * 1.2, hue - 8, 30 + r() * 12, light); return; }
       ctx.save(); ctx.translate(x, y); ctx.rotate(a);
       for (var side = -1; side <= 1; side += 2) {
         ctx.fillStyle = "hsl(" + hue + "," + (32 + r() * 14) + "%," + (light + side * 2.5) + "%)";
@@ -333,7 +354,7 @@
    * Willow foliage, two cells side by side: long yellow twigs that hang
    * straight down, with narrow leaves. The second cell is denser.
    */
-  function willowAtlas(THREE) {
+  function willowAtlas(THREE, stamps) {
     var w = 512, h = 768, cv = global.document.createElement("canvas");
     cv.width = w * 2; cv.height = h;
     var ctx = cv.getContext("2d", { willReadFrequently: true }), r = randomSource(61507);
@@ -348,6 +369,7 @@
         for (var q = -1; q <= 1; q += 2) {
           if (r() < 0.16) continue;
           var a = Math.PI / 2 - q * (0.28 + r() * 0.50), len = (34 + r() * 16) * (1 - f * 0.35);
+          if (stamps) { stamps.draw(ctx, "willow", Math.floor(r() * 2), nx, y, a, len * 1.35, hue + r() * 10, 30 + r() * 12, 18 + depth * 15 + r() * 9); continue; }
           ctx.save(); ctx.translate(nx, y); ctx.rotate(a);
           ctx.fillStyle = "hsl(" + (hue + r() * 10) + "," + (36 + r() * 14) + "%," + (19 + depth * 15 + r() * 9) + "%)";
           ctx.beginPath(); ctx.moveTo(0, 0);
@@ -621,7 +643,7 @@
           var open = smooth(-0.35, 0.85, dir.dot(axis)), high = smooth(-0.9, 0.7, p.y * 0.86);
           var shade = own * mix(0.50, 1.06, open) * mix(0.60, 1.06, high) * (c[1] < 0 ? 0.86 : 1.06) * mix(0.72, 1, smooth(0.45, 0.85, p.length()));
           var out = p.clone().multiplyScalar(0.42).addScaledVector(dir, 0.75);
-          ids.push(b.vertex([p.x, p.y * 0.86, p.z], [out.x, out.y + 0.16, out.z], u0 + (c[0] * flip + 1) / 4, (c[1] + 1) / 2 * 0.496 + 0.002, leafTone(shade)));
+          ids.push(b.vertex([p.x, p.y * 0.86, p.z], [out.x, out.y + 0.16, out.z], u0 + (c[0] * flip + 1) / 4, (c[1] + 1) / 2 * 0.484 + 0.002, leafTone(shade)));
         });
         b.quad(ids[0], ids[1], ids[2], ids[3]);
         /* Along the outer end of the bough, where fruit can hang. */
@@ -708,7 +730,7 @@
       var shade = mix(0.42, 1.08, smooth(-0.55, 0.75, at.y)) * mix(0.6, 1, smooth(0.25, 0.9, at.length()));
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
         var p = at.clone().addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
-        ids.push(b.vertex([p.x, p.y, p.z], [p.x, p.y + 0.45, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 4, shade));
+        ids.push(b.vertex([p.x, p.y, p.z], [p.x, p.y + 0.45, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 2 * 0.484 + 0.002, shade));
       });
       b.quad(ids[0], ids[1], ids[2], ids[3]);
     }
@@ -742,7 +764,7 @@
             var tone = leafTone(own * mix(0.34, 1.16, smooth(0, 1, t)) * mix(0.78, 1.06, f));
             row.push(b.vertex([cos * dist - sin * q * hw, y - sag - Math.abs(q) * 0.050 * l + q * roll, sin * dist + cos * q * hw],
               [cos * (0.5 + t * 0.6) - sin * q * 0.6, 0.60, sin * (0.5 + t * 0.6) + cos * q * 0.6],
-              0.75 + q * 0.245, 0.502 + t * 0.493, tone));
+              0.75 + q * 0.240, 0.508 + t * 0.482, tone));
           }
           if (last) {
             b.quad(last[0], last[1], row[1], row[0]);
@@ -1092,7 +1114,7 @@
       (textures && textures.worldSize) || 1;
     var detail = options.detail == null ?
       (textures && textures.detail != null ? textures.detail : 2) : options.detail;
-    var key = "rock-v5-" + amount + "-d" + detail + (environment ? "-env" : "");
+    var key = "rock-v6-" + amount + "-d" + detail + (environment ? "-env" : "");
     return patch(material, key, function (shader) {
       shader.uniforms.uRockSurface = { value: surface };
       shader.uniforms.uRockMask = { value: mask };
@@ -1222,6 +1244,17 @@
           "    float rockBroad = rockFar * (1.0 - uRockObject);",
           "    rockAlbedo *= mix(vec3(1.0), rockMacroMineral, 0.20 + 0.50 * rockBroad);",
           "    rockAlbedo *= 1.0 - rockBroad * 0.45 * smoothstep(0.50, 0.18, rockMacroSurface.a);",
+          "    /* Gullies and ribs down whole mountain sides. */",
+          "    vec3 rockGullyRelief = vec3(0.0);",
+          detail >= 1 ? [
+            "    if (rockBroad > 0.02) {",
+            "      vec3 q = (vRockPos + rockBend * 4.0) * vec3(1.0, 0.42, 1.0) / 74.0 + 0.31;",
+            "      vec4 gully = rockTriplanar(uRockSurface, q, rockW);",
+            "      rockMaskSample(q, rockW, rockGullyRelief);",
+            "      rockGullyRelief *= rockBroad;",
+            "      rockAlbedo *= mix(vec3(1.0), gully.rgb * 2.0, 0.55 * rockBroad);",
+            "      rockAlbedo *= 1.0 - rockBroad * 0.50 * smoothstep(0.52, 0.22, gully.a);",
+            "    }"].join("\n") : "",
           "    rockAlbedo *= rockSeedTint;",
           "    rockAlbedo *= mix(vec3(1.0), rockMicroSurface.rgb * 2.0, 0.15 * rockDetailFade);",
           "",
@@ -1305,7 +1338,7 @@
           "    /* Relief normal from the height slope; moss softens it, distance",
           "       fades it so far cliffs do not shimmer. */",
           "    rockReliefWorld = (rockFineRelief * 0.42 + rockMacroRelief * (0.07 + 0.55 * rockBroad)) *",
-          "      (0.34 + 0.66 * rockDetailFade) * bare * (1.0 - rockMoss * 0.55);",
+          "      (0.34 + 0.66 * max(rockDetailFade, rockBroad * 0.6)) * bare * (1.0 - rockMoss * 0.55) + rockGullyRelief * 0.60 * bare;",
           "  }",
           "}"].join("\n");
       var hasRoughness = shader.fragmentShader.indexOf("#include <roughnessmap_fragment>") >= 0;
@@ -1344,7 +1377,8 @@
     } catch (e) { /* Keep the conservative default. */ }
     var anisotropy = Math.min(maxAnisotropy,
       quality === "low" ? 4 : quality === "medium" ? 8 : 16);
-    var atlas = foliageAtlas(THREE), birchLeaves = birchAtlas(THREE), willowLeaves = willowAtlas(THREE), bark = barkTextures(THREE, options.scans);
+    var stamps = options.scans && options.scans.leaves;
+    var atlas = foliageAtlas(THREE, stamps), birchLeaves = birchAtlas(THREE, stamps), willowLeaves = willowAtlas(THREE, stamps), bark = barkTextures(THREE, options.scans);
     var scans = options.scans, rockTex = scans ? {
       surface: dataTexture(THREE, scans.rock, scans.size, scans.size, false, anisotropy),
       mask: dataTexture(THREE, scans.rockMask, scans.size, scans.size, false, anisotropy)

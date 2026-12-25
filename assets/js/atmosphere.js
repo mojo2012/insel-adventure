@@ -89,8 +89,8 @@
     "vec3 filmGrade(vec3 color) {",
     "  /* Earthy vegetation: move excess green toward olive. */",
     "  float green = max(0.0, color.g - max(color.r, color.b));",
-    "  color += green * vec3(0.24, -0.20, 0.05);",
-    "  color = mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 0.92);",
+    "  color += green * vec3(0.28, -0.24, 0.07);",
+    "  color = mix(vec3(dot(color, vec3(0.2126, 0.7152, 0.0722))), color, 0.80);",
     "  /* ACES filmic curve (Stephen Hill fit). */",
     "  color = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (color / 0.6);",
     "  color = (color * (color + 0.0245786) - 0.000090537) / (color * (0.983729 * color + 0.4329510) + 0.238081);",
@@ -101,8 +101,28 @@
     "}"
   ].join("\n");
 
+  /* Sun shadows: sharp at the foot of a thing, blurred far below a crown. What
+     still lies in shadow when lifted 6 m towards the sun has its caster high
+     above. Beyond 35 m nobody sees the difference. */
+  var SHADOW_GLSL = [
+    "radius = shadowRadius * texelSize.x;",
+    "float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;",
+    "int taps = 4;",
+    "if ( gl_FragCoord.w > 0.0286 ) {",
+    "float high = 0.0;",
+    "for ( int i = 0; i < 4; i ++ ) high += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 4, phi ) * radius * 5.0, shadowCoord.z - 0.008 ) );",
+    "radius *= 1.0 + 3.2 * ( 1.0 - high * 0.25 );",
+    "taps = high < 4.0 ? 8 : 5;",
+    "}",
+    "shadow = 0.0;",
+    "for ( int i = 0; i < taps; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, taps, phi ) * radius, shadowCoord.z ) );",
+    "shadow /= float( taps );"].join("\n");
+
   function install(THREE) {
     var chunk = THREE.ShaderChunk;
+    /* Only the first getShadow, the one for directional lights with PCF. */
+    chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace(
+      /float radius = shadowRadius \* texelSize\.x;\s*float phi[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/, "float " + SHADOW_GLSL);
     chunk.fog_pars_vertex = "#ifdef USE_FOG\n  varying vec3 vFogView;\n#endif";
     chunk.fog_vertex = "#ifdef USE_FOG\n  vFogView = mvPosition.xyz;\n#endif";
     chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n  uniform vec4 uCave[3];\n  uniform vec4 uTorch;\n" + HAZE_GLSL + "\n#endif";
@@ -160,10 +180,11 @@
     "}",
     "/* Octaves that are left out count with their mean. */",
     "float cloud(vec2 p, int octaves) {",
+    "  p += 0.35 * vec2(noise(p * 0.9 + 5.1), noise(p * 0.9 + 9.7));",
     "  float v = 0.0, a = 0.5;",
     "  for (int i = 0; i < octaves; i++) { v += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 3.7; a *= 0.5; }",
     "  v += a - RESIDUE;",
-    "  return smoothstep(0.53 - 0.47 * uCover, 0.84 - 0.38 * uCover, v + 0.10 * noise(p * 0.02));",
+    "  return v + 0.10 * noise(p * 0.02);",
     "}",
     "void main() {",
     "  vec3 dir = normalize(vDir);",
@@ -175,13 +196,19 @@
     "  float toMoon = max(dot(dir, uMoonDir), 0.0);",
     "  float moon = smoothstep(0.99970, 0.99982, toMoon) * (0.75 + 0.25 * noise(dir.xy * 160.0));",
     "  col += vec3(0.75, 0.83, 1.0) * uNight * (1.0 - uCover) * (moon * 1.6 * uDiscs + 0.05 * pow(toMoon, 200.0) + 0.02 * pow(toMoon, 12.0));",
+    "  if (dir.y > 0.02 && uCover < 0.9) {",
+    "    /* High veils of ice, drawn out by the wind. */",
+    "    vec2 w = dir.xz / (dir.y + 0.16) * mat2(0.8, 0.6, -0.6, 0.8) + uTime * 0.0012;",
+    "    float veil = noise(w * vec2(1.1, 5.0) + 2.0 * noise(w * 1.3)) * 0.6 + noise(w * vec2(3.1, 17.0) + 3.0 * noise(w * 2.1)) * 0.4;",
+    "    col = mix(col, uCloudLight, 0.42 * smoothstep(0.42, 0.95, veil) * smoothstep(0.35, 0.7, noise(w * 0.6 + 4.0)) * smoothstep(0.02, 0.3, dir.y) * (1.0 - uCover));",
+    "  }",
     "  if (dir.y > 0.015) {",
-    "    vec2 p = dir.xz / (dir.y + 0.10) * 1.15 + uTime * vec2(0.0045, 0.0018);",
-    "    float d = cloud(p, OCTAVES);",
+    "    vec2 p = dir.xz / (dir.y + 0.12) * 1.7 + uTime * vec2(0.0060, 0.0024);",
+    "    float thick = cloud(p, OCTAVES), d = smoothstep(0.61 - 0.55 * uCover, 0.77 - 0.31 * uCover, thick);",
     "    if (d > 0.001) {",
-    "      /* Less cloud between here and the sun means a brighter edge. */",
-    "      float shade = cloud(p + normalize(uAtmos[1].xz + 0.001) * 0.16, 3);",
-    "      vec3 c = mix(uCloudLight, uCloudShade, clamp(d * 0.45 + shade * 0.60, 0.0, 1.0));",
+    "      /* Thinner toward the sun means lit from there; thick cloud is dark below. */",
+    "      float open = thick - cloud(p + normalize(uAtmos[1].xz + 0.001) * 0.11, 4);",
+    "      vec3 c = mix(uCloudLight, uCloudShade, clamp(0.36 - open * 3.4 + 1.5 * (thick - 0.62), 0.0, 1.0));",
     "      c += uSunColor * 0.35 * pow(toSun, 10.0) * (1.0 - d);",
     "      col = mix(col, c, d * mix(0.88, 1.0, uCover) * smoothstep(0.015, 0.22, dir.y));",
     "    }",
@@ -194,7 +221,7 @@
 
   /** Octaves of the clouds and the share of the finer ones that are left out. */
   function skyDetail(quality) {
-    return quality === "low" ? { OCTAVES: 3, RESIDUE: "0.0625" } : { OCTAVES: 5, RESIDUE: "0.015625" };
+    return quality === "low" ? { OCTAVES: 3, RESIDUE: "0.0625" } : { OCTAVES: 6, RESIDUE: "0.0078125" };
   }
 
   /* ---------- Post-processing shaders ---------- */
@@ -426,19 +453,19 @@
       this.night = Math.max(0, Math.min(1, 1 - num("sunI") * 1.6));
 
       color("sunC", this.sun.color);
-      this.sun.intensity = num("sunI");
+      this.sun.intensity = num("sunI") * 1.05;
       /* How much of the sun gets through as visible beams. */
       this.beam = 1;
       color("amb", this.hemi.color);
       /* The open sky and the lit ground also reach what the sun does not. */
-      this.hemi.intensity = num("ambI") * (1 + 0.32 * (1 - this.night));
+      this.hemi.intensity = num("ambI") * (1 + 0.26 * (1 - this.night));
       this.moon.intensity = 1.6 * this.night;
       color("top", u.uTop.value);
       u.uNight.value = this.night;
       u.uSunColor.value.copy(this.sun.color).multiplyScalar(this.sunDir.y > -0.05 ? Math.min(1, 0.35 + this.sun.intensity * 0.3) * (1 - this.night) : 0);
       var haze = color("haze", this.tmpColor || (this.tmpColor = c1.clone()));
-      u.uCloudLight.value.copy(this.sun.color).multiplyScalar(0.10 + this.sun.intensity * 0.22).lerp(haze, 0.25 + 0.6 * this.night);
-      u.uCloudShade.value.copy(haze).lerp(u.uTop.value, 0.35).multiplyScalar(0.72);
+      u.uCloudLight.value.copy(this.sun.color).multiplyScalar(0.10 + this.sun.intensity * 0.23).lerp(haze, 0.25 + 0.6 * this.night);
+      u.uCloudShade.value.copy(haze).lerp(u.uTop.value, 0.35).multiplyScalar(0.70);
       atmos[0] = haze.r; atmos[1] = haze.g; atmos[2] = haze.b;
       atmos[3] = 0.00078 * num("mist") * (1 + 1.1 * this.canopy);
       atmos[4] = this.sunDir.x; atmos[5] = this.sunDir.y; atmos[6] = this.sunDir.z;

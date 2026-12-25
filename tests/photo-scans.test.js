@@ -29,8 +29,22 @@ test("all scans are there and the page loads them before the game", () => {
   for (const name of ["meadow", "litter", "sand", "gravel", "rock", "bark"]) {
     assert.match(data, new RegExp("\\n  " + name + ": \\[\"data:image/webp;base64,"));
   }
+  assert.match(data, /\n  leaves: \["data:image\/webp;base64,/);
   assert.ok(data.length < 7e6, "small enough to download");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
   const at = (file) => html.indexOf("assets/js/" + file + '"');
   assert.ok(at("photo-textures.js") > 0 && at("photo-textures.js") < at("game-app.js") && at("photo-scans.js") < at("game-app.js"));
+});
+
+test("leaves lie on the sheet with the tip on top, each in its own place", () => {
+  const seen = [];
+  for (const [kind, count] of [["fern", 3], ["fir", 4], ["broad", 4], ["birch", 3], ["willow", 2], ["dock", 2]]) {
+    for (let i = 0; i < count; i++) {
+      const [u0, u1, stalk, tip] = PhotoScans.leafUv(kind, i);
+      assert.ok(u0 >= 0 && u1 <= 1 && u0 < u1 && tip >= 0 && stalk <= 1 && tip < stalk, kind + i);
+      for (const o of seen) assert.ok(u1 <= o[0] || u0 >= o[1] || stalk <= o[3] || tip >= o[2], kind + i + " overlaps");
+      seen.push([u0, u1, stalk, tip]);
+    }
+    assert.deepEqual(PhotoScans.leafUv(kind, count), PhotoScans.leafUv(kind, 0), "starts over");
+  }
 });

@@ -527,7 +527,81 @@
     }
   };
 
-  function geometry(THREE, kind) {
+  /**
+   * The same plants with photographed leaves. Their texture is the sheet of
+   * PhotoScans, whose leaves are grey: the vertex colour gives them theirs.
+   */
+  function leafCards(THREE, kind, leafUv) {
+    var r = tools.randomSource(kind.length * 977), tmp = new THREE.Color(), pos = [], uv = [], col = [], index = [];
+    function hsl(h, s, l) { return tmp.setHSL(h / 360, s / 100, l / 100, THREE.SRGBColorSpace).toArray().map(function (v) { return v * 3; }); }
+    /** Leaf along the points of a curve, folded a little along its rib. */
+    function ribbon(points, side, width, fold, sprite, colours) {
+      var start = pos.length / 3, last = points.length - 1;
+      points.forEach(function (p, i) {
+        var t = i / last, c = colours[0].map(function (v, k) { return mix(v, colours[1][k], t); });
+        for (var q = -1; q <= 1; q++) {
+          pos.push(p[0] + side[0] * q * width / 2, p[1] - Math.abs(q) * fold, p[2] + side[2] * q * width / 2);
+          uv.push(mix(sprite[0], sprite[1], (q + 1) / 2), mix(sprite[2], sprite[3], t));
+          col.push(c[0], c[1], c[2]);
+        }
+        if (!i) return;
+        var a = start + (i - 1) * 3, b = a + 3;
+        index.push(a, a + 1, b + 1, a, b + 1, b, a + 1, a + 2, b + 2, a + 1, b + 2, b + 1);
+      });
+    }
+    var i, k, s, points;
+    if (kind === "fern") {
+      for (i = 0; i < 13; i++) {
+        var a = i * 2.4 + r() * 0.5, inner = i > 8, L = (inner ? 0.62 : 0.80) + r() * 0.24, out = [Math.cos(a), 0, Math.sin(a)];
+        var rise = inner ? 0.80 : 0.52 + r() * 0.16, reach = inner ? 0.42 : 0.92;
+        points = [];
+        for (k = 0; k <= 5; k++) {
+          s = k / 5;
+          points.push([out[0] * L * reach * (s * 0.55 + s * s * 0.45), L * rise * Math.sin(s * (inner ? 1.75 : 2.3)), out[2] * L * reach * (s * 0.55 + s * s * 0.45)]);
+        }
+        ribbon(points, [-out[2], 0, out[0]], L * 0.27, 0.014, leafUv("fern", i), [hsl(88 + r() * 10, 36, 17), hsl(80 + r() * 12, 40, 30 + r() * 5)]);
+      }
+    } else if (kind === "broadleaf") {
+      for (i = 0; i < 12; i++) {
+        var b = i * 2.4 + r() * 0.5, up = 0.35 + 0.65 * (1 - i / 12) + r() * 0.15, dir = [Math.cos(b), 0, Math.sin(b)], len = 0.42 + r() * 0.24;
+        points = [];
+        for (k = 0; k <= 4; k++) {
+          s = k / 4;
+          points.push([dir[0] * len * (0.05 + s * 0.95), len * up * Math.sin(s * 2.1) * 0.95, dir[2] * len * (0.05 + s * 0.95)]);
+        }
+        ribbon(points, [-dir[2], 0, dir[0]], len * 0.40, -0.022, leafUv("dock", i), [hsl(88, 32, 16), hsl(78 + r() * 14, 34, 27 + r() * 5)]);
+      }
+    } else {
+      /* Young beech or birch: a stem, made of the stalk of a leaf, and twigs of leaves. */
+      var drift = r() * 6.3, sprite = leafUv("broad", 0), rib = [mix(sprite[0], sprite[1], 0.46), mix(sprite[0], sprite[1], 0.54), mix(sprite[2], sprite[3], 0.3), mix(sprite[2], sprite[3], 0.4)];
+      var stem = function (h) { return [Math.cos(drift) * 0.16 * h * h, h, Math.sin(drift) * 0.16 * h * h]; };
+      [[1, 0, 0], [0, 0, 1]].forEach(function (side) { ribbon([stem(0), stem(0.7), stem(1.4)], side, 0.018, 0, rib, [hsl(32, 22, 18), hsl(40, 24, 24)]); });
+      for (k = 0; k < 13; k++) {
+        var h = 0.32 + k * 0.085, c = k * 2.4 + r() * 0.6, long = (0.46 - k * 0.022) * (0.75 + r() * 0.4), from = stem(h);
+        var away = [Math.cos(c), 0, Math.sin(c)], across = [-away[2], 0, away[0]];
+        var along = function (t) { return [from[0] + away[0] * long * t, from[1] + long * (0.55 * t - 0.3 * t * t), from[2] + away[2] * long * t]; };
+        ribbon([along(0), along(1)], across, 0.008, 0, rib, [hsl(34, 22, 20), hsl(50, 24, 24)]);
+        for (var n = 0; n < 6; n++) {
+          var at = along(n === 5 ? 1 : 0.35 + n * 0.14), turn = n === 5 ? 0 : (n % 2 ? 1 : -1) * (0.75 + r() * 0.4), cs = Math.cos(turn), sn = Math.sin(turn), size = 0.12 + r() * 0.06;
+          var d = [away[0] * cs + across[0] * sn, 0, away[2] * cs + across[2] * sn];
+          ribbon([at, [at[0] + d[0] * size * 0.55, at[1] + 0.01, at[2] + d[2] * size * 0.55], [at[0] + d[0] * size, at[1] - size * 0.35, at[2] + d[2] * size]],
+            [-d[2], 0, d[0]], size * 0.62, 0.008, leafUv("birch", n + k), [hsl(84, 34, 22 + h * 5), hsl(78 + r() * 10, 38, 28 + h * 6)]);
+        }
+      }
+    }
+    var g = new THREE.BufferGeometry(), normal = new Float32Array(pos.length);
+    for (i = 1; i < normal.length; i += 3) normal[i] = 1;
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(index);
+    return g;
+  }
+
+  /** leafUv (PhotoScans): use photographed leaves where the kind has some; the geometry then has uv. */
+  function geometry(THREE, kind, leafUv) {
+    if (leafUv && (kind === "fern" || kind === "broadleaf" || kind === "sapling")) return leafCards(THREE, kind, leafUv);
     var seed = 6100, k;
     for (k = 0; k < kind.length; k++) seed = seed * 31 + kind.charCodeAt(k) | 0;
     var plant = new Plant(THREE, seed);

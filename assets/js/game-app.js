@@ -3492,13 +3492,24 @@ function finishPlantTex(cv) {
   t.anisotropy = 4;
   return t;
 }
+/* Photographed leaves of the undergrowth. */
+var leafSheet = photoScans && (function () {
+  var texture = new THREE.CanvasTexture(photoScans.leaves.sheet);
+  texture.colorSpace = THREE.SRGBColorSpace; texture.flipY = false; texture.anisotropy = 4;
+  return texture;
+})();
 var groundSets = [], lastGroundX = 1e9, lastGroundZ = 1e9;
 function addGroundSet(cfg) {
   if (softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.25) });
-  var material = addWind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cfg.wind, cfg.h, true);
+  var geometry = IA.Undergrowth.geometry(THREE, cfg.kind, leafSheet && IA.PhotoScans.leafUv), material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  if (geometry.attributes.uv) {
+    material.map = leafSheet; material.alphaTest = 0.42; material.alphaToCoverage = true;
+    IA.NatureModels.foliage(material);
+  }
+  addWind(material, cfg.wind, cfg.h, true);
   /* One mesh for each quarter around the player: what lies behind the camera
      is then not drawn at all. */
-  var geometry = IA.Undergrowth.geometry(THREE, cfg.kind), quarters = [0, 1, 2, 3].map(function () {
+  var quarters = [0, 1, 2, 3].map(function () {
     var inst = new THREE.InstancedMesh(geometry, material, cfg.count);
     inst.receiveShadow = true;
     inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

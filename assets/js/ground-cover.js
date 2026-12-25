@@ -413,8 +413,8 @@
     var r = tools.randomSource(seed), pos = [], side = [], root = [], index = [];
     for (var b = 0; b < blades; b++) {
       var a = b * 2.4 + r(), dist = 0.03 + Math.sqrt(r()) * 0.24, face = r() * 6.283;
-      var lean = 0.10 + r() * 0.42, high = 0.55 + r() * 0.5, width = 0.011 + r() * 0.008;
-      if (segments < 3) width *= 1.4;
+      var lean = 0.10 + r() * 0.42, high = 0.55 + r() * 0.5, width = 0.0065 + r() * 0.0065;
+      if (segments < 3) width *= 1.9;
       var start = pos.length / 3;
       for (var k = 0; k <= segments; k++) {
         var t = k / segments, w = width * (1 - Math.pow(t, 1.8)), ends = k === segments ? 1 : 2;
@@ -446,7 +446,7 @@
     for (var b = 0; b < leaves + stalks; b++) {
       var stalk = b >= leaves, a = b * 2.4 + r(), dist = Math.sqrt(r()) * 0.46, face = r() * 6.283;
       var lean = stalk ? 0.04 + r() * 0.16 : 0.10 + r() * r() * 0.5, high = stalk ? 0.84 + r() * 0.2 : 0.5 + r() * 0.42;
-      var width = (0.010 + r() * 0.008) * (segments < 4 ? 1.7 : 1), start = pos.length / 3, vary = 0.8 + r() * 0.4;
+      var width = (0.006 + r() * 0.007) * (segments < 4 ? 2.2 : 1), start = pos.length / 3, vary = 0.8 + r() * 0.4;
       for (var k = 0; k <= segments; k++) {
         var t = k / segments, ends = k === segments ? 1 : 2, w = width * (1 - Math.pow(t, 2.2));
         if (stalk) w = t > 0.65 ? (segments < 4 ? 0.013 : 0.0085) * (0.8 + r() * 0.4) : segments < 4 ? 0.007 : 0.0035;
@@ -487,7 +487,7 @@
       uWindTime: options.wind, uSway: { value: options.sway }, uRadius: { value: 1 },
       uCenter: { value: new THREE.Vector3() }
     };
-    this.nearParts = options.tallGrass ? tallTuftGeometry(THREE, 19, 8, 5, 8103) : tuftGeometry(THREE, 12, 3, 8101);
+    this.nearParts = options.tallGrass ? tallTuftGeometry(THREE, 27, 8, 5, 8103) : tuftGeometry(THREE, 19, 3, 8101);
     this.farParts = options.tallGrass ? tallTuftGeometry(THREE, 9, 3, 3, 8104) : tuftGeometry(THREE, 7, 2, 8102);
     this.material = this.createMaterial();
     this.setQuality(options.quality);
@@ -506,7 +506,8 @@
           "attribute vec2 aSlope;",
           "uniform float uWindTime, uSway, uRadius;",
           "uniform vec3 uCenter;",
-          "varying vec3 vBlade;"].join("\n"))
+          "varying vec3 vBlade;",
+          "varying vec4 vAlong;   // across, up the blade, own chance, distance"].join("\n"))
         .replace("#include <beginnormal_vertex>", [
           "float turn = aTint.w * 6.2832;",
           "mat2 spin = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));",
@@ -541,10 +542,20 @@
           "#ifdef TALL_GRASS",
           "vBlade = mix(vBlade, vec3(0.33, 0.24, 0.115) * vary, stalk * smoothstep(0.35, 0.75, t) * 0.85);",
           "#endif",
-          "vBlade = mix(vBlade, aTint.rgb, smoothstep(0.55, 1.0, away));"].join("\n"));
+          "vBlade = mix(vBlade, aTint.rgb, smoothstep(0.55, 1.0, away));",
+          "vAlong = vec4(dot(aSide.xy, aSide.xy) < 1e-9 ? 0.0 : (gl_VertexID & 1) == 1 ? 1.0 : -1.0, t, fract(vary * 47.3 + aTint.w * 13.7), away);"].join("\n"));
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vBlade;")
-        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = vBlade;")
+        .replace("#include <common>", "#include <common>\nvarying vec3 vBlade;\nvarying vec4 vAlong;")
+        .replace("#include <color_fragment>", ["#include <color_fragment>",
+          "diffuseColor.rgb = vBlade;",
+          "{",
+          "  /* Pale rib, fine veins; some blades are dry, more of them at the tip. */",
+          "  float close = 1.0 - smoothstep(0.15, 0.5, vAlong.w), dry = smoothstep(0.80, 0.98, vAlong.z);",
+          "  float brown = max(dry * 0.85, smoothstep(0.72, 1.0, vAlong.y + vAlong.z * 0.22) * 0.6);",
+          "  diffuseColor.rgb *= mix(vec3(0.82, 0.88, 0.80), vec3(1.16, 1.07, 0.95), fract(vAlong.z * 7.0));",
+          "  diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.5, 0.6, 0.2)) * vec3(1.30, 0.98, 0.52), brown);",
+          "  diffuseColor.rgb *= 1.0 + close * (0.30 * smoothstep(0.32, 0.0, abs(vAlong.x)) - 0.10 + 0.07 * sin(vAlong.x * 16.0));",
+          "}"].join("\n"))
         .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal = normalize(vNormal);")
         .replace("#include <opaque_fragment>", [
           "#if NUM_DIR_LIGHTS > 0",

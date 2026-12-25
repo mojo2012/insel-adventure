@@ -929,8 +929,10 @@ Three.js dependency and can be tested in Node.
   coals, charred log ends, heat glow, sparks and smoke, all leaning
   and drifting with the weather wind
 - `assets/js/photo-scans.js`, `assets/js/photo-textures.js` — `PhotoScans`:
-  scans of meadow, forest floor, sand, pebbles, rock and bark
-  (polyhaven.com, CC0), packed into a script so the game still runs straight from disk. Baked by
+  scans of meadow, forest floor, sand, pebbles, rock and bark, and cut-out
+  leaves, fir twigs and fern fronds (polyhaven.com, CC0), packed into a script
+  so the game still runs straight from disk. `LeafStamps` tints the leaves, from
+  which `nature-models.js` puts together its sprays. Baked by
   `tools/bake-photo-textures.py`; without them the painted textures are used
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and

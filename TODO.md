@@ -38,8 +38,8 @@ assets, materials, lighting, vegetation, and performance optimization.
 1. Done (`atmosphere.js`): light and atmosphere.
 2. Partly done (`nature-models.js`): procedural PBR-style rock/cliff surface
    with mineral albedo, height/slope relief, roughness variation, moss and
-   lichen. Photo scans (`photo-scans.js`) now give ground, rock and bark their
-   detail; leaves, grass and palm bark are still painted.
+   lichen. Photo scans (`photo-scans.js`) now give ground, rock, bark,
+   leaves, needles and ferns their detail; palms and flowers are still painted.
 3. Done (`nature-models.js`): trees with leaf cards and flat distant crowns,
    rocks and cliffs.
 4. Done (`ground-cover.js`): ground textures with relief, grass blades and
