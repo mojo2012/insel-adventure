@@ -36,3 +36,5 @@ jobs:
       # The runner brings its own Chrome.
       - run: node tools/smoke.js
         env: { SMOKE_CHANNEL: chrome }
+      - run: node tools/smoke-multiplayer.js
+        env: { SMOKE_CHANNEL: chrome }

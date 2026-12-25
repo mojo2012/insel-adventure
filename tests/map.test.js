@@ -49,7 +49,7 @@ test("bearing runs clockwise from north; HUD arrow is camera-relative", () => {
 });
 
 test("expanded map is crisp, waypoint persists and HUD shows the way", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const html = read("index.html");
   assert.match(app, /devicePixelRatio/, "DPR-aware backing store");
   assert.match(app, /var SIZE = 1024/, "high-resolution map base");

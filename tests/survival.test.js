@@ -1,8 +1,6 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { SurvivalSystem } = require("../assets/js/core.js");
 
 test("a full player walks for three quarters of an hour before food or water run out", () => {
@@ -17,7 +15,7 @@ test("a full player walks for three quarters of an hour before food or water run
 });
 
 test("all effort of the game goes through one place", () => {
-  const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+  const app = require("./app-source.js").appSource;
   assert.equal((app.match(/S\.stamina - /g) || []).length, 1);
   assert.equal((app.match(/S\.hunger - /g) || []).length, 1);
 });

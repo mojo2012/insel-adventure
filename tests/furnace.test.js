@@ -91,7 +91,7 @@ test("furnace heat persists through save normalization", () => {
 });
 
 test("furnace is wired into the game: build, fire, save, help", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /kind: "furnace"/, "E prompt at the furnace");
   assert.match(app, /craftItem\("brick"\)/, "E fires bricks");
   assert.match(app, /discoverItem\(job\.type\)/, "first products discovered");

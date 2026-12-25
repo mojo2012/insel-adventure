@@ -64,7 +64,7 @@ test("key labels read well in German", () => {
 
 test("the settings menu is wired into the page and the game", () => {
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
-  const app = fs.readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
+  const app = require("./app-source.js").appSource;
   assert.ok(html.includes('src="assets/js/settings.js"'));
   assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"[\s\S]*?id="btnHelp"/);
   const panel = html.slice(html.indexOf('id="settingsOverlay"'), html.indexOf('id="endOverlay"'));

@@ -70,6 +70,6 @@ test("flowers use the photographs when there are some and are painted otherwise"
 });
 
 test("the page does not shine through the edges of leaves", () => {
-  const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /getContext\("webgl2", \{ alpha: false/);
 });

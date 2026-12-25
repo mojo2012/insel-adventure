@@ -106,7 +106,7 @@ test("new game state starts with the test kit sea inventory and full breath", ()
 test("fish are only drawn in real water and schools turn off the bank", () => {
   const fs = require("node:fs");
   const sea = fs.readFileSync(__dirname + "/../assets/js/sea-life.js", "utf8");
-  const app = fs.readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
+  const app = require("./app-source.js").appSource;
   /* Per-fish validity: hidden over dry bank, never clamped into air. */
   assert.match(sea, /var wet = depth >= 0\.34;/);
   assert.match(sea, /hidden = t < fish\.hiddenUntil \|\| !wet/);

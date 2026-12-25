@@ -1,11 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { BirchRules, CabinetStorage, Catalogs, CookRules, GameState, ItemCatalog, SeaLifeRules, SmokeRules, StarterKit } = require("../assets/js/core.js");
 const { TONES } = require("../assets/js/cooking-model.js");
-const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+const app = require("./app-source.js").appSource;
 
 test("every catch can be grilled at a fire without a pan", () => {
   for (const [raw, dish] of [["fish", "grilledFish"], ["meat", "roast"], ["crab", "grilledCrab"], ["frog", "grilledFrog"]]) {

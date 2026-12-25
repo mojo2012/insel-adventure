@@ -36,14 +36,14 @@ test("torches live in inventory, cabinet, save and old-save migration", () => {
   assert.equal(IA.SeaLifeRules.migrateInventory({ torch: 5 }, {}).inv.torch, 5);
   const fresh = IA.GameState.create({ x: 0, z: 0 }, 0);
   assert.equal(fresh.inv.torch, 5);
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /ItemCatalog\.visible/, "inventory grid shows known items");
   assert.match(app, /torch: '<svg/, "icon");
   assert.match(app, /Mache Fackeln aus Birkenkleber und Holz/, "plan objective");
 });
 
 test("lighting consumes a crafted torch, never a piece of wood", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const toggle = app.match(/function toggleTorch\(\) \{[\s\S]*?\n\}/)[0];
   assert.match(toggle, /S\.inv\.torch -= 1/);
   assert.doesNotMatch(toggle, /S\.inv\.wood/);
@@ -100,7 +100,7 @@ test("a deliberate selection in the water wins on land", () => {
 });
 
 test("swim stow is wired into swim state, respawn, load and fishing", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /if \(S\.swimming !== wasSwimming\) syncSwimTool\(\)/);
   assert.match(app, /stowed: S\.tools\.stowed \|\| null/, "stowed tool saved");
   assert.match(app, /S\.tools\.stowed = TOOLS\[d\.tools\.stowed\]/, "stowed tool loaded");

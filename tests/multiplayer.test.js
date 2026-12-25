@@ -192,7 +192,7 @@ test("a harvested field is not brought back by the older state of another player
 });
 
 test("the game applies every world field it sends", () => {
-  const app = require("node:fs").readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
+  const app = require("./app-source.js").appSource;
   const from = app.indexOf("function mpApplyWorld("), body = app.slice(from, app.indexOf("\n}\n", from));
   require("../assets/js/core.js");
   const { workshops, toolOrder } = globalThis.InselAdventure.Catalogs, made = Object.values(workshops).map((row) => row.list);

@@ -36,6 +36,6 @@ test("there is one island, the normal one, whatever the address says", () => {
   assert.equal(island.islandSize, "normal");
   assert.equal(island.scale, 1);
   const fs = require("node:fs"), path = require("node:path"), root = path.join(__dirname, "..");
-  assert.match(fs.readFileSync(path.join(root, "assets/js/game-app.js"), "utf8"), /new IA\.GameConfig\(IA\.GameConfig\.ISLAND\)/);
+  assert.match(require("./app-source.js").appSource, /new IA\.GameConfig\(IA\.GameConfig\.ISLAND\)/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, "index.html"), "utf8"), /islandSize/i);
 });

@@ -111,7 +111,7 @@ test("the crop of every tree survives saving, broken entries do not", () => {
 });
 
 test("shaking, falling apples and crown harvest are wired into the game", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const html = read("index.html");
   assert.ok(html.includes('<script src="assets/js/apple-trees.js"></script>'));
   // Wild trees keep their 13-19 apples and their original size; the

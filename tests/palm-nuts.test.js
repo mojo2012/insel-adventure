@@ -33,7 +33,7 @@ test("picked nuts survive saving, broken entries do not", () => {
 });
 
 test("E harvests on a palm; descending is a separate deliberate control", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const html = read("index.html");
   // The palm branch comes before the generic tree slide in interact().
   const palmBranch = app.indexOf('climb.tree.type === "palm") harvestPalmNuts()');

@@ -29,7 +29,7 @@ test("the open list scrolls on its own, also on a phone", () => {
 
 test("only the discarded-save line stays outside, short and conditional", () => {
   assert.match(menu, /<p id="saveNews" hidden><\/p>/);
-  const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /saveRepository\.discarded\s*\? "Alter Spielstand passt nicht mehr zur Insel – du beginnst neu\. Mehr unter „Neuigkeiten“\."/);
   assert.ok(app.includes('$("saveNews").hidden = !news;'));
 });

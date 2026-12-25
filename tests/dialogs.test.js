@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
-const app = fs.readFileSync(__dirname + "/../assets/js/game-app.js", "utf8");
+const app = require("./app-source.js").appSource;
 
 test("every close button sits in the head row, outside of what scrolls", () => {
   const closers = html.match(/<button class="dlgClose"[^>]*aria-label="[^"]*schließen"[^>]*>✕/g);

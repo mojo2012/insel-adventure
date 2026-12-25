@@ -1,0 +1,932 @@
+/**
+ * Insel Adventure - a running multiplayer game: hosting and joining by room code,
+ * the other players in the world, chat, and what is sent and taken over.
+ * The rules without a browser are in multiplayer.js.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(THREE, game) {
+    var {
+      showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, treeRegistry, isTreeFruit,
+      reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
+      setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, buildMat, buildBed, buildWell, buildCabinet, buildChest,
+      initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
+      plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, setTreeVisible, layFelledTree, windfallKind, showReeds, farm, buildHole,
+      leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook
+    } = game;
+    var $ = function (id) { return document.getElementById(id); };
+
+    /* ================= Multiplayer (PeerJS room code) =================
+       Peer-to-peer co-op without an own server: the host's browser is
+       authoritative for world, time and weather; the free public PeerJS
+       broker only introduces the peers, game traffic is direct WebRTC.
+       A room is a short code (INSEL-XXXX) mapping to a deterministic
+       PeerJS id. Guests receive the host's world as a save snapshot,
+       spawn beside the host and keep their own inventory; their local
+       save is never written while visiting, so leaving (page reload)
+       returns to their own island untouched. Player states sync at
+       15 Hz with interpolation; world changes (felled trees, gathered
+       nodes, built structures, holes, bases, rocks) travel as additive
+       deltas derived from the save format, best-effort. */
+    var MP = InselAdventure.Multiplayer;
+    var mp = {
+      role: null,            // null | "host" | "guest"
+      tint: null,            // own random garment tint for this session
+      peer: null, code: null, name: "", seat: 0, myId: "host",
+      conns: {},             // host: guestId -> {conn, name, seat}
+      hostConn: null,        // guest: connection to the host
+      players: {},           // id -> {name, seat} (including self)
+      remotes: {},           // id -> remote avatar record
+      sendTimer: 0, worldTimer: 0, worldDirty: false, worldSentAt: 0,
+      snapshotApplied: false, hostClosed: false, reconnects: 0,
+      leaveArmed: false, chatLines: [], busy: false
+    };
+    function mpEl(id) { return $(id); }
+    function mpStatus(text, isError) {
+      var el = mpEl("mpStatus");
+      if (el) { el.textContent = text || ""; el.classList.toggle("error", !!isError); }
+    }
+    var MP_NAME_KEY = "insel-adventure-player-name";
+    function mpStoredName() {
+      try { return MP.sanitizeName(window.localStorage.getItem(MP_NAME_KEY) || "", ""); }
+      catch (e) { return ""; }
+    }
+    function mpSetName(name, persist) {
+      var clean = MP.sanitizeName(name, "");
+      ["mpNameInput", "playerNameInput"].forEach(function (id) {
+        var input = mpEl(id);
+        if (input && input.value !== clean) input.value = clean;
+      });
+      if (persist && clean) {
+        try { window.localStorage.setItem(MP_NAME_KEY, clean); } catch (e) { /* private mode */ }
+      }
+      return clean;
+    }
+    function mpMyName() {
+      var input = mpEl("mpNameInput");
+      var start = mpEl("playerNameInput");
+      var name = MP.sanitizeName(
+        (input && input.value) || (start && start.value) || mpStoredName(),
+        mp.role === "host" ? "Gastgeber" : "Gast");
+      mpSetName(name, true);
+      return name;
+    }
+    /* Own name plate: only in multiplayer, never in single player.
+       Other players see it through their remote avatar of us. */
+    var mpOwnSprite = null, mpOwnSpriteKey = "";
+    function mpUpdateOwnNamePlate() {
+      var show = !!mp.role && S.mode === "playing";
+      /* Own garment takes the session tint in multiplayer and its normal
+         colour again in single player. */
+      if (pParts.clothMesh && pParts.clothMesh.material.color) {
+        var want = show && mp.tint ? mp.tint : "#ffffff";
+        if (pParts.clothMesh.material.color.getHexString() !== want.slice(1)) {
+          pParts.clothMesh.material.color.set(want);
+        }
+      }
+      if (!show) { if (mpOwnSprite) mpOwnSprite.visible = false; return; }
+      var name = mp.name || mpMyName();
+      var key = name + "|" + mp.seat + "|" + (mp.tint || "");
+      if (!mpOwnSprite || mpOwnSpriteKey !== key) {
+        if (mpOwnSprite) scene.remove(mpOwnSprite);
+        mpOwnSprite = mpNameSprite(name, mp.tint || MP.colorForSeat(mp.seat));
+        mpOwnSpriteKey = key;
+        scene.add(mpOwnSprite);
+      }
+      mpOwnSprite.visible = true;
+      mpOwnSprite.position.set(S.px, S.py + 2.05, S.pz);
+    }
+    function mpRefreshUI() {
+      var live = !!mp.role;
+      mpEl("btnMultiplayer").classList.toggle("live", live);
+      mpEl("btnMultiplayer").textContent = live
+        ? "Multiplayer · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS
+        : "Multiplayer";
+      mpEl("mpSetup").style.display = live ? "none" : "";
+      mpEl("mpCodeBox").classList.toggle("show", mp.role === "host" && !!mp.code);
+      if (mp.code) mpEl("mpCode").textContent = mp.code;
+      mpEl("btnMpLeave").hidden = !live;
+      mpEl("mpChatLog").classList.toggle("show", live);
+      mpEl("mpChatRow").classList.toggle("show", live);
+      var list = mpEl("mpPlayers");
+      list.innerHTML = "";
+      Object.keys(mp.players).map(function (id) { return mp.players[id]; })
+        .sort(function (a, b) { return a.seat - b.seat; })
+        .forEach(function (p) {
+          var li = document.createElement("li");
+          var dot = document.createElement("span");
+          dot.className = "dot"; dot.style.background = p.tint || MP.colorForSeat(p.seat);
+          li.appendChild(dot);
+          li.appendChild(document.createTextNode(p.name));
+          var role = document.createElement("span");
+          role.className = "mpRole";
+          role.textContent = p.seat === 0 ? "Gastgeber" : "Gast";
+          li.appendChild(role);
+          list.appendChild(li);
+        });
+      var hud = mpEl("mpHud");
+      if (live && S.mode === "playing") {
+        hud.classList.add("show");
+        var head = mp.role === "host"
+          ? "Raum " + mp.code + " · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS + " Spieler"
+          : "Zu Gast bei " + ((mp.players.host || {}).name || "Gastgeber") +
+            " · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS + " Spieler";
+        hud.innerHTML = "";
+        var title = document.createElement("div"); title.textContent = head;
+        hud.appendChild(title);
+        mp.chatLines.slice(-2).forEach(function (line) {
+          var div = document.createElement("div");
+          div.className = "mpHudChat"; div.textContent = line;
+          hud.appendChild(div);
+        });
+      } else hud.classList.remove("show");
+    }
+    function mpChat(name, text, system) {
+      var log = mpEl("mpChatLog");
+      var div = document.createElement("div");
+      if (system) div.textContent = text;
+      else {
+        var b = document.createElement("b"); b.textContent = name + ": ";
+        div.appendChild(b); div.appendChild(document.createTextNode(text));
+      }
+      log.appendChild(div);
+      while (log.children.length > 40) log.removeChild(log.firstChild);
+      log.scrollTop = log.scrollHeight;
+      mp.chatLines.push(system ? text : name + ": " + text);
+      if (mp.chatLines.length > 6) mp.chatLines.shift();
+      mpRefreshUI();
+    }
+    function mpOpen() {
+      mpEl("mpOverlay").classList.add("open");
+      mpRefreshUI();
+    }
+    function mpClose() { mpEl("mpOverlay").classList.remove("open"); }
+    function mpPeerError(err, context) {
+      var type = err && err.type ? err.type : "";
+      if (type === "peer-unavailable") {
+        mpStatus("Kein Spiel mit diesem Raumcode gefunden. Läuft das Spiel beim Gastgeber noch, und stimmt der Code?", true);
+      } else if (type === "unavailable-id") {
+        mpStatus("Dieser Raumcode ist gerade vergeben — ich versuche einen neuen …");
+        return true;   // host retries with a fresh code
+      } else if (type === "network" || type === "server-error" ||
+                 type === "socket-error" || type === "socket-closed") {
+        mpStatus("Der Vermittlungsdienst ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+      } else if (type === "browser-incompatible") {
+        mpStatus("Dieser Browser unterstützt keine Peer-to-Peer-Verbindung (WebRTC).", true);
+      } else {
+        mpStatus("Verbindung fehlgeschlagen" + (type ? " (" + type + ")" : "") +
+          ". Bitte noch einmal versuchen.", true);
+      }
+      mp.busy = false;
+      mpEl("btnMpHost").disabled = false;
+      mpEl("btnMpJoin").disabled = false;
+      return false;
+    }
+    function mpRequirePeer() {
+      if (typeof window.Peer === "function") return true;
+      mpStatus("Die Multiplayer-Bibliothek konnte nicht geladen werden. Bitte die Seite neu laden.", true);
+      return false;
+    }
+    function mpSend(conn, msg) {
+      try { if (conn && conn.open) conn.send(msg); } catch (e) { /* peer gone */ }
+    }
+    function mpBroadcast(msg, exceptId) {
+      Object.keys(mp.conns).forEach(function (id) {
+        if (id !== exceptId) mpSend(mp.conns[id].conn, msg);
+      });
+    }
+    function mpLocalState() {
+      return MP.encodeState({
+        x: S.px, y: S.py, z: S.pz, face: S.face, speed: S.speedNow || 0,
+        tool: S.tools.equipped, low: stance.low,
+        swim: S.swimming, dive: S.diving, rest: S.resting,
+        ground: S.grounded,
+        act: bowDrawing() ? "shoot"
+          : game.playerAction && game.playerAction.t > 0 ? game.playerAction.type : null,
+        aim: bowDrawing() ? bowAim.draw.power : 0,
+        pitch: bowDrawing() ? S.pitch : 0
+      });
+    }
+    function mpQueueWorld() {
+      if (mp.role) mp.worldDirty = true;
+    }
+    function mpSendWorld() {
+      var snapshot = saveGame("snapshot");
+      if (!snapshot) return;
+      var msg = { t: "world", id: mp.myId, w: MP.pickWorld(snapshot) };
+      if (mp.role === "host") mpBroadcast(msg);
+      else if (mp.role === "guest") mpSend(mp.hostConn, msg);
+      mp.worldDirty = false;
+      mp.worldSentAt = performance.now();
+    }
+
+    /* ---- remote avatars ---- */
+    function mpNameSprite(name, color) {
+      var canvas = document.createElement("canvas");
+      canvas.width = 256; canvas.height = 64;
+      var ctx = canvas.getContext("2d");
+      ctx.font = "900 30px system-ui, sans-serif";
+      var w = Math.min(240, ctx.measureText(name).width + 36);
+      ctx.fillStyle = "rgba(9,34,42,.72)";
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect((256 - w) / 2, 10, w, 44, 22);
+      else ctx.rect((256 - w) / 2, 10, w, 44);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc((256 - w) / 2 + 20, 32, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f4f1e6"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(name, 128 + 10, 33);
+      var texture = new THREE.CanvasTexture(canvas);
+      var sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: texture, transparent: true, depthTest: false }));
+      sprite.scale.set(1.9, 0.475, 1);
+      sprite.position.y = 2.05;
+      sprite.renderOrder = 20;
+      return sprite;
+    }
+    function mpEnsureRemote(id, name, seat, tint) {
+      if (id === mp.myId) return null;
+      var remote = mp.remotes[id];
+      if (remote) {
+        if (name && remote.name !== name) {
+          remote.name = name;
+          remote.root.remove(remote.sprite);
+          remote.sprite = mpNameSprite(name, remote.tint || MP.colorForSeat(seat));
+          remote.root.add(remote.sprite);
+        }
+        return remote;
+      }
+      var model = InselAdventure.PlayerModel.create(THREE, { detail: 2.4 });
+      var garment = MP.sanitizeTint(tint) || MP.colorForSeat(seat);
+      var tintColor = new THREE.Color(garment);
+      /* Garment only: shirt, sleeves and trousers take the player's tint;
+         skin, hair and leather keep their own colours. */
+      if (model.parts.clothMesh) {
+        model.parts.clothMesh.material = model.parts.clothMesh.material.clone();
+        model.parts.clothMesh.material.color.copy(tintColor);
+      }
+      var ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.34, 0.44, 28),
+        new THREE.MeshBasicMaterial({ color: tintColor, transparent: true,
+          opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.06;
+      model.root.add(ring);
+      var sprite = mpNameSprite(name || "Spieler", garment);
+      model.root.add(sprite);
+      model.root.visible = false;
+      scene.add(model.root);
+      remote = {
+        id: id, name: name || "Spieler", seat: seat, tint: garment, root: model.root,
+        parts: model.parts, sprite: sprite,
+        animation: InselAdventure.PlayerAnimation.create(THREE, model.parts,
+          { reducedMotion: reducedMotion }),
+        interp: new MP.Interpolator(140), lastSeen: 0, tool: "hand"
+      };
+      mp.remotes[id] = remote;
+      return remote;
+    }
+    function mpRemoveRemote(id) {
+      var remote = mp.remotes[id];
+      if (!remote) return;
+      scene.remove(remote.root);
+      delete mp.remotes[id];
+    }
+    function mpUpdateRemotes(dt, tNow) {
+      var now = performance.now();
+      Object.keys(mp.remotes).forEach(function (id) {
+        var remote = mp.remotes[id];
+        var s = remote.interp.sample(now);
+        if (!s || now - remote.lastSeen > 6000) { remote.root.visible = false; return; }
+        remote.root.visible = true;
+        remote.root.position.set(s.x, s.y, s.z);
+        remote.root.rotation.y = s.face;
+        if (remote.tool !== s.tool) {
+          remote.tool = s.tool;
+          Object.keys(remote.parts.handTools).forEach(function (type) {
+            remote.parts.handTools[type].visible = type === s.tool;
+          });
+          remote.parts.rightFistMesh.visible = s.tool !== "hand";
+          remote.parts.rightOpenMesh.visible = s.tool === "hand";
+        }
+        remote.animation.update(dt, {
+          time: tNow, speed: s.speed, face: s.face, grounded: s.ground,
+          vy: 0, landed: 0, wading: false, swimming: s.swim, diving: s.dive,
+          torch: false, climb: null,
+          carrying: s.tool !== "hand" ? s.tool : null,
+          ground: function () { return 0; },
+          rest: s.rest ? { t: 99, leaving: false, asleep: 0 } : null, low: s.low,
+          action: s.aim > 0.02
+            ? { type: "shoot", t: 0.15 + s.aim * 0.55, walk: 0 }
+            : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
+          fishing: false, reeling: false, bite: false
+        });
+      });
+    }
+
+    /* ---- shared world deltas ---- */
+    function mpNear(list, x, z, dist) {
+      return list.some(function (item) {
+        return Math.hypot(item.x - x, item.z - z) < dist;
+      });
+    }
+    /** Joins received state into the own one; `take` only runs when there is news. */
+    function mpJoinState(merge, own, received, take) {
+      if (received === undefined) return;
+      var joined = merge(own, received);
+      if (JSON.stringify(joined) !== JSON.stringify(own)) take(joined);
+    }
+    function mpApplyWorld(w, fromHost) {
+      if (!w) return;
+      if (fromHost && isFinite(w.day) && isFinite(w.hour)) {
+        /* Host time is authoritative (weather and season follow from it). */
+        S.day = Math.max(1, Math.floor(w.day));
+        S.hour = ((w.hour % 24) + 24) % 24;
+      }
+      if (Array.isArray(w.felled)) {
+        w.felled.slice(0, 4000).forEach(function (f) {
+          if (!Array.isArray(f)) return;
+          var tree = treeRegistry[f[0]];
+          if (!tree || tree.felled || tree.removed) return;
+          tree.felled = true;
+          tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
+          tree.hp = 0;
+          tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
+          tree.windfall = windfallKind(f[3]);
+          tree.logLeft = typeof f[4] === "number" && isFinite(f[4])
+            ? Math.max(0, Math.floor(f[4])) : null;
+          layFelledTree(tree, tree.fallDir, false);
+          setTreeVisible(tree, false);
+          nodes.forEach(function (n) {
+            if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
+          });
+        });
+      }
+      if (w.forestFelled) forestStreamer.restoreFelled(w.forestFelled);
+      if (Array.isArray(w.nodes)) {
+        w.nodes.slice(0, 4000).forEach(function (nd) {
+          if (!Array.isArray(nd)) return;
+          var n = nodes[nd[0]];
+          if (!n || !n.available || n.type === "apple") return;
+          n.available = false;
+          n.timer = saveNum(nd[1], ITEMS[n.type] ? ITEMS[n.type].respawn : 600, 1, 3600);
+          setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
+        });
+      }
+      function buildMissing(list, entries, dist, build) {
+        if (!Array.isArray(entries)) return;
+        entries.slice(0, 200).forEach(function (entry) {
+          if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) return;
+          if (mpNear(list, entry[0], entry[1], dist)) return;
+          forestStreamer.addExclusion(entry[0], entry[1], dist + 0.4);
+          build(entry);
+        });
+      }
+      gearBook.merge(w.treeGear);
+      buildMissing(game.campfires, w.fires, 1.2, function (f) { buildCampfire(f[0], f[1]); });
+      buildMissing(game.huts, w.huts, 2.5, function (h) {
+        buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
+      });
+      buildMissing(game.mats, w.mats, 1.2, function (m) {
+        buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20),
+          typeof m[3] === "number" ? m[3] : undefined);
+      });
+      buildMissing(game.beds, w.beds, 1.2, function (b) {
+        buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20),
+          typeof b[3] === "number" ? b[3] : undefined);
+      });
+      buildMissing(game.wells, w.wells, 1.5, function (e) {
+        buildWell(e[0], e[1], saveNum(e[2], 0, -20, 20));
+      });
+      workshops.restore(w, function (kind, x, z, rot, heat) {
+        if (mpNear(workshops.lists[kind], x, z, 1.5)) return;
+        forestStreamer.addExclusion(x, z, 1.9);
+        workshops.build(kind, x, z, rot, heat);
+      });
+      buildMissing(game.cabinets, w.cabinets, 1.2, function (c) {
+        buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
+          typeof c[4] === "number" ? c[4] : undefined);
+      });
+      buildMissing(game.cabinets, w.chests, 1.2, function (c) {
+        buildChest(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
+          typeof c[4] === "number" ? c[4] : undefined);
+      });
+      if (Array.isArray(w.holes)) {
+        w.holes.slice(0, 400).forEach(function (h) {
+          var state = InselAdventure.PitRules.migrateHole(h);
+          if (!state || mpNear(game.holes, state.x, state.z, 1.2)) return;
+          buildHole(state.x, state.z, state);
+        });
+      }
+      if (Array.isArray(w.bases) && w.bases.length) {
+        var known = {};
+        parts.serialize().forEach(function (entry) { known[JSON.stringify(entry)] = 1; });
+        var fresh = w.bases.filter(function (entry) {
+          return !known[JSON.stringify(entry)];
+        });
+        if (fresh.length) {
+          parts.restore(fresh);
+          parts.footprints(function (x, z) {
+            forestStreamer.exclusions.push({ x: x, z: z, r: 2.9 });
+          });
+          forestStreamer.rebuildLoaded();
+        }
+      }
+      if (Array.isArray(w.trenches)) {
+        var redug = trenches.restore(w.trenches);
+        if (redug.size) { leadRivers(redug); showTrenches(redug, true); }
+      }
+      if (Array.isArray(w.boulders)) {
+        w.boulders.slice(0, 2000).forEach(function (entry) {
+          if (!Array.isArray(entry)) return;
+          var b = boulders[entry[0]];
+          if (!b || !isFinite(entry[1])) return;
+          var hits = Math.max(0, Math.min(b.hitsLeft, Math.floor(entry[1])));
+          if (hits !== b.hitsLeft) { b.hitsLeft = hits; updateBoulderVisual(b); }
+        });
+      }
+      if (Array.isArray(w.rocks)) {
+        w.rocks.slice(0, 4000).forEach(function (entry) {
+          if (!Array.isArray(entry)) return;
+          var rock = hammerRocks[entry[0]];
+          if (!rock || !isFinite(entry[1])) return;
+          var hits = Math.max(0, Math.min(rock.hitsLeft, Math.floor(entry[1])));
+          if (hits !== rock.hitsLeft) { rock.hitsLeft = hits; updateHammerRock(rock); }
+        });
+      }
+      mpJoinState(MP.mergeTimes, seaLife.serializeCollected(), w.seaCollected, function (list) { seaLife.restoreCollected(list, absHours()); });
+      mpJoinState(MP.mergeTimes, pondLife.pond.serialize(), w.frogs, function (list) { pondLife.pond.restore(list, absHours()); });
+      mpJoinState(MP.mergeTimes, forage.serializeCollected(), w.forageCollected, function (list) { forage.restoreCollected(list, absHours()); });
+      mpJoinState(MP.mergeTimes, reedBeds.serialize(), w.reeds, function (list) { showReeds(reedBeds.restore(list, absHours())); });
+      mpJoinState(MP.mergeCuts, tallGrass.serialize(), w.tallGrass, function (list) {
+        tallGrass.restore(list, absHours());
+        tallGrassView.refresh();
+      });
+      mpJoinState(MP.mergeFarm, farm.serialize(), w.farm, function (state) { farm.restore(state, absHours()); });
+      mpJoinState(MP.mergeApples, appleCrop.serialize(), w.appleCrop, function (list) {
+        appleCrop.restore(list, absHours());
+        showAllWildApples();
+        game.holes.forEach(function (hole) { if (isPlantedAppleHole(hole)) showApples(plantedAppleTree(hole)); });
+      });
+      mpJoinState(MP.mergeNuts, palmNuts.serialize(), w.palmNuts, function (list) {
+        palmNuts.restore(list, absHours());
+        palmTrees.forEach(showNuts);
+      });
+      mpJoinState(MP.mergeLeft, game.deadwoodCut, w.deadwoodCut, function (left) {
+        game.deadwoodCut = left;
+        deadwood.rebuild();
+      });
+    }
+
+    /* ---- hosting ---- */
+    function mpHost(attempt) {
+      if (!mpRequirePeer() || mp.busy) return;
+      if (mp.role === "guest") {
+        mpStatus("Du bist gerade Gast in einem Spiel. Trenne zuerst die Verbindung.", true);
+        return;
+      }
+      if (S.mode === "menu") startGame();
+      mp.busy = true;
+      mpEl("btnMpHost").disabled = true;
+      mpEl("btnMpJoin").disabled = true;
+      var code = MP.randomCode();
+      mpStatus("Raum wird geöffnet …");
+      var peer = new window.Peer(MP.peerIdForCode(code), { debug: 0 });
+      mp.peer = peer;
+      var openTimer = setTimeout(function () {
+        if (mp.role !== "host" && mp.peer === peer) {
+          mpStatus("Der Vermittlungsdienst antwortet nicht. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+          mp.busy = false;
+          mpEl("btnMpHost").disabled = false;
+          mpEl("btnMpJoin").disabled = false;
+          try { peer.destroy(); } catch (e) { /* gone */ }
+        }
+      }, 20000);
+      peer.on("open", function () {
+        clearTimeout(openTimer);
+        mp.busy = false;
+        mp.role = "host"; mp.code = code; mp.seat = 0; mp.myId = "host";
+        mp.name = mpMyName();
+        mp.tint = MP.randomTint();
+        mp.players = { host: { name: mp.name, seat: 0, tint: mp.tint } };
+        mpStatus("Du hostest das Spiel. Gib den Raumcode an deine Mitspieler weiter — sie treten über „Multiplayer“ bei.");
+        mpChat("", "Raum " + code + " ist offen. Warte auf Mitspieler …", true);
+        toast("Multiplayer läuft: Raumcode " + code);
+        mpRefreshUI();
+      });
+      peer.on("connection", function (conn) { mpHostConnection(conn); });
+      peer.on("error", function (err) {
+        if (err && err.type === "unavailable-id" && (attempt || 0) < 5) {
+          try { peer.destroy(); } catch (e) { /* already gone */ }
+          mp.busy = false;
+          mpHost((attempt || 0) + 1);
+          return;
+        }
+        if (mp.role !== "host") { mp.busy = false; mpPeerError(err); }
+      });
+      peer.on("disconnected", function () {
+        if (mp.role === "host") {
+          mpStatus("Verbindung zum Vermittlungsdienst verloren — neue Mitspieler können gerade nicht beitreten. Ich versuche, mich wieder zu verbinden …", true);
+          try { peer.reconnect(); } catch (e) { /* stays offline */ }
+        }
+      });
+    }
+    function mpFreeSeat() {
+      var taken = {};
+      Object.keys(mp.players).forEach(function (id) { taken[mp.players[id].seat] = 1; });
+      for (var seat = 1; seat < MP.MAX_PLAYERS; seat++) if (!taken[seat]) return seat;
+      return -1;
+    }
+    function mpHostConnection(conn) {
+      var greeted = false;
+      var timer = setTimeout(function () {
+        if (!greeted) { try { conn.close(); } catch (e) { /* gone */ } }
+      }, 12000);
+      conn.on("data", function (raw) {
+        var msg = MP.validateMessage(raw);
+        if (!msg) return;
+        if (!greeted) {
+          if (msg.t !== "hello") return;
+          greeted = true;
+          clearTimeout(timer);
+          var seat = mpFreeSeat();
+          if (seat < 0) {
+            mpSend(conn, { t: "full" });
+            setTimeout(function () { try { conn.close(); } catch (e) { /* gone */ } }, 300);
+            return;
+          }
+          var id = conn.peer;
+          var tint = MP.sanitizeTint(msg.tint) || MP.randomTint();
+          var takenTints = Object.keys(mp.players).map(function (pid) {
+            return mp.players[pid].tint;
+          });
+          if (takenTints.indexOf(tint) >= 0) {
+            tint = MP.GARMENT_TINTS.filter(function (c) {
+              return takenTints.indexOf(c) < 0;
+            })[0] || tint;
+          }
+          mp.conns[id] = { conn: conn, name: msg.name, seat: seat, tint: tint };
+          mp.players[id] = { name: msg.name, seat: seat, tint: tint };
+          mpEnsureRemote(id, msg.name, seat, tint);
+          mpSend(conn, {
+            t: "welcome", v: MP.PROTOCOL, id: id, seat: seat, tint: tint,
+            islandSize: config.islandSize,
+            players: Object.keys(mp.players).map(function (pid) {
+              return { id: pid, name: mp.players[pid].name,
+                seat: mp.players[pid].seat, tint: mp.players[pid].tint };
+            }),
+            snapshot: saveGame("snapshot")
+          });
+          mpBroadcast({ t: "join", id: id, name: msg.name, seat: seat, tint: tint }, id);
+          mpChat("", msg.name + " ist beigetreten.", true);
+          toast(msg.name + " ist deinem Spiel beigetreten.");
+          mpRefreshUI();
+          return;
+        }
+        var guest = mp.conns[conn.peer];
+        if (!guest) return;
+        if (msg.t === "state") {
+          var remote = mpEnsureRemote(conn.peer, guest.name, guest.seat);
+          if (remote) { remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now(); }
+          mpBroadcast({ t: "state", id: conn.peer, s: msg.s }, conn.peer);
+        } else if (msg.t === "world") {
+          mpApplyWorld(msg.w, false);
+          saveGame();
+          mpQueueWorld();
+        } else if (msg.t === "shot") {
+          remoteShot(msg.shot);
+          mpBroadcast({ t: "shot", id: conn.peer, shot: msg.shot }, conn.peer);
+        } else if (msg.t === "chat") {
+          mpChat(guest.name, msg.text);
+          mpBroadcast({ t: "chat", id: conn.peer, name: guest.name, text: msg.text }, conn.peer);
+        }
+      });
+      conn.on("close", function () {
+        clearTimeout(timer);
+        var guest = mp.conns[conn.peer];
+        if (!guest) return;
+        delete mp.conns[conn.peer];
+        delete mp.players[conn.peer];
+        mpRemoveRemote(conn.peer);
+        mpBroadcast({ t: "leave", id: conn.peer, name: guest.name, seat: guest.seat });
+        mpChat("", guest.name + " hat das Spiel verlassen.", true);
+        toast(guest.name + " hat das Spiel verlassen.");
+        mpRefreshUI();
+      });
+      conn.on("error", function () { /* close follows */ });
+    }
+
+    /* ---- joining ---- */
+    function mpJoin(codeInput) {
+      if (!mpRequirePeer() || mp.busy) return;
+      if (mp.role === "host") {
+        mpStatus("Du hostest gerade ein Spiel. Trenne zuerst die Verbindung.", true);
+        return;
+      }
+      var code = MP.normalizeCode(codeInput);
+      if (!code) {
+        mpStatus("Das ist kein gültiger Raumcode. Er sieht so aus: INSEL-7K3P.", true);
+        return;
+      }
+      mp.busy = true;
+      mp.code = code;
+      mp.hostClosed = false;
+      mpEl("btnMpHost").disabled = true;
+      mpEl("btnMpJoin").disabled = true;
+      mpStatus("Verbinde mit Raum " + code + " …");
+      var peer = new window.Peer({ debug: 0 });
+      mp.peer = peer;
+      var openTimer = setTimeout(function () {
+        if (mp.role !== "guest" && mp.peer === peer) {
+          mpStatus("Der Vermittlungsdienst antwortet nicht. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+          mpResetGuest();
+        }
+      }, 20000);
+      peer.on("open", function () {
+        clearTimeout(openTimer);
+        var conn = peer.connect(MP.peerIdForCode(code), { reliable: true });
+        mp.hostConn = conn;
+        var welcomed = false;
+        var timer = setTimeout(function () {
+          if (!welcomed) {
+            mpStatus("Der Gastgeber antwortet nicht. Läuft sein Spiel noch? Bitte noch einmal versuchen.", true);
+            mpResetGuest();
+          }
+        }, 15000);
+        conn.on("open", function () {
+          if (!mp.tint) mp.tint = MP.randomTint();
+          mpSend(conn, { t: "hello", v: MP.PROTOCOL, name: mpMyName(), tint: mp.tint });
+        });
+        conn.on("data", function (raw) {
+          var msg = MP.validateMessage(raw);
+          if (!msg) return;
+          if (msg.t === "full") {
+            clearTimeout(timer);
+            mpStatus("Dieses Spiel ist schon voll (4 Spieler).", true);
+            mpResetGuest();
+          } else if (msg.t === "welcome") {
+            welcomed = true;
+            clearTimeout(timer);
+            mpOnWelcome(msg);
+          } else if (msg.t === "state") {
+            var p = mp.players[msg.id];
+            var remote = mpEnsureRemote(msg.id, p ? p.name : "Spieler",
+              p ? p.seat : 1, p ? p.tint : null);
+            if (remote) { remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now(); }
+          } else if (msg.t === "shot") {
+            remoteShot(msg.shot);
+          } else if (msg.t === "world") {
+            mpApplyWorld(msg.w, true);
+          } else if (msg.t === "chat") {
+            mpChat(msg.name, msg.text);
+          } else if (msg.t === "join") {
+            mp.players[msg.id] = { name: msg.name, seat: msg.seat, tint: msg.tint };
+            mpEnsureRemote(msg.id, msg.name, msg.seat, msg.tint);
+            mpChat("", msg.name + " ist beigetreten.", true);
+            toast(msg.name + " ist beigetreten.");
+            mpRefreshUI();
+          } else if (msg.t === "leave") {
+            delete mp.players[msg.id];
+            mpRemoveRemote(msg.id);
+            mpChat("", msg.name + " hat das Spiel verlassen.", true);
+            mpRefreshUI();
+          } else if (msg.t === "host-close") {
+            mp.hostClosed = true;
+            mpChat("", "Der Gastgeber hat das Spiel beendet.", true);
+            mpStatus("Der Gastgeber hat das Spiel beendet. Trenne die Verbindung, um zu deinem eigenen Spielstand zurückzukehren.", true);
+            toast("Der Gastgeber hat das Spiel beendet.");
+          }
+        });
+        conn.on("close", function () {
+          clearTimeout(timer);
+          if (mp.role !== "guest" || mp.hostClosed) return;
+          if (mp.reconnects < 5) {
+            mp.reconnects++;
+            mpStatus("Verbindung verloren — neuer Versuch " + mp.reconnects + " von 5 …", true);
+            mp.busy = false;
+            setTimeout(function () { if (mp.role === "guest" && !mp.hostClosed) mpJoin(mp.code); }, 2500);
+          } else {
+            mpStatus("Die Verbindung zum Gastgeber ist abgerissen. Trenne die Verbindung, um zu deinem eigenen Spielstand zurückzukehren.", true);
+            toast("Verbindung zum Gastgeber verloren.");
+          }
+        });
+        conn.on("error", function () { /* close follows */ });
+      });
+      peer.on("error", function (err) {
+        if (mp.role === "guest" && err && err.type === "peer-unavailable" && mp.reconnects > 0) return;
+        mpPeerError(err);
+        if (mp.role !== "guest") mpResetGuest();
+      });
+    }
+    function mpResetGuest() {
+      mp.busy = false;
+      mpEl("btnMpHost").disabled = false;
+      mpEl("btnMpJoin").disabled = false;
+      if (mp.peer && mp.role !== "guest") {
+        try { mp.peer.destroy(); } catch (e) { /* gone */ }
+        mp.peer = null;
+      }
+    }
+    function mpOnWelcome(msg) {
+      mp.busy = false;
+      mp.reconnects = 0;
+      mpEl("btnMpHost").disabled = false;
+      mpEl("btnMpJoin").disabled = false;
+      if (msg.islandSize !== config.islandSize) {
+        if (mp.peer) { try { mp.peer.destroy(); } catch (e) { /* gone */ } mp.peer = null; }
+        mpStatus("Der Gastgeber spielt noch eine ältere Version mit einer anderen Insel. Ladet beide die Seite neu.", true);
+        return;
+      }
+      if (!mp.snapshotApplied && S.mode === "playing") {
+        /* The host world needs a fresh world state: reload and rejoin automatically. */
+        var params = new URLSearchParams(window.location.search);
+        params.set("join", mp.code);
+        params.set("name", mpMyName());
+        game.leavingPage = true;
+        mpStatus("Die Insel des Gastgebers wird geladen …");
+        showLoading(8, "Die Insel des Gastgebers wird aufgebaut …");
+        window.location.search = "?" + params.toString();
+        return;
+      }
+      mp.role = "guest";
+      mp.myId = msg.id;
+      mp.seat = msg.seat;
+      mp.name = mpMyName();
+      if (MP.sanitizeTint(msg.tint)) mp.tint = msg.tint;
+      mp.players = {};
+      msg.players.forEach(function (p) {
+        mp.players[p.id] = { name: p.name, seat: p.seat, tint: p.tint };
+      });
+      mp.players[mp.myId] = { name: mp.name, seat: mp.seat, tint: mp.tint };
+      Object.keys(mp.players).forEach(function (id) {
+        if (id !== mp.myId) mpEnsureRemote(id, mp.players[id].name,
+          mp.players[id].seat, mp.players[id].tint);
+      });
+      if (!mp.snapshotApplied && msg.snapshot) {
+        /* Keep the guest's own inventory, tools and vitals; take over the
+           host's world and spawn beside the host. */
+        var own = {
+          inv: S.inv, tools: S.tools, knownItems: S.knownItems,
+          health: S.health, hunger: S.hunger, thirst: S.thirst,
+          stamina: S.stamina, vessel: S.vessel, totals: S.totals,
+          notes: S.notes, discoveries: S.discoveries, waypoint: S.waypoint
+        };
+        applySave(msg.snapshot);
+        S.inv = own.inv; S.tools = own.tools; S.knownItems = own.knownItems;
+        S.health = own.health; S.hunger = own.hunger; S.thirst = own.thirst;
+        S.stamina = own.stamina; S.vessel = own.vessel; S.totals = own.totals;
+        S.notes = own.notes; S.discoveries = own.discoveries;
+        S.waypoint = own.waypoint;
+        var angle = mp.seat * 2.1;
+        var safe = terrain.findSafePosition(
+          msg.snapshot.px + Math.cos(angle) * 3,
+          msg.snapshot.pz + Math.sin(angle) * 3);
+        S.px = safe.x; S.pz = safe.z;
+        S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
+        S.face = Math.atan2(msg.snapshot.px - S.px, msg.snapshot.pz - S.pz);
+        S.yaw = S.face + Math.PI;
+        refreshToolBelt();
+        refreshToolVisibility();
+        refreshHUD();
+        mp.snapshotApplied = true;
+      }
+      if (S.mode === "menu") startGame();
+      mpStatus("Du bist im Spiel von " +
+        ((mp.players.host || {}).name || "Gastgeber") +
+        ". Dein eigener Spielstand bleibt unangetastet.");
+      mpChat("", "Verbunden mit Raum " + mp.code + ".", true);
+      toast("Multiplayer: Du bist auf der Insel des Gastgebers.");
+      mpRefreshUI();
+    }
+
+    /* ---- leaving ---- */
+    function mpLeave() {
+      if (mp.role === "host") {
+        mpBroadcast({ t: "host-close" });
+        Object.keys(mp.conns).forEach(function (id) {
+          try { mp.conns[id].conn.close(); } catch (e) { /* gone */ }
+        });
+        if (mp.peer) { try { mp.peer.destroy(); } catch (e) { /* gone */ } }
+        Object.keys(mp.remotes).forEach(mpRemoveRemote);
+        mp.role = null; mp.peer = null; mp.code = null; mp.conns = {}; mp.tint = null;
+        mp.players = {}; mp.chatLines = []; mp.leaveArmed = false;
+        mpEl("btnMpLeave").textContent = "Verbindung trennen";
+        mpStatus("Multiplayer beendet. Du spielst allein weiter, dein Spielstand bleibt.");
+        toast("Multiplayer beendet.");
+        mpRefreshUI();
+      } else if (mp.role === "guest") {
+        if (!mp.leaveArmed) {
+          mp.leaveArmed = true;
+          mpEl("btnMpLeave").textContent = "Wirklich trennen? Zurück zu deinem Spielstand";
+          return;
+        }
+        game.leavingPage = true;
+        showLoading(8, "Deine Insel wird aufgebaut …");
+        var params = new URLSearchParams(window.location.search);
+        params.delete("join"); params.delete("name");
+        window.location.search = params.toString() ? "?" + params.toString() : "";
+        if (!params.toString()) window.location.reload();
+      }
+    }
+    function mpSendChat() {
+      var input = mpEl("mpChatInput");
+      var text = MP.sanitizeChat(input.value);
+      if (!text || !mp.role) return;
+      input.value = "";
+      mpChat(mp.name || mpMyName(), text);
+      var msg = { t: "chat", id: mp.myId, name: mp.name || mpMyName(), text: text };
+      if (mp.role === "host") mpBroadcast(msg);
+      else mpSend(mp.hostConn, msg);
+    }
+
+    /* ---- per-frame multiplayer tick ---- */
+    function mpTick(dt, tNow) {
+      mpUpdateOwnNamePlate();
+      if (!mp.role) return;
+      mpUpdateRemotes(dt, tNow);
+      if (S.mode !== "playing") return;
+      mp.sendTimer -= dt;
+      if (mp.sendTimer <= 0) {
+        mp.sendTimer = 1 / 15;
+        var msg = { t: "state", id: mp.myId, s: mpLocalState() };
+        if (mp.role === "host") mpBroadcast(msg);
+        else mpSend(mp.hostConn, msg);
+      }
+      mp.worldTimer -= dt;
+      if (mp.role === "host" && mp.worldTimer <= 0) {
+        /* Periodic authoritative sync: time, weather and any missed delta. */
+        mp.worldTimer = 6;
+        mp.worldDirty = true;
+      }
+      if (mp.worldDirty && performance.now() - mp.worldSentAt > 900) mpSendWorld();
+    }
+
+    /* ---- wiring ---- */
+    mpEl("btnMultiplayer").addEventListener("click", function () { mpOpen(); initAudio(); });
+    mpEl("btnMenuMultiplayer").addEventListener("click", function () { mpOpen(); initAudio(); });
+    mpEl("btnMpClose").addEventListener("click", mpClose);
+    mpEl("mpOverlay").addEventListener("click", function (e) {
+      if (e.target === mpEl("mpOverlay")) mpClose();
+    });
+    mpEl("btnMpHost").addEventListener("click", function () { mpHost(0); });
+    mpEl("btnMpJoin").addEventListener("click", function () {
+      mpJoin(mpEl("mpCodeInput").value);
+    });
+    mpEl("mpCodeInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") mpJoin(mpEl("mpCodeInput").value);
+    });
+    mpEl("btnMpLeave").addEventListener("click", mpLeave);
+    mpEl("btnMpChatSend").addEventListener("click", mpSendChat);
+    mpEl("mpChatInput").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") mpSendChat();
+    });
+    mpEl("btnMpCopy").addEventListener("click", function () {
+      if (!mp.code) return;
+      function done() { mpStatus("Raumcode " + mp.code + " kopiert — einfach an deine Mitspieler schicken."); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(mp.code).then(done, function () {
+          mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
+        });
+      } else mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && mpEl("mpOverlay").classList.contains("open") &&
+          e.target && (e.target.tagName === "INPUT")) mpClose();
+    });
+    window.addEventListener("beforeunload", function () {
+      if (mp.role === "host") mpBroadcast({ t: "host-close" });
+    });
+    /* The player name is entered at the start, kept locally and shown
+       above the head in multiplayer (never in single player). */
+    ["mpNameInput", "playerNameInput"].forEach(function (id) {
+      mpEl(id).addEventListener("change", function () { mpSetName(this.value, true); });
+      mpEl(id).addEventListener("input", function () {
+        var other = mpEl(id === "mpNameInput" ? "playerNameInput" : "mpNameInput");
+        if (other) other.value = this.value;
+      });
+    });
+    mpSetName(mpStoredName(), false);
+    /* Join again after the reload into a fresh world. */
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var name = params.get("name");
+      if (name) mpSetName(name, true);
+      var join = MP.normalizeCode(params.get("join") || "");
+      if (join) {
+        mpEl("mpCodeInput").value = join;
+        mpOpen();
+        setTimeout(function () { mpJoin(join); }, 350);
+      }
+    })();
+
+    return {
+      mp, mpSetName, mpSend, mpBroadcast, mpQueueWorld, mpLeave, mpTick
+    };
+  }
+
+  InselAdventure.MultiplayerSession = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.MultiplayerSession;
+})(typeof window !== "undefined" ? window : globalThis);

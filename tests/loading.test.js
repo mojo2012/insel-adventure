@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
-const app = fs.readFileSync(path.join(__dirname, "../assets/js/game-app.js"), "utf8");
+const app = require("./app-source.js").appSource;
 
 test("the loading screen comes first, the menu only when the island is ready", () => {
   assert.match(html, /<div class="overlay open" id="loadingOverlay"/);

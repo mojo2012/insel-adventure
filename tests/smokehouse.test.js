@@ -93,7 +93,7 @@ test("smokehouse heat persists like the furnace", () => {
 });
 
 test("smokehouse is wired into the game: build, smoke, eat, help", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   assert.match(app, /kind: "smokehouse"/, "E prompt at the smokehouse");
   assert.match(app, /Fisch geräuchert/, "logbook recipe");
   assert.match(app, /smokehouse: '<svg/, "smokehouse icon");

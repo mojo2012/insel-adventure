@@ -106,7 +106,7 @@ test("seasons run fifteen days each and wrap after winter", () => {
 });
 
 test("dialog, world advance and season HUD are wired in the game", () => {
-  const app = read("assets/js/game-app.js");
+  const app = require("./app-source.js").appSource;
   const html = read("index.html");
   assert.match(app, /Wie lange möchtest du schlafen\?/);
   assert.match(app, /Aufwachen: Tag /);
