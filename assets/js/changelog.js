@@ -15,6 +15,8 @@
   var ENTRIES = [
     { tag: "Verbessert", title: "Gefällte Bäume: Stamm und Astreste",
       text: "Liegende Stämme sind jetzt rund und an beiden Enden geschlossen, mit sichtbaren Jahresringen. Zerlegst du einen Stamm, verschwindet die Krone nicht mehr einfach: Äste mit Laub, Palmwedel, lose Blätter und Holzspäne bleiben liegen, werden mit der Zeit braun und sind weg, wenn der Baum nachgewachsen ist." },
+    { tag: "Verbessert", title: "Hinauf und oben stehen", text: "Wer an einer Felswand hochklettert und mit den Händen die Kante erreicht, zieht sich nun daran hoch und steht oben auf dem Absatz." },
+    { tag: "Behoben", title: "Kein Klettern unter Felsvorsprüngen", text: "Hängt gleich über dir ein Felsen, fängst du dort nicht mehr zu klettern an. Das Spiel prüft vorher, ob es überhaupt hinaufgeht." },
     { tag: "Behoben", title: "Kein eingefrorenes Bild beim Einstieg mit WebGPU",
       text: "Mit WebGPU ging das Menü auf, während die Grafikkarte noch arbeitete — wer gleich losspielte, sah eine Zeit lang ein stehendes Bild. Jetzt passiert das hinter dem Ladebalken („Grafik wird vorbereitet“), und nach dem Klick geht es sofort los." },
     { tag: "Neu", title: "Die Lava lebt",

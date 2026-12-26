@@ -189,6 +189,14 @@
     }
     /** Can someone at the end of a ladder reach the edge? */
     get atTop() { return this.y > this.rock.h - 2.6; }
+    /** The rim once the hands reach it, as RockFace.edge(). */
+    edge() {
+      var rock = this.rock, c = Math.cos(this.a), s = Math.sin(this.a), r = rock.radiusAt(this.a, rock.h);
+      function on(d) { var x = rock.x + c * (r - d), z = rock.z + s * (r - d); return { x: x, y: rock.heightAt(x, z), z: z }; }
+      var rim = on(0.12), to = on(0.62);
+      if (rim.y - rock.y - this.y > 1.45) return null;
+      return { x: rim.x, y: rim.y, z: rim.z, nx: -c, nz: -s, to: to };
+    }
     exit(end) {
       var rock = this.rock, d = end === "top" ? rock.radiusAt(this.a, rock.h) - 0.9 : rock.radiusAt(this.a, 0.9 + this.y) + 0.55;
       var x = rock.x + Math.cos(this.a) * d, z = rock.z + Math.sin(this.a) * d;

@@ -57,3 +57,20 @@ test("the pull goes up without jumps and ends on top", () => {
     assert.ok(Math.abs(last.y - l.to.y) < 1e-6 && Math.abs(last.z - l.to.z) < 1e-6);
   }
 });
+
+test("a climber goes over the edge without a leap and without passing through the leaning wall", () => {
+  for (const tan of [0, 0.3, 0.6, 1.2]) {
+    const ledge = { x: 0, y: 5, z: 0, nx: 0, nz: 1, to: { x: 0, y: 5, z: 0.5 } }, rise = 1.45;
+    const from = { x: 0, y: 5 - rise, z: -0.30 - tan * rise }, pull = new Pull(ledge, from, tan);
+    let last = { ...from }, lean = pull.lean;
+    assert.ok(Math.abs(lean - Math.atan(tan)) < 1e-9);
+    while (!pull.done) {
+      const at = pull.step(1 / 60), rock = Math.max(0, ledge.y - at.y) * tan;
+      assert.ok(Math.hypot(at.y - last.y, at.z - last.z) < 0.12, "leap at " + pull.t);
+      if (at.y < 4.55) assert.ok(-at.z >= rock + 0.05, "in the rock at " + pull.t);
+      assert.ok(Math.abs(pull.lean - lean) < 0.1);
+      last = at; lean = pull.lean;
+    }
+    assert.ok(Math.abs(last.y - 5) < 1e-6 && Math.abs(last.z - 0.5) < 1e-6 && pull.lean < 1e-9);
+  }
+});

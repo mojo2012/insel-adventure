@@ -78,10 +78,13 @@
     return null;
   }
 
-  /** The way of the body from the grip to standing on top. */
+  /**
+   * The way of the body from the grip to standing on top. tan: how far the wall
+   * below the edge leans back, for climbers who come up it; they lean with it.
+   */
   class Pull {
-    constructor(ledge, from) {
-      this.ledge = ledge;
+    constructor(ledge, from, tan) {
+      this.ledge = ledge; this.tan = tan || 0; this.lean = Math.atan(this.tan);
       this.from = { x: from.x, y: from.y, z: from.z };
       this.t = 0;
       this.rise = ledge.y - from.y;
@@ -92,7 +95,7 @@
       this.time = this.grab + this.lift + this.over + this.stand;
     }
     get done() { return this.t >= this.time; }
-    /** Advances; returns the place of the feet. Afterwards h is the height of the edge above them, d its distance. */
+    /** Advances; returns the place of the feet. Afterwards h is the height of the edge above them, d its distance, both as the leaning body sees them. */
     step(dt) {
       this.t = Math.min(this.time, this.t + dt);
       var l = this.ledge, t = this.t, top = Math.min(this.rise, SUPPORT), knee = Math.min(0.42, top * 0.6);
@@ -100,11 +103,14 @@
       var c = smooth(0, 1, (t - this.grab - this.lift) / this.over), e = smooth(0, 1, (t - this.grab - this.lift - this.over) / this.stand);
       /* The arms take up the weight: a little sag at first. */
       var h = mix(mix(this.rise, top, b), knee, c) * (1 - e) + (l.y - l.to.y) * e + 0.05 * Math.sin(Math.PI * a) * (this.lift ? 1 : 0);
-      var end = Math.hypot(l.to.x - l.x, l.to.z - l.z), d = mix(mix(STAND, 0.16, c), -end, e), k = smooth(0, 1, a);
-      this.h = h; this.d = d;
-      return {
-        x: mix(this.from.x, l.x - l.nx * d, k), y: l.y - h, z: mix(this.from.z, l.z - l.nz * d, k)
-      };
+      var end = Math.hypot(l.to.x - l.x, l.to.z - l.z), near = mix(STAND, 0.16, c), k = smooth(0, 1, a);
+      if (this.tan) near = Math.max(near, mix(0.30, 0.16, c) + this.tan * Math.max(0, h));
+      var d = mix(near, -end, e), at = { x: mix(this.from.x, l.x - l.nx * d, k), y: l.y - h, z: mix(this.from.z, l.z - l.nz * d, k) };
+      if (this.tan) d = (l.x - at.x) * l.nx + (l.z - at.z) * l.nz;
+      this.lean = Math.atan(this.tan) * (1 - smooth(0, 1, 0.5 * (b + c)));
+      var cos = Math.cos(this.lean), sin = Math.sin(this.lean);
+      this.h = h * cos + d * sin; this.d = d * cos - h * sin;
+      return at;
     }
   }
 
