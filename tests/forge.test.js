@@ -85,8 +85,7 @@ test("charcoal is the hotter furnace fuel", () => {
     { inv: { clay: 2, charcoal: 1 }, nearFurnace: true });
   assert.equal(opt.fuel, "charcoal");
   assert.deepEqual(opt.cost, { clay: 2, charcoal: 1 });
-  const app = require("./app-source.js").appSource;
-  assert.match(app, /job\.type === "brick" && job\.cost\.charcoal\) made \+= 1/,
+  assert.equal(BirchRules.yieldOf(Catalogs.recipes.brick, "charcoal"), BirchRules.yieldOf(Catalogs.recipes.brick, "wood") + 1,
     "charcoal firing yields one extra brick");
 });
 
@@ -113,7 +112,6 @@ test("kiln and forge are wired into the game", () => {
   const app = require("./app-source.js").appSource;
   assert.match(app, /kind: "kiln"/, "E prompt at the kiln");
   assert.match(app, /kind: "forge"/, "E prompt at the forge");
-  assert.match(app, /craftItem\("charcoal"\)/, "E makes charcoal");
   for (const icon of ["charcoal", "ironBar", "copperBar", "metalParts", "kiln", "forge"]) {
     assert.match(app, new RegExp(icon + ": '<svg"), icon + " icon");
   }

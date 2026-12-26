@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      isTreeFruit, ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio, sfx, costText, equipTool
+      ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio, sfx, costText, equipTool
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -252,6 +252,26 @@
     }
     var invSignature = "";
     var invSlotEls = {};
+    /* What the button in the inventory does with an item: "use" in data/items.js. */
+    var USES = {
+      setFree: function () { game.gathering.releaseButterfly(); },
+      layMat: function () { game.treeWork.layMat(); },
+      lightTorch: function () { game.finds.toggleTorch(); },
+      layFishTrap: function () { home.placeFishTrap(); },
+      leanLadder: leanLadderHere
+    };
+    /** Closes the inventory first. */
+    function leaving(work) { return function () { game.dialogs.toggleInventory(false); work(); }; }
+    function toBook(page) { return leaving(function () { game.buildMenu.openBuildTab(page); }); }
+    function leanLadderHere() {
+      var tree = S.nearTree, spot = tree && game.climbing.treeClimbSpot(tree);
+      if (spot && !spot.surface.gear && game.climbing.ladderPlace(tree, spot.surface.trunk)) { game.climbing.leanLadder(tree, spot.surface.trunk); return; }
+      var wall = tree ? null : game.climbing.climbSpot();
+      if (!wall || wall.down || wall.surface.ladder || !game.climbing.leanOnRock(wall)) {
+        game.hud.toast("Stell dich dafür vor einen Baum oder eine Felswand, an der noch keine Leiter lehnt."); sfx.denied();
+      }
+    }
+    /** { name, count, owned, desc, action: label of the button, run: what it does, null: nothing now }. */
     function invItemInfo(type) {
       if (type === "vessel") {
         return {
@@ -262,7 +282,7 @@
             ? "Wasser: " + S.vessel.water + "/3 Schluck. An Fluss, See oder Brunnen füllen, unterwegs daraus trinken (Taste R)."
             : "Noch nicht gebastelt. Aus 1 Kokosnuss, ganz ohne Werkzeuge.",
           action: S.vessel.owned ? "Trinken / Füllen" : "Herstellen",
-          actionKind: S.vessel.owned ? "vessel" : "craftVessel"
+          run: S.vessel.owned ? function () { game.drinking.vesselAction(); refreshInventoryPanel(true); } : toBook("supplies")
         };
       }
       if (TOOLS[type]) {
@@ -279,68 +299,16 @@
             : stored ? " — liegt im Schrank oder in einer Truhe und ist nicht am Gürtel. Dort entnehmen, dann hast du es wieder dabei."
             : " — noch nicht hergestellt. Kosten: " + costText(t.cost) + "."),
           action: owned ? (equipped ? "Ausgerüstet" : "Ausrüsten") : stored ? "Im Schrank / in der Truhe" : "Herstellen",
-          actionKind: owned ? (equipped ? "none" : "equip") : stored ? "none" : "craftTool"
+          run: owned ? !equipped && function () { equipTool(type, true); refreshInventoryPanel(true); } : stored ? null : toBook("tools")
         };
       }
-      var item = ITEMS[type];
-      var food = item.food;
-      var desc;
-      if (type === "butterfly") desc = "Auf einer Blumenwiese mit dem Kescher gefangen — am leichtesten, wenn er auf einer Blüte sitzt. Ein Sammelstück, kein Essen: Im Inventar kannst du ihn wieder freilassen, dann flattert er davon. Im Schrank einlagerbar.";
-      else if (type === "worm") desc = "Auf einer Wiese mit der Schaufel (oder der Handschaufel) ausgegraben. Angelköder: Beim Auswerfen hängt er automatisch am Haken, und der Fisch, der beißt, frisst ihn. Ohne Regenwurm beißt kein Fisch — grabe also erst auf der Wiese, dann angle am Ufer und hole beim Biss mit E ein. Im Schrank einlagerbar.";
-      else if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Am Lagerfeuer kannst du ihn grillen oder in der Pfanne braten. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
-      else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger — am Lagerfeuer gegrillt oder gebraten macht er satter, im Räucherofen wird daraus besonders sättigender geräucherter Krebs. Im Schrank einlagerbar.";
-      else if (type === "frog") desc = "Mit dem Kescher am ruhigen Ufer gefangen, wo Seerosen wachsen. Froschschenkel stillen etwas Hunger, am Lagerfeuer gegrillt oder gebraten mehr. Im Schrank einlagerbar.";
-      else if (type === "starfish") desc = "Am Strand oder tauchend am Meeresgrund gefunden. Ein hübsches Fundstück — im Schrank einlagerbar.";
-      else if (type === "shell") desc = "Kleine Muschel vom Strand oder vom Meeresgrund. Sammelstück — im Schrank einlagerbar.";
-      else if (type === "flyAgaric") desc = "Giftig! Der Fliegenpilz ist kein Essen — nur ein hübsches, gefährliches Fundstück aus dem dichten Wald. Im Schrank einlagerbar.";
-      else if (InselAdventure.ForageRules.isMushroom(type)) desc = "Im dichten Wald gepflückt. Essen gegen Hunger. Im Schrank einlagerbar.";
-      else if (InselAdventure.ForageRules.isFlower(type)) desc = "Auf der Blumenwiese gepflückt. Ein hübsches Fundstück — im Schrank einlagerbar.";
-      else if (type === "birchBark") desc = "Von einer lebenden Birke geschnitten. Im Tongefäß über dem Lagerfeuer wird daraus Birkenkleber. Im Schrank einlagerbar.";
-      else if (type === "clay") desc = "Beim Graben gefunden, am häufigsten in feuchter Erde nahe Fluss oder See. Aus 3 Lehm formst du ein Tongefäß, im Schmelzofen brennst du daraus Ziegel. Im Schrank einlagerbar.";
-      else if (type === "clayPot") desc = "Arbeitsgefäß aus Lehm zum Birkenkleber-Herstellen am Lagerfeuer — kein Trinkgefäß, es wird dabei nicht verbraucht. Im Schrank einlagerbar.";
-      else if (type === "birchGlue") desc = "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen — daraus machst du mit Holz Fackeln (Taste B, Versorgung). Im Schrank einlagerbar.";
-      else if (type === "torch") desc = "Aus 1 Birkenkleber und 1 Holz hergestellt (ergibt 2 Stück). Mit T anzünden — jede Fackel brennt fünf Minuten und wird dabei verbraucht. Im Schrank einlagerbar.";
-      else if (type === "reed") desc = "Am Ufer von Seen und Flüssen mit dem Messer geschnitten. Baumaterial: Aus 6 Schilf bindest du eine Matte. Im Schrank einlagerbar.";
-      else if (type === "grain") desc = "Aus wildem Getreide auf der Wiese, von deinem Feld oder aus alten Tonkrügen. Mit der Hacke ein Feld umackern, dann säen: Aus 1 Korn werden " + InselAdventure.Farm.YIELD + ". 3 Körner ergeben 1 Mehl für Brot. Im Schrank einlagerbar.";
-      else if (type === "flour") desc = "Aus 3 Körnern gemahlen (Taste B, Versorgung). Am Lagerfeuer backst du aus 2 Mehl ein Brot. Im Schrank einlagerbar.";
-      else if (type === "bread") desc = "Am Lagerfeuer gebacken. Macht richtig satt. Im Schrank einlagerbar.";
-      else if (type === "sleepMat") desc = "Eingerollte Schilfmatte. Auslegen, darauf schlafen und wieder mitnehmen. Im Schrank einlagerbar.";
-      else if (type === "branch") desc = "Ast von einem lebenden Baum (Machete, Taste Q) oder aus hohem Gras. Material für Bogen, Speer, Sichel, Handschaufel, Machete und Pfeile. Im Schrank einlagerbar.";
-      else if (type === "grassTuft") desc = "Mit Sichel (9) oder Machete (Q) aus hohem Gras geschnitten. Befiederung für Pfeile und Material für den Bogen. Im Schrank einlagerbar.";
-      else if (type === "arrow") desc = "Pfeil für den Bogen (Taste 7, E gedrückt halten zum Zielen in Egoperspektive, Loslassen schießt). Herstellen aus 1 Ast, 1 Stein und 1 Grasbüschel ergibt 3 Pfeile. Im Schrank einlagerbar.";
-      else if (type === "meat") desc = "Rohes Fleisch von der Jagd mit Bogen oder Speer, mit dem Messer aus der Beute zerlegt. Am Lagerfeuer wird daraus ein Braten, im Räucherofen besonders sättigendes geräuchertes Fleisch. Essen gegen Hunger. Im Schrank einlagerbar.";
-      else if (type === "rope") desc = "Aus 4 Grasbüscheln oder 3 Schilf gedreht. Klettere in eine Baumkrone und binde es dort mit G fest: Am Seil geht es schnell hinauf und noch schneller hinunter. Auch für Leiter und Brunnen. Im Schrank einlagerbar.";
-      else if (type === "ladder") desc = "Gut fünf Meter lang. An einen Baum oder eine Felswand anlehnen, dann steigst du doppelt so schnell hinauf, sicher und fast ohne Anstrengung. Ist der Fels höher, setzt du oben mit G die nächste Leiter an. Mit G am Fuß nimmst du sie wieder mit. Im Schrank einlagerbar.";
-      else if (type === "pan") desc = "Eiserne Bratpfanne. Am Lagerfeuer (E) brätst du darin Fisch, Fleisch, Krebse und Froschschenkel, immer zwei auf einmal, oder kochst eine Inselpfanne aus Fisch, Fleisch und Steinpilz. Macht satter als am Stock gegrillt. Die Pfanne wird nicht verbraucht; eine neue machst du in der Schmiede aus 1 Eisenbarren und 1 Ast.";
-      else if (InselAdventure.CookRules.isCooked(type)) desc = (InselAdventure.CookRules.needsPan(type) ? "In der Pfanne am Lagerfeuer gemacht." : "Am Stock über dem Lagerfeuer gegrillt.") + " Macht deutlich satter als roh und gibt Kraft (Hunger +" + InselAdventure.CookRules.hunger(type) + "). Im Schrank einlagerbar.";
-      else if (type === "smokedFish") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
-      else if (type === "smokedMeat") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als rohes Fleisch und hält als Vorrat im Schrank. Essen gegen Hunger.";
-      else if (type === "smokedCrab") desc = "Im Räucherofen über Holz- oder Holzkohlerauch geräuchert. Macht deutlich satter als roher Krebs und hält als Vorrat im Schrank. Essen gegen Hunger.";
-      else if (type === "fishTrap") desc = "Geflochtene Reuse aus Ästen und Schilf. Im Flachwasser von Meer, Fluss oder See auslegen — sie fängt von selbst Fische (im Meer auch Krebse), Schwimmer und Stange markieren die Stelle. Mit E leeren, mit G reparieren oder wieder einpacken. Im Schrank einlagerbar.";
-      else if (type === "salt") desc = "Aus Meerwasser in der Salzsiedepfanne eingekocht. Mit 1 Salz salzt du 2 Fische oder 2-mal Fleisch — gesalzen macht es deutlich satter als roh und hält als Vorrat im Schrank. Im Schrank einlagerbar.";
-      else if (type === "saltedFish") desc = "Mit Salz haltbar gemacht. Macht deutlich satter als roher Fisch und hält als Vorrat im Schrank — macht aber durstig. Essen gegen Hunger.";
-      else if (type === "saltedMeat") desc = "Mit Salz haltbar gemacht. Macht deutlich satter als rohes Fleisch und hält als Vorrat im Schrank — macht aber durstig. Essen gegen Hunger.";
-      else if (type === "coal") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Schwarze Kohle — Brennstoff für Schmelzofen und Schmiede. Im Schrank einlagerbar.";
-      else if (type === "brick") desc = "Im Schmelzofen aus Lehm gebrannt (2 Lehm + 1 Holz, Holzkohle oder Kohle = 2 Ziegel, mit Holzkohle 3). Baustoff für Fundamente und Wände aus Stein (Taste B, Bauen). Im Schrank einlagerbar.";
-      else if (type === "charcoal") desc = "In der Köhlerei aus Holz verkohlt (3 Holz = 2 Holzkohle). Heißer Brennstoff: im Schmelzofen gibt er einen Ziegel mehr, in der Schmiede schmilzt er Erz. Im Schrank einlagerbar.";
-      else if (type === "ironBar") desc = "In der Schmiede aus 2 Eisenerz geschmolzen. Mit einem Kupferbarren schmiedest du daraus 4 Metallteile. Im Schrank einlagerbar.";
-      else if (type === "copperBar") desc = "In der Schmiede aus 2 Kupfererz geschmolzen. Mit einem Eisenbarren schmiedest du daraus 4 Metallteile. Im Schrank einlagerbar.";
-      else if (type === "metalParts") desc = "Am Amboss der Schmiede aus Eisen- und Kupferbarren geschmiedet (ergibt 4). Beschläge für Türen, Böden und Treppen aus Stein (Taste B, Bauen). Im Schrank einlagerbar.";
-      else if (type === "quartz") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Ein klarer Quarzkristall. Im Schrank einlagerbar.";
-      else if (type === "ironOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Rostrotes Eisenerz. Im Schrank einlagerbar.";
-      else if (type === "copperOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Kupfererz mit grünen Adern. Im Schrank einlagerbar.";
-      else if (type === "sulfur") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Gelber Schwefel, riecht nach faulen Eiern. Im Schrank einlagerbar.";
-      else if (type === "goldNugget") desc = "Sehr seltenes Bonusmaterial aus Felsen und Felswänden. Ein echter Goldklumpen! Im Schrank einlagerbar.";
-      else if (isTreeFruit(type)) desc = "Vom " + InselAdventure.PitRules.fruitInfo(type).treeLabel + ". Essen gegen Hunger" + (item.food.thirst > 0 ? " und etwas Durst" : "") +
-        " — oder in ein Loch einsetzen, dann wächst dein eigener. Im Schrank einlagerbar.";
-      else if (food) desc = "Essen gegen Hunger" +
-        (type === "coconut" ? " und Durst" : "") + ". Im Schrank einlagerbar.";
-      else desc = "Baumaterial für Werkzeuge und Bauwerke. Im Schrank einlagerbar.";
+      var item = ITEMS[type], have = S.inv[type] > 0, use = have && USES[item.use], craft = !use && !item.food && item.craft && !(have && item.single);
       return {
         name: item.plural, count: String(S.inv[type] || 0), owned: true,
-        desc: desc,
-        action: type === "butterfly" ? (S.inv.butterfly > 0 ? "Freilassen" : "") : food ? "Essen" : type === "ladder" ? (S.inv.ladder > 0 ? "Anlehnen" : "Herstellen") : type === "rope" ? "Herstellen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "pan" ? (S.inv.pan > 0 ? "" : "Zur Schmiede") : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
-        actionKind: type === "butterfly" ? (S.inv.butterfly > 0 ? "releaseButterfly" : "none") : food ? "eat" : type === "ladder" ? (S.inv.ladder > 0 ? "leanLadder" : "craftTrap") : type === "rope" ? "craftTrap" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "pan" && !(S.inv.pan > 0) ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
+        desc: InselAdventure.fillText(item.desc, { hunger: item.food && item.food.hunger, yield: InselAdventure.Farm.YIELD }),
+        action: item.food ? "Essen" : craft ? item.makeText : use || item.poisonous ? item.useText : "",
+        run: item.food ? have && function () { game.gathering.eat(type); refreshInventoryPanel(true); }
+          : use ? leaving(use) : craft ? toBook(item.craft) : null
       };
     }
     /* Health, hunger, thirst and stamina in the book itself, updated on
@@ -424,40 +392,15 @@
         act.type = "button";
         act.id = "invAction";
         act.textContent = sel.action;
-        act.disabled = sel.actionKind === "none" ||
-          (sel.actionKind === "eat" && S.inv[invSelected] <= 0);
+        act.disabled = !sel.run;
         act.addEventListener("click", function () { inventoryAction(invSelected); });
         detail.appendChild(act);
       }
     }
     function inventoryAction(type) {
       initAudio();
-      var kind = invItemInfo(type).actionKind;
-      if (kind === "eat") { game.gathering.eat(type); refreshInventoryPanel(true); }
-      else if (kind === "releaseButterfly") { game.dialogs.toggleInventory(false); game.gathering.releaseButterfly(); }
-      else if (kind === "equip") { equipTool(type, true); refreshInventoryPanel(true); }
-      else if (kind === "vessel") { game.drinking.vesselAction(); refreshInventoryPanel(true); }
-      else if (kind === "layMat") { game.dialogs.toggleInventory(false); game.treeWork.layMat(); }
-      else if (kind === "craftMat") { game.dialogs.toggleInventory(false); game.buildMenu.openBuildTab("furniture"); }
-      else if (kind === "craftTool") { game.dialogs.toggleInventory(false); game.buildMenu.openBuildTab("tools"); }
-      else if (kind === "craftVessel") { game.dialogs.toggleInventory(false); game.buildMenu.openBuildTab("supplies"); }
-      else if (kind === "lightTorch") { game.dialogs.toggleInventory(false); game.finds.toggleTorch(); }
-      else if (kind === "craftTorch") { game.dialogs.toggleInventory(false); game.buildMenu.openBuildTab("supplies"); }
-      else if (kind === "craftArrow") { game.dialogs.toggleInventory(false); game.buildMenu.openBuildTab("supplies"); }
-      else if (kind === "craftBrick") { game.dialogs.toggleInventory(false); game.buildMenu.openBuildTab("supplies"); }
-      else if (kind === "placeTrap") { game.dialogs.toggleInventory(false); home.placeFishTrap(); }
-      else if (kind === "leanLadder") {
-        game.dialogs.toggleInventory(false);
-        var leanTree = S.nearTree, leanSpot = leanTree && game.climbing.treeClimbSpot(leanTree);
-        if (leanSpot && !leanSpot.surface.gear && game.climbing.ladderPlace(leanTree, leanSpot.surface.trunk)) game.climbing.leanLadder(leanTree, leanSpot.surface.trunk);
-        else {
-          var leanWall = leanTree ? null : game.climbing.climbSpot();
-          if (!leanWall || leanWall.down || leanWall.surface.ladder || !game.climbing.leanOnRock(leanWall)) {
-            game.hud.toast("Stell dich dafür vor einen Baum oder eine Felswand, an der noch keine Leiter lehnt."); sfx.denied();
-          }
-        }
-      }
-      else if (kind === "craftTrap") { game.dialogs.toggleInventory(false); game.buildMenu.openBuildTab("supplies"); }
+      var run = invItemInfo(type).run;
+      if (run) run();
     }
 
     return {

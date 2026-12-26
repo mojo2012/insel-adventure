@@ -9,12 +9,12 @@
   function create(THREE, game) {
     var {
       clamp, groundH, palmHabitatAt, scene, tire, isBirch, forestStreamer, treeRegistry, reedBeds, nodes, setNodeScale, palmTrees, S, home, tone,
-      noiseBurst, sfx, ICONS, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, showNuts, apples, BUILD_RADIUS, floorSpot, spotValid,
+      noiseBurst, sfx, ICONS, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, showNuts, apples, floorSpot, spotValid,
       beginAction, absHours, chipBurst, felling, showReeds, regrowTallGrass
     } = game;
 
     function clearForMat(spot) {
-      felling.clearFelledTrees(spot.x, spot.z, BUILD_RADIUS.mat + 0.4);
+      felling.clearFelledTrees(spot.x, spot.z, InselAdventure.Catalogs.buildings.mat.radius + 0.4);
       forestStreamer.addExclusion(spot.x, spot.z, 3.0);
     }
     /** Unroll a mat from the inventory right in front of the player. */

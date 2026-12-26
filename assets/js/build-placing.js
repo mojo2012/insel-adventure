@@ -14,32 +14,30 @@
     } = game;
 
 
-    var BUILD_DIST = { fire: 4.6, mat: 3.4, bed: 4.4, cabinet: 4.2, chest: 2.8, well: 5.4, furnace: 5.0, kiln: 5.6, forge: 5.8, smokehouse: 5.4, saltPan: 5.2 };
-    var BUILD_RADIUS = { fire: 1.6, mat: 1.7, bed: 2.0, cabinet: 1.6, chest: 1.0, hut: 5.6, house: 7.2, well: 2.1, furnace: 1.9, kiln: 2.2, forge: 2.4, smokehouse: 2.1, saltPan: 2.0 };
     function buildSpot(key) {
-      var inside = InselAdventure.Catalogs.buildings[key] && ["mat", "bed", "chest", "cabinet"].indexOf(key) >= 0 && floorSpot(key);
+      var inside = BUILDINGS[key].floor && floorSpot(key);
       if (inside) return inside;
       var fx = Math.sin(S.face), fz = Math.cos(S.face);
-      var dist = BUILD_DIST[key] || 4.6;
+      var dist = BUILDINGS[key].distance;
       return { x: S.px + fx * dist, z: S.pz + fz * dist };
     }
     /** Place for furniture on the floor of a base, in line with its walls; null outside. */
     function floorSpot(key) {
       var deck = parts.deckAt(S.px, S.pz, S.py);
       if (!deck) return null;
-      var quarter = Math.PI / 2, size = key === "mat" ? [0.7, 1.25] : key === "bed" ? [0.9, 1.5] : key === "chest" ? [0.65, 0.42] : [1.0, 0.5];
+      var quarter = Math.PI / 2, floor = BUILDINGS[key].floor, size = floor.size;
       var rot = deck.base.rot + Math.round((S.face + Math.PI - deck.base.rot) / quarter) * quarter, c = Math.cos(rot), sn = Math.sin(rot), spot = null, walled = null;
       function fits(spot) {
         for (var n = 0; n < 9; n++) {
           var lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
           if (!there || there.base !== deck.base || !places.boxes.open(x, deck.y + 0.3, z, 0.02) || !places.boxes.open(x, deck.y + 1.2, z, 0.02)) return false;
         }
-        return !game.pits.anyNear(game.mats.concat(game.beds, game.cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, key === "chest" ? 1.35 : key === "cabinet" ? 1.5 : 1.8);
+        return !game.pits.anyNear(game.mats.concat(game.beds, game.cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, floor.room);
       }
-      for (var d = 2.2; d >= (key === "cabinet" || key === "chest" ? 1.1 : 0); d -= 0.2) {
+      for (var d = 2.2; d >= floor.nearest; d -= 0.2) {
         spot = { x: S.px + Math.sin(S.face) * d, z: S.pz + Math.cos(S.face) * d, y: deck.y, rot: rot };
         spot.free = fits(spot);
-        var place = key === "bed" ? withFreeSide(spot, fits) : spot.free && spot;
+        var place = floor.freeSide ? withFreeSide(spot, fits) : spot.free && spot;
         if (place) return place;
         if (spot.walled) walled = walled || spot;
       }
@@ -58,9 +56,9 @@
     }
     function spotValid(spot, key) {
       if (spot.y != null) return spot.free;
-      if (parts.near(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.3)) return false;
+      if (parts.near(spot.x, spot.z, BUILDINGS[key].radius + 0.3)) return false;
       if (coastDist(spot.x, spot.z) > 0.995) return false;
-      var radius = BUILD_RADIUS[key] || 2;
+      var radius = BUILDINGS[key].radius;
       var h = groundH(spot.x, spot.z);
       if (h < waterLevelAt(spot.x, spot.z) + 0.45) return false;
       var ri = riverInfo(spot.x, spot.z);
@@ -101,7 +99,7 @@
       }
       if (crafting.activeBuild &&
           Math.hypot(spot.x - crafting.activeBuild.x, spot.z - crafting.activeBuild.z) <
-            radius + (BUILD_RADIUS[crafting.activeBuild.key] || 2)) return false;
+            radius + BUILDINGS[crafting.activeBuild.key].radius) return false;
       /* Lying trees do not count: building clears them away. */
       var blocked = wrecks.some(function (w) { return Math.hypot(spot.x - w.x, spot.z - w.z) < radius + 4.8; });
       collisionGrid.near(spot.x, spot.z, function (c) {
@@ -142,14 +140,14 @@
         return;
       }
       payCost(b.cost);
-      game.felling.clearFelledTrees(spot.x, spot.z, (BUILD_RADIUS[key] || 2) + 0.4);
+      game.felling.clearFelledTrees(spot.x, spot.z, BUILDINGS[key].radius + 0.4);
       forestStreamer.addExclusion(spot.x, spot.z,
         b.clear);
       var rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
       crafting.startLargeBuild(key, spot, rotToPlayer);
       if (b.hammer) {
         equipTool("hammer", false);
-        game.work.beginAction("build", { x: spot.x, z: spot.z, r: Math.max(0.9, (BUILD_RADIUS[key] || 2) * 0.82) });
+        game.work.beginAction("build", { x: spot.x, z: spot.z, r: Math.max(0.9, BUILDINGS[key].radius * 0.82) });
         tire(4);
       }
       sfx.build();
@@ -161,7 +159,7 @@
     }
 
     return {
-      BUILD_RADIUS, buildSpot, floorSpot, spotValid, tryBuild
+      buildSpot, floorSpot, spotValid, tryBuild
     };
   }
 

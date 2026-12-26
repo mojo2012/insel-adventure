@@ -7,7 +7,9 @@
  * game minutes until it is there again (0: never); food: what eating it does;
  * treeFruit: grows on a tree and can be planted; hidden: not shown before it was
  * found once; rare: hidden, and the chance of a bonus piece per hit on rock;
- * poisonous: refused as food; single: one is enough for good.
+ * poisonous: refused as food; single: one is enough for good; use: what the button
+ * in the inventory does with it (USES in inventory-panel.js); craft: page of the
+ * building book the button opens when there is none.
  */
 (function (global) {
   "use strict";
@@ -40,12 +42,12 @@
     clay: { category: "building" },
     clayPot: { category: "building" },
     birchGlue: { category: "materials" },
-    torch: { category: "other" },
+    torch: { category: "other", use: "lightTorch", craft: "supplies" },
     reed: { category: "building", give: 2 },
-    sleepMat: { category: "building" },
+    sleepMat: { category: "building", use: "layMat", craft: "furniture" },
     branch: { category: "materials" },
     grassTuft: { category: "materials" },
-    arrow: { category: "tools" },
+    arrow: { category: "tools", craft: "supplies" },
     meat: { category: "food", hidden: true, food: { hunger: 42, thirst: 5, health: 4 } },
     coal: { category: "materials", rare: 0.028 },
     quartz: { category: "materials", rare: 0.020 },
@@ -53,11 +55,11 @@
     copperOre: { category: "materials", rare: 0.010 },
     sulfur: { category: "materials", rare: 0.006 },
     goldNugget: { category: "materials", rare: 0.002 },
-    brick: { category: "building", hidden: true },
-    charcoal: { category: "materials", hidden: true },
-    ironBar: { category: "materials", hidden: true },
-    copperBar: { category: "materials", hidden: true },
-    metalParts: { category: "materials", hidden: true },
+    brick: { category: "building", hidden: true, craft: "supplies" },
+    charcoal: { category: "materials", hidden: true, craft: "supplies" },
+    ironBar: { category: "materials", hidden: true, craft: "supplies" },
+    copperBar: { category: "materials", hidden: true, craft: "supplies" },
+    metalParts: { category: "materials", hidden: true, craft: "supplies" },
     grain: { category: "food" },
     smokedFish: { category: "food", hidden: true, food: { hunger: 58, thirst: 5, health: 12 } },
     smokedMeat: { category: "food", hidden: true, food: { hunger: 68, thirst: 5, health: 12 } },
@@ -72,14 +74,14 @@
     walnut: { category: "food", give: 5, respawn: 150, treeFruit: true, food: { hunger: 18, thirst: 0, health: 5 } },
     chestnut: { category: "food", give: 5, respawn: 150, treeFruit: true, food: { hunger: 18, thirst: 0, health: 4 } },
     hazelnut: { category: "food", give: 6, respawn: 150, treeFruit: true, food: { hunger: 12, thirst: 0, health: 4 } },
-    fishTrap: { category: "tools" },
-    salt: { category: "materials", hidden: true },
+    fishTrap: { category: "tools", use: "layFishTrap", craft: "supplies" },
+    salt: { category: "materials", hidden: true, craft: "supplies" },
     saltedFish: { category: "food", hidden: true, food: { hunger: 52, thirst: -6, health: 12 } },
     saltedMeat: { category: "food", hidden: true, food: { hunger: 62, thirst: -6, health: 12 } },
     frog: { category: "food", hidden: true, food: { hunger: 16, thirst: 5, health: 4 } },
     worm: { category: "other", hidden: true },
-    butterfly: { category: "other", hidden: true },
-    pan: { category: "tools", single: true },
+    butterfly: { category: "other", hidden: true, use: "setFree" },
+    pan: { category: "tools", single: true, craft: "supplies" },
     grilledFish: { category: "food", hidden: true, food: { hunger: 48, thirst: 0, health: 12 } },
     grilledCrab: { category: "food", hidden: true, food: { hunger: 34, thirst: 0, health: 9 } },
     grilledFrog: { category: "food", hidden: true, food: { hunger: 26, thirst: 0, health: 7 } },
@@ -88,8 +90,8 @@
     panCrab: { category: "food", hidden: true, food: { hunger: 40, thirst: 0, health: 11 } },
     panFrog: { category: "food", hidden: true, food: { hunger: 32, thirst: 0, health: 9 } },
     islandPan: { category: "food", hidden: true, food: { hunger: 80, thirst: 0, health: 20 } },
-    rope: { category: "materials" },
-    ladder: { category: "tools" }
+    rope: { category: "materials", craft: "supplies" },
+    ladder: { category: "tools", use: "leanLadder", craft: "supplies" }
   };
 
   /* What is eaten first when no food is chosen. */

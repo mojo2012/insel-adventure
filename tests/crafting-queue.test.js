@@ -29,10 +29,9 @@ test("completing the last job clears the progress panel at once", () => {
 test("a waiting job keeps saying what it waits for between rebuilds", () => {
   const crafting = read("assets/js/crafting.js");
   assert.match(crafting, /function craftWaitLabel\(job\)/);
-  for (const label of ["wartet am Schmelzofen", "wartet an der Köhlerei",
-    "wartet an der Schmiede", "wartet am Lagerfeuer"]) {
-    assert.ok(crafting.includes(label), label);
-  }
+  const { places } = require("../assets/js/core.js").Catalogs;
+  assert.equal(places.forge.wait, "wartet an der Schmiede");
+  assert.equal(places.smokehouse.wait, "wartet am Räucherofen");
   /* The in-place progress update carries the waiting label too,
      instead of overwriting it with a bare "noch X s". */
   assert.match(crafting, /label: craftWaitLabel\(craftQueue\[0\]\)/);

@@ -47,8 +47,8 @@ test("the net catches butterflies: prompt, stroke, miss, release", () => {
   assert.match(app, /S\.inv\.butterfly--/);
   const panel = read("assets/js/inventory-panel.js");
   assert.match(panel, /butterfly: '<svg[^']*#f07818/, "orange-blue butterfly icon");
-  assert.match(panel, /type === "butterfly"\) desc = "Auf einer Blumenwiese mit dem Kescher gefangen/);
-  assert.match(panel, /"Freilassen"/);
+  assert.match(Catalogs.items.butterfly.desc, /^Auf einer Blumenwiese mit dem Kescher gefangen/);
+  assert.equal(Catalogs.items.butterfly.useText, "Freilassen");
   assert.match(panel, /releaseButterfly/);
   /* The net's sector and hold-to-repeat know the new target. */
   assert.match(read("assets/js/action-sector.js"), /net: \["frog", "butterfly"\]/);

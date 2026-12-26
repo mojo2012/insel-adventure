@@ -5,15 +5,15 @@
 - [ ] Extend the tests in `tests/` (run `node --test`) and move game rules
       still in `game-app.js`, such as the win condition, into `core.js`.
 - [ ] Break up the longest functions left: `actionsHere` (action-menu.js, the G
-      menu) and `resetGame` and `interact` in `game-app.js`, which is now only
-      the wiring and the main loop.
+      menu) and `resetGame` in `game-app.js`, which is now only the wiring and
+      the main loop.
 
 ## Multilingual UI
 
 - [ ] Make the UI multilingual (currently German only): move all player-facing
       text from `index.html` and the code into `assets/js/lang/`, one file per
-      language, starting with German and English. Done for the names and
-      descriptions of items, tools, recipes and buildings.
+      language, starting with German and English. Done for all texts of
+      items, tools, recipes and buildings (`lang/de.js`).
 - [ ] Choose the language from the browser, with a manual setting that is
       remembered. Keep saves independent of the language.
 

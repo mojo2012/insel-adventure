@@ -204,12 +204,12 @@ test("trap and salt are wired into the game", () => {
   assert.match(app, /fishTraps: fishTraps\.map/, "traps saved");
   assert.match(app, /normalizeTraps\(d\.fishTraps\)/, "traps loaded");
   assert.match(app, /Fischreuse ausgelegt/, "logbook milestone");
-  assert.match(app, /Salz gesiedet/, "logbook recipe");
+  assert.equal(Catalogs.recipes.salt.made, "Salz gesiedet", "logbook recipe");
   for (const type of ["fishTrap", "salt", "saltedFish", "saltedMeat",
       "saltPan"]) {
     assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
   }
-  assert.match(app, /"saltedFish", "saltedMeat"\]/, "salted food is edible");
+  for (const type of Object.keys(SaltRules.RAW)) assert.ok(Catalogs.items[type].food, "salted food is edible");
   const html = read("index.html");
   assert.match(html, /Fischreuse/, "help mentions the fish trap");
   assert.match(html, /Salzsiedepfanne/, "help mentions the salt pan");

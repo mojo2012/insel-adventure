@@ -1590,6 +1590,11 @@
       return { enabled: true, reason: null, recipe: recipe, cost: cost, fuel: fuel };
     }
 
+    /** Pieces one batch gives; some fuels burn hotter and give more. */
+    static yieldOf(recipe, fuel) {
+      return (recipe.yield || 1) + (recipe.bonus && recipe.bonus[fuel] || 0);
+    }
+
     /** Does a queued job still have what it needs to progress? */
     static jobCanProgress(type, ctx) {
       var recipe = Catalogs.recipes[type];

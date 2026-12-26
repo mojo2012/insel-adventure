@@ -1,0 +1,149 @@
+/**
+ * Insel Adventure - what E does.
+ *
+ * interaction-prompt.js finds out what is meant and leaves it in S.nearAction as
+ * { kind, ...what it is about }. ACTIONS says what to do for every kind, TOOL_USES what
+ * a tool does with nothing in front. Something new to do needs a prompt there and a
+ * line here; tests/player-actions.test.js finds a kind without one.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(game) {
+    var {
+      S, controlHeading, noiseBurst, toast, equipTool, crafting, buildMenu, building, placing, hunting, gathering, apples, finds, angling, mining,
+      storage, felling, fields, treeWork, pits, home, menus, sleeping, work
+    } = game;
+
+    /** kind: function (act, source); source: which button, for what is held and released. */
+    var ACTIONS = {
+      place: function () { building.placePart(); },
+      site: function () { placing.tryBuild(building.siting); },
+      door: function (act) { building.toggleDoor(act.door); },
+      part: function (act) { building.openPartMenu(act.hit); },
+      cart: function () { game.mineCart.enter(); },
+      cabinet: function (act) { storage.openStorage(act.cabinet); },
+      find: function (act) { finds.takeFind(act.find); },
+      collect: function (act) { gathering.collect(act.node); },
+      seaPickup: function (act) { gathering.pickupSea(act.pickup); },
+      foragePickup: function (act) { gathering.pickupForage(act.pickup); },
+      fallenApple: function (act) { apples.pickupFallenApple(act.apple); },
+      shakeApples: function (act) { apples.shakeAppleTree(act.tree); },
+      catchFrog: function (act) { gathering.catchFrog(act.frog); },
+      catchButterfly: function (act) { gathering.catchButterfly(act); },
+      cast: function () { angling.startCast(); },
+      reel: function () { angling.reelIn(); },
+      diveSearch: function () { angling.diveSearch(); },
+      shoot: function (act, source) { hunting.startBowDraw(source || "key"); },
+      retrieveArrow: function (act) { hunting.retrieveArrow(act.arrow); },
+      throwSpear: function (act, source) { hunting.throwSpear(source || "key"); },
+      thrustSpear: function (act) { hunting.thrustSpear(act.animal); },
+      retrieveSpear: function () { hunting.retrieveSpear(); },
+      butcher: function (act) { hunting.butcher(act.animal); },
+      smash: function (act) { felling.smashBoulder(act.boulder); },
+      smashStonePile: function (act) { gathering.smashStonePile(act.node); },
+      mine: function (act) { mining.mineRock(act.face); },
+      chop: function (act) { treeWork.chopTree(act.tree); },
+      cutUp: function (act) { felling.cutWindfall(act.windfall); },
+      prune: function (act) { mining.pruneBranches(act.tree); },
+      cutBark: function (act) { treeWork.cutBark(act.tree); },
+      giantInfo: function (act) { treeWork.giantReject(act.tree); },
+      cutReed: function (act) { gathering.cutReedWith(act.clump, S.tools.equipped); },
+      cutGrass: function (act) { fields.cutTallGrass(act.spot); },
+      till: function (act) { fields.tillField(act.spot); },
+      sow: function (act) { fields.sowField(act.spot); },
+      reap: function () { fields.reapGrain(); },
+      harvest: function (act) { pits.harvestHole(act.hole); },
+      dig: function () { pits.digHole(); },
+      trench: function () { pits.digTrench(); },
+      trowelDig: function () { gathering.trowelDig(); },
+      pitMenu: function (act) { menus.openPitMenu(act.hole); },
+      fishTrap: function (act) { home.collectFishTrap(act.trap); },
+      placeFishTrap: function () { home.placeFishTrap(); },
+      bake: function (act) { crafting.craftItem(act.meal || "bread"); },
+      glue: function () { buildMenu.openBuildTab("supplies"); },
+      drink: function (act) { game.drinking.drinkDirect(act.src); },
+      saltDrink: function () { game.drinking.saltWaterHint(); },
+      fill: function (act) { game.drinking.fillVessel(act.src); },
+      sleep: function (act) { sleeping.openSleepMenu(act.spot); },
+      stand: function () { game.resting.standUp(); },
+      climb: function (act) { game.climbing.startClimb(act.spot); },
+      equipAxe: function () { equipTool("axe", true); },
+      equipHammer: function () { equipTool("hammer", true); },
+      equipKnife: function () { equipTool("knife", true); },
+      equipNet: function () { equipTool("net", true); },
+      equipSaw: function () { equipTool("saw", true); },
+      equipScythe: function () { equipTool("scythe", true); },
+      craftAxe: function () { work.toggleBuild(true); },
+      craftKnife: function () { buildMenu.openBuildTab("tools"); },
+      choose: function () { menus.openActionMenu(); },
+      info: function (act) { toast(act.info); }
+    };
+    /* A workshop makes its one thing at once; with several the book opens. */
+    var WORKSHOPS = InselAdventure.Catalogs.workshops;
+    Object.keys(WORKSHOPS).forEach(function (kind) {
+      var makes = WORKSHOPS[kind].makes;
+      ACTIONS[kind] = function () { if (makes.length === 1) crafting.craftItem(makes[0]); else buildMenu.openBuildTab("supplies"); };
+    });
+
+    /** Tool in hand: the kind of action it does with nothing in front, or null. */
+    var TOOL_USES = {
+      shovel: function () { return pits.shovelMode ? "trench" : "dig"; },
+      rod: function () { return "cast"; },
+      bow: function () { return "shoot"; },
+      spear: function () { return hunting.thrownSpear ? null : "throwSpear"; },
+      trowel: function () { return "trowelDig"; }
+    };
+    /** What E means with nothing in front: use the tool, cut the grass, or null. */
+    function openGround() {
+      var tool = S.tools.equipped, kind = TOOL_USES[tool] && S.tools[tool] ? TOOL_USES[tool]() : null;
+      if (kind) return { kind: kind };
+      var grass = fields.tallGrassAhead();
+      return grass ? { kind: "cutGrass", spot: grass } : null;
+    }
+
+    /** The tool swings into empty air: forward, never behind the player. */
+    function emptySwing() {
+      if (S.tools.equipped === "hand" || !S.tools[S.tools.equipped] || S.swimming) return;
+      var heading = controlHeading();
+      S.face = heading;
+      work.beginAction("swing", { x: S.px + Math.sin(heading) * 1.2,
+        z: S.pz + Math.cos(heading) * 1.2, r: 0.3, stay: true }, null);
+      if (work.playerAction) work.playerAction.kind = "emptySwing";
+      noiseBurst(0.10, 900, 0.05);
+    }
+
+    /** E on a tree, wall, rope or ladder. */
+    function whileClimbing() {
+      if (game.climbing.climb.pick || game.climbing.climb.done) return;
+      /* On a fruit tree E only ever means the fruit, never sliding down. */
+      if (game.climbing.climb.tree && game.climbing.climb.tree.type === "palm") game.climbing.harvestPalmNuts();
+      else if (game.climbing.climb.tree && game.climbing.climb.tree.type === "apple") game.climbing.harvestTreeApples();
+      else if (game.climbing.climb.surface.tree || game.climbing.climb.surface.ladder) game.climbing.climb.slide = !game.climbing.climb.slide;
+      else if (!game.climbing.climb.fall) game.climbing.letGo("");
+    }
+
+    function interact(source) {
+      if (S.mode !== "playing" || S.sleeping || S.skid) return;
+      if (menus.choiceMenuOpen()) { menus.closeChoiceMenu(); return; }
+      if (storage.openCabinet) { storage.closeStorage(); return; }
+      if (S.resting) { game.resting.standUp(); return; }
+      if (game.climbing.climb) { whileClimbing(); return; }
+      if (work.actionBusy()) return;
+      var act = S.nearAction || openGround();
+      if (!act) { emptySwing(); return; }
+      if (ACTIONS[act.kind]) ACTIONS[act.kind](act, source);
+      /* The work carries its kind, so holding E can repeat it. */
+      if (work.playerAction && !work.playerAction.kind) work.playerAction.kind = act.kind;
+    }
+
+    return {
+      ACTIONS, TOOL_USES, interact
+    };
+  }
+
+  InselAdventure.PlayerActions = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.PlayerActions;
+})(typeof window !== "undefined" ? window : globalThis);

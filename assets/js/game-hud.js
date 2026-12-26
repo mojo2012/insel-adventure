@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      clamp, refreshToolVisibility, places, SIGHTS, S, workshops, parts, storagesOf, refreshToolBelt, refreshInventoryPanel, renderLogbook, isNight
+      clamp, refreshToolVisibility, places, SIGHTS, S, home, parts, refreshToolBelt, refreshInventoryPanel, renderLogbook, isNight
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -62,14 +62,7 @@
       ];
     }
     function buildCount(key) {
-      return key === "fire" ? game.campfires.length
-        : key === "mat" ? game.mats.length
-        : key === "bed" ? game.beds.length
-        : key === "cabinet" || key === "chest" ? storagesOf(key).length
-        : key === "well" ? game.wells.length
-        : workshops.lists[key] ? workshops.lists[key].length
-        : key === "hut" ? game.huts.filter(function (h) { return h.kind === "hut"; }).length
-        : game.huts.filter(function (h) { return h.kind === "house"; }).length;
+      return home.KINDS[key].list().length;
     }
 
 

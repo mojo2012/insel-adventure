@@ -8,8 +8,8 @@
 
   function create(game) {
     var {
-      S, workshops, nearSea, craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS, COST_LABELS, canAfford, nearCampfire, queuedCraft,
-      craftTool, craftVessel, craftItem, buildCount, costText, sfx, fillPartTiers, choosePart, chooseSite, toggleBuild
+      S, workshops, nearSea, craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS, costName, canAfford, nearCampfire, queuedCraft,
+      craftTool, craftVessel, craftItem, buildCount, costText, fuelText, sfx, fillPartTiers, choosePart, chooseSite, toggleBuild
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -18,7 +18,7 @@
       Object.keys(cost || {}).forEach(function (type) {
         if (!cost[type]) return;
         parts.push('<span class="' + ((S.inv[type] || 0) >= cost[type] ? "" : "lack") + '">' +
-          (S.inv[type] || 0) + "/" + cost[type] + " " + (COST_LABELS[type] || type) + "</span>");
+          (S.inv[type] || 0) + "/" + cost[type] + " " + costName(type, 2) + "</span>");
       });
       return parts.join(" · ");
     }
@@ -29,9 +29,8 @@
     var BUILD_TABS = [
       { id: "tools", label: "Werkzeuge", intro: "Steckt am Gürtel, was du hast. Ersatz stellst du hier her." },
       { id: "parts", label: "Bauen", intro: "Stück für Stück: Alles rastet am ersten Fundament ein." },
-      { id: "furniture", label: "Möbel", buildings: ["mat", "bed", "chest", "cabinet"], intro: "Den Platz suchst du danach draußen aus." },
-      { id: "supplies", label: "Versorgung", buildings: ["fire", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"],
-        intro: "Feuer, Öfen und alles, was daraus entsteht." }
+      { id: "furniture", label: "Möbel", intro: "Den Platz suchst du danach draußen aus." },
+      { id: "supplies", label: "Versorgung", intro: "Feuer, Öfen und alles, was daraus entsteht." }
     ];
     var buildTab = "tools";
     var buildPanelSignature = "", buildPicked = {};   // what is chosen in each chapter
@@ -63,22 +62,17 @@
         facts: ["ohne Werkzeug", InselAdventure.Catalogs.vesselCraftTime + " Sekunden Arbeit"], act: owned ? "Füllen oder trinken" : queued ? "In Arbeit" : "Herstellen",
         able: owned || !queued && S.inv.coconut >= 1, run: function () { craftVessel(); } };
     }
-    var RECIPE_NEEDS = {
-      fire: "Nur am Lagerfeuer — geh zu einem Feuer", furnace: "Nur am Schmelzofen — geh zu einem Ofen", kiln: "Nur an der Köhlerei — geh zu einem Meiler",
-      forge: "Nur an der Schmiede — geh zu einer Schmiede", smokehouse: "Nur am Räucherofen — geh zu einer Räucherkammer",
-      saltPan: "Nur an der Salzsiedepfanne — geh zu einer Pfanne", sea: "Meerwasser nötig — die Pfanne muss nahe am Meer stehen",
-      pan: "Pfanne nötig (Schmiede)", vessel: "Tongefäß nötig (3 Lehm)"
-    };
     function recipeEntry(type) {
       var recipe = InselAdventure.Catalogs.recipes[type], option = InselAdventure.BirchRules.recipeOption(type, craftContext()), have = S.inv[type] || 0;
       var queued = game.craftQueue.filter(function (j) { return j.kind === "item" && j.type === type; }).length;
-      var light = InselAdventure.SmokeRules.isSmoked(type) || type === "salt", need = RECIPE_NEEDS[option.reason] || "";
-      if (option.reason === "fuel") need = "Brennstoff nötig: " + (light ? "1 Holz oder 1 Holzkohle" : "1 Holzkohle oder 1 Kohle");
-      if (option.reason === "material" && type === "torch") need = "Dafür brauchst du 1 Birkenkleber und 1 Holz";
-      var facts = [recipe.craftTime + " Sekunden Arbeit"];
-      if (type === "salt") facts.unshift("dazu Meerwasser");
+      var place = InselAdventure.Catalogs.places[option.reason], need = "", facts = [recipe.craftTime + " Sekunden Arbeit"];
+      if (place) need = place.need;
+      else if (option.reason === "fuel") need = "Brennstoff nötig: " + fuelText(recipe);
+      else if (option.reason === "material") need = recipe.need || "";
+      else if (option.reason) need = InselAdventure.Catalogs.items[recipe.requiresItem].need;
+      if (recipe.extra) facts.unshift(recipe.extra);
       if (recipe.altCost && !option.cost) facts.unshift("oder " + costText(recipe.altCost));
-      if (recipe.fuel && !option.cost) facts.unshift("dazu " + (type === "brick" ? "1 Holz, Holzkohle oder Kohle" : light ? "1 Holz oder Holzkohle" : "1 Holzkohle oder Kohle"));
+      if (recipe.fuel && !option.cost) facts.unshift("dazu " + fuelText(recipe));
       if (queued) facts.push(queued + "× in der Warteschlange");
       return { id: type, icon: ICONS[type], name: recipe.label + (recipe.yield > 1 ? " ×" + recipe.yield : ""), cost: option.cost || recipe.cost, have: have > 0,
         state: have ? have + " dabei" : "", desc: recipe.desc, facts: facts, need: need, act: "Herstellen", able: option.enabled, run: function () { craftItem(type); } };
@@ -100,7 +94,7 @@
     function buildEntries() {
       if (buildTab === "tools") return TOOL_ORDER.map(toolEntry);
       if (buildTab === "parts") return InselAdventure.BuildingGrid.ORDER.map(partEntry);
-      var places = buildTabDef().buildings.map(buildingEntry);
+      var places = BUILD_ORDER.filter(function (key) { return BUILDINGS[key].page === buildTab; }).map(buildingEntry);
       return buildTab === "supplies" ? places.concat(vesselEntry(), InselAdventure.Catalogs.recipeOrder.map(recipeEntry)) : places;
     }
     function pickedEntry(entries) {
@@ -142,19 +136,7 @@
       act.disabled = !entry.able;
     }
     function refreshBuildPanel(force) {
-      var sig = buildTab + game.partTier + "|" + S.inv.wood + "," + S.inv.stone + "," + S.inv.coconut +
-        "," + (S.inv.clay || 0) + "," + (S.inv.birchBark || 0) + "," + (S.inv.reed || 0) + "," +
-        (S.inv.clayPot || 0) + "," + (S.inv.birchGlue || 0) + "," + (S.inv.torch || 0) + "," +
-        (S.inv.branch || 0) + "," + (S.inv.grassTuft || 0) + "," + (S.inv.arrow || 0) + "," +
-        (S.inv.brick || 0) + "," + (S.inv.coal || 0) + "," + (S.inv.charcoal || 0) + "," +
-        (S.inv.ironOre || 0) + "," + (S.inv.copperOre || 0) + "," +
-        (S.inv.ironBar || 0) + "," + (S.inv.copperBar || 0) + "," + (S.inv.metalParts || 0) + "," +
-        (S.inv.fish || 0) + "," + (S.inv.meat || 0) + "," + (S.inv.crab || 0) + "," + (S.inv.frog || 0) + "," +
-        (S.inv.smokedFish || 0) + "," + (S.inv.smokedMeat || 0) + "," + (S.inv.smokedCrab || 0) + "," +
-        (S.inv.grain || 0) + "," + (S.inv.flour || 0) + "," + (S.inv.bread || 0) + "," +
-        (S.inv.fishTrap || 0) + "," + (S.inv.salt || 0) + "," +
-        (S.inv.saltedFish || 0) + "," + (S.inv.saltedMeat || 0) + "," + (S.inv.porcini || 0) + "," + (S.inv.pan || 0) + "," + (S.inv.rope || 0) + "," + (S.inv.ladder || 0) + "," +
-        InselAdventure.CookRules.TYPES.map(function (type) { return S.inv[type] || 0; }).join() + "," +
+      var sig = buildTab + game.partTier + "|" + Object.keys(InselAdventure.Catalogs.items).map(function (type) { return S.inv[type] || 0; }).join() + "," +
         (nearCampfire() ? 1 : 0) + workshops.KINDS.map(function (kind) { return workshops.near(kind) ? kind : ""; }).join(",") +
         (nearSea() ? 64 : 0) +
         "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +

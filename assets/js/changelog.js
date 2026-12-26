@@ -17,6 +17,8 @@
       text: "Unter dem Höhlensee, im Feuertempel und in der großen Mine fehlten Stücke vom Boden, und wer nahe an die Wand ging, schaute durch den Fels nach draußen. Beides ist behoben." },
     { tag: "Verbessert", title: "Schwammerl in den Höhlen",
       text: "Die Schwammerl in den Höhlen leuchten nicht mehr hellblau. Sie haben jetzt braune Hüte und helle Stiele, und glimmen nur ganz schwach grün, am meisten an der Unterseite. Auch die Kristalle am Höhlensee schimmern nur noch leicht." },
+    { tag: "Behoben", title: "Wartende Arbeiten sagen das Richtige",
+      text: "Räucherfisch, Salz und die Pfanne warteten in der Liste links angeblich „am Lagerfeuer“, auch wenn du dafür zum Räucherofen, zur Salzpfanne oder zur Schmiede musstest. Jetzt steht dort der richtige Ort, und bei Ziegeln nennt das Baubuch auch Holz als Brennstoff. Kosten sind außerdem richtig gebeugt: „2 Steine“ und „1 Ast“ statt „2 Stein“ und „1 Äste“." },
     { tag: "Behoben", title: "Der Sonnentempel ist massiv",
       text: "Die Stufenpyramide war innen hohl: Hinter fehlenden Blöcken und neben der großen Treppe schaute man in einen leeren Raum, obwohl man oben auf den Terrassen ganz normal stehen konnte. Jetzt ist jede Stufe mit Stein gefüllt, auch unter dem Fuß der Treppe — massiv, wie es sich für den Sonnentempel gehört. Halle und Kammer oben bleiben, wie sie waren." },
     { tag: "Behoben", title: "In der Lava stehen geht nicht mehr",

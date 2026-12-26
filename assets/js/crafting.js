@@ -8,11 +8,12 @@
 
   function create(THREE, game) {
     var {
-      clamp, scene, addCollider, softSprite, S, toolBelt, workshops, campfireModel, buildCampfire, hutModel, buildHut, matModel, buildMat, bedModel,
-      buildBed, wellModel, buildWell, nearSea, craftContext, cabinetModel, buildCabinet, chestModel, buildChest, BUILDINGS, TOOLS, noiseBurst, sfx,
+      clamp, scene, addCollider, softSprite, S, toolBelt, workshops, home, nearSea, craftContext, BUILDINGS, TOOLS, ITEMS, noiseBurst, sfx,
       ICONS, discoverItem, recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool, toast, buildCount, refreshHUD, bumpChip,
       vesselAction
     } = game;
+    var RECIPES = InselAdventure.Catalogs.recipes, PLACES = InselAdventure.Catalogs.places, WORDS = InselAdventure.Catalogs.work;
+    var fillText = InselAdventure.fillText;
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Hand crafting queue + construction =================
@@ -29,7 +30,7 @@
     var craftPanelTimer = 0;
     function craftJobLabel(job) {
       return job.kind === "vessel" ? "Trinkgefäß"
-        : job.kind === "item" ? InselAdventure.Catalogs.recipes[job.type].label
+        : job.kind === "item" ? RECIPES[job.type].label
         : TOOLS[job.type].label;
     }
     function craftJobIcon(job) {
@@ -107,81 +108,39 @@
         ? "Trinkgefäß eingereiht — wird nach dem aktuellen Stück gebastelt."
         : "Trinkgefäß wird gebastelt … Fortschritt links über dem Werkzeuggürtel.");
     }
-    /** Queue a material recipe (clay pot, birch glue, torches). */
+    /** "1 Holz, 1 Holzkohle oder 1 Kohle": the fuels a recipe takes. */
+    function fuelText(recipe) {
+      var names = recipe.fuel.map(function (fuel) { var one = {}; one[fuel] = 1; return costText(one); }), last = names.pop();
+      return names.length ? names.join(", ") + WORDS.or + last : last;
+    }
+    /** Why a recipe cannot be made now, as a sentence. */
+    function refusal(option) {
+      var recipe = option.recipe, values = { name: recipe.label };
+      if (PLACES[option.reason]) return fillText(recipe.missing || PLACES[option.reason].missing, values);
+      if (option.reason === "fuel") return fillText(WORDS.fuelMissing, { fuel: fuelText(recipe) + (recipe.fuelNote || "") });
+      if (option.reason !== "material") return fillText(ITEMS[recipe.requiresItem].missing, values);
+      values.cost = costText(recipe.cost) + (recipe.altCost ? WORDS.or + costText(recipe.altCost) : "");
+      return fillText(WORDS.missing, values);
+    }
+    /** Queue a recipe: material, food, everything from the workshops. */
     function craftItem(type) {
       if (S.mode !== "playing" || S.sleeping) return;
       var option = InselAdventure.BirchRules.recipeOption(type, craftContext());
       var recipe = option.recipe;
       if (!option.enabled) {
-        toast(option.reason === "fire"
-          ? recipe.label + (type === "bread" ? " bäckst" : InselAdventure.CookRules.isCooked(type) ? " machst" : " stellst") + " du am Lagerfeuer" + (type === "bread" || InselAdventure.CookRules.isCooked(type) ? "" : " her") + " — geh zu einem Feuer."
-          : option.reason === "pan"
-            ? PAN_NEEDED
-          : option.reason === "furnace"
-            ? "Ziegel brennst du im Schmelzofen — geh zu einem Ofen (bauen: Taste B, Versorgung, 10 Stein und 2 Lehm)."
-            : option.reason === "kiln"
-              ? "Holzkohle machst du in der Köhlerei — geh zu einem Kohlenmeiler (bauen: Taste B, Versorgung, 8 Holz, 4 Stein und 2 Lehm)."
-              : option.reason === "forge"
-                ? "Das geht nur in der Schmiede — geh zu einer Schmiede (bauen: Taste B, Versorgung, 8 Stein, 6 Holz und 4 Lehm)."
-                : option.reason === "smokehouse"
-                  ? "Räuchern geht nur im Räucherofen — geh zu einer Räucherkammer (bauen: Taste B, Versorgung, 6 Stein, 6 Holz und 3 Lehm)."
-                : option.reason === "saltPan"
-                  ? "Salz siedest du in der Salzsiedepfanne — geh zu einer Pfanne (bauen: Taste B, Versorgung, 6 Stein, 4 Lehm und 2 Holz, nahe am Meer)."
-                : option.reason === "sea"
-                  ? "Für Salz brauchst du Meerwasser — diese Pfanne steht zu weit weg vom Meer. Baue eine Salzsiedepfanne nahe an der Küste."
-                : option.reason === "fuel"
-                  ? "Dafür brauchst du Brennstoff: " +
-                    (type === "brick" ? "1 Holz, 1 Holzkohle oder 1 Kohle"
-                      : InselAdventure.SmokeRules.isSmoked(type) ? "1 Holz oder 1 Holzkohle für den Rauch"
-                      : type === "salt" ? "1 Holz oder 1 Holzkohle zum Einkochen"
-                      : "1 Holzkohle oder 1 Kohle — Holz wird nicht heiß genug") + "."
-                  : option.reason === "vessel"
-                    ? "Für Birkenkleber brauchst du ein Tongefäß (3 Lehm, Taste B)."
-                    : "Dir fehlt Material: " + recipe.label + " kostet " +
-                      costText(recipe.cost) + (recipe.altCost ? " oder " + costText(recipe.altCost) : "") + ".");
+        toast(refusal(option));
         sfx.denied();
         return;
       }
-      payCost(option.cost || recipe.cost);
+      payCost(option.cost);
       enqueueCraft({
         kind: "item", type: type, duration: recipe.craftTime, progress: 0,
-        cost: Object.assign({}, option.cost || recipe.cost)
+        cost: Object.assign({}, option.cost)
       });
-      toast(type === "birchGlue"
-        ? "Birkenkleber wird im Tongefäß über dem Feuer ausgeschmolzen … Bleib in der Nähe des Feuers."
-        : type === "brick"
-          ? (craftQueue.length > 1
-            ? "Ziegel eingereiht — aus 2 Lehm und " +
-              (option.fuel === "coal" ? "1 Kohle" : option.fuel === "charcoal" ? "1 Holzkohle (ergibt 3)" : "1 Holz") + "."
-            : "Ziegel werden im Schmelzofen gebrannt — aus 2 Lehm und " +
-              (option.fuel === "coal" ? "1 Kohle" : option.fuel === "charcoal" ? "1 Holzkohle, das wird heißer und ergibt 3" : "1 Holz") + ". Bleib in der Nähe des Ofens.")
-        : type === "charcoal"
-          ? "Holzkohle wird im Meiler verkohlt — 3 Holz ergeben 2 Holzkohle. Bleib in der Nähe der Köhlerei, es dauert."
-        : type === "ironBar" || type === "copperBar"
-          ? recipe.label + " wird in der Schmiede geschmolzen … Bleib in der Nähe der Schmiede."
-        : type === "metalParts"
-          ? "Metallteile werden am Amboss geschmiedet — 1 Eisen- und 1 Kupferbarren ergeben 4 Stück."
-        : InselAdventure.SmokeRules.isSmoked(type)
-          ? recipe.label + " hängt im Rauch — 2 rohe Stück mit " +
-            (option.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") +
-            " ergeben 2 geräucherte. Bleib in der Nähe des Räucherofens, es dauert."
-        : type === "salt"
-          ? "Meerwasser kocht in der Pfanne ein — bleib in der Nähe, daraus wird Salz (ergibt 2)."
-        : type === "fishTrap"
-          ? "Die Fischreuse wird aus Ästen und Schilf geflochten … Danach im Flachwasser auslegen."
-        : InselAdventure.SaltRules.isSalted(type)
-          ? recipe.label + " wird mit Salz eingerieben — ergibt 2 haltbare Stück für den Vorrat."
-        : InselAdventure.CookRules.isCooked(type)
-          ? recipe.label + (InselAdventure.CookRules.needsPan(type) ? " brutzelt in der Pfanne" : " grillt über dem Feuer") + " … Bleib in der Nähe."
-        : type === "bread" ? "Brot bäckt über dem Feuer … Bleib in der Nähe."
-        : type === "flour" ? "Körner werden zwischen zwei Steinen zu Mehl gemahlen …"
-        : type === "torch"
-          ? (craftQueue.length > 1
-            ? "Fackeln eingereiht — 2 Stück aus 1 Birkenkleber und 1 Holz."
-            : "Fackeln werden hergestellt — 2 Stück aus 1 Birkenkleber und 1 Holz …")
-        : craftQueue.length > 1
-          ? recipe.label + " eingereiht — wird nach dem aktuellen Stück hergestellt."
-          : recipe.label + " wird hergestellt … Fortschritt links über dem Werkzeuggürtel.");
+      var fuel = {};
+      if (option.fuel) fuel[option.fuel] = 1;
+      toast(fillText(craftQueue.length > 1 && (recipe.queued || !recipe.start) ? recipe.queued || WORDS.queued : recipe.start || WORDS.start,
+        { name: recipe.label, fuel: costText(fuel), count: InselAdventure.BirchRules.yieldOf(recipe, option.fuel) }));
     }
     function cancelCraftJob(index) {
       var job = craftQueue[index];
@@ -202,73 +161,16 @@
         S.vessel.water = 0;
         toast("Trinkgefäß fertig! Fülle es an Fluss, See oder Brunnen (Taste R).");
       } else if (job.kind === "item") {
-        recordDiscovery("recipe", job.type,
-          job.type === "torch" ? "Fackeln hergestellt"
-          : job.type === "birchGlue" ? "Birkenkleber ausgeschmolzen"
-          : job.type === "arrow" ? "Pfeile hergestellt"
-          : job.type === "brick" ? "Ziegel gebrannt"
-          : job.type === "charcoal" ? "Holzkohle geköhlert"
-          : job.type === "ironBar" ? "Eisenbarren geschmolzen"
-          : job.type === "copperBar" ? "Kupferbarren geschmolzen"
-          : job.type === "metalParts" ? "Metallteile geschmiedet"
-          : job.type === "smokedFish" ? "Fisch geräuchert"
-          : job.type === "smokedMeat" ? "Fleisch geräuchert"
-          : job.type === "smokedCrab" ? "Krebs geräuchert"
-          : job.type === "fishTrap" ? "Fischreuse geflochten"
-          : job.type === "salt" ? "Salz gesiedet"
-          : job.type === "saltedFish" ? "Fisch gesalzen"
-          : job.type === "saltedMeat" ? "Fleisch gesalzen"
-          : job.type === "flour" ? "Mehl gemahlen"
-          : InselAdventure.CookRules.isCooked(job.type) ? InselAdventure.Catalogs.recipes[job.type].made
-          : job.type === "rope" ? "Seil gedreht"
-          : job.type === "ladder" ? "Leiter gebaut"
-          : job.type === "pan" ? "Pfanne geschmiedet"
-          : job.type === "bread" ? "Brot gebacken"
-          : "Tongefäß geformt");
-        var made = (InselAdventure.Catalogs.recipes[job.type] || {}).yield || 1;
-        /* Charcoal burns hotter: one more brick from the batch. */
-        if (job.type === "brick" && job.cost.charcoal) made += 1;
+        var recipe = RECIPES[job.type];
+        recordDiscovery("recipe", job.type, recipe.made);
+        var made = InselAdventure.BirchRules.yieldOf(recipe, (recipe.fuel || []).find(function (fuel) { return job.cost[fuel]; }));
         S.inv[job.type] = (S.inv[job.type] || 0) + made;
-        if (["brick", "charcoal", "ironBar", "copperBar", "metalParts",
-            "smokedFish", "smokedMeat", "smokedCrab",
-            "salt", "saltedFish", "saltedMeat"]
-            .indexOf(job.type) >= 0 || InselAdventure.CookRules.isCooked(job.type)) discoverItem(job.type);
+        if (ITEMS[job.type].hidden) discoverItem(job.type);
         bumpChip(job.type);
-        toast(job.type === "birchGlue"
-          ? "Birkenkleber fertig! Das Tongefäß bleibt dir erhalten."
-          : job.type === "torch"
-            ? "2 Fackeln fertig! Mit T zündest du eine an — jede brennt fünf Minuten."
-            : job.type === "arrow"
-              ? "3 Pfeile fertig! Mit dem Bogen (Taste 7) hältst du E gedrückt: Die Kamera rückt zur Seite, weiße Punkte zeigen, wo der Pfeil einschlägt, Loslassen schießt."
-              : job.type === "brick"
-                ? made + " Ziegel fertig! Baustoff für Fundamente und Wände aus Stein (Taste B, Bauen)."
-                : job.type === "charcoal"
-                  ? "2 Holzkohle fertig! Heißer Brennstoff für Schmelzofen und Schmiede."
-                  : job.type === "ironBar"
-                    ? "Eisenbarren fertig! Mit einem Kupferbarren schmiedest du daraus Metallteile."
-                    : job.type === "copperBar"
-                      ? "Kupferbarren fertig! Mit einem Eisenbarren schmiedest du daraus Metallteile."
-                      : job.type === "metalParts"
-                        ? "4 Metallteile fertig! Für Türen, Böden und Treppen aus Stein (Taste B, Bauen)."
-                        : job.type === "flour" ? "Mehl fertig" + (S.inv.flour >= 2 ? "! Am Lagerfeuer kannst du jetzt Brot backen." : ". Für ein Brot brauchst du 2.")
-                        : InselAdventure.CookRules.isCooked(job.type)
-                          ? (made > 1 ? made + "× " : "") + InselAdventure.Catalogs.recipes[job.type].label + " fertig! Iss es warm (Taste I) oder lagere es im Schrank ein."
-                        : job.type === "rope" ? "Seil fertig! Binde es oben in einer Baumkrone fest (dort G) oder baue damit."
-                        : job.type === "ladder" ? "Leiter fertig! Geh zu einem Baum oder einer Felswand und lehne sie mit G an."
-                        : job.type === "pan" ? "Pfanne fertig! Am Lagerfeuer brätst du damit Fisch, Fleisch, Krebse und Froschschenkel."
-                        : job.type === "bread" ? "Brot fertig! Es macht richtig satt."
-                        : job.type === "fishTrap"
-                          ? "Fischreuse fertig! Lege sie im Flachwasser von Meer, Fluss oder See aus (Inventar oder leere Hand und E) — sie fängt dann von selbst."
-                          : job.type === "salt"
-                            ? "2 Salz fertig! Damit salzt du Fisch und Fleisch (Taste B, Versorgung) — haltbar und sättigend."
-                            : InselAdventure.SaltRules.isSalted(job.type)
-                              ? "2× " + InselAdventure.Catalogs.recipes[job.type].label + " fertig! Macht deutlich satter als roh — iss es mit Taste I oder lagere es im Schrank als Vorrat ein."
-                        : InselAdventure.SmokeRules.isSmoked(job.type)
-                          ? "2× " + InselAdventure.Catalogs.recipes[job.type].label + " fertig! Macht deutlich satter als roh — iss es mit Taste I oder lagere es im Schrank als Vorrat ein."
-                          : "Tongefäß fertig! Damit kannst du am Lagerfeuer Birkenkleber herstellen.");
+        var tooFew = recipe.leadsTo && !canAfford(RECIPES[recipe.leadsTo].cost);
+        toast(fillText(tooFew ? recipe.tooFew : recipe.finished, { name: recipe.label, count: made }));
       } else {
-        if (job.type === "rod") recordDiscovery("recipe", "rod", "Angel hergestellt");
-        if (job.type === "knife") recordDiscovery("recipe", "knife", "Messer hergestellt");
+        if (TOOLS[job.type].made) recordDiscovery("recipe", job.type, TOOLS[job.type].made);
         toolBelt.grant(job.type, false);
         equipTool(job.type, false);
         toast(TOOLS[job.type].label + (inDeepWater()
@@ -286,14 +188,7 @@
     }
     /** The finished look of a large building as something to see through. */
     function buildingGhost(key, x, z, rotY, floor) {
-      var made = key === "fire" ? campfireModel(x, z)
-        : key === "mat" ? matModel(x, z, rotY, floor)
-        : key === "bed" ? bedModel(x, z, rotY, floor)
-        : key === "cabinet" ? cabinetModel(x, z, rotY, null, floor)
-        : key === "chest" ? chestModel(x, z, rotY, null, floor)
-        : key === "well" ? wellModel(x, z, rotY)
-        : workshops.lists[key] ? workshops.model(key, x, z, rotY)
-        : hutModel(x, z, rotY, key);
+      var made = home.KINDS[key].model({ x: x, z: z, rot: rotY, y: floor });
       var ghost = new InselAdventure.BuildGhost(THREE, made.group);
       scene.add(ghost.group);
       return ghost;
@@ -312,7 +207,7 @@
         cost: Object.assign({}, b.cost),
         site: site,
         collider: spot.y != null ? null : addCollider(spot.x, spot.z,
-          Math.max(0.9, (game.BUILD_RADIUS[key] || 2) * 0.82), true)
+          Math.max(0.9, b.radius * 0.82), true)
       };
       updateConstructionVisual();
       refreshCraftPanel(true);
@@ -338,43 +233,16 @@
       var done = activeBuild;
       removeConstructionSite();
       activeBuild = null;
-      var key = done.key;
-      recordDiscovery("milestone", key, BUILDINGS[key].built);
-      if (key === "fire") buildCampfire(done.x, done.z);
-      else if (key === "mat") buildMat(done.x, done.z, done.rot, done.y);
-      else if (key === "bed") buildBed(done.x, done.z, done.rot, done.y);
-      else if (key === "cabinet") buildCabinet(done.x, done.z, done.rot, null, done.y);
-      else if (key === "chest") buildChest(done.x, done.z, done.rot, null, done.y);
-      else if (key === "well") buildWell(done.x, done.z, done.rot);
-      else if (workshops.lists[key]) workshops.build(key, done.x, done.z, done.rot);
-      else buildHut(done.x, done.z, done.rot, key);
+      var words = BUILDINGS[done.key];
+      recordDiscovery("milestone", done.key, words.built);
+      home.KINDS[done.key].build(done);
       sfx.build();
-      toast(key === "fire"
-        ? (game.campfires.length > 1 ? "Noch ein Lagerfeuer! So kommst du auch weit weg vom Strand durch die Nacht."
-          : "Lagerfeuer brennt! Bleibe in der Nacht in der Nähe.")
-        : key === "mat" ? "Matte liegt bereit. Schlafen mit E, einrollen und mitnehmen mit G."
-        : key === "bed" ? "Bett steht! Hier schläfst du besonders gut."
-        : key === "chest" ? "Deine Kiste steht! Öffne sie mit Taste E, um Vorräte einzulagern."
-        : key === "cabinet" ? "Dein Schrank steht! Gehe hin und öffne ihn mit Taste E, um Vorräte einzulagern."
-        : key === "well" ? "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen."
-        : key === "furnace" ? "Dein Schmelzofen steht! Mit E brennst du hier Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle."
-        : key === "kiln" ? "Deine Köhlerei steht! Mit E verkohlst du hier 3 Holz zu 2 Holzkohle."
-        : key === "forge" ? "Deine Schmiede steht! Mit E schmilzt du hier Erz zu Barren und schmiedest Metallteile."
-        : key === "smokehouse" ? "Dein Räucherofen steht! Mit E hängst du hier Fisch, Fleisch und Krebse in den Rauch — geräuchert macht es deutlich satter und hält als Vorrat im Schrank."
-        : key === "saltPan" ? (nearSea()
-            ? "Deine Salzsiedepfanne steht! Mit E kochst du hier Meerwasser mit Holz oder Holzkohle zu Salz ein."
-            : "Deine Salzsiedepfanne steht — aber hier gibt es kein Meerwasser. Salz sieden geht nur nahe am Meer; baue dort eine weitere Pfanne.")
-        : key === "hut"
-          ? (buildCount("hut") > 1 ? "Noch eine Hütte! Dein Stützpunkt-Netz wächst."
-            : "Deine Hütte steht! Gehe hinein und schlafe dich aus.")
-          : (buildCount("house") > 1 ? "Noch ein Haus! Die Insel wird zur Heimat."
-            : "Dein Haus steht! Gehe durch die Tür hinein — drinnen ist es warm und sicher."));
+      toast(words.finishedAgain && buildCount(done.key) > 1 ? words.finishedAgain : words.finishedInland && !nearSea() ? words.finishedInland : words.finished);
       refreshCraftPanel(true);
       refreshHUD();
       game.saving.saveGame("action");
     }
     /** The dish in work lies over the fire it was begun at. */
-    var PAN_NEEDED = "Dafür brauchst du eine Pfanne (1 Eisenbarren und 1 Ast, in der Schmiede).";
     var cookView = null, cookFire = null, cookSizzle = 0;
     function updateCooking(dt) {
       var job = craftQueue[0], cooking = job && job.kind === "item" && InselAdventure.CookRules.isCooked(job.type), near = cooking && nearCampfire();
@@ -433,13 +301,10 @@
     }
     /** Why the current job waits instead of progressing, or "". */
     function craftWaitLabel(job) {
-      if (job.kind !== "item" || InselAdventure.BirchRules.jobCanProgress(job.type,
-          craftContext())) return "";
-      return job.type === "brick" ? "wartet am Schmelzofen"
-        : job.type === "charcoal" ? "wartet an der Köhlerei"
-        : ["ironBar", "copperBar", "metalParts"].indexOf(job.type) >= 0
-          ? "wartet an der Schmiede"
-          : "wartet am Lagerfeuer";
+      if (job.kind !== "item" || !RECIPES[job.type]) return "";
+      var recipe = RECIPES[job.type], context = craftContext(), place = InselAdventure.BirchRules.missingPlace(recipe, context);
+      if (place) return PLACES[place].wait;
+      return InselAdventure.BirchRules.jobCanProgress(job.type, context) ? "" : ITEMS[recipe.requiresItem].wait;
     }
     function craftJobRow(job, index, isCurrent) {
       var row = document.createElement("div");
@@ -554,7 +419,7 @@
     return {
       get craftQueue() { return craftQueue; }, set craftQueue(value) { craftQueue = value; },
       get activeBuild() { return activeBuild; }, set activeBuild(value) { activeBuild = value; }, nearCampfire, queuedCraft, refundCost, craftTool,
-      craftVessel, craftItem, buildingGhost, updateConstructionVisual, startLargeBuild, removeConstructionSite, PAN_NEEDED, updateCooking,
+      craftVessel, craftItem, buildingGhost, updateConstructionVisual, startLargeBuild, removeConstructionSite, fuelText, updateCooking,
       updateCrafting, refreshCraftPanel
     };
   }

@@ -2,11 +2,15 @@
  * Insel Adventure - data: large buildings that are placed as a whole.
  *
  * One line is one building; the order is the order in the building book. Names and
- * descriptions are in lang/de.js. cost: items by key; buildTime: seconds; clear:
- * metres around it that stay free of the streamed forest; hammer, shovel: tools that
- * are needed; old: only in older saves, can no longer be built.
- * What it looks like and what building it does is registered in the code, see
- * workshops.js and game-app.js. The parts of the building system are in
+ * descriptions are in lang/de.js. cost: items by key; buildTime: seconds; page: where
+ * it is in the building book; hammer, shovel: tools that are needed; old: only in
+ * older saves, can no longer be built.
+ * In metres: distance: how far ahead of the player it is placed; radius: the room it
+ * takes; clear: around it no streamed forest. floor: furniture that may also stand
+ * on the floor of a base; size: half width and depth, room: distance to other
+ * furniture, nearest: how close to the player, freeSide: one long side stays free.
+ * What it looks like and what building it does is registered in the code, see KINDS
+ * in home-buildings.js and MODELS in workshops.js. The parts of the building system are in
  * building-grid.js.
  */
 (function (global) {
@@ -16,21 +20,21 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.buildings = {
-    fire: { clear: 3.2, cost: { wood: 5, stone: 3 }, buildTime: 5 },
-    mat: { clear: 3.0, cost: { reed: 6 }, buildTime: 4 },
-    bed: { clear: 3.6, cost: { wood: 10, stone: 0 }, buildTime: 8, hammer: true },
-    chest: { clear: 2.4, cost: { wood: 6, stone: 0 }, buildTime: 5 },
-    cabinet: { clear: 3.4, cost: { wood: 12, stone: 0 }, buildTime: 10, hammer: true },
+    fire: { page: "supplies", distance: 4.6, radius: 1.6, clear: 3.2, cost: { wood: 5, stone: 3 }, buildTime: 5 },
+    mat: { page: "furniture", distance: 3.4, radius: 1.7, floor: { size: [0.7, 1.25], room: 1.8, nearest: 0 }, clear: 3.0, cost: { reed: 6 }, buildTime: 4 },
+    bed: { page: "furniture", distance: 4.4, radius: 2.0, floor: { size: [0.9, 1.5], room: 1.8, nearest: 0, freeSide: true }, clear: 3.6, cost: { wood: 10, stone: 0 }, buildTime: 8, hammer: true },
+    chest: { page: "furniture", distance: 2.8, radius: 1.0, floor: { size: [0.65, 0.42], room: 1.35, nearest: 1.1 }, clear: 2.4, cost: { wood: 6, stone: 0 }, buildTime: 5 },
+    cabinet: { page: "furniture", distance: 4.2, radius: 1.6, floor: { size: [1.0, 0.5], room: 1.5, nearest: 1.1 }, clear: 3.4, cost: { wood: 12, stone: 0 }, buildTime: 10, hammer: true },
     /* Hut and house can no longer be built (building-mode.js does that now);
        older saves still have them, also half finished. */
-    hut: { clear: 8.6, cost: { wood: 10, stone: 4 }, buildTime: 14, hammer: true, old: true },
-    house: { clear: 8.6, cost: { wood: 15, stone: 4 }, buildTime: 18, hammer: true, old: true },
-    well: { clear: 3.8, cost: { wood: 0, stone: 12, rope: 1 }, buildTime: 12, hammer: true, shovel: true },
-    furnace: { clear: 3.6, cost: { stone: 10, clay: 2 }, buildTime: 12, hammer: true },
-    kiln: { clear: 4.0, cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, hammer: true },
-    forge: { clear: 4.2, cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, hammer: true },
-    smokehouse: { clear: 3.9, cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, hammer: true },
-    saltPan: { clear: 3.8, cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, hammer: true }
+    hut: { radius: 5.6, clear: 8.6, cost: { wood: 10, stone: 4 }, buildTime: 14, hammer: true, old: true },
+    house: { radius: 7.2, clear: 8.6, cost: { wood: 15, stone: 4 }, buildTime: 18, hammer: true, old: true },
+    well: { page: "supplies", distance: 5.4, radius: 2.1, clear: 3.8, cost: { wood: 0, stone: 12, rope: 1 }, buildTime: 12, hammer: true, shovel: true },
+    furnace: { page: "supplies", distance: 5.0, radius: 1.9, clear: 3.6, cost: { stone: 10, clay: 2 }, buildTime: 12, hammer: true },
+    kiln: { page: "supplies", distance: 5.6, radius: 2.2, clear: 4.0, cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, hammer: true },
+    forge: { page: "supplies", distance: 5.8, radius: 2.4, clear: 4.2, cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, hammer: true },
+    smokehouse: { page: "supplies", distance: 5.4, radius: 2.1, clear: 3.9, cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, hammer: true },
+    saltPan: { page: "supplies", distance: 5.2, radius: 2.0, clear: 3.8, cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, hammer: true }
   };
 
   /* Buildings something is made at (workshops.js). list: name in the save game;

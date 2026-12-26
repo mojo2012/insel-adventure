@@ -911,7 +911,7 @@ var sound = IA.GameSound.create({
   S
 });
 var bag = IA.InventoryPanel.create({
-  isTreeFruit: planting.isTreeFruit, ITEMS: resources.ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio: sound.initAudio, sfx: sound.sfx,
+  ITEMS: resources.ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio: sound.initAudio, sfx: sound.sfx,
   get dialogs() { return dialogs; }, get logbook() { return logbook; }, costText, equipTool, get hud() { return hud; },
   get buildMenu() { return buildMenu; }, get building() { return building; }, get gathering() { return gathering; }, get finds() { return finds; },
   get cabinets() { return cabinets; },
@@ -927,20 +927,21 @@ var dialogs = IA.DialogDesk.create({
   get session() { return session; }, get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, showLoading
 });
 var logbook = IA.LogbookPanel.create({
-  boundCode, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; },
-  get beds() { return beds; }, get wells() { return wells; }, get fishTraps() { return fishTraps; }, workshops, parts, storagesOf, BUILDINGS,
+  boundCode, places, SIGHTS, S, home, get fishTraps() { return fishTraps; }, parts, BUILDINGS, TOOLS,
   initAudio: sound.initAudio, ICONS: bag.ICONS, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
   toggleInventory: dialogs.toggleInventory, get hud() { return hud; }, get work() { return work; }, get saving() { return saving; },
   get input() { return input; }
 });
 
-var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
-  clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf",
-  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", frog: "Frösche", porcini: "Steinpilz", grain: "Körner", flour: "Mehl", salt: "Salz", rope: "Seile" };
+/** An item in a list of costs: "3 Steine", "1 Seil". */
+function costName(type, count) {
+  var item = IA.Catalogs.items[type];
+  return item.amount || (count === 1 ? item.label : item.plural);
+}
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
-    if (cost[type]) parts.push(cost[type] + " " + (type === "rope" && cost[type] === 1 ? "Seil" : COST_LABELS[type] || type));
+    if (cost[type]) parts.push(cost[type] + " " + costName(type, cost[type]));
   });
   return parts.join(", ") || "kostenlos";
 }
@@ -990,29 +991,27 @@ function syncSwimTool() {
 }
 var crafting = IA.Crafting.create(THREE, {
   clamp, scene, addCollider: instancing.addCollider, softSprite, S, toolBelt, get campfires() { return campfires; }, workshops,
-  campfireModel: home.campfireModel, buildCampfire: home.buildCampfire, hutModel: home.hutModel, buildHut: home.buildHut, matModel: home.matModel,
-  buildMat: home.buildMat, bedModel: home.bedModel, buildBed: home.buildBed, wellModel: home.wellModel, buildWell: home.buildWell,
-  nearSea: home.nearSea, craftContext: home.craftContext, cabinetModel: home.cabinetModel, buildCabinet: home.buildCabinet,
-  chestModel: home.chestModel, buildChest: home.buildChest, BUILDINGS, TOOLS, noiseBurst: sound.noiseBurst, sfx: sound.sfx, ICONS: bag.ICONS,
+  home, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, TOOLS, ITEMS: resources.ITEMS, noiseBurst: sound.noiseBurst,
+  sfx: sound.sfx, ICONS: bag.ICONS,
   discoverItem: bag.discoverItem, recordDiscovery: logbook.recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool,
   toast: (...args) => hud.toast(...args), buildCount: (...args) => hud.buildCount(...args), get buildMenu() { return buildMenu; },
   refreshHUD: (...args) => hud.refreshHUD(...args), bumpChip: (...args) => hud.bumpChip(...args),
-  get BUILD_RADIUS() { return placing.BUILD_RADIUS; }, get saving() { return saving; }, vesselAction: (...args) => drinking.vesselAction(...args)
+  get saving() { return saving; }, vesselAction: (...args) => drinking.vesselAction(...args)
 });
 var hud = IA.GameHud.create({
-  clamp, refreshToolVisibility, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; },
-  get beds() { return beds; }, get holes() { return holes; }, get wells() { return wells; }, workshops, parts, storagesOf,
+  clamp, refreshToolVisibility, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; },
+  get holes() { return holes; }, get wells() { return wells; }, home, parts,
   refreshToolBelt: bag.refreshToolBelt, get invSlotEls() { return bag.invSlotEls; }, refreshInventoryPanel: bag.refreshInventoryPanel,
   renderLogbook: logbook.renderLogbook, get buildMenu() { return buildMenu; }, get minimap() { return minimap; }, isNight,
   get fields() { return fields; }, get input() { return input; }, get sky() { return sky; }, get climbing() { return climbing; }
 });
 var buildMenu = IA.BuildMenu.create({
-  S, workshops, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS: bag.ICONS, COST_LABELS,
+  S, workshops, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS: bag.ICONS, costName,
   canAfford, get craftQueue() { return crafting.craftQueue; }, get activeBuild() { return crafting.activeBuild; },
   nearCampfire: crafting.nearCampfire, queuedCraft: crafting.queuedCraft, craftTool: crafting.craftTool, craftVessel: crafting.craftVessel,
   craftItem: crafting.craftItem, buildCount: hud.buildCount, get partTier() { return building.partTier; },
   get PART_ICONS() { return building.PART_ICONS; }, fillPartTiers: (...args) => building.fillPartTiers(...args),
-  choosePart: (...args) => building.choosePart(...args), chooseSite: (...args) => building.chooseSite(...args), costText,
+  choosePart: (...args) => building.choosePart(...args), chooseSite: (...args) => building.chooseSite(...args), costText, fuelText: crafting.fuelText,
   get sfx() { return sound.sfx; }, toggleBuild: (...args) => work.toggleBuild(...args)
 });
 var building = IA.PartBuilding.create({
@@ -1089,7 +1088,7 @@ var placing = IA.BuildPlacing.create({
 var work = IA.WorkMoves.create({
   terrain, S, parts, sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
   refreshRail: logbook.refreshRail, crafting, buildMenu, stopPlacing: building.stopPlacing, hunting, findOpen: finds.findOpen,
-  get storage() { return storage; }, get menus() { return menus; }, interact, get input() { return input; }, get resting() { return resting; },
+  get storage() { return storage; }, get menus() { return menus; }, get actions() { return actions; }, get input() { return input; }, get resting() { return resting; },
   get prompt() { return prompt; }, get movement() { return movement; }, get climbing() { return climbing; }
 });
 var storage = IA.StoragePanel.create({
@@ -1174,7 +1173,7 @@ var treeWork = IA.TreeWork.create(THREE, {
   treeRegistry: planting.treeRegistry, reedBeds: planting.reedBeds, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   palmTrees: resources.palmTrees, S, get mats() { return mats; }, home, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
   ICONS: bag.ICONS, recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
-  showNuts: gathering.showNuts, apples, BUILD_RADIUS: placing.BUILD_RADIUS, floorSpot: placing.floorSpot, spotValid: placing.spotValid,
+  showNuts: gathering.showNuts, apples, floorSpot: placing.floorSpot, spotValid: placing.spotValid,
   get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst, felling, showReeds: fields.showReeds,
   regrowTallGrass: fields.regrowTallGrass, get saving() { return saving; }, get resting() { return resting; }, get motion() { return motion; },
   get climbing() { return climbing; }
@@ -1207,7 +1206,7 @@ var menus = IA.ActionMenu.create({
   fishTrapSpot: home.fishTrapSpot, placeFishTrap: home.placeFishTrap, collectFishTrap: home.collectFishTrap, repairFishTrap: home.repairFishTrap,
   takeFishTrap: home.takeFishTrap, initAudio: sound.initAudio, ICONS: bag.ICONS, closeOtherDialogs: dialogs.closeOtherDialogs,
   dialogsChanged: dialogs.dialogsChanged, costText, canAfford, equipTool, nearCampfire: crafting.nearCampfire, craftItem: crafting.craftItem,
-  PAN_NEEDED: crafting.PAN_NEEDED, toast: hud.toast, openBuildTab: buildMenu.openBuildTab, partName: building.partName,
+  fuelText: crafting.fuelText, toast: hud.toast, openBuildTab: buildMenu.openBuildTab, partName: building.partName,
   toggleDoor: building.toggleDoor, openPartMenu: building.openPartMenu, rockFaceHere: mining.rockFaceHere, mineRock: mining.mineRock,
   pruneLeft: mining.pruneLeft, pruneBranches: mining.pruneBranches, collect: gathering.collect, isPlantedAppleHole: apples.isPlantedAppleHole,
   plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, appleReserve: apples.appleReserve, shakeAppleTree: apples.shakeAppleTree,
@@ -1227,120 +1226,11 @@ var sleeping = IA.Sleeping.create({
   get climbing() { return climbing; }
 });
 
-function interact(source) {
-  if (S.mode !== "playing" || S.sleeping || S.skid) return;
-  if (menus.choiceMenuOpen()) { menus.closeChoiceMenu(); return; }
-  if (storage.openCabinet) { storage.closeStorage(); return; }
-  if (S.resting) { resting.standUp(); return; }
-  if (climbing.climb) {
-    if (climbing.climb.pick || climbing.climb.done) return;
-    /* On a fruit tree E only ever means the fruit, never sliding down. */
-    if (climbing.climb.tree && climbing.climb.tree.type === "palm") climbing.harvestPalmNuts();
-    else if (climbing.climb.tree && climbing.climb.tree.type === "apple") climbing.harvestTreeApples();
-    else if (climbing.climb.surface.tree || climbing.climb.surface.ladder) climbing.climb.slide = !climbing.climb.slide;
-    else if (!climbing.climb.fall) climbing.letGo("");
-    return;
-  }
-  if (work.actionBusy()) return;
-  var act = S.nearAction;
-  if (!act) {
-    /* Ground work carries its kind, so holding E can repeat it. */
-    if (S.tools.equipped === "shovel" && S.tools.shovel) {
-      if (pits.shovelMode) pits.digTrench(); else pits.digHole();
-      if (work.playerAction) work.playerAction.kind = pits.shovelMode ? "trench" : "dig";
-    }
-    else if (S.tools.equipped === "rod" && S.tools.rod) angling.startCast();
-    else if (S.tools.equipped === "bow" && S.tools.bow) hunting.startBowDraw(source || "key");
-    else if (S.tools.equipped === "spear" && S.tools.spear && !hunting.thrownSpear) hunting.throwSpear(source || "key");
-    else if (S.tools.equipped === "trowel" && S.tools.trowel) {
-      gathering.trowelDig();
-      if (work.playerAction) work.playerAction.kind = "trowelDig";
-    }
-    else if (fields.tallGrassAhead()) {
-      fields.cutTallGrass(fields.tallGrassAhead());
-      if (work.playerAction) work.playerAction.kind = "cutGrass";
-    }
-    else if (S.tools.equipped !== "hand" && S.tools[S.tools.equipped] && !S.swimming) {
-      /* No valid target in the sector: the tool swings into empty
-         air, forward - towards the aim with the mouse, along the
-         facing otherwise. It never reaches behind the player. */
-      var heading = aiming.controlHeading();
-      S.face = heading;
-      work.beginAction("swing", { x: S.px + Math.sin(heading) * 1.2,
-        z: S.pz + Math.cos(heading) * 1.2, r: 0.3, stay: true }, null);
-      if (work.playerAction) work.playerAction.kind = "emptySwing";
-      sound.noiseBurst(0.10, 900, 0.05);
-    }
-    return;
-  }
-  if (act.kind === "place") building.placePart();
-  else if (act.kind === "site") placing.tryBuild(building.siting);
-  else if (act.kind === "door") building.toggleDoor(act.door);
-  else if (act.kind === "part") building.openPartMenu(act.hit);
-  else if (act.kind === "cart") mineCart.enter();
-  else if (act.kind === "find") finds.takeFind(act.find);
-  else if (act.kind === "seaPickup") gathering.pickupSea(act.pickup);
-  else if (act.kind === "foragePickup") gathering.pickupForage(act.pickup);
-  else if (act.kind === "cast") angling.startCast();
-  else if (act.kind === "reel") angling.reelIn();
-  else if (act.kind === "diveSearch") angling.diveSearch();
-  else if (act.kind === "cabinet") storage.openStorage(act.cabinet);
-  else if (act.kind === "smash") felling.smashBoulder(act.boulder);
-  else if (act.kind === "smashStonePile") gathering.smashStonePile(act.node);
-  else if (act.kind === "mine") mining.mineRock(act.face);
-  else if (act.kind === "shoot") hunting.startBowDraw(source || "key");
-  else if (act.kind === "retrieveArrow") hunting.retrieveArrow(act.arrow);
-  else if (act.kind === "throwSpear") hunting.throwSpear(source || "key");
-  else if (act.kind === "thrustSpear") hunting.thrustSpear(act.animal);
-  else if (act.kind === "butcher") hunting.butcher(act.animal);
-  else if (act.kind === "retrieveSpear") hunting.retrieveSpear();
-  else if (act.kind === "cutGrass") fields.cutTallGrass(act.spot);
-  else if (act.kind === "prune") mining.pruneBranches(act.tree);
-  else if (act.kind === "trowelDig") gathering.trowelDig();
-  else if (act.kind === "equipHammer") equipTool("hammer", true);
-  else if (act.kind === "sleep") sleeping.openSleepMenu(act.spot);
-  else if (act.kind === "collect") gathering.collect(act.node);
-  else if (act.kind === "shakeApples") apples.shakeAppleTree(act.tree);
-  else if (act.kind === "fallenApple") apples.pickupFallenApple(act.apple);
-  else if (act.kind === "chop") treeWork.chopTree(act.tree);
-  else if (act.kind === "giantInfo") treeWork.giantReject(act.tree);
-  else if (act.kind === "cutBark") treeWork.cutBark(act.tree);
-  else if (act.kind === "cutReed") gathering.cutReedWith(act.clump, S.tools.equipped);
-  else if (act.kind === "till") fields.tillField(act.spot);
-  else if (act.kind === "sow") fields.sowField(act.spot);
-  else if (act.kind === "reap") fields.reapGrain();
-  else if (act.kind === "catchFrog") gathering.catchFrog(act.frog);
-  else if (act.kind === "catchButterfly") gathering.catchButterfly(act);
-  else if (act.kind === "equipNet") equipTool("net", true);
-  else if (act.kind === "equipScythe") equipTool("scythe", true);
-  else if (act.kind === "equipKnife") equipTool("knife", true);
-  else if (act.kind === "craftKnife") buildMenu.openBuildTab("tools");
-  else if (act.kind === "glue") buildMenu.openBuildTab("supplies");
-  else if (act.kind === "furnace") crafting.craftItem("brick");
-  else if (act.kind === "kiln") crafting.craftItem("charcoal");
-  else if (act.kind === "forge") buildMenu.openBuildTab("supplies");
-  else if (act.kind === "smokehouse") buildMenu.openBuildTab("supplies");
-  else if (act.kind === "saltPan") crafting.craftItem("salt");
-  else if (act.kind === "fishTrap") home.collectFishTrap(act.trap);
-  else if (act.kind === "placeFishTrap") home.placeFishTrap();
-  else if (act.kind === "bake") crafting.craftItem(act.meal || "bread");
-  else if (act.kind === "cutUp") felling.cutWindfall(act.windfall);
-  else if (act.kind === "equipSaw") equipTool("saw", true);
-  else if (act.kind === "pitMenu") menus.openPitMenu(act.hole);
-  else if (act.kind === "harvest") pits.harvestHole(act.hole);
-  else if (act.kind === "dig") pits.digHole();
-  else if (act.kind === "trench") pits.digTrench();
-  else if (act.kind === "drink") drinking.drinkDirect(act.src);
-  else if (act.kind === "saltDrink") drinking.saltWaterHint();
-  else if (act.kind === "fill") drinking.fillVessel(act.src);
-  else if (act.kind === "stand") resting.standUp();
-  else if (act.kind === "equipAxe") equipTool("axe", true);
-  else if (act.kind === "craftAxe") { work.toggleBuild(true); }
-  else if (act.kind === "climb") climbing.startClimb(act.spot);
-  else if (act.kind === "choose") menus.openActionMenu();
-  else if (act.kind === "info") hud.toast(act.info);
-  if (work.playerAction && !work.playerAction.kind) work.playerAction.kind = act.kind;
-}
+var actions = IA.PlayerActions.create({
+  S, controlHeading: aiming.controlHeading, noiseBurst: sound.noiseBurst, toast: hud.toast, equipTool, crafting, buildMenu, building, placing,
+  hunting, gathering, apples, finds, angling, mining, storage, felling, fields, treeWork, pits, home, menus, sleeping, work,
+  get mineCart() { return mineCart; }, get drinking() { return drinking; }, get resting() { return resting; }, get climbing() { return climbing; }
+});
 
 function endStatsHtml() {
   var mins = Math.floor(S.playTime / 60), secs = Math.floor(S.playTime % 60);
@@ -1678,7 +1568,7 @@ var input = IA.PlayerInput.create({
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,
   get menuChoices() { return menus.menuChoices; }, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
-  closeChoiceMenu: menus.closeChoiceMenu, interact, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
+  closeChoiceMenu: menus.closeChoiceMenu, interact: actions.interact, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
   openRestartDialog: restart.openRestartDialog, closeRestartDialog: restart.closeRestartDialog, get camDist() { return camDist; },
   set camDist(value) { camDist = value; }, vesselAction: (...args) => drinking.vesselAction(...args),
   toggleRest: (...args) => resting.toggleRest(...args), standUp: (...args) => resting.standUp(...args), get climbing() { return climbing; },
@@ -2412,7 +2302,7 @@ window.InselAdventureGame = {
   get fishing() { return angling.fishing; },
   castRod: angling.startCast,
   reelRod: angling.reelIn,
-  interact: interact,
+  interact: actions.interact,
   toggleBuild: work.toggleBuild,
   toggleInventory: dialogs.toggleInventory,
   toggleLogbook: logbook.toggleLogbook

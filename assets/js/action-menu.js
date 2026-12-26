@@ -11,7 +11,7 @@
     var {
       palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, workshops, parts, craftContext, refreshFishTrapVisual, nearFishTrap, fishTrapSpot,
       placeFishTrap, collectFishTrap, repairFishTrap, takeFishTrap, initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText, canAfford,
-      equipTool, nearCampfire, craftItem, PAN_NEEDED, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
+      equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
       pruneBranches, collect, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
       barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, takeMatChoice, cutBark, isGiantTree, chopTree, holeAgeDays, pitWaterAmount, digSpot,
       digBlockReason, digHole, pitSite, plantFruit, digForWater, fillInPit, openSleepMenu, drinkDirect, fillVessel
@@ -26,6 +26,18 @@
        it is, and number keys pick an enabled choice on desktop. */
     var choiceMenuIsOpen = false;
     var menuChoices = [];
+    /** Making one thing here as a choice, or what is missing for it. */
+    function recipeChoice(type) {
+      var option = InselAdventure.BirchRules.recipeOption(type, craftContext()), recipe = option.recipe, place = InselAdventure.Catalogs.places[option.reason];
+      var fuel = {}, desc;
+      if (option.fuel) fuel[option.fuel] = 1;
+      if (option.enabled) desc = InselAdventure.fillText(recipe.menu || recipe.desc, { fuel: costText(fuel), count: recipe.yield || 1 });
+      else if (place) desc = place.need + ".";
+      else if (option.reason === "fuel") desc = "Dafür brauchst du " + fuelText(recipe) + (recipe.fuelNote || "") + ".";
+      else if (option.reason === "material") desc = recipe.material || "Dir fehlt Material: " + costText(recipe.cost) + ".";
+      else desc = InselAdventure.fillText(ITEMS[recipe.requiresItem].missing, { name: recipe.label });
+      return { icon: ICONS[type], title: recipe.title, desc: desc, enabled: option.enabled, run: function () { craftItem(type); } };
+    }
     function choiceMenuOpen() { return choiceMenuIsOpen; }
     /** at: the place to look at; fill(wrap) sets title and text and adds the choices. */
     function openChoiceMenu(at, fill) {
@@ -129,107 +141,21 @@
         list.push({ icon: ICONS.hammer, title: partName(hit.piece) + " bearbeiten", desc: "Mit dem Hammer ausbauen oder abreißen.", enabled: true, run: function () { openPartMenu(hit); } });
       }
       if (nearCampfire()) {
-        var glueOption = InselAdventure.BirchRules.recipeOption("birchGlue", {
-          inv: S.inv, nearFire: true
-        });
         InselAdventure.CookRules.possible(S.inv).forEach(function (type) {
           var inPan = InselAdventure.CookRules.needsPan(type), able = !inPan || S.inv.pan > 0, dish = InselAdventure.Catalogs.recipes[type];
           list.push({ icon: ICONS[type], title: dish.title,
             desc: able ? Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", ") + (dish.yield ? " für " + dish.yield + " Portionen" : "") + " · Hunger +" + InselAdventure.CookRules.hunger(type) + "."
-              : PAN_NEEDED,
+              : ITEMS.pan.missing,
             enabled: able, run: function () { craftItem(type); } });
         });
-        list.push({ icon: ICONS.bread, title: "Brot backen", desc: S.inv.flour >= 2 ? "Aus 2 Mehl über dem Feuer." : "Dafür brauchst du 2 Mehl (je 3 Körner — Taste B, Versorgung).",
-          enabled: S.inv.flour >= 2, run: function () { craftItem("bread"); } });
-        list.push({ icon: ICONS.birchGlue, title: "Birkenkleber herstellen",
-          desc: glueOption.enabled
-            ? "2 Birkenrinde im Tongefäß über dem Feuer ausschmelzen."
-            : glueOption.reason === "vessel"
-              ? "Dafür brauchst du ein Tongefäß (3 Lehm — Taste B, Versorgung)."
-              : "Dafür brauchst du 2 Birkenrinde von einer Birke (Messer, Taste 5).",
-          enabled: true,
-          run: function () { openBuildTab("supplies"); } });
+        list.push(recipeChoice("bread"));
+        /* Glue is not made at once: the page of the book shows what it is for. */
+        list.push(Object.assign(recipeChoice("birchGlue"), { enabled: true, run: function () { openBuildTab("supplies"); } }));
       }
-      if (workshops.near("furnace")) {
-        var brickOption = InselAdventure.BirchRules.recipeOption("brick", {
-          inv: S.inv, nearFurnace: true
-        });
-        list.push({ icon: ICONS.brick, title: "Ziegel brennen",
-          desc: brickOption.enabled
-            ? "2 Lehm mit " + (brickOption.fuel === "coal" ? "1 Kohle" : "1 Holz") +
-              " im Schmelzofen zu 2 Ziegeln brennen."
-            : brickOption.reason === "fuel"
-              ? "Dafür brauchst du 1 Holz oder 1 Kohle als Brennstoff."
-              : "Dafür brauchst du 2 Lehm (beim Graben nahe Fluss oder See).",
-          enabled: brickOption.enabled,
-          run: function () { craftItem("brick"); } });
-      }
-      if (workshops.near("kiln")) {
-        var charcoalOption = InselAdventure.BirchRules.recipeOption("charcoal", {
-          inv: S.inv, nearKiln: true
-        });
-        list.push({ icon: ICONS.charcoal, title: "Holzkohle köhlern",
-          desc: charcoalOption.enabled
-            ? "3 Holz im Meiler zu 2 Holzkohle verkohlen lassen."
-            : "Dafür brauchst du 3 Holz.",
-          enabled: charcoalOption.enabled,
-          run: function () { craftItem("charcoal"); } });
-      }
-      if (workshops.near("forge")) {
-        ["ironBar", "copperBar", "metalParts", "pan"].forEach(function (type) {
-          var forgeOption = InselAdventure.BirchRules.recipeOption(type, {
-            inv: S.inv, nearForge: true
-          });
-          list.push({ icon: ICONS[type],
-            title: InselAdventure.Catalogs.recipes[type].label +
-              (type === "metalParts" || type === "pan" ? " schmieden" : " schmelzen"),
-            desc: forgeOption.enabled
-              ? InselAdventure.Catalogs.recipes[type].desc
-              : forgeOption.reason === "fuel"
-                ? "Dafür brauchst du 1 Holzkohle oder 1 Kohle — Holz wird nicht heiß genug."
-                : "Dir fehlt Material: " + costText(InselAdventure.Catalogs.recipes[type].cost) + ".",
-            enabled: forgeOption.enabled,
-            run: function () { craftItem(type); } });
-        });
-      }
-      if (workshops.near("smokehouse")) {
-        ["smokedFish", "smokedMeat", "smokedCrab"].forEach(function (type) {
-          var smokeOption = InselAdventure.BirchRules.recipeOption(type, {
-            inv: S.inv, nearSmokehouse: true
-          });
-          list.push({ icon: ICONS[type],
-            title: InselAdventure.Catalogs.recipes[type].label + " räuchern",
-            desc: smokeOption.enabled
-              ? InselAdventure.Catalogs.recipes[type].desc
-              : smokeOption.reason === "fuel"
-                ? "Dafür brauchst du 1 Holz oder 1 Holzkohle für den Rauch."
-                : "Dir fehlt Material: " + costText(InselAdventure.Catalogs.recipes[type].cost) + ".",
-            enabled: smokeOption.enabled,
-            run: function () { craftItem(type); } });
-        });
-      }
-      if (workshops.near("saltPan")) {
-        var saltOption = InselAdventure.BirchRules.recipeOption("salt", craftContext());
-        list.push({ icon: ICONS.salt, title: "Salz sieden",
-          desc: saltOption.enabled
-            ? "Meerwasser mit " + (saltOption.fuel === "charcoal" ? "1 Holzkohle" : "1 Holz") +
-              " in der Pfanne zu 2 Salz einkochen."
-            : saltOption.reason === "sea"
-              ? "Hier gibt es kein Meerwasser — die Pfanne muss nahe am Meer stehen."
-              : "Dafür brauchst du 1 Holz oder 1 Holzkohle zum Einkochen.",
-          enabled: saltOption.enabled,
-          run: function () { craftItem("salt"); } });
-        ["saltedFish", "saltedMeat"].forEach(function (type) {
-          var saltedOption = InselAdventure.BirchRules.recipeOption(type, { inv: S.inv });
-          list.push({ icon: ICONS[type],
-            title: InselAdventure.Catalogs.recipes[type].label + " herstellen",
-            desc: saltedOption.enabled
-              ? InselAdventure.Catalogs.recipes[type].desc
-              : "Dir fehlt Material: " + costText(InselAdventure.Catalogs.recipes[type].cost) + ".",
-            enabled: saltedOption.enabled,
-            run: function () { craftItem(type); } });
-        });
-      }
+      workshops.KINDS.filter(workshops.near).forEach(function (kind) {
+        workshops.TABLE[kind].makes.forEach(function (type) { list.push(recipeChoice(type)); });
+      });
+      if (workshops.near("saltPan")) list.push(recipeChoice("saltedFish"), recipeChoice("saltedMeat"));
       var trapHere = nearFishTrap();
       if (trapHere) {
         InselAdventure.FishTrapRules.advance(trapHere, absHours());

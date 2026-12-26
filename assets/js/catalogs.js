@@ -47,10 +47,17 @@
       buildings: buildings,
       buildOrder: pick(buildings, function (building) { return !building.old; }),
       workshops: Object.freeze(data.workshops),
+      /* Words about being at a fire or workshop, and those every recipe may use. */
+      places: Object.freeze(texts.places),
+      work: Object.freeze(texts.work),
       vesselCraftTime: data.vesselCraftTime
     });
   }
 
+  /** "{count} Fackeln fertig!" with { count: 2 }: the text with everything in braces filled in. */
+  InselAdventure.fillText = function (text, values) {
+    return text.replace(/\{(\w+)\}/g, function (all, name) { return values[name] == null ? all : values[name]; });
+  };
   InselAdventure.Catalogs = build(InselAdventure.GameData, InselAdventure.Languages.de);
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Catalogs;
 })(typeof window !== "undefined" ? window : globalThis);
