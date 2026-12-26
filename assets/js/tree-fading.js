@@ -98,7 +98,8 @@
     function addTreeFade(material, role) {
       role = role || "near";
       var uniform = { value: 1 };
-      material.userData.fadeUniform = uniform; material.userData.fadeRole = role;
+      material.userData.fadeUniform = uniform;
+      material.userData.lod = { role: role, near: TREE_LOD.near, far: TREE_LOD.far };
       var prevCompile = material.onBeforeCompile;
       var prevKey = material.customProgramCacheKey;
       material.onBeforeCompile = function (shader, renderer) {
@@ -152,7 +153,7 @@
             "  if (!(" + LOD_KEEP[role] + ")) discard; }",
             "#endif"
           ].join("\n"))
-          .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n#ifdef TREE_GHOST\ngl_FragColor.a = shown;\n#endif");
+          .replace("#include <normal_fragment_begin>", "#ifdef TREE_GHOST\ndiffuseColor.a = shown;   // only after the alpha test\n#endif\n#include <normal_fragment_begin>");
       };
       material.customProgramCacheKey = function () {
         return (prevKey ? prevKey.call(material) : "") + "+tree-fade-" + role;
@@ -333,10 +334,10 @@
     function drawGhosts() {
       ghosts.begin();
       fadedTrees.forEach(function (state) {
-        var near = state.list.some(function (p) { return p.mesh && p.mesh.material.userData.fadeRole === "near"; });
+        var near = state.list.some(function (p) { return p.mesh && p.mesh.material.userData.lod.role === "near"; });
         state.list.forEach(function (p, i) {
           var mesh = p.mesh;
-          if (state.now[i] === 1 || !mesh || !mesh.userData.fadeAttr || near && mesh.material.userData.fadeRole !== "near") return;
+          if (state.now[i] === 1 || !mesh || !mesh.userData.fadeAttr || near && mesh.material.userData.lod.role !== "near") return;
           ghosts.put(mesh.material, mesh.geometry, mesh.instanceMatrix.array, p.index * 16, mesh.instanceColor && mesh.instanceColor.array, p.index * 3, shownFade(mesh, state.now[i]));
         });
       });

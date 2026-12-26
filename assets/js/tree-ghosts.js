@@ -54,6 +54,7 @@
         mesh.instanceMatrix = matrix; mesh.instanceColor = colour;
         mesh.renderOrder = ORDER + pass * 0.1; mesh.receiveShadow = true;
         mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false;
+        mesh.userData.pool = null;   // webgpu-culling.js: not one of its trees
         self.scene.add(mesh);
         return mesh;
       });

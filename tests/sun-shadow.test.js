@@ -63,6 +63,7 @@ test("the map is copied before the moving things are added, and only when due", 
 test("shadows are sampled on the grid of the map, without noise from the screen", () => {
   const loaded = require("../assets/three.min.js"), THREE = loaded.Color ? loaded : globalThis.THREE;
   require("../assets/js/core.js");
+  require("../assets/js/webgpu-start.js");
   require("../assets/js/atmosphere.js");
   globalThis.InselAdventure.Atmosphere.install(THREE);
   const chunk = THREE.ShaderChunk.shadowmap_pars_fragment, sun = chunk.slice(chunk.indexOf("float getShadow("), chunk.indexOf("return mix( 1.0, shadow"));

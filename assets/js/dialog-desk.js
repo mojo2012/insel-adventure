@@ -95,6 +95,15 @@
       });
       $("qualityNow").textContent = "Gerade aktiv: " + QUALITY_LABELS[atmosphere.quality] +
         (gameSettings.quality === "auto" ? " (wird automatisch angepasst)" : " (fest eingestellt)") + ".";
+      var active = InselAdventure.WebGpu.active ? "webgpu" : "webgl";
+      document.querySelectorAll("#rendererRow .qualityBtn").forEach(function (btn) {
+        var id = btn.getAttribute("data-renderer");
+        btn.setAttribute("aria-pressed", id === active ? "true" : "false");
+        btn.disabled = id === "webgpu" && !InselAdventure.WebGpu.possible;
+      });
+      $("rendererNote").textContent = !InselAdventure.WebGpu.possible ? "WebGPU geht in diesem Browser oder auf diesem Gerät nicht."
+        : "WebGPU ist neu und noch im Test. Beim Umschalten wird gespeichert und das Spiel neu geladen." +
+          (game.session && game.session.mp && game.session.mp.role === "host" ? " Dein Raum wird dabei geschlossen." : "");
       var list = $("keyBindList");
       list.textContent = "";
       var group = null;
@@ -154,6 +163,17 @@
       renderSettings();
       game.hud.toast("Grafikqualität: " + QUALITY_LABELS[choice] +
         (choice === "auto" ? " (gerade " + QUALITY_LABELS[atmosphere.quality] + ")" : "") + ".");
+    }
+    /** The other renderer needs a fresh page: save, load again and go on at the same spot. */
+    function switchRenderer(choice) {
+      if (game.leavingPage || choice === (InselAdventure.WebGpu.active ? "webgpu" : "webgl")) return;
+      var guest = !!(game.session && game.session.mp && game.session.mp.role === "guest");
+      if (S.mode !== "menu" && !game.saving.saveGame("action") && !guest) return;   // not saved: the toast says why
+      gameSettings.renderer = choice;
+      var stored = saveSettings();
+      game.leavingPage = true;
+      game.showLoading(8, "Die Insel wird mit " + (choice === "webgpu" ? "WebGPU" : "WebGL") + " geladen …");
+      InselAdventure.WebGpu.change(choice, stored, S.mode === "playing" && !guest);   // a guest joins again by the address
     }
     function captureBinding(code) {
       var id = bindingCapture;
@@ -225,6 +245,9 @@
     });
     document.querySelectorAll("#qualityRow .qualityBtn").forEach(function (btn) {
       btn.addEventListener("click", function () { applyQuality(btn.getAttribute("data-quality")); });
+    });
+    document.querySelectorAll("#rendererRow .qualityBtn").forEach(function (btn) {
+      btn.addEventListener("click", function () { switchRenderer(btn.getAttribute("data-renderer")); });
     });
     $("btnKeysReset").addEventListener("click", function () {
       gameSettings.bindings = InselAdventure.GameSettings.defaults();

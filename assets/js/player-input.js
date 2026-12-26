@@ -14,7 +14,7 @@
       costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint, teleportTo,
       refreshHUD, bowAim, bowDrawing, cancelBowDraw,
       canAim, startAim, releaseClick, workAct, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
-      MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, openRestartDialog,
+      MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, togglePerf, openRestartDialog,
       closeRestartDialog, vesselAction, toggleRest, standUp
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -66,6 +66,11 @@
       if (e.key === "?") { toggleHelp(true); return; }
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) e.preventDefault();
       if (e.repeat) return;
+      /* For testing: the plate with the frame times - unless P has been given to an action. */
+      if (e.code === "KeyP" && e.shiftKey && !InselAdventure.GameSettings.ACTIONS.some(function (a) { return isBound(a.id, "KeyP"); })) {
+        togglePerf();
+        return;
+      }
       keys[e.code] = true;
       /* Moving by keys alone autofocuses; while the mouse is captured
          the keys are half of mouse steering and change nothing. */

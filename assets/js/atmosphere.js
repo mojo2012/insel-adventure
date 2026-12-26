@@ -143,19 +143,36 @@
   ].join("\n");
   var SHADOW_GLSL = [
     "vec2 spot = shadowCoord.xy;",
+    "#ifndef WEBGPU",
+    "#define closeMap shadowMap",
+    "float closeTexel = texelSize.x;",
     "/* The corner with the enlarged player is no part of the island. */",
-    "if ( max( spot.x, spot.y ) < uClose.w + 0.002 ) shadow = 1.0;",
-    "else if ( shadowRadius > 0.0 && gl_FragCoord.w > 0.0286 ) {",
+    "if ( max( spot.x, spot.y ) < uClose.w + 0.002 ) shadow = 1.0; else",
+    "#else",
+    "float closeTexel = 1.0 / 512.0;",
+    "#endif",
+    "if ( shadowRadius > 0.0 && gl_FragCoord.w > 0.0286 ) {",
     "  float lift = shadowCoord.z - 0.008; vec2 o = vec2( 1.5, -1.5 ) * texelSize.x;",
     "  float high = texture( shadowMap, vec3( spot + o.xx, lift ) ) + texture( shadowMap, vec3( spot + o.xy, lift ) ) + texture( shadowMap, vec3( spot + o.yx, lift ) ) + texture( shadowMap, vec3( spot + o.yy, lift ) );",
     "  shadow = softShadow( shadowMap, spot, shadowCoord.z, ( 0.9 + 1.2 * ( 1.0 - high * 0.25 ) ) * texelSize.x );",
     "} else shadow = plainShadow( shadowMap, spot, shadowCoord.z, shadowMapSize );",
     "if ( uClose.w > 0.0 ) {",
     "  vec2 near = ( spot - uClose.xy ) / uClose.z;",
-    "  if ( min( near.x, near.y ) > 0.01 && max( near.x, near.y ) < 0.99 ) shadow = min( shadow, softShadow( shadowMap, near * uClose.w, shadowCoord.z, 1.4 * texelSize.x ) );",
+    "  if ( min( near.x, near.y ) > 0.01 && max( near.x, near.y ) < 0.99 ) shadow = min( shadow, softShadow( closeMap, near * uClose.w, shadowCoord.z, 1.4 * closeTexel ) );",
     "}"].join("\n");
 
+  /* What haze, wetness and the lights without lamps need; every material knows them, on WebGL and WebGPU. */
+  var AIR_UNIFORMS = { uAtmos: { value: atmos }, uWeather: { value: weather }, uCave: { value: cave }, uTorch: { value: torch }, uEmber: { value: embers } };
+  var AIR_GLSL = "uniform vec4 uWeather;\nuniform vec4 uCave[3];\nuniform vec4 uTorch;\nuniform vec4 uEmber[3];\n";
+
   function install(THREE) {
+    if (InselAdventure.WebGpu.active) {
+      InselAdventure.WebGpuMaterials.install(THREE, InselAdventure.WebGpu.renderer, {
+        uniforms: Object.assign({ uShare: { value: share } }, AIR_UNIFORMS), air: AIR_GLSL,
+        haze: HAZE_GLSL, wet: WET_GLSL, cave: CAVE_GLSL
+      });
+      return;
+    }
     var chunk = THREE.ShaderChunk;
     /* Only the first getShadow, the one for directional lights with PCF. */
     chunk.shadowmap_pars_fragment = chunk.shadowmap_pars_fragment.replace(
@@ -166,7 +183,7 @@
     THREE.ShaderLib.points.vertexShader = THREE.ShaderLib.points.vertexShader.replace("uniform float size;", "uniform float size;\nuniform float uShare[1];").replace("gl_PointSize = size;", "gl_PointSize = size * uShare[0];");
     chunk.fog_pars_vertex = "#ifdef USE_FOG\n  varying vec3 vFogView;\n#endif";
     chunk.fog_vertex = "#ifdef USE_FOG\n  vFogView = mvPosition.xyz;\n#endif";
-    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n  uniform vec4 uCave[3];\n  uniform vec4 uTorch;\n  uniform vec4 uEmber[3];\n" + HAZE_GLSL + "\n#endif";
+    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n" + AIR_GLSL + HAZE_GLSL + "\n#endif";
     /* Haze belongs to the light in the scene, so it goes before tone mapping. */
     chunk.fog_fragment = "";
     chunk.tonemapping_fragment = [
@@ -181,22 +198,14 @@
     chunk.tonemapping_pars_fragment = chunk.tonemapping_pars_fragment.replace(
       /vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{\s*return color;\s*\}/,
       GRADE_GLSL + "\nvec3 CustomToneMapping(vec3 color) { return filmGrade(color * toneMappingExposure); }");
-    THREE.UniformsLib.fog.uAtmos = { value: atmos };
-    THREE.UniformsLib.fog.uWeather = { value: weather };
-    THREE.UniformsLib.fog.uCave = { value: cave };
-    THREE.UniformsLib.fog.uTorch = { value: torch };
-    THREE.UniformsLib.fog.uEmber = { value: embers };
+    Object.assign(THREE.UniformsLib.fog, AIR_UNIFORMS);
     THREE.UniformsLib.fog.uClose = { value: close };
     chunk.lights_physical_fragment = WET_GLSL.replace("WET_GLOSS", "roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.34), soaked * 0.75);") + chunk.lights_physical_fragment;
     chunk.lights_lambert_fragment = WET_GLSL.replace("WET_GLOSS", "") + chunk.lights_lambert_fragment;
     chunk.lights_fragment_end += "\n" + CAVE_GLSL;
     Object.keys(THREE.ShaderLib).forEach(function (key) {
-      THREE.ShaderLib[key].uniforms.uCave = { value: cave };
-      THREE.ShaderLib[key].uniforms.uTorch = { value: torch };
-      THREE.ShaderLib[key].uniforms.uEmber = { value: embers };
+      Object.assign(THREE.ShaderLib[key].uniforms, AIR_UNIFORMS);
       THREE.ShaderLib[key].uniforms.uClose = { value: close };
-      THREE.ShaderLib[key].uniforms.uAtmos = { value: atmos };
-      THREE.ShaderLib[key].uniforms.uWeather = { value: weather };
     });
   }
 
@@ -276,12 +285,19 @@
   var FULLSCREEN_VERTEX = "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
   var VIEW_POS = [
     "uniform sampler2D tDepth; uniform mat4 uInvProj;",
+    "float ndcDepth(float d) {",
+    "#ifdef WEBGPU",
+    "  return d;",
+    "#else",
+    "  return d * 2.0 - 1.0;",
+    "#endif",
+    "}",
     "vec3 viewPos(vec2 uv) {",
     "  /* The depth belongs to the middle of its texel: taking it for the point",
     "     beside it darkens slanted surfaces in stripes. */",
     "  vec2 size = vec2(textureSize(tDepth, 0));",
     "  uv = (floor(uv * size) + 0.5) / size;",
-    "  vec4 p = uInvProj * vec4(vec3(uv, texture2D(tDepth, uv).x) * 2.0 - 1.0, 1.0);",
+    "  vec4 p = uInvProj * vec4(uv * 2.0 - 1.0, ndcDepth(texture2D(tDepth, uv).x), 1.0);",
     "  return p.xyz / p.w;",
     "}"].join("\n");
   var AO_FRAGMENT = [
@@ -416,6 +432,8 @@
   /* On the lowest level distance ends here in a veil of haze, and nothing beyond is drawn. */
   var VEIL_SIGHT = 850;
 
+  function isVisible(object) { return object.visible; }
+
   /**
    * options: { quality: "low"|"medium"|"high", fixedQuality, radius }.
    * A FrameGovernor lowers the resolution when frames stay slow, and with fixedQuality false the level too.
@@ -446,9 +464,18 @@
       this.c1 = new THREE.Color();
       this.c2 = new THREE.Color();
 
-      renderer.toneMapping = THREE.CustomToneMapping;
+      /** Drawing with WebGPU, see webgpu-materials.js. */
+      this.gpu = InselAdventure.WebGpu.active;
+      if (this.gpu) {
+        /* The last pass writes finished colours, at every quality level. */
+        renderer.toneMapping = THREE.NoToneMapping;
+        renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+        scene.fogNode = InselAdventure.WebGpuMaterials.haze(THREE);
+      } else {
+        renderer.toneMapping = THREE.CustomToneMapping;
+        scene.fog = new THREE.Fog(0xffffff, 1, 2);   // enables haze; values live in uAtmos
+      }
       renderer.toneMappingExposure = 1.0;
-      scene.fog = new THREE.Fog(0xffffff, 1, 2);   // enables haze; values live in uAtmos
 
       this.hemi = new THREE.HemisphereLight(0xffffff, 0x8f8468, 1);
       scene.add(this.hemi);
@@ -465,12 +492,15 @@
       sun.shadow.normalBias = 0.045;
       this.moon = new THREE.DirectionalLight(0x86a4dc, 0);
       scene.add(sun, sun.target, this.moon, this.moon.target);
+      if (this.gpu) InselAdventure.WebGpuMaterials.light(sun);
       this.shadowRadius = sun.shadow.radius;
       /** Textures of the ground and the rock, the dearest things in the picture; see setSurfaces. */
       this.surfaces = [];
       this.applyDetail();
       /** Draws the shadow map of the sun, see sun-shadow.js. */
-      this.shadow = new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
+      this.shadow = this.gpu ? new InselAdventure.WebGpuShadow(THREE, renderer, scene, sun, close, { helpers: SHADOW_HELPERS, shadow: SHADOW_GLSL }) : new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
+      this.culling = this.gpu ? new InselAdventure.WebGpuCulling(THREE, renderer) : null;
+      this.steady = this.gpu ? new InselAdventure.WebGpuSteady(THREE, renderer, scene) : null;
       this.order = new InselAdventure.DrawOrder(THREE, renderer);
       this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
@@ -587,7 +617,7 @@
       this.aim(this.shadow.wanted.position, this.shadow.wanted.target, this.shadowDir, 0.04, x, y, z, this.shadowAnchor);
       this.aim(this.moon.position, this.moon.target.position, this.moonDir, 0.05, x, y, z);
       this.moon.target.updateMatrixWorld();
-      if (this.quality !== "low" && (Math.abs(hour - this.envHour) > 0.4 || Math.abs(this.uniforms.uCover.value - this.envCover) > 0.12)) {
+      if (this.gpu && !this.envTarget || this.quality !== "low" && (Math.abs(hour - this.envHour) > 0.4 || Math.abs(this.uniforms.uCover.value - this.envCover) > 0.12)) {
         this.envHour = hour;
         this.envCover = this.uniforms.uCover.value;
         this.refreshEnvironment();
@@ -615,12 +645,13 @@
     /** Sky reflection for metal, leather and skin (standard materials). */
     refreshEnvironment() {
       if (!this.pmrem) this.pmrem = new this.THREE.PMREMGenerator(this.renderer);
-      var old = this.envTarget;
+      /* On WebGPU always into the same texture: another one would make Three.js write every shader anew. */
+      var old = this.gpu ? null : this.envTarget;
       this.uniforms.uDiscs.value = 0;
-      this.envTarget = this.pmrem.fromScene(this.envScene, 0, 0.1, 100);
+      this.envTarget = this.pmrem.fromScene(this.envScene, 0, 0.1, 100, this.gpu ? { renderTarget: this.envTarget } : undefined);
       this.uniforms.uDiscs.value = 1;
       this.scene.environment = this.envTarget.texture;
-      this.scene.environmentIntensity = 0.45;
+      this.scene.environmentIntensity = this.quality === "low" ? 0 : 0.45;
       if (old) old.dispose();
     }
 
@@ -639,7 +670,7 @@
         }, extra));
       }
       if (!this.passes) this.createPasses();
-      if (this.quality === "low") {
+      if (this.direct) {
         /* Materials write finished colours here, as they do on the screen: that
            is what the flag means to Three.js, there is no headset involved. */
         this.targets = { w: w, h: h, scene: target(w, h, THREE.UnsignedByteType, { depthBuffer: true, samples: 2, colorSpace: THREE.SRGBColorSpace }), others: [] };
@@ -649,7 +680,7 @@
       }
       var high = this.quality === "high";
       /* Fine smoothing only where pixels are few; on dense screens it costs most and shows least. */
-      var smoothing = high && w * h < 2.2e6 ? 4 : 2;
+      var smoothing = this.gpu || high && w * h < 2.2e6 ? 4 : 2;   // WebGPU knows only 4
       var depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
       var t = this.targets = { w: w, h: h,
         scene: target(w, h, THREE.HalfFloatType, { depthBuffer: true, depthTexture: depth, samples: smoothing }),
@@ -658,6 +689,7 @@
         shafts: target(w / 4, h / 4, THREE.UnsignedByteType),
         bloom: []
       };
+      t.scene.storeMultisampledColorBuffer = false;   // only the smoothed picture is needed again
       for (var i = 1; i <= 5; i++) t.bloom.push(target(w >> i, h >> i, THREE.HalfFloatType));
       t.graded = target(share[0] < 1 ? w : 1, share[0] < 1 ? h : 1, THREE.UnsignedByteType);
       t.others = [t.ao, t.aoSoft, t.shafts, t.graded].concat(t.bloom);
@@ -690,7 +722,7 @@
       this.quad.frustumCulled = false;
       this.quadScene = new THREE.Scene();
       this.quadScene.add(this.quad);
-      this.quadCamera = new THREE.Camera();
+      this.quadCamera = new THREE.OrthographicCamera();
     }
     disposeTargets() {
       var t = this.targets;
@@ -721,18 +753,38 @@
       return Math.min(veil, FOG_SIGHT / atmos[3] * Math.exp(Math.max(0, camera.position.y) / atmos[11] / 1.3));
     }
     render(camera) {
-      var far = camera.far;
+      var far = camera.far, all = this.scene.children;
       this.updateShadow();
-      this.order.update(this.scene.children, camera.position);
       camera.far = Math.min(far, this.sightRange(camera));
       if (camera.far !== far) camera.updateProjectionMatrix();
       this.sky.visible = !this.sheltered && camera.far !== DIVE_SIGHT;
-      this.renderPasses(camera);
+      /* Most of the island is hidden: for this picture the scene holds only the rest,
+         or every step would go through all of it, down to the last matrix. */
+      this.scene.children = all.filter(isVisible);
+      try {
+        this.order.update(this.scene.children, camera.position);
+        if (this.gpu) this.updateGpu(camera);
+        this.renderPasses(camera);
+      } finally { this.scene.children = all; }
+      if (this.gpu && this.targets) this.culling.after(camera, this.targets.scene.depthTexture, this.draw.bind(this));
       if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+    }
+    /** On low quality materials write finished colours, without a last pass. WebGPU always has that. */
+    get direct() { return this.quality === "low" && !this.gpu; }
+    /** What WebGPU has to know before the picture: matrices, shadow, what is hidden. */
+    updateGpu(camera) {
+      this.scene.matrixWorldAutoUpdate = false;
+      this.scene.updateMatrixWorld();
+      if (!camera.parent) camera.updateMatrixWorld();
+      this.steady.begin(camera);
+      this.culling.collect(this.scene.children);
+      this.shadow.update();
+      this.culling.before(camera);
     }
     renderPasses(camera) {
       var renderer = this.renderer;
-      if (this.quality === "low" && share[0] === 1) { this.disposeTargets(); renderer.render(this.scene, camera); return; }
+      var plain = this.plain || this.quality === "low";
+      if (this.direct && share[0] === 1) { this.disposeTargets(); renderer.render(this.scene, camera); return; }
       var size = this.drawnSize();
       if (!this.targets || this.targets.w !== size.x || this.targets.h !== size.y) {
         this.disposeTargets();
@@ -741,11 +793,11 @@
       var t = this.targets, p = this.passes, u, i;
       renderer.setRenderTarget(t.scene);
       renderer.render(this.scene, camera);
-      if (this.quality === "low") { this.enlarge(t.scene); return; }
+      if (this.direct) { this.enlarge(t.scene); return; }
       var autoClear = renderer.autoClear;
       renderer.autoClear = false;
       var depth = t.scene.depthTexture;
-      if (this.quality === "high" && !this.plain) {
+      if (this.quality === "high" && !plain) {
         u = p.ao.uniforms;
         u.tDepth.value = depth;
         u.uInvProj.value = camera.projectionMatrixInverse;
@@ -760,7 +812,7 @@
       /* Shafts only while the sun is in or near the picture. */
       var sun = this.tmp.copy(this.sunDir).transformDirection(camera.matrixWorldInverse);
       var facing = -sun.z, shaft = 0;
-      if (facing > 0.15 && this.sunDir.y > -0.03 && !this.sheltered && !this.plain) {
+      if (facing > 0.15 && this.sunDir.y > -0.03 && !this.sheltered && !plain) {
         /* A closed cover lets no beam through. */
         shaft = Math.min(1, (facing - 0.15) * 2.5) * (1 - this.night) * this.beam;
       }
@@ -776,7 +828,7 @@
       } else shaft = 0;
       /* Bloom: blur by walking down and back up the size chain. */
       var from = t.scene.texture, fw = t.w, fh = t.h;
-      for (i = 0; i < t.bloom.length && !this.plain; i++) {
+      for (i = 0; i < t.bloom.length && !plain; i++) {
         u = p.down.uniforms;
         u.tMap.value = from;
         u.uTexel.value.set(0.5 / fw, 0.5 / fh);
@@ -784,7 +836,7 @@
         this.draw(p.down, t.bloom[i]);
         from = t.bloom[i].texture; fw = t.bloom[i].width; fh = t.bloom[i].height;
       }
-      for (i = t.bloom.length - 1; i > 0 && !this.plain; i--) {
+      for (i = t.bloom.length - 1; i > 0 && !plain; i--) {
         u = p.up.uniforms;
         u.tMap.value = t.bloom[i].texture;
         u.uTexel.value.set(1 / t.bloom[i].width, 1 / t.bloom[i].height);
@@ -799,8 +851,8 @@
       u.tBloom.value = t.bloom[0].texture;
       u.tShafts.value = t.shafts.texture;
       u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
-      u.uAoOn.value = this.quality === "high" && !this.plain ? 1 : 0;
-      u.uBloom.value = this.plain ? 0 : BLOOM;
+      u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
+      u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
       u.uExposure.value = renderer.toneMappingExposure * (1 + 0.38 * this.canopy);
       if (share[0] < 1) { this.draw(p.final, t.graded); this.enlarge(t.graded); } else this.draw(p.final, null);
@@ -838,6 +890,7 @@
       this.surfaces.forEach(function (texture) {
         if (texture.anisotropy === most) return;
         texture.anisotropy = most;
+        if (renderer.isWebGPURenderer) { InselAdventure.WebGpuSteady.resample(renderer, texture); return; }
         /* Already on the graphics card: change it there instead of sending it all again. */
         var gl = renderer.getContext(), more = renderer.extensions.get("EXT_texture_filter_anisotropic"), there = renderer.properties.get(texture).__webglTexture;
         if (!there || !more) return;
@@ -858,7 +911,8 @@
       this.applyDetail();
       this.disposeTargets();
       if (level === "low") {
-        this.scene.environment = null;
+        /* WebGPU keeps it and turns it dark, or all shaders would be written anew. */
+        if (this.gpu) this.scene.environmentIntensity = 0; else this.scene.environment = null;
       } else this.envHour = -99;
       var detail = skyDetail(level);
       if (this.sky.material.defines.OCTAVES !== detail.OCTAVES) {

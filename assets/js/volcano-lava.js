@@ -162,10 +162,10 @@
           "float lavaGlow = lavaSeam * smoothstep(0.02, 0.45, vLava.z) * (0.9 + 0.1 * sin(uLavaTime * 0.9 + vLava.x * 0.3));",
           "diffuseColor.rgb *= 0.55 + 0.9 * lavaNoise(lavaAt * 9.0 + lavaTurn * 3.0);"
         ].join("\n"))
-        .replace("#include <emissivemap_fragment>", [
-          "#include <emissivemap_fragment>",
-          "totalEmissiveRadiance += mix(vec3(0.05, 0.006, 0.001) * vLava.z, vec3(1.3, 0.17, 0.010), smoothstep(0.05, 0.6, lavaGlow));",
-          "totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(2.1, 0.58, 0.05), smoothstep(0.6, 1.0, lavaGlow));"
+        .replace("#include <opaque_fragment>", [
+          "vec3 lavaLight = mix(vec3(0.05, 0.006, 0.001) * vLava.z, vec3(1.3, 0.17, 0.010), smoothstep(0.05, 0.6, lavaGlow));",
+          "outgoingLight += mix(lavaLight, vec3(2.1, 0.58, 0.05), smoothstep(0.6, 1.0, lavaGlow));",
+          "#include <opaque_fragment>"
         ].join("\n"));
     };
     material.customProgramCacheKey = function () { return "volcano-lava-" + !!flows; };
