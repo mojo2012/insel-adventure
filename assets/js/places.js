@@ -11,6 +11,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
   var Parts = InselAdventure.PlaceParts;
+  /* The drawn rock is coarser than the cave's formula: a camera closer than this looks through it. */
+  var CLEAR = 0.32;
   var CaveField = InselAdventure.Interiors.CaveField, SolidBoxes = InselAdventure.Interiors.SolidBoxes, RelicLog = InselAdventure.RelicLog;
 
   var CAVES = ["", "crack", "tomb", "pool"];   // plan by index of the hidden caves
@@ -508,11 +510,14 @@
         var roof = boxes.ceilingAt(x, z, y + 1);
         return roof !== null ? { roof: roof } : null;
       },
+      /** Where the eyes of somebody standing at (px, pz) can be: clear of the rock of a cave. */
+      eyesAt: function (at, px, pz, feet) {
+        var cave = api.caveAt(px, pz, feet);
+        return cave ? cave.field.keepOff(at.x, at.y, at.z, CLEAR) : at;
+      },
       /** How far a camera may go from a point along a direction. */
       sight: function (x, y, z, dx, dy, dz, distance) {
         var near = caves.filter(function (c) { return c.field.near(x, z, distance) && Math.abs(y - c.place.h) < 16; });
-        /* The drawn rock is coarser than the cave's formula: closer than this the picture cuts through it. */
-        var CLEAR = 0.32;
         for (var d = 0.4; d < distance; d += 0.2) {
           var px = x + dx * d, py = y + dy * d, pz = z + dz * d;
           if (!boxes.open(px, py, pz, 0.12)) return d - 0.3;

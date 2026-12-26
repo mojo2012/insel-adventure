@@ -240,6 +240,22 @@
       }
       return this.toWorld(l.x, l.z);
     }
+    /** Moves a point with a height out of the rock until it has a margin; walls lean in overhead. */
+    keepOff(x, y, z, margin) {
+      var l = this.toLocal(x, z), h = y - this.place.h, e = 0.12;
+      if (l.z > 0.5) return { x: x, y: y, z: z };
+      for (var i = 0; i < 8; i++) {
+        h = Math.max(h, this.floorLocal(l.x, l.z) + margin);
+        var d = this.wallLocal(l.x, h, l.z) + margin;
+        if (d <= 0) break;
+        var gx = this.wallLocal(l.x + e, h, l.z) - this.wallLocal(l.x - e, h, l.z), gy = this.wallLocal(l.x, h + e, l.z) - this.wallLocal(l.x, h - e, l.z), gz = this.wallLocal(l.x, h, l.z + e) - this.wallLocal(l.x, h, l.z - e);
+        var g = Math.hypot(gx, gy, gz) || 1;
+        d = Math.min(d + 0.01, 0.3);
+        l.x -= gx / g * d; h -= gy / g * d; l.z -= gz / g * d;
+      }
+      var at = this.toWorld(l.x, l.z);
+      return { x: at.x, y: h + this.place.h, z: at.z };
+    }
     /** Is a camera at this point free of rock? */
     open(x, y, z, margin) {
       var l = this.toLocal(x, z), h = y - this.place.h;

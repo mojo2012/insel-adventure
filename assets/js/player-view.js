@@ -111,8 +111,8 @@
       followHead(dt);
       var share = smooth(0, 1, ownEyes.share), flat = Math.cos(S.pitch);
       var stride = S.grounded && !S.resting && S.speedNow > 0.1 && !reducedMotion ? Math.sin(tNow * 9) * 0.02 : 0, ahead = 0.07 + 0.17 * Math.max(0, Math.sin(S.pitch));   // looking down past the chest
-      camera.position.set(lerp(camera.position.x, S.px + headAt.x - Math.sin(S.yaw) * ahead, share), lerp(camera.position.y, S.py + headAt.y + stride, share),
-        lerp(camera.position.z, S.pz + headAt.z - Math.cos(S.yaw) * ahead, share));
+      var eyes = places.eyesAt({ x: S.px + headAt.x - Math.sin(S.yaw) * ahead, y: S.py + headAt.y + stride, z: S.pz + headAt.z - Math.cos(S.yaw) * ahead }, S.px, S.pz, S.py);
+      camera.position.set(lerp(camera.position.x, eyes.x, share), lerp(camera.position.y, eyes.y, share), lerp(camera.position.z, eyes.z, share));
       camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);
       if (camera.near !== 0.12) { camera.near = 0.12; camera.updateProjectionMatrix(); }
       /* One sees one's own arms and body, but not on the way through the back;

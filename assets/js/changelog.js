@@ -14,7 +14,7 @@
 
   var ENTRIES = [
     { tag: "Behoben", title: "Höhlen sind dicht",
-      text: "Unter dem Höhlensee, im Feuertempel und in der großen Mine fehlten Stücke vom Boden, und nahe an der Wand konnte die Kamera durch den Fels schauen. Beides ist behoben." },
+      text: "Unter dem Höhlensee, im Feuertempel und in der großen Mine fehlten Stücke vom Boden, und wer nahe an die Wand ging, schaute durch den Fels nach draußen. Beides ist behoben." },
     { tag: "Verbessert", title: "Schwammerl in den Höhlen",
       text: "Die Schwammerl in den Höhlen leuchten nicht mehr hellblau. Sie haben jetzt braune Hüte und helle Stiele, und glimmen nur ganz schwach grün, am meisten an der Unterseite. Auch die Kristalle am Höhlensee schimmern nur noch leicht." },
     { tag: "Behoben", title: "Der Sonnentempel ist massiv",

@@ -113,3 +113,20 @@ test("the floor of a cave is drawn whole, also under water and lava", () => {
     assert.equal(open.length, 0, id);
   }
 });
+
+test("eyes near a cave wall are kept out of the rock", () => {
+  const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+  terrain.places.open();
+  const place = terrain.places.list.find(p => p.id === "cave1");
+  const field = new CaveField(place, plans(place), (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
+  for (let i = 0; i < 80; i++) {
+    /* Pressed against the wall, the way a body is, and leaning on. */
+    const a = i * 0.7, start = field.toWorld(-1 + Math.cos(a) * 3.6, -14 + Math.sin(a) * 3), y = field.floorAt(start.x, start.z, place.h - 1);
+    const body = y === null ? null : field.resolve(start.x, start.z, y, 0.42);
+    if (!body) continue;
+    const feet = field.toLocal(body.x, body.z), floor = field.floorLocal(feet.x, feet.z) + place.h;
+    const eyes = field.keepOff(body.x + Math.sin(a) * 0.24, floor + 1.62, body.z + Math.cos(a) * 0.24, 0.32), at = field.toLocal(eyes.x, eyes.z);
+    assert.ok(field.wallLocal(at.x, eyes.y - place.h, at.z) < -0.25, "spot " + i);
+    assert.ok(Math.hypot(eyes.x - body.x, eyes.z - body.z) < 0.9);
+  }
+});
