@@ -148,3 +148,11 @@ test("heat grows towards the lake and the streams, touching them is touch", () =
   assert.equal(beside(20).heat, 0, "far enough is safe");
   assert.equal(plan.heatAt(volcano.x + 600, volcano.z, 0).heat, 0);
 });
+
+test("no plant stays green anywhere on the lava one sees", () => {
+  for (const n of [0, 1]) {
+    const at = plan.stream(n).position;
+    for (let i = 0; i < at.length; i += 3) assert.ok(plan.scorched(at[i], at[i + 2]), "green at " + at[i] + "/" + at[i + 2]);
+  }
+  assert.equal(plan.scorched(volcano.x + volcano.r * 2, volcano.z + volcano.r * 2), false);
+});

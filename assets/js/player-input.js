@@ -435,6 +435,7 @@
       updateChunkVisibility(S.px, S.pz);
       refreshLocalGround(S.px, S.pz);
       refreshHUD();
+      standUp();
       toast("Weiter geht es auf der Insel!");
     });
     $("btnAgain").addEventListener("click", function () {

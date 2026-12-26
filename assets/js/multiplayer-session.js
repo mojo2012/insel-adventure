@@ -208,7 +208,8 @@
       return MP.encodeState({
         x: S.px, y: S.py, z: S.pz, face: S.face, speed: S.speedNow || 0,
         tool: S.tools.equipped, low: stance.low,
-        swim: S.swimming, dive: S.diving, rest: S.resting,
+        swim: S.swimming, dive: S.diving, rest: S.resting && !(game.restMove && game.restMove.walk),
+        bed: S.restingOn === "bed", lay: S.resting && game.restMove ? game.restMove.lay : 0,
         ground: S.grounded, skid: S.skid,
         act: bowDrawing() ? (bowAim.kind === "spear" ? "throw" : "shoot")
           : game.playerAction && game.playerAction.t > 0 ? game.playerAction.type : null,
@@ -329,7 +330,7 @@
             var c = Math.cos(s.face), n = Math.sin(s.face);
             return groundH(s.x + c * x + n * z, s.z - n * x + c * z) - s.y;
           },
-          rest: s.rest ? { t: 99, leaving: false, asleep: 0 } : null, low: s.low,
+          rest: s.rest ? { t: 99, leaving: false, asleep: s.lay === 1 ? 1 : 0, lay: s.lay || 0, on: s.bed ? "bed" : "ground" } : null, low: s.low,
           action: s.aim > 0.02
             ? { type: s.tool === "spear" ? "throw" : "shoot",
                 t: 0.15 + s.aim * 0.45, walk: 0 }

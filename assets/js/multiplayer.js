@@ -112,6 +112,7 @@
       tool: TOOLS.indexOf(state.tool) >= 0 ? state.tool : "hand",
       low: Math.round(num(state.low, 0, 0, 2) * 100) / 100,
       swim: !!state.swim, dive: !!state.dive, rest: !!state.rest,
+      bed: !!state.bed, lay: Math.round(num(state.lay, 0, 0, 1) * 100) / 100,
       ground: state.ground !== false,
       skid: SKIDS.indexOf(state.skid) >= 0 ? state.skid : null,
       act: typeof state.act === "string" ? state.act.slice(0, 24) : null,
@@ -343,6 +344,7 @@
             speed: a.s.speed + (b.s.speed - a.s.speed) * t,
             tool: b.s.tool, low: a.s.low + (b.s.low - a.s.low) * t,
             swim: b.s.swim, dive: b.s.dive, rest: b.s.rest,
+            bed: b.s.bed, lay: (a.s.lay || 0) + ((b.s.lay || 0) - (a.s.lay || 0)) * t,
             ground: b.s.ground, skid: b.s.skid, act: b.s.act,
             aim: (a.s.aim || 0) + ((b.s.aim || 0) - (a.s.aim || 0)) * t,
             pitch: (a.s.pitch || 0) + ((b.s.pitch || 0) - (a.s.pitch || 0)) * t

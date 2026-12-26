@@ -141,34 +141,42 @@
       plan = InselAdventure.SleepRules.plan(S, plan.id) || plan;
       var start = absHours();
       var crossedNight = InselAdventure.SleepRules.nightHours(start, plan.hours) > 0;
-      if (!S.resting) game.resting.sitDownAt(spot);
+      if (!S.resting || game.resting.restMove && game.resting.restMove.leaving) game.resting.sitDownAt(spot);
       S.sleeping = true;
-      /* Sit down and nod off before the picture fades. */
-      setTimeout(function () { if (S.sleeping) $("fade").classList.add("on"); }, 1700);
-      setTimeout(function () {
+      /* Lie down and nod off before the picture fades; a page in the background does not wait for that. */
+      var began = Date.now(), watch = setInterval(function () {
+        if (S.sleeping && !game.resting.noddedOff() && Date.now() - began < 12000) return;
+        clearInterval(watch);
         if (!S.sleeping) return;
-        InselAdventure.SleepRules.apply(S, plan, spot.kind, {
-          nearFire: !!crafting.nearCampfire() || places.log.has("heart"),
-          sheltered: spot.kind === "hut" || spot.kind === "house" ||
-            !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
-        });
-        advanceWorldForSleep(plan);
-        game.resting.standUp();
-        $("fade").classList.remove("on");
-        S.sleeping = false;
-        refreshHUD();
-        if (crossedNight && !isNight() && game.campfires.length && (game.huts.length || parts.hasRoof()) &&
-            !S.announced.won) {
-          winGame();
-        } else {
-          toast((S.hour >= 5 && S.hour < 10.5 ? "Guten Morgen! " : "") +
-            "Du hast " + formatSleepDuration(plan.hours) +
-            " geschlafen und wachst auf: Tag " + S.day + " · " +
-            InselAdventure.TimeSystem.seasonForDay(S.day) + ", " +
-            formatClock(S.hour) + " Uhr.");
-          game.saving.saveGame("action");
-        }
-      }, 3100);
+        $("fade").classList.add("on");
+        setTimeout(function () { wakeUp(spot, plan, crossedNight); }, 1400);
+      }, 60);
+    }
+    /** While the screen is dark the world moves on; then one gets up. */
+    function wakeUp(spot, plan, crossedNight) {
+      if (!S.sleeping) return;
+      InselAdventure.SleepRules.apply(S, plan, spot.kind, {
+        nearFire: !!crafting.nearCampfire() || places.log.has("heart"),
+        sheltered: spot.kind === "hut" || spot.kind === "house" ||
+          !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
+      });
+      advanceWorldForSleep(plan);
+      game.resting.settle();
+      game.resting.standUp();
+      $("fade").classList.remove("on");
+      S.sleeping = false;
+      refreshHUD();
+      if (crossedNight && !isNight() && game.campfires.length && (game.huts.length || parts.hasRoof()) &&
+          !S.announced.won) {
+        winGame();
+      } else {
+        toast((S.hour >= 5 && S.hour < 10.5 ? "Guten Morgen! " : "") +
+          "Du hast " + formatSleepDuration(plan.hours) +
+          " geschlafen und wachst auf: Tag " + S.day + " · " +
+          InselAdventure.TimeSystem.seasonForDay(S.day) + ", " +
+          formatClock(S.hour) + " Uhr.");
+        game.saving.saveGame("action");
+      }
     }
 
     return {

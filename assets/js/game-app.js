@@ -609,7 +609,7 @@ var shore = IA.ShorePlanting.create({
 var cliffs = IA.CragScenery.create(THREE, {
   lava: sights.lava, lerp, smooth, mulberry, get rng() { return rng; }, set rng(value) { rng = value; }, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG,
   terrainHeights, vnoise, riverInfo, coastDist, inLake, groundH, groundSlope, groundBaseY, siteTaken: ground.siteTaken, waterLook: waters.waterLook,
-  get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, instanceBatcher: instancing.instanceBatcher,
+  get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, qDir: instancing.qDir, limbWidth: shapes.limbWidth, instanceBatcher: instancing.instanceBatcher,
   writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, LEAF_COLS: planting.LEAF_COLS,
   PINE_COLS: planting.PINE_COLS, pick: planting.pick, moundAt: shapes.moundAt, rockWithin: instancing.rockWithin,
   treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, addLeafy: planting.addLeafy, addPine: planting.addPine,
@@ -885,7 +885,7 @@ function animalHomes() {
 var home = IA.HomeBuildings.create(THREE, {
   clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene,
   get softwareRenderer() { return softwareRenderer; }, atmosphere, mat, clad, photoScans, waterLook: waters.waterLook,
-  addCollider: instancing.addCollider, boulderMaterials: stones.boulderMaterials, builtStoneMaterial: stones.builtStoneMaterial,
+  addCollider: instancing.addCollider, collisionGrid: instancing.collisionGrid, boulderMaterials: stones.boulderMaterials, builtStoneMaterial: stones.builtStoneMaterial,
   bankedGroundH: meadow.bankedGroundH, wrecks: sights.wrecks, seaLife, raisedFloorAt: riverside.raisedFloorAt, stoneFloorAt: riverside.stoneFloorAt,
   controlHeading: aiming.controlHeading, softSprite, places, S, get campfires() { return campfires; }, get huts() { return huts; },
   get mats() { return mats; }, get beds() { return beds; }, get holes() { return holes; }, get wells() { return wells; },
@@ -1015,7 +1015,7 @@ var buildMenu = IA.BuildMenu.create({
   get sfx() { return sound.sfx; }, toggleBuild: (...args) => work.toggleBuild(...args)
 });
 var building = IA.PartBuilding.create({
-  scene, tire, forestStreamer: forest.forestStreamer, places, S, get mats() { return mats; }, get beds() { return beds; },
+  scene, tire, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, places, S, get mats() { return mats; }, get beds() { return beds; },
   get cabinets() { return cabinets; }, parts, BUILDINGS, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, ICONS: bag.ICONS, costText,
   canAfford, payCost, equipTool, crafting, toast: hud.toast, buildMenu, refreshHUD: hud.refreshHUD, get placing() { return placing; },
   get work() { return work; }, get felling() { return felling; }, get treeWork() { return treeWork; }, get pits() { return pits; },
@@ -1083,7 +1083,7 @@ var placing = IA.BuildPlacing.create({
   get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, workshops, parts, BUILDINGS, TOOLS,
   sfx: sound.sfx, costText, canAfford, payCost, equipTool, crafting, toast: hud.toast, buildMenu, stopPlacing: building.stopPlacing,
   refreshHUD: hud.refreshHUD, get work() { return work; }, get felling() { return felling; }, get pits() { return pits; },
-  get saving() { return saving; }
+  get saving() { return saving; }, get resting() { return resting; }
 });
 var work = IA.WorkMoves.create({
   terrain, S, parts, sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
@@ -1376,7 +1376,7 @@ function loseGame(reason) {
   if (S.mode !== "playing") return;
   S.mode = "over";
   input.mouseFollowsDialogs();
-  /* No restart from zero: wake at the nearest house, bed, mat or the starting beach; items and buildings remain. */
+  /* No restart from zero: wake in the nearest bed or on the nearest mat, else in a house or on the starting beach; items and buildings remain. */
   var wake = { x: SPAWN.x, z: SPAWN.z }, wakeName = "am Startstrand";
   var bestD = Infinity;
   huts.forEach(function (h) {
@@ -1390,18 +1390,17 @@ function loseGame(reason) {
   if (refuge && Math.hypot(refuge.x - S.px, refuge.z - S.pz) < bestD) {
     bestD = Math.hypot(refuge.x - S.px, refuge.z - S.pz); wake = refuge; wakeName = "in deinem Haus";
   }
-  beds.forEach(function (b) {
+  /* The bed in a house comes before its bare floor. */
+  var bedD = bestD + 8, bedSpot = null;
+  beds.concat(mats).forEach(function (b) {
     var d = Math.hypot(b.x - S.px, b.z - S.pz);
-    if (d < bestD) { bestD = d; wake = b; wakeName = "bei deinem Bett"; }
-  });
-  mats.forEach(function (m) {
-    var d = Math.hypot(m.x - S.px, m.z - S.pz);
-    if (d < bestD) { bestD = d; wake = m; wakeName = "bei deiner Matte"; }
+    if (d < bedD) { bedD = d; wake = b; bedSpot = { kind: b.kind, x: b.x, z: b.z, ref: b }; wakeName = b.kind === "bed" ? "in deinem Bett" : "auf deiner Matte"; }
   });
   S.px = wake.x; S.pz = wake.z;
   S.py = home.standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
   S.vy = 0; S.grounded = true;
   freeBody();
+  if (bedSpot) resting.wakeIn(bedSpot); else resting.freeFromBed();
   S.health = 60;
   S.hunger = Math.max(S.hunger, 45);
   S.thirst = Math.max(S.thirst, 45);
@@ -1641,7 +1640,8 @@ var saving = IA.SaveGame.create({
   showTrenches: pits.showTrenches, cleanupOverlappingPits: pits.cleanupOverlappingPits, resetGame, get leavingPage() { return leavingPage; },
   set leavingPage(value) { leavingPage = value; }, get input() { return input; }, get camDist() { return camDist; },
   set camDist(value) { camDist = value; }, get SWIM_ENTER_DEPTH() { return drinking.SWIM_ENTER_DEPTH; }, get climbing() { return climbing; },
-  get ownEyes() { return playerView.ownEyes; }, get session() { return session; }
+  get ownEyes() { return playerView.ownEyes; }, get session() { return session; },
+  get resting() { return resting; }
 });
 var restart = IA.RestartDialog.create({
   showLoading, hideLoading, loadStep, S, initAudio: sound.initAudio, closeOtherDialogs: dialogs.closeOtherDialogs,
@@ -1700,7 +1700,7 @@ var drinking = IA.Drinking.create({
   get resting() { return resting; }
 });
 var resting = IA.Resting.create({
-  clamp, lerp, smooth, groundH, groundSlope, S, parts, home, sfx: sound.sfx, toast: hud.toast, refreshHUD: hud.refreshHUD,
+  clamp, lerp, smooth, groundH, groundSlope, S, get beds() { return beds; }, parts, sameLevel, home, sfx: sound.sfx, toast: hud.toast, refreshHUD: hud.refreshHUD,
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; },
   nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }, get mineCart() { return mineCart; }, get movement() { return movement; }
 });
@@ -1756,7 +1756,7 @@ var lavaContact = IA.LavaContact.create(THREE, scene, {
         return { x: t.x, y: groundH(t.x, t.z), z: t.z, height: t.height || 8, r: t.collider && t.collider.r, felled: t.felled };
       });
       Object.values(forest.forestStreamer.chunks).forEach(function (chunk) { chunk.entries.forEach(function (t) { if (near(t)) list.push(t); }); });
-      return list;
+      return list.concat(cliffs.charred.filter(near));
     }
   }
 });
@@ -1963,6 +1963,8 @@ function update(dt, tNow) {
     return;
   }
   if (S.mode !== "playing") {
+    /* Who died lies in bed until the player goes on. */
+    if (S.mode === "over" && S.resting) { showPlayer(); playerView.animatePlayer(dt, tNow); }
     playerView.orbitCam(dt, tNow, true);
     sky.updateSky();
     return;
@@ -2064,7 +2066,7 @@ var session = IA.MultiplayerSession.create(THREE, {
   forestStreamer: forest.forestStreamer, isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds,
   boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, tallGrass: meadow.tallGrass, tallGrassView: meadow.tallGrassView,
   pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
-  palmTrees: resources.palmTrees, trenches: riverside.trenches, S, get campfires() { return campfires; }, get huts() { return huts; },
+  palmTrees: resources.palmTrees, trenches: riverside.trenches, S, get restMove() { return resting.restMove; }, get campfires() { return campfires; }, get huts() { return huts; },
   get mats() { return mats; }, get beds() { return beds; }, get holes() { return holes; }, get wells() { return wells; },
   get cabinets() { return cabinets; }, workshops, parts, buildCampfire: home.buildCampfire, buildHut: home.buildHut, buildMat: home.buildMat,
   buildBed: home.buildBed, buildWell: home.buildWell, buildCabinet: home.buildCabinet, buildChest: home.buildChest, initAudio: sound.initAudio,

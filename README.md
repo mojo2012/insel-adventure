@@ -1362,7 +1362,8 @@ Three.js dependency and can be tested in Node.
   moment
 - `assets/js/drinking.js` — `Drinking`: swimming or wading, and drinking from
   water and vessel
-- `assets/js/resting.js` — `Resting`: sitting down, resting and getting up
+- `assets/js/resting.js` — `Resting`: sitting down, lying down, resting and
+  getting up on the free side of a bed
 - `assets/js/world-motion.js` — `WorldMotion`: what moves by itself: bushes,
   shaken trees, flames, flags, doors, regrowth
 - `assets/js/player-movement.js` — `PlayerMovement`: walking, sprinting,

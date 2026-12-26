@@ -15,6 +15,10 @@
   var ENTRIES = [
     { tag: "Behoben", title: "Weiterspielen mit WebGPU ohne stehendes Bild",
       text: "Nach „Weiter spielen“ konnte das Bild mit WebGPU wieder eine Weile einfrieren, weil Tiere, hohes Gras und ferne Orte noch nicht vorbereitet waren. Jetzt wird beim Laden von allem auf der Insel ein Stück vorbereitet, und das Spiel eilt einer langsamen Grafikkarte nicht mehr davon. Das Laden dauert dafür etwas länger." },
+    { tag: "Behoben", title: "Keine grünen Bäume in der Lava",
+      text: "In den Lavaströmen und an ihrem Rand stehen keine grünen Bäume und Büsche mehr. Was die Lava erreicht, ist verkohlt: Übrig bleiben schwarze Stämme mit kahlen Ästen, die brennen und rauchen, auch auf den Felsen im Strom." },
+    { tag: "Verbessert", title: "Richtig ins Bett legen",
+      text: "Zum Schlafen setzt du dich auf die Bettkante, legst dich hin und stehst am Morgen auch wieder so auf. Dabei steigst du immer auf der freien Seite aus, nie zwischen Bett und Wand. Wenn du stirbst, wachst du im Bett auf. Im Haus lässt sich ein Bett nur bauen, wo eine Längsseite zum Aussteigen frei ist." },
     { tag: "Neu", title: "Die Lava glüht",
       text: "Nahe an der Lava wird es jetzt gefährlich: Der Bildrand glüht orange, je näher du dem Kratersee, einem Lavastrom oder den Seen in der Halle der Glut kommst, und die Hitze kostet Gesundheit — am Rand am meisten, ein paar Schritte zurück schon deutlich weniger. Wer die Lava berührt, stirbt. Also Abstand halten und den Weg zwischen den Seen zügig gehen." },
     { tag: "Testen", title: "Debug-Karte zeigt alle Orte",

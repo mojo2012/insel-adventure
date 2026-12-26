@@ -173,7 +173,7 @@
             var inWreck = game.sights.wrecks.some(function (w) { return Math.hypot(w.x - wx, w.z - wz) < 5.4; });
             var blocked = inWreck || clearings.some(function (c) {
               return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r;
-            }) || game.sights.lava.plan.bare(wx, wz);
+            }) || game.sights.lava.plan.scorched(wx, wz);
             if (!blocked && game.shore.softGround) { game.shore.softGround.at(wx, wz, _softAt); blocked = Math.max(_softAt.mud, _softAt.mire, _softAt.bog, _softAt.gravel) > 0.45; }
             if (!blocked && cfg.forestMin) { sampleGround(wx, wz, cover); blocked = cover.forest < cfg.forestMin; }
             if (!blocked && moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&

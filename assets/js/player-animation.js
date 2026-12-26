@@ -445,10 +445,46 @@
     [1.40, sit({ hy: 0.165, hrx: -0.24, srx: 0.30, ihl: 0.9, hlx: 0.15, hly: 0.50, hlz: 0.24, hrx_: -0.32, hry_: 0.09, hrz_: -0.46, wr: 0.9, sry: -0.16 })],
     [2.00, sit()]
   ];
-  var SIT_TIME = 2.0, STAND_TIME = 1.5;
+  var SIT_TIME = 2.0, STAND_TIME = 1.5, LIE_TIME = 2.4;
+  /* Upper side of what one sits or lies on, above the feet. */
+  var MAT_TOP = 0.05, BED_TOP = 0.88;
+  /** A pose lifted by h, feet and hands included. */
+  function lifted(p, h) {
+    ["hy", "ly", "ry", "hly", "hry_"].forEach(function (key) { p[key] += h; });
+    return p;
+  }
+  /* On the edge of a bed, the feet dangling, hands beside the hips. */
+  var EDGE = {
+    hy: BED_TOP + 0.13, hz: -0.32, hrx: -0.10, srx: 0.20, nrx: 0.08, lx: 0.13, ly: 0.42, lz: 0.16, lp: 0.25, rx: -0.13, ry: 0.40, rz: 0.13, rp: 0.25, kl: 0.12, kr: 0.12,
+    ihl: 1, hlx: 0.36, hly: BED_TOP + 0.09, hlz: -0.24, ihr: 1, hrx_: -0.36, hry_: BED_TOP + 0.09, hrz_: -0.24, wl: -0.9, wr: -0.9, stick: 0
+  };
+  var SIT_ON_BED = [
+    [0.00, pose()],
+    [0.60, pose({ hy: 0.86, hz: -0.14, hrx: 0.10, srx: 0.42, nrx: 0.05, lz: 0.10, rz: 0.04, ihl: 0.9, hlx: 0.36, hly: BED_TOP + 0.10, hlz: -0.26, ihr: 0.9, hrx_: -0.36, hry_: BED_TOP + 0.10, hrz_: -0.26, wl: -0.8, wr: -0.8 })],
+    [1.20, pose(Object.assign({}, EDGE, { hy: BED_TOP + 0.15, hz: -0.24, srx: 0.34, ly: 0.20, lz: 0.10, ry: 0.16, rz: 0.06 }))],
+    [2.00, pose(EDGE)]
+  ];
+  /** Lying down on something of height h, from sitting: keys over 0..1. */
+  function lieDown(h, start) {
+    return [[0.00, start]].concat([
+      /* Leaning back onto the hands, the legs come up. */
+      [0.32, { hy: 0.14, hz: -0.26, hrx: -0.50, srx: 0.22, nrx: 0.18, lx: 0.13, ly: 0.10, lz: 0.34, lp: -0.10, rx: -0.13, ry: 0.06, rz: 0.30, rp: -0.10, kl: 0.15, kr: 0.15,
+        ihl: 1, hlx: 0.36, hly: 0.09, hlz: -0.62, ihr: 1, hrx_: -0.36, hry_: 0.09, hrz_: -0.62, wl: 0.6, wr: 0.6, stick: 0 }],
+      /* Down onto the elbows, the legs stretch. */
+      [0.64, { hy: 0.13, hz: -0.30, hrx: -1.02, srx: 0.20, nrx: 0.34, lx: 0.12, ly: 0.00, lz: 0.48, lp: -0.80, rx: -0.12, ry: 0.02, rz: 0.36, rp: -0.60, kl: 0.10, kr: 0.12,
+        ihl: 1, hlx: 0.36, hly: 0.08, hlz: -0.52, ihr: 1, hrx_: -0.36, hry_: 0.08, hrz_: -0.52, wl: 0, wr: 0, stick: 0 }],
+      [1.00, { hy: 0.13, hz: -0.32, hrx: -1.50, srx: 0.02, nrx: 0.20, lx: 0.12, ly: -0.03, lz: 0.50, lp: -1.20, lt: 0.35, rx: -0.12, ry: -0.03, rz: 0.48, rp: -1.20, rt: 0.35, kl: 0.10, kr: 0.12,
+        ihl: 1, hlx: 0.08, hly: 0.27, hlz: -0.46, ihr: 1, hrx_: -0.34, hry_: 0.08, hrz_: -0.18, wl: 0, wr: 0, stick: 0 }]
+    ].map(function (key) { return [key[0], lifted(pose(key[1]), h)]; }));
+  }
+  var RESTS = {
+    ground: { sit: SIT_DOWN, lie: lieDown(0, sit()), top: 0 },
+    mat: { sit: SIT_DOWN, lie: lieDown(MAT_TOP, sit()), top: MAT_TOP },
+    bed: { sit: SIT_ON_BED, lie: lieDown(BED_TOP, pose(EDGE)), top: BED_TOP }
+  };
 
   var timing = {
-    ACTIONS: ACTIONS, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME,
+    ACTIONS: ACTIONS, SIT_TIME: SIT_TIME, STAND_TIME: STAND_TIME, LIE_TIME: LIE_TIME, RESTS: RESTS,
     reachFor: reachFor, gait: gait, footPath: footPath, footwork: footwork
   };
 
@@ -740,8 +776,17 @@
 
     function sitting(rest, t) {
       var b = Math.sin(t * 1.3), p, look = Math.sin(t * 0.19) + 0.6 * Math.sin(t * 0.47 + 2);
-      if (rest.leaving) p = along(SIT_DOWN, SIT_TIME * (1 - smooth(0, 1, rest.t / STAND_TIME)));
-      else p = along(SIT_DOWN, Math.min(rest.t, SIT_TIME));
+      var way = RESTS[rest.on] || RESTS.ground;
+      if (rest.lay > 0) {
+        /* Lying: the chest rises and falls, the head sinks to one side in sleep. */
+        p = along(way.lie, rest.lay);
+        var still = smooth(0.8, 1, rest.lay);
+        p.hly += b * 0.008 * still; p.nry += rest.asleep * 0.38 * still;
+        p.breath = b * (1 + still);
+        return p;
+      }
+      if (rest.leaving) p = along(way.sit, SIT_TIME * (1 - smooth(0, 1, rest.t / STAND_TIME)));
+      else p = along(way.sit, Math.min(rest.t, SIT_TIME));
       var calm = rest.leaving ? 0 : smooth(SIT_TIME - 0.5, SIT_TIME + 1, rest.t);
       p.srx += b * 0.014 * calm; p.hly += b * 0.006 * calm; p.hry_ += b * 0.006 * calm;
       p.nry += look * 0.26 * calm * (1 - rest.asleep); p.nrx += calm * (Math.sin(t * 0.37) * 0.05 + rest.asleep * 0.55);
@@ -924,7 +969,7 @@
     /**
      * input: time, speed, face, grounded, vy, wading, swimming, diving,
      * carrying (tool type or null), ground(x, z) height below a point of the
-     * body frame, rest {t, leaving, asleep} or null, action {type, t, height,
+     * body frame, rest {t, leaving, asleep, lay (0 sitting, 1 lying), on ("bed", "mat")} or null, action {type, t, height,
      * distance, left} or null, low (0 upright, 1 crouched, 2 lying),
      * brake and wobble (0..1, going down steep ground), skid (null, "slide", "tumble", "up"), fishing (rod in use), landed (fall speed).
      */
