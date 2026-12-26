@@ -128,6 +128,7 @@
   /**
    * Coat everything below a group whose material asks for it (userData.surface)
    * and lay the texture over its shapes: metres wide, grain along the piece.
+   * Models from files keep their own texture coordinates.
    */
   Surfaces.prototype.dress = function (THREE, group) {
     var self = this, seed = 1;
@@ -136,7 +137,7 @@
       if (!kind) return;
       self.coat(THREE, mesh.material, kind);
       seed = (seed * 16807) % 2147483647;
-      mesh.geometry = wrapped(THREE, mesh.geometry, SURFACES[kind][0], [seed % 97 / 97, seed % 89 / 89]);
+      if (!mesh.geometry.userData.ownUv) mesh.geometry = wrapped(THREE, mesh.geometry, SURFACES[kind][0], [seed % 97 / 97, seed % 89 / 89]);
     });
     return group;
   };
@@ -215,6 +216,6 @@
   }
 
   /** surfaces: the small scans once load has found them, else null. */
-  InselAdventure.PhotoScans = { surfaces: null, load: load, leafUv: leafUv, LeafStamps: LeafStamps, combine: combine, rockMask: rockMask, boxUv: boxUv };
+  InselAdventure.PhotoScans = { surfaces: null, load: load, leafUv: leafUv, LeafStamps: LeafStamps, SURFACES: SURFACES, combine: combine, rockMask: rockMask, boxUv: boxUv };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.PhotoScans;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -11,7 +11,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  if (typeof require === "function" && !InselAdventure.GameData) {
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.items)) {
     require("./data/items.js");
     require("./data/tools.js");
     require("./data/recipes.js");

@@ -422,7 +422,7 @@
     site.solid(x, z, 0.24, 0.24, 0, y - 0.3, y + h);
   }
   function village(site) {
-    var kit = site.kit, layout = InselAdventure.TerrainPlaces.HUTS, i, g;
+    var kit = site.kit, layout = InselAdventure.GameData.world.places.find(function (entry) { return entry.kind === "village"; }).huts, i, g;
     layout.forEach(function (h) { hut(site, h); });
     var deck = 1.35, f;
     pier(site, 2, 23, 2, 74, 1.15, deck); pier(site, -3.5, 74.6, 9, 74.6, 1.2, deck); pier(site, 3.1, 52.5, 10.6, 52.5, 0.75, deck);

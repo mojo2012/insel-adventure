@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
 require("../assets/js/terrain-erosion.js");
-const { TerrainPlaces } = require("../assets/js/terrain-places.js");
+require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const Figures = require("../assets/js/stone-figures.js");
 const { RelicLog } = require("../assets/js/relics.js");
@@ -12,7 +12,7 @@ const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 const relics = terrain.places.find("relic");
 
 test("relics stand scattered in the woods on dry, fairly level ground", () => {
-  assert.equal(relics.length, TerrainPlaces.FOREST.length);
+  assert.equal(relics.length, globalThis.InselAdventure.GameData.world.places.filter((entry) => entry.kind === "relic").length);
   for (const p of relics) {
     const name = p.id + " " + p.form;
     assert.ok(terrain.forestMaskAt(p.x, p.z) > 0.3, name + " is not in a forest");

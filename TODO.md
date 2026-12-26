@@ -8,6 +8,28 @@
       menu) and `resetGame` in `game-app.js`, which is now only the wiring and
       the main loop.
 
+## World and objects as data
+
+Goal: the engine reads files, the game is in the files. Objects as glTF, which
+Blender and others can edit; the hand-made part of the world as JSON; grass, forest,
+water and shaders stay rules, with their numbers as data.
+
+- [x] Items, tools, recipes, buildings (`assets/js/data/`) and texts (`assets/js/lang/`).
+- [x] The plan of the island and its places: `assets/js/data/world.js`.
+- [x] Models from `.glb` files (`assets/models/`, `model-store.js`); bed, chest and
+      cabinet are the first. `tools/models/export.js` writes what the code draws.
+- [ ] Well and workshops as files. Flames, smoke and glow stay code and need
+      named points (empties) in the file to sit on.
+- [ ] Animals and the figure, with their skeleton, once somebody draws better ones.
+- [ ] Furnishing of caves, mine and temples (`FURNISH` in places.js and the `*-models.js`
+      files) as scene files: one node per object with its position, properties for finds
+      and signs. They stand on uneven ground today by asking for its height; the file
+      needs a mark for that.
+- [ ] How dense what grows where (`tree-species.js`, `undergrowth.js`, `meadow.js`) as data.
+- [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by
+      the order of planting, so the first change of the ground needs a way
+      to carry over old saves.
+
 ## Gothic-style graphics pass
 
 Goal: raise the visual quality toward a Gothic 3-like landscape impression while
