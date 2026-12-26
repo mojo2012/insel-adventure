@@ -112,8 +112,9 @@ around the player, by wind or by lightning; three blows of the axe cut such a
 tree up for its wood. It never falls onto the player or a building, and it
 grows back like a felled one.
 
-> Note: the in-game UI is in standard German on purpose. Code, comments
-> and documentation are in English.
+> Note: the in-game UI is in German and English. It follows the language of
+> the browser until one is chosen in the settings; `?lang=de` or `?lang=en`
+> opens the game in one language. Code, comments and documentation are in English.
 
 ## The island
 
@@ -945,12 +946,21 @@ Crafting progress sits on the left above the joystick and tool belt.
 Logic and presentation are separated; domain code has no DOM or
 Three.js dependency and can be tested in Node.
 
-- `index.html` — markup, styles and HUD shell (standard German UI)
+- `index.html` — markup, styles and HUD shell; its texts are
+  named by `data-text` attributes and come from `lang/`
 - `assets/js/data/` — the things of the game as plain tables: `items.js`,
   `tools.js`, `recipes.js` and `buildings.js` (with the workshops). One line
   is one thing; what the fields mean is explained at the top of each file
-- `assets/js/lang/de.js` — German names, descriptions and notes of these things under
-  the same keys. Another language is another file like it
+- `assets/js/lang/de.js`, `lang/en.js` — everything the player reads: names and
+  descriptions of these things under the same keys, and the texts of the UI by
+  section (`ui`). Always whole sentences with placeholders: `{name}` is filled
+  in, `{n|blow|blows}` chooses the word for one or many. Another language is
+  another file like these
+- `assets/js/texts.js` — `Texts`: chooses the language (address, settings,
+  browser, then English), loads its file, fills the page, and gives out texts
+  with `phrase("section.key", { name: value })`; `sentences`, `hints` and
+  `listed` join whole texts. `tests/languages.test.js` finds missing, unused
+  and untranslated texts, and texts written into the code
 - `assets/js/catalogs.js` — `Catalogs`: data and texts put together, which is
   what the rest of the game asks. `tests/catalogs.test.js` finds typing errors,
   such as a recipe with a material that does not exist or a missing text
@@ -1093,7 +1103,7 @@ Three.js dependency and can be tested in Node.
   the collapsible button on the start screen, newest first; add one entry
   at the top for every change worth telling the player about.
 - `assets/js/settings.js` — `GameSettings`: the rebindable actions with
-  their German labels and defaults, reserved keys, conflict swapping and
+  their labels and defaults, reserved keys, conflict swapping and
   repair of stored settings (domain, no DOM); `dialog-desk.js` shows them
   under `insel-adventure-settings-v1` and draws the gear menu
 - `assets/js/stance.js` — `Stance`: upright, crouched (C) and lying (V); pace,

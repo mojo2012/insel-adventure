@@ -200,6 +200,10 @@ button.invSlot:hover { background: rgba(120,84,40,.16); }
 .invSlot.selected::after { inset: 2px; }
 .invSlot.bump { animation: noted .35s ease; }
 @keyframes noted { 40% { transform: scale(1.12); } }
+/* Too little height: the page scrolls as a whole instead of cutting off its end. */
+#invPanel .pageR { overflow-y: auto; }
+#invPanel .pageR > * { pointer-events: auto; }
+#invPanel .pageR .dlgBody { flex: 1 0 auto; overflow: visible; }
 #invDetail { flex: 0 0 auto; margin-right: calc(34 * var(--u)); }
 #invDetail .dIcon { display: grid; place-items: center; height: calc(130 * var(--u)); }
 #invDetail .dIcon svg { width: calc(110 * var(--u)); height: calc(110 * var(--u)); }
@@ -457,14 +461,18 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
   #btnBuildDo { margin: 4px -8px 0; }
   .buildCard .cost { max-width: 48%; }
   #invGrid { grid-template-columns: repeat(5, 1fr); }
-  #invDetail { display: grid; grid-template-columns: 52px 1fr; column-gap: 10px; margin: 0; max-height: 60%; overflow-y: auto; flex: 0 1 auto; }
+  /* The action stands beside the name, in sight however long the text is. */
+  #invDetail { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; column-gap: 10px; margin: 0; }
+  #invDetail .dText { display: contents; }
+  #invDetail .dText b { font-size: clamp(16px, 5vw, 22px); overflow-wrap: anywhere; hyphens: auto; }
+  #invDetail .dText span { grid-area: 2 / 1 / 3 / -1; }
   #invDetail .dIcon { height: 52px; }
   #invDetail .dIcon svg { width: 46px; height: 46px; }
-  #invAction { grid-column: 1 / -1; }
-  #invVitals { margin: 8px 0 0; gap: 6px 12px; }
+  #invAction { grid-area: 1 / 3; margin: 0; min-width: 96px; }
+  #invVitals { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 8px 0 0; gap: 6px 12px; }
   .invVital { font-size: 12.5px; gap: 5px; }
   .invVital .vLabel { flex-basis: 63px; min-width: 63px; white-space: nowrap; }
-  .invVital .vBar { min-width: 26px; height: 11px; }
+  .invVital .vBar { min-width: 12px; height: 11px; }
   .invVital .vNum { flex-basis: 1.9em; font-size: 16px; }
   #findsTitle { margin-top: 8px; font-size: 18px; }
   #storagePanel { padding: 24px 24px 28px; }
@@ -514,6 +522,11 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
   .book .dlgClose { right: 4%; top: 34px; }
   #buildDrawing, #buildIntro { display: none; }
   #invDetail .dIcon { display: none; }
+  /* The action comes before the text, in sight however long that is. */
+  #invDetail { display: flex; flex-direction: column; align-items: flex-start; }
+  #invDetail .dText { display: contents; }
+  #invAction { order: 1; margin: 4px 0; }
+  #invDetail .dText span { order: 2; }
   #btnBuildDo { min-height: 46px; margin-top: 2px; }
   #buildJobs #craftPanel { max-height: 64px; }
   .note { padding: 48px 60px 44px 76px; }

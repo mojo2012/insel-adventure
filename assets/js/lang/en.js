@@ -1692,6 +1692,7 @@
         waypointDist: "Waypoint · {dist} m"
       },
       multiplayer: {
+        chatNeedsRoom: "Chat is for multiplayer: host a game at the top right or join with a room code, then Enter opens the chat line.",
         host: "Host",
         guest: "Guest",
         multiplayerCountMaxPlayers: "Multiplayer · {count}/{MAX_PLAYERS}",
@@ -2286,6 +2287,9 @@
         snowfall: "Snowfall"
       },
       page: {
+        chatHistory: "Chat history",
+        chatMessage: "Chat message",
+        openChat: "Open chat",
         language: "Language",
         languageAuto: "Automatic",
         languageNote: "“Automatic” uses the language of your browser. Switching saves and reloads the game.",
@@ -2442,7 +2446,7 @@
         palmsOnlyGrowBeach: "Palms only grow on the beach, and coconuts lie right beneath them. Mushrooms only grow in dense forest — the red fly agaric is poisonous!",
         springSummerFallWinter: "Spring, summer, fall and winter last 15 game days each, and day 1 is in spring. The season is shown at the top next to the day. In late spring, summer and early fall the nights are warm and do you no harm; otherwise you need a campfire or a roof at night. Rain is fairly rare, fall is often foggy, and winter brings the most rain — snow falls only up on the mountain peak.",
         gameSavedAutomatically: "Your game is saved automatically.",
-        multiplayerEnterNameStart: "<b>Multiplayer:</b> Enter your name in the start menu; it is saved on this device and shown above your head in multiplayer so the others can recognize you — in single player it isn't shown. Each player also gets their own clothing color, which looks the same to everyone. Under “Multiplayer” at the top right you host a game and get a room code (e.g. INSEL-7K3P) to give to your fellow players — they join with the code, up to 4 players. The connection runs directly between the browsers (WebRTC), without a server of its own. The host's world applies to everyone; as a guest, your own saved game is not overwritten. Everyone sees felled trees, gathered things and buildings. You can also chat in the multiplayer dialog. If the host closes the game, the session ends for everyone.",
+        multiplayerEnterNameStart: "<b>Multiplayer:</b> Enter your name in the start menu; it is saved on this device and shown above your head in multiplayer so the others can recognize you — in single player it isn't shown. Each player also gets their own clothing color, which looks the same to everyone. Under “Multiplayer” at the top right you host a game and get a room code (e.g. INSEL-7K3P) to give to your fellow players — they join with the code, up to 4 players. The connection runs directly between the browsers (WebRTC), without a server of its own. The host's world applies to everyone; as a guest, your own saved game is not overwritten. Everyone sees felled trees, gathered things and buildings. Chat works like in an MMO: <b>Enter</b> opens the text line above the tool belt, Enter again sends the message to everyone, Esc cancels — the last messages stay above it for a while and then fade out. On a phone, the “Chat” button above the belt opens the same line, and the multiplayer dialog keeps the longer history. If the host closes the game, the session ends for everyone.",
         closeSettings: "Close settings",
         graphics: "Graphics",
         automaticAdaptsQualityDevice: "“Automatic” adapts the quality to your device and the frame rate. A fixed level stays as you choose it; if it is too much for your device, only the resolution drops a little.",

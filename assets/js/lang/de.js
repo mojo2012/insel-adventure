@@ -1692,6 +1692,7 @@
         waypointDist: "Wegpunkt · {dist} m"
       },
       multiplayer: {
+        chatNeedsRoom: "Chat gibt es im Multiplayer: oben rechts ein Spiel hosten oder mit Raumcode beitreten, dann öffnet Enter die Chatzeile.",
         host: "Gastgeber",
         guest: "Gast",
         multiplayerCountMaxPlayers: "Multiplayer · {count}/{MAX_PLAYERS}",
@@ -2286,6 +2287,9 @@
         snowfall: "Schneefall"
       },
       page: {
+        chatHistory: "Chatverlauf",
+        chatMessage: "Chatnachricht",
+        openChat: "Chat öffnen",
         language: "Sprache",
         languageAuto: "Automatisch",
         languageNote: "„Automatisch“ nimmt die Sprache deines Browsers. Beim Umschalten wird gespeichert und das Spiel neu geladen.",
@@ -2442,7 +2446,7 @@
         palmsOnlyGrowBeach: "Palmen wachsen nur am Strand, Kokosnüsse liegen direkt unter ihnen. Schwammerl wachsen nur im dichten Wald — der rote Fliegenpilz ist giftig!",
         springSummerFallWinter: "Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling. Die Jahreszeit steht oben neben dem Tag. Im späten Frühling, im Sommer und im frühen Herbst sind die Nächte warm und tun dir nichts; sonst brauchst du nachts ein Lagerfeuer oder ein Dach. Es regnet eher selten, im Herbst liegt oft Nebel, im Winter regnet es am meisten — Schnee fällt nur oben am Berggipfel.",
         gameSavedAutomatically: "Dein Spielstand wird automatisch gespeichert.",
-        multiplayerEnterNameStart: "<b>Multiplayer:</b> Deinen Namen gibst du im Startmenü ein; er wird auf diesem Gerät gespeichert und steht im Multiplayer über deinem Kopf, damit dich die anderen erkennen — im Einzelspieler wird er nicht angezeigt. Jeder Spieler bekommt außerdem eine eigene Kleidungsfarbe, die alle gleich sehen. Über „Multiplayer“ oben rechts hostest du ein Spiel und bekommst einen Raumcode (z. B. INSEL-7K3P), den du deinen Mitspielern gibst — sie treten mit dem Code bei, bis zu 4 Spieler. Die Verbindung läuft direkt zwischen den Browsern (WebRTC), ohne eigenen Server. Die Welt des Gastgebers gilt für alle; als Gast wird dein eigener Spielstand nicht überschrieben. Gefällte Bäume, gesammelte Sachen und Gebautes sehen alle. Im Multiplayer-Dialog kannst du auch chatten. Schließt der Gastgeber das Spiel, endet die Runde für alle.",
+        multiplayerEnterNameStart: "<b>Multiplayer:</b> Deinen Namen gibst du im Startmenü ein; er wird auf diesem Gerät gespeichert und steht im Multiplayer über deinem Kopf, damit dich die anderen erkennen — im Einzelspieler wird er nicht angezeigt. Jeder Spieler bekommt außerdem eine eigene Kleidungsfarbe, die alle gleich sehen. Über „Multiplayer“ oben rechts hostest du ein Spiel und bekommst einen Raumcode (z. B. INSEL-7K3P), den du deinen Mitspielern gibst — sie treten mit dem Code bei, bis zu 4 Spieler. Die Verbindung läuft direkt zwischen den Browsern (WebRTC), ohne eigenen Server. Die Welt des Gastgebers gilt für alle; als Gast wird dein eigener Spielstand nicht überschrieben. Gefällte Bäume, gesammelte Sachen und Gebautes sehen alle. Chatten geht wie in einem MMO: <b>Enter</b> öffnet die Textzeile über dem Werkzeuggürtel, noch einmal Enter schickt die Nachricht an alle, Esc bricht ab — die letzten Nachrichten stehen eine Weile darüber und blenden dann aus. Auf dem Handy öffnet der Knopf „Chat“ über dem Gürtel dieselbe Zeile, und im Multiplayer-Dialog steht der längere Verlauf. Schließt der Gastgeber das Spiel, endet die Runde für alle.",
         closeSettings: "Einstellungen schließen",
         graphics: "Grafik",
         automaticAdaptsQualityDevice: "„Automatisch“ passt die Qualität an dein Gerät und die Bildrate an. Eine feste Stufe bleibt, wie du sie wählst; ist sie zu viel für dein Gerät, wird nur die Auflösung etwas kleiner.",
