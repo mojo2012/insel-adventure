@@ -254,6 +254,7 @@
       else this.declare(d, this.scope);
     }
     attribute(name, type) {
+      if (this.names[name] && this.names[name].isNode) return this.names[name];
       if (this.geometry.hasAttribute(name)) return this.T.attribute(name, type);
       return type === "vec4" ? this.T.vec4(0, 0, 0, 1) : this.T[type](0);   // as in WebGL
     }
@@ -383,6 +384,7 @@
       var drawn = map.value.isRenderTargetTexture || map.value.isDepthTexture, turned = drawn && this.topDown;
       if (e.name === "textureSize") return T.textureSize(T.textureLoad(map.value), third || at);
       if (e.name === "texelFetch") return this.follow(T.textureLoad(map.value, turned ? T.ivec2(at.x, T.textureSize(T.textureLoad(map.value), T.int(0)).y.sub(1).sub(at.y)) : at, third), map);
+      if (map.value.compareFunction) return T.texture(map.value, T.vec2(at.x, turned ? at.y.oneMinus() : at.y)).compare(at.z);   // shadow map
       if (turned) at = T.vec2(at.x, at.y.oneMinus());
       if (e.name === "textureLod") return this.follow(T.texture(map.value, at, third), map);
       return this.follow(third ? T.texture(map.value, at).bias(third) : T.texture(map.value, at), map);

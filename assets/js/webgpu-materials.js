@@ -191,8 +191,10 @@
       var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, hold: object.isInstancedMesh ? { instanceMatrix: "mat4" } : {}, hooks: hooks, topDown: this.topDown });
       ["position", "normal", "uv", "color"].forEach(function (name) { names[name] = function () { return program.attribute(name, name === "uv" ? "vec2" : "vec3"); }; });
       if (object.isInstancedMesh) {
-        names.instanceMatrix = instanceMatrix(THREE, object.instanceMatrix);
-        if (object.instanceColor) names.instanceColor = T.instancedBufferAttribute(object.instanceColor, "vec3", 3, 0);
+        var pooled = object.userData.pool && InselAdventure.WebGpuCulling.current.instance(false);
+        names.instanceMatrix = pooled ? pooled.matrix : instanceMatrix(THREE, object.instanceMatrix);
+        if (pooled) { names.aFade = pooled.fade; names.instanceColor = pooled.color; }
+        else if (object.instanceColor) names.instanceColor = T.instancedBufferAttribute(object.instanceColor, "vec3", 3, 0);
       }
       return program;
     }
@@ -316,6 +318,24 @@
     };
   }
 
+  var ShadowMaterial = null;
+  /** Draws only depth, for the shadow map; three.js hands on map and alpha test. */
+  function shadowMaterial(THREE) {
+    var T = THREE.TSL;
+    if (!ShadowMaterial) ShadowMaterial = class extends THREE.NodeMaterial {
+      setupPosition(builder) {
+        if (!builder.object.userData.pool) return super.setupPosition(builder);
+        T.positionLocal.assign(InselAdventure.WebGpuCulling.current.instance(true).matrix.mul(T.vec4(T.positionLocal, 1)).xyz);
+        return T.positionLocal;
+      }
+    };
+    var material = new ShadowMaterial();
+    material.colorNode = T.vec4(0, 0, 0, 1);
+    material.isShadowPassMaterial = true;
+    material.blending = THREE.NoBlending; material.fog = false; material.lights = false;
+    return material;
+  }
+
   /** For scene.fogNode: the colour of a thing seen through the air between it and the eye. */
   function haze(THREE) {
     var T = THREE.TSL;
@@ -404,5 +424,5 @@
     };
   }
 
-  InselAdventure.WebGpuMaterials = { fillGaps: fillGaps, install: install, haze: haze, light: function (light) { sun = light; } };
+  InselAdventure.WebGpuMaterials = { fillGaps: fillGaps, install: install, haze: haze, shadowMaterial: shadowMaterial, light: function (light) { sun = light; } };
 })(typeof window !== "undefined" ? window : globalThis);

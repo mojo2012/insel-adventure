@@ -136,16 +136,22 @@
   ].join("\n");
   var SHADOW_GLSL = [
     "vec2 spot = shadowCoord.xy;",
+    "#ifndef WEBGPU",
+    "#define closeMap shadowMap",
+    "float closeTexel = texelSize.x;",
     "/* The corner with the enlarged player is no part of the island. */",
-    "if ( max( spot.x, spot.y ) < uClose.w + 0.002 ) shadow = 1.0;",
-    "else if ( shadowRadius > 0.0 && gl_FragCoord.w > 0.0286 ) {",
+    "if ( max( spot.x, spot.y ) < uClose.w + 0.002 ) shadow = 1.0; else",
+    "#else",
+    "float closeTexel = 1.0 / 512.0;",
+    "#endif",
+    "if ( shadowRadius > 0.0 && gl_FragCoord.w > 0.0286 ) {",
     "  float lift = shadowCoord.z - 0.008; vec2 o = vec2( 1.5, -1.5 ) * texelSize.x;",
     "  float high = texture( shadowMap, vec3( spot + o.xx, lift ) ) + texture( shadowMap, vec3( spot + o.xy, lift ) ) + texture( shadowMap, vec3( spot + o.yx, lift ) ) + texture( shadowMap, vec3( spot + o.yy, lift ) );",
     "  shadow = softShadow( shadowMap, spot, shadowCoord.z, ( 0.9 + 1.2 * ( 1.0 - high * 0.25 ) ) * texelSize.x );",
     "} else shadow = plainShadow( shadowMap, spot, shadowCoord.z, shadowMapSize );",
     "if ( uClose.w > 0.0 ) {",
     "  vec2 near = ( spot - uClose.xy ) / uClose.z;",
-    "  if ( min( near.x, near.y ) > 0.01 && max( near.x, near.y ) < 0.99 ) shadow = min( shadow, softShadow( shadowMap, near * uClose.w, shadowCoord.z, 1.4 * texelSize.x ) );",
+    "  if ( min( near.x, near.y ) > 0.01 && max( near.x, near.y ) < 0.99 ) shadow = min( shadow, softShadow( closeMap, near * uClose.w, shadowCoord.z, 1.4 * closeTexel ) );",
     "}"].join("\n");
 
   function install(THREE) {
@@ -485,7 +491,8 @@
       this.surfaces = [];
       this.applyDetail();
       /** Draws the shadow map of the sun, see sun-shadow.js. */
-      this.shadow = this.gpu ? new InselAdventure.WebGpuShadow(THREE, sun) : new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
+      this.shadow = this.gpu ? new InselAdventure.WebGpuShadow(THREE, renderer, scene, sun, close, { helpers: SHADOW_HELPERS, shadow: SHADOW_GLSL }) : new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
+      this.culling = this.gpu ? new InselAdventure.WebGpuCulling(THREE, renderer) : null;
       this.order = new InselAdventure.DrawOrder(THREE, renderer);
       this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
@@ -742,12 +749,22 @@
       camera.far = Math.min(far, this.sightRange(camera));
       if (camera.far !== far) camera.updateProjectionMatrix();
       this.sky.visible = !this.sheltered && camera.far !== DIVE_SIGHT;
-      if (this.gpu) this.shadow.update();
+      if (this.gpu) this.updateGpu(camera);
       this.renderPasses(camera);
+      if (this.gpu && this.targets) this.culling.after(camera, this.targets.scene.depthTexture, this.draw.bind(this));
       if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     }
     /** On low quality materials write finished colours, without a last pass. WebGPU always has that. */
     get direct() { return this.quality === "low" && !this.gpu; }
+    /** What WebGPU has to know before the picture: matrices, shadow, what is hidden. */
+    updateGpu(camera) {
+      this.scene.matrixWorldAutoUpdate = false;
+      this.scene.updateMatrixWorld();
+      if (!camera.parent) camera.updateMatrixWorld();
+      this.culling.collect(this.scene.children);
+      this.shadow.update();
+      this.culling.before(camera);
+    }
     renderPasses(camera) {
       var renderer = this.renderer;
       var plain = this.plain || this.quality === "low";
