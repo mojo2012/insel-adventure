@@ -1593,6 +1593,7 @@ function startGame() {
   }
   if (S.mode === "menu") {
     S.mode = "playing";
+    if (atmosphere.steady) atmosphere.steady.prepared();
     document.body.classList.remove("menuOpen");
     $("menuOverlay").classList.remove("open");
     hud.toast(saving.saveLoaded
@@ -2270,14 +2271,16 @@ function renderView() {
 /**
  * WebGPU compiles shaders behind the back of the page: the menu would open while
  * the graphics card is still at it, and whoever starts the game sees a frozen
- * picture. So everything around the player is drawn once behind the loading
- * screen, and the menu waits until the card is done.
+ * picture. So everything around the player and one thing of every kind on the
+ * island is drawn once behind the loading screen, and the menu waits until the
+ * card is done.
  */
-var warming = false, WARM_VIEWS = 4, WARM_MOST = 45000;   // ms after which the menu opens anyway
+var warming = false, WARM_VIEWS = 4, WARM_MOST = 120000;   // ms after which the menu opens anyway
 async function warmUp() {
-  var yaw = S.yaw;
+  var yaw = S.yaw, putBack = null;
   warming = true;
   try {
+    places.update(S.px, S.py, S.pz, 0);
     for (var i = 0; i < WARM_VIEWS; i++) {
       await loadStep(97 + i * 0.5, "Grafik wird vorbereitet …");
       S.yaw = yaw + i * 2 * Math.PI / WARM_VIEWS;
@@ -2286,16 +2289,19 @@ async function warmUp() {
       chunkTimer = 0; refreshSurroundings(0);
       instancing.instanceBatcher.flush();
       atmosphere.steady.waitForAll();
+      if (!i) putBack = atmosphere.steady.showAll(wildlife.samples());
       renderView();
+      if (putBack) { putBack(); atmosphere.shadow.plan.reset(); }   // the samples leave no shadow behind
+      putBack = null;
     }
     await Promise.race([renderer.backend.device.queue.onSubmittedWorkDone(), new Promise(function (resolve) { setTimeout(resolve, WARM_MOST); })]);
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
-  } finally { S.yaw = yaw; warming = false; chunkTimer = 0; lastT = lastRenderT = performance.now(); }
+  } finally { if (putBack) putBack(); S.yaw = yaw; warming = false; chunkTimer = 0; lastT = lastRenderT = performance.now(); }
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (warming) return;
+  if (warming || IA.WebGpu.active && atmosphere.steady.queue.full) return;   // the card is behind: the game waits with it
   try {
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
@@ -2335,6 +2341,7 @@ function frame(now) {
     if (calm && now - lastPicture < STILL_STEP) return;
     lastPicture = now;
     if (perfMeter && perfMeter.open) perfMeter.measure(perfMeter.draw, performance.now() - begun, sinceLast); else renderView();
+    if (IA.WebGpu.active) atmosphere.steady.queue.add(renderer.backend.device.queue.onSubmittedWorkDone());
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
   }

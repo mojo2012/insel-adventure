@@ -234,6 +234,8 @@
       list: function () { return Object.keys(herds).reduce(function (l, k) { return l.concat(herds[k].list); }, []); },
       /** Sculpts all kinds while the game loads. */
       prepare: function () { ["deer", "boar", "monkey", "iguana", "horse", "shark", "manta", "turtle", "macaw"].forEach(function (k) { models.build(k); }); },
+      /** One animal of every kind, in no herd: to prepare the graphics. */
+      samples: function () { return ["deer", "boar", "monkey", "iguana", "horse", "shark", "manta", "turtle", "macaw"].map(function (k) { return models.make(k, { male: true }).root; }); },
       populate: populate,
       /** An animal dies; it stays where it is until it is removed. */
       fell: function (a) { a.dead = true; a.brain.speed = 0; if (o.sound) o.sound(a.kind + "Alarm", 0); },

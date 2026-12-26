@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Weiterspielen mit WebGPU ohne stehendes Bild",
+      text: "Nach „Weiter spielen“ konnte das Bild mit WebGPU wieder eine Weile einfrieren, weil Tiere, hohes Gras und ferne Orte noch nicht vorbereitet waren. Jetzt wird beim Laden von allem auf der Insel ein Stück vorbereitet, und das Spiel eilt einer langsamen Grafikkarte nicht mehr davon. Das Laden dauert dafür etwas länger." },
     { tag: "Verbessert", title: "Gefällte Bäume: Stamm und Astreste",
       text: "Liegende Stämme sind jetzt rund und an beiden Enden geschlossen, mit sichtbaren Jahresringen. Zerlegst du einen Stamm, verschwindet die Krone nicht mehr einfach: Äste mit Laub, Palmwedel, lose Blätter und Holzspäne bleiben liegen, werden mit der Zeit braun und sind weg, wenn der Baum nachgewachsen ist." },
     { tag: "Verbessert", title: "Hinauf und oben stehen", text: "Wer an einer Felswand hochklettert und mit den Händen die Kante erreicht, zieht sich nun daran hoch und steht oben auf dem Absatz." },

@@ -49,8 +49,15 @@ Differences to remember:
 - Pixels can only be read back later (`bakeStandIn` in `nature-models.js`).
 
 - Shaders are compiled behind the back of the page. `warmUp` in `game-app.js`
-  draws everything around the player before the menu opens and waits for the
-  graphics card; without it the picture stands still when the game starts.
+  draws everything around the player before the menu opens, and one thing of
+  every kind on the whole island (`showAll` in `webgpu-steady.js`: animals, tall
+  grass, far places, hidden things), then waits for the graphics card; without it
+  the picture stands still when the game starts. The step from the menu to the
+  player is no jump (`prepared`): what is still missing shows a moment later.
+
+- The page can hand over pictures faster than the card draws them. `Queue` in
+  `webgpu-steady.js` stops at 8; without it the game ran about 50 pictures ahead
+  in software and then stood still for half a minute.
 
 ## Status
 

@@ -10,7 +10,9 @@
  * - shaders stay as long as their material;
  * - once the game runs, a new shader is compiled aside, and only a few are
  *   written per picture. What waits for its shader shows a moment later. After
- *   a jump to another place the picture waits until all is there.
+ *   a jump to another place the picture waits until all is there;
+ * - before the menu opens one thing of every kind on the island is drawn, so
+ *   that its shader is there before anybody meets it.
  */
 (function (global) {
   "use strict";
@@ -22,18 +24,37 @@
 
   /** Time for new shaders in one picture. Pure logic. */
   class Budget {
-    constructor() { this.pictures = 0; this.spent = 0; this.limit = LEAST; this.last = 0; this.x = this.z = 0; }
+    constructor() { this.pictures = 0; this.spent = 0; this.limit = LEAST; this.last = 0; this.x = this.z = 0; this.warm = false; }
     /** now in ms, x and z: where the camera is. */
     begin(now, x, z) {
-      if (Math.hypot(x - this.x, z - this.z) > JUMP) this.pictures = 0;
+      if (Math.hypot(x - this.x, z - this.z) > JUMP && !this.warm) this.pictures = 0;
+      this.warm = false;
       this.limit = Math.min(MOST, Math.max(LEAST, (now - this.last) * SHARE));
       this.last = now; this.x = x; this.z = z;
       this.pictures++; this.spent = 0;
     }
     /** The next pictures are complete, however long they take. */
     restart() { this.pictures = 0; }
+    /** The next picture is seen from elsewhere, but what is there has been prepared: no waiting. */
+    prepared() { this.warm = true; }
     get running() { return this.pictures > AT_ONCE; }
     get open() { return !this.running || this.spent < this.limit; }
+  }
+
+  /**
+   * Pictures handed to the card that it has not finished. A card slower than the
+   * page would get dozens ahead, and then everything stands still until they are done.
+   */
+  class Queue {
+    constructor(most) { this.most = most || 8; this.waiting = 0; }
+    get full() { return this.waiting >= this.most; }
+    /** done: promise that is settled once the card has drawn the picture. */
+    add(done) {
+      var self = this;
+      function gone() { self.waiting--; }
+      this.waiting++;
+      done.then(gone, gone);
+    }
   }
 
   var places = null;
@@ -58,16 +79,56 @@
     };
   }
 
+  /** One drawable thing for every kind of shader below these roots. */
+  function samplesOf(roots) {
+    var known = new Set(), list = [];
+    roots.forEach(function (root) {
+      root.traverse(function (o) {
+        if (!(o.isMesh || o.isPoints || o.isLine) || !o.geometry || !o.geometry.attributes.position || !o.material) return;
+        var materials = [].concat(o.material);
+        if (materials.some(function (m) { return !m.visible; })) return;
+        var key = [materials.map(function (m) { return m.uuid; }), o.isInstancedMesh ? kindOf(o) : "", !!o.isSkinnedMesh, !!o.castShadow, !!o.receiveShadow, Object.keys(o.geometry.attributes).sort()].join("|");
+        if (known.has(key)) return;
+        known.add(key); list.push(o);
+      });
+    });
+    return list;
+  }
+
   class WebGpuSteady {
     constructor(THREE, renderer, scene) {
       this.THREE = THREE; this.renderer = renderer; this.scene = scene; this.eye = new THREE.Vector3();
-      this.budget = new Budget(); placeholders(THREE);
+      this.budget = new Budget(); this.queue = new Queue(); placeholders(THREE);
       this.seen = new WeakSet(); this.buffers = new WeakMap(); this.pinned = new WeakSet(); this.heard = new WeakSet(); this.users = new WeakMap();
       this.takeObjects(); this.takePipelines(); this.takeDrawing();
     }
     begin(camera) { var at = this.eye.setFromMatrixPosition(camera.matrixWorld); this.budget.begin(performance.now(), at.x, at.z); }
 
     waitForAll() { this.budget.restart(); }
+    prepared() { this.budget.prepared(); }
+    /**
+     * Shows one thing of every kind for the next picture, wherever it is and
+     * whether or not it is hidden: samples of the scene and more (roots of things
+     * that are not in it yet). Returns a function that puts everything back.
+     */
+    showAll(more) {
+      var scene = this.scene, stage = new this.THREE.Group(), list = samplesOf([scene].concat(more || [])), before = list.map(function (o) {
+        return { o: o, visible: o.visible, culled: o.frustumCulled, children: o.children, count: o.geometry.instanceCount };
+      });
+      stage.name = "samples";
+      list.forEach(function (o) {
+        o.visible = true; o.frustumCulled = false;
+        if (o.geometry.instanceCount === Infinity) o.geometry.instanceCount = 0;   // never filled so far
+        /* On its own: what hangs on it may be a light, and another number of lights is another shader everywhere. */
+        if (o.parent !== scene) { o.children = []; stage.children.push(o); }
+      });
+      (more || []).forEach(function (root) { root.updateMatrixWorld(true); });
+      scene.add(stage);
+      return function () {
+        scene.remove(stage); stage.children = [];
+        before.forEach(function (b) { b.o.visible = b.visible; b.o.frustumCulled = b.culled; b.o.children = b.children; if (b.count === Infinity) b.o.geometry.instanceCount = b.count; });
+      };
+    }
 
     /** Every drawn thing gets its own data where the shader has placeholders. */
     takeObjects() {
@@ -199,7 +260,9 @@
     known.version = ++texture.version;
   };
   WebGpuSteady.Budget = Budget;
+  WebGpuSteady.Queue = Queue;
   WebGpuSteady.kindOf = kindOf;
+  WebGpuSteady.samplesOf = samplesOf;
   WebGpuSteady.shareShaders = shareShaders;
   WebGpuSteady.matrixNode = matrixNode;
   WebGpuSteady.colorNode = colorNode;
