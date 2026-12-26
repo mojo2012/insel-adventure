@@ -65,7 +65,10 @@
     var above = up == null ? 0 : Math.max(0, up - level);
     var heat = InselAdventure.HeatRules.fromDistance(distance, 9) *
       Math.max(0, 1 - above / 10);
-    var touch = distance < 0 && (up == null || up < level + 0.8);
+    /* The drawn surface reaches 0.15 m past the radius (fire-temple.js), and
+       feet at or under it - a hand's breadth above counts - are touch, as
+       at the crater lake. Standing on the rim above it is only heat. */
+    var touch = distance < 0.15 && (up == null || up < level + 0.35);
     return { heat: touch ? 1 : heat, touch: touch, distance: distance };
   }
 

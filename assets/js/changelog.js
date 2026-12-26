@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Der Sonnentempel ist massiv",
+      text: "Die Stufenpyramide war innen hohl: Hinter fehlenden Blöcken und neben der großen Treppe schaute man in einen leeren Raum, obwohl man oben auf den Terrassen ganz normal stehen konnte. Jetzt ist jede Stufe mit Stein gefüllt, auch unter dem Fuß der Treppe — massiv, wie es sich für den Sonnentempel gehört. Halle und Kammer oben bleiben, wie sie waren." },
+    { tag: "Behoben", title: "In der Lava stehen geht nicht mehr",
+      text: "Am Rand des Kratersees und an den Rändern der Lavaströme gab es Stellen, an denen die Lava schon um die Füße stand, ohne dass es tödlich war — die Prüfung hörte ein Stück vor der sichtbaren Oberfläche auf. Jetzt zählt überall die gezeichnete Lava: Kratersee, beide Ströme und die Seen in der Halle der Glut. Wer hineinfällt oder hineinsteigt, stirbt; in den Kratersee lässt dich die Hitze wie bisher gar nicht erst hineinlaufen. Auf trockenem Ufer oder einem Felsen über der Lava bleibt es bei der Hitze." },
     { tag: "Behoben", title: "Weiterspielen mit WebGPU ohne stehendes Bild",
       text: "Nach „Weiter spielen“ konnte das Bild mit WebGPU wieder eine Weile einfrieren, weil Tiere, hohes Gras und ferne Orte noch nicht vorbereitet waren. Jetzt wird beim Laden von allem auf der Insel ein Stück vorbereitet, und das Spiel eilt einer langsamen Grafikkarte nicht mehr davon. Das Laden dauert dafür etwas länger." },
     { tag: "Behoben", title: "Keine grünen Bäume in der Lava",

@@ -62,9 +62,13 @@ test("the opened gate survives a save and is no find", () => {
 
 test("the hall of lava heats the way between the lakes, stepping in is touch", () => {
   const [z, x, level, r] = Plan.PLAN.lava[0];
-  const inLake = Plan.heatAt(x, z, level + 0.4);
+  const inLake = Plan.heatAt(x, z, level + 0.2);
   assert.equal(inLake.touch, true);
   assert.equal(inLake.heat, 1);
+  // The drawn surface reaches 0.15 m past the radius; its edge is touch too.
+  assert.equal(Plan.heatAt(x + r + 0.1, z, level + 0.2).touch, true, "on the drawn edge");
+  assert.equal(Plan.heatAt(x + r + 0.3, z, level + 0.2).touch, false, "past the drawn edge");
+  assert.equal(Plan.heatAt(x, z, level + 0.45).touch, false, "on the rim above the surface is only heat");
   const between = Plan.heatAt(0, z, -8.5);
   assert.equal(between.touch, false, "the way between stays passable");
   assert.ok(between.heat > 0.4 && between.heat < 0.85, "but it glows there: " + between.heat);

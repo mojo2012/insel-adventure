@@ -38,9 +38,10 @@
     function headIn(x, z) {
       return game.crags.at(x, z).length > 0 && game.crags.headIn(x, z, home.standingHeight(x, z, S.py), input.stance.height);
     }
-    /** The lava lake: nobody walks in. */
+    /** The lava lake: nobody walks in. The same depth that counts as
+        touching it (volcano-lava.js) stops the step, shore pockets too. */
     function tooHot(x, z) {
-      if (game.lava.plan.depthAt(x, z) < 0.12) return false;
+      if (game.lava.plan.depthAt(x, z) <= 0.02) return false;
       if (!S.announced.lava) { S.announced.lava = true; toast("Zu heiß! Näher kommst du an die Lava nicht heran."); }
       return true;
     }

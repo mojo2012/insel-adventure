@@ -156,3 +156,42 @@ test("no plant stays green anywhere on the lava one sees", () => {
   }
   assert.equal(plan.scorched(volcano.x + volcano.r * 2, volcano.z + volcano.r * 2), false);
 });
+
+test("wherever lava is drawn over the ground, standing there is touch", () => {
+  // The drawn surface reaches past the cells and past the nominal stream
+  // width (shore pockets, wavering edges); the touch test must cover all
+  // of it, or one can stand in the lava at its edge and live.
+  for (const [name, shape] of [["lake", plan.lake()], ["stream", plan.stream(0)], ["vent stream", plan.stream(1)]]) {
+    const P = shape.position, I = shape.index;
+    let checked = 0;
+    for (let i = 0; i < I.length; i += 3) {
+      const corners = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3];
+      const points = corners.concat([-1]);   // the three corners and the middle
+      for (const corner of points) {
+        const x = corner < 0 ? (P[corners[0]] + P[corners[1]] + P[corners[2]]) / 3 : P[corner];
+        const y = corner < 0 ? (P[corners[0] + 1] + P[corners[1] + 1] + P[corners[2] + 1]) / 3 : P[corner + 1];
+        const z = corner < 0 ? (P[corners[0] + 2] + P[corners[1] + 2] + P[corners[2] + 2]) / 3 : P[corner + 2];
+        const g = ground(x, z);
+        if (y <= g + 0.05) continue;   // drawn under the ground: no lava to touch
+        checked++;
+        assert.equal(plan.heatAt(x, z, g).touch, true,
+          name + " surface " + (y - g).toFixed(2) + " m over the ground at " + x.toFixed(1) + "/" + z.toFixed(1) + " is no touch");
+        if (name === "lake") assert.ok(plan.depthAt(x, z) > 0.02,
+          "walking into the lake is stopped at " + x.toFixed(1) + "/" + z.toFixed(1));
+      }
+    }
+    assert.ok(checked > 500, name + " checked " + checked);
+  }
+});
+
+test("dry shore and a rock out of the lava are heat, not touch", () => {
+  let dry = null;
+  for (let x = plan.middle.x - 80; x < plan.middle.x + 80 && !dry; x += 0.5)
+    for (let z = plan.middle.z - 80; z < plan.middle.z + 80; z += 0.5)
+      if (plan.lakeEdge(x, z) < 0 && ground(x, z) > plan.level + 0.5) { dry = { x, z }; break; }
+  assert.ok(dry, "there is dry shore inside the drawn footprint");
+  assert.equal(plan.heatAt(dry.x, dry.z, ground(dry.x, dry.z)).touch, false, "standing on dry shore");
+  assert.equal(plan.heatAt(plan.low.x, plan.low.z, plan.level + 1).touch, false, "on a rock above the lake");
+  const p = plan.ways[0][plan.ways[0].length - 30];
+  assert.equal(plan.heatAt(p.x, p.z, ground(p.x, p.z) + 2).touch, false, "on a rock above a stream");
+});

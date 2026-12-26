@@ -108,6 +108,18 @@
         queue.push([at[0] + 1, at[1]], [at[0] - 1, at[1]], [at[0], at[1] + 1], [at[0], at[1] - 1]);
       }
       this.cells = cells; this.ground = ground;
+      /* The squares the lake surface is drawn from (see lake()): they reach
+         a full cell past the outermost cells, into shore pockets where the
+         ground is still below the level. Touching lava is judged on this
+         footprint, not on the cells, or one can stand in the lava there. */
+      var faces = this.faces = new Set(), squares = this.squares = [], low = this.low;
+      cells.forEach(function (c) {
+        for (var i = c.i - 1; i <= c.i; i++) for (var k = c.k - 1; k <= c.k; k++) {
+          if (faces.has(i + "," + k)) continue;
+          faces.add(i + "," + k);
+          squares.push([low.x + i * CELL, low.z + k * CELL]);
+        }
+      });
       var mx = 0, mz = 0;
       cells.forEach(function (c) { mx += c.x; mz += c.z; });
       this.middle = { x: mx / cells.size, z: mz / cells.size };
@@ -116,11 +128,15 @@
       this.middle.r = Math.hypot(full.spill.x - this.middle.x, full.spill.z - this.middle.z) - 4;
       /* The first leaves the lake and ends in the forest, the second reaches the sea. */
       this.ways = [run(ground, full.spill, LENGTH, this.middle), run(ground, vent, 600, null)];
-      /* Squares of 20 m, each with all points of the streams that count there. */
+      /* Squares of 20 m, each with all points of the streams that count there.
+         A point carries its row (direction, width, how far the stream has
+         come and how much of it is left), so the height of the drawn surface
+         can be worked out again where somebody stands. */
       var near = this.near = new Map(), self = this;
-      this.ways.forEach(function (way) {
+      this.ways.forEach(function (way, number) {
         way.forEach(function (p, r) {
-          var half = self.halfAt(way, r), point = { x: p.x, z: p.z, half: half };
+          var row = self.rowAt(way, r, number);
+          var point = { x: p.x, z: p.z, half: row.half, dx: row.dx, dz: row.dz, gone: row.gone, end: row.end, number: number };
           for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
             var name = square(p.x + a * 20, p.z + b * 20);
             if (!near.has(name)) near.set(name, []);
@@ -131,6 +147,15 @@
     }
     /** Half the width of a stream at a row, without the waver of its edges. */
     halfAt(way, r) { return HALF * (1 - 0.4 * r / way.length) * Math.sqrt(Math.max(0, 1 - smooth(way.length - 11, way.length, r))); }
+    /** One row of a stream as drawn: direction, half width, metres gone, share left. */
+    rowAt(way, r, number) {
+      var rows = way.length, before = way[Math.max(0, r - 2)], after = way[Math.min(rows - 1, r + 2)];
+      var dx = after.x - before.x, dz = after.z - before.z, l = Math.hypot(dx, dz) || 1;
+      var gone = r * STEP, half = this.halfAt(way, r), end = half / (HALF * (1 - 0.4 * r / rows));
+      /* Out of the ground, not out of the lake. */
+      if (number) { var birth = Math.sqrt(smooth(0, 9, gone)); half *= birth; end = Math.min(end, birth); }
+      return { dx: dx / l, dz: dz / l, gone: gone, half: half, end: end };
+    }
     /** Metres to the edge of the next stream, negative on it; NEAR when none is near. */
     edge(x, z) {
       var points = this.near.get(square(x, z)), best = NEAR;
@@ -148,20 +173,49 @@
     bare(x, z) { return this.ash(x, z) || this.edge(x, z) < 0.8; }
     /** No tree or bush stays green here: ash, lava or its glowing edge. */
     scorched(x, z) { return this.ash(x, z) || this.edge(x, z) < SCORCH; }
-    /** How deep the lake is here; 0 outside. */
+    /** How deep the lake is here; 0 outside its drawn surface or on dry shore. */
     depthAt(x, z) {
-      var i = Math.round((x - this.low.x) / CELL), k = Math.round((z - this.low.z) / CELL);
-      if (!this.cells.has(i + "," + k)) return 0;
+      var i = Math.floor((x - this.low.x) / CELL), k = Math.floor((z - this.low.z) / CELL);
+      if (!this.faces.has(i + "," + k)) return 0;
       return Math.max(0, this.level - this.ground(x, z));
     }
-    /** Metres to the edge of the lake, negative in it; far when nowhere near. */
+    /** Metres to the edge of the drawn lake surface, negative in it; far when nowhere near. */
     lakeEdge(x, z) {
       if (Math.hypot(x - this.middle.x, z - this.middle.z) > this.middle.r + 24) return 99;
       var best = 99;
-      this.cells.forEach(function (c) {
-        best = Math.min(best, Math.hypot(c.x - x, c.z - z));
-      });
-      return best - CELL / 2;
+      for (var i = 0; i < this.squares.length; i++) {
+        var x0 = this.squares[i][0], z0 = this.squares[i][1];
+        var dx = Math.max(x0 - x, 0, x - x0 - CELL), dz = Math.max(z0 - z, 0, z - z0 - CELL);
+        var d = dx || dz ? Math.hypot(dx, dz) : -Math.min(x - x0, x0 + CELL - x, z - z0, z0 + CELL - z);
+        if (d < best) best = d;
+      }
+      return best;
+    }
+    /**
+     * Height of the drawn stream surface at x, z, or -Infinity where no
+     * stream surface is drawn. The edges waver wider than the nominal half
+     * width and sink under the ground, so this is the same reckoning as in
+     * stream(), read backwards from the nearest rows.
+     */
+    streamSurface(x, z) {
+      var points = this.near.get(square(x, z)), best = -Infinity;
+      if (!points) return best;
+      for (var i = 0; i < points.length; i++) {
+        var p = points[i], rx = x - p.x, rz = z - p.z;
+        if (Math.abs(rx * p.dx + rz * p.dz) > STEP) continue;   // another row counts here
+        var out = rz * p.dx - rx * p.dz;
+        var u = out / (p.half * (1 + 0.3 * waver(p.gone, out < 0 ? 1.7 : 5.2)));
+        if (!(Math.abs(u) < 1.15)) continue;
+        var thick = 1 - u * u * u * u;
+        /* The height the surface is drawn at in this row, ground there and
+           all: between rows it runs straight, over a dip in the ground. */
+        var y = this.ground(p.x - p.dz * out, p.z + p.dx * out) +
+          (thick * 0.95 - 0.35) * (0.35 + 0.65 * p.end) - (1 - p.end) * 0.3;
+        /* Where it leaves the lake it lies on it. */
+        if (!p.number && p.gone < 16) y = Math.max(y, this.level + 0.05 + thick * 0.1);
+        if (y > best) best = y;
+      }
+      return best;
     }
     /**
      * The heat on somebody at x, y, z: { heat, touch, distance }.
@@ -180,8 +234,17 @@
         InselAdventure.HeatRules.fromDistance(lake, 14),
         stream < NEAR ? InselAdventure.HeatRules.fromDistance(stream, NEAR) : 0) *
         Math.max(0, 1 - above / 18);
-      var touch = (this.depthAt(x, z) > 0.08 && (y == null || y < this.level + 0.35)) ||
-        (stream < -0.3 && (y == null || y < this.ground(x, z) + 0.9));
+      /* Touch is feet at or under the drawn surface (a hand's breadth above
+         it counts, for a jump that grazes it): in the lake that is the level
+         wherever the ground lies below it, on a stream its surface height.
+         Dry shore inside the footprint and a rock standing out of the lava
+         are no touch, only heat. */
+      var surface = stream < 2 ? this.streamSurface(x, z) : -Infinity;
+      /* The drawn stream surface is straight between its rows, so over a dip
+         it can lie a little above the reckoned height; a surface reckoned
+         just under the ground still counts, as the old nominal width did. */
+      var touch = (this.depthAt(x, z) > 0.02 && (y == null || y < this.level + 0.35)) ||
+        (surface > this.ground(x, z) - 0.2 && (y == null || y < surface + 0.35));
       return { heat: touch ? 1 : heat, touch: touch, distance: distance };
     }
     /** Points and triangles of the lake: one row further than it reaches, inside the ground. */
@@ -197,14 +260,10 @@
         }
         return numbers.get(name);
       }
-      var faces = new Set();
-      this.cells.forEach(function (c) {
-        for (var i = c.i - 1; i <= c.i; i++) for (var k = c.k - 1; k <= c.k; k++) {
-          if (faces.has(i + "," + k)) continue;
-          faces.add(i + "," + k);
-          var a = point(i, k), b = point(i + 1, k), d = point(i, k + 1), e = point(i + 1, k + 1);
-          index.push(a, d, b, b, d, e);
-        }
+      this.faces.forEach(function (name) {
+        var comma = name.indexOf(","), i = Number(name.slice(0, comma)), k = Number(name.slice(comma + 1));
+        var a = point(i, k), b = point(i + 1, k), d = point(i, k + 1), e = point(i + 1, k + 1);
+        index.push(a, d, b, b, d, e);
       });
       return { position: pos, heat: heat, at: at, index: index };
     }
@@ -212,11 +271,8 @@
     stream(number) {
       var pos = [], heat = [], at = [], index = [], way = this.ways[number], rows = way.length;
       for (var r = 0; r < rows; r++) {
-        var p = way[r], before = way[Math.max(0, r - 2)], after = way[Math.min(rows - 1, r + 2)], dx = after.x - before.x, dz = after.z - before.z, l = Math.hypot(dx, dz) || 1;
-        dx /= l; dz /= l;
-        var gone = r * STEP, half = this.halfAt(way, r), end = half / (HALF * (1 - 0.4 * r / rows));
-        /* Out of the ground, not out of the lake. */
-        if (number) { var birth = Math.sqrt(smooth(0, 9, gone)); half *= birth; end = Math.min(end, birth); }
+        var p = way[r], row = this.rowAt(way, r, number), dx = row.dx, dz = row.dz;
+        var gone = row.gone, half = row.half, end = row.end;
         for (var c = 0; c <= COLUMNS; c++) {
           var u = c / COLUMNS * 2 - 1, side = u < 0 ? 1.7 : 5.2;
           var out = u * half * (1 + 0.3 * waver(gone, side)), x = p.x - dz * out, z = p.z + dx * out, thick = 1 - u * u * u * u;
