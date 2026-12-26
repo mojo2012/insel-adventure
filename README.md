@@ -1012,7 +1012,6 @@ Three.js dependency and can be tested in Node.
   saved games keep their numbers
 - `assets/js/mine-plan.js` — `MinePlan`: galleries and main line of the great mine
   as numbers, how a lorry rolls and what the pickaxe brings
-- `assets/js/mine-models.js` — `MineModels`: the lorry one rides and the pickaxe
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
 - `assets/js/stone-figures.js` — `StoneFigures`: statues of the people of the
   sun, sculpted from distance fields
@@ -1156,8 +1155,9 @@ Three.js dependency and can be tested in Node.
   textures (mineral albedo/height plus moss/lichen/slope masks); cliffs and
   all built stone use the same triplanar rock shader, driven by an
   island environment map baked in `game-app.js`
-- `assets/js/wreck-model.js` — `WreckModel`: the stranded boats, built plank
-  by plank, with mast, sail and flotsam
+- `assets/js/wreck-model.js` — `WreckModel`: where one bumps into the stranded
+  boats and stands in them (they are drawn from `assets/scenes/wreck1.glb`), and
+  the builder of beams and poles for what is still drawn by code
 - `assets/js/collision.js` — `CollisionGrid`: solid circles and capsules
   (rocks, trunks, every plank wall of the stranded boats) and soft bushes
   that slow the player down and only have a solid core. Stones, stumps and

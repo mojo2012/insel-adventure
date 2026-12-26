@@ -67,6 +67,16 @@ test("there is a file for all that lies over the fire", () => {
   assert.deepEqual(names(MODELS).filter((name) => name.startsWith("cooking/")), Object.keys(CookingModel.TONES).concat("spit", "skewer", "rack", "pan").map((name) => "cooking/" + name).sort());
 });
 
+test("props stand on the ground, for scenes to refer to", async () => {
+  const models = await store(), props = names(MODELS).filter((name) => name.startsWith("props/"));
+  assert.deepEqual(props, ["barrel", "barrel-broken", "crate", "crate-open", "flag", "hull", "lantern", "lighthouse", "lorry", "pickaxe"].map((name) => "props/" + name));
+  for (const name of props) {
+    const low = new THREE.Box3().setFromObject(models.file(name)).min.y;
+    assert.ok(Math.abs(low) < 0.3, name + " " + low);
+  }
+  assert.ok(models.make("props/lighthouse", 0).part("lamp").material.emissive.getHex() > 0);
+});
+
 test("the pieces of a base fit into their cell in every material", async () => {
   const models = await store(), half = BuildingGrid.CELL / 2, sizes = {
     foundation: [half, 0], floor: [half, 0], wall: [half, 3], window: [half, 3], doorway: [half, 3], halfwall: [half, 1.1], stairs: [half, 3], door: [BuildingGrid.DOOR_W, BuildingGrid.DOOR_H]

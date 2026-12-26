@@ -12,6 +12,8 @@
  *   sign      writing, by its key in the language files, width x height metres
  *   plant     a shrub of the game with that tint
  *   vein      ore of that kind (catalogs.js) for the pickaxe, in the wall behind
+ *   model     a model of assets/models stands here, like "props/barrel"; the mesh of the
+ *             object itself only shows it in the editor
  *   until     with all below it only there until that has happened (relics.js)
  *
  * All else is to look at. A material with the property surface is drawn with that
@@ -27,10 +29,10 @@
   /** Triangles of one surface out of many meshes, as one mesh. */
   class Heap {
     constructor() { this.parts = []; this.corners = this.indices = 0; }
-    /** tint: rgb of these triangles as a share of the colour of the material. */
-    add(mesh, tint) {
+    /** tint: rgb of these triangles as a share of the colour of the material, times the paint of the corners. */
+    add(mesh, tint, world) {
       var g = mesh.geometry, corners = g.attributes.position.count;
-      this.parts.push({ mesh: mesh, tint: tint });
+      this.parts.push({ mesh: mesh, tint: tint, world: world });
       this.corners += corners;
       this.indices += g.index ? g.index.count : corners;
     }
@@ -39,7 +41,7 @@
       var pos = new Float32Array(this.corners * 3), nor = new Float32Array(this.corners * 3), col = new Float32Array(this.corners * 3), uv = new Float32Array(this.corners * 2);
       var idx = this.corners > 65535 ? new Uint32Array(this.indices) : new Uint16Array(this.indices), used = 0, next = 0, normals = new THREE.Matrix3();
       this.parts.forEach(function (part) {
-        var world = part.mesh.matrixWorld, g = part.mesh.geometry, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, order = g.index;
+        var world = part.world, g = part.mesh.geometry, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, paint = g.attributes.color, order = g.index;
         var m = world.elements, n = normals.getNormalMatrix(world).elements, flip = world.determinant() < 0, count = (order || at).count, taken = new Int32Array(at.count).fill(-1);
         for (var i = 0; i < count; i++) {
           /* A mirrored object has its corners the other way round. */
@@ -51,6 +53,7 @@
             var nx = n[0] * a + n[3] * b + n[6] * c, ny = n[1] * a + n[4] * b + n[7] * c, nz = n[2] * a + n[5] * b + n[8] * c, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
             nor[o] = nx /= l; nor[o + 1] = ny /= l; nor[o + 2] = nz /= l;
             col[o] = part.tint[0]; col[o + 1] = part.tint[1]; col[o + 2] = part.tint[2];
+            if (paint) { col[o] *= paint.getX(j); col[o + 1] *= paint.getY(j); col[o + 2] *= paint.getZ(j); }
             if (own) { uv[q] = own.getX(j); uv[q + 1] = own.getY(j); }
             else if (Math.abs(ny) > 0.7) { uv[q] = px / 2; uv[q + 1] = pz / 2; }
             else { uv[q] = (Math.abs(nx) > Math.abs(nz) ? pz : px) / 2; uv[q + 1] = py / 2; }
@@ -67,16 +70,17 @@
   /** Things that are there together: { group, obstacles [x, z, radius] }, drawn in one mesh for every surface. */
   class Stock {
     constructor(THREE, mats) { this.THREE = THREE; this.mats = mats; this.group = new THREE.Group(); this.obstacles = []; this.heaps = {}; }
-    add(mesh) {
+    /** world: where it stands. */
+    add(mesh, world) {
       var THREE = this.THREE, surface = mesh.material.userData.surface, like = this.mats[surface];
       if (!like) {
         var own = new THREE.Mesh(mesh.geometry, mesh.material);
-        mesh.matrixWorld.decompose(own.position, own.quaternion, own.scale);
+        world.decompose(own.position, own.quaternion, own.scale);
         this.group.add(own);
         return;
       }
       var c = mesh.material.color, base = like.color;
-      (this.heaps[surface] = this.heaps[surface] || new Heap()).add(mesh, [c.r / base.r, c.g / base.g, c.b / base.b]);
+      (this.heaps[surface] = this.heaps[surface] || new Heap()).add(mesh, [c.r / base.r, c.g / base.g, c.b / base.b], world);
     }
     finish() {
       Object.keys(this.heaps).forEach(function (surface) { this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface])); }, this);
@@ -105,9 +109,10 @@
    * finds { id: { x, y, z, rot } }, paintings { picture, at, rot, width, height },
    * veins { ore, x, y, z, nx, nz }, solids (see boxOf), signs { phrase, at, turn, width,
    * height, dark }, plants { kind, matrix, tint }, until { event: { group, obstacles, x, y, z } } }.
-   * mats: materials of the places by the name of their surface.
+   * mats: materials of the places by the name of their surface. models: ModelStore, for
+   * files that refer to models.
    */
-  function read(THREE, root, mats) {
+  function read(THREE, root, mats, models) {
     var all = new Stock(THREE, mats), finds = {}, paintings = [], veins = [], solids = [], signs = [], plants = [], until = {};
     var at = new THREE.Vector3(), out = new THREE.Vector3();
     function visit(o, stock) {
@@ -125,8 +130,11 @@
       if (given.vein) veins.push({ ore: given.vein, x: at.x, y: at.y, z: at.z, nx: Math.sin(rot), nz: Math.cos(rot) });
       if (given.sign) signs.push({ phrase: given.sign, at: at.toArray(), turn: o.getWorldQuaternion(new THREE.Quaternion()), width: given.width, height: given.height, dark: !!given.dark });
       if (given.plant) plants.push({ kind: given.plant, matrix: o.matrixWorld.clone(), tint: given.tint || "#ffffff" });
+      if (given.model) models.file(given.model).traverse(function (part) {
+        if (part.isMesh) stock.add(part, new THREE.Matrix4().multiplyMatrices(o.matrixWorld, part.matrixWorld));
+      });
       if (given.solid) solids.push(boxOf(THREE, o, rot));
-      else if (o.isMesh) stock.add(o);
+      else if (o.isMesh && !given.model) stock.add(o, o.matrixWorld);
       o.children.forEach(function (child) { visit(child, stock); });
     }
     root.updateMatrixWorld(true);

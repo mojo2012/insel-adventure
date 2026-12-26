@@ -63,7 +63,7 @@
       root.updateMatrixWorld(true);
       root.visible = false;
       group.add(root);
-      var scene = o.scenes[place.id] ? InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats) : null;
+      var scene = o.scenes[place.id] ? InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats, o.models) : null;
       if (scene) field.obstacles = scene.obstacles;
       caves.push({ place: place, field: field, root: root, scene: scene, seed: 9000 + caves.length * 31, built: false });
       field.openings().forEach(function (o) {
@@ -143,7 +143,7 @@
       root.position.set(place.x, base, place.z);
       root.rotation.y = place.rot;
       var site = {
-        scene: model === furnishSite ? InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats) : null,
+        scene: model === furnishSite ? InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats, o.models) : null,
         place: place, base: base, root: root, world: world, low: low, THREE: THREE, tree: o.tree, silk: mats.silk, newKit: function (seed) { return new Parts.Kit(THREE, mats, seed); }, kit: new Parts.Kit(THREE, mats, 300 + n * 17),
         ground: function (x, z) { var p = world(x, z); return o.ground(p.x, p.z) - base; },
         solid: function (x, z, hx, hz, rot, y0, y1, y2) { var p = world(x, z); return boxes.add({ x: p.x, z: p.z, hx: hx, hz: hz, rot: place.rot + rot, y0: base + y0, y1: base + y1, y2: y2 == null ? null : base + y2 }); },
@@ -163,13 +163,14 @@
       sites.push(site);
     });
 
-    var findMeshes = {};
-    function findMesh(name) {
-      if (!findMeshes[name]) {
-        findMeshes[name] = InselAdventure.PlaceScenes.read(THREE, o.models.file("finds/" + name), mats).group;
-        findMeshes[name].traverse(function (m) { m.castShadow = m.receiveShadow = true; });
+    var made = {};
+    /** A model with the materials of the places, one mesh for every surface. */
+    function model(name) {
+      if (!made[name]) {
+        made[name] = InselAdventure.PlaceScenes.read(THREE, o.models.file(name), mats).group;
+        made[name].traverse(function (m) { m.castShadow = m.receiveShadow = true; });
       }
-      return findMeshes[name].clone();
+      return made[name].clone();
     }
     /* Finds: small models that vanish when they are taken. */
     RelicLog.all().forEach(function (relic) {
@@ -182,7 +183,7 @@
       var at = drawn ? [drawn.x, drawn.y, drawn.z] : relic.spot ? site.spots[relic.spot] : relic.ship ? site.frame(relic.ship) : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 && !relic.floor ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
       var find = { relic: relic, x: world.x, y: cave.place.h + y, z: world.z, mesh: null };
       if (relic.model) {
-        find.mesh = findMesh(relic.model);
+        find.mesh = model("finds/" + relic.model);
         find.mesh.position.set(find.x, find.y, find.z);
         find.mesh.rotation.y = cave.place.rot + (drawn ? drawn.rot : 0);
         find.mesh.visible = false;
@@ -218,7 +219,7 @@
       /** Sights that came later; saved games know the others by their number. */
       lateSights: sights.filter(function (s) { return s.late; }),
       /** An empty kit for models out of the materials of the places. */
-      kit: function (seed) { return new Parts.Kit(THREE, mats, seed); },
+      model: model,
       /**
        * Vein or fall of rock in front of somebody underground: { x, y, z, nx,
        * nz, ore or fall }; null when there is nothing for a pickaxe.

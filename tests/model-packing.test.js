@@ -30,21 +30,28 @@ for (const set of [MODELS, SCENES]) for (const file of names(set).map((name) => 
     assert.equal(typeof packed, "object");
     const was = open(bytes), is = open(new Uint8Array(unpack(packed)));
     assert.equal(is.json.nodes.length, was.json.nodes.length);
+    const shapes = new Map(), wide = { NORMAL: 0.005, COLOR_0: 0.0021 };
     was.json.nodes.forEach((node, i) => {
       const now = is.json.nodes[i];
-      assert.deepEqual([now.name, now.mesh, now.children], [node.name, node.mesh, node.children]);
+      assert.deepEqual([now.name, now.children], [node.name, node.children]);
+      /* What stands for a model has its mesh only for the editor. */
+      assert.equal(now.mesh == null, node.mesh == null || !!(node.extras && node.extras.model), node.name);
+      if (now.mesh != null) shapes.set(node.mesh, now.mesh);
       assert.deepEqual(Object.keys(now.extras || {}), Object.keys(node.extras || {}));
       for (const key of ["translation", "rotation", "scale"]) if (node[key]) assert.ok(furthest(node[key], now[key]) < 0.0005, node.name + " " + key);
     });
-    was.json.meshes.forEach((mesh, m) => mesh.primitives.forEach((p, k) => {
-      const now = is.json.meshes[m].primitives[k];
-      assert.deepEqual(now, p);
-      assert.deepEqual(is.numbers[p.indices], was.numbers[p.indices]);
+    assert.equal(is.json.meshes.length, shapes.size, "nothing is left that no object needs");
+    for (const [from, to] of shapes) was.json.meshes[from].primitives.forEach((p, k) => {
+      const now = is.json.meshes[to].primitives[k];
+      assert.equal(is.json.materials[now.material].name, was.json.materials[p.material].name);
+      assert.deepEqual(is.numbers[now.indices], was.numbers[p.indices]);
+      assert.deepEqual(Object.keys(now.attributes), Object.keys(p.attributes));
       for (const [name, at] of Object.entries(p.attributes)) {
-        assert.equal(is.numbers[at].length, was.numbers[at].length);
-        assert.ok(furthest(was.numbers[at], is.numbers[at]) < (name === "NORMAL" ? 0.005 : 0.0005), name + " is off by " + furthest(was.numbers[at], is.numbers[at]));
+        const a = was.numbers[at], b = is.numbers[now.attributes[name]];
+        assert.equal(b.length, a.length);
+        assert.ok(furthest(a, b) < (wide[name] || 0.0005), name + " is off by " + furthest(a, b));
       }
-    }));
+    });
   });
 }
 

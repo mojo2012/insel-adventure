@@ -10,6 +10,7 @@ buildings, and in folders:
 | `nature` | `branch`, the wood of the piles, along x | the same |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
+| `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
 | `building` | Pieces of a base, `<piece>-<material>`: 3 m wide, the middle at the origin, the floor at y = 0. A door has its hinge there | copied into one mesh for every surface of a base |
 
 One object is one glTF file (`.glb`): metres, y up, the origin on the ground in the
@@ -42,6 +43,7 @@ front looks towards -y.
 | `roof` | Hut, house: fades while one is inside |
 | `stake`, `rope`, `buoy` | Fish trap: the first two are stretched along y up to the water, the buoy floats on it |
 | `catch1` to `catch4` | Fish trap: there once so much is caught |
+| `lamp` | Lighthouse: brighter at night |
 | `flame`, `light` | Torch: where the flame is. Lamp: what glows |
 
 Everything else may be named, cut and joined freely.
@@ -64,7 +66,7 @@ Tools and food have plain colours, painted corners (`COLOR_0`) count too. A mate
 with the property `tint` (`#d92323`) shows an example: every fruit gets a colour of its
 own from `fruit-trees.js`, what is painted lighter or darker than the example stays so.
 Lines (bowstring, net) are edges without faces; tick *Loose Edges* when exporting them.
-Finds and the pieces of a base use the surfaces of `assets/scenes`; a base knows `wood`,
+Finds, props and the pieces of a base use the surfaces of `assets/scenes`; a base knows `wood`,
 `thatch`, `stone` and `clay`. Roofs, gables, posts and steps are no files: their shape
 depends on the neighbours and on the ground (`assets/js/building-models.js`).
 

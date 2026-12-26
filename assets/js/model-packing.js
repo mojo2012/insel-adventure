@@ -8,7 +8,7 @@
  *          with like holds the same numbers as that other accessor.
  *   data   base64 of the numbers of all accessors, one after the other:
  *          directions in 8 bits, corners of triangles in 16, all else in 16
- *          between min and max of the accessor. Corners and texture coordinates
+ *          (paint in 8) between min and max of the accessor. Corners and texture coordinates
  *          as the step from the one before, and every accessor begins on a full
  *          group of base64: both let the server squeeze equal pieces better.
  *
@@ -33,6 +33,31 @@
     return global.btoa(raw);
   }
 
+  /**
+   * An object that stands for a model (property model, place-scenes.js) shows it in the
+   * editor only: its mesh is left out, and what no other object needs.
+   */
+  function withoutPreviews(json) {
+    var kept = { meshes: [], materials: [], accessors: [] }, now = { meshes: {}, materials: {}, accessors: {} };
+    if (!(json.nodes || []).some(function (node) { return node.extras && node.extras.model && node.mesh != null; })) return;
+    function keep(list, i) {
+      if (i == null) return i;
+      if (now[list][i] == null) now[list][i] = kept[list].push(json[list][i]) - 1;
+      return now[list][i];
+    }
+    json.nodes.forEach(function (node) {
+      if (node.extras && node.extras.model) delete node.mesh;
+      if (node.mesh == null) return;
+      var first = now.meshes[node.mesh] == null, mesh = json.meshes[node.mesh];
+      node.mesh = keep("meshes", node.mesh);
+      if (first) mesh.primitives.forEach(function (p) {
+        p.material = keep("materials", p.material);
+        p.indices = keep("accessors", p.indices);
+        Object.keys(p.attributes).forEach(function (name) { p.attributes[name] = keep("accessors", p.attributes[name]); });
+      });
+    });
+    Object.keys(kept).forEach(function (list) { if (kept[list].length) json[list] = kept[list]; else delete json[list]; });
+  }
   /** What each accessor is for: "INDEX" or the name of the attribute. */
   function uses(json) {
     var use = [];
@@ -45,7 +70,10 @@
     return use;
   }
   /** How the numbers of an accessor are kept: bytes each, and whether as steps. */
-  function way(use) { return { bytes: use === "NORMAL" ? 1 : 2, steps: use === "INDEX" || use === "TEXCOORD_0" }; }
+  function way(use) {
+    var bytes = use === "NORMAL" || use === "COLOR_0" ? 1 : 2;
+    return { bytes: bytes, top: bytes === 1 ? 255 : 65535, steps: use === "INDEX" || use === "TEXCOORD_0" };
+  }
 
   function plain(json, use) {
     return !json.images && !json.skins && !json.animations && !json.extensionsRequired && (json.buffers || []).length === 1 &&
@@ -61,7 +89,9 @@
   /** bytes: a .glb file (Uint8Array). */
   function pack(bytes) {
     var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), length = view.getUint32(12, true), body = 28 + length;
-    var json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length))), use = uses(json), data = [], known = {};
+    var json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + length))), data = [], known = {};
+    if (!json.images && !json.skins && !json.animations) withoutPreviews(json);
+    var use = uses(json);
     if (!plain(json, use)) return textOf(bytes);
     /* Corners above 16 bits do not fit. */
     if (json.accessors.some(function (a, i) { return use[i] !== "INDEX" && a.count > 65535; })) return textOf(bytes);
@@ -80,7 +110,7 @@
           var low = Infinity, high = -Infinity;
           for (n = c; n < numbers.length; n += items) { low = Math.min(low, numbers[n]); high = Math.max(high, numbers[n]); }
           made.min.push(low = short("", low)); made.max.push(high = short("", high));
-          for (n = c; n < numbers.length; n += items) numbers[n] = Math.max(0, Math.min(65535, Math.round((numbers[n] - low) / (high - low || 1) * 65535)));
+          for (n = c; n < numbers.length; n += items) numbers[n] = Math.max(0, Math.min(kept.top, Math.round((numbers[n] - low) / (high - low || 1) * kept.top)));
         }
       }
       if (kept.steps) for (n = numbers.length - 1; n >= items; n--) numbers[n] = numbers[n] - numbers[n - items] & 65535;
@@ -113,7 +143,7 @@
       for (var n = 0, at = starts[i]; n < count; n++, at += kept.bytes) {
         var c = n % items, v = kept.bytes === 2 ? data[at] | data[at + 1] << 8 : data[at];
         if (kept.steps) v = last[c] = last[c] + v & 65535;
-        out[n] = use[i] === "INDEX" ? v : use[i] === "NORMAL" ? (v > 127 ? v - 256 : v) / 127 : a.min[c] + v / 65535 * (a.max[c] - a.min[c]);
+        out[n] = use[i] === "INDEX" ? v : use[i] === "NORMAL" ? (v > 127 ? v - 256 : v) / 127 : a.min[c] + v / kept.top * (a.max[c] - a.min[c]);
       }
       var made = Object.assign({ bufferView: 0, byteOffset: places[i] }, a);
       delete made.like;

@@ -13,9 +13,10 @@ goes in towards +y.
 | `cave2` | The cave with the pool |
 | `mine` | The old mine with track and carts |
 | `settlement` | The settlement of the miners before the great mine, in the same frame: the houses are towards +z |
+| `wreck1`, `wreck2` | The stranded boats, the first where the game begins. The bow is towards +x; the heights fit just that beach |
 | `colliery` | The great mine "Sankt Barbara": galleries, winding hall, veins of ore, the fall of rock |
 
-Temples, ship and village are still drawn by code.
+Temples, ship, village and balloon are still drawn by code.
 
 ## Changing a cave in Blender
 
@@ -42,6 +43,7 @@ Names are free. What an object is for says a custom property:
 | `radius` | Underground, stands in the way: a round obstacle of that many metres at the origin of the object |
 | `find` | An empty where the find with this id lies (`assets/js/relics.js`); it also gives the find its turn. Leave each in its place's file, once |
 | `vein` | Ore for the pickaxe: `coal`, `ironOre`, `copperOre`, `goldNugget` or `quartz`. The object sits in the wall at breast height, its front looks into the gallery; the lumps below it are only to look at |
+| `model` | A model of `assets/models` stands here, for example `props/barrel`: moved, turned and scaled like the object. The mesh the object itself has is only for the editor and is not packed; change `props/barrel.glb`, and every barrel changes. Any other property still works |
 | `until` | It and all objects below it are only there until something has happened: `minefall`, until the fall of rock is cleared. Its `radius` blocks the way as long |
 | `solid` | A box one bumps into and stands on, only in the open. Never drawn. Turn it about the vertical only; its top may slope from back to front, as over a roof. What is drawn is not solid by itself, so move the boxes along with a house |
 | `sign`, `width`, `height` | An empty close to a board or wall: the writing with this key in `assets/js/lang`, that many metres large. `dark` for dark letters |
