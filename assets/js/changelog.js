@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Kein eingefrorenes Bild beim Einstieg mit WebGPU",
+      text: "Mit WebGPU ging das Menü auf, während die Grafikkarte noch arbeitete — wer gleich losspielte, sah eine Zeit lang ein stehendes Bild. Jetzt passiert das hinter dem Ladebalken („Grafik wird vorbereitet“), und nach dem Klick geht es sofort los." },
     { tag: "Neu", title: "Bergab: bremsen, rutschen, stürzen",
       text: "Steil bergab lehnt sich deine Figur zurück und bremst mit den Fersen. Bist du zu schnell, rudern erst die Arme, dann rutschst du aus — und bei noch mehr Tempo überschlägst du dich. Lenken kannst du dabei nicht mehr. Rutschen allein tut nicht weh, beim Stürzen verlierst du laufend Gesundheit: auf Fels und Geröll viel, auf Wiese weniger, in Sand, Schnee und Matsch kaum. Am schlimmsten ist es, gegen einen Baum oder Felsen zu prallen. Nässe macht Hänge rutschig, geduckt kommst du am sichersten hinunter." },
     { tag: "Neu", title: "Werkzeuge in Schrank und Truhe",

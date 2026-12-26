@@ -2198,8 +2198,35 @@ function renderView() {
   try { atmosphere.render(camera); }
   finally { hiddenOutside.forEach(function (o) { o.visible = true; }); }
 }
+/**
+ * WebGPU compiles shaders behind the back of the page: the menu would open while
+ * the graphics card is still at it, and whoever starts the game sees a frozen
+ * picture. So everything around the player is drawn once behind the loading
+ * screen, and the menu waits until the card is done.
+ */
+var warming = false, WARM_VIEWS = 4, WARM_MOST = 45000;   // ms after which the menu opens anyway
+async function warmUp() {
+  var yaw = S.yaw;
+  warming = true;
+  try {
+    for (var i = 0; i < WARM_VIEWS; i++) {
+      await loadStep(97 + i * 0.5, "Grafik wird vorbereitet …");
+      S.yaw = yaw + i * 2 * Math.PI / WARM_VIEWS;
+      playerView.orbitCam(0, 0, false);
+      sky.updateSky();
+      chunkTimer = 0; refreshSurroundings(0);
+      instancing.instanceBatcher.flush();
+      atmosphere.steady.waitForAll();
+      renderView();
+    }
+    await Promise.race([renderer.backend.device.queue.onSubmittedWorkDone(), new Promise(function (resolve) { setTimeout(resolve, WARM_MOST); })]);
+  } catch (err) {
+    showErr(err && err.message ? err.message : String(err));
+  } finally { S.yaw = yaw; warming = false; chunkTimer = 0; lastT = lastRenderT = performance.now(); }
+}
 function frame(now) {
   requestAnimationFrame(frame);
+  if (warming) return;
   try {
     var dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
@@ -2245,6 +2272,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 await papersReady();
+if (IA.WebGpu.active) await warmUp();
 await loadStep(100, "Bereit!");
 islandReady = true;
 hideLoading();
