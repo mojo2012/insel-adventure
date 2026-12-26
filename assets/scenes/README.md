@@ -12,8 +12,9 @@ goes in towards +y.
 | `cave1` | The tomb |
 | `cave2` | The cave with the pool |
 | `mine` | The old mine with track and carts |
+| `colliery` | The great mine "Sankt Barbara": galleries, winding hall, veins of ore, the fall of rock |
 
-The great mine, temples, ship and village are still drawn by code.
+The settlement of the miners, temples, ship and village are still drawn by code.
 
 ## Changing a cave in Blender
 
@@ -26,7 +27,8 @@ The great mine, temples, ship and village are still drawn by code.
    Properties**. Write over the same file.
 5. `node tools/models/pack.js`, then load the game again. The commit hook packs too.
 
-The shape of the cave itself is in `PLANS` in `assets/js/interiors.js`.
+The shape of the cave itself is in `PLANS` in `assets/js/interiors.js`, that of the great
+mine and the way of its lorries in `assets/js/mine-plan.js`.
 
 ## Properties of objects
 
@@ -36,12 +38,14 @@ Names are free. What an object is for says a custom property:
 |---|---|
 | `radius` | Stands in the way: a round obstacle of that many metres at the origin of the object |
 | `find` | An empty where the find with this id lies (`assets/js/relics.js`); it also gives the find its turn. Leave each in its place's file, once |
+| `vein` | Ore for the pickaxe: `coal`, `ironOre`, `copperOre`, `goldNugget` or `quartz`. The object sits in the wall at breast height, its front looks into the gallery; the lumps below it are only to look at |
+| `until` | It and all objects below it are only there until something has happened: `minefall`, until the fall of rock is cleared. Its `radius` blocks the way as long |
 | `picture`, `width`, `height` | An empty close to a wall: a painting `voyage`, `hands`, `mountain` or `hunt`, that many metres large, on the rock that faces the empty's front (+z, in Blender -y) |
 
 ## Materials
 
 The property `surface` gives a material the look of the game, tinted to its base colour:
 `stone` (hewn), `rock`, `carved` (reliefs, by texture coordinates), `wood`, `iron`,
-`clay`, `gold`, `shimmer` (crystals), `gills` and `fungus` (glowing mushrooms). Without
+`clay`, `leather`, `gold`, `quartz` and `shimmer` (crystals), `gills` and `fungus` (glowing mushrooms). Without
 it a material looks as it does in the editor. All objects of one surface are drawn in one
 go, so there may be many.

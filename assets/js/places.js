@@ -20,7 +20,7 @@
   var CLAY = [0.36, 0.17, 0.09], CLAY2 = [0.42, 0.27, 0.15], GOLD = [0.95, 0.66, 0.22], WOOD = [0.62, 0.52, 0.42], DARK = [0.40, 0.33, 0.27];
 
   /* What stands in a cave without a scene file. */
-  var FURNISH = { colliery: InselAdventure.MineModels.furnish, firetemple: InselAdventure.TempleModels.furnish };
+  var FURNISH = { firetemple: InselAdventure.TempleModels.furnish };
 
   /* ---------- Finds ---------- */
   var MODELS = {
@@ -144,7 +144,7 @@
         inside.add(cave.scene.group);
         cave.scene.paintings.forEach(function (p) { inside.add(Parts.decal(THREE, geometry, p.at, p.rot, p.width, p.height, Parts.paintingMaterial(THREE, p.picture))); });
       } else FURNISH[cave.field.planName](kit, f, cave.field);
-      if (cave.place.kind === "colliery") buildMine(cave, kit, f);
+      if (cave.place.kind === "colliery") works = worksOf(cave);
       kit.finish(inside);
       inside.traverse(function (m) { m.castShadow = false; });
       var pool = cave.field.plan.pool;
@@ -161,20 +161,16 @@
 
     /* Veins and the fall of rock in the great mine: both are work for the pickaxe. */
     var works = null, fires = null;
-    function buildMine(cave, kit, f) {
-      var Mine = InselAdventure.MineModels, fall = InselAdventure.MinePlan.FALL, rubble = new THREE.Group(), stones = new Parts.Kit(THREE, mats, 4242), at = cave.field.toWorld(fall.x, fall.z);
-      function world(x, z, nx, nz) {
-        var p = cave.field.toWorld(x, z), q = cave.field.toWorld(x + nx, z + nz);
-        return { x: p.x, z: p.z, nx: q.x - p.x, nz: q.z - p.z };
-      }
-      works = { veins: InselAdventure.MinePlan.VEINS.map(function (vein) {
-        var spot = Mine.veinSpot(cave.field, vein);
-        Mine.drawVein(kit, cave.field, vein, spot);
-        return Object.assign(world(spot.x, spot.z, spot.nx, spot.nz), { y: cave.place.h + spot.y, ore: vein.type });
-      }) };
-      Mine.drawFall(stones, f); stones.finish(rubble); cave.root.add(rubble);
-      cave.inside.add(rubble);
-      works.fall = { x: at.x, z: at.z, y: cave.place.h + f(fall.x, fall.z) + 1.2, mesh: rubble, block: [fall.x, fall.z, fall.r], hits: 0, field: cave.field };
+    function worksOf(cave) {
+      var field = cave.field, fall = cave.scene.until[RelicLog.FALL], at = field.toWorld(fall.x, fall.z);
+      cave.inside.add(fall.group);
+      return {
+        veins: cave.scene.veins.map(function (v) {
+          var p = field.toWorld(v.x, v.z), q = field.toWorld(v.x + v.nx, v.z + v.nz);
+          return { x: p.x, y: cave.place.h + v.y, z: p.z, nx: q.x - p.x, nz: q.z - p.z, ore: v.ore };
+        }),
+        fall: { x: at.x, z: at.z, y: cave.place.h + fall.y + 1.2, mesh: fall.group, block: fall.obstacles[0], hits: 0, field: field }
+      };
     }
 
     /* Temple, fortress, village, ship and the settlement of the miners. */

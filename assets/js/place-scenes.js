@@ -8,6 +8,8 @@
  *   radius    a round obstacle of that many metres at the origin of the object
  *   find      the find with that id (relics.js) lies here
  *   picture   a painting on the wall behind, width x height metres
+ *   vein      ore of that kind (catalogs.js) for the pickaxe, in the wall behind
+ *   until     with all below it only there until that has happened (relics.js)
  *
  * All else is to look at. A material with the property surface is drawn with that
  * material of the places, tinted to the colour in the file, and everything of one
@@ -47,36 +49,58 @@
     }
   }
 
+  /** Things that are there together: { group, obstacles [x, z, radius] }, drawn in one mesh for every surface. */
+  class Stock {
+    constructor(THREE, mats) { this.THREE = THREE; this.mats = mats; this.group = new THREE.Group(); this.obstacles = []; this.heaps = {}; }
+    add(mesh) {
+      var THREE = this.THREE, surface = mesh.material.userData.surface, like = this.mats[surface];
+      if (!like) {
+        var own = new THREE.Mesh(mesh.geometry, mesh.material);
+        mesh.matrixWorld.decompose(own.position, own.quaternion, own.scale);
+        this.group.add(own);
+        return;
+      }
+      var c = mesh.material.color, base = like.color;
+      (this.heaps[surface] = this.heaps[surface] || new Heap()).add(THREE, mesh, [c.r / base.r, c.g / base.g, c.b / base.b]);
+    }
+    finish() {
+      Object.keys(this.heaps).forEach(function (surface) { this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface])); }, this);
+      return { group: this.group, obstacles: this.obstacles };
+    }
+  }
+
   /**
    * What the file of a place holds: { group, obstacles [x, z, radius],
-   * finds { id: { x, y, z, rot } }, paintings { picture, at, rot, width, height } }.
+   * finds { id: { x, y, z, rot } }, paintings { picture, at, rot, width, height },
+   * veins { ore, x, y, z, nx, nz }, until { event: { group, obstacles, x, y, z } } }.
    * mats: materials of the places by the name of their surface.
    */
   function read(THREE, root, mats) {
-    var group = new THREE.Group(), obstacles = [], finds = {}, paintings = [], heaps = {};
-    var at = new THREE.Vector3(), turn = new THREE.Vector3();
-    root.updateMatrixWorld(true);
-    root.traverse(function (o) {
+    var all = new Stock(THREE, mats), finds = {}, paintings = [], veins = [], until = {};
+    var at = new THREE.Vector3(), out = new THREE.Vector3();
+    function visit(o, stock) {
       var given = o.userData;
       at.setFromMatrixPosition(o.matrixWorld);
-      turn.setFromMatrixColumn(o.matrixWorld, 2);
-      var rot = Math.atan2(turn.x, turn.z);
-      if (given.radius) obstacles.push([at.x, at.z, given.radius]);
+      out.setFromMatrixColumn(o.matrixWorld, 2);
+      var rot = Math.atan2(out.x, out.z);
+      if (given.until) {
+        stock = new Stock(THREE, mats);
+        until[given.until] = { stock: stock, x: at.x, y: at.y, z: at.z };
+      }
+      if (given.radius) stock.obstacles.push([at.x, at.z, given.radius]);
       if (given.find) finds[given.find] = { x: at.x, y: at.y, z: at.z, rot: rot };
       if (given.picture) paintings.push({ picture: given.picture, at: at.toArray(), rot: rot, width: given.width, height: given.height });
-      if (!o.isMesh) return;
-      var surface = o.material.userData.surface, like = mats[surface];
-      if (!like) {
-        var own = new THREE.Mesh(o.geometry, o.material);
-        o.matrixWorld.decompose(own.position, own.quaternion, own.scale);
-        group.add(own);
-        return;
-      }
-      var c = o.material.color, base = like.color;
-      (heaps[surface] = heaps[surface] || new Heap()).add(THREE, o, [c.r / base.r, c.g / base.g, c.b / base.b]);
+      if (given.vein) veins.push({ ore: given.vein, x: at.x, y: at.y, z: at.z, nx: Math.sin(rot), nz: Math.cos(rot) });
+      if (o.isMesh) stock.add(o);
+      o.children.forEach(function (child) { visit(child, stock); });
+    }
+    root.updateMatrixWorld(true);
+    visit(root, all);
+    Object.keys(until).forEach(function (event) {
+      var u = until[event];
+      until[event] = Object.assign(u.stock.finish(), { x: u.x, y: u.y, z: u.z });
     });
-    Object.keys(heaps).forEach(function (surface) { group.add(heaps[surface].mesh(THREE, mats[surface])); });
-    return { group: group, obstacles: obstacles, finds: finds, paintings: paintings };
+    return Object.assign(all.finish(), { finds: finds, paintings: paintings, veins: veins, until: until });
   }
 
   InselAdventure.PlaceScenes = { read: read };
