@@ -39,6 +39,12 @@
     function headIn(x, z) {
       return game.crags.at(x, z).length > 0 && game.crags.headIn(x, z, home.standingHeight(x, z, S.py), input.stance.height);
     }
+    /** The lava lake: nobody walks in. */
+    function tooHot(x, z) {
+      if (game.lava.plan.depthAt(x, z) < 0.12) return false;
+      if (!S.announced.lava) { S.announced.lava = true; toast("Zu heiß! Näher kommst du an die Lava nicht heran."); }
+      return true;
+    }
     function movePlayer(toX, toZ, dt) {
       var x = S.px, z = S.pz, soft = null, depth = 0;
       /* Branches hold the player back the deeper they push into a bush. */
@@ -52,6 +58,7 @@
         if (at.depth > depth) { depth = at.depth; soft = at.soft; }
         at = pushOut(at, S.py, { x: x, z: z, ease: S.grounded ? 0 : dt * 1.5 });
         if (S.grounded && !S.swimming && headIn(at.x, at.z) && !headIn(x, z)) at = !headIn(at.x, z) ? { x: at.x, z: z } : !headIn(x, at.z) ? { x: x, z: at.z } : { x: x, z: z };
+        if (tooHot(at.x, at.z) && !tooHot(x, z)) at = !tooHot(at.x, z) ? { x: at.x, z: z } : !tooHot(x, at.z) ? { x: x, z: at.z } : { x: x, z: z };
         x = at.x; z = at.z;
       }
       if (soft) game.motion.brushBush(soft, depth, dt);
@@ -354,15 +361,20 @@
           S.breath = clamp(S.breath + dt * 34, 0, 100);
           if (S.breath > 40) S.announced.breath = false;
         }
-      } else if (gHeight < S.py - (S.onStone ? 0.3 : 1.35) && !home.playerInHut()) {
+      } else if (gHeight < S.py - (S.onStone ? 0.3 : S.onCrag ? 0.65 : 1.35) && !home.playerInHut()) {
         // Walked off a ledge or cliff edge: fall instead of snapping down.
         S.grounded = false;
         S.vy = Math.min(S.vy, -0.5);
-        S.onStone = false;
+        /* Down a step of a crag nothing is grabbed on the way. */
+        if (S.onCrag && gHeight > S.py - 1.35) S.pulled = true;
+        S.onStone = S.onCrag = false;
       } else {
         /* Stepping onto a stone takes a moment. */
         var onStone = !S.swimming && stoneTop !== null && stoneTop >= gHeight - 0.01 && stoneTop > groundH(S.px, S.pz) + 0.05;
-        S.py = onStone ? Math.min(gHeight, S.py + dt * 3.6) : gHeight;
+        /* Steps of a crag are taken smoothly, up and down. */
+        var onCrag = !S.swimming && !onStone && game.crags.floorAt(S.px, S.pz, Math.max(S.py, gHeight)) === gHeight, pace = dt * Math.max(4.5, S.speedNow * 1.8);
+        S.py = onStone ? Math.min(gHeight, S.py + dt * 3.6) : onCrag || S.onCrag ? clamp(gHeight, S.py - pace, S.py + pace) : gHeight;
+        S.onCrag = onCrag || S.onCrag && Math.abs(S.py - gHeight) > 0.01;
         S.onStone = onStone;
         S.diving = false;
         S.breath = clamp(S.breath + dt * 40, 0, 100);

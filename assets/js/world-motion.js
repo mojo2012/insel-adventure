@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      camera, atmosphere, waterLook, birds, writeEntry, updateButterflies, lavaMats, seaLife, pondLife, forage, nodes, setNodeScale,
+      camera, atmosphere, waterLook, birds, writeEntry, updateButterflies, lava, seaLife, pondLife, forage, nodes, setNodeScale,
       seaRocks, riverLook, S, workshops, parts, wildlife, home, noiseBurst, crafting, isNight, apples, absHours, input, weatherView, updateWeather
     } = game;
 
@@ -39,10 +39,7 @@
       waterLook.update(tNow, atmosphere);
       riverLook.wind.value.copy(weatherView.uniforms.uWind.value);
       game.riverView.update(tNow, camera, atmosphere.drawnHeight);
-      var lavaPulse = 0.86 + Math.sin(tNow * 2.3) * 0.14;
-      lavaMats.forEach(function (m, idx) {
-        m.color.setHex(idx % 2 ? 0xffc93e : 0xff6a1e).multiplyScalar(lavaPulse);
-      });
+      lava.clock.value = tNow;
       if (game.volcanoSmoke) game.volcanoSmoke.value = game.volcanoEmbers.value = tNow;
       birds.forEach(function (b) {
         var a = tNow * b.sp * Math.PI * 2 + b.ph;

@@ -8,7 +8,7 @@
 
   function create(THREE, game) {
     var {
-      config, D, PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, mat, nature, groundTex, glowTexture, treeTex,
+      PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, mat, nature, groundTex, glowTexture, treeTex,
       treeGeo, collisionGrid, addCollider, LEAF_COLS, pick, boulderMaterials, addTreeFade, registerFadeUniformTree
     } = game;
 
@@ -76,8 +76,8 @@
       gBarkTex.repeat.set(4, 9);
       gBarkTex.needsUpdate = true;
       var gBarkMat = new THREE.MeshStandardMaterial({ map: gBarkTex, color: 0xb08a64, roughness: 1 });
-      var gFadeUniforms = [addTreeFade(gBarkMat)];
-      var gTrunk = new THREE.Mesh(treeGeo.trunk, gBarkMat);
+      addTreeFade(gBarkMat); gBarkMat.userData.fadeWood = true;
+      var gTrunk = new THREE.Mesh(treeGeo.trunk, gBarkMat), gMeshes = [gTrunk];
       gTrunk.scale.set(22, 54, 22);
       gTrunk.position.set(gt.x, gy - 0.4, gt.z);
       gTrunk.castShadow = true;
@@ -98,27 +98,24 @@
         gBranch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bDir.clone().normalize());
         gBranch.scale.set(16.5, bDir.length() * 1.15, 16.5);
         gBranch.castShadow = true;
-        scene.add(gBranch);
+        scene.add(gBranch); gMeshes.push(gBranch);
         var blobMat = nature.leafMaterial(pick(LEAF_COLS));
-        gFadeUniforms.push(addTreeFade(blobMat));
+        addTreeFade(blobMat);
         var blob = new THREE.Mesh(treeGeo.canopyBig, blobMat);
         blob.position.set(blobX, blobY, blobZ);
         blob.scale.set(blobRad, blobRad * 0.82, blobRad);
         blob.rotation.set(game.rng() * 0.7, game.rng() * 3, game.rng() * 0.7);
         blob.castShadow = true;
-        scene.add(blob);
+        scene.add(blob); gMeshes.push(blob);
       }
       var crownMat = nature.leafMaterial(0xd6ecba);
-      gFadeUniforms.push(addTreeFade(crownMat));
+      addTreeFade(crownMat);
       var crown = new THREE.Mesh(treeGeo.canopyBig, crownMat);
       crown.position.set(gTopX, gTopY + 23 * 0.82 * 0.55, gt.z);
       crown.scale.set(23, 23 * 0.82, 23);
       crown.castShadow = true;
-      scene.add(crown);
-      registerFadeUniformTree(gFadeUniforms, {
-        x: gt.x, z: gt.z, baseY: gy, height: 80, crownR: 34, trunkR: 9,
-        crownStart: 0.55
-      });
+      scene.add(crown); gMeshes.push(crown);
+      registerFadeUniformTree(function () { return gMeshes; });
 
       /* Summit: cairn and flag. */
       var pk = PEAKS[0];
@@ -179,53 +176,9 @@
       addCollider(lh.x, lh.z, 4.2);
     })();
 
-    /* Volcano: lava lake in the crater, lava flow, smoke plume. */
-    var lavaMats = [], volcanoSmoke = null, volcanoEmbers = null, craterY = 0;
+    /* Volcano: lava lake in the crater, lava stream (volcano-lava.js), smoke plume. */
+    var lava = InselAdventure.VolcanoLava.create(THREE, scene, groundH, VOLCANO), volcanoSmoke = null, volcanoEmbers = null;
     (function volcanoFX() {
-      craterY = groundH(VOLCANO.x, VOLCANO.z);
-      var lava = new THREE.Mesh(new THREE.CircleGeometry(VOLCANO.crater * 0.43, 26),
-        new THREE.MeshBasicMaterial({ color: 0xff6a1e }));
-      lava.rotation.x = -Math.PI / 2;
-      lava.position.set(VOLCANO.x, craterY + 0.7, VOLCANO.z);
-      scene.add(lava);
-      lavaMats.push(lava.material);
-      var lavaCore = new THREE.Mesh(new THREE.CircleGeometry(VOLCANO.crater * 0.25, 22),
-        new THREE.MeshBasicMaterial({ color: 0xffc93e }));
-      lavaCore.rotation.x = -Math.PI / 2;
-      lavaCore.position.set(VOLCANO.x + 4, craterY + 0.95, VOLCANO.z - 3);
-      scene.add(lavaCore);
-      lavaMats.push(lavaCore.material);
-      /* Lava flow ribbon following the slope. */
-      function lavaRibbon(widthScale, yOff, color) {
-        var pos = [], idx = [];
-        var ang = 0.92, ca = Math.cos(ang), sa = Math.sin(ang);
-        var steps = 26;
-        for (var i = 0; i <= steps; i++) {
-          var dist = D(92) + (i / steps) * D(345);
-          var wig = Math.sin(dist * 0.021 / config.scale) * D(11);
-          var cx = VOLCANO.x + ca * dist - sa * wig;
-          var cz = VOLCANO.z + sa * dist + ca * wig;
-          var w = (9.5 - (i / steps) * 5) * widthScale;
-          var y = groundH(cx, cz) + yOff;
-          pos.push(cx - sa * w, y, cz + ca * w);
-          pos.push(cx + sa * w, y, cz - ca * w);
-          if (i > 0) {
-            var a = (i - 1) * 2;
-            idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-          }
-        }
-        var geo = new THREE.BufferGeometry();
-        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-        geo.setIndex(idx);
-        geo.computeVertexNormals();
-        var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide }));
-        mesh.renderOrder = 2;
-        scene.add(mesh);
-        return mesh;
-      }
-      lavaRibbon(1.9, 0.16, 0x2a2724);
-      lavaMats.push(lavaRibbon(1.0, 0.34, 0xff6a1e).material);
-      lavaMats.push(lavaRibbon(0.42, 0.48, 0xffd23e).material);
       /* Smoke plume and ember particles above the crater. */
       var sprite = glowTexture(0.55, 0.45);
       function makePoints(n, size, color, opacity, additive, height, way) {
@@ -245,7 +198,7 @@
             .replace("#include <begin_vertex>", "float up = mod(" + way.time + " + aSeed * " + height.toFixed(1) + ", " + height.toFixed(1) + ");\nvec3 transformed = " + way.at + ";");
         };
         pts.material.customProgramCacheKey = function () { return "volcano-" + height; };
-        pts.position.set(VOLCANO.x, craterY + way.from, VOLCANO.z);
+        pts.position.set(lava.plan.middle.x, lava.plan.level + way.from, lava.plan.middle.z);
         pts.renderOrder = 6;
         scene.add(pts);
         return uniform;
@@ -257,7 +210,7 @@
     })();
 
     return {
-      wrecks, get lighthouseLamp() { return lighthouseLamp; }, get lighthouseBeam() { return lighthouseBeam; }, lavaMats,
+      wrecks, get lighthouseLamp() { return lighthouseLamp; }, get lighthouseBeam() { return lighthouseBeam; }, lava,
       get volcanoSmoke() { return volcanoSmoke; }, get volcanoEmbers() { return volcanoEmbers; }
     };
   }

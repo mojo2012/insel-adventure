@@ -63,20 +63,13 @@
       if (!plantedLeafMat) {
         plantedLeafMat = nature.leafMaterial(0xd6ecba);
         plantedBarkMat = new THREE.MeshStandardMaterial({ map: treeTex.bark, color: 0xb08a64, roughness: 1 });
-        registerFadeUniformTree(
-          [addTreeFade(plantedLeafMat), addTreeFade(plantedBarkMat)], null,
-          function () {
-            return game.holes.filter(function (h) {
-              return h.stage === "tree" && (!h.fruit || isTreeFruit(h.fruit));
-            })
-              .map(function (h) {
-                var sc = (h.scale || 1) * config.treeScale;
-                return {
-                  x: h.x, z: h.z, baseY: groundH(h.x, h.z),
-                  height: 5.2 * sc, crownR: 2.9 * sc, trunkR: 0.7 * sc,
-                  crownStart: 0.48
-                };
-              });
+        addTreeFade(plantedLeafMat); addTreeFade(plantedBarkMat); plantedBarkMat.userData.fadeWood = true;
+        registerFadeUniformTree(function () {
+            var made = [];
+            game.holes.forEach(function (h) {
+              if (h.stageGroup) h.stageGroup.traverse(function (m) { if (m.isMesh && (m.material === plantedLeafMat || m.material === plantedBarkMat)) made.push(m); });
+            });
+            return made;
           });
       }
     }

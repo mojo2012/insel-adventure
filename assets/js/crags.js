@@ -295,6 +295,11 @@
       }
       return false;
     }
+    /** Adds bottom and top of every block at (x, z) to a list. */
+    column(x, z, list) {
+      this.touching(x, z, 0, function (c, b) { list.push(c.y + b.y0 * c.size, c.y + b.y1 * c.size); });
+      return list;
+    }
     /** Does rock show above the ground (of height y) here? */
     covers(x, z, y, margin) { return this.touching(x, z, margin || 0, function (c, b) { return c.y + b.y1 * c.size > y + 0.05; }); }
     /** Highest rock here, or null. */
@@ -319,8 +324,11 @@
       function overhead(c, b) { return from && c.y + b.y0 * c.size > y + 0.6 && CragField.within(c, b, from.x, from.z); }
       /* An overhang the head is in already does not hold: the way out stays open. */
       function blocks(c, b) { return c.y + b.y1 * c.size > y + 0.6 && c.y + b.y0 * c.size < y + height && !overhead(c, b); }
-      /* Caught inside a block (a changed island, an old game): out by the shortest way. */
-      if (from && this.touching(from.x, from.z, 0, blocks)) from = null;
+      /* Caught inside a block: out by the shortest way, sliding and not in one leap. */
+      if (from && this.touching(from.x, from.z, 0, blocks)) {
+        var free = this.resolve(from.x, from.z, y, radius, height), far = Math.hypot(free.x - from.x, free.z - from.z), k = Math.min(1, 0.1 / (far || 1));
+        return { x: from.x + (free.x - from.x) * k, z: from.z + (free.z - from.z) * k };
+      }
       for (var round = 0; round < 4; round++) {
         var hit = null;
         this.touching(x, z, radius, function (c, b, p) {

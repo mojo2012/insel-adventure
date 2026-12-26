@@ -418,7 +418,7 @@ var stones = IA.StonePlanting.create(THREE, {
 });
 var fading = IA.TreeFading.create(THREE, {
   clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD: instancing.TREE_LOD, get PARTS() { return instancing.PARTS; },
-  sharedGeometry: instancing.sharedGeometry, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, get S() { return S; },
+  sharedGeometry: instancing.sharedGeometry, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, scene, get S() { return S; },
   get climbing() { return climbing; }
 });
 await loadStep(66, "Wiesen, Blumen und hohes Gras …");
@@ -442,7 +442,7 @@ var butterflyLife = IA.ButterflyMeadows.create(THREE, {
 
 await loadStep(74, "Wracks und besondere Orte …");
 var sights = IA.Landmarks.create(THREE, {
-  get rng() { return rng; }, config, D, PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, mat, nature,
+  get rng() { return rng; }, PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, mat, nature,
   groundTex: ground.groundTex, glowTexture: waters.glowTexture, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
   collisionGrid: instancing.collisionGrid, addCollider: instancing.addCollider, LEAF_COLS: planting.LEAF_COLS, pick: planting.pick,
   boulderMaterials: stones.boulderMaterials, addTreeFade: fading.addTreeFade, registerFadeUniformTree: fading.registerFadeUniformTree
@@ -1682,11 +1682,11 @@ var movement = IA.PlayerMovement.create({
   get openCabinet() { return storage.openCabinet; }, get grassHold() { return fields.grassHold; }, wadeThroughGrass: fields.wadeThroughGrass,
   footing: fields.footing, sinkIn: fields.sinkIn, menus, input, get weatherNow() { return sky.weatherNow; }, windDir: sky.windDir,
   get canopyHere() { return sky.canopyHere; }, updateSwimState: drinking.updateSwimState, standUp: resting.standUp, get motion() { return motion; },
-  get climbing() { return climbing; }, get playerView() { return playerView; }, get angling() { return angling; }
+  get climbing() { return climbing; }, get playerView() { return playerView; }, get angling() { return angling; }, get lava() { return sights.lava; }
 });
 var motion = IA.WorldMotion.create({
   camera, atmosphere, waterLook: waters.waterLook, birds, writeEntry: instancing.writeEntry,
-  updateButterflies: butterflyLife.updateButterflies, lavaMats: sights.lavaMats, get volcanoSmoke() { return sights.volcanoSmoke; },
+  updateButterflies: butterflyLife.updateButterflies, lava: sights.lava, get volcanoSmoke() { return sights.volcanoSmoke; },
   get volcanoEmbers() { return sights.volcanoEmbers; }, seaLife, pondLife, forage, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   seaRocks, get riverView() { return riverside.riverView; }, riverLook: riverside.riverLook, S, get campfires() { return campfires; },
   get huts() { return huts; }, get cabinets() { return cabinets; }, workshops, parts, wildlife, home, noiseBurst: sound.noiseBurst, crafting,

@@ -8,7 +8,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD, sharedGeometry, forestStreamer, treeGrid
+      clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD, sharedGeometry, forestStreamer, treeGrid, scene
     } = game;
 
 
@@ -71,19 +71,24 @@
     addWind(game.PARTS.pine.lods[1].material, 0.020, 1.0);
 
     /* ================= Tree occlusion fading =================
-       Trees between the camera and the player fade to about 30% opacity so
-       the player stays visible in dense forest; every other tree stays fully
-       opaque. Fading is a per-instance alpha (aFade) rendered as an ordered
+       Boughs and leaves between the camera and the player fade to about 30%
+       opacity so the player stays visible in dense forest. The rest of the same
+       tree, all that is beyond or beside the player, stays fully opaque. Fading is a per-instance alpha (aFade) rendered as an ordered
        dither discard: the materials stay in the opaque pass with correct
        depth writing, so faded trees never hide the player through the depth
        buffer and there is no transparent sorting to flicker. Non-instanced
        trees (landmark giant, planted apple trees) fade through a uFade
-       uniform on their own materials instead. */
+       uniform on their own materials instead. Trunk, branches and balls of
+       leaves fade one by one, so a tree in front of the player stays whole. */
     var FADE_PARTS = { trunk: 1, pineTrunk: 1, palmTrunk: 1, birchTrunk: 1, birchBranch: 1, canopyBirch: 1, canopyWillow: 1, branch: 1, pineBranch: 1, canopy: 1, canopyBig: 1, pine: 1, treeSoil: 1, treeRoots: 1, frond: 1, shrub: 1 };
     var FADE_MIN = 0.30;
     /* A crown somebody climbs in stays dense; only around the figure there is
        a hole to look through: its middle on the screen, radius and distance. */
-    var PEEK = 2, peek = { value: new THREE.Vector4(0, 0, 1, 0) }, peekWide = { value: 1 };
+    var PEEK = 2;
+    /* A conifer's crown is one piece: of it only what is nearer than the
+       figure and around it fades (added to the fade value). */
+    var CUT = 3;
+    var peek = { value: new THREE.Vector4(0, 0, 1, 0) }, peekWide = { value: 1 };
     /* Which screen-door cells each level of detail keeps: neighbours are exact
        complements, so a blending tree never shows holes. */
     var LOD_KEEP = {
@@ -93,7 +98,7 @@
     function addTreeFade(material, role) {
       role = role || "near";
       var uniform = { value: 1 };
-      material.userData.fadeUniform = uniform;
+      material.userData.fadeUniform = uniform; material.userData.fadeRole = role;
       var prevCompile = material.onBeforeCompile;
       var prevKey = material.customProgramCacheKey;
       material.onBeforeCompile = function (shader, renderer) {
@@ -113,11 +118,13 @@
             "vFade = aFade;",
             "float lodDist = distance(instanceMatrix[3].xz, cameraPosition.xz);",
             "vLod = vec2(smoothstep(uLodNear.x, uLodNear.y, lodDist), smoothstep(uLodFar.x, uLodFar.y, lodDist));",
+            "#ifndef TREE_GHOST",
             "/* Fold up trees that this level does not draw at all. */",
             "{ bool drawn = false; float cell = 0.001;",
             "  drawn = drawn || (" + LOD_KEEP[role] + "); cell = 0.5; drawn = drawn || (" + LOD_KEEP[role] + ");",
             "  cell = 0.999; drawn = drawn || (" + LOD_KEEP[role] + ");",
             "  if (!drawn) transformed *= 0.0; }",
+            "#endif",
             "#else",
             "vFade = uFade;",
             "#endif"
@@ -127,22 +134,25 @@
           .replace("#include <color_fragment>", [
             "#include <color_fragment>",
             "float shown = vFade;",
-            "if (vFade > 1.5) {",
-            "  float off = length((vPeekAt.xy / vPeekAt.w - uPeek.xy) * vec2(uPeekWide, 1.0)) / uPeek.z;",
+            "float off = length((vPeekAt.xy / vPeekAt.w - uPeek.xy) * vec2(uPeekWide, 1.0)) / uPeek.z;",
+            "if (vFade > 1.5 && vFade < 2.5) {",
             "  shown = smoothstep(1.6, 3.2, vPeekAt.w);",
             "  if (vPeekAt.w < uPeek.w + 0.4) shown = min(shown, smoothstep(0.55, 1.0, off));",
+            "} else if (vFade > 2.5) {",
+            "  float beside = smoothstep(1.2, 2.8, off) * smoothstep(1.8, 3.2, vPeekAt.w);",
+            "  shown = mix(vFade - 3.0, 1.0, max(beside, smoothstep(uPeek.w - 1.4, uPeek.w - 0.2, vPeekAt.w)));",
             "}",
-            "if (shown < 0.999) {",
-            "  vec2 fp = mod(gl_FragCoord.xy, 4.0);",
-            "  float fth = (mod(fp.x, 2.0) * 8.0 + mod(fp.y, 2.0) * 4.0",
-            "    + floor(fp.x / 2.0) * 2.0 + floor(fp.y / 2.0)) / 16.0;",
-            "  if (shown <= fth) discard;",
-            "}",
-            "#ifdef USE_INSTANCING",
+            "#ifdef TREE_GHOST",
+            "if (shown >= 0.999) discard;",
+            "#else",
+            "if (shown < 0.999) discard;   // drawn see-through by tree-ghosts.js",
+            "#endif",
+            "#if defined(USE_INSTANCING) && !defined(TREE_GHOST)",
             "{ float cell = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));",
             "  if (!(" + LOD_KEEP[role] + ")) discard; }",
             "#endif"
-          ].join("\n"));
+          ].join("\n"))
+          .replace("#include <opaque_fragment>", "#include <opaque_fragment>\n#ifdef TREE_GHOST\ngl_FragColor.a = shown;\n#endif");
       };
       material.customProgramCacheKey = function () {
         return (prevKey ? prevKey.call(material) : "") + "+tree-fade-" + role;
@@ -161,7 +171,8 @@
     /* Give an InstancedMesh its own geometry clone carrying the aFade
        attribute (the shared part geometry cannot hold per-mesh counts). */
     function ensureFadeAttribute(mesh, count, part) {
-      mesh.userData.wood = /trunk|branch|soil/i.test(part);
+      mesh.userData.part = part;
+      mesh.userData.wood = /trunk|branch|soil|roots/i.test(part);
       mesh.geometry = sharedGeometry(mesh.geometry);
       var values = new Float32Array(count).fill(1);
       var attr = new THREE.InstancedBufferAttribute(values, 1);
@@ -171,14 +182,9 @@
       attr.owner = mesh;
       return attr;
     }
-    /* Non-instanced fadeable trees: {uniforms, current, fixed|positions}. */
+    /* Trees made of single meshes: { meshes(): what they are made of, now: material -> fade }. */
     var fadeUniformTrees = [];
-    function registerFadeUniformTree(uniforms, fixed, positions) {
-      fadeUniformTrees.push({
-        uniforms: uniforms, current: 1, fixed: fixed || null,
-        positions: positions || null
-      });
-    }
+    function registerFadeUniformTree(meshes) { fadeUniformTrees.push({ meshes: meshes, now: new Map() }); }
     /* Closest points between the sight segment A-B and a tree axis C-D. */
     function segmentTreeDistance(ax, ay, az, bx, by, bz, cx, cy, cz, dy) {
       var abx = bx - ax, aby = by - ay, abz = bz - az;
@@ -213,6 +219,38 @@
       var f = smooth(radius * 0.8, radius * 1.35, hit.dist);
       return FADE_MIN + (1 - FADE_MIN) * f;
     }
+    var eyeAt = new THREE.Vector3(), headAt = new THREE.Vector3(), toPiece = new THREE.Matrix4(), boxMiddle = new THREE.Vector3(), boxHalf = new THREE.Vector3();
+    /**
+     * Fade target of one trunk, branch or ball of leaves: does it stand between
+     * the camera and the figure? matrix is its place, box its shape's own box.
+     */
+    function pieceFade(matrix, box, wood, ax, ay, az, bx, by, bz) {
+      toPiece.copy(matrix).invert();
+      box.getCenter(boxMiddle); box.getSize(boxHalf).multiplyScalar(0.5);
+      var least = 9, e = matrix.elements, wide = Math.hypot(e[0], e[1], e[2]) * boxHalf.x;
+      for (var k = 0; k < 2; k++) {
+        var a = eyeAt.set(ax, ay, az).applyMatrix4(toPiece).sub(boxMiddle).divide(boxHalf);
+        var b = headAt.set(bx, by - k * 0.8, bz).applyMatrix4(toPiece).sub(boxMiddle).divide(boxHalf);
+        var dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, from = 0, to = 1;
+        if (wood) {   // a post: only the stretch between its ends counts
+          if (Math.abs(dy) < 1e-6) { if (Math.abs(a.y) > 1) continue; } else {
+            var t1 = (-1 - a.y) / dy, t2 = (1 - a.y) / dy;
+            from = Math.max(0, Math.min(t1, t2)); to = Math.min(1, Math.max(t1, t2));
+            if (from > to) continue;
+          }
+          dy = 0; a.y = 0;
+        }
+        var t = clamp(-(a.x * dx + a.y * dy + a.z * dz) / (dx * dx + dy * dy + dz * dz || 1e-6), from, to);
+        var d = Math.hypot(a.x + dx * t, a.y + dy * t, a.z + dz * t);
+        if (t > 0.97 && d > (wood ? 0.6 : 0.9)) continue;   // beyond the figure
+        least = Math.min(least, d);
+      }
+      return FADE_MIN + (1 - FADE_MIN) * smooth(0.9, 1 + 0.5 / Math.max(wide, 0.3), least);
+    }
+    function boxOf(geometry) {
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      return geometry.boundingBox;
+    }
     function detailedTreeFadeSpec(tree) {
       if (tree.fadeSpec) return tree.fadeSpec;
       var s = tree.s;
@@ -239,42 +277,83 @@
       return entry.fadeSpec;
     }
     var fadeDirtyAttrs = new Set();
-    function applyTreeFade(tree, value) {
-      var list = tree.streamed ? (tree.parts || []) : (tree.entries || []);
-      list.forEach(function (part) {
-        var attr = part.mesh && part.mesh.userData.fadeAttr;
-        if (!attr) return;
-        attr.array[part.index] = fadeOf(tree, part.mesh, value);
-        fadeDirtyAttrs.add(attr);
+    function piecesOf(tree) { return (tree.streamed ? tree.parts : tree.entries) || []; }
+    var pieceAt = new THREE.Matrix4();
+    /** What each piece of a tree is heading for; true if any of them fades. */
+    function aimPieces(tree, state, spec, ax, ay, az, bx, by, bz) {
+      var list = piecesOf(tree), whole = treeFadeTarget(spec, ax, ay, az, bx, by, bz), any = false, trunk = 1;
+      if (state.list !== list) {   // new, or the forest built its meshes anew
+        state.fresh = !!state.list;
+        state.list = list; state.now = new Float32Array(list.length).fill(1); state.goal = new Float32Array(list.length).fill(1);
+      }
+      list.forEach(function (p, i) {
+        var goal = 1, mesh = p.mesh, data = mesh && mesh.userData;
+        if (data && data.fadeAttr) {
+          if (tree === climbedTree) goal = data.wood ? 1 : PEEK;
+          else if (data.part === "pine") goal = whole;
+          else goal = pieceFade(pieceAt.fromArray(mesh.instanceMatrix.array, p.index * 16), boxOf(game.PARTS[data.part].geo), data.wood, ax, ay, az, bx, by, bz);
+        }
+        state.goal[i] = goal;
+        if (goal < trunk && data && /trunk/i.test(data.part)) trunk = goal;
+        if (goal !== 1) any = true;
       });
+      /* No bough hangs in the air when its trunk fades. */
+      if (trunk < 1) list.forEach(function (p, i) { if (p.mesh && p.mesh.userData.wood) state.goal[i] = Math.min(state.goal[i], trunk); });
+      return any;
     }
-    /** Whoever climbs a tree must not seem to hang in the air. */
-    function fadeOf(tree, mesh, value) {
-      return tree !== climbedTree ? value : mesh.userData.wood ? 1 : PEEK;
+    /** Moves every piece on; true while one is not solid. */
+    function movePieces(state, step) {
+      var any = false;
+      state.list.forEach(function (p, i) {
+        var now = state.now[i], goal = state.goal[i], attr = p.mesh && p.mesh.userData.fadeAttr;
+        var next = goal === PEEK || state.fresh ? goal : (now > 1 ? 1 : now) + (goal - (now > 1 ? 1 : now)) * step;
+        if (Math.abs(next - goal) < 0.01) next = goal;
+        state.now[i] = next;
+        if (next !== 1) any = true;
+        if (!attr) return;
+        var shown = shownFade(p.mesh, next);
+        if (attr.array[p.index] !== shown) { attr.array[p.index] = shown; fadeDirtyAttrs.add(attr); }
+      });
+      state.fresh = false;
+      return any;
     }
+    function shownFade(mesh, value) { return mesh.userData.part === "pine" && value < 1 ? Math.fround(CUT + value) : value; }
     var climbedTree = null;
-    /** The tree someone is climbing, or null. */
-    function setClimbedTree(tree) {
-      var before = climbedTree;
-      if (tree === before) return;
-      climbedTree = tree;
-      [before, tree].forEach(function (t) { if (t) applyTreeFade(t, fadedTrees.has(t) ? fadedTrees.get(t) : 1); });
-    }
     var peekEye = new THREE.Vector3();
-    /** Keeps the hole in the climbed crown on the figure. */
+    /** Where the figure is on the screen and how far off. */
     function aimPeek() {
       peekEye.set(game.S.px, game.S.py + 1.1, game.S.pz).applyMatrix4(camera.matrixWorldInverse);
       var far = Math.max(0.5, -peekEye.z), lens = camera.projectionMatrix.elements;
       peek.value.set(peekEye.x * lens[0] / far, peekEye.y * lens[5] / far, 1.9 * lens[5] / far, far);
       peekWide.value = lens[5] / lens[0];
     }
-    var fadedTrees = new Map();   // tree/entry -> current fade value
-    var fadeTargets = new Map(), fadeKeys = new Set();
+    var ghosts = new InselAdventure.TreeGhosts(THREE, scene, sharedGeometry);
+    /* Ready from the start, or the first tree in the way would halt the picture. */
+    Object.keys(FADE_PARTS).forEach(function (part) { ghosts.kind(game.PARTS[part].material, game.PARTS[part].geo); });
+    function drawGhosts() {
+      ghosts.begin();
+      fadedTrees.forEach(function (state) {
+        var near = state.list.some(function (p) { return p.mesh && p.mesh.material.userData.fadeRole === "near"; });
+        state.list.forEach(function (p, i) {
+          var mesh = p.mesh;
+          if (state.now[i] === 1 || !mesh || !mesh.userData.fadeAttr || near && mesh.material.userData.fadeRole !== "near") return;
+          ghosts.put(mesh.material, mesh.geometry, mesh.instanceMatrix.array, p.index * 16, mesh.instanceColor && mesh.instanceColor.array, p.index * 3, shownFade(mesh, state.now[i]));
+        });
+      });
+      fadeUniformTrees.forEach(function (tree) {
+        tree.now.forEach(function (value, material) {
+          if (value < 1) tree.meshes().forEach(function (mesh) { if (mesh.material === material) ghosts.put(material, mesh.geometry, mesh.matrixWorld.elements, 0, null, 0, value); });
+        });
+      });
+      ghosts.end();
+    }
+    var fadedTrees = new Map();   // tree/entry -> { list, now, goal } of its pieces
+    var fadeTargets = new Set();
     var fadeSearchTimer = 0;
     function updateTreeFading(dt) {
       if (!camera || typeof game.S === "undefined" || !game.S) return;
-      setClimbedTree(game.climbing.climb && game.climbing.climb.tree);
-      if (climbedTree) aimPeek();
+      climbedTree = (game.climbing.climb && game.climbing.climb.tree) || null;
+      aimPeek();
       var ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
       var bx = game.S.px, by = game.S.py + 1.35, bz = game.S.pz;
       fadeSearchTimer -= dt;
@@ -284,8 +363,10 @@
       if (searching) targets.clear();
       function consider(tree, spec) {
         if (tree.felled) return;
-        var target = treeFadeTarget(spec, ax, ay, az, bx, by, bz);
-        if (target < 0.999) targets.set(tree, target);
+        var hit = segmentTreeDistance(ax, ay, az, bx, by, bz, spec.x, spec.baseY, spec.z, spec.height);
+        if (tree !== climbedTree && hit.dist > spec.crownR * 1.5 + 1) return;
+        var state = fadedTrees.get(tree) || { list: null };
+        if (aimPieces(tree, state, spec, ax, ay, az, bx, by, bz)) { targets.add(tree); fadedTrees.set(tree, state); }
       }
       if (searching) {
       // Detailed trees near the sight segment (grid cells around its bounds).
@@ -314,38 +395,34 @@
       }
       // Smooth every fading/restoring tree toward its target; no popping.
       var step = 1 - Math.exp(-dt * 6.5);
-      fadeKeys.clear();
-      fadedTrees.forEach(function (v, tree) { fadeKeys.add(tree); });
-      targets.forEach(function (v, tree) { fadeKeys.add(tree); });
-      fadeKeys.forEach(function (tree) {
-        var current = fadedTrees.has(tree) ? fadedTrees.get(tree) : 1;
-        var target = targets.has(tree) ? targets.get(tree) : 1;
-        var next = current + (target - current) * step;
-        if (Math.abs(next - target) < 0.01) next = target;
-        if (next !== current) applyTreeFade(tree, next);
-        if (next >= 1) fadedTrees.delete(tree);
-        else fadedTrees.set(tree, next);
+      fadedTrees.forEach(function (state, tree) {
+        if (searching && !targets.has(tree)) state.goal.fill(1);
+        if (state.list !== piecesOf(tree)) aimPieces(tree, state, tree.streamed ? streamedTreeFadeSpec(tree) : detailedTreeFadeSpec(tree), ax, ay, az, bx, by, bz);
+        if (!movePieces(state, step) && !targets.has(tree)) fadedTrees.delete(tree);
       });
-      // Non-instanced trees fade through their material uniforms.
-      fadeUniformTrees.forEach(function (item) {
-        var target = 1;
-        var specs = item.fixed ? [item.fixed]
-          : (item.positions ? item.positions() : []);
-        specs.forEach(function (spec) {
-          target = Math.min(target, treeFadeTarget(spec, ax, ay, az, bx, by, bz));
+      // Trees of single meshes fade through their materials' uniforms.
+      fadeUniformTrees.forEach(function (tree) {
+        var goals = new Map();
+        tree.meshes().forEach(function (mesh) {
+          var e = mesh.matrixWorld.elements, goal = 1, wood = mesh.material.userData.fadeWood;
+          if (Math.hypot(e[12] - bx, e[14] - bz) < 90) goal = pieceFade(mesh.matrixWorld, boxOf(mesh.geometry), wood, ax, ay, az, bx, by, bz);
+          goals.set(mesh.material, Math.min(goal, goals.has(mesh.material) ? goals.get(mesh.material) : 1));
         });
-        var next = item.current + (target - item.current) * step;
-        if (Math.abs(next - target) < 0.01) next = target;
-        item.current = next;
-        item.uniforms.forEach(function (uniform) { uniform.value = next; });
+        goals.forEach(function (goal, material) {
+          var now = tree.now.has(material) ? tree.now.get(material) : 1, next = now + (goal - now) * step;
+          if (Math.abs(next - goal) < 0.01) next = goal;
+          tree.now.set(material, next);
+          material.userData.fadeUniform.value = next;
+        });
       });
       fadeDirtyAttrs.forEach(function (attr) { attr.needsUpdate = attr.owner.userData.changed = true; });
       fadeDirtyAttrs.clear();
+      drawGhosts();
     }
 
     return {
       meadowRng, windTime, windForce, addWind, FADE_PARTS, addTreeFade, ensureFadeAttribute, registerFadeUniformTree,
-      get climbedTree() { return climbedTree; }, fadedTrees, fadeOf, updateTreeFading
+      fadedTrees, updateTreeFading
     };
   }
 

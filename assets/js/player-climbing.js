@@ -29,7 +29,9 @@
       },
       /* Blocky crag rock is full of cracks and steps: better holds
          than a worn-smooth face of the terrain itself. */
-      grip: function (x, z) { return game.crags.near(x, z, 0.6) ? 0.22 : 0; }
+      grip: function (x, z) { return game.crags.near(x, z, 0.6) ? 0.22 : 0; },
+      rocky: function (x, z) { return game.crags.near(x, z, 0.6); },
+      column: function (x, z) { return game.crags.column(x, z, [groundH(x, z)]); }
     };
     /**
      * What could be climbed from here: { surface, safe, down } or null.
@@ -43,9 +45,11 @@
       if (heading == null) heading = controlHeading();
       var fx = Math.sin(heading), fz = Math.cos(heading);
       var spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
-      if (spot || raisedFloorAt(S.px, S.pz, S.py) !== null || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
-      var face = InselAdventure.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
-      return face ? { surface: face, safe: false, down: false } : null;
+      var deck = raisedFloorAt(S.px, S.pz, S.py);
+      if (spot || deck !== null && deck !== game.crags.floorAt(S.px, S.pz, S.py) || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
+      var face = InselAdventure.RockFace.find(slopeWorld, S.px, S.py + (S.swimming ? 0.95 : 0), S.pz, fx, fz, S.swimming ? 6 : 1.2);
+      /* leans: the wall as a ladder leans on it. */
+      return face ? { surface: face, safe: false, down: false, get leans() { return InselAdventure.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming); } } : null;
     }
     /* ---------- Pushing at a wall starts the climb ----------
        Whoever walks straight into a steep, continuous rock wall and
@@ -99,6 +103,9 @@
         return false;
       }
       autoDwell = 0; autoSpot = null;
+      /* From where one is now, not from where the wall was last looked at. */
+      spot = climbSpot(Math.atan2(mx, mz));
+      if (!spot || spot.down) return false;
       startClimb(spot);
       return !!climb;
     }
@@ -208,7 +215,7 @@
     }
     /** Where a ladder would stand on this wall, or null; way: the LadderWay it goes on top of. */
     function rockLadderPlace(wall, way) {
-      if (S.swimming) return null;
+      if (S.swimming || !wall) return null;
       var at = InselAdventure.TreeGear.ladderOnRock(wall, groundH, way ? way.last : null);
       if (!at || waterDepthAt(at.x, at.z) > 0.5 && !way) return null;
       if (!wall.drops && !way) {
@@ -224,7 +231,7 @@
       putGear({ gearKey: key }, "ladder", at, text);
     }
     function leanOnRock(wall) {
-      var at = S.inv.ladder > 0 && rockLadderPlace(wall.surface, null);
+      var at = S.inv.ladder > 0 && rockLadderPlace("leans" in wall ? wall.leans : wall.surface, null);
       if (!at) return false;
       putRockLadder(at, "Die Leiter lehnt am Fels. Mit E steigst du sicher hinauf.");
       return true;
@@ -243,7 +250,7 @@
       if (wall.surface.ladder) return wall.down ? [] : [{ icon: ICONS.ladder, title: "Leiter abnehmen", desc: wall.surface.parts.length > 1 ? "Du nimmst alle " + wall.surface.parts.length + " Leitern wieder mit." : "Du nimmst sie wieder mit.", enabled: true,
         run: function () { takeRockLadders(wall.surface); } }];
       if (wall.down || !(S.inv.ladder > 0)) return [];
-      var fits = !!rockLadderPlace(wall.surface, null);
+      var fits = !!rockLadderPlace("leans" in wall ? wall.leans : wall.surface, null);
       return [{ icon: ICONS.ladder, title: "Leiter anlehnen", enabled: fits,
         desc: fits ? "Du steigst dann sicher und schnell hinauf, statt zu klettern. Ist der Fels höher, setzt du oben die nächste Leiter an." : "Hier findet die Leiter keinen Halt — versuche es ein Stück daneben.",
         run: function () { leanOnRock(wall); } }];
@@ -578,6 +585,10 @@
       }
       var before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
       c.way += up; c.side += side;
+      if (c.surface.blocked && up > 0 && !S.announced.roof) {
+        S.announced.roof = true;
+        toast("Hier geht es nicht weiter hinauf. Weiche mit A oder D zur Seite aus.");
+      } else if (!c.surface.blocked && way > 0) S.announced.roof = false;
       if (Math.floor(c.way / 0.8) !== before) noiseBurst(0.05, at.safe ? 2200 : 700, 0.06);
       at = c.surface.at(); c.radius = at.radius || 0;
       S.face = Math.atan2(-at.nx, -at.nz);

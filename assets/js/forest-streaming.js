@@ -363,13 +363,13 @@
             if (!picked.length) return;
             picked.sort(function (a, b) { return data.entries[a].camDist - data.entries[b].camDist; });   // near ones hide far ones
             var mesh = new THREE.InstancedMesh(lod.geo, lod.material, picked.length);
-            var fade = game.fading.ensureFadeAttribute(mesh, picked.length, part), colors = new Float32Array(picked.length * 3);
+            game.fading.ensureFadeAttribute(mesh, picked.length, part);
+            var colors = new Float32Array(picked.length * 3);
             picked.forEach(function (from, to) {
               var entry = data.entries[from], k;
               for (k = 0; k < 16; k++) mesh.instanceMatrix.array[to * 16 + k] = data.matrix[from * 16 + k];
               for (k = 0; k < 3; k++) colors[to * 3 + k] = data.color[from * 3 + k];
               entry.parts.push({ mesh: mesh, index: to });
-              if (game.fading.fadedTrees && (entry === game.fading.climbedTree || game.fading.fadedTrees.has(entry))) fade.array[to] = game.fading.fadeOf(entry, mesh, game.fading.fadedTrees.get(entry));
             });
             mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
             /* Every tree within the reach of the shadow map casts one, however simply it is drawn. */

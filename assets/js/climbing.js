@@ -127,6 +127,15 @@
     return (a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz) * 2 - 1;
   }
 
+  /** Holds of bare rock at a place, see SlopeSurface.grip(). */
+  function gripAt(world, x, y, z, slope) {
+    var hold = 0.62 - 0.34 * smooth(1.55, 4.5, slope)
+      + 0.20 * patch(x * 0.11 + 31.7, z * 0.11 - 12.3)
+      + 0.13 * patch(x * 0.045 - 7.1, (z + y) * 0.045 + 3.9);
+    if (world.grip) hold += world.grip(x, z);
+    return clamp(hold, 0.05, 0.9);
+  }
+
   /** Rock face of the terrain itself. world: { ground(x, z), slopeVector(x, z) }. */
   class SlopeSurface {
     constructor(world, x, z) { this.world = world; this.x = x; this.z = z; this.uphill(); }
@@ -148,12 +157,7 @@
      * rock (world.grip, when the caller knows it) better still.
      */
     grip() {
-      var y = this.world.ground(this.x, this.z);
-      var hold = 0.62 - 0.34 * smooth(1.55, 4.5, this.slope)
-        + 0.20 * patch(this.x * 0.11 + 31.7, this.z * 0.11 - 12.3)
-        + 0.13 * patch(this.x * 0.045 - 7.1, (this.z + y) * 0.045 + 3.9);
-      if (this.world.grip) hold += this.world.grip(this.x, this.z);
-      return clamp(hold, 0.05, 0.9);
+      return gripAt(this.world, this.x, this.world.ground(this.x, this.z), this.z, this.slope);
     }
     /** Metres of steep wall still above, as far as the eye checks. */
     wallRise() { return Math.max(0, this.ahead(3)) * 3; }
@@ -285,7 +289,7 @@
     }
   }
 
-  var api = { ClimbRules: ClimbRules, SlopeSurface: SlopeSurface, TreeSurface: TreeSurface, STEEP: STEEP };
+  var api = { ClimbRules: ClimbRules, SlopeSurface: SlopeSurface, TreeSurface: TreeSurface, STEEP: STEEP, gripAt: gripAt };
   InselAdventure.Climbing = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

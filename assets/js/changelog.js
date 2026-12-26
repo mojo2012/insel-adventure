@@ -13,6 +13,12 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Verbessert", title: "Lava, die wirklich fließt",
+      text: "Der Lavasee füllt jetzt den Krater, statt als Scheibe darüber zu schweben. An der tiefsten Stelle des Randes läuft er über, und der Strom folgt dem Hang bis weit den Berg hinunter: dunkle Kruste, die aufbricht und darunter glüht, auch nachts von weitem zu sehen. In den See lässt dich die Hitze nicht hinein." },
+    { tag: "Verbessert", title: "Echt durchsichtige Bäume",
+      text: "Äste und Laub zwischen dir und der Kamera werden jetzt richtig durchsichtig, ohne Punktmuster. Und nur das, was wirklich im Weg ist: Ein Baum, der vor dir steht, bleibt ganz." },
+    { tag: "Verbessert", title: "Klettern an zerklüfteten Felsen",
+      text: "Deine Figur tastet sich jetzt an Blöcken, Absätzen und Überhängen entlang: Sie bleibt dicht an der Wand und wird nicht mehr nach oben geschleudert. Unter einem breiten Überhang geht es nur zur Seite weiter. Auch das Gehen über Felsstufen ist ruhiger." },
     { tag: "Testen", title: "Zu Koordinaten springen",
       text: "Auf der großen Karte (M) steht oben links das Feld „Ort“. Schreib zwei Zahlen hinein, zum Beispiel 979 / −183, und mit Enter oder „Hin“ stehst du dort. Im leeren Feld siehst du, wo du gerade bist." },
     { tag: "Behoben", title: "Der Ladebalken bleibt an seinem Platz",

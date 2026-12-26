@@ -1087,6 +1087,8 @@ Three.js dependency and can be tested in Node.
   risk of slipping on smooth or mossy rock, when pushing at a wall
   starts the climb, fall damage), `SlopeSurface`, the rock faces of
   the terrain, and `TreeSurface`, the trunks (domain, no DOM)
+- `assets/js/rock-face.js` — `RockFace`: a crag or slope as hands and feet feel
+  it, with walls, ledges and overhangs (domain, no DOM)
 - `assets/js/tree-gear.js` — `TreeGear`: where a ladder leans and a rope hangs on
   a trunk, `GearBook` (what is put up on which tree, saved and shared, the
   latest change wins) and the models
@@ -1217,12 +1219,17 @@ Three.js dependency and can be tested in Node.
   function per kind, their registry and where they stand
 - `assets/js/stone-planting.js` — `StonePlanting`: large boulders and the stone
   fields
+- `assets/js/tree-ghosts.js` — `TreeGhosts`: draws boughs and leaves in front
+  of the player truly see-through, after everything else
 - `assets/js/tree-fading.js` — `TreeFading`: wind in leaves and grass, and trees
   that fade when they hide the player
 - `assets/js/meadow.js` — `Meadow`: flowers, grass and tall grass around the
   player
 - `assets/js/butterfly-meadows.js` — `ButterflyMeadows`: butterflies and the
   flower meadows they live in
+- `assets/js/volcano-lava.js` — `VolcanoLava`: the lava lake that fills the
+  crater up to its lowest rim and the stream that spills over there and runs
+  downhill (`LavaPlan` has no DOM and no Three.js)
 - `assets/js/landmarks.js` — `Landmarks`: wrecks, lighthouse, stone circle and
   the volcano with its smoke
 - `assets/js/resource-nodes.js` — `ResourceNodes`: what lies about to be
