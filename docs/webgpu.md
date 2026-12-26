@@ -1,7 +1,10 @@
 # WebGPU
 
-`?renderer=webgpu` draws the game with WebGPU. WebGL stays the default and does
-not change. A browser without WebGPU is sent back to the WebGL picture.
+The settings ("Grafik") or `?renderer=webgpu` draw the game with WebGPU. WebGL
+stays the default and does not change; `?renderer=webgl` asks for it for one
+visit. A browser without WebGPU is sent back to the WebGL picture and the
+setting with it. Changing over saves, loads the page again and goes on at the
+same spot: a canvas keeps its kind of context, and Three.js is another build.
 
 ## Why
 

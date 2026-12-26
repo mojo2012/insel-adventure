@@ -36,6 +36,7 @@
     { id: "map", label: "Inselkarte", group: "Menüs", code: "KeyM" }
   ];
 
+  var KEY = "insel-adventure-settings-v1";
   var QUALITIES = ["auto", "low", "medium", "high"];
 
   /* Keys the game or the browser already owns: Esc closes dialogs, Enter
@@ -81,8 +82,20 @@
     });
     return {
       quality: QUALITIES.indexOf(source.quality) >= 0 ? source.quality : "auto",
+      renderer: source.renderer === "webgpu" ? "webgpu" : "webgl",
       bindings: bindings
     };
+  }
+
+  /** What this browser remembers; a restart of the game never loses it. */
+  function load() {
+    try { return normalize(JSON.parse(global.localStorage.getItem(KEY) || "null")); }
+    catch (e) { return normalize(null); }
+  }
+  /** False when the browser remembers nothing (private mode, storage full). */
+  function store(settings) {
+    try { global.localStorage.setItem(KEY, JSON.stringify(settings)); return true; }
+    catch (e) { return false; }
   }
 
   /**
@@ -128,6 +141,8 @@
     QUALITIES: QUALITIES,
     defaults: defaults,
     normalize: normalize,
+    load: load,
+    store: store,
     assign: assign,
     reserved: reserved,
     label: label,

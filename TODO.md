@@ -265,7 +265,7 @@ Done or settled later:
 
 ### WebGPU
 
-In progress behind `?renderer=webgpu`; status and next steps are in
+In progress, chosen in the settings or with `?renderer=webgpu`; status and next steps are in
 `docs/webgpu.md`. WebGPU replaces WebGL as the way to
 the graphics card; the game itself stays JavaScript and Three.js
 (`WebGPURenderer`).

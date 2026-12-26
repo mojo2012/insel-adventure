@@ -968,6 +968,11 @@
           <button type="button" class="qualityBtn" data-quality="high" aria-pressed="false">Hoch</button>
         </div>
         <p class="setNote" id="qualityNow" aria-live="polite"></p>
+        <div class="qualityRow" id="rendererRow" role="group" aria-label="Grafiktechnik">
+          <button type="button" class="qualityBtn" data-renderer="webgl" aria-pressed="true">WebGL</button>
+          <button type="button" class="qualityBtn" data-renderer="webgpu" aria-pressed="false">WebGPU</button>
+        </div>
+        <p class="setNote" id="rendererNote"></p>
       </section>
       <section class="setGroup" aria-labelledby="setKeysHead">
         <h3 class="setHeading" id="setKeysHead">Tastenbelegung</h3>
@@ -1058,8 +1063,9 @@
 <script src="assets/js/build-info.js"></script>
 <script src="assets/js/build-notice.js"></script>
 <script src="assets/js/changelog.js"></script>
-<script>document.write(/[?&]renderer=webgpu\b/.test(location.search) ? '<script src="assets/three.webgpu.min.js"><\/script>' : '<script src="assets/three.min.js"><\/script>');</script>
+<script src="assets/js/settings.js"></script>
 <script src="assets/js/webgpu-start.js"></script>
+<script>document.write(InselAdventure.WebGpu.active ? '<script src="assets/three.webgpu.min.js"><\/script>' : '<script src="assets/three.min.js"><\/script>');</script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/photo-textures.js"></script>
 <script src="assets/js/photo-scans.js"></script>
@@ -1111,7 +1117,6 @@
 <script src="assets/js/farming.js"></script>
 <script src="assets/js/hunting.js"></script>
 <script src="assets/js/stance.js"></script>
-<script src="assets/js/settings.js"></script>
 <script src="assets/js/vine-rocks.js"></script>
 <script src="assets/js/rock-arches.js"></script>
 <script src="assets/js/crags.js"></script>

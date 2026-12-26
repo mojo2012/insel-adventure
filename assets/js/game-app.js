@@ -200,15 +200,8 @@ if (["low", "medium", "high"].indexOf(requestedQuality) < 0) requestedQuality = 
 /* Player settings (gear button): graphics quality and key bindings,
    kept in their own storage key so a restart never loses them. The
    ?graphics= parameter still wins for one visit. */
-var SETTINGS_KEY = "insel-adventure-settings-v1";
-var gameSettings = IA.GameSettings.normalize((function () {
-  try { return JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "null"); }
-  catch (e) { return null; }
-})());
-function saveSettings() {
-  try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(gameSettings)); }
-  catch (e) { /* settings simply do not persist on this device */ }
-}
+var gameSettings = IA.GameSettings.load();
+function saveSettings() { return IA.GameSettings.store(gameSettings); }
 function boundCode(id) { return gameSettings.bindings[id] || null; }
 function isBound(id, code) { return !!code && boundCode(id) === code; }
 function held(id) { var code = boundCode(id); return !!(code && input.keys[code]); }
@@ -876,7 +869,7 @@ var dialogs = IA.DialogDesk.create({
   refreshInventoryPanel: bag.refreshInventoryPanel, get logbook() { return logbook; }, get hud() { return hud; }, get minimap() { return minimap; },
   get hunting() { return hunting; }, get finds() { return finds; }, get work() { return work; }, get storage() { return storage; },
   get menus() { return menus; }, get saving() { return saving; }, get restart() { return restart; }, get input() { return input; },
-  get session() { return session; }
+  get session() { return session; }, get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, showLoading
 });
 var logbook = IA.LogbookPanel.create({
   boundCode, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; },
@@ -2217,6 +2210,8 @@ islandReady = true;
 hideLoading();
 $("menuOverlay").classList.add("open");
 try { $("btnStart").focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
+/* The renderer was switched in the middle of a game: go on right there. */
+if (IA.WebGpu.resuming() && saving.saveLoaded) startGame();
 /* Small debug/test handle: lets automated checks and the browser
    console inspect live state without reaching into the closure. */
 window.InselAdventureGame = {

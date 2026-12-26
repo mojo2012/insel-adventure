@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Neu", title: "WebGL oder WebGPU",
+      text: "In den Einstellungen kannst du unter „Grafik“ zwischen WebGL und dem neuen WebGPU wählen. Das Spiel speichert, lädt neu und geht an derselben Stelle weiter. WebGPU ist noch im Test: Nimm, was bei dir flüssiger läuft." },
     { tag: "Neu", title: "Der Feuertempel am Vulkan",
       text: "An der Westflanke des Vulkans starrt ein riesiges Steingesicht mit glühenden Augen aus dem Hang. Davor liegen Tor, Schrein, Säulenhalle, Priesterhaus und Turm, manche verfallen, manche noch heil. Durch das Maul geht es tief in den Berg: zu drei Feuerschalen, einer warmen Quelle und einem Tor, hinter dem es rot leuchtet. Nimm Feuer mit und sieh dich oben gut um, bevor du die Schalen anzündest!" },
     { tag: "Verbessert", title: "Teiche in den Höhlen",

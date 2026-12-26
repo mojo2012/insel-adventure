@@ -981,8 +981,9 @@ Three.js dependency and can be tested in Node.
   player drawn enlarged in a corner of it. What
   stands still is drawn in four shares, one per picture, into a second map;
   every picture copies the finished one and adds only what moves
-- `assets/js/webgpu-start.js` — `WebGpu`: chooses WebGL, or WebGPU with
-  `?renderer=webgpu` (being built, see `docs/webgpu.md`)
+- `assets/js/webgpu-start.js` — `WebGpu`: chooses WebGL or WebGPU from the
+  settings or `?renderer=webgl|webgpu`, and changes over by loading the page
+  again (being built, see `docs/webgpu.md`)
 - `assets/js/glsl-nodes.js` — `GlslNodes`: reads our GLSL and makes Three.js
   nodes of it, so each shader is written only once
 - `assets/js/webgpu-materials.js` — `WebGpuMaterials`: the classic materials and
@@ -1275,7 +1276,7 @@ Three.js dependency and can be tested in Node.
   reassigns is handed over as `get`/`set` and used as `game.name`;
   `tests/wiring.test.js` checks that every name exists on both sides
 - `assets/three.webgpu.min.js` — the same with the WebGPU renderer, only
-  loaded with `?renderer=webgpu`
+  loaded when WebGPU is chosen
 - `assets/three.min.js` — bundled Three.js (MIT-licensed,
   © Three.js Authors), the only dependency
 
