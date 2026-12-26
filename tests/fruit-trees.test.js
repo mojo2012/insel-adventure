@@ -12,13 +12,13 @@ test("every kind can be picked, eaten, stored, planted and saved", () => {
   const inv = migrated.inv || migrated;
   for (const kind of FruitTrees.NAMES) {
     assert.ok(IA.Catalogs.items[kind].give > 0, kind);
-    assert.ok(IA.Catalogs.treeFruit[kind].hunger > 0 && IA.Catalogs.treeFruit[kind].eaten, kind);
+    assert.ok(IA.Catalogs.items[kind].food.hunger > 0 && IA.Catalogs.items[kind].eaten, kind);
     assert.ok(IA.CabinetStorage.ITEMS.includes(kind), kind);
     assert.equal(IA.ItemCatalog.categoryOf(kind), "food");
     assert.ok(IA.PitRules.fruitInfo(kind).treeLabel, kind);
     assert.equal(inv[kind], 0, kind + " is missing in an old save and starts at none");
   }
-  assert.deepEqual(Object.keys(IA.Catalogs.treeFruit).sort(), FruitTrees.NAMES.slice().sort());
+  assert.deepEqual(Object.keys(IA.Catalogs.items).filter((kind) => IA.Catalogs.items[kind].treeFruit).sort(), FruitTrees.NAMES.slice().sort());
 });
 
 test("an apple tree carries 10 to 20 apples, not a bunch count", () => {

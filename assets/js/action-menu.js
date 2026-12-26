@@ -134,7 +134,7 @@
         });
         InselAdventure.CookRules.possible(S.inv).forEach(function (type) {
           var inPan = InselAdventure.CookRules.needsPan(type), able = !inPan || S.inv.pan > 0, dish = InselAdventure.Catalogs.recipes[type];
-          list.push({ icon: ICONS[type], title: InselAdventure.CookRules.DISHES[type].title,
+          list.push({ icon: ICONS[type], title: dish.title,
             desc: able ? Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", ") + (dish.yield ? " für " + dish.yield + " Portionen" : "") + " · Hunger +" + InselAdventure.CookRules.hunger(type) + "."
               : PAN_NEEDED,
             enabled: able, run: function () { craftItem(type); } });

@@ -2,8 +2,8 @@
  * Insel Adventure - the places something is made at: furnace, charcoal kiln,
  * forge, smokehouse and salt pan.
  *
- * Numbers and names are in Catalogs.workshops (core.js). A new place needs a line
- * there and in Catalogs.buildings, and here a model and a function for its glow;
+ * Numbers are in data/buildings.js, names in lang/. A new place needs a line in both
+ * tables there, and here a model and a function for its glow;
  * building, finding, saving, loading and the map follow from the table.
  */
 (function (global) {

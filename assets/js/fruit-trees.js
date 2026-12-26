@@ -2,8 +2,8 @@
  * Insel Adventure - fruit and nut trees.
  *
  * What the kinds look like, where they grow, and where on a crown the fruit
- * hangs. Names, food values and growing times are in core.js (Catalogs,
- * PitRules). Fruit is about one and a half times its real size, so that a
+ * hangs. Food values are in data/items.js, names in lang/ and growing times
+ * in core.js (PitRules). Fruit is about one and a half times its real size, so that a
  * tree shows from a few steps away what it bears.
  *
  * Shape factors compare a kind with the apple tree (all 1):

@@ -940,9 +940,17 @@ Logic and presentation are separated; domain code has no DOM or
 Three.js dependency and can be tested in Node.
 
 - `index.html` — markup, styles and HUD shell (standard German UI)
+- `assets/js/data/` — the things of the game as plain tables: `items.js`,
+  `tools.js`, `recipes.js` and `buildings.js` (with the workshops). One line
+  is one thing; what the fields mean is explained at the top of each file
+- `assets/js/lang/de.js` — German names and descriptions of these things under
+  the same keys. Another language is another file like it
+- `assets/js/catalogs.js` — `Catalogs`: data and texts put together, which is
+  what the rest of the game asks. `tests/catalogs.test.js` finds typing errors,
+  such as a recipe with a material that does not exist or a missing text
 - `assets/js/core.js` — domain core: `GameConfig` (island-size presets
   and all balance parameters: cliff strength, forest density, tree and
-  giant-tree scale), `Catalogs`, `Inventory`, `ToolBelt`, `TimeSystem`,
+  giant-tree scale), `Inventory`, `ToolBelt`, `TimeSystem`,
   `SurvivalSystem`, `GameState`, `SeededRandom`, `MathUtils`
 - `assets/js/mesh-tools.js` — `MeshTools`: what the model modules share.
   Vertex arrays to `BufferGeometry`, merging coloured parts, distance

@@ -38,7 +38,7 @@ const RULES = {
 
 module.exports = [
   { ignores: ["**/*.min.js"] },
-  { files: ["assets/js/*.js"],
+  { files: ["assets/js/**/*.js"],
     languageOptions: { ecmaVersion: 2020, sourceType: "script", globals: Object.assign({}, BROWSER, globals("globalThis module require")) },
     rules: RULES },
   { files: ["tests/*.js", "eslint.config.js"],

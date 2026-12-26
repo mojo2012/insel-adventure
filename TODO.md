@@ -11,8 +11,9 @@
 ## Multilingual UI
 
 - [ ] Make the UI multilingual (currently German only): move all player-facing
-      text from `index.html`, `core.js` and `game-app.js` into one string table
-      per language, starting with German and English.
+      text from `index.html` and the code into `assets/js/lang/`, one file per
+      language, starting with German and English. Done for the names and
+      descriptions of items, tools, recipes and buildings.
 - [ ] Choose the language from the browser, with a manual setting that is
       remembered. Keep saves independent of the language.
 

@@ -43,8 +43,8 @@ test("offered and eaten dishes follow the inventory", () => {
   assert.deepEqual(CookRules.possible({ fish: 1 }), ["grilledFish"]);
   assert.deepEqual(CookRules.possible({ fish: 2 }), ["grilledFish", "panFish"]);
   assert.ok(CookRules.possible({ fish: 1, meat: 1, porcini: 1 }).includes("islandPan"));
-  assert.equal(CookRules.best({}), null);
-  assert.equal(CookRules.best({ grilledFrog: 2, panMeat: 1 }), "panMeat");
+  const eaten = Catalogs.eatOrder.filter(CookRules.isCooked).map(CookRules.hunger);
+  assert.deepEqual(eaten, eaten.slice().sort((a, b) => b - a), "the most filling dish first");
 });
 
 test("dishes and pan are stored, saved, shown and come with an icon", () => {

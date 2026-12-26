@@ -57,7 +57,7 @@
       workshops.each(function (place, kind, key) { recordDiscovery("milestone", key, BUILDINGS[key].built, day); });
       if ((S.inv.brick || 0) > 0) recordDiscovery("recipe", "brick", "Ziegel gebrannt", day);
       InselAdventure.CookRules.TYPES.forEach(function (type) {
-        if ((S.inv[type] || 0) > 0) recordDiscovery("recipe", type, InselAdventure.CookRules.DISHES[type].done, day);
+        if ((S.inv[type] || 0) > 0) recordDiscovery("recipe", type, InselAdventure.Catalogs.recipes[type].made, day);
       });
       if ((S.inv.smokedFish || 0) > 0) recordDiscovery("recipe", "smokedFish", "Fisch geräuchert", day);
       if ((S.inv.smokedMeat || 0) > 0) recordDiscovery("recipe", "smokedMeat", "Fleisch geräuchert", day);

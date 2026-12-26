@@ -2,7 +2,7 @@
  * Insel Adventure - domain core.
  *
  * This file intentionally has no DOM and no Three.js dependency. It owns
- * configuration, catalogs and pure game rules so they can be reasoned about
+ * configuration and pure game rules (what they are about is in data/) so they can be reasoned about
  * and tested without rendering the island. Presentation code lives in
  * game-app.js and translates these rules into meshes and HUD elements.
  */
@@ -173,254 +173,9 @@
     huge: Object.freeze({ id: "huge", label: "Riesig", scale: 1.7 })
   });
 
-  /**
-   * Static game catalogs. Labels are player-facing standard German; keys and
-   * structure are English domain data.
-   */
-  var Catalogs = Object.freeze({
-    /* What tree fruit and nuts do for hunger, thirst and health when eaten. */
-    treeFruit: Object.freeze({
-      apple: { hunger: 20, thirst: 7, health: 5, eaten: "Apfel gegessen. Knackig und süß!" },
-      pear: { hunger: 20, thirst: 9, health: 5, eaten: "Birne gegessen. Weich und saftig!" },
-      plum: { hunger: 12, thirst: 6, health: 4, eaten: "Pflaume gegessen. Süß und saftig!" },
-      cherry: { hunger: 8, thirst: 5, health: 4, eaten: "Kirschen gegessen. Kerne ausgespuckt!" },
-      orange: { hunger: 14, thirst: 14, health: 7, eaten: "Orange gegessen. Saftig, das löscht auch den Durst!" },
-      walnut: { hunger: 18, thirst: 0, health: 5, eaten: "Walnuss geknackt und gegessen. Die gibt Kraft!" },
-      chestnut: { hunger: 18, thirst: 0, health: 4, eaten: "Kastanie gegessen. Mehlig und sättigend!" },
-      hazelnut: { hunger: 12, thirst: 0, health: 4, eaten: "Haselnuss geknackt und gegessen. Knusprig!" }
-    }),
-    items: Object.freeze({
-      coconut: { label: "Kokosnuss", plural: "Kokosnüsse", give: 1, respawn: 90, verb: "sammeln" },
-      apple: { label: "Apfel", plural: "Äpfel", give: 3, respawn: 150, verb: "pflücken" },
-      pear: { label: "Birne", plural: "Birnen", give: 3, respawn: 150, verb: "pflücken" },
-      plum: { label: "Pflaume", plural: "Pflaumen", give: 4, respawn: 150, verb: "pflücken" },
-      cherry: { label: "Kirsche", plural: "Kirschen", give: 6, respawn: 150, verb: "pflücken" },
-      orange: { label: "Orange", plural: "Orangen", give: 3, respawn: 150, verb: "pflücken" },
-      walnut: { label: "Walnuss", plural: "Walnüsse", give: 5, respawn: 150, verb: "pflücken" },
-      chestnut: { label: "Kastanie", plural: "Kastanien", give: 5, respawn: 150, verb: "pflücken" },
-      hazelnut: { label: "Haselnuss", plural: "Haselnüsse", give: 6, respawn: 150, verb: "pflücken" },
-      berry: { label: "Beeren", plural: "Beeren", give: 2, respawn: 80, verb: "pflücken" },
-      wood: { label: "Holz", plural: "Holz", give: 2, respawn: 110, verb: "sammeln" },
-      stone: { label: "Stein", plural: "Steine", give: 2, respawn: 110, verb: "sammeln" },
-      fish: { label: "Fisch", plural: "Fische", give: 1, respawn: 150, verb: "fangen" },
-      crab: { label: "Krebs", plural: "Krebse", give: 1, respawn: 180, verb: "aufnehmen" },
-      frog: { label: "Frosch", plural: "Frösche", give: 1, respawn: 0, verb: "fangen" },
-      worm: { label: "Regenwurm", plural: "Regenwürmer", give: 1, respawn: 0, verb: "ausgraben" },
-      butterfly: { label: "Schmetterling", plural: "Schmetterlinge", give: 1, respawn: 0, verb: "fangen" },
-      pan: { label: "Pfanne", plural: "Pfannen", give: 1, respawn: 0, verb: "schmieden" },
-      rope: { label: "Seil", plural: "Seile", give: 1, respawn: 0, verb: "drehen" },
-      ladder: { label: "Leiter", plural: "Leitern", give: 1, respawn: 0, verb: "bauen" },
-      grilledFish: { label: "Grillfisch", plural: "Grillfische", give: 1, respawn: 0, verb: "grillen" },
-      grilledCrab: { label: "Gegrillter Krebs", plural: "Gegrillte Krebse", give: 1, respawn: 0, verb: "grillen" },
-      grilledFrog: { label: "Gegrillte Froschschenkel", plural: "Gegrillte Froschschenkel", give: 1, respawn: 0, verb: "grillen" },
-      panFish: { label: "Bratfisch", plural: "Bratfische", give: 1, respawn: 0, verb: "braten" },
-      panMeat: { label: "Steak", plural: "Steaks", give: 1, respawn: 0, verb: "braten" },
-      panCrab: { label: "Gebratener Krebs", plural: "Gebratene Krebse", give: 1, respawn: 0, verb: "braten" },
-      panFrog: { label: "Gebratene Froschschenkel", plural: "Gebratene Froschschenkel", give: 1, respawn: 0, verb: "braten" },
-      islandPan: { label: "Inselpfanne", plural: "Inselpfannen", give: 1, respawn: 0, verb: "kochen" },
-      starfish: { label: "Seestern", plural: "Seesterne", give: 1, respawn: 240, verb: "aufnehmen" },
-      shell: { label: "Muschel", plural: "Muscheln", give: 1, respawn: 200, verb: "aufnehmen" },
-      porcini: { label: "Steinpilz", plural: "Steinpilze", give: 1, respawn: 300, verb: "pflücken" },
-      chanterelle: { label: "Pfifferling", plural: "Pfifferlinge", give: 1, respawn: 300, verb: "pflücken" },
-      parasol: { label: "Parasol", plural: "Parasole", give: 1, respawn: 340, verb: "pflücken" },
-      russula: { label: "Täubling", plural: "Täublinge", give: 1, respawn: 300, verb: "pflücken" },
-      flyAgaric: { label: "Fliegenpilz", plural: "Fliegenpilze", give: 1, respawn: 340, verb: "pflücken" },
-      daisy: { label: "Gänseblümchen", plural: "Gänseblümchen", give: 1, respawn: 240, verb: "pflücken" },
-      poppy: { label: "Mohnblume", plural: "Mohnblumen", give: 1, respawn: 240, verb: "pflücken" },
-      cornflower: { label: "Kornblume", plural: "Kornblumen", give: 1, respawn: 240, verb: "pflücken" },
-      buttercup: { label: "Hahnenfuß", plural: "Hahnenfuß", give: 1, respawn: 240, verb: "pflücken" },
-      lavender: { label: "Lavendel", plural: "Lavendel", give: 1, respawn: 280, verb: "pflücken" },
-      clover: { label: "Kleeblüte", plural: "Kleeblüten", give: 1, respawn: 240, verb: "pflücken" },
-      birchBark: { label: "Birkenrinde", plural: "Birkenrinde", give: 1, respawn: 0, verb: "schneiden" },
-      reed: { label: "Schilf", plural: "Schilf", give: 2, respawn: 0, verb: "schneiden" },
-      grain: { label: "Körner", plural: "Körner", give: 1, respawn: 0, verb: "ernten" },
-      flour: { label: "Mehl", plural: "Mehl", give: 1, respawn: 0, verb: "mahlen" },
-      bread: { label: "Brot", plural: "Brote", give: 1, respawn: 0, verb: "backen" },
-      sleepMat: { label: "Matte", plural: "Matten", give: 1, respawn: 0, verb: "einrollen" },
-      clay: { label: "Lehm", plural: "Lehm", give: 1, respawn: 0, verb: "ausgraben" },
-      clayPot: { label: "Tongefäß", plural: "Tongefäße", give: 1, respawn: 0, verb: "herstellen" },
-      birchGlue: { label: "Birkenkleber", plural: "Birkenkleber", give: 1, respawn: 0, verb: "herstellen" },
-      torch: { label: "Fackel", plural: "Fackeln", give: 1, respawn: 0, verb: "herstellen" },
-      branch: { label: "Ast", plural: "Äste", give: 1, respawn: 0, verb: "abschneiden" },
-      grassTuft: { label: "Grasbüschel", plural: "Grasbüschel", give: 1, respawn: 0, verb: "schneiden" },
-      arrow: { label: "Pfeil", plural: "Pfeile", give: 1, respawn: 0, verb: "herstellen" },
-      meat: { label: "Rohes Fleisch", plural: "Rohes Fleisch", give: 1, respawn: 0, verb: "zerlegen" },
-      roast: { label: "Braten", plural: "Braten", give: 1, respawn: 0, verb: "braten" },
-      smokedFish: { label: "Geräucherter Fisch", plural: "Geräucherte Fische", give: 1, respawn: 0, verb: "räuchern" },
-      smokedMeat: { label: "Geräuchertes Fleisch", plural: "Geräuchertes Fleisch", give: 1, respawn: 0, verb: "räuchern" },
-      smokedCrab: { label: "Geräucherter Krebs", plural: "Geräucherte Krebse", give: 1, respawn: 0, verb: "räuchern" },
-      coal: { label: "Kohle", plural: "Kohle", give: 1, respawn: 0, verb: "abbauen" },
-      quartz: { label: "Quarzkristall", plural: "Quarzkristalle", give: 1, respawn: 0, verb: "abbauen" },
-      ironOre: { label: "Eisenerz", plural: "Eisenerz", give: 1, respawn: 0, verb: "abbauen" },
-      copperOre: { label: "Kupfererz", plural: "Kupfererz", give: 1, respawn: 0, verb: "abbauen" },
-      sulfur: { label: "Schwefel", plural: "Schwefel", give: 1, respawn: 0, verb: "abbauen" },
-      goldNugget: { label: "Goldklumpen", plural: "Goldklumpen", give: 1, respawn: 0, verb: "abbauen" },
-      brick: { label: "Ziegel", plural: "Ziegel", give: 1, respawn: 0, verb: "brennen" },
-      charcoal: { label: "Holzkohle", plural: "Holzkohle", give: 1, respawn: 0, verb: "köhlern" },
-      ironBar: { label: "Eisenbarren", plural: "Eisenbarren", give: 1, respawn: 0, verb: "schmelzen" },
-      copperBar: { label: "Kupferbarren", plural: "Kupferbarren", give: 1, respawn: 0, verb: "schmelzen" },
-      metalParts: { label: "Metallteile", plural: "Metallteile", give: 1, respawn: 0, verb: "schmieden" },
-      fishTrap: { label: "Fischreuse", plural: "Fischreusen", give: 1, respawn: 0, verb: "auslegen" },
-      salt: { label: "Salz", plural: "Salz", give: 1, respawn: 0, verb: "sieden" },
-      saltedFish: { label: "Gesalzener Fisch", plural: "Gesalzene Fische", give: 1, respawn: 0, verb: "salzen" },
-      saltedMeat: { label: "Gesalzenes Fleisch", plural: "Gesalzenes Fleisch", give: 1, respawn: 0, verb: "salzen" }
-    }),
-    tools: Object.freeze({
-      axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
-      shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben, Äpfel pflanzen und auf Wiesen Regenwürmer als Angelköder ausgraben" },
-      hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Brunnen und dein eigenes Haus; zertrümmert große Felsen" },
-      rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss mit E einholen — ein Regenwurm hängt automatisch als Köder am Haken, ohne Köder beißt kein Fisch. Regenwürmer gräbst du mit der Schaufel auf Wiesen aus; wo Fische sichtbar sind, beißt es viel öfter" },
-      knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" },
-      saw: { label: "Säge", cost: { wood: 1, stone: 2 }, craftTime: 3, desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt" },
-      bow: { label: "Bogen", cost: { branch: 3, reed: 2 }, craftTime: 4, desc: "Mit Pfeilen schießen (Taste 7, dann E): ziele mit der Blickrichtung, der Pfeil fliegt im Bogen" },
-      spear: { label: "Speer", cost: { branch: 2, stone: 1 }, craftTime: 3.5, desc: "Zum Jagen stoßen oder werfen (Taste 8, dann E): Hirsche, Wildschweine und Leguane. Schleich dich geduckt an (C) — bei ahnungslosen Tieren wirkt ein Treffer stärker. Den Speer wieder aufheben, die Beute mit dem Messer zerlegen" },
-      sickle: { label: "Sichel", cost: { branch: 1, stone: 2 }, craftTime: 3, desc: "Schilf und hohes Gras schnell schneiden (Taste 9, dann E): mehr Ertrag, weniger Ausdauer" },
-      trowel: { label: "Handschaufel", cost: { branch: 1, stone: 1 }, craftTime: 2.5, desc: "Klein graben, Lehm suchen und sammeln (Taste Q oder Inventar): wenig Ausdauer, ersetzt aber kein großes Loch und keinen Brunnen" },
-      machete: { label: "Machete", cost: { branch: 1, stone: 3 }, craftTime: 3.5, desc: "Hohes Gras freischneiden und Äste von lebenden Bäumen abschneiden (Taste Q oder Inventar), ohne den Baum zu fällen" },
-      bandsaw: { label: "Bandsäge", cost: { wood: 3, branch: 2, ironOre: 2 }, craftTime: 6, desc: "Nur damit lassen sich die ganz großen, uralten Riesenbäume fällen — Axt und normale Säge kommen durch den dicken Stamm nicht durch. Am liegenden Stamm gibt sie am meisten Holz (Taste Q oder Inventar)" },
-      hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste Q oder Inventar, dann E)" },
-      scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste Q oder Inventar, dann E)" },
-      net: { label: "Kescher", cost: { branch: 2, grassTuft: 3 }, craftTime: 3, desc: "Frösche an ruhigen Fluss- und Seeufern und Schmetterlinge auf Blumenwiesen fangen (Taste Q oder Inventar, dann E). Schleich dich geduckt an (C), sonst springen die Frösche ins Wasser" },
-      pickaxe: { label: "Spitzhacke", cost: { wood: 2, metalParts: 2 }, craftTime: 5, desc: "Schlägt Erz aus Adern, räumt Geröll weg und bricht Felsen doppelt so schnell wie der Hammer (Taste Q oder Inventar, dann E)" }
-    }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net", "pickaxe"]),
-    /* Not in the kit everybody starts with: to be found, or made of iron. */
-    foundTools: Object.freeze(["pickaxe"]),
-    /* Hand-crafted materials. The clay pot is a work vessel for making
-       birch glue at a campfire, not a drinking vessel. */
-    recipes: Object.freeze({
-      clayPot: { label: "Tongefäß", cost: { clay: 3 }, craftTime: 4,
-        desc: "Arbeitsgefäß aus Lehm — zum Birkenkleber-Herstellen am Lagerfeuer, nicht zum Trinken" },
-      birchGlue: { label: "Birkenkleber", cost: { birchBark: 2 }, craftTime: 6,
-        requiresFire: true, requiresItem: "clayPot",
-        desc: "Werkstoff aus Birkenrinde, im Tongefäß über dem Lagerfeuer ausgeschmolzen" },
-      /* A torch is crafted ahead of time, never lit straight from a
-         piece of wood: birch glue binds the head to the stick, and
-         one batch makes two torches. Lighting one (key T) consumes
-         it; it then burns for five minutes. */
-      torch: { label: "Fackel", cost: { birchGlue: 1, wood: 1 }, craftTime: 3,
-        yield: 2,
-        desc: "Ergibt 2 Fackeln: Holzstab mit Birkenkleber-Kopf. Mit T anzünden, jede brennt fünf Minuten" },
-      arrow: { label: "Pfeile", cost: { branch: 1, stone: 1, grassTuft: 1 }, craftTime: 2.5,
-        yield: 3,
-        desc: "Ergibt 3 Pfeile: Ast mit Steinspitze und Grasbüschel als Befiederung. Für den Bogen (Taste 7)" },
-      /* Cord is twisted from long grass or, just as well, from reeds. */
-      rope: { label: "Seil", cost: { grassTuft: 4 }, altCost: { reed: 3 }, craftTime: 4,
-        desc: "Aus 4 Grasbüscheln oder 3 Schilf gedreht. Oben in einer Baumkrone festgebunden kommst du daran schnell wieder hinauf; auch für Leiter und Brunnen" },
-      ladder: { label: "Leiter", cost: { wood: 3, branch: 4, rope: 2 }, craftTime: 8,
-        desc: "Gut fünf Meter lang. An einen Baum oder eine Felswand anlehnen (dort G): So steigst du doppelt so schnell, sicher und fast ohne Anstrengung hinauf. An hohem Fels setzt du mehrere aufeinander. Du kannst sie wieder abnehmen und mitnehmen" },
-      /* Bricks are fired in a furnace: clay plus one piece of fuel,
-         wood first so rare coal is kept. One batch makes two. */
-      brick: { label: "Ziegel", cost: { clay: 2 }, fuel: ["wood", "charcoal", "coal"],
-        requiresFurnace: true, craftTime: 8, yield: 2,
-        desc: "Ergibt 2 Ziegel: 2 Lehm mit 1 Holz, 1 Holzkohle oder 1 Kohle im Schmelzofen brennen — dafür musst du am Ofen stehen. Mit Holzkohle wird es heißer und ergibt 3 Ziegel. Baustoff für Fundamente und Wände aus Stein (Bauteile, Taste B)" },
-      /* Charcoal is made in the kiln, slowly and with much smoke;
-         it burns hotter than wood and is the forge fuel. */
-      charcoal: { label: "Holzkohle", cost: { wood: 3 }, requiresKiln: true,
-        craftTime: 20, yield: 2,
-        desc: "Ergibt 2 Holzkohle: 3 Holz im Kohlenmeiler der Köhlerei langsam verkohlen lassen — dafür musst du in der Nähe bleiben. Heißer Brennstoff für Schmelzofen und Schmiede" },
-      ironBar: { label: "Eisenbarren", cost: { ironOre: 2 },
-        fuel: ["charcoal", "coal"], requiresForge: true, craftTime: 12, yield: 1,
-        desc: "2 Eisenerz mit 1 Holzkohle oder 1 Kohle in der Schmiede schmelzen — dafür musst du an der Schmiede stehen. Holz allein wird dafür nicht heiß genug" },
-      copperBar: { label: "Kupferbarren", cost: { copperOre: 2 },
-        fuel: ["charcoal", "coal"], requiresForge: true, craftTime: 12, yield: 1,
-        desc: "2 Kupfererz mit 1 Holzkohle oder 1 Kohle in der Schmiede schmelzen — dafür musst du an der Schmiede stehen" },
-      metalParts: { label: "Metallteile", cost: { ironBar: 1, copperBar: 1 },
-        requiresForge: true, craftTime: 10, yield: 4,
-        desc: "Ergibt 4 Metallteile: 1 Eisenbarren und 1 Kupferbarren am Amboss der Schmiede zu Beschlägen schmieden. Für Türen, Böden und Treppen aus Stein (Bauteile, Taste B)" },
-      /* Smoking: two raw pieces hang in the smokehouse over one
-         piece of wood or charcoal and come out far more filling
-         than raw, and they keep in the cabinet as a reserve. */
-      smokedFish: { label: "Geräucherter Fisch", cost: { fish: 2 },
-        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
-        craftTime: 18, yield: 2,
-        desc: "Ergibt 2 geräucherte Fische: 2 rohe Fische mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräucherter Fisch macht deutlich satter als roher und lässt sich im Schrank als Vorrat einlagern" },
-      smokedMeat: { label: "Geräuchertes Fleisch", cost: { meat: 2 },
-        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
-        craftTime: 20, yield: 2,
-        desc: "Ergibt 2-mal geräuchertes Fleisch: 2-mal rohes Fleisch mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräuchertes Fleisch macht deutlich satter als rohes und lässt sich im Schrank als Vorrat einlagern" },
-      smokedCrab: { label: "Geräucherter Krebs", cost: { crab: 2 },
-        fuel: ["wood", "charcoal"], requiresSmokehouse: true,
-        craftTime: 16, yield: 2,
-        desc: "Ergibt 2 geräucherte Krebse: 2 rohe Krebse mit 1 Holz oder 1 Holzkohle im Räucherofen hängen lassen — dafür musst du in der Nähe bleiben. Geräucherter Krebs macht deutlich satter als roher und lässt sich im Schrank als Vorrat einlagern" },
-      flour: { label: "Mehl", cost: { grain: 3 }, craftTime: 3,
-        desc: "Körner zwischen zwei Steinen gemahlen — zum Brotbacken (Taste B, Versorgung)" },
-      roast: { label: "Braten", cost: { meat: 1 }, craftTime: 6, requiresFire: true,
-        desc: "Rohes Fleisch vom Jagen, am Lagerfeuer gebraten. Macht richtig satt und gibt Kraft; im Schrank einlagerbar" },
-      /* Grilled on a stick over the fire, one piece at a time. */
-      grilledFish: { label: "Grillfisch", cost: { fish: 1 }, craftTime: 6, requiresFire: true,
-        desc: "1 Fisch, am Stock über dem Lagerfeuer gegrillt. Macht satter als roh" },
-      grilledCrab: { label: "Gegrillter Krebs", cost: { crab: 1 }, craftTime: 6, requiresFire: true,
-        desc: "1 Krebs, am Stock über dem Lagerfeuer gegrillt. Macht satter als roh" },
-      grilledFrog: { label: "Gegrillte Froschschenkel", cost: { frog: 1 }, craftTime: 6, requiresFire: true,
-        desc: "1 Frosch, am Stock über dem Lagerfeuer gegrillt. Macht satter als roh" },
-      /* The pan is forged once and never used up. It takes two pieces
-         at a time and gets more out of them than the bare stick. */
-      pan: { label: "Pfanne", cost: { ironBar: 1, branch: 1 }, craftTime: 8, requiresForge: true,
-        desc: "Eiserne Bratpfanne mit Holzgriff, in der Schmiede gemacht. Damit brätst und kochst du am Lagerfeuer; sie wird nie verbraucht" },
-      panFish: { label: "Bratfisch", cost: { fish: 2 }, requiresFire: true, requiresItem: "pan", craftTime: 8, yield: 2,
-        desc: "Ergibt 2 Bratfische: 2 Fische, in der Pfanne am Lagerfeuer knusprig gebraten. Macht satter als gegrillt" },
-      panMeat: { label: "Steak", cost: { meat: 2 }, requiresFire: true, requiresItem: "pan", craftTime: 8, yield: 2,
-        desc: "Ergibt 2 Steaks: 2-mal rohes Fleisch, in der Pfanne am Lagerfeuer gebraten. Macht satter als der Braten am Stock" },
-      panCrab: { label: "Gebratener Krebs", cost: { crab: 2 }, requiresFire: true, requiresItem: "pan", craftTime: 8, yield: 2,
-        desc: "Ergibt 2 gebratene Krebse aus der Pfanne am Lagerfeuer. Macht satter als gegrillt" },
-      panFrog: { label: "Gebratene Froschschenkel", cost: { frog: 2 }, requiresFire: true, requiresItem: "pan", craftTime: 8, yield: 2,
-        desc: "Ergibt 2 Portionen: Schenkel von 2 Fröschen, in der Pfanne am Lagerfeuer gebraten. Macht satter als gegrillt" },
-      islandPan: { label: "Inselpfanne", cost: { fish: 1, meat: 1, porcini: 1 }, requiresFire: true, requiresItem: "pan", craftTime: 12, yield: 2,
-        desc: "Ergibt 2 Portionen: Fisch, Fleisch und Steinpilz zusammen in der Pfanne am Lagerfeuer gekocht. Das beste Essen der Insel" },
-      bread: { label: "Brot", cost: { flour: 2 }, craftTime: 8, requiresFire: true,
-        desc: "Am Lagerfeuer gebacken. Macht richtig satt und lässt sich im Schrank als Vorrat einlagern" },
-      /* A woven fish trap is carried to the water and laid in the
-         shallows; it then fishes passively until collected. */
-      fishTrap: { label: "Fischreuse", cost: { branch: 4, reed: 4 }, craftTime: 6,
-        desc: "Aus Ästen und Schilf geflochtene Reuse mit Schwimmer und Stange. Im Flachwasser von Meer, Fluss oder See auslegen (im Inventar oder mit leerer Hand und E) — sie fängt von selbst Fische und im Meer auch Krebse, bis du sie mit E leerst. Nach einigen Leerungen ist sie abgenutzt und lässt sich mit 2 Schilf und 1 Ast reparieren (Taste G an der Reuse)" },
-      /* Salt is boiled from seawater in the salt pan: the pan must
-         stand near the sea, and one firing over wood or charcoal
-         leaves two portions of salt. */
-      salt: { label: "Salz", cost: {}, fuel: ["wood", "charcoal"],
-        requiresSaltPan: true, requiresSea: true, craftTime: 14, yield: 2,
-        desc: "Ergibt 2 Salz: Meerwasser in der Salzsiedepfanne mit 1 Holz oder 1 Holzkohle einkochen — die Pfanne muss dafür nahe am Meer stehen, und du bleibst in der Nähe. Mit Salz machst du Fisch und Fleisch haltbar und sättigender" },
-      saltedFish: { label: "Gesalzener Fisch", cost: { fish: 2, salt: 1 },
-        craftTime: 4, yield: 2,
-        desc: "Ergibt 2 gesalzene Fische: 2 rohe Fische mit 1 Salz einreiben. Macht deutlich satter als roher Fisch, hält als Vorrat im Schrank — macht aber durstig" },
-      saltedMeat: { label: "Gesalzenes Fleisch", cost: { meat: 2, salt: 1 },
-        craftTime: 4, yield: 2,
-        desc: "Ergibt 2-mal gesalzenes Fleisch: 2-mal rohes Fleisch mit 1 Salz einreiben. Macht deutlich satter als rohes Fleisch, hält als Vorrat im Schrank — macht aber durstig" }
-    }),
-    recipeOrder: Object.freeze(["rope", "ladder", "clayPot", "birchGlue", "torch", "arrow", "brick", "charcoal", "ironBar", "copperBar", "metalParts", "smokedFish", "smokedMeat", "smokedCrab", "fishTrap", "salt", "saltedFish", "saltedMeat", "flour", "roast", "grilledFish", "grilledCrab", "grilledFrog", "pan", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "bread"]),
-    /* one: accusative for sentences, built: entry in the logbook, clear: metres
-       around it that stay free of the streamed forest. */
-    buildings: Object.freeze({
-      fire: { label: "Lagerfeuer", one: "ein Lagerfeuer", built: "Erstes Lagerfeuer gebaut", clear: 3.2, cost: { wood: 5, stone: 3 }, buildTime: 5, desc: "Wärmt dich in der Nacht — geht überall auf der Insel" },
-      mat: { label: "Schilfmatte", one: "eine Schilfmatte", built: "Schilfmatte gebunden", clear: 3.0, cost: { reed: 6 }, buildTime: 4, desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen" },
-      bed: { label: "Bett", one: "ein Bett", built: "Bett gebaut", clear: 3.6, cost: { wood: 10, stone: 0 }, buildTime: 8, desc: "Bequem schlafen und gut erholen", hammer: true },
-      chest: { label: "Kiste", one: "eine Kiste", built: "Kiste gebaut", clear: 2.4, cost: { wood: 6, stone: 0 }, buildTime: 5, desc: "Einfache Holzkiste mit Deckel — Vorräte einlagern (12 Fächer), ganz ohne Hammer" },
-      cabinet: { label: "Schrank", one: "einen Schrank", built: "Schrank gebaut", clear: 3.4, cost: { wood: 12, stone: 0 }, buildTime: 10, desc: "Holzschrank mit Türen und Regalen — Vorräte einlagern (24 Fächer)", hammer: true },
-      /* Hut and house can no longer be built (building-mode.js does that now);
-         older saves still have them, also half finished. */
-      hut: { label: "Hütte", one: "eine Hütte", built: "Hütte gebaut", clear: 8.6, cost: { wood: 10, stone: 4 }, buildTime: 14, desc: "Groß genug zum Hineingehen und Schlafen", hammer: true },
-      house: { label: "Haus", one: "ein Haus", built: "Haus gebaut", clear: 8.6, cost: { wood: 15, stone: 4 }, buildTime: 18, desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda", hammer: true },
-      well: { label: "Brunnen", one: "einen Brunnen", built: "Brunnen gebaut", clear: 3.8, cost: { wood: 0, stone: 12, rope: 1 }, buildTime: 12, desc: "Steinbrunnen mit Eimer am Seil und frischem Wasser — trinken und Trinkgefäß füllen", hammer: true, shovel: true },
-      furnace: { label: "Schmelzofen", one: "einen Schmelzofen", built: "Schmelzofen gebaut", clear: 3.6, cost: { stone: 10, clay: 2 }, buildTime: 12, desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein", hammer: true },
-      kiln: { label: "Köhlerei", one: "eine Köhlerei", built: "Köhlerei gebaut", clear: 4.0, cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, desc: "Kohlenmeiler aus Holz, Erde und Stein: Darin verkohlt Holz langsam zu Holzkohle (an der Köhlerei E drücken) — heißer Brennstoff für Schmelzofen und Schmiede", hammer: true },
-      forge: { label: "Schmiede", one: "eine Schmiede", built: "Schmiede gebaut", clear: 4.2, cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, desc: "Schmiede aus Stein, Holz und Lehm mit Esse, Blasebalg und Amboss: Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren schmelzen und Metallteile schmieden (an der Schmiede E drücken)", hammer: true },
-      smokehouse: { label: "Räucherofen", one: "einen Räucherofen", built: "Räucherofen gebaut", clear: 3.9, cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)", hammer: true },
-      saltPan: { label: "Salzsiedepfanne", one: "eine Salzsiedepfanne", built: "Salzsiedepfanne gebaut", clear: 3.8, cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, desc: "Flache Pfanne aus Stein und Lehm über einer eigenen Feuerstelle: Baue sie nahe am Meer und koche darin Meerwasser mit Holz oder Holzkohle zu Salz ein (an der Pfanne E drücken). Mit Salz machst du Fisch und Fleisch haltbar", hammer: true }
-    }),
-    /* Buildings something is made at (workshops.js). list: name in the save game;
-       metres: reach of the player, collider, grass kept away, pits kept away, room
-       other buildings leave; dot: colours on the map; warms: a hot one keeps the
-       night cold away; makes: what is made there. */
-    workshops: Object.freeze({
-      furnace: { list: "furnaces", reach: 4.6, collider: 1.45, grass: 1.7, pit: 1.5, room: 2.0, dot: ["#b3552e", "#ffe2cc"], warms: true, makes: ["brick"] },
-      kiln: { list: "kilns", reach: 5.0, collider: 1.85, grass: 1.9, pit: 1.8, room: 2.2, dot: ["#5d4a33", "#e8dcc2"], warms: false, makes: ["charcoal"] },
-      forge: { list: "forges", reach: 5.2, collider: 1.9, grass: 2.0, pit: 1.9, room: 2.4, dot: ["#9aa2ab", "#ffffff"], warms: true, makes: ["ironBar", "copperBar", "metalParts", "pan"] },
-      smokehouse: { list: "smokehouses", reach: 5.0, collider: 1.55, grass: 1.8, pit: 1.7, room: 2.1, dot: ["#b5763a", "#fff2d8"], warms: true, makes: ["smokedFish", "smokedMeat", "smokedCrab"] },
-      saltPan: { list: "saltPans", reach: 5.0, collider: 1.6, grass: 1.8, pit: 1.7, room: 2.0, dot: ["#f7f3e8", "#a9714b"], warms: true, makes: ["salt"] }
-    }),
-    buildOrder: Object.freeze(["fire", "mat", "bed", "chest", "cabinet", "well", "furnace", "kiln", "forge", "smokehouse", "saltPan"]),
-    vesselCraftTime: 2.5
-  });
+  /* The things of the game: data/ and the texts of lang/, put together. */
+  if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
+  var Catalogs = InselAdventure.Catalogs;
 
   /** Inventory rules operating on the plain serializable game state. */
   class Inventory {
@@ -664,18 +419,7 @@
   CabinetStorage.SLOTS = 24;
   CabinetStorage.CHEST_SLOTS = 12;
   CabinetStorage.STACK_SIZE = 20;
-  CabinetStorage.ITEMS = Object.freeze(
-    ["coconut", "apple", "berry", "wood", "stone",
-     "fish", "crab", "starfish", "shell",
-     "porcini", "chanterelle", "parasol", "russula", "flyAgaric",
-     "daisy", "poppy", "cornflower", "buttercup", "lavender", "clover",
-     "birchBark", "clay", "clayPot", "birchGlue", "torch", "reed", "sleepMat",
-     "branch", "grassTuft", "arrow", "meat",
-     "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
-     "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
-     "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-     "fishTrap", "salt", "saltedFish", "saltedMeat", "frog", "worm", "butterfly",
-     "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "rope", "ladder"]);
+  CabinetStorage.ITEMS = Object.freeze(Object.keys(Catalogs.items));
   /* Tools/weapons that can be stored, in belt order. Kept apart from
      ITEMS: they are no stackable inventory entries, so the inventory,
      the starter kit and the carried counts never see them. */
@@ -1235,10 +979,9 @@
         moisture > -0.38 && slope < 0.78;
     }
     static isEdible(type) {
-      return ["porcini", "chanterelle", "parasol", "russula"]
-        .indexOf(type) >= 0;
+      return ForageRules.isMushroom(type) && !!Catalogs.items[type].food;
     }
-    static isPoisonous(type) { return type === "flyAgaric"; }
+    static isPoisonous(type) { return !!Catalogs.items[type].poisonous; }
     static isMushroom(type) {
       return ForageRules.MUSHROOMS.indexOf(type) >= 0;
     }
@@ -1895,6 +1638,15 @@
     }
   }
 
+  /** { product: raw piece } of all recipes the test picks. */
+  function rawOf(picks) {
+    var raw = {};
+    Object.keys(Catalogs.recipes).forEach(function (type) {
+      if (picks(Catalogs.recipes[type])) raw[type] = Object.keys(Catalogs.recipes[type].cost)[0];
+    });
+    return Object.freeze(raw);
+  }
+
   /**
    * Smokehouse rules: raw fish, meat and crab hang over wood or
    * charcoal smoke and come out much more filling than raw. There
@@ -1902,19 +1654,16 @@
    * and a storable reserve in the cabinet.
    */
   class SmokeRules {
-    static get RAW() {
-      return { smokedFish: "fish", smokedMeat: "meat", smokedCrab: "crab" };
-    }
     static isSmoked(type) {
       return Object.prototype.hasOwnProperty.call(SmokeRules.RAW, type);
     }
     /** Hunger restored by eating one piece, raw or smoked. */
     static hunger(type) {
-      var table = { fish: 36, meat: 42, crab: 24,
-        smokedFish: 58, smokedMeat: 68, smokedCrab: 42 };
-      return table[type] || 0;
+      return SmokeRules.isSmoked(type) || Object.values(SmokeRules.RAW).indexOf(type) >= 0 ? Catalogs.items[type].food.hunger : 0;
     }
   }
+  /* What comes out of the smokehouse, and the raw piece it is made from. */
+  SmokeRules.RAW = rawOf(function (recipe) { return recipe.requiresSmokehouse; });
 
   /**
    * Cooking at the campfire: fish, meat, crab and frogs are grilled on a
@@ -1922,10 +1671,9 @@
    */
   class CookRules {
     static isCooked(type) {
-      return Object.prototype.hasOwnProperty.call(CookRules.DISHES, type);
+      return Object.prototype.hasOwnProperty.call(Catalogs.recipes, type) && !!Catalogs.recipes[type].dish;
     }
-    static hunger(type) { return CookRules.isCooked(type) ? CookRules.DISHES[type].hunger : 0; }
-    static health(type) { return CookRules.isCooked(type) ? CookRules.DISHES[type].health : 0; }
+    static hunger(type) { return CookRules.isCooked(type) ? Catalogs.items[type].food.hunger : 0; }
     static needsPan(type) {
       return CookRules.isCooked(type) && Catalogs.recipes[type].requiresItem === "pan";
     }
@@ -1938,24 +1686,8 @@
         return Object.keys(cost).every(function (item) { return ((inv || {})[item] || 0) >= cost[item]; });
       });
     }
-    /** The most filling cooked food carried, or null. */
-    static best(inv) {
-      return CookRules.TYPES.filter(function (type) { return ((inv || {})[type] || 0) > 0; })
-        .sort(function (a, b) { return CookRules.hunger(b) - CookRules.hunger(a); })[0] || null;
-    }
   }
-  CookRules.DISHES = Object.freeze({
-    roast: { title: "Fleisch am Stock braten", hunger: 56, health: 12, done: "Fleisch gebraten", eaten: "Braten gegessen. Das gibt Kraft!" },
-    grilledFish: { title: "Fisch am Stock grillen", hunger: 48, health: 12, done: "Fisch gegrillt", eaten: "Grillfisch gegessen. Schön rauchig!" },
-    grilledCrab: { title: "Krebs am Stock grillen", hunger: 34, health: 9, done: "Krebs gegrillt", eaten: "Gegrillten Krebs gegessen. Ein Leckerbissen!" },
-    grilledFrog: { title: "Froschschenkel am Stock grillen", hunger: 26, health: 7, done: "Froschschenkel gegrillt", eaten: "Gegrillte Froschschenkel gegessen. Schmeckt fast wie Huhn!" },
-    panFish: { title: "Fisch in der Pfanne braten", hunger: 55, health: 14, done: "Fisch in der Pfanne gebraten", eaten: "Bratfisch gegessen. Außen knusprig, innen zart!" },
-    panMeat: { title: "Steak in der Pfanne braten", hunger: 65, health: 15, done: "Steak gebraten", eaten: "Steak gegessen. Das gibt richtig Kraft!" },
-    panCrab: { title: "Krebs in der Pfanne braten", hunger: 40, health: 11, done: "Krebs in der Pfanne gebraten", eaten: "Gebratenen Krebs gegessen. Fein!" },
-    panFrog: { title: "Froschschenkel in der Pfanne braten", hunger: 32, health: 9, done: "Froschschenkel in der Pfanne gebraten", eaten: "Gebratene Froschschenkel gegessen. Zart und knusprig!" },
-    islandPan: { title: "Inselpfanne kochen", hunger: 80, health: 20, done: "Inselpfanne gekocht", eaten: "Inselpfanne gegessen. Das beste Essen der Insel!" }
-  });
-  CookRules.TYPES = Object.freeze(Object.keys(CookRules.DISHES));
+  CookRules.TYPES = Object.freeze(Object.keys(Catalogs.recipes).filter(CookRules.isCooked));
 
   /**
    * Salt rules: seawater boiled down in the salt pan leaves salt,
@@ -1964,18 +1696,13 @@
    * at the price of thirst.
    */
   class SaltRules {
-    static get RAW() {
-      return { saltedFish: "fish", saltedMeat: "meat" };
-    }
     static isSalted(type) {
       return Object.prototype.hasOwnProperty.call(SaltRules.RAW, type);
     }
     /** Hunger restored by eating one salted piece. */
-    static hunger(type) {
-      var table = { saltedFish: 52, saltedMeat: 62 };
-      return table[type] || 0;
-    }
+    static hunger(type) { return SaltRules.isSalted(type) ? Catalogs.items[type].food.hunger : 0; }
   }
+  SaltRules.RAW = rawOf(function (recipe) { return recipe.cost.salt; });
 
   /**
    * Fish trap ("Fischreuse") rules. A woven trap laid in shallow
@@ -2298,34 +2025,8 @@
         { id: "other", label: "Sonstiges" }
       ];
     }
-    static get RARE() {
-      return ["coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget"];
-    }
-    static get HIDDEN_UNTIL_FOUND() {
-      return ItemCatalog.RARE.concat(["meat", "roast", "brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat", "frog", "worm", "butterfly"], CookRules.TYPES);
-    }
     static categoryOf(type) {
-      if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap" || type === "pan" || type === "ladder") return "tools";
-      var map = {
-        pear: "food", plum: "food", cherry: "food", orange: "food", walnut: "food", chestnut: "food", hazelnut: "food",
-        coconut: "food", apple: "food", berry: "food", fish: "food",
-        crab: "food", frog: "food", grain: "food", flour: "food", bread: "food", smokedFish: "food",
-        smokedMeat: "food", smokedCrab: "food", roast: "food",
-        saltedFish: "food", saltedMeat: "food",
-        grilledFish: "food", grilledCrab: "food", grilledFrog: "food", panFish: "food", panMeat: "food", panCrab: "food", panFrog: "food", islandPan: "food",
-        porcini: "food", chanterelle: "food",
-        parasol: "food", russula: "food", meat: "food",
-        birchBark: "materials", birchGlue: "materials", branch: "materials",
-        grassTuft: "materials", rope: "materials", coal: "materials", quartz: "materials",
-        ironOre: "materials", copperOre: "materials", sulfur: "materials",
-        goldNugget: "materials", charcoal: "materials", ironBar: "materials", salt: "materials",
-        copperBar: "materials", metalParts: "materials",
-        worm: "other", butterfly: "other",
-        wood: "building", stone: "building", reed: "building",
-        clay: "building", clayPot: "building", sleepMat: "building", brick: "building"
-      };
-      return map[type] || "other";
+      return Catalogs.items[type] ? Catalogs.items[type].category : Catalogs.tools[type] || type === "vessel" ? "tools" : "other";
     }
     /** Every inventory entry (stackables, tools, vessel) in order. */
     static allEntries() {
@@ -2375,6 +2076,11 @@
     }
   }
 
+  ItemCatalog.RARE = Object.freeze(CabinetStorage.ITEMS.filter(function (type) { return Catalogs.items[type].rare; }));
+  ItemCatalog.HIDDEN_UNTIL_FOUND = Object.freeze(CabinetStorage.ITEMS.filter(function (type) {
+    return Catalogs.items[type].rare || Catalogs.items[type].hidden;
+  }));
+
   /**
    * Rare bonus materials from smashing boulders and mining rock
    * faces: about 8% total chance per successful hammer hit for one
@@ -2382,12 +2088,6 @@
    * nugget. The normal 1-3 stones are always yielded on top.
    */
   class RareDropRules {
-    static get TABLE() {
-      return [
-        ["coal", 0.028], ["quartz", 0.020], ["ironOre", 0.014],
-        ["copperOre", 0.010], ["sulfur", 0.006], ["goldNugget", 0.002]
-      ];
-    }
     /** Bonus type for a roll 0..1, or null. factor scales the chance. */
     static roll(randomValue, factor) {
       var r = (randomValue == null ? Math.random() : randomValue) /
@@ -2400,6 +2100,8 @@
       return null;
     }
   }
+
+  RareDropRules.TABLE = Object.freeze(ItemCatalog.RARE.map(function (type) { return [type, Catalogs.items[type].rare]; }));
 
   /**
    * Mining exposed rock faces with the hammer. The terrain never
@@ -2576,7 +2278,7 @@
     static items() {
       return CabinetStorage.ITEMS.filter(function (type) {
         /* One pan is enough. */
-        return type !== "pan" && ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
+        return !Catalogs.items[type].single && ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
       });
     }
     static tools() { return Catalogs.toolOrder.filter(function (type) { return Catalogs.foundTools.indexOf(type) < 0; }); }
@@ -2660,7 +2362,7 @@
   class GameState {
     static create(spawn, groundY) {
       var inv = {}, tools = { equipped: "axe", stowed: null }, kit = StarterKit.items();
-      CabinetStorage.ITEMS.forEach(function (type) { inv[type] = type === "pan" ? 1 : kit.indexOf(type) >= 0 ? StarterKit.AMOUNT : 0; });
+      CabinetStorage.ITEMS.forEach(function (type) { inv[type] = Catalogs.items[type].single ? 1 : kit.indexOf(type) >= 0 ? StarterKit.AMOUNT : 0; });
       StarterKit.tools().forEach(function (type) { tools[type] = true; });
       return {
         mode: "menu",
@@ -2707,7 +2409,6 @@
   InselAdventure.CameraDistance = CameraDistance;
   InselAdventure.SeededRandom = SeededRandom;
   InselAdventure.GameConfig = GameConfig;
-  InselAdventure.Catalogs = Catalogs;
   InselAdventure.Inventory = Inventory;
   InselAdventure.ToolBelt = ToolBelt;
   InselAdventure.CabinetStorage = CabinetStorage;

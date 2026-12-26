@@ -2,7 +2,8 @@
  * Insel Adventure - presentation and orchestration layer.
  *
  * Architecture (logic and presentation are separated):
- * - assets/js/core.js: GameConfig, catalogs and pure game rules
+ * - assets/js/data/, lang/, catalogs.js: items, tools, recipes, buildings and their texts
+ * - assets/js/core.js: GameConfig and pure game rules
  *   (Inventory, ToolBelt, TimeSystem, SurvivalSystem, GameState).
  * - assets/js/terrain-model.js: TerrainModel and RiverSystem - heights,
  *   cliffs, rivers, trails, landmarks and forest density, with no

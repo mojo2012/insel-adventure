@@ -547,7 +547,7 @@
             x: fire.x, z: fire.z, markerScale: 1.6 };
         } else if (meals.length) {
           act = { kind: "bake", meal: meals[0], label: InselAdventure.Catalogs.recipes[meals[0]].label,
-            prompt: "<b>E</b> — Am Lagerfeuer " + (meals[0] === "bread" ? "Brot backen (2 Mehl)" : InselAdventure.CookRules.DISHES[meals[0]].title),
+            prompt: "<b>E</b> — Am Lagerfeuer " + (meals[0] === "bread" ? "Brot backen (2 Mehl)" : InselAdventure.Catalogs.recipes[meals[0]].title),
             x: fire.x, z: fire.z, markerScale: 1.6 };
         } else act = { kind: "glue", label: "Birkenkleber",
           prompt: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen" +

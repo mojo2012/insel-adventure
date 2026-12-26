@@ -219,7 +219,7 @@
           : job.type === "saltedFish" ? "Fisch gesalzen"
           : job.type === "saltedMeat" ? "Fleisch gesalzen"
           : job.type === "flour" ? "Mehl gemahlen"
-          : InselAdventure.CookRules.isCooked(job.type) ? InselAdventure.CookRules.DISHES[job.type].done
+          : InselAdventure.CookRules.isCooked(job.type) ? InselAdventure.Catalogs.recipes[job.type].made
           : job.type === "rope" ? "Seil gedreht"
           : job.type === "ladder" ? "Leiter gebaut"
           : job.type === "pan" ? "Pfanne geschmiedet"

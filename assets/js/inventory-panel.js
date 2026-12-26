@@ -283,9 +283,7 @@
         };
       }
       var item = ITEMS[type];
-      var food = isTreeFruit(type) || InselAdventure.CookRules.isCooked(type) || ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
-        "smokedFish", "smokedMeat", "smokedCrab", "saltedFish", "saltedMeat", "frog",
-        "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
+      var food = item.food;
       var desc;
       if (type === "butterfly") desc = "Auf einer Blumenwiese mit dem Kescher gefangen — am leichtesten, wenn er auf einer Blüte sitzt. Ein Sammelstück, kein Essen: Im Inventar kannst du ihn wieder freilassen, dann flattert er davon. Im Schrank einlagerbar.";
       else if (type === "worm") desc = "Auf einer Wiese mit der Schaufel (oder der Handschaufel) ausgegraben. Angelköder: Beim Auswerfen hängt er automatisch am Haken, und der Fisch, der beißt, frisst ihn. Ohne Regenwurm beißt kein Fisch — grabe also erst auf der Wiese, dann angle am Ufer und hole beim Biss mit E ein. Im Schrank einlagerbar.";
@@ -333,7 +331,7 @@
       else if (type === "copperOre") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Kupfererz mit grünen Adern. Im Schrank einlagerbar.";
       else if (type === "sulfur") desc = "Seltenes Bonusmaterial aus Felsen und Felswänden. Gelber Schwefel, riecht nach faulen Eiern. Im Schrank einlagerbar.";
       else if (type === "goldNugget") desc = "Sehr seltenes Bonusmaterial aus Felsen und Felswänden. Ein echter Goldklumpen! Im Schrank einlagerbar.";
-      else if (isTreeFruit(type)) desc = "Vom " + InselAdventure.PitRules.fruitInfo(type).treeLabel + ". Essen gegen Hunger" + (InselAdventure.Catalogs.treeFruit[type].thirst > 0 ? " und etwas Durst" : "") +
+      else if (isTreeFruit(type)) desc = "Vom " + InselAdventure.PitRules.fruitInfo(type).treeLabel + ". Essen gegen Hunger" + (item.food.thirst > 0 ? " und etwas Durst" : "") +
         " — oder in ein Loch einsetzen, dann wächst dein eigener. Im Schrank einlagerbar.";
       else if (food) desc = "Essen gegen Hunger" +
         (type === "coconut" ? " und Durst" : "") + ". Im Schrank einlagerbar.";

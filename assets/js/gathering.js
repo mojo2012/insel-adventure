@@ -158,53 +158,23 @@
 
     function eat(type) {
       if (S.mode !== "playing" || S.sleeping) return;
-      if (type && !InselAdventure.ForageRules.isEdible(type) && !isTreeFruit(type) && !InselAdventure.CookRules.isCooked(type) &&
-          ["coconut", "berry", "fish", "crab", "meat", "roast", "bread",
-           "smokedFish", "smokedMeat", "smokedCrab",
-           "saltedFish", "saltedMeat", "frog"].indexOf(type) < 0) {
-        toast("Den Fliegenpilz isst du lieber nicht — er ist giftig!");
+      if (type && !ITEMS[type].food) {
+        if (ITEMS[type].poisonous) toast(ITEMS[type].eaten);
         sfx.denied();
         return;
       }
-      if (!type) type = S.inv.smokedMeat > 0 ? "smokedMeat" : S.inv.saltedMeat > 0 ? "saltedMeat" : InselAdventure.CookRules.best(S.inv) ? InselAdventure.CookRules.best(S.inv) : S.inv.smokedFish > 0 ? "smokedFish"
-        : S.inv.saltedFish > 0 ? "saltedFish" : S.inv.smokedCrab > 0 ? "smokedCrab"
-        : S.inv.meat > 0 ? "meat" : S.inv.fish > 0 ? "fish" : S.inv.coconut > 0 ? "coconut"
-        : S.inv.crab > 0 ? "crab" : S.inv.porcini > 0 ? "porcini"
-        : S.inv.parasol > 0 ? "parasol" : S.inv.chanterelle > 0 ? "chanterelle"
-        : S.inv.russula > 0 ? "russula" : InselAdventure.FruitTrees.NAMES.filter(function (kind) { return S.inv[kind] > 0; })[0] || (S.inv.berry > 0 ? "berry" : S.inv.bread > 0 ? "bread" : S.inv.frog > 0 ? "frog" : null);
+      if (!type) type = InselAdventure.Catalogs.eatOrder.find(function (food) { return S.inv[food] > 0; });
       if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Obst, Nüsse oder Beeren — oder fange einen Fisch!"); sfx.denied(); return; }
       if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
       S.inv[type]--;
       S.totals.eaten++;
-      var fruit = InselAdventure.Catalogs.treeFruit[type];
-      /* Smoked and salted food is far more filling than the same piece raw. */
-      var gain = fruit ? fruit.hunger : InselAdventure.CookRules.hunger(type) || InselAdventure.SmokeRules.hunger(type) || InselAdventure.SaltRules.hunger(type) || (type === "bread" ? 45 : type === "coconut" ? 30
-        : type === "porcini" ? 22
-        : type === "parasol" ? 20 : type === "chanterelle" ? 18
-        : type === "russula" ? 14 : 16);
-      S.hunger = clamp(S.hunger + gain, 0, 100);
-      S.thirst = clamp(S.thirst + (fruit ? fruit.thirst : InselAdventure.SaltRules.isSalted(type) ? -6 : type === "bread" || InselAdventure.CookRules.isCooked(type) ? 0 : type === "coconut" ? 14 : 5), 0, 100);
-      S.health = clamp(S.health + (fruit ? fruit.health : InselAdventure.CookRules.health(type) ? InselAdventure.CookRules.health(type) : InselAdventure.SmokeRules.isSmoked(type) || InselAdventure.SaltRules.isSalted(type) ? 12
-        : type === "fish" || type === "bread" ? 8 : type === "coconut" ? 7
-        : type === "crab" ? 6 : 4), 0, 100);
+      var food = ITEMS[type].food;
+      S.hunger = clamp(S.hunger + food.hunger, 0, 100);
+      S.thirst = clamp(S.thirst + food.thirst, 0, 100);
+      S.health = clamp(S.health + food.health, 0, 100);
       sfx.eat();
       game.work.beginAction("eat");
-      toast(fruit ? fruit.eaten
-        : type === "bread" ? "Brot gegessen. Frisch gebacken und richtig sättigend!"
-        : type === "smokedMeat" ? "Geräuchertes Fleisch gegessen. Deutlich sättigender als roh!"
-        : type === "smokedFish" ? "Geräucherter Fisch gegessen. Deutlich sättigender als roh!"
-        : type === "smokedCrab" ? "Geräucherter Krebs gegessen. Deutlich sättigender als roh!"
-        : type === "saltedMeat" ? "Gesalzenes Fleisch gegessen. Kräftig und sättigend — das macht durstig!"
-        : type === "saltedFish" ? "Gesalzener Fisch gegessen. Sättigend und haltbar — das macht durstig!"
-        : InselAdventure.CookRules.isCooked(type) ? InselAdventure.CookRules.DISHES[type].eaten
-        : type === "meat" ? "Rohes Fleisch gegessen. Kräftig und gut — gebraten wäre es besser!"
-        : type === "fish" ? "Fisch gegessen. Frisch aus dem Meer!"
-        : type === "crab" ? "Krebs gegessen. Knackig und gut."
-        : type === "frog" ? "Froschschenkel gegessen. Zart, aber nicht viel dran."
-        : type === "coconut" ? "Kokosnuss gegessen. Schmeckt nach Urlaub."
-        : InselAdventure.ForageRules.isMushroom(type)
-          ? ITEMS[type].label + " gegessen. Waldfrisch und gut."
-          : "Beeren gegessen. Süß!");
+      toast(ITEMS[type].eaten);
       refreshHUD();
       game.saving.saveGame();
     }
