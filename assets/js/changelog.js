@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Höhlen sind dicht",
+      text: "Unter dem Höhlensee, im Feuertempel und in der großen Mine fehlten Stücke vom Boden, und nahe an der Wand konnte die Kamera durch den Fels schauen. Beides ist behoben." },
+    { tag: "Verbessert", title: "Schwammerl in den Höhlen",
+      text: "Die Schwammerl in den Höhlen leuchten nicht mehr hellblau. Sie haben jetzt braune Hüte und helle Stiele, und glimmen nur ganz schwach grün, am meisten an der Unterseite. Auch die Kristalle am Höhlensee schimmern nur noch leicht." },
     { tag: "Behoben", title: "Der Sonnentempel ist massiv",
       text: "Die Stufenpyramide war innen hohl: Hinter fehlenden Blöcken und neben der großen Treppe schaute man in einen leeren Raum, obwohl man oben auf den Terrassen ganz normal stehen konnte. Jetzt ist jede Stufe mit Stein gefüllt, auch unter dem Fuß der Treppe — massiv, wie es sich für den Sonnentempel gehört. Halle und Kammer oben bleiben, wie sie waren." },
     { tag: "Behoben", title: "In der Lava stehen geht nicht mehr",

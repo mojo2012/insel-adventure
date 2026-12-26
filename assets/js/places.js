@@ -105,7 +105,7 @@
     },
     pool: function (kit, f, field) {
       dripstones(kit, field, [0, -26], 6.4, 30);
-      [[-5.4, -21.5], [5.8, -28.6], [-5.6, -29.8], [3.2, -32.0], [6.2, -24.6]].forEach(function (p, i) { kit.crystal(p[0], f(p[0], p[1]), p[1], 0.7 + 0.5 * (i % 3) * 0.6, "glow", i % 2 ? [0.30, 0.46, 0.50] : [0.42, 0.40, 0.55]); });
+      [[-5.4, -21.5], [5.8, -28.6], [-5.6, -29.8], [3.2, -32.0], [6.2, -24.6]].forEach(function (p, i) { kit.crystal(p[0], f(p[0], p[1]), p[1], 0.7 + 0.5 * (i % 3) * 0.6, "shimmer", i % 2 ? [0.30, 0.50, 0.42] : [0.40, 0.46, 0.44]); });
       potCorner(kit, f, -4.4, -23.0, 4);
       kit.block(-5.2, f(-5.2, -24.6) + 0.22, -24.6, 0.5, 0.30, 0.42, 0.5, 0.08, { wild: 0.14 });
       glow(kit, field, 3.4, -9.4); glow(kit, field, 6.0, -17.2);
@@ -162,12 +162,16 @@
     }
   }
   function glow(kit, field, x, z) {
-    /* Fungi on the foot of the wall. */
+    /* Fungi on the foot of the wall: brown caps with a faint green shine, mostly from the gills. */
     var y = field.floorLocal(x, z);
     for (var i = 0; i < 9; i++) {
-      var a = kit.r() * 6.28, d = kit.r() * 0.45, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, h = 0.06 + kit.r() * 0.14, w = h * 0.5;
+      var a = kit.r() * 6.28, d = kit.r() * 0.45, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, h = 0.06 + kit.r() * 0.14, w = h * (0.42 + 0.12 * Math.sin(a * 5));
       if (field.wallLocal(px, y + 0.3, pz) > 0.1) continue;
-      kit.pot(px, y - 0.01, pz, 1, [0.36, 0.55, 0.50], { mat: "glow", bands: false, profile: [[0.012, 0], [0.010, h * 0.8], [w, h * 0.74], [w * 0.7, h], [0.002, h * 1.1]] });
+      var s = h * 0.09 + 0.003, t = 0.85 + 0.25 * Math.sin(a * 7), tilt = 0.16 * Math.sin(a * 3), turn = kit.r() * 6.28;
+      var piece = function (mat, tint, profile) { kit.pot(px, y - 0.01, pz, 1, tint, { mat: mat, bands: false, tilt: tilt, turn: turn, profile: profile }); };
+      piece("clay", [0.50 * t, 0.46 * t, 0.34 * t], [[s * 1.5, 0], [s, h * 0.25], [s * 0.85, h * 0.8]]);
+      piece("gills", [0.34 * t, 0.38 * t, 0.24 * t], [[s * 0.8, h * 0.80], [w * 0.6, h * 0.75], [w * 0.97, h * 0.69]]);
+      piece("fungus", [0.30 * t, 0.20 * t, 0.11 * t], [[w * 0.97, h * 0.69], [w, h * 0.72], [w * 0.86, h * 0.86], [w * 0.52, h * 0.98], [w * 0.2, h * 1.03], [0.001, h * 1.04]]);
     }
   }
   function cart(kit, x, y, z, rot, full) {
@@ -271,6 +275,9 @@
     mats.basalt = o.nature.rockMaterial(0x6a625a, o.mossTop, { object: false, mossScale: 0.55, lichenScale: 0.7 }); mats.basalt.vertexColors = true;
     mats.mossy = o.nature.rockMaterial(0x9c957f, null, { object: false, mossScale: 0.62, lichenScale: 0.8 }); mats.mossy.vertexColors = true;
     mats.silk = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
+    mats.shimmer = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.1, emissive: 0x3f7a58, emissiveIntensity: 0.16, flatShading: true });
+    mats.gills = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: 0x4f9a3c, emissiveIntensity: 0.35 });
+    mats.fungus = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, emissive: 0x4f9a3c, emissiveIntensity: 0.05 });
     mats.gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2 });
     mats.ember = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xff3600, emissiveIntensity: 0.75, side: THREE.DoubleSide });
     group.name = "places";
@@ -504,12 +511,14 @@
       /** How far a camera may go from a point along a direction. */
       sight: function (x, y, z, dx, dy, dz, distance) {
         var near = caves.filter(function (c) { return c.field.near(x, z, distance) && Math.abs(y - c.place.h) < 16; });
+        /* The drawn rock is coarser than the cave's formula: closer than this the picture cuts through it. */
+        var CLEAR = 0.32;
         for (var d = 0.4; d < distance; d += 0.2) {
           var px = x + dx * d, py = y + dy * d, pz = z + dz * d;
           if (!boxes.open(px, py, pz, 0.12)) return d - 0.3;
           for (var i = 0; i < near.length; i++) {
             var l = near[i].field.toLocal(px, pz);
-            if (l.z < 0.5 && py < o.ground(px, pz) + 0.5 && !near[i].field.open(px, py, pz, 0.22)) return Math.max(0.3, d - 0.3);
+            if (l.z < 0.5 && py < o.ground(px, pz) + 0.5 && !near[i].field.open(px, py, pz, CLEAR)) return Math.max(0.3, d - 0.3);
           }
         }
         return distance;

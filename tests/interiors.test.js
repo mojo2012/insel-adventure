@@ -88,3 +88,28 @@ test("a box switched off no longer blocks or carries", () => {
   assert.equal(boxes.resolve(0, 0.3, 0, 0.42).z, 0.3);
   assert.equal(boxes.open(0, 1, 0, 0.1), true);
 });
+
+test("the floor of a cave is drawn whole, also under water and lava", () => {
+  ["mesh-tools", "nature-models", "wreck-model"].forEach(name => require("../assets/js/" + name + ".js"));
+  const { caveGeometry } = require("../assets/js/place-parts.js") && globalThis.InselAdventure.PlaceParts;
+  const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+  terrain.places.open();
+  const tools = globalThis.InselAdventure.MeshTools, original = tools.bufferGeometry;
+  for (const id of ["cave2", "firetemple"]) {
+    const place = terrain.places.list.find(p => p.id === id);
+    const field = new CaveField(place, plans(place), (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
+    let mesh;
+    tools.bufferGeometry = (THREE, parts, idx) => { mesh = { pos: parts.position, idx }; };
+    try { caveGeometry({}, field, 0.75); } finally { tools.bufferGeometry = original; }
+    const edges = new Map();
+    for (let i = 0; i < mesh.idx.length; i += 3) for (let k = 0; k < 3; k++) {
+      const a = mesh.idx[i + k], b = mesh.idx[i + (k + 1) % 3], key = Math.min(a, b) + "," + Math.max(a, b);
+      edges.set(key, (edges.get(key) || 0) + 1);
+    }
+    const open = [...edges].filter(([key, n]) => n === 1 && key.split(",").every(v => {
+      const [x, y, z] = [0, 1, 2].map(j => mesh.pos[v * 3 + j]);
+      return z < 0 && field.caveLocal(x, y, z) < 0.4;
+    }));
+    assert.equal(open.length, 0, id);
+  }
+});

@@ -283,7 +283,7 @@
       }
     }
   };
-  /** Quartz crystals or glowing fungi. */
+  /** Quartz crystals. */
   Kit.prototype.crystal = function (x, y, z, size, mat, tint) {
     var b = this.of(mat), r = this.r;
     for (var i = 0; i < 5; i++) {
@@ -334,7 +334,8 @@
   /* ---------- Caves ---------- */
   /** Rock of a cave as a mesh in the cave's local frame, with daylight. */
   function caveGeometry(THREE, field, cell) {
-    var b = field.bounds, m = MeshTools.polygonise(function (x, y, z) { return field.solidLocal(x, y, z); }, [b.x0, b.y0, b.z0, b.x1, b.y1, b.z1], cell);
+    /* Whole cells of extra depth: the floor dug out for water and lava must not be cut off. */
+    var b = field.bounds, m = MeshTools.polygonise(function (x, y, z) { return field.solidLocal(x, y, z); }, [b.x0, b.y0 - cell * 5, b.z0, b.x1, b.y1, b.z1], cell);
     var count = m.pos.length / 3, skin = new Uint8Array(count), day = new Float32Array(count), col = new Float32Array(count * 3), i;
     for (i = 0; i < count; i++) {
       var x = m.pos[i * 3], y = m.pos[i * 3 + 1], z = m.pos[i * 3 + 2];
