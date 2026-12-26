@@ -23,3 +23,18 @@ test("the game offers the meter only when asked", () => {
   const game = require("./app-source.js").appSource;
   assert.match(game, /get\("perf"\)\) \(function/);
 });
+test("on WebGPU the next picture waits until the one before is finished", async () => {
+  const node = () => ({ appendChild() {}, addEventListener() {} });
+  let drawn = 0, finish = null;
+  const meter = new PerfMeter({ host: Object.assign(node(), { ownerDocument: { createElement: node, addEventListener() {} } }), cases: [], facts: () => [], hold() {},
+    finished: () => new Promise((done) => { finish = done; }) });
+  const draw = () => { drawn++; };
+  meter.start();
+  meter.measure(draw, 1, 16); meter.measure(draw, 1, 16);
+  assert.equal(drawn, 1);
+  assert.equal(meter.test.count, 0);
+  finish(); await null; await null;
+  assert.equal(meter.test.count, 1);
+  meter.measure(draw, 1, 16);
+  assert.equal(drawn, 2);
+});

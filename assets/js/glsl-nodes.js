@@ -382,17 +382,27 @@
       var T = this.T, map = this.eval(e.args[0], scope), at = e.args[1] && this.eval(e.args[1], scope), third = e.args[2] && this.eval(e.args[2], scope);
       /* WebGPU stores pictures it has drawn from the top down. */
       var drawn = map.value.isRenderTargetTexture || map.value.isDepthTexture, turned = drawn && this.topDown;
-      if (e.name === "textureSize") return T.textureSize(T.textureLoad(map.value), third || at);
-      if (e.name === "texelFetch") return this.follow(T.textureLoad(map.value, turned ? T.ivec2(at.x, T.textureSize(T.textureLoad(map.value), T.int(0)).y.sub(1).sub(at.y)) : at, third), map);
+      if (e.name === "textureSize") return T.textureSize(this.follow(T.textureLoad(map.value), map), third || at);
+      if (e.name === "texelFetch") return this.follow(T.textureLoad(map.value, turned ? T.ivec2(at.x, T.textureSize(this.follow(T.textureLoad(map.value), map), T.int(0)).y.sub(1).sub(at.y)) : at, third), map);
       if (map.value.compareFunction) return T.texture(map.value, T.vec2(at.x, turned ? at.y.oneMinus() : at.y)).compare(at.z);   // shadow map
       if (turned) at = T.vec2(at.x, at.y.oneMinus());
       if (e.name === "textureLod") return this.follow(T.texture(map.value, at, third), map);
       return this.follow(third ? T.texture(map.value, at).bias(third) : T.texture(map.value, at), map);
     }
-    /** A uniform may get another texture later. */
+    /**
+     * A uniform may get another texture later. Three.js forgets onUpdate() of a
+     * texture when it builds the shader, and asks only once per texture and
+     * picture; so the node keeps its wish to be asked every time.
+     */
     follow(node, map) {
-      var holder = map.holder;
-      return holder ? node.onRenderUpdate(function () { if (holder.value && node.value !== holder.value) node.value = holder.value; }) : node;
+      var holder = map.holder, update = node.update;
+      if (!holder) return node;
+      Object.defineProperty(node, "updateType", { get: function () { return "object"; }, set: function () {} });
+      node.update = function () {
+        if (holder.value && this.value !== holder.value) this.value = holder.value;
+        if (this._matrixUniform || this._flipYUniform) update.call(this);
+      };
+      return node;
     }
     inline(e, scope) {
       var self = this, f = this.tree.functions[e.name].find(function (g) { return g.params.length === e.args.length; }), inside = Object.create(this.scope), back = [];

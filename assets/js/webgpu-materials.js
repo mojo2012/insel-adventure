@@ -370,6 +370,8 @@
         var self = this;
         ["uniforms", "defines", "vertexShader", "fragmentShader"].forEach(function (k) { if (options[k]) self[k] = options[k]; delete options[k]; });
         this.setValues(options);
+        /* Three.js looks for changes only where it finds a node: without one a new texture goes unnoticed. */
+        this.watched = THREE.TSL.float(0);
       }
     };
     /* Points become squares that share the attributes of the points. */

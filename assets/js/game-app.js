@@ -2111,10 +2111,15 @@ if (new URLSearchParams(window.location.search).get("perf")) (function () {
     function set(to) { atmosphere.testShare = to; atmosphere.applyScale(); }
     return { name: name, off: function () { set(change); }, on: function () { set(function (wanted) { return wanted; }); } };
   }
-  var info = renderer.info, cost = { calls: 0, triangles: 0 };
+  var info = renderer.info, cost = { calls: 0, triangles: 0 }, onePixel = new Uint8Array(4);
   info.autoReset = false;
   perfMeter = new IA.PerfMeter({
-    host: document.body, gl: renderer.getContext(),
+    host: document.body,
+    finished: function () {
+      if (IA.WebGpu.active) return renderer.backend.device.queue.onSubmittedWorkDone();
+      var gl = renderer.getContext();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel);   // comes back only when all is drawn
+    },
     hold: function (running) { perfRuns = running; },
     cases: [
       shadows("Schatten", "none"),
@@ -2125,12 +2130,14 @@ if (new URLSearchParams(window.location.search).get("perf")) (function () {
       { name: "Nachbearbeitung", off: function () { atmosphere.plain = true; }, on: function () { atmosphere.plain = false; } },
       pixels("ein Drittel der Bildpunkte", function (wanted) { return wanted * 0.816; }),
       pixels("Vergrößern, dafür alle Bildpunkte (Vergleich)", function () { return 1; })
-    ],
+    ].concat(IA.WebGpu.active ? [
+      { name: "Verdeckte Bäume weglassen (Vergleich)", off: function () { atmosphere.culling.on = false; }, on: function () { atmosphere.culling.on = true; } }
+    ] : []),
     facts: function () {
       var c = renderer.domElement;
       return [cost.calls + " Zeichenaufrufe, " + (cost.triangles / 1e6).toFixed(2).replace(".", ",") + " Mio. Dreiecke",
         atmosphere.drawnSize().toArray().join(" × ") + " Punkte, vergrößert auf " + c.width + " × " + c.height + ", Qualität: " + ({ low: "niedrig", medium: "mittel", high: "hoch" })[atmosphere.quality],
-        "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, rendererName];
+        "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, IA.WebGpu.active ? "WebGPU" : rendererName];
     }
   });
   perfMeter.draw = function () {

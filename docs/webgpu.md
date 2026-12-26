@@ -7,7 +7,7 @@ not change. A browser without WebGPU is sent back to the WebGL picture.
 
 The graphics card can decide itself what is visible, with compute shaders and
 indirect drawing. Drawing the same things the same way is not faster by itself:
-the gain has to come from the last step below.
+the gain has to come from what the card leaves out.
 
 ## How it works
 
@@ -36,6 +36,11 @@ Differences to remember:
   into `hold` of `Program`.
 - Low quality also goes through the last pass, so the picture is a little darker
   towards its edges than with WebGL.
+- Three.js forgets `onUpdate()` of a texture node when it builds a shader. A
+  uniform that gets another texture is followed by `follow()` in
+  `glsl-nodes.js`; without it resizing the window leaves a black picture.
+- Three.js looks for changes of a material only where it finds a node; that is
+  what `watched` of `ShaderMaterial` is for.
 - Instanced geometry needs a finite `instanceCount`.
 - Points are drawn as instanced squares; WebGPU only knows points of one pixel.
 - Pixels can only be read back later (`bakeStandIn` in `nature-models.js`).
@@ -44,14 +49,35 @@ Differences to remember:
 
 - [x] All materials, sky, haze, water, waterfall, rain, fire
 - [x] Ambient occlusion, bloom, sun shafts, view under water, upscaling
-- [ ] Shadow of the sun as in `sun-shadow.js`: standing things in shares, the
-      enlarged player, softer under crowns. `webgpu-shadow.js` draws everything
-      every time. Not checked: `customDepthMaterial` of the cliffs, and leaves in
-      the shadow pass
-- [ ] To be looked at: caves, torch, volcano, view under water, multiplayer
-- [ ] Measure on real graphics cards, with `&perf=1` and key P
-- [ ] Let the graphics card leave out what is hidden, first for one part of the
-      forest, and compare
+- [x] Shadow of the sun as in `sun-shadow.js`: standing things in shares, the
+      player in a map of its own, softer under crowns
+- [x] The graphics card leaves out trees nobody sees (`webgpu-culling.js`)
+- [x] Compared with WebGL: camp fire, waterfall, cave, volcano, under water,
+      felled trees, long walks, two players
+- [ ] Measure on real graphics cards: `?perf=1` against
+      `?renderer=webgpu&perf=1`, same place, key P. Only then decide
+- [ ] If it pays: the same for rocks, then for grass
+
+## What the graphics card leaves out
+
+Every part of every tree near the player lies in one buffer. A compute pass
+tests each against the edges of the picture, the reach of its level of detail
+and a coarse copy of the last depth picture, and writes the draw calls itself.
+In three places 12 to 33 % of the triangles of the trees were left, and the
+picture was the same to within 1 of 230,400 pixels (at most 2 while moving).
+What the previous picture did not show, because the camera turned, is drawn.
+
+The shadow map draws the same meshes whole: a tree outside the picture can throw
+a shadow into it.
+
+## Speed so far
+
+Only measured in software, where WebGPU is slower: about 1 to 4 times the time
+of WebGL on low, 4 to 6 times on high. Part of it is smoothing, for which WebGPU
+knows only 4 samples per pixel; without smoothing it is about 3 times. The
+translated ground shader has the same branches as the GLSL and no texture reads
+moved out of them. The rest is not explained, and software says
+little about a real graphics card.
 
 ## Three.js
 

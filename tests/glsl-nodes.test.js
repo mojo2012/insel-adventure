@@ -40,3 +40,11 @@ test("what it does not know is an error, not a wrong picture", () => {
   assert.throws(() => parse("#include <nothing>", {}), /unknown/);
   assert.throws(() => parse("struct A { float b; };", {}), /no type/);
 });
+test("a drawn texture is followed even when Three.js resets the node while building", () => {
+  const { Program } = require("../assets/js/glsl-nodes.js"), holder = { value: "old" }, node = { value: "old", updateType: "none", update() {} };
+  Program.prototype.follow(node, { holder });
+  node.updateType = "none";
+  assert.equal(node.updateType, "object");
+  holder.value = "new"; node.update();
+  assert.equal(node.value, "new");
+});

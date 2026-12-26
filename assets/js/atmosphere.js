@@ -671,7 +671,7 @@
       }
       var high = this.quality === "high";
       /* Fine smoothing only where pixels are few; on dense screens it costs most and shows least. */
-      var smoothing = high && w * h < 2.2e6 ? 4 : 2;
+      var smoothing = this.gpu || high && w * h < 2.2e6 ? 4 : 2;   // WebGPU knows only 4
       var depth = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
       var t = this.targets = { w: w, h: h,
         scene: target(w, h, THREE.HalfFloatType, { depthBuffer: true, depthTexture: depth, samples: smoothing }),
@@ -680,6 +680,7 @@
         shafts: target(w / 4, h / 4, THREE.UnsignedByteType),
         bloom: []
       };
+      t.scene.storeMultisampledColorBuffer = false;   // only the smoothed picture is needed again
       for (var i = 1; i <= 5; i++) t.bloom.push(target(w >> i, h >> i, THREE.HalfFloatType));
       t.graded = target(share[0] < 1 ? w : 1, share[0] < 1 ? h : 1, THREE.UnsignedByteType);
       t.others = [t.ao, t.aoSoft, t.shafts, t.graded].concat(t.bloom);

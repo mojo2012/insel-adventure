@@ -289,9 +289,9 @@ Against it:
 - Older browsers and devices still need the WebGL fallback, so both have to be
   tested.
 
-- [ ] Finish the open points in `docs/webgpu.md`, measure, then decide.
-- [ ] Then a small trial: one forest chunk with culling on the graphics card,
-      measured on the slow Mac, before anything is converted.
+- [x] All of the game on WebGPU, trees left out by the graphics card.
+- [ ] Measure on the slow Mac: `?perf=1` against `?renderer=webgpu&perf=1`,
+      then decide whether it becomes the default.
 
 ### Gaussian splats
 

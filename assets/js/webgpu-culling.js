@@ -219,6 +219,8 @@
       this.own(at, room, number);
       if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
       mesh.geometry.setIndirect(this.calls, number * 2 * RECORD * 4);
+      /* Means nothing here, but tells Three.js that the place has changed. */
+      mesh.geometry.drawRange.count = 1e9 + at;
       if (!mesh.userData.ownName) {
         mesh.userData.ownName = mesh.uuid;
         mesh.addEventListener("dispose", this.release.bind(this, mesh));

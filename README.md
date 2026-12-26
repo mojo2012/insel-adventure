@@ -959,7 +959,10 @@ Three.js dependency and can be tested in Node.
   nodes of it, so each shader is written only once
 - `assets/js/webgpu-materials.js` — `WebGpuMaterials`: the classic materials and
   their `onBeforeCompile` pieces on WebGPU
-- `assets/js/webgpu-shadow.js` — `WebGpuShadow`: the simple sun shadow there
+- `assets/js/webgpu-culling.js` — `WebGpuCulling`: a compute pass leaves out
+  trees that are outside the picture, too far away or hidden
+- `assets/js/webgpu-shadow.js` — `WebGpuShadow`: the sun shadow there, with the
+  same shares as `sun-shadow.js`
 - `assets/js/perf-meter.js` — `PerfMeter`: with `?perf=1` a plate shows
   processor time, draw calls and triangles; key P leaves out shadows, grass,
   trees, water and so on in turn and lists what each of them costs

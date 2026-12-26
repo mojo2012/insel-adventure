@@ -3,8 +3,8 @@
  *
  * A plate shows frames, processor time and what is drawn. The test leaves out
  * one part of the picture after the other and lists how much each one costs.
- * It waits for the graphics chip after every picture (reading one pixel back),
- * so the times are real even when the screen only refreshes 60 times a second.
+ * It waits for the graphics chip after every picture, so the times are real
+ * even when the screen only refreshes 60 times a second.
  */
 (function (global) {
   "use strict";
@@ -64,14 +64,16 @@
   }
 
   /**
-   * options: { host, cases: [{ name, on(), off() }], facts() → lines, gl,
-   * hold(running) } - hold is told when the test starts and ends.
+   * options: { host, cases: [{ name, on(), off() }], facts() → lines,
+   * finished(), hold(running) } - finished waits for the graphics chip, or
+   * returns a promise when it cannot (WebGPU); hold is told when the test
+   * starts and ends.
    */
   class PerfMeter {
     constructor(options) {
       var doc = options.host.ownerDocument, self = this;
       this.options = options;
-      this.logic = []; this.drawing = []; this.frames = []; this.shown = 0; this.pixel = new Uint8Array(4);
+      this.logic = []; this.drawing = []; this.frames = []; this.shown = 0; this.waiting = false;
       this.box = doc.createElement("div");
       this.box.id = "perfMeter";
       this.text = doc.createElement("pre");
@@ -97,18 +99,26 @@
     }
     /** Draws a picture with draw() and takes its time; logic: ms spent before it, frame: ms since the last one. */
     measure(draw, logic, frame) {
-      var from = performance.now(), test = this.test, before = test && test.current, gl = this.options.gl;
+      if (this.waiting) return;   // the picture before is not finished
+      var from = performance.now(), test = this.test, self = this;
       draw();
       var cpu = performance.now() - from;
       if (test) {
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.pixel);
-        if (test.add(performance.now() - from, cpu)) {
-          before.on();
-          if (test.done) { this.lines = report(test.result(), this.options.facts()); this.stop(); } else test.current.off();
-        }
+        var wait = this.options.finished(), note = function () {
+          self.waiting = false;
+          if (self.test === test) self.note(performance.now() - from, cpu);
+        };
+        if (wait) { this.waiting = true; wait.then(note, note); } else note();
       }
       this.logic.push(logic); this.drawing.push(cpu); this.frames.push(frame);
       if (from - this.shown > 500) { this.shown = from; this.show(); }
+    }
+    /** The times of one finished picture of the test. */
+    note(total, cpu) {
+      var test = this.test, before = test.current;
+      if (!test.add(total, cpu)) return;
+      before.on();
+      if (test.done) { this.lines = report(test.result(), this.options.facts()); this.stop(); } else test.current.off();
     }
     show() {
       var mean = this.frames.reduce(function (a, b) { return a + b; }, 0) / this.frames.length;
