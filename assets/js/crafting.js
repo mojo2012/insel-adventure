@@ -276,6 +276,11 @@
           : " fertig und ausgerüstet! ") + TOOLS[job.type].desc + ".");
       }
       refreshHUD();
+      /* The queue may be empty now: refresh at once, or the panel
+         keeps showing the last progress before completion (a rope
+         stuck at 97 % / noch 1 s) because updateCrafting only
+         refreshes while work remains. */
+      refreshCraftPanel(true);
       if (S.buildOpen) game.buildMenu.refreshBuildPanel();
       game.saving.saveGame("action");
     }
@@ -426,6 +431,16 @@
         }
       }
     }
+    /** Why the current job waits instead of progressing, or "". */
+    function craftWaitLabel(job) {
+      if (job.kind !== "item" || InselAdventure.BirchRules.jobCanProgress(job.type,
+          craftContext())) return "";
+      return job.type === "brick" ? "wartet am Schmelzofen"
+        : job.type === "charcoal" ? "wartet an der Köhlerei"
+        : ["ironBar", "copperBar", "metalParts"].indexOf(job.type) >= 0
+          ? "wartet an der Schmiede"
+          : "wartet am Lagerfeuer";
+    }
     function craftJobRow(job, index, isCurrent) {
       var row = document.createElement("div");
       row.className = isCurrent ? "craftJob" : "craftQueued";
@@ -438,9 +453,7 @@
       head.innerHTML = craftJobIcon(job) +
         '<span class="craftName">' + craftJobLabel(job) +
         (isCurrent ? '<span class="craftRemain">' +
-          (job.kind === "item" && !InselAdventure.BirchRules.jobCanProgress(job.type,
-            craftContext())
-            ? (job.type === "brick" ? "wartet am Schmelzofen · noch " : job.type === "charcoal" ? "wartet an der Köhlerei · noch " : ["ironBar", "copperBar", "metalParts"].indexOf(job.type) >= 0 ? "wartet an der Schmiede · noch " : "wartet am Lagerfeuer · noch ") : "noch ") + remain + " s</span>"
+          (craftWaitLabel(job) ? craftWaitLabel(job) + " · noch " : "noch ") + remain + " s</span>"
           : "<span>Warteschlange</span>") + "</span>" +
         (isCurrent ? '<span class="craftPct">' + pct + " %</span>" : "");
       row.appendChild(head);
@@ -480,7 +493,7 @@
         if (craftQueue.length) {
           rows.push({ pct: Math.min(100, Math.floor(craftQueue[0].progress / craftQueue[0].duration * 100)),
             remain: Math.max(0, Math.ceil(craftQueue[0].duration - craftQueue[0].progress)),
-            label: "" });
+            label: craftWaitLabel(craftQueue[0]) });
         }
         if (activeBuild) {
           rows.push({ pct: Math.min(100, Math.floor(activeBuild.progress / activeBuild.duration * 100)),

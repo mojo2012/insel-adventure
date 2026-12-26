@@ -12,7 +12,7 @@
       waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
       updateActionSector, places, S, workshops, parts, craftContext, refreshFishTrapVisual, nearFishTrap, fishTrapSpot, STORAGE_WORDS, TOOLS,
       nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, stuckArrowNear,
-      nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, frogAction, fishing, castSpot, nearestCabinet,
+      nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, frogAction, butterflyAction, fishing, castSpot, nearestCabinet,
       absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree, holeAgeDays, holeFruitInfo,
       holeFruitReady, digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext
     } = game;
@@ -375,9 +375,11 @@
         act = { kind: "reel", label: "Einholen",
           prompt: fishing.phase === "casting"
             ? "Angel fliegt …"
-            : (seenFish.count > 0
-              ? "Fische sind beim Schwimmer — warte auf den Biss. <b>E</b> holt die Angel ein."
-              : "Ruhiges Wasser beim Schwimmer. <b>E</b> holt die Angel ein — bei sichtbaren Fischen beißt es öfter."),
+            : !(S.inv.worm > 0)
+              ? "Ohne Köder beißt kein Fisch — grabe mit der Schaufel auf einer Wiese nach Regenwürmern. <b>E</b> holt die Angel ein."
+              : (seenFish.count > 0
+                ? "Fische sind beim Schwimmer und nibbeln am Regenwurm — warte, bis er tanzt, dann mit <b>E</b> einholen."
+                : "Ruhiges Wasser beim Schwimmer, Regenwurm am Haken. <b>E</b> holt die Angel ein — bei sichtbaren Fischen beißt es öfter."),
           x: fishing.x, z: fishing.z, markerScale: 0.8 };
       } else if (seaPickup) {
         var seaLabel = ITEMS[seaPickup.type].label;
@@ -568,9 +570,11 @@
         var castSeen = seaLife.visibleFishNear(
           S.px + Math.sin(controlHeading()) * 10, S.pz + Math.cos(controlHeading()) * 10, 7);
         act = { kind: "cast", label: "Angel auswerfen",
-          prompt: "<b>E</b> — Angel auswerfen" + (castSeen.count > 0
-            ? ". Da sind Fische im Wasser — gute Stelle!"
-            : ". Keine Fische zu sehen — hier beißt es seltener."),
+          prompt: "<b>E</b> — Angel auswerfen" + (!(S.inv.worm > 0)
+            ? ". Aber ohne Köder beißt kein Fisch: Grabe erst mit der Schaufel auf einer Wiese nach Regenwürmern."
+            : " (Regenwurm als Köder, " + S.inv.worm + " dabei)" + (castSeen.count > 0
+              ? ". Da sind Fische im Wasser — gute Stelle!"
+              : ". Keine Fische zu sehen — hier beißt es seltener.")),
           x: S.px + Math.sin(controlHeading()) * 9, z: S.pz + Math.cos(controlHeading()) * 9,
           markerScale: 0.9 };
       } else if (waterAct === "fill") {
@@ -699,6 +703,7 @@
       act = huntAction(act) || fieldAction(act) || act;
       act = trenchAction(act) || act;
       act = frogAction(act, forward) || act;
+      act = butterflyAction(act, forward) || act;
       /* The sector is the truth about where E acts: a target outside it
          is no target, however near it stands. Sleeping where one stands
          and reeling in a cast line stay exempt - both happen here, not
@@ -727,7 +732,8 @@
            Nothing to point at where the player already stands. */
         markerGoal.on = Math.hypot(act.x - S.px, act.z - S.pz) > 0.35;
         markerGoal.x = act.x; markerGoal.z = act.z;
-        markerGoal.y = act.kind === "sleep" && act.spot.ref
+        markerGoal.y = act.kind === "catchButterfly" ? act.y
+          : act.kind === "sleep" && act.spot.ref
           ? act.spot.ref.floorY + 0.15
           : act.kind === "reel" || act.kind === "cast"
             ? waterLevelAt(act.x, act.z) + 0.07 : null;

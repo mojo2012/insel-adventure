@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - picking up, collecting, eating, frogs and digging with the trowel.
+ * Insel Adventure - picking up, collecting, eating, frogs, butterflies and digging with the trowel.
  */
 (function (global) {
   "use strict";
@@ -9,7 +9,7 @@
   function create(game) {
     var {
       clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, isTreeFruit, reedBeds, seaLife, pondLife, forage, ITEMS, setNodeScale,
-      S, noiseBurst, sfx, recordDiscovery, toast, refreshHUD, bumpChip, absHours, chipBurst
+      S, noiseBurst, sfx, recordDiscovery, discoverItem, butterflyLife, toast, refreshHUD, bumpChip, absHours, chipBurst
     } = game;
 
 
@@ -58,8 +58,14 @@
         tire(1.2);
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
         var clay = game.pits.findClay(spot.x, spot.z, false);
-        if (clay > 0) {
+        var worms = game.pits.findWorms(spot.x, spot.z);
+        if (worms.count > 0 && !worms.isNew) {
+          toast(game.pits.wormWords(worms) + " (" + S.inv.worm + " dabei)" +
+            (clay > 0 ? " · +" + clay + " Lehm." : " — mit der Handschaufel ganz ohne großes Loch."));
+        } else if (clay > 0) {
           toast("Lehm gefunden! +" + clay + " Lehm — mit der Handschaufel ganz ohne großes Loch.");
+        } else if (worms.count > 0) {
+          /* The discovery toast already spoke. */
         } else if (Math.random() < 0.3) {
           S.inv.grassTuft = (S.inv.grassTuft || 0) + 1;
           bumpChip("grassTuft");
@@ -277,6 +283,63 @@
     }
 
 
+    /* ================= Butterflies ================= */
+    /** Catch a butterfly within reach of the net, or a hint what one needs for it. */
+    function butterflyAction(act, forward) {
+      if (S.swimming || S.diving || game.climbing.climb) return null;
+      var fly = butterflyLife.nearestButterfly(S.px, S.pz, butterflyLife.NET_REACH, forward);
+      if (!fly) return null;
+      if (S.tools.net && S.tools.equipped === "net") {
+        return { kind: "catchButterfly", label: "Schmetterling fangen",
+          prompt: fly.rest
+            ? "<b>E</b> — Schmetterling mit dem Kescher fangen, er sitzt auf einer Blüte"
+            : "<b>E</b> — Schmetterling mit dem Kescher fangen",
+          x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 };
+      }
+      /* Without the net in hand it only speaks up when nothing else does. */
+      if (act) return null;
+      return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? "Kescher nehmen" : "Kescher herstellen",
+        prompt: S.tools.net ? "<b>E</b> — Kescher nehmen und Schmetterling fangen" : "Schmetterling: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)",
+        x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 };
+    }
+    function catchButterfly(fly) {
+      if (S.stamina < 2) { toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X)."); sfx.denied(); return; }
+      /* The net comes down where the butterfly was when the stroke began. */
+      var x = fly.x, z = fly.z;
+      game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
+        var got = butterflyLife.netButterfly(x, z);
+        tire(2);
+        noiseBurst(0.12, 2400, 0.2);
+        if (!got) {
+          butterflyLife.startleButterflies(x, z, 4);
+          toast("Daneben — der Schmetterling war schneller. Warte, bis er sich auf eine Blüte setzt.");
+          refreshHUD();
+          return;
+        }
+        S.inv.butterfly = (S.inv.butterfly || 0) + 1;
+        sfx.pickup();
+        bumpChip("butterfly");
+        /* The discovery toast already spoke when it is the first one. */
+        if (!discoverItem("butterfly")) {
+          toast("+1 Schmetterling gefangen! (" + S.inv.butterfly + " in deiner Sammlung)");
+        }
+        refreshHUD();
+        game.saving.saveGame("action");
+      });
+    }
+    /** Let one from the collection go again, right here. */
+    function releaseButterfly() {
+      if (!(S.inv.butterfly > 0)) return;
+      S.inv.butterfly--;
+      var x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2;
+      butterflyLife.releaseButterfly(x, z);
+      toast("Du lässt einen Schmetterling frei — er flattert davon. (" +
+        S.inv.butterfly + " noch in deiner Sammlung)");
+      refreshHUD();
+      game.saving.saveGame("action");
+    }
+
+
     function pickupForage(pickup) {
       game.work.beginAction("pick", { x: pickup.x, z: pickup.z, r: 0, height: groundH(pickup.x, pickup.z) - S.py + 0.05 }, function () {
         var type = forage.collect(pickup, absHours());
@@ -296,7 +359,7 @@
 
     return {
       cutReedWith, trowelDig, collect, smashStonePile, gainItem, palmNuts, nutsLeft, showNuts, pickNut, eat, collectSea, pickupSea, frogAction,
-      catchFrog, pickupForage
+      catchFrog, butterflyAction, catchButterfly, releaseButterfly, pickupForage
     };
   }
 

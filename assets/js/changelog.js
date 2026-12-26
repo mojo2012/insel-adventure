@@ -13,8 +13,20 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
-    { tag: "Behoben", title: "Aus dem Bett, nicht durch die Wand",
-      text: "Nach dem Schlafen steigst du auf der freien Seite aus dem Bett, am liebsten dort, wo du hergekommen bist. Vorher ging es auch durch die Hauswand, wenn das Bett daneben stand." },
+    { tag: "Neu", title: "Werkzeuge in Schrank und Truhe",
+      text: "Werkzeuge und Waffen kannst du jetzt in einen Schrank oder eine Truhe legen: Jedes nimmt ein Fach, verschwindet vom Gürtel und aus der Hand. Beim Entnehmen ist es wieder am Gürtel. So bleibt der Gürtel schlank — und ein Ersatzwerkzeug wartet im Lager, falls du eines brauchst." },
+    { tag: "Neu", title: "Schmetterlinge fangen",
+      text: "Mit dem Kescher fängst du jetzt auch Schmetterlinge auf den Blumenwiesen. Am leichtesten geht es, wenn einer auf einer Blüte sitzt — ein Schlag daneben scheucht alle in der Nähe auf. Gefangene kommen in deine Sammlung im Inventar, und dort kannst du sie auch wieder freilassen." },
+    { tag: "Behoben", title: "Der Ladebalken behält seine Breite",
+      text: "Beim Laden wurde der Balken je nach Schritttext breiter oder schmäler, weil die Schrift darüber ihn auseinanderzog. Jetzt hat er von Anfang bis Ende dieselbe feste Breite, auf jedem Bildschirm — nur die rote Füllung wächst." },
+    { tag: "Behoben", title: "Herstellung bleibt nicht bei 97 % stehen",
+      text: "Wenn das letzte Stück in der Warteschlange fertig wurde, blieb die Fortschrittsanzeige manchmal kurz vor dem Ziel stehen, beim Seil etwa bei 97 % und „noch 1 s“, obwohl das Stück längst fertig war. Jetzt verschwindet die Anzeige mit der Fertigstellung, und wartende Arbeit sagt auch zwischendurch, worauf sie wartet." },
+    { tag: "Neu", title: "Regenwürmer als Angelköder",
+      text: "Ohne Köder beißt kein Fisch mehr: Grabe mit der Schaufel auf einer Wiese, dann findest du manchmal Regenwürmer. Beim Auswerfen hängt einer automatisch am Haken, die Fische nibbeln daran und der Schwimmer wackelt — tanzt er richtig, holst du mit E ein und der Fisch ist deiner. Der Wurm ist dann gefressen, also nimm genug mit ans Ufer." },
+    { tag: "Behoben", title: "Inventar: ganze Reiter und farbige Bilder",
+      text: "Die Reiter oben am Inventar reagieren jetzt auf der ganzen Fläche, nicht nur auf dem Text — das gilt auch für die Reiter im Bau-Menü. Und die Gegenstände im Inventar sind nicht mehr blassbraun wie mit Tinte gezeichnet, sondern in ihren echten Farben, im Raster wie in der großen Ansicht rechts." },
+    { tag: "Behoben", title: "Esc schließt auch das Multiplayer-Fenster",
+      text: "Das Multiplayer-Fenster geht jetzt mit Esc zu, wie alle anderen Fenster auch — egal, ob du gerade im Chat schreibst, einen Raumcode eintippst oder einfach nur das Fenster offen hast." },
     { tag: "Verbessert", title: "Lava, die wirklich fließt",
       text: "Der Lavasee füllt jetzt den Krater, statt als Scheibe darüber zu schweben. An der tiefsten Stelle des Randes läuft er über, und der Strom folgt dem Hang bis weit den Berg hinunter: dunkle Kruste, die aufbricht und darunter glüht, auch nachts von weitem zu sehen. In den See lässt dich die Hitze nicht hinein." },
     { tag: "Verbessert", title: "Echt durchsichtige Bäume",

@@ -49,7 +49,7 @@ test("step, bar and percent keep fixed rows, so the bar never shifts", () => {
   assert.match(css, /\.loadWork \{[^}]*display: grid;[^}]*grid-template-rows: calc\(1\.15 \* max\(20px, 1\.75em\)\) 1\.5em calc\(1\.4 \* max\(16px, 1\.05em\)\);/);
   assert.match(css, /#loadStep \{[^}]*height: 100%;[^}]*white-space: nowrap;/);
   assert.doesNotMatch(css, /#loadStep \{[^}]*max-width: 14em/);
-  assert.match(css, /\.loadBar \{ position: relative; height: 100%; \}/);
+  assert.match(css, /\.loadBar \{ position: relative; width: 100%; min-width: 0; max-width: 100%; height: 100%; \}/);
   assert.match(css, /#loadPct \{[^}]*height: 100%;[^}]*min-width: 5ch;[^}]*white-space: nowrap;[^}]*tabular-nums;/);
   // The swap itself is declared, and the paper under the bar is
   // fetched before first paint instead of flickering in late.
@@ -58,4 +58,17 @@ test("step, bar and percent keep fixed rows, so the bar never shifts", () => {
     assert.match(html, new RegExp(
       '<link rel="preload" as="image" href="assets/ui/' + paper + '\\.webp"'));
   }
+});
+
+test("the bar keeps one fixed width, whatever the step label says", () => {
+  // Regression: the implicit grid column sized itself to the longest
+  // step label (max-content, nowrap), so the bar stretched and shrank
+  // with the text above it. The column is the fixed container width
+  // in every viewport; the label may write past the bar.
+  assert.match(css, /\.loadWork \{[^}]*width: 18\.5em;[^}]*grid-template-columns: minmax\(0, 1fr\);/);
+  assert.match(css, /\.loadWork > \* \{ min-width: 0; \}/);
+  assert.match(css, /\.loadBar \{[^}]*width: 100%;[^}]*max-width: 100%;/);
+  // Upright phones only widen the fixed container, same fixed column.
+  assert.match(css, /\.loadWork \{ left: 3\.2em; top: 37em; width: 23em; \}/);
+  assert.doesNotMatch(css, /\.loadWork \{[^}]*grid-template-columns: auto/);
 });

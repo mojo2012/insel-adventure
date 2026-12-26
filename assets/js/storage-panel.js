@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - the panel of chests and cabinets.
+ * Insel Adventure - the panel of chests and cabinets, tools included.
  */
 (function (global) {
   "use strict";
@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      ITEMS, S, sameLevel, STORAGE_WORDS, initAudio, sfx, ICONS, knownItems, closeOtherDialogs, dialogsChanged, toast, refreshHUD
+      ITEMS, TOOLS, TOOL_ORDER, S, sameLevel, STORAGE_WORDS, initAudio, sfx, ICONS, knownItems, closeOtherDialogs, dialogsChanged, toast, refreshHUD
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -76,6 +76,41 @@
       refreshStoragePanel();
       game.saving.saveGame("action");
     }
+    /** A tool or weapon: off the belt into storage, or back onto it. */
+    function storageToolTransfer(type, direction) {
+      if (!openCabinet) return;
+      var storage = openCabinet.storage;
+      var label = TOOLS[type].label, word = STORAGE_WORDS[openCabinet.kind];
+      if (direction === "in" && type === "spear" && game.thrownSpear) {
+        toast("Dein Speer steckt noch draußen — hebe ihn erst wieder auf.");
+        sfx.denied();
+        return;
+      }
+      var moved = direction === "in"
+        ? storage.depositTool(S.tools, type)
+        : storage.withdrawTool(S.tools, type);
+      if (moved <= 0) {
+        if (direction === "in" && S.tools[type]) {
+          toast("D" + word.the.slice(1) + " ist voll — für " + label + " ist kein Fach mehr frei.");
+        } else if (direction === "in") {
+          toast(label + " hast du nicht am Gürtel.");
+        } else if (S.tools[type]) {
+          toast(label + " hast du schon am Gürtel.");
+        } else {
+          toast(word.in + " liegt kein " + label + ".");
+        }
+        sfx.denied();
+        refreshStoragePanel();
+        return;
+      }
+      sfx.pickup();
+      toast(direction === "in"
+        ? label + " " + word.into + " gelegt — jetzt nicht mehr am Gürtel."
+        : label + " " + word.from + " genommen — wieder am Gürtel.");
+      refreshHUD();
+      refreshStoragePanel();
+      game.saving.saveGame("action");
+    }
     function refreshStoragePanel() {
       if (!openCabinet) return;
       var storage = openCabinet.storage;
@@ -121,6 +156,38 @@
         }
         row.appendChild(makeBtns("in", carried));
         row.appendChild(makeBtns("out", stored));
+        wrap.appendChild(row);
+      });
+      /* Tools and weapons: one compartment each, off the belt and back. */
+      TOOL_ORDER.forEach(function (type) {
+        var carried = !!S.tools[type];
+        var stored = storage.contents[type];
+        if (!carried && !stored) return;
+        var row = document.createElement("div");
+        row.className = "storageRow";
+        var info = document.createElement("div");
+        info.className = "storageItem";
+        info.innerHTML = ICONS[type] + "<span><b>" + TOOLS[type].label + "</b>" +
+          "<span>" + word.in + ": " + stored + " · Am Gürtel: " +
+          (carried ? "ja" : "nein") + "</span></span>";
+        row.appendChild(info);
+        [["in", "Einlagern", carried && storage.freeCapacityFor(type) > 0],
+         ["out", "Entnehmen", stored > 0 && !carried]].forEach(function (cfg) {
+          var box = document.createElement("div");
+          box.className = "storageBtns";
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "storageBtn" + (cfg[0] === "out" ? " withdraw" : "");
+          btn.textContent = cfg[1];
+          btn.disabled = !cfg[2];
+          btn.setAttribute("aria-label", cfg[1] + ": " + TOOLS[type].label);
+          btn.addEventListener("click", function () {
+            initAudio();
+            storageToolTransfer(type, cfg[0]);
+          });
+          box.appendChild(btn);
+          row.appendChild(box);
+        });
         wrap.appendChild(row);
       });
     }

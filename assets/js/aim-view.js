@@ -170,6 +170,7 @@
       if (game.parts.aimed) ctx.building = true;
       if (act) {
         if (act.kind === "catchFrog") ctx.frog = true;
+        if (act.kind === "catchButterfly") ctx.butterfly = true;
         if (act.kind === "reap") ctx.grain = true;
         if (act.kind === "till") ctx.fieldGround = true;
         if (act.kind === "trench") ctx.ground = true;

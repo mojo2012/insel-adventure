@@ -863,6 +863,7 @@ var bag = IA.InventoryPanel.create({
   isTreeFruit: planting.isTreeFruit, ITEMS: resources.ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio: sound.initAudio, sfx: sound.sfx,
   get dialogs() { return dialogs; }, get logbook() { return logbook; }, costText, equipTool, get hud() { return hud; },
   get buildMenu() { return buildMenu; }, get building() { return building; }, get gathering() { return gathering; }, get finds() { return finds; },
+  get cabinets() { return cabinets; },
   get treeWork() { return treeWork; }, get drinking() { return drinking; }, get climbing() { return climbing; }
 });
 var dialogs = IA.DialogDesk.create({
@@ -998,7 +999,8 @@ var hunting = IA.HuntingActions.create(THREE, {
 var gathering = IA.Gathering.create({
   clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT: instancing.RIPE_NUT, writeEntry: instancing.writeEntry,
   isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds, seaLife, pondLife, forage, ITEMS: resources.ITEMS,
-  setNodeScale: resources.setNodeScale, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery, toast: hud.toast,
+  setNodeScale: resources.setNodeScale, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery,
+  discoverItem: bag.discoverItem, butterflyLife, toast: hud.toast,
   refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get apples() { return apples; }, get work() { return work; }, absHours, chipBurst,
   get fields() { return fields; }, get pits() { return pits; }, get saving() { return saving; }, get climbing() { return climbing; }
 });
@@ -1022,7 +1024,7 @@ var angling = IA.Fishing.create(THREE, {
   clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,
   controlHeading: aiming.controlHeading, S, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, toast: hud.toast,
   refreshHUD: hud.refreshHUD, collectSea: gathering.collectSea, pickupSea: gathering.pickupSea, beginAction: (...args) => work.beginAction(...args),
-  chipBurst
+  chipBurst, get saving() { return saving; }
 });
 var placing = IA.BuildPlacing.create({
   riverInfo, waterLevelAt, coastDist, groundH, groundSlope, tire, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer,
@@ -1040,7 +1042,8 @@ var work = IA.WorkMoves.create({
   get prompt() { return prompt; }, get movement() { return movement; }, get climbing() { return climbing; }
 });
 var storage = IA.StoragePanel.create({
-  ITEMS: resources.ITEMS, S, get cabinets() { return cabinets; }, sameLevel, STORAGE_WORDS, initAudio: sound.initAudio, sfx: sound.sfx,
+  ITEMS: resources.ITEMS, TOOLS, TOOL_ORDER, S, get cabinets() { return cabinets; }, sameLevel, STORAGE_WORDS, initAudio: sound.initAudio, sfx: sound.sfx,
+  get thrownSpear() { return hunting.thrownSpear; },
   ICONS: bag.ICONS, knownItems: bag.knownItems, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
   toast: hud.toast, refreshHUD: hud.refreshHUD, get saving() { return saving; }
 });
@@ -1144,7 +1147,7 @@ var pits = IA.PitWork.create(THREE, {
   toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, isPlantedAppleHole: apples.isPlantedAppleHole,
   plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, showApples: apples.showApples, shakeAppleTree: apples.shakeAppleTree,
   get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst, farm: fields.farm,
-  tooTiredFor: fields.tooTiredFor, get saving() { return saving; }, get climbing() { return climbing; }
+  tooTiredFor: fields.tooTiredFor, discoverItem: bag.discoverItem, get saving() { return saving; }, get climbing() { return climbing; }
 });
 var menus = IA.ActionMenu.create({
   palmHabitatAt, isBirch: instancing.isBirch, isTreeFruit: planting.isTreeFruit, tallGrass: meadow.tallGrass, ITEMS: resources.ITEMS, S, workshops,
@@ -1255,6 +1258,7 @@ function interact(source) {
   else if (act.kind === "sow") fields.sowField(act.spot);
   else if (act.kind === "reap") fields.reapGrain(act.found);
   else if (act.kind === "catchFrog") gathering.catchFrog(act.frog);
+  else if (act.kind === "catchButterfly") gathering.catchButterfly(act);
   else if (act.kind === "equipNet") equipTool("net", true);
   else if (act.kind === "equipScythe") equipTool("scythe", true);
   else if (act.kind === "equipKnife") equipTool("knife", true);
@@ -1548,7 +1552,6 @@ function startGame() {
 }
 
 var saving = IA.SaveGame.create({
-  get resting() { return resting; },
   clamp, saveRepository, get existingSave() { return existingSave; }, set existingSave(value) { existingSave = value; }, config, terrain,
   waterDepthAt, groundH, scene, get trenchView() { return ground.trenchView; }, waterLook: waters.waterLook, hammerRocks: instancing.hammerRocks,
   updateHammerRock: instancing.updateHammerRock, writeEntry: instancing.writeEntry, updateChunkVisibility: instancing.updateChunkVisibility,
@@ -1644,7 +1647,7 @@ var drinking = IA.Drinking.create({
 var resting = IA.Resting.create({
   clamp, lerp, smooth, groundH, groundSlope, S, parts, home, sfx: sound.sfx, toast: hud.toast, refreshHUD: hud.refreshHUD,
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; },
-  nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }, get mineCart() { return mineCart; }, get movement() { return movement; }
+  nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }, get mineCart() { return mineCart; }
 });
 
 var prompt = IA.InteractionPrompt.create({
@@ -1658,7 +1661,8 @@ var prompt = IA.InteractionPrompt.create({
   get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, GAME_NAMES: hunting.GAME_NAMES,
   gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, nutsLeft: gathering.nutsLeft,
   isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
-  appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, frogAction: gathering.frogAction, fishing: angling.fishing,
+  appleReserve: apples.appleReserve, nearestFallenApple: apples.nearestFallenApple, frogAction: gathering.frogAction,
+  butterflyAction: gathering.butterflyAction, fishing: angling.fishing,
   castSpot: angling.castSpot, get openCabinet() { return storage.openCabinet; }, nearestCabinet: storage.nearestCabinet, absHours,
   nearestWindfall: felling.nearestWindfall, nearestBoulder: felling.nearestBoulder, barkStripsLeft: felling.barkStripsLeft,
   REED_REACH: fields.REED_REACH, tallGrassAhead: fields.tallGrassAhead, fieldAction: fields.fieldAction, isGiantTree: treeWork.isGiantTree,

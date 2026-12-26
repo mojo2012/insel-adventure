@@ -61,7 +61,7 @@
       sickle: ["reed", "grass", "grain"],
       machete: ["grass", "tree"],
       scythe: ["grass", "grain"],
-      net: ["frog"],
+      net: ["frog", "butterfly"],
       rod: ["water"],
       bow: ["animal"],
       spear: ["animal"]

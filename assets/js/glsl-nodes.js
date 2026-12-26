@@ -278,7 +278,7 @@
     keep(type, value) { var v = this.variable("t", type); v.assign(value); return v; }
     declare(d, scope) {
       if (d.size) throw new Error("GLSL: no local arrays: " + d.name);
-      var value = d.init ? this.eval(d.init, scope) : null, node = this.variable(d.name, d.type);
+      var value = d.init ? this.evaluate(d.init, scope) : null, node = this.variable(d.name, d.type);
       if (value) node.assign(value);
       scope[d.name] = node;
     }
@@ -288,12 +288,12 @@
       var self = this;
       for (; i < list.length; i++) {
         var s = list[i];
-        if (s.k === "return") { if (s.value) call.result.assign(this.eval(s.value, scope)); return; }
+        if (s.k === "return") { if (s.value) call.result.assign(this.evaluate(s.value, scope)); return; }
         if (s.k === "block" && returns(s)) { this.list(s.list.concat(list.slice(i + 1)), Object.create(scope), call, 0); return; }
         if (s.k === "if" && returns(s)) {
           /* What follows belongs to the ways that have not returned. */
           var rest = list.slice(i + 1), no = s.no ? [s.no] : [];
-          var branch = this.T.If(this.eval(s.test, scope), function () { self.list([s.yes].concat(self.ends(s.yes) ? [] : rest), Object.create(scope), call, 0); });
+          var branch = this.T.If(this.evaluate(s.test, scope), function () { self.list([s.yes].concat(self.ends(s.yes) ? [] : rest), Object.create(scope), call, 0); });
           if (no.length || rest.length) branch.Else(function () { self.list(no.concat(s.no && self.ends(s.no) ? [] : rest), Object.create(scope), call, 0); });
           return;
         }
@@ -304,10 +304,10 @@
     run(s, scope, call) {
       var T = this.T, self = this;
       if (s.k === "declare") s.list.forEach(function (d) { this.declare(d, scope); }, this);
-      else if (s.k === "do") this.eval(s.e, scope, true);
+      else if (s.k === "do") this.evaluate(s.e, scope, true);
       else if (s.k === "block") this.list(s.list, Object.create(scope), call, 0);
       else if (s.k === "if") {
-        var branch = T.If(this.eval(s.test, scope), function () { self.run(s.yes, Object.create(scope), call); });
+        var branch = T.If(this.evaluate(s.test, scope), function () { self.run(s.yes, Object.create(scope), call); });
         if (s.no) branch.Else(function () { self.run(s.no, Object.create(scope), call); });
       } else if (s.k === "for") this.loop(s, scope, call);
       else if (s.k === "discard") T.Discard();
@@ -320,7 +320,7 @@
       if (returns(s.body)) throw new Error("GLSL: return inside a loop");
       if (!d || u.k !== "binary" || u.a.name !== d.name || s.step.k !== "assign" || s.step.op !== "+=" || !s.step.value.value) throw new Error("GLSL: only for (int i = a; i < b; i += c)");
       var name = this.unique(d.name);
-      this.T.Loop({ start: this.eval(d.init, scope), end: this.eval(u.b, scope), type: d.type, condition: u.op, update: s.step.value.value, name: name }, function (at) {
+      this.T.Loop({ start: this.evaluate(d.init, scope), end: this.evaluate(u.b, scope), type: d.type, condition: u.op, update: s.step.value.value, name: name }, function (at) {
         var inside = Object.create(scope);
         inside[d.name] = at[name];
         self.run(s.body, inside, call);
@@ -332,28 +332,28 @@
       if (name in this.names) { var v = this.names[name]; return typeof v === "function" && !v.isNode ? v() : v; }
       throw new Error("GLSL: unknown name " + name);
     }
-    eval(e, scope) {
+    evaluate(e, scope) {
       var T = this.T, a, b;
       if (e.k === "number") return e.int ? T.int(e.value) : T.float(e.value);
       if (e.k === "bool") return T.bool(e.value);
       if (e.k === "name") return this.look(e.name, scope);
-      if (e.k === "field") return this.eval(e.of, scope)[e.name];
+      if (e.k === "field") return this.evaluate(e.of, scope)[e.name];
       if (e.k === "index") {
-        a = this.eval(e.of, scope);
+        a = this.evaluate(e.of, scope);
         if (Array.isArray(a) && e.at.k === "number") return a[e.at.value];
-        if (Array.isArray(a)) return pick(T, a, this.eval(e.at, scope));
-        return a.element(e.at.k === "number" ? T.int(e.at.value) : this.eval(e.at, scope));
+        if (Array.isArray(a)) return pick(T, a, this.evaluate(e.at, scope));
+        return a.element(e.at.k === "number" ? T.int(e.at.value) : this.evaluate(e.at, scope));
       }
-      if (e.k === "unary") return e.op === "!" ? this.eval(e.a, scope).not() : this.eval(e.a, scope).negate();
+      if (e.k === "unary") return e.op === "!" ? this.evaluate(e.a, scope).not() : this.evaluate(e.a, scope).negate();
       if (e.k === "binary") {
-        a = this.eval(e.a, scope); b = this.eval(e.b, scope);
+        a = this.evaluate(e.a, scope); b = this.evaluate(e.b, scope);
         return e.op === "%" ? a.mod(b) : T[OPS[e.op]](a, b);
       }
-      if (e.k === "choice") return T.select(this.eval(e.test, scope), this.eval(e.yes, scope), this.eval(e.no, scope));
+      if (e.k === "choice") return T.select(this.evaluate(e.test, scope), this.evaluate(e.yes, scope), this.evaluate(e.no, scope));
       if (e.k === "assign") {
-        b = this.eval(e.value, scope);
-        a = this.eval(e.to, scope);
-        if (e.op !== "=") b = T[OPS[e.op[0]]](this.eval(e.to, scope), b);
+        b = this.evaluate(e.value, scope);
+        a = this.evaluate(e.to, scope);
+        if (e.op !== "=") b = T[OPS[e.op[0]]](this.evaluate(e.to, scope), b);
         a.assign(b);
         return a;
       }
@@ -364,7 +364,7 @@
       if (this.hooks[name]) return this.hooks[name]();
       if (this.tree.functions[name]) return this.inline(e, scope);
       if (/^texture|^texel/.test(name)) return this.sample(e, scope);
-      var args = e.args.map(function (a) { return self.eval(a, scope); });
+      var args = e.args.map(function (a) { return self.evaluate(a, scope); });
       if (name in WIDTH && args.length > 1) {
         var n = WIDTH[name], columns = args;
         /* Column by column, as GLSL has it. */
@@ -386,7 +386,7 @@
       return T[name].apply(T, args);
     }
     sample(e, scope) {
-      var T = this.T, map = this.eval(e.args[0], scope), at = e.args[1] && this.eval(e.args[1], scope), third = e.args[2] && this.eval(e.args[2], scope);
+      var T = this.T, map = this.evaluate(e.args[0], scope), at = e.args[1] && this.evaluate(e.args[1], scope), third = e.args[2] && this.evaluate(e.args[2], scope);
       /* WebGPU stores pictures it has drawn from the top down. */
       var drawn = map.value.isRenderTargetTexture || map.value.isDepthTexture, turned = drawn && this.topDown;
       if (e.name === "textureSize") return T.textureSize(this.follow(T.textureLoad(map.value), map), third || at);
@@ -415,15 +415,15 @@
       var self = this, f = this.tree.functions[e.name].find(function (g) { return g.params.length === e.args.length; }), inside = Object.create(this.scope), back = [];
       if (!f) throw new Error("GLSL: " + e.name + " called wrongly");
       f.params.forEach(function (p, i) {
-        if (/^sampler/.test(p.type)) { inside[p.name] = self.eval(e.args[i], scope); return; }
+        if (/^sampler/.test(p.type)) { inside[p.name] = self.evaluate(e.args[i], scope); return; }
         var v = self.variable(p.name, p.type);
-        if (!p.q.out) v.assign(self.eval(e.args[i], scope));
+        if (!p.q.out) v.assign(self.evaluate(e.args[i], scope));
         if (p.q.out || p.q.inout) back.push([e.args[i], v]);
         inside[p.name] = v;
       });
       var result = f.type === "void" ? null : this.variable(e.name, f.type);
       this.list(f.body.list, inside, { type: f.type, result: result }, 0);
-      back.forEach(function (b) { self.eval(b[0], scope).assign(b[1]); });
+      back.forEach(function (b) { self.evaluate(b[0], scope).assign(b[1]); });
       return result;
     }
   }

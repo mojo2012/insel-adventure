@@ -14,7 +14,8 @@
       TRUNK_SHAPES, treeGeo, _up, qEuler, collisionGrid, addCollider, forestStreamer, axisPoint, qYawPitch, treeRegistry, isTreeFruit, leafBall,
       boulders, addTreeFade, registerFadeUniformTree, groundSkin, grass, tallGrassView, forage, ITEMS, nodeCovers, rockNear, trenches, riverCourses,
       bridgeNear, raisedFloorAt, softGround, controlHeading, places, S, workshops, parts, sfx, equipTool, toast, refreshHUD, bumpChip,
-      isPlantedAppleHole, plantedAppleTree, applesLeft, showApples, shakeAppleTree, beginAction, absHours, chipBurst, farm, tooTiredFor
+      isPlantedAppleHole, plantedAppleTree, applesLeft, showApples, shakeAppleTree, beginAction, absHours, chipBurst, farm, tooTiredFor,
+      discoverItem
     } = game;
 
     /* ================= Dug pits: plant, dig for water, fill in =================
@@ -63,13 +64,20 @@
       if (!plantedLeafMat) {
         plantedLeafMat = nature.leafMaterial(0xd6ecba);
         plantedBarkMat = new THREE.MeshStandardMaterial({ map: treeTex.bark, color: 0xb08a64, roughness: 1 });
-        addTreeFade(plantedLeafMat); addTreeFade(plantedBarkMat); plantedBarkMat.userData.fadeWood = true;
-        registerFadeUniformTree(function () {
-            var made = [];
-            game.holes.forEach(function (h) {
-              if (h.stageGroup) h.stageGroup.traverse(function (m) { if (m.isMesh && (m.material === plantedLeafMat || m.material === plantedBarkMat)) made.push(m); });
-            });
-            return made;
+        registerFadeUniformTree(
+          [addTreeFade(plantedLeafMat), addTreeFade(plantedBarkMat)], null,
+          function () {
+            return game.holes.filter(function (h) {
+              return h.stage === "tree" && (!h.fruit || isTreeFruit(h.fruit));
+            })
+              .map(function (h) {
+                var sc = (h.scale || 1) * config.treeScale;
+                return {
+                  x: h.x, z: h.z, baseY: groundH(h.x, h.z),
+                  height: 5.2 * sc, crownR: 2.9 * sc, trunkR: 0.7 * sc,
+                  crownStart: 0.48
+                };
+              });
           });
       }
     }
@@ -712,6 +720,29 @@
         tallGrassView.refresh(S.px, S.pz, 40);
       }
     }
+    /**
+     * Earthworms turned up while digging here: on a meadow the
+     * shovel sometimes finds some, elsewhere none. Banks them and
+     * records the first find; returns { count, isNew } so the caller
+     * can word its message (the discovery toast already spoke).
+     */
+    function findWorms(x, z) {
+      var site = {
+        height: groundH(x, z), slope: groundSlope(x, z),
+        forest: terrain.forestMaskAt(x, z), moisture: moisture(x, z),
+        shore: shoreDistance(x, z)
+      };
+      var found = InselAdventure.WormRules.yield(site, Math.random(), Math.random());
+      if (found <= 0) return { count: 0, isNew: false };
+      S.inv.worm = (S.inv.worm || 0) + found;
+      bumpChip("worm");
+      return { count: found, isNew: discoverItem("worm") };
+    }
+    function wormWords(worms) {
+      return worms.count === 1
+        ? "Regenwurm gefunden! +1 Regenwurm als Angelköder"
+        : "Regenwürmer gefunden! +" + worms.count + " Regenwürmer als Angelköder";
+    }
     /** Clay found while digging here, or 0. Toasts and banks it. */
     function findClay(x, z, deepening) {
       var site = pitSite({ x: x, z: z, y: groundH(x, z) }, deepening ? 2 : 1);
@@ -752,12 +783,18 @@
         growPit(0);
         /* No message here: what happens with the hole is chosen later
            in the pit menu, when the player presses the action at it.
-           Clay is the exception: finding it is worth a word. */
+           Clay and worms are the exception: finding them is worth
+           a word. */
         var clay = findClay(spot.x, spot.z, false);
-        if (clay > 0) {
+        var worms = findWorms(spot.x, spot.z);
+        if (worms.count > 0 && !worms.isNew) {
+          toast(wormWords(worms) + " (" + S.inv.worm + " dabei)" +
+            (clay > 0 ? " · +" + clay + " Lehm." : "."));
+          refreshHUD();
+        } else if (clay > 0) {
           toast("Lehm gefunden! +" + clay + " Lehm — aus 3 Lehm formst du ein Tongefäß (Taste B).");
           refreshHUD();
-        }
+        } else if (worms.count > 0) refreshHUD();
         game.saving.saveGame("action");
       });
     }
@@ -842,7 +879,11 @@
             : "Noch kein Wasser — das Loch ist jetzt tiefer. Du kannst weiter graben oder eine Frucht einsetzen.");
         }
         var clay = findClay(hole.x, hole.z, true);
-        if (clay > 0) {
+        var worms = findWorms(hole.x, hole.z);
+        if (worms.count > 0 && !worms.isNew) {
+          toast(wormWords(worms) + " (" + S.inv.worm + " dabei)" +
+            (clay > 0 ? " · +" + clay + " Lehm." : "."));
+        } else if (clay > 0) {
           toast("Lehm gefunden! +" + clay + " Lehm — aus 3 Lehm formst du ein Tongefäß (Taste B).");
         }
         hole.visualKey = "";
@@ -921,7 +962,7 @@
     return {
       holeAgeDays, holeFruitInfo, holeFruitReady, pitWaterAmount, refreshHoleVisual, buildHole, growPit, updatePitCutouts, updatePlanted, anyNear,
       digSpot, digBlockReason, clearStreamBeds, SHOVEL_MODES, get shovelMode() { return shovelMode; }, set shovelMode(value) { shovelMode = value; },
-      leadRivers, forgetRivers, showTrenches, digTrench, trenchAction, runTrenches, cleanupOverlappingPits, findClay, digHole, pitSite, plantFruit,
+      leadRivers, forgetRivers, showTrenches, digTrench, trenchAction, runTrenches, cleanupOverlappingPits, findClay, findWorms, wormWords, digHole, pitSite, plantFruit,
       digForWater, fillInPit, harvestHole
     };
   }

@@ -210,6 +210,8 @@
       fish: { label: "Fisch", plural: "Fische", give: 1, respawn: 150, verb: "fangen" },
       crab: { label: "Krebs", plural: "Krebse", give: 1, respawn: 180, verb: "aufnehmen" },
       frog: { label: "Frosch", plural: "Frösche", give: 1, respawn: 0, verb: "fangen" },
+      worm: { label: "Regenwurm", plural: "Regenwürmer", give: 1, respawn: 0, verb: "ausgraben" },
+      butterfly: { label: "Schmetterling", plural: "Schmetterlinge", give: 1, respawn: 0, verb: "fangen" },
       pan: { label: "Pfanne", plural: "Pfannen", give: 1, respawn: 0, verb: "schmieden" },
       rope: { label: "Seil", plural: "Seile", give: 1, respawn: 0, verb: "drehen" },
       ladder: { label: "Leiter", plural: "Leitern", give: 1, respawn: 0, verb: "bauen" },
@@ -270,9 +272,9 @@
     }),
     tools: Object.freeze({
       axe: { label: "Axt", cost: { wood: 3, stone: 2 }, craftTime: 3, desc: "Bäume fällen und Holz gewinnen" },
-      shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben und Äpfel pflanzen" },
+      shovel: { label: "Schaufel", cost: { wood: 2, stone: 3 }, craftTime: 3.5, desc: "Löcher graben, Äpfel pflanzen und auf Wiesen Regenwürmer als Angelköder ausgraben" },
       hammer: { label: "Hammer", cost: { wood: 4, stone: 3 }, craftTime: 4, desc: "Nötig für Bett, Schrank, Brunnen und dein eigenes Haus; zertrümmert große Felsen" },
-      rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss einholen — wo Fische sichtbar sind, beißt es viel öfter" },
+      rod: { label: "Angel", cost: { wood: 4 }, craftTime: 4, desc: "Am Ufer auswerfen (Taste E), warten und beim Biss mit E einholen — ein Regenwurm hängt automatisch als Köder am Haken, ohne Köder beißt kein Fisch. Regenwürmer gräbst du mit der Schaufel auf Wiesen aus; wo Fische sichtbar sind, beißt es viel öfter" },
       knife: { label: "Messer", cost: { wood: 1, stone: 1 }, craftTime: 2.5, desc: "Schilf am Ufer und Birkenrinde von lebenden Birken schneiden (Taste 5, dann E)" },
       saw: { label: "Säge", cost: { wood: 1, stone: 2 }, craftTime: 3, desc: "Liegende Stämme in Stücke sägen (Taste 6, dann E): mehr Holz je Stück und weniger anstrengend als die Axt" },
       bow: { label: "Bogen", cost: { branch: 3, reed: 2 }, craftTime: 4, desc: "Mit Pfeilen schießen (Taste 7, dann E): ziele mit der Blickrichtung, der Pfeil fliegt im Bogen" },
@@ -283,7 +285,7 @@
       bandsaw: { label: "Bandsäge", cost: { wood: 3, branch: 2, ironOre: 2 }, craftTime: 6, desc: "Nur damit lassen sich die ganz großen, uralten Riesenbäume fällen — Axt und normale Säge kommen durch den dicken Stamm nicht durch. Am liegenden Stamm gibt sie am meisten Holz (Taste Q oder Inventar)" },
       hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste Q oder Inventar, dann E)" },
       scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste Q oder Inventar, dann E)" },
-      net: { label: "Kescher", cost: { branch: 2, grassTuft: 3 }, craftTime: 3, desc: "Frösche an ruhigen Fluss- und Seeufern fangen (Taste Q oder Inventar, dann E). Schleich dich geduckt an (C), sonst springen sie ins Wasser" },
+      net: { label: "Kescher", cost: { branch: 2, grassTuft: 3 }, craftTime: 3, desc: "Frösche an ruhigen Fluss- und Seeufern und Schmetterlinge auf Blumenwiesen fangen (Taste Q oder Inventar, dann E). Schleich dich geduckt an (C), sonst springen die Frösche ins Wasser" },
       pickaxe: { label: "Spitzhacke", cost: { wood: 2, metalParts: 2 }, craftTime: 5, desc: "Schlägt Erz aus Adern, räumt Geröll weg und bricht Felsen doppelt so schnell wie der Hammer (Taste Q oder Inventar, dann E)" }
     }),
     toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net", "pickaxe"]),
@@ -525,10 +527,11 @@
    * Storage rules for one placed cabinet ("Schrank") or chest ("Kiste").
    *
    * A cabinet has 24 compartments (slots), a chest 12; each holds up to
-   * 20 units of a single stackable item type. Only the five stackable
-   * inventory items can be stored - tools stay on the tool belt and the
-   * drinking vessel stays with the player, so equipped state can never
-   * desync from storage. Every cabinet owns its own `contents` object;
+   * 20 units of a single stackable item type. Tools and weapons can be
+   * stored too: each one takes a whole compartment, leaves the tool
+   * belt (equipped/stowed cleared) and comes back onto the belt when
+   * taken out again. The drinking vessel stays with the player. Every
+   * cabinet owns its own `contents` object;
    * transfers move an amount that is computed up front and then applied
    * to both sides, so items are never lost or duplicated, including
    * when the cabinet is (nearly) full: only what fits is deposited.
@@ -542,10 +545,15 @@
     /** Slots occupied by the current contents. */
     usedSlots() {
       var slots = 0;
-      CabinetStorage.ITEMS.forEach(function (type) {
-        slots += Math.ceil(this.contents[type] / CabinetStorage.STACK_SIZE);
+      CabinetStorage.STORABLE.forEach(function (type) {
+        slots += CabinetStorage.isTool(type)
+          ? this.contents[type]
+          : Math.ceil(this.contents[type] / CabinetStorage.STACK_SIZE);
       }, this);
       return slots;
+    }
+    static isTool(type) {
+      return CabinetStorage.TOOLS.indexOf(type) >= 0;
     }
 
     freeSlots() {
@@ -554,6 +562,7 @@
 
     /** How many more units of `type` fit right now. */
     freeCapacityFor(type) {
+      if (CabinetStorage.isTool(type)) return this.freeSlots();
       if (CabinetStorage.ITEMS.indexOf(type) < 0) return 0;
       var count = this.contents[type];
       var partial = count % CabinetStorage.STACK_SIZE;
@@ -594,10 +603,38 @@
       return moved;
     }
 
+    /**
+     * Put the tool `type` from the belt (`tools` state) into this
+     * storage: it leaves the belt, and an equipped or swim-stowed
+     * tool becomes the bare hand. Returns 1 when it moved.
+     */
+    depositTool(tools, type) {
+      if (!CabinetStorage.isTool(type) || !tools || !tools[type]) return 0;
+      if (this.freeCapacityFor(type) < 1) return 0;
+      tools[type] = false;
+      if (tools.equipped === type) tools.equipped = "hand";
+      if (tools.stowed === type) tools.stowed = null;
+      this.contents[type] += 1;
+      return 1;
+    }
+
+    /**
+     * Take a stored tool back onto the belt. Refused while the same
+     * tool is already on the belt, so a spare stays stored instead
+     * of merging into the one carried. Returns 1 when it moved.
+     */
+    withdrawTool(tools, type) {
+      if (!CabinetStorage.isTool(type) || !tools || tools[type]) return 0;
+      if (this.contents[type] < 1) return 0;
+      this.contents[type] -= 1;
+      tools[type] = true;
+      return 1;
+    }
+
     /** Plain serializable copy for the save game. */
     serialize() {
       var out = {};
-      CabinetStorage.ITEMS.forEach(function (type) {
+      CabinetStorage.STORABLE.forEach(function (type) {
         out[type] = this.contents[type];
       }, this);
       return out;
@@ -611,9 +648,16 @@
     static normalize(contents, slots) {
       var out = {};
       var slotsLeft = slots || CabinetStorage.SLOTS;
-      CabinetStorage.ITEMS.forEach(function (type) {
+      CabinetStorage.STORABLE.forEach(function (type) {
         var raw = contents && typeof contents === "object" ? Number(contents[type]) : 0;
         var count = isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+        if (CabinetStorage.isTool(type)) {
+          /* A tool takes a whole compartment, never a stack. */
+          count = Math.min(count, slotsLeft);
+          out[type] = count;
+          slotsLeft -= count;
+          return;
+        }
         var maxHere = slotsLeft * CabinetStorage.STACK_SIZE;
         count = Math.min(count, maxHere);
         out[type] = count;
@@ -635,8 +679,13 @@
      "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget", "brick",
      "charcoal", "ironBar", "copperBar", "metalParts", "grain", "smokedFish", "smokedMeat", "smokedCrab", "flour", "bread", "roast",
      "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut",
-     "fishTrap", "salt", "saltedFish", "saltedMeat", "frog",
+     "fishTrap", "salt", "saltedFish", "saltedMeat", "frog", "worm", "butterfly",
      "pan", "grilledFish", "grilledCrab", "grilledFrog", "panFish", "panMeat", "panCrab", "panFrog", "islandPan", "rope", "ladder"]);
+  /* Tools/weapons that can be stored, in belt order. Kept apart from
+     ITEMS: they are no stackable inventory entries, so the inventory,
+     the starter kit and the carried counts never see them. */
+  CabinetStorage.TOOLS = Catalogs.toolOrder;
+  CabinetStorage.STORABLE = Object.freeze(CabinetStorage.ITEMS.concat(CabinetStorage.TOOLS));
 
   /**
    * Rules for designated large boulders that can be smashed with the
@@ -998,7 +1047,10 @@
      * visible school raises it substantially; the curve is monotonic
      * and capped below certainty.
      */
-    static fishingChance(visibleScore) {
+    static fishingChance(visibleScore, hasBait) {
+      /* No worm on the hook, no bite: fish only react to bait.
+         Callers that do not say assume bait, as before. */
+      if (hasBait === false) return 0;
       var score = Math.max(0, Number(visibleScore) || 0);
       return Math.min(0.80, 0.12 + 0.68 * (1 - Math.exp(-score / 2.6)));
     }
@@ -1047,6 +1099,35 @@
   SeaLifeRules.RESPAWN_HOURS = Object.freeze({
     fish: 1.5, crab: 2.5, starfish: 4, shell: 3
   });
+
+  /**
+   * Earthworms as fishing bait: digging with the shovel (or the
+   * trowel) in a meadow sometimes turns some up. A meadow here is
+   * open, fairly flat grassland - low forest mask, away from the
+   * beach sand and the cliffs; moist meadow soil holds more worms
+   * than dry. Pure and unit-tested; the digging layer feeds in the
+   * measured site values.
+   */
+  class WormRules {
+    static isMeadow(site) {
+      if (!site) return false;
+      return site.height >= 1.2 && site.height <= 70 &&
+        site.slope <= 0.45 && site.forest <= 0.35 && site.shore >= 8;
+    }
+    /** Chance that one dig in this soil turns up worms. */
+    static chance(site) {
+      if (!WormRules.isMeadow(site)) return 0;
+      var moist = MathUtils.clamp(((Number(site.moisture) || 0) + 0.4) / 1.2, 0, 1);
+      return 0.38 + 0.22 * moist;
+    }
+    /** Worms from one dig, 0 when the roll misses or no meadow. */
+    static yield(site, roll, countRoll) {
+      var r = roll == null ? Math.random() : roll;
+      if (r >= WormRules.chance(site)) return 0;
+      var c = countRoll == null ? Math.random() : countRoll;
+      return c < 0.5 ? 1 : c < 0.85 ? 2 : 3;
+    }
+  }
 
   /**
    * Forage and placement rules: where things may lie, and what may be
@@ -2153,7 +2234,7 @@
     }
     static get HIDDEN_UNTIL_FOUND() {
       return ItemCatalog.RARE.concat(["meat", "roast", "brick", "charcoal", "ironBar", "copperBar", "metalParts",
-        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat", "frog"], CookRules.TYPES);
+        "smokedFish", "smokedMeat", "smokedCrab", "salt", "saltedFish", "saltedMeat", "frog", "worm", "butterfly"], CookRules.TYPES);
     }
     static categoryOf(type) {
       if (Catalogs.tools[type] || type === "vessel" || type === "arrow" || type === "fishTrap" || type === "pan" || type === "ladder") return "tools";
@@ -2171,6 +2252,7 @@
         ironOre: "materials", copperOre: "materials", sulfur: "materials",
         goldNugget: "materials", charcoal: "materials", ironBar: "materials", salt: "materials",
         copperBar: "materials", metalParts: "materials",
+        worm: "other", butterfly: "other",
         wood: "building", stone: "building", reed: "building",
         clay: "building", clayPot: "building", sleepMat: "building", brick: "building"
       };
@@ -2572,6 +2654,7 @@
   InselAdventure.SurvivalSystem = SurvivalSystem;
   InselAdventure.SleepRules = SleepRules;
   InselAdventure.SeaLifeRules = SeaLifeRules;
+  InselAdventure.WormRules = WormRules;
   InselAdventure.CookRules = CookRules;
   InselAdventure.ForageRules = ForageRules;
   InselAdventure.PalmHabitatRules = PalmHabitatRules;

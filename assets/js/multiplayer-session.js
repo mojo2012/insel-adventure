@@ -163,7 +163,13 @@
       mpEl("mpOverlay").classList.add("open");
       mpRefreshUI();
     }
-    function mpClose() { mpEl("mpOverlay").classList.remove("open"); }
+    function mpClose() {
+      mpEl("mpOverlay").classList.remove("open");
+      /* No focus left behind in the hidden dialog: keys typed into the
+         chat or code field would otherwise never reach the game. */
+      var active = document.activeElement;
+      if (active && mpEl("mpOverlay").contains(active)) active.blur();
+    }
     function mpPeerError(err, context) {
       var type = err && err.type ? err.type : "";
       if (type === "peer-unavailable") {
@@ -417,6 +423,25 @@
       buildMissing(game.cabinets, w.chests, 1.2, function (c) {
         buildChest(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
           typeof c[4] === "number" ? c[4] : undefined);
+      });
+      /* Storage contents travel with the delta, tools included: the
+         received copy replaces the local one of the same cabinet or
+         chest, so a tool put away by one player is there for all and
+         one taken out is gone for all. The host then broadcasts the
+         merged world back, which settles every copy. */
+      [["cabinets", "cabinet"], ["chests", "chest"]].forEach(function (pair) {
+        if (!Array.isArray(w[pair[0]])) return;
+        w[pair[0]].slice(0, 200).forEach(function (entry) {
+          if (!Array.isArray(entry) || !entry[3] || typeof entry[3] !== "object") return;
+          var near = game.cabinets.filter(function (c) {
+            return c.kind === pair[1] &&
+              Math.hypot(c.x - entry[0], c.z - entry[1]) < 1.2;
+          })[0];
+          if (near) {
+            near.storage.contents = InselAdventure.CabinetStorage.normalize(
+              entry[3], near.storage.slots);
+          }
+        });
       });
       if (Array.isArray(w.holes)) {
         w.holes.slice(0, 400).forEach(function (h) {
@@ -896,9 +921,14 @@
         });
       } else mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
     });
+    /* Esc closes the dialog like every other, wherever the focus sits:
+       on a button, in the chat, the code or the name field, or nowhere.
+       It stops here, so the game behind does not also react to the key. */
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && mpEl("mpOverlay").classList.contains("open") &&
-          e.target && (e.target.tagName === "INPUT")) mpClose();
+      if (e.key === "Escape" && mpEl("mpOverlay").classList.contains("open")) {
+        e.stopPropagation();
+        mpClose();
+      }
     });
     window.addEventListener("beforeunload", function () {
       if (mp.role === "host") mpBroadcast({ t: "host-close" });

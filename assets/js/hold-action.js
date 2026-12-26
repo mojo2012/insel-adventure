@@ -32,7 +32,7 @@
     smashStonePile: true, mine: true, prune: true, cutBark: true,
     cutReed: true, cutGrass: true, till: true, sow: true,
     reap: true, harvest: true, dig: true, trench: true,
-    trowelDig: true, butcher: true, catchFrog: true
+    trowelDig: true, butcher: true, catchFrog: true, catchButterfly: true
   };
   /* Kinds that also work with no nearAction at all (open ground). */
   var GROUND = { dig: true, trench: true, trowelDig: true, cutGrass: true };

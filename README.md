@@ -146,8 +146,10 @@ generation steps (terrain, forest, places, wildlife, save game), and the
 menu — name entry and start button, both active — only appears
 once the island is ready and the first picture is drawn. Restarting
 shows the same loading screen. Step label, bar and percent sit in
-fixed-height rows, so a longer label or the handwriting swapping in
-never pushes the bar down.
+fixed-height rows and one fixed-width column, so a longer label or
+the handwriting swapping in never pushes the bar down or changes its
+width; the label may write past the bar, whose width is the fixed
+container's in every viewport.
 
 The start screen stays slim: title, name, continue/start, multiplayer and
 a collapsible "Neuigkeiten" (news) button. The news — change summaries,
@@ -215,10 +217,14 @@ power and pitch, plus each loosed arrow's flight) sync at 15 Hz
 with interpolation; world changes (felled trees, gathered nodes,
 built structures, holes, modular bases, damaged rocks, picked sea and
 forage finds) travel as additive deltas derived from the save format,
-best-effort. Chat lives in the multiplayer dialog. If the host closes
+best-effort. Chat lives in the multiplayer dialog, and Esc closes
+that dialog like every other, wherever the focus sits. If the host closes
 the game the session ends for everyone; guests retry the connection a
-few times after a dropout. Known prototype limits: cabinet contents,
-crafting queues, animals and respawn timing are not shared, and
+few times after a dropout. Cabinet and chest contents, tools
+included, travel with the world delta and replace the local copy of
+the same storage (the host broadcasts the merged world back), so a
+tool put away by one player is there for everyone. Known prototype
+limits: crafting queues, animals and respawn timing are not shared, and
 strict NAT setups may fail without a TURN relay. Protocol logic lives
 in `assets/js/multiplayer.js` with tests in `tests/multiplayer.test.js`.
 
@@ -384,7 +390,13 @@ trails is moved along with it (`TerrainModel.place`).
 - **Butterflies** belong to fixed flower-meadow habitats derived from
   the flower distribution. They flutter between flowers and rest
   there by day; leaving a meadow leaves them behind, and dense forest,
-  beach and cliffs have no butterfly escort.
+  beach and cliffs have no butterfly escort. The landing net catches
+  them too: `E` with the net in hand claps it over a butterfly in
+  reach (easiest while it rests on a flower; a miss startles the
+  others nearby). Caught butterflies are a collection item — hidden
+  in the inventory until the first catch, storable in a cabinet, not
+  food — and the inventory detail releases one again, fluttering off
+  where you stand. The meadow fills up again by streaming.
 - **Distant islands:** the landmasses on the horizon are real coarse
   terrain, not silhouettes — five main islands (a tall cliff-bound
   mountain island, a dry ochre ridge island, a lush twin-peak island
@@ -420,13 +432,21 @@ The **fishing rod** ("Angel", 4 wood, tool-belt key `4`) is crafted
 like the other tools and held with line guides, reel, line, bobber
 and hook. Standing at a shore, rock or wreck edge facing water, the
 context action casts the bobber out with an arc, splash and ripples.
-The bite chance per waiting window depends on the fish actually
-visible near the bobber: a visible school makes a bite much more
-likely, while empty-looking water keeps a small, non-zero chance —
-so it pays to cast where fish are showing. When the bobber dips,
-reel in quickly with `E` to land the fish; reeling in early cancels,
-and a caught fish scatters the nearby school for a while. There is
-no percentage display, only subtle feedback about the water.
+Fish only bite on bait: digging with the shovel (or the trowel) in a
+meadow sometimes turns up **earthworms** ("Regenwürmer", hidden in the
+inventory until first found, storable in a cabinet), one hangs on the
+hook by itself when you cast, and the fish that bites eats it.
+Without a worm nothing bites, and the cast, the prompt and reeling in
+all say so and where to dig. With bait the fish nibble first - the
+bobber dips and wiggles in little tugs - and the bite chance per
+waiting window depends on the fish actually visible near the bobber:
+a visible school makes a bite much more likely, while empty-looking
+water keeps a small, non-zero chance, so it pays to cast where fish
+are showing. When the bobber dances, reel in quickly with `E` to land
+the fish; reeling in early cancels and keeps the worm, a fish that
+escapes takes it, and a caught fish scatters the nearby school for a
+while. There is no percentage display, only subtle feedback about
+the water.
 
 Entering deep water automatically stows the equipped tool (axe,
 shovel, hammer, rod or knife) back on the belt: the hand is empty,
@@ -657,7 +677,7 @@ before, so the wood is finite.
 | Shovel | 2 wood, 3 stone | Dig holes, or trenches after pressing `2` again (see **Trenches**). At a hole the action key opens a menu: put a fruit in and cover it (any tree fruit or nut grows into its own tree and bears after 3 to 6 days, berry bush after 2, palm on the beach after 6), dig deeper for groundwater — a small seep (max. 3 sips, slow refill) where the site is low and moist; beach seeps are salty, high dry ground usually stays dry — or fill the pit in again with the shovel ("Grube zuschütten", also for a seep, whose water is then lost). Digging is blocked where the pit footprint would overlap a stump, a lying trunk or deadwood, a standing trunk, a building, a rock or another pit, with the reason shown ("Hier ist ein Baumstumpf im Weg."); only re-digging right on a brown filled-in patch is allowed and replaces it. A pit from an old save that overlaps a stump becomes the brown patch on load. A filled-in pit leaves a permanent brown patch of loose earth with clods where it was: saved like a pit, no grass grows through it, and digging there again replaces the patch with a new pit. Planted pits can never be filled in |
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, well, building pieces); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
-| Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water, reel in when the bobber dips — visible fish near the bobber raise the bite chance |
+| Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water with an earthworm as bait (dig meadows with the shovel), reel in with `E` when the bobber dances — without bait nothing bites, visible fish near the bobber raise the bite chance |
 | Saw (Säge) | 1 wood, 2 stone | Tool-belt key `6`; cut lying trunks (felled, storm-fallen, deadwood) into segments, one extra wood per segment over the axe and less stamina |
 | Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut reeds along lakes and rivers (2 per clump, grows back after three days, a building material) and birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
@@ -675,7 +695,7 @@ before, so the wood is finite.
 | Arrows (Pfeile) | 1 branch + 1 stone + 1 grass tuft, yields 3 | Ammunition for the bow |
 | Hoe (Hacke) | 2 wood, 2 stone | Via `Q`/inventory/belt; `E` tills a meadow cell into a field, `E` again sows one grain. Wild grain grows in meadow patches and grain also lies in old jars; a sown cell ripens over days and yields more grain than was sown. Fields, growth and wild-grain regrowth persist in the save; older saves receive hoe, scythe and grain once via the farming kit |
 | Scythe (Sense) | 3 wood, 2 stone | Via `Q`/inventory/belt; `E` harvests ripe grain over a wide sweep (several cells at once, the sickle takes fewer) and mows tall grass wider than sickle or machete |
-| Landing net (Kescher) | 2 branches, 3 grass tufts | Via `Q`/inventory/belt; `E` claps it over a frog within 2.6 m. Frogs live where water lilies float: calm, shallow fresh water near the bank of slow lowland rivers and lakes. They hop, swim and croak at dusk, notice whoever walks or runs up to them and dive away; crouching (`C`) gets close enough. A caught frog is food and comes back after a day |
+| Landing net (Kescher) | 2 branches, 3 grass tufts | Via `Q`/inventory/belt; `E` claps it over a frog or a butterfly within 2.6 m. Frogs live where water lilies float: calm, shallow fresh water near the bank of slow lowland rivers and lakes. They hop, swim and croak at dusk, notice whoever walks or runs up to them and dive away; crouching (`C`) gets close enough. A caught frog is food and comes back after a day; a caught butterfly joins the collection in the inventory and can be released there |
 | Grain (Körner) | wild grain, fields, old jars | Seed for tilled fields (one grain per cell, several back at harvest); storable in a cabinet. Grind 3 grain into flour anywhere; bake bread from 2 flour at a campfire (hunger +45), storable in a cabinet |
 | Bandsaw (Bandsäge) | 3 wood, 2 branches, 2 iron ore | Via `Q`/inventory/belt; the only tool that fells ancient giant trees (see below) and the most efficient on lying trunks (+2 wood per segment, least stamina) |
 | Bricks (Ziegel) | 2 clay + 1 wood, charcoal or coal, at a furnace, yields 2 (3 with charcoal) | Fired in the Schmelzofen (wood is used before charcoal and rare coal); the job only progresses while you stay near the furnace, which glows while firing and stays hot for a while. Building material for stone-tier foundations and walls; hidden in the inventory until first fired, storable in a cabinet |
@@ -719,8 +739,8 @@ Normal trees stay axe-fellable as before.
 | Campfire | 5 wood, 3 stone | Warmth at night; layered shader flames with a white-yellow core, orange tongues and deep red edges lean with the weather wind over a glowing ember bed with charred log ends, sparks and smoke drift downwind |
 | Reed mat (Schilfmatte) | 6 reeds | Sleep/rest by day or night, with a choice of sleep duration. `G` rolls it up into the inventory, from where it can be laid out again or stored in a cabinet |
 | Bed | 10 wood | Hammer required; best rest |
-| Chest (Kiste) | 6 wood | No hammer needed; like the cabinet, but small: 12 compartments, its own contents, a lid that opens with `E`. Outdoors or on a floor |
-| Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents |
+| Chest (Kiste) | 6 wood | No hammer needed; like the cabinet, but small: 12 compartments, its own contents, a lid that opens with `E`, tools and weapons included. Outdoors or on a floor |
+| Cabinet (Schrank) | 12 wood | Hammer required; storage with 24 compartments (up to 20 per stack), each cabinet has its own contents. Tools and weapons can be stored too: each takes a whole compartment, leaves the tool belt (and the hand) and returns to the belt when taken out; a spare stays stored while the same tool is already on the belt, and crafting a replacement while one is stored is allowed. The belt slot and the inventory entry say where a stored tool lies |
 | Well | 12 stone, 1 rope | Hammer and shovel required; drink and fill your vessel without limit (a dug seep holds only a few sips) |
 | Furnace (Schmelzofen) | 10 stone, 2 clay | Hammer required; stone dome with clay-lined mouth and chimney. `E` at the furnace fires bricks (2 clay + 1 wood, charcoal or coal = 2 bricks, 3 with charcoal); it glows and warms while hot, and its remaining heat persists in the save |
 | Charcoal kiln (Köhlerei) | 8 wood, 4 stone, 2 clay | Hammer required; earth mound over a wood stack with stone ring and smoke hole. `E` carbonises 3 wood into 2 charcoal over time, with rising smoke and glowing vents; heat persists in the save |
@@ -777,7 +797,11 @@ sequentially, with a progress bar and queue on the left, clearly
 above the slim tool belt.
 Materials are reserved when an item is queued and refunded when it
 is cancelled. Tools are unique on the belt, so an owned or queued
-tool cannot be queued again.
+tool cannot be queued again. Completing a job refreshes the progress
+panel at once, so the last job never leaves a stale bar behind (a
+rope apparently stuck at 97 % / noch 1 s); a job waiting for its
+workplace keeps saying so in the progress line, not only when the
+panel is rebuilt.
 
 Large placed builds cannot be queued: only one construction site at
 a time. Its real shape is shown transparent, already while choosing
@@ -815,7 +839,13 @@ inventory (key `I`), a Factorio-style grid with category tabs -
 Alle (all), Nahrung (food), Materialien (materials), Werkzeuge
 (tools), Baustoffe (building materials), Sonstiges (other) - with
 icons, counts, empty slots and per-item actions (eat, equip,
-drink/fill, craft). Items never found yet (rare bonus materials,
+drink/fill, craft). The whole tab slip takes the click, not only its
+text: the book pages reach up over the slips' lower half, so they take
+no clicks themselves, only their buttons and scrolling parts do (the
+build menu tabs work the same). Inventory icons, in the grid and in
+the detail view, keep their real colours lifted a little on the
+paper; the brown-ink drawing remains for the build menu and the
+other dialogs. Items never found yet (rare bonus materials,
 hunted meat) have no slot at all until their first find, then stay
 visible even at zero count; the same discovery rule applies to the
 cabinet panel. The icon rail

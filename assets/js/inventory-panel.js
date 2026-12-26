@@ -100,6 +100,8 @@
       grain: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M16 29V12" stroke="#b88a34" stroke-width="2"/><g fill="#e0b24a"><ellipse cx="16" cy="6" rx="2.4" ry="4"/><ellipse cx="11.600" cy="10.5" rx="2.2" ry="4" transform="rotate(-28 11.600 10.500)"/><ellipse cx="20.4" cy="10.5" rx="2.2" ry="4" transform="rotate(28 20.400 10.500)"/><ellipse cx="11.600" cy="16.5" rx="2.2" ry="4" transform="rotate(-28 11.600 16.500)"/><ellipse cx="20.4" cy="16.5" rx="2.2" ry="4" transform="rotate(28 20.400 16.500)"/></g></svg>',
       flour: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M9 10h14c3 5 4 10 3 16-6 2.4-14 2.4-20 0-1-6 0-11 3-16z" fill="#c9a87a"/><path d="M8.600 5.500c4-1.400 10.800-1.400 14.800 0L22 10H10z" fill="#b08d5e"/><ellipse cx="16" cy="6" rx="6" ry="2" fill="#fbf6ea"/><path d="M10 10h12" stroke="#7a5a34" stroke-width="2"/><path d="M16 23v-7M13 17l3 2.500 3-2.5" stroke="#8a6a3e" stroke-width="1.700" fill="none"/></svg>',
       bread: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 18C3 11 9 7 16 7s13 4 13 11c0 4.500-3 7-6 7H9c-3 0-6-2.500-6-7z" fill="#b8743a"/><path d="M5 17c.6-5 5.400-8 11-8s10.400 3 11 8c-6-2-16-2-22 0z" fill="#d99a55"/><path d="M10 10.500l3 4.500M15.500 9.500l3 4.700M21 10.500l3 4.5" stroke="#f3dcb0" stroke-width="1.900" stroke-linecap="round"/></svg>',
+      worm: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M4 24c6 1 8-3 12-3s6 3 12 1" stroke="#8a6238" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M6 20c1-6 6-9 10-7 5 2.4 4 8 8 9" stroke="#e86a8a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M10 14.6c.6 1.8.4 3.6-.6 5.2M14.6 13.4c1 1.8 1.2 3.8.6 5.8M19 15.4c1.2 1.4 1.8 3.2 1.6 5" stroke="#c24a6e" stroke-width="1.7" fill="none" stroke-linecap="round"/><circle cx="24.6" cy="21.4" r="2.7" fill="#f28aa6"/><circle cx="25.4" cy="20.6" r=".8" fill="#5c2438"/><path d="M5 12c-1-3 0-6 2-8 1.4 2.4 1.2 5.4-.6 8zM9 11c0-3.4 1.6-6 4-7.4.6 3-.6 6-3 7.8z" fill="#4da653"/></svg>',
+      butterfly: '<svg width="30" height="30" viewBox="0 0 32 32"><path d="M15 13C11 5 4 3 3.4 7.4 2.9 11.4 8 14 14 14.6z" fill="#f07818"/><path d="M17 13c4-8 11-10 11.6-5.6C29.1 11.4 24 14 18 14.6z" fill="#f07818"/><path d="M14.6 16C9 15.4 4.6 18 5.6 22c.9 3.8 6.4 3.4 9.4-.6z" fill="#3a7bd5"/><path d="M17.4 16c5.6-.6 10 2 9 6-.9 3.8-6.4 3.4-9.4-.6z" fill="#3a7bd5"/><circle cx="8" cy="9" r="1.7" fill="#fff3d6"/><circle cx="24" cy="9" r="1.7" fill="#fff3d6"/><circle cx="9.6" cy="19.6" r="1.3" fill="#bfe0ff"/><circle cx="22.4" cy="19.6" r="1.3" fill="#bfe0ff"/><ellipse cx="16" cy="16.6" rx="1.7" ry="6.4" fill="#3a2a1c"/><circle cx="16" cy="9.4" r="2" fill="#3a2a1c"/><path d="M15 8C13.6 5.4 11.8 4 10 3.6M17 8c1.4-2.6 3.2-4 5-4.4" stroke="#3a2a1c" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>',
       logbook: '<svg width="30" height="30" viewBox="0 0 32 32"><rect x="8" y="3" width="19" height="26" rx="3" fill="#f4ead2"/><path d="M8 3h4v26H8z" fill="#b3552e"/><circle cx="10" cy="8" r="1.5" fill="#5c4630"/><circle cx="10" cy="14" r="1.5" fill="#5c4630"/><circle cx="10" cy="20" r="1.5" fill="#5c4630"/><circle cx="10" cy="26" r="1.5" fill="#5c4630"/><path d="M15.5 10h8M15.5 15h8M15.5 20h5.5" stroke="#8a6a45" stroke-width="2" stroke-linecap="round"/><path d="M20.5 26.5 27 20l2.4 2.4-6.5 6.5-3.2.8z" fill="#f5b921"/></svg>'
     };
     Object.assign(ICONS, InselAdventure.ToolIcons);
@@ -121,11 +123,20 @@
           (S.tools.equipped === "hand" ? " Gerade in der Hand." : " Antippen, um das Werkzeug wegzustecken.") };
       }
       var tool = TOOLS[type];
-      var status = !S.tools[type] ? " Noch nicht hergestellt: " + costText(tool.cost) + "."
+      var status = !S.tools[type] && storedTool(type) ? " Liegt im Schrank oder in einer Truhe — dort entnehmen, dann ist es wieder am Gürtel."
+        : !S.tools[type] ? " Noch nicht hergestellt: " + costText(tool.cost) + "."
         : S.tools.equipped === type ? " Gerade in der Hand."
         : S.tools.stowed === type ? " Im Wasser weggesteckt, an Land wieder in der Hand."
         : " Antippen zum Ausrüsten.";
       return { title: tool.label + " · " + toolKey(type), text: tool.desc + "." + status };
+    }
+    /** How many of this tool lie in a cabinet or chest. */
+    function storedTool(type) {
+      var n = 0;
+      (game.cabinets || []).forEach(function (c) {
+        n += (c.storage && c.storage.contents[type]) || 0;
+      });
+      return n;
     }
     function attachToolTip(el, type) {
       function show() {
@@ -188,6 +199,8 @@
         if (!el) return;
         el.classList.toggle("equipped", !!S.tools[type] && S.tools.equipped === type);
         el.classList.toggle("locked", !S.tools[type]);
+        /* Stored away: off the belt, so no slot for it there. */
+        el.style.display = !S.tools[type] && storedTool(type) ? "none" : "";
         var tip = toolTip(type);
         el.title = tip.title + " — " + tip.text;
         el.setAttribute("aria-label", el.title);
@@ -255,16 +268,18 @@
       if (TOOLS[type]) {
         var t = TOOLS[type];
         var owned = !!S.tools[type];
+        var stored = storedTool(type);
         var equipped = owned && S.tools.equipped === type;
         return {
-          name: t.label, count: owned ? "1" : "0", owned: owned,
+          name: t.label, count: owned ? "1" : String(stored), owned: owned,
           desc: t.desc + (owned
             ? (equipped ? " — gerade ausgerüstet."
               : S.tools.stowed === type ? " — im Wasser weggesteckt, wird an Land wieder ausgerüstet."
               : " — am Werkzeuggürtel.")
+            : stored ? " — liegt im Schrank oder in einer Truhe und ist nicht am Gürtel. Dort entnehmen, dann hast du es wieder dabei."
             : " — noch nicht hergestellt. Kosten: " + costText(t.cost) + "."),
-          action: owned ? (equipped ? "Ausgerüstet" : "Ausrüsten") : "Herstellen",
-          actionKind: owned ? (equipped ? "none" : "equip") : "craftTool"
+          action: owned ? (equipped ? "Ausgerüstet" : "Ausrüsten") : stored ? "Im Schrank / in der Truhe" : "Herstellen",
+          actionKind: owned ? (equipped ? "none" : "equip") : stored ? "none" : "craftTool"
         };
       }
       var item = ITEMS[type];
@@ -272,7 +287,9 @@
         "smokedFish", "smokedMeat", "smokedCrab", "saltedFish", "saltedMeat", "frog",
         "porcini", "chanterelle", "parasol", "russula"].indexOf(type) >= 0;
       var desc;
-      if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Am Lagerfeuer kannst du ihn grillen oder in der Pfanne braten. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
+      if (type === "butterfly") desc = "Auf einer Blumenwiese mit dem Kescher gefangen — am leichtesten, wenn er auf einer Blüte sitzt. Ein Sammelstück, kein Essen: Im Inventar kannst du ihn wieder freilassen, dann flattert er davon. Im Schrank einlagerbar.";
+      else if (type === "worm") desc = "Auf einer Wiese mit der Schaufel (oder der Handschaufel) ausgegraben. Angelköder: Beim Auswerfen hängt er automatisch am Haken, und der Fisch, der beißt, frisst ihn. Ohne Regenwurm beißt kein Fisch — grabe also erst auf der Wiese, dann angle am Ufer und hole beim Biss mit E ein. Im Schrank einlagerbar.";
+      else if (type === "fish") desc = "Frisch gefangen. Essen gegen Hunger — am besten dort angeln, wo du Fische im Wasser siehst. Am Lagerfeuer kannst du ihn grillen oder in der Pfanne braten. Im Räucherofen wird daraus besonders sättigender geräucherter Fisch. Im Schrank einlagerbar.";
       else if (type === "crab") desc = "Am Strand oder im Flachwasser gefangen. Essen gegen Hunger — am Lagerfeuer gegrillt oder gebraten macht er satter, im Räucherofen wird daraus besonders sättigender geräucherter Krebs. Im Schrank einlagerbar.";
       else if (type === "frog") desc = "Mit dem Kescher am ruhigen Ufer gefangen, wo Seerosen wachsen. Froschschenkel stillen etwas Hunger, am Lagerfeuer gegrillt oder gebraten mehr. Im Schrank einlagerbar.";
       else if (type === "starfish") desc = "Am Strand oder tauchend am Meeresgrund gefunden. Ein hübsches Fundstück — im Schrank einlagerbar.";
@@ -324,8 +341,8 @@
       return {
         name: item.plural, count: String(S.inv[type] || 0), owned: true,
         desc: desc,
-        action: food ? "Essen" : type === "ladder" ? (S.inv.ladder > 0 ? "Anlehnen" : "Herstellen") : type === "rope" ? "Herstellen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "pan" ? (S.inv.pan > 0 ? "" : "Zur Schmiede") : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
-        actionKind: food ? "eat" : type === "ladder" ? (S.inv.ladder > 0 ? "leanLadder" : "craftTrap") : type === "rope" ? "craftTrap" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "pan" && !(S.inv.pan > 0) ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
+        action: type === "butterfly" ? (S.inv.butterfly > 0 ? "Freilassen" : "") : food ? "Essen" : type === "ladder" ? (S.inv.ladder > 0 ? "Anlehnen" : "Herstellen") : type === "rope" ? "Herstellen" : type === "brick" ? "Ziegel brennen" : type === "charcoal" ? "Holzkohle machen" : ["ironBar", "copperBar", "metalParts"].indexOf(type) >= 0 ? "Zur Schmiede" : type === "pan" ? (S.inv.pan > 0 ? "" : "Zur Schmiede") : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "Auslegen" : "Herstellen") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "Im Flachwasser auslegen" : "Herstellen") : type === "salt" ? "Fisch / Fleisch salzen" : type === "torch" ? (S.inv.torch > 0 ? "Anzünden (T)" : "Herstellen") : type === "arrow" ? "Pfeile herstellen" : (type === "flyAgaric" ? "Nicht essen — giftig!" : ""),
+        actionKind: type === "butterfly" ? (S.inv.butterfly > 0 ? "releaseButterfly" : "none") : food ? "eat" : type === "ladder" ? (S.inv.ladder > 0 ? "leanLadder" : "craftTrap") : type === "rope" ? "craftTrap" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "pan" && !(S.inv.pan > 0) ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
       };
     }
     function refreshInventoryPanel(force) {
@@ -398,6 +415,7 @@
       initAudio();
       var kind = invItemInfo(type).actionKind;
       if (kind === "eat") { game.gathering.eat(type); refreshInventoryPanel(true); }
+      else if (kind === "releaseButterfly") { game.dialogs.toggleInventory(false); game.gathering.releaseButterfly(); }
       else if (kind === "equip") { equipTool(type, true); refreshInventoryPanel(true); }
       else if (kind === "vessel") { game.drinking.vesselAction(); refreshInventoryPanel(true); }
       else if (kind === "layMat") { game.dialogs.toggleInventory(false); game.treeWork.layMat(); }

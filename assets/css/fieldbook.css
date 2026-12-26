@@ -119,6 +119,13 @@
 .book::after { background: url(../ui/book-wear.webp) 0 0 / 100% 100% no-repeat; }
 .book .slips { grid-area: 1 / 1 / 2 / 3; z-index: -2; padding-left: calc(30 * var(--u)); }
 .pageL, .pageR { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+/* The pages start below the slips but their boxes reach up over the
+   slips' lower half, which is tucked behind the book: without this,
+   only the part of a tab above the page box took clicks, roughly its
+   text. The pages themselves take no clicks, only what can be used
+   on them, so the whole visible tab flips the page. */
+.pageL, .pageR { pointer-events: none; }
+:is(.pageL, .pageR) :is(button, input, textarea, select, a, .dlgBody) { pointer-events: auto; }
 .pageL { grid-area: 2 / 1; padding-top: calc(68 * var(--u)); }
 .pageR { grid-area: 2 / 2; padding-top: calc(72 * var(--u)); }
 .book .dlgHead h2 { font-size: max(24px, calc(39 * var(--u))); }
@@ -154,8 +161,11 @@ body:is([data-dialog="build"], [data-dialog="inventory"]) :is(#toast, #warn) { p
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 440 58' preserveAspectRatio='none' fill='none' stroke='%238c2218' stroke-width='3' stroke-linecap='round'%3E%3Cpath vector-effect='non-scaling-stroke' d='M60 6C190-2 420-2 434 26S250 58 120 54 0 44 6 24 80 2 210 4'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
 }
 .lack { color: var(--red); }
-/* Things are drawn in brown ink here, in colour only in the HUD. */
-.dlg :is(.buildCard, #buildDrawing, .invSlot, #invDetail, .pitOption, .storageItem, .craftHead, .craftQueued) svg { filter: sepia(1) saturate(1.7) contrast(1.15) brightness(.6); }
+/* Things are drawn in brown ink here, in colour only in the HUD -
+   except the inventory: its grid and detail icons keep their real
+   colours, lifted a little so they stand out on the paper. */
+.dlg :is(.buildCard, #buildDrawing, .pitOption, .storageItem, .craftHead, .craftQueued) svg { filter: sepia(1) saturate(1.7) contrast(1.15) brightness(.6); }
+.dlg :is(.invSlot, #invDetail) svg { filter: saturate(1.5) contrast(1.1) brightness(1.04) drop-shadow(0 1px 1px rgba(36,26,18,.4)); }
 #buildDrawing {
   flex: 0 1 calc(206 * var(--u)); min-height: 0; display: grid; place-items: center; margin-right: calc(34 * var(--u)); border: 2px solid var(--ink); border-radius: var(--drawn); filter: url(#ink);
   background: repeating-linear-gradient(0deg, rgba(36,26,18,.2) 0 1px, transparent 1px 24px), repeating-linear-gradient(90deg, rgba(36,26,18,.2) 0 1px, transparent 1px 24px);
@@ -335,20 +345,25 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
 .loadTitle .typed, .menuTitle .typed { margin: 0; }
 #loadIsle { position: absolute; left: 24em; top: 2.6em; width: 37em; }
 .loadNote { position: absolute; left: 30.5em; top: 20.6em; margin: 0; font-size: 1.4em; color: var(--red); transform: rotate(-3deg); }
-/* Fixed rows for step, bar and percent: a longer step label, the
-   handwriting swapping in for its fallback, or a wider percent number
-   must never push the bar down or make it flicker while it fills. */
+/* Fixed rows and a fixed column for step, bar and percent: a longer
+   step label, the handwriting swapping in for its fallback, or a
+   wider percent number must never push the bar down, make it flicker
+   or change its width while it fills. The column is the container's
+   width (18.5em, 23em upright), never the label's: the label may
+   write past the bar, the bar itself always spans the column. */
 .loadWork {
   position: absolute; left: 4.6em; top: 24em; width: 18.5em;
   display: grid; row-gap: .3em;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: calc(1.15 * max(20px, 1.75em)) 1.5em calc(1.4 * max(16px, 1.05em));
 }
+.loadWork > * { min-width: 0; }
 #loadStep {
   width: max-content; max-width: none; height: 100%; min-height: 0; margin: 0;
   font-size: max(20px, 1.75em); line-height: 1.15; white-space: nowrap;
   transform: rotate(-1deg); transform-origin: 0 50%;
 }
-.loadBar { position: relative; height: 100%; }
+.loadBar { position: relative; width: 100%; min-width: 0; max-width: 100%; height: 100%; }
 .loadBar > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #loadFill { position: absolute; left: 0; top: 0; height: 100%; width: 0%; overflow: hidden; transition: width .3s ease; }
 #loadFill svg { display: block; height: 100%; width: auto; }

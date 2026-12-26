@@ -217,3 +217,18 @@ test("the game applies every world field it sends", () => {
   /* Every tool is shown in the hand of the others. */
   for (const tool of toolOrder) assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, tool }).tool, tool);
 });
+
+test("Esc closes the multiplayer dialog wherever the focus sits", () => {
+  const fs = require("node:fs");
+  const session = fs.readFileSync(__dirname + "/../assets/js/multiplayer-session.js", "utf8");
+  const handler = session.slice(session.indexOf('document.addEventListener("keydown"'));
+  /* No input-field restriction: a button, the chat, the code field or
+     no focus at all all close it, and the game behind stays untouched. */
+  assert.match(handler, /e\.key === "Escape" && mpEl\("mpOverlay"\)\.classList\.contains\("open"\)\) \{\s*e\.stopPropagation\(\);\s*mpClose\(\);/);
+  assert.doesNotMatch(handler.slice(0, handler.indexOf("});")), /tagName/);
+  /* Closing leaves no focus in the hidden dialog, or typed keys would
+     keep landing in the chat field instead of the game. */
+  const close = session.slice(session.indexOf("function mpClose()"),
+    session.indexOf("function mpPeerError"));
+  assert.match(close, /mpOverlay"\)\.contains\(active\)\) active\.blur\(\)/);
+});

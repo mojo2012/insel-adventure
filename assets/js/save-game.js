@@ -63,13 +63,11 @@
           depleted.push([i, Math.ceil(nodes[i].timer)]);
         }
       }
-      /* Whoever sits on a bed is found next to it later, not stuck inside. */
-      var at = game.resting.standingPlace();
       var data = {
         v: saveRepository.version,
         savedAt: Date.now(),
         islandSize: config.islandSize,
-        px: r2(at.x), py: r2(S.py), pz: r2(at.z), torch: Math.round(S.torch || 0),
+        px: r2(S.px), py: r2(S.py), pz: r2(S.pz), torch: Math.round(S.torch || 0),
         face: r3(S.face), yaw: r3(S.yaw), pitch: r3(game.ownEyes.on ? game.ownEyes.pitch : S.pitch),
         eyes: game.ownEyes.wanted ? 1 : 0,
         health: r1(S.health), hunger: r1(S.hunger),
@@ -282,7 +280,9 @@
       InselAdventure.StarterKit.migrateTool(S, "net", !!d.netKit);
       InselAdventure.StarterKit.migratePan(S, !!d.panKit);
       if (S.tools.equipped !== "hand" && !S.tools[S.tools.equipped]) {
-        S.tools.equipped = S.tools.axe ? "axe" : (S.tools.shovel ? "shovel" : "hammer");
+        /* The equipped tool may lie in a cabinet: fall back to the
+           first tool still on the belt, or the bare hand. */
+        S.tools.equipped = TOOL_ORDER.filter(function (type) { return S.tools[type]; })[0] || "hand";
       }
       if (S.tools.stowed && !S.tools[S.tools.stowed]) S.tools.stowed = null;
       /* Loaded in deep water (old save with a tool in hand, or a save made

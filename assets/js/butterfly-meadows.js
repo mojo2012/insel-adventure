@@ -317,8 +317,76 @@
       }
     }
 
+    /* ---------- Catching with the landing net ---------- */
+    var NET_REACH = 2.6, NET_HOOP = 1.25;
+    /** Within net height above the ground (resting and low ones best). */
+    function reachable(b) {
+      var y = b.g.position.y - groundH(b.g.position.x, b.g.position.z);
+      return y <= 2.6;
+    }
+    /** Closest butterfly the net could reach, or null. accept(x, z) may refuse a direction. */
+    function nearestButterfly(x, z, reach, accept) {
+      if (isNight()) return null;
+      var best = null, least = reach == null ? NET_REACH : reach;
+      butterflies.forEach(function (b) {
+        if (!b.home || !reachable(b)) return;
+        var d = Math.hypot(b.g.position.x - x, b.g.position.z - z);
+        if (d < least && (!accept || accept(b.g.position.x, b.g.position.z))) { best = b; least = d; }
+      });
+      return best ? { x: best.g.position.x, y: best.g.position.y, z: best.g.position.z, rest: best.rest > 0 } : null;
+    }
+    /** The net comes down at a place: true when a butterfly was under it.
+        The caught one leaves the pool; streaming fills the meadow again. */
+    function netButterfly(x, z) {
+      var spot = nearestButterfly(x, z, NET_HOOP);
+      if (!spot) return false;
+      var best = null, least = NET_HOOP;
+      butterflies.forEach(function (b) {
+        if (!b.home || !reachable(b)) return;
+        var d = Math.hypot(b.g.position.x - x, b.g.position.z - z);
+        if (d < least) { best = b; least = d; }
+      });
+      if (!best) return false;
+      best.home = null;
+      best.g.visible = false;
+      best.vel.set(0, 0, 0);
+      best.rest = 0;
+      return true;
+    }
+    /** A stroke that missed frightens everyone near: they flutter off. */
+    function startleButterflies(x, z, reach) {
+      butterflies.forEach(function (b) {
+        if (!b.home) return;
+        var dx = b.g.position.x - x, dz = b.g.position.z - z, d = Math.hypot(dx, dz);
+        if (d >= (reach || 4)) return;
+        b.rest = 0;
+        pickButterflyAnchor(b);
+        b.timer = 3 + meadowRng() * 4;
+        if (d > 0.01) b.vel.set(dx / d * 2.4, 1.1, dz / d * 2.4);
+      });
+    }
+    /** Let a collected one go here: it flutters off and stays around. */
+    function releaseButterfly(x, z) {
+      var idle = butterflies.filter(function (b) { return !b.home; });
+      var b = idle[0] || butterflies.slice().sort(function (a, c) {
+        return Math.hypot(c.g.position.x - x, c.g.position.z - z) -
+          Math.hypot(a.g.position.x - x, a.g.position.z - z);
+      })[0];
+      if (!b) return false;
+      b.home = { key: "released:" + Math.round(x) + "," + Math.round(z) + ":" + Math.round(meadowRng() * 1e6),
+        x: x, z: z, radius: 18, score: 1 };
+      b.g.position.set(x, groundH(x, z) + 1.3, z);
+      b.g.visible = !isNight();
+      b.vel.set(0, 0.8, 0);
+      b.rest = 0;
+      pickButterflyAnchor(b);
+      b.timer = 4 + meadowRng() * 4;
+      return true;
+    }
+
     return {
-      flowerHabitatAt, updateButterflies
+      flowerHabitatAt, updateButterflies, nearestButterfly, netButterfly,
+      startleButterflies, releaseButterfly, NET_REACH
     };
   }
 
