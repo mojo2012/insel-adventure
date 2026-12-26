@@ -19,35 +19,9 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
-  /* The cliff runs along the coast; a is the way along it in metres. */
-  var CLIFF = { theta: -2.80, half: 130, ledge: 21, top: 47, up: 95, down: 85 };
-  var VILLAGE = 0.80, SHIP = -2.99;   // directions from the middle of the island
-
-  /* Stilt huts of the village: x along the beach, z out to sea, turn, half
-     width, half depth, floor above ground, state, fixed floor height, no steps. */
-  var HUTS = [
-    [-11, -4, 0.35, 2.6, 2.0, 1.1, "good"], [10, -3, -0.4, 2.9, 2.2, 1.0, "open"], [-22, 6, 0.6, 2.4, 1.9, 1.2, "broken"],
-    [23, -1, -0.6, 2.5, 2.0, 1.1, "fallen"], [1, -16, 0, 3.6, 2.5, 1.2, "good"], [-31, -7, 0.5, 2.3, 1.8, 1.0, "fallen"],
-    [33, 11, -0.7, 2.5, 1.9, 1.3, "broken"], [13.2, 52.5, -1.5708, 2.7, 2.1, 0, "good", 1.45, true]
-  ];
-
-  /* The miners' settlement before the great mine: level from u0 to u1 and v0 to v1. */
-  var YARD = { u0: 16, u1: 98, v0: -34, v1: 32, fall: 0.018 };
-
-  /* The court of the temple of fire, before the stone face in the volcano. */
-  var COURT = { u0: 14, u1: 92, v0: -31, v1: 31, fall: 0.02 };
-
-  /* What the people of the sun left in the woods: point of the plan and form,
-     see forest-relics.js. Chosen on open spots under the trees. */
-  var FOREST = [
-    [684, 897, "head"], [-22, 803, "altar"], [241, 1502, "pointer"], [-573, 316, "pillars"], [-285, -998, "fallen"], [401, -198, "gate"],
-    [573, 2, "guardian"], [-98, -92, "stelae"], [396, 578, "snake"], [300, 217, "house"], [-493, -1221, "head"], [552, 1133, "altar"],
-    [1790, 457, "pointer"], [-78, 1392, "pillars"], [141, 397, "fallen"], [-1136, -1206, "gate"], [-898, -967, "guardian"], [339, -431, "house"],
-    [-900, 1231, "stelae"], [-219, 225, "snake"], [1095, 453, "head"], [584, 382, "altar"], [-313, 505, "pointer"], [-449, 1102, "guardian"],
-    [-538, 566, "fallen"], [350, -1224, "pillars"], [-758, 439, "stelae"], [-954, 522, "house"], [-1328, 1054, "snake"], [1632, 675, "gate"],
-    [129, -342, "head"], [-352, 754, "stelae"], [601, -470, "pointer"], [-1631, 490, "pillars"]
-  ];
-  /* Metres around each form that stay free. */
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.world)) require("./data/world.js");
+  var WORLD = InselAdventure.GameData.world, CLIFF = WORLD.cliff;   // a is the way along the cliff in metres
+  /* Metres around each form that stay free of what the people of the sun left, see forest-relics.js. */
   var RELIC_ROOM = { head: 4.4, pillars: 4.6, guardian: 4.2, stelae: 4.4, pointer: 3.8, gate: 5.6, snake: 5.4, altar: 4.6, fallen: 4.4, house: 5.4 };
 
   /** Height of the ledge along the cliff. */
@@ -58,23 +32,60 @@
     return CLIFF.ledge + wave;
   }
 
-  /* The ship lost in the storm: rock (angle from the start, way out to sea), its
-     distance from the rock and its turn; ashore: way along the coast, size. */
-  var LOST = { turn: 0.17, out: 330, away: 45, yaw: -0.42, ashore: [[-140, "camp"], [-46, "few"], [70, "few"]] };
-  /* Circles [x, z, radius] kept free of plants and stones. */
-  var CAMP = [[-25, -31, 6], [-8, -16, 7], [3, -24, 4.5], [14, -20, 8], [27, -25, 5], [-17, -21, 4], [-13.5, -24, 3], [33, -20, 2]], FEW = [[0, -19, 4.5]];
+  function facingSea(theta) { return Math.atan2(Math.cos(theta), Math.sin(theta)); }
 
-  var BALLOON = { at: [-29, 1007], out: 3.5 };
+  /* How the spot of a place is found: site(places, entry of data/world.js, how many of its
+     kind there are already) gives { x, z, out: where it faces, h: height }. */
+  var SITES = {
+    ledge: function (places, entry) {
+      var p = places.coastPoint(places.cliff, entry.along, entry.inland);
+      return { x: p.x, z: p.z, out: facingSea(p.theta), h: ledgeAt(entry.along) };
+    },
+    shore: function (places, entry) {
+      var p = places.coastPoint(places.shore(entry.from === "start" ? places.start() : entry.direction), entry.along || 0, entry.inland);
+      return { x: p.x, z: p.z, out: facingSea(p.theta), h: entry.height };
+    },
+    /** Facing the middle of the island. */
+    sight: function (places, entry) {
+      var p = places.model.landmarks.find(function (sight) { return sight.id === entry.sight; });
+      return { x: p.x, z: p.z, out: Math.atan2(-p.x, -p.z), h: places.level(p.x, p.z, 30) };
+    },
+    ridge: function (places, entry) {
+      var p = places.ridge(entry.at[0], entry.at[1], entry.search);
+      return { x: p.x, z: p.z, out: p.out, h: places.level(p.x, p.z, 12) + 1 };
+    },
+    hillside: function (places, entry) { return places.hillside(entry.at[0], entry.at[1], entry.search); },
+    mountainFoot: function (places, entry) { return places.mountainFoot(entry.at[0], entry.at[1], entry.search); },
+    beside: function (places, entry) {
+      var p = places.find(entry.place)[0];
+      return { x: p.x, z: p.z, out: p.rot, h: p.h };
+    },
+    plan: function (places, entry, count) {
+      var at = places.model.place(entry.at[0], entry.at[1]), x = at[0], z = at[1];
+      var out = entry.turn != null ? entry.turn : entry.form === "pointer" ? places.toNearestGoal(x, z) : count * 2.4;
+      return { x: x, z: z, out: out, h: places.model.carvedHeightAt(x, z) };
+    },
+    /** On the lonely rock off the starting beach, see plan() in sea-rocks.js. */
+    offshore: function (places, entry) {
+      var theta = places.start() - entry.aside, r = places.model.coastRadius(theta) + entry.out, facing = facingSea(theta) + entry.yaw;
+      return { x: Math.cos(theta) * r - Math.cos(facing) * entry.away, z: Math.sin(theta) * r + Math.sin(facing) * entry.away, out: facing, h: 0 };
+    }
+  };
+  /* What a place keeps of its entry; the rest only helps to find the spot. */
+  var KEPT = ["room", "index", "clear", "spots", "flat", "fade", "face", "late", "deep", "wide", "crown", "range", "form"];
 
   class TerrainPlaces {
     constructor(model) {
       this.model = model;
       this.list = [];
-      this.cliff = { theta: CLIFF.theta, radius: model.coastRadius(CLIFF.theta) };
-      this.village = { theta: VILLAGE, radius: model.coastRadius(VILLAGE) };
+      this.cliff = this.shore(CLIFF.direction);
+      this.village = this.shore(WORLD.places.find(function (entry) { return entry.kind === "village"; }).direction);
       this.plan();
     }
 
+    /** The coast around a direction, to measure along it. */
+    shore(theta) { return { theta: theta, radius: this.model.coastRadius(theta) }; }
+    start() { return Math.atan2(this.model.spawn.z, this.model.spawn.x); }
     /** Point by way a along the coast and distance s from the sea. */
     coastPoint(frame, a, s) {
       var theta = frame.theta + a / frame.radius, r = this.model.coastRadius(theta) - s;
@@ -93,60 +104,23 @@
     find(kind) { return this.list.filter(function (p) { return p.kind === kind; }); }
 
     plan() {
-      var model = this.model, self = this, i, p;
-      /* Dwellings in the cliff, on the ledge. */
-      [[-96, "small"], [-46, "home"], [6, "hall"], [58, "small"], [100, "store"]].forEach(function (d, n) {
-        p = self.coastPoint(self.cliff, d[0], 25);
-        self.add("cliffCave", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), ledgeAt(d[0]), { a: d[0], room: d[1], index: n, clear: 9 });
+      var self = this;
+      this.goals = [];
+      WORLD.places.forEach(function (entry) {
+        var count = self.find(entry.kind).length, at = SITES[entry.site](self, entry, count), extra = {};
+        KEPT.forEach(function (key) { if (key in entry) extra[key] = entry[key]; });
+        if (entry.site === "ledge") extra.a = entry.along;
+        if (entry.yard) extra.yard = WORLD.yards[entry.yard];
+        if (entry.kind === "relic") { extra.clear = RELIC_ROOM[entry.form]; extra.late = true; }
+        var place = self.add(entry.kind, at.x, at.z, at.out, at.h, extra);
+        place.id = entry.kind + (count || "");
+        if (entry.goal) self.goals.push(place);
       });
-      p = this.coastPoint(this.village, 0, 34);
-      this.add("village", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), 2.3, { clear: 62, spots: HUTS.map(function (h) { return [h[0], h[1], h[3] + 3.6]; }).concat([[0, 0, 7.5], [0, 14, 9], [2, 24, 8], [-15, 21, 7], [16, 20, 8], [-30, 28, 7], [34, 26, 5]]) });
-      p = this.coastPoint({ theta: SHIP, radius: model.coastRadius(SHIP) }, 0, -58);
-      this.add("ship", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), -5.2, { clear: 0 });
-      /* The temple stands where the old ruins are, the fortress on a ridge. */
-      p = model.landmarks[5];
-      this.add("temple", p.x, p.z, Math.atan2(-p.x, -p.z), this.level(p.x, p.z, 30), { clear: 52, flat: 38, fade: 100 });
-      p = this.ridge(-520, -640, 170);
-      this.add("fortress", p.x, p.z, p.out, this.level(p.x, p.z, 12) + 1, { clear: 36, flat: 25, fade: 52 });
-      [["mine", -930, 800], ["cave", -330, 1130], ["cave", -1000, -660], ["cave", 480, -640]].forEach(function (d, n) {
-        var at = self.hillside(d[1], d[2], 190);
-        self.add(d[0], at.x, at.z, at.out, at.h, { index: n, clear: 13, face: true });
-      });
-      p = this.mountainFoot(-642.4, 506.2, 8);
-      this.add("colliery", p.x, p.z, p.out, p.h, { clear: 13, face: true, late: true, deep: 108, wide: 46, crown: 13.5, yard: YARD, range: 150 });
-      this.add("settlement", p.x, p.z, p.out, p.h, { clear: 0, late: true, yard: YARD });
-      p = this.mountainFoot(520, -1002.4, 8);
-      this.add("firetemple", p.x, p.z, p.out, p.h, { clear: 13, face: true, late: true, deep: 120, wide: 34, crown: 15.5, yard: COURT, range: 162 });
-      this.add("firesite", p.x, p.z, p.out, p.h, { clear: 0, late: true, yard: COURT });
-      var goals = [this.find("temple")[0], p];
-      FOREST.forEach(function (d, n) {
-        var at = model.place(d[0], d[1]), x = at[0], z = at[1], out = n * 2.4;
-        if (d[2] === "pointer") {
-          /* These show the way to the nearest temple. */
-          var goal = goals.slice().sort(function (a, b) { return Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z); })[0];
-          out = Math.atan2(goal.x - x, goal.z - z);
-        }
-        self.add("relic", x, z, out, model.carvedHeightAt(x, z), { clear: RELIC_ROOM[d[2]], late: true, form: d[2] });
-      });
-      this.shipwreck();
-      /* A balloon in an old oak, in the woods north of the start, open to the widest gap. */
-      p = model.place(BALLOON.at[0], BALLOON.at[1]);
-      this.add("balloon", p[0], p[1], BALLOON.out, model.carvedHeightAt(p[0], p[1]), { late: true, form: "balloon", spots: [[0, 0, 7], [0, 7, 5.5], [0, 15, 5], [0, 22, 4]] });
-      for (i = 0; i < this.list.length; i++) this.list[i].id = this.list[i].kind + (this.find(this.list[i].kind).indexOf(this.list[i]) || "");
     }
-    /**
-     * The "Albatros" on the lonely rock off the starting beach (see plan()
-     * in sea-rocks.js), and what the sea carried to the shore: most of it in one
-     * place, a few things nearer to the start to lead the way.
-     */
-    shipwreck() {
-      var self = this, model = this.model, start = Math.atan2(model.spawn.z, model.spawn.x), theta = start - LOST.turn, r = model.coastRadius(theta) + LOST.out;
-      var facing = Math.atan2(Math.cos(theta), Math.sin(theta)) + LOST.yaw, x = Math.cos(theta) * r, z = Math.sin(theta) * r;
-      this.add("capsized", x - Math.cos(facing) * LOST.away, z + Math.sin(facing) * LOST.away, facing, 0, { clear: 0, late: true });
-      LOST.ashore.forEach(function (d) {
-        var p = self.coastPoint({ theta: start, radius: model.coastRadius(start) }, d[0], 0);
-        self.add("flotsam", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), 1, { late: true, form: d[1], spots: d[1] === "camp" ? CAMP : FEW });
-      });
+    /** Pointers show the way to the nearest temple. */
+    toNearestGoal(x, z) {
+      var goal = this.goals.slice().sort(function (a, b) { return Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z); })[0];
+      return Math.atan2(goal.x - x, goal.z - z);
     }
     level(x, z, r) {
       var sum = 0;
@@ -342,10 +316,7 @@
     }
   }
   TerrainPlaces.CLIFF = CLIFF;
-  TerrainPlaces.HUTS = HUTS;
-  TerrainPlaces.YARD = YARD;
-  TerrainPlaces.COURT = COURT;
-  TerrainPlaces.FOREST = FOREST;
+  TerrainPlaces.SITES = SITES;
 
   InselAdventure.TerrainPlaces = TerrainPlaces;
   if (typeof module !== "undefined" && module.exports) module.exports = { TerrainPlaces: TerrainPlaces };
