@@ -199,7 +199,7 @@
           var part = new Vector();
           node.push(live(part, function () { part.fromArray(holder.value, at); }));
         })(i * wide);
-      } else node = T.uniformArray(v, type);
+      } else node = T.uniformArray(v, type).setGroup(T.renderGroup);   // or things that do not move, like the ground, keep the first values
     } else if (/^vec/.test(type) && ArrayBuffer.isView(v)) {
       var whole = new THREE["Vector" + type.slice(-1)]();
       node = live(whole, function () { whole.fromArray(holder.value); });

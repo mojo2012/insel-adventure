@@ -319,7 +319,7 @@ function rockEnvironmentTexture() {
 
 /* Shared tree and rock parts with their textures (nature-models.js). */
 var photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
-var models = await IA.ModelStore.load(THREE);
+var [models, scenes] = await Promise.all([IA.ModelStore.load(THREE), IA.ModelStore.loadScenes()]);
 var nature = IA.NatureModels.create(THREE, renderer, {
   scans: photoScans,
   quality: atmosphere.quality,
@@ -646,7 +646,7 @@ var softSprite = waters.glowTexture(0.5, 0.55);
 
 /* Caves, mine, old buildings and what there is to find in them. */
 var places = IA.Places.create(THREE, {
-  terrain: terrain, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
+  terrain: terrain, scenes: scenes, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
   ground: groundH, doors: ground.doorUniform, reducedMotion: reducedMotion,
   tree: { geo: shapes.treeGeo, bark: shapes.treeTex.bark, leaves: nature.leafMaterial, wind: fading.addWind },
   wind: function () { return { blow: sky.weatherNow.blow || 0, x: sky.windDir.x, z: sky.windDir.z }; }
@@ -2297,6 +2297,7 @@ window.InselAdventureGame = {
   get state() { return S; },
   get cabinets() { return cabinets; },
   get buildingKinds() { return home.KINDS; },
+  get caves() { return places.caves; },
   get boulders() { return stones.boulders; },
   get hammerRocks() { return instancing.hammerRocks; },
   get inputMode() { return aiming.inputMode; },

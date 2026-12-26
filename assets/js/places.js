@@ -17,116 +17,28 @@
   var CaveField = InselAdventure.Interiors.CaveField, SolidBoxes = InselAdventure.Interiors.SolidBoxes, RelicLog = InselAdventure.RelicLog;
 
   var CAVES = ["", "crack", "tomb", "pool"];   // plan by index of the hidden caves
-  var PAINTINGS = { cliffCave2: ["voyage", [0, 2.3, -17.4], 0, 6.4, 3.2], cliffCave1: ["hands", [3.6, 1.7, -8.4], -Math.PI / 2, 4.2, 2.1], cave1: ["mountain", [-4.4, 1.0, -14], Math.PI / 2, 4.6, 2.3], cliffCave3: ["hunt", [3.6, 1.6, -7.6], -Math.PI / 2, 3.6, 1.8] };
   var CLAY = [0.36, 0.17, 0.09], CLAY2 = [0.42, 0.27, 0.15], GOLD = [0.95, 0.66, 0.22], WOOD = [0.62, 0.52, 0.42], DARK = [0.40, 0.33, 0.27];
 
-  /* ---------- Furnishing; floor(x, z) is the ground in the cave's frame ---------- */
-  function sleepingPlace(kit, floor, x, z, rot) {
-    var c = Math.cos(rot), s = Math.sin(rot), y = floor(x, z), i;
-    for (i = 0; i < 6; i++) { var d = (i - 2.5) * 0.36; kit.block(x + s * d, y + 0.12, z + c * d, 0.50, 0.16, 0.18, rot, 0.05, { mat: "rock", wild: 0.25, tone: 0.8 }); }
-    /* Mat of reeds, rolled out and half rotten. */
-    for (i = 0; i < 9; i++) { var o = (i - 4) * 0.10, l = 0.95 - kit.r() * 0.25; kit.of("wood").beam([x + c * o - s * l, y + 0.31, z - s * o - c * l], [x + c * o + s * l, y + 0.31, z - s * o + c * l], 0.095, 0.025, [0.85, 0.72, 0.42], 0.1); }
-  }
-  function potCorner(kit, floor, x, z, count) {
-    for (var i = 0; i < count; i++) {
-      var a = i * 2.4 + kit.r(), d = 0.25 + 0.28 * Math.sqrt(i) * 1.3, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, fallen = i === 2;
-      kit.pot(px, floor(px, pz) + (fallen ? 0.22 : -0.02), pz, 0.75 + kit.r() * 0.6, i % 2 ? CLAY : CLAY2, { tilt: fallen ? 1.45 : 0, broken: i % 3 === 1 });
-    }
-  }
-  function shelf(kit, floor, x, z, rot) {
-    var y = floor(x, z), c = Math.cos(rot), s = Math.sin(rot), wood = kit.of("wood");
-    [-0.8, 0.8].forEach(function (d) { wood.beam([x + c * d, y - 0.05, z - s * d], [x + c * d, y + 1.35, z - s * d], 0.09, 0.09, DARK); });
-    [0.45, 0.95, 1.3].forEach(function (h, i) { wood.beam([x - c * 0.95, y + h, z + s * 0.95], [x + c * 0.95, y + h + (i === 2 ? -0.16 : 0), z - s * 0.95], 0.30, 0.04, WOOD); });
-    kit.pot(x + c * 0.4, y + 0.98, z - s * 0.4, 0.42, CLAY); kit.pot(x - c * 0.3, y + 0.48, z + s * 0.3, 0.5, CLAY2); kit.skull(x - c * 0.35, y + 0.97, z + s * 0.35, rot + 0.3, 0.09);
-  }
+  /* ---------- Furnishing of what has no scene file; floor(x, z) is the ground in the cave's frame ---------- */
   function rubble(kit, floor, x, z, radius, count, big) {
     for (var i = 0; i < count; i++) {
       var a = kit.r() * 6.28, d = Math.sqrt(kit.r()) * radius, s = (0.08 + kit.r() * kit.r() * 0.35) * (big || 1), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
       kit.block(px, floor(px, pz) + s * 0.45, pz, s, s * 0.7, s * 0.85, kit.r() * 3, s * 0.3, { mat: "rock", wild: 0.7, tone: 0.9 });
     }
   }
-  /** Stone set of a door with a lintel, a little out of true. */
-  function doorway(kit, floor, half, height, z) {
-    [-1, 1].forEach(function (side) {
-      for (var i = 0; i < 4; i++) kit.block(side * (half + 0.12 - i * 0.05), floor(side * half, z) + (i + 0.5) * height / 4, z, 0.26, height / 8, 0.28, 0, 0.04, { wild: 0.10 });
-    });
-    kit.block(0, floor(0, z) + height + 0.17, z, half + 0.55, 0.19, 0.30, 0, 0.05, { wild: 0.06 });
-  }
-
   var FURNISH = {
-    small: function (kit, f) {
-      sleepingPlace(kit, f, -1.9, -8.2, 0.2); kit.hearth(0.5, f(0.5, -6.6), -6.6, 0.42); potCorner(kit, f, 2.2, -8.9, 4); rubble(kit, f, 0, -7.5, 2.8, 14, 0.4);
-    },
-    store: function (kit, f) {
-      potCorner(kit, f, 1.0, -7.6, 5); potCorner(kit, f, -2.0, -11.8, 6); shelf(kit, f, -2.6, -7.0, Math.PI / 2 + 0.1); rubble(kit, f, -1, -8, 2.4, 10, 0.4);
-    },
-    home: function (kit, f) {
-      doorway(kit, f, 1.05, 2.1, -1.6);
-      sleepingPlace(kit, f, -8.2, -13.2, 1.2); sleepingPlace(kit, f, -6.4, -14.5, 1.5); kit.hearth(-0.4, f(-0.4, -8.4), -8.4, 0.55);
-      potCorner(kit, f, -2.5, -9.6, 5); shelf(kit, f, 0.4, -10.8, 0.05);
-      [[1.0, -7.5], [0.4, -9.6], [-1.6, -7.2]].forEach(function (p) { kit.block(p[0], f(p[0], p[1]) + 0.16, p[1], 0.30, 0.20, 0.26, p[0], 0.08, { mat: "rock", wild: 0.3 }); });
-      rubble(kit, f, 0, -8, 3.4, 12, 0.4);
-    },
-    hall: function (kit, f) {
-      doorway(kit, f, 1.75, 2.8, -1.8);
-      /* Meeting place: seats of stone around a great fire. */
-      kit.hearth(0, f(0, -11.4), -11.4, 0.85);
-      for (var i = 0; i < 9; i++) { var a = i / 9 * 6.283 + 0.35, x = Math.cos(a) * 2.7, z = -11.4 + Math.sin(a) * 2.7; if (z < -9.4 || Math.abs(x) > 1.4) kit.block(x, f(x, z) + 0.2, z, 0.52, 0.24, 0.30, Math.PI / 2 - a, 0.07, { wild: 0.16 }); }
-      [-1, 1].forEach(function (side) {
-        kit.block(side * 4.1, f(side * 4.1, -14.6) + 0.9, -14.6, 0.42, 1.0, 0.34, side * 0.5, 0.06, { wild: 0.08 });
-        kit.relief(side * 4.1 - side * 0.17 * 1, f(side * 4.1, -14.6) + 1.0, -14.6 + 0.36, 0.7, 1.4, -side * 0.02, 1);
-      });
-      potCorner(kit, f, -3.8, -9.0, 5); sleepingPlace(kit, f, 1.6, -23.6, 0.4); potCorner(kit, f, 4.6, -21.4, 4); rubble(kit, f, 0, -12, 4.6, 16, 0.45);
-    },
-    crack: function (kit, f, field) {
-      dripstones(kit, field, [0, -27.5], 5.4, 26);
-      /* One who did not find the way out. */
-      kit.skull(1.5, f(1.5, -30.0), -30.0, 0.4, 0.105); kit.bone([1.0, f(1, -30) + 0.05, -30.2], [0.5, f(0.5, -30) + 0.05, -30.6], 0.02); kit.bone([1.3, f(1.3, -30.6) + 0.05, -30.5], [0.8, f(0.8, -31) + 0.05, -31.0], 0.02);
-      for (var i = 0; i < 6; i++) kit.bone([1.15 - i * 0.09, f(1, -30.3) + 0.05, -30.25 - i * 0.04], [1.35 - i * 0.09, f(1, -30.3) + 0.14, -30.5 - i * 0.04], 0.010);
-      kit.of("wood").beam([0.1, f(0.1, -29.5) + 0.05, -29.4], [0.7, f(0.7, -29.1) + 0.05, -29.1], 0.05, 0.05, [0.2, 0.16, 0.13]);
-      kit.block(-8.4, f(-8.4, -34.6) + 0.3, -34.6, 0.55, 0.42, 0.45, 0.3, 0.07, { wild: 0.1 });
-      kit.relief(-8.26, f(-8.4, -34.6) + 0.32, -34.13, 0.72, 0.5, 0.3, 1);
-      kit.pot(-9.6, f(-9.6, -34) - 0.02, -34.0, 1.0, CLAY); kit.pot(-7.0, f(-7, -35.4) - 0.02, -35.4, 0.8, CLAY2, { broken: true });
-      [[2.4, -8.4], [2.2, -12.8], [-7.4, -30.6], [2.6, -24.2], [-9.0, -36.0]].forEach(function (p) { glow(kit, field, p[0], p[1]); });
-    },
-    tomb: function (kit, f, field) {
-      doorway(kit, f, 1.0, 2.05, -18.2);
-      /* Grave of a ruler: slab on carved blocks, gifts around it. */
-      var y = f(0, -29.4), i;
-      for (i = -1; i <= 1; i++) kit.block(i * 0.95, y + 0.36, -29.6, 0.47, 0.42, 0.72, 0, 0.05, { wild: 0.04 });
-      kit.block(0, y + 0.88, -29.6, 1.65, 0.13, 0.92, 0.02, 0.05, { wild: 0.03 });
-      for (i = -1; i <= 1; i++) kit.relief(i * 0.95, y + 0.38, -28.86, 0.8, 0.66, 0, 1);
-      kit.skull(-0.95, y + 1.0, -29.7, 0.3, 0.115);
-      [[-3.2, -27.4], [3.1, -28.2], [2.9, -26.0], [-3.0, -29.6]].forEach(function (p, k) { kit.pot(p[0], f(p[0], p[1]) - 0.02, p[1], 1.1 + 0.2 * (k % 2), k % 2 ? CLAY : CLAY2, { broken: k === 2 }); });
-      for (i = 0; i < 26; i++) { var a = kit.r() * 6.28, d = 1.9 + kit.r() * 0.7, x = Math.cos(a) * d, z = -29.4 + Math.sin(a) * d * 0.8; if (kit.r() < 0.5) kit.pot(x, f(x, z), z, 0.10, GOLD, { mat: "gold", bands: false, tilt: kit.r() }); }
-      [-1, 1].forEach(function (side) { /* Guardians by the inner door. */
-        var gx = -1 + side * 2.0, gz = -16.4, gy = f(gx, gz);
-        kit.block(gx, gy + 0.6, gz, 0.36, 0.65, 0.30, side * 0.2, 0.08, { wild: 0.08 }); kit.block(gx, gy + 1.52, gz + 0.03, 0.30, 0.30, 0.29, side * 0.2, 0.09, { wild: 0.08 });
-        kit.block(gx, gy + 1.88, gz, 0.40, 0.10, 0.34, side * 0.2, 0.04); kit.relief(gx - side * 0.06, gy + 0.65, gz + 0.33, 0.6, 1.0, side * 0.2, 1); kit.relief(gx - side * 0.06, gy + 1.52, gz + 0.35, 0.5, 0.5, side * 0.2, 1);
-      });
-      rubble(kit, f, -1, -13, 3.2, 14, 0.5); glow(kit, field, 2.2, -5.6); glow(kit, field, -4.0, -12.0);
-    },
-    pool: function (kit, f, field) {
-      dripstones(kit, field, [0, -26], 6.4, 30);
-      [[-5.4, -21.5], [5.8, -28.6], [-5.6, -29.8], [3.2, -32.0], [6.2, -24.6]].forEach(function (p, i) { kit.crystal(p[0], f(p[0], p[1]), p[1], 0.7 + 0.5 * (i % 3) * 0.6, "shimmer", i % 2 ? [0.30, 0.50, 0.42] : [0.40, 0.46, 0.44]); });
-      potCorner(kit, f, -4.4, -23.0, 4);
-      kit.block(-5.2, f(-5.2, -24.6) + 0.22, -24.6, 0.5, 0.30, 0.42, 0.5, 0.08, { wild: 0.14 });
-      glow(kit, field, 3.4, -9.4); glow(kit, field, 6.0, -17.2);
-    },
     mine: function (kit, f, field) {
       var wood = kit.of("wood"), iron = kit.of("iron"), i, z;
-      function frame(x, z, half, h, rot, broken) {
+      function frame(x, z, half, h, rot) {
         var c = Math.cos(rot), s = Math.sin(rot), y = f(x, z);
         [-1, 1].forEach(function (d) { wood.beam([x + c * half * d * 1.05, y - 0.1, z - s * half * d * 1.05], [x + c * half * d * 0.9, y + h, z - s * half * d * 0.9], 0.24, 0.24, [0.46, 0.38, 0.31]); });
-        if (broken) wood.beam([x - c * half, y + h, z + s * half], [x + c * half * 0.3, y + h * 0.35, z - s * half * 0.3], 0.26, 0.24, [0.42, 0.34, 0.28], 0.4);
-        else wood.beam([x - c * (half + 0.25), y + h + 0.1, z + s * (half + 0.25)], [x + c * (half + 0.25), y + h + 0.1, z - s * (half + 0.25)], 0.27, 0.26, [0.44, 0.36, 0.30]);
+        wood.beam([x - c * (half + 0.25), y + h + 0.1, z + s * (half + 0.25)], [x + c * (half + 0.25), y + h + 0.1, z - s * (half + 0.25)], 0.27, 0.26, [0.44, 0.36, 0.30]);
       }
-      /* Portal with boards and the warning. */
+      /* Portal roofed with boards, the warning (relics.js) on its post; nothing hangs in the way. */
       frame(0, 1.0, 1.6, 2.75, 0); frame(0, -0.6, 1.55, 2.7, 0);
       for (i = 0; i < 5; i++) wood.beam([-1.75, f(0, 0.6) + 2.98, 1.2 - i * 0.42], [1.75, f(0, 0.6) + 2.98 + (kit.r() - 0.5) * 0.05, 1.2 - i * 0.42], 0.36, 0.05, [0.58, 0.49, 0.40]);
-      wood.beam([-1.6, f(0, 1.2) + 2.25, 1.18], [0.4, f(0, 1.2) + 1.6, 1.2], 0.20, 0.04, [0.6, 0.5, 0.4], 0.3);
-      wood.beam([0.7, f(0, 1.2) + 1.42, 1.2], [1.75, f(0, 1.2) + 1.38, 1.2], 0.5, 0.05, [0.82, 0.74, 0.6]);
-      [-3.6, -7.2, -10.8, -17.6, -21.2].forEach(function (z, k) { frame(z < -14 ? (z + 14) / -12 : 0, z, 1.42, 2.5, 0, k === 3); });
+      wood.beam([1.40, f(0, 1.2) + 1.42, 1.15], [1.98, f(0, 1.2) + 1.38, 1.15], 0.05, 0.40, [0.82, 0.74, 0.6]);
+      [-3.6, -7.2, -10.8, -17.6, -21.2].forEach(function (z) { frame(z < -14 ? (z + 14) / -12 : 0, z, 1.42, 2.5, 0); });
       frame(-3.6, -17.1, 1.2, 2.25, 0.86); frame(1.9, -27.4, 1.2, 2.2, -0.98); frame(1, -31.6, 1.7, 2.7, 0);
       /* Track: sleepers and iron rails. */
       function center(z) { return z < -14 ? Math.min(1, (z + 14) / -12) : 0; }
@@ -153,29 +65,6 @@
   function wallZ(field, x, y, z) {
     for (var i = 0; i < 80 && field.wallLocal(x, y, z) < 0; i++) z -= 0.08;
     return z;
-  }
-  function dripstones(kit, field, middle, radius, count) {
-    for (var i = 0; i < count; i++) {
-      var a = kit.r() * 6.28, d = radius * Math.sqrt(kit.r()), x = middle[0] + Math.cos(a) * d, z = middle[1] + Math.sin(a) * d, low = field.floorLocal(x, z), y = low + 1;
-      if (field.wallLocal(x, y, z) > -0.5) continue;
-      while (field.wallLocal(x, y, z) < 0 && y < low + 9) y += 0.12;
-      var room = y - low, len = 0.4 + kit.r() * room * 0.35;
-      kit.dripstone(x, y + 0.12, z, 0.10 + len * 0.10, -len);
-      if (kit.r() < 0.5 && d > radius * 0.55 && field.probe(x, 1, z)) { var h = 0.35 + kit.r() * room * 0.25; kit.dripstone(x, low - 0.05, z, 0.16 + h * 0.13, h); if (h > 0.6) field.obstacles.push([x, z, 0.16 + h * 0.10]); }
-    }
-  }
-  function glow(kit, field, x, z) {
-    /* Fungi on the foot of the wall: brown caps with a faint green shine, mostly from the gills. */
-    var y = field.floorLocal(x, z);
-    for (var i = 0; i < 9; i++) {
-      var a = kit.r() * 6.28, d = kit.r() * 0.45, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, h = 0.06 + kit.r() * 0.14, w = h * (0.42 + 0.12 * Math.sin(a * 5));
-      if (field.wallLocal(px, y + 0.3, pz) > 0.1) continue;
-      var s = h * 0.09 + 0.003, t = 0.85 + 0.25 * Math.sin(a * 7), tilt = 0.16 * Math.sin(a * 3), turn = kit.r() * 6.28;
-      var piece = function (mat, tint, profile) { kit.pot(px, y - 0.01, pz, 1, tint, { mat: mat, bands: false, tilt: tilt, turn: turn, profile: profile }); };
-      piece("clay", [0.50 * t, 0.46 * t, 0.34 * t], [[s * 1.5, 0], [s, h * 0.25], [s * 0.85, h * 0.8]]);
-      piece("gills", [0.34 * t, 0.38 * t, 0.24 * t], [[s * 0.8, h * 0.80], [w * 0.6, h * 0.75], [w * 0.97, h * 0.69]]);
-      piece("fungus", [0.30 * t, 0.20 * t, 0.11 * t], [[w * 0.97, h * 0.69], [w, h * 0.72], [w * 0.86, h * 0.86], [w * 0.52, h * 0.98], [w * 0.2, h * 1.03], [0.001, h * 1.04]]);
-    }
   }
   function cart(kit, x, y, z, rot, full) {
     var c = Math.cos(rot), s = Math.sin(rot), wood = kit.of("wood"), iron = kit.of("iron"), i;
@@ -263,7 +152,7 @@
 
   /* ---------- The whole ---------- */
   /**
-   * o: { terrain, nature, sandMap, mossTop, quality, ground(x, z),
+   * o: { terrain, scenes (files of assets/scenes by place), nature, sandMap, mossTop, quality, ground(x, z),
    * shrubGeometry, doors (uniform for the ground shader),
    * tree: { geo, bark, leaves(colour), wind(material, strength, height) },
    * wind(): { blow, x, z } strength and direction right now }.
@@ -302,14 +191,12 @@
       root.updateMatrixWorld(true);
       root.visible = false;
       group.add(root);
-      caves.push({ place: place, field: field, root: root, seed: 9000 + caves.length * 31, built: false });
-      var inner = field.toWorld(0, -6), outer = field.toWorld(0, 5.4);
-      doors.push([inner.x, inner.z, outer.x, outer.z, place.h, field.door.r, field.door.r + (3.4 - field.door.r) * 0.55, 0.62]);
-      (field.plan.windows || []).forEach(function (w) {
-        /* As far as the cut cliff reaches; the rest is open air. */
-        var t = (5.4 - w[0][0]) / (w[1][0] - w[0][0]);
-        inner = field.toWorld(w[0][1], w[0][0]); outer = field.toWorld(w[0][1] + (w[1][1] - w[0][1]) * t, 5.4);
-        doors.push([inner.x, inner.z, outer.x, outer.z, place.h + w[0][2], w[0][3], w[0][3] + (w[1][3] - w[0][3]) * t, 0]);
+      var scene = o.scenes[place.id] ? InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats) : null;
+      if (scene) field.obstacles = scene.obstacles;
+      caves.push({ place: place, field: field, root: root, scene: scene, seed: 9000 + caves.length * 31, built: false });
+      field.openings().forEach(function (o) {
+        var inner = field.toWorld(o.from[0], o.from[1]), outer = field.toWorld(o.to[0], o.to[1]);
+        doors.push([inner.x, inner.z, outer.x, outer.z, place.h + o.sill, o.r0, o.r1, o.flare]);
       });
     });
 
@@ -319,9 +206,10 @@
       mesh.castShadow = mesh.receiveShadow = true;
       cave.root.add(mesh);
       var inside = cave.inside = new THREE.Group(), kit = new Parts.Kit(THREE, mats, cave.seed), f = function (x, z) { return cave.field.floorLocal(x, z); };
-      FURNISH[cave.field.planName](kit, f, cave.field);
-      var picture = PAINTINGS[cave.place.id];
-      if (picture) inside.add(Parts.decal(THREE, geometry, picture[1], picture[2], picture[3], picture[4], Parts.paintingMaterial(THREE, picture[0])));
+      if (cave.scene) {
+        inside.add(cave.scene.group);
+        cave.scene.paintings.forEach(function (p) { inside.add(Parts.decal(THREE, geometry, p.at, p.rot, p.width, p.height, Parts.paintingMaterial(THREE, p.picture))); });
+      } else FURNISH[cave.field.planName](kit, f, cave.field);
       if (cave.place.kind === "colliery") buildMine(cave, kit, f);
       kit.finish(inside);
       inside.traverse(function (m) { m.castShadow = false; });
@@ -395,15 +283,17 @@
       var site = sites.filter(function (s) { return s.place.id === relic.place; })[0];
       if (!cave && !site) return;
       if (site) cave = { place: { h: site.base, rot: site.place.rot }, field: { toWorld: site.world, floorLocal: site.ground } };
-      var at = relic.spot ? site.spots[relic.spot] : relic.ship ? site.frame(relic.ship) : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 && !relic.floor ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
-      var lift = { disc1: 0.72, disc2: 1.01, minebook: 0.82, bowl: 0.52 }[relic.id] || 0;
+      /* Where the file of the place has it, else where the list of finds says. */
+      var drawn = cave.scene && cave.scene.finds[relic.id];
+      var at = drawn ? [drawn.x, drawn.y, drawn.z] : relic.spot ? site.spots[relic.spot] : relic.ship ? site.frame(relic.ship) : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 && !relic.floor ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
+      var lift = { minebook: 0.82 }[relic.id] || 0;
       var find = { relic: relic, x: world.x, y: cave.place.h + y + lift, z: world.z, mesh: null };
       if (relic.model) {
         var kit = new Parts.Kit(THREE, mats, 7000 + i);
         MODELS[relic.model](kit);
         find.mesh = kit.finish(new THREE.Group());
         find.mesh.position.set(find.x, find.y, find.z);
-        find.mesh.rotation.y = cave.place.rot;
+        find.mesh.rotation.y = cave.place.rot + (drawn ? drawn.rot : 0);
         find.mesh.visible = false;
         group.add(find.mesh);
       }

@@ -97,17 +97,30 @@
     }
   }
 
+  /** Resolves to the packed files { name: base64 } as Three.js scenes { name: scene }. */
+  function parse(data) {
+    var loader = new InselAdventure.GLTFLoader(), scenes = {};
+    return Promise.all(Object.keys(data).map(function (name) {
+      return loader.parseAsync(bytesOf(data[name]), "").then(function (gltf) { scenes[name] = gltf.scene; });
+    })).then(function () { return scenes; });
+  }
   /** Resolves to the store with every model of assets/models. */
   function load(THREE) {
-    var store = new ModelStore(THREE), data = InselAdventure.ModelData || {}, loader = new InselAdventure.GLTFLoader();
-    return Promise.all(Object.keys(data).map(function (name) {
-      return loader.parseAsync(bytesOf(data[name]), "").then(function (gltf) { store.add(name, gltf.scene); });
-    })).then(function () {
-      InselAdventure.ModelData = null;
+    var data = InselAdventure.ModelData || {};
+    InselAdventure.ModelData = null;
+    return parse(data).then(function (scenes) {
+      var store = new ModelStore(THREE);
+      Object.keys(scenes).forEach(function (name) { store.add(name, scenes[name]); });
       return store;
     });
   }
+  /** Resolves to the furnished places of assets/scenes, see place-scenes.js. */
+  function loadScenes() {
+    var data = InselAdventure.SceneData || {};
+    InselAdventure.SceneData = null;
+    return parse(data);
+  }
 
-  InselAdventure.ModelStore = { load: load };
+  InselAdventure.ModelStore = { load: load, loadScenes: loadScenes };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.ModelStore;
 })(typeof window !== "undefined" ? window : globalThis);

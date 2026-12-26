@@ -10,7 +10,7 @@ file=assets/js/build-info.js
   echo "(window.InselBuilds = window.InselBuilds || []).push({ number: $number, time: \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\" });"
 } > "$file"
 git add "$file"
-# The models as the page loads them, when one of them is committed.
-if command -v node > /dev/null && git diff --cached --name-only | grep -q "^assets/models/[^/]*\.glb$"; then
-  node tools/models/pack.js > /dev/null && git add assets/models/models.js
+# Models and scenes as the page loads them, when one of them is committed.
+if command -v node > /dev/null && git diff --cached --name-only | grep -q "^assets/\(models\|scenes\)/[^/]*\.glb$"; then
+  node tools/models/pack.js > /dev/null && git add assets/models/models.js assets/scenes/scenes.js
 fi
