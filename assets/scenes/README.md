@@ -11,8 +11,9 @@ goes in towards +y.
 | `cave` | The cave with the narrow way down |
 | `cave1` | The tomb |
 | `cave2` | The cave with the pool |
+| `mine` | The old mine with track and carts |
 
-Mine, great mine, temples, ship and village are still drawn by code.
+The great mine, temples, ship and village are still drawn by code.
 
 ## Changing a cave in Blender
 
