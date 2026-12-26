@@ -1,8 +1,8 @@
 /**
  * Insel Adventure - holding the action button repeats the work.
  *
- * Pressing E (the touch action button, gamepad A) once does the work
- * once, as before. Keeping it held repeats the same kind of work -
+ * Pressing E or F (the touch action or collect button, gamepad A or LT)
+ * once does the work once, as before. Keeping it held repeats the same kind of work -
  * sawing a trunk piece by piece, chopping, hammering, gathering -
  * as soon as the running movement is free again, for as long as a
  * valid target of the same kind is in reach and the same tool is in

@@ -283,7 +283,7 @@
   /* While a piece is being placed, its buttons take the place of the others. */
   #btnTurn, #btnPart, #btnPartDone { display: none; }
   body.placing :is(#btnTurn, #btnPart, #btnPartDone) { display: flex; }
-  body.placing :is(#btnJump, #btnLow, #btnRest, #btnEat, #btnTorch, #btnMore) { display: none !important; }
+  body.placing :is(#btnJump, #btnLow, #btnRest, #btnEat, #btnTorch, #btnMore, #btnCollect) { display: none !important; }
   #prompt .lack { color: #ff9a86; font-weight: 800; }
 
   /* ---------- cabinet storage panel ---------- */
@@ -903,6 +903,7 @@
   <button class="abtn" id="btnPartDone" type="button" data-text="page.done"></button>
   <button class="abtn" id="btnPart" type="button" data-text="page.otherPart"></button>
   <button class="abtn" id="btnTurn" type="button" data-text="page.rotate"></button>
+  <button class="abtn" id="btnCollect" type="button" data-text="page.collect"></button>
   <button class="abtn" id="btnAct" type="button" data-text="page.gather"></button>
 </div>
 
@@ -994,7 +995,7 @@
         <div class="wide" data-text="page.sickle9CutReeds"></div>
         <div data-text="page.veryLargeAncientGiant"></div>
         <div data-text="page.optionsMenuWhenMore"></div>
-        <div data-text="page.eat2"></div>
+        <div data-text="page.collectAndEat"></div>
         <div data-text="page.drinkFillDrinkingVessel"></div>
         <div data-text="page.lightPutOutCrafted"></div>
         <div data-text="page.sitDownStandUp"></div>

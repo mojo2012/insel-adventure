@@ -6,6 +6,9 @@
  *   so what one sees, what grows there and what one sinks into agree.
  * - Footing is how deep the feet are in. Whoever stands still sinks further,
  *   but never beyond the hips: this is ground, not water, nobody swims in it.
+ *   Jumping follows the same hold as walking: the slower the ground lets
+ *   one walk, the weaker the jump, and deep in the bog the feet are stuck
+ *   and do not leave the ground at all.
  * - PLANTS are the ground plants of the wet kinds (geometry: undergrowth.js).
  *
  * No DOM, no Three.js, no random numbers: nothing else on the island moves.
@@ -184,10 +187,24 @@
     }
     /** Running and full jumps need firm ground. */
     get canSprint() { return this.pace > 0.85; }
-    get jump() { return 1 - 0.55 * Math.min(1, this.sink / Footing.DEEPEST); }
+    /**
+     * Take-off speed left, as a share of a jump on firm ground. It is the
+     * walking pace the ground still allows: pace already counts how deep
+     * the feet are in, so mud keeps a low hop, morass a weaker one, and
+     * the bog, which holds the pace under STUCK_PACE once the feet have
+     * sunk in, none at all. The border zone, where the pace is still
+     * higher, keeps its small hop. jump is 0 exactly when canJump is
+     * false, so a stuck jump never leaves the ground and cannot grab a
+     * ledge or pull up onto a stone either.
+     */
+    get canJump() { return this.pace > Footing.STUCK_PACE; }
+    get jump() { return this.canJump ? this.pace : 0; }
   }
   Footing.DEEPEST = 0.65;
   Footing.SLOWEST = 0.25;
+  /* At or under this share of walking pace the feet are stuck fast. Pure
+     bog walks at about 0.29 (0.26 standing still), pure morass at 0.40. */
+  Footing.STUCK_PACE = 0.30;
 
   function plant(kind, count, r, h, wind, sMin, sMax, soft) {
     return { kind: kind, count: count, r: r, h: h, wind: wind, sMin: sMin, sMax: sMax, soft: soft, maxSlope: 0.6 };

@@ -10,6 +10,8 @@ test("defaults bind every action exactly once", () => {
   assert.equal(codes.length, GameSettings.ACTIONS.length);
   assert.equal(new Set(codes).size, codes.length);
   assert.equal(bindings.interact, "KeyE");
+  assert.equal(bindings.collect, "KeyF");
+  assert.equal(bindings.eat, undefined, "eating has no key of its own any more");
   assert.equal(bindings.forward, "KeyW");
 });
 
@@ -23,9 +25,10 @@ test("normalize repairs corrupt stored settings", () => {
   });
   assert.equal(repaired.quality, "auto");
   assert.equal(repaired.bindings.interact, "KeyF");
-  // Eat lost the duplicate and fell back to its default, which interact
-  // took, so it stays unbound instead of sharing the key.
-  assert.equal(repaired.bindings.eat, null);
+  // The old eat key is ignored; collecting fell back to its default F,
+  // which interact took, so it stays unbound instead of sharing the key.
+  assert.equal(repaired.bindings.collect, null);
+  assert.equal(repaired.bindings.eat, undefined);
   assert.equal(repaired.bindings.jump, "Space");
   assert.equal(repaired.bindings.map, "KeyM");
   assert.equal(repaired.bindings.bogus, undefined);
@@ -37,9 +40,9 @@ test("normalize repairs corrupt stored settings", () => {
 test("assigning a taken key swaps the two actions", () => {
   const before = GameSettings.defaults();
   const result = GameSettings.assign(before, "interact", "KeyF");
-  assert.equal(result.swappedWith, "eat");
+  assert.equal(result.swappedWith, "collect");
   assert.equal(result.bindings.interact, "KeyF");
-  assert.equal(result.bindings.eat, "KeyE");
+  assert.equal(result.bindings.collect, "KeyE");
   assert.equal(before.interact, "KeyE", "the old layout is untouched");
   const free = GameSettings.assign(before, "interact", "KeyU");
   assert.equal(free.swappedWith, null);
@@ -127,4 +130,16 @@ test("V became the view: whoever never chose a key for lying down gets the new o
   assert.deepEqual([b.prone, b.view], ["KeyH", "KeyV"]);
   const swapped = GameSettings.normalize({ bindings: Object.assign(GameSettings.defaults(), { prone: "KeyV", view: "KeyH" }) }).bindings;
   assert.deepEqual([swapped.prone, swapped.view], ["KeyV", "KeyH"], "chosen on purpose");
+});
+
+test("F became collecting: an old layout keeps its keys, eating is gone", () => {
+  const old = GameSettings.defaults();
+  delete old.collect;
+  old.eat = "KeyF";
+  const b = GameSettings.normalize({ bindings: old }).bindings;
+  assert.equal(b.collect, "KeyF");
+  assert.equal(b.eat, undefined);
+  // Whoever had moved eating elsewhere still gets F for collecting.
+  const moved = GameSettings.normalize({ bindings: Object.assign({}, old, { eat: "KeyJ" }) }).bindings;
+  assert.equal(moved.collect, "KeyF");
 });

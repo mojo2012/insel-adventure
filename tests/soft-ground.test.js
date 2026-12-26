@@ -65,6 +65,41 @@ test("mud, morass and bog hold back more and more, gravel does not", () => {
   paces.forEach((f) => assert.equal(f.canSprint, false));
   const gravel = walk(new Footing(), only("gravel"), 5, { moving: true });
   assert.deepEqual([gravel.sink, gravel.pace, gravel.canSprint, gravel.kind.id], [0, 1, true, "gravel"]);
+  assert.deepEqual([gravel.canJump, gravel.jump], [true, 1], "gravel jumps as on firm ground");
+});
+
+test("jumping follows the walking pace: low in mud, weaker in morass, none in the bog", () => {
+  const [mud, mire, bog] = WET.map((id) => walk(new Footing(), only(id), 10, { moving: true }));
+  /* The take-off speed left is the pace the ground still allows. */
+  assert.equal(mud.jump, mud.pace);
+  assert.equal(mire.jump, mire.pace);
+  assert.ok(mud.jump > 0.6 && mud.jump < 0.75, "mud hop " + mud.jump);
+  assert.ok(mire.jump > 0.35 && mire.jump < 0.45, "morass hop " + mire.jump);
+  assert.ok(1 > mud.jump && mud.jump > mire.jump && mire.jump > bog.jump);
+  /* In the bog the feet are stuck once they have sunk in, walking or not. */
+  assert.ok(bog.pace <= Footing.STUCK_PACE, "bog pace " + bog.pace);
+  assert.deepEqual([bog.canJump, bog.jump], [false, 0]);
+  const standing = walk(new Footing(), only("bog"), 30, { moving: false });
+  assert.deepEqual([standing.canJump, standing.jump], [false, 0]);
+  /* Standing still sinks deeper, so the hop that is left shrinks too. */
+  assert.ok(walk(new Footing(), only("mire"), 30, {}).jump < mire.jump);
+  assert.ok(walk(new Footing(), only("mud"), 30, { rain: 1 }).jump <
+    walk(new Footing(), only("mud"), 30, {}).jump, "rain-soaked mud jumps lower");
+  /* The border zone of the bog still allows its small hop, the deeper
+     share does not: the pace decides, not the name of the ground. */
+  const edge = walk(new Footing(), { ...only("bog"), bog: 0.5 }, 10, { moving: true });
+  assert.ok(edge.canJump && edge.jump > 0.35 && edge.jump < 0.5, "bog edge hop " + edge.jump);
+  const mixed = walk(new Footing(), { mud: 0.5, mire: 0.5, bog: 0, gravel: 0 }, 10, { moving: true });
+  assert.ok(mixed.pace < mire.pace && !mixed.canJump && mixed.jump === 0,
+    "ground that walks slower than morass holds the feet too");
+  /* A stuck jump must never leave the ground, or it would still grab a
+     ledge or pull up onto a stone: the check comes before the take-off. */
+  const input = require("node:fs").readFileSync(
+    require("node:path").join(__dirname, "../assets/js/player-input.js"), "utf8");
+  const jump = input.slice(input.indexOf("function jump()"));
+  assert.ok(jump.indexOf("footing.canJump") >= 0 &&
+    jump.indexOf("footing.canJump") < jump.indexOf("S.vy = 6.4 * footing.jump"),
+    "stuck feet are refused before any take-off");
 });
 
 test("standing still sinks deeper, but never over the hips", () => {
@@ -73,10 +108,11 @@ test("standing still sinks deeper, but never over the hips", () => {
   assert.ok(footing.sink > 0.05 && footing.sink < 0.6);
   walk(footing, only("bog"), 600, { moving: false, rain: 1 });
   assert.ok(footing.sink > going && footing.sink <= Footing.DEEPEST + 1e-9);
-  assert.ok(footing.jump < 0.6);
+  assert.deepEqual([footing.canJump, footing.jump], [false, 0], "sunk into the bog, no jump at all");
   assert.ok(walk(new Footing(), only("bog"), 60, { low: 2 }).sink < footing.sink);
   walk(footing, null, 1, { moving: true });
   assert.deepEqual([footing.sink, footing.pace, footing.jump], [0, 1, 1]);
+  assert.equal(footing.canJump, true, "firm ground gives the jump back");
 });
 
 test("rain makes mud deeper", () => {

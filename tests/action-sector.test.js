@@ -157,7 +157,7 @@ test("the sector is wired into the game, quiet and round-cornered", () => {
   // Switched off for now (DRAWN): the help no longer promises a drawing.
   assert.ok(app.includes("!IA.ActionSector.DRAWN || !IA.ActionSector.shown({"));
   assert.ok(!html.includes("kaum sichtbarer Sektor am Boden vor dir"));
-  assert.ok(html.includes("wirkt nur in einem Sektor nach vorne"));
+  assert.ok(html.includes("wirken nur in einem Sektor nach vorne"));
 });
 
 test("no focus ring: centre dot for the mouse, quiet marker otherwise", () => {

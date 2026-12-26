@@ -26,8 +26,12 @@
     { id: "prone", label: phrase("settings.lieDownCrawl"), group: phrase("settings.movement"), code: "KeyH" },
     { id: "view", label: phrase("settings.firstPersonThirdPerson"), group: phrase("settings.movement"), code: "KeyV" },
     { id: "interact", label: phrase("settings.actionGatherBuildSleep"), group: phrase("settings.actions"), code: "KeyE" },
+    /* Collecting is its own button, apart from interacting. F used to be
+       eating; that binding is gone, eating happens in the inventory (and
+       with the touch and gamepad buttons), so a stored eat key is simply
+       ignored and F falls to collecting unless another action took it. */
+    { id: "collect", label: phrase("settings.collect"), group: phrase("settings.actions"), code: "KeyF" },
     { id: "choice", label: phrase("settings.optionsMenu"), group: phrase("settings.actions"), code: "KeyG" },
-    { id: "eat", label: phrase("settings.eat"), group: phrase("settings.actions"), code: "KeyF" },
     { id: "drink", label: phrase("settings.drinkFillVesselRotate"), group: phrase("settings.actions"), code: "KeyR" },
     { id: "torch", label: phrase("settings.lightPutOutTorch"), group: phrase("settings.actions"), code: "KeyT" },
     { id: "rest", label: phrase("settings.sitDownStandUp"), group: phrase("settings.actions"), code: "KeyX" },

@@ -1,15 +1,42 @@
 /**
- * Insel Adventure - what E does.
+ * Insel Adventure - what E and F do.
  *
  * interaction-prompt.js finds out what is meant and leaves it in S.nearAction as
  * { kind, ...what it is about }. ACTIONS says what to do for every kind, TOOL_USES what
- * a tool does with nothing in front. Something new to do needs a prompt there and a
- * line here; tests/player-actions.test.js finds a kind without one.
+ * a tool does with nothing in front. Collecting and interacting are separate:
+ * what only lies there to be picked up (COLLECT_KINDS) is taken with the collect
+ * button (F) and never with E, everything else is E and never F. Something new
+ * to do needs a prompt there and a line here; tests/player-actions.test.js
+ * finds a kind without one.
  */
 (function (global) {
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  /* Pure picking up: ground wood, stone, coconuts and berries (collect),
+     mushrooms, flowers and herbs (foragePickup), shells, starfish, crabs
+     and fish at the shore (seaPickup), fallen apples, arrows and the spear
+     taken back, finds and relics that are taken along (find), and emptying
+     a fish trap that caught something. Shaking, felling, opening, lighting,
+     cooking, climbing and the like stay interacting. */
+  var COLLECT_KINDS = {
+    collect: true, seaPickup: true, foragePickup: true, fallenApple: true,
+    retrieveArrow: true, retrieveSpear: true, find: true, fishTrap: true
+  };
+  /** Is this prompt a collectible, taken with F instead of E? */
+  function isCollect(act) {
+    if (!act || !COLLECT_KINDS[act.kind]) return false;
+    if (act.kind === "find") {
+      /* Lighting a bowl, opening the gate, viewing what stays and the
+         collapsed tunnel are interacting, not taking along. */
+      var find = act.find || {}, relic = find.relic || {};
+      return !find.fire && !find.gate && !relic.stays &&
+        !(InselAdventure.RelicLog && relic.id === InselAdventure.RelicLog.FALL);
+    }
+    if (act.kind === "fishTrap") return (act.trapTotal || 0) > 0;
+    return true;
+  }
 
   function create(game) {
     var {
@@ -132,6 +159,9 @@
       if (S.resting) { game.resting.standUp(); return; }
       if (game.climbing.climb) { whileClimbing(); return; }
       if (work.actionBusy()) return;
+      /* What only lies there to be picked up is F's business: E neither
+         collects it nor swings a tool at it. The prompt says so. */
+      if (isCollect(S.nearAction)) return;
       var act = S.nearAction || openGround();
       if (!act) { emptySwing(); return; }
       if (ACTIONS[act.kind]) ACTIONS[act.kind](act, source);
@@ -139,11 +169,27 @@
       if (work.playerAction && !work.playerAction.kind) work.playerAction.kind = act.kind;
     }
 
+    /** F: pick up what lies there, and nothing else. */
+    function collect(source) {
+      if (S.mode !== "playing" || S.sleeping || S.skid || S.buildOpen) return;
+      if (menus.choiceMenuOpen() || storage.openCabinet || S.resting ||
+          game.climbing.climb) return;
+      if (work.actionBusy()) return;
+      var act = S.nearAction;
+      /* A stone pile under the hammer is smashed with E, but the stones
+         lying there are still collected with F. */
+      if (act && act.kind === "smashStonePile") act = { kind: "collect", node: act.node };
+      if (!isCollect(act)) return;
+      if (ACTIONS[act.kind]) ACTIONS[act.kind](act, source);
+      /* The work carries its kind, so holding F can repeat it. */
+      if (work.playerAction && !work.playerAction.kind) work.playerAction.kind = act.kind;
+    }
+
     return {
-      ACTIONS, TOOL_USES, interact
+      ACTIONS, TOOL_USES, interact, collect, isCollect, COLLECT_KINDS
     };
   }
 
-  InselAdventure.PlayerActions = { create: create };
+  InselAdventure.PlayerActions = { create: create, isCollect: isCollect, COLLECT_KINDS: COLLECT_KINDS };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.PlayerActions;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - the movements of work: begin, hit, repeat while E is held.
+ * Insel Adventure - the movements of work: begin, hit, repeat while E or F is held.
  */
 (function (global) {
   "use strict";
@@ -30,6 +30,13 @@
       stay = source === "mouse";
       try { game.actions.interact(source); } finally { stay = false; }
     }
+    /** Repeat the held work through its own button: F collects, E interacts. */
+    function repeatAct(source) {
+      if (game.actions.isCollect(S.nearAction) ||
+          (S.nearAction && S.nearAction.kind === "smashStonePile" &&
+            holdState.kind === "collect")) game.actions.collect(source);
+      else act(source);
+    }
     function beginAction(type, target, onImpact) {
       if (MOVES[type].upper) {
         if (playerAction && !MOVES[playerAction.type].upper) return;
@@ -52,8 +59,8 @@
       if (playerAction.done) playerAction.again = true;
       return true;
     }
-    /* Holding E (touch button, gamepad A) repeats the work it started -
-       sawing, chopping, hammering, gathering - once the running movement
+    /* Holding E or F (touch buttons, gamepad A or LT) repeats the work
+       it started - sawing, chopping, hammering, gathering - once the running movement
        is free again, while the same kind of target stays in reach with
        the same tool. Release, tool switch, dialog and walking stop it;
        a denied repeat (exhausted, target gone) latches off until the
@@ -80,18 +87,22 @@
       if (playerAction) {
         var move = MOVES[playerAction.type];
         /* The movement's own pace is the cooldown: chain at its free
-           point, exactly like tapping E again would. */
+           point, exactly like tapping the button again would. */
         if (move.upper || playerAction.type === "build" ||
             !playerAction.done || playerAction.t < move.free) return;
         playerAction = null;
         game.prompt.nearestInteract();
       }
+      /* Collecting from a stone pile keeps its kind under the hammer. */
+      var nearKind = S.nearAction && S.nearAction.kind === "smashStonePile" &&
+        holdState.kind === "collect" ? "collect"
+        : S.nearAction && S.nearAction.kind;
       if (!InselAdventure.HoldAction.canRepeat(holdState, {
-        kind: S.nearAction && S.nearAction.kind, tool: S.tools.equipped,
+        kind: nearKind, tool: S.tools.equipped,
         busy: false, blocked: false
       })) { InselAdventure.HoldAction.stop(holdState); return; }
       var kind = holdState.kind;
-      act(holdState.sources.mouse ? "mouse" : undefined);
+      repeatAct(holdState.sources.mouse ? "mouse" : undefined);
       /* Denied (stamina, target spent) or turned into something else:
          stop instead of retrying every frame. */
       if (!playerAction || playerAction.kind !== kind) InselAdventure.HoldAction.stop(holdState);
@@ -159,7 +170,7 @@
       }
       if (playerAction !== a) return;
       if (a.type === "build" && a.t >= 0.6 && (crafting.activeBuild || parts.job)) { a.t -= 0.6; a.done = false; }
-      else if (a.again && a.t >= move.free) { playerAction = null; game.prompt.nearestInteract(); if (S.nearAction && S.nearAction.kind === a.kind) act(a.source); }
+      else if (a.again && a.t >= move.free) { playerAction = null; game.prompt.nearestInteract(); if (S.nearAction && (S.nearAction.kind === a.kind || S.nearAction.kind === "smashStonePile" && a.kind === "collect")) repeatAct(a.source); }
       else if (a.t >= move.duration) playerAction = null;
     }
     function toggleBuild(force) {
