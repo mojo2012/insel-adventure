@@ -88,7 +88,6 @@
         !game.openCabinet && !S.inventoryOpen && !S.logbookOpen &&
         (kind !== "spear" || !thrownSpear);
     }
-    function canBowAim() { return canAim("bow"); }
     /** Begin drawing/winding up; source: "key" | "mouse" | "touch" | "pad". */
     function startAim(kind, source) {
       if (bowDrawing() || !canAim(kind)) return false;
@@ -342,7 +341,7 @@
       });
     }
     /** A carcass at the feet comes first: butcher it with the knife. */
-    function huntAction(act) {
+    function huntAction() {
       if (S.swimming || game.climbing.climb || S.resting || !S.grounded) return null;
       var near = null, least = 2.2;
       gameAround().forEach(function (a) {
@@ -628,7 +627,7 @@
 
     return {
       get projectiles() { return projectiles; }, set projectiles(value) { projectiles = value; },
-      get thrownSpear() { return thrownSpear; }, set thrownSpear(value) { thrownSpear = value; }, projectileMesh, bowAim, bowDrawing, canBowAim,
+      get thrownSpear() { return thrownSpear; }, set thrownSpear(value) { thrownSpear = value; }, projectileMesh, bowAim, bowDrawing,
       startBowDraw, cancelBowDraw, releaseBowDraw, canAim, startAim, cancelAim, releaseAim, releaseClick, startSpearAim, remoteShot, updateBowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, butcher, throwSpear,
       thrustSpear, stuckArrowNear, retrieveArrow, retrieveSpear, updateProjectiles
     };

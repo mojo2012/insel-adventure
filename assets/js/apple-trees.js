@@ -71,11 +71,6 @@
       return this.present(key, count, now).length;
     }
 
-    /** True while shaking can still bring apples down. */
-    shakeable(key, count, now) {
-      return this.left(key, count, now) > AppleCrop.reserve(count);
-    }
-
     /**
      * Mark apples as taken at `now`. They ripen again one after
      * another: the first after two days, each next a few hours later,

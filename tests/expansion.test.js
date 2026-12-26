@@ -9,7 +9,7 @@ const { Catalogs, CabinetStorage, GameState, StarterKit,
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("rare bonus materials: weighted table, about 8% total, gold rarest", () => {
-  assert.ok(Math.abs(RareDropRules.TOTAL_CHANCE - 0.08) < 1e-9);
+  assert.ok(Math.abs(RareDropRules.TABLE.reduce((sum, e) => sum + e[1], 0) - 0.08) < 1e-9);
   const weights = Object.fromEntries(RareDropRules.TABLE);
   assert.ok(weights.coal > weights.quartz);
   assert.ok(weights.quartz > weights.ironOre);
@@ -213,14 +213,12 @@ test("hunting: projectile arc, sphere hits, loot", () => {
 });
 
 test("tall grass and pruning rules persist and regrow", () => {
-  assert.equal(GrowthRules.slowFactor(true), 0.55);
-  assert.equal(GrowthRules.slowFactor(false), 1);
   assert.equal(GrowthRules.pruneLeft([], 0), GrowthRules.PRUNE_MAX);
   assert.equal(GrowthRules.pruneLeft([0, 1, 2], 10), 0);
   assert.equal(GrowthRules.pruneLeft([0, 1, 2], 100), GrowthRules.PRUNE_MAX,
     "branches regrow over days");
   const cuts = GrowthRules.normalizeCutMap(
-    { "1,2": [0, 5], "3,4": [0] }, 75, GrowthRules.GRASS_REGROW_HOURS);
+    { "1,2": [0, 5], "3,4": [0] }, 75, GrowthRules.PRUNE_REGROW_HOURS);
   assert.deepEqual(cuts, { "1,2": [5] }, "expired cuts dropped");
   const app = require("./app-source.js").appSource;
   assert.match(app, /TallGrass\.pace\(grassHold\)/, "tall grass slows walking");

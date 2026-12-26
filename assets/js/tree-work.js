@@ -133,8 +133,7 @@
       }
     }
     function chopTree(tree) {
-      if (tree && !tree.felled && isGiantTree(tree) &&
-          S.tools.equipped !== "bandsaw") { giantReject(tree); return; }
+      if (tree && !tree.felled && !InselAdventure.GiantTreeRules.canFell(S.tools.equipped, tree)) { giantReject(tree); return; }
       if (tree && !tree.felled && S.tools.equipped === "bandsaw") {
         bandsawTree(tree);
         return;

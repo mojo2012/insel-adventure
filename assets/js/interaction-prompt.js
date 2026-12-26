@@ -392,7 +392,7 @@
         var forageLabel = ITEMS[foragePickup.type].label;
         act = { kind: "foragePickup", pickup: foragePickup, label: "Pflücken",
           prompt: "<b>E</b> — " + forageLabel + " pflücken" +
-            (foragePickup.type === "flyAgaric" ? " (giftig — nicht essen!)" : ""),
+            (InselAdventure.ForageRules.isPoisonous(foragePickup.type) ? " (giftig — nicht essen!)" : ""),
           x: foragePickup.x, z: foragePickup.z, markerScale: 0.55 };
       } else if (S.nearReed && ((S.tools.knife && S.tools.equipped === "knife") ||
           (S.tools.sickle && S.tools.equipped === "sickle"))) {
@@ -700,7 +700,7 @@
            S.tools.equipped === "scythe" ? "mit der Sense" : "mit dem Messer") +
           " schneiden (Grasbüschel sammeln, Weg wird frei)",
         x: grassSpot.x, z: grassSpot.z, markerScale: grassSpot.r };
-      act = huntAction(act) || fieldAction(act) || act;
+      act = huntAction() || fieldAction(act) || act;
       act = trenchAction(act) || act;
       act = frogAction(act, forward) || act;
       act = butterflyAction(act, forward) || act;

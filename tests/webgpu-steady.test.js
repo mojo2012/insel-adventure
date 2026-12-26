@@ -35,3 +35,9 @@ test("reading a texture in another way does not send it again", () => {
   WebGpuSteady.resample(renderer, fresh);
   assert.equal(fresh.needsUpdate, true);
 });
+test("before the menu opens pictures are complete again", () => {
+  const budget = new Budget();
+  for (let i = 1; i <= 9; i++) budget.begin(i * 20, 0, 0);
+  budget.restart(); budget.begin(200, 0, 0);
+  assert.ok(!budget.running);
+});

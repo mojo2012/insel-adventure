@@ -17,7 +17,7 @@
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
       refreshCraftPanel, toast, MAP_RANGE, refreshAllCracks, projectileMesh, isNight, palmNuts, appleCrop, isPlantedAppleHole, plantedAppleTree,
       appleKeyOf, appleCapacity, showApples, showAllWildApples, serializeFallenApples, restoreFallenApples, TORCH_SECONDS, setTorch, absHours,
-      barkCuts, deadwood, setTreeVisible, layFelledTree, windfallKind, refreshBarkPatch, showReeds, farm, regrowCheck, pitWaterAmount, buildHole,
+      barkCuts, deadwood, setTreeVisible, restoreFelled, refreshBarkPatch, showReeds, farm, regrowCheck, pitWaterAmount, buildHole,
       updatePlanted, clearStreamBeds, leadRivers, forgetRivers, showTrenches, cleanupOverlappingPits, resetGame
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -456,25 +456,7 @@
     }
     /** Felled trees, what is left of their logs, and cut bark. */
     function restoreTrees(d, sameWorld) {
-      if (sameWorld && Array.isArray(d.felled)) {
-        d.felled.slice(0, 4000).forEach(function (f) {
-          if (!Array.isArray(f)) return;
-          var tree = treeRegistry[f[0]];
-          if (!tree || tree.felled || tree.removed) return;
-          tree.felled = true;
-          tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
-          tree.hp = 0;
-          tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
-          tree.windfall = windfallKind(f[3]);
-          tree.logLeft = typeof f[4] === "number" && isFinite(f[4])
-            ? Math.max(0, Math.floor(f[4])) : null;
-          layFelledTree(tree, tree.fallDir, false);
-          setTreeVisible(tree, false);
-          nodes.forEach(function (n) {
-            if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
-          });
-        });
-      }
+      if (sameWorld) restoreFelled(d.felled);
       if (sameWorld) forestStreamer.restoreFelled(d.forestFelled);
       if (sameWorld) game.climbing.gearBook.merge(d.treeGear);
       game.deadwoodCut = {};

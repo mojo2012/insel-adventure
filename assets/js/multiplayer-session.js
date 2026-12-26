@@ -10,11 +10,11 @@
 
   function create(THREE, game) {
     var {
-      showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, treeRegistry, isTreeFruit,
+      showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
       reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
       setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, buildMat, buildBed, buildWell, buildCabinet, buildChest,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
-      plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, setTreeVisible, layFelledTree, windfallKind, showReeds, farm, buildHole,
+      plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm, buildHole,
       leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -170,7 +170,7 @@
       var active = document.activeElement;
       if (active && mpEl("mpOverlay").contains(active)) active.blur();
     }
-    function mpPeerError(err, context) {
+    function mpPeerError(err) {
       var type = err && err.type ? err.type : "";
       if (type === "peer-unavailable") {
         mpStatus("Kein Spiel mit diesem Raumcode gefunden. Läuft das Spiel beim Gastgeber noch, und stimmt der Code?", true);
@@ -361,25 +361,7 @@
         S.day = Math.max(1, Math.floor(w.day));
         S.hour = ((w.hour % 24) + 24) % 24;
       }
-      if (Array.isArray(w.felled)) {
-        w.felled.slice(0, 4000).forEach(function (f) {
-          if (!Array.isArray(f)) return;
-          var tree = treeRegistry[f[0]];
-          if (!tree || tree.felled || tree.removed) return;
-          tree.felled = true;
-          tree.felledAt = saveNum(f[1], absHours(), 0, 1e7);
-          tree.hp = 0;
-          tree.fallDir = typeof f[2] === "number" && isFinite(f[2]) ? f[2] : null;
-          tree.windfall = windfallKind(f[3]);
-          tree.logLeft = typeof f[4] === "number" && isFinite(f[4])
-            ? Math.max(0, Math.floor(f[4])) : null;
-          layFelledTree(tree, tree.fallDir, false);
-          setTreeVisible(tree, false);
-          nodes.forEach(function (n) {
-            if (n.tree === tree) { n.available = false; n.timer = 72 * 50; }
-          });
-        });
-      }
+      restoreFelled(w.felled);
       if (w.forestFelled) forestStreamer.restoreFelled(w.forestFelled);
       if (Array.isArray(w.nodes)) {
         w.nodes.slice(0, 4000).forEach(function (nd) {

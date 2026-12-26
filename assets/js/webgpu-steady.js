@@ -30,6 +30,8 @@
       this.last = now; this.x = x; this.z = z;
       this.pictures++; this.spent = 0;
     }
+    /** The next pictures are complete, however long they take. */
+    restart() { this.pictures = 0; }
     get running() { return this.pictures > AT_ONCE; }
     get open() { return !this.running || this.spent < this.limit; }
   }
@@ -64,6 +66,8 @@
       this.takeObjects(); this.takePipelines(); this.takeDrawing();
     }
     begin(camera) { var at = this.eye.setFromMatrixPosition(camera.matrixWorld); this.budget.begin(performance.now(), at.x, at.z); }
+
+    waitForAll() { this.budget.restart(); }
 
     /** Every drawn thing gets its own data where the shader has placeholders. */
     takeObjects() {

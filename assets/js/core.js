@@ -35,11 +35,6 @@
     static turn(from, to) {
       return Math.atan2(Math.sin(to - from), Math.cos(to - from));
     }
-
-    static roundTo(value, digits) {
-      var factor = Math.pow(10, digits);
-      return Math.round(value * factor) / factor;
-    }
   }
 
   /** Deterministic random source used for reproducible world generation. */
@@ -1800,15 +1795,6 @@
       }
       return null;
     }
-    /** Full cost of one firing, or null without fuel. */
-    static firingCost(inv) {
-      var recipe = Catalogs.recipes.brick;
-      var fuel = FurnaceRules.fuelFor(recipe, inv);
-      if (!fuel) return null;
-      var cost = Object.assign({}, recipe.cost);
-      cost[fuel] = (cost[fuel] || 0) + 1;
-      return cost;
-    }
     /** Seconds a furnace stays hot after one batch. */
     static get HEAT_SECONDS() { return 90; }
     /** Clean a loaded furnace list: [{x, z, rot, heat}] bounded. */
@@ -2319,9 +2305,6 @@
         ["copperOre", 0.010], ["sulfur", 0.006], ["goldNugget", 0.002]
       ];
     }
-    static get TOTAL_CHANCE() {
-      return RareDropRules.TABLE.reduce(function (sum, e) { return sum + e[1]; }, 0);
-    }
     /** Bonus type for a roll 0..1, or null. factor scales the chance. */
     static roll(randomValue, factor) {
       var r = (randomValue == null ? Math.random() : randomValue) /
@@ -2467,16 +2450,12 @@
   }
 
   /**
-   * Tall grass and pruning. Tall-grass patches slow walking until
-   * cut with sickle or machete; cut patches regrow over days.
-   * Branches can be pruned from a living tree a few times without
-   * felling it; they regrow over days too. Both persist.
+   * Pruning: branches can be cut from a living tree a few times without
+   * felling it; they regrow over days. Saved. (Tall grass: tall-grass.js.)
    */
   class GrowthRules {
-    static get GRASS_REGROW_HOURS() { return 72; }
     static get PRUNE_REGROW_HOURS() { return 72; }
     static get PRUNE_MAX() { return 3; }
-    static slowFactor(inTallGrass) { return inTallGrass ? 0.55 : 1; }
     /** Cut times still in effect at `now` (game hours). */
     static activeCuts(cuts, now, regrowHours) {
       return (Array.isArray(cuts) ? cuts : []).filter(function (at) {
