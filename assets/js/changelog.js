@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Testen", title: "Claude kann deine Welt ändern",
+      text: "Mit Debug-Modus kann Claude auf demselben Computer jetzt auch etwas ändern, wenn du es darum bittest: Dinge geben, Bäume, Steine und Gebautes wegräumen, Häuser und Möbel versetzen oder drehen, Neues hinstellen. Du siehst es sofort, und es wird gespeichert. Vor jeder Änderung gibt es eine Sicherung, mit der sich alles zurücknehmen lässt.",
+      en: { title: "Claude can change your world",
+        text: "In debug mode, Claude on the same computer can now also change things when you ask for it: give you items, clear away trees, stones and buildings, move or turn houses and furniture, put up new things. You see it at once, and it is saved. Before every change a backup is made, so that everything can be undone." } },
     { tag: "Behoben", title: "Wandbild vom Feuerberg",
       text: "Das Wandbild vom Feuerberg in der Grabhöhle ließ sich nicht betrachten, weil es für das Spiel zu hoch hing. Jetzt zählt es als Fund, sobald du davorstehst und es dir ansiehst.",
       en: { title: "Mural of the fire mountain",
