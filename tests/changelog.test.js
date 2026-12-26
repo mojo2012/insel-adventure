@@ -4,11 +4,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { ENTRIES, toggle } = require("../assets/js/changelog.js");
-const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+const html = require("./page-source.js").html;
 const menu = html.slice(html.indexOf('id="menuOverlay"'), html.indexOf('id="helpOverlay"'));
 
 test("the news hide behind a collapsible button, closed by default", () => {
-  assert.match(menu, /<button[^>]*id="btnNews"[^>]*aria-expanded="false"[^>]*aria-controls="newsPanel"[^>]*>Neuigkeiten/);
+  assert.match(menu, /<button[^>]*id="btnNews"[^>]*aria-expanded="false"[^>]*aria-controls="newsPanel"[^>]*><span>Neuigkeiten/);
   assert.match(menu, /<div id="newsPanel"[^>]*hidden>/);
   assert.ok(menu.includes('id="newsList"'));
   // The long notices live inside the panel, not loose on the start screen.

@@ -16,7 +16,7 @@ test("the saw is a queueable tool on the belt (key 6)", () => {
   assert.match(app, /ItemCatalog\.visible/, "inventory grid");
   assert.match(app, /Digit\[1-9\]/, "number key 6");
   assert.match(read("assets/js/player-model.js"), /type === "saw"/, "held model");
-  assert.match(read("index.html"), /0–9/, "help dialog");
+  assert.match(require("./page-source.js").html, /0–9/, "help dialog");
 });
 
 test("lying trunks are cut segment by segment, saw yields more", () => {

@@ -6,6 +6,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -33,8 +34,8 @@
       if (option.fuel) fuel[option.fuel] = 1;
       if (option.enabled) desc = InselAdventure.fillText(recipe.menu || recipe.desc, { fuel: costText(fuel), count: recipe.yield || 1 });
       else if (place) desc = place.need + ".";
-      else if (option.reason === "fuel") desc = "Dafür brauchst du " + fuelText(recipe) + (recipe.fuelNote || "") + ".";
-      else if (option.reason === "material") desc = recipe.material || "Dir fehlt Material: " + costText(recipe.cost) + ".";
+      else if (option.reason === "fuel") desc = InselAdventure.fillText(recipe.fuelNeed || InselAdventure.Catalogs.work.fuelMissing, { fuel: fuelText(recipe) });
+      else if (option.reason === "material") desc = recipe.material || phrase("actionMenu.missingMaterialsCost", { cost: costText(recipe.cost) });
       else desc = InselAdventure.fillText(ITEMS[recipe.requiresItem].missing, { name: recipe.label });
       return { icon: ICONS[type], title: recipe.title, desc: desc, enabled: option.enabled, run: function () { craftItem(type); } };
     }
@@ -60,15 +61,12 @@
     /** The shake choice for an apple tree, wild or planted. */
     function shakeChoice(target) {
       var left = applesLeft(target), reserve = appleReserve(target);
-      return { icon: ICONS.apple, title: "Baum schütteln",
+      return { icon: ICONS.apple, title: phrase("actionMenu.shakeTree"),
         desc: left > reserve
-          ? "Den Stamm schütteln: ein paar Äpfel fallen herunter, jedes Mal " +
-            "weniger. Alle bekommst du vom Boden nie (noch " + left +
-            " Äpfel oben). Kostet etwas Ausdauer."
+          ? phrase("actionMenu.shakeTrunkFewApples", { left })
           : left > 0
-            ? "Die restlichen " + left + " Äpfel sitzen zu fest zum " +
-              "Schütteln — die erntest du oben in der Krone."
-            : "Keine Äpfel mehr oben — sie wachsen über die nächsten Tage nach.",
+            ? phrase("actionMenu.applesLeftLeftThey", { left })
+            : phrase("actionMenu.noApplesLeftUp"),
         enabled: left > reserve && S.stamina >= 2,
         run: function () { shakeAppleTree(target); } };
     }
@@ -77,74 +75,72 @@
       var list = [], node = S.nearNode, tree = S.nearTree, spot;
       if (game.climbing.climb || S.skid || S.resting || S.swimming || game.openCabinet || fishing.phase !== "idle" && fishing.phase) return list;
       if (node && node.type === "apple") list.push(shakeChoice(node.tree));
-      else if (node) list.push({ icon: ICONS[node.type], title: ITEMS[node.type].label + " " + ITEMS[node.type].verb, desc: "Liegt oder hängt in Reichweite.", enabled: true, run: function () { collect(node); } });
+      else if (node) list.push({ icon: ICONS[node.type], title: InselAdventure.capital(phrase("prompt.verbItem", { item: ITEMS[node.type].label, verb: ITEMS[node.type].verb })), desc: phrase("actionMenu.lyingHangingWithinReach"), enabled: true, run: function () { collect(node); } });
       if (isPlantedAppleHole(S.nearHole) && S.nearHole.stage === "tree" &&
           holeAgeDays(S.nearHole) >= InselAdventure.PitRules.fruitInfo("apple").matureDays) {
         var ownTree = plantedAppleTree(S.nearHole);
         list.push(shakeChoice(ownTree));
         var ownSpot = game.climbing.plantedClimbSpot(S.nearHole);
         if (ownSpot) list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(ownTree),
-          desc: !ownSpot.surface.gear && S.stamina < 12 ? "Dafür bist du zu erschöpft."
-            : "Den Stamm hinauf bis in die Krone und oben mit E alle " +
-              "übrigen Äpfel ernten. Kostet Ausdauer.",
+          desc: !ownSpot.surface.gear && S.stamina < 12 ? phrase("actionMenu.tooExhausted")
+            : phrase("actionMenu.upTrunkIntoCrown"),
           enabled: S.stamina >= (ownSpot.surface.gear ? 3 : 12),
           run: function () { game.climbing.startClimb(ownSpot); } });
         list.push.apply(list, game.climbing.gearChoices(ownTree, ownSpot));
       }
       if (tree) {
         spot = game.climbing.treeClimbSpot(tree);
-        if (spot) list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(tree), desc: !spot.surface.gear && S.stamina < 12 ? "Dafür bist du zu erschöpft." : tree.type === "apple" ? "Den Stamm hinauf bis in die Krone und oben mit E alle übrigen Äpfel ernten. Kostet Ausdauer." : "Den Stamm hinauf bis in die Krone. Kostet Ausdauer.", enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () { game.climbing.startClimb(spot); } });
+        if (spot) list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(tree), desc: !spot.surface.gear && S.stamina < 12 ? phrase("actionMenu.tooExhausted") : tree.type === "apple" ? phrase("actionMenu.upTrunkIntoCrown") : phrase("actionMenu.upTrunkIntoCrownCosts"), enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () { game.climbing.startClimb(spot); } });
         list.push.apply(list, game.climbing.gearChoices(tree, spot));
         if (isBirch(tree)) {
           var strips = barkStripsLeft(tree);
-          list.push({ icon: ICONS.knife, title: "Birkenrinde schneiden",
-            desc: !S.tools.knife ? "Dafür brauchst du ein Messer (1 Holz, 1 Stein — Taste B)."
-              : strips < 1 ? "Diese Birke ist abgeschält — die Rinde wächst in wenigen Tagen nach."
-              : S.stamina < 3 ? "Dafür bist du zu erschöpft."
-              : "Mit dem Messer einen Streifen Rinde lösen (noch " + strips +
-                (strips === 1 ? " Streifen" : " Streifen") + "). Kostet Ausdauer.",
+          list.push({ icon: ICONS.knife, title: phrase("actionMenu.cutBirchBark"),
+            desc: !S.tools.knife ? phrase("actionMenu.needKnife1Wood")
+              : strips < 1 ? phrase("actionMenu.birchHasBeenStripped")
+              : S.stamina < 3 ? phrase("actionMenu.tooExhausted")
+              : phrase("actionMenu.peelOffStripBark", { strips }),
             enabled: S.tools.knife && strips >= 1 && S.stamina >= 3,
             run: function () { equipTool("knife", false); cutBark(tree); } });
         }
         /* Ancient giants are far too thick for the axe: only the bandsaw
            entry below is offered for them. */
-        if (!isGiantTree(tree)) list.push({ icon: ICONS.axe, title: "Fällen", desc: !S.tools.axe ? "Dafür brauchst du eine Axt (Taste B)." : S.stamina < 4 ? "Dafür bist du zu erschöpft."
-          : "Mit der Axt, noch " + tree.hp + (tree.hp === 1 ? " Schlag." : " Schläge."), enabled: S.tools.axe && S.stamina >= 4,
+        if (!isGiantTree(tree)) list.push({ icon: ICONS.axe, title: phrase("actionMenu.cutDown"), desc: !S.tools.axe ? phrase("actionMenu.needAxeKey") : S.stamina < 4 ? phrase("actionMenu.tooExhausted")
+          : phrase("actionMenu.axeBlowsBlowsGo", { blows: tree.hp }), enabled: S.tools.axe && S.stamina >= 4,
           run: function () { equipTool("axe", false); chopTree(tree); } });
       if (tree && isGiantTree(tree)) {
-        list.push({ icon: ICONS.bandsaw, title: "Mit Bandsäge fällen",
+        list.push({ icon: ICONS.bandsaw, title: phrase("actionMenu.cutDownBandSaw"),
           desc: S.tools.bandsaw
-            ? "Dieser uralte Riese ist zu dick für Axt, Säge und Machete — nur die Bandsäge kommt durch, Durchgang für Durchgang."
-            : "Dieser uralte Riese ist zu dick für Axt, Säge und Machete. Stelle eine Bandsäge her (3 Holz, 2 Äste, 2 Eisenerz).",
+            ? phrase("actionMenu.ancientGiantTooThick")
+            : phrase("actionMenu.ancientGiantTooThickAxe"),
           enabled: !!S.tools.bandsaw && S.stamina >= 8,
           run: function () { equipTool("bandsaw", false); chopTree(tree); } });
       }
       }
       if (S.nearReed) {
         var clump = S.nearReed;
-        list.push({ icon: ICONS.reed, title: "Schilf schneiden",
-          desc: !S.tools.knife ? "Dafür brauchst du ein Messer (1 Holz, 1 Stein — Taste B)."
-            : S.stamina < 2 ? "Dafür bist du zu erschöpft." : "Mit dem Messer. Baumaterial, zum Beispiel für eine Matte.",
+        list.push({ icon: ICONS.reed, title: phrase("actionMenu.cutReeds"),
+          desc: !S.tools.knife ? phrase("actionMenu.needKnife1Wood")
+            : S.stamina < 2 ? phrase("actionMenu.tooExhausted") : phrase("actionMenu.knifeBuildingMaterialMat"),
           enabled: S.tools.knife && S.stamina >= 2, run: function () { cutReed(clump); } });
       }
       if (S.nearSleep && S.nearSleep.kind === "mat") {
         var bedroll = S.nearSleep;
-        list.push({ icon: ICONS.mat, title: "Auf der Matte schlafen", desc: "Dauer im nächsten Schritt wählen.", enabled: true, run: function () { openSleepMenu(bedroll); } });
+        list.push({ icon: ICONS.mat, title: phrase("actionMenu.sleepMat"), desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () { openSleepMenu(bedroll); } });
         list.push(takeMatChoice(bedroll.ref));
       } else if (S.nearSleep) {
         var sleepSpot = S.nearSleep;
-        if (parts.aimed) list.push({ icon: ICONS.bed, title: "Schlafen", desc: "Dauer im nächsten Schritt wählen.", enabled: true, run: function () { openSleepMenu(sleepSpot); } });
+        if (parts.aimed) list.push({ icon: ICONS.bed, title: phrase("actionMenu.sleep"), desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () { openSleepMenu(sleepSpot); } });
       }
       if (parts.aimed) {
         var hit = parts.aimed, near = parts.nearestDoor(S.px, S.py, S.pz, S.face);
-        if (near) list.push({ icon: "", title: near.piece.open ? "Tür schließen" : "Tür öffnen", desc: "", enabled: true, run: function () { toggleDoor(near); } });
-        list.push({ icon: ICONS.hammer, title: partName(hit.piece) + " bearbeiten", desc: "Mit dem Hammer ausbauen oder abreißen.", enabled: true, run: function () { openPartMenu(hit); } });
+        if (near) list.push({ icon: "", title: near.piece.open ? phrase("actionMenu.closeDoor") : phrase("actionMenu.openDoor"), desc: "", enabled: true, run: function () { toggleDoor(near); } });
+        list.push({ icon: ICONS.hammer, title: phrase("actionMenu.partMakeChanges", { part: partName(hit.piece) }), desc: phrase("actionMenu.upgradeTearDownHammer"), enabled: true, run: function () { openPartMenu(hit); } });
       }
       if (nearCampfire()) {
         InselAdventure.CookRules.possible(S.inv).forEach(function (type) {
           var inPan = InselAdventure.CookRules.needsPan(type), able = !inPan || S.inv.pan > 0, dish = InselAdventure.Catalogs.recipes[type];
           list.push({ icon: ICONS[type], title: dish.title,
-            desc: able ? Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", ") + (dish.yield ? " für " + dish.yield + " Portionen" : "") + " · Hunger +" + InselAdventure.CookRules.hunger(type) + "."
+            desc: able ? (dish.yield ? phrase("actionMenu.listYieldServingsHunger", { list: Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", "), yield: dish.yield, hunger: InselAdventure.CookRules.hunger(type) }) : phrase("actionMenu.listHungerHunger", { list: Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", "), hunger: InselAdventure.CookRules.hunger(type) }))
               : ITEMS.pan.missing,
             enabled: able, run: function () { craftItem(type); } });
         });
@@ -161,38 +157,36 @@
         InselAdventure.FishTrapRules.advance(trapHere, absHours());
         refreshFishTrapVisual(trapHere);
         var trapCatch = InselAdventure.FishTrapRules.totalCatch(trapHere);
-        list.push({ icon: ICONS.fishTrap, title: "Fischreuse leeren",
+        list.push({ icon: ICONS.fishTrap, title: phrase("actionMenu.emptyFishTrap"),
           desc: InselAdventure.FishTrapRules.isBroken(trapHere)
-            ? "Das Geflecht ist abgenutzt — erst reparieren, dann fängt sie wieder."
+            ? phrase("actionMenu.wickerworkWornOutRepair")
             : trapCatch > 0
-              ? trapCatch + (trapCatch > 1 ? " Stück sind" : " Stück ist") +
-                " in der Reuse. Leeren und gleich weiterfischen lassen."
-              : "Noch nichts drin. Lass ihr ein paar Stunden Zeit.",
+              ? phrase("actionMenu.trapCatchTrapCatch", { trapCatch })
+              : phrase("actionMenu.nothingYetGiveFew"),
           enabled: trapCatch > 0,
           run: function () { collectFishTrap(trapHere); } });
-        list.push({ icon: ICONS.reed, title: "Fischreuse reparieren",
+        list.push({ icon: ICONS.reed, title: phrase("actionMenu.repairFishTrap"),
           desc: trapHere.durability >= InselAdventure.FishTrapRules.MAX_DURABILITY
-            ? "Das Geflecht ist noch ganz in Ordnung."
-            : "Mit 2 Schilf und 1 Ast das Geflecht erneuern (noch " +
-              trapHere.durability + " Leerungen haltbar).",
+            ? phrase("actionMenu.wickerworkStillGoodShape")
+            : phrase("actionMenu.renewWickerwork2Reeds", { durability: trapHere.durability }),
           enabled: trapHere.durability < InselAdventure.FishTrapRules.MAX_DURABILITY &&
             canAfford(InselAdventure.FishTrapRules.REPAIR_COST),
           run: function () { repairFishTrap(trapHere); } });
-        list.push({ icon: ICONS.hand, title: "Fischreuse einpacken",
+        list.push({ icon: ICONS.hand, title: phrase("actionMenu.packUpFishTrap"),
           desc: InselAdventure.FishTrapRules.isBroken(trapHere)
-            ? "Abgenutzte Reuse herausholen; die Äste bleiben brauchbar."
-            : "Reuse samt Fang herausholen und mitnehmen.",
+            ? phrase("actionMenu.pullOutWornTrap")
+            : phrase("actionMenu.pullOutTrapAlong"),
           enabled: true,
           run: function () { takeFishTrap(trapHere); } });
       } else if ((S.inv.fishTrap || 0) > 0 && fishTrapSpot().valid) {
-        list.push({ icon: ICONS.fishTrap, title: "Fischreuse auslegen",
-          desc: "Hier im Flachwasser auslegen — sie fängt dann von selbst. Schwimmer und Stange markieren die Stelle.",
+        list.push({ icon: ICONS.fishTrap, title: phrase("actionMenu.setFishTrap"),
+          desc: phrase("actionMenu.setShallowsThenCatches"),
           enabled: true,
           run: function () { placeFishTrap(); } });
       }
       var wall = game.climbing.climbSpot();
-      if (wall && wall.surface.ladder) list.push({ icon: ICONS.ladder, title: wall.down ? "Leiter hinuntersteigen" : "Leiter hochsteigen", desc: "Sicher und fast ohne Anstrengung.", enabled: S.stamina >= 3, run: function () { game.climbing.startClimb(wall); } });
-      else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut. Geht auch von selbst: einfach gegen die Wand drücken." : "Hier: " + InselAdventure.Climbing.ClimbRules.gripName(wall.surface.at().grip, false) + ". Je glatter, desto langsamer und desto eher rutschst du ab. Geht auch von selbst: einfach gegen die Wand drücken.",
+      if (wall && wall.surface.ladder) list.push({ icon: ICONS.ladder, title: wall.down ? phrase("actionMenu.climbDownLadder") : phrase("actionMenu.climbUpLadder"), desc: phrase("actionMenu.safeAlmostEffortless"), enabled: S.stamina >= 3, run: function () { game.climbing.startClimb(wall); } });
+      else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? phrase("actionMenu.climbVines") : phrase("actionMenu.climbRockFace"), desc: wall.safe ? phrase("actionMenu.vinesHoldWellAlso") : phrase("actionMenu.gripSmootherSlowerClimb", { grip: InselAdventure.Climbing.ClimbRules.gripName(wall.surface.at().grip, false) }),
         enabled: S.stamina >= 12, run: function () { game.climbing.startClimb(wall); } });
       if (wall) list.push.apply(list, game.climbing.rockLadderChoices(wall));
       if (S.tools.hammer || S.tools.pickaxe) {
@@ -203,24 +197,24 @@
           S.tools.equipped = keep;
           return f;
         })();
-        if (faceHere) list.push({ icon: ICONS[breaker], title: faceHere.fall ? "Geröll wegräumen" : faceHere.ore ? "Erzader abbauen" : "Felsen abbauen",
-          desc: faceHere.fall ? "Mit der Spitzhacke den eingestürzten Stollen öffnen." : faceHere.ore ? "Mit der Spitzhacke Erz aus der Ader schlagen." : "Mit " + (breaker === "pickaxe" ? "der Spitzhacke" : "dem Hammer") + " Stein und seltene Funde aus der Felswand schlagen. Risse bleiben, ausgelaugte Stellen erholen sich über Tage.",
+        if (faceHere) list.push({ icon: ICONS[breaker], title: faceHere.fall ? phrase("actionMenu.clearRubble") : faceHere.ore ? phrase("actionMenu.mineOreVein") : phrase("actionMenu.mineRock"),
+          desc: faceHere.fall ? phrase("actionMenu.openUpCollapsedTunnel") : faceHere.ore ? phrase("actionMenu.breakOreOutVein") : (breaker === "pickaxe" ? phrase("actionMenu.breakStoneRareFinds") : phrase("actionMenu.breakStoneRareFindsOut")),
           enabled: S.stamina >= 4,
           run: function () { equipTool(breaker, false); mineRock(faceHere); } });
       }
       if (tree && S.tools.machete) {
         var pruneN2 = pruneLeft(tree);
-        list.push({ icon: ICONS.machete, title: "Äste abschneiden",
-          desc: pruneN2 < 1 ? "Dieser Baum ist ausgelichtet — die Äste wachsen nach."
-            : "Mit der Machete Äste abschneiden, ohne den Baum zu fällen (noch " + pruneN2 + " Mal).",
+        list.push({ icon: ICONS.machete, title: phrase("actionMenu.cutOffBranches"),
+          desc: pruneN2 < 1 ? phrase("actionMenu.treeHasBeenPruned")
+            : phrase("actionMenu.cutOffBranchesMachete", { pruneN2 }),
           enabled: pruneN2 >= 1 && S.stamina >= 3,
           run: function () { equipTool("machete", false); pruneBranches(tree); } });
       }
       if ((S.tools.sickle || S.tools.machete) &&
           tallGrass.stands(S.px + Math.sin(S.face) * 1.6,
             S.pz + Math.cos(S.face) * 1.6, absHours())) {
-        list.push({ icon: ICONS.grassTuft, title: "Hohes Gras freischneiden",
-          desc: "Mit Sichel oder Machete einen Weg freischneiden und Grasbüschel sammeln.",
+        list.push({ icon: ICONS.grassTuft, title: phrase("actionMenu.clearTallGrass"),
+          desc: phrase("actionMenu.cutPathSickleMachete"),
           enabled: S.stamina >= 3,
           run: function () {
             equipTool(S.tools.sickle ? "sickle" : "machete", false);
@@ -230,9 +224,9 @@
       }
       if (S.tools.shovel && !tree && !S.nearHole) {
         var digReason = digBlockReason(digSpot());
-        list.push({ icon: ICONS.shovel, title: "Loch graben",
+        list.push({ icon: ICONS.shovel, title: phrase("actionMenu.digHole"),
           desc: digReason || (S.stamina < 8
-            ? "Dafür bist du zu erschöpft." : "Mit der Schaufel. Kostet Ausdauer."),
+            ? phrase("actionMenu.tooExhausted") : phrase("actionMenu.shovelCostsStamina")),
           enabled: !digReason && S.stamina >= 8,
           run: function () { equipTool("shovel", false); digHole(); } });
       }
@@ -244,12 +238,12 @@
       if (game.climbing.climb) { game.climbing.openClimbMenu(); return; }
       if (S.nearAction && S.nearAction.kind === "pitMenu") { openPitMenu(S.nearAction.hole); return; }
       var list = actionsHere(), at = S.nearTree || S.nearNode || S.nearHole;
-      if (list.length < 2) { toast("Hier gibt es gerade nichts auszuwählen."); return; }
+      if (list.length < 2) { toast(phrase("actionMenu.nothingChooseRightNow")); return; }
       openChoiceMenu(at || { x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
-        $("pitTitle").textContent = S.nearAction && S.nearAction.cooking ? "Am Lagerfeuer" : S.nearTree ? S.nearTree.label
-          : isPlantedAppleHole(S.nearHole) ? "Dein Apfelbaum" : "Aktion wählen";
-        $("pitSub").textContent = "Was möchtest du tun?";
-        list.concat({ title: "Abbrechen", desc: "Doch nichts davon.", enabled: true, run: function () {} }).forEach(function (choice) { wrap.appendChild(menuChoiceButton(choice)); });
+        $("pitTitle").textContent = S.nearAction && S.nearAction.cooking ? phrase("actionMenu.campfire") : S.nearTree ? S.nearTree.label
+          : isPlantedAppleHole(S.nearHole) ? phrase("actionMenu.appleTree") : phrase("actionMenu.chooseAction");
+        $("pitSub").textContent = phrase("actionMenu.whatWouldLikeDo");
+        list.concat({ title: phrase("actionMenu.cancel"), desc: phrase("actionMenu.noneTheseAfterAll"), enabled: true, run: function () {} }).forEach(function (choice) { wrap.appendChild(menuChoiceButton(choice)); });
       });
     }
     function closeChoiceMenu() {
@@ -293,57 +287,53 @@
         var option = InselAdventure.PitRules.fillInOption(hole, {
           shovel: S.tools.shovel, stamina: S.stamina
         });
-        heading("Grube zuschütten");
+        heading(phrase("actionMenu.fillPit"));
         wrap.appendChild(menuChoiceButton({
           icon: ICONS.shovel,
-          title: "Grube zuschütten",
+          title: phrase("actionMenu.fillPit"),
           desc: option.reason === "shovel"
-            ? "Dafür brauchst du eine Schaufel."
+            ? phrase("actionMenu.needShovel")
             : option.reason === "stamina"
-              ? "Du bist zu erschöpft zum Zuschütten — ruhe dich aus."
+              ? phrase("actionMenu.tooExhaustedFillGet")
               : option.losesWater
-                ? "Mit der Schaufel zuschütten. Achtung: Das Wasserloch und sein Wasser sind dann weg — eine braune Erdfläche bleibt. Kostet Ausdauer."
-                : "Mit der Schaufel zuschütten. Eine braune Erdfläche bleibt, wo das Loch war. Kostet Ausdauer.",
+                ? phrase("actionMenu.fillShovelCarefulWater")
+                : phrase("actionMenu.fillShovelPatchBrown"),
           enabled: option.enabled,
           run: function () { fillInPit(hole); }
         }));
       }
       if (hole.water != null) {
         var amount = pitWaterAmount(hole);
-        $("pitTitle").textContent = "Wasserloch";
-        $("pitSub").textContent = "Wasserstand: " +
-          amount.toFixed(1).replace(".", ",") + " von " +
-          InselAdventure.PitRules.WATER_CAPACITY + " Schluck. Es füllt sich langsam " +
-          "wieder — ein Brunnen gibt mehr her.";
-        heading("Was möchtest du tun?");
+        $("pitTitle").textContent = phrase("actionMenu.waterHole");
+        $("pitSub").textContent = phrase("actionMenu.waterLevelDecimalMost", { decimal: InselAdventure.decimal(amount, 1), most: InselAdventure.PitRules.WATER_CAPACITY });
+        heading(phrase("actionMenu.whatWouldLikeDo"));
         wrap.appendChild(menuChoiceButton({
           icon: ICONS.vessel,
-          title: "Trinken",
-          desc: amount < 1 ? "Fast leer — warte, bis es sich wieder füllt."
-            : S.thirst > 96 ? "Du bist nicht durstig."
-            : "Einen Schluck frisches Wasser trinken.",
+          title: phrase("actionMenu.drink"),
+          desc: amount < 1 ? phrase("actionMenu.almostEmptyWaitUntil")
+            : S.thirst > 96 ? phrase("actionMenu.notThirsty")
+            : phrase("actionMenu.takeSipFreshWater"),
           enabled: amount >= 1 && S.thirst <= 96,
           run: function () {
-            drinkDirect({ kind: "seep", label: "am Wasserloch", hole: hole, x: hole.x, z: hole.z });
+            drinkDirect({ kind: "seep", place: "seep", hole: hole, x: hole.x, z: hole.z });
           }
         }));
         wrap.appendChild(menuChoiceButton({
           icon: ICONS.vessel,
-          title: "Trinkgefäß füllen",
-          desc: !S.vessel.owned ? "Du hast noch kein Trinkgefäß (aus 1 Kokosnuss, Taste B)."
-            : S.vessel.water >= 3 ? "Dein Trinkgefäß ist schon voll (3/3)."
-            : amount < 1 ? "Fast leer — warte, bis es sich wieder füllt."
-            : "So viel Wasser ins Gefäß füllen, wie da ist.",
+          title: phrase("actionMenu.fillDrinkingVessel"),
+          desc: !S.vessel.owned ? phrase("actionMenu.dontHaveDrinkingVessel")
+            : S.vessel.water >= 3 ? phrase("actionMenu.drinkingVesselAlreadyFull")
+            : amount < 1 ? phrase("actionMenu.almostEmptyWaitUntil")
+            : phrase("actionMenu.fillVesselMuchWater"),
           enabled: S.vessel.owned && S.vessel.water < 3 && amount >= 1,
           run: function () {
-            fillVessel({ kind: "seep", label: "am Wasserloch", hole: hole, x: hole.x, z: hole.z });
+            fillVessel({ kind: "seep", place: "seep", hole: hole, x: hole.x, z: hole.z });
           }
         }));
       } else {
-        $("pitTitle").textContent = "Loch";
-        $("pitSub").textContent = "Tiefe: Stufe " + (hole.depth || 1) + " von " +
-          InselAdventure.PitRules.MAX_DEPTH + ". Was möchtest du mit dem Loch tun?";
-        heading("Frucht einsetzen und zugraben");
+        $("pitTitle").textContent = phrase("actionMenu.hole");
+        $("pitSub").textContent = phrase("actionMenu.depthLevelDepthMost", { depth: hole.depth || 1, most: InselAdventure.PitRules.MAX_DEPTH });
+        heading(phrase("actionMenu.plantFruitFillHole"));
         var palmOk = palmHabitatAt(hole.x, hole.z);
         InselAdventure.PitRules.fruitOptions(S.inv, palmOk).filter(function (option) {
           /* Of the many kinds only those at hand; the first shows where to look. */
@@ -351,39 +341,36 @@
         }).forEach(function (option) {
           var info = InselAdventure.PitRules.fruitInfo(option.type);
           var desc = option.reason === "none"
-            ? "Keine dabei — sammle zuerst " +
-              (option.type === "apple" ? "Äpfel, anderes Obst oder Nüsse von einem Baum."
-                : option.type === "berry" ? "Beeren von einem Strauch."
-                : "Kokosnüsse unter einer Palme.")
+            ? (option.type === "apple" ? phrase("actionMenu.noneFirstGatherApples") : option.type === "berry" ? phrase("actionMenu.noneFirstPickBerries") : phrase("actionMenu.noneFirstGatherCoconuts"))
             : option.reason === "palmHabitat"
-              ? "Eine Palme wächst nur am Strand, nicht hier."
+              ? phrase("actionMenu.palmOnlyGrowsBeach")
               : isTreeFruit(option.type)
-                ? "Wächst zum " + info.treeLabel + ": trägt nach " + info.matureDays + " Tagen " + ITEMS[option.type].plural + "."
+                ? phrase("actionMenu.growsIntoOwnTree", { treeLabel: info.treeLabel, days: info.matureDays, plural: ITEMS[option.type].plural })
                 : option.type === "berry"
-                  ? "Wächst zum Beerenstrauch: Beeren nach 2 Tagen."
-                  : "Wächst zur Palme am Strand: Kokosnüsse nach 6 Tagen.";
+                  ? phrase("actionMenu.growsIntoBerryBush")
+                  : phrase("actionMenu.growsIntoPalmBeach");
           wrap.appendChild(menuChoiceButton({
             icon: ICONS[option.type],
-            title: info.plantLabel + " einsetzen und zugraben (" + option.count + " dabei)",
+            title: phrase("actionMenu.plantLabelPlantFill", { plantLabel: info.plantLabel, count: option.count }),
             desc: desc,
             enabled: option.enabled,
             run: function () { plantFruit(hole, option.type); }
           }));
         });
-        heading("Nach Wasser graben");
+        heading(phrase("actionMenu.digWater"));
         var site = pitSite(hole, Math.min(InselAdventure.PitRules.MAX_DEPTH, (hole.depth || 1) + 1));
         var chance = InselAdventure.PitRules.waterChance(site);
         var hint = InselAdventure.PitRules.isSaltSite(site)
-          ? "Am Strand wird das Wasser salzig und nicht trinkbar."
-          : chance >= 0.55 ? "Feuchter, tiefer Boden — gute Aussichten auf Grundwasser."
-          : chance >= 0.3 ? "Der Boden könnte Wasser hergeben."
-          : "Trockener oder hoher Boden — schlechte Aussichten.";
+          ? phrase("actionMenu.beachWaterTurnsSalty")
+          : chance >= 0.55 ? phrase("actionMenu.dampDeepSoilGood")
+          : chance >= 0.3 ? phrase("actionMenu.groundMightYieldWater")
+          : phrase("actionMenu.dryHighGroundPoor");
         wrap.appendChild(menuChoiceButton({
           icon: ICONS.shovel,
-          title: "Nach Wasser graben",
-          desc: !S.tools.shovel ? "Dafür brauchst du eine Schaufel."
-            : S.stamina < 8 ? "Du bist zu erschöpft zum Graben — ruhe dich aus."
-            : hint + " Kostet Ausdauer.",
+          title: phrase("actionMenu.digWater"),
+          desc: !S.tools.shovel ? phrase("actionMenu.needShovel")
+            : S.stamina < 8 ? phrase("actionMenu.tooExhaustedDigGet")
+            : phrase("actionMenu.hintCostsStamina", { hint }),
           enabled: S.tools.shovel && S.stamina >= 8,
           run: function () { digForWater(hole); }
         }));
@@ -391,9 +378,9 @@
       fillInChoice();
       wrap.appendChild(menuChoiceButton({
         icon: "",
-        title: "Abbrechen",
-        desc: hole.water != null ? "Das Wasserloch lassen, wie es ist."
-          : "Das Loch lassen, wie es ist.",
+        title: phrase("actionMenu.cancel"),
+        desc: hole.water != null ? phrase("actionMenu.leaveWaterHole")
+          : phrase("actionMenu.leaveHole"),
         enabled: true,
         run: function () {}
       }));

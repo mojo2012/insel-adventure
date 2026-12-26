@@ -14,16 +14,17 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   if (typeof require === "function" && !InselAdventure.MathUtils) require("./core.js");
   var MathUtils = InselAdventure.MathUtils, smooth = MathUtils.smooth, clamp = MathUtils.clamp, lerp = MathUtils.lerp;
 
   /** In the order of the channels. sink: metres after standing for a while;
       pace: walking speed left; effort: extra stamina per second while walking. */
   var KINDS = [
-    { id: "mud", name: "Matsch", sink: 0.16, pace: 0.70, effort: 0.3 },
-    { id: "mire", name: "Morast", sink: 0.45, pace: 0.45, effort: 0.8 },
-    { id: "bog", name: "Moor", sink: 0.65, pace: 0.34, effort: 1.0 },
-    { id: "gravel", name: "Kies", sink: 0, pace: 1, effort: 0 }
+    { id: "mud", name: phrase("softGround.mud"), sink: 0.16, pace: 0.70, effort: 0.3 },
+    { id: "mire", name: phrase("softGround.mire"), sink: 0.45, pace: 0.45, effort: 0.8 },
+    { id: "bog", name: phrase("softGround.bog"), sink: 0.65, pace: 0.34, effort: 1.0 },
+    { id: "gravel", name: phrase("softGround.gravel"), sink: 0, pace: 1, effort: 0 }
   ];
 
   class SoftGround {

@@ -6,6 +6,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -167,7 +168,7 @@
       Object.assign(data, workshops.serialize());
       if (reason === "snapshot") return data;
       if (!saveRepository.save(data)) {
-        if (!saveFailed) toast("Dein Browser kann den Spielstand gerade nicht speichern – der Speicher ist voll oder gesperrt.");
+        if (!saveFailed) toast(phrase("saveGame.browserCantSaveGame"));
         saveFailed = true;
         return false;
       }
@@ -178,7 +179,7 @@
       var now = Date.now();
       if (reason === "action" || now - saveNoteAt > 30000) {
         saveNoteAt = now;
-        flashSaveNote("✓ Gespeichert");
+        flashSaveNote(phrase("saveGame.saved"));
       }
       return true;
     }
@@ -590,39 +591,37 @@
     var BUILD = (InselAdventure.BuildNotice.newest(window.InselBuilds || []) || { number: 0 }).number;
     var saveTrouble = saveRepository.unreadable;
     var SAVE_TROUBLE = {
-      newer: "Dein Spielstand stammt aus einer neueren Version des Spiels. Lade die Seite neu, dann geht er weiter. Er bleibt auch aufgehoben, wenn du hier neu beginnst.",
-      broken: "Dein Spielstand ist beschädigt und lässt sich nicht laden. Eine Kopie bleibt aufgehoben, du beginnst neu.",
-      failed: "Dein Spielstand konnte nicht geladen werden. Er bleibt aufgehoben und lässt sich zurückholen, sobald eine neue Version des Spiels da ist."
+      newer: phrase("saveGame.savedGameComesNewer"),
+      broken: phrase("saveGame.savedGameDamagedCant"),
+      failed: phrase("saveGame.savedGameCouldNot")
     };
     function refreshSaveMenu(d) {
       var row = $("saveRow");
       var btn = $("btnResetSave");
-      btn.textContent = "Neu anfangen";
+      btn.textContent = phrase("saveGame.startOver");
       btn.classList.remove("confirm");
       var news = saveRepository.discarded
-        ? "Alter Spielstand passt nicht mehr zur Insel – du beginnst neu. Mehr unter „Neuigkeiten“."
+        ? phrase("saveGame.oldSavedGameNo")
         : SAVE_TROUBLE[saveTrouble] || "";
       $("saveNews").textContent = news;
       $("saveNews").hidden = !news;
       $("saveBackRow").hidden = !saveRepository.keptGame(BUILD);
       if (!d) {
         row.hidden = true;
-        $("btnStart").textContent = "Los geht's!";
+        $("btnStart").textContent = phrase("saveGame.letsGo");
         return;
       }
       row.hidden = false;
-      $("btnStart").textContent = "Weiter spielen";
+      $("btnStart").textContent = phrase("saveGame.continue");
       var whenTxt = "";
       if (d.savedAt) {
         var when = new Date(d.savedAt);
         if (isFinite(when.getTime())) {
-          whenTxt = " · gespeichert am " + when.toLocaleDateString("de-AT") + " um " +
-            when.toLocaleTimeString("de-AT", { hour: "2-digit", minute: "2-digit" });
+          whenTxt = phrase("saveGame.savedDateTime", { date: when.toLocaleDateString(InselAdventure.Texts.words.locale), time: when.toLocaleTimeString(InselAdventure.Texts.words.locale, { hour: "2-digit", minute: "2-digit" }) });
         }
       }
       $("saveInfo").textContent =
-        "Spielstand: Tag " + Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999))) +
-        whenTxt;
+        InselAdventure.hints(phrase("saveGame.savedGameDayDay", { day: Math.max(1, Math.floor(saveNum(d.day, 1, 1, 9999))) }), whenTxt);
     }
     function initSave() {
       var d = game.existingSave;

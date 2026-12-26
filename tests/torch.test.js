@@ -1,11 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { BirchRules, Catalogs, CabinetStorage, ToolBelt } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("torches are crafted from birch glue and wood, two at a time", () => {
   assert.deepEqual(Catalogs.recipes.torch.cost, { birchGlue: 1, wood: 1 });
@@ -53,7 +50,7 @@ test("lighting consumes a crafted torch, never a piece of wood", () => {
   assert.match(app, /var TORCH_SECONDS = 300/);
   assert.match(app, /Deine Fackel ist im Wasser erloschen/);
   assert.doesNotMatch(app, /1 Holz\)|Mit 1 Holz|brauchst du 1 Holz\."\)/);
-  assert.match(read("index.html"), /hergestellte Fackel anzünden/);
+  assert.match(require("./page-source.js").html, /hergestellte Fackel anzünden/);
 });
 
 test("swimming stows the tool and land re-equips it", () => {
@@ -109,5 +106,5 @@ test("swim stow is wired into swim state, respawn, load and fishing", () => {
   // Respawn puts the player on land and restores the tool.
   const lose = app.match(/function loseGame\(reason\) \{[\s\S]*?\n\}/)[0];
   assert.match(lose, /syncSwimTool\(\)/);
-  assert.match(read("index.html"), /beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt/);
+  assert.match(require("./page-source.js").html, /beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt/);
 });

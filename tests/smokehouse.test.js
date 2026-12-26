@@ -1,12 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { Catalogs, BirchRules, FurnaceRules, SmokeRules, ItemCatalog,
   CabinetStorage, StarterKit, GameState } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("smokehouse building: stone, wood, clay and hammer", () => {
   const smokehouse = Catalogs.buildings.smokehouse;
@@ -101,7 +98,7 @@ test("smokehouse is wired into the game: build, smoke, eat, help", () => {
     assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
   }
   for (const type of Object.keys(SmokeRules.RAW)) assert.ok(Catalogs.items[type].food, "smoked food is edible");
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(html, /Räucherofen/, "help mentions the smokehouse");
   assert.match(html, /Räucherkammer/, "help mentions the smoking chamber");
 });

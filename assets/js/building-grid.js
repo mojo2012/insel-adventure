@@ -15,6 +15,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   var CELL = 3, STOREY = 3, SLAB = 0.2, WALL = 0.2, HALF = 1.0, RISE = 1.8, DOOR_W = 1.4, DOOR_H = 2.25;
   var LEVELS = 5, REACH = 1, MAX_DROP = 3, STEPS_W = 1.8;
@@ -22,42 +23,42 @@
 
   /* slot: what a piece takes up. bears: carries the storey above. */
   var PIECES = {
-    foundation: { slot: "cover", label: "Fundament", time: 2.4, cost: [{ wood: 3 }, { wood: 4, stone: 1 }, { stone: 5, brick: 2 }], desc: "Damit beginnt jedes Bauwerk. Pfosten gleichen unebenen Boden aus." },
-    wall: { slot: "edge", bears: true, label: "Wand", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { stone: 2, brick: 2 }], desc: "Steht am Rand von Fundament oder Boden und trägt das Stockwerk darüber." },
-    window: { slot: "edge", bears: true, label: "Fensterwand", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 1, stone: 1, brick: 2 }], desc: "Wand mit Ausblick, trägt wie eine Wand." },
-    doorway: { slot: "edge", bears: true, label: "Türrahmen", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 1, stone: 1, brick: 2 }], desc: "Durchgang, trägt wie eine Wand. Eine Tür passt hinein." },
-    door: { slot: "door", label: "Tür", time: 1.2, cost: [{ wood: 1, reed: 1 }, { wood: 3 }, { wood: 2, metalParts: 1 }], desc: "Kommt in einen Türrahmen. Öffnen und schließen mit E." },
-    halfwall: { slot: "edge", label: "Halbe Wand", time: 1.2, cost: [{ wood: 1 }, { wood: 2 }, { stone: 2 }], desc: "Brüstung für Terrasse und Treppenloch. Trägt nichts." },
-    floor: { slot: "cover", label: "Boden / Decke", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 2, stone: 1, metalParts: 1 }], desc: "Liegt auf Wänden: Decke unten, Boden für das nächste Stockwerk." },
-    stairs: { slot: "stairs", label: "Treppe", time: 2.4, cost: [{ wood: 3 }, { wood: 4 }, { stone: 3, metalParts: 1 }], desc: "Führt ein Stockwerk hinauf. Darüber muss das Feld offen bleiben." },
-    steps: { slot: "steps", label: "Stufen", time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { stone: 3 }], desc: "Vom Gelände hinauf an den Rand eines Fundaments." },
-    roof: { slot: "cover", label: "Dach", time: 1.8, cost: [{ wood: 1, reed: 2 }, { wood: 3 }, { wood: 2, clay: 2 }], desc: "Schräges Dach auf Wänden. Reihen hintereinander steigen weiter an." },
-    corner: { slot: "cover", label: "Dachecke", time: 1.8, cost: [{ wood: 1, reed: 2 }, { wood: 3 }, { wood: 2, clay: 2 }], desc: "Verbindet zwei Dachseiten über einer Hausecke." },
-    gable: { slot: "edge", label: "Giebel", time: 1.2, cost: [{ wood: 1, reed: 1 }, { wood: 2 }, { wood: 1, clay: 1 }], desc: "Schließt die offene Seite unter einem Dach." }
+    foundation: { slot: "cover", label: phrase("buildingGrid.foundation"), time: 2.4, cost: [{ wood: 3 }, { wood: 4, stone: 1 }, { stone: 5, brick: 2 }], desc: phrase("buildingGrid.everyBuildingStartsPosts") },
+    wall: { slot: "edge", bears: true, label: phrase("buildingGrid.wall"), time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { stone: 2, brick: 2 }], desc: phrase("buildingGrid.standsEdgeFoundationFloor") },
+    window: { slot: "edge", bears: true, label: phrase("buildingGrid.windowWall"), time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 1, stone: 1, brick: 2 }], desc: phrase("buildingGrid.wallViewCarriesMuch") },
+    doorway: { slot: "edge", bears: true, label: phrase("buildingGrid.doorFrame"), time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 1, stone: 1, brick: 2 }], desc: phrase("buildingGrid.wayThroughCarriesMuch") },
+    door: { slot: "door", label: phrase("buildingGrid.door"), time: 1.2, cost: [{ wood: 1, reed: 1 }, { wood: 3 }, { wood: 2, metalParts: 1 }], desc: phrase("buildingGrid.goesIntoDoorFrame") },
+    halfwall: { slot: "edge", label: phrase("buildingGrid.halfWall"), time: 1.2, cost: [{ wood: 1 }, { wood: 2 }, { stone: 2 }], desc: phrase("buildingGrid.railingTerracesStairwellsCarries") },
+    floor: { slot: "cover", label: phrase("buildingGrid.floorCeiling"), time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { wood: 2, stone: 1, metalParts: 1 }], desc: phrase("buildingGrid.restsWallsCeilingBelow") },
+    stairs: { slot: "stairs", label: phrase("buildingGrid.stairs"), time: 2.4, cost: [{ wood: 3 }, { wood: 4 }, { stone: 3, metalParts: 1 }], desc: phrase("buildingGrid.leadUpOneStory") },
+    steps: { slot: "steps", label: phrase("buildingGrid.steps"), time: 1.8, cost: [{ wood: 2 }, { wood: 3 }, { stone: 3 }], desc: phrase("buildingGrid.groundUpEdgeFoundation") },
+    roof: { slot: "cover", label: phrase("buildingGrid.roof"), time: 1.8, cost: [{ wood: 1, reed: 2 }, { wood: 3 }, { wood: 2, clay: 2 }], desc: phrase("buildingGrid.slopingRoofWallsRows") },
+    corner: { slot: "cover", label: phrase("buildingGrid.roofCorner"), time: 1.8, cost: [{ wood: 1, reed: 2 }, { wood: 3 }, { wood: 2, clay: 2 }], desc: phrase("buildingGrid.joinsTwoSidesRoof") },
+    gable: { slot: "edge", label: phrase("buildingGrid.gable"), time: 1.2, cost: [{ wood: 1, reed: 1 }, { wood: 2 }, { wood: 1, clay: 1 }], desc: phrase("buildingGrid.closesOpenSideUnder") }
   };
   var ORDER = ["foundation", "wall", "window", "doorway", "door", "halfwall", "floor", "stairs", "steps", "roof", "corner", "gable"];
   var TIERS = [
-    { label: "Äste und Schilf", short: "Äste" },
-    { label: "Bretter", short: "Bretter" },
-    { label: "Stein und Ziegel", short: "Stein" }
+    { label: phrase("buildingGrid.branchesReeds"), short: phrase("buildingGrid.branches") },
+    { label: phrase("buildingGrid.planks"), short: phrase("buildingGrid.planks") },
+    { label: phrase("buildingGrid.stoneBrick"), short: phrase("buildingGrid.stone") }
   ];
 
   var REASONS = {
-    taken: "Hier steht schon etwas.",
-    noBase: "Braucht zuerst ein Fundament.",
-    noFloor: "Braucht ein Fundament oder einen Boden darunter.",
-    noWall: "Braucht eine tragende Wand darunter, höchstens ein Feld entfernt.",
-    noDoorway: "Eine Tür braucht einen Türrahmen.",
-    noRoof: "Ein Giebel gehört unter die offene Seite eines Dachs.",
-    notOutside: "Stufen führen von außen an ein Fundament.",
-    overStairs: "Über der Treppe muss das Feld offen bleiben.",
-    underCover: "Über der Treppe ist schon eine Decke.",
-    onSteps: "Hier sind schon Stufen im Weg.",
-    tooHigh: "Höher geht es nicht.",
-    hill: "Der Boden ist hier höher als dein Fundament.",
-    steep: "Zu steil für ein Fundament.",
-    drop: "Hier geht es zu tief hinunter.",
-    deep: "Das Wasser ist hier zu tief."
+    taken: phrase("buildingGrid.somethingAlreadyStanding"),
+    noBase: phrase("buildingGrid.needsFoundationFirst"),
+    noFloor: phrase("buildingGrid.needsFoundationFloorUnderneath"),
+    noWall: phrase("buildingGrid.needsLoadBearingWall"),
+    noDoorway: phrase("buildingGrid.doorNeedsDoorFrame"),
+    noRoof: phrase("buildingGrid.gableBelongsUnderOpen"),
+    notOutside: phrase("buildingGrid.stepsLeadUpFoundation"),
+    overStairs: phrase("buildingGrid.squareAboveStairsMust"),
+    underCover: phrase("buildingGrid.alreadyCeilingAboveStairs"),
+    onSteps: phrase("buildingGrid.alreadyStepsWay"),
+    tooHigh: phrase("buildingGrid.cantGoAnyHigher"),
+    hill: phrase("buildingGrid.groundHigherThanFoundation"),
+    steep: phrase("buildingGrid.tooSteepFoundation"),
+    drop: phrase("buildingGrid.dropTooDeep"),
+    deep: phrase("buildingGrid.waterTooDeep")
   };
 
   /** What demolishing gives back: about half. */

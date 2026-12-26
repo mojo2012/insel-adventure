@@ -5,6 +5,7 @@
    left out, so a test does not depend on which file something lives in. */
 const fs = require("node:fs");
 const path = require("node:path");
+const { phrase } = require("../assets/js/texts.js");
 const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 
 const app = read("assets/js/game-app.js");
@@ -15,8 +16,12 @@ const split = files.map((file) => (read(file).match(/InselAdventure\.(\w+) = \{ 
 const parts = split.map((name) => app.match(new RegExp(`^var (\\w+) = IA\\.${name}\\.create\\(`, "m"))[1]);
 
 const plain = (source) => source.replace(new RegExp(`(?<![\\w$."])(?:game\\.)?(?:${parts.join("|")})\\.(?=\\w)`, "g"), "")
-  .replace(/(?<![\w$.])game\.(?=\w)/g, "").replace(/\bInselAdventure\.(?=[A-Z])/g, "IA.");
+  .replace(/(?<![\w$."])game\.(?=\w)/g, "").replace(/\bInselAdventure\.(?=[A-Z])/g, "IA.");
 
+/* Texts are in lang/; the tests see the German one in place of phrase("key"). */
+const spoken = (source) => source.replace(/(?<![\w.])phrase\("([\w.]+)"\)/g, (all, key) => JSON.stringify(phrase(key)))
+  .replace(/(?<![\w.])phrase\("([\w.]+)", /g, (all, key) => "phrase(" + JSON.stringify(phrase(key)) + ", ");
 exports.files = files;
-exports.appSource = files.map((file) => file.endsWith("game-app.js") ? plain(app)
-  : plain(read(file)).replace(/^ {4}/gm, "")).join("\n");
+exports.appSource = spoken(files.map((file) => file.endsWith("game-app.js") ? plain(app)
+  : plain(read(file)).replace(/^ {4}/gm, "")).join("\n"));
+exports.spoken = spoken;

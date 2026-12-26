@@ -6,6 +6,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -672,27 +673,27 @@
     function placeFishTrap() {
       if (S.mode !== "playing" || S.sleeping) return;
       if ((S.inv.fishTrap || 0) < 1) {
-        toast("Du hast keine Fischreuse dabei — flechte eine aus 4 Ästen und 4 Schilf (Taste B, Versorgung).");
+        toast(phrase("homeBuildings.haveNoFishTrap"));
         game.sfx.denied();
         return;
       }
       var spot = fishTrapSpot();
       if (!spot.valid) {
         toast(InselAdventure.FishTrapRules.canPlace(spot.depth)
-          ? "Hier liegt schon eine Reuse — lege sie ein Stück weiter aus."
-          : "Eine Fischreuse gehört ins Flachwasser: Stelle dich ans Ufer von Meer, Fluss oder See und schaue aufs Wasser, etwa knie- bis hüfttief.");
+          ? phrase("homeBuildings.alreadyTrapSetOne")
+          : phrase("homeBuildings.fishTrapBelongsShallows"));
         game.sfx.denied();
         return;
       }
       S.inv.fishTrap -= 1;
       var trap = buildFishTrap(InselAdventure.FishTrapRules.lay(spot, absHours()));
-      recordDiscovery("milestone", "fishTrap", "Fischreuse ausgelegt");
+      recordDiscovery("milestone", "fishTrap", phrase("logbook.milestones.fishTrap"));
       game.sfx.splash();
       toast(spot.quality > 1.2
-        ? "Fischreuse ausgelegt — hier sind Fische zu sehen, das wird sich lohnen. Schwimmer und Stange markieren die Stelle; mit E leerst du sie später."
+        ? phrase("homeBuildings.fishTrapSetCan")
         : spot.habitat === "sea"
-          ? "Fischreuse im Meer ausgelegt. Sie fängt von selbst Fische und Krebse — Schwimmer und Stange markieren die Stelle, mit E leerst du sie später."
-          : "Fischreuse ausgelegt. Sie fängt von selbst Fische — Schwimmer und Stange markieren die Stelle, mit E leerst du sie später.");
+          ? phrase("homeBuildings.fishTrapSetSea")
+          : phrase("homeBuildings.fishTrapSetCatches"));
       refreshHUD();
       game.saving.saveGame("action");
       return trap;
@@ -703,8 +704,8 @@
       var total = out.fish + out.crab;
       if (total <= 0) {
         toast(InselAdventure.FishTrapRules.isBroken(trap)
-          ? "Die Reuse ist abgenutzt und fängt nichts mehr — repariere sie mit 2 Schilf und 1 Ast (Taste G)."
-          : "Die Reuse ist noch leer. Lass ihr ein paar Stunden Zeit — über Nacht füllt sie sich am besten.");
+          ? phrase("homeBuildings.trapWornOutWont")
+          : phrase("homeBuildings.trapStillEmptyGive"));
         game.sfx.denied();
         return;
       }
@@ -716,33 +717,26 @@
       setTimeout(function () { game.sfx.pickup(); }, 160);
       if (out.fish) bumpChip("fish");
       if (out.crab) bumpChip("crab");
-      toast("Reuse geleert: " +
-        [out.fish ? "+" + out.fish + (out.fish > 1 ? " Fische" : " Fisch") : "",
-         out.crab ? "+" + out.crab + (out.crab > 1 ? " Krebse" : " Krebs") : ""]
-          .filter(Boolean).join(", ") + "." +
-        (InselAdventure.FishTrapRules.isBroken(trap)
-          ? " Das Geflecht ist jetzt abgenutzt — repariere die Reuse mit 2 Schilf und 1 Ast (Taste G), sonst fängt sie nichts mehr."
-          : trap.durability <= 2
-            ? " Das Geflecht wird dünn (noch " + trap.durability +
-              " Leerungen) — reparieren geht mit 2 Schilf und 1 Ast (Taste G)."
-            : " Sie fischt gleich weiter."));
+      toast(InselAdventure.sentences(phrase("homeBuildings.trapEmptiedList", { list: [out.fish ? phrase("homeBuildings.fishFish", { fish: out.fish }) : "",
+         out.crab ? phrase("homeBuildings.crabCrab", { crab: out.crab }) : ""]
+          .filter(Boolean).join(", ") }), InselAdventure.FishTrapRules.isBroken(trap) ? phrase("homeBuildings.wickerworkWornOutNow") : trap.durability <= 2 ? phrase("homeBuildings.wickerworkWearingThinTimes", { durability: trap.durability }) : phrase("homeBuildings.goesRightFishing")));
       refreshHUD();
       game.saving.saveGame("action");
     }
     function repairFishTrap(trap) {
       if (trap.durability >= InselAdventure.FishTrapRules.MAX_DURABILITY) {
-        toast("Die Reuse ist noch ganz in Ordnung.");
+        toast(phrase("homeBuildings.trapStillGoodShape"));
         return;
       }
       if (!canAfford(InselAdventure.FishTrapRules.REPAIR_COST)) {
-        toast("Zum Reparieren brauchst du 2 Schilf und 1 Ast.");
+        toast(phrase("homeBuildings.repairNeed2Reeds"));
         game.sfx.denied();
         return;
       }
       payCost(InselAdventure.FishTrapRules.REPAIR_COST);
       InselAdventure.FishTrapRules.repair(trap);
       game.sfx.build();
-      toast("Reuse repariert — das Geflecht hält wieder.");
+      toast(phrase("homeBuildings.trapRepairedWickerworkHolds"));
       refreshHUD();
       game.saving.saveGame("action");
     }
@@ -760,12 +754,10 @@
       game.sfx.splash();
       if (InselAdventure.FishTrapRules.isBroken(trap)) {
         S.inv.branch = (S.inv.branch || 0) + 2;
-        toast("Abgenutzte Reuse herausgeholt — die Äste kannst du noch brauchen (+2 Äste)." +
-          (out.fish + out.crab ? " Fang war auch drin." : ""));
+        toast(InselAdventure.sentences(phrase("homeBuildings.wornOutTrapTaken"), out.fish + out.crab && phrase("homeBuildings.wasCatchInsideToo")));
       } else {
         S.inv.fishTrap = (S.inv.fishTrap || 0) + 1;
-        toast("Fischreuse wieder eingepackt." +
-          (out.fish + out.crab ? " Den Fang hast du gleich mitgenommen." : ""));
+        toast(InselAdventure.sentences(phrase("homeBuildings.fishTrapPackedUp"), out.fish + out.crab && phrase("homeBuildings.tookCatchAlongToo")));
       }
       refreshHUD();
       game.saving.saveGame("action");

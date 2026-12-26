@@ -16,6 +16,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   function hash(n, seed) {
@@ -26,13 +27,13 @@
 
   /* cloud: cover of the sky; rain and fog: 0..1; wind: 0.15 breeze, 1 gale. */
   var KINDS = {
-    clear:    { cloud: 0.00, rain: 0.00, wind: 0.18, fog: 0.00, storm: 0, label: "Heiter" },
-    fair:     { cloud: 0.25, rain: 0.00, wind: 0.30, fog: 0.00, storm: 0, label: "Leicht bewölkt" },
-    overcast: { cloud: 0.85, rain: 0.00, wind: 0.42, fog: 0.15, storm: 0, label: "Bedeckt" },
-    mist:     { cloud: 0.55, rain: 0.00, wind: 0.08, fog: 1.00, storm: 0, label: "Nebel" },
-    drizzle:  { cloud: 0.90, rain: 0.30, wind: 0.35, fog: 0.35, storm: 0, label: "Nieselregen" },
-    rain:     { cloud: 1.00, rain: 0.70, wind: 0.55, fog: 0.40, storm: 0, label: "Regen" },
-    storm:    { cloud: 1.00, rain: 1.00, wind: 1.00, fog: 0.45, storm: 1, label: "Gewitter" }
+    clear:    { cloud: 0.00, rain: 0.00, wind: 0.18, fog: 0.00, storm: 0, label: phrase("weather.clear") },
+    fair:     { cloud: 0.25, rain: 0.00, wind: 0.30, fog: 0.00, storm: 0, label: phrase("weather.partlyCloudy") },
+    overcast: { cloud: 0.85, rain: 0.00, wind: 0.42, fog: 0.15, storm: 0, label: phrase("weather.overcast") },
+    mist:     { cloud: 0.55, rain: 0.00, wind: 0.08, fog: 1.00, storm: 0, label: phrase("weather.fog") },
+    drizzle:  { cloud: 0.90, rain: 0.30, wind: 0.35, fog: 0.35, storm: 0, label: phrase("weather.drizzle") },
+    rain:     { cloud: 1.00, rain: 0.70, wind: 0.55, fog: 0.40, storm: 0, label: phrase("weather.rain") },
+    storm:    { cloud: 1.00, rain: 1.00, wind: 1.00, fog: 0.45, storm: 1, label: phrase("weather.thunderstorm") }
   };
   /*
    * What may follow what, per season (spring, summer, autumn, winter),
@@ -172,7 +173,7 @@
     /** Label for the HUD once the snow share is known. */
     static label(weather) {
       if (weather.rain > 0.1 && weather.snow > 0.5) {
-        return weather.storm > 0.4 ? "Schneesturm" : "Schneefall";
+        return weather.storm > 0.4 ? phrase("weather.blizzard") : phrase("weather.snowfall");
       }
       return weather.label;
     }

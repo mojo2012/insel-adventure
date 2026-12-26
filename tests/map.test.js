@@ -37,8 +37,8 @@ test("the coast is one closed line at sea level", () => {
 });
 
 test("every place the game knows has a sign on the map", () => {
-  const app = read("assets/js/minimap.js"), table = app.match(/var SIGHT_SIGNS = \[[\s\S]*?\]\];/)[0];
-  const signs = [...table.matchAll(/, "(\w+)"\]/g)].map((m) => m[1]);
+  const app = read("assets/js/minimap.js"), table = app.match(/var SIGHT_LOOKS = \{[\s\S]*?\};/)[0];
+  const signs = [...table.matchAll(/: \["(\w+)"/g)].map((m) => m[1]);
   assert.ok(signs.length > 5);
   signs.forEach((name) => assert.ok(PaperMap.SYMBOLS.includes(name), name));
 });
@@ -78,7 +78,7 @@ test("F12 lands on the ground at the cross, or swimming in deep water", () => {
 
 test("F12 teleports to the waypoint and is kept from the browser", () => {
   const app = require("./app-source.js").appSource;
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(app, /e\.code === "F12"/);
   assert.match(app, /F12[\s\S]{0,400}e\.preventDefault\(\)/, "no devtools");
   assert.match(app, /function teleportToWaypoint\(\)/);
@@ -97,7 +97,7 @@ test("F12 teleports to the waypoint and is kept from the browser", () => {
 
 test("the test helpers on the map live in the debug mode only", () => {
   const app = require("./app-source.js").appSource;
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   const css = read("assets/css/fieldbook.css");
   // F12 belongs to the browser again while the debug mode is off: the
   // teleport, and with it preventDefault, only runs when it is on.
@@ -122,9 +122,9 @@ test("the test helpers on the map live in the debug mode only", () => {
   assert.match(minimap, /if \(!lm\.found && !debug && sign !== "volcano"\) return;/,
     "undiscovered places stay off the map without debug");
   assert.match(minimap, /red: !lm\.found && debug/, "undiscovered debug marks are written in red");
-  assert.match(minimap, /text: lm\.found \|\| debug \? sightTitle\(lm\.name\) : ""/,
+  assert.match(minimap, /text: lm\.found \|\| debug \? phrase\("sights\.titles\." \+ lm\.id\) : ""/,
     "undiscovered places are named in debug only");
-  assert.match(minimap, /Noch nicht entdeckt · " \+ InselAdventure\.MapRules\.placeText\(lm\)/,
+  assert.match(minimap, /phrase\("minimap\.notDiscoveredYetPlace", \{ placeText: InselAdventure\.MapRules\.placeText\(lm\)/,
     "the debug tooltip gives the coordinates");
   assert.match(html, /alle findbaren Orte und Ruinen stehen auf der Karte/,
     "the settings note says so");
@@ -159,7 +159,7 @@ test("bearing runs clockwise from north; HUD arrow is camera-relative", () => {
 
 test("expanded map is crisp, waypoint persists and HUD shows the way", () => {
   const app = require("./app-source.js").appSource;
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(app, /devicePixelRatio/, "DPR-aware backing store");
   assert.match(html, /<script src="assets\/js\/paper-map\.js">/);
   assert.match(app, /waypoint: S\.waypoint \? \{ x: r1\(S\.waypoint\.x\)/, "saved");
@@ -169,7 +169,7 @@ test("expanded map is crisp, waypoint persists and HUD shows the way", () => {
   assert.match(html, /id="btnWaypointClear"[^>]*>Wegpunkt löschen</);
   assert.match(html, /id="waypointHud"/);
   assert.match(app, /Wegpunkt erreicht/);
-  assert.match(app, /"Wegpunkt · " \+ Math\.round\(dist\) \+ " m"/);
+  assert.match(app, /"Wegpunkt · \{dist\} m", \{ dist: Math\.round\(dist\)/);
   const fresh = IA.GameState.create({ x: 0, z: 0 }, 0);
   assert.equal(fresh.waypoint, null);
 });

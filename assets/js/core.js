@@ -10,6 +10,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   /** Small numeric helpers shared by domain and presentation code. */
   class MathUtils {
@@ -167,10 +168,10 @@
   /** The one island of the game. The other sizes only prove in tests that the world scales. */
   GameConfig.ISLAND = "normal";
   GameConfig.PRESETS = Object.freeze({
-    small: Object.freeze({ id: "small", label: "Klein", scale: 0.55 }),
-    normal: Object.freeze({ id: "normal", label: "Normal", scale: 1 }),
-    large: Object.freeze({ id: "large", label: "Groß", scale: 1.35 }),
-    huge: Object.freeze({ id: "huge", label: "Riesig", scale: 1.7 })
+    small: Object.freeze({ id: "small", label: phrase("core.small"), scale: 0.55 }),
+    normal: Object.freeze({ id: "normal", label: phrase("core.normal"), scale: 1 }),
+    large: Object.freeze({ id: "large", label: phrase("core.large"), scale: 1.35 }),
+    huge: Object.freeze({ id: "huge", label: phrase("core.huge"), scale: 1.7 })
   });
 
   /* The things of the game: data/ and the texts of lang/, put together. */
@@ -549,7 +550,7 @@
      * then summer, autumn, winter, and spring again on day 61.
      */
     static seasonForDay(day) {
-      var seasons = ["Frühling", "Sommer", "Herbst", "Winter"];
+      var seasons = [phrase("core.spring"), phrase("core.summer"), phrase("core.fall"), phrase("core.winter")];
       return seasons[TimeSystem.seasonIndexForDay(day)];
     }
 
@@ -727,12 +728,12 @@
   class SleepRules {
     static get OPTIONS() {
       return [
-        { id: "evening", label: "Bis zum Abend", hour: 19 },
-        { id: "morning", label: "Bis zum Morgen", hour: 7 },
-        { id: "noon", label: "Bis zum Mittag", hour: 12 },
-        { id: "hours3", label: "3 Stunden", hours: 3 },
-        { id: "hours8", label: "8 Stunden", hours: 8 },
-        { id: "hours12", label: "12 Stunden", hours: 12 }
+        { id: "evening", label: phrase("core.untilEvening"), hour: 19 },
+        { id: "morning", label: phrase("core.untilMorning"), hour: 7 },
+        { id: "noon", label: phrase("core.untilNoon"), hour: 12 },
+        { id: "hours3", label: phrase("core.n3Hours"), hours: 3 },
+        { id: "hours8", label: phrase("core.n8Hours"), hours: 8 },
+        { id: "hours12", label: phrase("core.n12Hours"), hours: 12 }
       ];
     }
 
@@ -1412,43 +1413,43 @@
   PitRules.REFILL_PER_HOUR = 1 / 3;
   PitRules.FRUITS = Object.freeze({
     apple: Object.freeze({
-      plantLabel: "Apfel", treeLabel: "Apfelbaum", ownLabel: "Dein Apfelbaum", pronoun: "er",
+      plantLabel: phrase("core.apple"), treeLabel: phrase("core.appleTree"), ownLabel: phrase("core.appleTree2"),
       sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
     }),
     pear: Object.freeze({
-      plantLabel: "Birne", treeLabel: "Birnbaum", ownLabel: "Dein Birnbaum", pronoun: "er",
+      plantLabel: phrase("core.pear"), treeLabel: phrase("core.pearTree"), ownLabel: phrase("core.pearTree2"),
       sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
     }),
     plum: Object.freeze({
-      plantLabel: "Pflaume", treeLabel: "Pflaumenbaum", ownLabel: "Dein Pflaumenbaum", pronoun: "er",
+      plantLabel: phrase("core.plum"), treeLabel: phrase("core.plumTree"), ownLabel: phrase("core.plumTree2"),
       sproutDays: 0.4, matureDays: 4, harvest: 4, regrowHours: 24
     }),
     cherry: Object.freeze({
-      plantLabel: "Kirsche", treeLabel: "Kirschbaum", ownLabel: "Dein Kirschbaum", pronoun: "er",
+      plantLabel: phrase("core.cherry"), treeLabel: phrase("core.cherryTree"), ownLabel: phrase("core.cherryTree2"),
       sproutDays: 0.4, matureDays: 4, harvest: 6, regrowHours: 24
     }),
     orange: Object.freeze({
-      plantLabel: "Orange", treeLabel: "Orangenbaum", ownLabel: "Dein Orangenbaum", pronoun: "er",
+      plantLabel: phrase("core.orange"), treeLabel: phrase("core.orangeTree"), ownLabel: phrase("core.orangeTree2"),
       sproutDays: 0.4, matureDays: 5, harvest: 3, regrowHours: 24
     }),
     walnut: Object.freeze({
-      plantLabel: "Walnuss", treeLabel: "Walnussbaum", ownLabel: "Dein Walnussbaum", pronoun: "er",
+      plantLabel: phrase("core.walnut"), treeLabel: phrase("core.walnutTree"), ownLabel: phrase("core.walnutTree2"),
       sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24
     }),
     chestnut: Object.freeze({
-      plantLabel: "Kastanie", treeLabel: "Kastanienbaum", ownLabel: "Dein Kastanienbaum", pronoun: "er",
+      plantLabel: phrase("core.chestnut"), treeLabel: phrase("core.chestnutTree"), ownLabel: phrase("core.chestnutTree2"),
       sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24
     }),
     hazelnut: Object.freeze({
-      plantLabel: "Haselnuss", treeLabel: "Haselstrauch", ownLabel: "Dein Haselstrauch", pronoun: "er",
+      plantLabel: phrase("core.hazelnut"), treeLabel: phrase("core.hazelBush"), ownLabel: phrase("core.hazelBush2"),
       sproutDays: 0.4, matureDays: 3, harvest: 6, regrowHours: 24
     }),
     berry: Object.freeze({
-      plantLabel: "Beeren", treeLabel: "Beerenstrauch", ownLabel: "Dein Beerenstrauch", pronoun: "er",
+      plantLabel: phrase("core.berries"), treeLabel: phrase("core.berryBush"), ownLabel: phrase("core.berryBush2"),
       sproutDays: 0.4, matureDays: 2, harvest: 3, regrowHours: 24
     }),
     coconut: Object.freeze({
-      plantLabel: "Kokosnuss", treeLabel: "Palme", ownLabel: "Deine Palme", pronoun: "sie",
+      plantLabel: phrase("core.coconut"), treeLabel: phrase("core.palm"), ownLabel: phrase("core.palm2"),
       sproutDays: 1, matureDays: 6, harvest: 2, regrowHours: 48
     })
   });
@@ -1906,7 +1907,7 @@
     /** "Tag 17 · Sommer", or "" for backfilled entries without a day. */
     static dayLabel(entry) {
       if (!entry || !entry.day) return "";
-      return "Tag " + entry.day + " · " + TimeSystem.seasonForDay(entry.day);
+      return phrase("core.dayDaySeason", { day: entry.day, season: TimeSystem.seasonForDay(entry.day) });
     }
   }
 
@@ -2022,12 +2023,12 @@
   class ItemCatalog {
     static get CATEGORIES() {
       return [
-        { id: "all", label: "Alle" },
-        { id: "food", label: "Nahrung" },
-        { id: "materials", label: "Materialien" },
-        { id: "tools", label: "Werkzeuge" },
-        { id: "building", label: "Baustoffe" },
-        { id: "other", label: "Sonstiges" }
+        { id: "all", label: phrase("core.all") },
+        { id: "food", label: phrase("core.food") },
+        { id: "materials", label: phrase("core.materials") },
+        { id: "tools", label: phrase("core.tools") },
+        { id: "building", label: phrase("core.buildingMaterials") },
+        { id: "other", label: phrase("core.other") }
       ];
     }
     static categoryOf(type) {

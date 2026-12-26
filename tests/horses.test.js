@@ -124,7 +124,7 @@ test("a herd spawns on a meadow even when the animal cap is full", () => {
 });
 
 test("the inventory shows live vitals under the detail", () => {
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   const detail = html.indexOf('id="invDetail"'), vitals = html.indexOf('id="invVitals"'), finds = html.indexOf('id="findsTitle"');
   assert.ok(detail > 0 && vitals > detail && finds > vitals, "vitals between detail and finds");
   for (const id of ["invHealthFill", "invHungerFill", "invThirstFill", "invStaminaFill",
@@ -139,5 +139,5 @@ test("the inventory shows live vitals under the detail", () => {
   const refresh = panel.slice(panel.indexOf("function refreshInventoryPanel"));
   assert.ok(refresh.indexOf("updateInvVitals();") < refresh.indexOf("invSignature) return;"),
     "vitals update on every refresh");
-  assert.match(panel, /\["Health", S\.health/, "reads the live state");
+  assert.match(panel, /\["invHealth", S\.health/, "reads the live state");
 });

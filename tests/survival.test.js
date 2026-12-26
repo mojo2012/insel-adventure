@@ -48,12 +48,11 @@ test("lava heat hurts by proximity, and touching lava is death", () => {
   assert.equal(death.lavaDeath, true);
 
   // The frame glows like the cold one, and the warning names the lava.
-  const fs = require("node:fs"), path = require("node:path");
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const html = require("./page-source.js").html;
   const app = require("./app-source.js").appSource;
   assert.match(html, /id="heatVin"/);
   assert.match(html, /#heatVin \{[^}]*rgba\(255,92,20/);
   assert.match(app, /\$\("heatVin"\)\.style\.opacity = S\.heat/);
-  assert.match(app, /S\.heat > 0\.45 \? "Die Lava glüht!/);
+  assert.match(app, /S\.heat > 0\.45 \?[^:]*"Die Lava glüht!/);
   assert.match(app, /if \(S\.lavaTouch\) return "Die Lava hat dich erwischt/);
 });

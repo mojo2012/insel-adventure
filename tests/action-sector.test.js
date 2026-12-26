@@ -1,10 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const Sector = require("../assets/js/action-sector.js");
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("the sector is a 120-degree forward sector, not a full circle", () => {
   assert.equal(Sector.ANGLE, 120);
@@ -138,7 +135,7 @@ test("the last input decides dot or autofocus", () => {
 
 test("the sector is wired into the game, quiet and round-cornered", () => {
   const app = require("./app-source.js").appSource;
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.ok(html.includes('<script src="assets/js/action-sector.js"></script>'));
   assert.ok(app.includes("function updateActionSector("));
   assert.ok(app.includes("updateActionSector(act, windfall);"));
@@ -165,7 +162,7 @@ test("the sector is wired into the game, quiet and round-cornered", () => {
 
 test("no focus ring: centre dot for the mouse, quiet marker otherwise", () => {
   const app = require("./app-source.js").appSource;
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.ok(!app.includes("ringGoal"), "ring goal gone");
   assert.ok(!app.includes("moveRing"), "ring movement gone");
   assert.ok(!app.includes("RingGeometry(0.965"), "ring mesh gone");

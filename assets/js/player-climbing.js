@@ -8,6 +8,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -95,7 +96,7 @@
         if (autoDwell >= InselAdventure.Climbing.ClimbRules.autoDwell && S.stamina < 12 && !(autoCooldown > 0)) {
           if (!S.announced.autoClimbTired) {
             S.announced.autoClimbTired = true;
-            toast("Die Wand ist steil und durchgehend — aber dafür bist du zu erschöpft. Ruhe dich erst aus.");
+            toast(phrase("playerClimbing.wallSteepUnbrokenBut"));
             sfx.denied();
           }
           autoCooldown = 2; autoDwell = 0;
@@ -137,7 +138,7 @@
         /* Among several players only the owner gets it back. */
         if (game.session.mp.role && !gearMine[id]) return;
         gainGear(e.kind);
-        toast(e.kind === "ladder" ? "Der Baum steht nicht mehr — du hast deine Leiter wieder." : "Der Baum steht nicht mehr — du hast dein Seil wieder.");
+        toast(e.kind === "ladder" ? phrase("playerClimbing.treeGoneHaveLadder") : phrase("playerClimbing.treeGoneHaveRope"));
       });
     }
     function gainGear(kind) { S.inv[kind] = (S.inv[kind] || 0) + 1; bumpChip(kind); refreshHUD(); }
@@ -171,37 +172,37 @@
     }
     function leanLadder(tree, trunk) {
       var at = S.inv.ladder > 0 && !gearBook.get(gearKey(tree), "ladder") && ladderPlace(tree, trunk);
-      if (at) putGear(tree, "ladder", at, "Die Leiter lehnt am Baum. Mit leerer Hand und E steigst du hinauf.");
+      if (at) putGear(tree, "ladder", at, phrase("playerClimbing.ladderLeaningAgainstTree"));
     }
     /** From the ground: put up or take down a ladder. spot: from treeClimbSpot. */
     function gearChoices(tree, spot) {
-      if (gearBook.get(gearKey(tree), "ladder")) return [{ icon: ICONS.ladder, title: "Leiter abnehmen", desc: "Du nimmst sie wieder mit.", enabled: true,
-        run: function () { takeGear(tree, "ladder", "Leiter abgenommen."); } }];
+      if (gearBook.get(gearKey(tree), "ladder")) return [{ icon: ICONS.ladder, title: phrase("playerClimbing.takeLadderDown"), desc: phrase("playerClimbing.takeBack"), enabled: true,
+        run: function () { takeGear(tree, "ladder", phrase("playerClimbing.ladderTakenDown")); } }];
       if (!spot || !(S.inv.ladder > 0)) return [];
       var fits = !!ladderPlace(tree, spot.surface.trunk);
-      return [{ icon: ICONS.ladder, title: "Leiter anlehnen", enabled: fits,
-        desc: fits ? "Auf dieser Seite an den Stamm. Damit steigst du doppelt so schnell hinauf und wirst kaum müde." : "Hier findet die Leiter keinen Halt — versuche es von einer anderen Seite.",
+      return [{ icon: ICONS.ladder, title: phrase("playerClimbing.leanLadder"), enabled: fits,
+        desc: fits ? phrase("playerClimbing.againstTrunkSideClimb") : phrase("playerClimbing.ladderFindsNoHold"),
         run: function () { leanLadder(tree, spot.surface.trunk); } }];
     }
     /** Up in the crown: tie a rope or untie it. */
     function ropeChoice() {
       var tree = climb.tree, surface = climb.surface, key = gearKey(tree), up = surface.atCrown;
-      if (gearBook.get(key, "rope")) return { icon: ICONS.rope, title: "Seil lösen", enabled: up,
-        desc: up ? "Du nimmst das Seil wieder mit und kletterst am Stamm hinunter." : "Erst oben in der Krone, beim Knoten.",
-        run: function () { takeGear(tree, "rope", "Seil gelöst."); surface.gear = gearBook.on(key); } };
-      return { icon: ICONS.rope, title: "Seil festbinden", enabled: up && S.inv.rope > 0,
-        desc: !(S.inv.rope > 0) ? "Dafür brauchst du ein Seil (4 Grasbüschel oder 3 Schilf, Taste B, Versorgung)."
-          : up ? "Es hängt dann bis zum Boden: schnell hinauf und noch schneller wieder hinunter." : "Erst oben in der Krone.",
+      if (gearBook.get(key, "rope")) return { icon: ICONS.rope, title: phrase("playerClimbing.untieRope"), enabled: up,
+        desc: up ? phrase("playerClimbing.takeRopeBackClimb") : phrase("playerClimbing.onlyUpCrownKnot"),
+        run: function () { takeGear(tree, "rope", phrase("playerClimbing.ropeUntied")); surface.gear = gearBook.on(key); } };
+      return { icon: ICONS.rope, title: phrase("playerClimbing.tieRope"), enabled: up && S.inv.rope > 0,
+        desc: !(S.inv.rope > 0) ? phrase("playerClimbing.needRope4Grass")
+          : up ? phrase("playerClimbing.thenHangsDownGround") : phrase("playerClimbing.onlyUpCrown"),
         run: function () {
           var ladder = gearBook.get(key, "ladder");
-          putGear(tree, "rope", InselAdventure.TreeGear.ropeAt(surface.trunk, ladder ? ladder.a : surface.a, surface.top + 1.35, groundH), "Das Seil hängt bis zum Boden. Hinunter gleitest du mit G, und hinauf geht es ab jetzt viel schneller.");
+          putGear(tree, "rope", InselAdventure.TreeGear.ropeAt(surface.trunk, ladder ? ladder.a : surface.a, surface.top + 1.35, groundH), phrase("playerClimbing.ropeHangsDownGround"));
           surface.gear = gearBook.on(key);
         } };
     }
     /** How climbing this tree is called, by what helps. */
     function climbTitle(tree) {
       var gear = gearBook.on(gearKey(tree));
-      return !gear ? "Hochklettern" : gear.ladder ? "Leiter hochsteigen" : "Am Seil hochklettern";
+      return !gear ? phrase("playerClimbing.climbUp") : gear.ladder ? phrase("playerClimbing.climbLadder") : phrase("playerClimbing.climbRope");
     }
     /* ---------- Ladders on rock faces ---------- */
     function rockLadders() { return gearBook.pieces().filter(function (e) { return e.tree[0] === "w"; }); }
@@ -233,7 +234,7 @@
     function leanOnRock(wall) {
       var at = S.inv.ladder > 0 && rockLadderPlace("leans" in wall ? wall.leans : wall.surface, null);
       if (!at) return false;
-      putRockLadder(at, "Die Leiter lehnt am Fels. Mit E steigst du sicher hinauf.");
+      putRockLadder(at, phrase("playerClimbing.ladderLeaningAgainstRock"));
       return true;
     }
     /** Take down all ladders of a way, from the top. */
@@ -242,17 +243,17 @@
       S.inv.ladder = (S.inv.ladder || 0) + way.entries.length - 1;
       gainGear("ladder");
       noiseBurst(0.10, 700, 0.16);
-      toast(way.entries.length > 1 ? way.entries.length + " Leitern abgenommen." : "Leiter abgenommen.");
+      toast(way.entries.length > 1 ? phrase("playerClimbing.countLaddersTakenDown", { count: way.entries.length }) : phrase("playerClimbing.ladderTakenDown"));
       saveGame("action");
     }
     /** At the foot of a rock: what can be done with ladders. */
     function rockLadderChoices(wall) {
-      if (wall.surface.ladder) return wall.down ? [] : [{ icon: ICONS.ladder, title: "Leiter abnehmen", desc: wall.surface.parts.length > 1 ? "Du nimmst alle " + wall.surface.parts.length + " Leitern wieder mit." : "Du nimmst sie wieder mit.", enabled: true,
+      if (wall.surface.ladder) return wall.down ? [] : [{ icon: ICONS.ladder, title: phrase("playerClimbing.takeLadderDown"), desc: wall.surface.parts.length > 1 ? phrase("playerClimbing.takeAllCountLadders", { count: wall.surface.parts.length }) : phrase("playerClimbing.takeBack"), enabled: true,
         run: function () { takeRockLadders(wall.surface); } }];
       if (wall.down || !(S.inv.ladder > 0)) return [];
       var fits = !!rockLadderPlace("leans" in wall ? wall.leans : wall.surface, null);
-      return [{ icon: ICONS.ladder, title: "Leiter anlehnen", enabled: fits,
-        desc: fits ? "Du steigst dann sicher und schnell hinauf, statt zu klettern. Ist der Fels höher, setzt du oben die nächste Leiter an." : "Hier findet die Leiter keinen Halt — versuche es ein Stück daneben.",
+      return [{ icon: ICONS.ladder, title: phrase("playerClimbing.leanLadder"), enabled: fits,
+        desc: fits ? phrase("playerClimbing.thenGoUpSafely") : phrase("playerClimbing.ladderFindsNoHoldTry"),
         run: function () { leanOnRock(wall); } }];
     }
     /** G while standing on ladders at a rock. */
@@ -260,24 +261,24 @@
       var way = climb.surface, end = way.perched;
       climb.slide = false;
       openChoiceMenu({ x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
-        $("pitTitle").textContent = "Auf der Leiter";
-        $("pitSub").textContent = way.leadsUp ? "Sie reicht bis zur Kante." : end ? "Hier endet die Leiter, der Fels geht weiter." : "Oben endet sie, bevor der Fels zu Ende ist.";
+        $("pitTitle").textContent = phrase("playerClimbing.ladder");
+        $("pitSub").textContent = way.leadsUp ? phrase("playerClimbing.reachesUpEdge") : end ? phrase("playerClimbing.ladderEndsButRock") : phrase("playerClimbing.endsBeforeRockDoes");
         if (!way.leadsUp) {
           var at = end && S.inv.ladder > 0 ? rockLadderPlace(way.wall, way) : null;
-          wrap.appendChild(menuChoiceButton({ icon: ICONS.ladder, title: "Nächste Leiter ansetzen", enabled: !!at,
-            desc: !end ? "Erst ganz oben auf der Leiter." : at ? "Sie steht dann auf dieser hier (du hast " + S.inv.ladder + ")." : S.inv.ladder > 0 ? "Hier findet sie keinen Halt." : "Dafür brauchst du noch eine Leiter (3 Holz, 4 Äste, 2 Seile).",
+          wrap.appendChild(menuChoiceButton({ icon: ICONS.ladder, title: phrase("playerClimbing.addAnotherLadder"), enabled: !!at,
+            desc: !end ? phrase("playerClimbing.onlyVeryTopLadder") : at ? phrase("playerClimbing.willStandTopOne", { ladder: S.inv.ladder }) : S.inv.ladder > 0 ? phrase("playerClimbing.findsNoHold") : phrase("playerClimbing.needAnotherLadder3"),
             run: function () {
-              putRockLadder(at, "Die nächste Leiter steht. Weiter hinauf mit W.");
+              putRockLadder(at, phrase("playerClimbing.nextLadderPlaceKeep"));
               var key = rockLadders().filter(function (e) { return e.at === at; });
               climb.surface = new InselAdventure.TreeGear.LadderWay(way.entries.concat(key), wallAtLadder(at));
               climb.surface.y = way.y;
             } }));
-          wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: "Am Fels weiterklettern", enabled: end && S.stamina >= 12,
-            desc: !end ? "Erst ganz oben auf der Leiter." : way.wall.at().safe ? "Ab hier halten dich die Ranken." : "Gefährlich: Am nackten Fels kann jeder Griff ausbrechen.",
+          wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: phrase("playerClimbing.climbUpRock"), enabled: end && S.stamina >= 12,
+            desc: !end ? phrase("playerClimbing.onlyVeryTopLadder") : way.wall.at().safe ? phrase("playerClimbing.vinesWillHold") : phrase("playerClimbing.dangerousBareRockAny"),
             run: function () { startClimb({ surface: way.wall, safe: way.wall.at().safe, down: true }); } }));
         }
-        wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: "Hinunterrutschen", desc: "An den Holmen hinunter bis zum Boden.", enabled: true, run: function () { climb.slide = true; } }));
-        wrap.appendChild(menuChoiceButton({ icon: "", title: "Abbrechen", desc: "Auf der Leiter bleiben.", enabled: true, run: function () {} }));
+        wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: phrase("playerClimbing.slideDown"), desc: phrase("playerClimbing.downRailsAllWay"), enabled: true, run: function () { climb.slide = true; } }));
+        wrap.appendChild(menuChoiceButton({ icon: "", title: phrase("playerClimbing.cancel"), desc: phrase("playerClimbing.stayLadder"), enabled: true, run: function () {} }));
       });
     }
     /** The trunk of a standing tree as something to climb, or null. */
@@ -324,7 +325,7 @@
       };
     }
     function startClimb(spot) {
-      if (S.stamina < (spot.surface.gear || spot.surface.ladder ? 3 : 12)) { toast("Dafür bist du zu erschöpft. Ruhe dich erst aus."); sfx.denied(); return; }
+      if (S.stamina < (spot.surface.gear || spot.surface.ladder ? 3 : 12)) { toast(phrase("playerClimbing.tooExhaustedRestFirst")); sfx.denied(); return; }
       game.playerAction = null;
       climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4 };
       /* From farther off it takes a few steps to get there. */
@@ -338,10 +339,10 @@
         var name = InselAdventure.Climbing.ClimbRules.gripName(grip, hold.safe);
         if (!S.announced["climb_" + name]) {
           S.announced["climb_" + name] = true;
-          toast(hold.safe ? "Die Ranken halten gut — hinauf mit W, seitlich mit A und D, hinunter mit S."
-            : grip >= 0.72 ? "Moos und Risse geben guten Halt, aber ein Griff kann trotzdem brechen."
-            : grip >= 0.48 ? "Griffiger Fels. Vorsicht: Jeder Griff kann brechen, müde oder bei Regen noch leichter."
-            : "Vorsicht, " + name + ": Du kommst nur langsam hoch und rutschst leicht ab. Moos, Risse oder Ranken halten besser.");
+          toast(hold.safe ? phrase("playerClimbing.vinesHoldWellUp")
+            : grip >= 0.72 ? phrase("playerClimbing.mossCracksGiveGood")
+            : grip >= 0.48 ? phrase("playerClimbing.rockGoodGripCareful")
+            : phrase("playerClimbing.carefulNameClimbingSlow", { name }));
         }
       }
     }
@@ -378,8 +379,8 @@
         return true;
       }
       toast(action === "none"
-        ? "Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach."
-        : "Klettere noch bis zu den Kokosnüssen in der Krone hinauf.");
+        ? phrase("playerClimbing.noRipeCoconutsPalm")
+        : phrase("playerClimbing.climbUpCoconutsCrown"));
       return false;
     }
     /**
@@ -398,8 +399,8 @@
         return true;
       }
       toast(action === "none"
-        ? "Keine Äpfel mehr an diesem Baum — sie wachsen über die nächsten Tage nach."
-        : "Klettere noch ganz bis in die Krone hinauf, dann erntest du mit E alle übrigen Äpfel.");
+        ? phrase("playerClimbing.noApplesLeftTree")
+        : phrase("playerClimbing.climbAllWayUp"));
       return false;
     }
     /** Deliberately slide down a trunk; never bound to E on a palm. */
@@ -417,31 +418,29 @@
       var atCrown = climb.surface.atCrown, nuts = palm ? nutsLeft(tree) : 0;
       var hanging = apple ? applesLeft(tree) : 0;
       openChoiceMenu(tree, function (wrap) {
-        $("pitTitle").textContent = palm ? "Palme" : (tree.label || "Baum");
+        $("pitTitle").textContent = palm ? phrase("playerClimbing.palm") : (tree.label || phrase("playerClimbing.tree"));
         $("pitSub").textContent = palm
           ? (atCrown
             ? (nuts > 0
-              ? "Du bist bei den Kokosnüssen. Noch " + nuts + " reife " +
-                (nuts === 1 ? "Kokosnuss hängt" : "Kokosnüsse hängen") + " in der Krone."
-              : "Du bist in der Krone, aber hier hängt keine reife Kokosnuss mehr.")
-            : "Klettere mit W oder dem Joystick nach oben bis zu den Kokosnüssen.")
+              ? phrase("playerClimbing.coconutsNutsRipeNuts", { nuts })
+              : phrase("playerClimbing.crownButNoRipe"))
+            : phrase("playerClimbing.climbUpCoconutsJoystick"))
           : apple
             ? (atCrown
               ? (hanging > 0
-                ? "Du bist ganz oben in der Krone. Noch " + hanging + " " +
-                  (hanging === 1 ? "Apfel hängt" : "Äpfel hängen") + " hier."
-                : "Du bist in der Krone, aber hier hängt kein Apfel mehr.")
-              : "Klettere mit W oder dem Joystick ganz nach oben in die Krone.")
-            : "Was möchtest du tun?";
+                ? phrase("playerClimbing.veryTopCrownHanging", { hanging })
+                : phrase("playerClimbing.crownButNoApples"))
+              : phrase("playerClimbing.climbAllWayUpInto"))
+            : phrase("playerClimbing.whatWouldLikeDo");
         if (apple) {
           wrap.appendChild(menuChoiceButton({
             icon: ICONS.apple,
-            title: "Äpfel ernten",
+            title: phrase("playerClimbing.pickApples"),
             desc: !atCrown
-              ? "Erst ganz oben in der Krone, bei den Äpfeln."
+              ? phrase("playerClimbing.onlyVeryTopCrown")
               : hanging > 0
-                ? "Alle übrigen " + hanging + " Äpfel auf einmal pflücken."
-                : "Keine Äpfel mehr — sie wachsen über die nächsten Tage nach.",
+                ? phrase("playerClimbing.pickAllHangingRemaining", { hanging })
+                : phrase("playerClimbing.noApplesLeftThey"),
             enabled: atCrown && hanging > 0,
             run: function () { harvestTreeApples(); }
           }));
@@ -449,12 +448,12 @@
         if (palm) {
           wrap.appendChild(menuChoiceButton({
             icon: ICONS.coconut,
-            title: "Kokosnüsse ernten",
+            title: phrase("playerClimbing.pickCoconuts"),
             desc: !atCrown
-              ? "Erst oben in der Krone, bei den Kokosnüssen."
+              ? phrase("playerClimbing.onlyUpCrownWhere")
               : nuts > 0
-                ? "Eine reife Kokosnuss pflücken (noch " + nuts + " reife)."
-                : "Keine reifen Kokosnüsse — sie wachsen in zwei Tagen nach.",
+                ? phrase("playerClimbing.pickRipeCoconutNuts", { nuts })
+                : phrase("playerClimbing.noRipeCoconutsThey"),
             enabled: atCrown && nuts > 0,
             run: function () { harvestPalmNuts(); }
           }));
@@ -462,15 +461,15 @@
         if (tree) wrap.appendChild(menuChoiceButton(ropeChoice()));
         wrap.appendChild(menuChoiceButton({
           icon: ICONS.hand,
-          title: "Hinunterrutschen",
-          desc: (climb.surface.gear && climb.surface.gear.rope ? "Schnell am Seil hinuntergleiten." : "Bewusst am Stamm hinunterrutschen.") + " Langsam hinunterklettern geht mit S oder dem Joystick nach unten.",
+          title: phrase("playerClimbing.slideDown"),
+          desc: climb.surface.gear && climb.surface.gear.rope ? phrase("playerClimbing.glideDownRopeQuickly") : phrase("playerClimbing.slideDownTrunkPurpose"),
           enabled: true,
           run: function () { descendTree(); }
         }));
         wrap.appendChild(menuChoiceButton({
           icon: "",
-          title: "Abbrechen",
-          desc: "Oben bleiben und nichts davon tun.",
+          title: phrase("playerClimbing.cancel"),
+          desc: phrase("playerClimbing.stayUpDoNone"),
           enabled: true,
           run: function () {}
         }));
@@ -496,7 +495,7 @@
       S.health = clamp(S.health - hurt, 0, 100);
       game.landedWith = Math.min(16, 6 + height);
       noiseBurst(0.10, 260, 0.3);
-      toast("Abgestürzt! " + Math.round(height) + " Meter tief — das hat wehgetan.");
+      toast(phrase("playerClimbing.fellHeightMeterDrop", { height: Math.round(height) }));
       sfx.denied();
       refreshHUD();
       return S.health <= 0;
@@ -555,8 +554,8 @@
         if (c.pick.t >= 0.55 && !c.pick.done) {
           c.pick.done = true;
           if (c.pick.kind === "apple") {
-            if (!pickAllApples(c.tree)) toast("Keine Äpfel mehr an diesem Baum — sie wachsen über die nächsten Tage nach.");
-          } else if (!pickNut(c.tree)) toast("Keine reifen Kokosnüsse an dieser Palme — sie wachsen in zwei Tagen nach.");
+            if (!pickAllApples(c.tree)) toast(phrase("playerClimbing.noApplesLeftTree"));
+          } else if (!pickNut(c.tree)) toast(phrase("playerClimbing.noRipeCoconutsPalm"));
         }
         if (c.pick.t >= 1) c.pick = null;
       }
@@ -579,9 +578,9 @@
       if (!c.resting && !c.slide) tire(dt * (way > 0 ? kind.stamina * (at.safe ? 1 : rules.effort(grip)) : steady ? 0 : rules.hold));
       hungerBy(dt * (way > 0 ? 0.06 : 0.02));
       if (!at.safe && (tired || way > 0 && rules.slips(way, game.weatherNow.rain, S.stamina, Math.random(), grip))) {
-        letGo(tired ? "Deine Arme geben nach — du stürzt!"
-          : grip < 0.48 ? "Du rutschst am glatten Fels ab — du stürzt!"
-          : "Der Griff bricht aus — du stürzt!");
+        letGo(tired ? phrase("playerClimbing.armsGiveOutFall")
+          : grip < 0.48 ? phrase("playerClimbing.slipOffSmoothRock")
+          : phrase("playerClimbing.holdBreaksOffFall"));
         return false;
       }
       /* The edge is within reach of the hands: over it as after a jump. */
@@ -593,7 +592,7 @@
       c.way += up; c.side += side;
       if (c.surface.blocked && up > 0 && !S.announced.roof) {
         S.announced.roof = true;
-        toast("Hier geht es nicht weiter hinauf. Weiche mit A oder D zur Seite aus.");
+        toast(phrase("playerClimbing.cantGetAnyHigher"));
       } else if (!c.surface.blocked && way > 0) S.announced.roof = false;
       if (Math.floor(c.way / 0.8) !== before) noiseBurst(0.05, at.safe ? 2200 : 700, 0.06);
       at = c.surface.at(); c.radius = at.radius || 0;

@@ -38,7 +38,7 @@ async function main() {
   try {
     assert.equal((await ask("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } })).serverInfo.name, "insel-adventure");
     const { tools } = await ask("tools/list"), left = new Set(tools.map((t) => t.name));
-    const page = await browser.newPage({ viewport: { width: 480, height: 300 } });
+    const page = await browser.newPage({ locale: "de-AT", viewport: { width: 480, height: 300 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.stack || e.message));
     /* Otherwise the game takes the software renderer for a computer without graphics card and draws a stamp. */

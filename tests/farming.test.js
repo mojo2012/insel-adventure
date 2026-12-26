@@ -70,9 +70,7 @@ test("hoe, scythe and grain belong to the game", () => {
 });
 
 test("older saves get hoe, scythe and grain exactly once", () => {
-  const fs = require("node:fs");
-  const path = require("node:path");
-  const old = GameState.create({ x: 0, z: 0 }, 0);
+      const old = GameState.create({ x: 0, z: 0 }, 0);
   old.tools.hoe = false; old.tools.scythe = false; old.inv.grain = 1;
   assert.equal(StarterKit.migrateFarming(old, false), true);
   assert.equal(old.tools.hoe, true);
@@ -86,7 +84,7 @@ test("older saves get hoe, scythe and grain exactly once", () => {
   assert.match(app, /migrateFarming\(S, !!d\.farmingKit\)/, "flag loaded");
   assert.match(app, /function buildSmokehouse|function fieldAction/, "farming wired");
   assert.match(app, /act = huntAction\(\) \|\| fieldAction\(act\) \|\| act/, "field action offered");
-  const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const html = require("./page-source.js").html;
   assert.match(html, /farming\.js/, "farming script loaded");
   assert.match(html, /Hacke wählen/, "help explains the hoe via Q");
 });

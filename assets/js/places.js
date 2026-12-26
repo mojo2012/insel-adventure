@@ -9,6 +9,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
   var Parts = InselAdventure.PlaceParts;
   /* The drawn rock is coarser than the cave's formula: a camera closer than this looks through it. */
@@ -411,24 +412,24 @@
 
     var slots = o.doors.value, current = null, checked = { x: 1e9, z: 1e9 }, Atmosphere = InselAdventure.Atmosphere;
     /** The closed gate can be examined like a find. */
-    var gateFind = gate && { gate: true, relic: { id: RelicLog.GATE, stays: true, title: "Das Tor der drei Sonnen" }, x: gate.x, y: gate.at + 1, z: gate.z };
-    var fallFind = { gate: true, relic: { id: RelicLog.FALL, stays: true, title: "Eingestürzter Stollen" }, x: 0, y: 0, z: 0 };
+    var gateFind = gate && { gate: true, relic: { id: RelicLog.GATE, stays: true, title: phrase("places.gateThreeSuns") }, x: gate.x, y: gate.at + 1, z: gate.z };
+    var fallFind = { gate: true, relic: { id: RelicLog.FALL, stays: true, title: phrase("places.collapsedTunnel") }, x: 0, y: 0, z: 0 };
     function fallOpen() { return log.has(RelicLog.FALL); }
     function gone(find) { return !find.relic.stays && log.has(find.relic.id); }
 
     /* What is worth a mark on the map; caves only once somebody stands there. */
-    var NAMES = { cave: "eine versteckte Höhle", cave1: "ein vergessenes Grab", cave2: "der Höhlensee", mine: "die alte Mine", cliffCave2: "die Höhlen im großen Kliff", settlement: "die Bergmannssiedlung St. Barbara", firesite: "der Feuertempel am Vulkan", firetemple: "die Halle der Glut", colliery: "die tiefe Kammer von St. Barbara", village: "das verlassene Fischerdorf", fortress: "die Bergfestung", ship: "das Wrack der Morgenstern", flotsam: "das Strandgut der Albatros", balloon: "der abgestürzte Ballon" };
-    var sights = terrain.places.list.filter(function (p) { return NAMES[p.id]; }).map(function (p) {
+    var MARKED = ["cave", "cave1", "cave2", "mine", "cliffCave2", "settlement", "firesite", "firetemple", "colliery", "village", "fortress", "ship", "flotsam", "balloon"];
+    var sights = terrain.places.list.filter(function (p) { return MARKED.indexOf(p.id) >= 0; }).map(function (p) {
       var small = /cave/i.test(p.kind);
-      if (p.kind === "settlement") return { name: NAMES[p.id], x: p.x + p.ux * 52, z: p.z + p.uz * 52, y: null, r: 48, found: false, late: true };
-      if (p.kind === "firesite") return { name: NAMES[p.id], x: p.x + p.ux * 44, z: p.z + p.uz * 44, y: null, r: 46, found: false, late: true };
-      if (p.kind === "flotsam") return { name: NAMES[p.id], x: p.x - p.ux * 22, z: p.z - p.uz * 22, y: null, r: 36, found: false, late: true };
-      if (p.kind === "balloon") return { name: NAMES[p.id], x: p.x, z: p.z, y: null, r: 24, found: false, late: true };
+      if (p.kind === "settlement") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x + p.ux * 52, z: p.z + p.uz * 52, y: null, r: 48, found: false, late: true };
+      if (p.kind === "firesite") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x + p.ux * 44, z: p.z + p.uz * 44, y: null, r: 46, found: false, late: true };
+      if (p.kind === "flotsam") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x - p.ux * 22, z: p.z - p.uz * 22, y: null, r: 36, found: false, late: true };
+      if (p.kind === "balloon") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x, z: p.z, y: null, r: 24, found: false, late: true };
       if (p.kind === "colliery" || p.kind === "firetemple") {
         var deep = caves.filter(function (c) { return c.place === p; })[0].field.toWorld(p.kind === "colliery" ? -4 : 0, p.kind === "colliery" ? -90 : -84);
-        return { name: NAMES[p.id], x: deep.x, z: deep.z, y: p.h, r: 9, found: false, late: true };
+        return { id: p.id, name: phrase("sights.names." + p.id), x: deep.x, z: deep.z, y: p.h, r: 9, found: false, late: true };
       }
-      return { name: NAMES[p.id], x: p.x, z: p.z, y: small ? p.h : null, r: small ? 13 : p.kind === "mine" ? 22 : 60, found: false };
+      return { id: p.id, name: phrase("sights.names." + p.id), x: p.x, z: p.z, y: small ? p.h : null, r: small ? 13 : p.kind === "mine" ? 22 : 60, found: false };
     });
 
     var api = {

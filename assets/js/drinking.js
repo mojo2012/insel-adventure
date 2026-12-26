@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -42,35 +43,35 @@
     function freshWaterNear() {
       var i, d;
       var pool = places.poolNear(S.px, S.pz, S.py);
-      if (pool) return { kind: "water", label: "am Höhlensee", x: S.px, z: S.pz };
+      if (pool) return { kind: "water", place: "caveLake", x: S.px, z: S.pz };
       if (places.caveAt(S.px, S.pz, S.py) || logBridges.some(function (b) { return b.floorAt(S.px, S.pz, S.py) !== null; })) return null;
       for (i = 0; i < game.wells.length; i++) {
         d = Math.hypot(game.wells[i].x - S.px, game.wells[i].z - S.pz);
-        if (d < 3.6) return { kind: "well", label: "am Brunnen", x: game.wells[i].x, z: game.wells[i].z };
+        if (d < 3.6) return { kind: "well", place: "well", x: game.wells[i].x, z: game.wells[i].z };
       }
       /* A seep pit is fresh water too, but only a few sips (see
          drinkDirect/fillVessel); a built well stays unlimited. */
       for (i = 0; i < game.holes.length; i++) {
         if (game.holes[i].water == null) continue;
         d = Math.hypot(game.holes[i].x - S.px, game.holes[i].z - S.pz);
-        if (d < 3.4) return { kind: "seep", label: "am Wasserloch",
+        if (d < 3.4) return { kind: "seep", place: "seep",
           hole: game.holes[i], x: game.holes[i].x, z: game.holes[i].z };
       }
       var gH = groundH(S.px, S.pz);
       var wl = waterLevelAt(S.px, S.pz);
       if (wl > 0.3 && wl - gH > 0.18) {
-        return { kind: "water", label: "im Wasser", x: S.px, z: S.pz };
+        return { kind: "water", place: "water", x: S.px, z: S.pz };
       }
-      if (trenches.wetNear(S.px, S.pz, 1.8) || riverCourses.inStream(S.px, S.pz, 1.5)) return { kind: "water", label: "am Graben", x: S.px, z: S.pz };
+      if (trenches.wetNear(S.px, S.pz, 1.8) || riverCourses.inStream(S.px, S.pz, 1.5)) return { kind: "water", place: "trench", x: S.px, z: S.pz };
       var ri = riverInfo(S.px, S.pz);
       if (ri && !ri.dry && ri.bed > 0.35 && ri.dist < 15 && gH < ri.bed + 2.7 && (!riverCourses.changed || terrain.riverSurface.flowsNear(S.px, S.pz, 6))) {
-        return { kind: "river", label: "am Fluss", x: S.px, z: S.pz };
+        return { kind: "river", place: "river", x: S.px, z: S.pz };
       }
       for (i = 0; i < LAKES.length; i++) {
         var lk = LAKES[i];
         d = Math.hypot(lk.x - S.px, lk.z - S.pz);
         if (d < lk.r * 0.97 + 8 && gH < lk.level + 2.6) {
-          return { kind: "lake", label: "am See", x: S.px, z: S.pz };
+          return { kind: "lake", place: "lake", x: S.px, z: S.pz };
         }
       }
       return null;
@@ -98,13 +99,13 @@
     }
     /* The seawater hint, shown once per explicit drink/fill attempt. */
     function saltWaterHint() {
-      toast("Salzwasser kannst du nicht trinken. Suche Fluss, See oder Brunnen.");
+      toast(phrase("drinking.cantDrinkSaltWater"));
       sfx.denied();
     }
     function drinkDirect(src) {
-      if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
+      if (S.thirst > 96) { toast(phrase("drinking.notThirsty")); return; }
       if (src && src.kind === "seep" && pits.pitWaterAmount(src.hole) < 1) {
-        toast("Das Wasserloch ist fast leer — es füllt sich langsam wieder.");
+        toast(phrase("drinking.waterHoleAlmostEmpty"));
         sfx.denied();
         return;
       }
@@ -119,23 +120,23 @@
         S.thirst = clamp(S.thirst + 58, 0, 100);
         sfx.drink();
         toast(src && src.kind === "well"
-          ? "Frisches Brunnenwasser — der Durst ist gelöscht."
+          ? phrase("drinking.freshWellWaterThirst")
           : src && src.kind === "seep"
-            ? "Du trinkst aus dem Wasserloch. Der Durst ist gelöscht."
-            : "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.");
+            ? phrase("drinking.drinkWaterHoleThirst")
+            : phrase("drinking.drinkCoolFreshWater"));
         refreshHUD();
         saving.saveGame("action");
       });
     }
     function fillVessel(src) {
       if (!S.vessel.owned) {
-        toast("Du hast noch kein Trinkgefäß. Bastle eines aus 1 Kokosnuss (Taste B).");
+        toast(phrase("drinking.dontHaveDrinkingVessel"));
         sfx.denied();
         return;
       }
-      if (S.vessel.water >= 3) { toast("Dein Trinkgefäß ist schon voll (3/3)."); return; }
+      if (S.vessel.water >= 3) { toast(phrase("drinking.drinkingVesselAlreadyFull")); return; }
       if (src && src.kind === "seep" && pits.pitWaterAmount(src.hole) < 1) {
-        toast("Das Wasserloch ist fast leer — es füllt sich langsam wieder.");
+        toast(phrase("drinking.waterHoleAlmostEmpty"));
         sfx.denied();
         return;
       }
@@ -153,29 +154,28 @@
           S.vessel.water = 3;
         }
         sfx.splash();
-        toast("Trinkgefäß gefüllt (" + S.vessel.water +
-          "/3 Schluck). Unterwegs mit Taste R daraus trinken.");
+        toast(phrase("drinking.drinkingVesselFilledWater", { water: S.vessel.water }));
         refreshHUD();
         saving.saveGame("action");
       });
     }
     function drinkFromVessel() {
       if (!S.vessel.owned) {
-        toast("Du hast noch kein Trinkgefäß. Bastle eines aus 1 Kokosnuss (Taste B).");
+        toast(phrase("drinking.dontHaveDrinkingVessel"));
         sfx.denied();
         return;
       }
       if (S.vessel.water <= 0) {
-        toast("Dein Trinkgefäß ist leer. Fülle es an Fluss, See oder Brunnen (Taste R).");
+        toast(phrase("drinking.drinkingVesselEmptyFill"));
         sfx.denied();
         return;
       }
-      if (S.thirst > 96) { toast("Du bist nicht durstig."); return; }
+      if (S.thirst > 96) { toast(phrase("drinking.notThirsty")); return; }
       S.vessel.water--;
       S.thirst = clamp(S.thirst + 44, 0, 100);
       beginAction("drink");
       sfx.drink();
-      toast("Ein Schluck aus dem Trinkgefäß. Noch " + S.vessel.water + "/3 übrig.");
+      toast(phrase("drinking.sipDrinkingVesselWater", { water: S.vessel.water }));
       refreshHUD();
       saving.saveGame("action");
     }
@@ -187,7 +187,7 @@
         if (S.inv.coconut >= 1) crafting.craftVessel();
         else {
           toggleBuild(true);
-          toast("Für das Trinkgefäß brauchst du 1 Kokosnuss — ganz ohne Werkzeuge.");
+          toast(phrase("drinking.drinkingVesselNeed1"));
         }
         return;
       }

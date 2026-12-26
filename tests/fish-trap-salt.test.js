@@ -1,12 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { Catalogs, BirchRules, FishTrapRules, SaltRules, SmokeRules,
   ItemCatalog, CabinetStorage, StarterKit, GameState } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("fish trap recipe: woven from branches and reeds", () => {
   const recipe = Catalogs.recipes.fishTrap;
@@ -210,7 +207,7 @@ test("trap and salt are wired into the game", () => {
     assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
   }
   for (const type of Object.keys(SaltRules.RAW)) assert.ok(Catalogs.items[type].food, "salted food is edible");
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(html, /Fischreuse/, "help mentions the fish trap");
   assert.match(html, /Salzsiedepfanne/, "help mentions the salt pan");
 });

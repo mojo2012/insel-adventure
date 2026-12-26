@@ -1,10 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const HoldAction = require("../assets/js/hold-action.js");
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 function held(kind, tool, source) {
   const state = HoldAction.create();
@@ -96,6 +93,6 @@ test("the game wires key, touch button and gamepad A to the hold", () => {
   assert.match(app, /IA\.HoldAction\.stop\(holdState\);   \/\/ switching tools/);
   assert.match(app, /a dialog ends a held repeat/);
   assert.match(app, /startAim\(S\.tools\.equipped, "touch"\);   \/\/ hold to aim, release to loose/);
-  assert.match(read("index.html"), /assets\/js\/hold-action\.js/);
-  assert.match(read("index.html"), /gedrückt halten \(am Handy der Aktionsknopf/);
+  assert.match(require("./page-source.js").html, /assets\/js\/hold-action\.js/);
+  assert.match(require("./page-source.js").html, /gedrückt halten \(am Handy der Aktionsknopf/);
 });

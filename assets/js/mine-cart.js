@@ -9,6 +9,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -51,7 +52,7 @@
       resting.sitInCart();
       S.yaw = root.rotation.y + (cart.s > last() - 6 ? 0 : Math.PI);
       noiseBurst(0.16, 420, 0.16);
-      toast("Du sitzt in der Lore. Vorwärts und rückwärts lassen sie rollen, E steigt aus.");
+      toast(phrase("mineCart.sittingMineCartForward"));
       place();
     }
     function place() {

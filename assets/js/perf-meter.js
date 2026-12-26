@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   var SETTLE = 12, FRAMES = 60, WARM = 60;   // pictures to wait after a change, pictures that count, wait at the start
 
@@ -17,7 +18,7 @@
     var sorted = values.slice().sort(function (a, b) { return a - b; }), half = sorted.length >> 1;
     return sorted.length % 2 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
   }
-  function comma(value, digits) { return value.toFixed(digits).replace(".", ","); }
+  var comma = InselAdventure.decimal;
 
   /**
    * Goes through the cases one after the other; the first is the full picture
@@ -59,7 +60,7 @@
 
   /** The result as lines of text, to be shown and copied. */
   function report(result, facts) {
-    return ["Ganzes Bild: " + comma(result.full, 1) + " ms (davon Prozessor " + comma(result.cpu, 1) + " ms)", "So viel spart es, wenn man das weglässt:"]
+    return [phrase("perfMeter.wholeFrameCommaMs", { comma: comma(result.full, 1), comma2: comma(result.cpu, 1) }), phrase("perfMeter.timeSavedLeavingOut")]
       .concat(result.parts.map(function (p) { return "  " + p.name + ": " + comma(p.saves, 1) + " ms"; }), facts);
   }
 
@@ -79,7 +80,7 @@
       this.text = doc.createElement("pre");
       this.button = doc.createElement("button");
       this.button.type = "button";
-      this.button.textContent = "Messen (P)";
+      this.button.textContent = phrase("perfMeter.measure");
       this.button.addEventListener("click", function () { self.button.blur(); self.start(); });
       this.box.appendChild(this.text); this.box.appendChild(this.button);
       options.host.appendChild(this.box);
@@ -94,7 +95,7 @@
     start() {
       if (this.test) return;
       this.lines = null;
-      this.test = new PerfTest([{ name: "alles", on: function () {}, off: function () {} }].concat(this.options.cases));
+      this.test = new PerfTest([{ name: phrase("perfMeter.everything"), on: function () {}, off: function () {} }].concat(this.options.cases));
       this.options.hold(true);
     }
     stop() {
@@ -128,9 +129,9 @@
     }
     show() {
       var mean = this.frames.reduce(function (a, b) { return a + b; }, 0) / this.frames.length;
-      var lines = this.test ? ["Messung läuft: " + Math.round(this.test.progress * 100) + " %", "Bitte stehen bleiben."] : [
-        Math.round(1000 / mean) + " FPS, längstes Bild " + comma(Math.max.apply(null, this.frames), 0) + " ms",
-        "Prozessor: Spiel " + comma(median(this.logic), 1) + " ms, Zeichnen " + comma(median(this.drawing), 1) + " ms"
+      var lines = this.test ? [phrase("perfMeter.measuringProgress", { progress: Math.round(this.test.progress * 100) }), phrase("perfMeter.pleaseStandStill")] : [
+        phrase("perfMeter.meanFpsLongestFrame", { mean: Math.round(1000 / mean), comma: comma(Math.max.apply(null, this.frames), 0) }),
+        phrase("perfMeter.processorGameCommaMs", { comma: comma(median(this.logic), 1), comma2: comma(median(this.drawing), 1) })
       ].concat(this.lines || this.options.facts());
       this.text.textContent = lines.join("\n");
       this.button.hidden = !!this.test;

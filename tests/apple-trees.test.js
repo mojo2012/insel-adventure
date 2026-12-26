@@ -1,12 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const AppleCrop = require("../assets/js/apple-trees.js");
 require("../assets/js/core.js");
 const Climbing = require("../assets/js/climbing.js");
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("every apple tree carries 10 to 20 apples", () => {
   assert.equal(AppleCrop.MIN, 10);
@@ -112,7 +109,7 @@ test("the crop of every tree survives saving, broken entries do not", () => {
 
 test("shaking, falling apples and crown harvest are wired into the game", () => {
   const app = require("./app-source.js").appSource;
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.ok(html.includes('<script src="assets/js/apple-trees.js"></script>'));
   // Wild trees keep their 13-19 apples and their original size; the
   // planted tree hangs the crop module's count.

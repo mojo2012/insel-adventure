@@ -16,6 +16,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils;
   var clamp = MathUtils.clamp;
   var lerp = MathUtils.lerp;
@@ -562,14 +563,14 @@
       var circle = this.place(1080, -420), giant = this.place(-1180, -520), ruins = this.place(1250, 760);
       function radius(value) { return Math.max(85, value * Math.sqrt(scale)); }
       return [
-        { name: "der große See", x: this.lakes[0].x, z: this.lakes[0].z, r: radius(300), found: false },
-        { name: "der Berggipfel", x: this.peaks[0].x, z: this.peaks[0].z, r: radius(210), found: false },
-        { name: "der Steinkreis", x: circle[0], z: circle[1], r: radius(110), found: false },
-        { name: "der Leuchtturm an der Nordküste", x: this.lighthouse.x, z: this.lighthouse.z, r: radius(150), found: false },
-        { name: "der Riesenbaum", x: giant[0], z: giant[1], r: radius(130), found: false },
-        { name: "der Sonnentempel", x: ruins[0], z: ruins[1], r: radius(120), found: false },
-        { name: "das zweite Wrack im Nordwesten", x: this.northWestWreck.x, z: this.northWestWreck.z, r: radius(130), found: false },
-        { name: "der Vulkan mit Krater", x: this.volcano.x, z: this.volcano.z, r: radius(300), found: false }
+        { id: "lake", name: phrase("sights.names.lake"), x: this.lakes[0].x, z: this.lakes[0].z, r: radius(300), found: false },
+        { id: "peak", name: phrase("sights.names.peak"), x: this.peaks[0].x, z: this.peaks[0].z, r: radius(210), found: false },
+        { id: "circle", name: phrase("sights.names.circle"), x: circle[0], z: circle[1], r: radius(110), found: false },
+        { id: "lighthouse", name: phrase("sights.names.lighthouse"), x: this.lighthouse.x, z: this.lighthouse.z, r: radius(150), found: false },
+        { id: "giantTree", name: phrase("sights.names.giantTree"), x: giant[0], z: giant[1], r: radius(130), found: false },
+        { id: "sunTemple", name: phrase("sights.names.sunTemple"), x: ruins[0], z: ruins[1], r: radius(120), found: false },
+        { id: "secondWreck", name: phrase("sights.names.secondWreck"), x: this.northWestWreck.x, z: this.northWestWreck.z, r: radius(130), found: false },
+        { id: "volcano", name: phrase("sights.names.volcano"), x: this.volcano.x, z: this.volcano.z, r: radius(300), found: false }
       ];
     }
 

@@ -15,7 +15,7 @@ test("defaults bind every action exactly once", () => {
 
 test("normalize repairs corrupt stored settings", () => {
   assert.deepEqual(GameSettings.normalize(null), {
-    quality: "auto", renderer: "webgl", debug: false, bindings: GameSettings.defaults()
+    quality: "auto", renderer: "webgl", debug: false, language: null, bindings: GameSettings.defaults()
   });
   const repaired = GameSettings.normalize({
     quality: "ultra",

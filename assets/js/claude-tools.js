@@ -9,6 +9,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var STALL = 120, MOST_STALLS = 30, MOST_NEAR = 60;   // ms a picture may take before it counts as a stall
   var DEG = Math.PI / 180;
 
@@ -88,7 +89,7 @@
         inventory: inv, tools: { inHand: S.tools.equipped, owned: Object.keys(S.tools).filter(function (k) { return S.tools[k] === true; }) },
         clock: { day: S.day, hour: round(S.hour, 2), playedMinutes: round(S.playTime / 60, 0) },
         weather: { kind: w.kind, label: w.label, forced: !!sky.forced, rain: round(w.rain, 2), wind: round(w.wind, 2), fog: round(w.fog, 2), wet: round(w.wet, 2) },
-        graphics: graphics(), build: $("buildInfo").textContent, dialog: document.body.dataset.dialog || null, onScreen: screenText(),
+        graphics: graphics(), language: InselAdventure.Texts.language, build: $("buildInfo").textContent, dialog: document.body.dataset.dialog || null, onScreen: screenText(),
         errors: InselAdventure.ClaudeLink.notes.filter(function (n) { return n.kind === "error"; }).length
       };
     }
@@ -234,7 +235,7 @@
       if (held) throw new Error("Keys are already being held.");
       var codes = (Array.isArray(input.actions) ? input.actions : []).map(codeOf), from = place(), x = S.px, z = S.pz;
       if (!codes.length) throw new Error("Name at least one action.");
-      show("Claude spielt");
+      show(phrase("claude.playing"));
       var ended = await new Promise(function (resolve) {
         held = { codes: codes, done: resolve };
         codes.forEach(function (code) { key("keydown", code); });
@@ -265,7 +266,7 @@
       if (!isFinite(to.x) || !isFinite(to.z)) throw new Error("Give x and z, or the name of a place.");
       var y = Number(input.y), deep = input.y != null && places.caveAt(to.x, to.z, y);
       if (input.y != null && !deep) throw new Error("There is no open cave at this height. Without y the ground counts.");
-      if (!teleportTo(to, to.name ? "Claude hat dich an den Ort „" + to.name + "“" : "Claude hat dich")) throw new Error("Not possible now (asleep, or outside of the map).");
+      if (!teleportTo(to, to.name ? phrase("claude.jumpTo", { name: to.name }) : phrase("claude.jump"))) throw new Error("Not possible now (asleep, or outside of the map).");
       if (deep) { S.py = places.floorAt(to.x, to.z, y); saveGame("action"); }
       places.refresh();
       return { place: place(), name: to.name };
@@ -311,7 +312,7 @@
     function show(text) {
       var plate = $("claudeNote");
       plate.hidden = !link.connected;
-      plate.textContent = text || "Claude ist dabei";
+      plate.textContent = text || phrase("claude.here");
     }
     var TOOLS = {
       game_state: state, game_screenshot: screenshot, game_around: around, game_point: point, game_performance: measure,

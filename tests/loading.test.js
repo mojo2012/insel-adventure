@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+const html = require("./page-source.js").html;
 const css = fs.readFileSync(
   path.join(__dirname, "../assets/css/fieldbook.css"), "utf8");
 const fonts = fs.readFileSync(

@@ -1,10 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const PalmNuts = require("../assets/js/palm-nuts.js");
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("a palm gives its ripe nuts one by one and they grow back", () => {
   const nuts = new PalmNuts();
@@ -34,7 +31,7 @@ test("picked nuts survive saving, broken entries do not", () => {
 
 test("E harvests on a palm; descending is a separate deliberate control", () => {
   const app = require("./app-source.js").appSource;
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   // The palm branch comes before the generic tree slide in interact().
   const palmBranch = app.indexOf('climb.tree.type === "palm") harvestPalmNuts()');
   const slideToggle = app.indexOf("climb.slide = !climb.slide");

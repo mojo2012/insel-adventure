@@ -6,6 +6,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -433,13 +434,13 @@
       return { x: S.px + Math.sin(heading) * ahead, z: S.pz + Math.cos(heading) * ahead };
     }
     var DIG_BLOCK_REASONS = {
-      stump: "Hier ist ein Baumstumpf im Weg.",
-      lying: "Hier liegt ein umgestürzter Baum im Weg.",
-      tree: "Hier ist ein Baum im Weg.",
-      building: "Hier steht ein Bauwerk im Weg.",
-      rock: "Hier ist ein Felsen im Weg.",
-      pit: "Hier ist schon ein Loch.",
-      patch: "Grabe direkt auf der braunen Erdfläche, wenn du sie ersetzen willst."
+      stump: phrase("pitWork.treeStumpWay"),
+      lying: phrase("pitWork.fallenTreeWay"),
+      tree: phrase("pitWork.treeWay"),
+      building: phrase("pitWork.buildingWay"),
+      rock: phrase("pitWork.rockWay"),
+      pit: phrase("pitWork.alreadyHole"),
+      patch: phrase("pitWork.digRightPatchBrown")
     };
     /** Everything a new pit must not overlap, as PitRules obstacles. */
     function digObstacles(spot, ignoreHole) {
@@ -526,17 +527,17 @@
      */
     function digBlockReason(spot, opts) {
       opts = opts || {};
-      if (parts.near(spot.x, spot.z, 1.2)) return "Hier steht dein Bauwerk.";
-      if (farm.spotAt(spot.x, spot.z).cell) return "Hier ist dein Feld.";
-      if (!opts.obstaclesOnly && trenches.near(spot.x, spot.z, 1.5)) return "Hier ist schon ein Graben.";
+      if (parts.near(spot.x, spot.z, 1.2)) return phrase("pitWork.buildingStands");
+      if (farm.spotAt(spot.x, spot.z).cell) return phrase("pitWork.field");
+      if (!opts.obstaclesOnly && trenches.near(spot.x, spot.z, 1.5)) return phrase("pitWork.alreadyTrench");
       if (!opts.obstaclesOnly) {
-        if (S.swimming) return "Im Wasser kannst du nicht graben.";
+        if (S.swimming) return opts.field ? phrase("pitWork.cannotMakeFieldWater") : phrase("pitWork.cantDigWater");
         if (coastDist(spot.x, spot.z) > 0.99 ||
             groundH(spot.x, spot.z) < waterLevelAt(spot.x, spot.z) + 0.5) {
-          return "Hier ist der Boden zu nass zum Graben.";
+          return opts.field ? phrase("pitWork.groundTooWetField") : phrase("pitWork.groundTooWetDig");
         }
         if (groundSlope(spot.x, spot.z) > 0.65) {
-          return "Hier ist der Boden zu steil zum Graben.";
+          return opts.field ? phrase("pitWork.tooSteepField") : phrase("pitWork.groundTooSteepDig");
         }
         var ri = riverInfo(spot.x, spot.z);
         /* Dry bank inside a lake disc is diggable (and clay-rich); only
@@ -546,12 +547,12 @@
             groundH(spot.x, spot.z) < lk.level + 0.5;
         });
         if ((ri && !ri.dry && ri.dist < 9) || lakeWet || waterDepthAt(spot.x, spot.z) > 0.02) {
-          return "Zu nah am Wasser — suche dir trockene Erde.";
+          return phrase("pitWork.tooCloseWaterLook");
         }
         var soft = softGround.at(spot.x, spot.z);
-        if (Math.max(soft.mire, soft.bog) > 0.4) return "Im Sumpf läuft jedes Loch sofort zu — suche dir festen Boden.";
+        if (Math.max(soft.mire, soft.bog) > 0.4) return phrase("pitWork.swampEveryHoleFills");
         if (rockNear(spot.x, spot.z, 1.4) || game.crags.near(spot.x, spot.z, 1.4)) return DIG_BLOCK_REASONS.rock;
-        if (bridgeNear(spot.x, spot.z, 1)) return "Unter der Brücke kannst du nicht graben.";
+        if (bridgeNear(spot.x, spot.z, 1)) return phrase("pitWork.cantDigUnderBridge");
       }
       var kind = InselAdventure.PitRules.digBlock(spot, digObstacles(spot, opts.ignoreHole));
       return kind ? DIG_BLOCK_REASONS[kind] : null;
@@ -569,9 +570,9 @@
     }
     /** What the shovel does; pressing its key again takes the next. */
     var SHOVEL_MODES = [
-      { name: "Loch graben", told: "Schaufel: Loch graben." },
-      { name: "Graben ziehen", told: "Schaufel: Graben ziehen. Vom Fluss oder See aus läuft Wasser hinein." },
-      { name: "Erde aufschütten", told: "Schaufel: Erde aufschütten. Schließt Gräben und staut im Fluss das Wasser." }
+      { name: phrase("pitWork.digHole"), told: phrase("pitWork.shovelDigHole") },
+      { name: phrase("pitWork.digTrench"), told: phrase("pitWork.shovelDigTrenchWater") },
+      { name: phrase("pitWork.pileUpEarth"), told: phrase("pitWork.shovelPileUpEarth") }
     ];
     var shovelMode = 0;
     /** How high a dam can grow here: a little above the water, or null where none can stand. */
@@ -585,28 +586,28 @@
     function trenchBlockReason(spot, filling) {
       if (filling) {
         if (trenches.near(spot.x, spot.z, InselAdventure.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0)) return null;
-        if (bridgeNear(spot.x, spot.z, 2)) return "Unter der Brücke kannst du nichts aufschütten.";
-        if (S.swimming) return "Hier ist das Wasser zu tief für einen Damm.";
-        if (damTop(spot) === null) return "Aufschütten kannst du nur in einem Graben oder im Fluss.";
-        if (trenches.full) return "Mehr Erde kannst du nicht bewegen. Mach zuerst einen Graben oder Damm rückgängig.";
-        return groundH(spot.x, spot.z) > damTop(spot) - 0.06 ? "Höher wird der Damm hier nicht. Schütte daneben weiter auf." : null;
+        if (bridgeNear(spot.x, spot.z, 2)) return phrase("pitWork.cantPileUpEarth");
+        if (S.swimming) return phrase("pitWork.waterTooDeepDam");
+        if (damTop(spot) === null) return phrase("pitWork.canOnlyPileUp");
+        if (trenches.full) return phrase("pitWork.cantMoveAnyMore");
+        return groundH(spot.x, spot.z) > damTop(spot) - 0.06 ? phrase("pitWork.damWontGetAny") : null;
       }
       if (heapUnder(spot)) return null;
-      if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
-      if (S.swimming || terrain.naturalWaterAt(spot.x, spot.z) > 0) return "Im Wasser kannst du nicht graben. Beginne am Ufer.";
-      if (trenches.full) return "Mehr Gräben kannst du nicht ziehen. Schütte zuerst einen zu.";
-      if (terrain.naturalHeightAt(spot.x, spot.z) < 0.6) return "So nah am Meer fällt jeder Graben wieder zusammen.";
-      if (trenches.depthAt(spot.x, spot.z) > InselAdventure.Trenches.MAX_DEPTH - 0.08) return "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne.";
+      if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return phrase("pitWork.noSoil");
+      if (S.swimming || terrain.naturalWaterAt(spot.x, spot.z) > 0) return phrase("pitWork.cantDigWaterStart");
+      if (trenches.full) return phrase("pitWork.cantDigAnyMore");
+      if (terrain.naturalHeightAt(spot.x, spot.z) < 0.6) return phrase("pitWork.closeSeaEveryTrench");
+      if (trenches.depthAt(spot.x, spot.z) > InselAdventure.Trenches.MAX_DEPTH - 0.08) return phrase("pitWork.cantGoAnyDeeper");
       var e = 1.4, x = spot.x, z = spot.z;
-      if (Math.hypot(terrain.naturalHeightAt(x + e, z) - terrain.naturalHeightAt(x - e, z), terrain.naturalHeightAt(x, z + e) - terrain.naturalHeightAt(x, z - e)) > 0.65 * 2 * e) return "Hier ist der Boden zu steil zum Graben.";
+      if (Math.hypot(terrain.naturalHeightAt(x + e, z) - terrain.naturalHeightAt(x - e, z), terrain.naturalHeightAt(x, z + e) - terrain.naturalHeightAt(x, z - e)) > 0.65 * 2 * e) return phrase("pitWork.groundTooSteepDig");
       if (rockNear(x, z, 1.4) || game.crags.near(x, z, 1.4)) return DIG_BLOCK_REASONS.rock;
-      if (bridgeNear(x, z, 1)) return "Unter der Brücke kannst du nicht graben.";
-      if (siteTaken(x, z, 1)) return "Hier liegen alte Steine im Boden.";
+      if (bridgeNear(x, z, 1)) return phrase("pitWork.cantDigUnderBridge");
+      if (siteTaken(x, z, 1)) return phrase("pitWork.oldStonesGround");
       var why = digBlockReason(spot, { obstaclesOnly: true });
       if (why) return why;
       var taken = nodeCovers(x, z);
       collisionGrid.near(x, z, function (c) { if (InselAdventure.CollisionGrid.distance(c, x, z) < 0.7) taken = true; });
-      return taken ? "Hier liegt oder wächst etwas im Weg." : null;
+      return taken ? phrase("pitWork.somethingLyingGrowingWay") : null;
     }
     /** The rivers find their way anew; adds the ground they changed to the cells in changed. */
     function leadRivers(changed, tell) {
@@ -617,8 +618,8 @@
       trenches.rivers.clear();
       trenches.survey();
       if (!tell) return;
-      if (riverCourses.streams.length > before) { toast("Das Wasser bricht durch und sucht sich einen neuen Weg!"); sfx.splash(); }
-      else if (riverCourses.dams.length > dams) toast(riverCourses.dams.some(function (d) { return d.held; }) ? "Der Damm hält. Das alte Flussbett fällt trocken." : "Der Fluss staut sich und rinnt über den Damm. Mit einem Graben oberhalb leitest du ihn um.");
+      if (riverCourses.streams.length > before) { toast(phrase("pitWork.waterBreaksThroughFinds")); sfx.splash(); }
+      else if (riverCourses.dams.length > dams) toast(riverCourses.dams.some(function (d) { return d.held; }) ? phrase("pitWork.damHoldsOldRiverbed") : phrase("pitWork.riverBacksUpTrickles"));
     }
     /** No trenches, no dams: the island as it was. */
     function forgetRivers() {
@@ -647,14 +648,14 @@
         if (trenchBlockReason(spot, filling)) return;
         var dam = filling && !(trenches.near(spot.x, spot.z, InselAdventure.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
         var changed = !filling ? trenches.dig(spot.x, spot.z) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
-        if (!changed.size) { toast(filling ? "Hier ist schon alles zu." : "Tiefer geht es hier nicht. Grabe ein Stück weiter vorne."); return; }
+        if (!changed.size) { toast(filling ? phrase("pitWork.everythingAlreadyFilled") : phrase("pitWork.cantGoAnyDeeper")); return; }
         tire(2);
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
         leadRivers(changed, true);
         showTrenches(changed);
         if (!filling && !S.announced.trench) {
           S.announced.trench = true;
-          toast("Grabe Stück für Stück weiter. Wo der Graben an Fluss oder See stößt und tiefer liegt als das Wasser, läuft er voll.");
+          toast(phrase("pitWork.keepDiggingBitBit"));
         }
         game.saving.saveGame("action");
       });
@@ -663,8 +664,8 @@
     function trenchAction(act) {
       if (!shovelMode || !S.tools.shovel || S.tools.equipped !== "shovel" || S.swimming || game.climbing.climb || S.resting) return null;
       if (act && ["fill", "drink", "saltDrink", "dig", "info", "climb", "placeFishTrap", "cutGrass"].indexOf(act.kind) < 0) return null;
-      var spot = digSpot(), why = trenchBlockReason(spot, shovelMode === 2), mode = SHOVEL_MODES[shovelMode], hint = " · <b>2</b> — " + SHOVEL_MODES[(shovelMode + 1) % 3].name;
-      return { kind: why ? "info" : "trench", label: mode.name, prompt: (why || "<b>E</b> — " + mode.name) + hint, info: why, x: spot.x, z: spot.z, markerScale: 1.05 };
+      var spot = digSpot(), why = trenchBlockReason(spot, shovelMode === 2), mode = SHOVEL_MODES[shovelMode], hint = phrase("pitWork.name", { name: SHOVEL_MODES[(shovelMode + 1) % 3].name });
+      return { kind: why ? "info" : "trench", label: mode.name, prompt: InselAdventure.hints(why || phrase("pitWork.name2", { name: mode.name }), hint), info: why, x: spot.x, z: spot.z, markerScale: 1.05 };
     }
     /** Water runs, and fields beside a full trench grow half as fast again. */
     var irrigatedAt = null;
@@ -740,8 +741,8 @@
     }
     function wormWords(worms) {
       return worms.count === 1
-        ? "Regenwurm gefunden! +1 Regenwurm als Angelköder"
-        : "Regenwürmer gefunden! +" + worms.count + " Regenwürmer als Angelköder";
+        ? phrase("pitWork.foundEarthworm1Earthworm", { worms: S.inv.worm })
+        : phrase("pitWork.foundSomeEarthwormsCount", { count: worms.count, worms: S.inv.worm });
     }
     /** Clay found while digging here, or 0. Toasts and banks it. */
     function findClay(x, z, deepening) {
@@ -756,7 +757,7 @@
     }
     function digHole() {
       if (S.stamina < 5) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("pitWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
@@ -788,11 +789,10 @@
         var clay = findClay(spot.x, spot.z, false);
         var worms = findWorms(spot.x, spot.z);
         if (worms.count > 0 && !worms.isNew) {
-          toast(wormWords(worms) + " (" + S.inv.worm + " dabei)" +
-            (clay > 0 ? " · +" + clay + " Lehm." : "."));
+          toast(InselAdventure.sentences(wormWords(worms), clay > 0 && phrase("pitWork.plusClayClay", { clay })));
           refreshHUD();
         } else if (clay > 0) {
-          toast("Lehm gefunden! +" + clay + " Lehm — aus 3 Lehm formst du ein Tongefäß (Taste B).");
+          toast(phrase("pitWork.foundClayClayClay", { clay }));
           refreshHUD();
         } else if (worms.count > 0) refreshHUD();
         game.saving.saveGame("action");
@@ -820,13 +820,13 @@
       var info = InselAdventure.PitRules.fruitInfo(type);
       if (!info || hole.plantedAt != null || hole.water != null ||
           InselAdventure.PitRules.isPatch(hole)) return;
-      if (lava.plan.scorched(hole.x, hole.z)) { toast("Hier wächst nichts — der Boden ist nur Asche und Lavagestein."); sfx.denied(); return; }
+      if (lava.plan.scorched(hole.x, hole.z)) { toast(phrase("pitWork.nothingGrowsGroundJust")); sfx.denied(); return; }
       beginAction("plant", { x: hole.x, z: hole.z, r: 0.1 }, function () {
         var result = InselAdventure.PitRules.plant(S.inv, type, palmHabitatAt(hole.x, hole.z));
         if (!result.ok) {
           toast(result.reason === "palmHabitat"
-            ? "Eine Palme wächst nur am Strand — hier würde die Kokosnuss nicht keimen."
-            : "Du hast keine Frucht zum Einsetzen dabei.");
+            ? phrase("pitWork.palmsOnlyGrowBeach")
+            : phrase("pitWork.haveNoFruitPlant"));
           sfx.denied();
           return;
         }
@@ -837,9 +837,9 @@
         refreshHoleVisual(hole);
         sfx.plant();
         chipBurst(hole.x, groundH(hole.x, hole.z) + 0.4, hole.z, 0x5dbb63, 12, 1.8, 1.8);
-        toast(type === "berry" ? "Beeren eingesetzt und zugegraben! In 2 Tagen trägt der Strauch Beeren."
-          : type === "coconut" ? "Kokosnuss eingesetzt und zugegraben! In 6 Tagen trägt die Palme Kokosnüsse."
-          : info.plantLabel + " eingesetzt und zugegraben! Zuerst wächst ein kleiner " + info.treeLabel + ", nach " + info.matureDays + " Tagen trägt er " + ITEMS[type].plural + ".");
+        toast(type === "berry" ? phrase("pitWork.berriesPlantedCoveredEarth")
+          : type === "coconut" ? phrase("pitWork.coconutPlantedCoveredEarth")
+          : phrase("pitWork.plantLabelPlantedCovered", { plantLabel: info.plantLabel, treeLabel: info.treeLabel, days: info.matureDays, plural: ITEMS[type].plural }));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -848,12 +848,12 @@
       if (hole.plantedAt != null || hole.water != null ||
           InselAdventure.PitRules.isPatch(hole)) return;
       if (!S.tools.shovel) {
-        toast("Zum Graben brauchst du eine Schaufel.");
+        toast(phrase("pitWork.needShovelDig"));
         sfx.denied();
         return;
       }
       if (S.stamina < 8) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("pitWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
@@ -870,22 +870,21 @@
           hole.water = 2;
           hole.waterAt = absHours();
           sfx.splash();
-          toast("Wasser! Das Loch füllt sich langsam — hier kannst du trinken und dein Trinkgefäß füllen. Ein Brunnen gibt mehr her.");
+          toast(phrase("pitWork.waterHoleSlowlyFilling"));
         } else if (outcome === "salt") {
-          toast("Das Wasser im Loch ist salzig und nicht trinkbar. Suche dir einen Platz weiter weg vom Meer.");
+          toast(phrase("pitWork.waterHoleSaltyUndrinkable"));
           sfx.denied();
         } else {
           toast(hole.depth >= InselAdventure.PitRules.MAX_DEPTH
-            ? "Immer noch trocken. Du kannst es noch einmal versuchen oder eine Frucht einsetzen."
-            : "Noch kein Wasser — das Loch ist jetzt tiefer. Du kannst weiter graben oder eine Frucht einsetzen.");
+            ? phrase("pitWork.stillDryCanTry")
+            : phrase("pitWork.noWaterYetHole"));
         }
         var clay = findClay(hole.x, hole.z, true);
         var worms = findWorms(hole.x, hole.z);
         if (worms.count > 0 && !worms.isNew) {
-          toast(wormWords(worms) + " (" + S.inv.worm + " dabei)" +
-            (clay > 0 ? " · +" + clay + " Lehm." : "."));
+          toast(InselAdventure.sentences(wormWords(worms), clay > 0 && phrase("pitWork.plusClayClay", { clay })));
         } else if (clay > 0) {
-          toast("Lehm gefunden! +" + clay + " Lehm — aus 3 Lehm formst du ein Tongefäß (Taste B).");
+          toast(phrase("pitWork.foundClayClayClay", { clay }));
         }
         hole.visualKey = "";
         refreshHoleVisual(hole);
@@ -905,10 +904,10 @@
       });
       if (!option.enabled) {
         toast(option.reason === "shovel"
-          ? "Zum Zuschütten brauchst du eine Schaufel."
+          ? phrase("pitWork.needShovelFill")
           : option.reason === "stamina"
-            ? "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X)."
-            : "Diese Grube kannst du nicht zuschütten.");
+            ? phrase("pitWork.exhaustedTakeRestSit")
+            : phrase("pitWork.cantFillPit"));
         sfx.denied();
         return;
       }
@@ -931,8 +930,8 @@
         tallGrassView.refresh(hole.x, hole.z, 12);
         if (S.nearHole === hole) S.nearHole = null;
         toast(result.losesWater
-          ? "Grube zugeschüttet — das Wasserloch ist weg. Eine braune Erdfläche bleibt, wo es war."
-          : "Grube zugeschüttet. Eine braune Erdfläche bleibt, wo das Loch war.");
+          ? phrase("pitWork.pitFilledWaterHole")
+          : phrase("pitWork.pitFilledPatchBrown"));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -951,10 +950,7 @@
         S.totals.food += info.harvest;
         sfx.pickup();
         bumpChip(type);
-        toast("+" + info.harvest + " " + ITEMS[type].plural +
-          (isTreeFruit(type) ? " von deinem eigenen " + info.treeLabel + "! Morgen trägt er wieder."
-            : type === "berry" ? " von deinem Strauch! Morgen trägt er wieder."
-            : " von deiner Palme! In 2 Tagen trägt sie wieder."));
+        toast((isTreeFruit(type) ? phrase("pitWork.harvestPluralOwnTree", { harvest: info.harvest, plural: ITEMS[type].plural, treeLabel: info.treeLabel }) : type === "berry" ? phrase("pitWork.harvestPluralBushWill", { harvest: info.harvest, plural: ITEMS[type].plural }) : phrase("pitWork.harvestPluralPalmWill", { harvest: info.harvest, plural: ITEMS[type].plural })));
         refreshHUD();
         game.saving.saveGame("action");
       });

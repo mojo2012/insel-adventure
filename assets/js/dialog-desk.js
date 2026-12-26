@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -66,7 +67,7 @@
        dialog at a time like the others, on the start screen too. */
     var settingsOpen = false;
     var bindingCapture = null;   // action id waiting for its new key
-    var QUALITY_LABELS = { auto: "Automatisch", low: "Niedrig", medium: "Mittel", high: "Hoch" };
+    var QUALITY_LABELS = { auto: phrase("dialogDesk.automatic"), low: phrase("dialogDesk.low"), medium: phrase("dialogDesk.medium"), high: phrase("dialogDesk.high") };
     function refreshHelpKeys() {
       document.querySelectorAll("#helpPanel [data-bind]").forEach(function (chip) {
         var id = chip.getAttribute("data-bind");
@@ -78,14 +79,14 @@
             InselAdventure.GameSettings.label(boundCode("back"));
         } else chip.textContent = InselAdventure.GameSettings.label(boundCode(id));
       });
-      [["btnRailBuild", "build", "Bauen & Herstellen"],
-       ["btnRailInv", "inventory", "Inventar"],
-       ["btnRailLogbook", "logbook", "Logbuch"]].forEach(function (rail) {
+      [["btnRailBuild", "build", phrase("dialogDesk.buildCraft")],
+       ["btnRailInv", "inventory", phrase("dialogDesk.inventory")],
+       ["btnRailLogbook", "logbook", phrase("dialogDesk.logbook")]].forEach(function (rail) {
         var btn = $(rail[0]), key = InselAdventure.GameSettings.label(boundCode(rail[1]));
         var chip = btn.querySelector(".tkey");
         if (chip) chip.textContent = key;
         btn.title = rail[2] + " (" + key + ")";
-        btn.setAttribute("aria-label", rail[2] + " (Taste " + key + ")");
+        btn.setAttribute("aria-label", phrase("dialogDesk.railKeyKey", { rail: rail[2], key }));
       });
     }
     function renderSettings() {
@@ -93,17 +94,18 @@
         btn.setAttribute("aria-pressed",
           btn.getAttribute("data-quality") === gameSettings.quality ? "true" : "false");
       });
-      $("qualityNow").textContent = "Gerade aktiv: " + QUALITY_LABELS[atmosphere.quality] +
-        (gameSettings.quality === "auto" ? " (wird automatisch angepasst)" : " (fest eingestellt)") + ".";
+      $("qualityNow").textContent = (gameSettings.quality === "auto" ? phrase("dialogDesk.activeRightNowQuality", { quality: QUALITY_LABELS[atmosphere.quality] }) : phrase("dialogDesk.activeRightNowQualityFixed", { quality: QUALITY_LABELS[atmosphere.quality] }));
+      document.querySelectorAll("#languageRow .qualityBtn").forEach(function (btn) {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-language") === (gameSettings.language || "auto") ? "true" : "false");
+      });
       var active = InselAdventure.WebGpu.active ? "webgpu" : "webgl";
       document.querySelectorAll("#rendererRow .qualityBtn").forEach(function (btn) {
         var id = btn.getAttribute("data-renderer");
         btn.setAttribute("aria-pressed", id === active ? "true" : "false");
         btn.disabled = id === "webgpu" && !InselAdventure.WebGpu.possible;
       });
-      $("rendererNote").textContent = !InselAdventure.WebGpu.possible ? "WebGPU geht in diesem Browser oder auf diesem Gerät nicht."
-        : "WebGPU ist neu und noch im Test. Beim Umschalten wird gespeichert und das Spiel neu geladen." +
-          (game.session && game.session.mp && game.session.mp.role === "host" ? " Dein Raum wird dabei geschlossen." : "");
+      $("rendererNote").textContent = !InselAdventure.WebGpu.possible ? phrase("dialogDesk.webGpuDoesNot")
+        : InselAdventure.sentences(phrase("dialogDesk.webGpuInTest"), game.session && game.session.mp && game.session.mp.role === "host" && phrase("dialogDesk.roomWillClose"));
       document.querySelectorAll("#debugRow .qualityBtn").forEach(function (btn) {
         btn.setAttribute("aria-pressed",
           (btn.getAttribute("data-debug") === "on") === !!gameSettings.debug ? "true" : "false");
@@ -128,13 +130,12 @@
         btn.type = "button";
         btn.className = "bindKey" + (bindingCapture === action.id ? " listening" : "");
         btn.textContent = bindingCapture === action.id
-          ? "Taste drücken …" : InselAdventure.GameSettings.label(boundCode(action.id));
-        btn.setAttribute("aria-label", action.label + ": Taste " +
-          InselAdventure.GameSettings.label(boundCode(action.id)) + ". Antippen und neue Taste drücken.");
+          ? phrase("dialogDesk.pressKey") : InselAdventure.GameSettings.label(boundCode(action.id));
+        btn.setAttribute("aria-label", phrase("dialogDesk.labelKeyLabel2", { label: action.label, key: InselAdventure.GameSettings.label(boundCode(action.id)) }));
         btn.addEventListener("click", function () {
           bindingCapture = bindingCapture === action.id ? null : action.id;
           $("keyBindStatus").textContent = bindingCapture
-            ? "Drücke jetzt die neue Taste für „" + action.label + "“ (Esc bricht ab)."
+            ? phrase("dialogDesk.nowPressNewKey", { label: action.label })
             : "";
           renderSettings();
         });
@@ -145,8 +146,8 @@
       var inGame = S && S.mode === "playing";
       $("btnQuit").disabled = !inGame;
       $("quitNote").textContent = inGame
-        ? "„Spiel beenden“ speichert zuerst und bringt dich zurück ins Startmenü. Neu starten löscht den Spielstand und fragt vorher nach."
-        : "Du bist im Startmenü. Neu starten löscht den Spielstand und fragt vorher nach.";
+        ? phrase("dialogDesk.quitGameSavesFirst")
+        : phrase("dialogDesk.startMenuRestartDeletes");
     }
     function applyQuality(choice) {
       gameSettings.quality = choice;
@@ -165,8 +166,7 @@
         }
       }
       renderSettings();
-      game.hud.toast("Grafikqualität: " + QUALITY_LABELS[choice] +
-        (choice === "auto" ? " (gerade " + QUALITY_LABELS[atmosphere.quality] + ")" : "") + ".");
+      game.hud.toast((choice === "auto" ? phrase("dialogDesk.graphicsQualityQualityCurrently", { quality: QUALITY_LABELS[choice], quality2: QUALITY_LABELS[atmosphere.quality] }) : phrase("dialogDesk.graphicsQualityQuality", { quality: QUALITY_LABELS[choice] })));
     }
     /** The debug mode: test teleports and mouse coordinates on the map. */
     function applyDebug(on) {
@@ -175,8 +175,8 @@
       renderSettings();
       if (game.minimap) game.minimap.refreshMapNotes();
       game.hud.toast(on
-        ? "Debug-Modus an: Auf der Karte siehst du jetzt „Ort“, „Zum Kreuz“, die Koordinaten an der Maus und alle Orte und Ruinen, auch die noch nicht entdeckten (rot geschrieben); F12 springt zum Kreuz."
-        : "Debug-Modus aus: „Ort“, „Zum Kreuz“, die Koordinaten und die unentdeckten Orte sind wieder versteckt, F12 gehört dem Browser.");
+        ? phrase("dialogDesk.debugModeMapNow")
+        : phrase("dialogDesk.debugModeOffPlace"));
     }
     /** The other renderer needs a fresh page: save, load again and go on at the same spot. */
     function switchRenderer(choice) {
@@ -186,20 +186,30 @@
       gameSettings.renderer = choice;
       var stored = saveSettings();
       game.leavingPage = true;
-      game.showLoading(8, "Die Insel wird mit " + (choice === "webgpu" ? "WebGPU" : "WebGL") + " geladen …");
+      game.showLoading(8, (choice === "webgpu" ? phrase("dialogDesk.loadingIslandWebGpu") : phrase("dialogDesk.loadingIslandWebGl")));
       InselAdventure.WebGpu.change(choice, stored, S.mode === "playing" && !guest);   // a guest joins again by the address
+    }
+    /** So does another language: "auto" or a code of texts.js. */
+    function switchLanguage(choice) {
+      var guest = !!(game.session && game.session.mp && game.session.mp.role === "guest");
+      if (game.leavingPage || choice === (gameSettings.language || "auto")) return;
+      if (S.mode !== "menu" && !game.saving.saveGame("action") && !guest) return;
+      gameSettings.language = choice === "auto" ? null : choice;
+      saveSettings();
+      game.leavingPage = true;
+      InselAdventure.WebGpu.reload(S.mode === "playing" && !guest);
     }
     function captureBinding(code) {
       var id = bindingCapture;
       bindingCapture = null;
       if (code === "Escape") {
-        $("keyBindStatus").textContent = "Belegen abgebrochen, nichts geändert.";
+        $("keyBindStatus").textContent = phrase("dialogDesk.keyChangeCanceledNothing");
         renderSettings();
         return;
       }
       var result = InselAdventure.GameSettings.assign(gameSettings.bindings, id, code);
       if (result.error) {
-        $("keyBindStatus").textContent = "Diese Taste ist fest belegt (Esc, Eingabe, Zahlen und F-Tasten gehen nicht). Nichts geändert.";
+        $("keyBindStatus").textContent = phrase("dialogDesk.keyReservedEscEnter");
         renderSettings();
         return;
       }
@@ -207,16 +217,12 @@
       saveSettings();
       refreshHelpKeys();
       var action = InselAdventure.GameSettings.actionById(id);
-      $("keyBindStatus").textContent = "„" + action.label + "“ liegt jetzt auf " +
-        InselAdventure.GameSettings.label(code) + "." + (result.swappedWith
-          ? " „" + InselAdventure.GameSettings.actionById(result.swappedWith).label +
-            "“ hat dafür die alte Taste " + InselAdventure.GameSettings.label(boundCode(result.swappedWith)) + " bekommen."
-          : "");
+      $("keyBindStatus").textContent = InselAdventure.sentences(phrase("dialogDesk.labelNowLabel2", { label: action.label, key: InselAdventure.GameSettings.label(code) }), result.swappedWith && phrase("dialogDesk.labelGotOldKey", { label: InselAdventure.GameSettings.actionById(result.swappedWith).label, key: InselAdventure.GameSettings.label(boundCode(result.swappedWith)) }));
       renderSettings();
     }
     function quitToMenu() {
       if (!S || S.mode !== "playing") return;
-      if (S.sleeping) { game.hud.toast("Du schläfst gerade — erst aufwachen, dann beenden."); return; }
+      if (S.sleeping) { game.hud.toast(phrase("dialogDesk.asleepWakeUpFirst")); return; }
       /* In multiplayer, leaving the room comes first: a guest returns to
          their own island (their save was never touched), the host ends the
          round for everyone and keeps their own world. */
@@ -237,7 +243,7 @@
       $("menuOverlay").classList.add("open");
       game.saving.refreshSaveMenu(game.existingSave);
       game.hud.refreshHUD();
-      game.saving.flashSaveNote("✓ Spielstand gespeichert");
+      game.saving.flashSaveNote(phrase("dialogDesk.gameSaved"));
       try { $("btnStart").focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
     }
     function toggleSettings(force) {
@@ -263,6 +269,9 @@
     document.querySelectorAll("#rendererRow .qualityBtn").forEach(function (btn) {
       btn.addEventListener("click", function () { switchRenderer(btn.getAttribute("data-renderer")); });
     });
+    document.querySelectorAll("#languageRow .qualityBtn").forEach(function (btn) {
+      btn.addEventListener("click", function () { switchLanguage(btn.getAttribute("data-language")); });
+    });
     document.querySelectorAll("#debugRow .qualityBtn").forEach(function (btn) {
       btn.addEventListener("click", function () { applyDebug(btn.getAttribute("data-debug") === "on"); });
     });
@@ -271,7 +280,7 @@
       bindingCapture = null;
       saveSettings();
       refreshHelpKeys();
-      $("keyBindStatus").textContent = "Alle Tasten sind wieder auf Standard.";
+      $("keyBindStatus").textContent = phrase("dialogDesk.allKeysBackTheir");
       renderSettings();
     });
     $("btnSettingsHelp").addEventListener("click", function () { toggleHelp(true); });

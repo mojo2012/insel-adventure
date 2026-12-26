@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -92,12 +93,12 @@
     function startAim(kind, source) {
       if (bowDrawing() || !canAim(kind)) return false;
       if (kind === "bow" && (S.inv.arrow || 0) < 1) {
-        toast("Keine Pfeile mehr. Stelle Pfeile aus 1 Ast, 1 Stein und 1 Grasbüschel her (Taste B, Versorgung) — das ergibt 3 Stück.");
+        toast(phrase("huntingActions.noArrowsLeftMake"));
         sfx.denied();
         return false;
       }
       if (S.stamina < (kind === "spear" ? 3 : 2)) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("huntingActions.exhaustedRestSitDown"));
         sfx.denied();
         return false;
       }
@@ -306,8 +307,8 @@
         var tiredKind = bowAim.kind;
         cancelAim(true);
         toast(tiredKind === "spear"
-          ? "Die Arme zittern — du senkst den Speer. Ruhe dich aus (Taste X)."
-          : "Die Arme zittern — du senkst den Bogen. Ruhe dich aus (Taste X).");
+          ? phrase("huntingActions.armsTremblingLowerSpear")
+          : phrase("huntingActions.armsTremblingLowerBow"));
         return;
       }
       if (bowAim.loose && bowAim.draw.held >= InselAdventure.BowAim.CLICK_DRAW) { releaseAim(); return; }
@@ -331,7 +332,7 @@
       var y = a.y != null ? a.y : groundH(at.x, at.z);
       return { x: at.x, y: y + (a.kind === "horse" ? 1.25 : 0.75) * (a.size || 1), z: at.z };
     }
-    var GAME_NAMES = { deer: "Hirsch", boar: "Wildschwein", iguana: "Leguan" };
+    var GAME_NAMES = { deer: phrase("huntingActions.deer"), boar: phrase("huntingActions.wildBoar"), iguana: phrase("huntingActions.iguana") };
     /** Game animals as the hunting rules see them. */
     function gameAround() {
       return wildlife.list().filter(function (a) { return a.brain && InselAdventure.Hunt.isGame(a.kind); }).map(function (a) {
@@ -351,10 +352,10 @@
       if (!near) return null;
       var name = GAME_NAMES[near.kind], can = S.tools.knife;
       return { kind: can ? "butcher" : "info", animal: near.ref,
-        label: name + (can ? " zerlegen" : ""), x: near.x, z: near.z, markerScale: 1.2,
-        prompt: can ? "<b>E</b> — " + name + " zerlegen"
-          : name + ": zum Zerlegen brauchst du ein Messer (Taste <b>B</b>)",
-        info: "Zum Zerlegen brauchst du ein Messer (1 Holz, 1 Stein — Taste B)." };
+        label: can ? phrase("huntingActions.butcherName", { name }) : name, x: near.x, z: near.z, markerScale: 1.2,
+        prompt: can ? phrase("huntingActions.butcherName2", { name })
+          : phrase("huntingActions.nameButcherNeedKnife", { name }),
+        info: phrase("huntingActions.butcherNeedKnife1") };
     }
     function butcher(animal) {
       beginAction("pick", { x: animal.brain.x, z: animal.brain.z, r: 0.35 }, function () {
@@ -367,7 +368,7 @@
         discoverItem("meat");
         bumpChip("meat");
         sfx.pickup();
-        toast("+" + meat + " rohes Fleisch — brate es am Lagerfeuer oder räuchere es im Räucherofen.");
+        toast(phrase("huntingActions.meatRawMeatRoast", { meat }));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -378,7 +379,7 @@
       if (a.kind === "horse") {
         if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
         wildlife.scare(a.brain.x, a.brain.z, 30);
-        toast("Das Pferd scheut und galoppiert mit der Herde davon.");
+        toast(phrase("huntingActions.horseShiesGallopsOff"));
         return;
       }
       if (InselAdventure.Hunt.isGame(a.kind)) {
@@ -392,15 +393,12 @@
         noiseBurst(0.12, 300, 0.3);
         if (down) {
           wildlife.fell(a);
-          recordDiscovery("milestone", "hunt", "Erstes Tier erlegt");
-          toast(GAME_NAMES[a.kind] + " erlegt. " + (S.tools.knife
-            ? "Mit E zerlegst du die Beute."
-            : "Zum Zerlegen brauchst du ein Messer (Taste B)."));
+          recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
+          toast(S.tools.knife ? phrase("huntingActions.animalDownPressButcher", { animal: GAME_NAMES[a.kind] })
+            : phrase("huntingActions.animalDownNeedKnife", { animal: GAME_NAMES[a.kind] }));
         } else {
           if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
-          toast("Getroffen! " + (a.kind === "boar"
-            ? "Das Wildschwein flieht verletzt."
-            : "Der " + GAME_NAMES[a.kind] + " flieht verletzt."));
+          toast(phrase("huntingActions.wounded." + a.kind));
         }
         wildlife.scare(a.brain.x, a.brain.z, 14);
         refreshHUD();
@@ -413,25 +411,24 @@
       var centre = animalCentre(a);
       chipBurst(centre.x, centre.y, centre.z, 0xb8433a, 10, 1.6, 1.4);
       if (a.hp > 0) {
-        toast("Getroffen! Das Tier flieht — noch ein Treffer wäre nötig.");
+        toast(phrase("huntingActions.hitAnimalFleesOne"));
         return;
       }
       a.dead = true;
       if (a.model && a.model.root) a.model.root.visible = false;
       var loot = InselAdventure.HuntingRules.lootFor(a.kind);
-      var names = { deer: "Reh", boar: "Wildschwein", monkey: "Affe",
-        iguana: "Leguan", macaw: "Ara", fish: "Fisch" };
+      var names = { deer: phrase("huntingActions.roeDeer"), boar: phrase("huntingActions.wildBoar"), monkey: phrase("huntingActions.monkey"),
+        iguana: phrase("huntingActions.iguana"), macaw: phrase("huntingActions.macaw"), fish: phrase("huntingActions.fish") };
       Object.keys(loot).forEach(function (type) {
         S.inv[type] = (S.inv[type] || 0) + loot[type];
         bumpChip(type);
         if (type === "meat") discoverItem("meat");
       });
       sfx.pickup();
-      toast((names[a.kind] || "Tier") + " erlegt: +" +
-        Object.keys(loot).map(function (t) {
-          return loot[t] + " " + ITEMS[t].label;
-        }).join(", ") + ".");
-      recordDiscovery("milestone", "hunt", "Erstes Tier erlegt");
+      toast(phrase("huntingActions.namesBroughtDownList", { names: names[a.kind] || phrase("huntingActions.animal"), list: Object.keys(loot).map(function (t) {
+          return loot[t] + " " + (loot[t] === 1 ? ITEMS[t].label : ITEMS[t].plural);
+        }).join(", ") }));
+      recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
       refreshHUD();
       game.saving.saveGame("action");
     }
@@ -446,7 +443,7 @@
         if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < 3.2) {
           hitAnimal(a, InselAdventure.HuntingRules.DAMAGE.spearMelee);
         } else {
-          toast("Daneben — das Tier ist schon weg.");
+          toast(phrase("huntingActions.missedAnimalAlreadyGone"));
         }
         refreshHUD();
       });
@@ -469,7 +466,7 @@
         S.inv.arrow = (S.inv.arrow || 0) + 1;
         bumpChip("arrow");
         sfx.pickup();
-        toast("Pfeil wieder aufgehoben (" + S.inv.arrow + " Pfeile dabei).");
+        toast(phrase("huntingActions.arrowPickedUpAgain", { arrows: S.inv.arrow }));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -508,7 +505,7 @@
         equipTool("spear", false);
         refreshToolVisibility();
         sfx.pickup();
-        toast("Speer wieder aufgehoben.");
+        toast(phrase("huntingActions.spearPickedUpAgain"));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -559,8 +556,8 @@
               noiseBurst(0.08, solid === "tree" ? 700 : 420, 0.10);
               if (p.kind === "arrow") {
                 toast(solid === "tree"
-                  ? "Der Pfeil steckt im Baum — mit E holst du ihn zurück."
-                  : "Der Pfeil prallt am Felsen ab und bleibt liegen — mit E holst du ihn zurück.");
+                  ? phrase("huntingActions.arrowStuckTreeGet")
+                  : phrase("huntingActions.arrowBouncesOffRock"));
               }
             }
             stuckIn = solid;
@@ -577,13 +574,13 @@
                 bumpChip("fish");
                 seaLife.scatterFish(p.x, p.z, 4, true, performance.now() / 1000);
                 sfx.splash();
-                toast("+1 Fisch getroffen!");
+                toast(phrase("huntingActions.n1FishHit"));
                 refreshHUD();
                 game.saving.saveGame("action");
               } else {
                 sfx.splash();
                 chipBurst(p.x, wl + 0.1, p.z, 0x9fd4e8, 8, 1.4, 1.6);
-                if (p.kind === "arrow") toast("Der Pfeil versinkt im Wasser.");
+                if (p.kind === "arrow") toast(phrase("huntingActions.arrowSinksIntoWater"));
               }
             }
             done = true;
@@ -606,7 +603,7 @@
             p.stuck = true;
             p.y = Math.max(p.y, groundH(p.x, p.z) + 0.35);
             p.mesh.position.set(p.x, p.y, p.z);
-            toast("Der Speer steckt fest — gehe hin und hebe ihn mit E wieder auf.");
+            toast(phrase("huntingActions.spearStuckWalkOver"));
             game.saving.saveGame("action");
           } else if (p.kind === "arrow" && stuckIn && !p.remote) {
             /* The arrow stays where it landed and can be picked back

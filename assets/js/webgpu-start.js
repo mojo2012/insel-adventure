@@ -44,6 +44,12 @@
       try { if (global.sessionStorage.getItem(REFUSED)) return false; } catch (e) { /* nothing remembered */ }
       return !!(global.navigator && global.navigator.gpu);
     },
+    /** The page again, for another language; ?lang= would win over the new choice. */
+    reload: function (playing) {
+      try { if (playing) global.sessionStorage.setItem(RESUME, "1"); } catch (e) { /* then the start screen shows */ }
+      var url = new URL(global.location.href);
+      if (url.searchParams.has("lang")) { url.searchParams.delete("lang"); global.location.replace(url.href); } else global.location.reload();
+    },
     /** Over to the other renderer; stored: the settings remember it, playing: go on without the start screen. */
     change: function (renderer, stored, playing) {
       try { if (playing) global.sessionStorage.setItem(RESUME, "1"); } catch (e) { /* then the start screen shows */ }

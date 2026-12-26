@@ -68,7 +68,7 @@ async function main() {
   const url = "http://127.0.0.1:" + server.address().port + "/?graphics=low";
   const browser = await chromium.launch({ channel: process.env.SMOKE_CHANNEL || undefined, args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   const errors = [];
-  const shared = await browser.newContext({ viewport: { width: 320, height: 200 } });
+  const shared = await browser.newContext({ locale: "de-AT", viewport: { width: 320, height: 200 } });
   const open = async (name, save) => {
     const page = await shared.newPage();
     page.setDefaultTimeout(90000);
@@ -105,6 +105,16 @@ async function main() {
   await until("the guest is in", async () => /Verbunden|Raum/.test(await text(guest)) && /ist beigetreten/.test(await text(host)));
   await guest.evaluate(() => { document.getElementById("mpChatInput").value = "Hallo Insel"; document.getElementById("btnMpChatSend").click(); });
   await until("chat arrives", async () => /Hallo Insel/.test(await text(host)));
+  // The line above the tool belt: Enter opens it, Enter sends.
+  await guest.evaluate(() => {
+    const enter = { key: "Enter", code: "Enter", bubbles: true, cancelable: true };
+    document.getElementById("mpOverlay").classList.remove("open");
+    document.body.dispatchEvent(new KeyboardEvent("keydown", enter));
+    if (document.getElementById("chatForm").hidden) throw new Error("the chat line stays shut");
+    document.getElementById("chatInput").value = "Zweite Nachricht";
+    document.getElementById("chatForm").requestSubmit();
+  });
+  await until("the chat line sends", async () => /Zweite Nachricht/.test(await host.evaluate(() => document.getElementById("chatFeed").textContent)));
   await new Promise((done) => setTimeout(done, 2500));   // some steps and states of both
   const day = (page) => page.evaluate(() => document.body.innerText.match(/Tag (\d+)/)[1]);
   assert.equal(await day(guest), "12", "the guest lives in the host's time");

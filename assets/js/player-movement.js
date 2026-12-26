@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -42,7 +43,7 @@
         touching it (volcano-lava.js) stops the step, shore pockets too. */
     function tooHot(x, z) {
       if (game.lava.plan.depthAt(x, z) <= 0.02) return false;
-      if (!S.announced.lava) { S.announced.lava = true; toast("Zu heiß! Näher kommst du an die Lava nicht heran."); }
+      if (!S.announced.lava) { S.announced.lava = true; toast(phrase("playerMovement.tooHotCantGet")); }
       return true;
     }
     function movePlayer(toX, toZ, dt) {
@@ -110,7 +111,7 @@
       var ledge = InselAdventure.LedgePull.find(ledgeWorld, { x: S.px, y: S.py, z: S.pz }, heading || { x: Math.sin(S.face), z: Math.cos(S.face) });
       if (!ledge) return false;
       S.pulled = true;
-      if (S.stamina < InselAdventure.LedgePull.STAMINA) { toast("Du bist zu erschöpft, um dich hochzuziehen."); return false; }
+      if (S.stamina < InselAdventure.LedgePull.STAMINA) { toast(phrase("playerMovement.tooExhaustedPullYourself")); return false; }
       tire(InselAdventure.LedgePull.STAMINA);
       game.climbing.startLedge(ledge);
       return true;
@@ -161,7 +162,7 @@
       var sprint = wantSprint && !S.resting && S.stamina > 16 && S.thirst > 8 && InselAdventure.TallGrass.canSprint(game.grassHold) && footing.canSprint;
       if (wantSprint && ilen > 0.05 && !sprint && S.stamina <= 16 && !S.announced.stamina) {
         S.announced.stamina = true;
-        toast("Du bist erschöpft und kannst nicht rennen. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("playerMovement.exhaustedCantRunTake"));
       }
       if (S.stamina > 42) S.announced.stamina = false;
       /* On cave floors, stairs and decks the terrain does not count. */
@@ -228,7 +229,7 @@
             }
             if (!S.announced.cliff) {
               S.announced.cliff = true;
-              toast("Zu steil zum Gehen. Drück dich an die Wand, dann greifst du zu und kletterst — aber an glattem Fels rutscht man leicht ab.");
+              toast(phrase("playerMovement.tooSteepWalkPress"));
               setTimeout(function () { S.announced.cliff = false; }, 9000);
             }
           }
@@ -285,7 +286,7 @@
       S.px = to.x; S.pz = to.z;
       if (!S.announced.wind) {
         S.announced.wind = true;
-        toast("Sturmböen! Gegen den Wind kommst du langsamer voran. Im Wald und unter einem Dach bist du geschützt.");
+        toast(phrase("playerMovement.galeForceGustsWalking"));
       }
     }
     /** Gravity, ground, swimming and diving. True after a deadly fall. */
@@ -324,7 +325,7 @@
             var fallDamage = Math.min(45, (impact - 14) * 2.6);
             S.health = clamp(S.health - fallDamage, 0, 100);
             fatalFall = S.health <= 0;
-            toast("Harter Sturz! Du hast dir wehgetan — Kliffs sind gefährlich.");
+            toast(phrase("playerMovement.hardFallHurtYourself"));
             sfx.denied();
             refreshHUD();
           }
@@ -367,7 +368,7 @@
             S.health = clamp(S.health - dt * 2.4, 0, 100);
             if (!S.announced.breath) {
               S.announced.breath = true;
-              toast("Dir geht die Luft aus! Schnell auftauchen!");
+              toast(phrase("playerMovement.runningOutAirSurface"));
             }
           }
         } else {

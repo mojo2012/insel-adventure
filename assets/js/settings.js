@@ -10,31 +10,32 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   /* Every rebindable action, in the order the settings list shows them.
      Arrow keys always move as well, and the number keys always pick
      tools, so neither is offered here. */
   var ACTIONS = [
-    { id: "forward", label: "Vorwärts gehen", group: "Bewegen", code: "KeyW" },
-    { id: "back", label: "Rückwärts gehen", group: "Bewegen", code: "KeyS" },
-    { id: "left", label: "Links gehen", group: "Bewegen", code: "KeyA" },
-    { id: "right", label: "Rechts gehen", group: "Bewegen", code: "KeyD" },
-    { id: "jump", label: "Springen / auftauchen", group: "Bewegen", code: "Space" },
-    { id: "sprint", label: "Rennen", group: "Bewegen", code: "ShiftLeft" },
-    { id: "crouch", label: "Ducken / tauchen", group: "Bewegen", code: "KeyC" },
-    { id: "prone", label: "Hinlegen / kriechen", group: "Bewegen", code: "KeyH" },
-    { id: "view", label: "Sicht durch die Augen / von hinten", group: "Bewegen", code: "KeyV" },
-    { id: "interact", label: "Aktion (sammeln, bauen, schlafen …)", group: "Aktionen", code: "KeyE" },
-    { id: "choice", label: "Auswahlmenü", group: "Aktionen", code: "KeyG" },
-    { id: "eat", label: "Essen", group: "Aktionen", code: "KeyF" },
-    { id: "drink", label: "Trinken / Gefäß füllen / Bauteil drehen", group: "Aktionen", code: "KeyR" },
-    { id: "torch", label: "Fackel anzünden / löschen", group: "Aktionen", code: "KeyT" },
-    { id: "rest", label: "Hinsetzen / aufstehen", group: "Aktionen", code: "KeyX" },
-    { id: "toolCycle", label: "Werkzeug wechseln", group: "Aktionen", code: "KeyQ" },
-    { id: "build", label: "Bauen & Herstellen", group: "Menüs", code: "KeyB" },
-    { id: "inventory", label: "Inventar", group: "Menüs", code: "KeyI" },
-    { id: "logbook", label: "Logbuch", group: "Menüs", code: "KeyL" },
-    { id: "map", label: "Inselkarte", group: "Menüs", code: "KeyM" }
+    { id: "forward", label: phrase("settings.walkForward"), group: phrase("settings.movement"), code: "KeyW" },
+    { id: "back", label: phrase("settings.walkBackward"), group: phrase("settings.movement"), code: "KeyS" },
+    { id: "left", label: phrase("settings.walkLeft"), group: phrase("settings.movement"), code: "KeyA" },
+    { id: "right", label: phrase("settings.walkRight"), group: phrase("settings.movement"), code: "KeyD" },
+    { id: "jump", label: phrase("settings.jumpSurface"), group: phrase("settings.movement"), code: "Space" },
+    { id: "sprint", label: phrase("settings.run"), group: phrase("settings.movement"), code: "ShiftLeft" },
+    { id: "crouch", label: phrase("settings.crouchDive"), group: phrase("settings.movement"), code: "KeyC" },
+    { id: "prone", label: phrase("settings.lieDownCrawl"), group: phrase("settings.movement"), code: "KeyH" },
+    { id: "view", label: phrase("settings.firstPersonThirdPerson"), group: phrase("settings.movement"), code: "KeyV" },
+    { id: "interact", label: phrase("settings.actionGatherBuildSleep"), group: phrase("settings.actions"), code: "KeyE" },
+    { id: "choice", label: phrase("settings.optionsMenu"), group: phrase("settings.actions"), code: "KeyG" },
+    { id: "eat", label: phrase("settings.eat"), group: phrase("settings.actions"), code: "KeyF" },
+    { id: "drink", label: phrase("settings.drinkFillVesselRotate"), group: phrase("settings.actions"), code: "KeyR" },
+    { id: "torch", label: phrase("settings.lightPutOutTorch"), group: phrase("settings.actions"), code: "KeyT" },
+    { id: "rest", label: phrase("settings.sitDownStandUp"), group: phrase("settings.actions"), code: "KeyX" },
+    { id: "toolCycle", label: phrase("settings.switchTool"), group: phrase("settings.actions"), code: "KeyQ" },
+    { id: "build", label: phrase("settings.buildCraft"), group: phrase("settings.menus"), code: "KeyB" },
+    { id: "inventory", label: phrase("settings.inventory"), group: phrase("settings.menus"), code: "KeyI" },
+    { id: "logbook", label: phrase("settings.logbook"), group: phrase("settings.menus"), code: "KeyL" },
+    { id: "map", label: phrase("settings.islandMap"), group: phrase("settings.menus"), code: "KeyM" }
   ];
 
   var KEY = "insel-adventure-settings-v1";
@@ -84,6 +85,8 @@
     return {
       quality: QUALITIES.indexOf(source.quality) >= 0 ? source.quality : "auto",
       renderer: source.renderer === "webgpu" ? "webgpu" : "webgl",
+      /* null: the language of the browser (texts.js). */
+      language: InselAdventure.Texts.NAMES[source.language] ? source.language : null,
       /* Only an explicit true turns the test teleports on. */
       debug: source.debug === true,
       bindings: bindings
@@ -121,13 +124,13 @@
 
   /* Short German label for a key code, for buttons and the help. */
   function label(code) {
-    if (!code) return "—";
+    if (!code) return phrase("settings.text");
     var names = {
-      Space: "Leertaste", ShiftLeft: "Shift links", ShiftRight: "Shift rechts",
-      ControlLeft: "Strg links", ControlRight: "Strg rechts",
+      Space: phrase("settings.space"), ShiftLeft: phrase("settings.leftShift"), ShiftRight: phrase("settings.rightShift"),
+      ControlLeft: phrase("settings.leftCtrl"), ControlRight: phrase("settings.rightCtrl"),
       ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→",
-      Backspace: "Rücktaste", Delete: "Entf", Insert: "Einfg",
-      Home: "Pos 1", End: "Ende", PageUp: "Bild ↑", PageDown: "Bild ↓",
+      Backspace: phrase("settings.backspace"), Delete: phrase("settings.del"), Insert: phrase("settings.ins"),
+      Home: phrase("settings.home"), End: phrase("settings.end"), PageUp: phrase("settings.page"), PageDown: phrase("settings.page2"),
       Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]",
       Semicolon: ";", Quote: "'", Backquote: "`", Backslash: "\\",
       Comma: ",", Period: ".", Slash: "/", IntlBackslash: "<"
@@ -135,7 +138,7 @@
     if (names[code]) return names[code];
     if (/^Key[A-Z]$/.test(code)) return code.slice(3);
     if (/^Digit[0-9]$/.test(code)) return code.slice(5);
-    if (/^Numpad[0-9]$/.test(code)) return "Num " + code.slice(6);
+    if (/^Numpad[0-9]$/.test(code)) return phrase("settings.numSlice", { slice: code.slice(6) });
     return code;
   }
 

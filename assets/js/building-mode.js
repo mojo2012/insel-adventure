@@ -9,6 +9,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var Grid = InselAdventure.BuildingGrid, CELL = Grid.CELL;
   var REACH = 6.5, PICK = 5.5, LOOK_EVERY = 0.08;
   var GOOD = 0x74d068, BAD = 0xe85d4a, WORK = 0xf5b83d;
@@ -84,11 +85,11 @@
       var l = base.toLocal(o.player().px, o.player().pz), y = o.player().py, top = base.y + p.l * Grid.STOREY;
       if (Math.abs(l.x - p.i * CELL) > CELL / 2 + 0.35 || Math.abs(l.z - p.k * CELL) > CELL / 2 + 0.35) return null;
       if (p.type === "foundation" ? y > top - 0.6 : Math.abs(y - top) > 1.6) return null;
-      return "Du stehst im Weg.";
+      return phrase("buildingMode.standingWay");
     }
     function check(base, p) {
       if (p.type === "foundation") {
-        for (var n = 0; n < bases.length; n++) if (bases[n] !== base && Grid.overlaps(base, p.i, p.k, bases[n])) return "Zu nah an deinem anderen Bauwerk.";
+        for (var n = 0; n < bases.length; n++) if (bases[n] !== base && Grid.overlaps(base, p.i, p.k, bases[n])) return phrase("buildingMode.tooCloseOtherBuilding");
       }
       var why = base.refusal(p, world);
       return why ? Grid.REASONS[why] || why : inTheWay(base, p);

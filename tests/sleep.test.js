@@ -1,10 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { GameState, TimeSystem, SleepRules, SurvivalSystem } = require("../assets/js/core.js");
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 const state = (values) =>
   Object.assign(GameState.create({ x: 0, z: 0 }, 0), values);
 const plan = (day, hour, id) => SleepRules.plan(state({ day, hour }), id);
@@ -148,7 +145,7 @@ test("warm nights of late spring, summer and early autumn never chill", () => {
 
 test("dialog, world advance and season HUD are wired in the game", () => {
   const app = require("./app-source.js").appSource;
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(app, /Wie lange möchtest du schlafen\?/);
   assert.match(app, /Aufwachen: Tag /);
   assert.match(app, /Schlafdauer /);
