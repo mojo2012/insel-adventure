@@ -190,7 +190,7 @@
     var c = Math.cos(rot), s = Math.sin(rot), u = Math.floor(this.r() * 4) / 4, v = Math.floor(this.r() * 4) / 4, n = cells / 4;
     function at(a, b) { return [x + a * c, y + b, z - a * s]; }
     this.of("carved").quad([at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)],
-      [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], this.stone === "basalt" ? [0.60, 0.50, 0.41] : [1.22, 1.13, 0.92]);
+      [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], this.stone === "basalt" ? [0.60, 0.50, 0.41] : this.stone === "mossy" ? [0.92, 0.89, 0.74] : [1.22, 1.13, 0.92]);
   };
   /** Turned vessel: profile [[radius, height], ...]; broken cuts it off. */
   Kit.prototype.pot = function (x, y, z, scale, tint, o) {

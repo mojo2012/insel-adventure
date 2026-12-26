@@ -554,6 +554,10 @@ picture in the shrine above shows (with a torch or the lamp in hand), they
 open the gate to the hall of lava. The heart of the fire mountain found there
 keeps the night cold away for good.
 
+Single remains of the people of the sun stand in the woods: pillars, statues,
+altars, gates and carved stones. The figures with an outstretched arm point to
+the nearest temple.
+
 Rare bonus materials hide in the rock: every successful hammer hit
 on a boulder or on a mined rock face has about an 8% chance to also
 yield one piece of a rare material, weighted by rarity - coal
@@ -913,6 +917,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/mine-models.js` — `MineModels`: what stands in the great mine and
   the settlement of its miners
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
+- `assets/js/stone-figures.js` — `StoneFigures`: statues of the people of the
+  sun, sculpted from distance fields
+- `assets/js/forest-relics.js` — `ForestRelics`: pillars, statues, carved stones
+  and altars scattered through the woods
 - `assets/js/temple-plan.js` — `TemplePlan`: halls, lava and fire bowls of the
   temple in the volcano as numbers, and the order that opens its gate
 - `assets/js/temple-models.js` — `TempleModels`: the stone face, the ruins of

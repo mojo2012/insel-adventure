@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Neu", title: "Reste einer alten Welt in den Wäldern",
+      text: "Zwischen den Bäumen findest du jetzt vereinzelt Überreste vom Volk der Sonne: Säulen, Tore, Altäre, Bildsteine, riesige Steinköpfe und verwitterte Statuen, halb versunken und von Moos bedeckt. Manche kannst du genauer ansehen. Und wenn eine Figur den Arm ausstreckt, lohnt es sich, in diese Richtung zu gehen!" },
     { tag: "Neu", title: "Der Feuertempel am Vulkan",
       text: "An der Westflanke des Vulkans starrt ein riesiges Steingesicht mit glühenden Augen aus dem Hang. Davor liegen Tor, Schrein, Säulenhalle, Priesterhaus und Turm, manche verfallen, manche noch heil. Durch das Maul geht es tief in den Berg: zu drei Feuerschalen, einer warmen Quelle und einem Tor, hinter dem es rot leuchtet. Nimm Feuer mit und sieh dich oben gut um, bevor du die Schalen anzündest!" },
     { tag: "Verbessert", title: "Teiche in den Höhlen",

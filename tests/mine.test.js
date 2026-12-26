@@ -10,7 +10,7 @@ const { CaveField } = require("../assets/js/interiors.js");
 const { RelicLog } = require("../assets/js/relics.js");
 
 function mine() {
-  const terrain = new TerrainModel(new GameConfig("huge")), before = Float32Array.from(terrain.heights), changed = terrain.places.open();
+  const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND)), before = Float32Array.from(terrain.heights), changed = terrain.places.open();
   const place = terrain.places.find("colliery")[0];
   return { terrain, before, changed, place, field: new CaveField(place, "colliery", (x, z) => terrain.groundHeightAt(x, z), terrain.noise) };
 }

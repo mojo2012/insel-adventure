@@ -37,6 +37,19 @@
   /* The court of the temple of fire, before the stone face in the volcano. */
   var COURT = { u0: 14, u1: 92, v0: -31, v1: 31, fall: 0.02 };
 
+  /* What the people of the sun left in the woods: point of the plan and form,
+     see forest-relics.js. Chosen on open spots under the trees. */
+  var FOREST = [
+    [684, 897, "head"], [-22, 803, "altar"], [241, 1502, "pointer"], [-573, 316, "pillars"], [-285, -998, "fallen"], [401, -198, "gate"],
+    [573, 2, "guardian"], [-98, -92, "stelae"], [396, 578, "snake"], [300, 217, "house"], [-493, -1221, "head"], [552, 1133, "altar"],
+    [1790, 457, "pointer"], [-78, 1392, "pillars"], [141, 397, "fallen"], [-1136, -1206, "gate"], [-898, -967, "guardian"], [339, -431, "house"],
+    [-900, 1231, "stelae"], [-219, 225, "snake"], [1095, 453, "head"], [584, 382, "altar"], [-313, 505, "pointer"], [-449, 1102, "guardian"],
+    [-538, 566, "fallen"], [350, -1224, "pillars"], [-758, 439, "stelae"], [-954, 522, "house"], [-1328, 1054, "snake"], [1632, 675, "gate"],
+    [129, -342, "head"], [-352, 754, "stelae"], [601, -470, "pointer"], [-1631, 490, "pillars"]
+  ];
+  /* Metres around each form that stay free. */
+  var RELIC_ROOM = { head: 4.4, pillars: 4.6, guardian: 4.2, stelae: 4.4, pointer: 3.8, gate: 5.6, snake: 5.4, altar: 4.6, fallen: 4.4, house: 5.4 };
+
   /** Height of the ledge along the cliff. */
   function ledgeAt(a) {
     var wave = 0.7 * Math.sin(a * 0.05) + 0.4 * Math.sin(a * 0.13 + 1);
@@ -97,6 +110,16 @@
       p = this.mountainFoot(520, -1002.4, 8);
       this.add("firetemple", p.x, p.z, p.out, p.h, { clear: 13, face: true, late: true, deep: 120, wide: 34, crown: 15.5, yard: COURT, range: 162 });
       this.add("firesite", p.x, p.z, p.out, p.h, { clear: 0, late: true, yard: COURT });
+      var goals = [this.find("temple")[0], p];
+      FOREST.forEach(function (d, n) {
+        var at = model.place(d[0], d[1]), x = at[0], z = at[1], out = n * 2.4;
+        if (d[2] === "pointer") {
+          /* These show the way to the nearest temple. */
+          var goal = goals.slice().sort(function (a, b) { return Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z); })[0];
+          out = Math.atan2(goal.x - x, goal.z - z);
+        }
+        self.add("relic", x, z, out, model.carvedHeightAt(x, z), { clear: RELIC_ROOM[d[2]], late: true, form: d[2] });
+      });
       for (i = 0; i < this.list.length; i++) this.list[i].id = this.list[i].kind + (this.find(this.list[i].kind).indexOf(this.list[i]) || "");
     }
     level(x, z, r) {
@@ -267,6 +290,8 @@
         var lx = (x - p.x) * p.uz - (z - p.z) * p.ux, lz = (x - p.x) * p.ux + (z - p.z) * p.uz;
         return p.spots.some(function (s) { return Math.hypot(lx - s[0], lz - s[1]) < s[2] + margin; });
       }
+      /* What stands in the woods can be seen from the front. */
+      if (p.form && Math.hypot(x - p.x - p.ux * 5, z - p.z - p.uz * 5) < 3.6 + margin) return true;
       if (p.yard && Math.abs(x - p.x) < 150 && Math.abs(z - p.z) < 150 && this.yardDistance(p, x, z) < margin + 0.01) return true;
       if (p.late && p.face) {
         /* The new rock face is too steep for anything to stand on. */
@@ -294,6 +319,7 @@
   TerrainPlaces.HUTS = HUTS;
   TerrainPlaces.YARD = YARD;
   TerrainPlaces.COURT = COURT;
+  TerrainPlaces.FOREST = FOREST;
 
   InselAdventure.TerrainPlaces = TerrainPlaces;
   if (typeof module !== "undefined" && module.exports) module.exports = { TerrainPlaces: TerrainPlaces };
