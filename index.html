@@ -220,6 +220,11 @@
     color: rgba(244,241,230,.82); font-size: 11.5px; font-weight: 700; line-height: 1.35;
     font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.6);
   }
+  /* Claude looks on (debug mode). */
+  #claudeNote:not([hidden]) {
+    padding: 3px 9px; border-radius: 999px; background: rgba(120,58,24,.78); border: 1px solid rgba(255,226,190,.35);
+    color: #fbeedb; font-size: 11.5px; font-weight: 700; line-height: 1.35;
+  }
 
   /* ---------- dialogs: which one is open; their looks are in fieldbook.css ---------- */
   .dlg { display: none; }
@@ -761,6 +766,7 @@
 
 <div id="hudBottomLeft">
 <div id="fpsCounter" aria-hidden="true">– FPS</div>
+<div id="claudeNote" role="status" hidden></div>
 <div id="buildInfo"></div>
 </div>
 <div id="toolbelt" class="plate" data-text-label="page.toolBelt"></div>
@@ -1170,6 +1176,7 @@
 <script src="assets/js/build-notice.js"></script>
 <script src="assets/js/changelog.js"></script>
 <script src="assets/js/settings.js"></script>
+<script src="assets/js/claude-link.js"></script>
 <script src="assets/js/webgpu-start.js"></script>
 <script>document.write(InselAdventure.WebGpu.active ? '<script src="assets/three.webgpu.min.js"><\/script>' : '<script src="assets/three.min.js"><\/script>');</script>
 <script src="assets/js/data/items.js"></script>
@@ -1340,6 +1347,7 @@
 <script src="assets/js/tree-shapes.js"></script>
 <script src="assets/js/island-water.js"></script>
 <script src="assets/js/island-ground.js"></script>
+<script src="assets/js/claude-tools.js"></script>
 <script>InselAdventure.WebGpu.start('<script src="assets/js/game-app.js"><\/script>');</script>
 </body>
 </html>

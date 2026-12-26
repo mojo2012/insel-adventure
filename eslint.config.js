@@ -42,6 +42,6 @@ module.exports = [
     languageOptions: { ecmaVersion: 2020, sourceType: "script", globals: Object.assign({}, BROWSER, globals("globalThis module require")) },
     rules: RULES },
   { files: ["tests/*.js", "eslint.config.js"],
-    languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals("__dirname console process setTimeout performance structuredClone URL") },
+    languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals("__dirname console process setTimeout performance structuredClone URL Buffer") },
     rules: Object.assign({}, RULES, { "no-implicit-globals": "off" }) }
 ];

@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Testen", title: "Claude kann mitschauen und mitspielen",
+      text: "Mit Debug-Modus kann sich Claude auf demselben Computer in das laufende Spiel einklinken: das Bild und alle Werte sehen, Ruckler messen, gehen, an Orte springen, Uhrzeit und Wetter ändern. Unten links steht, wenn es dabei ist, und deine Tasten haben immer Vorrang. Die Anleitung liegt in docs/claude-link.md.",
+      en: { title: "Claude can look on and play along",
+        text: "In debug mode, Claude on the same computer can hook into the running game: see the picture and all values, measure stutters, walk, jump to places, change the time and the weather. A sign at the bottom left shows when it is there, and your own keys always come first. The guide is in docs/claude-link.md." } },
     { tag: "Behoben", title: "Inventar in kleinen Fenstern",
       text: "In niedrigen Fenstern und auf dem Handy war im Inventar der Knopf „Essen“ abgeschnitten. Er steht jetzt gleich beim Namen und ist immer zu sehen; was darunter keinen Platz hat, lässt sich weiterschieben.",
       en: { title: "Inventory in small windows",

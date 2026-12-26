@@ -55,6 +55,11 @@
       try { if (playing) global.sessionStorage.setItem(RESUME, "1"); } catch (e) { /* then the start screen shows */ }
       go(stored ? null : renderer);
     },
+    /** Loads the page again as it is; playing: go on without the start screen. */
+    again: function (playing) {
+      try { if (playing) global.sessionStorage.setItem(RESUME, "1"); } catch (e) { /* then the start screen shows */ }
+      global.location.reload();
+    },
     /** True once after a change in the middle of a game. */
     resuming: function () {
       try {

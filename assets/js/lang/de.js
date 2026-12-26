@@ -1771,6 +1771,12 @@
         cancel: "Abbrechen",
         leaveEverything: "Alles so lassen."
       },
+      claude: {
+        here: "Claude ist dabei",
+        playing: "Claude spielt",
+        jump: "Claude bringt dich zum Ziel",
+        jumpTo: "Claude bringt dich zu „{name}“"
+      },
       perfMeter: {
         wholeFrameCommaMs: "Ganzes Bild: {comma} ms (davon Prozessor {comma2} ms)",
         timeSavedLeavingOut: "So viel spart es, wenn man das weglässt:",
@@ -2471,7 +2477,7 @@
         high: "Hoch",
         graphicsTechnology: "Grafiktechnik",
         debugMode: "Debug-Modus",
-        testingOnlyDebugMode: "Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, alle findbaren Orte und Ruinen stehen auf der Karte (die noch nicht entdeckten rot geschrieben, mit Zettel samt Koordinaten), und [F12] springt direkt zum roten Kreuz. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers.",
+        testingOnlyDebugMode: "Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, alle findbaren Orte und Ruinen stehen auf der Karte (die noch nicht entdeckten rot geschrieben, mit Zettel samt Koordinaten), und [F12] springt direkt zum roten Kreuz. Läuft auf diesem Computer Claude im Ordner des Spiels, kann es dann auch mitschauen und mitspielen; unten links steht, wenn es dabei ist. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers.",
         off: "Aus",
         on: "Ein",
         keyBindings: "Tastenbelegung",

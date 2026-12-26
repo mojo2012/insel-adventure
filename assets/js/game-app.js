@@ -203,6 +203,7 @@ if (["low", "medium", "high"].indexOf(requestedQuality) < 0) requestedQuality = 
    kept in their own storage key so a restart never loses them. The
    ?graphics= parameter still wins for one visit. */
 var gameSettings = IA.GameSettings.load();
+if (gameSettings.debug) IA.ClaudeLink.watchScene(scene);
 function saveSettings() { return IA.GameSettings.store(gameSettings); }
 function boundCode(id) { return gameSettings.bindings[id] || null; }
 function isBound(id, code) { return !!code && boundCode(id) === code; }
@@ -1978,6 +1979,15 @@ var session = IA.MultiplayerSession.create(THREE, {
   choiceMenuOpen: menus.choiceMenuOpen, findOpen: finds.findOpen,
   get openCabinet() { return storage.openCabinet; }
 });
+/* For testing: Claude on the same computer can look on and play (docs/claude-link.md). */
+var beginning = true;   // until the start screen shows, or the game goes on by itself
+var claude = IA.ClaudeTools.create(THREE, {
+  S, scene, camera, renderer, atmosphere, terrain, places, sights: SIGHTS, treeRegistry: planting.treeRegistry, forestStreamer: forest.forestStreamer,
+  nodes: resources.nodes, boulders: stones.boulders, wildlife, everyBuilding, sky, boundCode, togglePerf, teleportTo, startGame, saveGame: saving.saveGame,
+  refreshHUD: hud.refreshHUD, groundH, waterDepthAt, rendererName, get perfMeter() { return perfMeter; }, get debug() { return gameSettings.debug; }, get beginning() { return beginning; },
+  get climb() { return climbing.climb; }, get ownEyes() { return playerView.ownEyes; }, get playerAction() { return work.playerAction; },
+  get multiplayer() { return session.mp; }
+});
 /* ================= Main loop ================= */
 await loadStep(97, phrase("game.loadingSavedGame"));
 saving.initSave();
@@ -2252,7 +2262,9 @@ function frame(now) {
     lastRenderT = now;
     if (calm && now - lastPicture < STILL_STEP) return;
     lastPicture = now;
+    var drawn = performance.now();
     if (perfMeter && perfMeter.open) perfMeter.measure(perfMeter.draw, performance.now() - begun, sinceLast); else renderView();
+    if (claude.link.connected) claude.frame(sinceLast, drawn - begun, performance.now() - drawn);
     if (IA.WebGpu.active) atmosphere.steady.queue.add(renderer.backend.device.queue.onSubmittedWorkDone());
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
@@ -2268,6 +2280,8 @@ $("menuOverlay").classList.add("open");
 try { $("btnStart").focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
 /* The renderer was switched in the middle of a game: go on right there. */
 if (IA.WebGpu.resuming() && saving.saveLoaded) startGame();
+beginning = false;
+claude.link.look();
 /* Small debug/test handle: lets automated checks and the browser
    console inspect live state without reaching into the closure. */
 window.InselAdventureGame = {

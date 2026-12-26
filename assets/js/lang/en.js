@@ -1771,6 +1771,12 @@
         cancel: "Cancel",
         leaveEverything: "Leave everything as it is."
       },
+      claude: {
+        here: "Claude is here",
+        playing: "Claude is playing",
+        jump: "Claude takes you there",
+        jumpTo: "Claude takes you to “{name}”"
+      },
       perfMeter: {
         wholeFrameCommaMs: "Whole frame: {comma} ms (processor: {comma2} ms)",
         timeSavedLeavingOut: "Time saved by leaving this out:",
@@ -2471,7 +2477,7 @@
         high: "High",
         graphicsTechnology: "Graphics technology",
         debugMode: "Debug mode",
-        testingOnlyDebugMode: "For testing only: in debug mode the large map shows the “Place” field and the “To the cross” button at the top left, the mouse shows the coordinates of the spot below it, all places and ruins that can be found are on the map (the undiscovered ones written in red, with a label and coordinates), and [F12] jumps straight to the red cross. Without debug mode none of this is visible and F12 remains your browser's key.",
+        testingOnlyDebugMode: "For testing only: in debug mode the large map shows the “Place” field and the “To the cross” button at the top left, the mouse shows the coordinates of the spot below it, all places and ruins that can be found are on the map (the undiscovered ones written in red, with a label and coordinates), and [F12] jumps straight to the red cross. If Claude is running on this computer in the folder of the game, it can then also look on and play along; a sign at the bottom left shows when it is there. Without debug mode none of this is visible and F12 remains your browser's key.",
         off: "Off",
         on: "On",
         keyBindings: "Key bindings",

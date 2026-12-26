@@ -14,7 +14,7 @@
 
     /* ================= Day / night ================= */
     /* ================= Weather ================= */
-    var weatherModel = new InselAdventure.WeatherModel(), weatherNow = weatherModel.at(0);
+    var weatherModel = new InselAdventure.WeatherModel(), weatherNow = weatherModel.at(0), forced = null;   // for testing: a kind of weather that stays
     var weatherView = InselAdventure.Weather.create(THREE, {
       quality: atmosphere.quality, ground: groundH, water: waterLevelAt,
       height: function () { return atmosphere.drawnHeight; },
@@ -24,7 +24,7 @@
     var rainLight = new THREE.Color();
     var windDir = { x: 0.92, z: 0.39 }, gustClock = 0;   // where the wind blows, like the rain
     function updateWeather(dt) {
-      weatherNow = weatherModel.at(absHours());
+      weatherNow = forced ? InselAdventure.WeatherModel.still(forced, absHours()) : weatherModel.at(absHours());
       /* Rain everywhere, snow only up where snow already lies on the
          peak; the bare volcano keeps its rain. */
       var volcano = terrain.volcano;
@@ -73,7 +73,7 @@
     }
 
     return {
-      get weatherNow() { return weatherNow; }, weatherView, windDir, updateWeather, get canopyHere() { return canopyHere; }, updateSky
+      get weatherNow() { return weatherNow; }, get forced() { return forced; }, set forced(kind) { forced = kind; }, weatherView, windDir, updateWeather, get canopyHere() { return canopyHere; }, updateSky
     };
   }
 
