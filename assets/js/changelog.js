@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Freier Weg über die Felsen",
+      text: "Zwischen Felsblöcken wirst du nicht mehr zurückgeworfen: Ein Block hält dich auf, stößt dich aber nie weg. Außerdem wachsen keine Büsche und Farne mehr durch den Stein." },
     { tag: "Verbessert", title: "Der Ballon im Wind",
       text: "Der abgestürzte Ballon bewegt sich jetzt mit dem Wetter: Bei Flaute hängt er fast still, bei Sturm zerrt der Wind an der Hülle, die Stofffetzen flattern und der Korb schaukelt kräftig." },
     { tag: "Neu", title: "Der Ballon in der Eiche",

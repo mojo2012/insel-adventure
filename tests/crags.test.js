@@ -108,3 +108,39 @@ test("plants on a ledge stand on the stone one sees, most of them with room arou
   assert.ok(found > all * 0.8, found + " of " + all);
   assert.ok(roomy > all * 0.6, roomy + " of " + all + " with room");
 });
+
+/** One crag of the given blocks [x0, x1, y0, y1, z0, z1] at the origin. */
+function rockOf(...blocks) {
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }]);
+  field.shapes = [{ reach: 20, solids: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })) }];
+  return field;
+}
+test("rock holds a body up but never throws it back", () => {
+  const field = rockOf([-3, 3, 0, 2, 0, 3]);
+  /* A shoulder is in the block after climbing down: no push, no way deeper, free along and away. */
+  const from = { x: 0, z: -0.1 };
+  assert.deepEqual(field.resolve(0, -0.1, 0, 0.42, 1.7, from), { x: 0, z: -0.1 });
+  const deeper = field.resolve(0.1, 0, 0, 0.42, 1.7, from);
+  assert.ok(Math.abs(deeper.x - 0.1) < 1e-9 && Math.abs(deeper.z + 0.1) < 1e-9, "slides along the wall");
+  assert.deepEqual(field.resolve(0, -0.2, 0, 0.42, 1.7, from), { x: 0, z: -0.2 });
+  const eased = field.resolve(0, -0.1, 0, 0.42, 1.7, { x: 0, z: -0.1, ease: 0.03 });
+  assert.ok(Math.abs(eased.z + 0.13) < 1e-9, "is eased out little by little");
+});
+test("between any blocks a step stays a step", () => {
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0.7, size: 1, shape: 0 }, { x: 9, y: 1, z: 4, face: 2.1, size: 1.1, shape: 1 }]);
+  let caught = 0;
+  for (let i = 0; i < 4000; i++) {
+    const x = Math.sin(i * 1.7) * 14, z = Math.cos(i * 2.3) * 14, y = (i % 23) * 0.4 - 2, a = i * 0.9;
+    const inside = field.touching(x, z, 0, (c, b) => c.y + b.y1 * c.size > y + 0.6 && c.y + b.y0 * c.size < y + 0.6);
+    if (inside) { caught++; continue; }
+    const to = field.resolve(x + Math.sin(a) * 0.15, z + Math.cos(a) * 0.15, y, 0.42, 1.7, { x, z });
+    assert.ok(Math.hypot(to.x - x, to.z - z) < 0.32, "thrown " + Math.hypot(to.x - x, to.z - z));
+  }
+  assert.ok(caught < 3000);
+});
+test("an overhang is noticed before the head is in it", () => {
+  const field = rockOf([-3, 3, 1.9, 4, 0, 3]);
+  assert.equal(field.headIn(0, 1, 0, 1.7), false);
+  assert.equal(field.headIn(0, 1, 0.5, 1.7), true);
+  assert.deepEqual(field.resolve(0, 1.1, 0.5, 0.42, 1.7, { x: 0, z: 1 }), { x: 0, z: 1.1 });
+});

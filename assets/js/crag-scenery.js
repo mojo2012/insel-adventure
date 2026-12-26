@@ -71,6 +71,11 @@
         free: function (x, z, reach) { return !blocked(x, z, reach); }
       });
       crags = new InselAdventure.Crags.CragField(list);
+      /* Bushes and ferns that grew here before the rock came. */
+      var kept = new Set(), undergrowth;
+      treeRegistry.forEach(function (tree) { tree.entries.forEach(function (e) { kept.add(e); }); });
+      nodes.forEach(function (n) { (n.entries || []).concat(n.entry || []).forEach(function (e) { kept.add(e); }); });
+      undergrowth = instanceBatcher.pending({ shrub: 1, frond: 1 }).filter(function (e) { return !kept.has(e); });
       var random = mulberry(77041), main = game.rng, grey = new THREE.Color(0x8f8a80), lost = new Set();
       game.rng = random;
       try {
@@ -87,7 +92,7 @@
             var spot = p.spot || { x: p.x, z: p.z, top: p.y - 0.4, fallX: 0, fallZ: 0, room: 0 }, to = InselAdventure.Crags.CragField.outOf(c, spot.x, spot.z);
             var top = c.y + spot.top * s, fallX = spot.fallX * c.cos + spot.fallZ * c.sin, fallZ = spot.fallZ * c.cos - spot.fallX * c.sin;
             if (random() < 0.45) dwarfPine(to.x, top - 0.12, to.z, 1.1 + random() * 1.9, function (x, z) { return top + (x - to.x) * fallX + (z - to.z) * fallZ; }, Math.max(0.3, spot.room * s));
-            else cushion(to.x, top, to.z, 0.35 + random() * 0.5);
+            else cushion(to.x, top, to.z, Math.min(0.35 + random() * 0.5, Math.max(0.25, spot.room * s * 0.8)));   // no wider than its ledge
           });
           /* What broke off lies at the foot. */
           for (var n = 2 + Math.floor(random() * 6); n > 0; n--) {
@@ -114,6 +119,13 @@
           else addRock(x, z, 0.18 + much * much * 1.1);
         }
       } finally { game.rng = main; }
+      /* Those inside a block would stick out of the stone. */
+      undergrowth.forEach(function (e) {
+        var low = e.y - e.sy * 0.5, high = e.y + e.sy;
+        if (!crags.touching(e.x, e.z, Math.max(e.sx, e.sz) * 0.6, function (c, b) { return c.y + b.y1 * c.size > low + 0.2 && c.y + b.y0 * c.size < high; })) return;
+        instanceBatcher.drop([e]);
+      });
+      collisionGrid.colliders.filter(function (c) { return c.soft && c.entry && c.entry.dropped; }).forEach(function (c) { collisionGrid.remove(c); });
       lost.forEach(function (tree) {
         tree.removed = true;
         instanceBatcher.drop(tree.entries);
