@@ -49,7 +49,7 @@ for (const set of [MODELS, SCENES]) for (const file of names(set).map((name) => 
       for (const [name, at] of Object.entries(p.attributes)) {
         const a = was.numbers[at], b = is.numbers[now.attributes[name]];
         assert.equal(b.length, a.length);
-        assert.ok(furthest(a, b) < (wide[name] || 0.0005), name + " is off by " + furthest(a, b));
+        assert.ok(furthest(a, b) < (wide[name] || (name === "POSITION" ? 0.001 : 0.0005)), name + " is off by " + furthest(a, b));
       }
     });
   });

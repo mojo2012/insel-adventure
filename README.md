@@ -973,8 +973,8 @@ Three.js dependency and can be tested in Node.
   explains the fields; `tests/world.test.js` finds names that lead nowhere
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows
-- `assets/scenes/` — what stands in the caves, mines and the settlement of the miners, one
-  glTF file each; finds, obstacles, signs and paintings are objects with a property, see the README there
+- `assets/scenes/` — what stands in the caves, mines, temples, ruins, village, ships and
+  at the balloon, one glTF file each; finds, obstacles, signs and paintings are objects with a property, see the README there
 - `assets/js/place-scenes.js` — `PlaceScenes`: such a file as one mesh per material,
   with its obstacles, finds and paintings
 - `assets/js/model-packing.js` — `ModelPacking`: glTF files made small for the download
@@ -1013,19 +1013,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/mine-plan.js` — `MinePlan`: galleries and main line of the great mine
   as numbers, how a lorry rolls and what the pickaxe brings
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
-- `assets/js/stone-figures.js` — `StoneFigures`: statues of the people of the
-  sun, sculpted from distance fields
-- `assets/js/forest-relics.js` — `ForestRelics`: pillars, statues, carved stones
-  and altars scattered through the woods
-- `assets/js/shipwreck.js` — `Shipwreck`: the "Albatros" on its side against a
-  rock far out at sea, and what came ashore: a piece of the hull, mast and sail,
-  lifeboat, cargo and the camp of the survivors
 - `assets/js/balloon.js` — `Balloon`: the hot-air balloon "Aurora" caught in an
-  old oak, its swaying basket and the load below
+  old oak: lets the wind at the cloth and the basket of its scene file
 - `assets/js/temple-plan.js` — `TemplePlan`: halls, lava and fire bowls of the
   temple in the volcano as numbers, and the order that opens its gate
-- `assets/js/temple-models.js` — `TempleModels`: the stone face, the ruins of
-  its court and what stands in the halls below
 - `assets/js/fire-temple.js` — `FireTemple`: lava, sparks, the burning bowls
   and the gate
 - `assets/js/interiors.js` — `CaveField` (caves as distance fields: walls,
@@ -1041,11 +1032,8 @@ Three.js dependency and can be tested in Node.
   walkable ground and decides which stones are left; no DOM, no Three.js
 - `assets/js/old-paths-model.js` — `OldPathsModel`: builds their stones piece
   by piece as the player comes near
-- `assets/js/site-models.js` — `SiteModels`: temple, fortress, village and
-  ship; each draws its pieces and registers what is solid from one set of
-  numbers
 - `assets/js/place-parts.js`, `places.js`, `cliff-model.js` — building parts
-  (hewn stone, timber, pottery, reliefs, paintings), the furnished places and
+  (materials, hewn stone, reliefs, paintings), the furnished places and
   the rock face of the cliff. The ground shader leaves cave mouths open
   (`uDoors` in `ground-cover.js`)
 - `assets/js/building-grid.js` — `BuildingGrid`: modular building without DOM

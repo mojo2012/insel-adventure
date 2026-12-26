@@ -185,41 +185,6 @@
   /* ---------- Parts ---------- */
   /** Half the width of the big hole in every strake, as a share of the length. */
   var HOLE_REACH = [0, 0, 0.035, 0.085, 0.125, 0.14, 0.12, 0.15, 0.19];
-  /** Barrel with staves and iron hoops around the local Y axis. */
-  function buildBarrel(b, iron, matrix, brokenTop) {
-    b.matrix.copy(matrix); iron.matrix.copy(matrix);
-    var n = 15, height = 1.0;
-    function radius(f) { return 0.31 + 0.09 * Math.sin(Math.PI * f); }
-    for (var i = 0; i < n; i++) {
-      var a0 = (i + 0.03) / n * Math.PI * 2, a1 = (i + 0.97) / n * Math.PI * 2, shade = 0.72 + b.r() * 0.34;
-      var top = brokenTop && (i % 5 === 1 || i % 7 === 3) ? 0.45 + b.r() * 0.3 : 1, u = b.r() * 4;
-      for (var k = 0; k < 6; k++) {
-        var f0 = k / 6 * top, f1 = (k + 1) / 6 * top, r0 = radius(f0), r1 = radius(f1);
-        b.quad([[Math.cos(a1) * r0, f0 * height, Math.sin(a1) * r0], [Math.cos(a0) * r0, f0 * height, Math.sin(a0) * r0],
-          [Math.cos(a0) * r1, f1 * height, Math.sin(a0) * r1], [Math.cos(a1) * r1, f1 * height, Math.sin(a1) * r1]],
-        [[u + f0 * 0.5, 0.16], [u + f0 * 0.5, 0], [u + f1 * 0.5, 0], [u + f1 * 0.5, 0.16]], [shade, shade * 0.86, shade * 0.70]);
-      }
-    }
-    [0.04, brokenTop ? 0.30 : 0.95].forEach(function (f, end) {
-      if (brokenTop && end) return;
-      for (var q = -3; q < 3; q++) {
-        var z0 = q / 3 * 0.31, z1 = (q + 0.95) / 3 * 0.31;
-        var x0 = Math.sqrt(Math.max(0, 0.097 - z0 * z0)), x1 = Math.sqrt(Math.max(0, 0.097 - z1 * z1));
-        b.quad([[-x0, f * height, z0], [-x1, f * height, z1], [x1, f * height, z1], [x0, f * height, z0]],
-          [[0, 0], [0, 0.1], [0.3, 0.1], [0.3, 0]], [0.86, 0.74, 0.60]);
-      }
-    });
-    [0.07, 0.27, 0.73, 0.93].forEach(function (f) {
-      if (brokenTop && f > 0.9) return;
-      for (var i = 0; i < 20; i++) {
-        var a0 = i / 20 * Math.PI * 2, a1 = (i + 1) / 20 * Math.PI * 2, lo = radius(f - 0.03) + 0.012, hi = radius(f + 0.03) + 0.012;
-        iron.quad([[Math.cos(a1) * lo, f - 0.03, Math.sin(a1) * lo], [Math.cos(a0) * lo, f - 0.03, Math.sin(a0) * lo],
-          [Math.cos(a0) * hi, f + 0.03, Math.sin(a0) * hi], [Math.cos(a1) * hi, f + 0.03, Math.sin(a1) * hi]],
-        [[i / 9, 0], [i / 9 + 0.1, 0], [i / 9 + 0.1, 0.1], [i / 9, 0.1]], [0.42, 0.27, 0.19]);
-      }
-    });
-    b.matrix.identity(); iron.matrix.identity();
-  }
   /**
    * What one bumps into and stands on in a stranded boat, in the frame of its scene
    * (assets/scenes/wreck1.glb): { colliders, floorAt(x, z) }. groundAt(x, z): height of
@@ -289,5 +254,5 @@
     bar([6.7, 0, -2.5], [6.7, 0, -2.5], 0.30);
     return list;
   }
-  InselAdventure.WreckModel = { outline: outline, Builder: Builder, materials: materials, buildBarrel: buildBarrel };
+  InselAdventure.WreckModel = { outline: outline, Builder: Builder, materials: materials };
 })(typeof window !== "undefined" ? window : globalThis);

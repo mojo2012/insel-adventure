@@ -27,8 +27,9 @@ water and shaders stay rules, with their numbers as data.
       solid boxes, signs, shrubs, veins of ore and what is only there until something has happened.
 - [x] Props (`assets/models/props`): barrel, crate, lorry, lantern, pickaxe and hull stand in one file, scenes refer
       to them. The stranded boats and the lighthouse are files.
-- [ ] The same for temples, village and ship (`*-models.js`): also lights and moving
-      parts. Heights can stay in the file, there is only the one island.
+- [x] The same for temples, village, ships, flotsam, balloon and the relics in the woods, gates and
+      moving parts included. Every place of the island is a file now.
+- [ ] Trees, rocks and plants: their basic shapes as files; bark, leaves and wind stay with the engine.
 - [ ] The shape of the caves (`PLANS` in interiors.js, the pool too) as data.
 - [ ] How dense what grows where (`tree-species.js`, `undergrowth.js`, `meadow.js`) as data.
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by

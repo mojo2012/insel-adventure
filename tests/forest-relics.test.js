@@ -5,7 +5,6 @@ require("../assets/js/core.js");
 require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
-const Figures = require("../assets/js/stone-figures.js");
 const { RelicLog } = require("../assets/js/relics.js");
 
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
@@ -42,22 +41,6 @@ test("relics take no room before the island is planted", () => {
   const p = relics[0];
   assert.equal(terrain.places.reserved(p.x, p.z, 0), false);
   assert.equal(terrain.places.late(p.x, p.z, 0), true);
-});
-
-test("statues are closed solid meshes of the expected size", () => {
-  for (const name of Object.keys(Figures.FIGURES)) {
-    const m = Figures.mesh(name, true), figure = Figures.FIGURES[name];
-    assert.ok(m.idx.length / 3 > 1000, name);
-    assert.ok(m.idx.every(i => i >= 0 && i < m.pos.length / 3));
-    assert.ok(m.pos.every(Number.isFinite) && m.nor.every(Number.isFinite), name);
-    /* Nothing is cut off by the box it is sculpted in. */
-    const [x0, y0, z0, x1, y1, z1] = figure.bounds;
-    const [open] = [0].map(() => { let n = 0; for (let a = 0; a <= 1; a += 0.04) for (let b = 0; b <= 1; b += 0.04) {
-      const x = x0 + (x1 - x0) * a, y = y0 + (y1 - y0) * b, z = z0 + (z1 - z0) * b;
-      if (figure.field(x, y1, z) < 0 || figure.field(x0, y, z0 + (z1 - z0) * a) < 0 || figure.field(x1, y, z0 + (z1 - z0) * a) < 0 || figure.field(x, y, z1) < 0 || figure.field(x, y, z0) < 0) n++;
-    } return n; });
-    assert.equal(open, 0, name + " is cut off");
-  }
 });
 
 test("finds in the woods belong to an existing relic of the right form", () => {

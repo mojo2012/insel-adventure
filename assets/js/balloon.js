@@ -4,7 +4,7 @@
  * An old oak holds the torn, half empty envelope; the basket hangs from it
  * over the clearing, and part of its load lies below. The wind of the game
  * drags cloth, net and basket about and lets loose cloth flutter.
- * Works in the frame of its place like site-models.js: the tree stands in the
+ * The parts are in assets/scenes/balloon.glb, in the frame of the place: the tree stands in the
  * middle, the open side is z > 0, heights from the ground. Metres.
  */
 (function (global) {
@@ -12,9 +12,6 @@
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, smooth = MathUtils.smooth;
-
-  var RED = [0.40, 0.040, 0.025], CREAM = [0.58, 0.46, 0.27], NAVY = [0.020, 0.045, 0.12], GOLD = [0.55, 0.32, 0.06];
-  var ROPE = [0.26, 0.19, 0.10], WICKER = [0.66, 0.46, 0.25], LEATHER = [0.24, 0.12, 0.06], RUST = [0.32, 0.22, 0.16], SACK = [0.24, 0.18, 0.10];
 
   /* ---------- Envelope: s runs from the crown to the mouth, a around ---------- */
   var TOP = [-0.5, 22.4, 2.4], MOUTH = [0.7, 9.0, 6.0], WIDE = 5.7, GORES = 16, RING = [0.8, 7.5, 6.2];
@@ -108,43 +105,11 @@
     return Math.min(x * x + y * y - 0.75 - rag, Math.max((around(a, 2.4) - 0.09 - 0.03 * Math.sin(s * 70)) * 9, 0.3 - s, s - 0.7) * 3);
   }
   function torn(s, a) { return cloth(s, a) < 0; }
-  function goreColour(gore, s, a) {
-    var band = s > 0.375 && s < 0.45, c = band ? NAVY : gore % 2 ? CREAM : RED;
-    if (s > 0.355 && s < 0.375 || s > 0.45 && s < 0.47) c = GOLD;
-    var dirt = 0.90 + 0.10 * Math.sin(a * 5 + s * 17) - 0.20 * smooth(0.25, 0, s) - 0.22 * limp(s, a) * (0.5 + 0.5 * Math.sin(a * 11 + s * 5 + 2)), moss = 0.35 * smooth(0.22, 0.02, s);
-    return [mix(c[0] * dirt, 0.16, moss), mix(c[1] * dirt, 0.20, moss), mix(c[2] * dirt, 0.08, moss)];
-  }
-  function envelope(site, wind) {
-    var THREE = site.THREE, part = { pos: [], nor: [], col: [], idx: [] }, rows = site.low ? 44 : 84, cols = site.low ? 6 : 10, i, k, g;
-    for (g = 0; g < GORES; g++) {
-      var first = part.pos.length / 3;
-      for (i = 0; i <= rows; i++) for (k = 0; k <= cols; k++) {
-        var s = 0.004 + i / rows * 0.996, a = (g + k / cols) / GORES * 6.28319, p = envelopePoint(s, a), e = 0.012;
-        var u = envelopePoint(s, a + e), v = envelopePoint(s, a - e), m = envelopePoint(Math.max(0.001, s - e), a), n = envelopePoint(Math.min(1, s + e), a);
-        var ax = u[0] - v[0], ay = u[1] - v[1], az = u[2] - v[2], bx = n[0] - m[0], by = n[1] - m[1], bz = n[2] - m[2];
-        var nx = by * az - bz * ay, ny = bz * ax - bx * az, nz = bx * ay - by * ax, l = Math.hypot(nx, ny, nz) || 1, c = goreColour(g, s, a);
-        part.pos.push(p[0], p[1], p[2]); part.nor.push(nx / l, ny / l, nz / l); part.col.push(c[0], c[1], c[2], MathUtils.clamp(0.5 + cloth(s, a) * 1.6, 0, 1));
-        if (!i || !k) continue;
-        var q = first + i * (cols + 1) + k, up = q - cols - 1;
-        part.idx.push(up - 1, q - 1, up, up, q - 1, q);
-      }
-    }
-    /* The fourth part of the colour cuts the tear smoothly out of the cloth. */
-    var material = site.silk.clone(); material.alphaTest = 0.5;
-    moving(site, InselAdventure.MeshTools.bufferGeometry(THREE, { position: part.pos, normal: part.nor, color: part.col }, part.idx, { color: 4 }), material, wind, give);
-  }
-  /** Torn strip of the cloth hanging down from a point; flaps notes how far each corner is from it. */
-  function shred(silk, flaps, x, y, z, length, width, colour, turn) {
-    var c = Math.cos(turn), s = Math.sin(turn), last = null;
-    for (var i = 0; i <= 8; i++) {
-      var f = i / 8, w = width * (1 - f * 0.75), bow = 0.22 * Math.sin(f * 5 + x) * length * 0.3, X = x + bow * s, Z = z + bow * c, Y = y - f * length;
-      var edge = [[X - c * w, Y, Z + s * w], [X + c * w, Y - 0.08 * f, Z - s * w]], far = f * f * length;
-      if (last) {
-        silk.quad([last[0], last[1], edge[1], edge[0]], [[0, 0], [1, 0], [1, 1], [0, 1]], [colour[0] * (0.95 - f * 0.25), colour[1] * (0.95 - f * 0.25), colour[2] * (0.95 - f * 0.25)]);
-        flaps.push(last.far, last.far, far, last.far, far, far);
-      }
-      last = edge; last.far = far;
-    }
+  /** The fourth part of the colour cuts the tear smoothly out of the cloth; uv: around, down. */
+  function tear(THREE, geometry) {
+    var from = geometry.attributes.color, uv = geometry.attributes.uv, colours = new Float32Array(from.count * 4);
+    for (var i = 0; i < from.count; i++) colours.set([from.getX(i), from.getY(i), from.getZ(i), MathUtils.clamp(0.5 + cloth(uv.getY(i), uv.getX(i) * 6.28319) * 1.6, 0, 1)], i * 4);
+    geometry.setAttribute("color", new THREE.BufferAttribute(colours, 4));
   }
 
   /* ---------- The oak: limbs [from height, to x, y, z, thickness], crown [x, y, z, radius] ---------- */
@@ -173,85 +138,31 @@
       });
       crown.castShadow = crown.receiveShadow = true; crown.computeBoundingSphere(); site.root.add(crown);
     });
-    site.solid(0, 0, 0.92, 0.92, 0.4, -1, 17);
-  }
-
-  /* ---------- Basket, in the frame of the ring it hangs from ---------- */
-  var RIM = -3.75, FLOOR = -4.95;
-  function rim(t, out) {
-    /* Rectangle with round corners. */
-    var c = Math.cos(t), s = Math.sin(t);
-    return [Math.sign(c) * Math.pow(Math.abs(c), 0.42) * (0.86 + out), Math.sign(s) * Math.pow(Math.abs(s), 0.42) * (0.64 + out)];
-  }
-  function basket(kit) {
-    var wood = kit.of("wood"), clay = kit.of("clay"), iron = kit.of("iron"), r = kit.r, n = 44, rows = 17, i, k, ring = [], edge = [], foot = [];
-    for (i = 0; i <= n; i++) {
-      var t = i / n * 6.28319, p = rim(t, 0.03), q = rim(t, -0.04);
-      edge.push([p[0], RIM, p[1]]); foot.push([q[0], FLOOR, q[1]]);
-      ring.push([Math.cos(t) * 0.5, 0, Math.sin(t) * 0.5]);
-    }
-    for (k = 0; k < rows; k++) for (i = 0; i < n; i++) {
-      var f0 = k / rows, f1 = (k + 1) / rows, bow = (i + k) % 2 ? 0.026 : 0, a = rim(i / n * 6.28319, bow - 0.07 * (1 - f0)), b = rim((i + 1) / n * 6.28319, bow - 0.07 * (1 - f0)), tone = (0.72 + r() * 0.4) * (bow ? 1 : 0.72);
-      var y0 = mix(FLOOR, RIM, f0), y1 = mix(FLOOR, RIM, f1) - 0.008;
-      wood.quad([[b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]]], [[0, 0], [0.1, 0], [0.1, 0.05], [0, 0.05]], [WICKER[0] * tone, WICKER[1] * tone, WICKER[2] * tone]);
-    }
-    clay.pole(edge, 0.055, 7, LEATHER); wood.pole(foot, 0.045, 6, [0.35, 0.24, 0.14]);
-    for (i = -4; i <= 4; i++) wood.beam([i * 0.175, FLOOR + 0.02, -0.56], [i * 0.175, FLOOR + 0.02, 0.56], 0.17, 0.04, [0.45, 0.33, 0.21]);
-    wood.pole(ring, 0.05, 7, [0.40, 0.27, 0.15]);
-    /* Ropes to the corners, the little stove under the mouth. */
-    [0.62, 2.52, 3.76, 5.66, 0, 3.14159].forEach(function (t) { var p = rim(t, 0.02); clay.pole([[Math.cos(t) * 0.5, 0, Math.sin(t) * 0.5], [p[0], RIM, p[1]]], 0.018, 5, ROPE); });
-    kit.pot(0, -0.12, 0, 1, [0.70, 0.46, 0.18], { mat: "gold", bands: false, profile: [[0.001, 0], [0.14, 0.02], [0.24, 0.12], [0.27, 0.26], [0.24, 0.25], [0.16, 0.12], [0.001, 0.10]] });
-    [0, 1, 2].forEach(function (j) { var t = j * 2.094 + 0.4; iron.pole([[Math.cos(t) * 0.5, 0, Math.sin(t) * 0.5], [Math.cos(t) * 0.24, 0.02, Math.sin(t) * 0.24]], 0.014, 4, RUST); });
-    /* Sandbags over the edge; two have gone. */
-    [0.35, 1.2, 2.0, 2.75, 4.3, 5.1].forEach(function (t, j) {
-      var p = rim(t, 0.13); clay.pole([[p[0] * 0.9, RIM + 0.03, p[1] * 0.9], [p[0], RIM - 0.05, p[1]], [p[0], RIM - 0.3 - j % 2 * 0.1, p[1]]], 0.012, 4, ROPE);
-      sack(kit, p[0], RIM - 0.68 - j % 2 * 0.1, p[1], 0.9);
-    });
-    /* Blanket over the side, brass plate with the name. */
-    var cloth = kit.of("silk"), last = null;
-    for (i = 0; i <= 6; i++) { var y = RIM + 0.07 - Math.max(0, i - 1) * 0.12, z = i < 2 ? -0.3 + i * 0.3 : 0.05, row = [[-0.99 - (i > 1 ? 0.03 : -0.06), y, -0.36 + z * 0.1], [-0.99 - (i > 1 ? 0.05 : -0.06), y - 0.02, 0.22 + z * 0.1]]; if (i === 0) row.forEach(function (e) { e[0] += 0.2; e[1] -= 0.25; }); if (last) cloth.quad([last[0], last[1], row[1], row[0]], [[0, 0], [1, 0], [1, 1], [0, 1]], i % 2 ? NAVY : CREAM); last = row; }
-    kit.block(0, FLOOR + 0.70, 0.70, 0.34, 0.10, 0.012, 0, 0.004, { mat: "leather", plain: true });
-  }
-  function sack(kit, x, y, z, s, tilt) {
-    kit.pot(x, y, z, s, SACK, { bands: false, tilt: tilt || 0, profile: [[0.001, 0], [0.10, 0.01], [0.145, 0.09], [0.14, 0.22], [0.09, 0.33], [0.035, 0.38], [0.055, 0.43], [0.001, 0.42]] });
   }
 
   /* ---------- The whole ---------- */
-  function balloon(site) {
-    var THREE = site.THREE, kit = site.kit, g = site.ground, wood = kit.of("wood"), iron = kit.of("iron"), i, k;
+  /** Hangs the parts of the file of the place (assets/scenes/balloon.glb) into the oak and lets the wind at them. */
+  function hang(site) {
+    var THREE = site.THREE, parts = site.scene.parts, swing = new Swing(), place = site.place, basket = parts.basket.group;
     var wind = { uDrag: { value: new THREE.Vector4(0, 0, 1, 0) }, uBlow: { value: new THREE.Vector2(0, 0) } };
-    oak(site);
-    envelope(site, wind);
-    var clay = kit.mats.clay, net = new InselAdventure.WreckModel.Builder(THREE, kit.r), silk = new InselAdventure.WreckModel.Builder(THREE, kit.r), line = new InselAdventure.WreckModel.Builder(THREE, kit.r), flaps = [];
-    /* Net over the cloth, down to the ring. */
-    for (i = 0; i < GORES; i++) {
-      var a = i / GORES * 6.28319, list = [];
-      for (k = 0; k <= 13; k++) { var s = 0.03 + k * 0.05, p = envelopePoint(s, a), c = [mix(TOP[0], MOUTH[0], s), p[1], mix(TOP[2], MOUTH[2], s)]; if (!torn(s, a)) list.push([c[0] + (p[0] - c[0]) * 1.012, p[1] + 0.03, c[2] + (p[2] - c[2]) * 1.012]); }
-      list.push([RING[0] + Math.sin(a) * 0.5, RING[1], RING[2] + Math.cos(a) * 0.5]);
-      if (i % 5 !== 3) net.pole(list, 0.022, 4, ROPE);
-    }
-    moving(site, net.mesh(clay).geometry, clay.clone(), wind, give);
-    /* Shreds in the branches and round the tear. */
-    [[-2.9, 17.0, 7.6, 2.8, 0.5, RED, 0.5], [-4.3, 15.4, 6.8, 2.0, 0.35, CREAM, 0.8], [-6.0, 12.4, -0.2, 2.2, 0.4, RED, 0.3], [5.4, 9.0, 2.6, 1.8, 0.35, CREAM, 0], [6.2, 13.8, 0.4, 2.6, 0.45, RED, 1], [-4.8, 18.0, 3.9, 1.6, 0.3, NAVY, 0.4]].forEach(function (s) { shred.apply(null, [silk, flaps].concat(s)); });
-    moving(site, silk.mesh(clay).geometry, site.silk.clone(), wind, function (x, y, z, i) { return [0, 0, flaps[i]]; });
-    /* Anchor rope: over a limb, down to the grapnel in the roots. */
-    var ay = g(3.4, 3.4); line.pole([RING, [2.6, 7.2, 4.6], [4.4, 8.15, 2.0], [4.5, 7.6, 2.3], [4.2, 4.0, 2.8], [3.7, ay + 0.6, 3.2], [3.4, ay + 0.12, 3.4]], 0.02, 5, ROPE);
-    moving(site, line.mesh(clay).geometry, clay.clone(), wind, function (x, y, z) { return [y < 7 ? 0 : smooth(4.4, 0.8, x), 0]; });
-    iron.pole([[3.4, ay + 0.14, 3.4], [2.9, ay + 0.10, 2.9]], 0.03, 6, RUST);
-    [0, 1, 2, 3].forEach(function (j) { var t = j * 1.571 + 0.5, u = Math.cos(t) * 0.2, v = Math.sin(t) * 0.2; iron.pole([[2.9, ay + 0.10, 2.9], [2.86 + u * 0.7, ay + 0.12 + v * 0.7, 2.86 - u * 0.7], [3.0 + u * 1.2, ay + 0.13 + v * 1.2, 3.0 - u * 1.2]], [0.028, 0.024, 0.004], 5, RUST); });
-    /* What fell out: sandbags, chest of the pilot, broken twigs, a hat. */
-    [[1.9, 7.9, 1.4], [2.3, 7.3, 0], [-0.5, 8.6, 1.5]].forEach(function (b) { sack(kit, b[0], g(b[0], b[1]) + (b[2] ? 0.13 : -0.03), b[1], 1, b[2]); });
-    for (i = 0; i < 11; i++) { var x = -4 + kit.r() * 9, z = 3 + kit.r() * 7, q = kit.r() * 6.28, l = 0.3 + kit.r() * 0.7; wood.pole([[x, g(x, z) + 0.04, z], [x + Math.cos(q) * l, g(x + Math.cos(q) * l, z + Math.sin(q) * l) + 0.09, z + Math.sin(q) * l], [x + Math.cos(q + 0.4) * l * 1.8, g(x + Math.cos(q + 0.4) * l * 1.8, z + Math.sin(q + 0.4) * l * 1.8) + 0.05, z + Math.sin(q + 0.4) * l * 1.8]], [0.045, 0.03, 0.008], 5, [0.34, 0.27, 0.19]); }
-    kit.pot(3.5, g(3.5, 6.4) + 0.01, 6.4, 1, [0.30, 0.20, 0.11], { bands: false, profile: [[0.001, 0.01], [0.20, 0], [0.205, 0.015], [0.11, 0.02], [0.105, 0.12], [0.08, 0.145], [0.001, 0.12]] });
-    var by = g(-2.9, 6.8); kit.crate(-2.9, by - 0.06, 6.8, 0.62, 0.7, true); site.solid(-2.9, 6.8, 0.3, 0.3, 0.7, by - 1, by + 0.56);
-    [[-3.7, 7.4], [-3.4, 7.9], [-2.4, 7.7]].forEach(function (b, j) { kit.pot(b[0], g(b[0], b[1]) + 0.05, b[1], 0.40, [0.07, 0.15, 0.09], { bands: false, tilt: j === 1 ? 0 : 1.5, profile: [[0.001, 0], [0.10, 0], [0.10, 0.36], [0.035, 0.48], [0.035, 0.62], [0.045, 0.63], [0.001, 0.63]] }); });
-
+    /* Free of tall grass, so that the finds are seen. */
     site.glade = [0.6, 6.8, 5.0];
+    oak(site);
+    function blown(name, way) {
+      var mesh = parts[name].group.children[0], material = mesh.material.clone();
+      if (name === "envelope") { tear(THREE, mesh.geometry); material.alphaTest = 0.5; }
+      moving(site, mesh.geometry, material, wind, way(mesh.geometry));
+    }
+    blown("envelope", function () { return give; });
+    blown("net", function () { return give; });
+    /* Shreds in the branches: how far a corner is from where it hangs is in its uv. */
+    blown("shreds", function (g) { return function (x, y, z, i) { return [0, 0, g.attributes.uv.getX(i)]; }; });
+    /* The anchor rope over a limb, down to the grapnel in the roots. */
+    blown("line", function () { return function (x, y) { return [y < 7 ? 0 : smooth(4.4, 0.8, x), 0]; }; });
 
     /* The basket hangs from the ring and swings with it. */
-    var hang = new THREE.Group(), inside = site.newKit(3107), swing = new Swing(), place = site.place; basket(inside); inside.finish(hang);
-    hang.position.fromArray(RING); hang.rotation.set(0.05, 0.25, 0.13, "ZXY"); site.root.add(hang);
-    site.signs = [{ text: "AURORA", at: [0, FLOOR + 0.70, 0.716], rot: 0, w: 0.60, h: 0.15, on: hang }];
+    basket.traverse(function (m) { m.castShadow = m.receiveShadow = true; });
+    site.root.add(basket);
     /** blow: strength of the wind; dx, dz: where it blows to in the world. */
     site.sway = function (dt, blow, dx, dz) {
       var x = dx * place.uz - dz * place.ux, z = dx * place.ux + dz * place.uz;
@@ -259,11 +170,10 @@
       wind.uDrag.value.set(swing.drag[0], swing.drag[1], x, z);
       /* The waves run on their own clock: a change of strength must not make them jump. */
       wind.uBlow.value.set(0.12 + blow * 0.85, wind.uBlow.value.y + dt * (0.45 + blow * 0.75));
-      hang.position.set(RING[0] + swing.drag[0], RING[1], RING[2] + swing.drag[1]);
-      hang.rotation.set(0.05 - swing.angle[1], 0.25 + 0.05 * Math.sin(swing.time * 0.41) * (1 + 2 * blow), 0.13 + swing.angle[0], "ZXY");
+      basket.position.set(RING[0] + swing.drag[0], RING[1], RING[2] + swing.drag[1]);
+      basket.rotation.set(0.05 - swing.angle[1], 0.25 + 0.05 * Math.sin(swing.time * 0.41) * (1 + 2 * blow), 0.13 + swing.angle[0], "ZXY");
     };
   }
 
-  InselAdventure.SiteModels.balloon = balloon;
-  InselAdventure.Balloon = { envelopePoint: envelopePoint, torn: torn, give: give, Swing: Swing, FLOOR: RING[1] + FLOOR };
+  InselAdventure.Balloon = { hang: hang, envelopePoint: envelopePoint, torn: torn, give: give, Swing: Swing, FLOOR: RING[1] - 4.95 };
 })(typeof window !== "undefined" ? window : globalThis);
