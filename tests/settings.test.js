@@ -15,7 +15,7 @@ test("defaults bind every action exactly once", () => {
 
 test("normalize repairs corrupt stored settings", () => {
   assert.deepEqual(GameSettings.normalize(null), {
-    quality: "auto", bindings: GameSettings.defaults()
+    quality: "auto", renderer: "webgl", bindings: GameSettings.defaults()
   });
   const repaired = GameSettings.normalize({
     quality: "ultra",
@@ -83,8 +83,23 @@ test("the settings menu is wired into the page and the game", () => {
   assert.ok(quit.indexOf('saveGame("action")') < quit.indexOf('S.mode = "menu"'));
   assert.ok(quit.includes('$("menuOverlay").classList.add("open")'));
   // Bindings and quality persist under their own storage key.
-  assert.ok(app.includes('"insel-adventure-settings-v1"'));
-  assert.ok(app.includes("IA.GameSettings.normalize"));
+  assert.ok(app.includes("GameSettings.load()"));
+  for (const id of ["webgl", "webgpu"]) assert.ok(panel.includes('data-renderer="' + id + '"'), id);
+});
+
+test("settings survive a reload under their own key, broken ones and private mode do no harm", () => {
+  const kept = {};
+  globalThis.localStorage = { getItem: (k) => kept[k] || null, setItem: (k, v) => { kept[k] = v; } };
+  try {
+    assert.equal(GameSettings.store(GameSettings.normalize({ quality: "low", renderer: "webgpu" })), true);
+    assert.deepEqual(Object.keys(kept), ["insel-adventure-settings-v1"]);
+    assert.equal(GameSettings.load().renderer, "webgpu");
+    assert.equal(GameSettings.load().quality, "low");
+    kept["insel-adventure-settings-v1"] = "{";
+    assert.deepEqual(GameSettings.load(), GameSettings.normalize(null));
+    globalThis.localStorage = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
+    assert.equal(GameSettings.store(GameSettings.load()), false);
+  } finally { delete globalThis.localStorage; }
 });
 
 test("V became the view: whoever never chose a key for lying down gets the new one", () => {

@@ -936,7 +936,7 @@
   /** Photograph a crown from the side: the picture for its stand-in. */
   function bakeStandIn(THREE, renderer, geometry, map, minY, maxY, pixels) {
     var size = pixels || 256, target = new THREE.WebGLRenderTarget(size, size, { samples: 4 });
-    var scene = new THREE.Scene();
+    var scene = new THREE.Scene(), gpu = renderer.isWebGPURenderer;
     var material = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, vertexColors: true, uniforms: { tMap: { value: map } },
       vertexShader: "varying vec2 vUv; varying vec3 vCol; void main() { vUv = uv; vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -952,11 +952,16 @@
     renderer.clear();
     renderer.render(scene, camera);
     var data = new Uint8Array(size * size * 4);
-    renderer.readRenderTargetPixels(target, 0, 0, size, size, data);
+    /* WebGPU hands the pixels over a moment later, top row first. */
+    if (gpu) renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size).then(function (rows) {
+      for (var y = 0; y < size; y++) data.set(rows.subarray(y * size * 4, (y + 1) * size * 4), (size - 1 - y) * size * 4);
+      fillTransparent(data);
+      t.needsUpdate = true;
+      target.dispose(); material.dispose();
+    }); else renderer.readRenderTargetPixels(target, 0, 0, size, size, data);
     renderer.setRenderTarget(null);
     renderer.setClearColor(clear, alpha);
-    target.dispose(); material.dispose();
-    fillTransparent(data);
+    if (!gpu) { target.dispose(); material.dispose(); fillTransparent(data); }
     var t = dataTexture(THREE, data, size, size, true);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;

@@ -94,6 +94,7 @@
       role = role || "near";
       var uniform = { value: 1 };
       material.userData.fadeUniform = uniform;
+      material.userData.lod = { role: role, near: TREE_LOD.near, far: TREE_LOD.far };
       var prevCompile = material.onBeforeCompile;
       var prevKey = material.customProgramCacheKey;
       material.onBeforeCompile = function (shader, renderer) {

@@ -146,6 +146,7 @@
 
     /* Rain: a box of falling streaks that travels with the camera. */
     var quad = new THREE.InstancedBufferGeometry(), seeds = new Float32Array(DROPS * 4), i;
+    quad.instanceCount = DROPS;
     quad.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
     quad.setIndex([0, 1, 2, 0, 2, 3]);
     for (i = 0; i < DROPS * 4; i++) seeds[i] = hash(i, 91);
@@ -193,6 +194,7 @@
     var place = new THREE.InstancedBufferAttribute(new Float32Array(HITS * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(HITS * 2), 2);
     place.setUsage(THREE.DynamicDrawUsage); look.setUsage(THREE.DynamicDrawUsage);
     card.setAttribute("aPlace", place); card.setAttribute("aLook", look);
+    card.instanceCount = HITS;
     for (i = 0; i < HITS; i++) hits.push({ age: Math.random(), life: 0.2 });
     var splash = new THREE.Mesh(card, new THREE.ShaderMaterial({
       uniforms: uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,

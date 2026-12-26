@@ -167,7 +167,7 @@ var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHei
 /* From medium quality on the scene is smoothed in its own target (atmosphere.js). */
 /* A canvas without alpha: soft leaf edges must not let the page shine through.
    Three.js always asks for one with alpha, so the context is made here. */
-var renderer = (function () {
+var renderer = IA.WebGpu.renderer || (function () {
   var canvas = document.createElement("canvas"), antialias = /[?&]graphics=low\b/.test(window.location.search);
   return new THREE.WebGLRenderer({ canvas: canvas, antialias: antialias, context: canvas.getContext("webgl2", { alpha: false, antialias: antialias, stencil: false }) || undefined });
 })();
@@ -200,15 +200,8 @@ if (["low", "medium", "high"].indexOf(requestedQuality) < 0) requestedQuality = 
 /* Player settings (gear button): graphics quality and key bindings,
    kept in their own storage key so a restart never loses them. The
    ?graphics= parameter still wins for one visit. */
-var SETTINGS_KEY = "insel-adventure-settings-v1";
-var gameSettings = IA.GameSettings.normalize((function () {
-  try { return JSON.parse(window.localStorage.getItem(SETTINGS_KEY) || "null"); }
-  catch (e) { return null; }
-})());
-function saveSettings() {
-  try { window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(gameSettings)); }
-  catch (e) { /* settings simply do not persist on this device */ }
-}
+var gameSettings = IA.GameSettings.load();
+function saveSettings() { return IA.GameSettings.store(gameSettings); }
 function boundCode(id) { return gameSettings.bindings[id] || null; }
 function isBound(id, code) { return !!code && boundCode(id) === code; }
 function held(id) { var code = boundCode(id); return !!(code && input.keys[code]); }
@@ -879,7 +872,7 @@ var dialogs = IA.DialogDesk.create({
   refreshInventoryPanel: bag.refreshInventoryPanel, get logbook() { return logbook; }, get hud() { return hud; }, get minimap() { return minimap; },
   get hunting() { return hunting; }, get finds() { return finds; }, get work() { return work; }, get storage() { return storage; },
   get menus() { return menus; }, get saving() { return saving; }, get restart() { return restart; }, get input() { return input; },
-  get session() { return session; }
+  get session() { return session; }, get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, showLoading
 });
 var logbook = IA.LogbookPanel.create({
   boundCode, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; },
@@ -1625,7 +1618,7 @@ var input = IA.PlayerInput.create({
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,
   get menuChoices() { return menus.menuChoices; }, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
-  closeChoiceMenu: menus.closeChoiceMenu, interact, startGame, get restartDialogOpen() { return restart.restartDialogOpen; },
+  closeChoiceMenu: menus.closeChoiceMenu, interact, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
   openRestartDialog: restart.openRestartDialog, closeRestartDialog: restart.closeRestartDialog, get camDist() { return camDist; },
   set camDist(value) { camDist = value; }, vesselAction: (...args) => drinking.vesselAction(...args),
   toggleRest: (...args) => resting.toggleRest(...args), standUp: (...args) => resting.standUp(...args), get climbing() { return climbing; },
@@ -2121,9 +2114,16 @@ function outsideUnseen() {
     return _viewFrustum.intersectsSphere(_exitSphere);
   });
 }
-/* ?perf=1 shows where the time goes; its test leaves out one part after the other. */
-var perfMeter = null, perfRuns = false, leftOut = null;
-if (new URLSearchParams(window.location.search).get("perf")) (function () {
+/* Shift + P or ?perf=1 shows where the time goes; its test leaves out one part after the other. */
+var perfMeter = null, perfRuns = false, leftOut = null, PERF_KEY = "insel-adventure-perf";
+/** Shows or hides the plate; it stays that way in this tab, also when the page loads again. */
+function togglePerf() {
+  var open = !(perfMeter && perfMeter.open);
+  if (!perfMeter) buildPerfMeter(); else perfMeter.toggle(open);
+  renderer.info.autoReset = !open;   // the plate counts whole pictures, not single passes
+  try { window.sessionStorage.setItem(PERF_KEY, open ? "1" : "0"); } catch (e) { /* not remembered */ }
+}
+function buildPerfMeter() {
   function without(name, unwanted) {
     return { name: name, off: function () { leftOut = unwanted; }, on: function () { leftOut = null; } };
   }
@@ -2134,10 +2134,14 @@ if (new URLSearchParams(window.location.search).get("perf")) (function () {
     function set(to) { atmosphere.testShare = to; atmosphere.applyScale(); }
     return { name: name, off: function () { set(change); }, on: function () { set(function (wanted) { return wanted; }); } };
   }
-  var info = renderer.info, cost = { calls: 0, triangles: 0 };
-  info.autoReset = false;
+  var info = renderer.info, cost = { calls: 0, triangles: 0 }, onePixel = new Uint8Array(4);
   perfMeter = new IA.PerfMeter({
-    host: document.body, gl: renderer.getContext(),
+    host: document.body,
+    finished: function () {
+      if (IA.WebGpu.active) return renderer.backend.device.queue.onSubmittedWorkDone();
+      var gl = renderer.getContext();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel);   // comes back only when all is drawn
+    },
     hold: function (running) { perfRuns = running; },
     cases: [
       shadows("Schatten", "none"),
@@ -2148,19 +2152,30 @@ if (new URLSearchParams(window.location.search).get("perf")) (function () {
       { name: "Nachbearbeitung", off: function () { atmosphere.plain = true; }, on: function () { atmosphere.plain = false; } },
       pixels("ein Drittel der Bildpunkte", function (wanted) { return wanted * 0.816; }),
       pixels("Vergrößern, dafür alle Bildpunkte (Vergleich)", function () { return 1; })
-    ],
+    ].concat(IA.WebGpu.active ? [
+      { name: "Verdeckte Bäume weglassen (Vergleich)", off: function () { atmosphere.culling.on = false; }, on: function () { atmosphere.culling.on = true; } }
+    ] : []),
     facts: function () {
       var c = renderer.domElement;
       return [cost.calls + " Zeichenaufrufe, " + (cost.triangles / 1e6).toFixed(2).replace(".", ",") + " Mio. Dreiecke",
         atmosphere.drawnSize().toArray().join(" × ") + " Punkte, vergrößert auf " + c.width + " × " + c.height + ", Qualität: " + ({ low: "niedrig", medium: "mittel", high: "hoch" })[atmosphere.quality],
-        "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, rendererName];
+        "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, IA.WebGpu.active ? "WebGPU, Platz für Bäume: " + treeRoom() : rendererName];
     }
   });
+  function treeRoom() {
+    var room = atmosphere.culling.room;
+    return Math.round(room.used / room.of * 100) + " % belegt, " + room.without + " Gruppen ohne Platz";
+  }
   perfMeter.draw = function () {
     info.reset(); renderView();
-    cost.calls = info.render.calls; cost.triangles = info.render.triangles;
+    cost.calls = IA.WebGpu.active ? info.render.drawCalls : info.render.calls; cost.triangles = info.render.triangles;
   };
-})();
+}
+if ((function () {
+  var kept = null;
+  try { kept = window.sessionStorage.getItem(PERF_KEY); } catch (e) { /* not remembered */ }
+  return kept ? kept === "1" : new URLSearchParams(window.location.search).get("perf");
+})()) togglePerf();
 /** Draws the picture, without the world outside where nobody can see it. */
 function renderView() {
   atmosphere.sheltered = outsideUnseen();
@@ -2209,7 +2224,7 @@ function frame(now) {
     lastRenderT = now;
     if (calm && now - lastPicture < STILL_STEP) return;
     lastPicture = now;
-    if (perfMeter) perfMeter.measure(perfMeter.draw, performance.now() - begun, sinceLast); else renderView();
+    if (perfMeter && perfMeter.open) perfMeter.measure(perfMeter.draw, performance.now() - begun, sinceLast); else renderView();
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
   }
@@ -2221,6 +2236,8 @@ islandReady = true;
 hideLoading();
 $("menuOverlay").classList.add("open");
 try { $("btnStart").focus({ preventScroll: true }); } catch (e) { /* focus is a nicety */ }
+/* The renderer was switched in the middle of a game: go on right there. */
+if (IA.WebGpu.resuming() && saving.saveLoaded) startGame();
 /* Small debug/test handle: lets automated checks and the browser
    console inspect live state without reaching into the closure. */
 window.InselAdventureGame = {

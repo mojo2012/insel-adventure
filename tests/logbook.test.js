@@ -47,7 +47,7 @@ test("the side task list is gone; the logbook replaces it", () => {
   const html = read("index.html");
   const app = require("./app-source.js").appSource;
   assert.doesNotMatch(html, /Dein Plan|id="objectives"|hiddenPlan/);
-  assert.doesNotMatch(app, /planVisible|togglePlan|KeyP/);
+  assert.doesNotMatch(app, /planVisible|togglePlan/);
   for (const tab of ["Aufgaben", "Entdeckungen", "Notizen"]) {
     assert.ok(html.includes(">" + tab + "<"), tab + " tab");
   }

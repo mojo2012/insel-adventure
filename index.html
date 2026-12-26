@@ -204,7 +204,7 @@
   /* ---------- HUD: discreet FPS counter (bottom left) ----------
      Sits in the free corner below the joystick and left of the tool
      belt; panels and overlays layer above it. */
-  /* Only with ?perf=1. */
+  /* Shift + P or ?perf=1. */
   #perfMeter {
     position: fixed; z-index: 7; top: calc(max(12px, env(safe-area-inset-top)) + 118px); right: 12px; width: min(400px, calc(100vw - 24px));
     max-height: calc(100vh - 210px); overflow: auto; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; background: rgba(10,32,38,.82); color: #f4f1e6; font-size: 12px;
@@ -924,6 +924,7 @@
         <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key" data-bind="interact">E</span> setzt das Teil, <span class="key" data-bind="drink">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key" data-bind="interact">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
         <div><span class="key" data-bind="logbook">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
         <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Zum Testen bringt dich <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Im Feld „Ort“ springst du mit zwei Zahlen wie 979 / −183 direkt dorthin</div>
+        <div class="wide"><span class="key">Umschalt + P</span> Leistungsanzeige ein / aus, <span class="key">P</span> misst dann, was am meisten Zeit kostet</div>
         <div><span class="key">?</span> diese Hilfe öffnen / schließen</div>
         <div><span class="key">⚙</span> Einstellungen oben rechts: Grafikqualität, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)</div>
         <div><span class="key">Esc</span> offenes Menü schließen</div>
@@ -975,6 +976,11 @@
           <button type="button" class="qualityBtn" data-quality="high" aria-pressed="false">Hoch</button>
         </div>
         <p class="setNote" id="qualityNow" aria-live="polite"></p>
+        <div class="qualityRow" id="rendererRow" role="group" aria-label="Grafiktechnik">
+          <button type="button" class="qualityBtn" data-renderer="webgl" aria-pressed="true">WebGL</button>
+          <button type="button" class="qualityBtn" data-renderer="webgpu" aria-pressed="false">WebGPU</button>
+        </div>
+        <p class="setNote" id="rendererNote"></p>
       </section>
       <section class="setGroup" aria-labelledby="setKeysHead">
         <h3 class="setHeading" id="setKeysHead">Tastenbelegung</h3>
@@ -1065,7 +1071,9 @@
 <script src="assets/js/build-info.js"></script>
 <script src="assets/js/build-notice.js"></script>
 <script src="assets/js/changelog.js"></script>
-<script src="assets/three.min.js"></script>
+<script src="assets/js/settings.js"></script>
+<script src="assets/js/webgpu-start.js"></script>
+<script>document.write(InselAdventure.WebGpu.active ? '<script src="assets/three.webgpu.min.js"><\/script>' : '<script src="assets/three.min.js"><\/script>');</script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/photo-textures.js"></script>
 <script src="assets/js/photo-scans.js"></script>
@@ -1082,6 +1090,11 @@
 <script src="assets/js/upscale.js"></script>
 <script src="assets/js/terrain-tiles.js"></script>
 <script src="assets/js/sun-shadow.js"></script>
+<script src="assets/js/glsl-nodes.js"></script>
+<script src="assets/js/webgpu-steady.js"></script>
+<script src="assets/js/webgpu-materials.js"></script>
+<script src="assets/js/webgpu-culling.js"></script>
+<script src="assets/js/webgpu-shadow.js"></script>
 <script src="assets/js/view-culling.js"></script>
 <script src="assets/js/draw-order.js"></script>
 <script src="assets/js/paper-map.js"></script>
@@ -1112,7 +1125,6 @@
 <script src="assets/js/farming.js"></script>
 <script src="assets/js/hunting.js"></script>
 <script src="assets/js/stance.js"></script>
-<script src="assets/js/settings.js"></script>
 <script src="assets/js/vine-rocks.js"></script>
 <script src="assets/js/rock-arches.js"></script>
 <script src="assets/js/crags.js"></script>
@@ -1213,6 +1225,6 @@
 <script src="assets/js/tree-shapes.js"></script>
 <script src="assets/js/island-water.js"></script>
 <script src="assets/js/island-ground.js"></script>
-<script src="assets/js/game-app.js"></script>
+<script>InselAdventure.WebGpu.start('<script src="assets/js/game-app.js"><\/script>');</script>
 </body>
 </html>
