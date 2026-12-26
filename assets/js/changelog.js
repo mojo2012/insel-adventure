@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Neu", title: "Der Ballon in der Eiche",
+      text: "Irgendwo in den Wäldern hängt die „Aurora“, ein rot-weißer Heißluftballon. Eine alte Eiche hat ihn aufgefangen: Die Hülle ist zerrissen, der Korb pendelt an seinen Seilen über der Lichtung. Darunter liegt das Gepäck der Ballonfahrerin mit Proviant, Werkzeug und ihrem Fahrtenbuch." },
     { tag: "Neu", title: "Das gekenterte Schiff",
       text: "Weit draußen vor deinem Startstrand liegt die „Albatros“ auf der Seite, an einen einsamen Felsen geworfen. Am Strand findest du, was die Wellen angespült haben: ein Stück Rumpf, einen Mast mit Segel, das Rettungsboot, Fässer und das verlassene Lager der Geretteten. In Truhen und Kisten sind noch Vorräte: Brot, Fleisch, Orangen, Seile, Fackeln und mehr." },
     { tag: "Neu", title: "Reste einer alten Welt in den Wäldern",

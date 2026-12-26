@@ -64,6 +64,8 @@
   /* Circles [x, z, radius] kept free of plants and stones. */
   var CAMP = [[-25, -31, 6], [-8, -16, 7], [3, -24, 4.5], [14, -20, 8], [27, -25, 5], [-17, -21, 4], [-13.5, -24, 3], [33, -20, 2]], FEW = [[0, -19, 4.5]];
 
+  var BALLOON = { at: [-29, 1007], out: 3.5 };
+
   class TerrainPlaces {
     constructor(model) {
       this.model = model;
@@ -127,6 +129,9 @@
         self.add("relic", x, z, out, model.carvedHeightAt(x, z), { clear: RELIC_ROOM[d[2]], late: true, form: d[2] });
       });
       this.shipwreck();
+      /* A balloon in an old oak, in the woods north of the start, open to the widest gap. */
+      p = model.place(BALLOON.at[0], BALLOON.at[1]);
+      this.add("balloon", p[0], p[1], BALLOON.out, model.carvedHeightAt(p[0], p[1]), { late: true, form: "balloon", spots: [[0, 0, 7], [0, 7, 5.5], [0, 15, 5], [0, 22, 4]] });
       for (i = 0; i < this.list.length; i++) this.list[i].id = this.list[i].kind + (this.find(this.list[i].kind).indexOf(this.list[i]) || "");
     }
     /**

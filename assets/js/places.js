@@ -257,7 +257,8 @@
   /* ---------- The whole ---------- */
   /**
    * o: { terrain, nature, sandMap, mossTop, quality, ground(x, z),
-   * shrubGeometry, doors (uniform for the ground shader) }.
+   * shrubGeometry, doors (uniform for the ground shader),
+   * tree: { geo, bark, leaves(colour) } }.
    */
   function create(THREE, o) {
     var terrain = o.terrain, group = new THREE.Group(), boxes = new SolidBoxes(), log = new RelicLog();
@@ -268,6 +269,7 @@
     mats.quartz = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.1, emissive: 0x6a5a98, emissiveIntensity: 0.10, flatShading: true });
     mats.basalt = o.nature.rockMaterial(0x6a625a, o.mossTop, { object: false, mossScale: 0.55, lichenScale: 0.7 }); mats.basalt.vertexColors = true;
     mats.mossy = o.nature.rockMaterial(0x9c957f, null, { object: false, mossScale: 0.62, lichenScale: 0.8 }); mats.mossy.vertexColors = true;
+    mats.silk = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
     mats.gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2 });
     mats.ember = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xff3600, emissiveIntensity: 0.75, side: THREE.DoubleSide });
     group.name = "places";
@@ -343,17 +345,17 @@
     }
 
     /* Temple, fortress, village, ship and the settlement of the miners. */
-    var sites = [], gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], other: [420, 1300] };   // seen from: low, better
+    var sites = [], gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
     terrain.places.list.forEach(function (place, n) {
       var model = InselAdventure.SiteModels[place.kind];
       if (!model) return;
       /* Village and ship count heights from the sea, the others from their ground. */
-      var base = /temple|fortress|settlement|firesite|relic/.test(place.kind) ? place.h : 0, root = new THREE.Group();
+      var base = /temple|fortress|settlement|firesite|relic|balloon/.test(place.kind) ? place.h : 0, root = new THREE.Group();
       function world(x, z) { return { x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz }; }
       root.position.set(place.x, base, place.z);
       root.rotation.y = place.rot;
       var site = {
-        place: place, base: base, root: root, world: world, low: low, kit: new Parts.Kit(THREE, mats, 300 + n * 17),
+        place: place, base: base, root: root, world: world, low: low, THREE: THREE, tree: o.tree, silk: mats.silk, newKit: function (seed) { return new Parts.Kit(THREE, mats, seed); }, kit: new Parts.Kit(THREE, mats, 300 + n * 17),
         ground: function (x, z) { var p = world(x, z); return o.ground(p.x, p.z) - base; },
         solid: function (x, z, hx, hz, rot, y0, y1, y2) { var p = world(x, z); return boxes.add({ x: p.x, z: p.z, hx: hx, hz: hz, rot: place.rot + rot, y0: base + y0, y1: base + y1, y2: y2 == null ? null : base + y2 }); },
         gate: function (x, z, y, draw) {
@@ -370,7 +372,7 @@
         g.globalCompositeOperation = "destination-out"; for (var i = 0; i < 260; i++) { g.globalAlpha = 0.5; g.beginPath(); g.arc((i * 397) % 1024, (i * 71) % 128, 1 + i % 5, 0, 7); g.fill(); }
         var map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
         var sign = new THREE.Mesh(new THREE.PlaneGeometry(board.w, board.h), new THREE.MeshStandardMaterial({ map: map, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
-        sign.position.fromArray(board.at); sign.rotation.set(0, board.rot, -(board.roll || 0), "YXZ"); root.add(sign);
+        sign.position.fromArray(board.at); sign.rotation.set(0, board.rot, -(board.roll || 0), "YXZ"); (board.on || root).add(sign);
       });
       group.add(root);
       sites.push(site);
@@ -397,7 +399,7 @@
       finds.push(find);
     });
 
-    var slots = o.doors.value, current = null, checked = { x: 1e9, z: 1e9 }, Atmosphere = InselAdventure.Atmosphere;
+    var slots = o.doors.value, current = null, swayTime = 0, checked = { x: 1e9, z: 1e9 }, Atmosphere = InselAdventure.Atmosphere;
     /** The closed gate can be examined like a find. */
     var gateFind = gate && { gate: true, relic: { id: RelicLog.GATE, stays: true, title: "Das Tor der drei Sonnen" }, x: gate.x, y: gate.at + 1, z: gate.z };
     var fallFind = { gate: true, relic: { id: RelicLog.FALL, stays: true, title: "Eingestürzter Stollen" }, x: 0, y: 0, z: 0 };
@@ -405,12 +407,13 @@
     function gone(find) { return !find.relic.stays && log.has(find.relic.id); }
 
     /* What is worth a mark on the map; caves only once somebody stands there. */
-    var NAMES = { cave: "eine versteckte Höhle", cave1: "ein vergessenes Grab", cave2: "der Höhlensee", mine: "die alte Mine", cliffCave2: "die Höhlen im großen Kliff", settlement: "die Bergmannssiedlung St. Barbara", firesite: "der Feuertempel am Vulkan", firetemple: "die Halle der Glut", colliery: "die tiefe Kammer von St. Barbara", village: "das verlassene Fischerdorf", fortress: "die Bergfestung", ship: "das Wrack der Morgenstern", flotsam: "das Strandgut der Albatros" };
+    var NAMES = { cave: "eine versteckte Höhle", cave1: "ein vergessenes Grab", cave2: "der Höhlensee", mine: "die alte Mine", cliffCave2: "die Höhlen im großen Kliff", settlement: "die Bergmannssiedlung St. Barbara", firesite: "der Feuertempel am Vulkan", firetemple: "die Halle der Glut", colliery: "die tiefe Kammer von St. Barbara", village: "das verlassene Fischerdorf", fortress: "die Bergfestung", ship: "das Wrack der Morgenstern", flotsam: "das Strandgut der Albatros", balloon: "der abgestürzte Ballon" };
     var sights = terrain.places.list.filter(function (p) { return NAMES[p.id]; }).map(function (p) {
       var small = /cave/i.test(p.kind);
       if (p.kind === "settlement") return { name: NAMES[p.id], x: p.x + p.ux * 52, z: p.z + p.uz * 52, y: null, r: 48, found: false, late: true };
       if (p.kind === "firesite") return { name: NAMES[p.id], x: p.x + p.ux * 44, z: p.z + p.uz * 44, y: null, r: 46, found: false, late: true };
       if (p.kind === "flotsam") return { name: NAMES[p.id], x: p.x - p.ux * 22, z: p.z - p.uz * 22, y: null, r: 36, found: false, late: true };
+      if (p.kind === "balloon") return { name: NAMES[p.id], x: p.x, z: p.z, y: null, r: 24, found: false, late: true };
       if (p.kind === "colliery" || p.kind === "firetemple") {
         var deep = caves.filter(function (c) { return c.place === p; })[0].field.toWorld(p.kind === "colliery" ? -4 : 0, p.kind === "colliery" ? -90 : -84);
         return { name: NAMES[p.id], x: deep.x, z: deep.z, y: p.h, r: 9, found: false, late: true };
@@ -454,6 +457,8 @@
       lightBowl: function (id) { return fires.light(id); },
       /** A new game: what was only begun is undone. */
       reset: function () { if (fires) fires.reset(); checked.x = 1e9; },
+      /** Circles { x, z, r } without undergrowth. */
+      glades: sites.filter(function (s) { return s.glade; }).map(function (s) { var p = s.world(s.glade[0], s.glade[1]); return { x: p.x, z: p.z, r: s.glade[2] }; }),
       group: group, log: log, boxes: boxes, caves: caves, finds: finds,
       /** Cave whose open space holds these feet, if any. */
       caveAt: function (x, z, y) {
@@ -562,6 +567,7 @@
           cave.set([best.place.x, best.place.z, best.place.ux, best.place.uz, best.place.h + b.y0 - 1, best.place.h + b.y1, Math.max(b.x1, -b.x0), -b.z0, best.field.plan.windows ? 12 : 5, best.field.plan.paths[0].length > 4 ? 0.14 : 0]);
           current = { depth: inside && l.z < 0 ? -l.z : 0, day: best.field.daylight(l.x, y - best.place.h + 1, l.z) };
         } else cave[7] = 0;
+        if (!o.reducedMotion) { swayTime += dt || 0; sites.forEach(function (s) { if (s.sway && s.root.visible) s.sway(swayTime); }); }
         if (fires) fires.update(x, y, z, dt, !!current && best.place.kind === "firetemple" && (current.depth > 0 || bestD < 14));
         if (Math.hypot(x - checked.x, z - checked.z) < 3) return;
         checked = { x: x, z: z };

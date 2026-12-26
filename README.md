@@ -924,6 +924,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/shipwreck.js` — `Shipwreck`: the "Albatros" on its side against a
   rock far out at sea, and what came ashore: a piece of the hull, mast and sail,
   lifeboat, cargo and the camp of the survivors
+- `assets/js/balloon.js` — `Balloon`: the hot-air balloon "Aurora" caught in an
+  old oak, its swaying basket and the load below
 - `assets/js/temple-plan.js` — `TemplePlan`: halls, lava and fire bowls of the
   temple in the volcano as numbers, and the order that opens its gate
 - `assets/js/temple-models.js` — `TempleModels`: the stone face, the ruins of

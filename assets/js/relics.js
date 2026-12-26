@@ -60,7 +60,9 @@
     { id: "earthsnake", place: "relic8", at: [1.3, 0.6, 2.9], stays: true, title: "Die Schlange unter der Erde", text: "Sie taucht aus dem Boden auf und wieder hinein. Zwischen den Zähnen steckt eine alte Blume aus Ton. Die Menschen der Sonne haben ihr offenbar Geschenke gebracht." },
     { id: "albatros", place: "flotsam", at: [3, 1.7, -25.5], stays: true, title: "Namensbrett der Albatros", text: "Jemand hat das Brett aufgestellt, damit man es vom Meer aus sieht. Draußen liegt das Schiff gekentert am Felsen. Der Wind singt noch in den Masten." },
     { id: "campnote", place: "flotsam", at: [-24.0, -28.9], model: "paper", title: "Zettel im Lager", text: "„12. Mai 1903. Drei Nächte gewartet, kein Segel. Wir sind zu viert und gehen die Küste entlang nach Norden, zum Leuchtturm. Wer nach uns kommt: Nehmt euch, was ihr braucht. — Lene Petersen, Köchin“" },
-    { id: "lifeboat", place: "flotsam", at: [26.4, 1.5, -24.4], stays: true, title: "Rettungsboot Nummer 2", text: "Kieloben und mit einem Loch im Rumpf. Innen sind vier Striche eingeritzt und dahinter ein Wort: „Alle.“" }
+    { id: "lifeboat", place: "flotsam", at: [26.4, 1.5, -24.4], stays: true, title: "Rettungsboot Nummer 2", text: "Kieloben und mit einem Loch im Rumpf. Innen sind vier Striche eingeritzt und dahinter ein Wort: „Alle.“" },
+    { id: "balloon", place: "balloon", at: [0.4, 2.0, 6.4], stays: true, title: "Der Korb der Aurora", text: "Er pendelt an seinen Seilen, der kleine Ofen ist kalt. Die Eiche hat den Ballon aufgefangen wie eine Hand. Aus dem Korb hängt noch eine Decke, und innen klebt ein Zettel: „Bitte nicht füttern.“" },
+    { id: "flightlog", place: "balloon", at: [2.7, 8.6], model: "book", title: "Fahrtenbuch der Ida Wolff", text: "„3. August 1902. Von oben ist die Insel wunderschön: im Westen ein Kliff voller Fenster, im Norden ein Leuchtturm, und am Vulkan schaut ein Gesicht aus dem Berg! Dann kam die Bö. Bin heil unten, der Ballon nicht. Den Blick hätte ich trotzdem nicht verpassen wollen.“" }
   ];
   /* Supplies: opened once, contents go into the bag. */
   var STORES = [
@@ -88,7 +90,9 @@
     { id: "s-cargo", place: "flotsam", at: [-12.6, -24.6], model: "crate", loot: { grain: 10, salt: 4, saltedFish: 2 }, title: "Frachtkiste" },
     { id: "s-lamps", place: "flotsam", at: [10.2, -23.4], model: "crate", loot: { torch: 3, coal: 4, sleepMat: 1 }, title: "Kiste aus dem Laderaum" },
     { id: "s-tide1", place: "flotsam1", at: [-1.2, -20.4], model: "crate", loot: { wood: 4, orange: 2 }, title: "Angespülte Kiste" },
-    { id: "s-tide2", place: "flotsam2", at: [-1.2, -20.4], model: "crate", loot: { wood: 4, bread: 1 }, title: "Angespülte Kiste" }
+    { id: "s-tide2", place: "flotsam2", at: [-1.2, -20.4], model: "crate", loot: { wood: 4, bread: 1 }, title: "Angespülte Kiste" },
+    { id: "s-pilot", place: "balloon", at: [-1.3, 8.2], model: "chest", loot: { bread: 2, smokedMeat: 2, apple: 3, sleepMat: 1 }, title: "Reisetruhe der Ballonfahrerin" },
+    { id: "s-ballast", place: "balloon", at: [4.6, 5.2], model: "crate", loot: { rope: 3, coal: 4, metalParts: 2 }, title: "Werkzeugkiste der Aurora" }
   ];
 
   /* The opened gate of the temple is kept along with the finds. */
