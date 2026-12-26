@@ -10,7 +10,7 @@
   function create(THREE, game) {
     var {
       clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene, atmosphere, mat, clad,
-      photoScans, waterLook, addCollider, boulderMaterials, builtStoneMaterial, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
+      photoScans, waterLook, addCollider, collisionGrid, boulderMaterials, builtStoneMaterial, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
       controlHeading, softSprite, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
     } = game;
 
@@ -433,7 +433,11 @@
       var b = { x: x, z: z, rot: rotY, group: g, kind: "bed", y: floor };
       return b;
     }
-    function buildBed(x, z, rotY, floor) { return raise(bedModel(x, z, rotY, floor), game.beds, 1.45); }
+    function buildBed(x, z, rotY, floor) { 
+      var bed = raise(bedModel(x, z, rotY, floor), game.beds, 0), dx = Math.sin(rotY) * 0.6, dz = Math.cos(rotY) * 0.6;
+      bed.collider = collisionGrid.addCapsule(x - dx, z - dz, x + dx, z + dz, 0.95, { built: true, floor: floor });
+      return bed;
+    }
     function wellModel(x, z, rotY) {
       var gy = groundH(x, z);
       var baseY = groundBaseY(x, z, 1.7);

@@ -71,3 +71,14 @@ test("turning on the spot: one foot at a time steps, the other stays planted", (
     assert.ok(Math.abs(before.l) < 0.08 && Math.abs(before.r) < 0.08, "feet end under the body");
   }
 });
+
+test("sitting and lying begin where the other ends, and one lies on top of the bed", () => {
+  const { RESTS, LIE_TIME } = require("../assets/js/player-animation.js");
+  assert.ok(LIE_TIME > 1.5);
+  for (const [name, rest] of Object.entries(RESTS)) {
+    const seated = rest.sit[rest.sit.length - 1][1], lying = rest.lie[rest.lie.length - 1][1];
+    assert.deepEqual(rest.lie[0][1], seated, name);
+    assert.ok(lying.hrx < -1.3 && lying.hy > rest.top && lying.hy < rest.top + 0.2, name);
+    for (const [, p] of rest.lie.slice(1)) assert.ok(Math.min(p.ly, p.ry) > rest.top - 0.1, name + ": no foot through the bed");
+  }
+});

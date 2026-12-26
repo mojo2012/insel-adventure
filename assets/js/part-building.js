@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      scene, tire, forestStreamer, places, S, parts, BUILDINGS, tone, noiseBurst, sfx, ICONS, costText, canAfford, payCost, equipTool, crafting,
+      scene, tire, collisionGrid, forestStreamer, places, S, parts, BUILDINGS, tone, noiseBurst, sfx, ICONS, costText, canAfford, payCost, equipTool, crafting,
       toast, buildMenu, refreshHUD
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -159,6 +159,7 @@
       list.splice(at, 1);
       scene.remove(f.group);
       if (f.box) places.boxes.remove(f.box);
+      if (f.collider) collisionGrid.remove(f.collider);
       S.inv.wood += Math.round(BUILDINGS[f.kind].cost.wood / 2);
       finishPart();
     }

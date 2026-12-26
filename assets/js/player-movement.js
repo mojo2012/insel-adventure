@@ -94,7 +94,7 @@
     };
     /** Can one get from a to b with the feet at height y, past walls and down no edge? The last step must be free of everything. */
     function wayIsClear(a, b, y) {
-      var steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15);
+      var steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15));
       for (var i = 1; i <= steps; i++) {
         var x = a.x + (b.x - a.x) * i / steps, z = a.z + (b.z - a.z) * i / steps, at = { x: x, z: z };
         if (i === steps) at = collisionGrid.resolve(x, z, 0.42, y);

@@ -28,17 +28,33 @@
       var deck = parts.deckAt(S.px, S.pz, S.py);
       if (!deck) return null;
       var quarter = Math.PI / 2, size = key === "mat" ? [0.7, 1.25] : key === "bed" ? [0.9, 1.5] : key === "chest" ? [0.65, 0.42] : [1.0, 0.5];
-      var rot = deck.base.rot + Math.round((S.face + Math.PI - deck.base.rot) / quarter) * quarter, c = Math.cos(rot), sn = Math.sin(rot), spot = null;
-      for (var d = 2.2; d >= (key === "cabinet" || key === "chest" ? 1.1 : 0); d -= 0.2) {
-        spot = { x: S.px + Math.sin(S.face) * d, z: S.pz + Math.cos(S.face) * d, y: deck.y, rot: rot, free: true };
-        for (var n = 0; n < 9 && spot.free; n++) {
+      var rot = deck.base.rot + Math.round((S.face + Math.PI - deck.base.rot) / quarter) * quarter, c = Math.cos(rot), sn = Math.sin(rot), spot = null, walled = null;
+      function fits(spot) {
+        for (var n = 0; n < 9; n++) {
           var lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
-          spot.free = !!there && there.base === deck.base && places.boxes.open(x, deck.y + 0.3, z, 0.02) && places.boxes.open(x, deck.y + 1.2, z, 0.02);
+          if (!there || there.base !== deck.base || !places.boxes.open(x, deck.y + 0.3, z, 0.02) || !places.boxes.open(x, deck.y + 1.2, z, 0.02)) return false;
         }
-        spot.free = spot.free && !game.pits.anyNear(game.mats.concat(game.beds, game.cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, key === "chest" ? 1.35 : key === "cabinet" ? 1.5 : 1.8);
-        if (spot.free) return spot;
+        return !game.pits.anyNear(game.mats.concat(game.beds, game.cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, key === "chest" ? 1.35 : key === "cabinet" ? 1.5 : 1.8);
       }
-      return spot;
+      for (var d = 2.2; d >= (key === "cabinet" || key === "chest" ? 1.1 : 0); d -= 0.2) {
+        spot = { x: S.px + Math.sin(S.face) * d, z: S.pz + Math.cos(S.face) * d, y: deck.y, rot: rot };
+        spot.free = fits(spot);
+        var place = key === "bed" ? withFreeSide(spot, fits) : spot.free && spot;
+        if (place) return place;
+        if (spot.walled) walled = walled || spot;
+      }
+      return walled || spot;
+    }
+    /** The place for a bed, moved up to the wall beside it if only then one can get out on the other side; else null. */
+    function withFreeSide(spot, fits) {
+      for (var n = 0; n < 9; n++) {
+        var move = Math.ceil(n / 2) * 0.12 * (n % 2 ? 1 : -1);
+        var at = Object.assign({}, spot, { free: true, x: spot.x + Math.cos(spot.rot) * move, z: spot.z - Math.sin(spot.rot) * move });
+        if (!(move ? fits(at) : spot.free)) continue;
+        if (game.resting.canGetOut(at, "bed")) return at;
+        spot.walled = true; spot.free = false;
+      }
+      return null;
     }
     function spotValid(spot, key) {
       if (spot.y != null) return spot.free;
@@ -121,7 +137,7 @@
       }
       var spot = buildSpot(key);
       if (!spotValid(spot, key)) {
-        toast(spot.y != null ? "Hier ist zu wenig Platz auf dem Boden. Ein Bett braucht zwei Felder." : "Hier geht es nicht — suche dir einen ebeneren Platz an Land, ohne Kliffwand und ohne Bäume im Weg.");
+        toast(spot.walled ? "Neben dem Bett muss eine Längsseite zum Aussteigen frei bleiben." : spot.y != null ? "Hier ist zu wenig Platz auf dem Boden. Ein Bett braucht zwei Felder." : "Hier geht es nicht — suche dir einen ebeneren Platz an Land, ohne Kliffwand und ohne Bäume im Weg.");
         sfx.denied();
         return;
       }

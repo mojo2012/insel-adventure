@@ -46,7 +46,8 @@
     /**
      * Collider flags: soft (bush), core (solid share of a soft radius),
      * built (building, dropped on restart), fallen (lying tree or stump),
-     * sunk (metres its upper side came down with the ground).
+     * sunk (metres its upper side came down with the ground),
+     * floor (furniture: only in the way of feet on this height).
      */
     addShape(collider) {
       this.colliders.push(collider);
@@ -102,6 +103,7 @@
       var depth = 0, soft = null;
       for (var pass = 0; pass < 2; pass++) {
         this.near(x, z, function (c) {
+          if (c.floor != null && y != null && Math.abs(y - c.floor) > 1.5) return;
           var p = CollisionGrid.axisPoint(c, x, z);
           var dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
           var min = c.r + radius;

@@ -63,11 +63,12 @@
           depleted.push([i, Math.ceil(nodes[i].timer)]);
         }
       }
+      var stands = game.resting ? game.resting.standingPlace() : { x: S.px, y: S.py, z: S.pz };
       var data = {
         v: saveRepository.version,
         savedAt: Date.now(),
         islandSize: config.islandSize,
-        px: r2(S.px), py: r2(S.py), pz: r2(S.pz), torch: Math.round(S.torch || 0),
+        px: r2(stands.x), py: r2(stands.y), pz: r2(stands.z), torch: Math.round(S.torch || 0),
         face: r3(S.face), yaw: r3(S.yaw), pitch: r3(game.ownEyes.on ? game.ownEyes.pitch : S.pitch),
         eyes: game.ownEyes.wanted ? 1 : 0,
         health: r1(S.health), hunger: r1(S.hunger),
@@ -575,6 +576,7 @@
       restoreHarvests(d, sameWorld);
       makeRoom(d, sameWorld);
       restoreGathered(d, sameWorld);
+      if (game.resting) game.resting.freeFromBed();
       S.diving = false;
       S.breath = 100;
       syncDiscoveries(null);
