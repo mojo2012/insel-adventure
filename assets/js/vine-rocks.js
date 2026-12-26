@@ -151,10 +151,28 @@
   /** The wall of a rock as a surface to climb (see climbing.js). */
   class TowerSurface {
     constructor(rock, a, y, ground) { this.rock = rock; this.a = a; this.y = y; this.ground = ground; this.drops = true; }
+    /**
+     * How good the holds are: vines hold outright; bare rock holds
+     * where moss grows on its shaded side, where fissures open and
+     * where the stacked blocks step in and out. Smooth, sun-baked
+     * stretches between them are the dangerous ones.
+     */
+    grip() {
+      var rock = this.rock;
+      if (rock.overgrown(this.a)) return 1;
+      var y = clamp(this.y + 0.9, 0, rock.h);
+      var moss = 0.5 + 0.5 * Math.cos(this.a - rock.shade);
+      var fissure = Math.pow(1 - Math.abs(around(rock.seed + 4, this.a, y * 0.05, 2.1, 0.3)), 7);
+      var steps = Math.abs(rock.radiusAt(this.a, Math.min(rock.h, y + 0.8)) - rock.radiusAt(this.a, Math.max(0, y - 0.8)))
+        + Math.abs(rock.radiusAt(this.a + 0.16, y) - rock.radiusAt(this.a - 0.16, y));
+      return clamp(0.30 + 0.26 * moss + 0.30 * fissure + 0.55 * Math.min(0.5, steps), 0.08, 0.88);
+    }
+    /** Metres of rock still above the climber. */
+    wallRise() { return Math.max(0, this.rock.h - this.y); }
     at() {
       var rock = this.rock, y = clamp(this.y + 0.9, 0, rock.h), r = rock.radiusAt(this.a, y), c = Math.cos(this.a), s = Math.sin(this.a);
       var back = Math.atan2(rock.radiusAt(this.a, y - 0.7) - rock.radiusAt(this.a, Math.min(rock.h, y + 0.7)), 1.4);
-      return { x: rock.x + c * r, y: rock.y + this.y, z: rock.z + s * r, nx: c, nz: s, lean: back, safe: rock.overgrown(this.a) };
+      return { x: rock.x + c * r, y: rock.y + this.y, z: rock.z + s * r, nx: c, nz: s, lean: back, safe: rock.overgrown(this.a), grip: this.grip() };
     }
     floor() {
       var r = this.rock.radiusAt(this.a, 0.9) + 0.4;

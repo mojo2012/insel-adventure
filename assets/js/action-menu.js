@@ -266,7 +266,7 @@
       }
       var wall = game.climbing.climbSpot();
       if (wall && wall.surface.ladder) list.push({ icon: ICONS.ladder, title: wall.down ? "Leiter hinuntersteigen" : "Leiter hochsteigen", desc: "Sicher und fast ohne Anstrengung.", enabled: S.stamina >= 3, run: function () { game.climbing.startClimb(wall); } });
-      else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
+      else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut. Geht auch von selbst: einfach gegen die Wand drücken." : "Hier: " + InselAdventure.Climbing.ClimbRules.gripName(wall.surface.at().grip, false) + ". Je glatter, desto langsamer und desto eher rutschst du ab. Geht auch von selbst: einfach gegen die Wand drücken.",
         enabled: S.stamina >= 12, run: function () { game.climbing.startClimb(wall); } });
       if (wall) list.push.apply(list, game.climbing.rockLadderChoices(wall));
       if (S.tools.hammer || S.tools.pickaxe) {

@@ -203,7 +203,7 @@
             }
             if (!S.announced.cliff) {
               S.announced.cliff = true;
-              toast("Zu steil zum Gehen. Suche einen Weg — oder klettere mit E, aber an nacktem Fels stürzt man leicht ab.");
+              toast("Zu steil zum Gehen. Drück dich an die Wand, dann greifst du zu und kletterst — aber an glattem Fels rutscht man leicht ab.");
               setTimeout(function () { S.announced.cliff = false; }, 9000);
             }
           }

@@ -27,9 +27,14 @@ never just for approaching, wading, swimming or diving), carry water in a
 drinking vessel made from a coconut, and rest or lie down to recover
 your stamina after long walks. Tall rock formations of stacked, fissured sandstone blocks - some
 jutting out over the ones below, with strata ledges, moss, lichen and
-scree at the foot - overgrown with vines can be climbed safely with E and W/S as long as your stamina lasts. Bare rock
-faces can be climbed too, but every metre a hold may break — more often
-when you are tired or in the rain — and the fall hurts with its height.
+scree at the foot - overgrown with vines can be climbed safely as long as your stamina lasts. Pushing
+straight at a steep, continuous rock wall starts the climb by itself
+(E works too; W/S climb, A/D move sideways, E lets go), while a low
+ledge stays a matter of jumping and pulling yourself up by its edge.
+How well a wall holds depends on its surface: vines, moss and cracks
+hold well, smooth rock is climbed slowly, tires the arms faster and
+lets go far more often — more often still when you are tired or in
+the rain — and the fall hurts with its height.
 Trails, ramps, saddles, fords and log bridges are the safer way.
 Up in the mountains natural rock arches stand among the cliffs, each with a
 foot at a rock face, never out in a meadow; you can walk through below, and each counts as a place to discover.
@@ -1076,9 +1081,10 @@ Three.js dependency and can be tested in Node.
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/ledge-pull.js` — `LedgePull`: finds the edge of a ledge in front of
   somebody who jumps and moves the body over it (no DOM, no Three.js)
-- `assets/js/climbing.js` — `ClimbRules` (speed, stamina, risk of slipping,
-  fall damage), `SlopeSurface`, the rock faces of the terrain, and
-  `TreeSurface`, the trunks (domain, no DOM)
+- `assets/js/climbing.js` — `ClimbRules` (speed, stamina, grip and the
+  risk of slipping on smooth or mossy rock, when pushing at a wall
+  starts the climb, fall damage), `SlopeSurface`, the rock faces of
+  the terrain, and `TreeSurface`, the trunks (domain, no DOM)
 - `assets/js/tree-gear.js` — `TreeGear`: where a ladder leans and a rope hangs on
   a trunk, `GearBook` (what is put up on which tree, saved and shared, the
   latest change wins) and the models
@@ -1187,9 +1193,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/interaction-prompt.js` — `InteractionPrompt`: what E does right
   now: finds what the player means and shows the prompt, the button and the
   marker for it. ActionMenu carries it out
-- `assets/js/player-climbing.js` — `PlayerClimbing`: climbing: rock faces,
-  trees, ladders and ropes, with their menus, the climb itself, letting go and
-  falling
+- `assets/js/player-climbing.js` — `PlayerClimbing`: climbing: rock faces
+  (grabbed by pushing at them), trees, ladders and ropes, with their
+  menus, the climb itself, letting go and falling
 - `assets/js/multiplayer-session.js` — `MultiplayerSession`: a running
   multiplayer game: hosting and joining by room code, the other players in the
   world, chat, and what is sent and taken over. The rules without a browser are

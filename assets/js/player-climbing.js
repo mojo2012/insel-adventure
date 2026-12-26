@@ -1,6 +1,8 @@
 /**
  * Insel Adventure - climbing: rock faces, trees, ladders and ropes, with their
- * menus, the climb itself, letting go and falling.
+ * menus, the climb itself, letting go and falling. Pushing straight at a
+ * steep, continuous rock wall starts the climb on its own (autoClimb);
+ * how well the wall holds depends on its grip (see climbing.js).
  */
 (function (global) {
   "use strict";
@@ -12,7 +14,7 @@
       clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, forestStreamer, treeRegistry,
       player, vineRocks, raisedFloorAt, controlHeading, places, S, standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip,
       nutsLeft, pickNut, isPlantedAppleHole, plantedAppleTree, appleKeyOf, applesLeft, pickAllApples, absHours, felledKey, treePartsOf,
-      choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection
+      choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, hunting, input
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -24,18 +26,81 @@
       ground: function (x, z) {
         var h = groundH(x, z), rock = game.crags.topAt(x, z);
         return rock === null ? h : Math.max(h, rock);
-      }
+      },
+      /* Blocky crag rock is full of cracks and steps: better holds
+         than a worn-smooth face of the terrain itself. */
+      grip: function (x, z) { return game.crags.near(x, z, 0.6) ? 0.22 : 0; }
     };
-    /** What could be climbed from here: { surface, safe, down } or null. */
-    function climbSpot() {
+    /**
+     * What could be climbed from here: { surface, safe, down } or null.
+     * Looks along heading (the control heading unless told otherwise,
+     * as when the player pushes into a wall in another direction).
+     */
+    function climbSpot(heading) {
       if (climb || S.diving || !S.grounded && !S.swimming || S.resting) return null;
       var ladders = S.swimming ? null : InselAdventure.TreeGear.LadderWay.find(rockLadders(), wallAtLadder, S.px, S.py, S.pz);
       if (ladders) return ladders;
-      var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
+      if (heading == null) heading = controlHeading();
+      var fx = Math.sin(heading), fz = Math.cos(heading);
       var spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
       if (spot || raisedFloorAt(S.px, S.pz, S.py) !== null || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
       var face = InselAdventure.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming);
       return face ? { surface: face, safe: false, down: false } : null;
+    }
+    /* ---------- Pushing at a wall starts the climb ----------
+       Whoever walks straight into a steep, continuous rock wall and
+       keeps pushing grabs hold by themselves, no key needed. Walking
+       along the foot of the wall does not count, nor does a ledge one
+       could pull oneself onto by jumping (that stays the jump's job),
+       nor a ladder, nor climbing down from the top. After any climb
+       ends there is a short pause, so letting go or falling to the
+       foot does not grab the wall again in the same breath. */
+    var autoDwell = 0, autoCooldown = 0, autoCheck = 0, autoSpot = null, climbSeen = false;
+    function autoClimb(dt) {
+      if (climb) { climbSeen = true; autoDwell = 0; return false; }
+      if (climbSeen) { climbSeen = false; autoCooldown = 1.1; autoSpot = null; }
+      if (autoCooldown > 0) autoCooldown -= dt;
+      if (S.stamina > 30) S.announced.autoClimbTired = false;
+      var wish = wishedDirection(), len = Math.hypot(wish.x, wish.z);
+      var busy = !!game.playerAction || !!(hunting && hunting.bowAim.draw.drawing) ||
+        !!(input && input.stance.low > 0.3) || S.sleeping || S.inventoryOpen || S.logbookOpen || choiceMenuOpen();
+      if (len < 0.35 || busy || !S.grounded || S.swimming || S.diving || S.resting) {
+        autoDwell = 0; autoSpot = null; return false;
+      }
+      /* Where the push points in the world, as in player-movement. */
+      var fwdX = -Math.sin(S.yaw), fwdZ = -Math.cos(S.yaw), rightX = Math.cos(S.yaw), rightZ = -Math.sin(S.yaw);
+      var mx = (fwdX * wish.z + rightX * wish.x) / len, mz = (fwdZ * wish.z + rightZ * wish.x) / len;
+      autoCheck -= dt;
+      if (!autoSpot || autoCheck <= 0) {
+        autoCheck = 0.1;
+        autoSpot = climbSpot(Math.atan2(mx, mz));
+      }
+      var spot = autoSpot;
+      if (!spot || spot.down || spot.surface.ladder || spot.tree) { autoDwell = 0; return false; }
+      var at = spot.surface.at(), into = -(mx * at.nx + mz * at.nz);
+      var rise = spot.surface.wallRise ? spot.surface.wallRise() : 0;
+      if (into < InselAdventure.Climbing.ClimbRules.autoPush || rise < InselAdventure.Climbing.ClimbRules.autoRise) {
+        autoDwell = 0; return false;
+      }
+      autoDwell += dt;
+      if (!InselAdventure.Climbing.ClimbRules.wantsAutoClimb({
+        push: into, dwell: autoDwell, rise: rise, down: spot.down,
+        ladder: !!spot.surface.ladder, grounded: S.grounded, swimming: S.swimming,
+        resting: S.resting, busy: busy, stamina: S.stamina, cooldown: autoCooldown
+      })) {
+        if (autoDwell >= InselAdventure.Climbing.ClimbRules.autoDwell && S.stamina < 12 && !(autoCooldown > 0)) {
+          if (!S.announced.autoClimbTired) {
+            S.announced.autoClimbTired = true;
+            toast("Die Wand ist steil und durchgehend — aber dafür bist du zu erschöpft. Ruhe dich erst aus.");
+            sfx.denied();
+          }
+          autoCooldown = 2; autoDwell = 0;
+        }
+        return false;
+      }
+      autoDwell = 0; autoSpot = null;
+      startClimb(spot);
+      return !!climb;
     }
     /* ================= Ladders and ropes on trees =================
        What is put up lives in tree-gear.js, by tree. Taking a ladder down or
@@ -260,9 +325,17 @@
       climb.reach = Math.max(0.4, Math.hypot(hold.x - S.px, hold.z - S.pz) / 3.5);
       if (spot.surface.y != null && !spot.down) spot.surface.y = Math.max(spot.surface.y, spot.surface.floor() + 0.15);
       fallFrom = null;
-      if (!spot.safe && !S.announced.climb) {
-        S.announced.climb = true;
-        toast("Vorsicht: Am nackten Fels kann jeder Griff brechen. Müde oder bei Regen noch leichter.");
+      /* Say once what this wall feels like; smooth stone warns louder. */
+      if (!spot.tree && !spot.surface.ladder) {
+        var grip = hold.grip == null ? (hold.safe ? 1 : 0.5) : hold.grip;
+        var name = InselAdventure.Climbing.ClimbRules.gripName(grip, hold.safe);
+        if (!S.announced["climb_" + name]) {
+          S.announced["climb_" + name] = true;
+          toast(hold.safe ? "Die Ranken halten gut — hinauf mit W, seitlich mit A und D, hinunter mit S."
+            : grip >= 0.72 ? "Moos und Risse geben guten Halt, aber ein Griff kann trotzdem brechen."
+            : grip >= 0.48 ? "Griffiger Fels. Vorsicht: Jeder Griff kann brechen, müde oder bei Regen noch leichter."
+            : "Vorsicht, " + name + ": Du kommst nur langsam hoch und rutschst leicht ab. Moos, Risse oder Ranken halten besser.");
+        }
       }
     }
     /** Hands on the edge of a ledge (ledge-pull.js): from here on the body goes over it by itself. */
@@ -460,7 +533,10 @@
       if (c.t < c.reach) wish = { x: 0, z: 0 };
       var kind = rules[at.kind || (at.safe ? "vine" : "rock")], up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
       var tired = S.stamina <= 0.5, steady = kind.hold === 0;
-      up *= kind.speed * dt / n; side *= kind.speed * 0.7 * dt / n;
+      /* Bare rock: smooth stretches are slow going, good holds quicker. */
+      var grip = at.grip == null ? (at.safe ? 1 : 0.5) : at.grip;
+      var pace = at.safe ? 1 : rules.pace(grip);
+      up *= kind.speed * pace * dt / n; side *= kind.speed * pace * 0.7 * dt / n;
       if (up > 0) c.slide = false;
       if (c.pick) {
         /* One hand reaches for the fruit, the other holds on. */
@@ -489,10 +565,12 @@
       /* In the fork of the crown one sits well: no strain (see SurvivalSystem). */
       if (perched) { up = 0; way = Math.abs(side); }
       c.resting = (perched || crownRest) && !way;
-      if (!c.resting && !c.slide) tire(dt * (way > 0 ? kind.stamina : steady ? 0 : rules.hold));
+      if (!c.resting && !c.slide) tire(dt * (way > 0 ? kind.stamina * (at.safe ? 1 : rules.effort(grip)) : steady ? 0 : rules.hold));
       hungerBy(dt * (way > 0 ? 0.06 : 0.02));
-      if (!at.safe && (tired || way > 0 && rules.slips(way, game.weatherNow.rain, S.stamina, Math.random()))) {
-        letGo(tired ? "Deine Arme geben nach — du stürzt!" : "Der Griff bricht aus — du stürzt!");
+      if (!at.safe && (tired || way > 0 && rules.slips(way, game.weatherNow.rain, S.stamina, Math.random(), grip))) {
+        letGo(tired ? "Deine Arme geben nach — du stürzt!"
+          : grip < 0.48 ? "Du rutschst am glatten Fels ab — du stürzt!"
+          : "Der Griff bricht aus — du stürzt!");
         return false;
       }
       var before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
@@ -520,7 +598,7 @@
 
     return {
       get climb() { return climb; }, set climb(value) { climb = value; },
-      get fallFrom() { return fallFrom; }, set fallFrom(value) { fallFrom = value; }, climbSpot,
+      get fallFrom() { return fallFrom; }, set fallFrom(value) { fallFrom = value; }, climbSpot, autoClimb,
       get gearMine() { return gearMine; }, set gearMine(value) { gearMine = value; }, gearBook, checkTreeGear, ladderPlace, leanLadder, gearChoices,
       climbTitle, leanOnRock, rockLadderChoices, treeClimbSpot, plantedClimbSpot, startClimb, startLedge, harvestPalmNuts, harvestTreeApples, descendTree,
       openClimbMenu, letGo, climbHurt, stepClimb
