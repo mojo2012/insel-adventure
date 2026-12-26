@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Testen", title: "Zu Koordinaten springen",
+      text: "Auf der großen Karte (M) steht oben links das Feld „Ort“. Schreib zwei Zahlen hinein, zum Beispiel 979 / −183, und mit Enter oder „Hin“ stehst du dort. Im leeren Feld siehst du, wo du gerade bist." },
     { tag: "Behoben", title: "Der Ladebalken bleibt an seinem Platz",
       text: "Beim Aufbau der Insel flackert der Ladebalken nicht mehr und rutscht auch nicht mehr nach unten: Schritt, Balken und Prozentzahl haben jetzt feste Plätze auf der Karte, egal wie lang der Schritttext ist." },
     { tag: "Behoben", title: "Freier Weg über die Felsen",

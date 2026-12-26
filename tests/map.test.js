@@ -95,6 +95,17 @@ test("F12 teleports to the waypoint and is kept from the browser", () => {
   assert.match(app, /\$\("btnWaypointGo"\)\.addEventListener\("click"[\s\S]{0,200}teleportToWaypoint\(\)/);
 });
 
+test("a place can be typed in as two numbers", () => {
+  assert.deepEqual(MapRules.parsePlace("979 / -183"), { x: 979, z: -183 });
+  assert.deepEqual(MapRules.parsePlace("Ort 979 / \u2212183, Build 213"), { x: 979, z: -183 });
+  assert.deepEqual(MapRules.parsePlace("12.5,-7"), { x: 12.5, z: -7 });
+  assert.equal(MapRules.parsePlace("979"), null);
+  assert.equal(MapRules.parsePlace(""), null);
+  const text = MapRules.placeText({ x: 978.6, z: -183.2 });
+  assert.equal(text, "979 / \u2212183");
+  assert.deepEqual(MapRules.parsePlace(text), { x: 979, z: -183 });
+});
+
 test("bearing runs clockwise from north; HUD arrow is camera-relative", () => {
   const from = { x: 0, z: 0 };
   assert.ok(near(MapRules.bearing(from, { x: 0, z: -100 }), 0), "north");
