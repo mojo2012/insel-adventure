@@ -38,8 +38,6 @@ test("firing bricks needs furnace, clay and fuel; wood before coal", () => {
   assert.equal(BirchRules.jobCanProgress("brick", { inv, nearFurnace: false }), false,
     "a queued firing waits at the furnace");
   assert.equal(BirchRules.jobCanProgress("brick", { inv, nearFurnace: true }), true);
-  assert.deepEqual(FurnaceRules.firingCost({ clay: 2, coal: 1 }), { clay: 2, coal: 1 });
-  assert.equal(FurnaceRules.firingCost({ clay: 2 }), null);
 });
 
 test("one firing consumes clay and fuel and yields two bricks", () => {

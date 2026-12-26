@@ -987,7 +987,7 @@ var mining = IA.RockWork.create(THREE, {
 });
 
 var hunting = IA.HuntingActions.create(THREE, {
-  clamp, lerp, smooth, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
+  clamp, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
   boulders: stones.boulders, refreshToolVisibility, seaLife, ITEMS: resources.ITEMS, get inputMode() { return aiming.inputMode; },
   controlHeading: aiming.controlHeading, S, hunt, wildlife, noiseBurst: sound.noiseBurst, sfx: sound.sfx, discoverItem: bag.discoverItem,
   recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
@@ -1256,7 +1256,7 @@ function interact(source) {
   else if (act.kind === "cutReed") gathering.cutReedWith(act.clump, S.tools.equipped);
   else if (act.kind === "till") fields.tillField(act.spot);
   else if (act.kind === "sow") fields.sowField(act.spot);
-  else if (act.kind === "reap") fields.reapGrain(act.found);
+  else if (act.kind === "reap") fields.reapGrain();
   else if (act.kind === "catchFrog") gathering.catchFrog(act.frog);
   else if (act.kind === "catchButterfly") gathering.catchButterfly(act);
   else if (act.kind === "equipNet") equipTool("net", true);
@@ -1315,6 +1315,12 @@ function winGame() {
   $("endOverlay").classList.add("open");
   sound.sfx.fanfare();
 }
+/** Upright and on the feet again: no climbing, sliding, sitting or crouching. */
+function freeBody() {
+  climbing.climb = climbing.fallFrom = S.skid = null;
+  S.resting = false; S.restingOn = null;
+  if (input && input.stance) input.stance.reset();
+}
 function loseGame(reason) {
   if (S.mode !== "playing") return;
   S.mode = "over";
@@ -1344,13 +1350,11 @@ function loseGame(reason) {
   S.px = wake.x; S.pz = wake.z;
   S.py = home.standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
   S.vy = 0; S.grounded = true;
-  climbing.climb = climbing.fallFrom = S.skid = null;
+  freeBody();
   S.health = 60;
   S.hunger = Math.max(S.hunger, 45);
   S.thirst = Math.max(S.thirst, 45);
   S.stamina = Math.max(S.stamina, 70);
-  S.resting = false; S.restingOn = null;
-  if (input && input.stance) input.stance.reset();
   S.diving = false; S.swimming = false; S.breath = 100;
   syncSwimTool();
   angling.endFishing();
@@ -1498,9 +1502,7 @@ function teleportTo(place, where) {
   angling.endFishing();
   work.playerAction = null;
   IA.HoldAction.stop(work.holdState);
-  climbing.climb = climbing.fallFrom = S.skid = null;
-  S.resting = false; S.restingOn = null;
-  if (input && input.stance) input.stance.reset();
+  freeBody();
   S.px = wp.x; S.pz = wp.z;
   /* Ground level at the cross: terrain, pit and hut floor count, a
      roof or deck above it does not. */
@@ -1580,7 +1582,7 @@ var saving = IA.SaveGame.create({
   serializeFallenApples: apples.serializeFallenApples, restoreFallenApples: apples.restoreFallenApples, TORCH_SECONDS: finds.TORCH_SECONDS,
   setTorch: finds.setTorch, absHours, barkCuts: felling.barkCuts, get deadwoodCut() { return felling.deadwoodCut; },
   set deadwoodCut(value) { felling.deadwoodCut = value; }, deadwood: felling.deadwood, setTreeVisible: felling.setTreeVisible,
-  layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind, refreshBarkPatch: felling.refreshBarkPatch, showReeds: fields.showReeds,
+  restoreFelled: felling.restoreFelled, refreshBarkPatch: felling.refreshBarkPatch, showReeds: fields.showReeds,
   farm: fields.farm, regrowCheck: treeWork.regrowCheck, pitWaterAmount: pits.pitWaterAmount, buildHole: pits.buildHole,
   updatePlanted: pits.updatePlanted, clearStreamBeds: pits.clearStreamBeds, leadRivers: pits.leadRivers, forgetRivers: pits.forgetRivers,
   showTrenches: pits.showTrenches, cleanupOverlappingPits: pits.cleanupOverlappingPits, resetGame, get leavingPage() { return leavingPage; },
@@ -1615,9 +1617,9 @@ var input = IA.PlayerInput.create({
   stopPlacing: building.stopPlacing, takeTool: building.takeTool, drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap,
   zoomMap: minimap.zoomMap, get minimap() { return minimap; }, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick,
   teleportToWaypoint, teleportTo,
-  refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim,
-  startBowDraw: hunting.startBowDraw, cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw,
-  canAim: hunting.canAim, startAim: hunting.startAim, cancelAim: hunting.cancelAim, releaseAim: hunting.releaseAim, releaseClick: hunting.releaseClick, eat: gathering.eat,
+  refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing,
+  cancelBowDraw: hunting.cancelBowDraw,
+  canAim: hunting.canAim, startAim: hunting.startAim, releaseAim: hunting.releaseAim, releaseClick: hunting.releaseClick, eat: gathering.eat,
   closeFind: finds.closeFind, findOpen: finds.findOpen, toggleTorch: finds.toggleTorch, endFishing: angling.endFishing, MOVES: work.MOVES,
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,
@@ -1995,7 +1997,7 @@ var tracks = IA.Tracks.create(THREE, {
 
 var session = IA.MultiplayerSession.create(THREE, {
   showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks: instancing.hammerRocks, updateHammerRock: instancing.updateHammerRock,
-  forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds,
+  forestStreamer: forest.forestStreamer, isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds,
   boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, tallGrass: meadow.tallGrass, tallGrassView: meadow.tallGrassView,
   pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   palmTrees: resources.palmTrees, trenches: riverside.trenches, S, get campfires() { return campfires; }, get huts() { return huts; },
@@ -2007,7 +2009,7 @@ var session = IA.MultiplayerSession.create(THREE, {
   isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, showApples: apples.showApples,
   showAllWildApples: apples.showAllWildApples, get playerAction() { return work.playerAction; }, absHours,
   get deadwoodCut() { return felling.deadwoodCut; }, set deadwoodCut(value) { felling.deadwoodCut = value; }, deadwood: felling.deadwood,
-  setTreeVisible: felling.setTreeVisible, layFelledTree: felling.layFelledTree, windfallKind: felling.windfallKind, showReeds: fields.showReeds,
+  restoreFelled: felling.restoreFelled, showReeds: fields.showReeds,
   farm: fields.farm, buildHole: pits.buildHole, leadRivers: pits.leadRivers, showTrenches: pits.showTrenches,
   get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, startGame, saveGame: saving.saveGame,
   saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook, tracks

@@ -207,7 +207,7 @@
         game.saving.saveGame("action");
       });
     }
-    function reapGrain(found) {
+    function reapGrain() {
       var tool = InselAdventure.Farm.TOOLS[S.tools.equipped];
       if (!tool || tooTiredFor(tool.stamina)) return;
       var radius = tool.radius, d = 0.4 + radius, heading = controlHeading();

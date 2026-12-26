@@ -1,16 +1,5 @@
 # Insel Adventure TODO
 
-## Bugs
-
-- [x] Grass and flower cards were partly black: back faces were lit from
-      below.
-- [x] Butterflies had a wingspan of over one meter; now about 30 cm.
-
-- [x] The log bridges were scenery: one fell through, and two of them ended in
-      the water. They now lead from bank to bank and carry the player.
-- [x] Stumps of streamed forest trees were missing after loading a save; every
-      felled tree now comes back with stump and trunk.
-
 ## Code structure and tests
 
 - [ ] Extend the tests in `tests/` (run `node --test`) and move game rules

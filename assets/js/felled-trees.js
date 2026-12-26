@@ -489,6 +489,24 @@
     /* ---------- Storms bring down trees ---------- */
     var BLOWN = 1, STRUCK = 2;   // tree.windfall: by the wind, by lightning; 0 = cut up or felled with the axe
     function windfallKind(value) { return value === BLOWN || value === STRUCK ? value : 0; }
+    /** Trees felled in a saved game or by others: [[index, hours, direction, windfall, wood left]]. */
+    function restoreFelled(list) {
+      if (!Array.isArray(list)) return;
+      function number(value) { return typeof value === "number" && isFinite(value); }
+      list.slice(0, 4000).forEach(function (f) {
+        var tree = Array.isArray(f) && treeRegistry[f[0]];
+        if (!tree || tree.felled || tree.removed) return;
+        tree.felled = true;
+        tree.felledAt = isFinite(Number(f[1])) ? clamp(Number(f[1]), 0, 1e7) : absHours();
+        tree.hp = 0;
+        tree.fallDir = number(f[2]) ? f[2] : null;
+        tree.windfall = windfallKind(f[3]);
+        tree.logLeft = number(f[4]) ? Math.max(0, Math.floor(f[4])) : null;
+        layFelledTree(tree, tree.fallDir, false);
+        setTreeVisible(tree, false);
+        pauseTreeNodes(tree);
+      });
+    }
     function windfallOf(tree) {
       if (!tree.streamed) return tree.windfall || 0;
       var info = forestStreamer.felled.get(tree.id);
@@ -763,8 +781,8 @@
 
     return {
       felledTrees, barkCuts, get deadwoodCut() { return deadwoodCut; }, set deadwoodCut(value) { deadwoodCut = value; }, deadwood, felledKey,
-      setTreeVisible, treePartsOf,  fallDirection, initLogSegments, layFelledTree, updateFelledTrees, removeFelledTree,
-      clearFelledTrees, updateFelledVisibility, gainFelledWood, toastBlowsLeft, fellTree, windfallKind, updateStorm, nearestWindfall, cutWindfall,
+      setTreeVisible, treePartsOf, fallDirection, initLogSegments, layFelledTree, updateFelledTrees, removeFelledTree,
+      clearFelledTrees, updateFelledVisibility, gainFelledWood, toastBlowsLeft, fellTree, windfallKind, restoreFelled, updateStorm, nearestWindfall, cutWindfall,
       nearestBoulder, smashBoulder, trunkRadiusOf, barkStripsLeft, refreshBarkPatch, pruneBark
     };
   }

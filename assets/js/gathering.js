@@ -349,8 +349,8 @@
         if (InselAdventure.ForageRules.isEdible(type)) S.totals.food += 1;
         sfx.pickup();
         bumpChip(type);
-        toast(type === "flyAgaric"
-          ? "+1 Fliegenpilz gepflückt — giftig, nicht essen!"
+        toast(InselAdventure.ForageRules.isPoisonous(type)
+          ? "+1 " + ITEMS[type].label + " gepflückt — giftig, nicht essen!"
           : "+1 " + ITEMS[type].label + " gepflückt.");
         refreshHUD();
         game.saving.saveGame("action");

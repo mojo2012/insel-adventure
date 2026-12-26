@@ -1132,6 +1132,14 @@ Three.js dependency and can be tested in Node.
   the terrain, and `TreeSurface`, the trunks (domain, no DOM)
 - `assets/js/rock-face.js` — `RockFace`: a crag or slope as hands and feet feel
   it, with walls, ledges and overhangs (domain, no DOM)
+- `assets/js/hold-action.js` — `HoldAction`: holding the action button repeats
+  the work until target, tool or stamina are gone
+- `assets/js/action-sector.js` — `ActionSector`: which target in front of the
+  player an action means
+- `assets/js/apple-trees.js` — `AppleCrop`: how many apples hang on a tree,
+  shaking, ripening again
+- `assets/js/tooltips.js` — `Tooltips`: names of the buttons on hover and long
+  press
 - `assets/js/tree-gear.js` — `TreeGear`: where a ladder leans and a rope hangs on
   a trunk, `GearBook` (what is put up on which tree, saved and shared, the
   latest change wins) and the models

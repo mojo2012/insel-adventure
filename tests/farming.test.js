@@ -85,7 +85,7 @@ test("older saves get hoe, scythe and grain exactly once", () => {
   assert.match(app, /farmingKit: true/, "flag saved");
   assert.match(app, /migrateFarming\(S, !!d\.farmingKit\)/, "flag loaded");
   assert.match(app, /function buildSmokehouse|function fieldAction/, "farming wired");
-  assert.match(app, /act = huntAction\(act\) \|\| fieldAction\(act\) \|\| act/, "field action offered");
+  assert.match(app, /act = huntAction\(\) \|\| fieldAction\(act\) \|\| act/, "field action offered");
   const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   assert.match(html, /farming\.js/, "farming script loaded");
   assert.match(html, /Hacke wählen/, "help explains the hoe via Q");

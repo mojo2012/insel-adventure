@@ -13,16 +13,15 @@
       refreshHUD, hunting, findOpen, MOVES, stepAction, wadeThroughGrass, footing, sinkIn, menus, input, windDir, updateSwimState, standUp
     } = game;
 
-    /* Trees and stones on the hill above do not matter down here. */
-    /* Walk to a spot in short steps, so no thin wall is ever jumped over. */
+    /* Walk to a spot in short steps, so no thin wall is ever jumped over.
+       Trees and stones on the hill above do not matter down here. */
     function moveInCave(toX, toZ) {
       var x = S.px, z = S.pz, steps = Math.max(1, Math.ceil(Math.hypot(toX - x, toZ - z) / 0.15)), dx = (toX - x) / steps, dz = (toZ - z) / steps;
       for (var i = 0; i < steps; i++) {
         var at = places.resolve(x + dx, z + dz, S.py, 0.42, input.stance.height);
         x = at.x; z = at.z;
       }
-      return {
-      wishedDirection, x: x, z: z };
+      return { x: x, z: z };
     }
     /** Pushes a body at height y out of everything built, grown and fallen but bushes. */
     function pushOut(at, y, from) {
@@ -127,7 +126,6 @@
       S.pulled = true;
       tire(3);
     }
-    /** Movement by keys and joystick; tells what the player was up to. */
     /**
      * Standing still the figure turns after the camera, once the player looks
      * around: quickly at first, then gently to a stop. It keeps its place while
@@ -142,6 +140,7 @@
       var most = input.stance.low > 1.3 ? 1.8 : input.stance.low > 0.5 ? 3 : 4.5;
       S.face += clamp(diff * (1 - Math.exp(-dt * 7)), -most * dt, most * dt);
     }
+    /** Movement by keys and joystick; tells what the player was up to. */
     function walk(dt) {
       var wish = wishedDirection(), ix = wish.x, iz = wish.z;
       var ilen = Math.hypot(ix, iz);
@@ -221,7 +220,7 @@
             var slideZ = mz - uphillZ * intoCliff;
             var slideLength = Math.hypot(slideX, slideZ);
             if (slideLength < 0.18) {
-              nx = S.px; nz = S.pz; speed = 0; S.speedNow = 0;
+              nx = S.px; nz = S.pz; S.speedNow = 0;
             } else {
               nx = S.px + slideX * speed * dt;
               nz = S.pz + slideZ * speed * dt;

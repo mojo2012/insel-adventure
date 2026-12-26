@@ -48,6 +48,10 @@ Differences to remember:
 - Points are drawn as instanced squares; WebGPU only knows points of one pixel.
 - Pixels can only be read back later (`bakeStandIn` in `nature-models.js`).
 
+- Shaders are compiled behind the back of the page. `warmUp` in `game-app.js`
+  draws everything around the player before the menu opens and waits for the
+  graphics card; without it the picture stands still when the game starts.
+
 ## Status
 
 - [x] All materials, sky, haze, water, waterfall, rain, fire
