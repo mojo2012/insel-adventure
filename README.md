@@ -1330,6 +1330,10 @@ Three.js dependency and can be tested in Node.
   shaken trees, flames, flags, doors, regrowth
 - `assets/js/player-movement.js` — `PlayerMovement`: walking, sprinting,
   swimming, slopes, wind and landing
+- `assets/js/downhill.js` — `Downhill`: the rules of steep ways down: braking,
+  losing balance, sliding, tumbling, grip and hardness of every ground
+- `assets/js/player-downhill.js` — `PlayerDownhill`: these rules applied to the
+  player; `S.skid` says what the body does and nobody steers until it is null
 - `assets/js/player-view.js` — `PlayerView`: the animated figure and the camera
 - `assets/js/game-app.js` — the order in which the island is built, the wiring
   of all parts, what `E` starts, winning, losing, starting over, the main loop.

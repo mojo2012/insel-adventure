@@ -46,7 +46,7 @@
     }
     function choosePart(type) {
       if (!type || S.mode !== "playing" || S.sleeping) return;
-      if (S.swimming || game.climbing.climb) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
+      if (S.swimming || game.climbing.climb || S.skid) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
       equipTool("hammer", false);
       game.work.toggleBuild(false);
       parts.choose(type, partTier);
@@ -62,7 +62,7 @@
     var siting = null;
     function chooseSite(key) {
       if (S.mode !== "playing" || S.sleeping) return;
-      if (S.swimming || game.climbing.climb) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
+      if (S.swimming || game.climbing.climb || S.skid) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
       game.work.toggleBuild(false);
       stopPlacing();
       siting = key;

@@ -201,6 +201,8 @@
           if (slopeAhead > 0.35) speed *= clamp(1 - (slopeAhead - 0.35) * 0.85, 0.18, 1);
           S.speedNow = speed;
         }
+        speed *= game.downhill.watch(dt, mx, mz, speed, sprint, onFloor);
+        S.speedNow = speed;
         /* A jump at walking pace ends on the stone or trunk below, a sprint
            carries across; from one stone to the next nothing holds back. */
         if (!S.grounded && !S.swimming && !sprint && !S.hopsOff && stoneFloorAt(S.px, S.pz, S.py) !== null) speed *= 0.12;
@@ -249,7 +251,7 @@
         stamRate += footing.effort;
         tire(dt * stamRate);
         input.turnToView = false;
-      } else turnWithView(dt);
+      } else { turnWithView(dt); game.downhill.rest(dt); }
       if (force) blowAlong(InselAdventure.WindRules.drift(force, ilen > 0.05 || !S.grounded) * dt, dt);
       return { wants: wantsToWalk, sprint: sprint };
     }

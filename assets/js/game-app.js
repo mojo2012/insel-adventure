@@ -1176,7 +1176,7 @@ var sleeping = IA.Sleeping.create({
 });
 
 function interact(source) {
-  if (S.mode !== "playing" || S.sleeping) return;
+  if (S.mode !== "playing" || S.sleeping || S.skid) return;
   if (menus.choiceMenuOpen()) { menus.closeChoiceMenu(); return; }
   if (storage.openCabinet) { storage.closeStorage(); return; }
   if (S.resting) { resting.standUp(); return; }
@@ -1344,7 +1344,7 @@ function loseGame(reason) {
   S.px = wake.x; S.pz = wake.z;
   S.py = home.standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
   S.vy = 0; S.grounded = true;
-  climbing.climb = climbing.fallFrom = null;
+  climbing.climb = climbing.fallFrom = S.skid = null;
   S.health = 60;
   S.hunger = Math.max(S.hunger, 45);
   S.thirst = Math.max(S.thirst, 45);
@@ -1369,7 +1369,7 @@ function loseGame(reason) {
 }
 
 function resetGame() {
-  climbing.climb = climbing.fallFrom = null;
+  climbing.climb = climbing.fallFrom = S.skid = null;
   menus.closeChoiceMenu();
   campfires.forEach(function (f) { scene.remove(f.group); });
   huts.forEach(function (h) { scene.remove(h.group); });
@@ -1498,7 +1498,7 @@ function teleportTo(place, where) {
   angling.endFishing();
   work.playerAction = null;
   IA.HoldAction.stop(work.holdState);
-  climbing.climb = climbing.fallFrom = null;
+  climbing.climb = climbing.fallFrom = S.skid = null;
   S.resting = false; S.restingOn = null;
   if (input && input.stance) input.stance.reset();
   S.px = wp.x; S.pz = wp.z;
@@ -1680,7 +1680,14 @@ var movement = IA.PlayerMovement.create({
   get openCabinet() { return storage.openCabinet; }, get grassHold() { return fields.grassHold; }, wadeThroughGrass: fields.wadeThroughGrass,
   footing: fields.footing, sinkIn: fields.sinkIn, menus, input, get weatherNow() { return sky.weatherNow; }, windDir: sky.windDir,
   get canopyHere() { return sky.canopyHere; }, updateSwimState: drinking.updateSwimState, standUp: resting.standUp, get motion() { return motion; },
-  get climbing() { return climbing; }, get playerView() { return playerView; }, get angling() { return angling; }, get lava() { return sights.lava; }
+  get climbing() { return climbing; }, get playerView() { return playerView; }, get angling() { return angling; }, get lava() { return sights.lava; },
+  get downhill() { return downhill; }
+});
+var downhill = IA.PlayerDownhill.create({
+  S, terrain, groundH, groundSkin: meadow.groundSkin, softGround: shore.softGround, collisionGrid: instancing.collisionGrid,
+  forestStreamer: forest.forestStreamer, home, movePlayer: movement.movePlayer, waterDepthAt, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
+  toast: hud.toast, refreshHUD: hud.refreshHUD, chipBurst, input, hunting, holdState: work.holdState, angling,
+  set playerAction(value) { work.playerAction = value; }, get weatherNow() { return sky.weatherNow; }
 });
 /* What the lava does to plants and water it touches (lava-contact.js). */
 var lavaContact = IA.LavaContact.create(THREE, scene, {
@@ -1907,6 +1914,7 @@ function update(dt, tNow) {
   var moving = { sprint: false }, fatalFall;
   if (climbing.climb) fatalFall = climbing.stepClimb(dt);
   else if (mineCart.riding) mineCart.step(dt);
+  else if (S.skid) { downhill.step(dt); fatalFall = movement.settleBody(dt, tNow); }
   else if (!climbing.autoClimb(dt)) {
     /* Pushing straight at a steep, continuous wall grabs hold instead
        of walking; everything else walks, works and settles as before. */
@@ -1919,14 +1927,14 @@ function update(dt, tNow) {
   playerView.animatePlayer(dt, tNow);
   tracks.update(dt, {
     parts: pParts, animation: playerView.playerAnimation, low: input.stance.low, wet: sky.weatherNow.rain,
-    free: !S.swimming && !climbing.climb && !S.resting && !S.onStone
+    free: !S.swimming && !climbing.climb && !S.skid && !S.resting && !S.onStone
   });
 
   if (!S.sleeping) survive(dt, moving.sprint);
   showWarning();
   if (!S.sleeping && S.health <= 0) {
     S.health = 0;
-    loseGame(deathReason(fatalFall));
+    loseGame(downhill.takeFatal() || deathReason(fatalFall));
   }
 
   /* Birds. */
@@ -1969,6 +1977,7 @@ var mineCart = IA.MineCart.create(THREE, {
   wishedDirection: movement.wishedDirection, resting, input
 });
 var playerView = IA.PlayerView.create(THREE, {
+  get downhill() { return downhill; },
   clamp, lerp, smooth, reducedMotion, waterLevelAt, groundH, camera, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
   player, pParts, vineRocks, rockArches, get crags() { return cliffs.crags; }, places, S, parts, home, hunting, angling,
   get playerAction() { return work.playerAction; }, footing: fields.footing, input, get camDist() { return camDist; },

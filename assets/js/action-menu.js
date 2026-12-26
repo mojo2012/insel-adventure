@@ -63,7 +63,7 @@
     /** Everything that can be done right here, whatever is in the hand. */
     function actionsHere() {
       var list = [], node = S.nearNode, tree = S.nearTree, spot;
-      if (game.climbing.climb || S.resting || S.swimming || game.openCabinet || fishing.phase !== "idle" && fishing.phase) return list;
+      if (game.climbing.climb || S.skid || S.resting || S.swimming || game.openCabinet || fishing.phase !== "idle" && fishing.phase) return list;
       if (node && node.type === "apple") list.push(shakeChoice(node.tree));
       else if (node) list.push({ icon: ICONS[node.type], title: ITEMS[node.type].label + " " + ITEMS[node.type].verb, desc: "Liegt oder hängt in Reichweite.", enabled: true, run: function () { collect(node); } });
       if (isPlantedAppleHole(S.nearHole) && S.nearHole.stage === "tree" &&

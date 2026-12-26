@@ -82,7 +82,7 @@
       refreshHUD();
     }
     function toggleRest() {
-      if (S.mode !== "playing" || S.sleeping || game.climbing.climb) return;
+      if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid) return;
       if (S.resting) { standUp(); return; }
       if (S.swimming) { toast("Im Wasser kannst du dich nicht hinsetzen."); return; }
       if (!S.grounded) return;

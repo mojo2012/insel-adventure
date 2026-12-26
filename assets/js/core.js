@@ -2610,7 +2610,7 @@
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
         hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
         diving: false, breath: 100,
-        speedNow: 0, playTime: 0, menuAngle: 0.6,
+        speedNow: 0, skid: null, playTime: 0, menuAngle: 0.6,
         // Test starting kit: every tool is on the belt from the
         // beginning (crafting replacements stays possible), and the
         // inventory above holds five of every stackable item.

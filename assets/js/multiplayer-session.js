@@ -209,7 +209,7 @@
         x: S.px, y: S.py, z: S.pz, face: S.face, speed: S.speedNow || 0,
         tool: S.tools.equipped, low: stance.low,
         swim: S.swimming, dive: S.diving, rest: S.resting,
-        ground: S.grounded,
+        ground: S.grounded, skid: S.skid,
         act: bowDrawing() ? (bowAim.kind === "spear" ? "throw" : "shoot")
           : game.playerAction && game.playerAction.t > 0 ? game.playerAction.type : null,
         aim: bowDrawing() ? bowAim.draw.power : 0,
@@ -323,7 +323,12 @@
           vy: 0, landed: 0, wading: false, swimming: s.swim, diving: s.dive,
           torch: false, climb: null,
           carrying: s.tool !== "hand" ? s.tool : null,
-          ground: function () { return 0; },
+          skid: s.skid,
+          ground: function (x, z) {
+            if (!s.skid) return 0;
+            var c = Math.cos(s.face), n = Math.sin(s.face);
+            return groundH(s.x + c * x + n * z, s.z - n * x + c * z) - s.y;
+          },
           rest: s.rest ? { t: 99, leaving: false, asleep: 0 } : null, low: s.low,
           action: s.aim > 0.02
             ? { type: s.tool === "spear" ? "throw" : "shoot",
@@ -331,7 +336,7 @@
             : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
           fishing: false, reeling: false, bite: false
         });
-        if (!s.swim && !s.dive && !s.rest) {
+        if (!s.swim && !s.dive && !s.rest && !s.skid) {
           tracks.follow(remote.walker, { parts: remote.parts, animation: remote.animation, x: s.x, y: s.y, z: s.z, face: s.face, grounded: s.ground, low: s.low });
         }
       });

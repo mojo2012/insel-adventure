@@ -28,6 +28,7 @@
         torch: S.torch > 0,
         climb: climbing.climb && !climbing.climb.fall ? climbing.climb : null,
         carrying: !climbing.climb && S.tools.equipped !== "hand" && S.tools[S.tools.equipped] ? S.tools.equipped : null,
+        skid: S.skid, brake: game.downhill.brake, wobble: game.downhill.lost,
         ground: groundBelow, rest: S.resting ? game.restMove : null, low: input.stance.low,
         action: hunting && hunting.bowAim.draw.drawing
           ? { type: hunting.bowAim.kind === "spear" ? "throw" : "shoot",
@@ -65,7 +66,8 @@
       if (hunting && hunting.bowAim.draw.drawing) return;
       var tight = tightRoom();
       if (!tight) ownEyes.refused = false;
-      var eyes = ownEyes.wanted || tight && !ownEyes.refused;
+      /* Sliding and tumbling is seen from outside: through the eyes everything would spin. */
+      var eyes = !S.skid && (ownEyes.wanted || tight && !ownEyes.refused);
       /* A step through a gate or out for a moment does not flip the view. */
       ownEyes.wait = eyes === ownEyes.on ? 0 : ownEyes.wait + dt;
       if (ownEyes.wait > (ownEyes.wanted ? 0 : eyes ? 0.12 : 0.5)) {

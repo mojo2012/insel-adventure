@@ -52,7 +52,7 @@
     }
     /** Sleep is possible by day and night; first choose how long. */
     function openSleepMenu(spot) {
-      if (!spot || S.mode !== "playing" || S.sleeping || game.climbing.climb ||
+      if (!spot || S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid ||
           S.swimming || S.diving || angling.fishing.phase !== "idle" && angling.fishing.phase) return;
       menus.openChoiceMenu(spot, function (wrap) {
         $("pitTitle").textContent = "Wie lange möchtest du schlafen?";
@@ -135,7 +135,7 @@
       game.sky.updateSky();
     }
     function sleepAt(spot, plan) {
-      if (!spot || !plan || S.mode !== "playing" || S.sleeping || game.climbing.climb ||
+      if (!spot || !plan || S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid ||
           S.swimming || S.diving) return;
       /* Recompute from now: time kept running while the dialog was open. */
       plan = InselAdventure.SleepRules.plan(S, plan.id) || plan;
