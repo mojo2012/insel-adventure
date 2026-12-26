@@ -1113,6 +1113,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/claude-link.js` — `ClaudeLink`: in the debug mode the line to Claude on
   the same computer (`docs/claude-link.md`), and notes of errors and of what made a thing
 - `assets/js/claude-tools.js` — `ClaudeTools`: what Claude can see and do in the running game
+- `assets/js/world-edits.js` — `WorldEdits`: changes to a game from outside, live, with
+  a copy from before each one; what was taken away for good (`cleared` in the save)
 - `tools/claude-link.js` — the MCP server on the other end of that line
 - `assets/js/settings.js` — `GameSettings`: the rebindable actions with
   their labels and defaults, reserved keys, conflict swapping and

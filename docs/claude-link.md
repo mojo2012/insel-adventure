@@ -34,10 +34,26 @@ Browser es an. Sobald du selbst eine Taste drückst oder klickst, lässt Claude 
 | `game_press`, `game_look` | Tasten halten, umschauen |
 | `game_teleport` | an einen Ort springen, auch in Höhlen |
 | `game_set` | Uhrzeit, Wetter, Grafikqualität |
+| `game_change` | deine Welt ändern: Dinge und Werkzeug geben, Leben und Hunger füllen, Bäume, Steine und Gebautes wegräumen, Gebautes versetzen oder dazustellen |
+| `game_undo` | die letzte Änderung zurücknehmen oder zu einer Sicherung zurück |
 | `game_start`, `game_reload` | losspielen; speichern, geänderte Dateien laden und an derselben Stelle weitermachen |
 
-Ort, Uhrzeit und Tag landen dabei in deinem Spielstand. Die Welt selbst umbauen
-oder Dinge ins Inventar legen kann Claude noch nicht.
+Ort, Uhrzeit und Tag landen dabei in deinem Spielstand.
+
+## Die Welt ändern
+
+„Gib mir 20 Holz“, „der Baum vor mir soll weg“, „dreh das Haus ein Stück nach
+rechts“: Claude ändert das im laufenden Spiel und speichert es. Was weggeräumt
+ist, wächst nicht nach. Ein Haus nimmt mit, was darin steht.
+
+Vor jeder Änderung legt das Spiel eine Sicherung an (die letzten zehn, solange
+Platz ist). „Mach das rückgängig“ holt sie zurück. Dabei geht auch verloren, was
+du seither gespielt hast; nach mehr als fünf Minuten soll Claude dich deshalb
+vorher fragen. Der Stand von vor dem Zurückgehen bleibt ebenfalls gesichert.
+
+Das gilt nur für deinen Spielstand. Felsen, Höhlen, alte Orte und alles, was bei
+jedem falsch ist, gehört im Programm geändert – das kann Claude in derselben
+Sitzung auch. Mit anderen zusammen im Mehrspieler geht das Ändern nicht.
 
 ## How it works
 
@@ -53,6 +69,10 @@ asks for 127.0.0.1 (`Host`). The game answers the tools of
 `assets/js/claude-tools.js` and nothing else; no code is sent over the line.
 With several sessions of Claude, or several windows of the game, the one used last
 counts.
+
+`assets/js/world-edits.js` makes a change on the data of a save game and then loads
+that data into the running game, so a change can never look different after the
+next start. Trees and stones that are gone are in the save under `cleared`.
 
 A new tool needs an entry in `TOOLS` in both files and a check in
 `tools/smoke-claude.js`, which goes through all of them in the real game:

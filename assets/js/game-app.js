@@ -1317,6 +1317,7 @@ function loseGame(reason) {
 }
 
 function resetGame() {
+  worldEdits.resetCleared();
   climbing.climb = climbing.fallFrom = S.skid = null;
   menus.closeChoiceMenu();
   campfires.forEach(function (f) { scene.remove(f.group); });
@@ -1500,6 +1501,7 @@ function startGame() {
 }
 
 var saving = IA.SaveGame.create({
+  get worldEdits() { return worldEdits; },
   clamp, saveRepository, get existingSave() { return existingSave; }, set existingSave(value) { existingSave = value; }, config, terrain,
   waterDepthAt, groundH, scene, get trenchView() { return ground.trenchView; }, waterLook: waters.waterLook, hammerRocks: instancing.hammerRocks,
   updateHammerRock: instancing.updateHammerRock, writeEntry: instancing.writeEntry, updateChunkVisibility: instancing.updateChunkVisibility,
@@ -1979,14 +1981,21 @@ var session = IA.MultiplayerSession.create(THREE, {
   choiceMenuOpen: menus.choiceMenuOpen, findOpen: finds.findOpen,
   get openCabinet() { return storage.openCabinet; }
 });
+/* Changes from outside, with copies of the game from before. */
+var worldEdits = IA.WorldEdits.create({
+  S, treeRegistry: planting.treeRegistry, forestStreamer: forest.forestStreamer, boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual,
+  hammerRocks: instancing.hammerRocks, nodes: resources.nodes, setNodeScale: resources.setNodeScale, writeEntry: instancing.writeEntry,
+  standingHeight: home.standingHeight, groundH, waterDepthAt, waterLevelAt, saveGame: saving.saveGame, applySave: saving.applySave, resetGame,
+  refreshHUD: hud.refreshHUD, refreshToolBelt: bag.refreshToolBelt, refreshToolVisibility, toast: hud.toast, ITEMS: resources.ITEMS, TOOLS,
+  get climb() { return climbing.climb; }, get multiplayer() { return session.mp; }
+});
 /* For testing: Claude on the same computer can look on and play (docs/claude-link.md). */
 var beginning = true;   // until the start screen shows, or the game goes on by itself
 var claude = IA.ClaudeTools.create(THREE, {
-  S, scene, camera, renderer, atmosphere, terrain, places, sights: SIGHTS, treeRegistry: planting.treeRegistry, forestStreamer: forest.forestStreamer,
-  nodes: resources.nodes, boulders: stones.boulders, wildlife, everyBuilding, sky, boundCode, togglePerf, teleportTo, startGame, saveGame: saving.saveGame,
+  S, scene, camera, renderer, atmosphere, terrain, places, sights: SIGHTS, wildlife, sky, boundCode, togglePerf, teleportTo, startGame, saveGame: saving.saveGame,
   refreshHUD: hud.refreshHUD, groundH, waterDepthAt, rendererName, get perfMeter() { return perfMeter; }, get debug() { return gameSettings.debug; }, get beginning() { return beginning; },
   get climb() { return climbing.climb; }, get ownEyes() { return playerView.ownEyes; }, get playerAction() { return work.playerAction; },
-  get multiplayer() { return session.mp; }
+  get multiplayer() { return session.mp; }, worldEdits
 });
 /* ================= Main loop ================= */
 await loadStep(97, phrase("game.loadingSavedGame"));

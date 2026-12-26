@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Testen", title: "Claude kann deine Welt ändern",
+      text: "Mit Debug-Modus kann Claude auf demselben Computer jetzt auch etwas ändern, wenn du es darum bittest: Dinge geben, Bäume, Steine und Gebautes wegräumen, Häuser und Möbel versetzen oder drehen, Neues hinstellen. Du siehst es sofort, und es wird gespeichert. Vor jeder Änderung gibt es eine Sicherung, mit der sich alles zurücknehmen lässt.",
+      en: { title: "Claude can change your world",
+        text: "In debug mode, Claude on the same computer can now also change things when you ask for it: give you items, clear away trees, stones and buildings, move or turn houses and furniture, put up new things. You see it at once, and it is saved. Before every change a backup is made, so that everything can be undone." } },
     { tag: "Testen", title: "Claude kann mitschauen und mitspielen",
       text: "Mit Debug-Modus kann sich Claude auf demselben Computer in das laufende Spiel einklinken: das Bild und alle Werte sehen, Ruckler messen, gehen, an Orte springen, Uhrzeit und Wetter ändern. Unten links steht, wenn es dabei ist, und deine Tasten haben immer Vorrang. Die Anleitung liegt in docs/claude-link.md.",
       en: { title: "Claude can look on and play along",
