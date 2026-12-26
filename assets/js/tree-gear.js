@@ -114,7 +114,7 @@
     at() {
       var y = this.y + 0.1, p = this.parts.filter(function (q) { return q.y <= y; }).pop() || this.parts[0], k = Math.min(1, Math.max(0, (y - p.y) / (p.ty - p.y)));
       return { x: mix(p.x, p.tx, k), y: this.y, z: mix(p.z, p.tz, k), nx: Math.cos(p.a), nz: Math.sin(p.a),
-        lean: Math.atan2((p.x - p.tx) * Math.cos(p.a) + (p.z - p.tz) * Math.sin(p.a), p.ty - p.y), safe: true, kind: "ladder", radius: 0 };
+        lean: Math.atan2((p.x - p.tx) * Math.cos(p.a) + (p.z - p.tz) * Math.sin(p.a), p.ty - p.y), safe: true, grip: 1, kind: "ladder", radius: 0 };
     }
     move(up) {
       this.y += up;

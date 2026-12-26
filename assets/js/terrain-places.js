@@ -58,6 +58,14 @@
     return CLIFF.ledge + wave;
   }
 
+  /* The ship lost in the storm: rock (angle from the start, way out to sea), its
+     distance from the rock and its turn; ashore: way along the coast, size. */
+  var LOST = { turn: 0.17, out: 330, away: 45, yaw: -0.42, ashore: [[-140, "camp"], [-46, "few"], [70, "few"]] };
+  /* Circles [x, z, radius] kept free of plants and stones. */
+  var CAMP = [[-25, -31, 6], [-8, -16, 7], [3, -24, 4.5], [14, -20, 8], [27, -25, 5], [-17, -21, 4], [-13.5, -24, 3], [33, -20, 2]], FEW = [[0, -19, 4.5]];
+
+  var BALLOON = { at: [-29, 1007], out: 3.5 };
+
   class TerrainPlaces {
     constructor(model) {
       this.model = model;
@@ -120,7 +128,25 @@
         }
         self.add("relic", x, z, out, model.carvedHeightAt(x, z), { clear: RELIC_ROOM[d[2]], late: true, form: d[2] });
       });
+      this.shipwreck();
+      /* A balloon in an old oak, in the woods north of the start, open to the widest gap. */
+      p = model.place(BALLOON.at[0], BALLOON.at[1]);
+      this.add("balloon", p[0], p[1], BALLOON.out, model.carvedHeightAt(p[0], p[1]), { late: true, form: "balloon", spots: [[0, 0, 7], [0, 7, 5.5], [0, 15, 5], [0, 22, 4]] });
       for (i = 0; i < this.list.length; i++) this.list[i].id = this.list[i].kind + (this.find(this.list[i].kind).indexOf(this.list[i]) || "");
+    }
+    /**
+     * The "Albatros" on the lonely rock off the starting beach (see plan()
+     * in sea-rocks.js), and what the sea carried to the shore: most of it in one
+     * place, a few things nearer to the start to lead the way.
+     */
+    shipwreck() {
+      var self = this, model = this.model, start = Math.atan2(model.spawn.z, model.spawn.x), theta = start - LOST.turn, r = model.coastRadius(theta) + LOST.out;
+      var facing = Math.atan2(Math.cos(theta), Math.sin(theta)) + LOST.yaw, x = Math.cos(theta) * r, z = Math.sin(theta) * r;
+      this.add("capsized", x - Math.cos(facing) * LOST.away, z + Math.sin(facing) * LOST.away, facing, 0, { clear: 0, late: true });
+      LOST.ashore.forEach(function (d) {
+        var p = self.coastPoint({ theta: start, radius: model.coastRadius(start) }, d[0], 0);
+        self.add("flotsam", p.x, p.z, Math.atan2(Math.cos(p.theta), Math.sin(p.theta)), 1, { late: true, form: d[1], spots: d[1] === "camp" ? CAMP : FEW });
+      });
     }
     level(x, z, r) {
       var sum = 0;

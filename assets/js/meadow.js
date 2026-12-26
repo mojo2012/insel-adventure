@@ -297,6 +297,8 @@
         list.push({ x: c.x, z: c.z, r: half, covers: function (x, z) { return Math.abs(x - c.x) < half && Math.abs(z - c.z) < half; } });
       });
       if (game.parts) game.parts.footprints(function (x, z, covers) { list.push({ x: x, z: z, r: 2.4, covers: covers }); });
+      /* What lies about at a place is not to vanish under ferns. */
+      if (game.places) list = list.concat(game.places.glades);
       /* Nothing is left standing where a trench runs. */
       if (game.riverside.trenches.size) list.push({ x: 0, z: 0, r: 1e9, covers: function (x, z) { return game.riverside.trenches.depthAt(x, z) > 0.04; } });
       return list;
