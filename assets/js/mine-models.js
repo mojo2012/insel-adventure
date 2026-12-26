@@ -1,8 +1,8 @@
 /**
- * Insel Adventure - the great mine and the settlement its miners left.
+ * Insel Adventure - the settlement the miners of the great mine left.
  *
- * What stands in the galleries of "Sankt Barbara" and before its mouth: props,
- * rails, lorries, veins of ore; cabins, office, smithy, winding tower, engine
+ * What stands before the mouth of "Sankt Barbara" (the galleries are in
+ * assets/scenes/colliery.glb): rails, lorries, cabins, office, smithy, winding tower, engine
  * house, ore bunker and spoil heap. Drawn with a Kit (place-parts.js) in the
  * frame of the place, solid parts through site.solid(). Metres.
  */
@@ -15,12 +15,6 @@
 
   var PINE = [0.62, 0.52, 0.41], GREY = [0.56, 0.52, 0.46], DARK = [0.40, 0.33, 0.27], SOOT = [0.16, 0.14, 0.13], ROPE = [0.42, 0.34, 0.21];
   var IRON = [0.32, 0.21, 0.15], RAIL = [0.44, 0.29, 0.21], TIN = [0.42, 0.36, 0.32];
-  /* Tint of the lumps in a vein and the material they are drawn with. */
-  var ORES = {
-    coal: { mat: "clay2", tint: 0.045, size: 0.15 }, ironOre: { mat: "iron", tint: [0.40, 0.15, 0.08], size: 0.11 },
-    copperOre: { mat: "clay", tint: [0.09, 0.24, 0.17], size: 0.10 }, goldNugget: { mat: "gold", tint: [0.95, 0.66, 0.22], size: 0.07 },
-    quartz: { mat: "crystal", tint: [0.62, 0.60, 0.66], size: 0.16 }
-  };
 
   function frame(x, z, rot) {
     var c = Math.cos(rot), s = Math.sin(rot);
@@ -88,138 +82,6 @@
   function pickaxe(kit, F) {
     kit.of("wood").pole([F(0, 0, 0), F(0, 0.86, 0)], 0.022, 7, PINE);
     kit.of("iron").pole([F(-0.36, 0.72, 0), F(-0.16, 0.84, 0), F(0, 0.87, 0), F(0.16, 0.84, 0), F(0.36, 0.72, 0)], [0.006, 0.024, 0.034, 0.024, 0.006], 7, [0.42, 0.34, 0.29]);
-  }
-
-  /* ---------- Underground ---------- */
-  function furnish(kit, f, field) {
-    var wood = kit.of("wood"), iron = kit.of("iron"), r = kit.r, i, k, y;
-    /** Two props and a cap across a gallery, sagging or broken. */
-    function prop(x, z, half, h, rot, broken) {
-      var F = frame(x, z, rot), y = f(x, z);
-      [-1, 1].forEach(function (d) { wood.pole([F(half * d * 1.05, y - 0.12, 0), F(half * d * 0.90, y + h, 0)], [0.14, 0.12], 8, shade(GREY, r, 0.3)); });
-      if (broken) wood.beam(F(-half, y + h, 0), F(half * 0.35, y + h * 0.38, 0.2), 0.24, 0.22, DARK, 0.5);
-      else wood.pole([F(-half - 0.15, y + h + 0.10, 0), F(0, y + h + 0.05, 0), F(half + 0.15, y + h + 0.10, 0)], 0.14, 8, shade(GREY, r, 0.3));
-      /* Boards behind the props hold back loose stone. */
-      if (!broken && r() < 0.6) for (var side = -1; side <= 1; side += 2) for (var n = 0; n < 3; n++) if (r() < 0.7) wood.beam(F(side * half * 1.06, y + 0.5 + n * 0.75, -0.9), F(side * half * 1.04, y + 0.52 + n * 0.75, 0.9), 0.04, 0.20, shade(GREY, r, 0.4));
-    }
-    /* Portal of hewn stone with the name above it. */
-    for (var side = -1; side <= 1; side += 2) for (i = 0; i < 6; i++) kit.block(side * (2.42 + (i % 2) * 0.10), f(side * 2, 1.4) + 0.26 + i * 0.52, 1.25, 0.42 + (i % 2) * 0.10, 0.25, 0.55, 0, 0.05, { wild: 0.05 });
-    for (i = 0; i < 9; i++) { var a = Math.PI * (i + 0.5) / 9; kit.block(Math.cos(a) * 2.35, f(0, 1.4) + 3.10 + Math.sin(a) * 1.05, 1.25, 0.30, 0.40, 0.58, 0, 0.05, { wild: 0.04, tiltZ: a - Math.PI / 2, tone: i === 4 ? 1.15 : 1 }); }
-    wood.beam([-1.75, f(0, 2) + 4.95, 1.72], [1.75, f(0, 2) + 4.95, 1.72], 0.07, 0.62, [0.44, 0.36, 0.28]);
-    [-1.9, 1.9].forEach(function (x) { lantern(kit, x, f(0, 2) + 2.55, 1.98); iron.pole([[x, f(0, 2) + 2.97, 1.6], [x, f(0, 2) + 3.02, 1.98]], 0.012, 5, IRON); });
-
-    [-2.6, -5.6, -8.8, -12, -15.4, -19, -22.6, -26.4, -30.2].forEach(function (at, n) { prop(0, at, 1.72, 2.62, 0, n === 5); });
-    prop(0, -53.8, 1.85, 2.7, 0); prop(0, -57.4, 1.75, 2.6, 0); prop(-0.3, -61.2, 1.72, 2.55, 0.05); 
-    prop(-2.5, -73.4, 1.65, 2.45, 0.1); prop(-3.1, -78, 1.65, 2.45, 0.06); prop(-3.4, -82, 1.7, 2.5, 0.06);
-    prop(8.6 - 9 + 8.9, -45.3, 1.5, 2.4, 1.45); prop(12.6, -46, 1.45, 2.35, 1.4); prop(17.2, -48.2, 1.42, 2.3, 1.08); prop(21.4, -50.6, 1.4, 2.3, 1.06, true); prop(25.4, -56, 1.4, 2.25, 0.35);
-    prop(-9.6, -46.7, 1.5, 2.4, -1.3); prop(-13.8, -48, 1.45, 2.35, -1.32); prop(-18.4, -49.1, 1.45, 2.35, -1.34);
-    prop(-28.0, -57.4, 1.42, 2.25, 0.28); prop(-29.5, -62.6, 1.4, 2.2, 0.28, true); prop(-29.8, -68.6, 1.42, 2.25, -0.14);
-
-    function inside(z) { return z < 1.6; }
-    track(kit, Plan.main, function (x, z) { return field.probe(x, 1, z).floor + 0.03; }, inside, 0);
-    track(kit, Plan.sidings[1], f, inside, 0.05); track(kit, Plan.sidings[2], f, inside, 0.05);
-
-    /* Winding hall: great timber frame, the shaft, a workshop corner. */
-    var hy = f(0, -44);
-    [[-5.4, -40], [5.4, -40], [-5.4, -48.6], [5.4, -48.6]].forEach(function (p) {
-      wood.pole([[p[0], f(p[0], p[1]) - 0.1, p[1]], [p[0] * 0.95, hy + 5.4, p[1]]], [0.21, 0.18], 9, shade(GREY, r, 0.2));
-      field.obstacles.push([p[0], p[1], 0.24]);
-      wood.beam([p[0] * 0.95, hy + 4.2, p[1]], [p[0] * 0.62, hy + 5.35, p[1]], 0.16, 0.16, GREY);
-    });
-    [-40, -48.6].forEach(function (z) { wood.pole([[-6.4, hy + 5.5, z], [0, hy + 5.42, z], [6.4, hy + 5.5, z]], 0.21, 9, GREY); });
-    [-5.1, 5.1].forEach(function (x) { wood.pole([[x, hy + 5.85, -38.4], [x, hy + 5.85, -50.2]], 0.19, 9, GREY); });
-    /* Boarded shaft with a windlass above it. */
-    var sx = -4.0, sz = -40.2 - 2.6;
-    y = f(sx, sz);
-    kit.block(sx, y + 0.02, sz, 0.95, 0.03, 0.95, 0, 0.01, { mat: "rock", tone: 0.06 });
-    [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (d) { for (var n = 0; n < 2; n++) wood.beam([sx + d[0] * 1.08 - d[1] * 1.2, y + 0.16 + n * 0.28, sz + d[1] * 1.08 - d[0] * 1.2], [sx + d[0] * 1.08 + d[1] * 1.2, y + 0.16 + n * 0.28, sz + d[1] * 1.08 + d[0] * 1.2], 0.20, 0.26, DARK); });
-    [-1.02, 1.02].forEach(function (d) { wood.pole([[sx + d, y, sz], [sx + d, y + 1.62, sz]], 0.09, 7, GREY); });
-    wood.pole([[sx - 1.15, y + 1.55, sz], [sx + 1.15, y + 1.55, sz]], 0.14, 9, PINE);
-    for (i = 0; i < 9; i++) kit.of("clay").pole(Array.from({ length: 9 }, function (_, q) { var b = q / 8 * 6.283; return [sx - 0.36 + i * 0.09, y + 1.55 + Math.sin(b) * 0.16, sz + Math.cos(b) * 0.16]; }), 0.022, 4, ROPE);
-    kit.of("clay").pole([[sx + 0.1, y + 1.4, sz + 0.16], [sx + 0.1, y + 0.1, sz + 0.14]], 0.022, 5, ROPE);
-    iron.pole([[sx + 1.15, y + 1.55, sz], [sx + 1.32, y + 1.55, sz], [sx + 1.32, y + 1.12, sz], [sx + 1.55, y + 1.12, sz]], 0.022, 6, IRON);
-    field.obstacles.push([sx, sz, 1.25]);
-    /* Workbench, tools against the wall, crates and coils. */
-    var bx = 4.6, bz = -43.6;
-    y = f(bx, bz);
-    wood.beam([bx, y + 0.84, bz - 1.1], [bx, y + 0.84, bz + 1.1], 0.72, 0.07, PINE);
-    [[-0.28, -1], [0.28, -1], [-0.28, 1], [0.28, 1]].forEach(function (p) { wood.beam([bx + p[0], y - 0.05, bz + p[1]], [bx + p[0], y + 0.8, bz + p[1]], 0.09, 0.09, DARK); });
-    field.obstacles.push([bx, bz - 0.6, 0.55], [bx, bz + 0.6, 0.55]);
-    lantern(kit, bx + 0.1, y + 0.88, bz - 0.7);
-    kit.crate(6.2, f(6.2, -41.6), -41.6, 0.8, 0.3); kit.crate(6.5, f(6.5, -42.7), -42.7, 0.62, 0.9, true); kit.barrel(5.6, f(5.6, -39.0), -39.0, 0, 0); kit.barrel(6.4, f(6.4, -46.6), -46.6, 0, 1); kit.barrel(-6.2, f(-6.2, -46.8) + 0.3, -46.8, 1.5, 0.8, true);
-    field.obstacles.push([6.3, -42.1, 0.75], [5.6, -39.0, 0.42], [6.4, -46.6, 0.42]);
-    [[-1.7, -33.2, 0.10], [1.75, -9.8, -0.12], [27.4, -61.4, 0.2]].forEach(function (p) { var F = frame(p[0], p[1], 1.4), low = f(p[0], p[1]); pickaxe(kit, function (a, h, b) { var q = F(a, 0, b + h * p[2]); return [q[0], low + h, q[2]]; }); });
-    /* Spare timber along the wall. */
-    for (i = 0; i < 7; i++) wood.pole([[1.45 + (i % 3) * 0.22, f(1.4, -14) + 0.12 + Math.floor(i / 3) * 0.20, -11.2], [1.45 + (i % 3) * 0.22, f(1.4, -14) + 0.12 + Math.floor(i / 3) * 0.20, -14.2 + r() * 0.4]], 0.10, 7, shade(PINE, r, 0.4));
-
-    /* Stable of the pit ponies. */
-    [[-21.7, -52.4], [-24.0, -54.4]].forEach(function (p, n) {
-      y = f(p[0], p[1]);
-      for (var q = 0; q < 3; q++) wood.beam([p[0] - 1.45, y + 0.35 + q * 0.42, p[1] + 2.0], [p[0] - 1.45, y + 0.35 + q * 0.42, p[1]], 0.05, 0.20, shade(GREY, r, 0.3));
-      wood.pole([[p[0] - 1.45, y - 0.1, p[1] + 2.05], [p[0] - 1.45, y + 1.7, p[1] + 2.05]], 0.08, 7, DARK);
-      wood.beam([p[0] - 0.9, y + 0.62, p[1] - 0.25], [p[0] + 0.5, y + 0.62, p[1] - 0.25], 0.42, 0.05, DARK); wood.beam([p[0] - 0.9, y + 0.76, p[1] - 0.02], [p[0] + 0.5, y + 0.76, p[1] - 0.02], 0.05, 0.26, GREY);
-      for (q = 0; q < 34; q++) { var hx = p[0] + (r() - 0.5) * 2.4, hz = p[1] + 1.0 + (r() - 0.5) * 1.8, ha = r() * 3; kit.of("clay").pole([[hx, f(hx, hz) + 0.02 + r() * 0.05, hz], [hx + Math.cos(ha) * 0.34, f(hx, hz) + 0.05, hz + Math.sin(ha) * 0.34]], 0.007, 3, [0.62, 0.50, 0.24]); }
-      if (n) kit.of("leather").pole([[p[0] - 1.45, y + 1.45, p[1] + 2.0], [p[0] - 1.32, y + 1.1, p[1] + 2.08], [p[0] - 1.45, y + 0.82, p[1] + 2.05], [p[0] - 1.56, y + 1.1, p[1] + 2.08], [p[0] - 1.45, y + 1.45, p[1] + 2.0]], 0.045, 6, [1, 1, 1]);
-    });
-    kit.barrel(-29.0, f(-29.0, -49.2), -49.2, 0, 0);
-
-    /* The drowned level: a pump, its pipe goes down into the water. */
-    var px = -25.2, pz = -76.6;
-    y = f(px, pz);
-    kit.block(px, y + 0.12, pz, 0.55, 0.16, 0.40, 0.3, 0.04, { wild: 0.05 });
-    iron.pole([[px, y + 0.2, pz], [px, y + 1.25, pz]], [0.13, 0.11], 10, [0.24, 0.33, 0.28]); iron.pole([[px - 0.1, y + 1.05, pz], [px - 0.45, y + 1.0, pz - 0.1], [px - 0.5, y + 0.85, pz - 0.1]], 0.05, 7, [0.24, 0.33, 0.28]);
-    iron.pole([[px, y + 1.25, pz], [px, y + 1.5, pz]], 0.02, 6, IRON); iron.pole([[px - 0.2, y + 1.52, pz], [px + 0.5, y + 1.48, pz + 0.05], [px + 0.95, y + 1.0, pz + 0.1]], 0.024, 6, IRON);
-    iron.pole([[px, y + 0.3, pz - 0.1], [px - 0.6, y + 0.12, pz - 1.4], [px - 1.4, y - 0.9, pz - 3.4]], 0.06, 7, IRON);
-    field.obstacles.push([px, pz, 0.45]);
-    [[-31.4, -77.0, 0.8], [-27.2, -83.2, -0.3], [-30.4, -84.0, 1.2]].forEach(function (p) { wood.beam([p[0], -3.95, p[1]], [p[0] + Math.cos(p[2]) * 1.6, -3.80, p[1] + Math.sin(p[2]) * 1.6], 0.24, 0.10, DARK, 0.3); });
-
-    /* The stope in the east: ladder, planks, broken ore. */
-    y = f(31.5, -69.0);
-    [-0.25, 0.25].forEach(function (d) { wood.beam([31.2 + d, y, -68.2], [31.5 + d, y + 3.3, -69.6], 0.07, 0.07, GREY); });
-    for (i = 0; i < 9; i++) wood.beam([31.0 + i * 0.033, y + 0.3 + i * 0.33, -68.3 - i * 0.14], [31.5 + i * 0.033, y + 0.3 + i * 0.33, -68.3 - i * 0.14], 0.05, 0.04, GREY);
-    parked(kit, Plan.sidings[1], Plan.sidings[1].length - 0.9, f, "coal", function (x, z) { field.obstacles.push([x, z, 0.85]); });
-    parked(kit, Plan.sidings[2], Plan.sidings[2].length - 1.0, f, null, function (x, z) { field.obstacles.push([x, z, 0.85]); });
-
-    /* The deep chamber: what the mountain had kept to itself. */
-    [[-9.2, -91.0, 1.3, 0], [-8.6, -95.0, 1.7, 1], [-0.4, -96.6, 1.5, 0], [1.4, -90.6, 1.2, 2], [-5.8, -97.6, 1.1, 2], [0.8, -87.8, 0.8, 1], [-8.4, -88.0, 0.9, 2]].forEach(function (p) {
-      var tint = [[0.46, 0.34, 0.58], [0.34, 0.44, 0.60], [0.58, 0.42, 0.50]][p[3]];
-      for (k = 0; k < 2; k++) kit.crystal(p[0] + (r() - 0.5) * 0.7, f(p[0], p[1]) - 0.05, p[1] + (r() - 0.5) * 0.7, p[2] * (1 - k * 0.35), "quartz", tint);
-      field.obstacles.push([p[0], p[1], 0.5]);
-    });
-    for (i = 0; i < 9; i++) { var ca = i * 0.7, cx = -4 + Math.cos(ca) * 3.6, cz = -92.6 + Math.sin(ca) * 3.4, up = f(cx, cz) + 2; while (field.wallLocal(cx, up, cz) < 0 && up < 9) up += 0.1; kit.dripstone(cx, up + 0.1, cz, 0.16 + r() * 0.12, -0.7 - r() * 1.3); }
-
-    /* Stones that came down, everywhere a few. */
-    [[0, -24, 1.4, 9], [0, -44, 6.6, 26], [0, -61, 1.4, 14], [14, -47, 5, 9], [29, -66, 3.8, 30], [-29.6, -63, 1.2, 10], [-28, -76, 3.6, 14], [-3, -80, 1.5, 10], [-4, -92, 4.6, 18]].forEach(function (p) {
-      for (i = 0; i < p[3]; i++) { var q = r() * 6.28, d = Math.sqrt(r()) * p[2], s = 0.05 + r() * r() * 0.26, x = p[0] + Math.cos(q) * d, zz = p[1] + Math.sin(q) * d; kit.block(x, f(x, zz) + s * 0.4, zz, s, s * 0.7, s * 0.85, r() * 3, s * 0.3, { mat: "rock", wild: 0.7, tone: 0.9 }); }
-    });
-  }
-
-  /** The point of the wall a vein sits on, at breast height: { x, y, z } and the way it looks. */
-  function veinSpot(field, vein) {
-    var l = Math.hypot(vein.dx, vein.dz), dx = vein.dx / l, dz = vein.dz / l, x = vein.x, z = vein.z, y = field.floorLocal(x, z) + 1.3;
-    for (var i = 0; i < 200 && field.wallLocal(x, y, z) < 0; i++) { x += dx * 0.06; z += dz * 0.06; }
-    return { x: x, y: y, z: z, nx: -dx, nz: -dz };
-  }
-  function drawVein(kit, field, vein, spot) {
-    var ore = ORES[vein.type], r = kit.r, ax = spot.nz, az = -spot.nx, n = vein.type === "goldNugget" ? 34 : 60;
-    for (var i = 0; i < n; i++) {
-      /* A band rising to one side. */
-      var t = r() * 2 - 1, x = spot.x + ax * t * 1.5 + spot.nx, z = spot.z + az * t * 1.5 + spot.nz, y = spot.y + t * 0.55 + (r() - 0.5) * 0.55 * (1.2 - Math.abs(t)), s = ore.size * (0.5 + r() * 0.8);
-      for (var k = 0; k < 60 && field.wallLocal(x, y, z) < 0; k++) { x -= spot.nx * 0.05; z -= spot.nz * 0.05; }
-      if (y < field.floorLocal(x, z) + 0.15) continue;
-      if (ore.mat === "crystal") { if (i % 3 === 0) kit.of("quartz").pole([[x - spot.nx * 0.05, y, z - spot.nz * 0.05], [x + (spot.nx + (r() - 0.5) * 0.9) * s * 1.6, y + (r() - 0.3) * s, z + (spot.nz + (r() - 0.5) * 0.9) * s * 1.6]], [s * 0.35, 0.01], 6, ore.tint); }
-      else if (ore.mat === "gold" || ore.mat === "clay2") kit.block(x, y, z, s, s * 0.7, s, r() * 3, s * 0.3, { mat: ore.mat, wild: 0.7, tone: ore.mat === "gold" ? 1 : ore.tint });
-      else kit.of(ore.mat).pole([[x - ax * s * 1.5, y - s * (0.7 + r() * 0.5), z - az * s * 1.5], [x - ax * s * 0.4, y - s * 0.2, z - az * s * 0.4], [x + ax * s * 0.5, y + s * 0.3, z + az * s * 0.5], [x + ax * s * 1.7, y + s * (0.5 + r() * 0.6), z + az * s * 1.7]], [0.01, s * (0.4 + r() * 0.3), s * (0.3 + r() * 0.4), 0.01], 4, shade(ore.tint, r, 0.5));
-    }
-  }
-  /** Rock and splintered props that block the way to the deep chamber. */
-  function drawFall(kit, f) {
-    var fall = Plan.FALL, r = kit.r, wood = kit.of("wood"), i;
-    for (i = 0; i < 90; i++) {
-      var d = (r() - 0.5) * 2, x = fall.x + (r() - 0.5) * 4.2 - d * 0.35, z = fall.z + d * 2.6, s = 0.20 + r() * 0.42, high = 2.9 * (1 - Math.abs(d) * 0.75);
-      kit.block(x, f(x, z) + r() * high, z, s, s * 0.75, s * 0.85, r() * 3, s * 0.25, { mat: "rock", wild: 0.7 });
-    }
-    [[-1.6, 1.6, 0.9, 2.2, 1.6], [0.6, 2.2, -0.8, 0.4, 2.3], [-0.4, 2.7, 0.8, 1.5, 0.8]].forEach(function (p) { wood.beam([fall.x + p[0], f(fall.x, fall.z) + 0.2, fall.z + p[1]], [fall.x + p[2], f(fall.x, fall.z) + p[3], fall.z + p[4] - 1.2], 0.22, 0.22, DARK, 0.5); });
   }
 
   /* ---------- The settlement ---------- */
@@ -551,6 +413,6 @@
     }
   }
 
-  InselAdventure.MineModels = { furnish: furnish, settlement: settlement, lorry: lorry, veinSpot: veinSpot, drawVein: drawVein, drawFall: drawFall, pickaxe: pickaxe };
+  InselAdventure.MineModels = { settlement: settlement, lorry: lorry, pickaxe: pickaxe };
   InselAdventure.SiteModels.settlement = settlement;
 })(typeof window !== "undefined" ? window : globalThis);

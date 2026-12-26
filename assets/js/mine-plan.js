@@ -1,8 +1,8 @@
 /**
  * Insel Adventure - the great mine "Sankt Barbara" as plain numbers.
  *
- * Where the galleries, the rails, the veins of ore and the fall of rock are,
- * and how a lorry rolls. The models (mine-models.js), the ride (mine-cart.js)
+ * Where the galleries and the rails are, and how a lorry rolls; what stands in
+ * it, with the veins and the fall of rock, is in assets/scenes/colliery.glb. The models (mine-models.js), the ride (mine-cart.js)
  * and the pickaxe work (rock-work.js) all read it from here. Metres in the
  * frame of the mine: x to the side, z out of the mountain, the mouth at z = 0.
  * No DOM, no Three.js.
@@ -36,18 +36,8 @@
     [[-37, 0], [-42.6, 5], [-45.2, 9.5], [-46.6, 14], [-49.4, 19.2], [-52.2, 23.8], [-63, 28.6]],
     [[-38, 0], [-44.6, -5.6], [-48, -14], [-50.4, -23.6]]
   ];
-  /* The gallery behind the winding hall came down. */
-  var FALL = { x: -1.5, z: -68, r: 2.7, hits: 9, reach: 4.4 };
-
-  /* Veins: from this point in this direction the wall carries ore. */
-  var VEINS = [
-    { type: "coal", x: 27, z: -66, dx: -0.55, dz: -0.84 }, { type: "coal", x: 30, z: -66, dx: 0.35, dz: -0.94 },
-    { type: "ironOre", x: 30, z: -65, dx: 1, dz: 0.1 }, { type: "ironOre", x: 28, z: -65, dx: -1, dz: 0.25 },
-    { type: "ironOre", x: 3, z: -45, dx: 0.8, dz: -0.6 }, { type: "copperOre", x: -3, z: -45, dx: -0.75, dz: -0.66 },
-    { type: "copperOre", x: -28, z: -79, dx: -1, dz: 0.2 },
-    { type: "copperOre", x: -4, z: -92, dx: -1, dz: 0.15 }, { type: "goldNugget", x: -4, z: -93, dx: -0.3, dz: -0.95 },
-    { type: "quartz", x: -4, z: -92, dx: 0.7, dz: -0.7 }, { type: "ironOre", x: -4, z: -91, dx: 1, dz: 0.2 }
-  ];
+  /* The gallery behind the winding hall came down: blows to clear it, and from how far. */
+  var FALL = { hits: 9, reach: 4.4 };
 
   /**
    * What one blow of the pickaxe brings: mostly the ore, always a chance of
@@ -112,6 +102,6 @@
     return hit;
   }
 
-  InselAdventure.MinePlan = { PLAN: PLAN, FALL: FALL, VEINS: VEINS, Rails: Rails, main: main, sidings: sidings, yieldOf: yieldOf, roll: roll, START: main.nearest(0, 17) };
+  InselAdventure.MinePlan = { PLAN: PLAN, FALL: FALL, Rails: Rails, main: main, sidings: sidings, yieldOf: yieldOf, roll: roll, START: main.nearest(0, 17) };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.MinePlan;
 })(typeof globalThis !== "undefined" ? globalThis : this);

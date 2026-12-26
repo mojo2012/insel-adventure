@@ -249,28 +249,6 @@
     this.block(x, y + 0.01, z, radius * 0.8, 0.03, radius * 0.8, 0.4, 0.02, { mat: "rock", tone: 0.18 });
     for (i = 0; i < 4; i++) { a = r() * 6.3; this.of("wood").beam([x - Math.cos(a) * 0.3, y + 0.07, z - Math.sin(a) * 0.3], [x + Math.cos(a) * 0.3, y + 0.11, z + Math.sin(a) * 0.3], 0.07, 0.07, [0.10, 0.09, 0.08], 0.1); }
   };
-  /** Dripstone: a lumpy cone from its foot to the tip (down with height < 0). */
-  Kit.prototype.dripstone = function (x, y, z, radius, height) {
-    var out = this.part("rock"), n = 9, m = 7, at = out.pos.length / 3, r = this.r, s = r() * 9;
-    for (var i = 0; i <= m; i++) for (var k = 0; k <= n; k++) {
-      var f = i / m, a = k / n * 6.2832, w = radius * (Math.pow(1 - f, 0.75) * (1 + 0.18 * Math.sin(f * 21 + s)) + 0.04) * (1 + 0.14 * Math.sin(a * 3 + s + f * 4));
-      out.pos.push(x + Math.cos(a) * w, y + f * height, z + Math.sin(a) * w);
-      out.nor.push(Math.cos(a) * 0.95, 0.3 * Math.sign(height), Math.sin(a) * 0.95);
-      out.uv.push(0, 0); out.col.push(1.25 - f * 0.1, 1.15, 0.95);
-      if (i < m && k < n) {
-        var o = at + i * (n + 1) + k, q = o + n + 1;
-        if (height > 0) out.idx.push(o, q, o + 1, o + 1, q, q + 1); else out.idx.push(o, o + 1, q, o + 1, q + 1, q);
-      }
-    }
-  };
-  /** Quartz crystals. */
-  Kit.prototype.crystal = function (x, y, z, size, mat, tint) {
-    var b = this.of(mat), r = this.r;
-    for (var i = 0; i < 5; i++) {
-      var a = r() * 6.28, lean = 0.15 + r() * 0.55, h = size * (0.5 + r() * 0.7), w = size * (0.09 + r() * 0.07), dx = Math.cos(a) * lean, dz = Math.sin(a) * lean;
-      b.pole([[x, y - 0.1, z], [x + dx * h * 0.8, y + h * 0.8, z + dz * h * 0.8], [x + dx * h, y + h, z + dz * h]], [w, w, 0.004], 6, tint);
-    }
-  };
   /** Leafy growth: position, size. Drawn as instances of the shared shrub. */
   Kit.prototype.shrub = function (x, y, z, s, tint) { this.leaves.push([x, y, z, s, tint || 0xc2e2a4]); };
   /** Vine hanging down a wall: start point, length, wall direction. */

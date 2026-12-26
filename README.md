@@ -1004,10 +1004,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/site-clearing.js` — `SiteClearing`: takes trees, stones and
   gatherables off places that came to the island late, after planting, so
   saved games keep their numbers
-- `assets/js/mine-plan.js` — `MinePlan`: galleries, rails, veins and the fall
-  of rock of the great mine as numbers, and how a lorry rolls
-- `assets/js/mine-models.js` — `MineModels`: what stands in the great mine and
-  the settlement of its miners
+- `assets/js/mine-plan.js` — `MinePlan`: galleries and rails of the great mine
+  as numbers, how a lorry rolls and what the pickaxe brings
+- `assets/js/mine-models.js` — `MineModels`: the settlement the miners of the great
+  mine left
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
 - `assets/js/stone-figures.js` — `StoneFigures`: statues of the people of the
   sun, sculpted from distance fields
