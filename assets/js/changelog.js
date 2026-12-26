@@ -13,12 +13,14 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Testen", title: "Zu Koordinaten springen",
+      text: "Auf der großen Karte (M) steht oben links das Feld „Ort“. Schreib zwei Zahlen hinein, zum Beispiel 979 / −183, und mit Enter oder „Hin“ stehst du dort. Im leeren Feld siehst du, wo du gerade bist." },
     { tag: "Testen", title: "Leistungsanzeige mit Umschalt + P",
       text: "Umschalt + P blendet mitten im Spiel eine Tafel mit Bildrate und Rechenzeit ein und wieder aus. Mit P misst du dort, was am meisten Zeit kostet." },
     { tag: "Neu", title: "WebGL oder WebGPU",
       text: "In den Einstellungen kannst du unter „Grafik“ zwischen WebGL und dem neuen WebGPU wählen. Das Spiel speichert, lädt neu und geht an derselben Stelle weiter. WebGPU ist noch im Test: Nimm, was bei dir flüssiger läuft." },
-    { tag: "Behoben", title: "Kein endloser Sturz im Fels",
-      text: "Wer beim Klettern abrutscht und in einer steilen Rinne oder an einem Felsblock hängen bleibt, fängt sich jetzt wieder und kann weitergehen." },
+    { tag: "Behoben", title: "Der Ladebalken bleibt an seinem Platz",
+      text: "Beim Aufbau der Insel flackert der Ladebalken nicht mehr und rutscht auch nicht mehr nach unten: Schritt, Balken und Prozentzahl haben jetzt feste Plätze auf der Karte, egal wie lang der Schritttext ist." },
     { tag: "Behoben", title: "Freier Weg über die Felsen",
       text: "Zwischen Felsblöcken wirst du nicht mehr zurückgeworfen: Ein Block hält dich auf, stößt dich aber nie weg. Außerdem wachsen keine Büsche und Farne mehr durch den Stein." },
     { tag: "Verbessert", title: "Der Ballon im Wind",

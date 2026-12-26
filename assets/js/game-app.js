@@ -1482,8 +1482,13 @@ var leavingPage = false;   // blocks the unload autosave after a restart
  * happens and nothing is said.
  */
 function teleportToWaypoint() {
-  if (S.mode !== "playing" || S.sleeping || !S.waypoint) return false;
-  var wp = IA.MapRules.normalizeWaypoint(S.waypoint, minimap.MAP_RANGE);
+  if (!S.waypoint) return false;
+  return teleportTo(S.waypoint, "Zum roten Kreuz");
+}
+/** The same to any place { x, z }; where: how the message begins. */
+function teleportTo(place, where) {
+  if (S.mode !== "playing" || S.sleeping) return false;
+  var wp = IA.MapRules.normalizeWaypoint(place, minimap.MAP_RANGE);
   if (!wp) return false;
   if (hunting) hunting.cancelAim(true);
   angling.endFishing();
@@ -1518,8 +1523,8 @@ function teleportToWaypoint() {
   hud.refreshHUD();
   saving.saveGame("action");
   hud.toast(landing.swimming
-    ? "Zum roten Kreuz transportiert — du schwimmst dort."
-    : "Zum roten Kreuz transportiert.");
+    ? where + " transportiert — du schwimmst dort."
+    : where + " transportiert.");
   return true;
 }
 function startGame() {
@@ -1605,7 +1610,7 @@ var input = IA.PlayerInput.create({
   pickBuildEntry: buildMenu.pickBuildEntry, runBuildEntry: buildMenu.runBuildEntry, get siting() { return building.siting; },
   stopPlacing: building.stopPlacing, takeTool: building.takeTool, drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap,
   zoomMap: minimap.zoomMap, get minimap() { return minimap; }, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick,
-  teleportToWaypoint,
+  teleportToWaypoint, teleportTo,
   refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing, canBowAim: hunting.canBowAim,
   startBowDraw: hunting.startBowDraw, cancelBowDraw: hunting.cancelBowDraw, releaseBowDraw: hunting.releaseBowDraw,
   canAim: hunting.canAim, startAim: hunting.startAim, cancelAim: hunting.cancelAim, releaseAim: hunting.releaseAim, releaseClick: hunting.releaseClick, eat: gathering.eat,

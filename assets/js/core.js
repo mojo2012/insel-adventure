@@ -2049,6 +2049,14 @@
       return { x: MathUtils.clamp(x, -lim, lim),
                z: MathUtils.clamp(z, -lim, lim) };
     }
+    /** The place in a text like "979 / -183", as the performance plate writes it, or null. */
+    static parsePlace(text) {
+      var found = String(text || "").replace(/[\u2212\u2013]/g, "-").match(/-?\d+(?:\.\d+)?/g);
+      return found && found.length > 1 ? { x: Number(found[0]), z: Number(found[1]) } : null;
+    }
+    static placeText(place) {
+      return (Math.round(place.x) + " / " + Math.round(place.z)).replace(/-/g, "\u2212");
+    }
     static distance(from, to) {
       return Math.hypot(to.x - from.x, to.z - from.z);
     }

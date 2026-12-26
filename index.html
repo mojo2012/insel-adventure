@@ -6,6 +6,9 @@
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
 <title>Insel Adventure</title>
+<link rel="preload" as="image" href="assets/ui/planks.webp" fetchpriority="high" />
+<link rel="preload" as="image" href="assets/ui/map.webp" fetchpriority="high" />
+<link rel="preload" as="image" href="assets/ui/map-wear.webp" fetchpriority="high" />
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2e3d; }
@@ -673,6 +676,9 @@
   <button class="mapBtn" id="btnMapOut" type="button" aria-label="Karte weiter weg">−</button>
   <button class="mapBtn" id="btnWaypointGo" type="button" hidden>Zum Kreuz</button>
   <button class="mapBtn" id="btnWaypointClear" type="button" hidden>Wegpunkt löschen</button>
+  <form id="mapJump" autocomplete="off">
+    <label for="mapPlace">Ort</label><input id="mapPlace" type="text" maxlength="60" enterkeyhint="go" spellcheck="false"><button type="submit">Hin</button>
+  </form>
 </div>
 <div id="waypointHud" class="plate" aria-live="polite"><span id="waypointArrow" aria-hidden="true">↑</span><span id="waypointText"></span></div>
 
@@ -917,7 +923,7 @@
         <div><span class="key" data-bind="toolCycle">Q</span> Hacke wählen: mit <span class="key" data-bind="interact">E</span> ein Feld umackern, nochmal <span class="key" data-bind="interact">E</span> sät ein Korn; <span class="key" data-bind="toolCycle">Q</span> Sense wählen: reifes Getreide ernten und hohes Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
         <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key" data-bind="interact">E</span> setzt das Teil, <span class="key" data-bind="drink">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key" data-bind="interact">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
         <div><span class="key" data-bind="logbook">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
-        <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Zum Testen bringt dich <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts</div>
+        <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Zum Testen bringt dich <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Im Feld „Ort“ springst du mit zwei Zahlen wie 979 / −183 direkt dorthin</div>
         <div class="wide"><span class="key">Umschalt + P</span> Leistungsanzeige ein / aus, <span class="key">P</span> misst dann, was am meisten Zeit kostet</div>
         <div><span class="key">?</span> diese Hilfe öffnen / schließen</div>
         <div><span class="key">⚙</span> Einstellungen oben rechts: Grafikqualität, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)</div>

@@ -11,7 +11,7 @@
     var {
       holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
       TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
-      costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint,
+      costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint, teleportTo,
       refreshHUD, bowAim, bowDrawing, cancelBowDraw,
       canAim, startAim, releaseClick, workAct, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
       MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, togglePerf, openRestartDialog,
@@ -500,7 +500,7 @@
     $("btnBuildClose").addEventListener("click", function () { toggleBuild(false); });
     $("btnStorageClose").addEventListener("click", function () { closeStorage(); });
     $("minimap").addEventListener("click", function (e) {
-      if (e.target.closest(".mapBtn")) return;
+      if (e.target.closest(".mapBtn, #mapJump")) return;
       if (game.minimap.mapDragged) { game.minimap.mapDragged = false; return; }
       mapClick(e);
     });
@@ -515,6 +515,15 @@
       e.stopPropagation();
       teleportToWaypoint();
     });
+    /* Any place by its numbers. */
+    $("mapJump").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var place = InselAdventure.MapRules.parsePlace($("mapPlace").value);
+      if (!place) { toast("Schreib zwei Zahlen, zum Beispiel 979 / −183."); return; }
+      $("mapPlace").blur();   // the keys belong to the game again
+      teleportTo(place, "Nach " + InselAdventure.MapRules.placeText(place));
+    });
+    $("mapPlace").addEventListener("keydown", function (e) { if (e.key === "Escape") this.blur(); });
     $("btnWaypointClear").addEventListener("click", function (e) {
       e.stopPropagation();
       setWaypoint(null);

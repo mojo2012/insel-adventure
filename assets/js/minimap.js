@@ -210,6 +210,7 @@
       $("mapLabel").textContent = mapHint();
       $("btnWaypointClear").hidden = !S.waypoint;
       $("btnWaypointGo").hidden = !S.waypoint;
+      $("mapPlace").placeholder = InselAdventure.MapRules.placeText({ x: S.px, z: S.pz });
     }
     function toggleMap(force) {
       InselAdventure.Tips.hide();
