@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Verbessert", title: "Weniger Arbeit pro Bild",
+      text: "Das Spiel rechnet in jedem Bild nur noch mit dem Teil der Insel, der auch gezeichnet wird. Das entlastet den Prozessor, mit WebGL und mit WebGPU." },
     { tag: "Testen", title: "Zu Koordinaten springen",
       text: "Auf der großen Karte (M) steht oben links das Feld „Ort“. Schreib zwei Zahlen hinein, zum Beispiel 979 / −183, und mit Enter oder „Hin“ stehst du dort. Im leeren Feld siehst du, wo du gerade bist." },
     { tag: "Testen", title: "Leistungsanzeige mit Umschalt + P",

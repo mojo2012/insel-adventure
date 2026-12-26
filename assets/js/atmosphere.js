@@ -432,6 +432,8 @@
   /* On the lowest level distance ends here in a veil of haze, and nothing beyond is drawn. */
   var VEIL_SIGHT = 850;
 
+  function isVisible(object) { return object.visible; }
+
   /**
    * options: { quality: "low"|"medium"|"high", fixedQuality, radius }.
    * A FrameGovernor lowers the resolution when frames stay slow, and with fixedQuality false the level too.
@@ -751,14 +753,19 @@
       return Math.min(veil, FOG_SIGHT / atmos[3] * Math.exp(Math.max(0, camera.position.y) / atmos[11] / 1.3));
     }
     render(camera) {
-      var far = camera.far;
+      var far = camera.far, all = this.scene.children;
       this.updateShadow();
-      this.order.update(this.scene.children, camera.position);
       camera.far = Math.min(far, this.sightRange(camera));
       if (camera.far !== far) camera.updateProjectionMatrix();
       this.sky.visible = !this.sheltered && camera.far !== DIVE_SIGHT;
-      if (this.gpu) this.updateGpu(camera);
-      this.renderPasses(camera);
+      /* Most of the island is hidden: for this picture the scene holds only the rest,
+         or every step would go through all of it, down to the last matrix. */
+      this.scene.children = all.filter(isVisible);
+      try {
+        this.order.update(this.scene.children, camera.position);
+        if (this.gpu) this.updateGpu(camera);
+        this.renderPasses(camera);
+      } finally { this.scene.children = all; }
       if (this.gpu && this.targets) this.culling.after(camera, this.targets.scene.depthTexture, this.draw.bind(this));
       if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     }

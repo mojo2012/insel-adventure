@@ -99,6 +99,14 @@ translated ground shader has the same branches as the GLSL and no texture reads
 moved out of them. The rest is not explained, and software says
 little about a real graphics card.
 
+Processor time of a picture on the mountain at 978 / -183, high, without
+handing anything to the card: 16.4 ms before, 7.8 ms since the scene holds only
+visible things while it is drawn (`Atmosphere.render`). 18,619 objects were gone
+through, 1,517 of them visible. On a real card, before that change: 10.7 ms for
+drawing with WebGPU, 5.6 ms with WebGL, 60 against 54 pictures per second with
+23 % more pixels. Next: about 170 of the draw calls are parts of trees that
+differ in 11 to 17 materials only and could become one call per kind.
+
 ## Three.js
 
 `assets/three.webgpu.min.js` is built from `tools/three-webgpu/entry.js`, with
