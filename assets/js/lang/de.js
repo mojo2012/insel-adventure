@@ -2286,6 +2286,20 @@
         blizzard: "Schneesturm",
         snowfall: "Schneefall"
       },
+      compass: {
+        north: "N",
+        northeast: "NO",
+        east: "O",
+        southeast: "SO",
+        south: "S",
+        southwest: "SW",
+        west: "W",
+        northwest: "NW"
+      },
+      mineSigns: {
+        office: "GRUBENKONTOR",
+        entrance: "GRUBE ST. BARBARA"
+      },
       page: {
         chatHistory: "Chatverlauf",
         chatMessage: "Chatnachricht",

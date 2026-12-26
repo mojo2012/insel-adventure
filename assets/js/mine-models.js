@@ -10,6 +10,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, Plan = InselAdventure.MinePlan;
 
   var PINE = [0.62, 0.52, 0.41], GREY = [0.56, 0.52, 0.46], DARK = [0.40, 0.33, 0.27], SOOT = [0.16, 0.14, 0.13], ROPE = [0.42, 0.34, 0.21];
@@ -462,7 +463,7 @@
     [-1.95, -0.05].forEach(function (a) { wood.beam(c.F(a, c.floor, -2.55), c.F(a, c.floor + 2.05, -2.55), 0.05, 0.30, DARK); }); c.solid(-1.0, -2.55, 1.0, 0.2, c.floor, c.floor + 2);
     p = c.F(3.2, 0, -2.2); kit.block(p[0], c.floor + 0.42, p[2], 0.36, 0.42, 0.34, 0, 0.03, { mat: "iron2" in kit.mats ? "iron2" : "rock", tone: 0.35 });
     spot("payroll", c.F, 1.2, c.floor + 0.80, -1.45); spot("mineplan", c.F, 2.1, c.floor + 0.80, -1.3); spot("carbide", c.F, 1.65, c.floor + 0.79, -1.6);
-    site.signs.push({ text: "GRUBENKONTOR", at: c.F(0, c.floor + 2.62, 4.42), rot: -W, w: 2.4, h: 0.34, dark: true });
+    site.signs.push({ text: phrase("mineSigns.office"), at: c.F(0, c.floor + 2.62, 4.42), rot: -W, w: 2.4, h: 0.34, dark: true });
     wood.beam(c.F(-1.3, c.floor + 2.62, 4.38), c.F(1.3, c.floor + 2.62, 4.38), 0.05, 0.42, [0.70, 0.62, 0.48]);
 
     /* ---------- Smithy: a roof on posts ---------- */
@@ -541,7 +542,7 @@
     [[14.6, 62.0, 0.4], [-20.6, 41.2, 0.4], [-12.4, 80, 0.55], [-13.4, 80.6, 0.5], [5.6, 14.6, 0.5]].forEach(function (q) { site.solid(q[0], q[1], q[2], q[2], 0, g(q[0], q[1]) - 0.2, g(q[0], q[1]) + 0.8); });
     /* Signpost by the way in. */
     y = g(-15.5, 95); wood.pole([[-15.5, y - 0.3, 95], [-15.45, y + 2.3, 95]], 0.09, 7, DARK); wood.beam([-17.0, y + 1.9, 95.10], [-14.1, y + 1.95, 95.10], 0.05, 0.42, [0.66, 0.57, 0.44]); site.solid(-15.5, 95, 0.12, 0.12, 0, y - 0.3, y + 2.3);
-    site.signs.push({ text: "GRUBE ST. BARBARA", at: [-15.55, y + 1.925, 95.135], rot: 0, w: 2.7, h: 0.34, dark: true });
+    site.signs.push({ text: phrase("mineSigns.entrance"), at: [-15.55, y + 1.925, 95.135], rot: 0, w: 2.7, h: 0.34, dark: true });
     /* Bushes and weeds between it all. */
     for (i = 0; i < 95; i++) {
       X = (r() - 0.5) * 66; Z = 16 + r() * 82; var bs = 0.18 + r() * r() * 0.55;

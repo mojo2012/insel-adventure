@@ -69,7 +69,7 @@ test("no text is written into the code or the page", () => {
   assert.doesNotMatch(page, /[äöüßÄÖÜ„]/);
 });
 /* Not shown to anybody: names that shape the rivers, keys of old saves, letters of a pattern. */
-const ALLOWED = { "core.js": /^(ß|groß)$/, "mine-models.js": /^GRUBE ST\. BARBARA$/, "terrain-model.js": /bach|fluss|strom|arm|quell|rinn/i, "logbook-panel.js": /^(der|die|das|ein|eine) / };
+const ALLOWED = { "core.js": /^(ß|groß)$/, "terrain-model.js": /bach|fluss|strom|arm|quell|rinn/i, "logbook-panel.js": /^(der|die|das|ein|eine) / };
 
 test("the language: address, then settings, then browser, then English", () => {
   assert.equal(Texts.choose("?lang=en", "de", ["de-AT"]), "en");

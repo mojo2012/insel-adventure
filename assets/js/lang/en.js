@@ -2286,6 +2286,20 @@
         blizzard: "Blizzard",
         snowfall: "Snowfall"
       },
+      compass: {
+        north: "N",
+        northeast: "NE",
+        east: "E",
+        southeast: "SE",
+        south: "S",
+        southwest: "SW",
+        west: "W",
+        northwest: "NW"
+      },
+      mineSigns: {
+        office: "MINE OFFICE",
+        entrance: "ST. BARBARA MINE"
+      },
       page: {
         chatHistory: "Chat history",
         chatMessage: "Chat message",

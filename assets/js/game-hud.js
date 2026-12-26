@@ -15,10 +15,10 @@
 
     (function buildCompass() {
       var strip = $("compassStrip");
-      var dirs = ["N", "NO", "O", "SO", "S", "SW", "W", "NW"];
+      var dirs = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
       var html = "";
       for (var rep = 0; rep < 3; rep++) {
-        dirs.forEach(function (d) { html += '<span class="' + (d.length === 1 ? "cardinal" : "") + '">' + d + "</span>"; });
+        dirs.forEach(function (d, i) { html += '<span class="' + (i % 2 ? "" : "cardinal") + '">' + phrase("compass." + d) + "</span>"; });
       }
       strip.innerHTML = html;
     })();
