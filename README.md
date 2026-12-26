@@ -1087,6 +1087,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/changelog.js` — `Changelog`: the "Neuigkeiten" entries behind
   the collapsible button on the start screen, newest first; add one entry
   at the top for every change worth telling the player about.
+- `assets/js/claude-link.js` — `ClaudeLink`: in the debug mode the line to Claude on
+  the same computer (`docs/claude-link.md`), and notes of errors and of what made a thing
+- `assets/js/claude-tools.js` — `ClaudeTools`: what Claude can see and do in the running game
+- `tools/claude-link.js` — the MCP server on the other end of that line
 - `assets/js/settings.js` — `GameSettings`: the rebindable actions with
   their German labels and defaults, reserved keys, conflict swapping and
   repair of stored settings (domain, no DOM); `dialog-desk.js` shows them
@@ -1415,8 +1419,13 @@ node tools/smoke.js
 node tools/smoke-multiplayer.js
 ```
 
-The last two start the real game in a browser: one plays a little, saves, reloads
-and fails on any error, the other lets two games play together. They need
+```bash
+node tools/smoke-claude.js
+```
+
+The last three start the real game in a browser: one plays a little, saves, reloads
+and fails on any error, another lets two games play together, the third goes
+through everything Claude can do in the game (`docs/claude-link.md`). They need
 `npm install --no-save playwright` once.
 
 All scripts are classic scripts (no modules, no build step). A runtime

@@ -38,3 +38,5 @@ jobs:
         env: { SMOKE_CHANNEL: chrome }
       - run: node tools/smoke-multiplayer.js
         env: { SMOKE_CHANNEL: chrome }
+      - run: node tools/smoke-claude.js
+        env: { SMOKE_CHANNEL: chrome }

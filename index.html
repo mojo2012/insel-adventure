@@ -220,6 +220,11 @@
     color: rgba(244,241,230,.82); font-size: 11.5px; font-weight: 700; line-height: 1.35;
     font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0,0,0,.6);
   }
+  /* Claude looks on (debug mode). */
+  #claudeNote:not([hidden]) {
+    padding: 3px 9px; border-radius: 999px; background: rgba(120,58,24,.78); border: 1px solid rgba(255,226,190,.35);
+    color: #fbeedb; font-size: 11.5px; font-weight: 700; line-height: 1.35;
+  }
 
   /* ---------- dialogs: which one is open; their looks are in fieldbook.css ---------- */
   .dlg { display: none; }
@@ -705,6 +710,7 @@
 
 <div id="hudBottomLeft">
 <div id="fpsCounter" aria-hidden="true">– FPS</div>
+<div id="claudeNote" role="status" hidden></div>
 <div id="buildInfo"></div>
 </div>
 <div id="toolbelt" class="plate" aria-label="Werkzeuggürtel"></div>
@@ -996,7 +1002,7 @@
       </section>
       <section class="setGroup" aria-labelledby="setDebugHead">
         <h3 class="setHeading" id="setDebugHead">Debug-Modus</h3>
-        <p class="setNote">Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, alle findbaren Orte und Ruinen stehen auf der Karte (die noch nicht entdeckten rot geschrieben, mit Zettel samt Koordinaten), und <span class="key">F12</span> springt direkt zum roten Kreuz. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers.</p>
+        <p class="setNote">Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, alle findbaren Orte und Ruinen stehen auf der Karte (die noch nicht entdeckten rot geschrieben, mit Zettel samt Koordinaten), und <span class="key">F12</span> springt direkt zum roten Kreuz. Läuft auf diesem Computer Claude im Ordner des Spiels, kann es dann auch mitschauen und mitspielen; unten links steht, wenn es dabei ist. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers.</p>
         <div class="qualityRow" id="debugRow" role="group" aria-label="Debug-Modus">
           <button type="button" class="qualityBtn" data-debug="off" aria-pressed="true">Aus</button>
           <button type="button" class="qualityBtn" data-debug="on" aria-pressed="false">Ein</button>
@@ -1092,6 +1098,7 @@
 <script src="assets/js/build-notice.js"></script>
 <script src="assets/js/changelog.js"></script>
 <script src="assets/js/settings.js"></script>
+<script src="assets/js/claude-link.js"></script>
 <script src="assets/js/webgpu-start.js"></script>
 <script>document.write(InselAdventure.WebGpu.active ? '<script src="assets/three.webgpu.min.js"><\/script>' : '<script src="assets/three.min.js"><\/script>');</script>
 <script src="assets/js/data/items.js"></script>
@@ -1259,6 +1266,7 @@
 <script src="assets/js/tree-shapes.js"></script>
 <script src="assets/js/island-water.js"></script>
 <script src="assets/js/island-ground.js"></script>
+<script src="assets/js/claude-tools.js"></script>
 <script>InselAdventure.WebGpu.start('<script src="assets/js/game-app.js"><\/script>');</script>
 </body>
 </html>

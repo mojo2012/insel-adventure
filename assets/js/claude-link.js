@@ -1,0 +1,120 @@
+/**
+ * Insel Adventure - the line to Claude on the same computer (docs/claude-link.md).
+ *
+ * Only in the debug mode, and only when the game is opened from this computer:
+ * every few seconds the page looks for claude-link.key.js next to index.html.
+ * tools/claude-link.js writes it, with the address and the key for a WebSocket
+ * on 127.0.0.1. Over that line come questions, claude-tools.js answers them.
+ * Also here: what went wrong on the page, noted from the start.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var FILE = "claude-link.key.js", LOOK = 4000, MOST_NOTES = 60, REPLACED = 4000;   // ms between two looks
+
+  /* ---------- What went wrong ---------- */
+  var notes = [];
+  function note(kind, text) {
+    text = String(text).slice(0, 1200);
+    var same = notes.filter(function (n) { return n.kind === kind && n.text === text; })[0];
+    if (same) { same.times++; same.last = Date.now(); return; }
+    notes.push({ kind: kind, text: text, times: 1, last: Date.now() });
+    if (notes.length > MOST_NOTES) notes.shift();
+  }
+  function told(value) { return value && value.stack ? value.stack : typeof value === "object" ? JSON.stringify(value) : String(value); }
+  function watchErrors(target) {
+    target.addEventListener("error", function (e) { if (e.message) note("error", e.error && e.error.stack || e.message + " (" + e.filename + ":" + e.lineno + ")"); });
+    target.addEventListener("unhandledrejection", function (e) { note("error", told(e.reason)); });
+    [["error", "error"], ["warn", "warning"]].forEach(function (pair) {
+      var before = target.console[pair[0]];
+      target.console[pair[0]] = function () {
+        try { note(pair[1], Array.prototype.map.call(arguments, told).join(" ")); } catch (e) { /* never in the way of the message itself */ }
+        return before.apply(target.console, arguments);
+      };
+    });
+  }
+
+  /* ---------- Which line of the program put a thing into the world ---------- */
+  var origins = new WeakMap();
+  /** The two innermost places in the files of the game, from the text of a stack. */
+  function placesIn(stack) {
+    return String(stack).split("\n").map(function (line) { return (/assets\/js\/([\w.-]+\.js):(\d+)/.exec(line) || []).slice(1); })
+      .filter(function (at) { return at.length && at[0] !== "claude-link.js"; }).slice(0, 2).map(function (at) { return at.join(":"); }).join(" < ");
+  }
+  function watchScene(scene) {
+    var add = scene.add;
+    scene.add = function () {
+      var from = placesIn(new Error().stack);
+      for (var i = 0; i < arguments.length; i++) if (!origins.has(arguments[i])) origins.set(arguments[i], from);
+      return add.apply(scene, arguments);
+    };
+  }
+
+  /** Was the page opened as a file or from a server on this computer? */
+  function atHome(place) {
+    return place.protocol === "file:" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(place.hostname);
+  }
+
+  var current = null;
+  class ClaudeLink {
+    /**
+     * o: { wanted(): is the debug mode on, handle(tool, input): promise of the
+     * answer, changed(connected) }.
+     */
+    constructor(o) {
+      var self = this;
+      this.o = o; this.socket = null; this.key = null; this.looks = 0; this.gaveWay = null;
+      current = this;
+      if (!atHome(global.location)) return;
+      /* Another window of the game took over; this one is back when it is used again. */
+      global.addEventListener("focus", function () { self.gaveWay = null; });
+      global.setInterval(function () { self.look(); }, LOOK);
+      this.look();
+    }
+    get connected() { return !!this.socket && this.socket.readyState === 1; }
+    look() {
+      if (!this.o.wanted()) { this.hangUp(); return; }
+      /* While connected only now and then: another session of Claude may have taken over. */
+      if (this.connected && this.looks++ % 2) return;
+      var doc = global.document, script = doc.createElement("script");
+      script.src = FILE + "?" + Date.now();
+      script.onload = script.onerror = function () { script.remove(); };
+      doc.head.appendChild(script);
+    }
+    hangUp() {
+      var socket = this.socket;
+      this.socket = null; this.key = null;
+      if (socket) { socket.onclose = null; socket.close(); this.o.changed(false); }
+    }
+    /** The file has been read: { port, key }. */
+    call(address) {
+      if (!this.o.wanted() || this.gaveWay === address.key || this.socket && this.key === address.key) return;
+      this.hangUp();
+      var self = this, socket = new global.WebSocket("ws://127.0.0.1:" + Number(address.port) + "/?key=" + encodeURIComponent(address.key));
+      this.socket = socket; this.key = address.key;
+      socket.onopen = function () { self.o.changed(true); };
+      socket.onclose = function (e) { if (e.code === REPLACED) self.gaveWay = address.key; if (self.socket === socket) { self.socket = null; self.key = null; self.o.changed(false); } };
+      socket.onmessage = function (e) { self.answer(socket, e.data); };
+    }
+    answer(socket, message) {
+      var asked, handle = this.o.handle;
+      try { asked = JSON.parse(message); } catch (e) { return; }
+      function reply(rest) { if (socket.readyState === 1) socket.send(JSON.stringify(Object.assign({ id: asked.id }, rest))); }
+      new Promise(function (resolve) { resolve(handle(asked.tool, asked.input || {})); })
+        .then(function (result) { reply({ result: result }); }, function (err) { reply({ error: err && err.message || String(err) }); });
+    }
+  }
+  /** Called by the script that tools/claude-link.js writes. */
+  ClaudeLink.found = function (address) { if (current) current.call(address); };
+  ClaudeLink.notes = notes;
+  ClaudeLink.atHome = atHome;
+  ClaudeLink.placesIn = placesIn;
+  ClaudeLink.watchScene = watchScene;
+  /** "file.js:line < file.js:line" that added a thing to the world, or undefined. */
+  ClaudeLink.originOf = function (thing) { return origins.get(thing); };
+
+  if (global.document && InselAdventure.GameSettings && InselAdventure.GameSettings.load().debug) watchErrors(global);
+  InselAdventure.ClaudeLink = ClaudeLink;
+  if (typeof module !== "undefined" && module.exports) module.exports = ClaudeLink;
+})(typeof window !== "undefined" ? window : globalThis);

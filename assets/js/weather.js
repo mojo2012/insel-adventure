@@ -131,6 +131,10 @@
       out.rain *= 0.82 + 0.18 * Math.sin(hours * 9.1 + 2 * Math.sin(hours * 3.7));
       return out;
     }
+    /** A weather that has been going on for hours and does not change. */
+    static still(kind, hours) {
+      return Object.assign({ kind: kind, season: seasonOf(hours), wet: KINDS[kind].rain ? 1 : 0 }, KINDS[kind]);
+    }
     at(hours) {
       var out = this.sky(hours), wet = 0, step = 0.25;
       /* Ground gets wet within minutes and needs about two hours to dry. */
@@ -474,6 +478,7 @@
     };
   }
 
+  WeatherModel.KINDS = KINDS;
   InselAdventure.WeatherModel = WeatherModel;
   InselAdventure.WindRules = WindRules;
   InselAdventure.PrecipitationRules = PrecipitationRules;
