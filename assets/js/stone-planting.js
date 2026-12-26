@@ -52,7 +52,7 @@
     }
     function updateBoulderVisual(b) {
       var scale = InselAdventure.BoulderRules.scaleFor(b.hitsLeft, b.maxHits);
-      b.group.visible = b.nearVisible !== false &&
+      b.group.visible = !b.cleared && b.nearVisible !== false &&
         (b.hitsLeft > 0 || b.rubble.visible);
       b.main.visible = b.hitsLeft > 0;
       b.main.scale.set(b.s * 1.08 * scale, b.s * 1.06 * scale, b.s * 0.98 * scale);

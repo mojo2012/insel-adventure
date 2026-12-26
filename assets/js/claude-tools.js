@@ -2,7 +2,7 @@
  * Insel Adventure - what Claude can see and do in the running game.
  *
  * Every tool of tools/claude-link.js has its answer here. Looking changes
- * nothing. Playing goes the way of the player: keys are pressed like on the
+ * nothing. Changing things is in world-edits.js. Playing goes the way of the player: keys are pressed like on the
  * keyboard, places are reached like with the test jump on the map.
  */
 (function (global) {
@@ -32,7 +32,7 @@
 
   function create(THREE, game) {
     var {
-      S, scene, camera, renderer, atmosphere, terrain, places, sights, treeRegistry, forestStreamer, nodes, boulders, wildlife, everyBuilding, sky,
+      S, scene, camera, renderer, atmosphere, terrain, places, sights, wildlife, sky, worldEdits,
       boundCode, togglePerf, teleportTo, startGame, saveGame, refreshHUD, groundH, waterDepthAt, rendererName
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -122,11 +122,7 @@
         var d = Math.hypot(x - S.px, z - S.pz);
         if (d <= radius) found.push(Object.assign({ what: what, distance: round(d), heading: wayTo(x - S.px, z - S.pz), x: round(x), z: round(z) }, more));
       }
-      treeRegistry.forEach(function (t, i) { if (!t.removed && !t.felled) add("tree", t.x, t.z, { kind: t.type, index: i, height: round(t.height || 0) }); });
-      forestStreamer.entriesNear(S.px, S.pz, radius).forEach(function (t) { add("forest tree", t.x, t.z, { kind: t.type || (t.pine ? "pine" : "leafy"), height: round(t.height || 0) }); });
-      nodes.forEach(function (n, i) { if (n.available) add("to gather", n.x, n.z, { kind: n.type, index: i }); });
-      boulders.forEach(function (b) { if (b.hitsLeft > 0) add("boulder", b.x, b.z, { id: b.id, size: round(b.s) }); });
-      everyBuilding().forEach(function (b) { add("building", b.x, b.z, { kind: b.kind || b.type || "building" }); });
+      worldEdits.thingsNear(S.px, S.pz, radius).forEach(function (t) { add(t.what, t.x, t.z, t); });
       wildlife.list().forEach(function (a) { var at = a.brain || a; add("animal", at.x, at.z, { kind: a.kind, dead: !!a.dead }); });
       sights.forEach(function (s) { add("place", s.x, s.z, { name: s.name, found: !!s.found }); });
       terrain.places.list.forEach(function (p) { add("site", p.x, p.z, { name: p.id, y: round(p.h) }); });
@@ -148,6 +144,11 @@
       for (; o; o = o.parent) if (!o.visible) return false;
       return true;
     }
+    /** What stands where one points: the few nearest things with their ids. */
+    function closest(x, z) {
+      return worldEdits.thingsNear(x, z, 6).map(function (t) { return Object.assign({ metresBeside: round(Math.hypot(t.x - x, t.z - z)) }, t); })
+        .sort(function (a, b) { return a.metresBeside - b.metresBeside; }).slice(0, 6);
+    }
     function point(input) {
       var ray = new THREE.Raycaster(), hits = [];
       camera.updateMatrixWorld();
@@ -158,7 +159,8 @@
         try { hits.push.apply(hits, ray.intersectObject(o, true).filter(function (h) { return isFinite(h.distance) && shown(h.object); })); } catch (e) { /* not a thing to point at */ }
       });
       hits.sort(function (a, b) { return a.distance - b.distance; });
-      return { from: place(), hits: hits.slice(0, 6).map(function (h) {
+      var first = hits.filter(function (h) { return h.distance < 200; })[0];
+      return { from: place(), nearTheFirst: first ? closest(first.point.x, first.point.z) : [], hits: hits.slice(0, 6).map(function (h) {
         var m = Array.isArray(h.object.material) ? h.object.material[h.face ? h.face.materialIndex : 0] : h.object.material, p = h.object.geometry.attributes.position;
         return {
           distance: round(h.distance, 2), x: round(h.point.x, 2), y: round(h.point.y, 2), z: round(h.point.z, 2), object: named(h.object), madeBy: madeBy(h.object), instance: h.instanceId,
@@ -290,6 +292,19 @@
       refreshHUD();
       return settled().then(function () { var s = state(); return { clock: s.clock, weather: s.weather, graphics: s.graphics }; });
     }
+    function edit(input) {
+      mustPlay();
+      var out = worldEdits.change(input.changes, input.why);
+      skipNext = true;
+      return settled().then(function () { return out; });
+    }
+    function undo(input) {
+      mustPlay();
+      if (input.list) return { backups: worldEdits.listed() };
+      var out = worldEdits.undo(input.backup, input.anyway === true);
+      skipNext = true;
+      return settled().then(function () { return out; });
+    }
     async function begin() {
       if (!InselAdventure.WebGpu || !$("menuOverlay").classList.contains("open") && S.mode === "menu") throw new Error("The island is still loading.");
       if (S.mode === "menu") startGame();
@@ -317,7 +332,7 @@
     var TOOLS = {
       game_state: state, game_screenshot: screenshot, game_around: around, game_point: point, game_performance: measure,
       game_errors: function () { return { notes: InselAdventure.ClaudeLink.notes.map(function (n) { return { kind: n.kind, times: n.times, secondsAgo: round((Date.now() - n.last) / 1000, 0), text: n.text }; }), box: $("errBox").textContent }; },
-      game_press: press, game_look: look, game_teleport: teleport, game_set: change, game_start: begin, game_reload: reload
+      game_press: press, game_look: look, game_teleport: teleport, game_set: change, game_change: edit, game_undo: undo, game_start: begin, game_reload: reload
     };
     var link = new InselAdventure.ClaudeLink({
       /* Not while the island is loading, unless something went wrong there. */

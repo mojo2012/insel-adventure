@@ -969,6 +969,10 @@ Three.js dependency and can be tested in Node.
   explains the fields; `tests/world.test.js` finds names that lead nowhere
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows
+- `assets/scenes/` — what stands in the caves, one glTF file each; finds, obstacles and
+  paintings are objects with a property, see the README there
+- `assets/js/place-scenes.js` — `PlaceScenes`: such a file as one mesh per material,
+  with its obstacles, finds and paintings
 - `assets/js/model-store.js` — `ModelStore`: these files as Three.js objects, with
   collider and moving parts. `assets/gltf-loader.min.js` is the loader of Three.js,
   bundled from `tools/models/loader-entry.js`
@@ -1113,6 +1117,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/claude-link.js` — `ClaudeLink`: in the debug mode the line to Claude on
   the same computer (`docs/claude-link.md`), and notes of errors and of what made a thing
 - `assets/js/claude-tools.js` — `ClaudeTools`: what Claude can see and do in the running game
+- `assets/js/world-edits.js` — `WorldEdits`: changes to a game from outside, live, with
+  a copy from before each one; what was taken away for good (`cleared` in the save)
 - `tools/claude-link.js` — the MCP server on the other end of that line
 - `assets/js/settings.js` — `GameSettings`: the rebindable actions with
   their labels and defaults, reserved keys, conflict swapping and

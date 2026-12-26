@@ -12,23 +12,24 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-  /* at: cave or building frame of the place [x, z] or [x, y, z];
+  /* Without any of these three the scene file of the place has it (assets/scenes):
+     at: cave or building frame of the place [x, z] or [x, y, z];
      spot: point the model of the place has named, see mine-models.js and temple-models.js;
      stays: is read or looked at and remains where it is. */
   var FINDS = [
-    { id: "hook", place: "cliffCave", at: [1.5, -8.6], model: "hook", title: phrase("relics.shellFishhook"), text: phrase("relics.finelyGroundLargeShell") },
-    { id: "figure", place: "cliffCave1", at: [-7.6, -14.0], model: "figure", title: phrase("relics.clayFigure"), text: phrase("relics.figureOutstretchedArmsSun") },
-    { id: "voyage", place: "cliffCave2", at: [0, 2.0, -17.2], stays: true, title: phrase("relics.muralGreatVoyage"), text: phrase("relics.boatsFullPeopleSun") },
-    { id: "knots", place: "cliffCave2", at: [3.6, -23.4], model: "knots", title: phrase("relics.knottedCords"), text: phrase("relics.colorfulCordsHundredsKnots") },
-    { id: "jar", place: "cliffCave4", at: [-4.4, -11.4], model: "jar", title: phrase("relics.sealedJar"), text: phrase("relics.insideJarLieCharred") },
-    { id: "disc1", place: "cave", at: [-8.4, -34.6], model: "disc", disc: true, title: phrase("relics.sunDiscMorning"), text: phrase("relics.heavyGoldenDiscRising") },
-    { id: "lost", place: "cave", at: [0.6, -29.6], model: "paper", title: phrase("relics.noteLostMan"), text: phrase("relics.torchOutHearWater") },
-    { id: "disc2", place: "cave1", at: [0, -30.2], model: "disc", disc: true, title: phrase("relics.sunDiscNoon"), text: phrase("relics.discSunStandsHighest") },
-    { id: "mountain", place: "cave1", at: [-4.2, 1.7, -14.0], stays: true, title: phrase("relics.muralFireMountain"), text: phrase("relics.mountainSpitsFireRed") },
-    { id: "bowl", place: "cave2", at: [-5.2, -24.6], model: "bowl", title: phrase("relics.offeringBowl"), text: phrase("relics.waterBeneathEarthThey") },
-    { id: "minebook", place: "mine", at: [-11.4, -25.2], model: "book", title: phrase("relics.mineJournal"), text: phrase("relics.march141792Again") },
-    { id: "lamp", place: "mine", at: [2.6, -36.4], model: "lamp", title: phrase("relics.minersLamp"), text: phrase("relics.brassOilLampEngraved") },
-    { id: "warning", place: "mine", at: [1.2, 1.4, 1.3], stays: true, title: phrase("relics.warningSignTunnel"), text: phrase("relics.keepOutRearPassage") },
+    { id: "hook", place: "cliffCave", model: "hook", title: phrase("relics.shellFishhook"), text: phrase("relics.finelyGroundLargeShell") },
+    { id: "figure", place: "cliffCave1", model: "figure", title: phrase("relics.clayFigure"), text: phrase("relics.figureOutstretchedArmsSun") },
+    { id: "voyage", place: "cliffCave2", stays: true, title: phrase("relics.muralGreatVoyage"), text: phrase("relics.boatsFullPeopleSun") },
+    { id: "knots", place: "cliffCave2", model: "knots", title: phrase("relics.knottedCords"), text: phrase("relics.colorfulCordsHundredsKnots") },
+    { id: "jar", place: "cliffCave4", model: "jar", title: phrase("relics.sealedJar"), text: phrase("relics.insideJarLieCharred") },
+    { id: "disc1", place: "cave", model: "disc", disc: true, title: phrase("relics.sunDiscMorning"), text: phrase("relics.heavyGoldenDiscRising") },
+    { id: "lost", place: "cave", model: "paper", title: phrase("relics.noteLostMan"), text: phrase("relics.torchOutHearWater") },
+    { id: "disc2", place: "cave1", model: "disc", disc: true, title: phrase("relics.sunDiscNoon"), text: phrase("relics.discSunStandsHighest") },
+    { id: "mountain", place: "cave1", stays: true, title: phrase("relics.muralFireMountain"), text: phrase("relics.mountainSpitsFireRed") },
+    { id: "bowl", place: "cave2", model: "bowl", title: phrase("relics.offeringBowl"), text: phrase("relics.waterBeneathEarthThey") },
+    { id: "minebook", place: "mine", model: "book", title: phrase("relics.mineJournal"), text: phrase("relics.march141792Again") },
+    { id: "lamp", place: "mine", model: "lamp", title: phrase("relics.minersLamp"), text: phrase("relics.brassOilLampEngraved") },
+    { id: "warning", place: "mine", stays: true, title: phrase("relics.warningSignTunnel"), text: phrase("relics.keepOutRearPassage") },
     { id: "calendar", place: "temple", at: [7, 1.5, 24.6], stays: true, title: phrase("relics.pictureColumnThreeSuns"), text: phrase("relics.threeSunsSideSide") },
     { id: "mask", place: "temple", at: [0, 12.66, -4.5], model: "mask", title: phrase("relics.goldenMaskSunKing"), text: phrase("relics.layBehindGateAll") },
     { id: "disc3", place: "fortress", at: [0.1, 2.47, -7.45], model: "disc", disc: true, title: phrase("relics.sunDiscEvening"), text: phrase("relics.sunSettingOverSea") },
@@ -67,10 +68,10 @@
   ];
   /* Supplies: opened once, contents go into the bag. */
   var STORES = [
-    { id: "s-cliff", place: "cliffCave4", at: [1.4, -8.4], model: "jar", loot: { grain: 6, coconut: 2 }, title: phrase("relics.storageJar") },
-    { id: "s-mine", place: "mine", at: [-1.8, -34.4], model: "crate", loot: { wood: 5, stone: 4 }, title: phrase("relics.toolbox") },
-    { id: "s-pool", place: "cave2", at: [5.0, -23.4], model: "jar", loot: { grain: 4, shell: 2 }, title: phrase("relics.oldJar") },
-    { id: "s-crack", place: "cave", at: [-7.0, -24.0], model: "crate", loot: { wood: 6 }, title: phrase("relics.treasureHuntersChest") },
+    { id: "s-cliff", place: "cliffCave4", model: "jar", loot: { grain: 6, coconut: 2 }, title: phrase("relics.storageJar") },
+    { id: "s-mine", place: "mine", model: "crate", loot: { wood: 5, stone: 4 }, title: phrase("relics.toolbox") },
+    { id: "s-pool", place: "cave2", model: "jar", loot: { grain: 4, shell: 2 }, title: phrase("relics.oldJar") },
+    { id: "s-crack", place: "cave", model: "crate", loot: { wood: 6 }, title: phrase("relics.treasureHuntersChest") },
     { id: "s-ship", place: "ship", ship: [-4.6, -4.6, 0.6], floor: true, model: "chest", loot: { stone: 6, shell: 5, wood: 3 }, title: phrase("relics.chestHold") },
     { id: "s-deck", place: "ship", ship: [-13.9, 1.4, 2.9], model: "crate", loot: { wood: 6 }, title: phrase("relics.carpentersChest") },
     { id: "s-village", place: "village", at: [2.6, 3.5, -17.2], model: "jar", loot: { grain: 8, fish: 1 }, title: phrase("relics.fishermensStorageJar") },

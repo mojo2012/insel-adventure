@@ -151,9 +151,10 @@
           entry[7] = r1(entry[7]);
           return entry;
         }),
-        felled: treeRegistry.filter(function (t) { return t.felled; })
+        felled: treeRegistry.filter(function (t) { return t.felled && !t.cleared; })
           .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir),
             t.windfall || 0, t.logLeft == null ? null : t.logLeft]; }),
+        cleared: game.worldEdits.cleared,
         deadwoodCut: Object.assign({}, game.deadwoodCut),
         forestFelled: forestStreamer.serializeFelled(),
         bark: Object.keys(barkCuts).map(function (key) {
@@ -458,6 +459,7 @@
     }
     /** Felled trees, what is left of their logs, and cut bark. */
     function restoreTrees(d, sameWorld) {
+      if (sameWorld) game.worldEdits.restoreCleared(d);
       if (sameWorld) restoreFelled(d.felled);
       if (sameWorld) forestStreamer.restoreFelled(d.forestFelled);
       if (sameWorld) game.climbing.gearBook.merge(d.treeGear);

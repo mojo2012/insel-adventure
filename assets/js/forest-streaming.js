@@ -54,6 +54,7 @@
         this.chunks = {};
         // id -> { at: game hours, dir: direction the trunk lies in or null }
         this.felled = new Map();
+        this.cleared = new Set();      // ids taken away for good (world-edits.js)
         this.candidates = new Map();   // forest spots, see candidateAt()
         this.hits = new Map();         // id -> axe hits, survives chunk rebuilds
         this.exclusions = [];          // clearings {x,z,r}: the island's own, then those of buildings
@@ -265,6 +266,7 @@
             var spot = this.candidateAt(gx, gz);
             if (!spot || !this.grows(spot) || this.excluded(spot.x, spot.z) || this.terrain.waterDepthAt(spot.x, spot.z) > 0.05) continue;
             var id = gx + ":" + gz, isPine = spot.pine, height = spot.height;
+            if (this.cleared.has(id)) continue;
             var ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
             var hp = InselAdventure.TreeAgeRules.hitsFor(ageFactor, isPine ? 8 : 6);
             var form = treeFormAt(spot.x, spot.z, spot.y, isPine, this.hash01(gx, gz, 7));

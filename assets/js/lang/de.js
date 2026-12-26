@@ -1772,6 +1772,8 @@
         leaveEverything: "Alles so lassen."
       },
       claude: {
+        changed: "Claude hat etwas an deiner Welt geändert",
+        undone: "Claude hat die letzte Änderung zurückgenommen",
         here: "Claude ist dabei",
         playing: "Claude spielt",
         jump: "Claude bringt dich zum Ziel",

@@ -8,7 +8,7 @@ require("../assets/three.min.js");
 require("../assets/gltf-loader.min.js");
 const THREE = globalThis.THREE, { load } = require("../assets/js/model-store.js");
 const { SURFACES } = require("../assets/js/photo-scans.js");
-const { packed, DIR } = require("../tools/models/pack.js");
+const { packed, read, MODELS } = require("../tools/models/pack.js");
 
 require("../assets/js/catalogs.js");
 const { Catalogs } = globalThis.InselAdventure;
@@ -18,15 +18,14 @@ const PARTS = { bed: ["foot"], cabinet: ["foot", "doorLeft", "doorRight"], chest
 for (const [kind, row] of Object.entries(Catalogs.workshops)) PARTS[kind] = ["foot", "light", ...Object.keys(row.fire.glow), ...(row.smoke ? ["smoke"] : [])];
 /* Surfaces that are no photographs, see models.look in game-app.js. */
 const LOOKS = ["stone", "water"];
-const files = fs.readdirSync(DIR).filter((file) => file.endsWith(".glb"));
 
 async function store() {
-  globalThis.InselAdventure.ModelData = Object.fromEntries(files.map((file) => [path.basename(file, ".glb"), fs.readFileSync(path.join(DIR, file)).toString("base64")]));
+  globalThis.InselAdventure.ModelData = read(MODELS);
   return load(THREE);
 }
 
 test("the page gets the models as they are in the files (node tools/models/pack.js)", () => {
-  assert.equal(fs.readFileSync(path.join(DIR, "models.js"), "utf8"), packed());
+  assert.equal(fs.readFileSync(path.join(MODELS.dir, MODELS.file), "utf8"), packed(MODELS));
 });
 
 test("every model has its parts, a collider and only surfaces the game knows", async () => {

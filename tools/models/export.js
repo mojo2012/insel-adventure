@@ -5,7 +5,9 @@
  *   node tools/models/export.js fire hut
  *
  * makes assets/models/drafts/hut.glb ... Kinds are those of KINDS in
- * home-buildings.js. Named parts stay parts of their own and so does every stone, as
+ * home-buildings.js. With the id of a cave, like cave1, it writes the bare rock to
+ * assets/scenes/drafts/cave1-rock.glb, to see it around the furniture in the editor.
+ * Named parts stay parts of their own and so does every stone, as
  * each has its own tint; everything else becomes one mesh per material. Lights, smoke
  * and flames are left out. Needs: npm install --no-save playwright
  */
@@ -14,7 +16,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
 
-const ROOT = path.join(__dirname, "..", ".."), OUT = path.join(ROOT, "assets", "models", "drafts");
+const ROOT = path.join(__dirname, "..", "..");
+const DRAFTS = path.join(ROOT, "assets", "models", "drafts"), ROCKS = path.join(ROOT, "assets", "scenes", "drafts");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp" };
 const server = http.createServer((req, res) => {
   const file = path.join(ROOT, path.normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^\/$/, "/index.html"));
@@ -107,6 +110,21 @@ async function convert(kind) {
   return btoa(text);
 }
 
+/** Runs in the page: the rock of a cave as base64, or null. */
+async function rockOf(id) {
+  const THREE = window.THREE, { GLTFExporter, mergeVertices } = window.ModelExport;
+  const cave = window.InselAdventureGame.caves.find((c) => c.place.id === id);
+  if (!cave) return null;
+  const shape = cave.root.children.find((o) => o.isMesh).geometry.clone();
+  for (const name of Object.keys(shape.attributes)) if (!["position", "normal"].includes(name)) shape.deleteAttribute(name);
+  const rock = new THREE.Mesh(mergeVertices(shape, 1e-4), new THREE.MeshStandardMaterial({ color: 0x837d72, roughness: 1 }));
+  rock.name = id + "-rock";
+  const bytes = new Uint8Array(await new GLTFExporter().parseAsync(rock, { binary: true }));
+  let text = "";
+  for (const byte of bytes) text += String.fromCharCode(byte);
+  return btoa(text);
+}
+
 (async () => {
   const kinds = process.argv.slice(2);
   if (!kinds.length) throw new Error("which kinds? node tools/models/export.js fire hut");
@@ -118,11 +136,11 @@ async function convert(kind) {
     await page.goto(`http://127.0.0.1:${server.address().port}/?graphics=low`);
     await page.waitForFunction(() => window.InselAdventureGame && !document.body.classList.contains("loading"), null, { polling: 300 });
     await page.addScriptTag({ path: path.join(__dirname, "gltf-exporter.min.js") });
-    fs.mkdirSync(OUT, { recursive: true });
     for (const kind of kinds) {
-      const text = await page.evaluate(convert, kind);
-      if (!text) { console.error(kind + ": no such building"); process.exitCode = 1; continue; }
-      const file = path.join(OUT, kind + ".glb");
+      const model = await page.evaluate(convert, kind), text = model || await page.evaluate(rockOf, kind);
+      if (!text) { console.error(kind + ": no such building or cave"); process.exitCode = 1; continue; }
+      const file = model ? path.join(DRAFTS, kind + ".glb") : path.join(ROCKS, kind + "-rock.glb");
+      fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, Buffer.from(text, "base64"));
       console.log(path.relative(ROOT, file), fs.statSync(file).size, "bytes");
     }
