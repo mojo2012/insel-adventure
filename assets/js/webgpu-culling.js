@@ -113,7 +113,7 @@
       var T = THREE.TSL;
       this.THREE = THREE; this.renderer = renderer;
       this.slots = new Stretches(SLOTS); this.numbers = new Stretches(DRAWS);
-      this.meshes = new Set();
+      this.meshes = new Set(); this.heard = new WeakSet();
       /** Off for measuring: everything is drawn. */
       this.on = true;
       /* rows of the matrix, then colour and fading */
@@ -221,12 +221,10 @@
       mesh.geometry.setIndirect(this.calls, number * 2 * RECORD * 4);
       /* Means nothing here, but tells Three.js that the place has changed. */
       mesh.geometry.drawRange.count = 1e9 + at;
-      if (!mesh.userData.ownName) {
-        mesh.userData.ownName = mesh.uuid;
+      if (!this.heard.has(mesh)) {
+        this.heard.add(mesh);
         mesh.addEventListener("dispose", this.release.bind(this, mesh));
       }
-      /* Nothing in their shaders belongs to one mesh, so all of a kind share one. */
-      mesh.uuid = "tree" + (mesh.instanceColor ? "-tinted" : "");
       this.meshes.add(mesh);
       return { at: at, room: room, number: number, version: -1, count: 0 };
     }
@@ -236,7 +234,7 @@
     }
     leave(mesh) {
       mesh.geometry.setIndirect(null);
-      if (mesh.userData.ownName) mesh.uuid = mesh.userData.ownName;
+      mesh.geometry.drawRange.count = Infinity;
     }
     release(mesh) {
       var pool = mesh.userData.pool;

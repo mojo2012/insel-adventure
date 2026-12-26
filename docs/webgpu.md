@@ -70,6 +70,17 @@ What the previous picture did not show, because the camera turned, is drawn.
 The shadow map draws the same meshes whole: a tree outside the picture can throw
 a shadow into it.
 
+## No hitches
+
+`webgpu-steady.js`. Three.js writes a shader for every instanced mesh, 10 to 50
+ms each, and waits for the card to compile it; turning towards a new part of the
+island stopped the picture for a second. Now instanced meshes of one material
+share a shader, shaders stay as long as their material, and while the game runs
+new ones are compiled aside. It reaches into private parts of the renderer
+(`_objects`, `_pipelines`, `_nodes`, `_renderObjectDirect`): check it whenever
+Three.js is updated. Longest picture on a walk in software, processor time: 1217
+ms before, 172 ms after.
+
 ## Speed so far
 
 Only measured in software, where WebGPU is slower: about 1 to 4 times the time

@@ -959,6 +959,8 @@ Three.js dependency and can be tested in Node.
   nodes of it, so each shader is written only once
 - `assets/js/webgpu-materials.js` — `WebGpuMaterials`: the classic materials and
   their `onBeforeCompile` pieces on WebGPU
+- `assets/js/webgpu-steady.js` — `WebGpuSteady`: no hitches there while new
+  things come into view: instanced meshes share shaders, new ones compile aside
 - `assets/js/webgpu-culling.js` — `WebGpuCulling`: a compute pass leaves out
   trees that are outside the picture, too far away or hidden
 - `assets/js/webgpu-shadow.js` — `WebGpuShadow`: the sun shadow there, with the

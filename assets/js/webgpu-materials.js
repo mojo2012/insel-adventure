@@ -104,7 +104,7 @@
       "#endif"].join("\n")
   };
   /** Set by install: pieces that atmosphere.js puts into every material. */
-  var shared = { uniforms: {} }, sun = null, matrices = new WeakMap(), trees = new Map(), instances = new WeakMap(), around = new WeakMap();
+  var shared = { uniforms: {} }, sun = null, matrices = new WeakMap(), trees = new Map(), around = new WeakMap();
 
   function include(source) {
     for (var i = 0; i < 4 && /#include/.test(source); i++) {
@@ -122,18 +122,6 @@
     return tree;
   }
 
-  /** The matrix of an instance, read as a vertex attribute. */
-  function instanceMatrix(THREE, attribute) {
-    var T = THREE.TSL, known = instances.get(attribute);
-    if (!known) {
-      var buffer = new THREE.InstancedInterleavedBuffer(attribute.array, 16, 1);
-      buffer.setUsage(attribute.usage);
-      instances.set(attribute, known = buffer);
-    }
-    T.OnBeforeFrameUpdate(function () { known.version = attribute.version; });
-    var part = attribute.usage === THREE.DynamicDrawUsage ? T.instancedDynamicBufferAttribute : T.instancedBufferAttribute;
-    return T.mat4(part(known, "vec4", 16, 0), part(known, "vec4", 16, 4), part(known, "vec4", 16, 8), part(known, "vec4", 16, 12));
-  }
   function transformOf(THREE, map) {
     var holder = matrices.get(map);
     if (!holder) matrices.set(map, holder = { get value() { if (map.matrixAutoUpdate) map.updateMatrix(); return map.matrix; } });
@@ -192,9 +180,9 @@
       ["position", "normal", "uv", "color"].forEach(function (name) { names[name] = function () { return program.attribute(name, name === "uv" ? "vec2" : "vec3"); }; });
       if (object.isInstancedMesh) {
         var pooled = object.userData.pool && InselAdventure.WebGpuCulling.current.instance(false);
-        names.instanceMatrix = pooled ? pooled.matrix : instanceMatrix(THREE, object.instanceMatrix);
+        names.instanceMatrix = pooled ? pooled.matrix : InselAdventure.WebGpuSteady.matrixNode(THREE);
         if (pooled) { names.aFade = pooled.fade; names.instanceColor = pooled.color; }
-        else if (object.instanceColor) names.instanceColor = T.instancedBufferAttribute(object.instanceColor, "vec3", 3, 0);
+        else if (object.instanceColor) names.instanceColor = InselAdventure.WebGpuSteady.colorNode(THREE);
       }
       return program;
     }
@@ -324,8 +312,9 @@
     var T = THREE.TSL;
     if (!ShadowMaterial) ShadowMaterial = class extends THREE.NodeMaterial {
       setupPosition(builder) {
-        if (!builder.object.userData.pool) return super.setupPosition(builder);
-        T.positionLocal.assign(InselAdventure.WebGpuCulling.current.instance(true).matrix.mul(T.vec4(T.positionLocal, 1)).xyz);
+        if (!builder.object.isInstancedMesh) return super.setupPosition(builder);
+        var matrix = builder.object.userData.pool ? InselAdventure.WebGpuCulling.current.instance(true).matrix : InselAdventure.WebGpuSteady.matrixNode(THREE);
+        T.positionLocal.assign(matrix.mul(T.vec4(T.positionLocal, 1)).xyz);
         return T.positionLocal;
       }
     };
@@ -374,6 +363,7 @@
         this.watched = THREE.TSL.float(0);
       }
     };
+    InselAdventure.WebGpuSteady.shareShaders(THREE);
     /* Points become squares that share the attributes of the points. */
     THREE.Points = class extends THREE.Mesh {
       constructor(geometry, material) {

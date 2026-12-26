@@ -493,6 +493,7 @@
       /** Draws the shadow map of the sun, see sun-shadow.js. */
       this.shadow = this.gpu ? new InselAdventure.WebGpuShadow(THREE, renderer, scene, sun, close, { helpers: SHADOW_HELPERS, shadow: SHADOW_GLSL }) : new InselAdventure.SunShadow(THREE, renderer, scene, sun, close);
       this.culling = this.gpu ? new InselAdventure.WebGpuCulling(THREE, renderer) : null;
+      this.steady = this.gpu ? new InselAdventure.WebGpuSteady(THREE, renderer, scene) : null;
       this.order = new InselAdventure.DrawOrder(THREE, renderer);
       this.shadowDir = new THREE.Vector3(); this.shadowAnchor = new THREE.Vector3();
       /** Leaves out ambient occlusion, bloom and shafts; for measuring. */
@@ -762,6 +763,7 @@
       this.scene.matrixWorldAutoUpdate = false;
       this.scene.updateMatrixWorld();
       if (!camera.parent) camera.updateMatrixWorld();
+      this.steady.begin(camera);
       this.culling.collect(this.scene.children);
       this.shadow.update();
       this.culling.before(camera);
