@@ -84,6 +84,12 @@ new ones are compiled aside. It reaches into private parts of the renderer
 Three.js is updated. Longest picture on a walk in software, processor time: 1217
 ms before, 140 to 240 ms after.
 
+The reflected sky (`scene.environment`) is part of every lit shader. It always
+stays the same texture and is only turned dark on low quality: a new one, or
+none, made Three.js write about 80 shaders anew in one picture, and the ground
+was missing until its own was ready. What was in the picture before waits for
+its new shader instead of vanishing.
+
 ## Speed so far
 
 Only measured in software, where WebGPU is slower: about 1 to 4 times the time

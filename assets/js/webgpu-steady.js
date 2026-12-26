@@ -141,7 +141,8 @@
     takePipelines() {
       var self = this, pipelines = this.renderer._pipelines;
       pipelines.updateForRender = function (made) {
-        pipelines.getForRender(made, self.budget.running && self.isPart(made.scene, made.material) ? [] : null);
+        /* What was already in the picture must not vanish from it while a new shader is compiled. */
+        pipelines.getForRender(made, self.budget.running && !self.seen.has(made.object) && self.isPart(made.scene, made.material) ? [] : null);
         if (!self.pinned.has(made)) { self.pinned.add(made); self.keep(made); }
       };
     }
@@ -187,6 +188,12 @@
       };
     }
   }
+  /** A texture is to be read in another way, with the same picture: nothing is sent to the card again. */
+  WebGpuSteady.resample = function (renderer, texture) {
+    var known = renderer._textures.has(texture) && renderer._textures.get(texture);
+    if (!known || !known.initialized || known.version !== texture.version) { texture.needsUpdate = true; return; }
+    known.version = ++texture.version;
+  };
   WebGpuSteady.Budget = Budget;
   WebGpuSteady.kindOf = kindOf;
   WebGpuSteady.shareShaders = shareShaders;

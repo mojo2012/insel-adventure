@@ -2148,12 +2148,16 @@ function buildPerfMeter() {
       var c = renderer.domElement;
       return [cost.calls + " Zeichenaufrufe, " + (cost.triangles / 1e6).toFixed(2).replace(".", ",") + " Mio. Dreiecke",
         atmosphere.drawnSize().toArray().join(" × ") + " Punkte, vergrößert auf " + c.width + " × " + c.height + ", Qualität: " + ({ low: "niedrig", medium: "mittel", high: "hoch" })[atmosphere.quality],
-        "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, IA.WebGpu.active ? "WebGPU" : rendererName];
+        "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, IA.WebGpu.active ? "WebGPU, Platz für Bäume: " + treeRoom() : rendererName];
     }
   });
+  function treeRoom() {
+    var room = atmosphere.culling.room;
+    return Math.round(room.used / room.of * 100) + " % belegt, " + room.without + " Gruppen ohne Platz";
+  }
   perfMeter.draw = function () {
     info.reset(); renderView();
-    cost.calls = info.render.calls; cost.triangles = info.render.triangles;
+    cost.calls = IA.WebGpu.active ? info.render.drawCalls : info.render.calls; cost.triangles = info.render.triangles;
   };
 }
 if ((function () {

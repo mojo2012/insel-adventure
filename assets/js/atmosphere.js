@@ -615,7 +615,7 @@
       this.aim(this.shadow.wanted.position, this.shadow.wanted.target, this.shadowDir, 0.04, x, y, z, this.shadowAnchor);
       this.aim(this.moon.position, this.moon.target.position, this.moonDir, 0.05, x, y, z);
       this.moon.target.updateMatrixWorld();
-      if (this.quality !== "low" && (Math.abs(hour - this.envHour) > 0.4 || Math.abs(this.uniforms.uCover.value - this.envCover) > 0.12)) {
+      if (this.gpu && !this.envTarget || this.quality !== "low" && (Math.abs(hour - this.envHour) > 0.4 || Math.abs(this.uniforms.uCover.value - this.envCover) > 0.12)) {
         this.envHour = hour;
         this.envCover = this.uniforms.uCover.value;
         this.refreshEnvironment();
@@ -643,12 +643,13 @@
     /** Sky reflection for metal, leather and skin (standard materials). */
     refreshEnvironment() {
       if (!this.pmrem) this.pmrem = new this.THREE.PMREMGenerator(this.renderer);
-      var old = this.envTarget;
+      /* On WebGPU always into the same texture: another one would make Three.js write every shader anew. */
+      var old = this.gpu ? null : this.envTarget;
       this.uniforms.uDiscs.value = 0;
-      this.envTarget = this.pmrem.fromScene(this.envScene, 0, 0.1, 100);
+      this.envTarget = this.pmrem.fromScene(this.envScene, 0, 0.1, 100, this.gpu ? { renderTarget: this.envTarget } : undefined);
       this.uniforms.uDiscs.value = 1;
       this.scene.environment = this.envTarget.texture;
-      this.scene.environmentIntensity = 0.45;
+      this.scene.environmentIntensity = this.quality === "low" ? 0 : 0.45;
       if (old) old.dispose();
     }
 
@@ -882,7 +883,7 @@
       this.surfaces.forEach(function (texture) {
         if (texture.anisotropy === most) return;
         texture.anisotropy = most;
-        if (renderer.isWebGPURenderer) { texture.needsUpdate = true; return; }
+        if (renderer.isWebGPURenderer) { InselAdventure.WebGpuSteady.resample(renderer, texture); return; }
         /* Already on the graphics card: change it there instead of sending it all again. */
         var gl = renderer.getContext(), more = renderer.extensions.get("EXT_texture_filter_anisotropic"), there = renderer.properties.get(texture).__webglTexture;
         if (!there || !more) return;
@@ -903,7 +904,8 @@
       this.applyDetail();
       this.disposeTargets();
       if (level === "low") {
-        this.scene.environment = null;
+        /* WebGPU keeps it and turns it dark, or all shaders would be written anew. */
+        if (this.gpu) this.scene.environmentIntensity = 0; else this.scene.environment = null;
       } else this.envHour = -99;
       var detail = skyDetail(level);
       if (this.sky.material.defines.OCTAVES !== detail.OCTAVES) {

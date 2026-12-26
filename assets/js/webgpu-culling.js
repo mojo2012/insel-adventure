@@ -113,7 +113,7 @@
       var T = THREE.TSL;
       this.THREE = THREE; this.renderer = renderer;
       this.slots = new Stretches(SLOTS); this.numbers = new Stretches(DRAWS);
-      this.meshes = new Set(); this.heard = new WeakSet();
+      this.meshes = new Set(); this.refused = new Set(); this.heard = new WeakSet();
       /** Off for measuring: everything is drawn. */
       this.on = true;
       /* rows of the matrix, then colour and fading */
@@ -213,7 +213,7 @@
         var before = this.meshes.size;
         this.meshes.forEach(function (other) { if (!other.visible) this.release(other); }, this);
         if (this.meshes.size < before) return this.place(mesh);
-        this.leave(mesh);
+        this.leave(mesh); this.refused.add(mesh);
         return null;
       }
       this.own(at, room, number);
@@ -284,6 +284,13 @@
       this.passes.forEach(function (pass, i) { pass.uniforms.tFrom.value = from; draw(pass, this.coarse[i]); from = this.coarse[i].texture; }, this);
       this.was.view.copy(this.now.view); this.was.projection.copy(this.now.projection); this.was.eye.copy(this.eye);
       this.known.value = 1;
+    }
+    /** For the plate of perf-meter.js. */
+    get room() {
+      var used = 0, without = 0;
+      this.meshes.forEach(function (mesh) { used += mesh.userData.pool.room; });
+      this.refused.forEach(function (mesh) { if (mesh.parent) without++; else this.refused.delete(mesh); }, this);
+      return { used: used, of: SLOTS, without: without };
     }
     /** For measuring: triangles of trees after the test of whole blocks (view-culling.js), and those really drawn. */
     async count() {

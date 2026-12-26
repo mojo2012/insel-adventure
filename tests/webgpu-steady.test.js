@@ -1,7 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Budget, kindOf } = require("../assets/js/webgpu-steady.js");
+const WebGpuSteady = require("../assets/js/webgpu-steady.js");
+const { Budget, kindOf } = WebGpuSteady;
 
 test("the first pictures wait for every shader, later ones only for a few", () => {
   const budget = new Budget();
@@ -24,4 +25,13 @@ test("instanced meshes are told apart only by what their shader has to read", ()
   const mesh = (more) => Object.assign({ userData: {}, instanceColor: null }, more);
   assert.equal(kindOf(mesh()), kindOf(mesh()));
   assert.equal(new Set([mesh(), mesh({ instanceColor: {} }), mesh({ userData: { pool: {} } })].map(kindOf)).size, 3);
+});
+test("reading a texture in another way does not send it again", () => {
+  const known = new Map(), renderer = { _textures: { has: (t) => known.has(t), get: (t) => known.get(t) } };
+  const there = { version: 3 }, fresh = { version: 1 };
+  known.set(there, { initialized: true, version: 3 });
+  WebGpuSteady.resample(renderer, there);
+  assert.deepEqual([there.version, known.get(there).version, there.needsUpdate], [4, 4, undefined]);
+  WebGpuSteady.resample(renderer, fresh);
+  assert.equal(fresh.needsUpdate, true);
 });
