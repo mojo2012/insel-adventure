@@ -13,7 +13,7 @@
   if (typeof require === "function" && !InselAdventure.VolcanoLava) require("./volcano-lava.js");
   if (typeof require === "function" && !InselAdventure.CampfireModel) require("./campfire-model.js");
 
-  var BURNS = 2.6;          // a plant this close to the edge of a stream is on fire
+  var BURNS = InselAdventure.VolcanoLava.SCORCH;          // a plant this close to the edge of a stream is on fire
   var SWALLOWED = -2.2;     // further inside nothing is left of it
   var SIGHT = 260;          // metres at which fires and steam are kept up
   var PUFFS = 9;            // puffs of smoke or steam in one slot

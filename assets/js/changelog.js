@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Keine grünen Bäume in der Lava",
+      text: "In den Lavaströmen und an ihrem Rand stehen keine grünen Bäume und Büsche mehr. Was die Lava erreicht, ist verkohlt: Übrig bleiben schwarze Stämme mit kahlen Ästen, die brennen und rauchen, auch auf den Felsen im Strom." },
     { tag: "Verbessert", title: "Richtig ins Bett legen",
       text: "Zum Schlafen setzt du dich auf die Bettkante, legst dich hin und stehst am Morgen auch wieder so auf. Dabei steigst du immer auf der freien Seite aus, nie zwischen Bett und Wand. Wenn du stirbst, wachst du im Bett auf. Im Haus lässt sich ein Bett nur bauen, wo eine Längsseite zum Aussteigen frei ist." },
     { tag: "Neu", title: "Die Lava glüht",

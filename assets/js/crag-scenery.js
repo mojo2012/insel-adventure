@@ -9,7 +9,7 @@
   function create(THREE, game) {
     var {
       lerp, smooth, mulberry, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, vnoise, riverInfo, coastDist, inLake,
-      groundH, groundSlope, groundBaseY, siteTaken, waterLook, qEuler, instanceBatcher, writeEntry, collisionGrid, forestStreamer, LEAF_COLS,
+      groundH, groundSlope, groundBaseY, siteTaken, waterLook, qEuler, qDir, limbWidth, instanceBatcher, writeEntry, collisionGrid, forestStreamer, LEAF_COLS,
       PINE_COLS, pick, moundAt, rockWithin, treeRegistry, treeGrid, addLeafy, addPine, addRock, boulders, trailDist, landmarkDist, groundSkin, nodes, nodeCells, nodeCovers, vineRocks,
       rockArches, filledPits, trenches, bridgeNear, lava
     } = game;
@@ -18,7 +18,7 @@
        Rock breaks through the mountain sides (crags.js), with fallen blocks at its
        foot, dwarf pines on its ledges and trees that found hold around it. Comes
        last and draws its own random numbers, so everything else stays in place. */
-    var crags = null;
+    var crags = null, charred = [];   // charred: { x, y, z, height, r } of burnt trunks at the lava
     (function raiseCrags() {
       var shapes = InselAdventure.Crags.build(), lift = config.heightScale;
       function blocked(x, z, reach) {
@@ -50,11 +50,24 @@
         }
         return out;
       }
+      /** What the lava leaves of a tree: a black trunk with bare limbs. Nothing on ash and far inside a stream. */
+      function char(x, y, z, high) {
+        if (lava.plan.ash(x, z) || lava.plan.edge(x, z) < InselAdventure.LavaContact.SWALLOWED) return;
+        var form = InselAdventure.TreeSpecies.BARE, black = 0x51463f, tall = form.trunkFrac * high, wide = form.trunkWidth * high, turn = chance(x, z, 6) * 6.283;
+        instanceBatcher.add("trunk", x, y - 0.12, z, qEuler(0, turn, 0), wide, tall, wide, black);
+        form.sides.forEach(function (side) {
+          var thick = limbWidth("trunk", wide, side.baseFrac, 0.215 * high, "branch"), dx = Math.cos(side.angle + turn) * side.dist * high, dz = Math.sin(side.angle + turn) * side.dist * high;
+          var dy = tall * (1 - side.baseFrac) + (side.dy + 0.04) * high;
+          instanceBatcher.add("branch", x, y - 0.12 + side.baseFrac * tall, z, qDir(dx, dy, dz), thick, Math.hypot(dx, dy, dz) * 1.18, thick, black);
+        });
+        charred.push({ x: x, y: y, z: z, height: high, r: wide * 0.25 });
+      }
       /** Bent by the wind, too thin to be worth an axe. */
       function dwarfPine(x, y, z, high, ground, room) {
         var q = qEuler((random() - 0.5) * 0.3, random() * 6, (random() - 0.5) * 0.3), wide = high * (0.30 + random() * 0.14);
-        instanceBatcher.add("pineTrunk", x, y, z, q, high * 0.16, high * 0.5, high * 0.16, 0x8a6f55);
-        instanceBatcher.add("pine", x, y + high * 0.2, z, q, wide, high, wide, pick(PINE_COLS));
+        var parts = [instanceBatcher.add("pineTrunk", x, y, z, q, high * 0.16, high * 0.5, high * 0.16, 0x8a6f55),
+          instanceBatcher.add("pine", x, y + high * 0.2, z, q, wide, high, wide, pick(PINE_COLS))];
+        if (lava.plan.scorched(x, z)) { instanceBatcher.drop(parts); char(x, y, z, high * 1.2); return; }
         foot(ground || groundH, x, z, high * 0.16 + 0.35, 0x8a6f55, true, 0.55, room);
       }
       function cushion(x, y, z, r) { instanceBatcher.add("shrub", x, y + r * 0.35, z, qEuler(0, random() * 6, 0), r * 1.25, r * 0.8, r * 1.1, pick(LEAF_COLS)); }
@@ -125,11 +138,15 @@
         if (!crags.touching(e.x, e.z, Math.max(e.sx, e.sz) * 0.6, function (c, b) { return c.y + b.y1 * c.size > low + 0.2 && c.y + b.y0 * c.size < high; })) return;
         instanceBatcher.drop([e]);
       });
-      /* Nothing grows on the ash of the volcano or in the lava. */
-      treeRegistry.forEach(function (tree) { if (lava.plan.bare(tree.x, tree.z)) lost.add(tree); });
-      instanceBatcher.drop(instanceBatcher.pending({ shrub: 1, reed: 1, berry: 1, frond: 1 }).filter(function (e) { return lava.plan.bare(e.x, e.z); }));
+      /* Nothing grows on the ash of the volcano or in the lava; trees at its edge are burnt black. */
+      treeRegistry.forEach(function (tree) {
+        if (!lava.plan.scorched(tree.x, tree.z)) return;
+        if (!lost.has(tree) && !tree.removed) char(tree.x, groundH(tree.x, tree.z), tree.z, tree.height || 8);
+        lost.add(tree);
+      });
+      instanceBatcher.drop(instanceBatcher.pending({ shrub: 1, reed: 1, berry: 1, frond: 1 }).filter(function (e) { return lava.plan.scorched(e.x, e.z); }));
       nodes.forEach(function (n) {
-        if (n.type === "stone" || !(n.type === "wood" ? lava.plan.edge(n.x, n.z) < 0.8 : lava.plan.bare(n.x, n.z))) return;
+        if (n.type === "stone" || !(n.type === "wood" ? lava.plan.edge(n.x, n.z) < InselAdventure.VolcanoLava.SCORCH : lava.plan.scorched(n.x, n.z))) return;
         n.gone = true; n.available = false;
         instanceBatcher.drop(n.refs.map(function (ref) { return ref.entry; }).filter(Boolean));
       });
@@ -225,7 +242,7 @@
     })();
 
     return {
-      get crags() { return crags; }, newShore
+      get crags() { return crags; }, charred, newShore
     };
   }
 

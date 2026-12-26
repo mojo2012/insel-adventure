@@ -609,7 +609,7 @@ var shore = IA.ShorePlanting.create({
 var cliffs = IA.CragScenery.create(THREE, {
   lava: sights.lava, lerp, smooth, mulberry, get rng() { return rng; }, set rng(value) { rng = value; }, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG,
   terrainHeights, vnoise, riverInfo, coastDist, inLake, groundH, groundSlope, groundBaseY, siteTaken: ground.siteTaken, waterLook: waters.waterLook,
-  get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, instanceBatcher: instancing.instanceBatcher,
+  get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, qDir: instancing.qDir, limbWidth: shapes.limbWidth, instanceBatcher: instancing.instanceBatcher,
   writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, LEAF_COLS: planting.LEAF_COLS,
   PINE_COLS: planting.PINE_COLS, pick: planting.pick, moundAt: shapes.moundAt, rockWithin: instancing.rockWithin,
   treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, addLeafy: planting.addLeafy, addPine: planting.addPine,
@@ -1755,7 +1755,7 @@ var lavaContact = IA.LavaContact.create(THREE, scene, {
         return { x: t.x, y: groundH(t.x, t.z), z: t.z, height: t.height || 8, r: t.collider && t.collider.r, felled: t.felled };
       });
       Object.values(forest.forestStreamer.chunks).forEach(function (chunk) { chunk.entries.forEach(function (t) { if (near(t)) list.push(t); }); });
-      return list;
+      return list.concat(cliffs.charred.filter(near));
     }
   }
 });

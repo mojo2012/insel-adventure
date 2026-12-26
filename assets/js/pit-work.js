@@ -820,7 +820,7 @@
       var info = InselAdventure.PitRules.fruitInfo(type);
       if (!info || hole.plantedAt != null || hole.water != null ||
           InselAdventure.PitRules.isPatch(hole)) return;
-      if (lava.plan.bare(hole.x, hole.z)) { toast("Hier wächst nichts — der Boden ist nur Asche und Lavagestein."); sfx.denied(); return; }
+      if (lava.plan.scorched(hole.x, hole.z)) { toast("Hier wächst nichts — der Boden ist nur Asche und Lavagestein."); sfx.denied(); return; }
       beginAction("plant", { x: hole.x, z: hole.z, r: 0.1 }, function () {
         var result = InselAdventure.PitRules.plant(S.inv, type, palmHabitatAt(hole.x, hole.z));
         if (!result.ok) {

@@ -16,6 +16,7 @@
   var VENT = { angle: 4.29, out: 1.99 };   // where a second stream breaks out of the north flank: direction, distance in crater radii
   var BARE = 0.7;           // nothing grows closer to the volcano, in its radii
   var NEAR = 10;            // metres from the edge of a stream that are looked at
+  var SCORCH = 2.6;         // no green plant stands closer to the edge of a stream: the lava swings out as far
   var FREEBOARD = 0.15;     // the lake stays this far below its lowest rim
 
   function smooth(a, b, v) { var t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
@@ -145,6 +146,8 @@
     }
     /** No plant grows here: ash or lava. */
     bare(x, z) { return this.ash(x, z) || this.edge(x, z) < 0.8; }
+    /** No tree or bush stays green here: ash, lava or its glowing edge. */
+    scorched(x, z) { return this.ash(x, z) || this.edge(x, z) < SCORCH; }
     /** How deep the lake is here; 0 outside. */
     depthAt(x, z) {
       var i = Math.round((x - this.low.x) / CELL), k = Math.round((z - this.low.z) / CELL);
@@ -284,6 +287,6 @@
     return { plan: plan, clock: clock };
   }
 
-  InselAdventure.VolcanoLava = { LavaPlan: LavaPlan, NOISE: NOISE, create: create };
+  InselAdventure.VolcanoLava = { LavaPlan: LavaPlan, SCORCH: SCORCH, NOISE: NOISE, create: create };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.VolcanoLava;
 })(typeof window !== "undefined" ? window : globalThis);
