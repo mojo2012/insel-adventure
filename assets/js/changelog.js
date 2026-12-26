@@ -19,6 +19,8 @@
       text: "Der abgestürzte Ballon bewegt sich jetzt mit dem Wetter: Bei Flaute hängt er fast still, bei Sturm zerrt der Wind an der Hülle, die Stofffetzen flattern und der Korb schaukelt kräftig." },
     { tag: "Neu", title: "Der Ballon in der Eiche",
       text: "Irgendwo in den Wäldern hängt die „Aurora“, ein rot-weißer Heißluftballon. Eine alte Eiche hat ihn aufgefangen: Die Hülle ist zerrissen, der Korb pendelt an seinen Seilen über der Lichtung. Darunter liegt das Gepäck der Ballonfahrerin mit Proviant, Werkzeug und ihrem Fahrtenbuch." },
+    { tag: "Klettern", title: "Gegen die Wand drücken und klettern",
+      text: "An einer steilen, durchgehenden Felswand musst du keine Taste mehr suchen: Drück dich einfach dagegen, dann greift deine Figur zu und klettert. Mit W und S geht es hoch und runter, mit A und D seitlich, oben steigst du über die Kante, unten wieder ab, und E lässt los. Ein niedriger Felsvorsprung bleibt wie bisher: davor springen und dich an der Kante hochziehen. Wie gut die Wand hält, hängt von ihr ab: Ranken, Moos und Risse geben guten Halt, glatter Fels ist langsam, kostet mehr Ausdauer und du rutschst viel leichter ab — müde oder bei Regen noch leichter. Schau dir die Wand also erst an, bevor du dich dagegen drückst." },
     { tag: "Neu", title: "Das gekenterte Schiff",
       text: "Weit draußen vor deinem Startstrand liegt die „Albatros“ auf der Seite, an einen einsamen Felsen geworfen. Am Strand findest du, was die Wellen angespült haben: ein Stück Rumpf, einen Mast mit Segel, das Rettungsboot, Fässer und das verlassene Lager der Geretteten. In Truhen und Kisten sind noch Vorräte: Brot, Fleisch, Orangen, Seile, Fackeln und mehr." },
     { tag: "Neu", title: "Reste einer alten Welt in den Wäldern",

@@ -3,14 +3,21 @@
  *
  * Vines hold: climbing them only costs stamina. Bare rock does not: every
  * metre may be the one where a hold breaks, more so when tired or in rain.
+ * How good the holds are is the wall's grip, 0 (polished smooth) to 1
+ * (vines): smooth rock is climbed slowly, tires the arms faster and lets
+ * go far more often, while moss, cracks and blocky ledges hold well.
+ * Pushing straight at a steep, continuous wall starts the climb by
+ * itself; a ledge one could pull oneself onto by jumping never does.
  *
  * A surface has:
- *   at()             { x, y, z, nx, nz, lean, safe }: a point on the wall, the
- *                    direction out of it, how far the wall leans back
- *                    (radians from upright) and whether vines hold there
+ *   at()             { x, y, z, nx, nz, lean, safe, grip }: a point on the
+ *                    wall, the direction out of it, how far the wall leans
+ *                    back (radians from upright), whether vines hold there
+ *                    and how good the holds are
  *   move(up, side)   metres along the wall, side to the right; returns
  *                    "top", "bottom" or null
  *   exit(end)        where the climber stands after reaching that end
+ *   wallRise()       metres of wall still above the climber
  *   drops            true if whoever lets go falls free of the wall
  * No DOM, no Three.js.
  */
@@ -32,13 +39,49 @@
     slide: 2.4, sag: 0.9,
     /** Hanging still still tires the arms. */
     hold: 0.9,
-    /** Chance to lose the hold per metre of bare rock. rain 0..1, stamina 0..100. */
-    slipPerMetre: function (rain, stamina) {
-      return clamp(0.075 * (1 + 1.3 * rain) * (1 + 1.8 * smooth(45, 5, stamina)), 0, 0.6);
+    /**
+     * Chance to lose the hold per metre of bare rock. rain 0..1,
+     * stamina 0..100, grip 0..1 (0.5 is ordinary rock, as before):
+     * polished stone lets go almost twice as often, moss and cracks
+     * hold several times better.
+     */
+    slipPerMetre: function (rain, stamina, grip) {
+      var hold = grip == null ? 0.5 : clamp(grip, 0, 1);
+      return clamp(0.075 * (1.9 - 1.8 * hold) * (1 + 1.3 * rain) * (1 + 1.8 * smooth(45, 5, stamina)), 0, 0.6);
     },
     /** Does the climber slip on this stretch? roll 0..1. */
-    slips: function (metres, rain, stamina, roll) {
-      return roll < 1 - Math.pow(1 - ClimbRules.slipPerMetre(rain, stamina), metres);
+    slips: function (metres, rain, stamina, roll, grip) {
+      return roll < 1 - Math.pow(1 - ClimbRules.slipPerMetre(rain, stamina, grip), metres);
+    },
+    /** How fast bare rock of this grip is climbed, as a share of the usual pace. */
+    pace: function (grip) {
+      return 0.5 + 0.7 * clamp(grip == null ? 0.5 : grip, 0, 1);
+    },
+    /** How much harder bare rock of this grip tires the arms. */
+    effort: function (grip) {
+      return 1.35 - 0.6 * clamp(grip == null ? 0.5 : grip, 0, 1);
+    },
+    /** What the wall feels like, for prompts and warnings. German, as shown. */
+    gripName: function (grip, safe) {
+      if (safe) return "Ranken";
+      var hold = grip == null ? 0.5 : grip;
+      return hold >= 0.72 ? "Moos und Risse" : hold >= 0.48 ? "griffiger Fels" : hold >= 0.28 ? "glatter Fels" : "spiegelglatter Fels";
+    },
+    /* Pushing at a wall: how straight at it, how long, how much wall. */
+    autoPush: 0.55, autoDwell: 0.22, autoRise: 3.2,
+    /**
+     * Does pushing start the climb by itself? o: { push (share of the
+     * movement straight into the wall), dwell (seconds pushed so far),
+     * rise (metres of wall above), down, ladder, grounded, swimming,
+     * resting, busy (working or aiming), stamina, cooldown }.
+     * Only a continuous wall well above jump-and-pull-up height counts,
+     * so a ledge stays a matter of jumping and grabbing its edge.
+     */
+    wantsAutoClimb: function (o) {
+      return !!(o && o.grounded && !o.swimming && !o.resting && !o.busy &&
+        !o.down && !o.ladder && o.push >= ClimbRules.autoPush &&
+        o.dwell >= ClimbRules.autoDwell && o.rise >= ClimbRules.autoRise &&
+        o.stamina >= 12 && !(o.cooldown > 0));
     },
     /** Health lost by falling off a wall from this height. */
     fallDamage: function (height) {
@@ -62,6 +105,20 @@
   /** Slope of the ground (rise per metre) that can no longer be walked up. */
   var STEEP = 1.55, EDGE = 1.0;
 
+  /* Deterministic patches on a face: moss and cracks here, polished
+     stone there. Same wall, same holds, every visit. */
+  function patchHash(ix, iz) {
+    var n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+  function patch(x, z) {
+    var ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+    var ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+    var a = patchHash(ix, iz), b = patchHash(ix + 1, iz), c = patchHash(ix, iz + 1), d = patchHash(ix + 1, iz + 1);
+    return (a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz) * 2 - 1;
+  }
+
   /** Rock face of the terrain itself. world: { ground(x, z), slopeVector(x, z) }. */
   class SlopeSurface {
     constructor(world, x, z) { this.world = world; this.x = x; this.z = z; this.uphill(); }
@@ -77,9 +134,24 @@
     ahead(distance) {
       return (this.world.ground(this.x + this.ux * distance, this.z + this.uz * distance) - this.world.ground(this.x, this.z)) / distance;
     }
+    /**
+     * How good the holds are here: the steeper the face, the smoother
+     * it was worn; mossy, cracked patches hold better, and blocky crag
+     * rock (world.grip, when the caller knows it) better still.
+     */
+    grip() {
+      var y = this.world.ground(this.x, this.z);
+      var hold = 0.62 - 0.34 * smooth(1.55, 4.5, this.slope)
+        + 0.20 * patch(this.x * 0.11 + 31.7, this.z * 0.11 - 12.3)
+        + 0.13 * patch(this.x * 0.045 - 7.1, (this.z + y) * 0.045 + 3.9);
+      if (this.world.grip) hold += this.world.grip(this.x, this.z);
+      return clamp(hold, 0.05, 0.9);
+    }
+    /** Metres of steep wall still above, as far as the eye checks. */
+    wallRise() { return Math.max(0, this.ahead(3)) * 3; }
     at() {
       return { x: this.x, y: this.world.ground(this.x, this.z), z: this.z, nx: -this.ux, nz: -this.uz,
-        lean: Math.PI / 2 - Math.atan(Math.max(this.slope, 0.8)), safe: false };
+        lean: Math.PI / 2 - Math.atan(Math.max(this.slope, 0.8)), safe: false, grip: this.grip() };
     }
     move(up, side) {
       /* Down to the waterline, not along the sea bed. */
@@ -171,7 +243,7 @@
     at() {
       var c = Math.cos(this.a), s = Math.sin(this.a), here = this.slice(this.y + 0.9), low = this.slice(this.y + 0.2), high = this.slice(this.y + 1.6);
       var back = (low.x - high.x) * c + (low.z - high.z) * s + low.r - high.r;
-      var hold = { x: here.x + c * here.r, y: this.y, z: here.z + s * here.r, nx: c, nz: s, lean: Math.atan2(back, 1.4), safe: true, kind: "tree", radius: here.r };
+      var hold = { x: here.x + c * here.r, y: this.y, z: here.z + s * here.r, nx: c, nz: s, lean: Math.atan2(back, 1.4), safe: true, grip: 1, kind: "tree", radius: here.r };
       var aid = this.aid();
       if (!aid) return hold;
       var g = aid.at, w = aid.trunk, k = 0, lean = 0;

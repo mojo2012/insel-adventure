@@ -134,3 +134,83 @@ test("the action key on a palm harvests or explains, but never slides down", () 
   assert.equal(s.atCrown, true, "hands reach the nuts below the perch");
   assert.equal(s.perched, false);
 });
+
+test("the smoother the wall, the slower, harder and more slippery the climb", () => {
+  const smooth = 0.1, ordinary = 0.5, mossy = 0.85;
+  assert.ok(ClimbRules.slipPerMetre(0, 100, smooth) > 2.5 * ClimbRules.slipPerMetre(0, 100, mossy));
+  assert.ok(ClimbRules.slipPerMetre(0, 100, smooth) > ClimbRules.slipPerMetre(0, 100, ordinary));
+  assert.ok(ClimbRules.slipPerMetre(0, 100, mossy) < ClimbRules.slipPerMetre(0, 100, ordinary));
+  /* Ordinary rock keeps the old risk, so old routes feel the same. */
+  assert.ok(Math.abs(ClimbRules.slipPerMetre(0, 100) - 0.075) < 1e-9);
+  assert.ok(Math.abs(ClimbRules.slipPerMetre(0, 100, ordinary) - 0.075) < 1e-9);
+  assert.ok(ClimbRules.pace(smooth) < 0.65 && ClimbRules.pace(mossy) > 1);
+  assert.ok(ClimbRules.effort(smooth) > ClimbRules.effort(ordinary));
+  assert.ok(ClimbRules.effort(mossy) < ClimbRules.effort(ordinary));
+  /* Ten metres of polished stone go wrong far more often than moss. */
+  const fall = (grip) => 1 - Math.pow(1 - ClimbRules.slipPerMetre(0, 100, grip), 10);
+  assert.ok(fall(smooth) > 0.7 && fall(mossy) < 0.35);
+  assert.equal(ClimbRules.gripName(1, true), "Ranken");
+  assert.equal(ClimbRules.gripName(0.85, false), "Moos und Risse");
+  assert.equal(ClimbRules.gripName(0.1, false), "spiegelglatter Fels");
+});
+
+test("pushing at a continuous wall starts the climb, a ledge never does", () => {
+  const pushing = { push: 1, dwell: 0.3, rise: 9, down: false, ladder: false,
+    grounded: true, swimming: false, resting: false, busy: false, stamina: 80, cooldown: 0 };
+  assert.equal(ClimbRules.wantsAutoClimb(pushing), true);
+  /* A ledge one pulls oneself onto by jumping: too little wall above. */
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, rise: 1.9 }), false);
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, rise: 2.9 }), false);
+  /* Walking along the foot of the wall is not pushing into it. */
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, push: 0.2 }), false);
+  /* A brush past the wall is not a decision to climb it. */
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, dwell: 0.05 }), false);
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, down: true }), false, "not down from the top");
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, ladder: true }), false, "ladders stay a choice");
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, swimming: true }), false);
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, grounded: false }), false, "jumping keeps the ledge grab");
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, busy: true }), false, "work and aiming are not interrupted");
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, stamina: 5 }), false, "too exhausted to grab hold");
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, cooldown: 0.5 }), false, "no instant re-grab after letting go");
+});
+
+test("a steep bank with a top to pull onto is no continuous wall", () => {
+  /* Two metres of steep bank, then level ground: jump and pull up. */
+  const bank = { ground: (x) => Math.min(2, Math.max(0, (x - 10) * 2.5)) };
+  assert.equal(SlopeSurface.find(bank, 9.6, 0, 1, 0), null);
+  /* The same face going on up is a wall to grab by pushing. */
+  const wall = { ground: (x) => Math.min(20, Math.max(0, (x - 10) * 2.5)) };
+  const s = SlopeSurface.find(wall, 9.6, 0, 1, 0);
+  assert.ok(s && s.wallRise() >= ClimbRules.autoRise);
+});
+
+test("terrain faces have patches of good and bad holds, steeper is smoother", () => {
+  const face = (slope, extra) => new SlopeSurface(
+    { ground: (x) => x * slope, ...(extra || {}) }, 40, -25);
+  const gentle = face(1.6), steep = face(5);
+  assert.ok(steep.grip() < gentle.grip(), "the same patch, worn smoother");
+  assert.equal(face(2.5).grip(), face(2.5).grip(), "same wall, same holds");
+  assert.ok(face(2.5, { grip: () => 0.22 }).grip() > face(2.5).grip(), "blocky crag holds better");
+  const grips = new Set();
+  for (let x = 0; x < 400; x += 17) grips.add(new SlopeSurface({ ground: (gx) => gx * 2.5 }, x, x * 0.7).grip().toFixed(2));
+  assert.ok(grips.size > 8, "holds vary from place to place: " + [...grips].join(","));
+  for (const g of grips) assert.ok(+g >= 0.05 && +g <= 0.9);
+});
+
+test("on a vine rock the vines hold outright and the bare side varies", () => {
+  const r = rock();
+  const vines = new TowerSurface(r, 0, 4, flat);
+  assert.equal(vines.at().safe, true);
+  assert.equal(vines.at().grip, 1);
+  assert.ok(vines.wallRise() > 7);
+  const bare = [];
+  for (let k = 0; k < 24; k++) {
+    const s = new TowerSurface(r, Math.PI + k / 24 * Math.PI, 4, flat);
+    if (!s.at().safe) bare.push(s.at().grip);
+  }
+  assert.ok(bare.length > 8);
+  assert.ok(Math.max(...bare) - Math.min(...bare) > 0.08, "moss, fissures and steps change the holds");
+  for (const g of bare) assert.ok(g >= 0.08 && g <= 0.88 && g < 1);
+  const high = new TowerSurface(r, Math.PI, 10, flat);
+  assert.ok(high.wallRise() < vines.wallRise());
+});

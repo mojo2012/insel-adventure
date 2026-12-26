@@ -165,7 +165,7 @@
           prompt: "<b>E</b> — Leiter " + (wall.down ? "hinuntersteigen" : "hochsteigen") };
       } else if (wall && wall.safe) {
         act = { kind: "climb", spot: wall, label: wall.down ? "Hinunterklettern" : "Klettern", x: S.px, z: S.pz, markerScale: 1,
-          prompt: "<b>E</b> — an den Ranken " + (wall.down ? "hinunterklettern" : "hochklettern") };
+          prompt: (wall.down ? "<b>E</b> — an den Ranken hinunterklettern" : "<b>Gegen die Wand drücken</b> oder <b>E</b> — an den Ranken hochklettern") };
       } else if (S.nearCabinet) {
         var cabUsed = S.nearCabinet.storage.usedSlots();
         act = { kind: "cabinet", cabinet: S.nearCabinet, label: STORAGE_WORDS[S.nearCabinet.kind].name + " öffnen",
@@ -584,7 +584,7 @@
               ? " · <b>R</b> — Trinkgefäß füllen" : ""),
           x: fresh.x, z: fresh.z, markerScale: 1.7 };
       } else if (wall) {
-        act = { kind: "climb", spot: wall, label: "Klettern", x: S.px, z: S.pz, markerScale: 1, prompt: "<b>E</b> — Felswand hochklettern (Absturzgefahr!)" };
+        act = { kind: "climb", spot: wall, label: "Klettern", x: S.px, z: S.pz, markerScale: 1, prompt: "<b>Gegen die Wand drücken</b> oder <b>E</b> — Felswand hochklettern (" + InselAdventure.Climbing.ClimbRules.gripName(wall.surface.at().grip, false) + ", Absturzgefahr!)" };
       } else if (waterAct === "saltDrink") {
         /* Neutral drink action only: no seawater hint until the player
            actually selects it (see saltWaterHint). */

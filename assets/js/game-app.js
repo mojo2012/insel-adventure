@@ -1818,6 +1818,7 @@ var climbing = IA.PlayerClimbing.create(THREE, {
   set playerAction(value) { work.playerAction = value; }, absHours, felledKey: felling.felledKey, treePartsOf: felling.treePartsOf,
   choiceMenuOpen: menus.choiceMenuOpen, openChoiceMenu: menus.openChoiceMenu, menuChoiceButton: menus.menuChoiceButton, saveGame: saving.saveGame,
   get weatherNow() { return sky.weatherNow; }, movePlayer: movement.movePlayer, wishedDirection: movement.wishedDirection,
+  hunting, input,
   get landedWith() { return playerView.landedWith; }, set landedWith(value) { playerView.landedWith = value; }, get session() { return session; }
 });
 /** Puts the figure where the player is; on a wall it leans with the rock. */
@@ -1887,7 +1888,9 @@ function update(dt, tNow) {
   var moving = { sprint: false }, fatalFall;
   if (climbing.climb) fatalFall = climbing.stepClimb(dt);
   else if (mineCart.riding) mineCart.step(dt);
-  else {
+  else if (!climbing.autoClimb(dt)) {
+    /* Pushing straight at a steep, continuous wall grabs hold instead
+       of walking; everything else walks, works and settles as before. */
     moving = movement.walk(dt);
     work.stepAction(dt, moving.wants);
     resting.stepResting(dt);
