@@ -12,10 +12,14 @@
 
   var CELL = 2.5;           // metres between the points of the lake
   var STEP = 1.5;           // metres between two rows of the stream
-  var LENGTH = 285, HALF = 7.5, COLUMNS = 14;
+  var LENGTH = 470, HALF = 7.5, COLUMNS = 14;
+  var VENT = { angle: 4.29, out: 1.99 };   // where a second stream breaks out of the north flank: direction, distance in crater radii
+  var BARE = 0.7;           // nothing grows closer to the volcano, in its radii
+  var NEAR = 10;            // metres from the edge of a stream that are looked at
   var FREEBOARD = 0.15;     // the lake stays this far below its lowest rim
 
   function smooth(a, b, v) { var t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }
+  function square(x, z) { return (Math.floor(x / 20) + 5000) * 10000 + Math.floor(z / 20) + 5000; }
   /** Slow, even waver between -1 and 1. */
   function waver(v, seed) { return Math.sin(v * 0.21 + seed) * 0.5 + Math.sin(v * 0.083 + seed * 2.3) * 0.3 + Math.sin(v * 0.47 + seed * 4.1) * 0.2; }
 
@@ -34,10 +38,7 @@
       var cell = { i: i, k: k, x: low.x + i * CELL, z: low.z + k * CELL };
       cell.y = ground(cell.x, cell.z);
       heights.set(name, cell);
-      /* Kept in order, lowest last. */
-      var from = 0, to = open.length;
-      while (from < to) { var mid = (from + to) >> 1; if (open[mid].y > cell.y) from = mid + 1; else to = mid; }
-      open.splice(from, 0, cell);
+      enqueue(open, cell);
     }
     at(0, 0);
     while (open.length) {
@@ -49,17 +50,47 @@
     return { low: low, level: level - FREEBOARD, spill: spill, heights: heights };
   }
 
-  /** Downhill from the spill, smoothly: [{ x, z }] every STEP metres, beginning in the lake. */
-  function run(ground, start, middle) {
-    var x = start.x, z = start.z, dx = x - middle.x, dz = z - middle.z, l = Math.hypot(dx, dz), way = [], e = 9;
-    dx /= l; dz /= l;
-    for (var back = 12; back > 0; back -= STEP) way.push({ x: x - dx * back, z: z - dz * back });
-    for (var gone = 0; gone < LENGTH; gone += STEP) {
-      way.push({ x: x, z: z });
-      var gx = (ground(x + e, z) - ground(x - e, z)) / (2 * e), gz = (ground(x, z + e) - ground(x, z - e)) / (2 * e), g = Math.hypot(gx, gz) || 1;
-      dx = dx * 0.85 - gx / g * 0.15; dz = dz * 0.85 - gz / g * 0.15;
-      l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      x += dx * STEP; z += dz * STEP;
+  /** Puts a cell into a list that is kept in order, lowest last. */
+  function enqueue(open, cell) {
+    var from = 0, to = open.length;
+    while (from < to) { var mid = (from + to) >> 1; if (open[mid].y > cell.y) from = mid + 1; else to = mid; }
+    open.splice(from, 0, cell);
+  }
+
+  /**
+   * The way a stream finds: always on over the lowest ground, so it never climbs
+   * where it could go around. Ends in the sea or after length metres.
+   * [{ x, z }] every STEP metres, smooth.
+   */
+  function run(ground, start, length, middle) {
+    var W = 5, seen = new Set(["0,0"]), open = [{ i: 0, k: 0, y: ground(start.x, start.z), gone: 0 }], cell, guard = 0;
+    while (open.length && guard++ < 30000) {
+      cell = open.pop();
+      if (cell.gone >= length || cell.y < -2.5) break;
+      for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
+        var i = cell.i + a, k = cell.k + b, name = i + "," + k, x = start.x + i * W, z = start.z + k * W;
+        /* Not back into the crater. */
+        if (seen.has(name) || middle && Math.hypot(x - middle.x, z - middle.z) < middle.r) continue;
+        seen.add(name);
+        enqueue(open, { i: i, k: k, y: ground(x, z), gone: cell.gone + W * Math.hypot(a, b), before: cell });
+      }
+    }
+    var rough = [];
+    for (; cell; cell = cell.before) rough.unshift({ x: start.x + cell.i * W, z: start.z + cell.k * W });
+    if (middle) {
+      var dx = start.x - middle.x, dz = start.z - middle.z, l = Math.hypot(dx, dz);
+      for (var back = W; back <= 15; back += W) rough.unshift({ x: start.x - dx / l * back, z: start.z - dz / l * back });
+    }
+    for (var round = 0; round < 3; round++) rough = rough.map(function (p, n) {
+      var reach = Math.min(2, n, rough.length - 1 - n), sx = 0, sz = 0;
+      for (var m = -reach; m <= reach; m++) { sx += rough[n + m].x; sz += rough[n + m].z; }
+      return { x: sx / (2 * reach + 1), z: sz / (2 * reach + 1) };
+    });
+    var way = [rough[0]], left = STEP;
+    for (var n = 1; n < rough.length; n++) {
+      var p = rough[n - 1], q = rough[n], part = Math.hypot(q.x - p.x, q.z - p.z), done = 0;
+      while (part - done >= left) { done += left; left = STEP; way.push({ x: p.x + (q.x - p.x) * done / part, z: p.z + (q.z - p.z) * done / part }); }
+      left -= part - done;
     }
     return way;
   }
@@ -79,8 +110,41 @@
       var mx = 0, mz = 0;
       cells.forEach(function (c) { mx += c.x; mz += c.z; });
       this.middle = { x: mx / cells.size, z: mz / cells.size };
-      this.way = run(ground, full.spill, this.middle);
+      var vent = { x: volcano.x + Math.cos(VENT.angle) * volcano.crater * VENT.out, z: volcano.z + Math.sin(VENT.angle) * volcano.crater * VENT.out };
+      this.volcano = volcano; this.vent = vent;
+      this.middle.r = Math.hypot(full.spill.x - this.middle.x, full.spill.z - this.middle.z) - 4;
+      /* The first leaves the lake and ends in the forest, the second reaches the sea. */
+      this.ways = [run(ground, full.spill, LENGTH, this.middle), run(ground, vent, 600, null)];
+      /* Squares of 20 m, each with all points of the streams that count there. */
+      var near = this.near = new Map(), self = this;
+      this.ways.forEach(function (way) {
+        way.forEach(function (p, r) {
+          var half = self.halfAt(way, r), point = { x: p.x, z: p.z, half: half };
+          for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
+            var name = square(p.x + a * 20, p.z + b * 20);
+            if (!near.has(name)) near.set(name, []);
+            near.get(name).push(point);
+          }
+        });
+      });
     }
+    /** Half the width of a stream at a row, without the waver of its edges. */
+    halfAt(way, r) { return HALF * (1 - 0.4 * r / way.length) * Math.sqrt(Math.max(0, 1 - smooth(way.length - 11, way.length, r))); }
+    /** Metres to the edge of the next stream, negative on it; NEAR when none is near. */
+    edge(x, z) {
+      var points = this.near.get(square(x, z)), best = NEAR;
+      for (var i = 0; points && i < points.length; i++) best = Math.min(best, Math.hypot(points[i].x - x, points[i].z - z) - points[i].half);
+      return best;
+    }
+    /** Ash and rock of the volcano, with a ragged border. */
+    ash(x, z) {
+      var dx = x - this.volcano.x, dz = z - this.volcano.z, away = Math.hypot(dx, dz) / this.volcano.r;
+      if (away < BARE - 0.05 || away > BARE + 0.05) return away < BARE;
+      var turn = Math.atan2(dz, dx);
+      return away < BARE + 0.03 * Math.sin(turn * 7) + 0.02 * Math.sin(turn * 19 + 1);
+    }
+    /** No plant grows here: ash or lava. */
+    bare(x, z) { return this.ash(x, z) || this.edge(x, z) < 0.8; }
     /** How deep the lake is here; 0 outside. */
     depthAt(x, z) {
       var i = Math.round((x - this.low.x) / CELL), k = Math.round((z - this.low.z) / CELL);
@@ -112,20 +176,22 @@
       return { position: pos, heat: heat, at: at, index: index };
     }
     /** Points and triangles of the stream: thick in the middle, its edges under the ground. */
-    stream() {
-      var pos = [], heat = [], at = [], index = [], way = this.way, rows = way.length;
+    stream(number) {
+      var pos = [], heat = [], at = [], index = [], way = this.ways[number], rows = way.length;
       for (var r = 0; r < rows; r++) {
         var p = way[r], before = way[Math.max(0, r - 2)], after = way[Math.min(rows - 1, r + 2)], dx = after.x - before.x, dz = after.z - before.z, l = Math.hypot(dx, dz) || 1;
         dx /= l; dz /= l;
-        var gone = r * STEP, end = Math.sqrt(Math.max(0, 1 - smooth(rows * STEP - 16, rows * STEP, gone))), narrow = 1 - 0.4 * gone / (rows * STEP);
+        var gone = r * STEP, half = this.halfAt(way, r), end = half / (HALF * (1 - 0.4 * r / rows));
+        /* Out of the ground, not out of the lake. */
+        if (number) { var birth = Math.sqrt(smooth(0, 9, gone)); half *= birth; end = Math.min(end, birth); }
         for (var c = 0; c <= COLUMNS; c++) {
           var u = c / COLUMNS * 2 - 1, side = u < 0 ? 1.7 : 5.2;
-          var out = u * HALF * narrow * (1 + 0.3 * waver(gone, side)) * end, x = p.x - dz * out, z = p.z + dx * out, thick = 1 - u * u * u * u;
+          var out = u * half * (1 + 0.3 * waver(gone, side)), x = p.x - dz * out, z = p.z + dx * out, thick = 1 - u * u * u * u;
           var y = this.ground(x, z) + (thick * 0.95 - 0.35) * (0.35 + 0.65 * end) - (1 - end) * 0.3;
           /* Where it leaves the lake it lies on it. */
-          if (gone < 14) y = Math.max(y, this.level + 0.05 + thick * 0.1);
+          if (!number && gone < 16) y = Math.max(y, this.level + 0.05 + thick * 0.1);
           pos.push(x, y, z); at.push(out, gone);
-          heat.push((1 - smooth(0.35, 0.85, Math.abs(u))) * (1 - 0.45 * gone / (rows * STEP)) * smooth(0, 0.6, end));
+          heat.push((1 - smooth(0.35, 0.85, Math.abs(u))) * (1 - 0.35 * gone / (rows * STEP)) * smooth(0, 0.6, end) * (0.12 + 0.88 * smooth(-1.2, 0.3, this.ground(x, z))));   // the sea quenches it
           if (r && c) { var n = r * (COLUMNS + 1) + c; index.push(n - COLUMNS - 2, n - COLUMNS - 1, n - 1, n - COLUMNS - 1, n, n - 1); }
         }
       }
@@ -174,7 +240,7 @@
 
   function create(THREE, scene, ground, volcano) {
     var plan = new LavaPlan(ground, volcano), clock = { value: 0 };
-    [plan.lake(), plan.stream()].forEach(function (shape, flows) {
+    [plan.lake(), plan.stream(0), plan.stream(1)].forEach(function (shape, flows) {
       var geometry = new THREE.BufferGeometry();
       geometry.setAttribute("position", new THREE.Float32BufferAttribute(shape.position, 3));
       geometry.setAttribute("aAt", new THREE.Float32BufferAttribute(shape.at, 2));
@@ -188,6 +254,6 @@
     return { plan: plan, clock: clock };
   }
 
-  InselAdventure.VolcanoLava = { LavaPlan: LavaPlan, create: create };
+  InselAdventure.VolcanoLava = { LavaPlan: LavaPlan, NOISE: NOISE, create: create };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.VolcanoLava;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -9,7 +9,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope,
+      lava, clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope,
       shoreDistance, palmHabitatAt, scene, camera, tire, nature, groundTex, pitUniform, pitSizes, siteTaken, updateGroundTiles, waterLook, treeTex,
       TRUNK_SHAPES, treeGeo, _up, qEuler, collisionGrid, addCollider, forestStreamer, axisPoint, qYawPitch, treeRegistry, isTreeFruit, leafBall,
       boulders, addTreeFade, registerFadeUniformTree, groundSkin, grass, tallGrassView, forage, ITEMS, nodeCovers, rockNear, trenches, riverCourses,
@@ -820,6 +820,7 @@
       var info = InselAdventure.PitRules.fruitInfo(type);
       if (!info || hole.plantedAt != null || hole.water != null ||
           InselAdventure.PitRules.isPatch(hole)) return;
+      if (lava.plan.bare(hole.x, hole.z)) { toast("Hier wächst nichts — der Boden ist nur Asche und Lavagestein."); sfx.denied(); return; }
       beginAction("plant", { x: hole.x, z: hole.z, r: 0.1 }, function () {
         var result = InselAdventure.PitRules.plant(S.inv, type, palmHabitatAt(hole.x, hole.z));
         if (!result.ok) {

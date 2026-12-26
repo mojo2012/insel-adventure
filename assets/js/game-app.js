@@ -387,7 +387,7 @@ var forest = IA.ForestStreaming.create(THREE, {
   lodNeeded: instancing.lodNeeded, get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, qDir: instancing.qDir,
   setTint: instancing.setTint, tinted: instancing.tinted, treeFormAt: instancing.treeFormAt, rockWithin: instancing.rockWithin,
   get planting() { return planting; }, get fading() { return fading; }, get riverside() { return riverside; }, get cliffs() { return cliffs; },
-  get oldPaths() { return oldPaths; }, get felling() { return felling; }
+  get oldPaths() { return oldPaths; }, get felling() { return felling; }, get lava() { return sights && sights.lava; }
 });
 
 await loadStep(46, "Wald wird gepflanzt …");
@@ -508,8 +508,8 @@ var pondLife = IA.PondLife.create(THREE, {
 var forage = IA.Forage.create(THREE, {
   scene: scene,
   groundH: groundH,
-  forestMaskAt: function (x, z) { return terrain.forestMaskAt(x, z); },
-  flowerHabitatAt: butterflyLife.flowerHabitatAt,
+  forestMaskAt: function (x, z) { return sights.lava.plan.bare(x, z) ? 0 : terrain.forestMaskAt(x, z); },
+  flowerHabitatAt: function (x, z) { return sights.lava.plan.bare(x, z) ? 0 : butterflyLife.flowerHabitatAt(x, z); },
   moisture: moisture,
   slopeAt: groundSlope,
   inLake: inLake,
@@ -607,7 +607,7 @@ var shore = IA.ShorePlanting.create({
   nodeCovers: resources.nodeCovers, rockNear, bridgeNear: riverside.bridgeNear
 });
 var cliffs = IA.CragScenery.create(THREE, {
-  lerp, smooth, mulberry, get rng() { return rng; }, set rng(value) { rng = value; }, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG,
+  lava: sights.lava, lerp, smooth, mulberry, get rng() { return rng; }, set rng(value) { rng = value; }, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG,
   terrainHeights, vnoise, riverInfo, coastDist, inLake, groundH, groundSlope, groundBaseY, siteTaken: ground.siteTaken, waterLook: waters.waterLook,
   get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, instanceBatcher: instancing.instanceBatcher,
   writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, LEAF_COLS: planting.LEAF_COLS,
@@ -1108,7 +1108,7 @@ var felling = IA.FelledTrees.create(THREE, {
   get weatherView() { return sky.weatherView; }, get shakingBoulders() { return motion.shakingBoulders; }, get climbing() { return climbing; }
 });
 var fields = IA.FieldWork.create(THREE, {
-  mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, tire, photoScans, groundTex: ground.groundTex,
+  lava: sights.lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, tire, photoScans, groundTex: ground.groundTex,
   siteTaken: ground.siteTaken, writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, reedBeds: planting.reedBeds,
   addWind: fading.addWind, sampleGround: meadow.sampleGround, tallGrassAt: meadow.tallGrassAt, tallGrass: meadow.tallGrass,
   grassClearings: meadow.grassClearings, tallGrassView: meadow.tallGrassView, raisedFloorAt: riverside.raisedFloorAt, softGround: shore.softGround,
@@ -1129,7 +1129,7 @@ var treeWork = IA.TreeWork.create(THREE, {
 });
 
 var pits = IA.PitWork.create(THREE, {
-  clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope, shoreDistance,
+  lava: sights.lava, clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope, shoreDistance,
   palmHabitatAt, scene, camera, tire, nature, groundTex: ground.groundTex, pitUniform: ground.pitUniform, pitSizes: ground.pitSizes,
   siteTaken: ground.siteTaken, get groundMaterial() { return ground.groundMaterial; }, get trenchView() { return ground.trenchView; },
   updateGroundTiles: ground.updateGroundTiles, waterLook: waters.waterLook, treeTex: shapes.treeTex, TRUNK_SHAPES: shapes.TRUNK_SHAPES,
@@ -1647,7 +1647,7 @@ var drinking = IA.Drinking.create({
 var resting = IA.Resting.create({
   clamp, lerp, smooth, groundH, groundSlope, S, parts, home, sfx: sound.sfx, toast: hud.toast, refreshHUD: hud.refreshHUD,
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; },
-  nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }, get mineCart() { return mineCart; }
+  nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }, get mineCart() { return mineCart; }, get movement() { return movement; }
 });
 
 var prompt = IA.InteractionPrompt.create({
@@ -1689,9 +1689,25 @@ var downhill = IA.PlayerDownhill.create({
   toast: hud.toast, refreshHUD: hud.refreshHUD, chipBurst, input, hunting, holdState: work.holdState, angling,
   set playerAction(value) { work.playerAction = value; }, get weatherNow() { return sky.weatherNow; }
 });
+/* What the lava does to plants and water it touches (lava-contact.js). */
+var lavaContact = IA.LavaContact.create(THREE, scene, {
+  plan: sights.lava.plan, clock: sights.lava.clock, quality: atmosphere.quality, software: softwareRenderer, tone: sound.tone, noiseBurst: sound.noiseBurst,
+  world: {
+    ground: groundH, water: waterDepthAt,
+    grass: (function () { var cover = {}; return function (x, z) { meadow.sampleGround(x, z, cover); return Math.max(cover.meadow, cover.forest * 0.8); }; })(),
+    trees: function (x, z, reach) {
+      function near(t) { return Math.abs(t.x - x) < reach && Math.abs(t.z - z) < reach; }
+      var list = planting.treeRegistry.filter(function (t) { return !t.removed && near(t); }).map(function (t) {
+        return { x: t.x, y: groundH(t.x, t.z), z: t.z, height: t.height || 8, r: t.collider && t.collider.r, felled: t.felled };
+      });
+      Object.values(forest.forestStreamer.chunks).forEach(function (chunk) { chunk.entries.forEach(function (t) { if (near(t)) list.push(t); }); });
+      return list;
+    }
+  }
+});
 var motion = IA.WorldMotion.create({
   camera, atmosphere, waterLook: waters.waterLook, birds, writeEntry: instancing.writeEntry,
-  updateButterflies: butterflyLife.updateButterflies, lava: sights.lava, get volcanoSmoke() { return sights.volcanoSmoke; },
+  updateButterflies: butterflyLife.updateButterflies, lava: sights.lava, lavaContact, windDir: sky.windDir, get volcanoSmoke() { return sights.volcanoSmoke; },
   get volcanoEmbers() { return sights.volcanoEmbers; }, seaLife, pondLife, forage, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   seaRocks, get riverView() { return riverside.riverView; }, riverLook: riverside.riverLook, S, get campfires() { return campfires; },
   get huts() { return huts; }, get cabinets() { return cabinets; }, workshops, parts, wildlife, home, noiseBurst: sound.noiseBurst, crafting,

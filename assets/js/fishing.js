@@ -9,7 +9,7 @@
   function create(THREE, game) {
     var {
       clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses, controlHeading, S, tone,
-      noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, beginAction, chipBurst, saving
+      noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, beginAction, chipBurst
     } = game;
 
     var diveSearchCooldown = 0;
@@ -224,7 +224,7 @@
             S.inv.worm = Math.max(0, worms() - 1);
             fishing.bait = worms() > 0;
             refreshHUD();
-            saving.saveGame("action");
+            game.saving.saveGame("action");
             sfx.splash();
             tone(880, 0.16, "sine", 1240, 0.16);
             spawnRipple(fishing.x, fishing.wl, fishing.z, true);

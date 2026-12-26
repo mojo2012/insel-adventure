@@ -11,7 +11,7 @@
       lerp, smooth, mulberry, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, vnoise, riverInfo, coastDist, inLake,
       groundH, groundSlope, groundBaseY, siteTaken, waterLook, qEuler, instanceBatcher, writeEntry, collisionGrid, forestStreamer, LEAF_COLS,
       PINE_COLS, pick, moundAt, rockWithin, treeRegistry, treeGrid, addLeafy, addPine, addRock, boulders, trailDist, landmarkDist, groundSkin, nodes, nodeCells, nodeCovers, vineRocks,
-      rockArches, filledPits, trenches, bridgeNear
+      rockArches, filledPits, trenches, bridgeNear, lava
     } = game;
 
     /* ================= Crags =================
@@ -124,6 +124,14 @@
         var low = e.y - e.sy * 0.5, high = e.y + e.sy;
         if (!crags.touching(e.x, e.z, Math.max(e.sx, e.sz) * 0.6, function (c, b) { return c.y + b.y1 * c.size > low + 0.2 && c.y + b.y0 * c.size < high; })) return;
         instanceBatcher.drop([e]);
+      });
+      /* Nothing grows on the ash of the volcano or in the lava. */
+      treeRegistry.forEach(function (tree) { if (lava.plan.bare(tree.x, tree.z)) lost.add(tree); });
+      instanceBatcher.drop(instanceBatcher.pending({ shrub: 1, reed: 1, berry: 1, frond: 1 }).filter(function (e) { return lava.plan.bare(e.x, e.z); }));
+      nodes.forEach(function (n) {
+        if (n.type === "stone" || !(n.type === "wood" ? lava.plan.edge(n.x, n.z) < 0.8 : lava.plan.bare(n.x, n.z))) return;
+        n.gone = true; n.available = false;
+        instanceBatcher.drop(n.refs.map(function (ref) { return ref.entry; }).filter(Boolean));
       });
       collisionGrid.colliders.filter(function (c) { return c.soft && c.entry && c.entry.dropped; }).forEach(function (c) { collisionGrid.remove(c); });
       lost.forEach(function (tree) {

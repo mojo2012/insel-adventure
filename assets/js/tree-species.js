@@ -199,6 +199,8 @@
   var FOOT_PARTS = { treeSoil: 1, treeRoots: 1 };
 
   InselAdventure.TreeSpecies = {
+    /** Dead and without leaves. */
+    BARE: LEAFY.find(function (form) { return form.id === "bare"; }),
     FOOT_PARTS: FOOT_PARTS,
     LEAFY: LEAFY, PINE: PINE, rollAt: rollAt, colourRoll: colourRoll, labelFor: labelFor,
     leafy: function (roll, site) { return choose(LEAFY, roll, site); },
