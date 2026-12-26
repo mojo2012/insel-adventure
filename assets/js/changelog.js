@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Neu", title: "Das gekenterte Schiff",
+      text: "Weit draußen vor deinem Startstrand liegt die „Albatros“ auf der Seite, an einen einsamen Felsen geworfen. Am Strand findest du, was die Wellen angespült haben: ein Stück Rumpf, einen Mast mit Segel, das Rettungsboot, Fässer und das verlassene Lager der Geretteten. In Truhen und Kisten sind noch Vorräte: Brot, Fleisch, Orangen, Seile, Fackeln und mehr." },
     { tag: "Neu", title: "Reste einer alten Welt in den Wäldern",
       text: "Zwischen den Bäumen findest du jetzt vereinzelt Überreste vom Volk der Sonne: Säulen, Tore, Altäre, Bildsteine, riesige Steinköpfe und verwitterte Statuen, halb versunken und von Moos bedeckt. Manche kannst du genauer ansehen. Und wenn eine Figur den Arm ausstreckt, lohnt es sich, in diese Richtung zu gehen!" },
     { tag: "Neu", title: "Der Feuertempel am Vulkan",

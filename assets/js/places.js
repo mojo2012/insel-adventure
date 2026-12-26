@@ -343,7 +343,7 @@
     }
 
     /* Temple, fortress, village, ship and the settlement of the miners. */
-    var sites = [], gate = null;
+    var sites = [], gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], other: [420, 1300] };   // seen from: low, better
     terrain.places.list.forEach(function (place, n) {
       var model = InselAdventure.SiteModels[place.kind];
       if (!model) return;
@@ -405,11 +405,12 @@
     function gone(find) { return !find.relic.stays && log.has(find.relic.id); }
 
     /* What is worth a mark on the map; caves only once somebody stands there. */
-    var NAMES = { cave: "eine versteckte Höhle", cave1: "ein vergessenes Grab", cave2: "der Höhlensee", mine: "die alte Mine", cliffCave2: "die Höhlen im großen Kliff", settlement: "die Bergmannssiedlung St. Barbara", firesite: "der Feuertempel am Vulkan", firetemple: "die Halle der Glut", colliery: "die tiefe Kammer von St. Barbara", village: "das verlassene Fischerdorf", fortress: "die Bergfestung", ship: "das Wrack der Morgenstern" };
+    var NAMES = { cave: "eine versteckte Höhle", cave1: "ein vergessenes Grab", cave2: "der Höhlensee", mine: "die alte Mine", cliffCave2: "die Höhlen im großen Kliff", settlement: "die Bergmannssiedlung St. Barbara", firesite: "der Feuertempel am Vulkan", firetemple: "die Halle der Glut", colliery: "die tiefe Kammer von St. Barbara", village: "das verlassene Fischerdorf", fortress: "die Bergfestung", ship: "das Wrack der Morgenstern", flotsam: "das Strandgut der Albatros" };
     var sights = terrain.places.list.filter(function (p) { return NAMES[p.id]; }).map(function (p) {
       var small = /cave/i.test(p.kind);
       if (p.kind === "settlement") return { name: NAMES[p.id], x: p.x + p.ux * 52, z: p.z + p.uz * 52, y: null, r: 48, found: false, late: true };
       if (p.kind === "firesite") return { name: NAMES[p.id], x: p.x + p.ux * 44, z: p.z + p.uz * 44, y: null, r: 46, found: false, late: true };
+      if (p.kind === "flotsam") return { name: NAMES[p.id], x: p.x - p.ux * 22, z: p.z - p.uz * 22, y: null, r: 36, found: false, late: true };
       if (p.kind === "colliery" || p.kind === "firetemple") {
         var deep = caves.filter(function (c) { return c.place === p; })[0].field.toWorld(p.kind === "colliery" ? -4 : 0, p.kind === "colliery" ? -90 : -84);
         return { name: NAMES[p.id], x: deep.x, z: deep.z, y: p.h, r: 9, found: false, late: true };
@@ -569,7 +570,7 @@
           c.root.visible = d < (low ? 260 : 900);
           if (c.inside) c.inside.visible = d < (c.field.plan.large ? 130 : 80);
         });
-        sites.forEach(function (s) { s.root.visible = Math.hypot(s.place.x - x, s.place.z - z) < (s.place.kind === "relic" ? low ? 160 : 380 : low ? 420 : 1300); });
+        sites.forEach(function (s) { s.root.visible = Math.hypot(s.place.x - x, s.place.z - z) < (SIGHT[s.place.kind] || SIGHT.other)[low ? 0 : 1]; });
         finds.forEach(function (f) { if (f.mesh) f.mesh.visible = !gone(f) && Math.hypot(f.x - x, f.z - z) < 60; });
         doors.sort(function (a, b) { return Math.hypot(a[2] - x, a[3] - z) - Math.hypot(b[2] - x, b[3] - z); });
         for (i = 0; i < slots.length / 2; i++) { var s = doors[i]; if (s) { slots[i * 2].set(s[0], s[1], s[2], s[3]); slots[i * 2 + 1].set(s[4], s[5], s[6], s[7]); } }

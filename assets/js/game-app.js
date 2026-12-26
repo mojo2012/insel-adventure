@@ -547,6 +547,7 @@ var seaRocks = IA.SeaRocks.create(THREE, {
   } },
   boulders: nature.geo.boulders, rock: nature.geo.rock,
   rockMaterial: nature.rockMaterial(0x8b867c, H(118), { mossScale: 0.45 }),
+  surf: terrain.places.find("capsized").map(function (p) { return { x: p.x, z: p.z, turn: p.rot, long: 36, wide: 9 }; }),
   addSolid: function (ax, az, bx, bz, r) { instancing.collisionGrid.addCapsule(ax, az, bx, bz, r, { rock: true }); }
 });
 scene.add(seaRocks);

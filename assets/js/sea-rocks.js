@@ -188,6 +188,7 @@
     put("arch", first, 13, 24, { turn: -spawnAngle + 0.5 });
     put("stack", at(spawnAngle + 0.135, 175), 9, 31);
     put("stack", at(spawnAngle + 0.095, 190), 5, 17);
+    /* The "Albatros" lies against this one, see shipwreck() in terrain-places.js. */
     put("stack", at(spawnAngle - 0.17, 330), 14, 42);
     reef(spawnAngle + 0.085, 95, 16, 34, 3);
     reef(spawnAngle - 0.075, 70, 18, 40, 3.4);
@@ -197,7 +198,8 @@
   /**
    * Build all rocks. options: world (see plan), boulders and rock
    * (geometries), rockMaterial, and
-   * addSolid(ax, az, bx, bz, radius) for those the player can reach.
+   * addSolid(ax, az, bx, bz, radius) for those the player can reach; surf:
+   * more places with foam.
    */
   function create(THREE, options) {
     var terrain = options.world.terrain, group = new THREE.Group();
@@ -265,6 +267,10 @@
       matrix.compose(new THREE.Vector3(rock.x, y, rock.z), q.setFromEuler(e), new THREE.Vector3(sx, sy, sz));
       var key = sector + "|" + name + "|" + (rock.r > 11 ? "far" : "near"), bucket = buckets[key] = buckets[key] || { shape: shape, list: [] };
       bucket.list.push({ m: matrix.clone(), c: tints[(i * 7) % tints.length] });
+    });
+    /* Foam around other things out there: { x, z, turn, long, wide } (half axes). */
+    (options.surf || []).forEach(function (s) {
+      foamRing(Math.floor((Math.atan2(s.z, s.x) / 6.28319 + 0.5) * SECTORS) % SECTORS, s.x, s.z, s.turn, 4, function (a) { return 1 / Math.hypot(Math.cos(a) / s.long, Math.sin(a) / s.wide); });
     });
     Object.keys(buckets).forEach(function (key) {
       var bucket = buckets[key], mesh = new THREE.InstancedMesh(bucket.shape, material, bucket.list.length);

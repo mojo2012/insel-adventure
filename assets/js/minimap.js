@@ -7,7 +7,7 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* Signs of the places, by their names; whatever is left is an arch of rock. */
-  var SIGHT_SIGNS = [[/Feuertempel|Halle der Glut/, "temple"], [/Vulkan/, "volcano"], [/Leuchtturm/, "light"], [/tempel/i, "temple"], [/dorf/i, "village"], [/Wrack/, "wreck"], [/festung/i, "fort"],
+  var SIGHT_SIGNS = [[/Feuertempel|Halle der Glut/, "temple"], [/Vulkan/, "volcano"], [/Leuchtturm/, "light"], [/tempel/i, "temple"], [/dorf/i, "village"], [/Wrack|Strandgut/, "wreck"], [/festung/i, "fort"],
     [/Steinkreis/, "stones"], [/Riesenbaum/, "tree"], [/Mine|Bergmanns|tiefe Kammer/, "mine"], [/Grab/, "grave"], [/See$|see$/, null], [/Höhle/, "cave"], [/fels$|stein$|gipfel$/, "peak"], [/./, "arch"]];
   function sightSign(name) { return SIGHT_SIGNS.find(function (s) { return s[0].test(name); })[1]; }
   /** "das zweite Wrack im Nordwesten" is written as "zweites Wrack". */
@@ -23,6 +23,7 @@
     [/Leuchtturm/, "Alter Leuchtturm an der Nordküste. Er warnte früher die Schiffe vor den Felsen."],
     [/tempel/i, "Ruinen eines alten Tempels. Zwischen den Steinen liegen noch Funde."],
     [/dorf/i, "Ein verlassenes Fischerdorf. In den Hütten findest du alte Sachen."],
+    [/Strandgut/, "Trümmer, Kisten und das Lager der Geretteten. Draußen am Felsen liegt das Schiff."],
     [/Wrack/, "Ein gestrandetes Schiff. Im Wrack und drumherum liegt Brauchbares."],
     [/festung/i, "Eine alte Bergfestung mit Tor und Mauern. Drinnen warten Funde."],
     [/Steinkreis/, "Ein Kreis aus aufgerichteten Steinen. Niemand weiß, wer ihn gebaut hat."],
