@@ -9,7 +9,7 @@ const Plan = require("../assets/js/temple-plan.js");
 const { CaveField } = require("../assets/js/interiors.js");
 const { RelicLog } = require("../assets/js/relics.js");
 
-const terrain = new TerrainModel(new GameConfig("huge"));
+const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 terrain.places.open();
 const place = terrain.places.find("firetemple")[0];
 const field = new CaveField(place, "firetemple", (x, z) => terrain.groundHeightAt(x, z), terrain.noise);

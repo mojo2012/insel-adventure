@@ -1610,7 +1610,7 @@ var input = IA.PlayerInput.create({
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,
   get menuChoices() { return menus.menuChoices; }, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
-  closeChoiceMenu: menus.closeChoiceMenu, interact, startGame, get restartDialogOpen() { return restart.restartDialogOpen; },
+  closeChoiceMenu: menus.closeChoiceMenu, interact, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
   openRestartDialog: restart.openRestartDialog, closeRestartDialog: restart.closeRestartDialog, get camDist() { return camDist; },
   set camDist(value) { camDist = value; }, vesselAction: (...args) => drinking.vesselAction(...args),
   toggleRest: (...args) => resting.toggleRest(...args), standUp: (...args) => resting.standUp(...args), get climbing() { return climbing; },
@@ -2103,9 +2103,16 @@ function outsideUnseen() {
     return _viewFrustum.intersectsSphere(_exitSphere);
   });
 }
-/* ?perf=1 shows where the time goes; its test leaves out one part after the other. */
-var perfMeter = null, perfRuns = false, leftOut = null;
-if (new URLSearchParams(window.location.search).get("perf")) (function () {
+/* Shift + P or ?perf=1 shows where the time goes; its test leaves out one part after the other. */
+var perfMeter = null, perfRuns = false, leftOut = null, PERF_KEY = "insel-adventure-perf";
+/** Shows or hides the plate; it stays that way in this tab, also when the page loads again. */
+function togglePerf() {
+  var open = !(perfMeter && perfMeter.open);
+  if (!perfMeter) buildPerfMeter(); else perfMeter.toggle(open);
+  renderer.info.autoReset = !open;   // the plate counts whole pictures, not single passes
+  try { window.sessionStorage.setItem(PERF_KEY, open ? "1" : "0"); } catch (e) { /* not remembered */ }
+}
+function buildPerfMeter() {
   function without(name, unwanted) {
     return { name: name, off: function () { leftOut = unwanted; }, on: function () { leftOut = null; } };
   }
@@ -2117,7 +2124,6 @@ if (new URLSearchParams(window.location.search).get("perf")) (function () {
     return { name: name, off: function () { set(change); }, on: function () { set(function (wanted) { return wanted; }); } };
   }
   var info = renderer.info, cost = { calls: 0, triangles: 0 }, onePixel = new Uint8Array(4);
-  info.autoReset = false;
   perfMeter = new IA.PerfMeter({
     host: document.body,
     finished: function () {
@@ -2149,7 +2155,12 @@ if (new URLSearchParams(window.location.search).get("perf")) (function () {
     info.reset(); renderView();
     cost.calls = info.render.calls; cost.triangles = info.render.triangles;
   };
-})();
+}
+if ((function () {
+  var kept = null;
+  try { kept = window.sessionStorage.getItem(PERF_KEY); } catch (e) { /* not remembered */ }
+  return kept ? kept === "1" : new URLSearchParams(window.location.search).get("perf");
+})()) togglePerf();
 /** Draws the picture, without the world outside where nobody can see it. */
 function renderView() {
   atmosphere.sheltered = outsideUnseen();
@@ -2198,7 +2209,7 @@ function frame(now) {
     lastRenderT = now;
     if (calm && now - lastPicture < STILL_STEP) return;
     lastPicture = now;
-    if (perfMeter) perfMeter.measure(perfMeter.draw, performance.now() - begun, sinceLast); else renderView();
+    if (perfMeter && perfMeter.open) perfMeter.measure(perfMeter.draw, performance.now() - begun, sinceLast); else renderView();
   } catch (err) {
     showErr(err && err.message ? err.message : String(err));
   }

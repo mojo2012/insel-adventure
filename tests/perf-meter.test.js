@@ -21,7 +21,21 @@ test("the test finds what each part of the picture costs", () => {
 
 test("the game offers the meter only when asked", () => {
   const game = require("./app-source.js").appSource;
-  assert.match(game, /get\("perf"\)\) \(function/);
+  assert.match(game, /get\("perf"\);\s*\}\)\(\)\) togglePerf\(\)/);
+  assert.match(game, /"KeyP" && e\.shiftKey/);
+});
+test("hiding the plate ends a running test and brings back what it left out", () => {
+  const node = () => ({ appendChild() {}, addEventListener() {} }), said = [];
+  const meter = new PerfMeter({ host: Object.assign(node(), { ownerDocument: { createElement: node, addEventListener() {} } }),
+    cases: [{ name: "Gras", off() { said.push("off"); }, on() { said.push("on"); } }], facts: () => [], hold(runs) { said.push(runs); }, finished() {} });
+  meter.start();
+  while (!said.includes("off")) meter.measure(() => {}, 1, 16);
+  meter.toggle(false);
+  assert.deepEqual(said, [true, "off", "on", false]);
+  assert.equal(meter.box.hidden, true);
+  meter.toggle(true);
+  assert.equal(meter.box.hidden, false);
+  assert.equal(meter.test, null);
 });
 test("on WebGPU the next picture waits until the one before is finished", async () => {
   const node = () => ({ appendChild() {}, addEventListener() {} });

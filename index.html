@@ -201,7 +201,7 @@
   /* ---------- HUD: discreet FPS counter (bottom left) ----------
      Sits in the free corner below the joystick and left of the tool
      belt; panels and overlays layer above it. */
-  /* Only with ?perf=1. */
+  /* Shift + P or ?perf=1. */
   #perfMeter {
     position: fixed; z-index: 7; top: calc(max(12px, env(safe-area-inset-top)) + 118px); right: 12px; width: min(400px, calc(100vw - 24px));
     max-height: calc(100vh - 210px); overflow: auto; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; background: rgba(10,32,38,.82); color: #f4f1e6; font-size: 12px;
@@ -917,6 +917,7 @@
         <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key" data-bind="interact">E</span> setzt das Teil, <span class="key" data-bind="drink">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key" data-bind="interact">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
         <div><span class="key" data-bind="logbook">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
         <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Zum Testen bringt dich <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts</div>
+        <div class="wide"><span class="key">Umschalt + P</span> Leistungsanzeige ein / aus, <span class="key">P</span> misst dann, was am meisten Zeit kostet</div>
         <div><span class="key">?</span> diese Hilfe öffnen / schließen</div>
         <div><span class="key">⚙</span> Einstellungen oben rechts: Grafikqualität, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)</div>
         <div><span class="key">Esc</span> offenes Menü schließen</div>
@@ -1137,6 +1138,8 @@
 <script src="assets/js/cliff-model.js"></script>
 <script src="assets/js/site-models.js"></script>
 <script src="assets/js/mine-models.js"></script>
+<script src="assets/js/stone-figures.js"></script>
+<script src="assets/js/forest-relics.js"></script>
 <script src="assets/js/temple-models.js"></script>
 <script src="assets/js/fire-temple.js"></script>
 <script src="assets/js/places.js"></script>

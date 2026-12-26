@@ -267,6 +267,7 @@
     mats.clay2 = mats.clay;
     mats.quartz = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.1, emissive: 0x6a5a98, emissiveIntensity: 0.10, flatShading: true });
     mats.basalt = o.nature.rockMaterial(0x6a625a, o.mossTop, { object: false, mossScale: 0.55, lichenScale: 0.7 }); mats.basalt.vertexColors = true;
+    mats.mossy = o.nature.rockMaterial(0x9c957f, null, { object: false, mossScale: 0.62, lichenScale: 0.8 }); mats.mossy.vertexColors = true;
     mats.gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2 });
     mats.ember = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xff3600, emissiveIntensity: 0.75, side: THREE.DoubleSide });
     group.name = "places";
@@ -347,12 +348,12 @@
       var model = InselAdventure.SiteModels[place.kind];
       if (!model) return;
       /* Village and ship count heights from the sea, the others from their ground. */
-      var base = /temple|fortress|settlement|firesite/.test(place.kind) ? place.h : 0, root = new THREE.Group();
+      var base = /temple|fortress|settlement|firesite|relic/.test(place.kind) ? place.h : 0, root = new THREE.Group();
       function world(x, z) { return { x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz }; }
       root.position.set(place.x, base, place.z);
       root.rotation.y = place.rot;
       var site = {
-        place: place, base: base, root: root, world: world, kit: new Parts.Kit(THREE, mats, 300 + n * 17),
+        place: place, base: base, root: root, world: world, low: low, kit: new Parts.Kit(THREE, mats, 300 + n * 17),
         ground: function (x, z) { var p = world(x, z); return o.ground(p.x, p.z) - base; },
         solid: function (x, z, hx, hz, rot, y0, y1, y2) { var p = world(x, z); return boxes.add({ x: p.x, z: p.z, hx: hx, hz: hz, rot: place.rot + rot, y0: base + y0, y1: base + y1, y2: y2 == null ? null : base + y2 }); },
         gate: function (x, z, y, draw) {
@@ -568,7 +569,7 @@
           c.root.visible = d < (low ? 260 : 900);
           if (c.inside) c.inside.visible = d < (c.field.plan.large ? 130 : 80);
         });
-        sites.forEach(function (s) { s.root.visible = Math.hypot(s.place.x - x, s.place.z - z) < (low ? 420 : 1300); });
+        sites.forEach(function (s) { s.root.visible = Math.hypot(s.place.x - x, s.place.z - z) < (s.place.kind === "relic" ? low ? 160 : 380 : low ? 420 : 1300); });
         finds.forEach(function (f) { if (f.mesh) f.mesh.visible = !gone(f) && Math.hypot(f.x - x, f.z - z) < 60; });
         doors.sort(function (a, b) { return Math.hypot(a[2] - x, a[3] - z) - Math.hypot(b[2] - x, b[3] - z); });
         for (i = 0; i < slots.length / 2; i++) { var s = doors[i]; if (s) { slots[i * 2].set(s[0], s[1], s[2], s[3]); slots[i * 2 + 1].set(s[4], s[5], s[6], s[7]); } }

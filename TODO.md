@@ -290,7 +290,7 @@ Against it:
   tested.
 
 - [x] All of the game on WebGPU, trees left out by the graphics card.
-- [ ] Measure on the slow Mac: `?perf=1` against `?renderer=webgpu&perf=1`,
+- [ ] Measure on the slow Mac: WebGL against WebGPU with the plate (Shift + P),
       then decide whether it becomes the default.
 
 ### Gaussian splats

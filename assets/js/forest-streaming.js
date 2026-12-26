@@ -171,6 +171,8 @@
         if (game.riverside.riverCourses && game.riverside.riverCourses.streams.length && game.riverside.riverCourses.inStream(x, z, 0.3)) return true;
         if (typeof game.oldPaths !== "undefined" && game.oldPaths && game.oldPaths.keepsFree(x, z)) return true;
         if (game.cliffs && game.cliffs.crags.near(x, z, 1.4)) return true;
+        /* Small sites slip through the coarse grid of the forest mask. */
+        if (this.terrain.places && this.terrain.places.opened && this.terrain.places.late(x, z, 1)) return true;
         for (var i = 0; i < this.exclusions.length; i++) {
           var e = this.exclusions[i];
           var dx = x - e.x, dz = z - e.z;

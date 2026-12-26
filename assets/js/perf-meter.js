@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - shows where the time of a picture goes (?perf=1).
+ * Insel Adventure - shows where the time of a picture goes (Shift + P or ?perf=1).
  *
  * A plate shows frames, processor time and what is drawn. The test leaves out
  * one part of the picture after the other and lists how much each one costs.
@@ -73,7 +73,7 @@
     constructor(options) {
       var doc = options.host.ownerDocument, self = this;
       this.options = options;
-      this.logic = []; this.drawing = []; this.frames = []; this.shown = 0; this.waiting = false;
+      this.logic = []; this.drawing = []; this.frames = []; this.shown = 0; this.waiting = false; this.open = true;
       this.box = doc.createElement("div");
       this.box.id = "perfMeter";
       this.text = doc.createElement("pre");
@@ -83,7 +83,13 @@
       this.button.addEventListener("click", function () { self.button.blur(); self.start(); });
       this.box.appendChild(this.text); this.box.appendChild(this.button);
       options.host.appendChild(this.box);
-      doc.addEventListener("keydown", function (e) { if (e.code === "KeyP" && !e.repeat && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) self.start(); });
+      doc.addEventListener("keydown", function (e) { if (e.code === "KeyP" && !e.shiftKey && !e.repeat && self.open && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) self.start(); });
+    }
+    /** Shows or hides the plate; a running test ends with it. */
+    toggle(open) {
+      this.open = open; this.box.hidden = !open; this.shown = 0;
+      this.logic = []; this.drawing = []; this.frames = [];
+      if (!open) this.stop();
     }
     start() {
       if (this.test) return;

@@ -57,8 +57,8 @@ Differences to remember:
 - [x] The graphics card leaves out trees nobody sees (`webgpu-culling.js`)
 - [x] Compared with WebGL: camp fire, waterfall, cave, volcano, under water,
       felled trees, long walks, two players
-- [ ] Measure on real graphics cards: `?perf=1` against
-      `?renderer=webgpu&perf=1`, same place, key P. Only then decide
+- [ ] Measure on real graphics cards: WebGL against
+      WebGPU (settings), same place, Shift + P, then P. Only then decide
 - [ ] If it pays: the same for rocks, then for grass
 
 ## What the graphics card leaves out

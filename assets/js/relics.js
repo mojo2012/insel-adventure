@@ -52,7 +52,12 @@
     { id: "tally", place: "firetemple", at: [-24.6, -4.44, -52.7], model: "knots", title: "Schnur der ruhigen Tage", text: "Ein Knoten für jeden Tag, an dem der Berg schlief. Tausende, immer im gleichen Abstand. Die letzten drei sind hastig geknüpft, und der letzte ist nicht zugezogen." },
     { id: "spring", place: "firetemple", at: [25.2, -4.7, -47.0], stays: true, title: "Bank an der warmen Quelle", text: "In den Stein sind Hände geritzt, große und ganz kleine. Hier haben sie sich gewaschen und gewärmt, bevor sie zum Feuer gingen." },
     { id: "heart", place: "firetemple", at: [0, -7.36, -91.6], model: "heart", title: "Herz des Feuerbergs", text: "Ein Stein aus Vulkanglas, in dem noch Glut lebt. Er ist warm, aber er verbrennt dich nicht. Solange du ihn trägst, frierst du nachts nicht mehr." },
-    { id: "farewell", place: "firetemple", at: [0, -6.9, -111.9], stays: true, title: "Tafel der letzten Priesterin", text: "Eine Frau steht allein vor dem Berg, die Boote sind schon klein am Horizont. Unter ihr drei Zeichen: „Ich bleibe. Ich singe ihm vor. Fahrt, solange er zuhört.“" }
+    { id: "farewell", place: "firetemple", at: [0, -6.9, -111.9], stays: true, title: "Tafel der letzten Priesterin", text: "Eine Frau steht allein vor dem Berg, die Boote sind schon klein am Horizont. Unter ihr drei Zeichen: „Ich bleibe. Ich singe ihm vor. Fahrt, solange er zuhört.“" },
+    { id: "wayman", place: "relic2", at: [0, 0.9, 2.0], stays: true, title: "Der steinerne Wegweiser", text: "Die Figur streckt den Arm aus und zeigt mit dem Finger in die Ferne. Auf dem Sockel sind Fußspuren eingeritzt, eine hinter der anderen. Wer ihr folgt, kommt wohl zu einem Tempel." },
+    { id: "bighead", place: "relic", at: [0, 0.9, 2.3], stays: true, title: "Der schlafende Riese", text: "Ein Kopf, größer als ein Mensch, halb in der Erde versunken. Auf der Stirn trägt er die Sonne. Die Wurzeln halten ihn fest, als wollte der Wald ihn behalten." },
+    { id: "sunstone", place: "relic1", at: [0, 1.0, 1.6], stays: true, title: "Der Sonnenstein", text: "Zwölf Kerben laufen um den runden Stein, eine für jeden Monat. In der Mulde in der Mitte steht Regenwasser, und mittags spiegelt sich darin die Sonne." },
+    { id: "fallenking", place: "relic4", at: [1.6, 0.5, 1.4], stays: true, title: "Der gestürzte König", text: "Die Füße stehen noch auf dem Sockel, der Rest liegt im Laub. An den Knöcheln sind Spuren von Meißeln. Die Figur ist nicht umgefallen, jemand hat sie gestürzt." },
+    { id: "earthsnake", place: "relic8", at: [1.3, 0.6, 2.9], stays: true, title: "Die Schlange unter der Erde", text: "Sie taucht aus dem Boden auf und wieder hinein. Zwischen den Zähnen steckt eine alte Blume aus Ton. Die Menschen der Sonne haben ihr offenbar Geschenke gebracht." }
   ];
   /* Supplies: opened once, contents go into the bag. */
   var STORES = [
@@ -72,7 +77,9 @@
     { id: "s-shrine", place: "firesite", spot: "jar", model: "jar", loot: { grain: 6, torch: 2 }, title: "Krug mit Opfergaben" },
     { id: "s-priest", place: "firesite", spot: "store", model: "jar", loot: { clay: 6, grain: 4 }, title: "Vorratskrug der Priester" },
     { id: "s-ember", place: "firetemple", at: [-26.4, -51.6], model: "jar", loot: { sulfur: 4, charcoal: 4 }, title: "Krug mit gelbem Pulver" },
-    { id: "s-fire", place: "firetemple", at: [0, -110.4], model: "chest", loot: { goldNugget: 5, quartz: 3 }, title: "Truhe hinter dem Feuer" }
+    { id: "s-fire", place: "firetemple", at: [0, -110.4], model: "chest", loot: { goldNugget: 5, quartz: 3 }, title: "Truhe hinter dem Feuer" },
+    { id: "s-hut", place: "relic9", at: [2.2, -1.4], model: "jar", loot: { grain: 5, clay: 3 }, title: "Krug in der Waldruine" },
+    { id: "s-pillar", place: "relic3", at: [0.4, 0.6], model: "jar", loot: { torch: 2, shell: 2 }, title: "Krug zwischen den Säulen" }
   ];
 
   /* The opened gate of the temple is kept along with the finds. */
