@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* Values upright, crouched and lying. */
@@ -48,4 +49,4 @@
 
   InselAdventure.Stance = Stance;
   if (typeof module !== "undefined" && module.exports) module.exports = Stance;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

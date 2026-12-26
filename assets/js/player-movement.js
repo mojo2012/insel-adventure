@@ -4,6 +4,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -83,7 +84,7 @@
     /* What the hands can hold on to (ledge-pull.js): rock, stones, trunks, walls and decks. */
     var ledgeWorld = {
       floorAt: function (x, z, cap) {
-        var best = null;
+        var /** @type {number} */ best = null;
         [raisedFloorAt(x, z, cap - 0.6), stoneFloorAt(x, z, cap - 0.4), places.floorAt(x, z, cap - 0.4)].forEach(function (h) {
           if (h !== null && h <= cap && (best === null || h > best)) best = h;
         });

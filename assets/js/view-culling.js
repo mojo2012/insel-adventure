@@ -8,6 +8,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* Metres around the instances: wind, shaking, ground that sinks under a new river. */

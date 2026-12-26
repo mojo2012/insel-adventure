@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -135,15 +136,15 @@
   }
   /** Torn strip of the cloth hanging down from a point; flaps notes how far each corner is from it. */
   function shred(silk, flaps, x, y, z, length, width, colour, turn) {
-    var c = Math.cos(turn), s = Math.sin(turn), last = null;
+    var c = Math.cos(turn), s = Math.sin(turn), last = null, lastFar = 0;
     for (var i = 0; i <= 8; i++) {
       var f = i / 8, w = width * (1 - f * 0.75), bow = 0.22 * Math.sin(f * 5 + x) * length * 0.3, X = x + bow * s, Z = z + bow * c, Y = y - f * length;
       var edge = [[X - c * w, Y, Z + s * w], [X + c * w, Y - 0.08 * f, Z - s * w]], far = f * f * length;
       if (last) {
         silk.quad([last[0], last[1], edge[1], edge[0]], [[0, 0], [1, 0], [1, 1], [0, 1]], [colour[0] * (0.95 - f * 0.25), colour[1] * (0.95 - f * 0.25), colour[2] * (0.95 - f * 0.25)]);
-        flaps.push(last.far, last.far, far, last.far, far, far);
+        flaps.push(lastFar, lastFar, far, lastFar, far, far);
       }
-      last = edge; last.far = far;
+      last = edge; lastFar = far;
     }
   }
 

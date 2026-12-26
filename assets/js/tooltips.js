@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /** Where the slip goes: centred over the point, below it near the top. */

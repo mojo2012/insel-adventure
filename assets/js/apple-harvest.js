@@ -5,6 +5,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 

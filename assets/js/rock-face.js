@@ -15,6 +15,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof require === "function" && !InselAdventure.Climbing) { if (!InselAdventure.MathUtils) require("./core.js"); require("./climbing.js"); }
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;

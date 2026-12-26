@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /** Binary min-heap of cell indices ordered by a height array. */

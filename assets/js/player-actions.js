@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* Pure picking up: ground wood, stone, coconuts and berries (collect),

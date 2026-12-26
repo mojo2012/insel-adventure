@@ -12,6 +12,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var SCALES = [1, 0.9, 0.8, 0.72, 0.64];

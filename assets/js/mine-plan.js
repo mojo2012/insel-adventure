@@ -11,6 +11,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
@@ -100,4 +101,4 @@
 
   InselAdventure.MinePlan = { PLAN: PLAN, FALL: FALL, Rails: Rails, main: main, yieldOf: yieldOf, roll: roll, START: main.nearest(0, 17) };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.MinePlan;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

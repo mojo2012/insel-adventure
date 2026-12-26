@@ -4,6 +4,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   function create(THREE, game) {
@@ -111,7 +112,7 @@
       RIVERS.forEach(function (rv) {
         if (rv.dry || !rv.path.length) return;
         var path = rv.path, end = path[path.length - 1];
-        var lk = null;
+        var /** @type {any} */ lk = null;
         LAKES.forEach(function (cand) {
           if (Math.hypot(end.x - cand.x, end.z - cand.z) < cand.r) lk = cand;
         });

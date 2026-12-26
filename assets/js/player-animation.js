@@ -14,6 +14,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -1083,4 +1084,4 @@
   timing.create = create;
   InselAdventure.PlayerAnimation = timing;
   if (typeof module !== "undefined" && module.exports) module.exports = timing;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

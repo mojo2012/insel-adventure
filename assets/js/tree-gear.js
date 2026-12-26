@@ -13,6 +13,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /** Length of a ladder in metres, and how far its foot stands from the trunk. */
@@ -40,7 +41,7 @@
      */
     ropeAt: function (trunk, a, top, ground) {
       var foot = trunk.axis(0), base = { x: foot.x, y: foot.y, z: foot.z }, c = Math.cos(a), s = Math.sin(a);
-      var end = Math.max(0, Math.min(1, (top - base.y) / trunk.height)), knot = trunk.axis(end), k = { x: knot.x, z: knot.z }, d;
+      var end = Math.max(0, Math.min(1, (top - base.y) / trunk.height)), knot = trunk.axis(end), k = { x: knot.x, z: knot.z }, d = 0;
       function clear() {
         d = 0;
         for (var i = 0; i <= 12; i++) {
@@ -80,7 +81,7 @@
     var foot = start, rise = p.y - start.y;
     if (!below) {
       var off = Math.max(0.1, STAND * Math.min(1, rise / LADDER) - run);
-      foot = { x: start.x + n.x * off, z: start.z + n.z * off };
+      foot = { x: start.x + n.x * off, y: 0, z: start.z + n.z * off };
       foot.y = ground(foot.x, foot.z);
       if (Math.abs(foot.y - start.y) > 1.6) return null;
     }

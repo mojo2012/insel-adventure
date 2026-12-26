@@ -11,6 +11,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var HALO = 0, FLAME = 1, SPARK = 2, SPARKS = 9;

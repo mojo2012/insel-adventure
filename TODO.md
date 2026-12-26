@@ -2,11 +2,85 @@
 
 ## Code structure and tests
 
-- [ ] Extend the tests in `tests/` (run `node --test`) and move game rules
-      still in `game-app.js`, such as the win condition, into `core.js`.
-- [ ] Break up the longest functions left: `actionsHere` (action-menu.js, the G
-      menu) and `resetGame` in `game-app.js`, which is now only the wiring and
-      the main loop.
+What makes changes slow or risky today: the same thing is kept by hand in many places.
+In this order, because each step makes the next one easier.
+
+### First: small things
+
+- [x] Type check of the plain JavaScript (`tsconfig.json`, `types/globals.d.ts`), without
+      errors and part of the checks on every push.
+- [x] News in a file of their own (`assets/js/data/news.js`) that branches can add to
+      without a conflict.
+- [ ] Split `game-app.js`: it is touched by most changes. What is not wiring moves into
+      parts of its own, like all the others.
+- [ ] Describe the shared objects as types in `types/` (state of the player `S`, a tree, a
+      building, the save game) and use them in place of `any`, file by file.
+- [ ] Break up the longest functions left: `actionsHere` (action-menu.js, the G menu) and
+      `resetGame`; the reset belongs to the part that owns the things.
+
+### 1. One system for everything built and placed
+
+Today every kind has a list of its own (`wells`, `beds`, `cabinets`, `mats`, ...), and saving,
+loading, starting over, collision, multiplayer and `world-edits.js` know each of them: "bed" is
+in 20 files, "mat" in 22.
+
+- [ ] One registry (`Entities`) of all placed things, each with a fixed id, a type and a place.
+- [ ] A type is data plus behaviours, not a class per thing and no deep inheritance: a chest is
+      "container" + "furniture", a campfire "fire" + "light" + "cooking place". The usual name for
+      this in games is entity and component; Unity and Godot work like it.
+- [ ] A behaviour is a small class with a fixed interface, written down in `types/`:
+      `create`, `update`, `interact`, `save`, `load`, `remove`. A new thing is an entry in the
+      data and a model; only new behaviour needs code.
+- [ ] Move the kinds over one at a time, each with old saves still loading.
+- [ ] The same for what can be held and used: tools and items name their behaviours in the data.
+- [ ] Mods: as soon as types are data with behaviours, a mod is a folder with data, texts and
+      models that registers more of them. Not before; decide then what a mod may do.
+
+### 2. The world as a file, every thing with a fixed name
+
+- [ ] The island is planted by random numbers at every start although there is only one map, and
+      saves remember many things by their order. Write the planted world into a file once, with an
+      id for each thing; loading reads it. See also "World and objects as data".
+- [ ] Carry old saves over once, from the order to the ids.
+
+### 3. One place for ground and obstacles
+
+- [ ] Terrain, caves, crags, pits, huts, wrecks and stones are asked one by one
+      (`standingHeight`, `resolve`, `collide`...). Behind one interface, everything registers its
+      shape there. A physics engine then goes behind it instead of everywhere.
+
+### 4. A fixed step for the game logic
+
+- [ ] The logic runs with the picture and slows down below 20 pictures a second. Run it in fixed
+      steps and draw in between; tests can then play whole days without graphics.
+
+### 5. Every change of the world through one way
+
+- [ ] Felling, building, digging, storing as commands: single player applies them at once,
+      multiplayer sends them, saving and undo read them. See "Refactor prerequisites" of the
+      multiplayer plan.
+
+### So that others find their way
+
+- [ ] Common names from game development where we have our own: entity, component, system, scene,
+      asset. Rename when a file is worked on anyway, not all at once.
+- [ ] Folders by subject once the above is there (`engine/`, `world/`, `entities/`, `ui/`) in place of
+      180 files side by side.
+- [ ] `docs/architecture.md`: one page with a drawing of the parts, how a picture comes about, and
+      "how to add a thing".
+
+### Speed
+
+- [ ] Measure WebGL against WebGPU on the real graphics card, then keep one as the main way.
+- [ ] Parts of trees that share a material in one draw call (about 170 calls, 11 to 17 materials).
+- [ ] Measure what growing forest chunks costs while walking; if it is much, do it in a worker.
+
+Not planned: rewriting in TypeScript, another engine, a framework.
+
+### Tests
+
+- [ ] Extend the tests in `tests/` (run `node --test`) and move game rules still in `game-app.js`,
+      such as the win condition, into `core.js`.
 
 ## World and objects as data
 

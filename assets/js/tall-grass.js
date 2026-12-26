@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var CELL = 4, EDGE = 0.4;
 

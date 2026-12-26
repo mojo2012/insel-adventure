@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -75,4 +76,4 @@
 
   InselAdventure.TemplePlan = { PLAN: PLAN, DEEP: DEEP, BOWLS: BOWLS, GATE: GATE, light: light, heatAt: heatAt };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.TemplePlan;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

@@ -60,6 +60,18 @@ for (const [variable, part] of Object.entries(modules)) {
   });
 }
 
+/* The type check knows InselAdventure only as "anything", so names are checked here. */
+test("every shared name is defined somewhere", () => {
+  const dir = path.join(__dirname, "..", "assets/js"), made = new Set(["GLTFLoader"]), used = {};
+  const files = fs.readdirSync(dir, { recursive: true }).filter((f) => /\.js$/.test(f) && !/min\.js$|photo-textures/.test(f));
+  for (const file of files) {
+    for (const [, name, set] of code(read("assets/js/" + file)).matchAll(/\b(?:InselAdventure|IA)\.(\w+)( = (?!=))?/g)) {
+      if (set) made.add(name); else used[name] = file;
+    }
+  }
+  assert.deepEqual(Object.entries(used).filter(([name]) => !made.has(name)), []);
+});
+
 test("every script of the game is loaded by index.html", () => {
   const page = require("./page-source.js").html, dir = path.join(__dirname, "..", "assets/js");
   const missing = fs.readdirSync(dir).filter((f) => f.endsWith(".js") && !page.includes("assets/js/" + f));

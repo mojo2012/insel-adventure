@@ -15,6 +15,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
@@ -485,4 +486,4 @@
   InselAdventure.PrecipitationRules = PrecipitationRules;
   InselAdventure.Weather = { create: create, KINDS: KINDS };
   if (typeof module !== "undefined" && module.exports) module.exports = { WeatherModel: WeatherModel, WindRules: WindRules, PrecipitationRules: PrecipitationRules, KINDS: KINDS };
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

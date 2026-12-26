@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof require === "function" && !InselAdventure.VolcanoLava) require("./volcano-lava.js");
   if (typeof require === "function" && !InselAdventure.CampfireModel) require("./campfire-model.js");
@@ -98,14 +99,14 @@
       plan.cells.forEach(function (cell) { if (plan.level - cell.y > 1.4) cells.push(cell); });
       for (var i = 0; i < lakeCount && cells.length; i++) {
         var c = cells[Math.floor(random() * cells.length)], big = random();
-        out.push({ x: c.x, y: plan.level, z: c.z, r: 0.6 + 2.0 * big * big, roam: 2.2, lake: true });
+        out.push({ x: c.x, y: plan.level, z: c.z, r: 0.6 + 2.0 * big * big, roam: 2.2, lake: true, beat: null });
       }
       plan.ways.forEach(function (way, n) {
         for (var r = n ? 4 : 14; r < way.length * 0.9; r += streamStep) {
           var p = way[Math.floor(r)], half = plan.halfAt(way, r), off = (random() - 0.5) * half * 0.9, q = way[Math.floor(r) + 1];
           var l = Math.hypot(q.x - p.x, q.z - p.z) || 1, x = p.x - (q.z - p.z) / l * off, z = p.z + (q.x - p.x) / l * off;
           if (self.world.water(x, z) > 0) continue;
-          out.push({ x: x, y: world.ground(x, z) + 0.3, z: z, r: 0.28 + random() * 0.4, roam: 0, lake: false });
+          out.push({ x: x, y: world.ground(x, z) + 0.3, z: z, r: 0.28 + random() * 0.4, roam: 0, lake: false, beat: null });
         }
       });
       return out;

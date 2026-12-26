@@ -11,6 +11,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /** Colour (RGB) and height or relief picture to one RGBA array, height in alpha. */

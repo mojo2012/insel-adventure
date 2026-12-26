@@ -34,6 +34,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
@@ -186,4 +187,5 @@
       { "kind": "balloon", "form": "balloon", "site": "plan", "at": [-29, 1007], "turn": 3.5, "late": true, "spots": [[0, 0, 7], [0, 7, 5.5], [0, 15, 5], [0, 22, 4]] }
     ]
   };
+  if (typeof module !== "undefined" && module.exports) module.exports = data;
 })(typeof window !== "undefined" ? window : globalThis);

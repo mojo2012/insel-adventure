@@ -8,6 +8,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var CELL = 2.5;           // metres between the points of the lake

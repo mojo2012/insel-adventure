@@ -14,6 +14,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var STEP = 3;                               // metres between stations, as in river-surface.js
   var BLOCK = 4;                              // small points of the trenches per step of the search
@@ -97,7 +98,7 @@
         for (var n = 0; n < queue.length; n++) {
           var gx = queue[n][0], gz = queue[n][1];
           for (var k = 0; k < 4; k++) {
-            var x = gx + (k === 0) - (k === 1), z = gz + (k === 2) - (k === 3), key = z * t.row + x;
+            var x = gx + +(k === 0) - +(k === 1), z = gz + +(k === 2) - +(k === 3), key = z * t.row + x;
             if (seen.has(key)) continue;
             seen.add(key);
             var w = self.where(x, z);

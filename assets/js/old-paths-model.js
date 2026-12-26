@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var Kit = InselAdventure.PlaceParts.Kit;
   var PIECE = 40, ACROSS = [-1, -0.7, -0.35], GREENS = [0xd6ecba, 0xbfe0ae, 0xe8f4d2];
@@ -115,4 +116,4 @@
   }
 
   InselAdventure.OldPathsModel = { create: create };
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

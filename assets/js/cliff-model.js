@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -47,7 +48,7 @@
           while (s < face.brink && last < y) { s += 0.4; last = height(a, s); }
           row.push(s);
         }
-        line.push({ a: a, y0: y0, y1: y1, s: row, bare: bare, brink: face.brink });
+        line.push({ a: a, y0: y0, y1: y1, s: row, bare: bare, brink: face.brink, front: null });
       }
       /* The foot reaches into the ground, also where it dips next to it. */
       var foots = line.map(function (c, i) { var y = c.y0; for (var q = -3; q <= 3; q++) if (line[i + q] && !line[i + q].bare) y = Math.min(y, line[i + q].y0); return y - 0.9; });

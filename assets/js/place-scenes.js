@@ -21,6 +21,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MeshTools = InselAdventure.MeshTools || require("./mesh-tools.js").MeshTools;
 

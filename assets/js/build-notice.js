@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var FILE = "assets/js/build-info.js";
@@ -20,7 +21,8 @@
   }
   /** Highest build number in the text of build-info.js, 0 without any. */
   function numberIn(text) {
-    return (String(text).match(/number:\s*\d+/g) || []).reduce(function (best, hit) { return Math.max(best, Number(hit.replace(/\D/g, ""))); }, 0);
+    var hits = /** @type {string[]} */ (String(text).match(/number:\s*\d+/g) || []);
+    return hits.reduce(function (best, hit) { return Math.max(best, Number(hit.replace(/\D/g, ""))); }, 0);
   }
   function two(n) { return (n < 10 ? "0" : "") + n; }
   /** "Build 76 · 24.12.2026 20:15" in the time zone of the player. */

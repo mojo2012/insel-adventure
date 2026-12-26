@@ -4,6 +4,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   function create(THREE, game) {
@@ -327,7 +328,7 @@
     /** Closest butterfly the net could reach, or null. accept(x, z) may refuse a direction. */
     function nearestButterfly(x, z, reach, accept) {
       if (isNight()) return null;
-      var best = null, least = reach == null ? NET_REACH : reach;
+      var /** @type {any} */ best = null, least = reach == null ? NET_REACH : reach;
       butterflies.forEach(function (b) {
         if (!b.home || !reachable(b)) return;
         var d = Math.hypot(b.g.position.x - x, b.g.position.z - z);
@@ -340,7 +341,7 @@
     function netButterfly(x, z) {
       var spot = nearestButterfly(x, z, NET_HOOP);
       if (!spot) return false;
-      var best = null, least = NET_HOOP;
+      var /** @type {any} */ best = null, least = NET_HOOP;
       butterflies.forEach(function (b) {
         if (!b.home || !reachable(b)) return;
         var d = Math.hypot(b.g.position.x - x, b.g.position.z - z);

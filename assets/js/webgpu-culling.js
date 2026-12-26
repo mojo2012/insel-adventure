@@ -13,6 +13,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var SLOTS = 1 << 18, DRAWS = 4096;   // instances and meshes there is room for

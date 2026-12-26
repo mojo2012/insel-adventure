@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
   var TAU = Math.PI * 2;
@@ -176,7 +177,7 @@
   /** Which land animal lives at a spot; roll 0..1 decides among the suitable. */
   function inhabitant(spot, roll) {
     if (spot.height < 1.2 || spot.slope > 0.5 || spot.water) return null;
-    var list = [];
+    var /** @type {[string, number][]} */ list = [];
     if (spot.shore < 45 && spot.height < 9) list.push(["iguana", 0.30], ["monkey", 0.10]);
     if (spot.height > 3 && spot.height < 75 && spot.forest > 0.3) list.push(["boar", 0.26], ["monkey", 0.20]);
     if (spot.height > 4 && spot.height < 150 && spot.forest > 0.08) list.push(["deer", 0.38]);
@@ -197,4 +198,4 @@
 
   InselAdventure.WildlifeRules = { LAND: LAND, SEA: SEA, LandAnimal: LandAnimal, SeaAnimal: SeaAnimal, inhabitant: inhabitant, horseMeadow: horseMeadow };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.WildlifeRules;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

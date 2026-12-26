@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /**
@@ -77,4 +78,4 @@
 
   InselAdventure.SiteClearing = { clear: clear };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.SiteClearing;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

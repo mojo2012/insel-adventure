@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var STALL = 120, MOST_STALLS = 30, MOST_NEAR = 60;   // ms a picture may take before it counts as a stall

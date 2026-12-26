@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var FILE = "claude-link.key.js", LOOK = 4000, MOST_NOTES = 60, REPLACED = 4000;   // ms between two looks
 

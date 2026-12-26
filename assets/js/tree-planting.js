@@ -4,6 +4,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -551,7 +552,7 @@
           h = groundH(x, z);
           if (h > 0.65 && h < 9 && shoreDistance(x, z) > 2 && !inLake(x, z) &&
               riverDist(x, z) > 13 && clearOf(x, z, 44)) {
-            addPalm(x, z, 0.88 + game.rng() * 0.4, h);
+            addPalm(x, z, 0.88 + game.rng() * 0.4);
           }
         }
       }
@@ -569,7 +570,7 @@
           if (h > 2.4 && h < H(102) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
               riverDist(x, z) > 13 && clearOf(x, z, 46) && volcOK(x, z, false) &&
               (moisture(x, z) > -0.62 || riverDist(x, z) < 110)) {
-            addLeafy(x, z, 0.9 + game.rng() * 0.6, false, h);
+            addLeafy(x, z, 0.9 + game.rng() * 0.6, false);
           }
         }
         /* Undergrowth: ferns and small shrubs between the trunks. */
@@ -578,7 +579,7 @@
           x = cx + gauss() * D(92); z = cz + gauss() * D(92);
           h = groundH(x, z);
           if (h > 2.6 && h < H(96) && !inLake(x, z) && riverDist(x, z) > 9 && volcOK(x, z, false)) {
-            addUnderstory(x, z, 0.8 + game.rng() * 0.8, h);
+            addUnderstory(x, z, 0.8 + game.rng() * 0.8);
           }
         }
       }
@@ -593,7 +594,7 @@
           h = groundH(x, z);
           if (h > H(21) && h < H(168) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
               riverDist(x, z) > 13 && clearOf(x, z, 46) && volcOK(x, z, true)) {
-            addPine(x, z, 0.95 + game.rng() * 0.65, h);
+            addPine(x, z, 0.95 + game.rng() * 0.65);
           }
         }
       }
@@ -608,7 +609,7 @@
           h = groundH(x, z);
           if (h > 2.4 && h < H(68) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
               riverDist(x, z) > 13 && clearOf(x, z, 46)) {
-            addLeafy(x, z, 1.0 + game.rng() * 0.5, true, h);
+            addLeafy(x, z, 1.0 + game.rng() * 0.5, true);
           }
         }
       }
@@ -618,11 +619,11 @@
         h = groundH(x, z);
         if (h < 0.8 || h > H(152) || inLake(x, z) || riverDist(x, z) <= 13 || !clearOf(x, z, 46)) continue;
         if (!volcOK(x, z, h > H(55))) continue;
-        if (palmHabitatAt(x, z)) addPalm(x, z, 0.9 + game.rng() * 0.35, h);
+        if (palmHabitatAt(x, z)) addPalm(x, z, 0.9 + game.rng() * 0.35);
         else if (h > H(55)) addPine(x, z, 0.95 + game.rng() * 0.5);
         else if (coastalPalmBandAt(x, z)) { /* beach band: palms only */ }
         else if (moisture(x, z) < -0.25 && (z > D(120) || x > D(480)) && riverDist(x, z) > D(110)) addLeafy(x, z, 1.0 + game.rng() * 0.4, true);
-        else addLeafy(x, z, 0.95 + game.rng() * 0.55, false, h);
+        else addLeafy(x, z, 0.95 + game.rng() * 0.55, false);
       }
       /* Fruit groves on meadows and forest edges. */
       for (i = 0; i < config.areaCount(34); i++) {
@@ -708,8 +709,8 @@
               h = groundH(x, z);
               if (h > p.bed + 0.8 && h < p.bed + 32 && h < H(105) && !inLake(x, z) &&
                   clearOf(x, z, 46) && volcOK(x, z, false)) {
-                if (palmHabitatAt(x, z)) addPalm(x, z, 0.9 + game.rng() * 0.35, h);
-                else if (!coastalPalmBandAt(x, z)) addLeafy(x, z, 1.02 + game.rng() * 0.5, false, h);
+                if (palmHabitatAt(x, z)) addPalm(x, z, 0.9 + game.rng() * 0.35);
+                else if (!coastalPalmBandAt(x, z)) addLeafy(x, z, 1.02 + game.rng() * 0.5, false);
               }
             }
             if (game.rng() < 0.14) {
@@ -751,7 +752,7 @@
           else if (lh > lk.level + 1.2 && lh < lk.level + 16 && game.rng() < 0.4 && riverDist(lx, lz) > 13 &&
                    !coastalPalmBandAt(lx, lz)) {
             if (lh > H(55)) addPine(lx, lz, 1.0 + game.rng() * 0.4);
-            else addLeafy(lx, lz, 1.0 + game.rng() * 0.45, false, lh);
+            else addLeafy(lx, lz, 1.0 + game.rng() * 0.45, false);
           }
         }
       });
@@ -761,7 +762,7 @@
         h = groundH(x, z);
         if (h > 1.4 && h < H(118) && !inLake(x, z) && riverDist(x, z) > 10 &&
             Math.hypot(x - SPAWN.x, z - SPAWN.z) > 28 && volcOK(x, z, false)) {
-          addBush(x, z, 0.85 + game.rng() * 0.95, h);
+          addBush(x, z, 0.85 + game.rng() * 0.95);
         }
       }
       /* Extra undergrowth in moist forests. */
@@ -770,7 +771,7 @@
         h = groundH(x, z);
         if (h > 2.8 && h < H(95) && moisture(x, z) > -0.05 && !inLake(x, z) &&
             riverDist(x, z) > 9 && volcOK(x, z, false)) {
-          addUnderstory(x, z, 0.75 + game.rng() * 0.8, h);
+          addUnderstory(x, z, 0.75 + game.rng() * 0.8);
         }
       }
       /* Rocks, more on mountains, in gorges and on the coast. */
@@ -817,7 +818,7 @@
         x = VOLCANO.x + Math.cos(a) * d;
         z = VOLCANO.z + Math.sin(a) * d;
         h = groundH(x, z);
-        if (h > 4) addRock(x, z, 0.55 + game.rng() * 2.0, h);
+        if (h > 4) addRock(x, z, 0.55 + game.rng() * 2.0);
       }
     })();
 

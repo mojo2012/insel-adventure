@@ -4,6 +4,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   function create(THREE, game) {
@@ -222,7 +223,7 @@
       /* Broken end, light wood. */
       var end = new THREE.CircleGeometry(0.048, 7);
       end.rotateX(Math.PI / 2);
-      parts.push({ geo: end, color: 0xffe2b4 });
+      parts.push({ geo: end, matrix: null, color: 0xffe2b4 });
       var g = InselAdventure.MeshTools.mergeParts(THREE, parts);
       g.translate(0, -0.6, 0);
       g.rotateZ(Math.PI / 2);

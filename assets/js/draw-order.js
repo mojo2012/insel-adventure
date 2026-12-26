@@ -8,6 +8,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var NEAR = 12, MIDDLE = 60;   // metres to the box

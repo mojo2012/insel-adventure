@@ -10,6 +10,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var clamp = InselAdventure.MathUtils.clamp, random = InselAdventure.SeededRandom.source;
   var INK = "#2a1b0f", RED = "#9a2418", WATER = "#2f4f58", HALO = "rgba(200,182,138,.8)", FILL = "rgba(206,187,142,.95)";
@@ -52,7 +53,7 @@
     var CASES = [null, [3, 0], [0, 1], [3, 1], [1, 2], [3, 0, 1, 2], [0, 2], [3, 2], [2, 3], [2, 0], [0, 1, 2, 3], [2, 1], [1, 3], [1, 0], [0, 3], null];
     for (var j = 0; j < N - 1; j++) for (var i = 0; i < N - 1; i++) {
       var c = j * N + i, v0 = a[c] - level, v1 = a[c + 1] - level, v2 = a[c + N + 1] - level, v3 = a[c + N] - level;
-      var turns = CASES[(v0 > 0) + (v1 > 0) * 2 + (v2 > 0) * 4 + (v3 > 0) * 8];
+      var turns = CASES[(v0 > 0 ? 1 : 0) + (v1 > 0 ? 2 : 0) + (v2 > 0 ? 4 : 0) + (v3 > 0 ? 8 : 0)];
       if (!turns) continue;
       var edge = function (e) {
         return e === 0 ? [c * 2, [i + v0 / (v0 - v1), j]] : e === 1 ? [(c + 1) * 2 + 1, [i + 1, j + v1 / (v1 - v2)]]

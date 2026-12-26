@@ -9,6 +9,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* The classic shaders in short. cut() is where Three.js's nodes take over. */
@@ -207,6 +208,7 @@
       });
       this.color = names.gl_FragColor = T.property("vec4", "pixelColor");
       this.outgoing = names.outgoingLight = T.property("vec3", "outgoing");
+      /** @type {any} */
       this.light = names.reflectedLight = {};
       ["directDiffuse", "directSpecular", "indirectDiffuse", "indirectSpecular"].forEach(function (k) { names.reflectedLight[k] = T.property("vec3", k + "Sum"); });
       if (sun) names.directionalLights = [sunNodes(THREE)];

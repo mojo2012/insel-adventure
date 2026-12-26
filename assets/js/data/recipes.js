@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
@@ -67,4 +68,5 @@
     islandPan: { cost: { fish: 1, meat: 1, porcini: 1 }, requiresFire: true, requiresItem: "pan", craftTime: 12, yield: 2, dish: true },
     bread: { cost: { flour: 2 }, craftTime: 8, requiresFire: true }
   };
+  if (typeof module !== "undefined" && module.exports) module.exports = data;
 })(typeof window !== "undefined" ? window : globalThis);

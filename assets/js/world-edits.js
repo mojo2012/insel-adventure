@@ -15,6 +15,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var DEG = Math.PI / 180, MOST = 200, FAR = 400;   // buildings of a kind in a save; metres a change may be away

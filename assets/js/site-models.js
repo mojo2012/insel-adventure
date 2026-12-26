@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -33,7 +34,7 @@
       kit.block(x0 + dx * s / len, y0 + y, z0 + dz * s / len, (b - a) / 2 - 0.006, height / 2 - 0.004, thick / 2 * (0.96 + r() * 0.06), rot, 0.045, { wild: o.wild || 0.05, tone: tone || o.tone, mat: o.mat });
     }
     for (var row = 0; row < rows; row++) {
-      var y = (row + 0.5) * course, cuts = [[0, len]];
+      var y = (row + 0.5) * course, /** @type {number[][]} */ cuts = [[0, len]];
       gaps.forEach(function (g) {
         var over = y - g.h, half = over < 0 ? g.half * (1 - 0.20 * y / g.h) : over < course ? g.half + 0.32 : 0;
         if (!half) return;
@@ -41,7 +42,7 @@
         cuts = cuts.reduce(function (list, c) {
           if (g.at + half <= c[0] || g.at - half >= c[1]) return list.concat([c]);
           return list.concat([[c[0], g.at - half], [g.at + half, c[1]]].filter(function (p) { return p[1] - p[0] > 0.08; }));
-        }, []);
+        }, /** @type {number[][]} */ ([]));
       });
       cuts.forEach(function (c) {
         var at = c[0], first = true;
@@ -487,7 +488,7 @@
     }
     for (side = -1; side <= 1; side += 2) {
       for (k = 0; k < strakes; k++) {
-        var shade = 0, off = Math.floor(r() * 5);
+        var /** @type {number[]} */ shade = null, off = Math.floor(r() * 5);
         for (i = 0; i < bands; i++) {
           var t0 = i / bands, t1 = (i + 1) / bands, m = shipPoint((t0 + t1) / 2, (k + 0.5) / strakes, side);
           if ((i + off) % 5 === 0 || !shade) shade = tint(m[1]);
@@ -564,7 +565,7 @@
     (function () { var m = [q + 1.25, -2.4 * cr], h = 2.4 * SHIP.roll; site.solid(m[0] * cy + m[1] * sy, -m[0] * sy + m[1] * cy, 0.5, 1.3, SHIP.yaw + Math.PI / 2, D - 0.6, D + SHIP.cabin + h, D + h); })();
     /* Wheel, bell frame, hatch, guns, cargo. */
     var W = D + SHIP.cabin + 0.95;
-    for (i = 0; i < 8; i++) { a = i * 0.785; pole([[-10.6, W, 0], [-10.6, W + Math.sin(a) * 0.72, Math.cos(a) * 0.72]], 0.025, 5, DARK); pole([[-10.6, W + Math.sin(a) * 0.55, Math.cos(a) * 0.55], [-10.6, W + Math.sin(a + 0.785) * 0.55, Math.cos(a + 0.785) * 0.55]], 0.04, 6, [0.46, 0.34, 0.24]); }
+    for (i = 0; i < 8; i++) { var angle = i * 0.785; pole([[-10.6, W, 0], [-10.6, W + Math.sin(angle) * 0.72, Math.cos(angle) * 0.72]], 0.025, 5, DARK); pole([[-10.6, W + Math.sin(angle) * 0.55, Math.cos(angle) * 0.55], [-10.6, W + Math.sin(angle + 0.785) * 0.55, Math.cos(angle + 0.785) * 0.55]], 0.04, 6, [0.46, 0.34, 0.24]); }
     beam([-10.85, D + SHIP.cabin, 0], [-10.85, W + 0.1, 0], 0.22, 0.22, DARK);
     [-0.32, 0.32].forEach(function (z) { beam([9.4, D, z], [9.4, D + 1.5, z], 0.10, 0.10, DARK); }); beam([9.4, D + 1.5, -0.5], [9.4, D + 1.5, 0.5], 0.14, 0.14, DARK);
     var bell = S([9.4, D + 0.95, 0]); kit.pot(bell[0], bell[1], bell[2], 1, [0.46, 0.34, 0.14], { mat: "gold", bands: false, profile: [[0.24, 0], [0.245, 0.02], [0.17, 0.14], [0.14, 0.32], [0.08, 0.42], [0.02, 0.45], [0.001, 0.46]] });
@@ -575,7 +576,7 @@
     /* Masts: the fore mast still stands, the main mast fell to the land side. */
     pole([[8, -5, 0], [8, 4, 0], [8, 15.5, 0]], [0.36, 0.34, 0.20], 10, [0.50, 0.43, 0.35]); solid(8, 0, 0.36, 0.36, -7, 9);
     pole([[8.3, 11.4, -4.6], [8.3, 11.0, 0], [8.3, 10.6, 4.4]], [0.07, 0.14, 0.07], 7, GREY);
-    pole([[0.2, -5, 0], [0.2, D + 1.7, 0]], [0.40, 0.38], 10, [0.46, 0.39, 0.32]); for (i = 0; i < 6; i++) { a = i * 1.05; pole([[0.2 + Math.cos(a) * 0.22, D + 1.6, Math.sin(a) * 0.22], [0.2 + Math.cos(a) * 0.26, D + 2.0 + r() * 0.7, Math.sin(a) * 0.26]], [0.12, 0.02], 5, [0.62, 0.52, 0.40]); }
+    pole([[0.2, -5, 0], [0.2, D + 1.7, 0]], [0.40, 0.38], 10, [0.46, 0.39, 0.32]); for (i = 0; i < 6; i++) { angle = i * 1.05; pole([[0.2 + Math.cos(angle) * 0.22, D + 1.6, Math.sin(angle) * 0.22], [0.2 + Math.cos(angle) * 0.26, D + 2.0 + r() * 0.7, Math.sin(angle) * 0.26]], [0.12, 0.02], 5, [0.62, 0.52, 0.40]); }
     solid(0.2, 0, 0.4, 0.4, -7, D + 2);
     /* Fallen mast as a way up from the water, with a net thrown over it. */
     var from = [3.9, D + 0.08, -3.9], to = [3.9, -2.9, -13.4], fallen = [[3.9, D + 0.16, 0.5]];

@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var Grid = InselAdventure.BuildingGrid, mix = InselAdventure.MathUtils.lerp;
   var C = Grid.CELL, H = C / 2, TOP = Grid.STOREY - Grid.SLAB, IN = H - 0.09, RISE = Grid.RISE, LIFT = 0.10;

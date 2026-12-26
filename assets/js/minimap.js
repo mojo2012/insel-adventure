@@ -4,6 +4,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -268,7 +269,7 @@
     function markAt(clientX, clientY) {
       if (!lastView) return null;
       var rect = $("mapCanvas").getBoundingClientRect(), x = clientX - rect.left, y = clientY - rect.top;
-      var points = mapMarks().map(function (m) { m.px = lastView.px(m.x); m.py = lastView.py(m.z); return m; });
+      var points = mapMarks().map(function (m) { return Object.assign(m, { px: lastView.px(m.x), py: lastView.py(m.z) }); });
       return InselAdventure.Tips.pick(points, x, y, mapExpanded() ? 30 : 22);
     }
     /** Show the tooltip slip for the mark under the point; true if one was there. */
@@ -309,7 +310,7 @@
     $("mapCanvas").addEventListener("pointermove", function (e) {
       var finger = mapFingers.get(e.pointerId);
       if (!finger || !mapExpanded()) return;
-      var dx = e.clientX - finger.x, dy = e.clientY - finger.y, other = null;
+      var dx = e.clientX - finger.x, dy = e.clientY - finger.y, /** @type {any} */ other = null;
       mapFingers.forEach(function (f, id) { if (id !== e.pointerId) other = f; });
       finger.way += Math.hypot(dx, dy);
       if (finger.way < 6 && !mapDragged) return;

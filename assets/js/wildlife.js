@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth, source = InselAdventure.SeededRandom.source;
   var Rules = InselAdventure.WildlifeRules;
@@ -135,6 +136,7 @@
     group.name = "wildlife";
     var env = { player: { x: 0, z: 0, y: 0, speed: 0, swimming: false }, depth: o.depth, passable: function (x, z, animal) { return o.passable(x, z, animal); } };
 
+    /** @type {[string, number][]} */
     var COAT_WEIGHTS = [["bay", 0.28], ["chestnut", 0.24], ["black", 0.14], ["grey", 0.12], ["pinto", 0.09], ["palomino", 0.06], ["buckskin", 0.04], ["white", 0.03]];
     function spawn(key, kind, home, seed, count) {
       var random = source(seed), herd = { key: key, kind: kind, home: home, list: [] }, rules = Rules.LAND[kind] || Rules.SEA[kind], n = count || (rules ? rules.herd[0] + Math.floor(random() * (rules.herd[1] - rules.herd[0] + 1)) : 3 + Math.floor(random() * 3));
@@ -217,7 +219,7 @@
         if (Math.hypot(h.home.x - x, h.home.z - z) > DROP && !near) drop(key); else count += h.list.length;
       });
       /* A horse meadow fills first; the rest follows a tick later. */
-      wanted.sort(function (a, b) { return (b[1] === "horse") - (a[1] === "horse"); });
+      wanted.sort(function (a, b) { return +(b[1] === "horse") - +(a[1] === "horse"); });
       for (i = 0; i < wanted.length; i++) {
         /* A horse herd comes even when the meadow is already full of
            other animals - otherwise the cap kept exactly the herds
@@ -259,7 +261,7 @@
         checked -= dt;
         if (checked <= 0) { checked = 0.7; populate(player.x, player.z, false); }
         Object.keys(herds).forEach(function (key) {
-          var herd = herds[key], scared = null;
+          var herd = herds[key], /** @type {any} */ scared = null;
           if (herd.kind === "horse" && herd.list.length) {
             /* One goes to drink, the herd follows, each a moment later. */
             var thirsty = herd.list.some(function (a) { return a.brain.state === "drinkWalk" || a.brain.state === "drink"; });

@@ -7,6 +7,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -628,7 +629,7 @@
       if (fallen && !forward(fallen.x, fallen.z)) fallen = null;
       var here = { wall, windfall, hole, find, door, fresh, waterAct, seaPickup, foragePickup, fallen, heading };
       /* The first group that knows something to do decides; undefined means: not my business. */
-      var act = null;
+      var /** @type {any} */ act = null;
       [busyPrompt, doorPrompt, workshopPrompt, workPrompt, plantedPrompt, pickupPrompt, treePrompt, waterPrompt, toolPrompt].some(function (prompts) {
         var found = prompts(here);
         if (found !== undefined) act = found;

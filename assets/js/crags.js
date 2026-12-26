@@ -14,6 +14,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof require === "function" && !InselAdventure.MathUtils) require("./core.js");
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
@@ -330,7 +331,7 @@
         return { x: from.x + (free.x - from.x) * k, z: from.z + (free.z - from.z) * k };
       }
       for (var round = 0; round < 4; round++) {
-        var hit = null;
+        var /** @type {any} */ hit = null;
         this.touching(x, z, radius, function (c, b, p) {
           if (!blocks(c, b)) return false;
           var r = radius / c.size, ways = [p.x - b.x0 + r, b.x1 + r - p.x, p.z - b.z0 + r, b.z1 + r - p.z], least = 0, k;

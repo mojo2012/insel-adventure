@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var GRAVITY = 9.8;
@@ -128,4 +129,4 @@
 
   InselAdventure.Hunt = Hunt;
   if (typeof module !== "undefined" && module.exports) module.exports = Hunt;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

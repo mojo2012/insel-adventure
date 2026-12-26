@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
@@ -195,7 +196,7 @@
     }
 
     /* Temple, fortress, village, ship and the settlement of the miners. */
-    var sites = [], gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
+    var sites = [], /** @type {any} */ gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
     terrain.places.list.forEach(function (place, n) {
       var model = o.scenes[place.id] ? furnishSite : InselAdventure.SiteModels[place.kind];
       if (!model || /cave|mine|colliery/i.test(place.kind)) return;

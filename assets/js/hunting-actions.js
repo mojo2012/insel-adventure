@@ -4,6 +4,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -344,7 +345,7 @@
     /** A carcass at the feet comes first: butcher it with the knife. */
     function huntAction() {
       if (S.swimming || game.climbing.climb || S.resting || !S.grounded) return null;
-      var near = null, least = 2.2;
+      var /** @type {any} */ near = null, least = 2.2;
       gameAround().forEach(function (a) {
         var d = Math.hypot(a.x - S.px, a.z - S.pz);
         if (a.dead && d < least && Math.abs(a.y - S.py) < 2) { least = d; near = a; }

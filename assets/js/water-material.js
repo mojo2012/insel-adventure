@@ -11,6 +11,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /** Tiling texture, RGBA bytes: slope x, slope y, foam lace, cloudy noise. */

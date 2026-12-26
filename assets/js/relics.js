@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -106,7 +107,7 @@
 
   class RelicLog {
     constructor() { this.found = {}; }
-    static all() { return FINDS.concat(STORES); }
+    static all() { return [...FINDS, ...STORES]; }
     static get(id) { return RelicLog.all().filter(function (r) { return r.id === id; })[0] || null; }
     has(id) { return !!this.found[id]; }
     /** Marks a find; false when it was found before or does not exist. */
@@ -135,4 +136,4 @@
 
   InselAdventure.RelicLog = RelicLog;
   if (typeof module !== "undefined" && module.exports) module.exports = { RelicLog: RelicLog };
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

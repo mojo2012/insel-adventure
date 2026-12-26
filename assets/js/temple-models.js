@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, smooth = MathUtils.smooth, Plan = InselAdventure.TemplePlan;
 
@@ -213,7 +214,7 @@
   }
 
   function court(site) {
-    var kit = site.kit, r = kit.r, Old = InselAdventure.SiteModels.tools, spots = site.spots = {}, i, k, x, z, g, p;
+    var kit = site.kit, r = kit.r, Old = InselAdventure.SiteModels.tools, /** @type {any} */ spots = site.spots = {}, i, k, x, z, g, p;
     kit.stone = "basalt";
     function wall(x0, z0, x1, z1, o) { Old.wall(site, x0, z0, x1, z1, Object.assign({ course: 0.5, length: 1.05, thick: 0.8, wild: 0.06 }, o)); }
     face(site);
@@ -273,7 +274,7 @@
     for (i = 0; i < 7; i++) if (i !== 3) kit.relief(-15.27, T + 2.9, 47.4 + i * 1.53, 1.3, 0.7, Math.PI / 2, 1);
     [-1, 1].forEach(function (d) { for (i = 0; i < 6; i++) kit.block(-15.4, T + 4.1 + (i % 2) * 0.12, 52 + d * (0.7 + i * 0.86), 0.24, 0.38, 0.32, 0, 0.05, { tone: i % 2 ? 1.3 : 0.75 }); kit.vine(-15.25, T + 3.6, 52 + d * 3.2, 1.8, Math.PI / 2); });
     /* Inside: the three beasts in a row and the picture above them. */
-    [[-1, snake], [0, bird], [1, jaguar]].forEach(function (b) { b[1](kit, frame(-24.6, 52 - b[0] * 2.5, Math.PI / 2), T, 0.62); });
+    [[-1, snake], [0, bird], [1, jaguar]].forEach(function (/** @type {any} */ b) { b[1](kit, frame(-24.6, 52 - b[0] * 2.5, Math.PI / 2), T, 0.62); });
     kit.block(-25.45, T + 2.05, 52, 0.12, 0.62, 3.1, 0, 0.04, { tone: 1.2 }); for (i = -1; i <= 1; i++) kit.relief(-25.31, T + 2.05, 52 - i * 2.0, 1.7, 1.05, Math.PI / 2, 1);
     site.solid(-24.7, 52, 0.75, 3.4, 0, T, T + 1.1);
     spots.tablet = [-23.2, T + 0.9, 52]; [[-17.2, 48.6], [-17.0, 55.6], [-18.0, 55.8]].forEach(function (q, n) { kit.pot(q[0], T, q[1], 0.9 + n * 0.2, n % 2 ? CLAY : CLAY2, { broken: n === 1 }); });

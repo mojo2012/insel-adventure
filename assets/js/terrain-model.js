@@ -15,6 +15,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils;
@@ -120,7 +121,7 @@
          a join instead of the main channel wandering away from it. */
       this.rivers.forEach(function (river) {
         if (!river.joins) return;
-        var main = null;
+        var /** @type {any} */ main = null;
         this.rivers.forEach(function (other) {
           if (other.name === river.joins) main = other;
         });
@@ -409,6 +410,9 @@
     constructor(config) {
       this.config = config;
       this.noise = new NoiseField();
+      /* What lies on top of it, once it is there (river-scenery.js). */
+      this.riverSurface = null;
+      this.trenches = null;
       var scale = config.scale;
       var heightScale = config.heightScale;
 

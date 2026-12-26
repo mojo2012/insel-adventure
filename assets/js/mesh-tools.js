@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
@@ -34,7 +35,7 @@
    * Merge parts { geo, matrix, color } into one geometry with vertex colours.
    * A part's color (hex) wins over the colours its geometry carries.
    */
-  function mergeParts(THREE, parts) {
+  function mergeParts(THREE, /** @type {any[]} */ parts) {
     var pos = [], nor = [], uv = [], col = [], idx = [], base = 0;
     var v = new THREE.Vector3(), nm = new THREE.Matrix3(), tint = new THREE.Color();
     parts.forEach(function (part) {
@@ -154,4 +155,5 @@
     bufferGeometry: bufferGeometry, mergeParts: mergeParts, polygonise: polygonise,
     fields: { smin: smin, smax: smax, ellipsoid: ellipsoid, cone: cone, box: box }
   };
+  if (typeof module !== "undefined" && module.exports) module.exports = { MeshTools: InselAdventure.MeshTools };
 })(typeof window !== "undefined" ? window : globalThis);

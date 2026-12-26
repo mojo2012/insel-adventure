@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var tools = InselAdventure.NatureModels.textureTools, MeshTools = InselAdventure.MeshTools, smin = MeshTools.fields.smin;
@@ -253,7 +254,7 @@
   /** Bind positions of all bones and their parents. */
   function skeletonOf(spec) {
     var at = spec.joints.slice(), parent = [-1, 0, 1, 2, 0, 4];
-    [["front", 1], ["front", -1], ["hind", 1], ["hind", -1]].forEach(function (l) {
+    [["front", 1], ["front", -1], ["hind", 1], ["hind", -1]].forEach(function (/** @type {any} */ l) {
       spec[l[0]].forEach(function (p, i) { at.push([p[0] * l[1], p[1], p[2]]); parent.push(i ? at.length - 2 : l[0] === "front" ? 1 : 0); });
     });
     return { at: at, parent: parent };

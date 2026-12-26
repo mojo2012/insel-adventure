@@ -22,6 +22,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var languages = InselAdventure.Languages || (InselAdventure.Languages = {});
 

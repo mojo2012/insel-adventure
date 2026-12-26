@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var WOOD = "#8a5a33", PALE = "#b58a58", STEEL = "#aeb0a4", DARK = "#74756c", EDGE = "#efe5c9", INK = "#33241a", RUST = "#9b4a30";

@@ -16,6 +16,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var LEAST = 6, MOST = 60, SHARE = 0.25;   // ms per picture for writing shaders, by how long pictures take; one is always written

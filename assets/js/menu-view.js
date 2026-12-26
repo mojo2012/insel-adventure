@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var FAR = 54, RISE = 15, SWAY = 26, CLEAR = 3, HEAD = 2.5, DIRECTIONS = 16, SWINGS = [-1, -0.5, 0, 0.5, 1];
 

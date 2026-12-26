@@ -9,6 +9,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* Expects a finished picture: graded, sRGB values between 0 and 1. */

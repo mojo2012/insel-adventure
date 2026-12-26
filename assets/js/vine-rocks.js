@@ -13,6 +13,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth, turn = MathUtils.turn;
   var noise = new InselAdventure.NoiseField(), TAU = Math.PI * 2;
@@ -27,7 +28,8 @@
   class TowerRock {
     /** spec: { x, z, y (ground at its foot), r, h, seed, vine (direction), spread } */
     constructor(spec) {
-      Object.assign(this, spec);
+      this.x = spec.x; this.z = spec.z; this.y = spec.y; this.r = spec.r; this.h = spec.h;
+      this.seed = spec.seed; this.vine = spec.vine; this.spread = spec.spread;
       this.rows = Math.ceil((this.h + FOOT) / 0.45);
       this.cuts = this.fracture();
       /* The blocks the tower is stacked from: sectors around it, bands
@@ -206,7 +208,7 @@
 
   /** All rocks of the island with the questions the game asks about them. */
   class VineRockField {
-    constructor(rocks, ground) { this.rocks = rocks; this.ground = ground; }
+    constructor(rocks, ground) { this.rocks = rocks; this.ground = ground; this.group = null; this.look = null; }
     /** Takes away rocks that stand where something was built before they existed. */
     giveWay(built, margin) {
       this.rocks = this.rocks.filter(function (rock) {
@@ -347,10 +349,10 @@
     InselAdventure.NatureModels.creaseNormals(THREE, g, 0.70);
     /* Strata bands in warm and cool stone, moss on ledges, the top, the
        shaded side and in the fissures, pale lichen on bare faces. */
-    at = g.attributes.position;
-    var nor = g.attributes.normal, col = new Float32Array(at.count * 3);
-    for (i = 0; i < at.count; i++) {
-      var y = at.getY(i), ang = Math.atan2(at.getZ(i), at.getX(i));
+    var places = g.attributes.position;
+    var nor = g.attributes.normal, col = new Float32Array(places.count * 3);
+    for (i = 0; i < places.count; i++) {
+      var y = places.getY(i), ang = Math.atan2(places.getZ(i), places.getX(i));
       var layer = y * 0.42 + 0.9 * around(rock.seed + 2, ang, y * 0.1, 1, 1.4);
       var band = Math.floor(layer), warm = 0.5 + 0.5 * around(rock.seed + 31, band * 0.7, 0, 0, 1);
       var tone = 0.88 + 0.16 * warm + 0.07 * around(rock.seed + 36, ang, y * 0.5, 3, 1);

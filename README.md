@@ -157,7 +157,7 @@ container's in every viewport.
 
 The start screen stays slim: title, name, continue/start, multiplayer and
 a collapsible "Neuigkeiten" (news) button. The news — change summaries,
-newest first, from `assets/js/changelog.js` — stay hidden until the button
+newest first, from `assets/js/data/news.js` — stay hidden until the button
 opens them; the page then scrolls; only a discarded old save keeps one short
 line outside the list, pointing into it. The full controls list lives in the help dialog
 ("Hilfe und Steuerung"), opened with the **„?“** button in the top menubar
@@ -971,6 +971,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/world.js` — the island as plain JSON: coast, mountains, lakes,
   rivers, trails, sights and every place with the way its spot is found. Its head
   explains the fields; `tests/world.test.js` finds names that lead nowhere
+- `assets/js/data/news.js` — the "Neuigkeiten" of the start screen in both languages, newest
+  first; add one at the top for every change worth telling the player about
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows
 - `assets/scenes/` — what stands in the caves, mines and the settlement of the miners, one
@@ -1116,9 +1118,8 @@ Three.js dependency and can be tested in Node.
   terrain (coast lines, hachures, trees, signs), a few milliseconds per
   picture; `MapView` says which part is shown, `MapSheet` keeps a finished
   drawing until the view changes
-- `assets/js/changelog.js` — `Changelog`: the "Neuigkeiten" entries behind
-  the collapsible button on the start screen, newest first; add one entry
-  at the top for every change worth telling the player about.
+- `assets/js/changelog.js` — `Changelog`: shows the entries of `data/news.js`
+  behind the collapsible button on the start screen
 - `assets/js/claude-link.js` — `ClaudeLink`: in the debug mode the line to Claude on
   the same computer (`docs/claude-link.md`), and notes of errors and of what made a thing
 - `assets/js/claude-tools.js` — `ClaudeTools`: what Claude can see and do in the running game
@@ -1434,7 +1435,7 @@ Three.js dependency and can be tested in Node.
 - `assets/three.min.js` — bundled Three.js (MIT-licensed,
   © Three.js Authors), the only dependency
 
-Every push runs three checks (`.github/workflows/checks.yml`); run them before
+Every push runs four checks (`.github/workflows/checks.yml`); run them before
 you push. The game itself needs neither npm nor a build:
 
 ```bash
@@ -1443,6 +1444,10 @@ you push. The game itself needs neither npm nor a build:
 
 ```bash
 npx eslint@9.39.5 .
+```
+
+```bash
+npx -p typescript@5.9.3 tsc -p .
 ```
 
 ```bash

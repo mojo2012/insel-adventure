@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof module !== "undefined" && module.exports && !InselAdventure.MeshTools) require("./mesh-tools.js");
   var MeshTools = InselAdventure.MeshTools, fields = MeshTools.fields, smin = fields.smin, smax = fields.smax, ell = fields.ellipsoid, cone = fields.cone, box = fields.box;

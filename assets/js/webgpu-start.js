@@ -10,6 +10,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var RESUME = "insel-adventure-resume", REFUSED = "insel-adventure-webgpu-refused";
 

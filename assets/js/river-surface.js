@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var clamp = InselAdventure.MathUtils.clamp, mix = InselAdventure.MathUtils.lerp;
 
@@ -71,7 +72,7 @@
       return stations;
     }
     static resample(path) {
-      var out = [], left = 0;
+      var /** @type {any[]} */ out = [], left = 0;
       for (var i = 0; i < path.length - 1; i++) {
         var a = path[i], b = path[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z);
         for (; left < l; left += STEP) {

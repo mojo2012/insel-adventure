@@ -4,6 +4,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   function create(game) {
@@ -31,7 +32,7 @@
         }
       } else if (type === "berry") {
         for (k = 0; k < 2; k++) {
-          ref = { kind: "bush" }; refs.push(ref); bushes.push(ref);
+          ref = { kind: "bush", entry: null }; refs.push(ref); bushes.push(ref);
           var rad = 0.78 + game.rng() * 0.3;
           var bx2 = x + (game.rng() - 0.5) * 0.8, bz2 = z + (game.rng() - 0.5) * 0.8;
           addInstance("shrub", bx2, groundH(bx2, bz2) + rad * 0.62, bz2,

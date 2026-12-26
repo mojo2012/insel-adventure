@@ -25,6 +25,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npx --yes eslint@9.39.5 .
+  types:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npx --yes -p typescript@5.9.3 tsc -p .
   smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

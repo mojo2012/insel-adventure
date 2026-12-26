@@ -12,6 +12,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* ---------- Text to tree ---------- */
@@ -304,7 +305,7 @@
     run(s, scope, call) {
       var T = this.T, self = this;
       if (s.k === "declare") s.list.forEach(function (d) { this.declare(d, scope); }, this);
-      else if (s.k === "do") this.evaluate(s.e, scope, true);
+      else if (s.k === "do") this.evaluate(s.e, scope);
       else if (s.k === "block") this.list(s.list, Object.create(scope), call, 0);
       else if (s.k === "if") {
         var branch = T.If(this.evaluate(s.test, scope), function () { self.run(s.yes, Object.create(scope), call); });
@@ -401,11 +402,11 @@
      * texture when it builds the shader, and asks only once per texture and
      * picture; so the node keeps its wish to be asked every time.
      */
-    follow(node, map) {
+    follow(/** @type {any} */ node, map) {
       var holder = map.holder, update = node.update;
       if (!holder) return node;
       Object.defineProperty(node, "updateType", { get: function () { return "object"; }, set: function () {} });
-      node.update = function () {
+      node.update = /** @this {any} */ function () {
         if (holder.value && this.value !== holder.value) this.value = holder.value;
         if (this._matrixUniform || this._flipYUniform) update.call(this);
       };

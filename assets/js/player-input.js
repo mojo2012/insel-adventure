@@ -5,8 +5,12 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+
+  /** What kind of element an event met, like "INPUT"; undefined for the page itself. */
+  function tagOf(/** @type {any} */ e) { return e.target && e.target.tagName; }
 
   function create(game) {
     var {
@@ -36,7 +40,7 @@
       if (e.code === "F12" && gameSettings.debug) {
         e.preventDefault();
         if (e.repeat || S.mode !== "playing" || game.siting) return;
-        var f12Tag = e.target && e.target.tagName;
+        var f12Tag = tagOf(e);
         if (f12Tag === "SELECT" || f12Tag === "INPUT" || f12Tag === "TEXTAREA") return;
         var openDialog = document.body.dataset.dialog;
         if (openDialog && openDialog !== "map") return;
@@ -60,7 +64,7 @@
         if (e.code === "Escape" || e.key === "?") toggleHelp(false);
         return;
       }
-      var tag = e.target && e.target.tagName;
+      var tag = tagOf(e);
       /* Esc leaves the logbook even from the notes field; every other
          key typed into the notes is just text, never a game shortcut. */
       if (S.logbookOpen && e.code === "Escape") { toggleLogbook(false); return; }
@@ -517,7 +521,7 @@
     $("btnMore").addEventListener("click", function () { initAudio(); openActionMenu(); });
     var diveTouch = false, riseTouch = false;
     [["btnDive", function (v) { diveTouch = v; }],
-     ["btnRise", function (v) { riseTouch = v; }]].forEach(function (cfg) {
+     ["btnRise", function (v) { riseTouch = v; }]].forEach(function (/** @type {any} */ cfg) {
       var el = $(cfg[0]);
       if (!el) return;
       el.addEventListener("pointerdown", function (e) { initAudio(); cfg[1](true); e.preventDefault(); });

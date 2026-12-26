@@ -12,6 +12,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var clamp = InselAdventure.MathUtils.clamp, mix = InselAdventure.MathUtils.lerp;
 

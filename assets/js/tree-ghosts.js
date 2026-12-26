@@ -8,6 +8,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ORDER = 8.5;      // after flames, smoke and rain, before labels

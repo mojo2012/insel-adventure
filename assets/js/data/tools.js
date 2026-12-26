@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
@@ -32,4 +33,5 @@
 
   /* Seconds to make the drinking vessel from a coconut. */
   data.vesselCraftTime = 2.5;
+  if (typeof module !== "undefined" && module.exports) module.exports = data;
 })(typeof window !== "undefined" ? window : globalThis);

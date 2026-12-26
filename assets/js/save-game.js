@@ -5,6 +5,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -34,12 +35,13 @@
     function r1(v) { return Math.round(v * 10) / 10; }
     function r2(v) { return Math.round(v * 100) / 100; }
     function r3(v) { return Math.round(v * 1000) / 1000; }
+    var noteTimer = 0;
     function flashSaveNote(text) {
       var el = $("saveNote");
       el.textContent = text;
       el.classList.add("show");
-      clearTimeout(flashSaveNote._t);
-      flashSaveNote._t = setTimeout(function () { el.classList.remove("show"); }, 1800);
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(function () { el.classList.remove("show"); }, 1800);
     }
     /** { axe: true, shovel: false, ... } for every tool there is. */
     function ownedTools(tools) {

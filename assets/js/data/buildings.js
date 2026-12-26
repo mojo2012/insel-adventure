@@ -16,6 +16,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
@@ -57,4 +58,5 @@
     saltPan: { list: "saltPans", reach: 5.0, collider: 1.6, grass: 1.8, pit: 1.7, room: 2.0, dot: ["#f7f3e8", "#a9714b"], warms: true, makes: ["salt"],
       fire: { light: [6, 13], range: 15, glow: { mouth: [1, 0], embers: [1.5, 0] } }, smoke: { color: 0xeef4f2, size: 0.3, count: 6, rise: 2.6, drift: 0.55, dense: 0.38 } }
   };
+  if (typeof module !== "undefined" && module.exports) module.exports = data;
 })(typeof window !== "undefined" ? window : globalThis);

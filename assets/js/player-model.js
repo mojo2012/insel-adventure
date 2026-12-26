@@ -13,6 +13,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var MeshTools = InselAdventure.MeshTools, polygonise = MeshTools.polygonise, fields = MeshTools.fields;
@@ -864,7 +865,7 @@
     var spine = joint("spine", hips, 0, SPINE_Y - HIPS_Y, 0);
     joint("torso", spine, 0, 1.30 - SPINE_Y, 0);   // leaf joint, scaled for breathing
     joint("head", spine, 0, HEAD_Y - SPINE_Y, 0);
-    [["L", 1], ["R", -1]].forEach(function (s) {
+    [["L", 1], ["R", -1]].forEach(function (/** @type {any} */ s) {
       var arm = joint("arm" + s[0], spine, s[1] * SHOULDER.x, SHOULDER.y - SPINE_Y, SHOULDER.z);
       joint("hand" + s[0], joint("elbow" + s[0], arm, 0, -UPPER_ARM, 0), 0, -FOREARM, 0);
       var leg = joint("leg" + s[0], hips, s[1] * HIP.x, HIP.y - HIPS_Y, 0);

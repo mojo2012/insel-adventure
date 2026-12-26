@@ -20,6 +20,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* weight(site): site.dry 0/1, site.wet 0..1, site.high 0..1 */

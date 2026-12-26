@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var tools = InselAdventure.SiteModels.tools, Figures = InselAdventure.StoneFigures;
   var CLAY = [0.36, 0.17, 0.09], CLAY2 = [0.42, 0.27, 0.15], PALE = [0.86, 0.85, 0.80], ROOT = [0.34, 0.28, 0.20];

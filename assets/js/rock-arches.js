@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var noise = new InselAdventure.NoiseField(), TAU = Math.PI * 2;
@@ -25,7 +26,8 @@
      * the feet on the side -span and +span }
      */
     constructor(spec) {
-      Object.assign(this, spec);
+      this.x = spec.x; this.z = spec.z; this.turn = spec.turn; this.half = spec.half; this.rise = spec.rise;
+      this.thick = spec.thick; this.seed = spec.seed; this.low = spec.low; this.high = spec.high;
       var r = InselAdventure.SeededRandom.source(7700 + this.seed * 11), i;
       this.c = Math.cos(this.turn); this.s = Math.sin(this.turn);
       this.y = Math.min(this.low, this.high);
@@ -92,7 +94,7 @@
 
   /** All arches of the island with the questions the game asks about them. */
   class RockArchField {
-    constructor(arches, ground) { this.arches = arches; this.ground = ground; }
+    constructor(arches, ground) { this.arches = arches; this.ground = ground; this.group = null; this.look = null; }
     at(x, z, margin) {
       for (var i = 0; i < this.arches.length; i++) {
         var a = this.arches[i], reach = a.reach + margin + 1;

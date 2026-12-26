@@ -6,6 +6,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var PINE = [0.62, 0.52, 0.41], DARK = [0.40, 0.33, 0.27], IRON = [0.32, 0.21, 0.15], TIN = [0.42, 0.36, 0.32];
 

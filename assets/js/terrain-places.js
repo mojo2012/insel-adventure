@@ -16,6 +16,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
@@ -78,6 +79,7 @@
     constructor(model) {
       this.model = model;
       this.list = [];
+      this.settled = false;   // true once the island under the places is final
       this.cliff = this.shore(CLIFF.direction);
       this.village = this.shore(WORLD.places.find(function (entry) { return entry.kind === "village"; }).direction);
       this.plan();
@@ -129,7 +131,7 @@
     }
     /** Highest spot nearby that is not the authored summit, looking downhill. */
     ridge(px, pz, range) {
-      var model = this.model, at = model.place(px, pz), best = null, scale = Math.min(1, model.config.scale);
+      var model = this.model, at = model.place(px, pz), /** @type {any} */ best = null, scale = Math.min(1, model.config.scale);
       for (var i = 0; i < 90; i++) {
         var a = i * 2.4, r = Math.sqrt(i / 90) * range * scale, x = at[0] + Math.cos(a) * r, z = at[1] + Math.sin(a) * r;
         if (Math.hypot(x - model.peaks[0].x, z - model.peaks[0].z) < 150 * scale || this.wet(x, z, 60)) continue;
@@ -320,4 +322,4 @@
 
   InselAdventure.TerrainPlaces = TerrainPlaces;
   if (typeof module !== "undefined" && module.exports) module.exports = { TerrainPlaces: TerrainPlaces };
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

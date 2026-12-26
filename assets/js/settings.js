@@ -9,6 +9,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -116,7 +117,7 @@
   function assign(bindings, id, code) {
     if (!actionById(id)) return { error: "unknown" };
     if (reserved(code)) return { error: "reserved" };
-    var next = {}, swappedWith = null;
+    var next = {}, /** @type {string} */ swappedWith = null;
     ACTIONS.forEach(function (action) { next[action.id] = bindings[action.id] || null; });
     ACTIONS.forEach(function (action) {
       if (action.id !== id && next[action.id] === code) swappedWith = action.id;

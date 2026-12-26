@@ -13,6 +13,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* Particle counts by quality; software rendering stays cheapest. */

@@ -8,6 +8,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -67,7 +68,7 @@
       if (!riding) return;
       riding = false;
       cart.v = 0;
-      var side = root.rotation.y + Math.PI / 2, y = root.position.y - WHEELS, x = root.position.x, z = root.position.z, best = null;
+      var side = root.rotation.y + Math.PI / 2, y = root.position.y - WHEELS, x = root.position.x, z = root.position.z, /** @type {any} */ best = null;
       [1, -1].forEach(function (d) {
         var at = places.resolve(x + Math.sin(side) * d * 1.05, z + Math.cos(side) * d * 1.05, y, 0.42, 1.7), off = Math.hypot(at.x - x, at.z - z);
         if (!best || Math.abs(off - 1.05) < best.miss) best = { x: at.x, z: at.z, miss: Math.abs(off - 1.05) };

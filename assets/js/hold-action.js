@@ -20,6 +20,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* Work that may repeat while held, by nearAction kind. Ground work

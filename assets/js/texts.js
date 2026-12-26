@@ -15,6 +15,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var KEY = "insel-adventure-settings-v1";   // the object of settings.js
   var NAMES = { de: "Deutsch", en: "English" };
@@ -28,7 +29,7 @@
     return own || "en";
   }
   function fromBrowser() {
-    var setting = null, browser = global.navigator || {};
+    var setting = null, /** @type {any} */ browser = global.navigator || {};
     try { setting = JSON.parse(global.localStorage.getItem(KEY) || "{}").language; } catch (e) { /* nothing remembered */ }
     return choose(global.location.search, setting, browser.languages && browser.languages.length ? browser.languages : [browser.language]);
   }

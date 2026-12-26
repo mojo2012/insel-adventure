@@ -12,6 +12,7 @@
  */
 (function (global) {
   "use strict";
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var N = 16, SIZE = N * N;
   var MAX_DEPTH = 1.8, BITE = 0.75, BLADE = 1.3;   // metres: deepest trench, one stroke, its radius
@@ -298,7 +299,7 @@
         if (goal > now) {
           var fed = p.spring || now > DRY;
           for (var k = 0; k < 4 && !fed; k++) {
-            var gx = p.gx + (k === 0) - (k === 1), gz = p.gz + (k === 2) - (k === 3), other = self.cells.get(self.cellOf(gx, gz)), slot = self.slot(gx, gz);
+            var gx = p.gx + +(k === 0) - +(k === 1), gz = p.gz + +(k === 2) - +(k === 3), other = self.cells.get(self.cellOf(gx, gz)), slot = self.slot(gx, gz);
             if (!other || other.level[slot] === DRY) continue;
             var ground = self.floor(gx, gz);
             fed = other.level[slot] - ground > 0.25 * (other.goal[slot] - ground);

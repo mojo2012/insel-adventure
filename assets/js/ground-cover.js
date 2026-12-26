@@ -10,6 +10,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var tools = InselAdventure.NatureModels.textureTools;
@@ -601,8 +602,7 @@
   Grass.prototype.setQuality = function (quality) {
     var self = this;
     this.level = this.levels[this.options.software ? "software" : quality];
-    Object.keys(this.tiles).concat(this.free.map(function (tile, i) { return -1 - i; })).forEach(function (key) {
-      var tile = self.tiles[key] || self.free[-1 - key];
+    Object.values(this.tiles).concat(this.free).forEach(function (tile) {
       self.scene.remove(tile.mesh);
       tile.near.dispose(); tile.far.dispose();
     });

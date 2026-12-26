@@ -13,6 +13,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof require === "function" && !InselAdventure.MinePlan) require("./mine-plan.js");
   if (typeof require === "function" && !InselAdventure.TemplePlan) require("./temple-plan.js");
@@ -380,4 +381,4 @@
 
   InselAdventure.Interiors = { CaveField: CaveField, SolidBoxes: SolidBoxes, PLANS: PLANS };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Interiors;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(typeof window !== "undefined" ? window : globalThis);

@@ -6,6 +6,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
@@ -233,7 +234,7 @@
       mpEl("mpOverlay").classList.remove("open");
       /* No focus left behind in the hidden dialog: keys typed into the
          chat or code field would otherwise never reach the game. */
-      var active = document.activeElement;
+      var /** @type {any} */ active = document.activeElement;
       if (active && mpEl("mpOverlay").contains(active)) active.blur();
     }
     function mpPeerError(err) {

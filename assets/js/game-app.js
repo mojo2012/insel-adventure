@@ -842,7 +842,7 @@ var wildlife = IA.Wildlife.create(THREE, {
           var slope = groundSlope(x, z);
           if (slope > 0.55 || rockNear(x, z, 0.9)) continue;
           var score = ring + depth * 45 + slope * 22;
-          if (score < bestScore) { bestScore = score; best = { x: x, z: z, depth: depth }; }
+          if (score < bestScore) { bestScore = score; best = { x: x, z: z, depth: depth, face: 0 }; }
         }
         if (best && ring > bestScore + 12) break;
       }

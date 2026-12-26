@@ -14,6 +14,7 @@
 (function (global) {
   "use strict";
 
+  /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
@@ -100,4 +101,5 @@
     "smokedFish", "saltedFish", "smokedCrab", "meat", "fish", "coconut", "crab", "porcini", "parasol", "chanterelle", "russula",
     "apple", "pear", "plum", "cherry", "orange", "walnut", "chestnut", "hazelnut", "berry", "bread", "frog"
   ];
+  if (typeof module !== "undefined" && module.exports) module.exports = data;
 })(typeof window !== "undefined" ? window : globalThis);
