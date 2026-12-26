@@ -16,7 +16,7 @@
  * - The parts of the running game: from workshops.js to the last script before
  *   this one in index.html. Each is a create(game) that names what it needs.
  * - This file: the order in which the island is built, the wiring of all parts,
- *   what E starts, winning, losing, starting over, and the main loop.
+ *   starting over, and the main loop.
  *
  * Everything the player reads is in lang/; identifiers and comments
  * are English.
@@ -30,58 +30,14 @@
 async function boot() {
 var errBox = document.getElementById("errBox");
 function showErr(msg) { errBox.style.display = "block"; errBox.textContent = phrase("game.errorMsg", { msg }); }
-window.addEventListener("error", function (e) { showErr(e.message || "unbekannt"); });
+window.addEventListener("error", function (e) { showErr(e.message || phrase("game.unknownError")); });
 window.addEventListener("unhandledrejection", function (e) { showErr(String(e.reason)); });
 
 var IA = window.InselAdventure;
 var phrase = IA.phrase;
 var $ = function (id) { return document.getElementById(id); };
-/* Loading screen: real steps of the island generation below call
-   loadStep(pct, label) before their block of work; the bar only ever
-   moves forward. showLoading also covers restarts and the reloads for
-   another island size, so no half-ready menu is ever clickable. */
-var islandReady = false;
-var loadShownPct = 0;
-function setLoad(pct, label) {
-  loadShownPct = Math.max(loadShownPct, Math.min(100, pct));
-  var fill = $("loadFill"), pctEl = $("loadPct"), bar = $("loadBar");
-  if (fill) fill.style.width = loadShownPct + "%";
-  if (pctEl) pctEl.textContent = Math.round(loadShownPct) + " %";
-  if (bar) bar.setAttribute("aria-valuenow", String(Math.round(loadShownPct)));
-  if (label && $("loadStep")) $("loadStep").textContent = label;
-}
-function showLoading(pct, label) {
-  loadShownPct = 0;
-  setLoad(pct, label);
-  $("loadingOverlay").classList.add("open");
-}
-function hideLoading() { $("loadingOverlay").classList.remove("open"); }
-/* The papers of closed dialogs: a browser only fetches a CSS picture once its
-   box is shown, so a dialog would open as bare writing over the game. */
-var paperPictures = ["sheet", "sheet-wear", "note", "note-wear", "book", "book-wear", "map", "map-wear",
-  "planks", "scrap", "strip", "tab0", "tab1", "tab2", "tab3", "slip", "label", "chip", "belt", "patch"].map(function (name) {
-  var picture = new Image();
-  picture.src = "assets/ui/" + name + ".webp";
-  return picture;
-});
-/** Wait until the papers can be shown, but never longer than a few seconds. */
-function papersReady() {
-  return Promise.race([
-    Promise.all(paperPictures.map(function (picture) { return picture.decode().catch(function () {}); })),
-    new Promise(function (resolve) { setTimeout(resolve, 4000); })
-  ]);
-}
-/** Paint the bar, then let the next block of generation run. */
-function loadStep(pct, label) {
-  setLoad(pct, label);
-  return new Promise(function (resolve) {
-    var done = false;
-    function finish() { if (!done) { done = true; resolve(); } }
-    requestAnimationFrame(function () { requestAnimationFrame(finish); });
-    /* A hidden tab gets no animation frames; never stall the build. */
-    setTimeout(finish, 150);
-  });
-}
+var { showLoading, hideLoading, loadStep, papersReady } = IA.LoadingScreen;
+var islandReady = false;   // before that the menu cannot start a game
 var clamp = IA.MathUtils.clamp;
 var lerp = IA.MathUtils.lerp;
 var smooth = IA.MathUtils.smooth;
@@ -257,73 +213,13 @@ var starMat, starPoints;
   scene.add(starPoints);
 })();
 
-/* Island-wide environment for the rock shader, baked once over the terrain:
-   R moisture, G forest shade, B river/lake/shore wetness, A dry exposure
-   (coast, volcano, high dry ground). Moss and lichen placement in
-   nature-models.js reads this, so gorge and forest rocks grow moss while
-   exposed coastal and high rocks stay mostly bare. */
-function rockEnvironmentTexture() {
-  var size = softwareRenderer ? 128 : 256;
-  var data = new Uint8Array(size * size * 4);
-  for (var y = 0; y < size; y++) {
-    for (var x = 0; x < size; x++) {
-      var wx = (x / (size - 1) - 0.5) * TERRAIN_SIZE;
-      var wz = (y / (size - 1) - 0.5) * TERRAIN_SIZE;
-      var h = groundH(wx, wz);
-      var d = coastDist(wx, wz);
-      var moist = moisture(wx, wz);
-      var slope = groundSlope(wx, wz);
-      var volcanoDist = Math.hypot(wx - VOLCANO.x, wz - VOLCANO.z);
-
-      var forest = smooth(2.2, 6, h) * (1 - smooth(H(112), H(155), h)) *
-        Math.max(smooth(-0.65, 0.30, moist),
-          clamp(smooth(H(48), H(82), h) + (wz < D(-650) ? 0.35 : 0), 0, 1)) *
-        (1 - smooth(0.62, 1.12, slope)) *
-        (1 - smooth(0.94, 0.995, d)) *
-        smooth(VOLCANO.r * 0.58, VOLCANO.r * 1.02, volcanoDist);
-
-      var wet = 0;
-      var ri = riverInfo(wx, wz);
-      if (ri) {
-        wet = Math.max(wet, Math.exp(-Math.max(0, ri.dist - D(18)) / D(58)) *
-          (ri.dry ? 0.45 : 1));
-      }
-      LAKES.forEach(function (lake) {
-        var lakeDist = Math.hypot(wx - lake.x, wz - lake.z) - lake.r * 0.72;
-        wet = Math.max(wet, Math.exp(-Math.max(0, lakeDist) / D(70)));
-      });
-      wet = Math.max(wet, smooth(0.90, 0.985, d) * (1 - smooth(2, 7, h)) * 0.8);
-
-      var exposure = clamp(
-        smooth(0.88, 0.99, d) * 0.55 +
-        smooth(VOLCANO.r * 1.02, VOLCANO.r * 0.58, volcanoDist) * 0.9 +
-        smooth(H(82), H(135), h) * 0.55 +
-        smooth(-0.15, -0.75, moist) * 0.35, 0, 1);
-
-      var i = (y * size + x) * 4;
-      data[i] = 255 * clamp((moist + 0.62) / 1.24, 0, 1);
-      data[i + 1] = 255 * clamp(forest, 0, 1);
-      data[i + 2] = 255 * clamp(wet, 0, 1);
-      data[i + 3] = 255 * exposure;
-    }
-  }
-  var texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
-  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 /* Shared tree and rock parts with their textures (nature-models.js). */
 var photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
 var [models, scenes] = await Promise.all([IA.ModelStore.load(THREE), IA.ModelStore.loadScenes()]);
 var nature = IA.NatureModels.create(THREE, renderer, {
   scans: photoScans,
   quality: atmosphere.quality,
-  rockEnvironment: rockEnvironmentTexture(),
+  rockEnvironment: IA.RockEnvironment.texture(THREE, terrain, softwareRenderer ? 128 : 256),
   rockWorldSize: TERRAIN_SIZE
 });
 
@@ -471,6 +367,10 @@ function refreshToolVisibility() {
   pParts.rightOpenMesh.visible = !holding;
 }
 
+var puffs = IA.ParticleBursts.create(THREE, {
+  clamp, scene, groundH
+});
+
 /* ================= Sea life =================
    Fish schools, crabs, starfish and shells at life size (sea-life.js).
    Created before the resource nodes; it streams around the player. */
@@ -503,7 +403,7 @@ var pondLife = IA.PondLife.create(THREE, {
   },
   onSplash: function (x, y, z, distance) {
     if (S.mode !== "playing" || distance > 25) return;
-    chipBurst(x, y + 0.04, z, 0xd8ecf2, 9, 0.9, 1.5);
+    puffs.chipBurst(x, y + 0.04, z, 0xd8ecf2, 9, 0.9, 1.5);
     sound.noiseBurst(0.14, 1500, 0.16 * (1 - distance / 25));
   },
   onCroak: function (distance, tone) { if (S.mode === "playing" && distance < 35) sound.sfx.croak(1 - distance / 35, tone); }
@@ -663,64 +563,7 @@ var oldPathsView = IA.OldPathsModel.create(THREE, {
   soil: ground.groundMaterial, skin: meadow.groundSkin, shrub: nature.geo.shrub, bareAbove: H(95), low: softwareRenderer || atmosphere.quality === "low"
 });
 scene.add(oldPathsView.group);
-(function settleCliffFoot() {
-  var position = ground.groundGeo.attributes.position;
-  riverside.filledPits.concat(terrain.settleCliffFoot()).forEach(function (i) { position.array[i * 3 + 1] = terrainHeights[i]; });
-  ground.groundGeo.attributes.normal.array.set(ground.terrainNormals(TERRAIN_SEG + 1, TERRAIN_STEP));
-  position.needsUpdate = ground.groundGeo.attributes.normal.needsUpdate = true;
-  /* What was sea floor looks like the bank beside it, from the outside in. */
-  var row = TERRAIN_SEG + 1, left = new Set(cliffs.newShore);
-  for (var round = 0; round < 6 && left.size; round++) {
-    var done = [];
-    left.forEach(function (i) {
-      var near = [1, -1, row, -row, row + 1, -row - 1, row - 1, 1 - row].map(function (d) { return i + d; }).filter(function (k) { return !left.has(k) && terrainHeights[k] > 0; });
-      if (!near.length) return;
-      [[ground.groundColors, 3], [ground.groundAttrs, 3], [shore.softGround.data, 4]].forEach(function (one) {
-        for (var c = 0; c < one[1]; c++) one[0][i * one[1] + c] = near.reduce(function (sum, k) { return sum + one[0][k * one[1] + c]; }, 0) / near.length;
-      });
-      done.push(i);
-    });
-    done.forEach(function (i) { left.delete(i); });
-  }
-  /* Beds of lakes and river pools are mud, see GroundCover.surface. */
-  for (var i = 0; i < terrainHeights.length; i++) {
-    if (terrainHeights[i] < 0.5) continue;
-    var deep = waterDepthAt(position.array[i * 3], position.array[i * 3 + 2]);
-    if (deep < 0.05) continue;
-    ground.groundAttrs[i * 3] *= 1 - smooth(0, 0.4, deep);
-    ground.groundAttrs[i * 3 + 1] = lerp(ground.groundAttrs[i * 3 + 1], 2, smooth(0.1, 0.8, deep));
-    ground.groundAttrs[i * 3 + 2] *= 1 - smooth(0, 0.4, deep);
-  }
-  /* Little grass on mud and in the morass, sedge in the bog, all of it brownish. */
-  var SOFT_TONES = [[0.14, 0.10, 0.06, 0.9], [0.11, 0.105, 0.05, 0.85], [0.21, 0.18, 0.075, 0.55], [0.30, 0.28, 0.25, 0.95]];
-  for (i = 0; i < terrainHeights.length; i++) {
-    for (var s = 0; s < 4; s++) {
-      var share = s === 3 ? 1 - shore.softGround.data[i * 4 + 3] / 255 : shore.softGround.data[i * 4 + s] / 255;
-      if (!share) continue;
-      ground.groundAttrs[i * 3] *= 1 - share * SOFT_TONES[s][3];
-      for (var k3 = 0; k3 < 3; k3++) ground.groundColors[i * 3 + k3] = lerp(ground.groundColors[i * 3 + k3], SOFT_TONES[s][k3], share * 0.8);
-    }
-  }
-  ground.groundSoft.array.set(shore.softGround.data);
-  ground.groundSoft.needsUpdate = true;
-  ground.groundGeo.attributes.aGround.needsUpdate = true;
-  ground.trenchView = IA.Trenches.view(THREE, {
-    trenches: riverside.trenches, material: ground.groundMaterial, water: waters.waterLook.ditch, scene: scene, cut: ground.cutGround,
-    ground: { normals: ground.groundGeo.attributes.normal.array, colors: ground.groundColors, cover: ground.groundAttrs, soft: ground.groundSoft.array }
-  });
-  /* Fields of tall grass are seen from far beyond the drawn blades. */
-  var cover = {};
-  for (i = 0; i < terrainHeights.length; i++) {
-    if (terrainHeights[i] < 2.4) continue;
-    var gx = position.array[i * 3], gz = position.array[i * 3 + 2], high = meadow.tallGrassAt(gx, gz, cover);
-    if (high < 0.02) continue;
-    var dry = meadow.tallGrassDryness(gx, gz), k = high * 0.6;
-    ground.groundColors[i * 3] = lerp(ground.groundColors[i * 3], lerp(0.16, 0.36, dry), k);
-    ground.groundColors[i * 3 + 1] = lerp(ground.groundColors[i * 3 + 1], lerp(0.23, 0.29, dry), k);
-    ground.groundColors[i * 3 + 2] = lerp(ground.groundColors[i * 3 + 2], lerp(0.07, 0.12, dry), k);
-  }
-  ground.groundGeo.attributes.color.needsUpdate = true;
-})();
+IA.GroundFinish.finish(THREE, { terrain, scene, ground, riverside, cliffs, shore, meadow, waters });
 places.buildAll();
 /* Everything that can be discovered and is then shown on the map. */
 var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {
@@ -782,115 +625,11 @@ function partBlocked(x, z, y, radius) {
 function sameLevel(f) { return f.y == null ? S.py - groundH(f.x, f.z) < 2.4 : Math.abs(f.y - S.py) < 1.6; }
 
 await loadStep(94, phrase("game.animalsMoving"));
-/* ================= Wildlife =================
-   Deer, boars, monkeys, iguanas, macaws and wild horse herds on the
-   meadows by the rivers, sharks, mantas and turtles in the sea
-   (wildlife.js). The horses are only there to be met: very shy, they
-   graze, trot to the bank to drink and gallop off when startled. */
-var animalVoices = {
-  deerAlarm: function (v) { sound.tone(520, 0.22, "sawtooth", 260, 0.10 * v); sound.noiseBurst(0.12, 900, 0.10 * v); },
-  boar: function (v) { [0, 160, 300].forEach(function (at) { setTimeout(function () { sound.noiseBurst(0.10, 240, 0.35 * v); sound.tone(95, 0.09, "sawtooth", 70, 0.09 * v); }, at); }); },
-  boarAlarm: function (v) { sound.tone(420, 0.35, "sawtooth", 180, 0.09 * v); sound.noiseBurst(0.3, 500, 0.2 * v); },
-  monkey: function (v) { [0, 130, 250].forEach(function (at) { setTimeout(function () { sound.tone(880, 0.10, "sine", 1250, 0.07 * v); }, at); }); },
-  monkeyAlarm: function (v) { [0, 90, 180, 270, 360].forEach(function (at) { setTimeout(function () { sound.tone(1300, 0.08, "triangle", 900, 0.09 * v); }, at); }); },
-  iguanaAlarm: function (v) { sound.noiseBurst(0.25, 2600, 0.12 * v); },
-  macaw: function (v) { [0, 260].forEach(function (at) { setTimeout(function () { sound.tone(760, 0.2, "sawtooth", 540, 0.045 * v); sound.noiseBurst(0.18, 1700, 0.12 * v); }, at); }); },
-  /* A soft blow through the nostrils now and then. */
-  horse: function (v) { sound.noiseBurst(0.28, 700, 0.16 * v); sound.tone(140, 0.2, "triangle", 90, 0.05 * v); },
-  /* The alarm whinny when the herd bolts. */
-  horseAlarm: function (v) {
-    [0, 90, 180, 270, 360, 460].forEach(function (at, i) {
-      setTimeout(function () { sound.tone(980 - i * 85, 0.11, "sawtooth", 820 - i * 85, 0.055 * v); }, at);
-    });
-    sound.noiseBurst(0.3, 900, 0.10 * v);
-  },
-  hoof: function (v) { sound.noiseBurst(0.07, 320, 0.30 * v); sound.tone(72, 0.07, "sine", 48, 0.16 * v); }
-};
-var hunt = new IA.Hunt();
-var wildlife = IA.Wildlife.create(THREE, {
-  ground: groundH,
-  depth: function (x, z) {
-    var ship = terrain.places.find("ship")[0];
-    if (ship && Math.hypot(x - ship.x, z - ship.z) < 15 || instancing.rockWithin(x, z, 1.4)) return 0;
-    return waterDepthAt(x, z);
-  },
-  spot: function (x, z) {
-    var river = riverInfo(x, z);
-    return {
-      height: groundH(x, z), slope: groundSlope(x, z), shore: terrain.shoreDistance(x, z), forest: terrain.forestMaskAt(x, z),
-      water: waterDepthAt(x, z) > 0.05,
-      /* Metres from the river bank, and how damp the ground is: together
-         they say whether a meadow suits a horse herd. */
-      river: river && !river.dry ? Math.max(0, river.dist - 6 * river.width) : 999,
-      moisture: moisture(x, z)
-    };
-  },
-  /* The place at the bank where a herd drinks: shallow edge, gentle
-     ground, no rock in the way, facing the deeper water. */
-  drinkSpot: function (pasture) {
-    var best = null, bestScore = Infinity;
-    /* Shallow and gentle first; if the bank offers nothing like that, a
-       second, wider pass takes deeper water further away, so a meadow
-       does not stay without its herd over a steep bank. */
-    for (var pass = 0; pass < 2 && !best; pass++) {
-      var mostRing = pass ? 135 : 100, mostDepth = pass ? 0.55 : 0.30, leastGround = pass ? 0.15 : 0.4;
-      for (var ring = 6; ring <= mostRing; ring += 5) {
-        for (var i = 0; i < 28; i++) {
-          var a = i / 28 * Math.PI * 2 + ring * 0.37, x = pasture.x + Math.cos(a) * ring, z = pasture.z + Math.sin(a) * ring;
-          var depth = waterDepthAt(x, z);
-          if (depth < 0.02 || depth > mostDepth || groundH(x, z) < leastGround) continue;
-          var slope = groundSlope(x, z);
-          if (slope > 0.55 || rockNear(x, z, 0.9)) continue;
-          var score = ring + depth * 45 + slope * 22;
-          if (score < bestScore) { bestScore = score; best = { x: x, z: z, depth: depth, face: 0 }; }
-        }
-        if (best && ring > bestScore + 12) break;
-      }
-    }
-    if (!best) return null;
-    var gx = waterDepthAt(best.x + 2.5, best.z) - waterDepthAt(best.x - 2.5, best.z);
-    var gz = waterDepthAt(best.x, best.z + 2.5) - waterDepthAt(best.x, best.z - 2.5);
-    best.face = Math.atan2(gx, gz);
-    return best;
-  },
-  onSee: function (kind) {
-    if (kind !== "horse" || S.mode !== "playing") return;
-    logbook.recordDiscovery("milestone", "horses", phrase("logbook.milestones.horses"));
-    hud.toast(phrase("game.wildHorsesMeadowThey"));
-  },
-  passable: function (x, z, animal) {
-    var rules = animal.rules, free = true, h = groundH(x, z);
-    if (h < 0.5 || waterDepthAt(x, z) > 0.25 || groundSlope(x, z) > rules.slope && Math.abs(h - groundH(animal.x, animal.z)) > 0.02) return false;
-    if (!places.boxes.open(x, h + 0.75, z, rules.radius) || rockNear(x, z, rules.radius) || cliffs.crags.covers(x, z, h, rules.radius)) return false;
-    if (huts.some(function (hut) { return Math.hypot(hut.x - x, hut.z - z) < 5.5; })) return false;
-    /* Something solid is only in the way when the step leads further into it. */
-    instancing.collisionGrid.near(x, z, function (c) {
-      if (c.soft || !free) return;
-      var d = IA.CollisionGrid.distance(c, x, z);
-      if (d < rules.radius && d < IA.CollisionGrid.distance(c, animal.x, animal.z)) free = false;
-    });
-    return free;
-  },
-  homes: animalHomes(),
-  missing: function (key) { return hunt.missing(key, absHours()); },
-  quality: softwareRenderer ? "low" : atmosphere.quality,
-  sound: function (voice, distance) {
-    if (S.mode === "playing" && distance < 70 && animalVoices[voice]) animalVoices[voice](Math.pow(1 - distance / 70, 1.6));
-  }
+var animals = IA.IslandAnimals.create(THREE, {
+  scene, S, terrain, groundH, instancing, rockNear, places, cliffs, quality: softwareRenderer ? "low" : atmosphere.quality,
+  get sound() { return sound; }, get logbook() { return logbook; }, get hud() { return hud; }, get huts() { return huts; }, get absHours() { return absHours; }
 });
-scene.add(wildlife.group);
-wildlife.prepare();
-/** Some places are never without their animals. */
-function animalHomes() {
-  var list = [];
-  function add(kind, site, x, z, count) {
-    var place = terrain.places.find(site)[0];
-    if (place) list.push({ kind: kind, x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz, count: count });
-  }
-  add("monkey", "temple", 14, 24, 5); add("macaw", "temple", -10, 8, 4); add("iguana", "village", 15, 12, 3); add("deer", "temple", -30, 34, 4);
-  add("shark", "ship", 26, 24, 3); add("turtle", "village", -34, 78, 2); add("manta", "ship", -46, 38, 2);
-  return list;
-}
+var wildlife = animals.wildlife, hunt = animals.hunt;
 
 var home = IA.HomeBuildings.create(THREE, {
   clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene,
@@ -949,7 +688,7 @@ function costText(cost) {
   Object.keys(cost || {}).forEach(function (type) {
     if (cost[type]) parts.push(cost[type] + " " + costName(type, cost[type]));
   });
-  return parts.join(", ") || "kostenlos";
+  return parts.join(", ") || phrase("game.free");
 }
 function canAfford(cost) { return inventory.canAfford(cost); }
 function payCost(cost) { return inventory.pay(cost); }
@@ -1038,7 +777,7 @@ var minimap = IA.Minimap.create({
 var mining = IA.RockWork.create(THREE, {
   terrain, waterDepthAt, groundH, scene, tire, writeEntry: instancing.writeEntry, rockNear, raisedFloorAt: riverside.raisedFloorAt,
   controlHeading: aiming.controlHeading, places, S, parts, noiseBurst: sound.noiseBurst, sfx: sound.sfx, gainRare: bag.gainRare, toast: hud.toast,
-  refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() { return work; }, absHours, chipBurst, get felling() { return felling; },
+  refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() { return work; }, absHours, chipBurst: puffs.chipBurst, get felling() { return felling; },
   get saving() { return saving; }, get climbing() { return climbing; }
 });
 
@@ -1048,7 +787,7 @@ var hunting = IA.HuntingActions.create(THREE, {
   controlHeading: aiming.controlHeading, S, hunt, wildlife, noiseBurst: sound.noiseBurst, sfx: sound.sfx, discoverItem: bag.discoverItem,
   recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
   get MOVES() { return work.MOVES; }, get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; },
-  beginAction: (...args) => work.beginAction(...args), get openCabinet() { return storage.openCabinet; }, absHours, chipBurst,
+  beginAction: (...args) => work.beginAction(...args), get openCabinet() { return storage.openCabinet; }, absHours, chipBurst: puffs.chipBurst,
   get footing() { return fields.footing; }, get menus() { return menus; }, get saving() { return saving; }, get input() { return input; },
   get climbing() { return climbing; }, get session() { return session; }
 });
@@ -1057,7 +796,7 @@ var gathering = IA.Gathering.create({
   isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds, seaLife, pondLife, forage, ITEMS: resources.ITEMS,
   setNodeScale: resources.setNodeScale, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery,
   discoverItem: bag.discoverItem, butterflyLife, toast: hud.toast,
-  refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get apples() { return apples; }, get work() { return work; }, absHours, chipBurst,
+  refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get apples() { return apples; }, get work() { return work; }, absHours, chipBurst: puffs.chipBurst,
   get fields() { return fields; }, get pits() { return pits; }, get saving() { return saving; }, get climbing() { return climbing; }
 });
 
@@ -1067,7 +806,7 @@ function isNight() { return IA.TimeSystem.isNight(S); }
 var apples = IA.AppleHarvest.create(THREE, {
   config, waterDepthAt, groundH, scene, tire, treeGeo: shapes.treeGeo, get PARTS() { return instancing.PARTS; }, writeEntry: instancing.writeEntry,
   appleTrees: planting.appleTrees, S, noiseBurst: sound.noiseBurst, sfx: sound.sfx, recordDiscovery: logbook.recordDiscovery, toast: hud.toast,
-  refreshHUD: hud.refreshHUD, gainItem: gathering.gainItem, beginAction: (...args) => work.beginAction(...args), absHours, chipBurst,
+  refreshHUD: hud.refreshHUD, gainItem: gathering.gainItem, beginAction: (...args) => work.beginAction(...args), absHours, chipBurst: puffs.chipBurst,
   get pits() { return pits; }, get saving() { return saving; }, get shakingTrees() { return motion.shakingTrees; }
 });
 var finds = IA.FindsAndTorch.create(THREE, {
@@ -1080,7 +819,7 @@ var angling = IA.Fishing.create(THREE, {
   clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,
   controlHeading: aiming.controlHeading, S, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, toast: hud.toast,
   refreshHUD: hud.refreshHUD, collectSea: gathering.collectSea, pickupSea: gathering.pickupSea, beginAction: (...args) => work.beginAction(...args),
-  chipBurst, get saving() { return saving; }
+  chipBurst: puffs.chipBurst, get saving() { return saving; }
 });
 var placing = IA.BuildPlacing.create({
   riverInfo, waterLevelAt, coastDist, groundH, groundSlope, tire, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer,
@@ -1107,47 +846,6 @@ var storage = IA.StoragePanel.create({
 /* Game time in hours since day 1, 00:00 - basis for growth and regrowth. */
 function absHours() { return IA.TimeSystem.absoluteHours(S); }
 
-/* Small particle puffs (wood chips, earth, leaves). */
-var bursts = [];
-function chipBurst(x, y, z, color, n, spread, up) {
-  var pos = new Float32Array(n * 3), vel = [];
-  for (var i = 0; i < n; i++) {
-    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
-    vel.push([(Math.random() - 0.5) * spread, Math.random() * up,
-      (Math.random() - 0.5) * spread]);
-  }
-  var geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  var pts = new THREE.Points(geo, new THREE.PointsMaterial({
-    color: color, size: 0.16, transparent: true, opacity: 0.95, depthWrite: false }));
-  pts.renderOrder = 5;
-  pts.frustumCulled = false;
-  scene.add(pts);
-  bursts.push({ pts: pts, vel: vel, life: 0.85 });
-}
-function updateBursts(dt) {
-  for (var i = bursts.length - 1; i >= 0; i--) {
-    var b = bursts[i];
-    b.life -= dt;
-    var pos = b.pts.geometry.attributes.position;
-    for (var k = 0; k < pos.count; k++) {
-      b.vel[k][1] -= 9.5 * dt;
-      pos.setXYZ(k,
-        pos.getX(k) + b.vel[k][0] * dt,
-        Math.max(pos.getY(k) + b.vel[k][1] * dt, groundH(pos.getX(k), pos.getZ(k)) + 0.05),
-        pos.getZ(k) + b.vel[k][2] * dt);
-    }
-    pos.needsUpdate = true;
-    b.pts.material.opacity = clamp(b.life / 0.85, 0, 1) * 0.95;
-    if (b.life <= 0) {
-      scene.remove(b.pts);
-      b.pts.geometry.dispose();
-      b.pts.material.dispose();
-      bursts.splice(i, 1);
-    }
-  }
-}
-
 var felling = IA.FelledTrees.create(THREE, {
   cutWoodTexture: riverside.cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera,
   get softwareRenderer() { return softwareRenderer; }, tire, photoScans, nature, siteTaken: ground.siteTaken, treeTex: shapes.treeTex,
@@ -1159,7 +857,7 @@ var felling = IA.FelledTrees.create(THREE, {
   ITEMS: resources.ITEMS, nodes: resources.nodes, palmTrees: resources.palmTrees, controlHeading: aiming.controlHeading, S, everyBuilding,
   noiseBurst: sound.noiseBurst, sfx: sound.sfx, gainRare: bag.gainRare, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
   appleCrop: apples.appleCrop, appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples,
-  get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst, get farm() { return fields.farm; },
+  get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst: puffs.chipBurst, get farm() { return fields.farm; },
   chopSpot: (...args) => treeWork.chopSpot(...args), grassClearings: (...args) => meadow.grassClearings(...args),
   get saving() { return saving; }, get weatherNow() { return sky.weatherNow; },
   get weatherView() { return sky.weatherView; }, get shakingBoulders() { return motion.shakingBoulders; }, get climbing() { return climbing; }
@@ -1170,7 +868,7 @@ var fields = IA.FieldWork.create(THREE, {
   addWind: fading.addWind, sampleGround: meadow.sampleGround, tallGrassAt: meadow.tallGrassAt, tallGrass: meadow.tallGrass,
   grassClearings: meadow.grassClearings, tallGrassView: meadow.tallGrassView, raisedFloorAt: riverside.raisedFloorAt, softGround: shore.softGround,
   controlHeading: aiming.controlHeading, places, oldPaths, S, BUILDINGS, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, equipTool,
-  toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, beginAction: work.beginAction, absHours, chipBurst,
+  toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, beginAction: work.beginAction, absHours, chipBurst: puffs.chipBurst,
   get pits() { return pits; }, get saving() { return saving; }, get input() { return input; }, get sky() { return sky; },
   get climbing() { return climbing; }
 });
@@ -1180,7 +878,7 @@ var treeWork = IA.TreeWork.create(THREE, {
   palmTrees: resources.palmTrees, S, get mats() { return mats; }, home, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
   ICONS: bag.ICONS, recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
   showNuts: gathering.showNuts, apples, floorSpot: placing.floorSpot, spotValid: placing.spotValid,
-  get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst, felling, showReeds: fields.showReeds,
+  get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst: puffs.chipBurst, felling, showReeds: fields.showReeds,
   regrowTallGrass: fields.regrowTallGrass, get saving() { return saving; }, get resting() { return resting; }, get motion() { return motion; },
   get climbing() { return climbing; }
 });
@@ -1203,7 +901,7 @@ var pits = IA.PitWork.create(THREE, {
   get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, workshops, parts, sfx: sound.sfx, equipTool,
   toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, isPlantedAppleHole: apples.isPlantedAppleHole,
   plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, showApples: apples.showApples, shakeAppleTree: apples.shakeAppleTree,
-  get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst, farm: fields.farm,
+  get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst: puffs.chipBurst, farm: fields.farm,
   tooTiredFor: fields.tooTiredFor, discoverItem: bag.discoverItem, get saving() { return saving; }, get climbing() { return climbing; }
 });
 var menus = IA.ActionMenu.create({
@@ -1227,7 +925,7 @@ var menus = IA.ActionMenu.create({
 var sleeping = IA.Sleeping.create({
   seaLife, forage, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; },
   get holes() { return holes; }, places, parts, sameLevel, home, ICONS: bag.ICONS, crafting, toast: hud.toast, refreshHUD: hud.refreshHUD, isNight,
-  setTorch: finds.setTorch, angling, absHours, takeMatChoice: treeWork.takeMatChoice, regrowCheck: treeWork.regrowCheck, pits, menus, winGame,
+  setTorch: finds.setTorch, angling, absHours, takeMatChoice: treeWork.takeMatChoice, regrowCheck: treeWork.regrowCheck, pits, menus, winGame: (...args) => round.winGame(...args),
   get saving() { return saving; }, get sky() { return sky; }, get resting() { return resting; }, get motion() { return motion; },
   get climbing() { return climbing; }
 });
@@ -1237,84 +935,6 @@ var actions = IA.PlayerActions.create({
   hunting, gathering, apples, finds, angling, mining, storage, felling, fields, treeWork, pits, home, menus, sleeping, work,
   get mineCart() { return mineCart; }, get drinking() { return drinking; }, get resting() { return resting; }, get climbing() { return climbing; }
 });
-
-function endStatsHtml() {
-  var mins = Math.floor(S.playTime / 60), secs = Math.floor(S.playTime % 60);
-  function stat(value, label) { return "<div><b>" + value + "</b><span>" + label + "</span></div>"; }
-  return stat(S.day, phrase("game.day")) + stat(S.totals.food + S.totals.wood + S.totals.stone, phrase("game.gathered")) + stat(S.totals.eaten, phrase("game.eaten")) +
-    stat(hud.foundLandmarks() + "/" + SIGHTS.length, phrase("game.places")) + stat(places.log.count() + "/" + places.log.total(), phrase("game.finds")) +
-    stat(mins + ":" + (secs < 10 ? "0" : "") + secs, phrase("game.playTime"));
-}
-function winGame() {
-  if (S.mode !== "playing") return;
-  S.mode = "win";
-  input.mouseFollowsDialogs();
-  S.announced.won = true;   // shown once per game, asleep or awake
-  saving.saveGame("action");
-  document.body.classList.add("menuOpen");
-  work.toggleBuild(false);
-  $("endKicker").textContent = phrase("game.survivedFirstNight");
-  $("endTitle").innerHTML = phrase("game.made");
-  $("endStory").textContent = phrase("game.fireRoofOverHead");
-  $("endStats").innerHTML = endStatsHtml();
-  $("btnContinue").hidden = false;
-  $("endOverlay").classList.add("open");
-  sound.sfx.fanfare();
-}
-/** Upright and on the feet again: no climbing, sliding, sitting or crouching. */
-function freeBody() {
-  climbing.climb = climbing.fallFrom = S.skid = null;
-  S.resting = false; S.restingOn = null;
-  if (input && input.stance) input.stance.reset();
-}
-function loseGame(reason) {
-  if (S.mode !== "playing") return;
-  S.mode = "over";
-  input.mouseFollowsDialogs();
-  /* No restart from zero: wake in the nearest bed or on the nearest mat, else in a house or on the starting beach; items and buildings remain. */
-  var wake = { x: SPAWN.x, z: SPAWN.z }, wakePlace = "beach";
-  var bestD = Infinity;
-  huts.forEach(function (h) {
-    var d = Math.hypot(h.x - S.px, h.z - S.pz);
-    if (d < bestD) {
-      bestD = d; wake = h;
-      wakePlace = h.kind === "house" ? "house" : "hut";
-    }
-  });
-  var refuge = parts.refuge(S.px, S.pz);
-  if (refuge && Math.hypot(refuge.x - S.px, refuge.z - S.pz) < bestD) {
-    bestD = Math.hypot(refuge.x - S.px, refuge.z - S.pz); wake = refuge; wakePlace = "house";
-  }
-  /* The bed in a house comes before its bare floor. */
-  var bedD = bestD + 8, bedSpot = null;
-  beds.concat(mats).forEach(function (b) {
-    var d = Math.hypot(b.x - S.px, b.z - S.pz);
-    if (d < bedD) { bedD = d; wake = b; bedSpot = { kind: b.kind, x: b.x, z: b.z, ref: b }; wakePlace = b.kind === "bed" ? "bed" : "mat"; }
-  });
-  S.px = wake.x; S.pz = wake.z;
-  S.py = home.standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
-  S.vy = 0; S.grounded = true;
-  freeBody();
-  if (bedSpot) resting.wakeIn(bedSpot); else resting.freeFromBed();
-  S.health = 60;
-  S.hunger = Math.max(S.hunger, 45);
-  S.thirst = Math.max(S.thirst, 45);
-  S.stamina = Math.max(S.stamina, 70);
-  S.diving = false; S.swimming = false; S.breath = 100;
-  syncSwimTool();
-  angling.endFishing();
-  if (isNight()) IA.TimeSystem.skipToMorning(S, 7.0);
-  saving.saveGame("action");
-  document.body.classList.add("menuOpen");
-  work.toggleBuild(false);
-  $("endKicker").textContent = phrase("game.over");
-  $("endTitle").innerHTML = phrase("game.wasSadly");
-  $("endStory").textContent = IA.sentences(reason, phrase("game.wake." + wakePlace));
-  $("endStats").innerHTML = endStatsHtml();
-  $("btnContinue").hidden = false;
-  $("endOverlay").classList.add("open");
-  sound.tone(320, 0.7, "triangle", 140, 0.25);
-}
 
 function resetGame() {
   worldEdits.resetCleared();
@@ -1423,62 +1043,6 @@ function resetGame() {
 }
 
 var leavingPage = false;   // blocks the unload autosave after a restart
-/**
- * F12, for testing: straight to the red cross on the map, feet on the
- * ground there - or swimming at the surface where the cross lies in
- * deep water. Whatever was going on at the old place ends: no climb,
- * rest, work, cast or drawn bow travels along. The map closes so the
- * new place is in view, the surroundings are built around it at once,
- * and the position is saved like any other. In multiplayer the usual
- * state broadcast carries the new place to the others (their figures
- * jump, they do not glide: see the interpolator), and a guest's own
- * save stays untouched, as everywhere. Without a cross, nothing
- * happens and nothing is said.
- */
-function teleportToWaypoint() {
-  if (!S.waypoint) return false;
-  return teleportTo(S.waypoint, phrase("game.redCross"));
-}
-/** The same to any place { x, z }; where: how the message begins. */
-function teleportTo(place, where) {
-  if (S.mode !== "playing" || S.sleeping) return false;
-  var wp = IA.MapRules.normalizeWaypoint(place, minimap.MAP_RANGE);
-  if (!wp) return false;
-  if (hunting) hunting.cancelAim(true);
-  angling.endFishing();
-  work.playerAction = null;
-  IA.HoldAction.stop(work.holdState);
-  freeBody();
-  S.px = wp.x; S.pz = wp.z;
-  /* Ground level at the cross: terrain, pit and hut floor count, a
-     roof or deck above it does not. */
-  var ground = home.standingHeight(wp.x, wp.z);
-  var landing = IA.MapRules.teleportLanding(ground,
-    waterLevelAt(wp.x, wp.z), waterDepthAt(wp.x, wp.z),
-    drinking.SWIM_ENTER_DEPTH);
-  S.py = landing.y;
-  S.vy = 0; S.grounded = true; S.onStone = false;
-  S.pulled = false; S.hopsOff = false; S.speedNow = 0;
-  S.diving = false; S.breath = 100;
-  /* Fresh eyes on the water: the swim threshold counts from standing,
-     not from wherever the player was before. */
-  S.swimming = false;
-  drinking.updateSwimState(landing.depth);
-  syncSwimTool();
-  minimap.toggleMap(false);
-  forest.forestStreamer.update(S.px, S.pz, true);
-  felling.deadwood.update(S.px, S.pz, true);
-  instancing.updateChunkVisibility(S.px, S.pz);
-  meadow.refreshLocalGround(S.px, S.pz);
-  minimap.drawMinimap();
-  minimap.updateWaypointHud();
-  hud.refreshHUD();
-  saving.saveGame("action");
-  hud.toast(landing.swimming
-    ? phrase("game.whereHaveBeenTeleported", { where })
-    : phrase("game.whereHaveBeenTeleported2", { where }));
-  return true;
-}
 function startGame() {
   if (!islandReady) return;
   sound.initAudio();
@@ -1543,6 +1107,14 @@ var restart = IA.RestartDialog.create({
   showLoading, hideLoading, loadStep, S, initAudio: sound.initAudio, closeOtherDialogs: dialogs.closeOtherDialogs,
   dialogsChanged: dialogs.dialogsChanged, toast: hud.toast, resetGame, saving, get session() { return session; }
 });
+var round = IA.RoundEnd.create({
+  S, SIGHTS, spawn: SPAWN, places, parts, home, hud, saving, work, sound, angling, syncSwimTool, isNight, get huts() { return huts; },
+  get beds() { return beds; }, get mats() { return mats; }, get climbing() { return climbing; }, get input() { return input; }, get resting() { return resting; }
+});
+var travel = IA.Teleport.create({
+  S, terrain, hunting, angling, work, home, minimap, forest, felling, instancing, meadow, hud, saving, freeBody: round.freeBody, syncSwimTool,
+  get drinking() { return drinking; }
+});
 $("btnResetSave").addEventListener("click", restart.openRestartDialog);
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "hidden") saving.saveGame();
@@ -1565,7 +1137,7 @@ var input = IA.PlayerInput.create({
   pickBuildEntry: buildMenu.pickBuildEntry, runBuildEntry: buildMenu.runBuildEntry, get siting() { return building.siting; },
   stopPlacing: building.stopPlacing, takeTool: building.takeTool, drawMinimap: minimap.drawMinimap, toggleMap: minimap.toggleMap,
   zoomMap: minimap.zoomMap, get minimap() { return minimap; }, setWaypoint: minimap.setWaypoint, mapClick: minimap.mapClick,
-  teleportToWaypoint, teleportTo,
+  teleportToWaypoint: travel.teleportToWaypoint, teleportTo: travel.teleportTo,
   refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing,
   cancelBowDraw: hunting.cancelBowDraw,
   canAim: hunting.canAim, startAim: hunting.startAim, releaseAim: hunting.releaseAim, releaseClick: hunting.releaseClick, eat: gathering.eat,
@@ -1573,7 +1145,7 @@ var input = IA.PlayerInput.create({
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,
   get menuChoices() { return menus.menuChoices; }, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
-  closeChoiceMenu: menus.closeChoiceMenu, interact: actions.interact, collect: actions.collect, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
+  closeChoiceMenu: menus.closeChoiceMenu, interact: actions.interact, collect: actions.collect, startGame, togglePerf: (...args) => picture.togglePerf(...args), get restartDialogOpen() { return restart.restartDialogOpen; },
   openRestartDialog: restart.openRestartDialog, closeRestartDialog: restart.closeRestartDialog, get camDist() { return camDist; },
   set camDist(value) { camDist = value; }, vesselAction: (...args) => drinking.vesselAction(...args),
   toggleRest: (...args) => resting.toggleRest(...args), standUp: (...args) => resting.standUp(...args), get climbing() { return climbing; },
@@ -1588,7 +1160,7 @@ var sky = IA.WeatherSky.create(THREE, {
 
 /* ================= Update ================= */
 var camDist = IA.CameraDistance.START;
-var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, landmarkTimer = 0, saveTimer = 8, plantedTimer = 2;
+var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, saveTimer = 8, plantedTimer = 2;
 var drinking = IA.Drinking.create({
   clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches: riverside.trenches, riverCourses: riverside.riverCourses,
   logBridges: riverside.logBridges, places, S, get holes() { return holes; }, get wells() { return wells; }, sfx: sound.sfx, syncSwimTool, crafting,
@@ -1638,7 +1210,7 @@ var movement = IA.PlayerMovement.create({
 var downhill = IA.PlayerDownhill.create({
   S, terrain, groundH, groundSkin: meadow.groundSkin, softGround: shore.softGround, collisionGrid: instancing.collisionGrid,
   forestStreamer: forest.forestStreamer, home, movePlayer: movement.movePlayer, waterDepthAt, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
-  toast: hud.toast, refreshHUD: hud.refreshHUD, chipBurst, input, hunting, holdState: work.holdState, angling,
+  toast: hud.toast, refreshHUD: hud.refreshHUD, chipBurst: puffs.chipBurst, input, hunting, holdState: work.holdState, angling,
   set playerAction(value) { work.playerAction = value; }, get weatherNow() { return sky.weatherNow; }
 });
 /* What the lava does to plants and water it touches (lava-contact.js). */
@@ -1683,119 +1255,13 @@ function refreshSurroundings(dt) {
   forest.forestStreamer.step();
   meadow.followLocalGround(S.px, S.pz);
 }
-/** The chosen building, to see through, where it would stand; red where it cannot. */
-var preview = null;
-function showBuildSpot(dt) {
-  if (!building.siting || S.mode !== "playing" || S.swimming || document.body.classList.contains("dialogOpen")) {
-    if (preview) preview.ghost.dispose();
-    preview = null;
-    return;
-  }
-  var key = building.siting, spot = placing.buildSpot(key), rot = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
-  var moved = preview ? Math.hypot(spot.x - preview.x, spot.z - preview.z) + Math.abs(IA.MathUtils.turn(preview.rot, rot)) : 0;
-  if (preview) preview.rest = moved > 0.01 && Math.hypot(spot.x - preview.lastX, spot.z - preview.lastZ) < 0.005 ? preview.rest + dt : 0;
-  /* It is made for the ground below it, so once the player stands still it is made anew. */
-  if (!preview || preview.key !== key || preview.floor !== spot.y || preview.rest > 0.12) {
-    if (preview) preview.ghost.dispose();
-    var ghost = crafting.buildingGhost(key, spot.x, spot.z, rot, spot.y);
-    preview = { key: key, ghost: ghost, x: spot.x, z: spot.z, rot: rot, floor: spot.y, rest: 0,
-      lift: spot.y != null ? 0 : ghost.group.position.y - groundH(spot.x, spot.z) };
-  }
-  preview.lastX = spot.x; preview.lastZ = spot.z;
-  var group = preview.ghost.group;
-  group.position.set(spot.x, spot.y != null ? group.position.y : groundH(spot.x, spot.z) + preview.lift, spot.z);
-  if (key !== "fire") group.rotation.y = rot;
-  preview.ghost.show(0.5, !placing.spotValid(spot, key));
-}
-/** Time runs: one day takes 20 minutes. */
-function advanceDay(dt) {
-  var timeEvents = IA.TimeSystem.advance(S, dt);
-  if (timeEvents.newDay) {
-    pits.updatePlanted();
-    treeWork.regrowCheck();
-  }
-  if (timeEvents.survivedNight) {
-    logbook.recordDiscovery("milestone", "night", phrase("logbook.milestones.night"));
-    if (S.announced.won) hud.toast(phrase("game.goodMorningDayDay", { day: S.day }));
-    else if (campfires.length && (huts.length || parts.hasRoof())) winGame();
-    else hud.toast((!campfires.length ? phrase("game.survivedNightNowBuild") : phrase("game.survivedNightNowBuildHouse")));
-  }
-  if (!S.announced.dusk && S.hour >= 18.2 && S.hour < 19.2) {
-    S.announced.dusk = true;
-    hud.toast(campfires.length
-      ? phrase("game.gettingDarkStayNear")
-      : phrase("game.gettingDarkStillHave"));
-  }
-  if (S.hour < 12) S.announced.dusk = false;
-}
-/** Everything worth seeing goes on the map once the player is close. */
-function discoverSights(dt) {
-  landmarkTimer -= dt;
-  if (landmarkTimer <= 0) {
-    landmarkTimer = 0.5;
-    SIGHTS.forEach(function (lm) {
-      if (!lm.found && Math.abs((lm.y == null ? S.py : lm.y) - S.py) < 14 && Math.hypot(lm.x - S.px, lm.z - S.pz) < lm.r) {
-        lm.found = true;
-        logbook.recordDiscovery("place", lm.id, lm.name);
-        hud.toast(phrase("game.discoveredNameFoundLandmarks", { name: lm.name, foundLandmarks: hud.foundLandmarks(), count: SIGHTS.length }));
-        sound.sfx.fanfare();
-        hud.refreshHUD();
-        saving.saveGame("action");
-      }
-    });
-  }
-}
-/** Hunger, thirst, cold and what the player is told about it. */
-function survive(dt, sprint) {
-  // Survival rules live in SurvivalSystem; this layer only presents them.
-  var nearFire = false;
-  for (var fi = 0; fi < campfires.length; fi++) {
-    if (Math.hypot(campfires[fi].x - S.px, campfires[fi].z - S.pz) < 9) { nearFire = true; break; }
-  }
-  nearFire = nearFire || workshops.warms(7) || places.log.has("heart");
-  /* Lava heat: the crater lake and its streams, and the lakes in the
-     hall of the fire temple. Nearer is hotter; touching is death. */
-  var lavaHeat = sights.lava.plan.heatAt(S.px, S.pz, S.py);
-  var templeHeat = places.lavaHeat(S.px, S.py, S.pz);
-  var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
-    sprinting: sprint,
-    nearFire: nearFire,
-    heat: Math.max(lavaHeat.heat, templeHeat.heat),
-    lavaTouch: lavaHeat.touch || templeHeat.touch,
-    climbing: !!climbing.climb && !climbing.climb.resting,
-    sheltered: !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py) || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
-  });
-  if (survivalFlags.heat) hud.toast(phrase("game.lavaGlowingHotMove"));
-  if (survivalFlags.starving) hud.toast(phrase("game.starvingEatSomethingQuick"));
-  if (survivalFlags.thirsty) hud.toast(phrase("game.dyingThirstDrinkRiver"));
-  if (survivalFlags.mustStandUp && S.resting && !S.sleeping && !(resting.restMove && resting.restMove.leaving)) {
-    resting.standUp();
-    hud.toast(phrase("game.getUpAgainCant"));
-  }
-}
-/** The most urgent need as a line on the screen. */
-function showWarning() {
-  $("coldVin").style.opacity = S.cold ? 1 : 0;
-  $("heatVin").style.opacity = S.heat ? Math.min(1, 0.25 + S.heat) : 0;
-  var warn = $("warn"), text =
-    S.diving && S.breath < 38 ? phrase("game.airRunningLowSurface") :
-    S.heat > 0.45 ? phrase("game.lavaGlowingHotMove") :
-    S.cold ? phrase("game.coldBuildCampfireGet") :
-    S.thirst < 18 ? phrase("game.veryThirstyDrinkRiver") :
-    S.hunger < 18 ? phrase("game.ravenous") :
-    S.stamina < 15 ? phrase("game.exhaustedRestSitDown") : "";
-  if (text) prompt.setHtml(warn, text);
-  warn.classList.toggle("show", !!text);
-}
-function deathReason(fell) {
-  if (S.lavaTouch) return phrase("game.lavaGotStayFew");
-  if (S.heat > 0.45) return phrase("game.heatLavaWasToo");
-  if (fell) return phrase("game.fallWasTooDeep");
-  if (S.hunger <= 0) return phrase("game.hungerGotBetterNext");
-  if (S.thirst <= 0) return phrase("game.thirstGotBetterDrink");
-  if (S.breath <= 0 && S.diving) return phrase("game.ranOutAirUnderwater");
-  return phrase("game.coldNightGotCampfire");
-}
+var preview = IA.BuildPreview.create({
+  S, groundH, building, placing, crafting
+});
+var needs = IA.DayAndNeeds.create({
+  S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, workshops, places, sights, home, resting, prompt,
+  get campfires() { return campfires; }, get huts() { return huts; }, get climbing() { return climbing; }
+});
 var climbing = IA.PlayerClimbing.create(THREE, {
   clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend,
   trunkRadius: shapes.trunkRadius, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, player, vineRocks,
@@ -1832,7 +1298,7 @@ function update(dt, tNow) {
   hunting.updateBowAim(dt, tNow);
   hunting.updateProjectiles(dt);
   motion.updateBushes(dt, tNow);
-  updateBursts(dt);
+  puffs.updateBursts(dt);
   motion.shakeTrees(dt, tNow);
   apples.updateFallenApples(dt);
   plantedTimer -= dt;
@@ -1847,7 +1313,7 @@ function update(dt, tNow) {
   refreshSurroundings(dt);
   pits.growPit(dt);
   aiming.fadeMarker(dt, tNow); aiming.fadeSector(dt); aiming.updateAimDot();
-  showBuildSpot(dt);
+  preview.showBuildSpot(dt);
   if (S.mode === "menu") {
     if (!reducedMotion) S.menuAngle += dt * 0.045;
     var view = playerView.menuView(), eye = IA.MenuView.place(view, view.at, Math.sin(S.menuAngle), playerView.menuTop);
@@ -1873,8 +1339,8 @@ function update(dt, tNow) {
   /* While the sleep fade runs, the chosen plan owns time and vitals:
      no clock, discovery or survival tick may race it or kill the sleeper. */
   if (!S.sleeping) {
-    advanceDay(dt);
-    discoverSights(dt);
+    needs.advanceDay(dt);
+    needs.discoverSights(dt);
   }
   var moving = { sprint: false }, fatalFall;
   if (climbing.climb) fatalFall = climbing.stepClimb(dt);
@@ -1895,11 +1361,11 @@ function update(dt, tNow) {
     free: !S.swimming && !climbing.climb && !S.skid && !S.resting && !S.onStone
   });
 
-  if (!S.sleeping) survive(dt, moving.sprint);
-  showWarning();
+  if (!S.sleeping) needs.survive(dt, moving.sprint);
+  needs.showWarning();
   if (!S.sleeping && S.health <= 0) {
     S.health = 0;
-    loseGame(downhill.takeFatal() || deathReason(fatalFall));
+    round.loseGame(downhill.takeFatal() || needs.deathReason(fatalFall));
   }
 
   /* Birds. */
@@ -1982,6 +1448,9 @@ var session = IA.MultiplayerSession.create(THREE, {
   choiceMenuOpen: menus.choiceMenuOpen, findOpen: finds.findOpen,
   get openCabinet() { return storage.openCabinet; }
 });
+var picture = IA.SceneView.create(THREE, {
+  S, scene, camera, renderer, rendererName, atmosphere, places, player, puffs, meadow, riverside, waters
+});
 /* Changes from outside, with copies of the game from before. */
 var worldEdits = IA.WorldEdits.create({
   S, treeRegistry: planting.treeRegistry, forestStreamer: forest.forestStreamer, boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual,
@@ -1993,105 +1462,18 @@ var worldEdits = IA.WorldEdits.create({
 /* For testing: Claude on the same computer can look on and play (docs/claude-link.md). */
 var beginning = true;   // until the start screen shows, or the game goes on by itself
 var claude = IA.ClaudeTools.create(THREE, {
-  S, scene, camera, renderer, atmosphere, terrain, places, sights: SIGHTS, wildlife, sky, boundCode, togglePerf, teleportTo, startGame, saveGame: saving.saveGame,
-  refreshHUD: hud.refreshHUD, groundH, waterDepthAt, rendererName, get perfMeter() { return perfMeter; }, get debug() { return gameSettings.debug; }, get beginning() { return beginning; },
+  S, scene, camera, renderer, atmosphere, terrain, places, sights: SIGHTS, wildlife, sky, boundCode, togglePerf: picture.togglePerf, teleportTo: travel.teleportTo, startGame, saveGame: saving.saveGame,
+  refreshHUD: hud.refreshHUD, groundH, waterDepthAt, rendererName, get perfMeter() { return picture.perfMeter; }, get debug() { return gameSettings.debug; }, get beginning() { return beginning; },
   get climb() { return climbing.climb; }, get ownEyes() { return playerView.ownEyes; }, get playerAction() { return work.playerAction; },
   get multiplayer() { return session.mp; }, worldEdits
 });
 /* ================= Main loop ================= */
 await loadStep(97, phrase("game.loadingSavedGame"));
 saving.initSave();
-var estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
-IA.diagnostics = {
-  islandSize: config.islandSize,
-  coastRadius: Math.round(config.coastRadius),
-  crossingMinutes: Math.round(config.crossingSeconds / 60 * 10) / 10,
-  registeredTrees: planting.treeRegistry.length,
-  estimatedStreamedForestTrees: estimatedForestTrees,
-  targetForestDensity: config.targetForestDensity,
-  forestDensityMultiplier: config.forestDensityMultiplier,
-  visibleStreamedTrees: function () { return forest.forestStreamer.visibleTrees; },
-  fadedTrees: function () { return fading.fadedTrees.size; },
-  stoneFields: stones.stoneStats.fields,
-  riverBanks: shore.bankStats,
-  boulders: stones.boulders.length,
-  stoneNodes: resources.nodes.filter(function (n) { return n.type === "stone"; }).length,
-  seaLife: function () { return seaLife.counts(); },
-  forage: function () { return forage.counts(); },
-  /* Tree census: detailed trees island-wide, streamed trees in the
-     generated chunks - counts, tallest per species, ancient giants. */
-  trees: function () {
-    var byType = {}, ancient = 0, detailed = 0;
-    planting.treeRegistry.forEach(function (t) {
-      if (t.removed) return;
-      detailed++;
-      var row = byType[t.type] || (byType[t.type] = { count: 0, maxHeight: 0 });
-      row.count++;
-      if (t.height > row.maxHeight) row.maxHeight = Math.round(t.height * 10) / 10;
-      if ((t.ageFactor || 0) > 2.3) ancient++;
-    });
-    var streamed = { count: 0, maxLeafy: 0, maxPine: 0, ancient: 0 };
-    Object.keys(forest.forestStreamer.chunks).forEach(function (key) {
-      forest.forestStreamer.chunks[key].entries.forEach(function (e) {
-        streamed.count++;
-        if (e.pine) streamed.maxPine = Math.max(streamed.maxPine, e.height);
-        else streamed.maxLeafy = Math.max(streamed.maxLeafy, e.height);
-        if (e.ageClass === "ancient") streamed.ancient++;
-      });
-    });
-    streamed.maxLeafy = Math.round(streamed.maxLeafy * 10) / 10;
-    streamed.maxPine = Math.round(streamed.maxPine * 10) / 10;
-    return { detailed: detailed, byType: byType, ancientDetailed: ancient,
-      streamedVisible: streamed };
-  },
-  /* Placement proof: coconuts under palms, wood beside trees, and
-     the palm census - every palm in the coastal beach band. */
-  placement: function () {
-    var coconut = 0, coconutUnderPalm = 0, wood = 0, woodNearTree = 0;
-    var woodInMeadow = 0, woodForest = 0;
-    var palmMaxShore = 0, palmMaxHeight = 0, palmsInBand = 0;
-    resources.palmTrees.forEach(function (t) {
-      var shore = shoreDistance(t.x, t.z), height = groundH(t.x, t.z);
-      if (shore > palmMaxShore) palmMaxShore = shore;
-      if (height > palmMaxHeight) palmMaxHeight = height;
-      if (palmHabitatAt(t.x, t.z)) palmsInBand++;
-    });
-    resources.nodes.forEach(function (n) {
-      if (n.type === "coconut") {
-        coconut++;
-        var palm = resources.nearestTreeOf(resources.palmTrees, n.x, n.z);
-        if (palm && IA.ForageRules.isUnderPalm(
-            Math.hypot(palm.x - n.x, palm.z - n.z), palm.s)) {
-          coconutUnderPalm++;
-        }
-      } else if (n.type === "wood") {
-        wood++;
-        var tree = resources.nearestTreeOf(resources.looseWoodTrees, n.x, n.z);
-        var dist = tree ? Math.hypot(tree.x - n.x, tree.z - n.z) : 999;
-        var forest = terrain.forestMaskAt(n.x, n.z);
-        if (dist <= 4.0) woodNearTree++;
-        if (forest >= 0.3) woodForest++;
-        if (forest < 0.15 && dist > 12) woodInMeadow++;
-      }
-    });
-    return {
-      coconutNodes: coconut, coconutUnderPalm: coconutUnderPalm,
-      woodNodes: wood, woodNearTree: woodNearTree,
-      woodInForest: woodForest, woodInMeadow: woodInMeadow,
-      palms: resources.palmTrees.length,
-      palmsInCoastalBand: palmsInBand,
-      palmsInland: resources.palmTrees.length - palmsInBand,
-      palmMaxShoreDistance: Math.round(palmMaxShore * 10) / 10,
-      palmMaxHeight: Math.round(palmMaxHeight * 10) / 10
-    };
-  },
-  stoneStats: stones.stoneStats,
-  distantIslands: distantIslands.userData.islandCount,
-  distantIslandTriangles: distantIslands.userData.triangles,
-  fps: function () { return fpsValue; },
-  graphicsQuality: function () { return atmosphere.quality; },
-  saveKey: saveRepository.key
-};
+IA.diagnostics = IA.Diagnostics.collect({
+  config, terrain, planting, forest, fading, stones, shore, resources, seaLife, forage, shoreDistance, groundH, palmHabitatAt, distantIslands, atmosphere,
+  saveKey: saveRepository.key, fps: function () { return fpsValue; }
+});
 if (window.console && console.info) {
   console.info("[Insel Adventure]", IA.diagnostics);
 }
@@ -2107,99 +1489,8 @@ var lastT = performance.now(), lastRenderT = lastT;
 var fpsEl = $("fpsCounter");
 var fpsValue = 0, fpsFrames = 0, fpsWindowStart = lastT;
 var STILL_STEP = 30;   // ms between two pictures where a slow one will do
-var stillFrames = 0, lastPicture = 0, shelterFrame = 0, hiddenOutside = [], caveExits = null;
-var _viewFrustum = new THREE.Frustum(), _viewMatrix = new THREE.Matrix4(), _exitSphere = new THREE.Sphere();
-/** Is this part of the outside world, or something a player in a cave may have around? */
-function isOutside(o) {
-  if (o.isLight || !o.visible || o === places.group || o === player || o === camera) return false;
-  if (o.isPoints && bursts.some(function (b) { return b.pts === o; })) return false;
-  var p = o.position;
-  if (p.x === 0 && p.z === 0) return !!(o.isInstancedMesh || o.isGroup || o.geometry && o.geometry.boundingSphere && o.geometry.boundingSphere.radius > 40);
-  return Math.hypot(p.x - S.px, p.z - S.pz) > 90;
-}
-/** Is the camera deep in a cave with no opening in the picture? */
-function outsideUnseen() {
-  if (S.mode !== "playing") return false;
-  if (!(shelterFrame = (shelterFrame + 1) % 6)) caveExits = places.exitsFrom(camera.position.x, camera.position.y, camera.position.z);
-  if (!caveExits) return false;
-  if (!caveExits.length) return true;
-  camera.updateMatrixWorld();
-  _viewFrustum.setFromProjectionMatrix(_viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  return !caveExits.some(function (e) {
-    _exitSphere.center.set(e.x, e.y, e.z); _exitSphere.radius = e.r;
-    return _viewFrustum.intersectsSphere(_exitSphere);
-  });
-}
-/* Shift + P or ?perf=1 shows where the time goes; its test leaves out one part after the other. */
-var perfMeter = null, perfRuns = false, leftOut = null, PERF_KEY = "insel-adventure-perf";
-/** Shows or hides the plate; it stays that way in this tab, also when the page loads again. */
-function togglePerf() {
-  var open = !(perfMeter && perfMeter.open);
-  if (!perfMeter) buildPerfMeter(); else perfMeter.toggle(open);
-  renderer.info.autoReset = !open;   // the plate counts whole pictures, not single passes
-  try { window.sessionStorage.setItem(PERF_KEY, open ? "1" : "0"); } catch (e) { /* not remembered */ }
-}
-function buildPerfMeter() {
-  function without(name, unwanted) {
-    return { name: name, off: function () { leftOut = unwanted; }, on: function () { leftOut = null; } };
-  }
-  function shadows(name, mode) {
-    return { name: name, off: function () { atmosphere.shadow.mode = mode; }, on: function () { atmosphere.shadow.mode = "shared"; } };
-  }
-  function pixels(name, change) {
-    function set(to) { atmosphere.testShare = to; atmosphere.applyScale(); }
-    return { name: name, off: function () { set(change); }, on: function () { set(function (wanted) { return wanted; }); } };
-  }
-  var info = renderer.info, cost = { calls: 0, triangles: 0 }, onePixel = new Uint8Array(4);
-  perfMeter = new IA.PerfMeter({
-    host: document.body,
-    finished: function () {
-      if (IA.WebGpu.active) return renderer.backend.device.queue.onSubmittedWorkDone();
-      var gl = renderer.getContext();
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel);   // comes back only when all is drawn
-    },
-    hold: function (running) { perfRuns = running; },
-    cases: [
-      shadows(phrase("game.shadows"), "none"),
-      shadows(phrase("game.shadowsBeforeComparison"), "whole"),
-      without(phrase("game.treesPlantsRocks"), function (o) { return o.userData.shadowShare != null; }),
-      without(phrase("game.grass"), function (o) { return o.material && (o.material === meadow.grass.material || o.material === meadow.tallGrassView.material); }),
-      without(phrase("game.water"), function (o) { return o === riverside.riverGroup || o.material && (o.material === waters.waterLook.sea || o.material === waters.waterLook.lake); }),
-      { name: phrase("game.postProcessing"), off: function () { atmosphere.plain = true; }, on: function () { atmosphere.plain = false; } },
-      pixels(phrase("game.thirdPixels"), function (wanted) { return wanted * 0.816; }),
-      pixels(phrase("game.upscalingButAllPixels"), function () { return 1; })
-    ].concat(IA.WebGpu.active ? [
-      { name: phrase("game.skippingHiddenTreesComparison"), off: function () { atmosphere.culling.on = false; }, on: function () { atmosphere.culling.on = true; } }
-    ] : []),
-    facts: function () {
-      var c = renderer.domElement;
-      return [phrase("game.callsDrawCallsDecimal", { calls: cost.calls, decimal: IA.decimal(cost.triangles / 1e6, 2) }),
-        phrase("game.listPixelsUpscaledWidth", { list: atmosphere.drawnSize().toArray().join(" × "), width: c.width, height: c.height, quality: phrase("game.quality." + atmosphere.quality) }),
-        phrase("game.placePxPzText", { px: Math.round(S.px), pz: Math.round(S.pz), textContent: $("buildInfo").textContent }), IA.WebGpu.active ? phrase("game.webGpuRoomTrees", { treeRoom: treeRoom() }) : rendererName];
-    }
-  });
-  function treeRoom() {
-    var room = atmosphere.culling.room;
-    return phrase("game.usedUsedWithoutGroups", { used: Math.round(room.used / room.of * 100), without: room.without });
-  }
-  perfMeter.draw = function () {
-    info.reset(); renderView();
-    cost.calls = IA.WebGpu.active ? info.render.drawCalls : info.render.calls; cost.triangles = info.render.triangles;
-  };
-}
-if ((function () {
-  var kept = null;
-  try { kept = window.sessionStorage.getItem(PERF_KEY); } catch (e) { /* not remembered */ }
-  return kept ? kept === "1" : new URLSearchParams(window.location.search).get("perf");
-})()) togglePerf();
-/** Draws the picture, without the world outside where nobody can see it. */
-function renderView() {
-  atmosphere.sheltered = outsideUnseen();
-  hiddenOutside.length = 0;
-  if (atmosphere.sheltered || leftOut) scene.children.forEach(function (o) { if (o.visible && (atmosphere.sheltered && isOutside(o) || leftOut && leftOut(o))) { o.visible = false; hiddenOutside.push(o); } });
-  try { atmosphere.render(camera); }
-  finally { hiddenOutside.forEach(function (o) { o.visible = true; }); }
-}
+var stillFrames = 0, lastPicture = 0;
+picture.openAsBefore();
 /**
  * WebGPU compiles shaders behind the back of the page: the menu would open while
  * the graphics card is still at it, and whoever starts the game sees a frozen
@@ -2222,7 +1513,7 @@ async function warmUp() {
       instancing.instanceBatcher.flush();
       atmosphere.steady.waitForAll();
       if (!i) putBack = atmosphere.steady.showAll(wildlife.samples());
-      renderView();
+      picture.renderView();
       if (putBack) { putBack(); atmosphere.shadow.plan.reset(); }   // the samples leave no shadow behind
       putBack = null;
     }
@@ -2262,7 +1553,7 @@ function frame(now) {
        slower than that draws every one. They say nothing about its speed. */
     var calm = S.mode === "over" || S.mode === "win" || minimap.mapExpanded();
     var sinceLast = now - lastRenderT;
-    if (!calm && !perfRuns && atmosphere.monitor((now - lastRenderT) / 1000)) {
+    if (!calm && !picture.perfRuns && atmosphere.monitor((now - lastRenderT) / 1000)) {
       seaLife.setQuality(atmosphere.quality);
       meadow.grass.setQuality(atmosphere.quality);
       meadow.tallGrassView.setQuality(atmosphere.quality);
@@ -2273,7 +1564,7 @@ function frame(now) {
     if (calm && now - lastPicture < STILL_STEP) return;
     lastPicture = now;
     var drawn = performance.now();
-    if (perfMeter && perfMeter.open) perfMeter.measure(perfMeter.draw, performance.now() - begun, sinceLast); else renderView();
+    if (picture.perfMeter && picture.perfMeter.open) picture.perfMeter.measure(picture.perfMeter.draw, performance.now() - begun, sinceLast); else picture.renderView();
     if (claude.link.connected) claude.frame(sinceLast, drawn - begun, performance.now() - drawn);
     if (IA.WebGpu.active) atmosphere.steady.queue.add(renderer.backend.device.queue.onSubmittedWorkDone());
   } catch (err) {

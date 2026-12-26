@@ -1174,6 +1174,8 @@
           mat: "Don't worry: you will wake up on your mat — your things, buildings and discovered places are still there."
         },
         errorMsg: "Error: {msg}",
+        unknownError: "unknown",
+        free: "free",
         shapingLand: "Shaping the land …",
         coastMountainsRivers: "Coast, mountains and rivers …",
         seaLakesWaterfalls: "Sea, lakes and waterfalls …",

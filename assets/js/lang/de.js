@@ -1174,6 +1174,8 @@
           mat: "Keine Sorge: Du wachst auf deiner Matte wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da."
         },
         errorMsg: "Fehler: {msg}",
+        unknownError: "unbekannt",
+        free: "kostenlos",
         shapingLand: "Gelände wird geformt …",
         coastMountainsRivers: "Küste, Berge und Flüsse …",
         seaLakesWaterfalls: "Meer, Seen und Wasserfälle …",

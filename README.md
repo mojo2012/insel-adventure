@@ -1424,8 +1424,21 @@ Three.js dependency and can be tested in Node.
 - `assets/js/player-downhill.js` — `PlayerDownhill`: these rules applied to the
   player; `S.skid` says what the body does and nobody steers until it is null
 - `assets/js/player-view.js` — `PlayerView`: the animated figure and the camera
+- `assets/js/loading-screen.js` — `LoadingScreen`: the bar that moves with the real steps
+- `assets/js/rock-environment.js` — `RockEnvironment`: where rocks are damp, shaded or bare
+- `assets/js/ground-finish.js` — `GroundFinish`: last heights and colours of the ground after planting
+- `assets/js/island-animals.js` — `IslandAnimals`: homes, voices and ways of the animals here
+- `assets/js/particle-bursts.js` — `ParticleBursts`: puffs of chips, earth and leaves
+- `assets/js/day-and-needs.js` — `DayAndNeeds`: time, discoveries, hunger, thirst, cold and heat
+  while playing, and the warnings about them
+- `assets/js/round-end.js` — `RoundEnd`: winning, dying and waking up again
+- `assets/js/teleport.js` — `Teleport`: to another place at once, for testing
+- `assets/js/build-preview.js` — `BuildPreview`: the chosen building as a ghost
+- `assets/js/scene-view.js` — `SceneView`: draws the picture without what a cave hides, and
+  feeds the plate of `PerfMeter`
+- `assets/js/diagnostics.js` — `Diagnostics`: counts of trees, stones and finds for the console
 - `assets/js/game-app.js` — the order in which the island is built, the wiring
-  of all parts, what `E` starts, winning, losing, starting over, the main loop.
+  of all parts, starting over, the main loop.
   The parts from `workshops.js` on are split off from it: each is a
   `create(game)` that lists at its top what it needs. A variable the game
   reassigns is handed over as `get`/`set` and used as `game.name`;

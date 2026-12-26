@@ -11,8 +11,9 @@ In this order, because each step makes the next one easier.
       errors and part of the checks on every push.
 - [x] News in a file of their own (`assets/js/data/news.js`) that branches can add to
       without a conflict.
-- [ ] Split `game-app.js`: it is touched by most changes. What is not wiring moves into
-      parts of its own, like all the others.
+- [x] Split `game-app.js`: 11 parts of it stand on their own now, 1,650 instead of 2,350 lines.
+- [ ] What is left there: the wiring (over 200 names handed over by hand) and the order of
+      `update`. Goes with step 1: a part asks for another part, not for 60 single functions.
 - [ ] Describe the shared objects as types in `types/` (state of the player `S`, a tree, a
       building, the save game) and use them in place of `any`, file by file.
 - [ ] Break up the longest functions left: `actionsHere` (action-menu.js, the G menu) and

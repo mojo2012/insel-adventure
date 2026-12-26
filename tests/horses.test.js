@@ -88,7 +88,7 @@ test("the herd model, coats and wiring are in place", () => {
   assert.match(wildlife, /o\.drinkSpot\(home\)/, "no drink spot, no herd");
   assert.match(wildlife, /state === "drink" \? 1\.14/, "head down to drink");
   assert.match(wildlife, /"iguana", "horse", "shark"/, "prepared while loading");
-  const app = read("assets/js/game-app.js");
+  const app = read("assets/js/island-animals.js");
   assert.match(app, /drinkSpot: function \(pasture\)/);
   assert.match(app, /horseAlarm:/);
   assert.match(app, /hoof:/);

@@ -1,0 +1,100 @@
+/**
+ * Insel Adventure - how a game is won, and how one wakes up again after dying.
+ */
+(function (global) {
+  "use strict";
+
+  /** @type {GameParts} */
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+
+  function create(game) {
+    var {
+      S, SIGHTS, spawn, places, parts, home, hud, saving, work, sound, angling, syncSwimTool, isNight
+    } = game;
+    var $ = function (id) { return document.getElementById(id); };
+
+    function endStatsHtml() {
+      var mins = Math.floor(S.playTime / 60), secs = Math.floor(S.playTime % 60);
+      function stat(value, label) { return "<div><b>" + value + "</b><span>" + label + "</span></div>"; }
+      return stat(S.day, phrase("game.day")) + stat(S.totals.food + S.totals.wood + S.totals.stone, phrase("game.gathered")) + stat(S.totals.eaten, phrase("game.eaten")) +
+        stat(hud.foundLandmarks() + "/" + SIGHTS.length, phrase("game.places")) + stat(places.log.count() + "/" + places.log.total(), phrase("game.finds")) +
+        stat(mins + ":" + (secs < 10 ? "0" : "") + secs, phrase("game.playTime"));
+    }
+    function winGame() {
+      if (S.mode !== "playing") return;
+      S.mode = "win";
+      game.input.mouseFollowsDialogs();
+      S.announced.won = true;   // shown once per game, asleep or awake
+      saving.saveGame("action");
+      document.body.classList.add("menuOpen");
+      work.toggleBuild(false);
+      $("endKicker").textContent = phrase("game.survivedFirstNight");
+      $("endTitle").innerHTML = phrase("game.made");
+      $("endStory").textContent = phrase("game.fireRoofOverHead");
+      $("endStats").innerHTML = endStatsHtml();
+      $("btnContinue").hidden = false;
+      $("endOverlay").classList.add("open");
+      sound.sfx.fanfare();
+    }
+    /** Upright and on the feet again: no climbing, sliding, sitting or crouching. */
+    function freeBody() {
+      game.climbing.climb = game.climbing.fallFrom = S.skid = null;
+      S.resting = false; S.restingOn = null;
+      if (game.input && game.input.stance) game.input.stance.reset();
+    }
+    function loseGame(reason) {
+      if (S.mode !== "playing") return;
+      S.mode = "over";
+      game.input.mouseFollowsDialogs();
+      /* No restart from zero: wake in the nearest bed or on the nearest mat, else in a house or on the starting beach; items and buildings remain. */
+      var wake = { x: spawn.x, z: spawn.z }, wakePlace = "beach";
+      var bestD = Infinity;
+      game.huts.forEach(function (h) {
+        var d = Math.hypot(h.x - S.px, h.z - S.pz);
+        if (d < bestD) {
+          bestD = d; wake = h;
+          wakePlace = h.kind === "house" ? "house" : "hut";
+        }
+      });
+      var refuge = parts.refuge(S.px, S.pz);
+      if (refuge && Math.hypot(refuge.x - S.px, refuge.z - S.pz) < bestD) {
+        bestD = Math.hypot(refuge.x - S.px, refuge.z - S.pz); wake = refuge; wakePlace = "house";
+      }
+      /* The bed in a house comes before its bare floor. */
+      var bedD = bestD + 8, bedSpot = null;
+      game.beds.concat(game.mats).forEach(function (b) {
+        var d = Math.hypot(b.x - S.px, b.z - S.pz);
+        if (d < bedD) { bedD = d; wake = b; bedSpot = { kind: b.kind, x: b.x, z: b.z, ref: b }; wakePlace = b.kind === "bed" ? "bed" : "mat"; }
+      });
+      S.px = wake.x; S.pz = wake.z;
+      S.py = home.standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
+      S.vy = 0; S.grounded = true;
+      freeBody();
+      if (bedSpot) game.resting.wakeIn(bedSpot); else game.resting.freeFromBed();
+      S.health = 60;
+      S.hunger = Math.max(S.hunger, 45);
+      S.thirst = Math.max(S.thirst, 45);
+      S.stamina = Math.max(S.stamina, 70);
+      S.diving = false; S.swimming = false; S.breath = 100;
+      syncSwimTool();
+      angling.endFishing();
+      if (isNight()) InselAdventure.TimeSystem.skipToMorning(S, 7.0);
+      saving.saveGame("action");
+      document.body.classList.add("menuOpen");
+      work.toggleBuild(false);
+      $("endKicker").textContent = phrase("game.over");
+      $("endTitle").innerHTML = phrase("game.wasSadly");
+      $("endStory").textContent = InselAdventure.sentences(reason, phrase("game.wake." + wakePlace));
+      $("endStats").innerHTML = endStatsHtml();
+      $("btnContinue").hidden = false;
+      $("endOverlay").classList.add("open");
+      sound.tone(320, 0.7, "triangle", 140, 0.25);
+    }
+    return {
+      winGame, loseGame, freeBody
+    };
+  }
+
+  InselAdventure.RoundEnd = { create: create };
+})(typeof window !== "undefined" ? window : globalThis);
