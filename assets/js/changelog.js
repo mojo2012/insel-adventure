@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Wandbild vom Feuerberg",
+      text: "Das Wandbild vom Feuerberg in der Grabhöhle ließ sich nicht betrachten, weil es für das Spiel zu hoch hing. Jetzt zählt es als Fund, sobald du davorstehst und es dir ansiehst.",
+      en: { title: "Mural of the fire mountain",
+        text: "The mural of the fire mountain in the tomb cave could not be looked at, because the game thought it hung too high. Now it counts as a find once you stand in front of it and take a look." } },
     { tag: "Testen", title: "Claude kann mitschauen und mitspielen",
       text: "Mit Debug-Modus kann sich Claude auf demselben Computer in das laufende Spiel einklinken: das Bild und alle Werte sehen, Ruckler messen, gehen, an Orte springen, Uhrzeit und Wetter ändern. Unten links steht, wenn es dabei ist, und deine Tasten haben immer Vorrang. Die Anleitung liegt in docs/claude-link.md.",
       en: { title: "Claude can look on and play along",

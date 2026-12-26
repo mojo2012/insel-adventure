@@ -249,26 +249,6 @@
     this.block(x, y + 0.01, z, radius * 0.8, 0.03, radius * 0.8, 0.4, 0.02, { mat: "rock", tone: 0.18 });
     for (i = 0; i < 4; i++) { a = r() * 6.3; this.of("wood").beam([x - Math.cos(a) * 0.3, y + 0.07, z - Math.sin(a) * 0.3], [x + Math.cos(a) * 0.3, y + 0.11, z + Math.sin(a) * 0.3], 0.07, 0.07, [0.10, 0.09, 0.08], 0.1); }
   };
-  Kit.prototype.skull = function (x, y, z, rot, s) {
-    var b = this.of("clay"), bone = [0.62, 0.55, 0.42], THREE = this.THREE, g = new THREE.SphereGeometry(1, 12, 9), p = g.attributes.position, idx = g.index.array, c = Math.cos(rot), q = Math.sin(rot);
-    function at(i) {
-      var X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), f = 1;
-      /* Narrow jaw, deep eyes. */
-      if (Y < -0.1 && Z > 0) { X *= 0.72; }
-      if (Z > 0.45 && Math.abs(Math.abs(X) - 0.36) < 0.2 && Math.abs(Y + 0.02) < 0.25) f = 0.72;
-      if (Y < -0.5) Y = -0.5 - (Y + 0.5) * -0.55;
-      X *= 0.72 * f; Y *= 0.86 * f; Z *= f;
-      return { p: [x + (X * c + Z * q) * s, y + (Y + 0.72) * s, z + (-X * q + Z * c) * s], d: f < 1 ? 0.12 : 1 };
-    }
-    for (var i = 0; i < idx.length; i += 3) {
-      var a = at(idx[i]), d = at(idx[i + 1]), e = at(idx[i + 2]), k = Math.min(a.d, d.d, e.d);
-      b.quad([a.p, d.p, e.p, e.p], [[0, 0], [0, 0], [0, 0], [0, 0]], [bone[0] * k, bone[1] * k, bone[2] * k]);
-    }
-  };
-  Kit.prototype.bone = function (from, to, width) {
-    this.of("clay").pole([from, [mix(from[0], to[0], 0.12), mix(from[1], to[1], 0.12), mix(from[2], to[2], 0.12)], [mix(from[0], to[0], 0.88), mix(from[1], to[1], 0.88), mix(from[2], to[2], 0.88)], to],
-      [width * 1.7, width, width, width * 1.6], 6, [0.62, 0.55, 0.42]);
-  };
   /** Dripstone: a lumpy cone from its foot to the tip (down with height < 0). */
   Kit.prototype.dripstone = function (x, y, z, radius, height) {
     var out = this.part("rock"), n = 9, m = 7, at = out.pos.length / 3, r = this.r, s = r() * 9;

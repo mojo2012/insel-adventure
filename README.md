@@ -969,6 +969,10 @@ Three.js dependency and can be tested in Node.
   explains the fields; `tests/world.test.js` finds names that lead nowhere
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows
+- `assets/scenes/` — what stands in the caves, one glTF file each; finds, obstacles and
+  paintings are objects with a property, see the README there
+- `assets/js/place-scenes.js` — `PlaceScenes`: such a file as one mesh per material,
+  with its obstacles, finds and paintings
 - `assets/js/model-store.js` — `ModelStore`: these files as Three.js objects, with
   collider and moving parts. `assets/gltf-loader.min.js` is the loader of Three.js,
   bundled from `tools/models/loader-entry.js`

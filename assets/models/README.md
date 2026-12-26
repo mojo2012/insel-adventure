@@ -1,5 +1,7 @@
 # Models
 
+Single objects. What stands in the caves is in `assets/scenes`.
+
 One object is one glTF file (`.glb`): metres, y up, the origin on the ground in the
 middle, the front towards +z. Blender, the Three.js editor and most other 3D
 programs open and write it. Blender turns the axes by itself: there z is up and the
