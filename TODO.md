@@ -29,7 +29,8 @@ water and shaders stay rules, with their numbers as data.
       to them. The stranded boats and the lighthouse are files.
 - [x] The same for temples, village, ships, flotsam, balloon and the relics in the woods, gates and
       moving parts included. Every place of the island is a file now.
-- [ ] Trees, rocks and plants: their basic shapes as files; bark, leaves and wind stay with the engine.
+- [x] Trees and rocks: their basic shapes as files (`assets/models/nature`); bark, leaves and wind stay with the engine.
+- [ ] Undergrowth, deadwood, reeds, animals of land and sea, the figure.
 - [ ] The shape of the caves (`PLANS` in interiors.js, the pool too) as data.
 - [ ] How dense what grows where (`tree-species.js`, `undergrowth.js`, `meadow.js`) as data.
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by

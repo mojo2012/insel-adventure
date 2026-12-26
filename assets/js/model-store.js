@@ -73,6 +73,8 @@
         var out = new THREE.Color(mesh.material.userData.tint);
         color.setRGB(color.r / out.r, color.g / out.g, color.b / out.b);
       }
+      /* Colours in a file end at 1. */
+      color.multiplyScalar(mesh.material.userData.bright || 1);
       for (var i = 0; i < count; i++) col.push(color.r * (painted ? painted.getX(i) : 1), color.g * (painted ? painted.getY(i) : 1), color.b * (painted ? painted.getZ(i) : 1));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
       return { geo: geo, matrix: mesh.matrixWorld };
@@ -113,11 +115,16 @@
       if (!this.files[name]) throw new Error("no model " + name);
       return this.files[name];
     }
-    /** A file as one geometry { position, normal, uv, color }, for things there are hundreds of. */
+    /**
+     * A file as one geometry { position, normal, uv, color }, for things there are hundreds
+     * of. Its userData are the properties of the objects.
+     */
     shape(name) {
       var meshes = [];
       this.file(name).traverse(function (o) { if (o.isMesh) meshes.push(o); });
-      return joined(this.THREE, meshes);
+      var geometry = joined(this.THREE, meshes);
+      geometry.userData = Object.assign.apply(null, [{}].concat(meshes.map(function (mesh) { return mesh.userData; })));
+      return geometry;
     }
     /**
      * A small thing in as few meshes as can be, each would cost a draw call for the

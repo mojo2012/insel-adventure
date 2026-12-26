@@ -165,7 +165,7 @@ test("birches have limbs and foliage of their own, on standing and on lying tree
     assert.match(app.match(/var FADE_PARTS = .*/)[0], new RegExp(part + ": 1"));
     assert.match(app.match(/var partLists = .*/)[0], new RegExp(part + ": \\[\\]"));
   }
-  assert.match(nature, /birchCrownGeometry/);
+  assert.match(nature, /shape\("birch-crown"\)/);
   for (const birch of LEAFY.filter((f) => f.id === "birch")) {
     assert.ok(birch.squash > 1.2 && birch.sides.length >= 4, "tall and loose");
     for (const at of birch.sides) assert.ok(at.baseFrac < 0.85 && at.dy < 0.02, "limbs start along the trunk");

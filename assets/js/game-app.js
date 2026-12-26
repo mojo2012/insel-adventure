@@ -318,7 +318,7 @@ function rockEnvironmentTexture() {
 var photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
 var [models, scenes] = await Promise.all([IA.ModelStore.load(THREE), IA.ModelStore.loadScenes()]);
 var nature = IA.NatureModels.create(THREE, renderer, {
-  scans: photoScans,
+  scans: photoScans, models: models,
   quality: atmosphere.quality,
   rockEnvironment: rockEnvironmentTexture(),
   rockWorldSize: TERRAIN_SIZE

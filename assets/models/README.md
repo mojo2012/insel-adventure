@@ -7,7 +7,7 @@ buildings, and in folders:
 |---|---|---|
 | `tools` | What is held, thrown or cast. The grip is at the origin, the handle along y, the edge towards +z | one mesh |
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
-| `nature` | `branch`, the wood of the piles, along x | the same |
+| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `branch`, the wood of the piles, along x | the same |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
 | `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
@@ -25,6 +25,19 @@ front looks towards -y.
 3. File → Export → glTF 2.0, format *glTF Binary*. Under *Include* tick **Custom
    Properties**, else the textures of the game are lost. Write over the same file.
 4. `node tools/models/pack.js`, then load the game again. The commit hook packs too.
+
+## Trees and rocks
+
+The game plants a crown on a trunk, sets limbs and gives each its own size and colour, so
+the files hold one of each: trunk and limb from y = 0 to 1, crown and rock around the
+origin with a radius of about 1. Leaves are cards whose texture coordinates point into
+the pictures the game paints; keep them. `-mid` is the same shape with fewer triangles
+for further away, and the picture for far away is taken from the crown itself.
+
+Properties: `twigs` of a crown, three numbers for each spot where fruit can hang. `top`,
+`base` (radii), `flare`, `bend`, `ridge`, `roots`, `palm` of a trunk or limb describe its
+outline once more in numbers: what is felled, climbed or stands far away is made from
+them. Change them along with the shape; a test compares both.
 
 ## Names the game knows
 
