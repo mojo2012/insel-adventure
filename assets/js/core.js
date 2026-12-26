@@ -871,6 +871,24 @@
   }
 
   /**
+   * Heat near lava: how strong it is at a distance from its edge, and
+   * what it does. The share is 1 at the edge and fades to nothing at
+   * the range; the damage grows with its square, so standing back a
+   * few metres already helps a lot. Touching lava is death at once.
+   */
+  class HeatRules {
+    static fromDistance(distance, range) {
+      if (!(range > 0)) return 0;
+      return MathUtils.clamp(1 - Math.max(0, distance) / range, 0, 1);
+    }
+    /** Health per second at this share of heat. */
+    static damage(heat) {
+      var share = MathUtils.clamp(heat || 0, 0, 1);
+      return 2.4 * share * share;
+    }
+  }
+
+  /**
    * Survival rules for hunger, thirst, stamina, cold and health.
    * The caller supplies context (movement, shelter, fire) and turns the
    * returned flags into toasts/sound; this class never touches the DOM.
@@ -908,6 +926,14 @@
       }
 
       state.cold = TimeSystem.coldNight(state) && !context.nearFire && !context.sheltered;
+      state.heat = clamp(context.heat || 0, 0, 1);
+      state.lavaTouch = !!context.lavaTouch;
+      if (state.lavaTouch) {
+        state.heat = 1;
+        state.health = 0;
+        flags.lavaDeath = true;
+        return flags;
+      }
 
       if (state.hunger <= 0) {
         state.health -= dt * 1.1;
@@ -926,10 +952,18 @@
       } else if (state.thirst > 35) state.announced.thirst = false;
 
       if (state.cold) state.health -= dt * 0.42;
-      if (state.resting && (state.cold || state.hunger <= 0 || state.thirst <= 0)) {
+      if (state.heat > 0) {
+        state.health -= dt * HeatRules.damage(state.heat);
+        if (state.heat > 0.45 && !state.announced.heat) {
+          state.announced.heat = true;
+          flags.heat = true;
+        }
+      }
+      if (state.heat < 0.2) state.announced.heat = false;
+      if (state.resting && (state.cold || state.heat > 0.45 || state.hunger <= 0 || state.thirst <= 0)) {
         flags.mustStandUp = true;
       }
-      if (state.hunger > 68 && state.thirst > 55 && !state.cold) {
+      if (state.hunger > 68 && state.thirst > 55 && !state.cold && state.heat < 0.25) {
         state.health = clamp(state.health + dt * 0.8, 0, 100);
       }
       return flags;
@@ -2638,7 +2672,7 @@
         inv: inv,
         knownItems: ItemCatalog.knownInitially(),
         totals: { food: 0, wood: 0, stone: 0, eaten: 0, sea: 0, forage: 0 },
-        hour: 7.5, day: 1, wasNight: false, cold: false, swimming: false,
+        hour: 7.5, day: 1, wasNight: false, cold: false, heat: 0, lavaTouch: false, swimming: false,
         diving: false, breath: 100,
         speedNow: 0, skid: null, playTime: 0, menuAngle: 0.6,
         // Test starting kit: every tool is on the belt from the
@@ -2682,6 +2716,7 @@
   InselAdventure.TreeSpacingRules = TreeSpacingRules;
   InselAdventure.TimeSystem = TimeSystem;
   InselAdventure.SurvivalSystem = SurvivalSystem;
+  InselAdventure.HeatRules = HeatRules;
   InselAdventure.SleepRules = SleepRules;
   InselAdventure.SeaLifeRules = SeaLifeRules;
   InselAdventure.WormRules = WormRules;

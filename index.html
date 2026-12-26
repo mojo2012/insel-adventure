@@ -396,6 +396,10 @@
     position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 1s ease;
     background: radial-gradient(ellipse at center, transparent 52%, rgba(70,120,220,.45) 100%);
   }
+  #heatVin {
+    position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .6s ease;
+    background: radial-gradient(ellipse at center, transparent 46%, rgba(255,92,20,.55) 100%);
+  }
   #fade { position: fixed; inset: 0; background: #04070f; z-index: 20; opacity: 0; pointer-events: none; transition: opacity .9s ease; }
   #fade.on { opacity: 1; }
 
@@ -632,6 +636,7 @@
   <button id="btnHelp" type="button" aria-label="Hilfe und Steuerung öffnen" aria-expanded="false" title="Hilfe und Steuerung (?)">?</button>
 </nav>
 <div id="coldVin"></div>
+<div id="heatVin"></div>
 <div id="underwater"></div>
 
 <div id="dim"></div>
