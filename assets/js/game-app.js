@@ -911,7 +911,7 @@ var sound = IA.GameSound.create({
   S
 });
 var bag = IA.InventoryPanel.create({
-  isTreeFruit: planting.isTreeFruit, ITEMS: resources.ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio: sound.initAudio, sfx: sound.sfx,
+  ITEMS: resources.ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio: sound.initAudio, sfx: sound.sfx,
   get dialogs() { return dialogs; }, get logbook() { return logbook; }, costText, equipTool, get hud() { return hud; },
   get buildMenu() { return buildMenu; }, get building() { return building; }, get gathering() { return gathering; }, get finds() { return finds; },
   get cabinets() { return cabinets; },
@@ -927,20 +927,21 @@ var dialogs = IA.DialogDesk.create({
   get session() { return session; }, get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, showLoading
 });
 var logbook = IA.LogbookPanel.create({
-  boundCode, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; },
-  get beds() { return beds; }, get wells() { return wells; }, get fishTraps() { return fishTraps; }, workshops, parts, storagesOf, BUILDINGS,
+  boundCode, places, SIGHTS, S, home, get fishTraps() { return fishTraps; }, parts, BUILDINGS, TOOLS,
   initAudio: sound.initAudio, ICONS: bag.ICONS, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
   toggleInventory: dialogs.toggleInventory, get hud() { return hud; }, get work() { return work; }, get saving() { return saving; },
   get input() { return input; }
 });
 
-var COST_LABELS = { wood: "Holz", stone: "Stein", coconut: "Kokosnuss",
-  clay: "Lehm", birchBark: "Birkenrinde", birchGlue: "Birkenkleber", reed: "Schilf",
-  branch: "Äste", grassTuft: "Grasbüschel", arrow: "Pfeile", brick: "Ziegel", coal: "Kohle", charcoal: "Holzkohle", ironBar: "Eisenbarren", copperBar: "Kupferbarren", metalParts: "Metallteile", ironOre: "Eisenerz", copperOre: "Kupfererz", fish: "Fische", meat: "rohes Fleisch", roast: "Braten", crab: "Krebse", frog: "Frösche", porcini: "Steinpilz", grain: "Körner", flour: "Mehl", salt: "Salz", rope: "Seile" };
+/** An item in a list of costs: "3 Steine", "1 Seil". */
+function costName(type, count) {
+  var item = IA.Catalogs.items[type];
+  return item.amount || (count === 1 ? item.label : item.plural);
+}
 function costText(cost) {
   var parts = [];
   Object.keys(cost || {}).forEach(function (type) {
-    if (cost[type]) parts.push(cost[type] + " " + (type === "rope" && cost[type] === 1 ? "Seil" : COST_LABELS[type] || type));
+    if (cost[type]) parts.push(cost[type] + " " + costName(type, cost[type]));
   });
   return parts.join(", ") || "kostenlos";
 }
@@ -990,29 +991,27 @@ function syncSwimTool() {
 }
 var crafting = IA.Crafting.create(THREE, {
   clamp, scene, addCollider: instancing.addCollider, softSprite, S, toolBelt, get campfires() { return campfires; }, workshops,
-  campfireModel: home.campfireModel, buildCampfire: home.buildCampfire, hutModel: home.hutModel, buildHut: home.buildHut, matModel: home.matModel,
-  buildMat: home.buildMat, bedModel: home.bedModel, buildBed: home.buildBed, wellModel: home.wellModel, buildWell: home.buildWell,
-  nearSea: home.nearSea, craftContext: home.craftContext, cabinetModel: home.cabinetModel, buildCabinet: home.buildCabinet,
-  chestModel: home.chestModel, buildChest: home.buildChest, BUILDINGS, TOOLS, noiseBurst: sound.noiseBurst, sfx: sound.sfx, ICONS: bag.ICONS,
+  home, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, TOOLS, ITEMS: resources.ITEMS, noiseBurst: sound.noiseBurst,
+  sfx: sound.sfx, ICONS: bag.ICONS,
   discoverItem: bag.discoverItem, recordDiscovery: logbook.recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool,
   toast: (...args) => hud.toast(...args), buildCount: (...args) => hud.buildCount(...args), get buildMenu() { return buildMenu; },
   refreshHUD: (...args) => hud.refreshHUD(...args), bumpChip: (...args) => hud.bumpChip(...args),
-  get BUILD_RADIUS() { return placing.BUILD_RADIUS; }, get saving() { return saving; }, vesselAction: (...args) => drinking.vesselAction(...args)
+  get saving() { return saving; }, vesselAction: (...args) => drinking.vesselAction(...args)
 });
 var hud = IA.GameHud.create({
-  clamp, refreshToolVisibility, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; },
-  get beds() { return beds; }, get holes() { return holes; }, get wells() { return wells; }, workshops, parts, storagesOf,
+  clamp, refreshToolVisibility, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; },
+  get holes() { return holes; }, get wells() { return wells; }, home, parts,
   refreshToolBelt: bag.refreshToolBelt, get invSlotEls() { return bag.invSlotEls; }, refreshInventoryPanel: bag.refreshInventoryPanel,
   renderLogbook: logbook.renderLogbook, get buildMenu() { return buildMenu; }, get minimap() { return minimap; }, isNight,
   get fields() { return fields; }, get input() { return input; }, get sky() { return sky; }, get climbing() { return climbing; }
 });
 var buildMenu = IA.BuildMenu.create({
-  S, workshops, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS: bag.ICONS, COST_LABELS,
+  S, workshops, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS: bag.ICONS, costName,
   canAfford, get craftQueue() { return crafting.craftQueue; }, get activeBuild() { return crafting.activeBuild; },
   nearCampfire: crafting.nearCampfire, queuedCraft: crafting.queuedCraft, craftTool: crafting.craftTool, craftVessel: crafting.craftVessel,
   craftItem: crafting.craftItem, buildCount: hud.buildCount, get partTier() { return building.partTier; },
   get PART_ICONS() { return building.PART_ICONS; }, fillPartTiers: (...args) => building.fillPartTiers(...args),
-  choosePart: (...args) => building.choosePart(...args), chooseSite: (...args) => building.chooseSite(...args), costText,
+  choosePart: (...args) => building.choosePart(...args), chooseSite: (...args) => building.chooseSite(...args), costText, fuelText: crafting.fuelText,
   get sfx() { return sound.sfx; }, toggleBuild: (...args) => work.toggleBuild(...args)
 });
 var building = IA.PartBuilding.create({
@@ -1174,7 +1173,7 @@ var treeWork = IA.TreeWork.create(THREE, {
   treeRegistry: planting.treeRegistry, reedBeds: planting.reedBeds, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   palmTrees: resources.palmTrees, S, get mats() { return mats; }, home, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx,
   ICONS: bag.ICONS, recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
-  showNuts: gathering.showNuts, apples, BUILD_RADIUS: placing.BUILD_RADIUS, floorSpot: placing.floorSpot, spotValid: placing.spotValid,
+  showNuts: gathering.showNuts, apples, floorSpot: placing.floorSpot, spotValid: placing.spotValid,
   get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst, felling, showReeds: fields.showReeds,
   regrowTallGrass: fields.regrowTallGrass, get saving() { return saving; }, get resting() { return resting; }, get motion() { return motion; },
   get climbing() { return climbing; }
@@ -1207,7 +1206,7 @@ var menus = IA.ActionMenu.create({
   fishTrapSpot: home.fishTrapSpot, placeFishTrap: home.placeFishTrap, collectFishTrap: home.collectFishTrap, repairFishTrap: home.repairFishTrap,
   takeFishTrap: home.takeFishTrap, initAudio: sound.initAudio, ICONS: bag.ICONS, closeOtherDialogs: dialogs.closeOtherDialogs,
   dialogsChanged: dialogs.dialogsChanged, costText, canAfford, equipTool, nearCampfire: crafting.nearCampfire, craftItem: crafting.craftItem,
-  PAN_NEEDED: crafting.PAN_NEEDED, toast: hud.toast, openBuildTab: buildMenu.openBuildTab, partName: building.partName,
+  fuelText: crafting.fuelText, toast: hud.toast, openBuildTab: buildMenu.openBuildTab, partName: building.partName,
   toggleDoor: building.toggleDoor, openPartMenu: building.openPartMenu, rockFaceHere: mining.rockFaceHere, mineRock: mining.mineRock,
   pruneLeft: mining.pruneLeft, pruneBranches: mining.pruneBranches, collect: gathering.collect, isPlantedAppleHole: apples.isPlantedAppleHole,
   plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, appleReserve: apples.appleReserve, shakeAppleTree: apples.shakeAppleTree,

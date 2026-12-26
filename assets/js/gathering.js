@@ -193,12 +193,7 @@
       if (type === "fish" || type === "crab") S.totals.food += 1;
       sfx.pickup();
       bumpChip(type);
-      if (!quiet) {
-        toast(type === "fish" ? "+1 Fisch — frisch gefangen!"
-          : type === "crab" ? "+1 Krebs aufgenommen. Vorsicht, die Scheren!"
-          : type === "starfish" ? "+1 Seestern aufgenommen."
-          : "+1 Muschel aufgenommen.");
-      }
+      if (!quiet) toast(ITEMS[type].got);
       refreshHUD();
       game.saving.saveGame("action");
     }

@@ -88,7 +88,7 @@ test("digging and fishing wire the bait through, with messages", () => {
   /* Colourful worm icon and inventory text. */
   const panel = read("assets/js/inventory-panel.js");
   assert.match(panel, /worm: '<svg[^']*#e86a8a/, "pink segmented worm icon");
-  assert.match(panel, /type === "worm"\) desc = "Auf einer Wiese/);
+  assert.match(Catalogs.items.worm.desc, /^Auf einer Wiese/);
 });
 
 test("inventory tabs take the whole slip, icons keep their colours", () => {

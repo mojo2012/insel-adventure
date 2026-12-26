@@ -944,7 +944,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/` — the things of the game as plain tables: `items.js`,
   `tools.js`, `recipes.js` and `buildings.js` (with the workshops). One line
   is one thing; what the fields mean is explained at the top of each file
-- `assets/js/lang/de.js` — German names and descriptions of these things under
+- `assets/js/lang/de.js` — German names, descriptions and notes of these things under
   the same keys. Another language is another file like it
 - `assets/js/catalogs.js` — `Catalogs`: data and texts put together, which is
   what the rest of the game asks. `tests/catalogs.test.js` finds typing errors,

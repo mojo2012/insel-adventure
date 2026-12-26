@@ -957,8 +957,37 @@
       if (floor != null) chest.box = places.boxes.add({ x: x, z: z, hx: 0.68, hz: 0.44, rot: rotY, y0: floor, y1: floor + 0.8 });
       return chest;
     }
+    /* What the code does for the buildings of data/buildings.js. at: { x, z, rot, y },
+       y only for furniture on a floor. model: made, but not standing there yet (also
+       the preview of a site); build: puts it up; list: all that stand. A new building
+       needs a line here; the workshops bring theirs. */
+    var KINDS = {
+      fire: { model: function (at) { return campfireModel(at.x, at.z); }, build: function (at) { return buildCampfire(at.x, at.z); }, list: function () { return game.campfires; } },
+      mat: furniture(matModel, buildMat, function () { return game.mats; }),
+      bed: furniture(bedModel, buildBed, function () { return game.beds; }),
+      cabinet: storage("cabinet", cabinetModel, buildCabinet),
+      chest: storage("chest", chestModel, buildChest),
+      well: { model: function (at) { return wellModel(at.x, at.z, at.rot); }, build: function (at) { return buildWell(at.x, at.z, at.rot); }, list: function () { return game.wells; } },
+      hut: hut("hut"),
+      house: hut("house")
+    };
+    workshops.KINDS.forEach(function (kind) {
+      KINDS[kind] = { model: function (at) { return workshops.model(kind, at.x, at.z, at.rot); },
+        build: function (at) { return workshops.build(kind, at.x, at.z, at.rot); }, list: function () { return workshops.lists[kind]; } };
+    });
+    function furniture(model, build, list) {
+      return { model: function (at) { return model(at.x, at.z, at.rot, at.y); }, build: function (at) { return build(at.x, at.z, at.rot, at.y); }, list: list };
+    }
+    function storage(kind, model, build) {
+      return { model: function (at) { return model(at.x, at.z, at.rot, null, at.y); }, build: function (at) { return build(at.x, at.z, at.rot, null, at.y); },
+        list: function () { return game.cabinets.filter(function (c) { return c.kind === kind; }); } };
+    }
+    function hut(kind) {
+      return { model: function (at) { return hutModel(at.x, at.z, at.rot, kind); }, build: function (at) { return buildHut(at.x, at.z, at.rot, kind); },
+        list: function () { return game.huts.filter(function (h) { return h.kind === kind; }); } };
+    }
     return {
-      raise, campfireModel, buildCampfire, hutModel, buildHut, hutInside, playerInHut, hutGroundAt, standingHeight, collideHutWalls, matModel,
+      KINDS, raise, campfireModel, buildCampfire, hutModel, buildHut, hutInside, playerInHut, hutGroundAt, standingHeight, collideHutWalls, matModel,
       buildMat, bedModel, buildBed, wellModel, buildWell, nearSea, craftContext, buildFishTrap, refreshFishTrapVisual, updateFishTraps, nearFishTrap,
       fishTrapSpot, placeFishTrap, collectFishTrap, repairFishTrap, takeFishTrap, cabinetModel, buildCabinet, chestModel, buildChest
     };

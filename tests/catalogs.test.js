@@ -10,13 +10,13 @@ const { Catalogs, GameData, Languages, ItemCatalog } = IA;
 const { items, tools, recipes, buildings, workshops } = Catalogs;
 
 const ALLOWED = {
-  items: ["category", "give", "respawn", "food", "treeFruit", "hidden", "rare", "poisonous", "single"],
+  items: ["category", "give", "respawn", "food", "treeFruit", "hidden", "rare", "poisonous", "single", "use", "craft"],
   tools: ["cost", "craftTime", "found"],
-  recipes: ["cost", "altCost", "fuel", "yield", "bonus", "craftTime", "requiresItem", "dish", "requiresFire", "requiresSea",
+  recipes: ["cost", "altCost", "fuel", "yield", "bonus", "craftTime", "requiresItem", "leadsTo", "dish", "requiresFire", "requiresSea",
     ...Object.keys(workshops).map((place) => "requires" + place[0].toUpperCase() + place.slice(1))],
-  buildings: ["cost", "buildTime", "clear", "hammer", "shovel", "old"]
+  buildings: ["cost", "buildTime", "clear", "hammer", "shovel", "old", "page", "distance", "radius", "floor"]
 };
-const TEXTS = { items: ["label", "plural", "verb"], tools: ["label", "desc"], recipes: ["label", "desc"], buildings: ["label", "one", "built", "desc"] };
+const TEXTS = { items: ["label", "plural", "verb", "desc"], tools: ["label", "desc"], recipes: ["label", "desc", "made", "finished"], buildings: ["label", "one", "built", "desc", "finished"] };
 
 function checkCost(cost, where) {
   for (const [type, count] of Object.entries(cost)) {
@@ -34,6 +34,7 @@ for (const table of Object.keys(ALLOWED)) {
       assert.deepEqual(Object.keys(language[table]).sort(), Object.keys(GameData[table]).sort(), `${name}.${table}`);
       for (const [key, texts] of Object.entries(language[table])) {
         for (const field of TEXTS[table]) assert.ok(texts[field], `${name}.${table}.${key} has no "${field}"`);
+        for (const field of Object.keys(texts)) assert.ok(!ALLOWED[table].includes(field), `${name}.${table}.${key}: "${field}" is a field of the data`);
       }
     }
   });
@@ -41,7 +42,7 @@ for (const table of Object.keys(ALLOWED)) {
 
 test("everything is made of things that exist", () => {
   for (const [key, tool] of Object.entries(tools)) { checkCost(tool.cost, "tools." + key); assert.ok(tool.craftTime > 0, key); }
-  for (const [key, building] of Object.entries(buildings)) { checkCost(building.cost, "buildings." + key); assert.ok(building.buildTime > 0 && building.clear > 0, key); }
+  for (const [key, building] of Object.entries(buildings)) { checkCost(building.cost, "buildings." + key); assert.ok(building.buildTime > 0 && building.clear > 0 && building.radius > 0, key); }
   for (const [key, recipe] of Object.entries(recipes)) {
     assert.ok(items[key], `recipes.${key} makes an item that does not exist`);
     checkCost(recipe.cost, "recipes." + key);
@@ -50,6 +51,7 @@ test("everything is made of things that exist", () => {
     for (const fuel of recipe.fuel || []) assert.ok(items[fuel], `recipes.${key}: fuel "${fuel}"`);
     for (const fuel of Object.keys(recipe.bonus || {})) assert.ok(recipe.fuel.includes(fuel), `recipes.${key}: bonus "${fuel}"`);
     if (recipe.requiresItem) assert.ok(items[recipe.requiresItem], `recipes.${key}: requiresItem "${recipe.requiresItem}"`);
+    if (recipe.leadsTo) assert.ok(recipes[recipe.leadsTo] && recipe.tooFew, `recipes.${key}: leadsTo "${recipe.leadsTo}"`);
     assert.ok(recipe.craftTime > 0, key);
   }
   for (const [key, place] of Object.entries(workshops)) {
@@ -67,6 +69,35 @@ test("items are complete: tab of the inventory, food and its texts", () => {
   }
   const food = Object.keys(items).filter((key) => items[key].food);
   assert.deepEqual([...Catalogs.eatOrder].sort(), food.sort(), "eatOrder names every food once");
+});
+
+test("what a button of the inventory offers has its word", () => {
+  for (const [key, item] of Object.entries(items)) {
+    if (item.craft) assert.ok(recipes[key] || key === "sleepMat", `items.${key}: craft without a recipe`);
+    for (const language of Object.values(Languages)) {
+      if (GameData.items[key].use) assert.ok(language.items[key].useText, `items.${key} has no text "useText"`);
+      if (GameData.items[key].craft) assert.ok(language.items[key].makeText, `items.${key} has no text "makeText"`);
+    }
+  }
+});
+
+test("every place and borrowed item can say what is missing", () => {
+  const asked = ["fire", "sea", ...Object.keys(workshops)];
+  for (const language of Object.values(Languages)) {
+    for (const place of asked) for (const field of ["missing", "need", "wait"]) assert.ok(language.places[place][field], `places.${place}.${field}`);
+    for (const recipe of Object.values(recipes)) {
+      if (recipe.requiresItem) for (const field of ["missing", "need", "wait"]) assert.ok(language.items[recipe.requiresItem][field], recipe.requiresItem + "." + field);
+    }
+    for (const recipe of Object.keys(recipes).filter((key) => Object.values(workshops).some((place) => place.makes.includes(key)))) {
+      assert.ok(language.recipes[recipe].title, `recipes.${recipe} has no "title" for the choice menu`);
+    }
+  }
+});
+
+test("texts ask only for what the game fills in", () => {
+  const known = ["name", "count", "fuel", "cost", "hunger", "yield"];
+  for (const [, name] of JSON.stringify(Languages).matchAll(/\{(\w+)\}/g)) assert.ok(known.includes(name), name);
+  assert.equal(IA.fillText("{count} {name}, {other}", { count: 2, name: "Seil" }), "2 Seil, {other}");
 });
 
 test("dishes are eaten and have their words", () => {

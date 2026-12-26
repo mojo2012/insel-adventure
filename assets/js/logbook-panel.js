@@ -8,8 +8,9 @@
 
   function create(game) {
     var {
-      boundCode, places, SIGHTS, S, workshops, parts, storagesOf, BUILDINGS, initAudio, ICONS, closeOtherDialogs, dialogsChanged, toggleInventory
+      boundCode, places, SIGHTS, S, home, parts, BUILDINGS, TOOLS, initAudio, ICONS, closeOtherDialogs, dialogsChanged, toggleInventory
     } = game;
+    var RECIPES = InselAdventure.Catalogs.recipes;
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Logbook =================
@@ -38,38 +39,22 @@
         if (places.log.has(f.id)) recordDiscovery("find", f.id, f.title, day);
       });
       if (S.vessel.owned) recordDiscovery("recipe", "vessel", "Trinkgefäß gebastelt", day);
-      if (S.tools.rod) recordDiscovery("recipe", "rod", "Angel hergestellt", day);
-      if (S.tools.knife) recordDiscovery("recipe", "knife", "Messer hergestellt", day);
-      if ((S.inv.clayPot || 0) > 0) recordDiscovery("recipe", "clayPot", "Tongefäß geformt", day);
-      if ((S.inv.birchGlue || 0) > 0 || (S.inv.torch || 0) > 0) {
-        recordDiscovery("recipe", "birchGlue", "Birkenkleber ausgeschmolzen", day);
-      }
-      if ((S.inv.torch || 0) > 0) recordDiscovery("recipe", "torch", "Fackeln hergestellt", day);
-      if (game.campfires.length) recordDiscovery("milestone", "fire", "Erstes Lagerfeuer gebaut", day);
-      if (game.mats.length || (S.inv.sleepMat || 0) > 0) recordDiscovery("milestone", "mat", "Schilfmatte gebunden", day);
-      if (game.beds.length) recordDiscovery("milestone", "bed", "Bett gebaut", day);
-      if (storagesOf("cabinet").length) recordDiscovery("milestone", "cabinet", "Schrank gebaut", day);
-      if (storagesOf("chest").length) recordDiscovery("milestone", "chest", "Kiste gebaut", day);
-      if (game.huts.some(function (h) { return h.kind === "hut"; })) recordDiscovery("milestone", "hut", "Hütte gebaut", day);
-      if (game.huts.some(function (h) { return h.kind === "house"; })) recordDiscovery("milestone", "house", "Haus gebaut", day);
-      if (parts.hasRoof()) recordDiscovery("milestone", "ownHouse", "Eigenes Haus gebaut", day);
-      if (game.wells.length) recordDiscovery("milestone", "well", BUILDINGS.well.built, day);
-      workshops.each(function (place, kind, key) { recordDiscovery("milestone", key, BUILDINGS[key].built, day); });
-      if ((S.inv.brick || 0) > 0) recordDiscovery("recipe", "brick", "Ziegel gebrannt", day);
-      InselAdventure.CookRules.TYPES.forEach(function (type) {
-        if ((S.inv[type] || 0) > 0) recordDiscovery("recipe", type, InselAdventure.Catalogs.recipes[type].made, day);
+      Object.keys(TOOLS).forEach(function (type) {
+        if (S.tools[type] && TOOLS[type].made) recordDiscovery("recipe", type, TOOLS[type].made, day);
       });
-      if ((S.inv.smokedFish || 0) > 0) recordDiscovery("recipe", "smokedFish", "Fisch geräuchert", day);
-      if ((S.inv.smokedMeat || 0) > 0) recordDiscovery("recipe", "smokedMeat", "Fleisch geräuchert", day);
-      if ((S.inv.smokedCrab || 0) > 0) recordDiscovery("recipe", "smokedCrab", "Krebs geräuchert", day);
+      /* What stays hidden until it is found can only have been made; the rest
+         is also in the kit everybody starts with. */
+      Object.keys(RECIPES).forEach(function (type) {
+        if (S.inv[type] > 0 && (InselAdventure.Catalogs.items[type].hidden || ["clayPot", "birchGlue", "torch"].indexOf(type) >= 0)) {
+          recordDiscovery("recipe", type, RECIPES[type].made, day);
+        }
+      });
+      if (S.inv.torch > 0) recordDiscovery("recipe", "birchGlue", RECIPES.birchGlue.made, day);
+      Object.keys(BUILDINGS).forEach(function (key) {
+        if (home.KINDS[key].list().length || key === "mat" && S.inv.sleepMat > 0) recordDiscovery("milestone", key, BUILDINGS[key].built, day);
+      });
+      if (parts.hasRoof()) recordDiscovery("milestone", "ownHouse", "Eigenes Haus gebaut", day);
       if (game.fishTraps.length) recordDiscovery("milestone", "fishTrap", "Fischreuse ausgelegt", day);
-      if ((S.inv.salt || 0) > 0) recordDiscovery("recipe", "salt", "Salz gesiedet", day);
-      if ((S.inv.saltedFish || 0) > 0) recordDiscovery("recipe", "saltedFish", "Fisch gesalzen", day);
-      if ((S.inv.saltedMeat || 0) > 0) recordDiscovery("recipe", "saltedMeat", "Fleisch gesalzen", day);
-      if ((S.inv.charcoal || 0) > 0) recordDiscovery("recipe", "charcoal", "Holzkohle geköhlert", day);
-      if ((S.inv.ironBar || 0) > 0) recordDiscovery("recipe", "ironBar", "Eisenbarren geschmolzen", day);
-      if ((S.inv.copperBar || 0) > 0) recordDiscovery("recipe", "copperBar", "Kupferbarren geschmolzen", day);
-      if ((S.inv.metalParts || 0) > 0) recordDiscovery("recipe", "metalParts", "Metallteile geschmiedet", day);
       if (S.day > 1) recordDiscovery("milestone", "night", "Erste Nacht überlebt", day);
     }
     function toggleLogbook(force) {

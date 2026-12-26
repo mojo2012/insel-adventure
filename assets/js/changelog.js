@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Wartende Arbeiten sagen das Richtige",
+      text: "Räucherfisch, Salz und die Pfanne warteten in der Liste links angeblich „am Lagerfeuer“, auch wenn du dafür zum Räucherofen, zur Salzpfanne oder zur Schmiede musstest. Jetzt steht dort der richtige Ort, und bei Ziegeln nennt das Baubuch auch Holz als Brennstoff. Kosten sind außerdem richtig gebeugt: „2 Steine“ und „1 Ast“ statt „2 Stein“ und „1 Äste“." },
     { tag: "Behoben", title: "Der Sonnentempel ist massiv",
       text: "Die Stufenpyramide war innen hohl: Hinter fehlenden Blöcken und neben der großen Treppe schaute man in einen leeren Raum, obwohl man oben auf den Terrassen ganz normal stehen konnte. Jetzt ist jede Stufe mit Stein gefüllt, auch unter dem Fuß der Treppe — massiv, wie es sich für den Sonnentempel gehört. Halle und Kammer oben bleiben, wie sie waren." },
     { tag: "Behoben", title: "In der Lava stehen geht nicht mehr",

@@ -6,7 +6,8 @@
  * cost: items by key; altCost: may be paid instead; fuel: one piece of the first of
  * these carried; yield: pieces per batch (1); bonus: more pieces with this fuel;
  * craftTime: seconds; requiresFire, requiresFurnace, ...: must stand there;
- * requiresItem: needed, but not used up; dish: cooked food with its own logbook line.
+ * requiresItem: needed, but not used up; leadsTo: the recipe it is meant for; dish: cooked food
+ * for the menu at the fire.
  */
 (function (global) {
   "use strict";
@@ -50,7 +51,7 @@
     salt: { cost: {}, fuel: ["wood", "charcoal"], requiresSaltPan: true, requiresSea: true, craftTime: 14, yield: 2 },
     saltedFish: { cost: { fish: 2, salt: 1 }, craftTime: 4, yield: 2 },
     saltedMeat: { cost: { meat: 2, salt: 1 }, craftTime: 4, yield: 2 },
-    flour: { cost: { grain: 3 }, craftTime: 3 },
+    flour: { cost: { grain: 3 }, craftTime: 3, leadsTo: "bread" },
     roast: { cost: { meat: 1 }, craftTime: 6, requiresFire: true, dish: true },
     /* Grilled on a stick over the fire, one piece at a time. */
     grilledFish: { cost: { fish: 1 }, craftTime: 6, requiresFire: true, dish: true },

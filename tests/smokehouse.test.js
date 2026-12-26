@@ -95,12 +95,12 @@ test("smokehouse heat persists like the furnace", () => {
 test("smokehouse is wired into the game: build, smoke, eat, help", () => {
   const app = require("./app-source.js").appSource;
   assert.match(app, /kind: "smokehouse"/, "E prompt at the smokehouse");
-  assert.match(app, /Fisch geräuchert/, "logbook recipe");
+  assert.equal(Catalogs.recipes.smokedFish.made, "Fisch geräuchert", "logbook recipe");
   assert.match(app, /smokehouse: '<svg/, "smokehouse icon");
   for (const type of ["smokedFish", "smokedMeat", "smokedCrab"]) {
     assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
   }
-  assert.match(app, /"smokedFish", "smokedMeat", "smokedCrab"/, "smoked food is edible");
+  for (const type of Object.keys(SmokeRules.RAW)) assert.ok(Catalogs.items[type].food, "smoked food is edible");
   const html = read("index.html");
   assert.match(html, /Räucherofen/, "help mentions the smokehouse");
   assert.match(html, /Räucherkammer/, "help mentions the smoking chamber");

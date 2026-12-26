@@ -85,8 +85,7 @@ test("charcoal is the hotter furnace fuel", () => {
     { inv: { clay: 2, charcoal: 1 }, nearFurnace: true });
   assert.equal(opt.fuel, "charcoal");
   assert.deepEqual(opt.cost, { clay: 2, charcoal: 1 });
-  const app = require("./app-source.js").appSource;
-  assert.match(app, /job\.type === "brick" && job\.cost\.charcoal\) made \+= 1/,
+  assert.equal(BirchRules.yieldOf(Catalogs.recipes.brick, "charcoal"), BirchRules.yieldOf(Catalogs.recipes.brick, "wood") + 1,
     "charcoal firing yields one extra brick");
 });
 
