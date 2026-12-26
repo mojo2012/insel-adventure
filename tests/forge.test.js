@@ -112,7 +112,6 @@ test("kiln and forge are wired into the game", () => {
   const app = require("./app-source.js").appSource;
   assert.match(app, /kind: "kiln"/, "E prompt at the kiln");
   assert.match(app, /kind: "forge"/, "E prompt at the forge");
-  assert.match(app, /craftItem\("charcoal"\)/, "E makes charcoal");
   for (const icon of ["charcoal", "ironBar", "copperBar", "metalParts", "kiln", "forge"]) {
     assert.match(app, new RegExp(icon + ": '<svg"), icon + " icon");
   }

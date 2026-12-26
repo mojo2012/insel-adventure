@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      terrain, S, parts, sfx, closeOtherDialogs, dialogsChanged, refreshRail, crafting, buildMenu, stopPlacing, hunting, findOpen, interact
+      terrain, S, parts, sfx, closeOtherDialogs, dialogsChanged, refreshRail, crafting, buildMenu, stopPlacing, hunting, findOpen
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -25,10 +25,10 @@
     var playerAction = null;
     /* A click works from where the player stands; E steps up to the target. */
     var stay = false;
-    /** interact() for one press; source "mouse" never moves the player. */
+    /** One press of E; source "mouse" never moves the player. */
     function act(source) {
       stay = source === "mouse";
-      try { interact(source); } finally { stay = false; }
+      try { game.actions.interact(source); } finally { stay = false; }
     }
     function beginAction(type, target, onImpact) {
       if (MOVES[type].upper) {

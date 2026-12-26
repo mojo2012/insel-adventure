@@ -1088,7 +1088,7 @@ var placing = IA.BuildPlacing.create({
 var work = IA.WorkMoves.create({
   terrain, S, parts, sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
   refreshRail: logbook.refreshRail, crafting, buildMenu, stopPlacing: building.stopPlacing, hunting, findOpen: finds.findOpen,
-  get storage() { return storage; }, get menus() { return menus; }, interact, get input() { return input; }, get resting() { return resting; },
+  get storage() { return storage; }, get menus() { return menus; }, get actions() { return actions; }, get input() { return input; }, get resting() { return resting; },
   get prompt() { return prompt; }, get movement() { return movement; }, get climbing() { return climbing; }
 });
 var storage = IA.StoragePanel.create({
@@ -1226,120 +1226,11 @@ var sleeping = IA.Sleeping.create({
   get climbing() { return climbing; }
 });
 
-function interact(source) {
-  if (S.mode !== "playing" || S.sleeping || S.skid) return;
-  if (menus.choiceMenuOpen()) { menus.closeChoiceMenu(); return; }
-  if (storage.openCabinet) { storage.closeStorage(); return; }
-  if (S.resting) { resting.standUp(); return; }
-  if (climbing.climb) {
-    if (climbing.climb.pick || climbing.climb.done) return;
-    /* On a fruit tree E only ever means the fruit, never sliding down. */
-    if (climbing.climb.tree && climbing.climb.tree.type === "palm") climbing.harvestPalmNuts();
-    else if (climbing.climb.tree && climbing.climb.tree.type === "apple") climbing.harvestTreeApples();
-    else if (climbing.climb.surface.tree || climbing.climb.surface.ladder) climbing.climb.slide = !climbing.climb.slide;
-    else if (!climbing.climb.fall) climbing.letGo("");
-    return;
-  }
-  if (work.actionBusy()) return;
-  var act = S.nearAction;
-  if (!act) {
-    /* Ground work carries its kind, so holding E can repeat it. */
-    if (S.tools.equipped === "shovel" && S.tools.shovel) {
-      if (pits.shovelMode) pits.digTrench(); else pits.digHole();
-      if (work.playerAction) work.playerAction.kind = pits.shovelMode ? "trench" : "dig";
-    }
-    else if (S.tools.equipped === "rod" && S.tools.rod) angling.startCast();
-    else if (S.tools.equipped === "bow" && S.tools.bow) hunting.startBowDraw(source || "key");
-    else if (S.tools.equipped === "spear" && S.tools.spear && !hunting.thrownSpear) hunting.throwSpear(source || "key");
-    else if (S.tools.equipped === "trowel" && S.tools.trowel) {
-      gathering.trowelDig();
-      if (work.playerAction) work.playerAction.kind = "trowelDig";
-    }
-    else if (fields.tallGrassAhead()) {
-      fields.cutTallGrass(fields.tallGrassAhead());
-      if (work.playerAction) work.playerAction.kind = "cutGrass";
-    }
-    else if (S.tools.equipped !== "hand" && S.tools[S.tools.equipped] && !S.swimming) {
-      /* No valid target in the sector: the tool swings into empty
-         air, forward - towards the aim with the mouse, along the
-         facing otherwise. It never reaches behind the player. */
-      var heading = aiming.controlHeading();
-      S.face = heading;
-      work.beginAction("swing", { x: S.px + Math.sin(heading) * 1.2,
-        z: S.pz + Math.cos(heading) * 1.2, r: 0.3, stay: true }, null);
-      if (work.playerAction) work.playerAction.kind = "emptySwing";
-      sound.noiseBurst(0.10, 900, 0.05);
-    }
-    return;
-  }
-  if (act.kind === "place") building.placePart();
-  else if (act.kind === "site") placing.tryBuild(building.siting);
-  else if (act.kind === "door") building.toggleDoor(act.door);
-  else if (act.kind === "part") building.openPartMenu(act.hit);
-  else if (act.kind === "cart") mineCart.enter();
-  else if (act.kind === "find") finds.takeFind(act.find);
-  else if (act.kind === "seaPickup") gathering.pickupSea(act.pickup);
-  else if (act.kind === "foragePickup") gathering.pickupForage(act.pickup);
-  else if (act.kind === "cast") angling.startCast();
-  else if (act.kind === "reel") angling.reelIn();
-  else if (act.kind === "diveSearch") angling.diveSearch();
-  else if (act.kind === "cabinet") storage.openStorage(act.cabinet);
-  else if (act.kind === "smash") felling.smashBoulder(act.boulder);
-  else if (act.kind === "smashStonePile") gathering.smashStonePile(act.node);
-  else if (act.kind === "mine") mining.mineRock(act.face);
-  else if (act.kind === "shoot") hunting.startBowDraw(source || "key");
-  else if (act.kind === "retrieveArrow") hunting.retrieveArrow(act.arrow);
-  else if (act.kind === "throwSpear") hunting.throwSpear(source || "key");
-  else if (act.kind === "thrustSpear") hunting.thrustSpear(act.animal);
-  else if (act.kind === "butcher") hunting.butcher(act.animal);
-  else if (act.kind === "retrieveSpear") hunting.retrieveSpear();
-  else if (act.kind === "cutGrass") fields.cutTallGrass(act.spot);
-  else if (act.kind === "prune") mining.pruneBranches(act.tree);
-  else if (act.kind === "trowelDig") gathering.trowelDig();
-  else if (act.kind === "equipHammer") equipTool("hammer", true);
-  else if (act.kind === "sleep") sleeping.openSleepMenu(act.spot);
-  else if (act.kind === "collect") gathering.collect(act.node);
-  else if (act.kind === "shakeApples") apples.shakeAppleTree(act.tree);
-  else if (act.kind === "fallenApple") apples.pickupFallenApple(act.apple);
-  else if (act.kind === "chop") treeWork.chopTree(act.tree);
-  else if (act.kind === "giantInfo") treeWork.giantReject(act.tree);
-  else if (act.kind === "cutBark") treeWork.cutBark(act.tree);
-  else if (act.kind === "cutReed") gathering.cutReedWith(act.clump, S.tools.equipped);
-  else if (act.kind === "till") fields.tillField(act.spot);
-  else if (act.kind === "sow") fields.sowField(act.spot);
-  else if (act.kind === "reap") fields.reapGrain();
-  else if (act.kind === "catchFrog") gathering.catchFrog(act.frog);
-  else if (act.kind === "catchButterfly") gathering.catchButterfly(act);
-  else if (act.kind === "equipNet") equipTool("net", true);
-  else if (act.kind === "equipScythe") equipTool("scythe", true);
-  else if (act.kind === "equipKnife") equipTool("knife", true);
-  else if (act.kind === "craftKnife") buildMenu.openBuildTab("tools");
-  else if (act.kind === "glue") buildMenu.openBuildTab("supplies");
-  else if (act.kind === "furnace") crafting.craftItem("brick");
-  else if (act.kind === "kiln") crafting.craftItem("charcoal");
-  else if (act.kind === "forge") buildMenu.openBuildTab("supplies");
-  else if (act.kind === "smokehouse") buildMenu.openBuildTab("supplies");
-  else if (act.kind === "saltPan") crafting.craftItem("salt");
-  else if (act.kind === "fishTrap") home.collectFishTrap(act.trap);
-  else if (act.kind === "placeFishTrap") home.placeFishTrap();
-  else if (act.kind === "bake") crafting.craftItem(act.meal || "bread");
-  else if (act.kind === "cutUp") felling.cutWindfall(act.windfall);
-  else if (act.kind === "equipSaw") equipTool("saw", true);
-  else if (act.kind === "pitMenu") menus.openPitMenu(act.hole);
-  else if (act.kind === "harvest") pits.harvestHole(act.hole);
-  else if (act.kind === "dig") pits.digHole();
-  else if (act.kind === "trench") pits.digTrench();
-  else if (act.kind === "drink") drinking.drinkDirect(act.src);
-  else if (act.kind === "saltDrink") drinking.saltWaterHint();
-  else if (act.kind === "fill") drinking.fillVessel(act.src);
-  else if (act.kind === "stand") resting.standUp();
-  else if (act.kind === "equipAxe") equipTool("axe", true);
-  else if (act.kind === "craftAxe") { work.toggleBuild(true); }
-  else if (act.kind === "climb") climbing.startClimb(act.spot);
-  else if (act.kind === "choose") menus.openActionMenu();
-  else if (act.kind === "info") hud.toast(act.info);
-  if (work.playerAction && !work.playerAction.kind) work.playerAction.kind = act.kind;
-}
+var actions = IA.PlayerActions.create({
+  S, controlHeading: aiming.controlHeading, noiseBurst: sound.noiseBurst, toast: hud.toast, equipTool, crafting, buildMenu, building, placing,
+  hunting, gathering, apples, finds, angling, mining, storage, felling, fields, treeWork, pits, home, menus, sleeping, work,
+  get mineCart() { return mineCart; }, get drinking() { return drinking; }, get resting() { return resting; }, get climbing() { return climbing; }
+});
 
 function endStatsHtml() {
   var mins = Math.floor(S.playTime / 60), secs = Math.floor(S.playTime % 60);
@@ -1677,7 +1568,7 @@ var input = IA.PlayerInput.create({
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,
   get menuChoices() { return menus.menuChoices; }, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
-  closeChoiceMenu: menus.closeChoiceMenu, interact, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
+  closeChoiceMenu: menus.closeChoiceMenu, interact: actions.interact, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
   openRestartDialog: restart.openRestartDialog, closeRestartDialog: restart.closeRestartDialog, get camDist() { return camDist; },
   set camDist(value) { camDist = value; }, vesselAction: (...args) => drinking.vesselAction(...args),
   toggleRest: (...args) => resting.toggleRest(...args), standUp: (...args) => resting.standUp(...args), get climbing() { return climbing; },
@@ -2411,7 +2302,7 @@ window.InselAdventureGame = {
   get fishing() { return angling.fishing; },
   castRod: angling.startCast,
   reelRod: angling.reelIn,
-  interact: interact,
+  interact: actions.interact,
   toggleBuild: work.toggleBuild,
   toggleInventory: dialogs.toggleInventory,
   toggleLogbook: logbook.toggleLogbook

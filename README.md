@@ -1364,6 +1364,8 @@ Three.js dependency and can be tested in Node.
   and soft ground under the feet
 - `assets/js/tree-work.js` — `TreeWork`: chopping, sawing, bark, regrowth and
   the sleeping mat
+- `assets/js/player-actions.js` — `PlayerActions`: what E does, one line per kind
+  of prompt (`ACTIONS`) and per tool with nothing in front (`TOOL_USES`).
 - `assets/js/sleeping.js` — `Sleeping`: where and how long to sleep, and what
   the world does meanwhile
 - `assets/js/restart-dialog.js` — `RestartDialog`: the question before a new

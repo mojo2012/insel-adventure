@@ -5,8 +5,8 @@
 - [ ] Extend the tests in `tests/` (run `node --test`) and move game rules
       still in `game-app.js`, such as the win condition, into `core.js`.
 - [ ] Break up the longest functions left: `actionsHere` (action-menu.js, the G
-      menu) and `resetGame` and `interact` in `game-app.js`, which is now only
-      the wiring and the main loop.
+      menu) and `resetGame` in `game-app.js`, which is now only the wiring and
+      the main loop.
 
 ## Multilingual UI
 

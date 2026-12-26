@@ -20,7 +20,7 @@ function setup(interact) {
     crafting: {}, buildMenu: {}, stopPlacing() {},
     hunting: { bowDrawing: () => false },
     findOpen: () => false,
-    interact: interact || (() => {}),
+    actions: { interact: interact || (() => {}) },
     resting: { endResting() {} },
     input: null,
     movement: { movePlayer: (x, z) => ({ x, z }) },
