@@ -214,3 +214,13 @@ test("on a vine rock the vines hold outright and the bare side varies", () => {
   const high = new TowerSurface(r, Math.PI, 10, flat);
   assert.ok(high.wallRise() < vines.wallRise());
 });
+
+test("a tumble ends where something holds, not while it goes on down", () => {
+  const { ClimbRules: rules } = globalThis.InselAdventure.Climbing;
+  const falling = { low: 50, held: 0 };
+  for (let i = 0; i < 600; i++) assert.equal(rules.caught(falling, 50 - i / 60 * 2, 1 / 60), false, "still going down");
+  const gully = { low: 50, held: 0 };
+  let steps = 0;
+  while (!rules.caught(gully, 50 + 0.2 * Math.sin(steps), 1 / 60) && steps < 600) steps++;
+  assert.ok(steps > 30 && steps < 60, "caught after " + steps + " steps");
+});
