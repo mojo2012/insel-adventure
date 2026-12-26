@@ -168,7 +168,7 @@
     var stance = new InselAdventure.Stance();
     /** 1 crouches, 2 lies down; the same again gets up. */
     function lowerStance(want) {
-      if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.swimming || !S.grounded) return;
+      if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid || S.swimming || !S.grounded) return;
       if (S.resting) { standUp(); return; }
       if (stance.want === want) { getUp(); return; }
       if (S.waterDepth > (want === 2 ? 0.25 : 0.6)) { toast("Dafür ist das Wasser hier zu tief."); return; }
@@ -197,7 +197,7 @@
 
     function jump() {
       if (typeof bowAim !== "undefined") cancelBowDraw(true);
-      if (game.climbing.climb) return;
+      if (game.climbing.climb || S.skid) return;
       if (S.resting) { standUp(); return; }
       if (S.mode !== "playing" || S.sleeping) return;
       if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface

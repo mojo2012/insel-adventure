@@ -19,7 +19,7 @@
     }
     /** Unroll a mat from the inventory right in front of the player. */
     function layMat() {
-      if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.swimming || !(S.inv.sleepMat > 0)) return;
+      if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid || S.swimming || !(S.inv.sleepMat > 0)) return;
       var spot = floorSpot("mat") || { x: S.px + Math.sin(S.face) * 2.1, z: S.pz + Math.cos(S.face) * 2.1 };
       if (!spotValid(spot, "mat")) {
         toast("Hier ist kein Platz für die Matte — suche dir eine freie, ebene Stelle an Land.");

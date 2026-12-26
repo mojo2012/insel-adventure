@@ -219,7 +219,7 @@
       var safe = terrain.findSafePosition(d.px, d.pz);
       S.px = safe.x; S.pz = safe.z;
       S.py = groundH(S.px, S.pz); S.vy = 0; S.grounded = true;
-      game.climbing.climb = game.climbing.fallFrom = null;
+      game.climbing.climb = game.climbing.fallFrom = S.skid = null;
       /* Saved inside a cave, on a deck or on top of a rock: stay there. */
       if (sameWorld && isFinite(d.py) && (places.floorAt(d.px, d.pz, d.py + 0.2) !== null || raisedFloorAt(d.px, d.pz, d.py + 0.2) !== null)) {
         S.px = d.px; S.pz = d.pz;

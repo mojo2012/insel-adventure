@@ -1,0 +1,166 @@
+/**
+ * Insel Adventure - the player on steep ground: braking, sliding, tumbling.
+ *
+ * S.skid tells what the body does: null (on the feet), "slide", "tumble" or
+ * "up" (getting back on the feet). Until it is null again the keys move nobody.
+ * The rules are in downhill.js, the movements of the figure in player-animation.js.
+ */
+(function (global) {
+  "use strict";
+
+  var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+
+  function create(game) {
+    var {
+      S, terrain, groundH, groundSkin, softGround, collisionGrid, forestStreamer, home, movePlayer, waterDepthAt, noiseBurst, sfx, toast,
+      refreshHUD, chipBurst, input, hunting
+    } = game;
+    var rules = InselAdventure.Downhill, clamp = InselAdventure.MathUtils.clamp;
+
+    var v = { x: 0, z: 0 }, lost = 0, brake = 0, inAir = false, slow = 0, wait = 0, sound = 0, unsaid = 0, hitAgain = 0, fatal = "", soft = {};
+    var DUST = { grass: 0x6d7a44, forest: 0x5a4a34, sand: 0xd9c79a, mud: 0x4a3a2a, snow: 0xf2f6f8, earth: 0x6b543c, gravel: 0x9b9184, rock: 0x8c877e };
+
+    /** Height gained per metre from the player along a direction, over a length. */
+    function rise(dx, dz, way) { return (groundH(S.px + dx * way, S.pz + dz * way) - groundH(S.px, S.pz)) / way; }
+    /** Uphill vector at the feet, over the size of a body rather than a point. */
+    function slopeHere() {
+      var w = 0.9, x = (groundH(S.px + w, S.pz) - groundH(S.px - w, S.pz)) / (2 * w), z = (groundH(S.px, S.pz + w) - groundH(S.px, S.pz - w)) / (2 * w);
+      return { x: x, z: z, slope: Math.hypot(x, z) };
+    }
+    function kindHere() {
+      var h = groundH(S.px, S.pz), skin = groundSkin(S.px, S.pz), kind = InselAdventure.SoftGround.kind(softGround.at(S.px, S.pz, soft));
+      return rules.groundKind({
+        stone: S.onStone || S.onCrag, soft: kind && kind.id, snow: InselAdventure.Tracks.snowShare(skin, h),
+        meadow: skin[3], grit: skin[4], forest: skin[5], height: h, slope: terrain.slopeAt(S.px, S.pz)
+      });
+    }
+    /**
+     * Called while walking. dx, dz: direction, speed: wanted speed, onFloor: on
+     * something built or in a cave. Returns the pace this way down allows.
+     */
+    function watch(dt, dx, dz, speed, sprint, onFloor) {
+      if (unsaid > 0) unsaid -= dt;
+      if (S.swimming || S.waterDepth > 0.4 || onFloor) { rest(dt); return 1; }
+      /* Steep right here and further on: a ditch or a step is no slope. */
+      var steep = -Math.max(rise(dx, dz, 1), rise(dx, dz, 2.4));
+      brake += (rules.braking(steep) * Math.min(1, speed / 2) - brake) * (1 - Math.exp(-dt * 8));
+      if (!S.grounded) { inAir = true; return 1; }
+      var paced = rules.pace(steep, sprint);
+      if (input.stance.low > 0.5) paced = 1;
+      if (steep <= rules.STEEP) { inAir = false; lost = Math.max(0, lost - dt * 0.9); return paced; }
+      /* Landing on a slope costs balance at once. */
+      if (inAir) { inAir = false; lost = Math.min(1, lost + 0.5 * Math.min(1, steep)); }
+      var going = speed * paced;
+      lost = rules.lose(lost, going, rules.safeSpeed(steep, rules.gripOf(kindHere(), game.weatherNow.wet)), dt);
+      if (lost > 0.45 && !S.announced.steep) {
+        S.announced.steep = true;
+        toast("Zu schnell für diesen Hang! Bremse ab, sonst rutschst du aus.");
+      }
+      if (lost >= 1) slip(dx * going * 0.8, dz * going * 0.8, steep);
+      return paced;
+    }
+    /** Standing still, in the water or on a floor the balance comes back. */
+    function rest(dt) {
+      lost = Math.max(0, lost - dt * 1.5); brake += -brake * (1 - Math.exp(-dt * 8)); inAir = false;
+    }
+    /** The feet go away; vx, vz: speed of the body. */
+    function slip(vx, vz, steep) {
+      v.x = vx; v.z = vz; lost = 0; slow = 0; hitAgain = 0;
+      if (hunting) hunting.cancelAim(true);
+      game.angling.endFishing();
+      game.playerAction = null;
+      InselAdventure.HoldAction.stop(game.holdState);
+      input.stance.reset();
+      S.pulled = true;   // nothing is grabbed on the way
+      S.skid = Math.hypot(vx, vz) > rules.tumbleSpeed(steep) ? "tumble" : "slide";
+      noiseBurst(0.18, 700, 0.22);
+      if (unsaid <= 0) toast(S.skid === "slide" ? "Ausgerutscht! Du rutschst den Hang hinunter." : "Gestürzt! Du überschlägst dich den Hang hinunter.");
+      unsaid = 20;
+      refreshHUD();
+    }
+    function hurt(amount, why) {
+      if (amount <= 0) return;
+      S.health = clamp(S.health - amount, 0, 100);
+      if (S.health <= 0) fatal = why;
+    }
+    /** What stands in the way, by name. */
+    function obstacle() {
+      var name = null, nearest = 0.8;
+      collisionGrid.near(S.px, S.pz, function (c) {
+        var d = c.soft ? Infinity : InselAdventure.CollisionGrid.distance(c, S.px, S.pz);
+        if (d < nearest) { nearest = d; name = c.rock ? "einen Felsen" : c.fallen ? "einen Baumstamm" : c.built ? "ein Hindernis" : "einen Baum"; }
+      });
+      return name || (forestStreamer.entriesNear(S.px, S.pz, 6.5).some(function (e) { return Math.hypot(e.x - S.px, e.z - S.pz) < e.r + 0.8; }) ? "einen Baum" : "einen Felsen");
+    }
+    function crash(took) {
+      var pain = rules.crashHurt(took, S.skid);
+      if (pain <= 0 || hitAgain > 0) return;
+      hitAgain = 0.35;
+      var what = obstacle();
+      hurt(pain, "Du bist den Hang hinuntergestürzt und gegen " + what + " geprallt. Steile Hänge gehst du besser langsam hinunter.");
+      noiseBurst(0.14, 240, Math.min(0.6, 0.2 + pain * 0.012)); sfx.denied();
+      toast("Du bist gegen " + what + " geprallt!");
+      refreshHUD();
+      if (S.skid === "slide" && took > 5) S.skid = "tumble";
+    }
+    function getUp() {
+      wait = rules.UP[S.skid]; S.skid = "up";
+      v.x = v.z = 0; S.speedNow = 0;
+      refreshHUD();
+    }
+    /** One step while off the feet; gravity and ground follow in settleBody. */
+    function step(dt) {
+      brake = 0; hitAgain -= dt; unsaid -= dt;
+      if (S.skid === "up") {
+        S.speedNow = 0;
+        if ((wait -= dt) <= 0) S.skid = null;
+        return;
+      }
+      var kind = kindHere(), ground = rules.GROUNDS[kind], slope = slopeHere();
+      if (S.swimming || waterDepthAt(S.px, S.pz) > 0.9) { S.skid = null; S.speedNow = 0; sfx.splash(); return; }
+      if (S.grounded) {
+        var next = rules.glide(v, slope, S.skid === "tumble" ? Math.max(0.5, ground.rub) + 0.18 : ground.rub, dt);
+        v.x = next.x; v.z = next.z;
+      }
+      var speed = Math.hypot(v.x, v.z), held = 1 - 0.68 * collisionGrid.resolve(S.px, S.pz, 0.42, S.py).depth;
+      if (speed > 0.01) {
+        var dx = v.x / speed, dz = v.z / speed;
+        /* A wall of rock ahead stops the body like anything else. */
+        var wall = S.grounded && (home.standingHeight(S.px + dx * 0.7, S.pz + dz * 0.7, S.py) - S.py) / 0.7 > 1.4;
+        var at = wall ? { x: S.px, z: S.pz } : movePlayer(S.px + v.x * dt, S.pz + v.z * dt, dt);
+        var mx = (at.x - S.px) / dt, mz = (at.z - S.pz) / dt, took = Math.hypot(v.x * held - mx, v.z * held - mz);
+        S.px = at.x; S.pz = at.z;
+        /* Bushes brake softly, everything solid does not. */
+        if (took > 0.5) { crash(took); v.x = mx * 0.6; v.z = mz * 0.6; }
+        else { var soften = 1 - (1 - held) * Math.min(1, dt * 6); v.x *= soften; v.z *= soften; }
+        var turn = InselAdventure.MathUtils.turn(S.face, Math.atan2(dx, dz));
+        if (took <= 0.5) S.face += turn * Math.min(1, dt * 7);
+      }
+      speed = Math.hypot(v.x, v.z);
+      S.speedNow = speed;
+      if (S.skid === "slide" && speed > rules.tumbleSpeed(slope.slope)) S.skid = "tumble";
+      if (S.skid === "tumble" && S.grounded) {
+        hurt(rules.tumbleHurt(speed, kind) * dt, "Du bist einen steilen Hang hinuntergestürzt. Geh dort langsam, und renne nie bergab, wenn es steil ist.");
+      }
+      if ((sound -= dt) <= 0 && S.grounded) {
+        sound = S.skid === "tumble" ? 0.2 : 0.11;
+        noiseBurst(S.skid === "tumble" ? 0.10 : 0.16, S.skid === "tumble" ? 260 + 300 * ground.hard : 500 + 1400 * ground.hard, Math.min(0.3, 0.03 * speed));
+        if (speed > 2) chipBurst(S.px, S.py + 0.15, S.pz, DUST[kind], 5, 2.2, 1.8);
+        refreshHUD();
+      }
+      slow = speed < 0.9 && S.grounded ? slow + dt : 0;
+      if (slow > 0.2) getUp();
+    }
+
+    return {
+      watch, rest, slip, step,
+      /** For the figure: how much it leans back and how close it is to falling, 0..1. */
+      get brake() { return brake; }, get lost() { return lost; },
+      /** Why the last fall was the end, "" if it was not; asked for once. */
+      takeFatal: function () { var why = fatal; fatal = ""; return why; }
+    };
+  }
+
+  InselAdventure.PlayerDownhill = { create: create };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.PlayerDownhill;
+})(typeof window !== "undefined" ? window : globalThis);

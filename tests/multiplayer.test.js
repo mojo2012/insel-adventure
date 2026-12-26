@@ -45,7 +45,7 @@ test("player state encodes compactly and rejects garbage", () => {
     speed: 4.2, tool: "axe", low: 1, swim: true, act: "chop" });
   assert.deepEqual(s, { x: 1.23, y: 2, z: -3.46, face: 1.5, speed: 4.2,
     tool: "axe", low: 1, swim: true, dive: false, rest: false,
-    ground: true, act: "chop", aim: 0, pitch: 0 });
+    ground: true, skid: null, act: "chop", aim: 0, pitch: 0 });
   assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, tool: "laser" }).tool, "hand");
   assert.equal(MP.decodeState({ x: "a", y: 0, z: 0 }), null);
   assert.equal(MP.decodeState(null), null);

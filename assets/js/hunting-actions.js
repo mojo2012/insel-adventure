@@ -82,7 +82,7 @@
     function bowDrawing() { return bowAim.draw.drawing; }
     function canAim(kind) {
       return S.mode === "playing" && !S.sleeping && S.tools[kind] &&
-        S.tools.equipped === kind && !S.swimming && !S.diving && !game.climbing.climb &&
+        S.tools.equipped === kind && !S.swimming && !S.diving && !game.climbing.climb && !S.skid &&
         !S.resting && S.grounded && game.input.stance.want < 2 &&
         !document.body.classList.contains("dialogOpen") && !game.menus.choiceMenuOpen() &&
         !game.openCabinet && !S.inventoryOpen && !S.logbookOpen &&

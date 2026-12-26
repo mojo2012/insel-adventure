@@ -69,7 +69,7 @@
     }
     function stepHoldAction(wanting) {
       if (!holdState.latched) return;
-      var blocked = S.mode !== "playing" || S.sleeping || !!game.climbing.climb || S.resting ||
+      var blocked = S.mode !== "playing" || S.sleeping || !!game.climbing.climb || !!S.skid || S.resting ||
         document.body.classList.contains("dialogOpen") || game.menus.choiceMenuOpen() ||
         !!game.storage.openCabinet || findOpen() || wanting ||
         hunting.bowDrawing();

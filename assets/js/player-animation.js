@@ -181,7 +181,8 @@
     wl: 0, wr: 0,                                             // wrists
     ihl: 0, hlx: 0.2, hly: 1, hlz: 0.3,                       // hand targets and their weight
     ihr: 0, hrx_: -0.2, hry_: 1, hrz_: 0.3,
-    breath: 0, lay: 0, stick: 1                                       // stick: feet follow the ground
+    breath: 0, lay: 0, stick: 1,                                      // lay: whole body on the slope, stick: feet follow the ground
+    tilt: 0                                                           // like lay, for somebody on the backside
   };
   var KEYS = Object.keys(REST);
   function pose(values) {
@@ -400,6 +401,32 @@
     kl: 0.05, kr: 0.05, ihl: 1, hlx: 0.15, hly: 0.06, hlz: 0.52, ihr: 1, hrx_: -0.15, hry_: 0.06, hrz_: 0.52, wl: 0, wr: 0, lay: 1, stick: 0
   };
 
+  /* Sliding down on the backside: leaning back, legs ahead, hands behind on the ground. */
+  var SLIDE = {
+    hy: 0.150, hz: -0.22, hrx: -0.42, srx: -0.10, nrx: 0.42, lx: 0.17, lz: 0.56, ly: 0.06, lp: -0.45, rx: -0.15, rz: 0.38, ry: 0.05, rp: -0.25, lt: 0.25, rt: 0.25,
+    kl: 0.22, kr: 0.26, ihl: 1, hlx: 0.44, hly: 0.14, hlz: -0.50, ihr: 1, hrx_: -0.42, hry_: 0.16, hrz_: -0.46, wl: 0.9, wr: 0.9, tilt: 1, stick: 0
+  };
+  /* Rolled up, rolling head over heels; the limbs fly about on top of it. */
+  var TUMBLE = {
+    hy: 0.50, hz: -0.10, hrx: 0.45, srx: 0.72, nrx: 0.45, lx: 0.16, ly: 0.12, lz: 0.22, lp: 0.6, rx: -0.15, ry: 0.02, rz: 0.10, rp: 0.7, kl: 0.30, kr: 0.34,
+    alx: -1.3, alz: 0.45, el: -1.2, arx: -1.1, arz: -0.5, er: -1.3, stick: 0
+  };
+  /* Getting back on the feet after a tumble, after a slide. */
+  var RISE = {
+    tumble: [
+      [0.00, PRONE], [0.45, PRONE],
+      [0.95, FOURS],
+      [1.30, { hy: 0.55, hz: -0.08, srx: 0.55, lx: 0.15, lz: 0.28, rx: -0.13, rz: -0.32, rp: 0.9, ry: 0.05, alx: -0.5, el: -0.6, arx: -0.2, er: -0.5 }],
+      [1.65, {}]
+    ],
+    slide: [
+      [0.00, SLIDE],
+      [0.35, { hy: 0.42, hz: -0.16, hrx: 0.10, srx: 0.62, lx: 0.15, lz: 0.20, rx: -0.14, rz: 0.04, kl: 0.2, kr: 0.2, alx: -0.4, alz: 0.5, el: -0.4, arx: 0.4, arz: -0.4, er: -0.4 }],
+      [0.80, {}]
+    ]
+  };
+  ["tumble", "slide"].forEach(function (kind) { RISE[kind].forEach(function (key) { key[1] = pose(key[1]); }); });
+
   /* Sitting on the ground, knees up, forearms on the knees. */
   var SIT = {
     hy: 0.150, hz: -0.24, hrx: -0.18, srx: 0.46, nrx: -0.10,
@@ -479,6 +506,45 @@
     }
 
     function moving(input, g) {
+      var b = input.brake || 0;
+      /* Braking downhill: short steps, the feet longer on the ground. */
+      if (b > 0) { var share = 1 - 0.38 * b, duty = mix(g.duty, 0.52, b); g = { stride: g.stride * share, duty: duty, contact: g.stride * share * duty, run: g.run * (1 - 0.65 * b) }; }
+      var p = striding(input, g);
+      if (b > 0) leanBack(p, b);
+      if (input.wobble > 0.15) flail(p, smooth(0.15, 1, input.wobble));
+      return p;
+    }
+    /** Weight behind the feet, deep in the knees, heels first, arms out for balance. */
+    function leanBack(p, b) {
+      p.srx -= 0.20 * b; p.hrx -= 0.10 * b; p.nrx += 0.16 * b;
+      p.hy -= 0.115 * b; p.hz -= 0.13 * b;
+      p.lz += 0.07 * b; p.rz += 0.07 * b; p.lp = mix(p.lp, p.lp * 0.5 - 0.26, b); p.rp = mix(p.rp, p.rp * 0.5 - 0.26, b);
+      p.lx += 0.035 * b; p.rx -= 0.035 * b; p.lt += 0.16 * b; p.rt += 0.16 * b; p.kl += 0.12 * b; p.kr += 0.12 * b;
+      p.alz = mix(p.alz, 0.80, b * 0.85); p.arz = mix(p.arz, -0.80, b * 0.85);
+      p.alx = mix(p.alx, p.alx * 0.45 - 0.12, b); p.arx = mix(p.arx, p.arx * 0.45 - 0.12, b);
+      p.el = mix(p.el, -0.55, b * 0.8); p.er = mix(p.er, -0.55, b * 0.8);
+    }
+    /** Arms circling on the way to losing balance. */
+    function flail(p, w) {
+      var c = clock * 11;
+      p.alx += Math.sin(c) * 0.75 * w; p.alz += (0.45 + Math.cos(c) * 0.35) * w; p.arx += Math.sin(c + 2.2) * 0.75 * w; p.arz -= (0.45 + Math.cos(c + 2.2) * 0.35) * w;
+      p.srz += Math.sin(clock * 6.5) * 0.14 * w; p.srx += Math.sin(clock * 5.1) * 0.10 * w;
+    }
+    function sliding(t) {
+      var p = pose(SLIDE), a = Math.sin(t * 17), b = Math.sin(t * 11 + 1);
+      p.hy += Math.abs(a) * 0.012; p.srx += b * 0.05; p.srz = Math.sin(t * 4.3) * 0.12; p.hrz = -p.srz * 0.4;
+      p.ly += Math.max(0, a) * 0.05; p.ry += Math.max(0, -a) * 0.05; p.lz += b * 0.04; p.rz -= b * 0.05;
+      /* One arm keeps up in the air now and then. */
+      p.ihl = 1 - smooth(0.2, 0.7, Math.sin(t * 2.7)); p.alx = -0.6 + b * 0.4; p.alz = 1.25; p.el = -0.5;
+      return p;
+    }
+    function tumbling(t) {
+      var p = pose(TUMBLE), a = Math.sin(t * 7.3), b = Math.sin(t * 9.1 + 1.3), c = Math.sin(t * 5.7 + 2);
+      p.lz += a * 0.20; p.ly += b * 0.10; p.rz -= b * 0.22; p.ry += a * 0.10; p.srz = c * 0.22; p.sry = a * 0.25; p.hry = -a * 0.12;
+      p.alx += b * 0.9; p.alz += Math.max(0, c) * 0.9; p.arx += c * 0.9; p.arz -= Math.max(0, a) * 0.9; p.el += c * 0.6; p.er += a * 0.6;
+      return p;
+    }
+    function striding(input, g) {
       var l = footPath(g, phase), r = footPath(g, phase + 0.5), c = 2 * Math.PI * phase, run = g.run;
       var fast = smooth(6.5, 9.2, speed), wade = input.wading ? 1 : 0;
       /* The left leg is in front at phase 0. */
@@ -742,12 +808,30 @@
       out.setFromRotationMatrix(m1.makeBasis(axisX, axisY, axisZ));
     }
 
+    var roll = 0, skidding = null, skidTime = 0, ROLL_CENTRE = 0.52;
+    /** Keeps track of sliding, tumbling and getting up; the roll ends upright. */
+    function followSkid(dt, input) {
+      var skid = input.skid || null;
+      if (skid !== skidding) {
+        if (skid === "up") { risen = skidding === "tumble" ? "tumble" : "slide"; roll = MathUtils.turn(0, roll); }
+        skidding = skid; skidTime = 0;
+      }
+      skidTime += dt;
+      if (skid === "tumble") roll += dt * clamp(speed / 0.62, 3, 11);
+      else if (roll) { roll = MathUtils.turn(0, roll); roll -= clamp(roll, -dt * 9, dt * 9); }
+    }
+    var risen = "slide";
     var hipsQ = new Q(), spineQ = new Q(), ground = [0, 0];
     /** Writes a pose to the joints. */
     function apply(p, input, dt) {
       /* Whoever lies rests on the slope with the whole body. */
-      parts.body.rotation.set(-Math.atan(slope) * p.lay, 0, Math.atan(across) * p.lay);
+      parts.body.rotation.set(-Math.atan(slope) * Math.max(p.lay, p.tilt), 0, Math.atan(across) * p.lay);
       parts.body.position.set(0, 0, 0);
+      if (roll) {
+        /* Head over heels around the middle of the rolled-up body. */
+        parts.body.rotation.x += roll; parts.body.rotation.z += Math.sin(roll * 0.5) * 0.45;
+        parts.body.position.set(0, ROLL_CENTRE, 0).sub(v1.set(0, ROLL_CENTRE, 0).applyEuler(parts.body.rotation));
+      }
       var gl = p.stick * clamp(input.ground(p.lx, p.lz), -0.45, 0.45), gr = p.stick * clamp(input.ground(p.rx, p.rz), -0.45, 0.45);
       var follow = 1 - Math.exp(-dt * 18);
       ground[0] += (gl - ground[0]) * follow; ground[1] += (gr - ground[1]) * follow;
@@ -841,7 +925,8 @@
      * input: time, speed, face, grounded, vy, wading, swimming, diving,
      * carrying (tool type or null), ground(x, z) height below a point of the
      * body frame, rest {t, leaving, asleep} or null, action {type, t, height,
-     * distance, left} or null, low (0 upright, 1 crouched, 2 lying), fishing (rod in use), landed (fall speed).
+     * distance, left} or null, low (0 upright, 1 crouched, 2 lying),
+     * brake and wobble (0..1, going down steep ground), skid (null, "slide", "tumble", "up"), fishing (rod in use), landed (fall speed).
      */
     function update(dt, input) {
       var t = input.time * (reduced ? 0.6 : 1), action = input.action, spec = action && ACTIONS[action.type];
@@ -853,7 +938,8 @@
       turn += (clamp(df / Math.max(dt, 0.001), -5, 5) - turn) * (1 - Math.exp(-dt * 7));
       lean = clamp(turn * speed * 0.006, -0.22, 0.22);
       var rise = (input.ground(0, 0.55) - input.ground(0, -0.55)) / 1.1;
-      slope += (clamp(rise, -0.75, 0.75) - slope) * (1 - Math.exp(-dt * 10));
+      var most = input.skid ? 1.4 : 0.75;
+      slope += (clamp(rise, -most, most) - slope) * (1 - Math.exp(-dt * 10));
       var low = input.low || 0;
       if (low > 1) across += (clamp((input.ground(0.4, 0) - input.ground(-0.4, 0)) / 0.8, -0.75, 0.75) - across) * (1 - Math.exp(-dt * 10));
 
@@ -862,17 +948,20 @@
       dipSpeed += (-dip * 130 - dipSpeed * 17) * dt;
       dip = clamp(dip + dipSpeed * dt, -0.04, 0.34);
 
+      followSkid(dt, input);
+
       var full = spec && !spec.upper;
       if (state !== "walk") feet.reset(input.face);
-      var next = input.swimming ? "swim" : input.climb ? "climb" : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
+      var next = input.swimming ? "swim" : input.climb ? "climb" : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
       if (next !== state) {
         for (var i = 0; i < KEYS.length; i++) from[KEYS[i]] = current[KEYS[i]];
-        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : 0.28;
+        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : next === "skid:tumble" ? 0.18 : 0.28;
         fade = 0; state = next;
       }
       var p;
       if (state === "swim") p = swimming(t, input);
       else if (state === "climb") p = input.climb.ledge ? pullingUp(input.climb.ledge) : climbing(input.climb, t);
+      else if (skidding) p = skidding === "slide" ? sliding(t) : skidding === "tumble" ? tumbling(t) : along(RISE[risen], skidTime);
       else if (state === "rest") p = sitting(input.rest, t);
       else if (state === "air") p = airborne(input.vy);
       else if (full) p = BODY[action.type] ? along(BODY[action.type], action.t) : action.type === "build" ? building(action) : handWork(action, action.t);
@@ -880,7 +969,7 @@
         p = idle(t, input);
         if (speed > 0.12) {
           var g = low > 0.5 ? lowGait(low) : gait(Math.max(speed, 0.8));
-          phase = (phase + dt * speed / g.stride) % 1;
+          phase = (phase + dt * speed / (g.stride * (1 - 0.38 * (input.brake || 0)))) % 1;
           p = blend({}, p, moving(input, g), smooth(0.12, 1.1, speed));
         }
         /* Whoever lies turns by crawling around. */
@@ -895,7 +984,7 @@
         /* The torch is held up beside the head and swings little. */
         p.alx = p.alx * 0.12 - 1.02; p.alz = 0.30; p.el = -1.05 + p.el * 0.08;
       }
-      if (spec && spec.upper && state !== "swim" && state !== "climb") handToMouth(p, action, action.t);
+      if (spec && spec.upper && !skidding && state !== "swim" && state !== "climb") handToMouth(p, action, action.t);
       fade = fadeTime ? Math.min(1, fade + dt / fadeTime) : 1;
       blend(current, from, p, smooth(0, 1, fade));
       apply(current, input, dt);

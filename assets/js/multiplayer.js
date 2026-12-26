@@ -99,6 +99,8 @@
     return Math.max(min, Math.min(max, n));
   }
 
+  /* Off the feet on a steep slope (player-downhill.js). */
+  var SKIDS = ["slide", "tumble", "up"];
   /** The per-player state broadcast at 10-20 Hz. */
   function encodeState(state) {
     return {
@@ -111,6 +113,7 @@
       low: Math.round(num(state.low, 0, 0, 2) * 100) / 100,
       swim: !!state.swim, dive: !!state.dive, rest: !!state.rest,
       ground: state.ground !== false,
+      skid: SKIDS.indexOf(state.skid) >= 0 ? state.skid : null,
       act: typeof state.act === "string" ? state.act.slice(0, 24) : null,
       /* Bow aiming: draw power 0..1 and view pitch, so the others
          see the bow come up and follow where it points. */
@@ -340,7 +343,7 @@
             speed: a.s.speed + (b.s.speed - a.s.speed) * t,
             tool: b.s.tool, low: a.s.low + (b.s.low - a.s.low) * t,
             swim: b.s.swim, dive: b.s.dive, rest: b.s.rest,
-            ground: b.s.ground, act: b.s.act,
+            ground: b.s.ground, skid: b.s.skid, act: b.s.act,
             aim: (a.s.aim || 0) + ((b.s.aim || 0) - (a.s.aim || 0)) * t,
             pitch: (a.s.pitch || 0) + ((b.s.pitch || 0) - (a.s.pitch || 0)) * t
           };
