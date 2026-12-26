@@ -478,7 +478,7 @@
             Math.abs(cand.z - spot.z) > cand.height + 4) return;
         list.push({ kind: "stump", x: cand.x, z: cand.z,
           r: Math.max(0.18, cand.height * 0.022) });
-        if (info.dir != null) {
+        if (info.dir != null && info.segs !== 0) {
           list.push({ kind: "lying", x: cand.x, z: cand.z,
             r: Math.max(0.14, cand.height * 0.016),
             ax: cand.x + Math.sin(info.dir) * 0.5,

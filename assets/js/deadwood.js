@@ -213,7 +213,7 @@
 
   /**
    * options: bark, palmBark (map, bump), leaf, frond ({ geometry, material }),
-   * chunks() -> { key: { cx, cz } } loaded squares, size of a square,
+   * litter(log, kind or null): what a cut crown leaves on the ground, chunks() -> { key: { cx, cz } } loaded squares, size of a square,
    * site (see DeadwoodRules.plan), grid (collisions), distance.
    */
   function create(THREE, options) {
@@ -261,6 +261,7 @@
     }
     function drop(key) {
       squares[key].colliders.forEach(function (c) { options.grid.remove(c); });
+      squares[key].logs.forEach(function (log) { options.litter(log, null); });
       delete squares[key];
       dirty = true;
     }
@@ -270,11 +271,12 @@
         /* A trunk being cut up keeps only its remaining fraction:
            collider, crown and drawing all follow options.frac. */
         var frac = options.frac ? options.frac(log) : 1;
+        if (frac < 1 && KINDS[log.kind].crown) options.litter(log, KINDS[log.kind]);
         if (frac <= 0) return;
         colliders.push(options.grid.addCapsule(log.x, log.z,
           log.x + (log.ex - log.x) * frac, log.z + (log.ez - log.z) * frac,
           log.radius * 0.95, { fallen: true, top: topOf(log) }));
-        if (frac > 0.8 && KINDS[log.kind].crown && !KINDS[log.kind].palm) {
+        if (frac === 1 && KINDS[log.kind].crown && !KINDS[log.kind].palm) {
           colliders.push(options.grid.addShape({ x: log.ex, z: log.ez, r: 1.8 * log.scale, soft: true, fallen: true }));
         }
       });
@@ -296,7 +298,7 @@
           matrix.compose(place.set(log.x, log.y, log.z), turn.setFromEuler(up),
             size.set(log.scale, log.scale, log.scale * frac));
           sets[log.kind].setMatrixAt(n, matrix);
-          var crown = frac > 0.8 ? crowns[log.kind] : null;
+          var crown = frac === 1 ? crowns[log.kind] : null;
           if (crown) crown.parts.forEach(function (part, i) {
             var at = crownCount[log.kind] * crown.parts.length + i;
             crown.mesh.setMatrixAt(at, own.multiplyMatrices(matrix, part.matrix));

@@ -1185,6 +1185,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/deadwood.js` — `DeadwoodRules`: where old trunks lie, derived from
   the place alone, so nothing is saved; `StormRules`: when and which way a
   storm fells a tree (both domain, no DOM); `Deadwood` draws the old trunks
+- `assets/js/felling-litter.js` — `LitterRules`: boughs, fronds, leaves and
+  chips a tree leaves behind when its trunk is cut up, and how they wither
+  (domain, no DOM); `FellingLitter` draws them. Derived from the tree, so
+  nothing is saved
 - `assets/js/crags.js` — `Crags`: `build` makes the shapes out of blocks (from
   which mesh, collision, floor and ledges come), `plan` finds the places,
   `CragField` answers what stands where (all domain, no DOM); `geometry` builds

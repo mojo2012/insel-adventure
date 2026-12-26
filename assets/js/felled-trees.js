@@ -13,7 +13,7 @@
       trunkBend, trunkPiece, trunkRadius, isBirch, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
       treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding,
       noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
-      chopSpot
+      chopSpot, grassClearings
     } = game;
 
     /* ================= Felling trees (axe) =================
@@ -26,6 +26,11 @@
        patch on the trunk shows where bark was taken. Saved. */
     var barkCuts = {};
     var barkPatches = {};
+    /* What the crown leaves on the ground once a trunk is being cut up. */
+    var litter = InselAdventure.FellingLitter.create(THREE, {
+      scene: scene, height: groundH, hours: absHours, distance: game.softwareRenderer ? 60 : 110, clearings: grassClearings,
+      part: function (name) { return game.PARTS[name].geo; }, material: felledMaterial
+    });
     /* Trunks that fell long before the player came; see deadwood.js.
        Cut-up deadwood keeps its remaining segments in deadwoodCut
        (key -> segments left), saved with the game. */
@@ -39,6 +44,16 @@
       return { total: total, left: left == null ? total : left };
     }
     var deadwood = InselAdventure.Deadwood.create(THREE, {
+      litter: function (log, crown) {
+        var key = "d" + deadwoodKey(log);
+        if (!crown) { litter.hide(key); return; }
+        var seg = deadwoodSegments(log);
+        litter.show(key, {
+          kind: crown.palm ? "palm" : "leafy", x: log.x, z: log.z, dir: log.dir, length: log.length, radius: log.radius, crown: 2.4 * log.scale, leaf: 2.8,
+          total: seg.total, left: seg.left, seed: Math.floor(Math.abs(log.x * 31 + log.z * 17)), since: absHours() - 30,
+          leafPart: crown.palm ? "frond" : "canopy", limbPart: crown.palm ? null : "branch", leafColor: 0xffffff, limbColor: 0xffffff
+        });
+      },
       frac: function (log) {
         var seg = deadwoodSegments(log);
         return seg.total ? seg.left / seg.total : 0;
@@ -206,15 +221,25 @@
       var hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
       var cutRadius = trunkRadius(shape, cut) * wide, rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: InselAdventure.StormRules.BLOWS };
       var wild = windfallOf(tree);
+      var radial = 20;
       function cutFace(up, f) {
         f = f == null ? cut : f;
-        var disc = new THREE.CircleGeometry(trunkRadius(shape, f) * 0.99, 14);
-        disc.rotateX(up ? -Math.PI / 2 : Math.PI / 2);
-        disc.translate(trunkBend(shape, f), f, 0);
+        /* Its rim is the very outline of the bark there, so the wood is closed all round. */
+        var rim = trunkPiece(shape, f, f + 0.001, radial, 1).attributes.position, mid = trunkBend(shape, f), wideAt = 0, pos = [], uv = [], i;
+        for (i = 0; i < radial; i++) wideAt = Math.max(wideAt, Math.hypot(rim.getX(rim.count - 1 - i) - mid, rim.getZ(rim.count - 1 - i)));
+        function at(i) {
+          var x = i == null ? 0 : rim.getX(rim.count - 1 - i) - mid, z = i == null ? 0 : rim.getZ(rim.count - 1 - i);
+          pos.push(mid + x, f, z); uv.push(0.5 + x / wideAt * 0.495, 0.5 + z / wideAt * 0.495);
+        }
+        for (i = 0; i < radial; i++) { at(null); at(up ? i + 1 : i); at(up ? i : i + 1); }
+        var disc = new THREE.BufferGeometry();
+        disc.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        disc.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+        disc.computeVertexNormals();
         return disc;
       }
       rec.cutFace = cutFace;
-      var radial = trunk.part === "palmTrunk" ? 10 : 9, white = new THREE.Color(0xffffff);
+      var white = new THREE.Color(0xffffff);
       /* Lightning leaves the wood charred. */
       if (wild === STRUCK) { trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42); }
       rec.stump.add(felledMesh(trunk.part, stumpPiece(shape, cut, radial, 6), [trunk.matrix], [trunk.color]),
@@ -244,6 +269,7 @@
       });
       rec.groups = groups;
       scene.add(rec.log);
+      var seg = logSegmentsOf(tree), whole = seg.left == null || seg.left >= seg.total;
 
       /* While falling, the trunk rolls until its own curve and lean lie sideways
          on the ground instead of digging into it. */
@@ -261,7 +287,7 @@
          the whole trunk allows, the tip held up a little by the crown. */
       var length = size.y * (1 - cut), dx = Math.sin(dir), dz = Math.cos(dir), off = cutRadius * 1.9;
       var bx = hinge.x + dx * off, bz = hinge.z + dz * off, by = groundH(bx, bz) + cutRadius * 0.92, pitch = -1.0;
-      var prop = trunk.part === "palmTrunk" ? 0.35 : crown * 0.22;
+      var prop = !whole ? 0 : trunk.part === "palmTrunk" ? 0.35 : crown * 0.22;
       for (var step = 1; step <= 16; step++) {
         var f = step / 16, on = axisAt(f).applyQuaternion(rec.roll), rad = lerp(shape.base, shape.top, f) * wide;
         var gx = bx + dx * on.y + dz * on.x, gz = bz + dz * on.y - dx * on.x;
@@ -279,22 +305,30 @@
         rec.landed = true;
         refreshLogCollider(rec);
       };
-      rec.axisAt = axisAt;
-      rec.length = length; rec.crown = crown; rec.dirX = dx; rec.dirZ = dz;
-      rec.axisDir = axisAt(1).sub(axisAt(0)).normalize();
-      Object.keys(groups).forEach(function (part) {
-        groups[part].along = groups[part].m.map(function (m) {
-          var p = new THREE.Vector3().setFromMatrixPosition(m);
-          return p.sub(axisAt(0)).dot(rec.axisDir);
-        });
-      });
+      rec.length = length; rec.crown = crown; rec.wide = wide; rec.dirX = dx; rec.dirZ = dz;
       refreshLogSegments(rec);
       if (animate) poseFelledTree(rec, 0, 0);
       else { poseFelledTree(rec, 1, 0); rec.land(); }
+      showLitter(rec);
+    }
+    /** Boughs, leaves and chips around a trunk that has been cut at least once. */
+    function showLitter(rec) {
+      var tree = rec.tree, seg = logSegmentsOf(tree), groups = rec.groups, names = Object.keys(groups);
+      function find(pattern) { return names.filter(function (name) { return pattern.test(name); })[0]; }
+      var leaf = find(/^(frond|pine|canopy.*)$/), limb = find(/branch/i);
+      if (!leaf || seg.left == null) return;
+      var white = new THREE.Color(0xffffff), scale = new THREE.Vector3().setFromMatrixScale(groups[leaf].m[0]);
+      var info = tree.streamed ? forestStreamer.felled.get(tree.id) : null;
+      litter.show(felledKey(tree), {
+        kind: leaf === "frond" ? "palm" : leaf === "pine" ? "pine" : "leafy", x: rec.to.x, z: rec.to.z, dir: rec.dir,
+        length: rec.length * Math.sin(rec.angle), radius: trunkRadius(rec.shape, 0.5) * rec.wide, crown: rec.crown, leaf: scale.y,
+        total: seg.total, left: seg.left, seed: Math.floor(Math.abs(tree.x * 31 + tree.z * 17)), since: info ? info.at : tree.felledAt,
+        leafPart: leaf, limbPart: limb || (leaf === "pine" ? "pineBranch" : leaf === "frond" ? null : "branch"),
+        leafColor: groups[leaf].c[0], limbColor: limb ? groups[limb].c[0] : white
+      });
     }
     /** Rebuild a lying trunk at its remaining segment fraction: the
-        trunk piece ends earlier, branches/crown beyond the cut are
-        gone, and a fresh cut face closes the end. */
+        trunk piece ends earlier and a fresh cut face closes the end. */
     function refreshLogSegments(rec) {
       if (!rec.body) return;
       var seg = logSegmentsOf(rec.tree);
@@ -309,15 +343,14 @@
       });
       if (frac <= 0) return;
       var end = rec.cut + (1 - rec.cut) * frac;
+      /* Closed at both ends: where the axe felled it and where it was last cut. */
       rec.body.add(
-        felledMesh(rec.trunkPart, trunkPiece(rec.shape, rec.cut, end, rec.radial, 6), [rec.inLog], [rec.trunkColor]),
-        felledMesh("cut", rec.cutFace(false, end), [rec.inLog], [rec.cutWhite]));
+        felledMesh(rec.trunkPart, trunkPiece(rec.shape, rec.cut, end, rec.radial, 10), [rec.inLog], [rec.trunkColor]),
+        felledMesh("cut", rec.cutFace(false, rec.cut), [rec.inLog], [rec.cutWhite]),
+        felledMesh("cut", rec.cutFace(true, end), [rec.inLog], [rec.cutWhite]));
+      if (frac < 1) return;   // the crown came off with the first cut, see showLitter
       Object.keys(rec.groups || {}).forEach(function (part) {
-        var g = rec.groups[part], m = [], c = [];
-        g.m.forEach(function (matrix, i) {
-          if (g.along[i] <= frac * rec.length * 1.02) { m.push(matrix); c.push(g.c[i]); }
-        });
-        if (m.length) rec.body.add(felledMesh(part, game.PARTS[part].geo, m, c));
+        rec.body.add(felledMesh(part, game.PARTS[part].geo, rec.groups[part].m, rec.groups[part].c));
       });
     }
     /** The lying trunk's collision capsule and reach follow its
@@ -377,6 +410,7 @@
     }
     function removeFelledTree(tree) {
       var key = felledKey(tree), rec = felledTrees.get(key);
+      litter.hide(key);
       if (!rec) return;
       [rec.stump, rec.log].forEach(function (group) {
         if (!group) return;
@@ -409,6 +443,7 @@
         rec.stump.visible = near;
         if (rec.log) rec.log.visible = near;
       });
+      litter.update(cx, cz);
       Object.keys(barkPatches).forEach(function (key) {
         var state = barkCuts[key];
         barkPatches[key].visible = !!state &&
@@ -589,6 +624,14 @@
       });
       return best;
     }
+    /** Leaves fly where the crown comes off. */
+    function dropCrown(rec) {
+      if (rec.crown < 0.5) return;
+      [0.7, 0.95].forEach(function (f) {
+        var x = rec.to.x + rec.dirX * rec.reach * f, z = rec.to.z + rec.dirZ * rec.reach * f;
+        chipBurst(x, groundH(x, z) + 0.7, z, 0x5d8a3e, 16, 3, 2.2);
+      });
+    }
     /** One cut with axe or saw: a segment comes off, wood goes in. */
     function cutWindfall(at) {
       var tool = S.tools.equipped === "bandsaw" ? "bandsaw"
@@ -623,21 +666,19 @@
         if (at.kind === "tree") {
           var tree = at.tree, rec2 = at.rec;
           setLogLeft(tree, left);
-          rec2.segsLeft = left;
+          if (left === rec2.segsTotal - 1) dropCrown(rec2);
           if (left > 0) {
-            refreshLogSegments(rec2);
-            refreshLogCollider(rec2);
+            layFelledTree(tree, rec2.dir, false);
             toast("+" + gained + " Holz — " + label + ": noch " + left +
               (left === 1 ? " Stück Stamm." : " Stücke Stamm."));
           } else {
             var extra = windfallOf(tree) ? gainFelledFruit(tree) : "";
             var info = tree.streamed ? forestStreamer.felled.get(tree.id) : tree;
             info.windfall = 0;
-            info[tree.streamed ? "dir" : "fallDir"] = null;
-            layFelledTree(tree, null, false);
+            layFelledTree(tree, rec2.dir, false);   // the direction stays: boughs still lie there
             toast("+" + gained + " Holz — " + label + " ist komplett zerlegt" +
               (extra ? " (" + extra.replace(/^ und /, "") + ")" : "") +
-              ". Nur der Stumpf bleibt.");
+              ". Stumpf und Astreste bleiben liegen.");
           }
         } else {
           deadwoodCut[deadwoodKey(at.log)] = left;
