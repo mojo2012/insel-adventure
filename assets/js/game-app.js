@@ -1154,7 +1154,8 @@ var felling = IA.FelledTrees.create(THREE, {
   noiseBurst: sound.noiseBurst, sfx: sound.sfx, gainRare: bag.gainRare, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
   appleCrop: apples.appleCrop, appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples,
   get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst, get farm() { return fields.farm; },
-  chopSpot: (...args) => treeWork.chopSpot(...args), get saving() { return saving; }, get weatherNow() { return sky.weatherNow; },
+  chopSpot: (...args) => treeWork.chopSpot(...args), grassClearings: (...args) => meadow.grassClearings(...args),
+  get saving() { return saving; }, get weatherNow() { return sky.weatherNow; },
   get weatherView() { return sky.weatherView; }, get shakingBoulders() { return motion.shakingBoulders; }, get climbing() { return climbing; }
 });
 var fields = IA.FieldWork.create(THREE, {
