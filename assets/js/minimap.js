@@ -92,14 +92,25 @@
 
     /** Everything the player knows: found places and what they built.
         Every mark carries its tooltip; only the still-undiscovered volcano
-        is drawn without one, so the slip never gives a place away. */
+        is drawn without one, so the slip never gives a place away. The
+        debug mode lifts that curtain for testing: every findable place
+        and ruin stands on the map, the still-undiscovered ones written
+        in red, and their tooltip says so and gives the coordinates. */
     function mapMarks() {
-      var marks = [];
+      var marks = [], debug = debugOn();
       function own(list, symbol, text) { list.forEach(function (o) { marks.push({ x: o.x, z: o.z, symbol: symbol, own: true, red: !!text, text: text || "", tip: ownTip(symbol, text) }); }); }
       marks.push({ x: SPAWN.x + 34, z: SPAWN.z + 20, symbol: null, text: "Startstrand", tip: { title: "Startstrand", text: "Hier bist du an Land gekommen." } });
       SIGHTS.forEach(function (lm) {
         var sign = sightSign(lm.name);
-        if (lm.found || sign === "volcano") marks.push({ x: lm.x, z: lm.z, symbol: sign, text: lm.found ? sightTitle(lm.name) : "", tip: lm.found ? sightTip(lm.name) : null });
+        if (!lm.found && !debug && sign !== "volcano") return;
+        var tip = null;
+        if (lm.found) tip = sightTip(lm.name);
+        else if (debug) {
+          tip = sightTip(lm.name);
+          tip.text += " Noch nicht entdeckt · " + InselAdventure.MapRules.placeText(lm) + ".";
+        }
+        marks.push({ x: lm.x, z: lm.z, symbol: sign, red: !lm.found && debug,
+          text: lm.found || debug ? sightTitle(lm.name) : "", tip: tip });
       });
       own(game.huts.filter(function (h) { return h.kind === "house"; }).concat(parts.houses()), "house", "mein Haus");
       own(game.huts.filter(function (h) { return h.kind !== "house"; }), "house", "meine Hütte");

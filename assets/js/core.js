@@ -806,8 +806,37 @@
      */
     static seasonForDay(day) {
       var seasons = ["Frühling", "Sommer", "Herbst", "Winter"];
-      var index = Math.floor((Math.max(1, Math.floor(day) || 1) - 1) / 15) % 4;
-      return seasons[index];
+      return seasons[TimeSystem.seasonIndexForDay(day)];
+    }
+
+    /** 0 spring, 1 summer, 2 autumn, 3 winter; day 1 starts in spring. */
+    static seasonIndexForDay(day) {
+      return Math.floor(TimeSystem.dayOfYear(day) / 15);
+    }
+
+    /** Day within the sixty-day year, 0..59 (day 1 is 0). */
+    static dayOfYear(day) {
+      var n = Math.floor(day) || 1;
+      return ((n - 1) % 60 + 60) % 60;
+    }
+
+    /**
+     * Nights that stay warm: late spring (the last five days), all of
+     * summer and early autumn (the first five days). `day` is the day
+     * the evening belongs to, so the warm spell is one unbroken run of
+     * nights from the evening of spring day 11 to the morning after
+     * autumn day 5.
+     */
+    static warmNight(day) {
+      var ofYear = TimeSystem.dayOfYear(day);
+      return ofYear >= 10 && ofYear < 35;
+    }
+
+    /** Night cold that can hurt: a night outside the warm spell. */
+    static coldNight(state) {
+      if (!TimeSystem.isNight(state)) return false;
+      var evening = state.hour >= 19.2 ? state.day : state.day - 1;
+      return !TimeSystem.warmNight(evening);
     }
 
     static absoluteHours(state) {
@@ -878,7 +907,7 @@
           dt * 4.6 * (state.thirst < 20 ? 0.5 : 1), 0, 100);
       }
 
-      state.cold = TimeSystem.isNight(state) && !context.nearFire && !context.sheltered;
+      state.cold = TimeSystem.coldNight(state) && !context.nearFire && !context.sheltered;
 
       if (state.hunger <= 0) {
         state.health -= dt * 1.1;
@@ -955,8 +984,23 @@
 
     /** Hours of the interval [start, start + hours) that are night. */
     static nightHours(start, hours) {
+      return SleepRules.nightHoursWhere(start, hours, function () { return true; });
+    }
+
+    /**
+     * Hours of the interval that are a cold night: warm nights of late
+     * spring, summer and early autumn never count against the sleeper.
+     */
+    static coldNightHours(start, hours) {
+      return SleepRules.nightHoursWhere(start, hours, function (eveningDay) {
+        return !TimeSystem.warmNight(eveningDay);
+      });
+    }
+
+    static nightHoursWhere(start, hours, counts) {
       var total = 0, end = start + hours;
       for (var day = Math.floor(start / 24) - 1; day * 24 < end; day++) {
+        if (!counts(day + 1)) continue;   // the evening belongs to day + 1
         var from = Math.max(start, day * 24 + 19.2);
         var to = Math.min(end, day * 24 + 24 + 6.2);
         if (to > from) total += to - from;
@@ -982,7 +1026,7 @@
             : { hunger: 1.35, thirst: 1.45, stamina: 13, health: 2.0 };
       var start = TimeSystem.absoluteHours(state);
       var coldHours = context.sheltered || context.nearFire
-        ? 0 : SleepRules.nightHours(start, plan.hours);
+        ? 0 : SleepRules.coldNightHours(start, plan.hours);
       var hungerBefore = state.hunger, thirstBefore = state.thirst;
       var staminaBefore = state.stamina, healthBefore = state.health;
       state.hunger = clamp(state.hunger - rates.hunger * SurvivalSystem.NEED * plan.hours, 4, 100);
@@ -1006,7 +1050,7 @@
       state.day = plan.wakeDay;
       state.hour = plan.wakeHour;
       state.speedNow = 0;
-      state.cold = TimeSystem.isNight(state) &&
+      state.cold = TimeSystem.coldNight(state) &&
         !context.nearFire && !context.sheltered;
       state.wasNight = TimeSystem.isNight(state);
       if (state.hunger > 35) state.announced.starve = false;

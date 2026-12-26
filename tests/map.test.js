@@ -114,6 +114,20 @@ test("the test helpers on the map live in the debug mode only", () => {
   assert.match(html, /id="mapCoords" hidden/);
   assert.match(app, /placeText\(mapView\.worldAt\(x, y\)\)/);
   assert.match(app, /!debugOn\(\) \|\| !mapExpanded\(\)/, "only on the large map, only in debug");
+  // Every findable place and ruin stands on the debug map, even the
+  // undiscovered ones: red writing, tooltip with name, the note that
+  // it is still undiscovered, and its coordinates. Without debug only
+  // found places (and the bare volcano sign) are drawn.
+  const minimap = read("assets/js/minimap.js");
+  assert.match(minimap, /if \(!lm\.found && !debug && sign !== "volcano"\) return;/,
+    "undiscovered places stay off the map without debug");
+  assert.match(minimap, /red: !lm\.found && debug/, "undiscovered debug marks are written in red");
+  assert.match(minimap, /text: lm\.found \|\| debug \? sightTitle\(lm\.name\) : ""/,
+    "undiscovered places are named in debug only");
+  assert.match(minimap, /Noch nicht entdeckt · " \+ InselAdventure\.MapRules\.placeText\(lm\)/,
+    "the debug tooltip gives the coordinates");
+  assert.match(html, /alle findbaren Orte und Ruinen stehen auf der Karte/,
+    "the settings note says so");
 });
 
 test("a place can be typed in as two numbers", () => {

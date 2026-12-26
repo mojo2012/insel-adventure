@@ -3,9 +3,14 @@
  *
  * WeatherModel derives the weather from the clock alone: the same hour of a
  * game always has the same weather, so nothing has to be saved. It is pure
- * and runs without Three.js. create() draws rain, splashes, rings on water
- * and lightning around the camera; light, clouds and wet surfaces are the
- * business of atmosphere.js, which gets the same state.
+ * and runs without Three.js. The seasons (fifteen days each, day 1 in
+ * spring) steer the odds: fine days are the rule, summer is driest with
+ * the odd thunderstorm, autumn brings fog, and winter is the wettest
+ * season -- but even then it rains rather than snows; snow only falls
+ * up where snow already lies, on the mountain peak. create() draws rain,
+ * snow, splashes, rings on water and lightning around the camera; light,
+ * clouds and wet surfaces are the business of atmosphere.js, which gets
+ * the same state.
  */
 (function (global) {
   "use strict";
@@ -29,16 +34,58 @@
     rain:     { cloud: 1.00, rain: 0.70, wind: 0.55, fog: 0.40, storm: 0, label: "Regen" },
     storm:    { cloud: 1.00, rain: 1.00, wind: 1.00, fog: 0.45, storm: 1, label: "Gewitter" }
   };
-  /* What may follow what, so that a storm never comes out of a blue sky. */
-  var NEXT = {
-    clear: ["clear", "fair", "fair", "fair"],
-    fair: ["clear", "clear", "fair", "overcast", "overcast"],
-    overcast: ["fair", "drizzle", "rain", "rain", "storm"],
-    mist: ["clear", "fair"],
-    drizzle: ["fair", "overcast", "rain"],
-    rain: ["drizzle", "overcast", "fair", "storm"],
-    storm: ["rain", "drizzle", "fair"]
-  };
+  /*
+   * What may follow what, per season (spring, summer, autumn, winter),
+   * so that a storm never comes out of a blue sky. Repeated entries are
+   * the weights. Fine weather dominates everywhere; autumn leans to
+   * overcast and fog, winter to drizzle and rain.
+   */
+  var NEXT = [
+    { /* spring */
+      clear: ["clear", "clear", "fair", "fair", "fair"],
+      fair: ["clear", "clear", "fair", "fair", "fair", "overcast"],
+      overcast: ["fair", "drizzle", "rain", "rain"],
+      mist: ["clear", "fair", "fair"],
+      drizzle: ["fair", "overcast", "rain", "rain"],
+      rain: ["drizzle", "overcast", "fair", "fair", "storm"],
+      storm: ["rain", "drizzle", "fair", "fair"]
+    },
+    { /* summer: driest, and when it breaks it thunders */
+      clear: ["clear", "clear", "clear", "fair", "fair"],
+      fair: ["clear", "clear", "clear", "fair", "fair", "overcast"],
+      overcast: ["fair", "fair", "drizzle", "storm", "storm"],
+      mist: ["clear", "clear", "fair"],
+      drizzle: ["fair", "fair", "overcast", "rain"],
+      rain: ["drizzle", "fair", "fair", "storm"],
+      storm: ["rain", "drizzle", "fair", "fair", "fair"]
+    },
+    { /* autumn: fog and grey skies, rain in between */
+      clear: ["clear", "fair", "fair", "fair"],
+      fair: ["clear", "fair", "fair", "overcast", "overcast"],
+      overcast: ["fair", "overcast", "drizzle", "rain"],
+      mist: ["mist", "clear", "clear", "fair", "overcast"],
+      drizzle: ["fair", "overcast", "overcast", "rain"],
+      rain: ["drizzle", "overcast", "fair", "storm"],
+      storm: ["rain", "drizzle", "overcast"]
+    },
+    { /* winter: the wet season, and it rains -- snow stays on the peak */
+      clear: ["clear", "fair", "fair"],
+      fair: ["clear", "fair", "overcast", "overcast"],
+      overcast: ["fair", "drizzle", "drizzle", "rain", "rain"],
+      mist: ["overcast", "fair", "drizzle"],
+      drizzle: ["overcast", "rain", "rain", "fair"],
+      rain: ["drizzle", "overcast", "fair", "fair"],
+      storm: ["rain", "drizzle", "overcast"]
+    }
+  ];
+  /* Morning-fog odds per season; autumn also fogs in the evening. */
+  var FOG_MORNING = [0.35, 0.15, 0.65, 0.3];
+
+  /** Season index (0 spring .. 3 winter) of an absolute game hour. */
+  function seasonOf(hours) {
+    var day = Math.floor(Math.max(0, hours) / 24);
+    return Math.floor(day % 60 / 15);
+  }
   var BLOCK = 3, CHANGE = 0.7;   // hours a weather lasts, hours a change takes
 
   class WeatherModel {
@@ -51,10 +98,18 @@
     }
     kindOf(block) {
       while (this.kinds.length <= block) {
-        var i = this.kinds.length, r = hash(i, this.seed), list = NEXT[this.kinds[i - 1]];
+        var i = this.kinds.length, r = hash(i, this.seed);
+        var season = seasonOf(i * BLOCK), list = NEXT[season][this.kinds[i - 1]];
         var kind = list[Math.floor(r * list.length)], hour = i * BLOCK % 24;
-        /* Fog belongs to still early mornings. */
-        if (hour === 6 && KINDS[kind].rain === 0 && hash(i, this.seed + 5) < 0.4) kind = "mist";
+        /* Fog belongs to still early mornings -- in autumn it also
+           lingers past nine and comes back in the evening. */
+        if (KINDS[kind].rain === 0) {
+          var fog = hour === 6 ? FOG_MORNING[season]
+            : season === 2 && hour === 9 && this.kinds[i - 1] === "mist" ? 0.3
+            : season === 2 && (hour === 18 || hour === 21) ? 0.25
+            : season === 2 && hour === 3 ? 0.3 : 0;
+          if (fog && hash(i, this.seed + 5) < fog) kind = "mist";
+        }
         this.kinds.push(kind);
       }
       return this.kinds[Math.max(0, block)];
@@ -63,7 +118,8 @@
     sky(hours) {
       var block = Math.max(0, Math.floor(hours / BLOCK)), into = hours - block * BLOCK;
       var now = this.kindOf(block), before = this.kindOf(Math.max(0, block - 1));
-      var a = KINDS[before], b = KINDS[now], out = { kind: now, label: b.label };
+      var a = KINDS[before], b = KINDS[now];
+      var out = { kind: now, label: b.label, season: seasonOf(hours) };
       /* Clouds come before the rain and leave after it. */
       var early = smooth(0, CHANGE * 0.7, into), late = smooth(CHANGE * 0.4, CHANGE, into), rising = b.rain > a.rain;
       out.cloud = mix(a.cloud, b.cloud, rising ? early : smooth(0, CHANGE * 1.6, into));
@@ -84,6 +140,37 @@
       }
       out.wet = clamp(wet, 0, 1);
       return out;
+    }
+  }
+
+  /**
+   * Rain or snow? Precipitation falls as rain everywhere except up on
+   * the mountain peak, where snow already lies on the ground (the
+   * ground colour turns white between authored heights 150 and 190,
+   * see island-ground.js). The volcano summit is just as high but bare
+   * ash, so it keeps its rain.
+   */
+  class PrecipitationRules {
+    /**
+     * Share of the precipitation that is snow, 0..1. height is the
+     * ground height under the player, heightScale the island's height
+     * scale; volcano is { distance, radius } from the volcano centre
+     * or null.
+     */
+    static snowShare(height, heightScale, volcano) {
+      var scale = heightScale || 1;
+      var share = smooth(150 * scale, 190 * scale, height);
+      if (share && volcano) {
+        share *= smooth(volcano.radius * 0.92, volcano.radius * 1.05, volcano.distance);
+      }
+      return share;
+    }
+    /** Label for the HUD once the snow share is known. */
+    static label(weather) {
+      if (weather.rain > 0.1 && weather.snow > 0.5) {
+        return weather.storm > 0.4 ? "Schneesturm" : "Schneefall";
+      }
+      return weather.label;
     }
   }
 
@@ -137,7 +224,7 @@
     var low = options.quality === "low", DROPS = low ? 1400 : options.quality === "high" ? 9000 : 5500;
     var BOX = 36, HEIGHT = 22, group = new THREE.Group();
     var uniforms = {
-      uTime: { value: 0 }, uRain: { value: 0 }, uWind: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
+      uTime: { value: 0 }, uRain: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector2() }, uDrift: { value: new THREE.Vector2() },
       uCenter: { value: new THREE.Vector3() }, uLight: { value: new THREE.Color(1, 1, 1) },
       /* Roof overhead: middle x/z, half width and depth; sin, cos, eaves. */
       uPixel: { value: 0.001 },   // half a pixel at one metre distance
@@ -185,6 +272,51 @@
     }));
     rain.frustumCulled = false; rain.renderOrder = 8;
     group.add(rain);
+
+    /* Snow: soft flakes drifting down, only up where snow already lies
+       (state.snow, see PrecipitationRules). Same travelling box. */
+    var FLAKES = low ? 900 : options.quality === "high" ? 5000 : 3200;
+    var flakeQuad = new THREE.InstancedBufferGeometry(), flakeSeeds = new Float32Array(FLAKES * 4);
+    flakeQuad.instanceCount = FLAKES;
+    flakeQuad.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+    flakeQuad.setIndex([0, 1, 2, 0, 2, 3]);
+    for (i = 0; i < FLAKES * 4; i++) flakeSeeds[i] = hash(i, 137);
+    flakeQuad.setAttribute("aSeed", new THREE.InstancedBufferAttribute(flakeSeeds, 4));
+    var snow = new THREE.Mesh(flakeQuad, new THREE.ShaderMaterial({
+      uniforms: uniforms, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+      vertexShader: [
+        "attribute vec4 aSeed; uniform float uTime, uSnow; uniform vec2 uWind; uniform vec3 uCenter; uniform vec4 uRoof; uniform vec3 uRoofTurn; uniform float uPixel;",
+        "varying float vAlpha; varying vec2 vUv;",
+        "void main() {",
+        "  float speed = 1.1 + aSeed.w * 1.4;",
+        "  vec3 size = vec3(" + BOX.toFixed(1) + ", " + HEIGHT.toFixed(1) + ", " + BOX.toFixed(1) + ");",
+        "  vec3 sway = vec3(sin(uTime * (0.6 + aSeed.w * 0.7) + aSeed.x * 43.0) * 0.7, 0.0, cos(uTime * 0.5 + aSeed.y * 39.0) * 0.7);",
+        "  vec3 p = aSeed.xyz * size + sway + vec3(uWind.x * 0.35 * uTime, -speed * uTime, uWind.y * 0.35 * uTime);",
+        "  p = mod(p - uCenter + size * 0.5, size) - size * 0.5 + uCenter;",
+        "  vec3 look = p - cameraPosition;",
+        "  float dist = length(look);",
+        "  vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), look / dist));",
+        "  float flake = max(0.02 + aSeed.z * 0.025, dist * uPixel * 1.6);",
+        "  vec3 world = p + (right * position.x + vec3(0.0, position.y - 0.5, 0.0) * 2.0) * flake;",
+        "  vUv = vec2(position.x, position.y * 2.0 - 1.0);",
+        "  vAlpha = step(aSeed.w * 0.93 + 0.02, uSnow) * smoothstep(0.4, 1.4, dist) * (1.0 - smoothstep(10.0, 16.5, dist)) * 0.9;",
+        "  vec2 r = p.xz - uRoof.xy;",
+        "  r = vec2(r.x * uRoofTurn.y - r.y * uRoofTurn.x, r.x * uRoofTurn.x + r.y * uRoofTurn.y);",
+        "  if (uRoof.z > 0.0 && abs(r.x) < uRoof.z && abs(r.y) < uRoof.w && p.y < uRoofTurn.z) vAlpha = 0.0;",
+        "  gl_Position = vAlpha > 0.001 ? projectionMatrix * viewMatrix * vec4(world, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);",
+        "}"].join("\n"),
+      fragmentShader: [
+        "uniform vec3 uLight; varying float vAlpha; varying vec2 vUv;",
+        "void main() {",
+        "  float a = vAlpha * smoothstep(1.0, 0.2, length(vUv));",
+        "  if (a < 0.01) discard;",
+        "  gl_FragColor = vec4(mix(uLight, vec3(1.0), 0.55), a);",
+        "#include <tonemapping_fragment>",
+        "#include <colorspace_fragment>",
+        "}"].join("\n")
+    }));
+    snow.frustumCulled = false; snow.renderOrder = 8;
+    group.add(snow);
 
     /* Drops bursting on the ground (kind 0) and rings on water (kind 1). */
     var HITS = low ? 90 : options.quality === "high" ? 420 : 260, hits = [];
@@ -287,10 +419,13 @@
       flash: 0,
       /** hut: { x, z, w, d, rot, top } above the player or null. */
       update: function (dt, state, camera, light, hut) {
-        var k = state.rain;
+        var k = state.rain, snowShare = state.snow || 0;
         clock += dt;
         uniforms.uTime.value = clock % 4000;
-        uniforms.uRain.value = k;
+        /* state.rain is the precipitation amount; state.snow says how
+           much of it falls as snow up on the peak instead of rain. */
+        uniforms.uRain.value = k * (1 - snowShare);
+        uniforms.uSnow.value = k * snowShare;
         var blow = state.wind + (state.gust || 0) * 0.7, drift = uniforms.uDrift.value;
         uniforms.uWind.value.set(1.2 + blow * 5.2, 0.4 + blow * 2.2);
         /* Summed up, so that the drops do not jump when the wind changes. */
@@ -303,7 +438,8 @@
           uniforms.uRoof.value.set(hut.x, hut.z, hut.w, hut.d);
           uniforms.uRoofTurn.value.set(Math.sin(hut.rot), Math.cos(hut.rot), hut.top);
         } else uniforms.uRoof.value.z = 0;
-        rain.visible = splash.visible = k > 0.02;
+        rain.visible = splash.visible = k * (1 - snowShare) > 0.02;
+        snow.visible = k * snowShare > 0.02;
         if (splash.visible) {
           for (var i = 0; i < HITS; i++) {
             var h = hits[i];
@@ -340,6 +476,7 @@
 
   InselAdventure.WeatherModel = WeatherModel;
   InselAdventure.WindRules = WindRules;
+  InselAdventure.PrecipitationRules = PrecipitationRules;
   InselAdventure.Weather = { create: create, KINDS: KINDS };
-  if (typeof module !== "undefined" && module.exports) module.exports = { WeatherModel: WeatherModel, WindRules: WindRules, KINDS: KINDS };
+  if (typeof module !== "undefined" && module.exports) module.exports = { WeatherModel: WeatherModel, WindRules: WindRules, PrecipitationRules: PrecipitationRules, KINDS: KINDS };
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -25,6 +25,13 @@
     var windDir = { x: 0.92, z: 0.39 }, gustClock = 0;   // where the wind blows, like the rain
     function updateWeather(dt) {
       weatherNow = weatherModel.at(absHours());
+      /* Rain everywhere, snow only up where snow already lies on the
+         peak; the bare volcano keeps its rain. */
+      var volcano = terrain.volcano;
+      weatherNow.snow = InselAdventure.PrecipitationRules.snowShare(
+        groundH(S.px, S.pz), terrain.config.heightScale,
+        { distance: Math.hypot(S.px - volcano.x, S.pz - volcano.z), radius: volcano.r });
+      weatherNow.label = InselAdventure.PrecipitationRules.label(weatherNow);
       if (S.mode === "playing") gustClock += dt;
       weatherNow.gust = InselAdventure.WindRules.gust(weatherNow, gustClock);
       if (!weatherNow.storm) S.announced.wind = false;
@@ -45,7 +52,7 @@
       atmosphere.weather = weatherNow;
       if (game.weatherSound) {
         var t = game.AC.currentTime, inside = room && room.place ? 0.05 + 0.3 * places.daylight() : hut || room || S.diving ? 0.35 : 1;
-        game.weatherSound.rain.gain.setTargetAtTime(S.mode === "playing" ? weatherNow.rain * 0.34 * inside : 0, t, 0.6);
+        game.weatherSound.rain.gain.setTargetAtTime(S.mode === "playing" ? weatherNow.rain * (1 - weatherNow.snow * 0.85) * 0.34 * inside : 0, t, 0.6);
         game.weatherSound.tone.frequency.setTargetAtTime(hut || room ? 900 : S.diving ? 260 : 5200, t, 0.3);
         game.weatherSound.wind.gain.setTargetAtTime(S.mode === "playing" ? Math.max(0, blow - 0.3) * 0.34 * inside : 0, t, 0.5);
       }

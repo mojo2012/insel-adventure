@@ -102,7 +102,10 @@ Sleeping hungry, thirsty or cold recovers far less and never kills or
 fully heals by itself. The HUD clock shows the season beside the day
 ("Tag 3 · Frühling · 11:28 · Leicht bewölkt"): spring, summer, autumn
 and winter last fifteen game days each, day 1 starts in spring, and day 61
-is spring again.
+is spring again. Nights stay warm from late spring through summer into
+early autumn, so they never chill the player then; the weather is mostly
+fine, autumn brings fog, winter is the wettest season, and snow falls
+only on the mountain peak where snow already lies.
 Old trunks lie in the forest and under the palms, some overgrown with moss,
 some still with withering leaves. A thunderstorm brings down trees and palms
 around the player, by wind or by lightning; three blows of the axe cut such a
@@ -189,7 +192,9 @@ The **gear button** at the top right of the HUD opens the settings:
 graphics quality (automatic, or pinned low/medium/high — applied at once
 and remembered), the debug mode (off by default; only with it do the test
 helpers on the large map appear — the „Ort“ field top left, the „Zum Kreuz“
-button, the coordinates at the mouse — and only then does F12 teleport to
+button, the coordinates at the mouse, and every findable place and ruin,
+the still-undiscovered ones written in red with a tooltip that says so and
+gives their coordinates — and only then does F12 teleport to
 the red cross instead of belonging to the browser), key rebinding for every action (click a key, press the
 new one; a taken key swaps the two actions, Esc cancels, and a reset
 restores the defaults; arrow keys always move and digits always pick
@@ -1022,11 +1027,14 @@ Three.js dependency and can be tested in Node.
   target and applies the effect at that moment
 - `assets/js/weather.js` — `WeatherModel`: clouds, rain, wind, fog and
   thunderstorms as a pure function of the game hour, so saves hold no
-  weather; `WindRules` holds what gusts do on foot (pace, shelter, and
-  the shove, which on a slope keeps only its contour and downhill share,
-  so nobody is blown uphill); `Weather` draws rain, splashes, rings on
-  water and lightning. Light, sky and wet surfaces react in
-  `atmosphere.js`
+  weather, with seasonal odds (fine days dominate, summer driest, autumn
+  fog, winter wettest); `PrecipitationRules` turns rain into snow only
+  up where snow already lies on the peak, never in the lowland or on
+  the bare volcano; `WindRules` holds what gusts do on foot (pace,
+  shelter, and the shove, which on a slope keeps only its contour and
+  downhill share, so nobody is blown uphill); `Weather` draws rain,
+  snow, splashes, rings on water and lightning. Light, sky and wet
+  surfaces react in `atmosphere.js`
 - `assets/js/atmosphere.js` — `Atmosphere`: light over the day, sky with
   clouds, haze, color grading and post-processing (ambient occlusion, sun
   shafts, bloom). Quality starts by device and steps down when frames stay

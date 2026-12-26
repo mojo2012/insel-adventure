@@ -60,7 +60,8 @@ test("every discovered place explains itself in plain German", () => {
 
 test("map marks carry tooltips; hover, tap and long-press show them", () => {
   const map = read("assets/js/minimap.js");
-  assert.match(map, /tip: lm\.found \? sightTip\(lm\.name\) : null/, "only discovered places get a tip");
+  assert.match(map, /if \(lm\.found\) tip = sightTip\(lm\.name\);/, "discovered places get a tip");
+  assert.match(map, /else if \(debug\) \{[\s\S]*?Noch nicht entdeckt/, "undiscovered places only in debug, and the tip says so");
   assert.match(map, /tip: ownTip\(symbol, text\)/, "own buildings get a tip");
   assert.match(map, /addEventListener\("pointermove"[\s\S]*?showMarkTip/, "mouse hover");
   assert.match(map, /Tips\.longPress\(\$\("mapCanvas"\)/, "touch long-press");
