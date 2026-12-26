@@ -319,12 +319,6 @@
     p = site.ground(-3.6, 12); [-1, 1].forEach(function (d) { snake(kit, frame(d * 4.4, 9.5, 0), site.ground(d * 4.4, 9.5), 1.25); site.solid(d * 4.4, 9.6, 1.0, 1.1, 0, p - 0.5, p + 2.6); });
   }
 
-  /** The obsidian heart: a glowing core between black splinters. */
-  function heart(kit) {
-    kit.pot(0, 0.02, 0, 1, EMBER, { mat: "ember", bands: false, profile: [[0.001, 0], [0.07, 0.03], [0.10, 0.10], [0.08, 0.18], [0.03, 0.23], [0.001, 0.24]] });
-    for (var i = 0; i < 9; i++) { var a = i * 0.7, d = 0.085 + (i % 2) * 0.012, x = Math.cos(a) * d, z = Math.sin(a) * d; kit.of("clay").pole([[x * 0.8, 0.0, z * 0.8], [x * 1.25, 0.10, z * 1.25], [x * 0.7, 0.20 + (i % 3) * 0.03, z * 0.7]], [0.012, 0.034, 0.003], 4, [0.03, 0.03, 0.035]); }
-  }
-
-  InselAdventure.TempleModels = { furnish: furnish, court: court, heart: heart, wallAt: wallAt };
+  InselAdventure.TempleModels = { furnish: furnish, court: court, wallAt: wallAt };
   InselAdventure.SiteModels.firesite = court;
 })(typeof window !== "undefined" ? window : globalThis);

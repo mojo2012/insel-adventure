@@ -8,9 +8,9 @@ require("../assets/three.min.js");
 require("../assets/gltf-loader.min.js");
 const THREE = globalThis.THREE, { load } = require("../assets/js/model-store.js");
 const { SURFACES } = require("../assets/js/photo-scans.js");
-const { packed, read, MODELS } = require("../tools/models/pack.js");
+const { packed, read, names, MODELS } = require("../tools/models/pack.js");
 
-require("../assets/js/catalogs.js");
+["catalogs", "fruit-trees", "relics"].forEach((name) => require("../assets/js/" + name + ".js"));
 const { Catalogs } = globalThis.InselAdventure;
 
 /* Parts the game asks for by name, see home-buildings.js and workshops.js. */
@@ -28,9 +28,9 @@ test("the page gets the models as they are in the files (node tools/models/pack.
   assert.equal(fs.readFileSync(path.join(MODELS.dir, MODELS.file), "utf8"), packed(MODELS));
 });
 
-test("every model has its parts, a collider and only surfaces the game knows", async () => {
+test("every building has its parts, a collider and only surfaces the game knows", async () => {
   const models = await store();
-  assert.deepEqual(Object.keys(models.models).sort(), Object.keys(PARTS).sort());
+  assert.deepEqual(names(MODELS).filter((name) => !name.includes("/")), Object.keys(PARTS).sort());
   for (const [name, parts] of Object.entries(PARTS)) {
     const made = models.make(name, 0);
     for (const part of parts) assert.ok(made.part(part), name + " has no " + part);
@@ -47,6 +47,35 @@ test("every model has its parts, a collider and only surfaces the game knows", a
     const box = new THREE.Box3().setFromObject(made.group);
     assert.ok(box.min.y < 0.1 && box.max.y > 0.4, name + " does not stand on the ground");
   }
+});
+
+test("there is a file for every tool, fruit and find, and none too many", () => {
+  const { FruitTrees, RelicLog } = globalThis.InselAdventure, all = names(MODELS), of = (folder) => all.filter((name) => name.startsWith(folder + "/"));
+  /* What is drawn in the hand, thrown or cast. */
+  const tools = Object.keys(Catalogs.tools).filter((tool) => tool !== "hand").concat("arrow", "float", "torch", "lamp");
+  assert.deepEqual(of("tools"), [...new Set(tools)].map((tool) => "tools/" + tool).sort());
+  assert.deepEqual(of("food"), ["coconut", "berry", ...FruitTrees.NAMES].map((kind) => "food/" + kind).sort());
+  assert.deepEqual(of("finds"), [...new Set(RelicLog.all().map((relic) => relic.model).filter(Boolean))].map((model) => "finds/" + model).sort());
+});
+
+test("a tool is one mesh and keeps lines, lights and named points", async () => {
+  const models = await store(), count = (name) => { let n = 0; models.piece(name).group.traverse((o) => { if (o.isMesh) n++; }); return n; };
+  assert.equal(count("tools/axe"), 1);
+  assert.equal(count("tools/shovel"), 2, "the blade is seen from both sides");
+  const rod = models.piece("tools/rod"), axe = models.piece("tools/axe").group.children[0].geometry, box = new THREE.Box3().setFromObject(models.piece("tools/axe").group);
+  assert.ok(rod.part("idleLine").isLine && rod.part("tip").position.y > 2);
+  assert.ok(models.piece("tools/torch").part("flame") && models.piece("tools/lamp").part("light").isMesh);
+  assert.ok(box.min.y < -0.15 && box.max.y > 0.5, "the grip is at the origin");
+  assert.equal(axe.attributes.aSurface.count, axe.attributes.position.count);
+  assert.notEqual(rod.group, models.piece("tools/rod").group);
+});
+
+test("fruit is white where the tree gives it a colour", async () => {
+  const models = await store();
+  const colors = (kind) => { const c = models.shape("food/" + kind).attributes.color; return Array.from({ length: c.count }, (_, i) => [c.getX(i), c.getY(i), c.getZ(i)]); };
+  for (const kind of ["pear", "plum", "orange"]) assert.ok(colors(kind).some((c) => c.every((v) => Math.abs(v - 1) < 0.02)), kind);
+  assert.ok(colors("apple").filter((c) => Math.abs(c[0] - 0.95) < 0.12).length > 40, "streaks only");
+  assert.ok(colors("cherry").every((c) => c[1] < 0.5), "is red by itself");
 });
 
 test("only the foot of a model on a slope reaches down, and each has its own", async () => {

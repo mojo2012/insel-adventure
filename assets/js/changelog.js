@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Maske, Spiegel und Puppe",
+      text: "Drei Fundstücke waren kaum zu sehen: Der goldenen Maske fehlte das Gesicht, dem Spiegel die dunkle Scheibe und der Puppe fast alles. Jetzt sind sie ganz. Auch das Blatt der Schaufel sieht man nun von beiden Seiten.",
+      en: { title: "Mask, mirror and doll",
+        text: "Three finds could hardly be seen: the golden mask had no face, the mirror no dark disc and the doll was missing almost entirely. Now they are complete. The blade of the shovel can be seen from both sides, too." } },
     { tag: "Neu", title: "Sammeln hat seinen eigenen Knopf",
       text: "Sammeln und Interagieren sind jetzt getrennt: Mit F (am Handy der neue Sammelknopf über dem Aktionsknopf, am Gamepad LT) sammelst du nur auf, was herumliegt — Holz, Stein, Kokosnüsse und Beeren, Pilze, Blumen und Kräuter, Muscheln, Seesterne, Krabben und Fische am Ufer, gefallene Äpfel, Pfeile und den Speer, Funde und Relikte, und du leerst damit die Fischreuse. E interagiert wie bisher: fällen, graben, Schrank und Kiste öffnen, schlafen, klettern und alles andere — sammeln tut E nicht mehr, und der Mausklick auch nicht. Die Taste lässt sich in den Einstellungen ändern; gegessen wird jetzt im Inventar oder mit dem Essen-Knopf am Handy und Gamepad, denn F gehört dem Sammeln.",
       en: { title: "Collecting has its own button",

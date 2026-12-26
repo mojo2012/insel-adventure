@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pack, unpack } = require("../assets/js/model-packing.js");
-const { MODELS, SCENES } = require("../tools/models/pack.js");
+const { names, MODELS, SCENES } = require("../tools/models/pack.js");
 
 const WIDTH = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }, ITEMS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 
@@ -24,7 +24,7 @@ function open(file) {
 }
 const furthest = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
 
-for (const set of [MODELS, SCENES]) for (const file of fs.readdirSync(set.dir).filter((f) => f.endsWith(".glb"))) {
+for (const set of [MODELS, SCENES]) for (const file of names(set).map((name) => name + ".glb")) {
   test(file + " comes out of the packing as it went in", () => {
     const bytes = fs.readFileSync(path.join(set.dir, file)), packed = pack(bytes);
     assert.equal(typeof packed, "object");

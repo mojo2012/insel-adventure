@@ -1,7 +1,7 @@
 /**
  * Insel Adventure - fruit and nut trees.
  *
- * What the kinds look like, where they grow, and where on a crown the fruit
+ * What the trees look like (the fruit is in assets/models/food), where they grow, and where on a crown the fruit
  * hangs. Food values are in data/items.js, names in lang/ and growing times
  * in core.js (PitRules). Fruit is about one and a half times its real size, so that a
  * tree shows from a few steps away what it bears.
@@ -116,53 +116,6 @@
     return out;
   }
 
-  /** Shapes of the fruit; a bunch hangs from the origin's twig downward. */
-  function geometries(THREE) {
-    var STEM = 0x5a4028, merge = InselAdventure.MeshTools.mergeParts;
-    function ball(r, x, y, z, color, wide, high) {
-      var g = new THREE.SphereGeometry(r, 9, 7);
-      g.scale(1, high || 1, wide || 1);
-      return { geo: g, matrix: new THREE.Matrix4().makeTranslation(x, y, z), color: color };
-    }
-    /** Thin stem from the twig (origin) to a point. */
-    function stem(x, y, z, r, color, fromY) {
-      var from = new THREE.Vector3(0, fromY || 0, 0), to = new THREE.Vector3(x, y, z), dir = to.clone().sub(from), len = dir.length();
-      var g = new THREE.CylinderGeometry(r * 0.8, r, len, 4, 1, true);
-      return { geo: g, color: color || STEM, matrix: new THREE.Matrix4().compose(from.clone().add(to).multiplyScalar(0.5),
-        new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()), new THREE.Vector3(1, 1, 1)) };
-    }
-    /** Turned body; points are [radius, y]. */
-    function turned(points, color) {
-      return { geo: new THREE.LatheGeometry(points.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 9), color: color };
-    }
-    function spiky(r, x, y, z) {
-      var burr = [ball(r * 0.80, x, y, z, 0x8aa03c)];
-      for (var i = 0; i < 26; i++) {
-        var h = 1 - (i + 0.5) / 13, ring = Math.sqrt(1 - h * h), a = i * 2.39996, d = new THREE.Vector3(Math.cos(a) * ring, h, Math.sin(a) * ring);
-        burr.push({ geo: new THREE.ConeGeometry(r * 0.13, r * 0.50, 3, 1, true), color: i % 3 ? 0xa9b84e : 0xc2b060, matrix: new THREE.Matrix4().compose(
-          d.clone().multiplyScalar(r * 0.95).add(new THREE.Vector3(x, y, z)), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d), new THREE.Vector3(1, 1, 1)) });
-      }
-      return burr;
-    }
-    function husk(x, y, z) {
-      return [ball(0.026, x, y, z, 0xb07a40, 1, 1.12),
-        { geo: new THREE.ConeGeometry(0.036, 0.044, 7, 1, true), color: 0x9db45a, matrix: new THREE.Matrix4().makeTranslation(x, y + 0.016, z) }];
-    }
-    var green = 0x7c9440;
-    return {
-      pear: merge(THREE, [turned([[0, -0.082], [0.030, -0.080], [0.056, -0.056], [0.062, -0.026], [0.050, 0.010], [0.031, 0.038], [0.024, 0.062], [0.012, 0.076], [0, 0.078]], 0xffffff),
-        stem(0.006, 0.070, 0, 0.005, STEM, 0.125)]),
-      plum: merge(THREE, [ball(0.040, 0, 0, 0, 0xffffff, 0.94, 1.18), stem(0, 0.044, 0, 0.003, 0x9a8a60, 0.080)]),
-      cherry: merge(THREE, [ball(0.028, 0.032, -0.118, 0.006, 0xc01424), ball(0.027, -0.026, -0.136, 0.014, 0xa80e20), ball(0.026, 0.002, -0.104, -0.034, 0xcc2030),
-        stem(0.032, -0.094, 0.006, 0.0026, green), stem(-0.026, -0.112, 0.014, 0.0026, green), stem(0.002, -0.080, -0.034, 0.0026, green)]),
-      orange: merge(THREE, [ball(0.066, 0, 0, 0, 0xffffff, 1, 0.95), stem(0, 0.060, 0, 0.006, green, 0.085)]),
-      walnut: merge(THREE, [ball(0.040, 0.030, -0.012, 0, 0x7c9a3c, 1, 1.1), ball(0.038, -0.034, 0, 0.014, 0x86a444, 1, 1.1), ball(0.037, 0.002, -0.028, -0.036, 0x9a8a48, 1, 1.1),
-        stem(0, 0.012, 0, 0.005, STEM, 0.060)]),
-      chestnut: merge(THREE, spiky(0.056, 0.030, -0.010, 0).concat(spiky(0.050, -0.052, 0.004, 0.018), [stem(0, 0.012, 0, 0.005, STEM, 0.065)])),
-      hazelnut: merge(THREE, husk(0.030, -0.020, 0).concat(husk(-0.024, -0.026, 0.020), husk(-0.006, -0.012, -0.032), [stem(0, 0.012, 0, 0.004, STEM, 0.040)]))
-    };
-  }
-
-  InselAdventure.FruitTrees = { KINDS: KINDS, NAMES: NAMES, choose: choose, kindAt: kindAt, hang: hang, geometries: geometries };
+  InselAdventure.FruitTrees = { KINDS: KINDS, NAMES: NAMES, choose: choose, kindAt: kindAt, hang: hang };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.FruitTrees;
 })(typeof window !== "undefined" ? window : globalThis);

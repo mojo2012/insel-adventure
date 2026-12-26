@@ -9,7 +9,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer, treeRegistry, boulders, refreshToolVisibility, seaLife,
+      clamp, models, waterLevelAt, groundH, scene, camera, tire, forestStreamer, treeRegistry, boulders, refreshToolVisibility, seaLife,
       ITEMS, controlHeading, S, hunt, wildlife, noiseBurst, sfx, discoverItem, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, beginAction,
       absHours, chipBurst
     } = game;
@@ -18,16 +18,10 @@
     var projectiles = [];
     var thrownSpear = null;
     function projectileMesh(kind) {
-      var g = new THREE.Group();
-      var shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.012, 0.012, kind === "spear" ? 1.7 : 0.72, 6),
-        mat(0x9a6b3f, 0.85, true));
-      shaft.rotation.x = Math.PI / 2;
-      var tip = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.12, 6),
-        mat(0xb9c2c9, 0.4, true));
-      tip.rotation.x = Math.PI / 2;
-      tip.position.z = kind === "spear" ? 0.9 : 0.42;
-      g.add(shaft, tip);
+      var g = new THREE.Group(), made = models.piece("tools/" + kind).group;
+      /* Tools stand upright in their files, here the tip flies ahead. */
+      made.rotation.x = Math.PI / 2;
+      g.add(made);
       scene.add(g);
       return g;
     }

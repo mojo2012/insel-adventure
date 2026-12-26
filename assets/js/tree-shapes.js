@@ -8,7 +8,7 @@
 
   function create(THREE, game) {
     var {
-      lerp, nature
+      lerp, nature, models
     } = game;
 
     /* ================= Trees: textures and geometry =================
@@ -180,55 +180,6 @@
       return { x: mx, y: ground(mx, mz), z: mz, r: r,
         q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dx, 1, -dz).normalize()) };
     }
-    /* Apple with stem; body tinted red per instance, stem brown via vertex colour. */
-    function makeAppleGeo() {
-      var R = 0.095, body = new THREE.SphereGeometry(R, 10, 8);
-      var p = body.attributes.position, col = [];
-      for (var i = 0; i < p.count; i++) {
-        var x = p.getX(i), y = p.getY(i) / R, z = p.getZ(i), a = Math.atan2(z, x);
-        /* Dimples at both ends, broad shoulders, five faint lobes below. */
-        var out = Math.hypot(x, z) / R, wide = (1.06 + 0.10 * y) * (1 + 0.025 * Math.cos(a * 5) * (1 - y));
-        var dip = Math.pow(1 - Math.min(1, out * 1.6), 2);
-        p.setXYZ(i, x * wide, R * (y * 0.90 - Math.sign(y) * dip * 0.24), z * wide);
-        var streak = 0.90 + 0.10 * Math.sin(a * 13 + y * 3), pale = Math.pow(dip, 0.6) * 0.8;
-        col.push(streak, lerp(streak, 3.2, pale), lerp(streak, 1.2, pale));
-      }
-      smoothNormals(body);
-      var stem = new THREE.CylinderGeometry(0.005, 0.008, 0.075, 5);
-      stem.rotateZ(0.22);
-      stem.translate(0.008, 0.095, 0);
-      var g = InselAdventure.MeshTools.mergeParts(THREE, [{ geo: body, color: 0xffffff }, { geo: stem, color: 0x5a4028 }]);
-      for (i = 0; i < col.length; i++) g.attributes.color.array[i] = col[i];
-      return g.scale(0.72, 0.72, 0.72);
-    }
-    /* A few ripe berries hanging together, each one the size of a cherry. */
-    function makeBerryGeo() {
-      var parts = [], spots = [[0, 0, 0], [0.034, -0.012, 0.010], [-0.026, -0.020, 0.022], [0.004, -0.030, -0.032], [0.012, -0.050, 0.012], [-0.018, 0.012, -0.024]];
-      spots.forEach(function (at, i) {
-        var ball = new THREE.SphereGeometry(0.021 - (i % 3) * 0.002, 7, 5);
-        parts.push({ geo: ball, matrix: new THREE.Matrix4().makeTranslation(at[0], at[1], at[2]), color: [0xd8283c, 0xb3162c, 0xe04a4c][i % 3] });
-      });
-      return InselAdventure.MeshTools.mergeParts(THREE, parts);
-    }
-    /* Fallen branch for the wood piles: crooked, with side twigs, along X. */
-    function makeBranchwoodGeo() {
-      var shape = { top: 0.018, base: 0.046, flare: 0.12, bend: 0.13, ridge: 0.10 };
-      var parts = [{ geo: trunkPiece(shape, 0, 1, 7, 5), matrix: new THREE.Matrix4().makeScale(1, 1.25, 1) }];
-      [[0.42, 0.9, 0.42], [0.63, -0.8, 0.34], [0.78, 0.7, 0.22]].forEach(function (twig, i) {
-        var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(i % 2 ? 0.5 : -0.3, 0, -twig[1]));
-        parts.push({ geo: trunkPiece(shape, 0, 1, 5, 2), matrix: new THREE.Matrix4().compose(
-          new THREE.Vector3(trunkBend(shape, twig[0]), twig[0] * 1.25, 0), q, new THREE.Vector3(0.45, twig[2], 0.45)) });
-      });
-      /* Broken end, light wood. */
-      var end = new THREE.CircleGeometry(0.048, 7);
-      end.rotateX(Math.PI / 2);
-      parts.push({ geo: end, color: 0xffe2b4 });
-      var g = InselAdventure.MeshTools.mergeParts(THREE, parts);
-      g.translate(0, -0.6, 0);
-      g.rotateZ(Math.PI / 2);
-      g.rotateX(Math.PI / 2);   // side twigs spread out flat
-      return g;
-    }
     var treeGeo = {
       // Trunks are about 20% slimmer than the previous build, with a much
       // smaller root flare so the base no longer looks bulky. Every tree
@@ -266,12 +217,10 @@
       frondFar: nature.geo.frondFar,
       frond: nature.geo.frond,
       palmHeart: nature.geo.palmHeart,
-      apple: makeAppleGeo(),
-      coconut: nature.geo.coconut,
-      berry: makeBerryGeo(),
-      log: makeBranchwoodGeo()
+      /* The fallen branch of the wood piles lies along x. */
+      log: models.shape("nature/branch")
     };
-    Object.assign(treeGeo, InselAdventure.FruitTrees.geometries(THREE));
+    ["coconut", "berry"].concat(InselAdventure.FruitTrees.NAMES).forEach(function (kind) { treeGeo[kind] = models.shape("food/" + kind); });
 
     return {
       treeTex, smoothNormals, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo

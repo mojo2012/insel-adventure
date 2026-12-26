@@ -1,6 +1,14 @@
 # Models
 
-Single objects. What stands in the caves is in `assets/scenes`.
+Single objects; the places of the island are in `assets/scenes`. Here are the
+buildings, and in folders:
+
+| Folder | What | Read as |
+|---|---|---|
+| `tools` | What is held, thrown or cast. The grip is at the origin, the handle along y, the edge towards +z | one mesh |
+| `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
+| `nature` | `branch`, the wood of the piles, along x | the same |
+| `finds` | What lies in the old places | one mesh for every surface |
 
 One object is one glTF file (`.glb`): metres, y up, the origin on the ground in the
 middle, the front towards +z. Blender, the Three.js editor and most other 3D
@@ -27,6 +35,9 @@ front looks towards -y.
 | `mouth`, `embers`, `coals`, `vent` | Workshops: glow while hot, in the emission colour of their material; how much is in `assets/js/data/buildings.js` |
 | `bellows`, `hanging` | Workshops: pump and sway while hot |
 
+| `tip`, `idleLine` | Fishing rod: where the line begins, and the line while nobody fishes |
+| `flame`, `light` | Torch: where the flame is. Lamp: what glows |
+
 Everything else may be named, cut and joined freely.
 
 ## Materials
@@ -42,6 +53,12 @@ Two surfaces are no photographs: `stone`, the rock of the island (property `moss
 single objects. Those that share a mesh (Alt+D in Blender) are drawn in one go.
 
 Otherwise one mesh per material and moving part draws fastest.
+
+Tools and food have plain colours, painted corners (`COLOR_0`) count too. A material
+with the property `tint` (`#d92323`) shows an example: every fruit gets a colour of its
+own from `fruit-trees.js`, what is painted lighter or darker than the example stays so.
+Lines (bowstring, net) are edges without faces; tick *Loose Edges* when exporting them.
+Finds use the surfaces of `assets/scenes`.
 
 ## From code to a file
 

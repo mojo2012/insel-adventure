@@ -1,6 +1,6 @@
 "use strict";
 /*
- * Packs assets/models/*.glb into assets/models/models.js and assets/scenes/*.glb into
+ * Packs every .glb file below assets/models into assets/models/models.js and assets/scenes/*.glb into
  * assets/scenes/scenes.js, which the page loads:
  *
  *   node tools/models/pack.js
@@ -16,17 +16,21 @@ const ASSETS = path.join(__dirname, "..", "..", "assets");
 const MODELS = { dir: path.join(ASSETS, "models"), file: "models.js", name: "ModelData" };
 const SCENES = { dir: path.join(ASSETS, "scenes"), file: "scenes.js", name: "SceneData" };
 
-/** The .glb files of a folder as { name: packed }, see assets/js/model-packing.js. */
+/** Names of the .glb files of a folder and those in it: "bed", "tools/axe"; not the drafts. */
+function names(set) {
+  return fs.readdirSync(set.dir, { recursive: true }).map((file) => file.split(path.sep).join("/"))
+    .filter((file) => file.endsWith(".glb") && !file.startsWith("drafts/")).map((file) => file.slice(0, -4)).sort();
+}
+/** { name: packed }, see assets/js/model-packing.js. */
 function read(set) {
-  return Object.fromEntries(fs.readdirSync(set.dir).filter((file) => file.endsWith(".glb")).sort()
-    .map((file) => [path.basename(file, ".glb"), pack(fs.readFileSync(path.join(set.dir, file)))]));
+  return Object.fromEntries(names(set).map((name) => [name, pack(fs.readFileSync(path.join(set.dir, name + ".glb")))]));
 }
 function packed(set) {
   const lines = Object.entries(read(set)).map(([name, text]) => `  ${JSON.stringify(name)}: ${JSON.stringify(text)}`);
   return `/* Written by tools/models/pack.js from the .glb files here - do not edit. */\n(window.InselAdventure = window.InselAdventure || {}).${set.name} = {\n${lines.join(",\n")}\n};\n`;
 }
 
-module.exports = { read, packed, MODELS, SCENES };
+module.exports = { names, read, packed, MODELS, SCENES };
 if (require.main === module) {
   for (const set of [MODELS, SCENES]) {
     const file = path.join(set.dir, set.file);

@@ -1,13 +1,13 @@
 /**
  * Insel Adventure - what the miners of "Sankt Barbara" left that moves: the lorry
- * one rides (mine-cart.js) and the pickaxe. All else of the mine and its settlement
+ * one rides (mine-cart.js). All else of the mine and its settlement
  * is in assets/scenes. Drawn with a Kit (place-parts.js). Metres.
  */
 (function (global) {
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var PINE = [0.62, 0.52, 0.41], DARK = [0.40, 0.33, 0.27], IRON = [0.32, 0.21, 0.15], TIN = [0.42, 0.36, 0.32];
+  var DARK = [0.40, 0.33, 0.27], IRON = [0.32, 0.21, 0.15], TIN = [0.42, 0.36, 0.32];
 
   /** Tipping lorry of riveted sheet iron on a wooden frame, wheels at height 0. */
   function lorry(kit, F) {
@@ -31,10 +31,6 @@
     for (end = -1; end <= 1; end += 2) { iron.pole([F(-0.36, 0.17, end * 0.46), F(0.36, 0.17, end * 0.46)], 0.032, 7, IRON); wood.beam(F(-0.34, 0.34, end * 0.80), F(0.34, 0.34, end * 0.80), 0.12, 0.12, DARK); }
     wood.beam(F(0, 0.43, -0.72), F(0, 0.43, 0.72), 0.80, 0.03, DARK);
   }
-  function pickaxe(kit, F) {
-    kit.of("wood").pole([F(0, 0, 0), F(0, 0.86, 0)], 0.022, 7, PINE);
-    kit.of("iron").pole([F(-0.36, 0.72, 0), F(-0.16, 0.84, 0), F(0, 0.87, 0), F(0.16, 0.84, 0), F(0.36, 0.72, 0)], [0.006, 0.024, 0.034, 0.024, 0.006], 7, [0.42, 0.34, 0.29]);
-  }
 
-  InselAdventure.MineModels = { lorry: lorry, pickaxe: pickaxe };
+  InselAdventure.MineModels = { lorry: lorry };
 })(typeof window !== "undefined" ? window : globalThis);
