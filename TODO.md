@@ -31,7 +31,8 @@ water and shaders stay rules, with their numbers as data.
       moving parts included. Every place of the island is a file now.
 - [x] Trees and rocks: their basic shapes as files (`assets/models/nature`); bark, leaves and wind stay with the engine.
 - [x] Undergrowth, reeds, crops, mushrooms, deadwood, fish, crab, shells, frog, butterfly: files.
-- [ ] Animals with bones, the figure, sea stacks and crags.
+- [x] Animals with bones and the figure (`assets/models/animals`, `figure`).
+- [ ] Sea stacks and crags; what is grown for its place (vines on rocks, rock arches, cliffs, building roofs) stays code.
 - [ ] The shape of the caves (`PLANS` in interiors.js, the pool too) as data.
 - [ ] How dense what grows where (`tree-species.js`, `meadow.js`) as data.
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by

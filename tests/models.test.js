@@ -139,6 +139,41 @@ test("small animals have the parts that move", async () => {
   assert.ok(Math.max(...leap.array) > 0.1, "the frog stretches out when it leaps");
 });
 
+test("animals are one skin over the bones the game moves", async () => {
+  const models = await store(), all = names(MODELS).filter((name) => name.startsWith("animals/"));
+  const legs = ["front-left", "front-right", "hind-left", "hind-right"].flatMap((leg) => ["upper", "lower", "foot"].map((part) => leg + "-" + part));
+  const four = ["rump", "chest", "neck", "head", "tail", "tail-tip", ...legs];
+  const wings = ["wing-left", "wing-left-tip", "wing-right", "wing-right-tip"];
+  const bones = { shark: ["head", "neck", "middle", "tail", "tail-fin"], manta: ["middle", ...wings], macaw: ["body-bone", ...wings],
+    turtle: ["shell", "flipper-left", "flipper-right", "paddle-left", "paddle-right", "head"] };
+  for (const kind of ["deer", "boar", "monkey", "iguana", "horse"]) for (const low of ["", "-low"]) bones[kind + low] = four;
+  for (const [name, wanted] of Object.entries(bones)) {
+    assert.ok(all.includes("animals/" + name), name);
+    const skins = [];
+    models.file("animals/" + name).traverse((o) => { if (o.isSkinnedMesh) skins.push(o); });
+    assert.equal(skins.length, 1, name);
+    assert.deepEqual(skins[0].skeleton.bones.map((bone) => bone.name), wanted, name + ": the order counts");
+    if (name.startsWith("horse")) {
+      const herd = fs.readFileSync(path.join(__dirname, "../assets/js/wildlife.js"), "utf8").match(/COAT_WEIGHTS = (.*);/)[1];
+      for (const [, coat] of herd.matchAll(/"(\w+)"/g)) assert.ok(coat === "bay" || skins[0].geometry.attributes["_color_" + coat], name + " in " + coat);
+    }
+  }
+  for (const name of ["deer", "boar"]) assert.ok(models.file("animals/" + name).getObjectByName("antlers"), name);
+});
+
+test("the figure has its joints, and a place in the hand and on the body for every tool", async () => {
+  const models = await store(), tools = Object.keys(Catalogs.tools).filter((tool) => tool !== "hand");
+  const joints = ["hips", "spine", "torso", "head", "armL", "elbowL", "handL", "armR", "elbowR", "handR", "legL", "kneeL", "footL", "legR", "kneeR", "footR"];
+  for (const name of ["figure/figure", "figure/figure-low"]) {
+    const file = models.file(name), meshes = [], box = new THREE.Box3().setFromObject(file);
+    file.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
+    assert.deepEqual(meshes.map((mesh) => mesh.name).sort(), ["cloth", "hair", "leather", "leftFist", "leftOpen", "rightFist", "rightOpen", "skin"]);
+    for (const mesh of meshes) assert.deepEqual(mesh.skeleton.bones.map((bone) => bone.name), joints);
+    assert.ok(Math.abs(box.min.y) < 0.03 && box.max.y > 1.7 && box.max.y < 1.95, name + " is " + box.max.y + " m tall");
+    for (const tool of tools) for (const place of ["hold-", "stow-"]) assert.ok(file.getObjectByName(place + tool), name + ": " + place + tool);
+  }
+});
+
 test("only the foot of a model on a slope reaches down, and each has its own", async () => {
   const models = await store(), flat = models.make("chest", 0), slope = models.make("chest", 0.5);
   const low = (o) => new THREE.Box3().setFromObject(o).min.y, high = (o) => new THREE.Box3().setFromObject(o).max.y;

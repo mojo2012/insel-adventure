@@ -443,11 +443,11 @@ var sights = IA.Landmarks.create(THREE, {
 });
 
 /* ================= Player character =================
-   Sculpted and skinned in player-model.js; this file only poses the joints.
+   The figure is a file, see player-model.js; this file only poses the joints.
    Feet stand exactly on the rendered ground, including on slopes. */
 var playerModel = IA.PlayerModel.create(THREE, {
   models,
-  detail: softwareRenderer || phone ? 1.6 : 1.2
+  coarse: softwareRenderer
 });
 var player = playerModel.root;
 var pParts = playerModel.parts;
@@ -808,6 +808,7 @@ var animalVoices = {
 };
 var hunt = new IA.Hunt();
 var wildlife = IA.Wildlife.create(THREE, {
+  models: models,
   ground: groundH,
   depth: function (x, z) {
     var ship = terrain.places.find("ship")[0];

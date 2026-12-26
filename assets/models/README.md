@@ -9,7 +9,8 @@ buildings, and in folders:
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
 | `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `branch`, the wood of the piles, along x | the same |
 | `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered, `-far` the simpler one for the distance | the same |
-| `animals` | Small animals looking along +z: fish 1 m long, crab, shells and starfish about 1 m wide, the game makes them small | one shape; crab and butterfly by their parts |
+| `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones; `-low` is for low graphics. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
+| `figure` | The player, and `figure-low` for others and slow machines | skins over one skeleton |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
 | `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
@@ -43,6 +44,17 @@ them. Change them along with the shape; a test compares both.
 
 Plants with the surface `leaves` lie on the sheet of photographed leaves and blossoms
 (`assets/js/photo-scans.js`); keep their texture coordinates.
+
+## Bones
+
+The game moves the bones itself (`player-animation.js`, `wildlife.js`), the files hold no
+animations. Shape, paint and weights may change; keep names, order and direction of the
+bones. Moving a joint is fine, the game takes its place from the file.
+
+A horse has its other coats as further colours of its corners, `_COLOR_BLACK` and so on;
+`COLOR_0` is the bay. The empties `hold-<tool>` and `stow-<tool>` of the figure say where
+a tool is held and where it hangs while it is not. The surfaces `fur` and `scales` get
+their grain from the game, `bump` says how deep.
 
 ## Names the game knows
 

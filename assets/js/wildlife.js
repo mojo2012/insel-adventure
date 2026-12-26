@@ -131,7 +131,7 @@
    * missing(key) animals taken from a herd }.
    */
   function create(THREE, o) {
-    var low = o.quality === "low", models = InselAdventure.AnimalModels.create(THREE, { low: low }), group = new THREE.Group(), herds = {}, checked = 0, most = low ? 14 : 26, seenHorse = false;
+    var low = o.quality === "low", models = InselAdventure.AnimalModels.create(THREE, { low: low, models: o.models }), group = new THREE.Group(), herds = {}, checked = 0, most = low ? 14 : 26, seenHorse = false;
     group.name = "wildlife";
     var env = { player: { x: 0, z: 0, y: 0, speed: 0, swimming: false }, depth: o.depth, passable: function (x, z, animal) { return o.passable(x, z, animal); } };
 

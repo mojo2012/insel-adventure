@@ -987,8 +987,8 @@ Three.js dependency and can be tested in Node.
   giant-tree scale), `Inventory`, `ToolBelt`, `TimeSystem`,
   `SurvivalSystem`, `GameState`, `SeededRandom`, `MathUtils`
 - `assets/js/mesh-tools.js` — `MeshTools`: what the model modules share.
-  Vertex arrays to `BufferGeometry`, merging coloured parts, distance
-  fields and turning such a field into a surface
+  Vertex arrays to `BufferGeometry`, merging coloured parts,
+  turning a distance field into a surface
 - `assets/js/terrain-model.js` — `TerrainModel` and `RiverSystem`:
   the plan of `data/world.js` scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding
@@ -1026,8 +1026,8 @@ Three.js dependency and can be tested in Node.
   of them the player has taken
 - `assets/js/wildlife-rules.js` — `WildlifeRules`: how animals graze, wander,
   flee and circle, and where they live (domain, no DOM)
-- `assets/js/animal-models.js`, `wildlife.js` — bodies and bones of the animals;
-  streaming herds around the player and moving them
+- `assets/js/animal-models.js`, `wildlife.js` — the animals: gaits, coats and bones for the
+  bodies in `assets/models/animals`; streaming herds around the player and moving them
 - `assets/js/old-paths.js` — `OldPaths`: finds the old stone paths over
   walkable ground and decides which stones are left; no DOM, no Three.js
 - `assets/js/old-paths-model.js` — `OldPathsModel`: builds their stones piece
@@ -1048,9 +1048,8 @@ Three.js dependency and can be tested in Node.
   movement, camera, animals and shelter need no special case
 - `assets/js/save-repository.js` — `SaveGameRepository`: localStorage
   persistence under `insel-adventure-save-v1`, versioned with migration
-- `assets/js/player-model.js` — `PlayerModel`: the player character,
-  sculpted from distance fields at boot, skinned to a small skeleton and
-  textured procedurally, plus the hand tools
+- `assets/js/player-model.js` — `PlayerModel`: the player character from
+  `assets/models/figure`, the grain of skin, cloth and leather, and the hand tools
 - `assets/js/player-animation.js` — `PlayerAnimation`: movement (and turning on the spot, `footwork`) of the
   figure. Computes a pose per frame (gait by speed, jump, swimming, sitting,
   work movements), solves legs and working arms from where feet and hands
