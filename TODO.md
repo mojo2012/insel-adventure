@@ -16,10 +16,10 @@ water and shaders stay rules, with their numbers as data.
 
 - [x] Items, tools, recipes, buildings (`assets/js/data/`) and texts (`assets/js/lang/`).
 - [x] The plan of the island and its places: `assets/js/data/world.js`.
-- [x] Models from `.glb` files (`assets/models/`, `model-store.js`); bed, chest and
-      cabinet are the first. `tools/models/export.js` writes what the code draws.
-- [ ] Well and workshops as files. Flames, smoke and glow stay code and need
-      named points (empties) in the file to sit on.
+- [x] Models from `.glb` files (`assets/models/`, `model-store.js`): bed, chest,
+      cabinet, well and workshops. Flames, smoke and light sit on named points in the
+      file. `tools/models/export.js` writes what the code draws.
+- [ ] Campfire, old hut and house, fish trap, tools in the hand as files.
 - [ ] Animals and the figure, with their skeleton, once somebody draws better ones.
 - [ ] Furnishing of caves, mine and temples (`FURNISH` in places.js and the `*-models.js`
       files) as scene files: one node per object with its position, properties for finds

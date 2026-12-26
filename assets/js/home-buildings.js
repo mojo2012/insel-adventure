@@ -11,7 +11,7 @@
   function create(THREE, game) {
     var {
       clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene, atmosphere, mat, clad,
-      photoScans, models, waterLook, addCollider, collisionGrid, boulderMaterials, builtStoneMaterial, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
+      photoScans, models, addCollider, collisionGrid, boulderMaterials, builtStoneMaterial, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
       controlHeading, softSprite, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
     } = game;
 
@@ -411,78 +411,13 @@
       return bed;
     }
     function wellModel(x, z, rotY) {
-      var gy = groundH(x, z);
-      var baseY = groundBaseY(x, z, 1.7);
-      var g = new THREE.Group();
-      g.position.set(x, gy, z);
-      g.rotation.y = rotY;
-      var stoneMat = builtStoneMaterial(0x8d979f, 0.75),
-        stoneDark = builtStoneMaterial(0x6e7a82, 0.75);
-      var woodMat = clad("wood", mat(0x7c4a26)), woodDark = clad("wood", mat(0x5f4128));
-      /* Foundation below the lowest point of the footprint. */
-      var foundH = Math.max(0.55, gy - baseY + 0.55);
-      var found = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 2.0, foundH, 14), stoneDark);
-      found.position.y = (baseY - gy) + foundH / 2 - 0.3;
-      found.receiveShadow = true;
-      g.add(found);
-      /* Stone ring of individual stones, two rows. */
-      for (var ring = 0; ring < 2; ring++) {
-        for (var k = 0; k < 11; k++) {
-          var a = (k / 11) * Math.PI * 2 + ring * 0.28;
-          var st = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.44, 0.52),
-            (k + ring) % 3 ? stoneMat : stoneDark);
-          st.position.set(Math.cos(a) * 1.3, 0.26 + ring * 0.45, Math.sin(a) * 1.3);
-          st.rotation.y = -a + Math.PI / 2;
-          st.castShadow = true; st.receiveShadow = true;
-          g.add(st);
-        }
-      }
-      var rim = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.15, 8, 24), stoneMat);
-      rim.rotation.x = Math.PI / 2; rim.position.y = 0.95; rim.castShadow = true;
-      g.add(rim);
-      /* Dark shaft with visible water. */
-      var shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.14, 0.95, 18, 1, true),
-        new THREE.MeshStandardMaterial({ color: 0x2c2f30, roughness: 1, side: THREE.BackSide }));
-      shaft.position.y = 0.5;
-      g.add(shaft);
-      var water = new THREE.Mesh(new THREE.CircleGeometry(1.14, 24), waterLook.basin);
-      water.rotation.x = -Math.PI / 2;
-      water.position.y = 0.68;
-      water.renderOrder = 2;
-      g.add(water);
-      /* Posts, winch, roof, rope and bucket. */
-      [-1.5, 1.5].forEach(function (px) {
-        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 2.8, 8), woodMat);
-        post.position.set(px, 1.4, 0); post.castShadow = true;
-        g.add(post);
-      });
-      var axle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 3.2, 8), woodDark);
-      axle.rotation.z = Math.PI / 2; axle.position.y = 2.4; axle.castShadow = true;
-      g.add(axle);
-      var crank = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.08), woodDark);
-      crank.position.set(1.72, 2.2, 0); crank.rotation.x = 0.5;
-      g.add(crank);
-      [-1, 1].forEach(function (side) {
-        var roof = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.12, 1.75), clad("wood", mat(0x8a4f35)));
-        roof.position.set(0, 3.12, side * 0.66);
-        roof.rotation.x = side * -0.62;
-        roof.castShadow = true;
-        g.add(roof);
-      });
-      var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 5), clad("thatch", mat(0xcbb58a)));
-      rope.position.y = 1.9;
-      g.add(rope);
-      var bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.24, 0.44, 10, 1, true),
-        clad("wood", new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.95, side: THREE.DoubleSide })));
-      bucket.position.y = 1.18; bucket.castShadow = true;
-      g.add(bucket);
-      var bucketWater = new THREE.Mesh(new THREE.CircleGeometry(0.28, 12), waterLook.basin);
-      bucketWater.rotation.x = -Math.PI / 2; bucketWater.position.y = 1.34; bucketWater.renderOrder = 2;
-      g.add(bucketWater);
-      var well = { x: x, z: z, rot: rotY, group: g, kind: "well" };
-      return well;
+      var made = standing("well", x, z, rotY, null, 1.7, 0);
+      return { x: x, z: z, rot: rotY, group: made.group, body: made.collider, kind: "well" };
     }
-    function buildWell(x, z, rotY) { return raise(wellModel(x, z, rotY), game.wells, 1.6); }
+    function buildWell(x, z, rotY) {
+      var well = wellModel(x, z, rotY);
+      return raise(well, game.wells, well.body.radius);
+    }
     /** Close enough to the sea to fetch seawater for the salt pan. */
     function nearSea() {
       return shoreDistance(S.px, S.pz) < 32;

@@ -8,9 +8,10 @@
  *   collider   box that stands in the way; never drawn. Its property radius is the
  *              round collider in the open.
  *   foot       reaches down to the ground on a slope.
- *   others     whatever the game asks for by name, like lid or doorLeft.
+ *   others     whatever the game asks for by name, like lid or fire.
  *
- * A material with the property surface gets that photographed texture of the game.
+ * A material with the property surface gets that photographed texture of the game, or a
+ * look of its own (see look). Parts that share a mesh are drawn in one go.
  */
 (function (global) {
   "use strict";
@@ -43,23 +44,54 @@
     return made;
   }
 
+  /** Meshes side by side with the same shape and material become one instanced mesh. */
+  function gather(THREE, parent) {
+    var sets = [];
+    parent.children.forEach(function (o) {
+      gather(THREE, o);
+      if (!o.isMesh || o.children.length) return;
+      var set = sets.find(function (list) { return list[0].geometry === o.geometry && list[0].material === o.material; });
+      if (set) set.push(o); else sets.push([o]);
+    });
+    sets.forEach(function (list) {
+      if (list.length < 2) return;
+      var all = new THREE.InstancedMesh(list[0].geometry, list[0].material, list.length);
+      all.name = list[0].name;
+      list.forEach(function (o, i) { o.updateMatrix(); all.setMatrixAt(i, o.matrix); });
+      parent.remove.apply(parent, list);
+      parent.add(all);
+    });
+  }
+
   class ModelStore {
     constructor(THREE) {
       this.THREE = THREE;
       this.models = {};
+      this.looks = {};
     }
+    /** What a surface that is no photograph looks like: dress(mesh, properties of the material) gives it that. */
+    look(surface, dress) { this.looks[surface] = dress; }
     add(name, root) {
+      gather(this.THREE, root);
       root.traverse(function (o) {
         if (!o.isMesh) return;
-        o.castShadow = o.receiveShadow = true;
+        o.castShadow = o.receiveShadow = !o.material.emissive || !o.material.emissive.getHex();
         /* Texture coordinates from the editor stay; without any the game lays its own. */
         o.geometry.userData.ownUv = !!o.geometry.attributes.uv;
       });
-      this.models[name] = { root: root, collider: takeCollider(this.THREE, root) };
+      this.models[name] = { root: root, collider: takeCollider(this.THREE, root), dressed: false };
     }
     /** One more of a model: { group, collider, part(name) }. down: metres the foot reaches deeper. */
     make(name, down) {
-      var model = this.models[name], group = model.root.clone(true), foot = down > 0 && group.getObjectByName("foot");
+      var model = this.models[name], looks = this.looks;
+      if (!model.dressed) {
+        model.dressed = true;
+        model.root.traverse(function (o) {
+          var given = o.isMesh && o.material.userData, dress = given && looks[given.surface];
+          if (dress) dress(o, given);
+        });
+      }
+      var group = model.root.clone(true), foot = down > 0 && group.getObjectByName("foot");
       if (foot) foot.traverse(function (o) { if (o.isMesh) o.geometry = reaching(o.geometry, down); });
       return { group: group, collider: model.collider, part: function (part) { return group.getObjectByName(part); } };
     }

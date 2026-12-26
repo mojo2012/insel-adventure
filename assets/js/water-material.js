@@ -349,6 +349,7 @@
     all.cover = function (rivers) { coverOf(rivers, land, covered.image.data); covered.needsUpdate = true; };
     /** The heights of the land were changed. */
     all.landChanged = function () { lookup.needsUpdate = true; };
+    all.basin.userData.built = { surface: "water" };   // its name in a model file
     var list = [all.sea, all.lake, all.basin, all.river, all.ditch, all.stream];
     all.lace = laceMap;
     /** Take over time and light; atmosphere: see atmosphere.js. */

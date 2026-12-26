@@ -9,8 +9,8 @@
  * takes; clear: around it no streamed forest. floor: furniture that may also stand
  * on the floor of a base; size: half width and depth, room: distance to other
  * furniture, nearest: how close to the player, freeSide: one long side stays free.
- * What it looks like and what building it does is registered in the code, see KINDS
- * in home-buildings.js and MODELS in workshops.js. The parts of the building system are in
+ * What it looks like is in assets/models, what building it does in KINDS in
+ * home-buildings.js; workshops need no code. The parts of the building system are in
  * building-grid.js.
  */
 (function (global) {
@@ -40,12 +40,21 @@
   /* Buildings something is made at (workshops.js). list: name in the save game;
      metres: reach of the player, collider, grass kept away, pits kept away, room
      other buildings leave; dot: colours on the map; warms: a hot one keeps the
-     night cold away; makes: what is made there. */
+     night cold away; makes: what is made there.
+     fire: what one sees while it is hot. light: by day and by night, range: metres; glow:
+     parts of the model that glow, [hot, cold]. smoke: color, size and count of the
+     clouds, rise and drift in metres, dense: how thick it is. Where fire, light and smoke
+     are is in the model (assets/models). */
   data.workshops = {
-    furnace: { list: "furnaces", reach: 4.6, collider: 1.45, grass: 1.7, pit: 1.5, room: 2.0, dot: ["#b3552e", "#ffe2cc"], warms: true, makes: ["brick"] },
-    kiln: { list: "kilns", reach: 5.0, collider: 1.85, grass: 1.9, pit: 1.8, room: 2.2, dot: ["#5d4a33", "#e8dcc2"], warms: false, makes: ["charcoal"] },
-    forge: { list: "forges", reach: 5.2, collider: 1.9, grass: 2.0, pit: 1.9, room: 2.4, dot: ["#9aa2ab", "#ffffff"], warms: true, makes: ["ironBar", "copperBar", "metalParts", "pan"] },
-    smokehouse: { list: "smokehouses", reach: 5.0, collider: 1.55, grass: 1.8, pit: 1.7, room: 2.1, dot: ["#b5763a", "#fff2d8"], warms: true, makes: ["smokedFish", "smokedMeat", "smokedCrab"] },
-    saltPan: { list: "saltPans", reach: 5.0, collider: 1.6, grass: 1.8, pit: 1.7, room: 2.0, dot: ["#f7f3e8", "#a9714b"], warms: true, makes: ["salt"] }
+    furnace: { list: "furnaces", reach: 4.6, collider: 1.45, grass: 1.7, pit: 1.5, room: 2.0, dot: ["#b3552e", "#ffe2cc"], warms: true, makes: ["brick"],
+      fire: { light: [11, 20], range: 18, glow: { mouth: [1.15, 0], embers: [1.7, 0] } } },
+    kiln: { list: "kilns", reach: 5.0, collider: 1.85, grass: 1.9, pit: 1.8, room: 2.2, dot: ["#5d4a33", "#e8dcc2"], warms: false, makes: ["charcoal"],
+      fire: { light: [5, 9], range: 14, glow: { vent: [0.9, 0] } }, smoke: { color: 0xb8b4ac, size: 0.42, count: 7, rise: 3.6, drift: 0.35, dense: 0.42 } },
+    forge: { list: "forges", reach: 5.2, collider: 1.9, grass: 2.0, pit: 1.9, room: 2.4, dot: ["#9aa2ab", "#ffffff"], warms: true, makes: ["ironBar", "copperBar", "metalParts", "pan"],
+      fire: { light: [12, 22], range: 20, glow: { coals: [1.8, 0.12] } } },
+    smokehouse: { list: "smokehouses", reach: 5.0, collider: 1.55, grass: 1.8, pit: 1.7, room: 2.1, dot: ["#b5763a", "#fff2d8"], warms: true, makes: ["smokedFish", "smokedMeat", "smokedCrab"],
+      fire: { light: [7, 14], range: 15, glow: { mouth: [1, 0], embers: [1.5, 0] } }, smoke: { color: 0xcac4ba, size: 0.34, count: 7, rise: 3.4, drift: 0.4, dense: 0.42 } },
+    saltPan: { list: "saltPans", reach: 5.0, collider: 1.6, grass: 1.8, pit: 1.7, room: 2.0, dot: ["#f7f3e8", "#a9714b"], warms: true, makes: ["salt"],
+      fire: { light: [6, 13], range: 15, glow: { mouth: [1, 0], embers: [1.5, 0] } }, smoke: { color: 0xeef4f2, size: 0.3, count: 6, rise: 2.6, drift: 0.55, dense: 0.38 } }
   };
 })(typeof window !== "undefined" ? window : globalThis);

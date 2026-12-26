@@ -37,7 +37,8 @@
         mesh.castShadow = mesh.receiveShadow = false;
         mesh.renderOrder = 4;
         /* First the depth of everything, then the colours of what is in front. */
-        var front = new THREE.Mesh(mesh.geometry, self.depth);
+        var front = mesh.isInstancedMesh ? new THREE.InstancedMesh(mesh.geometry, self.depth, mesh.count) : new THREE.Mesh(mesh.geometry, self.depth);
+        if (mesh.isInstancedMesh) front.instanceMatrix = mesh.instanceMatrix;
         front.renderOrder = 3;
         mesh.add(front);
       });
