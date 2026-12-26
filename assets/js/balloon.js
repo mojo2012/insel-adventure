@@ -2,7 +2,8 @@
  * Insel Adventure - the "Aurora", a hot-air balloon caught in a tree.
  *
  * An old oak holds the torn, half empty envelope; the basket hangs from it
- * over the clearing and sways a little, and part of its load lies below.
+ * over the clearing, and part of its load lies below. The wind of the game
+ * drags cloth, net and basket about and lets loose cloth flutter.
  * Works in the frame of its place like site-models.js: the tree stands in the
  * middle, the open side is z > 0, heights from the ground. Metres.
  */
@@ -29,6 +30,78 @@
     var sag = l * full * 1.1;
     return [mix(TOP[0], MOUTH[0], s) + Math.sin(a) * r, mix(TOP[1], MOUTH[1], s) - sag + Math.cos(a) * r * 0.16, mix(TOP[2], MOUTH[2], s) + Math.cos(a) * r * 0.94];
   }
+  /* ---------- Wind ---------- */
+  /**
+   * How a point moves: [share of the drag at the ring, looseness of the cloth
+   * for flutter]. Told from the place alone, so that net and cloth move alike.
+   */
+  function give(x, y, z) {
+    var s = MathUtils.clamp((TOP[1] - y) / (TOP[1] - MOUTH[1]), 0, 1), a = Math.atan2(x - mix(TOP[0], MOUTH[0], s), z - mix(TOP[2], MOUTH[2], s));
+    return [Math.pow(MathUtils.clamp((TOP[1] - y) / (TOP[1] - RING[1]), 0, 1), 1.4), smooth(0.02, 0.2, s) * smooth(1, 0.86, s) * (0.25 + 0.75 * limp(s, a))];
+  }
+  /**
+   * The drag of the wind on the ring and the swing of the basket below it, as
+   * two damped springs. blow: 0 calm .. 1.6 gust of a storm; x, z: where to.
+   */
+  class Swing {
+    constructor() { this.time = 0; this.drag = [0, 0]; this.speed = [0, 0]; this.angle = [0, 0]; this.turn = [0, 0]; }
+    step(dt, blow, x, z) {
+      for (var left = Math.min(dt, 0.25); left > 0; left -= 0.03) this.small(Math.min(left, 0.03), blow, x, z);
+    }
+    small(dt, blow, x, z) {
+      var t = this.time += dt, puff = blow * (0.62 + 0.30 * Math.sin(t * 0.83 + 1.3 * Math.sin(t * 0.31)) + 0.16 * Math.sin(t * 2.1)), across = blow * 0.30 * Math.sin(t * 0.67 + 0.8 * Math.sin(t * 0.23));
+      var push = [puff * x - across * z, puff * z + across * x];
+      for (var i = 0; i < 2; i++) {
+        var pull = 2.6 * (0.62 * push[i] - this.drag[i]) - 0.9 * this.speed[i];
+        this.speed[i] += pull * dt; this.drag[i] += this.speed[i] * dt;
+        /* The basket hangs back when the ring is dragged on. */
+        this.turn[i] += (2.2 * (0.20 * push[i] + 0.010 * Math.sin(t * (1.05 + i * 0.2)) - this.angle[i]) - 0.42 * this.turn[i] - 0.16 * pull) * dt;
+        this.angle[i] += this.turn[i] * dt;
+      }
+    }
+  }
+  /** Lets a material follow the wind; attribute sway: drag, flutter, flapping. */
+  function windy(material, wind) {
+    var before = material.onBeforeCompile;
+    material.onBeforeCompile = function (shader, renderer) {
+      before.call(material, shader, renderer);
+      Object.keys(wind).forEach(function (name) { shader.uniforms[name] = wind[name]; });
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", [
+        "#include <common>",
+        "attribute vec3 sway; uniform vec4 uDrag; uniform vec2 uBlow;   // drag x, z, wind direction x, z; strength, time",
+        "vec3 balloonOut(vec3 p) { float s = clamp((" + TOP[1].toFixed(1) + " - p.y) / " + (TOP[1] - MOUTH[1]).toFixed(1) + ", 0.0, 1.0);",
+        "  return normalize(vec3(p.x - mix(" + TOP[0].toFixed(1) + ", " + MOUTH[0].toFixed(1) + ", s), 0.35, p.z - mix(" + TOP[2].toFixed(1) + ", " + MOUTH[2].toFixed(1) + ", s))); }",
+        "vec2 balloonWave(vec3 p) { float a = p.x * 1.1 + p.y * 1.5 - p.z * 0.9 + uBlow.y * 3.1, b = p.y * 2.7 - p.x * 2.1 + p.z * 1.7 + uBlow.y * 5.7;",
+        "  return vec2(0.65 * sin(a) + 0.35 * sin(b), 0.65 * 1.5 * cos(a) + 0.35 * 2.7 * cos(b)); }"
+      ].join("\n")).replace("#include <beginnormal_vertex>", [
+        "#include <beginnormal_vertex>",
+        "objectNormal = normalize(objectNormal - vec3(0.0, 1.0, 0.0) * dot(objectNormal, balloonOut(position)) * balloonWave(position).y * sway.y * uBlow.x * 0.17);"
+      ].join("\n")).replace("#include <begin_vertex>", [
+        "#include <begin_vertex>",
+        "transformed.xz += uDrag.xy * sway.x;",
+        "transformed += balloonOut(position) * balloonWave(position).x * sway.y * uBlow.x * 0.17;",
+        "/* Shreds: blown out to the side, flapping at the free end. */",
+        "float flap = sway.z * (0.55 * uBlow.x + 0.16 * uBlow.x * sin(uBlow.y * 7.0 + position.x * 2.0 - sway.z * 2.6) + 0.03 * sin(uBlow.y * 1.7 + position.x));",
+        "transformed += vec3(uDrag.z * flap, abs(flap) * 0.38, uDrag.w * flap) + vec3(-uDrag.w, 0.0, uDrag.z) * sway.z * uBlow.x * 0.16 * sin(uBlow.y * 5.3 + position.z * 1.7 - sway.z * 2.0);"
+      ].join("\n"));
+    };
+    material.customProgramCacheKey = function () { return "balloon-wind"; };
+    return material;
+  }
+  /** Mesh in the wind; way(x, y, z, vertex) gives drag, flutter and flapping. */
+  function moving(site, geometry, material, wind, way) {
+    var THREE = site.THREE, p = geometry.attributes.position, sway = [];
+    for (var i = 0; i < p.count; i++) { var w = way(p.getX(i), p.getY(i), p.getZ(i), i); sway.push(w[0], w[1], w[2] || 0); }
+    geometry.setAttribute("sway", new THREE.Float32BufferAttribute(sway, 3));
+    var mesh = new THREE.Mesh(geometry, windy(material, wind));
+    /* The shadow moves along, or the cloth would shade itself. */
+    mesh.customDepthMaterial = windy(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), wind);
+    mesh.castShadow = mesh.receiveShadow = true;
+    geometry.computeBoundingSphere(); geometry.boundingSphere.radius += 3;
+    site.root.add(mesh);
+    return mesh;
+  }
+
   /** Torn open by a limb, with ragged edges: below 0 there is no cloth. */
   function cloth(s, a) {
     var x = (Math.atan2(Math.sin(a + 0.62), Math.cos(a + 0.62))) / 0.30, y = (s - 0.40) / 0.17, rag = 0.32 * Math.sin(a * 47 + s * 21) + 0.22 * Math.sin(s * 83 - a * 13);
@@ -41,7 +114,7 @@
     var dirt = 0.90 + 0.10 * Math.sin(a * 5 + s * 17) - 0.20 * smooth(0.25, 0, s) - 0.22 * limp(s, a) * (0.5 + 0.5 * Math.sin(a * 11 + s * 5 + 2)), moss = 0.35 * smooth(0.22, 0.02, s);
     return [mix(c[0] * dirt, 0.16, moss), mix(c[1] * dirt, 0.20, moss), mix(c[2] * dirt, 0.08, moss)];
   }
-  function envelope(site) {
+  function envelope(site, wind) {
     var THREE = site.THREE, part = { pos: [], nor: [], col: [], idx: [] }, rows = site.low ? 44 : 84, cols = site.low ? 6 : 10, i, k, g;
     for (g = 0; g < GORES; g++) {
       var first = part.pos.length / 3;
@@ -58,17 +131,19 @@
     }
     /* The fourth part of the colour cuts the tear smoothly out of the cloth. */
     var material = site.silk.clone(); material.alphaTest = 0.5;
-    var mesh = new THREE.Mesh(InselAdventure.MeshTools.bufferGeometry(THREE, { position: part.pos, normal: part.nor, color: part.col }, part.idx, { color: 4 }), material);
-    mesh.castShadow = mesh.receiveShadow = true; site.root.add(mesh);
+    moving(site, InselAdventure.MeshTools.bufferGeometry(THREE, { position: part.pos, normal: part.nor, color: part.col }, part.idx, { color: 4 }), material, wind, give);
   }
-  /** Torn strip of the cloth hanging down from a point. */
-  function shred(kit, x, y, z, length, width, colour, turn) {
-    var silk = kit.of("silk"), c = Math.cos(turn), s = Math.sin(turn), last = null;
-    for (var i = 0; i <= 6; i++) {
-      var f = i / 6, w = width * (1 - f * 0.75), bow = 0.22 * Math.sin(f * 5 + x) * length * 0.3, X = x + bow * s, Z = z + bow * c, Y = y - f * length;
-      var edge = [[X - c * w, Y, Z + s * w], [X + c * w, Y - 0.08, Z - s * w]];
-      if (last) silk.quad([last[0], last[1], edge[1], edge[0]], [[0, 0], [1, 0], [1, 1], [0, 1]], [colour[0] * (0.95 - f * 0.25), colour[1] * (0.95 - f * 0.25), colour[2] * (0.95 - f * 0.25)]);
-      last = edge;
+  /** Torn strip of the cloth hanging down from a point; flaps notes how far each corner is from it. */
+  function shred(silk, flaps, x, y, z, length, width, colour, turn) {
+    var c = Math.cos(turn), s = Math.sin(turn), last = null;
+    for (var i = 0; i <= 8; i++) {
+      var f = i / 8, w = width * (1 - f * 0.75), bow = 0.22 * Math.sin(f * 5 + x) * length * 0.3, X = x + bow * s, Z = z + bow * c, Y = y - f * length;
+      var edge = [[X - c * w, Y, Z + s * w], [X + c * w, Y - 0.08 * f, Z - s * w]], far = f * f * length;
+      if (last) {
+        silk.quad([last[0], last[1], edge[1], edge[0]], [[0, 0], [1, 0], [1, 1], [0, 1]], [colour[0] * (0.95 - f * 0.25), colour[1] * (0.95 - f * 0.25), colour[2] * (0.95 - f * 0.25)]);
+        flaps.push(last.far, last.far, far, last.far, far, far);
+      }
+      last = edge; last.far = far;
     }
   }
 
@@ -85,10 +160,18 @@
       var f = l[0] / high, from = new THREE.Vector3(0.06 * 5.2 * f * f, l[0], 0), way = new THREE.Vector3(l[1], l[2], l[3]).sub(from), limb = add(tree.geo.branch, bark);
       limb.position.copy(from); limb.scale.set(l[4], way.length(), l[4]); limb.quaternion.setFromUnitVectors(up, way.normalize());
     });
-    var leaves = [0xc4d99a, 0xb4cc8a, 0xd0dca0].map(function (c) { return tree.leaves(c); });
-    CROWN.forEach(function (c, i) {
-      var crown = add(c[3] > 3 && !site.low ? tree.geo.canopyBig : tree.geo.canopy, leaves[i % 3]);
-      crown.position.set(c[0], c[1], c[2]); crown.scale.set(c[3], c[3] * 0.80, c[3]); crown.rotation.set(0.3 * Math.sin(i * 5), i * 2.1, 0.3 * Math.cos(i * 3));
+    /* Instances: only those sway like the crowns of the other trees. */
+    var leaves = tree.wind(tree.leaves(0xffffff), 0.030, 1.0), tints = [0xc4d99a, 0xb4cc8a, 0xd0dca0], at = new THREE.Object3D();
+    [true, false].forEach(function (big) {
+      var list = CROWN.filter(function (c) { return (c[3] > 3 && !site.low) === big; });
+      if (!list.length) return;
+      var crown = new THREE.InstancedMesh(big ? tree.geo.canopyBig : tree.geo.canopy, leaves, list.length);
+      list.forEach(function (c, n) {
+        var i = CROWN.indexOf(c);
+        at.position.set(c[0], c[1], c[2]); at.scale.set(c[3], c[3] * 0.80, c[3]); at.rotation.set(0.3 * Math.sin(i * 5), i * 2.1, 0.3 * Math.cos(i * 3)); at.updateMatrix();
+        crown.setMatrixAt(n, at.matrix); crown.setColorAt(n, new THREE.Color(tints[i % 3]));
+      });
+      crown.castShadow = crown.receiveShadow = true; crown.computeBoundingSphere(); site.root.add(crown);
     });
     site.solid(0, 0, 0.92, 0.92, 0.4, -1, 17);
   }
@@ -135,20 +218,25 @@
 
   /* ---------- The whole ---------- */
   function balloon(site) {
-    var THREE = site.THREE, kit = site.kit, g = site.ground, rope = kit.of("clay"), wood = kit.of("wood"), iron = kit.of("iron"), i, k;
+    var THREE = site.THREE, kit = site.kit, g = site.ground, wood = kit.of("wood"), iron = kit.of("iron"), i, k;
+    var wind = { uDrag: { value: new THREE.Vector4(0, 0, 1, 0) }, uBlow: { value: new THREE.Vector2(0, 0) } };
     oak(site);
-    envelope(site);
+    envelope(site, wind);
+    var clay = kit.mats.clay, net = new InselAdventure.WreckModel.Builder(THREE, kit.r), silk = new InselAdventure.WreckModel.Builder(THREE, kit.r), line = new InselAdventure.WreckModel.Builder(THREE, kit.r), flaps = [];
     /* Net over the cloth, down to the ring. */
     for (i = 0; i < GORES; i++) {
       var a = i / GORES * 6.28319, list = [];
       for (k = 0; k <= 13; k++) { var s = 0.03 + k * 0.05, p = envelopePoint(s, a), c = [mix(TOP[0], MOUTH[0], s), p[1], mix(TOP[2], MOUTH[2], s)]; if (!torn(s, a)) list.push([c[0] + (p[0] - c[0]) * 1.012, p[1] + 0.03, c[2] + (p[2] - c[2]) * 1.012]); }
       list.push([RING[0] + Math.sin(a) * 0.5, RING[1], RING[2] + Math.cos(a) * 0.5]);
-      if (i % 5 !== 3) rope.pole(list, 0.022, 4, ROPE);
+      if (i % 5 !== 3) net.pole(list, 0.022, 4, ROPE);
     }
+    moving(site, net.mesh(clay).geometry, clay.clone(), wind, give);
     /* Shreds in the branches and round the tear. */
-    [[-2.9, 17.0, 7.6, 2.8, 0.5, RED, 0.5], [-4.3, 15.4, 6.8, 2.0, 0.35, CREAM, 0.8], [-6.0, 12.4, -0.2, 2.2, 0.4, RED, 0.3], [5.4, 9.0, 2.6, 1.8, 0.35, CREAM, 0], [6.2, 13.8, 0.4, 2.6, 0.45, RED, 1], [-4.8, 18.0, 3.9, 1.6, 0.3, NAVY, 0.4]].forEach(function (s) { shred.apply(null, [kit].concat(s)); });
+    [[-2.9, 17.0, 7.6, 2.8, 0.5, RED, 0.5], [-4.3, 15.4, 6.8, 2.0, 0.35, CREAM, 0.8], [-6.0, 12.4, -0.2, 2.2, 0.4, RED, 0.3], [5.4, 9.0, 2.6, 1.8, 0.35, CREAM, 0], [6.2, 13.8, 0.4, 2.6, 0.45, RED, 1], [-4.8, 18.0, 3.9, 1.6, 0.3, NAVY, 0.4]].forEach(function (s) { shred.apply(null, [silk, flaps].concat(s)); });
+    moving(site, silk.mesh(clay).geometry, site.silk.clone(), wind, function (x, y, z, i) { return [0, 0, flaps[i]]; });
     /* Anchor rope: over a limb, down to the grapnel in the roots. */
-    var ay = g(3.4, 3.4); rope.pole([RING, [2.6, 7.2, 4.6], [4.4, 8.15, 2.0], [4.5, 7.6, 2.3], [4.2, 4.0, 2.8], [3.7, ay + 0.6, 3.2], [3.4, ay + 0.12, 3.4]], 0.02, 5, ROPE);
+    var ay = g(3.4, 3.4); line.pole([RING, [2.6, 7.2, 4.6], [4.4, 8.15, 2.0], [4.5, 7.6, 2.3], [4.2, 4.0, 2.8], [3.7, ay + 0.6, 3.2], [3.4, ay + 0.12, 3.4]], 0.02, 5, ROPE);
+    moving(site, line.mesh(clay).geometry, clay.clone(), wind, function (x, y, z) { return [y < 7 ? 0 : smooth(4.4, 0.8, x), 0]; });
     iron.pole([[3.4, ay + 0.14, 3.4], [2.9, ay + 0.10, 2.9]], 0.03, 6, RUST);
     [0, 1, 2, 3].forEach(function (j) { var t = j * 1.571 + 0.5, u = Math.cos(t) * 0.2, v = Math.sin(t) * 0.2; iron.pole([[2.9, ay + 0.10, 2.9], [2.86 + u * 0.7, ay + 0.12 + v * 0.7, 2.86 - u * 0.7], [3.0 + u * 1.2, ay + 0.13 + v * 1.2, 3.0 - u * 1.2]], [0.028, 0.024, 0.004], 5, RUST); });
     /* What fell out: sandbags, chest of the pilot, broken twigs, a hat. */
@@ -160,13 +248,22 @@
 
     site.glade = [0.6, 6.8, 5.0];
 
-    /* The basket sways on its ropes. */
-    var hang = new THREE.Group(), inside = site.newKit(3107); basket(inside); inside.finish(hang);
-    hang.position.fromArray(RING); hang.rotation.set(0.05, 0.25, 0.13); site.root.add(hang);
+    /* The basket hangs from the ring and swings with it. */
+    var hang = new THREE.Group(), inside = site.newKit(3107), swing = new Swing(), place = site.place; basket(inside); inside.finish(hang);
+    hang.position.fromArray(RING); hang.rotation.set(0.05, 0.25, 0.13, "ZXY"); site.root.add(hang);
     site.signs = [{ text: "AURORA", at: [0, FLOOR + 0.70, 0.716], rot: 0, w: 0.60, h: 0.15, on: hang }];
-    site.sway = function (t) { hang.rotation.x = 0.05 + 0.030 * Math.sin(t * 1.12); hang.rotation.z = 0.13 + 0.022 * Math.sin(t * 0.87 + 1); };
+    /** blow: strength of the wind; dx, dz: where it blows to in the world. */
+    site.sway = function (dt, blow, dx, dz) {
+      var x = dx * place.uz - dz * place.ux, z = dx * place.ux + dz * place.uz;
+      swing.step(dt, blow, x, z);
+      wind.uDrag.value.set(swing.drag[0], swing.drag[1], x, z);
+      /* The waves run on their own clock: a change of strength must not make them jump. */
+      wind.uBlow.value.set(0.12 + blow * 0.85, wind.uBlow.value.y + dt * (0.45 + blow * 0.75));
+      hang.position.set(RING[0] + swing.drag[0], RING[1], RING[2] + swing.drag[1]);
+      hang.rotation.set(0.05 - swing.angle[1], 0.25 + 0.05 * Math.sin(swing.time * 0.41) * (1 + 2 * blow), 0.13 + swing.angle[0], "ZXY");
+    };
   }
 
   InselAdventure.SiteModels.balloon = balloon;
-  InselAdventure.Balloon = { envelopePoint: envelopePoint, torn: torn, FLOOR: RING[1] + FLOOR };
+  InselAdventure.Balloon = { envelopePoint: envelopePoint, torn: torn, give: give, Swing: Swing, FLOOR: RING[1] + FLOOR };
 })(typeof window !== "undefined" ? window : globalThis);

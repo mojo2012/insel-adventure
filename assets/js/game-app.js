@@ -651,7 +651,8 @@ var softSprite = waters.glowTexture(0.5, 0.55);
 var places = IA.Places.create(THREE, {
   terrain: terrain, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
   ground: groundH, doors: ground.doorUniform, reducedMotion: reducedMotion,
-  tree: { geo: shapes.treeGeo, bark: shapes.treeTex.bark, leaves: nature.leafMaterial }
+  tree: { geo: shapes.treeGeo, bark: shapes.treeTex.bark, leaves: nature.leafMaterial, wind: fading.addWind },
+  wind: function () { return { blow: sky.weatherNow.blow || 0, x: sky.windDir.x, z: sky.windDir.z }; }
 });
 scene.add(places.group);
 /* What is left of the stone paths that once led to the ruins. */

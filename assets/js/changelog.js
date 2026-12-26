@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Verbessert", title: "Der Ballon im Wind",
+      text: "Der abgestürzte Ballon bewegt sich jetzt mit dem Wetter: Bei Flaute hängt er fast still, bei Sturm zerrt der Wind an der Hülle, die Stofffetzen flattern und der Korb schaukelt kräftig." },
     { tag: "Neu", title: "Der Ballon in der Eiche",
       text: "Irgendwo in den Wäldern hängt die „Aurora“, ein rot-weißer Heißluftballon. Eine alte Eiche hat ihn aufgefangen: Die Hülle ist zerrissen, der Korb pendelt an seinen Seilen über der Lichtung. Darunter liegt das Gepäck der Ballonfahrerin mit Proviant, Werkzeug und ihrem Fahrtenbuch." },
     { tag: "Neu", title: "Das gekenterte Schiff",

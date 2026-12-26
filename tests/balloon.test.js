@@ -43,3 +43,29 @@ test("finds of the balloon lie on ground kept free", () => {
   assert.ok(all.some(f => f.loot) && all.some(f => !f.loot));
   for (const f of all) { const p = world(f.at[0], f.at[f.at.length - 1]); assert.ok(terrain.places.late(p.x, p.z, 0), f.id); }
 });
+
+/** Largest swing of the basket (degrees) and drag of the ring (metres) in two minutes. */
+function ride(blow, dt) {
+  const swing = new Balloon.Swing();
+  let angle = 0, drag = 0, along = 0;
+  for (let t = 0; t < 120; t += dt) {
+    swing.step(dt, blow, 1, 0);
+    angle = Math.max(angle, Math.hypot(...swing.angle) * 57.3); drag = Math.max(drag, Math.hypot(...swing.drag)); along += swing.drag[0] * dt / 120;
+  }
+  return { angle, drag, along };
+}
+test("the balloon swings gently in calm air and hard in a storm", () => {
+  const calm = ride(0.05, 1 / 60), breeze = ride(0.5, 1 / 60), storm = ride(1.5, 1 / 60);
+  assert.ok(calm.angle > 0.2 && calm.angle < 3, "calm " + calm.angle);
+  assert.ok(breeze.angle > calm.angle * 1.5 && storm.angle > breeze.angle * 1.8, breeze.angle + " " + storm.angle);
+  assert.ok(storm.angle < 45 && storm.drag < 1.6, "storm " + storm.angle + " " + storm.drag);
+  assert.ok(storm.along > 0.3, "is dragged where the wind blows");
+});
+test("slow frames do not shake the balloon apart", () => {
+  const slow = ride(1.6, 0.2);
+  assert.ok(slow.angle < 50 && slow.drag < 1.8);
+});
+test("the crown of the balloon is caught, its mouth gives way", () => {
+  const top = Balloon.give(...Balloon.envelopePoint(0.01, 1)), mouth = Balloon.give(...Balloon.envelopePoint(1, 1));
+  assert.ok(top[0] < 0.02 && mouth[0] > 0.8);
+});

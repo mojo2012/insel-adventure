@@ -29,6 +29,7 @@
       weatherNow.gust = InselAdventure.WindRules.gust(weatherNow, gustClock);
       if (!weatherNow.storm) S.announced.wind = false;
       var wind = weatherNow.wind, blow = wind + weatherNow.gust * 0.6, hut = home.playerInHut();
+      weatherNow.blow = blow;
       windTime.value += dt * (0.75 + blow * 1.1);
       windForce.value = 0.55 + blow * 1.9;
       rainLight.copy(atmosphere.hemi.color).multiplyScalar(0.32 + atmosphere.hemi.intensity * 0.42);

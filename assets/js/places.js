@@ -258,7 +258,8 @@
   /**
    * o: { terrain, nature, sandMap, mossTop, quality, ground(x, z),
    * shrubGeometry, doors (uniform for the ground shader),
-   * tree: { geo, bark, leaves(colour) } }.
+   * tree: { geo, bark, leaves(colour), wind(material, strength, height) },
+   * wind(): { blow, x, z } strength and direction right now }.
    */
   function create(THREE, o) {
     var terrain = o.terrain, group = new THREE.Group(), boxes = new SolidBoxes(), log = new RelicLog();
@@ -399,7 +400,7 @@
       finds.push(find);
     });
 
-    var slots = o.doors.value, current = null, swayTime = 0, checked = { x: 1e9, z: 1e9 }, Atmosphere = InselAdventure.Atmosphere;
+    var slots = o.doors.value, current = null, checked = { x: 1e9, z: 1e9 }, Atmosphere = InselAdventure.Atmosphere;
     /** The closed gate can be examined like a find. */
     var gateFind = gate && { gate: true, relic: { id: RelicLog.GATE, stays: true, title: "Das Tor der drei Sonnen" }, x: gate.x, y: gate.at + 1, z: gate.z };
     var fallFind = { gate: true, relic: { id: RelicLog.FALL, stays: true, title: "Eingestürzter Stollen" }, x: 0, y: 0, z: 0 };
@@ -567,7 +568,7 @@
           cave.set([best.place.x, best.place.z, best.place.ux, best.place.uz, best.place.h + b.y0 - 1, best.place.h + b.y1, Math.max(b.x1, -b.x0), -b.z0, best.field.plan.windows ? 12 : 5, best.field.plan.paths[0].length > 4 ? 0.14 : 0]);
           current = { depth: inside && l.z < 0 ? -l.z : 0, day: best.field.daylight(l.x, y - best.place.h + 1, l.z) };
         } else cave[7] = 0;
-        if (!o.reducedMotion) { swayTime += dt || 0; sites.forEach(function (s) { if (s.sway && s.root.visible) s.sway(swayTime); }); }
+        if (!o.reducedMotion && dt) { var wind = o.wind(); sites.forEach(function (s) { if (s.sway && s.root.visible) s.sway(dt, wind.blow, wind.x, wind.z); }); }
         if (fires) fires.update(x, y, z, dt, !!current && best.place.kind === "firetemple" && (current.depth > 0 || bestD < 14));
         if (Math.hypot(x - checked.x, z - checked.z) < 3) return;
         checked = { x: x, z: z };
