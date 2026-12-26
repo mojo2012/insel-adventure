@@ -479,7 +479,7 @@
         S.vy = -0.5; S.grounded = false; fallFrom = S.py; climb = null;
         return;
       }
-      climb.fall = { from: S.py, vy: -1, speed: 1.2, calm: 0 };
+      climb.fall = { from: S.py, vy: -1, speed: 1.2, calm: 0, low: S.py, held: 0 };
     }
     /** Hurt from a fall off a wall; true if it was the last. */
     function climbHurt(height) {
@@ -494,7 +494,7 @@
       refreshHUD();
       return S.health <= 0;
     }
-    /** Sliding and bouncing down a rock face until the ground gets level or wet. */
+    /** Sliding and bouncing down a rock face until the ground gets level or wet, or something holds. */
     function tumble(dt) {
       var f = climb.fall, w = 1.2, gx = groundH(S.px + w, S.pz) - groundH(S.px - w, S.pz), gz = groundH(S.px, S.pz + w) - groundH(S.px, S.pz - w);
       var l = Math.hypot(gx, gz) || 1, slope = l / (2 * w);
@@ -508,10 +508,13 @@
       if (S.py <= ground) { S.py = ground; f.vy = 1.4 * Math.min(1, slope); if (Math.random() < dt * 9) noiseBurst(0.06, 420, 0.16); }
       S.vy = -6; S.grounded = false;
       f.calm = slope < 0.85 ? f.calm + dt : 0;
-      if (f.calm < 0.25 && waterDepthAt(S.px, S.pz) < 1.2) return false;
+      var caught = InselAdventure.Climbing.ClimbRules.caught(f, ground, dt);
+      if (f.calm < 0.25 && !caught && waterDepthAt(S.px, S.pz) < 1.2) return false;
       /* Deep water takes most of the blow. */
       var height = (f.from - S.py) * (waterDepthAt(S.px, S.pz) > 1.2 ? 0.35 : 1);
-      climb = null; S.vy = 0; S.grounded = true;
+      climb = null; S.vy = 0;
+      if (waterDepthAt(S.px, S.pz) < 1.2) S.py = ground;
+      S.grounded = true;
       return climbHurt(height);
     }
     /** One step on the wall; true after a deadly fall. */

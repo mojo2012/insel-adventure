@@ -83,6 +83,14 @@
         o.dwell >= ClimbRules.autoDwell && o.rise >= ClimbRules.autoRise &&
         o.stamina >= 12 && !(o.cooldown > 0));
     },
+    /**
+     * Did a gully or a block catch someone tumbling down steep ground? True once
+     * it went no lower for a while. fall: { low, held }, carried on from step to step.
+     */
+    caught: function (fall, ground, dt) {
+      if (ground < fall.low - 0.3) { fall.low = ground; fall.held = 0; } else fall.held += dt;
+      return fall.held >= 0.7;
+    },
     /** Health lost by falling off a wall from this height. */
     fallDamage: function (height) {
       return height < 1.2 ? 0 : Math.min(95, 6 + 3.2 * height);

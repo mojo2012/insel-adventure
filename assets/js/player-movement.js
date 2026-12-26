@@ -35,6 +35,10 @@
       logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, y, 0.35, S.swimming ? 1.2 : 1.7); });
       return at;
     }
+    /** Would stepping up here put the head into an overhanging rock? */
+    function headIn(x, z) {
+      return game.crags.at(x, z).length > 0 && game.crags.headIn(x, z, home.standingHeight(x, z, S.py), input.stance.height);
+    }
     function movePlayer(toX, toZ, dt) {
       var x = S.px, z = S.pz, soft = null, depth = 0;
       /* Branches hold the player back the deeper they push into a bush. */
@@ -46,7 +50,8 @@
       for (var i = 0; i < steps; i++) {
         var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42, S.py);
         if (at.depth > depth) { depth = at.depth; soft = at.soft; }
-        at = pushOut(at, S.py, { x: x, z: z });
+        at = pushOut(at, S.py, { x: x, z: z, ease: S.grounded ? 0 : dt * 1.5 });
+        if (S.grounded && !S.swimming && headIn(at.x, at.z) && !headIn(x, z)) at = !headIn(at.x, z) ? { x: at.x, z: z } : !headIn(x, at.z) ? { x: x, z: at.z } : { x: x, z: z };
         x = at.x; z = at.z;
       }
       if (soft) game.motion.brushBush(soft, depth, dt);

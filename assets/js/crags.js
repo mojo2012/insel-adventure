@@ -276,6 +276,11 @@
     /** World point in the crag's own space and back. */
     static into(c, x, z) { var dx = (x - c.x) / c.size, dz = (z - c.z) / c.size; return { x: dx * c.cos - dz * c.sin, z: dx * c.sin + dz * c.cos }; }
     static outOf(c, x, z) { return { x: c.x + (x * c.cos + z * c.sin) * c.size, z: c.z + (z * c.cos - x * c.sin) * c.size }; }
+    static within(c, b, x, z) { var p = CragField.into(c, x, z); return p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1; }
+    /** Would the head of someone standing at height y be in a block here? */
+    headIn(x, z, y, height) {
+      return this.touching(x, z, 0, function (c, b) { return c.y + b.y1 * c.size > y + 0.6 && c.y + b.y0 * c.size < y + height; });
+    }
     /** Visits the blocks a circle touches until visit(crag, box, point) returns true. */
     touching(x, z, radius, visit) {
       var near = this.at(x, z);
@@ -303,26 +308,38 @@
       });
       return best;
     }
-    /** Pushes a body of a radius out of the blocks between its knees and its head; from: where it stood before. */
+    /**
+     * Pushes a body of a radius out of the blocks between its knees and its head.
+     * from: where it stood before the step. Then rock only holds the body up on the
+     * side it came from and never throws it back: whoever climbs down a ledge has a
+     * shoulder in the block next to it for a moment. from.ease: how far (metres)
+     * such a shoulder may be eased out again.
+     */
     resolve(x, z, y, radius, height, from) {
+      function overhead(c, b) { return from && c.y + b.y0 * c.size > y + 0.6 && CragField.within(c, b, from.x, from.z); }
+      /* An overhang the head is in already does not hold: the way out stays open. */
+      function blocks(c, b) { return c.y + b.y1 * c.size > y + 0.6 && c.y + b.y0 * c.size < y + height && !overhead(c, b); }
+      /* Caught inside a block (a changed island, an old game): out by the shortest way. */
+      if (from && this.touching(from.x, from.z, 0, blocks)) from = null;
       for (var round = 0; round < 4; round++) {
         var hit = null;
         this.touching(x, z, radius, function (c, b, p) {
-          if (c.y + b.y1 * c.size <= y + 0.6 || c.y + b.y0 * c.size >= y + height) return false;
-          var r = radius / c.size, ways = [p.x - b.x0 + r, b.x1 + r - p.x, p.z - b.z0 + r, b.z1 + r - p.z], least = 0;
-          /* Never deeper into the mountain. */
-          for (var k = 1; k < 4; k++) if (k !== 2 && ways[k] < ways[least]) least = k;
+          if (!blocks(c, b)) return false;
+          var r = radius / c.size, ways = [p.x - b.x0 + r, b.x1 + r - p.x, p.z - b.z0 + r, b.z1 + r - p.z], least = 0, k;
+          if (from) {
+            var f = CragField.into(c, from.x, from.z), out = [b.x0 - f.x, f.x - b.x1, b.z0 - f.z, f.z - b.z1];
+            for (k = 1; k < 4; k++) if (out[k] > out[least]) least = k;
+            ways[least] -= Math.max(0, r - out[least] - (from.ease || 0) / c.size);
+          } else for (k = 1; k < 4; k++) if (k !== 2 && ways[k] < ways[least]) least = k;   // never deeper into the mountain
           if (ways[least] < 1e-6) return false;
-          hit = CragField.outOf(c, p.x + (least === 0 ? -ways[0] : least === 1 ? ways[1] : 0), p.z + (least === 3 ? ways[3] : 0));
+          hit = CragField.outOf(c, p.x + (least === 0 ? -ways[0] : least === 1 ? ways[1] : 0), p.z + (least === 2 ? -ways[2] : least === 3 ? ways[3] : 0));
           return true;
         });
         if (!hit) return { x: x, z: z };
         x = hit.x; z = hit.z;
       }
-      /* Wedged between blocks: no step at all, unless one was caught in them already. */
-      if (!from) return { x: x, z: z };
-      var free = this.resolve(from.x, from.z, y, radius, height);
-      return Math.hypot(free.x - from.x, free.z - from.z) < 0.02 ? { x: from.x, z: from.z } : { x: x, z: z };
+      /* Wedged between blocks: no step at all. */
+      return from ? { x: from.x, z: from.z } : { x: x, z: z };
     }
     /** Free way of a ray in metres, at most limit. */
     sight(x, y, z, dx, dy, dz, limit) {
