@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      seaLife, forage, S, parts, sameLevel, home, ICONS, crafting, toast, refreshHUD, isNight, setTorch, angling, absHours, takeMatChoice,
+      seaLife, forage, S, places, parts, sameLevel, home, ICONS, crafting, toast, refreshHUD, isNight, setTorch, angling, absHours, takeMatChoice,
       regrowCheck, pits, menus, winGame
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -148,7 +148,7 @@
       setTimeout(function () {
         if (!S.sleeping) return;
         InselAdventure.SleepRules.apply(S, plan, spot.kind, {
-          nearFire: !!crafting.nearCampfire(),
+          nearFire: !!crafting.nearCampfire() || places.log.has("heart"),
           sheltered: spot.kind === "hut" || spot.kind === "house" ||
             !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
         });

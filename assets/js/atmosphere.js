@@ -30,6 +30,8 @@
      length], [reach of the daylight, how much bends dim it]; torch: place
      and brightness. */
   var cave = new Float32Array(12), torch = new Float32Array(4);
+  /* Fires and lava underground: place and brightness of the nearest three. */
+  var embers = new Float32Array(12);
 
   /* Rain soaks what looks up: darker, and with a film of water on it. */
   var WET_GLSL = [
@@ -65,6 +67,11 @@
     "    vec3 toTorch = uTorch.xyz - spot;",
     "    float reach = dot(toTorch, toTorch), facing = dot(normal, (viewMatrix * vec4(toTorch / sqrt(reach + 0.001), 0.0)).xyz);",
     "    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.56, 0.24) * uTorch.w * (0.14 + 0.86 * max(facing, 0.0)) / (0.5 + reach * 0.22) * smoothstep(420.0, 60.0, reach);",
+    "  }",
+    "  if (uEmber[0].w > 0.0) for (int i = 0; i < 3; i++) if (uEmber[i].w > 0.0) {",
+    "    vec3 toFire = uEmber[i].xyz - spot;",
+    "    float away = dot(toFire, toFire), turned = dot(normal, (viewMatrix * vec4(toFire / sqrt(away + 0.001), 0.0)).xyz);",
+    "    reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.40, 0.13) * uEmber[i].w * (0.22 + 0.78 * max(turned, 0.0)) / (1.0 + away * 0.06) * smoothstep(620.0, 90.0, away);",
     "  }",
     "}",
     "#endif", ""
@@ -172,7 +179,7 @@
     THREE.ShaderLib.points.vertexShader = THREE.ShaderLib.points.vertexShader.replace("uniform float size;", "uniform float size;\nuniform float uShare[1];").replace("gl_PointSize = size;", "gl_PointSize = size * uShare[0];");
     chunk.fog_pars_vertex = "#ifdef USE_FOG\n  varying vec3 vFogView;\n#endif";
     chunk.fog_vertex = "#ifdef USE_FOG\n  vFogView = mvPosition.xyz;\n#endif";
-    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n  uniform vec4 uCave[3];\n  uniform vec4 uTorch;\n" + HAZE_GLSL + "\n#endif";
+    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n  uniform vec4 uCave[3];\n  uniform vec4 uTorch;\n  uniform vec4 uEmber[3];\n" + HAZE_GLSL + "\n#endif";
     /* Haze belongs to the light in the scene, so it goes before tone mapping. */
     chunk.fog_fragment = "";
     chunk.tonemapping_fragment = [
@@ -191,6 +198,7 @@
     THREE.UniformsLib.fog.uWeather = { value: weather };
     THREE.UniformsLib.fog.uCave = { value: cave };
     THREE.UniformsLib.fog.uTorch = { value: torch };
+    THREE.UniformsLib.fog.uEmber = { value: embers };
     THREE.UniformsLib.fog.uClose = { value: close };
     chunk.lights_physical_fragment = WET_GLSL.replace("WET_GLOSS", "roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.34), soaked * 0.75);") + chunk.lights_physical_fragment;
     chunk.lights_lambert_fragment = WET_GLSL.replace("WET_GLOSS", "") + chunk.lights_lambert_fragment;
@@ -198,6 +206,7 @@
     Object.keys(THREE.ShaderLib).forEach(function (key) {
       THREE.ShaderLib[key].uniforms.uCave = { value: cave };
       THREE.ShaderLib[key].uniforms.uTorch = { value: torch };
+      THREE.ShaderLib[key].uniforms.uEmber = { value: embers };
       THREE.ShaderLib[key].uniforms.uClose = { value: close };
       THREE.ShaderLib[key].uniforms.uAtmos = { value: atmos };
       THREE.ShaderLib[key].uniforms.uWeather = { value: weather };
@@ -910,6 +919,7 @@
   Atmosphere.install = install;
 
   Atmosphere.cave = cave;
+  Atmosphere.embers = embers;
   Atmosphere.torch = torch;
   InselAdventure.Atmosphere = Atmosphere;
 })(typeof window !== "undefined" ? window : globalThis);

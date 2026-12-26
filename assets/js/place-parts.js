@@ -129,6 +129,7 @@
   function Kit(THREE, mats, seed) {
     this.THREE = THREE; this.mats = mats; this.r = tools.randomSource(seed);
     this.builders = {}; this.stoneParts = {}; this.leaves = [];
+    this.stone = null;   // material of blocks that name none
   }
   /** Builder for plain pieces of a material (wood, iron, clay, gold, ...). */
   Kit.prototype.of = function (name) {
@@ -143,7 +144,7 @@
    */
   Kit.prototype.block = function (cx, cy, cz, hx, hy, hz, rot, bevel, o) {
     o = o || {};
-    var r = this.r, out = this.part(o.mat || "stone"), c = Math.cos(rot || 0), s = Math.sin(rot || 0), wild = o.wild || 0;
+    var r = this.r, out = this.part(o.mat || this.stone || "stone"), c = Math.cos(rot || 0), s = Math.sin(rot || 0), wild = o.wild || 0;
     var b = Math.min(bevel == null ? 0.05 : bevel, hx * 0.45, hy * 0.45, hz * 0.45), tone = (o.tone || 1) * (0.84 + r() * 0.30), warm = (r() - 0.5) * 0.08;
     var rx = (o.tiltX || 0) + (r() - 0.5) * wild * 0.4, rz = (o.tiltZ || 0) + (r() - 0.5) * wild * 0.4;
     var crx = Math.cos(rx), srx = Math.sin(rx), crz = Math.cos(rz), srz = Math.sin(rz);
@@ -189,7 +190,7 @@
     var c = Math.cos(rot), s = Math.sin(rot), u = Math.floor(this.r() * 4) / 4, v = Math.floor(this.r() * 4) / 4, n = cells / 4;
     function at(a, b) { return [x + a * c, y + b, z - a * s]; }
     this.of("carved").quad([at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)],
-      [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], [1.22, 1.13, 0.92]);
+      [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], this.stone === "basalt" ? [0.60, 0.50, 0.41] : [1.22, 1.13, 0.92]);
   };
   /** Turned vessel: profile [[radius, height], ...]; broken cuts it off. */
   Kit.prototype.pot = function (x, y, z, scale, tint, o) {

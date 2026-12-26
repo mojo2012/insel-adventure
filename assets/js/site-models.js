@@ -589,5 +589,5 @@
     site.frame = S;
   }
 
-  InselAdventure.SiteModels = { temple: temple, fortress: fortress, village: village, ship: ship, SHIP: SHIP, TEMPLE_TOP: TIERS * TIER };
+  InselAdventure.SiteModels = { temple: temple, fortress: fortress, village: village, ship: ship, SHIP: SHIP, TEMPLE_TOP: TIERS * TIER, tools: { wall: wall, flags: flags, rubble: rubble, growth: growth, stele: stele } };
 })(typeof window !== "undefined" ? window : globalThis);

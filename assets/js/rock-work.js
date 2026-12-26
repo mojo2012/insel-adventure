@@ -81,7 +81,10 @@
      */
     function rockFaceHere() {
       if (S.swimming || S.diving || game.climbing.climb || S.resting || !S.grounded) return null;
-      if (!S.tools.hammer || S.tools.equipped !== "hammer") return null;
+      if (!S.tools[S.tools.equipped] || S.tools.equipped !== "hammer" && S.tools.equipped !== "pickaxe") return null;
+      /* Veins and the fall of rock underground. */
+      var work = S.tools.equipped === "pickaxe" && places.workHere(S.px, S.py, S.pz, controlHeading());
+      if (work) return work;
       if (places.floorAt(S.px, S.pz, S.py + 0.2) !== null ||
           raisedFloorAt(S.px, S.pz, S.py + 0.2) !== null) return null;
       if (places.caveAt(S.px, S.pz, S.py) || parts.near(S.px, S.pz, 2.2)) return null;
@@ -105,6 +108,29 @@
         nx: -fx, nz: -fz
       };
     }
+    /** A blow at a vein or at the fall of rock in the great mine. */
+    function strikeVein(face) {
+      var now = absHours(), rules = InselAdventure.MiningRules;
+      tire(1.8);
+      sfx.smash();
+      chipBurst(face.x, face.y, face.z, face.ore === "coal" ? 0x2a2624 : 0x8d8a80, 16, 3.0, 2.4);
+      if (face.fall) {
+        S.inv.stone += 1; S.totals.stone += 1;
+        bumpChip("stone");
+        if (places.clearFall(1)) { sfx.fell(); sfx.fanfare(); toast("Der letzte Brocken rollt weg. Der Stollen ist frei, kalte Luft zieht heraus!"); }
+        else toast("+1 Stein — noch " + (face.left - 1) + (face.left === 2 ? " Schlag" : " Schläge") + ", dann ist der Stollen frei.");
+      } else {
+        var tired = rules.exhausted(rules.spotNear(mineSpots, face.x, face.y, face.z), now);
+        var got = InselAdventure.MinePlan.yieldOf(face.ore, tired, Math.random(), Math.random());
+        refreshCrack(rules.recordHit(mineSpots, face, now));
+        if (got.stone) { S.inv.stone += 1; S.totals.stone += 1; bumpChip("stone"); }
+        if (got.ore) gainRare(face.ore);
+        else if (tired) toast("Diese Ader ist fast leer. In ein paar Tagen legt der Berg wieder etwas frei.");
+        else toast(got.stone ? "+1 Stein — nur taubes Gestein, schlag weiter." : "Nur Splitter, schlag weiter.");
+      }
+      refreshHUD();
+      game.saving.saveGame("action");
+    }
     function mineRock(face) {
       if (!face) return;
       if (performance.now() < mineCooldownUntil) return;
@@ -115,9 +141,12 @@
       }
       mineCooldownUntil = performance.now() + 900;
       game.work.beginAction("smash", { x: face.x, z: face.z, r: 0.4, stay: true }, function () {
-        var now = absHours();
+        if (face.ore || face.fall) { strikeVein(face); return; }
+        var now = absHours(), pickaxe = S.tools.equipped === "pickaxe";
         var spot = InselAdventure.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
         var result = InselAdventure.MiningRules.yieldFor(spot, now, Math.random(), Math.random());
+        /* The point of a pickaxe breaks more loose than a hammer. */
+        if (pickaxe && result.stone > 0) result.stone += 1;
         spot = InselAdventure.MiningRules.recordHit(mineSpots, face, now);
         refreshCrack(spot);
         tire(2.2);

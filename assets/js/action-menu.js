@@ -269,18 +269,18 @@
       else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? "An den Ranken klettern" : "Felswand hochklettern", desc: wall.safe ? "Die Ranken halten gut." : "Gefährlich: Jeder Griff kann ausbrechen.",
         enabled: S.stamina >= 12, run: function () { game.climbing.startClimb(wall); } });
       if (wall) list.push.apply(list, game.climbing.rockLadderChoices(wall));
-      if (S.tools.hammer) {
-        var faceHere = (function () {
+      if (S.tools.hammer || S.tools.pickaxe) {
+        var breaker = S.tools.pickaxe ? "pickaxe" : "hammer", faceHere = (function () {
           var keep = S.tools.equipped;
-          S.tools.equipped = "hammer";
+          S.tools.equipped = breaker;
           var f = rockFaceHere();
           S.tools.equipped = keep;
           return f;
         })();
-        if (faceHere) list.push({ icon: ICONS.hammer, title: "Felsen abbauen",
-          desc: "Mit dem Hammer Stein und seltene Funde aus der Felswand schlagen. Risse bleiben, ausgelaugte Stellen erholen sich über Tage.",
+        if (faceHere) list.push({ icon: ICONS[breaker], title: faceHere.fall ? "Geröll wegräumen" : faceHere.ore ? "Erzader abbauen" : "Felsen abbauen",
+          desc: faceHere.fall ? "Mit der Spitzhacke den eingestürzten Stollen öffnen." : faceHere.ore ? "Mit der Spitzhacke Erz aus der Ader schlagen." : "Mit " + (breaker === "pickaxe" ? "der Spitzhacke" : "dem Hammer") + " Stein und seltene Funde aus der Felswand schlagen. Risse bleiben, ausgelaugte Stellen erholen sich über Tage.",
           enabled: S.stamina >= 4,
-          run: function () { equipTool("hammer", false); mineRock(faceHere); } });
+          run: function () { equipTool(breaker, false); mineRock(faceHere); } });
       }
       if (tree && S.tools.machete) {
         var pruneN2 = pruneLeft(tree);

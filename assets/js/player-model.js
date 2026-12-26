@@ -602,6 +602,12 @@
       forged([[-0.045, 0.475], [0.03, 0.478], [0.075, 0.450], [0.125, 0.385], [0.150, 0.420], [0.160, 0.470],
         [0.155, 0.520], [0.140, 0.560], [0.075, 0.535], [0.03, 0.530], [-0.045, 0.532]], 0.040, 0.02, steel);
       add(new THREE.CylinderGeometry(0.026, 0.026, 0.070, 10), iron, 0, 0.503, 0);
+    } else if (type === "pickaxe") {
+      /* Pickaxe ("Spitzhacke"): two forged points, bent down like a bow. */
+      handle([[-0.24, 0, 0.0195], [-0.16, 0, 0.0165], [0.20, 0, 0.017], [0.50, 0, 0.018], [0.60, 0, 0.022]]);
+      add(new THREE.CylinderGeometry(0.031, 0.029, 0.085, 10), iron, 0, 0.545, 0);
+      forged([[-0.300, 0.440], [-0.200, 0.520], [-0.100, 0.562], [0, 0.576], [0.100, 0.562], [0.200, 0.520], [0.300, 0.440],
+        [0.190, 0.486], [0.095, 0.522], [0, 0.532], [-0.095, 0.522], [-0.190, 0.486]], 0.032, 0.016, steel);
     } else if (type === "shovel") {
       handle([[-0.30, 0, 0.017], [0, 0, 0.0165], [0.36, 0, 0.0155], [0.60, 0, 0.016]]);
       add(new THREE.CylinderGeometry(0.015, 0.015, 0.13, 8), wood, 0, 0.605, 0, 0, 0, Math.PI / 2);
@@ -999,6 +1005,7 @@
     var stow = {
       axe: { bone: hips, p: [-0.218, -0.44, -0.12], r: [0.14, Math.PI, 0.05] },
       hammer: { bone: hips, p: [0.222, -0.22, -0.075], r: [0.12, Math.PI, -0.05] },
+      pickaxe: { bone: spine, p: [-0.12, 0.02, -0.325], r: [0.03, Math.PI / 2, 0.42] },
       shovel: { bone: spine, p: [0.03, 0.10, -0.300], r: [0.03, 0, -0.62] },
       rod: { bone: spine, p: [-0.16, 0.16, -0.300], r: [0.05, 0, 0.72] },
       knife: { bone: hips, p: [-0.225, -0.16, 0.045], r: [0.10, Math.PI, -0.08] },
@@ -1015,7 +1022,7 @@
     };
     /* Grip direction: axe and hammer point forward-up, shovel blade
        forward-down, the rod angles forward-up over the water. */
-    var grip = { axe: 1.25, hammer: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05, saw: 1.05,
+    var grip = { axe: 1.25, hammer: 1.25, pickaxe: 1.25, shovel: -1.25, rod: 0.92, knife: 1.05, saw: 1.05,
       bow: 0.15, spear: 1.35, sickle: 1.05, trowel: -1.05, machete: 1.05, bandsaw: 1.05,
       hoe: 1.15, scythe: 0.55, net: 1.10 };
     parts.handTools = {};

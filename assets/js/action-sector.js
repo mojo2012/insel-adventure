@@ -39,7 +39,7 @@
     REACH: {
       axe: 3.4, bandsaw: 3.4, saw: 2.6,
       shovel: 2.2, trowel: 1.8, hoe: 2.2,
-      hammer: 3.2, knife: 2.4, sickle: 2.6,
+      hammer: 3.2, pickaxe: 3.2, knife: 2.4, sickle: 2.6,
       machete: 2.8, scythe: 3.0, net: 2.6,
       rod: 16, bow: 20, spear: 9
     },
@@ -56,6 +56,7 @@
       trowel: ["ground"],
       hoe: ["fieldGround", "sowField"],
       hammer: ["boulder", "rockFace", "stone", "building"],
+      pickaxe: ["boulder", "rockFace", "stone"],
       knife: ["reed", "birch", "carcass", "grass"],
       sickle: ["reed", "grass", "grain"],
       machete: ["grass", "tree"],

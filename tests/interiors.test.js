@@ -7,15 +7,16 @@ require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const { CaveField, SolidBoxes } = require("../assets/js/interiors.js");
 
-const plans = place => place.kind === "cliffCave" ? place.room : place.kind === "mine" ? "mine" : ["", "crack", "tomb", "pool"][place.index];
+const plans = place => place.kind === "cliffCave" ? place.room : place.kind === "cave" ? ["", "crack", "tomb", "pool"][place.index] : place.kind;
 
 for (const size of ["small", "normal", "large", "huge"]) {
   const terrain = new TerrainModel(new GameConfig(size));
-  const caves = terrain.places.list.filter(p => /cave|mine/i.test(p.kind))
+  terrain.places.open();
+  const caves = terrain.places.list.filter(p => /cave|mine|colliery|firetemple/i.test(p.kind))
     .map(p => new CaveField(p, plans(p), (x, z) => terrain.groundHeightAt(x, z), terrain.noise));
 
   test("caves lie under solid ground: " + size, () => {
-    assert.strictEqual(caves.length, 9);
+    assert.strictEqual(caves.length, 11);
     for (const cave of caves) for (const path of cave.plan.paths) for (const n of path) {
       if (n[0] > -5) continue;
       const at = cave.toWorld(n[1], n[0]), cover = terrain.groundHeightAt(at.x, at.z) - cave.place.h - n[2] - n[4];

@@ -87,8 +87,9 @@
       $("thirstRow").classList.toggle("low", S.thirst < 22);
       $("staminaRow").classList.toggle("low", S.stamina < 20);
       $("btnTorch").innerHTML = S.torch > 0 ? "Löschen <small>T</small>"
-        : "Fackel" + ((S.inv.torch || 0) > 0 ? " ×" + S.inv.torch : "") + " <small>T</small>";
-      $("btnTorch").title = S.torch > 0 ? "Fackel löschen"
+        : places.log.has("carbide") ? "Lampe <small>T</small>" : "Fackel" + ((S.inv.torch || 0) > 0 ? " ×" + S.inv.torch : "") + " <small>T</small>";
+      $("btnTorch").title = S.torch > 0 ? (places.log.has("carbide") ? "Lampe löschen" : "Fackel löschen")
+        : places.log.has("carbide") ? "Karbidlampe anzünden (brennt nicht ab)"
         : (S.inv.torch || 0) > 0 ? "Fackel anzünden (verbraucht 1, brennt fünf Minuten)"
         : "Keine Fackel dabei — aus 1 Birkenkleber und 1 Holz herstellen (Taste B, Versorgung)";
       $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";

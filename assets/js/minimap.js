@@ -7,8 +7,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* Signs of the places, by their names; whatever is left is an arch of rock. */
-  var SIGHT_SIGNS = [[/Vulkan/, "volcano"], [/Leuchtturm/, "light"], [/tempel/i, "temple"], [/dorf/i, "village"], [/Wrack/, "wreck"], [/festung/i, "fort"],
-    [/Steinkreis/, "stones"], [/Riesenbaum/, "tree"], [/Mine/, "mine"], [/Grab/, "grave"], [/See$|see$/, null], [/Höhle/, "cave"], [/fels$|stein$|gipfel$/, "peak"], [/./, "arch"]];
+  var SIGHT_SIGNS = [[/Feuertempel|Halle der Glut/, "temple"], [/Vulkan/, "volcano"], [/Leuchtturm/, "light"], [/tempel/i, "temple"], [/dorf/i, "village"], [/Wrack/, "wreck"], [/festung/i, "fort"],
+    [/Steinkreis/, "stones"], [/Riesenbaum/, "tree"], [/Mine|Bergmanns|tiefe Kammer/, "mine"], [/Grab/, "grave"], [/See$|see$/, null], [/Höhle/, "cave"], [/fels$|stein$|gipfel$/, "peak"], [/./, "arch"]];
   function sightSign(name) { return SIGHT_SIGNS.find(function (s) { return s[0].test(name); })[1]; }
   /** "das zweite Wrack im Nordwesten" is written as "zweites Wrack". */
   function sightTitle(name) {
@@ -17,6 +17,8 @@
   /* What the tooltip slip says about a discovered place, in plain German. */
   var SIGHT_TIPS = [
     [/Höhlensee/, "Ein stiller See tief in der Höhle."],
+    [/Feuertempel/, "Ein steinernes Gesicht im Hang des Vulkans. Sein Maul führt in den Berg."],
+    [/Halle der Glut/, "Zwei Seen aus Lava tief unter dem Vulkan."],
     [/Vulkan/, "Der Vulkan mit seinem Krater. Von hier oben siehst du fast die ganze Insel."],
     [/Leuchtturm/, "Alter Leuchtturm an der Nordküste. Er warnte früher die Schiffe vor den Felsen."],
     [/tempel/i, "Ruinen eines alten Tempels. Zwischen den Steinen liegen noch Funde."],
@@ -25,6 +27,8 @@
     [/festung/i, "Eine alte Bergfestung mit Tor und Mauern. Drinnen warten Funde."],
     [/Steinkreis/, "Ein Kreis aus aufgerichteten Steinen. Niemand weiß, wer ihn gebaut hat."],
     [/Riesenbaum/, "Ein uralter, riesiger Baum. Nur die Bandsäge kommt durch seinen Stamm."],
+    [/Bergmanns/, "Hütten, Schmiede und Förderturm der Grube St. Barbara. Seit 1897 wohnt hier niemand mehr."],
+    [/tiefe Kammer/, "Eine Höhle voller Kristalle hinter dem eingestürzten Stollen."],
     [/Mine/, "Eine alte Mine mit Gleisen und Loren. Tief drinnen glänzt noch Erz."],
     [/Grab/, "Ein vergessenes Grab. Den Toten wurden Gaben mitgegeben."],
     [/Höhle/, "Eine Höhle im Fels. Nimm eine Fackel mit, drinnen ist es dunkel."],

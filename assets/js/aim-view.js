@@ -160,7 +160,7 @@
       }
       if (windfall && inside(windfall.x, windfall.z)) ctx.trunk = true;
       if (game.S.nearBoulder && inside(game.S.nearBoulder.x, game.S.nearBoulder.z, game.S.nearBoulder.s * 0.92)) ctx.boulder = true;
-      if (tool === "hammer") {
+      if (tool === "hammer" || tool === "pickaxe") {
         /* Stones and rock faces are hammer work: the sector turns green
            for a stone pile and for a cliff wall, not only for boulders. */
         if (game.S.nearNode && game.S.nearNode.type === "stone" && inside(game.S.nearNode.x, game.S.nearNode.z)) ctx.stone = true;

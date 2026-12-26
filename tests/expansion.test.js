@@ -109,7 +109,7 @@ test("starter kit excludes rare materials and meat, arrows included", () => {
 test("new tools: recipes, keys 7-9 plus Q, models and icons", () => {
   assert.deepEqual([...Catalogs.toolOrder],
     ["axe", "shovel", "hammer", "rod", "knife", "saw",
-     "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net"]);
+     "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net", "pickaxe"]);
   assert.equal(Catalogs.tools.bow.label, "Bogen");
   assert.equal(Catalogs.tools.spear.label, "Speer");
   assert.equal(Catalogs.tools.sickle.label, "Sichel");
@@ -137,7 +137,7 @@ test("new tools: recipes, keys 7-9 plus Q, models and icons", () => {
     assert.match(model, new RegExp('type === "' + type + '"'), type + " held model");
   }
   const fresh = GameState.create({ x: 0, z: 0 }, 0);
-  for (const type of Catalogs.toolOrder) assert.equal(fresh.tools[type], true, type);
+  for (const type of IA.StarterKit.tools()) assert.equal(fresh.tools[type], true, type);
 });
 
 test("rock-face mining: detection, yield, exhaustion, regeneration", () => {

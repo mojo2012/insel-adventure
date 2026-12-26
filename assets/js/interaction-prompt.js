@@ -84,6 +84,9 @@
       }
       var streamed = forestStreamer.nearestTree(S.px, S.pz, heading);
       if (streamed && streamed.dist < bestTree) S.nearTree = streamed.tree;
+      /* What grows up on the hill cannot be reached from a cave below. */
+      var under = places.inside(S.px, S.pz, S.py);
+      if (under && under.field) S.nearNode = S.nearTree = S.nearHole = null;
     }
     /** Something is already going on: aiming, an open chest, resting, climbing. */
     function busyPrompt() {
@@ -102,7 +105,7 @@
           prompt: STORAGE_WORDS[game.openCabinet.kind].name + " ist offen — <b>E</b> oder <b>Esc</b> schließt " + STORAGE_WORDS[game.openCabinet.kind].it + " wieder.",
           x: game.openCabinet.x, z: game.openCabinet.z, markerScale: 1.8 };
       } else if (S.resting) {
-        act = { kind: "stand", label: "Aufstehen",
+        act = S.restingOn === "cart" ? { kind: "stand", label: "Aussteigen", prompt: "<b>W</b> / <b>S</b> — rollen · <b>E</b> — aussteigen", x: S.px, z: S.pz, markerScale: 1.6 } : { kind: "stand", label: "Aufstehen",
           prompt: "<b>X</b> — aufstehen (Ausdauer erholt sich im Sitzen am schnellsten)",
           x: S.px, z: S.pz, markerScale: 1.6 };
       } else if (game.climbing.climb) {
@@ -141,9 +144,13 @@
     function doorPrompt(here) {
       var { wall, find, door } = here;
       var act = null;
-      if (find) {
-        act = { kind: "find", find: find, label: find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
-          prompt: "<b>E</b> — " + find.relic.title + (find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
+      /* With the pickaxe in hand the fall of rock is work, no sight. */
+      if (find && find.relic.id === InselAdventure.RelicLog.FALL && rockFaceHere()) return undefined;
+      if (game.mineCart.near() && !find) {
+        act = { kind: "cart", label: "Einsteigen", prompt: "<b>E</b> — in die Lore steigen", x: S.px, z: S.pz, markerScale: 1 };
+      } else if (find) {
+        act = { kind: "find", find: find, label: find.verb ? find.verb[0].toUpperCase() + find.verb.slice(1) : find.relic.id === InselAdventure.RelicLog.FALL ? "Ansehen" : find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
+          prompt: "<b>E</b> — " + find.relic.title + (find.verb ? " " + find.verb : find.relic.id === InselAdventure.RelicLog.FALL ? " ansehen" : find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
           x: S.px, z: S.pz, markerScale: 1 };
       } else if (game.siting && !S.swimming) {
         act = sitingAction();
@@ -231,7 +238,7 @@
     /** Traps, rocks, arrows, beds and pieces of the base. */
     function workPrompt(here) {
       var { heading } = here;
-      var act = null;
+      var act = null, pickaxe = S.tools.pickaxe && S.tools.equipped === "pickaxe", breaker = pickaxe ? "der Spitzhacke" : "dem Hammer";
       if (nearFishTrap()) {
         var trapNear = nearFishTrap();
         InselAdventure.FishTrapRules.advance(trapNear, absHours());
@@ -247,18 +254,18 @@
                 ") · <b>G</b> — reparieren oder einpacken"
               : "<b>E</b> — Fischreuse: noch leer, sie fischt weiter. <b>G</b> — reparieren oder einpacken",
           x: trapNear.x, z: trapNear.z, markerScale: 1.0 };
-      } else if (S.tools.hammer && S.tools.equipped === "hammer" &&
+      } else if ((pickaxe || S.tools.hammer && S.tools.equipped === "hammer") &&
           S.nearNode && S.nearNode.type === "stone" &&
           (!S.nearBoulder || InselAdventure.ActionSector.score(S.px, S.pz, heading, S.nearNode.x, S.nearNode.z, 0) <=
             InselAdventure.ActionSector.score(S.px, S.pz, heading, S.nearBoulder.x, S.nearBoulder.z, S.nearBoulder.s * 0.92))) {
         act = { kind: "smashStonePile", node: S.nearNode, label: "Steinhaufen zertrümmern",
-          prompt: "<b>E</b> — Steinhaufen mit dem Hammer zertrümmern",
+          prompt: "<b>E</b> — Steinhaufen mit " + breaker + " zertrümmern",
           x: S.nearNode.x, z: S.nearNode.z, markerScale: 0.72 };
       } else if (S.nearBoulder) {
         var bd = S.nearBoulder;
-        if (S.tools.hammer && S.tools.equipped === "hammer") {
+        if (pickaxe || S.tools.hammer && S.tools.equipped === "hammer") {
           act = { kind: "smash", boulder: bd, label: "Zertrümmern",
-            prompt: "<b>E</b> — Felsen mit dem Hammer zertrümmern (noch " +
+            prompt: "<b>E</b> — Felsen mit " + breaker + " zertrümmern (noch " +
               bd.hitsLeft + (bd.hitsLeft === 1 ? " Schlag" : " Schläge") +
               ", je 1–3 Stein)",
             x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
@@ -286,8 +293,10 @@
         var face = rockFaceHere();
         var spotHere = InselAdventure.MiningRules.spotNear(game.mineSpots, face.x, face.y, face.z);
         var tiredHere = spotHere && InselAdventure.MiningRules.exhausted(spotHere, absHours());
-        act = { kind: "mine", face: face, label: "Felsen abbauen",
-          prompt: tiredHere
+        act = { kind: "mine", face: face, label: face.fall ? "Geröll wegräumen" : face.ore ? "Ader abbauen" : "Felsen abbauen",
+          prompt: face.fall ? "<b>E</b> — Geröll mit der Spitzhacke wegräumen (noch " + face.left + (face.left === 1 ? " Schlag)" : " Schläge)")
+            : face.ore ? "<b>E</b> — " + ITEMS[face.ore].label + " aus der Ader schlagen" + (tiredHere ? " (fast leer, erholt sich in ein paar Tagen)" : "")
+            : tiredHere
             ? "<b>E</b> — Felsen abbauen (diese Stelle ist ausgelaugt und erholt sich erst in ein paar Tagen) · <b>G</b> — andere Aktion"
             : "<b>E</b> — Felsen abbauen: Stein und seltene Funde aus der Felswand · <b>G</b> — andere Aktion",
           x: face.x, z: face.z, markerScale: 1.1 };

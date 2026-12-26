@@ -625,6 +625,11 @@ var cliffs = IA.CragScenery.create(THREE, {
   set fixtures(value) { riverside.fixtures = value; }, bridgeNear: riverside.bridgeNear
 });
 await loadStep(90, "Insel wird fertiggestellt …");
+riverside.filledPits.push.apply(riverside.filledPits, IA.SiteClearing.clear({
+  places: terrain.places, treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, nodes: resources.nodes, boulders: stones.boulders,
+  crags: cliffs.crags, batcher: instancing.instanceBatcher, parts: instancing.PARTS, colliders: [instancing.collisionGrid, instancing.stepStones],
+  ground: groundH
+}).points);
 instancing.finalizeInstances();
 stones.updateBoulderVisibility(SPAWN.x, SPAWN.z);
 stones.updateDistantDetail(SPAWN.x, SPAWN.z);
@@ -644,7 +649,7 @@ var softSprite = waters.glowTexture(0.5, 0.55);
 /* Caves, mine, old buildings and what there is to find in them. */
 var places = IA.Places.create(THREE, {
   terrain: terrain, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
-  ground: groundH, doors: ground.doorUniform
+  ground: groundH, doors: ground.doorUniform, reducedMotion: reducedMotion
 });
 scene.add(places.group);
 /* What is left of the stone paths that once led to the ruins. */
@@ -723,7 +728,7 @@ var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(fun
   return { name: ["der Rankenfels", "der Papageienfels", "der Himmelsstein"][i], x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.reach + 1, found: false };
 }), rockArches.arches.map(function (a, i) {
   return { name: ["das Felsentor", "der Windbogen", "das Steinauge", "der Adlerbogen", "das Wolkentor", "der Mondbogen", "das Drachentor", "der Echobogen", "das Himmelstor", "der Riesenbogen"][i], x: a.x, z: a.z, r: 13, found: false };
-}));
+}), places.lateSights);
 
 function freshState() {
   return IA.GameState.create(SPAWN, groundH(SPAWN.x, SPAWN.z));
@@ -1015,7 +1020,7 @@ var finds = IA.FindsAndTorch.create(THREE, {
   reducedMotion, mat, _up: instancing._up, pParts, ITEMS: resources.ITEMS, places, S, initAudio: sound.initAudio, noiseBurst: sound.noiseBurst,
   sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, recordDiscovery: logbook.recordDiscovery,
   toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() { return work; }, get saving() { return saving; },
-  get input() { return input; }, get sky() { return sky; }, isNight
+  get input() { return input; }, get sky() { return sky; }, isNight, equipTool
 });
 var angling = IA.Fishing.create(THREE, {
   clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,
@@ -1165,7 +1170,7 @@ var menus = IA.ActionMenu.create({
 });
 var sleeping = IA.Sleeping.create({
   seaLife, forage, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; },
-  get holes() { return holes; }, parts, sameLevel, home, ICONS: bag.ICONS, crafting, toast: hud.toast, refreshHUD: hud.refreshHUD, isNight,
+  get holes() { return holes; }, places, parts, sameLevel, home, ICONS: bag.ICONS, crafting, toast: hud.toast, refreshHUD: hud.refreshHUD, isNight,
   setTorch: finds.setTorch, angling, absHours, takeMatChoice: treeWork.takeMatChoice, regrowCheck: treeWork.regrowCheck, pits, menus, winGame,
   get saving() { return saving; }, get sky() { return sky; }, get resting() { return resting; }, get motion() { return motion; },
   get climbing() { return climbing; }
@@ -1221,6 +1226,7 @@ function interact(source) {
   else if (act.kind === "site") placing.tryBuild(building.siting);
   else if (act.kind === "door") building.toggleDoor(act.door);
   else if (act.kind === "part") building.openPartMenu(act.hit);
+  else if (act.kind === "cart") mineCart.enter();
   else if (act.kind === "find") finds.takeFind(act.find);
   else if (act.kind === "seaPickup") gathering.pickupSea(act.pickup);
   else if (act.kind === "foragePickup") gathering.pickupForage(act.pickup);
@@ -1439,8 +1445,9 @@ function resetGame() {
   forest.forestStreamer.reset();
   SIGHTS.forEach(function (lm) { lm.found = false; });
   places.log.restore([]);
-  places.refresh();
+  places.reset();
   finds.setTorch(false);
+  if (mineCart) mineCart.reset();
   resources.nodes.forEach(function (n) {
     n.available = !n.gone; n.timer = 0;
     resources.setNodeScale(n, 1, false);
@@ -1635,7 +1642,7 @@ var drinking = IA.Drinking.create({
 var resting = IA.Resting.create({
   clamp, lerp, smooth, groundH, groundSlope, S, parts, home, sfx: sound.sfx, toast: hud.toast, refreshHUD: hud.refreshHUD,
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; },
-  nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }
+  nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }, get mineCart() { return mineCart; }
 });
 
 var prompt = IA.InteractionPrompt.create({
@@ -1645,7 +1652,7 @@ var prompt = IA.InteractionPrompt.create({
   parts, craftContext: home.craftContext, refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap,
   fishTrapSpot: home.fishTrapSpot, STORAGE_WORDS, TOOLS, nearCampfire: crafting.nearCampfire, partName: building.partName,
   placingAction: building.placingAction, sitingAction: building.sitingAction, get siting() { return building.siting; },
-  get mineSpots() { return mining.mineSpots; }, rockFaceHere: mining.rockFaceHere, pruneLeft: mining.pruneLeft,
+  get mineCart() { return mineCart; }, get mineSpots() { return mining.mineSpots; }, rockFaceHere: mining.rockFaceHere, pruneLeft: mining.pruneLeft,
   get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, GAME_NAMES: hunting.GAME_NAMES,
   gameAround: hunting.gameAround, huntAction: hunting.huntAction, stuckArrowNear: hunting.stuckArrowNear, nutsLeft: gathering.nutsLeft,
   isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft,
@@ -1764,7 +1771,7 @@ function survive(dt, sprint) {
   for (var fi = 0; fi < campfires.length; fi++) {
     if (Math.hypot(campfires[fi].x - S.px, campfires[fi].z - S.pz) < 9) { nearFire = true; break; }
   }
-  nearFire = nearFire || workshops.warms(7);
+  nearFire = nearFire || workshops.warms(7) || places.log.has("heart");
   var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
     sprinting: sprint,
     nearFire: nearFire,
@@ -1876,6 +1883,7 @@ function update(dt, tNow) {
   }
   var moving = { sprint: false }, fatalFall;
   if (climbing.climb) fatalFall = climbing.stepClimb(dt);
+  else if (mineCart.riding) mineCart.step(dt);
   else {
     moving = movement.walk(dt);
     work.stepAction(dt, moving.wants);
@@ -1931,6 +1939,10 @@ function update(dt, tNow) {
   minimap.putStyle($("compassStrip"), "transform", "translateX(" + (95 - 23.75 - stripW - deg / 360 * stripW).toFixed(1) + "px)");
   minimap.updateWaypointHud();
 }
+var mineCart = IA.MineCart.create(THREE, {
+  scene, places, groundH, S, noiseBurst: sound.noiseBurst, tone: sound.tone, toast: hud.toast, refreshHUD: hud.refreshHUD,
+  wishedDirection: movement.wishedDirection, resting, input
+});
 var playerView = IA.PlayerView.create(THREE, {
   clamp, lerp, smooth, reducedMotion, waterLevelAt, groundH, camera, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
   player, pParts, vineRocks, rockArches, get crags() { return cliffs.crags; }, places, S, parts, home, hunting, angling,
