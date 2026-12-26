@@ -145,7 +145,9 @@ whole page while the island is generated; the bar advances at the real
 generation steps (terrain, forest, places, wildlife, save game), and the
 menu — name entry and start button, both active — only appears
 once the island is ready and the first picture is drawn. Restarting
-shows the same loading screen.
+shows the same loading screen. Step label, bar and percent sit in
+fixed-height rows, so a longer label or the handwriting swapping in
+never pushes the bar down.
 
 The start screen stays slim: title, name, continue/start, multiplayer and
 a collapsible "Neuigkeiten" (news) button. The news — change summaries,

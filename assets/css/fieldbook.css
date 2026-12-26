@@ -335,13 +335,28 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
 .loadTitle .typed, .menuTitle .typed { margin: 0; }
 #loadIsle { position: absolute; left: 24em; top: 2.6em; width: 37em; }
 .loadNote { position: absolute; left: 30.5em; top: 20.6em; margin: 0; font-size: 1.4em; color: var(--red); transform: rotate(-3deg); }
-.loadWork { position: absolute; left: 4.6em; top: 24em; width: 18.5em; }
-#loadStep { width: max-content; max-width: 14em; margin: 0 0 .3em; min-height: 1.2em; font-size: max(20px, 1.75em); transform: rotate(-1deg); transform-origin: 0 50%; }
-.loadBar { position: relative; height: 1.5em; }
+/* Fixed rows for step, bar and percent: a longer step label, the
+   handwriting swapping in for its fallback, or a wider percent number
+   must never push the bar down or make it flicker while it fills. */
+.loadWork {
+  position: absolute; left: 4.6em; top: 24em; width: 18.5em;
+  display: grid; row-gap: .3em;
+  grid-template-rows: calc(1.15 * max(20px, 1.75em)) 1.5em calc(1.4 * max(16px, 1.05em));
+}
+#loadStep {
+  width: max-content; max-width: none; height: 100%; min-height: 0; margin: 0;
+  font-size: max(20px, 1.75em); line-height: 1.15; white-space: nowrap;
+  transform: rotate(-1deg); transform-origin: 0 50%;
+}
+.loadBar { position: relative; height: 100%; }
 .loadBar > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #loadFill { position: absolute; left: 0; top: 0; height: 100%; width: 0%; overflow: hidden; transition: width .3s ease; }
-#loadFill svg { height: 100%; width: auto; }
-#loadPct { margin-top: .2em; font-size: max(16px, 1.05em); font-weight: 700; color: var(--red); font-variant-numeric: tabular-nums; }
+#loadFill svg { display: block; height: 100%; width: auto; }
+#loadPct {
+  height: 100%; min-width: 5ch; margin: 0; white-space: nowrap;
+  font-size: max(16px, 1.05em); line-height: 1.4; font-weight: 700;
+  color: var(--red); font-variant-numeric: tabular-nums;
+}
 
 /* ---------- maps ---------- */
 #minimap:not(.expanded) { background: url(../ui/scrap.webp) 0 0 / 100% 100% no-repeat; transform: rotate(-1.5deg); isolation: isolate; }

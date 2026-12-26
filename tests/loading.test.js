@@ -4,6 +4,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+const css = fs.readFileSync(
+  path.join(__dirname, "../assets/css/fieldbook.css"), "utf8");
+const fonts = fs.readFileSync(
+  path.join(__dirname, "../assets/css/fonts.css"), "utf8");
 const app = require("./app-source.js").appSource;
 
 test("the loading screen comes first, the menu only when the island is ready", () => {
@@ -37,4 +41,21 @@ test("restarting shows the loading screen too", () => {
   assert.match(app, /showLoading\(35, "Neue Insel wird aufgebaut …"\)/);
   assert.ok((app.match(/showLoading\(8,/g) || []).length >= 2,
     "every reload path shows the bar");
+});
+
+test("step, bar and percent keep fixed rows, so the bar never shifts", () => {
+  // One fixed row each: a wrapping label, the handwriting swapping in
+  // for its fallback, or a wider percent number cannot move the bar.
+  assert.match(css, /\.loadWork \{[^}]*display: grid;[^}]*grid-template-rows: calc\(1\.15 \* max\(20px, 1\.75em\)\) 1\.5em calc\(1\.4 \* max\(16px, 1\.05em\)\);/);
+  assert.match(css, /#loadStep \{[^}]*height: 100%;[^}]*white-space: nowrap;/);
+  assert.doesNotMatch(css, /#loadStep \{[^}]*max-width: 14em/);
+  assert.match(css, /\.loadBar \{ position: relative; height: 100%; \}/);
+  assert.match(css, /#loadPct \{[^}]*height: 100%;[^}]*min-width: 5ch;[^}]*white-space: nowrap;[^}]*tabular-nums;/);
+  // The swap itself is declared, and the paper under the bar is
+  // fetched before first paint instead of flickering in late.
+  assert.equal((fonts.match(/font-display: swap;/g) || []).length, 4);
+  for (const paper of ["planks", "map", "map-wear"]) {
+    assert.match(html, new RegExp(
+      '<link rel="preload" as="image" href="assets/ui/' + paper + '\\.webp"'));
+  }
 });

@@ -13,8 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
-    { tag: "Behoben", title: "Kein endloser Sturz im Fels",
-      text: "Wer beim Klettern abrutscht und in einer steilen Rinne oder an einem Felsblock hängen bleibt, fängt sich jetzt wieder und kann weitergehen." },
+    { tag: "Behoben", title: "Der Ladebalken bleibt an seinem Platz",
+      text: "Beim Aufbau der Insel flackert der Ladebalken nicht mehr und rutscht auch nicht mehr nach unten: Schritt, Balken und Prozentzahl haben jetzt feste Plätze auf der Karte, egal wie lang der Schritttext ist." },
     { tag: "Behoben", title: "Freier Weg über die Felsen",
       text: "Zwischen Felsblöcken wirst du nicht mehr zurückgeworfen: Ein Block hält dich auf, stößt dich aber nie weg. Außerdem wachsen keine Büsche und Farne mehr durch den Stein." },
     { tag: "Verbessert", title: "Der Ballon im Wind",
