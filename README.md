@@ -540,6 +540,14 @@ varies with the surface, so damp crevices and wet bases keep a subtle sheen
 while dry stone stays matte; texture resolution, anisotropy and shader
 detail scale with the graphics quality tier.
 
+At the foot of the mountains lies the great mine "Sankt Barbara" with the
+abandoned settlement of its miners. A lorry can be ridden on its rails (`E`
+in and out, forward and back to roll). The pickaxe, found in the smithy or
+crafted from 2 wood and 2 metal parts, cuts ore out of the veins underground,
+clears the fall of rock in the main gallery and breaks boulders twice as fast
+as the hammer. The carbide lamp from the office takes the place of torches
+(`T`) and never burns down.
+
 Rare bonus materials hide in the rock: every successful hammer hit
 on a boulder or on a mined rock face has about an 8% chance to also
 yield one piece of a rare material, weighted by rarity - coal
@@ -597,7 +605,7 @@ git config core.hooksPath .githooks
 
 Test starting kit: you start with every tool on your belt (axe `1`,
 shovel `2`, hammer `3`, fishing rod `4`, knife `5`, saw `6`, bow
-`7`, spear `8`, sickle `9`, trowel, machete, bandsaw, hoe, scythe and net via `Q` cycling, the
+`7`, spear `8`, sickle `9`, trowel, machete, bandsaw, hoe, scythe, net and pickaxe via `Q` cycling, the
 inventory or tapping the belt), a full drinking vessel, and five of
 every known stackable item (food, wood/stone, sea and forage finds,
 birch bark, clay, clay pot, birch glue, reeds, sleep mat, torches,
@@ -839,11 +847,11 @@ shows the frame rate averaged over half-second windows.
 | 3 (hammer already in hand) | Choose a building piece; then `E` places it, `R` turns it, `B` chooses another, Esc ends placing |
 | I | Inventory grid (open/close; Esc also closes) |
 | L | Open/close the logbook (Aufgaben / Entdeckungen / Notizen; Esc also closes) |
-| 0 / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; trowel, machete, bandsaw, hoe, scythe and net via `Q`, inventory or belt tap |
+| 0 / 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 / 9 | Hand (no tool) / equip axe / shovel / hammer / fishing rod / knife / saw / bow / spear / sickle; trowel, machete, bandsaw, hoe, scythe, net and pickaxe via `Q`, inventory or belt tap |
 | C | Crouch and sneak on land (again or Space stands up); hold to dive while swimming (Space rises; watch your breath) |
 | V | Look through the eyes of the figure and back; zooming all the way in does the same. Happens by itself in huts, caves and where rock leaves the camera no room |
 | H | Lie down and crawl (again or Space stands up); animals notice a low player much later, tall grass hides them further |
-| Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe, scythe and net) |
+| Q | Cycle owned tools (reaches trowel, machete, bandsaw, hoe, scythe, net and pickaxe) |
 | 1–9 (in build menu) | Choose an entry of the list; E or Enter builds it |
 | M | Island map, drawn in ink: coast, slopes, trees, rivers and the places found so far (wheel, pinch or + and − zoom, dragging moves it; click/tap sets or moves the single waypoint, tapping the marker or "Wegpunkt löschen" clears it, ✕/M/Esc closes without a stray tap closing it). The waypoint persists in the autosave, shows as a pin on the map, and the HUD shows a direction arrow relative to the camera heading plus the distance in metres, with an arrived state within 8 m |
 | ? | Help dialog with all controls (also the „?“ button in the top menubar; Esc closes) |
@@ -891,6 +899,14 @@ Three.js dependency and can be tested in Node.
 - `assets/js/terrain-places.js` — `TerrainPlaces`: chooses the sites of
   caves, mine, temple, fortress, village and ship for every island size,
   shapes the great cliff with its ledge and levels the building ground
+- `assets/js/site-clearing.js` — `SiteClearing`: takes trees, stones and
+  gatherables off places that came to the island late, after planting, so
+  saved games keep their numbers
+- `assets/js/mine-plan.js` — `MinePlan`: galleries, rails, veins and the fall
+  of rock of the great mine as numbers, and how a lorry rolls
+- `assets/js/mine-models.js` — `MineModels`: what stands in the great mine and
+  the settlement of its miners
+- `assets/js/mine-cart.js` — `MineCart`: riding the lorry
 - `assets/js/interiors.js` — `CaveField` (caves as distance fields: walls,
   floor, daylight, collision) and `SolidBoxes` (floors, stairs and walls of
   buildings), free of DOM and Three.js

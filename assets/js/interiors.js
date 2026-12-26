@@ -14,6 +14,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  if (typeof require === "function" && !InselAdventure.MinePlan) require("./mine-plan.js");
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
   /* Nodes: [z, x, floor, half width, height]. Every list is one passage. */
@@ -47,7 +48,8 @@
         [[-14, 0, -0.4, 1.4, 2.5], [-20, -7, -0.8, 1.45, 2.5], [-24, -12, -1.0, 2.9, 3.0]],
         [[-26, 1, -1.0, 1.4, 2.5], [-30, 7, -1.2, 1.4, 2.4], [-32, 11, -1.3, 1.5, 2.3]]],
       square: true
-    }
+    },
+    colliery: InselAdventure.MinePlan.PLAN
   };
 
   class CaveField {
@@ -75,6 +77,7 @@
       box.x0 = Math.min(box.x0, -door[3] - 4.4); box.x1 = Math.max(box.x1, door[3] + 4.4);
       box.y1 = Math.max(box.y1, door[4] + 4.4);
       this.reach = Math.max(-box.z0, box.x1, -box.x0) + 10;
+      this.lowest = box.y0 + 1.2;
       this.at = { floor: 0, wall: 0, size: 1 };
     }
     toLocal(x, z) {
@@ -87,10 +90,17 @@
     }
     near(x, z, margin) { return Math.hypot(x - this.place.x, z - this.place.z) < this.reach + (margin || 0); }
 
+    /** Is a point much too far from a passage for it to matter? */
+    apart(segment, x, z) {
+      var a = segment[0], b = segment[1], far = Math.max(a[3], b[3]) * 1.6 + 4;
+      return z < Math.min(a[0], b[0]) - far || z > Math.max(a[0], b[0]) + far || x < Math.min(a[1], b[1]) - far || x > Math.max(a[1], b[1]) + far;
+    }
     /** Distance to the walls (negative in the open) and the floor below. */
     probe(x, y, z) {
       var wall = 1e9, size = 1, floorSum = 0, weight = 0, square = this.plan.square ? 5 : 2.6;
       for (var i = 0; i < this.segments.length; i++) {
+        /* A large mine has many galleries, and most of them are far away. */
+        if (this.plan.large && this.apart(this.segments[i], x, z)) continue;
         var a = this.segments[i][0], b = this.segments[i][1], dz = b[0] - a[0], dx = b[1] - a[1];
         var t = clamp(((z - a[0]) * dz + (x - a[1]) * dx) / (dz * dz + dx * dx), 0, 1), e = t * t * (3 - 2 * t);
         var d = Math.hypot(z - a[0] - dz * t, x - a[1] - dx * t), r = mix(a[3], b[3], e), h = mix(a[4], b[4], e), f = mix(a[2], b[2], t);
@@ -104,6 +114,7 @@
         var s = clamp(0.5 + (wall - dist) / 1.0, 0, 1);
         wall = wall > 1e8 ? dist : mix(wall, dist, s) - 0.25 * s * (1 - s);
       }
+      if (!weight) { floorSum = this.lowest; weight = 1; wall = 5; }
       this.at.floor = floorSum / weight;
       this.at.wall = wall;
       this.at.size = size;

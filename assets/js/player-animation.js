@@ -786,7 +786,7 @@
       limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
     }
     /* How far a tool may lie turned in the fist (radians around the grip). */
-    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], rod: [0.8, 2.4], knife: [0.7, 2.3],
+    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], pickaxe: [0.75, 2.45], rod: [0.8, 2.4], knife: [0.7, 2.3],
       shovel: [-2.6, -0.35], saw: [0.7, 2.3], bow: [-0.6, 1.2], spear: [0.8, 2.4],
       sickle: [0.7, 2.3], trowel: [-2.4, -0.3], machete: [0.7, 2.3], bandsaw: [0.7, 2.3],
       hoe: [0.6, 2.9], scythe: [1.0, 2.9], net: [0.6, 2.9] };

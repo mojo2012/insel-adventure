@@ -663,8 +663,8 @@
     }
     function smashBoulder(b) {
       if (!b || b.hitsLeft <= 0) return;
-      if (!S.tools.hammer || S.tools.equipped !== "hammer") {
-    toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
+      if (!S.tools[S.tools.equipped] || S.tools.equipped !== "hammer" && S.tools.equipped !== "pickaxe") {
+        toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
         sfx.denied();
         return;
       }
@@ -679,6 +679,8 @@
         sfx.smash();
         var gained = InselAdventure.BoulderRules.yieldFor(Math.random());
         b.hitsLeft--;
+        /* A pickaxe splits off twice as much. */
+        if (S.tools.equipped === "pickaxe" && b.hitsLeft > 0) { b.hitsLeft--; gained += InselAdventure.BoulderRules.yieldFor(Math.random()); }
         b.shake = 1;
         if (!b.entry) game.shakingBoulders.add(b);
         S.inv.stone += gained;

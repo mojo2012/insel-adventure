@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Neu", title: "Die große Mine St. Barbara",
+      text: "Am Fuß des Gebirges liegt eine verlassene Bergmannssiedlung mit Hütten, Schmiede, Kontor, Maschinenhaus und hohem Förderturm. Von dort führen Gleise tief in den Berg: durch die Förderhalle, zum Pferdestall, zu einer überfluteten Sohle und zu den Erzadern. Eine Lore rollt noch, steig mit E ein. Der hintere Stollen ist eingestürzt. Was liegt dahinter?" },
+    { tag: "Neu", title: "Spitzhacke und Karbidlampe",
+      text: "In der Siedlung findest du eine Spitzhacke. Sie schlägt Kohle, Eisen, Kupfer, Quarz und Gold aus den Adern der Mine, räumt Geröll weg und bricht Felsen doppelt so schnell wie der Hammer. Die Karbidlampe leuchtet heller als eine Fackel und brennt nie ab (Taste T)." },
     { tag: "Steuerung", title: "Mausklick statt E",
       text: "Ein Linksklick macht jetzt dasselbe wie E, nur bleibt deine Figur dabei stehen, statt näher heranzugehen. Gedrückt halten wiederholt die Arbeit. Mit Bogen und Speer schießt ein Klick sofort, gedrückt halten zielt." },
     { tag: "Anzeige", title: "Neue Werkzeugbilder",

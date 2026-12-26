@@ -46,6 +46,10 @@
       shape("M21 16h6v29h-6z", WOOD) + line("M24 21v21", PALE, 1.4) +
       shape("M5 4h38v15H5z", STEEL) + shape("M5 4h7v15H5zM36 4h7v15h-7z", DARK) + line("M14.5 7h19", EDGE, 2) +
       hatch("M17 17l5-6M22 17l5-6M27 17l5-6M32 17l3-4M7 17l3-5"), -16),
+    pickaxe: icon(
+      shape("M21 9h6v37h-6z", WOOD) + line("M24 17v26", PALE, 1.4) +
+      shape("M-1 25C5 11 14 3 24 3s19 8 25 22C42 17 34 13 24 13S6 17-1 25z", STEEL) + shape("M19 1h10v15H19z", DARK) +
+      line("M4 16C9 9 13 6.500 17 6M31 6c4 .5 8 3 13 10", EDGE, 2) + hatch("M9 16l5-6M13 14l4-6M33 14l-1-6M38 16l-3-7M42 19l-4-7"), 20),
     rod: icon(
       bar("M5 45C16 34 28 20 33 4", PALE, 2.6) + bar("M5 45l8-9", WOOD, 4.6) + shape("M20 38a5.5 5.5 0 1 1-11-1 5.5 5.5 0 0 1 11 1z", STEEL) +
       line("M33 4c5 5 6 9 6 15", INK, 1.5) + shape("M44 23a5 5 0 1 1-10 0 5 5 0 0 1 10 0z", EDGE) + shape("M34 23a5 5 0 0 1 10 0z", RUST) +

@@ -43,10 +43,19 @@
       if (!m.leaving) S.face = m.face + m.turn * smooth(0, 0.9, m.t);
       if (m.leaving && m.t >= InselAdventure.PlayerAnimation.STAND_TIME) endResting();
     }
+    /** Sits at once; mine-cart.js moves the body from now on. */
+    function sitInCart() {
+      game.playerAction = null;
+      if (input && input.stance) input.stance.reset();
+      S.resting = true; S.restingOn = "cart"; S.vy = 0; S.grounded = true; S.speedNow = 0;
+      restMove = { t: InselAdventure.PlayerAnimation.SIT_TIME, leaving: false, asleep: 0 };
+      refreshHUD();
+    }
     function endResting() {
       if (!S.resting) return;
+      var cart = S.restingOn === "cart";
       S.resting = false; S.restingOn = null; restMove = null;
-      S.py = home.standingHeight(S.px, S.pz, S.restY || 0);
+      S.py = home.standingHeight(S.px, S.pz, cart ? S.py : S.restY || 0);
       S.vy = 0; S.grounded = true;
       refreshHUD();
     }
@@ -67,6 +76,7 @@
         : "Du setzt dich hin und ruhst dich aus. Aufstehen mit Taste X.");
     }
     function standUp() {
+      if (S.restingOn === "cart") { game.mineCart.leave(); return; }
       if (!S.resting || (restMove && restMove.leaving)) return;
       var x = S.px, z = S.pz;
       if (S.restingOn === "bed" || S.restingOn === "mat") {
@@ -80,7 +90,7 @@
     }
 
     return {
-      get restMove() { return restMove; }, sitDownAt, stepResting, endResting, toggleRest, standUp
+      get restMove() { return restMove; }, sitDownAt, sitInCart, stepResting, endResting, toggleRest, standUp
     };
   }
 

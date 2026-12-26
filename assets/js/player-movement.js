@@ -21,7 +21,8 @@
         var at = places.resolve(x + dx, z + dz, S.py, 0.42, input.stance.height);
         x = at.x; z = at.z;
       }
-      return { x: x, z: z };
+      return {
+      wishedDirection, x: x, z: z };
     }
     /** Pushes a body at height y out of everything built, grown and fallen but bushes. */
     function pushOut(at, y, from) {

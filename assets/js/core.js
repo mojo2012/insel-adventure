@@ -283,9 +283,12 @@
       bandsaw: { label: "Bandsäge", cost: { wood: 3, branch: 2, ironOre: 2 }, craftTime: 6, desc: "Nur damit lassen sich die ganz großen, uralten Riesenbäume fällen — Axt und normale Säge kommen durch den dicken Stamm nicht durch. Am liegenden Stamm gibt sie am meisten Holz (Taste Q oder Inventar)" },
       hoe: { label: "Hacke", cost: { wood: 2, stone: 2 }, craftTime: 3, desc: "Wiese zu einem Feld umackern und Körner säen (Taste Q oder Inventar, dann E)" },
       scythe: { label: "Sense", cost: { wood: 3, stone: 2 }, craftTime: 3.5, desc: "Reifes Getreide ernten und hohes Gras mähen (Taste Q oder Inventar, dann E)" },
-      net: { label: "Kescher", cost: { branch: 2, grassTuft: 3 }, craftTime: 3, desc: "Frösche an ruhigen Fluss- und Seeufern fangen (Taste Q oder Inventar, dann E). Schleich dich geduckt an (C), sonst springen sie ins Wasser" }
+      net: { label: "Kescher", cost: { branch: 2, grassTuft: 3 }, craftTime: 3, desc: "Frösche an ruhigen Fluss- und Seeufern fangen (Taste Q oder Inventar, dann E). Schleich dich geduckt an (C), sonst springen sie ins Wasser" },
+      pickaxe: { label: "Spitzhacke", cost: { wood: 2, metalParts: 2 }, craftTime: 5, desc: "Schlägt Erz aus Adern, räumt Geröll weg und bricht Felsen doppelt so schnell wie der Hammer (Taste Q oder Inventar, dann E)" }
     }),
-    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net"]),
+    toolOrder: Object.freeze(["axe", "shovel", "hammer", "rod", "knife", "saw", "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net", "pickaxe"]),
+    /* Not in the kit everybody starts with: to be found, or made of iron. */
+    foundTools: Object.freeze(["pickaxe"]),
     /* Hand-crafted materials. The clay pot is a work vessel for making
        birch glue at a campfire, not a drinking vessel. */
     recipes: Object.freeze({
@@ -2422,8 +2425,9 @@
         return type !== "pan" && ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
       });
     }
+    static tools() { return Catalogs.toolOrder.filter(function (type) { return Catalogs.foundTools.indexOf(type) < 0; }); }
     static apply(state) {
-      Catalogs.toolOrder.forEach(function (type) { state.tools[type] = true; });
+      StarterKit.tools().forEach(function (type) { state.tools[type] = true; });
       state.vessel.owned = true;
       if (!(state.vessel.water > 0)) state.vessel.water = 3;
       StarterKit.items().forEach(function (type) {
@@ -2447,7 +2451,7 @@
      */
     static migrateExpansion(state, alreadyApplied) {
       if (alreadyApplied) return false;
-      Catalogs.toolOrder.forEach(function (type) { state.tools[type] = true; });
+      StarterKit.tools().forEach(function (type) { state.tools[type] = true; });
       ["branch", "grassTuft", "arrow"].forEach(function (type) {
         state.inv[type] = Math.max(StarterKit.AMOUNT,
           Math.floor(state.inv[type]) || 0);
@@ -2503,7 +2507,7 @@
     static create(spawn, groundY) {
       var inv = {}, tools = { equipped: "axe", stowed: null }, kit = StarterKit.items();
       CabinetStorage.ITEMS.forEach(function (type) { inv[type] = type === "pan" ? 1 : kit.indexOf(type) >= 0 ? StarterKit.AMOUNT : 0; });
-      Catalogs.toolOrder.forEach(function (type) { tools[type] = true; });
+      StarterKit.tools().forEach(function (type) { tools[type] = true; });
       return {
         mode: "menu",
         px: spawn.x, pz: spawn.z, py: groundY, vy: 0, grounded: true,

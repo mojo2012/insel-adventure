@@ -50,7 +50,7 @@ test("lying trunks are cut segment by segment, saw yields more", () => {
 
 test("test starting kit: all tools, vessel, five of everything", () => {
   const fresh = IA.GameState.create({ x: 0, z: 0 }, 0);
-  for (const type of Catalogs.toolOrder) assert.equal(fresh.tools[type], true, type);
+  for (const type of StarterKit.tools()) assert.equal(fresh.tools[type], true, type);
   assert.equal(fresh.vessel.owned, true);
   for (const type of IA.StarterKit.items()) assert.equal(fresh.inv[type], 5, type);
   for (const type of IA.ItemCatalog.HIDDEN_UNTIL_FOUND) {

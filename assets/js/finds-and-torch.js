@@ -28,6 +28,12 @@
     function takeFind(find) {
       var relic = find.relic;
       if (places.log.has(relic.id)) return;
+      if (relic.id === InselAdventure.RelicLog.FALL) {
+        sfx.denied();
+        toast(S.tools.pickaxe ? "Hier ist der Stollen eingestürzt. Nimm die Spitzhacke in die Hand (Taste Q oder Inventar) und räume den Weg frei."
+          : "Hier ist der Stollen eingestürzt. Mit einer Spitzhacke kämst du durch. Vielleicht liegt in der Schmiede der Siedlung noch eine.");
+        return;
+      }
       if (find.gate) {
         var discs = places.log.discs(), all = InselAdventure.RelicLog.DISCS;
         if (discs < all) { sfx.denied(); toast("Drei runde Vertiefungen, so groß wie Teller. Du hast " + discs + " von " + all + " Sonnenscheiben."); return; }
@@ -49,6 +55,7 @@
           sfx.pickup();
           toast(relic.title + ": " + got.join(", ") + " gefunden.");
         } else {
+          if (relic.tool) { S.tools[relic.tool] = true; game.equipTool(relic.tool, false); }
           sfx.fanfare();
           showFind(relic);
         }
@@ -91,16 +98,36 @@
       pParts.handL.add(g);
       return g;
     })();
+    /* The carbide lamp from the great mine takes the place of all torches. */
+    var lampModel = (function () {
+      var g = new THREE.Group(), brass = new THREE.MeshStandardMaterial({ color: 0x7a5a28, roughness: 0.42, metalness: 0.75 }), dark = mat(0x3a2c20, 1, true);
+      function part(geometry, material, x, y, z, turn) { var m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); if (turn) m.rotation.x = turn; g.add(m); return m; }
+      part(new THREE.CylinderGeometry(0.044, 0.046, 0.075, 16), brass, 0, -0.10, 0);
+      part(new THREE.CylinderGeometry(0.030, 0.042, 0.045, 16), brass, 0, -0.04, 0);
+      part(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 8), brass, 0, -0.005, 0);
+      part(new THREE.CylinderGeometry(0.062, 0.030, 0.030, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x8a7a58, roughness: 0.3, metalness: 0.85, side: THREE.DoubleSide }), 0, -0.05, 0.062, Math.PI / 2);
+      g.userData.light = part(new THREE.SphereGeometry(0.017, 10, 7), new THREE.MeshBasicMaterial({ color: 0xfff0c4 }), 0, -0.05, 0.066);
+      part(new THREE.TorusGeometry(0.052, 0.0035, 6, 18, Math.PI), dark, 0, -0.02, 0);
+      g.position.set(-0.022, -0.128, 0);
+      g.visible = false;
+      pParts.handL.add(g);
+      return g;
+    })();
+    function lampOwned() { return places.log.has("carbide"); }
     function setTorch(on) {
+      var lamp = on && lampOwned();
       S.torch = on ? TORCH_SECONDS : 0;
       if (on) torchModel.userData.flame.reset();
-      torchModel.visible = pParts.leftFistMesh.visible = !!on;
+      lampModel.visible = !!lamp;
+      torchModel.visible = !!on && !lamp;
       pParts.leftOpenMesh.visible = !on;
+      pParts.leftFistMesh.visible = !!on;
     }
     function toggleTorch() {
       if (S.mode !== "playing" || S.sleeping) return;
       if (S.torch > 0) { setTorch(false); return; }
-      if (S.swimming) { toast("Im Wasser brennt keine Fackel."); return; }
+      if (S.swimming) { toast(lampOwned() ? "Im Wasser geht die Lampe aus." : "Im Wasser brennt keine Fackel."); return; }
+      if (lampOwned()) { setTorch(true); noiseBurst(0.22, 2600, 0.08); refreshHUD(); return; }
       if (!((S.inv.torch || 0) > 0)) {
         sfx.denied();
         toast("Du hast keine Fackel dabei. Stelle Fackeln aus 1 Birkenkleber und 1 Holz her (Taste B, Versorgung) — das ergibt 2 Stück.");
@@ -115,7 +142,7 @@
     var torchAt = new THREE.Vector3(), darkHint = false;
     var TORCH_LEAN = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.10, 0, -0.14)), torchHand = new THREE.Quaternion(), torchBody = new THREE.Quaternion();
     /** Whatever the arm does, the torch points up, leaning a little away from the face. */
-    function holdTorchUpright() {
+    function holdTorchUpright(torchModel) {
       torchModel.parent.updateWorldMatrix(true, false);
       torchModel.parent.getWorldQuaternion(torchHand).invert();
       torchModel.quaternion.copy(torchHand).multiply(torchBody.setFromAxisAngle(_up, S.face)).multiply(TORCH_LEAN);
@@ -123,14 +150,20 @@
     function updateTorch(dt, tNow) {
       var out = InselAdventure.Atmosphere.torch;
       if (S.torch > 0) {
-        S.torch -= dt;
+        if (!lampModel.visible) S.torch -= dt;
         if (S.swimming || S.torch <= 0) {
           setTorch(false);
-          toast(S.swimming ? "Deine Fackel ist im Wasser erloschen." : "Deine Fackel ist abgebrannt.");
+          toast(S.swimming ? (lampOwned() ? "Deine Lampe ist im Wasser ausgegangen." : "Deine Fackel ist im Wasser erloschen.") : "Deine Fackel ist abgebrannt.");
         }
       }
-      if (S.torch > 0) {
-        holdTorchUpright();
+      if (S.torch > 0 && lampModel.visible) {
+        /* A steady white flame before a mirror: throws its light ahead. */
+        holdTorchUpright(lampModel);
+        lampModel.userData.light.getWorldPosition(torchAt);
+        out[0] = torchAt.x + Math.sin(S.face) * 0.5; out[1] = torchAt.y + 0.35; out[2] = torchAt.z + Math.cos(S.face) * 0.5;
+        out[3] = 4.8 * (1 + (reducedMotion ? 0 : 0.015 * Math.sin(tNow * 31)));
+      } else if (S.torch > 0) {
+        holdTorchUpright(torchModel);
         /* Under the ground there is no wind; the last seconds burn low. */
         var flame = torchModel.userData.flame, day = places.daylight(), wind = 0.13 * game.sky.weatherNow.wind * Math.min(1, day * 2), power = Math.min(1, S.torch / 20 + 0.35);
         var flicker = flame.update(dt, { power: power, night: isNight() ? 1 : 1 - day, windX: game.sky.windDir.x * wind, windZ: game.sky.windDir.z * wind });
@@ -138,14 +171,14 @@
         out[0] = torchAt.x; out[1] = torchAt.y + 0.2; out[2] = torchAt.z; out[3] = 3.4 * flicker * power;
       } else out[3] = 0;
       var dark = places.daylight() < 0.16;
-      if (dark && !darkHint && !(S.torch > 0)) toast((S.inv.torch || 0) > 0
+      if (dark && !darkHint && !(S.torch > 0)) toast(lampOwned() ? "Hier ist es stockdunkel. Mit T zündest du die Karbidlampe an." : (S.inv.torch || 0) > 0
         ? "Hier ist es stockdunkel. Mit T zündest du eine deiner Fackeln an (" + S.inv.torch + " dabei)."
         : "Hier ist es stockdunkel und du hast keine Fackel dabei. Fackeln machst du aus 1 Birkenkleber und 1 Holz (Taste B, Versorgung).");
       darkHint = dark;
     }
 
     return {
-      closeFind, findOpen, takeFind, refreshFinds, TORCH_SECONDS, setTorch, toggleTorch, updateTorch
+      closeFind, findOpen, takeFind, refreshFinds, TORCH_SECONDS, lampOwned, setTorch, toggleTorch, updateTorch
     };
   }
 
