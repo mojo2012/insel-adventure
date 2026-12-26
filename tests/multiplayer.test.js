@@ -232,3 +232,29 @@ test("Esc closes the multiplayer dialog wherever the focus sits", () => {
     session.indexOf("function mpPeerError"));
   assert.match(close, /mpOverlay"\)\.contains\(active\)\) active\.blur\(\)/);
 });
+
+test("Enter opens the MMO chat line above the tool belt", () => {
+  const fs = require("node:fs");
+  const session = fs.readFileSync(__dirname + "/../assets/js/multiplayer-session.js", "utf8");
+  const page = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  /* The line sits directly above the belt, feed above the line. */
+  assert.ok(page.indexOf('id="toolbelt"') < page.indexOf('id="chatBar"'));
+  assert.ok(page.indexOf('id="chatFeed"') < page.indexOf('id="chatForm"'));
+  assert.match(page, /#chatBar \{[^}]*bottom: calc\(max\(env\(safe-area-inset-bottom/);
+  /* Enter opens only while really playing - dialogs, the build list,
+     choices and other text fields keep their own Enter. */
+  const canOpen = session.slice(session.indexOf("function mpChatCanOpen"),
+    session.indexOf("function mpOpen()"));
+  for (const guard of ["S.buildOpen", "S.inventoryOpen", "S.logbookOpen",
+    "dialogOpen", "mpOverlay", "choiceMenuOpen", "findOpen", "INPUT"]) {
+    assert.ok(canOpen.includes(guard), guard);
+  }
+  assert.match(session, /e\.code === "Enter" \|\| e\.code === "NumpadEnter"\) && !e\.repeat && mpChatCanOpen\(e\)/);
+  /* Sending goes over the same chat message as the dialog chat,
+     Enter sends and closes, Esc cancels without sending. */
+  assert.match(session, /mpEl\("chatForm"\)\.addEventListener\("submit"[\s\S]*?mpSendChat\(mpEl\("chatInput"\)\);\s*mpChatClose\(\);/);
+  assert.match(session, /mpEl\("chatInput"\)\.addEventListener\("keydown"[\s\S]*?e\.key === "Escape"\) \{ e\.preventDefault\(\); mpChatClose\(\); \}/);
+  /* Received lines land in the feed over the belt and fade again. */
+  assert.match(session, /mpChatLine\(feed, name, text, system, "chatLine"\)/);
+  assert.match(session, /feed\.classList\.remove\("show"\)/);
+});

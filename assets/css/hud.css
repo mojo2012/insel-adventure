@@ -26,6 +26,21 @@
 #mpHud { font-size: 15px; font-weight: 700; padding: 8px 14px; }
 #mpHud .mpHudChat { font-weight: 400; color: var(--soft); }
 
+/* ---------- MMO chat above the belt: paper slip and typed line ---------- */
+#chatFeed, #chatForm {
+  border: 1px solid transparent; border-image: url(../ui/slip.webp) 30 fill / 20px / 4px stretch; border-radius: 0;
+  background: none; box-shadow: none; color: var(--ink); font-family: var(--serif);
+}
+#chatFeed .chatLine b, #chatWho { color: var(--red); }
+#chatFeed .chatLine.system { font-style: italic; color: var(--soft); }
+#chatInput { font-family: var(--typed); }
+#chatInput::placeholder { color: var(--soft); }
+#btnChatSend { color: var(--red); font-family: var(--serif); }
+#btnChat {
+  border: 1px solid transparent; border-image: url(../ui/chip.webp) 27 fill / 18px / 4px stretch; border-radius: 0;
+  background: none; box-shadow: none; color: var(--ink); font-family: var(--serif);
+}
+
 /* ---------- vitals: bars hatched with coloured pencils ---------- */
 #vitals { width: 212px; padding: 13px 15px 11px 14px; }
 .vital svg { filter: sepia(.35) saturate(1.3) brightness(.55) contrast(1.15); }

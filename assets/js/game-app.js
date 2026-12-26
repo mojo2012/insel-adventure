@@ -18,8 +18,8 @@
  * - This file: the order in which the island is built, the wiring of all parts,
  *   what E starts, winning, losing, starting over, and the main loop.
  *
- * Everything the player reads is in lang/; identifiers and comments
- * are English.
+ * Player-facing text is standard German on purpose; identifiers and
+ * comments are English.
  */
 (function () {
 "use strict";
@@ -29,12 +29,11 @@
 // island is fully built and the first picture is drawn.
 async function boot() {
 var errBox = document.getElementById("errBox");
-function showErr(msg) { errBox.style.display = "block"; errBox.textContent = phrase("game.errorMsg", { msg }); }
+function showErr(msg) { errBox.style.display = "block"; errBox.textContent = "Fehler: " + msg; }
 window.addEventListener("error", function (e) { showErr(e.message || "unbekannt"); });
 window.addEventListener("unhandledrejection", function (e) { showErr(String(e.reason)); });
 
 var IA = window.InselAdventure;
-var phrase = IA.phrase;
 var $ = function (id) { return document.getElementById(id); };
 /* Loading screen: real steps of the island generation below call
    loadStep(pct, label) before their block of work; the bar only ever
@@ -95,7 +94,7 @@ var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matche
 var saveRepository = new IA.SaveGameRepository();
 var existingSave = saveRepository.load();
 var config = new IA.GameConfig(IA.GameConfig.ISLAND);
-await loadStep(6, phrase("game.shapingLand"));
+await loadStep(6, "Gelände wird geformt …");
 var terrain = new IA.TerrainModel(config);
 function D(value) { return config.distance(value); }  // authored distance
 function H(value) { return config.height(value); }    // authored height
@@ -325,18 +324,18 @@ var nature = IA.NatureModels.create(THREE, renderer, {
   rockWorldSize: TERRAIN_SIZE
 });
 
-await loadStep(20, phrase("game.coastMountainsRivers"));
+await loadStep(20, "Küste, Berge und Flüsse …");
 var ground = IA.IslandGround.create(THREE, {
   clamp, lerp, smooth, terrain, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, riverInfo, scene,
   get softwareRenderer() { return softwareRenderer; }, photoScans, nature
 });
 
-await loadStep(32, phrase("game.seaLakesWaterfalls"));
+await loadStep(32, "Meer, Seen und Wasserfälle …");
 var waters = IA.IslandWater.create(THREE, {
   clamp, smooth, D, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, groundH, scene
 });
 
-await loadStep(38, phrase("game.treesGrowing"));
+await loadStep(38, "Bäume wachsen …");
 var shapes = IA.TreeShapes.create(THREE, {
   lerp, nature
 });
@@ -392,7 +391,7 @@ var forest = IA.ForestStreaming.create(THREE, {
   get oldPaths() { return oldPaths; }, get felling() { return felling; }, get lava() { return sights && sights.lava; }
 });
 
-await loadStep(46, phrase("game.plantingForest"));
+await loadStep(46, "Wald wird gepflanzt …");
 var planting = IA.TreePlanting.create(THREE, {
   smooth, mulberry, get rng() { return rng; }, config, D, H, LAKES, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, islandPoint, moisture,
   pathDirection, riverInfo, inLake, groundH, groundSlope, groundBaseY, shoreDistance, palmHabitatAt, coastalPalmBandAt, siteTaken: ground.siteTaken,
@@ -402,7 +401,7 @@ var planting = IA.TreePlanting.create(THREE, {
   rockWithin: instancing.rockWithin, get stones() { return stones; }
 });
 
-await loadStep(58, phrase("game.rocksStones"));
+await loadStep(58, "Felsen und Steine …");
 var stones = IA.StonePlanting.create(THREE, {
   smooth, mulberry, get rng() { return rng; }, set rng(value) { rng = value; }, config, terrain, D, H, PEAKS, VOLCANO, RIVERS, SPAWN, LANDMARKS,
   coastRadius, vnoise, moisture, riverInfo, coastDist, inLake, groundH, groundSlope, groundBaseY, scene, phone,
@@ -416,7 +415,7 @@ var fading = IA.TreeFading.create(THREE, {
   sharedGeometry: instancing.sharedGeometry, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, scene, get S() { return S; },
   get climbing() { return climbing; }
 });
-await loadStep(66, phrase("game.meadowsFlowersTallGrass"));
+await loadStep(66, "Wiesen, Blumen und hohes Gras …");
 var meadow = IA.Meadow.create(THREE, {
   clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
   waterLevelAt, waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() { return softwareRenderer; }, atmosphere,
@@ -435,7 +434,7 @@ var butterflyLife = IA.ButterflyMeadows.create(THREE, {
   meadowRng: fading.meadowRng, plantCanvas: meadow.plantCanvas, finishPlantTex: meadow.finishPlantTex, get S() { return S; }, isNight
 });
 
-await loadStep(74, phrase("game.wrecksSpecialPlaces"));
+await loadStep(74, "Wracks und besondere Orte …");
 var sights = IA.Landmarks.create(THREE, {
   get rng() { return rng; }, PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, mat, nature,
   groundTex: ground.groundTex, glowTexture: waters.glowTexture, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
@@ -521,7 +520,7 @@ var forage = IA.Forage.create(THREE, {
   maxMushroomH: H(95)
 });
 
-await loadStep(80, phrase("game.handingOutSupplies"));
+await loadStep(80, "Vorräte werden verteilt …");
 var resources = IA.ResourceNodes.create({
   mulberry, get rng() { return rng; }, config, terrain, D, H, LAKES, VOLCANO, SPAWN, LANDMARKS, coastRadius, islandPoint, moisture, riverInfo,
   coastDist, inLake, groundH, groundSlope, groundBaseY, siteTaken: ground.siteTaken, qEuler: instancing.qEuler, addInstance: instancing.addInstance,
@@ -596,7 +595,7 @@ var riverside = IA.RiverScenery.create(THREE, {
   vineRocks, rockArches, rockNear, get cliffs() { return cliffs; }, get parts() { return parts; }
 });
 
-await loadStep(86, phrase("game.shoresReedsRockArches"));
+await loadStep(86, "Ufer, Schilf und Felsbögen …");
 var shore = IA.ShorePlanting.create({
   clamp, smooth, mulberry, get rng() { return rng; }, set rng(value) { rng = value; }, terrain, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG,
   TERRAIN_STEP, terrainHeights, coastRadius, vnoise, moisture, riverInfo, waterDepthAt, inLake, groundH, groundSlope, groundBaseY,
@@ -620,7 +619,7 @@ var cliffs = IA.CragScenery.create(THREE, {
   filledPits: riverside.filledPits, trenches: riverside.trenches, get fixtures() { return riverside.fixtures; },
   set fixtures(value) { riverside.fixtures = value; }, bridgeNear: riverside.bridgeNear
 });
-await loadStep(90, phrase("game.finishingIsland"));
+await loadStep(90, "Insel wird fertiggestellt …");
 riverside.filledPits.push.apply(riverside.filledPits, IA.SiteClearing.clear({
   places: terrain.places, treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, nodes: resources.nodes, boulders: stones.boulders,
   crags: cliffs.crags, batcher: instancing.instanceBatcher, parts: instancing.PARTS, colliders: [instancing.collisionGrid, instancing.stepStones],
@@ -723,9 +722,9 @@ places.buildAll();
 /* Everything that can be discovered and is then shown on the map. */
 var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {
   /* Only counts for those who stand on top. */
-  return { id: "rock" + (i + 1), name: phrase("sights.names.rock" + (i + 1)), x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.reach + 1, found: false };
+  return { name: ["der Rankenfels", "der Papageienfels", "der Himmelsstein"][i], x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.reach + 1, found: false };
 }), rockArches.arches.map(function (a, i) {
-  return { id: "arch" + (i + 1), name: phrase("sights.names.arch" + (i + 1)), x: a.x, z: a.z, r: 13, found: false };
+  return { name: ["das Felsentor", "der Windbogen", "das Steinauge", "der Adlerbogen", "das Wolkentor", "der Mondbogen", "das Drachentor", "der Echobogen", "das Himmelstor", "der Riesenbogen"][i], x: a.x, z: a.z, r: 13, found: false };
 }), places.lateSights);
 
 function freshState() {
@@ -751,29 +750,29 @@ var parts = IA.BuildingMode.create(THREE, {
 });
 /** What stands in the way of a piece at this height, or null. */
 function partBlocked(x, z, y, radius) {
-  if (forest.forestStreamer.hasTreeWithin(x, z, radius + 0.3)) return phrase("game.treeWayCutDown");
+  if (forest.forestStreamer.hasTreeWithin(x, z, radius + 0.3)) return "Ein Baum steht im Weg. Fälle ihn zuerst.";
   var spot = { x: x, z: z }, why = null;
-  if (riverside.bridgeNear(x, z, radius) || rockNear(x, z, radius + 0.4) || cliffs.crags.near(x, z, radius + 0.4)) return phrase("game.noRoom");
+  if (riverside.bridgeNear(x, z, radius) || rockNear(x, z, radius + 0.4) || cliffs.crags.near(x, z, radius + 0.4)) return "Hier ist kein Platz.";
   instancing.collisionGrid.near(x, z, function (c) {
-    if (!c.soft && !c.fallen && IA.CollisionGrid.distance(c, x, z) < radius) why = phrase("game.somethingWay");
+    if (!c.soft && !c.fallen && IA.CollisionGrid.distance(c, x, z) < radius) why = "Hier steht etwas im Weg.";
   });
-  if (!why && resources.nodes.some(function (n) { return n.available && !n.tree && Math.hypot(n.x - x, n.z - z) < radius + 0.4; })) why = phrase("game.somethingStillLyingPick");
+  if (!why && resources.nodes.some(function (n) { return n.available && !n.tree && Math.hypot(n.x - x, n.z - z) < radius + 0.4; })) why = "Hier liegt noch etwas. Sammle es zuerst ein.";
   if (why || y > groundH(x, z) + 3.5) return why;
-  if (sights.wrecks.some(function (w) { return Math.hypot(w.x - x, w.z - z) < radius + 4.8; })) return phrase("game.tooCloseBoatWreck");
+  if (sights.wrecks.some(function (w) { return Math.hypot(w.x - x, w.z - z) < radius + 4.8; })) return "Zu nah am Bootswrack.";
   if (huts.some(function (h) { return Math.hypot(h.x - x, h.z - z) < radius + Math.max(h.w, h.d) * 0.62; }) ||
-      pits.anyNear(campfires, spot, radius + 1.6) || pits.anyNear(wells, spot, radius + 1.6) || pits.anyNear(workshops.all(), spot, radius + 1.6)) return phrase("game.tooCloseAnotherBuilding");
-  if (pits.anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return phrase("game.furnitureWay");
-  if (pits.anyNear(holes.filter(function (h) { return !IA.PitRules.isPatch(h); }), spot, radius + 1.2)) return phrase("game.pitWay");
+      pits.anyNear(campfires, spot, radius + 1.6) || pits.anyNear(wells, spot, radius + 1.6) || pits.anyNear(workshops.all(), spot, radius + 1.6)) return "Zu nah an einem anderen Bauwerk.";
+  if (pits.anyNear(mats.concat(beds, cabinets).filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return "Hier stehen Möbel im Weg.";
+  if (pits.anyNear(holes.filter(function (h) { return !IA.PitRules.isPatch(h); }), spot, radius + 1.2)) return "Hier ist eine Grube im Weg.";
   for (var n = 0; n < 9; n++) {
     var old = places.boxes.some(x + (n % 3 - 1) * 1.4, z + (Math.floor(n / 3) - 1) * 1.4, function (b, lx, lz) { return !b.piece && Math.abs(lx) < b.hx && Math.abs(lz) < b.hz; });
-    if (old) return phrase("game.tooCloseOldStonework");
+    if (old) return "Zu nah an altem Gemäuer.";
   }
   return null;
 }
 /** Furniture on the ground or on this storey of a base? */
 function sameLevel(f) { return f.y == null ? S.py - groundH(f.x, f.z) < 2.4 : Math.abs(f.y - S.py) < 1.6; }
 
-await loadStep(94, phrase("game.animalsMoving"));
+await loadStep(94, "Tiere ziehen ein …");
 /* ================= Wildlife =================
    Deer, boars, monkeys, iguanas, macaws and wild horse herds on the
    meadows by the rivers, sharks, mantas and turtles in the sea
@@ -847,8 +846,8 @@ var wildlife = IA.Wildlife.create(THREE, {
   },
   onSee: function (kind) {
     if (kind !== "horse" || S.mode !== "playing") return;
-    logbook.recordDiscovery("milestone", "horses", phrase("logbook.milestones.horses"));
-    hud.toast(phrase("game.wildHorsesMeadowThey"));
+    logbook.recordDiscovery("milestone", "horses", "Wildpferde gesehen");
+    hud.toast("Wildpferde auf der Wiese! Sie sind sehr scheu — geduckt (C) und langsam kommst du näher, sonst galoppieren sie davon.");
   },
   passable: function (x, z, animal) {
     var rules = animal.rules, free = true, h = groundH(x, z);
@@ -899,8 +898,11 @@ var home = IA.HomeBuildings.create(THREE, {
 /** Cabinets and chests share one list; this is one kind of it. */
 function saveStorage(c) { return [saving.r2(c.x), saving.r2(c.z), saving.r3(c.rot), c.storage.serialize()].concat(c.y != null ? saving.r2(c.y) : []); }
 function storagesOf(kind) { return cabinets.filter(function (c) { return c.kind === kind; }); }
-/** What is said about the open or near storage; whole sentences for each kind, in lang/. */
-function storageText(kind, key, values) { return phrase("storage." + kind + "." + key, values); }
+/** What the open or near storage is called: der Schrank, die Kiste. */
+var STORAGE_WORDS = {
+  cabinet: { name: "Schrank", the: "der Schrank", in: "Im Schrank", into: "in den Schrank", from: "aus dem Schrank", it: "ihn" },
+  chest: { name: "Kiste", the: "die Kiste", in: "In der Kiste", into: "in die Kiste", from: "aus der Kiste", it: "sie" }
+};
 var BUILDINGS = IA.Catalogs.buildings;
 var BUILD_ORDER = IA.Catalogs.buildOrder;
 var TOOLS = IA.Catalogs.tools;
@@ -934,7 +936,7 @@ var logbook = IA.LogbookPanel.create({
 /** An item in a list of costs: "3 Steine", "1 Seil". */
 function costName(type, count) {
   var item = IA.Catalogs.items[type];
-  return IA.inside(item.amount || (count === 1 ? item.label : item.plural));
+  return item.amount || (count === 1 ? item.label : item.plural);
 }
 function costText(cost) {
   var parts = [];
@@ -958,11 +960,11 @@ function equipTool(type, announce) {
   refreshToolVisibility();
   if (announce) hud.toast(inDeepWater()
     ? (type === "hand"
-      ? phrase("game.handLandHandStays")
-      : phrase("game.labelWillEquippedAgain", { label: TOOLS[type].label }))
+      ? "Hand — an Land bleibt die Hand leer."
+      : TOOLS[type].label + " wird an Land wieder ausgerüstet — im Wasser bleibt die Hand leer.")
     : type === "hand"
-      ? phrase("game.handNoToolEquipped")
-      : phrase("game.labelEquipped", { label: TOOLS[type].label }));
+      ? "Hand — kein Werkzeug ausgerüstet."
+      : TOOLS[type].label + " ausgerüstet.");
   saving.saveGame();
   return true;
 }
@@ -979,7 +981,7 @@ function syncSwimTool() {
     if (before !== "hand" && angling &&
         angling.fishing.phase !== "idle") {
       angling.endFishing();
-      hud.toast(phrase("game.lineReeledWaterHand"));
+      hud.toast("Angel eingeholt — im Wasser bleibt die Hand leer.");
     }
   } else {
     toolBelt.restoreAfterSwim();
@@ -1090,7 +1092,7 @@ var work = IA.WorkMoves.create({
   get prompt() { return prompt; }, get movement() { return movement; }, get climbing() { return climbing; }
 });
 var storage = IA.StoragePanel.create({
-  ITEMS: resources.ITEMS, TOOLS, TOOL_ORDER, S, get cabinets() { return cabinets; }, sameLevel, storageText, initAudio: sound.initAudio, sfx: sound.sfx,
+  ITEMS: resources.ITEMS, TOOLS, TOOL_ORDER, S, get cabinets() { return cabinets; }, sameLevel, STORAGE_WORDS, initAudio: sound.initAudio, sfx: sound.sfx,
   get thrownSpear() { return hunting.thrownSpear; },
   ICONS: bag.ICONS, knownItems: bag.knownItems, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
   toast: hud.toast, refreshHUD: hud.refreshHUD, get saving() { return saving; }
@@ -1232,10 +1234,12 @@ var actions = IA.PlayerActions.create({
 
 function endStatsHtml() {
   var mins = Math.floor(S.playTime / 60), secs = Math.floor(S.playTime % 60);
-  function stat(value, label) { return "<div><b>" + value + "</b><span>" + label + "</span></div>"; }
-  return stat(S.day, phrase("game.day")) + stat(S.totals.food + S.totals.wood + S.totals.stone, phrase("game.gathered")) + stat(S.totals.eaten, phrase("game.eaten")) +
-    stat(hud.foundLandmarks() + "/" + SIGHTS.length, phrase("game.places")) + stat(places.log.count() + "/" + places.log.total(), phrase("game.finds")) +
-    stat(mins + ":" + (secs < 10 ? "0" : "") + secs, phrase("game.playTime"));
+  return "<div><b>" + S.day + "</b><span>Tag</span></div>" +
+    "<div><b>" + (S.totals.food + S.totals.wood + S.totals.stone) + "</b><span>Gesammelt</span></div>" +
+    "<div><b>" + S.totals.eaten + "</b><span>Gegessen</span></div>" +
+    "<div><b>" + hud.foundLandmarks() + "/" + SIGHTS.length + "</b><span>Orte</span></div>" +
+    "<div><b>" + places.log.count() + "/" + places.log.total() + "</b><span>Fundstücke</span></div>" +
+    "<div><b>" + mins + ":" + (secs < 10 ? "0" : "") + secs + "</b><span>Spielzeit</span></div>";
 }
 function winGame() {
   if (S.mode !== "playing") return;
@@ -1245,9 +1249,9 @@ function winGame() {
   saving.saveGame("action");
   document.body.classList.add("menuOpen");
   work.toggleBuild(false);
-  $("endKicker").textContent = phrase("game.survivedFirstNight");
-  $("endTitle").innerHTML = phrase("game.made");
-  $("endStory").textContent = phrase("game.fireRoofOverHead");
+  $("endKicker").textContent = "Erste Nacht überlebt";
+  $("endTitle").innerHTML = "Du hast es <span class=\"accent\">geschafft!</span>";
+  $("endStory").textContent = "Feuer, ein Dach über dem Kopf, voller Bauch — und die Insel ist so groß, dass du noch lange nicht alles gesehen hast. Du bist kein Schiffbrüchiger mehr, du bist Inselbewohner. Vielleicht kommt irgendwann ein Schiff. Vielleicht bleibst du auch einfach.";
   $("endStats").innerHTML = endStatsHtml();
   $("btnContinue").hidden = false;
   $("endOverlay").classList.add("open");
@@ -1264,24 +1268,24 @@ function loseGame(reason) {
   S.mode = "over";
   input.mouseFollowsDialogs();
   /* No restart from zero: wake in the nearest bed or on the nearest mat, else in a house or on the starting beach; items and buildings remain. */
-  var wake = { x: SPAWN.x, z: SPAWN.z }, wakePlace = "beach";
+  var wake = { x: SPAWN.x, z: SPAWN.z }, wakeName = "am Startstrand";
   var bestD = Infinity;
   huts.forEach(function (h) {
     var d = Math.hypot(h.x - S.px, h.z - S.pz);
     if (d < bestD) {
       bestD = d; wake = h;
-      wakePlace = h.kind === "house" ? "house" : "hut";
+      wakeName = h.kind === "house" ? "in deinem Haus" : "bei deiner Hütte";
     }
   });
   var refuge = parts.refuge(S.px, S.pz);
   if (refuge && Math.hypot(refuge.x - S.px, refuge.z - S.pz) < bestD) {
-    bestD = Math.hypot(refuge.x - S.px, refuge.z - S.pz); wake = refuge; wakePlace = "house";
+    bestD = Math.hypot(refuge.x - S.px, refuge.z - S.pz); wake = refuge; wakeName = "in deinem Haus";
   }
   /* The bed in a house comes before its bare floor. */
   var bedD = bestD + 8, bedSpot = null;
   beds.concat(mats).forEach(function (b) {
     var d = Math.hypot(b.x - S.px, b.z - S.pz);
-    if (d < bedD) { bedD = d; wake = b; bedSpot = { kind: b.kind, x: b.x, z: b.z, ref: b }; wakePlace = b.kind === "bed" ? "bed" : "mat"; }
+    if (d < bedD) { bedD = d; wake = b; bedSpot = { kind: b.kind, x: b.x, z: b.z, ref: b }; wakeName = b.kind === "bed" ? "in deinem Bett" : "auf deiner Matte"; }
   });
   S.px = wake.x; S.pz = wake.z;
   S.py = home.standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
@@ -1299,9 +1303,10 @@ function loseGame(reason) {
   saving.saveGame("action");
   document.body.classList.add("menuOpen");
   work.toggleBuild(false);
-  $("endKicker").textContent = phrase("game.over");
-  $("endTitle").innerHTML = phrase("game.wasSadly");
-  $("endStory").textContent = IA.sentences(reason, phrase("game.wake." + wakePlace));
+  $("endKicker").textContent = "Vorbei";
+  $("endTitle").innerHTML = "Das war es <span class=\"accent\">leider</span>";
+  $("endStory").textContent = reason +
+    " Keine Sorge: Du wachst " + wakeName + " wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.";
   $("endStats").innerHTML = endStatsHtml();
   $("btnContinue").hidden = false;
   $("endOverlay").classList.add("open");
@@ -1428,7 +1433,7 @@ var leavingPage = false;   // blocks the unload autosave after a restart
  */
 function teleportToWaypoint() {
   if (!S.waypoint) return false;
-  return teleportTo(S.waypoint, phrase("game.redCross"));
+  return teleportTo(S.waypoint, "Zum roten Kreuz");
 }
 /** The same to any place { x, z }; where: how the message begins. */
 function teleportTo(place, where) {
@@ -1466,8 +1471,8 @@ function teleportTo(place, where) {
   hud.refreshHUD();
   saving.saveGame("action");
   hud.toast(landing.swimming
-    ? phrase("game.whereHaveBeenTeleported", { where })
-    : phrase("game.whereHaveBeenTeleported2", { where }));
+    ? where + " transportiert — du schwimmst dort."
+    : where + " transportiert.");
   return true;
 }
 function startGame() {
@@ -1483,10 +1488,10 @@ function startGame() {
     document.body.classList.remove("menuOpen");
     $("menuOverlay").classList.remove("open");
     hud.toast(saving.saveLoaded
-      ? phrase("game.welcomeBackSavedGame", { day: S.day })
-      : phrase("game.welcomeTestingHaveAll"));
+      ? "Willkommen zurück! Dein Spielstand ist geladen — Tag " + S.day + " auf der Insel."
+      : "Willkommen! Zum Testen hast du alle Werkzeuge am Gürtel (Axt 1, Schaufel 2, Hammer 3, Angel 4, Messer 5, Säge 6, Bogen 7, Speer 8, Sichel 9, Handschaufel, Machete, Bandsäge, Hacke und Sense mit Q) und je 5 Stück von den bekannten Sachen im Inventar (Taste I). Seltene Funde musst du erst entdecken. Mit M öffnest du die Inselkarte, mit L dein Logbuch.");
     saving.saveGame("action");
-    if (saving.saveLoaded) saving.flashSaveNote(phrase("game.savedGameLoaded"));
+    if (saving.saveLoaded) saving.flashSaveNote("✓ Spielstand geladen");
   }
   hud.refreshHUD();
 }
@@ -1596,7 +1601,7 @@ var prompt = IA.InteractionPrompt.create({
   seaLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, controlHeading: aiming.controlHeading, markerGoal: aiming.markerGoal,
   hideActionSector: aiming.hideActionSector, updateActionSector: aiming.updateActionSector, places, S, get holes() { return holes; }, workshops,
   parts, craftContext: home.craftContext, refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap,
-  fishTrapSpot: home.fishTrapSpot, storageText, TOOLS, nearCampfire: crafting.nearCampfire, partName: building.partName,
+  fishTrapSpot: home.fishTrapSpot, STORAGE_WORDS, TOOLS, nearCampfire: crafting.nearCampfire, partName: building.partName,
   placingAction: building.placingAction, sitingAction: building.sitingAction, get siting() { return building.siting; },
   get mineCart() { return mineCart; }, get mineSpots() { return mining.mineSpots; }, rockFaceHere: mining.rockFaceHere, pruneLeft: mining.pruneLeft,
   get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, GAME_NAMES: hunting.GAME_NAMES,
@@ -1704,16 +1709,16 @@ function advanceDay(dt) {
     treeWork.regrowCheck();
   }
   if (timeEvents.survivedNight) {
-    logbook.recordDiscovery("milestone", "night", phrase("logbook.milestones.night"));
-    if (S.announced.won) hud.toast(phrase("game.goodMorningDayDay", { day: S.day }));
+    logbook.recordDiscovery("milestone", "night", "Erste Nacht überlebt");
+    if (S.announced.won) hud.toast("Guten Morgen! Tag " + S.day + " auf der Insel.");
     else if (campfires.length && (huts.length || parts.hasRoof())) winGame();
-    else hud.toast((!campfires.length ? phrase("game.survivedNightNowBuild") : phrase("game.survivedNightNowBuildHouse")));
+    else hud.toast("Du hast die Nacht überlebt! Baue noch " + (!campfires.length ? "ein Lagerfeuer" : "ein Haus mit Dach") + ".");
   }
   if (!S.announced.dusk && S.hour >= 18.2 && S.hour < 19.2) {
     S.announced.dusk = true;
     hud.toast(campfires.length
-      ? phrase("game.gettingDarkStayNear")
-      : phrase("game.gettingDarkStillHave"));
+      ? "Es wird dunkel. Bleibe in der Nähe eines Feuers — oder baue dir gleich noch eines."
+      : "Es wird dunkel — und du hast noch kein Lagerfeuer! Schnell Holz und Stein sammeln.");
   }
   if (S.hour < 12) S.announced.dusk = false;
 }
@@ -1725,8 +1730,8 @@ function discoverSights(dt) {
     SIGHTS.forEach(function (lm) {
       if (!lm.found && Math.abs((lm.y == null ? S.py : lm.y) - S.py) < 14 && Math.hypot(lm.x - S.px, lm.z - S.pz) < lm.r) {
         lm.found = true;
-        logbook.recordDiscovery("place", lm.id, lm.name);
-        hud.toast(phrase("game.discoveredNameFoundLandmarks", { name: lm.name, foundLandmarks: hud.foundLandmarks(), count: SIGHTS.length }));
+        logbook.recordDiscovery("place", lm.name, lm.name);
+        hud.toast("Entdeckt: " + lm.name + "! (" + hud.foundLandmarks() + "/" + SIGHTS.length + ") — im Logbuch eingetragen (L).");
         sound.sfx.fanfare();
         hud.refreshHUD();
         saving.saveGame("action");
@@ -1754,12 +1759,12 @@ function survive(dt, sprint) {
     climbing: !!climbing.climb && !climbing.climb.resting,
     sheltered: !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py) || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
   });
-  if (survivalFlags.heat) hud.toast(phrase("game.lavaGlowingHotMove"));
-  if (survivalFlags.starving) hud.toast(phrase("game.starvingEatSomethingQuick"));
-  if (survivalFlags.thirsty) hud.toast(phrase("game.dyingThirstDrinkRiver"));
+  if (survivalFlags.heat) hud.toast("Die Lava glüht! Geh weiter weg, sonst verbrennst du dich.");
+  if (survivalFlags.starving) hud.toast("Du verhungerst! Iss etwas, schnell!");
+  if (survivalFlags.thirsty) hud.toast("Du verdurstest! Trinke an Fluss, See oder Brunnen!");
   if (survivalFlags.mustStandUp && S.resting && !S.sleeping && !(resting.restMove && resting.restMove.leaving)) {
     resting.standUp();
-    hud.toast(phrase("game.getUpAgainCant"));
+    hud.toast("Du stehst wieder auf — so kannst du dich nicht erholen.");
   }
 }
 /** The most urgent need as a line on the screen. */
@@ -1767,23 +1772,23 @@ function showWarning() {
   $("coldVin").style.opacity = S.cold ? 1 : 0;
   $("heatVin").style.opacity = S.heat ? Math.min(1, 0.25 + S.heat) : 0;
   var warn = $("warn"), text =
-    S.diving && S.breath < 38 ? phrase("game.airRunningLowSurface") :
-    S.heat > 0.45 ? phrase("game.lavaGlowingHotMove") :
-    S.cold ? phrase("game.coldBuildCampfireGet") :
-    S.thirst < 18 ? phrase("game.veryThirstyDrinkRiver") :
-    S.hunger < 18 ? phrase("game.ravenous") :
-    S.stamina < 15 ? phrase("game.exhaustedRestSitDown") : "";
+    S.diving && S.breath < 38 ? "Luft wird knapp — mit Leertaste auftauchen!" :
+    S.heat > 0.45 ? "Die Lava glüht! Geh weiter weg, sonst verbrennst du dich." :
+    S.cold ? "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe unter ein Dach." :
+    S.thirst < 18 ? "Du hast großen Durst! Trinke an Fluss, See oder Brunnen." :
+    S.hunger < 18 ? "Du hast einen Riesenhunger!" :
+    S.stamina < 15 ? "Du bist erschöpft — ruhe dich aus oder setze dich hin (X)." : "";
   if (text) prompt.setHtml(warn, text);
   warn.classList.toggle("show", !!text);
 }
 function deathReason(fell) {
-  if (S.lavaTouch) return phrase("game.lavaGotStayFew");
-  if (S.heat > 0.45) return phrase("game.heatLavaWasToo");
-  if (fell) return phrase("game.fallWasTooDeep");
-  if (S.hunger <= 0) return phrase("game.hungerGotBetterNext");
-  if (S.thirst <= 0) return phrase("game.thirstGotBetterDrink");
-  if (S.breath <= 0 && S.diving) return phrase("game.ranOutAirUnderwater");
-  return phrase("game.coldNightGotCampfire");
+  if (S.lavaTouch) return "Die Lava hat dich erwischt. Bleib ein paar Schritte von ihrem Rand weg — schon ihre Glut tut weh, und Hineinsteigen ist tödlich.";
+  if (S.heat > 0.45) return "Die Glut der Lava war zu viel. Geh rechtzeitig weiter weg, wenn der Bildrand orange glüht.";
+  if (fell) return "Der Sturz war zu tief. Suche an Kliffs lieber einen Weg oder eine Rampe, statt zu springen.";
+  if (S.hunger <= 0) return "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig.";
+  if (S.thirst <= 0) return "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit.";
+  if (S.breath <= 0 && S.diving) return "Unter Wasser ist dir die Luft ausgegangen. Tauche rechtzeitig mit der Leertaste auf.";
+  return "Die kalte Nacht hat dich erwischt. Ein Lagerfeuer hält dich warm, und unter einem Dach schläfst du sicher bis zum Morgen.";
 }
 var climbing = IA.PlayerClimbing.create(THREE, {
   clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend,
@@ -1964,10 +1969,15 @@ var session = IA.MultiplayerSession.create(THREE, {
   restoreFelled: felling.restoreFelled, showReeds: fields.showReeds,
   farm: fields.farm, buildHole: pits.buildHole, leadRivers: pits.leadRivers, showTrenches: pits.showTrenches,
   get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, startGame, saveGame: saving.saveGame,
-  saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook, tracks
+  saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook, tracks,
+  /* The MMO chat line asks these before Enter may open it. */
+  get settingsOpen() { return dialogs.settingsOpen; }, get helpOpen() { return dialogs.helpOpen; },
+  get restartDialogOpen() { return restart.restartDialogOpen; }, get bindingCapture() { return dialogs.bindingCapture; },
+  choiceMenuOpen: menus.choiceMenuOpen, findOpen: finds.findOpen,
+  get openCabinet() { return storage.openCabinet; }
 });
 /* ================= Main loop ================= */
-await loadStep(97, phrase("game.loadingSavedGame"));
+await loadStep(97, "Spielstand wird geladen …");
 saving.initSave();
 var estimatedForestTrees = Math.round(terrain.estimateForestTrees(36) * config.forestGrowthShare);
 IA.diagnostics = {
@@ -2128,27 +2138,27 @@ function buildPerfMeter() {
     },
     hold: function (running) { perfRuns = running; },
     cases: [
-      shadows(phrase("game.shadows"), "none"),
-      shadows(phrase("game.shadowsBeforeComparison"), "whole"),
-      without(phrase("game.treesPlantsRocks"), function (o) { return o.userData.shadowShare != null; }),
-      without(phrase("game.grass"), function (o) { return o.material && (o.material === meadow.grass.material || o.material === meadow.tallGrassView.material); }),
-      without(phrase("game.water"), function (o) { return o === riverside.riverGroup || o.material && (o.material === waters.waterLook.sea || o.material === waters.waterLook.lake); }),
-      { name: phrase("game.postProcessing"), off: function () { atmosphere.plain = true; }, on: function () { atmosphere.plain = false; } },
-      pixels(phrase("game.thirdPixels"), function (wanted) { return wanted * 0.816; }),
-      pixels(phrase("game.upscalingButAllPixels"), function () { return 1; })
+      shadows("Schatten", "none"),
+      shadows("Schatten wie früher (Vergleich)", "whole"),
+      without("Bäume, Pflanzen und Felsen", function (o) { return o.userData.shadowShare != null; }),
+      without("Gras", function (o) { return o.material && (o.material === meadow.grass.material || o.material === meadow.tallGrassView.material); }),
+      without("Wasser", function (o) { return o === riverside.riverGroup || o.material && (o.material === waters.waterLook.sea || o.material === waters.waterLook.lake); }),
+      { name: "Nachbearbeitung", off: function () { atmosphere.plain = true; }, on: function () { atmosphere.plain = false; } },
+      pixels("ein Drittel der Bildpunkte", function (wanted) { return wanted * 0.816; }),
+      pixels("Vergrößern, dafür alle Bildpunkte (Vergleich)", function () { return 1; })
     ].concat(IA.WebGpu.active ? [
-      { name: phrase("game.skippingHiddenTreesComparison"), off: function () { atmosphere.culling.on = false; }, on: function () { atmosphere.culling.on = true; } }
+      { name: "Verdeckte Bäume weglassen (Vergleich)", off: function () { atmosphere.culling.on = false; }, on: function () { atmosphere.culling.on = true; } }
     ] : []),
     facts: function () {
       var c = renderer.domElement;
-      return [phrase("game.callsDrawCallsDecimal", { calls: cost.calls, decimal: IA.decimal(cost.triangles / 1e6, 2) }),
-        phrase("game.listPixelsUpscaledWidth", { list: atmosphere.drawnSize().toArray().join(" × "), width: c.width, height: c.height, quality: phrase("game.quality." + atmosphere.quality) }),
-        phrase("game.placePxPzText", { px: Math.round(S.px), pz: Math.round(S.pz), textContent: $("buildInfo").textContent }), IA.WebGpu.active ? phrase("game.webGpuRoomTrees", { treeRoom: treeRoom() }) : rendererName];
+      return [cost.calls + " Zeichenaufrufe, " + (cost.triangles / 1e6).toFixed(2).replace(".", ",") + " Mio. Dreiecke",
+        atmosphere.drawnSize().toArray().join(" × ") + " Punkte, vergrößert auf " + c.width + " × " + c.height + ", Qualität: " + ({ low: "niedrig", medium: "mittel", high: "hoch" })[atmosphere.quality],
+        "Ort " + Math.round(S.px) + " / " + Math.round(S.pz) + ", " + $("buildInfo").textContent, IA.WebGpu.active ? "WebGPU, Platz für Bäume: " + treeRoom() : rendererName];
     }
   });
   function treeRoom() {
     var room = atmosphere.culling.room;
-    return phrase("game.usedUsedWithoutGroups", { used: Math.round(room.used / room.of * 100), without: room.without });
+    return Math.round(room.used / room.of * 100) + " % belegt, " + room.without + " Gruppen ohne Platz";
   }
   perfMeter.draw = function () {
     info.reset(); renderView();
@@ -2182,7 +2192,7 @@ async function warmUp() {
   try {
     places.update(S.px, S.py, S.pz, 0);
     for (var i = 0; i < WARM_VIEWS; i++) {
-      await loadStep(97 + i * 0.5, phrase("game.preparingGraphics"));
+      await loadStep(97 + i * 0.5, "Grafik wird vorbereitet …");
       S.yaw = yaw + i * 2 * Math.PI / WARM_VIEWS;
       playerView.orbitCam(0, 0, false);
       sky.updateSky();
@@ -2249,7 +2259,7 @@ function frame(now) {
 requestAnimationFrame(frame);
 await papersReady();
 if (IA.WebGpu.active) await warmUp();
-await loadStep(100, phrase("game.ready"));
+await loadStep(100, "Bereit!");
 islandReady = true;
 hideLoading();
 $("menuOverlay").classList.add("open");
@@ -2308,7 +2318,7 @@ function bootSafely() {
     var box = document.getElementById("errBox");
     if (box) {
       box.style.display = "block";
-      box.textContent = window.InselAdventure.phrase("game.errorMsg", { msg: err && err.message ? err.message : String(err) });
+      box.textContent = "Fehler: " + (err && err.message ? err.message : String(err));
     }
   });
 }
