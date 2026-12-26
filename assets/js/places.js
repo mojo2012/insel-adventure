@@ -115,18 +115,16 @@
     },
     mine: function (kit, f, field) {
       var wood = kit.of("wood"), iron = kit.of("iron"), i, z;
-      function frame(x, z, half, h, rot, broken) {
+      function frame(x, z, half, h, rot) {
         var c = Math.cos(rot), s = Math.sin(rot), y = f(x, z);
         [-1, 1].forEach(function (d) { wood.beam([x + c * half * d * 1.05, y - 0.1, z - s * half * d * 1.05], [x + c * half * d * 0.9, y + h, z - s * half * d * 0.9], 0.24, 0.24, [0.46, 0.38, 0.31]); });
-        if (broken) wood.beam([x - c * half, y + h, z + s * half], [x + c * half * 0.3, y + h * 0.35, z - s * half * 0.3], 0.26, 0.24, [0.42, 0.34, 0.28], 0.4);
-        else wood.beam([x - c * (half + 0.25), y + h + 0.1, z + s * (half + 0.25)], [x + c * (half + 0.25), y + h + 0.1, z - s * (half + 0.25)], 0.27, 0.26, [0.44, 0.36, 0.30]);
+        wood.beam([x - c * (half + 0.25), y + h + 0.1, z + s * (half + 0.25)], [x + c * (half + 0.25), y + h + 0.1, z - s * (half + 0.25)], 0.27, 0.26, [0.44, 0.36, 0.30]);
       }
-      /* Portal with boards and the warning. */
+      /* Portal roofed with boards, the warning (relics.js) on its post; nothing hangs in the way. */
       frame(0, 1.0, 1.6, 2.75, 0); frame(0, -0.6, 1.55, 2.7, 0);
       for (i = 0; i < 5; i++) wood.beam([-1.75, f(0, 0.6) + 2.98, 1.2 - i * 0.42], [1.75, f(0, 0.6) + 2.98 + (kit.r() - 0.5) * 0.05, 1.2 - i * 0.42], 0.36, 0.05, [0.58, 0.49, 0.40]);
-      wood.beam([-1.6, f(0, 1.2) + 2.25, 1.18], [0.4, f(0, 1.2) + 1.6, 1.2], 0.20, 0.04, [0.6, 0.5, 0.4], 0.3);
-      wood.beam([0.7, f(0, 1.2) + 1.42, 1.2], [1.75, f(0, 1.2) + 1.38, 1.2], 0.5, 0.05, [0.82, 0.74, 0.6]);
-      [-3.6, -7.2, -10.8, -17.6, -21.2].forEach(function (z, k) { frame(z < -14 ? (z + 14) / -12 : 0, z, 1.42, 2.5, 0, k === 3); });
+      wood.beam([1.40, f(0, 1.2) + 1.42, 1.15], [1.98, f(0, 1.2) + 1.38, 1.15], 0.05, 0.40, [0.82, 0.74, 0.6]);
+      [-3.6, -7.2, -10.8, -17.6, -21.2].forEach(function (z) { frame(z < -14 ? (z + 14) / -12 : 0, z, 1.42, 2.5, 0); });
       frame(-3.6, -17.1, 1.2, 2.25, 0.86); frame(1.9, -27.4, 1.2, 2.2, -0.98); frame(1, -31.6, 1.7, 2.7, 0);
       /* Track: sleepers and iron rails. */
       function center(z) { return z < -14 ? Math.min(1, (z + 14) / -12) : 0; }
@@ -303,13 +301,9 @@
       root.visible = false;
       group.add(root);
       caves.push({ place: place, field: field, root: root, seed: 9000 + caves.length * 31, built: false });
-      var inner = field.toWorld(0, -6), outer = field.toWorld(0, 5.4);
-      doors.push([inner.x, inner.z, outer.x, outer.z, place.h, field.door.r, field.door.r + (3.4 - field.door.r) * 0.55, 0.62]);
-      (field.plan.windows || []).forEach(function (w) {
-        /* As far as the cut cliff reaches; the rest is open air. */
-        var t = (5.4 - w[0][0]) / (w[1][0] - w[0][0]);
-        inner = field.toWorld(w[0][1], w[0][0]); outer = field.toWorld(w[0][1] + (w[1][1] - w[0][1]) * t, 5.4);
-        doors.push([inner.x, inner.z, outer.x, outer.z, place.h + w[0][2], w[0][3], w[0][3] + (w[1][3] - w[0][3]) * t, 0]);
+      field.openings().forEach(function (o) {
+        var inner = field.toWorld(o.from[0], o.from[1]), outer = field.toWorld(o.to[0], o.to[1]);
+        doors.push([inner.x, inner.z, outer.x, outer.z, place.h + o.sill, o.r0, o.r1, o.flare]);
       });
     });
 

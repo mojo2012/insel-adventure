@@ -13,6 +13,14 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Mineneingang bleibt nach dem Laden offen",
+      text: "Wer mit WebGPU direkt vor einer Höhle oder Mine weiterspielte, sah den Eingang mit Gras zugewachsen. Er ist jetzt auch nach dem Laden offen.",
+      en: { title: "Mine entrances stay open after loading",
+        text: "If you continued with WebGPU right in front of a cave or mine, the entrance was covered in grass. Now it is open after loading, too." } },
+    { tag: "Behoben", title: "Höhleneingänge ohne Spalt",
+      text: "Neben den Eingängen von Höhlen und Minen klaffte im Boden manchmal ein heller Spalt, durch den man den Himmel sah. Der Fels schließt dort jetzt dicht an den Boden an. In der alten Mine hängen außerdem keine losen Bretter und Balken mehr im Weg, durch die man einfach hindurchging.",
+      en: { title: "Cave entrances without gaps",
+        text: "Beside the entrances of caves and mines there was sometimes a bright gap in the ground through which you could see the sky. The rock now meets the ground tightly there. In the old mine, the loose boards and the broken beam that hung in the way and that you could walk straight through are gone as well." } },
     { tag: "Testen", title: "Claude kann mitschauen und mitspielen",
       text: "Mit Debug-Modus kann sich Claude auf demselben Computer in das laufende Spiel einklinken: das Bild und alle Werte sehen, Ruckler messen, gehen, an Orte springen, Uhrzeit und Wetter ändern. Unten links steht, wenn es dabei ist, und deine Tasten haben immer Vorrang. Die Anleitung liegt in docs/claude-link.md.",
       en: { title: "Claude can look on and play along",

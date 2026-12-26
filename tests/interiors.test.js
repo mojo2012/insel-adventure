@@ -130,3 +130,28 @@ test("eyes near a cave wall are kept out of the rock", () => {
     assert.ok(Math.hypot(eyes.x - body.x, eyes.z - body.z) < 0.9);
   }
 });
+
+test("rock closes the ground that is cut away at every cave mouth and window", () => {
+  ["mesh-tools", "nature-models", "wreck-model"].forEach(name => require("../assets/js/" + name + ".js"));
+  const { caveGeometry } = require("../assets/js/place-parts.js") && globalThis.InselAdventure.PlaceParts;
+  const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+  terrain.places.open();
+  const tools = globalThis.InselAdventure.MeshTools, original = tools.bufferGeometry;
+  for (const place of terrain.places.list.filter(p => /cave|mine|colliery|firetemple/i.test(p.kind))) {
+    const field = new CaveField(place, plans(place), (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
+    for (const quality of [0.36, 0.6]) {
+      let mesh;
+      tools.bufferGeometry = (THREE, parts, idx) => { mesh = { pos: parts.position, idx }; };
+      try { caveGeometry({}, field, quality * (field.plan.large ? 1.25 : 1)); } finally { tools.bufferGeometry = original; }
+      /* An edge with one face only is where the rock ends: the hill has to be drawn above it. */
+      const edges = new Map();
+      for (let i = 0; i < mesh.idx.length; i += 3) for (let k = 0; k < 3; k++) {
+        const a = mesh.idx[i + k], b = mesh.idx[i + (k + 1) % 3], key = Math.min(a, b) + "," + Math.max(a, b);
+        edges.set(key, (edges.get(key) || 0) + 1);
+      }
+      const holes = [...edges].filter(([, n]) => n === 1).map(([key]) => [0, 1, 2].map(j => mesh.pos[key.split(",")[0] * 3 + j]))
+        .filter(([x, y, z]) => z < 4.8 && field.cutAway(x, y + 0.15, z, 0.5)).map(at => at.map(v => v.toFixed(1)).join("/"));
+      assert.deepEqual(holes, [], place.id + " at " + quality);
+    }
+  }
+});
