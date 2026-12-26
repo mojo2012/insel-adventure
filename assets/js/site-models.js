@@ -109,6 +109,13 @@
     for (i = 0; i < TIERS; i++) {
       var half = BASE - i * BACK, y = i * TIER;
       site.solid(0, 0, half, half, 0, y - (i ? 0 : 1.5), y + TIER);
+      /* Solid core: the tiers are a filled pyramid, not a shell. The wall
+         blocks below skip their inner face, so without this the inside is a
+         hollow void behind every lost block and the stair gap, while the
+         solid box above already treats it as filled. The core face sits
+         inside the wall blocks and its top just under the ledge, so the
+         terrace one walks on is the top of the fill. */
+      kit.block(0, y + TIER / 2 - 0.26, 0, half - 0.55, TIER / 2 + 0.25, half - 0.55, 0, 0.05, { tone: 0.82 });
       for (side = 0; side < 4; side++) {
         var c = Math.round(Math.cos(side * Math.PI / 2)), s = Math.round(Math.sin(side * Math.PI / 2));
         for (var row = 0; row < 3; row++) {
@@ -138,6 +145,12 @@
     var steps = 36, run = 10 / steps, rise = top / steps;
     for (i = 0; i < steps; i++) for (k = -1; k <= 1; k++) if (r() > 0.012 || i > 30) kit.block(k * 1.6 + (r() - 0.5) * 0.03, top - (i + 0.5) * rise, 8 + (i + 0.5) * run - 0.15, 0.79, rise / 2 + 0.02, run / 2 + 0.17, 0, 0.03, { wild: 0.05, skip: "24", tone: 0.96 });
     site.solid(0, 13, 2.5, 5, 0, -1, top, -0.05);
+    /* Fill under the foot of the stairs, in front of the lowest tier: the
+       tier cores fill under the rest of the flight, step for step. */
+    for (i = 0; i < 4; i++) {
+      var footZ = 16.3 + i * 0.5, footTop = top * (18 - footZ) / 10 - 0.12;
+      kit.block(0, (footTop - 0.5) / 2, footZ, 2.4, (footTop + 0.5) / 2, 0.27, 0, 0.04, { tone: 0.85 });
+    }
     [-1, 1].forEach(function (d) {
       for (i = 0; i < 9; i++) { var f = (i + 0.5) / 9; kit.block(d * 2.85, top * (1 - f) + 0.12, 8 + 10 * f, 0.36, 0.42, 0.86, 0, 0.06, { wild: 0.05, tiltX: 0.855 }); }
       /* Heads of the feathered snake at the foot. */

@@ -243,8 +243,9 @@ up leads to five caves where people once lived, with windows to the sea.
 Three more caves are hidden inland (a crack, a grave, a cave with a lake) and
 a mine was left in the hills. They stay dark without a torch (T).
 
-Above ground stand the temple of the sun (a stepped pyramid whose inner
-chamber opens once all three sun discs are found), a mountain fortress of
+Above ground stand the temple of the sun (a stepped pyramid of solid,
+filled tiers whose inner chamber opens once all three sun discs are found),
+a mountain fortress of
 fitted stone, an abandoned fishing village with stilt huts and piers, and the
 wreck of the "Morgenstern" off the cliff, which can be climbed over its
 fallen mast and dived into through the hole in its side.
@@ -1317,8 +1318,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/volcano-lava.js` — `VolcanoLava`: the lava lake that fills the
   crater up to its lowest rim, the stream that spills over there and runs down
   into the forest, and a second one from a vent in the north flank to the sea;
-  also where nothing grows and how hot it is to stand beside it
-  (`LavaPlan` has no DOM and no Three.js)
+  also where nothing grows, how hot it is to stand beside it, and whether feet
+  touch the drawn surface itself, shore pockets and wavering stream edges
+  included (`LavaPlan` has no DOM and no Three.js)
 - `assets/js/lava-contact.js` — `LavaContact`: bubbles in the lava, burning and
   smoking plants beside the streams, steam where lava meets water or rain
   (`LavaTouch` finds the places, without DOM and Three.js)
