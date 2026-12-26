@@ -63,11 +63,13 @@
           depleted.push([i, Math.ceil(nodes[i].timer)]);
         }
       }
+      /* Whoever sits on a bed is found next to it later, not stuck inside. */
+      var at = game.resting.standingPlace();
       var data = {
         v: saveRepository.version,
         savedAt: Date.now(),
         islandSize: config.islandSize,
-        px: r2(S.px), py: r2(S.py), pz: r2(S.pz), torch: Math.round(S.torch || 0),
+        px: r2(at.x), py: r2(S.py), pz: r2(at.z), torch: Math.round(S.torch || 0),
         face: r3(S.face), yaw: r3(S.yaw), pitch: r3(game.ownEyes.on ? game.ownEyes.pitch : S.pitch),
         eyes: game.ownEyes.wanted ? 1 : 0,
         health: r1(S.health), hunger: r1(S.hunger),

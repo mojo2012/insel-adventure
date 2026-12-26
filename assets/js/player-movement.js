@@ -93,6 +93,17 @@
         return Math.hypot(at.x - x, at.z - z) < 0.12 && groundH(x, z) < y + 0.5 && (roof === null || roof > y + 1.7);
       }
     };
+    /** Can one get from a to b with the feet at height y, past walls and down no edge? The last step must be free of everything. */
+    function wayIsClear(a, b, y) {
+      var steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.15);
+      for (var i = 1; i <= steps; i++) {
+        var x = a.x + (b.x - a.x) * i / steps, z = a.z + (b.z - a.z) * i / steps, at = { x: x, z: z };
+        if (i === steps) at = collisionGrid.resolve(x, z, 0.42, y);
+        at = pushOut(at, y);
+        if (Math.hypot(at.x - x, at.z - z) > 0.12) return false;
+      }
+      return Math.abs(home.standingHeight(b.x, b.z, y) - y) < 0.7;
+    }
     /** Jumping in front of a ledge: the hands grab its edge. True if they do. */
     function grabLedge() {
       if (S.pulled !== false || S.swimming || S.vy > 2.5 || places.caveAt(S.px, S.pz, S.py)) return false;
@@ -383,7 +394,7 @@
     }
 
     return {
-      movePlayer, wishedDirection, walk, settleBody
+      movePlayer, wayIsClear, wishedDirection, walk, settleBody
     };
   }
 

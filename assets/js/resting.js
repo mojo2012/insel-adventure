@@ -6,6 +6,25 @@
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
+  var AWAY = { bed: 1.9, mat: 1.5 };   // metres from the middle, clear of it
+
+  /**
+   * Where to stand after lying on a bed or mat at { x, z, rot }: next to it, as
+   * near as possible to where one came from. clear(spot): is the way there free?
+   * With no free place, back to where one came from. Pure logic.
+   */
+  function besideBed(bed, away, from, clear) {
+    var spots = [];
+    for (var i = 0; i < 16; i++) {
+      var a = i * Math.PI / 8;
+      if (Math.cos(a) < -0.4) continue;   // not over the pillow
+      spots.push({ x: bed.x + Math.sin(bed.rot + a) * away, z: bed.z + Math.cos(bed.rot + a) * away });
+    }
+    function far(s) { return Math.hypot(s.x - from.x, s.z - from.z); }
+    spots.sort(function (a, b) { return far(a) - far(b); });
+    return spots.find(clear) || { x: from.x, z: from.z };
+  }
+
   function create(game) {
     var {
       clamp, lerp, smooth, groundH, groundSlope, S, parts, home, sfx, toast, refreshHUD, nearestSleepSpot, input
@@ -15,13 +34,16 @@
     /* ================= Sitting down and resting ================= */
     /* The way down or up: { t, leaving, asleep, from, to } or null. */
     var restMove = null;
+    /* The bed or mat below: { x, z, rot, y, away, from: where one came from }. */
+    var bed = null;
     function sitDownAt(spot) {
       var on = spot && spot.ref && (spot.kind === "mat" || spot.kind === "bed"), x = S.px, z = S.pz;
       game.playerAction = null;
       if (input && input.stance) input.stance.reset();
       if (on) { x = spot.x; z = spot.z; }
+      bed = on ? { x: x, z: z, rot: spot.ref.rot, y: spot.ref.y != null ? spot.ref.y : groundH(x, z), away: AWAY[spot.kind], from: { x: S.px, z: S.pz } } : null;
       S.restingOn = spot ? spot.kind : "ground";
-      S.restY = on ? (spot.ref.y != null ? spot.ref.y : groundH(x, z)) + (spot.kind === "bed" ? 0.88 : 0.09)
+      S.restY = on ? bed.y + (spot.kind === "bed" ? 0.88 : 0.09)
         : home.standingHeight(x, z, S.py);
       restMove = { t: 0, leaving: false, asleep: 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z,
         face: S.face, turn: on ? InselAdventure.MathUtils.turn(S.face, spot.ref.rot) : 0 };
@@ -78,22 +100,22 @@
     function standUp() {
       if (S.restingOn === "cart") { game.mineCart.leave(); return; }
       if (!S.resting || (restMove && restMove.leaving)) return;
-      var x = S.px, z = S.pz;
-      if (S.restingOn === "bed" || S.restingOn === "mat") {
-        /* Stand up beside the mat/bed, not inside it. */
-        var side = S.restingOn === "bed" ? 1.9 : 1.5;
-        x += Math.cos(S.face) * side;
-        z -= Math.sin(S.face) * side;
-      }
+      var to = standingPlace();
       var early = restMove ? Math.max(0, 1 - restMove.t / InselAdventure.PlayerAnimation.SIT_TIME) : 0;
-      restMove = { t: early * InselAdventure.PlayerAnimation.STAND_TIME, leaving: true, asleep: restMove ? restMove.asleep : 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: x, z: z };
+      restMove = { t: early * InselAdventure.PlayerAnimation.STAND_TIME, leaving: true, asleep: restMove ? restMove.asleep : 0, fromX: S.px, fromZ: S.pz, fromY: S.py, x: to.x, z: to.z };
+    }
+    /** Where the player stands once up again; also what a saved game keeps. */
+    function standingPlace() {
+      if (!S.resting || S.restingOn !== "bed" && S.restingOn !== "mat" || !bed) return { x: S.px, z: S.pz };
+      if (restMove && restMove.leaving) return { x: restMove.x, z: restMove.z };
+      return besideBed(bed, bed.away, bed.from, function (spot) { return game.movement.wayIsClear(bed, spot, bed.y); });
     }
 
     return {
-      get restMove() { return restMove; }, sitDownAt, sitInCart, stepResting, endResting, toggleRest, standUp
+      get restMove() { return restMove; }, sitDownAt, sitInCart, stepResting, endResting, toggleRest, standUp, standingPlace
     };
   }
 
-  InselAdventure.Resting = { create: create };
+  InselAdventure.Resting = { create: create, besideBed: besideBed };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Resting;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -13,6 +13,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Aus dem Bett, nicht durch die Wand",
+      text: "Nach dem Schlafen steigst du auf der freien Seite aus dem Bett, am liebsten dort, wo du hergekommen bist. Vorher ging es auch durch die Hauswand, wenn das Bett daneben stand." },
     { tag: "Verbessert", title: "Lava, die wirklich fließt",
       text: "Der Lavasee füllt jetzt den Krater, statt als Scheibe darüber zu schweben. An der tiefsten Stelle des Randes läuft er über, und der Strom folgt dem Hang bis weit den Berg hinunter: dunkle Kruste, die aufbricht und darunter glüht, auch nachts von weitem zu sehen. In den See lässt dich die Hitze nicht hinein." },
     { tag: "Verbessert", title: "Echt durchsichtige Bäume",

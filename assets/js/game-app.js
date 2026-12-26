@@ -1548,6 +1548,7 @@ function startGame() {
 }
 
 var saving = IA.SaveGame.create({
+  get resting() { return resting; },
   clamp, saveRepository, get existingSave() { return existingSave; }, set existingSave(value) { existingSave = value; }, config, terrain,
   waterDepthAt, groundH, scene, get trenchView() { return ground.trenchView; }, waterLook: waters.waterLook, hammerRocks: instancing.hammerRocks,
   updateHammerRock: instancing.updateHammerRock, writeEntry: instancing.writeEntry, updateChunkVisibility: instancing.updateChunkVisibility,
@@ -1643,7 +1644,7 @@ var drinking = IA.Drinking.create({
 var resting = IA.Resting.create({
   clamp, lerp, smooth, groundH, groundSlope, S, parts, home, sfx: sound.sfx, toast: hud.toast, refreshHUD: hud.refreshHUD,
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; },
-  nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }, get mineCart() { return mineCart; }
+  nearestSleepSpot: sleeping.nearestSleepSpot, input, get climbing() { return climbing; }, get mineCart() { return mineCart; }, get movement() { return movement; }
 });
 
 var prompt = IA.InteractionPrompt.create({
