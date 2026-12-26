@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -21,8 +22,8 @@
          in multiplayer, leave the room first. */
       if (game.session && game.session.mp && game.session.mp.role) {
         toast(game.session.mp.role === "guest"
-          ? "Als Gast kannst du nicht neu starten — dein eigener Spielstand bleibt, wie er ist. Trenne die Verbindung im Multiplayer-Dialog, um zurückzukehren."
-          : "Im Multiplayer kannst du nicht neu starten. Beende zuerst das Multiplayer-Spiel im Multiplayer-Dialog.");
+          ? phrase("restartDialog.guestCantRestartOwn")
+          : phrase("restartDialog.cantRestartMultiplayerEnd"));
         return;
       }
       /* Show the confirmation first: closing the other dialogs must never
@@ -41,10 +42,10 @@
     async function confirmRestart() {
       closeRestartDialog();
       saving.clearSave();
-      showLoading(35, "Neue Insel wird aufgebaut …");
-      await loadStep(55, "Alles wird zurückgesetzt …");
+      showLoading(35, phrase("restartDialog.buildingNewIsland"));
+      await loadStep(55, phrase("restartDialog.resettingEverything"));
       resetGame();
-      await loadStep(100, "Bereit!");
+      await loadStep(100, phrase("restartDialog.ready"));
       hideLoading();
       S.mode = "playing";
       document.body.classList.remove("menuOpen");
@@ -52,8 +53,8 @@
       $("endOverlay").classList.remove("open");
       saving.refreshSaveMenu(null);
       saving.saveGame("action");
-      toast("Neuer Versuch. Die Kokosnuss wartet schon — und deine Axt ist am Gürtel.");
-      saving.flashSaveNote("Spielstand gelöscht");
+      toast(phrase("restartDialog.freshStartCoconutAlready"));
+      saving.flashSaveNote(phrase("restartDialog.savedGameDeleted"));
     }
     $("btnRestart").addEventListener("click", function () { openRestartDialog(); initAudio(); });
     $("btnRestartCancel").addEventListener("click", closeRestartDialog);

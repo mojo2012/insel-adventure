@@ -1,12 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { Catalogs, BirchRules, ItemCatalog, CabinetStorage,
   StarterKit, GameState } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("kiln and forge buildings: sensible costs, hammer required", () => {
   assert.deepEqual(Catalogs.buildings.kiln.cost, { wood: 8, stone: 4, clay: 2 });
@@ -115,7 +112,7 @@ test("kiln and forge are wired into the game", () => {
   for (const icon of ["charcoal", "ironBar", "copperBar", "metalParts", "kiln", "forge"]) {
     assert.match(app, new RegExp(icon + ": '<svg"), icon + " icon");
   }
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(html, /Köhlerei/, "help mentions the kiln");
   assert.match(html, /Schmiede/, "help mentions the forge");
 });

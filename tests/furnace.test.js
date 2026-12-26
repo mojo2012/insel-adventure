@@ -1,12 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { Catalogs, BirchRules, FurnaceRules, ItemCatalog, CabinetStorage,
   StarterKit, GameState } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("furnace building: stone, clay and hammer", () => {
   const furnace = Catalogs.buildings.furnace;
@@ -94,7 +91,7 @@ test("furnace is wired into the game: build, fire, save, help", () => {
   assert.match(app, /discoverItem\(job\.type\)/, "first products discovered");
   assert.match(app, /brick: '<svg/, "brick icon");
   assert.match(app, /furnace: '<svg/, "furnace icon");
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(html, /Schmelzofen/, "help mentions the furnace");
   assert.match(html, /Ziegel brennen/, "help mentions firing");
 });

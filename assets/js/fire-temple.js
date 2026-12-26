@@ -10,6 +10,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var Plan = InselAdventure.TemplePlan;
 
   var LAVA_VERTEX = "varying vec2 vAt;\nattribute vec2 aAt;\nvoid main() { vAt = aAt; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
@@ -77,7 +78,7 @@
       var y = field.floorLocal(b.x, b.z) + 1.08, p = field.toWorld(b.x, b.z), flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: o.reducedMotion });
       flame.mesh.position.set(b.x, y, b.z); flame.mesh.scale.setScalar(8); flame.mesh.visible = false;
       inside.add(flame.mesh);
-      return { flame: flame, light: lightAt(b.x, y + 0.9, b.z, 2.4), find: { fire: b.id, verb: "anzünden", relic: { id: "fire-" + b.id, stays: true, title: b.title }, x: p.x, y: place.h + y, z: p.z } };
+      return { flame: flame, light: lightAt(b.x, y + 0.9, b.z, 2.4), find: { fire: b.id, relic: { id: "fire-" + b.id, stays: true, title: b.title }, x: p.x, y: place.h + y, z: p.z } };
     });
 
     /* The gate: one slab with the sun of fire. */
@@ -90,7 +91,7 @@
     gate.position.set(0, low, Plan.GATE.z);
     inside.add(gate);
     var block = [0, Plan.GATE.z, Plan.GATE.r], door = field.toWorld(0, Plan.GATE.z + 0.8);
-    var gateFind = { fire: "gate", verb: "ansehen", relic: { id: FIRE, stays: true, title: "Das Tor des Feuers" }, x: door.x, y: place.h + low + 1.2, z: door.z };
+    var gateFind = { fire: "gate", relic: { id: FIRE, stays: true, title: phrase("fireTemple.gateFire") }, x: door.x, y: place.h + low + 1.2, z: door.z };
 
     function open() { return o.log.has(FIRE); }
     function burns(i) { return open() || burning.indexOf(Plan.BOWLS[i].id) >= 0; }

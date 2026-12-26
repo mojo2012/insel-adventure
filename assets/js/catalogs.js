@@ -16,7 +16,7 @@
     require("./data/tools.js");
     require("./data/recipes.js");
     require("./data/buildings.js");
-    require("./lang/de.js");
+    require("./texts.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -54,10 +54,6 @@
     });
   }
 
-  /** "{count} Fackeln fertig!" with { count: 2 }: the text with everything in braces filled in. */
-  InselAdventure.fillText = function (text, values) {
-    return text.replace(/\{(\w+)\}/g, function (all, name) { return values[name] == null ? all : values[name]; });
-  };
-  InselAdventure.Catalogs = build(InselAdventure.GameData, InselAdventure.Languages.de);
+  InselAdventure.Catalogs = build(InselAdventure.GameData, InselAdventure.Texts.words);
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Catalogs;
 })(typeof window !== "undefined" ? window : globalThis);

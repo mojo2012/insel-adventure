@@ -25,6 +25,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, smooth = MathUtils.smooth;
 
   var ClimbRules = {
@@ -63,9 +64,9 @@
     },
     /** What the wall feels like, for prompts and warnings. German, as shown. */
     gripName: function (grip, safe) {
-      if (safe) return "Ranken";
+      if (safe) return phrase("climbing.vines");
       var hold = grip == null ? 0.5 : grip;
-      return hold >= 0.72 ? "Moos und Risse" : hold >= 0.48 ? "griffiger Fels" : hold >= 0.28 ? "glatter Fels" : "spiegelglatter Fels";
+      return hold >= 0.72 ? phrase("climbing.mossCracks") : hold >= 0.48 ? phrase("climbing.rockGoodGrip") : hold >= 0.28 ? phrase("climbing.smoothRock") : phrase("climbing.mirrorSmoothRock");
     },
     /* Pushing at a wall: how straight at it, how long, how much wall. */
     autoPush: 0.55, autoDwell: 0.22, autoRise: 3.2,

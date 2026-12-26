@@ -71,16 +71,16 @@ test("stored tools survive saving and stay out of the carried counts", () => {
 });
 
 test("panel, belt and inventory know the stored tool", () => {
-  const panel = read("assets/js/storage-panel.js");
+  const panel = require("./app-source.js").spoken(read("assets/js/storage-panel.js"));
   assert.match(panel, /function storageToolTransfer\(type, direction\)/);
   assert.match(panel, /depositTool\(S\.tools, type\)/);
   assert.match(panel, /withdrawTool\(S\.tools, type\)/);
   assert.match(panel, /"Einlagern"/);
   assert.match(panel, /"Entnehmen"/);
-  assert.match(panel, /Am Gürtel: /);
+  assert.match(panel, /carried \? "toolOnBelt" : "toolNotOnBelt"/);
   assert.match(panel, /type === "spear" && game\.thrownSpear/,
     "a thrown spear cannot be stored from afar");
-  const inventory = read("assets/js/inventory-panel.js");
+  const inventory = require("./app-source.js").spoken(read("assets/js/inventory-panel.js"));
   assert.match(inventory, /function storedTool\(type\)/);
   assert.match(inventory, /el\.style\.display = !S\.tools\[type\] && storedTool\(type\) \? "none" : ""/,
     "stored tool has no belt slot");

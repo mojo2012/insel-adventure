@@ -6,6 +6,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -452,9 +453,9 @@
     }
     /** A tree is down: bark and fruit go into the bag at once, the wood
         itself comes segment by segment from the lying trunk (axe or
-        saw). Extra names further finds. */
-    function gainFelledWood(tree, extra, how) {
-      how = how || "gefällt";
+        saw). fruit: what else it gave, as text. */
+    function gainFelledWood(tree, fruit) {
+      var finds = fruit ? [fruit] : [];
       /* A felled birch gives the bark that was still on it - never
          more, so stripping first and felling after pays only once. */
       if (isBirch(tree)) {
@@ -464,22 +465,20 @@
         if (bark > 0) {
           S.inv.birchBark = (S.inv.birchBark || 0) + bark;
           bumpChip("birchBark");
-          extra += " und " + bark + "× Birkenrinde";
+          finds.push(phrase("felledTrees.barkBirchBark", { bark }));
         }
         delete barkCuts[key];
         refreshBarkPatch(key);
       }
       var segs = initLogSegments(tree);
-      toast(tree.wood > 0
-        ? tree.label + " " + how + (extra ? " — " + extra.replace(/^ und /, "") : "") +
-          "! Der Stamm liegt da: Zerlege ihn mit Säge (Taste 6, mehr Holz) oder Axt (Taste 1) in " +
-          segs + " Stücke."
-        : tree.label + " " + how + " — noch zu jung für Holz.");
+      toast(!(tree.wood > 0) ? phrase("felledTrees.labelFelledStillToo", { label: tree.label })
+        : finds.length ? phrase("felledTrees.labelFelledPlusList", { label: tree.label, list: InselAdventure.listed(finds), segs })
+          : phrase("felledTrees.labelFelledTrunkGround", { label: tree.label, segs }));
       refreshHUD();
       game.saving.saveGame("action");
     }
     function toastBlowsLeft(tree) {
-      toast(tree.label + ": noch " + tree.hp + (tree.hp === 1 ? " Schlag" : " Schläge") + " …");
+      toast(phrase("felledTrees.labelBlowsBlowsGo", { label: tree.label, blows: tree.hp }));
     }
     /** A felled apple tree loses its crop; the regrown tree starts over. */
     function dropAppleCrop(tree) {
@@ -518,7 +517,7 @@
       S.inv[type] += give;
       S.totals.food += give;
       bumpChip(type);
-      return " und " + give + " " + (give > 1 ? ITEMS[type].plural : ITEMS[type].label);
+      return give + " " + (give > 1 ? ITEMS[type].plural : ITEMS[type].label);
     }
 
     /* ---------- Storms bring down trees ---------- */
@@ -589,7 +588,7 @@
       }
       chipBurst(tree.x, gy + 1, tree.z, 0x8a6544, 22, 4.5, 3.5);
       if (dist < 90) sfx.fell();
-      if (dist < 70) toast(struck ? "Blitzeinschlag! Getroffen: " + tree.label + "." : "Der Sturm hat einen Baum umgeworfen: " + tree.label + ".");
+      if (dist < 70) toast(struck ? phrase("felledTrees.lightningStrikeHitLabel", { label: tree.label }) : phrase("felledTrees.stormHasBlownDown", { label: tree.label }));
       game.saving.saveGame("action");
     }
     /** Lying trunk within reach (felled, storm-fallen or old deadwood)
@@ -620,7 +619,7 @@
           ax: log.x, az: log.z,
           bx: log.x + (log.ex - log.x) * frac, bz: log.z + (log.ez - log.z) * frac,
           r: log.radius, left: seg.left, total: seg.total,
-          label: log.kind === "palm" ? "Alter Palmenstamm" : "Alter Stamm" });
+          label: log.kind === "palm" ? phrase("felledTrees.oldPalmTrunk") : phrase("felledTrees.oldTrunk") });
       });
       return best;
     }
@@ -637,7 +636,7 @@
       var tool = S.tools.equipped === "bandsaw" ? "bandsaw"
         : S.tools.equipped === "saw" ? "saw" : "axe";
       if (S.stamina < 4) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("felledTrees.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
@@ -669,25 +668,21 @@
           if (left === rec2.segsTotal - 1) dropCrown(rec2);
           if (left > 0) {
             layFelledTree(tree, rec2.dir, false);
-            toast("+" + gained + " Holz — " + label + ": noch " + left +
-              (left === 1 ? " Stück Stamm." : " Stücke Stamm."));
+            toast(phrase("felledTrees.gainedWoodLabelLeft", { gained, label, left }));
           } else {
             var extra = windfallOf(tree) ? gainFelledFruit(tree) : "";
             var info = tree.streamed ? forestStreamer.felled.get(tree.id) : tree;
             info.windfall = 0;
             layFelledTree(tree, rec2.dir, false);   // the direction stays: boughs still lie there
-            toast("+" + gained + " Holz — " + label + " ist komplett zerlegt" +
-              (extra ? " (" + extra.replace(/^ und /, "") + ")" : "") +
-              ". Stumpf und Astreste bleiben liegen.");
+            toast((extra ? phrase("felledTrees.gainedWoodExtraLabel", { gained, extra, label }) : phrase("felledTrees.gainedWoodLabelAll", { gained, label })));
           }
         } else {
           deadwoodCut[deadwoodKey(at.log)] = left;
           deadwood.rebuild();
           deadwood.update(S.px, S.pz, true);
           toast(left > 0
-            ? "+" + gained + " Holz — " + label + ": noch " + left +
-              (left === 1 ? " Stück Stamm." : " Stücke Stamm.")
-            : "+" + gained + " Holz — " + label + " ist komplett zerlegt.");
+            ? phrase("felledTrees.gainedWoodLabelLeft", { gained, label, left })
+            : phrase("felledTrees.gainedWoodLabelAllCut", { gained, label }));
         }
         refreshHUD();
         game.saving.saveGame("action");
@@ -725,12 +720,12 @@
     function smashBoulder(b) {
       if (!b || b.hitsLeft <= 0) return;
       if (!S.tools[S.tools.equipped] || S.tools.equipped !== "hammer" && S.tools.equipped !== "pickaxe") {
-        toast("Rüste den Hammer aus (Taste 3), um den Felsen zu zertrümmern.");
+        toast(phrase("felledTrees.equipHammerKey3"));
         sfx.denied();
         return;
       }
       if (S.stamina < 4) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("felledTrees.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
@@ -753,14 +748,13 @@
         if (rare) {
           gainRare(rare);
           setTimeout(function () {
-            toast("Dazu +" + gained + " Stein aus dem Felsen.");
+            toast(phrase("felledTrees.plusGainedStoneRock", { gained }));
           }, 2600);
         } else if (b.hitsLeft <= 0) {
-          toast("+" + gained + " Stein — der Felsen ist komplett zertrümmert!");
+          toast(phrase("felledTrees.gainedStoneRockSmashed", { gained }));
           sfx.fell();
         } else {
-          toast("+" + gained + " Stein (Felsen: noch " + b.hitsLeft +
-            (b.hitsLeft === 1 ? " Schlag" : " Schläge") + ")");
+          toast(phrase("felledTrees.gainedStoneRockBlows", { gained, blows: b.hitsLeft }));
         }
         refreshHUD();
         game.saving.saveGame("action");

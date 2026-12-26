@@ -630,10 +630,10 @@
 <body class="menuOpen">
 <div id="game"></div>
 <div id="aimDot" aria-hidden="true"></div>
-<nav id="topBar" aria-label="Menüleiste">
-  <button id="btnMultiplayer" type="button" aria-label="Multiplayer öffnen" title="Zusammen spielen (Multiplayer)">Multiplayer</button>
-  <button id="btnSettings" type="button" aria-label="Einstellungen öffnen" aria-expanded="false" title="Einstellungen"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg></button>
-  <button id="btnHelp" type="button" aria-label="Hilfe und Steuerung öffnen" aria-expanded="false" title="Hilfe und Steuerung (?)">?</button>
+<nav id="topBar" data-text-label="page.menuBar">
+  <button id="btnMultiplayer" type="button" data-text-label="page.openMultiplayer" data-text-title="page.playTogetherMultiplayer">Multiplayer</button>
+  <button id="btnSettings" type="button" data-text-label="page.openSettings" aria-expanded="false" data-text-title="page.settings"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3h-4l-.4 2.6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6ZM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Z"/></svg></button>
+  <button id="btnHelp" type="button" data-text-label="page.openHelpControls" aria-expanded="false" data-text-title="page.helpControls">?</button>
 </nav>
 <div id="coldVin"></div>
 <div id="heatVin"></div>
@@ -660,29 +660,29 @@
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2 5 13.5h5.2L9 22l8.5-11.5h-5.2z" fill="#a8d86a"/></svg>
     <div class="bar"><div class="fill" id="staminaFill"></div></div><div class="num" id="staminaNum">100</div>
   </div>
-  <div class="vital" id="breathRow" aria-label="Luft">
+  <div class="vital" id="breathRow" data-text-label="page.air">
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="15" r="5" fill="none" stroke="#8fe3f2" stroke-width="2"/><circle cx="16.5" cy="8" r="3.4" fill="none" stroke="#8fe3f2" stroke-width="2"/><circle cx="7.4" cy="13.2" r="1.3" fill="#dff7ff"/></svg>
     <div class="bar"><div class="fill" id="breathFill"></div></div><div class="num" id="breathNum">100</div>
   </div>
 </div>
 
-<div id="clock" class="plate"><span class="dot"></span><span id="clockTxt">Tag 1 · Frühling · 07:30</span></div>
+<div id="clock" class="plate"><span class="dot"></span><span id="clockTxt" data-text="page.day1Spring07"></span></div>
 
-<div id="minimap" role="button" aria-label="Inselkarte vergrößern">
+<div id="minimap" role="button" data-text-label="page.enlargeIslandMap">
   <canvas id="mapCanvas" width="520" height="520"></canvas>
   <div id="mapNotes">
-    <div id="mapSigns" hidden><h3>Zeichen</h3><ul class="hand" id="mapLegend"></ul></div>
+    <div id="mapSigns" hidden><h3 data-text="page.legend"></h3><ul class="hand" id="mapLegend"></ul></div>
     <svg id="mapRose" viewBox="-74 -96 148 170" aria-hidden="true" fill="none" stroke="#241a12" stroke-width="1.3"><g filter="url(#ink)"><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(45)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(45)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(135)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(135)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(225)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(225)"/><path d="M0 0L6 -14L0 -38Z" fill="#241a12" transform="rotate(315)"/><path d="M0 0L-6 -14L0 -38Z" transform="rotate(315)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(0)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(0)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(90)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(90)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(180)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(180)"/><path d="M0 0L9 -18L0 -60Z" fill="#241a12" transform="rotate(270)"/><path d="M0 0L-9 -18L0 -60Z" transform="rotate(270)"/><circle r="64"/><circle r="68"/></g><text y="-78" text-anchor="middle" font-family="Special Elite, monospace" font-size="19" fill="#241a12" stroke="none">N</text></svg>
     <p class="hand" id="mapGoal"></p>
   </div>
   <span class="maplbl" id="mapLabel">M</span>
-  <button class="mapBtn cross" id="btnMapClose" type="button" aria-label="Karte schließen">✕</button>
-  <button class="mapBtn" id="btnMapIn" type="button" aria-label="Karte näher">+</button>
-  <button class="mapBtn" id="btnMapOut" type="button" aria-label="Karte weiter weg">−</button>
-  <button class="mapBtn" id="btnWaypointGo" type="button" hidden>Zum Kreuz</button>
-  <button class="mapBtn" id="btnWaypointClear" type="button" hidden>Wegpunkt löschen</button>
+  <button class="mapBtn cross" id="btnMapClose" type="button" data-text-label="page.closeMap">✕</button>
+  <button class="mapBtn" id="btnMapIn" type="button" data-text-label="page.zoom">+</button>
+  <button class="mapBtn" id="btnMapOut" type="button" data-text-label="page.zoomOut">−</button>
+  <button class="mapBtn" id="btnWaypointGo" type="button" hidden data-text="page.cross"></button>
+  <button class="mapBtn" id="btnWaypointClear" type="button" hidden data-text="page.deleteWaypoint"></button>
   <form id="mapJump" autocomplete="off" hidden>
-    <label for="mapPlace">Ort</label><input id="mapPlace" type="text" maxlength="60" enterkeyhint="go" spellcheck="false"><button type="submit">Hin</button>
+    <label for="mapPlace" data-text="page.place"></label><input id="mapPlace" type="text" maxlength="60" enterkeyhint="go" spellcheck="false"><button type="submit" data-text="page.go"></button>
   </form>
   <div id="mapCoords" hidden aria-hidden="true"></div>
 </div>
@@ -690,10 +690,10 @@
 
 <div id="mpHud" class="plate" aria-live="polite"></div>
 
-<nav id="rail" aria-label="Menüs">
-  <button class="railBtn" id="btnRailBuild" type="button" aria-label="Bauen und herstellen (Taste B)" title="Bauen &amp; Herstellen (B)"></button>
-  <button class="railBtn" id="btnRailInv" type="button" aria-label="Inventar (Taste I)" title="Inventar (I)"></button>
-  <button class="railBtn" id="btnRailLogbook" type="button" aria-label="Logbuch öffnen (Taste L)" title="Logbuch (L)"></button>
+<nav id="rail" data-text-label="page.menus">
+  <button class="railBtn" id="btnRailBuild" type="button" data-text-label="page.buildCraftKey" data-text-title="page.buildAmpCraft"></button>
+  <button class="railBtn" id="btnRailInv" type="button" data-text-label="page.inventoryKey" data-text-title="page.inventory"></button>
+  <button class="railBtn" id="btnRailLogbook" type="button" data-text-label="page.openLogbookKey" data-text-title="page.logbook"></button>
 </nav>
 
 <div id="toast" class="plate"></div>
@@ -707,25 +707,25 @@
 <div id="fpsCounter" aria-hidden="true">– FPS</div>
 <div id="buildInfo"></div>
 </div>
-<div id="toolbelt" class="plate" aria-label="Werkzeuggürtel"></div>
+<div id="toolbelt" class="plate" data-text-label="page.toolBelt"></div>
 
 
 
 <div id="invOverlay">
-  <div id="invPanel" class="dlg book" role="dialog" aria-label="Inventar">
-    <div id="invTabs" class="slips" role="tablist" aria-label="Inventar-Kategorien"></div>
+  <div id="invPanel" class="dlg book" role="dialog" data-text-label="page.inventory2">
+    <div id="invTabs" class="slips" role="tablist" data-text-label="page.inventoryCategories"></div>
     <div class="pageL">
-      <div class="dlgHead"><h2>Inventar</h2>
-        <button class="dlgClose" id="btnInvClose" type="button" aria-label="Inventar schließen">✕</button></div>
+      <div class="dlgHead"><h2 data-text="page.inventory2"></h2>
+        <button class="dlgClose" id="btnInvClose" type="button" data-text-label="page.closeInventory">✕</button></div>
       <div class="dlgBody"><div id="invGrid"></div></div>
     </div>
     <div class="pageR">
       <div id="invDetail"></div>
-      <div id="invVitals" aria-label="Deine Werte: Gesundheit, Hunger, Durst und Ausdauer">
-        <div class="invVital" id="invHealthRow"><span class="vLabel">Gesundheit</span><div class="vBar"><div class="vFill health" id="invHealthFill"></div></div><span class="vNum" id="invHealthNum">100</span></div>
-        <div class="invVital" id="invHungerRow"><span class="vLabel">Hunger</span><div class="vBar"><div class="vFill hunger" id="invHungerFill"></div></div><span class="vNum" id="invHungerNum">100</span></div>
-        <div class="invVital" id="invThirstRow"><span class="vLabel">Durst</span><div class="vBar"><div class="vFill thirst" id="invThirstFill"></div></div><span class="vNum" id="invThirstNum">100</span></div>
-        <div class="invVital" id="invStaminaRow"><span class="vLabel">Ausdauer</span><div class="vBar"><div class="vFill stamina" id="invStaminaFill"></div></div><span class="vNum" id="invStaminaNum">100</span></div>
+      <div id="invVitals" data-text-label="page.conditionHealthHungerThirst">
+        <div class="invVital" id="invHealthRow"><span class="vLabel" data-text="page.health"></span><div class="vBar"><div class="vFill health" id="invHealthFill"></div></div><span class="vNum" id="invHealthNum">100</span></div>
+        <div class="invVital" id="invHungerRow"><span class="vLabel" data-text="page.hunger"></span><div class="vBar"><div class="vFill hunger" id="invHungerFill"></div></div><span class="vNum" id="invHungerNum">100</span></div>
+        <div class="invVital" id="invThirstRow"><span class="vLabel" data-text="page.thirst"></span><div class="vBar"><div class="vFill thirst" id="invThirstFill"></div></div><span class="vNum" id="invThirstNum">100</span></div>
+        <div class="invVital" id="invStaminaRow"><span class="vLabel" data-text="page.stamina"></span><div class="vBar"><div class="vFill stamina" id="invStaminaFill"></div></div><span class="vNum" id="invStaminaNum">100</span></div>
       </div>
       <h3 id="findsTitle"></h3>
       <div class="dlgBody"><div id="findsList"></div></div>
@@ -734,13 +734,13 @@
 </div>
 
 <div id="logOverlay">
-  <div id="logPanel" class="dlg note" role="dialog" aria-label="Logbuch">
-    <div class="dlgHead"><h2>Logbuch</h2>
-      <button class="dlgClose" id="btnLogClose" type="button" aria-label="Logbuch schließen">✕</button></div>
-    <div id="logTabs" role="tablist" aria-label="Logbuch-Kapitel">
-      <button class="logTab" type="button" role="tab" data-logtab="tasks" aria-selected="true">Aufgaben</button>
-      <button class="logTab" type="button" role="tab" data-logtab="discoveries" aria-selected="false">Entdeckungen</button>
-      <button class="logTab" type="button" role="tab" data-logtab="notes" aria-selected="false">Notizen</button>
+  <div id="logPanel" class="dlg note" role="dialog" data-text-label="page.logbook2">
+    <div class="dlgHead"><h2 data-text="page.logbook2"></h2>
+      <button class="dlgClose" id="btnLogClose" type="button" data-text-label="page.closeLogbook">✕</button></div>
+    <div id="logTabs" role="tablist" data-text-label="page.logbookChapters">
+      <button class="logTab" type="button" role="tab" data-logtab="tasks" aria-selected="true" data-text="page.tasks"></button>
+      <button class="logTab" type="button" role="tab" data-logtab="discoveries" aria-selected="false" data-text="page.discoveries"></button>
+      <button class="logTab" type="button" role="tab" data-logtab="notes" aria-selected="false" data-text="page.notes"></button>
     </div>
     <div class="dlgBody">
       <section id="logTasks">
@@ -752,9 +752,9 @@
         <div id="logDiscList"></div>
       </section>
       <section id="logNotes" hidden>
-        <p class="logIntro">Deine eigenen Notizen — zum Beispiel, wo du was gebaut oder gefunden hast. Sie werden automatisch mit dem Spielstand gespeichert.</p>
-        <textarea id="logNotesText" maxlength="4000" placeholder="Hier kannst du schreiben …" aria-label="Deine Notizen"></textarea>
-        <div class="logNoteFoot"><span>Schließen mit L, Esc oder dem ✕.</span><span id="logNotesCount"></span></div>
+        <p class="logIntro" data-text="page.ownNotesExampleWhere"></p>
+        <textarea id="logNotesText" maxlength="4000" data-text-placeholder="page.write" data-text-label="page.notes2"></textarea>
+        <div class="logNoteFoot"><span data-text="page.closeEsc"></span><span id="logNotesCount"></span></div>
       </section>
     </div>
   </div>
@@ -765,31 +765,31 @@
     <div class="kicker" id="findKicker"></div>
     <h2 id="findName"></h2>
     <p id="findText"></p>
-    <button class="bigbtn" id="btnFindClose" type="button">Weiter</button>
+    <button class="bigbtn" id="btnFindClose" type="button" data-text="page.continue"></button>
   </div>
 </div>
 
 <div id="pitOverlay">
-  <div id="pitPanel" class="dlg sheet" role="dialog" aria-label="Loch">
-    <div class="dlgHead"><h2 id="pitTitle">Loch</h2>
-      <button class="dlgClose" id="btnPitClose" type="button" aria-label="Menü schließen">✕</button></div>
+  <div id="pitPanel" class="dlg sheet" role="dialog" data-text-label="page.hole">
+    <div class="dlgHead"><h2 id="pitTitle" data-text="page.hole"></h2>
+      <button class="dlgClose" id="btnPitClose" type="button" data-text-label="page.closeMenu">✕</button></div>
     <div class="dlgBody">
     <p id="pitSub"></p>
     <div id="pitOptions"></div>
-    <p id="pitNote">Auswählen mit Tippen oder Zahlentaste. Schließen mit E, Esc oder dem ✕.</p>
+    <p id="pitNote" data-text="page.chooseTappingNumberKey"></p>
     </div>
   </div>
 </div>
 
-<div id="joy" aria-label="Steuerung"><div id="joyKnob"></div></div>
+<div id="joy" data-text-label="page.controls"><div id="joyKnob"></div></div>
 
-<div id="buildPanel" class="dlg book" role="dialog" aria-label="Bauen und Herstellen">
-  <div id="buildTabs" class="slips" role="tablist" aria-label="Baukategorien"></div>
+<div id="buildPanel" class="dlg book" role="dialog" data-text-label="page.buildCraft">
+  <div id="buildTabs" class="slips" role="tablist" data-text-label="page.buildCategories"></div>
   <div class="pageL">
-    <div class="dlgHead"><h2>Bauen &amp; Herstellen</h2>
-      <button class="dlgClose" id="btnBuildClose" type="button" aria-label="Bau-Menü schließen">✕</button></div>
+    <div class="dlgHead"><h2 data-text="page.buildCraft2"></h2>
+      <button class="dlgClose" id="btnBuildClose" type="button" data-text-label="page.closeBuildMenu">✕</button></div>
     <p class="hand" id="buildIntro"></p>
-    <div id="buildTiers" role="group" aria-label="Material" hidden></div>
+    <div id="buildTiers" role="group" data-text-label="page.material" hidden></div>
     <div class="dlgBody" id="buildCards"></div>
   </div>
   <div class="pageR">
@@ -806,36 +806,36 @@
   </div>
 </div>
 
-<div id="storagePanel" class="dlg sheet" role="dialog" aria-label="Schrank">
-  <div class="dlgHead"><h2 id="storageTitle">Schrank</h2>
-    <button class="dlgClose" id="btnStorageClose" type="button" aria-label="Schrank schließen">✕</button></div>
+<div id="storagePanel" class="dlg sheet" role="dialog" data-text-label="page.cabinet">
+  <div class="dlgHead"><h2 id="storageTitle" data-text="page.cabinet"></h2>
+    <button class="dlgClose" id="btnStorageClose" type="button" data-text-label="page.closeCabinet">✕</button></div>
   <div class="dlgBody">
   <p><span id="storageCapacity"></span><br>
-  Jedes Fach fasst bis zu 20 Stück einer Sorte. Hergestelltes und seltene Funde stehen hier, sobald du sie einmal hattest. Werkzeuge und Trinkgefäß bleiben bei dir.</p>
-  <div class="storageHead"><span>Sorte</span><span>Einlagern</span><span>Entnehmen</span></div>
+  <span data-text="page.eachSlotHoldsUp"></span></p>
+  <div class="storageHead"><span data-text="page.kind"></span><span data-text="page.store"></span><span data-text="page.takeOut"></span></div>
   <div id="storageRows"></div>
-  <p id="storageNote">Schließen mit E, Esc oder dem ✕. Der Inhalt wird automatisch gespeichert.</p>
+  <p id="storageNote" data-text="page.closeEscContentsSaved"></p>
   </div>
 </div>
 
 <div id="actions">
-  <button class="abtn" id="btnRise" type="button" style="display:none">Auftauchen <small>␣</small></button>
-  <button class="abtn" id="btnDive" type="button" style="display:none">Tauchen <small>C</small></button>
-  <button class="abtn" id="btnJump" type="button">Springen <small>␣</small></button>
-  <button class="abtn" id="btnTorch" type="button">Fackel <small>T</small></button>
-  <button class="abtn" id="btnLow" type="button">Ducken</button>
-  <button class="abtn" id="btnRest" type="button">Hinsetzen <small>X</small></button>
-  <button class="abtn" id="btnEat" type="button">Essen <small>F</small></button>
-  <button class="abtn" id="btnDescend" type="button" style="display:none" aria-label="Bewusst am Stamm hinunterrutschen">Hinunterrutschen</button>
-  <button class="abtn" id="btnMore" type="button" style="display:none">Auswahl <small>G</small></button>
-  <button class="abtn" id="btnPartDone" type="button">Fertig</button>
-  <button class="abtn" id="btnPart" type="button">Anderes Teil</button>
-  <button class="abtn" id="btnTurn" type="button">Drehen</button>
-  <button class="abtn" id="btnAct" type="button">Sammeln <small>E</small></button>
+  <button class="abtn" id="btnRise" type="button" style="display:none" data-text="page.surface"></button>
+  <button class="abtn" id="btnDive" type="button" style="display:none" data-text="page.dive"></button>
+  <button class="abtn" id="btnJump" type="button" data-text="page.jump"></button>
+  <button class="abtn" id="btnTorch" type="button" data-text="page.torch"></button>
+  <button class="abtn" id="btnLow" type="button" data-text="page.crouch"></button>
+  <button class="abtn" id="btnRest" type="button" data-text="page.sitDown"></button>
+  <button class="abtn" id="btnEat" type="button" data-text="page.eat"></button>
+  <button class="abtn" id="btnDescend" type="button" style="display:none" data-text-label="page.slideDownTrunkPurpose" data-text="page.slideDown"></button>
+  <button class="abtn" id="btnMore" type="button" style="display:none" data-text="page.options"></button>
+  <button class="abtn" id="btnPartDone" type="button" data-text="page.done"></button>
+  <button class="abtn" id="btnPart" type="button" data-text="page.otherPart"></button>
+  <button class="abtn" id="btnTurn" type="button" data-text="page.rotate"></button>
+  <button class="abtn" id="btnAct" type="button" data-text="page.gather"></button>
 </div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 3.55" result="g"/><feComposite in="d" in2="g" operator="in"/></filter></defs></svg>
-<div class="overlay open" id="loadingOverlay" role="status" aria-label="Insel wird aufgebaut">
+<div class="overlay open" id="loadingOverlay" role="status" data-text-label="page.buildingIsland">
   <div class="loadMap"><div class="loadPage">
     <svg id="loadIsle" viewBox="-300 -262 700 540" aria-hidden="true" fill="none" stroke="#241a12" stroke-linejoin="round"><g filter="url(#ink)">
 <path opacity=".2" d="M-240 -262V278M-120 -262V278M0 -262V278M120 -262V278M240 -262V278M-300 -180H300M-300 -60H300M-300 60H300M-300 180H300"/>
@@ -848,12 +848,12 @@
 <path stroke="#2f4f58" stroke-width="1.6" d="M159 -135L182 -128L189 -120L193 -62L190 -50L196 -35M20 62L29 91L46 129L44 150L63 166L64 180L62 189L56 198L65 213M-112 10L-126 17L-128 38L-157 57L-162 77L-170 83L-181 95L-193 101L-196 117L-206 137L-220 142L-226 149L-226 165L-217 183L-227 202L-223 219M-44 -126L-48 -133L-49 -155L-57 -166L-60 -187L-55 -199L-59 -210M-81 14L-87 20L-90 37L-116 61L-115 83L-131 117L-118 145L-117 155L-107 173L-73 190L-66 206L-59 213L-58 220M-115 33L-129 39L-134 53L-143 65L-162 69L-168 81L-174 87M-31 89L-41 102L-64 106L-75 117L-83 137L-103 145L-114 159"/>
 <path d="M-30 268C-50 240 6 226 4 192" stroke="#8c2218" stroke-width="4" stroke-dasharray="12 9" stroke-linecap="round"/><path d="M-8 176c8 8 16 14 24 24m-2-26c-8 9-14 16-23 25" stroke="#8c2218" stroke-width="5" stroke-linecap="round"/>
 </g></svg>
-    <div class="loadTitle inked"><p class="typed">Gestrandet</p>
-    <h1>Insel <br><span class="accent">Adventure</span></h1></div>
-    <p class="hand loadNote">hier an Land gespült</p>
+    <div class="loadTitle inked"><p class="typed" data-text="page.stranded"></p>
+    <h1 data-text="page.inselAdventure"></h1></div>
+    <p class="hand loadNote" data-text="page.washedAshore"></p>
     <div class="loadWork">
-      <p class="hand" id="loadStep">Insel wird aufgebaut …</p>
-      <div class="loadBar" role="progressbar" aria-label="Fortschritt beim Aufbau der Insel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loadBar">
+      <p class="hand" id="loadStep" data-text="page.buildingIsland2"></p>
+      <div class="loadBar" role="progressbar" data-text-label="page.progressBuildingIsland" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="loadBar">
         <svg viewBox="0 0 420 30" preserveAspectRatio="none" aria-hidden="true" fill="none"><path d="M2 5C140 2 300 7 416 3L418 26C280 29 130 24 3 27Z" stroke="#241a12" stroke-width="2.2"/></svg>
         <div id="loadFill"><svg viewBox="0 0 420 30" aria-hidden="true" fill="none"><path d="M0 1l15 17M9 0l13 16M23 2l15 17M31 1l13 16M46 1l15 17M53 0l13 16M66 2l15 17M75 1l13 16M89 1l15 17M97 0l13 16M112 2l15 17M119 1l13 16M132 1l15 17M141 0l13 16M155 2l15 17M163 1l13 16M178 1l15 17M185 0l13 16M198 2l15 17M207 1l13 16M221 1l15 17M229 0l13 16M244 2l15 17M251 1l13 16M264 1l15 17M273 0l13 16M287 2l15 17M295 1l13 16M310 1l15 17M317 0l13 16M330 2l15 17M339 1l13 16M353 1l15 17M361 0l13 16M376 2l15 17M383 1l13 16M396 1l15 17M405 0l13 16" transform="translate(4 6)" stroke="#8c2218" stroke-width="4" stroke-linecap="round"/></svg></div>
       </div>
@@ -864,109 +864,109 @@
 
 <div class="overlay" id="menuOverlay">
   <div class="card note"><div class="cardBody">
-    <div class="menuTitle inked"><p class="typed">Gestrandet</p>
-    <h1>Insel <br><span class="accent">Adventure</span></h1></div>
+    <div class="menuTitle inked"><p class="typed" data-text="page.stranded"></p>
+    <h1 data-text="page.inselAdventure"></h1></div>
     <div class="mpRow">
-      <label for="playerNameInput">Dein Name:</label>
-      <input class="mpInput" id="playerNameInput" type="text" maxlength="16" placeholder="z. B. Matthias" autocomplete="off">
+      <label for="playerNameInput" data-text="page.name"></label>
+      <input class="mpInput" id="playerNameInput" type="text" maxlength="16" data-text-placeholder="page.matthias" autocomplete="off">
     </div>
-    <nav class="menuList" aria-label="Startmenü">
-      <button class="first" id="btnStart" type="button">Los geht's!</button>
-      <button id="btnMenuMultiplayer" type="button">Zusammen spielen</button>
-      <button id="btnMenuSettings" type="button">Einstellungen</button>
-      <button id="btnNews" type="button" aria-expanded="false" aria-controls="newsPanel">Neuigkeiten <span id="newsChevron" aria-hidden="true">▸</span></button>
+    <nav class="menuList" data-text-label="page.startMenu">
+      <button class="first" id="btnStart" type="button" data-text="page.letsGo"></button>
+      <button id="btnMenuMultiplayer" type="button" data-text="page.playTogether"></button>
+      <button id="btnMenuSettings" type="button" data-text="page.settings"></button>
+      <button id="btnNews" type="button" aria-expanded="false" aria-controls="newsPanel"><span data-text="page.news"></span> <span id="newsChevron" aria-hidden="true">▸</span></button>
     </nav>
     <p id="saveNews" hidden></p>
     <div class="mpRow" id="saveBackRow" hidden>
-      <button class="mpBtn ghost" id="btnSaveBack" type="button">Aufgehobenen Spielstand zurückholen</button>
+      <button class="mpBtn ghost" id="btnSaveBack" type="button" data-text="page.restoreKeptSavedGame"></button>
     </div>
-    <div id="newsPanel" role="region" aria-label="Neuigkeiten" hidden>
-      <p id="saveHint">Dein Spielstand wird automatisch gespeichert. Steuerung und Hilfe findest du beim „?“ oben rechts, Einstellungen beim Zahnrad daneben.</p>
+    <div id="newsPanel" role="region" data-text-label="page.news" hidden>
+      <p id="saveHint" data-text="page.gameSavedAutomaticallyWill"></p>
       <ul id="newsList"></ul>
     </div>
     <div id="saveRow" hidden>
       <span id="saveInfo"></span>
-      <button id="btnResetSave" type="button">Neu anfangen</button>
+      <button id="btnResetSave" type="button" data-text="page.startOver"></button>
     </div>
   </div></div>
 </div>
 
 <div id="helpOverlay">
-  <div id="helpPanel" class="dlg sheet" role="dialog" aria-modal="true" aria-label="Hilfe und Steuerung">
-    <div class="dlgHead"><h2>Hilfe und Steuerung</h2>
-      <button class="dlgClose" id="btnHelpClose" type="button" aria-label="Hilfe schließen">✕</button></div>
+  <div id="helpPanel" class="dlg sheet" role="dialog" aria-modal="true" data-text-label="page.helpControls2">
+    <div class="dlgHead"><h2 data-text="page.helpControls2"></h2>
+      <button class="dlgClose" id="btnHelpClose" type="button" data-text-label="page.closeHelp">✕</button></div>
     <div class="dlgBody">
-      <section class="helpGroup"><h3 class="helpHeading">Bewegen und umsehen</h3>
+      <section class="helpGroup"><h3 class="helpHeading" data-text="page.movingLookingAround"></h3>
       <div class="controls">
-        <div><span class="key" data-bind="move">W A S D</span> umhergehen (auch Pfeiltasten)</div>
-        <div class="wide"><span class="key">Linksklick</span> = dasselbe wie <span class="key" data-bind="interact">E</span>, aber du bleibst dabei stehen; gedrückt halten wiederholt die Arbeit, Bogen und Speer schießen · <span class="key">Maus</span> ziehen = umsehen, Mausrad = Kameraabstand · <span class="key" data-bind="view">V</span> oder ganz hineinzoomen = durch die Augen der Figur sehen, nochmal oder herauszoomen = wieder von hinten · <span class="key">Mittelklick</span> = Maus fangen und ohne Taste umsehen, nochmal oder <span class="key">Esc</span> lässt sie los. Beim Steuern mit der Maus zeigt ein kleiner weißer Punkt in der Bildmitte, wohin <span class="key" data-bind="interact">E</span> wirkt</div>
-        <div><span class="key">Gamepad</span> linker Stick = gehen, rechter Stick = umsehen, <span class="key">A</span> = Aktion, <span class="key">B</span> = springen, <span class="key">X</span> = Auswahl, <span class="key">Y</span> = essen, <span class="key">LB/RB</span> = Werkzeug wechseln, rechten Stick drücken = Sicht wechseln</div>
-        <div>Mit Tasten, Gamepad oder Touch wird das Ziel vor dir automatisch ausgewählt und dezent markiert; die zuletzt benutzte Steuerung entscheidet, ob Punkt oder Markierung gilt</div>
-        <div class="wide"><span class="key" data-bind="sprint">Shift</span> rennen (kostet Ausdauer) · <span class="key" data-bind="jump">␣</span> springen; im Gehen landest du auf Steinen, Stümpfen und Stämmen, im Rennen springst du drüber. Vor einem Vorsprung, einer Mauer oder einem großen Stein (bis knapp drei Meter) greifst du beim Springen nach der Kante und ziehst dich hoch</div>
-        <div class="wide"><span class="key" data-bind="crouch">C</span> ducken und schleichen · <span class="key" data-bind="prone">H</span> hinlegen und kriechen · nochmal drücken oder <span class="key" data-bind="jump">␣</span> = aufstehen. Geduckt bemerken dich Tiere viel später, im hohen Gras und am Bauch noch später — so kommst du an Hirsche, Wildschweine und Leguane heran</div>
-        <div>Im Wasser: <span class="key" data-bind="crouch">C</span> gedrückt halten = tauchen · <span class="key" data-bind="jump">␣</span> = auftauchen (Luft beachten!)</div>
-        <div class="wide">An einer steilen, durchgehenden Felswand greifst du von selbst zu, wenn du dich dagegen drückst (oder mit <span class="key" data-bind="interact">E</span>): <span class="key">W</span>/<span class="key">S</span> klettern, <span class="key">A</span>/<span class="key">D</span> seitlich, <span class="key" data-bind="interact">E</span> loslassen. Ranken, Moos und Risse halten gut; glatter Fels ist langsam, kostet mehr Ausdauer und du rutschst leicht ab — müde oder bei Regen noch leichter. Ein niedriger Vorsprung bleibt Sache des Sprungs: Davor springen, dann ziehst du dich an der Kante hoch</div>
-        <div class="wide"><span class="key" data-bind="climb">W S</span> am Stamm klettern; an einer Palme erntet <span class="key" data-bind="interact">E</span> oben die Kokosnüsse, an einem Apfelbaum oben alle Äpfel, die noch hängen — <span class="key" data-bind="interact">E</span> rutscht dabei nie hinunter, hinunter geht es bewusst mit <span class="key">S</span> oder der Auswahl <span class="key" data-bind="choice">G</span></div>
-        <div class="wide"><span class="key" data-bind="choice">G</span> an einem Baum: eine Leiter anlehnen oder wieder abnehmen (3 Holz, 4 Äste, 2 Seile) — damit steigst du doppelt so schnell hinauf. Das geht auch an Felswänden: Reicht sie nicht bis zur Kante, setzt du am oberen Ende mit <span class="key" data-bind="choice">G</span> die nächste an. Oben in der Krone bindet <span class="key" data-bind="choice">G</span> ein Seil fest (4 Grasbüschel oder 3 Schilf): daran kommst du jederzeit schnell hinauf und hinunter</div>
-        <div class="wide"><span class="key" data-bind="interact">E</span> an einem Apfelbaum: den Stamm schütteln, dann fallen ein paar Äpfel herunter und du hebst sie vom Boden auf. Das geht mehrmals, jedes Mal fallen weniger — alle bekommst du vom Boden nie, der Rest hängt zu fest. Für den Rest kletterst du mit leerer Hand oder über die Auswahl <span class="key" data-bind="choice">G</span> hinauf und erntest oben mit <span class="key" data-bind="interact">E</span> alle übrigen Äpfel. Jeder Apfelbaum trägt 10 bis 20 Äpfel, gepflückte wachsen über die nächsten Tage nach — auch an deinem eigenen gepflanzten Apfelbaum</div>
-        <div class="wide"><span class="key" data-bind="interact">E</span> an einem anderen Obst- oder Nussbaum (Birne, Pflaume, Kirsche, Orange, Walnuss, Kastanie, Haselnuss): die Früchte pflücken — nur die Früchte verschwinden, der Baum bleibt stehen. Jede Art kannst du essen, einlagern und in einer Grube pflanzen</div>
-        <div class="wide"><span class="key">0–9</span> Hand / Axt / Schaufel / Hammer / Angel / Messer / Säge / Bogen / Speer / Sichel wählen; <span class="key" data-bind="toolCycle">Q</span> wechselt durch alle Werkzeuge und erreicht so auch Handschaufel, Machete, Bandsäge, Hacke, Sense und Kescher (oder im Inventar antippen) — beim Schwimmen und Tauchen wird das Werkzeug automatisch weggesteckt und an Land wieder ausgerüstet. <span class="key" data-bind="interact">E</span> wirkt nur in einem Sektor nach vorne, so weit, wie das Werkzeug in deiner Hand reicht — liegt kein gültiges Ziel darin, schwingt das Werkzeug ins Leere, nie hinter dich</div>
+        <div data-text="page.walkAroundArrowKeys"></div>
+        <div class="wide" data-text="page.sameButStayWhere"></div>
+        <div data-text="page.leftStickWalkRight"></div>
+        <div data-text="page.keysGamepadTouchTarget"></div>
+        <div class="wide" data-text="page.runCostsStaminaJump"></div>
+        <div class="wide" data-text="page.crouchSneakLieDown"></div>
+        <div data-text="page.waterHoldDiveSurface"></div>
+        <div class="wide" data-text="page.steepUnbrokenRockFace"></div>
+        <div class="wide" data-text="page.climbTrunkTopPalm"></div>
+        <div class="wide" data-text="page.treeLeanLadderAgainst"></div>
+        <div class="wide" data-text="page.appleTreeShakeTrunk"></div>
+        <div class="wide" data-text="page.anotherFruitNutTree"></div>
+        <div class="wide" data-text="page.chooseHandAxeShovel"></div>
       </div>
-      </section><section class="helpGroup"><h3 class="helpHeading">Aktionen</h3>
+      </section><section class="helpGroup"><h3 class="helpHeading" data-text="page.actions"></h3>
       <div class="controls">
-        <div class="wide"><span class="key" data-bind="interact">E</span> sammeln / fällen / graben / Schrank oder Kiste öffnen (dort auch Werkzeuge und Waffen einlagern und wieder entnehmen — eingelagert sind sie nicht am Gürtel) / Felsen zertrümmern / schlafen; am Loch öffnet E das Auswahlmenü (Frucht einsetzen und zugraben, nach Wasser graben oder Grube zuschütten). <span class="key" data-bind="interact">E</span> gedrückt halten (am Handy der Aktionsknopf, am Gamepad A) wiederholt die Arbeit — Sägen, Hacken, Hämmern, Sammeln —, solange ein passendes Ziel in Reichweite ist und die Ausdauer reicht; Loslassen, Werkzeugwechsel oder ein Dialog beendet das Wiederholen</div>
-        <div class="wide"><span class="key" data-bind="interact">E</span> am Ufer mit Angel: auswerfen und beim Biss einholen — dafür brauchst du Regenwürmer als Köder, die du mit der Schaufel auf einer Wiese ausgräbst; ein Wurm hängt automatisch am Haken, die Fische nibbeln daran und der Schwimmer wackelt, beim Biss tanzt er und du holst mit E ein; ohne Köder beißt kein Fisch; am Strand: Muschel, Seestern oder Krebs aufnehmen; Blumen und Schwammerl pflücken; an ruhigen Ufern mit Seerosen: Frösche mit dem Kescher fangen (geduckt anschleichen) und auf Blumenwiesen Schmetterlinge mit dem Kescher fangen (am leichtesten, wenn sie auf einer Blüte sitzen; im Inventar wieder freilassen); mit Messer an einer Birke: Birkenrinde schneiden; am Lagerfeuer: Fisch, Fleisch, Krebse und Frösche am Stock grillen oder zu zweit in der Pfanne braten (Pfanne: 1 Eisenbarren + 1 Ast in der Schmiede), Birkenkleber herstellen; am Schmelzofen: Ziegel brennen (2 Lehm + 1 Holz, 1 Holzkohle oder 1 Kohle = 2 Ziegel, mit Holzkohle 3); an der Köhlerei: Holzkohle machen (3 Holz = 2 Holzkohle); an der Schmiede: Erz zu Barren schmelzen und Metallteile schmieden; am Räucherofen: Fisch, Fleisch und Krebse räuchern; an der Salzsiedepfanne: Salz sieden; mit leerer Hand im Flachwasser: Fischreuse auslegen, an der Reuse: Fang leeren; am Lagerfeuer mit 2 Mehl: Brot backen</div>
-        <div class="wide"><span class="key" data-bind="interact">E</span> an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück</div>
-        <div class="wide"><span class="key" data-bind="interact">E</span> mit Hammer (3) an Steinen, Steinhaufen und großen Felsen: zertrümmern und Stein gewinnen; an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde</div>
-        <div class="wide"><span class="key" data-bind="interact">E</span> mit Bogen (7) oder Speer (8) gedrückt halten: Die Kamera rückt zur Seite über die Schulter, und weiße Punkte zeigen die Flugbahn samt Ring an der Stelle, wo Pfeil oder Speer einschlagen wird. Mit Maus, Pfeiltasten, Gamepad (rechter Stick, rechter Trigger spannt) oder Finger zielen — hoch/runter hebt und senkt den Schuss —, Loslassen schießt beziehungsweise wirft: Je länger du hältst, desto schneller und flacher fliegt es. <span class="key">Esc</span> oder rechte Maustaste senkt die Waffe ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit <span class="key" data-bind="interact">E</span> wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit dem Speer stößt du bei einem Tier ganz nah zu, statt zu werfen; nach einem Wurf hebst du ihn wieder auf. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit <span class="key" data-bind="interact">E</span> zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an (<span class="key" data-bind="crouch">C</span>). Fische im Wasser kannst du auch treffen</div>
-        <div class="wide"><span class="key" data-bind="interact">E</span> mit Sichel (9): Schilf und hohes Gras schnell schneiden. Hohes Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete (<span class="key" data-bind="toolCycle">Q</span>) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel (<span class="key" data-bind="toolCycle">Q</span>): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)</div>
-        <div>Die ganz großen, uralten Riesenbäume sind zu dick für Axt, normale Säge und Machete — nur die <b>Bandsäge</b> (<span class="key" data-bind="toolCycle">Q</span> durchwechseln, herstellen aus 3 Holz, 2 Ästen und 2 Eisenerz) fällt sie, Durchgang für Durchgang mit sichtbarer Kerbe. Am liegenden Riesenstamm gibt sie am meisten Holz.</div>
-        <div><span class="key" data-bind="choice">G</span> Auswahlmenü, wenn mehr als eine Aktion möglich ist (zum Beispiel Klettern oder Felsen abbauen)</div>
-        <div><span class="key" data-bind="eat">F</span> essen</div>
-        <div><span class="key" data-bind="drink">R</span> trinken / Trinkgefäß füllen</div>
-        <div><span class="key" data-bind="torch">T</span> hergestellte Fackel anzünden / löschen (verbraucht 1 Fackel, brennt fünf Minuten; Fackeln aus 1 Birkenkleber + 1 Holz = 2 Stück, Taste B, Versorgung)</div>
-        <div><span class="key" data-bind="rest">X</span> hinsetzen / aufstehen</div>
-        <div><span class="key" data-bind="interact">E</span> an Matte oder Bett = schlafen, auch am Tag; im Dialog „Wie lange möchtest du schlafen?“ Dauer wählen (Zahlentaste oder Klicken, Esc bricht ab)</div>
+        <div class="wide" data-text="page.gatherFellDigOpen"></div>
+        <div class="wide" data-text="page.shoreFishingRodCast"></div>
+        <div class="wide" data-text="page.trunkGroundFelledBlown"></div>
+        <div class="wide" data-text="page.hammer3StonesStone"></div>
+        <div class="wide" data-text="page.holdBow7Spear"></div>
+        <div class="wide" data-text="page.sickle9CutReeds"></div>
+        <div data-text="page.veryLargeAncientGiant"></div>
+        <div data-text="page.optionsMenuWhenMore"></div>
+        <div data-text="page.eat2"></div>
+        <div data-text="page.drinkFillDrinkingVessel"></div>
+        <div data-text="page.lightPutOutCrafted"></div>
+        <div data-text="page.sitDownStandUp"></div>
+        <div data-text="page.matBedSleepEven"></div>
       </div>
-      </section><section class="helpGroup"><h3 class="helpHeading">Menüs und Karte</h3>
+      </section><section class="helpGroup"><h3 class="helpHeading" data-text="page.menusMap"></h3>
       <div class="controls">
-        <div><span class="key" data-bind="inventory">I</span> Inventar öffnen / schließen, mit Reitern: Alle, Nahrung, Materialien, Werkzeuge, Baustoffe, Sonstiges. Seltene Funde erscheinen erst, wenn du sie zum ersten Mal gefunden hast</div>
-        <div><span class="key" data-bind="build">B</span> bauen &amp; herstellen (oder Symbol links); Zahlentasten 1–7 bauen im Menü</div>
-        <div><span class="key" data-bind="toolCycle">Q</span> Hacke wählen: mit <span class="key" data-bind="interact">E</span> ein Feld umackern, nochmal <span class="key" data-bind="interact">E</span> sät ein Korn; <span class="key" data-bind="toolCycle">Q</span> Sense wählen: reifes Getreide ernten und hohes Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
-        <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key" data-bind="interact">E</span> setzt das Teil, <span class="key" data-bind="drink">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key" data-bind="interact">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
-        <div><span class="key" data-bind="logbook">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
-        <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Nur mit Debug-Modus (Einstellungen) bringt dich zum Testen <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Dann steht oben links auch das Feld „Ort“, in dem du mit zwei Zahlen wie 979 / −183 direkt dorthin springst, an der Maus stehen die Koordinaten des Ortes darunter, und alle findbaren Orte und Ruinen stehen auf der Karte, die noch nicht entdeckten rot geschrieben und mit Zettel samt Koordinaten</div>
-        <div class="wide"><span class="key">Umschalt + P</span> Leistungsanzeige ein / aus, <span class="key">P</span> misst dann, was am meisten Zeit kostet</div>
-        <div><span class="key">?</span> diese Hilfe öffnen / schließen</div>
-        <div><span class="key">⚙</span> Einstellungen oben rechts: Grafikqualität, Debug-Modus, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)</div>
-        <div><span class="key">Esc</span> offenes Menü schließen</div>
+        <div data-text="page.openCloseInventoryTabs"></div>
+        <div data-text="page.buildCraftIconLeft"></div>
+        <div data-text="page.chooseHoeTillsField"></div>
+        <div data-text="page.hammerChoosePartsPlaces"></div>
+        <div data-text="page.openCloseLogbookTasks"></div>
+        <div class="wide" data-text="page.enlargeCloseIslandMap"></div>
+        <div class="wide" data-text="page.performanceDisplayOffThen"></div>
+        <div data-text="page.openCloseHelp"></div>
+        <div data-text="page.settingsTopRightGraphics"></div>
+        <div data-text="page.closeOpenMenu"></div>
       </div>
-      </section><section class="helpGroup"><h3 class="helpHeading">Touch-Steuerung</h3>
+      </section><section class="helpGroup"><h3 class="helpHeading" data-text="page.touchControls"></h3>
       <div class="controls">
-        <div><span class="key">Joystick</span> links unten = umhergehen</div>
-        <div><span class="key">Wischen</span> auf dem Bild = umsehen</div>
-        <div><span class="key">Werkzeuggürtel</span> unten antippen = Hand / Werkzeug wählen; im Wasser wird das Werkzeug weggesteckt und an Land wieder ausgerüstet</div>
-        <div><span class="key">Hammer</span> zweimal antippen = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts</div>
-        <div><span class="key">Symbole links</span> bauen, Inventar, Logbuch (Aufgaben, Entdeckungen, Notizen)</div>
-        <div class="wide"><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, Fackel, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, an einem Apfelbaum schüttelt sie unten den Stamm und erntet oben alle übrigen Äpfel, „Hinunterrutschen“ steigt bewusst ab</div>
-        <div class="wide"><span class="key">Karte</span> antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, nur mit Debug-Modus (Einstellungen) bringt dich „Zum Kreuz“ zum Testen direkt dorthin, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg</div>
-        <div><span class="key">?</span> oben rechts = diese Hilfe, das Zahnrad daneben öffnet die Einstellungen (Grafik, Tasten, Neu starten, Spiel beenden)</div>
+        <div data-text="page.bottomLeftWalkAround"></div>
+        <div data-text="page.acrossScreenLookAround"></div>
+        <div data-text="page.tapBottomChooseHand"></div>
+        <div data-text="page.tapTwiceChooseParts"></div>
+        <div data-text="page.buildInventoryLogbookTasks"></div>
+        <div class="wide" data-text="page.rightActionAlsoCast"></div>
+        <div class="wide" data-text="page.tapViewLargeTapping"></div>
+        <div data-text="page.topRightHelpGear"></div>
       </div>
-      </section><section class="helpGroup"><h3 class="helpHeading">Gut zu wissen</h3>
+      </section><section class="helpGroup"><h3 class="helpHeading" data-text="page.goodKnow"></h3>
       <ul class="helpNotes">
-<li>Zum Testen startest du mit allen Werkzeugen am Gürtel (Axt, Schaufel, Hammer, Angel, Messer, Säge, Bogen, Speer, Sichel, Handschaufel, Machete, Bandsäge, Hacke und Sense), einem gefüllten Trinkgefäß und je 5 Stück von den bekannten Gegenständen im Inventar — seltene Bonusmaterialien, Fleisch, Ziegel, Holzkohle, Barren und Metallteile musst du erst finden beziehungsweise herstellen, sie sind vorher im Inventar gar nicht zu sehen. Fälle Bäume für Holz und zerlege den liegenden Stamm danach mit Säge oder Axt in Stücke.</li>
-        <li>Achte auf Hunger, Durst und Ausdauer: Trinke an Flüssen, Seen, Brunnen und Wasserlöchern, ruhe dich aus und setze dich zum Erholen hin.</li>
-        <li>Birken mit weißer Rinde wachsen in Hainen an feuchten Waldrändern: Mit einem Messer (1 Holz, 1 Stein) schneidest du Birkenrinde, Lehm findest du beim Graben in feuchter Erde nahe am Wasser, daraus formst du ein Tongefäß und schmilzt am Lagerfeuer Birkenkleber aus.</li>
-        <li>Einen Schmelzofen baust du aus 10 Stein und 2 Lehm (Hammer nötig, Taste B, Versorgung). Darin brennst du mit E Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle (ergibt 2, mit Holzkohle 3) — Baustoff für Fundamente und Wände aus Stein bei den Bauteilen. Der Ofen glüht beim Brennen und bleibt eine Weile heiß.</li>
-        <li>In der Köhlerei (8 Holz, 4 Stein, 2 Lehm) verkohlt Holz langsam zu Holzkohle — der Meiler raucht dabei. In der Schmiede (8 Stein, 6 Holz, 4 Lehm) schmilzt du mit Holzkohle oder Kohle Eisenerz und Kupfererz zu Barren und schmiedest am Amboss Metallteile für Türen, Böden und Treppen aus Stein. Holz allein wird zum Schmelzen nicht heiß genug.</li>
-        <li>Einen Räucherofen baust du aus 6 Stein, 6 Holz und 3 Lehm (Hammer nötig, Taste B, Versorgung). In seiner Räucherkammer hängst du mit E je 2 rohe Fische, 2-mal rohes Fleisch oder 2 rohe Krebse über 1 Holz oder 1 Holzkohle in den Rauch — bleib in der Nähe, bis es fertig ist. Geräuchertes macht deutlich satter als Rohes und lässt sich im Schrank als Vorrat einlagern. Beim Räuchern steigt Rauch aus dem Schornstein und die Feuerstelle glüht.</li>
-        <li>Eine Fischreuse flechtest du aus 4 Ästen und 4 Schilf (Taste B, Versorgung) und legst sie im Flachwasser von Meer, Fluss oder See aus — im Inventar oder mit leerer Hand und E, wenn du aufs Wasser schaust. Sie fängt von selbst Fische und im Meer auch Krebse, am besten dort, wo du Fische siehst; Schwimmer und Stange markieren die Stelle, auch auf der Karte. Mit E leerst du sie, mit G reparierst du das Geflecht (2 Schilf, 1 Ast) oder packst sie wieder ein. Nach einigen Leerungen ist sie abgenutzt und fängt nichts mehr, bis du sie reparierst.</li>
-        <li>Eine Salzsiedepfanne baust du aus 6 Stein, 4 Lehm und 2 Holz (Hammer nötig, Taste B, Versorgung) — nahe am Meer, denn gesiedet wird Meerwasser: Mit E kochst du es über 1 Holz oder 1 Holzkohle zu 2 Salz ein, bleib in der Nähe, bis es fertig ist. Mit 1 Salz salzt du 2 Fische oder 2-mal rohes Fleisch; gesalzen macht es deutlich satter als roh und hält als Vorrat im Schrank, macht aber durstig.</li>
-        <li>Aus 3 Körnern mahlst du Mehl (Taste B, Versorgung); am Lagerfeuer backst du aus 2 Mehl ein Brot — bleib in der Nähe, bis es fertig ist. Brot macht richtig satt und lässt sich im Schrank als Vorrat einlagern.</li>
-        <li>Palmen wachsen nur am Strand, Kokosnüsse liegen direkt unter ihnen. Schwammerl wachsen nur im dichten Wald — der rote Fliegenpilz ist giftig!</li>
-        <li>Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling. Die Jahreszeit steht oben neben dem Tag. Im späten Frühling, im Sommer und im frühen Herbst sind die Nächte warm und tun dir nichts; sonst brauchst du nachts ein Lagerfeuer oder ein Dach. Es regnet eher selten, im Herbst liegt oft Nebel, im Winter regnet es am meisten — Schnee fällt nur oben am Berggipfel.</li>
-        <li>Dein Spielstand wird automatisch gespeichert.</li>
-        <li><b>Multiplayer:</b> Deinen Namen gibst du im Startmenü ein; er wird auf diesem Gerät gespeichert und steht im Multiplayer über deinem Kopf, damit dich die anderen erkennen — im Einzelspieler wird er nicht angezeigt. Jeder Spieler bekommt außerdem eine eigene Kleidungsfarbe, die alle gleich sehen. Über „Multiplayer“ oben rechts hostest du ein Spiel und bekommst einen Raumcode (z. B. INSEL-7K3P), den du deinen Mitspielern gibst — sie treten mit dem Code bei, bis zu 4 Spieler. Die Verbindung läuft direkt zwischen den Browsern (WebRTC), ohne eigenen Server. Die Welt des Gastgebers gilt für alle; als Gast wird dein eigener Spielstand nicht überschrieben. Gefällte Bäume, gesammelte Sachen und Gebautes sehen alle. Im Multiplayer-Dialog kannst du auch chatten. Schließt der Gastgeber das Spiel, endet die Runde für alle.</li>
+<li data-text="page.testingStartAllTools"></li>
+        <li data-text="page.watchHungerThirstStamina"></li>
+        <li data-text="page.birchesWhiteBarkGrow"></li>
+        <li data-text="page.buildFurnace10Stone"></li>
+        <li data-text="page.charcoalKiln8Wood"></li>
+        <li data-text="page.buildSmokehouse6Stone"></li>
+        <li data-text="page.weaveFishTrap4"></li>
+        <li data-text="page.buildSaltPan6"></li>
+        <li data-text="page.grind3GrainInto"></li>
+        <li data-text="page.palmsOnlyGrowBeach"></li>
+        <li data-text="page.springSummerFallWinter"></li>
+        <li data-text="page.gameSavedAutomatically"></li>
+        <li data-text="page.multiplayerEnterNameStart"></li>
       </ul></section>
     </div>
   </div>
@@ -974,49 +974,58 @@
 
 
 <div id="settingsOverlay">
-  <div id="settingsPanel" class="dlg sheet" role="dialog" aria-modal="true" aria-label="Einstellungen">
-    <div class="dlgHead"><h2>Einstellungen</h2>
-      <button class="dlgClose" id="btnSettingsClose" type="button" aria-label="Einstellungen schließen">✕</button></div>
+  <div id="settingsPanel" class="dlg sheet" role="dialog" aria-modal="true" data-text-label="page.settings">
+    <div class="dlgHead"><h2 data-text="page.settings"></h2>
+      <button class="dlgClose" id="btnSettingsClose" type="button" data-text-label="page.closeSettings">✕</button></div>
     <div class="dlgBody">
+      <section class="setGroup" aria-labelledby="setLanguageHead">
+        <h3 class="setHeading" id="setLanguageHead" data-text="page.language"></h3>
+        <div class="qualityRow" id="languageRow" role="group" data-text-label="page.language">
+          <button type="button" class="qualityBtn" data-language="auto" aria-pressed="true" data-text="page.languageAuto"></button>
+          <button type="button" class="qualityBtn" data-language="de" aria-pressed="false" lang="de">Deutsch</button>
+          <button type="button" class="qualityBtn" data-language="en" aria-pressed="false" lang="en">English</button>
+        </div>
+        <p class="setNote" data-text="page.languageNote"></p>
+      </section>
       <section class="setGroup" aria-labelledby="setGraphicsHead">
-        <h3 class="setHeading" id="setGraphicsHead">Grafik</h3>
-        <p class="setNote">„Automatisch“ passt die Qualität an dein Gerät und die Bildrate an. Eine feste Stufe bleibt, wie du sie wählst; ist sie zu viel für dein Gerät, wird nur die Auflösung etwas kleiner.</p>
-        <div class="qualityRow" id="qualityRow" role="group" aria-label="Grafikqualität">
-          <button type="button" class="qualityBtn" data-quality="auto" aria-pressed="true">Automatisch</button>
-          <button type="button" class="qualityBtn" data-quality="low" aria-pressed="false">Niedrig</button>
-          <button type="button" class="qualityBtn" data-quality="medium" aria-pressed="false">Mittel</button>
-          <button type="button" class="qualityBtn" data-quality="high" aria-pressed="false">Hoch</button>
+        <h3 class="setHeading" id="setGraphicsHead" data-text="page.graphics"></h3>
+        <p class="setNote" data-text="page.automaticAdaptsQualityDevice"></p>
+        <div class="qualityRow" id="qualityRow" role="group" data-text-label="page.graphicsQuality">
+          <button type="button" class="qualityBtn" data-quality="auto" aria-pressed="true" data-text="page.automatic"></button>
+          <button type="button" class="qualityBtn" data-quality="low" aria-pressed="false" data-text="page.low"></button>
+          <button type="button" class="qualityBtn" data-quality="medium" aria-pressed="false" data-text="page.medium"></button>
+          <button type="button" class="qualityBtn" data-quality="high" aria-pressed="false" data-text="page.high"></button>
         </div>
         <p class="setNote" id="qualityNow" aria-live="polite"></p>
-        <div class="qualityRow" id="rendererRow" role="group" aria-label="Grafiktechnik">
+        <div class="qualityRow" id="rendererRow" role="group" data-text-label="page.graphicsTechnology">
           <button type="button" class="qualityBtn" data-renderer="webgl" aria-pressed="true">WebGL</button>
           <button type="button" class="qualityBtn" data-renderer="webgpu" aria-pressed="false">WebGPU</button>
         </div>
         <p class="setNote" id="rendererNote"></p>
       </section>
       <section class="setGroup" aria-labelledby="setDebugHead">
-        <h3 class="setHeading" id="setDebugHead">Debug-Modus</h3>
-        <p class="setNote">Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, alle findbaren Orte und Ruinen stehen auf der Karte (die noch nicht entdeckten rot geschrieben, mit Zettel samt Koordinaten), und <span class="key">F12</span> springt direkt zum roten Kreuz. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers.</p>
-        <div class="qualityRow" id="debugRow" role="group" aria-label="Debug-Modus">
-          <button type="button" class="qualityBtn" data-debug="off" aria-pressed="true">Aus</button>
-          <button type="button" class="qualityBtn" data-debug="on" aria-pressed="false">Ein</button>
+        <h3 class="setHeading" id="setDebugHead" data-text="page.debugMode"></h3>
+        <p class="setNote" data-text="page.testingOnlyDebugMode"></p>
+        <div class="qualityRow" id="debugRow" role="group" data-text-label="page.debugMode">
+          <button type="button" class="qualityBtn" data-debug="off" aria-pressed="true" data-text="page.off"></button>
+          <button type="button" class="qualityBtn" data-debug="on" aria-pressed="false" data-text="page.on"></button>
         </div>
       </section>
       <section class="setGroup" aria-labelledby="setKeysHead">
-        <h3 class="setHeading" id="setKeysHead">Tastenbelegung</h3>
-        <p class="setNote">Tippe auf eine Taste und drücke dann die neue. Ist sie schon belegt, tauschen die beiden Aktionen ihre Tasten. Pfeiltasten gehen immer, die Zahlen 0–9 wählen immer Werkzeuge. Esc bricht das Belegen ab.</p>
+        <h3 class="setHeading" id="setKeysHead" data-text="page.keyBindings"></h3>
+        <p class="setNote" data-text="page.tapKeyThenPress"></p>
         <div id="keyBindList"></div>
         <p class="setNote" id="keyBindStatus" aria-live="polite"></p>
-        <button type="button" class="setBtn" id="btnKeysReset">Tasten auf Standard zurücksetzen</button>
+        <button type="button" class="setBtn" id="btnKeysReset" data-text="page.resetKeysDefault"></button>
       </section>
       <section class="setGroup" aria-labelledby="setGameHead">
-        <h3 class="setHeading" id="setGameHead">Spiel</h3>
+        <h3 class="setHeading" id="setGameHead" data-text="page.game"></h3>
         <div class="setActions">
-          <button type="button" class="setBtn" id="btnSettingsHelp">Hilfe und Steuerung</button>
-          <button type="button" class="setBtn danger" id="btnRestart">↻ Neu starten</button>
-          <button type="button" class="setBtn" id="btnQuit">Spiel beenden</button>
+          <button type="button" class="setBtn" id="btnSettingsHelp" data-text="page.helpControls2"></button>
+          <button type="button" class="setBtn danger" id="btnRestart" data-text="page.restart"></button>
+          <button type="button" class="setBtn" id="btnQuit" data-text="page.quitGame"></button>
         </div>
-        <p class="setNote" id="quitNote">„Spiel beenden“ speichert zuerst und bringt dich zurück ins Startmenü. Neu starten löscht den Spielstand und fragt vorher nach.</p>
+        <p class="setNote" id="quitNote" data-text="page.quitGameSavesFirst"></p>
       </section>
     </div>
   </div>
@@ -1024,70 +1033,73 @@
 
 <div class="overlay" id="endOverlay">
   <div class="card sheet"><div class="cardBody">
-    <div class="kicker" id="endKicker">Geschafft</div>
-    <h1 id="endTitle">Du hast es <span class="accent">geschafft!</span></h1>
+    <div class="kicker" id="endKicker" data-text="page.made"></div>
+    <h1 id="endTitle" data-text="page.made2"></h1>
     <p class="story" id="endStory"></p>
     <div class="stats" id="endStats"></div>
-    <button class="bigbtn" id="btnContinue" type="button" hidden>Weiter spielen</button>
-    <button class="bigbtn ghost" id="btnAgain" type="button">Neu anfangen</button>
+    <button class="bigbtn" id="btnContinue" type="button" hidden data-text="page.continue2"></button>
+    <button class="bigbtn ghost" id="btnAgain" type="button" data-text="page.startOver"></button>
   </div></div>
 </div>
 
 
 <div class="overlay" id="restartOverlay" role="dialog" aria-modal="true" aria-labelledby="restartTitle">
   <div class="card sheet"><div class="cardBody">
-    <div class="kicker">Neu starten</div>
-    <h1 id="restartTitle">Wirklich <span class="accent">neu starten?</span></h1>
-    <p class="story">Dein aktueller Spielstand wird gelöscht und du beginnst wieder am Startstrand. Abbrechen lässt dein Spiel unverändert.</p>
+    <div class="kicker" data-text="page.restart2"></div>
+    <h1 id="restartTitle" data-text="page.reallyRestart"></h1>
+    <p class="story" data-text="page.currentSavedGameWill"></p>
     <div class="restartActions">
-      <button class="bigbtn ghost" id="btnRestartCancel" type="button" style="margin-left:0">Abbrechen</button>
-      <button class="bigbtn" id="btnRestartConfirm" type="button">Ja, neu starten</button>
+      <button class="bigbtn ghost" id="btnRestartCancel" type="button" style="margin-left:0" data-text="page.cancel"></button>
+      <button class="bigbtn" id="btnRestartConfirm" type="button" data-text="page.yesRestart"></button>
     </div>
   </div></div>
 </div>
 
 <div class="overlay" id="mpOverlay" role="dialog" aria-modal="true" aria-labelledby="mpTitle">
   <div class="card sheet"><div class="cardBody">
-    <div class="kicker">Zusammen spielen</div>
+    <div class="kicker" data-text="page.playTogether"></div>
     <h2 id="mpTitle">Multiplayer</h2>
-    <p class="mpIntro">Einer startet das Spiel und gibt den Raumcode weiter, die anderen treten damit bei — bis zu 4 Spieler auf derselben Insel. Die Verbindung läuft direkt zwischen euren Browsern, ganz ohne eigenen Server. Der Gastgeber bestimmt Welt, Zeit und Wetter; sein Spielstand bleibt der gemeinsame. Als Gast bleibt dein eigener Spielstand unangetastet.</p>
+    <p class="mpIntro" data-text="page.onePlayerStartsGame"></p>
     <div class="mpRow">
-      <label for="mpNameInput">Dein Name:</label>
-      <input class="mpInput" id="mpNameInput" type="text" maxlength="16" placeholder="z. B. Matthias" autocomplete="off">
+      <label for="mpNameInput" data-text="page.name"></label>
+      <input class="mpInput" id="mpNameInput" type="text" maxlength="16" data-text-placeholder="page.matthias" autocomplete="off">
     </div>
     <div id="mpSetup">
       <div class="mpRow">
-        <button class="mpBtn" id="btnMpHost" type="button">Spiel hosten</button>
-        <span class="setNote">Du bekommst einen Raumcode für deine Mitspieler.</span>
+        <button class="mpBtn" id="btnMpHost" type="button" data-text="page.hostGame"></button>
+        <span class="setNote" data-text="page.getRoomCodeFellow"></span>
       </div>
       <div class="mpRow">
-        <input class="mpInput" id="mpCodeInput" type="text" maxlength="12" placeholder="Raumcode, z. B. INSEL-7K3P" autocomplete="off" autocapitalize="characters">
-        <button class="mpBtn ghost" id="btnMpJoin" type="button">Beitreten</button>
+        <input class="mpInput" id="mpCodeInput" type="text" maxlength="12" data-text-placeholder="page.roomCodeInsel7" autocomplete="off" autocapitalize="characters">
+        <button class="mpBtn ghost" id="btnMpJoin" type="button" data-text="page.join"></button>
       </div>
     </div>
     <div id="mpCodeBox">
-      <div class="mpCodeLabel">Dein Raumcode</div>
+      <div class="mpCodeLabel" data-text="page.roomCode"></div>
       <div id="mpCode">INSEL-····</div>
-      <button class="mpBtn ghost" id="btnMpCopy" type="button">Code kopieren</button>
+      <button class="mpBtn ghost" id="btnMpCopy" type="button" data-text="page.copyCode"></button>
     </div>
     <div id="mpStatus" aria-live="polite"></div>
     <ul id="mpPlayers"></ul>
     <div id="mpChatLog" aria-live="polite"></div>
     <div class="mpRow" id="mpChatRow">
-      <input class="mpInput" id="mpChatInput" type="text" maxlength="160" placeholder="Nachricht an alle …" autocomplete="off">
-      <button class="mpBtn ghost" id="btnMpChatSend" type="button">Senden</button>
+      <input class="mpInput" id="mpChatInput" type="text" maxlength="160" data-text-placeholder="page.messageEveryone" autocomplete="off">
+      <button class="mpBtn ghost" id="btnMpChatSend" type="button" data-text="page.send"></button>
     </div>
     <div class="mpRow" style="justify-content:space-between">
-      <button class="mpBtn ghost" id="btnMpLeave" type="button" hidden>Verbindung trennen</button>
-      <button class="mpBtn" id="btnMpClose" type="button">Schließen</button>
+      <button class="mpBtn ghost" id="btnMpLeave" type="button" hidden data-text="page.disconnect"></button>
+      <button class="mpBtn" id="btnMpClose" type="button" data-text="page.close"></button>
     </div>
   </div></div>
 </div>
 
-<button id="updateNotice" type="button" hidden>Neue Version — <b>neu laden</b></button>
+<button id="updateNotice" type="button" hidden data-text="page.newVersionReload"></button>
 <div id="fade"></div>
 <div id="errBox"></div>
 
+<script src="assets/js/texts.js"></script>
+<script>document.write('<script src="assets/js/lang/' + InselAdventure.Texts.language + '.js"><\/script>');</script>
+<script>InselAdventure.Texts.fillPage(document);</script>
 <script src="assets/js/build-info.js"></script>
 <script src="assets/js/build-notice.js"></script>
 <script src="assets/js/changelog.js"></script>
@@ -1098,7 +1110,6 @@
 <script src="assets/js/data/tools.js"></script>
 <script src="assets/js/data/recipes.js"></script>
 <script src="assets/js/data/buildings.js"></script>
-<script src="assets/js/lang/de.js"></script>
 <script src="assets/js/catalogs.js"></script>
 <script src="assets/js/core.js"></script>
 <script src="assets/js/photo-textures.js"></script>

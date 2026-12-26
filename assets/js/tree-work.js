@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -22,7 +23,7 @@
       if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid || S.swimming || !(S.inv.sleepMat > 0)) return;
       var spot = floorSpot("mat") || { x: S.px + Math.sin(S.face) * 2.1, z: S.pz + Math.cos(S.face) * 2.1 };
       if (!spotValid(spot, "mat")) {
-        toast("Hier ist kein Platz für die Matte — suche dir eine freie, ebene Stelle an Land.");
+        toast(phrase("treeWork.noRoomMatFind"));
         sfx.denied();
         return;
       }
@@ -31,7 +32,7 @@
       clearForMat(spot);
       home.buildMat(spot.x, spot.z, spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z), spot.y);
       sfx.build();
-      toast("Matte ausgerollt. Hier kannst du schlafen.");
+      toast(phrase("treeWork.matRolledOutCan"));
       refreshHUD();
       game.saving.saveGame("action");
     }
@@ -47,29 +48,29 @@
         S.inv.sleepMat = (S.inv.sleepMat || 0) + 1;
         bumpChip("sleepMat");
         sfx.pickup();
-        toast("Matte eingerollt und eingepackt. Auslegen im Inventar (Taste I).");
+        toast(phrase("treeWork.matRolledUpPacked"));
         refreshHUD();
         game.saving.saveGame("action");
       });
     }
     function takeMatChoice(m) {
-      return { icon: ICONS.sleepMat, title: "Matte einrollen", desc: "Nimmt die Matte ins Inventar. Du kannst sie woanders wieder auslegen.", enabled: true, run: function () { takeMat(m); } };
+      return { icon: ICONS.sleepMat, title: phrase("treeWork.rollUpMat"), desc: phrase("treeWork.putsMatInventoryCan"), enabled: true, run: function () { takeMat(m); } };
     }
     /** Cut one strip of bark from a living birch with the knife. */
     function cutBark(tree) {
       if (!tree || tree.felled || !isBirch(tree)) return;
       if (!S.tools.knife) {
-        toast("Für Birkenrinde brauchst du ein Messer (1 Holz, 1 Stein — Taste B).");
+        toast(phrase("treeWork.needKnifeBirchBark"));
         sfx.denied();
         return;
       }
       if (S.stamina < 3) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("treeWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
       if (felling.barkStripsLeft(tree) < 1) {
-        toast(tree.label + " ist schon abgeschält — die Rinde wächst in wenigen Tagen nach.");
+        toast(phrase("treeWork.labelAlreadyStrippedBark", { label: tree.label }));
         sfx.denied();
         return;
       }
@@ -91,20 +92,14 @@
         noiseBurst(0.16, 2400, 0.16);
         chipBurst(tree.x, groundH(tree.x, tree.z) + 1.3, tree.z, 0xf4efe2, 10, 1.4, 1.2);
         felling.refreshBarkPatch(key);
-        toast("+1 Birkenrinde" + (result.left > 0
-          ? " — an dieser Birke geht noch " + result.left +
-            (result.left === 1 ? " Streifen." : " Streifen.")
-          : " — diese Birke ist jetzt abgeschält, die Rinde wächst nach."));
+        toast((result.left > 0 ? phrase("treeWork.n1BirchBarkBirch", { left: result.left }) : phrase("treeWork.n1BirchBarkBirchStripped")));
         refreshHUD();
         game.saving.saveGame("action");
       });
     }
     function isGiantTree(tree) { return InselAdventure.GiantTreeRules.isGiant(tree); }
     function giantReject(tree) {
-      toast(tree.label + " ist ein uralter Riese — der Stamm ist viel zu dick " +
-        "für Axt, normale Säge oder Machete. Nur die Bandsäge kommt da durch " +
-        "(Taste Q durchwechseln oder Inventar; herstellen aus 3 Holz, 2 Ästen " +
-        "und 2 Eisenerz, Taste B).");
+      toast(phrase("treeWork.labelAncientGiantTrunk", { label: tree.label }));
       sfx.denied();
     }
     /** Visible saw notch in a giant trunk, deepening with progress. */
@@ -141,7 +136,7 @@
       if (!tree || tree.felled) return;
       if (tree.streamed) { chopStreamedTree(tree); return; }
       if (S.stamina < 4) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("treeWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
@@ -162,7 +157,7 @@
     function bandsawTree(tree) {
       if (!S.tools.bandsaw) { giantReject(tree); return; }
       if (S.stamina < 8) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("treeWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
@@ -187,15 +182,12 @@
             felling.layFelledTree(tree, dir, true);
             chipBurst(tree.x, gy + tree.height * 0.5, tree.z, 0x5da24e, 24, 5, 1.5);
             sfx.fell();
-            toast(tree.label + " fällt! Der Riesenstamm liegt — zerlege ihn " +
-              "Stück für Stück, mit der Bandsäge gibt es am meisten Holz.");
-            recordDiscovery("milestone", "giant", "Riesenbaum mit der Bandsäge gefällt");
+            toast(phrase("treeWork.labelFallingGiantTrunk", { label: tree.label }));
+            recordDiscovery("milestone", "giant", phrase("logbook.milestones.giant"));
             refreshHUD();
             game.saving.saveGame("action");
           } else {
-            toast("Die Bandsäge frisst sich durch den Riesenstamm — noch " +
-              Math.max(1, Math.ceil(tree.hp / InselAdventure.GiantTreeRules.BANDSAW_DAMAGE)) +
-              " Durchgänge.");
+            toast(phrase("treeWork.bandSawEatsWay", { blows: Math.max(1, Math.ceil(tree.hp / InselAdventure.GiantTreeRules.BANDSAW_DAMAGE)) }));
           }
           return;
         }
@@ -205,21 +197,17 @@
         if (tree.hp <= 0) {
           clearGiantNotch(tree);
           felling.fellTree(tree, false);
-          toast(tree.label + " fällt! Der Riesenstamm liegt — zerlege ihn " +
-            "Stück für Stück, mit der Bandsäge gibt es am meisten Holz.");
-          recordDiscovery("milestone", "giant", "Riesenbaum mit der Bandsäge gefällt");
+          toast(phrase("treeWork.labelFallingGiantTrunk", { label: tree.label }));
+          recordDiscovery("milestone", "giant", phrase("logbook.milestones.giant"));
         } else {
           refreshGiantNotch(tree);
-          toast("Die Bandsäge frisst sich durch den Riesenstamm — die Kerbe " +
-            "wird tiefer, noch " +
-            Math.max(1, Math.ceil(tree.hp / InselAdventure.GiantTreeRules.BANDSAW_DAMAGE)) +
-            " Durchgänge.");
+          toast(phrase("treeWork.bandSawEatsWayThrough", { blows: Math.max(1, Math.ceil(tree.hp / InselAdventure.GiantTreeRules.BANDSAW_DAMAGE)) }));
         }
       });
     }
     function chopStreamedTree(tree) {
       if (S.stamina < 4) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("treeWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }

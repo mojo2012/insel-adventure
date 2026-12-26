@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   /* Metres from the middle. stand: clear of it, to the side; foot: the same past its foot end;
      seat: where the feet are while sitting on the edge; seatZ: how far down from the middle. */
@@ -218,18 +219,18 @@
     function toggleRest() {
       if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid) return;
       if (S.resting) { standUp(); return; }
-      if (S.swimming) { toast("Im Wasser kannst du dich nicht hinsetzen."); return; }
+      if (S.swimming) { toast(phrase("resting.cantSitDownWater")); return; }
       if (!S.grounded) return;
       var spot = nearestSleepSpot();
       if (!isBed(spot) && groundSlope(S.px, S.pz) > 0.9 && !parts.deckAt(S.px, S.pz, S.py)) {
-        toast("Hier ist es zu steil zum Hinsetzen. Suche dir einen flacheren Platz.");
+        toast(phrase("resting.tooSteepSitDown"));
         sfx.denied();
         return;
       }
       sitDownAt(spot);
-      toast(S.restingOn === "bed" ? "Du sitzt auf dem Bett und erholst dich schnell."
-        : S.restingOn === "mat" ? "Du sitzt auf der Matte und erholst dich."
-        : "Du setzt dich hin und ruhst dich aus. Aufstehen mit Taste X.");
+      toast(S.restingOn === "bed" ? phrase("resting.sittingBedRecoveringQuickly")
+        : S.restingOn === "mat" ? phrase("resting.sittingMatRecovering")
+        : phrase("resting.sitDownRestGet"));
     }
     function standUp() {
       if (S.restingOn === "cart") { game.mineCart.leave(); return; }

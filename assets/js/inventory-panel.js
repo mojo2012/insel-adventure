@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -115,20 +116,19 @@
     var handSlot = null;
     function toolKey(type) {
       var idx = TOOL_ORDER.indexOf(type);
-      return idx < 9 ? "Taste " + (idx + 1) : "Taste Q (durchwechseln) oder Inventar";
+      return idx < 9 ? phrase("inventoryPanel.keyIdx", { idx: idx + 1 }) : phrase("inventoryPanel.keySwitchThroughInventory");
     }
     function toolTip(type) {
       if (type === "hand") {
-        return { title: "Hand · Taste 0", text: "Ohne Werkzeug: sammeln, pflücken und alles anfassen." +
-          (S.tools.equipped === "hand" ? " Gerade in der Hand." : " Antippen, um das Werkzeug wegzustecken.") };
+        return { title: phrase("inventoryPanel.handKey0"), text: InselAdventure.sentences(phrase("inventoryPanel.withoutToolGatherPick"), S.tools.equipped === "hand" ? phrase("inventoryPanel.handRightNow") : phrase("inventoryPanel.tapPutToolAway")) };
       }
       var tool = TOOLS[type];
-      var status = !S.tools[type] && storedTool(type) ? " Liegt im Schrank oder in einer Truhe — dort entnehmen, dann ist es wieder am Gürtel."
-        : !S.tools[type] ? " Noch nicht hergestellt: " + costText(tool.cost) + "."
-        : S.tools.equipped === type ? " Gerade in der Hand."
-        : S.tools.stowed === type ? " Im Wasser weggesteckt, an Land wieder in der Hand."
-        : " Antippen zum Ausrüsten.";
-      return { title: tool.label + " · " + toolKey(type), text: tool.desc + "." + status };
+      var status = !S.tools[type] && storedTool(type) ? phrase("inventoryPanel.cabinetChestTakeOut")
+        : !S.tools[type] ? phrase("inventoryPanel.notMadeYetCost", { cost: costText(tool.cost) })
+        : S.tools.equipped === type ? phrase("inventoryPanel.handRightNow")
+        : S.tools.stowed === type ? phrase("inventoryPanel.putAwayWaterBack")
+        : phrase("inventoryPanel.tapEquip");
+      return { title: tool.label + " · " + toolKey(type), text: InselAdventure.sentences(tool.desc + ".", status) };
     }
     /** How many of this tool lie in a cabinet or chest. */
     function storedTool(type) {
@@ -179,8 +179,7 @@
           if (S.tools[type]) game.building.takeTool(type);
           else {
             game.buildMenu.openBuildTab("tools");
-            game.hud.toast(TOOLS[type].label + " hast du noch nicht — stelle das Werkzeug im Bau-Menü her (" +
-              costText(TOOLS[type].cost) + ").");
+            game.hud.toast(phrase("inventoryPanel.labelDontHaveYet", { label: TOOLS[type].label, cost: costText(TOOLS[type].cost) }));
           }
         });
         belt.appendChild(b);
@@ -191,7 +190,7 @@
       if (handSlot) {
         handSlot.classList.toggle("equipped", S.tools.equipped === "hand");
         var hand = toolTip("hand");
-        handSlot.title = hand.title + " — " + hand.text;
+        handSlot.title = phrase("inventoryPanel.titleText", { title: hand.title, text: hand.text });
         handSlot.setAttribute("aria-label", handSlot.title);
       }
       TOOL_ORDER.forEach(function (type) {
@@ -202,7 +201,7 @@
         /* Stored away: off the belt, so no slot for it there. */
         el.style.display = !S.tools[type] && storedTool(type) ? "none" : "";
         var tip = toolTip(type);
-        el.title = tip.title + " — " + tip.text;
+        el.title = phrase("inventoryPanel.titleText", { title: tip.title, text: tip.text });
         el.setAttribute("aria-label", el.title);
         if (S.tools.equipped === type && el.scrollIntoView) {
           el.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -234,9 +233,8 @@
     function discoverItem(type) {
       if (!InselAdventure.ItemCatalog.discover(knownItems(), type)) return false;
       game.logbook.recordDiscovery("find", "item-" + type,
-        ITEMS[type].label + " entdeckt");
-      game.hud.toast("Neu entdeckt: " + ITEMS[type].label +
-        "! Ab jetzt im Inventar (Taste I) und im Logbuch eingetragen.");
+        phrase("logbook.itemFound", { item: ITEMS[type].label }));
+      game.hud.toast(phrase("inventoryPanel.newDiscoveryLabelNow", { label: ITEMS[type].label }));
       sfx.fanfare();
       return true;
     }
@@ -245,8 +243,7 @@
       S.inv[type] = (S.inv[type] || 0) + 1;
       var isNew = discoverItem(type);
       if (!isNew) {
-        game.hud.toast("Seltener Fund: +1 " + ITEMS[type].label +
-          " (" + S.inv[type] + " dabei).");
+        game.hud.toast(phrase("inventoryPanel.rareFind1Label", { label: ITEMS[type].label, inv: S.inv[type] }));
       }
       game.hud.bumpChip(type);
     }
@@ -268,20 +265,20 @@
       if (spot && !spot.surface.gear && game.climbing.ladderPlace(tree, spot.surface.trunk)) { game.climbing.leanLadder(tree, spot.surface.trunk); return; }
       var wall = tree ? null : game.climbing.climbSpot();
       if (!wall || wall.down || wall.surface.ladder || !game.climbing.leanOnRock(wall)) {
-        game.hud.toast("Stell dich dafür vor einen Baum oder eine Felswand, an der noch keine Leiter lehnt."); sfx.denied();
+        game.hud.toast(phrase("inventoryPanel.standFrontTreeRock")); sfx.denied();
       }
     }
     /** { name, count, owned, desc, action: label of the button, run: what it does, null: nothing now }. */
     function invItemInfo(type) {
       if (type === "vessel") {
         return {
-          name: "Trinkgefäß",
+          name: phrase("inventoryPanel.drinkingVessel"),
           count: S.vessel.owned ? S.vessel.water + "/3" : "0",
           owned: S.vessel.owned,
           desc: S.vessel.owned
-            ? "Wasser: " + S.vessel.water + "/3 Schluck. An Fluss, See oder Brunnen füllen, unterwegs daraus trinken (Taste R)."
-            : "Noch nicht gebastelt. Aus 1 Kokosnuss, ganz ohne Werkzeuge.",
-          action: S.vessel.owned ? "Trinken / Füllen" : "Herstellen",
+            ? phrase("inventoryPanel.waterWater3Sips", { water: S.vessel.water })
+            : phrase("inventoryPanel.notMadeYetTakes"),
+          action: S.vessel.owned ? phrase("inventoryPanel.drinkFill") : phrase("inventoryPanel.make"),
           run: S.vessel.owned ? function () { game.drinking.vesselAction(); refreshInventoryPanel(true); } : toBook("supplies")
         };
       }
@@ -292,13 +289,8 @@
         var equipped = owned && S.tools.equipped === type;
         return {
           name: t.label, count: owned ? "1" : String(stored), owned: owned,
-          desc: t.desc + (owned
-            ? (equipped ? " — gerade ausgerüstet."
-              : S.tools.stowed === type ? " — im Wasser weggesteckt, wird an Land wieder ausgerüstet."
-              : " — am Werkzeuggürtel.")
-            : stored ? " — liegt im Schrank oder in einer Truhe und ist nicht am Gürtel. Dort entnehmen, dann hast du es wieder dabei."
-            : " — noch nicht hergestellt. Kosten: " + costText(t.cost) + "."),
-          action: owned ? (equipped ? "Ausgerüstet" : "Ausrüsten") : stored ? "Im Schrank / in der Truhe" : "Herstellen",
+          desc: owned ? equipped ? phrase("inventoryPanel.descEquippedRightNow", { desc: t.desc }) : S.tools.stowed === type ? phrase("inventoryPanel.descPutAwayWater", { desc: t.desc }) : phrase("inventoryPanel.descToolBelt", { desc: t.desc }) : stored ? phrase("inventoryPanel.descCabinetChestNot", { desc: t.desc }) : phrase("inventoryPanel.descNotMadeYet", { desc: t.desc, cost: costText(t.cost) }),
+          action: owned ? (equipped ? phrase("inventoryPanel.equipped") : phrase("inventoryPanel.equip")) : stored ? phrase("inventoryPanel.cabinetChest") : phrase("inventoryPanel.make"),
           run: owned ? !equipped && function () { equipTool(type, true); refreshInventoryPanel(true); } : stored ? null : toBook("tools")
         };
       }
@@ -306,7 +298,7 @@
       return {
         name: item.plural, count: String(S.inv[type] || 0), owned: true,
         desc: InselAdventure.fillText(item.desc, { hunger: item.food && item.food.hunger, yield: InselAdventure.Farm.YIELD }),
-        action: item.food ? "Essen" : craft ? item.makeText : use || item.poisonous ? item.useText : "",
+        action: item.food ? phrase("inventoryPanel.eat") : craft ? item.makeText : use || item.poisonous ? item.useText : "",
         run: item.food ? have && function () { game.gathering.eat(type); refreshInventoryPanel(true); }
           : use ? leaving(use) : craft ? toBook(item.craft) : null
       };
@@ -317,14 +309,14 @@
     var invVitalsShown = "";
     function updateInvVitals() {
       var values = [
-        ["Health", S.health, 30], ["Hunger", S.hunger, 22],
-        ["Thirst", S.thirst, 22], ["Stamina", S.stamina, 20]
+        ["invHealth", S.health, 30], ["invHunger", S.hunger, 22],
+        ["invThirst", S.thirst, 22], ["invStamina", S.stamina, 20]
       ];
       var sig = values.map(function (v) { return Math.round(v[1]); }).join(",");
       if (sig === invVitalsShown) return;
       invVitalsShown = sig;
       values.forEach(function (v) {
-        var fill = $("inv" + v[0] + "Fill"), num = $("inv" + v[0] + "Num"), row = $("inv" + v[0] + "Row");
+        var fill = $(v[0] + "Fill"), num = $(v[0] + "Num"), row = $(v[0] + "Row");
         if (!fill || !num || !row) return;
         fill.style.width = Math.max(0, Math.min(100, v[1])) + "%";
         num.textContent = Math.round(v[1]);

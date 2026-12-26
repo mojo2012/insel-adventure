@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+const { html } = require("./page-source.js");
 const app = require("./app-source.js").appSource;
 
 test("every close button sits in the head row, outside of what scrolls", () => {

@@ -7,6 +7,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -70,7 +71,7 @@
       var start = mpEl("playerNameInput");
       var name = MP.sanitizeName(
         (input && input.value) || (start && start.value) || mpStoredName(),
-        mp.role === "host" ? "Gastgeber" : "Gast");
+        mp.role === "host" ? phrase("multiplayer.host") : phrase("multiplayer.guest"));
       mpSetName(name, true);
       return name;
     }
@@ -103,8 +104,8 @@
       var live = !!mp.role;
       mpEl("btnMultiplayer").classList.toggle("live", live);
       mpEl("btnMultiplayer").textContent = live
-        ? "Multiplayer · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS
-        : "Multiplayer";
+        ? phrase("multiplayer.multiplayerCountMaxPlayers", { count: Object.keys(mp.players).length, MAX_PLAYERS: MP.MAX_PLAYERS })
+        : phrase("multiplayer.multiplayer");
       mpEl("mpSetup").style.display = live ? "none" : "";
       mpEl("mpCodeBox").classList.toggle("show", mp.role === "host" && !!mp.code);
       if (mp.code) mpEl("mpCode").textContent = mp.code;
@@ -123,7 +124,7 @@
           li.appendChild(document.createTextNode(p.name));
           var role = document.createElement("span");
           role.className = "mpRole";
-          role.textContent = p.seat === 0 ? "Gastgeber" : "Gast";
+          role.textContent = p.seat === 0 ? phrase("multiplayer.host") : phrase("multiplayer.guest");
           li.appendChild(role);
           list.appendChild(li);
         });
@@ -131,9 +132,8 @@
       if (live && S.mode === "playing") {
         hud.classList.add("show");
         var head = mp.role === "host"
-          ? "Raum " + mp.code + " · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS + " Spieler"
-          : "Zu Gast bei " + ((mp.players.host || {}).name || "Gastgeber") +
-            " · " + Object.keys(mp.players).length + "/" + MP.MAX_PLAYERS + " Spieler";
+          ? phrase("multiplayer.roomCodeCountMax", { code: mp.code, count: Object.keys(mp.players).length, MAX_PLAYERS: MP.MAX_PLAYERS })
+          : phrase("multiplayer.guestNameCountMax", { name: (mp.players.host || {}).name || phrase("multiplayer.host"), count: Object.keys(mp.players).length, MAX_PLAYERS: MP.MAX_PLAYERS });
         hud.innerHTML = "";
         var title = document.createElement("div"); title.textContent = head;
         hud.appendChild(title);
@@ -173,18 +173,17 @@
     function mpPeerError(err) {
       var type = err && err.type ? err.type : "";
       if (type === "peer-unavailable") {
-        mpStatus("Kein Spiel mit diesem Raumcode gefunden. Läuft das Spiel beim Gastgeber noch, und stimmt der Code?", true);
+        mpStatus(phrase("multiplayer.noGameFoundRoom"), true);
       } else if (type === "unavailable-id") {
-        mpStatus("Dieser Raumcode ist gerade vergeben — ich versuche einen neuen …");
+        mpStatus(phrase("multiplayer.roomCodeAlreadyTaken"));
         return true;   // host retries with a fresh code
       } else if (type === "network" || type === "server-error" ||
                  type === "socket-error" || type === "socket-closed") {
-        mpStatus("Der Vermittlungsdienst ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+        mpStatus(phrase("multiplayer.matchmakingServiceCantReached"), true);
       } else if (type === "browser-incompatible") {
-        mpStatus("Dieser Browser unterstützt keine Peer-to-Peer-Verbindung (WebRTC).", true);
+        mpStatus(phrase("multiplayer.browserDoesNotSupport"), true);
       } else {
-        mpStatus("Verbindung fehlgeschlagen" + (type ? " (" + type + ")" : "") +
-          ". Bitte noch einmal versuchen.", true);
+        mpStatus(type ? phrase("multiplayer.connectionFailedTypePlease", { type }) : phrase("multiplayer.connectionFailedPleaseTry"), true);
       }
       mp.busy = false;
       mpEl("btnMpHost").disabled = false;
@@ -193,7 +192,7 @@
     }
     function mpRequirePeer() {
       if (typeof window.Peer === "function") return true;
-      mpStatus("Die Multiplayer-Bibliothek konnte nicht geladen werden. Bitte die Seite neu laden.", true);
+      mpStatus(phrase("multiplayer.multiplayerLibraryCouldNot"), true);
       return false;
     }
     function mpSend(conn, msg) {
@@ -282,12 +281,12 @@
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.06;
       model.root.add(ring);
-      var sprite = mpNameSprite(name || "Spieler", garment);
+      var sprite = mpNameSprite(name || phrase("multiplayer.player"), garment);
       model.root.add(sprite);
       model.root.visible = false;
       scene.add(model.root);
       remote = {
-        id: id, name: name || "Spieler", seat: seat, tint: garment, root: model.root,
+        id: id, name: name || phrase("multiplayer.player"), seat: seat, tint: garment, root: model.root,
         parts: model.parts, sprite: sprite,
         animation: InselAdventure.PlayerAnimation.create(THREE, model.parts,
           { reducedMotion: reducedMotion }),
@@ -502,7 +501,7 @@
     function mpHost(attempt) {
       if (!mpRequirePeer() || mp.busy) return;
       if (mp.role === "guest") {
-        mpStatus("Du bist gerade Gast in einem Spiel. Trenne zuerst die Verbindung.", true);
+        mpStatus(phrase("multiplayer.currentlyGuestGameDisconnect"), true);
         return;
       }
       if (S.mode === "menu") startGame();
@@ -510,12 +509,12 @@
       mpEl("btnMpHost").disabled = true;
       mpEl("btnMpJoin").disabled = true;
       var code = MP.randomCode();
-      mpStatus("Raum wird geöffnet …");
+      mpStatus(phrase("multiplayer.openingRoom"));
       var peer = new window.Peer(MP.peerIdForCode(code), { debug: 0 });
       mp.peer = peer;
       var openTimer = setTimeout(function () {
         if (mp.role !== "host" && mp.peer === peer) {
-          mpStatus("Der Vermittlungsdienst antwortet nicht. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+          mpStatus(phrase("multiplayer.matchmakingServiceNotResponding"), true);
           mp.busy = false;
           mpEl("btnMpHost").disabled = false;
           mpEl("btnMpJoin").disabled = false;
@@ -529,9 +528,9 @@
         mp.name = mpMyName();
         mp.tint = MP.randomTint();
         mp.players = { host: { name: mp.name, seat: 0, tint: mp.tint } };
-        mpStatus("Du hostest das Spiel. Gib den Raumcode an deine Mitspieler weiter — sie treten über „Multiplayer“ bei.");
-        mpChat("", "Raum " + code + " ist offen. Warte auf Mitspieler …", true);
-        toast("Multiplayer läuft: Raumcode " + code);
+        mpStatus(phrase("multiplayer.hostingGameGiveRoom"));
+        mpChat("", phrase("multiplayer.roomCodeOpenWaiting", { code }), true);
+        toast(phrase("multiplayer.multiplayerRunningRoomCode", { code }));
         mpRefreshUI();
       });
       peer.on("connection", function (conn) { mpHostConnection(conn); });
@@ -546,7 +545,7 @@
       });
       peer.on("disconnected", function () {
         if (mp.role === "host") {
-          mpStatus("Verbindung zum Vermittlungsdienst verloren — neue Mitspieler können gerade nicht beitreten. Ich versuche, mich wieder zu verbinden …", true);
+          mpStatus(phrase("multiplayer.lostConnectionMatchmakingService"), true);
           try { peer.reconnect(); } catch (e) { /* stays offline */ }
         }
       });
@@ -598,8 +597,8 @@
             snapshot: saveGame("snapshot")
           });
           mpBroadcast({ t: "join", id: id, name: msg.name, seat: seat, tint: tint }, id);
-          mpChat("", msg.name + " ist beigetreten.", true);
-          toast(msg.name + " ist deinem Spiel beigetreten.");
+          mpChat("", phrase("multiplayer.nameHasJoined", { name: msg.name }), true);
+          toast(phrase("multiplayer.nameHasJoinedGame", { name: msg.name }));
           mpRefreshUI();
           return;
         }
@@ -629,8 +628,8 @@
         delete mp.players[conn.peer];
         mpRemoveRemote(conn.peer);
         mpBroadcast({ t: "leave", id: conn.peer, name: guest.name, seat: guest.seat });
-        mpChat("", guest.name + " hat das Spiel verlassen.", true);
-        toast(guest.name + " hat das Spiel verlassen.");
+        mpChat("", phrase("multiplayer.nameHasLeftGame", { name: guest.name }), true);
+        toast(phrase("multiplayer.nameHasLeftGame", { name: guest.name }));
         mpRefreshUI();
       });
       conn.on("error", function () { /* close follows */ });
@@ -640,12 +639,12 @@
     function mpJoin(codeInput) {
       if (!mpRequirePeer() || mp.busy) return;
       if (mp.role === "host") {
-        mpStatus("Du hostest gerade ein Spiel. Trenne zuerst die Verbindung.", true);
+        mpStatus(phrase("multiplayer.currentlyHostingGameDisconnect"), true);
         return;
       }
       var code = MP.normalizeCode(codeInput);
       if (!code) {
-        mpStatus("Das ist kein gültiger Raumcode. Er sieht so aus: INSEL-7K3P.", true);
+        mpStatus(phrase("multiplayer.notValidRoomCode"), true);
         return;
       }
       mp.busy = true;
@@ -653,12 +652,12 @@
       mp.hostClosed = false;
       mpEl("btnMpHost").disabled = true;
       mpEl("btnMpJoin").disabled = true;
-      mpStatus("Verbinde mit Raum " + code + " …");
+      mpStatus(phrase("multiplayer.connectingRoomCode", { code }));
       var peer = new window.Peer({ debug: 0 });
       mp.peer = peer;
       var openTimer = setTimeout(function () {
         if (mp.role !== "guest" && mp.peer === peer) {
-          mpStatus("Der Vermittlungsdienst antwortet nicht. Prüfe deine Internetverbindung und versuche es noch einmal.", true);
+          mpStatus(phrase("multiplayer.matchmakingServiceNotResponding"), true);
           mpResetGuest();
         }
       }, 20000);
@@ -669,7 +668,7 @@
         var welcomed = false;
         var timer = setTimeout(function () {
           if (!welcomed) {
-            mpStatus("Der Gastgeber antwortet nicht. Läuft sein Spiel noch? Bitte noch einmal versuchen.", true);
+            mpStatus(phrase("multiplayer.hostNotRespondingTheir"), true);
             mpResetGuest();
           }
         }, 15000);
@@ -682,7 +681,7 @@
           if (!msg) return;
           if (msg.t === "full") {
             clearTimeout(timer);
-            mpStatus("Dieses Spiel ist schon voll (4 Spieler).", true);
+            mpStatus(phrase("multiplayer.gameAlreadyFull4"), true);
             mpResetGuest();
           } else if (msg.t === "welcome") {
             welcomed = true;
@@ -690,7 +689,7 @@
             mpOnWelcome(msg);
           } else if (msg.t === "state") {
             var p = mp.players[msg.id];
-            var remote = mpEnsureRemote(msg.id, p ? p.name : "Spieler",
+            var remote = mpEnsureRemote(msg.id, p ? p.name : phrase("multiplayer.player"),
               p ? p.seat : 1, p ? p.tint : null);
             if (remote) { remote.interp.push(msg.s, performance.now()); remote.lastSeen = performance.now(); }
           } else if (msg.t === "shot") {
@@ -702,19 +701,19 @@
           } else if (msg.t === "join") {
             mp.players[msg.id] = { name: msg.name, seat: msg.seat, tint: msg.tint };
             mpEnsureRemote(msg.id, msg.name, msg.seat, msg.tint);
-            mpChat("", msg.name + " ist beigetreten.", true);
-            toast(msg.name + " ist beigetreten.");
+            mpChat("", phrase("multiplayer.nameHasJoined", { name: msg.name }), true);
+            toast(phrase("multiplayer.nameHasJoined", { name: msg.name }));
             mpRefreshUI();
           } else if (msg.t === "leave") {
             delete mp.players[msg.id];
             mpRemoveRemote(msg.id);
-            mpChat("", msg.name + " hat das Spiel verlassen.", true);
+            mpChat("", phrase("multiplayer.nameHasLeftGame", { name: msg.name }), true);
             mpRefreshUI();
           } else if (msg.t === "host-close") {
             mp.hostClosed = true;
-            mpChat("", "Der Gastgeber hat das Spiel beendet.", true);
-            mpStatus("Der Gastgeber hat das Spiel beendet. Trenne die Verbindung, um zu deinem eigenen Spielstand zurückzukehren.", true);
-            toast("Der Gastgeber hat das Spiel beendet.");
+            mpChat("", phrase("multiplayer.hostHasEndedGame"), true);
+            mpStatus(phrase("multiplayer.hostHasEndedGameDisconnect"), true);
+            toast(phrase("multiplayer.hostHasEndedGame"));
           }
         });
         conn.on("close", function () {
@@ -722,12 +721,12 @@
           if (mp.role !== "guest" || mp.hostClosed) return;
           if (mp.reconnects < 5) {
             mp.reconnects++;
-            mpStatus("Verbindung verloren — neuer Versuch " + mp.reconnects + " von 5 …", true);
+            mpStatus(phrase("multiplayer.connectionLostAttemptReconnects", { reconnects: mp.reconnects }), true);
             mp.busy = false;
             setTimeout(function () { if (mp.role === "guest" && !mp.hostClosed) mpJoin(mp.code); }, 2500);
           } else {
-            mpStatus("Die Verbindung zum Gastgeber ist abgerissen. Trenne die Verbindung, um zu deinem eigenen Spielstand zurückzukehren.", true);
-            toast("Verbindung zum Gastgeber verloren.");
+            mpStatus(phrase("multiplayer.connectionHostWasLost"), true);
+            toast(phrase("multiplayer.lostConnectionHost"));
           }
         });
         conn.on("error", function () { /* close follows */ });
@@ -754,7 +753,7 @@
       mpEl("btnMpJoin").disabled = false;
       if (msg.islandSize !== config.islandSize) {
         if (mp.peer) { try { mp.peer.destroy(); } catch (e) { /* gone */ } mp.peer = null; }
-        mpStatus("Der Gastgeber spielt noch eine ältere Version mit einer anderen Insel. Ladet beide die Seite neu.", true);
+        mpStatus(phrase("multiplayer.hostStillPlayingOlder"), true);
         return;
       }
       if (!mp.snapshotApplied && S.mode === "playing") {
@@ -763,8 +762,8 @@
         params.set("join", mp.code);
         params.set("name", mpMyName());
         game.leavingPage = true;
-        mpStatus("Die Insel des Gastgebers wird geladen …");
-        showLoading(8, "Die Insel des Gastgebers wird aufgebaut …");
+        mpStatus(phrase("multiplayer.loadingHostsIsland"));
+        showLoading(8, phrase("multiplayer.buildingHostsIsland"));
         window.location.search = "?" + params.toString();
         return;
       }
@@ -811,11 +810,9 @@
         mp.snapshotApplied = true;
       }
       if (S.mode === "menu") startGame();
-      mpStatus("Du bist im Spiel von " +
-        ((mp.players.host || {}).name || "Gastgeber") +
-        ". Dein eigener Spielstand bleibt unangetastet.");
-      mpChat("", "Verbunden mit Raum " + mp.code + ".", true);
-      toast("Multiplayer: Du bist auf der Insel des Gastgebers.");
+      mpStatus(phrase("multiplayer.nameGameOwnSaved", { name: (mp.players.host || {}).name || phrase("multiplayer.host") }));
+      mpChat("", phrase("multiplayer.connectedRoomCode", { code: mp.code }), true);
+      toast(phrase("multiplayer.multiplayerHostsIsland"));
       mpRefreshUI();
     }
 
@@ -830,18 +827,18 @@
         Object.keys(mp.remotes).forEach(mpRemoveRemote);
         mp.role = null; mp.peer = null; mp.code = null; mp.conns = {}; mp.tint = null;
         mp.players = {}; mp.chatLines = []; mp.leaveArmed = false;
-        mpEl("btnMpLeave").textContent = "Verbindung trennen";
-        mpStatus("Multiplayer beendet. Du spielst allein weiter, dein Spielstand bleibt.");
-        toast("Multiplayer beendet.");
+        mpEl("btnMpLeave").textContent = phrase("multiplayer.disconnect");
+        mpStatus(phrase("multiplayer.multiplayerEndedPlayAlone"));
+        toast(phrase("multiplayer.multiplayerEnded"));
         mpRefreshUI();
       } else if (mp.role === "guest") {
         if (!mp.leaveArmed) {
           mp.leaveArmed = true;
-          mpEl("btnMpLeave").textContent = "Wirklich trennen? Zurück zu deinem Spielstand";
+          mpEl("btnMpLeave").textContent = phrase("multiplayer.reallyDisconnectBackSaved");
           return;
         }
         game.leavingPage = true;
-        showLoading(8, "Deine Insel wird aufgebaut …");
+        showLoading(8, phrase("multiplayer.buildingIsland"));
         var params = new URLSearchParams(window.location.search);
         params.delete("join"); params.delete("name");
         window.location.search = params.toString() ? "?" + params.toString() : "";
@@ -902,12 +899,12 @@
     });
     mpEl("btnMpCopy").addEventListener("click", function () {
       if (!mp.code) return;
-      function done() { mpStatus("Raumcode " + mp.code + " kopiert — einfach an deine Mitspieler schicken."); }
+      function done() { mpStatus(phrase("multiplayer.roomCodeCodeCopied", { code: mp.code })); }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(mp.code).then(done, function () {
-          mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
+          mpStatus(phrase("multiplayer.roomCodeCodePlease", { code: mp.code }));
         });
-      } else mpStatus("Raumcode: " + mp.code + " — bitte von Hand weitergeben.");
+      } else mpStatus(phrase("multiplayer.roomCodeCodePlease", { code: mp.code }));
     });
     /* Esc closes the dialog like every other, wherever the focus sits:
        on a button, in the chat, the code or the name field, or nowhere.

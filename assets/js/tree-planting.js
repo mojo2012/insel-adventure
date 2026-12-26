@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -53,16 +54,16 @@
       var sizeRatio = s / (config.treeScale * 1.15);
       var hp = InselAdventure.TreeAgeRules.hitsFor(sizeRatio,
         type === "palm" ? 5 : (type === "pine" ? 8 : 6));
-      var baseLabel = type === "palm" ? "Palme" : (type === "pine" ? "Fichte" :
-        "Baum");
+      var baseLabel = type === "palm" ? phrase("treePlanting.palm") : (type === "pine" ? phrase("treePlanting.spruce") :
+        phrase("treePlanting.tree"));
       var tree = {
         id: this.trees.length, type: type, x: x, z: z, s: s,
         entries: entries, collider: collider, height: height,
         hp: hp, maxHp: hp, giant: false, felled: false, felledAt: 0,
         wood: InselAdventure.TreeAgeRules.woodFor(sizeRatio,
           type === "palm" ? 6 : (type === "pine" ? 12 : 10)),
-        label: sizeRatio < 0.45 && type !== "fruit" && type !== "apple" ? "Junger " + baseLabel
-          : sizeRatio > 1.45 && type !== "fruit" && type !== "apple" ? "Alter " + baseLabel
+        label: sizeRatio < 0.45 && type !== "fruit" && type !== "apple" ? phrase("treePlanting.youngBaseLabel", { baseLabel })
+          : sizeRatio > 1.45 && type !== "fruit" && type !== "apple" ? phrase("treePlanting.oldBaseLabel", { baseLabel })
           : baseLabel
       };
       this.trees.push(tree);
@@ -457,7 +458,7 @@
       tree.giant = true;
       tree.hp = tree.maxHp = 30;
       tree.wood = 52;
-      tree.label = kind === "pine" ? "Riesenfichte" : "Riesenbaum";
+      tree.label = kind === "pine" ? phrase("treePlanting.giantSpruce") : phrase("treePlanting.giantTree");
       return tree;
     }
     function addBush(x, z, s) {

@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -27,10 +28,10 @@
        Rebuilt only when its data signature changes, as refreshHUD runs several
        times per second. */
     var BUILD_TABS = [
-      { id: "tools", label: "Werkzeuge", intro: "Steckt am Gürtel, was du hast. Ersatz stellst du hier her." },
-      { id: "parts", label: "Bauen", intro: "Stück für Stück: Alles rastet am ersten Fundament ein." },
-      { id: "furniture", label: "Möbel", intro: "Den Platz suchst du danach draußen aus." },
-      { id: "supplies", label: "Versorgung", intro: "Feuer, Öfen und alles, was daraus entsteht." }
+      { id: "tools", label: phrase("buildMenu.tools"), intro: phrase("buildMenu.whatHaveHangsBelt") },
+      { id: "parts", label: phrase("buildMenu.parts"), intro: phrase("buildMenu.piecePieceEverythingSnaps") },
+      { id: "furniture", label: phrase("buildMenu.furniture"), intro: phrase("buildMenu.pickSpotOutsideAfterward") },
+      { id: "supplies", label: phrase("buildMenu.supplies"), intro: phrase("buildMenu.fireFurnacesEverythingMade") }
     ];
     var buildTab = "tools";
     var buildPanelSignature = "", buildPicked = {};   // what is chosen in each chapter
@@ -51,45 +52,45 @@
     function toolEntry(type) {
       var t = TOOLS[type], owned = !!S.tools[type], queued = queuedCraft("tool", type), worn = S.tools.equipped === type;
       return { id: type, icon: ICONS[type], name: t.label, cost: t.cost, have: owned, desc: t.desc,
-        state: worn ? "in der Hand" : owned ? "am Gürtel" : queued ? "in Arbeit" : "",
-        facts: [t.craftTime + " Sekunden Arbeit"], act: worn ? "Schon in der Hand" : owned ? "In die Hand nehmen" : queued ? "In Arbeit" : "Herstellen",
+        state: worn ? phrase("buildMenu.hand") : owned ? phrase("buildMenu.belt") : queued ? phrase("buildMenu.progress") : "",
+        facts: [phrase("buildMenu.craftTimeSecondsWork", { craftTime: t.craftTime })], act: worn ? phrase("buildMenu.alreadyHand") : owned ? phrase("buildMenu.takeHand") : queued ? phrase("buildMenu.progress2") : phrase("buildMenu.make"),
         able: owned ? !worn : !queued && canAfford(t.cost), run: function () { craftTool(type); } };
     }
     function vesselEntry() {
       var owned = S.vessel.owned, queued = queuedCraft("vessel", "vessel"), cost = { coconut: 1 };
-      return { id: "vessel", icon: ICONS.vessel, name: "Trinkgefäß", cost: cost, have: owned, state: owned ? S.vessel.water + " von 3 Schluck" : queued ? "in Arbeit" : "",
-        desc: "Aus einer Kokosnuss gebastelt. An Fluss, See oder Brunnen füllen, unterwegs daraus trinken (Taste R).",
-        facts: ["ohne Werkzeug", InselAdventure.Catalogs.vesselCraftTime + " Sekunden Arbeit"], act: owned ? "Füllen oder trinken" : queued ? "In Arbeit" : "Herstellen",
+      return { id: "vessel", icon: ICONS.vessel, name: phrase("buildMenu.drinkingVessel"), cost: cost, have: owned, state: owned ? phrase("buildMenu.water3Sips", { water: S.vessel.water }) : queued ? phrase("buildMenu.progress") : "",
+        desc: phrase("buildMenu.madeCoconutFillRiver"),
+        facts: [phrase("buildMenu.noToolsNeeded"), phrase("buildMenu.vesselCraftTimeSeconds", { vesselCraftTime: InselAdventure.Catalogs.vesselCraftTime })], act: owned ? phrase("buildMenu.fillDrink") : queued ? phrase("buildMenu.progress2") : phrase("buildMenu.make"),
         able: owned || !queued && S.inv.coconut >= 1, run: function () { craftVessel(); } };
     }
     function recipeEntry(type) {
       var recipe = InselAdventure.Catalogs.recipes[type], option = InselAdventure.BirchRules.recipeOption(type, craftContext()), have = S.inv[type] || 0;
       var queued = game.craftQueue.filter(function (j) { return j.kind === "item" && j.type === type; }).length;
-      var place = InselAdventure.Catalogs.places[option.reason], need = "", facts = [recipe.craftTime + " Sekunden Arbeit"];
+      var place = InselAdventure.Catalogs.places[option.reason], need = "", facts = [phrase("buildMenu.craftTimeSecondsWork", { craftTime: recipe.craftTime })];
       if (place) need = place.need;
-      else if (option.reason === "fuel") need = "Brennstoff nötig: " + fuelText(recipe);
+      else if (option.reason === "fuel") need = phrase("buildMenu.fuelNeededFuel", { fuel: fuelText(recipe) });
       else if (option.reason === "material") need = recipe.need || "";
       else if (option.reason) need = InselAdventure.Catalogs.items[recipe.requiresItem].need;
       if (recipe.extra) facts.unshift(recipe.extra);
-      if (recipe.altCost && !option.cost) facts.unshift("oder " + costText(recipe.altCost));
-      if (recipe.fuel && !option.cost) facts.unshift("dazu " + fuelText(recipe));
-      if (queued) facts.push(queued + "× in der Warteschlange");
+      if (recipe.altCost && !option.cost) facts.unshift(phrase("buildMenu.cost", { cost: costText(recipe.altCost) }));
+      if (recipe.fuel && !option.cost) facts.unshift(phrase("buildMenu.plusFuel", { fuel: fuelText(recipe) }));
+      if (queued) facts.push(phrase("buildMenu.queuedQueue", { queued }));
       return { id: type, icon: ICONS[type], name: recipe.label + (recipe.yield > 1 ? " ×" + recipe.yield : ""), cost: option.cost || recipe.cost, have: have > 0,
-        state: have ? have + " dabei" : "", desc: recipe.desc, facts: facts, need: need, act: "Herstellen", able: option.enabled, run: function () { craftItem(type); } };
+        state: have ? phrase("buildMenu.haveHave", { have }) : "", desc: recipe.desc, facts: facts, need: need, act: phrase("buildMenu.make"), able: option.enabled, run: function () { craftItem(type); } };
     }
     function buildingEntry(key) {
       var b = BUILDINGS[key], built = buildCount(key), missing = [];
-      if (b.hammer && !S.tools.hammer) missing.push("Hammer");
-      if (b.shovel && !S.tools.shovel) missing.push("Schaufel");
+      if (b.hammer && !S.tools.hammer) missing.push(phrase("buildMenu.hammer"));
+      if (b.shovel && !S.tools.shovel) missing.push(phrase("buildMenu.shovel"));
       var underWay = game.activeBuild && game.activeBuild.key === key;
-      return { id: key, icon: ICONS[key], name: b.label, cost: b.cost, have: built > 0, state: underWay ? "im Bau" : built ? "steht " + built + "×" : "", desc: b.desc,
-        facts: [b.buildTime + " Sekunden Bauzeit"], need: missing.length ? missing.join(" und ") + " nötig" : "", act: "Platz aussuchen",
+      return { id: key, icon: ICONS[key], name: b.label, cost: b.cost, have: built > 0, state: underWay ? phrase("buildMenu.underConstruction") : built ? phrase("buildMenu.builtBuilt", { built }) : "", desc: b.desc,
+        facts: [phrase("buildMenu.buildTimeSecondsBuild", { buildTime: b.buildTime })], need: missing.length ? phrase("buildMenu.toolsNeededList", { list: InselAdventure.listed(missing) }) : "", act: phrase("buildMenu.chooseSpot"),
         able: !missing.length && !game.activeBuild && canAfford(b.cost), run: function () { chooseSite(key); } };
     }
     function partEntry(type) {
       var piece = InselAdventure.BuildingGrid.PIECES[type], cost = piece.cost[game.partTier];
       return { id: type, icon: game.PART_ICONS[type], name: piece.label, cost: cost, state: "", desc: piece.desc,
-        facts: [piece.time + " Sekunden Bauzeit", "Schau draußen dorthin, wo es hin soll. Grün passt, Rot geht nicht."], act: "Platz aussuchen", able: true, run: function () { choosePart(type); } };
+        facts: [phrase("buildMenu.timeSecondsBuild", { time: piece.time }), phrase("buildMenu.outsideLookPlaceWhere")], act: phrase("buildMenu.chooseSpot"), able: true, run: function () { choosePart(type); } };
     }
     function buildEntries() {
       if (buildTab === "tools") return TOOL_ORDER.map(toolEntry);
@@ -123,7 +124,7 @@
       var lines = Object.keys(entry.cost || {}).filter(function (type) { return entry.cost[type]; }).map(function (type) {
         var one = {}, have = S.inv[type] || 0;
         one[type] = entry.cost[type];
-        return '<li class="' + (have >= entry.cost[type] ? "" : "lack") + '"><span>' + costText(one) + "</span><span>habe " + have + "</span></li>";
+        return '<li class="' + (have >= entry.cost[type] ? "" : "lack") + '"><span>' + costText(one) + "</span><span>" + (phrase("buildMenu.haveHave2", { have })) + "</span></li>";
       });
       $("buildDrawing").innerHTML = entry.icon;
       $("buildName").textContent = entry.name;

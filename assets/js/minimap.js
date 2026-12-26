@@ -5,58 +5,55 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
-  /* Signs of the places, by their names; whatever is left is an arch of rock. */
-  var SIGHT_SIGNS = [[/Feuertempel|Halle der Glut/, "temple"], [/Vulkan/, "volcano"], [/Leuchtturm/, "light"], [/tempel/i, "temple"], [/dorf/i, "village"], [/Wrack|Strandgut/, "wreck"], [/Ballon/, "balloon"], [/festung/i, "fort"],
-    [/Steinkreis/, "stones"], [/Riesenbaum/, "tree"], [/Mine|Bergmanns|tiefe Kammer/, "mine"], [/Grab/, "grave"], [/See$|see$/, null], [/Höhle/, "cave"], [/fels$|stein$|gipfel$/, "peak"], [/./, "arch"]];
-  function sightSign(name) { return SIGHT_SIGNS.find(function (s) { return s[0].test(name); })[1]; }
-  /** "das zweite Wrack im Nordwesten" is written as "zweites Wrack". */
-  function sightTitle(name) {
-    return name.replace(/^das (\S+e) /, "$1s ").replace(/^der (\S+e) /, "$1r ").replace(/^(der|die|das|ein|eine) /, "").replace(/ (mit|an|im) .*/, "");
-  }
-  /* What the tooltip slip says about a discovered place, in plain German. */
-  var SIGHT_TIPS = [
-    [/Höhlensee/, "Ein stiller See tief in der Höhle."],
-    [/Feuertempel/, "Ein steinernes Gesicht im Hang des Vulkans. Sein Maul führt in den Berg."],
-    [/Halle der Glut/, "Zwei Seen aus Lava tief unter dem Vulkan."],
-    [/Vulkan/, "Der Vulkan mit seinem Krater. Von hier oben siehst du fast die ganze Insel."],
-    [/Leuchtturm/, "Alter Leuchtturm an der Nordküste. Er warnte früher die Schiffe vor den Felsen."],
-    [/tempel/i, "Ruinen eines alten Tempels. Zwischen den Steinen liegen noch Funde."],
-    [/dorf/i, "Ein verlassenes Fischerdorf. In den Hütten findest du alte Sachen."],
-    [/Ballon/, "Ein Heißluftballon hängt in einer alten Eiche. Darunter liegt sein Gepäck."],
-    [/Strandgut/, "Trümmer, Kisten und das Lager der Geretteten. Draußen am Felsen liegt das Schiff."],
-    [/Wrack/, "Ein gestrandetes Schiff. Im Wrack und drumherum liegt Brauchbares."],
-    [/festung/i, "Eine alte Bergfestung mit Tor und Mauern. Drinnen warten Funde."],
-    [/Steinkreis/, "Ein Kreis aus aufgerichteten Steinen. Niemand weiß, wer ihn gebaut hat."],
-    [/Riesenbaum/, "Ein uralter, riesiger Baum. Nur die Bandsäge kommt durch seinen Stamm."],
-    [/Bergmanns/, "Hütten, Schmiede und Förderturm der Grube St. Barbara. Seit 1897 wohnt hier niemand mehr."],
-    [/tiefe Kammer/, "Eine Höhle voller Kristalle hinter dem eingestürzten Stollen."],
-    [/Mine/, "Eine alte Mine mit Gleisen und Loren. Tief drinnen glänzt noch Erz."],
-    [/Grab/, "Ein vergessenes Grab. Den Toten wurden Gaben mitgegeben."],
-    [/Höhle/, "Eine Höhle im Fels. Nimm eine Fackel mit, drinnen ist es dunkel."],
-    [/See$|see$/, "Der große See. Süßwasser zum Trinken und Fische zum Angeln."],
-    [/fels$|stein$|gipfel$/, "Ein hoher Felsen. Von oben hast du einen weiten Blick über die Insel."],
-    [/./, "Ein Bogen aus Fels, vom Wind und Wetter geformt."]
-  ];
+  /* What stands on the map for the places: their sign and which explanation
+     (sights.tips in lang/) fits; the big rocks and arches are numbered. */
+  var SIGHT_LOOKS = {
+    lake: [null, "lake"],
+    peak: ["peak", "rock"],
+    circle: ["stones", "circle"],
+    lighthouse: ["light", "lighthouse"],
+    giantTree: ["tree", "giantTree"],
+    sunTemple: ["temple", "temple"],
+    secondWreck: ["wreck", "wreck"],
+    volcano: ["volcano", "volcano"],
+    cave: ["cave", "cave"],
+    cave1: ["grave", "grave"],
+    cave2: [null, "caveLake"],
+    mine: ["mine", "mine"],
+    cliffCave2: ["cave", "cave"],
+    settlement: ["mine", "settlement"],
+    firesite: ["temple", "fireTemple"],
+    firetemple: ["temple", "embers"],
+    colliery: ["mine", "crystals"],
+    village: ["village", "village"],
+    fortress: ["fort", "fortress"],
+    ship: ["wreck", "wreck"],
+    flotsam: ["wreck", "flotsam"],
+    balloon: ["balloon", "balloon"]
+  };
+  function sightLook(id) { return SIGHT_LOOKS[id] || (/^rock/.test(id) ? ["peak", "rock"] : ["arch", "arch"]); }
+  function sightSign(id) { return sightLook(id)[0]; }
   /** Tooltip for a discovered place: its short name and one plain sentence. */
-  function sightTip(name) {
-    return { title: sightTitle(name), text: SIGHT_TIPS.find(function (t) { return t[0].test(name); })[1] };
+  function sightTip(id) {
+    return { title: phrase("sights.titles." + id), text: phrase("sights.tips." + sightLook(id)[1]) };
   }
-  var OWN_SIGNS = { house: "mein Haus", fire: "Lagerfeuer", well: "Brunnen", work: "Werkstatt", bed: "Schlafplatz", chest: "Vorräte", trap: "Fischreuse", plant: "gepflanzt" };
+  var OWN_SIGNS = { house: phrase("minimap.myHouse"), fire: phrase("minimap.campfire"), well: phrase("minimap.well"), work: phrase("minimap.workshop"), bed: phrase("minimap.sleepingPlace"), chest: phrase("minimap.supplies"), trap: phrase("minimap.fishTrap"), plant: phrase("minimap.planted") };
   var OWN_TIPS = {
-    house: "Hier wohnst du. Drinnen bist du vor Wetter und Nacht sicher.",
-    fire: "Dein Lagerfeuer zum Kochen, Braten und Wärmen.",
-    well: "Dein Brunnen. Hier füllst du dein Trinkgefäß.",
-    work: "Eine deiner Werkstätten. Hier stellst du Sachen her.",
-    bed: "Dein Schlafplatz. Hier ruhst du dich aus und schläfst.",
-    chest: "Deine Vorräte, sicher verstaut.",
-    trap: "Deine Fischreuse. Schau nach, ob etwas hineingegangen ist.",
-    plant: "Hier hast du etwas gepflanzt. Es braucht Zeit zum Wachsen.",
-    pond: "Eine Grube mit Wasser, die du gegraben hast."
+    house: phrase("minimap.liveInsideSafeWeather"),
+    fire: phrase("minimap.campfireCookingRoastingWarmth"),
+    well: phrase("minimap.wellFillDrinkingVessel"),
+    work: phrase("minimap.oneWorkshopsMakeThings"),
+    bed: phrase("minimap.sleepingPlaceRestSleep"),
+    chest: phrase("minimap.suppliesSafelyStowedAway"),
+    trap: phrase("minimap.fishTrapCheckWhether"),
+    plant: phrase("minimap.plantedSomethingNeedsTime"),
+    pond: phrase("minimap.pitWaterDug")
   };
   /** Tooltip for something the player built or dug. */
   function ownTip(symbol, text) {
-    return { title: text || OWN_SIGNS[symbol] || "Mein Zeichen", text: OWN_TIPS[symbol] || "" };
+    return { title: text || OWN_SIGNS[symbol] || phrase("minimap.myMark"), text: OWN_TIPS[symbol] || "" };
   }
 
   function create(game) {
@@ -99,21 +96,21 @@
     function mapMarks() {
       var marks = [], debug = debugOn();
       function own(list, symbol, text) { list.forEach(function (o) { marks.push({ x: o.x, z: o.z, symbol: symbol, own: true, red: !!text, text: text || "", tip: ownTip(symbol, text) }); }); }
-      marks.push({ x: SPAWN.x + 34, z: SPAWN.z + 20, symbol: null, text: "Startstrand", tip: { title: "Startstrand", text: "Hier bist du an Land gekommen." } });
+      marks.push({ x: SPAWN.x + 34, z: SPAWN.z + 20, symbol: null, text: phrase("minimap.startingBeach"), tip: { title: phrase("minimap.startingBeach"), text: phrase("minimap.whereCameAshore") } });
       SIGHTS.forEach(function (lm) {
-        var sign = sightSign(lm.name);
+        var sign = sightSign(lm.id);
         if (!lm.found && !debug && sign !== "volcano") return;
         var tip = null;
-        if (lm.found) tip = sightTip(lm.name);
+        if (lm.found) tip = sightTip(lm.id);
         else if (debug) {
-          tip = sightTip(lm.name);
-          tip.text += " Noch nicht entdeckt · " + InselAdventure.MapRules.placeText(lm) + ".";
+          tip = sightTip(lm.id);
+          tip.text = InselAdventure.sentences(tip.text, phrase("minimap.notDiscoveredYetPlace", { placeText: InselAdventure.MapRules.placeText(lm) }));
         }
         marks.push({ x: lm.x, z: lm.z, symbol: sign, red: !lm.found && debug,
-          text: lm.found || debug ? sightTitle(lm.name) : "", tip: tip });
+          text: lm.found || debug ? phrase("sights.titles." + lm.id) : "", tip: tip });
       });
-      own(game.huts.filter(function (h) { return h.kind === "house"; }).concat(parts.houses()), "house", "mein Haus");
-      own(game.huts.filter(function (h) { return h.kind !== "house"; }), "house", "meine Hütte");
+      own(game.huts.filter(function (h) { return h.kind === "house"; }).concat(parts.houses()), "house", phrase("minimap.myHouse"));
+      own(game.huts.filter(function (h) { return h.kind !== "house"; }), "house", phrase("minimap.myHut"));
       own(game.campfires, "fire"); own(game.wells, "well");
       workshops.each(function (f) { own([f], "work"); });
       own(game.mats.concat(game.beds), "bed"); own(game.cabinets, "chest"); own(game.fishTraps, "trap");
@@ -206,7 +203,7 @@
       smallSheet.key = largeSheet.key = "";
     }, function () {});
     function mapHint() {
-      return S.waypoint ? "Klicken: Ziel versetzen · Zeichen antippen: was ist dort · Kreuz antippen: löschen · M: schließen" : "Klicken: Ziel setzen · Zeichen antippen: was ist dort · Mausrad oder zwei Finger: näher · M: schließen";
+      return S.waypoint ? phrase("minimap.clickMoveTargetTap") : phrase("minimap.clickSetTargetTap");
     }
     /** Legend and the note about the waypoint beside the island. */
     function refreshMapNotes() {
@@ -222,7 +219,7 @@
         legend.appendChild(row);
       });
       $("mapSigns").hidden = !legend.children.length;
-      $("mapGoal").textContent = S.waypoint ? "Rotes Kreuz: mein Ziel, noch " + Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint)) + " Meter" : "";
+      $("mapGoal").textContent = S.waypoint ? phrase("minimap.redCrossMyTarget", { distance: Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint)) }) : "";
       $("mapLabel").textContent = mapHint();
       $("btnWaypointClear").hidden = !S.waypoint;
       $("btnWaypointGo").hidden = !S.waypoint || !debugOn();
@@ -237,8 +234,8 @@
       if (open) closeOtherDialogs("map");
       el.classList.toggle("expanded", open);
       el.setAttribute("aria-label", open
-        ? "Inselkarte: klicken setzt einen Wegpunkt, M oder ✕ schließt"
-        : "Inselkarte vergrößern");
+        ? phrase("minimap.islandMapClickSet")
+        : phrase("minimap.enlargeIslandMap"));
       if (open) { showMapSection(mapFit); refreshMapNotes(); } else { $("mapLabel").textContent = "M"; hideMapCoords(); }
       dialogsChanged();
       drawMinimap();
@@ -279,7 +276,7 @@
       var mark = markAt(clientX, clientY);
       if (!mark) { InselAdventure.Tips.hide(); return false; }
       var away = Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, mark));
-      InselAdventure.Tips.show(mark.tip.title, mark.tip.text + (away > 25 ? " (" + away + " m entfernt)" : ""), clientX, clientY);
+      InselAdventure.Tips.show(mark.tip.title, InselAdventure.sentences(mark.tip.text, away > 25 && phrase("minimap.awayAway", { away })), clientX, clientY);
       return true;
     }
     function mapClick(e) {
@@ -294,12 +291,12 @@
       /* Tapping the marker itself clears it instead of moving it. */
       if (S.waypoint && Math.hypot(mapView.px(S.waypoint.x) - x, mapView.py(S.waypoint.z) - y) < 22) {
         setWaypoint(null);
-        toast("Wegpunkt gelöscht.");
+        toast(phrase("minimap.waypointRemoved"));
         return;
       }
       setWaypoint(mapView.worldAt(x, y));
       var dist = Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint));
-      toast("Wegpunkt gesetzt — " + dist + " m entfernt. Der Pfeil oben zeigt die Richtung.");
+      toast(phrase("minimap.waypointSetDistAway", { dist }));
     }
     /* Moving and zooming the large map: drag, wheel or two fingers. A drag is no click. */
     var mapFingers = new Map(), mapDragged = false;
@@ -387,8 +384,8 @@
         "rotate(" + (arrived ? 0 : rel).toFixed(3) + "rad)");
       putText($("waypointArrow"), arrived ? "✓" : "↑");
       putText($("waypointText"), arrived
-        ? "Wegpunkt erreicht"
-        : "Wegpunkt · " + Math.round(dist) + " m");
+        ? phrase("minimap.waypointReached")
+        : phrase("minimap.waypointDist", { dist: Math.round(dist) }));
     }
 
     return {

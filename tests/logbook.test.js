@@ -1,11 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { LogbookRules } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("discoveries are recorded once with day and season", () => {
   const list = [];
@@ -44,7 +41,7 @@ test("loaded discoveries and notes are sanitized", () => {
 });
 
 test("the side task list is gone; the logbook replaces it", () => {
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   const app = require("./app-source.js").appSource;
   assert.doesNotMatch(html, /Dein Plan|id="objectives"|hiddenPlan/);
   assert.doesNotMatch(app, /planVisible|togglePlan/);

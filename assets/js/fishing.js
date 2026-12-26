@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -27,8 +28,8 @@
         chipBurst(S.px, S.py + 0.7, S.pz, 0xbfe8d8, 10, 1.2, 0.8);
       } else {
         toast(visible
-          ? "Knapp daneben — das Tier ist weggeflitzt. Noch einmal versuchen!"
-          : "Hier am Grund findest du nichts. Wo Muscheln oder Seesterne sichtbar sind, lohnt sich das Suchen mehr.");
+          ? phrase("fishing.justMissedAnimalDarted")
+          : phrase("fishing.findNothingBottomSearching"));
         sfx.splash();
       }
       refreshHUD();
@@ -44,7 +45,7 @@
        when you cast, and the fish that bites eats it. Without a
        worm in the inventory nothing bites at all. */
     function worms() { return S.inv.worm || 0; }
-    var NO_BAIT = "Ohne Köder beißt kein Fisch. Grabe mit der Schaufel auf einer Wiese nach Regenwürmern.";
+    var NO_BAIT = phrase("fishing.noFishBitesWithout");
     var bobber = (function () {
       var g = new THREE.Group();
       var top = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -115,7 +116,7 @@
     function startCast() {
       var spot = castSpot();
       if (!spot) {
-        toast("Hier kannst du nicht angeln. Stelle dich ans Ufer, auf einen Felsen oder ans Boot und schaue aufs Wasser.");
+        toast(phrase("fishing.cantFishStandBank"));
         sfx.denied();
         return;
       }
@@ -135,10 +136,10 @@
         noiseBurst(0.18, 2400, 0.10);
         var seen = seaLife.visibleFishNear(spot.x, spot.z, 6.5);
         toast(!fishing.bait
-          ? "Angel ausgeworfen, aber " + NO_BAIT.charAt(0).toLowerCase() + NO_BAIT.slice(1)
+          ? phrase("fishing.lineCastButNo")
           : seen.count > 0
-            ? "Angel ausgeworfen, Regenwurm als Köder am Haken — da sind Fische im Wasser!"
-            : "Angel ausgeworfen, Regenwurm als Köder am Haken. Ruhiges Wasser hier …");
+            ? phrase("fishing.lineCastEarthwormHook")
+            : phrase("fishing.lineCastEarthwormHookQuiet"));
       });
     }
     function endFishing() {
@@ -163,8 +164,8 @@
         fishing.timer = 0;
         fishing.caught = false;
         toast(worms() > 0
-          ? "Angel eingeholt — nichts dran, der Regenwurm hängt noch am Haken. Wirf sie dort aus, wo Fische sichtbar sind."
-          : "Angel eingeholt — nichts dran. " + NO_BAIT);
+          ? phrase("fishing.lineReeledNothingEarthworm")
+          : phrase("fishing.lineReeledNothingNo", { NO_BAIT }));
       }
     }
     function updateFishing(dt, tNow) {
@@ -179,7 +180,7 @@
       if (S.swimming || S.tools.equipped !== "rod" ||
           Math.hypot(S.px - fishing.castX, S.pz - fishing.castZ) > 4.5) {
         endFishing();
-        toast("Angel eingeholt.");
+        toast(phrase("fishing.lineReeled"));
         return;
       }
       fishing.timer += dt;
@@ -228,7 +229,7 @@
             sfx.splash();
             tone(880, 0.16, "sine", 1240, 0.16);
             spawnRipple(fishing.x, fishing.wl, fishing.z, true);
-            toast("Es beißt! Der Schwimmer tanzt — jetzt schnell mit E einholen!");
+            toast(phrase("fishing.biteFloatDancingQuick"));
           }
         }
       } else if (fishing.phase === "bite") {
@@ -243,8 +244,8 @@
           fishing.window = 3 + Math.random() * 2.5;
           seaLife.scatterFish(fishing.x, fishing.z, 6, false, tNow);
           toast(worms() > 0
-            ? "Zu spät — der Fisch ist mit dem Regenwurm weg (" + worms() + " übrig). Warte auf den nächsten Biss oder wirf neu aus."
-            : "Zu spät — der Fisch ist mit dem letzten Regenwurm weg. " + NO_BAIT);
+            ? phrase("fishing.tooLateFishGone", { worms: worms() })
+            : phrase("fishing.tooLateFishGoneLast", { NO_BAIT }));
         }
       } else if (fishing.phase === "reeling") {
         var rf = clamp(fishing.timer / 0.65, 0, 1);

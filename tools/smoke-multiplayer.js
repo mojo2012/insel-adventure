@@ -68,7 +68,7 @@ async function main() {
   const url = "http://127.0.0.1:" + server.address().port + "/?graphics=low";
   const browser = await chromium.launch({ channel: process.env.SMOKE_CHANNEL || undefined, args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   const errors = [];
-  const shared = await browser.newContext({ viewport: { width: 320, height: 200 } });
+  const shared = await browser.newContext({ locale: "de-AT", viewport: { width: 320, height: 200 } });
   const open = async (name, save) => {
     const page = await shared.newPage();
     page.setDefaultTimeout(90000);

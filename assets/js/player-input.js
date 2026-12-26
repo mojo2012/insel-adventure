@@ -6,6 +6,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -134,8 +135,7 @@
       else if (/^Digit[1-9]$/.test(e.code) && TOOL_ORDER[Number(e.code.slice(5)) - 1]) {
         var toolType = TOOL_ORDER[Number(e.code.slice(5)) - 1];
         if (S.tools[toolType]) takeTool(toolType);
-        else toast(TOOLS[toolType].label + " hast du noch nicht — herstellen mit Taste B (" +
-          costText(TOOLS[toolType].cost) + ").");
+        else toast(phrase("playerInput.labelDontHaveOne", { label: TOOLS[toolType].label, cost: costText(TOOLS[toolType].cost) }));
       }
       else if (isBound("toolCycle", e.code)) {
         var owned = TOOL_ORDER.filter(function (t) { return S.tools[t]; });
@@ -172,7 +172,7 @@
       if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid || S.swimming || !S.grounded) return;
       if (S.resting) { standUp(); return; }
       if (stance.want === want) { getUp(); return; }
-      if (S.waterDepth > (want === 2 ? 0.25 : 0.6)) { toast("Dafür ist das Wasser hier zu tief."); return; }
+      if (S.waterDepth > (want === 2 ? 0.25 : 0.6)) { toast(phrase("playerInput.waterTooDeep")); return; }
       if (game.playerAction && !MOVES[game.playerAction.type].upper) game.playerAction = null;
       if (want === 2) { endFishing(); if (typeof bowAim !== "undefined") cancelBowDraw(true); }
       stance.set(want);
@@ -181,7 +181,7 @@
     }
     function getUp() {
       stance.set(0);
-      if (InselAdventure.Stance.needed(roomAbove()) > 0) toast("Hier ist es zu niedrig zum Aufstehen.");
+      if (InselAdventure.Stance.needed(roomAbove()) > 0) toast(phrase("playerInput.ceilingTooLowStand"));
       refreshHUD();
     }
     /** Free height above the feet. */
@@ -436,7 +436,7 @@
       refreshLocalGround(S.px, S.pz);
       refreshHUD();
       standUp();
-      toast("Weiter geht es auf der Insel!");
+      toast(phrase("playerInput.backIslandLife"));
     });
     $("btnAgain").addEventListener("click", function () {
       openRestartDialog();
@@ -524,15 +524,15 @@
       e.preventDefault();
       if (!gameSettings.debug) return;
       var place = InselAdventure.MapRules.parsePlace($("mapPlace").value);
-      if (!place) { toast("Schreib zwei Zahlen, zum Beispiel 979 / −183."); return; }
+      if (!place) { toast(phrase("playerInput.typeTwoNumbersExample")); return; }
       $("mapPlace").blur();   // the keys belong to the game again
-      teleportTo(place, "Nach " + InselAdventure.MapRules.placeText(place));
+      teleportTo(place, phrase("playerInput.placeText", { placeText: InselAdventure.MapRules.placeText(place) }));
     });
     $("mapPlace").addEventListener("keydown", function (e) { if (e.key === "Escape") this.blur(); });
     $("btnWaypointClear").addEventListener("click", function (e) {
       e.stopPropagation();
       setWaypoint(null);
-      toast("Wegpunkt gelöscht.");
+      toast(phrase("playerInput.waypointDeleted"));
     });
 
     window.addEventListener("resize", function () {

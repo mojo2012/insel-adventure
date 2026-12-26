@@ -8,15 +8,6 @@
       menu) and `resetGame` in `game-app.js`, which is now only the wiring and
       the main loop.
 
-## Multilingual UI
-
-- [ ] Make the UI multilingual (currently German only): move all player-facing
-      text from `index.html` and the code into `assets/js/lang/`, one file per
-      language, starting with German and English. Done for all texts of
-      items, tools, recipes and buildings (`lang/de.js`).
-- [ ] Choose the language from the browser, with a manual setting that is
-      remembered. Keep saves independent of the language.
-
 ## Gothic-style graphics pass
 
 Goal: raise the visual quality toward a Gothic 3-like landscape impression while
@@ -249,7 +240,7 @@ Done or settled later:
       larger.
 - [ ] Tree trunks, especially the base/root flare, stay about 20% slimmer
       than the earlier bulky version.
-- [ ] In-game UI is standard German until it becomes multilingual; code,
+- [ ] The in-game UI is German and English (`assets/js/lang/`); code,
       identifiers, URL parameters, comments, documentation, and commit
       messages are always English.
 

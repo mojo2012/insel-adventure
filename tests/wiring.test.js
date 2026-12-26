@@ -61,7 +61,7 @@ for (const [variable, part] of Object.entries(modules)) {
 }
 
 test("every script of the game is loaded by index.html", () => {
-  const page = read("index.html"), dir = path.join(__dirname, "..", "assets/js");
+  const page = require("./page-source.js").html, dir = path.join(__dirname, "..", "assets/js");
   const missing = fs.readdirSync(dir).filter((f) => f.endsWith(".js") && !page.includes("assets/js/" + f));
   assert.deepEqual(missing, []);
 });

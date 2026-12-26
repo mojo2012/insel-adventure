@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -27,12 +28,12 @@
     function cutReed(clump) {
       if (!clump || reedBeds.isCut(clump.id)) return;
       if (!S.tools.knife) {
-        toast("Zum Schilfschneiden brauchst du ein Messer (1 Holz, 1 Stein — Taste B).");
+        toast(phrase("fieldWork.cutReedsNeedKnife"));
         sfx.denied();
         return;
       }
       if (S.stamina < 2) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("fieldWork.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
@@ -47,8 +48,7 @@
         noiseBurst(0.18, 3200, 0.14);
         chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 9, 1.2, 1.4);
         var need = BUILDINGS.mat.cost.reed;
-        toast("+" + got + " Schilf" + (S.inv.reed < need ? " — für eine Matte brauchst du " + need + " (du hast " + S.inv.reed + ")."
-          : " (" + S.inv.reed + ") — genug für eine Matte, Taste B."));
+        toast((S.inv.reed < need ? phrase("fieldWork.gotGotNeedNeed", { got, need, reed: S.inv.reed }) : phrase("fieldWork.gotGotReedEnough", { got, reed: S.inv.reed })));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -66,7 +66,7 @@
       var tool = InselAdventure.TallGrass.TOOLS[S.tools.equipped];
       if (!tool) return;
       if (S.stamina < tool.stamina) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("fieldWork.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
@@ -82,14 +82,13 @@
         var got = Math.max(1, Math.round(area / (toolName === "sickle" ? 2.2 : 3.2)));
         S.inv.grassTuft = (S.inv.grassTuft || 0) + got;
         bumpChip("grassTuft");
-        var extra = "";
+        var branch = false;
         if (toolName === "machete" && Math.random() < 0.3) {
           S.inv.branch = (S.inv.branch || 0) + 1;
           bumpChip("branch");
-          extra = " und +1 Ast";
+          branch = true;
         }
-        toast("+" + got + " Grasbüschel" + extra +
-          " — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.");
+        toast((branch ? phrase("fieldWork.gotGrassGot1", { got }) : phrase("fieldWork.gotGrassGotWay", { got })));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -136,7 +135,7 @@
       if (tool) {
         var d = 0.4 + tool.radius;
         found = farm.ripeNear(S.px + fx * d, S.pz + fz * d, tool.radius, now);
-        if (found) return { kind: "reap", found: found, label: "Ernten", prompt: "<b>E</b> — Getreide ernten", x: S.px + fx * d, z: S.pz + fz * d, markerScale: tool.radius };
+        if (found) return { kind: "reap", found: found, label: phrase("fieldWork.harvest"), prompt: phrase("fieldWork.harvestGrain"), x: S.px + fx * d, z: S.pz + fz * d, markerScale: tool.radius };
       }
       var spot = farm.spotAt(S.px + fx * 1.35, S.pz + fz * 1.35), info = { kind: "info", x: spot.x, z: spot.z, markerScale: 0.9 };
       function tell(label, text) { info.label = label; info.prompt = info.info = text; return info; }
@@ -144,37 +143,36 @@
         var grown = InselAdventure.Farm.growth(spot.cell, now);
         if (grown === null) {
           return S.inv.grain > 0
-            ? { kind: "sow", spot: spot, label: "Säen", prompt: "<b>E</b> — Körner säen (du hast " + S.inv.grain + ")", x: spot.x, z: spot.z, markerScale: 0.9 }
-            : tell("Feld", "Umgeackert. Zum Säen brauchst du Körner — aus wildem Getreide oder alten Tonkrügen.");
+            ? { kind: "sow", spot: spot, label: phrase("fieldWork.sow"), prompt: phrase("fieldWork.sowGrainHaveGrain", { grain: S.inv.grain }), x: spot.x, z: spot.z, markerScale: 0.9 }
+            : tell(phrase("fieldWork.field"), phrase("fieldWork.tilledSowNeedGrain"));
         }
         if (grown < 1) {
           var left = Math.max(1, Math.ceil(InselAdventure.Farm.hoursLeft(spot.cell, now)));
-          return tell("Getreide", "Das Getreide wächst — reif in " + (left > 24 ? "etwa " + Math.round(left / 24 * 2) / 2 + " Tagen." : left + (left === 1 ? " Stunde." : " Stunden.")).replace(".5", ",5"));
+          return tell(phrase("fieldWork.grain"), (left > 24 ? phrase("fieldWork.grainGrowingRipeAbout", { decimal: InselAdventure.decimal(Math.round(left / 24 * 2) / 2) }) : phrase("fieldWork.grainGrowingRipeLeft", { left })));
         }
       }
       if (!tool && (found = farm.ripeNear(S.px + fx, S.pz + fz, 1.2, now))) {
         if (act && act.kind !== "info") return null;
-        return { kind: S.tools.scythe ? "equipScythe" : "info", label: S.tools.scythe ? "Sense nehmen" : "Reifes Getreide", x: found.x, z: found.z, markerScale: 0.9,
-          prompt: S.tools.scythe ? "<b>E</b> — Sense nehmen und Getreide ernten" : "Reifes Getreide: zum Ernten brauchst du eine Sense (Taste <b>B</b>)",
-          info: "Zum Ernten brauchst du eine Sense (3 Holz, 2 Stein — Taste B)." };
+        return { kind: S.tools.scythe ? "equipScythe" : "info", label: S.tools.scythe ? phrase("fieldWork.takeScythe") : phrase("fieldWork.ripeGrain"), x: found.x, z: found.z, markerScale: 0.9,
+          prompt: S.tools.scythe ? phrase("fieldWork.takeScytheHarvestGrain") : phrase("fieldWork.ripeGrainHarvestNeed"),
+          info: phrase("fieldWork.harvestNeedScythe3") };
       }
       if (!hoe) return null;
       var why = tillBlockReason(spot);
-      return why ? tell("Umackern", why)
-        : { kind: "till", spot: spot, label: "Umackern", prompt: "<b>E</b> — Boden umackern", x: spot.x, z: spot.z, markerScale: 0.9 };
+      return why ? tell(phrase("fieldWork.till"), why)
+        : { kind: "till", spot: spot, label: phrase("fieldWork.till"), prompt: phrase("fieldWork.tillSoil"), x: spot.x, z: spot.z, markerScale: 0.9 };
     }
     function tillBlockReason(spot) {
-      if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
-      if (groundSlope(spot.x, spot.z) > 0.38) return "Hier ist es zu steil für ein Feld.";
-      if (lava.plan.scorched(spot.x, spot.z)) return "Hier wächst nichts — der Boden ist nur Asche und Lavagestein.";
-      if (groundH(spot.x, spot.z) < 2.4 || groundH(spot.x, spot.z) > H(100)) return "Hier wächst kein Getreide — suche dir eine Wiese.";
-      if (farm.cells.size >= InselAdventure.Farm.MOST) return "Mehr Felder kannst du nicht bestellen.";
-      var why = game.pits.digBlockReason(spot);
-      return why && why.replace("zum Graben", "für ein Feld").replace("graben.", "ackern.");
+      if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return phrase("fieldWork.noSoil");
+      if (groundSlope(spot.x, spot.z) > 0.38) return phrase("fieldWork.tooSteepField");
+      if (lava.plan.scorched(spot.x, spot.z)) return phrase("fieldWork.nothingGrowsGroundJust");
+      if (groundH(spot.x, spot.z) < 2.4 || groundH(spot.x, spot.z) > H(100)) return phrase("fieldWork.noGrainGrowsLook");
+      if (farm.cells.size >= InselAdventure.Farm.MOST) return phrase("fieldWork.cantTendAnyMore");
+      return game.pits.digBlockReason(spot, { field: true });
     }
     function tooTiredFor(cost) {
       if (S.stamina >= cost) return false;
-      toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+      toast(phrase("fieldWork.exhaustedRestSitDown"));
       sfx.denied();
       return true;
     }
@@ -187,7 +185,7 @@
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.2, spot.z, 0x5d4226, 14, 1.8, 2.0);
         if (!S.announced.field) {
           S.announced.field = true;
-          toast(S.inv.grain > 0 ? "Umgeackert. Mit E säst du jetzt ein Korn." : "Umgeackert. Körner findest du in wildem Getreide auf der Wiese und in alten Tonkrügen.");
+          toast(S.inv.grain > 0 ? phrase("fieldWork.tilledPressNowSow") : phrase("fieldWork.tilledFindGrainWild"));
         }
         refreshHUD();
         game.saving.saveGame("action");
@@ -201,7 +199,7 @@
         sfx.plant();
         if (!S.announced.sown) {
           S.announced.sown = true;
-          toast("Gesät. In etwa " + String(InselAdventure.Farm.GROW_HOURS / 24).replace(".", ",") + " Tagen kannst du ernten.");
+          toast(phrase("fieldWork.sownCanHarvestAbout", { decimal: InselAdventure.decimal(InselAdventure.Farm.GROW_HOURS / 24) }));
         }
         refreshHUD();
         game.saving.saveGame("action");
@@ -221,7 +219,7 @@
         bumpChip("grain");
         noiseBurst(0.22, 3000, 0.16);
         chipBurst(x, groundH(x, z) + 0.6, z, 0xd9b45a, 16, 1.6, 1.6);
-        toast("+" + got + " Körner" + (ripe.cells.length ? "" : " — mit der Hacke (Taste Q oder Inventar) legst du ein eigenes Feld an."));
+        toast((ripe.cells.length ? phrase("fieldWork.gotGrain", { got }) : phrase("fieldWork.gotGrainHoeKey", { got })));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -243,16 +241,16 @@
       }
       if (wantSprint && !InselAdventure.TallGrass.canSprint(grassHold) && !S.announced.grass) {
         S.announced.grass = true;
-        toast("Im hohen Gras kannst du nicht rennen. Mit Sichel (9) oder Machete (Q) schneidest du dir einen Weg frei.");
+        toast(phrase("fieldWork.cantRunTallGrass"));
         setTimeout(function () { S.announced.grass = false; }, 60000);
       }
     }
     /* Mud, morass and bog: the feet sink in, nobody swims there. */
     var footing = new InselAdventure.Footing(), softHere = {}, softTimer = 0, softFirm = true, softStep = 0;
     var SOFT_HINTS = {
-      mud: "Matsch! Hier kommst du nur langsam voran.",
-      mire: "Morast! Du sinkst bis über die Knie ein. Wer stehen bleibt, sinkt tiefer.",
-      bog: "Ein Moor! Der Boden gibt nach — geh weiter oder such dir einen Weg außen herum."
+      mud: phrase("fieldWork.mudSlowGoing"),
+      mire: phrase("fieldWork.mireSinkPastKnees"),
+      bog: phrase("fieldWork.bogGroundGivingWay")
     };
     function sinkIn(dt, moving) {
       softTimer -= dt;

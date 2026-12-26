@@ -6,6 +6,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -27,7 +28,7 @@
     /** The planted apple tree of a pit as a climbable, shakeable target. */
     function plantedAppleTree(hole) {
       var tree = hole._appleTree || (hole._appleTree = {
-        type: "apple", planted: true, hole: hole, label: "Dein Apfelbaum"
+        type: "apple", planted: true, hole: hole, label: phrase("appleHarvest.appleTree")
       });
       tree.x = hole.x; tree.z = hole.z;
       tree.s = (hole.scale || 1) * config.treeScale;
@@ -229,15 +230,13 @@
       var left = applesLeft(target);
       if (left <= appleReserve(target)) {
         toast(left > 0
-          ? "Die restlichen " + left + " Äpfel sitzen zu fest — klettere " +
-            "hinauf und ernte sie oben in der Krone mit E."
-          : "Keine Äpfel mehr an diesem Baum — sie wachsen über die " +
-            "nächsten Tage nach.");
+          ? phrase("appleHarvest.applesLeftLeftThey", { left })
+          : phrase("appleHarvest.noApplesLeftTree"));
         sfx.denied();
         return false;
       }
       if (S.stamina < 2) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("appleHarvest.exhaustedRestSitDown"));
         sfx.denied();
         return false;
       }
@@ -255,8 +254,7 @@
           var taken = appleCrop.shake(appleKeyOf(target),
             appleCapacity(target), absHours(), Math.random(), ordered);
           if (!taken.length) {
-            toast("Kein Apfel fällt — die restlichen sitzen zu fest. " +
-              "Klettere hinauf und ernte sie oben in der Krone mit E.");
+            toast(phrase("appleHarvest.noAppleFallsRest"));
             sfx.denied();
             return;
           }
@@ -278,14 +276,8 @@
             spawnFallenApple(positions[index], target.x, target.z, order * 0.13);
           });
           var rest = applesLeft(target);
-          toast(taken.length + (taken.length === 1 ? " Apfel fällt" : " Äpfel fallen") +
-            " herunter — hebe " + (taken.length === 1 ? "ihn" : "sie") +
-            " vom Boden auf." +
-            (rest <= appleReserve(target)
-              ? " Die restlichen " + rest + " sitzen zu fest zum Schütteln; " +
-                "für die musst du hinaufklettern."
-              : " Noch " + rest + " Äpfel hängen oben."));
-          recordDiscovery("milestone", "appleShake", "Apfelbaum geschüttelt");
+          toast(InselAdventure.sentences(phrase("appleHarvest.countCountDownPick", { count: taken.length }), rest <= appleReserve(target) ? phrase("appleHarvest.remainingRestHangToo", { rest }) : phrase("appleHarvest.applesStillHangingUp", { rest })));
+          recordDiscovery("milestone", "appleShake", phrase("logbook.milestones.appleShake"));
           refreshHUD();
           game.saving.saveGame("action");
         });
@@ -299,9 +291,8 @@
       if (target.planted) target.hole.lastHarvest = absHours();
       showApples(target);
       gainItem("apple", taken.length);
-      toast("+" + taken.length + " Äpfel — alle übrigen aus der Krone " +
-        "gepflückt! Sie wachsen über die nächsten Tage nach.");
-      recordDiscovery("milestone", "appleCrown", "Äpfel in der Krone geerntet");
+      toast(phrase("appleHarvest.countApplesPickedAll", { count: taken.length }));
+      recordDiscovery("milestone", "appleCrown", phrase("logbook.milestones.appleCrown"));
       game.saving.saveGame("action");
       return true;
     }

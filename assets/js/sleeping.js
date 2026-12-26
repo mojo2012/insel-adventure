@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -19,11 +20,11 @@
       var i, d;
       for (i = 0; i < game.mats.length; i++) {
         d = Math.hypot(game.mats[i].x - S.px, game.mats[i].z - S.pz);
-        if (d < 2.9 && sameLevel(game.mats[i])) return { kind: "mat", label: "auf der Matte", x: game.mats[i].x, z: game.mats[i].z, ref: game.mats[i] };
+        if (d < 2.9 && sameLevel(game.mats[i])) return { kind: "mat", place: "mat", x: game.mats[i].x, z: game.mats[i].z, ref: game.mats[i] };
       }
       for (i = 0; i < game.beds.length; i++) {
         d = Math.hypot(game.beds[i].x - S.px, game.beds[i].z - S.pz);
-        if (d < 3.4 && sameLevel(game.beds[i])) return { kind: "bed", label: "im Bett", x: game.beds[i].x, z: game.beds[i].z, ref: game.beds[i] };
+        if (d < 3.4 && sameLevel(game.beds[i])) return { kind: "bed", place: "bed", x: game.beds[i].x, z: game.beds[i].z, ref: game.beds[i] };
       }
       for (i = 0; i < game.huts.length; i++) {
         var h = game.huts[i];
@@ -31,7 +32,7 @@
             Math.hypot(h.x - S.px, h.z - S.pz) < Math.max(h.w, h.d) * 0.72) {
           return {
             kind: h.kind,
-            label: h.kind === "house" ? "im Haus" : "in der Hütte",
+            place: h.kind === "house" ? "house" : "hut",
             x: h.x, z: h.z, ref: h
           };
         }
@@ -46,28 +47,22 @@
     function formatSleepDuration(hours) {
       var total = Math.round(hours * 60);
       var hh = Math.floor(total / 60), mm = total % 60;
-      if (hh && mm) return hh + " Std. " + mm + " Min.";
-      if (hh) return hh + (hh === 1 ? " Stunde" : " Stunden");
-      return mm + " Min.";
+      if (hh && mm) return phrase("sleeping.hhMmMin", { hh, mm });
+      if (hh) return phrase("sleeping.hhHh", { hh });
+      return phrase("sleeping.mmMin", { mm });
     }
     /** Sleep is possible by day and night; first choose how long. */
     function openSleepMenu(spot) {
       if (!spot || S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid ||
           S.swimming || S.diving || angling.fishing.phase !== "idle" && angling.fishing.phase) return;
       menus.openChoiceMenu(spot, function (wrap) {
-        $("pitTitle").textContent = "Wie lange möchtest du schlafen?";
-        $("pitSub").textContent = "Du schläfst " + spot.label +
-          ". Jetzt ist Tag " + S.day + " · " +
-          InselAdventure.TimeSystem.seasonForDay(S.day) + ", " +
-          formatClock(S.hour) + " Uhr.";
+        $("pitTitle").textContent = phrase("sleeping.howLongWouldLike");
+        $("pitSub").textContent = InselAdventure.sentences(phrase("sleeping.where." + spot.place), phrase("sleeping.dayDaySeasonClock", { day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: formatClock(S.hour) }));
         InselAdventure.SleepRules.plans(S).forEach(function (plan) {
           wrap.appendChild(menus.menuChoiceButton({
             icon: ICONS[spot.kind] || ICONS.bed,
             title: plan.label,
-            desc: "Aufwachen: Tag " + plan.wakeDay + " · " +
-              InselAdventure.TimeSystem.seasonForDay(plan.wakeDay) + ", " +
-              formatClock(plan.wakeHour) + " Uhr · Schlafdauer " +
-              formatSleepDuration(plan.hours),
+            desc: phrase("sleeping.wakeUpDayWake", { wakeDay: plan.wakeDay, season: InselAdventure.TimeSystem.seasonForDay(plan.wakeDay), clock: formatClock(plan.wakeHour), duration: formatSleepDuration(plan.hours) }),
             enabled: true,
             run: function () { sleepAt(spot, plan); }
           }));
@@ -75,8 +70,8 @@
         if (spot.kind === "mat" && spot.ref) wrap.appendChild(menus.menuChoiceButton(takeMatChoice(spot.ref)));
         wrap.appendChild(menus.menuChoiceButton({
           icon: "",
-          title: "Abbrechen",
-          desc: "Doch nicht schlafen.",
+          title: phrase("sleeping.cancel"),
+          desc: phrase("sleeping.dontSleepAfterAll"),
           enabled: true,
           run: function () {}
         }));
@@ -170,11 +165,7 @@
           !S.announced.won) {
         winGame();
       } else {
-        toast((S.hour >= 5 && S.hour < 10.5 ? "Guten Morgen! " : "") +
-          "Du hast " + formatSleepDuration(plan.hours) +
-          " geschlafen und wachst auf: Tag " + S.day + " · " +
-          InselAdventure.TimeSystem.seasonForDay(S.day) + ", " +
-          formatClock(S.hour) + " Uhr.");
+        toast((S.hour >= 5 && S.hour < 10.5 ? phrase("sleeping.goodMorningSleptDuration", { duration: formatSleepDuration(plan.hours), day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: formatClock(S.hour) }) : phrase("sleeping.sleptDurationWakeUp", { duration: formatSleepDuration(plan.hours), day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: formatClock(S.hour) })));
         game.saving.saveGame("action");
       }
     }

@@ -5,10 +5,11 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
-      ITEMS, TOOLS, TOOL_ORDER, S, sameLevel, STORAGE_WORDS, initAudio, sfx, ICONS, knownItems, closeOtherDialogs, dialogsChanged, toast, refreshHUD
+      ITEMS, TOOLS, TOOL_ORDER, S, sameLevel, storageText, initAudio, sfx, ICONS, knownItems, closeOtherDialogs, dialogsChanged, toast, refreshHUD
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -31,10 +32,10 @@
       if (!cabinet || S.mode !== "playing" || S.sleeping) return;
       closeOtherDialogs("storage");
       openCabinet = cabinet;
-      var word = STORAGE_WORDS[cabinet.kind];
-      $("storageTitle").textContent = word.name;
-      $("storagePanel").setAttribute("aria-label", word.name);
-      $("btnStorageClose").setAttribute("aria-label", word.name + " schließen");
+      var name = storageText(cabinet.kind, "name");
+      $("storageTitle").textContent = name;
+      $("storagePanel").setAttribute("aria-label", name);
+      $("btnStorageClose").setAttribute("aria-label", storageText(cabinet.kind, "close"));
       /* Face the cabinet while rummaging in it. */
       S.face = Math.atan2(cabinet.x - S.px, cabinet.z - S.pz);
       $("storagePanel").classList.add("open");
@@ -52,17 +53,17 @@
     function storageTransfer(type, direction, amount) {
       if (!openCabinet) return;
       var storage = openCabinet.storage;
-      var label = ITEMS[type].plural, word = STORAGE_WORDS[openCabinet.kind];
+      var label = ITEMS[type].plural, kind = openCabinet.kind;
       var moved = direction === "in"
         ? storage.deposit(S.inv, type, amount)
         : storage.withdraw(S.inv, type, amount);
       if (moved <= 0) {
         if (direction === "in" && S.inv[type] > 0) {
-          toast("D" + word.the.slice(1) + " ist voll — für " + label + " ist kein Fach mehr frei.");
+          toast(storageText(kind, "full", { label }));
         } else if (direction === "in") {
-          toast("Du hast keine " + label + " zum Einlagern dabei.");
+          toast(phrase("storagePanel.haveNoLabelStore", { label }));
         } else {
-          toast(word.in + " sind keine " + label + ".");
+          toast(storageText(kind, "none", { label }));
         }
         sfx.denied();
         refreshStoragePanel();
@@ -70,8 +71,8 @@
       }
       sfx.pickup();
       toast(direction === "in"
-        ? moved + " × " + label + " " + word.into + " gelegt."
-        : moved + " × " + label + " " + word.from + " genommen.");
+        ? storageText(kind, "put", { moved, label })
+        : storageText(kind, "taken", { moved, label }));
       refreshHUD();
       refreshStoragePanel();
       game.saving.saveGame("action");
@@ -80,9 +81,9 @@
     function storageToolTransfer(type, direction) {
       if (!openCabinet) return;
       var storage = openCabinet.storage;
-      var label = TOOLS[type].label, word = STORAGE_WORDS[openCabinet.kind];
+      var label = TOOLS[type].label, kind = openCabinet.kind;
       if (direction === "in" && type === "spear" && game.thrownSpear) {
-        toast("Dein Speer steckt noch draußen — hebe ihn erst wieder auf.");
+        toast(phrase("storagePanel.spearStillStuckOut"));
         sfx.denied();
         return;
       }
@@ -91,13 +92,13 @@
         : storage.withdrawTool(S.tools, type);
       if (moved <= 0) {
         if (direction === "in" && S.tools[type]) {
-          toast("D" + word.the.slice(1) + " ist voll — für " + label + " ist kein Fach mehr frei.");
+          toast(storageText(kind, "full", { label }));
         } else if (direction === "in") {
-          toast(label + " hast du nicht am Gürtel.");
+          toast(phrase("storagePanel.labelNotBelt", { label }));
         } else if (S.tools[type]) {
-          toast(label + " hast du schon am Gürtel.");
+          toast(phrase("storagePanel.labelAlreadyBelt", { label }));
         } else {
-          toast(word.in + " liegt kein " + label + ".");
+          toast(storageText(kind, "noTool", { label }));
         }
         sfx.denied();
         refreshStoragePanel();
@@ -105,8 +106,8 @@
       }
       sfx.pickup();
       toast(direction === "in"
-        ? label + " " + word.into + " gelegt — jetzt nicht mehr am Gürtel."
-        : label + " " + word.from + " genommen — wieder am Gürtel.");
+        ? storageText(kind, "toolPut", { label })
+        : storageText(kind, "toolTaken", { label }));
       refreshHUD();
       refreshStoragePanel();
       game.saving.saveGame("action");
@@ -114,10 +115,8 @@
     function refreshStoragePanel() {
       if (!openCabinet) return;
       var storage = openCabinet.storage;
-      var used = storage.usedSlots(), word = STORAGE_WORDS[openCabinet.kind];
-      $("storageCapacity").textContent = "Belegt: " + used + " von " +
-        storage.slots + " Fächern" +
-        (used >= storage.slots ? " — " + word.the + " ist voll!" : ".");
+      var used = storage.usedSlots(), kind = openCabinet.kind;
+      $("storageCapacity").textContent = storageText(kind, used >= storage.slots ? "allUsed" : "used", { used, slots: storage.slots });
       var wrap = $("storageRows");
       wrap.innerHTML = "";
       InselAdventure.CabinetStorage.ITEMS.forEach(function (type) {
@@ -130,12 +129,12 @@
         var info = document.createElement("div");
         info.className = "storageItem";
         info.innerHTML = ICONS[type] + "<span><b>" + ITEMS[type].plural + "</b>" +
-          "<span>" + word.in + ": " + stored + " · Dabei: " + carried + "</span></span>";
+          "<span>" + storageText(kind, "count", { stored, carried }) + "</span></span>";
         row.appendChild(info);
         function makeBtns(direction, available) {
           var box = document.createElement("div");
           box.className = "storageBtns";
-          [[1, "+1"], [10, "+10"], [Infinity, "Alle"]].forEach(function (cfg) {
+          [[1, "+1"], [10, "+10"], [Infinity, phrase("storagePanel.all")]].forEach(function (cfg) {
             var btn = document.createElement("button");
             btn.type = "button";
             btn.className = "storageBtn" + (direction === "out" ? " withdraw" : "");
@@ -143,8 +142,9 @@
             var amount = cfg[0];
             btn.disabled = available <= 0 || (direction === "in" && fits <= 0);
             btn.setAttribute("aria-label",
-              (direction === "in" ? "Einlagern: " : "Entnehmen: ") +
-              (amount === Infinity ? "alle " : amount + " ") + ITEMS[type].plural);
+              amount === Infinity
+                ? direction === "in" ? phrase("storagePanel.storeAllPlural", { plural: ITEMS[type].plural }) : phrase("storagePanel.takeOutAllPlural", { plural: ITEMS[type].plural })
+                : direction === "in" ? phrase("storagePanel.storeAmountPlural", { amount, plural: ITEMS[type].plural }) : phrase("storagePanel.takeOutAmountPlural", { amount, plural: ITEMS[type].plural }));
             btn.addEventListener("click", function () {
               initAudio();
               storageTransfer(type, direction,
@@ -168,11 +168,10 @@
         var info = document.createElement("div");
         info.className = "storageItem";
         info.innerHTML = ICONS[type] + "<span><b>" + TOOLS[type].label + "</b>" +
-          "<span>" + word.in + ": " + stored + " · Am Gürtel: " +
-          (carried ? "ja" : "nein") + "</span></span>";
+          "<span>" + storageText(kind, carried ? "toolOnBelt" : "toolNotOnBelt", { stored }) + "</span></span>";
         row.appendChild(info);
-        [["in", "Einlagern", carried && storage.freeCapacityFor(type) > 0],
-         ["out", "Entnehmen", stored > 0 && !carried]].forEach(function (cfg) {
+        [["in", phrase("storagePanel.store"), carried && storage.freeCapacityFor(type) > 0],
+         ["out", phrase("storagePanel.takeOut"), stored > 0 && !carried]].forEach(function (cfg) {
           var box = document.createElement("div");
           box.className = "storageBtns";
           var btn = document.createElement("button");

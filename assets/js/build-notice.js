@@ -10,6 +10,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
   var FILE = "assets/js/build-info.js";
   var EVERY = 5 * 60 * 1000, PAUSE = 60 * 1000;   // regular check, shortest gap (ms)
 
@@ -25,7 +26,7 @@
   /** "Build 76 · 24.12.2026 20:15" in the time zone of the player. */
   function label(build) {
     var at = new Date(build.time);
-    return "Build " + build.number + " · " + two(at.getDate()) + "." + two(at.getMonth() + 1) + "." + at.getFullYear() + " " + two(at.getHours()) + ":" + two(at.getMinutes());
+    return phrase("buildNotice.buildNumberGetFull", { number: build.number, two: two(at.getDate()), two2: two(at.getMonth() + 1), getFullYear: at.getFullYear(), two3: two(at.getHours()), two4: two(at.getMinutes()) });
   }
 
   function start(document, build) {

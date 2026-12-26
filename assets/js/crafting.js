@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -29,7 +30,7 @@
     var activeBuild = null;
     var craftPanelTimer = 0;
     function craftJobLabel(job) {
-      return job.kind === "vessel" ? "Trinkgefäß"
+      return job.kind === "vessel" ? phrase("crafting.drinkingVessel")
         : job.kind === "item" ? RECIPES[job.type].label
         : TOOLS[job.type].label;
     }
@@ -67,12 +68,12 @@
       var t = TOOLS[type];
       if (S.tools[type]) { equipTool(type, true); return; }
       if (queuedCraft("tool", type)) {
-        toast(t.label + " ist schon in der Warteschlange links.");
+        toast(phrase("crafting.labelAlreadyQueueLeft", { label: t.label }));
         sfx.denied();
         return;
       }
       if (!canAfford(t.cost)) {
-        toast("Dir fehlt Material: " + t.label + " kostet " + costText(t.cost) + ".");
+        toast(phrase("crafting.missingMaterialsLabelCosts", { label: t.label, cost: costText(t.cost) }));
         sfx.denied();
         return;
       }
@@ -82,19 +83,19 @@
         cost: Object.assign({}, t.cost)
       });
       toast(craftQueue.length > 1
-        ? t.label + " eingereiht — wird nach dem aktuellen Stück hergestellt."
-        : t.label + " wird hergestellt … Fortschritt links über dem Werkzeuggürtel.");
+        ? phrase("crafting.labelQueuedWillMade", { label: t.label })
+        : phrase("crafting.labelMakingSeeProgress", { label: t.label }));
     }
     function craftVessel() {
       if (S.mode !== "playing" || S.sleeping) return;
       if (S.vessel.owned) { vesselAction(); return; }
       if (queuedCraft("vessel", "vessel")) {
-        toast("Das Trinkgefäß ist schon in der Warteschlange links.");
+        toast(phrase("crafting.drinkingVesselAlreadyQueue"));
         sfx.denied();
         return;
       }
       if (S.inv.coconut < 1) {
-        toast("Für das Trinkgefäß brauchst du 1 Kokosnuss — ganz ohne Werkzeuge.");
+        toast(phrase("crafting.drinkingVesselNeed1"));
         sfx.denied();
         return;
       }
@@ -105,21 +106,21 @@
         cost: { coconut: 1 }
       });
       toast(craftQueue.length > 1
-        ? "Trinkgefäß eingereiht — wird nach dem aktuellen Stück gebastelt."
-        : "Trinkgefäß wird gebastelt … Fortschritt links über dem Werkzeuggürtel.");
+        ? phrase("crafting.drinkingVesselQueuedWill")
+        : phrase("crafting.makingDrinkingVesselSee"));
     }
     /** "1 Holz, 1 Holzkohle oder 1 Kohle": the fuels a recipe takes. */
     function fuelText(recipe) {
-      var names = recipe.fuel.map(function (fuel) { var one = {}; one[fuel] = 1; return costText(one); }), last = names.pop();
-      return names.length ? names.join(", ") + WORDS.or + last : last;
+      var names = recipe.fuel.map(function (fuel) { var one = {}; one[fuel] = 1; return costText(one); });
+      return InselAdventure.listed(names, "disjunction");
     }
     /** Why a recipe cannot be made now, as a sentence. */
     function refusal(option) {
       var recipe = option.recipe, values = { name: recipe.label };
       if (PLACES[option.reason]) return fillText(recipe.missing || PLACES[option.reason].missing, values);
-      if (option.reason === "fuel") return fillText(WORDS.fuelMissing, { fuel: fuelText(recipe) + (recipe.fuelNote || "") });
+      if (option.reason === "fuel") return fillText(recipe.fuelNeed || WORDS.fuelMissing, { fuel: fuelText(recipe) });
       if (option.reason !== "material") return fillText(ITEMS[recipe.requiresItem].missing, values);
-      values.cost = costText(recipe.cost) + (recipe.altCost ? WORDS.or + costText(recipe.altCost) : "");
+      values.cost = InselAdventure.listed([costText(recipe.cost)].concat(recipe.altCost ? costText(recipe.altCost) : []), "disjunction");
       return fillText(WORDS.missing, values);
     }
     /** Queue a recipe: material, food, everything from the workshops. */
@@ -147,7 +148,7 @@
       if (!job) return;
       craftQueue.splice(index, 1);
       refundCost(job.cost);
-      toast(craftJobLabel(job) + " abgebrochen — Material zurückbekommen.");
+      toast(phrase("crafting.craftJobLabelCanceled", { craftJobLabel: craftJobLabel(job) }));
       refreshCraftPanel(true);
       if (S.buildOpen) game.buildMenu.refreshBuildPanel();
       refreshHUD();
@@ -156,10 +157,10 @@
     function completeCraftJob(job) {
       sfx.build();
       if (job.kind === "vessel") {
-        recordDiscovery("recipe", "vessel", "Trinkgefäß gebastelt");
+        recordDiscovery("recipe", "vessel", phrase("logbook.vessel"));
         S.vessel.owned = true;
         S.vessel.water = 0;
-        toast("Trinkgefäß fertig! Fülle es an Fluss, See oder Brunnen (Taste R).");
+        toast(phrase("crafting.drinkingVesselFinishedFill"));
       } else if (job.kind === "item") {
         var recipe = RECIPES[job.type];
         recordDiscovery("recipe", job.type, recipe.made);
@@ -173,9 +174,7 @@
         if (TOOLS[job.type].made) recordDiscovery("recipe", job.type, TOOLS[job.type].made);
         toolBelt.grant(job.type, false);
         equipTool(job.type, false);
-        toast(TOOLS[job.type].label + (inDeepWater()
-          ? " fertig! An Land wird das Werkzeug ausgerüstet. "
-          : " fertig und ausgerüstet! ") + TOOLS[job.type].desc + ".");
+        toast((inDeepWater() ? phrase("crafting.labelFinishedWillEquipped", { label: TOOLS[job.type].label, desc: TOOLS[job.type].desc }) : phrase("crafting.labelFinishedEquippedDesc", { label: TOOLS[job.type].label, desc: TOOLS[job.type].desc })));
       }
       refreshHUD();
       /* The queue may be empty now: refresh at once, or the panel
@@ -223,7 +222,7 @@
       refundCost(activeBuild.cost);
       removeConstructionSite();
       activeBuild = null;
-      toast("Bau abgebrochen: " + label + " — Material zurückbekommen.");
+      toast(phrase("crafting.constructionCanceledLabelMaterials", { label }));
       refreshCraftPanel(true);
       if (S.buildOpen) game.buildMenu.refreshBuildPanel();
       refreshHUD();
@@ -317,17 +316,16 @@
       head.style.flex = "1";
       head.innerHTML = craftJobIcon(job) +
         '<span class="craftName">' + craftJobLabel(job) +
-        (isCurrent ? '<span class="craftRemain">' +
-          (craftWaitLabel(job) ? craftWaitLabel(job) + " · noch " : "noch ") + remain + " s</span>"
-          : "<span>Warteschlange</span>") + "</span>" +
+        (isCurrent ? '<span class="craftRemain">' + InselAdventure.hints(craftWaitLabel(job), phrase("crafting.remainLeft", { remain })) + "</span>"
+          : phrase("crafting.queue")) + "</span>" +
         (isCurrent ? '<span class="craftPct">' + pct + " %</span>" : "");
       row.appendChild(head);
       var cancel = document.createElement("button");
       cancel.type = "button";
       cancel.className = "craftCancel";
       cancel.textContent = "✕";
-      cancel.setAttribute("aria-label", craftJobLabel(job) + " abbrechen");
-      cancel.title = "Abbrechen (Material zurück)";
+      cancel.setAttribute("aria-label", phrase("crafting.cancelCraftJobLabel", { craftJobLabel: craftJobLabel(job) }));
+      cancel.title = phrase("crafting.cancelMaterialsReturned");
       cancel.addEventListener("click", function () { cancelCraftJob(index); });
       if (isCurrent) head.appendChild(cancel);
       else row.appendChild(cancel);
@@ -363,12 +361,12 @@
         if (activeBuild) {
           rows.push({ pct: Math.min(100, Math.floor(activeBuild.progress / activeBuild.duration * 100)),
             remain: Math.max(0, Math.ceil(activeBuild.duration - activeBuild.progress)),
-            label: "Baustelle" });
+            label: phrase("crafting.buildingSite") });
         }
         rows.forEach(function (r, i) {
           if (fills[i]) fills[i].style.width = r.pct + "%";
           if (pcts[i]) pcts[i].textContent = r.pct + " %";
-          if (remains[i]) remains[i].textContent = (r.label ? r.label + " · noch " : "noch ") + r.remain + " s";
+          if (remains[i]) remains[i].textContent = InselAdventure.hints(r.label, phrase("crafting.remainLeft", { remain: r.remain }));
         });
         return;
       }
@@ -397,14 +395,14 @@
         head.className = "craftHead";
         head.innerHTML = ICONS[activeBuild.key] +
           '<span class="craftName">' + b.label +
-          '<span class="craftRemain">Baustelle · noch ' + remain + " s</span></span>" +
+          '<span class="craftRemain">' + (phrase("crafting.buildingSiteReadyRemain", { remain })) + "</span></span>" +
           '<span class="craftPct">' + pct + " %</span>";
         var cancel = document.createElement("button");
         cancel.type = "button";
         cancel.className = "craftCancel";
         cancel.textContent = "✕";
-        cancel.setAttribute("aria-label", "Bau abbrechen: " + b.label);
-        cancel.title = "Bau abbrechen (Material zurück)";
+        cancel.setAttribute("aria-label", phrase("crafting.cancelConstructionLabel", { label: b.label }));
+        cancel.title = phrase("crafting.cancelConstructionMaterialsReturned");
         cancel.addEventListener("click", function () { cancelLargeBuild(); });
         head.appendChild(cancel);
         job.appendChild(head);

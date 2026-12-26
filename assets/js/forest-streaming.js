@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -279,7 +280,7 @@
               r: Math.max(0.10, form.trunkWidth * height * InselAdventure.TreeAgeRules.trunkWidthFactor(ageFactor) * 0.25),
               hp: Math.max(1, hp - (this.hits.get(id) || 0)), maxHp: hp,
               wood: InselAdventure.TreeAgeRules.woodFor(ageFactor, isPine ? 12 : 10),
-              label: burnt ? "Brennender Baum" : InselAdventure.TreeSpecies.labelFor(form, isPine, ageClass),
+              label: burnt ? phrase("forestStreaming.burningTree") : InselAdventure.TreeSpecies.labelFor(form, isPine, ageClass),
               burnt: burnt,
               streamed: true,
               // Felled trees stay in the list: their stump and trunk lie here.

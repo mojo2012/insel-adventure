@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -46,7 +47,7 @@
     }
     function choosePart(type) {
       if (!type || S.mode !== "playing" || S.sleeping) return;
-      if (S.swimming || game.climbing.climb || S.skid) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
+      if (S.swimming || game.climbing.climb || S.skid) { toast(phrase("partBuilding.needFirmFootingBuild")); sfx.denied(); return; }
       equipTool("hammer", false);
       game.work.toggleBuild(false);
       parts.choose(type, partTier);
@@ -62,7 +63,7 @@
     var siting = null;
     function chooseSite(key) {
       if (S.mode !== "playing" || S.sleeping) return;
-      if (S.swimming || game.climbing.climb || S.skid) { toast("Zum Bauen brauchst du festen Stand."); sfx.denied(); return; }
+      if (S.swimming || game.climbing.climb || S.skid) { toast(phrase("partBuilding.needFirmFootingBuild")); sfx.denied(); return; }
       game.work.toggleBuild(false);
       stopPlacing();
       siting = key;
@@ -70,10 +71,9 @@
     }
     function sitingAction() {
       var b = BUILDINGS[siting], fits = game.placing.spotValid(game.placing.buildSpot(siting), siting), paid = canAfford(b.cost);
-      var why = !fits ? "Hier passt es nicht. Geh ein Stück weiter oder dreh dich um." : paid ? "" : "Dir fehlt Material.";
-      return { kind: "site", label: "Bauen", x: S.px, z: S.pz, markerScale: 1,
-        prompt: "<b>" + b.label + "</b> · " + buildMenu.costHtml(b.cost) + (why ? ' · <span class="lack">' + why + "</span>"
-          : window.matchMedia("(pointer: fine)").matches ? " · <b>E</b> hier bauen · <b>B</b> etwas anderes · <b>Esc</b> aufhören" : "") };
+      var why = !fits ? phrase("partBuilding.doesntFitMoveLittle") : paid ? "" : phrase("partBuilding.dontHaveEnoughMaterial");
+      return { kind: "site", label: phrase("partBuilding.build"), x: S.px, z: S.pz, markerScale: 1,
+        prompt: InselAdventure.hints("<b>" + b.label + "</b> · " + buildMenu.costHtml(b.cost), why ? '<span class="k">' + why + "</span>" : window.matchMedia("(pointer: fine)").matches && phrase("partBuilding.buildSomethingElseStop")) };
     }
     /** The hammer already in hand opens the choice of pieces. */
     function takeTool(type) {
@@ -81,8 +81,8 @@
       else {
         if (type === "shovel" && S.tools.equipped === "shovel") game.pits.shovelMode = (game.pits.shovelMode + 1) % game.pits.SHOVEL_MODES.length;
         equipTool(type, true);
-        if (type === "shovel") toast(game.pits.SHOVEL_MODES[game.pits.shovelMode].told + " Noch einmal Taste 2 oder antippen: " + game.pits.SHOVEL_MODES[(game.pits.shovelMode + 1) % game.pits.SHOVEL_MODES.length].name + ".");
-        if (type === "hammer") toast("Hammer ausgerüstet. Noch einmal Taste 3 oder antippen: Bauteile wählen.");
+        if (type === "shovel") toast(phrase("partBuilding.toldPressKey2", { told: game.pits.SHOVEL_MODES[game.pits.shovelMode].told, name: game.pits.SHOVEL_MODES[(game.pits.shovelMode + 1) % game.pits.SHOVEL_MODES.length].name }));
+        if (type === "hammer") toast(phrase("partBuilding.hammerEquippedPressKey"));
       }
     }
     var sightLine = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, reach: 6.5 };
@@ -97,10 +97,10 @@
     /** Prompt and button while a piece is being placed. */
     function placingAction() {
       var chosen = parts.chosen, piece = PARTS_OF.PIECES[chosen.type], cost = piece.cost[chosen.tier], target = parts.target;
-      var why = parts.job ? "wird gebaut …" : !target ? (parts.bases.length ? "Schau auf einen freien Platz an deinem Bauwerk." : PARTS_OF.REASONS.noBase) : target.reason || (canAfford(cost) ? "" : "Dir fehlt Material.");
-      var keysToo = window.matchMedia("(pointer: fine)").matches ? " · <b>E</b> bauen · <b>R</b> drehen · <b>B</b> anderes Teil · <b>Esc</b> fertig" : "";
-      return { kind: "place", label: "Bauen", x: S.px, z: S.pz, markerScale: 1,
-        prompt: "<b>" + piece.label + "</b> · " + buildMenu.costHtml(cost) + (why ? ' · <span class="' + (parts.job ? "" : "lack") + '">' + why + "</span>" : keysToo) };
+      var why = parts.job ? phrase("partBuilding.building") : !target ? (parts.bases.length ? phrase("partBuilding.lookFreeSpotBuilding") : PARTS_OF.REASONS.noBase) : target.reason || (canAfford(cost) ? "" : phrase("partBuilding.dontHaveEnoughMaterial"));
+      var keysToo = window.matchMedia("(pointer: fine)").matches ? phrase("partBuilding.placingKeys") : "";
+      return { kind: "place", label: phrase("partBuilding.build"), x: S.px, z: S.pz, markerScale: 1,
+        prompt: InselAdventure.hints("<b>" + piece.label + "</b>", buildMenu.costHtml(cost), why ? '<span class="' + (parts.job ? "" : "lack") + '">' + why + "</span>" : keysToo) };
     }
     /** Hammer strokes for a while, then done(). */
     function workOnPart(base, piece, seconds, done) {
@@ -113,12 +113,12 @@
       var chosen = parts.chosen, target = parts.target;
       if (!chosen || parts.job) return;
       var cost = PARTS_OF.PIECES[chosen.type].cost[chosen.tier];
-      var why = !target ? "Hier passt das Teil nirgends an. Schau auf den Rand deines Bauwerks." : target.reason ||
-        (canAfford(cost) ? "" : "Dir fehlt Material: " + PARTS_OF.PIECES[chosen.type].label + " kostet " + costText(cost) + ".");
+      var why = !target ? phrase("partBuilding.partDoesntFitAnywhere") : target.reason ||
+        (canAfford(cost) ? "" : phrase("partBuilding.missingMaterialCosts", { part: PARTS_OF.PIECES[chosen.type].label, cost: costText(cost) }));
       if (why) { toast(why); sfx.denied(); return; }
       workOnPart(target.base, target.piece, PARTS_OF.PIECES[chosen.type].time, function (job) {
         /* Paid when it stands, so nothing is lost by leaving in between. */
-        var reason = parts.check(job.base, job.piece) || (canAfford(cost) ? "" : "Dir fehlt Material.");
+        var reason = parts.check(job.base, job.piece) || (canAfford(cost) ? "" : phrase("partBuilding.dontHaveEnoughMaterial"));
         if (reason) { toast(reason); sfx.denied(); return; }
         payCost(cost);
         tire(1);
@@ -173,37 +173,37 @@
       var load = Object.keys(held).map(function (name) { return held[name] + "× " + name; }).join(", ");
       game.menus.openChoiceMenu(at, function (wrap) {
         $("pitTitle").textContent = info.label;
-        $("pitSub").textContent = "Material: " + PARTS_OF.TIERS[piece.tier].label + ". " + info.desc;
-        if (next) wrap.appendChild(game.menus.menuChoiceButton({ icon: ICONS.hammer, title: "Ausbauen: " + PARTS_OF.TIERS[piece.tier + 1].label,
-          desc: (canAfford(next) ? "Kostet " : "Dir fehlt Material. Kostet ") + costText(next) + ".", enabled: canAfford(next),
+        $("pitSub").textContent = phrase("partBuilding.materialLabelDesc", { label: PARTS_OF.TIERS[piece.tier].label, desc: info.desc });
+        if (next) wrap.appendChild(game.menus.menuChoiceButton({ icon: ICONS.hammer, title: phrase("partBuilding.upgradeLabel", { label: PARTS_OF.TIERS[piece.tier + 1].label }),
+          desc: canAfford(next) ? phrase("partBuilding.costsCost", { cost: costText(next) }) : phrase("partBuilding.notEnoughMaterialCosts", { cost: costText(next) }), enabled: canAfford(next),
           run: function () {
             workOnPart(base, piece, info.time, function () {
               if (base.pieces.get(PARTS_OF.keyOf(piece)) !== piece || !canAfford(next)) return;
               payCost(next);
               parts.upgrade(base, piece);
-              toast(partName(piece) + " fertig.");
+              toast(phrase("partBuilding.partFinished", { part: partName(piece) }));
               finishPart();
             });
           } }));
-        wrap.appendChild(game.menus.menuChoiceButton({ icon: ICONS.axe, title: "Abreißen",
-          desc: load ? "Geht noch nicht: Darauf ruht " + load + ". Reiße das zuerst ab." : things.length ? "Geht noch nicht: Räume zuerst die Möbel weg." : "Du bekommst " + costText(back) + " zurück.",
+        wrap.appendChild(game.menus.menuChoiceButton({ icon: ICONS.axe, title: phrase("partBuilding.tearDown"),
+          desc: load ? phrase("partBuilding.notYetHoldingUp", { load }) : things.length ? phrase("partBuilding.notYetClearAway") : phrase("partBuilding.getCostBack", { cost: costText(back) }),
           enabled: !load && !things.length,
           run: function () {
             workOnPart(base, piece, 0.9, function () {
               if (base.pieces.get(PARTS_OF.keyOf(piece)) !== piece || base.dependents(piece).length) return;
               parts.remove(base, piece);
               crafting.refundCost(back);
-              toast(info.label + " abgerissen: " + costText(back) + " zurück.");
+              toast(phrase("partBuilding.labelTornDownCost", { label: info.label, cost: costText(back) }));
               finishPart();
             });
           } }));
         things.forEach(function (f) {
           if (f.kind === "mat") { wrap.appendChild(game.menus.menuChoiceButton(game.treeWork.takeMatChoice(f))); return; }
           var full = !!(f.storage && f.storage.usedSlots());
-          wrap.appendChild(game.menus.menuChoiceButton({ icon: ICONS[f.kind], title: BUILDINGS[f.kind].label + " abbauen", desc: full ? "Räume " + (f.kind === "chest" ? "die Kiste" : "den Schrank") + " zuerst aus." : "Du bekommst die Hälfte des Holzes zurück.", enabled: !full, run: function () { removeFurniture(f); } }));
+          wrap.appendChild(game.menus.menuChoiceButton({ icon: ICONS[f.kind], title: phrase("partBuilding.dismantleLabel", { label: BUILDINGS[f.kind].label }), desc: full ? phrase("storage." + f.kind + ".emptyFirst") : phrase("partBuilding.getHalfWoodBack"), enabled: !full, run: function () { removeFurniture(f); } }));
         });
-        wrap.appendChild(game.menus.menuChoiceButton({ icon: PART_ICONS.wall, title: "Weiterbauen", desc: "Bauteil auswählen.", enabled: true, run: function () { buildMenu.openBuildTab("parts"); } }));
-        wrap.appendChild(game.menus.menuChoiceButton({ icon: "", title: "Abbrechen", desc: "Alles so lassen.", enabled: true, run: function () {} }));
+        wrap.appendChild(game.menus.menuChoiceButton({ icon: PART_ICONS.wall, title: phrase("partBuilding.keepBuilding"), desc: phrase("partBuilding.choosePart"), enabled: true, run: function () { buildMenu.openBuildTab("parts"); } }));
+        wrap.appendChild(game.menus.menuChoiceButton({ icon: "", title: phrase("partBuilding.cancel"), desc: phrase("partBuilding.leaveEverything"), enabled: true, run: function () {} }));
       });
     }
 

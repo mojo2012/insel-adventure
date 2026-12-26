@@ -11,6 +11,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   /* Halls as in Interiors.PLANS: [z, x, floor, half width, height]. */
   var PLAN = {
@@ -32,9 +33,9 @@
 
   /* Fire bowls in the order in which they have to be lit. */
   var BOWLS = [
-    { id: "snake", title: "Feuerschale der Schlange", x: -6.2, z: -40.8 },
-    { id: "bird", title: "Feuerschale des Vogels", x: 6.2, z: -40.8 },
-    { id: "jaguar", title: "Feuerschale des Jaguars", x: 0, z: -43.6 }
+    { id: "snake", title: phrase("templePlan.fireBowlSnake"), x: -6.2, z: -40.8 },
+    { id: "bird", title: phrase("templePlan.fireBowlBird"), x: 6.2, z: -40.8 },
+    { id: "jaguar", title: phrase("templePlan.fireBowlJaguar"), x: 0, z: -43.6 }
   ];
   var GATE = { x: 0, z: -60.2, r: 1.75, reach: 3.6 };
 

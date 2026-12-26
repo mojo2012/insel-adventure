@@ -15,6 +15,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   var PROTOCOL = 1;
   var MAX_PLAYERS = 4;
@@ -71,7 +72,7 @@
     var name = typeof input === "string"
       ? input.replace(/[<>&"']/g, "").replace(/\s+/g, " ").trim() : "";
     name = name.slice(0, 16).trim();
-    return name || fallback || "Spieler";
+    return name || fallback || phrase("multiplayer.player");
   }
 
   function sanitizeChat(input) {

@@ -235,7 +235,7 @@ test("tall grass and pruning rules persist and regrow", () => {
 });
 
 test("help and inventory tabs are in the page", () => {
-  const html = read("index.html");
+  const html = require("./page-source.js").html;
   assert.match(html, /id="invTabs"/);
   assert.match(html, /Felsen abbauen/);
   assert.match(html, /Bogen \(7\)/);
@@ -282,5 +282,5 @@ test("bandsaw: only tool for ancient giant trees", () => {
   assert.match(app, /bandsawKit: true/, "migration flag saved");
   assert.match(app, /migrateTool\(S, "bandsaw", !!d\.bandsawKit\)/, "migration loaded");
   assert.match(read("assets/js/player-model.js"), /type === "bandsaw"/, "held model");
-  assert.match(read("index.html"), /Bandsäge/, "help dialog");
+  assert.match(require("./page-source.js").html, /Bandsäge/, "help dialog");
 });

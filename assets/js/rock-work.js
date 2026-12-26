@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -117,16 +118,19 @@
       if (face.fall) {
         S.inv.stone += 1; S.totals.stone += 1;
         bumpChip("stone");
-        if (places.clearFall(1)) { sfx.fell(); sfx.fanfare(); toast("Der letzte Brocken rollt weg. Der Stollen ist frei, kalte Luft zieht heraus!"); }
-        else toast("+1 Stein — noch " + (face.left - 1) + (face.left === 2 ? " Schlag" : " Schläge") + ", dann ist der Stollen frei.");
+        if (places.clearFall(1)) { sfx.fell(); sfx.fanfare(); toast(phrase("rockWork.lastBoulderRollsAway")); }
+        else {
+          var left = face.left - 1;
+          toast(phrase("rockWork.n1StoneLeftLeft", { left }));
+        }
       } else {
         var tired = rules.exhausted(rules.spotNear(mineSpots, face.x, face.y, face.z), now);
         var got = InselAdventure.MinePlan.yieldOf(face.ore, tired, Math.random(), Math.random());
         refreshCrack(rules.recordHit(mineSpots, face, now));
         if (got.stone) { S.inv.stone += 1; S.totals.stone += 1; bumpChip("stone"); }
         if (got.ore) gainRare(face.ore);
-        else if (tired) toast("Diese Ader ist fast leer. In ein paar Tagen legt der Berg wieder etwas frei.");
-        else toast(got.stone ? "+1 Stein — nur taubes Gestein, schlag weiter." : "Nur Splitter, schlag weiter.");
+        else if (tired) toast(phrase("rockWork.veinNearlyEmptyFew"));
+        else toast(got.stone ? phrase("rockWork.n1StoneJustBarren") : phrase("rockWork.onlySplintersKeepStriking"));
       }
       refreshHUD();
       game.saving.saveGame("action");
@@ -135,7 +139,7 @@
       if (!face) return;
       if (performance.now() < mineCooldownUntil) return;
       if (S.stamina < 4) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("rockWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
@@ -163,17 +167,13 @@
           gainRare(result.rare);
           if (result.stone > 0) {
             setTimeout(function () {
-              toast("Dazu +" + result.stone + " Stein aus der Felswand.");
+              toast(phrase("rockWork.plusStoneStoneRock", { stone: result.stone }));
             }, 2600);
           }
         } else if (result.exhausted || tired) {
-          toast((result.stone > 0 ? "+" + result.stone + " Stein — " : "") +
-            "diese Stelle ist ausgelaugt. Die Risse zeigen es: Hier gibt es " +
-            "kaum noch etwas, bis sich der Fels in ein paar Tagen erholt. " +
-            "Suche dir eine andere Felswand.");
+          toast((result.stone > 0 ? phrase("rockWork.stoneStoneSpotWorn", { stone: result.stone }) : phrase("rockWork.spotWornOutCracks")));
         } else {
-          toast("+" + result.stone + " Stein — Felsen abgebaut. " +
-            "Die Risse an der Wand werden tiefer.");
+          toast(phrase("rockWork.stoneStoneRockMined", { stone: result.stone }));
         }
         refreshHUD();
         game.saving.saveGame("action");
@@ -204,12 +204,12 @@
     function pruneBranches(tree) {
       if (!tree || tree.felled) return;
       if (pruneLeft(tree) < 1) {
-        toast(tree.label + " ist schon ausgelichtet — die Äste wachsen in ein paar Tagen nach.");
+        toast(phrase("rockWork.labelAlreadyPrunedBranches", { label: tree.label }));
         sfx.denied();
         return;
       }
       if (S.stamina < 3) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("rockWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
@@ -225,9 +225,7 @@
         noiseBurst(0.18, 2400, 0.16);
         chipBurst(tree.x, groundH(tree.x, tree.z) + 2.2, tree.z, 0x6fae4e, 14, 2.0, 1.4);
         var left = pruneLeft(tree);
-        toast("+" + branches + " Äste von " + tree.label + " abgeschnitten, ohne ihn zu fällen" +
-          (left > 0 ? " — noch " + left + (left === 1 ? " Mal" : " Mal") + " möglich."
-            : " — jetzt ist er ausgelichtet, die Äste wachsen nach."));
+        toast((left > 0 ? phrase("rockWork.branchesBranchesCutLabel", { branches, label: tree.label, left }) : phrase("rockWork.branchesBranchesCutLabelWithout", { branches, label: tree.label })));
         refreshHUD();
         game.saving.saveGame("action");
       });

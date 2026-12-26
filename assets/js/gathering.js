@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -18,7 +19,7 @@
       if (tool === "sickle") {
         if (!clump || reedBeds.isCut(clump.id)) return;
         if (S.stamina < 2) {
-          toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+          toast(phrase("gathering.exhaustedRestSitDown"));
           sfx.denied();
           return;
         }
@@ -33,7 +34,7 @@
           bumpChip("grassTuft");
           noiseBurst(0.18, 3200, 0.14);
           chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 10, 1.4, 1.4);
-          toast("+" + (got + 1) + " Schilf und +1 Grasbüschel — die Sichel schneidet schneller und gibt mehr.");
+          toast(phrase("gathering.gotReeds1Grass", { got: got + 1 }));
           refreshHUD();
           game.saving.saveGame("action");
         });
@@ -44,12 +45,12 @@
     function trowelDig() {
       if (!S.tools.trowel || S.tools.equipped !== "trowel") return;
       if (S.swimming || game.climbing.climb) {
-        toast("Hier kannst du nicht graben.");
+        toast(phrase("gathering.cantDig"));
         sfx.denied();
         return;
       }
       if (S.stamina < 2) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("gathering.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
@@ -60,18 +61,17 @@
         var clay = game.pits.findClay(spot.x, spot.z, false);
         var worms = game.pits.findWorms(spot.x, spot.z);
         if (worms.count > 0 && !worms.isNew) {
-          toast(game.pits.wormWords(worms) + " (" + S.inv.worm + " dabei)" +
-            (clay > 0 ? " · +" + clay + " Lehm." : " — mit der Handschaufel ganz ohne großes Loch."));
+          toast(InselAdventure.sentences(game.pits.wormWords(worms), clay > 0 ? phrase("gathering.plusClayClay", { clay }) : phrase("gathering.allWithoutBigHole")));
         } else if (clay > 0) {
-          toast("Lehm gefunden! +" + clay + " Lehm — mit der Handschaufel ganz ohne großes Loch.");
+          toast(phrase("gathering.foundClayClayClay", { clay }));
         } else if (worms.count > 0) {
           /* The discovery toast already spoke. */
         } else if (Math.random() < 0.3) {
           S.inv.grassTuft = (S.inv.grassTuft || 0) + 1;
           bumpChip("grassTuft");
-          toast("+1 Grasbüschel ausgegraben.");
+          toast(phrase("gathering.dugUp1Grass"));
         } else {
-          toast("Nur Erde. Für ein richtiges Loch oder einen Brunnen brauchst du die große Schaufel (Taste 2).");
+          toast(phrase("gathering.justDirtProperHole"));
         }
         refreshHUD();
         game.saving.saveGame("action");
@@ -101,7 +101,7 @@
     function smashStonePile(node) {
       if (!node || node.type !== "stone" || !node.available) return;
       if (S.stamina < 3) {
-        toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).");
+        toast(phrase("gathering.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
@@ -128,7 +128,7 @@
       toast("+" + give + " " + (give > 1 ? item.plural : item.label));
       if (S.totals.food >= 3 && !S.announced.food) {
         S.announced.food = true;
-        setTimeout(function () { toast("Gut! Jetzt Holz und Stein für das Lagerfeuer — Bäume mit der Axt (1), Felsen in den Steinfeldern mit dem Hammer (3)."); }, 1300);
+        setTimeout(function () { toast(phrase("gathering.goodNowWoodStone")); }, 1300);
       }
       refreshHUD();
       game.saving.saveGame("action");
@@ -164,8 +164,8 @@
         return;
       }
       if (!type) type = InselAdventure.Catalogs.eatOrder.find(function (food) { return S.inv[food] > 0; });
-      if (!type || S.inv[type] <= 0) { toast("Du hast nichts zu essen. Sammle Kokosnüsse, Obst, Nüsse oder Beeren — oder fange einen Fisch!"); sfx.denied(); return; }
-      if (S.hunger > 96) { toast("Du bist pappsatt."); return; }
+      if (!type || S.inv[type] <= 0) { toast(phrase("gathering.haveNothingEatGather")); sfx.denied(); return; }
+      if (S.hunger > 96) { toast(phrase("gathering.completelyFull")); return; }
       S.inv[type]--;
       S.totals.eaten++;
       var food = ITEMS[type].food;
@@ -213,15 +213,15 @@
       var frog = pondLife.pond.nearest(S.px, S.pz, InselAdventure.PondLife.REACH, forward);
       if (!frog) return null;
       if (S.tools.net && S.tools.equipped === "net") {
-        return { kind: "catchFrog", frog: frog, label: "Frosch fangen", prompt: "<b>E</b> — Frosch mit dem Kescher fangen", x: frog.x, z: frog.z, markerScale: 0.45 };
+        return { kind: "catchFrog", frog: frog, label: phrase("gathering.catchFrog"), prompt: phrase("gathering.catchFrogNet"), x: frog.x, z: frog.z, markerScale: 0.45 };
       }
       if (act && act.kind !== "fill" && act.kind !== "drink") return null;
-      if (act) { act.prompt += S.tools.net ? " · <b>Q</b> — Kescher wählen und Frosch fangen" : " · Frosch: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)"; return act; }
-      return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? "Kescher nehmen" : "Kescher herstellen",
-        prompt: S.tools.net ? "<b>E</b> — Kescher nehmen und Frosch fangen" : "Frosch: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)", x: frog.x, z: frog.z, markerScale: 0.45 };
+      if (act) { act.prompt = InselAdventure.hints(act.prompt, S.tools.net ? phrase("gathering.chooseNetCatchFrog") : phrase("gathering.frogCatchNeedNet")); return act; }
+      return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? phrase("gathering.takeNet") : phrase("gathering.makeNet"),
+        prompt: S.tools.net ? phrase("gathering.takeNetCatchFrog") : phrase("gathering.frogCatchNeedNet"), x: frog.x, z: frog.z, markerScale: 0.45 };
     }
     function catchFrog(frog) {
-      if (S.stamina < 2) { toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X)."); sfx.denied(); return; }
+      if (S.stamina < 2) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
       /* The net comes down where the frog sat when the stroke began. */
       var x = frog.x, z = frog.z;
       game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
@@ -231,7 +231,7 @@
         if (wet) chipBurst(x, waterLevelAt(x, z) + 0.05, z, 0xd8ecf2, 12, 1.1, 1.6);
         pondLife.pond.startle(x, z, 3.5);
         if (!got) {
-          toast("Daneben — der Frosch war schneller. Schleich dich geduckt an (C).");
+          toast(phrase("gathering.missedFrogWasFaster"));
           refreshHUD();
           return;
         }
@@ -240,8 +240,8 @@
         sfx.pickup();
         sfx.croak(0.8, got.home.tone);
         bumpChip("frog");
-        toast("+1 Frosch gefangen!");
-        recordDiscovery("milestone", "frog", "Ersten Frosch gefangen");
+        toast(phrase("gathering.n1FrogCaught"));
+        recordDiscovery("milestone", "frog", phrase("logbook.milestones.frog"));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -255,20 +255,20 @@
       var fly = butterflyLife.nearestButterfly(S.px, S.pz, butterflyLife.NET_REACH, forward);
       if (!fly) return null;
       if (S.tools.net && S.tools.equipped === "net") {
-        return { kind: "catchButterfly", label: "Schmetterling fangen",
+        return { kind: "catchButterfly", label: phrase("gathering.catchButterfly"),
           prompt: fly.rest
-            ? "<b>E</b> — Schmetterling mit dem Kescher fangen, er sitzt auf einer Blüte"
-            : "<b>E</b> — Schmetterling mit dem Kescher fangen",
+            ? phrase("gathering.catchButterflyNetSitting")
+            : phrase("gathering.catchButterflyNet"),
           x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 };
       }
       /* Without the net in hand it only speaks up when nothing else does. */
       if (act) return null;
-      return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? "Kescher nehmen" : "Kescher herstellen",
-        prompt: S.tools.net ? "<b>E</b> — Kescher nehmen und Schmetterling fangen" : "Schmetterling: zum Fangen brauchst du einen Kescher (Taste <b>B</b>)",
+      return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? phrase("gathering.takeNet") : phrase("gathering.makeNet"),
+        prompt: S.tools.net ? phrase("gathering.takeNetCatchButterfly") : phrase("gathering.butterflyCatchNeedNet"),
         x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 };
     }
     function catchButterfly(fly) {
-      if (S.stamina < 2) { toast("Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X)."); sfx.denied(); return; }
+      if (S.stamina < 2) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
       /* The net comes down where the butterfly was when the stroke began. */
       var x = fly.x, z = fly.z;
       game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
@@ -277,7 +277,7 @@
         noiseBurst(0.12, 2400, 0.2);
         if (!got) {
           butterflyLife.startleButterflies(x, z, 4);
-          toast("Daneben — der Schmetterling war schneller. Warte, bis er sich auf eine Blüte setzt.");
+          toast(phrase("gathering.missedButterflyWasFaster"));
           refreshHUD();
           return;
         }
@@ -286,7 +286,7 @@
         bumpChip("butterfly");
         /* The discovery toast already spoke when it is the first one. */
         if (!discoverItem("butterfly")) {
-          toast("+1 Schmetterling gefangen! (" + S.inv.butterfly + " in deiner Sammlung)");
+          toast(phrase("gathering.n1ButterflyCaughtButterfly", { butterfly: S.inv.butterfly }));
         }
         refreshHUD();
         game.saving.saveGame("action");
@@ -298,8 +298,7 @@
       S.inv.butterfly--;
       var x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2;
       butterflyLife.releaseButterfly(x, z);
-      toast("Du lässt einen Schmetterling frei — er flattert davon. (" +
-        S.inv.butterfly + " noch in deiner Sammlung)");
+      toast(phrase("gathering.letButterflyGoFlutters", { butterfly: S.inv.butterfly }));
       refreshHUD();
       game.saving.saveGame("action");
     }
@@ -315,8 +314,8 @@
         sfx.pickup();
         bumpChip(type);
         toast(InselAdventure.ForageRules.isPoisonous(type)
-          ? "+1 " + ITEMS[type].label + " gepflückt — giftig, nicht essen!"
-          : "+1 " + ITEMS[type].label + " gepflückt.");
+          ? phrase("gathering.n1LabelPickedPoisonous", { label: ITEMS[type].label })
+          : phrase("gathering.n1LabelPicked", { label: ITEMS[type].label }));
         refreshHUD();
         game.saving.saveGame("action");
       });

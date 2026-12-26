@@ -9,6 +9,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -54,7 +55,7 @@
       lost = rules.lose(lost, going, rules.safeSpeed(steep, rules.gripOf(kindHere(), game.weatherNow.wet)), dt);
       if (lost > 0.45 && !S.announced.steep) {
         S.announced.steep = true;
-        toast("Zu schnell für diesen Hang! Bremse ab, sonst rutschst du aus.");
+        toast(phrase("playerDownhill.tooFastSlopeSlow"));
       }
       if (lost >= 1) slip(dx * going * 0.8, dz * going * 0.8, steep);
       return paced;
@@ -74,7 +75,7 @@
       S.pulled = true;   // nothing is grabbed on the way
       S.skid = Math.hypot(vx, vz) > rules.tumbleSpeed(steep) ? "tumble" : "slide";
       noiseBurst(0.18, 700, 0.22);
-      if (unsaid <= 0) toast(S.skid === "slide" ? "Ausgerutscht! Du rutschst den Hang hinunter." : "Gestürzt! Du überschlägst dich den Hang hinunter.");
+      if (unsaid <= 0) toast(S.skid === "slide" ? phrase("playerDownhill.slippedSlidingDownSlope") : phrase("playerDownhill.fellTumblingDownSlope"));
       unsaid = 20;
       refreshHUD();
     }
@@ -88,18 +89,18 @@
       var name = null, nearest = 0.8;
       collisionGrid.near(S.px, S.pz, function (c) {
         var d = c.soft ? Infinity : InselAdventure.CollisionGrid.distance(c, S.px, S.pz);
-        if (d < nearest) { nearest = d; name = c.rock ? "einen Felsen" : c.fallen ? "einen Baumstamm" : c.built ? "ein Hindernis" : "einen Baum"; }
+        if (d < nearest) { nearest = d; name = c.rock ? "rock" : c.fallen ? "log" : c.built ? "building" : "tree"; }
       });
-      return name || (forestStreamer.entriesNear(S.px, S.pz, 6.5).some(function (e) { return Math.hypot(e.x - S.px, e.z - S.pz) < e.r + 0.8; }) ? "einen Baum" : "einen Felsen");
+      return name || (forestStreamer.entriesNear(S.px, S.pz, 6.5).some(function (e) { return Math.hypot(e.x - S.px, e.z - S.pz) < e.r + 0.8; }) ? "tree" : "rock");
     }
     function crash(took) {
       var pain = rules.crashHurt(took, S.skid);
       if (pain <= 0 || hitAgain > 0) return;
       hitAgain = 0.35;
       var what = obstacle();
-      hurt(pain, "Du bist den Hang hinuntergestürzt und gegen " + what + " geprallt. Steile Hänge gehst du besser langsam hinunter.");
+      hurt(pain, phrase("downhill.fatal." + what));
       noiseBurst(0.14, 240, Math.min(0.6, 0.2 + pain * 0.012)); sfx.denied();
-      toast("Du bist gegen " + what + " geprallt!");
+      toast(phrase("downhill.crash." + what));
       refreshHUD();
       if (S.skid === "slide" && took > 5) S.skid = "tumble";
     }
@@ -140,7 +141,7 @@
       S.speedNow = speed;
       if (S.skid === "slide" && speed > rules.tumbleSpeed(slope.slope)) S.skid = "tumble";
       if (S.skid === "tumble" && S.grounded) {
-        hurt(rules.tumbleHurt(speed, kind) * dt, "Du bist einen steilen Hang hinuntergestürzt. Geh dort langsam, und renne nie bergab, wenn es steil ist.");
+        hurt(rules.tumbleHurt(speed, kind) * dt, phrase("playerDownhill.fellDownSteepSlope"));
       }
       if ((sound -= dt) <= 0 && S.grounded) {
         sound = S.skid === "tumble" ? 0.2 : 0.11;

@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(game) {
     var {
@@ -112,30 +113,27 @@
       if (S.mode !== "playing" || S.sleeping) return;
       var b = BUILDINGS[key];
       if (crafting.activeBuild) {
-        toast("Es wird schon gebaut: " + BUILDINGS[crafting.activeBuild.key].label +
-          ". Große Bauten gehen nur einzeln — warte, bis die Baustelle fertig ist, oder brich sie links ab.");
+        toast(phrase("buildPlacing.alreadyBuildingLabelLarge", { label: BUILDINGS[crafting.activeBuild.key].label }));
         sfx.denied();
         return;
       }
       var missingTools = [];
-      if (b.hammer && !S.tools.hammer) missingTools.push("Hammer (" + costText(TOOLS.hammer.cost) + ")");
-      if (b.shovel && !S.tools.shovel) missingTools.push("Schaufel (" + costText(TOOLS.shovel.cost) + ")");
+      if (b.hammer && !S.tools.hammer) missingTools.push(phrase("buildPlacing.hammerCost", { cost: costText(TOOLS.hammer.cost) }));
+      if (b.shovel && !S.tools.shovel) missingTools.push(phrase("buildPlacing.shovelCost", { cost: costText(TOOLS.shovel.cost) }));
       if (missingTools.length) {
-        toast("Für " + b.one +
-          " brauchst du noch: " + missingTools.join(" und ") +
-          ". Stelle die Werkzeuge im Reiter „Werkzeuge“ her.");
+        toast(phrase("buildPlacing.oneStillNeedList", { one: b.one, list: InselAdventure.listed(missingTools) }));
         sfx.denied();
         buildMenu.refreshBuildPanel();
         return;
       }
       if (!canAfford(b.cost)) {
-        toast("Dir fehlt noch Material für " + b.label + " (" + costText(b.cost) + ").");
+        toast(phrase("buildPlacing.stillMissingMaterialsLabel", { label: b.label, cost: costText(b.cost) }));
         sfx.denied();
         return;
       }
       var spot = buildSpot(key);
       if (!spotValid(spot, key)) {
-        toast(spot.walled ? "Neben dem Bett muss eine Längsseite zum Aussteigen frei bleiben." : spot.y != null ? "Hier ist zu wenig Platz auf dem Boden. Ein Bett braucht zwei Felder." : "Hier geht es nicht — suche dir einen ebeneren Platz an Land, ohne Kliffwand und ohne Bäume im Weg.");
+        toast(spot.walled ? phrase("buildPlacing.oneLongSideBed") : spot.y != null ? phrase("buildPlacing.notEnoughRoomFloor") : phrase("buildPlacing.wontWorkFindMore"));
         sfx.denied();
         return;
       }
@@ -151,8 +149,7 @@
         tire(4);
       }
       sfx.build();
-      toast("Baustelle begonnen: " + b.label + " (" + b.buildTime +
-        " Sekunden). Fortschritt links über dem Werkzeuggürtel — abbrechen geht dort auch.");
+      toast(phrase("buildPlacing.constructionStartedLabelBuild", { label: b.label, buildTime: b.buildTime }));
       stopPlacing();
       refreshHUD();
       game.saving.saveGame("action");

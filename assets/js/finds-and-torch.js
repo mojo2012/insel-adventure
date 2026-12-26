@@ -5,6 +5,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
@@ -15,7 +16,7 @@
 
     /* ================= Finds and torch ================= */
     function showFind(relic) {
-      $("findKicker").textContent = relic.loot ? "Gefunden" : "Fundstück " + places.log.count() + "/" + places.log.total();
+      $("findKicker").textContent = relic.loot ? phrase("findsAndTorch.found") : phrase("findsAndTorch.findCountTotal", { count: places.log.count(), total: places.log.total() });
       $("findName").textContent = relic.title;
       $("findText").textContent = relic.text;
       closeOtherDialogs("find");
@@ -30,17 +31,17 @@
       if (places.log.has(relic.id)) return;
       if (relic.id === InselAdventure.RelicLog.FALL) {
         sfx.denied();
-        toast(S.tools.pickaxe ? "Hier ist der Stollen eingestürzt. Nimm die Spitzhacke in die Hand (Taste Q oder Inventar) und räume den Weg frei."
-          : "Hier ist der Stollen eingestürzt. Mit einer Spitzhacke kämst du durch. Vielleicht liegt in der Schmiede der Siedlung noch eine.");
+        toast(S.tools.pickaxe ? phrase("findsAndTorch.tunnelHasCollapsedTake")
+          : phrase("findsAndTorch.tunnelHasCollapsedPickaxe"));
         return;
       }
       if (find.fire) { lightFire(find); return; }
       if (find.gate) {
         var discs = places.log.discs(), all = InselAdventure.RelicLog.DISCS;
-        if (discs < all) { sfx.denied(); toast("Drei runde Vertiefungen, so groß wie Teller. Du hast " + discs + " von " + all + " Sonnenscheiben."); return; }
+        if (discs < all) { sfx.denied(); toast(phrase("findsAndTorch.threeRoundHollowsEach", { discs, all })); return; }
         places.log.add(relic.id);
         sfx.fanfare(); noiseBurst(3.2, 180, 0.35);
-        toast("Die Scheiben rasten ein. Das Tor versinkt knirschend im Boden!");
+        toast(phrase("findsAndTorch.discsClickIntoPlace"));
         game.saving.saveGame("action");
         return;
       }
@@ -54,7 +55,7 @@
             return relic.loot[type] + " " + ITEMS[type].label;
           });
           sfx.pickup();
-          toast(relic.title + ": " + got.join(", ") + " gefunden.");
+          toast(phrase("findsAndTorch.titleFoundList", { title: relic.title, list: got.join(", ") }));
         } else {
           if (relic.tool) { S.tools[relic.tool] = true; game.equipTool(relic.tool, false); }
           sfx.fanfare();
@@ -71,29 +72,28 @@
     function lightFire(find) {
       if (find.fire === "gate") {
         sfx.denied();
-        toast("Eine Sonne aus Flammen, darunter drei Tiere. Das Tor rührt sich nicht. Drei Feuerschalen stehen in der Halle, alle kalt.");
+        toast(phrase("findsAndTorch.sunMadeFlamesThree"));
         return;
       }
-      if (!(S.torch > 0)) { sfx.denied(); toast("Hier liegt noch alte Kohle. Zum Anzünden brauchst du Feuer in der Hand (Taste T)."); return; }
+      if (!(S.torch > 0)) { sfx.denied(); toast(phrase("findsAndTorch.stillSomeOldCoal")); return; }
       var result = places.lightBowl(find.fire);
       noiseBurst(0.7, 900, 0.22);
       if (result === "wrong") {
         sfx.denied();
-        toast("Ein kalter Luftzug, und alle Feuer gehen aus. Die Reihenfolge stimmt nicht. " +
-          (places.log.has("beasts") ? "Sieh dir die Bildtafel der drei Tiere noch einmal im Logbuch an." : "Vielleicht verrät oben im Schrein ein Bild mehr."));
+        toast((places.log.has("beasts") ? phrase("findsAndTorch.coldDraftAllFires") : phrase("findsAndTorch.coldDraftAllFiresGo")));
       } else if (result === "open") {
         sfx.fanfare(); noiseBurst(4.5, 140, 0.4);
-        toast("Alle drei Feuer brennen. Der Boden bebt, und das Tor versinkt. Dahinter glüht es rot!");
+        toast(phrase("findsAndTorch.allThreeFiresBurning"));
         game.saving.saveGame("action");
       } else {
         sfx.pickup();
-        toast("Das Feuer lodert auf und brennt ruhig weiter.");
+        toast(phrase("findsAndTorch.fireBlazesUpBurns"));
       }
     }
     function refreshFinds() {
       var log = places.log, list = $("findsList");
-      $("findsTitle").textContent = "Fundstücke " + log.count() + "/" + log.total();
-      list.innerHTML = log.count() ? "" : "Noch nichts gefunden. Alte Dinge liegen in Höhlen, Ruinen und verlassenen Orten.";
+      $("findsTitle").textContent = phrase("findsAndTorch.findsCountTotal", { count: log.count(), total: log.total() });
+      list.innerHTML = log.count() ? "" : phrase("findsAndTorch.nothingFoundYetOld");
       InselAdventure.RelicLog.FINDS.forEach(function (relic) {
         if (!log.has(relic.id)) return;
         var b = document.createElement("button");
@@ -150,11 +150,11 @@
     function toggleTorch() {
       if (S.mode !== "playing" || S.sleeping) return;
       if (S.torch > 0) { setTorch(false); return; }
-      if (S.swimming) { toast(lampOwned() ? "Im Wasser geht die Lampe aus." : "Im Wasser brennt keine Fackel."); return; }
+      if (S.swimming) { toast(lampOwned() ? phrase("findsAndTorch.lampGoesOutWater") : phrase("findsAndTorch.noTorchBurnsWater")); return; }
       if (lampOwned()) { setTorch(true); noiseBurst(0.22, 2600, 0.08); refreshHUD(); return; }
       if (!((S.inv.torch || 0) > 0)) {
         sfx.denied();
-        toast("Du hast keine Fackel dabei. Stelle Fackeln aus 1 Birkenkleber und 1 Holz her (Taste B, Versorgung) — das ergibt 2 Stück.");
+        toast(phrase("findsAndTorch.haveNoTorchMake"));
         return;
       }
       S.inv.torch -= 1;
@@ -177,7 +177,7 @@
         if (!lampModel.visible) S.torch -= dt;
         if (S.swimming || S.torch <= 0) {
           setTorch(false);
-          toast(S.swimming ? (lampOwned() ? "Deine Lampe ist im Wasser ausgegangen." : "Deine Fackel ist im Wasser erloschen.") : "Deine Fackel ist abgebrannt.");
+          toast(S.swimming ? (lampOwned() ? phrase("findsAndTorch.lampWentOutWater") : phrase("findsAndTorch.torchWentOutWater")) : phrase("findsAndTorch.torchHasBurnedDown"));
         }
       }
       if (S.torch > 0 && lampModel.visible) {
@@ -195,9 +195,9 @@
         out[0] = torchAt.x; out[1] = torchAt.y + 0.2; out[2] = torchAt.z; out[3] = 3.4 * flicker * power;
       } else out[3] = 0;
       var dark = places.daylight() < 0.16;
-      if (dark && !darkHint && !(S.torch > 0)) toast(lampOwned() ? "Hier ist es stockdunkel. Mit T zündest du die Karbidlampe an." : (S.inv.torch || 0) > 0
-        ? "Hier ist es stockdunkel. Mit T zündest du eine deiner Fackeln an (" + S.inv.torch + " dabei)."
-        : "Hier ist es stockdunkel und du hast keine Fackel dabei. Fackeln machst du aus 1 Birkenkleber und 1 Holz (Taste B, Versorgung).");
+      if (dark && !darkHint && !(S.torch > 0)) toast(lampOwned() ? phrase("findsAndTorch.pitchDarkPressLight") : (S.inv.torch || 0) > 0
+        ? phrase("findsAndTorch.pitchDarkPressLightOne", { torch: S.inv.torch })
+        : phrase("findsAndTorch.pitchDarkHaveNo"));
       darkHint = dark;
     }
 

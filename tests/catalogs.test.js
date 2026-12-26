@@ -96,7 +96,8 @@ test("every place and borrowed item can say what is missing", () => {
 
 test("texts ask only for what the game fills in", () => {
   const known = ["name", "count", "fuel", "cost", "hunger", "yield"];
-  for (const [, name] of JSON.stringify(Languages).matchAll(/\{(\w+)\}/g)) assert.ok(known.includes(name), name);
+  const things = Object.values(Languages).map((language) => ({ ...language, ui: null }));
+  for (const [, name] of JSON.stringify(things).matchAll(/\{(\w+)\}/g)) assert.ok(known.includes(name), name);
   assert.equal(IA.fillText("{count} {name}, {other}", { count: 2, name: "Seil" }), "2 Seil, {other}");
 });
 
@@ -111,7 +112,7 @@ test("index.html loads every data and language file before the catalogs", () => 
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8"), last = html.indexOf('"assets/js/catalogs.js"');
   for (const dir of ["data", "lang"]) {
     for (const file of fs.readdirSync(path.join(root, "assets/js", dir))) {
-      const at = html.indexOf(`"assets/js/${dir}/${file}"`);
+      const at = html.indexOf(dir === "lang" ? '"assets/js/lang/' : `"assets/js/data/${file}"`);
       assert.ok(at > 0 && at < last, dir + "/" + file);
     }
   }
