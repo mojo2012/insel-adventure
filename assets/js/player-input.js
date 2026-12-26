@@ -15,7 +15,7 @@
       costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint, teleportTo,
       refreshHUD, bowAim, bowDrawing, cancelBowDraw,
       canAim, startAim, releaseClick, workAct, releaseAim, eat, closeFind, findOpen, toggleTorch, endFishing,
-      MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, startGame, togglePerf, openRestartDialog,
+      MOVES, toggleBuild, closeStorage, footing, choiceMenuOpen, openActionMenu, closeChoiceMenu, interact, collect, startGame, togglePerf, openRestartDialog,
       closeRestartDialog, vesselAction, toggleRest, standUp
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -118,8 +118,9 @@
       }
       if (S.buildOpen && (isBound("interact", e.code) || e.code === "Enter")) { e.preventDefault(); runBuildEntry(); }
       else if (isBound("interact", e.code)) { holdPress("key"); interact(); armHold(); }
+      /* Collecting has its own key (F), apart from interacting (E). */
+      else if (isBound("collect", e.code)) { holdPress("collectKey"); collect(); armHold(); }
       else if (isBound("choice", e.code)) openActionMenu();
-      else if (isBound("eat", e.code)) eat();
       else if (isBound("drink", e.code)) { if (parts.chosen) parts.turn(); else vesselAction(); }
       else if (isBound("rest", e.code)) toggleRest();
       else if (isBound("crouch", e.code) && !S.swimming) lowerStance(1);
@@ -154,6 +155,7 @@
     window.addEventListener("keyup", function (e) {
       keys[e.code] = false;
       if (isBound("interact", e.code)) holdRelease("key");
+      if (isBound("collect", e.code)) holdRelease("collectKey");
       if (isBound("interact", e.code) && typeof bowAim !== "undefined" &&
           bowDrawing() && bowAim.source === "key") releaseAim();
     });
@@ -204,6 +206,17 @@
       if (S.swimming) { S.risePulse = 0.7; return; }   // Space: surface
       if (stance.low > 0) { getUp(); return; }
       if (!S.grounded || (game.playerAction && !MOVES[game.playerAction.type].upper && game.playerAction.t < MOVES[game.playerAction.type].free)) return;
+      /* Deep in the bog the feet are stuck: no jump, and so no grabbing
+         a ledge or pulling up onto a stone from there either. */
+      if (!footing.canJump) {
+        if (!S.announced.stuckJump) {
+          S.announced.stuckJump = true;
+          setTimeout(function () { S.announced.stuckJump = false; }, 9000);
+          toast(phrase("playerInput.feetStuckSoftGround"));
+          sfx.denied();
+        }
+        return;
+      }
       S.vy = 6.4 * footing.jump; S.grounded = false; S.pulled = false;
       S.hopsOff = !!S.onStone;
       hungerBy(0.25);
@@ -247,6 +260,8 @@
       }, 0);
     }
     /* ================= The left button does what E does =================
+       It interacts and never collects; collecting is F, the collect
+       button on touch and LT on a gamepad.
        Weapons draw and loose; everything else works from where the player
        stands (see act() in work-moves.js). While the mouse is captured the
        press counts at once. Otherwise the same button also looks around by
@@ -345,16 +360,17 @@
     }, true);
     document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
-    /* Gamepad: left stick walks, right stick looks, A acts (E), B
-       jumps, X opens the choice (G), Y eats, LB/RB cycle the tools.
+    /* Gamepad: left stick walks, right stick looks, A acts (E), LT
+       collects (F), B jumps, X opens the choice (G), Y eats, LB/RB
+       cycle the tools.
        Any gamepad activity switches to autofocus, like keys and touch. */
     var padVec = { x: 0, y: 0 }, padButtons = [];
     function pollGamepad(dt) {
       padVec.x = 0; padVec.y = 0;
-      if (!navigator.getGamepads || S.mode !== "playing") { holdRelease("pad"); return; }
+      if (!navigator.getGamepads || S.mode !== "playing") { holdRelease("pad"); holdRelease("collectPad"); return; }
       var pad = null, pads = navigator.getGamepads();
       for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
-      if (!pad) { holdRelease("pad"); return; }
+      if (!pad) { holdRelease("pad"); holdRelease("collectPad"); return; }
       function axis(n) {
         var v = pad.axes[n] || 0;
         return Math.abs(v) < 0.18 ? 0 : v;
@@ -363,7 +379,7 @@
       var pressed = pad.buttons.map(function (b) { return !!(b && b.pressed); });
       if (lx || ly || rx || ry || pressed.some(Boolean)) setInputMode("gamepad");
       if (document.body.classList.contains("dialogOpen")) {
-        holdRelease("pad"); padButtons = pressed; return;
+        holdRelease("pad"); holdRelease("collectPad"); padButtons = pressed; return;
       }
       padVec.x = lx; padVec.y = ly;
       if (rx || ry) look(rx * dt * 430, ry * dt * 300);
@@ -376,7 +392,9 @@
       if (typeof bowAim !== "undefined" && !pressed[0] && bowDrawing() &&
           bowAim.source === "padKey") releaseAim();
       if (pressed[0]) holdPress("pad"); else holdRelease("pad");
+      if (pressed[6]) holdPress("collectPad"); else holdRelease("collectPad");
       if (tapped(0)) { interact("padKey"); armHold(); }
+      else if (tapped(6)) { collect(); armHold(); }
       else if (tapped(1)) {
         if (typeof bowAim !== "undefined" && bowDrawing()) cancelBowDraw();
         else jump();
@@ -472,6 +490,25 @@
       if (typeof bowAim !== "undefined" &&
           performance.now() - bowAim.releasedAt < 350) return;
       interact();
+    });
+    /* The collect button, apart from the action button: it only picks up
+       what lies there, and keeping it down repeats the gathering. */
+    var btnCollectHandled = false;
+    $("btnCollect").addEventListener("pointerdown", function (e) {
+      initAudio();
+      btnCollectHandled = true;
+      holdPress("collectTouch");
+      collect();
+      armHold();
+      e.preventDefault();
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) {
+      $("btnCollect").addEventListener(ev, function () { holdRelease("collectTouch"); });
+    });
+    $("btnCollect").addEventListener("click", function () {
+      initAudio();
+      if (btnCollectHandled) { btnCollectHandled = false; return; }
+      collect();
     });
     $("btnTurn").addEventListener("click", function () { initAudio(); parts.turn(); });
     $("btnPart").addEventListener("click", function () { initAudio(); openBuildTab("parts"); });

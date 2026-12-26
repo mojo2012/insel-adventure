@@ -1573,7 +1573,7 @@ var input = IA.PlayerInput.create({
   get playerAction() { return work.playerAction; }, set playerAction(value) { work.playerAction = value; }, toggleBuild: work.toggleBuild,
   get openCabinet() { return storage.openCabinet; }, closeStorage: storage.closeStorage, footing: fields.footing,
   get menuChoices() { return menus.menuChoices; }, choiceMenuOpen: menus.choiceMenuOpen, openActionMenu: menus.openActionMenu,
-  closeChoiceMenu: menus.closeChoiceMenu, interact: actions.interact, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
+  closeChoiceMenu: menus.closeChoiceMenu, interact: actions.interact, collect: actions.collect, startGame, togglePerf, get restartDialogOpen() { return restart.restartDialogOpen; },
   openRestartDialog: restart.openRestartDialog, closeRestartDialog: restart.closeRestartDialog, get camDist() { return camDist; },
   set camDist(value) { camDist = value; }, vesselAction: (...args) => drinking.vesselAction(...args),
   toggleRest: (...args) => resting.toggleRest(...args), standUp: (...args) => resting.standUp(...args), get climbing() { return climbing; },
@@ -1620,6 +1620,7 @@ var prompt = IA.InteractionPrompt.create({
   holeAgeDays: pits.holeAgeDays, holeFruitInfo: pits.holeFruitInfo, holeFruitReady: pits.holeFruitReady, digSpot: pits.digSpot,
   digBlockReason: pits.digBlockReason, trenchAction: pits.trenchAction, choiceMenuOpen: menus.choiceMenuOpen, actionsHere: menus.actionsHere,
   nearestSleepSpot: sleeping.nearestSleepSpot, freshWaterNear: drinking.freshWaterNear, drinkContext: drinking.drinkContext,
+  boundCode, isCollect: actions.isCollect,
   get climbing() { return climbing; }
 });
 var movement = IA.PlayerMovement.create({

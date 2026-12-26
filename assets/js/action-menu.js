@@ -11,9 +11,9 @@
   function create(game) {
     var {
       palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, workshops, parts, craftContext, refreshFishTrapVisual, nearFishTrap, fishTrapSpot,
-      placeFishTrap, collectFishTrap, repairFishTrap, takeFishTrap, initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText, canAfford,
+      placeFishTrap, repairFishTrap, takeFishTrap, initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText, canAfford,
       equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
-      pruneBranches, collect, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
+      pruneBranches, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
       barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, takeMatChoice, cutBark, isGiantTree, chopTree, holeAgeDays, pitWaterAmount, digSpot,
       digBlockReason, digHole, pitSite, plantFruit, digForWater, fillInPit, openSleepMenu, drinkDirect, fillVessel
     } = game;
@@ -75,7 +75,7 @@
       var list = [], node = S.nearNode, tree = S.nearTree, spot;
       if (game.climbing.climb || S.skid || S.resting || S.swimming || game.openCabinet || fishing.phase !== "idle" && fishing.phase) return list;
       if (node && node.type === "apple") list.push(shakeChoice(node.tree));
-      else if (node) list.push({ icon: ICONS[node.type], title: InselAdventure.capital(phrase("prompt.verbItem", { item: ITEMS[node.type].label, verb: ITEMS[node.type].verb })), desc: phrase("actionMenu.lyingHangingWithinReach"), enabled: true, run: function () { collect(node); } });
+      /* What lies there is collected with F, never from this menu. */
       if (isPlantedAppleHole(S.nearHole) && S.nearHole.stage === "tree" &&
           holeAgeDays(S.nearHole) >= InselAdventure.PitRules.fruitInfo("apple").matureDays) {
         var ownTree = plantedAppleTree(S.nearHole);
@@ -156,15 +156,7 @@
       if (trapHere) {
         InselAdventure.FishTrapRules.advance(trapHere, absHours());
         refreshFishTrapVisual(trapHere);
-        var trapCatch = InselAdventure.FishTrapRules.totalCatch(trapHere);
-        list.push({ icon: ICONS.fishTrap, title: phrase("actionMenu.emptyFishTrap"),
-          desc: InselAdventure.FishTrapRules.isBroken(trapHere)
-            ? phrase("actionMenu.wickerworkWornOutRepair")
-            : trapCatch > 0
-              ? phrase("actionMenu.trapCatchTrapCatch", { trapCatch })
-              : phrase("actionMenu.nothingYetGiveFew"),
-          enabled: trapCatch > 0,
-          run: function () { collectFishTrap(trapHere); } });
+        /* Emptying the trap is collecting (F); here it is repaired or packed up. */
         list.push({ icon: ICONS.reed, title: phrase("actionMenu.repairFishTrap"),
           desc: trapHere.durability >= InselAdventure.FishTrapRules.MAX_DURABILITY
             ? phrase("actionMenu.wickerworkStillGoodShape")

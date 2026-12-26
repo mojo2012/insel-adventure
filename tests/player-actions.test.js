@@ -96,3 +96,52 @@ test("every building can be put up, every item in the bag has a picture and its 
   assert.deepEqual(named.filter((use) => !uses.includes(use)), []);
   assert.deepEqual(uses.filter((use) => !named.includes(use)), [], "buttons no item uses");
 });
+
+test("collecting and interacting are separate: E never collects, F never interacts", () => {
+  const collectibles = [
+    [{ kind: "collect", node: "wood" }, ["gathering.collect", "wood"]],
+    [{ kind: "seaPickup", pickup: "shell" }, ["gathering.pickupSea", "shell"]],
+    [{ kind: "foragePickup", pickup: "mushroom" }, ["gathering.pickupForage", "mushroom"]],
+    [{ kind: "fallenApple", apple: "apple" }, ["apples.pickupFallenApple", "apple"]],
+    [{ kind: "retrieveArrow", arrow: "arrow" }, ["hunting.retrieveArrow", "arrow"]],
+    [{ kind: "retrieveSpear" }, ["hunting.retrieveSpear"]],
+    [{ kind: "find", find: { relic: { id: "disc" } } }, ["finds.takeFind"]],
+    [{ kind: "fishTrap", trap: "trap", trapTotal: 2 }, ["home.collectFishTrap", "trap"]]
+  ];
+  for (const [act, call] of collectibles) {
+    const e = fakeGame({ nearAction: act });
+    e.actions.interact();
+    assert.deepEqual(e.calls, [], `E must not collect ${act.kind}`);
+    const f = fakeGame({ nearAction: act });
+    f.actions.collect();
+    assert.equal(f.calls.length, 1, `F collects ${act.kind}`);
+    assert.equal(f.calls[0][0], call[0], act.kind);
+    if (call[1]) assert.equal(f.calls[0][1], call[1], act.kind);
+  }
+  for (const act of [{ kind: "chop", tree: "oak" }, { kind: "cabinet", cabinet: "box" },
+      { kind: "door", door: "door" }, { kind: "sleep", spot: "bed" },
+      { kind: "shakeApples", tree: "apple" }, { kind: "harvest", hole: "hole" },
+      { kind: "fishTrap", trap: "trap", trapTotal: 0 },
+      { kind: "find", find: { fire: "bowl", relic: { id: "fire" } } },
+      { kind: "find", find: { gate: true, relic: { id: "gate" } } },
+      { kind: "find", find: { relic: { id: "statue", stays: true } } }]) {
+    const f = fakeGame({ nearAction: act });
+    f.actions.collect();
+    assert.deepEqual(f.calls, [], `F must not interact: ${act.kind}`);
+    assert.equal(PlayerActions.isCollect(act), false, act.kind);
+  }
+  // Nothing in front: F does nothing at all, not even a swing.
+  const none = fakeGame({ nearAction: null, tools: { equipped: "axe", axe: true } });
+  none.actions.collect();
+  assert.deepEqual(none.calls, []);
+});
+
+test("a stone pile under the hammer is smashed with E and collected with F", () => {
+  const act = { kind: "smashStonePile", node: "stones" };
+  const e = fakeGame({ nearAction: act });
+  e.actions.interact();
+  assert.deepEqual(e.calls, [["gathering.smashStonePile", "stones"]]);
+  const f = fakeGame({ nearAction: act });
+  f.actions.collect();
+  assert.deepEqual(f.calls, [["gathering.collect", "stones"]]);
+});
