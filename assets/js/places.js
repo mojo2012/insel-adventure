@@ -190,9 +190,21 @@
   }
 
   FURNISH.colliery = InselAdventure.MineModels.furnish;
+  FURNISH.firetemple = InselAdventure.TempleModels.furnish;
 
   /* ---------- Finds ---------- */
   var MODELS = {
+    heart: function (kit) { InselAdventure.TempleModels.heart(kit); },
+    mirror: function (kit) {
+      kit.pot(0, 0.10, 0, 1, [0.02, 0.02, 0.025], { mat: "gloss", bands: false, tilt: 1.0, turn: 0, profile: [[0.001, 0.02], [0.13, 0.02], [0.135, 0.01], [0.13, 0]] });
+      kit.pot(0, 0.095, 0, 1, GOLD, { mat: "gold", bands: false, tilt: 1.0, turn: 0, profile: [[0.128, 0.022], [0.15, 0.03], [0.165, 0.01], [0.15, -0.01], [0.001, -0.012]] });
+    },
+    sandals: function (kit) {
+      [-0.09, 0.09].forEach(function (x, i) {
+        kit.of("clay").pole([[x, 0.02, -0.13 + i * 0.05], [x, 0.025, 0], [x, 0.02, 0.13 + i * 0.05]], [0.035, 0.045, 0.04], 7, [0.36, 0.28, 0.16]);
+        kit.of("clay").pole([[x - 0.045, 0.03, 0], [x, 0.09, 0.02], [x + 0.045, 0.03, 0]], 0.008, 5, [0.42, 0.12, 0.07]);
+      });
+    },
     pickaxe: function (kit) { InselAdventure.MineModels.pickaxe(kit, function (a, h, b) { return [h - 0.45, 0.05 + Math.abs(a) * 0.1, a + b]; }); },
     carbide: function (kit) {
       var brass = [0.72, 0.50, 0.20];
@@ -254,6 +266,9 @@
     mats.pages = new THREE.MeshStandardMaterial({ color: 0xcdbb90, roughness: 0.95, vertexColors: true });
     mats.clay2 = mats.clay;
     mats.quartz = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.1, emissive: 0x6a5a98, emissiveIntensity: 0.10, flatShading: true });
+    mats.basalt = o.nature.rockMaterial(0x6a625a, o.mossTop, { object: false, mossScale: 0.55, lichenScale: 0.7 }); mats.basalt.vertexColors = true;
+    mats.gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2 });
+    mats.ember = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xff3600, emissiveIntensity: 0.75, side: THREE.DoubleSide });
     group.name = "places";
     var caveRock = null;
     function rock() {
@@ -264,8 +279,8 @@
     }
 
     terrain.places.list.forEach(function (place) {
-      if (!/cave|mine|colliery/i.test(place.kind)) return;
-      var plan = place.kind === "cliffCave" ? place.room : place.kind === "mine" || place.kind === "colliery" ? place.kind : CAVES[place.index];
+      if (!/cave|mine|colliery|firetemple/i.test(place.kind)) return;
+      var plan = place.kind === "cliffCave" ? place.room : place.kind === "cave" ? CAVES[place.index] : place.kind;
       var field = new CaveField(place, plan, o.ground, terrain.noise), root = new THREE.Group();
       field.obstacles = [];
       root.position.set(place.x, place.h, place.z);
@@ -305,10 +320,11 @@
         cave.pool = { x: cave.field.toWorld(pool[1], pool[0]).x, z: cave.field.toWorld(pool[1], pool[0]).z, r: pool[3] };
       }
       cave.root.add(inside);
+      if (cave.place.kind === "firetemple") fires = InselAdventure.FireTemple.create(THREE, { cave: cave, log: log, reducedMotion: o.reducedMotion, kit: function (seed) { return new Parts.Kit(THREE, mats, seed); } });
     }
 
     /* Veins and the fall of rock in the great mine: both are work for the pickaxe. */
-    var works = null;
+    var works = null, fires = null;
     function buildMine(cave, kit, f) {
       var Mine = InselAdventure.MineModels, fall = InselAdventure.MinePlan.FALL, rubble = new THREE.Group(), stones = new Parts.Kit(THREE, mats, 4242), at = cave.field.toWorld(fall.x, fall.z);
       function world(x, z, nx, nz) {
@@ -331,7 +347,7 @@
       var model = InselAdventure.SiteModels[place.kind];
       if (!model) return;
       /* Village and ship count heights from the sea, the others from their ground. */
-      var base = /temple|fortress|settlement/.test(place.kind) ? place.h : 0, root = new THREE.Group();
+      var base = /temple|fortress|settlement|firesite/.test(place.kind) ? place.h : 0, root = new THREE.Group();
       function world(x, z) { return { x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz }; }
       root.position.set(place.x, base, place.z);
       root.rotation.y = place.rot;
@@ -388,12 +404,13 @@
     function gone(find) { return !find.relic.stays && log.has(find.relic.id); }
 
     /* What is worth a mark on the map; caves only once somebody stands there. */
-    var NAMES = { cave: "eine versteckte Höhle", cave1: "ein vergessenes Grab", cave2: "der Höhlensee", mine: "die alte Mine", cliffCave2: "die Höhlen im großen Kliff", settlement: "die Bergmannssiedlung St. Barbara", colliery: "die tiefe Kammer von St. Barbara", village: "das verlassene Fischerdorf", fortress: "die Bergfestung", ship: "das Wrack der Morgenstern" };
+    var NAMES = { cave: "eine versteckte Höhle", cave1: "ein vergessenes Grab", cave2: "der Höhlensee", mine: "die alte Mine", cliffCave2: "die Höhlen im großen Kliff", settlement: "die Bergmannssiedlung St. Barbara", firesite: "der Feuertempel am Vulkan", firetemple: "die Halle der Glut", colliery: "die tiefe Kammer von St. Barbara", village: "das verlassene Fischerdorf", fortress: "die Bergfestung", ship: "das Wrack der Morgenstern" };
     var sights = terrain.places.list.filter(function (p) { return NAMES[p.id]; }).map(function (p) {
       var small = /cave/i.test(p.kind);
       if (p.kind === "settlement") return { name: NAMES[p.id], x: p.x + p.ux * 52, z: p.z + p.uz * 52, y: null, r: 48, found: false, late: true };
-      if (p.kind === "colliery") {
-        var deep = caves.filter(function (c) { return c.place === p; })[0].field.toWorld(-4, -90);
+      if (p.kind === "firesite") return { name: NAMES[p.id], x: p.x + p.ux * 44, z: p.z + p.uz * 44, y: null, r: 46, found: false, late: true };
+      if (p.kind === "colliery" || p.kind === "firetemple") {
+        var deep = caves.filter(function (c) { return c.place === p; })[0].field.toWorld(p.kind === "colliery" ? -4 : 0, p.kind === "colliery" ? -90 : -84);
         return { name: NAMES[p.id], x: deep.x, z: deep.z, y: p.h, r: 9, found: false, late: true };
       }
       return { name: NAMES[p.id], x: p.x, z: p.z, y: small ? p.h : null, r: small ? 13 : p.kind === "mine" ? 22 : 60, found: false };
@@ -431,6 +448,10 @@
         checked.x = 1e9;
         return true;
       },
+      /** Fire held to a bowl in the temple of fire: "lit", "open", "wrong" or "same". */
+      lightBowl: function (id) { return fires.light(id); },
+      /** A new game: what was only begun is undone. */
+      reset: function () { if (fires) fires.reset(); checked.x = 1e9; },
       group: group, log: log, boxes: boxes, caves: caves, finds: finds,
       /** Cave whose open space holds these feet, if any. */
       caveAt: function (x, z, y) {
@@ -505,6 +526,7 @@
           if (d < (f.relic.stays ? 3.0 : bestD) && Math.abs(f.y - y - 0.6) < 1.9 && !(f.relic.stays && log.has(f.relic.id)) && !gone(f)) { if (!best || d < bestD) { best = f; bestD = Math.min(bestD, d); } }
         });
         if (!best && works && !fallOpen() && Math.hypot(works.fall.x - x, works.fall.z - z) < InselAdventure.MinePlan.FALL.reach && Math.abs(works.fall.y - y - 1.2) < 2) { fallFind.x = x; fallFind.z = z; fallFind.y = y; return fallFind; }
+        if (!best && fires) best = fires.nearest(x, y, z);
         if (!best && gateFind && !log.has(RelicLog.GATE) && Math.hypot(gate.x - x, gate.z - z) < 2.6 && Math.abs(gate.at - y) < 1.5) return gateFind;
         return best;
       },
@@ -538,6 +560,7 @@
           cave.set([best.place.x, best.place.z, best.place.ux, best.place.uz, best.place.h + b.y0 - 1, best.place.h + b.y1, Math.max(b.x1, -b.x0), -b.z0, best.field.plan.windows ? 12 : 5, best.field.plan.paths[0].length > 4 ? 0.14 : 0]);
           current = { depth: inside && l.z < 0 ? -l.z : 0, day: best.field.daylight(l.x, y - best.place.h + 1, l.z) };
         } else cave[7] = 0;
+        if (fires) fires.update(x, y, z, dt, !!current && best.place.kind === "firetemple" && (current.depth > 0 || bestD < 14));
         if (Math.hypot(x - checked.x, z - checked.z) < 3) return;
         checked = { x: x, z: z };
         caves.forEach(function (c) {

@@ -15,14 +15,14 @@ function mine() {
   return { terrain, before, changed, place, field: new CaveField(place, "colliery", (x, z) => terrain.groundHeightAt(x, z), terrain.noise) };
 }
 
-test("the ground of the mine changes only after planting and only around it", () => {
-  const { terrain, before, changed, place } = mine();
+test("late places change the ground only after planting and only around them", () => {
+  const { terrain, before, changed } = mine(), late = terrain.places.list.filter(p => p.late);
   assert.ok(changed.length > 50);
   const touched = new Set(changed), row = terrain.terrainSegments + 1;
   for (let i = 0; i < before.length; i++) {
     if (!touched.has(i)) { assert.equal(terrain.heights[i], before[i]); continue; }
     const x = i % row * terrain.terrainStep - terrain.terrainSize / 2, z = Math.floor(i / row) * terrain.terrainStep - terrain.terrainSize / 2;
-    assert.ok(Math.hypot(x - place.x, z - place.z) < 220);
+    assert.ok(late.some(p => Math.hypot(x - p.x, z - p.z) < 230));
   }
 });
 

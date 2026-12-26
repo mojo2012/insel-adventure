@@ -548,6 +548,12 @@ clears the fall of rock in the main gallery and breaks boulders twice as fast
 as the hammer. The carbide lamp from the office takes the place of torches
 (`T`) and never burns down.
 
+In the western flank of the volcano a stone face marks the temple of fire.
+Its mouth leads down to a hall with three fire bowls; lit in the order the
+picture in the shrine above shows (with a torch or the lamp in hand), they
+open the gate to the hall of lava. The heart of the fire mountain found there
+keeps the night cold away for good.
+
 Rare bonus materials hide in the rock: every successful hammer hit
 on a boulder or on a mined rock face has about an 8% chance to also
 yield one piece of a rare material, weighted by rarity - coal
@@ -907,6 +913,12 @@ Three.js dependency and can be tested in Node.
 - `assets/js/mine-models.js` — `MineModels`: what stands in the great mine and
   the settlement of its miners
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
+- `assets/js/temple-plan.js` — `TemplePlan`: halls, lava and fire bowls of the
+  temple in the volcano as numbers, and the order that opens its gate
+- `assets/js/temple-models.js` — `TempleModels`: the stone face, the ruins of
+  its court and what stands in the halls below
+- `assets/js/fire-temple.js` — `FireTemple`: lava, sparks, the burning bowls
+  and the gate
 - `assets/js/interiors.js` — `CaveField` (caves as distance fields: walls,
   floor, daylight, collision) and `SolidBoxes` (floors, stairs and walls of
   buildings), free of DOM and Three.js

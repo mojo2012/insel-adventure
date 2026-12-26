@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Neu", title: "Der Feuertempel am Vulkan",
+      text: "An der Westflanke des Vulkans starrt ein riesiges Steingesicht mit glühenden Augen aus dem Hang. Davor liegen Tor, Schrein, Säulenhalle, Priesterhaus und Turm, manche verfallen, manche noch heil. Durch das Maul geht es tief in den Berg: zu drei Feuerschalen, einer warmen Quelle und einem Tor, hinter dem es rot leuchtet. Nimm Feuer mit und sieh dich oben gut um, bevor du die Schalen anzündest!" },
+    { tag: "Verbessert", title: "Teiche in den Höhlen",
+      text: "Das Wasser in Höhlen war oft unter dem Boden versteckt. Jetzt siehst du die Teiche ganz." },
     { tag: "Neu", title: "Die große Mine St. Barbara",
       text: "Am Fuß des Gebirges liegt eine verlassene Bergmannssiedlung mit Hütten, Schmiede, Kontor, Maschinenhaus und hohem Förderturm. Von dort führen Gleise tief in den Berg: durch die Förderhalle, zum Pferdestall, zu einer überfluteten Sohle und zu den Erzadern. Eine Lore rollt noch, steig mit E ein. Der hintere Stollen ist eingestürzt. Was liegt dahinter?" },
     { tag: "Neu", title: "Spitzhacke und Karbidlampe",

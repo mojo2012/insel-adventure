@@ -644,6 +644,8 @@
     function nearestBoulder() {
       var heading = controlHeading(), reach = InselAdventure.ActionSector.reach("hammer");
       var best = null, bestScore = Infinity;
+      /* Under the ground the rocks up on the hill are out of reach. */
+      if (S.py < groundH(S.px, S.pz) - 2.5) return null;
       function consider(b) {
         if (!b || b.hitsLeft <= 0) return;
         if (b.entry && (b.entry.dropped || b.entry.gone)) return;

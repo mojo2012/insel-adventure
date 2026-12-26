@@ -12,7 +12,7 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   /* at: cave or building frame of the place [x, z] or [x, y, z];
-     spot: point the model of the place has named, see mine-models.js;
+     spot: point the model of the place has named, see mine-models.js and temple-models.js;
      stays: is read or looked at and remains where it is. */
   var FINDS = [
     { id: "hook", place: "cliffCave", at: [1.5, -8.6], model: "hook", title: "Angelhaken aus Muschel", text: "Fein geschliffen aus einer großen Muschel. Wer hier oben im Kliff wohnte, holte sein Essen aus dem Meer tief unten." },
@@ -45,7 +45,14 @@
     { id: "doll", place: "settlement", spot: "doll", model: "doll", title: "Stoffpuppe", text: "Aus Fördergurt und Putzlappen genäht. Es haben also auch Kinder hier gelebt." },
     { id: "graves", place: "settlement", spot: "graves", stays: true, title: "Vier Kreuze am Hang", text: "„Hier ruhen Anton, Josef, Mirko und der kleine Luis. Glück auf, der Berg hat sie behalten. 19. September 1897.“" },
     { id: "ponies", place: "colliery", at: [-24.0, 0.0, -54.2], stays: true, title: "Namen im Pferdestall", text: "Über den Krippen stehen mit Kreide „Lotte“ und „Max“. Darunter Striche für jede Schicht. Bei Lotte steht zuletzt: „Darf wieder auf die Wiese.“" },
-    { id: "silver", place: "colliery", at: [-6.0, -94.6], model: "book", title: "Tagebuch des Steigers", text: "„Hinter dem Hauptstollen ist der Berg hohl. Kristalle, groß wie ein Mann, und an der Wand eine Sonne, viel älter als alles von uns. Als wir sie anfassten, hat der Berg gebebt. Ich habe den Gang selbst zugesprengt. Wer das liest: Lass sie in Ruhe.“" }
+    { id: "silver", place: "colliery", at: [-6.0, -94.6], model: "book", title: "Tagebuch des Steigers", text: "„Hinter dem Hauptstollen ist der Berg hohl. Kristalle, groß wie ein Mann, und an der Wand eine Sonne, viel älter als alles von uns. Als wir sie anfassten, hat der Berg gebebt. Ich habe den Gang selbst zugesprengt. Wer das liest: Lass sie in Ruhe.“" },
+    { id: "beasts", place: "firesite", spot: "tablet", stays: true, title: "Bildtafel der drei Tiere", text: "Drei Tiere, von links nach rechts. Zuerst weckt die Schlange die Glut in der Erde. Dann ruft der Vogel den Wind herbei. Zuletzt schlägt der Jaguar die Augen auf, und der Berg öffnet sein Herz." },
+    { id: "mirror", place: "firesite", spot: "mirror", model: "mirror", title: "Spiegel aus Vulkanglas", text: "Schwarz und glatt wie ein See bei Nacht. Damit haben die Priester den Rauch über dem Krater beobachtet, ohne sich zum Berg umzudrehen. Das galt als unhöflich." },
+    { id: "sandals", place: "firesite", spot: "sandals", model: "sandals", title: "Zwei Sandalen", text: "Ordentlich nebeneinandergestellt, neben der Schlafbank. Wer hier wohnte, ist barfuß losgelaufen." },
+    { id: "tally", place: "firetemple", at: [-24.6, -4.44, -52.7], model: "knots", title: "Schnur der ruhigen Tage", text: "Ein Knoten für jeden Tag, an dem der Berg schlief. Tausende, immer im gleichen Abstand. Die letzten drei sind hastig geknüpft, und der letzte ist nicht zugezogen." },
+    { id: "spring", place: "firetemple", at: [25.2, -4.7, -47.0], stays: true, title: "Bank an der warmen Quelle", text: "In den Stein sind Hände geritzt, große und ganz kleine. Hier haben sie sich gewaschen und gewärmt, bevor sie zum Feuer gingen." },
+    { id: "heart", place: "firetemple", at: [0, -7.36, -91.6], model: "heart", title: "Herz des Feuerbergs", text: "Ein Stein aus Vulkanglas, in dem noch Glut lebt. Er ist warm, aber er verbrennt dich nicht. Solange du ihn trägst, frierst du nachts nicht mehr." },
+    { id: "farewell", place: "firetemple", at: [0, -6.9, -111.9], stays: true, title: "Tafel der letzten Priesterin", text: "Eine Frau steht allein vor dem Berg, die Boote sind schon klein am Horizont. Unter ihr drei Zeichen: „Ich bleibe. Ich singe ihm vor. Fahrt, solange er zuhört.“" }
   ];
   /* Supplies: opened once, contents go into the bag. */
   var STORES = [
@@ -61,13 +68,19 @@
     { id: "s-miner", place: "settlement", spot: "food", model: "crate", loot: { grain: 6, saltedMeat: 2 }, title: "Proviantkiste" },
     { id: "s-powder", place: "settlement", spot: "powder", model: "crate", loot: { sulfur: 3, coal: 3 }, title: "Kiste im Pulverhaus" },
     { id: "s-stope", place: "colliery", at: [25.6, -66.2], model: "crate", loot: { coal: 5, ironOre: 3 }, title: "Kiste der Hauer" },
-    { id: "s-deep", place: "colliery", at: [0.2, -93.4], model: "chest", loot: { goldNugget: 3, quartz: 4 }, title: "Truhe in der tiefen Kammer" }
+    { id: "s-deep", place: "colliery", at: [0.2, -93.4], model: "chest", loot: { goldNugget: 3, quartz: 4 }, title: "Truhe in der tiefen Kammer" },
+    { id: "s-shrine", place: "firesite", spot: "jar", model: "jar", loot: { grain: 6, torch: 2 }, title: "Krug mit Opfergaben" },
+    { id: "s-priest", place: "firesite", spot: "store", model: "jar", loot: { clay: 6, grain: 4 }, title: "Vorratskrug der Priester" },
+    { id: "s-ember", place: "firetemple", at: [-26.4, -51.6], model: "jar", loot: { sulfur: 4, charcoal: 4 }, title: "Krug mit gelbem Pulver" },
+    { id: "s-fire", place: "firetemple", at: [0, -110.4], model: "chest", loot: { goldNugget: 5, quartz: 3 }, title: "Truhe hinter dem Feuer" }
   ];
 
   /* The opened gate of the temple is kept along with the finds. */
   var GATE = "sungate", DISCS = 3;
   /* So is the fall of rock in the great mine, once it is cleared away. */
   var FALL = "minefall";
+  /* And the gate of fire in the volcano, once all three bowls burned. */
+  var FIRE = "firegate";
 
   class RelicLog {
     constructor() { this.found = {}; }
@@ -76,7 +89,7 @@
     has(id) { return !!this.found[id]; }
     /** Marks a find; false when it was found before or does not exist. */
     add(id) {
-      if (this.found[id] || !(RelicLog.get(id) || id === FALL || id === GATE && this.discs() >= DISCS)) return false;
+      if (this.found[id] || !(RelicLog.get(id) || id === FALL || id === FIRE || id === GATE && this.discs() >= DISCS)) return false;
       return (this.found[id] = true);
     }
     count() { var self = this; return FINDS.filter(function (f) { return self.found[f.id]; }).length; }
@@ -93,6 +106,7 @@
   }
   RelicLog.GATE = GATE;
   RelicLog.FALL = FALL;
+  RelicLog.FIRE = FIRE;
   RelicLog.DISCS = DISCS;
   RelicLog.FINDS = FINDS;
   RelicLog.STORES = STORES;

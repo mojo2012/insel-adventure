@@ -34,6 +34,9 @@
   /* The miners' settlement before the great mine: level from u0 to u1 and v0 to v1. */
   var YARD = { u0: 16, u1: 98, v0: -34, v1: 32, fall: 0.018 };
 
+  /* The court of the temple of fire, before the stone face in the volcano. */
+  var COURT = { u0: 14, u1: 92, v0: -31, v1: 31, fall: 0.02 };
+
   /** Height of the ledge along the cliff. */
   function ledgeAt(a) {
     var wave = 0.7 * Math.sin(a * 0.05) + 0.4 * Math.sin(a * 0.13 + 1);
@@ -91,6 +94,9 @@
       p = this.mountainFoot(-642.4, 506.2, 8);
       this.add("colliery", p.x, p.z, p.out, p.h, { clear: 13, face: true, late: true, deep: 108, wide: 46, crown: 13.5, yard: YARD, range: 150 });
       this.add("settlement", p.x, p.z, p.out, p.h, { clear: 0, late: true, yard: YARD });
+      p = this.mountainFoot(520, -1002.4, 8);
+      this.add("firetemple", p.x, p.z, p.out, p.h, { clear: 13, face: true, late: true, deep: 120, wide: 34, crown: 15.5, yard: COURT, range: 162 });
+      this.add("firesite", p.x, p.z, p.out, p.h, { clear: 0, late: true, yard: COURT });
       for (i = 0; i < this.list.length; i++) this.list[i].id = this.list[i].kind + (this.find(this.list[i].kind).indexOf(this.list[i]) || "");
     }
     level(x, z, r) {
@@ -262,6 +268,11 @@
         return p.spots.some(function (s) { return Math.hypot(lx - s[0], lz - s[1]) < s[2] + margin; });
       }
       if (p.yard && Math.abs(x - p.x) < 150 && Math.abs(z - p.z) < 150 && this.yardDistance(p, x, z) < margin + 0.01) return true;
+      if (p.late && p.face) {
+        /* The new rock face is too steep for anything to stand on. */
+        var dx = x - p.x, dz = z - p.z, u = dx * p.ux + dz * p.uz;
+        if (u > -10 - margin && u < 2 + margin && Math.abs(dx * p.uz - dz * p.ux) < p.wide + 20) return true;
+      }
       return !!p.clear && Math.hypot(x - p.x - (p.face ? p.ux * 4 : 0), z - p.z - (p.face ? p.uz * 4 : 0)) < p.clear + margin;
     }
     /** True where nothing may grow or lie about. */
@@ -282,6 +293,7 @@
   TerrainPlaces.CLIFF = CLIFF;
   TerrainPlaces.HUTS = HUTS;
   TerrainPlaces.YARD = YARD;
+  TerrainPlaces.COURT = COURT;
 
   InselAdventure.TerrainPlaces = TerrainPlaces;
   if (typeof module !== "undefined" && module.exports) module.exports = { TerrainPlaces: TerrainPlaces };

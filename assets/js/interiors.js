@@ -15,6 +15,7 @@
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof require === "function" && !InselAdventure.MinePlan) require("./mine-plan.js");
+  if (typeof require === "function" && !InselAdventure.TemplePlan) require("./temple-plan.js");
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
   /* Nodes: [z, x, floor, half width, height]. Every list is one passage. */
@@ -49,7 +50,8 @@
         [[-26, 1, -1.0, 1.4, 2.5], [-30, 7, -1.2, 1.4, 2.4], [-32, 11, -1.3, 1.5, 2.3]]],
       square: true
     },
-    colliery: InselAdventure.MinePlan.PLAN
+    colliery: InselAdventure.MinePlan.PLAN,
+    firetemple: InselAdventure.TemplePlan.PLAN
   };
 
   class CaveField {
@@ -97,6 +99,7 @@
     }
     /** Distance to the walls (negative in the open) and the floor below. */
     probe(x, y, z) {
+      var dug = this.plan.pool || this.plan.lava ? this.dugAt(x, z) : 0;
       var wall = 1e9, size = 1, floorSum = 0, weight = 0, square = this.plan.square ? 5 : 2.6;
       for (var i = 0; i < this.segments.length; i++) {
         /* A large mine has many galleries, and most of them are far away. */
@@ -107,7 +110,7 @@
         var up = Math.max(0, y - f), q = Math.pow(Math.pow(d / r, square) + Math.pow(up / h, square), 1 / square);
         var dist = (q - 1) * Math.min(r, h);
         /* A window sill is above the floor of the room. */
-        if (y < f) dist = Math.max(dist, f - y);
+        if (y < f - dug) dist = Math.max(dist, f - dug - y);
         if (dist < wall) size = r;
         var k = Math.exp(-5 * Math.max(0, d / r - 0.6)) + 1e-9;
         if (i < this.segments.length - (this.plan.windows || []).length) { floorSum += f * k; weight += k; }
@@ -120,10 +123,19 @@
       this.at.size = size;
       return this.at;
     }
+    /** How deep the floor is dug out for water or lava. */
+    dugAt(x, z) {
+      var plan = this.plan, deep = 0;
+      if (plan.pool) deep += 1.0 * clamp(1.15 - Math.hypot(z - plan.pool[0], x - plan.pool[1]) / plan.pool[3], 0, 0.7);
+      (plan.lava || []).forEach(function (l) { deep += 2.2 * clamp(1.15 - Math.hypot(z - l[0], x - l[1]) / l[3], 0, 0.75); });
+      return deep;
+    }
     floorLocal(x, z) {
-      var plan = this.plan, y = this.probe(x, 1, z).floor;
-      if (plan.pool) y -= 1.0 * clamp(1.15 - Math.hypot(z - plan.pool[0], x - plan.pool[1]) / plan.pool[3], 0, 0.7);
-      return y + 0.03 + 0.035 * this.noise.value(x * 0.9 + this.seed, z * 0.9);
+      return this.floorOf(this.probe(x, 1, z), x, z);
+    }
+    /** The rough floor from a probe at any height above x, z. */
+    floorOf(probe, x, z) {
+      return probe.floor - this.dugAt(x, z) + 0.03 + 0.035 * this.noise.value(x * 0.9 + this.seed, z * 0.9);
     }
     /** Distance to the rough rock wall, negative inside the cave. */
     wallLocal(x, y, z) {
@@ -135,7 +147,11 @@
       return wall + rough * (0.24 * n.value(x * 0.55 + y * 0.31 + s, z * 0.55 - y * 0.27) + 0.13 * n.value(x * 1.4 - y * 1.1, z * 1.4 + y * 0.9 + s) +
         0.10 * (step - 0.5) * (0.5 + n.value(s, layer - step)));
     }
-    caveLocal(x, y, z) { return Math.max(this.wallLocal(x, y, z), this.floorLocal(x, z) - y); }
+    caveLocal(x, y, z) {
+      /* wallLocal has just probed this spot. */
+      var wall = this.wallLocal(x, y, z);
+      return Math.max(wall, this.floorOf(this.at, x, z) - y);
+    }
 
     /** Rock around the mouth, rough and layered. */
     outcropLocal(x, y, z) {

@@ -649,7 +649,7 @@ var softSprite = waters.glowTexture(0.5, 0.55);
 /* Caves, mine, old buildings and what there is to find in them. */
 var places = IA.Places.create(THREE, {
   terrain: terrain, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
-  ground: groundH, doors: ground.doorUniform
+  ground: groundH, doors: ground.doorUniform, reducedMotion: reducedMotion
 });
 scene.add(places.group);
 /* What is left of the stone paths that once led to the ruins. */
@@ -1170,7 +1170,7 @@ var menus = IA.ActionMenu.create({
 });
 var sleeping = IA.Sleeping.create({
   seaLife, forage, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; },
-  get holes() { return holes; }, parts, sameLevel, home, ICONS: bag.ICONS, crafting, toast: hud.toast, refreshHUD: hud.refreshHUD, isNight,
+  get holes() { return holes; }, places, parts, sameLevel, home, ICONS: bag.ICONS, crafting, toast: hud.toast, refreshHUD: hud.refreshHUD, isNight,
   setTorch: finds.setTorch, angling, absHours, takeMatChoice: treeWork.takeMatChoice, regrowCheck: treeWork.regrowCheck, pits, menus, winGame,
   get saving() { return saving; }, get sky() { return sky; }, get resting() { return resting; }, get motion() { return motion; },
   get climbing() { return climbing; }
@@ -1445,7 +1445,7 @@ function resetGame() {
   forest.forestStreamer.reset();
   SIGHTS.forEach(function (lm) { lm.found = false; });
   places.log.restore([]);
-  places.refresh();
+  places.reset();
   finds.setTorch(false);
   if (mineCart) mineCart.reset();
   resources.nodes.forEach(function (n) {
@@ -1771,7 +1771,7 @@ function survive(dt, sprint) {
   for (var fi = 0; fi < campfires.length; fi++) {
     if (Math.hypot(campfires[fi].x - S.px, campfires[fi].z - S.pz) < 9) { nearFire = true; break; }
   }
-  nearFire = nearFire || workshops.warms(7);
+  nearFire = nearFire || workshops.warms(7) || places.log.has("heart");
   var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
     sprinting: sprint,
     nearFire: nearFire,

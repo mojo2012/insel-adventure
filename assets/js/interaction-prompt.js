@@ -84,6 +84,9 @@
       }
       var streamed = forestStreamer.nearestTree(S.px, S.pz, heading);
       if (streamed && streamed.dist < bestTree) S.nearTree = streamed.tree;
+      /* What grows up on the hill cannot be reached from a cave below. */
+      var under = places.inside(S.px, S.pz, S.py);
+      if (under && under.field) S.nearNode = S.nearTree = S.nearHole = null;
     }
     /** Something is already going on: aiming, an open chest, resting, climbing. */
     function busyPrompt() {
@@ -146,8 +149,8 @@
       if (game.mineCart.near() && !find) {
         act = { kind: "cart", label: "Einsteigen", prompt: "<b>E</b> — in die Lore steigen", x: S.px, z: S.pz, markerScale: 1 };
       } else if (find) {
-        act = { kind: "find", find: find, label: find.relic.id === InselAdventure.RelicLog.FALL ? "Ansehen" : find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
-          prompt: "<b>E</b> — " + find.relic.title + (find.relic.id === InselAdventure.RelicLog.FALL ? " ansehen" : find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
+        act = { kind: "find", find: find, label: find.verb ? find.verb[0].toUpperCase() + find.verb.slice(1) : find.relic.id === InselAdventure.RelicLog.FALL ? "Ansehen" : find.relic.loot || find.gate ? "Öffnen" : find.relic.stays ? "Ansehen" : "Nehmen",
+          prompt: "<b>E</b> — " + find.relic.title + (find.verb ? " " + find.verb : find.relic.id === InselAdventure.RelicLog.FALL ? " ansehen" : find.relic.loot || find.gate ? " öffnen" : find.relic.stays ? " ansehen" : " nehmen"),
           x: S.px, z: S.pz, markerScale: 1 };
       } else if (game.siting && !S.swimming) {
         act = sitingAction();

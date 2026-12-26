@@ -34,6 +34,7 @@
           : "Hier ist der Stollen eingestürzt. Mit einer Spitzhacke kämst du durch. Vielleicht liegt in der Schmiede der Siedlung noch eine.");
         return;
       }
+      if (find.fire) { lightFire(find); return; }
       if (find.gate) {
         var discs = places.log.discs(), all = InselAdventure.RelicLog.DISCS;
         if (discs < all) { sfx.denied(); toast("Drei runde Vertiefungen, so groß wie Teller. Du hast " + discs + " von " + all + " Sonnenscheiben."); return; }
@@ -65,6 +66,29 @@
       /* Swimming hands need no bending down. */
       if (relic.stays || S.swimming) done();
       else game.work.beginAction("pick", { x: find.x, z: find.z, r: 0, height: find.y - S.py + 0.05 }, done);
+    }
+    /** The three bowls in the temple of fire and the gate they open. */
+    function lightFire(find) {
+      if (find.fire === "gate") {
+        sfx.denied();
+        toast("Eine Sonne aus Flammen, darunter drei Tiere. Das Tor rührt sich nicht. Drei Feuerschalen stehen in der Halle, alle kalt.");
+        return;
+      }
+      if (!(S.torch > 0)) { sfx.denied(); toast("Hier liegt noch alte Kohle. Zum Anzünden brauchst du Feuer in der Hand (Taste T)."); return; }
+      var result = places.lightBowl(find.fire);
+      noiseBurst(0.7, 900, 0.22);
+      if (result === "wrong") {
+        sfx.denied();
+        toast("Ein kalter Luftzug, und alle Feuer gehen aus. Die Reihenfolge stimmt nicht. " +
+          (places.log.has("beasts") ? "Sieh dir die Bildtafel der drei Tiere noch einmal im Logbuch an." : "Vielleicht verrät oben im Schrein ein Bild mehr."));
+      } else if (result === "open") {
+        sfx.fanfare(); noiseBurst(4.5, 140, 0.4);
+        toast("Alle drei Feuer brennen. Der Boden bebt, und das Tor versinkt. Dahinter glüht es rot!");
+        game.saving.saveGame("action");
+      } else {
+        sfx.pickup();
+        toast("Das Feuer lodert auf und brennt ruhig weiter.");
+      }
     }
     function refreshFinds() {
       var log = places.log, list = $("findsList");
