@@ -76,6 +76,17 @@ test("vines lead from the foot to the top and back", () => {
   assert.equal(down.surface.exit("bottom").y, 5);
 });
 
+test("the hands reach the rim of a vine rock before the climb ends", () => {
+  const r = rock(), s = new TowerSurface(r, 0, 4, flat);
+  let edge = null, end = null;
+  while (!edge && !end) { edge = s.edge(); if (!edge) end = s.move(0.05, 0); }
+  assert.ok(edge && !end);
+  const rise = edge.y - s.at().y;
+  assert.ok(rise > 1.2 && rise <= 1.45, "rise " + rise);
+  assert.ok(edge.nx < -0.99 && edge.to.x < edge.x - 0.4);
+  assert.ok(new VineRockField([r], flat).floorAt(edge.to.x, edge.to.z, edge.to.y) !== null);
+});
+
 test("beside the vines the rock is bare", () => {
   const s = new TowerSurface(rock(), 0, 4, flat);
   assert.equal(s.at().safe, true);

@@ -1125,13 +1125,15 @@ Three.js dependency and can be tested in Node.
   scatters them around the player. Trees blend per pixel between their near,
   mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/ledge-pull.js` — `LedgePull`: finds the edge of a ledge in front of
-  somebody who jumps and moves the body over it (no DOM, no Three.js)
+  somebody who jumps and moves the body over it, also for climbers who reach
+  the edge of their wall (no DOM, no Three.js)
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, grip and the
   risk of slipping on smooth or mossy rock, when pushing at a wall
   starts the climb, fall damage), `SlopeSurface`, the rock faces of
   the terrain, and `TreeSurface`, the trunks (domain, no DOM)
 - `assets/js/rock-face.js` — `RockFace`: a crag or slope as hands and feet feel
-  it, with walls, ledges and overhangs (domain, no DOM)
+  it, with walls, ledges and overhangs; whether the climb leads anywhere at all
+  and where the hands reach an edge (domain, no DOM)
 - `assets/js/tree-gear.js` — `TreeGear`: where a ladder leans and a rope hangs on
   a trunk, `GearBook` (what is put up on which tree, saved and shared, the
   latest change wins) and the models

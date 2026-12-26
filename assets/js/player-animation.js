@@ -952,15 +952,16 @@
 
       var full = spec && !spec.upper;
       if (state !== "walk") feet.reset(input.face);
-      var next = input.swimming ? "swim" : input.climb ? "climb" : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
+      var next = input.swimming ? "swim" : input.climb ? (input.climb.ledge ? "pull" : "climb") : skidding ? "skid:" + skidding : input.rest ? "rest" : full ? "act:" + action.type : !input.grounded ? "air" : "walk";
       if (next !== state) {
         for (var i = 0; i < KEYS.length; i++) from[KEYS[i]] = current[KEYS[i]];
-        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : next === "skid:tumble" ? 0.18 : 0.28;
+        fadeTime = !state ? 0 : next === "air" ? 0.12 : state === "air" ? (next === "climb" || next === "pull" ? 0.12 : 0.16) : next === "swim" || state === "swim" ? 0.45 : next === "skid:tumble" ? 0.18 : 0.28;
         fade = 0; state = next;
       }
       var p;
       if (state === "swim") p = swimming(t, input);
-      else if (state === "climb") p = input.climb.ledge ? pullingUp(input.climb.ledge) : climbing(input.climb, t);
+      else if (state === "climb") p = climbing(input.climb, t);
+      else if (state === "pull") p = pullingUp(input.climb.ledge);
       else if (skidding) p = skidding === "slide" ? sliding(t) : skidding === "tumble" ? tumbling(t) : along(RISE[risen], skidTime);
       else if (state === "rest") p = sitting(input.rest, t);
       else if (state === "air") p = airborne(input.vy);
@@ -984,7 +985,7 @@
         /* The torch is held up beside the head and swings little. */
         p.alx = p.alx * 0.12 - 1.02; p.alz = 0.30; p.el = -1.05 + p.el * 0.08;
       }
-      if (spec && spec.upper && !skidding && state !== "swim" && state !== "climb") handToMouth(p, action, action.t);
+      if (spec && spec.upper && !skidding && state !== "swim" && state !== "climb" && state !== "pull") handToMouth(p, action, action.t);
       fade = fadeTime ? Math.min(1, fade + dt / fadeTime) : 1;
       blend(current, from, p, smooth(0, 1, fade));
       apply(current, input, dt);

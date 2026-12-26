@@ -22,6 +22,8 @@
   var BODY = [0.1, 0.5, 0.9, 1.3, 1.7], NEAR = -1.4, FAR = 1.5, STEP = 0.15;
   var AHEAD = 1.5;      // metres towards or away from the rock per metre climbed
   var LEAN = 1.25;      // most the body leans on the rock, as a tangent
+  var GRAB = 1.5;       // an edge this far above the feet is within reach of the hands
+  var CLEAR = 2.5;      // metres that must be free to climb before anybody starts
   var PULL = 1.25;      // an edge this far above the feet can be pulled over
 
   function solid(column, y) {
@@ -118,6 +120,40 @@
       this.square(1.5 * way);
       return null;
     }
+    /**
+     * The edge the hands can take hold of, for LedgePull.Pull: { x, y, z (the
+     * edge), nx, nz (into the rock), to: { x, y, z } } or null. Of several the highest.
+     */
+    edge() {
+      var self = this, best = null, before = -Infinity;
+      function column(d) { return self.world.column(self.x + self.ux * d, self.z + self.uz * d); }
+      function high(d) { return floorOf(column(d), self.y + GRAB); }
+      for (var d = -0.3; d < 1.4; d += 0.05) {
+        var here = column(d), y = floorOf(here, this.y + GRAB), rise = y - this.y, step = y - before;
+        before = y;
+        /* A step, or a leaning wall that bends into level ground. */
+        var bend = step >= 0.04 && step < 0.15 && rise > 0.8 && y - high(d - 0.3) >= 0.3 && high(d + 0.3) - y <= 0.15;
+        if (step < 0.15 && !bend || rise < 0.45 || d > 0.4 + this.tan * rise || best && y <= best.y) continue;
+        /* The upper body needs room before the edge. */
+        var front = column(d - 0.3);
+        if (solid(front, y + 0.2) || solid(front, y + 0.7) || solid(front, y + 1.2)) continue;
+        var to = this.stand(d, y);
+        if (to) best = { x: this.x + this.ux * d, y: y, z: this.z + this.uz * d, nx: this.ux, nz: this.uz, to: to };
+      }
+      return best;
+    }
+    /** Where to stand behind an edge d metres ahead at height y, or null. */
+    stand(d, y) {
+      var self = this, places = [0.5, 0.65, 0.38];
+      function column(d) { return self.world.column(self.x + self.ux * d, self.z + self.uz * d); }
+      for (var i = 0; i < places.length; i++) {
+        var p = d + places[i], here = column(p), top = floorOf(here, y + 0.35);
+        if (Math.abs(top - y) > 0.36 || !room(here, top) || !room(column(p - 0.25), Math.max(top, y)) || !room(column(p + 0.3), top)) continue;
+        if (Math.abs(floorOf(column(p + 0.4), top + 0.6) - top) > 0.6) continue;
+        return { x: this.x + this.ux * p, y: top, z: this.z + this.uz * p };
+      }
+      return null;
+    }
     /** The place on top once the edge is within reach: { x, y, z } or null. */
     over() {
       var self = this;
@@ -147,6 +183,20 @@
       for (var i = 0; i < hits.length && hits[i] !== null && hits[i] < 0.35 + (heights[i] - this.y) / 1.5; i++);
       return i * 0.4;
     }
+    /** Tries the climb: does it lead anywhere, or does rock overhead stop it right away? */
+    leadsUp() {
+      var trial = new RockFace(this.world, this.x, this.y, this.z, this.ux, this.uz), last = -1;
+      trial.tan = this.tan;
+      for (var i = 0; i < 80; i++) {
+        if (i % 8 === 0) {
+          /* Around a small overhang the body gains no height for a while. */
+          if (i % 16 === 0) { if (trial.y - last < 0.02) return false; last = trial.y; }
+          if (trial.y - this.y >= CLEAR) return true;
+        }
+        if (i % 4 === 0 && trial.edge() || trial.move(0.08, 0) === "top") return true;
+      }
+      return trial.y - this.y >= CLEAR;
+    }
     /** A wall in front of feet at (x, y, z) that look along (fx, fz), at most reach away, or null. */
     static find(world, x, y, z, fx, fz, reach) {
       var face = new RockFace(world, x, y, z, fx, fz);
@@ -163,7 +213,7 @@
       f = face.fit(face.x, y, face.z);
       if (f && f.d > -9) { face.x += face.ux * f.d; face.z += face.uz * f.d; }
       if (face.ux * fx + face.uz * fz < 0.35 || Math.hypot(face.x - x, face.z - z) > reach + 0.8) return null;
-      return face.wallRise() >= 1.9 && !face.over() ? face : null;
+      return face.wallRise() >= 1.9 && !face.over() && face.leadsUp() ? face : null;
     }
   }
 

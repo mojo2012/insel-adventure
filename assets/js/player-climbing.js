@@ -345,10 +345,10 @@
         }
       }
     }
-    /** Hands on the edge of a ledge (ledge-pull.js): from here on the body goes over it by itself. */
-    function startLedge(ledge) {
+    /** Hands on the edge of a ledge (ledge-pull.js): from here on the body goes over it by itself. tan: lean of the wall climbed so far. */
+    function startLedge(ledge, tan) {
       game.playerAction = null;
-      var pull = new InselAdventure.LedgePull.Pull(ledge, { x: S.px, y: S.py, z: S.pz }), hold = { lean: 0, nx: -ledge.nx, nz: -ledge.nz, safe: true };
+      var pull = new InselAdventure.LedgePull.Pull(ledge, { x: S.px, y: S.py, z: S.pz }, tan), hold = { get lean() { return pull.lean; }, nx: -ledge.nx, nz: -ledge.nz, safe: true };
       climb = { ledge: pull, surface: { at: function () { return hold; } }, t: 0, reach: 0, done: { t: 0 }, fall: null };
       fallFrom = null;
       pull.step(0);
@@ -535,6 +535,7 @@
       if (c.done) {
         /* Over the edge: up first, then onto it. */
         c.done.t += dt / 0.7;
+        if (c.done.up) c.way += dt * 1.3;   // hands and feet go on
         var k = Math.min(1, c.done.t), a = c.done.from, b = c.done.to, rise = smooth(0, 0.65, k), go = smooth(0.35, 1, k);
         S.px = lerp(a.x, b.x, go); S.pz = lerp(a.z, b.z, go); S.py = lerp(a.y, b.y, rise);
         if (k >= 1) { climb = null; S.py = standingHeight(S.px, S.pz, b.y + 0.3); }
@@ -583,6 +584,11 @@
           : "Der Griff bricht aus — du stürzt!");
         return false;
       }
+      /* The edge is within reach of the hands: over it as after a jump. */
+      if (up > 0 && c.surface.edge && c.out < 0.25) {
+        var ledge = c.surface.edge();
+        if (ledge) { tire(2); startLedge(ledge, Math.tan(Math.max(0, at.lean))); return false; }
+      }
       var before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
       c.way += up; c.side += side;
       if (c.surface.blocked && up > 0 && !S.announced.roof) {
@@ -596,7 +602,7 @@
       S.px = at.x + at.nx * (0.30 + c.out); S.pz = at.z + at.nz * (0.30 + c.out); S.py = at.y;
       /* Look at the wall at first; after that the view is free. */
       if (c.t < 1.3) S.yaw += InselAdventure.MathUtils.turn(S.yaw, Math.atan2(at.nx, at.nz)) * Math.min(1, dt * 4);
-      if (end) c.done = { t: 0, from: { x: S.px, y: S.py, z: S.pz }, to: c.surface.exit(end) };
+      if (end) c.done = { t: 0, up: end === "top", from: { x: S.px, y: S.py, z: S.pz }, to: c.surface.exit(end) };
       return false;
     }
     /** How far the sheet of rock at the great cliff stands before the terrain. */
