@@ -50,6 +50,25 @@
     return { burning: now, result: now.length === BOWLS.length ? "open" : "lit" };
   }
 
-  InselAdventure.TemplePlan = { PLAN: PLAN, DEEP: DEEP, BOWLS: BOWLS, GATE: GATE, light: light };
+  /**
+   * The heat on somebody in the hall of lava, in the frame of the
+   * place (x to the side, z out of the mountain, up above the place):
+   * { heat, touch, distance }. The way between the lakes stays
+   * passable, but standing beside one hurts, and stepping in is death.
+   */
+  function heatAt(x, z, up) {
+    var distance = 99, level = 0;
+    PLAN.lava.forEach(function (l) {
+      var d = Math.hypot(x - l[1], z - l[0]) - l[3];
+      if (d < distance) { distance = d; level = l[2]; }
+    });
+    var above = up == null ? 0 : Math.max(0, up - level);
+    var heat = InselAdventure.HeatRules.fromDistance(distance, 9) *
+      Math.max(0, 1 - above / 10);
+    var touch = distance < 0 && (up == null || up < level + 0.8);
+    return { heat: touch ? 1 : heat, touch: touch, distance: distance };
+  }
+
+  InselAdventure.TemplePlan = { PLAN: PLAN, DEEP: DEEP, BOWLS: BOWLS, GATE: GATE, light: light, heatAt: heatAt };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.TemplePlan;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -59,3 +59,17 @@ test("the opened gate survives a save and is no find", () => {
   next.restore(log.serialize());
   assert.equal(next.has(RelicLog.FIRE), true);
 });
+
+test("the hall of lava heats the way between the lakes, stepping in is touch", () => {
+  const [z, x, level, r] = Plan.PLAN.lava[0];
+  const inLake = Plan.heatAt(x, z, level + 0.4);
+  assert.equal(inLake.touch, true);
+  assert.equal(inLake.heat, 1);
+  const between = Plan.heatAt(0, z, -8.5);
+  assert.equal(between.touch, false, "the way between stays passable");
+  assert.ok(between.heat > 0.4 && between.heat < 0.85, "but it glows there: " + between.heat);
+  const entry = Plan.heatAt(0, -70, -6.8);
+  assert.ok(entry.heat < between.heat, "cooler at the entry");
+  assert.equal(Plan.heatAt(0, -44, -5.2).heat, 0, "the hall of the fires is safe");
+  assert.ok(Plan.heatAt(x + r + 1, z, -8.5).heat > between.heat, "beside a lake is hotter");
+});

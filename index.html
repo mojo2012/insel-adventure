@@ -396,6 +396,10 @@
     position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 1s ease;
     background: radial-gradient(ellipse at center, transparent 52%, rgba(70,120,220,.45) 100%);
   }
+  #heatVin {
+    position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .6s ease;
+    background: radial-gradient(ellipse at center, transparent 46%, rgba(255,92,20,.55) 100%);
+  }
   #fade { position: fixed; inset: 0; background: #04070f; z-index: 20; opacity: 0; pointer-events: none; transition: opacity .9s ease; }
   #fade.on { opacity: 1; }
 
@@ -632,6 +636,7 @@
   <button id="btnHelp" type="button" aria-label="Hilfe und Steuerung öffnen" aria-expanded="false" title="Hilfe und Steuerung (?)">?</button>
 </nav>
 <div id="coldVin"></div>
+<div id="heatVin"></div>
 <div id="underwater"></div>
 
 <div id="dim"></div>
@@ -930,7 +935,7 @@
         <div><span class="key" data-bind="toolCycle">Q</span> Hacke wählen: mit <span class="key" data-bind="interact">E</span> ein Feld umackern, nochmal <span class="key" data-bind="interact">E</span> sät ein Korn; <span class="key" data-bind="toolCycle">Q</span> Sense wählen: reifes Getreide ernten und hohes Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
         <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key" data-bind="interact">E</span> setzt das Teil, <span class="key" data-bind="drink">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key" data-bind="interact">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
         <div><span class="key" data-bind="logbook">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
-        <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Nur mit Debug-Modus (Einstellungen) bringt dich zum Testen <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Dann steht oben links auch das Feld „Ort“, in dem du mit zwei Zahlen wie 979 / −183 direkt dorthin springst, und an der Maus stehen die Koordinaten des Ortes darunter</div>
+        <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Nur mit Debug-Modus (Einstellungen) bringt dich zum Testen <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Dann steht oben links auch das Feld „Ort“, in dem du mit zwei Zahlen wie 979 / −183 direkt dorthin springst, an der Maus stehen die Koordinaten des Ortes darunter, und alle findbaren Orte und Ruinen stehen auf der Karte, die noch nicht entdeckten rot geschrieben und mit Zettel samt Koordinaten</div>
         <div class="wide"><span class="key">Umschalt + P</span> Leistungsanzeige ein / aus, <span class="key">P</span> misst dann, was am meisten Zeit kostet</div>
         <div><span class="key">?</span> diese Hilfe öffnen / schließen</div>
         <div><span class="key">⚙</span> Einstellungen oben rechts: Grafikqualität, Debug-Modus, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)</div>
@@ -959,7 +964,7 @@
         <li>Eine Salzsiedepfanne baust du aus 6 Stein, 4 Lehm und 2 Holz (Hammer nötig, Taste B, Versorgung) — nahe am Meer, denn gesiedet wird Meerwasser: Mit E kochst du es über 1 Holz oder 1 Holzkohle zu 2 Salz ein, bleib in der Nähe, bis es fertig ist. Mit 1 Salz salzt du 2 Fische oder 2-mal rohes Fleisch; gesalzen macht es deutlich satter als roh und hält als Vorrat im Schrank, macht aber durstig.</li>
         <li>Aus 3 Körnern mahlst du Mehl (Taste B, Versorgung); am Lagerfeuer backst du aus 2 Mehl ein Brot — bleib in der Nähe, bis es fertig ist. Brot macht richtig satt und lässt sich im Schrank als Vorrat einlagern.</li>
         <li>Palmen wachsen nur am Strand, Kokosnüsse liegen direkt unter ihnen. Schwammerl wachsen nur im dichten Wald — der rote Fliegenpilz ist giftig!</li>
-        <li>Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling. Die Jahreszeit steht oben neben dem Tag.</li>
+        <li>Frühling, Sommer, Herbst und Winter dauern je 15 Spieltage, Tag 1 beginnt im Frühling. Die Jahreszeit steht oben neben dem Tag. Im späten Frühling, im Sommer und im frühen Herbst sind die Nächte warm und tun dir nichts; sonst brauchst du nachts ein Lagerfeuer oder ein Dach. Es regnet eher selten, im Herbst liegt oft Nebel, im Winter regnet es am meisten — Schnee fällt nur oben am Berggipfel.</li>
         <li>Dein Spielstand wird automatisch gespeichert.</li>
         <li><b>Multiplayer:</b> Deinen Namen gibst du im Startmenü ein; er wird auf diesem Gerät gespeichert und steht im Multiplayer über deinem Kopf, damit dich die anderen erkennen — im Einzelspieler wird er nicht angezeigt. Jeder Spieler bekommt außerdem eine eigene Kleidungsfarbe, die alle gleich sehen. Über „Multiplayer“ oben rechts hostest du ein Spiel und bekommst einen Raumcode (z. B. INSEL-7K3P), den du deinen Mitspielern gibst — sie treten mit dem Code bei, bis zu 4 Spieler. Die Verbindung läuft direkt zwischen den Browsern (WebRTC), ohne eigenen Server. Die Welt des Gastgebers gilt für alle; als Gast wird dein eigener Spielstand nicht überschrieben. Gefällte Bäume, gesammelte Sachen und Gebautes sehen alle. Im Multiplayer-Dialog kannst du auch chatten. Schließt der Gastgeber das Spiel, endet die Runde für alle.</li>
       </ul></section>
@@ -991,7 +996,7 @@
       </section>
       <section class="setGroup" aria-labelledby="setDebugHead">
         <h3 class="setHeading" id="setDebugHead">Debug-Modus</h3>
-        <p class="setNote">Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, und <span class="key">F12</span> springt direkt zum roten Kreuz. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers.</p>
+        <p class="setNote">Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, alle findbaren Orte und Ruinen stehen auf der Karte (die noch nicht entdeckten rot geschrieben, mit Zettel samt Koordinaten), und <span class="key">F12</span> springt direkt zum roten Kreuz. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers.</p>
         <div class="qualityRow" id="debugRow" role="group" aria-label="Debug-Modus">
           <button type="button" class="qualityBtn" data-debug="off" aria-pressed="true">Aus</button>
           <button type="button" class="qualityBtn" data-debug="on" aria-pressed="false">Ein</button>

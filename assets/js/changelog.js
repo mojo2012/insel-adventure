@@ -15,6 +15,12 @@
   var ENTRIES = [
     { tag: "Behoben", title: "Weiterspielen mit WebGPU ohne stehendes Bild",
       text: "Nach „Weiter spielen“ konnte das Bild mit WebGPU wieder eine Weile einfrieren, weil Tiere, hohes Gras und ferne Orte noch nicht vorbereitet waren. Jetzt wird beim Laden von allem auf der Insel ein Stück vorbereitet, und das Spiel eilt einer langsamen Grafikkarte nicht mehr davon. Das Laden dauert dafür etwas länger." },
+    { tag: "Neu", title: "Die Lava glüht",
+      text: "Nahe an der Lava wird es jetzt gefährlich: Der Bildrand glüht orange, je näher du dem Kratersee, einem Lavastrom oder den Seen in der Halle der Glut kommst, und die Hitze kostet Gesundheit — am Rand am meisten, ein paar Schritte zurück schon deutlich weniger. Wer die Lava berührt, stirbt. Also Abstand halten und den Weg zwischen den Seen zügig gehen." },
+    { tag: "Testen", title: "Debug-Karte zeigt alle Orte",
+      text: "Mit Debug-Modus (Einstellungen) stehen auf der Karte jetzt alle findbaren Orte und Ruinen, auch die du noch nicht entdeckt hast. Die unentdeckten sind rot geschrieben; fährst du mit der Maus darüber oder tippst sie an, sagt dir der Zettel, was dort ist, dass du es noch nicht entdeckt hast, und die Koordinaten dazu. Ohne Debug-Modus bleibt alles versteckt wie bisher." },
+    { tag: "Verbessert", title: "Warme Nächte und freundlicheres Wetter",
+      text: "Im späten Frühling, im ganzen Sommer und im frühen Herbst bleibt es auch nachts warm: Draußen schlafen oder unterwegs sein kostet dann keine Gesundheit mehr, ein Feuer ist dafür nicht nötig. Überhaupt regnet es jetzt deutlich seltener und es gibt mehr schöne Tage. Der Herbst bringt dafür öfter Nebel, der Winter ist die nasseste Zeit — aber auch dann regnet es unten auf der Insel, statt zu schneien. Schnee fällt nur oben am Berggipfel, dort, wo er ohnehin schon liegt." },
     { tag: "Verbessert", title: "Gefällte Bäume: Stamm und Astreste",
       text: "Liegende Stämme sind jetzt rund und an beiden Enden geschlossen, mit sichtbaren Jahresringen. Zerlegst du einen Stamm, verschwindet die Krone nicht mehr einfach: Äste mit Laub, Palmwedel, lose Blätter und Holzspäne bleiben liegen, werden mit der Zeit braun und sind weg, wenn der Baum nachgewachsen ist." },
     { tag: "Verbessert", title: "Hinauf und oben stehen", text: "Wer an einer Felswand hochklettert und mit den Händen die Kante erreicht, zieht sich nun daran hoch und steht oben auf dem Absatz." },

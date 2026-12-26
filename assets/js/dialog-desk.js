@@ -175,8 +175,8 @@
       renderSettings();
       if (game.minimap) game.minimap.refreshMapNotes();
       game.hud.toast(on
-        ? "Debug-Modus an: Auf der Karte siehst du jetzt „Ort“, „Zum Kreuz“ und die Koordinaten an der Maus; F12 springt zum Kreuz."
-        : "Debug-Modus aus: „Ort“, „Zum Kreuz“ und die Koordinaten sind wieder versteckt, F12 gehört dem Browser.");
+        ? "Debug-Modus an: Auf der Karte siehst du jetzt „Ort“, „Zum Kreuz“, die Koordinaten an der Maus und alle Orte und Ruinen, auch die noch nicht entdeckten (rot geschrieben); F12 springt zum Kreuz."
+        : "Debug-Modus aus: „Ort“, „Zum Kreuz“, die Koordinaten und die unentdeckten Orte sind wieder versteckt, F12 gehört dem Browser.");
     }
     /** The other renderer needs a fresh page: save, load again and go on at the same spot. */
     function switchRenderer(choice) {
