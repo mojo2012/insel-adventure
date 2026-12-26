@@ -30,6 +30,58 @@ water and shaders stay rules, with their numbers as data.
       the order of planting, so the first change of the ground needs a way
       to carry over old saves.
 
+## Option: one flow model for water and lava
+
+Not decided. An idea for later, worth it if digging, damming and watering are to be
+an important part of the game; not worth it only to have less code.
+
+Goal: rivers, trenches and lava follow one calculation with real amounts. The ground is
+divided into small cells, each knows how much liquid stands on it, and it runs to the lower
+neighbour. Nothing comes from nowhere: forks, ponds, backwater and overflow follow by themselves.
+
+What is wrong today:
+
+- Rivers (`river-courses.js`): a new course is the lowest way, searched once, and its
+  share of the water is estimated. In a hollow without a way out it seeps away
+  instead of making a lake.
+- Trenches (`trenches.js`): every point fills up to a computed level from a spring that
+  never runs out. A trench takes nothing from the river unless it counts as a new course.
+- Lava (`volcano-lava.js`): the lake and both streams are fixed at the start. Trenches
+  and dams do not turn them, and in water they only steam.
+
+What the player would get:
+
+- Ponds and reservoirs that fill and spill over; water shared out by the width of a
+  trench; dams that flood the banks and send a wave when they break; puddles left behind.
+- Lava led around a house or forest, and new rock where it meets water.
+- Easier afterwards, each still work of its own: rain that swells streams and fills
+  pits, sluices and water wheels, eruptions with new streams, a current that carries driftwood.
+- No change for untouched rivers, the sea and waterfalls, and no gain in speed.
+
+Suggested order:
+
+- [ ] Prototype with water only: ponds, sharing out and dams. Measure the frame rate and see
+      whether it is fun before going on.
+- [ ] Compute only around trenches, dams and new courses, until the water is at rest.
+- [ ] Keep the queries (`waterLevelAt`, `waterDepthAt`; about 30 files use water queries)
+      as they are and change only what is behind them.
+- [ ] Draw open water surfaces: rivers are ribbons along a line today, and waterfalls
+      have to go on working.
+- [ ] Save the water levels, and let the host compute them in multiplayer. Today both follow
+      from the dug and heaped earth alone, so older saves need a way over.
+- [ ] Lava on the same model: thick, cooling, turning to rock, at once in water.
+
+Effect on the code: most of `river-courses.js`, the water part of `trenches.js` and the
+filling and way finding in `volcano-lava.js` could go. New are the model, choosing the
+active areas, drawing, saving and syncing, so there are fewer special rules but hardly fewer
+lines. Looks, waterfalls, heat, fire, steam and the washing out of beds keep their own code.
+
+Open question: if untouched rivers stay as they are, there are two systems with a seam
+between them, the likeliest place for bugs. Taking the natural rivers from the model too
+is cleaner, but costs more computing and they have to be tuned anew to look as good.
+
+A physics engine does not help here, it moves solid bodies.
+
 ## Gothic-style graphics pass
 
 Goal: raise the visual quality toward a Gothic 3-like landscape impression while
