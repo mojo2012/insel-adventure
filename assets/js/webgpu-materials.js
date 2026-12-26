@@ -384,11 +384,11 @@
     };
   }
 
-  /** parts: { uniforms, haze, wet, cave } from atmosphere.js, for all materials. */
+  /** parts: { uniforms, air, haze, wet, cave } from atmosphere.js, for all materials. */
   function install(THREE, renderer, parts) {
     shared = parts;
     Object.assign(THREE.UniformsLib.fog, parts.uniforms);
-    CHUNKS.fog_pars_fragment = "#ifdef USE_FOG\n#ifndef HAZE_ONLY\nvarying vec3 vFogView;\n#endif\nuniform vec4 uWeather;\nuniform vec4 uCave[3];\nuniform vec4 uTorch;\n" + parts.haze + "\n#endif";
+    CHUNKS.fog_pars_fragment = "#ifdef USE_FOG\n#ifndef HAZE_ONLY\nvarying vec3 vFogView;\n#endif\n" + parts.air + parts.haze + "\n#endif";
     CHUNKS.fog_fragment = "";
     CHUNKS.lights_physical_fragment = parts.wet.replace("WET_GLOSS", "roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.34), soaked * 0.75);");
     CHUNKS.lights_lambert_fragment = parts.wet.replace("WET_GLOSS", "");

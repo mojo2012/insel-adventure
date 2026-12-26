@@ -212,6 +212,11 @@
     return node;
   }
 
+  /** The entry of a short list of nodes at a number only the graphics card knows. */
+  function pick(T, list, at) {
+    return list.slice(0, -1).reduceRight(function (rest, node, i) { return T.select(at.equal(T.int(i)), node, rest); }, list[list.length - 1]);
+  }
+
   /**
    * One stage of a shader while Three.js puts its nodes together.
    * names: nodes, or objects with nodes as fields, for the names Three.js
@@ -334,7 +339,8 @@
       if (e.k === "field") return this.eval(e.of, scope)[e.name];
       if (e.k === "index") {
         a = this.eval(e.of, scope);
-        if (Array.isArray(a)) return a[e.at.value];
+        if (Array.isArray(a) && e.at.k === "number") return a[e.at.value];
+        if (Array.isArray(a)) return pick(T, a, this.eval(e.at, scope));
         return a.element(e.at.k === "number" ? T.int(e.at.value) : this.eval(e.at, scope));
       }
       if (e.k === "unary") return e.op === "!" ? this.eval(e.a, scope).not() : this.eval(e.a, scope).negate();
@@ -421,6 +427,6 @@
     }
   }
 
-  InselAdventure.GlslNodes = { preprocess: preprocess, parse: parse, link: link, Program: Program };
+  InselAdventure.GlslNodes = { preprocess: preprocess, parse: parse, link: link, pick: pick, Program: Program };
   if (typeof module !== "undefined") module.exports = InselAdventure.GlslNodes;
 })(typeof window !== "undefined" ? window : globalThis);

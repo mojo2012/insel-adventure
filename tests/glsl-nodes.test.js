@@ -48,3 +48,7 @@ test("a drawn texture is followed even when Three.js resets the node while build
   holder.value = "new"; node.update();
   assert.equal(node.value, "new");
 });
+test("a list of uniforms can be read with the counter of a loop", () => {
+  const { pick } = require("../assets/js/glsl-nodes.js"), T = { int: (n) => n, select: (test, yes, no) => (test ? yes : no) };
+  assert.deepEqual([0, 1, 2].map((n) => pick(T, ["a", "b", "c"], { equal: (i) => i === n })), ["a", "b", "c"]);
+});

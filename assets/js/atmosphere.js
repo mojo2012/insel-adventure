@@ -161,10 +161,14 @@
     "  if ( min( near.x, near.y ) > 0.01 && max( near.x, near.y ) < 0.99 ) shadow = min( shadow, softShadow( closeMap, near * uClose.w, shadowCoord.z, 1.4 * closeTexel ) );",
     "}"].join("\n");
 
+  /* What haze, wetness and the lights without lamps need; every material knows them, on WebGL and WebGPU. */
+  var AIR_UNIFORMS = { uAtmos: { value: atmos }, uWeather: { value: weather }, uCave: { value: cave }, uTorch: { value: torch }, uEmber: { value: embers } };
+  var AIR_GLSL = "uniform vec4 uWeather;\nuniform vec4 uCave[3];\nuniform vec4 uTorch;\nuniform vec4 uEmber[3];\n";
+
   function install(THREE) {
     if (InselAdventure.WebGpu.active) {
       InselAdventure.WebGpuMaterials.install(THREE, InselAdventure.WebGpu.renderer, {
-        uniforms: { uAtmos: { value: atmos }, uWeather: { value: weather }, uCave: { value: cave }, uTorch: { value: torch }, uShare: { value: share } },
+        uniforms: Object.assign({ uShare: { value: share } }, AIR_UNIFORMS), air: AIR_GLSL,
         haze: HAZE_GLSL, wet: WET_GLSL, cave: CAVE_GLSL
       });
       return;
@@ -179,7 +183,7 @@
     THREE.ShaderLib.points.vertexShader = THREE.ShaderLib.points.vertexShader.replace("uniform float size;", "uniform float size;\nuniform float uShare[1];").replace("gl_PointSize = size;", "gl_PointSize = size * uShare[0];");
     chunk.fog_pars_vertex = "#ifdef USE_FOG\n  varying vec3 vFogView;\n#endif";
     chunk.fog_vertex = "#ifdef USE_FOG\n  vFogView = mvPosition.xyz;\n#endif";
-    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n  uniform vec4 uWeather;\n  uniform vec4 uCave[3];\n  uniform vec4 uTorch;\n  uniform vec4 uEmber[3];\n" + HAZE_GLSL + "\n#endif";
+    chunk.fog_pars_fragment = "#ifdef USE_FOG\n  varying vec3 vFogView;\n" + AIR_GLSL + HAZE_GLSL + "\n#endif";
     /* Haze belongs to the light in the scene, so it goes before tone mapping. */
     chunk.fog_fragment = "";
     chunk.tonemapping_fragment = [
@@ -194,22 +198,14 @@
     chunk.tonemapping_pars_fragment = chunk.tonemapping_pars_fragment.replace(
       /vec3 CustomToneMapping\(\s*vec3 color\s*\)\s*\{\s*return color;\s*\}/,
       GRADE_GLSL + "\nvec3 CustomToneMapping(vec3 color) { return filmGrade(color * toneMappingExposure); }");
-    THREE.UniformsLib.fog.uAtmos = { value: atmos };
-    THREE.UniformsLib.fog.uWeather = { value: weather };
-    THREE.UniformsLib.fog.uCave = { value: cave };
-    THREE.UniformsLib.fog.uTorch = { value: torch };
-    THREE.UniformsLib.fog.uEmber = { value: embers };
+    Object.assign(THREE.UniformsLib.fog, AIR_UNIFORMS);
     THREE.UniformsLib.fog.uClose = { value: close };
     chunk.lights_physical_fragment = WET_GLSL.replace("WET_GLOSS", "roughnessFactor = mix(roughnessFactor, min(roughnessFactor, 0.34), soaked * 0.75);") + chunk.lights_physical_fragment;
     chunk.lights_lambert_fragment = WET_GLSL.replace("WET_GLOSS", "") + chunk.lights_lambert_fragment;
     chunk.lights_fragment_end += "\n" + CAVE_GLSL;
     Object.keys(THREE.ShaderLib).forEach(function (key) {
-      THREE.ShaderLib[key].uniforms.uCave = { value: cave };
-      THREE.ShaderLib[key].uniforms.uTorch = { value: torch };
-      THREE.ShaderLib[key].uniforms.uEmber = { value: embers };
+      Object.assign(THREE.ShaderLib[key].uniforms, AIR_UNIFORMS);
       THREE.ShaderLib[key].uniforms.uClose = { value: close };
-      THREE.ShaderLib[key].uniforms.uAtmos = { value: atmos };
-      THREE.ShaderLib[key].uniforms.uWeather = { value: weather };
     });
   }
 

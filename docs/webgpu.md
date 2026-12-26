@@ -79,7 +79,7 @@ share a shader, shaders stay as long as their material, and while the game runs
 new ones are compiled aside. It reaches into private parts of the renderer
 (`_objects`, `_pipelines`, `_nodes`, `_renderObjectDirect`): check it whenever
 Three.js is updated. Longest picture on a walk in software, processor time: 1217
-ms before, 172 ms after.
+ms before, 140 to 240 ms after.
 
 ## Speed so far
 
