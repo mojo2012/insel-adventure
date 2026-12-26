@@ -219,12 +219,13 @@
         (pruneCuts[key] = pruneCuts[key] || []).push(absHours());
         refreshPruneVisual(tree);
         tire(2);
-        S.inv.branch = (S.inv.branch || 0) + 2;
+        var branches = InselAdventure.GrowthRules.PRUNE_BRANCHES;
+        S.inv.branch = (S.inv.branch || 0) + branches;
         bumpChip("branch");
         noiseBurst(0.18, 2400, 0.16);
         chipBurst(tree.x, groundH(tree.x, tree.z) + 2.2, tree.z, 0x6fae4e, 14, 2.0, 1.4);
         var left = pruneLeft(tree);
-        toast("+2 Äste von " + tree.label + " abgeschnitten, ohne ihn zu fällen" +
+        toast("+" + branches + " Äste von " + tree.label + " abgeschnitten, ohne ihn zu fällen" +
           (left > 0 ? " — noch " + left + (left === 1 ? " Mal" : " Mal") + " möglich."
             : " — jetzt ist er ausgelichtet, die Äste wachsen nach."));
         refreshHUD();

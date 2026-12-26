@@ -345,8 +345,29 @@
         actionKind: type === "butterfly" ? (S.inv.butterfly > 0 ? "releaseButterfly" : "none") : food ? "eat" : type === "ladder" ? (S.inv.ladder > 0 ? "leanLadder" : "craftTrap") : type === "rope" ? "craftTrap" : ["brick", "charcoal", "ironBar", "copperBar", "metalParts", "salt"].indexOf(type) >= 0 ? "craftBrick" : type === "pan" && !(S.inv.pan > 0) ? "craftBrick" : type === "sleepMat" ? (S.inv.sleepMat > 0 ? "layMat" : "craftMat") : type === "fishTrap" ? (S.inv.fishTrap > 0 ? "placeTrap" : "craftTrap") : type === "torch" ? (S.inv.torch > 0 ? "lightTorch" : "craftTorch") : type === "arrow" ? "craftArrow" : "none"
       };
     }
+    /* Health, hunger, thirst and stamina in the book itself, updated on
+       every HUD refresh while it is open - eating moves the bars at once,
+       without rebuilding the grid. */
+    var invVitalsShown = "";
+    function updateInvVitals() {
+      var values = [
+        ["Health", S.health, 30], ["Hunger", S.hunger, 22],
+        ["Thirst", S.thirst, 22], ["Stamina", S.stamina, 20]
+      ];
+      var sig = values.map(function (v) { return Math.round(v[1]); }).join(",");
+      if (sig === invVitalsShown) return;
+      invVitalsShown = sig;
+      values.forEach(function (v) {
+        var fill = $("inv" + v[0] + "Fill"), num = $("inv" + v[0] + "Num"), row = $("inv" + v[0] + "Row");
+        if (!fill || !num || !row) return;
+        fill.style.width = Math.max(0, Math.min(100, v[1])) + "%";
+        num.textContent = Math.round(v[1]);
+        row.classList.toggle("low", v[1] < v[2]);
+      });
+    }
     function refreshInventoryPanel(force) {
       if (!S.inventoryOpen) return;
+      updateInvVitals();
       var visible = InselAdventure.ItemCatalog.visible(knownItems(), invTab);
       if (visible.indexOf(invSelected) < 0) invSelected = visible[0] || "coconut";
       var sig = invTab + "|" + visible.map(function (type) {
@@ -444,7 +465,7 @@
     return {
       ICONS, refreshToolBelt, knownItems, discoverItem, gainRare,
       get invSignature() { return invSignature; }, set invSignature(value) { invSignature = value; }, get invSlotEls() { return invSlotEls; },
-      refreshInventoryPanel
+      refreshInventoryPanel, updateInvVitals
     };
   }
 

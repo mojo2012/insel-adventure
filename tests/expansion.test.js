@@ -213,6 +213,8 @@ test("hunting: projectile arc, sphere hits, loot", () => {
 });
 
 test("tall grass and pruning rules persist and regrow", () => {
+  assert.equal(GrowthRules.PRUNE_BRANCHES, 6,
+    "pruning gives three times the old two branches");
   assert.equal(GrowthRules.pruneLeft([], 0), GrowthRules.PRUNE_MAX);
   assert.equal(GrowthRules.pruneLeft([0, 1, 2], 10), 0);
   assert.equal(GrowthRules.pruneLeft([0, 1, 2], 100), GrowthRules.PRUNE_MAX,

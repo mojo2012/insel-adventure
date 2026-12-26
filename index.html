@@ -676,9 +676,10 @@
   <button class="mapBtn" id="btnMapOut" type="button" aria-label="Karte weiter weg">−</button>
   <button class="mapBtn" id="btnWaypointGo" type="button" hidden>Zum Kreuz</button>
   <button class="mapBtn" id="btnWaypointClear" type="button" hidden>Wegpunkt löschen</button>
-  <form id="mapJump" autocomplete="off">
+  <form id="mapJump" autocomplete="off" hidden>
     <label for="mapPlace">Ort</label><input id="mapPlace" type="text" maxlength="60" enterkeyhint="go" spellcheck="false"><button type="submit">Hin</button>
   </form>
+  <div id="mapCoords" hidden aria-hidden="true"></div>
 </div>
 <div id="waypointHud" class="plate" aria-live="polite"><span id="waypointArrow" aria-hidden="true">↑</span><span id="waypointText"></span></div>
 
@@ -715,6 +716,12 @@
     </div>
     <div class="pageR">
       <div id="invDetail"></div>
+      <div id="invVitals" aria-label="Deine Werte: Gesundheit, Hunger, Durst und Ausdauer">
+        <div class="invVital" id="invHealthRow"><span class="vLabel">Gesundheit</span><div class="vBar"><div class="vFill health" id="invHealthFill"></div></div><span class="vNum" id="invHealthNum">100</span></div>
+        <div class="invVital" id="invHungerRow"><span class="vLabel">Hunger</span><div class="vBar"><div class="vFill hunger" id="invHungerFill"></div></div><span class="vNum" id="invHungerNum">100</span></div>
+        <div class="invVital" id="invThirstRow"><span class="vLabel">Durst</span><div class="vBar"><div class="vFill thirst" id="invThirstFill"></div></div><span class="vNum" id="invThirstNum">100</span></div>
+        <div class="invVital" id="invStaminaRow"><span class="vLabel">Ausdauer</span><div class="vBar"><div class="vFill stamina" id="invStaminaFill"></div></div><span class="vNum" id="invStaminaNum">100</span></div>
+      </div>
       <h3 id="findsTitle"></h3>
       <div class="dlgBody"><div id="findsList"></div></div>
     </div>
@@ -923,10 +930,10 @@
         <div><span class="key" data-bind="toolCycle">Q</span> Hacke wählen: mit <span class="key" data-bind="interact">E</span> ein Feld umackern, nochmal <span class="key" data-bind="interact">E</span> sät ein Korn; <span class="key" data-bind="toolCycle">Q</span> Sense wählen: reifes Getreide ernten und hohes Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen</div>
         <div><span class="key">3 3</span> mit dem Hammer: Bauteile wählen; <span class="key" data-bind="interact">E</span> setzt das Teil, <span class="key" data-bind="drink">R</span> dreht es, <span class="key">Esc</span> beendet das Bauen; <span class="key" data-bind="interact">E</span> auf ein fertiges Teil: ausbauen oder abreißen</div>
         <div><span class="key" data-bind="logbook">L</span> Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden</div>
-        <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Zum Testen bringt dich <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Im Feld „Ort“ springst du mit zwei Zahlen wie 979 / −183 direkt dorthin</div>
+        <div class="wide"><span class="key" data-bind="map">M</span> Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Nur mit Debug-Modus (Einstellungen) bringt dich zum Testen <span class="key">F12</span> oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Dann steht oben links auch das Feld „Ort“, in dem du mit zwei Zahlen wie 979 / −183 direkt dorthin springst, und an der Maus stehen die Koordinaten des Ortes darunter</div>
         <div class="wide"><span class="key">Umschalt + P</span> Leistungsanzeige ein / aus, <span class="key">P</span> misst dann, was am meisten Zeit kostet</div>
         <div><span class="key">?</span> diese Hilfe öffnen / schließen</div>
-        <div><span class="key">⚙</span> Einstellungen oben rechts: Grafikqualität, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)</div>
+        <div><span class="key">⚙</span> Einstellungen oben rechts: Grafikqualität, Debug-Modus, Tastenbelegung, Neu starten und Spiel beenden (mit Speichern zurück ins Startmenü)</div>
         <div><span class="key">Esc</span> offenes Menü schließen</div>
       </div>
       </section><section class="helpGroup"><h3 class="helpHeading">Touch-Steuerung</h3>
@@ -937,7 +944,7 @@
         <div><span class="key">Hammer</span> zweimal antippen = Bauteile wählen; dann „Bauen“, „Drehen“ und „Fertig“ rechts</div>
         <div><span class="key">Symbole links</span> bauen, Inventar, Logbuch (Aufgaben, Entdeckungen, Notizen)</div>
         <div class="wide"><span class="key">Schaltflächen</span> rechts = Aktion (auch Angel auswerfen/einholen und aufnehmen), essen, Fackel, hinsetzen, springen; im Wasser zusätzlich tauchen und auftauchen; an einer Palme erntet die Aktion oben Kokosnüsse, an einem Apfelbaum schüttelt sie unten den Stamm und erntet oben alle übrigen Äpfel, „Hinunterrutschen“ steigt bewusst ab</div>
-        <div class="wide"><span class="key">Karte</span> antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, „Zum Kreuz“ bringt dich zum Testen direkt dorthin, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg</div>
+        <div class="wide"><span class="key">Karte</span> antippen = groß ansehen; auf der großen Karte tippen setzt einen Wegpunkt, Marker antippen oder „Wegpunkt löschen“ entfernt ihn, nur mit Debug-Modus (Einstellungen) bringt dich „Zum Kreuz“ zum Testen direkt dorthin, ✕ schließt die Karte; Pfeil und Meterzahl oben zeigen den Weg</div>
         <div><span class="key">?</span> oben rechts = diese Hilfe, das Zahnrad daneben öffnet die Einstellungen (Grafik, Tasten, Neu starten, Spiel beenden)</div>
       </div>
       </section><section class="helpGroup"><h3 class="helpHeading">Gut zu wissen</h3>
@@ -981,6 +988,14 @@
           <button type="button" class="qualityBtn" data-renderer="webgpu" aria-pressed="false">WebGPU</button>
         </div>
         <p class="setNote" id="rendererNote"></p>
+      </section>
+      <section class="setGroup" aria-labelledby="setDebugHead">
+        <h3 class="setHeading" id="setDebugHead">Debug-Modus</h3>
+        <p class="setNote">Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, und <span class="key">F12</span> springt direkt zum roten Kreuz. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers.</p>
+        <div class="qualityRow" id="debugRow" role="group" aria-label="Debug-Modus">
+          <button type="button" class="qualityBtn" data-debug="off" aria-pressed="true">Aus</button>
+          <button type="button" class="qualityBtn" data-debug="on" aria-pressed="false">Ein</button>
+        </div>
       </section>
       <section class="setGroup" aria-labelledby="setKeysHead">
         <h3 class="setHeading" id="setKeysHead">Tastenbelegung</h3>
@@ -1131,7 +1146,6 @@
 <script src="assets/js/rock-arches.js"></script>
 <script src="assets/js/crags.js"></script>
 <script src="assets/js/deadwood.js"></script>
-<script src="assets/js/felling-litter.js"></script>
 <script src="assets/js/log-bridge.js"></script>
 <script src="assets/js/river-surface.js"></script>
 <script src="assets/js/trenches.js"></script>

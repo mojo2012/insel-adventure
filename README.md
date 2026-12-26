@@ -173,7 +173,7 @@ on loading; the start screen shows one short line about it and the full
 note sits in the "Neuigkeiten" list.
 Raise the version again whenever a change moves the generated world.
 Player settings — graphics
-quality and key bindings from the gear menu — persist separately under
+quality, key bindings and the debug mode from the gear menu — persist separately under
 `insel-adventure-settings-v1`, so restarting the game keeps them. The save
 contains position, view direction, vitals, inventory, tools, day/time,
 buildings (including each cabinet's contents), planting holes, felled
@@ -187,7 +187,10 @@ below) without losing their depleted state.
 
 The **gear button** at the top right of the HUD opens the settings:
 graphics quality (automatic, or pinned low/medium/high — applied at once
-and remembered), key rebinding for every action (click a key, press the
+and remembered), the debug mode (off by default; only with it do the test
+helpers on the large map appear — the „Ort“ field top left, the „Zum Kreuz“
+button, the coordinates at the mouse — and only then does F12 teleport to
+the red cross instead of belonging to the browser), key rebinding for every action (click a key, press the
 new one; a taken key swaps the two actions, Esc cancels, and a reset
 restores the defaults; arrow keys always move and digits always pick
 tools), the help, **„Neu starten“** (restart) and **„Spiel beenden“**
@@ -249,8 +252,14 @@ by steps. In the mountains snow covers part of the stones. Carved waymarks
 stand (or lie) beside the way.
 
 Deer, wild boars, monkeys, iguanas and macaws live on land; reef sharks, mantas
-and turtles in the sea. All are peaceful: land animals look up and run when you
-come close, sharks may circle a swimmer but never bite. Deer, boars and
+and turtles in the sea. Wild horse herds graze only on open meadows near a
+river - bay, black, chestnut, grey, white, pinto, palomino and buckskin, often
+with a foal. They are very shy: they watch from far off and gallop away with a
+whinny and hoofbeats long before you reach them (crouching slowly gets you
+closest), and now and then the herd trots to the bank and drinks with lowered
+heads. Horses are not game; a hit only sends them galloping off. All animals
+are peaceful: land animals look up and run when you come close, sharks may
+circle a swimmer but never bite. Deer, boars and
 iguanas can be hunted with the spear (key `8`, thrust or throw) or the bow
 (key `7`): holding `E` (or the left mouse button, the touch action button
 or the gamepad's right trigger) draws the bow or winds up the spear throw
@@ -666,8 +675,10 @@ gathering while a valid target of the same kind stays in reach with
 the same tool; releasing, switching tools, opening a dialog or
 walking stops it, and a denied repeat (exhausted, target gone)
 latches off until the next press. The bow's hold-draw is unchanged. Segment count and yield scale with
-tree size and species; the saw yields one extra wood per segment
-and costs less stamina. Remaining segments persist in the autosave
+tree size and species, and every tree and palm yields three times
+the wood it used to (the saw and bandsaw bonus counts threefold
+too: three and six extra wood per segment); the saw costs less
+stamina than the axe. Remaining segments persist in the autosave
 and across chunk streaming; the tree regrows after three days as
 before, so the wood is finite.
 
@@ -678,7 +689,7 @@ before, so the wood is finite.
 | Hammer | 4 wood, 3 stone | Required for complex builds (bed, cabinet, well, building pieces); smashes large boulders (random 1–3 stone per hit, finite material by size) |
 | Drinking vessel | 1 coconut, no tools | Fill at rivers, lakes, wells or seep pits (3 sips), drink on the go |
 | Fishing rod (Angel) | 4 wood | Tool-belt key `4`; cast from a shore facing water with an earthworm as bait (dig meadows with the shovel), reel in with `E` when the bobber dances — without bait nothing bites, visible fish near the bobber raise the bite chance |
-| Saw (Säge) | 1 wood, 2 stone | Tool-belt key `6`; cut lying trunks (felled, storm-fallen, deadwood) into segments, one extra wood per segment over the axe and less stamina |
+| Saw (Säge) | 1 wood, 2 stone | Tool-belt key `6`; cut lying trunks (felled, storm-fallen, deadwood) into segments, three extra wood per segment over the axe and less stamina |
 | Knife (Messer) | 1 wood, 1 stone | Tool-belt key `5`; cut reeds along lakes and rivers (2 per clump, grows back after three days, a building material) and birch bark from living birches (white trunks with black marks, in groves on moist forest edges and near rivers and lakes). A birch gives a few strips depending on its age, the stripped patch shows on the trunk and regrows over three days; felling a birch yields only the bark still on it |
 | Clay (Lehm) | found while digging | Digging a new pit or deepening one can turn up clay, most often in moist low ground near a river or lake, rarely on dry, steep or salty beach ground |
 | Clay pot (Tongefäß) | 3 clay | Work vessel for rendering birch glue at a campfire — not a drinking vessel, and never consumed by it |
@@ -689,7 +700,7 @@ before, so the wood is finite.
 | Spear (Speer) | 2 branches, 1 stone | Tool-belt key `8`; `E` thrusts at nearby wildlife; otherwise holding `E` winds up the throw with a white flight-path line and landing ring, releasing throws along it - it sticks where it lands and is picked up again with `E` (persisted) |
 | Sickle (Sichel) | 1 branch, 2 stone | Tool-belt key `9`; cuts reeds faster with better yield (+1 reed, +1 grass tuft) and cuts tall grass |
 | Trowel (Handschaufel) | 1 branch, 1 stone | Via `Q`/inventory/belt; small digging for clay and forage at low stamina - it cannot replace the shovel for pits and wells |
-| Machete | 1 branch, 3 stone | Via `Q`/inventory/belt; cuts a path through tall grass (grass tufts, sometimes a branch) and prunes branches off living trees (2 branches, limited per tree, crown visibly thins, regrows over days, persisted) without felling them |
+| Machete | 1 branch, 3 stone | Via `Q`/inventory/belt; cuts a path through tall grass (grass tufts, sometimes a branch) and prunes branches off living trees (6 branches, limited per tree, crown visibly thins, regrows over days, persisted) without felling them |
 | Branches (Äste) | pruned / tall grass | Material for bow, spear, sickle, trowel, machete and arrows |
 | Grass tufts (Grasbüschel) | sickle/machete, tall grass | Arrow fletching material |
 | Arrows (Pfeile) | 1 branch + 1 stone + 1 grass tuft, yields 3 | Ammunition for the bow |
@@ -697,7 +708,7 @@ before, so the wood is finite.
 | Scythe (Sense) | 3 wood, 2 stone | Via `Q`/inventory/belt; `E` harvests ripe grain over a wide sweep (several cells at once, the sickle takes fewer) and mows tall grass wider than sickle or machete |
 | Landing net (Kescher) | 2 branches, 3 grass tufts | Via `Q`/inventory/belt; `E` claps it over a frog or a butterfly within 2.6 m. Frogs live where water lilies float: calm, shallow fresh water near the bank of slow lowland rivers and lakes. They hop, swim and croak at dusk, notice whoever walks or runs up to them and dive away; crouching (`C`) gets close enough. A caught frog is food and comes back after a day; a caught butterfly joins the collection in the inventory and can be released there |
 | Grain (Körner) | wild grain, fields, old jars | Seed for tilled fields (one grain per cell, several back at harvest); storable in a cabinet. Grind 3 grain into flour anywhere; bake bread from 2 flour at a campfire (hunger +45), storable in a cabinet |
-| Bandsaw (Bandsäge) | 3 wood, 2 branches, 2 iron ore | Via `Q`/inventory/belt; the only tool that fells ancient giant trees (see below) and the most efficient on lying trunks (+2 wood per segment, least stamina) |
+| Bandsaw (Bandsäge) | 3 wood, 2 branches, 2 iron ore | Via `Q`/inventory/belt; the only tool that fells ancient giant trees (see below) and the most efficient on lying trunks (+6 wood per segment, least stamina) |
 | Bricks (Ziegel) | 2 clay + 1 wood, charcoal or coal, at a furnace, yields 2 (3 with charcoal) | Fired in the Schmelzofen (wood is used before charcoal and rare coal); the job only progresses while you stay near the furnace, which glows while firing and stays hot for a while. Building material for stone-tier foundations and walls; hidden in the inventory until first fired, storable in a cabinet |
 | Charcoal (Holzkohle) | 3 wood, at a kiln, yields 2 | Carbonised slowly in the Köhlerei under a smoking earth mound; the hot fuel for furnace (one extra brick) and forge. Hidden until first made, storable in a cabinet |
 | Iron bar (Eisenbarren) / copper bar (Kupferbarren) | 2 iron ore / 2 copper ore + 1 charcoal or coal, at a forge | Smelted in the Schmiede; wood alone is not hot enough, so charcoal or mined coal is required and rare ores stay rare. Hidden until first smelted |
@@ -1187,10 +1198,6 @@ Three.js dependency and can be tested in Node.
 - `assets/js/deadwood.js` — `DeadwoodRules`: where old trunks lie, derived from
   the place alone, so nothing is saved; `StormRules`: when and which way a
   storm fells a tree (both domain, no DOM); `Deadwood` draws the old trunks
-- `assets/js/felling-litter.js` — `LitterRules`: boughs, fronds, leaves and
-  chips a tree leaves behind when its trunk is cut up, and how they wither
-  (domain, no DOM); `FellingLitter` draws them. Derived from the tree, so
-  nothing is saved
 - `assets/js/crags.js` — `Crags`: `build` makes the shapes out of blocks (from
   which mesh, collision, floor and ledges come), `plan` finds the places,
   `CragField` answers what stands where (all domain, no DOM); `geometry` builds

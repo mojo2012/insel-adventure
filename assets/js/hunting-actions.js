@@ -329,7 +329,7 @@
     function animalCentre(a) {
       var at = a.brain || a;
       var y = a.y != null ? a.y : groundH(at.x, at.z);
-      return { x: at.x, y: y + 0.75 * (a.size || 1), z: at.z };
+      return { x: at.x, y: y + (a.kind === "horse" ? 1.25 : 0.75) * (a.size || 1), z: at.z };
     }
     var GAME_NAMES = { deer: "Hirsch", boar: "Wildschwein", iguana: "Leguan" };
     /** Game animals as the hunting rules see them. */
@@ -374,6 +374,13 @@
     }
     function hitAnimal(a, damage, from, weapon) {
       if (!a || a.dead) return;
+      /* Horses are not game: a hit only sends the herd galloping away. */
+      if (a.kind === "horse") {
+        if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
+        wildlife.scare(a.brain.x, a.brain.z, 30);
+        toast("Das Pferd scheut und galoppiert mit der Herde davon.");
+        return;
+      }
       if (InselAdventure.Hunt.isGame(a.kind)) {
         /* Deer, boar and iguana: a hit on a calm animal counts more, and
            the body stays lying there to be butchered with the knife. */

@@ -773,8 +773,10 @@ function sameLevel(f) { return f.y == null ? S.py - groundH(f.x, f.z) < 2.4 : Ma
 
 await loadStep(94, "Tiere ziehen ein …");
 /* ================= Wildlife =================
-   Deer, boars, monkeys, iguanas and macaws on land, sharks, mantas and
-   turtles in the sea (wildlife.js). They are only there to be met. */
+   Deer, boars, monkeys, iguanas, macaws and wild horse herds on the
+   meadows by the rivers, sharks, mantas and turtles in the sea
+   (wildlife.js). The horses are only there to be met: very shy, they
+   graze, trot to the bank to drink and gallop off when startled. */
 var animalVoices = {
   deerAlarm: function (v) { sound.tone(520, 0.22, "sawtooth", 260, 0.10 * v); sound.noiseBurst(0.12, 900, 0.10 * v); },
   boar: function (v) { [0, 160, 300].forEach(function (at) { setTimeout(function () { sound.noiseBurst(0.10, 240, 0.35 * v); sound.tone(95, 0.09, "sawtooth", 70, 0.09 * v); }, at); }); },
@@ -782,7 +784,17 @@ var animalVoices = {
   monkey: function (v) { [0, 130, 250].forEach(function (at) { setTimeout(function () { sound.tone(880, 0.10, "sine", 1250, 0.07 * v); }, at); }); },
   monkeyAlarm: function (v) { [0, 90, 180, 270, 360].forEach(function (at) { setTimeout(function () { sound.tone(1300, 0.08, "triangle", 900, 0.09 * v); }, at); }); },
   iguanaAlarm: function (v) { sound.noiseBurst(0.25, 2600, 0.12 * v); },
-  macaw: function (v) { [0, 260].forEach(function (at) { setTimeout(function () { sound.tone(760, 0.2, "sawtooth", 540, 0.045 * v); sound.noiseBurst(0.18, 1700, 0.12 * v); }, at); }); }
+  macaw: function (v) { [0, 260].forEach(function (at) { setTimeout(function () { sound.tone(760, 0.2, "sawtooth", 540, 0.045 * v); sound.noiseBurst(0.18, 1700, 0.12 * v); }, at); }); },
+  /* A soft blow through the nostrils now and then. */
+  horse: function (v) { sound.noiseBurst(0.28, 700, 0.16 * v); sound.tone(140, 0.2, "triangle", 90, 0.05 * v); },
+  /* The alarm whinny when the herd bolts. */
+  horseAlarm: function (v) {
+    [0, 90, 180, 270, 360, 460].forEach(function (at, i) {
+      setTimeout(function () { sound.tone(980 - i * 85, 0.11, "sawtooth", 820 - i * 85, 0.055 * v); }, at);
+    });
+    sound.noiseBurst(0.3, 900, 0.10 * v);
+  },
+  hoof: function (v) { sound.noiseBurst(0.07, 320, 0.30 * v); sound.tone(72, 0.07, "sine", 48, 0.16 * v); }
 };
 var hunt = new IA.Hunt();
 var wildlife = IA.Wildlife.create(THREE, {
@@ -793,10 +805,48 @@ var wildlife = IA.Wildlife.create(THREE, {
     return waterDepthAt(x, z);
   },
   spot: function (x, z) {
+    var river = riverInfo(x, z);
     return {
       height: groundH(x, z), slope: groundSlope(x, z), shore: terrain.shoreDistance(x, z), forest: terrain.forestMaskAt(x, z),
-      water: waterDepthAt(x, z) > 0.05
+      water: waterDepthAt(x, z) > 0.05,
+      /* Metres from the river bank, and how damp the ground is: together
+         they say whether a meadow suits a horse herd. */
+      river: river && !river.dry ? Math.max(0, river.dist - 6 * river.width) : 999,
+      moisture: moisture(x, z)
     };
+  },
+  /* The place at the bank where a herd drinks: shallow edge, gentle
+     ground, no rock in the way, facing the deeper water. */
+  drinkSpot: function (pasture) {
+    var best = null, bestScore = Infinity;
+    /* Shallow and gentle first; if the bank offers nothing like that, a
+       second, wider pass takes deeper water further away, so a meadow
+       does not stay without its herd over a steep bank. */
+    for (var pass = 0; pass < 2 && !best; pass++) {
+      var mostRing = pass ? 135 : 100, mostDepth = pass ? 0.55 : 0.30, leastGround = pass ? 0.15 : 0.4;
+      for (var ring = 6; ring <= mostRing; ring += 5) {
+        for (var i = 0; i < 28; i++) {
+          var a = i / 28 * Math.PI * 2 + ring * 0.37, x = pasture.x + Math.cos(a) * ring, z = pasture.z + Math.sin(a) * ring;
+          var depth = waterDepthAt(x, z);
+          if (depth < 0.02 || depth > mostDepth || groundH(x, z) < leastGround) continue;
+          var slope = groundSlope(x, z);
+          if (slope > 0.55 || rockNear(x, z, 0.9)) continue;
+          var score = ring + depth * 45 + slope * 22;
+          if (score < bestScore) { bestScore = score; best = { x: x, z: z, depth: depth }; }
+        }
+        if (best && ring > bestScore + 12) break;
+      }
+    }
+    if (!best) return null;
+    var gx = waterDepthAt(best.x + 2.5, best.z) - waterDepthAt(best.x - 2.5, best.z);
+    var gz = waterDepthAt(best.x, best.z + 2.5) - waterDepthAt(best.x, best.z - 2.5);
+    best.face = Math.atan2(gx, gz);
+    return best;
+  },
+  onSee: function (kind) {
+    if (kind !== "horse" || S.mode !== "playing") return;
+    logbook.recordDiscovery("milestone", "horses", "Wildpferde gesehen");
+    hud.toast("Wildpferde auf der Wiese! Sie sind sehr scheu — geduckt (C) und langsam kommst du näher, sonst galoppieren sie davon.");
   },
   passable: function (x, z, animal) {
     var rules = animal.rules, free = true, h = groundH(x, z);
@@ -977,7 +1027,7 @@ var minimap = IA.Minimap.create({
   SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; }, get mats() { return mats; }, get beds() { return beds; },
   get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, get fishTraps() { return fishTraps; },
   workshops, parts, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, toast: hud.toast,
-  get saving() { return saving; }
+  gameSettings, get saving() { return saving; }
 });
 var mining = IA.RockWork.create(THREE, {
   terrain, waterDepthAt, groundH, scene, tire, writeEntry: instancing.writeEntry, rockNear, raisedFloorAt: riverside.raisedFloorAt,
@@ -1104,8 +1154,7 @@ var felling = IA.FelledTrees.create(THREE, {
   noiseBurst: sound.noiseBurst, sfx: sound.sfx, gainRare: bag.gainRare, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
   appleCrop: apples.appleCrop, appleKeyOf: apples.appleKeyOf, appleCapacity: apples.appleCapacity, showApples: apples.showApples,
   get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst, get farm() { return fields.farm; },
-  chopSpot: (...args) => treeWork.chopSpot(...args), grassClearings: (...args) => meadow.grassClearings(...args),
-  get saving() { return saving; }, get weatherNow() { return sky.weatherNow; },
+  chopSpot: (...args) => treeWork.chopSpot(...args), get saving() { return saving; }, get weatherNow() { return sky.weatherNow; },
   get weatherView() { return sky.weatherView; }, get shakingBoulders() { return motion.shakingBoulders; }, get climbing() { return climbing; }
 });
 var fields = IA.FieldWork.create(THREE, {
@@ -1608,7 +1657,7 @@ window.addEventListener("pageshow", function (e) {
 
 var input = IA.PlayerInput.create({
   holdState: work.holdState, holdPress: work.holdPress, holdRelease: work.holdRelease, armHold: work.armHold, workAct: work.act, clamp, camera, renderer,
-  get softwareRenderer() { return softwareRenderer; }, isBound, atmosphere, hungerBy, updateChunkVisibility: instancing.updateChunkVisibility,
+  get softwareRenderer() { return softwareRenderer; }, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility: instancing.updateChunkVisibility,
   refreshLocalGround: meadow.refreshLocalGround, player, setInputMode: aiming.setInputMode, places, S, parts, TOOLS, TOOL_ORDER,
   initAudio: sound.initAudio, noiseBurst: sound.noiseBurst, sfx: sound.sfx, get helpOpen() { return dialogs.helpOpen; },
   toggleHelp: dialogs.toggleHelp, get settingsOpen() { return dialogs.settingsOpen; }, get bindingCapture() { return dialogs.bindingCapture; },

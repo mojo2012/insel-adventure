@@ -15,7 +15,7 @@ test("defaults bind every action exactly once", () => {
 
 test("normalize repairs corrupt stored settings", () => {
   assert.deepEqual(GameSettings.normalize(null), {
-    quality: "auto", renderer: "webgl", bindings: GameSettings.defaults()
+    quality: "auto", renderer: "webgl", debug: false, bindings: GameSettings.defaults()
   });
   const repaired = GameSettings.normalize({
     quality: "ultra",
@@ -100,6 +100,24 @@ test("settings survive a reload under their own key, broken ones and private mod
     globalThis.localStorage = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
     assert.equal(GameSettings.store(GameSettings.load()), false);
   } finally { delete globalThis.localStorage; }
+});
+
+test("the debug mode is off unless it was switched on on purpose", () => {
+  assert.equal(GameSettings.normalize(null).debug, false);
+  assert.equal(GameSettings.normalize({}).debug, false);
+  assert.equal(GameSettings.normalize({ debug: "yes" }).debug, false);
+  assert.equal(GameSettings.normalize({ debug: 1 }).debug, false);
+  assert.equal(GameSettings.normalize({ debug: true }).debug, true);
+  const kept = {};
+  globalThis.localStorage = { getItem: (k) => kept[k] || null, setItem: (k, v) => { kept[k] = v; } };
+  try {
+    GameSettings.store(GameSettings.normalize({ debug: true }));
+    assert.equal(GameSettings.load().debug, true, "remembered across a reload");
+  } finally { delete globalThis.localStorage; }
+  const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  const panel = html.slice(html.indexOf('id="settingsOverlay"'), html.indexOf('id="endOverlay"'));
+  assert.ok(panel.includes('id="debugRow"'), "the switch sits in the settings");
+  for (const id of ["off", "on"]) assert.ok(panel.includes('data-debug="' + id + '"'), id);
 });
 
 test("V became the view: whoever never chose a key for lying down gets the new one", () => {

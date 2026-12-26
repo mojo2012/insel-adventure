@@ -206,6 +206,19 @@ button.invSlot:hover { background: rgba(120,84,40,.16); }
 #invDetail .dText b { display: block; font-size: max(22px, calc(32 * var(--u))); line-height: 1.15; }
 #invDetail .dText span { font-size: max(15px, calc(18 * var(--u))); line-height: 1.35; }
 #invAction { display: block; margin-top: 10px; min-width: 60%; }
+/* Your values in the book, right under the Essen button, so eating shows
+   its effect at once. The HUD bars hide while the book is open. */
+#invVitals { flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: calc(7 * var(--u)) calc(20 * var(--u)); margin: calc(14 * var(--u)) calc(34 * var(--u)) 0 0; }
+.invVital { display: flex; align-items: center; gap: 8px; font-size: max(14px, calc(17 * var(--u))); line-height: 1; }
+.invVital .vLabel { flex: 0 0 calc(92 * var(--u)); min-width: 74px; }
+.invVital .vBar { flex: 1 1 auto; height: max(9px, calc(13 * var(--u))); border: 1.5px solid var(--ink); border-radius: var(--drawn); overflow: hidden; background: rgba(255,252,240,.35); }
+.invVital .vFill { height: 100%; width: 100%; transition: width .35s ease; }
+.invVital .vFill.health { background: linear-gradient(90deg, #c23a28, #f0765a); }
+.invVital .vFill.hunger { background: linear-gradient(90deg, #d97c14, #f5b83d); }
+.invVital .vFill.thirst { background: linear-gradient(90deg, #1e7fb8, #4fc3e8); }
+.invVital .vFill.stamina { background: linear-gradient(90deg, #4e8f3e, #a8d86a); }
+.invVital .vNum { flex: 0 0 2.2em; text-align: right; font-family: var(--hand); -webkit-text-stroke: .4px; font-size: max(16px, calc(21 * var(--u))); }
+.invVital.low .vLabel, .invVital.low .vNum { color: var(--red); font-weight: 700; }
 #findsTitle { flex: 0 0 auto; margin-top: calc(18 * var(--u)); font-size: max(18px, calc(24 * var(--u))); border-top: 3px double var(--ink); padding-top: 6px; }
 #findsList { display: flex; flex-direction: column; align-items: flex-start; font-family: var(--hand); -webkit-text-stroke: .4px; font-size: max(18px, calc(22 * var(--u))); line-height: 1.2; }
 .findItem { min-height: 34px; padding: 2px 0; border: 0; background: none; font: inherit; text-align: left; }
@@ -404,6 +417,10 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
 #mapJump input { width: 150px; padding: 2px 12px; font: 16px/1.2 var(--typed); user-select: text; }
 #mapJump input::placeholder { color: var(--ink); opacity: .55; }
 #mapJump button { min-width: 46px; padding: 2px 12px; cursor: pointer; }
+#minimap.expanded #mapJump[hidden] { display: none; }
+/* The coordinates at the mouse, debug mode only: a small typed slip. */
+#mapCoords { position: absolute; z-index: 3; pointer-events: none; padding: 3px 9px; border: 1.6px solid var(--ink); border-radius: var(--drawn); background: rgba(196,178,136,.92); color: var(--ink); font: 16px/1.25 var(--typed); white-space: nowrap; }
+#mapCoords[hidden] { display: none; }
 #btnMapIn, #btnMapOut { right: 4%; font-size: 26px !important; }
 #btnMapIn { bottom: calc(9% + 54px); }
 #btnMapOut { bottom: 9%; }
@@ -444,6 +461,11 @@ body.menuOpen :is(#hudLeft, #compass, #clock) { visibility: hidden; }
   #invDetail .dIcon { height: 52px; }
   #invDetail .dIcon svg { width: 46px; height: 46px; }
   #invAction { grid-column: 1 / -1; }
+  #invVitals { margin: 8px 0 0; gap: 6px 12px; }
+  .invVital { font-size: 12.5px; gap: 5px; }
+  .invVital .vLabel { flex-basis: 63px; min-width: 63px; white-space: nowrap; }
+  .invVital .vBar { min-width: 26px; height: 11px; }
+  .invVital .vNum { flex-basis: 1.9em; font-size: 16px; }
   #findsTitle { margin-top: 8px; font-size: 18px; }
   #storagePanel { padding: 24px 24px 28px; }
   .storageHead span:nth-child(n+2) { min-width: 0; }

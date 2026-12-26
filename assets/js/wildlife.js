@@ -32,13 +32,16 @@
 
   function animateLand(a, dt, t, ground) {
     var m = a.model, bones = m.bones, rest = m.rest, spec = m.spec, gait = spec.gait, brain = a.brain, size = a.size, i;
-    var speed = brain.speed / size, running = smooth(brain.rules.walk * 1.6, brain.rules.run * 0.6, brain.speed), stride = mix(gait.walk, gait.run, running), moving = smooth(0.03, brain.rules.walk * 0.5, brain.speed);
+    var speed = brain.speed / size, running = smooth(brain.rules.walk * 1.6, brain.rules.run * 0.6, brain.speed), moving = smooth(0.03, brain.rules.walk * 0.5, brain.speed);
+    /* Horses have a trot between walk and gallop: diagonal pairs together. */
+    var trotMix = gait.trot ? smooth(0.08, 0.38, running) * (1 - smooth(0.62, 0.92, running)) : 0;
+    var stride = gait.trot ? (running < 0.5 ? mix(gait.walk, gait.trot, running * 2) : mix(gait.trot, gait.run, (running - 0.5) * 2)) : mix(gait.walk, gait.run, running);
     a.phase = (a.phase + dt * speed / stride) % 1;
-    a.run = running;
-    /* Head: down to the grass, up when something is about. */
-    var state = brain.state, down = state === "graze" ? 1 : 0, sit = spec.sits && (state === "rest" || state === "graze" && a.sitter) && moving < 0.1 ? 1 : 0;
+    a.run = running; a.trot = trotMix;
+    /* Head: down to the grass, further down to drink, up when alert. */
+    var state = brain.state, down = state === "graze" ? 1 : state === "drink" ? 1.14 : 0, sit = spec.sits && (state === "rest" || state === "graze" && a.sitter) && moving < 0.1 ? 1 : 0;
     a.down += (down * (1 - sit) - a.down) * Math.min(1, dt * 2.2); a.sit += (sit - a.sit) * Math.min(1, dt * 3); a.up += ((state === "alert" ? 1 : 0) - a.up) * Math.min(1, dt * 6);
-    var nibble = a.down * Math.sin(t * 5 + a.seed) * 0.05, look = a.up * 0.25 * Math.sin(t * 0.7 + a.seed) + (state === "rest" ? 0.5 * Math.sin(t * 0.33 + a.seed) : 0);
+    var nibble = state === "drink" ? Math.sin(t * 2.2 + a.seed) * 0.018 : a.down * Math.sin(t * 5 + a.seed) * 0.05, look = a.up * 0.25 * Math.sin(t * 0.7 + a.seed) + (state === "rest" ? 0.5 * Math.sin(t * 0.33 + a.seed) : 0);
     /* Body follows the slope under its feet. */
     var fz = rest[1].z + rest[6].z + rest[0].z, sin = Math.sin(brain.heading), cos = Math.cos(brain.heading), reach = 0.42 * size * (spec.scales ? 0.6 : 1);
     var front = ground(brain.x + sin * reach, brain.z + cos * reach), back = ground(brain.x - sin * reach, brain.z - cos * reach), pitch = Math.atan2(back - front, reach * 2);
@@ -49,17 +52,19 @@
 
     var swing = Math.sin(a.phase * Math.PI * 2), bob = moving * (gait.bob * (1 + running * 3)) * Math.sin(a.phase * Math.PI * 4 - running * 1.2);
     var lean = running * 0.10 * Math.sin(a.phase * Math.PI * 2 + 0.6), sag = a.down * 0.02;
-    bones[0].position.y = rest[0].y + bob - sag - a.sit * rest[0].y * 0.42; bones[0].rotation.x = lean - a.sit * 0.95; bones[1].rotation.x = -lean * 1.4 + a.sit * 0.12 + a.down * 0.05;
+    bones[0].position.y = rest[0].y + bob - sag - a.sit * rest[0].y * 0.42; bones[0].rotation.x = lean - a.sit * 0.95 + running * 0.055 * Math.sin(a.phase * Math.PI * 2 - 0.8); bones[1].rotation.x = -lean * 1.4 + a.sit * 0.12 + a.down * 0.05;
     bones[0].rotation.y = spec.scales ? 0.16 * swing * moving : 0; bones[1].rotation.y = spec.scales ? -0.30 * swing * moving : clamp(turn, -0.4, 0.4) * 0.3;
-    bones[2].rotation.x = a.down * gait.graze[0] + a.up * gait.alert + running * 0.25 + nibble + a.sit * 0.35 + moving * 0.04 * Math.sin(a.phase * Math.PI * 4); bones[3].rotation.x = a.down * gait.graze[1] - running * 0.25 + a.sit * 0.45 - a.up * gait.alert * 0.6;
+    bones[2].rotation.x = a.down * gait.graze[0] + a.up * gait.alert + running * (0.25 + 0.11 * Math.sin(a.phase * Math.PI * 2 + 0.5)) + nibble + a.sit * 0.35 + moving * 0.04 * Math.sin(a.phase * Math.PI * 4); bones[3].rotation.x = a.down * gait.graze[1] - running * 0.25 + a.sit * 0.45 - a.up * gait.alert * 0.6;
     bones[2].rotation.y = look * 0.5; bones[3].rotation.y = look;
     if (spec.scales) { bones[4].rotation.y = 0.28 * Math.sin(a.phase * Math.PI * 2 - 1.2) * moving + a.curl; bones[5].rotation.y = 0.45 * Math.sin(a.phase * Math.PI * 2 - 2.4) * moving + a.curl; }
     else { bones[4].rotation.x = -running * 0.9 + 0.1 * Math.sin(t * 2.1 + a.seed) + a.sit * 0.8; bones[4].rotation.y = 0.35 * Math.sin(t * (state === "graze" ? 5.5 : 1.7) + a.seed) * (Math.sin(t * 0.6 + a.seed) > 0.2 ? 1 : 0.15); bones[5].rotation.x = -a.sit * 0.5; }
 
     /* Feet: planted during the stance, lifted in the swing. */
-    var duty = mix(0.64, 0.34, running), pull = bones[0].rotation.x, c0 = Math.cos(pull), s0 = Math.sin(pull);
+    var duty = mix(mix(0.64, 0.34, running), 0.5, trotMix), pull = bones[0].rotation.x, c0 = Math.cos(pull), s0 = Math.sin(pull);
     for (i = 0; i < 4; i++) {
-      var hind = i > 1, b = 6 + i * 3, ph = (a.phase + mix(PHASE.walk[i], PHASE.run[i], running)) % 1, step, lift = 0, half = Math.min(stride * duty / 2, (rest[b + 1].length() + rest[b + 2].length()) * 0.72);
+      var hind = i > 1, b = 6 + i * 3, offset = mix(PHASE.walk[i], PHASE.run[i], running);
+      if (gait.trotPhase) offset = mix(offset, gait.trotPhase[i], trotMix);
+      var ph = (a.phase + offset) % 1, step, lift = 0, half = Math.min(stride * duty / 2, (rest[b + 1].length() + rest[b + 2].length()) * 0.72);
       if (ph < duty) step = half - ph / duty * half * 2;
       else { var f = (ph - duty) / (1 - duty); step = -half * Math.cos(f * Math.PI); lift = Math.sin(f * Math.PI) * gait.lift * (1 + running * 0.8); }
       var bindY = rest[b + 1].y + rest[b + 2].y, bindZ = rest[b + 1].z + rest[b + 2].z;
@@ -120,23 +125,44 @@
   /* ---------- The whole ---------- */
   /**
    * o: { ground(x, z), depth(x, z), spot(x, z) -> { height, slope, shore,
-   * forest, water }, passable(x, z, animal), homes: [{ kind, x, z, count }],
-   * quality, sound(kind, distance), missing(key) animals taken from a herd }.
+   * forest, water, river, moisture }, passable(x, z, animal),
+   * homes: [{ kind, x, z, count }], drinkSpot(home) -> { x, z, face } at
+   * the bank or null, quality, sound(kind, distance), onSee(kind),
+   * missing(key) animals taken from a herd }.
    */
   function create(THREE, o) {
-    var low = o.quality === "low", models = InselAdventure.AnimalModels.create(THREE, { low: low }), group = new THREE.Group(), herds = {}, checked = 0, most = low ? 14 : 26;
+    var low = o.quality === "low", models = InselAdventure.AnimalModels.create(THREE, { low: low }), group = new THREE.Group(), herds = {}, checked = 0, most = low ? 14 : 26, seenHorse = false;
     group.name = "wildlife";
     var env = { player: { x: 0, z: 0, y: 0, speed: 0, swimming: false }, depth: o.depth, passable: function (x, z, animal) { return o.passable(x, z, animal); } };
 
+    var COAT_WEIGHTS = [["bay", 0.28], ["chestnut", 0.24], ["black", 0.14], ["grey", 0.12], ["pinto", 0.09], ["palomino", 0.06], ["buckskin", 0.04], ["white", 0.03]];
     function spawn(key, kind, home, seed, count) {
       var random = source(seed), herd = { key: key, kind: kind, home: home, list: [] }, rules = Rules.LAND[kind] || Rules.SEA[kind], n = count || (rules ? rules.herd[0] + Math.floor(random() * (rules.herd[1] - rules.herd[0] + 1)) : 3 + Math.floor(random() * 3));
       if (o.missing) n -= o.missing(key);
+      /* Horses only settle where they can reach the water to drink. Their
+         shared anchor drifts slowly over the meadow, so the herd grazes
+         together instead of scattering over the whole roam. */
+      var anchor = home;
+      if (kind === "horse") {
+        var drink = o.drinkSpot ? o.drinkSpot(home) : null;
+        if (!drink) { herds[key] = herd; return; }
+        anchor = herd.anchor = { x: home.x, z: home.z, drink: drink };
+        herd.drift = 10 + random() * 15;
+      }
       var flight = kind === "macaw" ? { x: home.x, z: home.z, angle: random() * 6.28, radius: 34 + random() * 22, height: 15 + random() * 7, speed: 9, shape: random() * 6 } : null;
       for (var i = 0; i < n; i++) {
-        var male = i === 0 && (kind !== "deer" || random() < 0.7), size = (kind === "deer" ? (male ? 1.08 : 0.92) : 1) * (0.92 + random() * 0.16) * (i > 2 && !flight ? 0.68 : 1);
-        var a = { kind: kind, herd: key, seed: random() * 20, size: size, phase: random(), down: 0, up: 0, sit: 0, pitch: 0, curl: (random() - 0.5) * 0.4, sitter: random() < 0.55, model: models.make(kind, { size: size, male: male }) };
+        var male = i === 0 && (kind !== "deer" || random() < 0.7);
+        var size = kind === "horse" ? (i === 0 ? 1.05 : i === n - 1 && n > 3 ? 0.64 : 0.93 + random() * 0.10)
+          : (kind === "deer" ? (male ? 1.08 : 0.92) : 1) * (0.92 + random() * 0.16) * (i > 2 && !flight ? 0.68 : 1);
+        var coat = null;
+        if (kind === "horse") {
+          var roll = random();
+          for (var w = 0; w < COAT_WEIGHTS.length; w++) { if (roll < COAT_WEIGHTS[w][1]) { coat = COAT_WEIGHTS[w][0]; break; } roll -= COAT_WEIGHTS[w][1]; }
+          coat = coat || "bay";
+        }
+        var a = { kind: kind, herd: key, seed: random() * 20, size: size, coat: coat, phase: random(), down: 0, up: 0, sit: 0, pitch: 0, curl: (random() - 0.5) * 0.4, sitter: random() < 0.55, model: models.make(kind, { size: size, male: male, coat: coat }) };
         if (flight) { a.flight = i ? { x: flight.x, z: flight.z, angle: flight.angle, radius: flight.radius, height: flight.height, speed: flight.speed, shape: flight.shape } : flight; a.offset = [(random() - 0.5) * 5, (random() - 0.5) * 2.5, (random() - 0.5) * 5]; }
-        else a.brain = Rules.LAND[kind] ? new Rules.LandAnimal(kind, home, random) : new Rules.SeaAnimal(kind, home, random);
+        else a.brain = Rules.LAND[kind] ? new Rules.LandAnimal(kind, anchor, random) : new Rules.SeaAnimal(kind, home, random);
         if (a.brain && Rules.LAND[kind]) {
           for (var q = 0; q < 12 && !env.passable(a.brain.x, a.brain.z, a.brain); q++) { a.brain.x = home.x + (random() - 0.5) * 8; a.brain.z = home.z + (random() - 0.5) * 8; }
           a.heading = a.brain.heading;
@@ -158,10 +184,24 @@
       var ci = Math.floor(x / CELL), ck = Math.floor(z / CELL);
       for (i = ci - 1; i <= ci + 1; i++) for (k = ck - 1; k <= ck + 1; k++) {
         var seed = Math.imul(i + 4000, 73856093) ^ Math.imul(k + 4000, 19349663), random = source(seed), px = (i + 0.15 + random() * 0.7) * CELL, pz = (k + 0.15 + random() * 0.7) * CELL, roll = random();
-        if (Math.hypot(px - x, pz - z) > SHOW) continue;
         var spot = o.spot(px, pz), kind = Rules.inhabitant(spot, roll);
-        if (kind) wanted.push(["l" + i + "," + k, kind, { x: px, z: pz }, seed]);
-        if (spot.forest > 0.25 && spot.height > 1 && spot.height < 90 && random() < 0.30) wanted.push(["b" + i + "," + k, "macaw", { x: px, z: pz }, seed + 7]);
+        /* The cell point decides for the other animals; a horse meadow
+           counts by where the meadow itself lies, so a herd still comes
+           when the player stands on it but far from the cell point. */
+        var nearCell = Math.hypot(px - x, pz - z) <= SHOW;
+        if (kind && nearCell) wanted.push(["l" + i + "," + k, kind, { x: px, z: pz }, seed]);
+        var macaw = spot.forest > 0.25 && spot.height > 1 && spot.height < 90 && random() < 0.30;
+        if (macaw && nearCell) wanted.push(["b" + i + "," + k, "macaw", { x: px, z: pz }, seed + 7]);
+        /* Horses: only on open meadows near a river. Several tries per
+           cell, because the meadow is rarely where the cell point falls;
+           with too few, most meadows stayed empty and nobody found a herd. */
+        if (spot.river != null && spot.river < 150 && random() < 0.85) {
+          for (var q = 0; q < 8; q++) {
+            var hx = q ? (i + 0.12 + random() * 0.76) * CELL : px, hz = q ? (k + 0.12 + random() * 0.76) * CELL : pz;
+            if (Math.hypot(hx - x, hz - z) > SHOW) continue;
+            if (Rules.horseMeadow(q ? o.spot(hx, hz) : spot)) { wanted.push(["h" + i + "," + k, "horse", { x: hx, z: hz }, seed + 13]); break; }
+          }
+        }
       }
       ci = Math.floor(x / SEA_CELL); ck = Math.floor(z / SEA_CELL);
       for (i = ci - 1; i <= ci + 1; i++) for (k = ck - 1; k <= ck + 1; k++) {
@@ -176,8 +216,13 @@
         var h = herds[key], near = h.list.some(function (a) { return Math.hypot((a.brain || a).x - x, (a.brain || a).z - z) < DROP; });
         if (Math.hypot(h.home.x - x, h.home.z - z) > DROP && !near) drop(key); else count += h.list.length;
       });
+      /* A horse meadow fills first; the rest follows a tick later. */
+      wanted.sort(function (a, b) { return (b[1] === "horse") - (a[1] === "horse"); });
       for (i = 0; i < wanted.length; i++) {
-        if (herds[wanted[i][0]] || count >= most) continue;
+        /* A horse herd comes even when the meadow is already full of
+           other animals - otherwise the cap kept exactly the herds
+           away that the player came to the meadow for. */
+        if (herds[wanted[i][0]] || count >= most && wanted[i][1] !== "horse") continue;
         spawn.apply(null, wanted[i]); count += herds[wanted[i][0]].list.length;
         /* One herd at a time keeps the frame rate even. */
         if (!all) break;
@@ -188,7 +233,7 @@
       group: group, herds: herds,
       list: function () { return Object.keys(herds).reduce(function (l, k) { return l.concat(herds[k].list); }, []); },
       /** Sculpts all kinds while the game loads. */
-      prepare: function () { ["deer", "boar", "monkey", "iguana", "shark", "manta", "turtle", "macaw"].forEach(function (k) { models.build(k); }); },
+      prepare: function () { ["deer", "boar", "monkey", "iguana", "horse", "shark", "manta", "turtle", "macaw"].forEach(function (k) { models.build(k); }); },
       populate: populate,
       /** An animal dies; it stays where it is until it is removed. */
       fell: function (a) { a.dead = true; a.brain.speed = 0; if (o.sound) o.sound(a.kind + "Alarm", 0); },
@@ -204,7 +249,7 @@
           if (list.some(function (a) { return Math.hypot(a.brain.x - x, a.brain.z - z) < r; })) list.forEach(function (a) { a.brain.startle({ x: x, z: z }); });
         });
       },
-      reset: function () { Object.keys(herds).forEach(drop); checked = 0; },
+      reset: function () { Object.keys(herds).forEach(drop); checked = 0; seenHorse = false; },
       /** player: { x, y, z, speed, swimming } */
       update: function (dt, t, player) {
         dt = Math.min(dt, 0.1);
@@ -213,6 +258,28 @@
         if (checked <= 0) { checked = 0.7; populate(player.x, player.z, false); }
         Object.keys(herds).forEach(function (key) {
           var herd = herds[key], scared = null;
+          if (herd.kind === "horse" && herd.list.length) {
+            /* One goes to drink, the herd follows, each a moment later. */
+            var thirsty = herd.list.some(function (a) { return a.brain.state === "drinkWalk" || a.brain.state === "drink"; });
+            if (thirsty) herd.list.forEach(function (a, i) {
+              if (a.brain.state === "graze" || a.brain.state === "rest" || a.brain.state === "walk")
+                a.brain.thirst = Math.min(a.brain.thirst, 0.4 + i * 1.3);
+            });
+            /* The grazing anchor drifts over the meadow, never off it. */
+            herd.drift -= dt;
+            if (herd.drift <= 0) {
+              var rnd = herd.list[0].brain.random;
+              herd.drift = 20 + rnd() * 25;
+              for (var q = 0; q < 6; q++) {
+                var gx = herd.home.x + (rnd() - 0.5) * 44, gz = herd.home.z + (rnd() - 0.5) * 44;
+                if (Rules.horseMeadow(o.spot(gx, gz)) && env.passable(gx, gz, herd.list[0].brain)) { herd.anchorGoal = { x: gx, z: gz }; break; }
+              }
+            }
+            if (herd.anchorGoal) {
+              herd.anchor.x += (herd.anchorGoal.x - herd.anchor.x) * Math.min(1, dt * 0.03);
+              herd.anchor.z += (herd.anchorGoal.z - herd.anchor.z) * Math.min(1, dt * 0.03);
+            }
+          }
           herd.list.forEach(function (a) {
             var at = a.brain || a, d = Math.hypot(at.x - player.x, at.z - player.z);
             if (a.dead) { a.model.root.visible = d < SHOW; if (a.model.root.visible) lieDown(a, dt, o.ground); a.model.mesh.castShadow = d < 60; return; }
@@ -228,6 +295,13 @@
               a.wait = 0;
             }
             a.model.mesh.castShadow = d < 60;
+            if (a.kind === "horse") {
+              if (!seenHorse && d < 65) { seenHorse = true; if (o.onSee) o.onSee("horse"); }
+              /* Hoofbeats: loud in the gallop, soft at walk and trot. */
+              var beat = Math.floor(a.phase * 2);
+              if (o.sound && a.brain.speed > 1 && beat !== a.hoofBeat && (a.brain.state === "flee" ? d < 55 : d < 20)) o.sound("hoof", d);
+              a.hoofBeat = beat;
+            }
             if (o.sound && (a.call = (a.call == null ? a.seed : a.call) - dt) < 0) { a.call = 9 + (a.seed * 7.7 + t) % 22; o.sound(a.kind, d); }
           });
           /* One runs, all run. */

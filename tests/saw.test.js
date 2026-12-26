@@ -23,18 +23,23 @@ test("lying trunks are cut segment by segment, saw yields more", () => {
   assert.ok(LogRules.segmentsFor(30, 40) > LogRules.segmentsFor(6, 8));
   assert.equal(LogRules.segmentsFor(0, 0), 2);
   assert.equal(LogRules.segmentsFor(999, 999), 8);
-  // Every cut yields wood; the axe total is the tree's wood, the
-  // saw adds one per segment. Nothing is left after the last cut.
+  // Every cut yields wood; trees and palms give three times their
+  // wood, so the axe total is three times the tree's wood and the
+  // saw adds three per segment (the bandsaw six). Nothing is left
+  // after the last cut.
+  assert.equal(LogRules.YIELD_FACTOR, 3);
   for (const [wood, segs] of [[12, 4], [10, 4], [3, 2], [25, 8]]) {
-    let axe = 0, saw = 0;
+    let axe = 0, saw = 0, bandsaw = 0;
     for (let left = segs; left >= 1; left--) {
       const a = LogRules.yieldFor(wood, segs, left, "axe");
       const s = LogRules.yieldFor(wood, segs, left, "saw");
-      assert.ok(a >= 1 && s === a + 1);
-      axe += a; saw += s;
+      const b = LogRules.yieldFor(wood, segs, left, "bandsaw");
+      assert.ok(a >= 3 && s === a + 3 && b === a + 6);
+      axe += a; saw += s; bandsaw += b;
     }
-    assert.equal(axe, Math.max(wood, segs));
-    assert.equal(saw, axe + segs);
+    assert.equal(axe, 3 * Math.max(wood, segs));
+    assert.equal(saw, axe + 3 * segs);
+    assert.equal(bandsaw, axe + 6 * segs);
   }
   assert.ok(LogRules.staminaFor("saw") < LogRules.staminaFor("axe"));
   assert.equal(LogRules.normalizeLeft(null, 4), null, "old save: absent");

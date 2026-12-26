@@ -95,6 +95,27 @@ test("F12 teleports to the waypoint and is kept from the browser", () => {
   assert.match(app, /\$\("btnWaypointGo"\)\.addEventListener\("click"[\s\S]{0,200}teleportToWaypoint\(\)/);
 });
 
+test("the test helpers on the map live in the debug mode only", () => {
+  const app = require("./app-source.js").appSource;
+  const html = read("index.html");
+  const css = read("assets/css/fieldbook.css");
+  // F12 belongs to the browser again while the debug mode is off: the
+  // teleport, and with it preventDefault, only runs when it is on.
+  assert.match(app, /e\.code === "F12" && gameSettings\.debug/);
+  // "Zum Kreuz" and the "Ort" field stay hidden without it, and their
+  // handlers refuse as well.
+  assert.match(app, /\$\("btnWaypointGo"\)\.hidden = !S\.waypoint \|\| !debugOn\(\)/);
+  assert.match(app, /\$\("mapJump"\)\.hidden = !debugOn\(\)/);
+  assert.match(app, /if \(gameSettings\.debug\) teleportToWaypoint\(\)/);
+  assert.match(app, /if \(!gameSettings\.debug\) return;/);
+  assert.match(html, /<form id="mapJump"[^>]*hidden>/, "hidden from the start");
+  assert.match(css, /#mapJump\[hidden\] \{ display: none; \}/);
+  // The coordinates at the mouse: same writing the "Ort" field takes.
+  assert.match(html, /id="mapCoords" hidden/);
+  assert.match(app, /placeText\(mapView\.worldAt\(x, y\)\)/);
+  assert.match(app, /!debugOn\(\) \|\| !mapExpanded\(\)/, "only on the large map, only in debug");
+});
+
 test("a place can be typed in as two numbers", () => {
   assert.deepEqual(MapRules.parsePlace("979 / -183"), { x: 979, z: -183 });
   assert.deepEqual(MapRules.parsePlace("Ort 979 / \u2212183, Build 213"), { x: 979, z: -183 });

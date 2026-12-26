@@ -2162,12 +2162,16 @@
   }
 
   /**
-   * Lying trunks (felled, storm-fallen and old deadwood) are worked
-   * segment by segment: every cut removes one visible segment and
-   * yields wood, until nothing is left. The saw yields one extra
-   * wood per segment over the axe and costs less stamina.
+   * Lying trunks (felled, storm-fallen and old deadwood, palm trunks
+   * included) are worked segment by segment: every cut removes one
+   * visible segment and yields wood, until nothing is left. Trees and
+   * palms yield three times the wood they used to, on every path that
+   * cuts a trunk up; the saw and bandsaw bonus counts threefold too.
+   * The saw costs less stamina than the axe.
    */
   class LogRules {
+    /** Every tree and palm gives three times its wood. */
+    static get YIELD_FACTOR() { return 3; }
     /** Segments a trunk of this wood yield / height is cut into. */
     static segmentsFor(wood, height) {
       var byWood = Math.round((Number(wood) || 0) / 3);
@@ -2183,7 +2187,8 @@
       var base = Math.floor(total / segs);
       var index = segs - Math.max(1, Math.floor(leftBefore) || 1);
       var gained = base + (index < total % segs ? 1 : 0);
-      return gained + (tool === "bandsaw" ? 2 : tool === "saw" ? 1 : 0);
+      return LogRules.YIELD_FACTOR *
+        (gained + (tool === "bandsaw" ? 2 : tool === "saw" ? 1 : 0));
     }
     static staminaFor(tool) {
       return tool === "bandsaw" ? 0.9 : tool === "saw" ? 1.2 : 2.2;
@@ -2456,6 +2461,8 @@
   class GrowthRules {
     static get PRUNE_REGROW_HOURS() { return 72; }
     static get PRUNE_MAX() { return 3; }
+    /** Branches one pruning gives: three times the old two. */
+    static get PRUNE_BRANCHES() { return 6; }
     /** Cut times still in effect at `now` (game hours). */
     static activeCuts(cuts, now, regrowHours) {
       return (Array.isArray(cuts) ? cuts : []).filter(function (at) {

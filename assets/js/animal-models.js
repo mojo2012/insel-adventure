@@ -39,6 +39,53 @@
     ];
   }
 
+  /* ---------- Horse coats: bay, black, chestnut, grey, white, pinto,
+     palomino and buckskin, coloured by where on the body a point lies
+     (mane and tail, dark points, socks, blaze, pinto patches), so one
+     sculpted body serves every coat by recolouring its vertices. ------- */
+  var COATS = {
+    bay: { body: [0.295, 0.140, 0.058], mane: [0.042, 0.028, 0.020], points: [0.050, 0.034, 0.024], muzzle: [0.070, 0.045, 0.032] },
+    black: { body: [0.048, 0.042, 0.040], mane: [0.020, 0.018, 0.016], points: [0.030, 0.027, 0.025], muzzle: [0.095, 0.078, 0.066] },
+    chestnut: { body: [0.365, 0.160, 0.068], mane: [0.270, 0.105, 0.042], points: [0.330, 0.145, 0.062], muzzle: [0.150, 0.085, 0.052], socks: true, blaze: true },
+    grey: { body: [0.415, 0.425, 0.435], mane: [0.150, 0.152, 0.160], points: [0.230, 0.235, 0.245], muzzle: [0.130, 0.125, 0.125], dapple: true },
+    white: { body: [0.620, 0.600, 0.545], mane: [0.540, 0.515, 0.450], points: [0.575, 0.555, 0.500], muzzle: [0.430, 0.340, 0.305], paleHoof: true },
+    pinto: { body: [0.295, 0.140, 0.058], mane: [0.060, 0.040, 0.028], points: [0.620, 0.600, 0.545], muzzle: [0.430, 0.340, 0.305], socks: true, blaze: true, patches: true },
+    palomino: { body: [0.545, 0.355, 0.135], mane: [0.715, 0.655, 0.510], points: [0.500, 0.320, 0.120], muzzle: [0.200, 0.125, 0.075], blaze: true },
+    buckskin: { body: [0.475, 0.335, 0.155], mane: [0.045, 0.032, 0.022], points: [0.055, 0.040, 0.028], muzzle: [0.075, 0.050, 0.035], dorsal: true }
+  };
+  var COAT_NAMES = Object.keys(COATS);
+  function horseColor(coat, x, y, z, n, f) {
+    var c = coat.body.slice(), ax = Math.abs(x);
+    /* Paler belly, slightly darker back. */
+    var belly = smooth(0.1, -0.7, n[1]) * smooth(1.25, 0.95, y);
+    c = [mix(c[0], c[0] * 1.18 + 0.03, belly), mix(c[1], c[1] * 1.18 + 0.028, belly), mix(c[2], c[2] * 1.18 + 0.024, belly)];
+    if (coat.dapple) {
+      var dap = 0.92 + 0.13 * Math.sin(z * 14 + Math.sin(y * 11) * 2) * Math.sin(y * 16 + Math.sin(z * 9) * 2);
+      c = c.map(function (q) { return q * dap; });
+    }
+    if (coat.patches && y > 0.55 && z < 0.85) {
+      var field = Math.sin(z * 2.7 + Math.sin(y * 3.2) * 1.5) + Math.sin(y * 4.4 + 1.7) + Math.sin((z - y) * 3.6 + 0.6);
+      var white = smooth(0.45, 0.85, field);
+      c = [mix(c[0], 0.620, white), mix(c[1], 0.600, white), mix(c[2], 0.545, white)];
+    }
+    /* Dark points (or white socks) on the legs. */
+    if (y < 0.68 && z > -0.95 && z < 0.75) {
+      var leg = smooth(0.68, 0.34, y), target = coat.socks && y < 0.36 ? [0.620, 0.600, 0.545] : coat.points;
+      c = [mix(c[0], target[0], leg), mix(c[1], target[1], leg), mix(c[2], target[2], leg)];
+    }
+    if (coat.dorsal && ax < 0.035 && y > 1.42 && z < 0.48) c = coat.mane.slice();
+    /* Mane along the crest of the neck, forelock, and the tail. */
+    var crestT = clamp(((y - 1.60) * 0.42 + (z - 0.38) * 0.58) / (0.42 * 0.42 + 0.58 * 0.58), 0, 1);
+    var crestD = Math.hypot(y - (1.60 + 0.42 * crestT), z - (0.38 + 0.58 * crestT));
+    if ((ax < 0.072 && crestD < 0.16 && y > 1.45) || (ax < 0.088 && z < -0.80 && y < 1.52) ||
+        (ax < 0.078 && y > 1.90 && z > 0.86 && z < 1.16)) c = coat.mane.slice();
+    if (coat.blaze && ax < 0.034 && z > 1.12 && y > 1.52 && y < 2.02) c = [0.620, 0.600, 0.545];
+    if (z > 1.46 && y < 1.85) c = coat.muzzle.slice();
+    if (y > 2.02) c = coat.mane.slice();                       /* ear tips */
+    if (y < 0.088) c = coat.paleHoof ? [0.340, 0.315, 0.275] : [0.048, 0.043, 0.038];
+    return c.map(function (q) { return q * (0.88 + 0.24 * f); });
+  }
+
   var KINDS = {
     deer: {
       cell: 0.019, soft: 0.030, bounds: [-0.24, -0.01, -0.72, 0.24, 1.36, 1.02], eye: [0.052, 1.185, 0.795, 0.016],
@@ -123,6 +170,38 @@
         return c.map(function (q) { return q * (0.6 + 0.8 * f); });
       },
       gait: { walk: 0.22, run: 0.6, lift: 0.03, bob: 0.003, graze: [0.05, 0.05], alert: -0.28 }, scales: true
+    },
+    /* Wild horse, about 1.6 m at the withers. The coat comes from the
+       variant; the mane is a row of flattened lumps along the crest. */
+    horse: {
+      cell: 0.031, soft: 0.038, bounds: [-0.36, -0.01, -1.10, 0.36, 2.20, 1.72], eye: [0.082, 1.94, 1.20, 0.020],
+      joints: [[0, 1.30, -0.58], [0, 1.30, 0.42], [0, 1.38, 0.66], [0, 1.90, 1.14], [0, 1.46, -0.86], [0, 1.02, -0.97]],
+      front: [[0.155, 1.16, 0.50], [0.155, 0.60, 0.52], [0.155, 0.04, 0.50]], hind: [[0.165, 1.20, -0.64], [0.165, 0.64, -0.80], [0.165, 0.04, -0.68]],
+      parts: function (s) {
+        var list = [
+          E(1, [0, 1.27, 0.30], [0.255, 0.335, 0.48]), E(1, [0, 1.24, -0.16], [0.275, 0.330, 0.50], { k: 0.14 }),
+          E(0, [0, 1.29, -0.60], [0.260, 0.345, 0.34], { k: 0.14 }), E(0, [0, 1.42, -0.72], [0.195, 0.215, 0.24], { k: 0.10 }),
+          E(1, [0, 1.23, 0.54], [0.225, 0.330, 0.27]), E(1, [0, 1.52, 0.38], [0.150, 0.175, 0.25], { k: 0.10 }),
+          C(2, [0, 1.32, 0.60], [0, 1.78, 1.04], 0.140, 0.092, { k: 0.13 }), C(2, [0, 1.48, 0.50], [0, 1.90, 0.98], 0.125, 0.082, { k: 0.13 }),
+          E(3, [0, 1.90, 1.14], [0.100, 0.135, 0.160], { k: 0.06 }), E(3, [0, 1.76, 1.16], [0.105, 0.110, 0.140], { k: 0.06 }),
+          C(3, [0, 1.86, 1.20], [0, 1.66, 1.56], 0.088, 0.058, { k: 0.06 }), E(3, [0, 1.63, 1.60], [0.064, 0.070, 0.085], { k: 0.03 }),
+          C(3, [0.055, 1.98, 1.02], [0.078, 2.14, 0.97], 0.033, 0.008, { side: true, k: 0.02, flat: 1.8 }),
+          E(3, [0, 1.99, 1.00], [0.052, 0.085, 0.085], { k: 0.03 }),
+          C(4, [0, 1.48, -0.84], [0, 1.00, -0.98], 0.070, 0.052, { k: 0.05 }), C(5, [0, 1.00, -0.98], [0, 0.42, -1.00], 0.052, 0.026, { k: 0.04 }),
+          E(6, [0.155, 1.00, 0.50], [0.090, 0.260, 0.165], { side: true, k: 0.08 }),
+          E(12, [0.165, 1.04, -0.62], [0.110, 0.300, 0.205], { side: true, k: 0.08 })
+        ];
+        for (var i = 0; i <= 8; i++) {
+          var t = i / 8;
+          list.push(E(2, [0, 1.62 + 0.40 * t, 0.40 + 0.56 * t], [0.033, 0.125 - 0.038 * t, 0.110], { k: 0.05 }));
+        }
+        return list.concat(
+          leg("front", s.front[0], s.front[1], s.front[2], [0.105, 0.050, 0.044, 0.032, 0.052, 0.042]),
+          leg("hind", s.hind[0], s.hind[1], s.hind[2], [0.155, 0.058, 0.047, 0.033, 0.052, 0.042]));
+      },
+      color: function (x, y, z, n, part, f) { return horseColor(COATS.bay, x, y, z, n, f); },
+      gait: { walk: 1.95, trot: 2.7, run: 5.4, lift: 0.17, bob: 0.028, graze: [1.55, -0.42], alert: -0.14, trotPhase: [0, 0.5, 0.5, 0] },
+      fur: 0.7, coats: COATS
     }
   };
 
@@ -388,9 +467,27 @@
     }
     return {
       build: function (kind) { return built[kind] || (built[kind] = KINDS[kind] ? quadruped(kind) : lofted(kind)); },
-      /** variant: { size, male, tint } */
+      /** One sculpted body in every coat: clone and recolour the vertices. */
+      coatGeometry: function (b, coatName) {
+        b.coatGeometries = b.coatGeometries || {};
+        if (b.coatGeometries[coatName]) return b.coatGeometries[coatName];
+        var coat = b.spec.coats[coatName] || COATS.bay, g = b.geometry.clone();
+        var pos = g.attributes.position, nor = g.attributes.normal, col = g.attributes.color;
+        for (var i = 0; i < pos.count; i++) {
+          var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          var f = 0.5 + 0.17 * Math.sin(x * 61 + Math.sin(z * 23) * 2) + 0.17 * Math.sin(z * 47 + y * 71) + 0.16 * Math.sin(y * 113 - z * 31 + x * 90);
+          var c = horseColor(coat, x, y, z, [nor.getX(i), nor.getY(i), nor.getZ(i)], f);
+          var ao = 0.80 + 0.20 * smooth(-0.85, 0.25, nor.getY(i));
+          col.setXYZ(i, c[0] * ao, c[1] * ao, c[2] * ao);
+        }
+        col.needsUpdate = true;
+        return b.coatGeometries[coatName] = g;
+      },
+      /** variant: { size, male, tint, coat } */
       make: function (kind, variant) {
-        var b = this.build(kind), root = new THREE.Group(), body = new THREE.Group(), bones = makeBones(THREE, b.layout), mesh = new THREE.SkinnedMesh(b.geometry, b.material);
+        var b = this.build(kind), root = new THREE.Group(), body = new THREE.Group(), bones = makeBones(THREE, b.layout);
+        var geometry = b.spec && b.spec.coats && variant.coat ? this.coatGeometry(b, variant.coat) : b.geometry;
+        var mesh = new THREE.SkinnedMesh(geometry, b.material);
         mesh.add(bones[0]); mesh.bind(new THREE.Skeleton(bones));
         mesh.castShadow = true; mesh.receiveShadow = !low;
         /* Room for every pose, so that nothing vanishes at the edge of the picture. */
@@ -407,5 +504,5 @@
     };
   }
 
-  InselAdventure.AnimalModels = { create: create, KINDS: KINDS };
+  InselAdventure.AnimalModels = { create: create, KINDS: KINDS, COATS: COAT_NAMES };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -104,6 +104,10 @@
       $("rendererNote").textContent = !InselAdventure.WebGpu.possible ? "WebGPU geht in diesem Browser oder auf diesem Gerät nicht."
         : "WebGPU ist neu und noch im Test. Beim Umschalten wird gespeichert und das Spiel neu geladen." +
           (game.session && game.session.mp && game.session.mp.role === "host" ? " Dein Raum wird dabei geschlossen." : "");
+      document.querySelectorAll("#debugRow .qualityBtn").forEach(function (btn) {
+        btn.setAttribute("aria-pressed",
+          (btn.getAttribute("data-debug") === "on") === !!gameSettings.debug ? "true" : "false");
+      });
       var list = $("keyBindList");
       list.textContent = "";
       var group = null;
@@ -163,6 +167,16 @@
       renderSettings();
       game.hud.toast("Grafikqualität: " + QUALITY_LABELS[choice] +
         (choice === "auto" ? " (gerade " + QUALITY_LABELS[atmosphere.quality] + ")" : "") + ".");
+    }
+    /** The debug mode: test teleports and mouse coordinates on the map. */
+    function applyDebug(on) {
+      gameSettings.debug = on;
+      saveSettings();
+      renderSettings();
+      if (game.minimap) game.minimap.refreshMapNotes();
+      game.hud.toast(on
+        ? "Debug-Modus an: Auf der Karte siehst du jetzt „Ort“, „Zum Kreuz“ und die Koordinaten an der Maus; F12 springt zum Kreuz."
+        : "Debug-Modus aus: „Ort“, „Zum Kreuz“ und die Koordinaten sind wieder versteckt, F12 gehört dem Browser.");
     }
     /** The other renderer needs a fresh page: save, load again and go on at the same spot. */
     function switchRenderer(choice) {
@@ -248,6 +262,9 @@
     });
     document.querySelectorAll("#rendererRow .qualityBtn").forEach(function (btn) {
       btn.addEventListener("click", function () { switchRenderer(btn.getAttribute("data-renderer")); });
+    });
+    document.querySelectorAll("#debugRow .qualityBtn").forEach(function (btn) {
+      btn.addEventListener("click", function () { applyDebug(btn.getAttribute("data-debug") === "on"); });
     });
     $("btnKeysReset").addEventListener("click", function () {
       gameSettings.bindings = InselAdventure.GameSettings.defaults();

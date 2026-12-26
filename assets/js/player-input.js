@@ -9,7 +9,7 @@
 
   function create(game) {
     var {
-      holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
+      holdState, holdPress, holdRelease, armHold, clamp, camera, renderer, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility, refreshLocalGround, player, setInputMode, places, S, parts,
       TOOLS, TOOL_ORDER, initAudio, noiseBurst, sfx, toggleHelp, captureBinding, toggleSettings, toggleInventory, toggleLogbook,
       costText, inDeepWater, equipTool, toast, openBuildTab, pickBuildEntry, runBuildEntry, stopPlacing, takeTool, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, teleportToWaypoint, teleportTo,
       refreshHUD, bowAim, bowDrawing, cancelBowDraw,
@@ -27,11 +27,12 @@
         if (!e.repeat) captureBinding(e.code);
         return;
       }
-      /* F12, for testing: straight to the red cross on the map. The
-         browser's own F12 never fires, and no cross means nothing
-         happens. From the open map it works - that is where the cross
-         was just set - behind any other dialog it does not. */
-      if (e.code === "F12") {
+      /* F12, for testing: straight to the red cross on the map - but
+         only in the debug mode from the settings. Without it the key
+         stays the browser's own. No cross means nothing happens. From
+         the open map it works - that is where the cross was just set -
+         behind any other dialog it does not. */
+      if (e.code === "F12" && gameSettings.debug) {
         e.preventDefault();
         if (e.repeat || S.mode !== "playing" || game.siting) return;
         var f12Tag = e.target && e.target.tagName;
@@ -510,14 +511,17 @@
     });
     $("btnMapIn").addEventListener("click", function (e) { e.stopPropagation(); zoomMap(1.6); });
     $("btnMapOut").addEventListener("click", function (e) { e.stopPropagation(); zoomMap(1 / 1.6); });
-    /* Same test teleport as F12, for fingers: straight to the red cross. */
+    /* Same test teleport as F12, for fingers: straight to the red cross.
+       Both only exist in the debug mode; the buttons hide without it,
+       and the handlers refuse as well. */
     $("btnWaypointGo").addEventListener("click", function (e) {
       e.stopPropagation();
-      teleportToWaypoint();
+      if (gameSettings.debug) teleportToWaypoint();
     });
     /* Any place by its numbers. */
     $("mapJump").addEventListener("submit", function (e) {
       e.preventDefault();
+      if (!gameSettings.debug) return;
       var place = InselAdventure.MapRules.parsePlace($("mapPlace").value);
       if (!place) { toast("Schreib zwei Zahlen, zum Beispiel 979 / −183."); return; }
       $("mapPlace").blur();   // the keys belong to the game again

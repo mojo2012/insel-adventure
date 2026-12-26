@@ -62,7 +62,7 @@
   function create(game) {
     var {
       clamp, D, LAKES, RIVERS, SPAWN, treeRegistry, groundH, riverCourses, softGround, SIGHTS, S, workshops, parts,
-      closeOtherDialogs, dialogsChanged, toast
+      closeOtherDialogs, dialogsChanged, toast, gameSettings
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -122,6 +122,11 @@
       return list;
     }
     function mapExpanded() { return $("minimap").classList.contains("expanded"); }
+    /* The test helpers on the map - jumping to the cross or to typed
+       numbers, and the coordinates at the mouse - live in the debug
+       mode from the settings and stay hidden without it. */
+    function debugOn() { return !!(gameSettings && gameSettings.debug); }
+    function hideMapCoords() { var el = $("mapCoords"); if (el) el.hidden = true; }
     /** Size the canvas backing store to its CSS size x devicePixelRatio. */
     function fitMapCanvas() {
       var cv = $("mapCanvas"), dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -209,7 +214,9 @@
       $("mapGoal").textContent = S.waypoint ? "Rotes Kreuz: mein Ziel, noch " + Math.round(InselAdventure.MapRules.distance({ x: S.px, z: S.pz }, S.waypoint)) + " Meter" : "";
       $("mapLabel").textContent = mapHint();
       $("btnWaypointClear").hidden = !S.waypoint;
-      $("btnWaypointGo").hidden = !S.waypoint;
+      $("btnWaypointGo").hidden = !S.waypoint || !debugOn();
+      $("mapJump").hidden = !debugOn();
+      if (!debugOn()) hideMapCoords();
       $("mapPlace").placeholder = InselAdventure.MapRules.placeText({ x: S.px, z: S.pz });
     }
     function toggleMap(force) {
@@ -221,7 +228,7 @@
       el.setAttribute("aria-label", open
         ? "Inselkarte: klicken setzt einen Wegpunkt, M oder ✕ schließt"
         : "Inselkarte vergrößern");
-      if (open) { showMapSection(mapFit); refreshMapNotes(); } else $("mapLabel").textContent = "M";
+      if (open) { showMapSection(mapFit); refreshMapNotes(); } else { $("mapLabel").textContent = "M"; hideMapCoords(); }
       dialogsChanged();
       drawMinimap();
     }
@@ -322,7 +329,24 @@
       if (e.pointerType === "touch" || e.buttons) return;
       if (S.mode === "playing") showMarkTip(e.clientX, e.clientY);
     });
-    $("mapCanvas").addEventListener("pointerleave", function () { InselAdventure.Tips.hide(); });
+    $("mapCanvas").addEventListener("pointerleave", function () { InselAdventure.Tips.hide(); hideMapCoords(); });
+    /* In the debug mode the numbers of the place under the mouse ride
+       along beside the pointer, in the same writing the "Ort" field
+       takes, so a spot can be read off and typed back in. */
+    $("mapCanvas").addEventListener("pointermove", function (e) {
+      var el = $("mapCoords");
+      if (!el || e.pointerType === "touch" || e.buttons || !debugOn() || !mapExpanded() || !mapView) { hideMapCoords(); return; }
+      var rect = this.getBoundingClientRect(), box = $("minimap").getBoundingClientRect();
+      var x = e.clientX - rect.left, y = e.clientY - rect.top;
+      if (x < 0 || y < 0 || x > rect.width || y > rect.height) { hideMapCoords(); return; }
+      el.textContent = InselAdventure.MapRules.placeText(mapView.worldAt(x, y));
+      el.hidden = false;
+      var mx = e.clientX - box.left, my = e.clientY - box.top;
+      el.style.left = mx + "px";
+      el.style.top = my + "px";
+      el.style.transform = "translate(" + (mx > box.width - 170 ? "calc(-100% - 14px)" : "14px") + ", " +
+        (my > box.height - 70 ? "calc(-100% - 14px)" : "14px") + ")";
+    });
     swallowMapClick = InselAdventure.Tips.longPress($("mapCanvas"), function (e) {
       if (S.mode === "playing") showMarkTip(e.clientX, e.clientY);
     });
@@ -357,7 +381,7 @@
     }
 
     return {
-      MAP_RANGE, mapExpanded, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, get mapDragged() { return mapDragged; }, set mapDragged(value) { mapDragged = value; }, putStyle, updateWaypointHud
+      MAP_RANGE, mapExpanded, drawMinimap, toggleMap, zoomMap, setWaypoint, mapClick, refreshMapNotes, get mapDragged() { return mapDragged; }, set mapDragged(value) { mapDragged = value; }, putStyle, updateWaypointHud
     };
   }
 

@@ -1,5 +1,6 @@
 /**
- * Insel Adventure - player settings: graphics quality and key bindings.
+ * Insel Adventure - player settings: graphics quality, key bindings and
+ * the debug mode that unlocks the test teleports on the map.
  *
  * Pure rules, free of DOM and storage: game-app.js loads and persists the
  * plain object this module normalises. Bindings use KeyboardEvent.code
@@ -83,6 +84,8 @@
     return {
       quality: QUALITIES.indexOf(source.quality) >= 0 ? source.quality : "auto",
       renderer: source.renderer === "webgpu" ? "webgpu" : "webgl",
+      /* Only an explicit true turns the test teleports on. */
+      debug: source.debug === true,
       bindings: bindings
     };
   }
