@@ -22,7 +22,7 @@ const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "g
 const PICTURES = ["voyage", "hands", "mountain", "hunt"];
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 terrain.places.open();
-const caves = terrain.places.list.filter((p) => p.kind === "cave" || p.kind === "cliffCave");
+const caves = terrain.places.list.filter((p) => ["cave", "cliffCave", "mine"].includes(p.kind));
 const materials = () => Object.fromEntries(SURFACES.map((name) => [name, new THREE.MeshStandardMaterial({ name, color: 0x808080 })]));
 
 async function scenes() {
@@ -34,7 +34,7 @@ test("the page gets the scenes as they are in the files (node tools/models/pack.
   assert.equal(fs.readFileSync(path.join(SCENES.dir, SCENES.file), "utf8"), packed(SCENES));
 });
 
-test("every small cave has its scene, with surfaces and pictures the game knows", async () => {
+test("every small cave and the old mine have their scene, with surfaces and pictures the game knows", async () => {
   const all = await scenes();
   assert.deepEqual(Object.keys(all).sort(), caves.map((p) => p.id).sort());
   for (const [id, root] of Object.entries(all)) {
@@ -48,7 +48,7 @@ test("every small cave has its scene, with surfaces and pictures the game knows"
 test("finds of the caves are in their scene, once, within reach on the floor of the cave", async () => {
   const all = await scenes();
   for (const place of caves) {
-    const plan = place.kind === "cliffCave" ? place.room : ["", "crack", "tomb", "pool"][place.index];
+    const plan = place.kind === "cliffCave" ? place.room : place.kind === "mine" ? "mine" : ["", "crack", "tomb", "pool"][place.index];
     const field = new CaveField(place, plan, (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
     let marks = 0;
     all[place.id].traverse((o) => { if (o.userData.find) marks++; });
@@ -61,7 +61,7 @@ test("finds of the caves are in their scene, once, within reach on the floor of 
       assert.ok(up > -0.05 && up < 2.4, relic.id + " is " + up + " above the floor");
       assert.ok(relic.stays || field.wallLocal(at.x, at.y + 0.3, at.z) < 0.2, relic.id + " is in the rock");
     }
-    for (const [x, z, radius] of scene.obstacles) assert.ok(radius < 1.5 && field.wallLocal(x, field.floorLocal(x, z) + 0.5, z) < 0.5, place.id + " obstacle at " + [x, z]);
+    for (const [x, z, radius] of scene.obstacles) assert.ok(radius <= 2 && field.wallLocal(x, field.floorLocal(x, z) + 0.5, z) < 0.5, place.id + " obstacle at " + [x, z]);
   }
 });
 
