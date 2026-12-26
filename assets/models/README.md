@@ -7,7 +7,9 @@ buildings, and in folders:
 |---|---|---|
 | `tools` | What is held, thrown or cast. The grip is at the origin, the handle along y, the edge towards +z | one mesh |
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
-| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `branch`, the wood of the piles, along x | the same |
+| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `branch`, the wood of the piles, along x | the same |
+| `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered, `-far` the simpler one for the distance | the same |
+| `animals` | Small animals looking along +z: fish 1 m long, crab, shells and starfish about 1 m wide, the game makes them small | one shape; crab and butterfly by their parts |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
 | `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
@@ -39,6 +41,9 @@ Properties: `twigs` of a crown, three numbers for each spot where fruit can hang
 outline once more in numbers: what is felled, climbed or stands far away is made from
 them. Change them along with the shape; a test compares both.
 
+Plants with the surface `leaves` lie on the sheet of photographed leaves and blossoms
+(`assets/js/photo-scans.js`); keep their texture coordinates.
+
 ## Names the game knows
 
 | Part | Meaning |
@@ -55,6 +60,9 @@ them. Change them along with the shape; a test compares both.
 | `ramp` | Hut, house: is turned down to the ground about its origin, the sill, and stretched along z |
 | `roof` | Hut, house: fades while one is inside |
 | `stake`, `rope`, `buoy` | Fish trap: the first two are stretched along y up to the water, the buoy floats on it |
+| `wing-left`, `wing-right` | Butterfly: beat, and get their colours from the game |
+| `claw-left`, `leg-left-1` ... | Crab: turn about their own origin |
+| shape key `leap` | Frog: stretched out in the leap |
 | `catch1` to `catch4` | Fish trap: there once so much is caught |
 | `lamp` | Lighthouse: brighter at night |
 | `flame`, `light` | Torch: where the flame is. Lamp: what glows |
@@ -78,6 +86,7 @@ Otherwise one mesh per material and moving part draws fastest.
 Tools and food have plain colours, painted corners (`COLOR_0`) count too. A material
 with the property `tint` (`#d92323`) shows an example: every fruit gets a colour of its
 own from `fruit-trees.js`, what is painted lighter or darker than the example stays so.
+Colours in a file end at 1; the property `bright` makes them that many times as bright.
 Lines (bowstring, net) are edges without faces; tick *Loose Edges* when exporting them.
 Finds, props and the pieces of a base use the surfaces of `assets/scenes`; a base knows `wood`,
 `thatch`, `stone` and `clay`. Roofs, gables, posts and steps are no files: their shape

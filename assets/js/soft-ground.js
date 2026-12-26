@@ -9,7 +9,7 @@
  *   Jumping follows the same hold as walking: the slower the ground lets
  *   one walk, the weaker the jump, and deep in the bog the feet are stuck
  *   and do not leave the ground at all.
- * - PLANTS are the ground plants of the wet kinds (geometry: undergrowth.js).
+ * - PLANTS are the ground plants of the wet kinds (shapes: assets/models/plants).
  *
  * No DOM, no Three.js, no random numbers: nothing else on the island moves.
  */

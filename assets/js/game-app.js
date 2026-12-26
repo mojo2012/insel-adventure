@@ -380,7 +380,7 @@ var birds = [];
 })();
 var instancing = IA.Instancing.create(THREE, {
   clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, get softwareRenderer() { return softwareRenderer; },
-  atmosphere, photoScans, nature, updateGroundTiles: ground.updateGroundTiles, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
+  atmosphere, photoScans, nature, models, updateGroundTiles: ground.updateGroundTiles, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
   get forest() { return forest; }, get fading() { return fading; }
 });
 var forest = IA.ForestStreaming.create(THREE, {
@@ -420,7 +420,7 @@ var meadow = IA.Meadow.create(THREE, {
   clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
   waterLevelAt, waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() { return softwareRenderer; }, atmosphere,
   siteTaken: ground.siteTaken, get groundColors() { return ground.groundColors; }, get groundAttrs() { return ground.groundAttrs; },
-  leafSheet: instancing.leafSheet, sheetMaterial: instancing.sheetMaterial, _dummy: instancing._dummy, _tmpColor: instancing._tmpColor,
+  models, sheetMaterial: instancing.sheetMaterial, _dummy: instancing._dummy, _tmpColor: instancing._tmpColor,
   trailDist: stones.trailDist, meadowRng: fading.meadowRng, windTime: fading.windTime, addWind: fading.addWind, get sights() { return sights; },
   get forage() { return forage; }, get resources() { return resources; }, rockNear, get riverside() { return riverside; },
   get shore() { return shore; }, get cliffs() { return cliffs; }, get places() { return places; }, get oldPaths() { return oldPaths; },
@@ -430,7 +430,7 @@ var meadow = IA.Meadow.create(THREE, {
   get fields() { return fields; }
 });
 var butterflyLife = IA.ButterflyMeadows.create(THREE, {
-  clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene,
+  clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, models,
   meadowRng: fading.meadowRng, plantCanvas: meadow.plantCanvas, finishPlantTex: meadow.finishPlantTex, get S() { return S; }, isNight
 });
 
@@ -474,6 +474,7 @@ function refreshToolVisibility() {
    Created before the resource nodes; it streams around the player. */
 var seaLife = IA.SeaLife.create(THREE, {
   scene: scene,
+  models: models,
   groundH: groundH,
   waterLevelAt: waterLevelAt,
   /* Animals and shells keep out of the rocks. */
@@ -488,7 +489,7 @@ var seaLife = IA.SeaLife.create(THREE, {
 });
 /* Water lilies and frogs on calm fresh water (pond-life.js). */
 var pondLife = IA.PondLife.create(THREE, {
-  scene: scene, leafSheet: instancing.leafSheet,
+  scene: scene, models: models, leafSheet: instancing.leafSheet,
   software: softwareRenderer,
   world: {
     levelAt: waterLevelAt, depthAt: waterDepthAt, groundAt: groundH,
@@ -509,6 +510,7 @@ var pondLife = IA.PondLife.create(THREE, {
 /* Pickable mushrooms (dense forest only) and flower clumps. */
 var forage = IA.Forage.create(THREE, {
   scene: scene,
+  models: models,
   groundH: groundH,
   forestMaskAt: function (x, z) { return sights.lava.plan.bare(x, z) ? 0 : terrain.forestMaskAt(x, z); },
   flowerHabitatAt: function (x, z) { return sights.lava.plan.bare(x, z) ? 0 : butterflyLife.flowerHabitatAt(x, z); },
@@ -1149,7 +1151,7 @@ function updateBursts(dt) {
 var felling = IA.FelledTrees.create(THREE, {
   cutWoodTexture: riverside.cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera,
   get softwareRenderer() { return softwareRenderer; }, tire, photoScans, nature, siteTaken: ground.siteTaken, treeTex: shapes.treeTex,
-  smoothNormals: shapes.smoothNormals, TRUNK_SHAPES: shapes.TRUNK_SHAPES, stumpPiece: shapes.stumpPiece, trunkBend: shapes.trunkBend, trunkPiece: shapes.trunkPiece,
+  models, TRUNK_SHAPES: shapes.TRUNK_SHAPES, stumpPiece: shapes.stumpPiece, trunkBend: shapes.trunkBend, trunkPiece: shapes.trunkPiece,
   trunkRadius: shapes.trunkRadius, get PARTS() { return instancing.PARTS; }, isBirch: instancing.isBirch, hammerRockGrid: instancing.hammerRockGrid,
   updateHammerRock: instancing.updateHammerRock, writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid,
   rockWithin: instancing.rockWithin, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid,
@@ -1163,7 +1165,7 @@ var felling = IA.FelledTrees.create(THREE, {
   get weatherView() { return sky.weatherView; }, get shakingBoulders() { return motion.shakingBoulders; }, get climbing() { return climbing; }
 });
 var fields = IA.FieldWork.create(THREE, {
-  lava: sights.lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, tire, photoScans, groundTex: ground.groundTex,
+  lava: sights.lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex: ground.groundTex,
   siteTaken: ground.siteTaken, writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, reedBeds: planting.reedBeds,
   addWind: fading.addWind, sampleGround: meadow.sampleGround, tallGrassAt: meadow.tallGrassAt, tallGrass: meadow.tallGrass,
   grassClearings: meadow.grassClearings, tallGrassView: meadow.tallGrassView, raisedFloorAt: riverside.raisedFloorAt, softGround: shore.softGround,

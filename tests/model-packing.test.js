@@ -6,7 +6,7 @@ const path = require("node:path");
 const { pack, unpack } = require("../assets/js/model-packing.js");
 const { names, MODELS, SCENES } = require("../tools/models/pack.js");
 
-const WIDTH = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }, ITEMS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+const WIDTH = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }, ITEMS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
 /** The document of a .glb file and the numbers of its accessors. */
 function open(file) {
@@ -30,7 +30,16 @@ for (const set of [MODELS, SCENES]) for (const file of names(set).map((name) => 
     assert.equal(typeof packed, "object");
     const was = open(bytes), is = open(new Uint8Array(unpack(packed)));
     assert.equal(is.json.nodes.length, was.json.nodes.length);
-    const shapes = new Map(), wide = { NORMAL: 0.005, COLOR_0: 0.0021 };
+    const shapes = new Map(), wide = { NORMAL: 0.005, COLOR_0: 0.0021, WEIGHTS_0: 0.0021, REST: 0 };
+    const same = (from, to, name) => {
+      const a = was.numbers[from], b = is.numbers[to], most = name in wide ? wide[name] : name.startsWith("_COLOR_") ? wide.COLOR_0 : name === "POSITION" ? 0.001 : 0.0005;
+      assert.equal(b.length, a.length);
+      assert.ok(furthest(a, b) <= most, name + " is off by " + furthest(a, b));
+    };
+    (was.json.skins || []).forEach((skin, i) => {
+      assert.deepEqual(is.json.skins[i].joints, skin.joints);
+      same(skin.inverseBindMatrices, is.json.skins[i].inverseBindMatrices, "REST");
+    });
     was.json.nodes.forEach((node, i) => {
       const now = is.json.nodes[i];
       assert.deepEqual([now.name, now.children], [node.name, node.children]);
@@ -46,11 +55,8 @@ for (const set of [MODELS, SCENES]) for (const file of names(set).map((name) => 
       assert.equal(is.json.materials[now.material].name, was.json.materials[p.material].name);
       assert.deepEqual(is.numbers[now.indices], was.numbers[p.indices]);
       assert.deepEqual(Object.keys(now.attributes), Object.keys(p.attributes));
-      for (const [name, at] of Object.entries(p.attributes)) {
-        const a = was.numbers[at], b = is.numbers[now.attributes[name]];
-        assert.equal(b.length, a.length);
-        assert.ok(furthest(a, b) < (wide[name] || (name === "POSITION" ? 0.001 : 0.0005)), name + " is off by " + furthest(a, b));
-      }
+      for (const [name, at] of Object.entries(p.attributes)) same(at, now.attributes[name], name);
+      (p.targets || []).forEach((target, m) => same(target.POSITION, now.targets[m].POSITION, "POSITION"));
     });
   });
 }

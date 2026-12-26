@@ -10,7 +10,7 @@
 
   function create(THREE, game) {
     var {
-      cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, smoothNormals, TRUNK_SHAPES, stumpPiece,
+      cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, models, TRUNK_SHAPES, stumpPiece,
       trunkBend, trunkPiece, trunkRadius, isBirch, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
       treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding,
       noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
@@ -59,7 +59,7 @@
         var seg = deadwoodSegments(log);
         return seg.total ? seg.left / seg.total : 0;
       },
-      bark: nature.bark, palmBark: nature.palmBark, smooth: smoothNormals,
+      bark: nature.bark, palmBark: nature.palmBark, models: models,
       leaf: { geometry: game.PARTS.canopy.geo, material: nature.leafMaterial() },
       frond: { geometry: game.PARTS.frond.geo, material: nature.frondMaterial() },
       chunks: function () { return forestStreamer.chunks; }, size: forestStreamer.chunkSize,

@@ -1142,7 +1142,9 @@ Three.js dependency and can be tested in Node.
   boot, sculpted rocks, and the bark, foliage and procedural PBR-style rock
   textures (mineral albedo/height plus moss/lichen/slope masks); cliffs and
   all built stone use the same triplanar rock shader, driven by an
-  island environment map baked in `game-app.js`
+  island environment map baked in `game-app.js`.
+  Trees blend per pixel between their near, mid and far models (`TREE_LOD_RANGES`), so no
+  tree switches at once
 - `assets/js/wreck-model.js` — `WreckModel`: where one bumps into the stranded
   boats and stands in them (they are drawn from `assets/scenes/wreck1.glb`), and
   the builder of beams and poles for what is still drawn by code
@@ -1176,12 +1178,6 @@ Three.js dependency and can be tested in Node.
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
-- `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
-  broad-leaved plants, saplings, eelgrass, kelp, pondweed, bog and marsh plants,
-  the five mushroom varieties and fallen twigs as small vertex-colored
-  geometry; `meadow.js`
-  scatters them around the player. Trees blend per pixel between their near,
-  mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/ledge-pull.js` — `LedgePull`: finds the edge of a ledge in front of
   somebody who jumps and moves the body over it, also for climbers who reach
   the edge of their wall (no DOM, no Three.js)

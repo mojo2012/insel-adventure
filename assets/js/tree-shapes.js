@@ -184,7 +184,7 @@
     ["coconut", "berry"].concat(InselAdventure.FruitTrees.NAMES).forEach(function (kind) { treeGeo[kind] = models.shape("food/" + kind); });
 
     return {
-      treeTex, smoothNormals, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo
+      treeTex, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo
     };
   }
 

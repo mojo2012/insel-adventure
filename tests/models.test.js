@@ -112,6 +112,33 @@ test("fruit is white where the tree gives it a colour", async () => {
   assert.ok(colors("cherry").every((c) => c[1] < 0.5), "is red by itself");
 });
 
+test("there is a file for every plant that is sown or picked, with leaves on the sheet of photographs", async () => {
+  const models = await store(), source = (file) => fs.readFileSync(path.join(__dirname, "../assets/js", file), "utf8");
+  const wanted = new Set(["reed", "reed-far", "lily-pad", "water-lily", "wheat"]);
+  for (const found of source("meadow.js").matchAll(/kind: "(\w+)"/g)) wanted.add(found[1]);
+  for (const found of source("soft-ground.js").matchAll(/ plant\("(\w+)"/g)) wanted.add(found[1]);
+  for (const found of source("forage.js").matchAll(/model: "([\w-]+)"/g)) wanted.add(found[1]);
+  assert.ok(wanted.size > 30);
+  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("plants/")), [...wanted].map((name) => "plants/" + name).sort());
+  for (const name of wanted) {
+    const plant = models.shape("plants/" + name), uv = plant.attributes.uv.array;
+    assert.ok(plant.attributes.position.array.every(Number.isFinite), name);
+    if (plant.userData.surface !== "leaves") continue;
+    assert.ok(uv.every((v) => v >= 0 && v <= 1), name + " lies beside the sheet");
+    assert.ok(Math.max(...uv) > 0, name + " is not on the sheet");
+  }
+});
+
+test("small animals have the parts that move", async () => {
+  const models = await store();
+  const legs = ["left", "right"].flatMap((side) => [1, 2, 3, 4].map((i) => "leg-" + side + "-" + i));
+  for (const part of ["body", "claw-left", "claw-right", ...legs]) assert.ok(models.file("animals/crab").getObjectByName(part), "crab: " + part);
+  for (const part of ["body", "wing-left", "wing-right"]) assert.ok(models.file("animals/butterfly").getObjectByName(part), "butterfly: " + part);
+  const frog = models.shape("animals/frog"), leap = frog.morphAttributes.position[0];
+  assert.equal(leap.count, frog.attributes.position.count);
+  assert.ok(Math.max(...leap.array) > 0.1, "the frog stretches out when it leaps");
+});
+
 test("only the foot of a model on a slope reaches down, and each has its own", async () => {
   const models = await store(), flat = models.make("chest", 0), slope = models.make("chest", 0.5);
   const low = (o) => new THREE.Box3().setFromObject(o).min.y, high = (o) => new THREE.Box3().setFromObject(o).max.y;

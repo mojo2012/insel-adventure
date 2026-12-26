@@ -7,12 +7,13 @@
  *   json   the document of the file, numbers cut to six digits. An accessor
  *          with like holds the same numbers as that other accessor.
  *   data   base64 of the numbers of all accessors, one after the other:
- *          directions in 8 bits, corners of triangles in 16, all else in 16
- *          (paint in 8) between min and max of the accessor. Corners and texture coordinates
+ *          directions and numbers of bones in 8 bits, corners of triangles in 16, all else
+ *          in 16 (paint and weights of bones in 8) between min and max of the accessor, the
+ *          rest pose of bones as it is. Corners and texture coordinates
  *          as the step from the one before, and every accessor begins on a full
  *          group of base64: both let the server squeeze equal pieces better.
  *
- * A file with more than plain shapes (pictures, bones, ...) is packed whole, as
+ * A file with more than shapes and bones (pictures, animations, ...) is packed whole, as
  * a base64 string. No DOM, no Three.js.
  */
 (function (global) {
@@ -20,7 +21,7 @@
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-  var FLOAT = 5126, SHORT = 5123, WIDTH = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }, ITEMS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+  var FLOAT = 5126, SHORT = 5123, WIDTH = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }, ITEMS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
 
   function bytesOf(text) {
     var raw = global.atob(text), bytes = new Uint8Array(raw.length);
@@ -64,22 +65,24 @@
     (json.meshes || []).forEach(function (mesh) {
       mesh.primitives.forEach(function (p) {
         Object.keys(p.attributes).forEach(function (name) { use[p.attributes[name]] = name; });
+        (p.targets || []).forEach(function (target) { Object.keys(target).forEach(function (name) { use[target[name]] = "MORPH_" + name; }); });
         if (p.indices != null) use[p.indices] = "INDEX";
       });
     });
+    (json.skins || []).forEach(function (skin) { if (skin.inverseBindMatrices != null) use[skin.inverseBindMatrices] = "REST"; });
     return use;
   }
   /** How the numbers of an accessor are kept: bytes each, and whether as steps. */
   function way(use) {
-    var bytes = use === "NORMAL" || use === "COLOR_0" ? 1 : 2;
-    return { bytes: bytes, top: bytes === 1 ? 255 : 65535, steps: use === "INDEX" || use === "TEXCOORD_0" };
+    var bytes = use === "REST" ? 4 : /^(NORMAL|JOINTS_0|WEIGHTS_0|COLOR_0|_COLOR_.*)$/.test(use) ? 1 : 2;
+    return { bytes: bytes, top: bytes === 1 ? 255 : 65535, steps: use === "INDEX" || use === "TEXCOORD_0", whole: use === "INDEX" || use === "JOINTS_0" };
   }
 
   function plain(json, use) {
-    return !json.images && !json.skins && !json.animations && !json.extensionsRequired && (json.buffers || []).length === 1 &&
-      json.meshes.every(function (mesh) { return mesh.primitives.every(function (p) { return !p.targets && !p.extensions; }); }) &&
+    return !json.images && !json.animations && !json.extensionsRequired && (json.buffers || []).length === 1 &&
+      json.meshes.every(function (mesh) { return mesh.primitives.every(function (p) { return !p.extensions; }); }) &&
       json.accessors.every(function (a, i) {
-        return use[i] && a.bufferView != null && !a.sparse && ITEMS[a.type] && (use[i] === "INDEX" ? a.componentType !== FLOAT : a.componentType === FLOAT);
+        return use[i] && a.bufferView != null && !a.sparse && ITEMS[a.type] && way(use[i]).whole === (a.componentType !== FLOAT);
       });
   }
   function short(key, value) {
@@ -102,9 +105,10 @@
         var at = start + Math.floor(n / items) * stride + n % items * width;
         numbers.push(width === 1 ? view.getUint8(at) : a.componentType === SHORT ? view.getUint16(at, true) : a.componentType === FLOAT ? view.getFloat32(at, true) : view.getUint32(at, true));
       }
-      var made = { componentType: use[i] === "INDEX" ? SHORT : FLOAT, count: a.count, type: a.type };
-      if (use[i] === "NORMAL") numbers = numbers.map(function (v) { return Math.round(v * 127) & 255; });
-      else if (use[i] !== "INDEX") {
+      var made = { componentType: kept.whole ? SHORT : FLOAT, count: a.count, type: a.type };
+      if (use[i] === "REST") numbers = Array.from(new Uint8Array(new Float32Array(numbers).buffer));
+      else if (use[i] === "NORMAL") numbers = numbers.map(function (v) { return Math.round(v * 127) & 255; });
+      else if (!kept.whole) {
         made.min = []; made.max = [];
         for (var c = 0; c < items; c++) {
           var low = Infinity, high = -Infinity;
@@ -140,10 +144,11 @@
       var items = ITEMS[a.type], count = a.count * items, kept = way(use[i]), last = [0, 0, 0, 0];
       if (a.like == null) { starts[i] = next; next += Math.ceil(count * kept.bytes / 3) * 3; } else starts[i] = starts[a.like];
       var out = new (a.componentType === FLOAT ? Float32Array : Uint16Array)(body, places[i], count);
-      for (var n = 0, at = starts[i]; n < count; n++, at += kept.bytes) {
+      if (use[i] === "REST") new Uint8Array(body, places[i], count * 4).set(data.subarray(starts[i], starts[i] + count * 4));
+      else       for (var n = 0, at = starts[i]; n < count; n++, at += kept.bytes) {
         var c = n % items, v = kept.bytes === 2 ? data[at] | data[at + 1] << 8 : data[at];
         if (kept.steps) v = last[c] = last[c] + v & 65535;
-        out[n] = use[i] === "INDEX" ? v : use[i] === "NORMAL" ? (v > 127 ? v - 256 : v) / 127 : a.min[c] + v / kept.top * (a.max[c] - a.min[c]);
+        out[n] = kept.whole ? v : use[i] === "NORMAL" ? (v > 127 ? v - 256 : v) / 127 : a.min[c] + v / kept.top * (a.max[c] - a.min[c]);
       }
       var made = Object.assign({ bufferView: 0, byteOffset: places[i] }, a);
       delete made.like;

@@ -55,20 +55,6 @@ test("grain runs along the longer side of a plank", () => {
   assert.ok(Math.abs(uv[2] - uv[0] - 2) < 1e-6 && Math.abs(uv[5] - uv[3] - 0.5) < 1e-6);
 });
 
-test("flowers use the photographs when there are some and are painted otherwise", () => {
-  const loaded = require("../assets/three.min.js"), THREE = loaded.Color ? loaded : globalThis.THREE;
-  for (const file of ["core", "mesh-tools", "nature-models"]) require("../assets/js/" + file + ".js");
-  require("../assets/js/undergrowth.js");
-  const Undergrowth = globalThis.InselAdventure.Undergrowth;
-  for (const kind of ["daisy", "poppy", "cornflower", "buttercup", "lavender", "clover", "dandelion", "marigold"]) {
-    const painted = Undergrowth.geometry(THREE, kind), photo = Undergrowth.geometry(THREE, kind, PhotoScans.leafUv);
-    assert.equal(painted.attributes.uv, undefined, kind);
-    assert.equal(photo.attributes.uv.count, photo.attributes.position.count, kind);
-    assert.ok([...photo.attributes.uv.array, ...photo.attributes.position.array].every(Number.isFinite), kind);
-    assert.ok([...photo.attributes.uv.array].every((v) => v >= 0 && v <= 1), kind);
-  }
-});
-
 test("the page does not shine through the edges of leaves", () => {
   const app = require("./app-source.js").appSource;
   assert.match(app, /getContext\("webgl2", \{ alpha: false/);

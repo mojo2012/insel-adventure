@@ -117,13 +117,15 @@
     }
     /**
      * A file as one geometry { position, normal, uv, color }, for things there are hundreds
-     * of. Its userData are the properties of the objects.
+     * of. Its userData are the properties of the objects, and surface that of the material.
      */
     shape(name) {
       var meshes = [];
       this.file(name).traverse(function (o) { if (o.isMesh) meshes.push(o); });
       var geometry = joined(this.THREE, meshes);
       geometry.userData = Object.assign.apply(null, [{}].concat(meshes.map(function (mesh) { return mesh.userData; })));
+      geometry.userData.surface = meshes[0].material.userData.surface;
+      if (meshes.length === 1) geometry.morphAttributes = meshes[0].geometry.morphAttributes;
       return geometry;
     }
     /**
