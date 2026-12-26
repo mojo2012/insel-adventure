@@ -18,9 +18,9 @@ water and shaders stay rules, with their numbers as data.
 - [x] The plan of the island and its places: `assets/js/data/world.js`.
 - [x] Models from `.glb` files (`assets/models/`, `model-store.js`): bed, chest,
       cabinet, well and workshops. Flames, smoke and light sit on named points in the
-      file. `tools/models/export.js` writes what the code draws.
+      file.
 - [x] Tools in the hand, fruit and finds as files (`assets/models/tools`, `food`, `finds`).
-- [ ] Campfire, old hut and house, fish trap as files.
+- [x] Campfire, cooking gear, old hut and house, mat, fish trap and the pieces of a base as files.
 - [ ] Animals and the figure, with their skeleton, once somebody draws better ones.
 - [x] Caves, mines and the settlement of the miners as scene files (`assets/scenes/`, `place-scenes.js`): one
       object each, properties for finds, obstacles, paintings,

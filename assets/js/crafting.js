@@ -9,7 +9,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, scene, addCollider, softSprite, S, toolBelt, workshops, home, nearSea, craftContext, BUILDINGS, TOOLS, ITEMS, noiseBurst, sfx,
+      clamp, scene, models, addCollider, softSprite, S, toolBelt, workshops, home, nearSea, craftContext, BUILDINGS, TOOLS, ITEMS, noiseBurst, sfx,
       ICONS, discoverItem, recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool, toast, buildCount, refreshHUD, bumpChip,
       vesselAction
     } = game;
@@ -248,7 +248,7 @@
       if (!cooking || cookFire && game.campfires.indexOf(cookFire) < 0) cookFire = null;
       if (near && near !== cookFire) {
         cookFire = near;
-        if (!cookView) cookView = InselAdventure.CookingModel.create(THREE, { softTexture: softSprite });
+        if (!cookView) cookView = InselAdventure.CookingModel.create(THREE, { softTexture: softSprite, models: models });
         near.group.add(cookView.group);
         /* The handle of the pan points to the cook. */
         cookView.group.rotation.y = Math.atan2(S.px - near.x, S.pz - near.z);

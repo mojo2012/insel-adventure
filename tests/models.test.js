@@ -10,11 +10,15 @@ const THREE = globalThis.THREE, { load } = require("../assets/js/model-store.js"
 const { SURFACES } = require("../assets/js/photo-scans.js");
 const { packed, read, names, MODELS } = require("../tools/models/pack.js");
 
-["catalogs", "fruit-trees", "relics"].forEach((name) => require("../assets/js/" + name + ".js"));
-const { Catalogs } = globalThis.InselAdventure;
+["catalogs", "fruit-trees", "relics", "building-grid", "cooking-model"].forEach((name) => require("../assets/js/" + name + ".js"));
+const { Catalogs, FishTrapRules, BuildingGrid } = globalThis.InselAdventure;
 
 /* Parts the game asks for by name, see home-buildings.js and workshops.js. */
-const PARTS = { bed: ["foot"], cabinet: ["foot", "doorLeft", "doorRight"], chest: ["foot", "lid"], well: ["foot"] };
+const PARTS = { bed: ["foot"], cabinet: ["foot", "doorLeft", "doorRight"], chest: ["foot", "lid"], well: ["foot"],
+  campfire: ["embers"], mat: [], hut: ["foot", "ramp", "roof"], house: ["foot", "ramp", "roof"],
+  fishTrap: ["stake", "rope", "buoy", "catch1", "catch" + FishTrapRules.MAX_CATCH] };
+/* What the game knows the size of by itself. */
+const NO_COLLIDER = Object.keys(Catalogs.workshops).concat("campfire", "mat", "hut", "house", "fishTrap");
 for (const [kind, row] of Object.entries(Catalogs.workshops)) PARTS[kind] = ["foot", "light", ...Object.keys(row.fire.glow), ...(row.smoke ? ["smoke"] : [])];
 /* Surfaces that are no photographs, see models.look in game-app.js. */
 const LOOKS = ["stone", "water"];
@@ -34,7 +38,7 @@ test("every building has its parts, a collider and only surfaces the game knows"
   for (const [name, parts] of Object.entries(PARTS)) {
     const made = models.make(name, 0);
     for (const part of parts) assert.ok(made.part(part), name + " has no " + part);
-    if (!Catalogs.workshops[name]) assert.ok(made.collider && made.collider.hx > 0.2 && made.collider.hz > 0.2 && made.collider.height > 0.2, name + " has no collider");
+    if (!NO_COLLIDER.includes(name)) assert.ok(made.collider && made.collider.hx > 0.2 && made.collider.hz > 0.2 && made.collider.height > 0.2, name + " has no collider");
     assert.equal(made.part("collider"), undefined, "the collider is not drawn");
     let meshes = 0;
     made.group.traverse((o) => {
@@ -45,7 +49,7 @@ test("every building has its parts, a collider and only surfaces the game knows"
     });
     assert.ok(meshes > 0 && meshes < 24, name + " is drawn in " + meshes + " pieces");
     const box = new THREE.Box3().setFromObject(made.group);
-    assert.ok(box.min.y < 0.1 && box.max.y > 0.4, name + " does not stand on the ground");
+    assert.ok(box.min.y < 0.1 && box.max.y > (name === "mat" ? 0.2 : 0.4), name + " does not stand on the ground");
   }
 });
 
@@ -56,6 +60,25 @@ test("there is a file for every tool, fruit and find, and none too many", () => 
   assert.deepEqual(of("tools"), [...new Set(tools)].map((tool) => "tools/" + tool).sort());
   assert.deepEqual(of("food"), ["coconut", "berry", ...FruitTrees.NAMES].map((kind) => "food/" + kind).sort());
   assert.deepEqual(of("finds"), [...new Set(RelicLog.all().map((relic) => relic.model).filter(Boolean))].map((model) => "finds/" + model).sort());
+});
+
+test("there is a file for all that lies over the fire", () => {
+  const { CookingModel } = globalThis.InselAdventure;
+  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("cooking/")), Object.keys(CookingModel.TONES).concat("spit", "skewer", "rack", "pan").map((name) => "cooking/" + name).sort());
+});
+
+test("the pieces of a base fit into their cell in every material", async () => {
+  const models = await store(), half = BuildingGrid.CELL / 2, sizes = {
+    foundation: [half, 0], floor: [half, 0], wall: [half, 3], window: [half, 3], doorway: [half, 3], halfwall: [half, 1.1], stairs: [half, 3], door: [BuildingGrid.DOOR_W, BuildingGrid.DOOR_H]
+  };
+  const files = Object.keys(sizes).flatMap((type) => ["branches", "planks", "stone"].map((tier) => "building/" + type + "-" + tier));
+  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("building/")), files.sort());
+  for (const name of files) {
+    const [wide, high] = sizes[name.split("/")[1].split("-")[0]], box = new THREE.Box3().setFromObject(models.file(name));
+    assert.ok(box.max.x <= wide + 0.03 && box.max.x > wide - 0.3, name + " " + box.max.x);
+    assert.ok(box.max.y <= high + 0.15 && box.max.y > high - 0.35, name + " " + box.max.y);
+    models.file(name).traverse((o) => { if (o.isMesh) assert.ok(["wood", "thatch", "stone", "clay"].includes(o.material.userData.surface), name); });
+  }
 });
 
 test("a tool is one mesh and keeps lines, lights and named points", async () => {

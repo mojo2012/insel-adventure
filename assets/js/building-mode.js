@@ -15,11 +15,11 @@
   var GOOD = 0x74d068, BAD = 0xe85d4a, WORK = 0xf5b83d;
 
   /**
-   * o: scene, boxes (Interiors.SolidBoxes), materials, ground(x, z),
+   * o: scene, models (ModelStore), boxes (Interiors.SolidBoxes), materials, ground(x, z),
    * water(x, z), blocked(x, z, y, radius) reason or null, player { px, py, pz }.
    */
   function create(THREE, o) {
-    var models = InselAdventure.BuildingModels.create(THREE, o.materials), bases = [];
+    var models = InselAdventure.BuildingModels.create(THREE, o.materials, o.models), bases = [];
     var ghostMaterial = new THREE.MeshLambertMaterial({ color: GOOD, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     var ghost = new THREE.Mesh(new THREE.BufferGeometry(), ghostMaterial);
     ghost.visible = false; ghost.renderOrder = 4;

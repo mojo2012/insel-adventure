@@ -231,9 +231,6 @@ function mat(color, rough, flat) {
 function tire(amount) { S.stamina = clamp(S.stamina - amount * IA.SurvivalSystem.EFFORT, 0, 100); }
 function hungerBy(amount) { S.hunger = clamp(S.hunger - amount * IA.SurvivalSystem.NEED, 0, 100); }
 
-/** Names the scan a plain material gets when the thing is set up, see Surfaces.dress. */
-function clad(kind, material) { material.userData.surface = kind; return material; }
-
 /* Stars */
 var starMat, starPoints;
 (function stars() {
@@ -755,7 +752,7 @@ function everyBuilding() { return [].concat(huts, mats, beds, wells, cabinets, c
 /* Bases built piece by piece; their boxes lie with those of the old places,
    so walking, camera, animals and shelter know them already. */
 var parts = IA.BuildingMode.create(THREE, {
-  scene: scene, boxes: places.boxes, materials: IA.PlaceParts.materials(THREE, nature, H(118), ground.groundTex.sand),
+  scene: scene, models: models, boxes: places.boxes, materials: IA.PlaceParts.materials(THREE, nature, H(118), ground.groundTex.sand),
   ground: groundH, water: waterLevelAt, blocked: partBlocked, player: function () { return S; }
 });
 /** What stands in the way of a piece at this height, or null. */
@@ -895,8 +892,8 @@ function animalHomes() {
 
 var home = IA.HomeBuildings.create(THREE, {
   clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene,
-  get softwareRenderer() { return softwareRenderer; }, atmosphere, mat, clad, photoScans, models,
-  addCollider: instancing.addCollider, collisionGrid: instancing.collisionGrid, boulderMaterials: stones.boulderMaterials, builtStoneMaterial: stones.builtStoneMaterial,
+  get softwareRenderer() { return softwareRenderer; }, atmosphere, photoScans, models,
+  addCollider: instancing.addCollider, collisionGrid: instancing.collisionGrid,
   bankedGroundH: meadow.bankedGroundH, wrecks: sights.wrecks, seaLife, raisedFloorAt: riverside.raisedFloorAt, stoneFloorAt: riverside.stoneFloorAt,
   controlHeading: aiming.controlHeading, softSprite, places, S, get campfires() { return campfires; }, get huts() { return huts; },
   get mats() { return mats; }, get beds() { return beds; }, get holes() { return holes; }, get wells() { return wells; },
@@ -997,7 +994,7 @@ function syncSwimTool() {
   refreshToolVisibility();
 }
 var crafting = IA.Crafting.create(THREE, {
-  clamp, scene, addCollider: instancing.addCollider, softSprite, S, toolBelt, get campfires() { return campfires; }, workshops,
+  clamp, scene, models, addCollider: instancing.addCollider, softSprite, S, toolBelt, get campfires() { return campfires; }, workshops,
   home, nearSea: home.nearSea, craftContext: home.craftContext, BUILDINGS, TOOLS, ITEMS: resources.ITEMS, noiseBurst: sound.noiseBurst,
   sfx: sound.sfx, ICONS: bag.ICONS,
   discoverItem: bag.discoverItem, recordDiscovery: logbook.recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool,
