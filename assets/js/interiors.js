@@ -162,11 +162,40 @@
     }
     /** Positive in the air, negative in rock; skin tells hidden soil surface. */
     solidLocal(x, y, z) {
-      var world = this.toWorld(x, z), soil = (y + this.place.h - this.groundAt(world.x, world.z) + 0.15) * 0.75;
+      var world = this.toWorld(x, z), above = y + this.place.h - this.groundAt(world.x, world.z);
+      /* Hidden a little below the soil, but right up to it around the gap in the ground, or one could look in under its edge. */
+      var soil = (above + (Math.abs(above) < 1 && this.cutAway(x, y - above, z, 0.8) ? 0.07 : 0.15)) * 0.75;
       return Math.max(Math.min(soil, z > -7 ? this.outcropLocal(x, y, z) : 9), -this.caveLocal(x, y, z));
     }
     isSkin(x, y, z) {
-      return this.caveLocal(x, y, z) > 0.55 && (z < -7 || this.outcropLocal(x, y, z) > 0.12);
+      return this.caveLocal(x, y, z) > 0.55 && (z < -7 || this.outcropLocal(x, y, z) > 0.12) && !this.cutAway(x, y + 0.15, z, 2.5);
+    }
+    /**
+     * Where the ground shader leaves the hill out: the way from inside to
+     * outside as [x, z], the sill, half the width at both ends and the share
+     * of the way after which it widens. See GroundCover.surface.
+     */
+    openings() {
+      if (!this.cuts) {
+        var r = this.door.r;
+        this.cuts = [{ from: [0, -6], to: [0, 5.4], sill: 0, r0: r, r1: r + (3.4 - r) * 0.55, flare: 0.62 }].concat((this.plan.windows || []).map(function (w) {
+          /* As far as the cut cliff reaches; the rest is open air. */
+          var a = w[0], b = w[1], t = (5.4 - a[0]) / (b[0] - a[0]);
+          return { from: [a[1], a[0]], to: [mix(a[1], b[1], t), 5.4], sill: a[2], r0: a[3], r1: mix(a[3], b[3], t), flare: 0 };
+        }));
+      }
+      return this.cuts;
+    }
+    /** Is ground at this point left out, or closer than a margin to such a gap? The rock has to close it there. */
+    cutAway(x, y, z, margin) {
+      return this.openings().some(function (o) {
+        var ax = o.to[0] - o.from[0], az = o.to[1] - o.from[1], dx = x - o.from[0], dz = z - o.from[1], long = ax * ax + az * az;
+        var s = (dx * ax + dz * az) / long, over = margin / Math.sqrt(long);
+        if (s <= -over || s >= 1 + over) return false;
+        var wide = mix(o.r0, o.r1, clamp((s - o.flare) / (1 - o.flare), 0, 1)) + 0.25, high = wide * 1.62;
+        if (y - o.sill <= 0.02 * high - margin) return false;
+        return Math.pow(Math.hypot(dx - ax * s, dz - az * s) / (wide + margin), 2.6) + Math.pow(Math.max(0, y - o.sill) / (high + margin), 2.6) < 1;
+      });
     }
 
     /** Share of daylight at a point: through the mouth and the windows. */

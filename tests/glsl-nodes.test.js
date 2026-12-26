@@ -52,6 +52,14 @@ test("a list of uniforms can be read with the counter of a loop", () => {
   const { pick } = require("../assets/js/glsl-nodes.js"), T = { int: (n) => n, select: (test, yes, no) => (test ? yes : no) };
   assert.deepEqual([0, 1, 2].map((n) => pick(T, ["a", "b", "c"], { equal: (i) => i === n })), ["a", "b", "c"]);
 });
+test("lists of values are shared like single ones, so that they reach things that never change", () => {
+  const { link } = require("../assets/js/glsl-nodes.js"), renderGroup = { shared: true };
+  const node = (value) => ({ value, setGroup(group) { this.group = group; return this; }, onRenderUpdate() { return this; } });
+  const THREE = { Vector4: class {}, TSL: { renderGroup, uniform: node, uniformArray: node } };
+  assert.equal(link(THREE, { value: [{}, {}] }, "vec4", 2).group, renderGroup);
+  assert.equal(link(THREE, { value: 1 }, "float").group, renderGroup);
+  for (const part of link(THREE, { value: new Float32Array(8) }, "vec4", 2)) assert.equal(part.group, renderGroup);
+});
 test("two programs in one shader never share a name", () => {
   const { Program } = require("../assets/js/glsl-nodes.js"), tree = parse("void main() {}", {});
   const own = new Program({}, tree, {}), haze = new Program({}, tree, { tag: "h" });
