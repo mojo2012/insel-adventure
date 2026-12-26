@@ -28,13 +28,11 @@ test("late places change the ground only after planting and only around them", (
 
 test("rails run through open galleries", () => {
   const { field } = mine();
-  for (const line of [Plan.main, Plan.sidings[1], Plan.sidings[2]]) {
-    for (let s = 0; s <= line.length; s += 0.5) {
-      const p = line.at(s);
-      if (p.z > 0) continue;
-      const floor = field.floorLocal(p.x, p.z);
-      assert.ok(field.wallLocal(p.x, floor + 1.2, p.z) < -0.8, "wall at " + p.x.toFixed(1) + ", " + p.z.toFixed(1));
-    }
+  for (let s = 0; s <= Plan.main.length; s += 0.5) {
+    const p = Plan.main.at(s);
+    if (p.z > 0) continue;
+    const floor = field.floorLocal(p.x, p.z);
+    assert.ok(field.wallLocal(p.x, floor + 1.2, p.z) < -0.8, "wall at " + p.x.toFixed(1) + ", " + p.z.toFixed(1));
   }
 });
 

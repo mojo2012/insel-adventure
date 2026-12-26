@@ -8,6 +8,9 @@
  *   radius    a round obstacle of that many metres at the origin of the object
  *   find      the find with that id (relics.js) lies here
  *   picture   a painting on the wall behind, width x height metres
+ *   solid     never drawn: a box one bumps into and stands on, in the open
+ *   sign      writing, by its key in the language files, width x height metres
+ *   plant     a shrub of the game with that tint
  *   vein      ore of that kind (catalogs.js) for the pickaxe, in the wall behind
  *   until     with all below it only there until that has happened (relics.js)
  *
@@ -21,31 +24,43 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MeshTools = InselAdventure.MeshTools || require("./mesh-tools.js").MeshTools;
 
-  /** Collects triangles of one surface from many meshes. */
+  /** Triangles of one surface out of many meshes, as one mesh. */
   class Heap {
-    constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; }
+    constructor() { this.parts = []; this.corners = this.indices = 0; }
     /** tint: rgb of these triangles as a share of the colour of the material. */
-    add(THREE, mesh, tint) {
-      var g = mesh.geometry, from = g.attributes, order = g.index, count = (order || from.position).count, taken = new Map();
-      var v = new THREE.Vector3(), n = new THREE.Vector3(), normals = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
-      var flip = mesh.matrixWorld.determinant() < 0;
-      for (var i = 0; i < count; i++) {
-        /* A mirrored object has its corners the other way round. */
-        var k = flip && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i, j = order ? order.getX(k) : k;
-        if (!taken.has(j)) {
-          taken.set(j, this.pos.length / 3);
-          v.fromBufferAttribute(from.position, j).applyMatrix4(mesh.matrixWorld);
-          n.fromBufferAttribute(from.normal, j).applyMatrix3(normals).normalize();
-          this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.col.push(tint[0], tint[1], tint[2]);
-          if (from.uv) this.uv.push(from.uv.getX(j), from.uv.getY(j));
-          else if (Math.abs(n.y) > 0.7) this.uv.push(v.x / 2, v.z / 2);
-          else this.uv.push((Math.abs(n.x) > Math.abs(n.z) ? v.z : v.x) / 2, v.y / 2);
-        }
-        this.idx.push(taken.get(j));
-      }
+    add(mesh, tint) {
+      var g = mesh.geometry, corners = g.attributes.position.count;
+      this.parts.push({ mesh: mesh, tint: tint });
+      this.corners += corners;
+      this.indices += g.index ? g.index.count : corners;
     }
     mesh(THREE, material) {
-      return new THREE.Mesh(MeshTools.bufferGeometry(THREE, { position: this.pos, normal: this.nor, uv: this.uv, color: this.col }, this.idx), material);
+      /* Room for all corners of the parts; a part may use fewer. */
+      var pos = new Float32Array(this.corners * 3), nor = new Float32Array(this.corners * 3), col = new Float32Array(this.corners * 3), uv = new Float32Array(this.corners * 2);
+      var idx = this.corners > 65535 ? new Uint32Array(this.indices) : new Uint16Array(this.indices), used = 0, next = 0, normals = new THREE.Matrix3();
+      this.parts.forEach(function (part) {
+        var world = part.mesh.matrixWorld, g = part.mesh.geometry, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, order = g.index;
+        var m = world.elements, n = normals.getNormalMatrix(world).elements, flip = world.determinant() < 0, count = (order || at).count, taken = new Int32Array(at.count).fill(-1);
+        for (var i = 0; i < count; i++) {
+          /* A mirrored object has its corners the other way round. */
+          var k = flip && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i, j = order ? order.getX(k) : k;
+          if (taken[j] < 0) {
+            taken[j] = used;
+            var x = at.getX(j), y = at.getY(j), z = at.getZ(j), a = normal.getX(j), b = normal.getY(j), c = normal.getZ(j), o = used * 3, q = used * 2;
+            var px = pos[o] = m[0] * x + m[4] * y + m[8] * z + m[12], py = pos[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13], pz = pos[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+            var nx = n[0] * a + n[3] * b + n[6] * c, ny = n[1] * a + n[4] * b + n[7] * c, nz = n[2] * a + n[5] * b + n[8] * c, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+            nor[o] = nx /= l; nor[o + 1] = ny /= l; nor[o + 2] = nz /= l;
+            col[o] = part.tint[0]; col[o + 1] = part.tint[1]; col[o + 2] = part.tint[2];
+            if (own) { uv[q] = own.getX(j); uv[q + 1] = own.getY(j); }
+            else if (Math.abs(ny) > 0.7) { uv[q] = px / 2; uv[q + 1] = pz / 2; }
+            else { uv[q] = (Math.abs(nx) > Math.abs(nz) ? pz : px) / 2; uv[q + 1] = py / 2; }
+            used++;
+          }
+          idx[next++] = taken[j];
+        }
+      });
+      var all = { position: pos.slice(0, used * 3), normal: nor.slice(0, used * 3), uv: uv.slice(0, used * 2), color: col.slice(0, used * 3) };
+      return new THREE.Mesh(MeshTools.bufferGeometry(THREE, all, new THREE.BufferAttribute(idx, 1)), material);
     }
   }
 
@@ -61,7 +76,7 @@
         return;
       }
       var c = mesh.material.color, base = like.color;
-      (this.heaps[surface] = this.heaps[surface] || new Heap()).add(THREE, mesh, [c.r / base.r, c.g / base.g, c.b / base.b]);
+      (this.heaps[surface] = this.heaps[surface] || new Heap()).add(mesh, [c.r / base.r, c.g / base.g, c.b / base.b]);
     }
     finish() {
       Object.keys(this.heaps).forEach(function (surface) { this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface])); }, this);
@@ -70,13 +85,30 @@
   }
 
   /**
+   * A mesh as one of the boxes one bumps into and stands on (SolidBoxes): { x, z, hx,
+   * hz, rot, y0, y1, y2 }. Its top may slope from the back (-z) down or up to the front.
+   */
+  function boxOf(THREE, mesh, rot) {
+    var c = Math.cos(rot), s = Math.sin(rot), at = mesh.geometry.attributes.position, v = new THREE.Vector3(), corners = [], box = new THREE.Box3();
+    for (var i = 0; i < at.count; i++) {
+      v.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
+      corners.push(new THREE.Vector3(v.x * c - v.z * s, v.y, v.x * s + v.z * c));
+    }
+    box.setFromPoints(corners);
+    var mid = box.getCenter(new THREE.Vector3()), half = box.getSize(v).multiplyScalar(0.5);
+    function top(end) { return corners.reduce(function (high, p) { return (p.z - mid.z) * end > 0 ? Math.max(high, p.y) : high; }, box.min.y); }
+    return { x: mid.x * c + mid.z * s, z: mid.z * c - mid.x * s, hx: half.x, hz: half.z, rot: rot, y0: box.min.y, y1: top(-1), y2: top(1) };
+  }
+
+  /**
    * What the file of a place holds: { group, obstacles [x, z, radius],
    * finds { id: { x, y, z, rot } }, paintings { picture, at, rot, width, height },
-   * veins { ore, x, y, z, nx, nz }, until { event: { group, obstacles, x, y, z } } }.
+   * veins { ore, x, y, z, nx, nz }, solids (see boxOf), signs { phrase, at, turn, width,
+   * height, dark }, plants { kind, matrix, tint }, until { event: { group, obstacles, x, y, z } } }.
    * mats: materials of the places by the name of their surface.
    */
   function read(THREE, root, mats) {
-    var all = new Stock(THREE, mats), finds = {}, paintings = [], veins = [], until = {};
+    var all = new Stock(THREE, mats), finds = {}, paintings = [], veins = [], solids = [], signs = [], plants = [], until = {};
     var at = new THREE.Vector3(), out = new THREE.Vector3();
     function visit(o, stock) {
       var given = o.userData;
@@ -91,7 +123,10 @@
       if (given.find) finds[given.find] = { x: at.x, y: at.y, z: at.z, rot: rot };
       if (given.picture) paintings.push({ picture: given.picture, at: at.toArray(), rot: rot, width: given.width, height: given.height });
       if (given.vein) veins.push({ ore: given.vein, x: at.x, y: at.y, z: at.z, nx: Math.sin(rot), nz: Math.cos(rot) });
-      if (o.isMesh) stock.add(o);
+      if (given.sign) signs.push({ phrase: given.sign, at: at.toArray(), turn: o.getWorldQuaternion(new THREE.Quaternion()), width: given.width, height: given.height, dark: !!given.dark });
+      if (given.plant) plants.push({ kind: given.plant, matrix: o.matrixWorld.clone(), tint: given.tint || "#ffffff" });
+      if (given.solid) solids.push(boxOf(THREE, o, rot));
+      else if (o.isMesh) stock.add(o);
       o.children.forEach(function (child) { visit(child, stock); });
     }
     root.updateMatrixWorld(true);
@@ -100,7 +135,7 @@
       var u = until[event];
       until[event] = Object.assign(u.stock.finish(), { x: u.x, y: u.y, z: u.z });
     });
-    return Object.assign(all.finish(), { finds: finds, paintings: paintings, veins: veins, until: until });
+    return Object.assign(all.finish(), { finds: finds, paintings: paintings, veins: veins, solids: solids, signs: signs, plants: plants, until: until });
   }
 
   InselAdventure.PlaceScenes = { read: read };

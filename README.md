@@ -969,8 +969,8 @@ Three.js dependency and can be tested in Node.
   explains the fields; `tests/world.test.js` finds names that lead nowhere
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows
-- `assets/scenes/` — what stands in the caves, one glTF file each; finds, obstacles and
-  paintings are objects with a property, see the README there
+- `assets/scenes/` — what stands in the caves, mines and the settlement of the miners, one
+  glTF file each; finds, obstacles, signs and paintings are objects with a property, see the README there
 - `assets/js/place-scenes.js` — `PlaceScenes`: such a file as one mesh per material,
   with its obstacles, finds and paintings
 - `assets/js/model-packing.js` — `ModelPacking`: glTF files made small for the download
@@ -1006,10 +1006,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/site-clearing.js` — `SiteClearing`: takes trees, stones and
   gatherables off places that came to the island late, after planting, so
   saved games keep their numbers
-- `assets/js/mine-plan.js` — `MinePlan`: galleries and rails of the great mine
+- `assets/js/mine-plan.js` — `MinePlan`: galleries and main line of the great mine
   as numbers, how a lorry rolls and what the pickaxe brings
-- `assets/js/mine-models.js` — `MineModels`: the settlement the miners of the great
-  mine left
+- `assets/js/mine-models.js` — `MineModels`: the lorry one rides and the pickaxe
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
 - `assets/js/stone-figures.js` — `StoneFigures`: statues of the people of the
   sun, sculpted from distance fields

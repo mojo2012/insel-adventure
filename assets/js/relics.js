@@ -14,7 +14,7 @@
 
   /* Without any of these three the scene file of the place has it (assets/scenes):
      at: cave or building frame of the place [x, z] or [x, y, z];
-     spot: point the model of the place has named, see mine-models.js and temple-models.js;
+     spot: point the model of the place has named, see temple-models.js;
      stays: is read or looked at and remains where it is. */
   var FINDS = [
     { id: "hook", place: "cliffCave", model: "hook", title: phrase("relics.shellFishhook"), text: phrase("relics.finelyGroundLargeShell") },
@@ -38,14 +38,14 @@
     { id: "toy", place: "village", at: [13.4, 1.5, 52.2], model: "toy", title: phrase("relics.toyBoat"), text: phrase("relics.outriggerBoatCarvedSingle") },
     { id: "logbook", place: "ship", ship: [-12.7, 2.27, -0.9], model: "book", title: phrase("relics.logbookMorgenstern"), text: phrase("relics.november91791Gale") },
     { id: "bell", place: "ship", ship: [9.4, 2.4, 0], stays: true, title: phrase("relics.shipsBell"), text: phrase("relics.tarnishedGreenButStill") },
-    { id: "pickaxe", place: "settlement", spot: "pickaxe", model: "pickaxe", tool: "pickaxe", title: phrase("relics.pickaxe"), text: phrase("relics.blacksmithHadJustSharpened") },
-    { id: "carbide", place: "settlement", spot: "carbide", model: "carbide", title: phrase("relics.carbideLamp"), text: phrase("relics.brassMinersLampFull") },
-    { id: "payroll", place: "settlement", spot: "payroll", model: "book", title: phrase("relics.payrollStBarbaraMine"), text: phrase("relics.n188912Men1893") },
-    { id: "mineplan", place: "settlement", spot: "mineplan", model: "paper", title: phrase("relics.minePlan"), text: phrase("relics.drawingTunnelsLeftPony") },
-    { id: "letter", place: "settlement", spot: "letter", model: "paper", title: phrase("relics.letterTheres"), text: phrase("relics.dearTheresShipWont") },
-    { id: "harmonica", place: "settlement", spot: "harmonica", model: "harmonica", title: phrase("relics.harmonica"), text: phrase("relics.dentedButTwoNotes") },
-    { id: "doll", place: "settlement", spot: "doll", model: "doll", title: phrase("relics.ragDoll"), text: phrase("relics.sewnConveyorBeltCleaning") },
-    { id: "graves", place: "settlement", spot: "graves", stays: true, title: phrase("relics.fourCrossesSlope"), text: phrase("relics.restAntonJosefMirko") },
+    { id: "pickaxe", place: "settlement", model: "pickaxe", tool: "pickaxe", title: phrase("relics.pickaxe"), text: phrase("relics.blacksmithHadJustSharpened") },
+    { id: "carbide", place: "settlement", model: "carbide", title: phrase("relics.carbideLamp"), text: phrase("relics.brassMinersLampFull") },
+    { id: "payroll", place: "settlement", model: "book", title: phrase("relics.payrollStBarbaraMine"), text: phrase("relics.n188912Men1893") },
+    { id: "mineplan", place: "settlement", model: "paper", title: phrase("relics.minePlan"), text: phrase("relics.drawingTunnelsLeftPony") },
+    { id: "letter", place: "settlement", model: "paper", title: phrase("relics.letterTheres"), text: phrase("relics.dearTheresShipWont") },
+    { id: "harmonica", place: "settlement", model: "harmonica", title: phrase("relics.harmonica"), text: phrase("relics.dentedButTwoNotes") },
+    { id: "doll", place: "settlement", model: "doll", title: phrase("relics.ragDoll"), text: phrase("relics.sewnConveyorBeltCleaning") },
+    { id: "graves", place: "settlement", stays: true, title: phrase("relics.fourCrossesSlope"), text: phrase("relics.restAntonJosefMirko") },
     { id: "ponies", place: "colliery", stays: true, title: phrase("relics.namesPonyStable"), text: phrase("relics.aboveMangersLotteMax") },
     { id: "silver", place: "colliery", model: "book", title: phrase("relics.mineForemansDiary"), text: phrase("relics.behindMainTunnelMountain") },
     { id: "beasts", place: "firesite", spot: "tablet", stays: true, title: phrase("relics.pictureTabletThreeAnimals"), text: phrase("relics.threeAnimalsLeftRight") },
@@ -76,9 +76,9 @@
     { id: "s-deck", place: "ship", ship: [-13.9, 1.4, 2.9], model: "crate", loot: { wood: 6 }, title: phrase("relics.carpentersChest") },
     { id: "s-village", place: "village", at: [2.6, 3.5, -17.2], model: "jar", loot: { grain: 8, fish: 1 }, title: phrase("relics.fishermensStorageJar") },
     { id: "s-fort", place: "fortress", at: [-10.6, 0, 3.6], model: "jar", loot: { grain: 5, stone: 2 }, title: phrase("relics.guardsJar") },
-    { id: "s-smith", place: "settlement", spot: "engine", model: "crate", loot: { metalParts: 4, ironBar: 1 }, title: phrase("relics.engineersChest") },
-    { id: "s-miner", place: "settlement", spot: "food", model: "crate", loot: { grain: 6, saltedMeat: 2 }, title: phrase("relics.provisionsChest") },
-    { id: "s-powder", place: "settlement", spot: "powder", model: "crate", loot: { sulfur: 3, coal: 3 }, title: phrase("relics.chestPowderHouse") },
+    { id: "s-smith", place: "settlement", model: "crate", loot: { metalParts: 4, ironBar: 1 }, title: phrase("relics.engineersChest") },
+    { id: "s-miner", place: "settlement", model: "crate", loot: { grain: 6, saltedMeat: 2 }, title: phrase("relics.provisionsChest") },
+    { id: "s-powder", place: "settlement", model: "crate", loot: { sulfur: 3, coal: 3 }, title: phrase("relics.chestPowderHouse") },
     { id: "s-stope", place: "colliery", model: "crate", loot: { coal: 5, ironOre: 3 }, title: phrase("relics.hewersChest") },
     { id: "s-deep", place: "colliery", model: "chest", loot: { goldNugget: 3, quartz: 4 }, title: phrase("relics.chestDeepChamber") },
     { id: "s-shrine", place: "firesite", spot: "jar", model: "jar", loot: { grain: 6, torch: 2 }, title: phrase("relics.jarOfferings") },

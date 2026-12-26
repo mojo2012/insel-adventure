@@ -266,6 +266,13 @@
     }
     this.of("clay").pole(pts, 0.013, 4, [0.13, 0.12, 0.06]);
   };
+  /** Shrubs { matrix, tint } in one go. */
+  function bushes(THREE, geometry, material, list) {
+    var all = new THREE.InstancedMesh(geometry, material, list.length), c = new THREE.Color();
+    list.forEach(function (b, i) { all.setMatrixAt(i, b.matrix); all.setColorAt(i, c.set(b.tint)); });
+    all.castShadow = all.receiveShadow = true;
+    return all;
+  }
   Kit.prototype.finish = function (group, shrubGeometry) {
     var THREE = this.THREE, mats = this.mats, self = this;
     Object.keys(this.builders).forEach(function (name) { if (self.builders[name].pos.length) group.add(self.builders[name].mesh(mats[name])); });
@@ -276,14 +283,11 @@
       group.add(mesh);
     });
     if (this.leaves.length && shrubGeometry) {
-      var bushes = new THREE.InstancedMesh(shrubGeometry, mats.leaf, this.leaves.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-      this.leaves.forEach(function (l, i) {
+      var m = new THREE.Matrix4(), q = new THREE.Quaternion();
+      group.add(bushes(THREE, shrubGeometry, mats.leaf, this.leaves.map(function (l) {
         q.setFromEuler(new THREE.Euler(self.r() * 0.4, self.r() * 6.28, self.r() * 0.4));
-        m.compose(new THREE.Vector3(l[0], l[1], l[2]), q, new THREE.Vector3(l[3], l[3] * (0.6 + self.r() * 0.4), l[3]));
-        bushes.setMatrixAt(i, m); bushes.setColorAt(i, c.set(l[4]));
-      });
-      bushes.castShadow = bushes.receiveShadow = true;
-      group.add(bushes);
+        return { matrix: m.compose(new THREE.Vector3(l[0], l[1], l[2]), q, new THREE.Vector3(l[3], l[3] * (0.6 + self.r() * 0.4), l[3])).clone(), tint: l[4] };
+      })));
     }
     this.builders = {}; this.stoneParts = {}; this.leaves = [];
     return group;
@@ -420,6 +424,6 @@
   }
 
   InselAdventure.PlaceParts = {
-    Kit: Kit, materials: materials, caveGeometry: caveGeometry, daylit: daylit, decal: decal, paintingMaterial: paintingMaterial
+    Kit: Kit, bushes: bushes, materials: materials, caveGeometry: caveGeometry, daylit: daylit, decal: decal, paintingMaterial: paintingMaterial
   };
 })(typeof window !== "undefined" ? window : globalThis);

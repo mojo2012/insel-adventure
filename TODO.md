@@ -21,12 +21,11 @@ water and shaders stay rules, with their numbers as data.
       file. `tools/models/export.js` writes what the code draws.
 - [ ] Campfire, old hut and house, fish trap, tools in the hand as files.
 - [ ] Animals and the figure, with their skeleton, once somebody draws better ones.
-- [x] Caves and mines as scene files (`assets/scenes/`, `place-scenes.js`): one
+- [x] Caves, mines and the settlement of the miners as scene files (`assets/scenes/`, `place-scenes.js`): one
       object each, properties for finds, obstacles, paintings,
-      veins of ore and what is only there until something has happened.
-- [ ] The same for the settlement of the miners, temples, village and
-      ship (`*-models.js`): also signs, walls to stand on, lights and moving parts. What is
-      outside asks for the height of the ground today; the file needs a mark for that.
+      solid boxes, signs, shrubs, veins of ore and what is only there until something has happened.
+- [ ] The same for temples, village and ship (`*-models.js`): also lights and moving
+      parts. Heights can stay in the file, there is only the one island.
 - [ ] The shape of the caves (`PLANS` in interiors.js, the pool too) as data.
 - [ ] How dense what grows where (`tree-species.js`, `undergrowth.js`, `meadow.js`) as data.
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by

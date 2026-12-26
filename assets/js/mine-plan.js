@@ -1,10 +1,11 @@
 /**
  * Insel Adventure - the great mine "Sankt Barbara" as plain numbers.
  *
- * Where the galleries and the rails are, and how a lorry rolls; what stands in
- * it, with the veins and the fall of rock, is in assets/scenes/colliery.glb. The models (mine-models.js), the ride (mine-cart.js)
- * and the pickaxe work (rock-work.js) all read it from here. Metres in the
- * frame of the mine: x to the side, z out of the mountain, the mouth at z = 0.
+ * Where the galleries and the line are and how a lorry rolls, for the rock of the
+ * cave (interiors.js), the ride (mine-cart.js) and the pickaxe work (rock-work.js).
+ * What stands there, the rails too, is in assets/scenes: colliery.glb inside the
+ * mountain, settlement.glb before it. Metres in the frame of the mine: x to the
+ * side, z out of the mountain, the mouth at z = 0.
  * No DOM, no Three.js.
  */
 (function (global) {
@@ -31,11 +32,6 @@
 
   /* Rails, from the ore bunker in the settlement to the end of the mountain. */
   var MAIN = [[86, -10], [72, -9.4], [58, -7.6], [42, -3.4], [28, -0.4], [16, 0], [0, 0], [-16, 0], [-30, 0], [-44, 0], [-60, 0], [-76, -3], [-92, -4]];
-  var SIDINGS = [
-    [[25, -0.1], [34, 3.4], [44, 7.6], [54, 9.0], [66, 9.0]],
-    [[-37, 0], [-42.6, 5], [-45.2, 9.5], [-46.6, 14], [-49.4, 19.2], [-52.2, 23.8], [-63, 28.6]],
-    [[-38, 0], [-44.6, -5.6], [-48, -14], [-50.4, -23.6]]
-  ];
   /* The gallery behind the winding hall came down: blows to clear it, and from how far. */
   var FALL = { hits: 9, reach: 4.4 };
 
@@ -81,7 +77,7 @@
       return best;
     }
   }
-  var main = new Rails(MAIN), sidings = SIDINGS.map(function (p) { return new Rails(p); });
+  var main = new Rails(MAIN);
 
   /**
    * One step of a rolling lorry. cart: { s, v }; push -1..1 along growing s;
@@ -102,6 +98,6 @@
     return hit;
   }
 
-  InselAdventure.MinePlan = { PLAN: PLAN, FALL: FALL, Rails: Rails, main: main, sidings: sidings, yieldOf: yieldOf, roll: roll, START: main.nearest(0, 17) };
+  InselAdventure.MinePlan = { PLAN: PLAN, FALL: FALL, Rails: Rails, main: main, yieldOf: yieldOf, roll: roll, START: main.nearest(0, 17) };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.MinePlan;
 })(typeof globalThis !== "undefined" ? globalThis : this);

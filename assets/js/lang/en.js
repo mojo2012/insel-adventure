@@ -2305,6 +2305,7 @@
         northwest: "NW"
       },
       mineSigns: {
+        name: "SANKT BARBARA",
         office: "MINE OFFICE",
         entrance: "ST. BARBARA MINE"
       },

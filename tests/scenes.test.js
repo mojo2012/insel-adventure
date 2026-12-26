@@ -12,13 +12,13 @@ require("../assets/js/mesh-tools.js");
 require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
-const { CaveField } = require("../assets/js/interiors.js");
+const { CaveField, SolidBoxes } = require("../assets/js/interiors.js");
 const { RelicLog } = require("../assets/js/relics.js");
 const { loadScenes } = require("../assets/js/model-store.js");
 const { read } = require("../assets/js/place-scenes.js");
 const { packed, read: files, SCENES } = require("../tools/models/pack.js");
 
-const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "gold", "quartz", "shimmer", "gills", "fungus"];
+const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "pages", "gold", "quartz", "shimmer", "gills", "fungus"];
 const PICTURES = ["voyage", "hands", "mountain", "hunt"];
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 terrain.places.open();
@@ -34,9 +34,9 @@ test("the page gets the scenes as they are in the files (node tools/models/pack.
   assert.equal(fs.readFileSync(path.join(SCENES.dir, SCENES.file), "utf8"), packed(SCENES));
 });
 
-test("every cave and mine has its scene, with surfaces and pictures the game knows", async () => {
+test("every cave and mine and the settlement have a scene, with surfaces and pictures the game knows", async () => {
   const all = await scenes();
-  assert.deepEqual(Object.keys(all).sort(), caves.map((p) => p.id).sort());
+  assert.deepEqual(Object.keys(all).sort(), [...caves.map((p) => p.id), "settlement"].sort());
   for (const [id, root] of Object.entries(all)) {
     root.traverse((o) => { if (o.isMesh && o.material.userData.surface) assert.ok(SURFACES.includes(o.material.userData.surface), id + ": " + o.material.userData.surface); });
     const scene = read(THREE, root, materials());
@@ -86,6 +86,51 @@ test("the great mine has its veins in the wall, facing open space, and the fall 
   for (let x = fall.x - 4; x < fall.x + 4; x += 0.1) {
     if (field.wallLocal(x, field.floorLocal(x, fall.z) + 1.1, fall.z) < -0.42) assert.ok(Math.abs(x - fall.x) < fall.obstacles[0][2] + 0.42, "gap at " + x);
   }
+});
+
+test("the settlement stands on its ground, its finds can be reached and its cabins entered", async () => {
+  const p = terrain.places.find("settlement")[0], all = await scenes(), scene = read(THREE, all.settlement, materials()), boxes = new SolidBoxes();
+  const ground = (x, z) => terrain.groundHeightAt(p.x + x * p.uz + z * p.ux, p.z - x * p.ux + z * p.uz) - p.h;
+  for (const b of scene.solids) {
+    assert.ok(b.hx > 0 && b.hz > 0 && b.y1 >= b.y0 && b.y2 >= b.y0 && Math.max(b.y1, b.y2) > b.y0, "solid at " + [b.x, b.z]);
+    boxes.add({ ...b });
+  }
+  for (const plant of scene.plants) {
+    const at = new THREE.Vector3().setFromMatrixPosition(plant.matrix);
+    assert.ok(plant.kind === "shrub" && Math.abs(at.y - ground(at.x, at.z)) < 0.4, "shrub at " + at.toArray());
+  }
+  const floor = (x, z, from) => Math.max(ground(x, z), boxes.floorAt(x, z, from) ?? -Infinity);
+  const wanted = RelicLog.all().filter((r) => r.place === "settlement");
+  assert.deepEqual(Object.keys(scene.finds).sort(), wanted.map((r) => r.id).sort());
+  for (const [id, at] of Object.entries(scene.finds)) {
+    /* From somewhere within arm's length, on the ground or a floor, not in a wall. */
+    let near = false;
+    for (let a = 0; a < 6.28 && !near; a += 0.4) for (const d of [0.6, 1, 1.4]) {
+      const x = at.x + Math.cos(a) * d, z = at.z + Math.sin(a) * d, y = floor(x, z, at.y - 0.3), free = boxes.resolve(x, z, y, 0.3, 1.7);
+      if (at.y - y > -0.1 && at.y - y < 2.4 && Math.hypot(free.x - x, free.z - z) < 0.01) near = true;
+    }
+    assert.ok(near, id);
+  }
+  /* The way through the door, at the origin of a cabin its front looks along +z. */
+  const doors = [];
+  all.settlement.traverse((o) => { if (/^cabin/.test(o.name)) doors.push(o); });
+  assert.equal(doors.length, 5);
+  for (const cabin of doors.filter((o) => o.name !== "cabin002")) {   // that one fell down
+    for (let out = 0; out < 5; out += 0.2) {
+      const at = new THREE.Vector3(0, 0, out).applyMatrix4(cabin.matrixWorld), y = floor(at.x, at.z, at.y + 0.2), free = boxes.resolve(at.x, at.z, y, 0.3, 1.7);
+      assert.ok(Math.hypot(free.x - at.x, free.z - at.z) < 0.01, cabin.name + " is shut " + out + " m from its middle");
+    }
+  }
+  assert.equal(scene.signs.length, 3);
+});
+
+test("a solid may be turned and slope to its front, and is not drawn", () => {
+  const root = new THREE.Group(), wedge = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), new THREE.MeshStandardMaterial()), at = wedge.geometry.attributes.position;
+  for (let i = 0; i < at.count; i++) if (at.getY(i) > 0 && at.getZ(i) > 0) at.setY(i, 0.1);
+  wedge.userData.solid = true; wedge.position.set(5, 1, -3); wedge.rotation.y = 0.8; root.add(wedge);
+  const { group, solids: [b] } = read(THREE, root, materials());
+  assert.equal(group.children.length, 0);
+  for (const [key, value] of Object.entries({ x: 5, z: -3, hx: 1, hz: 2, rot: 0.8, y0: 0.5, y1: 1.5, y2: 1.1 })) assert.ok(Math.abs(b[key] - value) < 1e-5, key + " " + b[key]);
 });
 
 test("objects of one surface become one mesh, turned, mirrored and tinted as in the file", () => {

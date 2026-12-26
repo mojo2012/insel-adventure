@@ -173,17 +173,39 @@
       };
     }
 
+    /** Weathered letters on a board or a wall. */
+    function signMesh(text, width, height, dark) {
+      var cv = document.createElement("canvas"); cv.width = 1024; cv.height = 128;
+      var g = cv.getContext("2d"); g.font = "bold 92px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = dark ? "rgba(38,28,20,.86)" : "rgba(214,178,96,.82)"; g.fillText(text, 512, 66, 1000);
+      g.globalCompositeOperation = "destination-out"; for (var i = 0; i < 260; i++) { g.globalAlpha = 0.5; g.beginPath(); g.arc((i * 397) % 1024, (i * 71) % 128, 1 + i % 5, 0, 7); g.fill(); }
+      var map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: map, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
+    }
+    /** What stands at a site with a scene file. */
+    function furnishSite(site) {
+      var scene = site.scene, root = site.root;
+      scene.group.traverse(function (m) { m.castShadow = m.receiveShadow = true; });
+      root.add(scene.group);
+      scene.solids.forEach(function (b) { site.solid(b.x, b.z, b.hx, b.hz, b.rot, b.y0, b.y1, b.y2); });
+      scene.signs.forEach(function (s) {
+        var sign = signMesh(phrase(s.phrase), s.width, s.height, s.dark);
+        sign.position.fromArray(s.at); sign.quaternion.copy(s.turn); root.add(sign);
+      });
+      if (scene.plants.length) root.add(Parts.bushes(THREE, o.nature.geo.shrub, mats.leaf, scene.plants));
+    }
+
     /* Temple, fortress, village, ship and the settlement of the miners. */
     var sites = [], gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
     terrain.places.list.forEach(function (place, n) {
-      var model = InselAdventure.SiteModels[place.kind];
-      if (!model) return;
+      var model = o.scenes[place.id] ? furnishSite : InselAdventure.SiteModels[place.kind];
+      if (!model || /cave|mine|colliery/i.test(place.kind)) return;
       /* Village and ship count heights from the sea, the others from their ground. */
       var base = /temple|fortress|settlement|firesite|relic|balloon/.test(place.kind) ? place.h : 0, root = new THREE.Group();
       function world(x, z) { return { x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz }; }
       root.position.set(place.x, base, place.z);
       root.rotation.y = place.rot;
       var site = {
+        scene: model === furnishSite ? InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats) : null,
         place: place, base: base, root: root, world: world, low: low, THREE: THREE, tree: o.tree, silk: mats.silk, newKit: function (seed) { return new Parts.Kit(THREE, mats, seed); }, kit: new Parts.Kit(THREE, mats, 300 + n * 17),
         ground: function (x, z) { var p = world(x, z); return o.ground(p.x, p.z) - base; },
         solid: function (x, z, hx, hz, rot, y0, y1, y2) { var p = world(x, z); return boxes.add({ x: p.x, z: p.z, hx: hx, hz: hz, rot: place.rot + rot, y0: base + y0, y1: base + y1, y2: y2 == null ? null : base + y2 }); },
@@ -196,11 +218,7 @@
       model(site);
       site.kit.finish(root, o.nature.geo.shrub);
       (site.signs || (site.sign ? [{ text: "MORGENSTERN", at: site.sign.at, rot: site.sign.rot, roll: site.sign.roll, w: 3.6, h: 0.45 }] : [])).forEach(function (board) {
-        var cv = document.createElement("canvas"); cv.width = 1024; cv.height = 128;
-        var g = cv.getContext("2d"); g.font = "bold 92px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = board.dark ? "rgba(38,28,20,.86)" : "rgba(214,178,96,.82)"; g.fillText(board.text, 512, 66, 1000);
-        g.globalCompositeOperation = "destination-out"; for (var i = 0; i < 260; i++) { g.globalAlpha = 0.5; g.beginPath(); g.arc((i * 397) % 1024, (i * 71) % 128, 1 + i % 5, 0, 7); g.fill(); }
-        var map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
-        var sign = new THREE.Mesh(new THREE.PlaneGeometry(board.w, board.h), new THREE.MeshStandardMaterial({ map: map, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
+        var sign = signMesh(board.text, board.w, board.h, board.dark);
         sign.position.fromArray(board.at); sign.rotation.set(0, board.rot, -(board.roll || 0), "YXZ"); (board.on || root).add(sign);
       });
       group.add(root);
@@ -212,7 +230,7 @@
       var cave = caves.filter(function (c) { return c.place.id === relic.place; })[0];
       var site = sites.filter(function (s) { return s.place.id === relic.place; })[0];
       if (!cave && !site) return;
-      if (site) cave = { place: { h: site.base, rot: site.place.rot }, field: { toWorld: site.world, floorLocal: site.ground } };
+      if (site) cave = { scene: site.scene, place: { h: site.base, rot: site.place.rot }, field: { toWorld: site.world, floorLocal: site.ground } };
       /* Where the file of the place has it, else where the list of finds says. */
       var drawn = cave.scene && cave.scene.finds[relic.id];
       var at = drawn ? [drawn.x, drawn.y, drawn.z] : relic.spot ? site.spots[relic.spot] : relic.ship ? site.frame(relic.ship) : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 && !relic.floor ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);

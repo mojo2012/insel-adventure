@@ -40,6 +40,8 @@ test("every text the game asks for exists, and every text is asked for", () => {
   const source = files.map((f) => read("assets/js/" + f)).join("\n");
   const asked = new Set([...source.matchAll(/\bphrase\("([\w.]+)"\s*[,)]/g)].map((m) => m[1]));
   for (const m of read("index.html").matchAll(/data-text(?:-\w+)?="([^"]+)"/g)) asked.add(m[1]);
+  // Signs in the scene files.
+  for (const m of read("assets/scenes/scenes.js").matchAll(/"sign":"([^"]+)"/g)) asked.add(m[1]);
   for (const key of asked) assert.equal(typeof de["ui." + key], "string", key);
   // phrase("sights.names." + id): the whole group is in use.
   const groups = [...source.matchAll(/\bphrase\("([\w.]+)" \+/g)].map((m) => m[1]);
