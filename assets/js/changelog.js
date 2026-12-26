@@ -13,6 +13,14 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Neu", title: "Die Lava lebt",
+      text: "Im Lavasee und in den Strömen steigen jetzt Blasen auf, platzen und werfen glühende Tropfen. Der Strom reicht bis in den Wald: Bäume und Gras, die er berührt, brennen, rauchen und verkohlen. Ein zweiter Strom bricht an der Nordseite des Vulkans aus und stürzt über die Klippe ins Meer, wo es zischt und dampft. Auch Regen verdampft auf der Lava. In der Nähe hörst du es blubbern, knistern und zischen." },
+    { tag: "Verbessert", title: "Am Vulkan wächst nichts mehr",
+      text: "Auf der Asche des Vulkans stehen keine Bäume, Sträucher und Beeren mehr, auch nicht im Krater. Dort kannst du auch nichts anpflanzen und keine Felder anlegen." },
+    { tag: "Behoben", title: "Fehlermeldung beim Schlafen",
+      text: "Beim Aufstehen aus dem Bett oder von der Matte und beim Speichern im Liegen erschien eine rote Fehlermeldung. Jetzt stehst du wieder ganz normal neben dem Bett auf." },
+    { tag: "Behoben", title: "Fehlermeldung beim Angeln",
+      text: "Wenn ein Fisch anbiss, erschien eine rote Fehlermeldung, und dein Spielstand wurde nicht gespeichert. Das ist behoben." },
     { tag: "Neu", title: "Werkzeuge in Schrank und Truhe",
       text: "Werkzeuge und Waffen kannst du jetzt in einen Schrank oder eine Truhe legen: Jedes nimmt ein Fach, verschwindet vom Gürtel und aus der Hand. Beim Entnehmen ist es wieder am Gürtel. So bleibt der Gürtel schlank — und ein Ersatzwerkzeug wartet im Lager, falls du eines brauchst." },
     { tag: "Neu", title: "Schmetterlinge fangen",

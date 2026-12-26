@@ -8,7 +8,7 @@
 
   function create(THREE, game) {
     var {
-      mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, tire, photoScans, groundTex, siteTaken, writeEntry, collisionGrid,
+      lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, tire, photoScans, groundTex, siteTaken, writeEntry, collisionGrid,
       reedBeds, addWind, sampleGround, tallGrassAt, tallGrass, grassClearings, tallGrassView, raisedFloorAt, softGround, controlHeading, places,
       oldPaths, S, BUILDINGS, tone, noiseBurst, sfx, equipTool, toast, refreshHUD, bumpChip, beginAction, absHours, chipBurst
     } = game;
@@ -166,6 +166,7 @@
     function tillBlockReason(spot) {
       if (places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null) return "Hier ist kein Erdboden.";
       if (groundSlope(spot.x, spot.z) > 0.38) return "Hier ist es zu steil für ein Feld.";
+      if (lava.plan.bare(spot.x, spot.z)) return "Hier wächst nichts — der Boden ist nur Asche und Lavagestein.";
       if (groundH(spot.x, spot.z) < 2.4 || groundH(spot.x, spot.z) > H(100)) return "Hier wächst kein Getreide — suche dir eine Wiese.";
       if (farm.cells.size >= InselAdventure.Farm.MOST) return "Mehr Felder kannst du nicht bestellen.";
       var why = game.pits.digBlockReason(spot);

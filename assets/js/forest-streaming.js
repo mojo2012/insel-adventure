@@ -92,7 +92,7 @@
         function push(part, pos, quat, sx, sy, sz, color) {
           lists[part].push({
             entry: entry, x: pos.x, y: pos.y, z: pos.z, quat: quat,
-            sx: sx, sy: sy, sz: sz, color: color
+            sx: sx, sy: sy, sz: sz, color: !entry.burnt ? color : part === "treeSoil" ? 0x9a8c80 : 0x51463f
           });
         }
         function pickCol(cols, salt) {
@@ -171,6 +171,8 @@
         if (game.riverside.riverCourses && game.riverside.riverCourses.streams.length && game.riverside.riverCourses.inStream(x, z, 0.3)) return true;
         if (typeof game.oldPaths !== "undefined" && game.oldPaths && game.oldPaths.keepsFree(x, z)) return true;
         if (game.cliffs && game.cliffs.crags.near(x, z, 1.4)) return true;
+        /* The lava has swallowed what stood in it; on ash nothing grows. */
+        if (game.lava && (game.lava.plan.ash(x, z) || game.lava.plan.edge(x, z) < InselAdventure.LavaContact.SWALLOWED)) return true;
         /* Small sites slip through the coarse grid of the forest mask. */
         if (this.terrain.places && this.terrain.places.opened && this.terrain.places.late(x, z, 1)) return true;
         for (var i = 0; i < this.exclusions.length; i++) {
@@ -265,6 +267,9 @@
             var ageFactor = spot.age.factor, ageClass = spot.age.ageClass;
             var hp = InselAdventure.TreeAgeRules.hitsFor(ageFactor, isPine ? 8 : 6);
             var form = treeFormAt(spot.x, spot.z, spot.y, isPine, this.hash01(gx, gz, 7));
+            /* Beside the lava only a charred trunk is left, and it burns. */
+            var burnt = !!game.lava && game.lava.plan.edge(spot.x, spot.z) < InselAdventure.LavaContact.BURNS;
+            if (burnt) form = InselAdventure.TreeSpecies.BARE;
             /* Small kinds stay below their neighbours; the room they keep does not change. */
             height *= form.size || 1;
             var entry = {
@@ -274,7 +279,8 @@
               r: Math.max(0.10, form.trunkWidth * height * InselAdventure.TreeAgeRules.trunkWidthFactor(ageFactor) * 0.25),
               hp: Math.max(1, hp - (this.hits.get(id) || 0)), maxHp: hp,
               wood: InselAdventure.TreeAgeRules.woodFor(ageFactor, isPine ? 12 : 10),
-              label: InselAdventure.TreeSpecies.labelFor(form, isPine, ageClass),
+              label: burnt ? "Brennender Baum" : InselAdventure.TreeSpecies.labelFor(form, isPine, ageClass),
+              burnt: burnt,
               streamed: true,
               // Felled trees stay in the list: their stump and trunk lie here.
               felled: this.felled.has(id),

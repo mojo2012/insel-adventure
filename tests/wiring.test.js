@@ -21,7 +21,7 @@ const app = code(read("assets/js/game-app.js"));
 const made = [...app.matchAll(/^var (\w+) = IA\.(\w+)\.create\((?:THREE, )?\{\n([\s\S]*?)\n\}\);/gm)];
 const modules = {};
 for (const file of require("./app-source.js").files) {
-  const source = code(read(file)), name = (source.match(/InselAdventure\.(\w+) = \{ create: create \}/) || [])[1];
+  const source = code(read(file)), name = (source.match(/InselAdventure\.(\w+) = \{[^{}]*\bcreate: create\b[^{}]*\}/) || [])[1];
   const wired = made.find((m) => m[2] === name);
   if (!wired || name === "Workshops") continue;
   modules[wired[1]] = { file, source, given: names(wired[3]), offers: names(source.slice(source.lastIndexOf("    return {\n") + 13, source.lastIndexOf("\n    };\n  }"))) };
@@ -38,6 +38,16 @@ for (const [variable, part] of Object.entries(modules)) {
     const used = [...part.source.matchAll(/(?<![\w$.])game\.(\w+)( = (?!=)| [-+*]= |\+\+|--)?/g)];
     assert.deepEqual(used.filter((m) => !part.given.read.has(m[1])).map((m) => m[1]), []);
     assert.deepEqual(used.filter((m) => m[2] && !part.given.write.has(m[1])).map((m) => m[1]), []);
+  });
+  /* What is made later is still undefined when the needs are taken apart. */
+  test(`${part.file} asks for later parts only when it needs them`, () => {
+    const taken = part.source.match(/ {4}var \{\n([\s\S]*?)\n {4}\} = game;/)[1].split(",").map((name) => name.trim());
+    const at = made.find((m) => m[1] === variable), block = at[3];
+    const late = taken.filter((name) => {
+      const from = block.match(new RegExp(`\\bget ${name}\\(\\) \\{ return (\\w+)`)), made = from && app.search(new RegExp(`^(?:var|let|const) ${from[1]}\\b = `, "m"));
+      return from && made > at.index;
+    });
+    assert.deepEqual(late, []);
   });
   test(`${part.file} offers every name others use`, () => {
     for (const [where, source] of [["game-app.js", app], ...Object.values(modules).map((other) => [other.file, other.source])]) {

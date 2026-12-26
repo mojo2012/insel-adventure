@@ -176,7 +176,7 @@
       var THREE = this.THREE, T = THREE.TSL, object = this.builder.object, geometry = this.builder.geometry;
       var names = Object.assign(this.names(), { gl_VertexID: T.int(T.vertexIndex), positionLocal: T.positionLocal });
       this.at = names.gl_Position = T.property("vec4", "clipAt"); this.dot = names.gl_PointSize = T.property("float", "dotSize");
-      var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, hold: object.isInstancedMesh ? { instanceMatrix: "mat4" } : {}, hooks: hooks, topDown: this.topDown });
+      var program = new InselAdventure.GlslNodes.Program(THREE, treeOf(this.text.vertexShader, this.vertexDefines), { uniforms: this.uniforms, geometry: geometry, names: names, tag: "v", hold: object.isInstancedMesh ? { instanceMatrix: "mat4" } : {}, hooks: hooks, topDown: this.topDown });
       ["position", "normal", "uv", "color"].forEach(function (name) { names[name] = function () { return program.attribute(name, name === "uv" ? "vec2" : "vec3"); }; });
       if (object.isInstancedMesh) {
         var pooled = object.userData.pool && InselAdventure.WebGpuCulling.current.instance(false);

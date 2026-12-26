@@ -173,7 +173,7 @@
             var inWreck = game.sights.wrecks.some(function (w) { return Math.hypot(w.x - wx, w.z - wz) < 5.4; });
             var blocked = inWreck || clearings.some(function (c) {
               return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r;
-            });
+            }) || game.sights.lava.plan.bare(wx, wz);
             if (!blocked && game.shore.softGround) { game.shore.softGround.at(wx, wz, _softAt); blocked = Math.max(_softAt.mud, _softAt.mire, _softAt.bog, _softAt.gravel) > 0.45; }
             if (!blocked && cfg.forestMin) { sampleGround(wx, wz, cover); blocked = cover.forest < cfg.forestMin; }
             if (!blocked && moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&
@@ -249,7 +249,7 @@
       out.tall = smooth(-0.35, 0.6, vnoise(x * 0.045 + 3.1, z * 0.045 + 8.7));
       /* Marram grass in small clumps on the upper beach. */
       out.dune = 0;
-      if (waterDepthAt(x, z) > 0.02 || game.resources.nodeCells && game.resources.nodeCovers(x, z) || game.places && game.places.bare(x, z) || rockNear(x, z, -0.6) || game.cliffs.crags && game.cliffs.crags.covers(x, z, groundH(x, z), 0.15) || game.riverside.bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
+      if (waterDepthAt(x, z) > 0.02 || game.sights && game.sights.lava.plan.bare(x, z) || game.resources.nodeCells && game.resources.nodeCovers(x, z) || game.places && game.places.bare(x, z) || rockNear(x, z, -0.6) || game.cliffs.crags && game.cliffs.crags.covers(x, z, groundH(x, z), 0.15) || game.riverside.bridgeNear(x, z, 0.1)) { out.meadow = 0; return; }
       if (at(game.groundAttrs, 1) > 0.3 && out.meadow < 0.6) {
         var h = groundH(x, z), ri = h > 3 ? riverInfo(x, z) : null;
         /* Clumps between the stones, thicker away from the middle of a trail. */

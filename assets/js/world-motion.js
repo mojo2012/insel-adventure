@@ -8,7 +8,7 @@
 
   function create(game) {
     var {
-      camera, atmosphere, waterLook, birds, writeEntry, updateButterflies, lava, seaLife, pondLife, forage, nodes, setNodeScale,
+      camera, atmosphere, waterLook, birds, writeEntry, updateButterflies, lava, lavaContact, windDir, seaLife, pondLife, forage, nodes, setNodeScale,
       seaRocks, riverLook, S, workshops, parts, wildlife, home, noiseBurst, crafting, isNight, apples, absHours, input, weatherView, updateWeather
     } = game;
 
@@ -50,6 +50,11 @@
         b.g.visible = !isNight();
       });
       updateWeather(dt);
+      var eye = camera.position;
+      lavaContact.update(dt, {
+        x: eye.x, y: eye.y, z: eye.z, night: atmosphere.night || 0,
+        wind: game.weatherNow.wind, windDir: windDir, rain: game.weatherNow.rain, listening: S.mode === "playing"
+      });
       seaRocks.userData.update(tNow);
       updateButterflies(dt, tNow);
       seaLife.setNowHours(absHours());
@@ -185,7 +190,7 @@
       if (regrowWait < 0.5) return;
       dt = regrowWait; regrowWait = 0;
       nodes.forEach(function (n) {
-        if (n.available || n.tree && (n.tree.felled || n.tree.removed)) return;
+        if (n.available || n.gone || n.tree && (n.tree.felled || n.tree.removed)) return;
         n.timer -= dt;
         /* Nothing grows through the floor of a house. */
         if (n.timer <= 0 && parts.near(n.x, n.z, 0.4)) n.timer = 60;

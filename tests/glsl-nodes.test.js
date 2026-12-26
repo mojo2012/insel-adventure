@@ -57,3 +57,8 @@ test("two programs in one shader never share a name", () => {
   const own = new Program({}, tree, {}), haze = new Program({}, tree, { tag: "h" });
   assert.notEqual(own.unique("a"), haze.unique("a"));
 });
+test("the vertex stage has names of its own, apart from the fragment stage", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/js/webgpu-materials.js"), "utf8");
+  const tags = [...source.matchAll(/new InselAdventure\.GlslNodes\.Program\(.*$/gm)].map((m) => (/tag: "(\w)"/.exec(m[0]) || [])[1]);
+  assert.equal(new Set(tags).size, tags.length);
+});

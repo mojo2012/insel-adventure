@@ -1271,8 +1271,12 @@ Three.js dependency and can be tested in Node.
 - `assets/js/butterfly-meadows.js` — `ButterflyMeadows`: butterflies and the
   flower meadows they live in
 - `assets/js/volcano-lava.js` — `VolcanoLava`: the lava lake that fills the
-  crater up to its lowest rim and the stream that spills over there and runs
-  downhill (`LavaPlan` has no DOM and no Three.js)
+  crater up to its lowest rim, the stream that spills over there and runs down
+  into the forest, and a second one from a vent in the north flank to the sea;
+  also where nothing grows (`LavaPlan` has no DOM and no Three.js)
+- `assets/js/lava-contact.js` — `LavaContact`: bubbles in the lava, burning and
+  smoking plants beside the streams, steam where lava meets water or rain
+  (`LavaTouch` finds the places, without DOM and Three.js)
 - `assets/js/landmarks.js` — `Landmarks`: wrecks, lighthouse, stone circle and
   the volcano with its smoke
 - `assets/js/resource-nodes.js` — `ResourceNodes`: what lies about to be
