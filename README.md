@@ -964,6 +964,14 @@ Three.js dependency and can be tested in Node.
 - `assets/js/catalogs.js` — `Catalogs`: data and texts put together, which is
   what the rest of the game asks. `tests/catalogs.test.js` finds typing errors,
   such as a recipe with a material that does not exist or a missing text
+- `assets/js/data/world.js` — the island as plain JSON: coast, mountains, lakes,
+  rivers, trails, sights and every place with the way its spot is found. Its head
+  explains the fields; `tests/world.test.js` finds names that lead nowhere
+- `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
+  the README there says how to change one and which names the game knows
+- `assets/js/model-store.js` — `ModelStore`: these files as Three.js objects, with
+  collider and moving parts. `assets/gltf-loader.min.js` is the loader of Three.js,
+  bundled from `tools/models/loader-entry.js`
 - `assets/js/core.js` — domain core: `GameConfig` (island-size presets
   and all balance parameters: cliff strength, forest density, tree and
   giant-tree scale), `Inventory`, `ToolBelt`, `TimeSystem`,
@@ -972,7 +980,7 @@ Three.js dependency and can be tested in Node.
   Vertex arrays to `BufferGeometry`, merging coloured parts, distance
   fields and turning such a field into a surface
 - `assets/js/terrain-model.js` — `TerrainModel` and `RiverSystem`:
-  authored island features scaled by `GameConfig`, cliff/plateau/gorge
+  the plan of `data/world.js` scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding
   queries, forest-density mask and safe-position lookup for old saves;
   `mendRiverShores` piles up even banks where a river runs just above the sea
@@ -986,8 +994,8 @@ Three.js dependency and can be tested in Node.
   shape of its fruit and on which twigs of the crown it hangs
 - `assets/js/terrain-erosion.js` — `TerrainErosion`: river erosion on a
   height grid, free of DOM and Three.js
-- `assets/js/terrain-places.js` — `TerrainPlaces`: chooses the sites of
-  caves, mine, temple, fortress, village and ship for every island size,
+- `assets/js/terrain-places.js` — `TerrainPlaces`: finds the spots for the
+  places of `data/world.js` on every island size,
   shapes the great cliff with its ledge and levels the building ground
 - `assets/js/site-clearing.js` — `SiteClearing`: takes trees, stones and
   gatherables off places that came to the island late, after planting, so

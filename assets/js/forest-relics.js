@@ -2,7 +2,7 @@
  * Insel Adventure - what the people of the sun left in the woods.
  *
  * Single pillars, statues, carved stones and altars, half sunk and overgrown,
- * each at a spot of TerrainPlaces.FOREST. One builder per form works in the
+ * each at a spot of data/world.js. One builder per form works in the
  * frame of its place like the great sites in site-models.js. Metres.
  */
 (function (global) {

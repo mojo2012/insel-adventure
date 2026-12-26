@@ -11,7 +11,7 @@
   function create(THREE, game) {
     var {
       clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene, atmosphere, mat, clad,
-      photoScans, waterLook, addCollider, collisionGrid, boulderMaterials, builtStoneMaterial, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
+      photoScans, models, waterLook, addCollider, collisionGrid, boulderMaterials, builtStoneMaterial, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
       controlHeading, softSprite, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
     } = game;
 
@@ -393,50 +393,21 @@
       return m;
     }
     function buildMat(x, z, rotY, floor) { return raise(matModel(x, z, rotY, floor), game.mats, 0); }
-    /* Bed: frame, mattress, blanket, pillow, headboard; platform levels the slope. */
-    function bedModel(x, z, rotY, floor) {
-      var g = new THREE.Group();
-      var frameM = clad("wood", mat(0x75543a, 1, true));
-      var standY = floor != null ? floor : groundH(x, z);
-      var baseY = floor != null ? floor + 0.7 : groundBaseY(x, z, 1.5);
-      var topY = standY + 0.62;
-      var platform = new THREE.Mesh(new THREE.BoxGeometry(1.9, topY - baseY + 0.7, 3.1), clad("wood", mat(0x8a6544, 1, true)));
-      platform.position.y = (topY - 0.32 + baseY - 0.7) / 2 - standY;
-      platform.castShadow = true; platform.receiveShadow = true;
-      g.add(platform);
-      var mattress = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.30, 2.9), clad("cloth", mat(0xe8e0cc, 1)));
-      mattress.position.y = 0.62;
-      mattress.castShadow = true; mattress.receiveShadow = true;
-      g.add(mattress);
-      var blanket = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.16, 1.95), clad("cloth", mat(0x3e7a8a, 1)));
-      blanket.position.set(0, 0.80, 0.42);
-      blanket.castShadow = true;
-      g.add(blanket);
-      var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.22, 0.62), clad("cloth", mat(0xffffff, 1)));
-      pillow.position.set(0, 0.86, -1.02);
-      pillow.castShadow = true;
-      g.add(pillow);
-      var headboard = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.25, 0.16), frameM);
-      headboard.position.set(0, 0.95, -1.52);
-      headboard.castShadow = true;
-      g.add(headboard);
-      [[-0.85, -1.45], [0.85, -1.45], [-0.85, 1.45], [0.85, 1.45]].forEach(function (c) {
-        var post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.15, 8), frameM);
-        post.position.set(c[0], 0.55, c[1]);
-        post.castShadow = true;
-        g.add(post);
-        var knob = new THREE.Mesh(new THREE.SphereGeometry(0.10, 9, 8), frameM);
-        knob.position.set(c[0], 1.16, c[1]);
-        g.add(knob);
-      });
-      g.position.set(x, standY, z);
-      g.rotation.y = rotY;
-      var b = { x: x, z: z, rot: rotY, group: g, kind: "bed", y: floor };
-      return b;
+    /** A model from a file on its spot; margin: how much deeper than the lowest ground its foot goes on a slope. */
+    function standing(name, x, z, rotY, floor, reach, margin) {
+      var y = floor != null ? floor : groundH(x, z);
+      var made = models.make(name, floor != null ? 0 : Math.max(0, y - groundBaseY(x, z, reach)) + margin);
+      made.group.position.set(x, y, z);
+      made.group.rotation.y = rotY;
+      return made;
     }
-    function buildBed(x, z, rotY, floor) { 
-      var bed = raise(bedModel(x, z, rotY, floor), game.beds, 0), dx = Math.sin(rotY) * 0.6, dz = Math.cos(rotY) * 0.6;
-      bed.collider = collisionGrid.addCapsule(x - dx, z - dz, x + dx, z + dz, 0.95, { built: true, floor: floor });
+    function bedModel(x, z, rotY, floor) {
+      var made = standing("bed", x, z, rotY, floor, 1.5, 0.7);
+      return { x: x, z: z, rot: rotY, group: made.group, body: made.collider, kind: "bed", y: floor };
+    }
+    function buildBed(x, z, rotY, floor) {
+      var bed = raise(bedModel(x, z, rotY, floor), game.beds, 0), half = bed.body.hz - bed.body.hx, dx = Math.sin(rotY) * half, dz = Math.cos(rotY) * half;
+      bed.collider = collisionGrid.addCapsule(x - dx, z - dz, x + dx, z + dz, bed.body.hx, { built: true, floor: floor });
       return bed;
     }
     function wellModel(x, z, rotY) {
@@ -763,192 +734,33 @@
       game.saving.saveGame("action");
     }
 
+    /** Furniture that holds things. In the open a round collider, on a floor a box on its own storey only. */
+    function putStorage(made, floor) {
+      var body = made.body, scale = made.group.scale;
+      raise(made, game.cabinets, floor != null ? 0 : body.radius);
+      if (floor != null) made.box = places.boxes.add({ x: made.x, z: made.z, hx: body.hx * scale.x, hz: body.hz * scale.z, rot: made.rot, y0: floor, y1: floor + body.height * scale.y });
+      return made;
+    }
     /**
      * Wooden wardrobe ("Schrank") with two hinged doors and shelves.
      * The front (+z) faces the player who built it, like the hut door.
-     * A buried plinth levels the slope so the cabinet always stands
-     * grounded; each cabinet owns its own CabinetStorage contents.
+     * Each cabinet owns its own CabinetStorage contents.
      */
     function cabinetModel(x, z, rotY, contents, floor) {
-      var gy = floor != null ? floor : groundH(x, z);
-      var baseY = floor != null ? floor : groundBaseY(x, z, 1.35);
-      var g = new THREE.Group();
-      g.position.set(x, gy, z);
-      g.rotation.y = rotY;
-      var woodM = clad("wood", mat(0x8a5a33, 0.92, true));
-      var woodDarkM = clad("wood", mat(0x6d4423, 0.95, true));
-      var woodLightM = clad("wood", mat(0xa06a3a, 0.92, true));
-      var innerM = clad("wood", mat(0x7a5230, 1, true));
-      var W = 2.3, H = 3.25, D = 1.15, T = 0.13;
-      /* Plinth/foundation down below the lowest footprint point. */
-      var plinthH = Math.max(0.5, gy - baseY + 0.55);
-      var plinth = new THREE.Mesh(new THREE.BoxGeometry(W + 0.22, plinthH, D + 0.22), woodDarkM);
-      plinth.position.y = (baseY - gy) + plinthH / 2 - 0.28;
-      plinth.castShadow = true; plinth.receiveShadow = true;
-      g.add(plinth);
-      /* Carcass: sides, top, bottom and back. */
-      [-1, 1].forEach(function (s) {
-        var side = new THREE.Mesh(new THREE.BoxGeometry(T, H, D), woodM);
-        side.position.set(s * (W / 2 - T / 2), 0.22 + H / 2, 0);
-        side.castShadow = true; side.receiveShadow = true;
-        g.add(side);
-      });
-      var bottom = new THREE.Mesh(new THREE.BoxGeometry(W, T, D), woodM);
-      bottom.position.y = 0.22 + T / 2;
-      bottom.castShadow = true; bottom.receiveShadow = true;
-      g.add(bottom);
-      var top = new THREE.Mesh(new THREE.BoxGeometry(W, T, D), woodM);
-      top.position.y = 0.22 + H - T / 2;
-      top.castShadow = true;
-      g.add(top);
-      var back = new THREE.Mesh(new THREE.BoxGeometry(W - T * 2, H - T * 2, 0.07), innerM);
-      back.position.set(0, 0.22 + H / 2, -D / 2 + 0.08);
-      back.receiveShadow = true;
-      g.add(back);
-      /* Cornice on top and a trim strip above the doors. */
-      var cornice = new THREE.Mesh(new THREE.BoxGeometry(W + 0.34, 0.2, D + 0.34), woodDarkM);
-      cornice.position.y = 0.22 + H + 0.1;
-      cornice.castShadow = true;
-      g.add(cornice);
-      var cornice2 = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, 0.14, D + 0.16), woodLightM);
-      cornice2.position.y = 0.22 + H + 0.27;
-      cornice2.castShadow = true;
-      g.add(cornice2);
-      /* Shelves with a few stored crates and jars for looks. */
-      var shelfYs = [0.95, 1.75, 2.55];
-      shelfYs.forEach(function (sy) {
-        var shelf = new THREE.Mesh(new THREE.BoxGeometry(W - T * 2 - 0.04, 0.09, D - 0.22), woodLightM);
-        shelf.position.set(0, sy, -0.03);
-        shelf.castShadow = true; shelf.receiveShadow = true;
-        g.add(shelf);
-      });
-      var crateCols = [0x9a7448, 0x8a6544, 0xa8834a];
-      [[-0.58, 0.62, 0.72], [0.42, 0.58, 0.66], [-0.45, 1.42, 0.62], [0.55, 2.22, 0.58]].forEach(function (c, idx) {
-        var crate = new THREE.Mesh(new THREE.BoxGeometry(c[2], 0.52, 0.62), clad("wood", mat(crateCols[idx % 3], 1, true)));
-        crate.position.set(c[0], c[1], -0.08);
-        g.add(crate);
-        var lid = new THREE.Mesh(new THREE.BoxGeometry(c[2] + 0.05, 0.07, 0.67), woodDarkM);
-        lid.position.set(c[0], c[1] + 0.29, -0.08);
-        g.add(lid);
-      });
-      [[0.62, 1.32], [-0.62, 2.12], [0.1, 2.92]].forEach(function (j) {
-        var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.44, 10), clad("clay", mat(0xb3552e, 0.85, true)));
-        jar.position.set(j[0], j[1], -0.05);
-        g.add(jar);
-        var jarLid = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.07, 10), woodDarkM);
-        jarLid.position.set(j[0], j[1] + 0.25, -0.05);
-        g.add(jarLid);
-      });
-      /* Two hinged doors; pivot groups sit on the outer edges so the
-         doors swing open when the storage panel is shown. */
-      var doors = [];
-      [-1, 1].forEach(function (s) {
-        var pivot = new THREE.Group();
-        pivot.position.set(s * (W / 2 - T - 0.02), 0, D / 2 - 0.02);
-        var doorW = W / 2 - T - 0.04;
-        var door = new THREE.Mesh(new THREE.BoxGeometry(doorW, H - 0.34, 0.09),
-          s < 0 ? woodM : woodLightM);
-        door.position.set(-s * doorW / 2, 0.22 + H / 2, 0);
-        door.castShadow = true; door.receiveShadow = true;
-        pivot.add(door);
-        /* Recessed panel frames on each door. */
-        [1.05, 2.35].forEach(function (py) {
-          var frame = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.3, 1.05, 0.045), woodDarkM);
-          frame.position.set(-s * doorW / 2, py, 0.055);
-          pivot.add(frame);
-          var panel = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.44, 0.9, 0.05),
-            s < 0 ? woodLightM : woodM);
-          panel.position.set(-s * doorW / 2, py, 0.06);
-          pivot.add(panel);
-        });
-        /* Vertical plank grooves. */
-        for (var pg = 1; pg <= 2; pg++) {
-          var groove = new THREE.Mesh(new THREE.BoxGeometry(0.035, H - 0.5, 0.03), woodDarkM);
-          groove.position.set(-s * doorW * pg / 3, 0.22 + H / 2, 0.055);
-          pivot.add(groove);
-        }
-        var knob = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), clad("wood", mat(0x3d2c1a, 0.7)));
-        knob.position.set(-s * (doorW - 0.16), 1.72, 0.13);
-        knob.castShadow = true;
-        pivot.add(knob);
-        g.add(pivot);
-        doors.push(pivot);
-      });
+      var made = standing("cabinet", x, z, rotY, floor, 1.35, 0);
       /* Lower below a ceiling. */
-      if (floor != null) g.scale.set(0.85, 0.70, 0.85);
-      var cabinet = {
-        box: null,
-        x: x, z: z, y: floor, rot: rotY, group: g, kind: "cabinet",
-        storage: new InselAdventure.CabinetStorage(contents),
-        doors: doors, doorOpen: 0
-      };
-      return cabinet;
+      if (floor != null) made.group.scale.set(0.85, 0.70, 0.85);
+      return { box: null, x: x, z: z, y: floor, rot: rotY, group: made.group, body: made.collider, kind: "cabinet",
+        storage: new InselAdventure.CabinetStorage(contents), doors: [made.part("doorLeft"), made.part("doorRight")], doorOpen: 0 };
     }
-    function buildCabinet(x, z, rotY, contents, floor) {
-      var cabinet = raise(cabinetModel(x, z, rotY, contents, floor), game.cabinets, floor != null ? 0 : 1.28);
-      /* In the way on its own storey only. */
-      if (floor != null) cabinet.box = places.boxes.add({ x: x, z: z, hx: 1.0, hz: 0.52, rot: rotY, y0: floor, y1: floor + 2.6 });
-      return cabinet;
-    }
-    /**
-     * Wooden chest ("Kiste"): planks between dark battens, rope handles and a
-     * lid that opens with the storage panel. Lives in the list of cabinets.
-     */
+    function buildCabinet(x, z, rotY, contents, floor) { return putStorage(cabinetModel(x, z, rotY, contents, floor), floor); }
+    /** Wooden chest ("Kiste") with a lid that opens with the storage panel. Lives in the list of cabinets. */
     function chestModel(x, z, rotY, contents, floor) {
-      var gy = floor != null ? floor : groundH(x, z), baseY = floor != null ? floor : groundBaseY(x, z, 0.8);
-      var g = new THREE.Group(), W = 1.30, D = 0.80, H = 0.62, T = 0.06, FOOT = 0.10;
-      g.position.set(x, gy, z);
-      g.rotation.y = rotY;
-      var planks = [clad("wood", mat(0x8a5a33, 0.92, true)), clad("wood", mat(0x96622f, 0.92, true)), clad("wood", mat(0x7f5230, 0.92, true))], dark = clad("wood", mat(0x5f3d1e, 0.95, true)), iron = clad("iron", mat(0x3b3a3a, 0.6, true)), rope = clad("thatch", mat(0xc2a878, 1, true));
-      function box(parent, w, h, d, m, px, py, pz) {
-        var mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-        mesh.position.set(px, py, pz);
-        mesh.castShadow = mesh.receiveShadow = true;
-        parent.add(mesh);
-        return mesh;
-      }
-      /* Runners reach down to the lowest ground under the chest. */
-      var deep = Math.max(0, gy - baseY) + 0.12;
-      [-1, 1].forEach(function (s) { box(g, 0.14, FOOT + deep, D - 0.06, dark, s * (W / 2 - 0.2), (FOOT - deep) / 2, 0); });
-      box(g, W - 0.02, T, D - 0.02, planks[2], 0, FOOT + T / 2, 0);
-      for (var row = 0; row < 3; row++) {
-        var h = H / 3, y = FOOT + (row + 0.5) * h;
-        [-1, 1].forEach(function (s) {
-          box(g, W, h - 0.012, T, planks[(row + (s > 0 ? 0 : 1)) % 3], 0, y, s * (D / 2 - T / 2));
-          box(g, T, h - 0.012, D - T * 2, planks[(row + 2) % 3], s * (W / 2 - T / 2), y, 0);
-        });
-      }
-      [-1, 1].forEach(function (s) {
-        [-1, 1].forEach(function (f) { box(g, 0.10, H, 0.035, dark, s * (W / 2 - 0.13), FOOT + H / 2, f * (D / 2 + 0.012)); });
-        var handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 6, 12, Math.PI), rope);
-        handle.position.set(s * (W / 2 + 0.018), FOOT + H * 0.66, 0);
-        handle.rotation.set(Math.PI, Math.PI / 2, 0);
-        g.add(handle);
-      });
-      /* Something to see inside: a sack and two jars. */
-      var sack = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), clad("cloth", mat(0xb59a6a, 1, true)));
-      sack.position.set(-0.28, FOOT + 0.24, 0); sack.scale.set(1, 0.85, 0.95);
-      g.add(sack);
-      [[0.16, -0.12], [0.38, 0.12]].forEach(function (q) {
-        var jar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.36, 10), clad("clay", mat(0xb3552e, 0.85, true)));
-        jar.position.set(q[0], FOOT + 0.24, q[1]);
-        g.add(jar);
-      });
-      /* Lid on its hinge at the back. */
-      var lid = new THREE.Group();
-      lid.position.set(0, FOOT + H + 0.005, -D / 2);
-      for (var k = 0; k < 4; k++) box(lid, W + 0.08, 0.055, (D + 0.08) / 4 - 0.01, planks[k % 3], 0, 0.028, -0.02 + (k + 0.5) * (D + 0.08) / 4);
-      [-1, 1].forEach(function (s) { box(lid, 0.10, 0.04, D + 0.09, dark, s * (W / 2 - 0.13), 0.072, D / 2 + 0.02); });
-      box(lid, 0.15, 0.17, 0.03, iron, 0, -0.03, D + 0.075);
-      g.add(lid);
-      return { box: null, x: x, z: z, y: floor, rot: rotY, group: g, kind: "chest", lid: lid, doorOpen: 0,
+      var made = standing("chest", x, z, rotY, floor, 0.8, 0);
+      return { box: null, x: x, z: z, y: floor, rot: rotY, group: made.group, body: made.collider, kind: "chest", lid: made.part("lid"), doorOpen: 0,
         storage: new InselAdventure.CabinetStorage(contents, InselAdventure.CabinetStorage.CHEST_SLOTS) };
     }
-    function buildChest(x, z, rotY, contents, floor) {
-      var chest = raise(chestModel(x, z, rotY, contents, floor), game.cabinets, floor != null ? 0 : 0.72);
-      if (floor != null) chest.box = places.boxes.add({ x: x, z: z, hx: 0.68, hz: 0.44, rot: rotY, y0: floor, y1: floor + 0.8 });
-      return chest;
-    }
+    function buildChest(x, z, rotY, contents, floor) { return putStorage(chestModel(x, z, rotY, contents, floor), floor); }
     /* What the code does for the buildings of data/buildings.js. at: { x, z, rot, y },
        y only for furniture on a floor. model: made, but not standing there yet (also
        the preview of a site); build: puts it up; list: all that stand. A new building

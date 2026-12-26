@@ -318,6 +318,7 @@ function rockEnvironmentTexture() {
 
 /* Shared tree and rock parts with their textures (nature-models.js). */
 var photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
+var models = await IA.ModelStore.load(THREE);
 var nature = IA.NatureModels.create(THREE, renderer, {
   scans: photoScans,
   quality: atmosphere.quality,
@@ -886,7 +887,7 @@ function animalHomes() {
 
 var home = IA.HomeBuildings.create(THREE, {
   clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene,
-  get softwareRenderer() { return softwareRenderer; }, atmosphere, mat, clad, photoScans, waterLook: waters.waterLook,
+  get softwareRenderer() { return softwareRenderer; }, atmosphere, mat, clad, photoScans, models, waterLook: waters.waterLook,
   addCollider: instancing.addCollider, collisionGrid: instancing.collisionGrid, boulderMaterials: stones.boulderMaterials, builtStoneMaterial: stones.builtStoneMaterial,
   bankedGroundH: meadow.bankedGroundH, wrecks: sights.wrecks, seaLife, raisedFloorAt: riverside.raisedFloorAt, stoneFloorAt: riverside.stoneFloorAt,
   controlHeading: aiming.controlHeading, softSprite, places, S, get campfires() { return campfires; }, get huts() { return huts; },
@@ -2266,6 +2267,7 @@ if (IA.WebGpu.resuming() && saving.saveLoaded) startGame();
 window.InselAdventureGame = {
   get state() { return S; },
   get cabinets() { return cabinets; },
+  get buildingKinds() { return home.KINDS; },
   get boulders() { return stones.boulders; },
   get hammerRocks() { return instancing.hammerRocks; },
   get inputMode() { return aiming.inputMode; },
