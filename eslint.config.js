@@ -3,7 +3,7 @@
 const globals = (names) => Object.fromEntries(names.split(" ").map((name) => [name, "readonly"]));
 const BROWSER = globals("window document navigator location performance console localStorage requestAnimationFrame cancelAnimationFrame " +
   "setTimeout clearTimeout setInterval clearInterval URLSearchParams URL Image fetch matchMedia screen devicePixelRatio HTMLElement Event " +
-  "KeyboardEvent MouseEvent atob btoa Blob ImageData THREE");
+  "KeyboardEvent MouseEvent atob btoa TextEncoder TextDecoder Blob ImageData THREE");
 
 const RULES = {
   "no-undef": "error",
@@ -42,6 +42,6 @@ module.exports = [
     languageOptions: { ecmaVersion: 2020, sourceType: "script", globals: Object.assign({}, BROWSER, globals("globalThis module require")) },
     rules: RULES },
   { files: ["tests/*.js", "eslint.config.js"],
-    languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals("__dirname console process setTimeout performance structuredClone URL Buffer") },
+    languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals("__dirname console process setTimeout performance structuredClone URL Buffer TextDecoder") },
     rules: Object.assign({}, RULES, { "no-implicit-globals": "off" }) }
 ];

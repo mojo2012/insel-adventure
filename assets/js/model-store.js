@@ -17,12 +17,7 @@
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-
-  function bytesOf(text) {
-    var raw = global.atob(text), bytes = new Uint8Array(raw.length);
-    for (var i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    return bytes.buffer;
-  }
+  var Packing = InselAdventure.ModelPacking || require("./model-packing.js");
 
   /** The box of the part named collider, in the frame of the model: { hx, hz, height, radius } or null. */
   function takeCollider(THREE, root) {
@@ -97,11 +92,11 @@
     }
   }
 
-  /** Resolves to the packed files { name: base64 } as Three.js scenes { name: scene }. */
+  /** Resolves to the packed files { name: packed } as Three.js scenes { name: scene }. */
   function parse(data) {
     var loader = new InselAdventure.GLTFLoader(), scenes = {};
     return Promise.all(Object.keys(data).map(function (name) {
-      return loader.parseAsync(bytesOf(data[name]), "").then(function (gltf) { scenes[name] = gltf.scene; });
+      return loader.parseAsync(Packing.unpack(data[name]), "").then(function (gltf) { scenes[name] = gltf.scene; });
     })).then(function () { return scenes; });
   }
   /** Resolves to the store with every model of assets/models. */
