@@ -1,11 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { Catalogs, LogRules, StarterKit } = IA;
-const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("the saw is a queueable tool on the belt (key 6)", () => {
   assert.equal(Catalogs.toolOrder[5], "saw");
@@ -15,7 +12,6 @@ test("the saw is a queueable tool on the belt (key 6)", () => {
   assert.match(require("../assets/js/tool-icons.js").saw, /^<svg/, "icon");
   assert.match(app, /ItemCatalog\.visible/, "inventory grid");
   assert.match(app, /Digit\[1-9\]/, "number key 6");
-  assert.match(read("assets/js/player-model.js"), /type === "saw"/, "held model");
   assert.match(require("./page-source.js").html, /0–9/, "help dialog");
 });
 

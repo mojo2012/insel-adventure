@@ -236,7 +236,7 @@ var waters = IA.IslandWater.create(THREE, {
 
 await loadStep(38, phrase("game.treesGrowing"));
 var shapes = IA.TreeShapes.create(THREE, {
-  lerp, nature
+  lerp, nature, models
 });
 
 /* Distant islands on the horizon: real coarse terrain with irregular
@@ -345,6 +345,7 @@ var sights = IA.Landmarks.create(THREE, {
    Sculpted and skinned in player-model.js; this file only poses the joints.
    Feet stand exactly on the rendered ground, including on slopes. */
 var playerModel = IA.PlayerModel.create(THREE, {
+  models,
   detail: softwareRenderer || phone ? 1.6 : 1.2
 });
 var player = playerModel.root;
@@ -546,7 +547,7 @@ var softSprite = waters.glowTexture(0.5, 0.55);
 
 /* Caves, mine, old buildings and what there is to find in them. */
 var places = IA.Places.create(THREE, {
-  terrain: terrain, scenes: scenes, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
+  terrain: terrain, scenes: scenes, models: models, nature: nature, sandMap: ground.groundTex.sand, mossTop: H(118), quality: softwareRenderer ? "low" : atmosphere.quality,
   ground: groundH, doors: ground.doorUniform, reducedMotion: reducedMotion,
   tree: { geo: shapes.treeGeo, bark: shapes.treeTex.bark, leaves: nature.leafMaterial, wind: fading.addWind },
   wind: function () { return { blow: sky.weatherNow.blow || 0, x: sky.windDir.x, z: sky.windDir.z }; }
@@ -782,7 +783,7 @@ var mining = IA.RockWork.create(THREE, {
 });
 
 var hunting = IA.HuntingActions.create(THREE, {
-  clamp, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
+  clamp, models, waterLevelAt, groundH, scene, camera, mat, tire, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry,
   boulders: stones.boulders, refreshToolVisibility, seaLife, ITEMS: resources.ITEMS, get inputMode() { return aiming.inputMode; },
   controlHeading: aiming.controlHeading, S, hunt, wildlife, noiseBurst: sound.noiseBurst, sfx: sound.sfx, discoverItem: bag.discoverItem,
   recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
@@ -810,13 +811,13 @@ var apples = IA.AppleHarvest.create(THREE, {
   get pits() { return pits; }, get saving() { return saving; }, get shakingTrees() { return motion.shakingTrees; }
 });
 var finds = IA.FindsAndTorch.create(THREE, {
-  reducedMotion, mat, _up: instancing._up, pParts, ITEMS: resources.ITEMS, places, S, initAudio: sound.initAudio, noiseBurst: sound.noiseBurst,
+  reducedMotion, models, _up: instancing._up, pParts, ITEMS: resources.ITEMS, places, S, initAudio: sound.initAudio, noiseBurst: sound.noiseBurst,
   sfx: sound.sfx, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, recordDiscovery: logbook.recordDiscovery,
   toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, get work() { return work; }, get saving() { return saving; },
   get input() { return input; }, get sky() { return sky; }, isNight, equipTool
 });
 var angling = IA.Fishing.create(THREE, {
-  clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,
+  clamp, lerp, models, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses: riverside.riverCourses,
   controlHeading: aiming.controlHeading, S, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, toast: hud.toast,
   refreshHUD: hud.refreshHUD, collectSea: gathering.collectSea, pickupSea: gathering.pickupSea, beginAction: (...args) => work.beginAction(...args),
   chipBurst: puffs.chipBurst, get saving() { return saving; }
@@ -1425,7 +1426,7 @@ var tracks = IA.Tracks.create(THREE, {
 });
 
 var session = IA.MultiplayerSession.create(THREE, {
-  showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks: instancing.hammerRocks, updateHammerRock: instancing.updateHammerRock,
+  showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks: instancing.hammerRocks, updateHammerRock: instancing.updateHammerRock,
   forestStreamer: forest.forestStreamer, isTreeFruit: planting.isTreeFruit, reedBeds: planting.reedBeds,
   boulders: stones.boulders, updateBoulderVisual: stones.updateBoulderVisual, tallGrass: meadow.tallGrass, tallGrassView: meadow.tallGrassView,
   pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, setNodeScale: resources.setNodeScale,

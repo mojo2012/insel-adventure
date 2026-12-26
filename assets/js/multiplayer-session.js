@@ -12,7 +12,7 @@
 
   function create(THREE, game) {
     var {
-      showLoading, reducedMotion, config, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
+      showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
       reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
       setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, buildMat, buildBed, buildWell, buildCabinet, buildChest,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
@@ -332,7 +332,7 @@
         }
         return remote;
       }
-      var model = InselAdventure.PlayerModel.create(THREE, { detail: 2.4 });
+      var model = InselAdventure.PlayerModel.create(THREE, { models, detail: 2.4 });
       var garment = MP.sanitizeTint(tint) || MP.colorForSeat(seat);
       var tintColor = new THREE.Color(garment);
       /* Garment only: shirt, sleeves and trousers take the player's tint;

@@ -18,76 +18,14 @@
   var CaveField = InselAdventure.Interiors.CaveField, SolidBoxes = InselAdventure.Interiors.SolidBoxes, RelicLog = InselAdventure.RelicLog;
 
   var CAVES = ["", "crack", "tomb", "pool"];   // plan by index of the hidden caves
-  var CLAY = [0.36, 0.17, 0.09], CLAY2 = [0.42, 0.27, 0.15], GOLD = [0.95, 0.66, 0.22], WOOD = [0.62, 0.52, 0.42], DARK = [0.40, 0.33, 0.27];
+
 
   /* What stands in a cave without a scene file. */
   var FURNISH = { firetemple: InselAdventure.TempleModels.furnish };
 
-  /* ---------- Finds ---------- */
-  var MODELS = {
-    heart: function (kit) { InselAdventure.TempleModels.heart(kit); },
-    mirror: function (kit) {
-      kit.pot(0, 0.10, 0, 1, [0.02, 0.02, 0.025], { mat: "gloss", bands: false, tilt: 1.0, turn: 0, profile: [[0.001, 0.02], [0.13, 0.02], [0.135, 0.01], [0.13, 0]] });
-      kit.pot(0, 0.095, 0, 1, GOLD, { mat: "gold", bands: false, tilt: 1.0, turn: 0, profile: [[0.128, 0.022], [0.15, 0.03], [0.165, 0.01], [0.15, -0.01], [0.001, -0.012]] });
-    },
-    sandals: function (kit) {
-      [-0.09, 0.09].forEach(function (x, i) {
-        kit.of("clay").pole([[x, 0.02, -0.13 + i * 0.05], [x, 0.025, 0], [x, 0.02, 0.13 + i * 0.05]], [0.035, 0.045, 0.04], 7, [0.36, 0.28, 0.16]);
-        kit.of("clay").pole([[x - 0.045, 0.03, 0], [x, 0.09, 0.02], [x + 0.045, 0.03, 0]], 0.008, 5, [0.42, 0.12, 0.07]);
-      });
-    },
-    pickaxe: function (kit) { InselAdventure.MineModels.pickaxe(kit, function (a, h, b) { return [h - 0.45, 0.05 + Math.abs(a) * 0.1, a + b]; }); },
-    carbide: function (kit) {
-      var brass = [0.72, 0.50, 0.20];
-      kit.pot(0, 0, 0, 1, brass, { mat: "gold", bands: false, profile: [[0.001, 0], [0.052, 0], [0.055, 0.02], [0.052, 0.07], [0.056, 0.075], [0.050, 0.085], [0.044, 0.12], [0.022, 0.135], [0.018, 0.15], [0.001, 0.152]] });
-      kit.of("gold").pole([[0, 0.095, 0.045], [0, 0.10, 0.075]], [0.05, 0.062], 14, brass); kit.of("glow").pole([[0, 0.098, 0.05], [0, 0.098, 0.078]], [0.052, 0.054], 14, [0.62, 0.58, 0.48]);
-      kit.of("iron").pole([[-0.055, 0.05, 0], [-0.075, 0.13, 0], [0, 0.21, 0], [0.075, 0.13, 0], [0.055, 0.05, 0]], 0.004, 5, [0.3, 0.22, 0.17]);
-    },
-    harmonica: function (kit) { kit.block(0, 0.02, 0, 0.07, 0.012, 0.018, 0.4, 0.004, { mat: "gold" }); kit.block(0, 0.02, 0, 0.066, 0.007, 0.020, 0.4, 0.001, { mat: "leather" }); },
-    doll: function (kit) {
-      kit.of("cloth").pole([[0, 0.03, -0.10], [0, 0.05, -0.02], [0, 0.045, 0.05]], [0.075, 0.045, 0.02], 9, [0.50, 0.22, 0.18]); kit.of("cloth").pole([[0, 0.05, 0.04], [0, 0.05, 0.07], [0, 0.05, 0.12], [0, 0.05, 0.14]], [0.02, 0.042, 0.042, 0.004], 9, [0.72, 0.58, 0.44]);
-      kit.of("cloth").pole([[-0.11, 0.03, 0.0], [0, 0.05, 0.035], [0.10, 0.025, 0.06]], 0.014, 5, [0.72, 0.58, 0.44]); [-0.03, 0.03].forEach(function (x) { kit.of("cloth").pole([[x, 0.03, -0.09], [x * 1.4, 0.02, -0.19]], 0.014, 5, [0.3, 0.24, 0.2]); });
-    },
-    disc: function (kit) {
-      kit.pot(0, 0.02, 0, 1, GOLD, { mat: "gold", bands: false, profile: [[0.001, 0], [0.20, 0], [0.21, 0.02], [0.19, 0.045], [0.16, 0.035], [0.12, 0.035], [0.10, 0.055], [0.001, 0.07]] });
-      for (var i = 0; i < 12; i++) { var a = i * 0.5236; kit.block(Math.cos(a) * 0.145, 0.055, Math.sin(a) * 0.145, 0.020, 0.012, 0.008, -a, 0.004, { mat: "gold" }); }
-    },
-    hook: function (kit) { var p = []; for (var i = 0; i <= 14; i++) { var a = i * 0.33 - 0.4; p.push([Math.cos(a) * 0.09, 0.02, Math.sin(a) * 0.09 + (i > 11 ? 0.05 : 0)]); } kit.of("clay").pole(p, p.map(function (_, i) { return 0.016 * (1 - i / 18); }), 6, [0.75, 0.68, 0.58]); },
-    figure: function (kit) {
-      kit.pot(0, 0, 0, 1, CLAY, { bands: false, profile: [[0.06, 0], [0.075, 0.02], [0.05, 0.12], [0.075, 0.20], [0.03, 0.25], [0.055, 0.29], [0.05, 0.35], [0.001, 0.38]] });
-      kit.of("clay").pole([[-0.16, 0.26, 0.03], [0, 0.21, 0.02], [0.16, 0.26, 0.03]], [0.015, 0.028, 0.015], 6, CLAY); kit.pot(0, 0.17, 0.068, 0.10, GOLD, { bands: false, tilt: 1.5, turn: 0, profile: [[0.001, 0], [0.3, 0], [0.3, 0.1], [0.001, 0.1]] });
-    },
-    knots: function (kit) {
-      kit.of("clay").pole([[-0.3, 0.04, 0], [0, 0.05, 0.02], [0.3, 0.04, 0]], 0.012, 5, [0.5, 0.4, 0.25]);
-      for (var i = 0; i < 13; i++) { var x = -0.28 + i * 0.047, t = [[0.42, 0.12, 0.07], [0.5, 0.36, 0.1], [0.12, 0.2, 0.3], [0.5, 0.45, 0.33]][i % 4], l = 0.25 + kit.r() * 0.25; kit.of("clay").pole([[x, 0.04, 0], [x + 0.02, 0.02, l * 0.5], [x - 0.01, 0.015, l]], 0.007, 4, t); for (var k = 1; k < 4 && i < 12; k++) kit.block(x + 0.01, 0.022, l * k * 0.24, 0.012, 0.012, 0.012, 0, 0.004, { mat: "clay2", plain: true }); }
-    },
-    jar: function (kit) { kit.pot(0, 0, 0, 0.8, CLAY2); kit.pot(0, 0.52, 0, 0.8, [0.5, 0.42, 0.3], { bands: false, profile: [[0.18, 0], [0.19, 0.03], [0.1, 0.07], [0.001, 0.08]] }); },
-    paper: function (kit) { [0, 1].forEach(function (i) { kit.of("clay").quad([[-0.11 + i * 0.03, 0.02 + i * 0.01, -0.15], [-0.12, 0.012 + i * 0.012, 0.15], [0.11, 0.03, 0.14], [0.10, 0.014 + i * 0.02, -0.15 + i * 0.03]], [[0, 0], [0, 0], [0, 0], [0, 0]], [0.72, 0.62, 0.42]); }); },
-    book: function (kit) { kit.block(0, 0.03, 0, 0.11, 0.03, 0.15, 0.2, 0.006, { mat: "leather", tone: 1 }); kit.block(0.004, 0.03, 0, 0.108, 0.022, 0.145, 0.2, 0.002, { mat: "pages", tone: 1 }); },
-    lamp: function (kit) { kit.pot(0, 0, 0, 0.55, [0.62, 0.42, 0.16], { mat: "gold", bands: false, profile: [[0.12, 0], [0.16, 0.02], [0.15, 0.10], [0.08, 0.14], [0.08, 0.36], [0.12, 0.40], [0.05, 0.50], [0.001, 0.51]] }); kit.of("iron").pole([[-0.08, 0.2, 0], [0, 0.36, 0], [0.08, 0.2, 0]], 0.006, 5, [0.35, 0.25, 0.18]); },
-    bowl: function (kit) { kit.pot(0, 0, 0, 1, CLAY, { bands: false, profile: [[0.06, 0], [0.10, 0.01], [0.19, 0.08], [0.21, 0.12], [0.195, 0.115], [0.16, 0.07], [0.001, 0.03]] }); },
-    crate: function (kit) { kit.crate(0, 0, 0, 0.7, 0.3); },
-    chest: function (kit) {
-      var wood = kit.of("wood"), iron = kit.of("iron"), i;
-      for (i = 0; i < 3; i++) { wood.beam([-0.45, 0.10 + i * 0.16, 0.26], [0.45, 0.10 + i * 0.16, 0.26], 0.04, 0.155, WOOD); wood.beam([-0.45, 0.10 + i * 0.16, -0.26], [0.45, 0.10 + i * 0.16, -0.26], 0.04, 0.155, WOOD); [-0.45, 0.45].forEach(function (x) { wood.beam([x, 0.10 + i * 0.16, -0.26], [x, 0.10 + i * 0.16, 0.26], 0.04, 0.155, DARK); }); }
-      for (i = 0; i < 6; i++) { var a = (i + 0.5) / 6 * Math.PI; wood.beam([-0.47, 0.50 + Math.sin(a) * 0.16, Math.cos(a) * 0.27], [0.47, 0.50 + Math.sin(a) * 0.16, Math.cos(a) * 0.27], 0.16, 0.04, WOOD); }
-      [-0.28, 0.28].forEach(function (x) { iron.pole([[x, 0, 0.29], [x, 0.5, 0.29], [x, 0.64, 0.17], [x, 0.69, 0], [x, 0.64, -0.17], [x, 0.5, -0.29], [x, 0, -0.29]], 0.022, 5, [0.3, 0.2, 0.15]); });
-      kit.block(0, 0.44, 0.31, 0.07, 0.09, 0.025, 0, 0.01, { mat: "gold", plain: true });
-    },
-    blade: function (kit) { kit.of("clay").pole([[-0.16, 0.02, 0], [-0.05, 0.025, 0], [0.10, 0.02, 0.01], [0.24, 0.015, 0]], [0.018, 0.045, 0.035, 0.002], 5, [0.03, 0.03, 0.035]); kit.of("wood").pole([[-0.42, 0.02, 0.01], [-0.14, 0.02, 0]], 0.018, 6, DARK); },
-    toy: function (kit) { var w = kit.of("wood"); w.pole([[-0.22, 0.07, 0], [-0.12, 0.035, 0], [0.12, 0.035, 0], [0.22, 0.08, 0]], [0.012, 0.045, 0.045, 0.012], 7, [0.66, 0.46, 0.28]); w.pole([[-0.14, 0.02, 0.13], [0.14, 0.02, 0.13]], 0.014, 5, WOOD); [-0.07, 0.07].forEach(function (x) { w.pole([[x, 0.06, 0], [x, 0.03, 0.13]], 0.007, 4, WOOD); }); },
-    mask: function (kit) {
-      /* Stands upright and leans back a little. */
-      kit.pot(0, 0.24, 0, 1, GOLD, { mat: "gold", bands: false, tilt: 1.35, turn: 0, profile: [[0.001, 0.10], [0.06, 0.095], [0.12, 0.07], [0.16, 0.03], [0.17, 0], [0.23, 0.0], [0.24, -0.02]] });
-      for (var i = 0; i < 16; i++) { var a = i * 0.3927; kit.block(Math.cos(a) * 0.28, 0.24 + Math.sin(a) * 0.28, -0.01, 0.05, 0.016, 0.012, 0, 0.005, { mat: "gold", tiltZ: a }); }
-      [-1, 1].forEach(function (d) { kit.block(d * 0.062, 0.275, 0.085, 0.030, 0.014, 0.015, 0, 0.004, { mat: "clay2", plain: true, tone: 0.12 }); });
-      kit.block(0, 0.235, 0.105, 0.014, 0.040, 0.018, 0, 0.006, { mat: "gold" }); kit.block(0, 0.165, 0.085, 0.042, 0.011, 0.012, 0, 0.004, { mat: "clay2", plain: true, tone: 0.15 });
-    }
-  };
-
   /* ---------- The whole ---------- */
   /**
-   * o: { terrain, scenes (files of assets/scenes by place), nature, sandMap, mossTop, quality, ground(x, z),
+   * o: { terrain, scenes (files of assets/scenes by place), models (ModelStore), nature, sandMap, mossTop, quality, ground(x, z),
    * shrubGeometry, doors (uniform for the ground shader),
    * tree: { geo, bark, leaves(colour), wind(material, strength, height) },
    * wind(): { blow, x, z } strength and direction right now }.
@@ -226,8 +164,16 @@
       sites.push(site);
     });
 
+    var findMeshes = {};
+    function findMesh(name) {
+      if (!findMeshes[name]) {
+        findMeshes[name] = InselAdventure.PlaceScenes.read(THREE, o.models.file("finds/" + name), mats).group;
+        findMeshes[name].traverse(function (m) { m.castShadow = m.receiveShadow = true; });
+      }
+      return findMeshes[name].clone();
+    }
     /* Finds: small models that vanish when they are taken. */
-    RelicLog.all().forEach(function (relic, i) {
+    RelicLog.all().forEach(function (relic) {
       var cave = caves.filter(function (c) { return c.place.id === relic.place; })[0];
       var site = sites.filter(function (s) { return s.place.id === relic.place; })[0];
       if (!cave && !site) return;
@@ -237,9 +183,7 @@
       var at = drawn ? [drawn.x, drawn.y, drawn.z] : relic.spot ? site.spots[relic.spot] : relic.ship ? site.frame(relic.ship) : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 && !relic.floor ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
       var find = { relic: relic, x: world.x, y: cave.place.h + y, z: world.z, mesh: null };
       if (relic.model) {
-        var kit = new Parts.Kit(THREE, mats, 7000 + i);
-        MODELS[relic.model](kit);
-        find.mesh = kit.finish(new THREE.Group());
+        find.mesh = findMesh(relic.model);
         find.mesh.position.set(find.x, find.y, find.z);
         find.mesh.rotation.y = cave.place.rot + (drawn ? drawn.rot : 0);
         find.mesh.visible = false;

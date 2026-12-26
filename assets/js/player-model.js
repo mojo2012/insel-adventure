@@ -3,9 +3,9 @@
  *
  * The figure is sculpted from signed distance fields, polygonised once at
  * boot (surface nets) and skinned to a small skeleton, so limbs, clothes and
- * face are continuous surfaces that bend instead of separate primitives. No
- * asset files are needed. Units are metres, the figure looks along +Z and is
- * about 1.84 m tall; its left side is +X.
+ * face are continuous surfaces that bend instead of separate primitives. Only
+ * the tools come from files (assets/models/tools). Units are metres, the figure
+ * looks along +Z and is about 1.84 m tall; its left side is +X.
  *
  * InselAdventure.PlayerModel.create(THREE, options) returns the root group
  * and the named joints that player-animation.js moves.
@@ -541,312 +541,10 @@
     return m;
   }
 
-  /* ---------- Tools ---------- */
-  /** Tool with its handle along Y and the grip near the origin. */
-  function createTool(THREE, type) {
-    var g = new THREE.Group();
-    var wood = new THREE.MeshStandardMaterial({ color: 0x80603c, roughness: 0.8 });
-    var wrap = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.9 });
-    var steel = new THREE.MeshStandardMaterial({ color: 0x8b9094, roughness: 0.42, metalness: 0.45 });
-    var iron = new THREE.MeshStandardMaterial({ color: 0x74787b, roughness: 0.62, metalness: 0.4 });
-    function add(geo, material, x, y, z, rx, ry, rz) {
-      var m = new THREE.Mesh(geo, material);
-      m.position.set(x || 0, y || 0, z || 0);
-      m.rotation.set(rx || 0, ry || 0, rz || 0);
-      m.castShadow = true;
-      g.add(m);
-      return m;
-    }
-    /** Gently curved oval handle; points are [y, z, radius]. */
-    function handle(points) {
-      var rings = 24, sides = 10, pos = [], idx = [];
-      var table = points.map(function (p) { return p; });
-      for (var i = 0; i <= rings; i++) {
-        var y = mix(points[0][0], points[points.length - 1][0], i / rings);
-        var z = curve(table, y, 1), r = curve(table, y, 2);
-        for (var s = 0; s < sides; s++) {
-          var a = s / sides * Math.PI * 2;
-          pos.push(Math.cos(a) * r * 0.8, y, z + Math.sin(a) * r * 1.15);
-          if (i < rings) {
-            var n = (s + 1) % sides, o = i * sides;
-            idx.push(o + s, o + s + sides, o + n, o + n, o + s + sides, o + n + sides);
-          }
-        }
-      }
-      for (var cap = 0; cap < 2; cap++) for (var q = 1; q < sides - 1; q++) {
-        var b = cap * rings * sides;
-        idx.push(b, b + (cap ? q + 1 : q), b + (cap ? q : q + 1));
-      }
-      var geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      return add(geo, wood);
-    }
-    /** Profile in the Z/Y plane, tapering in thickness toward the edge (max Z). */
-    function forged(outline, thick, edgeFrom, material) {
-      var shape = new THREE.Shape();
-      outline.forEach(function (p, i) { if (i) shape.lineTo(p[0], p[1]); else shape.moveTo(p[0], p[1]); });
-      var geo = new THREE.ExtrudeGeometry(shape, { depth: thick, steps: 1, bevelEnabled: false });
-      var p = geo.attributes.position, far = -1e9, i;
-      for (i = 0; i < p.count; i++) far = Math.max(far, p.getX(i));
-      for (i = 0; i < p.count; i++) {
-        var z = p.getX(i), side = p.getZ(i) / thick - 0.5;
-        p.setXYZ(i, -side * thick * (1 - 0.94 * clamp((z - edgeFrom) / (far - edgeFrom), 0, 1)), p.getY(i), z);
-      }
-      geo.computeVertexNormals();
-      return add(geo, material);
-    }
-    if (type === "axe") {
-      handle([[-0.20, -0.012, 0.020], [-0.14, 0, 0.016], [0.10, 0.004, 0.0165], [0.35, -0.004, 0.017], [0.56, 0, 0.018]]);
-      add(new THREE.CylinderGeometry(0.019, 0.019, 0.15, 10), wrap, 0, 0, 0.002);
-      forged([[-0.045, 0.475], [0.03, 0.478], [0.075, 0.450], [0.125, 0.385], [0.150, 0.420], [0.160, 0.470],
-        [0.155, 0.520], [0.140, 0.560], [0.075, 0.535], [0.03, 0.530], [-0.045, 0.532]], 0.040, 0.02, steel);
-      add(new THREE.CylinderGeometry(0.026, 0.026, 0.070, 10), iron, 0, 0.503, 0);
-    } else if (type === "pickaxe") {
-      /* Pickaxe ("Spitzhacke"): two forged points, bent down like a bow. */
-      handle([[-0.24, 0, 0.0195], [-0.16, 0, 0.0165], [0.20, 0, 0.017], [0.50, 0, 0.018], [0.60, 0, 0.022]]);
-      add(new THREE.CylinderGeometry(0.031, 0.029, 0.085, 10), iron, 0, 0.545, 0);
-      forged([[-0.300, 0.440], [-0.200, 0.520], [-0.100, 0.562], [0, 0.576], [0.100, 0.562], [0.200, 0.520], [0.300, 0.440],
-        [0.190, 0.486], [0.095, 0.522], [0, 0.532], [-0.095, 0.522], [-0.190, 0.486]], 0.032, 0.016, steel);
-    } else if (type === "shovel") {
-      handle([[-0.30, 0, 0.017], [0, 0, 0.0165], [0.36, 0, 0.0155], [0.60, 0, 0.016]]);
-      add(new THREE.CylinderGeometry(0.015, 0.015, 0.13, 8), wood, 0, 0.605, 0, 0, 0, Math.PI / 2);
-      add(new THREE.CylinderGeometry(0.023, 0.020, 0.15, 10), iron, 0, -0.27, 0);
-      var blade = new THREE.PlaneGeometry(0.20, 0.28, 10, 12), bp = blade.attributes.position;
-      for (var i = 0; i < bp.count; i++) {
-        var u = bp.getX(i) / 0.10, v = (0.14 - bp.getY(i)) / 0.28;
-        var w = 0.10 * (1 - 0.92 * Math.pow(smooth(0.45, 1, v), 1.4)) * mix(0.9, 1, v);
-        bp.setXYZ(i, u * w, bp.getY(i), 0.028 * u * u * (1 - v * 0.4) - 0.030 * v * v);
-      }
-      blade.computeVertexNormals();
-      var bladeM = iron.clone();
-      bladeM.side = THREE.DoubleSide;
-      add(blade, bladeM, 0, -0.45, 0);
-    } else if (type === "rod") {
-      /* Fishing rod ("Angel"): cork grip at the origin, a long tapered
-         blank with a gentle bend, line guides, a small reel under the
-         grip and a tip marker the fishing line attaches to. */
-      var blank = new THREE.MeshStandardMaterial({ color: 0x4a5d3a, roughness: 0.45, metalness: 0.15 });
-      var cork = new THREE.MeshStandardMaterial({ color: 0xc8a06a, roughness: 0.95 });
-      var brass = new THREE.MeshStandardMaterial({ color: 0x9a7a3c, roughness: 0.4, metalness: 0.55 });
-      /* Blank in segments so it can bend toward the tip. */
-      var segY = [-0.34, -0.05, 0.45, 0.95, 1.42, 1.82, 2.12];
-      var segZ = [0, 0, 0.008, 0.030, 0.075, 0.145, 0.235];
-      var segR = [0.017, 0.016, 0.0135, 0.0105, 0.0078, 0.0054, 0.0034];
-      for (var si = 0; si < segY.length - 1; si++) {
-        var y0 = segY[si], y1 = segY[si + 1], z0 = segZ[si], z1 = segZ[si + 1];
-        var len = Math.hypot(y1 - y0, z1 - z0);
-        var seg = add(new THREE.CylinderGeometry(segR[si + 1], segR[si], len, 8),
-          blank, 0, (y0 + y1) / 2, (z0 + z1) / 2);
-        seg.rotation.x = Math.atan2(z1 - z0, y1 - y0);
-      }
-      /* Cork grip and butt cap. */
-      add(new THREE.CylinderGeometry(0.021, 0.023, 0.34, 10), cork, 0, -0.16, 0);
-      add(new THREE.CylinderGeometry(0.024, 0.024, 0.035, 10), wrap, 0, -0.345, 0);
-      add(new THREE.CylinderGeometry(0.019, 0.019, 0.05, 10), brass, 0, 0.03, 0);
-      /* Line guides: small rings standing off the blank. */
-      [[0.42, 0.030, 0.030], [0.92, 0.052, 0.024], [1.40, 0.092, 0.019],
-       [1.80, 0.158, 0.015], [2.10, 0.238, 0.011]].forEach(function (guide) {
-        var ring = add(new THREE.TorusGeometry(guide[2], 0.0032, 6, 14),
-          steel, 0, guide[0], guide[1]);
-        ring.rotation.x = 0.35;
-        add(new THREE.CylinderGeometry(0.003, 0.003, 0.035, 5),
-          steel, 0, guide[0] - 0.012, guide[1] - 0.018, 0.7, 0, 0);
-      });
-      /* Reel: spool, body, bail arm and crank handle below the grip. */
-      add(new THREE.BoxGeometry(0.035, 0.09, 0.05), iron, 0, -0.02, -0.045);
-      var spool = add(new THREE.CylinderGeometry(0.042, 0.042, 0.045, 14),
-        brass, 0, -0.10, -0.075, Math.PI / 2, 0, 0);
-      spool.scale.set(1, 1, 1);
-      add(new THREE.CylinderGeometry(0.030, 0.030, 0.05, 12),
-        new THREE.MeshStandardMaterial({ color: 0xd8d2c2, roughness: 0.6 }),
-        0, -0.10, -0.075, Math.PI / 2, 0, 0);
-      var bail = add(new THREE.TorusGeometry(0.052, 0.0035, 6, 18, Math.PI * 1.25),
-        steel, 0, -0.10, -0.075);
-      bail.rotation.z = 0.6;
-      add(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6), iron,
-        0.055, -0.13, -0.075, 0, 0, 1.1);
-      add(new THREE.SphereGeometry(0.016, 8, 6), wrap, 0.085, -0.16, -0.075);
-      /* Short line from the reel through the guides to the tip, with a
-         hook and bobber hanging ready. The cast line in fishing.js
-         takes over from the tip marker while fishing. */
-      var lineMat = new THREE.LineBasicMaterial({ color: 0xe8e4d4, transparent: true, opacity: 0.85 });
-      var linePts = [new THREE.Vector3(0, -0.10, -0.05),
-        new THREE.Vector3(0, 0.42, 0.03), new THREE.Vector3(0, 0.92, 0.052),
-        new THREE.Vector3(0, 1.40, 0.092), new THREE.Vector3(0, 1.80, 0.158),
-        new THREE.Vector3(0, 2.12, 0.24), new THREE.Vector3(0, 1.86, 0.34)];
-      var line = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(linePts), lineMat);
-      g.add(line);
-      var bobberTop = new THREE.MeshStandardMaterial({ color: 0xd93a2e, roughness: 0.4 });
-      var bobberBottom = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.4 });
-      add(new THREE.SphereGeometry(0.021, 10, 7, 0, Math.PI * 2, 0, Math.PI / 2),
-        bobberTop, 0, 1.845, 0.34);
-      add(new THREE.SphereGeometry(0.021, 10, 7, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-        bobberBottom, 0, 1.845, 0.34);
-      var tip = new THREE.Object3D();
-      tip.position.set(0, 2.12, 0.24);
-      g.add(tip);
-      g.userData.tip = tip;
-      g.userData.idleLine = line;
-    } else if (type === "knife") {
-      /* Knife ("Messer"): wooden grip at the origin, a short steel
-         blade with a clipped point above it. forged() outlines are
-         [z, y]: the edge faces +Z, tapering thin toward it. */
-      handle([[-0.085, -0.004, 0.017], [-0.03, 0, 0.016], [0.045, 0.002, 0.015]]);
-      add(new THREE.CylinderGeometry(0.0175, 0.0175, 0.085, 10), wrap, 0, -0.02, 0);
-      add(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 10), iron, 0, 0.052, 0);
-      forged([[-0.016, 0.058], [0.020, 0.058], [0.026, 0.120], [0.024, 0.190],
-        [0.012, 0.248], [-0.004, 0.272], [-0.014, 0.210], [-0.016, 0.120]], 0.007, -0.002, steel);
-    } else if (type === "saw") {
-      /* Saw ("Säge"): wooden pistol grip at the origin, a long steel
-         blade above it with teeth along the +Z edge. */
-      handle([[-0.10, -0.01, 0.018], [-0.03, 0, 0.017], [0.05, 0.002, 0.016]]);
-      add(new THREE.CylinderGeometry(0.019, 0.019, 0.11, 10), wrap, 0, -0.02, 0);
-      add(new THREE.BoxGeometry(0.030, 0.055, 0.075), wood, 0, 0.045, -0.012);
-      var teeth = [[-0.030, 0.060]];
-      for (var ti = 0; ti <= 14; ti++) {
-        var ty = 0.075 + ti * 0.034;
-        teeth.push([0.052, ty]);
-        if (ti < 14) teeth.push([0.040, ty + 0.017]);
-      }
-      teeth.push([0.010, 0.575], [-0.030, 0.520]);
-      forged(teeth, 0.006, 0.030, steel);
-      add(new THREE.CylinderGeometry(0.011, 0.011, 0.034, 8), iron, 0, 0.055, 0.005, 0, 0, Math.PI / 2);
-    } else if (type === "bow") {
-      /* Bow: curved limbs above and below the grip, string between
-         the tips, an arrow resting ready. */
-      var limbMat = new THREE.MeshStandardMaterial({ color: 0x6d4c2f, roughness: 0.75 });
-      [[1], [-1]].forEach(function (side) {
-        var seg = add(new THREE.CylinderGeometry(0.011, 0.016, 0.62, 7), limbMat,
-          0, side[0] * 0.31, 0.045);
-        seg.rotation.x = side[0] * 0.16;
-        add(new THREE.SphereGeometry(0.016, 7, 6), wrap, 0, side[0] * 0.615, 0.095);
-      });
-      add(new THREE.CylinderGeometry(0.019, 0.019, 0.13, 8), wrap, 0, 0, 0);
-      var stringMat = new THREE.LineBasicMaterial({ color: 0xe8e4d4 });
-      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, -0.615, 0.095), new THREE.Vector3(0, 0, 0.115),
-        new THREE.Vector3(0, 0.615, 0.095)]), stringMat));
-      var shaft = add(new THREE.CylinderGeometry(0.005, 0.005, 0.72, 6), wood, 0.02, 0, 0.30);
-      shaft.rotation.x = Math.PI / 2;
-      add(new THREE.ConeGeometry(0.014, 0.05, 6), steel, 0.02, 0, 0.68, Math.PI / 2, 0, 0);
-    } else if (type === "spear") {
-      handle([[-0.75, 0, 0.016], [-0.2, 0, 0.015], [0.45, 0, 0.014], [0.85, 0, 0.013]]);
-      add(new THREE.CylinderGeometry(0.017, 0.017, 0.16, 8), wrap, 0, 0, 0);
-      forged([[-0.030, 0.85], [0.030, 0.85], [0.018, 1.02], [0, 1.14], [-0.018, 1.02]],
-        0.008, 0.0, steel);
-      add(new THREE.CylinderGeometry(0.019, 0.019, 0.07, 8), iron, 0, 0.83, 0);
-    } else if (type === "sickle") {
-      handle([[-0.09, 0, 0.017], [0, 0, 0.016], [0.09, 0.01, 0.015]]);
-      add(new THREE.CylinderGeometry(0.018, 0.018, 0.10, 8), wrap, 0, -0.01, 0);
-      var sickleBlade = add(new THREE.TorusGeometry(0.17, 0.016, 6, 18, Math.PI * 1.15),
-        steel, 0, 0.24, 0.02);
-      sickleBlade.rotation.z = -0.5;
-      sickleBlade.scale.set(1, 1, 0.35);
-    } else if (type === "trowel") {
-      handle([[-0.07, 0, 0.016], [0, 0, 0.015], [0.08, 0, 0.014]]);
-      add(new THREE.CylinderGeometry(0.017, 0.017, 0.09, 8), wrap, 0, -0.01, 0);
-      forged([[-0.045, 0.09], [0.045, 0.09], [0.030, 0.22], [0, 0.28], [-0.030, 0.22]],
-        0.006, 0.0, iron);
-    } else if (type === "bandsaw") {
-      handle([[-0.09, -0.004, 0.017], [-0.02, 0, 0.016], [0.06, 0.002, 0.015]]);
-      add(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 8), wrap, 0, -0.02, 0);
-      /* C-frame with the endless band running between two wheels. */
-      add(new THREE.BoxGeometry(0.045, 0.56, 0.06), wood, 0, 0.30, -0.10);
-      add(new THREE.BoxGeometry(0.045, 0.06, 0.34), wood, 0, 0.57, 0.05);
-      add(new THREE.BoxGeometry(0.045, 0.06, 0.34), wood, 0, 0.03, 0.05);
-      add(new THREE.BoxGeometry(0.012, 0.52, 0.045), steel, 0, 0.30, 0.20);
-      add(new THREE.TorusGeometry(0.085, 0.020, 6, 16), iron, 0, 0.57, 0.20, 0, Math.PI / 2, 0);
-      add(new THREE.TorusGeometry(0.085, 0.020, 6, 16), iron, 0, 0.03, 0.20, 0, Math.PI / 2, 0);
-    } else if (type === "machete") {
-      handle([[-0.09, -0.004, 0.017], [-0.02, 0, 0.016], [0.06, 0.002, 0.015]]);
-      add(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 8), wrap, 0, -0.02, 0);
-      forged([[-0.020, 0.06], [0.035, 0.06], [0.055, 0.28], [0.045, 0.46],
-        [0.010, 0.54], [-0.016, 0.40], [-0.018, 0.18]], 0.007, 0.01, steel);
-    } else if (type === "hoe") {
-      /* Hoe ("Hacke"): long handle, broad blade square to it. */
-      handle([[-0.36, 0, 0.018], [0, 0, 0.0165], [0.45, 0, 0.016], [0.88, 0, 0.018]]);
-      add(new THREE.CylinderGeometry(0.026, 0.026, 0.075, 10), iron, 0, 0.84, 0);
-      add(new THREE.BoxGeometry(0.030, 0.026, 0.09), iron, 0, 0.84, 0.055);
-      var plate = add(new THREE.CylinderGeometry(0.105, 0.075, 0.16, 4, 1), steel, 0, 0.845, 0.165, Math.PI / 2, Math.PI / 4, 0);
-      plate.scale.set(1, 1, 0.10); plate.rotation.set(Math.PI / 2, 0, 0);
-    } else if (type === "scythe") {
-      /* Scythe ("Sense"): bent snath with a grip, a long curved blade
-         that stands out to the edge side. */
-      handle([[-0.42, 0.03, 0.017], [-0.10, 0, 0.0165], [0.30, -0.01, 0.0165], [0.75, 0.01, 0.017], [1.20, 0.05, 0.018]]);
-      add(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 8), wood, 0, 0.34, 0.05, Math.PI / 2, 0, 0);
-      add(new THREE.CylinderGeometry(0.024, 0.024, 0.07, 10), iron, 0, 1.17, 0.047);
-      var arc = new THREE.Shape(), n;
-      for (n = 0; n <= 10; n++) { var s = n / 10; arc[n ? "lineTo" : "moveTo"](0.03 + 0.68 * s, 1.20 - 0.16 * s * s); }
-      for (n = 10; n >= 0; n--) { var b = n / 10; arc.lineTo(0.03 + 0.68 * b, 1.20 - 0.16 * b * b - 0.075 * Math.sqrt(1 - b * b * 0.98)); }
-      var bladeGeo = new THREE.ExtrudeGeometry(arc, { depth: 0.005, steps: 1, bevelEnabled: false });
-      bladeGeo.rotateY(-Math.PI / 2);
-      add(bladeGeo, steel, 0.003, 0, 0.03);
-    } else if (type === "net") {
-      /* Landing net ("Kescher"): long handle, wooden hoop, bag of cord
-         that hangs away from the side which comes down first. */
-      handle([[-0.36, 0, 0.016], [0, 0, 0.015], [0.40, 0, 0.0145], [0.84, 0, 0.014]]);
-      add(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), wrap, 0, 0, 0);
-      add(new THREE.CylinderGeometry(0.019, 0.019, 0.08, 8), wrap, 0, 0.82, 0);
-      add(new THREE.TorusGeometry(0.185, 0.011, 7, 28), wood, 0, 1.03, 0);
-      var cords = [], rows = 7, around = 16;
-      function knot(row, k) {
-        var f = row / rows, w = (k + (row % 2) / 2) / around * Math.PI * 2, wide = 0.183 * Math.sqrt(Math.max(0, 1 - f * f * 0.98));
-        return new THREE.Vector3(Math.cos(w) * wide, 1.03 + Math.sin(w) * wide - f * 0.03, -f * 0.27);
-      }
-      for (var row = 0; row < rows; row++) for (var k = 0; k < around; k++) {
-        cords.push(knot(row, k), knot(row + 1, k), knot(row, k), knot(row + 1, k + (row % 2 ? 1 : -1)));
-      }
-      g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cords), new THREE.LineBasicMaterial({ color: 0xcfc39c })));
-    } else {
-      handle([[-0.16, -0.006, 0.019], [-0.08, 0, 0.016], [0.12, 0, 0.0155], [0.31, 0, 0.017]]);
-      add(new THREE.CylinderGeometry(0.0195, 0.0195, 0.13, 10), wrap, 0, -0.01, 0);
-      add(new THREE.BoxGeometry(0.046, 0.052, 0.085), iron, 0, 0.275, 0);
-      add(new THREE.CylinderGeometry(0.030, 0.026, 0.045, 8), steel, 0, 0.275, 0.062, Math.PI / 2, 0, 0);
-      add(new THREE.CylinderGeometry(0.026, 0.008, 0.075, 4), steel, 0, 0.275, -0.078, Math.PI / 2, 0, 0).scale.set(1, 1, 0.6);
-    }
-    return g;
-  }
-
-  /**
-   * A tool as one mesh, because every separate piece costs a draw call for the
-   * picture and another for the shadow. Colour, roughness and metalness go
-   * into the vertices. Lines and marker points stay as they are.
-   */
-  function onePiece(THREE, tool) {
-    var pieces = tool.children.filter(function (c) { return c.isMesh; }), surface = [];
-    var geo = MeshTools.mergeParts(THREE, pieces.map(function (m) {
-      m.updateMatrix();
-      for (var i = 0; i < m.geometry.attributes.position.count; i++) surface.push(m.material.roughness, m.material.metalness);
-      tool.remove(m);
-      return { geo: m.geometry, matrix: m.matrix, color: m.material.color.getHex() };
-    }));
-    geo.setAttribute("aSurface", new THREE.Float32BufferAttribute(surface, 2));
-    var mesh = new THREE.Mesh(geo, toolMaterial(THREE));
-    mesh.castShadow = true;
-    tool.add(mesh);
-    return tool;
-  }
-  var sharedToolMaterial = null;
-  function toolMaterial(THREE) {
-    if (sharedToolMaterial) return sharedToolMaterial;
-    var material = sharedToolMaterial = new THREE.MeshStandardMaterial({ vertexColors: true });
-    material.onBeforeCompile = function (shader) {
-      shader.vertexShader = "attribute vec2 aSurface;\nvarying vec2 vSurface;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvSurface = aSurface;");
-      shader.fragmentShader = "varying vec2 vSurface;\n" + shader.fragmentShader
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = vSurface.x;")
-        .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vSurface.y;");
-    };
-    material.customProgramCacheKey = function () { return "tool-surface"; };
-    return material;
-  }
-
   /* ---------- Assembly ---------- */
-  /** options.detail: cell size factor, 1.2 = desktop, larger = coarser. */
+  /** options: models (ModelStore), detail: cell size factor, 1.2 = desktop, larger = coarser. */
   function create(THREE, options) {
-    var coarse = options && options.detail || 1.2;
+    var coarse = options.detail || 1.2;
     var root = new THREE.Group();
     var parts = {};
     var bones = [];
@@ -1032,14 +730,14 @@
       var held = new THREE.Group(), s = stow[type], stowed = new THREE.Group();
       held.position.set(0.022, 0.55 - 0.658, 0);
       held.rotation.x = grip[type];
-      var toolModel = onePiece(THREE, createTool(THREE, type));
+      var tool = options.models.piece("tools/" + type), toolModel = tool.group;
       held.add(toolModel);
       held.visible = false;
       parts.handR.add(held);
       parts.handTools[type] = held;
       if (type === "rod") {
-        parts.rodTip = toolModel.userData.tip;
-        parts.rodIdleLine = toolModel.userData.idleLine;
+        parts.rodTip = tool.part("tip");
+        parts.rodIdleLine = tool.part("idleLine");
       }
       stowed.position.set(s.p[0], s.p[1], s.p[2]);
       stowed.rotation.set(s.r[0], s.r[1], s.r[2]);
@@ -1057,5 +755,5 @@
     return { root: root, parts: parts, triangles: triangles };
   }
 
-  InselAdventure.PlayerModel = { create: create, createTool: createTool };
+  InselAdventure.PlayerModel = { create: create };
 })(typeof window !== "undefined" ? window : globalThis);

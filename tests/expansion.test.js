@@ -132,10 +132,6 @@ test("new tools: recipes, keys 7-9 plus Q, models and icons", () => {
       "coal", "quartz", "ironOre", "copperOre", "sulfur", "goldNugget"]) {
     assert.ok(require("../assets/js/tool-icons.js")[type] || app.includes(type + ": '<svg"), type + " icon");
   }
-  const model = read("assets/js/player-model.js");
-  for (const type of ["bow", "spear", "sickle", "trowel", "machete"]) {
-    assert.match(model, new RegExp('type === "' + type + '"'), type + " held model");
-  }
   const fresh = GameState.create({ x: 0, z: 0 }, 0);
   for (const type of IA.StarterKit.tools()) assert.equal(fresh.tools[type], true, type);
 });
@@ -281,6 +277,5 @@ test("bandsaw: only tool for ancient giant trees", () => {
   assert.match(app, /refreshGiantNotch/, "visible notch");
   assert.match(app, /bandsawKit: true/, "migration flag saved");
   assert.match(app, /migrateTool\(S, "bandsaw", !!d\.bandsawKit\)/, "migration loaded");
-  assert.match(read("assets/js/player-model.js"), /type === "bandsaw"/, "held model");
   assert.match(require("./page-source.js").html, /Bandsäge/, "help dialog");
 });

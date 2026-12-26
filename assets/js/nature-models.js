@@ -850,19 +850,6 @@
     }
     return b.build(THREE);
   }
-  /** Coconut in its husk: egg-shaped with three blunt edges, 26 cm long. */
-  function coconutGeometry(THREE) {
-    var g = new THREE.SphereGeometry(0.115, 9, 7), p = g.attributes.position, col = [];
-    for (var i = 0; i < p.count; i++) {
-      var x = p.getX(i), y = p.getY(i) / 0.115, z = p.getZ(i), a = Math.atan2(z, x), k = (1 + 0.075 * Math.cos(a * 3)) * (1 - 0.10 * y);
-      p.setXYZ(i, x * k, y * 0.14, z * k);
-      var fibre = 0.80 + 0.22 * Math.sin(a * 11 + y * 2) * Math.sin(a * 7), cap = smooth(0.80, 0.96, y);
-      col.push(mix(fibre, 0.42, cap), mix(fibre, 0.36, cap), mix(fibre, 0.30, cap));
-    }
-    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    g.computeVertexNormals();
-    return g;
-  }
   /** Palm bark: grey-brown with uneven leaf scars and fine fibres. */
   function palmBarkTextures(THREE, scans) {
     if (scans) {
@@ -1487,7 +1474,6 @@
     geo.frond = frondGeometry(THREE, 23);
     geo.frondFar = frondCard(THREE, 5);
     geo.palmHeart = palmHeartGeometry(THREE);
-    geo.coconut = coconutGeometry(THREE);
     var spread = frondGeometry(THREE, 23, true);
     spread.scale(2, 1, 1);
     maps.frond = bakeStandIn(THREE, renderer, spread, maps.leaflet, -0.02, 1.06, 512);

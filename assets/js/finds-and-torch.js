@@ -10,7 +10,7 @@
 
   function create(THREE, game) {
     var {
-      reducedMotion, mat, _up, pParts, ITEMS, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
+      reducedMotion, models, _up, pParts, ITEMS, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
       refreshHUD, bumpChip, isNight
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -107,16 +107,8 @@
 
     /* A crafted torch in the left hand burns for five minutes. */
     var TORCH_SECONDS = 300, torchModel = (function () {
-      var g = new THREE.Group();
-      var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, 0.52, 7), mat(0x5a3d26, 1, true));
-      var head = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.024, 0.13, 9), mat(0x1e1712, 1, true));
-      stick.position.y = 0.12; head.position.y = 0.40;
-      /* The burning top of the wrapped head. */
-      var ember = new THREE.Mesh(new THREE.SphereGeometry(0.031, 9, 5, 0, 6.2832, 0, 1.5708), new THREE.MeshBasicMaterial({ color: 0xff8a2c }));
-      ember.position.y = 0.462; ember.scale.y = 0.55;
-      var flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: reducedMotion });
-      flame.mesh.position.y = 0.455;
-      g.add(stick, head, ember, flame.mesh);
+      var made = models.piece("tools/torch"), g = made.group, flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: reducedMotion });
+      made.part("flame").add(flame.mesh);
       g.position.set(-0.022, -0.108, 0);   // in the fist
       g.visible = false;
       g.userData.flame = flame;
@@ -125,14 +117,8 @@
     })();
     /* The carbide lamp from the great mine takes the place of all torches. */
     var lampModel = (function () {
-      var g = new THREE.Group(), brass = new THREE.MeshStandardMaterial({ color: 0x7a5a28, roughness: 0.42, metalness: 0.75 }), dark = mat(0x3a2c20, 1, true);
-      function part(geometry, material, x, y, z, turn) { var m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); if (turn) m.rotation.x = turn; g.add(m); return m; }
-      part(new THREE.CylinderGeometry(0.044, 0.046, 0.075, 16), brass, 0, -0.10, 0);
-      part(new THREE.CylinderGeometry(0.030, 0.042, 0.045, 16), brass, 0, -0.04, 0);
-      part(new THREE.CylinderGeometry(0.012, 0.012, 0.03, 8), brass, 0, -0.005, 0);
-      part(new THREE.CylinderGeometry(0.062, 0.030, 0.030, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x8a7a58, roughness: 0.3, metalness: 0.85, side: THREE.DoubleSide }), 0, -0.05, 0.062, Math.PI / 2);
-      g.userData.light = part(new THREE.SphereGeometry(0.017, 10, 7), new THREE.MeshBasicMaterial({ color: 0xfff0c4 }), 0, -0.05, 0.066);
-      part(new THREE.TorusGeometry(0.052, 0.0035, 6, 18, Math.PI), dark, 0, -0.02, 0);
+      var made = models.piece("tools/lamp"), g = made.group;
+      g.userData.light = made.part("light");
       g.position.set(-0.022, -0.128, 0);
       g.visible = false;
       pParts.handL.add(g);

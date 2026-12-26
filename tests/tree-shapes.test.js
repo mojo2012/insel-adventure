@@ -8,7 +8,7 @@ const TreeShapes = require("../assets/js/tree-shapes.js");
 
 /* The painted leaves and barks do not matter here. */
 const nature = new Proxy({}, { get: (_, name) => name === "geo" ? {} : { map: null } });
-const shapes = TreeShapes.create(THREE, { lerp: (a, b, t) => a + (b - a) * t, nature });
+const shapes = TreeShapes.create(THREE, { lerp: (a, b, t) => a + (b - a) * t, nature, models: { shape: () => null } });
 
 test("a limb is never thicker than the trunk it grows from", () => {
   for (const at of [0.3, 0.6, 0.95]) {

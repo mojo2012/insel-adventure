@@ -36,10 +36,9 @@ test("birches grow in moist groves near fresh water, not on dry or high ground",
   assert.match(read("assets/js/nature-models.js"), /birchBarkTextures/);
 });
 
-test("the knife is a craftable tool on belt key 5 with a held model", () => {
+test("the knife is a craftable tool on belt key 5", () => {
   assert.deepEqual(Catalogs.tools.knife.cost, { wood: 1, stone: 1 });
   assert.equal(Catalogs.toolOrder.indexOf("knife"), 4);
-  assert.match(read("assets/js/player-model.js"), /type === "knife"/);
   assert.match(read("assets/js/player-animation.js"), /cut:/);
   const app = require("./app-source.js").appSource;
   assert.match(app, /Birkenrinde schneiden/);

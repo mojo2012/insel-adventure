@@ -10,7 +10,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, lerp, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses, controlHeading, S, tone,
+      clamp, lerp, models, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses, controlHeading, S, tone,
       noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, beginAction, chipBurst
     } = game;
 
@@ -48,19 +48,7 @@
     function worms() { return S.inv.worm || 0; }
     var NO_BAIT = phrase("fishing.noFishBitesWithout");
     var bobber = (function () {
-      var g = new THREE.Group();
-      var top = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: 0xd93a2e, roughness: 0.35 }));
-      var bottom = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.35 }));
-      var stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.11, 6),
-        new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.5 }));
-      stem.position.y = 0.07;
-      var hook = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 5, 10, Math.PI * 1.4),
-        new THREE.MeshStandardMaterial({ color: 0x8b9094, roughness: 0.4, metalness: 0.5 }));
-      hook.position.y = -0.16;
-      hook.rotation.z = 2.4;
-      g.add(top); g.add(bottom); g.add(stem); g.add(hook);
+      var g = models.piece("tools/float").group;
       g.visible = false;
       scene.add(g);
       return g;

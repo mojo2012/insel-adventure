@@ -94,7 +94,8 @@ water and shaders stay rules, with their numbers as data.
 - [x] Models from `.glb` files (`assets/models/`, `model-store.js`): bed, chest,
       cabinet, well and workshops. Flames, smoke and light sit on named points in the
       file. `tools/models/export.js` writes what the code draws.
-- [ ] Campfire, old hut and house, fish trap, tools in the hand as files.
+- [x] Tools in the hand, fruit and finds as files (`assets/models/tools`, `food`, `finds`).
+- [ ] Campfire, old hut and house, fish trap as files.
 - [ ] Animals and the figure, with their skeleton, once somebody draws better ones.
 - [x] Caves, mines and the settlement of the miners as scene files (`assets/scenes/`, `place-scenes.js`): one
       object each, properties for finds, obstacles, paintings,
