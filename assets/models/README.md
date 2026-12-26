@@ -21,6 +21,9 @@ front looks towards -y.
 | `foot` | Its lowest points are drawn down to the ground on a slope |
 | `lid` | Chest: turns about its own origin, the hinge |
 | `doorLeft`, `doorRight` | Cabinet: turn about their own origin, the hinge |
+| `fire`, `smoke`, `light` | Workshops: empties where flames, smoke and light of a hot one are. Property `size` of `fire`: 1 is as big as in the furnace |
+| `mouth`, `embers`, `coals`, `vent` | Workshops: glow while hot, in the emission colour of their material; how much is in `assets/js/data/buildings.js` |
+| `bellows`, `hanging` | Workshops: pump and sway while hot |
 
 Everything else may be named, cut and joined freely.
 
@@ -32,10 +35,17 @@ tinted with its base colour. In the editor only the colour shows. Without the
 property it looks as it does in the editor, own pictures included. A mesh without texture
 coordinates gets them from the game, laid on from three sides.
 
-One mesh per material and moving part draws fastest.
+Two surfaces are no photographs: `stone`, the rock of the island (property `moss`, 0 to
+1), and `water`. Every object of `stone` gets a tint of its own, so leave stones as
+single objects. Those that share a mesh (Alt+D in Blender) are drawn in one go.
+
+Otherwise one mesh per material and moving part draws fastest.
 
 ## From code to a file
 
-`node tools/models/export.js well forge` writes what the code draws today to
+`node tools/models/export.js fire hut` writes what the code draws today to
 `drafts/`. To let the game use such a file, move it here, take it with
-`models.make("well")` and delete the code that drew it.
+`models.make("hut")` and delete the code that drew it.
+
+A new workshop needs no code: a file here, a line in both tables of
+`assets/js/data/buildings.js` and its names in `assets/js/lang/`.

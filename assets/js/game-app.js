@@ -739,9 +739,15 @@ var inventory = new IA.Inventory(S), toolBelt = new IA.ToolBelt(S);
 
 /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
 var campfires = [], huts = [], mats = [], beds = [], holes = [], wells = [], cabinets = [], fishTraps = [];
+/* What stone and water are called in the files of assets/models. */
+models.look("stone", (mesh, given) => { mesh.material = stones.builtStoneMaterial(mesh.material.color.getHex(), given.moss == null ? 0.6 : given.moss); });
+models.look("water", (mesh) => {
+  mesh.material = waters.waterLook.basin;
+  mesh.renderOrder = 2;
+  mesh.castShadow = mesh.receiveShadow = false;
+});
 var workshops = IA.Workshops.create(THREE, {
-  S: S, groundH: groundH, groundBaseY: groundBaseY, mat: mat, clad: clad, waterLook: waters.waterLook,
-  builtStoneMaterial: stones.builtStoneMaterial, isNight: isNight, raise: (...args) => home.raise(...args)
+  S: S, groundH: groundH, groundBaseY: groundBaseY, models: models, isNight: isNight, raise: (...args) => home.raise(...args)
 });
 /** Everything that was built or dug, without the pieces of modular bases. */
 function everyBuilding() { return [].concat(huts, mats, beds, wells, cabinets, campfires, holes, workshops.all()); }
@@ -888,7 +894,7 @@ function animalHomes() {
 
 var home = IA.HomeBuildings.create(THREE, {
   clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene,
-  get softwareRenderer() { return softwareRenderer; }, atmosphere, mat, clad, photoScans, models, waterLook: waters.waterLook,
+  get softwareRenderer() { return softwareRenderer; }, atmosphere, mat, clad, photoScans, models,
   addCollider: instancing.addCollider, collisionGrid: instancing.collisionGrid, boulderMaterials: stones.boulderMaterials, builtStoneMaterial: stones.builtStoneMaterial,
   bankedGroundH: meadow.bankedGroundH, wrecks: sights.wrecks, seaLife, raisedFloorAt: riverside.raisedFloorAt, stoneFloorAt: riverside.stoneFloorAt,
   controlHeading: aiming.controlHeading, softSprite, places, S, get campfires() { return campfires; }, get huts() { return huts; },

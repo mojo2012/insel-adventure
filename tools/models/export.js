@@ -2,12 +2,12 @@
 /*
  * Writes what the game draws by code as GLB files for Blender and others:
  *
- *   node tools/models/export.js well forge
+ *   node tools/models/export.js fire hut
  *
- * makes assets/models/drafts/well.glb ... Kinds are those of KINDS in
- * home-buildings.js. Named parts stay parts of their own, everything else becomes one
- * mesh per material. Lights, smoke and flames are left out. Needs: npm install
- * --no-save playwright
+ * makes assets/models/drafts/hut.glb ... Kinds are those of KINDS in
+ * home-buildings.js. Named parts stay parts of their own and so does every stone, as
+ * each has its own tint; everything else becomes one mesh per material. Lights, smoke
+ * and flames are left out. Needs: npm install --no-save playwright
  */
 const http = require("node:http");
 const fs = require("node:fs");
@@ -36,34 +36,57 @@ async function convert(kind) {
   Object.getPrototypeOf(IA.PhotoScans.surfaces).dress.call({ coat() {} }, THREE, source);
   source.updateMatrixWorld(true);
 
-  const materials = new Map();
+  const materials = new Map(), shapes = new Map(), props = (m) => m.userData.built || (m.userData.surface ? { surface: m.userData.surface } : {});
   function materialOf(old) {
-    const kindOf = old.userData.surface, color = old.color ? old.color.getHexString() : "888888";
-    const key = [kindOf || "plain", color, old.roughness, old.side].join("-");
+    const given = props(old), glow = old.emissive && old.emissive.getHex(), both = old.side === THREE.DoubleSide;
+    const color = given.surface === "water" ? "2f6f7a" : old.color.getHexString(), rough = old.roughness == null ? 1 : old.roughness;
+    const key = JSON.stringify([given, color, rough, both, glow]);
     if (!materials.has(key)) {
-      const made = new THREE.MeshStandardMaterial({ color: old.color, roughness: old.roughness == null ? 1 : old.roughness, metalness: old.metalness || 0, side: old.side });
-      made.name = (kindOf || "plain") + "-" + color;
-      if (kindOf) made.userData.surface = kindOf;
+      const made = new THREE.MeshStandardMaterial({ color: new THREE.Color("#" + color), roughness: rough, metalness: 0, side: both ? THREE.DoubleSide : THREE.FrontSide });
+      if (glow) made.emissive.setHex(glow);
+      made.name = (glow ? "glow" : given.surface || "plain") + "-" + color;
+      Object.assign(made.userData, given);
       materials.set(key, made);
     }
     return key;
+  }
+  /** The same shape only once, so that equal stones share one mesh. */
+  function shared(geometry) {
+    const key = ["position", "normal"].map((name) => [...geometry.attributes[name].array].map((v) => v.toFixed(4)).join()).join("|");
+    if (!shapes.has(key)) shapes.set(key, geometry);
+    return shapes.get(key);
   }
   function flat(mesh, into, keepUv) {
     let g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
     for (const name of Object.keys(g.attributes)) if (!["position", "normal", "uv"].includes(name)) g.deleteAttribute(name);
     if (!keepUv) g.deleteAttribute("uv");
+    if (mesh.material.side === THREE.BackSide) {
+      for (const a of Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) for (let k = 0; k < a.itemSize; k++) {
+        const v = a.getComponent(i, k);
+        a.setComponent(i, k, a.getComponent(i + 1, k));
+        a.setComponent(i + 1, k, v);
+      }
+      g.computeVertexNormals();
+    }
     if (mesh.material.flatShading || !g.attributes.normal) g.computeVertexNormals();
-    return g.applyMatrix4(new THREE.Matrix4().copy(into.matrixWorld).invert().multiply(mesh.matrixWorld));
+    return into === mesh ? g : g.applyMatrix4(new THREE.Matrix4().copy(into.matrixWorld).invert().multiply(mesh.matrixWorld));
   }
   function part(old) {
     const made = new THREE.Group(), lists = new Map();
     made.name = old.name || kind;
-    if (old !== source) { made.position.copy(old.position); made.quaternion.copy(old.quaternion); }
+    if (old !== source) { made.position.copy(old.position); made.quaternion.copy(old.quaternion); made.scale.copy(old.scale); }
+    let stones = 0;
     (function visit(o) {
-      if (o.isMesh && o.visible && !o.material.isShaderMaterial) {
+      const surface = o.isMesh && props(o.material).surface;
+      if (o.isMesh && o.visible && surface === "stone") {
+        const stone = new THREE.Mesh(shared(mergeVertices(flat(o, o, false), 1e-5)), materials.get(materialOf(o.material)));
+        new THREE.Matrix4().copy(old.matrixWorld).invert().multiply(o.matrixWorld).decompose(stone.position, stone.quaternion, stone.scale);
+        stone.name = made.name + "-stone" + ++stones;
+        made.add(stone);
+      } else if (o.isMesh && o.visible && (surface === "water" || !o.material.isShaderMaterial)) {
         const key = materialOf(o.material);
         if (!lists.has(key)) lists.set(key, []);
-        lists.get(key).push(flat(o, old, o.material.userData.surface && old.name !== "foot"));
+        lists.get(key).push(flat(o, old, surface && old.name !== "foot"));
       }
       for (const child of o.children) {
         if (child.name) made.add(part(child));
@@ -86,7 +109,7 @@ async function convert(kind) {
 
 (async () => {
   const kinds = process.argv.slice(2);
-  if (!kinds.length) throw new Error("which kinds? node tools/models/export.js well forge");
+  if (!kinds.length) throw new Error("which kinds? node tools/models/export.js fire hut");
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader"] });
   try {

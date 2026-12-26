@@ -1280,9 +1280,9 @@ Three.js dependency and can be tested in Node.
   streamed cells with regrowth state; habitat/edibility rules live in
   `core.js` (`ForageRules`)
 - `assets/js/workshops.js` — `Workshops`: furnace, charcoal kiln, forge,
-  smokehouse and salt pan with their models, glow, reach, saving and loading.
-  All numbers are in `Catalogs.workshops`; a new place is one line there, one in
-  `Catalogs.buildings` and a model
+  smokehouse and salt pan: fire and smoke, glow, reach, saving and loading.
+  All numbers are in `data/buildings.js`, the models in `assets/models`; a new
+  place needs lines there, its names and a model, but no code
 - `assets/js/home-buildings.js` — `HomeBuildings`: models and rules in the world
   of campfire, hut, mat, bed, well, fish trap, cabinet and chest. Workshops are
   in workshops.js
