@@ -466,6 +466,16 @@
         for (var i = 0; i < caves.length; i++) if (caves[i].field.contains(x, z, y)) return caves[i];
         return null;
       },
+      /** Heat from the lava lakes in the hall of the fire temple. */
+      lavaHeat: function (x, y, z) {
+        var cave = caves.filter(function (c) { return c.place.kind === "firetemple"; })[0];
+        if (!cave) return { heat: 0, touch: false, distance: 99 };
+        var local = cave.field.toLocal(x, z), up = y - cave.place.h;
+        if (local.z > -60 || local.z < -112 || Math.abs(local.x) > 18 || up < -14 || up > 2) {
+          return { heat: 0, touch: false, distance: 99 };
+        }
+        return InselAdventure.TemplePlan.heatAt(local.x, local.z, up);
+      },
       /** Ground under feet at height y: cave floor, deck or null for terrain. */
       floorAt: function (x, z, y) {
         var cave = api.caveAt(x, z, y), top = boxes.floorAt(x, z, y);

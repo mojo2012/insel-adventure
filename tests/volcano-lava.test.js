@@ -123,3 +123,28 @@ test("a bush taken out of the crater never grows back", () => {
   assert.deepEqual(nodes.map((n) => n.available), [false, true]);
   assert.deepEqual(shown, [nodes[1]]);
 });
+
+test("heat grows towards the lake and the streams, touching them is touch", () => {
+  const inLake = plan.heatAt(plan.low.x, plan.low.z, plan.level - 1);
+  assert.equal(inLake.touch, true, "standing in the crater lake");
+  assert.equal(inLake.heat, 1);
+  const overLake = plan.heatAt(plan.low.x, plan.low.z, plan.level + 30);
+  assert.equal(overLake.touch, false, "high above it is no touch");
+  assert.equal(overLake.heat, 0, "and no heat either");
+
+  const p = plan.ways[0][plan.ways[0].length - 30];
+  const onStream = plan.heatAt(p.x, p.z, ground(p.x, p.z));
+  assert.equal(onStream.touch, true, "standing on a stream");
+  const q = plan.ways[0][plan.ways[0].length - 31];
+  const along = Math.hypot(p.x - q.x, p.z - q.z), across = { x: -(p.z - q.z) / along, z: (p.x - q.x) / along };
+  const beside = (away) => {
+    const off = plan.halfAt(plan.ways[0], plan.ways[0].length - 30) + away;
+    const x = p.x + across.x * off, z = p.z + across.z * off;
+    return plan.heatAt(x, z, ground(x, z));
+  };
+  assert.equal(beside(1).touch, false);
+  assert.ok(beside(1).heat > beside(5).heat && beside(5).heat > beside(11).heat,
+    "nearer is hotter: " + [beside(1).heat, beside(5).heat, beside(11).heat]);
+  assert.equal(beside(20).heat, 0, "far enough is safe");
+  assert.equal(plan.heatAt(volcano.x + 600, volcano.z, 0).heat, 0);
+});

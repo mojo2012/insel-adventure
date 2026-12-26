@@ -151,6 +151,36 @@
       if (!this.cells.has(i + "," + k)) return 0;
       return Math.max(0, this.level - this.ground(x, z));
     }
+    /** Metres to the edge of the lake, negative in it; far when nowhere near. */
+    lakeEdge(x, z) {
+      if (Math.hypot(x - this.middle.x, z - this.middle.z) > this.middle.r + 24) return 99;
+      var best = 99;
+      this.cells.forEach(function (c) {
+        best = Math.min(best, Math.hypot(c.x - x, c.z - z));
+      });
+      return best - CELL / 2;
+    }
+    /**
+     * The heat on somebody at x, y, z: { heat, touch, distance }.
+     * Heat is the share at the nearest lava edge (lake or stream),
+     * less when standing high above it; touching the lava itself -
+     * in the lake, or on a stream at ground level - is touch.
+     */
+    heatAt(x, z, y) {
+      var stream = this.edge(x, z), lake = this.lakeEdge(x, z);
+      var distance = Math.min(stream, lake);
+      var lavaY = lake <= stream ? this.level : this.ground(x, z);
+      var above = y == null ? 0 : Math.max(0, y - lavaY);
+      /* edge() knows nothing beyond NEAR metres, so the stream heat
+         fades inside that; the big lake reaches a little further. */
+      var heat = Math.max(
+        InselAdventure.HeatRules.fromDistance(lake, 14),
+        stream < NEAR ? InselAdventure.HeatRules.fromDistance(stream, NEAR) : 0) *
+        Math.max(0, 1 - above / 18);
+      var touch = (this.depthAt(x, z) > 0.08 && (y == null || y < this.level + 0.35)) ||
+        (stream < -0.3 && (y == null || y < this.ground(x, z) + 0.9));
+      return { heat: touch ? 1 : heat, touch: touch, distance: distance };
+    }
     /** Points and triangles of the lake: one row further than it reaches, inside the ground. */
     lake() {
       var pos = [], heat = [], at = [], index = [], numbers = new Map(), self = this;

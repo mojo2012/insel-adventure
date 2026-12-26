@@ -15,6 +15,8 @@
   var ENTRIES = [
     { tag: "Verbessert", title: "Richtig ins Bett legen",
       text: "Zum Schlafen setzt du dich auf die Bettkante, legst dich hin und stehst am Morgen auch wieder so auf. Dabei steigst du immer auf der freien Seite aus, nie zwischen Bett und Wand. Wenn du stirbst, wachst du im Bett auf. Im Haus lässt sich ein Bett nur bauen, wo eine Längsseite zum Aussteigen frei ist." },
+    { tag: "Neu", title: "Die Lava glüht",
+      text: "Nahe an der Lava wird es jetzt gefährlich: Der Bildrand glüht orange, je näher du dem Kratersee, einem Lavastrom oder den Seen in der Halle der Glut kommst, und die Hitze kostet Gesundheit — am Rand am meisten, ein paar Schritte zurück schon deutlich weniger. Wer die Lava berührt, stirbt. Also Abstand halten und den Weg zwischen den Seen zügig gehen." },
     { tag: "Testen", title: "Debug-Karte zeigt alle Orte",
       text: "Mit Debug-Modus (Einstellungen) stehen auf der Karte jetzt alle findbaren Orte und Ruinen, auch die du noch nicht entdeckt hast. Die unentdeckten sind rot geschrieben; fährst du mit der Maus darüber oder tippst sie an, sagt dir der Zettel, was dort ist, dass du es noch nicht entdeckt hast, und die Koordinaten dazu. Ohne Debug-Modus bleibt alles versteckt wie bisher." },
     { tag: "Verbessert", title: "Warme Nächte und freundlicheres Wetter",

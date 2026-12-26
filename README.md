@@ -593,7 +593,10 @@ In the western flank of the volcano a stone face marks the temple of fire.
 Its mouth leads down to a hall with three fire bowls; lit in the order the
 picture in the shrine above shows (with a torch or the lamp in hand), they
 open the gate to the hall of lava. The heart of the fire mountain found there
-keeps the night cold away for good.
+keeps the night cold away for good. Lava is dangerous to be near, in the
+crater, along its streams and in that hall alike: the screen frame glows
+orange as with night cold, the heat costs health the closer one stands,
+and touching the lava itself is death.
 
 Single remains of the people of the sun stand in the woods: pillars, statues,
 altars, gates and carved stones. The figures with an outstretched arm point to
@@ -1306,7 +1309,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/volcano-lava.js` — `VolcanoLava`: the lava lake that fills the
   crater up to its lowest rim, the stream that spills over there and runs down
   into the forest, and a second one from a vent in the north flank to the sea;
-  also where nothing grows (`LavaPlan` has no DOM and no Three.js)
+  also where nothing grows and how hot it is to stand beside it
+  (`LavaPlan` has no DOM and no Three.js)
 - `assets/js/lava-contact.js` — `LavaContact`: bubbles in the lava, burning and
   smoking plants beside the streams, steam where lava meets water or rain
   (`LavaTouch` finds the places, without DOM and Three.js)

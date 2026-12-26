@@ -1518,6 +1518,7 @@ function resetGame() {
   document.body.classList.remove("menuOpen");
   $("endOverlay").classList.remove("open");
   $("coldVin").style.opacity = 0;
+  $("heatVin").style.opacity = 0;
   $("warn").classList.remove("show");
   forest.forestStreamer.update(S.px, S.pz, true);
   felling.deadwood.update(S.px, S.pz, true);
@@ -1854,12 +1855,19 @@ function survive(dt, sprint) {
     if (Math.hypot(campfires[fi].x - S.px, campfires[fi].z - S.pz) < 9) { nearFire = true; break; }
   }
   nearFire = nearFire || workshops.warms(7) || places.log.has("heart");
+  /* Lava heat: the crater lake and its streams, and the lakes in the
+     hall of the fire temple. Nearer is hotter; touching is death. */
+  var lavaHeat = sights.lava.plan.heatAt(S.px, S.pz, S.py);
+  var templeHeat = places.lavaHeat(S.px, S.py, S.pz);
   var survivalFlags = IA.SurvivalSystem.tick(S, dt, {
     sprinting: sprint,
     nearFire: nearFire,
+    heat: Math.max(lavaHeat.heat, templeHeat.heat),
+    lavaTouch: lavaHeat.touch || templeHeat.touch,
     climbing: !!climbing.climb && !climbing.climb.resting,
     sheltered: !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py) || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
   });
+  if (survivalFlags.heat) hud.toast("Die Lava glüht! Geh weiter weg, sonst verbrennst du dich.");
   if (survivalFlags.starving) hud.toast("Du verhungerst! Iss etwas, schnell!");
   if (survivalFlags.thirsty) hud.toast("Du verdurstest! Trinke an Fluss, See oder Brunnen!");
   if (survivalFlags.mustStandUp && S.resting && !S.sleeping && !(resting.restMove && resting.restMove.leaving)) {
@@ -1870,8 +1878,10 @@ function survive(dt, sprint) {
 /** The most urgent need as a line on the screen. */
 function showWarning() {
   $("coldVin").style.opacity = S.cold ? 1 : 0;
+  $("heatVin").style.opacity = S.heat ? Math.min(1, 0.25 + S.heat) : 0;
   var warn = $("warn"), text =
     S.diving && S.breath < 38 ? "Luft wird knapp — mit Leertaste auftauchen!" :
+    S.heat > 0.45 ? "Die Lava glüht! Geh weiter weg, sonst verbrennst du dich." :
     S.cold ? "Dir ist kalt! Baue ein Lagerfeuer (B) oder gehe unter ein Dach." :
     S.thirst < 18 ? "Du hast großen Durst! Trinke an Fluss, See oder Brunnen." :
     S.hunger < 18 ? "Du hast einen Riesenhunger!" :
@@ -1880,6 +1890,8 @@ function showWarning() {
   warn.classList.toggle("show", !!text);
 }
 function deathReason(fell) {
+  if (S.lavaTouch) return "Die Lava hat dich erwischt. Bleib ein paar Schritte von ihrem Rand weg — schon ihre Glut tut weh, und Hineinsteigen ist tödlich.";
+  if (S.heat > 0.45) return "Die Glut der Lava war zu viel. Geh rechtzeitig weiter weg, wenn der Bildrand orange glüht.";
   if (fell) return "Der Sturz war zu tief. Suche an Kliffs lieber einen Weg oder eine Rampe, statt zu springen.";
   if (S.hunger <= 0) return "Der Hunger war stärker. Sammle beim nächsten Mal gleich am Anfang genug Kokosnüsse und Beeren — und iss rechtzeitig.";
   if (S.thirst <= 0) return "Der Durst war stärker. Trinke an Flüssen, Seen oder an deinem Brunnen — und nimm ein gefülltes Trinkgefäß mit.";
