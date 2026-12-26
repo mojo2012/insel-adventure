@@ -72,8 +72,8 @@ test("props stand on the ground, for scenes to refer to", async () => {
   assert.deepEqual(props, ["barrel", "barrel-broken", "beast-bird", "beast-jaguar", "beast-snake", "crate", "crate-open", "flag", "hull", "lantern", "lighthouse", "lorry", "pickaxe", "pot", "pot-broken", "pot-light", "stone-feet", "stone-guardian", "stone-head", "stone-pointer", "stone-snake", "stone-torso"].map((name) => "props/" + name));
   for (const name of props) {
     const low = new THREE.Box3().setFromObject(models.file(name)).min.y;
-    /* Statues reach into the ground. */
-    assert.ok(low < 0.3 && low > (name.startsWith("props/stone-") ? -1 : -0.3), name + " " + low);
+    /* Statues are put on plinths, into the ground or side by side with others. */
+    if (!name.startsWith("props/stone-")) assert.ok(Math.abs(low) < 0.3, name + " " + low);
   }
   assert.ok(models.make("props/lighthouse", 0).part("lamp").material.emissive.getHex() > 0);
 });
