@@ -651,7 +651,7 @@
       var over = (share - hurts) / (1 - hurts);
       return NEEDS.heat.health * over * over;
     }
-    /** Does this much lava heat keep the night cold away? */
+    /** Does this much lava heat keep the night cold away? @param {number} heat */
     static warms(heat) { return (heat || 0) >= NEEDS.heat.warms; }
   }
 

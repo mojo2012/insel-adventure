@@ -708,7 +708,8 @@
         ao: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
         aoSoft: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
         shafts: target(w / 4, h / 4, THREE.UnsignedByteType),
-        bloom: /** @type {any[]} */ ([])
+        bloom: /** @type {any[]} */ ([]),
+        history: /** @type {any[]} */ ([])
       };
       t.scene.storeMultisampledColorBuffer = false;   // only the smoothed picture is needed again
       for (var i = 1; i <= 5; i++) t.bloom.push(target(w >> i, h >> i, THREE.HalfFloatType));

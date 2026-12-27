@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+/** @param {string} name */
 const read = (name) => fs.readFileSync(path.join(__dirname, "..", "assets", "js", name), "utf8");
 
 test("tree levels of detail follow the player, not the swinging camera", () => {
@@ -21,7 +22,7 @@ test("the final pass calms sub-pixel detail with the last picture", () => {
   const atmosphere = read("atmosphere.js");
   assert.match(atmosphere, /uniform sampler2D tHistory; uniform mat4 uPrevViewProj;/);
   assert.match(atmosphere, /vec3 calm\(vec3 c\)/);
-  assert.match(atmosphere, /clamp\(before, c - 0\.09, c \+ 0\.09\)/);
+  assert.match(atmosphere, /clamp\(before, c - room, c \+ room\)/);
   assert.match(atmosphere, /t\.history = \[target\(w, h/);
   assert.match(atmosphere, /u\.uPrevViewProj\.value\.multiplyMatrices\(camera\.projectionMatrix, camera\.matrixWorldInverse\)/);
 });

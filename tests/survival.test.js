@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { SurvivalSystem } = require("../assets/js/core.js");
+const { SurvivalSystem, HeatRules } = require("../assets/js/core.js");
 
 test("a full player walks for three quarters of an hour before food or water run out", () => {
   const s = { health: 100, hunger: 100, thirst: 100, stamina: 100, hour: 12, speedNow: 5, grounded: true, announced: {} };
@@ -21,9 +21,9 @@ test("all effort of the game goes through one place", () => {
 });
 
 test("by the lava at night there is a pleasant band: neither cold nor heat damage", () => {
-  const { HeatRules } = require("../assets/js/core.js");
   // A cold night: day 3 is spring before the warm spell, hour 0 is night.
-  const at = (heat) => {
+  const at = (/** @type {number} */ heat) => {
+    /** @type {any} */
     const s = { health: 80, hunger: 90, thirst: 90, stamina: 50, hour: 0, day: 3, speedNow: 0, grounded: true, announced: {} };
     SurvivalSystem.tick(s, 10, { heat });
     return s;
@@ -44,7 +44,6 @@ test("by the lava at night there is a pleasant band: neither cold nor heat damag
 });
 
 test("lava heat hurts by proximity, and touching lava is death", () => {
-  const { HeatRules } = require("../assets/js/core.js");
   assert.equal(HeatRules.fromDistance(0, 12), 1);
   assert.equal(HeatRules.fromDistance(6, 12), 0.5);
   assert.equal(HeatRules.fromDistance(12, 12), 0);
