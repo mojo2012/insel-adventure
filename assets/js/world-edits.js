@@ -277,7 +277,7 @@
       S, treeRegistry, forestStreamer, boulders, updateBoulderVisual, hammerRocks, nodes, setNodeScale, writeEntry, standingHeight, groundH,
       waterDepthAt, waterLevelAt, saveGame, applySave, resetGame, refreshHUD, refreshToolBelt, refreshToolVisibility, toast, ITEMS, TOOLS
     } = game;
-    var Grid = InselAdventure.BuildingGrid, storage = null;
+    var Grid = InselAdventure.BuildingGrid, { Founds } = InselAdventure.PieceAbilities, storage = null;
     try { storage = global.localStorage; } catch (e) { /* then nothing is changed */ }
     var backups = new EditBackups(storage), cleared = clearedOf({});
 
@@ -336,15 +336,15 @@
       baseHeight: function (entry) {
         var base = Grid.Base.restore(entry), top = -Infinity;
         base.list().forEach(function (p) {
-          if (p.type !== "foundation") return;
-          var c = base.centre(p);
+          if (!p.has(Founds)) return;
+          var c = p.centre();
           top = Math.max(top, Grid.firstHeight(c.x, c.z, base.rot, { ground: groundH, water: waterLevelAt }));
         });
         return isFinite(top) ? top : entry[2];
       },
       inBase: function (entry, x, z) {
         var base = Grid.Base.restore(entry), c = base && base.cellAt(x, z);
-        return !!base && base.list().some(function (p) { return (p.type === "foundation" || p.type === "floor") && p.i === c.i && p.k === c.k; });
+        return !!base && base.list().some(function (p) { return p.i === c.i && p.k === c.k && base.ground(p.i, p.k, p.l); });
       },
       trees: function (x, z, r) {
         return treeRegistry.filter(function (t) { return !t.removed && !t.felled && Math.hypot(t.x - x, t.z - z) < r; }).map(function (t) { return "tree:" + t.id; });

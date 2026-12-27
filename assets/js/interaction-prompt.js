@@ -161,10 +161,10 @@
         act = sitingAction();
       } else if (parts.chosen && !S.swimming) {
         act = placingAction();
-      } else if (door && !(parts.aimed && parts.aimed.piece.type !== "door")) {
+      } else if (door && !(parts.aimed && !parts.aimed.piece.has(InselAdventure.PieceAbilities.Swings))) {
         /* With the hammer the piece looked at comes first, a door only when meant. */
-        act = { kind: "door", door: door, label: door.piece.open ? phrase("prompt.closeDoor") : phrase("prompt.openDoor"),
-          prompt: door.piece.open ? phrase("prompt.closeDoor2") : phrase("prompt.openDoor2"), x: S.px, z: S.pz, markerScale: 1 };
+        act = { kind: "door", door: door, label: door.piece.get(InselAdventure.PieceAbilities.Swings).open ? phrase("prompt.closeDoor") : phrase("prompt.openDoor"),
+          prompt: door.piece.get(InselAdventure.PieceAbilities.Swings).open ? phrase("prompt.closeDoor2") : phrase("prompt.openDoor2"), x: S.px, z: S.pz, markerScale: 1 };
       } else if (wall && wall.surface.ladder) {
         act = { kind: "climb", spot: wall, label: wall.down ? phrase("prompt.climbDown") : phrase("prompt.climbUp"), x: S.px, z: S.pz, markerScale: 1,
           prompt: wall.down ? phrase("prompt.climbDownLadder") : phrase("prompt.climbUpLadder") };

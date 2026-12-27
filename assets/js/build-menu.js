@@ -89,13 +89,13 @@
         able: !missing.length && !game.activeBuild && canAfford(b.cost), run: function () { chooseSite(key); } };
     }
     function partEntry(type) {
-      var piece = InselAdventure.BuildingGrid.PIECES[type], cost = piece.cost[game.partTier];
-      return { id: type, icon: game.PART_ICONS[type], name: piece.label, cost: cost, state: "", desc: piece.desc,
+      var piece = InselAdventure.Catalogs.pieces[type], cost = piece.cost[game.partTier];
+      return { id: type, icon: game.partIcon(type), name: piece.label, cost: cost, state: "", desc: piece.desc,
         facts: [phrase("buildMenu.timeSecondsBuild", { time: piece.time }), phrase("buildMenu.outsideLookPlaceWhere")], act: phrase("buildMenu.chooseSpot"), able: true, run: function () { choosePart(type); } };
     }
     function buildEntries() {
       if (buildTab === "tools") return TOOL_ORDER.map(toolEntry);
-      if (buildTab === "parts") return InselAdventure.BuildingGrid.ORDER.map(partEntry);
+      if (buildTab === "parts") return Object.keys(InselAdventure.Catalogs.pieces).map(partEntry);
       var places = BUILD_ORDER.filter(function (key) { return BUILDINGS[key].page === buildTab; }).map(buildingEntry);
       return buildTab === "supplies" ? places.concat(vesselEntry(), InselAdventure.Catalogs.recipeOrder.map(recipeEntry)) : places;
     }

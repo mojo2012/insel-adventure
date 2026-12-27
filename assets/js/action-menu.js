@@ -131,7 +131,7 @@
       }
       if (parts.aimed) {
         var hit = parts.aimed, near = parts.nearestDoor(S.px, S.py, S.pz, S.face);
-        if (near) list.push({ icon: "", title: near.piece.open ? phrase("actionMenu.closeDoor") : phrase("actionMenu.openDoor"), desc: "", enabled: true, run: function () { toggleDoor(near); } });
+        if (near) list.push({ icon: "", title: near.piece.get(InselAdventure.PieceAbilities.Swings).open ? phrase("actionMenu.closeDoor") : phrase("actionMenu.openDoor"), desc: "", enabled: true, run: function () { toggleDoor(near); } });
         list.push({ icon: ICONS.hammer, title: phrase("actionMenu.partMakeChanges", { part: partName(hit.piece) }), desc: phrase("actionMenu.upgradeTearDownHammer"), enabled: true, run: function () { openPartMenu(hit); } });
       }
       if (nearCampfire()) {

@@ -23,7 +23,7 @@ In this order, because each step makes the next one easier.
 
 Before, every kind had a list of its own (`wells`, `cabinets`, ...), and saving, loading, starting
 over, collision, multiplayer and `world-edits.js` knew each of them. All furniture,
-buildings and workshops are moved over (`entity.js`, `abilities.js`, `entities/`), the others follow one at a time.
+buildings, workshops and the pieces of a base are moved over (`entity.js`, `abilities.js`, `entities/`, `pieces/`), the others follow one at a time.
 
 How it is built, agreed with the owner of the game:
 
@@ -94,6 +94,8 @@ Abilities (each written once, used by many):
 - [x] `Workshop`: what is made here, what else is offered, what the game says. From what and how long is in the recipes
 - [x] `Hearth`: hot while one works and a while after: glow, flames, smoke, light, warmth. Files of their own in `abilities/`
 - [x] `WaterSource`: well. Pits with water follow with the pits; river and lake are ground, not things
+- [x] Pieces of a base (`piece.js`): `PartPlan`, where one belongs (`Founds`, `OnWalls`, `OnEdge`, `InFrame` and others),
+      `Bears`, `Deck`, `Blocks`, `Slopes`, `Swings` and others
 - [x] `CatchesFish`: lies in the water, fills by itself, wears out. A file of its own in `abilities/`
 - [ ] `Growth`: age, stages, harvest, coming back
 - [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
@@ -118,7 +120,8 @@ Workshops (5):
 
 Pieces of a base (12, in branches, planks and stone):
 
-- [ ] Foundation, floor, wall, half wall, window, doorway, door, stairs, steps, roof, roof corner, gable
+- [x] Foundation, floor, wall, half wall, window, doorway, door, stairs, steps, roof, roof corner, gable:
+      classes in `pieces/`, their abilities in `piece.js`. They stand in a base and are saved with it
 
 Put up elsewhere:
 

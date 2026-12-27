@@ -170,7 +170,7 @@ test("between any blocks a step stays a step", () => {
 test("a broken corner is no invisible wall", () => {
   /* Drawn stone only in the back half of its box: the front half is air. */
   const field = rockOf([-3, 3, 0, 2, 0, 3]);
-  field.shapes[0].surfaces = field.shapes[0].surfaces.map((corners) => corners.map((v, i) => i % 3 === 2 ? v - 1.5 : v));
+  field.shapes[0].surfaces = field.shapes[0].surfaces.map((/** @type {number[]} */ corners) => corners.map((v, i) => i % 3 === 2 ? v - 1.5 : v));
   field.shapes[0].bounds = [{ x0: -3, x1: 3, y0: 0, y1: 2, z0: -1.5, z1: 1.5 }];
   assert.deepEqual(field.resolve(0, 2, 0, 0.42, 1.7, { x: 0, z: 2.2 }), { x: 0, z: 2 }, "free where the box is, but no stone");
   const stopped = field.resolve(0, 1.8, 0, 0.42, 1.7, { x: 0, z: 2.2 });

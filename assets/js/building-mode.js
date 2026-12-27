@@ -11,7 +11,7 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
-  var Grid = InselAdventure.BuildingGrid, CELL = Grid.CELL;
+  var Grid = InselAdventure.BuildingGrid, CELL = Grid.CELL, { Founds, Slopes, Swings, Slot } = InselAdventure.PieceAbilities;
   var REACH = 6.5, PICK = 5.5, LOOK_EVERY = 0.08;
   var GOOD = 0x74d068, BAD = 0xe85d4a, WORK = 0xf5b83d;
 
@@ -50,9 +50,9 @@
     function measure(base) {
       var i0 = 1e9, i1 = -1e9, k0 = 1e9, k1 = -1e9, top = 0;
       base.pieces.forEach(function (p) {
-        if (!p.l || Grid.PIECES[p.type].slot !== "cover") return;
+        if (!p.l || p.slot.takes !== "cover") return;
         i0 = Math.min(i0, p.i); i1 = Math.max(i1, p.i); k0 = Math.min(k0, p.k); k1 = Math.max(k1, p.k);
-        top = Math.max(top, p.l * Grid.STOREY + (p.type === "floor" ? 0 : (base.roofOffset(p) + 1) * Grid.RISE));
+        top = Math.max(top, p.l * Grid.STOREY + (p.has(Slopes) ? p.get(Slopes).top() : 0));
       });
       base.cover2 = null;
       if (i1 < i0) return;
@@ -69,7 +69,7 @@
     }
 
     /** The version tells the plants that the ground below changed. */
-    function planted(piece) { if (piece.type === "foundation" || piece.type === "steps") api.version++; }
+    function planted(piece) { if (piece.footprint()) api.version++; }
 
     /* ---------- Placing ---------- */
     function groundHit(ray) {
@@ -82,14 +82,12 @@
     }
     function inTheWay(base, p) {
       /* Whoever stands where a block or stairs come up would be stuck. */
-      if (p.type !== "foundation" && p.type !== "stairs") return null;
-      var l = base.toLocal(o.player().px, o.player().pz), y = o.player().py, top = base.y + p.l * Grid.STOREY;
+      var l = base.toLocal(o.player().px, o.player().pz), above = o.player().py - p.y;
       if (Math.abs(l.x - p.i * CELL) > CELL / 2 + 0.35 || Math.abs(l.z - p.k * CELL) > CELL / 2 + 0.35) return null;
-      if (p.type === "foundation" ? y > top - 0.6 : Math.abs(y - top) > 1.6) return null;
-      return phrase("buildingMode.standingWay");
+      return p.abilities.some(function (/** @type {any} */ ability) { return ability.traps(above); }) ? phrase("buildingMode.standingWay") : null;
     }
     function check(base, p) {
-      if (p.type === "foundation") {
+      if (p.has(Founds)) {
         for (var n = 0; n < bases.length; n++) if (bases[n] !== base && Grid.overlaps(base, p.i, p.k, bases[n])) return phrase("buildingMode.tooCloseOtherBuilding");
       }
       var why = base.refusal(p, world);
@@ -97,39 +95,39 @@
     }
     /** Where the chosen piece would go: { base, piece, reason }. */
     function find(ray, view) {
-      var type = chosen.type, eye = ray, hit;
-      if (type === "foundation") {
+      var kind = chosen.kind, eye = ray, hit;
+      if (InselAdventure.Pieces.ability(kind, Slot) instanceof Founds) {
         /* Aim at the spot on the ground, not at what lies behind it. */
         hit = groundHit(ray);
         eye = { x: hit.x, y: 0, z: hit.z, dx: 0, dy: -1, dz: 0, reach: 0.3 };
         var near = null, best = 3.2;
         bases.forEach(function (b) {
-          Grid.slots(b, type, hit.x, hit.z, CELL).forEach(function (p) {
-            var c = b.centre(p), d = Math.hypot(c.x - eye.x, c.z - eye.z);
+          Grid.slots(b, kind, hit.x, hit.z, CELL).forEach(function (p) {
+            var c = p.centre(), d = Math.hypot(c.x - eye.x, c.z - eye.z);
             if (d < best) { best = d; near = { base: b, piece: p }; }
           });
         });
         if (!near) {
           var rot = view + turns * Math.PI / 12;
-          near = { base: new Grid.Base(hit.x, hit.z, Grid.firstHeight(hit.x, hit.z, rot, world), rot), piece: { type: type, i: 0, k: 0, l: 0 } };
+          var first = new Grid.Base(hit.x, hit.z, Grid.firstHeight(hit.x, hit.z, rot, world), rot);
+          near = { base: first, piece: first.make(kind, { i: 0, k: 0, l: 0 }) };
         }
-        near.piece.tier = chosen.tier; near.piece.d = 0;
+        near.piece.tier = chosen.tier;
         return near;
       }
-      var found = Grid.aim(bases, type, eye, 2.6);
+      var found = Grid.aim(bases, kind, eye, 2.6);
       if (!found) return null;
       found.piece.tier = chosen.tier;
-      found.piece.d = type === "steps" ? found.base.stepsDir(found.piece.a, found.piece.i, found.piece.k) : (Grid.facing(found.base, found.piece, view) + turns) % 4;
+      found.piece.turnTo(Grid.facing(found.base, found.piece, view, turns));
       return found;
     }
     function show(base, p, color, opacity) {
-      var at = base.place(p), w = base.toWorld(at.x, at.z);
       ghost.geometry = models.ghost(base, p);
-      ghost.position.set(w.x, base.y + at.y, w.z);
-      ghost.rotation.y = base.rot + at.turn;
-      if (p.type === "door") {
+      ghost.position.set(p.x, p.y, p.z);
+      ghost.rotation.y = p.rot;
+      if (p.has(Swings)) {
         /* The template hangs on its hinge. */
-        var side = p.d % 2 ? 1 : -1, a = base.rot + at.turn, half = Grid.DOOR_W / 2;
+        var side = p.d % 2 ? 1 : -1, a = p.rot, half = Grid.DOOR_W / 2;
         ghost.position.x += side * half * Math.cos(a); ghost.position.z -= side * half * Math.sin(a);
         if (side > 0) ghost.rotation.y += Math.PI;
       }
@@ -160,9 +158,10 @@
       get job() { return job; },
       /** Piece looked at with the hammer: { base, piece } or null. */
       get aimed() { return aimed; },
-      choose: function (type, tier) { chosen = { type: type, tier: tier }; turns = 0; wait = 0; target = null; },
+      /** @param {string} kind @param {number} tier */
+      choose: function (kind, tier) { chosen = { kind: kind, tier: tier }; turns = 0; wait = 0; target = null; },
       stop: function () { chosen = target = null; ghost.visible = false; },
-      turn: function () { turns = (turns + 1) % (chosen && chosen.type === "foundation" ? 24 : 4); wait = 0; },
+      turn: function () { turns = (turns + 1) % (chosen && InselAdventure.Pieces.ability(chosen.kind, Founds) ? 24 : 4); wait = 0; },
       /**
        * Once per frame. ray: the line of sight from the eyes, view: its
        * direction as an angle, picking: is the hammer in hand?
@@ -188,7 +187,7 @@
           return;
         }
         aimed = pick(ray);
-        if (aimed && aimed.piece.type !== "steps") show(aimed.base, aimed.piece, WORK, 0.16); else ghost.visible = false;
+        if (aimed && !aimed.piece.slot.fixed) show(aimed.base, aimed.piece, WORK, 0.16); else ghost.visible = false;
       },
       hide: function () { if (!job) ghost.visible = false; wait = 0; },
       /** Work on a piece for a while, then finish(job). */
@@ -200,8 +199,9 @@
       remove: function (base, piece) { base.remove(piece); refresh(base); planted(piece); },
       upgrade: function (base, piece) { piece.tier++; refresh(base); },
       toggleDoor: function (base, piece) {
-        piece.open = !piece.open;
-        base.boxes.forEach(function (b) { if (b.piece === piece) b.off = piece.open; });
+        var leaf = piece.get(Swings);
+        leaf.open = !leaf.open;
+        base.boxes.forEach(function (b) { if (b.piece === piece) b.off = leaf.open; });
       },
       /** Door within reach, preferably the one in front: { base, piece, x, z } or null. */
       nearestDoor: function (x, y, z, face) {
@@ -210,8 +210,8 @@
           var base = bases[n], doors = base.view.doors;
           for (var i = 0; i < doors.length; i++) {
             var p = doors[i].piece;
-            if (Math.abs(base.y + p.l * Grid.STOREY - y) > 1.2) continue;
-            var c = base.centre(p), d = Math.hypot(c.x - x, c.z - z), ahead = d < 0.5 ? 1 : ((c.x - x) * Math.sin(face) + (c.z - z) * Math.cos(face)) / d;
+            if (Math.abs(p.y - y) > 1.2) continue;
+            var c = p.centre(), d = Math.hypot(c.x - x, c.z - z), ahead = d < 0.5 ? 1 : ((c.x - x) * Math.sin(face) + (c.z - z) * Math.cos(face)) / d;
             if (d < 2.3 && ahead > -0.2 && d - ahead * 0.5 < bestD) { bestD = d - ahead * 0.5; best = { base: base, piece: p, x: c.x, z: c.z }; }
           }
         }
@@ -226,8 +226,8 @@
         var best = null, least = Infinity;
         bases.forEach(function (b) {
           if (b.cover2) b.pieces.forEach(function (p) {
-            if (p.type !== "foundation") return;
-            var c = b.centre(p), d = Math.hypot(c.x - x, c.z - z);
+            if (!p.has(Founds)) return;
+            var c = p.centre(), d = Math.hypot(c.x - x, c.z - z);
             if (d < least && b.covered(c.x, c.z, b.y)) { least = d; best = { x: c.x, y: b.y, z: c.z }; }
           });
         });
@@ -258,11 +258,10 @@
       footprints: function (visit) {
         bases.forEach(function (b) {
           b.pieces.forEach(function (p) {
-            if (p.type !== "foundation" && p.type !== "steps") return;
-            var at = b.place(p), half = CELL / 2 + 0.12, x = at.x, z = at.z;
-            if (p.type === "steps") { x -= Grid.DIRS[p.d][0] * 0.9; z -= Grid.DIRS[p.d][1] * 0.9; half = 0.95; }
-            var w = b.toWorld(x, z);
-            visit(w.x, w.z, function (px, pz) { var l = b.toLocal(px, pz); return Math.abs(l.x - x) < half && Math.abs(l.z - z) < half; });
+            var on = p.footprint();
+            if (!on) return;
+            var w = b.toWorld(on.x, on.z);
+            visit(w.x, w.z, function (px, pz) { var l = b.toLocal(px, pz); return Math.abs(l.x - on.x) < on.half && Math.abs(l.z - on.z) < on.half; });
           });
         });
       },

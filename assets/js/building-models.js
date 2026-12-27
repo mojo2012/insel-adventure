@@ -15,9 +15,8 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var Grid = InselAdventure.BuildingGrid;
   var C = Grid.CELL, H = C / 2, RISE = Grid.RISE, LIFT = 0.10;
-  var DOOR = Grid.DOOR_W / 2, WALLS = ["wall", "window", "doorway", "halfwall"], TIERS = ["branches", "planks", "stone"];
-  /* These look the same from both sides and may be turned around. */
-  var EITHER_WAY = WALLS.concat("foundation", "floor");
+  var DOOR = Grid.DOOR_W / 2, TIERS = InselAdventure.PieceGrid.TIERS;
+  var { Slopes, FillsGable, Flight, Footing, Swings, Posts, EitherWay } = InselAdventure.PieceAbilities;
   /* Measures of the files: skirting is 1 m high; a step, its rise, and how many steps long its sides are. */
   var SIMPLER = 45;   // metres from the edge of a base
   var SKIRT = 1, RUN = 0.2875, STEP = 0.25, SIDES = 4;
@@ -93,11 +92,11 @@
     function shapes(simpler) {
       var files = {}, templates = {};
 
-      /** The triangles of a file, building/<type>-<tier>; part: only what is kept apart in it under that name. */
-      function file(/** @type {string} */ type, /** @type {number} */ tier, /** @type {string} */ part = "") {
-        var key = [type, tier, part].join();
+      /** The triangles of a file in this material; part: only what is kept apart in it under that name. */
+      function file(/** @type {string} */ name, /** @type {number} */ tier, /** @type {string} */ part = "") {
+        var key = [name, tier, part].join();
         if (files[key]) return files[key];
-        var /** @type {any} */ out = files[key] = {}, scene = InselAdventure.PlaceScenes.read(THREE, models.file("building/" + type + "-" + TIERS[tier]), mats, null, null, simpler), stock = part ? scene.parts[part] : scene;
+        var /** @type {any} */ out = files[key] = {}, scene = InselAdventure.PlaceScenes.read(THREE, models.file(name + "-" + TIERS[tier]), mats, null, null, simpler), stock = part ? scene.parts[part] : scene;
         if (!stock) return out;
         (simpler ? stock.far : stock.group).children.forEach(function (mesh) {
           if (!mesh.isMesh) return;
@@ -107,44 +106,44 @@
         return out;
       }
       /** A roof whose overhang is cut off where another roof follows: flags for below, left and right, 1 where it is free. */
-      function roof(tier, flags, mirror) {
+      function roof(name, tier, flags, mirror) {
         var cuts = [];
         if (flags[0] !== "1") cuts.push([0, 0, -1, H]);
         if (flags[1] !== "1") cuts.push([-1, 0, 0, H]);
         if (flags[2] !== "1") cuts.push([1, 0, 0, H]);
-        return fit(file("roof", tier), { mirror: mirror, cuts: cuts });
+        return fit(file(name, tier), { mirror: mirror, cuts: cuts });
       }
       /** Gables one above the other, cut off along the roof. flags: its height on the left and on the right. */
-      function gable(tier, flags, mirror) {
+      function gable(name, tier, flags, mirror) {
         var h = flags.split("|").map(Number), high = Math.max(h[0], h[1]), slope = (h[1] - h[0]) / C, line = [-slope, 1, 0, (h[0] + h[1]) / 2 + LIFT - 0.03], list = [];
-        for (var y = 0; !y || y < high - 0.05; y += RISE) list.push(fit(file("gable", tier), { mirror: mirror, up: y, cuts: y + RISE < high - 0.05 ? [line, [0, 1, 0, y + RISE]] : [line] }));
+        for (var y = 0; !y || y < high - 0.05; y += RISE) list.push(fit(file(name, tier), { mirror: mirror, up: y, cuts: y + RISE < high - 0.05 ? [line, [0, 1, 0, y + RISE]] : [line] }));
         return together(list);
       }
       /** Pieces that only their neighbours change. flags: what they decide, as a string. */
-      function template(type, tier, mirror, flags) {
-        if (type !== "roof" && type !== "gable") return file(type, tier);
-        var key = [type, tier, mirror ? 1 : 0, flags].join("/");
-        return templates[key] = templates[key] || (type === "roof" ? roof : gable)(tier, flags, mirror);
+      function template(/** @type {any} */ p, /** @type {boolean} */ mirror, /** @type {string} */ flags) {
+        if (!flags) return file(p.look, p.tier);
+        var key = [p.look, p.tier, mirror ? 1 : 0, flags].join("/");
+        return templates[key] = templates[key] || (p.has(Slopes) ? roof : gable)(p.look, p.tier, flags, mirror);
       }
       /** Steps that rise along +z over length and drop, up to y = 0 at z = 0. */
-      function flight(tier, length, drop) {
-        var n = Math.max(1, Math.round(length / RUN)), rise = drop / n, run = length / n, tilt = rise / run - STEP / RUN, sides = file("steps", tier, "side"), list = [], i;
-        for (i = 0; i < n; i++) list.push(fit(file("steps", tier), { mirror: i % 2 > 0, stretch: run / RUN, up: (i + 1) * rise - drop, along: i * run - length, cuts: [[0, -1, 0, drop + 0.4]] }));
+      function flight(name, tier, length, drop) {
+        var n = Math.max(1, Math.round(length / RUN)), rise = drop / n, run = length / n, tilt = rise / run - STEP / RUN, sides = file(name, tier, "side"), list = [], i;
+        for (i = 0; i < n; i++) list.push(fit(file(name, tier), { mirror: i % 2 > 0, stretch: run / RUN, up: (i + 1) * rise - drop, along: i * run - length, cuts: [[0, -1, 0, drop + 0.4]] }));
         for (i = 0; i * SIDES * RUN < length; i++) list.push(fit(sides, { tilt: tilt, up: i * SIDES * RUN / run * rise - drop + STEP, along: i * SIDES * RUN - length, cuts: [[0, 0, 1, 0]] }));
         return together(list);
       }
       /** Skirting along the +z side of a foundation, down to y = low. */
       function skirt(tier, low, mirror) {
         var list = [];
-        for (var y = 0; y > low; y -= SKIRT) list.push(fit(file("skirt", tier), { mirror: (y / SKIRT % 2 !== 0) !== mirror, up: y, cuts: [[0, -1, 0, -low]] }));
+        for (var y = 0; y > low; y -= SKIRT) list.push(fit(file("building/skirt", tier), { mirror: (y / SKIRT % 2 !== 0) !== mirror, up: y, cuts: [[0, -1, 0, -low]] }));
         return together(list);
       }
       /** What the ground decides, at its place in the base: skirting of a foundation, steps from the terrain. */
       function grounded(base, p, ground, h, shade) {
-        var at = base.place(p);
-        if (p.type === "steps") {
+        var at = p.place();
+        if (p.has(Flight)) {
           var shape = base.stepsShape(p, ground);
-          return placed(flight(p.tier, shape.length, shape.drop), at.x, at.y, at.z, at.turn, shade);
+          return placed(flight(p.look, p.tier, shape.length, shape.drop), at.x, at.y, at.z, at.turn, shade);
         }
         return placed(together(Grid.DIRS.map(function (dir, d) {
           if (base.cover(p.i + dir[0], p.k + dir[1], 0)) return {};
@@ -159,31 +158,32 @@
     }
     function roofFlags(base, p) {
       var D = Grid.DIRS;
-      function free(d) { d = (d + 4) % 4; var c = base.cover(p.i + D[d][0], p.k + D[d][1], p.l); return !c || c.type !== "roof" && c.type !== "corner"; }
+      function free(d) { d = (d + 4) % 4; var c = base.cover(p.i + D[d][0], p.k + D[d][1], p.l); return !c || !c.has(Slopes); }
       return "" + (free(p.d + 2) ? 1 : 0) + (free(p.d + 3) ? 1 : 0) + (free(p.d + 1) ? 1 : 0);
     }
-    /** Corners shared by walls get one post, ridges one cap: put(key, type, tier, x, y, z, turn) for each of them. */
+    /** Corners shared by walls get one post, ridges one cap: put(key, name, tier, x, y, z, turn) for each of them. */
     function joints(base, put) {
       var posts = {}, caps = {};
       base.pieces.forEach(function (p) {
-        if (WALLS.indexOf(p.type) >= 0) {
+        var ends = p.get(Posts);
+        if (ends) {
           for (var e = 0; e < 2; e++) {
-            var i = p.i + (p.a ? 0 : e), k = p.k + (p.a ? e : 0), key = i + "," + k + "," + p.l, had = posts[key] || (posts[key] = { x: (i - 0.5) * C, z: (k - 0.5) * C, y: p.l * Grid.STOREY, tier: 0, type: "halfpost" });
+            var i = p.i + (p.a ? 0 : e), k = p.k + (p.a ? e : 0), key = i + "," + k + "," + p.l, had = posts[key] || (posts[key] = { x: (i - 0.5) * C, z: (k - 0.5) * C, y: p.l * Grid.STOREY, tier: 0, name: "building/halfpost" });
             had.tier = Math.max(had.tier, p.tier);
-            if (p.type !== "halfwall") had.type = "post";
+            if (ends.settings.tall) had.name = "building/post";
           }
-        } else if (p.type === "roof") {
+        } else if (plain(p)) {
           var d = Grid.DIRS[p.d], next = base.cover(p.i + d[0], p.k + d[1], p.l);
-          if (next && next.type === "roof" && next.d === p.d) return;
-          var x = (p.i + d[0] / 2) * C, z = (p.k + d[1] / 2) * C, y = p.l * Grid.STOREY + (base.roofOffset(p) + 1) * RISE + LIFT + 0.06, id = [Math.round(x * 2), Math.round(z * 2), Math.round(y * 10)].join();
+          if (Slopes.along(next, p.d)) return;
+          var x = (p.i + d[0] / 2) * C, z = (p.k + d[1] / 2) * C, y = p.l * Grid.STOREY + p.get(Slopes).top() + LIFT + 0.06, id = [Math.round(x * 2), Math.round(z * 2), Math.round(y * 10)].join();
           if (caps[id]) return;
           caps[id] = 1;
-          put("cap" + [id, p.d, p.tier].join(), "ridge", p.tier, x, y, z, p.d * Math.PI / 2);
+          put("cap" + [id, p.d, p.tier].join(), "building/ridge", p.tier, x, y, z, p.d * Math.PI / 2);
         }
       });
       Object.keys(posts).forEach(function (key) {
         var q = posts[key];
-        put([q.type, key, q.tier].join(), q.type, q.tier, q.x, q.y, q.z, 0);
+        put([q.name, key, q.tier].join(), q.name, q.tier, q.x, q.y, q.z, 0);
       });
     }
     /** The vertex arrays of a piece at its place in the base. */
@@ -217,16 +217,18 @@
       else g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       return g;
     }
-    function gableFlags(base, p) {
-      var line = base.gableLine(p.a, p.i, p.k, p.l) || [0.1, 0.1];
+    function gableFlags(p) {
+      var line = p.get(FillsGable).line();
       return (p.a ? line.slice().reverse() : line).map(function (v) { return v.toFixed(2); }).join("|");
     }
-    function flagsOf(base, p) { return p.type === "roof" ? roofFlags(base, p) : p.type === "gable" ? gableFlags(base, p) : ""; }
+    /** A slope in one direction, cut where others follow. */
+    function plain(/** @type {any} */ p) { return Slopes.along(p, p.d); }
+    function flagsOf(base, p) { return plain(p) ? roofFlags(base, p) : p.has(FillsGable) ? gableFlags(p) : ""; }
 
     /** What the ground and the neighbours decide about a piece, as a string. */
     function footing(base, p, ground) {
-      if (p.type === "steps") { var shape = base.stepsShape(p, ground); return [shape.length, shape.drop].join(); }
-      if (p.type !== "foundation") return "";
+      if (p.has(Flight)) { var shape = base.stepsShape(p, ground); return [shape.length, shape.drop].join(); }
+      if (!p.has(Footing)) return "";
       return Grid.DIRS.map(function (d) { return base.cover(p.i + d[0], p.k + d[1], 0) ? 1 : 0; }).join("");
     }
 
@@ -251,28 +253,29 @@
       }
       group.children.filter(function (m) { return m.userData.door; }).forEach(function (m) { group.remove(m); });
       base.pieces.forEach(function (p) {
-        var at = base.place(p), h = hash(p), shade = 0.90 + h * 0.16;
-        if (p.type === "door") {
-          var mesh = new THREE.Mesh(ghost("door", p.tier, "").real, mats.wood), hinge = p.d % 2 ? 1 : -1;
+        var at = p.place(), h = hash(p), shade = 0.90 + h * 0.16;
+        var door = p.get(Swings);
+        if (door) {
+          var mesh = new THREE.Mesh(ghost(p, "").real, mats.wood), hinge = p.d % 2 ? 1 : -1;
           var c = Math.cos(at.turn), s = Math.sin(at.turn);
           mesh.position.set(at.x + hinge * DOOR * c, at.y, at.z - hinge * DOOR * s);
           mesh.castShadow = mesh.receiveShadow = true;
           mesh.userData.door = true;
-          var leaf = { piece: p, mesh: mesh, shut: at.turn + (hinge > 0 ? Math.PI : 0), swing: p.open ? 1 : 0, way: p.d > 1 ? 1.75 : -1.75 };
+          var leaf = { piece: p, door: door, mesh: mesh, shut: at.turn + (hinge > 0 ? Math.PI : 0), swing: door.open ? 1 : 0, way: p.d > 1 ? 1.75 : -1.75 };
           mesh.rotation.y = leaf.shut + leaf.swing * leaf.way;
           group.add(mesh); doors.push(leaf);
           return;
         }
-        var flags = flagsOf(base, p), below = footing(base, p, ground), key = [p.type, p.tier, at.x, at.y, at.z, at.turn, h].join();
+        var flags = flagsOf(base, p), below = footing(base, p, ground), key = [p.kind, p.tier, at.x, at.y, at.z, at.turn, h].join();
         function onGround(/** @type {any} */ from) { return from.grounded(base, p, ground, h, shade); }
-        if (p.type === "steps") { keep(key + "/" + below, onGround); return; }
+        if (p.has(Flight)) { keep(key + "/" + below, onGround); return; }
         keep(key + "/" + flags, function (/** @type {any} */ from) {
-          var half = EITHER_WAY.indexOf(p.type) >= 0 && h < 0.5 ? Math.PI : 0;
-          return placed(from.template(p.type, p.tier, h < 0.5, flags), at.x, at.y, at.z, at.turn + half, shade);
+          var half = p.has(EitherWay) && h < 0.5 ? Math.PI : 0;
+          return placed(from.template(p, h < 0.5, flags), at.x, at.y, at.z, at.turn + half, shade);
         });
-        if (p.type === "foundation") keep(key + "/below" + below, onGround);
+        if (p.has(Footing)) keep(key + "/below" + below, onGround);
       });
-      joints(base, function (key, type, tier, x, y, z, turn) { keep(key, function (/** @type {any} */ from) { return placed(from.file(type, tier), x, y, z, turn, 1); }); });
+      joints(base, function (key, name, tier, x, y, z, turn) { keep(key, function (/** @type {any} */ from) { return placed(from.file(name, tier), x, y, z, turn, 1); }); });
       levels.forEach(function (/** @type {any} */ level) {
         var meshes = level.meshes, lists = level.lists;
         Object.keys(meshes).forEach(function (name) { if (!lists[name]) { level.group.remove(meshes[name]); meshes[name].geometry.dispose(); delete meshes[name]; } });
@@ -291,7 +294,7 @@
     /** Doors swing open and shut. */
     BaseView.prototype.animate = function (dt) {
       for (var n = 0; n < this.doors.length; n++) {
-        var leaf = this.doors[n], wanted = leaf.piece.open ? 1 : 0;
+        var leaf = this.doors[n], wanted = leaf.door.open ? 1 : 0;
         if (leaf.swing === wanted) continue;
         leaf.swing += Math.max(-dt * 2.8, Math.min(dt * 2.8, wanted - leaf.swing));
         leaf.mesh.rotation.y = leaf.shut + leaf.swing * leaf.swing * (3 - 2 * leaf.swing) * leaf.way;
@@ -302,12 +305,12 @@
     };
 
     /** Shape for the preview, cached: { shape } plain, { real } with colours. */
-    function ghost(type, tier, flags) {
-      var key = type + tier + "/" + flags;
+    function ghost(/** @type {any} */ p, /** @type {string} */ flags) {
+      var key = p.look + p.tier + "/" + flags;
       if (ghosts[key]) return ghosts[key];
-      var parts = type === "steps" ? near.flight(tier, 1.1, 0.95) : near.template(type, tier, false, flags), list = [];
-      if (type === "foundation") {
-        var legs = fit(near.file("post", 1), { up: 0.7 - Grid.STOREY });
+      var parts = p.has(Flight) ? near.flight(p.look, p.tier, 1.1, 0.95) : near.template(p, false, flags), list = [];
+      if (p.has(Footing)) {
+        var legs = fit(near.file("building/post", 1), { up: 0.7 - Grid.STOREY });
         [-1, 1].forEach(function (x) { [-1, 1].forEach(function (z) { list.push(placed(legs, x * 1.38, 0, z * 1.38, 0, 1).wood); }); });
       }
       Object.keys(parts).forEach(function (name) { list.push(parts[name]); });
@@ -315,7 +318,7 @@
     }
     return {
       BaseView: BaseView,
-      ghost: function (base, p) { return ghost(p.type, p.tier, flagsOf(base, p)).real; }
+      ghost: function (base, p) { return ghost(p, flagsOf(base, p)).real; }
     };
   }
 

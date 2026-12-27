@@ -3,12 +3,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
 const G = require("../assets/js/building-grid.js");
+const { Pieces, PieceAbilities } = globalThis.InselAdventure, { PartPlan, Swings, Slopes } = PieceAbilities;
 const { SolidBoxes } = require("../assets/js/interiors.js");
 
 const flat = { ground: () => 10, water: () => 0, blocked: () => null };
 function base(rot = 0.4) { return new G.Base(100, 50, 10.3, rot); }
 function put(b, type, l, i, k, extra) {
-  const p = Object.assign({ type, tier: 0, l, i, k, d: 0 }, extra);
+  const p = b.make(type, { l, i, k, ...extra });
   assert.equal(b.refusal(p, flat), null, type + " at " + [l, i, k, p.a]);
   return b.add(p);
 }
@@ -23,8 +24,8 @@ function boxes(b) { const s = new SolidBoxes(); b.solids(flat.ground).forEach((x
 test("foundations snap edge to edge on the grid of the first one", () => {
   const b = base();
   put(b, "foundation", 0, 0, 0);
-  assert.equal(b.refusal({ type: "foundation", tier: 0, l: 0, i: 2, k: 0 }, flat), "noBase");
-  assert.equal(b.refusal({ type: "foundation", tier: 0, l: 0, i: 0, k: 0 }, flat), "taken");
+  assert.equal(b.refusal(b.make("foundation", { l: 0, i: 2, k: 0 }), flat), "noBase");
+  assert.equal(b.refusal(b.make("foundation", { l: 0, i: 0, k: 0 }), flat), "taken");
   put(b, "foundation", 0, 1, 0);
   const a = b.toWorld(0, 0), c = b.toWorld(G.CELL, 0);
   assert.ok(Math.abs(Math.hypot(a.x - c.x, a.z - c.z) - G.CELL) < 1e-9);
@@ -33,7 +34,7 @@ test("foundations snap edge to edge on the grid of the first one", () => {
 });
 
 test("the ground decides where a foundation can stand", () => {
-  const b = base(0), p = { type: "foundation", tier: 0, l: 0, i: 0, k: 0 };
+  const b = base(0), p = b.make("foundation", { l: 0, i: 0, k: 0 });
   assert.equal(b.refusal(p, { ...flat, ground: () => 10.4 }), "hill");
   assert.equal(b.refusal(p, { ...flat, ground: (x) => 9 + (x - 100) * 0.8 }), "steep");
   assert.equal(b.refusal(p, { ...flat, ground: () => 7 }), "drop");
@@ -46,13 +47,13 @@ test("the ground decides where a foundation can stand", () => {
 test("nothing hangs in the air", () => {
   const b = base();
   put(b, "foundation", 0, 0, 0);
-  assert.equal(b.refusal({ type: "floor", tier: 0, l: 1, i: 0, k: 0 }, flat), "noWall");
-  assert.equal(b.refusal({ type: "wall", tier: 0, l: 0, i: 3, k: 3, a: 0 }, flat), "noFloor");
-  assert.equal(b.refusal({ type: "door", tier: 0, l: 0, i: 0, k: 0, a: 0 }, flat), "noDoorway");
+  assert.equal(b.refusal(b.make("floor", { l: 1, i: 0, k: 0 }), flat), "noWall");
+  assert.equal(b.refusal(b.make("wall", { l: 0, i: 3, k: 3, a: 0 }), flat), "noFloor");
+  assert.equal(b.refusal(b.make("door", { l: 0, i: 0, k: 0, a: 0 }), flat), "noDoorway");
   room(new G.Base(0, 0, 10.3, 0));
   const e = edge(0, 0, 2);
   put(b, "halfwall", 0, e.i, e.k, { a: e.a });
-  assert.equal(b.refusal({ type: "floor", tier: 0, l: 1, i: 0, k: 0 }, flat), "noWall", "a half wall carries nothing");
+  assert.equal(b.refusal(b.make("floor", { l: 1, i: 0, k: 0 }), flat), "noWall", "a half wall carries nothing");
 });
 
 test("a floor reaches one cell beyond what carries it, not two", () => {
@@ -62,7 +63,7 @@ test("a floor reaches one cell beyond what carries it, not two", () => {
   put(b, "wall", 0, e.i, e.k, { a: e.a });
   put(b, "floor", 1, 0, 0);
   put(b, "floor", 1, 1, 0);
-  assert.equal(b.refusal({ type: "floor", tier: 0, l: 1, i: 2, k: 0 }, flat), "noWall");
+  assert.equal(b.refusal(b.make("floor", { l: 1, i: 2, k: 0 }), flat), "noWall");
 });
 
 test("what carries something names everything that rests on it", () => {
@@ -84,7 +85,7 @@ test("stairs need an opening above and lead onto the next floor", () => {
   room(b); put(b, "foundation", 0, 0, -1);
   b.remove(b.edge(0, 0, 0, 0));
   put(b, "stairs", 0, 0, 0, { d: 2 });
-  assert.equal(b.refusal({ type: "floor", tier: 0, l: 1, i: 0, k: 0 }, flat), "overStairs");
+  assert.equal(b.refusal(b.make("floor", { l: 1, i: 0, k: 0 }), flat), "overStairs");
   const back = edge(0, -1, 2);
   put(b, "wall", 0, back.i, back.k, { a: back.a });
   put(b, "floor", 1, 0, -1);
@@ -96,7 +97,7 @@ test("stairs need an opening above and lead onto the next floor", () => {
     y = top;
   }
   assert.ok(Math.abs(y - 13.3) < 1e-9);
-  assert.equal(b.refusal({ type: "stairs", tier: 0, l: 0, i: 0, k: -1, d: 0 }, flat), "underCover");
+  assert.equal(b.refusal(b.make("stairs", { l: 0, i: 0, k: -1, d: 0 }), flat), "underCover");
 });
 
 test("walls and closed doors block, frames and open doors let one through", () => {
@@ -113,7 +114,7 @@ test("walls and closed doors block, frames and open doors let one through", () =
   assert.ok(cross(0) > 2.5, "through the frame");
   const e = edge(0, 0, 0), door = put(b, "door", 0, e.i, e.k, { a: e.a });
   assert.ok(cross(0) < 1.1, "closed");
-  door.open = true;
+  door.get(Swings).open = true;
   assert.ok(cross(0) > 2.5, "open");
 });
 
@@ -121,14 +122,14 @@ test("roofs cover, rise on in rows, and gables follow their slope", () => {
   const b = base();
   room(b); room(b, 0, 1);
   put(b, "roof", 1, 0, 0, { d: 0 }); put(b, "roof", 1, 0, 1, { d: 0 });
-  assert.equal(b.roofOffset(b.cover(0, 0, 1)), 0);
-  assert.equal(b.roofOffset(b.cover(0, 1, 1)), 1);
+  assert.equal(b.cover(0, 0, 1).get(Slopes).rows(), 0);
+  assert.equal(b.cover(0, 1, 1).get(Slopes).rows(), 1);
   const w = b.toWorld(0, 0), far = b.toWorld(9, 0);
   assert.ok(b.covered(w.x, w.z, 10.3) && !b.covered(far.x, far.z, 10.3) && !b.covered(w.x, w.z, 14.5));
   assert.deepEqual(b.gableLine(1, 0, 1, 1), [G.RISE, 2 * G.RISE]);
   put(b, "gable", 1, 0, 1, { a: 1 });
-  assert.equal(b.refusal({ type: "gable", tier: 0, l: 1, i: 0, k: 0, a: 0 }, flat), "noRoof", "nothing to close at the eaves");
-  assert.equal(b.refusal({ type: "wall", tier: 0, l: 1, i: 1, k: 5, a: 1 }, flat), "noFloor");
+  assert.equal(b.refusal(b.make("gable", { l: 1, i: 0, k: 0, a: 0 }), flat), "noRoof", "nothing to close at the eaves");
+  assert.equal(b.refusal(b.make("wall", { l: 1, i: 1, k: 5, a: 1 }), flat), "noFloor");
 });
 
 test("the look decides the slot, roofs turn their low side outwards", () => {
@@ -139,36 +140,37 @@ test("the look decides the slot, roofs turn their low side outwards", () => {
   const hit = G.aim([b], "wall", ray, 2);
   assert.deepEqual([hit.piece.a, hit.piece.i, hit.piece.k, hit.piece.l], [1, 2, 0, 0]);
   assert.equal(G.aim([b], "wall", { ...ray, x: 900 }, 2), null);
-  b.add({ type: "wall", tier: 0, l: 0, a: 1, i: 2, k: 0, d: 0 });
-  assert.equal(G.facing(b, { type: "roof", i: 0, k: 0, l: 1 }, 1), 1, "rises towards the inner side");
-  assert.equal(G.facing(b, { type: "stairs", i: 0, k: 0, l: 0 }, Math.PI), 2);
+  b.add(b.make("wall", { l: 0, a: 1, i: 2, k: 0 }));
+  assert.equal(G.facing(b, b.make("roof", { i: 0, k: 0, l: 1 }), 1), 1, "rises towards the inner side");
+  assert.equal(G.facing(b, b.make("stairs", { i: 0, k: 0, l: 0 }), Math.PI), 2);
 });
 
 test("steps lead from the ground to the edge of a foundation", () => {
   const b = base(0);
   put(b, "foundation", 0, 0, 0); put(b, "foundation", 0, 1, 0);
   const inner = edge(0, 0, 1), outer = edge(0, 0, 2), low = { ...flat, ground: (_x, z) => z < 48.5 ? 8.8 : 10 };
-  assert.equal(b.refusal({ type: "steps", tier: 0, l: 0, i: inner.i, k: inner.k, a: inner.a, d: 0 }, low), "notOutside");
-  const p = { type: "steps", tier: 0, l: 0, i: outer.i, k: outer.k, a: outer.a, d: b.stepsDir(outer.a, outer.i, outer.k) };
+  assert.equal(b.refusal(b.make("steps", { l: 0, i: inner.i, k: inner.k, a: inner.a, d: 0 }), low), "notOutside");
+  const p = b.make("steps", { l: 0, i: outer.i, k: outer.k, a: outer.a });
+  p.turnTo(p.facing(0, 0));
   assert.equal(b.refusal(p, low), null);
   b.add(p);
   const s = new SolidBoxes(); b.solids(low.ground).forEach((x) => s.add(x));
   let y = 8.8;
   for (let z = 46.4; z < 50; z += 0.05) { const top = Math.max(low.ground(100, z), s.floorAt(100, z, y) ?? 0); assert.ok(top - y < 0.5); y = top; }
   assert.equal(y, 10.3);
-  assert.equal(b.refusal({ type: "foundation", tier: 0, l: 0, i: 0, k: -1 }, flat), "onSteps");
+  assert.equal(b.refusal(b.make("foundation", { l: 0, i: 0, k: -1 }), flat), "onSteps");
 });
 
 test("prices: refunds and upgrades never create material", () => {
-  for (const type of G.ORDER) {
-    const costs = G.PIECES[type].cost;
+  for (const Kind of Pieces.all()) {
+    const plan = Pieces.ability(Kind.id, PartPlan), costs = plan.settings.cost;
     assert.equal(costs.length, G.TIERS.length);
     costs.forEach((cost, tier) => {
-      const back = G.refund(type, tier);
+      const back = plan.refund(tier);
       let paid = 0, got = 0;
       for (const item in cost) { assert.ok(back[item] <= cost[item]); paid += cost[item]; got += back[item]; }
       assert.ok(got <= paid);
-      const up = G.upgradeCost(type, tier);
+      const up = plan.upgrade(tier);
       if (tier === 2) return assert.equal(up, null);
       /* Tearing down and building anew is not cheaper than upgrading. */
       for (const item in costs[tier + 1]) assert.ok((up[item] || 0) >= costs[tier + 1][item] - (back[item] || 0));
@@ -180,12 +182,12 @@ test("a base survives saving, damaged saves do no harm", () => {
   const b = base();
   room(b);
   const e = edge(0, 0, 0);
-  put(b, "door", 0, e.i, e.k, { a: e.a }).open = true;
+  put(b, "door", 0, e.i, e.k, { a: e.a }).get(Swings).open = true;
   put(b, "roof", 1, 0, 0, { d: 3, tier: 2 });
   const data = JSON.parse(JSON.stringify(b.serialize())), again = G.Base.restore(data);
   assert.deepEqual(again.serialize(), data);
   assert.equal(again.pieces.size, b.pieces.size);
-  assert.equal(again.pieces.get(G.keyOf({ type: "door", l: 0, ...e })).open, true);
+  assert.equal(again.pieces.get(again.make("door", { l: 0, ...e }).key).get(Swings).open, true);
   assert.equal(G.Base.restore(null), null);
   assert.equal(G.Base.restore([1, 2, 3, 0, "x"]), null);
   assert.equal(G.Base.restore([1, 2, 3, 0, [[1, 0, 0, 0, 0, 0, 0, 0]]]), null, "a wall without a foundation");
@@ -200,4 +202,20 @@ test("a corner roof is highest where its two slopes meet", () => {
   const s = boxes(b), at = (x, z) => { const w = b.toWorld(x, z); return s.floorAt(w.x, w.z, 99); };
   assert.ok(at(1.4, 1.4) > at(-1.4, 1.4) + 1 && at(1.4, 1.4) > at(1.4, -1.4) + 1);
   assert.ok(Math.abs(at(-1.4, 0) - 13.4) < 0.4);
+});
+
+test("a new kind of piece needs a class only, and a wrong one says what is wrong", () => {
+  const { Piece } = globalThis.InselAdventure, { OnEdge, Bears, Deck } = PieceAbilities, cost = [{ wood: 1 }, { wood: 2 }, { stone: 1 }];
+  /** @param {any} about */
+  const add = (about) => { class Arch extends Piece {} return Pieces.add(Object.assign(Arch, { id: "arch", model: "building/wall", number: 50, abilities: [new PartPlan({ time: 1, cost, icon: "M0 0" }), new OnEdge({ aim: 1 }), new Bears()] }, about)); };
+  assert.throws(() => add({ number: 1 }), /"arch" is saved as 1, like "wall"/);
+  assert.throws(() => add({ number: 1.5 }), /number has to be a whole number from 0 to 999/);
+  assert.throws(() => add({ abilities: [new PartPlan({ time: 1, cost: [{}], icon: "M0 0" })] }), /PartPlan\.cost has to be a list of 3 values/);
+  add({});
+  const b = base(), e = edge(0, 0, 0);
+  put(b, "foundation", 0, 0, 0);
+  const arch = put(b, "arch", 0, e.i, e.k, { a: e.a }), floor = put(b, "floor", 1, 0, 0);
+  assert.ok(floor.has(Deck));
+  assert.deepEqual(b.dependents(arch), [floor], "it carries like a wall");
+  assert.deepEqual(G.Base.restore(JSON.parse(JSON.stringify(b.serialize()))).serialize(), b.serialize());
 });

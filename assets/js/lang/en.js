@@ -771,6 +771,56 @@
         alsoHere: "<b>G</b> — cure fish and meat"
       }
     },
+    pieces: {
+      foundation: {
+        label: "Foundation",
+        desc: "Every building starts with this. Posts even out uneven ground."
+      },
+      wall: {
+        label: "Wall",
+        desc: "Stands on the edge of a foundation or floor and carries the story above."
+      },
+      window: {
+        label: "Window wall",
+        desc: "A wall with a view, carries as much as a wall."
+      },
+      doorway: {
+        label: "Door frame",
+        desc: "A way through, carries as much as a wall. A door fits into it."
+      },
+      door: {
+        label: "Door",
+        desc: "Goes into a door frame. Open and close it with E."
+      },
+      halfwall: {
+        label: "Half wall",
+        desc: "A railing for terraces and stairwells. Carries nothing."
+      },
+      floor: {
+        label: "Floor / ceiling",
+        desc: "Rests on walls: ceiling below, floor for the next story."
+      },
+      stairs: {
+        label: "Stairs",
+        desc: "Lead up one story. The square above must stay open."
+      },
+      steps: {
+        label: "Steps",
+        desc: "From the ground up to the edge of a foundation."
+      },
+      roof: {
+        label: "Roof",
+        desc: "Sloping roof on walls. Rows one behind the other keep rising."
+      },
+      corner: {
+        label: "Roof corner",
+        desc: "Joins two sides of a roof above a corner of the house."
+      },
+      gable: {
+        label: "Gable",
+        desc: "Closes the open side under a roof."
+      }
+    },
     places: {
       fire: {
         wait: "waiting at the campfire",
@@ -975,30 +1025,6 @@
         constructionStartedLabelBuild: "Construction started: {label} ({buildTime} seconds). See the progress on the left above the tool belt — you can cancel it there too."
       },
       buildingGrid: {
-        foundation: "Foundation",
-        everyBuildingStartsPosts: "Every building starts with this. Posts even out uneven ground.",
-        wall: "Wall",
-        standsEdgeFoundationFloor: "Stands on the edge of a foundation or floor and carries the story above.",
-        windowWall: "Window wall",
-        wallViewCarriesMuch: "A wall with a view, carries as much as a wall.",
-        doorFrame: "Door frame",
-        wayThroughCarriesMuch: "A way through, carries as much as a wall. A door fits into it.",
-        door: "Door",
-        goesIntoDoorFrame: "Goes into a door frame. Open and close it with E.",
-        halfWall: "Half wall",
-        railingTerracesStairwellsCarries: "A railing for terraces and stairwells. Carries nothing.",
-        floorCeiling: "Floor / ceiling",
-        restsWallsCeilingBelow: "Rests on walls: ceiling below, floor for the next story.",
-        stairs: "Stairs",
-        leadUpOneStory: "Lead up one story. The square above must stay open.",
-        steps: "Steps",
-        groundUpEdgeFoundation: "From the ground up to the edge of a foundation.",
-        roof: "Roof",
-        slopingRoofWallsRows: "Sloping roof on walls. Rows one behind the other keep rising.",
-        roofCorner: "Roof corner",
-        joinsTwoSidesRoof: "Joins two sides of a roof above a corner of the house.",
-        gable: "Gable",
-        closesOpenSideUnder: "Closes the open side under a roof.",
         branchesReeds: "Branches and reeds",
         branches: "Branches",
         planks: "Planks",

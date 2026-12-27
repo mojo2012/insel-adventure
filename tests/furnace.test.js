@@ -64,11 +64,10 @@ test("bricks are hidden until fired, then building material everywhere", () => {
 });
 
 test("bricks are spent on stone-tier modular pieces", () => {
-  const grid = require("../assets/js/building-grid.js");
-  const G = IA.BuildingGrid || grid.BuildingGrid || grid;
+  const G = require("../assets/js/building-grid.js");
   assert.equal(G.TIERS[2].label, "Stein und Ziegel");
   for (const type of ["foundation", "wall", "window", "doorway"]) {
-    assert.ok(G.PIECES[type].cost[2].brick >= 2, type + " costs bricks");
+    assert.ok(Catalogs.pieces[type].cost[2].brick >= 2, type + " costs bricks");
   }
 });
 

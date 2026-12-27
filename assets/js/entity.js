@@ -60,6 +60,8 @@
     number: function (least, most) { return field("a number from " + least + " to " + most, function (v) { return Number.isFinite(v) && v >= least && v <= most; }); },
     /** @param {number} least @param {number} most */
     metres: function (least, most) { return field(least + " to " + most + " metres", function (v) { return Number.isFinite(v) && v >= least && v <= most; }); },
+    /** Without a fraction. @param {number} least @param {number} most */
+    whole: function (least, most) { return field("a whole number from " + least + " to " + most, function (v) { return Number.isInteger(v) && v >= least && v <= most; }); },
     text: function () { return field("a text", function (v) { return typeof v === "string" && v !== ""; }); },
     flag: function () { return field("true or false", function (v) { return typeof v === "boolean"; }); },
     /** @param {string[]} names */
@@ -75,6 +77,13 @@
       return { what: "a list of groups of fields", take: function (value, where) {
         if (!Array.isArray(value) || !value.length) wrong(where, "a list of groups of fields", value);
         return Object.freeze(value.map(function (/** @type {any} */ one, /** @type {number} */ i) { return checked(list, one, where + "[" + i + "]"); }));
+      } };
+    },
+    /** Exactly so many values of one kind. @param {Field} one @param {number} count @returns {Field} */
+    each: function (one, count) {
+      return { what: count + " times " + one.what, take: function (value, where) {
+        if (!Array.isArray(value) || value.length !== count) wrong(where, "a list of " + count + " values", value);
+        return Object.freeze(value.map(function (/** @type {any} */ v, /** @type {number} */ i) { return one.take(v, where + "[" + i + "]"); }));
       } };
     },
     /** @param {FieldList} list @returns {Field} */
@@ -207,50 +216,60 @@
   function saves(ability) { return /** @type {typeof Ability} */ (ability.constructor).fresh !== undefined; }
 
   /* ---------- All kinds ---------- */
-  var /** @type {Map<string, typeof Entity>} */ kinds = new Map();
-  /** The kinds of things there are. */
-  var Entities = {
-    /** Checks a class of things and takes it into the game. @param {typeof Entity} Kind */
-    add: function (Kind) {
-      if (typeof Kind !== "function" || !(Kind.prototype instanceof Entity)) throw new Error("Entities.add wants a class that extends Entity.");
-      var name = "Thing \"" + (Kind.id || Kind.name) + "\"", seen = /** @type {any[]} */ ([]);
-      ABOUT.id.take(Kind.id, name + ": id");
-      if (kinds.has(Kind.id)) throw new Error(name + " is there twice.");
-      Object.getOwnPropertyNames(Kind).forEach(function (own) {
-        if (["length", "name", "prototype", "abilities"].indexOf(own) < 0 && !(own in ABOUT) && typeof /** @type {any} */ (Kind)[own] !== "function") throw new Error(name + " has no field \"" + own + "\". There are: " + Object.keys(ABOUT).concat("abilities").join(", ") + ".");
-      });
-      ABOUT.model.take(Kind.model, name + ": model");
-      ABOUT.shared.take(Kind.shared, name + ": shared");
-      Kind.foot = ABOUT.foot.take(Kind.foot, name + ": foot");
-      Kind.saveAs = ABOUT.saveAs.take(Kind.saveAs || Kind.id, name + ": saveAs");
-      kinds.forEach(function (other) { if (other.saveAs === Kind.saveAs) throw new Error(name + " is saved as \"" + Kind.saveAs + "\", like \"" + other.id + "\"."); });
-      if (!Array.isArray(Kind.abilities)) wrong(name + ": abilities", "a list", Kind.abilities);
-      Kind.abilities.forEach(function (ability) {
-        if (!(ability instanceof Ability)) wrong(name + ": abilities", "a list of abilities, new Solid({ ... })", ability);
-        var Skill = /** @type {typeof Ability} */ (ability.constructor);
-        if (seen.indexOf(Skill) >= 0) throw new Error(name + " has the ability " + Skill.name + " twice.");
-        seen.push(Skill);
-        if (saves(ability) !== (Skill.prototype.save !== Ability.prototype.save)) throw new Error("Ability " + Skill.name + " needs both, save() and static fresh, or none.");
-        ability.settings = checked(Skill.fields, ability.settings, name + ": " + Skill.name);
-      });
-      Object.freeze(Kind.abilities);
-      kinds.set(Kind.id, Kind);
-      return Kind;
-    },
-    /** @param {string} id @returns {typeof Entity | null} */
-    get: function (id) { return kinds.get(id) || null; },
-    /** Every class of things, in the order they were added. */
-    all: function () { return Array.from(kinds.values()); },
-    /** What a kind of thing is told about an ability, or null when it has none. @param {string | null | undefined} id @param {typeof Ability} Skill @returns {any} */
-    settings: function (id, Skill) {
-      var Kind = id && kinds.get(id), ability = Kind && Kind.abilities.find(function (a) { return a instanceof Skill; });
-      return ability ? ability.settings : null;
-    },
-    /** The abilities of a kind with something to save. Their states follow place and turn: [x, z, rot, state, ..., (floor)]. @param {typeof Entity} Kind */
-    savers: function (Kind) { return Kind.abilities.filter(saves); },
-    /** Texts under buildings.<id> the abilities of a kind ask for. @param {typeof Entity} Kind @returns {string[]} */
-    texts: function (Kind) { return Kind.abilities.reduce(function (/** @type {string[]} */ list, a) { return list.concat(/** @type {typeof Ability} */ (a.constructor).texts); }, []); }
-  };
+  /**
+   * The list of all kinds of one family, each checked when it is added.
+   * @param {any} Family the class they extend @param {string} name how errors call the list
+   * @param {FieldList & { id: Field }} about what a kind says about itself, besides its abilities
+   * @param {string} [savedAs] the field of `about` the save game knows a kind by; no two are the same
+   */
+  function kindsOf(Family, name, about, savedAs) {
+    var /** @type {Map<string, typeof Entity>} */ kinds = new Map();
+    var list = {
+      /** Checks a class of things and takes it into the game. @param {any} Kind */
+      add: function (Kind) {
+        if (typeof Kind !== "function" || !(Kind.prototype instanceof Family)) throw new Error(name + ".add wants a class that extends " + Family.name + ".");
+        var who = "Thing \"" + (Kind.id || Kind.name) + "\"", seen = /** @type {any[]} */ ([]);
+        about.id.take(Kind.id, who + ": id");
+        if (kinds.has(Kind.id)) throw new Error(who + " is there twice.");
+        Object.getOwnPropertyNames(Kind).forEach(function (own) {
+          if (["length", "name", "prototype", "abilities"].indexOf(own) < 0 && !(own in about) && typeof Kind[own] !== "function") throw new Error(who + " has no field \"" + own + "\". There are: " + Object.keys(about).concat("abilities").join(", ") + ".");
+        });
+        if ("saveAs" in about) Kind.saveAs = Kind.saveAs || Kind.id;
+        Object.keys(about).forEach(function (own) { Kind[own] = /** @type {Field} */ (about[own]).take(Kind[own], who + ": " + own); });
+        if (savedAs) kinds.forEach(function (/** @type {any} */ other) { if (other[savedAs] === Kind[savedAs]) throw new Error(who + " is saved as " + JSON.stringify(Kind[savedAs]) + ", like \"" + other.id + "\"."); });
+        if (!Array.isArray(Kind.abilities)) wrong(who + ": abilities", "a list", Kind.abilities);
+        Kind.abilities.forEach(function (/** @type {Ability} */ ability) {
+          if (!(ability instanceof Ability)) wrong(who + ": abilities", "a list of abilities, new Solid({ ... })", ability);
+          var Skill = /** @type {typeof Ability} */ (ability.constructor);
+          if (seen.indexOf(Skill) >= 0) throw new Error(who + " has the ability " + Skill.name + " twice.");
+          seen.push(Skill);
+          if (saves(ability) !== (Skill.prototype.save !== Ability.prototype.save)) throw new Error("Ability " + Skill.name + " needs both, save() and static fresh, or none.");
+          ability.settings = checked(Skill.fields, ability.settings, who + ": " + Skill.name);
+        });
+        Object.freeze(Kind.abilities);
+        kinds.set(Kind.id, Kind);
+        return Kind;
+      },
+      /** @param {string} id @returns {any} */
+      get: function (id) { return kinds.get(id) || null; },
+      /** Every class of things, in the order they were added. @returns {any[]} */
+      all: function () { return Array.from(kinds.values()); },
+      /** The ability as the class has it, without a thing it belongs to, or null. @param {string | null | undefined} id @param {typeof Ability} Skill @returns {any} */
+      ability: function (id, Skill) {
+        var Kind = id && kinds.get(id);
+        return Kind && Kind.abilities.find(function (a) { return a instanceof Skill; }) || null;
+      },
+      /** What a kind of thing is told about an ability, or null when it has none. @param {string | null | undefined} id @param {typeof Ability} Skill @returns {any} */
+      settings: function (id, Skill) { var ability = list.ability(id, Skill); return ability ? ability.settings : null; },
+      /** The abilities of a kind with something to save. Their states follow place and turn: [x, z, rot, state, ..., (floor)]. @param {any} Kind @returns {Ability[]} */
+      savers: function (Kind) { return Kind.abilities.filter(saves); },
+      /** Texts under buildings.<id> the abilities of a kind ask for. @param {any} Kind @returns {string[]} */
+      texts: function (Kind) { return Kind.abilities.reduce(function (/** @type {string[]} */ all, /** @type {Ability} */ a) { return all.concat(/** @type {typeof Ability} */ (a.constructor).texts); }, []); }
+    };
+    return list;
+  }
+  /** The kinds of things that stand in the world by themselves. */
+  var Entities = kindsOf(Entity, "Entities", ABOUT, "saveAs");
 
   /* ---------- What stands in the world ---------- */
   /** @param {number} value @param {number} factor */
@@ -271,11 +290,11 @@
     }
     /** A thing with its model that does not stand in the world, for a preview. @param {string} id @param {any} at @returns {Entity} */
     make(id, at) {
-      var Kind = kinds.get(id);
+      var Kind = Entities.get(id);
       if (!Kind) throw new Error("There is no thing \"" + id + "\".");
       var made = new Kind(this, at);
       this.game.shape(made);
-      made.abilities.forEach(function (ability) { ability.shaped(); });
+      made.abilities.forEach(function (/** @type {Ability} */ ability) { ability.shaped(); });
       return made;
     }
     /** Puts a new thing into the world. @param {string} id @param {any} at */
@@ -348,9 +367,11 @@
   }
 
   InselAdventure.fields = fields;
+  InselAdventure.About = ABOUT;
+  InselAdventure.kindsOf = kindsOf;
   InselAdventure.Ability = Ability;
   InselAdventure.Entity = Entity;
   InselAdventure.Entities = Entities;
   InselAdventure.EntityWorld = EntityWorld;
-  if (typeof module !== "undefined" && module.exports) module.exports = { fields: fields, checked: checked, Ability: Ability, Entity: Entity, Entities: Entities, EntityWorld: EntityWorld };
+  if (typeof module !== "undefined" && module.exports) module.exports = { fields: fields, kindsOf: kindsOf, checked: checked, Ability: Ability, Entity: Entity, Entities: Entities, EntityWorld: EntityWorld };
 })(typeof window !== "undefined" ? window : globalThis);

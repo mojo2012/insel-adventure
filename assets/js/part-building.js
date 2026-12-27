@@ -16,24 +16,16 @@
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Building piece by piece =================
-       Rules, prices and snapping live in building-grid.js, preview and meshes in
+       The pieces are classes in pieces/, snapping lives in building-grid.js, preview and meshes in
        building-mode.js. Here: the choice of pieces, paying, hammering, the menu
        of a finished piece. */
     var PARTS_OF = InselAdventure.BuildingGrid, partTier = 0;
-    var PART_ICONS = (function () {
-      /* Simple line drawings on a common ground line. */
-      var shapes = {
-        foundation: "M3 15h26v5H3zM6 20v7M16 20v7M26 20v7", wall: "M5 5h22v22H5zM12.3 5v22M19.6 5v22", window: "M5 5h22v22H5zM11 11h10v8H11zM16 11v8",
-        doorway: "M5 27V5h22v22h-6V12H11v15z", door: "M9 4h14v24H9zM9 10h14M9 22h14M19.5 16v2", halfwall: "M4 15h24v12H4zM12 15v12M20 15v12",
-        floor: "M3 19 16 12l13 7-13 7zM9.5 15.5l13 7M16 12v0", stairs: "M4 27h24V6h-6v5h-6v5h-6v5H4z", steps: "M4 27h24V15h-8v4h-8v4H4z",
-        roof: "M3 24 27 8v16zM11 18.7V24M19 13.3V24", corner: "M3 25 16 7l13 18zM16 7v18", gable: "M3 25 16 9l13 16zM10 17v8M16 9v16M22 17v8"
-      }, icons = {};
-      Object.keys(shapes).forEach(function (type) {
-        icons[type] = '<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="' + shapes[type] + '" fill="rgba(201,160,106,.35)" stroke="#e3c08a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
-      });
-      return icons;
-    })();
-    function partName(p) { return PARTS_OF.PIECES[p.type].label + " (" + PARTS_OF.TIERS[p.tier].short + ")"; }
+    var PIECES = InselAdventure.Catalogs.pieces, { PartPlan, Deck } = InselAdventure.PieceAbilities;
+    /** Simple line drawing of a piece. @param {string} kind */
+    function partIcon(kind) {
+      return '<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="' + PIECES[kind].icon + '" fill="rgba(201,160,106,.35)" stroke="#e3c08a" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+    }
+    function partName(p) { return PIECES[p.kind].label + " (" + PARTS_OF.TIERS[p.tier].short + ")"; }
     /** Choice of the material above the list of pieces. */
     function fillPartTiers() {
       $("buildTiers").replaceChildren.apply($("buildTiers"), PARTS_OF.TIERS.map(function (tier, i) {
@@ -97,7 +89,7 @@
     }
     /** Prompt and button while a piece is being placed. */
     function placingAction() {
-      var chosen = parts.chosen, piece = PARTS_OF.PIECES[chosen.type], cost = piece.cost[chosen.tier], target = parts.target;
+      var chosen = parts.chosen, piece = PIECES[chosen.kind], cost = piece.cost[chosen.tier], target = parts.target;
       var why = parts.job ? phrase("partBuilding.building") : !target ? (parts.bases.length ? phrase("partBuilding.lookFreeSpotBuilding") : PARTS_OF.REASONS.noBase) : target.reason || (canAfford(cost) ? "" : phrase("partBuilding.dontHaveEnoughMaterial"));
       var keysToo = window.matchMedia("(pointer: fine)").matches ? phrase("partBuilding.placingKeys") : "";
       return { kind: "place", label: phrase("partBuilding.build"), x: S.px, z: S.pz, markerScale: 1,
@@ -105,7 +97,7 @@
     }
     /** Hammer strokes for a while, then done(). */
     function workOnPart(base, piece, seconds, done) {
-      var at = base.centre(piece), far = Math.hypot(at.x - S.px, at.z - S.pz) > 0.3;
+      var at = piece.centre(), far = Math.hypot(at.x - S.px, at.z - S.pz) > 0.3;
       equipTool("hammer", false);
       game.work.beginAction("build", { x: far ? at.x : S.px + Math.sin(S.face), z: far ? at.z : S.pz + Math.cos(S.face), r: 0.4, stay: true });
       parts.begin(base, piece, seconds, done);
@@ -113,18 +105,18 @@
     function placePart() {
       var chosen = parts.chosen, target = parts.target;
       if (!chosen || parts.job) return;
-      var cost = PARTS_OF.PIECES[chosen.type].cost[chosen.tier];
+      var cost = PIECES[chosen.kind].cost[chosen.tier];
       var why = !target ? phrase("partBuilding.partDoesntFitAnywhere") : target.reason ||
-        (canAfford(cost) ? "" : phrase("partBuilding.missingMaterialCosts", { part: PARTS_OF.PIECES[chosen.type].label, cost: costText(cost) }));
+        (canAfford(cost) ? "" : phrase("partBuilding.missingMaterialCosts", { part: PIECES[chosen.kind].label, cost: costText(cost) }));
       if (why) { toast(why); sfx.denied(); return; }
-      workOnPart(target.base, target.piece, PARTS_OF.PIECES[chosen.type].time, function (job) {
+      workOnPart(target.base, target.piece, PIECES[chosen.kind].time, function (job) {
         /* Paid when it stands, so nothing is lost by leaving in between. */
         var reason = parts.check(job.base, job.piece) || (canAfford(cost) ? "" : phrase("partBuilding.dontHaveEnoughMaterial"));
         if (reason) { toast(reason); sfx.denied(); return; }
         payCost(cost);
         tire(1);
-        if (job.piece.type === "foundation" || job.piece.type === "steps") {
-          var at = job.base.centre(job.piece);
+        if (job.piece.footprint()) {
+          var at = job.piece.centre();
           game.felling.clearFelledTrees(at.x, at.z, 2.0);
           forestStreamer.addExclusion(at.x, at.z, 2.9);
         }
@@ -139,7 +131,8 @@
     }
     function toggleDoor(door) {
       parts.toggleDoor(door.base, door.piece);
-      noiseBurst(0.12, door.piece.open ? 700 : 420, 0.14); tone(door.piece.open ? 190 : 150, 0.10, "triangle", 110, 0.07);
+      var open = door.piece.get(InselAdventure.PieceAbilities.Swings).open;
+      noiseBurst(0.12, open ? 700 : 420, 0.14); tone(open ? 190 : 150, 0.10, "triangle", 110, 0.07);
       game.saving.saveGame("action");
     }
     /** Furniture standing on a foundation or floor. */
@@ -155,11 +148,11 @@
     }
     /** Upgrade or demolish a finished piece. */
     function openPartMenu(hit) {
-      var base = hit.base, piece = hit.piece, info = PARTS_OF.PIECES[piece.type], at = base.centre(piece);
+      var base = hit.base, piece = hit.piece, info = PIECES[piece.kind], at = piece.centre();
       if (parts.job) return;
-      var flat = piece.type === "foundation" || piece.type === "floor", things = flat ? furnitureOn(base, piece) : [];
-      var held = {}, resting = base.dependents(piece), next = PARTS_OF.upgradeCost(piece.type, piece.tier), back = PARTS_OF.refund(piece.type, piece.tier);
-      resting.forEach(function (p) { var name = PARTS_OF.PIECES[p.type].label; held[name] = (held[name] || 0) + 1; });
+      var things = piece.has(Deck) ? furnitureOn(base, piece) : [];
+      var held = {}, plan = piece.get(PartPlan), resting = base.dependents(piece), next = plan.upgrade(piece.tier), back = plan.refund(piece.tier);
+      resting.forEach(function (p) { var name = PIECES[p.kind].label; held[name] = (held[name] || 0) + 1; });
       var load = Object.keys(held).map(function (name) { return held[name] + "× " + name; }).join(", ");
       game.menus.openChoiceMenu(at, function (wrap) {
         $("pitTitle").textContent = info.label;
@@ -168,7 +161,7 @@
           desc: canAfford(next) ? phrase("partBuilding.costsCost", { cost: costText(next) }) : phrase("partBuilding.notEnoughMaterialCosts", { cost: costText(next) }), enabled: canAfford(next),
           run: function () {
             workOnPart(base, piece, info.time, function () {
-              if (base.pieces.get(PARTS_OF.keyOf(piece)) !== piece || !canAfford(next)) return;
+              if (!base.holds(piece) || !canAfford(next)) return;
               payCost(next);
               parts.upgrade(base, piece);
               toast(phrase("partBuilding.partFinished", { part: partName(piece) }));
@@ -180,7 +173,7 @@
           enabled: !load && !things.length,
           run: function () {
             workOnPart(base, piece, 0.9, function () {
-              if (base.pieces.get(PARTS_OF.keyOf(piece)) !== piece || base.dependents(piece).length) return;
+              if (!base.holds(piece) || base.dependents(piece).length) return;
               parts.remove(base, piece);
               crafting.refundCost(back);
               toast(phrase("partBuilding.labelTornDownCost", { label: info.label, cost: costText(back) }));
@@ -190,13 +183,13 @@
         things.forEach(function (f) {
           f.actions("floor").forEach(function (/** @type {any} */ choice) { wrap.appendChild(game.menus.menuChoiceButton(choice)); });
         });
-        wrap.appendChild(game.menus.menuChoiceButton({ icon: PART_ICONS.wall, title: phrase("partBuilding.keepBuilding"), desc: phrase("partBuilding.choosePart"), enabled: true, run: function () { buildMenu.openBuildTab("parts"); } }));
+        wrap.appendChild(game.menus.menuChoiceButton({ icon: partIcon("wall"), title: phrase("partBuilding.keepBuilding"), desc: phrase("partBuilding.choosePart"), enabled: true, run: function () { buildMenu.openBuildTab("parts"); } }));
         wrap.appendChild(game.menus.menuChoiceButton({ icon: "", title: phrase("partBuilding.cancel"), desc: phrase("partBuilding.leaveEverything"), enabled: true, run: function () {} }));
       });
     }
 
     return {
-      get partTier() { return partTier; }, PART_ICONS, partName, fillPartTiers, choosePart, stopPlacing, get siting() { return siting; }, chooseSite,
+      get partTier() { return partTier; }, partIcon, partName, fillPartTiers, choosePart, stopPlacing, get siting() { return siting; }, chooseSite,
       sitingAction, takeTool, lookAtParts, placingAction, placePart, toggleDoor, openPartMenu
     };
   }

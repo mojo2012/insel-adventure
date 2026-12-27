@@ -963,7 +963,7 @@ Every change has to keep to these three rules.
    effects such as fire, smoke, rain and water.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
-   `assets/js/entities/`, `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
+   `assets/js/entities/`, `assets/js/pieces/`, `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
    not check for a certain id; formats are plain, and explained at the head of the
@@ -990,7 +990,15 @@ Three.js dependency and can be tested in Node.
   `hut.js`, `house.js` and the workshops `furnace.js`, `kiln.js`, `forge.js`, `smokehouse.js`, `salt-pan.js`.
   A class says its name, its model and what it can do with which numbers. A new thing
   needs such a file (also in `index.html` and `catalogs.js`), a model and its texts under
-  `buildings.<id>` in every language. So far everything that is built as a whole; the others follow (`TODO.md`)
+  `buildings.<id>` in every language. So far everything that is built; the others follow (`TODO.md`)
+- `assets/js/pieces/` — the same for the pieces of a base: `foundation.js`, `wall.js`, `window.js`,
+  `doorway.js`, `door.js`, `half-wall.js`, `floor.js`, `stairs.js`, `steps.js`, `roof.js`, `roof-corner.js`, `gable.js`.
+  A new piece needs such a file (also in `index.html` and `catalogs.js`), a model in all three
+  materials and its texts under `pieces.<id>`. Its `number` is its name in the save game and must never change
+- `assets/js/piece.js` — `Piece`, an `Entity` that stands on the grid of a base, the measures of
+  that grid, and what pieces can do. Where one belongs and what holds it is one of the slots
+  `Founds`, `OnWalls`, `OnDeck`, `OnEdge`, `UnderRoof`, `InFrame`, `ToEdge`; the others are `PartPlan`,
+  `Bears`, `Deck`, `Frame`, `EitherWay`, `Posts`, `Blocks`, `Footing`, `Rises`, `Flight`, `Slopes`, `FillsGable`, `Swings`
 - `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
   `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `Heap`, `SmallerIndoors`, `Opens`, `Container`,
   `Fire`, `WaterSource`, `SleepingPlace`, `Portable`, `Dismantle`, `MapSign`.
@@ -1104,7 +1112,7 @@ Three.js dependency and can be tested in Node.
   the rock face of the cliff (`assets/scenes/cliff.glb`). The ground shader leaves cave mouths open
   (`uDoors` in `ground-cover.js`)
 - `assets/js/building-grid.js` — `BuildingGrid`: modular building without DOM
-  or Three.js: pieces, prices, snapping, support, the boxes one walks on, saving
+  or Three.js: free slots, what one looks at, support, the boxes one walks on, saving. It asks the pieces (`piece.js`)
 - `assets/js/building-models.js` — `BuildingModels`: the look of the pieces in
   three materials, from files (`assets/models/building`); roofs, gables, skirting and
   steps are cut and repeated to fit; every base is merged into one mesh per material, doors apart

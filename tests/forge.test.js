@@ -69,9 +69,8 @@ test("metal parts are forged from both bars and spent in building", () => {
   assert.equal(new IA.Inventory(state).pay(recipe.cost), true);
   state.inv.metalParts += recipe.yield;
   assert.deepEqual(state.inv, { ironBar: 0, copperBar: 1, metalParts: 4 });
-  const G = require("../assets/js/building-grid.js");
   for (const type of ["door", "floor", "stairs"]) {
-    assert.ok(G.PIECES[type].cost[2].metalParts >= 1,
+    assert.ok(Catalogs.pieces[type].cost[2].metalParts >= 1,
       type + " costs metal parts at stone tier");
   }
 });

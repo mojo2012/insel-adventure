@@ -771,6 +771,56 @@
         alsoHere: "<b>G</b> — Fisch und Fleisch salzen"
       }
     },
+    pieces: {
+      foundation: {
+        label: "Fundament",
+        desc: "Damit beginnt jedes Bauwerk. Pfosten gleichen unebenen Boden aus."
+      },
+      wall: {
+        label: "Wand",
+        desc: "Steht am Rand von Fundament oder Boden und trägt das Stockwerk darüber."
+      },
+      window: {
+        label: "Fensterwand",
+        desc: "Wand mit Ausblick, trägt wie eine Wand."
+      },
+      doorway: {
+        label: "Türrahmen",
+        desc: "Durchgang, trägt wie eine Wand. Eine Tür passt hinein."
+      },
+      door: {
+        label: "Tür",
+        desc: "Kommt in einen Türrahmen. Öffnen und schließen mit E."
+      },
+      halfwall: {
+        label: "Halbe Wand",
+        desc: "Brüstung für Terrasse und Treppenloch. Trägt nichts."
+      },
+      floor: {
+        label: "Boden / Decke",
+        desc: "Liegt auf Wänden: Decke unten, Boden für das nächste Stockwerk."
+      },
+      stairs: {
+        label: "Treppe",
+        desc: "Führt ein Stockwerk hinauf. Darüber muss das Feld offen bleiben."
+      },
+      steps: {
+        label: "Stufen",
+        desc: "Vom Gelände hinauf an den Rand eines Fundaments."
+      },
+      roof: {
+        label: "Dach",
+        desc: "Schräges Dach auf Wänden. Reihen hintereinander steigen weiter an."
+      },
+      corner: {
+        label: "Dachecke",
+        desc: "Verbindet zwei Dachseiten über einer Hausecke."
+      },
+      gable: {
+        label: "Giebel",
+        desc: "Schließt die offene Seite unter einem Dach."
+      }
+    },
     places: {
       fire: {
         wait: "wartet am Lagerfeuer",
@@ -975,30 +1025,6 @@
         constructionStartedLabelBuild: "Baustelle begonnen: {label} ({buildTime} Sekunden). Fortschritt links über dem Werkzeuggürtel — abbrechen geht dort auch."
       },
       buildingGrid: {
-        foundation: "Fundament",
-        everyBuildingStartsPosts: "Damit beginnt jedes Bauwerk. Pfosten gleichen unebenen Boden aus.",
-        wall: "Wand",
-        standsEdgeFoundationFloor: "Steht am Rand von Fundament oder Boden und trägt das Stockwerk darüber.",
-        windowWall: "Fensterwand",
-        wallViewCarriesMuch: "Wand mit Ausblick, trägt wie eine Wand.",
-        doorFrame: "Türrahmen",
-        wayThroughCarriesMuch: "Durchgang, trägt wie eine Wand. Eine Tür passt hinein.",
-        door: "Tür",
-        goesIntoDoorFrame: "Kommt in einen Türrahmen. Öffnen und schließen mit E.",
-        halfWall: "Halbe Wand",
-        railingTerracesStairwellsCarries: "Brüstung für Terrasse und Treppenloch. Trägt nichts.",
-        floorCeiling: "Boden / Decke",
-        restsWallsCeilingBelow: "Liegt auf Wänden: Decke unten, Boden für das nächste Stockwerk.",
-        stairs: "Treppe",
-        leadUpOneStory: "Führt ein Stockwerk hinauf. Darüber muss das Feld offen bleiben.",
-        steps: "Stufen",
-        groundUpEdgeFoundation: "Vom Gelände hinauf an den Rand eines Fundaments.",
-        roof: "Dach",
-        slopingRoofWallsRows: "Schräges Dach auf Wänden. Reihen hintereinander steigen weiter an.",
-        roofCorner: "Dachecke",
-        joinsTwoSidesRoof: "Verbindet zwei Dachseiten über einer Hausecke.",
-        gable: "Giebel",
-        closesOpenSideUnder: "Schließt die offene Seite unter einem Dach.",
         branchesReeds: "Äste und Schilf",
         branches: "Äste",
         planks: "Bretter",

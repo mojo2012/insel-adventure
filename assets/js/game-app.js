@@ -761,7 +761,7 @@ var buildMenu = IA.BuildMenu.create({
   canAfford, get craftQueue() { return crafting.craftQueue; }, get activeBuild() { return crafting.activeBuild; },
   nearCampfire: crafting.nearCampfire, queuedCraft: crafting.queuedCraft, craftTool: crafting.craftTool, craftVessel: crafting.craftVessel,
   craftItem: crafting.craftItem, buildCount: hud.buildCount, get partTier() { return building.partTier; },
-  get PART_ICONS() { return building.PART_ICONS; }, fillPartTiers: (...args) => building.fillPartTiers(...args),
+  partIcon: (/** @type {[string]} */ ...args) => building.partIcon(...args), fillPartTiers: (...args) => building.fillPartTiers(...args),
   choosePart: (...args) => building.choosePart(...args), chooseSite: (...args) => building.chooseSite(...args), costText, fuelText: crafting.fuelText,
   get sfx() { return sound.sfx; }, toggleBuild: (...args) => work.toggleBuild(...args)
 });

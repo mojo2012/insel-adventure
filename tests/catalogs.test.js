@@ -83,6 +83,18 @@ test("a thing of entities/ has every text its abilities ask for, a model and ite
   }
 });
 
+test("a piece of a base has its texts, a model in every material and costs items that exist", () => {
+  const pieces = /** @type {any[]} */ (IA.Pieces.all()), { TIERS } = IA.PieceGrid;
+  assert.deepEqual(pieces.map((Kind) => Kind.number).sort((a, b) => a - b), pieces.map((_, i) => i), "numbers in the save game");
+  for (const language of /** @type {any[]} */ (Object.values(Languages))) assert.deepEqual(Object.keys(language.pieces).sort(), pieces.map((Kind) => Kind.id).sort());
+  for (const Kind of pieces) {
+    assert.ok(IA.Pieces.ability(Kind.id, IA.PieceAbilities.Slot), Kind.id + " has no place on the grid");
+    for (const language of /** @type {any[]} */ (Object.values(Languages))) for (const text of IA.Pieces.texts(Kind)) assert.ok(language.pieces[Kind.id][text], Kind.id + "." + text);
+    for (const tier of TIERS) assert.ok(fs.existsSync(path.join(__dirname, "../assets/models", Kind.model + "-" + tier + ".glb")), Kind.id + ": there is no model " + Kind.model + "-" + tier);
+    Catalogs.pieces[Kind.id].cost.forEach((/** @type {any} */ cost) => checkCost(cost, "pieces." + Kind.id));
+  }
+});
+
 test("items are complete: tab of the inventory, food and its texts", () => {
   const tabs = ItemCatalog.CATEGORIES.map((tab) => tab.id);
   for (const [key, item] of Object.entries(items)) {
@@ -133,7 +145,7 @@ test("dishes are eaten and have their words", () => {
 test("index.html loads every class, data and language file before the catalogs", () => {
   const root = path.join(__dirname, "..");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8"), last = html.indexOf('"assets/js/catalogs.js"');
-  for (const dir of ["data", "lang", "entities"]) {
+  for (const dir of ["data", "lang", "entities", "pieces"]) {
     for (const file of fs.readdirSync(path.join(root, "assets/js", dir))) {
       const at = html.indexOf(dir === "lang" ? '"assets/js/lang/' : `"assets/js/${dir}/${file}"`);
       assert.ok(at > 0 && at < last, dir + "/" + file);
