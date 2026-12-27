@@ -183,7 +183,7 @@
         ? phrase("dialogDesk.debugModeMapNow")
         : phrase("dialogDesk.debugModeOffPlace"));
     }
-    /** The softened far distance, on or off at once. */
+    /** The softened far distance, on or off at once. @param {boolean} on */
     function applySoft(on) {
       gameSettings.softDistance = on;
       atmosphere.softDistance = on;
@@ -291,7 +291,8 @@
       btn.addEventListener("click", function () { applySoft(btn.getAttribute("data-soft") === "on"); });
     });
     /* Settings tabs: general, graphics, key bindings. */
-    var settingsTab = "general";
+    var /** @type {string | null} */ settingsTab = "general";
+    /** @param {string | null} name */
     function showSettingsTab(name) {
       settingsTab = name;
       document.querySelectorAll("#settingsTabs button").forEach(function (btn) {
