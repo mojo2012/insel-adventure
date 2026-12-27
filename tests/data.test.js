@@ -4,15 +4,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/world", "data/caves", "data/trees", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/world", "data/caves", "data/trees", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "data/forestry", "data/digging", "data/needs", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
 const { GameData, Languages } = globalThis.InselAdventure;
-const { caves, trees, meadow, planting, finds, animals, hunting, fishing } = GameData;
+const { caves, trees, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs } = GameData;
 const file = (name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
 test("caves, trees and plants are plain JSON, no code in them", () => {
-  for (const data of [caves, trees, meadow, planting, finds, animals, hunting, fishing]) assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
+  for (const data of [caves, trees, meadow, planting, finds, animals, hunting, fishing, forestry, digging, needs]) assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
 });
 
 test("the passages of a cave hang together", () => {
@@ -124,4 +124,25 @@ test("game lives on the island, and every weapon and its missile are things of t
   for (const rule of [rod.chance, trap.seen]) assert.ok(rule.none < rule.most && rule.score > 0);
   assert.ok(rod.chance.most < 1 && dive.chance.most <= 1 && worms.found.at(-1)[1] === 1);
   for (const item of Object.keys(trap.repair)) assert.ok(Catalogs.items[item], item);
+});
+
+test("trees grow from the youngest age to the oldest, and what is planted has a name in the catalogue", () => {
+  const { Catalogs, PitRules } = globalThis.InselAdventure, { ages, logs, planted } = forestry;
+  ages.forEach((age, i) => assert.ok(age.size[0] < age.size[1] && (!i || age.upTo > ages[i - 1].upTo && age.size[0] >= ages[i - 1].size[1]), age.age));
+  for (const line of [forestry.trunk, forestry.crown]) line.slice(1).forEach((point, i) => assert.ok(point[0] > line[i][0] && point[1] > line[i][1]));
+  for (const tool of Object.keys(logs.tools)) assert.ok(Catalogs.tools[tool], tool);
+  for (const [type, fruit] of Object.entries(planted)) {
+    assert.ok(Catalogs.items[type] && fruit.sproutDays < fruit.matureDays && fruit.harvest > 0 && fruit.regrowHours > 0, type);
+    for (const name of ["plantLabel", "treeLabel", "ownLabel"]) assert.doesNotMatch(PitRules.fruitInfo(type)[name], /^core\./, type);
+  }
+});
+
+test("digging, needs and sleep: chances stay chances, and sleep has a name for every choice", () => {
+  for (const { chance } of [digging.groundwater, digging.clay]) assert.ok(chance[0] > 0 && chance[0] < chance[1] && chance[1] < 1);
+  assert.ok(digging.boulder.stones[0] <= digging.boulder.stones[1] && digging.boulder.range[0] < digging.boulder.range[1]);
+  const { sleep, day, share } = needs;
+  assert.ok(day.warm[0] < day.warm[1] && day.warm[1] <= day.season * 4 && day.night[1] < day.night[0]);
+  assert.ok(share.needs > 0 && share.needs <= 1 && share.effort > 0 && share.effort <= 1);
+  for (const choice of sleep.choices) assert.ok((choice.hour == null) !== (choice.hours == null) && Languages.de.ui.core.sleep[choice.id], choice.id);
+  assert.ok(sleep.on.bed.health > sleep.on.mat.health && sleep.on.hut);
 });

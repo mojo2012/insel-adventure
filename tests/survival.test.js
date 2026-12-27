@@ -53,6 +53,6 @@ test("lava heat hurts by proximity, and touching lava is death", () => {
   assert.match(html, /id="heatVin"/);
   assert.match(html, /#heatVin \{[^}]*rgba\(255,92,20/);
   assert.match(app, /\$\("heatVin"\)\.style\.opacity = S\.heat/);
-  assert.match(app, /S\.heat > 0\.45 \?[^:]*"Die Lava glüht!/);
+  assert.match(app, /S\.heat > NEEDS\.heat\.warns \?[^:]*"Die Lava glüht!/);
   assert.match(app, /if \(S\.lavaTouch\) return "Die Lava hat dich erwischt/);
 });

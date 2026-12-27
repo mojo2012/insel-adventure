@@ -246,7 +246,7 @@
         var targetFace = Math.atan2(mx, mz);
         var diff = InselAdventure.MathUtils.turn(S.face, targetFace);
         if (!game.playerView.ownEyes.on) S.face += diff * Math.min(1, dt * 11);
-        hungerBy(dt * (sprint ? 0.085 : 0.024));
+        hungerBy(dt * (sprint ? InselAdventure.GameData.needs.hunger.sprinting : InselAdventure.GameData.needs.hunger.walking));
         /* Stamina: walking drains slowly; sprinting, uphill and swimming faster. */
         var stamRate = sprint ? 2.7 : S.diving ? 2.6 : S.swimming ? 1.9 : 0.55;
         if (slopeAhead > 0.35) stamRate += 0.85;

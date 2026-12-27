@@ -423,8 +423,8 @@
         discoverItem("meat");
       }
       sfx.pickup();
-      toast(phrase("huntingActions.namesBroughtDownList", { names: names[a.kind] || phrase("huntingActions.animal"),
-        list: meat ? meat + " " + (meat === 1 ? ITEMS.meat.label : ITEMS.meat.plural) : "" }));
+      toast(meat ? phrase("huntingActions.namesBroughtDownList", { names: names[a.kind] || phrase("huntingActions.animal"),
+        list: meat + " " + (meat === 1 ? ITEMS.meat.label : ITEMS.meat.plural) }) : phrase("huntingActions.noLoot"));
       recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
       refreshHUD();
       game.saving.saveGame("action");

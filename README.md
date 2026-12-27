@@ -983,6 +983,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/animals.js` — the animals: how fast, how shy, in what groups, and where they live
 - `assets/js/data/hunting.js` — bow and spear, how they are drawn and fly, life and meat of the game
 - `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
+- `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted
+- `assets/js/data/digging.js` — pits, groundwater, clay, boulders and rock faces
+- `assets/js/data/needs.js` — length of the day and nights, hunger, thirst, stamina, cold, heat and sleep
 - `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows

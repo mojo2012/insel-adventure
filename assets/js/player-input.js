@@ -223,7 +223,7 @@
       }
       S.vy = 6.4 * footing.jump; S.grounded = false; S.pulled = false;
       S.hopsOff = !!S.onStone;
-      hungerBy(0.25);
+      hungerBy(InselAdventure.GameData.needs.hunger.jump);
       sfx.jump();
     }
 

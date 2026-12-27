@@ -181,9 +181,18 @@
     require("./data/planting.js");
     require("./data/finds.js");
     require("./data/fishing.js");
+    require("./data/forestry.js");
+    require("./data/digging.js");
+    require("./data/needs.js");
   }
   var FISHING = InselAdventure.GameData.fishing, FINDS = InselAdventure.GameData.finds, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
+  var FORESTRY = InselAdventure.GameData.forestry, DIGGING = InselAdventure.GameData.digging, NEEDS = InselAdventure.GameData.needs;
   var Catalogs = InselAdventure.Catalogs;
+
+  /** How far a value is on the way [none, full], 0 to 1; the range may run downwards. */
+  function along(range, value) { return MathUtils.clamp((value - range[0]) / (range[1] - range[0]), 0, 1); }
+  /** The same, starting and ending gently. */
+  function eased(range, value) { return MathUtils.smooth(range[0], range[1], value); }
 
   /** Inventory rules operating on the plain serializable game state. */
   class Inventory {
@@ -443,19 +452,21 @@
   class BoulderRules {
     /** Hits a boulder of the given size (radius scale) withstands. */
     static maxHits(size) {
-      return MathUtils.clamp(Math.round(size * size * 1.7), 6, 20);
+      var boulder = DIGGING.boulder;
+      return MathUtils.clamp(Math.round(size * size * boulder.blows), boulder.range[0], boulder.range[1]);
     }
 
     /** Stones from one hammer hit: uniform 1, 2 or 3. */
     static yieldFor(randomValue) {
       var r = randomValue == null ? Math.random() : randomValue;
-      return 1 + Math.min(2, Math.floor(MathUtils.clamp(r, 0, 0.999999) * 3));
+      var stones = DIGGING.boulder.stones;
+      return stones[0] + Math.floor(MathUtils.clamp(r, 0, 0.999999) * (stones[1] - stones[0] + 1));
     }
 
     /** Remaining visual/collision scale for a damaged boulder. */
     static scaleFor(hitsLeft, maxHits) {
       if (hitsLeft <= 0) return 0;
-      return 0.55 + 0.45 * (hitsLeft / Math.max(1, maxHits));
+      return MathUtils.lerp(DIGGING.boulder.left, 1, hitsLeft / Math.max(1, maxHits));
     }
   }
 
@@ -468,14 +479,12 @@
    * half-grown trees, mature trees, large old trees, occasional
    * huge veterans and rare ancient giants that reach about twice
    * the previous maximum height (in addition to the landmark
-   * giants). The caller mixes a per-tree random roll with grove
+   * giants), see ages in data/forestry.js. The caller mixes a per-tree random roll with grove
    * noise and a forest-edge bias, so age classes form natural
    * clusters and saplings favour clearings and edges instead of a
    * checkerboard. Because the grove noise can push the roll past 1,
    * the ancient threshold sits above 1: that keeps ancient giants
    * rare (a few per thousand trees) instead of several percent.
-   * Approximate shares: 16% saplings, 26% half-grown, 48% mature,
-   * 8% large, 3% huge, 0.3% ancient.
    */
   class TreeAgeRules {
     /**
@@ -484,15 +493,9 @@
      * @returns {{factor:number, ageClass:string}}
      */
     static ageFor(roll, within) {
-      var r = MathUtils.clamp(roll, 0, 1.3);
-      var w = MathUtils.clamp(within, 0, 1);
-      if (r < 0.16) return { factor: 0.16 + w * 0.18, ageClass: "sapling" };
-      if (r < 0.42) return { factor: 0.42 + w * 0.26, ageClass: "half" };
-      if (r < 0.90) return { factor: 0.78 + w * 0.44, ageClass: "mature" };
-      if (r < 0.985) return { factor: 1.30 + w * 0.35, ageClass: "large" };
-      if (r < 1.12) return { factor: 1.80 + w * 0.50, ageClass: "huge" };
-      /* Ancient giants: up to about twice the old maximum factor. */
-      return { factor: 2.70 + w * 1.70, ageClass: "ancient" };
+      var w = MathUtils.clamp(within, 0, 1), ages = FORESTRY.ages;
+      var age = ages.find(function (a) { return roll < a.upTo; }) || ages[ages.length - 1];
+      return { factor: MathUtils.lerp(age.size[0], age.size[1], w), ageClass: age.age };
     }
 
     /**
@@ -501,16 +504,12 @@
      * grows, so they read as towering old trees and not as barrels.
      */
     static trunkWidthFactor(factor) {
-      if (factor < 1) return 0.55 + 0.45 * factor;
-      if (factor <= 2.3) return 1 + (factor - 1) * 0.28;
-      return 1.364 + (factor - 2.3) * 0.18;
+      return shareAt(FORESTRY.trunk, factor);
     }
 
     /** Relative crown width: young crowns are small, old ones broad. */
     static crownFactor(factor) {
-      if (factor < 1) return 0.68 + 0.32 * factor;
-      if (factor <= 2.3) return 1 + (factor - 1) * 0.16;
-      return 1.208 + (factor - 2.3) * 0.10;
+      return shareAt(FORESTRY.crown, factor);
     }
 
     /**
@@ -519,16 +518,25 @@
      */
     static hitsFor(factor, matureHits) {
       return Math.max(1, Math.round(
-        matureHits * MathUtils.clamp(factor, 0.22, 4.4)));
+        matureHits * MathUtils.clamp(factor, FORESTRY.blows.size[0], FORESTRY.blows.size[1])));
     }
 
     /** Wood yield scaled by size; tiny saplings give almost none. */
     static woodFor(factor, matureWood) {
-      if (factor < 0.25) return 0;
-      if (factor < 0.42) return 1;
+      var wood = FORESTRY.wood;
+      if (factor < wood.none) return 0;
+      if (factor < wood.one) return 1;
       return Math.max(1, Math.round(
-        matureWood * MathUtils.clamp(factor * factor, 0.18, 8)));
+        matureWood * MathUtils.clamp(factor * factor, wood.square[0], wood.square[1])));
     }
+  }
+
+  /** On the line through the points [size, share]; past the last it goes on as before. */
+  function shareAt(points, size) {
+    var i = 1;
+    while (i < points.length - 1 && size > points[i][0]) i++;
+    var a = points[i - 1], b = points[i];
+    return MathUtils.lerp(a[1], b[1], (size - a[0]) / (b[0] - a[0]));
   }
 
   /**
@@ -539,17 +547,17 @@
    */
   class TreeSpacingRules {
     static radiusFor(height, kind) {
-      var h = Math.min(height, 75);
-      if (kind === "pine") return 0.7 + 0.125 * h;
-      if (kind === "palm") return 0.6 + 0.09 * h;
-      return 0.8 + 0.17 * h;
+      var room = FORESTRY.room, own = kind === "pine" ? room.pine : kind === "palm" ? room.palm : room.broadleaf;
+      return own[0] + own[1] * Math.min(height, room.tallest);
     }
   }
+
+  var DAY = NEEDS.day, NIGHT = DAY.night, SEASONS = 4;
 
   /** Day/night clock rules. One game day lasts 20 real minutes. */
   class TimeSystem {
     static isNight(state) {
-      return state.hour >= 19.2 || state.hour < 6.2;
+      return state.hour >= NIGHT[0] || state.hour < NIGHT[1];
     }
 
     /**
@@ -563,13 +571,14 @@
 
     /** 0 spring, 1 summer, 2 autumn, 3 winter; day 1 starts in spring. */
     static seasonIndexForDay(day) {
-      return Math.floor(TimeSystem.dayOfYear(day) / 15);
+      return Math.floor(TimeSystem.dayOfYear(day) / DAY.season);
     }
 
     /** Day within the sixty-day year, 0..59 (day 1 is 0). */
     static dayOfYear(day) {
       var n = Math.floor(day) || 1;
-      return ((n - 1) % 60 + 60) % 60;
+      var year = SEASONS * DAY.season;
+      return ((n - 1) % year + year) % year;
     }
 
     /**
@@ -581,13 +590,13 @@
      */
     static warmNight(day) {
       var ofYear = TimeSystem.dayOfYear(day);
-      return ofYear >= 10 && ofYear < 35;
+      return ofYear >= DAY.warm[0] && ofYear < DAY.warm[1];
     }
 
     /** Night cold that can hurt: a night outside the warm spell. */
     static coldNight(state) {
       if (!TimeSystem.isNight(state)) return false;
-      var evening = state.hour >= 19.2 ? state.day : state.day - 1;
+      var evening = state.hour >= NIGHT[0] ? state.day : state.day - 1;
       return !TimeSystem.warmNight(evening);
     }
 
@@ -598,7 +607,7 @@
     /** Advance time and return transition flags for presentation feedback. */
     static advance(state, dt) {
       var previousHour = state.hour;
-      state.hour += dt * (24 / 1200);
+      state.hour += dt * (24 / DAY.seconds);
       var newDay = false;
       if (state.hour >= 24) {
         state.hour -= 24;
@@ -606,7 +615,7 @@
         newDay = true;
       }
       if (TimeSystem.isNight(state)) state.wasNight = true;
-      var survivedNight = state.wasNight && previousHour < 6.5 && state.hour >= 6.5;
+      var survivedNight = state.wasNight && previousHour < DAY.survived && state.hour >= DAY.survived;
       if (survivedNight) state.wasNight = false;
       return { previousHour: previousHour, newDay: newDay, survivedNight: survivedNight };
     }
@@ -636,7 +645,7 @@
     /** Health per second at this share of heat. */
     static damage(heat) {
       var share = MathUtils.clamp(heat || 0, 0, 1);
-      return 2.4 * share * share;
+      return NEEDS.heat.health * share * share;
     }
   }
 
@@ -647,9 +656,9 @@
    */
   class SurvivalSystem {
     /** Share of the original hunger and thirst that still counts: needs stay in the background of the adventure. */
-    static get NEED() { return 0.3; }
+    static get NEED() { return NEEDS.share.needs; }
     /** Share of the original strain of running, climbing and working. */
-    static get EFFORT() { return 0.35; }
+    static get EFFORT() { return NEEDS.share.effort; }
 
     static tick(state, dt, context) {
       var clamp = MathUtils.clamp;
@@ -657,24 +666,24 @@
       // Already dead (e.g. from a fall): regeneration must not revive.
       if (state.health <= 0) return flags;
 
-      state.hunger = clamp(state.hunger - dt * 0.045 * SurvivalSystem.NEED, 0, 100);
-      var thirstRate = 0.052 +
-        (state.hour > 10 && state.hour < 16.5 ? 0.022 : 0) +
-        (state.speedNow > 0.4 ? 0.02 : 0) +
-        (context.sprinting ? 0.032 : 0);
+      var thirst = NEEDS.thirst, midday = thirst.midday, resting = NEEDS.resting, standing = NEEDS.standing;
+      state.hunger = clamp(state.hunger - dt * NEEDS.hunger.always * SurvivalSystem.NEED, 0, 100);
+      var thirstRate = thirst.always +
+        (state.hour > midday.hours[0] && state.hour < midday.hours[1] ? midday.more : 0) +
+        (state.speedNow > 0.4 ? thirst.walking : 0) +
+        (context.sprinting ? thirst.sprinting : 0);
       state.thirst = clamp(state.thirst - dt * thirstRate * SurvivalSystem.NEED, 0, 100);
 
       if (state.resting) {
-        var restRate = (state.restingOn === "bed" || state.restingOn === "mat") ? 17 : 11;
-        if (state.thirst < 20) restRate *= 0.55;
+        var rest = state.restingOn === "bed" || state.restingOn === "mat" ? resting.soft : resting;
+        var restRate = rest.stamina * (state.thirst < resting.thirsty.below ? resting.thirsty.times : 1);
         state.stamina = clamp(state.stamina + dt * restRate, 0, 100);
-        if (state.hunger > 40 && state.thirst > 40 && !state.cold) {
-          state.health = clamp(state.health + dt *
-            ((state.restingOn === "bed" || state.restingOn === "mat") ? 0.6 : 0.35), 0, 100);
+        if (state.hunger > resting.fed && state.thirst > resting.fed && !state.cold) {
+          state.health = clamp(state.health + dt * rest.health, 0, 100);
         }
       } else if (state.speedNow <= 0.4 && !state.swimming && state.grounded && !context.climbing) {
         state.stamina = clamp(state.stamina +
-          dt * 4.6 * (state.thirst < 20 ? 0.5 : 1), 0, 100);
+          dt * standing.stamina * (state.thirst < standing.thirsty.below ? standing.thirsty.times : 1), 0, 100);
       }
 
       state.cold = TimeSystem.coldNight(state) && !context.nearFire && !context.sheltered;
@@ -688,35 +697,36 @@
       }
 
       if (state.hunger <= 0) {
-        state.health -= dt * 1.1;
+        state.health -= dt * NEEDS.empty.hunger;
         if (!state.announced.starve) {
           state.announced.starve = true;
           flags.starving = true;
         }
-      } else if (state.hunger > 35) state.announced.starve = false;
+      } else if (state.hunger > NEEDS.empty.again) state.announced.starve = false;
 
       if (state.thirst <= 0) {
-        state.health -= dt * 0.9;
+        state.health -= dt * NEEDS.empty.thirst;
         if (!state.announced.thirst) {
           state.announced.thirst = true;
           flags.thirsty = true;
         }
-      } else if (state.thirst > 35) state.announced.thirst = false;
+      } else if (state.thirst > NEEDS.empty.again) state.announced.thirst = false;
 
-      if (state.cold) state.health -= dt * 0.42;
+      if (state.cold) state.health -= dt * NEEDS.cold.health;
       if (state.heat > 0) {
         state.health -= dt * HeatRules.damage(state.heat);
-        if (state.heat > 0.45 && !state.announced.heat) {
+        if (state.heat > NEEDS.heat.warns && !state.announced.heat) {
           state.announced.heat = true;
           flags.heat = true;
         }
       }
-      if (state.heat < 0.2) state.announced.heat = false;
-      if (state.resting && (state.cold || state.heat > 0.45 || state.hunger <= 0 || state.thirst <= 0)) {
+      if (state.heat < NEEDS.heat.again) state.announced.heat = false;
+      if (state.resting && (state.cold || state.heat > NEEDS.heat.warns || state.hunger <= 0 || state.thirst <= 0)) {
         flags.mustStandUp = true;
       }
-      if (state.hunger > 68 && state.thirst > 55 && !state.cold && state.heat < 0.25) {
-        state.health = clamp(state.health + dt * 0.8, 0, 100);
+      var healing = NEEDS.healing;
+      if (state.hunger > healing.hunger && state.thirst > healing.thirst && !state.cold && state.heat < healing.heat) {
+        state.health = clamp(state.health + dt * healing.health, 0, 100);
       }
       return flags;
     }
@@ -734,14 +744,9 @@
    */
   class SleepRules {
     static get OPTIONS() {
-      return [
-        { id: "evening", label: phrase("core.untilEvening"), hour: 19 },
-        { id: "morning", label: phrase("core.untilMorning"), hour: 7 },
-        { id: "noon", label: phrase("core.untilNoon"), hour: 12 },
-        { id: "hours3", label: phrase("core.n3Hours"), hours: 3 },
-        { id: "hours8", label: phrase("core.n8Hours"), hours: 8 },
-        { id: "hours12", label: phrase("core.n12Hours"), hours: 12 }
-      ];
+      return NEEDS.sleep.choices.map(function (choice) {
+        return Object.assign({ label: phrase("core.sleep." + choice.id) }, choice);
+      });
     }
 
     static plan(state, option) {
@@ -752,7 +757,7 @@
       var hours = found.hours;
       if (hours == null) {
         hours = (found.hour - state.hour + 24) % 24;
-        if (hours < 0.25) hours += 24;
+        if (hours < NEEDS.sleep.nap) hours += 24;
       }
       var wake = TimeSystem.absoluteHours(state) + hours;
       return {
@@ -787,8 +792,8 @@
       var total = 0, end = start + hours;
       for (var day = Math.floor(start / 24) - 1; day * 24 < end; day++) {
         if (!counts(day + 1)) continue;   // the evening belongs to day + 1
-        var from = Math.max(start, day * 24 + 19.2);
-        var to = Math.min(end, day * 24 + 24 + 6.2);
+        var from = Math.max(start, day * 24 + NIGHT[0]);
+        var to = Math.min(end, day * 24 + 24 + NIGHT[1]);
         if (to > from) total += to - from;
       }
       return total;
@@ -803,33 +808,27 @@
       if (!plan || state.health <= 0) return null;
       context = context || {};
       var clamp = MathUtils.clamp;
-      var rates = spotKind === "mat"
-        ? { hunger: 1.1, thirst: 1.45, stamina: 11, health: 1.3 }
-        : spotKind === "bed"
-          ? { hunger: 1.35, thirst: 1.45, stamina: 15, health: 2.9 }
-          : spotKind === "house"
-            ? { hunger: 1.35, thirst: 1.45, stamina: 14, health: 2.7 }
-            : { hunger: 1.35, thirst: 1.45, stamina: 13, health: 2.0 };
+      var sleep = NEEDS.sleep, least = sleep.least, rates = sleep.on[spotKind] || sleep.on.hut;
       var start = TimeSystem.absoluteHours(state);
       var coldHours = context.sheltered || context.nearFire
         ? 0 : SleepRules.coldNightHours(start, plan.hours);
       var hungerBefore = state.hunger, thirstBefore = state.thirst;
       var staminaBefore = state.stamina, healthBefore = state.health;
-      state.hunger = clamp(state.hunger - rates.hunger * SurvivalSystem.NEED * plan.hours, 4, 100);
-      state.thirst = clamp(state.thirst - rates.thirst * SurvivalSystem.NEED * plan.hours, 4, 100);
+      state.hunger = clamp(state.hunger - rates.hunger * SurvivalSystem.NEED * plan.hours, least, 100);
+      state.thirst = clamp(state.thirst - rates.thirst * SurvivalSystem.NEED * plan.hours, least, 100);
       var nourished = Math.min(state.hunger, state.thirst);
-      var recovery = nourished <= 4 ? 0.35
-        : nourished < 20 ? 0.65
-        : nourished < 40 ? 0.85 : 1;
+      var gained = function (rule) {
+        if (nourished <= least) return rule.least;
+        var step = rule.below.find(function (s) { return nourished < s[0]; });
+        return step ? step[1] : 1;
+      };
       state.stamina = clamp(state.stamina +
-        rates.stamina * plan.hours * recovery, 0, 100);
-      var healthFactor = nourished <= 4 ? 0
-        : nourished < 20 ? 0.25
-        : nourished < 40 ? 0.6 : 1;
-      if (coldHours > 0) healthFactor *= 0.35;
-      var penalty = Math.min(4,
-        (nourished <= 4 ? 0.2 * plan.hours : 0) +
-        Math.min(3, 0.12 * coldHours));
+        rates.stamina * plan.hours * gained(sleep.stamina), 0, 100);
+      var healthFactor = gained(sleep.health);
+      if (coldHours > 0) healthFactor *= sleep.health.cold;
+      var harm = sleep.harm, penalty = Math.min(harm.most,
+        (nourished <= least ? harm.least * plan.hours : 0) +
+        Math.min(harm.coldMost, harm.cold * coldHours));
       state.health = clamp(
         state.health + rates.health * plan.hours * healthFactor - penalty,
         Math.min(healthBefore, 1), 100);
@@ -839,8 +838,8 @@
       state.cold = TimeSystem.coldNight(state) &&
         !context.nearFire && !context.sheltered;
       state.wasNight = TimeSystem.isNight(state);
-      if (state.hunger > 35) state.announced.starve = false;
-      if (state.thirst > 35) state.announced.thirst = false;
+      if (state.hunger > NEEDS.empty.again) state.announced.starve = false;
+      if (state.thirst > NEEDS.empty.again) state.announced.thirst = false;
       return {
         hours: plan.hours, wakeDay: state.day, wakeHour: state.hour,
         hungerCost: hungerBefore - state.hunger,
@@ -1202,21 +1201,20 @@
      *   freshDistance metres to the nearest river or lake shore.
      */
     static waterChance(site) {
-      var clamp = MathUtils.clamp;
-      var chance = 0.08;
-      chance += clamp(site.moisture, -1, 1) * 0.18;
-      var near = clamp(1 - site.freshDistance / 140, 0, 1);
-      chance += 0.42 * Math.pow(near, 1.5);
-      chance += 0.18 * clamp(1 - (site.height - 4) / 36, 0, 1);
-      chance -= 0.15 * clamp((site.height - 40) / 60, 0, 1);
-      chance -= 0.25 * clamp(site.slope / 0.65, 0, 1);
-      chance += (clamp(site.depth, 1, PitRules.MAX_DEPTH) - 1) * 0.12;
-      return clamp(chance, 0.03, 0.92);
+      var rule = DIGGING.groundwater, chance = rule.always;
+      chance += MathUtils.clamp(site.moisture, -1, 1) * rule.moist;
+      chance += rule.fresh.more * Math.pow(along(rule.fresh.metres, site.freshDistance), 1.5);
+      chance += rule.low.more * along(rule.low.height, site.height);
+      chance -= rule.high.less * along(rule.high.height, site.height);
+      chance -= rule.steep.less * along(rule.steep.slope, site.slope);
+      chance += (MathUtils.clamp(site.depth, 1, PitRules.MAX_DEPTH) - 1) * rule.deeper;
+      return MathUtils.clamp(chance, rule.chance[0], rule.chance[1]);
     }
 
     /** True where groundwater would be brackish sea water. */
     static isSaltSite(site) {
-      return site.shoreDistance < 30 && site.height < 3;
+      var salt = DIGGING.groundwater.salt;
+      return site.shoreDistance < salt.shore && site.height < salt.height;
     }
 
     /**
@@ -1231,7 +1229,7 @@
     /** Seep water (sips) after refilling for `hours`, capped. */
     static refill(amount, hours) {
       return MathUtils.clamp(
-        amount + Math.max(0, hours) * PitRules.REFILL_PER_HOUR,
+        amount + Math.max(0, hours) / DIGGING.seep.sipHours,
         0, PitRules.WATER_CAPACITY);
     }
 
@@ -1260,7 +1258,7 @@
       var depth = Math.floor(MathUtils.clamp(
         hole && isFinite(hole.depth) ? hole.depth : 1,
         1, PitRules.MAX_DEPTH));
-      return 4 + depth;
+      return DIGGING.pit.fill.stamina + DIGGING.pit.fill.perStage * depth;
     }
 
     /**
@@ -1386,55 +1384,18 @@
       }, typeof entry[9] === "number" && isFinite(entry[9]) ? { side: entry[9] } : null);
     }
   }
-  PitRules.MAX_DEPTH = 3;
+  PitRules.MAX_DEPTH = DIGGING.pit.deepest;
   /* Radius of a pit with its spoil heap, for overlap checks. */
-  PitRules.FOOTPRINT = 1.15;
+  PitRules.FOOTPRINT = DIGGING.pit.room;
   /* Sips a seep holds at most; one sip is one drink or one vessel sip. */
-  PitRules.WATER_CAPACITY = 3;
-  /* One sip every three game hours: a full seep takes nine hours. */
-  PitRules.REFILL_PER_HOUR = 1 / 3;
-  PitRules.FRUITS = Object.freeze({
-    apple: Object.freeze({
-      plantLabel: phrase("core.apple"), treeLabel: phrase("core.appleTree"), ownLabel: phrase("core.appleTree2"),
-      sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
-    }),
-    pear: Object.freeze({
-      plantLabel: phrase("core.pear"), treeLabel: phrase("core.pearTree"), ownLabel: phrase("core.pearTree2"),
-      sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24
-    }),
-    plum: Object.freeze({
-      plantLabel: phrase("core.plum"), treeLabel: phrase("core.plumTree"), ownLabel: phrase("core.plumTree2"),
-      sproutDays: 0.4, matureDays: 4, harvest: 4, regrowHours: 24
-    }),
-    cherry: Object.freeze({
-      plantLabel: phrase("core.cherry"), treeLabel: phrase("core.cherryTree"), ownLabel: phrase("core.cherryTree2"),
-      sproutDays: 0.4, matureDays: 4, harvest: 6, regrowHours: 24
-    }),
-    orange: Object.freeze({
-      plantLabel: phrase("core.orange"), treeLabel: phrase("core.orangeTree"), ownLabel: phrase("core.orangeTree2"),
-      sproutDays: 0.4, matureDays: 5, harvest: 3, regrowHours: 24
-    }),
-    walnut: Object.freeze({
-      plantLabel: phrase("core.walnut"), treeLabel: phrase("core.walnutTree"), ownLabel: phrase("core.walnutTree2"),
-      sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24
-    }),
-    chestnut: Object.freeze({
-      plantLabel: phrase("core.chestnut"), treeLabel: phrase("core.chestnutTree"), ownLabel: phrase("core.chestnutTree2"),
-      sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24
-    }),
-    hazelnut: Object.freeze({
-      plantLabel: phrase("core.hazelnut"), treeLabel: phrase("core.hazelBush"), ownLabel: phrase("core.hazelBush2"),
-      sproutDays: 0.4, matureDays: 3, harvest: 6, regrowHours: 24
-    }),
-    berry: Object.freeze({
-      plantLabel: phrase("core.berries"), treeLabel: phrase("core.berryBush"), ownLabel: phrase("core.berryBush2"),
-      sproutDays: 0.4, matureDays: 2, harvest: 3, regrowHours: 24
-    }),
-    coconut: Object.freeze({
-      plantLabel: phrase("core.coconut"), treeLabel: phrase("core.palm"), ownLabel: phrase("core.palm2"),
-      sproutDays: 1, matureDays: 6, harvest: 2, regrowHours: 48
-    })
-  });
+  PitRules.WATER_CAPACITY = DIGGING.seep.holds;
+  /* What is planted, with its names. */
+  PitRules.FRUITS = Object.freeze(Object.keys(FORESTRY.planted).reduce(function (fruits, type) {
+    fruits[type] = Object.freeze(Object.assign({
+      plantLabel: phrase("core.planted." + type + ".fruit"), treeLabel: phrase("core.planted." + type + ".tree"), ownLabel: phrase("core.planted." + type + ".own")
+    }, FORESTRY.planted[type]));
+    return fruits;
+  }, {}));
 
   /**
    * Factory for the serializable player/game state. Transient interaction
@@ -1455,13 +1416,14 @@
   class BirchRules {
     /** Strips a birch of this age factor can give at once. */
     static maxStrips(ageFactor) {
-      var age = Number(ageFactor);
-      if (!isFinite(age) || age < 0.5) return 1;
-      return age < 1 ? 2 : 3;
+      var age = Number(ageFactor), bark = FORESTRY.bark;
+      if (!isFinite(age)) return bark.strips[0][1];
+      var step = bark.strips.find(function (s) { return age < s[0]; });
+      return step ? step[1] : bark.most;
     }
 
     /** Hours until a cut strip has grown back. */
-    static get REGROW_HOURS() { return 72; }
+    static get REGROW_HOURS() { return FORESTRY.bark.backHours; }
 
     /** Cut times that are still stripped at `now` (game hours). */
     static activeStrips(cuts, now) {
@@ -1486,7 +1448,7 @@
     static cutBark(state, ctx) {
       if (!state || !state.birch || state.felled) return { ok: false, reason: "tree" };
       if (!ctx || !ctx.knife) return { ok: false, reason: "knife" };
-      if ((ctx.stamina || 0) < 3) return { ok: false, reason: "stamina" };
+      if ((ctx.stamina || 0) < FORESTRY.bark.stamina) return { ok: false, reason: "stamina" };
       var now = ctx.now || 0;
       /* Prune in place: the caller's stored array stays the same. */
       var active = BirchRules.activeStrips(state.cuts, now);
@@ -1497,14 +1459,14 @@
         return { ok: false, reason: "stripped" };
       }
       state.cuts.push(now);
-      return { ok: true, bark: 1, stamina: 3,
+      return { ok: true, bark: 1, stamina: FORESTRY.bark.stamina,
         left: BirchRules.stripsLeft(state.ageFactor, state.cuts, now) };
     }
 
     /** Bark a felled birch still carries: never more than was left. */
     static fellingBark(ageFactor, cuts, now) {
       var left = BirchRules.stripsLeft(ageFactor, cuts, now);
-      return Math.min(left, (Number(ageFactor) >= 1 ? 2 : 1));
+      return Math.min(left, Number(ageFactor) >= 1 ? FORESTRY.bark.felled.grown : FORESTRY.bark.felled.young);
     }
 
     /**
@@ -1515,23 +1477,24 @@
      */
     static clayChance(site) {
       site = site || {};
-      var moist = MathUtils.smooth(-0.25, 0.55, site.moisture || 0);
-      var fresh = 1 - MathUtils.smooth(12, 190, site.freshDistance == null ? 9999 : site.freshDistance);
-      var low = 1 - MathUtils.smooth(14, 85, site.height || 0);
-      var flat = 1 - MathUtils.smooth(0.25, 0.8, site.slope || 0);
-      var inland = MathUtils.smooth(6, 55, site.shoreDistance == null ? 9999 : site.shoreDistance);
-      var chance = 0.02 + 0.52 * moist * (0.35 + 0.65 * fresh) +
-        0.16 * fresh * low + 0.04 * low;
-      chance *= (0.25 + 0.75 * flat) * (0.18 + 0.82 * inland);
-      if (site.deepening) chance *= 1.18;
-      return MathUtils.clamp(chance, 0.01, 0.82);
+      var clay = DIGGING.clay;
+      var moist = eased(clay.moist, site.moisture || 0);
+      var fresh = eased(clay.fresh, site.freshDistance == null ? 9999 : site.freshDistance);
+      var low = eased(clay.low, site.height || 0);
+      var flat = eased(clay.flat, site.slope || 0);
+      var inland = eased(clay.inland, site.shoreDistance == null ? 9999 : site.shoreDistance);
+      var chance = clay.always + clay.wet * moist * MathUtils.lerp(clay.away, 1, fresh) +
+        clay.nearLow * fresh * low + clay.lowland * low;
+      chance *= MathUtils.lerp(clay.steep, 1, flat) * MathUtils.lerp(clay.beach, 1, inland);
+      if (site.deepening) chance *= clay.deeper;
+      return MathUtils.clamp(chance, clay.chance[0], clay.chance[1]);
     }
 
     /** Clay found for two rolls 0..1: usually one lump, sometimes two. */
     static clayYield(site, roll, roll2) {
       var chance = BirchRules.clayChance(site);
       if ((roll == null ? Math.random() : roll) >= chance) return 0;
-      return (roll2 == null ? Math.random() : roll2) < chance - 0.38 ? 2 : 1;
+      return (roll2 == null ? Math.random() : roll2) < chance - DIGGING.clay.second ? 2 : 1;
     }
 
     /** The first place a recipe needs ("fire", "kiln", "sea", ...) that is not near, or null. */
@@ -1961,12 +1924,12 @@
    */
   class LogRules {
     /** Every tree and palm gives three times its wood. */
-    static get YIELD_FACTOR() { return 3; }
+    static get YIELD_FACTOR() { return FORESTRY.logs.times; }
     /** Segments a trunk of this wood yield / height is cut into. */
     static segmentsFor(wood, height) {
-      var byWood = Math.round((Number(wood) || 0) / 3);
-      var byHeight = Math.round((Number(height) || 0) / 5);
-      return MathUtils.clamp(Math.max(byWood, byHeight), 2, 8);
+      var byWood = Math.round((Number(wood) || 0) / FORESTRY.logs.perWood);
+      var byHeight = Math.round((Number(height) || 0) / FORESTRY.logs.perMetres);
+      return MathUtils.clamp(Math.max(byWood, byHeight), FORESTRY.logs.pieces[0], FORESTRY.logs.pieces[1]);
     }
     /** Wood one cut gives: the trunk's total spread over its
         segments (never zero), plus the saw bonus. leftBefore is the
@@ -1977,12 +1940,11 @@
       var base = Math.floor(total / segs);
       var index = segs - Math.max(1, Math.floor(leftBefore) || 1);
       var gained = base + (index < total % segs ? 1 : 0);
-      return LogRules.YIELD_FACTOR *
-        (gained + (tool === "bandsaw" ? 2 : tool === "saw" ? 1 : 0));
+      return LogRules.YIELD_FACTOR * (gained + LogRules.cutting(tool).more);
     }
-    static staminaFor(tool) {
-      return tool === "bandsaw" ? 0.9 : tool === "saw" ? 1.2 : 2.2;
-    }
+    /** Anything but a saw cuts like the axe. */
+    static cutting(tool) { return FORESTRY.logs.tools[tool] || FORESTRY.logs.tools.axe; }
+    static staminaFor(tool) { return LogRules.cutting(tool).stamina; }
     /** Clean a stored segment count; null when absent (old save). */
     static normalizeLeft(value, total) {
       if (value == null || !isFinite(Number(value))) return null;
@@ -2097,10 +2059,10 @@
    * close, the list is bounded, and everything persists.
    */
   class MiningRules {
-    static get MAX_SPOTS() { return 120; }
-    static get MERGE_METRES() { return 2.4; }
-    static get EXHAUST_HITS() { return 6; }
-    static get REGEN_HOURS_PER_HIT() { return 24; }
+    static get MAX_SPOTS() { return DIGGING.mining.most; }
+    static get MERGE_METRES() { return DIGGING.mining.near; }
+    static get EXHAUST_HITS() { return DIGGING.mining.blows; }
+    static get REGEN_HOURS_PER_HIT() { return DIGGING.mining.backHours; }
     /**
      * Is this an exposed, steep rock face the hammer can work?
      * sample: { slopeAhead (rise per metre over the next metres),
@@ -2111,8 +2073,8 @@
     static isRockFace(sample) {
       if (!sample || sample.blocked || sample.swimming || sample.climbing) return false;
       if (!sample.hammer) return false;
-      return sample.slopeAhead >= 1.15 && sample.rise >= 2.2 &&
-        sample.facing >= 0.45;
+      var face = DIGGING.rockFace;
+      return sample.slopeAhead >= face.slope && sample.rise >= face.rise && sample.facing >= face.facing;
     }
     /** Hits still counting against a spot after regeneration. */
     static effectiveHits(spot, now) {
@@ -2132,10 +2094,10 @@
     static yieldFor(spot, now, stoneRoll, rareRoll) {
       var tired = MiningRules.exhausted(spot, now);
       var stone = BoulderRules.yieldFor(stoneRoll);
-      if (tired) stone = (stoneRoll == null ? Math.random() : stoneRoll) < 0.6 ? 1 : 0;
+      if (tired) stone = (stoneRoll == null ? Math.random() : stoneRoll) < DIGGING.mining.worn.stone ? 1 : 0;
       return {
         stone: stone,
-        rare: RareDropRules.roll(rareRoll, tired ? 0.25 : 1),
+        rare: RareDropRules.roll(rareRoll, tired ? DIGGING.mining.worn.rare : 1),
         exhausted: tired
       };
     }
@@ -2196,10 +2158,10 @@
    * felling it; they regrow over days. Saved. (Tall grass: tall-grass.js.)
    */
   class GrowthRules {
-    static get PRUNE_REGROW_HOURS() { return 72; }
-    static get PRUNE_MAX() { return 3; }
+    static get PRUNE_REGROW_HOURS() { return FORESTRY.prune.backHours; }
+    static get PRUNE_MAX() { return FORESTRY.prune.times; }
     /** Branches one pruning gives: three times the old two. */
-    static get PRUNE_BRANCHES() { return 6; }
+    static get PRUNE_BRANCHES() { return FORESTRY.prune.branches; }
     /** Cut times still in effect at `now` (game hours). */
     static activeCuts(cuts, now, regrowHours) {
       return (Array.isArray(cuts) ? cuts : []).filter(function (at) {
@@ -2308,13 +2270,13 @@
     static isGiant(tree) {
       if (!tree) return false;
       return !!tree.giant || tree.ageClass === "ancient" ||
-        (tree.ageFactor || 0) > 2.3 || (tree.height || 0) >= 48;
+        (tree.ageFactor || 0) > FORESTRY.giant.size || (tree.height || 0) >= FORESTRY.giant.height;
     }
     static canFell(tool, tree) {
       return !GiantTreeRules.isGiant(tree) || tool === "bandsaw";
     }
   }
-  GiantTreeRules.BANDSAW_DAMAGE = 3;
+  GiantTreeRules.BANDSAW_DAMAGE = FORESTRY.giant.blows;
 
   class GameState {
     static create(spawn, groundY) {

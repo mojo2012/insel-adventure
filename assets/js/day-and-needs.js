@@ -37,7 +37,7 @@
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
-    var landmarkTimer = 0;
+    var landmarkTimer = 0, NEEDS = InselAdventure.GameData.needs;
     /** Time runs: one day takes 20 minutes. */
     function advanceDay(dt) {
       var timeEvents = InselAdventure.TimeSystem.advance(S, dt);
@@ -51,7 +51,7 @@
         else if (game.campfires.length && (game.huts.length || parts.hasRoof())) round.winGame();
         else hud.toast((!game.campfires.length ? phrase("game.survivedNightNowBuild") : phrase("game.survivedNightNowBuildHouse")));
       }
-      if (!S.announced.dusk && S.hour >= 18.2 && S.hour < 19.2) {
+      if (!S.announced.dusk && S.hour >= NEEDS.day.night[0] - 1 && S.hour < NEEDS.day.night[0]) {
         S.announced.dusk = true;
         hud.toast(game.campfires.length
           ? phrase("game.gettingDarkStayNear")
@@ -84,9 +84,9 @@
       // Survival rules live in SurvivalSystem; this layer only presents them.
       var nearFire = false;
       for (var fi = 0; fi < game.campfires.length; fi++) {
-        if (Math.hypot(game.campfires[fi].x - S.px, game.campfires[fi].z - S.pz) < 9) { nearFire = true; break; }
+        if (Math.hypot(game.campfires[fi].x - S.px, game.campfires[fi].z - S.pz) < NEEDS.cold.campfire) { nearFire = true; break; }
       }
-      nearFire = nearFire || workshops.warms(7) || places.log.has("heart");
+      nearFire = nearFire || workshops.warms(NEEDS.cold.workshop) || places.log.has("heart");
       /* Lava heat: the crater lake and its streams, and the lakes in the
          hall of the fire temple. Nearer is hotter; touching is death. */
       var lavaHeat = sights.lava.plan.heatAt(S.px, S.pz, S.py);
@@ -112,18 +112,18 @@
       $("coldVin").style.opacity = S.cold ? 1 : 0;
       $("heatVin").style.opacity = S.heat ? Math.min(1, 0.25 + S.heat) : 0;
       var warn = $("warn"), text =
-        S.diving && S.breath < 38 ? phrase("game.airRunningLowSurface") :
-        S.heat > 0.45 ? phrase("game.lavaGlowingHotMove") :
+        S.diving && S.breath < NEEDS.low.breath ? phrase("game.airRunningLowSurface") :
+        S.heat > NEEDS.heat.warns ? phrase("game.lavaGlowingHotMove") :
         S.cold ? phrase("game.coldBuildCampfireGet") :
-        S.thirst < 18 ? phrase("game.veryThirstyDrinkRiver") :
-        S.hunger < 18 ? phrase("game.ravenous") :
-        S.stamina < 15 ? phrase("game.exhaustedRestSitDown") : "";
+        S.thirst < NEEDS.low.thirst ? phrase("game.veryThirstyDrinkRiver") :
+        S.hunger < NEEDS.low.hunger ? phrase("game.ravenous") :
+        S.stamina < NEEDS.low.stamina ? phrase("game.exhaustedRestSitDown") : "";
       if (text) prompt.setHtml(warn, text);
       warn.classList.toggle("show", !!text);
     }
     function deathReason(fell) {
       if (S.lavaTouch) return phrase("game.lavaGotStayFew");
-      if (S.heat > 0.45) return phrase("game.heatLavaWasToo");
+      if (S.heat > NEEDS.heat.warns) return phrase("game.heatLavaWasToo");
       if (fell) return phrase("game.fallWasTooDeep");
       if (S.hunger <= 0) return phrase("game.hungerGotBetterNext");
       if (S.thirst <= 0) return phrase("game.thirstGotBetterDrink");

@@ -577,7 +577,7 @@
       if (perched) { up = 0; way = Math.abs(side); }
       c.resting = (perched || crownRest) && !way;
       if (!c.resting && !c.slide) tire(dt * (way > 0 ? kind.stamina * (at.safe ? 1 : rules.effort(grip)) : steady ? 0 : rules.hold));
-      hungerBy(dt * (way > 0 ? 0.06 : 0.02));
+      hungerBy(dt * (way > 0 ? InselAdventure.GameData.needs.hunger.climbing : InselAdventure.GameData.needs.hunger.hanging));
       if (!at.safe && (tired || way > 0 && rules.slips(way, game.weatherNow.rain, S.stamina, Math.random(), grip))) {
         letGo(tired ? phrase("playerClimbing.armsGiveOutFall")
           : grip < 0.48 ? phrase("playerClimbing.slipOffSmoothRock")
