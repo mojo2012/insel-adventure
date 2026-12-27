@@ -976,6 +976,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/caves.js`, `trees.js`, `meadow.js` — the same for the shape of caves, mines
   and halls, for the kinds of trees with what they look like and which ground they like, and
   for flowers, ferns and water plants. `tests/data.test.js` checks them
+- `assets/js/data/planting.js` — how dense the woods, tall grass, reeds and stones are and where
+  they stand. A change makes a different island: felled trees in old saves no longer fit
 - `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows

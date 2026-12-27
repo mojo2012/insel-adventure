@@ -11,7 +11,7 @@
     var {
       clamp, smooth, mulberry, terrain, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, coastRadius, vnoise,
       moisture, riverInfo, waterDepthAt, inLake, groundH, groundSlope, groundBaseY, siteTaken, qEuler, instanceBatcher, addInstance, collisionGrid,
-      WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, treeRegistry, treeGrid, addPine, REED_COLS, reedBeds, addReedCluster, addRock, boulders,
+      within, countOf, WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, treeRegistry, treeGrid, addPine, REED_COLS, reedBeds, addReedCluster, addRock, boulders,
       addBoulder, trailDist, landmarkDist, nodes, addNode, nodeCovers, rockNear, bridgeNear
     } = game;
 
@@ -75,7 +75,7 @@
       var mainRng = game.rng;
       game.rng = bankRng;
       try {
-        var rand = bankRng;
+        var rand = bankRng, rule = InselAdventure.GameData.planting.riverside;
         var density = game.softwareRenderer ? 0.55 : 1;
         var bankNodes = [];
         function clear(x, z, margin, fordLimit) {
@@ -97,14 +97,14 @@
               if (shore < 1.1) return;
               /* Stretches of bank that grow thick, and open ones between. */
               var cluster = smooth(-0.05, 0.45,
-                vnoise(p.x * 0.010 + side * 17.3, p.z * 0.010 - 9.1));
+                vnoise(p.x * rule.patch + side * 17.3, p.z * rule.patch - 9.1));
               function at(off) {
                 var along = (rand() - 0.5) * 2.4;
                 return { x: p.x - p.tz * side * off + p.tx * along,
                          z: p.z + p.tx * side * off + p.tz * along };
               }
               /* Reed clumps on the wet bank edge, behind the reed belt. */
-              if (rand() < (0.16 + 0.64 * cluster) * calm * density) {
+              if (rand() < (rule.reeds.chance + rule.reeds.thick * cluster) * calm * density) {
                 var rp = at(shore + 1.7 + rand() * 1.7), rh = groundH(rp.x, rp.z);
                 if (rh > p.level - 0.55 && rh < p.level + 1.15 && rh > 0.35 &&
                     waterDepthAt(rp.x, rp.z) < 0.75 && clear(rp.x, rp.z, 4, 0.6)) {
@@ -113,7 +113,7 @@
                 }
               }
               /* And in the shallows, filling the belt where it is thick. */
-              if (rand() < 0.40 * cluster * calm * density) {
+              if (rand() < rule.shallows.thick * cluster * calm * density) {
                 var sp = at(Math.max(1.5, shore - 0.1 + rand() * 0.9));
                 var sh = groundH(sp.x, sp.z);
                 if (sh > p.level - 0.85 && sh < p.level + 0.45 && sh > 0.3 &&
@@ -123,8 +123,8 @@
                 }
               }
               /* Scree at the waterline, wet and dark. */
-              if (rand() < 0.62 * rocky * (0.35 + 0.65 * cluster) * density) {
-                var count = 1 + Math.floor(rand() * 3);
+              if (rand() < rule.scree.chance * rocky * (0.35 + 0.65 * cluster) * density) {
+                var count = countOf(rule.scree.count);
                 for (var k = 0; k < count; k++) {
                   var kp = at(Math.max(1.2, shore - 0.4 + rand() * 3.6));
                   var kh = groundH(kp.x, kp.z), ks = 0.16 + rand() * rand() * 0.55;
@@ -140,8 +140,8 @@
                 }
               }
               /* Medium rocks on the bank above the water. */
-              if (rand() < 0.20 * rocky * density) {
-                var mp = at(shore + 0.8 + rand() * 3.2), ms = 0.65 + rand() * 0.85;
+              if (rand() < rule.rocks.chance * rocky * density) {
+                var mp = at(shore + 0.8 + rand() * 3.2), ms = within(rule.rocks.size);
                 var mh = groundH(mp.x, mp.z);
                 if (mh > p.level - 0.25 && mh < p.level + 3 && groundSlope(mp.x, mp.z) < 1.05 &&
                     waterDepthAt(mp.x, mp.z) < 0.3 && clear(mp.x, mp.z, ms + 5, 0.35)) {
@@ -150,8 +150,8 @@
                 }
               }
               /* A smashable boulder now and then, clear of every crossing. */
-              if (rand() < 0.016 * (0.5 + rocky) * density) {
-                var bs = 1.35 + rand() * 1.25;
+              if (rand() < rule.boulders.chance * (0.5 + rocky) * density) {
+                var bs = within(rule.boulders.size);
                 var bp = at(shore + bs + 1.6 + rand() * 3), bh = groundH(bp.x, bp.z);
                 var spaced = boulders.every(function (b) {
                   return Math.hypot(b.x - bp.x, b.z - bp.z) > bs + b.s + 4.5;
@@ -166,10 +166,10 @@
                 }
               }
               /* Gatherable stone piles along the bank. */
-              if (rand() < 0.022 * density) {
+              if (rand() < rule.piles.chance * density) {
                 var np = at(shore + 1.2 + rand() * 2.6), nh = groundH(np.x, np.z);
                 var nodeSpaced = bankNodes.every(function (n) {
-                  return Math.hypot(n.x - np.x, n.z - np.z) > 16;
+                  return Math.hypot(n.x - np.x, n.z - np.z) > rule.piles.apart;
                 }) && nodes.every(function (n) {
                   return Math.hypot(n.x - np.x, n.z - np.z) > 7;
                 }) && boulders.every(function (b) {

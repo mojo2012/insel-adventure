@@ -30,6 +30,10 @@
       0x8d7d6d, 0x9a8f7c, 0x707b82, 0xa8a294, 0x8d7a68];
     var BASALT_COLS = [0x4a4540, 0x3a3633, 0x5d5850, 0x55483e, 0x46484a];
     function pick(arr) { return arr[Math.floor(game.rng() * arr.length)]; }
+    var PLANTING = InselAdventure.GameData.planting;
+    /** A random number, and a whole one, out of [from, to] of the data. */
+    function within(range) { return range[0] + game.rng() * (range[1] - range[0]); }
+    function countOf(range) { return range[0] + Math.floor(game.rng() * (range[1] - range[0] + 1)); }
     function gauss() { return game.rng() + game.rng() - 1; }
     /* Point on the trunk axis: transform local coordinates through the instance transform so the canopy sits exactly on the trunk end. */
     var _axisV = new THREE.Vector3();
@@ -525,15 +529,38 @@
         return ri ? ri.dist : 9999;
       }
       function volcOK(x, z, pine) {
-        var vd = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
-        if (pine) {
-          if (vd < D(330)) return game.rng() < 0.05;
-          if (vd < D(500)) return game.rng() < 0.42;
-          return true;
-        }
-        if (vd < D(310)) return game.rng() < 0.05;
-        if (vd < D(470)) return game.rng() < 0.34;
+        var vd = Math.hypot(x - VOLCANO.x, z - VOLCANO.z), zones = PLANTING.volcano[pine ? "pine" : "leafy"];
+        for (var n = 0; n < zones.length; n++) if (vd < D(zones[n][0])) return game.rng() < zones[n][1];
         return true;
+      }
+      function onDryLand(x, z) { return z > D(PLANTING.dryLand.south) || x > D(PLANTING.dryLand.east); }
+      /** Does a place of data/planting.js include this point? The volcano draws a number, so the order counts. */
+      function fits(place, x, z, h, pine) {
+        var low = place.height && (place.mountain ? H(place.height[0]) : place.height[0]), river = riverDist(x, z);
+        if (place.height && !(h > low && h < H(place.height[1])) &&
+            !(place.north && z < D(-place.north.beyond) && h > H(place.north.height[0]) && h < H(place.north.height[1]))) return false;
+        if (place.dryLand && !onDryLand(x, z)) return false;
+        if (place.volcano && Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(place.volcano)) return false;
+        if (inLake(x, z, place.lake ? D(place.lake) : undefined) || place.river && river <= place.river) return false;
+        if (place.start && !clearOf(x, z, place.start)) return false;
+        if (place.thin && !volcOK(x, z, pine)) return false;
+        return !place.moist || moisture(x, z) >= place.moist[0] && moisture(x, z) <= place.moist[1] || !!place.damp && river < place.damp;
+      }
+      function inside(range) { return islandPoint(range[0], range[1] - range[0]); }
+      /** Woods in groups around a middle. */
+      function plantGroves(wood, pine, add) {
+        for (var i = 0; i < config.areaCount(wood.number); i++) {
+          var at = inside(wood.inland);
+          if (!fits(wood.middle, at.x, at.z, groundH(at.x, at.z))) continue;
+          plantAround(at, wood, pine, add);
+          if (wood.undergrowth) plantAround(at, wood.undergrowth, false, addUnderstory);
+        }
+      }
+      function plantAround(at, group, pine, add) {
+        for (var k = countOf(group.count); k > 0; k--) {
+          var x = at.x + gauss() * D(group.spread), z = at.z + gauss() * D(group.spread);
+          if ((group.each.beach || !coastalPalmBandAt(x, z)) && fits(group.each, x, z, groundH(x, z), pine)) add(x, z, within(group.size));
+        }
       }
       /* Palm groves along the coast: centres a short walk inland from
          the shoreline, in metres, so the groves hug the beach on every
@@ -541,118 +568,48 @@
          the big ones. Grove count follows the coastline length.
          addPalm() itself enforces the beach band and plants a local
          tree instead where a grove attempt lands behind the beach. */
-      for (i = 0; i < Math.round(150 * config.scale); i++) {
+      var palms = PLANTING.palms;
+      for (i = 0; i < Math.round(palms.number * config.scale); i++) {
         a = game.rng() * Math.PI * 2;
-        d = coastRadius(a) - (26 + game.rng() * 30);
+        d = coastRadius(a) - within(palms.coast);
         cx = Math.cos(a) * d;
         cz = Math.sin(a) * d;
-        count = 18 + Math.floor(game.rng() * 20);
+        count = countOf(palms.count);
         for (k = 0; k < count; k++) {
-          x = cx + gauss() * 34; z = cz + gauss() * 34;
+          x = cx + gauss() * palms.spread; z = cz + gauss() * palms.spread;
           h = groundH(x, z);
-          if (h > 0.65 && h < 9 && shoreDistance(x, z) > 2 && !inLake(x, z) &&
-              riverDist(x, z) > 13 && clearOf(x, z, 44)) {
-            addPalm(x, z, 0.88 + game.rng() * 0.4);
+          if (h > palms.height[0] && h < palms.height[1] && shoreDistance(x, z) > palms.shore && !inLake(x, z) &&
+              riverDist(x, z) > palms.river && clearOf(x, z, palms.start)) {
+            addPalm(x, z, within(palms.size));
           }
         }
       }
-      /* Dense broadleaf forests with undergrowth inland. */
-      for (i = 0; i < config.areaCount(170); i++) {
-        at = islandPoint(0, 0.92); cx = at.x; cz = at.z;
-        h = groundH(cx, cz);
-        if (h < 3 || h > H(92) || inLake(cx, cz, D(60))) continue;
-        if (moisture(cx, cz) < -0.42 && riverDist(cx, cz) > 120) continue;
-        if (Math.hypot(cx - VOLCANO.x, cz - VOLCANO.z) < D(430)) continue;
-        count = 74 + Math.floor(game.rng() * 48);
-        for (k = 0; k < count; k++) {
-          x = cx + gauss() * D(84); z = cz + gauss() * D(84);
-          h = groundH(x, z);
-          if (h > 2.4 && h < H(102) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
-              riverDist(x, z) > 13 && clearOf(x, z, 46) && volcOK(x, z, false) &&
-              (moisture(x, z) > -0.62 || riverDist(x, z) < 110)) {
-            addLeafy(x, z, 0.9 + game.rng() * 0.6, false);
-          }
-        }
-        /* Undergrowth: ferns and small shrubs between the trunks. */
-        count = 42 + Math.floor(game.rng() * 36);
-        for (k = 0; k < count; k++) {
-          x = cx + gauss() * D(92); z = cz + gauss() * D(92);
-          h = groundH(x, z);
-          if (h > 2.6 && h < H(96) && !inLake(x, z) && riverDist(x, z) > 9 && volcOK(x, z, false)) {
-            addUnderstory(x, z, 0.8 + game.rng() * 0.8);
-          }
-        }
-      }
-      /* Pine forests on mountains, in the north and sparse at the volcano foot. */
-      for (i = 0; i < config.areaCount(175); i++) {
-        at = islandPoint(0, 0.9); cx = at.x; cz = at.z;
-        h = groundH(cx, cz);
-        if (!((h > H(38) && h < H(158)) || (cz < D(-650) && h > H(20) && h < H(120))) || inLake(cx, cz, D(60))) continue;
-        count = 54 + Math.floor(game.rng() * 46);
-        for (k = 0; k < count; k++) {
-          x = cx + gauss() * D(78); z = cz + gauss() * D(78);
-          h = groundH(x, z);
-          if (h > H(21) && h < H(168) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
-              riverDist(x, z) > 13 && clearOf(x, z, 46) && volcOK(x, z, true)) {
-            addPine(x, z, 0.95 + game.rng() * 0.65);
-          }
-        }
-      }
-      /* Dry acacia savanna in the south and east. */
-      for (i = 0; i < config.areaCount(95); i++) {
-        at = islandPoint(0.35, 0.58); cx = at.x; cz = at.z;
-        h = groundH(cx, cz);
-        if (h < 3 || h > H(62) || !(cz > D(120) || cx > D(480)) || moisture(cx, cz) > 0.12 || inLake(cx, cz, D(60))) continue;
-        count = 16 + Math.floor(game.rng() * 18);
-        for (k = 0; k < count; k++) {
-          x = cx + gauss() * D(80); z = cz + gauss() * D(80);
-          h = groundH(x, z);
-          if (h > 2.4 && h < H(68) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
-              riverDist(x, z) > 13 && clearOf(x, z, 46)) {
-            addLeafy(x, z, 1.0 + game.rng() * 0.5, true);
-          }
-        }
-      }
+      plantGroves(PLANTING.broadleaf, false, function (x, z, s) { addLeafy(x, z, s, false); });
+      plantGroves(PLANTING.pine, true, addPine);
+      plantGroves(PLANTING.savanna, false, function (x, z, s) { addLeafy(x, z, s, true); });
       /* Single trees so meadows do not look empty. */
-      for (i = 0; i < config.areaCount(1900); i++) {
-        at = islandPoint(0, 0.965); x = at.x; z = at.z;
+      var single = PLANTING.single;
+      for (i = 0; i < config.areaCount(single.number); i++) {
+        at = inside(single.inland); x = at.x; z = at.z;
         h = groundH(x, z);
-        if (h < 0.8 || h > H(152) || inLake(x, z) || riverDist(x, z) <= 13 || !clearOf(x, z, 46)) continue;
-        if (!volcOK(x, z, h > H(55))) continue;
-        if (palmHabitatAt(x, z)) addPalm(x, z, 0.9 + game.rng() * 0.35);
-        else if (h > H(55)) addPine(x, z, 0.95 + game.rng() * 0.5);
+        var high = h > H(single.pineAbove);
+        if (!fits(single.each, x, z, h, high)) continue;
+        if (palmHabitatAt(x, z)) addPalm(x, z, within(single.size.palm));
+        else if (high) addPine(x, z, within(single.size.pine));
         else if (coastalPalmBandAt(x, z)) { /* beach band: palms only */ }
-        else if (moisture(x, z) < -0.25 && (z > D(120) || x > D(480)) && riverDist(x, z) > D(110)) addLeafy(x, z, 1.0 + game.rng() * 0.4, true);
-        else addLeafy(x, z, 0.95 + game.rng() * 0.55, false);
+        else if (moisture(x, z) < single.dry.moist && onDryLand(x, z) && riverDist(x, z) > D(single.dry.river)) addLeafy(x, z, within(single.size.savanna), true);
+        else addLeafy(x, z, within(single.size.broadleaf), false);
       }
-      /* Fruit groves on meadows and forest edges. */
-      for (i = 0; i < config.areaCount(34); i++) {
-        at = islandPoint(0.18, 0.68); cx = at.x; cz = at.z;
-        h = groundH(cx, cz);
-        if (h < 3 || h > H(52) || inLake(cx, cz, D(70)) || moisture(cx, cz) < -0.30) continue;
-        if (Math.hypot(cx - VOLCANO.x, cz - VOLCANO.z) < D(520)) continue;
-        count = 5 + Math.floor(game.rng() * 7);
-        for (k = 0; k < count; k++) {
-          x = cx + gauss() * D(30); z = cz + gauss() * D(30);
-          h = groundH(x, z);
-          if (h > 2.6 && h < H(58) && !coastalPalmBandAt(x, z) && !inLake(x, z) &&
-              riverDist(x, z) > 14 && clearOf(x, z, 46) && volcOK(x, z, false)) {
-            addFruitTree(x, z, 0.95 + game.rng() * 0.4);
-          }
-        }
-      }
-      /* Single fruit trees scattered over the meadows. */
-      for (i = 0; i < config.areaCount(750); i++) {
-        at = islandPoint(0, 0.94); x = at.x; z = at.z;
-        h = groundH(x, z);
-        if (h < 2.6 || h > H(60) || inLake(x, z) || riverDist(x, z) <= 14 ||
-            coastalPalmBandAt(x, z) ||
-            !clearOf(x, z, 46) || !volcOK(x, z, false) || moisture(x, z) < -0.35) continue;
-        addFruitTree(x, z, 0.95 + game.rng() * 0.4);
+      /* Fruit groves on meadows and forest edges, then single fruit trees. */
+      plantGroves(PLANTING.fruit, false, addFruitTree);
+      var lone = PLANTING.singleFruit;
+      for (i = 0; i < config.areaCount(lone.number); i++) {
+        at = inside(lone.inland);
+        if (!coastalPalmBandAt(at.x, at.z) && fits(lone.each, at.x, at.z, groundH(at.x, at.z))) addFruitTree(at.x, at.z, within(lone.size));
       }
       /* Giant trees: rare, visible from afar, not at spawn, rivers or landmark paths. */
-      var giantSpots = [];
-      [[-420, -520], [520, -760]].forEach(function (o) { o = [D(o[0]), D(o[1])];
+      var giantSpots = [], giants = PLANTING.giants;
+      giants.at.forEach(function (o) { o = [D(o[0]), D(o[1])];
         var gx2 = SPAWN.x + o[0], gz2 = SPAWN.z + o[1];
         var gh = groundH(gx2, gz2);
         if (gh > 3 && gh < H(90) && riverDist(gx2, gz2) > 30 && groundSlope(gx2, gz2) < 0.6 &&
@@ -661,27 +618,28 @@
           giantSpots.push([gx2, gz2]);
         }
       });
-      for (i = 0; i < config.areaCount(1400) && giantSpots.length < Math.max(8, config.areaCount(30)); i++) {
-        at = islandPoint(0.15, 0.78); x = at.x; z = at.z;
+      for (i = 0; i < config.areaCount(giants.tries) && giantSpots.length < Math.max(giants.atLeast, config.areaCount(giants.number)); i++) {
+        at = inside(giants.inland); x = at.x; z = at.z;
         h = groundH(x, z);
-        if (h < 4 || h > H(92) || inLake(x, z, D(80)) || riverDist(x, z) < 36 || coastalPalmBandAt(x, z)) continue;
-        if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < D(300)) continue;
-        if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(580)) continue;
-        if (moisture(x, z) < -0.38 && riverDist(x, z) > D(140)) continue;
-        if (groundSlope(x, z) > 0.55) continue;
+        if (h < giants.height[0] || h > H(giants.height[1]) || inLake(x, z, D(giants.lake)) || riverDist(x, z) < giants.river || coastalPalmBandAt(x, z)) continue;
+        if (Math.hypot(x - SPAWN.x, z - SPAWN.z) < D(giants.start)) continue;
+        if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(giants.volcano)) continue;
+        if (moisture(x, z) < giants.moist && riverDist(x, z) > D(giants.damp)) continue;
+        if (groundSlope(x, z) > giants.slope) continue;
         var tooClose = false;
         for (var gj = 0; gj < giantSpots.length; gj++) {
-          if (Math.hypot(x - giantSpots[gj][0], z - giantSpots[gj][1]) < D(270)) { tooClose = true; break; }
+          if (Math.hypot(x - giantSpots[gj][0], z - giantSpots[gj][1]) < D(giants.apart)) { tooClose = true; break; }
         }
         if (tooClose) continue;
         for (var gl = 0; gl < LANDMARKS.length; gl++) {
-          if (Math.hypot(x - LANDMARKS[gl].x, z - LANDMARKS[gl].z) < 100) { tooClose = true; break; }
+          if (Math.hypot(x - LANDMARKS[gl].x, z - LANDMARKS[gl].z) < giants.sights) { tooClose = true; break; }
         }
         if (tooClose) continue;
-        addGiantTree(x, z, h > H(50) ? "pine" : "leafy");
+        addGiantTree(x, z, h > H(giants.pineAbove) ? "pine" : "leafy");
         giantSpots.push([x, z]);
       }
       /* Bank vegetation: reeds, rapids foam, bank trees and rocks. */
+      var banks = PLANTING.banks;
       RIVERS.forEach(function (rv) {
         if (rv.dry) return;
         var path = rv.path;
@@ -697,42 +655,42 @@
             game.rng(); game.rng(); game.rng(); game.rng(); game.rng();
           }
           for (var side = -1; side <= 1; side += 2) {
-            if (game.rng() < 0.38) {
-              var ro = p.half + 1.2 + game.rng() * 3.2;
+            if (game.rng() < banks.reeds.chance) {
+              var ro = p.half + within(banks.reeds.off);
               x = p.x - tz * side * ro; z = p.z + tx * side * ro;
               h = groundH(x, z);
               if (h > p.bed - 0.3 && h < p.bed + 2.6 && h > 0.1) addReedCluster(x, z);
             }
-            if (pi % 5 === 0 && game.rng() < 0.62) {
-              var to = p.half + 8 + game.rng() * 17;
+            if (pi % banks.trees.every === 0 && game.rng() < banks.trees.chance) {
+              var to = p.half + within(banks.trees.off);
               x = p.x - tz * side * to; z = p.z + tx * side * to;
               h = groundH(x, z);
-              if (h > p.bed + 0.8 && h < p.bed + 32 && h < H(105) && !inLake(x, z) &&
+              if (h > p.bed + 0.8 && h < p.bed + 32 && h < H(banks.trees.height) && !inLake(x, z) &&
                   clearOf(x, z, 46) && volcOK(x, z, false)) {
-                if (palmHabitatAt(x, z)) addPalm(x, z, 0.9 + game.rng() * 0.35);
-                else if (!coastalPalmBandAt(x, z)) addLeafy(x, z, 1.02 + game.rng() * 0.5, false);
+                if (palmHabitatAt(x, z)) addPalm(x, z, within(banks.trees.size.palm));
+                else if (!coastalPalmBandAt(x, z)) addLeafy(x, z, within(banks.trees.size.broadleaf), false);
               }
             }
-            if (game.rng() < 0.14) {
-              var ko = p.half + 3 + game.rng() * 8;
+            if (game.rng() < banks.rocks.chance) {
+              var ko = p.half + within(banks.rocks.off);
               x = p.x - tz * side * ko; z = p.z + tx * side * ko;
-              if (groundH(x, z) > p.bed - 0.2) addRock(x, z, 0.5 + game.rng() * 1.2);
+              if (groundH(x, z) > p.bed - 0.2) addRock(x, z, within(banks.rocks.size));
             }
           }
         }
       });
       /* Reed belts in the shallows. Own random source: they are only looks and
          must not shift the shared world sequence. */
-      var beltRng = mulberry(77001);
+      var beltRng = mulberry(77001), belt = PLANTING.lakes.belt, shore = PLANTING.lakes.shore;
       LAKES.forEach(function (lk) {
-        for (var ba = 0; ba < Math.PI * 2; ba += 1.5 / lk.r) {
+        for (var ba = 0; ba < Math.PI * 2; ba += belt.step / lk.r) {
           var dx = Math.cos(ba), dz = Math.sin(ba);
-          if (vnoise((lk.x + dx * lk.r) * 0.022 + 5, (lk.z + dz * lk.r) * 0.022 + 9) < 0.02) continue;
+          if (vnoise((lk.x + dx * lk.r) * belt.patch[0] + 5, (lk.z + dz * lk.r) * belt.patch[0] + 9) < belt.patch[1]) continue;
           var bd = lk.r * 0.5;
           while (bd < lk.r * 1.4 && groundH(lk.x + dx * bd, lk.z + dz * bd) < lk.level - 0.5) bd += 1;
           if (bd >= lk.r * 1.4) continue;
-          for (var row = 0; row < 3; row++) {
-            var bx = lk.x + dx * (bd + row * 1.3) + (beltRng() - 0.5) * 1.6, bz = lk.z + dz * (bd + row * 1.3) + (beltRng() - 0.5) * 1.6;
+          for (var row = 0; row < belt.rows; row++) {
+            var bx = lk.x + dx * (bd + row * belt.between) + (beltRng() - 0.5) * 1.6, bz = lk.z + dz * (bd + row * belt.between) + (beltRng() - 0.5) * 1.6;
             var by = groundH(bx, bz), wide = 1.5 + beltRng() * 0.9;
             if (by > lk.level + 0.35 || by < lk.level - 1.1) continue;
             reedBeds.add(bx, bz, [addInstance("reed", bx, by - 0.1, bz,
@@ -743,52 +701,45 @@
       });
       /* Lake shores: reed belts and trees around the water. */
       LAKES.forEach(function (lk) {
-        for (var li = 0; li < Math.max(120, Math.round(340 * config.scale)); li++) {
+        for (var li = 0; li < Math.max(shore.atLeast, Math.round(shore.number * config.scale)); li++) {
           var la = game.rng() * Math.PI * 2;
-          var lr = lk.r * (0.76 + game.rng() * 0.34);
+          var lr = lk.r * within(shore.around);
           var lx = lk.x + Math.cos(la) * lr, lz = lk.z + Math.sin(la) * lr;
           var lh = groundH(lx, lz);
           if (lh > lk.level - 0.6 && lh < lk.level + 2.3) addReedCluster(lx, lz);
-          else if (lh > lk.level + 1.2 && lh < lk.level + 16 && game.rng() < 0.4 && riverDist(lx, lz) > 13 &&
+          else if (lh > lk.level + 1.2 && lh < lk.level + 16 && game.rng() < shore.tree && riverDist(lx, lz) > 13 &&
                    !coastalPalmBandAt(lx, lz)) {
-            if (lh > H(55)) addPine(lx, lz, 1.0 + game.rng() * 0.4);
-            else addLeafy(lx, lz, 1.0 + game.rng() * 0.45, false);
+            if (lh > H(shore.pineAbove)) addPine(lx, lz, within(shore.size.pine));
+            else addLeafy(lx, lz, within(shore.size.broadleaf), false);
           }
         }
       });
       /* Bushes wherever it is not too dry or too high. */
-      for (i = 0; i < config.areaCount(9500); i++) {
-        at = islandPoint(0, 0.98); x = at.x; z = at.z;
-        h = groundH(x, z);
-        if (h > 1.4 && h < H(118) && !inLake(x, z) && riverDist(x, z) > 10 &&
-            Math.hypot(x - SPAWN.x, z - SPAWN.z) > 28 && volcOK(x, z, false)) {
-          addBush(x, z, 0.85 + game.rng() * 0.95);
-        }
+      var bushes = PLANTING.bushes, under = PLANTING.undergrowth, rocks = PLANTING.rocks, basalt = PLANTING.volcanicRocks;
+      for (i = 0; i < config.areaCount(bushes.number); i++) {
+        at = inside(bushes.inland); x = at.x; z = at.z;
+        if (Math.hypot(x - SPAWN.x, z - SPAWN.z) > bushes.from && fits(bushes.each, x, z, groundH(x, z))) addBush(x, z, within(bushes.size));
       }
       /* Extra undergrowth in moist forests. */
-      for (i = 0; i < config.areaCount(4600); i++) {
-        at = islandPoint(0, 0.95); x = at.x; z = at.z;
+      for (i = 0; i < config.areaCount(under.number); i++) {
+        at = inside(under.inland); x = at.x; z = at.z;
         h = groundH(x, z);
-        if (h > 2.8 && h < H(95) && moisture(x, z) > -0.05 && !inLake(x, z) &&
-            riverDist(x, z) > 9 && volcOK(x, z, false)) {
-          addUnderstory(x, z, 0.75 + game.rng() * 0.8);
-        }
+        if (fits(under.middle, x, z, h) && fits(under.each, x, z, h)) addUnderstory(x, z, within(under.size));
       }
       /* Rocks, more on mountains, in gorges and on the coast. */
-      for (i = 0; i < config.areaCount(3800); i++) {
-        at = islandPoint(0, 0.995); x = at.x; z = at.z;
+      for (i = 0; i < config.areaCount(rocks.number); i++) {
+        at = inside(rocks.inland); x = at.x; z = at.z;
         h = groundH(x, z);
         if (h < -0.5 || inLake(x, z)) continue;
-        if (!(h > H(60) || at.d > 0.935 || riverDist(x, z) < D(90) || game.rng() < 0.3)) continue;
-        addRock(x, z, (h > H(82) ? 0.9 : 0.45) + game.rng() * (h > H(82) ? 2.1 : 1.15));
+        if (!(h > H(rocks.rocky.above) || at.d > rocks.rocky.coast || riverDist(x, z) < D(rocks.rocky.river) || game.rng() < rocks.elsewhere)) continue;
+        addRock(x, z, within(h > H(rocks.high.above) ? rocks.high.size : rocks.size));
       }
       /* Palms around the starting beach (path stays clear). Anchored to
          the shoreline in metres - [sideways, metres inland] - so they
          stand in the beach band on every island size; the old spawn
          offsets drifted over 100 m inland on the big islands. If a spot
          is too low or wet, step inland until the habitat fits. */
-      [[-64, 44], [-38, 34], [-20, 56], [22, 38],
-       [40, 52], [66, 36], [-52, 62], [54, 46]].forEach(function (o) {
+      PLANTING.start.palms.forEach(function (o) {
         var shoreZ = coastRadius(Math.PI / 2);
         for (var step = 0; step < 4; step++) {
           var inland = o[1] + [0, 12, 24, -10][step];
@@ -801,29 +752,29 @@
         }
       });
       /* Fruit trees inland from the starting beach, visible right away. */
-      [[-30, -105, "apple"], [26, -118, "cherry"], [-4, -140, "pear"]].forEach(function (o) {
+      PLANTING.start.fruit.forEach(function (o) {
         var ax = SPAWN.x + o[0], az = SPAWN.z + o[1];
         var ah = groundH(ax, az);
         if (ah > 2 && ah < 42 && riverDist(ax, az) > 14) addFruitTree(ax, az, 1.05 + game.rng() * 0.25, o[2]);
       });
-      [[-18, -26], [20, -44], [-30, -18], [34, -66], [-42, -76]].forEach(function (o) {
+      PLANTING.start.bushes.forEach(function (o) {
         var bx = SPAWN.x + o[0], bz = SPAWN.z + o[1];
         var bh = groundH(bx, bz);
         if (bh > 1.2) addBush(bx, bz, 1.05);
       });
       /* Dark volcanic rocks and scree on the cone. */
-      for (i = 0; i < config.areaCount(650); i++) {
+      for (i = 0; i < config.areaCount(basalt.number); i++) {
         a = game.rng() * Math.PI * 2;
-        d = Math.sqrt(game.rng()) * VOLCANO.r * 1.06;
+        d = Math.sqrt(game.rng()) * VOLCANO.r * basalt.around;
         x = VOLCANO.x + Math.cos(a) * d;
         z = VOLCANO.z + Math.sin(a) * d;
         h = groundH(x, z);
-        if (h > 4) addRock(x, z, 0.55 + game.rng() * 2.0);
+        if (h > 4) addRock(x, z, within(basalt.size));
       }
     })();
 
     return {
-      LEAF_COLS, PINE_COLS, WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, axisPoint, qYawPitch, treeRegistry, treeGrid, treeRoomAt, pruneInlandPalms,
+      within, countOf, LEAF_COLS, PINE_COLS, WET_STONE_COLS, ROCK_COLS, BASALT_COLS, pick, axisPoint, qYawPitch, treeRegistry, treeGrid, treeRoomAt, pruneInlandPalms,
       thinTrees, addLeafy, fruitTrees, appleTrees, isTreeFruit, leafBall, addPine, REED_COLS, reedBeds, addReedCluster, addRock
     };
   }

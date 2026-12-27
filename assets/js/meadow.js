@@ -208,23 +208,26 @@
       }
     }
     /* ================= Fields of tall grass ================= */
+    var TALL = InselAdventure.GameData.planting.tallGrass;
+    /** 0 at the first end of a pair in the data, 1 at the second. */
+    function full(pair, value) { return smooth(pair[0], pair[1], value); }
     /**
      * How much tall grass belongs to a spot, 0..1: wide patches in open, gentle
      * country below the mountains, most of them near rivers and lakes.
      */
     function tallGrassAt(x, z, cover) {
-      var patch = vnoise(x * 0.0085 + 91.3, z * 0.0085 + 17.9) + 0.22 * vnoise(x * 0.05 + 5.7, z * 0.05 + 33.1);
-      if (patch < -0.2) return 0;
+      var patch = vnoise(x * TALL.patch.large + 91.3, z * TALL.patch.large + 17.9) + TALL.patch.share * vnoise(x * TALL.patch.small + 5.7, z * TALL.patch.small + 33.1);
+      if (patch + TALL.wet < TALL.patch.from[0]) return 0;
       var h = groundH(x, z);
-      if (h < 2.6 || h > H(80)) return 0;
-      var ri = riverInfo(x, z), wet = ri && !ri.dry ? smooth(110, 30, ri.dist) : 0;
-      LAKES.forEach(function (lk) { wet = Math.max(wet, smooth(80, 10, Math.hypot(x - lk.x, z - lk.z) - lk.r)); });
-      var amount = smooth(0.22, 0.36, patch + wet * 0.4);
+      if (h < TALL.height[0] || h > H(TALL.height[1])) return 0;
+      var ri = riverInfo(x, z), wet = ri && !ri.dry ? full(TALL.river, ri.dist) : 0;
+      LAKES.forEach(function (lk) { wet = Math.max(wet, full(TALL.lake, Math.hypot(x - lk.x, z - lk.z) - lk.r)); });
+      var amount = full(TALL.patch.from, patch + wet * TALL.wet);
       if (amount <= 0) return 0;
-      amount *= smooth(30, 60, Math.hypot(x - SPAWN.x, z - SPAWN.z)) * smooth(3, 8, trailDist(x, z)) * smooth(0.55, 0.3, groundSlope(x, z));
-      if (amount <= 0 || siteTaken(x, z, 3) || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r * 1.1) return 0;
+      amount *= full(TALL.start, Math.hypot(x - SPAWN.x, z - SPAWN.z)) * full(TALL.trail, trailDist(x, z)) * full(TALL.slope, groundSlope(x, z));
+      if (amount <= 0 || siteTaken(x, z, 3) || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.r * TALL.volcano) return 0;
       sampleGround(x, z, cover || (cover = {}));
-      return amount * smooth(0.3, 0.7, cover.meadow) * smooth(0.45, 0.12, cover.forest);
+      return amount * full(TALL.meadow, cover.meadow) * full(TALL.forest, cover.forest);
     }
     /** 0 lush green .. 1 straw. */
     function tallGrassDryness(x, z) {

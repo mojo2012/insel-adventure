@@ -4,15 +4,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/caves", "data/trees", "data/meadow", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/caves", "data/trees", "data/meadow", "data/planting", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
 const { GameData, Languages } = globalThis.InselAdventure;
-const { caves, trees, meadow } = GameData;
+const { caves, trees, meadow, planting } = GameData;
 const file = (name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
 test("caves, trees and plants are plain JSON, no code in them", () => {
-  for (const data of [caves, trees, meadow]) assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
+  for (const data of [caves, trees, meadow, planting]) assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
 });
 
 test("the passages of a cave hang together", () => {
@@ -60,4 +60,27 @@ test("every ground plant has one kind of place it grows in", () => {
     assert.ok(plant.size[0] <= plant.size[1] && plant.count > 0 && plant.radius > 0 && plant.tall > 0 && plant.slope > 0, plant.kind);
     if (plant.height) assert.ok(plant.height[0] < plant.height[1] && plant.river > 0, plant.kind);
   }
+});
+
+test("woods, stones and grass: ranges run upwards, shares stay shares, every wood says where", () => {
+  const upwards = ["count", "size", "inland", "spread", "off", "around", "away", "aside", "long", "wide", "moist"];
+  const walk = (node, name) => {
+    for (const [key, value] of Object.entries(node)) {
+      const at = name + "." + key;
+      if (upwards.includes(key) && Array.isArray(value)) assert.ok(value.length === 2 && value[0] <= value[1], at);
+      if (["share", "floor", "tree", "elsewhere"].includes(key) || key === "chance" && typeof value === "number") assert.ok(value >= 0 && value <= 1, at);
+      if (key === "number") assert.ok(Number.isInteger(value) && value > 0, at);
+      if (value && typeof value === "object") walk(value, at);
+    }
+  };
+  walk(planting, "planting");
+  const words = ["mountain", "height", "moist", "damp", "lake", "river", "start", "volcano", "thin", "beach", "north", "dryLand"];
+  for (const name of ["broadleaf", "pine", "savanna", "fruit"]) {
+    const wood = planting[name];
+    assert.ok(wood.count && wood.spread && wood.size && wood.middle.height && wood.each.height, name);
+    for (const word of Object.keys(wood.middle).concat(Object.keys(wood.each))) assert.ok(words.includes(word), name + ": " + word);
+  }
+  const { mountains, coast, rivers } = planting.stoneFields.search;
+  assert.ok(mountains + coast + rivers <= 1);
+  for (const [, , fruit] of planting.start.fruit) assert.ok(trees.fruit[fruit], fruit);
 });

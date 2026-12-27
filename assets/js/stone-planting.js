@@ -10,7 +10,7 @@
   function create(THREE, game) {
     var {
       smooth, mulberry, config, terrain, D, H, PEAKS, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, moisture, riverInfo, coastDist, inLake,
-      groundH, groundSlope, groundBaseY, scene, phone, nature, siteTaken, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer, ROCK_COLS,
+      groundH, groundSlope, groundBaseY, scene, phone, nature, siteTaken, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer, within, countOf, ROCK_COLS,
       BASALT_COLS, pick, addRock
     } = game;
 
@@ -149,7 +149,9 @@
       }
       return b;
     }
+    var PLANTING = InselAdventure.GameData.planting;
     (function plantBoulders() {
+      var rule = PLANTING.boulders, first = rule.nearStart;
       function validSpot(x, z, s) {
         var h = groundH(x, z);
         if (h < 1.2 || inLake(x, z) || groundSlope(x, z) > 1.05) return false;
@@ -165,15 +167,15 @@
       }
       /* A few reachable boulders inland from the starting beach. */
       var nearPlaced = 0;
-      for (var t = 0; t < 400 && nearPlaced < 6; t++) {
+      for (var t = 0; t < 400 && nearPlaced < first.number; t++) {
         var a = game.rng() * Math.PI * 2;
-        var d = 75 + game.rng() * 130;
+        var d = within(first.away);
         var x = SPAWN.x + Math.cos(a) * d, z = SPAWN.z + Math.sin(a) * d;
-        var s = 1.5 + game.rng() * 1.1;
+        var s = within(first.size);
         if (validSpot(x, z, s)) { addBoulder(x, z, s); nearPlaced++; }
       }
       /* Island-wide, preferring rocky country: mountains, gorges, coast. */
-      var target = config.areaCount(170);
+      var target = config.areaCount(rule.number);
       for (var i = 0; i < target * 14 && boulders.length < target; i++) {
         var a2 = game.rng() * Math.PI * 2;
         var d2 = Math.sqrt(game.rng()) * 0.98;
@@ -181,10 +183,10 @@
         var z2 = Math.sin(a2) * coastRadius(a2) * d2;
         var h2 = groundH(x2, z2);
         var ri2 = riverInfo(x2, z2);
-        var rocky = h2 > H(38) || d2 > 0.9 || (ri2 && ri2.dist < D(110));
-        if (!rocky && game.rng() > 0.30) continue;
-        if (Math.hypot(x2 - SPAWN.x, z2 - SPAWN.z) < 55) continue;
-        var s2 = 1.5 + game.rng() * 1.9 + (h2 > H(70) ? game.rng() * 0.7 : 0);
+        var rocky = h2 > H(rule.rocky.above) || d2 > rule.rocky.coast || (ri2 && ri2.dist < D(rule.rocky.river));
+        if (!rocky && game.rng() > rule.elsewhere) continue;
+        if (Math.hypot(x2 - SPAWN.x, z2 - SPAWN.z) < rule.start) continue;
+        var s2 = within(rule.size) + (h2 > H(rule.high.above) ? game.rng() * rule.high.more : 0);
         if (validSpot(x2, z2, s2)) addBoulder(x2, z2, s2);
       }
     })();
@@ -270,17 +272,19 @@
     }
     (function plantStoneFields() {
       withStoneRng(function () {
-        var rand = stoneRng;
+        var rand = stoneRng, rule = PLANTING.stoneFields, lone = PLANTING.loneBoulders, beach = PLANTING.startScree;
+        /** Mostly small ones out of [from, to]. */
+        function small(range) { return range[0] + rand() * rand() * (range[1] - range[0]); }
         /* Geological score for a field centre; -1 rejects the spot. */
         function fieldScore(x, z, nearSpawn) {
           var h = groundH(x, z);
           var slope = groundSlope(x, z);
           var d = coastDist(x, z);
           if (h < 1.0 || d > 0.99 || slope > 0.95 || inLake(x, z, 26)) return -1;
-          if (trailDist(x, z) < 58) return -1;
-          if (landmarkDist(x, z) < 85) return -1;
-          if (!nearSpawn && Math.hypot(x - SPAWN.x, z - SPAWN.z) < 150) return -1;
-          if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(430)) return -1;
+          if (trailDist(x, z) < rule.trail) return -1;
+          if (landmarkDist(x, z) < rule.sights) return -1;
+          if (!nearSpawn && Math.hypot(x - SPAWN.x, z - SPAWN.z) < rule.start) return -1;
+          if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(rule.volcano)) return -1;
           var ri = riverInfo(x, z);
           if (ri && !ri.dry && ri.dist < 18) return -1;
           var moistureHere = moisture(x, z);
@@ -306,7 +310,7 @@
           return "cliff-foot";
         }
         function makeField(x, z) {
-          var rx = 24 + rand() * 22, rz = 16 + rand() * 18;
+          var rx = within(rule.long), rz = within(rule.wide);
           /* Talus aprons spread downhill from the field centre. */
           var gx = groundH(x + 9, z) - groundH(x - 9, z);
           var gz = groundH(x, z + 9) - groundH(x, z - 9);
@@ -338,21 +342,21 @@
         }
         if (starter) makeField(starter.x, starter.z);
         /* Island-wide fields from biased geological candidates. */
-        var target = config.areaCount(52);
+        var target = config.areaCount(rule.number);
         var candidates = [];
         var tries = target * 200;
         for (var i = 0; i < tries; i++) {
           var mode = rand(), x, z;
-          if (mode < 0.34) {                    // mountain slopes
+          if (mode < rule.search.mountains) {                    // mountain slopes
             var peak = PEAKS[Math.floor(rand() * PEAKS.length)];
             var pa = rand() * Math.PI * 2, pd = D(110) + rand() * D(340);
             x = peak.x + Math.cos(pa) * pd; z = peak.z + Math.sin(pa) * pd;
-          } else if (mode < 0.54) {             // rocky coast ring
+          } else if (mode < rule.search.mountains + rule.search.coast) {             // rocky coast ring
             var ca = rand() * Math.PI * 2;
             var cd = 0.895 + rand() * 0.09;
             x = Math.cos(ca) * coastRadius(ca) * cd;
             z = Math.sin(ca) * coastRadius(ca) * cd;
-          } else if (mode < 0.76) {             // river banks / gorges
+          } else if (mode < rule.search.mountains + rule.search.coast + rule.search.rivers) {             // river banks / gorges
             var river = RIVERS[Math.floor(rand() * RIVERS.length)];
             var pt = river.path[Math.floor(rand() * river.path.length)];
             var ra = rand() * Math.PI * 2, rd = 24 + rand() * 78;
@@ -364,11 +368,11 @@
             z = Math.sin(ua) * coastRadius(ua) * ud;
           }
           var score = fieldScore(x, z, false);
-          if (score > 0.55) candidates.push({ x: x, z: z, score: score });
+          if (score > rule.least) candidates.push({ x: x, z: z, score: score });
         }
         candidates.sort(function (a, b) { return b.score - a.score; });
-        var spacing = D(185);
-        for (var pass = 0; pass < 2 && stoneFields.length < target; pass++) {
+        for (var pass = 0; pass < rule.apart.length && stoneFields.length < target; pass++) {
+          var spacing = D(rule.apart[pass]);
           for (var c = 0; c < candidates.length && stoneFields.length < target; c++) {
             var cand = candidates[c];
             var clear = true;
@@ -378,28 +382,27 @@
             }
             if (clear) makeField(cand.x, cand.z);
           }
-          spacing = D(128);
         }
         stoneStats.fields = stoneFields.length;
         /* Fill every field: boulders, medium rocks and small scree with
            a density falloff towards the rim, biased downhill. */
         stoneFields.forEach(function (field) {
           var i, p, s;
-          var boulderCount = 3 + Math.floor(rand() * 4);
+          var boulderCount = countOf(rule.boulders.count);
           for (i = 0; i < boulderCount * 9 && boulderCount > 0; i++) {
             p = stoneFieldPoint(field);
-            s = rand() < 0.18 ? 2.7 + rand() * 0.9 : 1.4 + rand() * 1.25;
+            s = within(rand() < rule.boulders.large.share ? rule.boulders.large.size : rule.boulders.size);
             if (stoneBoulderSpot(p.x, p.z, s, 2.2)) {
               addBoulder(p.x, p.z, s);
               stoneStats.fieldBoulders++;
               boulderCount--;
             }
           }
-          var mediumCount = 14 + Math.floor(rand() * 16);
+          var mediumCount = countOf(rule.rocks.count);
           for (i = 0; i < mediumCount * 6 && mediumCount > 0; i++) {
             p = stoneFieldPoint(field);
             if (rand() < p.r * 0.45) continue;
-            s = 0.75 + rand() * 0.8;
+            s = within(rule.rocks.size);
             var mh = groundH(p.x, p.z);
             var mri = riverInfo(p.x, p.z);
             if (mh < 0.4 || inLake(p.x, p.z) || groundSlope(p.x, p.z) > 1.1 ||
@@ -410,7 +413,7 @@
             stoneStats.mediumRocks++;
             mediumCount--;
           }
-          var screeCount = 42 + Math.floor(rand() * 48);
+          var screeCount = countOf(rule.scree.count);
           for (i = 0; i < screeCount * 5 && screeCount > 0; i++) {
             p = stoneFieldPoint(field);
             if (rand() < p.r * 0.55) continue;
@@ -419,7 +422,7 @@
             if (sh < 0.25 || inLake(p.x, p.z) || trailDist(p.x, p.z) < 4.5 ||
                 Math.hypot(p.x - SPAWN.x, p.z - SPAWN.z) < 42 ||
                 (sri && !sri.dry && sri.dist < 6.5)) continue;
-            s = 0.16 + rand() * rand() * 0.58;
+            s = small(rule.scree.size);
             if (!siteTaken(p.x, p.z, 1)) addInstance("rock", p.x, groundBaseY(p.x, p.z, s * 0.6) + s * 0.14,
               p.z, qEuler(rand() * 3, rand() * 3, rand() * 3),
               s * (0.85 + rand() * 0.6), s * (0.55 + rand() * 0.45),
@@ -431,7 +434,7 @@
           }
         });
         /* Extra lone boulders in rocky country between the fields. */
-        var scatterTarget = config.areaCount(120);
+        var scatterTarget = config.areaCount(lone.number);
         var placed = 0;
         for (var j = 0; j < scatterTarget * 46 && placed < scatterTarget; j++) {
           var a2 = rand() * Math.PI * 2;
@@ -440,13 +443,13 @@
           var z2 = Math.sin(a2) * coastRadius(a2) * d2;
           var h2 = groundH(x2, z2), slope2 = groundSlope(x2, z2);
           var ri2 = riverInfo(x2, z2);
-          var accept = 0.10 + slope2 * 0.55 + (h2 > H(45) ? 0.28 : 0) +
-            (d2 > 0.92 && slope2 > 0.16 ? 0.30 : 0) +
-            (ri2 && ri2.dist >= 16 && ri2.dist < 110 ? 0.30 : 0) +
-            (moisture(x2, z2) < -0.2 ? 0.16 : 0);
+          var accept = lone.chance.always + slope2 * lone.chance.steep + (h2 > H(45) ? lone.chance.mountain : 0) +
+            (d2 > 0.92 && slope2 > 0.16 ? lone.chance.coast : 0) +
+            (ri2 && ri2.dist >= 16 && ri2.dist < 110 ? lone.chance.river : 0) +
+            (moisture(x2, z2) < -0.2 ? lone.chance.dry : 0);
           if (rand() > Math.min(0.95, accept)) continue;
-          var s2 = 1.45 + rand() * 1.8 + (h2 > H(70) ? rand() * 0.6 : 0);
-          if (stoneBoulderSpot(x2, z2, s2, 5)) {
+          var s2 = within(lone.size) + (h2 > H(lone.high.above) ? rand() * lone.high.more : 0);
+          if (stoneBoulderSpot(x2, z2, s2, lone.apart)) {
             addBoulder(x2, z2, s2);
             stoneStats.scatterBoulders++;
             placed++;
@@ -454,13 +457,13 @@
         }
         /* A little scree on both sides of the starting beach, keeping
            the spawn itself and the trails completely clear. */
-        for (var k = 0; k < 240; k++) {
+        for (var k = 0; k < beach.number; k++) {
           var side = rand() < 0.5 ? -1 : 1;
-          var bx = SPAWN.x + side * (30 + rand() * 52);
-          var bz = SPAWN.z - (26 + rand() * 118);
+          var bx = SPAWN.x + side * within(beach.aside);
+          var bz = SPAWN.z - within(beach.inland);
           if (groundH(bx, bz) < 0.5 || trailDist(bx, bz) < 6 ||
               Math.hypot(bx - SPAWN.x, bz - SPAWN.z) < 30) continue;
-          var bs = 0.18 + rand() * rand() * 0.62;
+          var bs = small(beach.size);
           if (!siteTaken(bx, bz, 1)) addInstance("rock", bx, groundBaseY(bx, bz, bs * 0.6) + bs * 0.14, bz,
             qEuler(rand() * 3, rand() * 3, rand() * 3),
             bs * (0.85 + rand() * 0.6), bs * (0.55 + rand() * 0.45),

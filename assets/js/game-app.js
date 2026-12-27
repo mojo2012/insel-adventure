@@ -303,7 +303,7 @@ var stones = IA.StonePlanting.create(THREE, {
   coastRadius, vnoise, moisture, riverInfo, coastDist, inLake, groundH, groundSlope, groundBaseY, scene, phone,
   get softwareRenderer() { return softwareRenderer; }, nature, siteTaken: ground.siteTaken, qEuler: instancing.qEuler,
   addInstance: instancing.addInstance, collisionGrid: instancing.collisionGrid, stoneTop: instancing.stoneTop, forestStreamer: forest.forestStreamer,
-  ROCK_COLS: planting.ROCK_COLS, BASALT_COLS: planting.BASALT_COLS, pick: planting.pick, addRock: planting.addRock, get sights() { return sights; },
+  within: planting.within, countOf: planting.countOf, ROCK_COLS: planting.ROCK_COLS, BASALT_COLS: planting.BASALT_COLS, pick: planting.pick, addRock: planting.addRock, get sights() { return sights; },
   get seaRocks() { return seaRocks; }, get vineRocks() { return vineRocks; }, get rockArches() { return rockArches; }
 });
 var fading = IA.TreeFading.create(THREE, {
@@ -504,7 +504,7 @@ var shore = IA.ShorePlanting.create({
   TERRAIN_STEP, terrainHeights, coastRadius, vnoise, moisture, riverInfo, waterDepthAt, inLake, groundH, groundSlope, groundBaseY,
   get softwareRenderer() { return softwareRenderer; }, siteTaken: ground.siteTaken, qEuler: instancing.qEuler,
   instanceBatcher: instancing.instanceBatcher, addInstance: instancing.addInstance, collisionGrid: instancing.collisionGrid,
-  WET_STONE_COLS: planting.WET_STONE_COLS, ROCK_COLS: planting.ROCK_COLS, BASALT_COLS: planting.BASALT_COLS, pick: planting.pick,
+  within: planting.within, countOf: planting.countOf, WET_STONE_COLS: planting.WET_STONE_COLS, ROCK_COLS: planting.ROCK_COLS, BASALT_COLS: planting.BASALT_COLS, pick: planting.pick,
   treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, addPine: planting.addPine, REED_COLS: planting.REED_COLS,
   reedBeds: planting.reedBeds, addReedCluster: planting.addReedCluster, addRock: planting.addRock, boulders: stones.boulders,
   addBoulder: stones.addBoulder, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist, nodes: resources.nodes, addNode: resources.addNode,

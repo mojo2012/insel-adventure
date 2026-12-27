@@ -24,6 +24,7 @@
   var smooth = MathUtils.smooth;
 
   if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.world)) require("./data/world.js");
+  if (typeof require === "function" && !InselAdventure.GameData.planting) require("./data/planting.js");
   /* The plan of the island. Coordinates and radii are multiplied by config.scale,
      heights by config.heightScale and the relief multipliers. */
   var WORLD = InselAdventure.GameData.world;
@@ -1203,54 +1204,56 @@
      * and landmarks are carved out.
      */
     forestMaskAt(x, z) {
-      var config = this.config;
+      var config = this.config, rule = InselAdventure.GameData.planting.forest, tall = config.heightScale;
+      /** 0 at the first end of a pair in the data, 1 at the second. */
+      function full(pair, value) { return smooth(pair[0], pair[1], value); }
       var h = this.groundHeightAt(x, z);
       var d = this.coastDistance(x, z);
-      if (h < 2.2 || h > 155 * config.heightScale || d > 0.992) return 0;
-      if (this.inLake(x, z, 18)) return 0;
+      if (h < rule.height[0] || h > rule.treeLine[0] * tall || d > rule.coast[0]) return 0;
+      if (this.inLake(x, z, rule.lake)) return 0;
 
       var moisture = this.moistureAt(x, z);
-      var mask = smooth(2.2, 5.5, h) *
-        (1 - smooth(112 * config.heightScale, 155 * config.heightScale, h));
-      var pineCountry = smooth(48 * config.heightScale, 82 * config.heightScale, h) +
-        (z < -650 * config.scale ? 0.35 : 0);
-      mask *= 0.22 + 0.78 * Math.max(
-        smooth(-0.68, 0.28, moisture), clamp(pineCountry, 0, 1));
-      mask *= 1 - smooth(0.62, 1.12, this.slopeAt(x, z));
-      mask *= 0.18 + 0.82 * smooth(0.992, 0.94, d);
+      var mask = full(rule.height, h) *
+        (1 - smooth(rule.treeLine[1] * tall, rule.treeLine[0] * tall, h));
+      var pineCountry = smooth(rule.pines[0] * tall, rule.pines[1] * tall, h) +
+        (z < -rule.north.beyond * config.scale ? rule.north.more : 0);
+      mask *= rule.dryFloor + (1 - rule.dryFloor) * Math.max(
+        full(rule.moist, moisture), clamp(pineCountry, 0, 1));
+      mask *= 1 - smooth(rule.slope[1], rule.slope[0], this.slopeAt(x, z));
+      mask *= rule.coastFloor + (1 - rule.coastFloor) * full(rule.coast, d);
       // The low beach band belongs to the palms: streamed broadleaf and
       // pine forest starts behind it instead of mixing into the palm
       // groves. Measured in metres from the shoreline so the band is
       // the same on every island size; high cliff coasts (h above the
       // fade) keep their forest right up to the edge.
       var shore = this.shoreDistance(x, z);
-      mask *= 1 - (1 - smooth(70, 102, shore)) *
-        (1 - smooth(8.5, 14, h)) * 0.97;
+      mask *= 1 - (1 - full(rule.beach.shore, shore)) *
+        (1 - full(rule.beach.height, h)) * rule.beach.share;
 
       var river = this.riverInfo(x, z);
-      if (river) mask *= smooth(15, 38, river.dist);
+      if (river) mask *= full(rule.river, river.dist);
       var volcanoDistance = Math.hypot(x - this.volcano.x, z - this.volcano.z);
-      mask *= smooth(this.volcano.r * 0.58, this.volcano.r * 1.02, volcanoDistance);
+      mask *= smooth(this.volcano.r * rule.volcano[0], this.volcano.r * rule.volcano[1], volcanoDistance);
       if (this.places && this.places.reserved(x, z, 3)) return 0;
-      mask *= smooth(72, 135, Math.hypot(x - this.spawn.x, z - this.spawn.z));
-      mask *= 0.08 + 0.92 * smooth(9, 30, this.trailDistanceAt(x, z));
+      mask *= full(rule.start, Math.hypot(x - this.spawn.x, z - this.spawn.z));
+      mask *= rule.trailFloor + (1 - rule.trailFloor) * full(rule.trail, this.trailDistanceAt(x, z));
 
       for (var i = 0; i < this.landmarks.length; i++) {
         var landmark = this.landmarks[i];
-        mask *= smooth(30, 72, Math.hypot(x - landmark.x, z - landmark.z));
+        mask *= full(rule.sights, Math.hypot(x - landmark.x, z - landmark.z));
       }
       for (var r = 0; r < this.rivers.length; r++) {
         var fords = this.rivers[r].fords || [];
         for (var f = 0; f < fords.length; f++) {
-          mask *= smooth(26, 58, Math.hypot(x - fords[f][0], z - fords[f][1]));
+          mask *= full(rule.fords, Math.hypot(x - fords[f][0], z - fords[f][1]));
         }
       }
 
       // Large clearing patches keep meadows and sight lines in the forest.
       var clearing = this.noise.value(
-        x / config.scale * 0.00105 + 61.0,
-        z / config.scale * 0.00105 + 17.0);
-      mask *= 0.10 + 0.90 * smooth(-0.78, -0.08, clearing);
+        x / config.scale * rule.clearing.scale + 61.0,
+        z / config.scale * rule.clearing.scale + 17.0);
+      mask *= rule.clearing.floor + (1 - rule.clearing.floor) * full(rule.clearing.patch, clearing);
       return clamp(mask, 0, 1);
     }
 
