@@ -299,6 +299,7 @@ var fading = IA.TreeFading.create(THREE, {
   get climbing() { return climbing; }
 });
 await loadStep(66, phrase("game.meadowsFlowersTallGrass"));
+atmosphere.groundDetail = ground.groundDetail;   // AO and grade follow the ground-detail slider
 var meadow = IA.Meadow.create(THREE, {
   clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
   waterLevelAt, waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() { return softwareRenderer; }, atmosphere,
@@ -308,7 +309,7 @@ var meadow = IA.Meadow.create(THREE, {
   get forage() { return forage; }, get resources() { return resources; }, rockNear, get riverside() { return riverside; },
   get shore() { return shore; }, get cliffs() { return cliffs; }, get places() { return places; }, get oldPaths() { return oldPaths; },
   get S() { return S; }, get entities() { return entities; },
-  everyBuilding, get parts() { return parts; }, get home() { return home; }, absHours,
+  everyBuilding, get parts() { return parts; }, get home() { return home; }, absHours, groundDetail: ground.groundDetail,
   get fields() { return fields; }
 });
 var butterflyLife = IA.ButterflyMeadows.create(THREE, {

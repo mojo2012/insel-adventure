@@ -223,6 +223,11 @@
       /* The hillside around a cave mouth is outside, see CAVE_GLSL. */
       terrainMat.defines = Object.assign({ OPEN_GROUND: "" }, terrainMat.defines);
       groundMaterial = terrainMat;
+      /* The wind waves in the ground shader need the clock. */
+      terrainMat.onBeforeRender = function () {
+        var u = terrainMat.userData.groundTime;
+        if (u) u.value = performance.now() / 1000;
+      };
       InselAdventure.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade, pitSizes, groundDetail);
       /* Cliffs get the same rock surface as the boulders. */
       InselAdventure.NatureModels.rock(terrainMat, nature.rockTextures,

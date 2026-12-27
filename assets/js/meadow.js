@@ -11,7 +11,7 @@
     var {
       clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
       waterLevelAt, waterDepthAt, groundH, groundSlope, scene, atmosphere, siteTaken, models, sheetMaterial, _dummy, _tmpColor, trailDist,
-      meadowRng, windTime, addWind, rockNear, everyBuilding, absHours
+      meadowRng, windTime, addWind, rockNear, everyBuilding, absHours, groundDetail
     } = game;
 
     function plantCanvas(w, h) {
@@ -80,7 +80,11 @@
     function refreshGroundSet(set, px, pz, clearings, cover) {
       var cfg = set.cfg, water = cfg.sea || cfg.pond, moistRange = cfg.moist || [-Infinity, Infinity], period = cfg.radius * 2;
       set.quarters.forEach(function (quarter) { quarter.inst.count = 0; quarter.box.makeEmpty(); });
+      /* The ground-detail slider strews more or less: at its middle the
+         old density stands, above it the doubled scatter fills in. */
+      var density = groundDetail ? Math.max(0, Math.min(1, groundDetail.value / 2)) : 0.5;
       for (var i = 0; i < set.items.length; i++) {
+        if ((i + 0.5) / set.items.length > density) continue;
         var t = set.items[i];
         var wx = t.ox + Math.round((px - t.ox) / period) * period;
         var wz = t.oz + Math.round((pz - t.oz) / period) * period;

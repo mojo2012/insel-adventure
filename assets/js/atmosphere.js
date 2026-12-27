@@ -371,7 +371,7 @@
     "}"].join("\n");
   var FINAL_FRAGMENT = [
     "varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tAO; uniform sampler2D tBloom; uniform sampler2D tShafts;",
-    "uniform vec2 uAoTexel; uniform vec2 uTexel; uniform float uSoftFar; uniform float uAoOn; uniform float uBloom; uniform vec3 uShaftColor; uniform float uExposure;",
+    "uniform vec2 uAoTexel; uniform vec2 uTexel; uniform float uSoftFar; uniform float uAoOn; uniform float uBloom; uniform vec3 uShaftColor; uniform float uExposure; uniform float uDetail;",
     GRADE_GLSL,
     VIEW_POS,
     "uniform vec4 uDive; uniform mat4 uCamera; uniform float uTime;",
@@ -443,12 +443,18 @@
     "  if (uAoOn > 0.5) {",
     "    float ao = texture2D(tAO, vUv - 0.5 * uAoTexel).r;",
     "    /* Direct light keeps more of its strength than shaded areas. */",
-    "    c *= mix(ao, 1.0, 0.45 * smoothstep(0.1, 0.8, max(c.r, c.g)));",
+    "    /* Contact shadow, stronger with the ground-detail slider: where",
+    "       things stand on the ground it darkens, so nothing floats. */",
+    "    float aoAmt = mix(ao, 1.0, 0.45 * smoothstep(0.1, 0.8, max(c.r, c.g)));",
+    "    c *= mix(1.0, aoAmt, clamp(uDetail, 0.0, 2.0));",
     "  }",
     "  if (uDive.w > 0.0) c = underWater(c);",
     "  c += texture2D(tBloom, vUv).rgb * uBloom + texture2D(tShafts, vUv).r * uShaftColor;",
     "  vec2 q = vUv - 0.5;",
     "  c = filmGrade(c * uExposure * (1.0 - dot(q, q) * 0.42));",
+    "  /* Warm light, cool shade, a little stronger with the slider. */",
+    "  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));",
+    "  c *= mix(vec3(1.0), mix(vec3(0.96, 0.99, 1.06), vec3(1.07, 1.01, 0.92), smoothstep(0.08, 0.75, lum)), clamp(uDetail, 0.0, 2.0) * 0.5);",
     "  c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));",
     "  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;",
     "  gl_FragColor = vec4(calm(c) + grain / 255.0, 1.0);",
@@ -757,7 +763,7 @@
         up: pass(UP_FRAGMENT, { tMap: { value: null }, uTexel: v2() }, THREE.AdditiveBlending),
         final: pass(FINAL_FRAGMENT, {
           tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null },
-          uAoTexel: v2(), uTexel: v2(), uSoftFar: { value: 1 }, uAoOn: { value: 0 }, uBloom: { value: BLOOM },
+          uAoTexel: v2(), uTexel: v2(), uSoftFar: { value: 1 }, uAoOn: { value: 0 }, uBloom: { value: BLOOM }, uDetail: { value: 1 },
           uShaftColor: { value: new THREE.Color() }, uExposure: { value: 1 },
           tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uCamera: { value: null }, uTime: this.uniforms.uTime,
           tHistory: { value: null }, uPrevViewProj: { value: new THREE.Matrix4() }, uHistoryOn: { value: 0 }
@@ -898,6 +904,7 @@
       u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
       u.uTexel.value.set(1 / t.scene.width, 1 / t.scene.height);
       u.uSoftFar.value = this.softDistance === false ? 0 : 1;
+      u.uDetail.value = this.groundDetail ? this.groundDetail.value : 1;
       u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
       u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));

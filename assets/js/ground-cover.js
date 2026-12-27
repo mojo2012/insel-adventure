@@ -204,6 +204,8 @@
     material.onBeforeCompile = function (shader) {
       shader.uniforms.uTreeShade = treeShade;
       shader.uniforms.uGroundDetail = groundDetail || { value: 1 };
+      shader.uniforms.uGroundTime = { value: 0 };
+      material.userData.groundTime = shader.uniforms.uGroundTime;
       shader.uniforms.uMeadow = { value: tex.meadow };
       shader.uniforms.uLitter = { value: tex.litter };
       shader.uniforms.uSand = { value: tex.sand };
@@ -245,6 +247,7 @@
           "uniform vec4 uDoors[" + doors.value.length + "];",
           "uniform float uTreeShade;",
           "uniform float uGroundDetail;",
+          "uniform float uGroundTime;",
           "float gSurfaceHeight = 0.0, gWoods = 0.0, gPool = 0.0, gDamp = 0.0, gSnow = 0.0;",
           "const vec3 MOSS = vec3(0.050, 0.070, 0.022);"].join("\n"))
         .replace("#include <clipping_planes_fragment>", [
@@ -389,7 +392,10 @@
           "    /* Coarse enough to stay put: finer grain is smaller than a pixel",
           "       and crawls as the camera moves, like noise over the ground. */",
           "    float grain = texture2D(uGravel, xz / 1.7).a * 0.55 + texture2D(uSand, turned / 2.3).a * 0.45;",
-          "    float grainNear = exp(-dist * 0.035);",
+          "    float grainNear = exp(-dist * 0.06);",
+          "    /* The fine grain never grows past its tuned strength: stronger",
+          "       only makes it crawl like noise when the camera moves. */",
+          "    float grainGd = min(gd, 1.0);",
           "    float fine = texture2D(uMeadow, turned / 2.6).a;",
           "    float macro = texture2D(uLitter, xz / 145.0 + 0.31).a;",
           "    float macro2 = texture2D(uSand, turned / 260.0 + 0.73).a;",
@@ -398,10 +404,16 @@
           "    vec3 tint = mix(vec3(1.0), vec3(1.14, 1.05, 0.82), dryPatch * 0.55);",
           "    tint *= mix(vec3(1.0), vec3(0.72, 0.76, 0.70), dampPatch * 0.6);",
           "    diffuseColor.rgb *= mix(vec3(1.0), tint, gd);",
-          "    diffuseColor.rgb *= 1.0 + (0.24 * mix(0.5, grain, grainNear) - 0.12) * gd;",
-          "    diffuseColor.rgb *= 1.0 + (0.14 * mix(0.5, fine, grainNear) - 0.07) * gd;",
-          "    gSurfaceHeight += ((grain - 0.5) * 0.028 + (fine - 0.5) * 0.014) * grainNear * gd;",
+          "    diffuseColor.rgb *= 1.0 + (0.24 * mix(0.5, grain, grainNear) - 0.12) * grainGd;",
+          "    diffuseColor.rgb *= 1.0 + (0.14 * mix(0.5, fine, grainNear) - 0.07) * grainGd;",
+          "    gSurfaceHeight += ((grain - 0.5) * 0.028 + (fine - 0.5) * 0.014) * grainNear * grainGd;",
           "    gDamp = max(gDamp, dampPatch * 0.45 * min(gd, 1.0));",
+          "    /* Wind waves over the meadow: bright bands travelling with the",
+          "       wind, only where grass grows and near enough to see. */",
+          "    float wave = sin(xz.x * 0.11 + xz.y * 0.07 - uGroundTime * 1.6 + macro * 9.0);",
+          "    diffuseColor.rgb *= 1.0 + smoothstep(0.55, 1.0, wave) * 0.10 * gd * vGround.x * exp(-dist * 0.01);",
+          "    /* Dew and damp sheen: wet meadow glosses against the sun. */",
+          "    gDamp = max(gDamp, dampPatch * vGround.x * 0.35 * min(gd, 1.5));",
           "  }",
           "  /* Snow: drifts shaped by the wind, thin at the edges where stones show through. */",
           "  float white = smoothstep(0.30, 0.68, vColor.b) * smoothstep(55.0, 80.0, vSurface.y);",
