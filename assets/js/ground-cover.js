@@ -473,7 +473,7 @@
   /* ---------- Grass blades ---------- */
   var TILE = 12;
   var LEVELS = {
-    high: { radius: 50, density: 8, near: 15 },
+    high: { radius: 85, density: 5, near: 15 },
     medium: { radius: 36, density: 5, near: 11 },
     low: { radius: 24, density: 3, near: 0 },
     software: { radius: 18, density: 1.2, near: 0 }
@@ -678,6 +678,7 @@
     }
     var tile = { shared: shared, near: geometry(this.nearParts), far: geometry(this.farParts), count: 0 };
     tile.mesh = new THREE.Mesh(tile.far, this.material);
+    tile.mesh.frustumCulled = false;   // blades move in the shader; never cull a slope tile away
     tile.mesh.receiveShadow = true;
     this.scene.add(tile.mesh);
     return tile;
@@ -703,7 +704,7 @@
       if (sx * sx + sz * sz > 14) continue;   // grass holds on steep green slopes too
       /* Higher up the grass grows shorter and less lush. */
       var alpine = 1 - 0.30 * smooth(45, 145, y);
-      var tall = (0.36 + 0.46 * out.tall) * (0.65 + 0.7 * size) * alpine, sandy = dune > lawn;
+      var tall = (0.55 + 0.75 * out.tall) * (0.65 + 0.7 * size) * alpine, sandy = dune > lawn;
       if (sandy) tall = 0.34 + 0.30 * size;
       if (o.tallGrass) tall = (0.75 + 0.55 * size) * (0.62 + 0.58 * out.high) * mix(0.12, 1, out.grown);
       var /** @type {any} */ item = { order: turn * 37 % 1 * 0.8, tuft: [lx, y - baseY, lz, tall], tint: null, slope: [sx, sz] };

@@ -27,7 +27,7 @@
        of a crown follow the shape key of its file, see crown-levels.js, and
        trunks blend into plainer ones; far: they blend into a flat stand-in. */
     var TREE_LOD_RANGES = {
-      high: { near: [22, 64], far: [96, 150] }, medium: { near: [18, 50], far: [72, 108] },
+      high: { near: [16, 48], far: [72, 115] }, medium: { near: [18, 50], far: [72, 108] },
       low: { near: [13, 36], far: [48, 72] }, software: { near: [10, 26], far: [30, 40] }
     };
     var TREE_LOD = { near: { value: new THREE.Vector2() }, far: { value: new THREE.Vector2() } };
