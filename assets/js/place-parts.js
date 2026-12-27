@@ -192,81 +192,8 @@
     this.of("carved").quad([at(-w / 2, -h / 2), at(w / 2, -h / 2), at(w / 2, h / 2), at(-w / 2, h / 2)],
       [[u, v], [u + n, v], [u + n, v + n * h / w], [u, v + n * h / w]], this.stone === "basalt" ? [0.60, 0.50, 0.41] : this.stone === "mossy" ? [0.92, 0.89, 0.74] : [1.22, 1.13, 0.92]);
   };
-  /** Turned vessel: profile [[radius, height], ...]; broken cuts it off. */
-  Kit.prototype.pot = function (x, y, z, scale, tint, o) {
-    o = o || {};
-    var b = this.of(o.mat || "clay"), r = this.r, n = 16, tilt = o.tilt || 0, turn = o.turn != null ? o.turn : r() * 6.28, THREE = this.THREE;
-    var profile = o.profile || [[0.02, 0], [0.17, 0.01], [0.27, 0.12], [0.31, 0.27], [0.27, 0.42], [0.15, 0.54], [0.14, 0.60], [0.19, 0.66], [0.17, 0.655], [0.12, 0.60]];
-    b.matrix.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, turn, 0, "YXZ")), new THREE.Vector3(scale, scale, scale));
-    var ring = [], v = new THREE.Vector3();
-    for (var i = 0; i < profile.length; i++) {
-      var before = profile[Math.max(0, i - 1)], after = profile[Math.min(profile.length - 1, i + 1)], out = after[1] - before[1], up = before[0] - after[0], l = Math.hypot(out, up) || 1;
-      ring.push([out / l, up / l]);
-    }
-    function corner(i, a, t) {
-      var c = Math.cos(a), s = Math.sin(a), p = profile[i];
-      v.set(c * p[0], p[1], s * p[0]).applyMatrix4(b.matrix); b.pos.push(v.x, v.y, v.z);
-      v.set(c * ring[i][0], ring[i][1], s * ring[i][0]).transformDirection(b.matrix); b.nor.push(v.x, v.y, v.z);
-      b.uv.push(0, 0); b.col.push(t[0], t[1], t[2]);
-    }
-    for (i = 0; i + 1 < profile.length; i++) {
-      var band = o.bands !== false && (i === 3 || i === 5), t = band ? [tint[0] * 0.45, tint[1] * 0.38, tint[2] * 0.36] : tint;
-      for (var k = 0; k < n; k++) {
-        if (o.broken && i >= 3 && Math.sin(k * 0.8 + turn) + i * 0.25 > 1.0) continue;
-        var a0 = k / n * 6.2832, a1 = (k + 1) / n * 6.2832;
-        corner(i, a1, t); corner(i, a0, t); corner(i + 1, a0, t); corner(i, a1, t); corner(i + 1, a0, t); corner(i + 1, a1, t);
-      }
-    }
-    b.matrix.identity();
-  };
-  Kit.prototype.crate = function (x, y, z, size, rot, open) {
-    var b = this.of("wood"), r = this.r, h = size / 2, THREE = this.THREE, i;
-    b.matrix.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)), new THREE.Vector3(1, 1, 1));
-    for (var side = 0; side < 4; side++) {
-      var ca = Math.cos(side * 1.5708), sa = Math.sin(side * 1.5708);
-      for (i = 0; i < 4; i++) {
-        var py = (i + 0.5) * size / 4, t = 0.62 + r() * 0.25;
-        if (open && side === 1 && i === 3) continue;
-        b.beam([ca * h - sa * -h, py, sa * h + ca * -h], [ca * h - sa * h, py, sa * h + ca * h], 0.03, size / 4 - 0.015, [t, t * 0.86, t * 0.7]);
-      }
-      b.beam([ca * h * 1.02 - sa * h, 0, sa * h * 1.02 + ca * h], [ca * h * 1.02 - sa * h, size, sa * h * 1.02 + ca * h], 0.07, 0.07, [0.6, 0.52, 0.42]);
-    }
-    for (i = 0; !open && i < 4; i++) b.beam([-h, size, (i - 1.5) * size / 4], [h, size, (i - 1.5) * size / 4], size / 4 - 0.015, 0.03, [0.72, 0.62, 0.5]);
-    b.matrix.identity();
-  };
-  Kit.prototype.barrel = function (x, y, z, tilt, rot, broken) {
-    var THREE = this.THREE, m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, rot, 0, "YXZ")), new THREE.Vector3(1, 1, 1));
-    Wreck.buildBarrel(this.of("wood"), this.of("iron"), m, broken);
-    this.of("wood").matrix.identity(); this.of("iron").matrix.identity();
-  };
-  /** Fire ring with ashes and charred wood. */
-  Kit.prototype.hearth = function (x, y, z, radius) {
-    var r = this.r, i, a;
-    for (i = 0; i < 9; i++) {
-      a = i / 9 * 6.283;
-      this.block(x + Math.cos(a) * radius, y + 0.06, z + Math.sin(a) * radius, 0.13 + r() * 0.05, 0.10, 0.10, a, 0.05, { mat: "rock", wild: 0.5, tone: 0.55 });
-    }
-    this.block(x, y + 0.01, z, radius * 0.8, 0.03, radius * 0.8, 0.4, 0.02, { mat: "rock", tone: 0.18 });
-    for (i = 0; i < 4; i++) { a = r() * 6.3; this.of("wood").beam([x - Math.cos(a) * 0.3, y + 0.07, z - Math.sin(a) * 0.3], [x + Math.cos(a) * 0.3, y + 0.11, z + Math.sin(a) * 0.3], 0.07, 0.07, [0.10, 0.09, 0.08], 0.1); }
-  };
-  /** Leafy growth: position, size. Drawn as instances of the shared shrub. */
   Kit.prototype.shrub = function (x, y, z, s, tint) { this.leaves.push([x, y, z, s, tint || 0xc2e2a4]); };
   /** Vine hanging down a wall: start point, length, wall direction. */
-  Kit.prototype.vine = function (x, y, z, length, rot) {
-    var r = this.r, pts = [], n = Math.max(3, Math.round(length / 0.35)), nx = Math.sin(rot), nz = Math.cos(rot), side = 0;
-    for (var i = 0; i <= n; i++) {
-      side += (r() - 0.5) * 0.12;
-      var off = 0.05 + 0.03 * Math.sin(i);
-      pts.push([x + nx * off + nz * side, y - i / n * length, z + nz * off - nx * side]);
-      if (i && r() < 0.8) {
-        var p = pts[i], w = 0.09 + r() * 0.10, a = (r() - 0.5) * 1.2, u = [Math.cos(a) * nz * w, Math.sin(a) * w, -Math.cos(a) * nx * w], t = 0.6 + r() * 0.5;
-        this.of("clay").quad([p, [p[0] + u[0] + nx * 0.04, p[1] + u[1] - w * 0.5, p[2] + u[2] + nz * 0.04], [p[0] + u[0] * 1.7, p[1] + u[1] * 1.6 - w, p[2] + u[2] * 1.7], [p[0] + u[0] * 0.6 + nx * 0.03, p[1] + u[1] - w * 1.3, p[2] + u[2] * 0.6 + nz * 0.03]],
-          [[0, 0], [0, 0], [0, 0], [0, 0]], [0.10 * t, 0.19 * t, 0.05 * t]);
-      }
-    }
-    this.of("clay").pole(pts, 0.013, 4, [0.13, 0.12, 0.06]);
-  };
-  /** Shrubs { matrix, tint } in one go. */
   function bushes(THREE, geometry, material, list) {
     var all = new THREE.InstancedMesh(geometry, material, list.length), c = new THREE.Color();
     list.forEach(function (b, i) { all.setMatrixAt(i, b.matrix); all.setColorAt(i, c.set(b.tint)); });

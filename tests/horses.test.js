@@ -79,8 +79,6 @@ test("somebody near the bank keeps a horse from drinking", () => {
 
 test("the herd model, coats and wiring are in place", () => {
   const models = read("assets/js/animal-models.js");
-  for (const coat of ["bay", "black", "chestnut", "grey", "white", "pinto", "palomino", "buckskin"])
-    assert.match(models, new RegExp(coat + ": \\{ body:"), coat);
   assert.match(models, /horse: \{/);
   assert.match(models, /trotPhase: \[0, 0\.5, 0\.5, 0\]/, "diagonal trot");
   const wildlife = read("assets/js/wildlife.js");

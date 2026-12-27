@@ -973,8 +973,8 @@ Three.js dependency and can be tested in Node.
   explains the fields; `tests/world.test.js` finds names that lead nowhere
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows
-- `assets/scenes/` — what stands in the caves, mines and the settlement of the miners, one
-  glTF file each; finds, obstacles, signs and paintings are objects with a property, see the README there
+- `assets/scenes/` — what stands in the caves, mines, temples, ruins, village, ships and
+  at the balloon, one glTF file each; finds, obstacles, signs and paintings are objects with a property, see the README there
 - `assets/js/place-scenes.js` — `PlaceScenes`: such a file as one mesh per material,
   with its obstacles, finds and paintings
 - `assets/js/model-packing.js` — `ModelPacking`: glTF files made small for the download
@@ -987,8 +987,8 @@ Three.js dependency and can be tested in Node.
   giant-tree scale), `Inventory`, `ToolBelt`, `TimeSystem`,
   `SurvivalSystem`, `GameState`, `SeededRandom`, `MathUtils`
 - `assets/js/mesh-tools.js` — `MeshTools`: what the model modules share.
-  Vertex arrays to `BufferGeometry`, merging coloured parts, distance
-  fields and turning such a field into a surface
+  Vertex arrays to `BufferGeometry`, merging coloured parts,
+  turning a distance field into a surface
 - `assets/js/terrain-model.js` — `TerrainModel` and `RiverSystem`:
   the plan of `data/world.js` scaled by `GameConfig`, cliff/plateau/gorge
   height field, trail ramps, height grid with triangle-exact grounding
@@ -1012,21 +1012,11 @@ Three.js dependency and can be tested in Node.
   saved games keep their numbers
 - `assets/js/mine-plan.js` — `MinePlan`: galleries and main line of the great mine
   as numbers, how a lorry rolls and what the pickaxe brings
-- `assets/js/mine-models.js` — `MineModels`: the lorry one rides and the pickaxe
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
-- `assets/js/stone-figures.js` — `StoneFigures`: statues of the people of the
-  sun, sculpted from distance fields
-- `assets/js/forest-relics.js` — `ForestRelics`: pillars, statues, carved stones
-  and altars scattered through the woods
-- `assets/js/shipwreck.js` — `Shipwreck`: the "Albatros" on its side against a
-  rock far out at sea, and what came ashore: a piece of the hull, mast and sail,
-  lifeboat, cargo and the camp of the survivors
 - `assets/js/balloon.js` — `Balloon`: the hot-air balloon "Aurora" caught in an
-  old oak, its swaying basket and the load below
+  old oak: lets the wind at the cloth and the basket of its scene file
 - `assets/js/temple-plan.js` — `TemplePlan`: halls, lava and fire bowls of the
   temple in the volcano as numbers, and the order that opens its gate
-- `assets/js/temple-models.js` — `TempleModels`: the stone face, the ruins of
-  its court and what stands in the halls below
 - `assets/js/fire-temple.js` — `FireTemple`: lava, sparks, the burning bowls
   and the gate
 - `assets/js/interiors.js` — `CaveField` (caves as distance fields: walls,
@@ -1036,17 +1026,14 @@ Three.js dependency and can be tested in Node.
   of them the player has taken
 - `assets/js/wildlife-rules.js` — `WildlifeRules`: how animals graze, wander,
   flee and circle, and where they live (domain, no DOM)
-- `assets/js/animal-models.js`, `wildlife.js` — bodies and bones of the animals;
-  streaming herds around the player and moving them
+- `assets/js/animal-models.js`, `wildlife.js` — the animals: gaits, coats and bones for the
+  bodies in `assets/models/animals`; streaming herds around the player and moving them
 - `assets/js/old-paths.js` — `OldPaths`: finds the old stone paths over
   walkable ground and decides which stones are left; no DOM, no Three.js
 - `assets/js/old-paths-model.js` — `OldPathsModel`: builds their stones piece
   by piece as the player comes near
-- `assets/js/site-models.js` — `SiteModels`: temple, fortress, village and
-  ship; each draws its pieces and registers what is solid from one set of
-  numbers
 - `assets/js/place-parts.js`, `places.js`, `cliff-model.js` — building parts
-  (hewn stone, timber, pottery, reliefs, paintings), the furnished places and
+  (materials, hewn stone, reliefs, paintings), the furnished places and
   the rock face of the cliff. The ground shader leaves cave mouths open
   (`uDoors` in `ground-cover.js`)
 - `assets/js/building-grid.js` — `BuildingGrid`: modular building without DOM
@@ -1061,9 +1048,8 @@ Three.js dependency and can be tested in Node.
   movement, camera, animals and shelter need no special case
 - `assets/js/save-repository.js` — `SaveGameRepository`: localStorage
   persistence under `insel-adventure-save-v1`, versioned with migration
-- `assets/js/player-model.js` — `PlayerModel`: the player character,
-  sculpted from distance fields at boot, skinned to a small skeleton and
-  textured procedurally, plus the hand tools
+- `assets/js/player-model.js` — `PlayerModel`: the player character from
+  `assets/models/figure`, the grain of skin, cloth and leather, and the hand tools
 - `assets/js/player-animation.js` — `PlayerAnimation`: movement (and turning on the spot, `footwork`) of the
   figure. Computes a pose per frame (gait by speed, jump, swimming, sitting,
   work movements), solves legs and working arms from where feet and hands
@@ -1155,9 +1141,12 @@ Three.js dependency and can be tested in Node.
   boot, sculpted rocks, and the bark, foliage and procedural PBR-style rock
   textures (mineral albedo/height plus moss/lichen/slope masks); cliffs and
   all built stone use the same triplanar rock shader, driven by an
-  island environment map baked in `game-app.js`
-- `assets/js/wreck-model.js` — `WreckModel`: the stranded boats, built plank
-  by plank, with mast, sail and flotsam
+  island environment map baked in `game-app.js`.
+  Trees blend per pixel between their near, mid and far models (`TREE_LOD_RANGES`), so no
+  tree switches at once
+- `assets/js/wreck-model.js` — `WreckModel`: where one bumps into the stranded
+  boats and stands in them (they are drawn from `assets/scenes/wreck1.glb`), and
+  the builder of beams and poles for what is still drawn by code
 - `assets/js/collision.js` — `CollisionGrid`: solid circles and capsules
   (rocks, trunks, every plank wall of the stranded boats) and soft bushes
   that slow the player down and only have a solid core. Stones, stumps and
@@ -1188,12 +1177,6 @@ Three.js dependency and can be tested in Node.
 - `assets/js/ground-cover.js` — `GroundCover`: the terrain surface (meadow,
   forest floor, sand, gravel), grass blades streamed around the player, and
   the reeds
-- `assets/js/undergrowth.js` — `Undergrowth`: flowers, ferns, seed grass,
-  broad-leaved plants, saplings, eelgrass, kelp, pondweed, bog and marsh plants,
-  the five mushroom varieties and fallen twigs as small vertex-colored
-  geometry; `meadow.js`
-  scatters them around the player. Trees blend per pixel between their near,
-  mid and far models (`TREE_LOD_RANGES`), so no tree switches at once
 - `assets/js/ledge-pull.js` — `LedgePull`: finds the edge of a ledge in front of
   somebody who jumps and moves the body over it, also for climbers who reach
   the edge of their wall (no DOM, no Three.js)
@@ -1273,8 +1256,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/rock-arches.js` — `RockArch`: natural arches in the mountains,
   among cliffs only, all open to walk through; one solid field is shared by mesh,
   collision, camera and the ground on top (domain, no DOM)
-- `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in
-  and by the sea; own random sequence, instanced in sectors
+- `assets/js/sea-rocks.js` — `SeaRocks`: places the rocks in and by the
+  sea (shapes in `assets/models/nature`); own random sequence, instanced in sectors
 - `assets/js/distant-islands.js` — `DistantIslands`: the horizon
   archipelago as merged vertex-coloured terrain (irregular coastlines,
   beach/cliff shores, foam ribbons, forest canopy masses, sea stacks)

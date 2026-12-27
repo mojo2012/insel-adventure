@@ -17,19 +17,19 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var MUSHROOMS = [
-    { type: "porcini", weight: 0.24 },
-    { type: "chanterelle", weight: 0.26 },
-    { type: "russula", weight: 0.22 },
-    { type: "parasol", weight: 0.15 },
-    { type: "flyAgaric", weight: 0.13 }
+    { type: "porcini", model: "porcini", weight: 0.24 },
+    { type: "chanterelle", model: "chanterelle", weight: 0.26 },
+    { type: "russula", model: "russula", weight: 0.22 },
+    { type: "parasol", model: "parasol", weight: 0.15 },
+    { type: "flyAgaric", model: "fly-agaric", weight: 0.13 }
   ];
   var FLOWERS = [
-    { type: "daisy", weight: 0.24 },
-    { type: "buttercup", weight: 0.22 },
-    { type: "poppy", weight: 0.16 },
-    { type: "cornflower", weight: 0.16 },
-    { type: "lavender", weight: 0.11 },
-    { type: "clover", weight: 0.11 }
+    { type: "daisy", model: "daisy-picked", weight: 0.24 },
+    { type: "buttercup", model: "buttercup-picked", weight: 0.22 },
+    { type: "poppy", model: "poppy-picked", weight: 0.16 },
+    { type: "cornflower", model: "cornflower-picked", weight: 0.16 },
+    { type: "lavender", model: "lavender-picked", weight: 0.11 },
+    { type: "clover", model: "clover-picked", weight: 0.11 }
   ];
 
   function create(THREE, opts) {
@@ -55,14 +55,14 @@
     var findsDirty = true;
     var lastCellKey = "";
 
-    /* One InstancedMesh per variety, using the undergrowth models. */
+    /* One InstancedMesh per variety, shapes from assets/models/plants. */
     var material = new THREE.MeshLambertMaterial({
       vertexColors: true, side: THREE.DoubleSide
     });
     var meshes = {};
     MUSHROOMS.concat(FLOWERS).forEach(function (entry) {
       var mesh = new THREE.InstancedMesh(
-        InselAdventure.Undergrowth.geometry(THREE, entry.type),
+        opts.models.shape("plants/" + entry.model),
         material, 90);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.receiveShadow = true;

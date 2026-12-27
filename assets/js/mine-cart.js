@@ -17,9 +17,7 @@
     } = game;
     var Plan = InselAdventure.MinePlan, line = Plan.main, SEAT = 0.52, WHEELS = 0.17, FIRST = 4.6;
     var mine = places.caves.filter(function (c) { return c.place.kind === "colliery"; })[0], cart = { s: Plan.START, v: 0 };
-    var toWorld = mine.field.toWorld.bind(mine.field), root = new THREE.Group(), body = new THREE.Group(), kit = places.kit(4711), riding = false, joint = 0, lean = 0;
-    InselAdventure.MineModels.lorry(kit, function (a, y, b) { return [a, y, b]; });
-    kit.finish(body);
+    var toWorld = mine.field.toWorld.bind(mine.field), root = new THREE.Group(), body = places.model("props/lorry"), riding = false, joint = 0, lean = 0;
     root.add(body);
     scene.add(root);
     /* A cell of the solid boxes is large; the lorry is taken out and put in again where it stops. */

@@ -9,7 +9,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, atmosphere, photoScans, nature, updateGroundTiles,
+      clamp, smooth, D, H, LAKES, vnoise, moisture, riverInfo, groundH, groundSlope, scene, phone, atmosphere, photoScans, nature, models, updateGroundTiles,
       treeTex, treeGeo
     } = game;
 
@@ -48,12 +48,14 @@
     })();
     /** Material of plants whose geometry lies on that sheet. */
     function sheetMaterial() {
+      /* Without the photographs plain, and as dark as they are. */
+      if (!leafSheet) return new THREE.MeshLambertMaterial({ color: new THREE.Color(0.3, 0.3, 0.3), vertexColors: true, side: THREE.DoubleSide });
       var material = new THREE.MeshLambertMaterial({ map: leafSheet, alphaTest: 0.42, alphaToCoverage: true, vertexColors: true, side: THREE.DoubleSide });
       return InselAdventure.NatureModels.foliage(material);
     }
     var PARTS = {};
     (function defineParts() {
-      var reedMat = leafSheet ? sheetMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), leafUv = leafSheet && InselAdventure.PhotoScans.leafUv;
+      var reedMat = sheetMaterial();
       var foamGeo = new THREE.CircleGeometry(1, 10);
       foamGeo.rotateX(-Math.PI / 2);
       var barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
@@ -106,7 +108,7 @@
         coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
         berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
         log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, vertexColors: true, color: 0xc7a87f }), cast: true, receive: true },
-        reed:     { geo: InselAdventure.GroundCover.reedGeometry(THREE, false, leafUv), material: reedMat, receive: true, far: { geo: InselAdventure.GroundCover.reedGeometry(THREE, true, leafUv), material: reedMat } },
+        reed:     { geo: models.shape("plants/reed"), material: reedMat, receive: true, far: { geo: models.shape("plants/reed-far"), material: reedMat } },
         foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
       };
       var fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });

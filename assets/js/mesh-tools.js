@@ -2,14 +2,14 @@
  * Insel Adventure - shared building blocks for procedural meshes.
  *
  * Everything the model modules have in common: putting vertex arrays into a
- * BufferGeometry, merging coloured parts, signed distance fields and turning
- * such a field into a surface. The modules only describe their shapes.
+ * BufferGeometry, merging coloured parts and turning a distance field
+ * into a surface. The modules only describe their shapes.
  */
 (function (global) {
   "use strict";
 
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
+  var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
   /* Numbers per vertex; everything not listed has three. */
   var ITEM_SIZE = { uv: 2, skinIndex: 4, skinWeight: 4, aDay: 1 };
@@ -55,32 +55,6 @@
       base += p.count;
     });
     return bufferGeometry(THREE, { position: pos, normal: nor, uv: uv, color: col }, idx);
-  }
-
-  /* ---------- Signed distance fields ---------- */
-  /** Smooth union / subtraction with blend radius k. */
-  function smin(a, b, k) {
-    var h = Math.max(k - Math.abs(a - b), 0) / k;
-    return Math.min(a, b) - h * h * k * 0.25;
-  }
-  function smax(a, b, k) { return -smin(-a, -b, k); }
-  function ellipsoid(x, y, z, cx, cy, cz, rx, ry, rz) {
-    x -= cx; y -= cy; z -= cz;
-    var k0 = Math.hypot(x / rx, y / ry, z / rz);
-    if (k0 < 1e-6) return -Math.min(rx, ry, rz);
-    return k0 * (k0 - 1) / Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
-  }
-  /** Capsule with linearly changing radius. */
-  function cone(x, y, z, ax, ay, az, bx, by, bz, ra, rb) {
-    var dx = bx - ax, dy = by - ay, dz = bz - az;
-    var t = clamp(((x - ax) * dx + (y - ay) * dy + (z - az) * dz) /
-      (dx * dx + dy * dy + dz * dz), 0, 1);
-    return Math.hypot(x - ax - dx * t, y - ay - dy * t, z - az - dz * t) - mix(ra, rb, t);
-  }
-  function box(x, y, z, cx, cy, cz, hx, hy, hz, r) {
-    var qx = Math.abs(x - cx) - hx + r, qy = Math.abs(y - cy) - hy + r, qz = Math.abs(z - cz) - hz + r;
-    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) +
-      Math.min(Math.max(qx, qy, qz), 0) - r;
   }
 
   /* ---------- Polygonisation ---------- */
@@ -151,7 +125,6 @@
   }
 
   InselAdventure.MeshTools = {
-    bufferGeometry: bufferGeometry, mergeParts: mergeParts, polygonise: polygonise,
-    fields: { smin: smin, smax: smax, ellipsoid: ellipsoid, cone: cone, box: box }
+    bufferGeometry: bufferGeometry, mergeParts: mergeParts, polygonise: polygonise
   };
 })(typeof window !== "undefined" ? window : globalThis);

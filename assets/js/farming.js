@@ -131,39 +131,8 @@
 
   var REACH = 90, STEP = 18;   // metres drawn, metres walked before it is redone
 
-  /** A clump of stalks one metre high, thin blades with bearded ears. */
-  function clumpGeometry(THREE) {
-    var pos = [], col = [], idx = [], normal = [];
-    function strip(points, color) {
-      points.forEach(function (p, i) {
-        var n = pos.length / 3, w = p[3], a = p[4];
-        pos.push(p[0] - Math.cos(a) * w, p[1], p[2] - Math.sin(a) * w, p[0] + Math.cos(a) * w, p[1], p[2] + Math.sin(a) * w);
-        for (var s = 0; s < 2; s++) { normal.push(0, 1, 0); col.push(color[0], color[1], color[2]); }
-        if (i) idx.push(n - 2, n - 1, n, n, n - 1, n + 1);
-      });
-    }
-    for (var k = 0; k < 11; k++) {
-      var a = hash(k, 1, 3) * 6.283, r = 0.05 + 0.21 * Math.sqrt(hash(k, 2, 3)), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      var tall = 0.80 + 0.22 * hash(k, 3, 3), lean = 0.10 * tall, dx = Math.cos(a) * lean, dz = Math.sin(a) * lean, turn = hash(k, 4, 3) * 3.14;
-      strip([[x, 0, z, 0.007, turn], [x + dx * 0.4, tall * 0.55, z + dz * 0.4, 0.006, turn], [x + dx, tall * 0.88, z + dz, 0.004, turn]], [0.78, 0.80, 0.55]);
-      /* Ear: two crossed diamonds, nodding outwards. */
-      for (var c = 0; c < 2; c++) {
-        var t = turn + c * 1.571;
-        strip([[x + dx, tall * 0.87, z + dz, 0.004, t], [x + dx * 1.15, tall * 0.91, z + dz * 1.15, 0.012, t],
-          [x + dx * 1.45, tall * 0.98, z + dz * 1.45, 0.010, t], [x + dx * 1.8, tall * 1.07, z + dz * 1.8, 0.001, t]], [1.10, 0.98, 0.72]);
-      }
-      if (k % 2) strip([[x, tall * 0.25, z, 0.004, turn], [x + dx * 1.6, tall * 0.52, z + dz * 1.6, 0.010, turn], [x + dx * 3, tall * 0.44, z + dz * 3, 0.001, turn]], [0.70, 0.84, 0.48]);
-    }
-    var geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
-    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    geo.setIndex(idx);
-    return geo;
-  }
-
   /**
-   * options: farm, heightAt(x, z), map (soil texture), soil (scan of soil, optional), wind(material).
+   * options: farm, models, heightAt(x, z), map (soil texture), soil (scan of soil, optional), wind(material).
    * Returns { group, update(x, z, now) }.
    */
   function create(THREE, options) {
@@ -174,7 +143,7 @@
       soil.material.color.setScalar(0.51 / options.soil.mean[1]);   // as light as the sand before
     }
     soil.receiveShadow = true; soil.frustumCulled = true; soil.visible = false;
-    var stalkGeo = clumpGeometry(THREE);
+    var stalkGeo = options.models.shape("plants/wheat");
     var stalkMat = options.wind(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     var crops = null, seen = "", dummy = new THREE.Object3D(), tint = new THREE.Color();
     var young = new THREE.Color(0x6f9c34), ripe = new THREE.Color(0xb8a268);

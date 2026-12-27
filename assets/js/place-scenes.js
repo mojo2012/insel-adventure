@@ -12,7 +12,11 @@
  *   sign      writing, by its key in the language files, width x height metres
  *   plant     a shrub of the game with that tint
  *   vein      ore of that kind (catalogs.js) for the pickaxe, in the wall behind
+ *   model     a model of assets/models stands here, like "props/barrel"; the mesh of the
+ *             object itself only shows it in the editor
+ *   ground    stands on the ground wherever the file is used: its height counts from there
  *   until     with all below it only there until that has happened (relics.js)
+ *   part      with all below it kept apart, for the code that moves it, under this name
  *
  * All else is to look at. A material with the property surface is drawn with that
  * material of the places, tinted to the colour in the file, and everything of one
@@ -27,10 +31,10 @@
   /** Triangles of one surface out of many meshes, as one mesh. */
   class Heap {
     constructor() { this.parts = []; this.corners = this.indices = 0; }
-    /** tint: rgb of these triangles as a share of the colour of the material. */
-    add(mesh, tint) {
+    /** tint: rgb of these triangles as a share of the colour of the material, times the paint of the corners. */
+    add(mesh, tint, world) {
       var g = mesh.geometry, corners = g.attributes.position.count;
-      this.parts.push({ mesh: mesh, tint: tint });
+      this.parts.push({ mesh: mesh, tint: tint, world: world });
       this.corners += corners;
       this.indices += g.index ? g.index.count : corners;
     }
@@ -39,7 +43,7 @@
       var pos = new Float32Array(this.corners * 3), nor = new Float32Array(this.corners * 3), col = new Float32Array(this.corners * 3), uv = new Float32Array(this.corners * 2);
       var idx = this.corners > 65535 ? new Uint32Array(this.indices) : new Uint16Array(this.indices), used = 0, next = 0, normals = new THREE.Matrix3();
       this.parts.forEach(function (part) {
-        var world = part.mesh.matrixWorld, g = part.mesh.geometry, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, order = g.index;
+        var world = part.world, g = part.mesh.geometry, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, paint = g.attributes.color, order = g.index;
         var m = world.elements, n = normals.getNormalMatrix(world).elements, flip = world.determinant() < 0, count = (order || at).count, taken = new Int32Array(at.count).fill(-1);
         for (var i = 0; i < count; i++) {
           /* A mirrored object has its corners the other way round. */
@@ -51,6 +55,7 @@
             var nx = n[0] * a + n[3] * b + n[6] * c, ny = n[1] * a + n[4] * b + n[7] * c, nz = n[2] * a + n[5] * b + n[8] * c, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
             nor[o] = nx /= l; nor[o + 1] = ny /= l; nor[o + 2] = nz /= l;
             col[o] = part.tint[0]; col[o + 1] = part.tint[1]; col[o + 2] = part.tint[2];
+            if (paint) { col[o] *= paint.getX(j); col[o + 1] *= paint.getY(j); col[o + 2] *= paint.getZ(j); }
             if (own) { uv[q] = own.getX(j); uv[q + 1] = own.getY(j); }
             else if (Math.abs(ny) > 0.7) { uv[q] = px / 2; uv[q + 1] = pz / 2; }
             else { uv[q] = (Math.abs(nx) > Math.abs(nz) ? pz : px) / 2; uv[q + 1] = py / 2; }
@@ -64,23 +69,33 @@
     }
   }
 
-  /** Things that are there together: { group, obstacles [x, z, radius] }, drawn in one mesh for every surface. */
+  /**
+   * Things that are there together: { group, obstacles [x, z, radius], solids, signs },
+   * drawn in one mesh for every surface. frame: matrix of what moves as a whole; all in
+   * it counts from there, and the group stands in its place.
+   */
   class Stock {
-    constructor(THREE, mats) { this.THREE = THREE; this.mats = mats; this.group = new THREE.Group(); this.obstacles = []; this.heaps = {}; }
-    add(mesh) {
+    constructor(THREE, mats, frame) {
+      this.THREE = THREE; this.mats = mats; this.group = new THREE.Group(); this.obstacles = []; this.solids = []; this.signs = []; this.heaps = {};
+      this.inner = frame ? frame.clone().invert() : null;
+      if (frame) frame.decompose(this.group.position, this.group.quaternion, this.group.scale);
+    }
+    /** world: where it stands. */
+    add(mesh, world) {
+      if (this.inner) world = new this.THREE.Matrix4().multiplyMatrices(this.inner, world);
       var THREE = this.THREE, surface = mesh.material.userData.surface, like = this.mats[surface];
       if (!like) {
         var own = new THREE.Mesh(mesh.geometry, mesh.material);
-        mesh.matrixWorld.decompose(own.position, own.quaternion, own.scale);
+        world.decompose(own.position, own.quaternion, own.scale);
         this.group.add(own);
         return;
       }
       var c = mesh.material.color, base = like.color;
-      (this.heaps[surface] = this.heaps[surface] || new Heap()).add(mesh, [c.r / base.r, c.g / base.g, c.b / base.b]);
+      (this.heaps[surface] = this.heaps[surface] || new Heap()).add(mesh, [c.r / base.r, c.g / base.g, c.b / base.b], world);
     }
     finish() {
       Object.keys(this.heaps).forEach(function (surface) { this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface])); }, this);
-      return { group: this.group, obstacles: this.obstacles };
+      return { group: this.group, obstacles: this.obstacles, solids: this.solids, signs: this.signs };
     }
   }
 
@@ -88,10 +103,10 @@
    * A mesh as one of the boxes one bumps into and stands on (SolidBoxes): { x, z, hx,
    * hz, rot, y0, y1, y2 }. Its top may slope from the back (-z) down or up to the front.
    */
-  function boxOf(THREE, mesh, rot) {
+  function boxOf(THREE, mesh, world, rot) {
     var c = Math.cos(rot), s = Math.sin(rot), at = mesh.geometry.attributes.position, v = new THREE.Vector3(), corners = [], box = new THREE.Box3();
     for (var i = 0; i < at.count; i++) {
-      v.fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld);
+      v.fromBufferAttribute(at, i).applyMatrix4(world);
       corners.push(new THREE.Vector3(v.x * c - v.z * s, v.y, v.x * s + v.z * c));
     }
     box.setFromPoints(corners);
@@ -104,38 +119,57 @@
    * What the file of a place holds: { group, obstacles [x, z, radius],
    * finds { id: { x, y, z, rot } }, paintings { picture, at, rot, width, height },
    * veins { ore, x, y, z, nx, nz }, solids (see boxOf), signs { phrase, at, turn, width,
-   * height, dark }, plants { kind, matrix, tint }, until { event: { group, obstacles, x, y, z } } }.
-   * mats: materials of the places by the name of their surface.
+   * height, dark }, plants { kind, matrix, tint }, until { event: { group, obstacles, solids, signs,
+   * x, y, z } }, parts { name: the same } }.
+   * mats: materials of the places by the name of their surface. models: ModelStore, for
+   * files that refer to models. ground(x, z): height of the ground, for files that stand
+   * in more than one place.
    */
-  function read(THREE, root, mats) {
-    var all = new Stock(THREE, mats), finds = {}, paintings = [], veins = [], solids = [], signs = [], plants = [], until = {};
+  function read(THREE, root, mats, models, ground) {
+    var all = new Stock(THREE, mats), finds = {}, paintings = [], veins = [], plants = [], until = {}, parts = {};
     var at = new THREE.Vector3(), out = new THREE.Vector3();
-    function visit(o, stock) {
-      var given = o.userData;
-      at.setFromMatrixPosition(o.matrixWorld);
-      out.setFromMatrixColumn(o.matrixWorld, 2);
+    /* lift: how much higher the ground is here than in the file. */
+    function visit(o, stock, lift) {
+      var given = o.userData, world = o.matrixWorld;
+      if (given.ground && ground) lift = ground(world.elements[12], world.elements[14]);
+      if (lift) world = new THREE.Matrix4().makeTranslation(0, lift, 0).multiply(world);
+      at.setFromMatrixPosition(world);
+      out.setFromMatrixColumn(world, 2);
       var rot = Math.atan2(out.x, out.z);
       if (given.until) {
         stock = new Stock(THREE, mats);
         until[given.until] = { stock: stock, x: at.x, y: at.y, z: at.z };
       }
+      if (given.part) {
+        stock = new Stock(THREE, mats, world);
+        parts[given.part] = { stock: stock, x: at.x, y: at.y, z: at.z };
+      }
       if (given.radius) stock.obstacles.push([at.x, at.z, given.radius]);
       if (given.find) finds[given.find] = { x: at.x, y: at.y, z: at.z, rot: rot };
       if (given.picture) paintings.push({ picture: given.picture, at: at.toArray(), rot: rot, width: given.width, height: given.height });
       if (given.vein) veins.push({ ore: given.vein, x: at.x, y: at.y, z: at.z, nx: Math.sin(rot), nz: Math.cos(rot) });
-      if (given.sign) signs.push({ phrase: given.sign, at: at.toArray(), turn: o.getWorldQuaternion(new THREE.Quaternion()), width: given.width, height: given.height, dark: !!given.dark });
-      if (given.plant) plants.push({ kind: given.plant, matrix: o.matrixWorld.clone(), tint: given.tint || "#ffffff" });
-      if (given.solid) solids.push(boxOf(THREE, o, rot));
-      else if (o.isMesh) stock.add(o);
-      o.children.forEach(function (child) { visit(child, stock); });
+      if (given.sign) {
+        var stand = stock.inner ? new THREE.Matrix4().multiplyMatrices(stock.inner, world) : world, place = new THREE.Vector3(), turn = new THREE.Quaternion();
+        stand.decompose(place, turn, new THREE.Vector3());
+        stock.signs.push({ phrase: given.sign, at: place.toArray(), turn: turn, width: given.width, height: given.height, dark: !!given.dark });
+      }
+      if (given.plant) plants.push({ kind: given.plant, matrix: world.clone(), tint: given.tint || "#ffffff" });
+      if (given.model) models.file(given.model).traverse(function (part) {
+        if (part.isMesh) stock.add(part, new THREE.Matrix4().multiplyMatrices(world, part.matrixWorld));
+      });
+      if (given.solid) stock.solids.push(boxOf(THREE, o, world, rot));
+      else if (o.isMesh && !given.model) stock.add(o, world);
+      o.children.forEach(function (child) { visit(child, stock, lift); });
     }
     root.updateMatrixWorld(true);
-    visit(root, all);
-    Object.keys(until).forEach(function (event) {
-      var u = until[event];
-      until[event] = Object.assign(u.stock.finish(), { x: u.x, y: u.y, z: u.z });
+    visit(root, all, 0);
+    [until, parts].forEach(function (set) {
+      Object.keys(set).forEach(function (name) {
+        var u = set[name];
+        set[name] = Object.assign(u.stock.finish(), { x: u.x, y: u.y, z: u.z });
+      });
     });
-    return Object.assign(all.finish(), { finds: finds, paintings: paintings, veins: veins, solids: solids, signs: signs, plants: plants, until: until });
+    return Object.assign(all.finish(), { finds: finds, paintings: paintings, veins: veins, plants: plants, until: until, parts: parts });
   }
 
   InselAdventure.PlaceScenes = { read: read };

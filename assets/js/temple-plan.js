@@ -2,8 +2,8 @@
  * Insel Adventure - the temple of fire on the volcano as plain numbers.
  *
  * Where the halls under the mountain, the lava and the three fire bowls are,
- * and in which order the bowls have to be lit. Interiors, the models
- * (temple-models.js) and the play (fire-temple.js) read it from here. Metres
+ * and in which order the bowls have to be lit. Interiors
+ * and the play (fire-temple.js) read it from here. Metres
  * in the frame of the place: x to the side, z out of the mountain, the mouth
  * at z = 0. No DOM, no Three.js.
  */

@@ -19,9 +19,6 @@
   var CAVES = ["", "crack", "tomb", "pool"];   // plan by index of the hidden caves
 
 
-  /* What stands in a cave without a scene file. */
-  var FURNISH = { firetemple: InselAdventure.TempleModels.furnish };
-
   /* ---------- The whole ---------- */
   /**
    * o: { terrain, scenes (files of assets/scenes by place), models (ModelStore), nature, sandMap, mossTop, quality, ground(x, z),
@@ -63,9 +60,9 @@
       root.updateMatrixWorld(true);
       root.visible = false;
       group.add(root);
-      var scene = o.scenes[place.id] ? InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats) : null;
-      if (scene) field.obstacles = scene.obstacles;
-      caves.push({ place: place, field: field, root: root, scene: scene, seed: 9000 + caves.length * 31, built: false });
+      var scene = InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats, o.models);
+      field.obstacles = scene.obstacles;
+      caves.push({ place: place, field: field, root: root, scene: scene, built: false });
       field.openings().forEach(function (o) {
         var inner = field.toWorld(o.from[0], o.from[1]), outer = field.toWorld(o.to[0], o.to[1]);
         doors.push([inner.x, inner.z, outer.x, outer.z, place.h + o.sill, o.r0, o.r1, o.flare]);
@@ -77,13 +74,10 @@
       var geometry = Parts.caveGeometry(THREE, cave.field, (low ? 0.6 : 0.36) * (cave.field.plan.large ? 1.25 : 1)), mesh = new THREE.Mesh(geometry, rock());
       mesh.castShadow = mesh.receiveShadow = true;
       cave.root.add(mesh);
-      var inside = cave.inside = new THREE.Group(), kit = new Parts.Kit(THREE, mats, cave.seed), f = function (x, z) { return cave.field.floorLocal(x, z); };
-      if (cave.scene) {
-        inside.add(cave.scene.group);
-        cave.scene.paintings.forEach(function (p) { inside.add(Parts.decal(THREE, geometry, p.at, p.rot, p.width, p.height, Parts.paintingMaterial(THREE, p.picture))); });
-      } else FURNISH[cave.field.planName](kit, f, cave.field);
+      var inside = cave.inside = new THREE.Group(), scene = cave.scene;
+      inside.add(scene.group);
+      scene.paintings.forEach(function (p) { inside.add(Parts.decal(THREE, geometry, p.at, p.rot, p.width, p.height, Parts.paintingMaterial(THREE, p.picture))); });
       if (cave.place.kind === "colliery") works = worksOf(cave);
-      kit.finish(inside);
       inside.traverse(function (m) { m.castShadow = false; });
       var pool = cave.field.plan.pool;
       if (pool) {
@@ -94,7 +88,7 @@
         cave.pool = { x: cave.field.toWorld(pool[1], pool[0]).x, z: cave.field.toWorld(pool[1], pool[0]).z, r: pool[3] };
       }
       cave.root.add(inside);
-      if (cave.place.kind === "firetemple") fires = InselAdventure.FireTemple.create(THREE, { cave: cave, log: log, reducedMotion: o.reducedMotion, kit: function (seed) { return new Parts.Kit(THREE, mats, seed); } });
+      if (cave.place.kind === "firetemple") fires = InselAdventure.FireTemple.create(THREE, { cave: cave, log: log, reducedMotion: o.reducedMotion });
     }
 
     /* Veins and the fall of rock in the great mine: both are work for the pickaxe. */
@@ -119,57 +113,62 @@
       var map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
       return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: map, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
     }
-    /** What stands at a site with a scene file. */
+    function writeSigns(list, group) {
+      list.forEach(function (s) {
+        var sign = signMesh(phrase(s.phrase), s.width, s.height, s.dark);
+        sign.position.fromArray(s.at); sign.quaternion.copy(s.turn); group.add(sign);
+      });
+    }
+    /** What stands at a site, from its file. */
     function furnishSite(site) {
       var scene = site.scene, root = site.root;
       scene.group.traverse(function (m) { m.castShadow = m.receiveShadow = true; });
       root.add(scene.group);
-      scene.solids.forEach(function (b) { site.solid(b.x, b.z, b.hx, b.hz, b.rot, b.y0, b.y1, b.y2); });
-      scene.signs.forEach(function (s) {
-        var sign = signMesh(phrase(s.phrase), s.width, s.height, s.dark);
-        sign.position.fromArray(s.at); sign.quaternion.copy(s.turn); root.add(sign);
-      });
+      scene.solids.forEach(site.solid);
+      writeSigns(scene.signs, root);
       if (scene.plants.length) root.add(Parts.bushes(THREE, o.nature.geo.shrub, mats.leaf, scene.plants));
     }
 
     /* Temple, fortress, village, ship and the settlement of the miners. */
     var sites = [], gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
     terrain.places.list.forEach(function (place, n) {
-      var model = o.scenes[place.id] ? furnishSite : InselAdventure.SiteModels[place.kind];
-      if (!model || /cave|mine|colliery/i.test(place.kind)) return;
-      /* Village and ship count heights from the sea, the others from their ground. */
+      if (/cave|mine|colliery|firetemple/i.test(place.kind)) return;
+      /* Village and ships count heights from the sea, the others from their ground. */
       var base = /temple|fortress|settlement|firesite|relic|balloon/.test(place.kind) ? place.h : 0, root = new THREE.Group();
       function world(x, z) { return { x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz }; }
+      function groundAt(x, z) { var p = world(x, z); return o.ground(p.x, p.z) - base; }
       root.position.set(place.x, base, place.z);
       root.rotation.y = place.rot;
       var site = {
-        scene: model === furnishSite ? InselAdventure.PlaceScenes.read(THREE, o.scenes[place.id], mats) : null,
-        place: place, base: base, root: root, world: world, low: low, THREE: THREE, tree: o.tree, silk: mats.silk, newKit: function (seed) { return new Parts.Kit(THREE, mats, seed); }, kit: new Parts.Kit(THREE, mats, 300 + n * 17),
-        ground: function (x, z) { var p = world(x, z); return o.ground(p.x, p.z) - base; },
-        solid: function (x, z, hx, hz, rot, y0, y1, y2) { var p = world(x, z); return boxes.add({ x: p.x, z: p.z, hx: hx, hz: hz, rot: place.rot + rot, y0: base + y0, y1: base + y1, y2: y2 == null ? null : base + y2 }); },
-        gate: function (x, z, y, draw) {
-          var kit = new Parts.Kit(THREE, mats, 88), mesh = new THREE.Group(), p = world(x, z);
-          draw(kit); kit.finish(mesh); mesh.position.set(x, y, z); root.add(mesh);
-          gate = { mesh: mesh, y: y, x: p.x, z: p.z, at: base + y, box: site.solid(x, z, 0.98, 0.22, 0, y - 0.2, y + 2.5), open: 0 };
-        }
+        /* What the people of the sun left in the woods is of a few forms only, each a file. */
+        scene: InselAdventure.PlaceScenes.read(THREE, o.scenes[place.kind === "relic" ? "relic-" + place.form : place.id], mats, o.models, groundAt),
+        place: place, base: base, root: root, world: world, low: low, THREE: THREE, tree: o.tree, ground: groundAt,
+        solid: function (b) { var p = world(b.x, b.z); return boxes.add({ x: p.x, z: p.z, hx: b.hx, hz: b.hz, rot: place.rot + b.rot, y0: base + b.y0, y1: base + b.y1, y2: b.y2 == null ? null : base + b.y2 }); }
       };
-      model(site);
-      site.kit.finish(root, o.nature.geo.shrub);
-      (site.signs || (site.sign ? [{ text: "MORGENSTERN", at: site.sign.at, rot: site.sign.rot, roll: site.sign.roll, w: 3.6, h: 0.45 }] : [])).forEach(function (board) {
-        var sign = signMesh(board.text, board.w, board.h, board.dark);
-        sign.position.fromArray(board.at); sign.rotation.set(0, board.rot, -(board.roll || 0), "YXZ"); (board.on || root).add(sign);
-      });
+      furnishSite(site);
+      var shut = site.scene.until[RelicLog.GATE];
+      if (shut) {
+        var before = world(shut.x, shut.z);
+        shut.group.traverse(function (m) { m.castShadow = m.receiveShadow = true; });
+        root.add(shut.group);
+        gate = { mesh: shut.group, x: before.x, z: before.z, at: base + shut.y, box: site.solid(shut.solids[0]), open: 0 };
+      }
+      if (place.kind === "balloon") {
+        InselAdventure.Balloon.hang(site);
+        writeSigns(site.scene.parts.basket.signs, site.scene.parts.basket.group);
+      }
       group.add(root);
       sites.push(site);
     });
 
-    var findMeshes = {};
-    function findMesh(name) {
-      if (!findMeshes[name]) {
-        findMeshes[name] = InselAdventure.PlaceScenes.read(THREE, o.models.file("finds/" + name), mats).group;
-        findMeshes[name].traverse(function (m) { m.castShadow = m.receiveShadow = true; });
+    var made = {};
+    /** A model with the materials of the places, one mesh for every surface. */
+    function model(name) {
+      if (!made[name]) {
+        made[name] = InselAdventure.PlaceScenes.read(THREE, o.models.file(name), mats).group;
+        made[name].traverse(function (m) { m.castShadow = m.receiveShadow = true; });
       }
-      return findMeshes[name].clone();
+      return made[name].clone();
     }
     /* Finds: small models that vanish when they are taken. */
     RelicLog.all().forEach(function (relic) {
@@ -179,10 +178,10 @@
       if (site) cave = { scene: site.scene, place: { h: site.base, rot: site.place.rot }, field: { toWorld: site.world, floorLocal: site.ground } };
       /* Where the file of the place has it, else where the list of finds says. */
       var drawn = cave.scene && cave.scene.finds[relic.id];
-      var at = drawn ? [drawn.x, drawn.y, drawn.z] : relic.spot ? site.spots[relic.spot] : relic.ship ? site.frame(relic.ship) : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 && !relic.floor ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
+      var at = drawn ? [drawn.x, drawn.y, drawn.z] : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
       var find = { relic: relic, x: world.x, y: cave.place.h + y, z: world.z, mesh: null };
       if (relic.model) {
-        find.mesh = findMesh(relic.model);
+        find.mesh = model("finds/" + relic.model);
         find.mesh.position.set(find.x, find.y, find.z);
         find.mesh.rotation.y = cave.place.rot + (drawn ? drawn.rot : 0);
         find.mesh.visible = false;
@@ -218,7 +217,7 @@
       /** Sights that came later; saved games know the others by their number. */
       lateSights: sights.filter(function (s) { return s.late; }),
       /** An empty kit for models out of the materials of the places. */
-      kit: function (seed) { return new Parts.Kit(THREE, mats, seed); },
+      model: model,
       /**
        * Vein or fall of rock in front of somebody underground: { x, y, z, nx,
        * nz, ore or fall }; null when there is nothing for a pickaxe.
@@ -358,7 +357,7 @@
           var wide = log.has(RelicLog.GATE) ? 1 : 0;
           if (gate.open !== wide) {
             gate.open = clamp(gate.open + (wide ? (dt || 0) / 4 : -1), 0, 1);
-            gate.mesh.position.y = gate.y - 2.44 * gate.open;
+            gate.mesh.position.y = -2.44 * gate.open;
             gate.box.off = gate.open > 0.7;
           }
         }

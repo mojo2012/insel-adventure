@@ -7,6 +7,7 @@ require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const { RelicLog } = require("../assets/js/relics.js");
 
+const { finds } = require("./scene-file.js");
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 const [ship] = terrain.places.find("capsized"), ashore = terrain.places.find("flotsam");
 const out = (x, z) => Math.hypot(x, z) - terrain.coastRadius(Math.atan2(z, x));
@@ -39,7 +40,7 @@ test("finds and supplies of the ship are on ground kept free for them", () => {
   const all = RelicLog.all().filter(f => /^flotsam/.test(f.place));
   assert.ok(all.filter(f => f.loot).length >= 5);
   for (const f of all) {
-    const p = ashore.find(q => q.id === f.place), q = world(p, f.at[0], f.at[f.at.length - 1]);
+    const at = finds(f.place)[f.id], p = ashore.find(q => q.id === f.place), q = world(p, at[0], at[2]);
     assert.ok(terrain.places.late(q.x, q.z, 0), f.id);
     assert.equal(terrain.places.reserved(q.x, q.z, 0), false, "taken only after planting");
   }
