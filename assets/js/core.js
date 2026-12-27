@@ -681,7 +681,7 @@
       state.thirst = clamp(state.thirst - dt * thirstRate * SurvivalSystem.NEED, 0, 100);
 
       if (state.resting) {
-        var rest = state.restingOn === "bed" || state.restingOn === "mat" ? resting.soft : resting;
+        var rest = InselAdventure.Abilities.SleepingPlace.of(state.restingOn) ? resting.soft : resting;
         var restRate = rest.stamina * (state.thirst < resting.thirsty.below ? resting.thirsty.times : 1);
         state.stamina = clamp(state.stamina + dt * restRate, 0, 100);
         if (state.hunger > resting.fed && state.thirst > resting.fed && !state.cold) {
@@ -809,15 +809,15 @@
     }
 
     /**
-     * Advance the sleeper to the plan's wake time. spotKind is mat, bed,
-     * hut or house; context says whether a fire or shelter keeps the
+     * Advance the sleeper to the plan's wake time. spotKind is hut, house
+     * or a kind of thing with a SleepingPlace; context says whether a fire or shelter keeps the
      * night cold away. Returns what changed, or null for a dead sleeper.
      */
     static apply(state, plan, spotKind, context) {
       if (!plan || state.health <= 0) return null;
       context = context || {};
       var clamp = MathUtils.clamp;
-      var sleep = NEEDS.sleep, least = sleep.least, rates = sleep.on[spotKind] || sleep.on.hut;
+      var sleep = NEEDS.sleep, least = sleep.least, rates = InselAdventure.Abilities.SleepingPlace.of(spotKind) || sleep.on[spotKind] || sleep.on.hut;
       var start = TimeSystem.absoluteHours(state);
       var coldHours = context.sheltered || context.nearFire
         ? 0 : SleepRules.coldNightHours(start, plan.hours);

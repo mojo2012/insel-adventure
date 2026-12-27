@@ -10,30 +10,27 @@
 
   function create(game) {
     var {
-      seaLife, forage, S, places, parts, sameLevel, home, ICONS, crafting, toast, refreshHUD, isNight, setTorch, angling, absHours, takeMatChoice,
+      seaLife, forage, S, places, parts, sameLevel, home, ICONS, crafting, toast, refreshHUD, isNight, setTorch, angling, absHours,
       regrowCheck, pits, menus, winGame
     } = game;
+    var SleepingPlace = InselAdventure.Abilities.SleepingPlace;
     var $ = function (id) { return document.getElementById(id); };
 
 
     /* ================= Sleeping ================= */
     function nearestSleepSpot() {
-      var i, d;
-      for (i = 0; i < game.mats.length; i++) {
-        d = Math.hypot(game.mats[i].x - S.px, game.mats[i].z - S.pz);
-        if (d < 2.9 && sameLevel(game.mats[i])) return { kind: "mat", place: "mat", x: game.mats[i].x, z: game.mats[i].z, ref: game.mats[i] };
-      }
-      for (i = 0; i < game.beds.length; i++) {
-        d = Math.hypot(game.beds[i].x - S.px, game.beds[i].z - S.pz);
-        if (d < 3.4 && sameLevel(game.beds[i])) return { kind: "bed", place: "bed", x: game.beds[i].x, z: game.beds[i].z, ref: game.beds[i] };
-      }
-      for (i = 0; i < game.huts.length; i++) {
+      var nearest = null, away = Infinity;
+      game.entities.with(SleepingPlace).forEach(function (/** @type {any} */ e) {
+        var d = Math.hypot(e.x - S.px, e.z - S.pz);
+        if (d < away && d < e.get(SleepingPlace).settings.reach && sameLevel(e)) { nearest = { kind: e.kind, x: e.x, z: e.z, ref: e }; away = d; }
+      });
+      if (nearest) return nearest;
+      for (var i = 0; i < game.huts.length; i++) {
         var h = game.huts[i];
         if (home.hutInside(h, S.px, S.pz, 0.6) ||
             Math.hypot(h.x - S.px, h.z - S.pz) < Math.max(h.w, h.d) * 0.72) {
           return {
             kind: h.kind,
-            place: h.kind === "house" ? "house" : "hut",
             x: h.x, z: h.z, ref: h
           };
         }
@@ -58,7 +55,7 @@
           S.swimming || S.diving || angling.fishing.phase !== "idle" && angling.fishing.phase) return;
       menus.openChoiceMenu(spot, function (wrap) {
         $("pitTitle").textContent = phrase("sleeping.howLongWouldLike");
-        $("pitSub").textContent = InselAdventure.sentences(phrase("sleeping.where." + spot.place), phrase("sleeping.dayDaySeasonClock", { day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: formatClock(S.hour) }));
+        $("pitSub").textContent = InselAdventure.sentences(InselAdventure.Catalogs.buildings[spot.kind].sleeping, phrase("sleeping.dayDaySeasonClock", { day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: formatClock(S.hour) }));
         InselAdventure.SleepRules.plans(S).forEach(function (plan) {
           wrap.appendChild(menus.menuChoiceButton({
             icon: ICONS[spot.kind] || ICONS.bed,
@@ -68,7 +65,7 @@
             run: function () { sleepAt(spot, plan); }
           }));
         });
-        if (spot.kind === "mat" && spot.ref) wrap.appendChild(menus.menuChoiceButton(takeMatChoice(spot.ref)));
+        if (spot.ref && spot.ref.actions) spot.ref.actions().forEach(function (/** @type {any} */ choice) { wrap.appendChild(menus.menuChoiceButton(choice)); });
         wrap.appendChild(menus.menuChoiceButton({
           icon: "",
           title: phrase("sleeping.cancel"),

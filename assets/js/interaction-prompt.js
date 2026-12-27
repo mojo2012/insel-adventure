@@ -292,7 +292,7 @@
       } else if (S.nearSleep) {
         act = { kind: "sleep", spot: S.nearSleep,
           label: phrase("prompt.sleep"),
-          prompt: phrase("sleeping.prompt." + S.nearSleep.place),
+          prompt: InselAdventure.Catalogs.buildings[S.nearSleep.kind].prompt,
           x: S.nearSleep.x, z: S.nearSleep.z, markerScale: 2.2 };
       } else if (parts.aimed) {
         act = { kind: "part", hit: parts.aimed, label: phrase("prompt.buildingPart"),

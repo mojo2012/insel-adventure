@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - chopping, sawing, bark, regrowth and the sleeping mat.
+ * Insel Adventure - chopping, sawing, bark and regrowth.
  */
 (function (global) {
   "use strict";
@@ -10,53 +10,11 @@
 
   function create(THREE, game) {
     var {
-      clamp, groundH, palmHabitatAt, scene, tire, isBirch, forestStreamer, treeRegistry, reedBeds, nodes, setNodeScale, palmTrees, S, home, tone,
-      noiseBurst, sfx, ICONS, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, showNuts, apples, floorSpot, spotValid,
+      clamp, groundH, palmHabitatAt, scene, tire, isBirch, forestStreamer, treeRegistry, reedBeds, nodes, setNodeScale, palmTrees, S, tone,
+      noiseBurst, sfx, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, showNuts, apples,
       beginAction, absHours, chipBurst, felling, showReeds, regrowTallGrass, models
     } = game;
 
-    function clearForMat(spot) {
-      felling.clearFelledTrees(spot.x, spot.z, InselAdventure.Catalogs.buildings.mat.radius + 0.4);
-      forestStreamer.addExclusion(spot.x, spot.z, 3.0);
-    }
-    /** Unroll a mat from the inventory right in front of the player. */
-    function layMat() {
-      if (S.mode !== "playing" || S.sleeping || game.climbing.climb || S.skid || S.swimming || !(S.inv.sleepMat > 0)) return;
-      var spot = floorSpot("mat") || { x: S.px + Math.sin(S.face) * 2.1, z: S.pz + Math.cos(S.face) * 2.1 };
-      if (!spotValid(spot, "mat")) {
-        toast(phrase("treeWork.noRoomMatFind"));
-        sfx.denied();
-        return;
-      }
-      game.resting.endResting();
-      S.inv.sleepMat--;
-      clearForMat(spot);
-      home.buildMat(spot.x, spot.z, spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z), spot.y);
-      sfx.build();
-      toast(phrase("treeWork.matRolledOutCan"));
-      refreshHUD();
-      game.saving.saveGame("action");
-    }
-    /** Roll a mat up again and carry it along. */
-    function takeMat(m) {
-      if (game.mats.indexOf(m) < 0 || S.sleeping) return;
-      beginAction("pick", { x: m.x, z: m.z, r: 0.35 }, function () {
-        var at = game.mats.indexOf(m);
-        if (at < 0) return;
-        game.mats.splice(at, 1);
-        scene.remove(m.group);
-        m.group.geometry.dispose();
-        S.inv.sleepMat = (S.inv.sleepMat || 0) + 1;
-        bumpChip("sleepMat");
-        sfx.pickup();
-        toast(phrase("treeWork.matRolledUpPacked"));
-        refreshHUD();
-        game.saving.saveGame("action");
-      });
-    }
-    function takeMatChoice(m) {
-      return { icon: ICONS.sleepMat, title: phrase("treeWork.rollUpMat"), desc: phrase("treeWork.putsMatInventoryCan"), enabled: true, run: function () { takeMat(m); } };
-    }
     /** Cut one strip of bark from a living birch with the knife. */
     function cutBark(tree) {
       if (!tree || tree.felled || !isBirch(tree)) return;
@@ -260,7 +218,7 @@
     }
 
     return {
-      layMat, takeMatChoice, cutBark, isGiantTree, giantReject, chopTree, chopSpot, regrowCheck
+      cutBark, isGiantTree, giantReject, chopTree, chopSpot, regrowCheck
     };
   }
 

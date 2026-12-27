@@ -502,11 +502,8 @@
       game.campfires.forEach(function (f) {
         list.push({ kind: "building", x: f.x, z: f.z, r: 1.6 });
       });
-      game.mats.forEach(function (m) {
-        list.push({ kind: "building", x: m.x, z: m.z, r: 1.3 });
-      });
-      game.beds.forEach(function (b) {
-        list.push({ kind: "building", x: b.x, z: b.z, r: 1.5 });
+      game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) {
+        list.push({ kind: "building", x: e.x, z: e.z, r: e.get(InselAdventure.Abilities.Placement).settings.pit });
       });
       game.cabinets.forEach(function (c) {
         list.push({ kind: "building", x: c.x, z: c.z, r: 1.28 });

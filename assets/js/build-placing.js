@@ -34,24 +34,24 @@
           var lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
           if (!there || there.base !== deck.base || !places.boxes.open(x, deck.y + 0.3, z, 0.02) || !places.boxes.open(x, deck.y + 1.2, z, 0.02)) return false;
         }
-        return !game.pits.anyNear(game.mats.concat(game.beds, game.cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, floor.room);
+        return !game.pits.anyNear(game.entities.all().concat(game.cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, floor.room);
       }
       for (var d = 2.2; d >= floor.nearest; d -= 0.2) {
         spot = { x: S.px + Math.sin(S.face) * d, z: S.pz + Math.cos(S.face) * d, y: deck.y, rot: rot };
         spot.free = fits(spot);
-        var place = floor.freeSide ? withFreeSide(spot, fits) : spot.free && spot;
+        var place = floor.freeSide ? withFreeSide(spot, fits, key) : spot.free && spot;
         if (place) return place;
         if (spot.walled) walled = walled || spot;
       }
       return walled || spot;
     }
     /** The place for a bed, moved up to the wall beside it if only then one can get out on the other side; else null. */
-    function withFreeSide(spot, fits) {
+    function withFreeSide(spot, fits, /** @type {string} */ key) {
       for (var n = 0; n < 9; n++) {
         var move = Math.ceil(n / 2) * 0.12 * (n % 2 ? 1 : -1);
         var at = Object.assign({}, spot, { free: true, x: spot.x + Math.cos(spot.rot) * move, z: spot.z - Math.sin(spot.rot) * move });
         if (!(move ? fits(at) : spot.free)) continue;
-        if (game.resting.canGetOut(at, "bed")) return at;
+        if (game.resting.canGetOut(at, key)) return at;
         spot.walled = true; spot.free = false;
       }
       return null;
@@ -85,8 +85,7 @@
       for (i = 0; i < game.huts.length; i++) {
         if (Math.hypot(spot.x - game.huts[i].x, spot.z - game.huts[i].z) < radius + Math.max(game.huts[i].w, game.huts[i].d) * 0.62) return false;
       }
-      if (game.pits.anyNear(game.mats, spot, radius + 1.8)) return false;
-      if (game.pits.anyNear(game.beds, spot, radius + 2.2)) return false;
+      if (game.entities.all().some(function (/** @type {any} */ e) { return Math.hypot(spot.x - e.x, spot.z - e.z) < radius + e.get(InselAdventure.Abilities.Placement).settings.room; })) return false;
       /* A filled-in patch is just loose earth, no obstacle to build on. */
       if (game.pits.anyNear(game.holes.filter(function (h) {
         return !InselAdventure.PitRules.isPatch(h);

@@ -11,7 +11,7 @@
  * furniture, nearest: how close to the player, freeSide: one long side stays free.
  * What it looks like is in assets/models, what building it does in KINDS in
  * home-buildings.js; workshops need no code. The parts of the building system are in
- * building-grid.js.
+ * building-grid.js. Mat and bed are classes already (entities/), the others follow.
  */
 (function (global) {
   "use strict";
@@ -22,8 +22,6 @@
 
   data.buildings = {
     fire: { page: "supplies", distance: 4.6, radius: 1.6, clear: 3.2, cost: { wood: 5, stone: 3 }, buildTime: 5 },
-    mat: { page: "furniture", distance: 3.4, radius: 1.7, floor: { size: [0.7, 1.25], room: 1.8, nearest: 0 }, clear: 3.0, cost: { reed: 6 }, buildTime: 4 },
-    bed: { page: "furniture", distance: 4.4, radius: 2.0, floor: { size: [0.9, 1.5], room: 1.8, nearest: 0, freeSide: true }, clear: 3.6, cost: { wood: 10, stone: 0 }, buildTime: 8, hammer: true },
     chest: { page: "furniture", distance: 2.8, radius: 1.0, floor: { size: [0.65, 0.42], room: 1.35, nearest: 1.1 }, clear: 2.4, cost: { wood: 6, stone: 0 }, buildTime: 5 },
     cabinet: { page: "furniture", distance: 4.2, radius: 1.6, floor: { size: [1.0, 0.5], room: 1.5, nearest: 1.1 }, clear: 3.4, cost: { wood: 12, stone: 0 }, buildTime: 10, hammer: true },
     /* Hut and house can no longer be built (building-mode.js does that now);

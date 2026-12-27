@@ -18,7 +18,7 @@
     var playerAnimation = InselAdventure.PlayerAnimation.create(THREE, pParts, { reducedMotion: reducedMotion });
     /** Height of the ground below a point of the body frame. */
     function groundBelow(x, z) {
-      if (S.swimming || (S.restingOn === "bed" || S.restingOn === "mat") && !(game.restMove && game.restMove.walk)) return 0;
+      if (S.swimming || InselAdventure.Abilities.SleepingPlace.of(S.restingOn) && !(game.restMove && game.restMove.walk)) return 0;
       var c = Math.cos(S.face), s = Math.sin(S.face);
       return home.standingHeight(S.px + c * x + s * z, S.pz - s * x + c * z, S.py) - S.py;
     }
@@ -83,7 +83,7 @@
       player.updateWorldMatrix(false, true);
       head.setFromMatrixPosition(pParts.head.matrixWorld);
       /* On the feet the eyes keep their height; climbing and in the water they go with the head. */
-      var inBed = S.restingOn === "bed" || game.restMove && game.restMove.lay > 0, free = climbing.climb || S.swimming || S.diving || inBed, follow = headAt.known ? 1 - Math.exp(-dt * (free ? 14 : 9)) : 1;
+      var inBed = (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge" || game.restMove && game.restMove.lay > 0, free = climbing.climb || S.swimming || S.diving || inBed, follow = headAt.known ? 1 - Math.exp(-dt * (free ? 14 : 9)) : 1;
       var y = free ? head.y - S.py + 0.10 : (S.resting ? 1.0 : input.stance.eye) - footing.sink;
       headAt.x += (clamp(head.x - S.px, -0.9, 0.9) - headAt.x) * follow; headAt.z += (clamp(head.z - S.pz, -0.9, 0.9) - headAt.z) * follow;
       headAt.y += (y - headAt.y) * follow;

@@ -45,7 +45,7 @@
     birchGlue: { category: "materials" },
     torch: { category: "other", use: "lightTorch", craft: "supplies" },
     reed: { category: "building", give: 2 },
-    sleepMat: { category: "building", use: "layMat", craft: "furniture" },
+    sleepMat: { category: "building", use: "layOut", craft: "furniture" },
     branch: { category: "materials" },
     grassTuft: { category: "materials" },
     arrow: { category: "tools", craft: "supplies" },

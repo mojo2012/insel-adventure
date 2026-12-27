@@ -587,11 +587,26 @@
       mat: {
         label: "Schilfmatte", one: "eine Schilfmatte", built: "Schilfmatte gebunden",
         desc: "Aus Schilf gebundene Schlafmatte. Lässt sich einrollen und mitnehmen — Schilf schneidest du mit dem Messer an Seen und Flüssen",
-        finished: "Matte liegt bereit. Schlafen mit E, einrollen und mitnehmen mit G."
+        finished: "Matte liegt bereit. Schlafen mit E, einrollen und mitnehmen mit G.",
+        prompt: "<b>E</b> — auf der Matte schlafen: Wie lange möchtest du schlafen?",
+        sleep: "Auf der Matte schlafen",
+        sleeping: "Du schläfst auf der Matte.",
+        sitting: "Du sitzt auf der Matte und erholst dich.",
+        wake: "Keine Sorge: Du wachst auf deiner Matte wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.",
+        pack: "Matte einrollen",
+        packHint: "Nimmt die Matte ins Inventar. Du kannst sie woanders wieder auslegen.",
+        packed: "Matte eingerollt und eingepackt. Auslegen im Inventar (Taste I).",
+        laidOut: "Matte ausgerollt. Hier kannst du schlafen.",
+        noRoom: "Hier ist kein Platz für die Matte — suche dir eine freie, ebene Stelle an Land."
       },
       bed: {
         label: "Bett", one: "ein Bett", built: "Bett gebaut", desc: "Bequem schlafen und gut erholen",
-        finished: "Bett steht! Hier schläfst du besonders gut."
+        finished: "Bett steht! Hier schläfst du besonders gut.",
+        prompt: "<b>E</b> — im Bett schlafen: Wie lange möchtest du schlafen?",
+        sleep: "Schlafen",
+        sleeping: "Du schläfst im Bett.",
+        sitting: "Du sitzt auf dem Bett und erholst dich schnell.",
+        wake: "Keine Sorge: Du wachst in deinem Bett wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da."
       },
       chest: {
         label: "Kiste", one: "eine Kiste", built: "Kiste gebaut",
@@ -607,13 +622,21 @@
         label: "Hütte", one: "eine Hütte", built: "Hütte gebaut",
         desc: "Groß genug zum Hineingehen und Schlafen",
         finished: "Deine Hütte steht! Gehe hinein und schlafe dich aus.",
-        finishedAgain: "Noch eine Hütte! Dein Stützpunkt-Netz wächst."
+        finishedAgain: "Noch eine Hütte! Dein Stützpunkt-Netz wächst.",
+        prompt: "<b>E</b> — in der Hütte schlafen: Wie lange möchtest du schlafen?",
+        sleep: "Schlafen",
+        sleeping: "Du schläfst in der Hütte.",
+        wake: "Keine Sorge: Du wachst bei deiner Hütte wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da."
       },
       house: {
         label: "Haus", one: "ein Haus", built: "Haus gebaut",
         desc: "Richtiges Haus mit Fenstern, Schornstein und Veranda",
         finished: "Dein Haus steht! Gehe durch die Tür hinein — drinnen ist es warm und sicher.",
-        finishedAgain: "Noch ein Haus! Die Insel wird zur Heimat."
+        finishedAgain: "Noch ein Haus! Die Insel wird zur Heimat.",
+        prompt: "<b>E</b> — im Haus schlafen: Wie lange möchtest du schlafen?",
+        sleep: "Schlafen",
+        sleeping: "Du schläfst im Haus.",
+        wake: "Keine Sorge: Du wachst in deinem Haus wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da."
       },
       well: {
         label: "Brunnen", one: "einen Brunnen", built: "Brunnen gebaut",
@@ -715,9 +738,7 @@
         ancientGiantTooThickAxe: "Dieser uralte Riese ist zu dick für Axt, Säge und Machete. Stelle eine Bandsäge her (3 Holz, 2 Äste, 2 Eisenerz).",
         cutReeds: "Schilf schneiden",
         knifeBuildingMaterialMat: "Mit dem Messer. Baumaterial, zum Beispiel für eine Matte.",
-        sleepMat: "Auf der Matte schlafen",
         chooseHowLongNext: "Dauer im nächsten Schritt wählen.",
-        sleep: "Schlafen",
         closeDoor: "Tür schließen",
         openDoor: "Tür öffnen",
         partMakeChanges: "{part} bearbeiten",
@@ -1059,8 +1080,8 @@
       fieldWork: {
         cutReedsNeedKnife: "Zum Schilfschneiden brauchst du ein Messer (1 Holz, 1 Stein — Taste B).",
         exhaustedRestSitDown: "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).",
-        gotGotNeedNeed: "+{got} Schilf — für eine Matte brauchst du {need} (du hast {reed}).",
-        gotGotReedEnough: "+{got} Schilf ({reed}) — genug für eine Matte, Taste B.",
+        gotGotNeedNeed: "+{got} Schilf — für {one} brauchst du {need} (du hast {reed}).",
+        gotGotReedEnough: "+{got} Schilf ({reed}) — genug für {one}, Taste B.",
         gotGrassGot1: "+{got} Grasbüschel und +1 Ast — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.",
         gotGrassGotWay: "+{got} Grasbüschel — der Weg durchs hohe Gras ist frei. Es wächst in ein paar Tagen nach.",
         harvest: "Ernten",
@@ -1143,13 +1164,7 @@
       },
       game: {
         quality: { low: "niedrig", medium: "mittel", high: "hoch" },
-        wake: {
-          beach: "Keine Sorge: Du wachst am Startstrand wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.",
-          house: "Keine Sorge: Du wachst in deinem Haus wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.",
-          hut: "Keine Sorge: Du wachst bei deiner Hütte wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.",
-          bed: "Keine Sorge: Du wachst in deinem Bett wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.",
-          mat: "Keine Sorge: Du wachst auf deiner Matte wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da."
-        },
+        wakeBeach: "Keine Sorge: Du wachst am Startstrand wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.",
         errorMsg: "Fehler: {msg}",
         unknownError: "unbekannt",
         free: "kostenlos",
@@ -2084,8 +2099,6 @@
       resting: {
         cantSitDownWater: "Im Wasser kannst du dich nicht hinsetzen.",
         tooSteepSitDown: "Hier ist es zu steil zum Hinsetzen. Suche dir einen flacheren Platz.",
-        sittingBedRecoveringQuickly: "Du sitzt auf dem Bett und erholst dich schnell.",
-        sittingMatRecovering: "Du sitzt auf der Matte und erholst dich.",
         sitDownRestGet: "Du setzt dich hin und ruhst dich aus. Aufstehen mit Taste X."
       },
       rockWork: {
@@ -2156,18 +2169,6 @@
         numSlice: "Num {slice}"
       },
       sleeping: {
-        prompt: {
-          mat: "<b>E</b> — auf der Matte schlafen: Wie lange möchtest du schlafen?",
-          bed: "<b>E</b> — im Bett schlafen: Wie lange möchtest du schlafen?",
-          house: "<b>E</b> — im Haus schlafen: Wie lange möchtest du schlafen?",
-          hut: "<b>E</b> — in der Hütte schlafen: Wie lange möchtest du schlafen?"
-        },
-        where: {
-          mat: "Du schläfst auf der Matte.",
-          bed: "Du schläfst im Bett.",
-          house: "Du schläfst im Haus.",
-          hut: "Du schläfst in der Hütte."
-        },
         hhMmMin: "{hh} Std. {mm} Min.",
         hhHh: "{hh} {hh|Stunde|Stunden}",
         mmMin: "{mm} Min.",
@@ -2250,11 +2251,6 @@
         tree: "Baum"
       },
       treeWork: {
-        noRoomMatFind: "Hier ist kein Platz für die Matte — suche dir eine freie, ebene Stelle an Land.",
-        matRolledOutCan: "Matte ausgerollt. Hier kannst du schlafen.",
-        matRolledUpPacked: "Matte eingerollt und eingepackt. Auslegen im Inventar (Taste I).",
-        rollUpMat: "Matte einrollen",
-        putsMatInventoryCan: "Nimmt die Matte ins Inventar. Du kannst sie woanders wieder auslegen.",
         needKnifeBirchBark: "Für Birkenrinde brauchst du ein Messer (1 Holz, 1 Stein — Taste B).",
         exhaustedTakeRestSit: "Du bist erschöpft. Ruhe dich aus oder setze dich hin (Taste X).",
         labelAlreadyStrippedBark: "{label} ist schon abgeschält — die Rinde wächst in wenigen Tagen nach.",

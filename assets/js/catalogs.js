@@ -1,6 +1,6 @@
 /**
  * Insel Adventure - the things of the game: the data of data/ and the texts of
- * lang/ put together in Catalogs.
+ * lang/ put together in Catalogs, with the classes of entities/ among the buildings.
  *
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. How to add one: a line in the data file and one
@@ -18,6 +18,8 @@
     require("./data/recipes.js");
     require("./data/buildings.js");
     require("./texts.js");
+    require("./entities/mat.js");
+    require("./entities/bed.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -33,9 +35,23 @@
     return Object.freeze(Object.keys(table).filter(function (key) { return test(table[key]); }));
   }
 
+  /** The classes of things that can be built, as entries of the building book; the texts their abilities ask for have to be there. */
+  function built(/** @type {any[]} */ kinds, /** @type {Record<string, any>} */ texts) {
+    var /** @type {Record<string, any>} */ out = {}, { BuildPlan, Placement } = InselAdventure.Abilities, of = InselAdventure.Entities.settings;
+    kinds.forEach(function (Kind) {
+      var words = texts[Kind.id] || {};
+      InselAdventure.Entities.texts(Kind).forEach(function (/** @type {string} */ name) {
+        if (!words[name]) throw new Error("Thing \"" + Kind.id + "\": the text \"" + name + "\" is missing under buildings." + Kind.id + " in the language file.");
+      });
+      if (of(Kind.id, BuildPlan)) out[Kind.id] = Object.assign({}, of(Kind.id, Placement), of(Kind.id, BuildPlan));
+    });
+    return out;
+  }
+
   function build(data, texts) {
     var items = joined(data.items, texts.items, { give: 1, respawn: 0 });
-    var tools = joined(data.tools, texts.tools), recipes = joined(data.recipes, texts.recipes), buildings = joined(data.buildings, texts.buildings);
+    var tools = joined(data.tools, texts.tools), recipes = joined(data.recipes, texts.recipes), 
+      buildings = joined(Object.assign(built(InselAdventure.Entities.all(), texts.buildings), data.buildings), texts.buildings);
     var all = function () { return true; };
     return Object.freeze({
       items: items,

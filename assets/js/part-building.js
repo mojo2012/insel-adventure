@@ -10,7 +10,7 @@
 
   function create(game) {
     var {
-      scene, tire, collisionGrid, forestStreamer, places, S, parts, BUILDINGS, tone, noiseBurst, sfx, ICONS, costText, canAfford, payCost, equipTool, crafting,
+      scene, tire, forestStreamer, places, S, parts, BUILDINGS, tone, noiseBurst, sfx, ICONS, costText, canAfford, payCost, equipTool, crafting,
       toast, buildMenu, refreshHUD
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -144,23 +144,24 @@
     }
     /** Furniture standing on a foundation or floor. */
     function furnitureOn(base, piece) {
-      return game.mats.concat(game.beds, game.cabinets).filter(function (f) {
+      return game.entities.all().concat(game.cabinets).filter(function (f) {
         var c = base.cellAt(f.x, f.z), dx = Math.abs(c.i - piece.i), dz = Math.abs(c.k - piece.k);
         return f.y != null && Math.abs(f.y - base.y - piece.l * PARTS_OF.STOREY) < 0.3 && dx <= 1 && dz <= 1 && (dx + dz === 0 || furnitureReaches(base, piece, f));
       });
     }
     function furnitureReaches(base, piece, f) {
-      var l = base.toLocal(f.x, f.z), half = PARTS_OF.CELL / 2 + (f.kind === "bed" ? 1.4 : 0.9);
+      var l = base.toLocal(f.x, f.z), half = PARTS_OF.CELL / 2 + (BUILDINGS[f.kind].floor.reach || 0.9);
       return Math.abs(l.x - piece.i * PARTS_OF.CELL) < half && Math.abs(l.z - piece.k * PARTS_OF.CELL) < half;
     }
     /** Takes bed or cabinet on a floor apart; half of the wood comes back. */
     function removeFurniture(f) {
-      var list = f.kind === "bed" ? game.beds : game.cabinets, at = list.indexOf(f);
-      if (at < 0 || f.storage && f.storage.usedSlots()) return;
-      list.splice(at, 1);
-      scene.remove(f.group);
-      if (f.box) places.boxes.remove(f.box);
-      if (f.collider) collisionGrid.remove(f.collider);
+      if (!game.entities.remove(f)) {
+        var at = game.cabinets.indexOf(f);
+        if (at < 0 || f.storage.usedSlots()) return;
+        game.cabinets.splice(at, 1);
+        scene.remove(f.group);
+        if (f.box) places.boxes.remove(f.box);
+      }
       S.inv.wood += Math.round(BUILDINGS[f.kind].cost.wood / 2);
       finishPart();
     }
@@ -199,7 +200,8 @@
             });
           } }));
         things.forEach(function (f) {
-          if (f.kind === "mat") { wrap.appendChild(game.menus.menuChoiceButton(game.treeWork.takeMatChoice(f))); return; }
+          var own = f.actions ? f.actions() : [];
+          if (own.length) { own.forEach(function (/** @type {any} */ choice) { wrap.appendChild(game.menus.menuChoiceButton(choice)); }); return; }
           var full = !!(f.storage && f.storage.usedSlots());
           wrap.appendChild(game.menus.menuChoiceButton({ icon: ICONS[f.kind], title: phrase("partBuilding.dismantleLabel", { label: BUILDINGS[f.kind].label }), desc: full ? phrase("storage." + f.kind + ".emptyFirst") : phrase("partBuilding.getHalfWoodBack"), enabled: !full, run: function () { removeFurniture(f); } }));
         });

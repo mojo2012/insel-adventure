@@ -41,9 +41,8 @@
       /* hour: until then; hours: so long. nap: so near to the hour it means the next day. Names are in lang/. */
       choices: [{ id: "evening", hour: 19 }, { id: "morning", hour: 7 }, { id: "noon", hour: 12 }, { id: "hours3", hours: 3 }, { id: "hours8", hours: 8 }, { id: "hours12", hours: 12 }],
       nap: 0.25,
+      /* Per hour in a building; beds and mats say it themselves (entities/). */
       on: {
-        mat: { hunger: 1.1, thirst: 1.45, stamina: 11, health: 1.3 },
-        bed: { hunger: 1.35, thirst: 1.45, stamina: 15, health: 2.9 },
         hut: { hunger: 1.35, thirst: 1.45, stamina: 13, health: 2.0 },
         house: { hunger: 1.35, thirst: 1.45, stamina: 14, health: 2.7 }
       },

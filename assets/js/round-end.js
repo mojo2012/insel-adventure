@@ -48,7 +48,7 @@
       S.mode = "over";
       game.input.mouseFollowsDialogs();
       /* No restart from zero: wake in the nearest bed or on the nearest mat, else in a house or on the starting beach; items and buildings remain. */
-      var wake = { x: spawn.x, z: spawn.z }, wakePlace = "beach";
+      var wake = { x: spawn.x, z: spawn.z }, wakePlace = "";
       var bestD = Infinity;
       game.huts.forEach(function (h) {
         var d = Math.hypot(h.x - S.px, h.z - S.pz);
@@ -63,9 +63,9 @@
       }
       /* The bed in a house comes before its bare floor. */
       var bedD = bestD + 8, bedSpot = null;
-      game.beds.concat(game.mats).forEach(function (b) {
+      game.entities.with(InselAdventure.Abilities.SleepingPlace).forEach(function (b) {
         var d = Math.hypot(b.x - S.px, b.z - S.pz);
-        if (d < bedD) { bedD = d; wake = b; bedSpot = { kind: b.kind, x: b.x, z: b.z, ref: b }; wakePlace = b.kind === "bed" ? "bed" : "mat"; }
+        if (d < bedD) { bedD = d; wake = b; bedSpot = { kind: b.kind, x: b.x, z: b.z, ref: b }; wakePlace = b.kind; }
       });
       S.px = wake.x; S.pz = wake.z;
       S.py = home.standingHeight(S.px, S.pz, wake.y != null ? wake.y + 0.1 : 0);
@@ -85,7 +85,7 @@
       work.toggleBuild(false);
       $("endKicker").textContent = phrase("game.over");
       $("endTitle").innerHTML = phrase("game.wasSadly");
-      $("endStory").textContent = InselAdventure.sentences(reason, phrase("game.wake." + wakePlace));
+      $("endStory").textContent = InselAdventure.sentences(reason, wakePlace ? InselAdventure.Catalogs.buildings[wakePlace].wake : phrase("game.wakeBeach"));
       $("endStats").innerHTML = endStatsHtml();
       $("btnContinue").hidden = false;
       $("endOverlay").classList.add("open");

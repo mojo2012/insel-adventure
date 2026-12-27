@@ -7,13 +7,10 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+  if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
 
-  /* Metres from the middle. stand: clear of it, to the side; foot: the same past its foot end;
-     seat: where the feet are while sitting on the edge; seatZ: how far down from the middle. */
-  var SHAPES = {
-    bed: { stand: 1.42, foot: 2.1, seat: 1.10, seatZ: 0.15 },
-    mat: { stand: 1.2, foot: 1.8, seat: 0, seatZ: 0 }
-  };
+  /** Measures of a kind of bed, see SleepingPlace in abilities.js. @param {string} kind */
+  function shapeOf(kind) { return InselAdventure.Abilities.SleepingPlace.of(kind); }
   var ALONG = [0.15, 0.7, -0.4];   // places along a side to put the feet, best first
   var ROOM = 8;   // free places of 0.4 m that make more than a gap next to a bed
 
@@ -30,7 +27,7 @@
   /** Places to stand next to the long sides of a bed or mat. */
   function sidePlaces(bed, kind) {
     var list = [];
-    ALONG.forEach(function (z) { [1, -1].forEach(function (side) { list.push(near(bed, side * SHAPES[kind].stand, z, side)); }); });
+    ALONG.forEach(function (z) { [1, -1].forEach(function (side) { list.push(near(bed, side * shapeOf(kind).stand, z, side)); }); });
     return list;
   }
   /**
@@ -43,7 +40,7 @@
       if (from) list.sort(function (a, b) { return Math.hypot(a.x - from.x, a.z - from.z) - Math.hypot(b.x - from.x, b.z - from.z); });
       return list.find(clear);
     }
-    var foot = SHAPES[kind].foot, spot = nearest(sidePlaces(bed, kind)) || nearest([near(bed, 0, foot, 0), near(bed, 0.6, foot, 0), near(bed, -0.6, foot, 0)]);
+    var foot = shapeOf(kind).foot, spot = nearest(sidePlaces(bed, kind)) || nearest([near(bed, 0, foot, 0), near(bed, 0.6, foot, 0), near(bed, -0.6, foot, 0)]);
     for (var r = 2.3; !spot && r < 6.5; r += 0.6) {
       var ring = [];
       for (var i = 0; i < 16; i++) ring.push(near(bed, Math.sin(i * Math.PI / 8) * r, Math.cos(i * Math.PI / 8) * r, 0));
@@ -68,7 +65,7 @@
     function bedOf(spot) {
       return { x: spot.x, z: spot.z, rot: spot.ref.rot, y: spot.ref.y != null ? spot.ref.y : groundH(spot.x, spot.z), indoors: spot.ref.y != null, kind: spot.kind, side: 1 };
     }
-    function isBed(spot) { return !!(spot && spot.ref && (spot.kind === "mat" || spot.kind === "bed")); }
+    function isBed(spot) { return !!(spot && spot.ref && shapeOf(spot.kind)); }
     function wayOut(from) {
       function clear(spot) { return leadsTo(bed, spot, bed.y, bed.indoors); }
       /* Better no niche that leads nowhere. */
@@ -105,7 +102,7 @@
     }
     /** Sitting on the edge of a bed one looks away from it, on a mat towards the foot end. */
     function seat() {
-      var shape = SHAPES[bed.kind], at = near(bed, bed.side * shape.seat, shape.seatZ, 0);
+      var shape = shapeOf(bed.kind), at = near(bed, bed.side * shape.seat, shape.seatZ, 0);
       at.face = bed.rot + (shape.seat ? bed.side * Math.PI / 2 : 0);
       return at;
     }
@@ -116,7 +113,7 @@
       S.vy = 0; S.grounded = true; S.speedNow = 0;
     }
     function moved(values) {
-      return Object.assign({ t: 0, lay: 0, asleep: 0, leaving: false, on: S.restingOn, walk: null }, values);
+      return Object.assign({ t: 0, lay: 0, asleep: 0, leaving: false, on: bed ? shapeOf(bed.kind).pose : S.restingOn, walk: null }, values);
     }
     /** A few steps from one place to another, then a turn. */
     function steps(from, to, face) {
@@ -229,9 +226,7 @@
         return;
       }
       sitDownAt(spot);
-      toast(S.restingOn === "bed" ? phrase("resting.sittingBedRecoveringQuickly")
-        : S.restingOn === "mat" ? phrase("resting.sittingMatRecovering")
-        : phrase("resting.sitDownRestGet"));
+      toast(bed ? InselAdventure.Catalogs.buildings[bed.kind].sitting : phrase("resting.sitDownRestGet"));
     }
     function standUp() {
       if (S.restingOn === "cart") { game.mineCart.leave(); return; }
@@ -257,9 +252,9 @@
     function freeFromBed() {
       var at = { x: S.px, z: S.pz };
       if (S.resting) return;
-      var stuck = game.beds.filter(function (b) { return Math.hypot(b.x - S.px, b.z - S.pz) < 2.4 && sameLevel(b); })[0];
+      var stuck = game.entities.with(InselAdventure.Abilities.SleepingPlace).filter(function (b) { return b.has(InselAdventure.Abilities.Solid) && Math.hypot(b.x - S.px, b.z - S.pz) < 2.4 && sameLevel(b); })[0];
       if (!stuck || game.movement.wayIsClear(at, at, S.py) && roomFrom(at, S.py)) return;
-      bed = bedOf({ kind: "bed", x: stuck.x, z: stuck.z, ref: stuck });
+      bed = bedOf({ kind: stuck.kind, x: stuck.x, z: stuck.z, ref: stuck });
       var to = wayOut(at);
       S.px = to.x; S.pz = to.z; S.py = home.standingHeight(to.x, to.z, bed.y);
       bed = null;
@@ -270,6 +265,6 @@
     };
   }
 
-  InselAdventure.Resting = { create: create, besideBed: besideBed, SHAPES: SHAPES };
+  InselAdventure.Resting = { create: create, besideBed: besideBed };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Resting;
 })(typeof window !== "undefined" ? window : globalThis);

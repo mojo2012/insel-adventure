@@ -18,18 +18,20 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+  if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
   var DEG = Math.PI / 180, MOST = 200, FAR = 400;   // buildings of a kind in a save; metres a change may be away
 
   /* Where a kind of building is in the save. rot, y: place in its entry; extra: what a new one holds there. */
-  var LISTS = {
+  var /** @type {Record<string, any>} */ LISTS = {
     fire: { list: "fires" }, hut: { list: "huts", rot: 2, old: true }, well: { list: "wells", rot: 2 },
-    mat: { list: "mats", rot: 2, y: 3 }, bed: { list: "beds", rot: 2, y: 3 },
     cabinet: { list: "cabinets", rot: 2, y: 4, extra: {} }, chest: { list: "chests", rot: 2, y: 4, extra: {} },
     fishTrap: { list: "fishTraps", fixed: true }, hole: { list: "holes", fixed: true },
     base: { list: "bases", rot: 3, old: true }
   };
   var workshops = (InselAdventure.GameData || {}).workshops || {};
   Object.keys(workshops).forEach(function (kind) { LISTS[kind] = { list: workshops[kind].list, rot: 2, extra: 0 }; });
+
+  InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) { LISTS[Kind.id] = { list: Kind.saveAs, rot: 2, y: 3 }; });
 
   function finite(v) { return typeof v === "number" && isFinite(v); }
   function round(v, f) { return Math.round(v * f) / f; }

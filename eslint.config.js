@@ -56,7 +56,7 @@ for (const rule of MORE) RULES[rule] = "error";
 module.exports = [
   { ignores: ["**/*.min.js"] },
   { files: ["assets/js/**/*.js"],
-    languageOptions: { ecmaVersion: 2020, sourceType: "script", globals: Object.assign({}, BROWSER, globals("globalThis module require")) },
+    languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: Object.assign({}, BROWSER, globals("globalThis module require")) },
     rules: RULES },
   { files: ["tools/models/*-entry.js", "tools/three-webgpu/entry.js"], languageOptions: { ecmaVersion: 2022, sourceType: "module" }, rules: RULES },
   /* The smoke tests also hold code that runs in the page. */
