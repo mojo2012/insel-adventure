@@ -126,7 +126,7 @@ test("the sign in the game shows who introduced themselves", async () => {
   assert.equal(nameOf(""), "Claude");
   assert.equal(nameOf(undefined), "Claude");
   assert.equal(nameOf("x".repeat(60)).length, 40);
-  const line = { who: "Claude", told: null, introduce() { this.told = this.who; }, claim() {} };
+  const line = { who: "Claude", told: "", introduce() { this.told = this.who; }, claim() {} };
   await answer(line, { id: 0, method: "initialize", params: { clientInfo: { name: "Flauschi" } } });
   assert.deepEqual([line.who, line.told], ["Flauschi", "Flauschi"]);
   const de = fs.readFileSync(path.join(__dirname, "../assets/js/lang/de.js"), "utf8");

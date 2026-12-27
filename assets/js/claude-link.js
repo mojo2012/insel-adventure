@@ -59,7 +59,7 @@
 
   /** A session's name, fit for the sign. */
   function clean(name) {
-    return typeof name === "string" ? name.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40) || "Claude" : "Claude";
+    return typeof name === "string" ? name.replace(/\p{Cc}/gu, " ").trim().slice(0, 40) || "Claude" : "Claude";
   }
   var current = null;
   class ClaudeLink {

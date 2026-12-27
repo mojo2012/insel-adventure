@@ -365,6 +365,7 @@
         throw new Error("Nothing was changed, the game could not take it: " + (err && err.message || err));
       }
     }
+    /** @param {any[]} changes @param {string} [why] @param {string} [who] name of the helper */
     function change(changes, why, who) {
       mustBeFree();
       var before = saveGame("snapshot"), at = { x: S.px, y: S.py, z: S.pz }, out = WorldEdits.apply(before, changes, world);
@@ -387,6 +388,7 @@
     function listed() {
       return backups.list().map(function (e) { return { id: e.id, from: new Date(e.at).toLocaleString("sv"), before: e.why, kind: e.kind, minutesPlayedSince: Math.max(0, round((S.playTime - e.playTime) / 60, 1)) }; });
     }
+    /** @param {number} [id] @param {boolean} [anyway] @param {string} [who] name of the helper */
     function undo(id, anyway, who) {
       mustBeFree();
       var entry = backups.pick(id);
