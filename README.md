@@ -978,6 +978,8 @@ Three.js dependency and can be tested in Node.
   for flowers, ferns and water plants. `tests/data.test.js` checks them
 - `assets/js/data/planting.js` — how dense the woods, tall grass, reeds and stones are and where
   they stand. A change makes a different island: felled trees in old saves no longer fit
+- `assets/js/data/finds.js` — piles of coconuts, berries, wood and stones, mushrooms, flowers and
+  trunks that fell long ago: how many, how large and where
 - `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows

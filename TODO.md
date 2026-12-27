@@ -111,7 +111,8 @@ water and shaders stay rules, with their numbers as data.
 - [ ] Crags; what is grown for its place (vines on rocks, rock arches, cliffs, building roofs) stays code.
 - [x] The shape of the caves (`data/caves.js`), the kinds of trees and what grows on the ground (`data/trees.js`, `data/meadow.js`) as data.
 - [x] How dense the woods, tall grass, reeds and stones are (`data/planting.js`).
-- [ ] What can be gathered (coconuts, berries, wood, stones: `resource-nodes.js`) and fallen trees (`deadwood.js`) are still strewn by numbers in the code.
+- [x] What can be gathered on land and fallen trees (`data/finds.js`).
+- [ ] Shells, crabs and other finds at the sea (`sea-life.js`) and where animals live are still numbers in the code.
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by
       the order of planting, so the first change of the ground needs a way
       to carry over old saves.

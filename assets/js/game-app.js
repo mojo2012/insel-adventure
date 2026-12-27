@@ -420,14 +420,14 @@ var forage = IA.Forage.create(THREE, {
   riverInfo: riverInfo,
   coastDist: coastDist,
   builtOver: function (x, z) { return !!parts && parts.near(x, z, 0.3); },
-  maxMushroomH: H(95)
+  H: H
 });
 
 await loadStep(80, phrase("game.handingOutSupplies"));
 var resources = IA.ResourceNodes.create({
   mulberry, get rng() { return rng; }, config, terrain, D, H, LAKES, VOLCANO, SPAWN, LANDMARKS, coastRadius, islandPoint, moisture, riverInfo,
   coastDist, inLake, groundH, groundSlope, groundBaseY, siteTaken: ground.siteTaken, qEuler: instancing.qEuler, addInstance: instancing.addInstance,
-  writeEntry: instancing.writeEntry, LEAF_COLS: planting.LEAF_COLS, ROCK_COLS: planting.ROCK_COLS, pick: planting.pick,
+  writeEntry: instancing.writeEntry, countOf: planting.countOf, LEAF_COLS: planting.LEAF_COLS, ROCK_COLS: planting.ROCK_COLS, pick: planting.pick,
   treeRegistry: planting.treeRegistry, pruneInlandPalms: planting.pruneInlandPalms, thinTrees: planting.thinTrees, fruitTrees: planting.fruitTrees,
   boulders: stones.boulders, stoneFields: stones.stoneFields, stoneStats: stones.stoneStats, stoneRng: stones.stoneRng,
   stoneFieldPoint: stones.stoneFieldPoint, withStoneRng: stones.withStoneRng, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist

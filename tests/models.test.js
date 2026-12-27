@@ -10,7 +10,7 @@ const THREE = globalThis.THREE, { load } = require("../assets/js/model-store.js"
 const { SURFACES } = require("../assets/js/photo-scans.js");
 const { packed, read, names, MODELS } = require("../tools/models/pack.js");
 
-["data/meadow", "catalogs", "fruit-trees", "relics", "building-grid", "cooking-model"].forEach((name) => require("../assets/js/" + name + ".js"));
+["data/meadow", "data/finds", "catalogs", "fruit-trees", "relics", "building-grid", "cooking-model"].forEach((name) => require("../assets/js/" + name + ".js"));
 const { Catalogs, FishTrapRules, BuildingGrid } = globalThis.InselAdventure;
 
 /* Parts the game asks for by name, see home-buildings.js and workshops.js. */
@@ -113,10 +113,11 @@ test("fruit is white where the tree gives it a colour", async () => {
 });
 
 test("there is a file for every plant that is sown or picked, with leaves on the sheet of photographs", async () => {
-  const models = await store(), source = (file) => fs.readFileSync(path.join(__dirname, "../assets/js", file), "utf8");
+  const models = await store();
   const wanted = new Set(["reed", "reed-far", "lily-pad", "water-lily", "wheat"]);
   for (const plant of globalThis.InselAdventure.GameData.meadow) wanted.add(plant.kind);
-  for (const found of source("forage.js").matchAll(/model: "([\w-]+)"/g)) wanted.add(found[1]);
+  const { mushrooms, flowers } = globalThis.InselAdventure.GameData.finds;
+  for (const found of mushrooms.kinds.concat(flowers.kinds)) wanted.add(found.model);
   assert.ok(wanted.size > 30);
   assert.deepEqual(names(MODELS).filter((name) => name.startsWith("plants/")), [...wanted].map((name) => "plants/" + name).sort());
   for (const name of wanted) {

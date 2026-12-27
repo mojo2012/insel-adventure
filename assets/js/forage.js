@@ -17,22 +17,6 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-  var MUSHROOMS = [
-    { type: "porcini", model: "porcini", weight: 0.24 },
-    { type: "chanterelle", model: "chanterelle", weight: 0.26 },
-    { type: "russula", model: "russula", weight: 0.22 },
-    { type: "parasol", model: "parasol", weight: 0.15 },
-    { type: "flyAgaric", model: "fly-agaric", weight: 0.13 }
-  ];
-  var FLOWERS = [
-    { type: "daisy", model: "daisy-picked", weight: 0.24 },
-    { type: "buttercup", model: "buttercup-picked", weight: 0.22 },
-    { type: "poppy", model: "poppy-picked", weight: 0.16 },
-    { type: "cornflower", model: "cornflower-picked", weight: 0.16 },
-    { type: "lavender", model: "lavender-picked", weight: 0.11 },
-    { type: "clover", model: "clover-picked", weight: 0.11 }
-  ];
-
   function create(THREE, opts) {
     var scene = opts.scene;
     var groundH = opts.groundH;
@@ -43,14 +27,14 @@
     var inLake = opts.inLake;
     var riverInfo = opts.riverInfo;
     var coastDist = opts.coastDist;
-    var maxMushroomH = opts.maxMushroomH || 95;
+    var FINDS = InselAdventure.GameData.finds, MUSHROOMS = FINDS.mushrooms, FLOWERS = FINDS.flowers;
     var rules = InselAdventure.ForageRules;
 
     var root = new THREE.Group();
     scene.add(root);
     var nowHours = 0;
     var collected = {};      // find id -> regrow time (abs. game hours)
-    var CELL = 30;
+    var CELL = FINDS.square;
     var cellCache = {};
     var activeFinds = [];
     var findsDirty = true;
@@ -61,7 +45,7 @@
       vertexColors: true, side: THREE.DoubleSide
     });
     var meshes = {};
-    MUSHROOMS.concat(FLOWERS).forEach(function (entry) {
+    MUSHROOMS.kinds.concat(FLOWERS.kinds).forEach(function (entry) {
       var mesh = new THREE.InstancedMesh(
         opts.models.shape("plants/" + entry.model),
         material, 90);
@@ -82,15 +66,15 @@
     }
     function mushroomSpot(x, z) {
       var h = groundH(x, z);
-      if (h < 2.8 || h > maxMushroomH) return false;
-      if (inLake(x, z) || coastDist(x, z) > 0.975) return false;
+      if (h < MUSHROOMS.height[0] || h > opts.H(MUSHROOMS.height[1])) return false;
+      if (inLake(x, z) || coastDist(x, z) > MUSHROOMS.coast) return false;
       var ri = riverInfo(x, z);
-      if (ri && !ri.dry && ri.dist < 6) return false;
+      if (ri && !ri.dry && ri.dist < MUSHROOMS.river) return false;
       return rules.isMushroomHabitat(
         forestMaskAt(x, z), moisture(x, z), slopeAt(x, z));
     }
     function flowerSpot(x, z) {
-      return flowerHabitatAt(x, z) >= 0.45;
+      return flowerHabitatAt(x, z) >= FLOWERS.meadow;
     }
     function generateCell(cx, cz) {
       var key = cx + "," + cz;
@@ -99,28 +83,28 @@
       var seed = (cx * 2246822519) ^ (cz * 3266489917) ^ 0x2f6e;
       var lrnd = InselAdventure.SeededRandom.source(seed);
       var mushrooms = 0, flowers = 0;
-      for (var i = 0; i < 30 && (mushrooms < 5 || flowers < 6); i++) {
+      for (var i = 0; i < 30 && (mushrooms < MUSHROOMS.most || flowers < FLOWERS.most); i++) {
         var x = cx * CELL + lrnd() * CELL;
         var z = cz * CELL + lrnd() * CELL;
-        if (mushrooms < 5 && mushroomSpot(x, z) && lrnd() < 0.72) {
+        if (mushrooms < MUSHROOMS.most && mushroomSpot(x, z) && lrnd() < MUSHROOMS.chance) {
           items.push({
             id: "m" + cx + "," + cz + "," + i,
-            type: pickWeighted(MUSHROOMS, lrnd()),
+            type: pickWeighted(MUSHROOMS.kinds, lrnd()),
             kind: "mushroom",
             x: x, z: z, y: groundH(x, z),
             rot: lrnd() * Math.PI * 2,
-            size: 0.75 + lrnd() * 0.55,
+            size: MUSHROOMS.size[0] + lrnd() * (MUSHROOMS.size[1] - MUSHROOMS.size[0]),
             forest: forestMaskAt(x, z)
           });
           mushrooms++;
-        } else if (flowers < 6 && flowerSpot(x, z) && lrnd() < 0.66) {
+        } else if (flowers < FLOWERS.most && flowerSpot(x, z) && lrnd() < FLOWERS.chance) {
           items.push({
             id: "f" + cx + "," + cz + "," + i,
-            type: pickWeighted(FLOWERS, lrnd()),
+            type: pickWeighted(FLOWERS.kinds, lrnd()),
             kind: "flower",
             x: x, z: z, y: groundH(x, z),
             rot: lrnd() * Math.PI * 2,
-            size: 0.95 + lrnd() * 0.4,
+            size: FLOWERS.size[0] + lrnd() * (FLOWERS.size[1] - FLOWERS.size[0]),
             forest: forestMaskAt(x, z)
           });
           flowers++;

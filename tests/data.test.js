@@ -4,15 +4,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/caves", "data/trees", "data/meadow", "data/planting", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/caves", "data/trees", "data/meadow", "data/planting", "data/finds", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
 const { GameData, Languages } = globalThis.InselAdventure;
-const { caves, trees, meadow, planting } = GameData;
+const { caves, trees, meadow, planting, finds } = GameData;
 const file = (name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
 test("caves, trees and plants are plain JSON, no code in them", () => {
-  for (const data of [caves, trees, meadow, planting]) assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
+  for (const data of [caves, trees, meadow, planting, finds]) assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
 });
 
 test("the passages of a cave hang together", () => {
@@ -74,6 +74,7 @@ test("woods, stones and grass: ranges run upwards, shares stay shares, every woo
     }
   };
   walk(planting, "planting");
+  walk(finds, "finds");
   const words = ["mountain", "height", "moist", "damp", "lake", "river", "start", "volcano", "thin", "beach", "north", "dryLand"];
   for (const name of ["broadleaf", "pine", "savanna", "fruit"]) {
     const wood = planting[name];
@@ -83,4 +84,18 @@ test("woods, stones and grass: ranges run upwards, shares stay shares, every woo
   const { mountains, coast, rivers } = planting.stoneFields.search;
   assert.ok(mountains + coast + rivers <= 1);
   for (const [, , fruit] of planting.start.fruit) assert.ok(trees.fruit[fruit], fruit);
+});
+
+test("finds are things of the catalogue, made of files, and the shares of their kinds add up", () => {
+  const { Catalogs, ForageRules } = globalThis.InselAdventure, { piles } = finds;
+  const sum = (list) => list.reduce((all, share) => all + share, 0);
+  for (const type of [...piles.start, ...piles.sights].map((o) => o[0]).concat(piles.lakes.map((o) => o[1]))) assert.ok(piles[type], type);
+  for (const [group, known] of [[finds.mushrooms, ForageRules.MUSHROOMS], [finds.flowers, ForageRules.FLOWERS]]) {
+    assert.deepEqual(group.kinds.map((kind) => kind.type).sort(), [...known].sort());
+    assert.ok(Math.abs(sum(group.kinds.map((kind) => kind.weight)) - 1) < 1e-9);
+    for (const kind of group.kinds) assert.ok(Catalogs.items[kind.type] && file("models/plants/" + kind.model + ".glb"), kind.type);
+  }
+  const { kinds } = finds.deadwood;
+  assert.ok(Math.abs(sum(Object.values(kinds).map((kind) => kind.share)) - 1) < 1e-9);
+  for (const kind of Object.keys(kinds)) assert.ok(file("models/nature/log-" + kind + ".glb"), kind);
 });

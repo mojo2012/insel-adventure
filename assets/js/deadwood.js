@@ -14,15 +14,8 @@
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
   var TAU = Math.PI * 2;
 
-  /* length and radius: metres at scale 1; moss: share of the upper side that
-     is overgrown; share: how often a kind occurs in the forest. */
-  var KINDS = {
-    mossy: { length: 8.5, radius: 0.36, moss: 1.0, share: 0.38, fungi: 5, stubs: 2 },
-    rooted: { length: 10.5, radius: 0.33, moss: 0.62, share: 0.24, roots: true, stubs: 5 },
-    bare: { length: 9.0, radius: 0.25, moss: 0.12, share: 0.20, grey: 0.55, stubs: 9 },
-    fresh: { length: 10.0, radius: 0.27, moss: 0, share: 0.18, roots: true, stubs: 4, crown: true },
-    palm: { length: 8.5, radius: 0.17, moss: 0.08, share: 0, palm: true, crown: true }
-  };
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.finds)) require("./data/finds.js");
+  var RULE = InselAdventure.GameData.finds.deadwood, KINDS = RULE.kinds;
 
   class DeadwoodRules {
     /** Kind of a trunk in the forest for a roll of 0..1. */
@@ -44,15 +37,15 @@
     static plan(square, site) {
       var random = InselAdventure.SeededRandom.source(
         Math.imul(Math.round(square.x) + 7919, 73856093) ^ Math.imul(Math.round(square.z) + 104729, 19349663));
-      var wanted = Math.floor(random() * 4.4), found = [];
+      var wanted = Math.floor(random() * RULE.most), found = [];
       for (var i = 0; i < DeadwoodRules.TRIES && found.length < wanted; i++) {
         var x = square.x + random() * square.size, z = square.z + random() * square.size;
-        var dir = random() * TAU, roll = random(), scale = 0.75 + random() * 0.55;
-        var kind = site.palms(x, z) ? "palm" : site.forest(x, z) > 0.3 ? DeadwoodRules.kindFor(roll) : null;
+        var dir = random() * TAU, roll = random(), scale = RULE.size[0] + random() * (RULE.size[1] - RULE.size[0]);
+        var kind = site.palms(x, z) ? "palm" : site.forest(x, z) > RULE.forest ? DeadwoodRules.kindFor(roll) : null;
         /* Palms fall more rarely than old forest trees. */
-        if (!kind || kind === "palm" && roll > 0.35) continue;
+        if (!kind || kind === "palm" && roll > RULE.palms) continue;
         var log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
-        if (log && found.every(function (other) { return Math.hypot(other.x - log.x, other.z - log.z) > 22; })) found.push(log);
+        if (log && found.every(function (other) { return Math.hypot(other.x - log.x, other.z - log.z) > RULE.apart; })) found.push(log);
       }
       return found;
     }
@@ -63,7 +56,7 @@
       function inside(a, from) { return a > from + 2 && a < from + square.size - 2; }
       if (!inside(ex, square.x) || !inside(ez, square.z) || !inside(x, square.x) || !inside(z, square.z)) return null;
       var y0 = site.height(x, z), y1 = site.height(ex, ez), steps = Math.ceil(length / 1.2);
-      if (Math.abs(y1 - y0) > length * 0.45) return null;
+      if (Math.abs(y1 - y0) > length * RULE.steep) return null;
       for (var i = 0; i <= steps; i++) {
         var f = i / steps, px = x + dx * length * f, pz = z + dz * length * f;
         /* Neither buried in a hump nor spanning a hollow. */
