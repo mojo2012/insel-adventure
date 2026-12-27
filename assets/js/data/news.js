@@ -13,6 +13,14 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Verbessert", title: "Angenehm warm an der Lava",
+      text: "Nachts an der Lava gab es bisher nur die Wahl zwischen Kälteschaden weiter weg und Hitzeschaden näher dran. Jetzt gibt es dazwischen einen angenehmen Bereich: Die Lava wärmt gegen die Nachtkälte, ohne schon zu schaden.",
+      en: { title: "Pleasantly warm by the lava",
+        text: "At night by the lava there used to be only the choice between cold damage further away and heat damage closer in. Now there is a pleasant band between: the lava warms against the night cold without hurting yet." } },
+    { tag: "Aussehen", title: "Ruhigere Ferne",
+      text: "Ferne Bäume, Ruinen und Felsen flackerten beim Drehen, weil ihre Einzelheiten kleiner sind als ein Bildpunkt. Jetzt wird das Bild mit dem vorigen verrechnet, und die Vereinfachung in der Ferne hängt an deinem Standort statt an der schwingenden Kamera.",
+      en: { title: "A calmer distance",
+        text: "Distant trees, ruins and rocks flickered as you turned, because their details are smaller than a pixel. The picture is now blended with the one before, and how simply distant things are drawn follows where you stand, not the swinging camera." } },
     { tag: "Testen", title: "Mehrere Helfer zugleich",
       text: "Im Debug-Modus können sich jetzt mehrere Helfer zugleich in das laufende Spiel einklinken, zum Beispiel Claude und Flauschi. Unten links stehen alle Namen, die gerade dabei sind.",
       en: { title: "Several helpers at once",

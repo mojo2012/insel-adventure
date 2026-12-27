@@ -634,19 +634,25 @@
   /**
    * Heat near lava: how strong it is at a distance from its edge, and
    * what it does. The share is 1 at the edge and fades to nothing at
-   * the range; the damage grows with its square, so standing back a
-   * few metres already helps a lot. Touching lava is death at once.
+   * the range. Between NEEDS.heat.warms and NEEDS.heat.hurts it is
+   * pleasant: warm enough against the night cold, not hot enough to
+   * hurt. Above that the damage grows with its square, so standing
+   * back a few metres already helps a lot. Touching lava is death.
    */
   class HeatRules {
     static fromDistance(distance, range) {
       if (!(range > 0)) return 0;
       return MathUtils.clamp(1 - Math.max(0, distance) / range, 0, 1);
     }
-    /** Health per second at this share of heat. */
+    /** Health per second at this share of heat; nothing in the pleasant band. */
     static damage(heat) {
-      var share = MathUtils.clamp(heat || 0, 0, 1);
-      return NEEDS.heat.health * share * share;
+      var share = MathUtils.clamp(heat || 0, 0, 1), hurts = NEEDS.heat.hurts;
+      if (share <= hurts) return 0;
+      var over = (share - hurts) / (1 - hurts);
+      return NEEDS.heat.health * over * over;
     }
+    /** Does this much lava heat keep the night cold away? */
+    static warms(heat) { return (heat || 0) >= NEEDS.heat.warms; }
   }
 
   /**
@@ -686,8 +692,9 @@
           dt * standing.stamina * (state.thirst < standing.thirsty.below ? standing.thirsty.times : 1), 0, 100);
       }
 
-      state.cold = TimeSystem.coldNight(state) && !context.nearFire && !context.sheltered;
       state.heat = clamp(context.heat || 0, 0, 1);
+      state.cold = TimeSystem.coldNight(state) && !context.nearFire && !context.sheltered &&
+        !HeatRules.warms(state.heat);
       state.lavaTouch = !!context.lavaTouch;
       if (state.lavaTouch) {
         state.heat = 1;

@@ -1,0 +1,32 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const read = (name) => fs.readFileSync(path.join(__dirname, "..", "assets", "js", name), "utf8");
+
+test("tree levels of detail follow the player, not the swinging camera", () => {
+  const fading = read("tree-fading.js");
+  assert.match(fading, /distance\(instanceMatrix\[3\]\.xz, uLodAt\)/);
+  assert.match(fading, /lodAt\.value\.set\(game\.S\.px, game\.S\.pz\)/);
+  assert.doesNotMatch(fading, /lodDist = distance\([^)]*cameraPosition/);
+});
+
+test("distant shapes do not flip while turning or pacing", () => {
+  assert.match(read("far-shapes.js"), /addLevel\(far, distance, 0\.2\)/);
+});
+
+test("the final pass calms sub-pixel detail with the last picture", () => {
+  const atmosphere = read("atmosphere.js");
+  assert.match(atmosphere, /uniform sampler2D tHistory; uniform mat4 uPrevViewProj;/);
+  assert.match(atmosphere, /vec3 calm\(vec3 c\)/);
+  assert.match(atmosphere, /clamp\(before, c - 0\.09, c \+ 0\.09\)/);
+  assert.match(atmosphere, /t\.history = \[target\(w, h/);
+  assert.match(atmosphere, /u\.uPrevViewProj\.value\.multiplyMatrices\(camera\.projectionMatrix, camera\.matrixWorldInverse\)/);
+});
+
+test("alpha-tested leaves are smoothed by coverage", () => {
+  assert.match(read("nature-models.js"), /alphaTest: 0\.5, alphaToCoverage: true/);
+  assert.match(read("place-parts.js"), /alphaTest: 0\.4, alphaToCoverage: true/);
+});

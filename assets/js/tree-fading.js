@@ -91,6 +91,9 @@
        figure and around it fades (added to the fade value). */
     var CUT = 3;
     var peek = { value: new THREE.Vector4(0, 0, 1, 0) }, peekWide = { value: 1 };
+    /* Where the player stands: levels of detail are measured from there, so
+       turning on the spot (the camera swings round the player) changes none. */
+    var lodAt = { value: new THREE.Vector2() };
     /* Which screen-door cells each level of detail keeps: neighbours are exact
        complements, so a blending tree never shows holes. */
     var LOD_KEEP = {
@@ -114,17 +117,18 @@
         shader.uniforms.uFade = uniform;
         shader.uniforms.uPeek = peek;
         shader.uniforms.uPeekWide = peekWide;
+        shader.uniforms.uLodAt = lodAt;
         shader.uniforms.uLodNear = TREE_LOD.near;
         shader.uniforms.uLodFar = TREE_LOD.far;
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>",
-            (moves ? "attribute vec4 aFar;\nvarying float vFarLight;\n" : "") + "#include <common>\nattribute float aFade;\nuniform float uFade;\nuniform vec2 uLodNear, uLodFar;\nvarying float vFade;\nvarying vec3 vLod;\nvarying vec4 vPeekAt;")
+            (moves ? "attribute vec4 aFar;\nvarying float vFarLight;\n" : "") + "#include <common>\nattribute float aFade;\nuniform float uFade;\nuniform vec2 uLodAt, uLodNear, uLodFar;\nvarying float vFade;\nvarying vec3 vLod;\nvarying vec4 vPeekAt;")
           .replace("#include <project_vertex>", "#include <project_vertex>\nvPeekAt = gl_Position;")
           .replace("#include <begin_vertex>", [
             "#include <begin_vertex>",
             "#ifdef USE_INSTANCING",
             "vFade = aFade;",
-            "float lodDist = distance(instanceMatrix[3].xz, cameraPosition.xz);",
+            "float lodDist = distance(instanceMatrix[3].xz, uLodAt);",
             wide ? "lodDist /= clamp(length(instanceMatrix[0].xyz) / " + wide.toFixed(2) + ", 1.0, " + LARGEST.toFixed(1) + ");" : "",
             "/* Trunks change over the second half only. */",
             "vLod = vec3(smoothstep(mix(uLodNear.x, uLodNear.y, 0.4), uLodNear.y, lodDist), smoothstep(uLodFar.x, uLodFar.y, lodDist), clamp((lodDist - uLodNear.x) / (uLodNear.y - uLodNear.x), 0.0, 1.0));",
@@ -365,6 +369,7 @@
     var fadeSearchTimer = 0;
     function updateTreeFading(dt) {
       if (!camera || typeof game.S === "undefined" || !game.S) return;
+      lodAt.value.set(game.S.px, game.S.pz);
       climbedTree = (game.climbing.climb && game.climbing.climb.tree) || null;
       aimPeek();
       var ax = camera.position.x, ay = camera.position.y, az = camera.position.z;

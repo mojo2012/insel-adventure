@@ -101,8 +101,8 @@
       g.drawImage(straw, 0, 0, w, h);
     }
     var map = new THREE.CanvasTexture(canvas);
-    map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 4;
-    return new THREE.MeshLambertMaterial({ map: map, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true });
+    map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping; map.anisotropy = 8;
+    return new THREE.MeshLambertMaterial({ map: map, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide, vertexColors: true });
   }
 
   /* ---------- Kit ---------- */

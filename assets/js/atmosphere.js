@@ -375,6 +375,24 @@
     GRADE_GLSL,
     VIEW_POS,
     "uniform vec4 uDive; uniform mat4 uCamera; uniform float uTime;",
+    "uniform sampler2D tHistory; uniform mat4 uPrevViewProj; uniform float uHistoryOn;",
+    "/* The same point of the world in the last picture: distant detail smaller",
+    "   than a pixel flickers as it crosses the raster, so the last picture,",
+    "   looked up where this point stood in it, calms it. Kept near the new",
+    "   colour, so nothing that moves leaves a ghost. */",
+    "vec3 calm(vec3 c) {",
+    "  if (uHistoryOn < 0.5) return c;",
+    "  vec4 world = uCamera * vec4(viewPos(vUv), 1.0);",
+    "  vec4 clip = uPrevViewProj * world;",
+    "  if (clip.w <= 0.0) return c;",
+    "  vec2 uv = clip.xy / clip.w * 0.5 + 0.5;",
+    "  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return c;",
+    "  vec3 before = texture2D(tHistory, uv).rgb;",
+    "  float far = smoothstep(60.0, 160.0, length(viewPos(vUv)));",
+    "  float room = mix(0.09, 0.05, far);",
+    "  before = clamp(before, c - room, c + room);",
+    "  return mix(before, c, mix(0.45, 0.22, far));",
+    "}",
     "/* Light nets that the waves throw on whatever lies below. */",
     "float caustic(vec2 p) {",
     "  float v = 0.0;",
@@ -415,7 +433,7 @@
     "  c = filmGrade(c * uExposure * (1.0 - dot(q, q) * 0.42));",
     "  c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));",
     "  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;",
-    "  gl_FragColor = vec4(c + grain / 255.0, 1.0);",
+    "  gl_FragColor = vec4(calm(c) + grain / 255.0, 1.0);",
     "}"].join("\n");
 
   var LEVELS = ["low", "medium", "high"], SHARPNESS = { low: 2, medium: 4, high: 8 };
@@ -695,7 +713,10 @@
       t.scene.storeMultisampledColorBuffer = false;   // only the smoothed picture is needed again
       for (var i = 1; i <= 5; i++) t.bloom.push(target(w >> i, h >> i, THREE.HalfFloatType));
       t.graded = target(share[0] < 1 ? w : 1, share[0] < 1 ? h : 1, THREE.UnsignedByteType);
-      t.others = [t.ao, t.aoSoft, t.shafts, t.graded].concat(t.bloom);
+      /* The last finished picture and the one being made, for calm(). */
+      t.history = [target(w, h, THREE.UnsignedByteType), target(w, h, THREE.UnsignedByteType)];
+      this.historyAt = 0; this.historyReady = false;
+      t.others = [t.ao, t.aoSoft, t.shafts, t.graded].concat(t.bloom, t.history);
     }
     createPasses() {
       var THREE = this.THREE;
@@ -718,7 +739,8 @@
           tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null },
           uAoTexel: v2(), uAoOn: { value: 0 }, uBloom: { value: BLOOM },
           uShaftColor: { value: new THREE.Color() }, uExposure: { value: 1 },
-          tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uCamera: { value: null }, uTime: this.uniforms.uTime
+          tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uCamera: { value: null }, uTime: this.uniforms.uTime,
+          tHistory: { value: null }, uPrevViewProj: { value: new THREE.Matrix4() }, uHistoryOn: { value: 0 }
         })
       };
       this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.passes.final);
@@ -858,7 +880,15 @@
       u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
       u.uExposure.value = renderer.toneMappingExposure * (1 + 0.38 * this.canopy);
-      if (share[0] < 1) { this.draw(p.final, t.graded); this.enlarge(t.graded); } else this.draw(p.final, null);
+      /* Into the history picture, then enlarged to the screen; the other
+         history picture is what calm() looks into. */
+      u.tHistory.value = t.history[this.historyAt].texture;
+      u.uHistoryOn.value = this.historyReady ? 1 : 0;
+      this.historyAt = 1 - this.historyAt;
+      this.draw(p.final, t.history[this.historyAt]);
+      this.enlarge(t.history[this.historyAt]);
+      u.uPrevViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      this.historyReady = true;
       renderer.autoClear = autoClear;
     }
     /** Brings the finished picture to the size of the screen. */

@@ -124,7 +124,7 @@
   function both(THREE, near, far, distance) {
     var lod = new THREE.LOD();
     lod.addLevel(near, 0);
-    lod.addLevel(far, distance, 0.05);
+    lod.addLevel(far, distance, 0.2);   // wide, so turning or pacing there flips nothing
     return lod;
   }
 
