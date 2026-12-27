@@ -120,8 +120,13 @@
       }
       var kind = kindHere(), ground = rules.GROUNDS[kind], slope = slopeHere();
       if (S.swimming || waterDepthAt(S.px, S.pz) > 0.9) { S.skid = null; S.speedNow = 0; sfx.splash(); return; }
+      /* A flat stone or slab ends the slide: the terrain slope under it
+         must not keep pulling the body along. */
+      var flat = S.onStone || S.onCrag || slope.slope < 0.15;
+      if (flat) { slope = { x: slope.x * 0.1, z: slope.z * 0.1, slope: slope.slope * 0.1 }; }
       if (S.grounded) {
-        var next = rules.glide(v, slope, S.skid === "tumble" ? Math.max(0.5, ground.rub) + 0.18 : ground.rub, dt);
+        var rub = flat ? 0.95 : S.skid === "tumble" ? Math.max(0.5, ground.rub) + 0.18 : ground.rub;
+        var next = rules.glide(v, slope, rub, dt);
         v.x = next.x; v.z = next.z;
       }
       var speed = Math.hypot(v.x, v.z), held = 1 - 0.68 * collisionGrid.resolve(S.px, S.pz, 0.42, S.py).depth;
@@ -150,7 +155,7 @@
         if (speed > 2) chipBurst(S.px, S.py + 0.15, S.pz, DUST[kind], 5, 2.2, 1.8);
         refreshHUD();
       }
-      slow = speed < 0.9 && S.grounded ? slow + dt : 0;
+      slow = speed < (flat ? 2.4 : 0.9) && S.grounded ? slow + dt : 0;
       if (slow > 0.2) getUp();
     }
 

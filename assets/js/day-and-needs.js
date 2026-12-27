@@ -106,7 +106,13 @@
       }
     }
     /** The most urgent need as a line on the screen. */
+    var lastHealth = null, hurtGlow = 0;
     function showWarning() {
+      /* Taking damage flashes the same frame as heat and cold, in red. */
+      if (lastHealth !== null && S.health < lastHealth) hurtGlow = Math.min(1, 0.35 + (lastHealth - S.health) * 0.08);
+      lastHealth = S.health;
+      hurtGlow = Math.max(0, hurtGlow - 0.03);
+      $("hurtVin").style.opacity = hurtGlow;
       $("coldVin").style.opacity = S.cold ? 1 : 0;
       /* A gentle glow in the pleasant band, the warning glow only above it. */
       $("heatVin").style.opacity = S.heat > NEEDS.heat.hurts ? Math.min(1, 0.25 + S.heat) :
