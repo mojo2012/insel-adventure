@@ -1,8 +1,8 @@
 /**
- * Insel Adventure - the great mine "Sankt Barbara" as plain numbers.
+ * Insel Adventure - the great mine "Sankt Barbara": its rails and its work.
  *
- * Where the galleries and the line are and how a lorry rolls, for the rock of the
- * cave (interiors.js), the ride (mine-cart.js) and the pickaxe work (rock-work.js).
+ * How a lorry rolls along the line, for the ride (mine-cart.js), and what the pickaxe
+ * brings (rock-work.js). Galleries, rails and the fall of rock are in data/caves.js.
  * What stands there, the rails too, is in assets/scenes: colliery.glb inside the
  * mountain, settlement.glb before it. Metres in the frame of the mine: x to the
  * side, z out of the mountain, the mouth at z = 0.
@@ -13,28 +13,10 @@
 
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.caves)) require("./data/caves.js");
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
 
-  /* Galleries as in Interiors.PLANS: [z, x, floor, half width, height]. */
-  var MOUTH = [9, 0, 0, 3.4, 4.6];
-  var PLAN = {
-    square: true, large: true,
-    paths: [
-      /* Main gallery: portal, winding hall, behind the fall the deep chamber. */
-      [MOUTH, [0, 0, 0, 2.1, 3.2], [-16, 0, -0.2, 2.0, 3.1], [-30, 0, -0.5, 2.2, 3.2], [-44, 0, -0.8, 8.4, 8.0], [-60, 0, -1.2, 2.1, 3.1], [-76, -3, -1.8, 2.0, 3.0], [-92, -4, -2.2, 6.6, 6.4]],
-      /* West: stable of the pit ponies and the drowned level. */
-      [[-44, 0, -0.8, 1.9, 2.9], [-48, -14, -1.0, 1.8, 2.8], [-51, -26, -1.4, 4.8, 4.2]],
-      [[-51, -26, -1.4, 1.7, 2.7], [-65, -30, -2.6, 1.7, 2.7], [-79, -28, -3.4, 5.4, 5.0]],
-      /* East: where the ore was cut. */
-      [[-44, 0, -0.8, 1.9, 2.9], [-46, 13, -0.8, 1.8, 2.8], [-52, 24, -0.6, 1.7, 2.7], [-66, 29, -0.4, 5.0, 4.4]]
-    ],
-    pool: [-81, -28, -3.6, 3.9]
-  };
-
-  /* Rails, from the ore bunker in the settlement to the end of the mountain. */
-  var MAIN = [[86, -10], [72, -9.4], [58, -7.6], [42, -3.4], [28, -0.4], [16, 0], [0, 0], [-16, 0], [-30, 0], [-44, 0], [-60, 0], [-76, -3], [-92, -4]];
-  /* The gallery behind the winding hall came down: blows to clear it, and from how far. */
-  var FALL = { hits: 9, reach: 4.4 };
+  var PLAN = InselAdventure.GameData.caves.colliery;
 
   /**
    * What one blow of the pickaxe brings: mostly the ore, always a chance of
@@ -78,7 +60,7 @@
       return best;
     }
   }
-  var main = new Rails(MAIN);
+  var main = new Rails(PLAN.rails);
 
   /**
    * One step of a rolling lorry. cart: { s, v }; push -1..1 along growing s;
@@ -99,6 +81,6 @@
     return hit;
   }
 
-  InselAdventure.MinePlan = { PLAN: PLAN, FALL: FALL, Rails: Rails, main: main, yieldOf: yieldOf, roll: roll, START: main.nearest(0, 17) };
+  InselAdventure.MinePlan = { PLAN: PLAN, FALL: PLAN.fall, Rails: Rails, main: main, yieldOf: yieldOf, roll: roll, START: main.nearest(0, 17) };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.MinePlan;
 })(typeof window !== "undefined" ? window : globalThis);

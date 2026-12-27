@@ -35,8 +35,8 @@ goes in towards +y.
    Properties**. Write over the same file.
 5. `node tools/models/pack.js`, then load the game again. The commit hook packs too.
 
-The shape of the cave itself is in `PLANS` in `assets/js/interiors.js`, that of the great
-mine and the way of its lorries in `assets/js/mine-plan.js`. The ground of the settlement is in
+The shape of the cave itself is in `assets/js/data/caves.js`, with the way of the lorries in the
+great mine. The ground of the settlement is in
 `assets/js/data/world.js` (`yards`); heights in the file are above the door sill of the
 mine, and the ground falls 1.8 cm a metre.
 

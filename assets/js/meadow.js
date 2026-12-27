@@ -28,7 +28,7 @@
       if (game.softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.25) });
       var geometry = models.shape("plants/" + cfg.kind);
       var material = geometry.userData.surface === "leaves" ? sheetMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-      addWind(material, cfg.wind, cfg.h, true);
+      addWind(material, cfg.wind, cfg.tall, true);
       /* One mesh for each quarter around the player: what lies behind the camera
          is then not drawn at all. */
       var quarters = [0, 1, 2, 3].map(function () {
@@ -46,69 +46,17 @@
         /* Denser near the player, thinner at the wrap-field edge. */
         var v = 0.86 + meadowRng() * 0.24;
         items.push({
-          ox: ((meadowRng() + meadowRng() + meadowRng()) / 1.5 - 1) * cfg.r,
-          oz: ((meadowRng() + meadowRng() + meadowRng()) / 1.5 - 1) * cfg.r,
-          s: cfg.sMin + meadowRng() * (cfg.sMax - cfg.sMin),
+          ox: ((meadowRng() + meadowRng() + meadowRng()) / 1.5 - 1) * cfg.radius,
+          oz: ((meadowRng() + meadowRng() + meadowRng()) / 1.5 - 1) * cfg.radius,
+          s: cfg.size[0] + meadowRng() * (cfg.size[1] - cfg.size[0]),
           rot: meadowRng() * Math.PI * 2,
           tint: [v, v * (0.97 + meadowRng() * 0.05), v]
         });
       }
       groundSets.push({ cfg: cfg, quarters: quarters, items: items });
     }
-    (function plantMeadow() {
-      addGroundSet({ kind: "straw", count: 460, r: 70, h: 1.15,
-        wind: 0.13, sMin: 0.8, sMax: 1.3, hMin: 2.6, hMax: H(72), moistMin: -9, moistMax: 0.05,
-        patchScale: 0.02, patchThresh: 0.05, patchOff: 11.7, riverMin: 7, volcMin: D(380),
-        tintByGround: true, maxSlope: 0.9 });
-      addGroundSet({ kind: "daisy", count: 560, r: 64, h: 0.62,
-        wind: 0.05, sMin: 0.85, sMax: 1.42, hMin: 2.7, hMax: H(80), moistMin: -0.55, moistMax: 9,
-        patchScale: 0.021, patchThresh: 0.12, patchOff: 21.3, riverMin: 7, volcMin: D(380), maxSlope: 0.85 });
-      addGroundSet({ kind: "poppy", count: 420, r: 64, h: 0.66,
-        wind: 0.05, sMin: 0.85, sMax: 1.42, hMin: 2.7, hMax: H(64), moistMin: -0.75, moistMax: 0.45,
-        patchScale: 0.02, patchThresh: 0.18, patchOff: 31.9, riverMin: 7, volcMin: D(380), maxSlope: 0.85 });
-      addGroundSet({ kind: "cornflower", count: 460, r: 64, h: 0.62,
-        wind: 0.05, sMin: 0.85, sMax: 1.42, hMin: 2.7, hMax: H(76), moistMin: -0.5, moistMax: 0.6,
-        patchScale: 0.02, patchThresh: 0.16, patchOff: 41.2, riverMin: 7, volcMin: D(380), maxSlope: 0.85 });
-      addGroundSet({ kind: "buttercup", count: 620, r: 64, h: 0.55,
-        wind: 0.05, sMin: 0.85, sMax: 1.42, hMin: 2.7, hMax: H(108), moistMin: -0.15, moistMax: 9,
-        patchScale: 0.021, patchThresh: 0.05, patchOff: 51.6, riverMin: 5, volcMin: D(380), maxSlope: 0.85 });
-      addGroundSet({ kind: "lavender", count: 300, r: 64, h: 0.72,
-        wind: 0.06, sMin: 0.85, sMax: 1.42, hMin: 3, hMax: H(70), moistMin: -0.9, moistMax: 0.1,
-        patchScale: 0.02, patchThresh: 0.22, patchOff: 61.4, riverMin: 8, volcMin: D(380), maxSlope: 0.85 });
-      addGroundSet({ kind: "clover", count: 300, r: 42, h: 0.42,
-        wind: 0.03, sMin: 0.8, sMax: 1.3, hMin: 2.6, hMax: H(78), moistMin: -0.2, moistMax: 9,
-        patchScale: 0.022, patchThresh: -0.05, patchOff: 71.8, riverMin: 6, volcMin: D(380), maxSlope: 0.9 });
-      addGroundSet({ kind: "fern", count: 420, r: 66, h: 0.85,
-        wind: 0.07, sMin: 0.8, sMax: 1.35, hMin: 2.6, hMax: H(82), moistMin: 0.05, moistMax: 9,
-        patchScale: 0.02, patchThresh: 0.0, patchOff: 81.5, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0 });
-      /* Forest floor. */
-      addGroundSet({ kind: "fern", count: 620, r: 52, h: 0.85,
-        wind: 0.05, sMin: 1.15, sMax: 2.0, hMin: 3, hMax: H(100), moistMin: -0.35, moistMax: 9,
-        patchScale: 0.035, patchThresh: -0.15, patchOff: 87.7, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0, forestMin: 0.3 });
-      addGroundSet({ kind: "broadleaf", count: 1500, r: 46, h: 0.7,
-        wind: 0.05, sMin: 0.9, sMax: 1.9, hMin: 3, hMax: H(92), moistMin: -0.45, moistMax: 9,
-        patchScale: 0.041, patchThresh: -0.22, patchOff: 133.1, riverMin: 3.5, volcMin: D(380), maxSlope: 1.0, forestMin: 0.22 });
-      addGroundSet({ kind: "sapling", count: 420, r: 56, h: 1.4,
-        wind: 0.05, sMin: 0.6, sMax: 1.5, hMin: 3, hMax: H(100), moistMin: -0.6, moistMax: 9,
-        patchScale: 0.05, patchThresh: -0.2, patchOff: 151.9, riverMin: 5, volcMin: D(380), maxSlope: 0.9, forestMin: 0.25 });
-      /* Under water; s is limited so that nothing sticks out. */
-      addGroundSet({ kind: "seagrass", count: 2600, r: 40, h: 1, wind: 0.16, sMin: 0.5, sMax: 1.1, water: [0.7, 9], sea: true,
-        patchScale: 0.045, patchThresh: 0.0, patchOff: 171.3, maxSlope: 1.0 });
-      addGroundSet({ kind: "kelp", count: 360, r: 46, h: 1, wind: 0.10, sMin: 1.6, sMax: 4.2, water: [2.2, 16], sea: true,
-        patchScale: 0.03, patchThresh: 0.12, patchOff: 191.7, maxSlope: 1.6 });
-      addGroundSet({ kind: "pondweed", count: 700, r: 38, h: 1, wind: 0.10, sMin: 0.5, sMax: 1.5, water: [0.5, 8], sea: false,
-        patchScale: 0.05, patchThresh: -0.12, patchOff: 211.9, maxSlope: 1.0 });
-      /* Mushrooms are the pickable forage varieties (dense forest only),
-         not decoration - see forage.js. */
-      addGroundSet({ kind: "twigs", count: 260, r: 54, h: 0.3,
-        wind: 0, sMin: 1.3, sMax: 2.4, hMin: 3, hMax: H(108), moistMin: -9, moistMax: 9,
-        patchScale: 0.03, patchThresh: -0.4, patchOff: 97.1, riverMin: 5, volcMin: D(380), maxSlope: 0.7, forestMin: 0.25 });
-      addGroundSet({ kind: "dandelion", count: 420, r: 52, h: 0.3,
-        wind: 0.03, sMin: 0.9, sMax: 1.4, hMin: 2.7, hMax: H(90), moistMin: -0.4, moistMax: 9,
-        patchScale: 0.024, patchThresh: 0.02, patchOff: 233.7, riverMin: 6, volcMin: D(380), maxSlope: 0.8 });
-      /* What grows on mud, morass and bog. */
-      InselAdventure.SoftGround.PLANTS.forEach(addGroundSet);
-    })();
+    /* The kinds are in data/meadow.js; nothing of it grows on the slopes of the volcano. */
+    InselAdventure.GameData.meadow.forEach(addGroundSet);
     function refreshLocalGround(px, pz) {
       lastGroundX = px; lastGroundZ = pz;
       groundQueue = null;
@@ -130,7 +78,7 @@
       if (!q.sets.length) groundQueue = null;
     }
     function refreshGroundSet(set, px, pz, clearings, cover) {
-      var cfg = set.cfg, period = cfg.r * 2;
+      var cfg = set.cfg, water = cfg.sea || cfg.pond, moistRange = cfg.moist || [-Infinity, Infinity], period = cfg.radius * 2;
       set.quarters.forEach(function (quarter) { quarter.inst.count = 0; quarter.box.makeEmpty(); });
       for (var i = 0; i < set.items.length; i++) {
         var t = set.items[i];
@@ -138,13 +86,13 @@
         var wz = t.oz + Math.round((pz - t.oz) / period) * period;
         var dist = Math.hypot(wx - px, wz - pz);
         var s = 0, gy = 0;
-        if (dist < cfg.r + 6) {
+        if (dist < cfg.radius + 6) {
           var h = groundH(wx, wz), deep = waterDepthAt(wx, wz);
-          if (cfg.water) {
-            if (deep > cfg.water[0] && deep < cfg.water[1] && cfg.sea === (waterLevelAt(wx, wz) < 0.05) &&
-                vnoise(wx * cfg.patchScale + cfg.patchOff, wz * cfg.patchScale + cfg.patchOff * 1.7) > cfg.patchThresh &&
-                Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope) {
-              s = Math.min(t.s, deep * 0.8) * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
+          if (water) {
+            if (deep > water[0] && deep < water[1] && !!cfg.sea === (waterLevelAt(wx, wz) < 0.05) &&
+                vnoise(wx * cfg.patch[0] + cfg.patch[2], wz * cfg.patch[0] + cfg.patch[2] * 1.7) > cfg.patch[1] &&
+                Math.abs(groundH(wx + 1.2, wz) - h) < cfg.slope) {
+              s = Math.min(t.s, deep * 0.8) * clamp((1 - dist / (cfg.radius + 6)) * 3.2, 0.0001, 1);
               gy = h - 0.03;
               _tmpColor.fromArray(t.tint);
             }
@@ -155,36 +103,35 @@
               game.shore.softGround.at(wx, wz, _softAt);
               for (var id in cfg.soft) share += cfg.soft[id] * smooth(0.25, 0.7, _softAt[id]);
             }
-            if ((i + 0.5) / set.items.length < share && Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope && !(game.oldPaths && game.oldPaths.cover(wx, wz) > 0.2) &&
+            if ((i + 0.5) / set.items.length < share && Math.abs(groundH(wx + 1.2, wz) - h) < cfg.slope && !(game.oldPaths && game.oldPaths.cover(wx, wz) > 0.2) &&
                 !clearings.some(function (c) { return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r; })) {
-              s = t.s * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
+              s = t.s * clamp((1 - dist / (cfg.radius + 6)) * 3.2, 0.0001, 1);
               gy = h - 0.03;
               _tmpColor.fromArray(t.tint);
             }
-          } else if (deep < 0.02 && h > cfg.hMin && h < cfg.hMax) {
+          } else if (deep < 0.02 && h > cfg.height[0] && h < H(cfg.height[1])) {
             var moist = moisture(wx, wz);
             var ri = riverInfo(wx, wz);
             var volc = Math.hypot(wx - VOLCANO.x, wz - VOLCANO.z);
-            var patch = vnoise(wx * cfg.patchScale + cfg.patchOff,
-              wz * cfg.patchScale + cfg.patchOff * 1.7);
-            var slopeOK = !cfg.maxSlope ||
-              Math.abs(groundH(wx + 1.2, wz) - h) < cfg.maxSlope;
-            /* Only sparse dune grass patches on the beach. */
-            var sandOK = h >= 2.7 || (cfg.sandPatch != null && patch > cfg.sandPatch);
+            var patch = vnoise(wx * cfg.patch[0] + cfg.patch[2],
+              wz * cfg.patch[0] + cfg.patch[2] * 1.7);
+            var slopeOK = !cfg.slope ||
+              Math.abs(groundH(wx + 1.2, wz) - h) < cfg.slope;
+            var sandOK = h >= 2.7;
             var inWreck = game.sights.wrecks.some(function (w) { return Math.hypot(w.x - wx, w.z - wz) < 5.4; });
             var blocked = inWreck || clearings.some(function (c) {
               return c.covers ? c.covers(wx, wz) : Math.hypot(c.x - wx, c.z - wz) < c.r;
             }) || game.sights.lava.plan.scorched(wx, wz);
             if (!blocked && game.shore.softGround) { game.shore.softGround.at(wx, wz, _softAt); blocked = Math.max(_softAt.mud, _softAt.mire, _softAt.bog, _softAt.gravel) > 0.45; }
-            if (!blocked && cfg.forestMin) { sampleGround(wx, wz, cover); blocked = cover.forest < cfg.forestMin; }
-            if (!blocked && moist > cfg.moistMin && moist < cfg.moistMax && patch > cfg.patchThresh &&
-                volc > cfg.volcMin && slopeOK && sandOK &&
-                !(ri && ri.dist < cfg.riverMin)) {
-              s = t.s * clamp((1 - dist / (cfg.r + 6)) * 3.2, 0.0001, 1);
+            if (!blocked && cfg.forest) { sampleGround(wx, wz, cover); blocked = cover.forest < cfg.forest; }
+            if (!blocked && moist > moistRange[0] && moist < moistRange[1] && patch > cfg.patch[1] &&
+                volc > D(380) && slopeOK && sandOK &&
+                !(ri && ri.dist < cfg.river)) {
+              s = t.s * clamp((1 - dist / (cfg.radius + 6)) * 3.2, 0.0001, 1);
               if (h < 2.7) s *= 0.75;
               gy = h - 0.03;
               _tmpColor.fromArray(t.tint);
-              if (cfg.tintByGround) {
+              if (cfg.tinted) {
                 /* Lush green in moist hollows, straw-like in dry spots. */
                 var dryness = clamp(0.5 - moist * 0.75, 0, 1);
                 if (h < 2.7) dryness = Math.max(dryness, 0.85);

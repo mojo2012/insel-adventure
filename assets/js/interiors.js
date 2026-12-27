@@ -15,45 +15,11 @@
 
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  if (typeof require === "function" && !InselAdventure.MinePlan) require("./mine-plan.js");
-  if (typeof require === "function" && !InselAdventure.TemplePlan) require("./temple-plan.js");
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.caves)) require("./data/caves.js");
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp;
 
-  /* Nodes: [z, x, floor, half width, height]. Every list is one passage. */
-  var FUNNEL = [9, 0, 0, 3.4, 4.6];
-  var PLANS = {
-    small: { paths: [[FUNNEL, [1, 0, 0, 1.6, 2.7], [-3.5, 0, 0, 1.3, 2.4], [-7.5, 0.6, 0.05, 3.2, 3.1]]] },
-    store: { paths: [[FUNNEL, [1, 0, 0, 1.7, 2.6], [-3.5, 0, 0, 1.3, 2.3], [-7, -0.6, 0, 2.7, 2.8], [-11, -3.4, 0.2, 2.1, 2.5]]] },
-    home: {
-      paths: [[FUNNEL, [1, 0, 0, 1.7, 2.8], [-3.5, 0, 0, 1.35, 2.4], [-8, 0, 0.05, 3.7, 3.2]],
-        [[-8, 0, 0.05, 1.4, 2.4], [-11, -4, 0.35, 1.25, 2.2], [-13, -7, 0.4, 2.7, 2.7]]],
-      windows: [[[-7.5, 2.4, 1.0, 0.95, 1.5], [6, 4.6, 0.85, 1.4, 1.9]]]
-    },
-    hall: {   // the second window keeps clear of the slope beside the cave
-      paths: [[FUNNEL, [1, 0, 0, 2.5, 3.8], [-4, 0, 0, 2.1, 3.3], [-12, 0, 0, 5.6, 5.2]],
-        [[-12, 0, 0, 2, 2.6], [-18, 2, 0.8, 1.5, 2.5], [-22, 3, 1.1, 3.0, 3.1]]],
-      windows: [[[-11, 4.2, 1.0, 1.1, 1.7], [6, 6.6, 0.85, 1.6, 2.2]], [[-11, -4.2, 1.0, 1.1, 1.7], [6, -4.8, 0.85, 1.2, 2.0]]]
-    },
-    crack: { /* A narrow way down to a dome. */
-      paths: [[FUNNEL, [0, 0, 0, 1.35, 2.4], [-6, -1, -0.6, 1.4, 2.5], [-12, 3, -1.8, 1.6, 2.8], [-19, 1, -3.0, 1.4, 2.5], [-27, -3, -3.6, 6.2, 6.4]],
-        [[-27, -3, -3.6, 1.8, 2.6], [-34, -8, -3.2, 2.7, 3.0]]]
-    },
-    tomb: {
-      paths: [[FUNNEL, [0, 0, 0, 1.3, 2.5], [-7, 1, -0.3, 1.4, 2.5], [-14, -1, -1.0, 3.6, 3.6], [-20, -1, -1.0, 1.3, 2.4], [-27, 0, -1.2, 4.6, 4.4]]]
-    },
-    pool: {
-      paths: [[FUNNEL, [0, 0, 0, 2.0, 3.0], [-8, 2, -0.8, 1.7, 2.8], [-16, 4, -2.2, 2.4, 3.4], [-26, 0, -3.0, 7.0, 7.0]]],
-      pool: [-28, 0, -3.35, 4.6]
-    },
-    mine: {
-      paths: [[FUNNEL, [0, 0, 0, 1.75, 2.9], [-14, 0, -0.4, 1.7, 2.8], [-26, 1, -1.0, 1.7, 2.8], [-35, 1, -1.4, 3.8, 3.8]],
-        [[-14, 0, -0.4, 1.4, 2.5], [-20, -7, -0.8, 1.45, 2.5], [-24, -12, -1.0, 2.9, 3.0]],
-        [[-26, 1, -1.0, 1.4, 2.5], [-30, 7, -1.2, 1.4, 2.4], [-32, 11, -1.3, 1.5, 2.3]]],
-      square: true
-    },
-    colliery: InselAdventure.MinePlan.PLAN,
-    firetemple: InselAdventure.TemplePlan.PLAN
-  };
+  /* The shapes are data/caves.js. */
+  var PLANS = InselAdventure.GameData.caves;
 
   /* Rock around a window: metres beside it, and metres before the hill. */
   var FRAME = 2.8, AHEAD = 2.6;

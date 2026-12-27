@@ -9,7 +9,7 @@
  *   Jumping follows the same hold as walking: the slower the ground lets
  *   one walk, the weaker the jump, and deep in the bog the feet are stuck
  *   and do not leave the ground at all.
- * - PLANTS are the ground plants of the wet kinds (shapes: assets/models/plants).
+ * What grows on the wet kinds is in data/meadow.js.
  *
  * No DOM, no Three.js, no random numbers: nothing else on the island moves.
  */
@@ -207,22 +207,7 @@
      bog walks at about 0.29 (0.26 standing still), pure morass at 0.40. */
   Footing.STUCK_PACE = 0.30;
 
-  function plant(kind, count, r, h, wind, sMin, sMax, soft) {
-    return { kind: kind, count: count, r: r, h: h, wind: wind, sMin: sMin, sMax: sMax, soft: soft, maxSlope: 0.6 };
-  }
-  /** soft: how densely the plant stands on each kind of ground, 0..1. */
-  var PLANTS = [
-    plant("rush", 620, 46, 0.9, 0.05, 0.7, 1.35, { mud: 0.45, mire: 0.75, bog: 0.35 }),
-    plant("marigold", 380, 42, 0.4, 0.02, 0.8, 1.4, { mud: 0.55, mire: 0.5 }),
-    plant("butterbur", 260, 44, 0.8, 0.03, 0.8, 1.5, { mud: 0.18, mire: 0.7 }),
-    plant("horsetail", 420, 42, 0.8, 0.03, 0.7, 1.3, { mud: 0.12, mire: 0.8 }),
-    plant("cottongrass", 620, 52, 0.7, 0.07, 0.8, 1.35, { bog: 0.8 }),
-    plant("heather", 420, 48, 0.5, 0.02, 0.8, 1.6, { bog: 0.6 }),
-    plant("peatmoss", 460, 36, 0.3, 0, 0.7, 1.7, { bog: 0.95, mire: 0.15 })
-  ];
-
   InselAdventure.SoftGround = SoftGround;
   InselAdventure.Footing = Footing;
-  SoftGround.PLANTS = PLANTS;
   if (typeof module !== "undefined" && module.exports) module.exports = { SoftGround: SoftGround, Footing: Footing };
 })(typeof window !== "undefined" ? window : globalThis);
