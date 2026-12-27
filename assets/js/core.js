@@ -1751,10 +1751,9 @@
       trap.soak = 0;
       return trap;
     }
-    /** A freshly laid trap at a measured spot. */
+    /** The state of one freshly laid at a measured spot. */
     static lay(spot, nowHours) {
       return {
-        x: spot.x, z: spot.z, rot: spot.rot || 0,
         habitat: spot.habitat === "sea" ? "sea" : "fresh",
         quality: Math.max(0, Number(spot.quality) || 0),
         fish: 0, crab: 0, progress: 0, soak: 0,
@@ -1762,40 +1761,29 @@
         lastHour: Number(nowHours) || 0
       };
     }
-    /** Save form: [x, z, rot, habitat, quality, fish, crab,
-        durability, lastHour, progress, soak]. */
-    static serializeTrap(trap) {
-      return [trap.x, trap.z, trap.rot || 0,
-        trap.habitat === "sea" ? 1 : 0,
+    /** Save form: [habitat, quality, fish, crab, durability, lastHour, progress, soak]. */
+    static serialize(trap) {
+      return [trap.habitat === "sea" ? 1 : 0,
         Math.round((trap.quality || 0) * 100) / 100,
         trap.fish || 0, trap.crab || 0, trap.durability || 0,
         Math.round((trap.lastHour || 0) * 10) / 10,
         Math.round((trap.progress || 0) * 100) / 100,
         Math.round((trap.soak || 0) * 10) / 10];
     }
-    /** Clean a loaded trap list: finite, bounded, capped catch. */
-    static normalizeTraps(list) {
-      var out = [];
-      (Array.isArray(list) ? list : []).slice(0, 100).forEach(function (e) {
-        if (!Array.isArray(e) || !isFinite(e[0]) || !isFinite(e[1])) return;
-        var fish = MathUtils.clamp(Math.floor(Number(e[5])) || 0, 0,
-          FishTrapRules.MAX_CATCH);
-        var crab = MathUtils.clamp(Math.floor(Number(e[6])) || 0, 0,
-          FishTrapRules.MAX_CATCH - fish);
-        out.push({
-          x: e[0], z: e[1],
-          rot: isFinite(Number(e[2])) ? MathUtils.clamp(Number(e[2]), -20, 20) : 0,
-          habitat: e[3] === 1 ? "sea" : "fresh",
-          quality: MathUtils.clamp(Number(e[4]) || 0, 0, 20),
-          fish: fish, crab: crab,
-          durability: MathUtils.clamp(Math.floor(Number(e[7])) || 0, 0,
-            FishTrapRules.MAX_DURABILITY),
-          lastHour: Math.max(0, Number(e[8]) || 0),
-          progress: MathUtils.clamp(Number(e[9]) || 0, 0, 0.99),
-          soak: MathUtils.clamp(Number(e[10]) || 0, 0, 24)
-        });
-      });
-      return out;
+    /** The state from its save form, which may be damaged: finite, bounded, capped catch. */
+    static normalize(saved) {
+      var e = Array.isArray(saved) ? saved : [];
+      var fish = MathUtils.clamp(Math.floor(Number(e[2])) || 0, 0, FishTrapRules.MAX_CATCH);
+      return {
+        habitat: e[0] === 1 ? "sea" : "fresh",
+        quality: MathUtils.clamp(Number(e[1]) || 0, 0, 20),
+        fish: fish,
+        crab: MathUtils.clamp(Math.floor(Number(e[3])) || 0, 0, FishTrapRules.MAX_CATCH - fish),
+        durability: MathUtils.clamp(Math.floor(Number(e[4])) || 0, 0, FishTrapRules.MAX_DURABILITY),
+        lastHour: Math.max(0, Number(e[5]) || 0),
+        progress: MathUtils.clamp(Number(e[6]) || 0, 0, 0.99),
+        soak: MathUtils.clamp(Number(e[7]) || 0, 0, 24)
+      };
     }
   }
 

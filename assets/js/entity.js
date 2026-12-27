@@ -100,8 +100,8 @@
     static get fresh() { return undefined; }
     /** The parts of the running game, from the EntityWorld. */
     get game() { return this.entity.world.game; }
-    /** Its texts and numbers for the player, from Catalogs. */
-    get words() { return InselAdventure.Catalogs.buildings[this.entity.kind]; }
+    /** Its texts for the player, from Catalogs; with its numbers when it can be built. */
+    get words() { return InselAdventure.Catalogs.things[this.entity.kind]; }
     /** One of its `static texts` with everything in braces filled in. @param {string} key @param {Record<string, any>} [values] @returns {string} */
     says(key, values) { return InselAdventure.fillText(this.words[key], values || {}); }
 
@@ -134,6 +134,7 @@
     id: field("a short name of letters and digits", function (v) { return /^[a-z][A-Za-z0-9]*$/.test(v); }),
     model: field("the name of a file in assets/models, without .glb", function (v) { return /^[a-z][\w-]*(\/[\w-]+)*$/i.test(v); }),
     saveAs: field("a name in the save game", function (v) { return /^[a-z][A-Za-z0-9]*$/.test(v); }),
+    shared: fields.flag(),
     foot: fields.group({ reach: fields.metres(0, 5), deeper: fields.metres(0, 3) })
   };
 
@@ -175,6 +176,8 @@
     on(event, heard) { (this.listeners[event] = this.listeners[event] || []).push(heard); }
     /** Says that something happened. @param {string} event @param {any} [detail] */
     emit(event, detail) { (this.listeners[event] || []).slice().forEach(function (heard) { heard(detail); }); }
+    /** Brings what older saves say about its kind into today's form, in the data itself. @param {any} _data the save game */
+    static upgrade(_data) {}
     /** What all its abilities offer the player. @param {"floor"} [from] asked by the menu of the floor it stands on @returns {any[]} */
     actions(from) { return this.abilities.reduce(function (/** @type {any[]} */ list, ability) { return list.concat(ability.actions(from)); }, []); }
   }
@@ -184,6 +187,8 @@
   Entity.model = "";
   /** List in the save game; its id when left out. */
   Entity.saveAs = "";
+  /** In multiplayer: is it there for all, or does everyone have their own? */
+  Entity.shared = true;
   /** On a slope: how far around it the ground counts, and how much deeper than that its foot goes. */
   Entity.foot = { reach: 0, deeper: 0 };
   /** @type {Ability[]} */
@@ -206,6 +211,7 @@
         if (["length", "name", "prototype", "abilities"].indexOf(own) < 0 && !(own in ABOUT) && typeof /** @type {any} */ (Kind)[own] !== "function") throw new Error(name + " has no field \"" + own + "\". There are: " + Object.keys(ABOUT).concat("abilities").join(", ") + ".");
       });
       ABOUT.model.take(Kind.model, name + ": model");
+      ABOUT.shared.take(Kind.shared, name + ": shared");
       Kind.foot = ABOUT.foot.take(Kind.foot, name + ": foot");
       Kind.saveAs = ABOUT.saveAs.take(Kind.saveAs || Kind.id, name + ": saveAs");
       kinds.forEach(function (other) { if (other.saveAs === Kind.saveAs) throw new Error(name + " is saved as \"" + Kind.saveAs + "\", like \"" + other.id + "\"."); });
@@ -314,6 +320,8 @@
       });
       return out;
     }
+    /** Brings the things of an older save game into today's form. @param {any} data */
+    static upgrade(data) { Entities.all().forEach(function (Kind) { Kind.upgrade(data); }); }
     /** Where an entry of the save game puts its thing, and its states; null for a damaged one. @param {typeof Entity} Kind @param {any} entry */
     static read(Kind, entry) {
       if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) return null;

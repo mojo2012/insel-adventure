@@ -15,13 +15,14 @@
       updateChunkVisibility, forestStreamer, treeRegistry, isTreeFruit, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
       tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
       raisedFloorAt, places, SIGHTS, S, workshops, everyBuilding, parts, hunt, buildHut, hutGroundAt, standingHeight, entities,
-      buildFishTrap, refreshFishTrapVisual, BUILDINGS, TOOLS, TOOL_ORDER,
+      BUILDINGS, TOOLS, TOOL_ORDER,
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
       refreshCraftPanel, toast, MAP_RANGE, refreshAllCracks, projectileMesh, isNight, palmNuts, appleCrop, isPlantedAppleHole, plantedAppleTree,
       appleKeyOf, appleCapacity, showApples, showAllWildApples, serializeFallenApples, restoreFallenApples, TORCH_SECONDS, setTorch, absHours,
       barkCuts, deadwood, setTreeVisible, restoreFelled, refreshBarkPatch, showReeds, farm, regrowCheck, pitWaterAmount, buildHole,
       updatePlanted, clearStreamBeds, leadRivers, forgetRivers, showTrenches, cleanupOverlappingPits, resetGame
     } = game;
+    var Placement = InselAdventure.Abilities.Placement;
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Autosave =================
@@ -113,12 +114,6 @@
         waypoint: S.waypoint ? { x: r1(S.waypoint.x), z: r1(S.waypoint.z) } : null,
         huts: game.huts.map(function (h) { return [r1(h.x), r1(h.z), r3(h.rot), h.kind]; }),
         ...entities.save(),
-        fishTraps: game.fishTraps.map(function (trap) {
-          InselAdventure.FishTrapRules.advance(trap, absHours());
-          var entry = InselAdventure.FishTrapRules.serializeTrap(trap);
-          entry[0] = r2(entry[0]); entry[1] = r2(entry[1]); entry[2] = r3(entry[2]);
-          return entry;
-        }),
         treeGear: game.climbing.gearBook.serialize(),
         bases: parts.serialize(),
         boulders: boulders.filter(function (b) { return b.hitsLeft < b.maxHits; })
@@ -313,24 +308,20 @@
         if (!Array.isArray(list)) return;
         list.slice(0, 200).forEach(function (item) {
           if (!Array.isArray(item) || !isFinite(item[0]) || !isFinite(item[1])) return;
-          forestStreamer.addExclusion(item[0], item[1], radius);
+          if (radius) forestStreamer.addExclusion(item[0], item[1], radius);
           build(item);
         });
       }
+      InselAdventure.EntityWorld.upgrade(d);
       restore(d.huts, BUILDINGS.hut.clear, function (h) {
         buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
       });
       InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
-        restore(d[Kind.saveAs], BUILDINGS[Kind.id].clear, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(Kind, entry)); });
+        restore(d[Kind.saveAs], (InselAdventure.Entities.settings(Kind.id, Placement) || {}).clear, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(Kind, entry)); });
       });
       workshops.restore(d, function (kind, x, z, rot, heat) {
         forestStreamer.addExclusion(x, z, BUILDINGS[kind].clear);
         workshops.build(kind, x, z, rot, heat);
-      });
-      InselAdventure.FishTrapRules.normalizeTraps(d.fishTraps).forEach(function (state) {
-        var trap = buildFishTrap(state);
-        InselAdventure.FishTrapRules.advance(trap, absHours());
-        refreshFishTrapVisual(trap);
       });
       var Container = InselAdventure.Abilities.Container;
       /* Discovery visibility migrates from what is carried/stored. */
@@ -519,7 +510,7 @@
       });
       /* In a world that has changed since, no tree may stand in a building. */
       if (!sameWorld) treeRegistry.forEach(function (tree) {
-        if (tree.removed || tree.felled || !game.huts.concat(entities.all(), workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
+        if (tree.removed || tree.felled || !game.huts.concat(entities.with(Placement), workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
         tree.removed = true;
         setTreeVisible(tree, false);
         nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });

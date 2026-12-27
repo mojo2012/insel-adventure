@@ -42,7 +42,7 @@
     "forges", "smokehouses", "saltPans", "treeGear", "bases", "holes",
     "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
     "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut", "trenches"]
-    .concat(InselAdventure.Entities.all().map(function (/** @type {any} */ Kind) { return Kind.saveAs; }));
+    .concat(InselAdventure.Entities.all().filter(function (/** @type {any} */ Kind) { return Kind.shared; }).map(function (/** @type {any} */ Kind) { return Kind.saveAs; }));
 
   function randomCode(random) {
     var rnd = typeof random === "function" ? random : Math.random;

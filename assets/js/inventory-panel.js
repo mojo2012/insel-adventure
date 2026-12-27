@@ -10,7 +10,7 @@
 
   function create(game) {
     var {
-      ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio, sfx, costText, equipTool
+      ITEMS, S, TOOLS, TOOL_ORDER, initAudio, sfx, costText, equipTool
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -254,7 +254,7 @@
       setFree: function () { game.gathering.releaseButterfly(); },
       layOut: function (/** @type {string} */ type) { InselAdventure.Abilities.Portable.layOut(game.entities, type); },
       lightTorch: function () { game.finds.toggleTorch(); },
-      layFishTrap: function () { home.placeFishTrap(); },
+      layFishTrap: function (/** @type {string} */ type) { var CatchesFish = InselAdventure.Abilities.CatchesFish; CatchesFish.lay(game.entities, CatchesFish.thingOf(type)); },
       leanLadder: leanLadderHere
     };
     /** Closes the inventory first. @param {(type?: any) => void} work @param {string} [type] */

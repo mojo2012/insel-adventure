@@ -91,29 +91,18 @@ test("worn-out trap catches nothing until repaired", () => {
   assert.ok(after.fish + after.crab >= 1, "repaired trap fishes again");
 });
 
-test("trap state persists through serialize and normalize", () => {
-  const trap = FishTrapRules.lay(
-    { x: 12.5, z: -40.25, rot: 0.7, habitat: "sea", quality: 3.5 }, 100);
+test("trap state persists through save and load, a damaged one too", () => {
+  const trap = FishTrapRules.lay({ habitat: "sea", quality: 3.5 }, 100);
   FishTrapRules.advance(trap, 108, () => 0.1);
-  const saved = FishTrapRules.serializeTrap(trap);
-  const loaded = FishTrapRules.normalizeTraps([saved, ["x"], null, [1]]);
-  assert.equal(loaded.length, 1, "junk entries dropped");
-  assert.equal(loaded[0].x, 12.5);
-  assert.equal(loaded[0].habitat, "sea");
-  assert.equal(loaded[0].fish, trap.fish);
-  assert.equal(loaded[0].crab, trap.crab);
-  assert.equal(loaded[0].durability, trap.durability);
-  assert.equal(loaded[0].lastHour, 108);
-  const fresh = FishTrapRules.normalizeTraps(
-    [FishTrapRules.serializeTrap(FishTrapRules.lay(
-      { x: 0, z: 0, habitat: "fresh", quality: 0 }, 5))]);
-  assert.equal(fresh[0].habitat, "fresh");
-  const capped = FishTrapRules.normalizeTraps(
-    [[0, 0, 0, 1, 99, 9, 9, 99, -5, 9, 99]]);
-  assert.equal(FishTrapRules.totalCatch(capped[0]),
-    FishTrapRules.MAX_CATCH, "corrupt catch capped");
-  assert.equal(capped[0].durability, FishTrapRules.MAX_DURABILITY);
-  assert.equal(capped[0].lastHour, 0);
+  const saved = FishTrapRules.serialize(trap);
+  assert.deepEqual(saved.slice(0, 6), [1, 3.5, trap.fish, trap.crab, trap.durability, 108]);
+  assert.deepEqual(FishTrapRules.serialize(FishTrapRules.normalize(saved)), saved);
+  assert.equal(FishTrapRules.normalize([0, 0, 0, 0, 6, 5, 0, 0]).habitat, "fresh");
+  const capped = FishTrapRules.normalize([1, 99, 9, 9, 99, -5, 9, 99]);
+  assert.equal(FishTrapRules.totalCatch(capped), FishTrapRules.MAX_CATCH, "corrupt catch capped");
+  assert.equal(capped.durability, FishTrapRules.MAX_DURABILITY);
+  assert.equal(capped.lastHour, 0);
+  assert.equal(FishTrapRules.normalize("x").fish, 0);
 });
 
 test("salt pan building and salt recipe need pan, sea and fuel", () => {
@@ -189,17 +178,9 @@ test("salt preserves fish and meat into filling reserve food", () => {
 
 test("trap and salt are wired into the game", () => {
   const app = require("./app-source.js").appSource;
-  assert.match(app, /function buildFishTrap/, "placed trap model");
-  assert.match(app, /function updateFishTraps/, "passive catch update");
-  assert.match(app, /function placeFishTrap/, "laying a trap");
-  assert.match(app, /function collectFishTrap/, "emptying a trap");
-  assert.match(app, /function repairFishTrap/, "repairing a trap");
-  assert.match(app, /function takeFishTrap/, "packing a trap back up");
   assert.match(app, /kind: "fishTrap"/, "E prompt at the trap");
   assert.match(app, /kind: "placeFishTrap"/, "E prompt to lay a trap");
   assert.match(app, /kind: "saltPan"/, "E prompt at the salt pan");
-  assert.match(app, /fishTraps: fishTraps\.map/, "traps saved");
-  assert.match(app, /normalizeTraps\(d\.fishTraps\)/, "traps loaded");
   assert.match(app, /Fischreuse ausgelegt/, "logbook milestone");
   assert.equal(Catalogs.recipes.salt.made, "Salz gesiedet", "logbook recipe");
   for (const type of ["fishTrap", "salt", "saltedFish", "saltedMeat",

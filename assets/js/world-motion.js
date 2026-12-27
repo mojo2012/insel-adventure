@@ -144,7 +144,6 @@
       });
       crafting.updateCooking(dt);
       workshops.update();
-      home.updateFishTraps(dt);
     }
     /** Gathered things grow back after a while. */
     var regrowWait = 0;

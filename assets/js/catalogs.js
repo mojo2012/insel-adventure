@@ -24,6 +24,7 @@
     require("./entities/cabinet.js");
     require("./entities/campfire.js");
     require("./entities/well.js");
+    require("./entities/fish-trap.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -57,6 +58,9 @@
     var tools = joined(data.tools, texts.tools), recipes = joined(data.recipes, texts.recipes), 
       buildings = joined(Object.assign(built(InselAdventure.Entities.all(), texts.buildings), data.buildings), texts.buildings);
     var all = function () { return true; };
+    /* Every class of things, also what is not in the building book. */
+    var /** @type {Record<string, any>} */ things = {};
+    InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) { things[Kind.id] = /** @type {any} */ (buildings)[Kind.id] || Object.freeze(texts.buildings[Kind.id]); });
     return Object.freeze({
       items: items,
       eatOrder: Object.freeze(data.eatOrder),
@@ -66,6 +70,7 @@
       recipes: recipes,
       recipeOrder: pick(recipes, all),
       buildings: buildings,
+      things: Object.freeze(things),
       buildOrder: pick(buildings, function (building) { return !building.old; }),
       workshops: Object.freeze(data.workshops),
       /* Words about being at a fire or workshop, and those every recipe may use. */

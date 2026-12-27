@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - hut and fish trap
+ * Insel Adventure - hut
  * in the world: putting up their models (assets/models) and what one does with
  * them. Workshops are in workshops.js.
  */
@@ -8,13 +8,12 @@
 
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
   function create(THREE, game) {
     var {
-      clamp, waterLevelAt, waterDepthAt, groundH, shoreDistance, scene,
-      photoScans, models, addCollider, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
-      controlHeading, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
+      clamp, groundH, shoreDistance, scene,
+      photoScans, models, addCollider, bankedGroundH, wrecks, raisedFloorAt, stoneFloorAt,
+      places, S, workshops
     } = game;
 
     /** Puts a finished model into the world: what stands of its kind, and how wide it is in the way. */
@@ -159,184 +158,6 @@
       return context;
     }
 
-    /**
-     * Fish trap ("Fischreuse"): a woven basket of branch ribs and reed
-     * rings with a funnel mouth, laid on the bed in shallow water. A
-     * stake and a red-and-white buoy on a rope mark it at the surface
-     * so it can be found again; caught fish show inside the basket.
-     * It fishes passively (InselAdventure.FishTrapRules) until emptied with E.
-     */
-    var STAKE = 1.85;   // its length in the file; the rope is 1 m
-    function buildFishTrap(state) {
-      var gy = groundH(state.x, state.z);
-      var wl = waterLevelAt(state.x, state.z);
-      var made = models.make("fishTrap", 0), g = made.group, surfaceY = Math.max(0.9, wl - gy);
-      g.position.set(state.x, gy, state.z);
-      g.rotation.y = state.rot || 0;
-      /* Caught fish inside, shown by count. */
-      var catchFish = [];
-      for (var i = 1; i <= InselAdventure.FishTrapRules.MAX_CATCH; i++) catchFish.push(made.part("catch" + i));
-      /* Stake and rope reach up to the buoy, the visible marker. */
-      made.part("stake").scale.y = (surfaceY + 0.85) / STAKE;
-      made.part("rope").scale.y = surfaceY;
-      if (photoScans) photoScans.surfaces.dress(THREE, g);
-      scene.add(g);
-      var trap = Object.assign({}, state, {
-        group: g, kind: "fishTrap", buoy: made.part("buoy"), catchFish: catchFish,
-        surfaceY: surfaceY, shownCatch: -1
-      });
-      game.fishTraps.push(trap);
-      refreshFishTrapVisual(trap);
-      return trap;
-    }
-    function refreshFishTrapVisual(trap) {
-      var total = InselAdventure.FishTrapRules.totalCatch(trap);
-      if (trap.shownCatch === total) return;
-      trap.shownCatch = total;
-      trap.catchFish.forEach(function (fish, i) { fish.visible = i < total; });
-    }
-    var fishTrapTimer = 0;
-    function updateFishTraps(dt) {
-      fishTrapTimer -= dt;
-      var advance = fishTrapTimer <= 0;
-      if (advance) fishTrapTimer = 0.5;
-      game.fishTraps.forEach(function (trap) {
-        if (advance) {
-          InselAdventure.FishTrapRules.advance(trap, absHours());
-          refreshFishTrapVisual(trap);
-        }
-        var dx = trap.x - S.px, dz = trap.z - S.pz;
-        if (dx * dx + dz * dz > 160 * 160) return;
-        /* The buoy rides the little waves over the trap. */
-        trap.buoy.position.y = trap.surfaceY + 0.04 +
-          Math.sin(S.playTime * 1.9 + trap.x * 0.7 + trap.z) * 0.045;
-        trap.buoy.rotation.z = Math.sin(S.playTime * 1.4 + trap.z) * 0.14;
-        trap.buoy.rotation.x = Math.cos(S.playTime * 1.6 + trap.x) * 0.11;
-      });
-    }
-    /** Nearest laid fish trap within reach, or null. */
-    function nearFishTrap() {
-      var best = null, bestD = 3.8;
-      game.fishTraps.forEach(function (trap) {
-        var d = Math.hypot(trap.x - S.px, trap.z - S.pz);
-        if (d < bestD) { bestD = d; best = trap; }
-      });
-      return best;
-    }
-    /**
-     * The spot in front of the player for laying a trap, measured:
-     * depth, habitat (sea or fresh) and the fish seen there. Valid
-     * only in shallow water, away from other traps.
-     */
-    function fishTrapSpot() {
-      var heading = controlHeading();
-      var x = S.px + Math.sin(heading) * 2.4;
-      var z = S.pz + Math.cos(heading) * 2.4;
-      var depth = waterDepthAt(x, z);
-      var wl = waterLevelAt(x, z);
-      var habitat = wl > 0.05 ? "fresh" : "sea";
-      var spot = { x: x, z: z, rot: S.face, depth: depth, habitat: habitat,
-        quality: InselAdventure.FishTrapRules.canPlace(depth)
-          ? seaLife.visibleFishNear(x, z, InselAdventure.GameData.fishing.seen).score : 0 };
-      spot.valid = InselAdventure.FishTrapRules.canPlace(depth) &&
-        !game.fishTraps.some(function (trap) {
-          return Math.hypot(trap.x - x, trap.z - z) < 4;
-        });
-      return spot;
-    }
-    function placeFishTrap() {
-      if (S.mode !== "playing" || S.sleeping) return;
-      if ((S.inv.fishTrap || 0) < 1) {
-        toast(phrase("homeBuildings.haveNoFishTrap"));
-        game.sfx.denied();
-        return;
-      }
-      var spot = fishTrapSpot();
-      if (!spot.valid) {
-        toast(InselAdventure.FishTrapRules.canPlace(spot.depth)
-          ? phrase("homeBuildings.alreadyTrapSetOne")
-          : phrase("homeBuildings.fishTrapBelongsShallows"));
-        game.sfx.denied();
-        return;
-      }
-      S.inv.fishTrap -= 1;
-      var trap = buildFishTrap(InselAdventure.FishTrapRules.lay(spot, absHours()));
-      recordDiscovery("milestone", "fishTrap", phrase("logbook.milestones.fishTrap"));
-      game.sfx.splash();
-      toast(spot.quality > 1.2
-        ? phrase("homeBuildings.fishTrapSetCan")
-        : spot.habitat === "sea"
-          ? phrase("homeBuildings.fishTrapSetSea")
-          : phrase("homeBuildings.fishTrapSetCatches"));
-      refreshHUD();
-      game.saving.saveGame("action");
-      return trap;
-    }
-    function collectFishTrap(trap) {
-      var out = InselAdventure.FishTrapRules.collect(trap, absHours());
-      refreshFishTrapVisual(trap);
-      var total = out.fish + out.crab;
-      if (total <= 0) {
-        toast(InselAdventure.FishTrapRules.isBroken(trap)
-          ? phrase("homeBuildings.trapWornOutWont")
-          : phrase("homeBuildings.trapStillEmptyGive"));
-        game.sfx.denied();
-        return;
-      }
-      S.inv.fish = (S.inv.fish || 0) + out.fish;
-      S.inv.crab = (S.inv.crab || 0) + out.crab;
-      S.totals.sea = (S.totals.sea || 0) + total;
-      S.totals.food += total;
-      game.sfx.splash();
-      setTimeout(function () { game.sfx.pickup(); }, 160);
-      if (out.fish) bumpChip("fish");
-      if (out.crab) bumpChip("crab");
-      toast(InselAdventure.sentences(phrase("homeBuildings.trapEmptiedList", { list: [out.fish ? phrase("homeBuildings.fishFish", { fish: out.fish }) : "",
-         out.crab ? phrase("homeBuildings.crabCrab", { crab: out.crab }) : ""]
-          .filter(Boolean).join(", ") }), InselAdventure.FishTrapRules.isBroken(trap) ? phrase("homeBuildings.wickerworkWornOutNow") : trap.durability <= 2 ? phrase("homeBuildings.wickerworkWearingThinTimes", { durability: trap.durability }) : phrase("homeBuildings.goesRightFishing")));
-      refreshHUD();
-      game.saving.saveGame("action");
-    }
-    function repairFishTrap(trap) {
-      if (trap.durability >= InselAdventure.FishTrapRules.MAX_DURABILITY) {
-        toast(phrase("homeBuildings.trapStillGoodShape"));
-        return;
-      }
-      if (!canAfford(InselAdventure.FishTrapRules.REPAIR_COST)) {
-        toast(phrase("homeBuildings.repairNeed2Reeds"));
-        game.sfx.denied();
-        return;
-      }
-      payCost(InselAdventure.FishTrapRules.REPAIR_COST);
-      InselAdventure.FishTrapRules.repair(trap);
-      game.sfx.build();
-      toast(phrase("homeBuildings.trapRepairedWickerworkHolds"));
-      refreshHUD();
-      game.saving.saveGame("action");
-    }
-    function takeFishTrap(trap) {
-      var index = game.fishTraps.indexOf(trap);
-      if (index < 0) return;
-      /* Empty whatever is inside before lifting it out. */
-      var out = InselAdventure.FishTrapRules.collect(trap, absHours());
-      S.inv.fish = (S.inv.fish || 0) + out.fish;
-      S.inv.crab = (S.inv.crab || 0) + out.crab;
-      S.totals.sea = (S.totals.sea || 0) + out.fish + out.crab;
-      S.totals.food += out.fish + out.crab;
-      game.fishTraps.splice(index, 1);
-      scene.remove(trap.group);
-      game.sfx.splash();
-      if (InselAdventure.FishTrapRules.isBroken(trap)) {
-        S.inv.branch = (S.inv.branch || 0) + 2;
-        toast(InselAdventure.sentences(phrase("homeBuildings.wornOutTrapTaken"), out.fish + out.crab && phrase("homeBuildings.wasCatchInsideToo")));
-      } else {
-        S.inv.fishTrap = (S.inv.fishTrap || 0) + 1;
-        toast(InselAdventure.sentences(phrase("homeBuildings.fishTrapPackedUp"), out.fish + out.crab && phrase("homeBuildings.tookCatchAlongToo")));
-      }
-      refreshHUD();
-      game.saving.saveGame("action");
-    }
-
     /* What the code does for the buildings of data/buildings.js. at: { x, z, rot, y },
        y only for furniture on a floor. model: made, but not standing there yet (also
        the preview of a site); build: puts it up; list: all that stand. A new building
@@ -358,8 +179,7 @@
     }
     return {
       KINDS, raise, hutModel, buildHut, hutInside, playerInHut, hutGroundAt, standingHeight, collideHutWalls,
-      nearSea, craftContext, buildFishTrap, refreshFishTrapVisual, updateFishTraps, nearFishTrap,
-      fishTrapSpot, placeFishTrap, collectFishTrap, repairFishTrap, takeFishTrap
+      nearSea, craftContext
     };
   }
 

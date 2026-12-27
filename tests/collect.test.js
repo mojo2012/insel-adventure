@@ -37,9 +37,6 @@ test("the prompt names the bound keys and lights the right button", () => {
 test("the choice menu no longer collects", () => {
   const menu = read("assets/js/action-menu.js");
   assert.ok(!menu.includes("collect(node)"), "no collecting a node from G");
-  assert.ok(!menu.includes("collectFishTrap(trapHere)"), "no emptying the trap from G");
-  assert.ok(menu.includes("repairFishTrap(trapHere)"), "repairing stays in G");
-  assert.ok(menu.includes("takeFishTrap(trapHere)"), "packing up stays in G");
 });
 
 test("holding F repeats through collect, holding E through interact", () => {

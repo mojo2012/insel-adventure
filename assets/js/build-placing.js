@@ -84,7 +84,7 @@
       for (i = 0; i < game.huts.length; i++) {
         if (Math.hypot(spot.x - game.huts[i].x, spot.z - game.huts[i].z) < radius + Math.max(game.huts[i].w, game.huts[i].d) * 0.62) return false;
       }
-      if (game.entities.all().some(function (/** @type {any} */ e) { return Math.hypot(spot.x - e.x, spot.z - e.z) < radius + e.get(InselAdventure.Abilities.Placement).settings.room; })) return false;
+      if (game.entities.with(InselAdventure.Abilities.Placement).some(function (/** @type {any} */ e) { return Math.hypot(spot.x - e.x, spot.z - e.z) < radius + e.get(InselAdventure.Abilities.Placement).settings.room; })) return false;
       /* A filled-in patch is just loose earth, no obstacle to build on. */
       if (game.pits.anyNear(game.holes.filter(function (h) {
         return !InselAdventure.PitRules.isPatch(h);

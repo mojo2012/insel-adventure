@@ -111,7 +111,7 @@
         if (home.KINDS[key].list().length || S.inv[(InselAdventure.Entities.settings(key, InselAdventure.Abilities.Portable) || {}).item] > 0) recordDiscovery("milestone", key, BUILDINGS[key].built, day);
       });
       if (parts.hasRoof()) recordDiscovery("milestone", "ownHouse", phrase("logbook.milestones.ownHouse"), day);
-      if (game.fishTraps.length) recordDiscovery("milestone", "fishTrap", phrase("logbook.milestones.fishTrap"), day);
+      if (game.entities.with(InselAdventure.Abilities.CatchesFish).length) recordDiscovery("milestone", "fishTrap", phrase("logbook.milestones.fishTrap"), day);
       if (S.day > 1) recordDiscovery("milestone", "night", phrase("logbook.milestones.night"), day);
     }
     function toggleLogbook(force) {

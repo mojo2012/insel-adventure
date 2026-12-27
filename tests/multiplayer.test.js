@@ -214,7 +214,7 @@ test("the game applies every world field it sends", () => {
   assert.match(body, /workshops\.restore\(w,/);
   assert.match(body, /entries = w\[Kind\.saveAs\]/);
   assert.match(body, /buildMissing\(entities\.of\(Kind\.id\), entries,/);
-  made.push(...globalThis.InselAdventure.Entities.all().map((/** @type {any} */ Kind) => Kind.saveAs));
+  made.push(...globalThis.InselAdventure.Entities.all().filter((/** @type {any} */ Kind) => Kind.shared).map((/** @type {any} */ Kind) => Kind.saveAs));
   assert.deepEqual(made.filter((key) => !MP.WORLD_KEYS.includes(key)), []);
   assert.deepEqual(MP.WORLD_KEYS.filter((key) => !made.includes(key) && !new RegExp("w\\." + key + "\\b").test(body)), []);
   /* Every tool is shown in the hand of the others. */

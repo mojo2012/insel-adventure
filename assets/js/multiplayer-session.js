@@ -450,10 +450,12 @@
         });
       }
       gearBook.merge(w.treeGear);
+      InselAdventure.EntityWorld.upgrade(w);
       buildMissing(game.huts, w.huts, 2.5, function (h) {
         buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
       });
       InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
+        if (!Kind.shared) return;
         var read = InselAdventure.EntityWorld.read, entries = w[Kind.saveAs], saves = InselAdventure.Entities.savers(Kind).length > 0;
         buildMissing(entities.of(Kind.id), entries, 1.2, function (entry) { entities.place(Kind.id, read(Kind, entry)); });
         /* States travel with the delta, like what is in a chest, tools included. The host then

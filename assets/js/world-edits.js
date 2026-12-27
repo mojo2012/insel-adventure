@@ -25,7 +25,7 @@
      heap: it has no front, so it cannot be turned. */
   var /** @type {Record<string, any>} */ LISTS = {
     hut: { list: "huts", rot: 2, old: true },
-    fishTrap: { list: "fishTraps", fixed: true }, hole: { list: "holes", fixed: true },
+    hole: { list: "holes", fixed: true },
     base: { list: "bases", rot: 3, old: true }
   };
   var workshops = (InselAdventure.GameData || {}).workshops || {};
@@ -34,7 +34,8 @@
   InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
     var states = InselAdventure.Entities.savers(Kind), inside = states.findIndex(function (/** @type {any} */ a) { return a instanceof InselAdventure.Abilities.Container; });
     /* y only for what may stand on the floor of a base. */
-    LISTS[Kind.id] = { list: Kind.saveAs, rot: 2, y: (InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement) || {}).floor ? 3 + states.length : 0, extra: states.map(function (/** @type {any} */ a) { return a.constructor.fresh; }), holds: inside < 0 ? 0 : 3 + inside,
+    var room = InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement);
+    LISTS[Kind.id] = { list: Kind.saveAs, rot: 2, fixed: !room, y: room && room.floor ? 3 + states.length : 0, extra: states.map(function (/** @type {any} */ a) { return a.constructor.fresh; }), holds: inside < 0 ? 0 : 3 + inside,
       heap: !!InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Heap) };
   });
 

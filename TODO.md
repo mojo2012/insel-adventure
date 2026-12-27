@@ -22,8 +22,8 @@ In this order, because each step makes the next one easier.
 ### 1. One system for everything built and placed
 
 Before, every kind had a list of its own (`wells`, `cabinets`, ...), and saving, loading, starting
-over, collision, multiplayer and `world-edits.js` knew each of them. Furniture, campfire and
-well are moved over (`entity.js`, `abilities.js`, `entities/`), the others follow one at a time.
+over, collision, multiplayer and `world-edits.js` knew each of them. Furniture, campfire,
+well and fish trap are moved over (`entity.js`, `abilities.js`, `entities/`), the others follow one at a time.
 
 How it is built, agreed with the owner of the game:
 
@@ -92,6 +92,7 @@ Abilities (each written once, used by many):
 - [x] `Heap`: leans with the slope, every one turned another way
 - [ ] `Production`: what a workshop makes, from what, how long
 - [x] `WaterSource`: well. Pits with water follow with the pits; river and lake are ground, not things
+- [x] `CatchesFish`: lies in the water, fills by itself, wears out. A file of its own in `abilities/`
 - [ ] `Growth`: age, stages, harvest, coming back
 - [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
@@ -106,7 +107,7 @@ Furniture and buildings (8):
 - [x] Cabinet
 - [x] Well
 - [x] Campfire
-- [ ] Fish trap
+- [x] Fish trap
 - [ ] Hut and house (only in old saves)
 
 Workshops (5), closest to it already:

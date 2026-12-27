@@ -36,7 +36,7 @@ for (const table of Object.keys(ALLOWED)) {
     for (const [name, language] of Object.entries(Languages)) {
       assert.deepEqual(Object.keys(language[table]).sort(), Object.keys(GameData[table]).concat(classes[table] || []).sort(), `${name}.${table}`);
       for (const [key, texts] of Object.entries(language[table])) {
-        for (const field of TEXTS[table]) assert.ok(texts[field], `${name}.${table}.${key} has no "${field}"`);
+        if (table !== "buildings" || buildings[key]) for (const field of TEXTS[table]) assert.ok(texts[field], `${name}.${table}.${key} has no "${field}"`);
         for (const field of Object.keys(texts)) assert.ok(!ALLOWED[table].includes(field), `${name}.${table}.${key}: "${field}" is a field of the data`);
       }
     }
@@ -109,7 +109,7 @@ test("every place and borrowed item can say what is missing", () => {
 });
 
 test("texts ask only for what the game fills in", () => {
-  const known = ["name", "count", "fuel", "cost", "hunger", "yield", "used", "slots", "label", "moved", "stored", "carried"];
+  const known = ["name", "count", "fuel", "cost", "hunger", "yield", "used", "slots", "label", "moved", "stored", "carried", "list", "fish", "crab", "durability"];
   const things = Object.values(Languages).map((language) => ({ ...language, ui: null }));
   for (const [, name] of JSON.stringify(things).matchAll(/\{(\w+)\}/g)) assert.ok(known.includes(name), name);
   assert.equal(IA.fillText("{count} {name}, {other}", { count: 2, name: "Seil" }), "2 Seil, {other}");

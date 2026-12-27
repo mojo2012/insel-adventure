@@ -105,8 +105,7 @@ test("collecting and interacting are separate: E never collects, F never interac
     [{ kind: "fallenApple", apple: "apple" }, ["apples.pickupFallenApple", "apple"]],
     [{ kind: "retrieveArrow", arrow: "arrow" }, ["hunting.retrieveArrow", "arrow"]],
     [{ kind: "retrieveSpear" }, ["hunting.retrieveSpear"]],
-    [{ kind: "find", find: { relic: { id: "disc" } } }, ["finds.takeFind"]],
-    [{ kind: "fishTrap", trap: "trap", trapTotal: 2 }, ["home.collectFishTrap", "trap"]]
+    [{ kind: "find", find: { relic: { id: "disc" } } }, ["finds.takeFind"]]
   ];
   for (const [act, call] of collectibles) {
     const e = fakeGame({ nearAction: act });

@@ -11,8 +11,8 @@
 
   function create(game) {
     var {
-      palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, workshops, parts, craftContext, refreshFishTrapVisual, nearFishTrap, fishTrapSpot,
-      placeFishTrap, repairFishTrap, takeFishTrap, initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText, canAfford,
+      palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, workshops, parts, craftContext,
+      initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText,
       equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
       pruneBranches, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
       barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, cutBark, isGiantTree, chopTree, holeAgeDays, pitWaterAmount, digSpot,
@@ -150,30 +150,9 @@
         workshops.TABLE[kind].makes.forEach(function (type) { list.push(recipeChoice(type)); });
       });
       if (workshops.near("saltPan")) list.push(recipeChoice("saltedFish"), recipeChoice("saltedMeat"));
-      var trapHere = nearFishTrap();
-      if (trapHere) {
-        InselAdventure.FishTrapRules.advance(trapHere, absHours());
-        refreshFishTrapVisual(trapHere);
-        /* Emptying the trap is collecting (F); here it is repaired or packed up. */
-        list.push({ icon: ICONS.reed, title: phrase("actionMenu.repairFishTrap"),
-          desc: trapHere.durability >= InselAdventure.FishTrapRules.MAX_DURABILITY
-            ? phrase("actionMenu.wickerworkStillGoodShape")
-            : phrase("actionMenu.renewWickerwork2Reeds", { durability: trapHere.durability }),
-          enabled: trapHere.durability < InselAdventure.FishTrapRules.MAX_DURABILITY &&
-            canAfford(InselAdventure.FishTrapRules.REPAIR_COST),
-          run: function () { repairFishTrap(trapHere); } });
-        list.push({ icon: ICONS.hand, title: phrase("actionMenu.packUpFishTrap"),
-          desc: InselAdventure.FishTrapRules.isBroken(trapHere)
-            ? phrase("actionMenu.pullOutWornTrap")
-            : phrase("actionMenu.pullOutTrapAlong"),
-          enabled: true,
-          run: function () { takeFishTrap(trapHere); } });
-      } else if ((S.inv.fishTrap || 0) > 0 && fishTrapSpot().valid) {
-        list.push({ icon: ICONS.fishTrap, title: phrase("actionMenu.setFishTrap"),
-          desc: phrase("actionMenu.setShallowsThenCatches"),
-          enabled: true,
-          run: function () { placeFishTrap(); } });
-      }
+      var CatchesFish = InselAdventure.Abilities.CatchesFish, trap = CatchesFish.near(game.entities), layable = !trap && CatchesFish.offer(game.entities);
+      if (trap) list = list.concat(trap.actions());
+      else if (layable) list.push({ icon: ICONS[layable.id], title: layable.words.lay, desc: layable.words.layHint, enabled: true, run: function () { CatchesFish.lay(game.entities, layable.id); } });
       var wall = game.climbing.climbSpot();
       if (wall && wall.surface.ladder) list.push({ icon: ICONS.ladder, title: wall.down ? phrase("actionMenu.climbDownLadder") : phrase("actionMenu.climbUpLadder"), desc: phrase("actionMenu.safeAlmostEffortless"), enabled: S.stamina >= 3, run: function () { game.climbing.startClimb(wall); } });
       else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? phrase("actionMenu.climbVines") : phrase("actionMenu.climbRockFace"), desc: wall.safe ? phrase("actionMenu.vinesHoldWellAlso") : phrase("actionMenu.gripSmootherSlowerClimb", { grip: InselAdventure.Climbing.ClimbRules.gripName(wall.surface.at().grip, false) }),

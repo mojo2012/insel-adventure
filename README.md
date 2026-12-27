@@ -986,14 +986,15 @@ Three.js dependency and can be tested in Node.
   `tools.js`, `recipes.js` and `buildings.js` (with the workshops). One line
   is one thing; what the fields mean is explained at the top of each file
 - `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`,
-  `chest.js`, `cabinet.js`, `campfire.js`, `well.js`.
+  `chest.js`, `cabinet.js`, `campfire.js`, `well.js`, `fish-trap.js`.
   A class says its name, its model and what it can do with which numbers. A new thing
   needs such a file (also in `index.html` and `catalogs.js`), a model and its texts under
-  `buildings.<id>` in every language. So far furniture, campfire and well; the others follow (`TODO.md`)
+  `buildings.<id>` in every language. So far furniture, campfire, well and fish trap; the others follow (`TODO.md`)
 - `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
   `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `Heap`, `SmallerIndoors`, `Opens`, `Container`,
   `Fire`, `WaterSource`, `SleepingPlace`, `Portable`, `Dismantle`, `MapSign`.
-  `static fields` says which numbers an ability takes, with unit and range
+  `static fields` says which numbers an ability takes, with unit and range.
+  A larger one has its own file in `assets/js/abilities/`: `catches-fish.js` (`CatchesFish`)
 - `assets/js/entity.js` — `Entity`, `Ability` and the kinds of `fields`; `Entities`: all
   kinds of things, checked; `EntityWorld`: all that stand in the world, with placing,
   removing, starting over and the lists for the save game. An ability with a state of its own
@@ -1340,7 +1341,7 @@ Three.js dependency and can be tested in Node.
   All numbers are in `data/buildings.js`, the models in `assets/models`; a new
   place needs lines there, its names and a model, but no code
 - `assets/js/home-buildings.js` — `HomeBuildings`: hut
-  and fish trap in the world: putting up their models and what one
+  in the world: putting up their models and what one
   does with them. Workshops are in workshops.js
 - `assets/js/crafting.js` — `Crafting`: the queue of hand crafting, building
   sites and cooking

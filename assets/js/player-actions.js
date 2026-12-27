@@ -42,7 +42,7 @@
   function create(game) {
     var {
       S, controlHeading, noiseBurst, toast, equipTool, crafting, buildMenu, building, placing, hunting, gathering, apples, finds, angling, mining,
-      storage, felling, fields, treeWork, pits, home, menus, sleeping, work
+      storage, felling, fields, treeWork, pits, menus, sleeping, work
     } = game;
 
     /** kind: function (act, source); source: which button, for what is held and released. */
@@ -88,8 +88,8 @@
       trench: function () { pits.digTrench(); },
       trowelDig: function () { gathering.trowelDig(); },
       pitMenu: function (act) { menus.openPitMenu(act.hole); },
-      fishTrap: function (act) { home.collectFishTrap(act.trap); },
-      placeFishTrap: function () { home.placeFishTrap(); },
+      fishTrap: function (act) { act.trap.get(InselAdventure.Abilities.CatchesFish).empty(); },
+      placeFishTrap: function (/** @type {any} */ act) { InselAdventure.Abilities.CatchesFish.lay(act.trap.world, act.trap.id); },
       bake: function (act) { crafting.craftItem(act.meal || "bread"); },
       glue: function () { buildMenu.openBuildTab("supplies"); },
       drink: function (act) { game.drinking.drinkDirect(act.src); },

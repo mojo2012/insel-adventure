@@ -14,7 +14,7 @@
   function create(game) {
     var {
       waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
-      updateActionSector, places, S, workshops, parts, craftContext, refreshFishTrapVisual, nearFishTrap, fishTrapSpot, TOOLS,
+      updateActionSector, places, S, workshops, parts, craftContext, TOOLS,
       nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, stuckArrowNear,
       nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, frogAction, butterflyAction, fishing, castSpot, nearestCabinet,
       absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree, holeAgeDays, holeFruitInfo,
@@ -22,7 +22,7 @@
       boundCode, isCollect
     } = game;
     var $ = function (id) { return document.getElementById(id); };
-    var Container = InselAdventure.Abilities.Container;
+    var { CatchesFish, Container } = InselAdventure.Abilities;
 
     /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
@@ -233,19 +233,10 @@
     function workPrompt(here) {
       var { heading } = here;
       var act = null, pickaxe = S.tools.pickaxe && S.tools.equipped === "pickaxe";
-      if (nearFishTrap()) {
-        var trapNear = nearFishTrap();
-        InselAdventure.FishTrapRules.advance(trapNear, absHours());
-        refreshFishTrapVisual(trapNear);
-        var trapTotal = InselAdventure.FishTrapRules.totalCatch(trapNear);
-        act = { kind: "fishTrap", trap: trapNear, trapTotal: trapTotal,
-          label: trapTotal > 0 ? phrase("prompt.emptyTrap") : phrase("prompt.fishTrap"),
-          prompt: InselAdventure.FishTrapRules.isBroken(trapNear)
-            ? phrase("prompt.fishTrapWickerworkWorn")
-            : trapTotal > 0
-              ? phrase("prompt.emptyFishTrapTrap", { trapTotal })
-              : phrase("prompt.fishTrapStillEmpty"),
-          x: trapNear.x, z: trapNear.z, markerScale: 1.0 };
+      var trap = CatchesFish.near(game.entities);
+      if (trap) {
+        var catches = trap.get(CatchesFish), full = catches.total > 0;
+        act = { kind: "fishTrap", trap: trap, trapTotal: catches.total, label: catches.says(full ? "empty" : "label"), prompt: catches.prompt(), x: trap.x, z: trap.z, markerScale: 1.0 };
       } else if ((pickaxe || S.tools.hammer && S.tools.equipped === "hammer") &&
           S.nearNode && S.nearNode.type === "stone" &&
           (!S.nearBoulder || InselAdventure.ActionSector.score(S.px, S.pz, heading, S.nearNode.x, S.nearNode.z, 0) <=
@@ -500,6 +491,7 @@
     }
     /** The campfire, and everything at the water. */
     function waterPrompt(here) {
+      var /** @type {any} */ layable;
       var { wall, fresh, waterAct } = here;
       var act = null;
       if (nearCampfire()) {
@@ -520,12 +512,8 @@
         } else act = { kind: "glue", label: phrase("prompt.birchGlue"),
           prompt: glueOpt.enabled ? phrase("prompt.makeBirchGlueCampfire") : glueOpt.reason === "vessel" ? phrase("prompt.makeBirchGlueCampfireNeed") : phrase("prompt.makeBirchGlueCampfireNeed2"),
           x: fire.x, z: fire.z, markerScale: 1.6 };
-      } else if ((S.inv.fishTrap || 0) > 0 && S.tools.equipped === "hand" &&
-          !S.swimming && fishTrapSpot().valid) {
-        var trapSpotHere = fishTrapSpot();
-        act = { kind: "placeFishTrap", label: phrase("prompt.setTrap"),
-          prompt: trapSpotHere.quality > 1.2 ? phrase("prompt.setFishTrapShallows") : trapSpotHere.habitat === "sea" ? phrase("prompt.setFishTrapShallowsSea") : phrase("prompt.setFishTrapShallowsThen"),
-          x: trapSpotHere.x, z: trapSpotHere.z, markerScale: 0.9 };
+      } else if ((layable = S.tools.equipped === "hand" && !S.swimming && CatchesFish.offer(game.entities))) {
+        act = { kind: "placeFishTrap", trap: { world: game.entities, id: layable.id }, label: layable.words.layShort, prompt: layable.prompt, x: layable.x, z: layable.z, markerScale: 0.9 };
       } else if (castSpot()) {
         var castSeen = seaLife.visibleFishNear(
           S.px + Math.sin(controlHeading()) * 10, S.pz + Math.cos(controlHeading()) * 10, 7);
