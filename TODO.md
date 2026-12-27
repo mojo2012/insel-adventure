@@ -34,8 +34,8 @@ water and shaders stay rules, with their numbers as data.
 - [x] Animals with bones and the figure (`assets/models/animals`, `figure`).
 - [x] Sea stacks, sea arch and stone circle (`nature/sea-*`, `stonecircle`).
 - [ ] Crags; what is grown for its place (vines on rocks, rock arches, cliffs, building roofs) stays code.
-- [ ] The shape of the caves (`PLANS` in interiors.js, the pool too) as data.
-- [ ] How dense what grows where (`tree-species.js`, `meadow.js`) as data.
+- [x] The shape of the caves (`data/caves.js`), the kinds of trees and what grows on the ground (`data/trees.js`, `data/meadow.js`) as data.
+- [ ] How dense the woods, tall grass, reeds and stones are is still in the code that plants them (`tree-planting.js`, `meadow.js`, `stone-planting.js`).
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by
       the order of planting, so the first change of the ground needs a way
       to carry over old saves.

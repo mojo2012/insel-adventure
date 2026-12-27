@@ -971,6 +971,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/world.js` — the island as plain JSON: coast, mountains, lakes,
   rivers, trails, sights and every place with the way its spot is found. Its head
   explains the fields; `tests/world.test.js` finds names that lead nowhere
+- `assets/js/data/caves.js`, `trees.js`, `meadow.js` — the same for the shape of caves, mines
+  and halls, for the kinds of trees with what they look like and which ground they like, and
+  for flowers, ferns and water plants. `tests/data.test.js` checks them
+- `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows
 - `assets/scenes/` — what stands in the caves, mines, temples, ruins, village, ships and
@@ -994,14 +998,14 @@ Three.js dependency and can be tested in Node.
   height field, trail ramps, height grid with triangle-exact grounding
   queries, forest-density mask and safe-position lookup for old saves;
   `mendRiverShores` piles up even banks where a river runs just above the sea
-- `assets/js/tree-species.js` — `TreeSpecies`: the kinds of trees, their
-  proportions and colours, and which ground each of them likes: weeping and
+- `assets/js/tree-species.js` — `TreeSpecies`: the kinds of trees of
+  `data/trees.js` with name and colour, and which one grows at a place: weeping and
   white willow, poplar and plane on banks, ash and elm in the floodplain, oak,
   hornbeam and lime in the lowland, beech, maple and rowan in the hills, black
   locust and field maple on dry soil, spruce, fir, larch, Scots and mountain pine
 - `assets/js/fruit-trees.js` — `FruitTrees`: apple, pear, plum, cherry, orange,
-  walnut, chestnut and hazelnut: how each tree is built, where it grows, the
-  shape of its fruit and on which twigs of the crown it hangs
+  walnut, chestnut and hazelnut (`data/trees.js`): which one grows at a place and
+  on which twigs of the crown the fruit hangs
 - `assets/js/terrain-erosion.js` — `TerrainErosion`: river erosion on a
   height grid, free of DOM and Three.js
 - `assets/js/terrain-places.js` — `TerrainPlaces`: finds the spots for the
@@ -1010,13 +1014,12 @@ Three.js dependency and can be tested in Node.
 - `assets/js/site-clearing.js` — `SiteClearing`: takes trees, stones and
   gatherables off places that came to the island late, after planting, so
   saved games keep their numbers
-- `assets/js/mine-plan.js` — `MinePlan`: galleries and main line of the great mine
-  as numbers, how a lorry rolls and what the pickaxe brings
+- `assets/js/mine-plan.js` — `MinePlan`: the line of the great mine, how a lorry rolls and what the pickaxe brings
 - `assets/js/mine-cart.js` — `MineCart`: riding the lorry
 - `assets/js/balloon.js` — `Balloon`: the hot-air balloon "Aurora" caught in an
   old oak: lets the wind at the cloth and the basket of its scene file
-- `assets/js/temple-plan.js` — `TemplePlan`: halls, lava and fire bowls of the
-  temple in the volcano as numbers, and the order that opens its gate
+- `assets/js/temple-plan.js` — `TemplePlan`: rules of the temple in the
+  volcano: heat of the lava and the order of fires that opens its gate
 - `assets/js/fire-temple.js` — `FireTemple`: lava, sparks, the burning bowls
   and the gate
 - `assets/js/interiors.js` — `CaveField` (caves as distance fields: walls,
@@ -1207,7 +1210,7 @@ Three.js dependency and can be tested in Node.
   a few minutes, sooner in rain; for all players of a room, never saved
 - `assets/js/soft-ground.js` — `SoftGround`: where gravel, mud, morass and bog
   lie, kept per point of the terrain grid for shader, plants, map and walking;
-  `Footing`: sinking in, pace and jump; plus the list of plants (domain, no DOM)
+  `Footing`: sinking in, pace and jump; what grows there is in `data/meadow.js` (domain, no DOM)
 - `assets/js/palm-nuts.js` — `PalmNuts`: which palms were picked and when
   their coconuts are ripe again (domain, no DOM)
 - `assets/js/river-surface.js` — `RiverSurface`: how the water lies in the

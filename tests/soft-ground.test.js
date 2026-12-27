@@ -5,6 +5,7 @@ require("../assets/js/core.js");
 require("../assets/js/terrain-erosion.js");
 require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
+require("../assets/js/data/meadow.js");
 const { SoftGround, Footing } = require("../assets/js/soft-ground.js");
 
 const terrain = new TerrainModel(new GameConfig("small"));
@@ -121,5 +122,5 @@ test("rain makes mud deeper", () => {
 });
 
 test("each wet ground has plants of its own", () => {
-  for (const id of WET) assert.ok(SoftGround.PLANTS.filter((p) => p.soft[id] >= 0.4).length >= 2, id);
+  for (const id of WET) assert.ok(globalThis.InselAdventure.GameData.meadow.filter((p) => p.soft && p.soft[id] >= 0.4).length >= 2, id);
 });
