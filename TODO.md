@@ -26,16 +26,103 @@ loading, starting over, collision, multiplayer and `world-edits.js` know each of
 in 20 files, "mat" in 22.
 
 - [ ] One registry (`Entities`) of all placed things, each with a fixed id, a type and a place.
-- [ ] A type is data plus behaviours, not a class per thing and no deep inheritance: a chest is
-      "container" + "furniture", a campfire "fire" + "light" + "cooking place". The usual name for
-      this in games is entity and component; Unity and Godot work like it.
-- [ ] A behaviour is a small class with a fixed interface, written down in `types/`:
-      `create`, `update`, `interact`, `save`, `load`, `remove`. A new thing is an entry in the
-      data and a model; only new behaviour needs code.
-- [ ] Move the kinds over one at a time, each with old saves still loading.
-- [ ] The same for what can be held and used: tools and items name their behaviours in the data.
-- [ ] Mods: as soon as types are data with behaviours, a mod is a folder with data, texts and
-      models that registers more of them. Not before; decide then what a mod may do.
+- [ ] Classes: `Entity` can do what everything needs (put up, save, load, remove, show to others),
+      below it two or three levels at most (`Furniture`, `Workshop`, ...). What a thing can do are objects
+      in it (`SleepingPlace`, `Container`, `Fire`), each a class with its numbers and its code, because a
+      smokehouse is a workshop and a fire, a cabinet furniture and a container. Unity and
+      Godot work like it.
+- [ ] Every class says once which fields it has, of what type and in what range. The base class checks
+      each thing against it when the game loads, mods too, and names thing, field and value.
+- [ ] Texts stay in the language files, models and textures stay files; the class refers to them.
+- [ ] Move the kinds over one at a time (list below), each with old saves and multiplayer still working.
+- [ ] Mods: a folder with classes, texts and models that registers more of them. Not before the
+      list is done; decide then what a mod may do.
+
+#### Everything that becomes a class
+
+Ticked means: the thing is one class, and no other file knows its name any more. Nothing is done yet.
+
+Base:
+
+- [ ] `Entity`, the registry of all things, the check of the fields
+- [ ] Saving, loading, starting over, multiplayer and `world-edits.js` go through the registry
+
+Abilities (each written once, used by many):
+
+- [ ] `BuildPlan`: cost, time, tool, page of the building book
+- [ ] `Placement`: room, ground, floor of a base, distance, preview
+- [ ] `Solid`: what one bumps into and stands on
+- [ ] `Interaction`: what `E` does here, from how far, with which text (now `interaction-prompt.js`, about 55 kinds)
+- [ ] `SleepingPlace`: bed, mat, hut
+- [ ] `Container`: chest, cabinet
+- [ ] `Fire`: fuel, light, warmth, smoke, cooking
+- [ ] `Production`: what a workshop makes, from what, how long
+- [ ] `WaterSource`: well, pit with water, river, lake
+- [ ] `Growth`: age, stages, harvest, coming back
+- [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
+- [ ] `Food`: hunger, thirst, raw or cooked
+
+Furniture and buildings (8):
+
+- [ ] Mat (first, as a trial)
+- [ ] Bed
+- [ ] Chest
+- [ ] Cabinet
+- [ ] Well
+- [ ] Campfire
+- [ ] Fish trap
+- [ ] Hut and house (only in old saves)
+
+Workshops (5), closest to it already:
+
+- [ ] Furnace, kiln, forge, smokehouse, salt pan
+
+Pieces of a base (12, in branches, planks and stone):
+
+- [ ] Foundation, floor, wall, half wall, window, doorway, door, stairs, steps, roof, roof corner, gable
+
+Put up elsewhere:
+
+- [ ] Ladder and climbing rope
+- [ ] Pits, trenches and fields, as far as they are things: saving, reach, water
+
+Tools (16):
+
+- [ ] For wood and stone: axe, saw, bandsaw, hammer, pickaxe
+- [ ] For the ground: shovel, trowel, hoe
+- [ ] For plants: knife, sickle, scythe, machete
+- [ ] For hunting and catching: bow, spear, rod, net
+
+Items (74) and recipes (30):
+
+- [ ] Materials: wood, stone, clay, ores, bars, coal, rope and others
+- [ ] Food, raw and cooked, with what eating it does
+- [ ] Carried things with a use: torch, clay pot, pan, arrows, sleeping mat, bait
+- [ ] Recipes
+
+Animals:
+
+- [ ] On land: deer, boar, monkey, iguana, horse
+- [ ] In the sea: shark, manta, turtle, fish, crabs
+- [ ] In the air and at ponds: macaw, songbirds, butterflies, frogs
+
+Plants and what one gathers. One class per kind; the thousands of trees and stalks stay plain
+entries that refer to it, or the game gets too slow:
+
+- [ ] Trees: leafy, conifers, palms and the 8 kinds of fruit trees
+- [ ] Reeds, tall grass, grain, bushes with berries
+- [ ] Flowers, mushrooms, shells and starfish
+- [ ] Boulders, rocks for the hammer, veins of ore, piles of wood and stone, old trunks
+
+Places and story:
+
+- [ ] Relics and what one reads (`relics.js`, titles and models still in the code)
+- [ ] Kinds of places: cave, mine, temple, village, ship and others (`places.js`, `terrain-places.js`)
+- [ ] What moves there: gates, doors, the mine cart, the balloon
+- [ ] Discoveries and the aim of the game (win condition)
+
+No classes of this kind, these are the engine: ground, water, weather, light, sky, sound, camera, moving and
+climbing, the player, menus, multiplayer connection.
 
 ### 2. The world as a file, every thing with a fixed name
 
