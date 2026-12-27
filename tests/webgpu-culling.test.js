@@ -41,8 +41,8 @@ test("many trees come and go without a stretch being given out twice", () => {
 });
 test("levels of detail meet where one becomes the other, and overlap where they blend", () => {
   const near = { value: { x: 30, y: 36 } }, far = { value: { x: 90, y: 99 } };
-  assert.deepEqual(reachOf({ role: "near", near, far }), [0, 36]);
-  assert.deepEqual(reachOf({ role: "mid", near, far }), [36, 99]);
-  assert.deepEqual(reachOf({ role: "far", near, far }), [90, 1e9]);
+  assert.deepEqual(reachOf({ role: "near", near, far }), [0, 61]);
+  assert.deepEqual(reachOf({ role: "mid", near, far }), [11, 124]);
+  assert.deepEqual(reachOf({ role: "far", near, far }), [65, 1e9]);
   assert.deepEqual(reachOf(null), [0, 1e9]);
 });

@@ -54,9 +54,12 @@
   function reachOf(lod) {
     var far = 1e9;
     if (!lod) return [0, far];
-    if (lod.role === "near") return [0, lod.near.value.y];
-    if (lod.role === "mid") return [lod.near.value.y, lod.far.value.y];
-    return [lod.role === "far" ? lod.far.value.x : lod.near.value.x, far];
+    /* The shader measures from the player, this culling from the camera,
+       which can be 20 m behind: overlap the reaches or a band of trees
+       loses its crown between the two measures. */
+    if (lod.role === "near") return [0, lod.near.value.y + 25];
+    if (lod.role === "mid") return [Math.max(0, lod.near.value.y - 25), lod.far.value.y + 25];
+    return [Math.max(0, (lod.role === "far" ? lod.far.value.x : lod.near.value.x) - 25), far];
   }
 
   var PASS_VERTEX = "varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -95,7 +98,7 @@
     "  if (shown && uKnown > 0.5) {",
     "    vec3 at = (uWasView * vec4(middle, 1.0)).xyz;",
     "    float near = -at.z - radius, back = -at.z + radius;",
-    "    if (near > 1.0) {",
+    "    if (near > 60.0) {",   // near crowns are never hidden behind leaves: the depth picture treats them as solid
     "      vec2 slope = vec2(uWasProjection[0][0], uWasProjection[1][1]), a = (at.xy - radius) * slope, b = (at.xy + radius) * slope;",
     "      vec2 low = min(a / near, a / back) * 0.5 + 0.5, high = max(b / near, b / back) * 0.5 + 0.5, wide = high - low;",
     "      /* Beyond the edge of the last picture nothing is known. */",
