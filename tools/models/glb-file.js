@@ -66,6 +66,24 @@ class GlbFile {
     if (!Object.keys(mesh.extras).length) delete mesh.extras;
   }
 
+  /**
+   * Puts an object of that name beside the others, in place of one there was.
+   * @param {string} name @param {{ position: number[], normal: number[], index: number[] }} shape flat lists @param {number} material
+   */
+  setObject(name, { position, normal, index }, material) {
+    const json = this.json, list = json.scenes[json.scene || 0].nodes, old = list.find((/** @type {number} */ i) => json.nodes[i].name === name);
+    const numbers = (/** @type {number[]} */ values) => {
+      const ends = (/** @type {(a: number, b: number) => number} */ pick, /** @type {number} */ start) => [0, 1, 2].map((k) => values.reduce((end, v, i) => i % 3 === k ? pick(end, Math.fround(v)) : end, start));
+      const own = Buffer.from(Float32Array.from(values).buffer);
+      return json.accessors.push({ own, componentType: 5126, count: values.length / 3, type: "VEC3", min: ends(Math.min, Infinity), max: ends(Math.max, -Infinity) }) - 1;
+    };
+    const attributes = { POSITION: numbers(position), NORMAL: numbers(normal) };
+    const indices = json.accessors.push({ own: Buffer.from(Uint16Array.from(index).buffer), componentType: 5123, count: index.length, type: "SCALAR" }) - 1;
+    const mesh = { name, primitives: [{ attributes, indices, material }] };
+    if (old != null) json.meshes[json.nodes[old].mesh] = mesh;
+    else list.push(json.nodes.push({ name, mesh: json.meshes.push(mesh) - 1 }) - 1);
+  }
+
   /** The whole file again, without numbers nothing refers to any more. */
   pack() {
     const json = structuredClone({ ...this.json, accessors: [], bufferViews: [] });

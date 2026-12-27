@@ -137,6 +137,21 @@
       var ball = new THREE.Box3().setFromObject(near).getBoundingSphere(new THREE.Sphere());
       return InselAdventure.FarShapes.both(THREE, near, far, SIMPLER + ball.center.length() + ball.radius);
     }
+    /** The rock face of the great sea cliff with its shrubs, just in front of the ground, which is too coarse for a wall. @param {any} material */
+    function buildCliff(material) {
+      var at = terrain.places.coastPoint(terrain.places.cliff, 0, 0), root = new THREE.Group();
+      var scene = InselAdventure.PlaceScenes.read(THREE, o.scenes.cliff, Object.assign({ cliff: material }, mats), o.models, undefined, low), rock = (low ? scene.far : scene.group).children[0];
+      rock.castShadow = rock.receiveShadow = true;
+      /* A single sheet would shade itself in fine stripes where the sun
+         grazes it: for the shadow it stands a little further back. */
+      rock.customDepthMaterial = new THREE.MeshDepthMaterial({ polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 24 });
+      rock.name = "cliff";
+      root.position.set(at.x, 0, at.z);
+      root.rotation.y = Math.atan2(Math.cos(at.theta), Math.sin(at.theta));
+      root.add(rock, Parts.bushes(THREE, o.nature.geo.shrub, mats.leaf, scene.plants));
+      group.add(root);
+      api.cliffMesh = rock;
+    }
     /* Temple, fortress, village, ship and the settlement of the miners. */
     var sites = [], /** @type {any} */ gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
     terrain.places.list.forEach(function (place) {
@@ -404,15 +419,7 @@
         caves.forEach(function (c) { if (!c.built) build(c); });
         var face = o.nature.rockMaterial(0x8d877b, o.mossTop, { object: false, mossScale: 0.45 });
         face.vertexColors = true;
-        var cliff = InselAdventure.CliffModel.create(THREE, {
-          places: terrain.places, noise: terrain.noise, ground: o.ground, material: face, step: low ? 3 : 1.2,
-          fields: caves.filter(function (c) { return c.place.kind === "cliffCave"; }).map(function (c) { return c.field; })
-        });
-        group.add(cliff.mesh);
-        api.cliffMesh = cliff.mesh;
-        var plants = new Parts.Kit(THREE, mats, 555);
-        cliff.spots.forEach(function (p) { plants.shrub(p[0], p[1] + 0.2, p[2], 0.45 + plants.r() * 0.75, [0xc2e2a4, 0xd6ecba, 0xbfe0ae][Math.floor(plants.r() * 3)]); });
-        plants.finish(group, o.nature.geo.shrub);
+        buildCliff(face);
         checked.x = 1e9;
       },
       refresh: function () { checked.x = 1e9; }

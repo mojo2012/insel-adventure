@@ -7,7 +7,8 @@
  *   node tools/models/far.js scenes/village
  *
  * Trunks and limbs (TRUNKS): only some of their rows and columns of corners stay, twigs
- * vanish. Reeds (REEDS): some blades and heads stay.
+ * vanish. Reeds (REEDS): some blades and heads stay. Crags (SKINS): no key but an object
+ * "far", one skin over all blocks (crag-skin.js).
  * Crowns and fronds: most leaves shrink to a point, the others grow wider in their
  * places, inside the same outline. The game follows the key little by little
  * (tree-fading.js), so nobody sees a change. All else (SHAPES): corners move onto their
@@ -20,6 +21,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { GlbFile } = require("./glb-file.js");
 const { simplify } = require("./simplify.js");
+const { skin, lit } = require("./crag-skin.js");
 
 const ASSETS = path.join(__dirname, "..", "..", "assets"), MODELS = path.join(ASSETS, "models");
 /** keep: cards of leaves that stay; wider: how much they grow; light: brightness then, so that it looks the same. */
@@ -46,6 +48,12 @@ const TRUNKS = {
 /** blades and heads: how many stay; wider: how much blades grow. */
 /** @type {Record<string, { blades: number, heads: number, wider: number }>} */
 const REEDS = { "plants/reed": { blades: 6, heads: 1, wider: 1.3 } };
+/** net: metres between the corners of the skin; free: it tops a ridge, one sees it from behind too. */
+/** @type {Record<string, { net: number, free: boolean }>} */
+const SKINS = {
+  "nature/crag-low": { net: 1.6, free: false }, "nature/crag-roof": { net: 1.75, free: false }, "nature/crag-face": { net: 1.6, free: false }, "nature/crag-face2": { net: 1.6, free: false },
+  "nature/crag-wall": { net: 1.8, free: false }, "nature/crag-pillars": { net: 2.0, free: true }, "nature/crag-slabs": { net: 1.6, free: true }
+};
 /**
  * error: metres a surface may move; tiny: loose pieces smaller than that vanish; paint:
  * metres that a corner of quite another colour counts like (eyes and markings stay);
@@ -55,6 +63,8 @@ const REEDS = { "plants/reed": { blades: 6, heads: 1, wider: 1.3 } };
  */
 const SHAPES = [
   [/^scenes\/(cave|cliffCave|mine|colliery|firetemple)/, { error: 0 }],
+  /* Drawn like that all the time in the lowest quality. */
+  [/^scenes\/cliff$/, { error: 1, paint: 1 }],
   [/^scenes\//, { error: 0.12, tiny: 0.2, paint: 0.5 }],
   [/^props\/(barrel|crate|hull|pot|lorry|lantern|pickaxe|beast|stone)/, { error: 0.12, tiny: 0.2, paint: 0.5 }],
   [/^animals\/(deer|boar|monkey|iguana|horse)$/, { error: 0.012, paint: 0.07, skins: true }],
@@ -63,6 +73,8 @@ const SHAPES = [
   [/^nature\/sea-(stack|arch)/, { error: 0.07 }],
   [/^nature\/arch-/, { error: 0.2, paint: 0.5 }],
   [/^nature\/rock$/, { error: 0.12 }],
+  /* From 300 m on, without the scree at the foot. */
+  [/^nature\/vine-rock-/, { error: 0.25, tiny: 1.8, paint: 0.6 }],
   /* Pieces of a base from about 45 m on, see building-models.js; boards and beams have no corner too many. */
   [/^building\//, { error: 0.045, tiny: 0.06, paint: 0.3 }]
 ];
@@ -190,6 +202,25 @@ function withFewer(file, { blades, heads, wider }) {
   return glb.pack();
 }
 
+/** The file with the skin over its blocks. @param {Buffer} file @param {{ net: number, free: boolean }} how */
+function withSkin(file, how) {
+  const glb = new GlbFile(file), { json } = glb, nodes = json.scenes[json.scene || 0].nodes.map((/** @type {number} */ i) => json.nodes[i]).filter((/** @type {any} */ node) => node.mesh != null && node.name !== "far");
+  const blocks = nodes.map((/** @type {any} */ node) => {
+    const at = node.translation || [0, 0, 0], turn = node.rotation || [0, 0, 0, 1], along = turned(turn, [1, 0, 0]);
+    let half = node.scale || [1, 1, 1], middle = at;
+    /* Its size was applied to its corners in Blender: measured there, as in crags.js. */
+    if (half.every((/** @type {number} */ v) => v === 1)) {
+      const { min, max } = json.accessors[json.meshes[node.mesh].primitives[0].attributes.POSITION];
+      half = [0, 1, 2].map((k) => (max[k] - min[k]) / 2);
+      middle = turned(turn, [0, 1, 2].map((k) => (max[k] + min[k]) / 2)).map((/** @type {number} */ v, /** @type {number} */ k) => v + at[k]);
+    }
+    const [x, y, z] = middle, [hx, hy, hz] = half;
+    return { x, y, z, hx, hy, hz, dip: Math.atan2(along[1], along[0]), turn: Math.atan2(-along[2], Math.hypot(along[0], along[1])) };
+  });
+  glb.setObject("far", lit(skin(blocks, how), 0.72), json.meshes[nodes[0].mesh].primitives[0].material);
+  return glb.pack();
+}
+
 /** The file with the key of its leaves. @param {Buffer} file @param {{ keep: number, wider: number, light: number }} how */
 function withFar(file, how) {
   const glb = new GlbFile(file), mesh = glb.json.meshes[0], shape = mesh.primitives[0];
@@ -250,15 +281,16 @@ function withSimpler(file, { error, tiny = 0, paint = 0, skins = false }) {
 function place(name) { return path.join(name.startsWith("scenes/") ? ASSETS : MODELS, name + ".glb"); }
 /** The file with its key as this tool writes it, or null if it gets none. @param {string} name */
 function written(name) {
-  const crown = CROWNS[name], trunk = TRUNKS[name], reed = REEDS[name], shape = SHAPES.find(([fits]) => fits.test(name))?.[1];
-  if (!crown && !trunk && !reed && !shape) return null;
+  const crown = CROWNS[name], trunk = TRUNKS[name], reed = REEDS[name], crag = SKINS[name], shape = SHAPES.find(([fits]) => fits.test(name))?.[1];
+  if (!crown && !trunk && !reed && !crag && !shape) return null;
   const file = fs.readFileSync(place(name));
   if (trunk) return withSlimmer(file, trunk);
   if (reed) return withFewer(file, reed);
+  if (crag) return withSkin(file, crag);
   return crown ? withFar(file, crown) : shape ? withSimpler(file, shape) : null;
 }
 
-module.exports = { withFar, withSimpler, written, place, CROWNS, TRUNKS, REEDS, SHAPES };
+module.exports = { withFar, withSimpler, written, place, CROWNS, TRUNKS, REEDS, SKINS, SHAPES };
 if (require.main === module) {
   const { names, MODELS: models, SCENES: scenes } = require("./pack.js"), asked = process.argv.slice(2);
   /* Crowns, shrub and frond also go by their bare name: tree-crown is nature/tree-crown. */

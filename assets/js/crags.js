@@ -1,16 +1,15 @@
 /**
  * Insel Adventure - crags: bare rock that breaks through the mountain sides.
  *
- * Every crag is built like real rock, from beds of blocks parted by joints:
- * some beds jut out over the ones below, some sectors broke away and left a
- * niche, and dark cracks stay open between the blocks. The list of blocks is
+ * Their shapes are files (assets/models/nature/crag-*), built like real rock, from beds
+ * of blocks parted by joints: every object of a file is a block. The blocks are
  * all there is: the detailed mesh, the ledges where something can grow, and what
- * one bumps into or stands on come from it. For the distance one skin of uneven
- * triangles is drawn over all blocks: fewer triangles than bare boxes, and no
- * row of flat steps that gives the blocks away.
+ * one bumps into or stands on come from them. The object "far" is one skin over all
+ * blocks for the distance (tools/models/crag-skin.js). On which slopes each may stand
+ * is in data/world.js.
  *
  * Blocks are boxes in the crag's own space: +z looks down the slope, y = 0 is
- * the ground in the middle. build(), plan() and CragField need no Three.js.
+ * the ground in the middle. plan() and CragField need no Three.js.
  */
 (function (global) {
   "use strict";
@@ -19,87 +18,6 @@
   if (typeof require === "function" && !InselAdventure.MathUtils) require("./core.js");
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
   function source(seed) { return InselAdventure.SeededRandom.source(seed); }
-
-  function block(x0, x1, y0, y1, z0, z1, turn, dip) {
-    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, hx: (x1 - x0) / 2, hy: (y1 - y0) / 2, hz: (z1 - z0) / 2, turn: turn || 0, dip: dip || 0 };
-  }
-
-  /* ---------- Shapes ---------- */
-  /**
-   * A broken rock face on a slope: one great slab, split again and again into
-   * large and small blocks. Whatever splits off a piece also shifts with it, so
-   * parts of the face stand out together. o: { slope (it fits), width, high,
-   * low, out (how far it stands out), size (of a usual block), dip, niche, roof }
-   */
-  function face(o, r) {
-    var list = [], half = o.width / 2, lean = 0.92 / o.slope, steps = [], y, k;
-    /* The face rises in a few tall walls with ledges between them. */
-    for (y = o.low; y < o.high + 3; y += 3.2 + r() * 4.2) steps.push(y);
-    var niche = { x: (r() - 0.5) * half, y: o.high * (0.05 + 0.2 * r()), wide: 2.4 + r() * 2.2, high: 1.8 + r() * 1.4 }, wave = [r() * 6, r() * 6, r() * 6];
-    function top(x) { return o.high * (0.74 + 0.17 * Math.sin(x * 0.31 + wave[0]) + 0.13 * Math.sin(x * 0.83 + wave[1])); }
-    function emit(x0, x1, y0, y1, shift) {
-      var x = (x0 + x1) / 2, mid = (y0 + y1) / 2, side = Math.pow(Math.min(1.2, Math.abs(x) / half), 2.6), foot = Math.pow(clamp(-mid / -o.low, 0, 1), 2), base = steps[0];
-      if (mid > top(x) || side > 0.97) return;
-      for (k = 0; k < steps.length; k++) if (steps[k] <= mid) base = steps[k];
-      var up = clamp(mid / o.high, 0, 1), z = o.out * (1 - side) - 3.2 * side - 2.2 * foot - 1.2 * up * up - (base + 1.6) * lean + shift;
-      /* A piece fell out; the block above it hangs over. */
-      var nx = (x - niche.x) / niche.wide;
-      if (o.niche && Math.abs(nx) < 1 && Math.abs(mid - niche.y) < niche.high) z -= o.niche * (1 - nx * nx * 0.5);
-      else if (o.roof && Math.abs(nx) < 1.25 && mid > niche.y && mid < niche.y + niche.high + 2.4) z += o.roof * (1 - nx * nx * 0.4);
-      var tilt = o.dip || 0;
-      list.push(block(x0, x1 - 0.05 - r() * 0.12, y0 + x * tilt, y1 - 0.04 - r() * 0.08 + x * tilt, z - 5 - 3.5 * lean, z, (r() - 0.5) * 0.44, Math.atan(tilt) + (r() - 0.5) * 0.10));
-    }
-    function split(x0, x1, y0, y1, shift, level) {
-      var wide = x1 - x0, tall = y1 - y0, area = o.size * (0.15 + 3.6 * r() * r() * r());
-      if (level > 1 && wide * tall < area || wide < 1.3 && tall < 1.3) { emit(x0, x1, y0, y1, shift); return; }
-      var across = wide > tall * (0.8 + r() * 1.5), at = 0.30 + r() * 0.40, push = 0.32 * Math.min(3.5, across ? wide : tall) * (r() - 0.5);
-      if (across) { split(x0, x0 + wide * at, y0, y1, shift + push, level + 1); split(x0 + wide * at, x1, y0, y1, shift - push, level + 1); }
-      else { split(x0, x1, y0, y0 + tall * at, shift + push, level + 1); split(x0, x1, y0 + tall * at, y1, shift - push, level + 1); }
-    }
-    split(-half, half, o.low, o.high, 0, 0);
-    return list;
-  }
-  /** Columns of stacked blocks, broken off at different heights. */
-  function pillars(o, r) {
-    var list = [], x = -o.width / 2;
-    while (x < o.width / 2) {
-      var wide = o.joint * (0.7 + r() * 0.7), side = 1 - Math.abs(x + wide / 2) / (o.width / 2 + 1), top = o.high * (0.30 + 0.75 * Math.sqrt(Math.max(0.02, side)) * (0.7 + r() * 0.4));
-      var y = o.low, z = o.out + (r() - 0.5) * 1.8, deep = 3.2 + r() * 2.2;
-      while (y < top) {
-        var tall = o.bed * (0.7 + r() * 1.1), up = Math.min(top, y + tall), shrink = 0.10 * Math.max(0, y) / o.high;
-        z += (r() - 0.6) * 0.5;
-        var shift = (r() - 0.5) * 0.35;
-        list.push(block(x + shift + wide * shrink, x + shift + wide * (1 - shrink) - 0.12, y - 0.05, up - 0.06, z - deep * (1 - shrink), z, (r() - 0.5) * 0.22));
-        y = up;
-      }
-      x += wide;
-    }
-    return list;
-  }
-  /** Tilted beds that come out of the ground one behind the other. */
-  function slabs(o, r) {
-    var list = [], n = o.count, dip = 0.32 + r() * 0.2;
-    for (var i = 0; i < n; i++) {
-      var long = o.width * (0.45 + r() * 0.4), thick = o.bed * (0.5 + r() * 0.7), x = (i - (n - 1) / 2) * o.joint + (r() - 0.5), high = o.high * (0.30 + r() * 0.5) - 2.1, deep = 2.2 + r() * 2.6;
-      for (var k = 0; k < 2; k++) {
-        var z = (k - 0.5) * deep * 1.1 + (r() - 0.5) * 1.6;
-        list.push(block(x - long / 2, x + long / 2, high - thick - Math.sin(dip) * long / 2, high - Math.sin(dip) * long / 2 - k * r() * 0.8, z - deep / 2, z + deep / 2 - 0.12, (r() - 0.5) * 0.1, dip));
-      }
-    }
-    return list;
-  }
-
-  /* net: metres between the points of the skin seen from afar; a wall takes fewer triangles than bare boxes would.
-     gentle, steep: slopes (rise per metre) it stands on; crest: also on ridges. */
-  var KINDS = [
-    { id: "low", shape: face, seed: 11, net: 1.6, gentle: 0.5, steep: 0.85, slope: 0.66, width: 26, low: -5, high: 8, out: 2.2, size: 13, dip: 0.10, niche: 1.6, roof: 0.8 },
-    { id: "roof", shape: face, seed: 58, net: 1.75, gentle: 0.5, steep: 0.95, slope: 0.72, width: 21, low: -5, high: 10, out: 2.3, size: 14, dip: -0.07, niche: 2.6, roof: 1.6 },
-    { id: "face", shape: face, seed: 23, net: 1.6, gentle: 0.8, steep: 1.3, slope: 1.02, width: 28, low: -6, high: 14, out: 2.6, size: 17, dip: -0.16, niche: 1.8, roof: 1.0 },
-    { id: "face2", shape: face, seed: 34, net: 1.6, gentle: 0.8, steep: 1.3, slope: 1.05, width: 20, low: -6, high: 17, out: 2.7, size: 15, dip: 0.13, niche: 2.2, roof: 1.2 },
-    { id: "wall", shape: face, seed: 47, net: 1.8, gentle: 1.2, steep: 9, slope: 1.6, width: 27, low: -8, high: 19, out: 2.6, size: 21, dip: 0.08, niche: 2.0, roof: 1.2 },
-    { id: "pillars", shape: pillars, seed: 71, net: 2.0, gentle: 0.45, steep: 1.5, crest: true, width: 11, low: -5, high: 12, out: 1.8, bed: 3.4, joint: 2.6 },
-    { id: "slabs", shape: slabs, seed: 90, net: 1.6, gentle: 0, steep: 0.9, crest: true, width: 9, high: 4.6, bed: 1.7, joint: 3.4, count: 4 }
-  ];
 
   /** Upright boxes to bump into: { x0, x1, y0, y1, z0, z1, of (its block) }. A tilted slab becomes stairs. */
   function solids(list) {
@@ -182,22 +100,61 @@
     });
     ledge.spot = spot;
   }
-  var made = null;
-  /** All shapes: { kind, blocks, solids, ledges, reach (with what is buried), spread (sideways) }. */
-  function build() {
-    return made || (made = KINDS.map(function (kind) {
-      var list = kind.shape(kind, source(kind.seed)), boxes = solids(list), reach = 0;
-      boxes.forEach(function (b) { reach = Math.max(reach, Math.hypot(Math.max(-b.x0, b.x1), Math.max(Math.abs(b.z0), Math.abs(b.z1)))); });
-      var spots = ledges(list, boxes), corners = /** @type {number[]} */ ([]), surfaces = list.map(function (b, i) {
-        /** @type {number[]} */
-        var own = [];
-        blockTriangles(b, i, !!kind.crest, own);
-        corners.push.apply(corners, own);
-        return own;
+  /**
+   * A block as it was moved, turned and stretched: { x, y, z, hx, hy, hz, dip }. It is the
+   * cube of Blender, two metres wide, whatever its worn corners look like; if its size was
+   * applied to its corners there, they are measured.
+   * @param {any} THREE @param {any} mesh
+   */
+  function blockOf(THREE, mesh) {
+    var size = mesh.scale, along = new THREE.Vector3(1, 0, 0).applyQuaternion(mesh.quaternion), middle = mesh.position, half = size;
+    if (size.x === 1 && size.y === 1 && size.z === 1) {
+      var box = new THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position);
+      half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+      middle = box.getCenter(new THREE.Vector3()).applyQuaternion(mesh.quaternion).add(mesh.position);
+    }
+    return { x: middle.x, y: middle.y, z: middle.z, hx: half.x, hy: half.y, hz: half.z, dip: Math.atan2(along.y, along.x) };
+  }
+  /** The corners of a block one after the other, three for every triangle. @param {any} mesh */
+  function cornersOf(mesh) {
+    var at = mesh.geometry.attributes.position, order = mesh.geometry.index, v = mesh.position.clone(), out = /** @type {number[]} */ ([]);
+    for (var i = 0; i < (order || at).count; i++) {
+      v.fromBufferAttribute(at, order ? order.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+      out.push(v.x, v.y, v.z);
+    }
+    return out;
+  }
+  /** One mesh of some objects of a file, without paint: every crag gets the colour of its ground. @param {any} THREE @param {any[]} meshes */
+  function merged(THREE, meshes) {
+    var g = InselAdventure.MeshTools.mergeParts(THREE, meshes.map(function (mesh) { return { geo: mesh.geometry, matrix: mesh.matrixWorld }; }));
+    g.deleteAttribute("uv"); g.deleteAttribute("color");
+    return g;
+  }
+  /**
+   * The shapes: { kind, blocks, solids, surfaces, ledges, reach (with what is buried), spread
+   * (sideways), near and far (their geometry) }.
+   * @param {any} THREE @param {any} models ModelStore @param {any[]} kinds "crags" of data/world.js
+   */
+  function read(THREE, models, kinds) {
+    return kinds.map(function (kind) {
+      /** @type {any[]} */
+      var meshes = [];
+      models.file(kind.model).traverse(function (/** @type {any} */ o) { if (o.isMesh) meshes.push(o); });
+      var skin = meshes.filter(function (mesh) { return mesh.name === "far"; }), own = meshes.filter(function (mesh) { return mesh.name !== "far"; });
+      /* The order of the blocks decides what grows on them. */
+      own.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+      return Object.assign(shapeOf(kind, own.map(function (mesh) { return blockOf(THREE, mesh); }), own.map(cornersOf)), {
+        near: merged(THREE, own), far: merged(THREE, skin.length ? skin : own)
       });
-      spots.forEach(function (p) { settle(p, corners); });
-      return { kind: kind, blocks: list, solids: boxes, surfaces: surfaces, ledges: spots, reach: reach, spread: Math.min(reach, kind.width / 2) };
-    }));
+    });
+  }
+  /** @param {any} kind @param {any[]} list its blocks @param {number[][]} surfaces the corners of each */
+  function shapeOf(kind, list, surfaces) {
+    var boxes = solids(list), reach = 0, corners = surfaces.reduce(function (all, own) { return all.concat(own); }, []);
+    boxes.forEach(function (/** @type {any} */ b) { reach = Math.max(reach, Math.hypot(Math.max(-b.x0, b.x1), Math.max(Math.abs(b.z0), Math.abs(b.z1)))); });
+    var spots = ledges(list, boxes);
+    spots.forEach(function (/** @type {any} */ p) { settle(p, corners); });
+    return { kind: kind, blocks: list, solids: boxes, surfaces: surfaces, ledges: spots, reach: reach, spread: Math.min(reach, kind.wide / 2) };
   }
 
   /* ---------- Places ---------- */
@@ -219,12 +176,12 @@
     return !open.length;
   }
   /**
-   * Where crags stand. world: { size, ground(x, z), noise(x, z) about -1..1,
+   * Where crags stand. world: { shapes (from read), size, ground(x, z), noise(x, z) about -1..1,
    * free(x, z, radius), low (metres above the sea), count, seed }
    * Returns [{ x, y, z, face (direction of +z), size, shape }].
    */
   function plan(world) {
-    var shapes = build(), r = source(world.seed || 8181), list = [], grid = new Map(), cell = 40;
+    var shapes = world.shapes, r = source(world.seed || 8181), list = [], grid = new Map(), cell = 40;
     function crowded(x, y, z, reach) {
       var gx = Math.floor(x / cell), gz = Math.floor(z / cell);
       for (var i = gx - 1; i <= gx + 1; i++) for (var j = gz - 1; j <= gz + 1; j++) {
@@ -262,7 +219,7 @@
       /* The same layer goes on along the slope, up and down a little. */
       for (var way = -1; first && way < 2; way += 2) {
         for (var /** @type {any} */ at = first, m = Math.floor(r() * 5); at && m > 0; m--) {
-          var step = shapes[at.shape].kind.width * at.size * (0.62 + r() * 0.3) * way, fall = (r() - 0.5) * 7;
+          var step = shapes[at.shape].kind.wide * at.size * (0.62 + r() * 0.3) * way, fall = (r() - 0.5) * 7;
           at = stand(at.x + Math.cos(at.face) * step + Math.sin(at.face) * fall, at.z - Math.sin(at.face) * step + Math.cos(at.face) * fall, 0.4);
         }
       }
@@ -273,9 +230,10 @@
   /* ---------- Bodies ---------- */
   var CELL = 32;
   class CragField {
-    constructor(list) {
+    /** @param {any[]} list from plan() @param {any[]} shapes from read() */
+    constructor(list, shapes) {
       var self = this;
-      this.shapes = build();
+      this.shapes = shapes;
       this.crags = list;
       this.grid = new Map();
       list.forEach(function (c) {
@@ -396,171 +354,7 @@
     }
   }
 
-  /* ---------- Meshes ---------- */
-  function rough(x, y, z) {
-    return 0.20 * Math.sin(x * 0.9 + y * 0.5 + 0.4) * Math.sin(z * 1.1 - y * 0.8 + 1.9) + 0.10 * Math.sin(x * 1.7 + y * 0.9 + 1.3) * Math.sin(z * 1.9 - y * 1.1) + 0.05 * Math.sin(x * 4.3 - z * 3.1 + 0.7) * Math.sin(y * 3.7 + z * 2.3 + 2.1);
-  }
-  /** One block as triangles: rounded, chipped and rough. free: it stands in the open and is seen from all sides. */
-  function blockTriangles(b, index, free, out) {
-    var h = [b.hx, b.hy, b.hz], r = source(900 + index * 13), c = Math.cos(b.turn), s = Math.sin(b.turn), cd = Math.cos(b.dip), sd = Math.sin(b.dip);
-    var cuts = [];
-    for (var k = 0; k < 6; k++) {
-      /* Corners that broke off, mostly at the front. */
-      var n = [r() < 0.5 ? -1 : 1, r() < 0.65 ? 1 : -1, r() < 0.8 ? 1 : 0.1].map(function (v) { return v * (0.35 + r() * 0.65); }), len = Math.hypot(n[0], n[1], n[2]);
-      n = n.map(function (v) { return v / len; });
-      var most = Math.abs(n[0]) * h[0] + Math.abs(n[1]) * h[1] + Math.abs(n[2]) * h[2];
-      cuts.push([n[0], n[1], n[2], most - (0.15 + 0.95 * r() * r()) * Math.min(h[0], h[1], 2.2)]);
-    }
-    var skew = [(r() - 0.5) * 0.44, (r() - 0.6) * 0.34, (r() - 0.5) * 0.30], bevel = Math.min(0.05 + 0.17 * r(), h[1] * 0.35);
-    function place(p) {
-      var x = p[0], y = p[1], z = p[2];
-      /* Rounded edges: the inner box plus a ball. */
-      var q = [x, y, z].map(function (v, a) { return clamp(v, -h[a] + bevel, h[a] - bevel); }), dx = x - q[0], dy = y - q[1], dz = z - q[2], d = Math.hypot(dx, dy, dz);
-      if (d > bevel) { x = q[0] + dx / d * bevel; y = q[1] + dy / d * bevel; z = q[2] + dz / d * bevel; }
-      cuts.forEach(function (cut) {
-        var over = x * cut[0] + y * cut[1] + z * cut[2] - cut[3];
-        if (over > 0) { x -= cut[0] * over; y -= cut[1] * over; z -= cut[2] * over; }
-      });
-      x += y * skew[0]; z += y * skew[1] + x * skew[2];
-      var tx = x * c + z * s, tz = z * c - x * s;
-      x = b.x + tx * cd - y * sd; y = b.y + tx * sd + y * cd; z = b.z + tz;
-      x += rough(z, y, x); y += rough(x + 5, z, y) * 0.6; z += rough(x, y, z + 3) * 1.4;
-      out.push(x, y, z);
-    }
-    /* Faces: axis, side, and the two axes along it. */
-    [[2, 1, 0, 1], [1, 1, 2, 0], [0, 1, 1, 2], [0, -1, 2, 1], [1, -1, 0, 2], [2, -1, 1, 0]].forEach(function (f) {
-      var u = f[2], v = f[3], nu = clamp(Math.round(h[u] * 2 / 1.25), 2, 5), nv = clamp(Math.round(h[v] * 2 / 1.25), 2, 5);
-      /* The far half of tops and sides is inside the mountain; only on a ridge it may show.
-         Faces that meet need the same points along their edge, or a gap opens there. */
-      if (!free) {
-        if (u === 2) nu = 2; if (v === 2) nv = 2;
-      }
-      function point(i, j) {
-        var p = [0, 0, 0];
-        p[f[0]] = f[1] * h[f[0]]; p[u] = (i / nu * 2 - 1) * h[u]; p[v] = (j / nv * 2 - 1) * h[v];
-        /* Bevels need points close to the edges; depth counts only near the front. */
-        if (i > 0 && i < nu && (nu < 3 || i === 1 || i === nu - 1)) p[u] = (i < nu / 2 ? -1 : 1) * Math.max(0, h[u] - Math.min(h[u] * 0.6, 0.42)) * (nu === 2 ? 0 : 1);
-        if (j > 0 && j < nv && (nv < 3 || j === 1 || j === nv - 1)) p[v] = (j < nv / 2 ? -1 : 1) * Math.max(0, h[v] - Math.min(h[v] * 0.6, 0.42)) * (nv === 2 ? 0 : 1);
-        return p;
-      }
-      for (var i = 0; i < nu; i++) for (var j = 0; j < nv; j++) {
-        var a = point(i, j), b2 = point(i + 1, j), c2 = point(i + 1, j + 1), d2 = point(i, j + 1);
-        [a, b2, c2, a, c2, d2].forEach(place);
-      }
-    });
-  }
-  /** Front of a block at a spot of the face, or null beside it; way -1: its back. */
-  function frontOf(b, x, y, way) {
-    var dx = x - b.x, dy = y - b.y, cd = Math.cos(b.dip), sd = Math.sin(b.dip), c = Math.cos(b.turn), s = Math.sin(b.turn);
-    var along = (dx * cd + dy * sd - way * b.hz * s) / c, up = dy * cd - dx * sd, inside = Math.min(b.hx - Math.abs(along), b.hy - Math.abs(up));
-    /* The joints between the blocks are closed; edges are a little worn. */
-    if (inside < -0.14) return null;
-    var worn = Math.max(0, 1 - Math.max(0, inside) / 0.5);
-    return b.z + way * (b.hz * c - 0.3 * worn * worn) - along * s;
-  }
-  /**
-   * The skin for the distance: the blocks seen from the front as a relief, with
-   * one point per mesh of a net, put where the relief bends most. So the
-   * triangles follow the real edges and no two are alike.
-   */
-  function skinTriangles(shape, out) {
-    var FINE = 0.4, k = shape.kind, free = !!k.crest, net = k.net, blocks = shape.blocks, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    blocks.forEach(function (b) {
-      var w = Math.abs(Math.cos(b.dip)) * b.hx + Math.abs(Math.sin(b.dip)) * b.hy, h = Math.abs(Math.sin(b.dip)) * b.hx + Math.abs(Math.cos(b.dip)) * b.hy;
-      x0 = Math.min(x0, b.x - w); x1 = Math.max(x1, b.x + w); y0 = Math.min(y0, b.y - h); y1 = Math.max(y1, b.y + h);
-    });
-    x0 -= net; y0 -= net;
-    var per = net / FINE, cols = Math.ceil((x1 - x0) / net) + 2, rows = Math.ceil((y1 - y0) / net) + 2, nx = Math.ceil(cols * per) + 1, ny = Math.ceil(rows * per) + 1;
-    function relief(way) {
-      var z = new Float32Array(nx * ny).fill(NaN);
-      for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
-        var x = x0 + i * FINE, y = y0 + j * FINE, best = null;
-        for (var n = 0; n < blocks.length; n++) {
-          var at = frontOf(blocks[n], x, y, way);
-          if (at !== null && (best === null || (at - best) * way > 0)) best = at;
-        }
-        if (best !== null) z[j * nx + i] = best + rough(x, y, best + 3) * 1.4;
-      }
-      return z;
-    }
-    var front = relief(1), back = free ? relief(-1) : null;
-    function read(z, i, j) { return i < 0 || j < 0 || i >= nx || j >= ny ? NaN : z[j * nx + i]; }
-    /* The point of every mesh: { x, y, z, rim } or null where there is no rock. */
-    function points(z) {
-      var list = [];
-      for (var j = 0; j <= rows; j++) for (var i = 0; i <= cols; i++) {
-        var ci = Math.round(i * per), cj = Math.round(j * per), reach = Math.round(per * 0.4), best = null, most = -1, rim = null, least = 1e9;
-        for (var b = -reach * 2; b <= reach * 2; b++) for (var a = -reach * 2; a <= reach * 2; a++) {
-          var h = read(z, ci + a, cj + b);
-          if (h !== h) continue;
-          var far = Math.hypot(a, b);
-          if (far < least) { least = far; rim = [ci + a, cj + b, h]; }
-          if (Math.abs(a) > reach || Math.abs(b) > reach) continue;
-          var bend = 0;
-          [[2, 0], [0, 2], [2, 2], [2, -2]].forEach(function (d) {
-            var p = read(z, ci + a + d[0], cj + b + d[1]), q = read(z, ci + a - d[0], cj + b - d[1]);
-            if (p === p && q === q) bend = Math.max(bend, Math.abs(h - (p + q) / 2) * (h * 2 > p + q ? 1.25 : 1));
-          });
-          bend -= 0.04 * far;
-          if (bend > most) { most = bend; best = [ci + a, cj + b, h]; }
-        }
-        var middle = read(z, ci, cj), take = middle === middle ? best || rim : rim;
-        list.push(take ? { x: x0 + take[0] * FINE, y: y0 + take[1] * FINE, z: take[2], rim: middle !== middle } : null);
-      }
-      return list;
-    }
-    var /** @type {any} */ skin = points(front), /** @type {any} */ behind = back && points(back), faces = [];
-    function weave(list) {
-      function triangle(a, b, c) {
-        var p = list[a], q = list[b], o = list[c];
-        if (!p || !q || !o || (q.x - p.x) * (o.y - p.y) - (q.y - p.y) * (o.x - p.x) < 0.02) return;
-        /* Between points of the rim there may be a gap or a thin piece of rock. */
-        if (p.rim && q.rim && o.rim) {
-          var h = read(front, Math.round(((p.x + q.x + o.x) / 3 - x0) / FINE), Math.round(((p.y + q.y + o.y) / 3 - y0) / FINE));
-          if (h !== h) return;
-        }
-        faces.push([a, b, c]);
-      }
-      for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) {
-        var a = j * (cols + 1) + i, b = a + 1, d = a + cols + 1, c = d + 1, A = list[a], B = list[b], C = list[c], D = list[d];
-        /* The fold runs along the smaller step. */
-        if (A && C && (!B || !D || Math.abs(A.z - C.z) < Math.abs(B.z - D.z))) { triangle(a, b, c); triangle(a, c, d); }
-        else { triangle(a, b, d); triangle(b, c, d); }
-      }
-    }
-    weave(skin);
-    function add(p, z) { out.push(p.x, p.y, z); }
-    /* The back lies under the same net; elsewhere it is inside the mountain. */
-    function deep(i) { return !free ? skin[i].z - 5 : behind[i] ? Math.min(behind[i].z, skin[i].z - 0.3) : skin[i].z - 1.5; }
-    var edges = new Map();
-    faces.forEach(function (f) {
-      f.forEach(function (i) { add(skin[i], skin[i].z); });
-      if (behind) [f[0], f[2], f[1]].forEach(function (i) { add(skin[i], deep(i)); });
-      f.forEach(function (i, k) {
-        var j = f[(k + 1) % 3], other = j + ":" + i;
-        if (!edges.delete(other)) edges.set(i + ":" + j, [i, j]);
-      });
-    });
-    /* Tops and sides close the skin; undersides nobody sees from afar. */
-    edges.forEach(function (edge) {
-      var i = edge[0], j = edge[1], a = skin[i], b = skin[j];
-      if (!free && b.x - a.x > Math.abs(b.y - a.y)) return;
-      add(a, a.z); add(b, deep(j)); add(b, b.z);
-      add(a, a.z); add(a, deep(i)); add(b, deep(j));
-    });
-  }
-  /** Mesh of a shape: for close by, or its skin for the distance. */
-  function geometry(THREE, shape, close, crease) {
-    var out = [];
-    if (close) shape.blocks.forEach(function (b, i) { blockTriangles(b, i, !!shape.kind.crest, out); });
-    else skinTriangles(shape, out);
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
-    crease(THREE, g, 0.72);
-    return g;
-  }
-
-  var api = { KINDS: KINDS, build: build, plan: plan, CragField: CragField, geometry: geometry };
+  var api = { read: read, plan: plan, CragField: CragField };
   InselAdventure.Crags = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

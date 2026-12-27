@@ -722,25 +722,6 @@
     return t;
   }
 
-  /** Smooth only across shallow angles, so broken edges stay crisp. */
-  function creaseNormals(THREE, g, limit) {
-    var p = g.attributes.position, i, k, faces = [], at = {}, va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
-    function key(j) { return Math.round(p.getX(j) * 1e3) + "," + Math.round(p.getY(j) * 1e3) + "," + Math.round(p.getZ(j) * 1e3); }
-    for (i = 0; i < p.count; i += 3) {
-      va.fromBufferAttribute(p, i); vb.fromBufferAttribute(p, i + 1); vc.fromBufferAttribute(p, i + 2);
-      var n = vb.sub(va).cross(vc.sub(va)).clone();
-      faces.push({ n: n, u: n.clone().normalize() });
-      for (k = 0; k < 3; k++) (at[key(i + k)] = at[key(i + k)] || []).push(i / 3);
-    }
-    var nor = new Float32Array(p.count * 3);
-    for (i = 0; i < p.count; i++) {
-      var own = faces[Math.floor(i / 3)], total = new THREE.Vector3();
-      at[key(i)].forEach(function (f) { if (faces[f].u.dot(own.u) > limit) total.add(faces[f].n); });
-      total.normalize().toArray(nor, i * 3);
-    }
-    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-  }
-
   /* ---------- Shader patches (chained onto a material) ---------- */
   function patch(material, key, change) {
     var before = material.onBeforeCompile, beforeKey = material.customProgramCacheKey;
@@ -1261,7 +1242,7 @@
   }
 
   InselAdventure.NatureModels = {
-    create: create, foliage: foliage, barkScale: barkScale, weathered: weathered, peeling: peeling, rock: rock, creaseNormals: creaseNormals,
+    create: create, foliage: foliage, barkScale: barkScale, weathered: weathered, peeling: peeling, rock: rock,
     textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf }
   };
 })(typeof window !== "undefined" ? window : globalThis);

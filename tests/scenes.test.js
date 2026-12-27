@@ -18,7 +18,7 @@ const { load, loadScenes } = require("../assets/js/model-store.js");
 const { read } = require("../assets/js/place-scenes.js");
 const { packed, read: files, names, SCENES, MODELS } = require("../tools/models/pack.js");
 
-const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "pages", "gold", "quartz", "shimmer", "gills", "fungus", "sand", "basalt", "mossy", "ember", "thatch", "silk", "boulder"];
+const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "pages", "gold", "quartz", "shimmer", "gills", "fungus", "sand", "basalt", "mossy", "ember", "thatch", "silk", "boulder", "cliff"];
 const PICTURES = ["voyage", "hands", "mountain", "hunt"];
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 terrain.places.open();
@@ -41,9 +41,9 @@ test("the page gets the scenes as they are in the files (node tools/models/pack.
   assert.equal(fs.readFileSync(path.join(SCENES.dir, SCENES.file), "utf8"), packed(SCENES));
 });
 
-test("every place of the island and the stranded boats and the stone circle have a scene, with surfaces and pictures the game knows", async () => {
+test("every place of the island and the stranded boats, the stone circle and the great cliff have a scene, with surfaces and pictures the game knows", async () => {
   const all = await scenes();
-  assert.deepEqual(Object.keys(all).sort(), [...new Set(terrain.places.list.map((p) => p.kind === "relic" ? "relic-" + p.form : p.id)), "wreck1", "wreck2", "stonecircle"].sort());
+  assert.deepEqual(Object.keys(all).sort(), [...new Set(terrain.places.list.map((p) => p.kind === "relic" ? "relic-" + p.form : p.id)), "wreck1", "wreck2", "stonecircle", "cliff"].sort());
   for (const [id, root] of Object.entries(all)) {
     root.traverse((o) => { if (o.isMesh && o.material.userData.surface) assert.ok(SURFACES.includes(o.material.userData.surface), id + ": " + o.material.userData.surface); });
     const scene = read(THREE, root, materials(), await store());

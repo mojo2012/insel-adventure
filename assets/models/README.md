@@ -7,7 +7,7 @@ buildings, and in folders:
 |---|---|---|
 | `tools` | What is held, thrown or cast. The grip is at the origin, the handle along y, the edge towards +z | one mesh |
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
-| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `arch-*`, the rock arches in the mountains, life size; `branch`, the wood of the piles, along x | the same |
+| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `arch-*`, the rock arches in the mountains, `crag-*`, the rock on the mountain sides, and `vine-rock-*`, the tall rocks one climbs, all life size; `branch`, the wood of the piles, along x | the same |
 | `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered; `seedling`, a young tree just planted | the same |
 | `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones. The songbird is seen from far below, its wings span 4.2 m. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
 | `figure` | The player | skins over one skeleton |
@@ -62,6 +62,23 @@ y = 0; their feet reach some metres deeper, because the ground falls and rises t
 overlap and be open below. The game measures from the shape where one bumps into it, walks below
 and stands on top, so the way through needs 4.4 m of height and 4.6 m of width. Each stands in one
 place, see `arches` in `assets/js/data/world.js`.
+
+Crags (`crag-*`) look down the slope along +z (in Blender along -y), y = 0 is the ground in the middle.
+Every object is a block: a cube of Blender, moved, turned, tilted sideways and scaled,
+its corners worn as you like. People bump into the block, stand on it, and plants grow on its
+front edge, so all can be moved, copied and deleted freely. New blocks are named like
+the others; what grows on the rock is drawn in the order of the names. The object `far` is one skin
+over all blocks for the distance: do not touch it, `node tools/models/far.js nature/crag-low`
+writes it anew. Slopes and widths: `crags` in `assets/js/data/world.js`.
+
+Tall rocks (`vine-rock-*`) have the ground at y = 0 and reach a little below it. `rock` is
+what one climbs; its property `top` is the height in metres where the wall ends and
+the top begins. The game measures the wall, the top and the green paint (moss holds better
+than bare stone). Seen from the axis the wall may lean out, but each height has only one wall.
+`scree` lies at the foot and stops nobody. The vines are laid over the rock by the game from
+`parts/ivy`: `leaf` (1 long, along y from its stalk, facing z), `flower` (life size) and `stem`
+(1 long along y, radius 1). Places and the direction of the vines: `rocks` in
+`assets/js/data/world.js`.
 
 ## Further away
 

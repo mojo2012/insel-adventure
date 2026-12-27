@@ -64,7 +64,7 @@
       var material = new THREE.MeshLambertMaterial({ map: leafSheet, alphaTest: 0.42, alphaToCoverage: true, vertexColors: true, side: THREE.DoubleSide });
       return InselAdventure.NatureModels.foliage(material);
     }
-    var PARTS = {};
+    var PARTS = {}, cragShapes = InselAdventure.Crags.read(THREE, models, InselAdventure.GameData.world.crags);
     (function defineParts() {
       var reedMat = sheetMaterial(), reed = models.shape("plants/reed");
       var foamGeo = new THREE.CircleGeometry(1, 10);
@@ -130,8 +130,8 @@
       }
       /* The skin for the distance is open behind; where a crag tops a ridge one looks at it from there. */
       var cragMat = cragMaterial(THREE.FrontSide), cragFarMat = cragMaterial(THREE.DoubleSide);
-      InselAdventure.Crags.build().forEach(function (shape) {
-        PARTS["crag:" + shape.kind.id] = { geo: InselAdventure.Crags.geometry(THREE, shape, false, InselAdventure.NatureModels.creaseNormals), close: InselAdventure.Crags.geometry(THREE, shape, true, InselAdventure.NatureModels.creaseNormals), material: cragFarMat, closeMaterial: cragMat, cast: true, receive: true };
+      cragShapes.forEach(function (/** @type {any} */ shape) {
+        PARTS[shape.kind.model] = { geo: shape.far, close: shape.near, material: cragFarMat, closeMaterial: cragMat, cast: true, receive: true };
       });
       InselAdventure.FruitTrees.NAMES.forEach(function (kind) { PARTS[kind] = { geo: treeGeo[kind], material: fruitMat }; });
     })();
@@ -560,7 +560,7 @@
     }
 
     return {
-      TREE_LOD, LARGEST, setTreeLod, lodNeeded, largeness, leafSheet, sheetMaterial, get PARTS() { return PARTS; }, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
+      TREE_LOD, LARGEST, setTreeLod, lodNeeded, largeness, leafSheet, sheetMaterial, get PARTS() { return PARTS; }, cragShapes, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
       treeFormAt, isBirch, RIPE_NUT, GREEN_NUT, instanceBatcher, _dummy, _tmpColor, hammerRocks, hammerRockGrid, updateHammerRock, addInstance,
       writeEntry, finalizeInstances, updateChunkVisibility, collisionGrid, addCollider, stepStones, stoneTop, rockWithin
     };

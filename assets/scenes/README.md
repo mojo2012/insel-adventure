@@ -20,6 +20,7 @@ goes in towards +y.
 | `village` | The fishing village. Heights are above the sea |
 | `ship`, `capsized` | The "Morgenstern" at the shore and the "Albatros" on her side, heights above the sea |
 | `flotsam` … `flotsam2` | What came ashore from the "Albatros", heights above the sea |
+| `cliff` | The rock face of the great cliff and its shrubs. The origin is on the shore in the middle of the cliff, heights above the sea, +z looks out to sea. It is a sheet just in front of the ground, with holes where the caves are; the ground itself does not move with it |
 | `stonecircle` | The stone circle in the east, around its altar; each stone has the property `ground` |
 | `balloon` | The "Aurora": cloth, net, basket and load. The oak is one of the trees of the game |
 | `relic-head`, `relic-gate` … | What stands in the woods, by its form. Each file is used in several places, so what is on the ground has the property `ground` |

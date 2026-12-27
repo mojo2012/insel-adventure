@@ -24,6 +24,12 @@
  * arches: natural rock arches one can walk through. x, z: the exact spot on the finished
  *   island, on the ground in the middle of the way through; turn: direction of the span. Others
  *   go to the end, their number is in saved games.
+ * crags: shapes of the rock that breaks through the mountain sides (crags.js); wide: metres
+ *   along the slope; gentle, steep: slopes (rise per metre) it stands on; crest: also on ridges.
+ *   Where they stand is drawn from their order and these numbers.
+ * rocks: tall rocks overgrown with vines (vine-rocks.js), in the same way; r: metres from
+ *   the middle to the wall, there the ground is measured; room: metres kept free around the
+ *   middle; vine: direction in which the vines hang. The first three count as discoveries.
  * horizon: the islands far out at sea, in the same way.
  * yards: level ground before a gate, u out of the mountain, v across.
  * places: what stands on the island. kind: what is built there (places.js). site: how the
@@ -127,6 +133,31 @@
       { "model": "nature/arch-4", "x": 393.01, "z": 884.23, "turn": 2.8972 },
       { "model": "nature/arch-5", "x": -1430.57, "z": -815.35, "turn": 1.6176 },
       { "model": "nature/arch-6", "x": -933.10, "z": 351.85, "turn": 0.8783 }
+    ],
+    "crags": [
+      { "model": "nature/crag-low", "wide": 26, "gentle": 0.5, "steep": 0.85 },
+      { "model": "nature/crag-roof", "wide": 21, "gentle": 0.5, "steep": 0.95 },
+      { "model": "nature/crag-face", "wide": 28, "gentle": 0.8, "steep": 1.3 },
+      { "model": "nature/crag-face2", "wide": 20, "gentle": 0.8, "steep": 1.3 },
+      { "model": "nature/crag-wall", "wide": 27, "gentle": 1.2, "steep": 9 },
+      { "model": "nature/crag-pillars", "wide": 11, "gentle": 0.45, "steep": 1.5, "crest": true },
+      { "model": "nature/crag-slabs", "wide": 9, "gentle": 0, "steep": 0.9, "crest": true }
+    ],
+    "rocks": [
+      { "model": "nature/vine-rock-1", "x": 123.28, "z": 1526.47, "r": 6.01, "room": 6.39, "vine": 3.03 },
+      { "model": "nature/vine-rock-2", "x": -5.41, "z": -1159.68, "r": 6.70, "room": 7.03, "vine": 1.18 },
+      { "model": "nature/vine-rock-3", "x": -204.18, "z": 737.50, "r": 5.25, "room": 5.31, "vine": 1.53 },
+      { "model": "nature/vine-rock-4", "x": -1555.41, "z": 1407.26, "r": 5.97, "room": 6.14, "vine": 0.31 },
+      { "model": "nature/vine-rock-5", "x": -1315.42, "z": 669.33, "r": 4.97, "room": 5.29, "vine": 0.24 },
+      { "model": "nature/vine-rock-6", "x": 1612.22, "z": -816.40, "r": 5.34, "room": 5.99, "vine": 2.33 },
+      { "model": "nature/vine-rock-7", "x": 1533.82, "z": -1355.04, "r": 4.22, "room": 4.52, "vine": 1.69 },
+      { "model": "nature/vine-rock-8", "x": 1540.88, "z": 243.45, "r": 6.52, "room": 6.77, "vine": 2.45 },
+      { "model": "nature/vine-rock-9", "x": -831.02, "z": -146.35, "r": 5.15, "room": 5.63, "vine": 1.39 },
+      { "model": "nature/vine-rock-10", "x": -929.27, "z": -928.65, "r": 5.94, "room": 7.13, "vine": 0.84 },
+      { "model": "nature/vine-rock-11", "x": 787.24, "z": -352.40, "r": 5.82, "room": 6.02, "vine": 1.75 },
+      { "model": "nature/vine-rock-12", "x": 135.61, "z": 1170.73, "r": 4.77, "room": 5.24, "vine": 1.52 },
+      { "model": "nature/vine-rock-13", "x": -1360.77, "z": -1067.36, "r": 4.25, "room": 4.55, "vine": 1.08 },
+      { "model": "nature/vine-rock-14", "x": 1073.02, "z": 456.55, "r": 6.73, "room": 6.71, "vine": 2.01 }
     ],
     "horizon": [
       { "model": "horizon/cliffs", "x": -3050, "z": -2450 },

@@ -434,25 +434,13 @@ var seaRocks = IA.SeaRocks.create(THREE, {
   addSolid: function (ax, az, bx, bz, r) { instancing.collisionGrid.addCapsule(ax, az, bx, bz, r, { rock: true }); }
 });
 scene.add(seaRocks);
-/* Tall rocks overgrown with vines, to be climbed (vine-rocks.js). Placed last:
-   they only take ground where nothing else stands. */
+/* Tall rocks overgrown with vines, to be climbed (vine-rocks.js). */
 var vineRocks = IA.VineRocks.create(THREE, {
-  world: {
-    ground: groundH, spawn: SPAWN, count: Math.max(5, Math.min(26, config.areaCount(14))),
-    coastRadius: coastRadius,
-    free: function (x, z, radius) {
-      var h = groundH(x, z), ri = riverInfo(x, z), free = true;
-      if (h < 3 || h > H(80) || groundSlope(x, z) > 0.5 || inLake(x, z, 20 + radius) || ri && ri.dist < 26 + radius ||
-          stones.trailDist(x, z) < 6 + radius || stones.landmarkDist(x, z) < 40 || ground.siteTaken(x, z, 12 + radius) ||
-          Math.hypot(x - SPAWN.x, z - SPAWN.z) < 70 || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(380)) return false;
-      instancing.collisionGrid.near(x, z, function (c) { if (!c.soft && IA.CollisionGrid.distance(c, x, z) < radius + 1.4) free = false; });
-      return free && resources.nodes.every(function (n) { return Math.hypot(n.x - x, n.z - z) > radius + 1.5; });
-    }
-  },
+  places: IA.GameData.world.rocks, models, ground: groundH,
   rockMaterial: nature.rockMaterial(0x958f84, H(118), { mossScale: 0.8 })
 });
 scene.add(vineRocks.group);
-vineRocks.rocks.forEach(function (rock) { forest.forestStreamer.exclusions.push({ x: rock.x, z: rock.z, r: rock.reach + 3.5 }); });
+vineRocks.rocks.forEach(function (rock) { forest.forestStreamer.exclusions.push({ x: rock.x, z: rock.z, r: rock.room + 3.5 }); });
 /* Natural arches in the mountains to walk through (rock-arches.js). */
 var rockArches = IA.RockArches.create(THREE, {
   places: IA.GameData.world.arches, models, ground: groundH,
@@ -496,7 +484,7 @@ var cliffs = IA.CragScenery.create(THREE, {
   treeRegistry: planting.treeRegistry, treeGrid: planting.treeGrid, addLeafy: planting.addLeafy, addPine: planting.addPine,
   addRock: planting.addRock, boulders: stones.boulders, trailDist: stones.trailDist, landmarkDist: stones.landmarkDist,
   groundSkin: meadow.groundSkin, nodes: resources.nodes, nodeCells: resources.nodeCells, nodeCovers: resources.nodeCovers, vineRocks, rockArches,
-  filledPits: riverside.filledPits, trenches: riverside.trenches, get fixtures() { return riverside.fixtures; },
+  cragShapes: instancing.cragShapes, filledPits: riverside.filledPits, trenches: riverside.trenches, get fixtures() { return riverside.fixtures; },
   set fixtures(value) { riverside.fixtures = value; }, bridgeNear: riverside.bridgeNear
 });
 await loadStep(90, phrase("game.finishingIsland"));
@@ -546,7 +534,7 @@ places.buildAll();
 /* Everything that can be discovered and is then shown on the map. */
 var SIGHTS = LANDMARKS.concat(places.sights, vineRocks.rocks.slice(0, 3).map(function (rock, i) {
   /* Only counts for those who stand on top. */
-  return { id: "rock" + (i + 1), name: phrase("sights.names.rock" + (i + 1)), x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.reach + 1, found: false };
+  return { id: "rock" + (i + 1), name: phrase("sights.names.rock" + (i + 1)), x: rock.x, z: rock.z, y: rock.y + rock.h + 13, r: rock.room + 1, found: false };
 }), rockArches.arches.map(function (a, i) {
   return { id: "arch" + (i + 1), name: phrase("sights.names.arch" + (i + 1)), x: a.x, z: a.z, r: 13, found: false };
 }), places.lateSights);
