@@ -10,9 +10,30 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
 
+  /**
+   * Whether somebody looking through the camera sees a sight that shows from
+   * afar: it is on the screen, near enough for the air, and neither a hill
+   * nor the forest stands in between. ground(x, z) is the terrain height.
+   */
+  function sees(camera, sight, ground, clearAir) {
+    var from = camera.position, dx = sight.x - from.x, dy = sight.seen.top - from.y, dz = sight.z - from.z, far = Math.hypot(dx, dz);
+    if (far > sight.seen.from || far > clearAir) return false;
+    var v = camera.matrixWorldInverse.elements, p = camera.projectionMatrix.elements;
+    function row(i) { return v[i] * sight.x + v[i + 4] * sight.seen.top + v[i + 8] * sight.z + v[i + 12]; }
+    var ahead = -row(2);
+    if (ahead <= 0 || Math.abs(row(0) * p[0]) > ahead * 0.95 || Math.abs(row(1) * p[5]) > ahead * 0.95) return false;
+    for (var d = 4; d < far; d += 8) {
+      var k = d / far, h = ground(from.x + dx * k, from.z + dz * k);
+      /* Behind the beach the forest begins; only what is close by leaves gaps. */
+      if (from.y + dy * k < h + (d > 40 && h > 4 ? 15 : 0)) return false;
+    }
+    return true;
+  }
+
   function create(game) {
     var {
-      S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, workshops, places, sights, home, resting, prompt
+      S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, workshops, places, sights, home, resting, prompt,
+      camera, atmosphere, groundH
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -38,13 +59,16 @@
       }
       if (S.hour < 12) S.announced.dusk = false;
     }
-    /** Everything worth seeing goes on the map once the player is close. */
+    function reached(lm) {
+      return Math.abs((lm.y == null ? S.py : lm.y) - S.py) < 14 && Math.hypot(lm.x - S.px, lm.z - S.pz) < lm.r;
+    }
+    /** Everything worth seeing goes on the map once the player is close, or sees it from afar. */
     function discoverSights(dt) {
       landmarkTimer -= dt;
       if (landmarkTimer <= 0) {
         landmarkTimer = 0.5;
         SIGHTS.forEach(function (lm) {
-          if (!lm.found && Math.abs((lm.y == null ? S.py : lm.y) - S.py) < 14 && Math.hypot(lm.x - S.px, lm.z - S.pz) < lm.r) {
+          if (!lm.found && (reached(lm) || lm.seen && sees(camera, lm, groundH, atmosphere.sightRange(camera) * 0.4))) {
             lm.found = true;
             logbook.recordDiscovery("place", lm.id, lm.name);
             hud.toast(phrase("game.discoveredNameFoundLandmarks", { name: lm.name, foundLandmarks: hud.foundLandmarks(), count: SIGHTS.length }));
@@ -111,5 +135,6 @@
     };
   }
 
-  InselAdventure.DayAndNeeds = { create: create };
+  InselAdventure.DayAndNeeds = { create: create, sees: sees };
+  if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.DayAndNeeds;
 })(typeof window !== "undefined" ? window : globalThis);

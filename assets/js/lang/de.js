@@ -2541,6 +2541,7 @@
           village: "das verlassene Fischerdorf",
           fortress: "die Bergfestung",
           ship: "das Wrack der Morgenstern",
+          capsized: "das Wrack der Albatros",
           flotsam: "das Strandgut der Albatros",
           balloon: "der abgestürzte Ballon",
           rock1: "der Rankenfels",
@@ -2578,6 +2579,7 @@
           village: "verlassenes Fischerdorf",
           fortress: "Bergfestung",
           ship: "Wrack der Morgenstern",
+          capsized: "Wrack der Albatros",
           flotsam: "Strandgut der Albatros",
           balloon: "abgestürzter Ballon",
           rock1: "Rankenfels",
@@ -2613,6 +2615,7 @@
           crystals: "Eine Höhle voller Kristalle hinter dem eingestürzten Stollen.",
           village: "Ein verlassenes Fischerdorf. In den Hütten findest du alte Sachen.",
           fortress: "Eine alte Bergfestung mit Tor und Mauern. Drinnen warten Funde.",
+          capsized: "Das gekenterte Schiff liegt weit draußen im Meer an einem einsamen Felsen.",
           flotsam: "Trümmer, Kisten und das Lager der Geretteten. Draußen am Felsen liegt das Schiff.",
           balloon: "Ein Heißluftballon hängt in einer alten Eiche. Darunter liegt sein Gepäck.",
           arch: "Ein Bogen aus Fels, vom Wind und Wetter geformt."

@@ -199,12 +199,14 @@
     function gone(find) { return !find.relic.stays && log.has(find.relic.id); }
 
     /* What is worth a mark on the map; caves only once somebody stands there. */
-    var MARKED = ["cave", "cave1", "cave2", "mine", "cliffCave2", "settlement", "firesite", "firetemple", "colliery", "village", "fortress", "ship", "flotsam", "balloon"];
+    var MARKED = ["cave", "cave1", "cave2", "mine", "cliffCave2", "settlement", "firesite", "firetemple", "colliery", "village", "fortress", "ship", "capsized", "flotsam", "balloon"];
     var sights = terrain.places.list.filter(function (p) { return MARKED.indexOf(p.id) >= 0; }).map(function (p) {
       var small = /cave/i.test(p.kind);
       if (p.kind === "settlement") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x + p.ux * 52, z: p.z + p.uz * 52, y: null, r: 48, found: false, late: true };
       if (p.kind === "firesite") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x + p.ux * 44, z: p.z + p.uz * 44, y: null, r: 46, found: false, late: true };
       if (p.kind === "flotsam") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x - p.ux * 22, z: p.z - p.uz * 22, y: null, r: 36, found: false, late: true };
+      /* Far out at sea: seeing it is enough, "seen" is from how far and up to which height of it one looks. */
+      if (p.kind === "capsized") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x, z: p.z, y: null, r: 60, seen: { from: 900, top: 8 }, found: false, late: true };
       if (p.kind === "balloon") return { id: p.id, name: phrase("sights.names." + p.id), x: p.x, z: p.z, y: null, r: 24, found: false, late: true };
       if (p.kind === "colliery" || p.kind === "firetemple") {
         var deep = caves.filter(function (c) { return c.place === p; })[0].field.toWorld(p.kind === "colliery" ? -4 : 0, p.kind === "colliery" ? -90 : -84);
@@ -215,8 +217,8 @@
 
     var api = {
       sights: sights.filter(function (s) { return !s.late; }),
-      /** Sights that came later; saved games know the others by their number. */
-      lateSights: sights.filter(function (s) { return s.late; }),
+      /** Sights that came later; saved games know them by their number, so the newest is last. */
+      lateSights: sights.filter(function (s) { return s.late && !s.seen; }).concat(sights.filter(function (s) { return s.seen; })),
       /** An empty kit for models out of the materials of the places. */
       model: model,
       /**

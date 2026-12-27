@@ -1259,7 +1259,7 @@ var preview = IA.BuildPreview.create({
   S, groundH, building, placing, crafting
 });
 var needs = IA.DayAndNeeds.create({
-  S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, workshops, places, sights, home, resting, prompt,
+  S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, workshops, places, sights, home, resting, prompt, camera, atmosphere, groundH,
   get campfires() { return campfires; }, get huts() { return huts; }, get climbing() { return climbing; }
 });
 var climbing = IA.PlayerClimbing.create(THREE, {

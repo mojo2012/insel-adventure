@@ -31,6 +31,7 @@
     village: ["village", "village"],
     fortress: ["fort", "fortress"],
     ship: ["wreck", "wreck"],
+    capsized: ["wreck", "capsized"],
     flotsam: ["wreck", "flotsam"],
     balloon: ["balloon", "balloon"]
   };
@@ -143,10 +144,21 @@
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       return { cv: cv, w: w, h: h, dpr: dpr };
     }
+    /** What the large map shows: the island and the marks out at sea. */
+    function mapBounds() {
+      var b = Object.assign({}, paperMap.bounds), room = 110;
+      SIGHTS.forEach(function (lm) {
+        if (!lm.seen || !lm.found && !debugOn()) return;
+        b.x0 = Math.min(b.x0, lm.x - room); b.x1 = Math.max(b.x1, lm.x + room); b.z0 = Math.min(b.z0, lm.z - room); b.z1 = Math.max(b.z1, lm.z + room);
+      });
+      return b;
+    }
     /** Where the whole island lies between title, legend and compass. */
     function wholeIsland(w, h) {
-      var wide = w > 820 && w > h * 1.35;
-      return InselAdventure.MapView.fit(w, h, paperMap.bounds, wide ? [w * 0.27, 14, w * 0.13, 14] : w > h ? [w * 0.24, 22, w * 0.16, 22] : [22, 84, 22, 84]);
+      var wide = w > 820 && w > h * 1.35, b = mapBounds();
+      /* A mark south of the island and its name keep clear of the line of help below. */
+      var low = b.z1 > paperMap.bounds.z1 ? 40 : 0;
+      return InselAdventure.MapView.fit(w, h, b, wide ? [w * 0.27, 14, w * 0.13, 14 + low] : w > h ? [w * 0.24, 22, w * 0.16, 22 + low] : [22, 84, 22, 84]);
     }
     function drawMinimap() {
       var size = fitMapCanvas(), cx = size.cv.getContext("2d"), expanded = mapExpanded(), marks = mapMarks(), rivers = mapRivers(), view, sheet, style;
@@ -245,7 +257,7 @@
     function showMapSection(view) {
       mapView = view;
       if (view && view !== mapFit) {
-        mapView = view.kept(paperMap.bounds);
+        mapView = view.kept(mapBounds());
         if (view.s <= mapFit.s * 1.02) mapView = mapFit;
       }
       $("minimap").classList.toggle("zoomed", !!mapFit && mapView !== mapFit);

@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Karte", title: "Das Schiff draußen im Meer",
+      text: "Sobald du die gekenterte „Albatros“ draußen im Meer siehst, steht sie auf der Karte und im Logbuch. Hinschwimmen musst du dafür nicht mehr.",
+      en: { title: "The ship out at sea",
+        text: "As soon as you see the capsized “Albatros” out at sea, she appears on the map and in the logbook. You no longer have to swim there for it." } },
     { tag: "Behoben", title: "Fenster der Höhlen im großen Kliff",
       text: "Um die Fenster der Höhlen im großen Kliff klafften kantige Löcher, durch die man in den Berg und hindurch ins Freie sah. Jetzt sitzen sie in richtigem Fels. Und durch den Fels an Höhleneingängen läuft man nicht mehr hindurch.",
       en: { title: "Windows of the caves in the great cliff",

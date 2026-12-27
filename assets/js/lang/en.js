@@ -2541,6 +2541,7 @@
           village: "the abandoned fishing village",
           fortress: "the mountain fortress",
           ship: "the wreck of the Morgenstern",
+          capsized: "the wreck of the Albatros",
           flotsam: "the flotsam of the Albatros",
           balloon: "the crashed balloon",
           rock1: "Vine Rock",
@@ -2578,6 +2579,7 @@
           village: "Abandoned fishing village",
           fortress: "Mountain fortress",
           ship: "Wreck of the Morgenstern",
+          capsized: "Wreck of the Albatros",
           flotsam: "Flotsam of the Albatros",
           balloon: "Crashed balloon",
           rock1: "Vine Rock",
@@ -2613,6 +2615,7 @@
           crystals: "A cave full of crystals behind the collapsed tunnel.",
           village: "An abandoned fishing village. You will find old things in the huts.",
           fortress: "An old mountain fortress with a gate and walls. Finds are waiting inside.",
+          capsized: "The capsized ship lies far out at sea against a lonely rock.",
           flotsam: "Debris, crates and the survivors' camp. The ship lies out on the rock.",
           balloon: "A hot-air balloon hangs in an old oak. Its baggage lies below.",
           arch: "An arch of rock, shaped by wind and weather."
