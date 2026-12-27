@@ -275,7 +275,9 @@
         return cave.field.toLocal(x, z).z < 1.5 || o.ground(x, z) > floor ? floor : top;
       },
       resolve: function (x, z, y, radius, tall) {
-        var at = boxes.resolve(x, z, y, radius, tall), cave = api.caveAt(at.x, at.z, y);
+        var at = boxes.resolve(x, z, y, radius, tall);
+        caves.forEach(function (c) { at = c.field.keepOut(at.x, at.z, y, radius, tall); });
+        var cave = api.caveAt(at.x, at.z, y);
         if (!cave) return at;
         var l = cave.field.toLocal(at.x, at.z);
         cave.field.obstacles.forEach(function (c) {

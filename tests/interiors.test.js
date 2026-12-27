@@ -155,3 +155,38 @@ test("rock closes the ground that is cut away at every cave mouth and window", (
     }
   }
 });
+test("no window of a cave leads into the slope beside it", () => {
+  const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
+  terrain.places.open();
+  for (const place of terrain.places.list.filter(p => p.kind === "cliffCave")) {
+    const field = new CaveField(place, place.room, (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
+    /* Ground is only drawn from above: from inside, a slope before the window would be a hole. */
+    for (const o of field.openings().slice(1)) for (let x = -1; x <= 1; x += 0.25) {
+      const at = field.toWorld(o.to[0] + x * o.r1, o.to[1]);
+      assert.ok(terrain.groundHeightAt(at.x, at.z) - place.h < o.sill, place.id + " window at " + o.to[0]);
+    }
+  }
+});
+test("nobody walks through the rock around a cave mouth or window, and every door stays free", () => {
+  const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND)), ground = (x, z) => terrain.groundHeightAt(x, z);
+  terrain.places.open();
+  for (const place of terrain.places.list.filter(p => /cave|mine|colliery|firetemple/i.test(p.kind))) {
+    const field = new CaveField(place, plans(place), ground, terrain.noise), i = field.toWorld(0, 0), o = field.toWorld(0, 1);
+    for (let x = -9; x <= 9; x += 0.5) {
+      let at = field.toWorld(x, 9), y = ground(at.x, at.z);
+      if (y - place.h > 1.2) continue;
+      for (let k = 0; k < 200; k++) {
+        const pushed = field.keepOut(at.x + (i.x - o.x) * 0.08, at.z + (i.z - o.z) * 0.08, y, 0.42, 1.7), next = field.resolve(pushed.x, pushed.z, y, 0.42) || pushed;
+        const floor = field.floorAt(next.x, next.z, y) ?? ground(next.x, next.z);
+        if (floor - y > 0.45) break;
+        at = next; y = floor;
+        const l = field.toLocal(at.x, at.z);
+        if (l.z > -6) for (const h of [0.5, 1.1]) {
+          const deep = Math.max(field.bulgeLocal(l.x, y - place.h + h, l.z), -field.caveLocal(l.x, y - place.h + h, l.z));
+          assert.ok(deep > -0.1, place.id + " from " + x + ": " + deep.toFixed(2) + " in the rock");
+        }
+      }
+      if (x === 0) assert.ok(field.toLocal(at.x, at.z).z < -4, place.id + ": the door is blocked");
+    }
+  }
+});
