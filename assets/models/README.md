@@ -7,13 +7,14 @@ buildings, and in folders:
 |---|---|---|
 | `tools` | What is held, thrown or cast. The grip is at the origin, the handle along y, the edge towards +z | one mesh |
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
-| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `branch`, the wood of the piles, along x | the same |
+| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `arch-*`, the rock arches in the mountains, life size; `branch`, the wood of the piles, along x | the same |
 | `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered, `-far` the simpler one for the distance | the same |
 | `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones. The songbird is seen from far below, its wings span 4.2 m. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
 | `figure` | The player | skins over one skeleton |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
 | `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
+| `horizon` | The islands far out at sea, life size, the sea at y = 0, north towards -z. `land`, `stacks` and `woods` may be cut and named freely, the material `foam` (surface `surf`) is the line of foam at the shore. Where they lie: `horizon` in `assets/js/data/world.js` | land in one mesh, foam in another |
 | `parts` | What the game puts together to the length a place needs. `ladder`: `pole` (1 m along y, stretched) and `rung` (lashings 0.26 m from the middle, one every 0.34 m); `rope`: `wrap` around a trunk of radius 1, `line` (1 m, stretched) and `knotted` (0.75 m, its knot at 0.35 m); `bridge-log`: `skin` and `ends`, 1 m long and 1 m in radius, the game paints bark and rings | every object of a file one shape, drawn many times |
 | `building` | Pieces of a base, `<piece>-<material>`: 3 m wide, the middle at the origin, the floor at y = 0. A door has its hinge there | copied into one mesh for every surface of a base |
 
@@ -56,9 +57,15 @@ the foam lies around the cut. A stack is 1 high and about 1 in radius, the legs 
 stand at x = -1 and 1. The game stretches them and sinks what is below into the sea.
 `sea-boulder-*` and `sea-rock` have their origin in the middle.
 
+Rock arches (`arch-*`) span along x and have the ground in the middle of the way through at
+y = 0; their feet reach some metres deeper, because the ground falls and rises there. Bodies may
+overlap and be open below. The game measures from the shape where one bumps into it, walks below
+and stands on top, so the way through needs 4.4 m of height and 4.6 m of width. Each stands in one
+place, see `arches` in `assets/js/data/world.js`.
+
 ## Further away
 
-Animals, the figure, the rocks and arch in the sea, the loose rock and the props of the
+Animals, the figure, the rocks and arches, the loose rock and the props of the
 places hold their simpler shape themselves, as the shape key `far`: corners move onto their
 neighbours, and the game leaves out every triangle that has no area then. The places in
 `assets/scenes` do the same. How much may be lost is in the table `SHAPES` of
@@ -115,7 +122,8 @@ property it looks as it does in the editor, own pictures included. A mesh withou
 coordinates gets them from the game, laid on from three sides.
 
 Two surfaces are no photographs: `stone`, the rock of the island (property `moss`, 0 to
-1), and `water`. Every object of `stone` gets a tint of its own, so leave stones as
+1), and `water`. The land of a distant island has `horizon`, a plain grain
+over its paint. Every object of `stone` gets a tint of its own, so leave stones as
 single objects. Those that share a mesh (Alt+D in Blender) are drawn in one go.
 
 Otherwise one mesh per material and moving part draws fastest.

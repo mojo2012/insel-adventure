@@ -21,6 +21,10 @@
  * sights: what counts as discovered; at: a point, or of: something from above; r:
  *   how near; level: even ground.
  * cliff: the great cliff at the sea with a ledge to walk on; half: half its length.
+ * arches: natural rock arches one can walk through. x, z: the exact spot on the finished
+ *   island, on the ground in the middle of the way through; turn: direction of the span. Others
+ *   go to the end, their number is in saved games.
+ * horizon: the islands far out at sea, in the same way.
  * yards: level ground before a gate, u out of the mountain, v across.
  * places: what stands on the island. kind: what is built there (places.js). site: how the
  *   spot is found, the names are in SITES of terrain-places.js: ledge (along the
@@ -116,6 +120,24 @@
       { "id": "volcano", "of": ["volcano"], "r": 300 }
     ],
     "cliff": { "direction": -2.80, "half": 130, "ledge": 21, "top": 47, "up": 95, "down": 85 },
+    "arches": [
+      { "model": "nature/arch-1", "x": -920.74, "z": 1135.93, "turn": 0.1763 },
+      { "model": "nature/arch-2", "x": -943.02, "z": -826.67, "turn": -3.0767 },
+      { "model": "nature/arch-3", "x": 1047.45, "z": 350.47, "turn": -1.7541 },
+      { "model": "nature/arch-4", "x": 393.01, "z": 884.23, "turn": 2.8972 },
+      { "model": "nature/arch-5", "x": -1430.57, "z": -815.35, "turn": 1.6176 },
+      { "model": "nature/arch-6", "x": -933.10, "z": 351.85, "turn": 0.8783 }
+    ],
+    "horizon": [
+      { "model": "horizon/cliffs", "x": -3050, "z": -2450 },
+      { "model": "horizon/ridge", "x": 3300, "z": -1500 },
+      { "model": "horizon/twins", "x": 2450, "z": 2850 },
+      { "model": "horizon/meadow", "x": -3450, "z": 1050 },
+      { "model": "horizon/volcano", "x": 600, "z": -3550 },
+      { "model": "horizon/islet-1", "x": 3050, "z": 3250 },
+      { "model": "horizon/islet-2", "x": -3600, "z": -2050 },
+      { "model": "horizon/islet-3", "x": 1120, "z": -3320 }
+    ],
     "yards": {
       "settlement": { "u0": 16, "u1": 98, "v0": -34, "v1": 32, "fall": 0.018 },
       "court": { "u0": 14, "u1": 92, "v0": -31, "v1": 31, "fall": 0.02 }

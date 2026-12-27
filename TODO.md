@@ -117,9 +117,7 @@ water and shaders stay rules, with their numbers as data.
 - [x] The shape for the distance is in the same file as the model (shape key `far`): places, ships, balloon,
       animals, figure, rocks in the sea, crowns.
 - [x] Roofs, gables, ridges, posts, skirting and steps of a base (`building`), cut and repeated by the game.
-- [ ] All models out of the code. Still made there: crags, cliffs and rock arches, vines on rocks, the
-      distant islands, trunks and limbs further away, the cut faces of felled trees, coals of the campfire. What must fit its place becomes pieces in files that the game puts together.
-- [ ] `plants/reed-far` as a key of `plants/reed`; keys for buildings, furniture and what is built in numbers.
+- [ ] All models out of the code, see the list below.
 - [x] The shape of the caves (`data/caves.js`), the kinds of trees and what grows on the ground (`data/trees.js`, `data/meadow.js`) as data.
 - [x] How dense the woods, tall grass, reeds and stones are (`data/planting.js`).
 - [x] What can be gathered on land and fallen trees (`data/finds.js`).
@@ -129,6 +127,50 @@ water and shaders stay rules, with their numbers as data.
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by
       the order of planting, so the first change of the ground needs a way
       to carry over old saves.
+
+### Everything drawn, and whether it is a file yet
+
+What must fit its place becomes pieces in files that the game puts together. Tick off what is
+done; whatever new is drawn begins as a file and belongs in the first list.
+
+In files:
+
+- [x] Tools, food, finds, cooking gear, props
+- [x] Furniture, workshops, old hut and house, campfire (logs and stones), fish trap
+- [x] Pieces of a base: floors, walls, doors, windows, stairs, roofs, gables, posts, skirting, steps
+- [x] Places: caves (furniture), mine, settlement, temples, village, ships, balloon, lighthouse, relics, stone circle
+- [x] Animals, the figure
+- [x] Flowers, mushrooms, ferns, reeds, crops, water plants
+- [x] Trees close by: trunks, limbs, crowns, roots, fronds, shrubs, old trunks and branches on the ground
+- [x] Loose rock: scree, rocks, boulders for the hammer and their rubble (`nature/rock`, `nature/boulder-*`)
+- [x] Rocks in and by the sea: stacks, arch, reefs, blocks on the beach (`nature/sea-*`)
+- [x] Rock arches in the mountains (`nature/arch-*`), what stops people is measured from the shape
+- [x] Distant islands with woods, stacks and foam (`horizon`)
+
+Small:
+
+- [ ] Coals and bed of embers in the campfire (`campfire-model.js`)
+- [ ] Planted seedling, clods and torn roots of a pit (`pit-model.js`)
+- [ ] Felled trees: cut faces, the patch without bark (`felled-trees.js`), the notch (`tree-work.js`)
+- [ ] Wood chips and leaves that fly and lie about (`felling-litter.js`)
+- [ ] Cracks of a boulder (`stone-planting.js`)
+
+Pieces that the game puts together:
+
+- [ ] Stones of the old paths: flags, steps, kerbs, rubble, waymarks (`old-paths-model.js`)
+- [ ] Trunks and limbs further away (`tree-shapes.js`) as the key `far` of the trunks and limbs
+- [ ] `plants/reed-far` as the key `far` of `plants/reed`
+- [ ] Key `far` for buildings, furniture and whatever is built in numbers
+
+Large:
+
+- [ ] Tall rocks with vines (`vine-rocks.js`): rock and vines; climbing has to follow the shape
+- [ ] Crags on the mountain sides (`crags.js`): try one wall first
+- [ ] The great cliff at the sea (`cliff-model.js`)
+
+Stays in the code, because it follows the ground, is dug while playing or is no object: terrain,
+rock of the caves, paths in the ground, pits and trenches, fields, sea, lakes, rivers, waterfalls, lava,
+foam, fire, smoke, light, weather, sky, tracks, marks for aiming and building.
 
 ## Option: one flow model for water and lava
 
