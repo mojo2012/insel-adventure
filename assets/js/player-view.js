@@ -256,6 +256,11 @@
         lookZ = lerp(lookZ, S.pz + fz * 8, aimBlend);
         player.visible = true;
       }
+      /* The ray can pass a gap and still leave the camera inside the stone
+         beside it: pull in until the camera itself is in the open. */
+      for (var pullIn = 0; pullIn < 6 && game.crags.headIn(cx, cz, cy - 0.3, 0.6); pullIn++) {
+        cx = S.px + (cx - S.px) * 0.7; cz = S.pz + (cz - S.pz) * 0.7; cy = lookY + (cy - lookY) * 0.7;
+      }
       camera.position.set(cx, cy, cz);
       camera.lookAt(lookX, lookY, lookZ);
     }

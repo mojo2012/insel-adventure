@@ -58,7 +58,7 @@
       for (var i = 0; i < steps; i++) {
         var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42, S.py);
         if (at.depth > depth) { depth = at.depth; soft = at.soft; }
-        at = pushOut(at, S.py, { x: x, z: z, ease: S.grounded ? 0 : dt * 1.5 });
+        at = pushOut(at, S.py, { x: x, z: z, ease: dt * 1.5 });
         if (S.grounded && !S.swimming && headIn(at.x, at.z) && !headIn(x, z)) at = !headIn(at.x, z) ? { x: at.x, z: z } : !headIn(x, at.z) ? { x: x, z: at.z } : { x: x, z: z };
         if (tooHot(at.x, at.z) && !tooHot(x, z)) at = !tooHot(at.x, z) ? { x: at.x, z: z } : !tooHot(x, at.z) ? { x: x, z: at.z } : { x: x, z: z };
         x = at.x; z = at.z;
