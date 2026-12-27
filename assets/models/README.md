@@ -9,6 +9,8 @@ buildings, and in folders:
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
 | `nature` | `branch`, the wood of the piles, along x | the same |
 | `finds` | What lies in the old places | one mesh for every surface |
+| `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
+| `building` | Pieces of a base, `<piece>-<material>`: 3 m wide, the middle at the origin, the floor at y = 0. A door has its hinge there | copied into one mesh for every surface of a base |
 
 One object is one glTF file (`.glb`): metres, y up, the origin on the ground in the
 middle, the front towards +z. Blender, the Three.js editor and most other 3D
@@ -34,8 +36,12 @@ front looks towards -y.
 | `fire`, `smoke`, `light` | Workshops: empties where flames, smoke and light of a hot one are. Property `size` of `fire`: 1 is as big as in the furnace |
 | `mouth`, `embers`, `coals`, `vent` | Workshops: glow while hot, in the emission colour of their material; how much is in `assets/js/data/buildings.js` |
 | `bellows`, `hanging` | Workshops: pump and sway while hot |
-
 | `tip`, `idleLine` | Fishing rod: where the line begins, and the line while nobody fishes |
+| `embers` | Campfire: the charred ends of the logs, they glow with the fire |
+| `ramp` | Hut, house: is turned down to the ground about its origin, the sill, and stretched along z |
+| `roof` | Hut, house: fades while one is inside |
+| `stake`, `rope`, `buoy` | Fish trap: the first two are stretched along y up to the water, the buoy floats on it |
+| `catch1` to `catch4` | Fish trap: there once so much is caught |
 | `flame`, `light` | Torch: where the flame is. Lamp: what glows |
 
 Everything else may be named, cut and joined freely.
@@ -58,13 +64,11 @@ Tools and food have plain colours, painted corners (`COLOR_0`) count too. A mate
 with the property `tint` (`#d92323`) shows an example: every fruit gets a colour of its
 own from `fruit-trees.js`, what is painted lighter or darker than the example stays so.
 Lines (bowstring, net) are edges without faces; tick *Loose Edges* when exporting them.
-Finds use the surfaces of `assets/scenes`.
+Finds and the pieces of a base use the surfaces of `assets/scenes`; a base knows `wood`,
+`thatch`, `stone` and `clay`. Roofs, gables, posts and steps are no files: their shape
+depends on the neighbours and on the ground (`assets/js/building-models.js`).
 
-## From code to a file
-
-`node tools/models/export.js fire hut` writes what the code draws today to
-`drafts/`. To let the game use such a file, move it here, take it with
-`models.make("hut")` and delete the code that drew it.
+## A new building
 
 A new workshop needs no code: a file here, a line in both tables of
 `assets/js/data/buildings.js` and its names in `assets/js/lang/`.

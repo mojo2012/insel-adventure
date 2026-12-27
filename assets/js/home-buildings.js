@@ -1,6 +1,7 @@
 /**
- * Insel Adventure - models and rules in the world of campfire, hut, mat, bed,
- * well, fish trap, cabinet and chest. Workshops are in workshops.js.
+ * Insel Adventure - campfire, hut, mat, bed, well, fish trap, cabinet and chest
+ * in the world: putting up their models (assets/models) and what one does with
+ * them. Workshops are in workshops.js.
  */
 (function (global) {
   "use strict";
@@ -11,8 +12,8 @@
 
   function create(THREE, game) {
     var {
-      clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene, atmosphere, mat, clad,
-      photoScans, models, addCollider, collisionGrid, boulderMaterials, builtStoneMaterial, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
+      clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene, atmosphere,
+      photoScans, models, addCollider, collisionGrid, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
       controlHeading, softSprite, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
     } = game;
 
@@ -24,35 +25,14 @@
       list.push(made);
       return made;
     }
-    /** Ash, stones and logs of a campfire, without the fire. */
+    /** Ash, stones and logs of a campfire, without the fire; every one is turned another way. */
     function campfireModel(x, z) {
-      var g = new THREE.Group();
-      var y = groundH(x, z), rnd = mulberry(Math.round(x * 10) * 7919 + Math.round(z * 10));
-      var ash = new THREE.Mesh(new THREE.CircleGeometry(1.35, 20),
-        new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 1 }));
-      ash.rotation.x = -Math.PI / 2;
-      ash.position.y = 0.045;
-      ash.receiveShadow = true;
-      g.add(ash);
-      for (var k = 0; k < 9; k++) {
-        var a = (k / 9) * Math.PI * 2;
-        var s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.30 + rnd() * 0.14, 0),
-          boulderMaterials()[k % boulderMaterials().length]);
-        s.position.set(Math.cos(a) * 1.05, 0.2, Math.sin(a) * 1.05);
-        s.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-        s.castShadow = true; g.add(s);
-      }
-      for (var l = 0; l < 5; l++) {
-        var log = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.5, 7), clad("wood", mat(0x5f4128, 1, true)));
-        var la = (l / 5) * Math.PI * 2;
-        log.position.set(Math.cos(la) * 0.38, 0.30, Math.sin(la) * 0.38);
-        log.rotation.set(Math.sin(la) * 0.85, 0, Math.cos(la) * 0.85);
-        log.castShadow = true; g.add(log);
-      }
-      g.position.set(x, y - 0.03, z);
-      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
-        groundNormal(x, z).clone());
-      return { x: x, z: z, group: g };
+      var made = models.make("campfire", 0), group = new THREE.Group();
+      made.group.rotation.y = mulberry(Math.round(x * 10) * 7919 + Math.round(z * 10))() * Math.PI * 2;
+      group.add(made.group);
+      group.position.set(x, groundH(x, z) - 0.03, z);
+      group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), groundNormal(x, z).clone());
+      return { x: x, z: z, group: group, embers: made.part("embers") };
     }
     function buildCampfire(x, z) {
       var made = campfireModel(x, z), g = made.group;
@@ -64,7 +44,7 @@
       var fire = InselAdventure.CampfireModel.create(THREE, {
         quality: atmosphere.quality, software: game.softwareRenderer,
         seed: fireSeed, softTexture: softSprite,
-        reducedMotion: reducedMotion
+        reducedMotion: reducedMotion, embers: made.embers
       });
       g.add(fire.group);
       var light = new THREE.PointLight(0xff8c3a, 0, 26, 1.6);
@@ -73,221 +53,38 @@
       return raise(made, game.campfires, 1.25);
     }
 
-    /* Hut/house: walk-in gabled building, floor on a slope-proof foundation. */
-    var HUT = { w: 8.6, d: 7.4, wallH: 3.6, doorW: 2.0, doorH: 2.95 };
-    var HOUSE = { w: 11.6, d: 9.8, wallH: 4.4, doorW: 2.4, doorH: 3.5 };
+    /* Hut and house stand only in old saves. What one bumps into and stands on goes by these numbers. */
+    var HUTS = {
+      hut: { w: 8.6, d: 7.4, wallH: 3.6, doorW: 2.0, doorH: 2.95, roofRise: 2.2 },
+      house: { w: 11.6, d: 9.8, wallH: 4.4, doorW: 2.4, doorH: 3.5, roofRise: 2.9 }
+    };
+    var FLOOR = 0.24;   // top of the floor in the file
     function hutModel(x, z, rotY, kind) {
       kind = kind === "house" ? "house" : "hut";
-      var D = kind === "house" ? HOUSE : HUT;
-      var g = new THREE.Group();
-      /* Floor height: highest terrain point in the footprint plus a little; foundation stays buried downhill. */
-      var maxH = -Infinity, minH = Infinity;
-      for (var sx = -2; sx <= 2; sx++) {
-        for (var sz = -2; sz <= 2; sz++) {
-          var lx = sx * D.w / 4, lz = sz * D.d / 4;
-          var wx = x + lx * Math.cos(rotY) + lz * Math.sin(rotY);
-          var wz = z - lx * Math.sin(rotY) + lz * Math.cos(rotY);
-          var th = groundH(wx, wz);
-          if (th > maxH) maxH = th;
-          if (th < minH) minH = th;
-        }
+      var D = HUTS[kind], c = Math.cos(rotY), s = Math.sin(rotY), high = -Infinity, low = Infinity;
+      for (var i = -2; i <= 2; i++) for (var k = -2; k <= 2; k++) {
+        var lx = i * D.w / 4, lz = k * D.d / 4, ground = groundH(x + lx * c + lz * s, z - lx * s + lz * c);
+        high = Math.max(high, ground);
+        low = Math.min(low, ground);
       }
-      var floorY = maxH + 0.12;
-      var isHouse = kind === "house";
-      var postM = clad("wood", mat(isHouse ? 0x5f4128 : 0x75543a, 1, true));
-      var plankM = clad("wood", mat(isHouse ? 0xe6d9bd : 0x9a7448, 1, true));
-      var plankM2 = clad("wood", mat(isHouse ? 0xdccdaa : 0x8a6544, 1, true));
-      var thatchM = clad(isHouse ? "clay" : "thatch", new THREE.MeshStandardMaterial({ color: isHouse ? 0x9a4a38 : 0xc2a15a, roughness: 1, flatShading: true, transparent: true }));
-      var thatchM2 = clad(isHouse ? "clay" : "thatch", new THREE.MeshStandardMaterial({ color: isHouse ? 0x843c2e : 0xae8c48, roughness: 1, flatShading: true, transparent: true }));
-      var gableM = clad("wood", new THREE.MeshStandardMaterial({ color: isHouse ? 0xe6d9bd : 0x8a6544, roughness: 1, flatShading: true, transparent: true }));
-      var FLOOR = 0.24;               /* Local floor top edge. */
-      var wallTop = FLOOR + D.wallH;
-      var hw = D.w / 2, hd = D.d / 2;
-
-      /* Foundation and wooden floor. */
-      var slabH = (floorY - minH) + 1.6;
-      var slab = new THREE.Mesh(new THREE.BoxGeometry(D.w + 0.5, slabH, D.d + 0.5),
-        builtStoneMaterial(0x7d7668, 0.35));
-      slab.position.y = FLOOR - 0.06 - slabH / 2;
-      slab.castShadow = true; slab.receiveShadow = true; g.add(slab);
-      for (var fp = 0; fp < 8; fp++) {
-        var floorPlank = new THREE.Mesh(new THREE.BoxGeometry(D.w, 0.07, D.d / 8 - 0.04), fp % 2 ? plankM : plankM2);
-        floorPlank.position.set(0, FLOOR - 0.035, -hd + (fp + 0.5) * D.d / 8);
-        floorPlank.receiveShadow = true; g.add(floorPlank);
-      }
-      /* Corner posts. */
-      [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]].forEach(function (c) {
-        var post = new THREE.Mesh(new THREE.BoxGeometry(0.36, D.wallH, 0.36), postM);
-        post.position.set(c[0], FLOOR + D.wallH / 2, c[1]);
-        post.castShadow = true; g.add(post);
+      /* A little above the highest ground; the foundation reaches down to the lowest. */
+      var floorY = high + 0.12, made = models.make(kind, floorY - low), roof = {};
+      made.group.position.set(x, floorY - FLOOR, z);
+      made.group.rotation.y = rotY;
+      /* The ramp leads from the door down to the ground 1.7 m in front of it. */
+      var ramp = made.part("ramp"), drop = Math.max(0.12, floorY - groundH(x + s * (D.d / 2 + 1.7), z + c * (D.d / 2 + 1.7)));
+      ramp.rotation.x = Math.atan2(drop, 1.7);
+      ramp.scale.z = Math.hypot(drop, 1.7) / 1.7;
+      /* The roof fades while one is inside, each by itself. */
+      made.part("roof").traverse(function (o) {
+        if (!o.isMesh) return;
+        var id = o.material.uuid;
+        if (!roof[id]) { roof[id] = o.material.clone(); roof[id].transparent = true; }
+        o.material = roof[id];
+        o.renderOrder = 1;
       });
-      /* Back wall of planks. */
-      var backCount = 10, backW = D.w / backCount;
-      for (var b = 0; b < backCount; b++) {
-        var back = new THREE.Mesh(new THREE.BoxGeometry(backW - 0.05, D.wallH, 0.16), b % 2 ? plankM : plankM2);
-        back.position.set(-hw + (b + 0.5) * backW, FLOOR + D.wallH / 2, -hd);
-        back.castShadow = true; g.add(back);
-      }
-      /* Side walls. */
-      [-hw, hw].forEach(function (wx2) {
-        var sideCount = 9, sideW = D.d / sideCount;
-        for (var b2 = 0; b2 < sideCount; b2++) {
-          var side = new THREE.Mesh(new THREE.BoxGeometry(0.16, D.wallH, sideW - 0.05), b2 % 2 ? plankM2 : plankM);
-          side.position.set(wx2, FLOOR + D.wallH / 2, -hd + (b2 + 0.5) * sideW);
-          side.castShadow = true; g.add(side);
-        }
-      });
-      /* Front wall with door opening in the middle. */
-      var frontSeg = (D.w - D.doorW) / 2;
-      [-1, 1].forEach(function (s) {
-        var count = 4, pw = frontSeg / count;
-        for (var b3 = 0; b3 < count; b3++) {
-          var front = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.05, D.wallH, 0.16), b3 % 2 ? plankM : plankM2);
-          front.position.set(s * (D.doorW / 2 + (b3 + 0.5) * pw), FLOOR + D.wallH / 2, hd);
-          front.castShadow = true; g.add(front);
-        }
-        /* Door posts. */
-        var doorPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, D.doorH, 0.28), postM);
-        doorPost.position.set(s * (D.doorW / 2 + 0.06), FLOOR + D.doorH / 2, hd);
-        doorPost.castShadow = true; g.add(doorPost);
-      });
-      /* Lintel above the door. */
-      var lintelH = D.wallH - D.doorH;
-      var lintel = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 0.36, lintelH, 0.18), postM);
-      lintel.position.set(0, FLOOR + D.doorH + lintelH / 2, hd);
-      lintel.castShadow = true; g.add(lintel);
-      /* Ramp in front of the door down into the terrain. */
-      var doorGround = groundH(x + Math.sin(rotY) * (hd + 1.7), z + Math.cos(rotY) * (hd + 1.7));
-      var rampDrop = Math.max(0.12, floorY - doorGround);
-      var rampLen = 1.7;
-      var ramp = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 0.3, 0.14, Math.hypot(rampLen, rampDrop) + 0.3), plankM2);
-      ramp.position.set(0, FLOOR - rampDrop / 2, hd + rampLen / 2);
-      ramp.rotation.x = Math.atan2(rampDrop, rampLen);
-      ramp.castShadow = true; ramp.receiveShadow = true; g.add(ramp);
-
-      /* Gabled roof: eaves low outside, ridge high in the middle. */
-      var eaveY = wallTop + 0.06, eaveZ = hd + 0.6, ridgeY = wallTop + (isHouse ? 2.9 : 2.2);
-      var slopeDy = ridgeY - eaveY, slopeDz = eaveZ;
-      var slopeLen = Math.hypot(slopeDy, slopeDz);
-      var slopeAng = Math.atan2(slopeDy, slopeDz);
-      var roofGroup = new THREE.Group();
-      [-1, 1].forEach(function (s) {
-        var panel = new THREE.Mesh(new THREE.BoxGeometry(D.w + 1.1, 0.22, slopeLen + 0.25), s > 0 ? thatchM : thatchM2);
-        panel.position.set(0, (eaveY + ridgeY) / 2, s * eaveZ / 2);
-        panel.rotation.x = s * slopeAng;
-        panel.castShadow = true;
-        panel.renderOrder = 1;
-        /* Straw rows lie exactly on the roof face. */
-        for (var r2 = 0; r2 < 5; r2++) {
-          var strip = new THREE.Mesh(new THREE.BoxGeometry(D.w + 1.12, 0.09, 0.72), r2 % 2 ? thatchM2 : thatchM);
-          strip.position.set(0, 0.15, -slopeLen / 2 + 0.55 + r2 * (slopeLen - 0.9) / 4);
-          strip.renderOrder = 1;
-          panel.add(strip);
-        }
-        roofGroup.add(panel);
-      });
-      /* Ridge beam exactly on the roof peak. */
-      var ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, D.w + 1.25, 9), postM);
-      ridge.rotation.z = Math.PI / 2;
-      ridge.position.set(0, ridgeY + 0.10, 0);
-      ridge.castShadow = true;
-      roofGroup.add(ridge);
-      /* Gable triangles close the ends. */
-      var gableShape = new THREE.Shape();
-      gableShape.moveTo(-hd, 0); gableShape.lineTo(hd, 0); gableShape.lineTo(0, ridgeY - wallTop);
-      gableShape.closePath();
-      [-1, 1].forEach(function (s) {
-        var gable = new THREE.Mesh(new THREE.ExtrudeGeometry(gableShape, { depth: 0.18, bevelEnabled: false }), gableM);
-        gable.rotation.y = Math.PI / 2;
-        gable.position.set(s * hw - 0.09, wallTop, 0);
-        gable.castShadow = true;
-        gable.renderOrder = 1;
-        roofGroup.add(gable);
-      });
-      g.add(roofGroup);
-
-      /* Furniture: bed, table, crate, lantern. */
-      var bed = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 3.3), clad("cloth", mat(0x4c9448, 1, true)));
-      bed.position.set(-hw + 1.25, FLOOR + 0.25, -hd + 2.1); bed.castShadow = true; g.add(bed);
-      var pillow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 0.8), clad("cloth", mat(0xf0e7d3, 1)));
-      pillow.position.set(-hw + 1.25, FLOOR + 0.62, -hd + 0.85); g.add(pillow);
-      var tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 1.3), plankM);
-      tableTop.position.set(hw - 1.9, FLOOR + 1.15, -hd + 1.6); tableTop.castShadow = true; g.add(tableTop);
-      [[-0.95, -0.5], [0.95, -0.5], [-0.95, 0.5], [0.95, 0.5]].forEach(function (c) {
-        var leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 0.14), postM);
-        leg.position.set(hw - 1.9 + c[0], FLOOR + 0.55, -hd + 1.6 + c[1]); g.add(leg);
-      });
-      var crate = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.05), plankM2);
-      crate.position.set(hw - 1.15, FLOOR + 0.53, hd - 1.3);
-      crate.rotation.y = 0.4; crate.castShadow = true; g.add(crate);
-      var lantern = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffc95e }));
-      lantern.position.set(0, wallTop + 0.9, 0); g.add(lantern);
-      var lanternCord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 5), postM);
-      lanternCord.position.set(0, wallTop + 1.55, 0); g.add(lanternCord);
-
-      if (isHouse) {
-        /* Windows with warm light and wooden frames. */
-        var winM = new THREE.MeshStandardMaterial({
-          color: 0xffd98a, emissive: 0xffa63e, emissiveIntensity: 0.85, roughness: 0.4 });
-        function windowAt(wx3, wz3, rotY3) {
-          var wg = new THREE.Group();
-          var frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.55, 0.12), postM);
-          frame.castShadow = true;
-          wg.add(frame);
-          var glass = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.32, 0.14), winM);
-          wg.add(glass);
-          var crossV = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.32, 0.16), postM);
-          wg.add(crossV);
-          var crossH = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.07, 0.16), postM);
-          wg.add(crossH);
-          wg.position.set(wx3, FLOOR + 2.35, wz3);
-          wg.rotation.y = rotY3;
-          g.add(wg);
-        }
-        windowAt(-hw + 2.2, hd + 0.03, 0);
-        windowAt(hw - 2.2, hd + 0.03, 0);
-        windowAt(-hw - 0.03, 0, -Math.PI / 2);
-        windowAt(hw + 0.03, 0, Math.PI / 2);
-        windowAt(0, -hd - 0.03, Math.PI);
-        /* Chimney on the roof. */
-        var chimney = new THREE.Mesh(new THREE.BoxGeometry(0.95, 3.4, 0.95),
-          builtStoneMaterial(0x8d7a6a, 0.18));
-        chimney.position.set(hw - 2.4, ridgeY + 0.7, 0);
-        chimney.castShadow = true;
-        g.add(chimney);
-        var chimneyCap = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.28, 1.25),
-          builtStoneMaterial(0x6d5a4a, 0.18));
-        chimneyCap.position.set(hw - 2.4, ridgeY + 2.5, 0);
-        g.add(chimneyCap);
-        /* Porch posts and step in front of the door. */
-        [-1, 1].forEach(function (sgn) {
-          var porchPost = new THREE.Mesh(new THREE.BoxGeometry(0.26, D.doorH + 0.5, 0.26), postM);
-          porchPost.position.set(sgn * (D.doorW / 2 + 1.15), FLOOR + (D.doorH + 0.5) / 2, hd + 1.85);
-          porchPost.castShadow = true;
-          g.add(porchPost);
-        });
-        var porchRoof = new THREE.Mesh(new THREE.BoxGeometry(D.doorW + 3.1, 0.16, 2.3), thatchM);
-        porchRoof.position.set(0, FLOOR + D.doorH + 0.62, hd + 1.0);
-        porchRoof.rotation.x = 0.24;
-        porchRoof.castShadow = true;
-        porchRoof.renderOrder = 1;
-        g.add(porchRoof);
-        /* Rug inside. */
-        var rug = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.05, 2.6), clad("cloth", mat(0xa83a3a, 1)));
-        rug.position.set(0.4, FLOOR + 0.03, 0.4);
-        rug.receiveShadow = true;
-        g.add(rug);
-      }
-      g.position.set(x, floorY - FLOOR, z);
-      g.rotation.y = rotY;
-      var shelter = {
-        x: x, z: z, rot: rotY, floorY: floorY, group: g, kind: kind,
-        w: D.w, d: D.d, wallH: D.wallH, doorW: D.doorW, doorH: D.doorH,
-        roofRise: isHouse ? 2.9 : 2.2,
-        roofMats: [thatchM, thatchM2, gableM], roofFade: 1
-      };
-      return shelter;
+      return Object.assign({ x: x, z: z, rot: rotY, floorY: floorY, group: made.group, kind: kind,
+        roofMats: Object.keys(roof).map(function (id) { return roof[id]; }), roofFade: 1 }, D);
     }
     function buildHut(x, z, rotY, kind) { return raise(hutModel(x, z, rotY, kind), game.huts, 0); }
     /* World-to-hut coordinates (and back). */
@@ -379,21 +176,6 @@
       }
       return { x: px, z: pz };
     }
-    /* Sleeping mat of bound reeds; every stalk follows the ground. */
-    var reedMatMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-    function matModel(x, z, rotY, floor) {
-      var y = floor != null ? floor : groundH(x, z), c = Math.cos(rotY), sn = Math.sin(rotY);
-      var shape = InselAdventure.ReedMat.build(function (lx, lz) { return floor != null ? 0 : groundH(x + lx * c + lz * sn, z - lx * sn + lz * c) - y; },
-        Math.round(Math.abs(x * 13 + z * 7)) + 1);
-      var g = new THREE.Mesh(InselAdventure.MeshTools.bufferGeometry(THREE, { position: shape.position, normal: shape.normal, color: shape.color }, shape.index),
-        reedMatMaterial);
-      g.castShadow = g.receiveShadow = true;
-      g.position.set(x, y + 0.015, z);
-      g.rotation.y = rotY;
-      var m = { x: x, z: z, y: floor, rot: rotY, group: g, kind: "mat" };
-      return m;
-    }
-    function buildMat(x, z, rotY, floor) { return raise(matModel(x, z, rotY, floor), game.mats, 0); }
     /** A model from a file on its spot; margin: how much deeper than the lowest ground its foot goes on a slope. */
     function standing(name, x, z, rotY, floor, reach, margin) {
       var y = floor != null ? floor : groundH(x, z);
@@ -402,6 +184,19 @@
       made.group.rotation.y = rotY;
       return made;
     }
+    /** Sleeping mat of bound reeds; every stalk follows the ground. */
+    function matModel(x, z, rotY, floor) {
+      var made = standing("mat", x, z, rotY, floor, 0, 0), y = made.group.position.y, c = Math.cos(rotY), s = Math.sin(rotY);
+      made.group.position.y += 0.015;
+      if (floor == null) made.group.traverse(function (o) {
+        if (!o.isMesh) return;
+        var at = (o.geometry = o.geometry.clone()).attributes.position;
+        for (var i = 0; i < at.count; i++) at.setY(i, at.getY(i) + groundH(x + at.getX(i) * c + at.getZ(i) * s, z - at.getX(i) * s + at.getZ(i) * c) - y);
+        o.geometry.computeBoundingSphere();
+      });
+      return { x: x, z: z, y: floor, rot: rotY, group: made.group, kind: "mat" };
+    }
+    function buildMat(x, z, rotY, floor) { return raise(matModel(x, z, rotY, floor), game.mats, 0); }
     function bedModel(x, z, rotY, floor) {
       var made = standing("bed", x, z, rotY, floor, 1.5, 0.7);
       return { x: x, z: z, rot: rotY, group: made.group, body: made.collider, kind: "bed", y: floor };
@@ -437,85 +232,23 @@
      * so it can be found again; caught fish show inside the basket.
      * It fishes passively (InselAdventure.FishTrapRules) until emptied with E.
      */
+    var STAKE = 1.85;   // its length in the file; the rope is 1 m
     function buildFishTrap(state) {
       var gy = groundH(state.x, state.z);
       var wl = waterLevelAt(state.x, state.z);
-      var g = new THREE.Group();
+      var made = models.make("fishTrap", 0), g = made.group, surfaceY = Math.max(0.9, wl - gy);
       g.position.set(state.x, gy, state.z);
       g.rotation.y = state.rot || 0;
-      var ribMat = clad("wood", mat(0x7c4a26, 0.95, true)),
-        reedMat = clad("thatch", mat(0xc9a862, 1, true)), reedDark = clad("thatch", mat(0xa07f42, 1, true));
-      /* Woven basket: reed rings narrowing to the back, branch ribs. */
-      var rings = [[0.52, 0.18], [0.5, 0.42], [0.44, 0.66], [0.36, 0.88], [0.26, 1.05]];
-      rings.forEach(function (ring, ri) {
-        var hoop = new THREE.Mesh(new THREE.TorusGeometry(ring[0], 0.045, 7, 18),
-          ri % 2 ? reedDark : reedMat);
-        hoop.rotation.x = Math.PI / 2;
-        hoop.position.y = ring[1];
-        hoop.castShadow = true;
-        g.add(hoop);
-      });
-      for (var rib = 0; rib < 12; rib++) {
-        var a = (rib / 12) * Math.PI * 2;
-        var stick = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 1.15, 6), ribMat);
-        stick.position.set(Math.cos(a) * 0.42, 0.58, Math.sin(a) * 0.42);
-        stick.rotation.z = Math.cos(a) * 0.24;
-        stick.rotation.x = -Math.sin(a) * 0.24;
-        stick.castShadow = true;
-        g.add(stick);
-      }
-      var base = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.12, 14), reedDark);
-      base.position.y = 0.08;
-      base.castShadow = true; base.receiveShadow = true;
-      g.add(base);
-      /* Funnel mouth on top: fish swim in, the weave keeps them. */
-      var funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.3, 0.42, 12, 1, true),
-        clad("thatch", new THREE.MeshStandardMaterial({ color: 0xc9a862, roughness: 1,
-          side: THREE.DoubleSide })));
-      funnel.position.y = 1.12;
-      g.add(funnel);
       /* Caught fish inside, shown by count. */
       var catchFish = [];
-      var fishMat = mat(0x7fa8b8, 0.55, true), crabMat = mat(0xc47a45, 0.85, true);
-      for (var fi = 0; fi < InselAdventure.FishTrapRules.MAX_CATCH; fi++) {
-        var fish = new THREE.Mesh(new THREE.SphereGeometry(0.17, 9, 7),
-          fi === 3 ? crabMat : fishMat);
-        fish.scale.set(1.7, 0.55, 0.5);
-        fish.position.set(Math.cos(fi * 1.9) * 0.2, 0.3 + fi * 0.13,
-          Math.sin(fi * 1.9) * 0.2);
-        fish.rotation.y = fi * 1.9;
-        fish.visible = false;
-        g.add(fish);
-        catchFish.push(fish);
-      }
-      /* Stake and buoy above the surface: the visible marker. */
-      var surfaceY = Math.max(0.9, wl - gy);
-      var stake = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, surfaceY + 0.85, 7), ribMat);
-      stake.position.set(0.72, (surfaceY + 0.85) / 2 - 0.1, 0.3);
-      stake.rotation.z = 0.07;
-      stake.castShadow = true;
-      g.add(stake);
-      var buoy = new THREE.Group();
-      var floatLow = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.16, 10),
-        mat(0xc23b2e, 0.8, true));
-      floatLow.position.y = -0.05;
-      buoy.add(floatLow);
-      var floatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.18, 10),
-        mat(0xf4ead2, 0.85, true));
-      floatTop.position.y = 0.12;
-      floatTop.castShadow = true;
-      buoy.add(floatTop);
-      buoy.position.set(0.35, surfaceY + 0.04, 0.15);
-      g.add(buoy);
-      var rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, surfaceY, 5),
-        clad("thatch", mat(0xcbb58a, 1, true)));
-      rope.position.set(0.3, surfaceY / 2 + 0.35, 0.13);
-      rope.rotation.z = 0.1;
-      g.add(rope);
+      for (var i = 1; i <= InselAdventure.FishTrapRules.MAX_CATCH; i++) catchFish.push(made.part("catch" + i));
+      /* Stake and rope reach up to the buoy, the visible marker. */
+      made.part("stake").scale.y = (surfaceY + 0.85) / STAKE;
+      made.part("rope").scale.y = surfaceY;
       if (photoScans) photoScans.surfaces.dress(THREE, g);
       scene.add(g);
       var trap = Object.assign({}, state, {
-        group: g, kind: "fishTrap", buoy: buoy, catchFish: catchFish,
+        group: g, kind: "fishTrap", buoy: made.part("buoy"), catchFish: catchFish,
         surfaceY: surfaceY, shownCatch: -1
       });
       game.fishTraps.push(trap);

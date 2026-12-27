@@ -46,8 +46,6 @@
       if (!_builtStoneMats[key]) {
         _builtStoneMats[key] = nature.rockMaterial(color, H(118),
           { mossScale: mossScale, lichenScale: 0.8 });
-        /* What it is called in a model file, see tools/models/export.js. */
-        _builtStoneMats[key].userData.built = { surface: "stone", moss: mossScale };
       }
       return _builtStoneMats[key];
     }

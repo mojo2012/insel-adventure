@@ -1054,7 +1054,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/building-grid.js` — `BuildingGrid`: modular building without DOM
   or Three.js: pieces, prices, snapping, support, the boxes one walks on, saving
 - `assets/js/building-models.js` — `BuildingModels`: the look of the pieces in
-  three materials; every base is merged into one mesh per material, doors apart
+  three materials, from files (`assets/models/building`) or, like roofs, made to
+  fit; every base is merged into one mesh per material, doors apart
 - `assets/js/build-ghost.js` — `BuildGhost`: a building to see through, for
   choosing its spot and while it is being built
 - `assets/js/building-mode.js` — `BuildingMode`: all bases in the world, the
@@ -1173,8 +1174,8 @@ Three.js dependency and can be tested in Node.
   campfire while cooking (rules: `CookRules` in `core.js`)
 - `assets/js/campfire-model.js` — `CampfireModel`: the campfire's fire -
   crossed shader flame planes with rising noise tongues, ember bed,
-  coals, charred log ends, heat glow, sparks and smoke, all leaning
-  and drifting with the weather wind
+  coals, heat glow, sparks and smoke, all leaning and drifting with
+  the weather wind
 - `assets/js/photo-scans.js`, `assets/js/photo-textures.js` — `PhotoScans`:
   scans of meadow, forest floor, sand, pebbles, mud, rock, soil, bark, wood,
   clay, thatch, iron and cloth, and cut-out leaves, reed blades, blossoms, fir
@@ -1216,7 +1217,7 @@ Three.js dependency and can be tested in Node.
   a trunk, `GearBook` (what is put up on which tree, saved and shared, the
   latest change wins) and the models
 - `assets/js/reeds.js` — `ReedBeds`: which reed clumps were cut and when they
-  have grown back; `ReedMat`: the geometry of the woven sleeping mat
+  have grown back
 - `assets/js/tall-grass.js` — `TallGrass`: where tall grass was cut, how far it
   has grown back and which tools cut it (domain, no DOM); `ground-cover.js`
   draws the blades
@@ -1295,9 +1296,9 @@ Three.js dependency and can be tested in Node.
   smokehouse and salt pan: fire and smoke, glow, reach, saving and loading.
   All numbers are in `data/buildings.js`, the models in `assets/models`; a new
   place needs lines there, its names and a model, but no code
-- `assets/js/home-buildings.js` — `HomeBuildings`: models and rules in the world
-  of campfire, hut, mat, bed, well, fish trap, cabinet and chest. Workshops are
-  in workshops.js
+- `assets/js/home-buildings.js` — `HomeBuildings`: campfire, hut, mat, bed, well,
+  fish trap, cabinet and chest in the world: putting up their models and what one
+  does with them. Workshops are in workshops.js
 - `assets/js/crafting.js` — `Crafting`: the queue of hand crafting, building
   sites and cooking
 - `assets/js/build-menu.js` — `BuildMenu`: the build and craft menu (B): the list

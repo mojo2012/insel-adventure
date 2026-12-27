@@ -1,9 +1,11 @@
 /**
  * Insel Adventure - how the pieces of a base look.
  *
- * Every piece is made once as a template of vertex arrays (a few variants
- * each), then copied into one mesh per material and base, so a large base
- * costs no more draw calls than a small one. Doors are meshes of their own.
+ * Foundations, floors, walls, doors and stairs are files (assets/models/building).
+ * What its neighbours or the ground give their shape is made here: roofs, gables,
+ * posts, skirting and steps. Every piece is kept once as vertex arrays, then copied
+ * into one mesh per material and base, so a large base costs no more draw calls than
+ * a small one. Doors are meshes of their own.
  */
 (function (global) {
   "use strict";
@@ -11,8 +13,10 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var Grid = InselAdventure.BuildingGrid, mix = InselAdventure.MathUtils.lerp;
-  var C = Grid.CELL, H = C / 2, TOP = Grid.STOREY - Grid.SLAB, IN = H - 0.09, RISE = Grid.RISE, LIFT = 0.10;
-  var DOOR = Grid.DOOR_W / 2, DOOR_H = Grid.DOOR_H, WIN = { x: 0.6, y0: 1.0, y1: 2.1 };
+  var C = Grid.CELL, H = C / 2, RISE = Grid.RISE, LIFT = 0.10;
+  var DOOR = Grid.DOOR_W / 2, WALLS = ["wall", "window", "doorway", "halfwall"];
+  /* What comes from a file, building/<type>-<tier>. */
+  var FILES = WALLS.concat("foundation", "floor", "stairs", "door"), TIERS = ["branches", "planks", "stone"];
   /* Poles with bark, sawn boards, dark timber. */
   var WOODS = [[0.66, 0.53, 0.38], [0.86, 0.70, 0.50], [0.50, 0.39, 0.29]], REED = [1.25, 1.17, 0.94], CLAY = [0.86, 0.74, 0.58], TILE = [0.74, 0.37, 0.24];
 
@@ -55,121 +59,6 @@
     var b = kit.of("clay"), joint = tone(CLAY, 0.62), uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
     [1, -1].forEach(function (s) { b.quad([[x0, y0, s * (hz - 0.03)], [x1, y0, s * (hz - 0.03)], [x1, y1, s * (hz - 0.03)], [x0, y1, s * (hz - 0.03)]].slice()[s > 0 ? "slice" : "reverse"](), uv, joint); });
   }
-  function plaster(kit, x0, x1, y0, y1, z) {
-    var b = kit.of("clay"), nx = Math.max(1, Math.round((x1 - x0) / 0.5)), ny = Math.max(1, Math.round((y1 - y0) / 0.5)), u0 = kit.r() * 4;
-    function wear(y) { return y < 1.15 ? 0.84 : 1; }
-    [1, -1].forEach(function (s) {
-      var bulge = [];
-      for (var i = 0; i <= nx; i++) { bulge.push([]); for (var j = 0; j <= ny; j++) bulge[i].push(i % nx && j % ny ? kit.r() * 0.022 : 0); }
-      function at(i, j) { return [mix(x0, x1, i / nx), mix(y0, y1, j / ny), s * (z + bulge[i][j])]; }
-      for (i = 0; i < nx; i++) for (j = 0; j < ny; j++) {
-        var q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], lo = tone(CLAY, wear(q[0][1])), hi = tone(CLAY, wear(q[2][1]));
-        var uv = q.map(function (p) { return [u0 + p[0] / 1.6, p[1] / 1.6]; });
-        if (s < 0) { q.reverse(); uv.reverse(); b.quad(q, uv, [hi, hi, lo, lo]); } else b.quad(q, uv, [lo, lo, hi, hi]);
-      }
-    });
-  }
-  function reedPanel(kit, x0, x1, y0, y1) {
-    var b = kit.of("thatch"), rows = Math.max(1, Math.round((y1 - y0) / 0.72)), step = (y1 - y0) / rows;
-    [1, -1].forEach(function (s) {
-      for (var n = 0; n < rows; n++) {
-        var low = y0 + n * step - (n ? 0.22 : 0), high = y0 + (n + 1) * step, u = kit.r() * 3, z = s * (0.035 + n * 0.004), t = tone(REED, 0.74 + kit.r() * 0.22);
-        var q = [[x0, low, z + s * 0.035], [x1, low, z + s * 0.035], [x1, high, z], [x0, high, z]], uv = [[u, 0.03], [u + (x1 - x0) / 1.7, 0.03], [u + (x1 - x0) / 1.7, 0.97], [u, 0.97]];
-        if (s < 0) { q.reverse(); uv.reverse(); }
-        b.quad(q, uv, [tone(t, s > 0 ? 0.8 : 1), tone(t, s > 0 ? 0.8 : 1), tone(t, s > 0 ? 1 : 0.8), tone(t, s > 0 ? 1 : 0.8)]);
-      }
-    });
-  }
-  /** Part of a wall between x0 and x1, y0 and y1. */
-  function fill(kit, tier, x0, x1, y0, y1) {
-    var n, i, w, x;
-    if (tier === 0) {
-      reedPanel(kit, x0, x1, y0, y1);
-      [1, -1].forEach(function (s) {
-        for (n = Math.max(1, Math.round((y1 - y0) / 0.9)), i = 0; i < n; i++) { var y = y0 + (i + 0.55) * (y1 - y0) / n; log(kit, [x0, y, s * 0.085], [x1, y + (kit.r() - 0.5) * 0.05, s * 0.085], 0.024); }
-      });
-      return;
-    }
-    if (tier === 1) {
-      n = Math.max(1, Math.round((x1 - x0) / 0.24)); w = (x1 - x0) / n;
-      for (i = 0; i < n; i++) { x = x0 + (i + 0.5) * w; board(kit, [x, y0, (i % 2 ? 1 : -1) * 0.012], [x, y1, (i % 2 ? 1 : -1) * 0.012], 0.05, w + 0.012, 1); }
-      return;
-    }
-    var plinth = Math.min(y1, 0.93);
-    if (y0 < plinth) blocks(kit, x0, x1, y0, plinth, 0.48, 0.115);
-    if (y1 > plinth) plaster(kit, x0, x1, Math.max(y0, plinth), y1, 0.075);
-  }
-  function rail(kit, tier, x0, x1, y) {
-    if (tier === 0) log(kit, [x0, y, 0], [x1, y, 0], 0.06);
-    else board(kit, [x0, y, 0], [x1, y, 0], tier === 1 ? 0.13 : 0.20, tier === 1 ? 0.11 : 0.15, tier);
-  }
-  function post(kit, tier, x, y0, y1, size) {
-    if (tier === 0) log(kit, [x, y0, 0], [x, y1, 0], size || 0.07);
-    else board(kit, [x, y0, 0], [x, y1, 0], tier === 1 ? 0.13 : 0.207, tier === 1 ? 0.13 : 0.17, tier);
-  }
-
-  /** Beam on top of a wall; it closes the height of the floor above as well. */
-  function plate(kit, tier) {
-    if (tier === 0) { log(kit, [-IN, TOP - 0.05, 0], [IN, TOP - 0.05, 0], 0.075); log(kit, [-IN, TOP + 0.08, 0], [IN, TOP + 0.08, 0], 0.07); }
-    else board(kit, [-IN, TOP + 0.01, 0], [IN, TOP + 0.01, 0], tier === 1 ? 0.15 : 0.21, 0.27, tier);
-  }
-
-  var WALLS = {
-    wall: function (kit, tier) {
-      fill(kit, tier, -IN, IN, 0, TOP);
-      plate(kit, tier); if (tier < 2) rail(kit, tier, -IN, IN, 0.06);
-      if (tier === 1) rail(kit, tier, -IN, IN, 1.4);
-      if (tier === 2) {
-        rail(kit, tier, -IN, IN, 0.98); post(kit, tier, 0, 1.05, TOP - 0.14);
-        var s = kit.r() < 0.5 ? 1 : -1;
-        [-1, 1].forEach(function (e) { board(kit, [e * 0.12, s * e > 0 ? 1.08 : 2.6, 0], [e * (IN - 0.05), s * e > 0 ? 2.6 : 1.08, 0], 0.205, 0.13, 2); });
-      }
-    },
-    window: function (kit, tier) {
-      fill(kit, tier, -IN, -WIN.x, 0, TOP); fill(kit, tier, WIN.x, IN, 0, TOP);
-      fill(kit, tier, -WIN.x, WIN.x, 0, WIN.y0); fill(kit, tier, -WIN.x, WIN.x, WIN.y1, TOP);
-      plate(kit, tier); if (tier < 2) rail(kit, tier, -IN, IN, 0.06);
-      post(kit, tier, -WIN.x, tier === 2 ? 1 : 0, TOP - 0.1); post(kit, tier, WIN.x, tier === 2 ? 1 : 0, TOP - 0.1);
-      rail(kit, tier, -WIN.x - 0.12, WIN.x + 0.12, WIN.y0); rail(kit, tier, -WIN.x, WIN.x, WIN.y1);
-      if (tier === 0) return;
-      /* Open shutters outside and inside of the frame, and a mullion. */
-      board(kit, [0, WIN.y0, 0], [0, WIN.y1, 0], 0.05, 0.05, tier);
-      board(kit, [-WIN.x, 1.58, 0], [WIN.x, 1.58, 0], 0.05, 0.05, tier);
-    },
-    doorway: function (kit, tier) {
-      fill(kit, tier, -IN, -DOOR, 0, TOP); fill(kit, tier, DOOR, IN, 0, TOP); fill(kit, tier, -DOOR, DOOR, DOOR_H, TOP);
-      plate(kit, tier);
-      post(kit, tier, -DOOR - 0.07, 0, TOP - 0.1); post(kit, tier, DOOR + 0.07, 0, TOP - 0.1); rail(kit, tier, -DOOR - 0.1, DOOR + 0.1, DOOR_H + 0.07);
-    },
-    halfwall: function (kit, tier) {
-      var i;
-      if (tier === 0) {
-        rail(kit, 0, -IN, IN, 0.96); rail(kit, 0, -IN, IN, 0.12);
-        for (i = 0; i < 4; i++) { var x = -IN + (i + 0.5) * IN / 2, s = i % 2 ? 0.3 : -0.3; log(kit, [x - s, 0.12, 0.03], [x + s, 0.96, 0.03], 0.03); log(kit, [x + s, 0.12, -0.03], [x - s, 0.96, -0.03], 0.03); }
-      } else if (tier === 1) {
-        fill(kit, 1, -IN, IN, 0.04, 0.92); board(kit, [-IN, 0.97, 0], [IN, 0.97, 0], 0.19, 0.07, 1);
-      } else {
-        blocks(kit, -IN, IN, 0, 0.9, 0.48, 0.115);
-        for (i = 0; i < 3; i++) kit.block((i - 1) * IN * 2 / 3, 0.95, 0, IN / 3 - 0.006, 0.05, 0.155, 0, 0.02, { tone: 1.08 });
-      }
-    }
-  };
-  /** Deck of a foundation or floor; its top is y = 0. */
-  function deck(kit, tier, storey) {
-    var i, n;
-    if (tier === 0) {
-      for (n = 13, i = 0; i < n; i++) log(kit, [-H + 0.01, -0.108, -H + (i + 0.5) * C / n], [H - 0.01, -0.108, -H + (i + 0.5) * C / n], 0.112 + kit.r() * 0.006);
-      for (i = -1; i <= 1; i++) log(kit, [i * 1.1, -0.27, -H + 0.02], [i * 1.1, -0.27, H - 0.02], 0.07, 0.8);
-      return;
-    }
-    if (tier === 1 || storey) for (n = 11, i = 0; i < n; i++) board(kit, [-H + 0.004, tier === 1 ? -0.03 : -0.12, -H + (i + 0.5) * C / n], [H - 0.004, tier === 1 ? -0.03 : -0.12, -H + (i + 0.5) * C / n], C / n - 0.012, 0.055, 1, tier === 1 ? 1 : 0.8);
-    if (tier === 1 || storey) for (i = -1; i <= 1; i++) board(kit, [i * 1.05, tier === 1 ? -0.14 : -0.21, -H + 0.02], [i * 1.05, tier === 1 ? -0.14 : -0.21, H - 0.02], 0.12, 0.15, tier === 1 ? 1 : 2, 0.8);
-    if (tier === 2) for (i = 0; i < 4; i++) for (n = 0; n < 3; n++) {
-      var shift = i % 2 ? 0.16 : -0.16, x0 = n ? -H + n + shift : -H, x1 = n < 2 ? -H + n + 1 + shift : H;
-      kit.block((x0 + x1) / 2, -0.045, -H + (i + 0.5) * C / 4, (x1 - x0) / 2 - 0.008, 0.045, C / 8 - 0.008, 0, 0.014, { tone: 0.92, skip: "2" });
-    }
-    if (tier === 2 && !storey) quadUp(kit.of("clay"), [[-H, -0.03, -H], [H, -0.03, -H], [H, -0.03, H], [-H, -0.03, H]], [[0, 0], [2, 0], [2, 2], [0, 2]], tone(CLAY, 0.5));
-  }
   /** Flight of steps rising along +z from (z0, y0) over length and drop. */
   function flight(kit, tier, half, z0, y0, length, drop, floor) {
     var n = Math.max(1, Math.round(drop / 0.25)), rise = drop / n, run = length / n, i, side;
@@ -187,23 +76,6 @@
       var a = [side * (half - 0.06), y0 - 0.12, z0], b = [side * (half - 0.06), y0 + drop - 0.12, z0 + length];
       if (tier === 0) log(kit, a, b, 0.085, 0.85); else board(kit, a, b, 0.09, 0.26, 1, 0.85);
     }
-  }
-  function doorLeaf(kit, tier) {
-    var w = DOOR * 2 - 0.05, h = DOOR_H - 0.015, i, n;
-    if (tier === 0) {
-      for (n = 11, i = 0; i < n; i++) log(kit, [(i + 0.5) * w / n, 0.05, 0], [(i + 0.5) * w / n, h - kit.r() * 0.05, 0], 0.058);
-      [0.35, 1.1, 1.85].forEach(function (y) { log(kit, [0, y, 0.065], [w, y, 0.065], 0.035, 0.8); log(kit, [0, y, -0.065], [w, y, -0.065], 0.035, 0.8); });
-      return;
-    }
-    for (n = 6, i = 0; i < n; i++) board(kit, [(i + 0.5) * w / n, 0.04, 0], [(i + 0.5) * w / n, h, 0], 0.05, w / n - 0.008, tier, tier === 2 ? 1.25 : 1);
-    [1, -1].forEach(function (s) {
-      board(kit, [0.03, 0.35, s * 0.045], [w - 0.03, 0.35, s * 0.045], 0.04, 0.16, tier); board(kit, [0.03, 1.85, s * 0.045], [w - 0.03, 1.85, s * 0.045], 0.04, 0.16, tier);
-      board(kit, [0.10, 0.45, s * 0.043], [w - 0.10, 1.75, s * 0.043], 0.036, 0.14, tier);
-      /* Hinges and handle, dark as old iron. */
-      var iron = [0.13, 0.12, 0.12], b = kit.of("wood");
-      if (tier === 2) { b.beam([0, 0.35, s * 0.068], [w * 0.7, 0.35, s * 0.068], 0.012, 0.05, iron); b.beam([0, 1.85, s * 0.068], [w * 0.7, 1.85, s * 0.068], 0.012, 0.05, iron); }
-      b.beam([w - 0.13, 0.98, s * 0.09], [w - 0.13, 1.20, s * 0.09], 0.03, 0.03, iron);
-    });
   }
   /**
    * One slope of a roof cell, rising along +z. x0(s): left edge at the share s
@@ -307,7 +179,7 @@
   /* ---------- Bases ---------- */
   function hash(p) { return Math.abs(Math.sin(p.i * 12.99 + p.k * 78.23 + p.l * 37.7 + (p.a || 0) * 9.1) * 43758.5) % 1; }
 
-  function create(THREE, shared) {
+  function create(THREE, shared, models) {
     var mats = Object.assign({}, shared, { clay: clayMaterial(THREE) }), templates = {}, ghosts = {};
 
     /** Vertex arrays of a finished kit, one set per material. */
@@ -332,18 +204,23 @@
       build(kit);
       return harvest(kit);
     }
-    /** flags: whatever changes the shape, as a string. */
+    /** The arrays of a piece from its file. */
+    function fromFile(type, tier) {
+      var out = {};
+      InselAdventure.PlaceScenes.read(THREE, models.file("building/" + type + "-" + TIERS[tier]), mats).group.children.forEach(function (mesh) {
+        var g = mesh.geometry.toNonIndexed().attributes;
+        out[Object.keys(mats).find(function (name) { return mats[name] === mesh.material; })] = { pos: g.position.array, nor: g.normal.array, uv: g.uv.array, col: g.color.array };
+      });
+      return out;
+    }
+    /** Pieces from files, roofs made to fit. flags: whatever changes the shape, as a string. */
     function template(type, tier, variant, flags) {
       var key = type + tier + "/" + variant + "/" + (flags || "");
       if (templates[key]) return templates[key];
-      var seed = 17 + Grid.ORDER.indexOf(type) * 101 + tier * 31 + variant * 7;
-      return templates[key] = make(seed, function (kit) {
-        if (WALLS[type]) WALLS[type](kit, tier);
-        else if (type === "foundation" || type === "floor") deck(kit, tier, type === "floor");
-        else if (type === "stairs") flight(kit, tier, 1.3, -H, 0, C, Grid.STOREY);
-        else if (type === "door") doorLeaf(kit, tier);
-        else if (type === "roof" || type === "corner") roofCell(kit, tier, type === "corner", flags[0] === "1", flags[1] === "1", flags[2] === "1");
-        else if (type === "gable") { var h = flags.split("|"); gable(kit, tier, +h[0], +h[1]); }
+      if (FILES.indexOf(type) >= 0) return templates[key] = fromFile(type, tier);
+      return templates[key] = make(17 + Grid.ORDER.indexOf(type) * 101 + tier * 31 + variant * 7, function (kit) {
+        if (type === "gable") { var h = flags.split("|"); gable(kit, tier, +h[0], +h[1]); }
+        else roofCell(kit, tier, type === "corner", flags[0] === "1", flags[1] === "1", flags[2] === "1");
       });
     }
     function roofFlags(base, p) {
@@ -393,7 +270,7 @@
     function joints(base, put) {
       var posts = {}, caps = {};
       base.pieces.forEach(function (p) {
-        if (WALLS[p.type]) {
+        if (WALLS.indexOf(p.type) >= 0) {
           for (var e = 0; e < 2; e++) {
             var i = p.i + (p.a ? 0 : e), k = p.k + (p.a ? e : 0), key = i + "," + k + "," + p.l, had = posts[key] || (posts[key] = { x: (i - 0.5) * C, z: (k - 0.5) * C, y: p.l * Grid.STOREY, tier: 0, h: 0 });
             had.tier = Math.max(had.tier, p.tier); had.h = Math.max(had.h, p.type === "halfwall" ? 1.06 : Grid.STOREY - 0.03);
@@ -492,7 +369,9 @@
         function onGround(turn) { return placed(grounded(base, p, ground, 40 + Math.floor(h * 900)), at.x, at.y, at.z, turn, shade); }
         if (p.type === "steps") { keep(key + "/" + below, function () { return onGround(at.turn); }); return; }
         keep(key + "/" + flags, function () {
-          return placed(template(p.type, p.tier, p.type === "gable" || p.type === "corner" ? 0 : Math.floor(h * 3), flags), at.x, at.y, at.z, at.turn, shade);
+          /* Roofs have three faces; a wall or a deck stands one way or the other. */
+          var half = FILES.indexOf(p.type) >= 0 && p.type !== "stairs" && h < 0.5 ? Math.PI : 0;
+          return placed(template(p.type, p.tier, p.type === "roof" ? Math.floor(h * 3) : 0, flags), at.x, at.y, at.z, at.turn + half, shade);
         });
         if (p.type === "foundation") keep(key + "/below" + below, function () { return onGround(0); });
       });

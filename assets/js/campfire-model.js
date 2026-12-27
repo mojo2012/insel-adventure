@@ -5,10 +5,10 @@
  * planes whose fragment noise rises, licks and tears the flame into
  * irregular tongues - white-yellow core, orange body, deep red
  * transparent edges - leaning with the weather wind. Around them a
- * glowing ember bed with coals and charred log ends, heat glow,
- * rising sparks and smoke that drifts downwind. The caller owns
- * the stone ring, logs, light and collider; this module is only
- * the fire itself and its animation.
+ * glowing ember bed with coals, heat glow, rising sparks and smoke
+ * that drifts downwind. The caller owns the light, the collider and
+ * the stone ring with the logs (assets/models/campfire.glb); this
+ * module is only the fire itself and its animation.
  */
 (function (global) {
   "use strict";
@@ -274,7 +274,8 @@
   }
 
   /**
-   * options: { quality, software, seed, softTexture, reducedMotion }
+   * options: { quality, software, seed, softTexture, reducedMotion, embers }
+   * embers: the charred log ends of the model, they glow with the fire.
    * Returns { group, update(dt, env) -> flicker } with env
    * { wind: 0..1, windDir: {x, z}, night: 0..1, rain: 0..1,
    *   distance, pixelScale }.
@@ -345,20 +346,11 @@
     coals.castShadow = true;
     group.add(coals);
 
-    /* Charred inner log ends, matching the caller's log teepee. */
-    var charMat = new THREE.MeshStandardMaterial({
-      color: 0x1c130c, roughness: 1, metalness: 0, flatShading: true,
-      emissive: new THREE.Color(0xff3800), emissiveIntensity: 0.4
+    /* The charred ends of the logs glow with the fire. */
+    var charMat = null;
+    if (options.embers) options.embers.traverse(function (o) {
+      if (o.isMesh) o.material = charMat = charMat || o.material.clone();
     });
-    for (var l = 0; l < 5; l++) {
-      var la = (l / 5) * Math.PI * 2;
-      var end = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.105, 0.12, 0.58, 7), charMat);
-      end.position.set(Math.cos(la) * 0.20, 0.44, Math.sin(la) * 0.20);
-      end.rotation.set(Math.sin(la) * 0.85, 0, Math.cos(la) * 0.85);
-      end.castShadow = true;
-      group.add(end);
-    }
 
     /* Heat glow around the flames and warm light pool on the ground. */
     var glow = null, groundGlow = null;
@@ -431,7 +423,7 @@
           dir.x * (0.05 + wind * 0.44), dir.z * (0.05 + wind * 0.44));
         if (env.pixelScale) uniforms.uPixelScale.value = env.pixelScale;
         coalMat.emissiveIntensity = (0.22 + night * 0.5) * flicker;
-        charMat.emissiveIntensity = (0.30 + night * 0.75) * flicker;
+        if (charMat) charMat.emissiveIntensity = (0.30 + night * 0.75) * flicker;
         if (glow) glow.material.opacity = (0.09 + night * 0.17) * flicker;
         if (groundGlow) {
           groundGlow.material.opacity = (0.055 + night * 0.12) * flicker;
