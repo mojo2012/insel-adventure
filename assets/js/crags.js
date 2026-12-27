@@ -122,30 +122,28 @@
     });
   }
   /**
-   * Height of what is seen of the rock at (x, z) near height y, or null: edges
-   * are worn and corners broke off. With floor, the highest surface one can
-   * stand on instead: nothing above y, however far below, and no steep face.
-   * @param {any} corners @param {number} x @param {number} z @param {number} y @param {boolean} [floor]
+   * Numbers of points one after the other, three each; there is one at every index asked for.
+   * @typedef {{ length: number, [index: number]: any }} Points
    */
-  function surfaceAt(corners, x, z, y, floor) {
-    var best = null;
-    for (var i = 0; i < corners.length; i += 9) {
-      var ax = corners[i], az = corners[i + 2], bx = corners[i + 3], bz = corners[i + 5], cx = corners[i + 6], cz = corners[i + 8];
-      if (x < Math.min(ax, bx, cx) || x > Math.max(ax, bx, cx) || z < Math.min(az, bz, cz) || z > Math.max(az, bz, cz)) continue;
-      var area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-      if (Math.abs(area) < 1e-6) continue;
-      var u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
-      if (u < 0 || v < 0 || u + v > 1) continue;
-      var h = u * corners[i + 1] + v * corners[i + 4] + (1 - u - v) * corners[i + 7];
-      if (floor) {
-        /* Only a face that looks up enough to stand on, not a wall or a roof. */
-        var abx = bx - ax, aby = corners[i + 4] - corners[i + 1], abz = bz - az;
-        var acx = cx - ax, acy = corners[i + 7] - corners[i + 1], acz = cz - az;
-        var ny = abz * acx - abx * acz;
-        if (ny < 0.35 * Math.hypot(abx, aby, abz) * Math.hypot(acx, acy, acz)) continue;
-        if (h <= y && (best === null || h > best)) best = h;
-      } else if (h < y + 0.7 && h > y - 1.3 && (best === null || h > best)) best = h;
-    }
+  /**
+   * Height of what is seen of the rock at (x, z) near height y, or null: edges
+   * are worn and corners broke off. With feet, what carries feet at that height
+   * instead: nothing above y, however far below. A steep face is no step up, but
+   * it holds whoever is on it; else one would sink into the stone below its edge.
+   * @param {Points} corners @param {number} x @param {number} z @param {number} y @param {number} [feet]
+   */
+  function surfaceAt(corners, x, z, y, feet) {
+    var /** @type {number | null} */ best = null;
+    pierced(corners, x, z, function (h, i) {
+      if (best !== null && h <= best || h > (feet === undefined ? y + 0.7 : y) || feet === undefined && h <= y - 1.3) return;
+      if (feet !== undefined) {
+        var abx = corners[i + 3] - corners[i], aby = corners[i + 4] - corners[i + 1], abz = corners[i + 5] - corners[i + 2];
+        var acx = corners[i + 6] - corners[i], acy = corners[i + 7] - corners[i + 1], acz = corners[i + 8] - corners[i + 2];
+        var up = abz * acx - abx * acz;
+        if (up <= (h > feet + 0.05 ? 0.35 : 0) * Math.hypot(aby * acz - abz * acy, up, abx * acy - aby * acx)) return;
+      }
+      best = h;
+    });
     return best;
   }
   /**
@@ -182,6 +180,71 @@
     });
     ledge.spot = spot;
   }
+  /**
+   * Visits the triangles above and below (x, z): visit(height, index).
+   * @param {Points} corners @param {number} x @param {number} z @param {(h: number, i: number) => void} visit
+   */
+  function pierced(corners, x, z, visit) {
+    for (var i = 0; i < corners.length; i += 9) {
+      var ax = corners[i], az = corners[i + 2], bx = corners[i + 3], bz = corners[i + 5], cx = corners[i + 6], cz = corners[i + 8];
+      if (x < Math.min(ax, bx, cx) || x > Math.max(ax, bx, cx) || z < Math.min(az, bz, cz) || z > Math.max(az, bz, cz)) continue;
+      var area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(area) < 1e-6) continue;
+      var u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
+      if (u >= 0 && v >= 0 && u + v <= 1) visit(u * corners[i + 1] + v * corners[i + 4] + (1 - u - v) * corners[i + 7], i);
+    }
+  }
+  /**
+   * From where to where a block is solid above (x, z), or null beside it.
+   * @param {number[]} corners @param {number} x @param {number} z @returns {number[] | null}
+   */
+  function spanAt(corners, x, z) {
+    var low = 1e9, high = -1e9;
+    pierced(corners, x, z, function (h) { low = Math.min(low, h); high = Math.max(high, h); });
+    return high > low ? [low, high] : null;
+  }
+  /** The space a block takes up as drawn: turned, worn and skewed it reaches past its box. */
+  function boundsOf(/** @type {Points} */ corners) {
+    var b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9, z1: -1e9 };
+    for (var i = 0; i < corners.length; i += 3) {
+      b.x0 = Math.min(b.x0, corners[i]); b.x1 = Math.max(b.x1, corners[i]);
+      b.y0 = Math.min(b.y0, corners[i + 1]); b.y1 = Math.max(b.y1, corners[i + 1]);
+      b.z0 = Math.min(b.z0, corners[i + 2]); b.z1 = Math.max(b.z1, corners[i + 2]);
+    }
+    return b;
+  }
+  /**
+   * Does a ray come through the space of a block before it is far metres long?
+   * @param {any} b @param {Points} from @param {Points} way @param {number} far
+   */
+  function meets(b, from, way, far) {
+    var low = /** @type {Points} */ ([b.x0, b.y0, b.z0]), high = /** @type {Points} */ ([b.x1, b.y1, b.z1]), near = 0;
+    for (var a = 0; a < 3; a++) {
+      var one = (low[a] - from[a]) / (way[a] || 1e-12), two = (high[a] - from[a]) / (way[a] || 1e-12);
+      near = Math.max(near, Math.min(one, two)); far = Math.min(far, Math.max(one, two));
+    }
+    return near <= far;
+  }
+  /**
+   * How far a ray gets until it enters the stone, at most far. Faces seen from
+   * within do not count: whoever is in the stone for a moment sees out of it.
+   * @param {Points} corners @param {Points} from @param {Points} way @param {number} far
+   */
+  function rayInto(corners, from, way, far) {
+    for (var i = 0; i < corners.length; i += 9) {
+      var ax = corners[i], ay = corners[i + 1], az = corners[i + 2];
+      var ux = corners[i + 3] - ax, uy = corners[i + 4] - ay, uz = corners[i + 5] - az, vx = corners[i + 6] - ax, vy = corners[i + 7] - ay, vz = corners[i + 8] - az;
+      var px = way[1] * vz - way[2] * vy, py = way[2] * vx - way[0] * vz, pz = way[0] * vy - way[1] * vx, det = ux * px + uy * py + uz * pz;
+      if (det < 1e-9) continue;
+      var tx = from[0] - ax, ty = from[1] - ay, tz = from[2] - az, u = (tx * px + ty * py + tz * pz) / det;
+      if (u < 0 || u > 1) continue;
+      var qx = ty * uz - tz * uy, qy = tz * ux - tx * uz, qz = tx * uy - ty * ux, v = (way[0] * qx + way[1] * qy + way[2] * qz) / det;
+      if (v < 0 || u + v > 1) continue;
+      var hit = (vx * qx + vy * qy + vz * qz) / det;
+      if (hit > 0 && hit < far) far = hit;
+    }
+    return far;
+  }
   var made = null;
   /** All shapes: { kind, blocks, solids, ledges, reach (with what is buried), spread (sideways) }. */
   function build() {
@@ -196,7 +259,7 @@
         return own;
       });
       spots.forEach(function (p) { settle(p, corners); });
-      return { kind: kind, blocks: list, solids: boxes, surfaces: surfaces, ledges: spots, reach: reach, spread: Math.min(reach, kind.width / 2) };
+      return { kind: kind, blocks: list, solids: boxes, surfaces: surfaces, bounds: surfaces.map(boundsOf), ledges: spots, reach: reach, spread: Math.min(reach, kind.width / 2) };
     }));
   }
 
@@ -295,9 +358,18 @@
     static into(c, x, z) { var dx = (x - c.x) / c.size, dz = (z - c.z) / c.size; return { x: dx * c.cos - dz * c.sin, z: dx * c.sin + dz * c.cos }; }
     static outOf(c, x, z) { return { x: c.x + (x * c.cos + z * c.sin) * c.size, z: c.z + (z * c.cos - x * c.sin) * c.size }; }
     static within(c, b, x, z) { var p = CragField.into(c, x, z); return p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1; }
-    /** Would the head of someone standing at height y be in a block here? */
+    /**
+     * Would the body of someone standing at height y, from the knees to the head, be in the stone one sees?
+     * @param {number} x @param {number} z @param {number} y @param {number} height
+     */
     headIn(x, z, y, height) {
-      return this.touching(x, z, 0, function (c, b) { return c.y + b.y1 * c.size > y + 0.6 && c.y + b.y0 * c.size < y + height; });
+      var inside = false;
+      this.drawn(x, z, 0, function (c, b, p, corners) {
+        if (inside || c.y + b.y1 * c.size < y + 0.6 || c.y + b.y0 * c.size > y + height) return;
+        var span = spanAt(corners, p.x, p.z);
+        inside = !!span && c.y + Number(span[1]) * c.size > y + 0.6 && c.y + Number(span[0]) * c.size < y + height;
+      });
+      return inside;
     }
     /** Visits the blocks a circle touches until visit(crag, box, point) returns true. */
     touching(x, z, radius, visit) {
@@ -323,21 +395,35 @@
     /** Highest rock here, or null. */
     topAt(x, z) { return this.floorAt(x, z, Infinity); }
     /**
-     * Rock that carries someone at height y, or null. The boxes only say which
-     * blocks to ask; what carries is the surface one sees, turned and worn as
-     * drawn, so nobody stands on the corner of a box that broke away.
+     * Visits the blocks whose drawn stone may be at (x, z) or within r metres of it.
+     * @param {number} x @param {number} z @param {number} r
+     * @param {(crag: any, bounds: any, point: { x: number, z: number }, corners: number[]) => void} visit
+     */
+    drawn(x, z, r, visit) {
+      var near = this.at(x, z);
+      for (var i = 0; i < near.length; i++) {
+        var c = near[i];
+        if (c.gone || Math.hypot(c.x - x, c.z - z) > c.reach + 1.5 + r) continue;
+        var p = CragField.into(c, x, z), s = r / c.size, shape = this.shapes[c.shape];
+        for (var k = 0; k < shape.bounds.length; k++) {
+          var b = shape.bounds[k];
+          if (p.x > b.x0 - s && p.x < b.x1 + s && p.z > b.z0 - s && p.z < b.z1 + s) visit(c, b, p, shape.surfaces[k]);
+        }
+      }
+    }
+    /**
+     * Rock that carries someone at height y, or null: the surface one sees,
+     * turned and worn as drawn. The boxes are not asked, the stone reaches past
+     * them and one would sink in there.
      * @param {number} x @param {number} z @param {number} y
      */
     floorAt(x, z, y) {
-      var best = null, shapes = this.shapes;
-      this.touching(x, z, 0, function (c, b, p) {
-        var cap = (y + 0.6 - c.y) / c.size;
-        if (b.y0 > cap) return false;
-        var h = surfaceAt(shapes[c.shape].surfaces[b.of], p.x, p.z, cap, true);
-        if (h === null) return false;
-        var top = c.y + h * c.size;
-        if (best === null || top > best) best = top;
-        return false;
+      var /** @type {number | null} */ best = null;
+      this.drawn(x, z, 0, function (c, b, p, corners) {
+        var feet = (y - c.y) / c.size, cap = feet + 0.6 / c.size;
+        if (b.y0 > cap || best !== null && c.y + b.y1 * c.size <= best) return;
+        var h = surfaceAt(corners, p.x, p.z, cap, feet);
+        if (h !== null && (best === null || c.y + h * c.size > best)) best = c.y + h * c.size;
       });
       return best;
     }
@@ -377,13 +463,27 @@
       /* Wedged between blocks: no step at all. */
       return from ? { x: from.x, z: from.z } : { x: x, z: z };
     }
-    /** Free way of a ray in metres, at most limit. */
+    /**
+     * Free way of a ray in metres, at most limit: up to the stone one sees, not
+     * to the corners of boxes that stand out into the air.
+     * @param {number} x @param {number} y @param {number} z @param {number} dx @param {number} dy @param {number} dz @param {number} limit
+     */
     sight(x, y, z, dx, dy, dz, limit) {
-      for (var s = 0.4; s < limit; s += 0.4) {
-        var h = y + dy * s;
-        if (this.touching(x + dx * s, z + dz * s, 0.15, function (c, b) { return c.y + b.y1 * c.size > h - 0.1 && c.y + b.y0 * c.size < h + 0.1; })) return Math.max(0.3, s - 0.5);
+      var best = limit + 0.4, seen = new Set(), steps = Math.ceil(limit / (CELL / 2));
+      for (var n = 0; n <= steps; n++) {
+        var near = this.at(x + dx * limit * n / (steps || 1), z + dz * limit * n / (steps || 1));
+        for (var i = 0; i < near.length; i++) {
+          var c = near[i], shape = this.shapes[c.shape];
+          if (c.gone || seen.has(c)) continue;
+          seen.add(c);
+          if (Math.hypot(c.x - x, c.z - z) > c.reach + 1.5 + limit) continue;
+          /* The ray in the crag's own space; its length stays in metres. */
+          var o = CragField.into(c, x, z), from = [o.x, (y - c.y) / c.size, o.z], way = [(dx * c.cos - dz * c.sin) / c.size, dy / c.size, (dx * c.sin + dz * c.cos) / c.size];
+          for (var k = 0; k < shape.bounds.length; k++) if (meets(shape.bounds[k], from, way, best)) best = rayInto(shape.surfaces[k], from, way, best);
+        }
       }
-      return limit;
+      /* A little before the stone, or the picture would cut into it. */
+      return Math.min(limit, Math.max(0.3, best - 0.4));
     }
     /** Is there rock within r metres that shows above the ground? */
     near(x, z, r) { return this.touching(x, z, r, function () { return true; }); }

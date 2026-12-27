@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Kein Einsinken mehr im Fels",
+      text: "Neben den Kanten von Felsblöcken sackte man in den Stein, und die Kamera klebte dann am Kopf. Jetzt trägt der Fels überall dort, wo man ihn sieht, und die Kamera weicht nur noch sichtbarem Stein aus. Mit dem Mausrad kommt man außerdem immer aus der Ansicht durch die Augen heraus.",
+      en: { title: "No more sinking into the rock",
+        text: "Next to the edges of blocks of rock one sank into the stone, and the camera then stuck to the head. Now the rock carries wherever one sees it, and the camera only gives way to stone that can be seen. The mouse wheel also always leads out of the view through the eyes." } },
     { tag: "Behoben", title: "Kein Stehen mehr in der Luft",
       text: "An Felsen konnte man auf einer unsichtbaren Ecke stehen, weil der tragende Boden eine gerade Box war, der sichtbare Stein aber gedreht und abgebrochen ist. Jetzt trägt die Oberfläche, die man sieht.",
       en: { title: "No more standing in the air",
