@@ -53,7 +53,7 @@ test("every text the game asks for exists, and every text is asked for", () => {
 /* Words of the German texts that the English ones never use. */
 const wordsIn = (texts) => new Set(Object.values(texts).join(" ").toLowerCase().match(/[a-zäöüß]{3,}/g));
 const english = wordsIn(en), german = new Set([...wordsIn(de)].filter((word) => !english.has(word)));
-["false", "dir", "lang", "matte"].forEach((word) => german.delete(word));
+["false", "dir", "lang", "matte", "null"].forEach((word) => german.delete(word));
 
 test("no text is written into the code or the page", () => {
   const files = fs.readdirSync(path.join(root, "assets/js")).filter((f) => f.endsWith(".js") && !/^(three|peerjs|changelog)/.test(f));

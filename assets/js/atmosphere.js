@@ -371,11 +371,29 @@
     "}"].join("\n");
   var FINAL_FRAGMENT = [
     "varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tAO; uniform sampler2D tBloom; uniform sampler2D tShafts;",
-    "uniform vec2 uAoTexel; uniform float uAoOn; uniform float uBloom; uniform vec3 uShaftColor; uniform float uExposure;",
+    "uniform vec2 uAoTexel; uniform vec2 uTexel; uniform float uSoftFar; uniform float uAoOn; uniform float uBloom; uniform vec3 uShaftColor; uniform float uExposure;",
     GRADE_GLSL,
     VIEW_POS,
     "uniform vec4 uDive; uniform mat4 uCamera; uniform float uTime;",
     "uniform sampler2D tHistory; uniform mat4 uPrevViewProj; uniform float uHistoryOn;",
+    "/* The far distance softened a little, as a camera and the haze do:",
+    "   detail beyond some hundred metres is smaller than a pixel and only",
+    "   shimmers, so four neighbours of like distance share the colour.",
+    "   Near things and the sky keep their edge: a neighbour counts only",
+    "   where it is far itself. */",
+    "vec3 softFar(vec3 c) {",
+    "  float dist = length(viewPos(vUv));",
+    "  float amount = smoothstep(180.0, 420.0, dist) * 0.55 * uSoftFar;",
+    "  if (amount < 0.01) return c;",
+    "  vec3 sum = c; float weight = 1.0;",
+    "  for (int i = 0; i < 4; i++) {",
+    "    vec2 d = i < 2 ? vec2(i == 0 ? 1.0 : -1.0, 0.0) : vec2(0.0, i == 2 ? 1.0 : -1.0);",
+    "    vec2 uv = vUv + d * uTexel * 1.5;",
+    "    if (length(viewPos(uv)) < 120.0) continue;",
+    "    sum += texture2D(tScene, uv).rgb; weight += 1.0;",
+    "  }",
+    "  return mix(c, sum / weight, amount);",
+    "}",
     "/* The same point of the world in the last picture: distant detail smaller",
     "   than a pixel flickers as it crosses the raster, so the last picture,",
     "   looked up where this point stood in it, calms it. Kept near the new",
@@ -421,7 +439,7 @@
     "  return mix(c, uDive.rgb * (0.85 + 0.5 * ray.y) * exp(-max(uDive.w, 0.0) * 0.035), 1.0 - exp(-way * 0.075));",
     "}",
     "void main() {",
-    "  vec3 c = texture2D(tScene, vUv).rgb;",
+    "  vec3 c = softFar(texture2D(tScene, vUv).rgb);",
     "  if (uAoOn > 0.5) {",
     "    float ao = texture2D(tAO, vUv - 0.5 * uAoTexel).r;",
     "    /* Direct light keeps more of its strength than shaded areas. */",
@@ -466,6 +484,7 @@
       this.scene = scene;
       this.quality = options.quality;
       this.fixedQuality = !!options.fixedQuality;
+      this.softDistance = options.softDistance !== false;
       this.governor = new InselAdventure.FrameGovernor();
       this.pixelRatio = renderer.getPixelRatio();
       this.sunDir = new THREE.Vector3(0, 1, 0);
@@ -738,7 +757,7 @@
         up: pass(UP_FRAGMENT, { tMap: { value: null }, uTexel: v2() }, THREE.AdditiveBlending),
         final: pass(FINAL_FRAGMENT, {
           tScene: { value: null }, tAO: { value: null }, tBloom: { value: null }, tShafts: { value: null },
-          uAoTexel: v2(), uAoOn: { value: 0 }, uBloom: { value: BLOOM },
+          uAoTexel: v2(), uTexel: v2(), uSoftFar: { value: 1 }, uAoOn: { value: 0 }, uBloom: { value: BLOOM },
           uShaftColor: { value: new THREE.Color() }, uExposure: { value: 1 },
           tDepth: { value: null }, uInvProj: { value: null }, uDive: { value: this.dive }, uCamera: { value: null }, uTime: this.uniforms.uTime,
           tHistory: { value: null }, uPrevViewProj: { value: new THREE.Matrix4() }, uHistoryOn: { value: 0 }
@@ -877,6 +896,8 @@
       u.tBloom.value = t.bloom[0].texture;
       u.tShafts.value = t.shafts.texture;
       u.uAoTexel.value.set(1 / t.ao.width, 1 / t.ao.height);
+      u.uTexel.value.set(1 / t.scene.width, 1 / t.scene.height);
+      u.uSoftFar.value = this.softDistance === false ? 0 : 1;
       u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
       u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));

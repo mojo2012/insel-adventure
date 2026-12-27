@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Neu", title: "Weichere Ferne",
+      text: "Was einige hundert Meter weit weg ist, wird jetzt ein wenig weich gezeichnet, wie durch Dunst gesehen. Das Flimmern ferner Bäume und Felsen wird ruhiger, Nahes bleibt scharf.",
+      en: { title: "A softer distance",
+        text: "What lies some hundred metres away is drawn a little softer now, as seen through haze. Distant trees and crags shimmer less, near things stay sharp." } },
     { tag: "Behoben", title: "Keine unsichtbaren Wände mehr an Felsen",
       text: "An Felsen hält einen jetzt der Stein auf, den man sieht. Abgebrochene Ecken und schräge Flächen sind keine unsichtbare Wand mehr, und wo der Stein über seine alte Box hinausragt, geht man nicht mehr hinein.",
       en: { title: "No more invisible walls on crags",
