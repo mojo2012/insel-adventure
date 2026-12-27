@@ -446,7 +446,7 @@
     "    /* Contact shadow, stronger with the ground-detail slider: where",
     "       things stand on the ground it darkens, so nothing floats. */",
     "    float aoAmt = mix(ao, 1.0, 0.45 * smoothstep(0.1, 0.8, max(c.r, c.g)));",
-    "    c *= mix(1.0, aoAmt, clamp(uDetail, 0.0, 2.0));",
+    "    c *= mix(1.0, aoAmt, clamp(uDetail, 0.0, 1.0));",
     "  }",
     "  if (uDive.w > 0.0) c = underWater(c);",
     "  c += texture2D(tBloom, vUv).rgb * uBloom + texture2D(tShafts, vUv).r * uShaftColor;",

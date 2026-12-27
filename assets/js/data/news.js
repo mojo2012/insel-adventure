@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Verbessert", title: "Dichtes Gras bis auf die Berge",
+      text: "Gras wächst jetzt auch auf steilen Hängen, höher in den Bergen und am Fuß des Vulkans rund um den Feuertempel. Es steht dichter und reicht weiter in die Ferne. Behauene Steine haben weichere Kanten im Licht, und die Leistungsanzeige nennt auch die Höhe.",
+      en: { title: "Dense grass up into the mountains",
+        text: "Grass now grows on steep slopes, too, higher up in the mountains and on the foot of the volcano around the temple of fire. It stands denser and reaches farther into the distance. Hewn stones have softer edges in the light, and the performance display names the height, too." } },
     { tag: "Behoben", title: "Das Dach des Feuertempels trägt",
       text: "Wer vom Hang hinter dem Steingesicht auf den Feuertempel ging, fiel durchs Mauerwerk. Jetzt steht man auf jeder Steinlage, die man sieht, und die Kronensteine sind fest.",
       en: { title: "The roof of the temple of fire holds",

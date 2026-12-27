@@ -231,7 +231,7 @@
           "  float bump = sin(position.x * 0.83 + position.z * 0.61) * 0.5 +",
           "    sin(position.z * 1.37 - position.x * 0.47) * 0.3 +",
           "    sin((position.x + position.z) * 2.11) * 0.2;",
-          "  transformed.y += bump * 0.09 * uGroundDetail * nearGround * smoothstep(0.35, 0.8, normal.y);",
+          "  transformed.y += bump * 0.04 * min(uGroundDetail, 1.0) * nearGround * smoothstep(0.35, 0.8, normal.y);",
           "}"].join("\n"));
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", [
@@ -407,13 +407,10 @@
           "    diffuseColor.rgb *= 1.0 + (0.24 * mix(0.5, grain, grainNear) - 0.12) * grainGd;",
           "    diffuseColor.rgb *= 1.0 + (0.14 * mix(0.5, fine, grainNear) - 0.07) * grainGd;",
           "    gSurfaceHeight += ((grain - 0.5) * 0.028 + (fine - 0.5) * 0.014) * grainNear * grainGd;",
-          "    gDamp = max(gDamp, dampPatch * 0.45 * min(gd, 1.0));",
           "    /* Wind waves over the meadow: bright bands travelling with the",
           "       wind, only where grass grows and near enough to see. */",
           "    float wave = sin(xz.x * 0.11 + xz.y * 0.07 - uGroundTime * 1.6 + macro * 9.0);",
           "    diffuseColor.rgb *= 1.0 + smoothstep(0.55, 1.0, wave) * 0.10 * gd * vGround.x * exp(-dist * 0.01);",
-          "    /* Dew and damp sheen: wet meadow glosses against the sun. */",
-          "    gDamp = max(gDamp, dampPatch * vGround.x * 0.35 * min(gd, 1.5));",
           "  }",
           "  /* Snow: drifts shaped by the wind, thin at the edges where stones show through. */",
           "  float white = smoothstep(0.30, 0.68, vColor.b) * smoothstep(55.0, 80.0, vSurface.y);",
@@ -431,7 +428,7 @@
           "  gSurfaceHeight *= near;",
           "}"].join("\n"))
         .replace("#include <lights_physical_fragment>", [
-          "roughnessFactor = mix(mix(roughnessFactor, 0.55, gDamp), 0.10, gPool);",
+          "roughnessFactor = mix(mix(roughnessFactor, 0.82, gDamp), 0.10, gPool);",
           "#include <lights_physical_fragment>"].join("\n"))
         .replace("#include <lights_fragment_end>", [
           "#include <lights_fragment_end>",
@@ -494,7 +491,7 @@
     var r = tools.randomSource(seed), pos = [], side = [], root = [], index = [];
     for (var b = 0; b < blades; b++) {
       var a = b * 2.4 + r(), dist = 0.03 + Math.sqrt(r()) * 0.24, face = r() * 6.283;
-      var lean = 0.10 + r() * 0.42, high = 0.55 + r() * 0.5, width = 0.0065 + r() * 0.0065;
+      var lean = 0.10 + r() * 0.42, high = 0.55 + r() * 0.5, width = 0.020 + r() * 0.016;   // wide enough to read on a slope
       if (segments < 3) width *= 1.9;
       var start = pos.length / 3;
       for (var k = 0; k <= segments; k++) {
@@ -681,6 +678,7 @@
     }
     var tile = { shared: shared, near: geometry(this.nearParts), far: geometry(this.farParts), count: 0 };
     tile.mesh = new THREE.Mesh(tile.far, this.material);
+    tile.mesh.frustumCulled = false;   // blades move in the shader; never cull a slope tile away
     tile.mesh.receiveShadow = true;
     this.scene.add(tile.mesh);
     return tile;
@@ -695,7 +693,7 @@
       var lx = r() * this.tile, lz = r() * this.tile, luck = r(), size = r(), turn = r(), shade = r();
       var x = x0 + lx, z = z0 + lz;
       o.sample(x, z, out);
-      var lawn = smooth(0.15, 0.6, out.meadow) * (1 - 0.72 * smooth(0.25, 0.7, out.forest)), dune = out.dune;
+      var lawn = smooth(0.06, 0.45, out.meadow) * (1 - 0.72 * smooth(0.25, 0.7, out.forest)), dune = out.dune;
       if (o.tallGrass ? luck > smooth(0.1, 0.7, out.high) : luck > Math.max(lawn, dune)) continue;
       var blocked = false;
       for (var c = 0; c < clear.length && !blocked; c++) {
@@ -703,8 +701,10 @@
       }
       if (blocked) continue;
       var y = o.heightAt(x, z), sx = (o.heightAt(x + 0.4, z) - y) / 0.4, sz = (o.heightAt(x, z + 0.4) - y) / 0.4;
-      if (sx * sx + sz * sz > 0.8) continue;
-      var tall = (0.22 + 0.42 * out.tall) * (0.65 + 0.7 * size), sandy = dune > lawn;
+      if (sx * sx + sz * sz > 14) continue;   // grass holds on steep green slopes too
+      /* Higher up the grass grows shorter and less lush. */
+      var alpine = 1 - 0.30 * smooth(45, 145, y);
+      var tall = (0.55 + 0.75 * out.tall) * (0.65 + 0.7 * size) * alpine, sandy = dune > lawn;
       if (sandy) tall = 0.34 + 0.30 * size;
       if (o.tallGrass) tall = (0.75 + 0.55 * size) * (0.62 + 0.58 * out.high) * mix(0.12, 1, out.grown);
       var /** @type {any} */ item = { order: turn * 37 % 1 * 0.8, tuft: [lx, y - baseY, lz, tall], tint: null, slope: [sx, sz] };
@@ -715,7 +715,8 @@
         item.tint = [mix(0.085, 0.235, dry) * bright, mix(0.150, 0.180, dry) * bright, mix(0.035, 0.070, dry) * bright, turn];
       } else if (sandy) item.tint = [0.17 * bright, 0.19 * bright, 0.07 * bright, turn];
       else {
-        item.tint = [mix(out.r * 0.47, 0.30, dry * 0.5) * bright, mix(out.g * 0.50, 0.25, dry * 0.5) * bright,
+        /* Blades stay green even where the ground colour turns alpine tan. */
+        item.tint = [mix(Math.min(out.r * 0.47, 0.10), 0.30, dry * 0.5) * bright, mix(Math.max(out.g * 0.50, 0.13), 0.25, dry * 0.5) * bright,
           mix(out.b * 0.26, 0.09, dry * 0.5) * bright, turn];
       }
       tufts.push(item);

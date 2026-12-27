@@ -220,11 +220,32 @@
     all.castShadow = all.receiveShadow = true;
     return all;
   }
+  /**
+   * Soften the hewn facets, as on the crags and boulders: average the face normals
+   * that share a corner and blend most of the way there, so light rolls over a block
+   * edge instead of stopping hard. The blocks keep their shape and their collision boxes.
+   * @param {any} THREE @param {number[]} pos @param {number[]} nor
+   */
+  function softenFacets(THREE, pos, nor) {
+    var SOFT = 0.7, /** @type {Map<string, any>} */ sums = new Map();
+    var at = new THREE.Vector3(), one = new THREE.Vector3(), i = 0;
+    /** All normals at the corner of number i, summed up. */
+    function sum() {
+      var key = at.fromArray(pos, i).multiplyScalar(1000).round().toArray().join(","), all = sums.get(key);
+      if (!all) sums.set(key, all = new THREE.Vector3());
+      return all;
+    }
+    for (i = 0; i < pos.length; i += 3) sum().add(one.fromArray(nor, i));
+    sums.forEach(function (all) { all.normalize(); });
+    for (i = 0; i < pos.length; i += 3) one.fromArray(nor, i).lerp(sum(), SOFT).normalize().toArray(nor, i);
+  }
   Kit.prototype.finish = function (group, shrubGeometry) {
     var THREE = this.THREE, mats = this.mats, self = this;
     Object.keys(this.builders).forEach(function (name) { if (self.builders[name].pos.length) group.add(self.builders[name].mesh(mats[name])); });
     Object.keys(this.stoneParts).forEach(function (name) {
-      var part = self.stoneParts[name], g = MeshTools.bufferGeometry(THREE, { position: part.pos, normal: part.nor, color: part.col, uv: part.uv }, part.idx);
+      var part = self.stoneParts[name];
+      softenFacets(THREE, part.pos, part.nor);
+      var g = MeshTools.bufferGeometry(THREE, { position: part.pos, normal: part.nor, color: part.col, uv: part.uv }, part.idx);
       var mesh = new THREE.Mesh(g, mats[name]);
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);

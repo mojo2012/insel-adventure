@@ -1505,7 +1505,7 @@
         skippingHiddenTreesComparison: "Verdeckte Bäume weglassen (Vergleich)",
         callsDrawCallsDecimal: "{calls} Zeichenaufrufe, {decimal} Mio. Dreiecke",
         listPixelsUpscaledWidth: "{list} Punkte, vergrößert auf {width} × {height}, Qualität: {quality}",
-        placePxPzText: "Ort {px} / {pz}, {textContent}",
+        placePxPzText: "Ort {px} / {pz} · Höhe {py} m, {textContent}",
         webGpuRoomTrees: "WebGPU, Platz für Bäume: {treeRoom}",
         usedUsedWithoutGroups: "{used} % belegt, {without} Gruppen ohne Platz",
         preparingGraphics: "Grafik wird vorbereitet …",

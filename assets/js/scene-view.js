@@ -82,7 +82,7 @@
           var c = renderer.domElement;
           return [phrase("game.callsDrawCallsDecimal", { calls: cost.calls, decimal: InselAdventure.decimal(cost.triangles / 1e6, 2) }),
             phrase("game.listPixelsUpscaledWidth", { list: atmosphere.drawnSize().toArray().join(" × "), width: c.width, height: c.height, quality: phrase("game.quality." + atmosphere.quality) }),
-            phrase("game.placePxPzText", { px: Math.round(S.px), pz: Math.round(S.pz), textContent: $("buildInfo").textContent }), InselAdventure.WebGpu.active ? phrase("game.webGpuRoomTrees", { treeRoom: treeRoom() }) : rendererName];
+            phrase("game.placePxPzText", { px: Math.round(S.px), pz: Math.round(S.pz), py: Math.round(S.py), textContent: $("buildInfo").textContent }), InselAdventure.WebGpu.active ? phrase("game.webGpuRoomTrees", { treeRoom: treeRoom() }) : rendererName];
         }
       });
       function treeRoom() {

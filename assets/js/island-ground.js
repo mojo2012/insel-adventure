@@ -147,17 +147,19 @@
           /* Under water: dark wet gravel gives the water depth. */
           if (!ri.dry && h < ri.bed + 0.9) c.lerp(cWetBed, 0.72);
         }
-        if (slope > 0.34) {
-          c.lerp(cRock, smooth(0.34, 0.72, slope) * 0.94);
+        if (slope > 0.85) {
+          c.lerp(cRock, smooth(0.85, 1.45, slope) * 0.94);
           /* Darker and lighter rock on steep faces; the layers are the crags' (crags.js). */
           var strata = 0.5 + 0.5 * vnoise(x * 0.031 + 17.0, z * 0.031 + 5.0);
-          c.lerp(cRockDark, strata * smooth(0.45, 0.9, slope) * 0.55);
+          c.lerp(cRockDark, strata * smooth(0.95, 1.6, slope) * 0.55);
         }
         if (h > H(120) && vdist > VOLCANO.r) c.lerp(cRock, smooth(H(120), H(160), h) * 0.75);
+        var snow = 0;
         if (h > H(150) && vdist > VOLCANO.r * 0.92 && slope < 0.85) {
           /* Snow lies in hollows and on gentle ground; ribs stay bare. */
           var drift = 26 * vnoise(x * 0.018 + 5.0, z * 0.018 + 29.0) + 14 * vnoise(x * 0.055, z * 0.055 + 12.0);
-          c.lerp(cSnow, smooth(H(150), H(190), h + H(drift)) * (1 - smooth(0.42, 0.72, slope)) * 0.94);
+          snow = smooth(H(150), H(190), h + H(drift)) * (1 - smooth(0.42, 0.72, slope));
+          c.lerp(cSnow, snow * 0.94);
         }
         /* Volcano: dark basalt, ash at the crater, no snow. */
         if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
@@ -183,15 +185,13 @@
           var rise = 0;
           for (var nb = 0; nb < 9; nb++) rise = Math.max(rise, heights[i + (nb % 3 - 1) + (Math.floor(nb / 3) - 1) * row] - h);
           scree = smooth(2, 6, rise);
-          c.lerp(cRock, scree * 0.9);
+          c.lerp(cRock, scree * 0.35);
         }
         colors[i * 3] = c.r * v; colors[i * 3 + 1] = c.g * v; colors[i * 3 + 2] = c.b * v;
-        /* Meadow detail only where grass really grows: not on beaches, cliff faces, volcano or river gravel. */
-        /* Alpine grass survives in sheltered pockets well above the tree
-           line; only steep faces and the snow zone lose it. */
-        var meadowAmt = smooth(1.7, 3.4, h) * (1 - smooth(H(126), H(166), h)) *
-          (1 - smooth(0.42, 0.78, slope));
-        if (h > H(42)) meadowAmt *= 0.35 + 0.65 * patch;
+        /* Meadow detail only where grass really grows: high on the mountains, too,
+           but not on beaches, truly steep faces, snow, bare volcano or river gravel. */
+        var meadowAmt = smooth(1.7, 3.4, h) * (1 - smooth(H(196), H(248), h)) *
+          (1 - smooth(2.6, 4.2, slope)) * (1 - snow);   // grass holds until nearly vertical
         /* The volcano is bare further up; its foot is as green as the land around. */
         if (vdist < VOLCANO.r) {
           var foot = InselAdventure.GameData.planting.volcano.grass;
@@ -206,7 +206,7 @@
         if (vdist < VOLCANO.r * 1.04 && h > 2.3) {
           gritAmt = Math.max(gritAmt, smooth(VOLCANO.r * 1.04, VOLCANO.r * 0.62, vdist) * 0.7);
         }
-        meadowAmt *= 1 - scree;
+        meadowAmt *= 1 - scree * 0.35;
         gritAmt = Math.max(gritAmt, scree * 0.9);
         if (h > H(150)) gritAmt *= 1 - smooth(H(150), H(178), h) * 0.85;
         groundAttrs[i * 3] = meadowAmt;

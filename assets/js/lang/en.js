@@ -1505,7 +1505,7 @@
         skippingHiddenTreesComparison: "Skipping hidden trees (comparison)",
         callsDrawCallsDecimal: "{calls} draw calls, {decimal} million triangles",
         listPixelsUpscaledWidth: "{list} pixels, upscaled to {width} × {height}, quality: {quality}",
-        placePxPzText: "Place {px} / {pz}, {textContent}",
+        placePxPzText: "Place {px} / {pz} · height {py} m, {textContent}",
         webGpuRoomTrees: "WebGPU, room for trees: {treeRoom}",
         usedUsedWithoutGroups: "{used} % used, {without} groups without room",
         preparingGraphics: "Preparing the graphics …",
