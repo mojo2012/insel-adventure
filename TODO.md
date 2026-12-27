@@ -22,8 +22,8 @@ In this order, because each step makes the next one easier.
 ### 1. One system for everything built and placed
 
 Before, every kind had a list of its own (`wells`, `cabinets`, ...), and saving, loading, starting
-over, collision, multiplayer and `world-edits.js` knew each of them. All furniture and
-buildings except the workshops are moved over (`entity.js`, `abilities.js`, `entities/`), the others follow one at a time.
+over, collision, multiplayer and `world-edits.js` knew each of them. All furniture,
+buildings and workshops are moved over (`entity.js`, `abilities.js`, `entities/`), the others follow one at a time.
 
 How it is built, agreed with the owner of the game:
 
@@ -44,7 +44,7 @@ class Bed extends Entity {
   be destroyed or holds items is no flag on the thing but an ability: `entity.has(Destructible)`.
 - Rule 1: abilities know each other as little as possible. They talk through **events** of their
   thing: `Health` says "destroyed", and `Container` drops what is in it.
-- Rule 2: shallow families, two or three levels at most (`Entity` → `Workshop` → `Forge`). What
+- Rule 2: shallow families, two or three levels at most (`Entity` → `Sword` → `IronSword`). What
   two things have in common becomes an ability, not another level.
 - Rule 3: kind and specimen are apart. Model, cost and reach are there once per kind, place and
   state once per thing. The thousands of trees stay plain entries that refer to their class.
@@ -89,9 +89,10 @@ Abilities (each written once, used by many):
 - [x] `Opens`: doors and lids that turn
 - [x] `SmallerIndoors`: lower under a ceiling
 - [x] `Dismantle`: taking furniture on a floor apart for half of its wood
-- [x] `Fire`: light, warmth, smoke, cooking. Fuel comes with the workshops
+- [x] `Fire`: light, warmth, smoke, cooking
 - [x] `Heap`: leans with the slope, every one turned another way
-- [ ] `Production`: what a workshop makes, from what, how long
+- [x] `Workshop`: what is made here, what else is offered, what the game says. From what and how long is in the recipes
+- [x] `Hearth`: hot while one works and a while after: glow, flames, smoke, light, warmth. Files of their own in `abilities/`
 - [x] `WaterSource`: well. Pits with water follow with the pits; river and lake are ground, not things
 - [x] `CatchesFish`: lies in the water, fills by itself, wears out. A file of its own in `abilities/`
 - [ ] `Growth`: age, stages, harvest, coming back
@@ -111,9 +112,9 @@ Furniture and buildings (8):
 - [x] Fish trap
 - [x] Hut and house (only in old saves)
 
-Workshops (5), closest to it already:
+Workshops (5):
 
-- [ ] Furnace, kiln, forge, smokehouse, salt pan
+- [x] Furnace, kiln, forge, smokehouse, salt pan
 
 Pieces of a base (12, in branches, planks and stone):
 

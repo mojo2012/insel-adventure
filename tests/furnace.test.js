@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const IA = require("../assets/js/core.js");
-const { Catalogs, BirchRules, FurnaceRules, ItemCatalog, CabinetStorage,
+const { Catalogs, BirchRules, ItemCatalog, CabinetStorage,
   StarterKit, GameState } = IA;
 
 test("furnace building: stone, clay and hammer", () => {
@@ -72,22 +72,8 @@ test("bricks are spent on stone-tier modular pieces", () => {
   }
 });
 
-test("furnace heat persists through save normalization", () => {
-  const saved = FurnaceRules.serializeFurnace(
-    { x: 12.34, z: -5, rot: 1.2, heatUntil: 190 }, 100);
-  assert.deepEqual(saved, [12.34, -5, 1.2, 90]);
-  const loaded = FurnaceRules.normalizeFurnaces([saved, ["x", 1], null, [1, 2, 99, 9999]]);
-  assert.deepEqual(loaded[0], { x: 12.34, z: -5, rot: 1.2, heat: 90 });
-  assert.equal(loaded.length, 2, "junk entries dropped");
-  assert.equal(loaded[1].heat, 600, "heat clamped");
-  assert.deepEqual(FurnaceRules.normalizeFurnaces(undefined), []);
-  const cold = FurnaceRules.serializeFurnace({ x: 1, z: 2, rot: 0, heatUntil: 50 }, 100);
-  assert.equal(cold[3], 0, "a cold furnace saves no heat");
-});
-
 test("furnace is wired into the game: build, fire, save, help", () => {
   const app = require("./app-source.js").appSource;
-  assert.match(app, /kind: "furnace"/, "E prompt at the furnace");
   assert.match(app, /discoverItem\(job\.type\)/, "first products discovered");
   assert.match(app, /brick: '<svg/, "brick icon");
   assert.match(app, /furnace: '<svg/, "furnace icon");

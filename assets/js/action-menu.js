@@ -11,7 +11,7 @@
 
   function create(game) {
     var {
-      palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, workshops, parts, craftContext,
+      palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, parts, craftContext,
       initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText,
       equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
       pruneBranches, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
@@ -146,10 +146,11 @@
         /* Glue is not made at once: the page of the book shows what it is for. */
         list.push(Object.assign(recipeChoice("birchGlue"), { enabled: true, run: function () { openBuildTab("supplies"); } }));
       }
-      workshops.KINDS.filter(workshops.near).forEach(function (kind) {
-        workshops.TABLE[kind].makes.forEach(function (type) { list.push(recipeChoice(type)); });
+      var Workshop = InselAdventure.Abilities.Workshop;
+      Workshop.here(game.entities).forEach(function (/** @type {any} */ e) {
+        var { makes, also } = e.get(Workshop).settings;
+        makes.concat(also).forEach(function (/** @type {string} */ type) { list.push(recipeChoice(type)); });
       });
-      if (workshops.near("saltPan")) list.push(recipeChoice("saltedFish"), recipeChoice("saltedMeat"));
       var CatchesFish = InselAdventure.Abilities.CatchesFish, trap = CatchesFish.near(game.entities), layable = !trap && CatchesFish.offer(game.entities);
       if (trap) list = list.concat(trap.actions());
       else if (layable) list.push({ icon: ICONS[layable.id], title: layable.words.lay, desc: layable.words.layHint, enabled: true, run: function () { CatchesFish.lay(game.entities, layable.id); } });

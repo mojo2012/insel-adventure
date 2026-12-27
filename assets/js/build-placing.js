@@ -11,7 +11,7 @@
   function create(game) {
     var {
       riverInfo, waterLevelAt, coastDist, groundH, groundSlope, tire, collisionGrid, forestStreamer, boulders, wrecks, rockArches, rockNear,
-      bridgeNear, places, S, workshops, parts, BUILDINGS, TOOLS, sfx, costText, canAfford, payCost, equipTool, crafting, toast, buildMenu,
+      bridgeNear, places, S, parts, BUILDINGS, TOOLS, sfx, costText, canAfford, payCost, equipTool, crafting, toast, buildMenu,
       stopPlacing, refreshHUD
     } = game;
 
@@ -85,7 +85,6 @@
       if (game.pits.anyNear(game.holes.filter(function (h) {
         return !InselAdventure.PitRules.isPatch(h);
       }), spot, radius + 1.6)) return false;
-      if (workshops.KINDS.some(function (kind) { return game.pits.anyNear(workshops.lists[kind], spot, radius + workshops.TABLE[kind].room); })) return false;
       for (var i = 0; i < boulders.length; i++) {
         if (boulders[i].hitsLeft > 0 &&
             Math.hypot(spot.x - boulders[i].x, spot.z - boulders[i].z) <

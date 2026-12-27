@@ -983,20 +983,21 @@ Three.js dependency and can be tested in Node.
 - `index.html` — markup, styles and HUD shell; its texts are
   named by `data-text` attributes and come from `lang/`
 - `assets/js/data/` — the things of the game as plain tables: `items.js`,
-  `tools.js`, `recipes.js` and `buildings.js` (with the workshops). One line
+  `tools.js` and `recipes.js`. One line
   is one thing; what the fields mean is explained at the top of each file
 - `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`,
   `chest.js`, `cabinet.js`, `campfire.js`, `well.js`, `fish-trap.js`,
-  `hut.js`, `house.js`.
+  `hut.js`, `house.js` and the workshops `furnace.js`, `kiln.js`, `forge.js`, `smokehouse.js`, `salt-pan.js`.
   A class says its name, its model and what it can do with which numbers. A new thing
   needs such a file (also in `index.html` and `catalogs.js`), a model and its texts under
-  `buildings.<id>` in every language. So far all furniture and buildings except the workshops; the others follow (`TODO.md`)
+  `buildings.<id>` in every language. So far everything that is built as a whole; the others follow (`TODO.md`)
 - `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
   `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `Heap`, `SmallerIndoors`, `Opens`, `Container`,
   `Fire`, `WaterSource`, `SleepingPlace`, `Portable`, `Dismantle`, `MapSign`.
   `static fields` says which numbers an ability takes, with unit and range.
   A larger one has its own file in `assets/js/abilities/`: `catches-fish.js` (`CatchesFish`),
-  `house.js` (`House`)
+  `house.js` (`House`), `workshop.js` (`Workshop`: something is made here),
+  `hearth.js` (`Hearth`: hot while one works and a while after; drawn by `hearth-model.js`)
 - `assets/js/entity.js` — `Entity`, `Ability` and the kinds of `fields`; `Entities`: all
   kinds of things, checked; `EntityWorld`: all that stand in the world, with placing,
   removing, starting over and the lists for the save game. An ability with a state of its own
@@ -1338,10 +1339,8 @@ Three.js dependency and can be tested in Node.
   forest only) and flower clumps (meadow habitats) as deterministic
   streamed cells with regrowth state; habitat/edibility rules live in
   `core.js` (`ForageRules`)
-- `assets/js/workshops.js` — `Workshops`: furnace, charcoal kiln, forge,
-  smokehouse and salt pan: fire and smoke, glow, reach, saving and loading.
-  All numbers are in `data/buildings.js`, the models in `assets/models`; a new
-  place needs lines there, its names and a model, but no code
+- `assets/js/hearth-model.js` — `HearthModel`: glow, flames, smoke and light of a hot
+  workshop and what moves on it
 - `assets/js/home-buildings.js` — `HomeBuildings`: what is built, seen from
   the player: the ground under the feet, the walls of a house, what is near for making
   things, and a table of all kinds
@@ -1486,7 +1485,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/diagnostics.js` — `Diagnostics`: counts of trees, stones and finds for the console
 - `assets/js/game-app.js` — the order in which the island is built, the wiring
   of all parts, starting over, the main loop.
-  The parts from `workshops.js` on are split off from it: each is a
+  The parts from `debug-commands.js` on are split off from it: each is a
   `create(game)` that lists at its top what it needs. A variable the game
   reassigns is handed over as `get`/`set` and used as `game.name`;
   `tests/wiring.test.js` checks that every name exists on both sides

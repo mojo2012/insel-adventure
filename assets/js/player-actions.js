@@ -106,15 +106,10 @@
       equipScythe: function () { equipTool("scythe", true); },
       craftAxe: function () { work.toggleBuild(true); },
       craftKnife: function () { buildMenu.openBuildTab("tools"); },
+      workshop: function (act) { act.workshop.use(); },
       choose: function () { menus.openActionMenu(); },
       info: function (act) { toast(act.info); }
     };
-    /* A workshop makes its one thing at once; with several the book opens. */
-    var WORKSHOPS = InselAdventure.Catalogs.workshops;
-    Object.keys(WORKSHOPS).forEach(function (kind) {
-      var makes = WORKSHOPS[kind].makes;
-      ACTIONS[kind] = function () { if (makes.length === 1) crafting.craftItem(makes[0]); else buildMenu.openBuildTab("supplies"); };
-    });
 
     /** Tool in hand: the kind of action it does with nothing in front, or null. */
     var TOOL_USES = {

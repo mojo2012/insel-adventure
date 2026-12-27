@@ -1,7 +1,7 @@
 /**
  * Insel Adventure - what is built, seen from the player: which ground is under the feet,
  * the walls of a house, what is near for making things, and a table of all kinds.
- * Workshops are in workshops.js, the other things in entities/.
+ * The things themselves are in entities/.
  */
 (function (global) {
   "use strict";
@@ -9,21 +9,13 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-  function create(THREE, game) {
+  function create(_THREE, game) {
     var {
-      shoreDistance, scene, photoScans, addCollider, bankedGroundH, wrecks, raisedFloorAt, stoneFloorAt,
-      places, S, workshops
+      shoreDistance, bankedGroundH, wrecks, raisedFloorAt, stoneFloorAt,
+      places, S
     } = game;
     var House = InselAdventure.Abilities.House;
 
-    /** Puts a finished model into the world: what stands of its kind, and how wide it is in the way. */
-    function raise(made, list, radius) {
-      if (photoScans) photoScans.surfaces.dress(THREE, made.group);
-      scene.add(made.group);
-      if (radius) addCollider(made.x, made.z, radius, true);
-      list.push(made);
-      return made;
-    }
     /** The house the player is in, or null. */
     function playerInHut() { return House.around(game.entities); }
     /** @param {number} x @param {number} z @param {number} y */
@@ -52,24 +44,18 @@
     }
     /** Where the player stands, for recipes that need a workplace. */
     function craftContext() {
-      var context = { inv: S.inv, nearFire: !!game.crafting.nearCampfire(), nearSea: nearSea() };
-      workshops.KINDS.forEach(function (kind) { context["near" + kind.charAt(0).toUpperCase() + kind.slice(1)] = !!workshops.near(kind); });
-      return context;
+      return Object.assign({ inv: S.inv, nearFire: !!game.crafting.nearCampfire(), nearSea: nearSea() }, InselAdventure.Abilities.Workshop.context(game.entities));
     }
 
-    /* Everything that can be built, the workshops of data/buildings.js and the classes of entities/. at: { x, z, rot, y },
+    /* Everything that can be built, the classes of entities/. at: { x, z, rot, y },
        y only for furniture on a floor. model: made, but not standing there yet (also
        the preview of a site); build: puts it up; list: all that stand. */
     var /** @type {Record<string, any>} */ KINDS = {};
     InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
       KINDS[Kind.id] = { model: function (at) { return game.entities.make(Kind.id, at); }, build: function (at) { return game.entities.place(Kind.id, at); }, list: function () { return game.entities.of(Kind.id); } };
     });
-    workshops.KINDS.forEach(function (kind) {
-      KINDS[kind] = { model: function (at) { return workshops.model(kind, at.x, at.z, at.rot); },
-        build: function (at) { return workshops.build(kind, at.x, at.z, at.rot); }, list: function () { return workshops.lists[kind]; } };
-    });
     return {
-      KINDS, raise, playerInHut, hutGroundAt, standingHeight, collideHutWalls,
+      KINDS, playerInHut, hutGroundAt, standingHeight, collideHutWalls,
       nearSea, craftContext
     };
   }

@@ -115,7 +115,7 @@ their grain from the game, `bump` says how deep.
 | `lid` | Chest: turns about its own origin, the hinge |
 | `doorLeft`, `doorRight` | Cabinet: turn about their own origin, the hinge |
 | `fire`, `smoke`, `light` | Workshops: empties where flames, smoke and light of a hot one are. Property `size` of `fire`: 1 is as big as in the furnace |
-| `mouth`, `embers`, `coals`, `vent` | Workshops: glow while hot, in the emission colour of their material; how much is in `assets/js/data/buildings.js` |
+| `mouth`, `embers`, `coals`, `vent` | Workshops: glow while hot, in the emission colour of their material; how much is in its class in `assets/js/entities/` |
 | `bellows`, `hanging` | Workshops: pump and sway while hot |
 | `tip`, `idleLine` | Fishing rod: where the line begins, and the line while nobody fishes |
 | `embers` | Campfire: the charred ends of the logs, they glow with the fire |
@@ -174,5 +174,6 @@ So let boards and logs run through to the edges, and rows of tiles end at z = -1
 
 ## A new building
 
-A new workshop needs no code: a file here, a line in both tables of
-`assets/js/data/buildings.js` and its names in `assets/js/lang/`.
+A new workshop needs a file here, a class like `assets/js/entities/forge.js` (also in `index.html`
+and `catalogs.js`), its texts under `buildings.<id>` and `places.<id>` in `assets/js/lang/`, and recipes
+with `requires<Id>`.

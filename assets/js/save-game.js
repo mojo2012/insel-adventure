@@ -14,7 +14,7 @@
       clamp, saveRepository, config, terrain, waterDepthAt, groundH, scene, waterLook, hammerRocks, updateHammerRock, writeEntry,
       updateChunkVisibility, forestStreamer, treeRegistry, isTreeFruit, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
       tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
-      raisedFloorAt, places, SIGHTS, S, workshops, everyBuilding, parts, hunt, hutGroundAt, standingHeight, entities,
+      raisedFloorAt, places, SIGHTS, S, everyBuilding, parts, hunt, hutGroundAt, standingHeight, entities,
       BUILDINGS, TOOLS, TOOL_ORDER,
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
       refreshCraftPanel, toast, MAP_RANGE, refreshAllCracks, projectileMesh, isNight, palmNuts, appleCrop, isPlantedAppleHole, plantedAppleTree,
@@ -157,7 +157,6 @@
         landmarks: SIGHTS.map(function (lm) { return lm.found ? 1 : 0; }),
         nodes: depleted
       };
-      Object.assign(data, workshops.serialize());
       if (reason === "snapshot") return data;
       if (!saveRepository.save(data)) {
         if (!saveFailed) toast(phrase("saveGame.browserCantSaveGame"));
@@ -314,10 +313,6 @@
       InselAdventure.EntityWorld.upgrade(d);
       InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
         restore(d[Kind.saveAs], (InselAdventure.Entities.settings(Kind.id, Placement) || {}).clear, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(Kind, entry)); });
-      });
-      workshops.restore(d, function (kind, x, z, rot, heat) {
-        forestStreamer.addExclusion(x, z, BUILDINGS[kind].clear);
-        workshops.build(kind, x, z, rot, heat);
       });
       var Container = InselAdventure.Abilities.Container;
       /* Discovery visibility migrates from what is carried/stored. */
@@ -506,7 +501,7 @@
       });
       /* In a world that has changed since, no tree may stand in a building. */
       if (!sameWorld) treeRegistry.forEach(function (tree) {
-        if (tree.removed || tree.felled || !entities.with(Placement).concat(workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
+        if (tree.removed || tree.felled || !entities.with(Placement).some(function (/** @type {any} */ b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
         tree.removed = true;
         setTreeVisible(tree, false);
         nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });

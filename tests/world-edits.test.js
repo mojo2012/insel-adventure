@@ -2,7 +2,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/lang/de.js");
-require("../assets/js/data/buildings.js");
 const WorldEdits = require("../assets/js/world-edits.js");
 const { EditBackups } = WorldEdits;
 

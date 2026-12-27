@@ -10,7 +10,7 @@
   function create(game) {
     var {
       camera, atmosphere, waterLook, birds, writeEntry, updateButterflies, lava, lavaContact, windDir, seaLife, pondLife, forage, nodes, setNodeScale,
-      seaRocks, riverLook, S, workshops, parts, wildlife, noiseBurst, crafting, isNight, apples, absHours, input, weatherView, updateWeather
+      seaRocks, riverLook, S, parts, wildlife, noiseBurst, crafting, isNight, apples, absHours, input, weatherView, updateWeather
     } = game;
 
     /* A bush the player pushes through shakes and rustles. */
@@ -119,7 +119,7 @@
         }
       });
     }
-    /** Cooking and workshops; boulders shudder after a hammer hit. */
+    /** Cooking; boulders shudder after a hammer hit. */
     function animateBuildings(dt, tNow) {
       /* Boulders shudder briefly after a hammer hit. */
       shakingBoulders.forEach(function (b) {
@@ -131,7 +131,6 @@
         if (b.shake === 0) { b.main.position.x = 0; b.main.rotation.z = 0; }
       });
       crafting.updateCooking(dt);
-      workshops.update();
     }
     /** Gathered things grow back after a while. */
     var regrowWait = 0;

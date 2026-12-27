@@ -14,7 +14,7 @@
   function create(game) {
     var {
       waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
-      updateActionSector, places, S, workshops, parts, craftContext, TOOLS,
+      updateActionSector, places, S, parts, craftContext, TOOLS,
       nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, stuckArrowNear,
       nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, frogAction, butterflyAction, fishing, castSpot, nearestCabinet,
       absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree, holeAgeDays, holeFruitInfo,
@@ -22,7 +22,7 @@
       boundCode, isCollect
     } = game;
     var $ = function (id) { return document.getElementById(id); };
-    var { CatchesFish, Container, House } = InselAdventure.Abilities;
+    var { CatchesFish, Container, House, Workshop } = InselAdventure.Abilities;
 
     /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
@@ -179,55 +179,12 @@
       } else return undefined;
       return act;
     }
-    /** At furnace, kiln, forge, smokehouse and salt pan. */
+    /** Where something is made: the nearest place in reach. */
     function workshopPrompt() {
-      var act = null;
-      if (workshops.near("furnace") && !S.swimming) {
-        var furnaceHere = workshops.near("furnace");
-        var brickOpt = InselAdventure.BirchRules.recipeOption("brick", {
-          inv: S.inv, nearFurnace: true
-        });
-        var furnaceHot = S.playTime < furnaceHere.heatUntil;
-        act = { kind: "furnace", furnace: furnaceHere, label: phrase("prompt.fireBricks"),
-          prompt: InselAdventure.hints(brickOpt.enabled ? (brickOpt.fuel === "coal" ? phrase("prompt.fireBricksFurnace2")
-              : brickOpt.fuel === "charcoal" ? phrase("prompt.fireBricksFurnace2Clay")
-              : phrase("prompt.fireBricksFurnace2Clay1"))
-              : brickOpt.reason === "fuel" ? phrase("prompt.fireBricksFurnaceNeed")
-              : phrase("prompt.fireBricksFurnaceNeed2"),
-            furnaceHot && phrase("prompt.furnaceStillGlowing")),
-          x: furnaceHere.x, z: furnaceHere.z, markerScale: 1.9 };
-      } else if (workshops.near("kiln") && !S.swimming) {
-        var kilnHere = workshops.near("kiln");
-        var charcoalOpt = InselAdventure.BirchRules.recipeOption("charcoal", {
-          inv: S.inv, nearKiln: true
-        });
-        act = { kind: "kiln", kiln: kilnHere, label: phrase("prompt.makeCharcoal"),
-          prompt: InselAdventure.hints(charcoalOpt.enabled ? phrase("prompt.makeCharcoalKiln3")
-              : phrase("prompt.makeCharcoalKilnNeed"),
-            S.playTime < kilnHere.heatUntil && phrase("prompt.kilnStillSmoking")),
-          x: kilnHere.x, z: kilnHere.z, markerScale: 2.1 };
-      } else if (workshops.near("forge") && !S.swimming) {
-        var forgeHere = workshops.near("forge");
-        act = { kind: "forge", forge: forgeHere, label: phrase("prompt.openForge"),
-          prompt: InselAdventure.hints(phrase("prompt.smeltOreForgeMetal"), S.playTime < forgeHere.heatUntil && phrase("prompt.hearthStillGlowing")),
-          x: forgeHere.x, z: forgeHere.z, markerScale: 2.2 };
-      } else if (workshops.near("smokehouse") && !S.swimming) {
-        var smokeHere = workshops.near("smokehouse");
-        act = { kind: "smokehouse", smokehouse: smokeHere, label: phrase("prompt.openSmokehouse"),
-          prompt: InselAdventure.hints(phrase("prompt.smokeFishMeatCrabs"), S.playTime < smokeHere.heatUntil && phrase("prompt.chimneyStillSmoking")),
-          x: smokeHere.x, z: smokeHere.z, markerScale: 2.0 };
-      } else if (workshops.near("saltPan") && !S.swimming) {
-        var panHere = workshops.near("saltPan");
-        var saltOpt = InselAdventure.BirchRules.recipeOption("salt", craftContext());
-        act = { kind: "saltPan", saltPan: panHere, label: phrase("prompt.boilSalt"),
-          prompt: InselAdventure.hints(saltOpt.enabled ? (saltOpt.fuel === "charcoal" ? phrase("prompt.boilSaltSaltPan")
-              : phrase("prompt.boilSaltSaltPanSeawater"))
-              : saltOpt.reason === "sea" ? phrase("prompt.boilSaltSaltPanNo")
-              : phrase("prompt.boilSaltSaltPanNeed"),
-            S.playTime < panHere.heatUntil && phrase("prompt.panStillSteaming"), phrase("prompt.cureFishMeat")),
-          x: panHere.x, z: panHere.z, markerScale: 2.0 };
-      } else return undefined;
-      return act;
+      var place = !S.swimming && Workshop.here(game.entities)[0];
+      if (!place) return undefined;
+      var shop = place.get(Workshop);
+      return { kind: "workshop", workshop: shop, label: shop.words.use, prompt: shop.prompt(craftContext()), x: place.x, z: place.z, markerScale: shop.settings.mark };
     }
     /** Traps, rocks, arrows, beds and pieces of the base. */
     function workPrompt(here) {
@@ -652,7 +609,7 @@
       updateActionSector(act, windfall);
       var climbChoice = !!(act && act.kind === "climbing" && game.climbing.climb &&
         (game.climbing.climb.surface.tree || game.climbing.climb.surface.ladder) && !game.climbing.climb.done && !game.climbing.climb.pick);
-      var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "saltPan" || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
+      var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "workshop" && act.workshop.settings.also.length || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
       $("btnMore").style.display = more ? "" : "none";
       /* Descending gets its own touch button; jump/rest make room for it. */
       $("btnDescend").style.display = climbChoice ? "flex" : "none";

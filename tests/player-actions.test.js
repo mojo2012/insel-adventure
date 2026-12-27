@@ -59,10 +59,12 @@ test("E does what the prompt says, with what it is about", () => {
 });
 
 test("a workshop with one product makes it, with several it opens the book", () => {
+  const { Entities, EntityWorld, Abilities } = /** @type {any} */ (globalThis).InselAdventure;
   for (const [kind, { makes }] of Object.entries(Catalogs.workshops)) {
-    const g = fakeGame({ nearAction: { kind } });
-    g.actions.interact();
-    assert.deepEqual(g.calls, [makes.length === 1 ? ["crafting.craftItem", makes[0]] : ["buildMenu.openBuildTab", "supplies"]], kind);
+    const /** @type {any[]} */ calls = [], world = new EntityWorld({ S: { playTime: 0 }, craftItem: (/** @type {string} */ type) => calls.push(["make", type]), openBook: (/** @type {string} */ page) => calls.push(["book", page]) });
+    const workshop = new (Entities.get(kind))(world, { x: 0, z: 0 }).get(Abilities.Workshop);
+    fakeGame({ nearAction: { kind: "workshop", workshop } }).actions.interact();
+    assert.deepEqual(calls, [makes.length === 1 ? ["make", makes[0]] : ["book", "supplies"]], kind);
   }
 });
 
@@ -89,7 +91,7 @@ test("the work carries its kind, so holding E repeats it", () => {
 });
 
 test("every building can be put up, every item in the bag has a picture and its button", () => {
-  assert.deepEqual(Object.keys(Catalogs.buildings).filter((key) => !Catalogs.workshops[key] && !globalThis.InselAdventure.Entities.get(key)), []);
+  assert.deepEqual(Object.keys(Catalogs.buildings).filter((key) => !globalThis.InselAdventure.Entities.get(key)), []);
   const icons = [...keysOf("inventory-panel.js", "ICONS"), ...Object.keys(require("../assets/js/tool-icons.js"))], uses = keysOf("inventory-panel.js", "USES");
   assert.deepEqual([...Object.keys(Catalogs.items), ...Object.keys(Catalogs.tools)].filter((key) => !icons.includes(key)), []);
   const named = Object.values(Catalogs.items).map((item) => item.use).filter(Boolean);

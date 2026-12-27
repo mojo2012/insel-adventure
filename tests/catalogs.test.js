@@ -8,7 +8,7 @@ const path = require("node:path");
 const IA = /** @type {any} */ (require("../assets/js/core.js"));
 const { Catalogs, GameData, Languages, ItemCatalog } = IA;
 const { items, tools, recipes, buildings, workshops } = Catalogs;
-const { Portable } = IA.Abilities, things = /** @type {any[]} */ (IA.Entities.all());
+const { Portable, Workshop } = IA.Abilities, things = /** @type {any[]} */ (IA.Entities.all());
 /** Things that are classes have their names among the buildings, too. */
 const /** @type {Record<string, string[]>} */ classes = { buildings: things.map((Kind) => Kind.id) };
 
@@ -30,11 +30,11 @@ function checkCost(cost, where) {
 
 for (const table of Object.keys(ALLOWED)) {
   test(`${table}: only known fields, and a text for every key`, () => {
-    for (const [key, entry] of Object.entries(GameData[table])) {
+    for (const [key, entry] of Object.entries(GameData[table] || {})) {
       for (const field of Object.keys(entry)) assert.ok(ALLOWED[table].includes(field), `${table}.${key}: unknown field "${field}"`);
     }
     for (const [name, language] of Object.entries(Languages)) {
-      assert.deepEqual(Object.keys(language[table]).sort(), Object.keys(GameData[table]).concat(classes[table] || []).sort(), `${name}.${table}`);
+      assert.deepEqual(Object.keys(language[table]).sort(), Object.keys(GameData[table] || {}).concat(classes[table] || []).sort(), `${name}.${table}`);
       for (const [key, texts] of Object.entries(language[table])) {
         if (table !== "buildings" || buildings[key]) for (const field of TEXTS[table]) assert.ok(texts[field], `${name}.${table}.${key} has no "${field}"`);
         for (const field of Object.keys(texts)) assert.ok(!ALLOWED[table].includes(field), `${name}.${table}.${key}: "${field}" is a field of the data`);
@@ -69,6 +69,15 @@ test("a thing of entities/ has every text its abilities ask for, a model and ite
       for (const text of IA.Entities.texts(Kind)) assert.ok(language.buildings[Kind.id][text], `${name}.buildings.${Kind.id} has no "${text}"`);
     }
     assert.ok(fs.existsSync(path.join(__dirname, "../assets/models", Kind.model + ".glb")), Kind.id + ": there is no model " + Kind.model);
+    const shop = IA.Entities.settings(Kind.id, Workshop);
+    if (shop) for (const language of /** @type {any[]} */ (Object.values(Languages))) {
+      const words = language.buildings[Kind.id];
+      for (const type of shop.also) assert.ok(recipes[type] && words.alsoHere, Kind.id + ": " + type);
+      if (shop.makes.length === 1) assert.ok(words.need, Kind.id + " does not say what its product needs");
+      /* A word for a fuel or a reason that does not exist would never be shown. */
+      const said = ["Fuel", "Material", "Pan", "Vessel", "Sea", ...recipes[shop.makes[0]].fuel || []].map((name) => name[0].toUpperCase() + name.slice(1));
+      for (const text of Object.keys(words)) if (/^(ready|need)./.test(text)) assert.ok(said.includes(text.replace(/^ready|^need/, "")), Kind.id + "." + text);
+    }
     const carried = IA.Entities.settings(Kind.id, Portable);
     if (carried) assert.equal(items[carried.item].use, "layOut", Kind.id);
   }

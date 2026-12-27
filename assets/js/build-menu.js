@@ -10,7 +10,7 @@
 
   function create(game) {
     var {
-      S, workshops, nearSea, craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS, costName, canAfford, nearCampfire, queuedCraft,
+      S, nearSea, craftContext, BUILDINGS, BUILD_ORDER, TOOLS, TOOL_ORDER, ICONS, costName, canAfford, nearCampfire, queuedCraft,
       craftTool, craftVessel, craftItem, buildCount, costText, fuelText, sfx, fillPartTiers, choosePart, chooseSite, toggleBuild
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -139,7 +139,7 @@
     }
     function refreshBuildPanel(force) {
       var sig = buildTab + game.partTier + "|" + Object.keys(InselAdventure.Catalogs.items).map(function (type) { return S.inv[type] || 0; }).join() + "," +
-        (nearCampfire() ? 1 : 0) + workshops.KINDS.map(function (kind) { return workshops.near(kind) ? kind : ""; }).join(",") +
+        (nearCampfire() ? 1 : 0) + InselAdventure.Abilities.Workshop.here(game.entities).map(function (/** @type {any} */ e) { return e.kind; }).join(",") +
         (nearSea() ? 64 : 0) +
         "|" + TOOL_ORDER.map(function (t) { return S.tools[t] ? 1 : 0; }).join("") +
         S.tools.equipped +

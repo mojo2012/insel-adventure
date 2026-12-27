@@ -723,28 +723,52 @@
       furnace: {
         label: "Schmelzofen", one: "einen Schmelzofen", built: "Schmelzofen gebaut",
         desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein",
-        finished: "Dein Schmelzofen steht! Mit E brennst du hier Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle."
+        finished: "Dein Schmelzofen steht! Mit E brennst du hier Ziegel aus 2 Lehm und 1 Holz, 1 Holzkohle oder 1 Kohle.",
+        use: "Ziegel brennen",
+        ready: "<b>E</b> — Am Schmelzofen Ziegel brennen (2 Lehm + 1 Holz = 2 Ziegel)",
+        readyCharcoal: "<b>E</b> — Am Schmelzofen Ziegel brennen (2 Lehm + 1 Holzkohle = 3 Ziegel)",
+        readyCoal: "<b>E</b> — Am Schmelzofen Ziegel brennen (2 Lehm + 1 Kohle = 2 Ziegel)",
+        need: "<b>E</b> — Am Schmelzofen Ziegel brennen — dafür brauchst du 2 Lehm (beim Graben nahe Wasser)",
+        needFuel: "<b>E</b> — Am Schmelzofen Ziegel brennen — dafür brauchst du 1 Holz, 1 Holzkohle oder 1 Kohle als Brennstoff",
+        stillHot: "Der Ofen glüht noch."
       },
       kiln: {
         label: "Köhlerei", one: "eine Köhlerei", built: "Köhlerei gebaut",
         desc: "Kohlenmeiler aus Holz, Erde und Stein: Darin verkohlt Holz langsam zu Holzkohle (an der Köhlerei E drücken) — heißer Brennstoff für Schmelzofen und Schmiede",
-        finished: "Deine Köhlerei steht! Mit E verkohlst du hier 3 Holz zu 2 Holzkohle."
+        finished: "Deine Köhlerei steht! Mit E verkohlst du hier 3 Holz zu 2 Holzkohle.",
+        use: "Holzkohle köhlern",
+        ready: "<b>E</b> — An der Köhlerei Holzkohle machen (3 Holz = 2 Holzkohle, dauert eine Weile)",
+        need: "<b>E</b> — An der Köhlerei Holzkohle machen — dafür brauchst du 3 Holz",
+        stillHot: "Der Meiler raucht noch."
       },
       forge: {
         label: "Schmiede", one: "eine Schmiede", built: "Schmiede gebaut",
         desc: "Schmiede aus Stein, Holz und Lehm mit Esse, Blasebalg und Amboss: Eisenerz und Kupfererz mit Holzkohle oder Kohle zu Barren schmelzen und Metallteile schmieden (an der Schmiede E drücken)",
-        finished: "Deine Schmiede steht! Mit E schmilzt du hier Erz zu Barren und schmiedest Metallteile."
+        finished: "Deine Schmiede steht! Mit E schmilzt du hier Erz zu Barren und schmiedest Metallteile.",
+        use: "Schmiede öffnen",
+        ready: "<b>E</b> — An der Schmiede Erz schmelzen und Metallteile schmieden (Rezepte im Menü Versorgung)",
+        stillHot: "Die Esse glüht noch."
       },
       smokehouse: {
         label: "Räucherofen", one: "einen Räucherofen", built: "Räucherofen gebaut",
         desc: "Räucherkammer aus Stein, Holz und Lehm mit Feuerstelle unten und Stangen zum Aufhängen oben: Roher Fisch, rohes Fleisch und rohe Krebse werden hier über Holz- oder Holzkohlerauch zu haltbarem, besonders sättigendem Vorrat (am Räucherofen E drücken)",
-        finished: "Dein Räucherofen steht! Mit E hängst du hier Fisch, Fleisch und Krebse in den Rauch — geräuchert macht es deutlich satter und hält als Vorrat im Schrank."
+        finished: "Dein Räucherofen steht! Mit E hängst du hier Fisch, Fleisch und Krebse in den Rauch — geräuchert macht es deutlich satter und hält als Vorrat im Schrank.",
+        use: "Räucherofen öffnen",
+        ready: "<b>E</b> — Am Räucherofen Fisch, Fleisch und Krebse räuchern (Rezepte im Menü Versorgung)",
+        stillHot: "Es raucht noch aus dem Schornstein."
       },
       saltPan: {
         label: "Salzsiedepfanne", one: "eine Salzsiedepfanne", built: "Salzsiedepfanne gebaut",
         desc: "Flache Pfanne aus Stein und Lehm über einer eigenen Feuerstelle: Baue sie nahe am Meer und koche darin Meerwasser mit Holz oder Holzkohle zu Salz ein (an der Pfanne E drücken). Mit Salz machst du Fisch und Fleisch haltbar",
         finished: "Deine Salzsiedepfanne steht! Mit E kochst du hier Meerwasser mit Holz oder Holzkohle zu Salz ein.",
-        finishedInland: "Deine Salzsiedepfanne steht — aber hier gibt es kein Meerwasser. Salz sieden geht nur nahe am Meer; baue dort eine weitere Pfanne."
+        finishedInland: "Deine Salzsiedepfanne steht — aber hier gibt es kein Meerwasser. Salz sieden geht nur nahe am Meer; baue dort eine weitere Pfanne.",
+        use: "Salz sieden",
+        ready: "<b>E</b> — An der Salzsiedepfanne Salz sieden (Meerwasser + 1 Holz = 2 Salz)",
+        readyCharcoal: "<b>E</b> — An der Salzsiedepfanne Salz sieden (Meerwasser + 1 Holzkohle = 2 Salz)",
+        need: "<b>E</b> — An der Salzsiedepfanne Salz sieden — dafür brauchst du 1 Holz oder 1 Holzkohle",
+        needSea: "<b>E</b> — An der Salzsiedepfanne Salz sieden — hier gibt es kein Meerwasser, die Pfanne muss nahe am Meer stehen",
+        stillHot: "Die Pfanne dampft noch.",
+        alsoHere: "<b>G</b> — Fisch und Fleisch salzen"
       }
     },
     places: {
@@ -1479,30 +1503,6 @@
         climb: "Klettern",
         climbDownVines: "<b>E</b> — an den Ranken hinunterklettern",
         pushAgainstWallPress: "<b>Gegen die Wand drücken</b> oder <b>E</b> — an den Ranken hochklettern",
-        fireBricks: "Ziegel brennen",
-        fireBricksFurnace2: "<b>E</b> — Am Schmelzofen Ziegel brennen (2 Lehm + 1 Kohle = 2 Ziegel)",
-        furnaceStillGlowing: "Der Ofen glüht noch.",
-        fireBricksFurnace2Clay: "<b>E</b> — Am Schmelzofen Ziegel brennen (2 Lehm + 1 Holzkohle = 3 Ziegel)",
-        fireBricksFurnace2Clay1: "<b>E</b> — Am Schmelzofen Ziegel brennen (2 Lehm + 1 Holz = 2 Ziegel)",
-        fireBricksFurnaceNeed: "<b>E</b> — Am Schmelzofen Ziegel brennen — dafür brauchst du 1 Holz, 1 Holzkohle oder 1 Kohle als Brennstoff",
-        fireBricksFurnaceNeed2: "<b>E</b> — Am Schmelzofen Ziegel brennen — dafür brauchst du 2 Lehm (beim Graben nahe Wasser)",
-        makeCharcoal: "Holzkohle köhlern",
-        makeCharcoalKiln3: "<b>E</b> — An der Köhlerei Holzkohle machen (3 Holz = 2 Holzkohle, dauert eine Weile)",
-        kilnStillSmoking: "Der Meiler raucht noch.",
-        makeCharcoalKilnNeed: "<b>E</b> — An der Köhlerei Holzkohle machen — dafür brauchst du 3 Holz",
-        openForge: "Schmiede öffnen",
-        smeltOreForgeMetal: "<b>E</b> — An der Schmiede Erz schmelzen und Metallteile schmieden (Rezepte im Menü Versorgung)",
-        hearthStillGlowing: "Die Esse glüht noch.",
-        openSmokehouse: "Räucherofen öffnen",
-        smokeFishMeatCrabs: "<b>E</b> — Am Räucherofen Fisch, Fleisch und Krebse räuchern (Rezepte im Menü Versorgung)",
-        chimneyStillSmoking: "Es raucht noch aus dem Schornstein.",
-        boilSalt: "Salz sieden",
-        boilSaltSaltPan: "<b>E</b> — An der Salzsiedepfanne Salz sieden (Meerwasser + 1 Holzkohle = 2 Salz)",
-        panStillSteaming: "Die Pfanne dampft noch.",
-        cureFishMeat: "<b>G</b> — Fisch und Fleisch salzen",
-        boilSaltSaltPanSeawater: "<b>E</b> — An der Salzsiedepfanne Salz sieden (Meerwasser + 1 Holz = 2 Salz)",
-        boilSaltSaltPanNo: "<b>E</b> — An der Salzsiedepfanne Salz sieden — hier gibt es kein Meerwasser, die Pfanne muss nahe am Meer stehen",
-        boilSaltSaltPanNeed: "<b>E</b> — An der Salzsiedepfanne Salz sieden — dafür brauchst du 1 Holz oder 1 Holzkohle",
         smashStonePile: "Steinhaufen zertrümmern",
         smashPileStonesPickaxe: "<b>E</b> — Steinhaufen mit der Spitzhacke zertrümmern",
         smashPileStonesHammer: "<b>E</b> — Steinhaufen mit dem Hammer zertrümmern",

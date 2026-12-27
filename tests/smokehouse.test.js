@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const IA = require("../assets/js/core.js");
-const { Catalogs, BirchRules, FurnaceRules, SmokeRules, ItemCatalog,
+const { Catalogs, BirchRules, SmokeRules, ItemCatalog,
   CabinetStorage, StarterKit, GameState } = IA;
 
 test("smokehouse building: stone, wood, clay and hammer", () => {
@@ -81,17 +81,8 @@ test("smoked food is far more filling than raw and storable", () => {
   assert.equal(SmokeRules.hunger("berry"), 0);
 });
 
-test("smokehouse heat persists like the furnace", () => {
-  const saved = FurnaceRules.serializeFurnace(
-    { x: 4, z: -9, rot: 0.5, heatUntil: 160 }, 100);
-  assert.deepEqual(saved, [4, -9, 0.5, 60]);
-  const loaded = FurnaceRules.normalizeFurnaces([saved, ["x"]]);
-  assert.deepEqual(loaded, [{ x: 4, z: -9, rot: 0.5, heat: 60 }]);
-});
-
 test("smokehouse is wired into the game: build, smoke, eat, help", () => {
   const app = require("./app-source.js").appSource;
-  assert.match(app, /kind: "smokehouse"/, "E prompt at the smokehouse");
   assert.equal(Catalogs.recipes.smokedFish.made, "Fisch geräuchert", "logbook recipe");
   assert.match(app, /smokehouse: '<svg/, "smokehouse icon");
   for (const type of ["smokedFish", "smokedMeat", "smokedCrab"]) {
