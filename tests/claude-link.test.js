@@ -8,7 +8,7 @@ const path = require("node:path");
 
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "claude-link-")), "key.js");
 process.env.CLAUDE_LINK_KEY_FILE = file;
-const { TOOLS, GameLine, answer, reader, frameOf, localPage } = require("../tools/claude-link.js");
+const { TOOLS, GameLine, answer, reader, frameOf, localPage, nameOf } = require("../tools/claude-link.js");
 const Link = require("../assets/js/claude-link.js");
 const Tools = require("../assets/js/claude-tools.js");
 
@@ -105,6 +105,20 @@ test("the server introduces itself and the game knows every tool", async () => {
     assert.match(source, new RegExp("\\b" + name + ": \\w"), name);
     assert.equal(inputSchema.type, "object");
   }
+});
+
+test("the sign in the game shows who introduced themselves", async () => {
+  assert.equal(nameOf(" Flauschi "), "Flauschi");
+  assert.equal(nameOf(""), "Claude");
+  assert.equal(nameOf(undefined), "Claude");
+  assert.equal(nameOf("x".repeat(60)).length, 40);
+  const line = { who: "Claude", told: "", introduce() { this.told = this.who; } };
+  await answer(line, { id: 0, method: "initialize", params: { clientInfo: { name: "Flauschi" } } });
+  assert.deepEqual([line.who, line.told], ["Flauschi", "Flauschi"]);
+  const de = fs.readFileSync(path.join(__dirname, "../assets/js/lang/de.js"), "utf8");
+  const en = fs.readFileSync(path.join(__dirname, "../assets/js/lang/en.js"), "utf8");
+  assert.match(de, /here: "\{who\} ist dabei"/);
+  assert.match(en, /here: "\{who\} is here"/);
 });
 
 test("directions, times and the way back to the source are right", () => {

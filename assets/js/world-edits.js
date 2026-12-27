@@ -365,7 +365,7 @@
         throw new Error("Nothing was changed, the game could not take it: " + (err && err.message || err));
       }
     }
-    function change(changes, why) {
+    function change(changes, why, /** @type {string | undefined} */ who) {
       mustBeFree();
       var before = saveGame("snapshot"), at = { x: S.px, y: S.py, z: S.pz }, out = WorldEdits.apply(before, changes, world);
       var kept = storage && backups.add("change", why || out.done.join("; "), before);
@@ -381,13 +381,13 @@
         refreshToolBelt(); refreshToolVisibility(); refreshHUD();
       }
       var saved = saveGame("action");
-      toast(phrase("claude.changed"));
+      toast(phrase("claude.changed", { who: who || "Claude" }));
       return { done: out.done, notes: out.notes, saved: saved, backup: kept.id };
     }
     function listed() {
       return backups.list().map(function (e) { return { id: e.id, from: new Date(e.at).toLocaleString("sv"), before: e.why, kind: e.kind, minutesPlayedSince: Math.max(0, round((S.playTime - e.playTime) / 60, 1)) }; });
     }
-    function undo(id, anyway) {
+    function undo(id, anyway, /** @type {string | undefined} */ who) {
       mustBeFree();
       var entry = backups.pick(id);
       if (!entry) no(id == null ? "There is no change to undo." : "There is no backup " + id + ".");
@@ -398,7 +398,7 @@
       bring(JSON.parse(entry.raw), now);
       backups.drop(entry.id);
       var saved = saveGame("action");
-      toast(phrase("claude.undone"));
+      toast(phrase("claude.undone", { who: who || "Claude" }));
       return { back: entry.why, saved: saved, backupOfNow: kept.id, backups: listed() };
     }
 

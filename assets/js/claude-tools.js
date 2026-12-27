@@ -64,7 +64,7 @@
     }
     /** The text a player can read now. */
     function screenText() {
-      return ["hudLeft", "prompt", "toast", "saveNote", "craftHome", "errBox"].map($).concat(Array.prototype.slice.call(document.querySelectorAll(".dlg.open, .open > .dlg, .overlay.open")))
+      return ["hudLeft", "prompt", "toast", "saveNote", "craftHome", "errBox", "claudeNote"].map($).concat(Array.prototype.slice.call(document.querySelectorAll(".dlg.open, .open > .dlg, .overlay.open")))
         .filter(function (el) { return el && el.offsetParent !== null || el && el.getClientRects().length && global.getComputedStyle(el).visibility !== "hidden" && Number(global.getComputedStyle(el).opacity) > 0; })
         .map(function (el) { return el.innerText.replace(/\s*\n\s*/g, " | ").trim(); })
         .filter(function (text, i, all) { return text && all.indexOf(text) === i; }).join("\n").slice(0, 4000);
@@ -238,7 +238,7 @@
       if (held) throw new Error("Keys are already being held.");
       var codes = (Array.isArray(input.actions) ? input.actions : []).map(codeOf), from = place(), x = S.px, z = S.pz;
       if (!codes.length) throw new Error("Name at least one action.");
-      show(phrase("claude.playing"));
+      show(phrase("claude.playing", { who: link.who }));
       var ended = await new Promise(function (resolve) {
         held = { codes: codes, done: resolve };
         codes.forEach(function (code) { key("keydown", code); });
@@ -269,7 +269,7 @@
       if (!isFinite(to.x) || !isFinite(to.z)) throw new Error("Give x and z, or the name of a place.");
       var y = Number(input.y), deep = input.y != null && places.caveAt(to.x, to.z, y);
       if (input.y != null && !deep) throw new Error("There is no open cave at this height. Without y the ground counts.");
-      if (!teleportTo(to, to.name ? phrase("claude.jumpTo", { name: to.name }) : phrase("claude.jump"))) throw new Error("Not possible now (asleep, or outside of the map).");
+      if (!teleportTo(to, to.name ? phrase("claude.jumpTo", { who: link.who, name: to.name }) : phrase("claude.jump", { who: link.who }))) throw new Error("Not possible now (asleep, or outside of the map).");
       if (deep) { S.py = places.floorAt(to.x, to.z, y); saveGame("action"); }
       places.refresh();
       return { place: place(), name: to.name };
@@ -295,14 +295,14 @@
     }
     function edit(input) {
       mustPlay();
-      var out = worldEdits.change(input.changes, input.why);
+      var out = worldEdits.change(input.changes, input.why, link.who);
       skipNext = true;
       return settled().then(function () { return out; });
     }
     function undo(input) {
       mustPlay();
       if (input.list) return { backups: worldEdits.listed() };
-      var out = worldEdits.undo(input.backup, input.anyway === true);
+      var out = worldEdits.undo(input.backup, input.anyway === true, link.who);
       skipNext = true;
       return settled().then(function () { return out; });
     }
@@ -328,7 +328,7 @@
     function show(text) {
       var plate = $("claudeNote");
       plate.hidden = !link.connected;
-      plate.textContent = text || phrase("claude.here");
+      plate.textContent = text || phrase("claude.here", { who: link.who });
     }
     var TOOLS = {
       game_state: state, game_screenshot: screenshot, game_around: around, game_point: point, game_performance: measure,

@@ -190,7 +190,9 @@ function written(name) {
 module.exports = { withFar, withSimpler, written, place, CROWNS, SHAPES };
 if (require.main === module) {
   const { names, MODELS: models, SCENES: scenes } = require("./pack.js"), asked = process.argv.slice(2);
-  for (const name of asked.length ? asked : [...names(models), ...names(scenes).map((/** @type {string} */ scene) => "scenes/" + scene)]) {
+  /* Crowns, shrub and frond also go by their bare name: tree-crown is nature/tree-crown. */
+  const wanted = asked.map((/** @type {string} */ name) => name.includes("/") ? name : "nature/" + name);
+  for (const name of asked.length ? wanted : [...names(models), ...names(scenes).map((/** @type {string} */ scene) => "scenes/" + scene)]) {
     const file = written(name);
     if (!file) { if (asked.length) throw new Error(`${name} has no line in the tables of tools/models/far.js`); continue; }
     fs.writeFileSync(place(name), file);
