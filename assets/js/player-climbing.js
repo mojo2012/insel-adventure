@@ -283,7 +283,7 @@
       });
     }
     /** The trunk of a standing tree as something to climb, or null. */
-    var trunkOf = { tree: null, trunk: null };
+    var /** @type {any} */ trunkOf = { tree: null, trunk: null };
     function treeClimbSpot(tree) {
       if (climb || S.swimming || S.diving || !S.grounded || S.resting || tree.felled) return null;
       if (trunkOf.tree !== tree || !trunkOf.trunk) trunkOf = { tree: tree, trunk: trunkShapeOf(tree) };

@@ -22,8 +22,9 @@
   class RiverSurface {
     /** world: ground(x, z), lakes [{ x, z, r, level }]; rivers: [{ path [{ x, z, bed }], dry, halfAt(point) }] */
     constructor(rivers, world) {
+      /** @type {Map<any, any>} */ this.grid;
       this.world = world;
-      this.natural = rivers.filter(function (r) { return !r.dry && r.path.length > 1; }).map(function (r) { return this.trace(r); }, this);
+      this.natural = rivers.filter(function (r) { return !r.dry && r.path.length > 1; }).map((r) => { return this.trace(r); });
       this.first = this.index(this.natural);
       this.show(null);
     }

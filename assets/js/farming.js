@@ -22,7 +22,11 @@
   class Farm {
     /** wild: [{ x, z }] clumps of wild grain; their order must not change.
         version counts every change, changes only those of the tilled ground. */
-    constructor(wild) { this.wild = wild || []; this.reset(); }
+    constructor(wild) {
+      /** @type {Map<any, any>} */ this.cells;
+      /** @type {Map<any, any>} */ this.wildCut;
+      this.wild = wild || []; this.reset();
+    }
     reset() { this.cells = new Map(); this.wildCut = new Map(); this.version = (this.version || 0) + 1; this.changes = (this.changes || 0) + 1; }
     /** Middle of the cell a point lies in, with the cell itself if tilled. */
     spotAt(x, z) {
@@ -48,7 +52,7 @@
     wildStands(index, now) { return !this.wildCut.has(index) || now - this.wildCut.get(index) >= Farm.WILD_HOURS; }
     /** What is ripe within the radius: { cells, wild (indices), x, z of the nearest } or null. */
     ripeNear(x, z, radius, now) {
-      var self = this, best = 1e9, out = { cells: [], wild: [], x: x, z: z }, reach = Math.ceil(radius / Farm.CELL);
+      var self = this, best = 1e9, out = { cells: /** @type {any[]} */ ([]), wild: /** @type {any[]} */ ([]), x: x, z: z }, reach = Math.ceil(radius / Farm.CELL);
       function near(o) {
         var d = Math.hypot(o.x - x, o.z - z);
         if (d > radius) return false;
@@ -68,7 +72,7 @@
     /** Cuts what ripeNear() found; returns the grain it gives. */
     harvest(found, now) {
       found.cells.forEach(function (cell) { cell.sown = null; cell.tilled = now; });
-      found.wild.forEach(function (index) { this.wildCut.set(index, now); }, this);
+      found.wild.forEach((index) => { this.wildCut.set(index, now); });
       this.version++;
       return found.cells.length * Farm.YIELD + found.wild.length * Farm.WILD_YIELD;
     }
@@ -83,16 +87,16 @@
     }
     /** Makes room, for example for a building. */
     clear(x, z, radius) {
-      this.cells.forEach(function (cell, key) {
+      this.cells.forEach((cell, key) => {
         if (Math.hypot(cell.x - x, cell.z - z) < radius + Farm.CELL * 0.5) { this.cells.delete(key); this.version++; this.changes++; }
-      }, this);
+      });
     }
     /** Fallow cells turn into meadow again. */
     prune(now) {
-      this.cells.forEach(function (cell, key) {
+      this.cells.forEach((cell, key) => {
         if (cell.sown == null && now - cell.tilled > Farm.FALLOW_HOURS) { this.cells.delete(key); this.version++; this.changes++; }
-      }, this);
-      this.wildCut.forEach(function (at, index) { if (now - at >= Farm.WILD_HOURS) this.wildCut.delete(index); }, this);
+      });
+      this.wildCut.forEach((at, index) => { if (now - at >= Farm.WILD_HOURS) this.wildCut.delete(index); });
     }
     serialize() {
       function r(v) { return v == null ? null : Math.round(v * 10) / 10; }
@@ -104,14 +108,14 @@
     restore(data, now) {
       this.reset();
       function time(v) { return Number.isFinite(v) && v <= now + 1; }
-      (data && Array.isArray(data.cells) ? data.cells : []).slice(0, Farm.MOST).forEach(function (e) {
+      (data && Array.isArray(data.cells) ? data.cells : []).slice(0, Farm.MOST).forEach((e) => {
         if (!Array.isArray(e) || !Number.isInteger(e[0]) || !Number.isInteger(e[1]) || !time(e[2]) || e[3] != null && !time(e[3])) return;
         this.till((e[0] + 0.5) * Farm.CELL, (e[1] + 0.5) * Farm.CELL, e[2]);
         if (e[3] != null) this.sow(this.cells.get(e[0] + "," + e[1]), e[3]);
-      }, this);
-      (data && Array.isArray(data.wild) ? data.wild : []).forEach(function (e) {
+      });
+      (data && Array.isArray(data.wild) ? data.wild : []).forEach((e) => {
         if (Array.isArray(e) && this.wild[e[0]] && time(e[1])) this.wildCut.set(e[0], e[1]);
-      }, this);
+      });
       this.prune(now);
     }
   }

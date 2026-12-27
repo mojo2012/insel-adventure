@@ -6,6 +6,6 @@ const path = require("node:path");
 const { phrase } = require("../assets/js/texts.js");
 
 exports.html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8")
-  .replace(/ data-text-(title|placeholder|label)="([^"]+)"/g, (all, name, key) => ` ${name === "label" ? "aria-label" : name}="${phrase(key)}"`)
-  .replace(/ data-text="([^"]+)">/g, (all, key) => ">" + phrase(key).replace(/\[([^\]|]+)(?:\|(\w+))?\]/g,
-    (cap, label, binding) => `<span class="key"${binding ? ` data-bind="${binding}"` : ""}>${label}</span>`));
+  .replace(/ data-text-(title|placeholder|label)="([^"]+)"/g, (_all, name, key) => ` ${name === "label" ? "aria-label" : name}="${phrase(key)}"`)
+  .replace(/ data-text="([^"]+)">/g, (_all, key) => ">" + phrase(key).replace(/\[([^\]|]+)(?:\|(\w+))?\]/g,
+    (_cap, label, binding) => `<span class="key"${binding ? ` data-bind="${binding}"` : ""}>${label}</span>`));

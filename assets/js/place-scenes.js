@@ -95,7 +95,7 @@
       (this.heaps[surface] = this.heaps[surface] || new Heap()).add(mesh, [c.r / base.r, c.g / base.g, c.b / base.b], world);
     }
     finish() {
-      Object.keys(this.heaps).forEach(function (surface) { this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface])); }, this);
+      Object.keys(this.heaps).forEach((surface) => { this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface])); });
       return { group: this.group, obstacles: this.obstacles, solids: this.solids, signs: this.signs };
     }
   }

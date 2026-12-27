@@ -37,7 +37,7 @@ test("colonies grow in slow rivers only, always in the same place, leaves afloat
   assert.equal(colonies(river(0.001, 0.1)).length, 0);
   assert.deepEqual(Pond.colony(world, found[0].cx, found[0].cz), found[0].c);
   found.forEach(({ c }) => c.pads.forEach((p) => {
-    assert.ok(world.depthAt(p.x, p.z) >= 0.22);
+    assert.ok(world.depthAt(p.x) >= 0.22);
     assert.ok(Math.abs(p.y - 5) < 0.01);
   }));
   assert.ok(found.some(({ c }) => c.pads.some((p) => p.flower)));

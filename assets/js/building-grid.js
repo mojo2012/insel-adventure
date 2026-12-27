@@ -240,7 +240,7 @@
         var cells = cellsOf(p.a, i, k), inside = this.cover(cells[0][0], cells[0][1], 0), other = this.cover(cells[1][0], cells[1][1], 0);
         if (l !== 0 || !inside === !other) return "notOutside";
         if (p.d !== this.stepsDir(p.a, i, k)) return "notOutside";
-        var shape = this.stepsShape(p, world.ground);
+        var /** @type {any} */ shape = this.stepsShape(p, world.ground);
         if (shape.drop > MAX_DROP) return "drop";
         if (world.water(shape.x, shape.z) - shape.ground > 1.2) return "deep";
         return world.blocked(shape.x, shape.z, shape.ground, 1.0) || null;
@@ -288,7 +288,7 @@
     }
     /** Steps reach as far out as the ground is low. */
     stepsShape(p, ground) {
-      var at = this.place(p), d = DIRS[p.d], length = 0.8, foot, h, drop;
+      var at = this.place(p), d = DIRS[p.d], length = 0.8, /** @type {any} */ foot, h, drop;
       for (var n = 0; n < 6; n++) {
         foot = this.toWorld(at.x - d[0] * length, at.z - d[1] * length);
         h = ground(foot.x, foot.z);
@@ -379,7 +379,7 @@
         base.add(p);
       });
       var held = base.supported();
-      base.pieces.forEach(function (p, key) { if (!held.has(key)) base.pieces.delete(key); });
+      base.pieces.forEach(function (_p, key) { if (!held.has(key)) base.pieces.delete(key); });
       return base.pieces.size ? base : null;
     }
   }

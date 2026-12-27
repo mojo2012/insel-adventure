@@ -152,7 +152,7 @@
       });
     }
 
-    function update(dt, t, player) {
+    function update(_dt, _t, player) {
       var anyExpired = false;
       Object.keys(collected).forEach(function (id) {
         if (collected[id] <= nowHours) {

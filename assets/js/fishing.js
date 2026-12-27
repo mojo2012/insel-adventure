@@ -106,7 +106,7 @@
       return out.set(S.px + Math.sin(S.face), S.py + 1.6, S.pz + Math.cos(S.face));
     }
     function startCast() {
-      var spot = castSpot();
+      var /** @type {any} */ spot = castSpot();
       if (!spot) {
         toast(phrase("fishing.cantFishStandBank"));
         sfx.denied();

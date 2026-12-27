@@ -12,7 +12,7 @@ test("on open ground the menu looks from the south, far away", () => {
 });
 
 test("below a mountain in the south the camera never stands in the ground", () => {
-  const top = (x, z) => Math.max(0, z) * 1.2, at = { x: 0, y: 0, z: 0 };
+  const top = (_x, z) => Math.max(0, z) * 1.2, at = { x: 0, y: 0, z: 0 };
   const view = MenuView.choose(at, { ...open, top });
   assert.ok(view.z < 0.5, "looks from another side");
   for (let s = -1; s <= 1; s += 0.1) {
@@ -25,5 +25,5 @@ test("in a narrow pit and behind rocks there is still a view", () => {
   const pit = (x, z) => (Math.hypot(x, z) < 14 ? 0 : 60), at = { x: 0, y: 0, z: 0 };
   assert.ok(MenuView.choose(at, { ...open, top: pit }).dist < 14);
   assert.ok(MenuView.choose(at, { top: () => 0, free: () => false, crowded: () => true }));
-  assert.ok(MenuView.choose(at, { ...open, free: (a, b) => b.x > 20 }).x > 0.5, "goes where no rock is in the way");
+  assert.ok(MenuView.choose(at, { ...open, free: (_a, b) => b.x > 20 }).x > 0.5, "goes where no rock is in the way");
 });

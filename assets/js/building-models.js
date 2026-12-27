@@ -128,7 +128,7 @@
       });
     }
     /* Boards and rafters below. */
-    if (tier) for (n = 0; n < 6; n++) row(mix(from * 0.9, 1, n / 6), mix(from * 0.9, 1, (n + 1.02) / 6), 0.02, 0.02, function (a0, a1, w, p) {
+    if (tier) for (n = 0; n < 6; n++) row(mix(from * 0.9, 1, n / 6), mix(from * 0.9, 1, (n + 1.02) / 6), 0.02, 0.02, function (a0, a1, _w, p) {
       var v = kit.r() * 4;
       quadUp(kit.of("wood"), [p(a0), p(x1), p(x1, 1), p(a1, 1)], [[a0 / 2, v], [x1 / 2, v], [x1 / 2, v + 0.5], [a1 / 2, v + 0.5]], tone(WOODS[1], 0.62 + kit.r() * 0.2), true);
     });
@@ -138,7 +138,7 @@
       line(x, from * 0.8, end);
     }
     function line(x, s0, s1) { if (tier === 0) log(kit, at(x, s0, -0.05), at(x, s1, -0.05), 0.05, 0.85); else board(kit, at(x, s0, -0.05), at(x, s1, -0.05), 0.09, 0.12, tier, 0.8); }
-    if (tier === 0) for (n = 0; n < 4; n++) row((n + 0.3) / 4, (n + 0.3) / 4, 0.02, 0.02, function (a0, a1, w, p) { log(kit, p(a0), p(x1), 0.03, 0.85); });
+    if (tier === 0) for (n = 0; n < 4; n++) row((n + 0.3) / 4, (n + 0.3) / 4, 0.02, 0.02, function (a0, _a1, _w, p) { log(kit, p(a0), p(x1), 0.03, 0.85); });
   }
   function roofCell(kit, tier, corner, low, left, right) {
     var hang = 0.14, side = 0.24;
@@ -190,7 +190,7 @@
         if (b.pos.length) out[name] = { pos: b.pos, nor: b.nor, uv: b.uv, col: b.col };
       });
       Object.keys(kit.stoneParts).forEach(function (name) {
-        var s = kit.stoneParts[name], o = { pos: [], nor: [], uv: [], col: [] };
+        var s = kit.stoneParts[name], /** @type {any} */ o = { pos: [], nor: [], uv: [], col: [] };
         s.idx.forEach(function (i) {
           for (var n = 0; n < 3; n++) { o.pos.push(s.pos[i * 3 + n]); o.nor.push(s.nor[i * 3 + n]); o.col.push(s.col[i * 3 + n]); }
           o.uv.push(s.uv[i * 2], s.uv[i * 2 + 1]);

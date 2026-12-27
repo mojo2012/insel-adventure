@@ -22,7 +22,8 @@ test("shaking drops a diminishing few and never all of them", () => {
   for (const count of [10, 13, 16, 19, 20]) {
     for (const roll of [0, 0.25, 0.5, 0.75, 0.999]) {
       const crop = new AppleCrop();
-      let now = 100, shakes = 0, lastDrop = Infinity;
+      const now = 100;
+      let shakes = 0, lastDrop = Infinity;
       while (crop.left(7, count, now) > AppleCrop.reserve(count)) {
         const fell = crop.shake(7, count, now, roll);
         assert.ok(fell.length >= 1 && fell.length <= 4,

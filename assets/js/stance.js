@@ -22,7 +22,10 @@
   var TIME = [0.40, 0.90];
 
   class Stance {
-    constructor() { this.reset(); }
+    constructor() {
+      /** @type {number} */ this.want;
+      this.reset();
+    }
     reset() { this.want = 0; this.low = 0; }
     /** Wanted stance: 0 upright, 1 crouched, 2 lying. */
     set(want) { this.want = Math.max(0, Math.min(2, want)); }

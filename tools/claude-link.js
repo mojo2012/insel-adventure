@@ -110,7 +110,7 @@ class GameLine {
   constructor() {
     this.key = crypto.randomBytes(24).toString("hex");
     this.socket = null; this.asked = new Map(); this.count = 0; this.waiting = [];
-    this.server = http.createServer((request, response) => { response.writeHead(404); response.end(); });
+    this.server = http.createServer((_request, response) => { response.writeHead(404); response.end(); });
     this.server.on("upgrade", (request, socket) => this.enter(request, socket));
     this.ready = new Promise((done, fail) => { this.server.on("error", fail); this.server.listen(0, "127.0.0.1", done); }).then(() => this.claim());
     this.ready.catch(() => {});
@@ -203,7 +203,7 @@ async function call(line, name, input) {
   }
   const content = [];
   if (result && result.image) {
-    const [, type, data] = /^data:([\w/]+);base64,(.*)$/s.exec(result.image);
+    const [, type, data] = /** @type {RegExpExecArray} */ (/^data:([\w/]+);base64,(.*)$/s.exec(result.image));
     content.push({ type: "image", mimeType: type, data });
     delete result.image;
   }
@@ -220,7 +220,7 @@ async function answer(line, request) {
   else if (request.method === "tools/list") reply.result = { tools: TOOLS };
   else if (request.method === "tools/call") {
     try { reply.result = await call(line, asked.name, asked.arguments || {}); }
-    catch (error) { reply.result = { isError: true, content: [{ type: "text", text: error.message }] }; }
+    catch (/** @type {any} */ error) { reply.result = { isError: true, content: [{ type: "text", text: error.message }] }; }
   } else reply.error = { code: -32601, message: "Unknown method" };
   return reply;
 }
@@ -232,7 +232,7 @@ function main() {
   process.stdin.setEncoding("utf8");
   process.stdin.on("data", (chunk) => {
     const lines = (rest + chunk).split("\n");
-    rest = lines.pop();
+    rest = lines.pop() || "";
     lines.filter((l) => l.trim()).forEach((l) => {
       let request;
       try { request = JSON.parse(l); } catch (e) { return; }

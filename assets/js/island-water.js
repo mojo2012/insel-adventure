@@ -16,7 +16,7 @@
     /** Soft white dot for smoke and glow; alpha is its opacity at a fraction of the radius. */
     function glowTexture(at, alpha) {
       var cv = document.createElement("canvas"); cv.width = cv.height = 64;
-      var ctx = cv.getContext("2d"), grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
       grad.addColorStop(0, "rgba(255,255,255,1)");
       grad.addColorStop(at, "rgba(255,255,255," + alpha + ")");
       grad.addColorStop(1, "rgba(255,255,255,0)");

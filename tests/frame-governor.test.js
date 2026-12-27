@@ -33,7 +33,7 @@ test("going back up becomes rarer when it was too early", () => {
   assert.ok(r.asked.length < 16, "changes " + r.asked.length);
 });
 test("where pixels do not matter they are given back and the scenery gets simpler", () => {
-  const g = new FrameGovernor(), r = run(g, 40, (s, level) => (level ? 1 / 60 : 0.028));
+  const g = new FrameGovernor(), r = run(g, 40, (_s, level) => (level ? 1 / 60 : 0.028));
   assert.deepStrictEqual([r.level, g.scale], [1, 1]);
 });
 test("a screen with 30 frames per second keeps the good picture", () => {
@@ -51,7 +51,7 @@ test("exactly 30 frames because of the refresh: goes down until it runs at 60", 
   }
 });
 test("scenery that is too much at 30 frames gets simpler and stays so", () => {
-  const g = new FrameGovernor(), r = run(g, 120, (s, level) => shown(level ? 0.012 : 0.024));
+  const g = new FrameGovernor(), r = run(g, 120, (_s, level) => shown(level ? 0.012 : 0.024));
   assert.strictEqual(r.level, 1);
   assert.ok(!r.asked.includes("restore"));
 });

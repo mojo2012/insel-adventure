@@ -52,13 +52,13 @@ test("only the game on this computer gets in, and only with the key", async (t) 
     const all = Buffer.concat([masked(reply.slice(0, 90), 1, false), masked(reply.slice(90), 0, true)]);
     for (let i = 0; i < all.length; i += 7001) socket.write(all.subarray(i, i + 7001));
   });
-  const shot = await answer(line, { id: 1, method: "tools/call", params: { name: "game_screenshot", arguments: { width: 300 } } });
+  const /** @type {any} */ shot = await answer(line, { id: 1, method: "tools/call", params: { name: "game_screenshot", arguments: { width: 300 } } });
   assert.deepEqual(asked[0].input, { width: 300 });
   assert.equal(shot.result.content[0].data.length, 200000);
   assert.equal(shot.result.content[1].text, '{"hour":7}');
-  const no = await answer(line, { id: 2, method: "tools/call", params: { name: "game_look", arguments: {} } });
+  const /** @type {any} */ no = await answer(line, { id: 2, method: "tools/call", params: { name: "game_look", arguments: {} } });
   assert.deepEqual([no.result.isError, no.result.content[0].text], [true, "not now"]);
-  const odd = await answer(line, { id: 3, method: "tools/call", params: { name: "delete_everything" } });
+  const /** @type {any} */ odd = await answer(line, { id: 3, method: "tools/call", params: { name: "delete_everything" } });
   assert.equal(odd.result.isError, true);
   assert.equal(asked.length, 2);
   /* A second window takes the place of the first, which is told so. */
@@ -72,7 +72,7 @@ test("only the game on this computer gets in, and only with the key", async (t) 
 test("the address lies in a file only the owner reads, and goes away again", async () => {
   const line = new GameLine();
   await line.ready;
-  const [, address] = /^InselAdventure\.ClaudeLink\.found\((\{.*\})\);\n$/.exec(fs.readFileSync(file, "utf8"));
+  const [, address] = /** @type {RegExpExecArray} */ (/^InselAdventure\.ClaudeLink\.found\((\{.*\})\);\n$/.exec(fs.readFileSync(file, "utf8")));
   assert.deepEqual(JSON.parse(address), { port: line.port, key: line.key });
   if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o77, 0);
   line.release();
@@ -95,11 +95,11 @@ test("pages of this computer are told from others", () => {
 });
 
 test("the server introduces itself and the game knows every tool", async () => {
-  const hello = await answer(null, { id: 0, method: "initialize", params: { protocolVersion: "2025-03-26" } });
+  const /** @type {any} */ hello = await answer(null, { id: 0, method: "initialize", params: { protocolVersion: "2025-03-26" } });
   assert.equal(hello.result.protocolVersion, "2025-03-26");
   assert.equal(await answer(null, { method: "notifications/initialized" }), undefined);
-  assert.equal((await answer(null, { id: 1, method: "nonsense" })).error.code, -32601);
-  const { tools } = (await answer(null, { id: 2, method: "tools/list" })).result, source = fs.readFileSync(path.join(__dirname, "../assets/js/claude-tools.js"), "utf8");
+  assert.equal((await answer(null, { id: 1, method: "nonsense" }))?.error.code, -32601);
+  const { tools } = /** @type {any} */ (await answer(null, { id: 2, method: "tools/list" })).result, source = fs.readFileSync(path.join(__dirname, "../assets/js/claude-tools.js"), "utf8");
   assert.equal(tools, TOOLS);
   for (const { name, inputSchema } of tools) {
     assert.match(source, new RegExp("\\b" + name + ": \\w"), name);

@@ -84,7 +84,7 @@
     /* What the hands can hold on to (ledge-pull.js): rock, stones, trunks, walls and decks. */
     var ledgeWorld = {
       floorAt: function (x, z, cap) {
-        var /** @type {number} */ best = null;
+        var /** @type {number | null} */ best = null;
         [raisedFloorAt(x, z, cap - 0.6), stoneFloorAt(x, z, cap - 0.4), places.floorAt(x, z, cap - 0.4)].forEach(function (h) {
           if (h !== null && h <= cap && (best === null || h > best)) best = h;
         });

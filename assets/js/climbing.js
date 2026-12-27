@@ -140,7 +140,12 @@
 
   /** Rock face of the terrain itself. world: { ground(x, z), slopeVector(x, z) }. */
   class SlopeSurface {
-    constructor(world, x, z) { this.world = world; this.x = x; this.z = z; this.uphill(); }
+    constructor(world, x, z) {
+      /** @type {number} */ this.ux;
+      /** @type {number} */ this.uz;
+      /** @type {number} */ this.slope;
+      this.world = world; this.x = x; this.z = z; this.uphill();
+    }
     /** Direction of the steepest climb, kept where the ground is level. */
     uphill() {
       /* Over a few metres, so that one odd triangle does not turn the climber. */

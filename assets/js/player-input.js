@@ -372,7 +372,7 @@
     function pollGamepad(dt) {
       padVec.x = 0; padVec.y = 0;
       if (!navigator.getGamepads || S.mode !== "playing") { holdRelease("pad"); holdRelease("collectPad"); return; }
-      var pad = null, pads = navigator.getGamepads();
+      var pad = null, /** @type {any} */ pads = navigator.getGamepads();
       for (var i = 0; i < pads.length; i++) if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
       if (!pad) { holdRelease("pad"); holdRelease("collectPad"); return; }
       function axis(n) {
@@ -535,7 +535,7 @@
     $("btnLow").addEventListener("click", function () { initAudio(); if (stance.want === 2) getUp(); else lowerStance(stance.want + 1); });
     $("btnRest").addEventListener("click", function () { initAudio(); toggleRest(); });
     $("btnPitClose").addEventListener("click", function () { closeChoiceMenu(); });
-    $("pitOverlay").addEventListener("click", function (e) {
+    $("pitOverlay").addEventListener("click", /** @this {any} */ function (e) {
       if (e.target === this) closeChoiceMenu();
     });
     $("btnBuildDo").addEventListener("click", function () { initAudio(); runBuildEntry(); });
@@ -569,7 +569,7 @@
       $("mapPlace").blur();   // the keys belong to the game again
       teleportTo(place, phrase("playerInput.placeText", { placeText: InselAdventure.MapRules.placeText(place) }));
     });
-    $("mapPlace").addEventListener("keydown", function (e) { if (e.key === "Escape") this.blur(); });
+    $("mapPlace").addEventListener("keydown", /** @this {any} */ function (e) { if (e.key === "Escape") this.blur(); });
     $("btnWaypointClear").addEventListener("click", function (e) {
       e.stopPropagation();
       setWaypoint(null);

@@ -114,13 +114,13 @@
       this.segments = [];
       this.grid = {};
       this.result = { dist: 1e9, bed: 0, valley: 60, prog: 0, ford: 0, dry: false, width: 1, grad: 0, river: null };
-      this.rivers = WORLD.rivers.map(function (authored) {
+      this.rivers = WORLD.rivers.map((authored) => {
         return this.scaleRiver(authored);
-      }, this);
+      });
       /* A tributary mouth is an anchor on its main river, like a ford:
          the main river's meanders dip to zero there so the join stays
          a join instead of the main channel wandering away from it. */
-      this.rivers.forEach(function (river) {
+      this.rivers.forEach((river) => {
         if (!river.joins) return;
         var /** @type {any} */ main = null;
         this.rivers.forEach(function (other) {
@@ -136,7 +136,7 @@
           });
           if (atFord) river.fords.push([mouth[0], mouth[1]]);
         }
-      }, this);
+      });
       this.rivers.forEach(this.buildPath, this);
     }
 
@@ -159,9 +159,9 @@
         width: authored.width || 1,
         meander: authored.meander || 40,
         valley: Math.max(38, authored.valley * scale),
-        pts: authored.pts.map(function (p) {
+        pts: authored.pts.map((p) => {
           return place(p).concat(this.scaleBedHeight(p[2]));
-        }, this),
+        }),
         fords: fords,
         /* Points the meander envelope must pass through: fords first,
            tributary mouths are added by the constructor. */
@@ -243,7 +243,7 @@
       var mouthTaper = Math.min(170 * Math.pow(scale, 0.7), total * 0.22);
       var anchorWidth = 88 * Math.pow(scale, 0.7);
       /* Gradient confinement, smoothed so the envelope has no kinks. */
-      var confine = raw.map(function (p, idx) {
+      var confine = raw.map(function (_p, idx) {
         var lo = idx, hi = idx;
         while (lo > 0 && arc[idx] - arc[lo] < 45) lo--;
         while (hi < raw.length - 1 && arc[hi] - arc[idx] < 45) hi++;
@@ -252,7 +252,7 @@
         return clamp(1.12 - grad * 4.2, 0.42, 1.12);
       });
       for (var pass = 0; pass < 2; pass++) {
-        confine = confine.map(function (v, idx) {
+        confine = confine.map(function (_v, idx) {
           var sum = 0, count = 0;
           for (var o = -4; o <= 4; o++) {
             if (confine[idx + o] != null) { sum += confine[idx + o]; count++; }
@@ -361,12 +361,12 @@
     info(x, z) {
       var cell = this.grid[gridKey(x, z)];
       if (!cell) return null;
-      var best = null, bestT = 0, bestDistance2 = 1e18;
+      var best = null, bestT = 0, bestDistance2 = 1e18, length2 = 1;
       for (var i = 0; i < cell.length; i++) {
         var segment = this.segments[cell[i]];
         var abx = segment.b.x - segment.a.x;
         var abz = segment.b.z - segment.a.z;
-        var length2 = abx * abx + abz * abz || 1;
+        length2 = abx * abx + abz * abz || 1;
         var t = clamp(((x - segment.a.x) * abx + (z - segment.a.z) * abz) / length2, 0, 1);
         var dx = x - (segment.a.x + abx * t);
         var dz = z - (segment.a.z + abz * t);
@@ -387,6 +387,8 @@
       result.prog = lerp(best.a.prog, best.b.prog, bestT);
       result.dry = !!best.river.dry;
       result.width = best.river.width || 1;
+      /* length2 is that of the last segment looked at, not of the best one. The river beds are
+         built with it, so correcting it moves the ground under old saves. */
       result.grad = Math.abs(best.a.bed - best.b.bed) / Math.sqrt(length2);
       result.river = best.river;
       result.ford = 0;
@@ -409,6 +411,12 @@
   /** Complete island height/biome model for one GameConfig. */
   class TerrainModel {
     constructor(config) {
+      /** @type {Float32Array} */ this.coastTable;
+      /** @type {{ heights: Float32Array, n: number, step: number, half: number }} */ this.relief;
+      /** @type {Float32Array} */ this.heights;
+      /** @type {Record<string, any>} */ this.trailGrid;
+      /** @type {any[]} */ this.trailSegments;
+      /** @type {number} */ this.terrainStep;
       this.config = config;
       this.noise = new NoiseField();
       /* What lies on top of it, once it is there (river-scenery.js). */
@@ -502,10 +510,10 @@
     buildCoastline() {
       var steps = 4096, noise = this.noise, table = new Float32Array(steps + 1);
       var calm = WORLD.calm.slice();
-      this.rivers.forEach(function (river) {
+      this.rivers.forEach((river) => {
         var mouth = river.pts[river.pts.length - 1];
         if (!river.dry && Math.hypot(mouth[0], mouth[1]) > 0.9 * this.config.coastRadius * outlineAt(Math.atan2(mouth[1], mouth[0]))) calm.push(Math.atan2(mouth[1], mouth[0]));
-      }, this);
+      });
       for (var i = 0; i <= steps; i++) {
         var theta = (i / steps) * 2 * Math.PI - Math.PI, c = Math.cos(theta), s = Math.sin(theta), free = 1;
         calm.forEach(function (angle) {
@@ -807,13 +815,13 @@
     /** Even ground for the stone circle, the giant tree and the ruins. */
     levelLandmarks() {
       this.sites = [];
-      this.sites = this.landmarks.filter(function (place, index) { return WORLD.sights[index].level; }).map(function (place) {
+      this.sites = this.landmarks.filter(function (_place, index) { return WORLD.sights[index].level; }).map((place) => {
         var sum = 0;
         for (var i = 0; i < 12; i++) {
           sum += this.carvedHeightAt(place.x + Math.cos(i * 0.5236) * 14, place.z + Math.sin(i * 0.5236) * 14);
         }
         return { x: place.x, z: place.z, h: sum / 12 };
-      }, this);
+      });
     }
 
     /**
@@ -896,7 +904,7 @@
       this.trailSegments = [];
       this.trailGrid = {};
       var sampleStep = 20;
-      this.trails.forEach(function (trail) {
+      this.trails.forEach((trail) => {
         var points = [];
         for (var i = 0; i < trail.length - 1; i++) {
           var a = trail[i], b = trail[i + 1];
@@ -912,7 +920,7 @@
         // Smooth, then limit grade in both directions. Two passes keep the
         // profile close to the landscape while removing cliff steps.
         for (var pass = 0; pass < 2; pass++) {
-          var smoothed = points.map(function (point, index) {
+          var smoothed = points.map(function (_point, index) {
             var sum = 0, count = 0;
             for (var o = -2; o <= 2; o++) {
               var other = points[index + o];
@@ -949,7 +957,7 @@
           var pad = 64;
           addToGrid(this.trailGrid, segmentIndex, segment.ax, segment.az, segment.bx, segment.bz, pad);
         }
-      }, this);
+      });
     }
 
     /** Nearest trail point: distance plus smoothed profile height. */
@@ -1079,10 +1087,10 @@
         sea[i] = 1;
         for (var k = 0; k < hole.length; k++) beside.forEach(function (d) { var to = hole[k] + d; if (h[to] < 0 && !sea[to]) { sea[to] = 1; hole.push(to); } });
         if (hole.length > 30) continue;
-        hole.forEach(function (at) {
+        hole.forEach((at) => {
           var near = this.riverInfo(at % row * step - half, Math.floor(at / row) * step - half);
           raise(at, near && !near.dry && near.dist < this.riverChannelHalfWidth(near) ? 0.06 : 0.25);
-        }, this);
+        });
       }
       return Array.from(changed);
     }

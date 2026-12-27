@@ -114,7 +114,7 @@
       image.src = full;
       await image.decode();
       to.width = width; to.height = Math.max(1, Math.round(width * from.height / from.width));
-      to.getContext("2d").drawImage(image, 0, 0, to.width, to.height);
+      /** @type {CanvasRenderingContext2D} */ (to.getContext("2d")).drawImage(image, 0, 0, to.width, to.height);
       return to.toDataURL("image/jpeg", 0.85);
     }
     function around(input) {

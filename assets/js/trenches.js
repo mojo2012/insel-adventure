@@ -25,6 +25,10 @@
   class Trenches {
     /** land: { heights, segments, size, water(x, z): natural level where water stands, else null } */
     constructor(land) {
+      /** @type {Set<any>} */ this.open;
+      /** @type {number} */ this.mine;
+      /** @type {Map<any, any>} */ this.cells;
+      /** @type {any[]} */ this.dug;
       this.land = land;
       this.step = land.size / land.segments;
       this.fine = this.step / N;

@@ -27,7 +27,7 @@
 
   /** The rising lava: cells in the order they are reached, up to where it finds a way out. */
   function fill(ground, volcano) {
-    var low = null, i, k, x, z, y, reach = volcano.crater * 0.8;
+    var /** @type {any} */ low = null, i, k, x, z, y, reach = volcano.crater * 0.8;
     for (x = -reach; x <= reach; x += CELL) for (z = -reach; z <= reach; z += CELL) {
       if (Math.hypot(x, z) > reach) continue;
       y = ground(volcano.x + x, volcano.z + z);
@@ -65,7 +65,7 @@
    * [{ x, z }] every STEP metres, smooth.
    */
   function run(ground, start, length, middle) {
-    var W = 5, seen = new Set(["0,0"]), open = [{ i: 0, k: 0, y: ground(start.x, start.z), gone: 0 }], cell, guard = 0;
+    var W = 5, seen = new Set(["0,0"]), open = [{ i: 0, k: 0, y: ground(start.x, start.z), gone: 0 }], /** @type {any} */ cell, guard = 0;
     while (open.length && guard++ < 30000) {
       cell = open.pop();
       if (cell.gone >= length || cell.y < -2.5) break;
@@ -83,7 +83,7 @@
       var dx = start.x - middle.x, dz = start.z - middle.z, l = Math.hypot(dx, dz);
       for (var back = W; back <= 15; back += W) rough.unshift({ x: start.x - dx / l * back, z: start.z - dz / l * back });
     }
-    for (var round = 0; round < 3; round++) rough = rough.map(function (p, n) {
+    for (var round = 0; round < 3; round++) rough = rough.map(function (_p, n) {
       var reach = Math.min(2, n, rough.length - 1 - n), sx = 0, sz = 0;
       for (var m = -reach; m <= reach; m++) { sx += rough[n + m].x; sz += rough[n + m].z; }
       return { x: sx / (2 * reach + 1), z: sz / (2 * reach + 1) };
@@ -103,7 +103,7 @@
       this.level = level; this.spill = full.spill; this.low = full.low;
       /* Only what hangs together with the deepest point, not the slope beyond the rim. */
       while (queue.length) {
-        var at = queue.pop(), name = at[0] + "," + at[1], cell = full.heights.get(name);
+        var at = /** @type {number[]} */ (queue.pop()), name = at[0] + "," + at[1], cell = full.heights.get(name);
         if (!cell || cells.has(name) || cell.y >= level) continue;
         cells.set(name, cell);
         queue.push([at[0] + 1, at[1]], [at[0] - 1, at[1]], [at[0], at[1] + 1], [at[0], at[1] - 1]);

@@ -50,7 +50,8 @@ test("turning on the spot: one foot at a time steps, the other stays planted", (
   const { footwork } = require("../assets/js/player-animation.js");
   for (const way of [1, -1]) for (const rate of [1, 2.5, 4.5]) {
     const feet = footwork(), dt = 1 / 60;
-    let face = 0, before = null, steps = [], lifted = "";
+    const /** @type {any[]} */ steps = [];
+    let face = 0, before = null, lifted = "";
     for (let i = 0; i < 240; i++) {
       const left = way * rate * 1.5 - face, v = Math.max(-rate, Math.min(rate, left * 7));
       face += v * dt;

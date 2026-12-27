@@ -441,6 +441,8 @@
    */
   class Atmosphere {
     constructor(THREE, renderer, scene, options) {
+      /** @type {number} */ this.beam;
+      /** @type {any} */ this.passes;
       this.THREE = THREE;
       this.renderer = renderer;
       this.scene = scene;
@@ -688,7 +690,7 @@
         ao: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
         aoSoft: target(high ? w / 2 : 1, high ? h / 2 : 1, THREE.UnsignedByteType),
         shafts: target(w / 4, h / 4, THREE.UnsignedByteType),
-        bloom: []
+        bloom: /** @type {any[]} */ ([])
       };
       t.scene.storeMultisampledColorBuffer = false;   // only the smoothed picture is needed again
       for (var i = 1; i <= 5; i++) t.bloom.push(target(w >> i, h >> i, THREE.HalfFloatType));
@@ -791,7 +793,7 @@
         this.disposeTargets();
         this.createTargets(size.x, size.y);
       }
-      var t = this.targets, p = this.passes, u, i;
+      var /** @type {any} */ t = this.targets, p = this.passes, u, i;
       renderer.setRenderTarget(t.scene);
       renderer.render(this.scene, camera);
       if (this.direct) { this.enlarge(t.scene); return; }

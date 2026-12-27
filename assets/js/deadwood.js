@@ -44,7 +44,7 @@
         var kind = site.palms(x, z) ? "palm" : site.forest(x, z) > RULE.forest ? DeadwoodRules.kindFor(roll) : null;
         /* Palms fall more rarely than old forest trees. */
         if (!kind || kind === "palm" && roll > RULE.palms) continue;
-        var log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
+        var /** @type {any} */ log = DeadwoodRules.lay(kind, x, z, dir, scale, square, site);
         if (log && found.every(function (other) { return Math.hypot(other.x - log.x, other.z - log.z) > RULE.apart; })) found.push(log);
       }
       return found;

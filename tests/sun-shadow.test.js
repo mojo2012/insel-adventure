@@ -25,7 +25,7 @@ test("what has no share moves, hidden things are left out", () => {
 
 test("the map is copied before the moving things are added, and only when due", () => {
   class Vector3 {
-    constructor(x = 0, y = 0, z = 0) { Object.assign(this, { x, y, z }); }
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
     copy(v) { return Object.assign(this, { x: v.x, y: v.y, z: v.z }); }
     distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
     subVectors(a, b) { return Object.assign(this, { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }); }
@@ -46,7 +46,7 @@ test("the map is copied before the moving things are added, and only when due", 
     renderer.clear();
     root.children.forEach((o) => log.push(o === tree ? "tree" : "man"));
   } } };
-  const shadow = new SunShadow({ Vector3, DirectionalLight }, renderer, scene, sun), picture = () => { log.length = 0; renderer.shadowMap.render([], scene, {}); return log.join(" "); };
+  const shadow = new SunShadow({ Vector3, DirectionalLight }, renderer, scene, sun), picture = () => { log.length = 0; renderer.shadowMap.render([], scene); return log.join(" "); };
   assert.equal(picture(), "clear tree clear copy man");
   assert.equal(picture(), "clear copy man");
   assert.equal(picture(), "copy man");
@@ -74,7 +74,7 @@ test("shadows are sampled on the grid of the map, without noise from the screen"
 
 test("the grid of the shadow map stays put around the player while walking and while the sun moves", () => {
   const { prototype } = globalThis.InselAdventure.Atmosphere, map = { sun: { shadow: { mapSize: { x: 2048 } } } };
-  const vector = () => ({ set(x, y, z) { Object.assign(this, { x, y, z }); } });
+  const vector = () => ({ set(x, y, z) { this.x = x; this.y = y; this.z = z; } });
   const anchor = { x: 2000, y: 20, z: 1500 }, texel = 152 / 2048;
   const phase = (turn, walked) => {
     const dir = { x: Math.cos(turn) * 0.8, y: 0.6, z: Math.sin(turn) * 0.8 }, target = vector();

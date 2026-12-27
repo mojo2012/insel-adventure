@@ -39,7 +39,7 @@ test("hiding the plate ends a running test and brings back what it left out", ()
 });
 test("on WebGPU the next picture waits until the one before is finished", async () => {
   const node = () => ({ appendChild() {}, addEventListener() {} });
-  let drawn = 0, finish = null;
+  let drawn = 0, /** @type {any} */ finish = null;
   const meter = new PerfMeter({ host: Object.assign(node(), { ownerDocument: { createElement: node, addEventListener() {} } }), cases: [], facts: () => [], hold() {},
     finished: () => new Promise((done) => { finish = done; }) });
   const draw = () => { drawn++; };

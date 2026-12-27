@@ -21,7 +21,7 @@
   function painted(THREE, seed, draw) {
     var cv = global.document.createElement("canvas");
     cv.width = cv.height = SIZE;
-    var ctx = cv.getContext("2d", { willReadFrequently: true });
+    var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true }));
     /** Repeat a stroke across the borders so the texture tiles. */
     function wrapped(x, y, margin, paint) {
       for (var ox = -SIZE; ox <= SIZE; ox += SIZE) {
@@ -508,6 +508,7 @@
    *                      (0..1), out.grown how far they have grown back (0..1)
    */
   function Grass(THREE, scene, options) {
+    /** @type {number} */ this.capacity;
     this.THREE = THREE; this.scene = scene; this.options = options;
     this.tiles = {}; this.free = []; this.out = {};
     this.tile = options.tallGrass ? TALL_TILE : TILE;
@@ -654,7 +655,7 @@
       var tall = (0.22 + 0.42 * out.tall) * (0.65 + 0.7 * size), sandy = dune > lawn;
       if (sandy) tall = 0.34 + 0.30 * size;
       if (o.tallGrass) tall = (0.75 + 0.55 * size) * (0.62 + 0.58 * out.high) * mix(0.12, 1, out.grown);
-      var item = { order: turn * 37 % 1 * 0.8, tuft: [lx, y - baseY, lz, tall], tint: null, slope: [sx, sz] };
+      var /** @type {any} */ item = { order: turn * 37 % 1 * 0.8, tuft: [lx, y - baseY, lz, tall], tint: null, slope: [sx, sz] };
       low = Math.min(low, y - baseY); high = Math.max(high, y - baseY);
       var bright = (0.80 + shade * 0.40) * (1 - 0.35 * smooth(0.12, 0.6, out.forest)), dry = sandy ? 0.6 : smooth(0.84, 1, turn) * 0.7;
       if (o.tallGrass) {

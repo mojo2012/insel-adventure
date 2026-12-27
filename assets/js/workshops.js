@@ -121,12 +121,12 @@
       build: build,
       each: each,
       near: near,
-      all: function () { return [].concat.apply([], KINDS.map(function (kind) { return lists[kind]; })); },
+      all: function () { return /** @type {any[]} */ ([]).concat.apply([], KINDS.map(function (kind) { return lists[kind]; })); },
       count: function () { return KINDS.reduce(function (n, kind) { return n + lists[kind].length; }, 0); },
       /** Work heats the place it is done at; it stays hot a while after. */
       heat: function (product) {
         KINDS.forEach(function (kind) {
-          var place = TABLE[kind].makes.indexOf(product) >= 0 && near(kind);
+          var /** @type {any} */ place = TABLE[kind].makes.indexOf(product) >= 0 && near(kind);
           if (place) place.heatUntil = S.playTime + Rules.HEAT_SECONDS;
         });
       },

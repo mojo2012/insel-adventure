@@ -5,6 +5,22 @@ const BROWSER = globals("window document navigator location performance console 
   "setTimeout clearTimeout setInterval clearInterval URLSearchParams URL Image fetch matchMedia screen devicePixelRatio HTMLElement Event " +
   "KeyboardEvent MouseEvent atob btoa TextEncoder TextDecoder Blob ImageData THREE");
 
+/* Everything of ESLint that finds mistakes or detours; what is missing here is a question of style. */
+const MORE = (
+  "array-callback-return no-alert no-array-constructor no-async-promise-executor no-caller no-class-assign " +
+  "no-compare-neg-zero no-constant-binary-expression no-constructor-return no-control-regex no-debugger no-delete-var " +
+  "no-else-return no-empty-character-class no-empty-pattern no-ex-assign no-extend-native no-extra-bind no-extra-label " +
+  "no-global-assign no-inner-declarations no-invalid-regexp no-irregular-whitespace no-iterator no-labels no-lone-blocks " +
+  "no-lonely-if no-misleading-character-class no-new no-new-native-nonconstructor no-new-wrappers no-obj-calls " +
+  "no-object-constructor no-octal no-octal-escape no-proto no-prototype-builtins no-script-url " +
+  "no-sequences no-setter-return no-shadow-restricted-names no-template-curly-in-string no-this-before-super no-throw-literal " +
+  "no-undef-init no-unexpected-multiline no-unneeded-ternary no-unreachable-loop no-unsafe-optional-chaining no-unused-labels " +
+  "no-unused-private-class-members no-useless-backreference no-useless-call no-useless-catch no-useless-computed-key " +
+  "no-useless-concat no-useless-constructor no-useless-escape no-useless-rename no-useless-return no-with default-case-last " +
+  "default-param-last grouped-accessor-pairs prefer-const prefer-promise-reject-errors radix require-yield symbol-description"
+).split(" ");
+
+/** @type {Record<string, any>} */
 const RULES = {
   "no-undef": "error",
   "no-unused-vars": ["error", { args: "none", caughtErrors: "none" }],
@@ -35,12 +51,19 @@ const RULES = {
   "valid-typeof": "error",
   "eqeqeq": ["error", "always", { null: "ignore" }]
 };
+for (const rule of MORE) RULES[rule] = "error";
 
 module.exports = [
   { ignores: ["**/*.min.js"] },
   { files: ["assets/js/**/*.js"],
     languageOptions: { ecmaVersion: 2020, sourceType: "script", globals: Object.assign({}, BROWSER, globals("globalThis module require")) },
     rules: RULES },
+  { files: ["tools/models/*-entry.js", "tools/three-webgpu/entry.js"], languageOptions: { ecmaVersion: 2022, sourceType: "module" }, rules: RULES },
+  /* The smoke tests also hold code that runs in the page. */
+  { files: ["tools/*.js", "tools/models/{export,pack,three}.js"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: Object.assign({}, BROWSER, globals("globalThis InselAdventure InselAdventureGame WebGL2RenderingContext BroadcastChannel Storage addEventListener "+
+      "__dirname process Buffer structuredClone")) },
+    rules: Object.assign({}, RULES, { "no-implicit-globals": "off" }) },
   { files: ["tests/*.js", "eslint.config.js"],
     languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals("__dirname console process setTimeout performance structuredClone URL Buffer TextDecoder") },
     rules: Object.assign({}, RULES, { "no-implicit-globals": "off" }) }

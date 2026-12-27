@@ -42,7 +42,7 @@
     /* Log bridges at the fords, from bank to bank (log-bridge.js). */
     /** End grain: growth rings, drying cracks and a rim of bark. */
     function cutWoodTexture() {
-      var cv = document.createElement("canvas"), ctx = cv.getContext("2d"), rand = mulberry(4711), i, k;
+      var cv = document.createElement("canvas"), ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), rand = mulberry(4711), i, k;
       cv.width = cv.height = 256;
       ctx.fillStyle = "#6b4e34"; ctx.fillRect(0, 0, 256, 256);
       for (i = 0; i < 26; i++) {

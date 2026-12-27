@@ -184,7 +184,7 @@
       this.land = land;
       this.cells = {};
       this.beds = {};
-      this.paths = ways.map(function (way, n) { return this.lay(way, InselAdventure.SeededRandom.source(5309 + n * 131)); }, this)
+      this.paths = ways.map((way, n) => { return this.lay(way, InselAdventure.SeededRandom.source(5309 + n * 131)); })
         .filter(function (path) { return path.line.length > 1; });
     }
 
@@ -195,7 +195,7 @@
 
     lay(way, r) {
       var land = this.land, self = this, STEP = 0.2, line = smoothed(straightened(land, route(land, way.from, way.to)), STEP, way.length);
-      var path = { id: way.id, half: way.half, line: line, length: line.length ? line[line.length - 1].s : 0, stones: [], rows: [], shrubs: [] };
+      var path = { id: way.id, half: way.half, line: line, length: line.length ? line[line.length - 1].s : 0, stones: /** @type {any[]} */ ([]), rows: /** @type {any[]} */ ([]), shrubs: /** @type {any[]} */ ([]) };
       var s = 0, post = 6 + r() * 6;
       var loose = [];
       function add(p, side, along, stone) {

@@ -117,7 +117,7 @@
   function assign(bindings, id, code) {
     if (!actionById(id)) return { error: "unknown" };
     if (reserved(code)) return { error: "reserved" };
-    var next = {}, /** @type {string} */ swappedWith = null;
+    var next = {}, /** @type {any} */ swappedWith = null;
     ACTIONS.forEach(function (action) { next[action.id] = bindings[action.id] || null; });
     ACTIONS.forEach(function (action) {
       if (action.id !== id && next[action.id] === code) swappedWith = action.id;

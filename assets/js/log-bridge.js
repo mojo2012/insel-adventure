@@ -64,7 +64,7 @@
           if (world.water(x, z) === null) continue;
           for (var k = -6; k <= 6; k++) {
             var ang = wanted + k * Math.PI / 24, dx = Math.sin(ang), dz = Math.cos(ang);
-            var a = LogBridge.bank(x, z, -dx, -dz, world), b = a && LogBridge.bank(x, z, dx, dz, world);
+            var /** @type {any} */ a = LogBridge.bank(x, z, -dx, -dz, world), b = a && LogBridge.bank(x, z, dx, dz, world);
             if (!b) continue;
             var cost = Math.hypot(b.x - a.x, b.z - a.z) + Math.hypot(ox, oz) * 0.35 + Math.abs(k) * 0.5 + Math.abs(b.y - a.y) * 3;
             if (!best || cost < best.cost) best = { cost: cost, a: a, b: b };

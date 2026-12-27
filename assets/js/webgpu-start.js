@@ -89,7 +89,7 @@
         /* Without WebGPU Three.js would imitate it with WebGL; our own WebGL picture is the better one. */
         if (!renderer.backend.isWebGPUBackend) { backToWebGl("not offered by this browser"); return; }
         var script = doc.createElement("script");
-        script.src = /src="([^"]+)"/.exec(tag)[1];
+        script.src = /** @type {RegExpExecArray} */ (/src="([^"]+)"/.exec(tag))[1];
         doc.body.appendChild(script);
       }, backToWebGl);
     }

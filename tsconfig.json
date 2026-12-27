@@ -9,9 +9,23 @@
     "ignoreDeprecations": "6.0",
     "moduleDetection": "legacy",
     "types": [],
-    "strict": false,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedSideEffectImports": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+
+    /* Not reached everywhere yet: tools/types.js holds every file to what it has. */
+    "noImplicitAny": false,
+    "noUncheckedIndexedAccess": false
   },
-  "include": ["types", "assets/js"],
+  "include": ["types/globals.d.ts", "assets/js"],
   "exclude": ["**/*.min.js", "assets/js/photo-textures.js"]
 }

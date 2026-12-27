@@ -65,7 +65,7 @@
     links.forEach(function (_, first) {
       if (used.has(first)) return;
       used.add(first);
-      var halves = [[], []];
+      var /** @type {any[][]} */ halves = [[], []];
       halves.forEach(function (half) {
         for (var k = first; ;) {
           k = links.get(k).find(function (q) { return !used.has(q); });
@@ -137,7 +137,7 @@
       cx.moveTo(3, -9); cx.bezierCurveTo(0, -13, 8, -15, 5, -19); cx.bezierCurveTo(4, -22, 9, -23, 12, -21);
       cx.stroke();
     },
-    light: function (cx, p) {
+    light: function (_cx, p) {
       p.shape([[-2.6, 7], [-1.6, -5], [1.6, -5], [2.6, 7]]);
       p.shape([[-2.4, -5], [-2.4, -8.4], [2.4, -8.4], [2.4, -5]], INK);
       p.shape([[-2.8, -8.4], [0, -11.5], [2.8, -8.4]]);
@@ -179,7 +179,7 @@
         cx.restore();
       }
     },
-    tree: function (cx, p) {
+    tree: function (_cx, p) {
       p.shape([[-1.7, 8], [-1.1, 0], [1.1, 0], [1.7, 8]], INK);
       var crown = [];
       for (var a = 0; a < 6.28; a += 0.12) { var r = 8.6 + 1.1 * Math.sin(a * 7); crown.push([r * Math.cos(a), -4 + r * 0.72 * Math.sin(a)]); }
@@ -203,7 +203,7 @@
       p.lines(1.6, [[0, -7, 0, 3], [-3.6, -4, 3.6, -4]]);
       cx.lineWidth = 1; cx.beginPath(); cx.moveTo(-6, 5); cx.quadraticCurveTo(0, 0, 6, 5); cx.stroke();
     },
-    peak: function (cx, p) {
+    peak: function (_cx, p) {
       p.shape([[-7, 6], [-1, -7], [1.4, -4], [7, 6]]);
       p.lines(0.7, [[0, -6, 2, 5], [1.4, -4, 4, 5], [2.4, -2, 6, 5]]);
     },
@@ -223,9 +223,9 @@
       p.shape([[-4, 5], [-3, -3], [3, -3], [4, 5]]); p.lines(1, [[1, -3, 1, -6.5], [3, -3, 3, -6.5]]);
       cx.fillStyle = RED; cx.fillRect(-1.5, 1.5, 3, 3.5);
     },
-    bed: function (cx, p) { p.shape([[-6, 3], [-6, -1], [6, -1], [6, 3]]); p.lines(1.1, [[-6, -4, -6, 5], [6, -1, 6, 5], [-3, -1, -3, 3]]); },
-    chest: function (cx, p) { p.shape([[-4.5, 4], [-4.5, -3], [4.5, -3], [4.5, 4]]); p.lines(0.9, [[-4.5, -0.6, 4.5, -0.6], [0, -1.4, 0, 1]]); },
-    trap: function (cx, p) { p.lines(1, [[-4, 4, 4, -4], [-4, 0, 0, -4], [0, 4, 4, 0], [-4, -4, 4, 4], [0, -4, 4, 0], [-4, 0, 0, 4]]); },
+    bed: function (_cx, p) { p.shape([[-6, 3], [-6, -1], [6, -1], [6, 3]]); p.lines(1.1, [[-6, -4, -6, 5], [6, -1, 6, 5], [-3, -1, -3, 3]]); },
+    chest: function (_cx, p) { p.shape([[-4.5, 4], [-4.5, -3], [4.5, -3], [4.5, 4]]); p.lines(0.9, [[-4.5, -0.6, 4.5, -0.6], [0, -1.4, 0, 1]]); },
+    trap: function (_cx, p) { p.lines(1, [[-4, 4, 4, -4], [-4, 0, 0, -4], [0, 4, 4, 0], [-4, -4, 4, 4], [0, -4, 4, 0], [-4, 0, 0, 4]]); },
     plant: function (cx) { cx.lineWidth = 1.1; cx.beginPath(); cx.moveTo(0, 4); cx.lineTo(0, -1); cx.quadraticCurveTo(-4, -1, -4, -5); cx.moveTo(0, 0); cx.quadraticCurveTo(4, -1, 4, -5); cx.stroke(); },
     pond: function (cx) { cx.lineWidth = 1; cx.beginPath(); cx.ellipse(0, 0, 4.5, 2.6, 0, 0, 7); cx.fillStyle = "#7f9894"; cx.fill(); cx.stroke(); }
   };
@@ -305,7 +305,7 @@
       if (this.wash) return this.wash;
       var N = this.N, cv = this.wash = document.createElement("canvas"), cx, im;
       cv.width = cv.height = N;
-      cx = cv.getContext("2d"); im = cx.createImageData(N, N);
+      cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")); im = cx.createImageData(N, N);
       for (var c = 0; c < N * N; c++) {
         var col, a, h = this.H[c], uneven = 0.85 + 0.3 * Math.sin(c % N * 0.25 + Math.sin(c / N * 0.16) * 2) * Math.sin(c / N * 0.2), wood = Math.min(this.wood[c] / 0.55, 1);
         if (h <= 0) { col = [70, 104, 112]; a = Math.exp(-this.sea[c] / 90) * 0.5 + 0.04; }
@@ -514,7 +514,7 @@
       if (goal.key === key && view.same(goal.view)) return;
       var cv = document.createElement("canvas"), cx;
       cv.width = Math.round(view.w * density); cv.height = Math.round(view.h * density);
-      cx = cv.getContext("2d"); cx.scale(density, density);
+      cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")); cx.scale(density, density);
       this.job = { key: key, view: view, picture: cv, work: this.map.paint(cx, view, marks, style) };
     }
     /** Works on it for some milliseconds; true once a new picture is ready. */

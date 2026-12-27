@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
-globalThis.self = globalThis;
+/** @type {any} */ (globalThis).self = globalThis;
 require("../assets/three.min.js");
 require("../assets/gltf-loader.min.js");
 const { load } = require("../assets/js/model-store.js");

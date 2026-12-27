@@ -21,7 +21,7 @@ async function main() {
   let rest = "", count = 0;
   server.stdout.on("data", (chunk) => {
     const lines = (rest + chunk).split("\n");
-    rest = lines.pop();
+    rest = lines.pop() || "";
     for (const line of lines) { const reply = JSON.parse(line); open.get(reply.id)(reply.result); open.delete(reply.id); }
   });
   const ask = (method, params) => new Promise((done) => { open.set(++count, done); server.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: count, method, params }) + "\n"); });
@@ -89,7 +89,7 @@ async function main() {
     assert.match((await use("game_change", { changes: [{ do: "give", item: "wood", count: 7 }, { do: "give", item: "gold", count: 1 }] })).error, /Unknown item/);
     assert.equal((await good("game_state")).inventory.wood, wood);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "before.png") });
-    const changed = await good("game_change", { why: "test", changes: [{ do: "give", item: "wood", count: 7 }, { do: "body", hunger: 50 }, { do: "build", kind: "chest", x: x + 3, z }, { do: "build", kind: "bed", x: x + 4, z: z + 3 }].concat(gone.map((id) => ({ do: "remove", id }))) });
+    const changed = await good("game_change", { why: "test", changes: /** @type {any[]} */ ([{ do: "give", item: "wood", count: 7 }, { do: "body", hunger: 50 }, { do: "build", kind: "chest", x: x + 3, z }, { do: "build", kind: "bed", x: x + 4, z: z + 3 }]).concat(gone.map((id) => ({ do: "remove", id }))) });
     assert.equal(changed.saved, true);
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "after.png") });
     let now = await good("game_around", { radius: 60 });

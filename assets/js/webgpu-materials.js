@@ -232,7 +232,7 @@
    */
   function pieces(program) {
     program.begin();
-    var list = program.tree.functions.main[0].body.list, scope = Object.create(program.scope), parts = [[]];
+    var list = program.tree.functions.main[0].body.list, scope = Object.create(program.scope), parts = [/** @type {any[]} */ ([])];
     list.forEach(function (s) { if (s.k === "do" && s.e.name === "cut") parts.push([]); else parts[parts.length - 1].push(s); });
     return { scope: scope, run: function (i) { program.list(parts[i], scope, { type: "void" }, 0); } };
   }
@@ -248,6 +248,11 @@
   function classic(THREE, Base) {
     var T = THREE.TSL;
     return class extends Base {
+      constructor(...options) {
+        super(...options);
+        /** @type {Shader} */ this.shader;
+        /** @type {{ scope: any, run: (part: number) => void }} */ this.part;
+      }
       setup(builder) { this.shader = new Shader(THREE, builder); return super.setup(builder); }
       setupPosition(builder) {
         var part = pieces(this.shader.vertex({}));
@@ -343,7 +348,7 @@
   function fillGaps(THREE) {
     THREE.WebGLRenderTarget = THREE.RenderTarget;
     THREE.UniformsUtils = {
-      merge: function (list) { return Object.assign.apply(null, [{}].concat(list.map(THREE.UniformsUtils.clone))); },
+      merge: function (list) { return Object.assign({}, ...list.map(THREE.UniformsUtils.clone)); },
       clone: function (from) {
         var to = {};
         Object.keys(from).forEach(function (k) { var v = from[k].value; to[k] = { value: v && v.clone && !v.isTexture ? v.clone() : v }; });
@@ -379,7 +384,7 @@
         squares.instanceCount = geometry.attributes.position.count;
         super(squares, material);
         this.pointsGeometry = geometry;
-        geometry.setDrawRange = function (from, n) { squares.instanceCount = Math.min(n, geometry.attributes.position.count); };
+        geometry.setDrawRange = function (_from, n) { squares.instanceCount = Math.min(n, geometry.attributes.position.count); };
         if (geometry.drawRange.count < Infinity) squares.instanceCount = geometry.drawRange.count;
         squares.boundingSphere = geometry.boundingSphere;
       }

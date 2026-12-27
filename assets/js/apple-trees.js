@@ -140,7 +140,7 @@
     restore(list, now) {
       this.reset();
       if (!Array.isArray(list)) return;
-      list.slice(0, 4000).forEach(function (entry) {
+      list.slice(0, 4000).forEach((entry) => {
         if (!Array.isArray(entry)) return;
         var key = entry[0];
         var wild = Number.isInteger(key) && key >= 0;
@@ -156,7 +156,7 @@
           pairs.push([index, at]);
         }
         if (pairs.length) this.missing.set(key, pairs);
-      }, this);
+      });
     }
   }
   AppleCrop.MIN = 10;           // visible apples on a full tree, at least

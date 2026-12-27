@@ -16,7 +16,10 @@
   function rulesOf(kind) { return GAME[kind] || HUNTING.others; }
 
   class Hunt {
-    constructor() { this.reset(); }
+    constructor() {
+      /** @type {Record<string, any>} */ this.taken;
+      this.reset();
+    }
     /** Taken animals: herd key -> { count, until }. */
     reset() { this.taken = {}; }
     /** Game whose body stays lying. */
@@ -60,14 +63,14 @@
     }
     /** Animals missing from a herd. */
     missing(key, now) { var t = this.taken[key]; return t && t.until > now ? t.count : 0; }
-    prune(now) { Object.keys(this.taken).forEach(function (k) { if (this.taken[k].until <= now) delete this.taken[k]; }, this); }
-    serialize() { return Object.keys(this.taken).map(function (k) { return [k, this.taken[k].count, Math.round(this.taken[k].until * 10) / 10]; }, this); }
+    prune(now) { Object.keys(this.taken).forEach((k) => { if (this.taken[k].until <= now) delete this.taken[k]; }); }
+    serialize() { return Object.keys(this.taken).map((k) => { return [k, this.taken[k].count, Math.round(this.taken[k].until * 10) / 10]; }); }
     restore(list, now) {
       this.reset();
-      (Array.isArray(list) ? list : []).slice(0, 500).forEach(function (e) {
+      (Array.isArray(list) ? list : []).slice(0, 500).forEach((e) => {
         if (!Array.isArray(e) || typeof e[0] !== "string" || !(e[1] > 0) || !(e[2] > now)) return;
         this.taken[e[0]] = { count: Math.min(20, Math.floor(e[1])), until: Math.min(e[2], now + HUNTING.backHours) };
-      }, this);
+      });
     }
   }
 

@@ -22,6 +22,9 @@
   class LandAnimal {
     /** home: { x, z }; random returns 0..1. */
     constructor(kind, home, random) {
+      /** @type {number} */ this.heading;
+      /** @type {number} */ this.away;
+      /** @type {any} */ this.goal;
       var a = random() * TAU, d = random() * 5 + 0.8;
       this.kind = kind; this.rules = LAND[kind]; this.home = home; this.random = random;
       this.x = home.x + Math.cos(a) * d; this.z = home.z + Math.sin(a) * d;

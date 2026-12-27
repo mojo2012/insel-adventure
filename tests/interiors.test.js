@@ -98,8 +98,8 @@ test("the floor of a cave is drawn whole, also under water and lava", () => {
   for (const id of ["cave2", "firetemple"]) {
     const place = terrain.places.list.find(p => p.id === id);
     const field = new CaveField(place, plans(place), (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
-    let mesh;
-    tools.bufferGeometry = (THREE, parts, idx) => { mesh = { pos: parts.position, idx }; };
+    let /** @type {any} */ mesh;
+    tools.bufferGeometry = (_THREE, parts, idx) => { mesh = { pos: parts.position, idx }; };
     try { caveGeometry({}, field, 0.75); } finally { tools.bufferGeometry = original; }
     const edges = new Map();
     for (let i = 0; i < mesh.idx.length; i += 3) for (let k = 0; k < 3; k++) {
@@ -140,8 +140,8 @@ test("rock closes the ground that is cut away at every cave mouth and window", (
   for (const place of terrain.places.list.filter(p => /cave|mine|colliery|firetemple/i.test(p.kind))) {
     const field = new CaveField(place, plans(place), (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
     for (const quality of [0.36, 0.6]) {
-      let mesh;
-      tools.bufferGeometry = (THREE, parts, idx) => { mesh = { pos: parts.position, idx }; };
+      let /** @type {any} */ mesh;
+      tools.bufferGeometry = (_THREE, parts, idx) => { mesh = { pos: parts.position, idx }; };
       try { caveGeometry({}, field, quality * (field.plan.large ? 1.25 : 1)); } finally { tools.bufferGeometry = original; }
       /* An edge with one face only is where the rock ends: the hill has to be drawn above it. */
       const edges = new Map();

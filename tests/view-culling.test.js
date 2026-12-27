@@ -14,7 +14,7 @@ test("the ball of an instance grows and moves with it", () => {
   assert.deepEqual(b, [6, -2, -9, 14, 6, -1]);
 });
 test("a box holds the picked instances only, with some room", () => {
-  const all = [].concat(at(0, 0, 0, 1), at(100, 0, 0, 1), at(200, 0, 0, 1));
+  const all = /** @type {any[]} */ ([]).concat(at(0, 0, 0, 1), at(100, 0, 0, 1), at(200, 0, 0, 1));
   const mesh = { geometry: { boundingSphere: ball }, instanceMatrix: { array: all }, count: 3, userData: {} };
   enclose(THREE, mesh);
   assert.deepEqual([mesh.userData.box.min.x, mesh.userData.box.max.x], [-1 - ROOM, 201 + ROOM]);

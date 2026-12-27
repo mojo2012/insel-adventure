@@ -376,7 +376,7 @@
     var size = 256;
     var canvas = document.createElement("canvas");
     canvas.width = canvas.height = size;
-    var ctx = canvas.getContext("2d");
+    var ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     var img = ctx.createImageData(size, size);
     function periodicNoise(x, y, period, seed) {
       var xi = Math.floor(x), yi = Math.floor(y);

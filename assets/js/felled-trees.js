@@ -221,7 +221,7 @@
       var cut = clamp(0.075 * size.y, 0.12, 1.3) / size.y, wide = Math.max(size.x, 0.01);
       cut = Math.round(cut * 200) / 200 || 0.005;
       var hinge = new THREE.Vector3(trunkBend(shape, cut), cut, 0).applyMatrix4(trunk.matrix);
-      var cutRadius = trunkRadius(shape, cut) * wide, rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: InselAdventure.StormRules.BLOWS };
+      var cutRadius = trunkRadius(shape, cut) * wide, /** @type {any} */ rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: InselAdventure.StormRules.BLOWS };
       var wild = windfallOf(tree);
       var radial = 20;
       function cutFace(up, f) {
@@ -791,7 +791,7 @@
       var group = new THREE.Group();
       var mat = new THREE.MeshLambertMaterial({
         color: 0xb98a5e, side: THREE.DoubleSide });
-      cuts.forEach(function (at, i) {
+      cuts.forEach(function (_at, i) {
         var angle = state.angle + (i - (cuts.length - 1) / 2) * 0.95;
         /* Slightly proud of the trunk surface so the stripped patch
            never sinks into the tapered, ridged birch trunk. */

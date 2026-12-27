@@ -312,11 +312,11 @@
     /** Slots occupied by the current contents. */
     usedSlots() {
       var slots = 0;
-      CabinetStorage.STORABLE.forEach(function (type) {
+      CabinetStorage.STORABLE.forEach((type) => {
         slots += CabinetStorage.isTool(type)
           ? this.contents[type]
           : Math.ceil(this.contents[type] / CabinetStorage.STACK_SIZE);
-      }, this);
+      });
       return slots;
     }
     static isTool(type) {
@@ -401,9 +401,9 @@
     /** Plain serializable copy for the save game. */
     serialize() {
       var out = {};
-      CabinetStorage.STORABLE.forEach(function (type) {
+      CabinetStorage.STORABLE.forEach((type) => {
         out[type] = this.contents[type];
-      }, this);
+      });
       return out;
     }
 
@@ -1836,7 +1836,7 @@
      * an already known entry keeps its original day.
      */
     static addDiscovery(list, entry) {
-      var clean = LogbookRules.normalizeEntry(entry);
+      var /** @type {any} */ clean = LogbookRules.normalizeEntry(entry);
       if (!clean || !Array.isArray(list)) return false;
       var known = list.some(function (e) {
         return e.kind === clean.kind && e.key === clean.key;
@@ -2116,7 +2116,7 @@
      * new ones. Returns the spot.
      */
     static recordHit(spots, point, now) {
-      var spot = MiningRules.spotNear(spots, point.x, point.y, point.z);
+      var /** @type {any} */ spot = MiningRules.spotNear(spots, point.x, point.y, point.z);
       if (!spot) {
         spot = { x: point.x, y: point.y, z: point.z,
                  nx: point.nx || 0, nz: point.nz || 1,
@@ -2135,7 +2135,7 @@
       var out = [];
       (Array.isArray(list) ? list : []).forEach(function (e) {
         if (!e || !isFinite(e.x) || !isFinite(e.y) || !isFinite(e.z)) return;
-        var spot = MiningRules.spotNear(out, e.x, e.y, e.z);
+        var /** @type {any} */ spot = MiningRules.spotNear(out, e.x, e.y, e.z);
         if (spot) {
           spot.hits = Math.max(spot.hits, Math.floor(Number(e.hits)) || 0);
           spot.lastHour = Math.max(spot.lastHour, Number(e.lastHour) || 0);

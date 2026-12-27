@@ -54,7 +54,7 @@ test("a thirsty horse trots to the bank, drinks head down, then grazes", () => {
   a.x = 0; a.z = 0; a.thirst = 0.01;
   const player = { x: 400, z: 400, speed: 0 };
   const seen = new Set();
-  let peak = 0, drankAt = null;
+  let peak = 0, /** @type {any} */ drankAt = null;
   for (let i = 0; i < 4000 && !(seen.has("drink") && a.state === "graze"); i++) {
     a.step(0.05, { player, passable: open });
     seen.add(a.state);

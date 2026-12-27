@@ -519,7 +519,7 @@
       cleanupOverlappingPits();
     }
     /** Nothing natural stands in a building. */
-    function makeRoom(d, sameWorld) {
+    function makeRoom(_d, sameWorld) {
       S.py = Math.max(S.py, hutGroundAt(S.px, S.pz, S.py));
       /* Saves from before the rocks existed may have buildings in their place. */
       vineRocks.giveWay(everyBuilding(), 1);

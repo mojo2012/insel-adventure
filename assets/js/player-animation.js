@@ -642,7 +642,7 @@
       q.alx = -0.62 + swing * 0.24; q.arx = p.arx - swing * (input.carrying ? 0.08 : 0.24); q.er = p.er;
       return blend({}, p, q, walking);
     }
-    function lying(t, input, walking) {
+    function lying(t, _input, walking) {
       var b = Math.sin(t * 1.4), look = Math.sin(t * 0.37) + 0.6 * Math.sin(t * 0.83 + 2), p = pose(PRONE);
       p.srx += b * 0.010; p.nry = look * 0.26; p.breath = b;
       if (walking <= 0) return p;

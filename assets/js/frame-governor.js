@@ -27,6 +27,11 @@
 
   class FrameGovernor {
     constructor() {
+      /** @type {number} */ this.mean;
+      /** @type {number} */ this.before;
+      /** @type {number} */ this.frames;
+      /** @type {number} */ this.time;
+      /** @type {number} */ this.slow;
       this.step = 0;
       this.patience = 12;    // smooth seconds before a step up; doubles when it was too early
       this.reset();

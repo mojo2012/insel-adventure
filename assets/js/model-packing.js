@@ -86,7 +86,7 @@
         return use[i] && a.bufferView != null && !a.sparse && ITEMS[a.type] && way(use[i]).whole === (a.componentType !== FLOAT);
       });
   }
-  function short(key, value) {
+  function short(_key, value) {
     return typeof value !== "number" || Number.isInteger(value) ? value : Math.abs(value) < 1e-9 ? 0 : Number(value.toPrecision(6));
   }
 
@@ -137,7 +137,7 @@
     if (typeof packed === "string") return bytesOf(packed).buffer;
     var data = bytesOf(packed.data), json = Object.assign({}, packed.json), use = uses(json), starts = [], next = 0, size = 0;
     /* Floats before shorts, so that everything lies where its width allows. */
-    var places = [], order = json.accessors.map(function (a, i) { return i; }).sort(function (a, b) { return json.accessors[b].componentType - json.accessors[a].componentType || a - b; });
+    var places = [], order = json.accessors.map(function (_a, i) { return i; }).sort(function (a, b) { return json.accessors[b].componentType - json.accessors[a].componentType || a - b; });
     order.forEach(function (i) { var a = json.accessors[i]; places[i] = size; size += a.count * ITEMS[a.type] * WIDTH[a.componentType]; });
     size = Math.ceil(size / 4) * 4;
     var body = new ArrayBuffer(size);

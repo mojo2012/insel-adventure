@@ -15,11 +15,11 @@
 
     var groundTex = InselAdventure.GroundCover.textures(THREE, photoScans);
     /* Nearest open pits: x, z and outline phases; unused slots lie far away. */
-    var pitUniform = { value: [] };
+    var pitUniform = { value: /** @type {any[]} */ ([]) };
     var pitSizes = { value: [1, 1, 1, 1, 1, 1] };   // below 1 while a pit is being dug
     for (var pitSlot = 0; pitSlot < 6; pitSlot++) pitUniform.value.push(new THREE.Vector4(1e7, 1e7, 0, 0));
     /* Cave mouths and windows: two entries each, see GroundCover.surface. */
-    var doorUniform = { value: [] };
+    var doorUniform = { value: /** @type {any[]} */ ([]) };
     for (var doorSlot = 0; doorSlot < 16; doorSlot++) doorUniform.value.push(new THREE.Vector4(1e7, 1e7, 1e7 + 1, 1e7));
     /** Reserved for a village, temple, cave ...: nothing is planted or strewn. */
     function siteTaken(x, z, margin) { return terrain.places.reserved(x, z, margin || 0); }

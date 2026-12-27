@@ -16,8 +16,8 @@ function repoWith(data) {
 
 test("games from islands of another size are thrown away once", () => {
   for (const [v, islandSize] of [[9, "small"], [9, "gross"], [10, "huge"]]) {
-    let stored = JSON.stringify({ v, px: 10, pz: -20, islandSize });
-    const storage = { getItem: () => stored, setItem: (k, d) => { stored = d; }, removeItem: () => { stored = null; } };
+    let /** @type {string | null} */ stored = JSON.stringify({ v, px: 10, pz: -20, islandSize });
+    const storage = { getItem: () => stored, setItem: (_k, d) => { stored = d; }, removeItem: () => { stored = null; } };
     const repo = new IA.SaveGameRepository(storage);
     assert.equal(repo.load(), null, "version " + v);
     assert.ok(repo.discarded && stored === null);

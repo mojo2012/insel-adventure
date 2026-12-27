@@ -1,0 +1,12 @@
+{
+  /* Tests and tools: the same rules as the game, but they run in Node.js. */
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "module": "commonjs",
+    "moduleDetection": "force",
+    "noResolve": true
+  },
+  "include": ["../types", "../tests", "../tools", "../eslint.config.js"],
+  "exclude": ["../**/*.min.js"]
+}

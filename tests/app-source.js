@@ -19,8 +19,8 @@ const plain = (source) => source.replace(new RegExp(`(?<![\\w$."])(?:game\\.)?(?
   .replace(/(?<![\w$."])game\.(?=\w)/g, "").replace(/\bInselAdventure\.(?=[A-Z])/g, "IA.");
 
 /* Texts are in lang/; the tests see the German one in place of phrase("key"). */
-const spoken = (source) => source.replace(/(?<![\w.])phrase\("([\w.]+)"\)/g, (all, key) => JSON.stringify(phrase(key)))
-  .replace(/(?<![\w.])phrase\("([\w.]+)", /g, (all, key) => "phrase(" + JSON.stringify(phrase(key)) + ", ");
+const spoken = (source) => source.replace(/(?<![\w.])phrase\("([\w.]+)"\)/g, (_all, key) => JSON.stringify(phrase(key)))
+  .replace(/(?<![\w.])phrase\("([\w.]+)", /g, (_all, key) => "phrase(" + JSON.stringify(phrase(key)) + ", ");
 exports.files = files;
 exports.appSource = spoken(files.map((file) => file.endsWith("game-app.js") ? plain(app)
   : plain(read(file)).replace(/^ {4}/gm, "")).join("\n"));

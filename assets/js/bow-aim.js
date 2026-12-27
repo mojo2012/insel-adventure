@@ -102,7 +102,10 @@
    * wobble in radians for a long hold.
    */
   class Draw {
-    constructor() { this.reset(); }
+    constructor() {
+      /** @type {number} */ this.held;
+      this.reset();
+    }
     reset() { this.phase = "idle"; this.held = 0; }
     get drawing() { return this.phase === "drawing"; }
     start() {

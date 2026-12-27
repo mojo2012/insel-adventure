@@ -59,7 +59,7 @@
       /* The place at the bank where a herd drinks: shallow edge, gentle
          ground, no rock in the way, facing the deeper water. */
       drinkSpot: function (pasture) {
-        var best = null, bestScore = Infinity;
+        var /** @type {any} */ best = null, bestScore = Infinity;
         /* Shallow and gentle first; if the bank offers nothing like that, a
            second, wider pass takes deeper water further away, so a meadow
            does not stay without its herd over a steep bank. */

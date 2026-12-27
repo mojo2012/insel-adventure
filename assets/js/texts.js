@@ -94,7 +94,7 @@
   function fillPage(document) {
     document.documentElement.lang = language;
     document.querySelectorAll("[data-text]").forEach(function (element) {
-      element.innerHTML = phrase(element.getAttribute("data-text")).replace(/\[([^\]|]+)(?:\|(\w+))?\]/g, function (all, label, binding) {
+      element.innerHTML = phrase(element.getAttribute("data-text")).replace(/\[([^\]|]+)(?:\|(\w+))?\]/g, function (_all, label, binding) {
         return '<span class="key"' + (binding ? ' data-bind="' + binding + '"' : "") + ">" + label + "</span>";
       });
     });

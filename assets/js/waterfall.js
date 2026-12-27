@@ -49,6 +49,8 @@
 
   class Course {
     constructor(river, world) {
+      /** @type {any[]} */ this.meshes;
+      /** @type {any[]} */ this.stones;
       this.list = river.stations;
       this.world = world;
       this.meshes = [];
@@ -341,11 +343,11 @@
         /* Mostly near the shore, where the river leaves them. */
         this.stone(i, (side === "left" ? -1 : 1) * p[side].d * (0.35 + 0.6 * hash(p.z, 4)), size, p.level + 0.12 + 0.35 * hash(p.x, 5));
       }
-      this.stones.forEach(function (q) {
+      this.stones.forEach((q) => {
         var i = Math.round(q.s), p = this.list[i];
         if (i >= this.last || p.share < 1 || q.y + q.sy * 0.85 < p.level || p.level - this.world.ground(q.x, q.z) < 0.12 || Math.abs(this.drop(Math.min(this.last, i + 1))) > LEDGE) return;
         this.wake(q, p.level + 0.015, i);
-      }, this);
+      });
     }
     /** A patch of foam around a stone, drawn out downstream. */
     wake(q, y, i) {
@@ -371,7 +373,7 @@
    * sites [falls near each other], stones, sills [rock under a river] }.
    */
   function plan(rivers, world) {
-    var out = { meshes: [], sites: [], stones: [], sills: [] };
+    var out = { meshes: /** @type {any[]} */ ([]), sites: /** @type {any[]} */ ([]), stones: /** @type {any[]} */ ([]), sills: /** @type {any[]} */ ([]) };
     rivers.forEach(function (river) {
       if (river.stations.length < 3) return;
       var course = new Course(river, world), site = null;

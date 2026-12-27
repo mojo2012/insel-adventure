@@ -76,7 +76,7 @@
       leaf = this.tinted[key] = global.document.createElement("canvas");
       var shrink = kind === "fir" ? 1 : 0.5;
       leaf.width = c[2] * shrink; leaf.height = c[3] * shrink;
-      var g = leaf.getContext("2d");
+      var g = /** @type {CanvasRenderingContext2D} */ (leaf.getContext("2d"));
       g.imageSmoothingQuality = "high";
       g.drawImage(this.sheet, c[0], c[1], c[2], c[3], 0, 0, leaf.width, leaf.height);
       g.globalCompositeOperation = "multiply";
@@ -172,7 +172,7 @@
         try {
           var canvas = global.document.createElement("canvas");
           canvas.width = width; canvas.height = height;
-          var ctx = canvas.getContext("2d", { willReadFrequently: true });
+          var ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d", { willReadFrequently: true }));
           ctx.imageSmoothingQuality = "high";
           ctx.drawImage(image, 0, 0, width, height);
           resolve(canvas);
@@ -183,7 +183,7 @@
     });
   }
   function pixels(url, size) {
-    return draw(url, size, size).then(function (canvas) { return canvas.getContext("2d").getImageData(0, 0, size, size).data; });
+    return draw(url, size, size).then(function (canvas) { return /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")).getImageData(0, 0, size, size).data; });
   }
   var LARGE = ["meadow", "litter", "sand", "gravel", "rock", "bark"], SMALL = 512;
   /**

@@ -40,7 +40,7 @@
     function sheet(from, to, s0, s1, rows) {
       var columns = Math.round((to - from) / step), first = pos.length / 3, i, k, line = [];
       for (i = 0; i <= columns; i++) {
-        var a = from + (to - from) * i / columns, face = wall(a, s0, s1), bare = !face || face.high - face.low < 2.5;
+        var a = from + (to - from) * i / columns, /** @type {any} */ face = wall(a, s0, s1), bare = !face || face.high - face.low < 2.5;
         if (bare) face = { foot: s0, brink: s0 + 1, low: height(a, s0), high: height(a, s0) + 1 };
         var y0 = face.low, y1 = face.high, s = face.foot, row = [], last = y0;
         for (k = 0; k <= rows; k++) {
@@ -48,7 +48,7 @@
           while (s < face.brink && last < y) { s += 0.4; last = height(a, s); }
           row.push(s);
         }
-        line.push({ a: a, y0: y0, y1: y1, s: row, bare: bare, brink: face.brink, front: null });
+        line.push({ a: a, y0: y0, y1: y1, s: row, bare: bare, brink: face.brink, front: /** @type {any[]} */ ([]) });
       }
       /* The foot reaches into the ground, also where it dips next to it. */
       var foots = line.map(function (c, i) { var y = c.y0; for (var q = -3; q <= 3; q++) if (line[i + q] && !line[i + q].bare) y = Math.min(y, line[i + q].y0); return y - 0.9; });

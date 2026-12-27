@@ -18,7 +18,7 @@
   /* ---------- Text to tree ---------- */
   var TYPE = /^(void|float|int|uint|bool|[iub]?vec[234]|mat[234]|sampler2D|sampler2DShadow|samplerCube)$/;
   var QUALIFIER = /^(uniform|attribute|varying|const|flat|in|out|inout|highp|mediump|lowp)$/;
-  var TOKEN = /\s*(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+|\d+u?|[A-Za-z_]\w*|\+\+|--|[-+*\/]=|[<>=!]=|&&|\|\||\^\^|[-+*\/%<>=!?:;,.(){}\[\]&|])/y;
+  var TOKEN = /\s*(\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+|\d+u?|[A-Za-z_]\w*|\+\+|--|[-+*/]=|[<>=!]=|&&|\|\||\^\^|[-+*/%<>=!?:;,.(){}[\]&|])/y;
 
   function expand(line, macros, busy) {
     return line.replace(/[A-Za-z_]\w*/g, function (word, at) {
@@ -55,7 +55,7 @@
       else if (word === "elif") { top.on = !top.done && holds(rest, macros); top.done = top.done || top.on; }
       else if (word === "else") { top.on = !top.done; top.done = true; }
       else if (word === "endif") stack.pop();
-      else if (word === "define" && on) { var d = /^(\w+)\s*(.*)$/.exec(rest); macros[d[1]] = d[2]; }
+      else if (word === "define" && on) { var /** @type {any} */ d = /^(\w+)\s*(.*)$/.exec(rest); macros[d[1]] = d[2]; }
       else if (word === "undef" && on) delete macros[rest];
       else if (word === "include") throw new Error("unknown " + line.trim());
     });
@@ -87,7 +87,7 @@
       else if (w === "true" || w === "false") e = { k: "bool", value: w === "true" };
       else if (/^[A-Za-z_]/.test(w)) {
         if (may("(")) {
-          e = { k: "call", name: w, args: [] };
+          e = { k: "call", name: w, args: /** @type {any[]} */ ([]) };
           if (!may(")")) { do e.args.push(assignment()); while (may(",")); take(")"); }
         } else e = { k: "name", name: w };
       } else throw new Error("GLSL: unexpected " + w + " at " + t.slice(Math.max(0, i - 8), i + 8).join(" "));
@@ -112,7 +112,7 @@
     function assignment() {
       var a = binary(0);
       if (may("?")) { var yes = assignment(); take(":"); return { k: "choice", test: a, yes: yes, no: assignment() }; }
-      if (/^[-+*\/]?=$/.test(t[i] || "")) { var op = t[i++]; return { k: "assign", op: op, to: a, value: assignment() }; }
+      if (/^[-+*/]?=$/.test(t[i] || "")) { var op = t[i++]; return { k: "assign", op: op, to: a, value: assignment() }; }
       return a;
     }
     function expression() { return assignment(); }
@@ -156,7 +156,7 @@
       var q = qualifiers(), type = t[i++];
       if (!TYPE.test(type)) throw new Error("GLSL: no type: " + type);
       if (t[i + 1] !== "(") { Array.prototype.push.apply(globals, names(type, q).list); continue; }
-      var f = { type: type, name: t[i], params: [], body: null };
+      var f = { type: type, name: t[i], params: /** @type {any[]} */ ([]), body: null };
       i += 2;
       if (!may(")")) {
         do {
@@ -243,12 +243,12 @@
       this.begun = true;
       /* Three.js keeps a computed node where it is first used. Inside an if
          the value would be missing for everything after it. */
-      Object.keys(this.hold).forEach(function (name) {
+      Object.keys(this.hold).forEach((name) => {
         if (!this.tree.words.has(name)) return;
         this.scope[name] = this.variable(name, this.hold[name]);
         this.scope[name].assign(this.names[name]);
-      }, this);
-      this.tree.globals.forEach(function (d) { this.global(d); }, this);
+      });
+      this.tree.globals.forEach((d) => { this.global(d); });
     }
     global(d) {
       var size = d.size && d.size.value;
@@ -304,7 +304,7 @@
     ends(s) { return s.k === "return" || (s.k === "block" && s.list.some(this.ends, this)) || (s.k === "if" && !!s.no && this.ends(s.yes) && this.ends(s.no)); }
     run(s, scope, call) {
       var T = this.T, self = this;
-      if (s.k === "declare") s.list.forEach(function (d) { this.declare(d, scope); }, this);
+      if (s.k === "declare") s.list.forEach((d) => { this.declare(d, scope); });
       else if (s.k === "do") this.evaluate(s.e, scope);
       else if (s.k === "block") this.list(s.list, Object.create(scope), call, 0);
       else if (s.k === "if") {

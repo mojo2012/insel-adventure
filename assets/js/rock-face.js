@@ -170,8 +170,9 @@
     exit(end) {
       var top = end === "top" && this.over();
       if (top) return top;
+      var x = this.x, z = this.z, y = this.y;
       for (var d = 0.8; d > 0.4; d -= 0.15) {
-        var x = this.x - this.ux * d, z = this.z - this.uz * d, y = floorOf(this.world.column(x, z), this.y + 0.6);
+        x = this.x - this.ux * d; z = this.z - this.uz * d; y = floorOf(this.world.column(x, z), this.y + 0.6);
         if (y > this.y - 1.2) break;
       }
       return { x: x, y: y, z: z };

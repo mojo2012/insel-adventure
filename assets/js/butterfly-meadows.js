@@ -17,7 +17,7 @@
     /* ================= Butterflies =================
        They flutter over meadows by day, seek flower patches and rest occasionally; at night they are gone. */
     function wingTexture(hue, sat, light, edgeHue) {
-      var cv = plantCanvas(128, 128), ctx = cv.getContext("2d"), i;
+      var cv = plantCanvas(128, 128), ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), i;
       function wingPath() {
         ctx.beginPath();
         ctx.moveTo(6, 64);
@@ -142,7 +142,7 @@
     function pickButterflyAnchor(b) {
       var hab = b.home;
       if (!hab) return;
-      var best = null, bestScore = -1;
+      var /** @type {any} */ best = null, bestScore = -1;
       for (var tries = 0; tries < 7; tries++) {
         var a = meadowRng() * Math.PI * 2;
         var r = Math.sqrt(meadowRng()) * hab.radius;

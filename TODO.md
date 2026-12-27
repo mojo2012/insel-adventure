@@ -63,6 +63,11 @@ in 20 files, "mat" in 22.
 
 ### So that others find their way
 
+- [ ] Types for every parameter and every look into a list, file by file, the small ones first:
+      `tools/types.js` counts what is left (12,500 places). Three.js itself is still `any`; with the
+      types of `@types/three` the check would see far more.
+- [ ] `RiverSystem.info` in `terrain-model.js` takes the length of the wrong stretch for the steepness of a
+      river. Correcting it moves the river beds, so it needs a way to carry over old saves.
 - [ ] Common names from game development where we have our own: entity, component, system, scene,
       asset. Rename when a file is worked on anyway, not all at once.
 - [ ] Folders by subject once the above is there (`engine/`, `world/`, `entities/`, `ui/`) in place of

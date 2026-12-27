@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-globalThis.self = globalThis;
+/** @type {any} */ (globalThis).self = globalThis;
 require("../assets/three.min.js");
 require("../assets/gltf-loader.min.js");
 const THREE = globalThis.THREE, { load } = require("../assets/js/model-store.js");

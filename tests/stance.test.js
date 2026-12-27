@@ -48,6 +48,7 @@ test("animals notice a sneaking player much later", () => {
       a.step(0.01, { player: { x: a.x + d, z: a.z, speed: 1, noise }, passable: () => true });
       if (a.state === "alert" || a.state === "flee") return d;
     }
+    return 0;
   };
   assert.ok(seenAt() > LAND.deer.notice - 0.5);
   assert.ok(seenAt(0.5) < seenAt() * 0.6 && seenAt(0.3) < seenAt(0.5));

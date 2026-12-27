@@ -147,7 +147,7 @@ test("the look decides the slot, roofs turn their low side outwards", () => {
 test("steps lead from the ground to the edge of a foundation", () => {
   const b = base(0);
   put(b, "foundation", 0, 0, 0); put(b, "foundation", 0, 1, 0);
-  const inner = edge(0, 0, 1), outer = edge(0, 0, 2), low = { ...flat, ground: (x, z) => z < 48.5 ? 8.8 : 10 };
+  const inner = edge(0, 0, 1), outer = edge(0, 0, 2), low = { ...flat, ground: (_x, z) => z < 48.5 ? 8.8 : 10 };
   assert.equal(b.refusal({ type: "steps", tier: 0, l: 0, i: inner.i, k: inner.k, a: inner.a, d: 0 }, low), "notOutside");
   const p = { type: "steps", tier: 0, l: 0, i: outer.i, k: outer.k, a: outer.a, d: b.stepsDir(outer.a, outer.i, outer.k) };
   assert.equal(b.refusal(p, low), null);

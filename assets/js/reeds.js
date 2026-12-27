@@ -28,10 +28,10 @@
       var best = null, bestD = reach, cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
       for (var i = cx - 1; i <= cx + 1; i++) {
         for (var j = cz - 1; j <= cz + 1; j++) {
-          (this.grid.get(i + "," + j) || []).forEach(function (clump) {
+          (this.grid.get(i + "," + j) || []).forEach((clump) => {
             var d = Math.hypot(clump.x - x, clump.z - z);
             if (d < bestD && !clump.gone && !this.cutAt.has(clump.id)) { best = clump; bestD = d; }
-          }, this);
+          });
         }
       }
       return best;
@@ -46,12 +46,12 @@
     regrown(now) {
       var list = [];
       this.cutAt.forEach(function (at, id) { if (now - at >= ReedBeds.REGROW_HOURS) list.push(id); });
-      list.forEach(function (id) { this.cutAt.delete(id); }, this);
-      return list.map(function (id) { return this.clumps[id]; }, this);
+      list.forEach((id) => { this.cutAt.delete(id); });
+      return list.map((id) => { return this.clumps[id]; });
     }
     /** Lets everything stand again; returns the clumps that were cut. */
     reset() {
-      var list = Array.from(this.cutAt.keys(), function (id) { return this.clumps[id]; }, this);
+      var list = Array.from(this.cutAt.keys(), (id) => { return this.clumps[id]; });
       this.cutAt.clear();
       return list;
     }
@@ -60,11 +60,11 @@
     /** Returns the clumps that are cut. */
     restore(list, now) {
       this.cutAt.clear();
-      (Array.isArray(list) ? list : []).forEach(function (e) {
+      (Array.isArray(list) ? list : []).forEach((e) => {
         if (!Array.isArray(e) || !this.clumps[e[0]] || typeof e[1] !== "number") return;
         if (e[1] <= now + 1 && now - e[1] < ReedBeds.REGROW_HOURS) this.cutAt.set(e[0], e[1]);
-      }, this);
-      return Array.from(this.cutAt.keys(), function (id) { return this.clumps[id]; }, this);
+      });
+      return Array.from(this.cutAt.keys(), (id) => { return this.clumps[id]; });
     }
   }
   ReedBeds.YIELD = 2;

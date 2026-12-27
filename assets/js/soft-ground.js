@@ -163,7 +163,11 @@
 
   /** How the feet get on: sink in metres, pace, effort. */
   class Footing {
-    constructor() { this.reset(); }
+    constructor() {
+      /** @type {number} */ this.sink;
+      /** @type {number} */ this.pace;
+      this.reset();
+    }
     reset() { this.sink = 0; this.pace = 1; this.effort = 0; this.kind = null; }
     /**
      * amounts: SoftGround.at() or null on firm ground (floors, stones, water);

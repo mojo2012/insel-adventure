@@ -73,7 +73,7 @@
        dots, Esc / right mouse / tool switch lowers the weapon
        without spending anything. A spear still thrusts in melee
        when game stands close in front (interaction-prompt). */
-    var bowAim = {
+    var /** @type {any} */ bowAim = {
       draw: new InselAdventure.BowAim.Draw(), source: null, kind: null,
       elevation: 0.05, releasedAt: 0, loose: false
     };
@@ -168,7 +168,7 @@
       new Float32Array(TRAJ_MAX * 3), 3));
     var trajLine = (function () {
       var cv = document.createElement("canvas"); cv.width = cv.height = 64;
-      var c = cv.getContext("2d");
+      var c = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
       c.beginPath(); c.arc(32, 32, 26, 0, 6.2832);
       c.fillStyle = "rgba(30,26,20,0.55)"; c.fill();
       c.beginPath(); c.arc(32, 32, 19, 0, 6.2832);

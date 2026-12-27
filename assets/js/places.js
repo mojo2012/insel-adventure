@@ -109,7 +109,7 @@
     /** Weathered letters on a board or a wall. */
     function signMesh(text, width, height, dark) {
       var cv = document.createElement("canvas"); cv.width = 1024; cv.height = 128;
-      var g = cv.getContext("2d"); g.font = "bold 92px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = dark ? "rgba(38,28,20,.86)" : "rgba(214,178,96,.82)"; g.fillText(text, 512, 66, 1000);
+      var g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")); g.font = "bold 92px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = dark ? "rgba(38,28,20,.86)" : "rgba(214,178,96,.82)"; g.fillText(text, 512, 66, 1000);
       g.globalCompositeOperation = "destination-out"; for (var i = 0; i < 260; i++) { g.globalAlpha = 0.5; g.beginPath(); g.arc((i * 397) % 1024, (i * 71) % 128, 1 + i % 5, 0, 7); g.fill(); }
       var map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
       return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: map, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -132,7 +132,7 @@
 
     /* Temple, fortress, village, ship and the settlement of the miners. */
     var sites = [], /** @type {any} */ gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
-    terrain.places.list.forEach(function (place, n) {
+    terrain.places.list.forEach(function (place) {
       if (/cave|mine|colliery|firetemple/i.test(place.kind)) return;
       /* Village and ships count heights from the sea, the others from their ground. */
       var base = /temple|fortress|settlement|firesite|relic|balloon/.test(place.kind) ? place.h : 0, root = new THREE.Group();
@@ -180,7 +180,7 @@
       /* Where the file of the place has it, else where the list of finds says. */
       var drawn = cave.scene && cave.scene.finds[relic.id];
       var at = drawn ? [drawn.x, drawn.y, drawn.z] : relic.at, x = at[0], z = at[at.length - 1], y = at.length > 2 ? at[1] : cave.field.floorLocal(x, z), world = cave.field.toWorld(x, z);
-      var find = { relic: relic, x: world.x, y: cave.place.h + y, z: world.z, mesh: null };
+      var /** @type {any} */ find = { relic: relic, x: world.x, y: cave.place.h + y, z: world.z, mesh: null };
       if (relic.model) {
         find.mesh = model("finds/" + relic.model);
         find.mesh.position.set(find.x, find.y, find.z);

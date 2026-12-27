@@ -77,6 +77,7 @@
 
   class TerrainPlaces {
     constructor(model) {
+      /** @type {any[]} */ this.goals;
       this.model = model;
       this.list = [];
       this.settled = false;   // true once the island under the places is final

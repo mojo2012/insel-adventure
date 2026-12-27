@@ -92,7 +92,7 @@ test("the settings menu is wired into the page and the game", () => {
 
 test("settings survive a reload under their own key, broken ones and private mode do no harm", () => {
   const kept = {};
-  globalThis.localStorage = { getItem: (k) => kept[k] || null, setItem: (k, v) => { kept[k] = v; } };
+  /** @type {any} */ (globalThis).localStorage = { getItem: (k) => kept[k] || null, setItem: (k, v) => { kept[k] = v; } };
   try {
     assert.equal(GameSettings.store(GameSettings.normalize({ quality: "low", renderer: "webgpu" })), true);
     assert.deepEqual(Object.keys(kept), ["insel-adventure-settings-v1"]);
@@ -100,9 +100,9 @@ test("settings survive a reload under their own key, broken ones and private mod
     assert.equal(GameSettings.load().quality, "low");
     kept["insel-adventure-settings-v1"] = "{";
     assert.deepEqual(GameSettings.load(), GameSettings.normalize(null));
-    globalThis.localStorage = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
+    /** @type {any} */ (globalThis).localStorage = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
     assert.equal(GameSettings.store(GameSettings.load()), false);
-  } finally { delete globalThis.localStorage; }
+  } finally { delete /** @type {any} */ (globalThis).localStorage; }
 });
 
 test("the debug mode is off unless it was switched on on purpose", () => {
@@ -112,11 +112,11 @@ test("the debug mode is off unless it was switched on on purpose", () => {
   assert.equal(GameSettings.normalize({ debug: 1 }).debug, false);
   assert.equal(GameSettings.normalize({ debug: true }).debug, true);
   const kept = {};
-  globalThis.localStorage = { getItem: (k) => kept[k] || null, setItem: (k, v) => { kept[k] = v; } };
+  /** @type {any} */ (globalThis).localStorage = { getItem: (k) => kept[k] || null, setItem: (k, v) => { kept[k] = v; } };
   try {
     GameSettings.store(GameSettings.normalize({ debug: true }));
     assert.equal(GameSettings.load().debug, true, "remembered across a reload");
-  } finally { delete globalThis.localStorage; }
+  } finally { delete /** @type {any} */ (globalThis).localStorage; }
   const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
   const panel = html.slice(html.indexOf('id="settingsOverlay"'), html.indexOf('id="endOverlay"'));
   assert.ok(panel.includes('id="debugRow"'), "the switch sits in the settings");

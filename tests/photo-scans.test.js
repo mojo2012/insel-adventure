@@ -38,8 +38,8 @@ test("all scans are there and the page loads them before the game", () => {
 
 test("leaves lie on the sheet with the tip on top, each in its own place", () => {
   const seen = [];
-  for (const [kind, count] of [["fern", 3], ["fir", 4], ["broad", 4], ["birch", 3], ["willow", 2], ["dock", 2], ["blade", 3], ["plain", 1], ["jagged", 2], ["lobed", 1], ["oval", 1], ["trefoil", 1], ["round", 1],
-    ["daisy", 1], ["poppy", 1], ["cornflower", 1], ["buttercup", 1], ["celandine", 1], ["clover", 1], ["violet", 1], ["dandelion", 1]]) {
+  for (const [kind, count] of /** @type {[string, number][]} */ ([["fern", 3], ["fir", 4], ["broad", 4], ["birch", 3], ["willow", 2], ["dock", 2], ["blade", 3], ["plain", 1], ["jagged", 2], ["lobed", 1], ["oval", 1], ["trefoil", 1], ["round", 1],
+    ["daisy", 1], ["poppy", 1], ["cornflower", 1], ["buttercup", 1], ["celandine", 1], ["clover", 1], ["violet", 1], ["dandelion", 1]])) {
     for (let i = 0; i < count; i++) {
       const [u0, u1, stalk, tip] = PhotoScans.leafUv(kind, i);
       assert.ok(u0 >= 0 && u1 <= 1 && u0 < u1 && tip >= 0 && stalk <= 1 && tip < stalk, kind + i);

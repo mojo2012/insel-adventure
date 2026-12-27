@@ -185,7 +185,7 @@ test("wherever lava is drawn over the ground, standing there is touch", () => {
 });
 
 test("dry shore and a rock out of the lava are heat, not touch", () => {
-  let dry = null;
+  let /** @type {any} */ dry = null;
   for (let x = plan.middle.x - 80; x < plan.middle.x + 80 && !dry; x += 0.5)
     for (let z = plan.middle.z - 80; z < plan.middle.z + 80; z += 0.5)
       if (plan.lakeEdge(x, z) < 0 && ground(x, z) > plan.level + 0.5) { dry = { x, z }; break; }

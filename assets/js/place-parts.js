@@ -54,7 +54,7 @@
   function photos() { return InselAdventure.PhotoScans && InselAdventure.PhotoScans.surfaces; }
   function heightTextures(THREE, canvas, wear) {
     var rock = photos() && photos().pixels.rock[0], rockSize = rock && Math.sqrt(rock.length / 4);
-    var w = canvas.width, h = canvas.height, src = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+    var w = canvas.width, h = canvas.height, src = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d")).getImageData(0, 0, w, h).data;
     var color = new Uint8Array(w * h * 4), bump = new Uint8Array(w * h * 4);
     for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
       /* Canvas rows run down, texture rows run up. */
@@ -71,7 +71,7 @@
   function carvedMaterial(THREE) {
     var n = 512, canvas = document.createElement("canvas"), r = tools.randomSource(4711);
     canvas.width = canvas.height = n;
-    var g = canvas.getContext("2d");
+    var g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     g.fillStyle = "rgb(120,120,120)"; g.fillRect(0, 0, n, n);
     for (var i = 0; i < 16; i++) drawGlyph(g, (i % 4) * n / 4, Math.floor(i / 4) * n / 4, n / 4, r);
     var t = heightTextures(THREE, canvas, 0.7);
@@ -82,7 +82,7 @@
   function thatchMaterial(THREE) {
     var w = 512, h = 256, canvas = document.createElement("canvas"), r = tools.randomSource(815);
     canvas.width = w; canvas.height = h;
-    var g = canvas.getContext("2d");
+    var g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     g.lineCap = "round";
     for (var i = 0; i < 2600; i++) {
       var x = r() * w, y = r() * h * 0.70 - 30, len = 60 + r() * 120, tone = 0.45 + r() * 0.55, grey = r();
@@ -96,7 +96,7 @@
       /* The scan fills the painted, frayed outline. */
       var straw = document.createElement("canvas"), px = photos().pixels.thatch[0];
       straw.width = straw.height = 512;
-      straw.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length), 512, 512), 0, 0);
+      /** @type {CanvasRenderingContext2D} */ (straw.getContext("2d")).putImageData(new ImageData(new Uint8ClampedArray(px.buffer, px.byteOffset, px.length), 512, 512), 0, 0);
       g.globalCompositeOperation = "source-atop"; g.globalAlpha = 0.86;
       g.drawImage(straw, 0, 0, w, h);
     }
@@ -282,7 +282,7 @@
   /** Rock paintings: "voyage", "hands", "mountain" or "hunt". */
   function paintingMaterial(THREE, kind) {
     var w = 512, h = 256, canvas = document.createElement("canvas"), g, r = tools.randomSource(kind.length * 77 + kind.charCodeAt(0));
-    canvas.width = w; canvas.height = h; g = canvas.getContext("2d");
+    canvas.width = w; canvas.height = h; g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
     var red = "rgba(122,42,20,", black = "rgba(28,20,16,", ochre = "rgba(176,104,30,";
     function stroke(color, width, points) {
       /* Dabbed on with a finger: many soft dots along the line. */

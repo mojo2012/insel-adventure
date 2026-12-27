@@ -45,13 +45,13 @@
   /** Paint the bar, then let the next block of generation run. */
   function loadStep(pct, label) {
     setLoad(pct, label);
-    return new Promise(function (resolve) {
+    return /** @type {Promise<void>} */ (new Promise(function (resolve) {
       var done = false;
       function finish() { if (!done) { done = true; resolve(); } }
       requestAnimationFrame(function () { requestAnimationFrame(finish); });
       /* A hidden tab gets no animation frames; never stall the build. */
       setTimeout(finish, 150);
-    });
+    }));
   }
 
   InselAdventure.LoadingScreen = { showLoading: showLoading, hideLoading: hideLoading, loadStep: loadStep, papersReady: papersReady };

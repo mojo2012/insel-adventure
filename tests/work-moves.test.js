@@ -39,7 +39,7 @@ function run(work, seconds, wanting) {
 
 test("tool use turns the figure to its target before the swing lands", () => {
   const { S, work } = setup();
-  let hitFace = null;
+  let /** @type {any} */ hitFace = null;
   /* Tree 60 degrees to the side, already at standing distance. */
   const tx = Math.sin(1.05) * 1.1, tz = Math.cos(1.05) * 1.1;
   work.beginAction("chop", { x: tx, z: tz, r: 0.3 }, () => { hitFace = S.face; });
@@ -63,7 +63,7 @@ test("the turn is smooth, not a snap", () => {
 
 test("too far inside the action range: steps closer, then swings", () => {
   const { S, work } = setup();
-  let hitAt = null;
+  let /** @type {any} */ hitAt = null;
   work.beginAction("chop", { x: 0, z: 3.2, r: 0.3 }, () => { hitAt = Math.hypot(S.px, S.pz - 3.2); });
   const before = Math.hypot(S.px, S.pz - 3.2);
   run(work, 4);
@@ -75,7 +75,7 @@ test("too far inside the action range: steps closer, then swings", () => {
 test("the approach eases in and out instead of teleporting or sliding", () => {
   const { S, work } = setup();
   work.beginAction("chop", { x: 0, z: 3.2, r: 0.3 }, () => {});
-  let last = S.pz, fastest = 0, firstStep = null;
+  let last = S.pz, fastest = 0, /** @type {any} */ firstStep = null;
   for (let i = 0; i < 240 && work.playerAction && !work.playerAction.done; i++) {
     work.stepAction(1 / 60, false);
     const moved = Math.abs(S.pz - last);
@@ -118,7 +118,7 @@ test("letting go and pressing again cancels, even mid-swing before impact", () =
 
 test("standing too close steps back a little, facing the target", () => {
   const { S, work } = setup();
-  let hitAt = null;
+  let /** @type {any} */ hitAt = null;
   work.beginAction("smash", { x: 0, z: 0.55, r: 0.4 }, () => { hitAt = Math.abs(S.pz - 0.55); });
   run(work, 4);
   assert.ok(hitAt !== null && hitAt > 0.8, "backed off to " + (hitAt && hitAt.toFixed(2)) + " m");

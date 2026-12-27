@@ -85,7 +85,7 @@
   function foliageAtlas(THREE, stamps) {
     var cell = 512, cv = global.document.createElement("canvas");
     cv.width = cv.height = cell * 2;
-    var ctx = cv.getContext("2d", { willReadFrequently: true });
+    var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true }));
     var r = randomSource(41207);
     ctx.lineCap = "round";
     function leafAt(x, y, a, depth, size) {
@@ -306,7 +306,7 @@
   function birchAtlas(THREE, stamps) {
     var w = 512, h = 768, cv = global.document.createElement("canvas");
     cv.width = w * 2; cv.height = h;
-    var ctx = cv.getContext("2d", { willReadFrequently: true }), r = randomSource(52011);
+    var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(52011);
     ctx.lineCap = "round";
     /** A pointed rhombus, broadest near the stalk. */
     function leaf(x, y, a, size, depth) {
@@ -358,7 +358,7 @@
   function willowAtlas(THREE, stamps) {
     var w = 512, h = 768, cv = global.document.createElement("canvas");
     cv.width = w * 2; cv.height = h;
-    var ctx = cv.getContext("2d", { willReadFrequently: true }), r = randomSource(61507);
+    var ctx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d", { willReadFrequently: true })), r = randomSource(61507);
     ctx.lineCap = "round";
     function strand(x, length, depth) {
       var phase = r() * 6.28, sway = 3 + r() * 7, hue = 68 + r() * 16, y = 0, px = x, step = 11;
@@ -653,14 +653,14 @@
   }
   /** One leaflet: pale midrib, darker blade, dry tip. */
   function leafletTexture(THREE, stamps) {
-    var w = 16, h = 64, data = new Uint8Array(w * h * 4);
+    var w = 16, h = 64, px = null, data = new Uint8Array(w * h * 4);
     if (stamps) {
       /* The veins of a broad blade of grass, stretched over the whole leaflet. */
-      var canvas = global.document.createElement("canvas"), g = canvas.getContext("2d");
+      var canvas = global.document.createElement("canvas"), g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
       w = canvas.width = 32; h = canvas.height = 256; data = new Uint8Array(w * h * 4);
       g.fillStyle = "rgb(153,153,153)"; g.fillRect(0, 0, w, h);
       g.save(); g.scale(1, -1); g.drawImage(stamps.sheet, 774, 780, 26, 236, 0, -h, w, h); g.restore();
-      var px = g.getImageData(0, 0, w, h).data;
+      px = g.getImageData(0, 0, w, h).data;
     }
     for (var y = 0; y < h; y++) {
       for (var x = 0; x < w; x++) {
@@ -1194,7 +1194,7 @@
     function shape(name) {
       var geometry = options.models.shape("nature/" + name), twigs = geometry.userData.twigs;
       /* Ends of the boughs, fruit hangs there: three numbers each. */
-      if (twigs) geometry.userData.twigs = twigs.map(function (v, i) { return i % 3 ? null : twigs.slice(i, i + 3); }).filter(Boolean);
+      if (twigs) geometry.userData.twigs = twigs.map(function (_v, i) { return i % 3 ? null : twigs.slice(i, i + 3); }).filter(Boolean);
       return geometry;
     }
     function stone(name) {

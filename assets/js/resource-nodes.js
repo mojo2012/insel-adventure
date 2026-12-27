@@ -43,7 +43,7 @@
           ref = { kind: "berries" }; refs.push(ref);
           var a = game.rng() * Math.PI * 2, rr = 0.55 + game.rng() * 0.5;
           /* On the outside of the foliage, in the upper half. */
-          var bush = bushes[k % 2].entry, high = game.rng() * 0.75, flat = Math.sqrt(1 - high * high) * bush.sx * (0.86 + (rr - 0.55) * 0.24);
+          var /** @type {any} */ bush = bushes[k % 2].entry, high = game.rng() * 0.75, flat = Math.sqrt(1 - high * high) * bush.sx * (0.86 + (rr - 0.55) * 0.24);
           addInstance("berry", bush.x + Math.cos(a) * flat, bush.y + high * bush.sy * 0.95, bush.z + Math.sin(a) * flat,
             qEuler(0, a, 0), 1.25, 1.25, 1.25, null, ref);
         }
@@ -208,7 +208,7 @@
     scatterCoconutNodes(config.areaCount(PILES.coconut.number));
     scatterNode("berry", config.areaCount(berry.number), function (x, z, h) { return h > berry.height[0] && h < H(berry.height[1]) && moisture(x, z) > berry.moist; });
     scatterWoodNodes(config.areaCount(PILES.wood.number));
-    scatterNode("stone", config.areaCount(stone.number), function (x, z, h, d) {
+    scatterNode("stone", config.areaCount(stone.number), function (_x, _z, h, d) {
       return h > stone.height && (h > H(stone.rocky.above) || d > stone.rocky.coast || game.rng() < stone.elsewhere);
     });
     /* Extra supplies at landmarks and lake shores. */

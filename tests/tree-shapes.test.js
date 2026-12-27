@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const loaded = require("../assets/three.min.js");
 const THREE = loaded.Color ? loaded : globalThis.THREE;
-globalThis.self = globalThis;
+/** @type {any} */ (globalThis).self = globalThis;
 require("../assets/gltf-loader.min.js");
 ["core", "mesh-tools", "fruit-trees"].forEach((name) => require("../assets/js/" + name + ".js"));
 const { load } = require("../assets/js/model-store.js");
@@ -36,7 +36,7 @@ test("earth lies around the foot of a tree on a slope only, and follows it", () 
 });
 
 test("the numbers of a trunk describe the shape in its file, so that cut pieces fit", () => {
-  for (const [name, y] of [["trunk", 0.45], ["pineTrunk", 0.45], ["birchTrunk", 0.45], ["palmTrunk", 0.5]]) {
+  for (const [name, y] of /** @type {[string, number][]} */ ([["trunk", 0.45], ["pineTrunk", 0.45], ["birchTrunk", 0.45], ["palmTrunk", 0.5]])) {
     const at = shapes.treeGeo[name].attributes.position, shape = shapes.TRUNK_SHAPES[name], ring = [];
     for (let i = 0; i < at.count; i++) if (Math.abs(at.getY(i) - y) < 0.02) ring.push([at.getX(i), at.getZ(i)]);
     assert.ok(ring.length > 8, name);

@@ -396,11 +396,11 @@
         });
       }
       removeMeshes(chunk) {
-        chunk.meshes.forEach(function (mesh) {
+        chunk.meshes.forEach((mesh) => {
           this.scene.remove(mesh);
           mesh.geometry.dispose();   // per-mesh clone carrying aFade
           mesh.dispose();
-        }, this);
+        });
         chunk.meshes = [];
       }
       /** Call every frame: grow the next missing chunk or refresh one that is out of date. */
@@ -414,7 +414,7 @@
       }
       /** The blending distances changed: refresh every chunk step by step. */
       refreshLod() {
-        Object.keys(this.chunks).forEach(function (key) { this.chunks[key].genCamX = 1e9; }, this);
+        Object.keys(this.chunks).forEach((key) => { this.chunks[key].genCamX = 1e9; });
       }
       disposeChunk(key) {
         var chunk = this.chunks[key];
@@ -564,23 +564,23 @@
       regrow(nowHours) {
         var regrown = [], stale = {};
         var steps = Math.floor(this.chunkSize / this.spacing);
-        this.felled.forEach(function (info, id) {
+        this.felled.forEach((info, id) => {
           if (nowHours - info.at < 72) return;
           this.felled.delete(id);
           regrown.push(id);
           var g = id.split(":");
           stale[Math.floor(g[0] / steps) + "," + Math.floor(g[1] / steps)] = true;
-        }, this);
+        });
         this.rebuild(Object.keys(stale));
         return regrown;
       }
       rebuild(keys) {
-        keys.forEach(function (key) {
+        keys.forEach((key) => {
           var chunk = this.chunks[key];
           if (!chunk) return;
           this.disposeChunk(key);
           this.generateChunk(chunk.cx, chunk.cz);
-        }, this);
+        });
       }
       rebuildLoaded() { this.rebuild(Object.keys(this.chunks)); }
       addExclusion(x, z, r) {
@@ -610,12 +610,12 @@
         this.felled.clear();
         this.hits.clear();
         if (Array.isArray(list)) {
-          list.slice(0, 20000).forEach(function (item) {
+          list.slice(0, 20000).forEach((item) => {
             if (Array.isArray(item) && typeof item[0] === "string" && isFinite(item[1])) {
               this.felled.set(item[0], { at: item[1], dir: typeof item[2] === "number" && isFinite(item[2]) ? item[2] : null, windfall: game.felling.windfallKind(item[3]),
                 segs: typeof item[4] === "number" && isFinite(item[4]) ? Math.max(0, Math.floor(item[4])) : null });
             }
-          }, this);
+          });
         }
         this.rebuildLoaded();
       }

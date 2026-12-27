@@ -75,7 +75,7 @@
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
     /* Lit like the ground they lie on, whichever way they are turned. */
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map(function (v, i) { return i % 3 === 1 ? 1 : 0; }), 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map(function (_v, i) { return i % 3 === 1 ? 1 : 0; }), 3));
     return g;
   }
 
@@ -105,7 +105,7 @@
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map(function (v, i) { return i % 3 === 1 ? 1 : 0; }), 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map(function (_v, i) { return i % 3 === 1 ? 1 : 0; }), 3));
     g.setIndex(index);
     return g;
   }
@@ -209,7 +209,7 @@
       show: function (key, tree) {
         hide(key);
         if (!(tree.left < tree.total)) return;
-        var place = { tree: tree, group: new THREE.Group(), state: null };
+        var /** @type {any} */ place = { tree: tree, group: new THREE.Group(), state: null };
         place.group.name = "felling litter";
         options.scene.add(place.group);
         places.set(key, place);

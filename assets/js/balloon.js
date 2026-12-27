@@ -157,7 +157,7 @@
     blown("envelope", function () { return give; });
     blown("net", function () { return give; });
     /* Shreds in the branches: how far a corner is from where it hangs is in its uv. */
-    blown("shreds", function (g) { return function (x, y, z, i) { return [0, 0, g.attributes.uv.getX(i)]; }; });
+    blown("shreds", function (g) { return function (_x, _y, _z, i) { return [0, 0, g.attributes.uv.getX(i)]; }; });
     /* The anchor rope over a limb, down to the grapnel in the roots. */
     blown("line", function () { return function (x, y) { return [y < 7 ? 0 : smooth(4.4, 0.8, x), 0]; }; });
 

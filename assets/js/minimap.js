@@ -96,7 +96,7 @@
         and ruin stands on the map, the still-undiscovered ones written
         in red, and their tooltip says so and gives the coordinates. */
     function mapMarks() {
-      var marks = [], debug = debugOn();
+      var /** @type {any[]} */ marks = [], debug = debugOn();
       function own(list, symbol, text) { list.forEach(function (o) { marks.push({ x: o.x, z: o.z, symbol: symbol, own: true, red: !!text, text: text || "", tip: ownTip(symbol, text) }); }); }
       marks.push({ x: SPAWN.x + 34, z: SPAWN.z + 20, symbol: null, text: phrase("minimap.startingBeach"), tip: { title: phrase("minimap.startingBeach"), text: phrase("minimap.whereCameAshore") } });
       SIGHTS.forEach(function (lm) {
@@ -161,7 +161,7 @@
       return InselAdventure.MapView.fit(w, h, b, wide ? [w * 0.27, 14, w * 0.13, 14 + low] : w > h ? [w * 0.24, 22, w * 0.16, 22 + low] : [22, 84, 22, 84]);
     }
     function drawMinimap() {
-      var size = fitMapCanvas(), cx = size.cv.getContext("2d"), expanded = mapExpanded(), marks = mapMarks(), rivers = mapRivers(), view, sheet, style;
+      var size = fitMapCanvas(), cx = /** @type {CanvasRenderingContext2D} */ (size.cv.getContext("2d")), expanded = mapExpanded(), marks = mapMarks(), rivers = mapRivers(), view, sheet, style;
       if (expanded) {
         var fit = wholeIsland(size.w, size.h);
         if (!fit.same(mapFit)) { mapFit = fit; mapView = fit; }
@@ -225,7 +225,7 @@
       legend.innerHTML = "";
       Object.keys(OWN_SIGNS).forEach(function (symbol) {
         if (!used[symbol]) return;
-        var row = document.createElement("li"), cv = document.createElement("canvas"), cx = cv.getContext("2d");
+        var row = document.createElement("li"), cv = document.createElement("canvas"), cx = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
         cv.width = cv.height = 60; cx.scale(2, 2);
         InselAdventure.PaperMap.symbol(cx, symbol, 15, 16, 1.2);
         row.appendChild(cv); row.appendChild(document.createTextNode(OWN_SIGNS[symbol]));
@@ -313,13 +313,13 @@
     }
     /* Moving and zooming the large map: drag, wheel or two fingers. A drag is no click. */
     var mapFingers = new Map(), mapDragged = false;
-    $("mapCanvas").addEventListener("pointerdown", function (e) {
+    $("mapCanvas").addEventListener("pointerdown", /** @this {any} */ function (e) {
       if (!mapExpanded()) return;
       if (!mapFingers.size) mapDragged = false;
       mapFingers.set(e.pointerId, { x: e.clientX, y: e.clientY, way: 0 });
       this.setPointerCapture(e.pointerId);
     });
-    $("mapCanvas").addEventListener("pointermove", function (e) {
+    $("mapCanvas").addEventListener("pointermove", /** @this {any} */ function (e) {
       var finger = mapFingers.get(e.pointerId);
       if (!finger || !mapExpanded()) return;
       var dx = e.clientX - finger.x, dy = e.clientY - finger.y, /** @type {any} */ other = null;
@@ -336,7 +336,7 @@
     ["pointerup", "pointercancel"].forEach(function (type) {
       $("mapCanvas").addEventListener(type, function (e) { mapFingers.delete(e.pointerId); });
     });
-    $("mapCanvas").addEventListener("wheel", function (e) {
+    $("mapCanvas").addEventListener("wheel", /** @this {any} */ function (e) {
       if (!mapExpanded()) return;
       e.preventDefault();
       InselAdventure.Tips.hide();
@@ -354,7 +354,7 @@
     /* In the debug mode the numbers of the place under the mouse ride
        along beside the pointer, in the same writing the "Ort" field
        takes, so a spot can be read off and typed back in. */
-    $("mapCanvas").addEventListener("pointermove", function (e) {
+    $("mapCanvas").addEventListener("pointermove", /** @this {any} */ function (e) {
       var el = $("mapCoords");
       if (!el || e.pointerType === "touch" || e.buttons || !debugOn() || !mapExpanded() || !mapView) { hideMapCoords(); return; }
       var rect = this.getBoundingClientRect(), box = $("minimap").getBoundingClientRect();

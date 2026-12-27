@@ -55,7 +55,7 @@
   function seedOf(cx, cz) { return (Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663) ^ 0x51ab) >>> 0; }
   /** The colony of a cell or null: { x, z, level, pads: [{ x, z, r, y, turn, flower }] }. */
   function colony(world, cx, cz) {
-    var r = InselAdventure.SeededRandom.source(seedOf(cx, cz)), found = null, i;
+    var r = InselAdventure.SeededRandom.source(seedOf(cx, cz)), /** @type {any} */ found = null, i;
     for (i = 0; i < 14 && !found; i++) {
       var x = (cx + r()) * CELL, z = (cz + r()) * CELL, want = r();
       if (world.levelAt(x, z) > FRESH && want * 0.8 < lilySite(siteAt(world, x, z))) found = { x: x, z: z, level: world.levelAt(x, z), pads: [] };
@@ -168,7 +168,7 @@
       this.goal = null; this.mode = "sit"; this.wait = 1.5 + this.random() * 6;
     }
     fly(dt) {
-      var h = this.hop;
+      var /** @type {any} */ h = this.hop;
       h.t = Math.min(1, h.t + dt / HOP_TIME);
       this.x = mix(h.x, h.tx, h.t); this.z = mix(h.z, h.tz, h.t);
       if (h.t < 1) {
@@ -229,7 +229,7 @@
     }
     /** Closest visible frog; accept(x, z) may refuse a direction. */
     nearest(x, z, reach, accept) {
-      var best = null, least = reach == null ? CATCH_REACH : reach;
+      var /** @type {any} */ best = null, least = reach == null ? CATCH_REACH : reach;
       this.frogs.forEach(function (frog) {
         var d = Math.hypot(frog.x - x, frog.z - z);
         if (!frog.hidden && d < least && (!accept || accept(frog.x, frog.z))) { best = frog; least = d; }

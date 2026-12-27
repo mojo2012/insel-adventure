@@ -76,7 +76,7 @@
   function shareShaders(THREE) {
     THREE.InstancedMesh = class extends THREE.InstancedMesh {
       get uuid() { return kindOf(this); }
-      set uuid(value) {}
+      set uuid(_value) {}
     };
   }
 
@@ -158,7 +158,7 @@
     }
     adopt(made) {
       var self = this, mesh = made.object, kind = Object.getPrototypeOf(made), pooled = !!mesh.userData.pool;
-      var needsUpdate = Object.getOwnPropertyDescriptor(kind, "needsUpdate").get, mapped = null, matrix = null, color = null;
+      var needsUpdate = /** @type {any} */ (Object.getOwnPropertyDescriptor(kind, "needsUpdate")).get, mapped = null, matrix = null, color = null;
       Object.defineProperty(made, "needsUpdate", { get: function () { return pooled !== !!mesh.userData.pool || needsUpdate.call(made); } });
       made.getAttributes = function () {
         if (made.attributes && (matrix !== mesh.instanceMatrix || color !== mesh.instanceColor)) made.attributes = null;

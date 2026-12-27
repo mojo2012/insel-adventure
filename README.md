@@ -1490,6 +1490,20 @@ npx -p typescript@6.0.3 tsc -p .
 ```
 
 ```bash
+npx -p typescript@6.0.3 tsc -p tests
+```
+
+```bash
+npx -p typescript@6.0.3 node tools/types.js
+```
+
+The type check reads the plain JavaScript of the game, the tests and the tools, and is as strict
+as TypeScript gets (`tsconfig.json`; `tests/tsconfig.json` for what runs in Node.js). Two rules are
+not reached everywhere yet: every parameter has a type, and what a list or table gives may
+be missing. `tools/types.js` therefore counts such places in every file against `tools/types.json`:
+no file may get more, a new file starts with none, and `--save` writes down when there are fewer.
+
+```bash
 node tools/smoke.js
 ```
 

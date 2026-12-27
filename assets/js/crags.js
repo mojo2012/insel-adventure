@@ -244,7 +244,7 @@
       var first = stand((r() - 0.5) * world.size, (r() - 0.5) * world.size, 0);
       /* The same layer goes on along the slope, up and down a little. */
       for (var way = -1; first && way < 2; way += 2) {
-        for (var at = first, m = Math.floor(r() * 5); at && m > 0; m--) {
+        for (var /** @type {any} */ at = first, m = Math.floor(r() * 5); at && m > 0; m--) {
           var step = shapes[at.shape].kind.width * at.size * (0.62 + r() * 0.3) * way, fall = (r() - 0.5) * 7;
           at = stand(at.x + Math.cos(at.face) * step + Math.sin(at.face) * fall, at.z - Math.sin(at.face) * step + Math.cos(at.face) * fall, 0.4);
         }
@@ -482,7 +482,7 @@
       }
       return list;
     }
-    var skin = points(front), behind = back && points(back), faces = [];
+    var /** @type {any} */ skin = points(front), /** @type {any} */ behind = back && points(back), faces = [];
     function weave(list) {
       function triangle(a, b, c) {
         var p = list[a], q = list[b], o = list[c];

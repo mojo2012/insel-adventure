@@ -34,7 +34,7 @@
        nodes, built structures, holes, bases, rocks) travel as additive
        deltas derived from the save format, best-effort. */
     var MP = InselAdventure.Multiplayer;
-    var mp = {
+    var /** @type {any} */ mp = {
       role: null,            // null | "host" | "guest"
       tint: null,            // own random garment tint for this session
       peer: null, code: null, name: "", seat: 0, myId: "host",
@@ -300,7 +300,7 @@
     function mpNameSprite(name, color) {
       var canvas = document.createElement("canvas");
       canvas.width = 256; canvas.height = 64;
-      var ctx = canvas.getContext("2d");
+      var ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
       ctx.font = "900 30px system-ui, sans-serif";
       var w = Math.min(240, ctx.measureText(name).width + 36);
       ctx.fillStyle = "rgba(9,34,42,.72)";
@@ -1030,8 +1030,8 @@
     /* The player name is entered at the start, kept locally and shown
        above the head in multiplayer (never in single player). */
     ["mpNameInput", "playerNameInput"].forEach(function (id) {
-      mpEl(id).addEventListener("change", function () { mpSetName(this.value, true); });
-      mpEl(id).addEventListener("input", function () {
+      mpEl(id).addEventListener("change", /** @this {any} */ function () { mpSetName(this.value, true); });
+      mpEl(id).addEventListener("input", /** @this {any} */ function () {
         var other = mpEl(id === "mpNameInput" ? "playerNameInput" : "mpNameInput");
         if (other) other.value = this.value;
       });

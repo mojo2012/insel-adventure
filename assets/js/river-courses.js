@@ -30,6 +30,11 @@
     /** land: { surface (RiverSurface), trenches, lakes, blocked(x, z): nothing flows through here,
         firm(x, z): 0..1, how much the ground withstands the water } */
     constructor(land) {
+      /** @type {any[]} */ this.streams;
+      /** @type {any[]} */ this.dams;
+      /** @type {Map<any, any>} */ this.dry;
+      /** @type {Map<any, any>} */ this.levels;
+      /** @type {any[]} */ this.pieces;
       this.land = land;
       this.at = new Map();      // small point -> where it lies in the rivers as they were
       this.reset();
@@ -150,7 +155,7 @@
       var river = intake.river, i0 = intake.i, self = this;
       /* No water comes here any more. */
       if (river && this.streams.some(function (s) { return s.from.river === river && s.dam && s.dam.at <= i0 && (!s.end.river || s.end.river !== river || s.end.i > i0); })) return;
-      var way = this.search(intake);
+      var /** @type {any} */ way = this.search(intake);
       if (!way) return;
       var dam = this.dams.filter(function (d) { return d.river === river && d.at >= i0 && (way.end.river !== river || way.end.i > d.at); })[0] || null;
       var level = intake.level, floor = way.nodes[0].h, share = dam ? 1 : clamp(0.2 + 0.4 * (level - floor), 0.25, 0.7);
@@ -197,7 +202,7 @@
         var key = j * 100000 + i;
         if (i < 1 || j < 1 || i >= most || j >= most || seen.has(key)) return;
         seen.add(key);
-        var g = self.height(i, j), long = from ? size * Math.hypot(i - from.i, j - from.j) : 0, node = { i: i, j: j, h: g.h, dug: g.dug, from: from, long: from ? from.long + long : 0, wild: from ? from.wild + !g.dug : 0, into: null };
+        var g = self.height(i, j), long = from ? size * Math.hypot(i - from.i, j - from.j) : 0, /** @type {any} */ node = { i: i, j: j, h: g.h, dug: g.dug, from: from, long: from ? from.long + long : 0, wild: from ? from.wild + !g.dug : 0, into: null };
         /* Always on at the lowest point: straight down, and out of a hollow over its lowest rim. */
         node.f = g.h + 0.0005 * node.long;
         node.low = from ? Math.min(from.low, g.h) : g.h;
@@ -433,7 +438,7 @@
   /**
    * options: { courses, build(stations, isNew): { group, update(seconds, camera, height) } }
    */
-  function view(THREE, options) {
+  function view(_THREE, options) {
     var courses = options.courses, shown = new Map();
     function drop(key) {
       var made = shown.get(key);

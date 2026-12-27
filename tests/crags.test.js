@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Crags = require("../assets/js/crags.js");
 
-function hill(slope) { return (x, z) => 60 - z * slope; }
+function hill(slope) { return (_x, z) => 60 - z * slope; }
 function world(slope, more) {
   return Object.assign({ size: 1200, ground: hill(slope), noise: () => 0.3, free: () => true, low: -1e9, count: 60, seed: 5 }, more);
 }
@@ -24,7 +24,7 @@ test("crags stand on slopes, look downhill and keep apart", () => {
   assert.ok(list.length > 20, "got " + list.length);
   for (const c of list) assert.ok(Math.cos(c.face) > 0.9, "faces down the slope");
   /* Nothing hangs in the air where the ground falls away behind. */
-  const ridge = (x, z) => 60 - Math.abs(z) * 0.9;
+  const ridge = (_x, z) => 60 - Math.abs(z) * 0.9;
   for (const c of Crags.plan(world(0.9, { ground: ridge }))) assert.ok(Math.abs(c.z) > 1, "no wall astride a sharp ridge");
   assert.deepEqual(Crags.plan(world(0.9)), list, "the same every time");
   assert.equal(Crags.plan(world(0.05)).length, 0, "none on flat land");

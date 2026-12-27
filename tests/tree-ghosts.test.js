@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const TreeGhosts = require("../assets/js/tree-ghosts.js");
 
-class Attribute { constructor(array) { this.array = array; } setUsage() {} clearUpdateRanges() {} addUpdateRange(from, count) { this.sent = count; } }
+class Attribute { constructor(array) { this.array = array; } setUsage() {} clearUpdateRanges() {} addUpdateRange(_from, count) { this.sent = count; } }
 class Mesh { constructor(geometry, material, count) { Object.assign(this, { geometry, material, count, userData: {} }); } dispose() {} }
 const THREE = { InstancedBufferAttribute: Attribute, InstancedMesh: Mesh };
 /* Like the game's own: disposing lets go of the borrowed attributes. */

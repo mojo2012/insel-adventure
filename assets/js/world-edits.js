@@ -66,7 +66,7 @@
      * Returns { data, rebuild, done: [text], notes: [text] }.
      */
     static apply(before, changes, world) {
-      var data = JSON.parse(JSON.stringify(before)), out = { data: data, rebuild: false, done: [], notes: [] };
+      var data = JSON.parse(JSON.stringify(before)), out = { data: data, rebuild: false, done: /** @type {any[]} */ ([]), notes: [] };
       if (!Array.isArray(changes) || !changes.length) no("Name at least one change.");
       changes.forEach(function (change) {
         if (!change || !Object.prototype.hasOwnProperty.call(DO, change.do)) no("Unknown change. There are: " + Object.keys(DO).join(", "));
@@ -360,7 +360,7 @@
       refreshHUD();
     }
     function bring(data, before) {
-      try { load(data); } catch (err) {
+      try { load(data); } catch (/** @type {any} */ err) {
         load(before);
         throw new Error("Nothing was changed, the game could not take it: " + (err && err.message || err));
       }
@@ -393,7 +393,7 @@
       if (!entry) no(id == null ? "There is no change to undo." : "There is no backup " + id + ".");
       var minutes = Math.round((S.playTime - entry.playTime) / 60);
       if (minutes >= 5 && !anyway) no("The user has played " + minutes + " minutes since then, and going back takes all of that away too. Ask the user first, then use anyway; or make single changes instead.");
-      var now = saveGame("snapshot"), kept = backups.add("undo", "going back to before: " + entry.why, now);
+      var now = saveGame("snapshot"), /** @type {any} */ kept = backups.add("undo", "going back to before: " + entry.why, now);
       if (!kept) no("Nothing was changed: the browser has no room for the copy of the game from now.");
       bring(JSON.parse(entry.raw), now);
       backups.drop(entry.id);

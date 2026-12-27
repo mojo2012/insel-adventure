@@ -47,7 +47,7 @@
       this.map = this.target(size); this.still = this.target(size); this.building = this.target(size);
       this.closeMap = this.target(CLOSE_SIZE);
       this.lights = {};
-      ["now", "still", "building"].forEach(function (name) { this.lights[name] = { position: new THREE.Vector3(), target: new THREE.Vector3() }; }, this);
+      ["now", "still", "building"].forEach((name) => { this.lights[name] = { position: new THREE.Vector3(), target: new THREE.Vector3() }; });
       this.camera = sun.shadow.camera.clone(); this.closeCamera = sun.shadow.camera.clone();
       this.root = new THREE.Scene();
       this.root.matrixWorldAutoUpdate = false;

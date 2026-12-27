@@ -103,7 +103,7 @@ test("river beds only fall downstream and tributaries join their river", () => {
     if (!river.joins) return;
     const main = terrain.rivers.find((r) => r.name === river.joins);
     const mouth = river.path[river.path.length - 1];
-    let nearest = null, best = 1e18;
+    let /** @type {any} */ nearest = null, best = 1e18;
     main.path.forEach((p) => {
       const d = Math.hypot(p.x - mouth.x, p.z - mouth.z);
       if (d < best) { best = d; nearest = p; }

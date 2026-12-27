@@ -136,11 +136,11 @@ renderer.setPixelRatio(IA.FrameGovernor.pixelRatio(devicePixelRatio, window.inne
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 /* Software rendering (preview environments without a GPU) is extremely slow: fewer pixels, no shadows, coarser terrain mesh, shorter part view distances and thinner meadow cards there. Tree completeness, density and crowns are unchanged; real GPU devices keep full quality. */
-var softwareRenderer = false;
+var softwareRenderer = false, rendererName = "";
 try {
   var glCtx = renderer.getContext();
   var dbgExt = glCtx.getExtension("WEBGL_debug_renderer_info");
-  var rendererName = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL)) : "";
+  if (dbgExt) rendererName = String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL));
   if (/swiftshader|llvmpipe|software/i.test(rendererName)) {
     softwareRenderer = true;
     renderer.setPixelRatio(0.08);
@@ -153,7 +153,7 @@ $("game").appendChild(renderer.domElement);
 /* Light, sky, haze, grading and post-processing live in atmosphere.js.
    ?graphics=low|medium|high pins the quality; otherwise it starts by
    device and steps down when frames stay slow. */
-var requestedQuality = new URLSearchParams(window.location.search).get("graphics");
+var /** @type {any} */ requestedQuality = new URLSearchParams(window.location.search).get("graphics");
 if (["low", "medium", "high"].indexOf(requestedQuality) < 0) requestedQuality = null;
 /* Player settings (gear button): graphics quality and key bindings,
    kept in their own storage key so a restart never loses them. The
@@ -585,7 +585,7 @@ var workshops = IA.Workshops.create(THREE, {
   S: S, groundH: groundH, groundBaseY: groundBaseY, models: models, isNight: isNight, raise: (...args) => home.raise(...args)
 });
 /** Everything that was built or dug, without the pieces of modular bases. */
-function everyBuilding() { return [].concat(huts, mats, beds, wells, cabinets, campfires, holes, workshops.all()); }
+function everyBuilding() { return /** @type {any[]} */ ([]).concat(huts, mats, beds, wells, cabinets, campfires, holes, workshops.all()); }
 /* Bases built piece by piece; their boxes lie with those of the old places,
    so walking, camera, animals and shelter know them already. */
 var parts = IA.BuildingMode.create(THREE, {
@@ -1510,7 +1510,7 @@ async function warmUp() {
       putBack = null;
     }
     await Promise.race([renderer.backend.device.queue.onSubmittedWorkDone(), new Promise(function (resolve) { setTimeout(resolve, WARM_MOST); })]);
-  } catch (err) {
+  } catch (/** @type {any} */ err) {
     showErr(err && err.message ? err.message : String(err));
   } finally { if (putBack) putBack(); S.yaw = yaw; warming = false; chunkTimer = 0; lastT = lastRenderT = performance.now(); }
 }
@@ -1559,7 +1559,7 @@ function frame(now) {
     if (picture.perfMeter && picture.perfMeter.open) picture.perfMeter.measure(picture.perfMeter.draw, performance.now() - begun, sinceLast); else picture.renderView();
     if (claude.link.connected) claude.frame(sinceLast, drawn - begun, performance.now() - drawn);
     if (IA.WebGpu.active) atmosphere.steady.queue.add(renderer.backend.device.queue.onSubmittedWorkDone());
-  } catch (err) {
+  } catch (/** @type {any} */ err) {
     showErr(err && err.message ? err.message : String(err));
   }
 }

@@ -139,7 +139,7 @@
     var COATS = ANIMALS.horses.coats, MACAWS = ANIMALS.macaws;
     function between(range, roll) { return range[0] + roll * (range[1] - range[0]); }
     function spawn(key, kind, home, seed, count) {
-      var random = source(seed), herd = { key: key, kind: kind, home: home, list: [] }, rules = Rules.LAND[kind] || Rules.SEA[kind], many = rules ? rules.herd : MACAWS.count, n = count || many[0] + Math.floor(random() * (many[1] - many[0] + 1));
+      var random = source(seed), herd = { key: key, kind: kind, home: home, list: /** @type {any[]} */ ([]) }, rules = Rules.LAND[kind] || Rules.SEA[kind], many = rules ? rules.herd : MACAWS.count, n = count || many[0] + Math.floor(random() * (many[1] - many[0] + 1));
       if (o.missing) n -= o.missing(key);
       /* Horses only settle where they can reach the water to drink. Their
          shared anchor drifts slowly over the meadow, so the herd grazes
@@ -181,7 +181,7 @@
     }
     /** Homes around the player: fixed ones and those the land offers. */
     function populate(x, z, all) {
-      var wanted = [], i, k;
+      var /** @type {any[]} */ wanted = [], i, k;
       o.homes.forEach(function (h, n) { if (Math.hypot(h.x - x, h.z - z) < SHOW) wanted.push(["home" + n, h.kind, h, n * 911 + 5, h.count]); });
       var ci = Math.floor(x / CELL), ck = Math.floor(z / CELL);
       for (i = ci - 1; i <= ci + 1; i++) for (k = ck - 1; k <= ck + 1; k++) {
@@ -225,7 +225,7 @@
            other animals - otherwise the cap kept exactly the herds
            away that the player came to the meadow for. */
         if (herds[wanted[i][0]] || count >= most && wanted[i][1] !== "horse") continue;
-        spawn.apply(null, wanted[i]); count += herds[wanted[i][0]].list.length;
+        spawn(wanted[i][0], wanted[i][1], wanted[i][2], wanted[i][3], wanted[i][4]); count += herds[wanted[i][0]].list.length;
         /* One herd at a time keeps the frame rate even. */
         if (!all) break;
       }

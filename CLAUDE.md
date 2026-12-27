@@ -12,5 +12,7 @@
   Never glue sentences together from pieces in the code. News entries in
   `assets/js/data/news.js` need their English text under `en`.
 - The code is plain JavaScript without a build, but it is type-checked
-  (`npx -p typescript@6.0.3 tsc -p .`) and has to stay without errors. Where the
+  strictly (`npx -p typescript@6.0.3 tsc -p .`, the same with `-p tests`, and
+  `npx -p typescript@6.0.3 node tools/types.js`) and has to stay without errors. Parameters
+  of new functions get a type, new files have none missing (see README). Where the
   check cannot guess a type, say it in a comment: `/** @type {any} */`, better the real one.

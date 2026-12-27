@@ -18,7 +18,11 @@
 
   class TallGrass {
     /** field(x, z): how much tall grass belongs there, 0..1. */
-    constructor(field) { this.field = field; this.reset(); }
+    constructor(field) {
+      /** @type {any[]} */ this.cuts;
+      /** @type {Map<any, any>} */ this.grid;
+      this.field = field; this.reset();
+    }
     reset() { this.cuts = []; this.grid = new Map(); }
     static key(x, z) { return Math.floor(x / CELL) + "," + Math.floor(z / CELL); }
     add(cut) {

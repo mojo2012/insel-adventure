@@ -98,7 +98,7 @@ test("every building can be put up, every item in the bag has a picture and its 
 });
 
 test("collecting and interacting are separate: E never collects, F never interacts", () => {
-  const collectibles = [
+  const /** @type {any[][]} */ collectibles = [
     [{ kind: "collect", node: "wood" }, ["gathering.collect", "wood"]],
     [{ kind: "seaPickup", pickup: "shell" }, ["gathering.pickupSea", "shell"]],
     [{ kind: "foragePickup", pickup: "mushroom" }, ["gathering.pickupForage", "mushroom"]],

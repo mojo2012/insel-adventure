@@ -28,6 +28,7 @@
   class TowerRock {
     /** spec: { x, z, y (ground at its foot), r, h, seed, vine (direction), spread } */
     constructor(spec) {
+      /** @type {Float32Array} */ this.table;
       this.x = spec.x; this.z = spec.z; this.y = spec.y; this.r = spec.r; this.h = spec.h;
       this.seed = spec.seed; this.vine = spec.vine; this.spread = spec.spread;
       this.rows = Math.ceil((this.h + FOOT) / 0.45);
@@ -60,7 +61,7 @@
             this.sculpt(k / SIDES * TAU, i / this.rows * (this.h + FOOT) - FOOT);
         }
       }
-      this.reach = Math.max.apply(null, this.table);
+      this.reach = this.table.reduce(function (most, r) { return Math.max(most, r); });
     }
     /** Reach factor of the block at a direction and height, steps kept sharp. */
     blockAt(a, y) {

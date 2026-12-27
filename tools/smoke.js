@@ -63,7 +63,7 @@ async function main() {
     return result;
   };
   const ready = () => page.waitForFunction(() => window.InselAdventureGame && document.getElementById("menuOverlay").classList.contains("open"), null, { polling: 100 });
-  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "null"), KEY);
   const start = () => page.evaluate(() => document.getElementById("btnStart").click());
   /** Everything a save holds that must not change by itself. */
   const lasting = (s) => Object.fromEntries(Object.keys(ROW).concat("inv", "tools", "totals", "felled", "pruneCuts", "logbook", "waypoint", "knownItems")
@@ -107,8 +107,8 @@ async function main() {
     return seen;
   });
   if (process.argv.includes("--verbose")) console.log(prompts);
-  for (const [key, word] of [["furnaces", /Schmelzofen/], ["kilns", /Köhlerei/], ["forges", /Schmiede/], ["smokehouses", /Räucherofen/],
-    ["saltPans", /Salzsiedepfanne/], ["cabinets", /Schrank/], ["chests", /Kiste/]]) assert.match(prompts[key], word);
+  for (const [key, word] of /** @type {[string, RegExp][]} */ ([["furnaces", /Schmelzofen/], ["kilns", /Köhlerei/], ["forges", /Schmiede/], ["smokehouses", /Räucherofen/],
+    ["saltPans", /Salzsiedepfanne/], ["cabinets", /Schrank/], ["chests", /Kiste/]])) assert.match(prompts[key], word);
 
   const before = await step("saves when leaving", async () => {
     await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));

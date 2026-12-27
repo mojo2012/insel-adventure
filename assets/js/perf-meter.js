@@ -123,7 +123,7 @@
     }
     /** The times of one finished picture of the test. */
     note(total, cpu) {
-      var test = this.test, before = test.current;
+      var /** @type {any} */ test = this.test, before = test.current;
       if (!test.add(total, cpu)) return;
       before.on();
       if (test.done) { this.lines = report(test.result(), this.options.facts()); this.stop(); } else test.current.off();
