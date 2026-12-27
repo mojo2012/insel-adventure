@@ -195,7 +195,7 @@
       renderSettings();
     }
         /** The richer ground detail, on or off at once, to compare. */
-    function applyGround(on) {
+    function applyGround(/** @type {boolean} */ on) {
       gameSettings.groundDetail = on;
       if (groundDetail) groundDetail.value = on ? 1 : 0;
       saveSettings();
