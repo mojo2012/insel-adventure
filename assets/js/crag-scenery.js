@@ -90,11 +90,13 @@
       treeRegistry.forEach(function (tree) { tree.entries.forEach(function (e) { kept.add(e); }); });
       nodes.forEach(function (n) { (n.entries || []).concat(n.entry || []).forEach(function (e) { kept.add(e); }); });
       undergrowth = instanceBatcher.pending({ shrub: 1, frond: 1 }).filter(function (e) { return !kept.has(e); });
-      var random = mulberry(77041), main = game.rng, grey = new THREE.Color(0x8f8a80), lost = new Set();
+      var random = mulberry(77041), main = game.rng, grey = new THREE.Color(0x8f8a80), lost = new Set(), volcanic = InselAdventure.GameData.volcanoGround;
       game.rng = random;
       try {
         list.forEach(function (c) {
-          var shape = shapes[c.shape], skin = groundSkin(c.x, c.z), basalt = Math.hypot(c.x - VOLCANO.x, c.z - VOLCANO.z) < VOLCANO.r, light = 0.92 + random() * 0.22;
+          var shape = shapes[c.shape], skin = groundSkin(c.x, c.z), away = Math.hypot(c.x - VOLCANO.x, c.z - VOLCANO.z) / VOLCANO.r, basalt = away < 1, light = 0.92 + random() * 0.22;
+          /* As dark as the ground they stand on. */
+          light *= lerp(volcanic.crags, 1, smooth(volcanic.reach[0], volcanic.reach[1], away));
           var tint = [grey.r, grey.g, grey.b].map(function (v, k) { return lerp(skin[k], v, basalt ? 0.12 : 0.5) * light; }), s = c.size;
           c.entry = instanceBatcher.add(shape.kind.model, c.x, c.y, c.z, qEuler(0, c.face, 0), s, s, s, tint);
           treesWithin(c.x, c.z, c.reach + 1).forEach(function (tree) { if (crags.covers(tree.x, tree.z, groundH(tree.x, tree.z), 0.8)) lost.add(tree); });

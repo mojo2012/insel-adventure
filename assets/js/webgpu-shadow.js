@@ -70,7 +70,7 @@
       var uniforms = { shadowMap: { value: this.map.depthTexture }, closeMap: { value: this.closeMap.depthTexture }, uSunMatrix: this.matrix, uSunLook: this.look, uClose: { value: this.close } };
       return T.Fn(function () {
         var lit = T.property("float", "sunLit");
-        new G.Program(THREE, tree, { uniforms: uniforms, topDown: true, names: {
+        new G.Program(THREE, tree, { uniforms: uniforms, topDown: true, tag: "s", names: {
           lit: lit, viewMatrix: T.cameraViewMatrix, vNormal: T.normalViewGeometry, worldAt: T.positionWorld,
           gl_FragCoord: T.vec4(T.screenCoordinate.xy, 0, T.float(1).div(T.positionView.z.negate()))
         }, hold: { vNormal: "vec3", worldAt: "vec3", gl_FragCoord: "vec4" } }).main();

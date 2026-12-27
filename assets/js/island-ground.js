@@ -234,6 +234,7 @@
       /* Cliffs get the same rock surface as the boulders. */
       InselAdventure.NatureModels.rock(terrainMat, nature.rockTextures,
         "(1.0 - smoothstep(0.80, 0.94, worldN.y)) * (1.0 - smoothstep(0.5, 0.9, vSoft.x))", H(118), { object: false });
+      InselAdventure.VolcanoGround.dress(THREE, terrainMat, VOLCANO);
       /* Tiles share all vertices; only those in view are drawn. */
       tiles.forEach(function (tile) {
         var g = new THREE.BufferGeometry();

@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Aussehen", title: "Der Vulkan sieht aus wie ein Vulkan",
+      text: "Oben am Vulkan liegt jetzt dunkler Lavakies mit losen Brocken, dazwischen rostrote Schlacke und Aschefelder. Rinnen ziehen sich vom Krater den Hang hinunter, um den Krater leuchten gelbe Schwefelkrusten, und die Felsen dort sind dunkler.",
+      en: { title: "The volcano looks like a volcano",
+        text: "The upper volcano is now covered with dark lava gravel and loose lumps, with fields of rust-red slag and ash between them. Rills run down the slope from the crater, yellow crusts of sulfur shine around it, and the crags up there are darker." } },
     { tag: "Verbessert", title: "Gras bis auf die Berge",
       text: "Gras wächst jetzt auch auf steilen Hängen, höher in den Bergen und am Fuß des Vulkans rund um den Feuertempel. Die Halme sind breiter und etwas höher. Behauene Steine haben weichere Kanten im Licht, und die Leistungsanzeige nennt auch die Höhe.",
       en: { title: "Grass up into the mountains",
