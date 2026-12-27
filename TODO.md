@@ -163,6 +163,23 @@ Stays in the code, because it follows the ground, is dug while playing or is no 
 rock of the caves, paths in the ground, pits and trenches, fields, sea, lakes, rivers, waterfalls, lava,
 foam, fire, smoke, flying chips and sparks, light, weather, sky, tracks, marks for aiming and building.
 
+### Textures as files
+
+Decided, not started. Goal: every picture somebody could paint is an image file in
+`assets/textures`, to be opened and replaced with any paint program. As with the models a
+packed file is made from them (commit hook), so that the game still runs from `file://`.
+
+- [ ] Photo textures first: they are finished pictures already, but sit as text in
+      `photo-textures.js`. One image for colour and one for height each: meadow, litter, sand,
+      gravel, rock, barks, wood, clay, thatch, soil, iron, cloth, mud, the sheet of leaves.
+      Nothing changes to the eye. `tools/bake-photo-textures.py` then writes the images.
+- [ ] Then the patterns painted by the code, one by one: reliefs and cave paintings, fur, birch
+      bark, distant islands and others. Save each once as an image and load it. Check
+      which are only a substitute for missing photos and can go.
+
+Stays in the code, because it follows the island or the game: foam and light on the water, the
+depth map of the sea, the light around the rocks, name signs of other players.
+
 ## Option: one flow model for water and lava
 
 Not decided. An idea for later, worth it if digging, damming and watering are to be
