@@ -14,7 +14,7 @@
     var {
       showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
       reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
-      setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, entities, buildWell,
+      setNodeScale, palmTrees, trenches, S, workshops, parts, buildHut, entities,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
       plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm, buildHole,
       leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
@@ -450,7 +450,6 @@
         });
       }
       gearBook.merge(w.treeGear);
-      buildMissing(game.campfires, w.fires, 1.2, function (f) { buildCampfire(f[0], f[1]); });
       buildMissing(game.huts, w.huts, 2.5, function (h) {
         buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
       });
@@ -463,9 +462,6 @@
           var sent = read(Kind, entry), mine = sent && entities.of(Kind.id).find(function (/** @type {any} */ e) { return Math.hypot(e.x - sent.x, e.z - sent.z) < 1.2; });
           if (mine) mine.merge(sent.saved);
         });
-      });
-      buildMissing(game.wells, w.wells, 1.5, function (e) {
-        buildWell(e[0], e[1], saveNum(e[2], 0, -20, 20));
       });
       workshops.restore(w, function (kind, x, z, rot, heat) {
         if (mpNear(workshops.lists[kind], x, z, 1.5)) return;

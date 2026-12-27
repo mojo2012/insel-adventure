@@ -46,10 +46,8 @@
       var pool = places.poolNear(S.px, S.pz, S.py);
       if (pool) return { kind: "water", place: "caveLake", x: S.px, z: S.pz };
       if (places.caveAt(S.px, S.pz, S.py) || logBridges.some(function (b) { return b.floorAt(S.px, S.pz, S.py) !== null; })) return null;
-      for (i = 0; i < game.wells.length; i++) {
-        d = Math.hypot(game.wells[i].x - S.px, game.wells[i].z - S.pz);
-        if (d < 3.6) return { kind: "well", place: "well", x: game.wells[i].x, z: game.wells[i].z };
-      }
+      var source = InselAdventure.Abilities.WaterSource.near(game.entities);
+      if (source) return { kind: "source", place: "well", source: source, x: source.x, z: source.z };
       /* A seep pit is fresh water too, but only a few sips (see
          drinkDirect/fillVessel); a built well stays unlimited. */
       for (i = 0; i < game.holes.length; i++) {
@@ -110,7 +108,7 @@
         sfx.denied();
         return;
       }
-      beginAction("scoop", src && (src.kind === "well" || src.kind === "seep")
+      beginAction("scoop", src && (src.kind === "source" || src.kind === "seep")
         ? { x: src.x, z: src.z, r: 1.0, height: 0.75 } : null, function () {
         if (src && src.kind === "seep") {
           if (pits.pitWaterAmount(src.hole) < 1) return;
@@ -120,8 +118,8 @@
         }
         S.thirst = clamp(S.thirst + 58, 0, 100);
         sfx.drink();
-        toast(src && src.kind === "well"
-          ? phrase("drinking.freshWellWaterThirst")
+        toast(src && src.kind === "source"
+          ? src.source.get(InselAdventure.Abilities.WaterSource).says("drunk")
           : src && src.kind === "seep"
             ? phrase("drinking.drinkWaterHoleThirst")
             : phrase("drinking.drinkCoolFreshWater"));

@@ -35,6 +35,7 @@
       S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, workshops, places, sights, home, resting, prompt,
       camera, atmosphere, groundH
     } = game;
+    var Fire = InselAdventure.Abilities.Fire;
     var $ = function (id) { return document.getElementById(id); };
 
     var landmarkTimer = 0, NEEDS = InselAdventure.GameData.needs;
@@ -48,12 +49,12 @@
       if (timeEvents.survivedNight) {
         logbook.recordDiscovery("milestone", "night", phrase("logbook.milestones.night"));
         if (S.announced.won) hud.toast(phrase("game.goodMorningDayDay", { day: S.day }));
-        else if (game.campfires.length && (game.huts.length || parts.hasRoof())) round.winGame();
-        else hud.toast((!game.campfires.length ? phrase("game.survivedNightNowBuild") : phrase("game.survivedNightNowBuildHouse")));
+        else if (game.entities.with(Fire).length && (game.huts.length || parts.hasRoof())) round.winGame();
+        else hud.toast((!game.entities.with(Fire).length ? phrase("game.survivedNightNowBuild") : phrase("game.survivedNightNowBuildHouse")));
       }
       if (!S.announced.dusk && S.hour >= NEEDS.day.night[0] - 1 && S.hour < NEEDS.day.night[0]) {
         S.announced.dusk = true;
-        hud.toast(game.campfires.length
+        hud.toast(game.entities.with(Fire).length
           ? phrase("game.gettingDarkStayNear")
           : phrase("game.gettingDarkStillHave"));
       }
@@ -82,11 +83,7 @@
     /** Hunger, thirst, cold and what the player is told about it. */
     function survive(dt, sprint) {
       // Survival rules live in SurvivalSystem; this layer only presents them.
-      var nearFire = false;
-      for (var fi = 0; fi < game.campfires.length; fi++) {
-        if (Math.hypot(game.campfires[fi].x - S.px, game.campfires[fi].z - S.pz) < NEEDS.cold.campfire) { nearFire = true; break; }
-      }
-      nearFire = nearFire || workshops.warms(NEEDS.cold.workshop) || places.log.has("heart");
+      var nearFire = Fire.warms(game.entities) || workshops.warms(NEEDS.cold.workshop) || places.log.has("heart");
       /* Lava heat: the crater lake and its streams, and the lakes in the
          hall of the fire temple. Nearer is hotter; touching is death. */
       var lavaHeat = sights.lava.plan.heatAt(S.px, S.pz, S.py);

@@ -499,14 +499,8 @@
             r: tree.collider ? tree.collider.r : 0.3 });
         }
       });
-      game.campfires.forEach(function (f) {
-        list.push({ kind: "building", x: f.x, z: f.z, r: 1.6 });
-      });
       game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) {
         list.push({ kind: "building", x: e.x, z: e.z, r: e.get(InselAdventure.Abilities.Placement).settings.pit });
-      });
-      game.wells.forEach(function (w) {
-        list.push({ kind: "building", x: w.x, z: w.z, r: 1.7 });
       });
       workshops.each(function (f, kind) { list.push({ kind: "building", x: f.x, z: f.z, r: kind.pit }); });
       game.huts.forEach(function (h) {

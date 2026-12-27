@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - campfire, hut, well and fish trap
+ * Insel Adventure - hut and fish trap
  * in the world: putting up their models (assets/models) and what one does with
  * them. Workshops are in workshops.js.
  */
@@ -12,9 +12,9 @@
 
   function create(THREE, game) {
     var {
-      clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene, atmosphere,
+      clamp, waterLevelAt, waterDepthAt, groundH, shoreDistance, scene,
       photoScans, models, addCollider, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
-      controlHeading, softSprite, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
+      controlHeading, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
     } = game;
 
     /** Puts a finished model into the world: what stands of its kind, and how wide it is in the way. */
@@ -25,37 +25,6 @@
       list.push(made);
       return made;
     }
-    /** Ash, stones and logs of a campfire, without the fire; every one is turned another way. */
-    function campfireModel(x, z) {
-      var made = models.make("campfire", 0), group = new THREE.Group();
-      made.group.rotation.y = mulberry(Math.round(x * 10) * 7919 + Math.round(z * 10))() * Math.PI * 2;
-      group.add(made.group);
-      group.position.set(x, groundH(x, z) - 0.03, z);
-      group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), groundNormal(x, z).clone());
-      return { x: x, z: z, group: group, embers: made.part("embers") };
-    }
-    /** Coals and bed of embers, the same for all fires. @type {any} */
-    var emberShapes = null;
-    function buildCampfire(x, z) {
-      var made = campfireModel(x, z), g = made.group;
-      /* The fire itself: layered shader flames, ember bed, charred log
-         ends, sparks and smoke (campfire-model.js). The seed comes from
-         the spot, so a restored fire burns like the one that was saved,
-         and two campfires never flicker in step. */
-      var fireSeed = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
-      var fire = InselAdventure.CampfireModel.create(THREE, {
-        shapes: emberShapes = emberShapes || models.shapes("parts/embers"),
-        quality: atmosphere.quality, software: game.softwareRenderer,
-        seed: fireSeed, softTexture: softSprite,
-        reducedMotion: reducedMotion, embers: made.embers
-      });
-      g.add(fire.group);
-      var light = new THREE.PointLight(0xff8c3a, 0, 26, 1.6);
-      light.position.y = 1.6; g.add(light);
-      made.fire = fire; made.light = light;
-      return raise(made, game.campfires, 1.25);
-    }
-
     /* Hut and house stand only in old saves. What one bumps into and stands on goes by these numbers. */
     var HUTS = {
       hut: { w: 8.6, d: 7.4, wallH: 3.6, doorW: 2.0, doorH: 2.95, roofRise: 2.2 },
@@ -178,16 +147,6 @@
         }
       }
       return { x: px, z: pz };
-    }
-    function wellModel(x, z, rotY) {
-      var y = groundH(x, z), made = models.make("well", Math.max(0, y - groundBaseY(x, z, 1.7)));
-      made.group.position.set(x, y, z);
-      made.group.rotation.y = rotY;
-      return { x: x, z: z, rot: rotY, group: made.group, body: made.collider, kind: "well" };
-    }
-    function buildWell(x, z, rotY) {
-      var well = wellModel(x, z, rotY);
-      return raise(well, game.wells, well.body.radius);
     }
     /** Close enough to the sea to fetch seawater for the salt pan. */
     function nearSea() {
@@ -383,8 +342,6 @@
        the preview of a site); build: puts it up; list: all that stand. A new building
        needs a line here; the workshops and the classes of entities/ bring theirs. */
     var KINDS = {
-      fire: { model: function (at) { return campfireModel(at.x, at.z); }, build: function (at) { return buildCampfire(at.x, at.z); }, list: function () { return game.campfires; } },
-      well: { model: function (at) { return wellModel(at.x, at.z, at.rot); }, build: function (at) { return buildWell(at.x, at.z, at.rot); }, list: function () { return game.wells; } },
       hut: hut("hut"),
       house: hut("house")
     };
@@ -400,8 +357,8 @@
         list: function () { return game.huts.filter(function (h) { return h.kind === kind; }); } };
     }
     return {
-      KINDS, raise, campfireModel, buildCampfire, hutModel, buildHut, hutInside, playerInHut, hutGroundAt, standingHeight, collideHutWalls,
-      wellModel, buildWell, nearSea, craftContext, buildFishTrap, refreshFishTrapVisual, updateFishTraps, nearFishTrap,
+      KINDS, raise, hutModel, buildHut, hutInside, playerInHut, hutGroundAt, standingHeight, collideHutWalls,
+      nearSea, craftContext, buildFishTrap, refreshFishTrapVisual, updateFishTraps, nearFishTrap,
       fishTrapSpot, placeFishTrap, collectFishTrap, repairFishTrap, takeFishTrap
     };
   }

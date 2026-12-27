@@ -113,7 +113,6 @@
       });
       own(game.huts.filter(function (h) { return h.kind === "house"; }).concat(parts.houses()), "house", phrase("minimap.myHouse"));
       own(game.huts.filter(function (h) { return h.kind !== "house"; }), "house", phrase("minimap.myHut"));
-      own(game.campfires, "fire"); own(game.wells, "well");
       workshops.each(function (f) { own([f], "work"); });
       game.entities.with(InselAdventure.Abilities.MapSign).forEach(function (/** @type {any} */ e) { own([e], e.get(InselAdventure.Abilities.MapSign).settings.symbol); });
       own(game.fishTraps, "trap");

@@ -675,7 +675,8 @@
       well: {
         label: "Brunnen", one: "einen Brunnen", built: "Brunnen gebaut",
         desc: "Steinbrunnen mit Eimer am Seil und frischem Wasser — trinken und Trinkgefäß füllen",
-        finished: "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen."
+        finished: "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen.",
+        drunk: "Frisches Brunnenwasser — der Durst ist gelöscht."
       },
       furnace: {
         label: "Schmelzofen", one: "einen Schmelzofen", built: "Schmelzofen gebaut",
@@ -1081,7 +1082,6 @@
         cantDrinkSaltWater: "Salzwasser kannst du nicht trinken. Suche Fluss, See oder Brunnen.",
         notThirsty: "Du bist nicht durstig.",
         waterHoleAlmostEmpty: "Das Wasserloch ist fast leer — es füllt sich langsam wieder.",
-        freshWellWaterThirst: "Frisches Brunnenwasser — der Durst ist gelöscht.",
         drinkWaterHoleThirst: "Du trinkst aus dem Wasserloch. Der Durst ist gelöscht.",
         drinkCoolFreshWater: "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.",
         dontHaveDrinkingVessel: "Du hast noch kein Trinkgefäß. Bastle eines aus 1 Kokosnuss (Taste B).",

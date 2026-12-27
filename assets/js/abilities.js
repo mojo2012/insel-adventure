@@ -31,6 +31,7 @@
       room: f.metres(0, 5),        // other buildings stay away from it, besides their radius
       grass: f.metres(0, 5),       // no grass
       pit: f.metres(0, 5),         // no pits
+      base: f.metres(0, 5),        // no pieces of a base, besides their own size; only in the open
       /* May also stand on the floor of a base. size: half width and depth; room: to other furniture;
          nearest: how close to the player; reach: how far it sticks out over its cell; freeSide: one long side stays free. */
       floor: f.optional(f.group({ size: f.size(3), room: f.metres(0, 5), nearest: f.metres(0, 3), reach: f.metres(0, 3), freeSide: f.optional(f.flag()) }))
@@ -41,15 +42,15 @@
   class Solid extends Ability {
     /* capsule: round at both ends, along its length; round: a circle in the open and, where it
        is narrow on the floor of a base, a box that is in the way on this storey only. */
-    static fields = { shape: f.oneOf(["capsule", "round"]) };
+    static fields = { shape: f.oneOf(["capsule", "round"]), radius: f.optional(f.metres(0.2, 5)) };   // radius: for round, when the model has no "collider"
     /** @type {any} */
     collider = null;
     /** @type {any} */
     box = null;
     placed() {
-      var e = this.entity, body = e.body, scale = e.group.scale;
+      var e = this.entity, body = e.body || {}, scale = e.group.scale;
       if (this.settings.shape === "round") {
-        if (e.y == null) this.collider = this.game.collisionGrid.add(e.x, e.z, body.radius, true);
+        if (e.y == null) this.collider = this.game.collisionGrid.add(e.x, e.z, this.settings.radius || body.radius, true);
         else this.box = this.game.boxes.add({ x: e.x, z: e.z, hx: body.hx * scale.x, hz: body.hz * scale.z, rot: e.rot, y0: e.y, y1: e.y + body.height * scale.y });
         return;
       }
@@ -60,6 +61,12 @@
       if (this.collider) this.game.collisionGrid.remove(this.collider);
       if (this.box) this.game.boxes.remove(this.box);
     }
+  }
+
+  /** Something heaped up without a front: it leans with the slope, and every one is turned another way. */
+  class Heap extends Ability {
+    static fields = { sunk: f.metres(0, 0.5) };   // so deep in the ground
+    shaped() { this.game.lean(this.entity, this.settings.sunk); }
   }
 
   /** On the floor of a base it is smaller, to fit under the ceiling. */
@@ -165,6 +172,47 @@
     removed() { this.bent.forEach(function (geometry) { geometry.dispose(); }); }
   }
 
+  /** It burns: flames, light and warmth, and one can cook over it. */
+  class Fire extends Ability {
+    static fields = {
+      warms: f.metres(0, 30),   // so far around it nobody is cold at night
+      cook: f.metres(0.5, 10),  // reach for cooking and birch glue
+      light: f.group({ night: f.number(0, 100), day: f.number(0, 100) }),   // how bright it is
+      seen: f.metres(20, 1000)  // farther away nothing of it is drawn
+    };
+    /** campfire-model.js. @type {any} */
+    flames = null;
+    /** @type {any} */
+    lamp = null;
+    placed() {
+      /* The seed comes from the spot, so a restored fire burns like the one that was saved,
+         and two fires never flicker in step. */
+      var e = this.entity, seed = Math.abs(Math.sin(e.x * 12.9898 + e.z * 78.233) * 43758.5453) % 1;
+      var made = this.game.kindle(e, seed);
+      this.flames = made.flames; this.lamp = made.lamp;
+    }
+    /** @param {number} dt */
+    update(dt) {
+      var e = this.entity, S = this.game.S, far = Math.hypot(e.x - S.px, e.z - S.pz), light = this.settings.light;
+      this.flames.group.visible = far <= this.settings.seen;
+      if (far > this.settings.seen) { this.lamp.intensity = 0; return; }
+      var air = this.game.air();
+      this.lamp.intensity = (air.dark ? light.night : light.day) * this.flames.update(dt, Object.assign(air, { distance: far }));
+    }
+    /** The nearest one the player can cook at, or null. @param {any} world */
+    static near(world) { return world.nearest(Fire, { x: world.game.S.px, z: world.game.S.pz }, function (/** @type {Fire} */ fire) { return fire.settings.cook; }); }
+    /** Does one of them warm the player? @param {any} world @returns {boolean} */
+    static warms(world) { return !!world.nearest(Fire, { x: world.game.S.px, z: world.game.S.pz }, function (/** @type {Fire} */ fire) { return fire.settings.warms; }); }
+  }
+
+  /** One can drink from it and fill the drinking vessel, as often as one likes. */
+  class WaterSource extends Ability {
+    static fields = { reach: f.metres(0.5, 10) };
+    static texts = ["drunk"];   // after drinking
+    /** The nearest one in reach of the player, or null. @param {any} world */
+    static near(world) { return world.nearest(WaterSource, { x: world.game.S.px, z: world.game.S.pz }, function (/** @type {WaterSource} */ source) { return source.settings.reach; }); }
+  }
+
   /** One can sit, rest and sleep on it. Hunger, thirst, stamina and health are per hour of sleep. */
   class SleepingPlace extends Ability {
     static fields = {
@@ -236,8 +284,8 @@
   }
 
   InselAdventure.Abilities = {
-    BuildPlan: BuildPlan, Placement: Placement, Solid: Solid, LiesFlat: LiesFlat, SmallerIndoors: SmallerIndoors, Opens: Opens,
-    Container: Container, SleepingPlace: SleepingPlace, Portable: Portable, Dismantle: Dismantle, MapSign: MapSign
+    BuildPlan: BuildPlan, Placement: Placement, Solid: Solid, LiesFlat: LiesFlat, Heap: Heap, SmallerIndoors: SmallerIndoors, Opens: Opens,
+    Container: Container, Fire: Fire, WaterSource: WaterSource, SleepingPlace: SleepingPlace, Portable: Portable, Dismantle: Dismantle, MapSign: MapSign
   };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Abilities;
 })(typeof window !== "undefined" ? window : globalThis);

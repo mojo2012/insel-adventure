@@ -119,7 +119,7 @@
         }
       });
     }
-    /** Roofs and fires; boulders shudder after a hammer hit. */
+    /** Roofs, cooking and workshops; boulders shudder after a hammer hit. */
     function animateBuildings(dt, tNow) {
       /* Roof fades when standing inside a hut so the camera stays clear. */
       var insideHut = home.playerInHut();
@@ -141,34 +141,6 @@
         b.main.position.x = off;
         b.main.rotation.z = off * 0.35;
         if (b.shake === 0) { b.main.position.x = 0; b.main.rotation.z = 0; }
-      });
-      /* Campfires: shader flames lean with the weather wind, sparks
-         and smoke drift downwind, and the light flickers with the
-         flames. Far fires are culled whole; sparks and smoke only
-         burn near the player (see campfire-model.js). */
-      var fireWeather = typeof game.weatherNow !== "undefined" && game.weatherNow
-        ? game.weatherNow : { wind: 0.2, rain: 0 };
-      var firePixelScale = atmosphere.drawnHeight /
-        (2 * Math.tan(camera.fov * Math.PI / 360));
-      game.campfires.forEach(function (fire) {
-        var fdx = fire.x - S.px, fdz = fire.z - S.pz;
-        var dist2 = fdx * fdx + fdz * fdz;
-        if (dist2 > 200 * 200) {
-          fire.light.intensity = 0;
-          fire.fire.group.visible = false;
-          return;
-        }
-        fire.fire.group.visible = true;
-        var flicker = fire.fire.update(dt, {
-          wind: fireWeather.wind,
-          windDir: { x: 0.87, z: 0.49 },
-          night: atmosphere.night || 0,
-          rain: fireWeather.rain,
-          distance: Math.sqrt(dist2),
-          pixelScale: firePixelScale
-        });
-        var nightBoost = isNight() ? 1.0 : 0.45;
-        fire.light.intensity = 29 * flicker * nightBoost;
       });
       crafting.updateCooking(dt);
       workshops.update();

@@ -287,6 +287,18 @@
     all() { return this.list.slice(); }
     /** All of a kind. @param {string} id */
     of(id) { return this.list.filter(function (e) { return e.kind === id; }); }
+    /**
+     * The nearest thing that can do this and is closer than the ability reaches, or null.
+     * @param {typeof Ability} Skill @param {{ x: number, z: number }} from @param {(ability: any) => number} reach metres
+     */
+    nearest(Skill, from, reach) {
+      var /** @type {any} */ best = null, bestD = Infinity;
+      this.with(Skill).forEach(function (/** @type {any} */ e) {
+        var d = Math.hypot(e.x - from.x, e.z - from.z);
+        if (d < bestD && d < reach(e.get(Skill))) { bestD = d; best = e; }
+      });
+      return best;
+    }
     /** All that can do this. @param {typeof Ability} Skill */
     with(Skill) { return this.list.filter(function (e) { return e.has(Skill); }); }
 

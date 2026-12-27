@@ -38,14 +38,9 @@
     function craftJobIcon(job) {
       return job.kind === "vessel" ? ICONS.vessel : ICONS[job.type];
     }
-    /** Nearest campfire within reach, or null. Glue is made at the fire. */
+    /** Nearest fire within reach, or null. Glue is made at the fire. */
     function nearCampfire() {
-      var best = null, bestD = 4.4;
-      game.campfires.forEach(function (f) {
-        var d = Math.hypot(f.x - S.px, f.z - S.pz);
-        if (d < bestD) { bestD = d; best = f; }
-      });
-      return best;
+      return InselAdventure.Abilities.Fire.near(game.entities);
     }
     function queuedCraft(kind, type) {
       return craftQueue.some(function (job) {
@@ -246,7 +241,7 @@
     var cookView = null, cookFire = null, cookSizzle = 0;
     function updateCooking(dt) {
       var job = craftQueue[0], cooking = job && job.kind === "item" && InselAdventure.CookRules.isCooked(job.type), near = cooking && nearCampfire();
-      if (!cooking || cookFire && game.campfires.indexOf(cookFire) < 0) cookFire = null;
+      if (!cooking || cookFire && !game.entities.holds(cookFire)) cookFire = null;
       if (near && near !== cookFire) {
         cookFire = near;
         if (!cookView) cookView = InselAdventure.CookingModel.create(THREE, { softTexture: softSprite, models: models });

@@ -675,7 +675,8 @@
       well: {
         label: "Well", one: "a well", built: "Well built",
         desc: "A stone well with a bucket on a rope and fresh water — drink and fill your drinking vessel",
-        finished: "Your well is ready! Here you can drink and fill your drinking vessel at any time."
+        finished: "Your well is ready! Here you can drink and fill your drinking vessel at any time.",
+        drunk: "Fresh well water — your thirst is quenched."
       },
       furnace: {
         label: "Furnace", one: "a furnace", built: "Furnace built",
@@ -1081,7 +1082,6 @@
         cantDrinkSaltWater: "You can't drink salt water. Look for a river, lake or well.",
         notThirsty: "You are not thirsty.",
         waterHoleAlmostEmpty: "The water hole is almost empty — it slowly refills.",
-        freshWellWaterThirst: "Fresh well water — your thirst is quenched.",
         drinkWaterHoleThirst: "You drink from the water hole. Your thirst is quenched.",
         drinkCoolFreshWater: "You drink cool fresh water. Your thirst is quenched.",
         dontHaveDrinkingVessel: "You don't have a drinking vessel yet. Make one from 1 coconut (key B).",

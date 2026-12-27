@@ -22,8 +22,8 @@ In this order, because each step makes the next one easier.
 ### 1. One system for everything built and placed
 
 Before, every kind had a list of its own (`wells`, `cabinets`, ...), and saving, loading, starting
-over, collision, multiplayer and `world-edits.js` knew each of them. The furniture is moved over
-(`entity.js`, `abilities.js`, `entities/`), the others follow one at a time.
+over, collision, multiplayer and `world-edits.js` knew each of them. Furniture, campfire and
+well are moved over (`entity.js`, `abilities.js`, `entities/`), the others follow one at a time.
 
 How it is built, agreed with the owner of the game:
 
@@ -88,9 +88,10 @@ Abilities (each written once, used by many):
 - [x] `Opens`: doors and lids that turn
 - [x] `SmallerIndoors`: lower under a ceiling
 - [x] `Dismantle`: taking furniture on a floor apart for half of its wood
-- [ ] `Fire`: fuel, light, warmth, smoke, cooking
+- [x] `Fire`: light, warmth, smoke, cooking. Fuel comes with the workshops
+- [x] `Heap`: leans with the slope, every one turned another way
 - [ ] `Production`: what a workshop makes, from what, how long
-- [ ] `WaterSource`: well, pit with water, river, lake
+- [x] `WaterSource`: well. Pits with water follow with the pits; river and lake are ground, not things
 - [ ] `Growth`: age, stages, harvest, coming back
 - [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
@@ -103,8 +104,8 @@ Furniture and buildings (8):
 - [x] Bed
 - [x] Chest
 - [x] Cabinet
-- [ ] Well
-- [ ] Campfire
+- [x] Well
+- [x] Campfire
 - [ ] Fish trap
 - [ ] Hut and house (only in old saves)
 

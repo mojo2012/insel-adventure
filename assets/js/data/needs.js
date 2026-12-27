@@ -28,8 +28,9 @@
     resting: { stamina: 11, health: 0.35, soft: { stamina: 17, health: 0.6 }, thirsty: { below: 20, times: 0.55 }, fed: 40 },
     /* Health comes back by itself above these and below so much heat. */
     healing: { health: 0.8, hunger: 68, thirst: 55, heat: 0.25 },
-    /* A cold night without fire or shelter; metres at which they warm. */
-    cold: { health: 0.42, campfire: 9, workshop: 7 },
+    /* A cold night without fire or shelter; workshop: metres at which one warms;
+       a campfire says it itself (entities/campfire.js). */
+    cold: { health: 0.42, workshop: 7 },
     /* Near lava, 0 to 1: health lost at its edge; warns above, again below.
        Between warms and hurts lies the pleasant band: the lava keeps the
        night cold away and does not hurt yet. */

@@ -81,7 +81,6 @@
       /* Do not build into other buildings, holes, rocks or trees. */
       if (rockNear(spot.x, spot.z, radius + 0.6) || game.crags.near(spot.x, spot.z, radius + 0.6) || rockArches.at(spot.x, spot.z, radius) || bridgeNear(spot.x, spot.z, radius)) return false;
       var i;
-      if (game.pits.anyNear(game.campfires, spot, radius + 2.2)) return false;
       for (i = 0; i < game.huts.length; i++) {
         if (Math.hypot(spot.x - game.huts[i].x, spot.z - game.huts[i].z) < radius + Math.max(game.huts[i].w, game.huts[i].d) * 0.62) return false;
       }
@@ -90,7 +89,6 @@
       if (game.pits.anyNear(game.holes.filter(function (h) {
         return !InselAdventure.PitRules.isPatch(h);
       }), spot, radius + 1.6)) return false;
-      if (game.pits.anyNear(game.wells, spot, radius + 2.1)) return false;
       if (workshops.KINDS.some(function (kind) { return game.pits.anyNear(workshops.lists[kind], spot, radius + workshops.TABLE[kind].room); })) return false;
       for (i = 0; i < boulders.length; i++) {
         if (boulders[i].hitsLeft > 0 &&

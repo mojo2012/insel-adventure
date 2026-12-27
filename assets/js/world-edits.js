@@ -21,9 +21,10 @@
   if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
   var DEG = Math.PI / 180, MOST = 200, FAR = 400;   // buildings of a kind in a save; metres a change may be away
 
-  /* Where a kind of building is in the save. rot, y: place in its entry; extra: what a new one holds there, holds: place of what is inside. */
+  /* Where a kind of building is in the save. rot, y: place in its entry; extra: what a new one holds there, holds: place of what is inside,
+     heap: it has no front, so it cannot be turned. */
   var /** @type {Record<string, any>} */ LISTS = {
-    fire: { list: "fires" }, hut: { list: "huts", rot: 2, old: true }, well: { list: "wells", rot: 2 },
+    hut: { list: "huts", rot: 2, old: true },
     fishTrap: { list: "fishTraps", fixed: true }, hole: { list: "holes", fixed: true },
     base: { list: "bases", rot: 3, old: true }
   };
@@ -32,7 +33,9 @@
 
   InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
     var states = InselAdventure.Entities.savers(Kind), inside = states.findIndex(function (/** @type {any} */ a) { return a instanceof InselAdventure.Abilities.Container; });
-    LISTS[Kind.id] = { list: Kind.saveAs, rot: 2, y: 3 + states.length, extra: states.map(function (/** @type {any} */ a) { return a.constructor.fresh; }), holds: inside < 0 ? 0 : 3 + inside };
+    /* y only for what may stand on the floor of a base. */
+    LISTS[Kind.id] = { list: Kind.saveAs, rot: 2, y: (InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement) || {}).floor ? 3 + states.length : 0, extra: states.map(function (/** @type {any} */ a) { return a.constructor.fresh; }), holds: inside < 0 ? 0 : 3 + inside,
+      heap: !!InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Heap) };
   });
 
   function finite(v) { return typeof v === "number" && isFinite(v); }
@@ -53,7 +56,7 @@
       Object.keys(LISTS).forEach(function (kind) {
         var row = LISTS[kind];
         (data[row.list] || []).forEach(function (entry) {
-          out.push({ id: idOf(kind, entry), kind: kind, x: entry[0], z: entry[1], turned: row.rot ? round(-entry[row.rot] / DEG, 1) : 0, entry: entry });
+          out.push({ id: idOf(kind, entry), kind: kind, x: entry[0], z: entry[1], turned: row.rot ? round(-(entry[row.rot] || 0) / DEG, 1) : 0, entry: entry });
         });
       });
       return out;
@@ -198,20 +201,20 @@
       if (row.fixed) no("A " + b.kind + " cannot be moved, only removed.");
       near(world, x, z);
       if (c.x == null && c.z == null && !c.turn) no("Say where to (x, z) or how far to turn.");
-      if (c.turn && !row.rot) no("A " + b.kind + " has no direction.");
+      if (c.turn && (!row.rot || row.heap)) no("A " + b.kind + " has no direction.");
       if (world.depth(x, z) > 0.4) no("There is water.");
       var turn = -(finite(c.turn) ? c.turn : 0) * DEG, along = [];
       if (b.kind === "base") along = WorldEdits.built(data).filter(function (o) { return o.kind !== "base" && !LISTS[o.kind].fixed && world.inBase(e, o.x, o.z); });
       var oldY = e[2];
       e[0] = round(x, 100); e[1] = round(z, 100);
-      if (row.rot) e[row.rot] = round(e[row.rot] + turn, 1000);
+      if (row.rot) e[row.rot] = round((e[row.rot] || 0) + turn, 1000);
       if (b.kind === "base") e[2] = round(world.baseHeight(e), 1000);
       else stand(row, e, world, x === b.x && z === b.z && row.y ? e[row.y] : null);
       along.forEach(function (o) {
         var dx = o.x - b.x, dz = o.z - b.z, at = LISTS[o.kind];
         o.entry[0] = round(x + dx * Math.cos(turn) + dz * Math.sin(turn), 100);
         o.entry[1] = round(z - dx * Math.sin(turn) + dz * Math.cos(turn), 100);
-        if (at.rot) o.entry[at.rot] = round(o.entry[at.rot] + turn, 1000);
+        if (at.rot) o.entry[at.rot] = round((o.entry[at.rot] || 0) + turn, 1000);
         if (at.y && o.entry.length > at.y) o.entry[at.y] = round(o.entry[at.y] + e[2] - oldY, 100);
       });
       out.rebuild = true;

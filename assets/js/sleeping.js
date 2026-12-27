@@ -159,7 +159,7 @@
       $("fade").classList.remove("on");
       S.sleeping = false;
       refreshHUD();
-      if (crossedNight && !isNight() && game.campfires.length && (game.huts.length || parts.hasRoof()) &&
+      if (crossedNight && !isNight() && game.entities.with(InselAdventure.Abilities.Fire).length && (game.huts.length || parts.hasRoof()) &&
           !S.announced.won) {
         winGame();
       } else {
