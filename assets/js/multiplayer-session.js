@@ -114,8 +114,8 @@
       mpEl("btnMpLeave").hidden = !live;
       mpEl("mpChatLog").classList.toggle("show", live);
       mpEl("mpChatRow").classList.toggle("show", live);
-      mpEl("chatBar").classList.toggle("live", live);
       if (!live) mpChatClose();
+      mpChatBarShow();
       var list = mpEl("mpPlayers");
       list.innerHTML = "";
       Object.keys(mp.players).map(function (id) { return mp.players[id]; })
@@ -150,6 +150,16 @@
        above the line for a while and fade out; while typing they
        stay. The multiplayer dialog keeps the longer history. */
     var mpChatFade = null;
+    /* The bar holds the line and the messages: there in multiplayer and,
+       for the debug commands, in single player with the debug mode on. */
+    var chatBarLive = false;
+    function mpChatBarShow() {
+      var live = !!mp.role || !!game.debug;
+      if (live === chatBarLive) return;
+      chatBarLive = live;
+      mpEl("chatBar").classList.toggle("live", live);
+      if (!live) mpChatClose();
+    }
     function mpChatMeasure() {
       document.body.style.setProperty("--chatH", mpEl("chatBar").offsetHeight + "px");
     }
@@ -191,6 +201,7 @@
     }
     function mpChatOpen() {
       if (!mp.role && !game.debug) return;
+      mpChatBarShow();
       mpEl("chatWho").textContent = (mp.name || mpMyName()) + ":";
       mpEl("chatForm").hidden = false;
       document.body.classList.add("chatOpen");
@@ -899,6 +910,7 @@
     /* ---- per-frame multiplayer tick ---- */
     function mpTick(dt, tNow) {
       mpUpdateOwnNamePlate();
+      mpChatBarShow();   /* the debug mode can change at any time */
       if (!mp.role) return;
       mpUpdateRemotes(dt, tNow);
       if (S.mode !== "playing") return;

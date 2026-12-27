@@ -259,4 +259,10 @@ test("Enter opens the MMO chat line above the tool belt", () => {
   /* Received lines land in the feed over the belt and fade again. */
   assert.match(session, /mpChatLine\(feed, name, text, system, "chatLine"\)/);
   assert.match(session, /feed\.classList\.remove\("show"\)/);
+  /* The bar around the line shows whenever the line may open: with other
+     players, and alone in the debug mode for its commands. */
+  const bar = session.slice(session.indexOf("function mpChatBarShow"), session.indexOf("function mpChatMeasure"));
+  assert.match(bar, /var live = !!mp\.role \|\| !!game\.debug;/);
+  assert.match(bar, /mpEl\("chatBar"\)\.classList\.toggle\("live", live\)/);
+  assert.match(session.slice(session.indexOf("function mpChatOpen")), /^[^}]*?mpChatBarShow\(\);/);
 });
