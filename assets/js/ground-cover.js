@@ -5,14 +5,13 @@
  *   gravel, mud, morass and bog) with relief, blended by height so borders look ragged.
  * - GroundCover.Grass: real grass blades around the player, streamed in
  *   tiles, colored like the ground below and bent by wind and the player.
- * - GroundCover.reedGeometry: one clump of reeds with leaves and cattails.
  */
 (function (global) {
   "use strict";
 
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
+  var MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
   var tools = InselAdventure.NatureModels.textureTools;
 
   /* ---------- Ground textures: alpha holds the surface height ---------- */
@@ -745,63 +744,5 @@
     this.queued = true;
   };
 
-  /* ---------- Reeds ---------- */
-  /**
-   * Clump of reeds, 1.7 high like the instances expect; far = few leaves.
-   * leafUv (PhotoScans): the leaves are photographed blades of grass.
-   */
-  function reedGeometry(THREE, far, leafUv) {
-    var r = tools.randomSource(9201), pos = [], col = [], uv = [], index = [];
-    var plain = leafUv && leafUv("plain", 0), gain = leafUv ? 3 : 1, blade = plain;
-    function vertex(x, y, z, c, u, v) {
-      pos.push(x, y, z); col.push(c[0] * gain, c[1] * gain, c[2] * gain);
-      if (leafUv) uv.push(u == null ? (plain[0] + plain[1]) / 2 : mix(blade[0], blade[1], u), u == null ? (plain[2] + plain[3]) / 2 : mix(blade[2], blade[3], v));
-      return pos.length / 3 - 1;
-    }
-    function shade(t, warm) { return [mix(0.09, 0.27, t) * warm, mix(0.15, 0.37, t), mix(0.045, 0.10, t)]; }
-    function tube(x, z, lx, lz, y0, y1, r0, r1, sides, c) {
-      var o = pos.length / 3;
-      for (var e = 0; e < 2; e++) {
-        var y = e ? y1 : y0, bend = (y / 1.7) * (y / 1.7);
-        for (var k = 0; k < sides; k++) {
-          var a = k / sides * 6.283, rad = e ? r1 : r0;
-          vertex(x + lx * bend + Math.cos(a) * rad, y, z + lz * bend + Math.sin(a) * rad, c);
-        }
-      }
-      for (k = 0; k < sides; k++) {
-        var n = (k + 1) % sides;
-        index.push(o + k, o + sides + k, o + n, o + n, o + sides + k, o + sides + n);
-      }
-    }
-    var leaves = far ? 6 : 13, segments = far ? 2 : 4;
-    for (var i = 0; i < leaves; i++) {
-      var a = i * 2.4 + r(), d = Math.sqrt(r()) * 0.17, out = 0.05 + r() * r() * 0.5, high = 1.0 + r() * 0.62;
-      var face = a + 1.57 + (r() - 0.5), w = (far ? 0.022 : 0.012) + r() * 0.005, droop = r() < 0.3 ? 0.35 : 0.06, warm = 0.8 + r() * 0.5;
-      var last = null;
-      /* A photographed blade tapers by itself. */
-      if (leafUv) blade = leafUv("blade", i % 5 === 4 ? 2 : i);
-      for (var k = 0; k <= segments; k++) {
-        var t = k / segments, reach = d + out * t * t, wide = leafUv ? w * 1.55 : w * (t < 0.3 ? 0.75 + t : 1.05 * (1 - Math.pow((t - 0.3) / 0.7, 1.7)));
-        var y = high * (t - droop * t * t * t), c = shade(t, warm);
-        var x = Math.cos(a) * reach, z = Math.sin(a) * reach;
-        var p = vertex(x - Math.cos(face) * wide, y, z - Math.sin(face) * wide, c, 0, t);
-        var q = vertex(x + Math.cos(face) * wide, y, z + Math.sin(face) * wide, c, 1, t);
-        if (last) index.push(last[0], last[1], p, last[1], q, p);
-        last = [p, q];
-      }
-    }
-    for (i = 0; i < (far ? 1 : 3); i++) {
-      var sa = i * 2.1 + r(), sd = 0.04 + r() * 0.10, lx = (r() - 0.5) * 0.2, lz = (r() - 0.5) * 0.2, top = 1.38 + r() * 0.3;
-      var sx = Math.cos(sa) * sd, sz = Math.sin(sa) * sd, head = 0.15 + r() * 0.05;
-      if (!far) tube(sx, sz, lx, lz, 0, top, 0.006, 0.004, 3, [0.24, 0.27, 0.10]);
-      tube(sx, sz, lx, lz, top - head - 0.07, top - head - 0.05, 0.004, 0.016, 5, [0.070, 0.038, 0.018]);
-      tube(sx, sz, lx, lz, top - head - 0.05, top - 0.07, 0.016, 0.016, 5, [0.085, 0.046, 0.022]);
-      tube(sx, sz, lx, lz, top - 0.07, top - 0.05, 0.016, 0.004, 5, [0.105, 0.060, 0.030]);
-    }
-    var g = MeshTools.bufferGeometry(THREE, leafUv ? { position: pos, color: col, uv: uv } : { position: pos, color: col }, index);
-    g.computeVertexNormals();
-    return g;
-  }
-
-  InselAdventure.GroundCover = { textures: textures, surface: surface, Grass: Grass, reedGeometry: reedGeometry };
+  InselAdventure.GroundCover = { textures: textures, surface: surface, Grass: Grass };
 })(typeof window !== "undefined" ? window : globalThis);

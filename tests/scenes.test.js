@@ -14,15 +14,15 @@ require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const { CaveField, SolidBoxes } = require("../assets/js/interiors.js");
 const { RelicLog } = require("../assets/js/relics.js");
-const { loadScenes } = require("../assets/js/model-store.js");
+const { load, loadScenes } = require("../assets/js/model-store.js");
 const { read } = require("../assets/js/place-scenes.js");
-const { packed, read: files, SCENES } = require("../tools/models/pack.js");
+const { packed, read: files, names, SCENES, MODELS } = require("../tools/models/pack.js");
 
-const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "pages", "gold", "quartz", "shimmer", "gills", "fungus"];
+const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "pages", "gold", "quartz", "shimmer", "gills", "fungus", "sand", "basalt", "mossy", "ember", "thatch", "silk", "boulder"];
 const PICTURES = ["voyage", "hands", "mountain", "hunt"];
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 terrain.places.open();
-const caves = terrain.places.list.filter((p) => ["cave", "cliffCave", "mine", "colliery"].includes(p.kind));
+const caves = terrain.places.list.filter((p) => ["cave", "cliffCave", "mine", "colliery", "firetemple"].includes(p.kind));
 const materials = () => Object.fromEntries(SURFACES.map((name) => [name, new THREE.MeshStandardMaterial({ name, color: 0x808080 })]));
 
 async function scenes() {
@@ -30,16 +30,23 @@ async function scenes() {
   return loadScenes();
 }
 
+/** The models scenes refer to. */
+let models = null;
+function store() {
+  if (!models) { globalThis.InselAdventure.ModelData = files(MODELS); models = load(THREE); }
+  return models;
+}
+
 test("the page gets the scenes as they are in the files (node tools/models/pack.js)", () => {
   assert.equal(fs.readFileSync(path.join(SCENES.dir, SCENES.file), "utf8"), packed(SCENES));
 });
 
-test("every cave and mine and the settlement have a scene, with surfaces and pictures the game knows", async () => {
+test("every place of the island and the stranded boats and the stone circle have a scene, with surfaces and pictures the game knows", async () => {
   const all = await scenes();
-  assert.deepEqual(Object.keys(all).sort(), [...caves.map((p) => p.id), "settlement"].sort());
+  assert.deepEqual(Object.keys(all).sort(), [...new Set(terrain.places.list.map((p) => p.kind === "relic" ? "relic-" + p.form : p.id)), "wreck1", "wreck2", "stonecircle"].sort());
   for (const [id, root] of Object.entries(all)) {
     root.traverse((o) => { if (o.isMesh && o.material.userData.surface) assert.ok(SURFACES.includes(o.material.userData.surface), id + ": " + o.material.userData.surface); });
-    const scene = read(THREE, root, materials());
+    const scene = read(THREE, root, materials(), await store());
     assert.ok(scene.group.children.length > 0 && scene.group.children.length < 12, id + " is drawn in " + scene.group.children.length + " pieces");
     for (const p of scene.paintings) assert.ok(PICTURES.includes(p.picture) && p.width > 0 && p.height > 0, id);
   }
@@ -52,7 +59,7 @@ test("finds of the caves are in their scene, once, within reach on the floor of 
     const field = new CaveField(place, plan, (x, z) => terrain.groundHeightAt(x, z), terrain.noise);
     let marks = 0;
     all[place.id].traverse((o) => { if (o.userData.find) marks++; });
-    const scene = read(THREE, all[place.id], materials()), wanted = RelicLog.all().filter((r) => r.place === place.id);
+    const scene = read(THREE, all[place.id], materials(), await store()), wanted = RelicLog.all().filter((r) => r.place === place.id);
     assert.deepEqual(Object.keys(scene.finds).sort(), wanted.map((r) => r.id).sort(), place.id);
     assert.equal(marks, wanted.length, place.id + " has a find twice");
     for (const relic of wanted) {
@@ -61,12 +68,12 @@ test("finds of the caves are in their scene, once, within reach on the floor of 
       assert.ok(up > -0.05 && up < 2.4, relic.id + " is " + up + " above the floor");
       assert.ok(relic.stays || field.wallLocal(at.x, at.y + 0.3, at.z) < 0.2, relic.id + " is in the rock");
     }
-    for (const [x, z, radius] of scene.obstacles) assert.ok(radius <= 2 && field.wallLocal(x, field.floorLocal(x, z) + 0.5, z) < 0.5, place.id + " obstacle at " + [x, z]);
+    for (const [x, z, radius] of scene.obstacles) if (!(field.plan.lava || []).some((lake) => Math.hypot(lake[0] - z, lake[1] - x) < 0.01)) assert.ok(radius <= 2 && field.wallLocal(x, field.floorLocal(x, z) + 0.5, z) < 0.5, place.id + " obstacle at " + [x, z]);
   }
 });
 
 test("the great mine has its veins in the wall, facing open space, and the fall of rock in the way", async () => {
-  const place = caves.find((p) => p.kind === "colliery"), scene = read(THREE, (await scenes()).colliery, materials());
+  const place = caves.find((p) => p.kind === "colliery"), scene = read(THREE, (await scenes()).colliery, materials(), await store());
   const field = new CaveField(place, "colliery", (x, z) => terrain.groundHeightAt(x, z), terrain.noise), { ItemCatalog } = globalThis.InselAdventure;
   assert.equal(scene.veins.length, 11);
   for (const v of scene.veins) {
@@ -89,7 +96,7 @@ test("the great mine has its veins in the wall, facing open space, and the fall 
 });
 
 test("the settlement stands on its ground, its finds can be reached and its cabins entered", async () => {
-  const p = terrain.places.find("settlement")[0], all = await scenes(), scene = read(THREE, all.settlement, materials()), boxes = new SolidBoxes();
+  const p = terrain.places.find("settlement")[0], all = await scenes(), scene = read(THREE, all.settlement, materials(), await store()), boxes = new SolidBoxes();
   const ground = (x, z) => terrain.groundHeightAt(p.x + x * p.uz + z * p.ux, p.z - x * p.ux + z * p.uz) - p.h;
   for (const b of scene.solids) {
     assert.ok(b.hx > 0 && b.hz > 0 && b.y1 >= b.y0 && b.y2 >= b.y0 && Math.max(b.y1, b.y2) > b.y0, "solid at " + [b.x, b.z]);
@@ -133,6 +140,22 @@ test("a solid may be turned and slope to its front, and is not drawn", () => {
   for (const [key, value] of Object.entries({ x: 5, z: -3, hx: 1, hz: 2, rot: 0.8, y0: 0.5, y1: 1.5, y2: 1.1 })) assert.ok(Math.abs(b[key] - value) < 1e-5, key + " " + b[key]);
 });
 
+test("a model stands where a scene refers to it, and only the editor sees the mesh there", async () => {
+  const all = await scenes(), known = names(MODELS), models = await store(), used = {};
+  for (const [id, root] of Object.entries(all)) root.traverse((o) => {
+    if (!o.userData.model) return;
+    assert.ok(known.includes(o.userData.model), id + ": " + o.userData.model);
+    assert.ok(!o.isMesh && !o.children.some((c) => c.isMesh && !c.name), id + ": " + o.name + " is packed twice");
+    used[o.userData.model] = (used[o.userData.model] || 0) + 1;
+  });
+  assert.ok(used["props/barrel"] > 8 && used["props/hull"] === 2 && used["props/lorry"] === 5, JSON.stringify(used));
+  const root = new THREE.Group(), barrel = new THREE.Mesh(new THREE.BoxGeometry(9, 9, 9), new THREE.MeshStandardMaterial());
+  barrel.userData = { model: "props/barrel", radius: 0.5 }; barrel.position.set(4, 1, -2); barrel.scale.setScalar(2); root.add(barrel);
+  const scene = read(THREE, root, materials(), models), box = new THREE.Box3().setFromObject(scene.group);
+  assert.deepEqual(scene.obstacles, [[4, -2, 0.5]]);
+  assert.ok(Math.abs(box.min.y - 1) < 0.01 && Math.abs(box.max.y - 3) < 0.01 && box.max.x - box.min.x < 1.7, "the barrel, twice as large");
+});
+
 test("objects of one surface become one mesh, turned, mirrored and tinted as in the file", () => {
   const mats = materials(), root = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1);
   const red = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.2, 0.05, 0.05) }), plain = new THREE.MeshBasicMaterial();
@@ -160,5 +183,63 @@ test("objects of one surface become one mesh, turned, mirrored and tinted as in 
     [a, b, c].forEach((v, k) => v.fromBufferAttribute(at.position, clay.index.getX(i + k)));
     n.fromBufferAttribute(at.normal, clay.index.getX(i));
     assert.ok(b.sub(a).cross(c.sub(a)).dot(n) > 0, "triangle " + i / 3);
+  }
+});
+
+test("finds of temples, village, ships and balloon are in their scene, once", async () => {
+  const all = await scenes();
+  for (const place of terrain.places.list.filter((p) => !caves.includes(p) && p.kind !== "relic")) {
+    const marks = [];
+    all[place.id].traverse((o) => { if (o.userData.find) marks.push(o.userData.find); });
+    assert.deepEqual(marks.sort(), RelicLog.all().filter((r) => r.place === place.id).map((r) => r.id).sort(), place.id);
+  }
+  /* Relics in the woods share files, so theirs are in the list. */
+  for (const relic of RelicLog.all()) assert.equal(!!relic.at, /^relic/.test(relic.place), relic.id);
+});
+
+test("both gates shut the way until they are opened", async () => {
+  const all = await scenes(), models = await store(), sun = read(THREE, all.temple, materials(), models), fire = read(THREE, all.firetemple, materials(), models);
+  const gate = sun.until[RelicLog.GATE], stone = fire.until[RelicLog.FIRE], Plan = require("../assets/js/temple-plan.js");
+  assert.ok(gate.group.children.length && gate.solids.length === 1 && gate.solids[0].y1 - gate.y > 2);
+  assert.ok(!sun.solids.some((b) => Math.abs(b.x - gate.x) < 0.9 && Math.abs(b.z - gate.z) < 0.2 && b.y0 < gate.y + 1 && b.y1 > gate.y + 1));
+  assert.ok(stone.group.children.length);
+  assert.deepEqual(stone.obstacles.map((o) => o.map((v) => +v.toFixed(3))), [[Plan.GATE.x, Plan.GATE.z, Plan.GATE.r]]);
+});
+
+test("the sun temple is a filled pyramid, not a hollow shell", async () => {
+  const scene = read(THREE, (await scenes()).temple, materials(), await store()), boxes = new SolidBoxes(), TIER = 1.8, TIERS = 5;
+  for (const b of scene.solids) boxes.add({ ...b });
+  const tops = [];
+  for (let i = 0; i < TIERS; i++) tops.push(boxes.floorAt(16 - i * 2 - 1, 0, 40));
+  for (let i = 0; i < TIERS; i++) {
+    assert.ok(tops[i] > (i ? tops[i - 1] + TIER * 0.5 : 1), "terrace " + i + " is at " + tops[i]);
+    for (let x = -14.8 + i * 2; x <= 14.8 - i * 2; x += 2.4) for (let z = -14.8 + i * 2; z <= 14.8 - i * 2; z += 2.4)
+      assert.equal(boxes.open(x, (tops[i] + (tops[i - 1] || 0)) / 2, z, 0), false, "no collision inside tier " + i + " at " + [x, z]);
+  }
+});
+
+test("things on the ground follow it where a file is used in several places, parts are kept apart", () => {
+  const root = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), stand = new THREE.Group(), stone = new THREE.Mesh(box, new THREE.MeshStandardMaterial());
+  const fixed = new THREE.Mesh(box, stone.material), solid = new THREE.Mesh(box, stone.material), basket = new THREE.Group(), sign = new THREE.Object3D();
+  stand.userData.ground = true; stand.position.set(4, 1, 0); solid.userData.solid = true; stand.add(stone, solid);
+  basket.userData.part = "basket"; basket.position.set(0, 8, 0); basket.rotation.y = 1;
+  sign.userData = { sign: "signs.aurora", width: 1, height: 1 }; sign.position.z = 0.7; basket.add(sign, new THREE.Mesh(box, stone.material));
+  root.add(stand, fixed, basket);
+  const scene = read(THREE, root, materials(), null, (x) => x * 10), size = new THREE.Box3().setFromObject(scene.group);
+  assert.ok(Math.abs(size.max.y - 41.5) < 1e-5 && Math.abs(size.min.y + 0.5) < 1e-5, "one is lifted, the other is not");
+  assert.ok(Math.abs(scene.solids[0].y1 - 41.5) < 1e-5);
+  const part = scene.parts.basket;
+  assert.ok(Math.abs(part.group.position.y - 8) < 1e-5 && Math.abs(part.group.children[0].geometry.attributes.position.getY(0)) < 0.51);
+  assert.ok(Math.abs(part.signs[0].at[2] - 0.7) < 1e-5 && scene.signs.length === 0);
+});
+
+test("the stones of the circle stand in the ground and in the way", async () => {
+  const root = (await scenes()).stonecircle, scene = read(THREE, root, materials(), null, (x, z) => x + z);
+  assert.equal(scene.obstacles.length, 10);
+  assert.equal(scene.group.children.length, 1);
+  for (const stone of root.children[0].children.length ? root.children[0].children : root.children) {
+    assert.ok(stone.userData.ground && stone.userData.radius > 0, stone.name);
+    const box = new THREE.Box3().setFromObject(stone);
+    assert.ok(box.min.y < 0 && box.max.y > 1, stone.name + " from " + box.min.y + " to " + box.max.y);
   }
 });

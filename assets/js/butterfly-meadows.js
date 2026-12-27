@@ -9,7 +9,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, meadowRng,
+      clamp, mulberry, reducedMotion, terrain, D, H, VOLCANO, vnoise, moisture, riverInfo, inLake, groundH, groundSlope, scene, models, meadowRng,
       plantCanvas, finishPlantTex, isNight
     } = game;
 
@@ -207,32 +207,13 @@
         wingTexture(48, 82, 74, 36),   /* Yellow-white. */
         wingTexture(275, 58, 58, 262)  /* Violet. */
       ];
-      var bodyMat = new THREE.MeshLambertMaterial({ color: 0x2e241c });
-      var wingGeo = new THREE.PlaneGeometry(0.36, 0.36);
-      wingGeo.translate(0.18, 0, 0);
-      wingGeo.rotateX(-Math.PI / 2);
-      var bodyGeo = new THREE.CylinderGeometry(0.02, 0.032, 0.36, 6);
-      bodyGeo.rotateX(Math.PI / 2);
-      var headGeo = new THREE.SphereGeometry(0.038, 8, 6);
-      var antennaGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.17, 4);
-      antennaGeo.translate(0, 0.085, 0);
       for (var i = 0; i < 30; i++) {
-        var g = new THREE.Group();
+        var g = models.file("animals/butterfly").clone(true);
         var wingMat = new THREE.MeshLambertMaterial({
           map: morphs[i % morphs.length], alphaTest: 0.45, side: THREE.DoubleSide
         });
-        var lp = new THREE.Group(), rp = new THREE.Group();
-        lp.add(new THREE.Mesh(wingGeo, wingMat));
-        rp.add(new THREE.Mesh(wingGeo, wingMat));
-        rp.scale.x = -1;
-        var body = new THREE.Mesh(bodyGeo, bodyMat);
-        var head = new THREE.Mesh(headGeo, bodyMat);
-        head.position.set(0, 0.015, 0.2);
-        var antL = new THREE.Mesh(antennaGeo, bodyMat);
-        antL.position.set(0.02, 0.03, 0.22); antL.rotation.set(-0.9, 0, -0.45);
-        var antR = new THREE.Mesh(antennaGeo, bodyMat);
-        antR.position.set(-0.02, 0.03, 0.22); antR.rotation.set(-0.9, 0, 0.45);
-        g.add(lp, rp, body, head, antL, antR);
+        var lp = g.getObjectByName("wing-left"), rp = g.getObjectByName("wing-right");
+        lp.material = rp.material = wingMat;
         var scale = (1.3 + meadowRng() * 0.45) * 0.28;   // wingspan about 30 cm
         g.scale.set(scale, scale, scale);
         scene.add(g);

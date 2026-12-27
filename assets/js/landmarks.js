@@ -9,66 +9,60 @@
 
   function create(THREE, game) {
     var {
-      PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, mat, nature, groundTex, glowTexture, treeTex,
-      treeGeo, collisionGrid, addCollider, LEAF_COLS, pick, boulderMaterials, addTreeFade, registerFadeUniformTree
+      PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, nature, groundTex, glowTexture, treeTex,
+      treeGeo, collisionGrid, addCollider, LEAF_COLS, pick, H, boulderMaterials, addTreeFade, registerFadeUniformTree
     } = game;
 
     /* ================= Wrecks and landmarks ================= */
     var wrecks = [];   // no meadow plants grow through these
-    function makeWreck(x, z, rotY, seed) {
-      var baseY = groundH(x, z), cos = Math.cos(rotY), sin = Math.sin(rotY);
-      var g = InselAdventure.WreckModel.create(THREE, {
-        seed: seed, sandMap: groundTex.sand,
-        groundAt: function (lx, lz) {
-          return groundH(x + lx * cos + lz * sin, z - lx * sin + lz * cos) - baseY;
-        }
+    /** id: its scene, in the frame of the boat, with the heights of just this beach. */
+    function makeWreck(id, x, z, rotY) {
+      var baseY = groundH(x, z), cos = Math.cos(rotY), sin = Math.sin(rotY), mats = InselAdventure.WreckModel.materials(THREE, groundTex.sand);
+      var g = InselAdventure.PlaceScenes.read(THREE, game.scenes[id], mats, models).group;
+      g.children.forEach(function (mesh) {
+        mesh.castShadow = mesh.material !== mats.sand;
+        mesh.receiveShadow = mesh.material !== mats.cloth;   // it lies in many folds
       });
       g.position.set(x, baseY, z);
       g.rotation.y = rotY;
       scene.add(g);
+      var outline = InselAdventure.WreckModel.outline(THREE, function (lx, lz) {
+        return groundH(x + lx * cos + lz * sin, z - lx * sin + lz * cos) - baseY;
+      });
       function toWorld(lx, lz) { return { x: x + lx * cos + lz * sin, z: z - lx * sin + lz * cos }; }
-      g.userData.colliders.forEach(function (c) {
+      outline.colliders.forEach(function (c) {
         var a = toWorld(c.ax, c.az), b = toWorld(c.bx, c.bz);
         collisionGrid.addCapsule(a.x, a.z, b.x, b.z, c.r, { soft: c.soft, core: 0 });
       });
       wrecks.push({ x: x, z: z, group: g, floorAt: function (px, pz) {
         var dx = px - x, dz = pz - z;
         if (dx * dx + dz * dz > 36) return -Infinity;
-        return baseY + g.userData.floorAt(dx * cos - dz * sin, dx * sin + dz * cos);
+        return baseY + outline.floorAt(dx * cos - dz * sin, dx * sin + dz * cos);
       } });
       return g;
     }
     /* Bow up the beach, torn side toward the starting point. */
-    makeWreck(SPAWN.x + 34, SPAWN.z + 20, 1.6, 7101);
+    makeWreck("wreck1", SPAWN.x + 34, SPAWN.z + 20, 1.6);
     (function secondWreck() {
       /* From the landmark straight out to the shore, bow toward the land. */
       var l = Math.hypot(NW_WRECK.x, NW_WRECK.z), dx = NW_WRECK.x / l, dz = NW_WRECK.z / l, d = 0;
       while (d < 110 && groundH(NW_WRECK.x + dx * d, NW_WRECK.z + dz * d) > 1.3) d += 0.5;
-      makeWreck(NW_WRECK.x + dx * d, NW_WRECK.z + dz * d, Math.atan2(dz, -dx), 7102);
+      makeWreck("wreck2", NW_WRECK.x + dx * d, NW_WRECK.z + dz * d, Math.atan2(dz, -dx));
     })();
 
     var lighthouseLamp, lighthouseBeam;
     (function landmarks() {
-      var i, a, x, z;
+      var i, a;
       /* Stone circle in the east. */
-      var sc = LANDMARKS[2];
-      for (i = 0; i < 9; i++) {
-        a = (i / 9) * Math.PI * 2;
-        x = sc.x + Math.cos(a) * 17; z = sc.z + Math.sin(a) * 17;
-        var stone = new THREE.Mesh(new THREE.BoxGeometry(2.6, 6.5 + (i % 3) * 1.3, 1.5),
-          boulderMaterials()[i % boulderMaterials().length]);
-        stone.position.set(x, groundBaseY(x, z, 1.3) + 2.75, z);
-        stone.rotation.y = -a + Math.PI / 2;
-        stone.rotation.z = (game.rng() - 0.5) * 0.1;
-        stone.castShadow = true;
-        scene.add(stone);
-        addCollider(x, z, 1.7);
-      }
-      var altar = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.4, 3.4), boulderMaterials()[3]);
-      altar.position.set(sc.x, groundBaseY(sc.x, sc.z, 2.4) + 0.55, sc.z);
-      altar.castShadow = true;
-      scene.add(altar);
-      addCollider(sc.x, sc.z, 2.9);
+      var sc = LANDMARKS[2], boulder = nature.rockMaterial(0xffffff, H(118), { object: false });
+      boulder.vertexColors = true;
+      var circle = InselAdventure.PlaceScenes.read(THREE, game.scenes.stonecircle, { boulder: boulder }, models, function (x, z) { return groundH(sc.x + x, sc.z + z); });
+      circle.group.position.set(sc.x, 0, sc.z);
+      circle.group.children.forEach(function (mesh) { mesh.castShadow = true; });
+      scene.add(circle.group);
+      circle.obstacles.forEach(function (o) { addCollider(sc.x + o[0], sc.z + o[1], o[2]); });
+      /* Once the lean of the stones; what comes next in the sequence shall stay the same. */
+      for (i = 0; i < 9; i++) game.rng();
 
       /* Landmark giant tree in the west: same construction as small trees, only huge. */
       var gt = LANDMARKS[4];
@@ -129,40 +123,16 @@
         cairn.castShadow = true;
         scene.add(cairn);
       }
-      var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 7.5, 7), mat(0x75543a, 1, true));
-      pole.position.set(pk.x + 2.6, groundH(pk.x + 2.6, pk.z) + 3.55, pk.z);
-      scene.add(pole);
-      var flagShape = new THREE.Shape();
-      flagShape.moveTo(0, 0); flagShape.lineTo(3.4, -0.75); flagShape.lineTo(0, -1.6); flagShape.closePath();
-      var flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape),
-        new THREE.MeshStandardMaterial({ color: 0xd9534a, roughness: 0.9, side: THREE.DoubleSide }));
-      flag.position.set(pk.x + 2.7, groundH(pk.x + 2.6, pk.z) + 7.15, pk.z);
+      var flag = models.make("props/flag", 0).group;
+      flag.position.set(pk.x + 2.6, groundH(pk.x + 2.6, pk.z), pk.z);
       scene.add(flag);
       addCollider(pk.x, pk.z, 1.8);
 
       /* Lighthouse on the north coast. */
       var lh = LIGHTHOUSE;
       var ly = groundBaseY(lh.x, lh.z, 3.6) - 0.3;
-      var tower = new THREE.Group();
-      for (i = 0; i < 5; i++) {
-        var band = new THREE.Mesh(
-          new THREE.CylinderGeometry(3.1 - i * 0.28, 3.4 - i * 0.28, 8.6, 14),
-          mat(i % 2 ? 0xd9534a : 0xf0e7d3, 0.85, true));
-        band.position.y = 4.3 + i * 8.6;
-        band.castShadow = true;
-        tower.add(band);
-      }
-      var gallery = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 1.0, 14), mat(0x3a3f44, 0.8, true));
-      gallery.position.y = 43.5;
-      tower.add(gallery);
-      lighthouseLamp = new THREE.Mesh(new THREE.SphereGeometry(1.9, 14, 11),
-        new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
-      lighthouseLamp.position.y = 46.2;
-      tower.add(lighthouseLamp);
-      var roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 3.6, 12), mat(0x3a3f44, 0.85, true));
-      roof.position.y = 49.6;
-      roof.castShadow = true;
-      tower.add(roof);
+      var made = models.make("props/lighthouse", 0), tower = made.group;
+      lighthouseLamp = made.part("lamp");
       lighthouseBeam = new THREE.Group();
       var beam = new THREE.Mesh(new THREE.ConeGeometry(9, 95, 14, 1, true),
         new THREE.MeshBasicMaterial({ color: 0xffedb5, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, fog: false }));

@@ -7,10 +7,10 @@ require("../assets/js/terrain-places.js");
 const { GameConfig, TerrainModel } = require("../assets/js/terrain-model.js");
 const { RelicLog } = require("../assets/js/relics.js");
 const IA = globalThis.InselAdventure;
-IA.SiteModels = {};
 require("../assets/js/balloon.js");
 const { Balloon } = IA;
 
+const { finds } = require("./scene-file.js");
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 const [place] = terrain.places.find("balloon");
 const world = (x, z) => ({ x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz });
@@ -41,7 +41,7 @@ test("the envelope is torn but holds together and stays clear of heads", () => {
 test("finds of the balloon lie on ground kept free", () => {
   const all = RelicLog.all().filter(f => f.place === "balloon");
   assert.ok(all.some(f => f.loot) && all.some(f => !f.loot));
-  for (const f of all) { const p = world(f.at[0], f.at[f.at.length - 1]); assert.ok(terrain.places.late(p.x, p.z, 0), f.id); }
+  for (const f of all) { const at = finds("balloon")[f.id], p = world(at[0], at[2]); assert.ok(terrain.places.late(p.x, p.z, 0), f.id); }
 });
 
 /** Largest swing of the basket (degrees) and drag of the ring (metres) in two minutes. */

@@ -2,7 +2,7 @@
  * Insel Adventure - rocks in and by the sea.
  *
  * Sea stacks, rock arches, reefs that just break the surface, and big rocks
- * on the beach. Everything is placed once from its own random sequence, so
+ * on the beach. Their shapes are files (assets/models/nature/sea-*). Everything is placed once from its own random sequence, so
  * the shared world sequence stays untouched, and drawn as instances in
  * sectors around the island. A foam ring marks where each rock meets the sea.
  */
@@ -11,111 +11,31 @@
 
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp, smooth = MathUtils.smooth;
-  var Models = InselAdventure.NatureModels, tools = Models.textureTools;
+  var MeshTools = InselAdventure.MeshTools, MathUtils = InselAdventure.MathUtils, clamp01 = MathUtils.clamp01, mix = MathUtils.lerp;
+  var tools = InselAdventure.NatureModels.textureTools;
   /** Beyond this distance (m) a sector shows its rocks with a quarter of the triangles. */
   var FAR = 260;
   /** Blocks, reefs and foam are only a few pixels beyond this distance (m). */
   var SMALL_FAR = 750;
-  var SECTORS = 12, noise = new InselAdventure.NoiseField();
+  var SECTORS = 12;
 
-  /** Seamless noise around a rock: angle a, height y. */
-  function around(seed, a, y, turns, layers) {
-    return noise.value(
-      Math.cos(a) * turns + seed * 7.3, Math.sin(a) * turns + y * layers + seed * 3.1);
-  }
-
-  /**
-   * Sea stack: radius 1 at the waterline (y = 0), top at y = 1, and a foot
-   * below the water. Stacked blocks in angular sectors and height bands,
-   * some jutting over the ones below, hard and soft strata, deep fissures,
-   * a notch cut by the waves and a broken flat top - no smooth cone.
-   */
-  function stackRadius(seed, a, y) {
-    var lobes = 1 + 0.18 * around(seed, a, y, 0.9, 0.5) + 0.07 * around(seed + 9, a, y, 2.6, 0.8);
-    var crack = 1 - 0.20 * Math.pow(1 - Math.abs(around(seed + 4, a, y, 2.1, 0.25)), 7);
-    var layer = y * 7 + 1.1 * around(seed + 2, a, y, 1, 1.4), step = layer - Math.floor(layer);
-    var bench = 1 + 0.055 * (smooth(0.08, 0.42, step) - smooth(0.68, 1, step)) * (0.5 + around(seed + 6, 0, Math.floor(layer), 0, 1.7));
-    /* Block sectors: sharp steps across, bounded steps up, fissured seams. */
-    var sectors = 6 + (seed % 3), u = (((a / 6.28319) % 1) + 1) % 1 * sectors;
-    var sector = Math.floor(u), fu = u - sector;
-    var band = Math.floor(y * 5.5 + 0.4 * around(seed + 2, a, y, 1, 1.2));
-    var here = around(seed + 61, sector * 1.37, band * 0.83, 0, 1);
-    var next = around(seed + 61, (sector + 1) % sectors * 1.37, band * 0.83, 0, 1);
-    var above = around(seed + 61, sector * 1.37, (band + 1) * 0.83, 0, 1);
-    var block = 1 + 0.13 * mix(mix(here, next, smooth(0.88, 1, fu)), above, smooth(0.78, 1, y * 5.5 - band));
-    var edge = Math.min(fu, 1 - fu) * 6.28319 / sectors;
-    block *= 1 - 0.09 * smooth(0.12, 0.0, edge);
-    var taper = y < 0 ? 1 - y * 0.8 : mix(1, 0.68 + 0.10 * Math.sin(seed), Math.pow(y, 0.9));
-    var notch = 1 - 0.13 * smooth(0.09, 0.02, Math.abs(y - 0.035));
-    var flake = 0.045 * around(seed + 21, a, y, 4.6, 3.1) + 0.02 * Math.sign(around(seed + 23, a, y, 3.4, 2.3));
-    return lobes * crack * bench * taper * notch * block * (1 + flake);
-  }
-  function stackGeometry(THREE, seed, coarse) {
-    var around_ = coarse ? 23 : 46, up = coarse ? 22 : 44, pos = [], idx = [], i, k;
-    for (i = 0; i <= up + 3; i++) {
-      for (k = 0; k < around_; k++) {
-        var a = k / around_ * 6.28319, y = Math.min(1, -0.35 + 1.35 * i / up), r = stackRadius(seed, a, y);
-        /* The last rings close the uneven top. */
-        if (i > up) r *= [0.84, 0.58, 0.001][i - up - 1];
-        var top = y > 0.8 ? (y - 0.8) * 5 : 0;
-        y += top * 0.16 * around(seed + 12, a, r * 2, r * 1.6 + 0.2, 1) + (i > up ? 0.02 * (i - up) : 0);
-        pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
-        if (i) {
-          var p = i * around_ + k, q = i * around_ + (k + 1) % around_;
-          idx.push(p, q, p - around_, q, q - around_, p - around_);
-        }
-      }
+  /** How far a rock reaches at the height of the sea, y = 0: a function of the angle around it. */
+  function waterline(geometry) {
+    var at = geometry.attributes.position, order = geometry.index, count = order ? order.count : at.count, cut = [];
+    function corner(i) { return order ? order.getX(i) : i; }
+    for (var i = 0; i < count; i++) {
+      var p = corner(i), q = corner(i % 3 === 2 ? i - 2 : i + 1), y0 = at.getY(p), y1 = at.getY(q);
+      if (y0 < 0 === y1 < 0) continue;
+      var t = y0 / (y0 - y1), x = mix(at.getX(p), at.getX(q), t), z = mix(at.getZ(p), at.getZ(q), t);
+      cut.push([Math.atan2(z, x), Math.hypot(x, z)]);
     }
-    return finish(THREE, pos, idx, seed);
-  }
-  /** Arch: span 2 (legs at x = -1 and 1), about 1.25 high, thick legs. */
-  function archGeometry(THREE, seed, coarse) {
-    var ring = coarse ? 11 : 22, along = coarse ? 28 : 56, pos = [], idx = [], i, k;
-    for (i = 0; i <= along; i++) {
-      var t = i / along, side = t * 2 - 1, a = Math.PI * (1.12 - 1.24 * t);
-      var cx = Math.cos(a) * 1.02, cy = Math.sin(a) * 0.92 - 0.02, leg = Math.pow(Math.abs(side), 2.2);
-      var nx = Math.cos(a), ny = Math.sin(a), thick = mix(0.25, 0.50, leg);
-      for (k = 0; k < ring; k++) {
-        var b = k / ring * 6.28319, bump = 1 + 0.34 * around(seed, b, t * 9, 1.1, 1) + 0.13 * around(seed + 3, b, t * 26, 2.4, 1) +
-          0.07 * Math.sign(around(seed + 8, b, t * 17, 2.9, 1)) + 0.05 * around(seed + 11, b, t * 60, 6, 1);
-        var out = Math.cos(b) * thick * bump, wide = Math.sin(b) * thick * bump * 1.15;
-        /* Flat top like the cliff it once belonged to. */
-        pos.push(cx + nx * out, Math.min(cy + ny * out, 1.10 + 0.10 * around(seed + 5, b, t * 7, 1, 1)), wide);
-        if (i) {
-          var p = i * ring + k, q = i * ring + (k + 1) % ring;
-          idx.push(p, p - ring, q, q, p - ring, q - ring);
-        }
-      }
-    }
-    return finish(THREE, pos, idx, seed);
-  }
-  /** Tint by height: weed and wet stone at the water, layers, pale top. */
-  function paint(THREE, g, seed) {
-    var p = g.attributes.position, nor = g.attributes.normal, col = new Float32Array(p.count * 3);
-    for (var i = 0; i < p.count; i++) {
-      var y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), wave = 0.02 * around(seed + 31, a, y, 4, 2);
-      var layer = 0.5 + 0.5 * Math.sin(y * 25 + 7 * around(seed + 33, a, y, 1.3, 3)), stain = around(seed + 35, a, y * 0.3, 6, 1);
-      var tone = 0.92 + 0.07 * layer + 0.14 * stain + 0.22 * Math.max(0, nor.getY(i)) * smooth(0.4, 0.9, y);
-      var wet = smooth(0.115, 0.045, y + wave), weed = smooth(0.06, 0.02, y + wave * 1.5);
-      /* Moss on the top and ledges, pale lichen on bare faces. */
-      var moss = smooth(0.45, 0.85, nor.getY(i)) * smooth(0.25, 0.8, y) *
-        (0.65 + 0.35 * around(seed + 37, a, y * 2, 5, 1));
-      var lichen = smooth(0.55, 0.85, around(seed + 41, a, y * 3, 6, 1.6)) * (1 - moss) * (1 - wet);
-      col[i * 3] = tone * mix(mix(1.04, 0.46, wet) * mix(1, 0.72, weed), 0.48, moss) + lichen * 0.20;
-      col[i * 3 + 1] = tone * mix(mix(1.00, 0.44, wet) * mix(1, 0.94, weed), 0.68, moss) + lichen * 0.22;
-      col[i * 3 + 2] = tone * mix(mix(0.94, 0.42, wet) * mix(1, 0.60, weed), 0.32, moss) + lichen * 0.14;
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    return g;
-  }
-  function finish(THREE, pos, idx, seed) {
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g = g.toNonIndexed();
-    Models.creaseNormals(THREE, g, 0.72);
-    return paint(THREE, g, seed);
+    cut.sort(function (a, b) { return a[0] - b[0]; });
+    return function (angle) {
+      var a = Math.atan2(Math.sin(angle), Math.cos(angle)), next = cut.findIndex(function (c) { return c[0] >= a; });
+      var hi = cut[next < 0 ? 0 : next], lo = cut[next > 0 ? next - 1 : cut.length - 1], turn = 2 * Math.PI;
+      var span = (hi[0] - lo[0] + turn) % turn;
+      return span ? mix(lo[1], hi[1], (a - lo[0] + turn) % turn / span) : hi[1];
+    };
   }
 
   function foamTexture(THREE) {
@@ -197,19 +117,23 @@
   }
 
   /**
-   * Build all rocks. options: world (see plan), boulders and rock
-   * (geometries), rockMaterial, and
+   * Build all rocks. options: world (see plan), models (ModelStore), rockMaterial, and
    * addSolid(ax, az, bx, bz, radius) for those the player can reach; surf:
    * more places with foam.
    */
   function create(THREE, options) {
     var terrain = options.world.terrain, group = new THREE.Group();
-    var stacks = [1, 2, 3, 4].map(function (seed) { return stackGeometry(THREE, seed); }), arch = archGeometry(THREE, 5);
-    stacks.forEach(function (g, i) { g.userData.far = stackGeometry(THREE, i + 1, true); });
-    arch.userData.far = archGeometry(THREE, 5, true);
+    function shape(name) { return options.models.shape("nature/sea-" + name); }
+    /** With the simple one for far away. */
+    function both(name) {
+      var g = shape(name);
+      g.userData.far = shape(name + "-far");
+      return g;
+    }
+    var stacks = [1, 2, 3, 4].map(function (n) { return both("stack-" + n); }), arch = both("arch"), edges = stacks.map(waterline);
     var detailed = [], small = [];
     function gap(ball, x, z) { return Math.hypot(ball.center.x - x, ball.center.z - z) - ball.radius; }
-    var blocks = options.boulders.map(function (g, i) { return paint(THREE, g.clone(), 40 + i); }), low = paint(THREE, options.rock.clone(), 50);
+    var blocks = [1, 2, 3, 4].map(function (n) { return shape("boulder-" + n); }), low = shape("rock");
     var material = options.rockMaterial;
     material.vertexColors = true;
     var foamMap = foamTexture(THREE), buckets = {}, foams = {}, triangles = 0;
@@ -242,7 +166,7 @@
         /* On land the foot goes into the ground. */
         y = Math.max(0, ground);
         if (reach) options.addSolid(rock.x, rock.z, rock.x, rock.z, rock.r * 1.02);
-        if (wet) foamRing(sector, rock.x, rock.z, rock.turn, 1.6 + rock.r * 0.22, function (a) { return rock.r * stackRadius(i % stacks.length + 1, a, 0); });
+        if (wet) foamRing(sector, rock.x, rock.z, rock.turn, 1.6 + rock.r * 0.22, function (a) { return rock.r * edges[i % edges.length](a); });
       } else if (rock.kind === "arch") {
         name = "arch"; shape = arch; sz = rock.r * 0.9;
         [-1, 1].forEach(function (side) {
@@ -280,7 +204,7 @@
       mesh.computeBoundingSphere();
       if (bucket.shape.userData.far) detailed.push({ mesh: mesh, near: bucket.shape, far: bucket.shape.userData.far });
       else small.push(mesh);
-      triangles += bucket.shape.attributes.position.count / 3 * bucket.list.length;
+      triangles += bucket.shape.index.count / 3 * bucket.list.length;
       group.add(mesh);
     });
     Object.keys(foams).forEach(function (key) {

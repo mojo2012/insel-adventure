@@ -95,13 +95,6 @@ test("the net catches the frog under it; it returns after a day and is saved", (
   assert.equal(pond.gather(0, 70, 200).length, before);
 });
 
-test("both poses of the frog have the same vertices", () => {
-  const sit = Pond.frogShape(0), leap = Pond.frogShape(1);
-  assert.equal(sit.pos.length, leap.pos.length);
-  assert.deepEqual(sit.idx, leap.idx);
-  assert.ok(sit.pos.concat(leap.pos).every(Number.isFinite));
-});
-
 test("net and frog belong to the game", () => {
   assert.equal(Catalogs.tools.net.label, "Kescher");
   assert.ok(Catalogs.toolOrder.includes("net"));

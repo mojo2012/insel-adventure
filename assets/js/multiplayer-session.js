@@ -332,7 +332,7 @@
         }
         return remote;
       }
-      var model = InselAdventure.PlayerModel.create(THREE, { models, detail: 2.4 });
+      var model = InselAdventure.PlayerModel.create(THREE, { models, coarse: true });
       var garment = MP.sanitizeTint(tint) || MP.colorForSeat(seat);
       var tintColor = new THREE.Color(garment);
       /* Garment only: shirt, sleeves and trousers take the player's tint;

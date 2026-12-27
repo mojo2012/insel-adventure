@@ -13,7 +13,7 @@
     } = game;
 
     /* ================= Trees: textures and geometry =================
-       Bark, leaves, pine needles and palm fronds are procedurally painted and applied to deformed geometry. All parts are unit geometries and instanced; canopies sit exactly on trunk ends. */
+       Bark, leaves, needles and fronds are procedurally painted; the shapes are files (assets/models/nature). All parts are unit geometries and instanced; canopies sit exactly on trunk ends. */
     var treeTex = {
       bark: nature.bark.map,
       palmBark: nature.palmBark.map
@@ -40,19 +40,24 @@
       return geo;
     }
     /* Trunk shapes: radii at tip and base, root flare, sideways bend of the tip,
-       ribs. Unit height, base at y = 0. */
-    var TRUNK_SHAPES = {
-      trunk: { top: 0.082, base: 0.190, flare: 0.42, bend: 0.06, ridge: 0.06, roots: 0.85 },
-      pineTrunk: { top: 0.090, base: 0.185, flare: 0.36, bend: 0.06, ridge: 0.03, roots: 0.55 },
-      palmTrunk: { top: 0.078, base: 0.112, flare: 0.75, bend: 0.85, ridge: 0.03, palm: true },
-      birchTrunk: { top: 0.050, base: 0.235, flare: 0.34, bend: 0.06, ridge: 0.025, roots: 0.45 },
-      birchBranch: { top: 0.007, base: 0.052, flare: 0.35, bend: 0.20, ridge: 0.03 },
-      branch: { top: 0.022, base: 0.072, flare: 0.3, bend: 0.16, ridge: 0.10 }
+       ribs; properties of the trunk in its file. The numbers are for what is cut from a
+       trunk, stands far away or climbs it. Unit height, base at y = 0. */
+    var TRUNK_SHAPES = {}, files = {
+      trunk: "tree-trunk", pineTrunk: "pine-trunk", palmTrunk: "palm-trunk", birchTrunk: "birch-trunk",
+      branch: "tree-limb", birchBranch: "birch-limb"
     };
+    function shape(name) { return models.shape("nature/" + name); }
+    /** Without the colours, which bark does not need. */
+    function wood(name) { var geometry = shape(name); geometry.deleteAttribute("color"); return geometry; }
+    var wooden = {};
+    Object.keys(files).forEach(function (part) {
+      wooden[part] = /Trunk|^trunk/.test(part) ? wood(files[part]) : shape(files[part]);
+      TRUNK_SHAPES[part] = wooden[part].userData;
+    });
     /* A trunk does not end where the crown sits on it: it runs out to a point
        inside, this much of its height further up. Without it a climber looks
        into an open tube, and a dead tree ends like a pipe. */
-    var TIP = 0.14, TIP_RINGS = [1.035, 1.075, 1.11, 1 + TIP];
+    var TIP = 0.14;
     /* On a slope the ground falls away below the foot, so a trunk goes on
        underground, by this much of its height. */
     var FOOT = 0.35;
@@ -85,27 +90,6 @@
         uv.setY(i, y > 1 ? 2 - y : Math.abs(y));
       }
       return smoothNormals(g);
-    }
-    /** Limb of a broad tree: it forks on its way into the crown. */
-    function treeLimb() {
-      var shape = TRUNK_SHAPES.branch, parts = [{ geo: trunkPiece(shape, 0, 1, 7, 4) }];
-      [[0.42, 0.72, 0.5, 0.44, 0.62], [0.58, -0.66, 2.7, 0.38, 0.54], [0.74, 0.60, 4.6, 0.26, 0.42]].forEach(function (fork) {
-        var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, fork[2], fork[1], "YXZ"));
-        parts.push({ geo: trunkPiece(shape, 0, 1, 5, 2), matrix: new THREE.Matrix4().compose(
-          new THREE.Vector3(trunkBend(shape, fork[0]), fork[0], 0), q, new THREE.Vector3(fork[4], fork[3], fork[4])) });
-      });
-      return InselAdventure.MeshTools.mergeParts(THREE, parts);
-    }
-    /** Limb of a birch: arched, with thin twigs leaving it towards the end. */
-    function birchLimb(radial, segs, twigs) {
-      var shape = TRUNK_SHAPES.birchBranch, parts = [{ geo: trunkPiece(shape, 0, 1, radial, segs) }];
-      (twigs ? [[0.40, 0.75, 0.6], [0.55, -0.8, 2.6], [0.68, 0.7, 4.4], [0.80, -0.6, 5.6]] : []).forEach(function (twig) {
-        var geo = trunkPiece({ top: 0.004, base: 0.015, flare: 0, bend: 0.10, ridge: 0 }, 0, 1, 3, 2), uv = geo.attributes.uv;
-        for (var i = 0; i < uv.count; i++) uv.setY(i, 0.6 + 0.4 * uv.getY(i));
-        var q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, twig[2], twig[1], "YXZ"));
-        parts.push({ geo: geo, matrix: new THREE.Matrix4().compose(new THREE.Vector3(trunkBend(shape, twig[0]), twig[0], 0), q, new THREE.Vector3(1, 0.34, 1)) });
-      });
-      return InselAdventure.MeshTools.mergeParts(THREE, parts);
     }
     function trunkRadius(shape, y) {
       if (y < 0) y = 0;
@@ -146,29 +130,6 @@
       g.setIndex(index);
       return smoothNormals(g);
     }
-    /** Roots that creep over stone and grip it, from the trunk out to radius 1. */
-    function makeRootsGeo() {
-      var pos = [], uv = [], index = [], AROUND = 5, STEPS = 6;
-      for (var n = 0; n < 9; n++) {
-        var a = n * 0.698 + 0.25 * Math.sin(n * 5.1), long = 0.66 + 0.34 * Math.abs(Math.sin(n * 2.3 + 0.6)), thick = 0.085 + 0.035 * Math.sin(n * 3.7), wind = 0.35 * Math.sin(n * 1.9 + 1);
-        for (var j = 0; j <= STEPS; j++) {
-          var t = j / STEPS, r = 0.10 + t * long, turn = a + wind * t * t + 0.10 * Math.sin(t * 7 + n), wide = thick * (1 - 0.8 * t);
-          /* Down from the trunk, over the stone, and at last into a crack. */
-          var y = 0.30 * Math.pow(1 - t, 2.6) + 0.05 * (1 - t) + 0.03 * Math.sin(t * 9 + n * 2) - 0.14 * Math.pow(t, 5);
-          for (var i = 0; i <= AROUND; i++) {
-            var b = i / AROUND * 6.28318, side = Math.cos(b) * wide;
-            pos.push(Math.cos(turn) * r - Math.sin(turn) * side, y + Math.sin(b) * wide, Math.sin(turn) * r + Math.cos(turn) * side);
-            uv.push(i / AROUND, t);
-            if (j && i) { var c = pos.length / 3 - 1, d = c - AROUND - 1; index.push(d - 1, d, c - 1, d, c, c - 1); }
-          }
-        }
-      }
-      var g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-      g.setIndex(index);
-      return smoothNormals(g);
-    }
     /** Where the mound of a trunk of this width scale lies, or null on
         gentle ground. most: lies on any ground, but no wider than this. */
     function moundAt(ground, x, z, trunkWide, most) {
@@ -187,16 +148,16 @@
       // kind (streamed, detailed, palm, apple, planted, giant, falling)
       // shares these geometries, so all of them slim down together while
       // heights, crown size and crown anchoring stay unchanged.
-      trunk: trunkPiece(TRUNK_SHAPES.trunk, 0, 1, 18, [-FOOT, 0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1].concat(TIP_RINGS)),
-      pineTrunk: trunkPiece(TRUNK_SHAPES.pineTrunk, 0, 1, 16, [-FOOT, 0, 0.03, 0.07, 0.13, 0.24, 0.45, 0.70, 1].concat(TIP_RINGS)),
-      palmTrunk: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 10, 12),
+      trunk: wooden.trunk,
+      pineTrunk: wooden.pineTrunk,
+      palmTrunk: wooden.palmTrunk,
       mound: makeMoundGeo(),
-      roots: makeRootsGeo(),
-      branch: treeLimb(),
-      birchTrunk: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 12, [-FOOT, 0, 0.03, 0.07, 0.13, 0.28, 0.45, 0.64, 0.82, 1].concat(TIP_RINGS)),
+      roots: wood("tree-roots"),
+      branch: wooden.branch,
+      birchTrunk: wooden.birchTrunk,
       birchTrunkFar: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 5, [-FOOT, 0, 0.5, 1, 1 + TIP]),
-      birchBranch: birchLimb(6, 5, true),
-      birchBranchFar: birchLimb(3, 2, false),
+      birchBranch: wooden.birchBranch,
+      birchBranchFar: InselAdventure.MeshTools.mergeParts(THREE, [{ geo: trunkPiece(TRUNK_SHAPES.birchBranch, 0, 1, 3, 2) }]),
       canopyBirch: nature.geo.canopyBirch,
       canopyBirchMid: nature.geo.canopyBirchMid,
       canopyBirchFar: nature.geo.canopyBirchFar,
@@ -224,7 +185,7 @@
     ["coconut", "berry"].concat(InselAdventure.FruitTrees.NAMES).forEach(function (kind) { treeGeo[kind] = models.shape("food/" + kind); });
 
     return {
-      treeTex, smoothNormals, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo
+      treeTex, TRUNK_SHAPES, trunkBend, trunkPiece, trunkRadius, limbWidth, stumpPiece, moundAt, treeGeo
     };
   }
 

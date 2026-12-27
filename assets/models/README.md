@@ -7,9 +7,13 @@ buildings, and in folders:
 |---|---|---|
 | `tools` | What is held, thrown or cast. The grip is at the origin, the handle along y, the edge towards +z | one mesh |
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
-| `nature` | `branch`, the wood of the piles, along x | the same |
+| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `branch`, the wood of the piles, along x | the same |
+| `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered, `-far` the simpler one for the distance | the same |
+| `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones; `-low` is for low graphics. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
+| `figure` | The player, and `figure-low` for others and slow machines | skins over one skeleton |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
+| `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
 | `building` | Pieces of a base, `<piece>-<material>`: 3 m wide, the middle at the origin, the floor at y = 0. A door has its hinge there | copied into one mesh for every surface of a base |
 
 One object is one glTF file (`.glb`): metres, y up, the origin on the ground in the
@@ -24,6 +28,38 @@ front looks towards -y.
 3. File → Export → glTF 2.0, format *glTF Binary*. Under *Include* tick **Custom
    Properties**, else the textures of the game are lost. Write over the same file.
 4. `node tools/models/pack.js`, then load the game again. The commit hook packs too.
+
+## Trees and rocks
+
+The game plants a crown on a trunk, sets limbs and gives each its own size and colour, so
+the files hold one of each: trunk and limb from y = 0 to 1, crown and rock around the
+origin with a radius of about 1. Leaves are cards whose texture coordinates point into
+the pictures the game paints; keep them. `-mid` is the same shape with fewer triangles
+for further away, and the picture for far away is taken from the crown itself.
+
+Properties: `twigs` of a crown, three numbers for each spot where fruit can hang. `top`,
+`base` (radii), `flare`, `bend`, `ridge`, `roots`, `palm` of a trunk or limb describe its
+outline once more in numbers: what is felled, climbed or stands far away is made from
+them. Change them along with the shape; a test compares both.
+
+Plants with the surface `leaves` lie on the sheet of photographed leaves and blossoms
+(`assets/js/photo-scans.js`); keep their texture coordinates.
+
+Rocks in the sea (`sea-*`) have the waterline at y = 0, there the weed is painted on and
+the foam lies around the cut. A stack is 1 high and about 1 in radius, the legs of the arch
+stand at x = -1 and 1. The game stretches them and sinks what is below into the sea.
+`sea-boulder-*` and `sea-rock` have their origin in the middle; `-far` is for the distance.
+
+## Bones
+
+The game moves the bones itself (`player-animation.js`, `wildlife.js`), the files hold no
+animations. Shape, paint and weights may change; keep names, order and direction of the
+bones. Moving a joint is fine, the game takes its place from the file.
+
+A horse has its other coats as further colours of its corners, `_COLOR_BLACK` and so on;
+`COLOR_0` is the bay. The empties `hold-<tool>` and `stow-<tool>` of the figure say where
+a tool is held and where it hangs while it is not. The surfaces `fur` and `scales` get
+their grain from the game, `bump` says how deep.
 
 ## Names the game knows
 
@@ -41,7 +77,11 @@ front looks towards -y.
 | `ramp` | Hut, house: is turned down to the ground about its origin, the sill, and stretched along z |
 | `roof` | Hut, house: fades while one is inside |
 | `stake`, `rope`, `buoy` | Fish trap: the first two are stretched along y up to the water, the buoy floats on it |
+| `wing-left`, `wing-right` | Butterfly: beat, and get their colours from the game |
+| `claw-left`, `leg-left-1` ... | Crab: turn about their own origin |
+| shape key `leap` | Frog: stretched out in the leap |
 | `catch1` to `catch4` | Fish trap: there once so much is caught |
+| `lamp` | Lighthouse: brighter at night |
 | `flame`, `light` | Torch: where the flame is. Lamp: what glows |
 
 Everything else may be named, cut and joined freely.
@@ -63,8 +103,9 @@ Otherwise one mesh per material and moving part draws fastest.
 Tools and food have plain colours, painted corners (`COLOR_0`) count too. A material
 with the property `tint` (`#d92323`) shows an example: every fruit gets a colour of its
 own from `fruit-trees.js`, what is painted lighter or darker than the example stays so.
+Colours in a file end at 1; the property `bright` makes them that many times as bright.
 Lines (bowstring, net) are edges without faces; tick *Loose Edges* when exporting them.
-Finds and the pieces of a base use the surfaces of `assets/scenes`; a base knows `wood`,
+Finds, props and the pieces of a base use the surfaces of `assets/scenes`; a base knows `wood`,
 `thatch`, `stone` and `clay`. Roofs, gables, posts and steps are no files: their shape
 depends on the neighbours and on the ground (`assets/js/building-models.js`).
 

@@ -2306,6 +2306,11 @@
         west: "W",
         northwest: "NW"
       },
+      signs: {
+        morgenstern: "MORGENSTERN",
+        albatros: "ALBATROS",
+        aurora: "AURORA"
+      },
       mineSigns: {
         name: "SANKT BARBARA",
         office: "MINE OFFICE",

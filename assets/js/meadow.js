@@ -10,7 +10,7 @@
   function create(THREE, game) {
     var {
       clamp, lerp, smooth, reducedMotion, D, H, LAKES, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, vnoise, moisture, riverInfo,
-      waterLevelAt, waterDepthAt, groundH, groundSlope, scene, atmosphere, siteTaken, leafSheet, sheetMaterial, _dummy, _tmpColor, trailDist,
+      waterLevelAt, waterDepthAt, groundH, groundSlope, scene, atmosphere, siteTaken, models, sheetMaterial, _dummy, _tmpColor, trailDist,
       meadowRng, windTime, addWind, rockNear, everyBuilding, absHours
     } = game;
 
@@ -26,8 +26,8 @@
     var groundSets = [], lastGroundX = 1e9, lastGroundZ = 1e9;
     function addGroundSet(cfg) {
       if (game.softwareRenderer) cfg = Object.assign({}, cfg, { count: Math.ceil(cfg.count * 0.25) });
-      var geometry = InselAdventure.Undergrowth.geometry(THREE, cfg.kind, leafSheet && InselAdventure.PhotoScans.leafUv);
-      var material = geometry.attributes.uv ? sheetMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      var geometry = models.shape("plants/" + cfg.kind);
+      var material = geometry.userData.surface === "leaves" ? sheetMaterial() : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       addWind(material, cfg.wind, cfg.h, true);
       /* One mesh for each quarter around the player: what lies behind the camera
          is then not drawn at all. */

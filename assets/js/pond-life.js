@@ -253,126 +253,10 @@
     }
   }
 
-  /* ---------- Models ---------- */
-  /** Floating leaf of radius 1 with its notch, veins and a slightly raised rim. */
-  /** leaf: place of a photographed round leaf on its sheet (PhotoScans.leafUv), optional. */
-  function padGeometry(THREE, leaf) {
-    var pos = [], nor = [], col = [], uv = [], idx = [], n = 30, rings = [0, 0.35, 0.72, 0.95, 1], gap = 0.20;
-    rings.forEach(function (f, i) {
-      for (var k = 0; k <= n; k++) {
-        var a = gap + k / n * (Math.PI * 2 - gap * 2), r = f * (1 + 0.025 * Math.sin(a * 5)), vein = k % 3 === 0 ? 1.22 : 0.96;
-        pos.push(Math.cos(a) * r, i === 4 ? 0.055 : 0.012 * Math.sin(a * 3 + 1) * f, Math.sin(a) * r);
-        nor.push(-Math.cos(a) * (i > 2 ? 0.35 : 0), 1, -Math.sin(a) * (i > 2 ? 0.35 : 0));
-        /* Green in the middle, reddish at the rim. */
-        var rim = smooth(0.7, 1, f);
-        if (leaf) uv.push(mix(leaf[0], leaf[1], 0.47 + Math.sin(a) * f * 0.36), mix(leaf[3], leaf[2], 0.43 + Math.cos(a) * f * 0.34));
-        col.push(mix(0.075, 0.16, rim) * vein, mix(0.205, 0.17, rim) * vein, mix(0.040, 0.045, rim) * vein);
-        if (i && k < n) { var q = i * (n + 1) + k, p = q - n - 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
-      }
-    });
-    return InselAdventure.MeshTools.bufferGeometry(THREE, leaf ? { position: pos, normal: nor, color: col.map(function (v) { return v * 3; }), uv: uv } : { position: pos, normal: nor, color: col }, idx);
-  }
-  /** Flower of radius 1: whorls of pointed petals around yellow stamens. */
-  function flowerGeometry(THREE) {
-    var pos = [], nor = [], col = [], idx = [];
-    function petal(turn, open, length, wide, color) {
-      var c = Math.cos(turn), s = Math.sin(turn), base = pos.length / 3;
-      [[0.06, 0.4], [0.35, 0.9], [0.68, 1], [0.90, 0.55], [1, 0]].forEach(function (row, i) {
-        /* Rises steeply or lies flat, always curling up at the tip. */
-        var out = length * row[0] * Math.cos(open), up = length * (row[0] * Math.sin(open) + 0.16 * row[0] * row[0]);
-        [-1, 0, 1].forEach(function (k) {
-          var w = k * wide * row[1], lift = up + (k ? 0.05 * row[1] : 0), shade = mix(0.82, 1.05, row[0]);
-          pos.push(c * out - s * w, lift, s * out + c * w);
-          nor.push(-c * Math.sin(open) * 0.6 - s * k * -0.3, 1, -s * Math.sin(open) * 0.6 + c * k * -0.3);
-          col.push(color[0] * shade, color[1] * shade, color[2] * shade);
-        });
-        if (i) for (var q = 0; q < 2; q++) { var b = base + i * 3 + q; idx.push(b - 3, b - 2, b, b - 2, b + 1, b); }
-      });
-    }
-    var i;
-    for (i = 0; i < 4; i++) petal(i * 1.571 + 0.4, 0.05, 1, 0.20, [0.12, 0.22, 0.07]);
-    for (i = 0; i < 9; i++) petal(i * 0.698, 0.22, 1, 0.19, [0.92, 0.90, 0.86]);
-    for (i = 0; i < 8; i++) petal(i * 0.785 + 0.3, 0.62, 0.88, 0.17, [0.96, 0.94, 0.90]);
-    for (i = 0; i < 6; i++) petal(i * 1.047 + 0.1, 0.98, 0.72, 0.14, [1, 0.98, 0.95]);
-    for (i = 0; i < 12; i++) petal(i * 0.5236, 0.85 + (i % 2) * 0.35, 0.52, 0.04, [0.95, 0.60, 0.05]);
-    return InselAdventure.MeshTools.bufferGeometry(THREE, { position: pos, normal: nor, color: col }, idx);
-  }
-  /**
-   * Frog, nose towards +z, about 1 long. leap 0 sits, 1 is stretched out;
-   * both have the same vertices, so the shader can blend between them.
-   */
-  function frogShape(leap) {
-    var pos = [], col = [], idx = [];
-    function skin(nx, ny, x, z) {
-      /* Dark spots and a light line on a green back, pale belly. */
-      var up = smooth(-0.35, 0.25, ny), spot = Math.sin(x * 31 + 1.3) * Math.sin(z * 23 + 0.7) > 0.52 ? 0.42 : 1, line = Math.abs(Math.abs(x) - 0.105) < 0.02 ? 1.5 : 1;
-      return [mix(0.55, 0.16 * spot * line, up), mix(0.53, 0.30 * spot * line, up), mix(0.36, 0.055 * spot * line, up)];
-    }
-    /** Tube through rings [x, y, z, rx, ry] with closed ends. */
-    function tube(rings, sides, color) {
-      var base = pos.length / 3;
-      rings.forEach(function (q, i) {
-        for (var k = 0; k <= sides; k++) {
-          var a = k / sides * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a), x = q[0] + nx * q[3], y = q[1] + ny * q[4];
-          pos.push(x, y, q[2]);
-          var c = color || skin(nx, ny, x, q[5] == null ? q[2] : q[5]);
-          col.push(c[0], c[1], c[2]);
-          if (i && k < sides) { var b = base + i * (sides + 1) + k, p = b - sides - 1; idx.push(p, p + 1, b, p + 1, b + 1, b); }
-        }
-      });
-    }
-    /** Limb between joints, round across its own direction. */
-    function limb(joints, sides) {
-      var base = pos.length / 3;
-      joints.forEach(function (j, i) {
-        var a = joints[Math.max(0, i - 1)], b = joints[Math.min(joints.length - 1, i + 1)];
-        var tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2], l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
-        var ux = -ty * tx, uy = 1 - ty * ty, uz = -ty * tz, ul = Math.hypot(ux, uy, uz);
-        if (ul < 0.05) { ux = 0; uy = 0; uz = 1; ul = 1; }
-        ux /= ul; uy /= ul; uz /= ul;
-        var sx = uy * tz - uz * ty, sy = uz * tx - ux * tz, sz = ux * ty - uy * tx;
-        for (var k = 0; k <= sides; k++) {
-          var w = k / sides * Math.PI * 2, c = Math.cos(w), s = Math.sin(w), flat = j[4] || 1;
-          pos.push(j[0] + (sx * c + ux * s * flat) * j[3], j[1] + (sy * c + uy * s * flat) * j[3], j[2] + (sz * c + uz * s * flat) * j[3]);
-          var band = i % 2 ? 0.62 : 1; col.push(0.15 * band, 0.27 * band, 0.05 * band);
-          if (i && k < sides) { var v = base + i * (sides + 1) + k, p = v - sides - 1; idx.push(p, p + 1, v, p + 1, v + 1, v); }
-        }
-      });
-    }
-    /* Sitting it holds the head high, in the leap it is one straight line. */
-    function body(y, z) { return [mix(y, 0.20 + (y - 0.2) * 0.25, leap), z * mix(1, 1.12, leap)]; }
-    tube([[0.10, -0.42, 0.01, 0.01], [0.12, -0.38, 0.10, 0.07], [0.18, -0.22, 0.20, 0.13], [0.24, -0.02, 0.23, 0.16], [0.30, 0.16, 0.20, 0.14], [0.34, 0.28, 0.185, 0.115], [0.34, 0.40, 0.13, 0.08], [0.33, 0.48, 0.06, 0.04], [0.33, 0.50, 0.005, 0.005]].map(function (q) {
-      var at = body(q[0], q[1]);
-      return [0, at[0], at[1], q[2], q[3], q[1]];
-    }), 12);
-    [-1, 1].forEach(function (s) {
-      var eye = body(0.435, 0.27);
-      tube([[-0.055, 0.005], [-0.035, 0.040], [0, 0.055], [0.035, 0.040], [0.055, 0.005]].map(function (q) { return [s * 0.115, eye[0], eye[1] + q[0], q[1], q[1]]; }), 8, [0.20, 0.17, 0.03]);
-      tube([[-0.030, 0.004], [0, 0.032], [0.030, 0.004]].map(function (q) { return [s * 0.150, eye[0] + 0.006, eye[1] + 0.012 + q[0], q[1], q[1]]; }), 6, [0.008, 0.008, 0.006]);
-      /* Hind leg: hip, knee, heel, ball of the foot, toes. */
-      var sit = [[0.14, 0.13, -0.26, 0.075], [0.24, 0.17, -0.10, 0.085], [0.33, 0.17, 0.06, 0.055], [0.26, 0.10, -0.12, 0.045], [0.24, 0.035, -0.28, 0.030], [0.31, 0.022, -0.08, 0.035, 0.5], [0.38, 0.012, 0.10, 0.075, 0.16]];
-      var jump = [[0.11, 0.17, -0.38, 0.075], [0.16, 0.16, -0.54, 0.080], [0.19, 0.14, -0.70, 0.050], [0.17, 0.12, -0.88, 0.045], [0.14, 0.10, -1.04, 0.028], [0.15, 0.09, -1.20, 0.030, 0.5], [0.17, 0.08, -1.36, 0.070, 0.16]];
-      function blend(a, b) { return a.map(function (j, i) { return [s * mix(j[0], b[i][0], leap), mix(j[1], b[i][1], leap), mix(j[2], b[i][2], leap), mix(j[3], b[i][3], leap), j[4]]; }); }
-      limb(blend(sit, jump), 6);
-      limb(blend([[0.15, 0.22, 0.20, 0.050], [0.23, 0.13, 0.20, 0.036], [0.21, 0.035, 0.25, 0.026], [0.25, 0.012, 0.35, 0.050, 0.2]],
-        [[0.14, 0.19, 0.22, 0.050], [0.20, 0.12, 0.14, 0.036], [0.21, 0.09, 0.03, 0.026], [0.22, 0.08, -0.07, 0.040, 0.2]]), 6);
-    });
-    return { pos: pos, col: col, idx: idx };
-  }
-  function frogGeometry(THREE) {
-    var sit = frogShape(0), jump = frogShape(1), g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(sit.pos, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(sit.col, 3));
-    g.setAttribute("aLeap", new THREE.Float32BufferAttribute(jump.pos.map(function (v, i) { return v - sit.pos[i]; }), 3));
-    g.setIndex(sit.idx);
-    g.computeVertexNormals();
-    return g;
-  }
-
   /* ---------- Picture ---------- */
   var MAX_PADS = 900, MAX_FLOWERS = 220, MAX_FROGS = 40;
   /**
-   * options: scene, world, software, leafSheet (texture of the photographed leaves, optional), onSplash(x, y, z, distance), onCroak(distance).
+   * options: scene, models, world, software, leafSheet (texture of the photographed leaves, optional), onSplash(x, y, z, distance), onCroak(distance).
    * Returns update(dt, player { x, z, speed, noise }, hour), pond, reset().
    */
   function create(THREE, options) {
@@ -380,7 +264,7 @@
     var group = new THREE.Group();
     options.scene.add(group);
     var padMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    if (options.leafSheet) padMat.map = options.leafSheet;
+    if (options.leafSheet) padMat.map = options.leafSheet; else padMat.color.setScalar(0.3);
     var flowerMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     var frogMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 });
     frogMat.onBeforeCompile = function (shader) {
@@ -392,8 +276,11 @@
       group.add(mesh);
       return mesh;
     }
-    var pads = pool(padGeometry(THREE, options.leafSheet && InselAdventure.PhotoScans.leafUv("round", 0)), padMat, MAX_PADS), flowers = pool(flowerGeometry(THREE), flowerMat, MAX_FLOWERS);
-    var frogGeo = frogGeometry(THREE), stretch = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FROGS), 1);
+    var pads = pool(options.models.shape("plants/lily-pad"), padMat, MAX_PADS), flowers = pool(options.models.shape("plants/water-lily"), flowerMat, MAX_FLOWERS);
+    var frogGeo = options.models.shape("animals/frog"), stretch = new THREE.InstancedBufferAttribute(new Float32Array(MAX_FROGS), 1);
+    /* The leap is a shape key of the file; a frog is one of many in its mesh, so the shader blends. */
+    frogGeo.setAttribute("aLeap", frogGeo.morphAttributes.position[0]);
+    frogGeo.morphAttributes = {};
     stretch.setUsage(THREE.DynamicDrawUsage);
     frogGeo.setAttribute("aStretch", stretch);
     var frogs = pool(frogGeo, frogMat, MAX_FROGS);
@@ -459,7 +346,7 @@
 
   InselAdventure.PondLife = {
     CELL: CELL, REACH: CATCH_REACH, HOOP: HOOP, BACK_HOURS: BACK_HOURS, lilySite: lilySite, siteAt: siteAt, colony: colony, frogHomes: frogHomes,
-    Frog: Frog, Pond: Pond, frogShape: frogShape, create: create
+    Frog: Frog, Pond: Pond, create: create
   };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.PondLife;
 })(typeof window !== "undefined" ? window : globalThis);

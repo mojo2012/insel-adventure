@@ -67,6 +67,17 @@ test("there is a file for all that lies over the fire", () => {
   assert.deepEqual(names(MODELS).filter((name) => name.startsWith("cooking/")), Object.keys(CookingModel.TONES).concat("spit", "skewer", "rack", "pan").map((name) => "cooking/" + name).sort());
 });
 
+test("props stand on the ground, for scenes to refer to", async () => {
+  const models = await store(), props = names(MODELS).filter((name) => name.startsWith("props/"));
+  assert.deepEqual(props, ["barrel", "barrel-broken", "beast-bird", "beast-jaguar", "beast-snake", "crate", "crate-open", "flag", "hull", "lantern", "lighthouse", "lorry", "pickaxe", "pot", "pot-broken", "pot-light", "stone-feet", "stone-guardian", "stone-head", "stone-pointer", "stone-snake", "stone-torso"].map((name) => "props/" + name));
+  for (const name of props) {
+    const low = new THREE.Box3().setFromObject(models.file(name)).min.y;
+    /* Statues are put on plinths, into the ground or side by side with others. */
+    if (!name.startsWith("props/stone-")) assert.ok(Math.abs(low) < 0.3, name + " " + low);
+  }
+  assert.ok(models.make("props/lighthouse", 0).part("lamp").material.emissive.getHex() > 0);
+});
+
 test("the pieces of a base fit into their cell in every material", async () => {
   const models = await store(), half = BuildingGrid.CELL / 2, sizes = {
     foundation: [half, 0], floor: [half, 0], wall: [half, 3], window: [half, 3], doorway: [half, 3], halfwall: [half, 1.1], stairs: [half, 3], door: [BuildingGrid.DOOR_W, BuildingGrid.DOOR_H]
@@ -99,6 +110,82 @@ test("fruit is white where the tree gives it a colour", async () => {
   for (const kind of ["pear", "plum", "orange"]) assert.ok(colors(kind).some((c) => c.every((v) => Math.abs(v - 1) < 0.02)), kind);
   assert.ok(colors("apple").filter((c) => Math.abs(c[0] - 0.95) < 0.12).length > 40, "streaks only");
   assert.ok(colors("cherry").every((c) => c[1] < 0.5), "is red by itself");
+});
+
+test("there is a file for every plant that is sown or picked, with leaves on the sheet of photographs", async () => {
+  const models = await store(), source = (file) => fs.readFileSync(path.join(__dirname, "../assets/js", file), "utf8");
+  const wanted = new Set(["reed", "reed-far", "lily-pad", "water-lily", "wheat"]);
+  for (const found of source("meadow.js").matchAll(/kind: "(\w+)"/g)) wanted.add(found[1]);
+  for (const found of source("soft-ground.js").matchAll(/ plant\("(\w+)"/g)) wanted.add(found[1]);
+  for (const found of source("forage.js").matchAll(/model: "([\w-]+)"/g)) wanted.add(found[1]);
+  assert.ok(wanted.size > 30);
+  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("plants/")), [...wanted].map((name) => "plants/" + name).sort());
+  for (const name of wanted) {
+    const plant = models.shape("plants/" + name), uv = plant.attributes.uv.array;
+    assert.ok(plant.attributes.position.array.every(Number.isFinite), name);
+    if (plant.userData.surface !== "leaves") continue;
+    assert.ok(uv.every((v) => v >= 0 && v <= 1), name + " lies beside the sheet");
+    assert.ok(Math.max(...uv) > 0, name + " is not on the sheet");
+  }
+});
+
+test("rocks in the sea stand in the water, with a simpler one for far away", async () => {
+  const models = await store(), box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
+  for (const name of ["sea-stack-1", "sea-stack-2", "sea-stack-3", "sea-stack-4", "sea-arch"]) {
+    const near = models.shape("nature/" + name), far = models.shape("nature/" + name + "-far"), a = box(near), b = box(far);
+    assert.ok(a.min.y < -0.2 && a.max.y > 0.9 && a.max.y < 1.4, name);
+    assert.ok(far.index.count < near.index.count / 3, name);
+    assert.ok(a.min.distanceTo(b.min) < 0.3 && a.max.distanceTo(b.max) < 0.3, name + ": both have the same size");
+  }
+  for (const name of ["sea-boulder-1", "sea-boulder-2", "sea-boulder-3", "sea-boulder-4", "sea-rock"]) {
+    const b = box(models.shape("nature/" + name));
+    assert.ok(b.min.y < -0.5 && b.max.y > 0.5, name + " has its origin in the middle");
+  }
+});
+
+test("small animals have the parts that move", async () => {
+  const models = await store();
+  const legs = ["left", "right"].flatMap((side) => [1, 2, 3, 4].map((i) => "leg-" + side + "-" + i));
+  for (const part of ["body", "claw-left", "claw-right", ...legs]) assert.ok(models.file("animals/crab").getObjectByName(part), "crab: " + part);
+  for (const part of ["body", "wing-left", "wing-right"]) assert.ok(models.file("animals/butterfly").getObjectByName(part), "butterfly: " + part);
+  const frog = models.shape("animals/frog"), leap = frog.morphAttributes.position[0];
+  assert.equal(leap.count, frog.attributes.position.count);
+  assert.ok(Math.max(...leap.array) > 0.1, "the frog stretches out when it leaps");
+});
+
+test("animals are one skin over the bones the game moves", async () => {
+  const models = await store(), all = names(MODELS).filter((name) => name.startsWith("animals/"));
+  const legs = ["front-left", "front-right", "hind-left", "hind-right"].flatMap((leg) => ["upper", "lower", "foot"].map((part) => leg + "-" + part));
+  const four = ["rump", "chest", "neck", "head", "tail", "tail-tip", ...legs];
+  const wings = ["wing-left", "wing-left-tip", "wing-right", "wing-right-tip"];
+  const bones = { shark: ["head", "neck", "middle", "tail", "tail-fin"], manta: ["middle", ...wings], macaw: ["body-bone", ...wings],
+    turtle: ["shell", "flipper-left", "flipper-right", "paddle-left", "paddle-right", "head"] };
+  for (const kind of ["deer", "boar", "monkey", "iguana", "horse"]) for (const low of ["", "-low"]) bones[kind + low] = four;
+  for (const [name, wanted] of Object.entries(bones)) {
+    assert.ok(all.includes("animals/" + name), name);
+    const skins = [];
+    models.file("animals/" + name).traverse((o) => { if (o.isSkinnedMesh) skins.push(o); });
+    assert.equal(skins.length, 1, name);
+    assert.deepEqual(skins[0].skeleton.bones.map((bone) => bone.name), wanted, name + ": the order counts");
+    if (name.startsWith("horse")) {
+      const herd = fs.readFileSync(path.join(__dirname, "../assets/js/wildlife.js"), "utf8").match(/COAT_WEIGHTS = (.*);/)[1];
+      for (const [, coat] of herd.matchAll(/"(\w+)"/g)) assert.ok(coat === "bay" || skins[0].geometry.attributes["_color_" + coat], name + " in " + coat);
+    }
+  }
+  for (const name of ["deer", "boar"]) assert.ok(models.file("animals/" + name).getObjectByName("antlers"), name);
+});
+
+test("the figure has its joints, and a place in the hand and on the body for every tool", async () => {
+  const models = await store(), tools = Object.keys(Catalogs.tools).filter((tool) => tool !== "hand");
+  const joints = ["hips", "spine", "torso", "head", "armL", "elbowL", "handL", "armR", "elbowR", "handR", "legL", "kneeL", "footL", "legR", "kneeR", "footR"];
+  for (const name of ["figure/figure", "figure/figure-low"]) {
+    const file = models.file(name), meshes = [], box = new THREE.Box3().setFromObject(file);
+    file.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
+    assert.deepEqual(meshes.map((mesh) => mesh.name).sort(), ["cloth", "hair", "leather", "leftFist", "leftOpen", "rightFist", "rightOpen", "skin"]);
+    for (const mesh of meshes) assert.deepEqual(mesh.skeleton.bones.map((bone) => bone.name), joints);
+    assert.ok(Math.abs(box.min.y) < 0.03 && box.max.y > 1.7 && box.max.y < 1.95, name + " is " + box.max.y + " m tall");
+    for (const tool of tools) for (const place of ["hold-", "stow-"]) assert.ok(file.getObjectByName(place + tool), name + ": " + place + tool);
+  }
 });
 
 test("only the foot of a model on a slope reaches down, and each has its own", async () => {

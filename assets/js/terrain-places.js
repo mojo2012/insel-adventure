@@ -22,7 +22,7 @@
 
   if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.world)) require("./data/world.js");
   var WORLD = InselAdventure.GameData.world, CLIFF = WORLD.cliff;   // a is the way along the cliff in metres
-  /* Metres around each form that stay free of what the people of the sun left, see forest-relics.js. */
+  /* Metres around each form that stay free of what the people of the sun left, see assets/scenes/relic-*.glb. */
   var RELIC_ROOM = { head: 4.4, pillars: 4.6, guardian: 4.2, stelae: 4.4, pointer: 3.8, gate: 5.6, snake: 5.4, altar: 4.6, fallen: 4.4, house: 5.4 };
 
   /** Height of the ledge along the cliff. */

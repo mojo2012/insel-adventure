@@ -100,10 +100,17 @@ water and shaders stay rules, with their numbers as data.
 - [x] Caves, mines and the settlement of the miners as scene files (`assets/scenes/`, `place-scenes.js`): one
       object each, properties for finds, obstacles, paintings,
       solid boxes, signs, shrubs, veins of ore and what is only there until something has happened.
-- [ ] The same for temples, village and ship (`*-models.js`): also lights and moving
-      parts. Heights can stay in the file, there is only the one island.
+- [x] Props (`assets/models/props`): barrel, crate, lorry, lantern, pickaxe and hull stand in one file, scenes refer
+      to them. The stranded boats and the lighthouse are files.
+- [x] The same for temples, village, ships, flotsam, balloon and the relics in the woods, gates and
+      moving parts included. Every place of the island is a file now.
+- [x] Trees and rocks: their basic shapes as files (`assets/models/nature`); bark, leaves and wind stay with the engine.
+- [x] Undergrowth, reeds, crops, mushrooms, deadwood, fish, crab, shells, frog, butterfly: files.
+- [x] Animals with bones and the figure (`assets/models/animals`, `figure`).
+- [x] Sea stacks, sea arch and stone circle (`nature/sea-*`, `stonecircle`).
+- [ ] Crags; what is grown for its place (vines on rocks, rock arches, cliffs, building roofs) stays code.
 - [ ] The shape of the caves (`PLANS` in interiors.js, the pool too) as data.
-- [ ] How dense what grows where (`tree-species.js`, `undergrowth.js`, `meadow.js`) as data.
+- [ ] How dense what grows where (`tree-species.js`, `meadow.js`) as data.
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by
       the order of planting, so the first change of the ground needs a way
       to carry over old saves.
@@ -179,7 +186,7 @@ assets, materials, lighting, vegetation, and performance optimization.
    rocks and cliffs.
 4. Done (`ground-cover.js`): ground textures with relief, grass blades and
    reeds. Flowers, ferns and
-   forest-floor plants (`undergrowth.js`) are real geometry too.
+   forest-floor plants (`assets/models/plants`) are real geometry too.
 
 ### Assets and materials
 
@@ -193,7 +200,7 @@ assets, materials, lighting, vegetation, and performance optimization.
 - [x] Real grass blades that follow the ground color, bend in the wind and
       give way to the player (`ground-cover.js`).
 - [x] Flowers, ferns, bushes, seed grass, mushrooms and fallen twigs as real
-      geometry (`undergrowth.js`).
+      geometry (`assets/models/plants`).
 - [x] Sea life at life size (fish schools, crabs, starfish, shells),
       fishing rod with visible-fish bite chance, diving with breath and
       seabed search (`sea-life.js`).

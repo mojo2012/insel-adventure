@@ -69,7 +69,7 @@
       if (game.lighthouseBeam) {
         game.lighthouseBeam.visible = isNight();
         game.lighthouseBeam.rotation.y = performance.now() * 0.00035;
-        game.lighthouseLamp.material.color.setHex(isNight() ? 0xfff3c0 : 0xffe9a8);
+        game.lighthouseLamp.material.emissive.setHex(isNight() ? 0xfff3c0 : 0xffe9a8);
       }
     }
 

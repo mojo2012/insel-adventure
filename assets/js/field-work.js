@@ -10,7 +10,7 @@
 
   function create(THREE, game) {
     var {
-      lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, tire, photoScans, groundTex, siteTaken, writeEntry, collisionGrid,
+      lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex, siteTaken, writeEntry, collisionGrid,
       reedBeds, addWind, sampleGround, tallGrassAt, tallGrass, grassClearings, tallGrassView, raisedFloorAt, softGround, controlHeading, places,
       oldPaths, S, BUILDINGS, tone, noiseBurst, sfx, equipTool, toast, refreshHUD, bumpChip, beginAction, absHours, chipBurst
     } = game;
@@ -121,7 +121,7 @@
       return list;
     })());
     var farmView = InselAdventure.Farming.create(THREE, {
-      farm: farm, heightAt: groundH, map: groundTex.sand, soil: photoScans && photoScans.surfaces.get(THREE, "soil"),
+      farm: farm, models: models, heightAt: groundH, map: groundTex.sand, soil: photoScans && photoScans.surfaces.get(THREE, "soil"),
       wind: function (material) { return addWind(material, 0.05, 1.0, true); }
     });
     scene.add(farmView.group);

@@ -14,7 +14,7 @@
 
   function create(THREE, game) {
     var {
-      scene, S, terrain, groundH, instancing, rockNear, places, cliffs, quality
+      scene, models, S, terrain, groundH, instancing, rockNear, places, cliffs, quality
     } = game;
 
     var animalVoices = {
@@ -38,6 +38,7 @@
     };
     var hunt = new InselAdventure.Hunt();
     var wildlife = InselAdventure.Wildlife.create(THREE, {
+      models,
       ground: groundH,
       depth: function (x, z) {
         var ship = terrain.places.find("ship")[0];

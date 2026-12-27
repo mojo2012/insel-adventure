@@ -603,224 +603,12 @@
     return g;
   };
 
-  /** Leaf colour: shaded ones deep and cool, sunlit ones bright and warm. */
-  function leafTone(shade) {
-    var sun = smooth(0.35, 1.1, shade) - 0.5;
-    return [shade * (1 + 0.26 * sun), shade * (1 + 0.05 * sun), shade * (1 - 0.30 * sun)];
-  }
-  /**
-   * Leafy crown: billows of leaves around a dark core, as light falls on real
-   * trees. In each billow the boughs fan out from its middle and droop at the
-   * rim; its normals are those of the billow, so every one has a light and a
-   * dark side, with deep gaps between them.
-   */
-  function crownGeometry(THREE, billows, boughs, cardSize, coreDetail, seed) {
-    var b = new Builder(), r = randomSource(seed), twigs = [], i, k;
-    var core = new THREE.IcosahedronGeometry(1, coreDetail), cp = core.attributes.position, cuv = core.attributes.uv;
-    for (i = 0; i < cp.count; i++) {
-      var n = [cp.getX(i), cp.getY(i), cp.getZ(i)];
-      var cu = 0.02 + 0.46 * (Math.abs(cuv.getX(i) * 2 % 1)), cv = 0.52 + 0.46 * clamp01(cuv.getY(i));
-      b.idx.push(b.vertex([n[0] * 0.60, n[1] * 0.52, n[2] * 0.60], n, cu, cv, 0.40 + 0.20 * n[1]));
-    }
-    var size = 1.55 / Math.sqrt(billows);
-    for (i = 0; i < billows; i++) {
-      var y = 1 - (i + 0.5) / billows * 2, ring = Math.sqrt(1 - y * y), a = i * 2.39996 + (r() - 0.5) * 0.7;
-      var axis = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring), round = size * (0.70 + r() * 0.52);
-      /* Limbs reach out unevenly, and little hangs below the middle. */
-      var reach = (0.70 + 0.50 * hash(i, billows, seed)) * mix(0.74, 1, smooth(-0.9, 0.0, y));
-      var middle = axis.clone().multiplyScalar((0.98 - round * 0.72 - cardSize * 0.26 - r() * 0.10) * reach), own = 0.92 + r() * 0.16;
-      for (k = 0; k < boughs; k++) {
-        /* From the middle of the billow to its rim. */
-        var tilt = Math.sqrt((k + 0.4) / boughs) * 1.75, turn = k * 2.39996 + r() * 0.6;
-        var e1 = new THREE.Vector3(axis.z, 0.2, -axis.x).cross(axis).normalize(), e2 = new THREE.Vector3().crossVectors(axis, e1);
-        var away = e1.multiplyScalar(Math.cos(turn)).addScaledVector(e2, Math.sin(turn));
-        var dir = axis.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(away, Math.sin(tilt));
-        var face = dir.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.9)).normalize();
-        var up = away.multiplyScalar(0.8).addScaledVector(axis, 0.45);
-        up.y -= 0.30;
-        up.addScaledVector(face, -up.dot(face)).normalize();
-        var side = new THREE.Vector3().crossVectors(up, face), half = cardSize * (0.8 + r() * 0.4) / 2, ids = [];
-        var at = middle.clone().addScaledVector(dir, round * (0.62 + r() * 0.24)), u0 = r() < 0.5 ? 0 : 0.5, flip = r() < 0.5 ? -1 : 1;
-        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
-          var p = at.clone().addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
-          var open = smooth(-0.35, 0.85, dir.dot(axis)), high = smooth(-0.9, 0.7, p.y * 0.86);
-          var shade = own * mix(0.50, 1.06, open) * mix(0.60, 1.06, high) * (c[1] < 0 ? 0.86 : 1.06) * mix(0.72, 1, smooth(0.45, 0.85, p.length()));
-          var out = p.clone().multiplyScalar(0.42).addScaledVector(dir, 0.75);
-          ids.push(b.vertex([p.x, p.y * 0.86, p.z], [out.x, out.y + 0.16, out.z], u0 + (c[0] * flip + 1) / 4, (c[1] + 1) / 2 * 0.484 + 0.002, leafTone(shade)));
-        });
-        b.quad(ids[0], ids[1], ids[2], ids[3]);
-        /* Along the outer end of the bough, where fruit can hang. */
-        [0.1, 0.3, 0.5].forEach(function (f) {
-          var p = at.clone().addScaledVector(up, f * half);
-          twigs.push([p.x, p.y * 0.86, p.z]);
-        });
-      }
-    }
-    var geometry = b.build(THREE);
-    geometry.userData.twigs = twigs;
-    return geometry;
-  }
-  /**
-   * Birch crown: light curtains of hanging twigs around a loose inside, no
-   * solid core, so that sky and limbs show through. Rounded above, uneven below.
-   */
-  function birchCrownGeometry(THREE, cards, width, length, seed) {
-    var b = new Builder(), r = randomSource(seed);
-    for (var i = 0; i < cards; i++) {
-      var inner = i % 4 === 3, y = 1 - (i + 0.5) / cards * 1.85, ring = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996 + (r() - 0.5) * 0.6;
-      var out = (inner ? 0.40 : 0.72) * (0.88 + r() * 0.24), cx = Math.cos(a) * ring * out, cz = Math.sin(a) * ring * out;
-      /* Hangs from its upper edge; the higher up, the more it leans outward. */
-      var len = length * (0.75 + r() * 0.5), half = width * (0.8 + r() * 0.4) / 2, top = Math.min(y * 0.9 + len * 0.40, 1.0 - 0.4 * ring * ring);
-      var turn = a + Math.PI / 2 + (r() - 0.5) * 1.9, sx = Math.cos(turn), sz = Math.sin(turn);
-      var lean = 0.30 + 0.45 * Math.max(0, y) + (r() - 0.5) * 0.3, u0 = inner ? 0.5 : 0, rows = [];
-      for (var k = 0; k <= 2; k++) {
-        var f = k / 2, push = lean * len * (1 - (1 - f) * (1 - f)), x = cx + Math.cos(a) * push, z = cz + Math.sin(a) * push, py = top - len * f * (1 - 0.12 * f);
-        rows.push([-1, 1].map(function (q) {
-          var p = [x + sx * half * q, py, z + sz * half * q], deep = Math.hypot(p[0], p[1], p[2]);
-          var shade = mix(0.62, 1.06, smooth(0.35, 0.95, deep)) * mix(0.74, 1.05, smooth(-0.9, 0.5, p[1]));
-          return b.vertex(p, [p[0], p[1] * 0.7 + 0.45, p[2]], u0 + (q + 1) / 4, 0.995 * f + 0.002, shade);
-        }));
-        if (k) b.quad(rows[k - 1][0], rows[k - 1][1], rows[k][1], rows[k][0]);
-      }
-    }
-    return b.build(THREE);
-  }
-  /**
-   * Weeping crown: every card starts on the dome, arches outward and then
-   * falls straight down. Reaches from 0.85 above to 1.5 below its middle.
-   */
-  function willowCrownGeometry(THREE, cards, width, segments, seed) {
-    var b = new Builder(), r = randomSource(seed);
-    for (var i = 0; i < cards; i++) {
-      var from = Math.sqrt((i + 0.5) / cards) * 0.80, a = i * 2.39996 + (r() - 0.5) * 0.4, inner = i % 5 === 4;
-      var reach = Math.min(1.02, from + 0.20 + r() * 0.16) * (inner ? 0.72 : 1), start = 0.85 - 0.62 * from * from;
-      var bottom = (inner ? -0.75 : -1.18) + (r() - 0.5) * 0.62, half = width * (0.8 + r() * 0.4) / 2;
-      /* On top the cards lie flat like a roof, below they face outward. */
-      var turn = a + Math.PI / 2 + (r() - 0.5) * 0.8, sx = Math.cos(turn), sz = Math.sin(turn), u0 = inner ? 0.5 : 0, last = null;
-      for (var k = 0; k <= segments; k++) {
-        var f = k / segments, out = mix(from * 0.75, reach, 1 - Math.pow(1 - f, 3));
-        var y = mix(start, bottom, Math.pow(f, 1.45)), x = Math.cos(a) * out, z = Math.sin(a) * out;
-        var shade = (inner ? 0.62 : 1) * mix(0.72, 1.08, smooth(-1.4, 0.6, y)) * mix(0.75, 1, smooth(0.3, 0.9, out + Math.max(0, y)));
-        var row = [-1, 1].map(function (q) {
-          var p = [x + sx * half * q, y, z + sz * half * q];
-          return b.vertex(p, [p[0], Math.max(0, y) + 0.45, p[2]], u0 + (q + 1) / 4, 0.995 * f + 0.002, shade);
-        });
-        if (last) b.quad(last[0], last[1], row[1], row[0]);
-        last = row;
-      }
-    }
-    return b.build(THREE);
-  }
-  /** Pine: needle branches winding up the trunk, each folded like a roof. */
-  /**
-   * Bush: upright leaf sprays in uneven lobes, flat below, so it reads as a
-   * plant growing from the ground and not as a ball.
-   */
-  function shrubGeometry(THREE, cards, seed) {
-    var b = new Builder(), r = randomSource(seed), lobes = [], i;
-    for (i = 0; i < 5; i++) {
-      var la = i * 1.257 + r() * 0.8, lr = i ? 0.42 + r() * 0.2 : 0;
-      lobes.push([Math.cos(la) * lr, i ? -0.18 + r() * 0.35 : 0.22, Math.sin(la) * lr, i ? 0.44 + r() * 0.16 : 0.62]);
-    }
-    for (i = 0; i < cards; i++) {
-      var lobe = lobes[i % lobes.length], a = i * 2.39996 + r() * 0.8, y = 1 - r() * 1.55, ring = Math.sqrt(Math.max(0, 1 - y * y));
-      var dir = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring), rad = lobe[3] * (0.62 + r() * 0.38);
-      var at = new THREE.Vector3(lobe[0], lobe[1], lobe[2]).addScaledVector(dir, rad);
-      if (at.y < -0.55) at.y = -0.55;
-      var up = dir.clone().multiplyScalar(0.7).add(new THREE.Vector3((r() - 0.5) * 0.7, 0.9, (r() - 0.5) * 0.7)).normalize();
-      var side = new THREE.Vector3(r() - 0.5, (r() - 0.5) * 0.3, r() - 0.5).cross(up).normalize();
-      var half = 0.23 + r() * 0.13, u0 = r() < 0.5 ? 0 : 0.5, ids = [];
-      var shade = mix(0.42, 1.08, smooth(-0.55, 0.75, at.y)) * mix(0.6, 1, smooth(0.25, 0.9, at.length()));
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
-        var p = at.clone().addScaledVector(side, c[0] * half).addScaledVector(up, c[1] * half);
-        ids.push(b.vertex([p.x, p.y, p.z], [p.x, p.y + 0.45, p.z], u0 + (c[0] + 1) / 4, (c[1] + 1) / 2 * 0.484 + 0.002, shade));
-      });
-      b.quad(ids[0], ids[1], ids[2], ids[3]);
-    }
-    return b.build(THREE);
-  }
-  /**
-   * Conifer: whorls of boughs with air between them. A bough leaves the trunk,
-   * sags under its weight and lifts its tip again; light needles at the end.
-   */
-  function pineGeometry(THREE, whorls, perWhorl, seed, widen, segments) {
-    var b = new Builder(), r = randomSource(seed), s, w, k, e, q;
-    /* Heights are stretched about threefold in the world: keep drops small. */
-    for (s = 0; s < 6; s++) {
-      /* The trunk goes on inside: one texel, tinted brown. */
-      var a0 = s / 6 * Math.PI * 2, a1 = (s + 1) / 6 * Math.PI * 2;
-      var i0 = b.vertex([Math.cos(a0) * 0.07, 0.08, Math.sin(a0) * 0.07], [Math.cos(a0), 0.2, Math.sin(a0)], 0.25, 0.75, [0.34, 0.13, 0.17]);
-      var i1 = b.vertex([Math.cos(a1) * 0.07, 0.08, Math.sin(a1) * 0.07], [Math.cos(a1), 0.2, Math.sin(a1)], 0.25, 0.75, [0.34, 0.13, 0.17]);
-      var i2 = b.vertex([0, 0.95, 0], [Math.cos(a0), 0.6, Math.sin(a0)], 0.25, 0.75, [0.34, 0.13, 0.17]);
-      b.idx.push(i0, i2, i1);
-    }
-    for (w = 0; w < whorls; w++) {
-      var f = w / (whorls - 1), many = Math.max(3, Math.round(perWhorl * (1 - f * 0.45))), from = r() * 6.283;
-      for (k = 0; k < many; k++) {
-        /* Whorls stand closer towards the top, which ends in a slender spire. */
-        var rise = 1 - Math.pow(1 - f, 1.45), y = 0.06 + rise * 0.915 + (r() - 0.5) * 0.030 * (1 - f), l = (Math.pow(1 - rise, 0.78) * 0.92 + 0.030) * (0.66 + r() * 0.46);
-        var a = from + (k + (r() - 0.5) * 0.7) / many * Math.PI * 2, cos = Math.cos(a), sin = Math.sin(a), hw = (l * 0.36 + 0.030 * (1 - f)) * (widen || 1);
-        /* Low boughs hang, the top ones reach upward. */
-        var drop = 0.115 * l + (0.02 + r() * 0.03) * (1 - f) - f * 0.045, roll = (r() - 0.5) * 0.07 * l, own = 0.88 + r() * 0.24, last = null;
-        for (e = 0; e <= segments; e++) {
-          var t = e / segments, dist = t * l, sag = drop * (segments > 1 ? 1.55 * t - 0.62 * t * t * t : t), row = [];
-          for (q = -1; q <= 1; q++) {
-            var tone = leafTone(own * mix(0.34, 1.16, smooth(0, 1, t)) * mix(0.78, 1.06, f));
-            row.push(b.vertex([cos * dist - sin * q * hw, y - sag - Math.abs(q) * 0.050 * l + q * roll, sin * dist + cos * q * hw],
-              [cos * (0.5 + t * 0.6) - sin * q * 0.6, 0.60, sin * (0.5 + t * 0.6) + cos * q * 0.6],
-              0.75 + q * 0.240, 0.508 + t * 0.482, tone));
-          }
-          if (last) {
-            b.quad(last[0], last[1], row[1], row[0]);
-            b.quad(last[1], last[2], row[2], row[1]);
-          }
-          last = row;
-        }
-      }
-    }
-    return b.build(THREE);
-  }
   /* ---------- Palms ---------- */
-  /**
-   * Palm frond: base at the origin, grows toward +Y, unit length, and arches
-   * toward +Z. The game scales x by 0.46 of the length, so x is given wider.
-   * flat: stretched out for its photograph.
-   */
+  /* How a frond arches toward +Z, for the card that stands for it far away. */
   var FROND_BEND = 1.35;
-  function frondCurve(v, flat) {
-    var bend = flat ? 0.001 : FROND_BEND, a = v * bend;
-    return { y: Math.sin(a) / bend, z: (1 - Math.cos(a)) / bend, cos: Math.cos(a), sin: Math.sin(a) };
-  }
-  function frondGeometry(THREE, pairs, flat) {
-    var b = new Builder(), r = randomSource(611), i, side;
-    /* p: across, along the stalk, above it. */
-    function at(c, p) { return [p[0] / 0.46, c.y + p[1] * c.cos + p[2] * c.sin, c.z + p[1] * c.sin - p[2] * c.cos]; }
-    function up(c, tilt) { return [tilt, c.sin, -c.cos]; }
-    var last = null;
-    for (i = 0; i <= 6; i++) {
-      var c = frondCurve(i / 6, flat), w = mix(0.0085, 0.0015, Math.pow(i / 6, 0.7)), tone = [0.50 - i * 0.02, 0.52, 0.22];
-      var row = [b.vertex(at(c, [-w, 0, 0]), up(c, -0.8), 0.5, 0, tone), b.vertex(at(c, [0, 0, w]), up(c, 0), 0.5, 0, tone), b.vertex(at(c, [w, 0, 0]), up(c, 0.8), 0.5, 0, tone)];
-      if (last) { b.quad(last[0], last[1], row[1], row[0]); b.quad(last[1], last[2], row[2], row[1]); }
-      last = row;
-    }
-    for (i = 0; i < pairs; i++) {
-      for (side = -1; side <= 1; side += 2) {
-        var v = 0.13 + 0.86 * (i + 0.25 + side * 0.12 + (r() - 0.5) * 0.3) / pairs, k = frondCurve(v, flat);
-        /* Longest leaflets in the lower half, swept forward toward the tip. */
-        var len = 0.225 * Math.pow(Math.sin(Math.PI * clamp01(0.20 + v * 0.74)), 0.7) * (0.88 + r() * 0.24);
-        var sweep = mix(0.35, 1.15, v) + (r() - 0.5) * 0.12, out = Math.cos(sweep) * side, on = Math.sin(sweep);
-        var fold = flat ? 0 : 0.34, hang = flat ? 0 : 0.22 + r() * 0.30, wide = 0.0122 * (0.8 + r() * 0.4), hue = r();
-        var mid = [out * len * 0.5, on * len * 0.5, len * fold * 0.5], tip = [out * len * (flat ? 1 : 0.92), on * len, len * (fold - hang) * 0.9];
-        var low = [0.20 + hue * 0.06, 0.31 + hue * 0.05, 0.10], high = [0.31 + hue * 0.14, 0.44 + hue * 0.09, 0.16];
-        var n = up(k, side * 0.45), sx = -on * side * wide, sy = Math.abs(out) * wide;
-        var p0 = b.vertex(at(k, [-sx * 0.5, -sy * 0.5, 0]), n, 0.02, 0, low), p1 = b.vertex(at(k, [sx * 0.5, sy * 0.5, 0]), n, 0.98, 0, low);
-        var m0 = b.vertex(at(k, [mid[0] - sx, mid[1] - sy, mid[2]]), n, 0.02, 0.5, high), m1 = b.vertex(at(k, [mid[0] + sx, mid[1] + sy, mid[2]]), n, 0.98, 0.5, high);
-        var t = b.vertex(at(k, tip), n, 0.5, 1, high);
-        b.quad(p0, p1, m1, m0);
-        b.idx.push(m0, m1, t);
-      }
-    }
-    return b.build(THREE);
+  function frondCurve(v) {
+    var a = v * FROND_BEND;
+    return { y: Math.sin(a) / FROND_BEND, z: (1 - Math.cos(a)) / FROND_BEND, cos: Math.cos(a), sin: Math.sin(a) };
   }
   /** The same frond as a folded card that carries its photograph. */
   function frondCard(THREE, along) {
@@ -832,21 +620,6 @@
       });
       if (last) { b.quad(last[0], last[1], row[1], row[0]); b.quad(last[1], last[2], row[2], row[1]); }
       last = row;
-    }
-    return b.build(THREE);
-  }
-  /** Heart of the crown: sheaths of the fronds around a fibrous bud. */
-  function palmHeartGeometry(THREE) {
-    var b = new Builder(), r = randomSource(613), i, k;
-    for (i = 0; i < 13; i++) {
-      var a = i * 2.39996, f = i / 12, c = Math.cos(a), s = Math.sin(a), low = -0.75 + f * 0.7, out = mix(1.75, 0.55, f), top = low + mix(0.55, 1.35, f);
-      var brown = [0.36 + r() * 0.1, 0.25, 0.13], green = [0.40, 0.47, 0.17], rows = [];
-      [[0.72, low, 0.62, brown], [1.05, mix(low, top, 0.35), 0.42, brown.map(function (v, j) { return mix(v, green[j], f); })], [out + 0.35, top, 0.13, green]].forEach(function (q) {
-        rows.push([-1, 0, 1].map(function (e) {
-          return b.vertex([c * q[0] - s * e * q[2], q[1] - Math.abs(e) * 0.10, s * q[0] + c * e * q[2]], [c - s * e * 0.7, 0.35, s + c * e * 0.7], 0.5, 0.5, q[3].map(function (v) { return v * (e ? 0.72 : 1.05); }));
-        }));
-      });
-      for (k = 0; k < 2; k++) { b.quad(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1]); b.quad(rows[k][1], rows[k + 1][1], rows[k + 1][2], rows[k][2]); }
     }
     return b.build(THREE);
   }
@@ -972,33 +745,6 @@
       total.normalize().toArray(nor, i * 3);
     }
     g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-  }
-
-  /**
-   * Rock: a ball cut by random planes, roughened, with hard edges where the
-   * cuts meet. The same seed gives the same rock at every detail level.
-   */
-  function rockGeometry(THREE, detail, seed, meanRadius, flatten) {
-    var r = randomSource(seed), cuts = [], i, k;
-    for (i = 0; i < 15; i++) {
-      var y = r() * 2 - 1, a = r() * 6.283, ring = Math.sqrt(1 - y * y);
-      cuts.push([Math.cos(a) * ring, y, Math.sin(a) * ring, 0.58 + r() * 0.30]);
-    }
-    var g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, sum = 0;
-    for (i = 0; i < p.count; i++) {
-      var x = p.getX(i), yy = p.getY(i), z = p.getZ(i), dx = x, dy = yy, dz = z;
-      for (k = 0; k < cuts.length; k++) {
-        var c = cuts[k], over = x * c[0] + yy * c[1] + z * c[2] - c[3];
-        if (over > 0) { x -= c[0] * over * 0.94; yy -= c[1] * over * 0.94; z -= c[2] * over * 0.94; }
-      }
-      var bump = 1 + 0.035 * Math.sin(dx * 7.1 + dy * 4.3 + seed) + 0.03 * Math.sin(dz * 9.7 - dy * 8.9 + seed * 2);
-      p.setXYZ(i, x * bump, yy * bump * flatten, z * bump);
-      sum += Math.hypot(x, yy, z);
-    }
-    g.scale(meanRadius * p.count / sum, meanRadius * p.count / sum, meanRadius * p.count / sum);
-    creaseNormals(THREE, g, 0.80);
-    g.deleteAttribute("uv");
-    return g;
   }
 
   /* ---------- Shader patches (chained onto a material) ---------- */
@@ -1444,24 +1190,39 @@
     rockTex.environment = options.rockEnvironment || null;
     rockTex.worldSize = options.rockWorldSize || 1;
     rockTex.detail = detail;
+    /* Shapes come from files (assets/models/nature), but for the cards of far away. */
+    function shape(name) {
+      var geometry = options.models.shape("nature/" + name), twigs = geometry.userData.twigs;
+      /* Ends of the boughs, fruit hangs there: three numbers each. */
+      if (twigs) geometry.userData.twigs = twigs.map(function (v, i) { return i % 3 ? null : twigs.slice(i, i + 3); }).filter(Boolean);
+      return geometry;
+    }
+    function stone(name) {
+      var geometry = shape(name).toNonIndexed();
+      geometry.deleteAttribute("uv"); geometry.deleteAttribute("color");
+      return geometry;
+    }
     var geo = {
-      canopy: crownGeometry(THREE, 15, 9, 0.62, 0, 501),
-      canopyBirch: birchCrownGeometry(THREE, 72, 0.74, 0.70, 505),
-      canopyBirchMid: birchCrownGeometry(THREE, 26, 1.08, 0.95, 505),
-      canopyBirchFar: standInGeometry(THREE, -1.2, 1.02, true),
-      canopyWillow: willowCrownGeometry(THREE, 76, 0.52, 4, 506),
-      canopyWillowMid: willowCrownGeometry(THREE, 26, 0.92, 3, 506),
-      canopyWillowFar: standInGeometry(THREE, -1.5, 0.92, true),
-      canopyBig: crownGeometry(THREE, 58, 9, 0.34, 2, 502),
-      canopyMid: crownGeometry(THREE, 9, 2, 1.12, 0, 501),
+      canopy: shape("tree-crown"),
+      canopyBig: shape("tree-crown-big"),
+      canopyMid: shape("tree-crown-mid"),
       canopyFar: standInGeometry(THREE, -1.02, 1.02, true),
-      pine: pineGeometry(THREE, 15, 8, 503, 1, 2),
-      pineMid: pineGeometry(THREE, 9, 5, 503, 1.35, 1),
-      shrub: shrubGeometry(THREE, 58, 504),
+      canopyBirch: shape("birch-crown"),
+      canopyBirchMid: shape("birch-crown-mid"),
+      canopyBirchFar: standInGeometry(THREE, -1.2, 1.02, true),
+      canopyWillow: shape("willow-crown"),
+      canopyWillowMid: shape("willow-crown-mid"),
+      canopyWillowFar: standInGeometry(THREE, -1.5, 0.92, true),
+      pine: shape("pine-crown"),
+      pineMid: shape("pine-crown-mid"),
       pineFar: standInGeometry(THREE, -0.08, 1.12, false),
-      rock: rockGeometry(THREE, 2, 21, 0.95, 0.9),
-      rockFar: rockGeometry(THREE, 0, 21, 0.95, 0.9),
-      boulders: [31, 32, 33, 34].map(function (seed) { return rockGeometry(THREE, 5, seed, 1, 0.88); })
+      shrub: shape("shrub"),
+      frond: shape("palm-frond"),
+      frondFar: frondCard(THREE, 5),
+      palmHeart: shape("palm-heart"),
+      rock: stone("rock"),
+      rockFar: stone("rock-far"),
+      boulders: [1, 2, 3, 4].map(function (n) { return stone("boulder-" + n); })
     };
     var maps = {
       foliage: atlas,
@@ -1471,11 +1232,8 @@
       pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12),
       leaflet: leafletTexture(THREE, stamps)
     };
-    geo.frond = frondGeometry(THREE, 23);
-    geo.frondFar = frondCard(THREE, 5);
-    geo.palmHeart = palmHeartGeometry(THREE);
-    var spread = frondGeometry(THREE, 23, true);
-    spread.scale(2, 1, 1);
+    /* A frond stretched out for its photograph. */
+    var spread = shape("palm-frond-flat");
     maps.frond = bakeStandIn(THREE, renderer, spread, maps.leaflet, -0.02, 1.06, 512);
     spread.dispose();
     function leaves(map, leafOptions, Kind) {
