@@ -96,6 +96,7 @@
         nearFire: nearFire,
         heat: Math.max(lavaHeat.heat, templeHeat.heat),
         lavaTouch: lavaHeat.touch || templeHeat.touch,
+        undying: !!game.debug,
         climbing: !!game.climbing.climb && !game.climbing.climb.resting,
         sheltered: !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py) || !!places.inside(S.px, S.pz, S.py) || S.torch > 0
       });

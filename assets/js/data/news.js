@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Neu", title: "Im Debug-Modus unsterblich",
+      text: "Mit aktivem Debug-Modus kann man weiterhin Schaden nehmen, aber die Gesundheit sinkt nie auf null: Man stirbt nicht, auch nicht in der Lava.",
+      en: { title: "Undying in debug mode",
+        text: "With debug mode on one can still take damage, but health never reaches zero: one does not die, not even in the lava." } },
     { tag: "Behoben", title: "Kein Einsinken mehr im Fels",
       text: "Neben den Kanten von Felsblöcken sackte man in den Stein, und die Kamera klebte dann am Kopf. Jetzt trägt der Fels überall dort, wo man ihn sieht, und die Kamera weicht nur noch sichtbarem Stein aus. Mit dem Mausrad kommt man außerdem immer aus der Ansicht durch die Augen heraus.",
       en: { title: "No more sinking into the rock",

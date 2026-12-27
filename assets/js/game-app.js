@@ -1226,7 +1226,7 @@ var preview = IA.BuildPreview.create({
 });
 var needs = IA.DayAndNeeds.create({
   S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, workshops, places, sights, home, resting, prompt, camera, atmosphere, groundH,
-  get campfires() { return campfires; }, get huts() { return huts; }, get climbing() { return climbing; }
+  get campfires() { return campfires; }, get huts() { return huts; }, get climbing() { return climbing; }, get debug() { return gameSettings.debug; }
 });
 var climbing = IA.PlayerClimbing.create(THREE, {
   models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend,
@@ -1328,6 +1328,8 @@ function update(dt, tNow) {
   });
 
   if (!S.sleeping) needs.survive(dt, moving.sprint);
+  /* Debug mode: falls and the like hurt, but health never reaches zero. */
+  if (gameSettings.debug && S.health < 1) S.health = 1;
   needs.showWarning();
   if (!S.sleeping && S.health <= 0) {
     S.health = 0;
