@@ -700,7 +700,8 @@
         prompt: "<b>E</b> — in der Hütte schlafen: Wie lange möchtest du schlafen?",
         sleep: "Schlafen",
         sleeping: "Du schläfst in der Hütte.",
-        wake: "Keine Sorge: Du wachst bei deiner Hütte wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da."
+        wake: "Keine Sorge: Du wachst bei deiner Hütte wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.",
+        onMap: "meine Hütte"
       },
       house: {
         label: "Haus", one: "ein Haus", built: "Haus gebaut",
@@ -710,7 +711,8 @@
         prompt: "<b>E</b> — im Haus schlafen: Wie lange möchtest du schlafen?",
         sleep: "Schlafen",
         sleeping: "Du schläfst im Haus.",
-        wake: "Keine Sorge: Du wachst in deinem Haus wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da."
+        wake: "Keine Sorge: Du wachst in deinem Haus wieder auf — deine Sachen, Bauwerke und entdeckten Orte bleiben da.",
+        onMap: "mein Haus"
       },
       well: {
         label: "Brunnen", one: "einen Brunnen", built: "Brunnen gebaut",
@@ -1705,7 +1707,6 @@
         startingBeach: "Startstrand",
         whereCameAshore: "Hier bist du an Land gekommen.",
         notDiscoveredYetPlace: "Noch nicht entdeckt · {placeText}.",
-        myHut: "meine Hütte",
         clickMoveTargetTap: "Klicken: Ziel versetzen · Zeichen antippen: was ist dort · Kreuz antippen: löschen · M: schließen",
         clickSetTargetTap: "Klicken: Ziel setzen · Zeichen antippen: was ist dort · Mausrad oder zwei Finger: näher · M: schließen",
         redCrossMyTarget: "Rotes Kreuz: mein Ziel, noch {distance} Meter",

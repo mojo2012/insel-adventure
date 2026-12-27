@@ -10,7 +10,7 @@
   function create(game) {
     var {
       camera, atmosphere, waterLook, birds, writeEntry, updateButterflies, lava, lavaContact, windDir, seaLife, pondLife, forage, nodes, setNodeScale,
-      seaRocks, riverLook, S, workshops, parts, wildlife, home, noiseBurst, crafting, isNight, apples, absHours, input, weatherView, updateWeather
+      seaRocks, riverLook, S, workshops, parts, wildlife, noiseBurst, crafting, isNight, apples, absHours, input, weatherView, updateWeather
     } = game;
 
     /* A bush the player pushes through shakes and rustles. */
@@ -119,20 +119,8 @@
         }
       });
     }
-    /** Roofs, cooking and workshops; boulders shudder after a hammer hit. */
+    /** Cooking and workshops; boulders shudder after a hammer hit. */
     function animateBuildings(dt, tNow) {
-      /* Roof fades when standing inside a hut so the camera stays clear. */
-      var insideHut = home.playerInHut();
-      game.huts.forEach(function (h) {
-        var target = h === insideHut ? 0.16 : 1;
-        if (Math.abs(h.roofFade - target) > 0.01) {
-          h.roofFade += (target - h.roofFade) * Math.min(1, dt * 7);
-          h.roofMats.forEach(function (m) {
-            m.opacity = h.roofFade;
-            m.depthWrite = h.roofFade > 0.6;
-          });
-        }
-      });
       /* Boulders shudder briefly after a hammer hit. */
       shakingBoulders.forEach(function (b) {
         if (!b.shake) { shakingBoulders.delete(b); return; }

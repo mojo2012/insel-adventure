@@ -54,7 +54,7 @@
         { text: phrase("gameHud.buildSmokehouse6Stone"), prog: "", done: (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) > 0 },
         { text: phrase("gameHud.weaveFishTrap4"), prog: "", done: (S.inv.saltedFish || 0) + (S.inv.saltedMeat || 0) > 0 },
         { text: phrase("gameHud.startFieldChooseHoe"), prog: "", done: (S.inv.grain || 0) > 5 || game.fields.farm.cells.size > 0 },
-        { text: phrase("gameHud.buildOwnHouseParts"), prog: "", done: game.huts.length > 0 || parts.hasRoof() },
+        { text: phrase("gameHud.buildOwnHouseParts"), prog: "", done: game.entities.with(InselAdventure.Abilities.House).length > 0 || parts.hasRoof() },
         { text: phrase("gameHud.surviveNightSleepBed"), prog: "", done: S.day > 1 },
         { text: phrase("gameHud.mineSteepRockFace"), prog: "", done: InselAdventure.ItemCatalog.RARE.some(function (t) { return (S.inv[t] || 0) > 0; }) },
         { text: phrase("gameHud.sneakUpCrouchedHunt"), prog: "", done: (S.inv.roast || 0) > 0 || S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },

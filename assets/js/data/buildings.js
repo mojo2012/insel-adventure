@@ -19,10 +19,6 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.buildings = {
-    /* Hut and house can no longer be built (building-mode.js does that now);
-       older saves still have them, also half finished. */
-    hut: { radius: 5.6, clear: 8.6, cost: { wood: 10, stone: 4 }, buildTime: 14, hammer: true, old: true },
-    house: { radius: 7.2, clear: 8.6, cost: { wood: 15, stone: 4 }, buildTime: 18, hammer: true, old: true },
     furnace: { page: "supplies", distance: 5.0, radius: 1.9, clear: 3.6, cost: { stone: 10, clay: 2 }, buildTime: 12, hammer: true },
     kiln: { page: "supplies", distance: 5.6, radius: 2.2, clear: 4.0, cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, hammer: true },
     forge: { page: "supplies", distance: 5.8, radius: 2.4, clear: 4.2, cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, hammer: true },

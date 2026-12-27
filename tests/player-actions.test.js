@@ -89,7 +89,7 @@ test("the work carries its kind, so holding E repeats it", () => {
 });
 
 test("every building can be put up, every item in the bag has a picture and its button", () => {
-  assert.deepEqual(Object.keys(Catalogs.buildings).filter((key) => !keysOf("home-buildings.js", "KINDS").includes(key) && !Catalogs.workshops[key] && !globalThis.InselAdventure.Entities.get(key)), []);
+  assert.deepEqual(Object.keys(Catalogs.buildings).filter((key) => !Catalogs.workshops[key] && !globalThis.InselAdventure.Entities.get(key)), []);
   const icons = [...keysOf("inventory-panel.js", "ICONS"), ...Object.keys(require("../assets/js/tool-icons.js"))], uses = keysOf("inventory-panel.js", "USES");
   assert.deepEqual([...Object.keys(Catalogs.items), ...Object.keys(Catalogs.tools)].filter((key) => !icons.includes(key)), []);
   const named = Object.values(Catalogs.items).map((item) => item.use).filter(Boolean);

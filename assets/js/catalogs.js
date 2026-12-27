@@ -25,6 +25,8 @@
     require("./entities/campfire.js");
     require("./entities/well.js");
     require("./entities/fish-trap.js");
+    require("./entities/hut.js");
+    require("./entities/house.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */

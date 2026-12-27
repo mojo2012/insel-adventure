@@ -49,7 +49,7 @@
       if (timeEvents.survivedNight) {
         logbook.recordDiscovery("milestone", "night", phrase("logbook.milestones.night"));
         if (S.announced.won) hud.toast(phrase("game.goodMorningDayDay", { day: S.day }));
-        else if (game.entities.with(Fire).length && (game.huts.length || parts.hasRoof())) round.winGame();
+        else if (game.entities.with(Fire).length && (game.entities.with(InselAdventure.Abilities.House).length || parts.hasRoof())) round.winGame();
         else hud.toast((!game.entities.with(Fire).length ? phrase("game.survivedNightNowBuild") : phrase("game.survivedNightNowBuildHouse")));
       }
       if (!S.announced.dusk && S.hour >= NEEDS.day.night[0] - 1 && S.hour < NEEDS.day.night[0]) {

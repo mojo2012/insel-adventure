@@ -14,7 +14,7 @@
       clamp, saveRepository, config, terrain, waterDepthAt, groundH, scene, waterLook, hammerRocks, updateHammerRock, writeEntry,
       updateChunkVisibility, forestStreamer, treeRegistry, isTreeFruit, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
       tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
-      raisedFloorAt, places, SIGHTS, S, workshops, everyBuilding, parts, hunt, buildHut, hutGroundAt, standingHeight, entities,
+      raisedFloorAt, places, SIGHTS, S, workshops, everyBuilding, parts, hunt, hutGroundAt, standingHeight, entities,
       BUILDINGS, TOOLS, TOOL_ORDER,
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
       refreshCraftPanel, toast, MAP_RANGE, refreshAllCracks, projectileMesh, isNight, palmNuts, appleCrop, isPlantedAppleHole, plantedAppleTree,
@@ -112,7 +112,6 @@
         tools: Object.assign(ownedTools(S.tools), { equipped: S.tools.equipped, stowed: S.tools.stowed || null }),
         logbook: { notes: S.notes || "", discoveries: S.discoveries || [] },
         waypoint: S.waypoint ? { x: r1(S.waypoint.x), z: r1(S.waypoint.z) } : null,
-        huts: game.huts.map(function (h) { return [r1(h.x), r1(h.z), r3(h.rot), h.kind]; }),
         ...entities.save(),
         treeGear: game.climbing.gearBook.serialize(),
         bases: parts.serialize(),
@@ -313,9 +312,6 @@
         });
       }
       InselAdventure.EntityWorld.upgrade(d);
-      restore(d.huts, BUILDINGS.hut.clear, function (h) {
-        buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
-      });
       InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
         restore(d[Kind.saveAs], (InselAdventure.Entities.settings(Kind.id, Placement) || {}).clear, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(Kind, entry)); });
       });
@@ -510,7 +506,7 @@
       });
       /* In a world that has changed since, no tree may stand in a building. */
       if (!sameWorld) treeRegistry.forEach(function (tree) {
-        if (tree.removed || tree.felled || !game.huts.concat(entities.with(Placement), workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
+        if (tree.removed || tree.felled || !entities.with(Placement).concat(workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
         tree.removed = true;
         setTreeVisible(tree, false);
         nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });

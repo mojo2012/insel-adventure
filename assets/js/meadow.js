@@ -235,12 +235,16 @@
     }
     var tallGrass = new InselAdventure.TallGrass(function (x, z) { return tallGrassAt(x, z); });
     function buildingClearings() {
-      if (!game.huts) return [];   // first planting happens before any building exists
-      var list = game.huts.map(function (h) {
-        return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return game.home.hutInside(h, x, z, 0.35); } };
-      });
+      if (!game.entities) return [];   // first planting happens before any building exists
+      var /** @type {any[]} */ list = [];
       game.holes.forEach(function (b) { list.push({ x: b.x, z: b.z, r: 1.35 }); });
-      game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) { list.push({ x: e.x, z: e.z, r: e.get(InselAdventure.Abilities.Placement).settings.grass }); });
+      game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) {
+        var { grass, area } = e.get(InselAdventure.Abilities.Placement).settings, c = Math.cos(e.rot), s = Math.sin(e.rot);
+        list.push(area ? { x: e.x, z: e.z, r: 2 * Math.max(area[0], area[1]), covers: function (/** @type {number} */ x, /** @type {number} */ z) {
+          var dx = x - e.x, dz = z - e.z;
+          return Math.abs(dx * c - dz * s) < area[0] + grass && Math.abs(dx * s + dz * c) < area[1] + grass;
+        } } : { x: e.x, z: e.z, r: grass });
+      });
       game.workshops.each(function (b, kind) { list.push({ x: b.x, z: b.z, r: kind.grass }); });
       game.fields.farm.cells.forEach(function (c) {
         var half = InselAdventure.Farm.CELL / 2 + 0.05;

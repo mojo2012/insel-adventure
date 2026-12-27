@@ -22,7 +22,7 @@
       boundCode, isCollect
     } = game;
     var $ = function (id) { return document.getElementById(id); };
-    var { CatchesFish, Container } = InselAdventure.Abilities;
+    var { CatchesFish, Container, House } = InselAdventure.Abilities;
 
     /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
@@ -689,8 +689,9 @@
         markerGoal.on = Math.hypot(act.x - S.px, act.z - S.pz) > 0.35;
         markerGoal.x = act.x; markerGoal.z = act.z;
         markerGoal.y = act.kind === "catchButterfly" ? act.y
-          : act.kind === "sleep" && act.spot.ref
-          ? act.spot.ref.floorY + 0.15
+          : act.kind === "sleep" && act.spot.ref.has(House)
+          ? act.spot.ref.get(House).floorY + 0.15
+          : act.kind === "sleep" && act.spot.ref.y != null ? act.spot.ref.y + 0.15
           : act.kind === "reel" || act.kind === "cast"
             ? waterLevelAt(act.x, act.z) + 0.07 : null;
       } else {

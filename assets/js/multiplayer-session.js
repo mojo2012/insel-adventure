@@ -14,7 +14,7 @@
     var {
       showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
       reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
-      setNodeScale, palmTrees, trenches, S, workshops, parts, buildHut, entities,
+      setNodeScale, palmTrees, trenches, S, workshops, parts, entities,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
       plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm, buildHole,
       leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
@@ -451,13 +451,11 @@
       }
       gearBook.merge(w.treeGear);
       InselAdventure.EntityWorld.upgrade(w);
-      buildMissing(game.huts, w.huts, 2.5, function (h) {
-        buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
-      });
       InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
         if (!Kind.shared) return;
         var read = InselAdventure.EntityWorld.read, entries = w[Kind.saveAs], saves = InselAdventure.Entities.savers(Kind).length > 0;
-        buildMissing(entities.of(Kind.id), entries, 1.2, function (entry) { entities.place(Kind.id, read(Kind, entry)); });
+        var apart = (InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement) || {}).area ? 2.5 : 1.2;   // no two of a kind so close
+        buildMissing(entities.of(Kind.id), entries, apart, function (entry) { entities.place(Kind.id, read(Kind, entry)); });
         /* States travel with the delta, like what is in a chest, tools included. The host then
            broadcasts the merged world back, which settles every copy. */
         if (saves && Array.isArray(entries)) entries.slice(0, 200).forEach(function (/** @type {any} */ entry) {

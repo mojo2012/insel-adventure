@@ -111,10 +111,9 @@
         marks.push({ x: lm.x, z: lm.z, symbol: sign, red: !lm.found && debug,
           text: lm.found || debug ? phrase("sights.titles." + lm.id) : "", tip: tip });
       });
-      own(game.huts.filter(function (h) { return h.kind === "house"; }).concat(parts.houses()), "house", phrase("minimap.myHouse"));
-      own(game.huts.filter(function (h) { return h.kind !== "house"; }), "house", phrase("minimap.myHut"));
+      own(parts.houses(), "house", phrase("minimap.myHouse"));
       workshops.each(function (f) { own([f], "work"); });
-      game.entities.with(InselAdventure.Abilities.MapSign).forEach(function (/** @type {any} */ e) { own([e], e.get(InselAdventure.Abilities.MapSign).settings.symbol); });
+      game.entities.with(InselAdventure.Abilities.MapSign).forEach(function (/** @type {any} */ e) { own([e], e.get(InselAdventure.Abilities.MapSign).settings.symbol, InselAdventure.Catalogs.things[e.kind].onMap); });
       own(game.holes.filter(function (h) { return h.plantedAt != null; }), "plant");
       own(game.holes.filter(function (h) { return h.plantedAt == null && h.water != null; }), "pond");
       return marks;

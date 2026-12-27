@@ -741,6 +741,12 @@
     }
   }
 
+  /** Hunger, thirst, stamina and health per hour of sleep on or in a kind of thing. @param {string} kind @returns {any} */
+  function restOn(kind) {
+    var { SleepingPlace, House } = InselAdventure.Abilities, of = InselAdventure.Entities.settings;
+    return SleepingPlace.of(kind) || of(kind, House).sleep;
+  }
+
   /**
    * Sleeping by day or night. A plan is computed before the dialog is
    * shown, so every option can name its wake day, wake time and duration.
@@ -809,15 +815,15 @@
     }
 
     /**
-     * Advance the sleeper to the plan's wake time. spotKind is hut, house
-     * or a kind of thing with a SleepingPlace; context says whether a fire or shelter keeps the
+     * Advance the sleeper to the plan's wake time. spotKind is a kind
+     * of thing with a SleepingPlace or a House; context says whether a fire or shelter keeps the
      * night cold away. Returns what changed, or null for a dead sleeper.
      */
     static apply(state, plan, spotKind, context) {
       if (!plan || state.health <= 0) return null;
       context = context || {};
       var clamp = MathUtils.clamp;
-      var sleep = NEEDS.sleep, least = sleep.least, rates = InselAdventure.Abilities.SleepingPlace.of(spotKind) || sleep.on[spotKind] || sleep.on.hut;
+      var sleep = NEEDS.sleep, least = sleep.least, rates = restOn(spotKind);
       var start = TimeSystem.absoluteHours(state);
       var coldHours = context.sheltered || context.nearFire
         ? 0 : SleepRules.coldNightHours(start, plan.hours);

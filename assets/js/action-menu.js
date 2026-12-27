@@ -125,7 +125,7 @@
           enabled: S.tools.knife && S.stamina >= 2, run: function () { cutReed(clump); } });
       }
       if (S.nearSleep) {
-        var sleepSpot = S.nearSleep, more = sleepSpot.ref.actions ? sleepSpot.ref.actions() : [];
+        var sleepSpot = S.nearSleep, more = sleepSpot.ref.actions();
         if (more.length || parts.aimed) list.push({ icon: ICONS[sleepSpot.kind] || ICONS.bed, title: InselAdventure.Catalogs.buildings[sleepSpot.kind].sleep, desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () { openSleepMenu(sleepSpot); } });
         list = list.concat(more);
       }

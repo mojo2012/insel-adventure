@@ -38,7 +38,7 @@
      A delta carries exactly these; applying one is additive/idempotent,
      so receiving the same delta twice changes nothing. */
   var WORLD_KEYS = ["day", "hour", "felled", "forestFelled", "nodes",
-    "huts", "furnaces", "kilns",
+    "furnaces", "kilns",
     "forges", "smokehouses", "saltPans", "treeGear", "bases", "holes",
     "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
     "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut", "trenches"]

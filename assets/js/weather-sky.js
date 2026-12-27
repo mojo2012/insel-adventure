@@ -46,9 +46,7 @@
         var rock = room.field.bounds, half = -rock.z0 / 2 + 0.5, mid = room.field.toWorld(0, -half);
         cover = { x: mid.x, z: mid.z, rot: room.place.rot, w: Math.max(rock.x1, -rock.x0), d: half, top: room.place.h + rock.y1 };
       } else if (room) cover = parts.dryBox(S.px, S.pz, S.py) || { x: S.px, z: S.pz, rot: 0, w: 3, d: 3, top: room.roof + 2.5 };
-      weatherView.update(dt, weatherNow, camera, rainLight, cover || hut && {
-        x: hut.x, z: hut.z, rot: hut.rot, w: hut.w / 2 + 0.5, d: hut.d / 2 + 0.5, top: hut.floorY + hut.wallH + hut.roofRise
-      });
+      weatherView.update(dt, weatherNow, camera, rainLight, cover || hut && hut.dryBox());
       weatherNow.flash = reducedMotion ? 0 : weatherView.flash;
       atmosphere.weather = weatherNow;
       if (game.weatherSound) {

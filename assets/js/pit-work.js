@@ -500,13 +500,10 @@
         }
       });
       game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) {
-        list.push({ kind: "building", x: e.x, z: e.z, r: e.get(InselAdventure.Abilities.Placement).settings.pit });
+        var { pit, area } = e.get(InselAdventure.Abilities.Placement).settings;
+        list.push(area ? { kind: "building", x: e.x, z: e.z, rot: e.rot, hw: area[0] + pit, hd: area[1] + pit } : { kind: "building", x: e.x, z: e.z, r: pit });
       });
       workshops.each(function (f, kind) { list.push({ kind: "building", x: f.x, z: f.z, r: kind.pit }); });
-      game.huts.forEach(function (h) {
-        list.push({ kind: "building", x: h.x, z: h.z, rot: h.rot || 0,
-          hw: (h.w || 8) / 2, hd: (h.d || 7) / 2 });
-      });
       boulders.forEach(function (b) {
         if (b.hitsLeft > 0) list.push({ kind: "rock", x: b.x, z: b.z, r: b.s + 0.25 });
       });

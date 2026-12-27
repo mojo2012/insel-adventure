@@ -80,17 +80,13 @@
       if (forestStreamer.hasTreeWithin(spot.x, spot.z, radius + 1.1)) return false;
       /* Do not build into other buildings, holes, rocks or trees. */
       if (rockNear(spot.x, spot.z, radius + 0.6) || game.crags.near(spot.x, spot.z, radius + 0.6) || rockArches.at(spot.x, spot.z, radius) || bridgeNear(spot.x, spot.z, radius)) return false;
-      var i;
-      for (i = 0; i < game.huts.length; i++) {
-        if (Math.hypot(spot.x - game.huts[i].x, spot.z - game.huts[i].z) < radius + Math.max(game.huts[i].w, game.huts[i].d) * 0.62) return false;
-      }
       if (game.entities.with(InselAdventure.Abilities.Placement).some(function (/** @type {any} */ e) { return Math.hypot(spot.x - e.x, spot.z - e.z) < radius + e.get(InselAdventure.Abilities.Placement).settings.room; })) return false;
       /* A filled-in patch is just loose earth, no obstacle to build on. */
       if (game.pits.anyNear(game.holes.filter(function (h) {
         return !InselAdventure.PitRules.isPatch(h);
       }), spot, radius + 1.6)) return false;
       if (workshops.KINDS.some(function (kind) { return game.pits.anyNear(workshops.lists[kind], spot, radius + workshops.TABLE[kind].room); })) return false;
-      for (i = 0; i < boulders.length; i++) {
+      for (var i = 0; i < boulders.length; i++) {
         if (boulders[i].hitsLeft > 0 &&
             Math.hypot(spot.x - boulders[i].x, spot.z - boulders[i].z) <
               radius + boulders[i].s + 0.6) return false;

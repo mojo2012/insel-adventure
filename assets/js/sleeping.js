@@ -13,7 +13,7 @@
       seaLife, forage, S, places, parts, sameLevel, home, ICONS, crafting, toast, refreshHUD, isNight, setTorch, angling, absHours,
       regrowCheck, pits, menus, winGame
     } = game;
-    var SleepingPlace = InselAdventure.Abilities.SleepingPlace;
+    var { SleepingPlace, House } = InselAdventure.Abilities;
     var $ = function (id) { return document.getElementById(id); };
 
 
@@ -25,16 +25,8 @@
         if (d < away && d < e.get(SleepingPlace).settings.reach && sameLevel(e)) { nearest = { kind: e.kind, x: e.x, z: e.z, ref: e }; away = d; }
       });
       if (nearest) return nearest;
-      for (var i = 0; i < game.huts.length; i++) {
-        var h = game.huts[i];
-        if (home.hutInside(h, S.px, S.pz, 0.6) ||
-            Math.hypot(h.x - S.px, h.z - S.pz) < Math.max(h.w, h.d) * 0.72) {
-          return {
-            kind: h.kind,
-            x: h.x, z: h.z, ref: h
-          };
-        }
-      }
+      var house = House.near(game.entities), at = house && house.entity;
+      if (at) return { kind: at.kind, x: at.x, z: at.z, ref: at };
       return null;
     }
     function formatClock(hour) {
@@ -150,7 +142,7 @@
       if (!S.sleeping) return;
       InselAdventure.SleepRules.apply(S, plan, spot.kind, {
         nearFire: !!crafting.nearCampfire() || places.log.has("heart"),
-        sheltered: spot.kind === "hut" || spot.kind === "house" ||
+        sheltered: spot.ref.has(House) ||
           !!home.playerInHut() || !!parts.roofed(S.px, S.pz, S.py)
       });
       advanceWorldForSleep(plan);
@@ -159,7 +151,7 @@
       $("fade").classList.remove("on");
       S.sleeping = false;
       refreshHUD();
-      if (crossedNight && !isNight() && game.entities.with(InselAdventure.Abilities.Fire).length && (game.huts.length || parts.hasRoof()) &&
+      if (crossedNight && !isNight() && game.entities.with(InselAdventure.Abilities.Fire).length && (game.entities.with(House).length || parts.hasRoof()) &&
           !S.announced.won) {
         winGame();
       } else {

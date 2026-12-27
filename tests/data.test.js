@@ -144,5 +144,7 @@ test("digging, needs and sleep: chances stay chances, and sleep has a name for e
   assert.ok(day.warm[0] < day.warm[1] && day.warm[1] <= day.season * 4 && day.night[1] < day.night[0]);
   assert.ok(share.needs > 0 && share.needs <= 1 && share.effort > 0 && share.effort <= 1);
   for (const choice of sleep.choices) assert.ok((choice.hour == null) !== (choice.hours == null) && Languages.de.ui.core.sleep[choice.id], choice.id);
-  assert.ok(of("bed").health > of("mat").health && sleep.on.hut);
+  const restIn = (/** @type {string} */ id) => globalThis.InselAdventure.Entities.settings(id, globalThis.InselAdventure.Abilities.House).sleep;
+  assert.ok(of("bed").health > of("mat").health );
+  assert.ok(restIn("house").stamina > restIn("hut").stamina);
 });

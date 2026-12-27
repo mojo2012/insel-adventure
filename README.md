@@ -986,15 +986,17 @@ Three.js dependency and can be tested in Node.
   `tools.js`, `recipes.js` and `buildings.js` (with the workshops). One line
   is one thing; what the fields mean is explained at the top of each file
 - `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`,
-  `chest.js`, `cabinet.js`, `campfire.js`, `well.js`, `fish-trap.js`.
+  `chest.js`, `cabinet.js`, `campfire.js`, `well.js`, `fish-trap.js`,
+  `hut.js`, `house.js`.
   A class says its name, its model and what it can do with which numbers. A new thing
   needs such a file (also in `index.html` and `catalogs.js`), a model and its texts under
-  `buildings.<id>` in every language. So far furniture, campfire, well and fish trap; the others follow (`TODO.md`)
+  `buildings.<id>` in every language. So far all furniture and buildings except the workshops; the others follow (`TODO.md`)
 - `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
   `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `Heap`, `SmallerIndoors`, `Opens`, `Container`,
   `Fire`, `WaterSource`, `SleepingPlace`, `Portable`, `Dismantle`, `MapSign`.
   `static fields` says which numbers an ability takes, with unit and range.
-  A larger one has its own file in `assets/js/abilities/`: `catches-fish.js` (`CatchesFish`)
+  A larger one has its own file in `assets/js/abilities/`: `catches-fish.js` (`CatchesFish`),
+  `house.js` (`House`)
 - `assets/js/entity.js` — `Entity`, `Ability` and the kinds of `fields`; `Entities`: all
   kinds of things, checked; `EntityWorld`: all that stand in the world, with placing,
   removing, starting over and the lists for the save game. An ability with a state of its own
@@ -1340,9 +1342,9 @@ Three.js dependency and can be tested in Node.
   smokehouse and salt pan: fire and smoke, glow, reach, saving and loading.
   All numbers are in `data/buildings.js`, the models in `assets/models`; a new
   place needs lines there, its names and a model, but no code
-- `assets/js/home-buildings.js` — `HomeBuildings`: hut
-  in the world: putting up their models and what one
-  does with them. Workshops are in workshops.js
+- `assets/js/home-buildings.js` — `HomeBuildings`: what is built, seen from
+  the player: the ground under the feet, the walls of a house, what is near for making
+  things, and a table of all kinds
 - `assets/js/crafting.js` — `Crafting`: the queue of hand crafting, building
   sites and cooking
 - `assets/js/build-menu.js` — `BuildMenu`: the build and craft menu (B): the list

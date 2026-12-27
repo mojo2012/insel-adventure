@@ -111,6 +111,11 @@
     load(_saved) {}
     /** In multiplayer: the state of the same thing with another player. It may be damaged. @param {any} _saved */
     merge(_saved) {}
+    /**
+     * How it stands on the ground when that is not simply its height there: { y: height of the
+     * model, foot: how far its foot reaches down }. Asked before there is a model. @returns {{ y: number, foot: number } | undefined}
+     */
+    stands() { return undefined; }
     /** The model is there, but not in the world yet; also for the preview of a building. */
     shaped() {}
     /** The thing stands in the world now. */
@@ -176,6 +181,8 @@
     on(event, heard) { (this.listeners[event] = this.listeners[event] || []).push(heard); }
     /** Says that something happened. @param {string} event @param {any} [detail] */
     emit(event, detail) { (this.listeners[event] || []).slice().forEach(function (heard) { heard(detail); }); }
+    /** How it stands when one of its abilities knows better than `foot`, else undefined. */
+    stands() { return this.abilities.map(function (ability) { return ability.stands(); }).find(Boolean); }
     /** Brings what older saves say about its kind into today's form, in the data itself. @param {any} _data the save game */
     static upgrade(_data) {}
     /** What all its abilities offer the player. @param {"floor"} [from] asked by the menu of the floor it stands on @returns {any[]} */
@@ -257,6 +264,8 @@
       this.game = game;
       /** @type {Entity[]} */
       this.list = [];
+      /** Answers of with(), until something is placed or taken away. @type {Map<typeof Ability, Entity[]>} */
+      this.able = new Map();
     }
     /** A thing with its model that does not stand in the world, for a preview. @param {string} id @param {any} at @returns {Entity} */
     make(id, at) {
@@ -272,6 +281,7 @@
       var made = this.make(id, at);
       this.game.show(made);
       this.list.push(made);
+      this.able.clear();
       made.abilities.forEach(function (ability) { ability.placed(); });
       return made;
     }
@@ -280,6 +290,7 @@
       var at = this.list.indexOf(entity);
       if (at < 0) return false;
       this.list.splice(at, 1);
+      this.able.clear();
       entity.abilities.forEach(function (/** @type {Ability} */ ability) { ability.removed(); });
       this.game.hide(entity);
       return true;
@@ -305,8 +316,12 @@
       });
       return best;
     }
-    /** All that can do this. @param {typeof Ability} Skill */
-    with(Skill) { return this.list.filter(function (e) { return e.has(Skill); }); }
+    /** All that can do this; the list belongs to the world and is not to be changed. @param {typeof Ability} Skill */
+    with(Skill) {
+      var found = this.able.get(Skill);
+      if (!found) this.able.set(Skill, found = this.list.filter(function (e) { return e.has(Skill); }));
+      return found;
+    }
 
     /** The lists for the save game: { beds: [[x, z, rot] or [x, z, rot, floor]] }, with the states of the abilities after rot. */
     save() {

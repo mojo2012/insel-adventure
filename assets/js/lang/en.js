@@ -700,7 +700,8 @@
         prompt: "<b>E</b> — sleep in the hut: how long do you want to sleep?",
         sleep: "Sleep",
         sleeping: "You are sleeping in the hut.",
-        wake: "Don't worry: you will wake up by your hut — your things, buildings and discovered places are still there."
+        wake: "Don't worry: you will wake up by your hut — your things, buildings and discovered places are still there.",
+        onMap: "My hut"
       },
       house: {
         label: "House", one: "a house", built: "House built",
@@ -710,7 +711,8 @@
         prompt: "<b>E</b> — sleep in the house: how long do you want to sleep?",
         sleep: "Sleep",
         sleeping: "You are sleeping in the house.",
-        wake: "Don't worry: you will wake up in your house — your things, buildings and discovered places are still there."
+        wake: "Don't worry: you will wake up in your house — your things, buildings and discovered places are still there.",
+        onMap: "My house"
       },
       well: {
         label: "Well", one: "a well", built: "Well built",
@@ -1705,7 +1707,6 @@
         startingBeach: "Starting beach",
         whereCameAshore: "This is where you came ashore.",
         notDiscoveredYetPlace: "Not discovered yet · {placeText}.",
-        myHut: "My hut",
         clickMoveTargetTap: "Click: move the target · Tap a mark: what is there · Tap the cross: remove it · M: close",
         clickSetTargetTap: "Click: set a target · Tap a mark: what is there · Mouse wheel or two fingers: zoom in · M: close",
         redCrossMyTarget: "Red cross: my target, {distance} meters to go",

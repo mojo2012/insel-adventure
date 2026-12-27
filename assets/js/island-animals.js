@@ -93,7 +93,7 @@
         var rules = animal.rules, free = true, h = groundH(x, z);
         if (h < 0.5 || terrain.waterDepthAt(x, z) > 0.25 || terrain.slopeAt(x, z) > rules.slope && Math.abs(h - groundH(animal.x, animal.z)) > 0.02) return false;
         if (!places.boxes.open(x, h + 0.75, z, rules.radius) || rockNear(x, z, rules.radius) || cliffs.crags.covers(x, z, h, rules.radius)) return false;
-        if (game.huts.some(function (hut) { return Math.hypot(hut.x - x, hut.z - z) < 5.5; })) return false;
+        if (game.entities.with(InselAdventure.Abilities.House).some(function (hut) { return Math.hypot(hut.x - x, hut.z - z) < 5.5; })) return false;
         /* Something solid is only in the way when the step leads further into it. */
         instancing.collisionGrid.near(x, z, function (c) {
           if (c.soft || !free) return;

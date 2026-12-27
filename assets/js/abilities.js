@@ -17,7 +17,8 @@
   /** Can be built: page of the building book, what it costs, seconds of work and tools. */
   class BuildPlan extends Ability {
     static fields = {
-      page: f.oneOf(["furniture", "supplies"]), cost: f.items(), buildTime: f.number(0.5, 120),
+      page: f.optional(f.oneOf(["furniture", "supplies"])), old: f.optional(f.flag()),   // old: no longer in the book, only in old saves
+      cost: f.items(), buildTime: f.number(0.5, 120),
       hammer: f.optional(f.flag()), shovel: f.optional(f.flag())
     };
   }
@@ -25,13 +26,14 @@
   /** The room it takes and the distance others keep. Everything in metres. */
   class Placement extends Ability {
     static fields = {
-      distance: f.metres(1, 10),   // how far ahead of the player it is placed
+      distance: f.optional(f.metres(1, 10)),   // how far ahead of the player it is placed
       radius: f.metres(0.3, 10),   // the room it needs
       clear: f.metres(0.3, 15),    // around it no streamed forest
-      room: f.metres(0, 5),        // other buildings stay away from it, besides their radius
+      room: f.metres(0, 10),       // other buildings stay away from it, besides their radius
       grass: f.metres(0, 5),       // no grass
       pit: f.metres(0, 5),         // no pits
-      base: f.metres(0, 5),        // no pieces of a base, besides their own size; only in the open
+      base: f.metres(0, 10),       // no pieces of a base, besides their own size; only in the open
+      area: f.optional(f.size(15)),   // with it grass and pits keep their distance from this rectangle, not from the middle
       /* May also stand on the floor of a base. size: half width and depth; room: to other furniture;
          nearest: how close to the player; reach: how far it sticks out over its cell; freeSide: one long side stays free. */
       floor: f.optional(f.group({ size: f.size(3), room: f.metres(0, 5), nearest: f.metres(0, 3), reach: f.metres(0, 3), freeSide: f.optional(f.flag()) }))

@@ -50,12 +50,9 @@
       /* No restart from zero: wake in the nearest bed or on the nearest mat, else in a house or on the starting beach; items and buildings remain. */
       var wake = { x: spawn.x, z: spawn.z }, wakePlace = "";
       var bestD = Infinity;
-      game.huts.forEach(function (h) {
+      game.entities.with(InselAdventure.Abilities.House).forEach(function (/** @type {any} */ h) {
         var d = Math.hypot(h.x - S.px, h.z - S.pz);
-        if (d < bestD) {
-          bestD = d; wake = h;
-          wakePlace = h.kind === "house" ? "house" : "hut";
-        }
+        if (d < bestD) { bestD = d; wake = h; wakePlace = h.kind; }
       });
       var refuge = parts.refuge(S.px, S.pz);
       if (refuge && Math.hypot(refuge.x - S.px, refuge.z - S.pz) < bestD) {
