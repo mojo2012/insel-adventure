@@ -3,6 +3,10 @@
 - Keep the title of the conversation in step with the work: whenever the topic
   changes, rename the session to a short title that says what is being done now
   (in the cloud: `get_session` for the id, then `set_session_title`).
+- Keep to the three principles in `README.md` (Architecture): everything localized,
+  everything visible as a `.glb` file that Blender can edit, engine and content apart so that
+  the game stays easy to mod, also by hand. New objects start as model files, new
+  numbers and lists as data tables in `assets/js/data/`.
 - Everything the player reads goes into both `assets/js/lang/de.js` and `en.js`,
   as whole sentences with placeholders (`phrase("section.key", { name })`).
   Never glue sentences together from pieces in the code. News entries in

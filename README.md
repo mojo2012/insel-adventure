@@ -947,6 +947,34 @@ Crafting progress sits on the left above the joystick and tool belt.
 
 ## Architecture
 
+### Principles
+
+Every change has to keep to these three rules.
+
+1. **Everything is localized, always.** Whatever the player reads is in both
+   `assets/js/lang/de.js` and `en.js` from the first commit on: names, messages, buttons,
+   signs, notes, and the news with their `en` text. Texts are whole sentences with
+   placeholders, never put together from pieces in the code, and no text is written into
+   the code or a model file.
+2. **What can be seen is a file, not code.** Models, scenes and their parts are glTF files
+   (`.glb`) that Blender opens and writes: single objects in `assets/models/`, places in
+   `assets/scenes/`. A new object starts as such a file. The code may only shape
+   what depends on its surroundings (ground, cliffs, rivers, roofs over any floor plan) and
+   effects such as fire, smoke, rain and water.
+3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
+   things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
+   `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
+   hand with a text editor or Blender. So numbers, names and lists belong in the
+   data tables and not in the code; the engine asks for properties of a thing and does
+   not check for a certain id; formats are plain, and explained at the head of the
+   table or in the README of the folder; tests name the wrong entry when a table has a mistake.
+
+Not all of the code is there yet; what is missing is in `TODO.md` under "Code structure and
+tests" and "World and objects as data". Code that breaks a rule is moved over when it is
+worked on, and new code does not add to it.
+
+### Parts
+
 Logic and presentation are separated; domain code has no DOM or
 Three.js dependency and can be tested in Node.
 
