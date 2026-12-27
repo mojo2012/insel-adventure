@@ -1669,6 +1669,7 @@
         waypointDist: "Waypoint · {dist} m"
       },
       multiplayer: {
+        debugHelp: "Debug: /debug weather=sunny|fair|overcast|fog|drizzle|rain|storm|natural, /debug time=8:30, /debug day, /debug night",
         chatNeedsRoom: "Chat is for multiplayer: host a game at the top right or join with a room code, then Enter opens the chat line.",
         host: "Host",
         guest: "Guest",

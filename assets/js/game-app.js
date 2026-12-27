@@ -1414,7 +1414,7 @@ var session = IA.MultiplayerSession.create(THREE, {
   get settingsOpen() { return dialogs.settingsOpen; }, get helpOpen() { return dialogs.helpOpen; },
   get restartDialogOpen() { return restart.restartDialogOpen; }, get bindingCapture() { return dialogs.bindingCapture; },
   choiceMenuOpen: menus.choiceMenuOpen, findOpen: finds.findOpen,
-  get openCabinet() { return storage.openCabinet; }
+  get openCabinet() { return storage.openCabinet; }, get debug() { return gameSettings.debug; }, sky
 });
 var picture = IA.SceneView.create(THREE, {
   S, scene, camera, renderer, rendererName, atmosphere, places, player, puffs, meadow, riverside, waters

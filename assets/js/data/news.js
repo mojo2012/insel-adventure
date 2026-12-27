@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Neu", title: "Debug-Befehle in der Chatzeile",
+      text: "Im Debug-Modus öffnet Enter die Chatzeile auch im Einzelspiel. Mit /debug weather=sunny und /debug time=8:30 lassen sich Wetter und Uhrzeit setzen; /debug day, /debug night und /debug help gehen auch.",
+      en: { title: "Debug commands in the chat line",
+        text: "In debug mode Enter opens the chat line in single player too. /debug weather=sunny and /debug time=8:30 set weather and time; /debug day, /debug night and /debug help work as well." } },
     { tag: "Neu", title: "Im Debug-Modus unsterblich",
       text: "Mit aktivem Debug-Modus kann man weiterhin Schaden nehmen, aber die Gesundheit sinkt nie auf null: Man stirbt nicht, auch nicht in der Lava.",
       en: { title: "Undying in debug mode",

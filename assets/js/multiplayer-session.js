@@ -190,7 +190,7 @@
       mpRefreshUI();
     }
     function mpChatOpen() {
-      if (!mp.role) return;
+      if (!mp.role && !game.debug) return;
       mpEl("chatWho").textContent = (mp.name || mpMyName()) + ":";
       mpEl("chatForm").hidden = false;
       document.body.classList.add("chatOpen");
@@ -914,10 +914,26 @@
         if (!params.toString()) window.location.reload();
       }
     }
+    /** /debug commands in the chat line: time and weather, debug mode only, never sent. */
+    function mpDebugCommand(text) {
+      var cmd = game.debug ? MP.parseDebugCommand(text) : null;
+      if (!cmd) return false;
+      if (cmd.help || cmd.error) { toast(phrase("multiplayer.debugHelp")); return true; }
+      if (cmd.hour !== undefined && !S.sleeping) {
+        if (cmd.hour < S.hour) S.day++;
+        S.hour = cmd.hour;
+      }
+      if (cmd.weather) game.sky.forced = cmd.weather === "natural" ? null : cmd.weather;
+      refreshHUD();
+      mpChat("", text, true);
+      return true;
+    }
     function mpSendChat(from) {
       var input = from || mpEl("mpChatInput");
       var text = MP.sanitizeChat(input.value);
-      if (!text || !mp.role) return false;
+      if (!text) return false;
+      if (mpDebugCommand(text)) { input.value = ""; return true; }
+      if (!mp.role) return false;
       input.value = "";
       if (mp.chatHistory[mp.chatHistory.length - 1] !== text) mp.chatHistory.push(text);
       if (mp.chatHistory.length > 20) mp.chatHistory.shift();
@@ -993,7 +1009,7 @@
       if ((e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat && mpChatCanOpen(e)) {
         e.preventDefault();
         e.stopPropagation();
-        if (mp.role) mpChatOpen();
+        if (mp.role || game.debug) mpChatOpen();
         else if (Date.now() - mp.chatHintAt > 60000) {
           mp.chatHintAt = Date.now();
           toast(phrase("multiplayer.chatNeedsRoom"));
