@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Kein Stehen mehr in der Luft",
+      text: "An Felsen konnte man auf einer unsichtbaren Ecke stehen, weil der tragende Boden eine gerade Box war, der sichtbare Stein aber gedreht und abgebrochen ist. Jetzt trägt die Oberfläche, die man sieht.",
+      en: { title: "No more standing in the air",
+        text: "On crags one could stand on an invisible corner, because the carrying floor was a straight box while the visible stone is turned and broken. Now the surface one sees is what carries." } },
     { tag: "Verbessert", title: "Angenehm warm an der Lava",
       text: "Nachts an der Lava gab es bisher nur die Wahl zwischen Kälteschaden weiter weg und Hitzeschaden näher dran. Jetzt gibt es dazwischen einen angenehmen Bereich: Die Lava wärmt gegen die Nachtkälte, ohne schon zu schaden.",
       en: { title: "Pleasantly warm by the lava",

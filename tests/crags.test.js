@@ -144,3 +144,18 @@ test("an overhang is noticed before the head is in it", () => {
   assert.equal(field.headIn(0, 1, 0.5, 1.7), true);
   assert.deepEqual(field.resolve(0, 1.1, 0.5, 0.42, 1.7, { x: 0, z: 1 }), { x: 0, z: 1.1 });
 });
+
+test("one stands on the stone one sees, not on the corner of its box", () => {
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }]);
+  let broken = 0, standing = 0;
+  for (const b of field.shapes[0].solids) {
+    for (let x = b.x0 + 0.05; x < b.x1; x += 0.2) for (let z = b.z0 + 0.05; z < b.z1; z += 0.2) {
+      const floor = field.floorAt(x, z, b.y1);
+      if (floor === null || floor < b.y1 - 0.3) broken++;
+      else standing++;
+      assert.ok(floor === null || floor <= b.y1 + 0.65, "never above the box at " + x + "/" + z);
+    }
+  }
+  assert.ok(standing > 0, "the top still carries");
+  assert.ok(broken > 0, "turned and broken corners carry nobody");
+});
