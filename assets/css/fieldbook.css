@@ -283,8 +283,14 @@ button.invSlot:hover { background: rgba(120,84,40,.16); }
 
 /* ---------- help and settings ---------- */
 #helpPanel { width: min(860px, 100%); }
-#settingsPanel { width: min(680px, 100%); }
+/* Always the same size, whichever tab: what does not fit scrolls inside. */
+#settingsPanel { width: min(680px, 100%); height: min(720px, calc(100dvh - 120px)); display: flex; }
 .helpGroup, .setGroup { padding: 6px 0 16px; }
+.setGroup[hidden] { display: none; }
+/* Like the inventory slips: outside the page, tucked behind its top edge. */
+#settingsPanel { margin-top: 52px; }
+#settingsTabs { --u: 0.9px; position: absolute; top: -52px; left: 44px; z-index: -2; }
+#settingsTabs button { width: auto; min-width: calc(120 * var(--u)); padding-left: 18px; padding-right: 18px; white-space: nowrap; }
 .helpHeading, .setHeading { margin: 0 0 8px !important; padding-bottom: 3px; border-bottom: 3px double var(--ink); font-size: 23px; }
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 26px; font-size: 16px; }
 .controls > div { min-width: 0; padding: 5px 0; line-height: 1.5; }

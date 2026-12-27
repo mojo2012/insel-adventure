@@ -32,3 +32,11 @@ test("alpha-tested leaves are smoothed by coverage", () => {
   assert.match(read("nature-models.js"), /alphaTest: 0\.5, alphaToCoverage: true/);
   assert.match(read("place-parts.js"), /alphaTest: 0\.4, alphaToCoverage: true/);
 });
+
+test("the far distance is softened, near things keep their edge", () => {
+  const atmosphere = read("atmosphere.js");
+  assert.match(atmosphere, /vec3 softFar\(vec3 c\)/);
+  assert.match(atmosphere, /smoothstep\(180\.0, 420\.0, dist\) \* 0\.55/);
+  assert.match(atmosphere, /if \(length\(viewPos\(uv\)\) < 120\.0\) continue;/);
+  assert.match(atmosphere, /u\.uTexel\.value\.set\(1 \/ t\.scene\.width/);
+});

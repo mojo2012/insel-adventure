@@ -94,6 +94,8 @@
       language: InselAdventure.Texts.NAMES[source.language] ? source.language : null,
       /* Only an explicit true turns the test teleports on. */
       debug: source.debug === true,
+      /* The softened far distance; only an explicit false turns it off. */
+      softDistance: source.softDistance !== false,
       bindings: bindings
     };
   }

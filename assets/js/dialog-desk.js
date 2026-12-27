@@ -107,6 +107,10 @@
       });
       $("rendererNote").textContent = !InselAdventure.WebGpu.possible ? phrase("dialogDesk.webGpuDoesNot")
         : InselAdventure.sentences(phrase("dialogDesk.webGpuInTest"), game.session && game.session.mp && game.session.mp.role === "host" && phrase("dialogDesk.roomWillClose"));
+      document.querySelectorAll("#softRow .qualityBtn").forEach(function (btn) {
+        btn.setAttribute("aria-pressed",
+          (btn.getAttribute("data-soft") === "on") === (gameSettings.softDistance !== false) ? "true" : "false");
+      });
       document.querySelectorAll("#debugRow .qualityBtn").forEach(function (btn) {
         btn.setAttribute("aria-pressed",
           (btn.getAttribute("data-debug") === "on") === !!gameSettings.debug ? "true" : "false");
@@ -178,6 +182,13 @@
       game.hud.toast(on
         ? phrase("dialogDesk.debugModeMapNow")
         : phrase("dialogDesk.debugModeOffPlace"));
+    }
+    /** The softened far distance, on or off at once. */
+    function applySoft(on) {
+      gameSettings.softDistance = on;
+      atmosphere.softDistance = on;
+      saveSettings();
+      renderSettings();
     }
     /** The other renderer needs a fresh page: save, load again and go on at the same spot. */
     function switchRenderer(choice) {
@@ -276,6 +287,25 @@
     document.querySelectorAll("#debugRow .qualityBtn").forEach(function (btn) {
       btn.addEventListener("click", function () { applyDebug(btn.getAttribute("data-debug") === "on"); });
     });
+    document.querySelectorAll("#softRow .qualityBtn").forEach(function (btn) {
+      btn.addEventListener("click", function () { applySoft(btn.getAttribute("data-soft") === "on"); });
+    });
+    /* Settings tabs: general, graphics, key bindings. */
+    var settingsTab = "general";
+    function showSettingsTab(name) {
+      settingsTab = name;
+      document.querySelectorAll("#settingsTabs button").forEach(function (btn) {
+        btn.classList.toggle("active", btn.getAttribute("data-tab") === name);
+        btn.setAttribute("aria-selected", btn.getAttribute("data-tab") === name ? "true" : "false");
+      });
+      document.querySelectorAll("#settingsPanel .setGroup").forEach(function (group) {
+        group.hidden = group.getAttribute("data-tab") !== name;
+      });
+    }
+    document.querySelectorAll("#settingsTabs button").forEach(function (btn) {
+      btn.addEventListener("click", function () { showSettingsTab(btn.getAttribute("data-tab")); });
+    });
+    showSettingsTab(settingsTab);
     $("btnKeysReset").addEventListener("click", function () {
       gameSettings.bindings = InselAdventure.GameSettings.defaults();
       bindingCapture = null;

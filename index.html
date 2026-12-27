@@ -1048,10 +1048,15 @@
 
 <div id="settingsOverlay">
   <div id="settingsPanel" class="dlg sheet" role="dialog" aria-modal="true" data-text-label="page.settings">
+      <div class="slips" id="settingsTabs" role="tablist" data-text-label="page.settings">
+        <button type="button" class="active" role="tab" data-tab="general" aria-selected="true" data-text="page.general"></button>
+        <button type="button" class="" role="tab" data-tab="graphics" aria-selected="false" data-text="page.graphics"></button>
+        <button type="button" class="" role="tab" data-tab="keys" aria-selected="false" data-text="page.keyBindings"></button>
+      </div>
     <div class="dlgHead"><h2 data-text="page.settings"></h2>
       <button class="dlgClose" id="btnSettingsClose" type="button" data-text-label="page.closeSettings">✕</button></div>
     <div class="dlgBody">
-      <section class="setGroup" aria-labelledby="setLanguageHead">
+      <section class="setGroup" data-tab="general" aria-labelledby="setLanguageHead">
         <h3 class="setHeading" id="setLanguageHead" data-text="page.language"></h3>
         <div class="qualityRow" id="languageRow" role="group" data-text-label="page.language">
           <button type="button" class="qualityBtn" data-language="auto" aria-pressed="true" data-text="page.languageAuto"></button>
@@ -1060,7 +1065,7 @@
         </div>
         <p class="setNote" data-text="page.languageNote"></p>
       </section>
-      <section class="setGroup" aria-labelledby="setGraphicsHead">
+      <section class="setGroup" data-tab="graphics" aria-labelledby="setGraphicsHead">
         <h3 class="setHeading" id="setGraphicsHead" data-text="page.graphics"></h3>
         <p class="setNote" data-text="page.automaticAdaptsQualityDevice"></p>
         <div class="qualityRow" id="qualityRow" role="group" data-text-label="page.graphicsQuality">
@@ -1075,8 +1080,14 @@
           <button type="button" class="qualityBtn" data-renderer="webgpu" aria-pressed="false">WebGPU</button>
         </div>
         <p class="setNote" id="rendererNote"></p>
+        <h3 class="setHeading" id="setSoftHead" data-text="page.softDistance"></h3>
+        <p class="setNote" data-text="page.softDistanceNote"></p>
+        <div class="qualityRow" id="softRow" role="group" data-text-label="page.softDistance">
+          <button type="button" class="qualityBtn" data-soft="off" aria-pressed="false" data-text="page.off"></button>
+          <button type="button" class="qualityBtn" data-soft="on" aria-pressed="true" data-text="page.on"></button>
+        </div>
       </section>
-      <section class="setGroup" aria-labelledby="setDebugHead">
+      <section class="setGroup" data-tab="general" aria-labelledby="setDebugHead">
         <h3 class="setHeading" id="setDebugHead" data-text="page.debugMode"></h3>
         <p class="setNote" data-text="page.testingOnlyDebugMode"></p>
         <div class="qualityRow" id="debugRow" role="group" data-text-label="page.debugMode">
@@ -1084,14 +1095,14 @@
           <button type="button" class="qualityBtn" data-debug="on" aria-pressed="false" data-text="page.on"></button>
         </div>
       </section>
-      <section class="setGroup" aria-labelledby="setKeysHead">
+      <section class="setGroup" data-tab="keys" aria-labelledby="setKeysHead">
         <h3 class="setHeading" id="setKeysHead" data-text="page.keyBindings"></h3>
         <p class="setNote" data-text="page.tapKeyThenPress"></p>
         <div id="keyBindList"></div>
         <p class="setNote" id="keyBindStatus" aria-live="polite"></p>
         <button type="button" class="setBtn" id="btnKeysReset" data-text="page.resetKeysDefault"></button>
       </section>
-      <section class="setGroup" aria-labelledby="setGameHead">
+      <section class="setGroup" data-tab="general" aria-labelledby="setGameHead">
         <h3 class="setHeading" id="setGameHead" data-text="page.game"></h3>
         <div class="setActions">
           <button type="button" class="setBtn" id="btnSettingsHelp" data-text="page.helpControls2"></button>

@@ -173,7 +173,7 @@ var pinnedQuality = requestedQuality ||
   (gameSettings.quality !== "auto" ? gameSettings.quality : null);
 var atmosphere = new IA.Atmosphere(THREE, renderer, scene, {
   quality: pinnedQuality || (softwareRenderer ? "low" : phone ? "medium" : "high"),
-  phone: phone, fixedQuality: !!pinnedQuality,
+  phone: phone, fixedQuality: !!pinnedQuality, softDistance: gameSettings.softDistance,
   radius: Math.max(4300, D(4300))
 });
 if (!softwareRenderer) atmosphere.applyScale();
