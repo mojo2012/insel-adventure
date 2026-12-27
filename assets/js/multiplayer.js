@@ -81,29 +81,6 @@
     return input.replace(/[<>&]/g, "").replace(/\s+/g, " ").trim().slice(0, 160);
   }
 
-  /**
-   * A debug chat command, or null for ordinary chat:
-   * /debug weather=sunny, /debug time=8:30, /debug day, /debug night, /debug help.
-   * @param {string} input @returns {{weather?: string, hour?: number, help?: boolean, error?: boolean} | null}
-   */
-  function parseDebugCommand(input) {
-    var m = /^\/debug(?:\s+(.*))?$/i.exec(typeof input === "string" ? input.trim() : "");
-    if (!m) return null;
-    var arg = (m[1] || "help").trim().toLowerCase();
-    if (arg === "help" || arg === "?") return { help: true };
-    if (arg === "day") return { hour: 10 };
-    if (arg === "night") return { hour: 0 };
-    var kv = /^(weather|time|hour)\s*=\s*(.+)$/.exec(arg);
-    if (!kv) return { error: true };
-    if (kv[1] === "weather") {
-      var kinds = { sunny: "clear", clear: "clear", fair: "fair", overcast: "overcast", mist: "mist", fog: "mist", drizzle: "drizzle", rain: "rain", storm: "storm", natural: "natural" };
-      return kinds[kv[2]] ? { weather: kinds[kv[2]] } : { error: true };
-    }
-    var t = /^(\d{1,2})(?::(\d{2}))?$/.exec(kv[2]);
-    if (!t || Number(t[1]) > 23 || Number(t[2] || 0) > 59) return { error: true };
-    return { hour: Number(t[1]) + Number(t[2] || 0) / 60 };
-  }
-
   function randomTint(random) {
     var rnd = typeof random === "function" ? random : Math.random;
     return GARMENT_TINTS[Math.floor(rnd() * GARMENT_TINTS.length) %
@@ -392,7 +369,6 @@
     peerIdForCode: peerIdForCode,
     sanitizeName: sanitizeName,
     sanitizeChat: sanitizeChat,
-    parseDebugCommand: parseDebugCommand,
     colorForSeat: colorForSeat,
     GARMENT_TINTS: GARMENT_TINTS,
     randomTint: randomTint,

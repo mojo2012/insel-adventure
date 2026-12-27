@@ -914,25 +914,11 @@
         if (!params.toString()) window.location.reload();
       }
     }
-    /** /debug commands in the chat line: time and weather, debug mode only, never sent. */
-    function mpDebugCommand(text) {
-      var cmd = game.debug ? MP.parseDebugCommand(text) : null;
-      if (!cmd) return false;
-      if (cmd.help || cmd.error) { toast(phrase("multiplayer.debugHelp")); return true; }
-      if (cmd.hour !== undefined && !S.sleeping) {
-        if (cmd.hour < S.hour) S.day++;
-        S.hour = cmd.hour;
-      }
-      if (cmd.weather) game.sky.forced = cmd.weather === "natural" ? null : cmd.weather;
-      refreshHUD();
-      mpChat("", text, true);
-      return true;
-    }
     function mpSendChat(from) {
       var input = from || mpEl("mpChatInput");
       var text = MP.sanitizeChat(input.value);
       if (!text) return false;
-      if (mpDebugCommand(text)) { input.value = ""; return true; }
+      if (game.debugCommands.handle(text)) { input.value = ""; mpChat("", text, true); return true; }
       if (!mp.role) return false;
       input.value = "";
       if (mp.chatHistory[mp.chatHistory.length - 1] !== text) mp.chatHistory.push(text);
