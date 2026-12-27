@@ -118,7 +118,7 @@
       return to.toDataURL("image/jpeg", 0.85);
     }
     function around(input) {
-      var radius = limit(input.radius, 1, 200, 20), found = [];
+      var radius = limit(input.radius, 1, 200, 20), /** @type {any[]} */ found = [];
       function add(what, x, z, more) {
         var d = Math.hypot(x - S.px, z - S.pz);
         if (d <= radius) found.push(Object.assign({ what: what, distance: round(d), heading: wayTo(x - S.px, z - S.pz), x: round(x), z: round(z) }, more));
@@ -151,7 +151,7 @@
         .sort(function (a, b) { return a.metresBeside - b.metresBeside; }).slice(0, 6);
     }
     function point(input) {
-      var ray = new THREE.Raycaster(), hits = [];
+      var ray = new THREE.Raycaster(), /** @type {any[]} */ hits = [];
       camera.updateMatrixWorld();
       ray.setFromCamera(new THREE.Vector2(limit(input.u, 0, 1, 0.5) * 2 - 1, 1 - limit(input.v, 0, 1, 0.5) * 2), camera);
       ray.camera = camera;
@@ -233,12 +233,12 @@
     /* The hands of the player come first. */
     ["keydown", "pointerdown"].forEach(function (type) { global.addEventListener(type, function (e) { if (e.isTrusted) letGo("the user took over"); }, true); });
     global.addEventListener("blur", function () { letGo("the window lost the focus"); });
-    async function press(input) {
+    async function press(input, /** @type {string | undefined} */ who) {
       mustRun();
       if (held) throw new Error("Keys are already being held.");
       var codes = (Array.isArray(input.actions) ? input.actions : []).map(codeOf), from = place(), x = S.px, z = S.pz;
       if (!codes.length) throw new Error("Name at least one action.");
-      show(phrase("claude.playing", { who: link.who }));
+      show(phrase("claude.playing", { who: who || link.who }));
       var ended = await new Promise(function (resolve) {
         held = { codes: codes, done: resolve };
         codes.forEach(function (code) { key("keydown", code); });
@@ -263,13 +263,13 @@
       if (!hit) throw new Error("No such place. There are: " + all.map(function (p) { return p.name; }).join(", "));
       return hit;
     }
-    function teleport(input) {
+    function teleport(input, /** @type {string | undefined} */ who) {
       mustPlay();
       var to = input.place ? placeNamed(String(input.place)) : { x: Number(input.x), z: Number(input.z) };
       if (!isFinite(to.x) || !isFinite(to.z)) throw new Error("Give x and z, or the name of a place.");
       var y = Number(input.y), deep = input.y != null && places.caveAt(to.x, to.z, y);
       if (input.y != null && !deep) throw new Error("There is no open cave at this height. Without y the ground counts.");
-      if (!teleportTo(to, to.name ? phrase("claude.jumpTo", { who: link.who, name: to.name }) : phrase("claude.jump", { who: link.who }))) throw new Error("Not possible now (asleep, or outside of the map).");
+      if (!teleportTo(to, to.name ? phrase("claude.jumpTo", { who: who || link.who, name: to.name }) : phrase("claude.jump", { who: who || link.who }))) throw new Error("Not possible now (asleep, or outside of the map).");
       if (deep) { S.py = places.floorAt(to.x, to.z, y); saveGame("action"); }
       places.refresh();
       return { place: place(), name: to.name };
@@ -293,16 +293,16 @@
       refreshHUD();
       return settled().then(function () { var s = state(); return { clock: s.clock, weather: s.weather, graphics: s.graphics }; });
     }
-    function edit(input) {
+    function edit(input, /** @type {string | undefined} */ who) {
       mustPlay();
-      var out = worldEdits.change(input.changes, input.why, link.who);
+      var out = worldEdits.change(input.changes, input.why, who || link.who);
       skipNext = true;
       return settled().then(function () { return out; });
     }
-    function undo(input) {
+    function undo(input, /** @type {string | undefined} */ who) {
       mustPlay();
       if (input.list) return { backups: worldEdits.listed() };
-      var out = worldEdits.undo(input.backup, input.anyway === true, link.who);
+      var out = worldEdits.undo(input.backup, input.anyway === true, who || link.who);
       skipNext = true;
       return settled().then(function () { return out; });
     }
@@ -324,11 +324,20 @@
     }
 
     /* ---------- The line ---------- */
+    /** The names on the sign; the same name twice counts its sessions. */
+    function listed(names) {
+      var counted = [];
+      names.forEach(function (name) {
+        var at = counted.filter(function (one) { return one.name === name; })[0];
+        if (at) at.times++; else counted.push({ name: name, times: 1 });
+      });
+      return counted.map(function (one) { return one.times > 1 ? one.name + " \u00d7" + one.times : one.name; }).join(" + ");
+    }
     /** The small plate that tells the player who is looking. */
     function show(text) {
-      var plate = $("claudeNote");
+      var plate = $("claudeNote"), names = link.names;
       plate.hidden = !link.connected;
-      plate.textContent = text || phrase("claude.here", { who: link.who });
+      plate.textContent = text || (names.length > 1 ? phrase("claude.hereMany", { who: listed(names) }) : phrase("claude.here", { who: listed(names) }));
     }
     var TOOLS = {
       game_state: state, game_screenshot: screenshot, game_around: around, game_point: point, game_performance: measure,
@@ -338,9 +347,9 @@
     var link = new InselAdventure.ClaudeLink({
       /* Not while the island is loading, unless something went wrong there. */
       wanted: function () { return game.debug && (!game.beginning || InselAdventure.ClaudeLink.notes.some(function (n) { return n.kind === "error"; })); },
-      handle: function (name, input) {
+      handle: function (name, input, who) {
         if (!Object.prototype.hasOwnProperty.call(TOOLS, name)) throw new Error("The game does not know " + name + ". It may be older than the tool.");
-        return TOOLS[name](input);
+        return TOOLS[name](input, who);
       },
       changed: function (connected) { if (!connected) letGo("the line is gone"); show(); }
     });

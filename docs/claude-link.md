@@ -15,7 +15,7 @@ deinem Spielstand, ohne Bildschirmfotos.
 4. `index.html` **aus demselben Ordner** im Browser öffnen und im Zahnrad den
    Debug-Modus einschalten. Danach die Seite einmal neu laden, dann weiß Claude
    auch, welche Zeile im Programm ein Ding gezeichnet hat.
-5. Nach ein paar Sekunden steht unten links „Claude ist dabei“ — oder der Name, mit dem sich der Helfer vorstellt, zum Beispiel „Flauschi ist dabei“.
+5. Nach ein paar Sekunden steht unten links „Claude ist dabei“ — oder der Name, mit dem sich der Helfer vorstellt, zum Beispiel „Flauschi ist dabei“. Mehrere Helfer können zugleich dabei sein; dann stehen alle Namen dort, zum Beispiel „claude-code + Flauschi sind dabei“.
 
 Dann genügt zum Beispiel: „Schau dir an, was da vor mir ist, und behebe es.“
 Das Fenster des Spiels muss sichtbar bleiben; in einem verdeckten Tab hält der
@@ -59,16 +59,17 @@ Sitzung auch. Mit anderen zusammen im Mehrspieler geht das Ändern nicht.
 
 A page cannot be a server, so `tools/claude-link.js` is one: an MCP server that
 Claude starts and talks to over stdin and stdout, and a WebSocket on a free port
-of 127.0.0.1. It writes port and a fresh random key to `claude-link.key.js` next
-to `index.html` (ignored by git, readable by the owner only, removed at the end).
-In the debug mode, and only when opened as a file or from localhost, the page
-loads that file every few seconds (`assets/js/claude-link.js`) and calls.
+of 127.0.0.1. Every session writes its port, a fresh random key and its name into
+`claude-link.key.js` next to `index.html` (ignored by git, readable by the owner
+only, its entry removed at the end). In the debug mode, and only when opened as
+a file or from localhost, the page loads that file every few seconds
+(`assets/js/claude-link.js`) and calls every session in it, so several helpers
+can look on and play at once; the sign names them all.
 
 The server lets in only who has the key, comes from a local page (`Origin`) and
 asks for 127.0.0.1 (`Host`). The game answers the tools of
 `assets/js/claude-tools.js` and nothing else; no code is sent over the line.
-With several sessions of Claude, or several windows of the game, the one used last
-counts.
+With several windows of the game, the one used last counts for each session.
 
 `assets/js/world-edits.js` makes a change on the data of a save game and then loads
 that data into the running game, so a change can never look different after the

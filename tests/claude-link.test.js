@@ -8,7 +8,7 @@ const path = require("node:path");
 
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "claude-link-")), "key.js");
 process.env.CLAUDE_LINK_KEY_FILE = file;
-const { TOOLS, GameLine, answer, reader, frameOf, localPage, nameOf } = require("../tools/claude-link.js");
+const { TOOLS, GameLine, answer, reader, frameOf, localPage, nameOf, listed } = require("../tools/claude-link.js");
 const Link = require("../assets/js/claude-link.js");
 const Tools = require("../assets/js/claude-tools.js");
 
@@ -72,13 +72,27 @@ test("only the game on this computer gets in, and only with the key", async (t) 
 test("the address lies in a file only the owner reads, and goes away again", async () => {
   const line = new GameLine();
   await line.ready;
-  const [, address] = /** @type {RegExpExecArray} */ (/^InselAdventure\.ClaudeLink\.found\((\{.*\})\);\n$/.exec(fs.readFileSync(file, "utf8")));
-  assert.deepEqual(JSON.parse(address), { port: line.port, key: line.key });
+  const [, address] = /** @type {RegExpExecArray} */ (/^InselAdventure\.ClaudeLink\.found\((.*)\);\n$/.exec(fs.readFileSync(file, "utf8")));
+  assert.deepEqual(JSON.parse(address), [{ port: line.port, key: line.key, pid: process.pid, who: "Claude" }]);
   if (process.platform !== "win32") assert.equal(fs.statSync(file).mode & 0o77, 0);
   line.release();
   assert.equal(fs.existsSync(file), false);
   line.server.close();
   assert.match(fs.readFileSync(path.join(__dirname, "..", ".gitignore"), "utf8"), /^claude-link\.key\.js$/m);
+});
+
+test("several sessions stand in the file at once, and leave one by one", async () => {
+  const one = new GameLine(), two = new GameLine();
+  await Promise.all([one.ready, two.ready]);
+  two.who = "Flauschi";
+  two.claim();
+  assert.deepEqual(listed().map((at) => at.who).sort(), ["Claude", "Flauschi"]);
+  one.release();
+  assert.deepEqual(listed().map((at) => at.who), ["Flauschi"]);
+  two.release();
+  assert.equal(fs.existsSync(file), false);
+  one.server.close();
+  two.server.close();
 });
 
 test("broken frames end the line", () => {
@@ -112,7 +126,7 @@ test("the sign in the game shows who introduced themselves", async () => {
   assert.equal(nameOf(""), "Claude");
   assert.equal(nameOf(undefined), "Claude");
   assert.equal(nameOf("x".repeat(60)).length, 40);
-  const line = { who: "Claude", told: "", introduce() { this.told = this.who; } };
+  const line = { who: "Claude", told: "", introduce() { this.told = this.who; }, claim() {} };
   await answer(line, { id: 0, method: "initialize", params: { clientInfo: { name: "Flauschi" } } });
   assert.deepEqual([line.who, line.told], ["Flauschi", "Flauschi"]);
   const de = fs.readFileSync(path.join(__dirname, "../assets/js/lang/de.js"), "utf8");
