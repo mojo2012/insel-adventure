@@ -13,6 +13,10 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   var ENTRIES = [
+    { tag: "Behoben", title: "Fenster der Höhlen im großen Kliff",
+      text: "Um die Fenster der Höhlen im großen Kliff klafften kantige Löcher, durch die man in den Berg und hindurch ins Freie sah. Jetzt sitzen sie in richtigem Fels. Und durch den Fels an Höhleneingängen läuft man nicht mehr hindurch.",
+      en: { title: "Windows of the caves in the great cliff",
+        text: "Around the windows of the caves in the great cliff there were jagged holes through which you could see into the mountain and out the other side. Now they sit in proper rock. And you can no longer walk through the rock at cave entrances." } },
     { tag: "Behoben", title: "Maske, Spiegel und Puppe",
       text: "Drei Fundstücke waren kaum zu sehen: Der goldenen Maske fehlte das Gesicht, dem Spiegel die dunkle Scheibe und der Puppe fast alles. Jetzt sind sie ganz. Auch das Blatt der Schaufel sieht man nun von beiden Seiten.",
       en: { title: "Mask, mirror and doll",
