@@ -18,6 +18,8 @@
 
   /** Length of a ladder in metres, and how far its foot stands from the trunk. */
   var LADDER = 5.2, STAND = 1.25, KINDS = ["ladder", "rope"], LIMIT = 400;
+  /* The knotted piece of a rope: height of its knot, and of the piece. */
+  var KNOT_AT = 0.35, KNOT_EVERY = 0.75;
 
   var TreeGear = {
     LADDER: LADDER, KINDS: KINDS,
@@ -206,60 +208,57 @@
     }
   }
 
-  /** Models of the gear. */
-  function models(THREE) {
-    var wood = new THREE.MeshStandardMaterial({ color: 0x8b6239, roughness: 0.92 });
-    var rung = new THREE.MeshStandardMaterial({ color: 0xa57a4a, roughness: 0.92 });
-    var hemp = new THREE.MeshStandardMaterial({ color: 0xc0a468, roughness: 1 });
-    var up = new THREE.Vector3(0, 1, 0);
-    function pole(group, a, b, r0, r1, material) {
-      var way = new THREE.Vector3().subVectors(b, a), mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, way.length(), 7), material);
-      mesh.position.copy(a).addScaledVector(way, 0.5);
-      mesh.quaternion.setFromUnitVectors(up, way.normalize());
+  /**
+   * Puts ladders and ropes together from their pieces (assets/models/parts), each kind
+   * of piece as one instanced mesh; what is no longer needed: dispose(group).
+   */
+  function models(THREE, store) {
+    var ladderParts = store.shapes("parts/ladder"), ropeParts = store.shapes("parts/rope");
+    var material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), up = new THREE.Vector3(0, 1, 0);
+    function drawn(group, shape, matrices) {
+      var mesh = new THREE.InstancedMesh(shape, material, matrices.length);
+      matrices.forEach(function (matrix, i) { mesh.setMatrixAt(i, matrix); });
       mesh.castShadow = mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
       group.add(mesh);
     }
-    function ring(group, at, radius, tube, axis) {
-      var mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 5, 14), hemp);
-      mesh.position.copy(at);
-      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
-      mesh.castShadow = true;
-      group.add(mesh);
+    /** A piece of one metre along y, stretched from a to b. */
+    function stretched(a, b) {
+      var way = new THREE.Vector3().subVectors(b, a), long = way.length();
+      return new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(up, way.normalize()), new THREE.Vector3(1, long, 1));
     }
     function ladder(at) {
       var g = new THREE.Group(), foot = new THREE.Vector3(at.x, at.y - 0.12, at.z), top = new THREE.Vector3(at.tx, at.ty, at.tz);
       var way = new THREE.Vector3().subVectors(top, foot).normalize(), side = new THREE.Vector3(-Math.sin(at.a), 0, Math.cos(at.a));
       top.addScaledVector(way, 0.35);
-      var long = foot.distanceTo(top);
+      var long = foot.distanceTo(top), rungs = [], front = new THREE.Vector3().crossVectors(side, way);
       function on(d, s) { return foot.clone().addScaledVector(way, d).addScaledVector(side, s); }
-      [-1, 1].forEach(function (s) { pole(g, on(0, s * 0.29), on(long, s * 0.23), 0.042, 0.034, wood); });
+      drawn(g, ladderParts.pole, [-1, 1].map(function (s) { return stretched(on(0, s * 0.29), on(long, s * 0.23)); }));
       for (var d = 0.42; d < long - 0.1; d += 0.34) {
-        var half = 0.29 - 0.06 * d / long;
-        pole(g, on(d, -half - 0.06), on(d, half + 0.06), 0.022, 0.022, rung);
-        /* Each rung is lashed on with cord. */
-        [-1, 1].forEach(function (s) { ring(g, on(d, s * half), 0.043, 0.011, way); });
+        /* The lashings of the piece are 0.26 from its middle; the poles draw together towards the top. */
+        rungs.push(new THREE.Matrix4().makeBasis(side, way, front).scale(new THREE.Vector3((0.29 - 0.06 * d / long) / 0.26, 1, 1)).setPosition(on(d, 0)));
       }
+      drawn(g, ladderParts.rung, rungs);
       return g;
     }
     function rope(at, radius) {
       var g = new THREE.Group(), out = new THREE.Vector3(Math.cos(at.a), 0, Math.sin(at.a)), knot = new THREE.Vector3(at.tx, at.ty, at.tz);
-      var hang = new THREE.Vector3(at.x, at.ty, at.z), r = Math.max(0.09, radius || Math.min(0.3, knot.distanceTo(hang))), k;
-      for (k = 0; k < 3; k++) ring(g, knot.clone().setY(at.ty + (k - 1) * 0.055), r, 0.026, up);
-      var from = knot.clone().addScaledVector(out, r), points = [from, from.clone().lerp(hang, 0.6).setY(at.ty - 0.03), hang.clone().setY(at.ty - 0.25)];
-      for (var y = at.ty - 1.2; y > at.y + 0.6; y -= 1.4) points.push(new THREE.Vector3(at.x + Math.sin(y * 2.1) * 0.012, y, at.z + Math.cos(y * 1.7) * 0.012));
-      points.push(new THREE.Vector3(at.x, at.y, at.z));
-      var line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 5, 0.021, 6), hemp);
-      line.castShadow = true;
-      g.add(line);
-      /* Knots to stand on. */
-      for (y = at.y + 0.35; y < at.ty - 0.7; y += 0.75) {
-        var bead = new THREE.Mesh(new THREE.SphereGeometry(0.042, 7, 6), hemp);
-        bead.position.set(at.x, y, at.z); bead.scale.y = 1.25;
-        g.add(bead);
-      }
+      var hang = new THREE.Vector3(at.x, at.ty, at.z), r = Math.max(0.09, radius || Math.min(0.3, knot.distanceTo(hang)));
+      drawn(g, ropeParts.wrap, [-1, 0, 1].map(function (k) {
+        return new THREE.Matrix4().makeScale(r, 1, r).setPosition(knot.x, at.ty + k * 0.055, knot.z);
+      }));
+      /* From below in pieces with a knot to stand on, the rest is plain and bends to the trunk. */
+      var knotted = [], y = at.y;
+      for (; y + KNOT_AT < at.ty - 0.7; y += KNOT_EVERY) knotted.push(new THREE.Matrix4().makeTranslation(at.x, y, at.z));
+      if (knotted.length) drawn(g, ropeParts.knotted, knotted);
+      var from = knot.clone().addScaledVector(out, r), end = new THREE.Vector3(at.x, y, at.z);
+      var line = new THREE.CatmullRomCurve3([from, from.clone().lerp(hang, 0.6).setY(at.ty - 0.03), hang.clone().setY(at.ty - 0.25), end]).getPoints(15);
+      drawn(g, ropeParts.line, line.slice(1).map(function (p, i) { return stretched(line[i], p); }));
       return g;
     }
-    return { ladder: ladder, rope: rope };
+    /* The shapes are shared; only the list of places belongs to a group. */
+    function dispose(group) { group.children.forEach(function (mesh) { mesh.dispose(); }); }
+    return { ladder: ladder, rope: rope, dispose: dispose };
   }
 
   TreeGear.GearBook = GearBook;

@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Verbessert", title: "Vögel mit richtigen Flügeln",
+      text: "Die Vögel, die tagsüber über dir kreisen, haben jetzt geschwungene Flügel, einen Schnabel und einen Schwanz.",
+      en: { title: "Birds with proper wings",
+        text: "The birds circling above you by day now have curved wings, a beak and a tail." } },
     { tag: "Karte", title: "Das Schiff draußen im Meer",
       text: "Sobald du die gekenterte „Albatros“ draußen im Meer siehst, steht sie auf der Karte und im Logbuch. Hinschwimmen musst du dafür nicht mehr.",
       en: { title: "The ship out at sea",

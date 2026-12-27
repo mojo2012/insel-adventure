@@ -209,3 +209,26 @@ test("equal stones are drawn in one go, each where the file has it", async () =>
     assert.ok(Math.abs(Math.hypot(at.elements[12], at.elements[14]) - 1.3) < 1e-4);
   }
 });
+
+test("the pieces of ladder, rope and bridge fit together, and the songbird has wings", async () => {
+  const models = await store(), box = (g) => { g.computeBoundingBox(); return g.boundingBox; }, near = (a, b, text) => assert.ok(Math.abs(a - b) < 0.01, text + ": " + a);
+  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("parts/")), ["parts/bridge-log", "parts/ladder", "parts/rope"]);
+  const { pole, rung } = models.shapes("parts/ladder"), { wrap, line, knotted } = models.shapes("parts/rope"), { skin, ends } = models.shapes("parts/bridge-log");
+  for (const [name, shape] of Object.entries({ pole, line })) { near(box(shape).min.y, 0, name); near(box(shape).max.y, 1, name); }
+  near(box(rung).max.x, 0.32, "a rung reaches over the poles");
+  near(box(knotted).max.y, 0.75, "the next knotted piece begins where this one ends");
+  assert.ok(box(wrap).max.x > 1 && box(wrap).max.y < 0.05);
+  for (const shape of [skin, ends]) { near(box(shape).min.y, -0.5, "log"); near(box(shape).max.y, 0.5, "log"); }
+  for (const part of ["body", "wing-left", "wing-right"]) assert.ok(models.file("animals/songbird").getObjectByName(part), "songbird: " + part);
+});
+
+test("a ladder and a rope reach from the ground to where they are tied", async () => {
+  const { TreeGear } = (require("../assets/js/tree-gear.js"), globalThis.InselAdventure), gear = TreeGear.models(THREE, await store());
+  const at = { a: 0.6, x: 1, y: 2, z: 3, tx: 0.5, ty: 7, tz: 2.7 };
+  for (const kind of ["ladder", "rope"]) {
+    const made = gear[kind](at), box = new THREE.Box3().setFromObject(made);
+    assert.ok(made.children.length <= 3, kind + " takes few draw calls");
+    assert.ok(Math.abs(box.min.y - at.y) < 0.2 && box.max.y > at.ty && box.max.y < at.ty + 0.5, kind + " " + box.min.y + " " + box.max.y);
+    gear.dispose(made);
+  }
+});

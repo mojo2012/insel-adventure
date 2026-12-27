@@ -1211,7 +1211,7 @@ Three.js dependency and can be tested in Node.
   press
 - `assets/js/tree-gear.js` — `TreeGear`: where a ladder leans and a rope hangs on
   a trunk, `GearBook` (what is put up on which tree, saved and shared, the
-  latest change wins) and the models
+  latest change wins); puts them together from the pieces in `assets/models/parts`
 - `assets/js/reeds.js` — `ReedBeds`: which reed clumps were cut and when they
   have grown back
 - `assets/js/tall-grass.js` — `TallGrass`: where tall grass was cut, how far it
@@ -1251,6 +1251,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/log-bridge.js` — `LogBridge`: finds the shortest crossing at a
   ford, bank to bank; deck height for walking, passing below and the mesh all
   come from it (domain, no DOM); `LogBridgeMesh` builds the timber
+  from one log (`assets/models/parts`)
 - `assets/js/deadwood.js` — `DeadwoodRules`: where old trunks lie, derived from
   the place alone, so nothing is saved; `StormRules`: when and which way a
   storm fells a tree (both domain, no DOM); `Deadwood` draws the old trunks

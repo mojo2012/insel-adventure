@@ -120,9 +120,15 @@
      * A file as one geometry { position, normal, uv, color }, for things there are hundreds
      * of. Its userData are the properties of the objects, and surface that of the material.
      */
-    shape(name) {
+    shape(name) { return this.shapeOf(this.file(name)); }
+    /** The same for every object of a file by itself: { its name: geometry }. */
+    shapes(name) {
+      var self = this;
+      return this.file(name).children.reduce(function (made, part) { made[part.name] = self.shapeOf(part); return made; }, {});
+    }
+    shapeOf(root) {
       var meshes = [];
-      this.file(name).traverse(function (o) { if (o.isMesh) meshes.push(o); });
+      root.traverse(function (o) { if (o.isMesh) meshes.push(o); });
       var geometry = joined(this.THREE, meshes);
       geometry.userData = Object.assign.apply(null, [{}].concat(meshes.map(function (mesh) { return mesh.userData; })));
       geometry.userData.surface = meshes[0].material.userData.surface;

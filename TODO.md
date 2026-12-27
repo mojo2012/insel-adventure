@@ -108,6 +108,7 @@ water and shaders stay rules, with their numbers as data.
 - [x] Undergrowth, reeds, crops, mushrooms, deadwood, fish, crab, shells, frog, butterfly: files.
 - [x] Animals with bones and the figure (`assets/models/animals`, `figure`).
 - [x] Sea stacks, sea arch and stone circle (`nature/sea-*`, `stonecircle`).
+- [x] Songbirds, ladders, climbing ropes and the logs of the bridges (`animals/songbird`, `parts`).
 - [ ] Crags; what is grown for its place (vines on rocks, rock arches, cliffs, building roofs) stays code.
 - [x] The shape of the caves (`data/caves.js`), the kinds of trees and what grows on the ground (`data/trees.js`, `data/meadow.js`) as data.
 - [x] How dense the woods, tall grass, reeds and stones are (`data/planting.js`).

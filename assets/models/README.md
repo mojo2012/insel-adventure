@@ -9,11 +9,12 @@ buildings, and in folders:
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
 | `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `branch`, the wood of the piles, along x | the same |
 | `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered, `-far` the simpler one for the distance | the same |
-| `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones; `-low` is for low graphics. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
+| `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones; `-low` is for low graphics. The songbird is seen from far below, its wings span 4.2 m. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
 | `figure` | The player, and `figure-low` for others and slow machines | skins over one skeleton |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
 | `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
+| `parts` | What the game puts together to the length a place needs. `ladder`: `pole` (1 m along y, stretched) and `rung` (lashings 0.26 m from the middle, one every 0.34 m); `rope`: `wrap` around a trunk of radius 1, `line` (1 m, stretched) and `knotted` (0.75 m, its knot at 0.35 m); `bridge-log`: `skin` and `ends`, 1 m long and 1 m in radius, the game paints bark and rings | every object of a file one shape, drawn many times |
 | `building` | Pieces of a base, `<piece>-<material>`: 3 m wide, the middle at the origin, the floor at y = 0. A door has its hinge there | copied into one mesh for every surface of a base |
 
 One object is one glTF file (`.glb`): metres, y up, the origin on the ground in the
@@ -77,7 +78,7 @@ their grain from the game, `bump` says how deep.
 | `ramp` | Hut, house: is turned down to the ground about its origin, the sill, and stretched along z |
 | `roof` | Hut, house: fades while one is inside |
 | `stake`, `rope`, `buoy` | Fish trap: the first two are stretched along y up to the water, the buoy floats on it |
-| `wing-left`, `wing-right` | Butterfly: beat, and get their colours from the game |
+| `wing-left`, `wing-right` | Butterfly, songbird: beat; those of a butterfly get their colours from the game |
 | `claw-left`, `leg-left-1` ... | Crab: turn about their own origin |
 | shape key `leap` | Frog: stretched out in the leap |
 | `catch1` to `catch4` | Fish trap: there once so much is caught |

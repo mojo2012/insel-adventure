@@ -260,19 +260,10 @@ scene.add(distantIslands);
 var birds = [], BIRDS = IA.GameData.animals.birds;
 function between(range, roll) { return range[0] + (range[1] - range[0]) * roll; }
 (function makeBirds() {
-  var bm = mat(0x2c3e46, 1, true);
   for (var i = 0; i < BIRDS.number; i++) {
-    var b = new THREE.Group();
-    var wl = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.1, 4), bm);
-    wl.rotation.z = Math.PI / 2; wl.position.x = -1.05;
-    var wr = wl.clone(); wr.rotation.z = -Math.PI / 2; wr.position.x = 1.05;
-    var body = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), bm);
-    body.scale.set(1, 0.8, 1.7);
-    var lp = new THREE.Group(); lp.add(wl);
-    var rp = new THREE.Group(); rp.add(wr);
-    b.add(lp, rp, body);
+    var b = models.file("animals/songbird").clone(true);
     scene.add(b);
-    birds.push({ g: b, lp: lp, rp: rp, r: between(BIRDS.radius, rng()), h: between(BIRDS.above, rng()), sp: between(BIRDS.rounds, rng()), ph: rng() * 9 });
+    birds.push({ g: b, lp: b.getObjectByName("wing-left"), rp: b.getObjectByName("wing-right"), r: between(BIRDS.radius, rng()), h: between(BIRDS.above, rng()), sp: between(BIRDS.rounds, rng()), ph: rng() * 9 });
   }
 })();
 var instancing = IA.Instancing.create(THREE, {
@@ -491,7 +482,7 @@ rockArches.arches.forEach(function (a) {
 /** Does a tall rock or the foot of an arch stand here? */
 function rockNear(x, z, margin) { return !!vineRocks && !!(vineRocks.near(x, z, margin) || rockArches && rockArches.near(x, z, margin)); }
 var riverside = IA.RiverScenery.create(THREE, {
-  smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, riverInfo, waterLevelAt,
+  models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, riverInfo, waterLevelAt,
   waterDepthAt, groundH, groundSlope, scene, get softwareRenderer() { return softwareRenderer; }, atmosphere, nature, siteTaken: ground.siteTaken,
   waterLook: waters.waterLook, treeTex: shapes.treeTex, qEuler: instancing.qEuler, addInstance: instancing.addInstance,
   collisionGrid: instancing.collisionGrid, stepStones: instancing.stepStones, forestStreamer: forest.forestStreamer,
@@ -1264,7 +1255,7 @@ var needs = IA.DayAndNeeds.create({
   get campfires() { return campfires; }, get huts() { return huts; }, get climbing() { return climbing; }
 });
 var climbing = IA.PlayerClimbing.create(THREE, {
-  clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend,
+  models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES: shapes.TRUNK_SHAPES, trunkBend: shapes.trunkBend,
   trunkRadius: shapes.trunkRadius, forestStreamer: forest.forestStreamer, treeRegistry: planting.treeRegistry, player, vineRocks,
   raisedFloorAt: riverside.raisedFloorAt, get crags() { return cliffs.crags; }, controlHeading: aiming.controlHeading, places, S,
   get holes() { return holes; }, standingHeight: home.standingHeight, noiseBurst: sound.noiseBurst, sfx: sound.sfx, ICONS: bag.ICONS, syncSwimTool,

@@ -9,7 +9,7 @@
 
   function create(THREE, game) {
     var {
-      smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, riverInfo, waterLevelAt,
+      models, smooth, mulberry, reducedMotion, terrain, H, LAKES, RIVERS, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, pathDirection, riverInfo, waterLevelAt,
       waterDepthAt, groundH, groundSlope, scene, atmosphere, nature, siteTaken, waterLook, treeTex, qEuler, addInstance, collisionGrid, stepStones,
       forestStreamer, WET_STONE_COLS, addReedCluster, addRock, trailDist, vineRocks, rockArches, rockNear
     } = game;
@@ -83,8 +83,9 @@
         forestStreamer.exclusions.push({ x: bridge.a.x + bridge.dx * s, z: bridge.a.z + bridge.dz * s, r: 3.2 });
       }
     });
+    var logShapes = models.shapes("parts/bridge-log");
     logBridges.forEach(function (bridge) {
-      scene.add(InselAdventure.LogBridgeMesh(THREE, bridge, new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3, color: 0xe0c096 }),
+      scene.add(InselAdventure.LogBridgeMesh(THREE, bridge, logShapes, new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3, color: 0xe0c096 }),
         new THREE.MeshLambertMaterial({ map: cutWoodTexture() }), groundH));
     });
     function bridgeNear(x, z, margin) { return !!logBridges && logBridges.some(function (b) { return b.near(x, z, margin); }); }

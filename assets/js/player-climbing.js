@@ -13,7 +13,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, forestStreamer, treeRegistry,
+      models, clamp, lerp, smooth, config, waterDepthAt, groundH, scene, tire, hungerBy, TRUNK_SHAPES, trunkBend, trunkRadius, forestStreamer, treeRegistry,
       player, vineRocks, raisedFloorAt, controlHeading, places, S, standingHeight, noiseBurst, sfx, ICONS, syncSwimTool, toast, refreshHUD, bumpChip,
       nutsLeft, pickNut, isPlantedAppleHole, plantedAppleTree, appleKeyOf, applesLeft, pickAllApples, absHours, felledKey, treePartsOf,
       choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, hunting, input
@@ -114,11 +114,11 @@
     /* ================= Ladders and ropes on trees =================
        What is put up lives in tree-gear.js, by tree. Taking a ladder down or
        losing the tree gives the thing back. */
-    var gearModels = InselAdventure.TreeGear.models(THREE), gearGroups = {}, gearMine = {};
+    var gearModels = InselAdventure.TreeGear.models(THREE, models), gearGroups = {}, gearMine = {};
     var gearBook = new InselAdventure.TreeGear.GearBook(function (id, entry) {
       if (gearGroups[id]) {
         scene.remove(gearGroups[id]);
-        gearGroups[id].traverse(function (m) { if (m.geometry) m.geometry.dispose(); });
+        gearModels.dispose(gearGroups[id]);
         delete gearGroups[id];
       }
       if (entry.at) scene.add(gearGroups[id] = gearModels[entry.kind](entry.at));
