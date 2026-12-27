@@ -171,7 +171,12 @@
       return away < BARE + 0.03 * Math.sin(turn * 7) + 0.02 * Math.sin(turn * 19 + 1);
     }
     /** No plant grows here: ash or lava. */
-    bare(x, z) { return this.ash(x, z) || this.edge(x, z) < 0.8; }
+    bare(x, z) { return this.ash(x, z) || this.singed(x, z); }
+    /**
+     * Not even grass, which grows on the foot of the volcano, too, where there is ash (planting.js).
+     * @param {number} x @param {number} z
+     */
+    singed(x, z) { return this.edge(x, z) < 0.8; }
     /** No tree or bush stays green here: ash, lava or its glowing edge. */
     scorched(x, z) { return this.ash(x, z) || this.edge(x, z) < SCORCH; }
     /** How deep the lake is here; 0 outside its drawn surface or on dry shore. */

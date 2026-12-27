@@ -192,8 +192,10 @@
         var meadowAmt = smooth(1.7, 3.4, h) * (1 - smooth(H(126), H(166), h)) *
           (1 - smooth(0.42, 0.78, slope));
         if (h > H(42)) meadowAmt *= 0.35 + 0.65 * patch;
-        if (vdist < VOLCANO.r * 1.05) {
-          meadowAmt *= smooth(VOLCANO.r * 1.05, VOLCANO.r * 0.72, vdist);
+        /* The volcano is bare further up; its foot is as green as the land around. */
+        if (vdist < VOLCANO.r) {
+          var foot = InselAdventure.GameData.planting.volcano.grass;
+          meadowAmt *= smooth(foot[0], foot[1], vdist / VOLCANO.r + 0.05 * vnoise(x * 0.021 + 9.0, z * 0.021 + 41.0));
         }
         if (ri && ri.dist < ri.valley * 0.62 && h < ri.bed + 1.6) meadowAmt *= 0.12;
         var gritAmt = h < 2.3 ? 0.9 : 0;

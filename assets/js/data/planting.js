@@ -28,8 +28,9 @@
   data.planting = {
     /* The south and the east, metres from the middle of the island. */
     dryLand: { south: 120, east: 480 },
-    /* Share of trees left on the slopes of the volcano: [metres from its middle, share]. */
-    volcano: { leafy: [[310, 0.05], [470, 0.34]], pine: [[330, 0.05], [500, 0.42]] },
+    /* Share of trees left on the slopes of the volcano: [metres from its middle, share];
+       grass: from none to a full meadow, in radii of the volcano. */
+    volcano: { leafy: [[310, 0.05], [470, 0.34]], pine: [[330, 0.05], [500, 0.42]], grass: [0.44, 0.58] },
 
     /* Groves along the coast; coast: metres from the sea to the middle of a grove. */
     palms: { number: 150, coast: [26, 56], count: [18, 37], spread: 34, height: [0.65, 9], shore: 2, river: 13, start: 44, size: [0.88, 1.28] },

@@ -70,6 +70,8 @@ test("nothing grows on the volcano or in the lava", () => {
   assert.ok(!plan.bare(volcano.x + volcano.r * 0.8, volcano.z));
   const p = plan.ways[0][plan.ways[0].length - 30];
   assert.ok(plan.bare(p.x, p.z) && plan.edge(p.x, p.z) < 0);
+  /* Grass still covers the foot, around the temple of fire, but no lava. */
+  assert.ok(plan.bare(556, -923) && !plan.singed(556, -923) && plan.singed(p.x, p.z));
 });
 
 const middle = plan.ways[0].length - 20, beside = plan.ways[0][middle], next = plan.ways[0][middle + 1];
