@@ -20,6 +20,9 @@
   /* The shapes are data/caves.js. */
   var PLANS = InselAdventure.GameData.caves;
 
+  /* Rock around a window: metres beside it, and metres before the hill. */
+  var FRAME = 2.8, AHEAD = 2.6;
+
   class CaveField {
     /** groundAt(x, z) is the terrain height; noise a NoiseField. */
     constructor(place, plan, groundAt, noise) {
@@ -44,6 +47,9 @@
       this.door = { r: door[3], h: door[4] };
       box.x0 = Math.min(box.x0, -door[3] - 4.4); box.x1 = Math.max(box.x1, door[3] + 4.4);
       box.y1 = Math.max(box.y1, door[4] + 4.4);
+      (this.plan.windows || []).forEach(function (w) {
+        box.x0 = Math.min(box.x0, w[1][1] - w[1][3] - FRAME - 1.2); box.x1 = Math.max(box.x1, w[1][1] + w[1][3] + FRAME + 1.2);
+      });
       this.reach = Math.max(-box.z0, box.x1, -box.x0) + 10;
       this.lowest = box.y0 + 1.2;
       this.at = { floor: 0, wall: 0, size: 1 };
@@ -126,15 +132,36 @@
       var layer = y * 0.9 + 0.7 * n.value(x * 0.3 + s, z * 0.3 + 5), step = layer - Math.floor(layer);
       return (q - 1) * 3.0 + 0.75 * n.value(x * 0.42 + s, y * 0.42 + z * 0.35) + 0.30 * n.value(x * 1.1 + z * 0.8, y * 1.1 + s) + 0.32 * (step - 0.5);
     }
+    /**
+     * Rock around the windows. The sheet of the cliff stands a little before
+     * the hill and leaves wide gaps for them; this closes the space between.
+     */
+    frameLocal(x, y, z) {
+      var windows = this.plan.windows, best = 9;
+      for (var i = 0; windows && i < windows.length; i++) {
+        var a = windows[i][0], b = windows[i][1], t = (z - a[0]) / (b[0] - a[0]);
+        if (t < 0.2 || t > 1) continue;
+        var r = mix(a[3], b[3], t), h = mix(a[4], b[4], t) / 2, dx = Math.abs(x - mix(a[1], b[1], t)) / (r + FRAME), dy = Math.abs(y - mix(a[2], b[2], t) - h) / (h + FRAME);
+        if (dx > 1.6 || dy > 1.6) continue;
+        var ring = (Math.pow(Math.pow(dx, 2.6) + Math.pow(dy, 2.6), 1 / 2.6) - 1) * (r + FRAME), n = this.noise, s = this.seed;
+        var layer = y * 0.9 + 0.7 * n.value(x * 0.3 + s, z * 0.3 + 5), step = layer - Math.floor(layer);
+        /* As the hill, only further out. */
+        var before = this.toWorld(x, z - AHEAD), front = (y + this.place.h - this.groundAt(before.x, before.z)) * 0.4;
+        best = Math.min(best, Math.max(ring, front) + 0.35 * n.value(x * 0.42 + s, y * 0.42 + z * 0.35) + 0.22 * n.value(x * 1.1 + z * 0.8, y * 1.1 + s) + 0.24 * (step - 0.5));
+      }
+      return best;
+    }
+    /** Rock that stands out of the hill. */
+    bulgeLocal(x, y, z) { return Math.min(z > -7 ? this.outcropLocal(x, y, z) : 9, this.frameLocal(x, y, z)); }
     /** Positive in the air, negative in rock; skin tells hidden soil surface. */
     solidLocal(x, y, z) {
       var world = this.toWorld(x, z), above = y + this.place.h - this.groundAt(world.x, world.z);
       /* Hidden a little below the soil, but right up to it around the gap in the ground, or one could look in under its edge. */
       var soil = (above + (Math.abs(above) < 1 && this.cutAway(x, y - above, z, 0.8) ? 0.07 : 0.15)) * 0.75;
-      return Math.max(Math.min(soil, z > -7 ? this.outcropLocal(x, y, z) : 9), -this.caveLocal(x, y, z));
+      return Math.max(Math.min(soil, this.bulgeLocal(x, y, z)), -this.caveLocal(x, y, z));
     }
     isSkin(x, y, z) {
-      return this.caveLocal(x, y, z) > 0.55 && (z < -7 || this.outcropLocal(x, y, z) > 0.12) && !this.cutAway(x, y + 0.15, z, 2.5);
+      return this.caveLocal(x, y, z) > 0.55 && this.bulgeLocal(x, y, z) > 0.12 && !this.cutAway(x, y + 0.15, z, 2.5);
     }
     /**
      * Where the ground shader leaves the hill out: the way from inside to
@@ -234,6 +261,26 @@
         l.x -= gx / g * d; l.z -= gz / g * d;
       }
       return this.toWorld(l.x, l.z);
+    }
+    /** Pushes a body of a radius and height, feet at y, out of the rock around the mouth and the windows. */
+    keepOut(x, z, y, radius, tall) {
+      if (!this.near(x, z) || Math.abs(y - this.place.h) > 12) return { x: x, z: z };
+      var self = this, l = this.toLocal(x, z), feet = y - this.place.h, e = 0.12, moved = false;
+      if (l.z < -7 || l.z > 8) return { x: x, z: z };
+      /* The way through the mouth has walls of its own, see resolve. */
+      var path = this.plan.paths[0], k = 0;
+      while (k < path.length - 2 && path[k + 1][0] > l.z) k++;
+      if (Math.abs(l.x - mix(path[k][1], path[k + 1][1], clamp((l.z - path[k][0]) / (path[k + 1][0] - path[k][0]), 0, 1))) < this.door.r * (l.z < 0.8 ? 1 : 0.8)) return { x: x, z: z };
+      function rock(px, h, pz) { return Math.max(self.bulgeLocal(px, h, pz), -self.caveLocal(px, h, pz)); }
+      for (var i = 0; i < 6; i++) {
+        var h = feet + mix(0.5, Math.max(0.6, (tall || 1.7) - 0.15), i % 3 / 2), d = rock(l.x, h, l.z);
+        if (d >= radius) continue;
+        var gx = rock(l.x + e, h, l.z) - rock(l.x - e, h, l.z), gz = rock(l.x, h, l.z + e) - rock(l.x, h, l.z - e), g = Math.hypot(gx, gz);
+        if (g < 0.02) continue;
+        d = Math.min(radius - d, 0.3);
+        l.x += gx / g * d; l.z += gz / g * d; moved = true;
+      }
+      return moved ? this.toWorld(l.x, l.z) : { x: x, z: z };
     }
     /** Moves a point with a height out of the rock until it has a margin; walls lean in overhead. */
     keepOff(x, y, z, margin) {
