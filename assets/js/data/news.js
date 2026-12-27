@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Keine unsichtbaren Wände mehr an Felsen",
+      text: "An Felsen hält einen jetzt der Stein auf, den man sieht. Abgebrochene Ecken und schräge Flächen sind keine unsichtbare Wand mehr, und wo der Stein über seine alte Box hinausragt, geht man nicht mehr hinein.",
+      en: { title: "No more invisible walls on crags",
+        text: "On crags the stone one sees is what stops one now. Broken corners and slanted faces are no invisible wall any more, and where the stone reaches past its old box one no longer walks into it." } },
     { tag: "Neu", title: "Debug-Befehle in der Chatzeile",
       text: "Im Debug-Modus öffnet Enter die Chatzeile auch im Einzelspiel. Mit /debug weather=sunny und /debug time=8:30 lassen sich Wetter und Uhrzeit setzen; /debug day, /debug night und /debug help gehen auch.",
       en: { title: "Debug commands in the chat line",

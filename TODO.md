@@ -813,3 +813,40 @@ animals, respawn timing, TURN relay for strict NAT, host migration.
       Cloudflare Durable Objects vs. a small VPS) based on idle-room cost,
       storage pricing and operational effort before stage 1 starts. A
       2-4 player room should cost cents, not euros, per month.
+
+## Collision checks (audit 2026-12-27, for discussion)
+
+Crag side collision now asks the drawn stone (`CragField.resolve`), like floor, head
+and camera sight already did. The other checks were audited at the same time.
+Sound: rock arches and caves (signed distance field from the mesh, `mesh-solid.js`),
+vine rocks (radius by angle and height, the same function builds the mesh), circles
+and capsules for trees, stones and bushes (`collision.js`), and movement in 0.18 m
+steps so no thin wall is jumped over (`player-movement.js`).
+
+Open points, in this order:
+
+- [ ] Long capsules are lost by the grid: a capsule sits only in the cell of its
+      middle and `CollisionGrid.near` searches 3x3 cells of 40 m, so at the ends of
+      a felled giant (longer than about 80 m) its collider is never found and one
+      walks through the trunk. Register a capsule in every cell it crosses, or
+      split it.
+- [ ] Places are boxes: `boxOf` (`place-scenes.js`) makes an axis-aligned box of
+      every mesh of a ruin, temple or wreck, so irregular parts stop one where no
+      stone is, the same invisible wall the crags had. `SolidBoxes.resolve` also
+      pushes square at corners (radius as a square), in one pass over the list,
+      without a `from` or easing, so a push can land in the next box. Ask the drawn
+      shape instead, or at least round the corners and repeat until free.
+- [ ] The remaining crag questions still ask the old boxes: `covers`, `near` and
+      `column` in `crags.js` use `solids`, not the drawn stone. That is building
+      placement, animals, meadow and the rock-face logic; broken corners still
+      block there invisibly.
+- [ ] `pushOut` (`player-movement.js`) runs every system once, in a fixed order
+      (forest, hut, places, vine rocks, arches, crags, bridges). A later push can
+      put the body back into an earlier obstacle; at a narrow spot between rock
+      and wall that can stick or jitter. A second pass, or repeat until nothing
+      moves (bounded), would settle it.
+- [ ] Small things: `vineRocks.resolve` and `rockArches.resolve` only ever look at
+      the first rock or arch in reach, overlapping ones are ignored; a log bridge
+      blocks its whole deck rectangle, also where only posts stand, and its ends
+      have no radius along the bridge; `CollisionGrid.resolve` pushes due +x when
+      the body is exactly in a collider's middle.

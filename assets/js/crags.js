@@ -386,40 +386,78 @@
       return best;
     }
     /**
-     * Pushes a body of a radius out of the blocks between its knees and its head.
-     * from: where it stood before the step. Then rock only holds the body up on the
-     * side it came from and never throws it back: whoever climbs down a ledge has a
-     * shoulder in the block next to it for a moment. from.ease: how far (metres)
-     * such a shoulder may be eased out again.
+     * Pushes a body of a radius out of the stone one sees between its knees and
+     * its head: the faces of the drawn blocks where they cross the body, not
+     * the corners of their boxes, which stand out into the air as invisible
+     * walls. from: where it stood before the step; a shoulder already in the
+     * stone is not thrown back, only kept from going deeper, and from.ease
+     * (metres) eases it out again little by little. An overhang the head is
+     * in already does not hold: the way out stays open.
      */
     resolve(x, z, y, radius, height, from) {
-      function overhead(c, b) { return from && c.y + b.y0 * c.size > y + 0.6 && CragField.within(c, b, from.x, from.z); }
-      /* An overhang the head is in already does not hold: the way out stays open. */
-      function blocks(c, b) { return c.y + b.y1 * c.size > y + 0.6 && c.y + b.y0 * c.size < y + height && !overhead(c, b); }
-      /* Caught inside a block: out by the shortest way, sliding and not in one leap. */
-      if (from && this.touching(from.x, from.z, 0, blocks)) {
-        var free = this.resolve(from.x, from.z, y, radius, height), far = Math.hypot(free.x - from.x, free.z - from.z), k = Math.min(1, 0.1 / (far || 1));
-        return { x: from.x + (free.x - from.x) * k, z: from.z + (free.z - from.z) * k };
-      }
+      var startX = x, startZ = z;
       for (var round = 0; round < 4; round++) {
-        var /** @type {any} */ hit = null;
-        this.touching(x, z, radius, function (c, b, p) {
-          if (!blocks(c, b)) return false;
-          var r = radius / c.size, ways = [p.x - b.x0 + r, b.x1 + r - p.x, p.z - b.z0 + r, b.z1 + r - p.z], least = 0, k;
-          if (from) {
-            var f = CragField.into(c, from.x, from.z), out = [b.x0 - f.x, f.x - b.x1, b.z0 - f.z, f.z - b.z1];
-            for (k = 1; k < 4; k++) if (out[k] > out[least]) least = k;
-            ways[least] -= Math.max(0, r - out[least] - (from.ease || 0) / c.size);
-          } else for (k = 1; k < 4; k++) if (k !== 2 && ways[k] < ways[least]) least = k;   // never deeper into the mountain
-          if (ways[least] < 1e-6) return false;
-          hit = CragField.outOf(c, p.x + (least === 0 ? -ways[0] : least === 1 ? ways[1] : 0), p.z + (least === 2 ? -ways[2] : least === 3 ? ways[3] : 0));
-          return true;
+        var /** @type {any} */ push = null;
+        this.drawn(x, z, radius, function (c, b, p, corners) {
+          var low = (y + 0.6 - c.y) / c.size, high = (y + height - c.y) / c.size;
+          if (b.y1 < low || b.y0 > high) return;
+          if (from && b.y0 > low && CragField.within(c, b, from.x, from.z)) return;
+          var f = from ? CragField.into(c, from.x, from.z) : null;
+          var span = spanAt(corners, p.x, p.z), inside = !!span && span[1] > low && span[0] < high;
+          /* The faces crossing the body, as segments in the crag's own space.
+             Only the nearest face holds the body; farther faces of the same
+             block must not push it sideways through the stone. */
+          var faces = [];
+          [low + (high - low) * 0.25, (low + high) / 2, low + (high - low) * 0.75].forEach(function (plane) {
+            for (var i = 0; i < corners.length; i += 9) {
+              var pts = [];
+              for (var k = 0; k < 3; k++) {
+                var a = i + k * 3, d = i + (k + 1) % 3 * 3, ya = corners[a + 1], yb = corners[d + 1];
+                if ((ya - plane) * (yb - plane) < 0) {
+                  var t = (plane - ya) / (yb - ya);
+                  pts.push([corners[a] + (corners[d] - corners[a]) * t, corners[a + 2] + (corners[d + 2] - corners[a + 2]) * t]);
+                }
+              }
+              if (pts.length === 2) faces.push(pts);
+            }
+          });
+          var closest = 1e9;
+          faces.forEach(function (pts) {
+            var vx = pts[1][0] - pts[0][0], vz = pts[1][1] - pts[0][1], len = vx * vx + vz * vz;
+            var tt = len ? Math.max(0, Math.min(1, ((p.x - pts[0][0]) * vx + (p.z - pts[0][1]) * vz) / len)) : 0;
+            closest = Math.min(closest, Math.hypot(p.x - (pts[0][0] + vx * tt), p.z - (pts[0][1] + vz * tt)));
+          });
+          faces.forEach(function (pts) {
+              function nearest(qx, qz) {
+                var vx = pts[1][0] - pts[0][0], vz = pts[1][1] - pts[0][1], len = vx * vx + vz * vz;
+                var t = len ? Math.max(0, Math.min(1, ((qx - pts[0][0]) * vx + (qz - pts[0][1]) * vz) / len)) : 0;
+                var nx = pts[0][0] + vx * t, nz = pts[0][1] + vz * t;
+                return { x: nx, z: nz, dist: Math.hypot(qx - nx, qz - nz) };
+              }
+              var near = nearest(p.x, p.z), r = radius / c.size;
+              if (!inside && near.dist > closest + 0.01) return;
+              var room = f ? Math.min(r, nearest(f.x, f.z).dist + (from.ease || 0) / c.size) : r;
+              var depth = inside ? near.dist + room : room - near.dist;
+              if (depth < 1e-6 || push && (inside ? push.raw <= depth : push.raw >= depth)) return;
+              /* A step stays a step: never thrown farther than one could walk. */
+              var raw = depth;
+              if (from) depth = Math.min(depth, Math.max(0, 0.17 - Math.hypot(x - startX, z - startZ)) / c.size);
+              /* Straight out of the face, so one slides along it. */
+              var dx = -(pts[1][1] - pts[0][1]), dz = pts[1][0] - pts[0][0], len = Math.hypot(dx, dz);
+              var rx = inside ? near.x - p.x : p.x - near.x, rz = inside ? near.z - p.z : p.z - near.z;
+              if (Math.abs(rx) + Math.abs(rz) < 1e-9 && f) { rx = f.x - near.x; rz = f.z - near.z; }
+              if (dx * rx + dz * rz < 0) { dx = -dx; dz = -dz; }
+              if (len < 1e-9) return;
+              /* Caught inside without a way in: out towards the slope, never deeper into the mountain. */
+              if (!from && dz / len < 0) return;
+              push = { raw: raw, depth: depth, x: p.x + dx / len * depth, z: p.z + dz / len * depth, c: c };
+          });
         });
-        if (!hit) return { x: x, z: z };
-        x = hit.x; z = hit.z;
+        if (!push) return { x: x, z: z };
+        var out = CragField.outOf(push.c, push.x, push.z);
+        x = out.x; z = out.z;
       }
-      /* Wedged between blocks: no step at all. */
-      return from ? { x: from.x, z: from.z } : { x: x, z: z };
+      return { x: x, z: z };
     }
     /**
      * Free way of a ray in metres, at most limit: up to the stone one sees, not

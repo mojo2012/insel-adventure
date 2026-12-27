@@ -65,7 +65,7 @@ test("one is stopped by the face, stands on top and passes below an overhang", (
   const box = field.shapes[0].solids.filter((b) => b.y0 < 1.2 && b.y1 > 1 && !field.shapes[0].solids.some((o) => o !== b && o.y1 > b.y0 && o.y0 < 1.8 && o.z1 > b.z1 && o.x0 < b.x1 && o.x1 > b.x0))[0];
   const inside = Crags.CragField.outOf(c, (box.x0 + box.x1) / 2, box.z1 - 0.1);
   const out = field.resolve(inside.x, inside.z, 0, 0.42, 1.8), p = Crags.CragField.into(c, out.x, out.z);
-  assert.ok(p.z > box.z1 + 0.3 || p.x < box.x0 || p.x > box.x1, "pushed out in front");
+  assert.ok(p.z > box.z1 + 0.2 || p.x < box.x0 || p.x > box.x1, "pushed out in front of the drawn stone");
   const top = field.topAt(inside.x, inside.z);
   assert.ok(top > 1);
   assert.equal(field.floorAt(inside.x, inside.z, top + 0.1), top);
@@ -138,7 +138,9 @@ test("plants on a ledge stand on the stone one sees, most of them with room arou
 function rockOf(...blocks) {
   const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }], shapes);
   const drawn = blocks.map(([x0, x1, y0, y1, z0, z1]) => [
-    [x0, y1, z0, x0, y1, z1, x1, y1, z1], [x0, y1, z0, x1, y1, z1, x1, y1, z0], [x0, y0, z0, x1, y0, z1, x0, y0, z1], [x0, y0, z0, x1, y0, z0, x1, y0, z1]].flat());
+    [x0, y1, z0, x0, y1, z1, x1, y1, z1], [x0, y1, z0, x1, y1, z1, x1, y1, z0], [x0, y0, z0, x1, y0, z1, x0, y0, z1], [x0, y0, z0, x1, y0, z0, x1, y0, z1],
+    [x0, y0, z0, x1, y0, z0, x1, y1, z0], [x0, y0, z0, x1, y1, z0, x0, y1, z0], [x0, y0, z1, x1, y1, z1, x1, y0, z1], [x0, y0, z1, x0, y1, z1, x1, y1, z1],
+    [x0, y0, z0, x0, y1, z0, x0, y1, z1], [x0, y0, z0, x0, y1, z1, x0, y0, z1], [x1, y0, z0, x1, y1, z1, x1, y1, z0], [x1, y0, z0, x1, y0, z1, x1, y1, z1]].flat());
   field.shapes = [{ reach: 20, solids: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })), surfaces: drawn, bounds: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })) }];
   return field;
 }
@@ -164,6 +166,15 @@ test("between any blocks a step stays a step", () => {
     assert.ok(Math.hypot(to.x - x, to.z - z) < 0.32, "thrown " + Math.hypot(to.x - x, to.z - z));
   }
   assert.ok(caught < 3000);
+});
+test("a broken corner is no invisible wall", () => {
+  /* Drawn stone only in the back half of its box: the front half is air. */
+  const field = rockOf([-3, 3, 0, 2, 0, 3]);
+  field.shapes[0].surfaces = field.shapes[0].surfaces.map((corners) => corners.map((v, i) => i % 3 === 2 ? v - 1.5 : v));
+  field.shapes[0].bounds = [{ x0: -3, x1: 3, y0: 0, y1: 2, z0: -1.5, z1: 1.5 }];
+  assert.deepEqual(field.resolve(0, 2, 0, 0.42, 1.7, { x: 0, z: 2.2 }), { x: 0, z: 2 }, "free where the box is, but no stone");
+  const stopped = field.resolve(0, 1.8, 0, 0.42, 1.7, { x: 0, z: 2.2 });
+  assert.ok(stopped.z > 1.8, "stopped by the drawn face, got " + stopped.z);
 });
 test("an overhang is noticed before the head is in it", () => {
   const field = rockOf([-3, 3, 1.9, 4, 0, 3]);
