@@ -113,13 +113,11 @@
     wildlife.prepare();
     /** Some places are never without their animals. */
     function animalHomes() {
-      var list = [];
-      function add(kind, site, x, z, count) {
-        var place = terrain.places.find(site)[0];
-        if (place) list.push({ kind: kind, x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz, count: count });
-      }
-      add("monkey", "temple", 14, 24, 5); add("macaw", "temple", -10, 8, 4); add("iguana", "village", 15, 12, 3); add("deer", "temple", -30, 34, 4);
-      add("shark", "ship", 26, 24, 3); add("turtle", "village", -34, 78, 2); add("manta", "ship", -46, 38, 2);
+      var /** @type {any[]} */ list = [];
+      InselAdventure.GameData.animals.homes.forEach(function (home) {
+        var place = terrain.places.find(home[1])[0], x = home[2], z = home[3];
+        if (place) list.push({ kind: home[0], x: place.x + x * place.uz + z * place.ux, z: place.z - x * place.ux + z * place.uz, count: home[4] });
+      });
       return list;
     }
     return {

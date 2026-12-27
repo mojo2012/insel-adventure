@@ -13,7 +13,7 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth, source = InselAdventure.SeededRandom.source;
   var Rules = InselAdventure.WildlifeRules;
-  var CELL = 105, SEA_CELL = 150, SHOW = 125, DROP = 165;
+  var ANIMALS = InselAdventure.GameData.animals, CELL = ANIMALS.onLand.square, SEA_CELL = ANIMALS.inSea.square, SHOW = 125, DROP = 165;
 
   /* ---------- Bones ---------- */
   var PHASE = { walk: [0.25, 0.75, 0, 0.5], run: [0.52, 0.62, 0, 0.12] };   // front left, front right, hind left, hind right
@@ -136,10 +136,10 @@
     group.name = "wildlife";
     var env = { player: { x: 0, z: 0, y: 0, speed: 0, swimming: false }, depth: o.depth, passable: function (x, z, animal) { return o.passable(x, z, animal); } };
 
-    /** @type {[string, number][]} */
-    var COAT_WEIGHTS = [["bay", 0.28], ["chestnut", 0.24], ["black", 0.14], ["grey", 0.12], ["pinto", 0.09], ["palomino", 0.06], ["buckskin", 0.04], ["white", 0.03]];
+    var COATS = ANIMALS.horses.coats, MACAWS = ANIMALS.macaws;
+    function between(range, roll) { return range[0] + roll * (range[1] - range[0]); }
     function spawn(key, kind, home, seed, count) {
-      var random = source(seed), herd = { key: key, kind: kind, home: home, list: [] }, rules = Rules.LAND[kind] || Rules.SEA[kind], n = count || (rules ? rules.herd[0] + Math.floor(random() * (rules.herd[1] - rules.herd[0] + 1)) : 3 + Math.floor(random() * 3));
+      var random = source(seed), herd = { key: key, kind: kind, home: home, list: [] }, rules = Rules.LAND[kind] || Rules.SEA[kind], many = rules ? rules.herd : MACAWS.count, n = count || many[0] + Math.floor(random() * (many[1] - many[0] + 1));
       if (o.missing) n -= o.missing(key);
       /* Horses only settle where they can reach the water to drink. Their
          shared anchor drifts slowly over the meadow, so the herd grazes
@@ -151,7 +151,7 @@
         anchor = herd.anchor = { x: home.x, z: home.z, drink: drink };
         herd.drift = 10 + random() * 15;
       }
-      var flight = kind === "macaw" ? { x: home.x, z: home.z, angle: random() * 6.28, radius: 34 + random() * 22, height: 15 + random() * 7, speed: 9, shape: random() * 6 } : null;
+      var flight = kind === "macaw" ? { x: home.x, z: home.z, angle: random() * 6.28, radius: between(MACAWS.radius, random()), height: between(MACAWS.above, random()), speed: 9, shape: random() * 6 } : null;
       for (var i = 0; i < n; i++) {
         var male = i === 0 && (kind !== "deer" || random() < 0.7);
         var size = kind === "horse" ? (i === 0 ? 1.05 : i === n - 1 && n > 3 ? 0.64 : 0.93 + random() * 0.10)
@@ -159,7 +159,7 @@
         var coat = null;
         if (kind === "horse") {
           var roll = random();
-          for (var w = 0; w < COAT_WEIGHTS.length; w++) { if (roll < COAT_WEIGHTS[w][1]) { coat = COAT_WEIGHTS[w][0]; break; } roll -= COAT_WEIGHTS[w][1]; }
+          for (var w = 0; w < COATS.length; w++) { if (roll < COATS[w][1]) { coat = COATS[w][0]; break; } roll -= COATS[w][1]; }
           coat = coat || "bay";
         }
         var a = { kind: kind, herd: key, seed: random() * 20, size: size, coat: coat, phase: random(), down: 0, up: 0, sit: 0, pitch: 0, curl: (random() - 0.5) * 0.4, sitter: random() < 0.55, model: models.make(kind, { size: size, male: male, coat: coat }) };
@@ -192,12 +192,12 @@
            when the player stands on it but far from the cell point. */
         var nearCell = Math.hypot(px - x, pz - z) <= SHOW;
         if (kind && nearCell) wanted.push(["l" + i + "," + k, kind, { x: px, z: pz }, seed]);
-        var macaw = spot.forest > 0.25 && spot.height > 1 && spot.height < 90 && random() < 0.30;
+        var macaw = spot.forest > MACAWS.forest && spot.height > MACAWS.height[0] && spot.height < MACAWS.height[1] && random() < MACAWS.chance;
         if (macaw && nearCell) wanted.push(["b" + i + "," + k, "macaw", { x: px, z: pz }, seed + 7]);
         /* Horses: only on open meadows near a river. Several tries per
            cell, because the meadow is rarely where the cell point falls;
            with too few, most meadows stayed empty and nobody found a herd. */
-        if (spot.river != null && spot.river < 150 && random() < 0.85) {
+        if (spot.river != null && spot.river < ANIMALS.horses.near && random() < ANIMALS.horses.chance) {
           for (var q = 0; q < 8; q++) {
             var hx = q ? (i + 0.12 + random() * 0.76) * CELL : px, hz = q ? (k + 0.12 + random() * 0.76) * CELL : pz;
             if (Math.hypot(hx - x, hz - z) > SHOW) continue;
@@ -209,8 +209,8 @@
       for (i = ci - 1; i <= ci + 1; i++) for (k = ck - 1; k <= ck + 1; k++) {
         seed = Math.imul(i + 4000, 83492791) ^ Math.imul(k + 4000, 15485863); random = source(seed); px = (i + 0.2 + random() * 0.6) * SEA_CELL; pz = (k + 0.2 + random() * 0.6) * SEA_CELL; roll = random();
         var deep = o.depth(px, pz);
-        if (deep < 3.4 || o.spot(px, pz).shore > 0 || Math.hypot(px - x, pz - z) > SHOW) continue;
-        kind = roll < 0.40 ? "shark" : roll < 0.58 && deep > 4 ? "manta" : roll < 0.80 ? "turtle" : null;
+        if (deep < ANIMALS.inSea.depth || o.spot(px, pz).shore > 0 || Math.hypot(px - x, pz - z) > SHOW) continue;
+        kind = Rules.seaInhabitant(deep, roll);
         if (kind) wanted.push(["s" + i + "," + k, kind, { x: px, z: pz }, seed]);
       }
       var count = 0;

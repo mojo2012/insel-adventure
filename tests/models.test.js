@@ -10,7 +10,7 @@ const THREE = globalThis.THREE, { load } = require("../assets/js/model-store.js"
 const { SURFACES } = require("../assets/js/photo-scans.js");
 const { packed, read, names, MODELS } = require("../tools/models/pack.js");
 
-["data/meadow", "data/finds", "catalogs", "fruit-trees", "relics", "building-grid", "cooking-model"].forEach((name) => require("../assets/js/" + name + ".js"));
+["data/meadow", "data/finds", "data/animals", "catalogs", "fruit-trees", "relics", "building-grid", "cooking-model"].forEach((name) => require("../assets/js/" + name + ".js"));
 const { Catalogs, FishTrapRules, BuildingGrid } = globalThis.InselAdventure;
 
 /* Parts the game asks for by name, see home-buildings.js and workshops.js. */
@@ -168,8 +168,7 @@ test("animals are one skin over the bones the game moves", async () => {
     assert.equal(skins.length, 1, name);
     assert.deepEqual(skins[0].skeleton.bones.map((bone) => bone.name), wanted, name + ": the order counts");
     if (name.startsWith("horse")) {
-      const herd = fs.readFileSync(path.join(__dirname, "../assets/js/wildlife.js"), "utf8").match(/COAT_WEIGHTS = (.*);/)[1];
-      for (const [, coat] of herd.matchAll(/"(\w+)"/g)) assert.ok(coat === "bay" || skins[0].geometry.attributes["_color_" + coat], name + " in " + coat);
+      for (const [coat] of globalThis.InselAdventure.GameData.animals.horses.coats) assert.ok(coat === "bay" || skins[0].geometry.attributes["_color_" + coat], name + " in " + coat);
     }
   }
   for (const name of ["deer", "boar"]) assert.ok(models.file("animals/" + name).getObjectByName("antlers"), name);

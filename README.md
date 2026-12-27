@@ -979,7 +979,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/planting.js` — how dense the woods, tall grass, reeds and stones are and where
   they stand. A change makes a different island: felled trees in old saves no longer fit
 - `assets/js/data/finds.js` — piles of coconuts, berries, wood and stones, mushrooms, flowers and
-  trunks that fell long ago: how many, how large and where
+  trunks that fell long ago, shells and starfish: how many, how large and where
+- `assets/js/data/animals.js` — the animals: how fast, how shy, in what groups, and where they live
 - `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows

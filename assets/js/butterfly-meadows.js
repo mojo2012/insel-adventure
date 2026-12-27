@@ -74,35 +74,28 @@
      * butterfly stays in its home meadow, and leaving a meadow leaves
      * its butterflies behind.
      */
-    var FLOWER_PATCHES = [
-      /* patchScale, patchThresh, patchOff, moistMin, moistMax, hMax */
-      [0.021, 0.12, 21.3, -0.55, 9, 80],     /* daisy */
-      [0.020, 0.18, 31.9, -0.75, 0.45, 64],  /* poppy */
-      [0.020, 0.16, 41.2, -0.50, 0.60, 76],  /* cornflower */
-      [0.021, 0.05, 51.6, -0.15, 9, 108],    /* buttercup */
-      [0.020, 0.22, 61.4, -0.90, 0.10, 70],  /* lavender */
-      [0.022, -0.05, 71.8, -0.20, 9, 78]     /* clover */
-    ];
+    var RULE = InselAdventure.GameData.animals.butterflies;
+    var FLOWERS = InselAdventure.GameData.meadow.filter(function (plant) { return RULE.flowers.indexOf(plant.kind) >= 0; });
     function flowerHabitatAt(x, z) {
       var h = groundH(x, z);
-      if (h < 2.7 || h > H(82) || inLake(x, z)) return 0;
-      if (groundSlope(x, z) > 0.85) return 0;
-      if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(380)) return 0;
+      if (h < RULE.height[0] || h > H(RULE.height[1]) || inLake(x, z)) return 0;
+      if (groundSlope(x, z) > RULE.slope) return 0;
+      if (Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(RULE.volcano)) return 0;
       var ri = riverInfo(x, z);
-      if (ri && !ri.dry && ri.dist < 7) return 0;
+      if (ri && !ri.dry && ri.dist < RULE.river) return 0;
       /* Dense forest has no flower meadow under the canopy. */
-      if (terrain.forestMaskAt(x, z) > 0.55) return 0;
+      if (terrain.forestMaskAt(x, z) > RULE.forest) return 0;
       var moist = moisture(x, z);
       var score = 0;
-      for (var i = 0; i < FLOWER_PATCHES.length; i++) {
-        var p = FLOWER_PATCHES[i];
-        if (h > H(p[5]) || moist < p[3] || moist > p[4]) continue;
+      FLOWERS.forEach(function (plant) {
+        var p = plant.patch;
+        if (h > H(plant.height[1]) || moist < plant.moist[0] || moist > plant.moist[1]) return;
         var patch = vnoise(x * p[0] + p[2], z * p[0] + p[2] * 1.7);
         if (patch > p[1]) score += 0.35 + (patch - p[1]);
-      }
+      });
       return score;
     }
-    var HABITAT_CELL = 110;
+    var HABITAT_CELL = RULE.square;
     var habitatCache = {};
     function habitatsInCell(cx, cz) {
       var key = cx + "," + cz;
@@ -110,19 +103,19 @@
       /* Deterministic candidates inside this world cell. */
       var r = mulberry((cx * 374761393 + cz * 668265263) | 0);
       var found = [];
-      for (var tries = 0; tries < 26 && found.length < 2; tries++) {
+      for (var tries = 0; tries < 26 && found.length < RULE.most; tries++) {
         var x = cx * HABITAT_CELL + r() * HABITAT_CELL;
         var z = cz * HABITAT_CELL + r() * HABITAT_CELL;
         var score = flowerHabitatAt(x, z);
-        if (score < 0.55) continue;
+        if (score < RULE.score) continue;
         var tooClose = false;
         for (var i = 0; i < found.length; i++) {
-          if (Math.hypot(x - found[i].x, z - found[i].z) < 46) tooClose = true;
+          if (Math.hypot(x - found[i].x, z - found[i].z) < RULE.apart) tooClose = true;
         }
         if (tooClose) continue;
         found.push({
           key: key + ":" + found.length, x: x, z: z,
-          radius: 20 + r() * 12, score: score
+          radius: RULE.radius[0] + r() * (RULE.radius[1] - RULE.radius[0]), score: score
         });
       }
       habitatCache[key] = found;
@@ -181,7 +174,7 @@
       var idle = butterflies.filter(function (b) { return !b.home; });
       for (var i = 0; i < near.length && idle.length; i++) {
         var hab = near[i].hab;
-        var want = Math.min(5, 2 + Math.round(hab.score * 2));
+        var want = Math.min(RULE.each[1], RULE.each[0] + Math.round(hab.score * 2));
         while ((perHabitat[hab.key] || 0) < want && idle.length) {
           var b = idle.pop();
           b.home = hab;
@@ -207,7 +200,7 @@
         wingTexture(48, 82, 74, 36),   /* Yellow-white. */
         wingTexture(275, 58, 58, 262)  /* Violet. */
       ];
-      for (var i = 0; i < 30; i++) {
+      for (var i = 0; i < RULE.number; i++) {
         var g = models.file("animals/butterfly").clone(true);
         var wingMat = new THREE.MeshLambertMaterial({
           map: morphs[i % morphs.length], alphaTest: 0.45, side: THREE.DoubleSide

@@ -2,7 +2,7 @@
  * Insel Adventure - sea life presentation.
  *
  * Small fish schools, sideways-walking crabs, starfish and shells at
- * real-world size (see SeaLifeRules.SIZES in core.js: all clearly
+ * real-world size (see data/animals.js and finds.js: all clearly
  * smaller than a coconut gatherable). Fish and the static beach /
  * seabed finds are instanced; crabs are a small pooled set with
  * animated legs near the player. Animals live in habitats sampled
@@ -27,6 +27,9 @@
     var rnd = InselAdventure.SeededRandom.source(987654321);
     function range(a, b) { return a + rnd() * (b - a); }
 
+    var ANIMALS = InselAdventure.GameData.animals, FISH = ANIMALS.fish, CRABS = ANIMALS.crabs, SHORE = InselAdventure.GameData.finds.shore;
+    /** A random number out of [from, to] of the data. */
+    function within(pair) { return range(pair[0], pair[1]); }
     var root = new THREE.Group();
     scene.add(root);
     var nowHours = 0;
@@ -57,9 +60,7 @@
     var fishTints = [0xffffff, 0xbfe3e0, 0xf2d8a0, 0xa9c8e8, 0xf0b8a0, 0xcfe8b8];
     var schools = [];
     function schoolCounts() {
-      return quality === "low" ? { schools: 6, singles: 4, crabs: 7 }
-        : quality === "high" ? { schools: 12, singles: 8, crabs: 13 }
-        : { schools: 9, singles: 6, crabs: 10 };
+      return ANIMALS.aroundPlayer[quality] || ANIMALS.aroundPlayer.medium;
     }
     /** Random point in a ring, evenly spread; test(x, z) returns the result or nothing. */
     function pointNear(cx, cz, minR, maxR, tries, test) {
@@ -80,9 +81,9 @@
       /* Schools need water under the whole orbit, not just the centre:
          a centre in a lake with dry bank inside the orbit radius put
          fish over the shore. */
-      var spot = pointNear(cx, cz, 6, 78, 42, function (x, z) {
+      var spot = pointNear(cx, cz, FISH.away[0], FISH.away[1], 42, function (x, z) {
         var depth = waterDepthAt(x, z);
-        if (depth < (single ? 0.45 : 0.65) || depth > 11) return null;
+        if (depth < (single ? FISH.single : FISH.depth[0]) || depth > FISH.depth[1]) return null;
         if (!single) {
           for (var k = 0; k < 4; k++) {
             var a = k * Math.PI / 2;
@@ -92,14 +93,14 @@
         return { x: x, z: z, depth: depth };
       });
       if (!spot) return null;
-      var n = single ? 1 : 5 + Math.floor(rnd() * 5);
+      var n = single ? 1 : FISH.count[0] + Math.floor(rnd() * (FISH.count[1] - FISH.count[0] + 1));
       var fish = [];
       for (var i = 0; i < n; i++) {
         fish.push({
           angle: rnd() * Math.PI * 2,
           radius: single ? 0 : range(0.5, 2.6),
           yOff: range(-0.5, 0.25),
-          length: range(0.12, 0.30),
+          length: within(FISH.size),
           phase: rnd() * Math.PI * 2,
           tint: fishTints[Math.floor(rnd() * fishTints.length)],
           hiddenUntil: 0, x: spot.x, y: -1, z: spot.z, heading: 0
@@ -107,7 +108,7 @@
       }
       return {
         x: spot.x, z: spot.z, heading: rnd() * Math.PI * 2,
-        speed: range(0.32, 0.55), turnSeed: rnd() * 100,
+        speed: within(FISH.speed), turnSeed: rnd() * 100,
         fleeX: 0, fleeZ: 0, fleeUntil: 0, fish: fish, single: !!single
       };
     }
@@ -130,12 +131,12 @@
     function shorePointNear(cx, cz, minR, maxR) {
       return pointNear(cx, cz, minR, maxR, 46, function (x, z) {
         var h = groundH(x, z), coast = coastDist(x, z);
-        if (!(coast > 0.90 && coast < 1.05) && !inLake(x, z, 26)) return null;
-        return h > -1.6 && h < 1.9 && waterDepthAt(x, z) < 2.6 && slopeAt(x, z) < 0.75 ? { x: x, z: z } : null;
+        if (!(coast > CRABS.coast[0] && coast < CRABS.coast[1]) && !inLake(x, z, CRABS.lake)) return null;
+        return h > CRABS.height[0] && h < CRABS.height[1] && waterDepthAt(x, z) < CRABS.depth && slopeAt(x, z) < CRABS.slope ? { x: x, z: z } : null;
       });
     }
     function makeCrab(cx, cz) {
-      var spot = shorePointNear(cx, cz, 4, 66);
+      var spot = shorePointNear(cx, cz, CRABS.away[0], CRABS.away[1]);
       var group = crabModel.clone(true), clawL = group.getObjectByName("claw-left"), clawR = group.getObjectByName("claw-right");
       group.getObjectByName("body").castShadow = true;
       var legs = [];
@@ -145,7 +146,7 @@
           legs.push({ mesh: leg, side: side, index: i, baseYaw: leg.rotation.y });
         }
       });
-      var width = range(0.08, 0.16);
+      var width = within(CRABS.size);
       group.scale.setScalar(width);
       root.add(group);
       return {
@@ -177,7 +178,7 @@
     });
     var starTints = [0xe8762c, 0xd94f30, 0x9a5aa8, 0xe8a13a, 0xc24a6a];
     var shellTints = [0xf2e2cc, 0xe8c8b0, 0xd9a88a, 0xf0d8d8, 0xc8b8e0, 0xe8dcc0];
-    var CELL = 26;
+    var CELL = SHORE.square;
     var cellCache = {};
     var activeFinds = [];
     var findsDirty = true;
@@ -206,34 +207,31 @@
       var items = [];
       var centreX = (cx + 0.5) * CELL, centreZ = (cz + 0.5) * CELL;
       var cd = coastDist(centreX, centreZ);
-      var nearWater = (cd > 0.86 && cd < 1.10) || inLake(centreX, centreZ, 70);
+      var nearWater = (cd > SHORE.coast[0] && cd < SHORE.coast[1]) || inLake(centreX, centreZ, SHORE.lake);
       if (!nearWater) {
         var ri = riverInfo(centreX, centreZ);
-        nearWater = !!(ri && !ri.dry && ri.dist < 70);
+        nearWater = !!(ri && !ri.dry && ri.dist < SHORE.river);
       }
       if (nearWater) {
         var seed = (cx * 73856093) ^ (cz * 19349663) ^ 0x51ab;
         var lrnd = InselAdventure.SeededRandom.source(seed);
-        for (var i = 0; i < 16 && items.length < 6; i++) {
+        for (var i = 0; i < 16 && items.length < SHORE.most; i++) {
           var x = cx * CELL + lrnd() * CELL;
           var z = cz * CELL + lrnd() * CELL;
           var habitat = classifyFind(x, z);
           if (!habitat) continue;
-          var accept = habitat === "beach" ? 0.62 : habitat === "shallow" ? 0.5 : 0.42;
-          if (lrnd() > accept) continue;
-          var roll = lrnd();
-          var type = habitat === "beach"
-            ? (roll < 0.62 ? "shell" : "starfish")
-            : habitat === "rocky"
-              ? (roll < 0.55 ? "starfish" : "shell")
-              : (roll < 0.48 ? "starfish" : "shell");
+          var place = SHORE.places[habitat];
+          if (lrnd() > place.chance) continue;
+          /* On the beach the low numbers are the shells. */
+          var roll = lrnd(), type = (habitat === "beach" ? roll >= 1 - place.starfish : roll < place.starfish) ? "starfish" : "shell";
+          var size = SHORE.size[type];
           items.push({
             id: "c" + cx + "," + cz + "," + i,
             type: type,
             variant: lrnd() < 0.5 ? "spiral" : "bivalve",
             x: x, z: z, y: groundH(x, z),
             rot: lrnd() * Math.PI * 2,
-            size: type === "starfish" ? 0.08 + lrnd() * 0.07 : 0.03 + lrnd() * 0.06,
+            size: size[0] + lrnd() * (size[1] - size[0]),
             tint: type === "starfish"
               ? starTints[Math.floor(lrnd() * starTints.length)]
               : shellTints[Math.floor(lrnd() * shellTints.length)],
@@ -248,12 +246,7 @@
        already shows shells, a starfish and shallow-water life. */
     var spawnFinds = [];
     (function seedSpawnFinds() {
-      var wanted = [
-        { type: "shell", habitat: "beach" }, { type: "shell", habitat: "beach" },
-        { type: "starfish", habitat: "beach" }, { type: "shell", habitat: "beach" },
-        { type: "starfish", habitat: "shallow" }, { type: "shell", habitat: "shallow" },
-        { type: "starfish", habitat: "shallow" }
-      ];
+      var wanted = SHORE.start.map(function (o) { return { type: o[0], habitat: o[1] }; });
       var placed = [];
       wanted.forEach(function (want, idx) {
         for (var i = 0; i < 260; i++) {

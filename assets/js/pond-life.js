@@ -20,17 +20,22 @@
   if (typeof require === "function" && !InselAdventure.SeededRandom) require("./core.js");
   var MathUtils = InselAdventure.MathUtils, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
-  var CELL = 24;            // metres; at most one colony of lilies per cell
-  var BACK_HOURS = 24;      // a caught frog is replaced after a day
-  var FRESH = 0.35;         // below this height river water is brackish
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.animals)) require("./data/animals.js");
+  var RULE = InselAdventure.GameData.animals.ponds;
+  /** 0 at the first end of a pair in the data, 1 at the second. */
+  function full(pair, value) { return pair[0] < pair[1] ? smooth(pair[0], pair[1], value) : 1 - smooth(pair[1], pair[0], value); }
+  function countOf(range, roll) { return range[0] + Math.floor(roll * (range[1] - range[0] + 1)); }
+
+  var CELL = RULE.square;            // metres; at most one colony of lilies per cell
+  var BACK_HOURS = RULE.backHours;      // a caught frog is replaced after a day
+  var FRESH = RULE.fresh;         // below this height river water is brackish
   var CATCH_REACH = 2.6, HOOP = 0.8;
 
   /* ---------- Where they live ---------- */
   /** How much a spot suits water lilies, 0..1. */
   function lilySite(site) {
     if (!(site.level > FRESH) || site.blocked) return 0;
-    return smooth(0.25, 0.45, site.depth) * (1 - smooth(1.5, 2.2, site.depth)) *
-      (1 - smooth(0.008, 0.022, site.flow)) * (1 - smooth(4, 9, site.shore));
+    return full(RULE.shallow, site.depth) * full(RULE.deep, site.depth) * full(RULE.flow, site.flow) * full(RULE.bank, site.shore);
   }
   /** Distance to the nearest bank, up to 9 m. */
   function shoreAt(world, x, z) {
@@ -56,16 +61,16 @@
       if (world.levelAt(x, z) > FRESH && want * 0.8 < lilySite(siteAt(world, x, z))) found = { x: x, z: z, level: world.levelAt(x, z), pads: [] };
     }
     if (!found) return null;
-    var most = 10 + Math.floor(r() * 26), spread = 1.3 + most * 0.075, pink = r() < 0.3;
+    var most = countOf(RULE.leaves, r()), spread = 1.3 + most * 0.075, pink = r() < RULE.pink;
     for (i = 0; i < most * 4 && found.pads.length < most; i++) {
-      var a = r() * Math.PI * 2, d = Math.sqrt(r()) * spread, size = mix(0.15, 0.34, r()) * mix(1, 0.75, d / spread);
+      var a = r() * Math.PI * 2, d = Math.sqrt(r()) * spread, size = mix(RULE.leaf[0], RULE.leaf[1], r()) * mix(1, 0.75, d / spread);
       var px = found.x + Math.cos(a) * d * 1.25, pz = found.z + Math.sin(a) * d, turn = r() * 6.283, bloom = r();
       if (found.pads.some(function (p) { return Math.hypot(p.x - px, p.z - pz) < (p.r + size) * 0.92; })) continue;
       var level = world.levelAt(px, pz);
       /* The whole leaf has to float, and on the same water. */
       if (Math.abs(level - found.level) > 0.06 || world.depthAt(px, pz) < 0.22 || world.blocked && world.blocked(px, pz)) continue;
       if (![0, 1, 2, 3].every(function (k) { return world.depthAt(px + Math.cos(k * 1.571) * size, pz + Math.sin(k * 1.571) * size) > 0.05; })) continue;
-      found.pads.push({ x: px, z: pz, r: size, y: level, turn: turn, flower: bloom < 0.24 && size > 0.2 ? (pink ? 2 : 1) : 0 });
+      found.pads.push({ x: px, z: pz, r: size, y: level, turn: turn, flower: bloom < RULE.flowers && size > 0.2 ? (pink ? 2 : 1) : 0 });
     }
     return found.pads.length > 3 ? found : null;
   }
@@ -80,10 +85,10 @@
       spots.push({ x: x, z: z, pad: null });
     }
     if (!spots.length) return out;
-    var many = 1 + Math.floor(r() * 3);
+    var many = countOf(RULE.frogs, r());
     for (i = 0; i < many; i++) {
       var at = spots[Math.floor(r() * spots.length)];
-      out.push({ id: cx + "," + cz + "," + i, x: at.x, z: at.z, spot: at, refuge: { x: home.x, z: home.z }, spots: spots, size: mix(0.85, 1.15, r()), tone: r() });
+      out.push({ id: cx + "," + cz + "," + i, x: at.x, z: at.z, spot: at, refuge: { x: home.x, z: home.z }, spots: spots, size: mix(RULE.frog[0], RULE.frog[1], r()), tone: r() });
     }
     return out;
   }

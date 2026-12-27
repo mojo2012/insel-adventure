@@ -14,22 +14,8 @@
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp;
   var TAU = Math.PI * 2;
 
-  /* Speeds in m/s, distances in metres; herd: smallest and largest group. */
-  var LAND = {
-    deer: { walk: 1.1, run: 8.4, notice: 24, flee: 13, roam: 28, herd: [2, 5], turn: 2.6, radius: 0.45, slope: 0.75 },
-    boar: { walk: 0.9, run: 6.4, notice: 13, flee: 7, roam: 22, herd: [1, 4], turn: 2.4, radius: 0.45, slope: 0.7 },
-    monkey: { walk: 1.0, run: 5.0, notice: 11, flee: 5, roam: 14, herd: [3, 6], turn: 4.5, radius: 0.25, slope: 0.9 },
-    iguana: { walk: 0.35, run: 3.0, notice: 6, flee: 2.6, roam: 6, herd: [1, 3], turn: 3.5, radius: 0.25, slope: 0.9 },
-    /* Wild horses: meadow herds near a river. Very shy - they watch from
-       far off and gallop away long before anyone reaches them. They walk
-       (or trot, when it is far) to the bank to drink. */
-    horse: { walk: 1.6, trot: 3.9, run: 11.5, notice: 40, flee: 25, roam: 27, herd: [3, 7], turn: 2.1, radius: 0.55, slope: 0.55, fleeTime: 4.5, drinks: true }
-  };
-  var SEA = {
-    shark: { speed: 1.5, fast: 2.6, turn: 0.75, min: 3.2, far: 42, orbit: 9.5, keep: 4.5, level: 0.55, herd: [1, 3] },
-    manta: { speed: 1.2, fast: 2.0, turn: 0.5, min: 3.6, far: 45, orbit: 0, keep: 5, level: 0.35, herd: [1, 2] },
-    turtle: { speed: 0.6, fast: 1.3, turn: 0.9, min: 2.0, far: 25, orbit: 0, keep: 3, level: 0.45, herd: [1, 2] }
-  };
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.animals)) require("./data/animals.js");
+  var ANIMALS = InselAdventure.GameData.animals, LAND = ANIMALS.land, SEA = ANIMALS.sea;
 
   function wrap(a) { return MathUtils.turn(0, a); }
 
@@ -174,14 +160,22 @@
     }
   }
 
+  function between(value, range) { return value > range[0] && value < range[1]; }
+  /** Which sea animal lives where it is so deep; roll 0..1. */
+  function seaInhabitant(depth, roll) {
+    var found = ANIMALS.inSea.kinds.find(function (k) { return roll < k.upTo && !(depth <= k.depth); });
+    return found ? found.kind : null;
+  }
   /** Which land animal lives at a spot; roll 0..1 decides among the suitable. */
   function inhabitant(spot, roll) {
-    if (spot.height < 1.2 || spot.slope > 0.5 || spot.water) return null;
-    var /** @type {[string, number][]} */ list = [];
-    if (spot.shore < 45 && spot.height < 9) list.push(["iguana", 0.30], ["monkey", 0.10]);
-    if (spot.height > 3 && spot.height < 75 && spot.forest > 0.3) list.push(["boar", 0.26], ["monkey", 0.20]);
-    if (spot.height > 4 && spot.height < 150 && spot.forest > 0.08) list.push(["deer", 0.38]);
-    for (var i = 0; i < list.length; i++) { if (roll < list[i][1]) return list[i][0]; roll -= list[i][1]; }
+    var place = ANIMALS.onLand;
+    if (spot.height < place.height || spot.slope > place.slope || spot.water) return null;
+    for (var i = 0; i < place.kinds.length; i++) {
+      var k = place.kinds[i];
+      if (!between(spot.height, k.height) || k.shore && spot.shore >= k.shore || k.forest && !(spot.forest > k.forest)) continue;
+      if (roll < k.chance) return k.kind;
+      roll -= k.chance;
+    }
     return null;
   }
 
@@ -191,11 +185,11 @@
    * spot.river is the distance to the bank in metres, spot.moisture -1..1.
    */
   function horseMeadow(spot) {
-    return !spot.water && spot.height > 2.5 && spot.height < 65 && spot.slope < 0.30 &&
-      spot.forest < 0.24 && spot.shore > 28 && spot.river != null && spot.river > 10 && spot.river < 90 &&
-      (spot.moisture == null || spot.moisture > -0.45);
+    var m = ANIMALS.horses.meadow;
+    return !spot.water && between(spot.height, m.height) && spot.slope < m.slope && spot.forest < m.forest && spot.shore > m.shore &&
+      spot.river != null && between(spot.river, m.river) && (spot.moisture == null || spot.moisture > m.moist);
   }
 
-  InselAdventure.WildlifeRules = { LAND: LAND, SEA: SEA, LandAnimal: LandAnimal, SeaAnimal: SeaAnimal, inhabitant: inhabitant, horseMeadow: horseMeadow };
+  InselAdventure.WildlifeRules = { LAND: LAND, SEA: SEA, LandAnimal: LandAnimal, SeaAnimal: SeaAnimal, inhabitant: inhabitant, seaInhabitant: seaInhabitant, horseMeadow: horseMeadow };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.WildlifeRules;
 })(typeof window !== "undefined" ? window : globalThis);

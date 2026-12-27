@@ -69,6 +69,20 @@
       ]
     },
 
+    /* Shells and starfish, looked for in every square near the water. chance: at a fitting spot; starfish: share of them,
+       the rest are shells; coast: 1 is the shore line, less is inland; lake: metres around one. */
+    shore: {
+      square: 26, most: 6, coast: [0.86, 1.10], lake: 70, river: 70,
+      places: {
+        shallow: { chance: 0.50, starfish: 0.48 },
+        rocky: { chance: 0.42, starfish: 0.55 },
+        beach: { chance: 0.62, starfish: 0.38 }
+      },
+      size: { starfish: [0.08, 0.15], shell: [0.03, 0.09] },
+      /* On the starting beach, so that the first walk along the shore already finds some. */
+      start: [["shell", "beach"], ["shell", "beach"], ["starfish", "beach"], ["shell", "beach"], ["starfish", "shallow"], ["shell", "shallow"], ["starfish", "shallow"]]
+    },
+
     /* Fallen trunks. most: below so many in a square of the forest; apart: metres; forest: how dense it must be; palms:
        share of those tried under palms, which fall more rarely; steep: most rise per metre. */
     deadwood: {

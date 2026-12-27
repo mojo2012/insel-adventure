@@ -116,7 +116,7 @@ test("a herd spawns on a meadow even when the animal cap is full", () => {
   assert.ok(horses.length >= 3, "a herd is there: " + horses.length);
   assert.ok(horses.every((a) => Math.hypot(a.brain.x - 400, a.brain.z - 1200) < 200));
   const source = read("assets/js/wildlife.js");
-  assert.match(source, /random\(\) < 0\.85/, "most meadow cells are tried");
+  assert.ok(IA.GameData.animals.horses.chance >= 0.8, "most meadow cells are tried");
   assert.match(source, /for \(var q = 0; q < 8; q\+\+\)/, "several tries per cell");
   assert.match(source, /count >= most && wanted\[i\]\[1\] !== "horse"/, "the cap never keeps horses away");
 });
