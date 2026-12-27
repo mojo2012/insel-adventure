@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Das Dach des Feuertempels trägt",
+      text: "Wer vom Hang hinter dem Steingesicht auf den Feuertempel ging, fiel durchs Mauerwerk. Jetzt steht man auf jeder Steinlage, die man sieht, und die Kronensteine sind fest.",
+      en: { title: "The roof of the temple of fire holds",
+        text: "Coming down the hill behind the stone face onto the temple of fire, one fell through its masonry. Now every course of stones one sees can be stood on, and the stones of the crown are solid." } },
     { tag: "Behoben", title: "Die Bandsäge sägt auch liegende Stämme",
       text: "Mit der Bandsäge in der Hand hieß es vor einem liegenden Stamm bisher, man solle die Säge nehmen. Jetzt zerlegt sie ihn selbst, und zwar mit dem meisten Holz. Wer nur eine Sichel oder eine Spitzhacke hat, bekommt sie jetzt auch angeboten, wo sie hilft.",
       en: { title: "The band saw cuts fallen trunks, too",

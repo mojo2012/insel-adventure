@@ -218,6 +218,29 @@ test("the sun temple is a filled pyramid, not a hollow shell", async () => {
   }
 });
 
+test("the stone face before the halls of fire carries whoever comes down the hill onto it", async () => {
+  const p = terrain.places.find("firesite")[0], root = (await scenes()).firesite, scene = read(THREE, root, materials(), await store()), boxes = new SolidBoxes();
+  const ground = (/** @type {number} */ x, /** @type {number} */ z) => terrain.groundHeightAt(p.x + x * p.uz + z * p.ux, p.z - x * p.ux + z * p.uz) - p.h;
+  for (const b of scene.solids) boxes.add({ ...b });
+  scene.group.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  let seen = 0;
+  for (let x = -8.6; x < 9; x += 1.3) for (let z = -8.4; z < 0; z += 0.7) {
+    ray.set(new THREE.Vector3(x, 40, z), new THREE.Vector3(0, -1, 0));
+    const top = ray.intersectObject(scene.group, true)[0]?.point.y ?? -Infinity;
+    if (top < ground(x, z) + 0.5) continue;
+    seen++;
+    /* Nobody sinks in, floats above it or falls through. */
+    assert.ok(Math.abs((boxes.floorAt(x, z, top + 0.3) ?? -99) - top) < 0.3, "roof at " + [x, z] + " is at " + top + ", one stands at " + boxes.floorAt(x, z, top + 0.3));
+  }
+  assert.ok(seen > 60, "only " + seen + " places on the roof");
+  /* The door below it stays open. */
+  for (let z = 6; z > -6; z -= 0.25) {
+    const free = boxes.resolve(0, z, 0, 0.42, 1.8);
+    assert.ok(Math.hypot(free.x, free.z - z) < 0.01, "the door is shut at " + z);
+  }
+});
+
 test("things on the ground follow it where a file is used in several places, parts are kept apart", () => {
   const root = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), stand = new THREE.Group(), stone = new THREE.Mesh(box, new THREE.MeshStandardMaterial());
   const fixed = new THREE.Mesh(box, stone.material), solid = new THREE.Mesh(box, stone.material), basket = new THREE.Group(), sign = new THREE.Object3D();
