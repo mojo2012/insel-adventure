@@ -137,7 +137,9 @@ test("plants on a ledge stand on the stone one sees, most of them with room arou
 /** One crag of the given blocks [x0, x1, y0, y1, z0, z1] at the origin. */
 function rockOf(...blocks) {
   const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }], shapes);
-  field.shapes = [{ reach: 20, solids: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })) }];
+  const drawn = blocks.map(([x0, x1, y0, y1, z0, z1]) => [
+    [x0, y1, z0, x0, y1, z1, x1, y1, z1], [x0, y1, z0, x1, y1, z1, x1, y1, z0], [x0, y0, z0, x1, y0, z1, x0, y0, z1], [x0, y0, z0, x1, y0, z0, x1, y0, z1]].flat());
+  field.shapes = [{ reach: 20, solids: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })), surfaces: drawn, bounds: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })) }];
   return field;
 }
 test("rock holds a body up but never throws it back", () => {
@@ -183,4 +185,47 @@ test("one stands on the stone one sees, not on the corner of its box", () => {
   }
   assert.ok(standing > 0, "the top still carries");
   assert.ok(broken > 0, "turned and broken corners carry nobody");
+});
+
+/**
+ * Heights from where to where the drawn stone of a shape is solid above (x, z).
+ * @param {any} shape @param {number} x @param {number} z @returns {{ low: number, high: number }[]}
+ */
+function solidAt(shape, x, z) {
+  return shape.surfaces.map((/** @type {any} */ s) => {
+    const /** @type {number[]} */ hits = [];
+    for (let i = 0; i < s.length; i += 9) {
+      const [ax, , az, bx, , bz, cx, , cz] = s.slice(i, i + 9), area = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(area) < 1e-6) continue;
+      const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
+      if (u >= 0 && v >= 0 && u + v <= 1) hits.push(u * s[i + 1] + v * s[i + 4] + (1 - u - v) * s[i + 7]);
+    }
+    return hits.length > 1 ? { low: Math.min(...hits), high: Math.max(...hits) } : null;
+  }).filter(Boolean);
+}
+test("nobody sinks into the stone, not where it reaches past its box and not at a steep edge", () => {
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 3 }], shapes), shape = /** @type {any} */ (field.shapes[3]);
+  let stood = 0;
+  for (let x = -9; x <= 9; x += 0.7) for (let z = -14; z <= 4; z += 0.7) {
+    const tops = solidAt(shape, x, z).map((span) => span.high);
+    if (!tops.length) continue;
+    const top = Math.max(...tops);
+    assert.ok(Math.abs(Number(field.floorAt(x, z, top)) - top) < 1e-6, "sinks at " + x + "/" + z);
+    stood++;
+  }
+  assert.ok(stood > 200, stood + " places");
+});
+test("the sight ends at the stone one sees and is free beside it", () => {
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }], shapes), shape = /** @type {any} */ (field.shapes[0]);
+  let through = 0, stopped = 0;
+  for (const b of shape.solids) for (let x = b.x0 + 0.1; x < b.x1; x += 0.25) {
+    const y = (b.y0 + b.y1) / 2, free = field.sight(x, y, b.z1 + 3, 0, 0, -1, 6);
+    if (free >= 6) { through++; continue; }
+    stopped++;
+    /* Up to there the ray is in the open. */
+    for (let s = 0; s < free; s += 0.3) assert.ok(!solidAt(shape, x, b.z1 + 3 - s).some((span) => span.low < y - 0.01 && span.high > y + 0.01) || s === 0, "in the stone at " + s + " of " + free);
+  }
+  assert.ok(stopped > 100 && through < stopped, stopped + " stopped, " + through + " through");
+  const top = Number(field.topAt(0, -6));
+  assert.equal(field.sight(0, top + 1.55, -6, 0, 1, 0, 20), 20, "nothing above the top");
 });

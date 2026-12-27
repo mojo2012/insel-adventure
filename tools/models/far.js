@@ -212,7 +212,8 @@ function withSkin(file, how) {
     if (half.every((/** @type {number} */ v) => v === 1)) {
       const { min, max } = json.accessors[json.meshes[node.mesh].primitives[0].attributes.POSITION];
       half = [0, 1, 2].map((k) => (max[k] - min[k]) / 2);
-      middle = turned(turn, [0, 1, 2].map((k) => (max[k] + min[k]) / 2)).map((/** @type {number} */ v, /** @type {number} */ k) => v + at[k]);
+      const [x, y, z] = turned(turn, [(max[0] + min[0]) / 2, (max[1] + min[1]) / 2, (max[2] + min[2]) / 2]);
+      middle = [x + at[0], y + at[1], z + at[2]];
     }
     const [x, y, z] = middle, [hx, hy, hz] = half;
     return { x, y, z, hx, hy, hz, dip: Math.atan2(along[1], along[0]), turn: Math.atan2(-along[2], Math.hypot(along[0], along[1])) };

@@ -352,8 +352,9 @@
     cvs.addEventListener("wheel", function (e) {
       setInputMode("mouseWheel");
       if (!e.deltaY) return;
-      /* All the way in one looks through the eyes of the figure. */
-      if (game.ownEyes.wanted) { if (e.deltaY > 0) game.ownEyes.toggle(); return; }
+      /* All the way in one looks through the eyes of the figure; scrolling out
+         leaves them again, also where a tight place chose them itself. */
+      if (game.ownEyes.wanted || game.ownEyes.on) { if (e.deltaY > 0) game.ownEyes.toggle(); return; }
       if (e.deltaY < 0 && game.camDist <= InselAdventure.CameraDistance.NEAREST) { game.ownEyes.want(true); return; }
       game.camDist = InselAdventure.CameraDistance.zoom(game.camDist, Math.sign(e.deltaY));
     }, { passive: true });
