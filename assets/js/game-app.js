@@ -272,8 +272,8 @@ var instancing = IA.Instancing.create(THREE, {
   get forest() { return forest; }, get fading() { return fading; }
 });
 var forest = IA.ForestStreaming.create(THREE, {
-  limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, config, terrain, D, H, scene, phone, get softwareRenderer() { return softwareRenderer; }, TREE_LOD: instancing.TREE_LOD,
-  lodNeeded: instancing.lodNeeded, get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, qDir: instancing.qDir,
+  limbWidth: shapes.limbWidth, moundAt: shapes.moundAt, config, terrain, D, H, scene, phone, get softwareRenderer() { return softwareRenderer; }, TREE_LOD: instancing.TREE_LOD, LARGEST: instancing.LARGEST,
+  lodNeeded: instancing.lodNeeded, largeness: instancing.largeness, get PARTS() { return instancing.PARTS; }, qEuler: instancing.qEuler, qDir: instancing.qDir,
   setTint: instancing.setTint, tinted: instancing.tinted, treeFormAt: instancing.treeFormAt, rockWithin: instancing.rockWithin,
   get planting() { return planting; }, get fading() { return fading; }, get riverside() { return riverside; }, get cliffs() { return cliffs; },
   get oldPaths() { return oldPaths; }, get felling() { return felling; }, get lava() { return sights && sights.lava; }
@@ -299,7 +299,7 @@ var stones = IA.StonePlanting.create(THREE, {
   get seaRocks() { return seaRocks; }, get vineRocks() { return vineRocks; }, get rockArches() { return rockArches; }
 });
 var fading = IA.TreeFading.create(THREE, {
-  clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD: instancing.TREE_LOD, get PARTS() { return instancing.PARTS; },
+  clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD: instancing.TREE_LOD, LARGEST: instancing.LARGEST, get PARTS() { return instancing.PARTS; },
   sharedGeometry: instancing.sharedGeometry, forestStreamer: forest.forestStreamer, treeGrid: planting.treeGrid, scene, get S() { return S; },
   get climbing() { return climbing; }
 });

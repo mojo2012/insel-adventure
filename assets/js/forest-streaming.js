@@ -10,7 +10,7 @@
 
   function create(THREE, game) {
     var {
-      config, terrain, D, H, scene, phone, TREE_LOD, lodNeeded, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
+      config, terrain, D, H, scene, phone, TREE_LOD, LARGEST, lodNeeded, largeness, qEuler, qDir, setTint, tinted, treeFormAt, rockWithin
     } = game;
 
 
@@ -348,7 +348,7 @@
         return { min: Math.hypot(Math.max(0, dx - half), Math.max(0, dz - half)), max: Math.hypot(dx + half, dz + half) };
       }
       onlyFar(chunk) {
-        return this.chunkRange(chunk).min > TREE_LOD.far.value.y + this.lodMargin;
+        return this.chunkRange(chunk).min > TREE_LOD.far.value.y * LARGEST + this.lodMargin;
       }
       /**
        * One InstancedMesh per tree part and level of detail, holding the trees
@@ -368,7 +368,8 @@
           [{ role: "near", geo: def.geo, material: def.material }].concat(def.lods).forEach(function (lod) {
             var picked = [];
             data.entries.forEach(function (entry, i) {
-              if ((!entry.felled || InselAdventure.TreeSpecies.FOOT_PARTS[part]) && lodNeeded(lod.role, entry.camDist - margin, entry.camDist + margin)) picked.push(i);
+              var large = largeness(data.matrix, i, def.wide);
+              if ((!entry.felled || InselAdventure.TreeSpecies.FOOT_PARTS[part]) && lodNeeded(lod.role, (entry.camDist - margin) / large, (entry.camDist + margin) / large)) picked.push(i);
             });
             if (!picked.length) return;
             picked.sort(function (a, b) { return data.entries[a].camDist - data.entries[b].camDist; });   // near ones hide far ones

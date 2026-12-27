@@ -20,12 +20,12 @@
        only chunks near the camera are rendered. The much denser background
        forest is streamed separately by ForestStreamer below. */
     var CHUNK = 288, CRAG_NEAR = 80;
-    /* Distances from the camera where trees blend from one level of detail to
-       the next: full -> simpler (near), simpler -> flat stand-in (far). Every
-       tree blends on its own in the shader, so nothing switches visibly. */
+    /* Distances from the camera over which trees become simpler. near: the leaves
+       of a crown follow the shape key of its file, see crown-levels.js, and
+       trunks blend into plainer ones; far: they blend into a flat stand-in. */
     var TREE_LOD_RANGES = {
-      high: { near: [35, 52], far: [88, 125] }, medium: { near: [28, 44], far: [68, 94] },
-      low: { near: [20, 32], far: [48, 66] }, software: { near: [18, 26], far: [30, 38] }
+      high: { near: [22, 64], far: [96, 150] }, medium: { near: [18, 50], far: [72, 108] },
+      low: { near: [13, 36], far: [48, 72] }, software: { near: [10, 26], far: [30, 40] }
     };
     var TREE_LOD = { near: { value: new THREE.Vector2() }, far: { value: new THREE.Vector2() } };
     function setTreeLod(quality) {
@@ -34,11 +34,18 @@
       TREE_LOD.far.value.fromArray(range.far);
     }
     setTreeLod(atmosphere.quality);
+    /* Large trees fill the picture for longer: a part so many times wider than the
+       "wide" of its kind (see PARTS) blends that much further away. */
+    var LARGEST = 1.5;
+    /** That factor for an instance, from its matrix in an array. The shaders and webgpu-culling.js do the same. */
+    function largeness(/** @type {ArrayLike<number>} */ matrices, /** @type {number} */ i, /** @type {number | undefined} */ wide) {
+      return wide ? clamp(Math.hypot(matrices[i * 16] || 0, matrices[i * 16 + 1] || 0, matrices[i * 16 + 2] || 0) / wide, 1, LARGEST) : 1;
+    }
     /** Is a level of detail needed anywhere between two distances? */
     function lodNeeded(role, minDist, maxDist) {
       var near = TREE_LOD.near.value, far = TREE_LOD.far.value;
       if (role === "near") return minDist < near.y;
-      if (role === "mid") return maxDist > near.x && minDist < far.y;
+      if (role === "mid") return maxDist > near.y && minDist < far.y;
       return maxDist > (role === "far" ? far.x : near.x);
     }
     /* Photographed leaves and blossoms of the undergrowth and the reeds. */
@@ -83,28 +90,29 @@
       /* lods: simpler twins of tree parts that every tree blends into with
          distance (see TREE_LOD). far: twin for whole distant chunks. */
       PARTS = {
-        trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
-        pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: pineFarMat }] },
-        palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial() }] },
-        birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
+        trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
+        pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: pineFarMat }] },
+        palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial(true) }] },
+        birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, wide: 1.6, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
         birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
-        canopyBirch:{ geo: treeGeo.canopyBirch, material: nature.birchLeafMaterial(), cast: true, lods: [
+        canopyBirch:{ geo: treeGeo.canopyBirch, material: nature.birchLeafMaterial(), cast: true, wide: 3, lods: [
           { role: "mid", geo: treeGeo.canopyBirchMid, material: nature.birchLeafMaterial() }, { role: "far", geo: treeGeo.canopyBirchFar, material: nature.farMaterial("canopyBirchFar") }] },
-        canopyWillow:{ geo: treeGeo.canopyWillow, material: nature.willowLeafMaterial(), cast: true, lods: [
+        canopyWillow:{ geo: treeGeo.canopyWillow, material: nature.willowLeafMaterial(), cast: true, wide: 4.5, lods: [
           { role: "mid", geo: treeGeo.canopyWillowMid, material: nature.willowLeafMaterial() }, { role: "far", geo: treeGeo.canopyWillowFar, material: nature.farMaterial("canopyWillowFar") }] },
         branch:   { geo: treeGeo.branch, material: limbMaterial(nature.bark, 3), cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.bark) }] },
         treeSoil: { geo: treeGeo.mound, material: InselAdventure.PitModel.soil(THREE), receive: true, lods: [] },
         treeRoots: { geo: treeGeo.roots, material: limbMaterial(nature.bark, 3), cast: true, receive: true, lods: [] },
         pineBranch:{ geo: treeGeo.branch, material: limbMaterial(nature.pineBark, 4), cast: true, lods: [{ role: "rest", geo: treeGeo.branchFar, material: limbMaterial(nature.pineBark) }] },
-        frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
+        frond:    { geo: treeGeo.frond, material: nature.frondMaterial(), cast: true, lods: [
+          { role: "mid", geo: treeGeo.frondMid, material: nature.frondMaterial() }, { role: "far", geo: treeGeo.frondFar, material: nature.frondMaterial(true) }] },
         palmHeart:{ geo: treeGeo.palmHeart, material: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), cast: true },
-        canopy:   { geo: treeGeo.canopy, material: nature.leafMaterial(), cast: true, lods: [
+        canopy:   { geo: treeGeo.canopy, material: nature.leafMaterial(), cast: true, wide: 4.5, lods: [
           { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
-        canopyBig:{ geo: treeGeo.canopyBig, material: nature.leafMaterial(), cast: true, lods: [{ role: "rest", geo: treeGeo.canopy, material: nature.leafMaterial() }] },
-        pine:     { geo: treeGeo.pine, material: nature.leafMaterial(), cast: true, lods: [
+        canopyBig:{ geo: treeGeo.canopyBig, material: nature.leafMaterial(), cast: true, wide: 4.5, lods: [{ role: "rest", geo: treeGeo.canopyBigMid, material: nature.leafMaterial() }] },
+        pine:     { geo: treeGeo.pine, material: nature.leafMaterial(), cast: true, wide: 4.5, lods: [
           { role: "mid", geo: treeGeo.pineMid, material: nature.leafMaterial() }, { role: "far", geo: treeGeo.pineFar, material: nature.farMaterial("pineFar") }] },
-        shrub:    { geo: treeGeo.shrub, material: nature.leafMaterial(), lods: [
-          { role: "mid", geo: treeGeo.canopyMid, material: crownMidMat }, { role: "far", geo: treeGeo.canopyFar, material: crownFarMat }] },
+        shrub:    { geo: treeGeo.shrub, material: nature.leafMaterial(), wide: 4.5, lods: [
+          { role: "mid", geo: treeGeo.shrubMid, material: crownMidMat }, { role: "far", geo: treeGeo.shrubFar, material: nature.farMaterial("shrubFar") }] },
         rock:     { geo: nature.geo.rock, material: rockMat, cast: true, receive: true, far: { geo: nature.geo.rockFar, material: rockMat } },
         coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
         berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
@@ -215,10 +223,11 @@
       }
       /** Chooses again what a view draws; picked instances are copied to the front. */
       pickView(view, cx, cz) {
-        var from = view.userData.source.instanceMatrix.array, role = view.userData.role, reach = view.userData.reach, margin = 14, members = view.userData.members, count = 0, same = !view.userData.stale;
+        var from = view.userData.source.instanceMatrix.array, role = view.userData.role, wide = view.userData.wide, reach = view.userData.reach, margin = 14, members = view.userData.members, count = 0, same = !view.userData.stale;
         for (var i = 0, n = view.userData.source.count; i < n; i++) {
           var d = Math.hypot(from[i * 16 + 12] - cx, from[i * 16 + 14] - cz);
-          if (!(role ? lodNeeded(role, d - margin, d + margin) : reach > 0 ? d < reach : d >= -reach)) continue;
+          var large = role ? largeness(from, i, wide) : 1;
+          if (!(role ? lodNeeded(role, (d - margin) / large, (d + margin) / large) : reach > 0 ? d < reach : d >= -reach)) continue;
           if (members[count] !== i) { members[count] = i; same = false; }
           count++;
         }
@@ -359,7 +368,7 @@
             chunk.meshes.push(mesh);
           } else if (def.lods || reach) {
             var view = self.addView(chunk, mesh, def.geo, def.material, mesh.castShadow);
-            if (def.lods) view.userData.role = "near"; else view.userData.reach = reach;
+            if (def.lods) { view.userData.role = "near"; view.userData.wide = def.wide; } else view.userData.reach = reach;
           } else {
             self.scene.add(mesh);
             chunk.meshes.push(mesh);
@@ -367,7 +376,7 @@
           /* Simpler twins share the matrices, colours and fading. */
           (def.lods || []).forEach(function (lod) {
             if (lod.role === "mid") {
-              self.addView(chunk, mesh, lod.geo, lod.material, mesh.castShadow).userData.role = "mid";
+              Object.assign(self.addView(chunk, mesh, lod.geo, lod.material, mesh.castShadow).userData, { role: "mid", wide: def.wide });
               return;
             }
             var twin = new THREE.InstancedMesh(sharedGeometry(lod.geo), lod.material, 1);
@@ -393,7 +402,7 @@
         for (var i = 0; i < this.chunkList.length; i++) {
           var chunk = this.chunkList[i];
           var dx = chunk.cx - cx, dz = chunk.cz - cz;
-          var d2 = dx * dx + dz * dz, near = d2 < Math.pow(CHUNK * 0.71 + 150, 2);
+          var d2 = dx * dx + dz * dz, near = d2 < Math.pow(CHUNK * 0.71 + Math.max(150, TREE_LOD.far.value.y * LARGEST + 14), 2);
           for (var v = 0; v < chunk.views.length; v++) {
             if (near) this.pickView(chunk.views[v], cx, cz); else chunk.views[v].visible = false;
           }
@@ -548,7 +557,7 @@
     }
 
     return {
-      TREE_LOD, setTreeLod, lodNeeded, leafSheet, sheetMaterial, get PARTS() { return PARTS; }, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
+      TREE_LOD, LARGEST, setTreeLod, lodNeeded, largeness, leafSheet, sheetMaterial, get PARTS() { return PARTS; }, _up, qEuler, qDir, sharedGeometry, setTint, tinted,
       treeFormAt, isBirch, RIPE_NUT, GREEN_NUT, instanceBatcher, _dummy, _tmpColor, hammerRocks, hammerRockGrid, updateHammerRock, addInstance,
       writeEntry, finalizeInstances, updateChunkVisibility, collisionGrid, addCollider, stepStones, stoneTop, rockWithin
     };

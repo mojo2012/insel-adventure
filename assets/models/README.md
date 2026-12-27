@@ -35,8 +35,13 @@ front looks towards -y.
 The game plants a crown on a trunk, sets limbs and gives each its own size and colour, so
 the files hold one of each: trunk and limb from y = 0 to 1, crown and rock around the
 origin with a radius of about 1. Leaves are cards whose texture coordinates point into
-the pictures the game paints; keep them. `-mid` is the same shape with fewer triangles
-for further away, and the picture for far away is taken from the crown itself.
+the pictures the game paints; keep them. What a crown
+or frond looks like further away is in the same file, as the shape key `far`: most cards
+shrink to a point, the others grow wider in their places. The game follows the key little
+by little with the distance, then leaves out what has shrunk to nothing, and takes the
+pictures for far away from what is left. `node tools/models/far.js tree-crown` writes the
+key anew after the leaves were changed; it can also be edited in Blender. The property
+`farLight` of the mesh is how bright the leaves are then, 1 is as before.
 
 Properties: `twigs` of a crown, three numbers for each spot where fruit can hang. `top`,
 `base` (radii), `flare`, `bend`, `ridge`, `roots`, `palm` of a trunk or limb describe its
@@ -81,6 +86,7 @@ their grain from the game, `bump` says how deep.
 | `wing-left`, `wing-right` | Butterfly, songbird: beat; those of a butterfly get their colours from the game |
 | `claw-left`, `leg-left-1` ... | Crab: turn about their own origin |
 | shape key `leap` | Frog: stretched out in the leap |
+| shape key `far` | Crown, shrub, palm frond: as it looks further away |
 | `catch1` to `catch4` | Fish trap: there once so much is caught |
 | `lamp` | Lighthouse: brighter at night |
 | `flame`, `light` | Torch: where the flame is. Lamp: what glows |

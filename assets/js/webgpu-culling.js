@@ -20,6 +20,7 @@
   var RECORD = 5;                      // numbers of an indexed indirect draw
   var FREE = 0xffffffff;
   var LEVELS = [[160, 96], [40, 24], [10, 6]];
+  var LARGEST = 1.5;                   // as in instancing.js
   var ROOM = 1;                        // metres a tree sways, shakes and grows
 
   /** Hands out stretches of a long buffer. Pure logic. */
@@ -54,7 +55,7 @@
     var far = 1e9;
     if (!lod) return [0, far];
     if (lod.role === "near") return [0, lod.near.value.y];
-    if (lod.role === "mid") return [lod.near.value.x, lod.far.value.y];
+    if (lod.role === "mid") return [lod.near.value.y, lod.far.value.y];
     return [lod.role === "far" ? lod.far.value.x : lod.near.value.x, far];
   }
 
@@ -125,7 +126,7 @@
       /* rows of the matrix, then colour and fading */
       this.data = new THREE.StorageBufferAttribute(new Float32Array(SLOTS * 16), 4);
       this.owner = new THREE.StorageBufferAttribute(new Uint32Array(SLOTS).fill(FREE), 1);
-      /* ball around the shape; first slot, how many, drawn at all; nearest and farthest distance */
+      /* ball around the shape; first slot, how many, drawn at all; nearest and farthest distance, all of it, width of a normal one */
       this.draws = new THREE.StorageBufferAttribute(new Float32Array(DRAWS * 12), 4);
       this.list = new THREE.StorageBufferAttribute(new Uint32Array(SLOTS), 1);
       this.calls = new THREE.IndirectStorageBufferAttribute(new Uint32Array(DRAWS * 2 * RECORD), 1);
@@ -186,6 +187,8 @@
         var size = T.max(T.vec3(x.x, y.x, z.x).length(), T.max(T.vec3(x.y, y.y, z.y).length(), T.vec3(x.z, y.z, z.z).length())).toVar();
         T.If(size.lessThan(0.001), function () { T.Return(); });   // felled
         var away = T.vec2(x.w, z.w).distance(self.eyeNode.xz).toVar();
+        /* Large trees change further away, see largeness() in instancing.js. */
+        T.If(reach.w.greaterThan(0), function () { away.divAssign(T.vec3(x.x, y.x, z.x).length().div(reach.w).clamp(1, LARGEST)); });
         T.If(away.lessThan(reach.x).or(away.greaterThan(reach.y)), function () { T.Return(); });
         var radius = ball.w.mul(size).add(ROOM).add(self.movedNode).toVar(), shown = T.property("bool", "shown");
         new InselAdventure.GlslNodes.Program(THREE, tree, { uniforms: uniforms, topDown: true, names: Object.assign({ middle: middle, radius: radius, shown: shown }, look) }).main();
@@ -277,6 +280,7 @@
         draws[at] = ball.center.x; draws[at + 1] = ball.center.y; draws[at + 2] = ball.center.z; draws[at + 3] = ball.radius;
         draws[at + 4] = pool.at; draws[at + 5] = pool.count; draws[at + 6] = mesh.visible ? 1 : 0;
         draws[at + 8] = reach[0]; draws[at + 9] = reach[1]; draws[at + 10] = self.on ? 0 : 1;
+        draws[at + 11] = mesh.material.userData.lod ? mesh.material.userData.lod.wide : 0;
       });
       if (!this.slots.end) return;
       this.draws.clearUpdateRanges(); this.draws.addUpdateRange(0, this.numbers.end * 12); this.draws.needsUpdate = true;

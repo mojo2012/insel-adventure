@@ -610,13 +610,27 @@
     var a = v * FROND_BEND;
     return { y: Math.sin(a) / FROND_BEND, z: (1 - Math.cos(a)) / FROND_BEND, cos: Math.cos(a), sin: Math.sin(a) };
   }
+  /**
+   * A frond stretched out flat for its photograph: every leaflet keeps its place along
+   * the rib. drop: how far the leaflets hang below the rib at their ends, on average.
+   */
+  function unrolled(geometry) {
+    var flat = geometry.clone(), p = flat.attributes.position, wide = 0, hang = 0, ends = 0, i;
+    for (i = 0; i < p.count; i++) wide = Math.max(wide, Math.abs(p.getX(i)));
+    for (i = 0; i < p.count; i++) {
+      var y = p.getY(i) * FROND_BEND, z = 1 - p.getZ(i) * FROND_BEND, out = (Math.hypot(y, z) - 1) / FROND_BEND;
+      if (Math.abs(p.getX(i)) > wide * 0.5) { hang += out; ends++; }
+      p.setXYZ(i, p.getX(i), Math.atan2(y, z) / FROND_BEND, out);
+    }
+    return { geometry: flat, wide: wide * 1.03, drop: ends ? hang / ends : 0 };
+  }
   /** The same frond as a folded card that carries its photograph. */
-  function frondCard(THREE, along) {
+  function frondCard(THREE, along, spread) {
     var b = new Builder(), last = null;
     for (var i = 0; i <= along; i++) {
       var c = frondCurve(i / along), row = [-1, 0, 1].map(function (q) {
-        var sag = 0.012 * Math.abs(q);
-        return b.vertex([q * 0.56, c.y - sag * c.sin, c.z + sag * c.cos], [q * 0.3, c.sin, -c.cos], 0.5 + q * 0.5, (i / along + 0.02) / 1.08, 1);
+        var out = spread.drop * Math.abs(q);
+        return b.vertex([q * spread.wide, c.y + out * c.sin, c.z - out * c.cos], [q * 0.3, c.sin, -c.cos], 0.5 + q * 0.5, (i / along + 0.02) / 1.08, 1);
       });
       if (last) { b.quad(last[0], last[1], row[1], row[0]); b.quad(last[1], last[2], row[2], row[1]); }
       last = row;
@@ -675,28 +689,9 @@
     return t;
   }
 
-  /** Upright crossed planes (plus one flat plane for crowns). */
-  function standInGeometry(THREE, minY, maxY, flat) {
-    var b = new Builder(), mid = (minY + maxY) / 2;
-    for (var i = 0; i < 3; i++) {
-      var a = i / 3 * Math.PI, c = Math.cos(a), s = Math.sin(a), ids = [];
-      [[-1, 0], [1, 0], [1, 1], [-1, 1]].forEach(function (k) {
-        var y = mix(minY, maxY, k[1]), p = [c * k[0] * 1.12, y, s * k[0] * 1.12];
-        ids.push(b.vertex(p, [p[0], flat ? y - mid + 0.35 : 0.75, p[2]], (k[0] + 1) / 2, k[1], 1));
-      });
-      b.quad(ids[0], ids[1], ids[2], ids[3]);
-    }
-    if (flat) {
-      var f = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (k) {
-        return b.vertex([k[0], 0.12, k[1]], [k[0] * 0.4, 1, k[1] * 0.4], (k[0] + 1) / 2, (k[1] + 1) / 2, 1);
-      });
-      b.quad(f[0], f[1], f[2], f[3]);
-    }
-    return b.build(THREE);
-  }
-  /** Photograph a crown from the side: the picture for its stand-in. */
-  function bakeStandIn(THREE, renderer, geometry, map, minY, maxY, pixels) {
-    var size = pixels || 256, target = new THREE.WebGLRenderTarget(size, size, { samples: 4 });
+  /** Photographs a shape: the picture for its stand-in. sit(material) returns { scene, camera }, views: pictures beside each other. */
+  function bakeStandIn(THREE, renderer, sit, map, size, views) {
+    var wide = size * (views || 1), target = new THREE.WebGLRenderTarget(wide, size, { samples: 4 });
     var scene = new THREE.Scene(), gpu = renderer.isWebGPURenderer;
     var material = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, vertexColors: true, uniforms: { tMap: { value: map } },
@@ -704,26 +699,25 @@
       fragmentShader: "uniform sampler2D tMap; varying vec2 vUv; varying vec3 vCol; void main() {" +
         "vec4 c = texture2D(tMap, vUv); if (c.a < 0.4) discard; gl_FragColor = vec4(pow(c.rgb * vCol, vec3(1.0 / 2.2)), 1.0); }"
     });
-    scene.add(new THREE.Mesh(geometry, material));
-    var camera = new THREE.OrthographicCamera(-1.12, 1.12, maxY, minY, 0.1, 10);
-    camera.position.set(0, 0, 5);
+    var set = sit(material), camera = set.camera;
+    scene.add(set.scene);
     var clear = renderer.getClearColor(new THREE.Color()).clone(), alpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, camera);
-    var data = new Uint8Array(size * size * 4);
+    var data = new Uint8Array(wide * size * 4);
     /* WebGPU hands the pixels over a moment later, top row first. */
-    if (gpu) renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size).then(function (rows) {
-      for (var y = 0; y < size; y++) data.set(rows.subarray(y * size * 4, (y + 1) * size * 4), (size - 1 - y) * size * 4);
+    if (gpu) renderer.readRenderTargetPixelsAsync(target, 0, 0, wide, size).then(function (rows) {
+      for (var y = 0; y < size; y++) data.set(rows.subarray(y * wide * 4, (y + 1) * wide * 4), (size - 1 - y) * wide * 4);
       fillTransparent(data);
       t.needsUpdate = true;
       target.dispose(); material.dispose();
-    }); else renderer.readRenderTargetPixels(target, 0, 0, size, size, data);
+    }); else renderer.readRenderTargetPixels(target, 0, 0, wide, size, data);
     renderer.setRenderTarget(null);
     renderer.setClearColor(clear, alpha);
     if (!gpu) { target.dispose(); material.dispose(); fillTransparent(data); }
-    var t = dataTexture(THREE, data, size, size, true);
+    var t = dataTexture(THREE, data, wide, size, true);
     t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
     return t;
   }
@@ -819,7 +813,7 @@
    * leaves keep their coverage in small mipmaps instead of thinning out.
    */
   function foliage(material, faceUp, sprays) {
-    return patch(material, "foliage" + (faceUp ? "-up" : "") + (sprays ? "-sprays" : ""), function (shader) {
+    return patch(material, "foliage" + (faceUp ? "-up" : "") + (sprays ? "-" + sprays : ""), function (shader) {
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <map_fragment>", [
           "#include <map_fragment>",
@@ -829,7 +823,7 @@
           "  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + max(level, 0.0) * 0.28));",
           /* A spray seen edge-on is a line, not leaves: let it go. */
           sprays ? "  vec3 flat_ = cross(dFdx(vViewPosition), dFdy(vViewPosition));\n" +
-            "  if (vMapUv.y < 0.5) diffuseColor.a *= smoothstep(0.10, 0.34, abs(dot(normalize(flat_), normalize(vViewPosition))));" : "",
+            "  " + (sprays === "sprays" ? "if (vMapUv.y < 0.5) " : "") + "diffuseColor.a *= smoothstep(" + (sprays === "planes" ? "0.36, 0.62" : "0.10, 0.34") + ", abs(dot(normalize(flat_), normalize(vViewPosition))));" : "",
           "}"].join("\n"))
         .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + (faceUp
           ? "normal = dot(normal, viewMatrix[1].xyz) < 0.0 ? -normal : normal;"
@@ -1202,49 +1196,48 @@
       geometry.deleteAttribute("uv"); geometry.deleteAttribute("color");
       return geometry;
     }
+    var Levels = InselAdventure.CrownLevels;
     var geo = {
       canopy: shape("tree-crown"),
       canopyBig: shape("tree-crown-big"),
-      canopyMid: shape("tree-crown-mid"),
-      canopyFar: standInGeometry(THREE, -1.02, 1.02, true),
       canopyBirch: shape("birch-crown"),
-      canopyBirchMid: shape("birch-crown-mid"),
-      canopyBirchFar: standInGeometry(THREE, -1.2, 1.02, true),
       canopyWillow: shape("willow-crown"),
-      canopyWillowMid: shape("willow-crown-mid"),
-      canopyWillowFar: standInGeometry(THREE, -1.5, 0.92, true),
       pine: shape("pine-crown"),
-      pineMid: shape("pine-crown-mid"),
-      pineFar: standInGeometry(THREE, -0.08, 1.12, false),
       shrub: shape("shrub"),
       frond: shape("palm-frond"),
-      frondFar: frondCard(THREE, 5),
       palmHeart: shape("palm-heart"),
       rock: stone("rock"),
       rockFar: stone("rock-far"),
       boulders: [1, 2, 3, 4].map(function (n) { return stone("boulder-" + n); })
     };
-    var maps = {
-      foliage: atlas,
-      canopyFar: bakeStandIn(THREE, renderer, geo.canopy, atlas, -1.02, 1.02),
-      canopyBirchFar: bakeStandIn(THREE, renderer, geo.canopyBirch, birchLeaves, -1.2, 1.02),
-      canopyWillowFar: bakeStandIn(THREE, renderer, geo.canopyWillow, willowLeaves, -1.5, 0.92),
-      pineFar: bakeStandIn(THREE, renderer, geo.pine, atlas, -0.08, 1.12),
-      leaflet: leafletTexture(THREE, stamps)
-    };
+    var maps = { foliage: atlas, leaflet: leafletTexture(THREE, stamps) };
+    /* Further away: the crown when its shape key is reached, and photographs of that. Of each: height
+       of the plane that lies (0-1), and brightness of the photographs, measured against the crown. */
+    [["canopy", 0.57, 0.88, atlas], ["canopyBig", 0, 0, atlas], ["canopyBirch", 0.57, 1.07, birchLeaves], ["canopyWillow", 0.57, 1.09, willowLeaves],
+      ["pine", 0.32, 0.80, atlas], ["shrub", 0.57, 1.08, atlas], ["frond", 0, 0, atlas]].forEach(function (level) {
+      var name = level[0], mid = geo[name + "Mid"] = Levels.reached(THREE, Levels.takeKey(THREE, geo[name]));
+      if (!level[2]) return;
+      geo[name + "Far"] = Levels.standIn(THREE, mid, level[1], name !== "pine");
+      geo[name + "Far"].attributes.color.array.fill(level[2]);
+      maps[name + "Far"] = bakeStandIn(THREE, renderer, function (material) { return Levels.sitting(THREE, mid, material); }, level[3], 256, 4);
+    });
     /* A frond stretched out for its photograph. */
-    var spread = shape("palm-frond-flat");
-    maps.frond = bakeStandIn(THREE, renderer, spread, maps.leaflet, -0.02, 1.06, 512);
-    spread.dispose();
-    function leaves(map, leafOptions, Kind) {
+    var spread = unrolled(geo.frondMid);
+    geo.frondFar = frondCard(THREE, 5, spread);
+    maps.frond = bakeStandIn(THREE, renderer, function (material) {
+      var camera = new THREE.OrthographicCamera(-spread.wide, spread.wide, 1.06, -0.02, 0.1, 10);
+      camera.position.set(0, 0, 5);
+      return { scene: new THREE.Mesh(spread.geometry, material), camera: camera };
+    }, maps.leaflet, 512);
+    function leaves(map, leafOptions, Kind, flat) {
       return foliage(new (Kind || THREE.MeshLambertMaterial)(Object.assign({
         map: map, vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, alphaToCoverage: true
-      }, leafOptions)), false, map === atlas);
+      }, leafOptions)), false, map === atlas ? "sprays" : flat ? "planes" : "");
     }
     return {
       frondMaterial: function (far) {
         return foliage(new THREE.MeshLambertMaterial(far
-          ? { map: maps.frond, alphaTest: 0.5, side: THREE.DoubleSide }
+          ? { map: maps.frond, color: new THREE.Color(0.86, 0.86, 0.86), alphaTest: 0.5, side: THREE.DoubleSide }   // the card catches more light than its leaflets
           : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
       },
       geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE, options.scans),
@@ -1255,7 +1248,7 @@
       leafMaterial: function (color) { return leaves(atlas, { color: color == null ? 0xffffff : color }); },
       birchLeafMaterial: function () { return leaves(birchLeaves); },
       willowLeafMaterial: function () { return leaves(willowLeaves); },
-      farMaterial: function (kind) { return leaves(maps[kind]); },
+      farMaterial: function (kind) { return leaves(maps[kind], null, null, true); },
       rockMaterial: function (color, mossTop, rockOptions) {
         var material = new THREE.MeshStandardMaterial({
           color: color == null ? 0xffffff : color,

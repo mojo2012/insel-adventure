@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Aussehen", title: "Bäume verändern sich nicht mehr beim Gehen",
+      text: "Wer auf einen Baum zuging, sah ihn auf einmal anders: andere Äste, andere Farbe, andere Lücken im Laub. Jetzt bleibt es derselbe Baum: Beim Näherkommen wachsen ihm nach und nach mehr Blätter, ohne dass etwas springt. Das gilt auch für Büsche und Palmwedel.",
+      en: { title: "Trees no longer change as you walk",
+        text: "When you walked up to a tree, it suddenly looked different: other boughs, another colour, other gaps in the leaves. Now it stays the same tree: as you come closer it gradually grows more leaves, and nothing jumps. The same goes for bushes and palm fronds." } },
     { tag: "Verbessert", title: "Vögel mit richtigen Flügeln",
       text: "Die Vögel, die tagsüber über dir kreisen, haben jetzt geschwungene Flügel, einen Schnabel und einen Schwanz.",
       en: { title: "Birds with proper wings",

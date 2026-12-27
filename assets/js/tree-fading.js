@@ -9,7 +9,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD, sharedGeometry, forestStreamer, treeGrid, scene
+      clamp, smooth, mulberry, reducedMotion, groundH, camera, TREE_LOD, LARGEST, sharedGeometry, forestStreamer, treeGrid, scene
     } = game;
 
 
@@ -66,6 +66,7 @@
     addWind(game.PARTS.shrub.material, 0.036, 1.0);
     addWind(game.PARTS.frond.material, 0.055, 0.85);
     addWind(game.PARTS.frond.lods[0].material, 0.055, 0.85);
+    addWind(game.PARTS.frond.lods[1].material, 0.055, 0.85);
     addWind(game.PARTS.reed.material, 0.045, 1.7, true);
     addWind(game.PARTS.pine.material, 0.020, 1.0);
     addWind(game.PARTS.pine.lods[0].material, 0.020, 1.0);
@@ -96,11 +97,16 @@
       near: "cell >= vLod.x", rest: "cell < vLod.x",
       mid: "cell < vLod.x && cell >= vLod.y", far: "cell < vLod.y"
     };
-    function addTreeFade(material, role) {
+    /* Crowns have their simpler shape in themselves (aFar, crown-levels.js): the near one
+       follows it all the way, then the next level, the same by then, takes over at once. */
+    var FOLLOWS = { near: "vLod.z < 1.0", rest: "vLod.z >= 1.0", mid: "vLod.z >= 1.0 && cell >= vLod.y", far: LOD_KEEP.far };
+    var FOLLOWS_PIXEL = { near: "true", rest: "true", mid: "cell >= vLod.y", far: LOD_KEEP.far };
+    function addTreeFade(material, role, wide, follows) {
       role = role || "near";
+      var keep = (follows ? FOLLOWS : LOD_KEEP)[role], keepPixel = (follows ? FOLLOWS_PIXEL : LOD_KEEP)[role], moves = follows && role === "near";
       var uniform = { value: 1 };
       material.userData.fadeUniform = uniform;
-      material.userData.lod = { role: role, near: TREE_LOD.near, far: TREE_LOD.far };
+      material.userData.lod = { role: role, near: TREE_LOD.near, far: TREE_LOD.far, wide: wide || 0 };
       var prevCompile = material.onBeforeCompile;
       var prevKey = material.customProgramCacheKey;
       material.onBeforeCompile = function (shader, renderer) {
@@ -112,29 +118,34 @@
         shader.uniforms.uLodFar = TREE_LOD.far;
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>",
-            "#include <common>\nattribute float aFade;\nuniform float uFade;\nuniform vec2 uLodNear, uLodFar;\nvarying float vFade;\nvarying vec2 vLod;\nvarying vec4 vPeekAt;")
+            (moves ? "attribute vec4 aFar;\nvarying float vFarLight;\n" : "") + "#include <common>\nattribute float aFade;\nuniform float uFade;\nuniform vec2 uLodNear, uLodFar;\nvarying float vFade;\nvarying vec3 vLod;\nvarying vec4 vPeekAt;")
           .replace("#include <project_vertex>", "#include <project_vertex>\nvPeekAt = gl_Position;")
           .replace("#include <begin_vertex>", [
             "#include <begin_vertex>",
             "#ifdef USE_INSTANCING",
             "vFade = aFade;",
             "float lodDist = distance(instanceMatrix[3].xz, cameraPosition.xz);",
-            "vLod = vec2(smoothstep(uLodNear.x, uLodNear.y, lodDist), smoothstep(uLodFar.x, uLodFar.y, lodDist));",
+            wide ? "lodDist /= clamp(length(instanceMatrix[0].xyz) / " + wide.toFixed(2) + ", 1.0, " + LARGEST.toFixed(1) + ");" : "",
+            "/* Trunks change over the second half only. */",
+            "vLod = vec3(smoothstep(mix(uLodNear.x, uLodNear.y, 0.4), uLodNear.y, lodDist), smoothstep(uLodFar.x, uLodFar.y, lodDist), clamp((lodDist - uLodNear.x) / (uLodNear.y - uLodNear.x), 0.0, 1.0));",
+            moves ? "transformed += aFar.xyz * vLod.z;\nvFarLight = 1.0 + aFar.w * vLod.z;" : "",
             "#ifndef TREE_GHOST",
             "/* Fold up trees that this level does not draw at all. */",
             "{ bool drawn = false; float cell = 0.001;",
-            "  drawn = drawn || (" + LOD_KEEP[role] + "); cell = 0.5; drawn = drawn || (" + LOD_KEEP[role] + ");",
-            "  cell = 0.999; drawn = drawn || (" + LOD_KEEP[role] + ");",
+            "  drawn = drawn || (" + keep + "); cell = 0.5; drawn = drawn || (" + keep + ");",
+            "  cell = 0.999; drawn = drawn || (" + keep + ");",
             "  if (!drawn) transformed *= 0.0; }",
             "#endif",
             "#else",
             "vFade = uFade;",
+            moves ? "vFarLight = 1.0;" : "",
             "#endif"
           ].join("\n"));
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", "#include <common>\nvarying float vFade;\nvarying vec2 vLod;\nvarying vec4 vPeekAt;\nuniform vec4 uPeek;\nuniform float uPeekWide;")
+          .replace("#include <common>", (moves ? "varying float vFarLight;\n" : "") + "#include <common>\nvarying float vFade;\nvarying vec3 vLod;\nvarying vec4 vPeekAt;\nuniform vec4 uPeek;\nuniform float uPeekWide;")
           .replace("#include <color_fragment>", [
             "#include <color_fragment>",
+            moves ? "diffuseColor.rgb *= vFarLight;" : "",
             "float shown = vFade;",
             "float off = length((vPeekAt.xy / vPeekAt.w - uPeek.xy) * vec2(uPeekWide, 1.0)) / uPeek.z;",
             "if (vFade > 1.5 && vFade < 2.5) {",
@@ -151,13 +162,13 @@
             "#endif",
             "#if defined(USE_INSTANCING) && !defined(TREE_GHOST)",
             "{ float cell = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));",
-            "  if (!(" + LOD_KEEP[role] + ")) discard; }",
+            "  if (!(" + keepPixel + ")) discard; }",
             "#endif"
           ].join("\n"))
           .replace("#include <normal_fragment_begin>", "#ifdef TREE_GHOST\ndiffuseColor.a = shown;   // only after the alpha test\n#endif\n#include <normal_fragment_begin>");
       };
       material.customProgramCacheKey = function () {
-        return (prevKey ? prevKey.call(material) : "") + "+tree-fade-" + role;
+        return (prevKey ? prevKey.call(material) : "") + "+tree-fade-" + role + (wide || "") + (follows ? "-follows" : "");
       };
       return uniform;
     }
@@ -166,7 +177,7 @@
       var done = new Set();
       Object.keys(FADE_PARTS).forEach(function (part) {
         [{ role: "near", material: game.PARTS[part].material }].concat(game.PARTS[part].lods).forEach(function (lod) {
-          if (!done.has(lod.material)) { done.add(lod.material); addTreeFade(lod.material, lod.role); }
+          if (!done.has(lod.material)) { done.add(lod.material); addTreeFade(lod.material, lod.role, game.PARTS[part].wide, !!game.PARTS[part].geo.attributes.aFar); }
         });
       });
     })();

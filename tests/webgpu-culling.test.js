@@ -39,10 +39,10 @@ test("many trees come and go without a stretch being given out twice", () => {
     assert.ok(pool.end > owner.findLastIndex((o) => o !== null));
   }
 });
-test("levels of detail overlap where they blend", () => {
+test("levels of detail meet where one becomes the other, and overlap where they blend", () => {
   const near = { value: { x: 30, y: 36 } }, far = { value: { x: 90, y: 99 } };
   assert.deepEqual(reachOf({ role: "near", near, far }), [0, 36]);
-  assert.deepEqual(reachOf({ role: "mid", near, far }), [30, 99]);
+  assert.deepEqual(reachOf({ role: "mid", near, far }), [36, 99]);
   assert.deepEqual(reachOf({ role: "far", near, far }), [90, 1e9]);
   assert.deepEqual(reachOf(null), [0, 1e9]);
 });
