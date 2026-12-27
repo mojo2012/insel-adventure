@@ -1752,6 +1752,7 @@
         changed: "{who} hat etwas an deiner Welt geändert",
         undone: "{who} hat die letzte Änderung zurückgenommen",
         here: "{who} ist dabei",
+        hereMany: "{who} sind dabei",
         playing: "{who} spielt",
         jump: "{who} bringt dich zum Ziel",
         jumpTo: "{who} bringt dich zu „{name}“"

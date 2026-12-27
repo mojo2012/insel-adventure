@@ -50,6 +50,7 @@ test("stacked panels are in flow and scroll inside their slot", () => {
 
 test("FPS and build info stack in the corner, clear of the tool belt", () => {
   const corner = html.slice(html.indexOf('id="hudBottomLeft"'), html.indexOf('id="toolbelt"'));
+  assert.ok(corner.indexOf('id="claudeNote"') < corner.indexOf('id="fpsCounter"'), "the sign sits above the FPS, so it never pushes it up");
   assert.ok(corner.indexOf('id="fpsCounter"') < corner.indexOf('id="buildInfo"'));
   assert.doesNotMatch(rule("#fpsCounter"), /position: fixed/);
   assert.doesNotMatch(rule("#buildInfo"), /position: fixed/);

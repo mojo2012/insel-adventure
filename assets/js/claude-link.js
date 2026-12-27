@@ -57,57 +57,79 @@
     return place.protocol === "file:" || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(place.hostname);
   }
 
+  /** A session's name, fit for the sign. */
+  function clean(name) {
+    return typeof name === "string" ? name.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40) || "Claude" : "Claude";
+  }
   var current = null;
   class ClaudeLink {
     /**
-     * o: { wanted(): is the debug mode on, handle(tool, input): promise of the
-     * answer, changed(connected) }.
+     * o: { wanted(): is the debug mode on, handle(tool, input, who): promise
+     * of the answer, changed(connected) }. Several sessions can be on at
+     * once; each gets its own line and its name on the sign.
      */
     constructor(o) {
       var self = this;
-      this.o = o; this.socket = null; this.key = null; this.looks = 0; this.gaveWay = null; this.who = "Claude";
+      this.o = o; this.lines = new Map(); this.gaveWay = new Set();
       current = this;
       if (!atHome(global.location)) return;
       /* Another window of the game took over; this one is back when it is used again. */
-      global.addEventListener("focus", function () { self.gaveWay = null; });
+      global.addEventListener("focus", function () { self.gaveWay.clear(); });
       global.setInterval(function () { self.look(); }, LOOK);
       this.look();
     }
-    get connected() { return !!this.socket && this.socket.readyState === 1; }
+    get connected() { return this.names.length > 0; }
+    /** The names of the sessions on the line, in the order they came. */
+    get names() {
+      return Array.from(this.lines.values()).filter(function (line) { return line.socket.readyState === 1; })
+        .map(function (line) { return line.who; });
+    }
+    /** The first name, for messages about one session. */
+    get who() { return this.names[0] || "Claude"; }
     look() {
       if (!this.o.wanted()) { this.hangUp(); return; }
-      /* While connected only now and then: another session of Claude may have taken over. */
-      if (this.connected && this.looks++ % 2) return;
       var doc = global.document, script = doc.createElement("script");
       script.src = FILE + "?" + Date.now();
       script.onload = script.onerror = function () { script.remove(); };
       doc.head.appendChild(script);
     }
     hangUp() {
-      var socket = this.socket;
-      this.socket = null; this.key = null; this.who = "Claude";
-      if (socket) { socket.onclose = null; socket.close(); this.o.changed(false); }
+      var had = this.lines.size > 0;
+      this.lines.forEach(function (line) { line.socket.onclose = null; line.socket.close(); });
+      this.lines.clear();
+      if (had) this.o.changed(false);
     }
-    /** The file has been read: { port, key }. */
-    call(address) {
-      if (!this.o.wanted() || this.gaveWay === address.key || this.socket && this.key === address.key) return;
-      this.hangUp();
-      var self = this, socket = new global.WebSocket("ws://127.0.0.1:" + Number(address.port) + "/?key=" + encodeURIComponent(address.key));
-      this.socket = socket; this.key = address.key;
-      socket.onopen = function () { self.o.changed(true); };
-      socket.onclose = function (e) { if (e.code === REPLACED) self.gaveWay = address.key; if (self.socket === socket) { self.socket = null; self.key = null; self.who = "Claude"; self.o.changed(false); } };
-      socket.onmessage = function (e) { self.answer(socket, e.data); };
+    /** The file has been read: [{ port, key, who }], or one such address. */
+    call(found) {
+      if (!this.o.wanted()) return;
+      var self = this, addresses = (Array.isArray(found) ? found : [found]).filter(function (at) { return at && at.port && at.key; });
+      var keys = new Set(addresses.map(function (at) { return at.key; }));
+      this.lines.forEach(function (line, key) {
+        if (!keys.has(key)) { line.socket.onclose = null; line.socket.close(); self.lines.delete(key); self.o.changed(self.connected); }
+      });
+      addresses.forEach(function (address) {
+        if (self.gaveWay.has(address.key) || self.lines.has(address.key)) return;
+        var socket = new global.WebSocket("ws://127.0.0.1:" + Number(address.port) + "/?key=" + encodeURIComponent(address.key));
+        var line = { socket: socket, who: clean(address.who) };
+        self.lines.set(address.key, line);
+        socket.onopen = function () { self.o.changed(true); };
+        socket.onclose = function (e) {
+          if (e.code === REPLACED) self.gaveWay.add(address.key);
+          if (self.lines.get(address.key) === line) { self.lines.delete(address.key); self.o.changed(self.connected); }
+        };
+        socket.onmessage = function (e) { self.answer(line, e.data); };
+      });
     }
-    answer(socket, message) {
-      var asked, handle = this.o.handle;
+    answer(line, message) {
+      var asked, handle = this.o.handle, socket = line.socket;
       try { asked = JSON.parse(message); } catch (e) { return; }
       if (typeof asked.who === "string") {
-        this.who = asked.who.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40) || "Claude";
+        line.who = clean(asked.who);
         this.o.changed(true);
         return;
       }
       function reply(rest) { if (socket.readyState === 1) socket.send(JSON.stringify(Object.assign({ id: asked.id }, rest))); }
-      new Promise(function (resolve) { resolve(handle(asked.tool, asked.input || {})); })
+      new Promise(function (resolve) { resolve(handle(asked.tool, asked.input || {}, line.who)); })
         .then(function (result) { reply({ result: result }); }, function (err) { reply({ error: err && err.message || String(err) }); });
     }
   }

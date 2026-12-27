@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Testen", title: "Mehrere Helfer zugleich",
+      text: "Im Debug-Modus können sich jetzt mehrere Helfer zugleich in das laufende Spiel einklinken, zum Beispiel Claude und Flauschi. Unten links stehen alle Namen, die gerade dabei sind.",
+      en: { title: "Several helpers at once",
+        text: "In debug mode, several helpers can now hook into the running game at the same time, for example Claude and Flauschi. The sign at the bottom left shows every name that is here." } },
     { tag: "Leistung", title: "Weniger Arbeit für die Grafikkarte",
       text: "Siedlung, Tempel, Dorf, Schiffe, Ballon und Tiere werden aus der Ferne einfacher gezeichnet und bekommen ihre Einzelheiten, sobald du näher kommst.",
       en: { title: "Less work for the graphics card",

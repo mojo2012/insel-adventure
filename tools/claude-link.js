@@ -106,6 +106,39 @@ function reader(hear) {
   };
 }
 
+/* ---------- Who is calling: the sessions in the key file ---------- */
+/** The sessions written in the key file; an old file holds a single one. */
+function listed() {
+  try {
+    const found = /^InselAdventure\.ClaudeLink\.found\((.*)\);\n$/.exec(fs.readFileSync(KEY_FILE, "utf8"));
+    const at = found ? JSON.parse(found[1]) : [];
+    return (Array.isArray(at) ? at : [at]).filter((one) => one && one.port && one.key);
+  } catch (e) { return []; }
+}
+function writeListed(at) {
+  const tmp = KEY_FILE + "." + process.pid + ".tmp";
+  fs.writeFileSync(tmp, `InselAdventure.ClaudeLink.found(${JSON.stringify(at)});\n`, { mode: 0o600 });
+  fs.renameSync(tmp, KEY_FILE);
+}
+/** Is that session's process still there? Entries without one are kept. */
+function alive(pid) {
+  if (!pid || pid === process.pid) return true;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; }
+}
+/** Runs fn while no other session writes the key file. */
+function withLock(fn) {
+  const lock = KEY_FILE + ".lock", until = Date.now() + 5000;
+  for (;;) {
+    try { fs.mkdirSync(lock); break; }
+    catch (e) {
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 5000) { fs.rmdirSync(lock); continue; } } catch (gone) { continue; }
+      if (Date.now() > until) break;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+  try { fn(); } finally { try { fs.rmdirSync(lock); } catch (e) { /* already gone */ } }
+}
+
 /* ---------- The line to the game ---------- */
 class GameLine {
   constructor() {
@@ -118,13 +151,24 @@ class GameLine {
     this.ready.catch(() => {});
   }
   get port() { return this.server.address().port; }
-  /** Tells the game where to call. The session that was used last wins when there are several. */
+  /**
+   * Tells the game where to call. Every session writes itself into the same
+   * file, so the game can hold a line to each of them at once and show every
+   * name on its sign. Entries whose process is gone fall out.
+   */
   claim() {
-    this.note = `InselAdventure.ClaudeLink.found(${JSON.stringify({ port: this.port, key: this.key })});\n`;
-    fs.writeFileSync(KEY_FILE, this.note, { mode: 0o600 });
+    withLock(() => {
+      const others = listed().filter((at) => at.key !== this.key && alive(at.pid));
+      writeListed(others.concat([{ port: this.port, key: this.key, pid: process.pid, who: this.who }]));
+    });
   }
   release() {
-    try { if (fs.readFileSync(KEY_FILE, "utf8") === this.note) fs.unlinkSync(KEY_FILE); } catch (e) { /* already gone */ }
+    try {
+      withLock(() => {
+        const others = listed().filter((at) => at.key !== this.key && alive(at.pid));
+        if (others.length) writeListed(others); else fs.unlinkSync(KEY_FILE);
+      });
+    } catch (e) { /* already gone */ }
   }
   enter(request, socket) {
     const url = new URL(request.url, "http://127.0.0.1"), wanted = request.headers["sec-websocket-key"];
@@ -222,7 +266,7 @@ async function answer(line, request) {
   if (request.id === undefined) return undefined;
   const reply = { jsonrpc: "2.0", id: request.id }, asked = request.params || {};
   if (request.method === "initialize") {
-    if (line) { line.who = nameOf(asked.clientInfo && asked.clientInfo.name); line.introduce(); }
+    if (line) { line.who = nameOf(asked.clientInfo && asked.clientInfo.name); line.introduce(); line.claim(); }
     reply.result = { protocolVersion: PROTOCOLS.includes(asked.protocolVersion) ? asked.protocolVersion : PROTOCOLS[0], capabilities: { tools: {} }, serverInfo: { name: "insel-adventure", version: "1.0.0" }, instructions: HELP };
   } else if (request.method === "ping") reply.result = {};
   else if (request.method === "tools/list") reply.result = { tools: TOOLS };
@@ -240,6 +284,8 @@ function nameOf(name) {
 }
 function main() {
   const line = new GameLine();
+  /* Keeps this session in the file even if an older server overwrote it. */
+  setInterval(() => { try { line.claim(); } catch (e) { /* the folder may be gone */ } }, 15000).unref();
   let rest = "";
   const leave = () => { line.release(); process.exit(0); };
   process.stdin.setEncoding("utf8");
@@ -257,4 +303,4 @@ function main() {
   process.on("SIGTERM", leave);
 }
 if (require.main === module) main();
-module.exports = { TOOLS, GameLine, answer, frameOf, reader, localPage, nameOf };
+module.exports = { TOOLS, GameLine, answer, frameOf, reader, localPage, nameOf, listed };
