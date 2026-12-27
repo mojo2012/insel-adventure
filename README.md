@@ -981,6 +981,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/finds.js` — piles of coconuts, berries, wood and stones, mushrooms, flowers and
   trunks that fell long ago, shells and starfish: how many, how large and where
 - `assets/js/data/animals.js` — the animals: how fast, how shy, in what groups, and where they live
+- `assets/js/data/hunting.js` — bow and spear, how they are drawn and fly, life and meat of the game
+- `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
 - `assets/js/habitat.js` — `Habitat`: chooses what grows at a place by what each kind likes
 - `assets/models/` — objects as glTF files (`.glb`) for Blender and other editors;
   the README there says how to change one and which names the game knows
@@ -1128,8 +1130,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/stance.js` — `Stance`: upright, crouched (C) and lying (V); pace,
   body height, noise and hold in the wind follow from it. Poses are in
   `player-animation.js`
-- `assets/js/hunting.js` — `Hunt`: game animals, aiming, flight of a weapon,
-  hits and the recovery of herds. Spear and bow are lines in `Hunt.WEAPONS`
+- `assets/js/hunting.js` — `Hunt`: game animals, flight of a weapon, hits and the
+  recovery of herds, by the numbers of `data/hunting.js`
 - `assets/js/bow-aim.js` — `BowAim`: the bow draw (power curve, stamina,
   sway), the centre-marker direction and gravity drop
 - `assets/js/farming.js` — `Farm`: tilled cells, sowing, ripening, wild grain;

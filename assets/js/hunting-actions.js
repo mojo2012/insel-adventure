@@ -15,6 +15,8 @@
       absHours, chipBurst
     } = game;
 
+    var Hunt = InselAdventure.Hunt, HUNTING = InselAdventure.GameData.hunting, WEAPONS = HUNTING.weapons, BODY = HUNTING.body;
+
     /* ---------- Hunting: bow, spear, projectiles ---------- */
     var projectiles = [];
     var thrownSpear = null;
@@ -92,7 +94,7 @@
         sfx.denied();
         return false;
       }
-      if (S.stamina < (kind === "spear" ? 3 : 2)) {
+      if (S.stamina < WEAPONS[kind].stamina) {
         toast(phrase("huntingActions.exhaustedRestSitDown"));
         sfx.denied();
         return false;
@@ -145,8 +147,7 @@
       var hit = null;
       wildlife.list().forEach(function (a) {
         if (hit || a.dead) return;
-        if (InselAdventure.HuntingRules.hitsSphere(p, animalCentre(a),
-            0.85 * (a.size || 1) + 0.25)) hit = "animal";
+        if (hitsAnimal(p, a)) hit = "animal";
       });
       if (hit) return hit;
       if (projectileSolid(p.x, p.y, p.z)) return "solid";
@@ -204,7 +205,7 @@
          farther it flies, so the whole arc stays a readable row. */
       var pos = trajGeo.attributes.position.array, count = 0;
       /* The first dot waits until the shot has left the figure. */
-      var spacing = bowAim.kind === "spear" ? 0.7 : 1.0, walked = -1.1;
+      var spacing = WEAPONS[bowAim.kind].dots, walked = -1.1;
       for (var i = 1; i < path.points.length && count < TRAJ_MAX; i++) {
         var a = path.points[i - 1], b = path.points[i];
         walked += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
@@ -244,7 +245,7 @@
         if ((S.inv.arrow || 0) < 1) return false;
         S.inv.arrow -= 1;
       } else {
-        tire(2);
+        tire(WEAPONS.spear.loose);
         beginAction("throw", { x: S.px + Math.sin(S.face),
           z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, null);
       }
@@ -270,7 +271,7 @@
     /** The mouse button is up: a mere click still draws far enough for a real shot. */
     function releaseClick() {
       if (!bowDrawing()) return;
-      if (bowAim.draw.held < InselAdventure.BowAim.CLICK_DRAW) bowAim.loose = true;
+      if (bowAim.draw.held < HUNTING.draw.click) bowAim.loose = true;
       else releaseAim();
     }
     function releaseBowDraw() { return releaseAim(); }
@@ -306,7 +307,7 @@
           : phrase("huntingActions.armsTremblingLowerBow"));
         return;
       }
-      if (bowAim.loose && bowAim.draw.held >= InselAdventure.BowAim.CLICK_DRAW) { releaseAim(); return; }
+      if (bowAim.loose && bowAim.draw.held >= HUNTING.draw.click) { releaseAim(); return; }
       updateTrajectory(tNow);
     }
     function nearestAnimal(maxDist, frontOnly) {
@@ -325,12 +326,17 @@
     function animalCentre(a) {
       var at = a.brain || a;
       var y = a.y != null ? a.y : groundH(at.x, at.z);
-      return { x: at.x, y: y + (a.kind === "horse" ? 1.25 : 0.75) * (a.size || 1), z: at.z };
+      return { x: at.x, y: y + (a.kind === "horse" ? BODY.horse : BODY.middle) * (a.size || 1), z: at.z };
+    }
+    /** Does a point of the flight touch this animal? */
+    function hitsAnimal(p, a) {
+      var c = animalCentre(a);
+      return Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) <= BODY.radius * (a.size || 1) + BODY.more;
     }
     var GAME_NAMES = { deer: phrase("huntingActions.deer"), boar: phrase("huntingActions.wildBoar"), iguana: phrase("huntingActions.iguana") };
     /** Game animals as the hunting rules see them. */
     function gameAround() {
-      return wildlife.list().filter(function (a) { return a.brain && InselAdventure.Hunt.isGame(a.kind); }).map(function (a) {
+      return wildlife.list().filter(function (a) { return a.brain && Hunt.isGame(a.kind); }).map(function (a) {
         return { ref: a, kind: a.kind, size: a.size, dead: a.dead, x: a.brain.x,
           y: a.y == null ? groundH(a.brain.x, a.brain.z) : a.y, z: a.brain.z,
           heading: a.brain.heading, speed: a.brain.speed };
@@ -339,7 +345,7 @@
     /** A carcass at the feet comes first: butcher it with the knife. */
     function huntAction() {
       if (S.swimming || game.climbing.climb || S.resting || !S.grounded) return null;
-      var /** @type {any} */ near = null, least = 2.2;
+      var /** @type {any} */ near = null, least = HUNTING.butcher;
       gameAround().forEach(function (a) {
         var d = Math.hypot(a.x - S.px, a.z - S.pz);
         if (a.dead && d < least && Math.abs(a.y - S.py) < 2) { least = d; near = a; }
@@ -356,7 +362,7 @@
       beginAction("pick", { x: animal.brain.x, z: animal.brain.z, r: 0.35 }, function () {
         if (!animal.dead || animal.gone) return;
         animal.gone = true;
-        var meat = InselAdventure.Hunt.meatOf(animal);
+        var meat = Hunt.meatOf(animal);
         hunt.take(animal.herd, absHours());
         wildlife.remove(animal);
         S.inv.meat = (S.inv.meat || 0) + meat;
@@ -368,7 +374,8 @@
         game.saving.saveGame("action");
       });
     }
-    function hitAnimal(a, damage, from, weapon) {
+    /** strike: one of the weapons of data/hunting.js, or the thrust. */
+    function hitAnimal(a, strike, from) {
       if (!a || a.dead) return;
       /* Horses are not game: a hit only sends the herd galloping away. */
       if (a.kind === "horse") {
@@ -377,12 +384,11 @@
         toast(phrase("huntingActions.horseShiesGallopsOff"));
         return;
       }
-      if (InselAdventure.Hunt.isGame(a.kind)) {
+      if (Hunt.isGame(a.kind)) {
         /* Deer, boar and iguana: a hit on a calm animal counts more, and
            the body stays lying there to be butchered with the knife. */
         var calm = a.brain && a.brain.state !== "flee" && a.brain.state !== "alert";
-        var down = weapon ? InselAdventure.Hunt.wound(a, weapon, calm)
-          : (a.life = (a.life == null ? InselAdventure.Hunt.GAME[a.kind].life : a.life) - 30) <= 0;
+        var down = Hunt.wound(a, strike, calm);
         var centre0 = animalCentre(a);
         chipBurst(centre0.x, centre0.y, centre0.z, 0xb8433a, 10, 1.6, 1.4);
         noiseBurst(0.12, 300, 0.3);
@@ -400,29 +406,25 @@
         game.saving.saveGame("action");
         return;
       }
-      if (a.hp == null) a.hp = InselAdventure.HuntingRules.HEALTH[a.kind] || 2;
-      a.hp -= damage;
+      var fallen = Hunt.wound(a, strike, false);
       if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
       var centre = animalCentre(a);
       chipBurst(centre.x, centre.y, centre.z, 0xb8433a, 10, 1.6, 1.4);
-      if (a.hp > 0) {
+      if (!fallen) {
         toast(phrase("huntingActions.hitAnimalFleesOne"));
         return;
       }
       a.dead = true;
       if (a.model && a.model.root) a.model.root.visible = false;
-      var loot = InselAdventure.HuntingRules.lootFor(a.kind);
-      var names = { deer: phrase("huntingActions.roeDeer"), boar: phrase("huntingActions.wildBoar"), monkey: phrase("huntingActions.monkey"),
-        iguana: phrase("huntingActions.iguana"), macaw: phrase("huntingActions.macaw"), fish: phrase("huntingActions.fish") };
-      Object.keys(loot).forEach(function (type) {
-        S.inv[type] = (S.inv[type] || 0) + loot[type];
-        bumpChip(type);
-        if (type === "meat") discoverItem("meat");
-      });
+      var meat = Hunt.meatOf(a), names = { monkey: phrase("huntingActions.monkey"), macaw: phrase("huntingActions.macaw") };
+      if (meat) {
+        S.inv.meat = (S.inv.meat || 0) + meat;
+        bumpChip("meat");
+        discoverItem("meat");
+      }
       sfx.pickup();
-      toast(phrase("huntingActions.namesBroughtDownList", { names: names[a.kind] || phrase("huntingActions.animal"), list: Object.keys(loot).map(function (t) {
-          return loot[t] + " " + (loot[t] === 1 ? ITEMS[t].label : ITEMS[t].plural);
-        }).join(", ") }));
+      toast(phrase("huntingActions.namesBroughtDownList", { names: names[a.kind] || phrase("huntingActions.animal"),
+        list: meat ? meat + " " + (meat === 1 ? ITEMS.meat.label : ITEMS.meat.plural) : "" }));
       recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
       refreshHUD();
       game.saving.saveGame("action");
@@ -433,10 +435,10 @@
     function thrustSpear(a) {
       if (!a || thrownSpear) return;
       beginAction("thrust", { x: (a.brain || a).x, z: (a.brain || a).z, r: 0.5 }, function () {
-        tire(1.6);
+        tire(WEAPONS.spear.thrust.stamina);
         noiseBurst(0.12, 1200, 0.14);
-        if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < 3.2) {
-          hitAnimal(a, InselAdventure.HuntingRules.DAMAGE.spearMelee);
+        if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < WEAPONS.spear.thrust.hits) {
+          hitAnimal(a, WEAPONS.spear.thrust);
         } else {
           toast(phrase("huntingActions.missedAnimalAlreadyGone"));
         }
@@ -527,18 +529,15 @@
             p.vx *= drag; p.vz *= drag;
             if (p.vy > 0) p.vy *= drag;
           }
-          InselAdventure.HuntingRules.stepProjectile(p, dt / steps);
+          Hunt.fly(p, dt / steps);
           if (!p.remote && !p.spent) {
             var hit = null;
             wildlife.list().forEach(function (a) {
               if (hit || a.dead) return;
-              var centre = animalCentre(a);
-              if (InselAdventure.HuntingRules.hitsSphere(p, centre, 0.85 * (a.size || 1) + 0.25)) hit = a;
+              if (hitsAnimal(p, a)) hit = a;
             });
             if (hit) {
-              hitAnimal(hit, p.kind === "spear"
-                ? InselAdventure.HuntingRules.DAMAGE.spearThrow : InselAdventure.HuntingRules.DAMAGE.bow,
-                { x: S.px, z: S.pz }, p.kind === "spear" ? "spear" : "bow");
+              hitAnimal(hit, p.kind === "spear" ? WEAPONS.spear : WEAPONS.bow, { x: S.px, z: S.pz });
               done = true;
               break;
             }
@@ -610,7 +609,7 @@
             var stuck = projectiles.filter(function (q) {
               return q.kind === "arrow" && q.stuck && !q.remote;
             });
-            while (stuck.length > InselAdventure.BowAim.MAX_STUCK) {
+            while (stuck.length > HUNTING.arrowsKept) {
               var oldest = stuck.shift();
               scene.remove(oldest.mesh);
               projectiles = projectiles.filter(function (q) { return q !== oldest; });

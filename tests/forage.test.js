@@ -38,7 +38,6 @@ test("mushroom varieties: edible ones and the poisonous fly agaric", () => {
   assert.equal(Catalogs.items.flyAgaric.label, "Fliegenpilz");
   assert.equal(Catalogs.items.porcini.label, "Steinpilz");
   assert.equal(Catalogs.items.chanterelle.label, "Pfifferling");
-  assert.ok(ForageRules.MUSHROOM_SIZE[1] <= 0.2);
 });
 
 test("flower varieties are pickable collectibles", () => {

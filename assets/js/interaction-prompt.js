@@ -353,7 +353,7 @@
           prompt: phrase("prompt.biteQuickReel"),
           x: fishing.x, z: fishing.z, markerScale: 0.8 };
       } else if (fishing.phase === "waiting" || fishing.phase === "casting") {
-        var seenFish = seaLife.visibleFishNear(fishing.x, fishing.z, 6.5);
+        var seenFish = seaLife.visibleFishNear(fishing.x, fishing.z, InselAdventure.GameData.fishing.seen);
         act = { kind: "reel", label: phrase("prompt.reel"),
           prompt: fishing.phase === "casting"
             ? phrase("prompt.castingLine")
@@ -564,7 +564,7 @@
           prompt: phrase("prompt.holdDrawBowCamera", { arrows: S.inv.arrow || 0 }),
           x: S.px, z: S.pz, markerScale: 1 };
       } else if (S.tools.spear && S.tools.equipped === "spear" && !S.swimming && !game.thrownSpear) {
-        var prey = nearestAnimal(2.8, true);
+        var prey = nearestAnimal(InselAdventure.GameData.hunting.weapons.spear.thrust.reach, true);
         act = prey
           ? { kind: "thrustSpear", animal: prey, label: phrase("prompt.thrust"),
               prompt: phrase("prompt.thrustSpear"),

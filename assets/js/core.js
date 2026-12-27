@@ -177,6 +177,12 @@
 
   /* The things of the game: data/ and the texts of lang/, put together. */
   if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
+  if (typeof require === "function" && !InselAdventure.GameData.fishing) {
+    require("./data/planting.js");
+    require("./data/finds.js");
+    require("./data/fishing.js");
+  }
+  var FISHING = InselAdventure.GameData.fishing, FINDS = InselAdventure.GameData.finds, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
   var Catalogs = InselAdventure.Catalogs;
 
   /** Inventory rules operating on the plain serializable game state. */
@@ -847,15 +853,10 @@
   }
 
   /**
-   * Sea-life balance: real-world sizes and the two chance rules the
-   * player asked for. Everything here is pure and unit-tested; the
+   * Sea-life balance: the two chance rules the player asked for, with
+   * the numbers of data/fishing.js. Everything here is pure and unit-tested; the
    * presentation layer (sea-life.js, game-app.js) only feeds in how
    * many animals are actually visible near the bobber or the diver.
-   *
-   * Sizes are metres and deliberately life-size: a coconut gatherable
-   * is about 28 cm long, so shells (3-9 cm), starfish (8-15 cm),
-   * crabs (8-16 cm shell width) and the small fish (12-30 cm) all
-   * read clearly smaller than the existing gatherables.
    */
   class SeaLifeRules {
     /**
@@ -871,7 +872,7 @@
          Callers that do not say assume bait, as before. */
       if (hasBait === false) return 0;
       var score = Math.max(0, Number(visibleScore) || 0);
-      return Math.min(0.80, 0.12 + 0.68 * (1 - Math.exp(-score / 2.6)));
+      return byFishSeen(FISHING.rod.chance, score);
     }
 
     /**
@@ -882,12 +883,13 @@
      */
     static diveFindChance(visibleCount) {
       var count = Math.max(0, Math.floor(Number(visibleCount) || 0));
-      if (count <= 0) return 0.14;
-      return Math.min(0.95, 0.84 + 0.04 * (count - 1));
+      var chance = FISHING.dive.chance;
+      if (count <= 0) return chance.blind;
+      return Math.min(chance.most, chance.seen + chance.more * (count - 1));
     }
 
     /** Seconds of breath underwater before it runs out. */
-    static breathSeconds() { return 30; }
+    static breathSeconds() { return FISHING.dive.breath; }
 
     /**
      * Fill missing inventory/total fields of an older save with zero
@@ -908,16 +910,11 @@
       return { inv: outInv, totals: outTotals };
     }
   }
-  SeaLifeRules.SIZES = Object.freeze({
-    coconut: Object.freeze([0.26, 0.30]),
-    fish: Object.freeze([0.12, 0.30]),
-    crab: Object.freeze([0.08, 0.16]),
-    starfish: Object.freeze([0.08, 0.15]),
-    shell: Object.freeze([0.03, 0.09])
-  });
-  SeaLifeRules.RESPAWN_HOURS = Object.freeze({
-    fish: 1.5, crab: 2.5, starfish: 4, shell: 3
-  });
+
+  /** From none, with no fish in sight, towards most, the more are seen. */
+  function byFishSeen(rule, score) {
+    return rule.none + (rule.most - rule.none) * (1 - Math.exp(-score / rule.score));
+  }
 
   /**
    * Earthworms as fishing bait: digging with the shovel (or the
@@ -930,21 +927,23 @@
   class WormRules {
     static isMeadow(site) {
       if (!site) return false;
-      return site.height >= 1.2 && site.height <= 70 &&
-        site.slope <= 0.45 && site.forest <= 0.35 && site.shore >= 8;
+      var on = FISHING.worms;
+      return site.height >= on.height[0] && site.height <= on.height[1] &&
+        site.slope <= on.slope && site.forest <= on.forest && site.shore >= on.shore;
     }
     /** Chance that one dig in this soil turns up worms. */
     static chance(site) {
       if (!WormRules.isMeadow(site)) return 0;
-      var moist = MathUtils.clamp(((Number(site.moisture) || 0) + 0.4) / 1.2, 0, 1);
-      return 0.38 + 0.22 * moist;
+      var range = FISHING.worms.moist, chance = FISHING.worms.chance;
+      var moist = MathUtils.clamp(((Number(site.moisture) || 0) - range[0]) / (range[1] - range[0]), 0, 1);
+      return MathUtils.lerp(chance[0], chance[1], moist);
     }
     /** Worms from one dig, 0 when the roll misses or no meadow. */
     static yield(site, roll, countRoll) {
       var r = roll == null ? Math.random() : roll;
       if (r >= WormRules.chance(site)) return 0;
       var c = countRoll == null ? Math.random() : countRoll;
-      return c < 0.5 ? 1 : c < 0.85 ? 2 : 3;
+      return FISHING.worms.found.filter(function (n) { return c < n[1]; })[0][0];
     }
   }
 
@@ -965,20 +964,22 @@
   class ForageRules {
     /** Metres from a palm trunk a fallen coconut may lie. */
     static coconutDripRadius(palmScale) {
-      return Math.min(3.0, Math.max(1.6, 1.5 * (palmScale || 1)));
+      var coconut = FINDS.piles.coconut;
+      return Math.min(coconut.under[1], Math.max(coconut.under[0], coconut.reach * (palmScale || 1)));
     }
     static isUnderPalm(distance, palmScale) {
       return distance <= ForageRules.coconutDripRadius(palmScale);
     }
     /** Loose wood: beside a tree and/or on dense forest floor. */
     static isWoodSpot(distanceToTree, forestMask) {
-      return distanceToTree <= 4.0 && forestMask >= 0.08 ||
-        distanceToTree <= 2.2;
+      var near = FINDS.piles.wood.near;
+      return distanceToTree <= near.wood && forestMask >= near.forest ||
+        distanceToTree <= near.anywhere;
     }
     /** Mushrooms need dense forest shade. */
     static isMushroomHabitat(forestMask, moisture, slope) {
-      return forestMask >= ForageRules.DENSE_FOREST &&
-        moisture > -0.38 && slope < 0.78;
+      var like = FINDS.mushrooms;
+      return forestMask >= like.forest && moisture > like.moist && slope < like.slope;
     }
     static isEdible(type) {
       return ForageRules.isMushroom(type) && !!Catalogs.items[type].food;
@@ -991,14 +992,9 @@
       return ForageRules.FLOWERS.indexOf(type) >= 0;
     }
   }
-  ForageRules.DENSE_FOREST = 0.55;
-  ForageRules.MUSHROOMS = Object.freeze(
-    ["porcini", "chanterelle", "parasol", "russula", "flyAgaric"]);
-  ForageRules.FLOWERS = Object.freeze(
-    ["daisy", "poppy", "cornflower", "buttercup", "lavender", "clover"]);
-  /* Life-size mushrooms: cap height roughly 5-20 cm per fruit body. */
-  ForageRules.MUSHROOM_SIZE = Object.freeze([0.05, 0.20]);
-  ForageRules.RESPAWN_HOURS = Object.freeze({ mushroom: 6, flower: 4 });
+  function typeOf(kind) { return kind.type; }
+  ForageRules.MUSHROOMS = Object.freeze(FINDS.mushrooms.kinds.map(typeOf));
+  ForageRules.FLOWERS = Object.freeze(FINDS.flowers.kinds.map(typeOf));
 
   /**
    * Palm habitat: palms grow only in the coastal beach band, never
@@ -1022,13 +1018,9 @@
      *   metres above sea level.
      */
     static isHabitat(spot) {
-      return spot.shoreDistance >= PalmHabitatRules.MIN_SHORE_DISTANCE &&
-        spot.shoreDistance <= PalmHabitatRules.MAX_SHORE_DISTANCE &&
-        spot.height >= PalmHabitatRules.MIN_HEIGHT &&
-        spot.height <= PalmHabitatRules.MAX_HEIGHT &&
-        spot.slope <= PalmHabitatRules.MAX_SLOPE &&
-        !spot.inLake &&
-        spot.riverDistance > PalmHabitatRules.MIN_RIVER_DISTANCE;
+      return spot.shoreDistance >= PALM_BEACH.shore[0] && spot.shoreDistance <= PALM_BEACH.shore[1] &&
+        spot.height >= PALM_BEACH.height[0] && spot.height <= PALM_BEACH.height[1] &&
+        spot.slope <= PALM_BEACH.slope && !spot.inLake && spot.riverDistance > PALM_BEACH.river;
     }
     /**
      * The low coastal strip where other trees keep out, so palm groves
@@ -1038,20 +1030,9 @@
      * limit keep their forest.
      */
     static isCoastalBand(shoreDistance, height) {
-      return shoreDistance <= PalmHabitatRules.BAND_SHORE_DISTANCE &&
-        height < PalmHabitatRules.BAND_MAX_HEIGHT;
+      return shoreDistance <= PALM_BEACH.belt.shore && height < PALM_BEACH.belt.height;
     }
   }
-  /* Metres inland from the sea shoreline a palm trunk may stand. */
-  PalmHabitatRules.MIN_SHORE_DISTANCE = 3;
-  PalmHabitatRules.MAX_SHORE_DISTANCE = 75;
-  /* Metres above sea level: beach and low dune, never cliff top. */
-  PalmHabitatRules.MIN_HEIGHT = 0.65;
-  PalmHabitatRules.MAX_HEIGHT = 7;
-  PalmHabitatRules.MAX_SLOPE = 0.6;
-  PalmHabitatRules.MIN_RIVER_DISTANCE = 10;
-  PalmHabitatRules.BAND_SHORE_DISTANCE = 82;
-  PalmHabitatRules.BAND_MAX_HEIGHT = 8.5;
 
   /**
    * Drinking rules: fresh water (river, lake, well) can be drunk and
@@ -1723,15 +1704,12 @@
    * so sleeping fills the trap exactly like waiting does.
    */
   class FishTrapRules {
-    static get MAX_CATCH() { return 4; }
-    static get MAX_DURABILITY() { return 6; }
-    static get MIN_DEPTH() { return 0.25; }
-    static get MAX_DEPTH() { return 1.7; }
-    static get REPAIR_COST() { return { reed: 2, branch: 1 }; }
+    static get MAX_CATCH() { return FISHING.trap.most; }
+    static get MAX_DURABILITY() { return FISHING.trap.lasts; }
+    static get REPAIR_COST() { return FISHING.trap.repair; }
     /** Shallow enough to wade to, deep enough to fish in. */
     static canPlace(depth) {
-      return isFinite(depth) && depth >= FishTrapRules.MIN_DEPTH &&
-        depth <= FishTrapRules.MAX_DEPTH;
+      return isFinite(depth) && depth >= FISHING.trap.depth[0] && depth <= FISHING.trap.depth[1];
     }
     /**
      * Catch per game hour. visibleScore weights the fish seen at
@@ -1739,9 +1717,9 @@
      * water still fishes, just slower.
      */
     static ratePerHour(habitat, visibleScore) {
-      var base = habitat === "sea" ? 0.42 : 0.30;
+      var base = habitat === "sea" ? FISHING.trap.perHour.sea : FISHING.trap.perHour.fresh;
       var seen = Math.max(0, Number(visibleScore) || 0);
-      return base * (0.75 + 0.55 * (1 - Math.exp(-seen / 2.6)));
+      return base * byFishSeen(FISHING.trap.seen, seen);
     }
     static totalCatch(trap) {
       return (trap.fish || 0) + (trap.crab || 0);
@@ -1772,7 +1750,7 @@
         trap.progress -= 1;
         caught += 1;
         var r = roll ? roll() : Math.random();
-        if (trap.habitat === "sea" && r < 0.25) trap.crab = (trap.crab || 0) + 1;
+        if (trap.habitat === "sea" && r < FISHING.trap.crab) trap.crab = (trap.crab || 0) + 1;
         else trap.fish = (trap.fish || 0) + 1;
       }
       if (FishTrapRules.totalCatch(trap) >= FishTrapRules.MAX_CATCH) {
@@ -2214,34 +2192,6 @@
   }
 
   /**
-   * Hunting with bow and spear. Animals stay peaceful otherwise;
-   * a hit startles the herd, enough hits bring the animal down
-   * and yield meat (fish yield a fish). Projectiles fly with
-   * gravity and are tested against a simple sphere per animal.
-   */
-  class HuntingRules {
-    static get HEALTH() {
-      return { deer: 3, boar: 3, monkey: 2, iguana: 1, macaw: 1, fish: 1 };
-    }
-    static get DAMAGE() { return { bow: 2, spearThrow: 2, spearMelee: 1 }; }
-    static lootFor(kind) {
-      if (kind === "fish") return { fish: 1 };
-      if (kind === "deer" || kind === "boar") return { meat: 2 };
-      if (kind === "monkey" || kind === "iguana" || kind === "macaw") return { meat: 1 };
-      return {};
-    }
-    /** Advance a projectile {x,y,z,vx,vy,vz} by dt seconds. */
-    static stepProjectile(p, dt) {
-      p.vy -= 9.8 * dt;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      return p;
-    }
-    static hitsSphere(p, centre, radius) {
-      return Math.hypot(p.x - centre.x, p.y - centre.y, p.z - centre.z) <= radius;
-    }
-  }
-
-  /**
    * Pruning: branches can be cut from a living tree a few times without
    * felling it; they regrow over days. Saved. (Tall grass: tall-grass.js.)
    */
@@ -2444,7 +2394,6 @@
   InselAdventure.ItemCatalog = ItemCatalog;
   InselAdventure.RareDropRules = RareDropRules;
   InselAdventure.MiningRules = MiningRules;
-  InselAdventure.HuntingRules = HuntingRules;
   InselAdventure.GrowthRules = GrowthRules;
   InselAdventure.GiantTreeRules = GiantTreeRules;
   InselAdventure.MapRules = MapRules;

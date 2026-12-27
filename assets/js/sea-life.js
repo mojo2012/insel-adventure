@@ -665,10 +665,8 @@
     }
     function collect(pickup, absHours, t) {
       if (!pickup) return null;
-      var respawn = (InselAdventure.SeaLifeRules &&
-        InselAdventure.SeaLifeRules.RESPAWN_HOURS[pickup.type]) || 3;
       if (pickup.item) {
-        collected[pickup.item.id] = absHours + respawn;
+        collected[pickup.item.id] = absHours + SHORE.backHours[pickup.type];
         pickup.item.available = false;
         findsDirty = true;
         refreshFinds(lastPlayer.x, lastPlayer.z);
@@ -688,8 +686,7 @@
     /** Hidden seabed find type for a successful blind search. */
     function hiddenFindType(x, z) {
       var habitat = classifyFind(x, z);
-      if (habitat === "rocky") return rnd() < 0.55 ? "starfish" : "shell";
-      return rnd() < 0.62 ? "shell" : "starfish";
+      return rnd() < (habitat === "rocky" ? SHORE.hidden.rocky : SHORE.hidden.elsewhere) ? "starfish" : "shell";
     }
     function serializeCollected() {
       return Object.keys(collected)

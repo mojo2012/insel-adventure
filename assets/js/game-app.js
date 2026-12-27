@@ -257,10 +257,11 @@ scene.add(distantIslands);
 })();
 
 /* Birds. */
-var birds = [];
+var birds = [], BIRDS = IA.GameData.animals.birds;
+function between(range, roll) { return range[0] + (range[1] - range[0]) * roll; }
 (function makeBirds() {
   var bm = mat(0x2c3e46, 1, true);
-  for (var i = 0; i < 7; i++) {
+  for (var i = 0; i < BIRDS.number; i++) {
     var b = new THREE.Group();
     var wl = new THREE.Mesh(new THREE.ConeGeometry(0.22, 2.1, 4), bm);
     wl.rotation.z = Math.PI / 2; wl.position.x = -1.05;
@@ -271,7 +272,7 @@ var birds = [];
     var rp = new THREE.Group(); rp.add(wr);
     b.add(lp, rp, body);
     scene.add(b);
-    birds.push({ g: b, lp: lp, rp: rp, r: 55 + rng() * 55, h: 27 + rng() * 20, sp: 0.028 + rng() * 0.022, ph: rng() * 9 });
+    birds.push({ g: b, lp: lp, rp: rp, r: between(BIRDS.radius, rng()), h: between(BIRDS.above, rng()), sp: between(BIRDS.rounds, rng()), ph: rng() * 9 });
   }
 })();
 var instancing = IA.Instancing.create(THREE, {
@@ -1371,7 +1372,7 @@ function update(dt, tNow) {
   /* Birds. */
   chirpTimer -= dt;
   if (chirpTimer <= 0) {
-    chirpTimer = 3 + Math.random() * 7;
+    chirpTimer = between(BIRDS.chirp, Math.random());
     if (!isNight() && sound.AC) sound.sfx.chirp();
   }
 

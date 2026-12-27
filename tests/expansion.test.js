@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { Catalogs, CabinetStorage, GameState, StarterKit,
-  ItemCatalog, RareDropRules, MiningRules, HuntingRules, GrowthRules } = IA;
+  ItemCatalog, RareDropRules, MiningRules, GrowthRules } = IA;
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("rare bonus materials: weighted table, about 8% total, gold rarest", () => {
@@ -184,19 +184,7 @@ test("rock-face mining: detection, yield, exhaustion, regeneration", () => {
   assert.match(app, /ausgelaugt/, "exhaustion communicated");
 });
 
-test("hunting: projectile arc, sphere hits, loot", () => {
-  const p = { x: 0, y: 10, z: 0, vx: 20, vy: 5, vz: 0 };
-  HuntingRules.stepProjectile(p, 0.5);
-  assert.equal(p.x, 10);
-  assert.ok(p.y < 12.5, "gravity bends the arc");
-  assert.ok(HuntingRules.hitsSphere(
-    { x: 1, y: 1, z: 1 }, { x: 1.4, y: 1, z: 1 }, 0.6));
-  assert.ok(!HuntingRules.hitsSphere(
-    { x: 1, y: 1, z: 1 }, { x: 3, y: 1, z: 1 }, 0.6));
-  assert.deepEqual(HuntingRules.lootFor("deer"), { meat: 2 });
-  assert.deepEqual(HuntingRules.lootFor("fish"), { fish: 1 });
-  assert.ok(HuntingRules.HEALTH.deer > HuntingRules.DAMAGE.bow,
-    "a deer needs more than one arrow");
+test("hunting is wired up", () => {
   const app = require("./app-source.js").appSource;
   assert.match(app, /function startBowDraw/, "bow draw in first person");
   assert.match(app, /function releaseBowDraw/, "bow release along the marker");

@@ -22,32 +22,8 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
-  var GRAVITY = 9.8;
-  /* Seconds of holding until the string is fully drawn. */
-  var DRAW_TIME = 0.85;
-  /* A tap still looses a weak arrow instead of nothing. */
-  var MIN_POWER = 0.3;
-  /* A mouse click draws this long by itself before it looses (seconds). */
-  var CLICK_DRAW = 0.45;
-  /* Arrow speed at a tap and at full draw, metres per second. */
-  var MIN_SPEED = 15;
-  var FULL_SPEED = 36;
-  /* Spear throw speed at a tap and at a full wind-up. */
-  var SPEAR_MIN_SPEED = 13;
-  var SPEAR_FULL_SPEED = 27;
-  /* How far a shot carries, in metres of horizontal flight. Past
-     this it is spent: it loses its speed and falls, and can no
-     longer hit game. A lobbed full-draw arrow would otherwise
-     cross half the island, a lobbed spear far past any throw. */
-  var BOW_MAX_RANGE = 70;
-  var SPEAR_MAX_RANGE = 30;
-  /* Stamina per second while drawing and holding. */
-  var HOLD_STAMINA = 2.0;
-  /* After this long at full draw the aim sways (radians, growing). */
-  var SWAY_AFTER = 2.2;
-  var SWAY_MAX = 0.012;
-  /* Stuck arrows kept in the world for picking back up. */
-  var MAX_STUCK = 24;
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.hunting)) require("./data/hunting.js");
+  var HUNTING = InselAdventure.GameData.hunting, WEAPONS = HUNTING.weapons, GRAVITY = HUNTING.gravity, DRAW = HUNTING.draw;
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
@@ -63,26 +39,19 @@
 
   /** Draw power 0..1 for a hold of `held` seconds (eased). */
   function powerAt(held) {
-    var t = clamp(held / DRAW_TIME, 0, 1);
-    return MIN_POWER + (1 - MIN_POWER) * (1 - (1 - t) * (1 - t));
-  }
-
-  function speedAt(power) {
-    return MIN_SPEED + (FULL_SPEED - MIN_SPEED) * clamp(power, 0, 1);
+    var t = clamp(held / DRAW.full, 0, 1);
+    return DRAW.tap + (1 - DRAW.tap) * (1 - (1 - t) * (1 - t));
   }
 
   /** Flight speed of a weapon ("bow" | "spear") at a hold power. */
   function speedFor(kind, power) {
-    if (kind === "spear") {
-      return SPEAR_MIN_SPEED +
-        (SPEAR_FULL_SPEED - SPEAR_MIN_SPEED) * clamp(power, 0, 1);
-    }
-    return speedAt(power);
+    var speed = WEAPONS[kind].speed;
+    return speed[0] + (speed[1] - speed[0]) * clamp(power, 0, 1);
   }
 
   /** Carrying range of a weapon ("bow" | "spear"), in metres. */
   function maxRange(kind) {
-    return kind === "spear" ? SPEAR_MAX_RANGE : BOW_MAX_RANGE;
+    return WEAPONS[kind].range;
   }
 
   /**
@@ -113,7 +82,7 @@
 
   /** Arrow velocity along the marker for the given draw power. */
   function velocity(yaw, pitch, power) {
-    var dir = direction(yaw, pitch), speed = speedAt(power);
+    var dir = direction(yaw, pitch), speed = speedFor("bow", power);
     return { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed };
   }
 
@@ -128,8 +97,8 @@
 
   /**
    * One draw of the bow. start() begins, step(dt) advances and
-   * reports the stamina it costs, release() fires (returns power and
-   * speed), cancel() lets the string down. sway(now) is the aim
+   * reports the stamina it costs, release() fires (returns the
+   * power), cancel() lets the string down. sway(now) is the aim
    * wobble in radians for a long hold.
    */
   class Draw {
@@ -146,21 +115,21 @@
     step(dt) {
       if (!this.drawing || !(dt > 0)) return 0;
       this.held += dt;
-      return HOLD_STAMINA * dt;
+      return DRAW.stamina * dt;
     }
     get power() { return this.drawing ? powerAt(this.held) : 0; }
-    get full() { return this.drawing && this.held >= DRAW_TIME; }
+    get full() { return this.drawing && this.held >= DRAW.full; }
     /** Aim sway amplitude in radians; 0 until a long full hold. */
     sway() {
       if (!this.full) return 0;
-      return clamp((this.held - DRAW_TIME - SWAY_AFTER) * 0.004, 0, SWAY_MAX);
+      return clamp((this.held - DRAW.full - DRAW.sway.after) * DRAW.sway.grows, 0, DRAW.sway.most);
     }
     /** Loose the arrow; null when not drawing. */
     release() {
       if (!this.drawing) return null;
       var power = this.power;
       this.reset();
-      return { power: power, speed: speedAt(power) };
+      return { power: power };
     }
     /** Let the string down; true when a draw was cancelled. */
     cancel() {
@@ -171,27 +140,8 @@
   }
 
   var api = {
-    GRAVITY: GRAVITY,
-    DRAW_TIME: DRAW_TIME,
-    MIN_POWER: MIN_POWER, CLICK_DRAW: CLICK_DRAW,
-    MIN_SPEED: MIN_SPEED,
-    FULL_SPEED: FULL_SPEED,
-    SPEAR_MIN_SPEED: SPEAR_MIN_SPEED,
-    SPEAR_FULL_SPEED: SPEAR_FULL_SPEED,
-    BOW_MAX_RANGE: BOW_MAX_RANGE,
-    SPEAR_MAX_RANGE: SPEAR_MAX_RANGE,
-    maxRange: maxRange,
-    speedFor: speedFor,
-    trajectory: trajectory,
-    HOLD_STAMINA: HOLD_STAMINA,
-    SWAY_AFTER: SWAY_AFTER,
-    MAX_STUCK: MAX_STUCK,
-    direction: direction,
-    powerAt: powerAt,
-    speedAt: speedAt,
-    velocity: velocity,
-    dropAt: dropAt,
-    Draw: Draw
+    direction: direction, powerAt: powerAt, speedFor: speedFor, maxRange: maxRange,
+    trajectory: trajectory, velocity: velocity, dropAt: dropAt, Draw: Draw
   };
 
   InselAdventure.BowAim = api;
