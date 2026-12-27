@@ -200,7 +200,7 @@
    * minus gravel (soft-ground.js). Geometry without aSoft reads (0, 0, 0, 1),
    * which is none of them.
    */
-  function surface(material, tex, pits, doors, treeShade, pitSizes, /** @type {{ value: number } | undefined} */ groundDetail) {
+  function surface(material, tex, pits, doors, treeShade, pitSizes, groundDetail) {
     material.onBeforeCompile = function (shader) {
       shader.uniforms.uTreeShade = treeShade;
       shader.uniforms.uGroundDetail = groundDetail || { value: 1 };
@@ -213,8 +213,24 @@
       shader.uniforms.uPitSizes = pitSizes;
       shader.uniforms.uDoors = doors;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nattribute vec4 aSoft;\nvarying vec4 vSoft;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = aGround;\nvSoft = vec4(aSoft.xyz, 1.0 - aSoft.w);\nvSurface = position;\nvUp = normal.y;");
+        .replace("#include <common>", "#include <common>\nattribute vec3 aGround;\nattribute vec4 aSoft;\nvarying vec4 vSoft;\nvarying vec3 vGround;\nvarying vec3 vSurface;\nvarying float vUp;\nuniform float uGroundDetail;")
+        .replace("#include <begin_vertex>", [
+          "#include <begin_vertex>",
+          "vGround = aGround;",
+          "vSoft = vec4(aSoft.xyz, 1.0 - aSoft.w);",
+          "vSurface = position;",
+          "vUp = normal.y;",
+          "/* Near micro-relief (the ground-detail slider): the ground rises",
+          "   and dips a few centimetres by a smooth noise of its place, so",
+          "   flat stretches and straight ditch edges break up. It fades out",
+          "   with distance and never moves the ground the feet stand on. */",
+          "{",
+          "  float nearGround = exp(-distance(cameraPosition, position) * 0.012);",
+          "  float bump = sin(position.x * 0.83 + position.z * 0.61) * 0.5 +",
+          "    sin(position.z * 1.37 - position.x * 0.47) * 0.3 +",
+          "    sin((position.x + position.z) * 2.11) * 0.2;",
+          "  transformed.y += bump * 0.09 * uGroundDetail * nearGround * smoothstep(0.35, 0.8, normal.y);",
+          "}"].join("\n"));
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", [
           "#include <common>",

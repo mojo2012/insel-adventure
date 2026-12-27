@@ -199,14 +199,14 @@
         /** The richer ground detail, on or off at once, to compare. */
     function applyGround(/** @type {number} */ strength) {
       gameSettings.groundDetail = strength;
-      if (groundDetail) groundDetail.value = strength;
+      if (groundDetail) groundDetail.value = strength * 2;   // 50 % on the slider is the old 100 %
       saveSettings();
       renderSettings();
     }
     /** Worn rock edges, stronger or weaker at once, to compare. */
     function applyRock(/** @type {number} */ strength) {
       gameSettings.rockDetail = strength;
-      InselAdventure.NatureModels.setRockDetail(strength);
+      InselAdventure.NatureModels.setRockDetail(strength * 2);   // 50 % on the slider is the old 100 %
       saveSettings();
       renderSettings();
     }

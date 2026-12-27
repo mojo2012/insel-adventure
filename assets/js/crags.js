@@ -191,6 +191,30 @@
   function merged(THREE, meshes) {
     var g = InselAdventure.MeshTools.mergeParts(THREE, meshes.map(function (mesh) { return { geo: mesh.geometry, matrix: mesh.matrixWorld }; }));
     g.deleteAttribute("uv"); g.deleteAttribute("color");
+    /* Soften the cut facets, as on the boulders: average the face normals
+       that share a corner and blend most of the way there, so light rolls
+       over a block edge instead of stopping at a hard straight line. Only
+       the drawn normals change; the surfaces one bumps into and stands
+       on are read from the blocks themselves and stay exact. */
+    var pos = g.attributes.position, nor = g.attributes.normal;
+    if (pos && nor) {
+      var sums = {}, i, key;
+      for (i = 0; i < pos.count; i++) {
+        key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
+        var s = sums[key] || (sums[key] = [0, 0, 0]);
+        s[0] += nor.getX(i); s[1] += nor.getY(i); s[2] += nor.getZ(i);
+      }
+      for (i = 0; i < pos.count; i++) {
+        key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
+        var a = sums[key], len = Math.hypot(a[0], a[1], a[2]) || 1;
+        var x = nor.getX(i) * 0.25 + a[0] / len * 0.75;
+        var y = nor.getY(i) * 0.25 + a[1] / len * 0.75;
+        var z = nor.getZ(i) * 0.25 + a[2] / len * 0.75;
+        var l = Math.hypot(x, y, z) || 1;
+        nor.setXYZ(i, x / l, y / l, z / l);
+      }
+      nor.needsUpdate = true;
+    }
     return g;
   }
   /**

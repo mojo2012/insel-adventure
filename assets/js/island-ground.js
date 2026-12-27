@@ -27,7 +27,7 @@
     var groundColors, groundAttrs, groundSoft, groundGeo, groundMaterial, groundTiles = [], trenchView = null;
     /* Metres from the camera at which the shadows of trees end and painted shade takes over. */
     var treeShade = { value: game.softwareRenderer ? -30 : 52 };
-    var groundDetail = { value: typeof game.groundDetail === "number" ? game.groundDetail : game.groundDetail === false ? 0 : 1 };
+    var groundDetail = { value: (typeof game.groundDetail === "number" ? game.groundDetail : game.groundDetail === false ? 0 : 1) * 2 };   // 50 % on the slider is the old 100 %
 
     /* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
     (function island() {

@@ -76,7 +76,7 @@
    */
   function strength(value) {
     if (value === false) return 0;
-    var n = typeof value === "number" && isFinite(value) ? value : 1;
+    var n = typeof value === "number" && isFinite(value) ? value : 0.5;   // 50 % is the strength the effects were tuned at
     return Math.max(0, Math.min(1.5, n));
   }
   function normalize(raw) {
