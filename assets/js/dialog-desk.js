@@ -111,9 +111,11 @@
         btn.setAttribute("aria-pressed",
           (btn.getAttribute("data-soft") === "on") === (gameSettings.softDistance !== false) ? "true" : "false");
       });
-      document.querySelectorAll("#groundRow .qualityBtn").forEach(function (btn) {
-        btn.setAttribute("aria-pressed",
-          (btn.getAttribute("data-ground") === "on") === (gameSettings.groundDetail !== false) ? "true" : "false");
+      [["ground", gameSettings.groundDetail], ["rock", gameSettings.rockDetail]].forEach(function (pair) {
+        var slider = document.getElementById(pair[0] + "Strength");
+        if (slider) slider.value = Math.round((typeof pair[1] === "number" ? pair[1] : 1) * 100);
+        var label = document.getElementById(pair[0] + "StrengthValue");
+        if (label) label.textContent = Math.round((typeof pair[1] === "number" ? pair[1] : 1) * 100) + " %";
       });
       document.querySelectorAll("#debugRow .qualityBtn").forEach(function (btn) {
         btn.setAttribute("aria-pressed",
@@ -195,9 +197,16 @@
       renderSettings();
     }
         /** The richer ground detail, on or off at once, to compare. */
-    function applyGround(/** @type {boolean} */ on) {
-      gameSettings.groundDetail = on;
-      if (groundDetail) groundDetail.value = on ? 1 : 0;
+    function applyGround(/** @type {number} */ strength) {
+      gameSettings.groundDetail = strength;
+      if (groundDetail) groundDetail.value = strength;
+      saveSettings();
+      renderSettings();
+    }
+    /** Worn rock edges, stronger or weaker at once, to compare. */
+    function applyRock(/** @type {number} */ strength) {
+      gameSettings.rockDetail = strength;
+      InselAdventure.NatureModels.setRockDetail(strength);
       saveSettings();
       renderSettings();
     }
@@ -301,8 +310,9 @@
     document.querySelectorAll("#softRow .qualityBtn").forEach(function (btn) {
       btn.addEventListener("click", function () { applySoft(btn.getAttribute("data-soft") === "on"); });
     });
-    document.querySelectorAll("#groundRow .qualityBtn").forEach(function (btn) {
-      btn.addEventListener("click", function () { applyGround(btn.getAttribute("data-ground") === "on"); });
+    [["groundStrength", applyGround], ["rockStrength", applyRock]].forEach(function (pair) {
+      var slider = document.getElementById(pair[0]);
+      if (slider) slider.addEventListener("input", function () { pair[1](Number(slider.value) / 100); });
     });
     /* Settings tabs: general, graphics, key bindings. */
     var /** @type {string | null} */ settingsTab = "general";

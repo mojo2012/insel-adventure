@@ -74,6 +74,11 @@
    * their action (or stay unbound when even that is taken), so the game
    * always starts with a usable, conflict-free layout.
    */
+  function strength(value) {
+    if (value === false) return 0;
+    var n = typeof value === "number" && isFinite(value) ? value : 1;
+    return Math.max(0, Math.min(1.5, n));
+  }
   function normalize(raw) {
     var source = raw && typeof raw === "object" ? raw : {};
     var stored = source.bindings && typeof source.bindings === "object" ? source.bindings : {};
@@ -97,7 +102,11 @@
       /* The softened far distance; only an explicit false turns it off. */
       softDistance: source.softDistance !== false,
       /* The richer ground detail; only an explicit false turns it off. */
-      groundDetail: source.groundDetail !== false,
+      /* Effect strengths 0..1.5 (a slider in the settings); the old
+         on/off values still read: false is 0, true or missing is 1. */
+      groundDetail: strength(source.groundDetail),
+      rockDetail: strength(source.rockDetail),
+      /* Worn rock edges; only an explicit false turns them off. */
       bindings: bindings
     };
   }

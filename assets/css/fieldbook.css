@@ -300,6 +300,9 @@ button.invSlot:hover { background: rgba(120,84,40,.16); }
 .helpNotes li { margin-bottom: 7px; }
 .setNote { margin-bottom: 10px !important; font-size: 16px; color: var(--soft); }
 .qualityRow, .setActions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.strengthRow { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.strengthRow input[type="range"] { flex: 1; min-width: 0; accent-color: #7a5a34; height: 28px; }
+.strengthValue { min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
 .qualityBtn { flex: 1 1 110px; }
 .setActions .setBtn { flex: 1 1 150px; }
 .bindGroupHead { margin: 12px 0 2px; font-family: var(--typed); -webkit-text-stroke: .35px; font-size: 15px; }

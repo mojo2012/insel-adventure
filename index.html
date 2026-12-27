@@ -1088,9 +1088,15 @@
         </div>
         <h3 class="setHeading" id="setGroundHead" data-text="page.groundDetail"></h3>
         <p class="setNote" data-text="page.groundDetailNote"></p>
-        <div class="qualityRow" id="groundRow" role="group" data-text-label="page.groundDetail">
-          <button type="button" class="qualityBtn" data-ground="off" aria-pressed="false" data-text="page.off"></button>
-          <button type="button" class="qualityBtn" data-ground="on" aria-pressed="true" data-text="page.on"></button>
+        <div class="strengthRow">
+          <input type="range" id="groundStrength" min="0" max="150" step="5" value="100" data-text-label="page.groundDetail">
+          <span class="strengthValue" id="groundStrengthValue">100 %</span>
+        </div>
+        <h3 class="setHeading" id="setRockHead" data-text="page.rockDetail"></h3>
+        <p class="setNote" data-text="page.rockDetailNote"></p>
+        <div class="strengthRow">
+          <input type="range" id="rockStrength" min="0" max="150" step="5" value="100" data-text-label="page.rockDetail">
+          <span class="strengthValue" id="rockStrengthValue">100 %</span>
         </div>
       </section>
       <section class="setGroup" data-tab="general" aria-labelledby="setDebugHead">

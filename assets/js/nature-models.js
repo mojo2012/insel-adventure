@@ -827,6 +827,7 @@
     "uniform float uRockMossScale;",
     "uniform float uRockLichenScale;",
     "uniform float uRockWorldSize;",
+    "uniform float uRockDetail;",
     "varying vec3 vRockPos;",
     "/* flat: a hash of it must not change from pixel to pixel. */ flat varying vec3 vRockOrigin;",
     "varying vec3 vRockNormal;",
@@ -874,6 +875,10 @@
    * lets forest and gorge rocks grow moss while exposed coastal and high
    * rocks stay mostly bare with a little lichen.
    */
+  /* Worn edges on rock (a setting, to compare): one switch for every
+     rock material, so crags, boulders and cliffs change together. */
+  var rockDetail = { value: 1 };
+  function setRockDetail(strength) { rockDetail.value = strength === false ? 0 : strength === true || strength == null ? 1 : strength; }
   function rock(material, textures, amount, mossTop, options) {
     /* Cast from the lit side: shadows start right at the foot of a stone, and
        walls the sun only grazes are not hatched by their own shadow. */
@@ -901,6 +906,7 @@
         value: options.lichenScale == null ? 1 : options.lichenScale
       };
       shader.uniforms.uRockWorldSize = { value: worldSize };
+      shader.uniforms.uRockDetail = rockDetail;
 
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", [
@@ -1056,6 +1062,12 @@
           "    rockAlbedo *= 1.0 - rockCavity * 0.13 - rockCrack * 0.20;",
           "    rockAlbedo *= 1.0 + rockExposed * 0.10;",
           "    rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(1.20, 1.16, 1.08) + vec3(0.016, 0.014, 0.010), rockChip * 0.52);",
+          "    /* Worn edges: where a face turns away from flat (the bevel of a",
+          "       block, a chipped corner) the stone is paler and rounder in the",
+          "       light, so straight cut lines read as weathered rock. */",
+          "    float rockEdge = uRockDetail * smoothstep(0.55, 0.92, 1.0 - abs(worldN.y)) *",
+          "      (0.35 + 0.65 * max(rockChip, rockExposed));",
+          "    rockAlbedo = mix(rockAlbedo, rockAlbedo * vec3(1.28, 1.22, 1.12) + vec3(0.020, 0.018, 0.013), rockEdge * 0.55);",
           "    float rockBase = uRockObject * smoothstep(0.28, -0.85,",
           "      (vRockPos.y - vRockOrigin.y) / max(vRockScale, 0.001));",
           "    float rockLowGround = 1.0 - smoothstep(0.4, 4.6, vRockPos.y);",
@@ -1084,6 +1096,9 @@
           "    float rockMoss = smoothstep(rockMossThreshold, rockMossThreshold + 0.17,",
           "      rockMossPotential + (rockFineSurface.a - 0.5) * 0.09);",
           "    rockMoss = clamp(rockMoss * bare, 0.0, 0.92);",
+          "    /* Moss holds first on the upper edges, breaking the straight line. */",
+          "    rockMoss = clamp(rockMoss + uRockDetail * smoothstep(0.15, 0.65, worldN.y) *",
+          "      smoothstep(0.95, 0.55, worldN.y) * rockSuitability * 0.35, 0.0, 0.92);",
           "    vec3 rockMossColor = mix(vec3(0.018, 0.052, 0.012), vec3(0.052, 0.112, 0.026), rockFineMask.r);",
           "    rockMossColor = mix(rockMossColor, vec3(0.105, 0.155, 0.040),",
           "      smoothstep(0.60, 0.90, rockFineSurface.a) * 0.32);",
@@ -1116,7 +1131,7 @@
           "",
           "    /* Relief normal from the height slope; moss softens it, distance",
           "       fades it so far cliffs do not shimmer. */",
-          "    rockReliefWorld = (rockFineRelief * 0.42 + rockMacroRelief * (0.07 + 0.55 * rockBroad)) *",
+          "    rockReliefWorld = (rockFineRelief * mix(0.42, 0.72, uRockDetail) + rockMacroRelief * (0.07 + 0.55 * rockBroad)) *",
           "      (0.34 + 0.66 * max(rockDetailFade, rockBroad * 0.6)) * bare * (1.0 - rockMoss * 0.55) + rockGullyRelief * 0.60 * bare;",
           "  }",
           "}"].join("\n");
@@ -1175,6 +1190,63 @@
     function stone(/** @type {string} */ name, /** @type {boolean} */ far) {
       var whole = shape(name), geometry = (far ? InselAdventure.FarShapes.of(THREE, whole) : whole).toNonIndexed();
       geometry.deleteAttribute("uv"); geometry.deleteAttribute("color");
+      /* Round the silhouette: split every triangle in sixteen and push the
+         new corners in and out by a smooth noise of their place, so the
+         outline against the sky is a weathered curve instead of straight
+         cuts. Corners that share a place move together, so no cracks.
+         The collider is a plain circle either way. */
+      if (!far) {
+        var src = geometry.attributes.position, out = [];
+        function corner(i) { return [src.getX(i), src.getY(i), src.getZ(i)]; }
+        function mid(a, b) { return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]; }
+        function pushed(v) {
+          var n = Math.sin(v[0] * 5.1 + v[1] * 3.7) * 0.5 +
+            Math.sin(v[1] * 6.3 + v[2] * 4.9) * 0.3 +
+            Math.sin(v[2] * 7.7 + v[0] * 5.9) * 0.2;
+          var d = Math.hypot(v[0], v[1], v[2]) || 1, s = 1 + n * 0.055;
+          return [v[0] * s, v[1] * s, v[2] * s];
+        }
+        function split(a, b, c, depth) {
+          if (!depth) {
+            [a, b, c].forEach(function (v) {
+              var q = pushed(v); out.push(q[0], q[1], q[2]);
+            });
+            return;
+          }
+          var ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+          split(a, ab, ca, depth - 1); split(ab, b, bc, depth - 1);
+          split(ca, bc, c, depth - 1); split(ab, bc, ca, depth - 1);
+        }
+        for (var f = 0; f + 2 < src.count; f += 3)
+          split(corner(f), corner(f + 1), corner(f + 2), 2);
+        geometry = new THREE.BufferGeometry();
+        geometry.setAttribute("position",
+          new THREE.Float32BufferAttribute(out, 3));
+        geometry.computeVertexNormals();
+      }
+      /* Soften the cut facets: average the face normals that share a
+         corner and blend most of the way there, so light rolls over an
+         edge instead of stopping at a hard straight line. The shape
+         itself does not move, so collision is untouched. */
+      var pos = geometry.attributes.position, nor = geometry.attributes.normal;
+      if (pos && nor) {
+        var sums = {}, i, key;
+        for (i = 0; i < pos.count; i++) {
+          key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
+          var s = sums[key] || (sums[key] = [0, 0, 0]);
+          s[0] += nor.getX(i); s[1] += nor.getY(i); s[2] += nor.getZ(i);
+        }
+        for (i = 0; i < pos.count; i++) {
+          key = pos.getX(i).toFixed(4) + "," + pos.getY(i).toFixed(4) + "," + pos.getZ(i).toFixed(4);
+          var a = sums[key], len = Math.hypot(a[0], a[1], a[2]) || 1;
+          var x = nor.getX(i) * 0.25 + a[0] / len * 0.75;
+          var y = nor.getY(i) * 0.25 + a[1] / len * 0.75;
+          var z = nor.getZ(i) * 0.25 + a[2] / len * 0.75;
+          var l = Math.hypot(x, y, z) || 1;
+          nor.setXYZ(i, x / l, y / l, z / l);
+        }
+        nor.needsUpdate = true;
+      }
       return geometry;
     }
     var Levels = InselAdventure.CrownLevels;
@@ -1242,7 +1314,7 @@
   }
 
   InselAdventure.NatureModels = {
-    create: create, foliage: foliage, barkScale: barkScale, weathered: weathered, peeling: peeling, rock: rock,
+    create: create, setRockDetail: setRockDetail, foliage: foliage, barkScale: barkScale, weathered: weathered, peeling: peeling, rock: rock,
     textureTools: { randomSource: randomSource, tileFbm: tileFbm, dataTexture: dataTexture, paintSurface: paintSurface, drawLeaf: drawLeaf }
   };
 })(typeof window !== "undefined" ? window : globalThis);

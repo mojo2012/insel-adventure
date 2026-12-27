@@ -213,6 +213,7 @@ var starMat, starPoints;
 /* Shared tree and rock parts with their textures (nature-models.js). */
 var photoScans = await IA.PhotoScans.load(softwareRenderer || atmosphere.quality === "low" ? 512 : 1024);
 var [models, scenes] = await Promise.all([IA.ModelStore.load(THREE), IA.ModelStore.loadScenes()]);
+IA.NatureModels.setRockDetail(gameSettings.rockDetail);
 var nature = IA.NatureModels.create(THREE, renderer, {
   scans: photoScans, models: models,
   quality: atmosphere.quality,
