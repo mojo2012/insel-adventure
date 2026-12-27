@@ -858,3 +858,25 @@ Open points, in this order:
       blocks its whole deck rectangle, also where only posts stand, and its ends
       have no radius along the bridge; `CollisionGrid.resolve` pushes due +x when
       the body is exactly in a collider's middle.
+
+## Performance: dynamic resolution instead of DLSS/FSR/XeSS (noted 2026-12-27)
+
+DLSS and XeSS are vendor libraries with no browser access, WebGL or WebGPU;
+they cannot be used here. FSR is an open shader approach and could be rebuilt,
+but most of it already exists: upscaling on low/medium (like FSR 1), the
+temporal calming in the final pass (like FSR 2, without motion vectors), and
+the frame governor lowering resolution and quality when frames get slow.
+A real FSR-2-style pass would need motion vectors for everything that moves
+(player, animals, water, trees in wind) or it ghosts; that is a large change
+to the render pipeline for perhaps 20-40% on weak devices at ~70% render
+resolution.
+
+For later, the cheaper lever first:
+
+- [ ] Dynamic resolution: let the frame governor move the render scale
+      smoothly instead of in steps, so the frame rate holds without visible
+      jumps in sharpness.
+- [ ] Sharpening in the upscale/temporal pass, so a lower render resolution
+      stays crisp; measure where the frame time actually goes before and
+      after (draw calls, triangles, drawn size are in the performance
+      display, Shift+P).

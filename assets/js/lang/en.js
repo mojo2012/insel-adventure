@@ -2536,6 +2536,8 @@
         general: "General",
         softDistance: "Soft distance",
         softDistanceNote: "What lies some hundred metres away is drawn a little softer, as seen through haze. Distant trees and crags shimmer less; near things stay sharp. Off means everything equally sharp, and the distance may shimmer.",
+        groundDetail: "Ground detail",
+        groundDetailNote: "Fine grain, dry and damp patches and more relief in the light on meadows, soil and stone. Switch it on and off to compare; it costs practically no performance, as it runs in the existing shader.",
         testingOnlyDebugMode: "For testing only: in debug mode the large map shows the “Place” field and the “To the cross” button at the top left, the mouse shows the coordinates of the spot below it, all places and ruins that can be found are on the map (the undiscovered ones written in red, with a label and coordinates), and [F12] jumps straight to the red cross. If a helper such as Claude or Flauschi is running on this computer in the folder of the game, it can then also look on and play along; a sign at the bottom left shows its name when it is there. Without debug mode none of this is visible and F12 remains your browser's key. In debug mode you also never die: damage still hurts, but health never reaches zero. And Enter opens the chat line in single player too, where /debug weather=sunny and /debug time=8:30 set weather and time (/debug day, /debug night and /debug help work as well).",
         off: "Off",
         on: "On",
