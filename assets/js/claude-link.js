@@ -65,7 +65,7 @@
      */
     constructor(o) {
       var self = this;
-      this.o = o; this.socket = null; this.key = null; this.looks = 0; this.gaveWay = null;
+      this.o = o; this.socket = null; this.key = null; this.looks = 0; this.gaveWay = null; this.who = "Claude";
       current = this;
       if (!atHome(global.location)) return;
       /* Another window of the game took over; this one is back when it is used again. */
@@ -85,7 +85,7 @@
     }
     hangUp() {
       var socket = this.socket;
-      this.socket = null; this.key = null;
+      this.socket = null; this.key = null; this.who = "Claude";
       if (socket) { socket.onclose = null; socket.close(); this.o.changed(false); }
     }
     /** The file has been read: { port, key }. */
@@ -95,12 +95,17 @@
       var self = this, socket = new global.WebSocket("ws://127.0.0.1:" + Number(address.port) + "/?key=" + encodeURIComponent(address.key));
       this.socket = socket; this.key = address.key;
       socket.onopen = function () { self.o.changed(true); };
-      socket.onclose = function (e) { if (e.code === REPLACED) self.gaveWay = address.key; if (self.socket === socket) { self.socket = null; self.key = null; self.o.changed(false); } };
+      socket.onclose = function (e) { if (e.code === REPLACED) self.gaveWay = address.key; if (self.socket === socket) { self.socket = null; self.key = null; self.who = "Claude"; self.o.changed(false); } };
       socket.onmessage = function (e) { self.answer(socket, e.data); };
     }
     answer(socket, message) {
       var asked, handle = this.o.handle;
       try { asked = JSON.parse(message); } catch (e) { return; }
+      if (typeof asked.who === "string") {
+        this.who = asked.who.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 40) || "Claude";
+        this.o.changed(true);
+        return;
+      }
       function reply(rest) { if (socket.readyState === 1) socket.send(JSON.stringify(Object.assign({ id: asked.id }, rest))); }
       new Promise(function (resolve) { resolve(handle(asked.tool, asked.input || {})); })
         .then(function (result) { reply({ result: result }); }, function (err) { reply({ error: err && err.message || String(err) }); });

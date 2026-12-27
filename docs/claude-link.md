@@ -15,7 +15,7 @@ deinem Spielstand, ohne Bildschirmfotos.
 4. `index.html` **aus demselben Ordner** im Browser öffnen und im Zahnrad den
    Debug-Modus einschalten. Danach die Seite einmal neu laden, dann weiß Claude
    auch, welche Zeile im Programm ein Ding gezeichnet hat.
-5. Nach ein paar Sekunden steht unten links „Claude ist dabei“.
+5. Nach ein paar Sekunden steht unten links „Claude ist dabei“ — oder der Name, mit dem sich der Helfer vorstellt, zum Beispiel „Flauschi ist dabei“.
 
 Dann genügt zum Beispiel: „Schau dir an, was da vor mir ist, und behebe es.“
 Das Fenster des Spiels muss sichtbar bleiben; in einem verdeckten Tab hält der
