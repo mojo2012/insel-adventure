@@ -124,9 +124,7 @@ water and shaders stay rules, with their numbers as data.
 - [x] Finds at the sea (`data/finds.js`), the animals and where they live (`data/animals.js`).
 - [x] Hunting (`data/hunting.js`), fishing, worms and traps (`data/fishing.js`), the songbirds, where mushrooms and palms grow.
 - [x] Age, wood and bark of trees, planted fruit (`data/forestry.js`), pits, water, clay and mining (`data/digging.js`), the day, needs and sleep (`data/needs.js`).
-- [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by
-      the order of planting, so the first change of the ground needs a way
-      to carry over old saves.
+- [ ] The ground as a height map, see "The island as a file" below.
 
 ### Everything drawn, and whether it is a file yet
 
@@ -179,6 +177,22 @@ packed file is made from them (commit hook), so that the game still runs from `f
 
 Stays in the code, because it follows the island or the game: foam and light on the water, the
 depth map of the sea, the light around the rocks, name signs of other players.
+
+### The island as a file
+
+Planned, not started; the largest piece, worth it once the land is to be shaped by hand. Goal: the
+ground is a height map (a grey picture, 705 x 705 points, one height each), not a
+Blender file: walking, digging and water need the even grid, and overhangs are models
+already (crags, cliff). Blender gets it through a tool. In this order:
+
+- [ ] Saves by position: felled trees and gathered things are saved by the order of
+      planting, so any change of the ground or the planting would take away the wrong ones.
+      Old saves have to be carried over. Useful by itself.
+- [ ] Save the ground as it is now as a height map and load it instead of calculating it (about
+      1.4 s). Nothing changes to the eye. Heights need 16 bit, 8 would make steps.
+- [ ] Rivers, lakes, coast, trails and the places of caves and sights as data that can be edited.
+      They are calculated together with the ground now and would no longer fit it.
+- [ ] A tool that turns the height map into a mesh for Blender and back.
 
 ## Option: one flow model for water and lava
 
