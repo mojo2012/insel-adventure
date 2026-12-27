@@ -19,7 +19,10 @@
        Tens of thousands of detailed trees/objects are grouped into chunks;
        only chunks near the camera are rendered. The much denser background
        forest is streamed separately by ForestStreamer below. */
-    var CHUNK = 288, CRAG_NEAR = 80;
+    var CHUNK = 288;
+    /* Detailed crags this far: their far skin flickers where its detail falls
+       below a pixel, well beyond the old 80 m. */
+    var CRAG_NEAR = 170;
     /* Distances from the camera over which trees become simpler. near: the leaves
        of a crown follow the shape key of its file, see crown-levels.js, and
        trunks blend into plainer ones; far: they blend into a flat stand-in. */

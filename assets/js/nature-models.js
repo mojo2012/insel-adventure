@@ -1237,7 +1237,7 @@
     return {
       frondMaterial: function (far) {
         return foliage(new THREE.MeshLambertMaterial(far
-          ? { map: maps.frond, color: new THREE.Color(0.86, 0.86, 0.86), alphaTest: 0.5, side: THREE.DoubleSide }   // the card catches more light than its leaflets
+          ? { map: maps.frond, color: new THREE.Color(0.86, 0.86, 0.86), alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide }   // the card catches more light than its leaflets
           : { map: maps.leaflet, vertexColors: true, side: THREE.DoubleSide }), true);
       },
       geo: geo, maps: maps, bark: bark, birchBark: birchBarkTextures(THREE), birchLimb: birchLimbTexture(THREE), palmBark: palmBarkTextures(THREE, options.scans),
