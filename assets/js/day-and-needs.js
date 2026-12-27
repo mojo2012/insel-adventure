@@ -110,7 +110,9 @@
     /** The most urgent need as a line on the screen. */
     function showWarning() {
       $("coldVin").style.opacity = S.cold ? 1 : 0;
-      $("heatVin").style.opacity = S.heat ? Math.min(1, 0.25 + S.heat) : 0;
+      /* A gentle glow in the pleasant band, the warning glow only above it. */
+      $("heatVin").style.opacity = S.heat > NEEDS.heat.hurts ? Math.min(1, 0.25 + S.heat) :
+        S.heat >= NEEDS.heat.warms ? 0.12 : 0;
       var warn = $("warn"), text =
         S.diving && S.breath < NEEDS.low.breath ? phrase("game.airRunningLowSurface") :
         S.heat > NEEDS.heat.warns ? phrase("game.lavaGlowingHotMove") :

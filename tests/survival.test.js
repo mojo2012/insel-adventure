@@ -20,6 +20,29 @@ test("all effort of the game goes through one place", () => {
   assert.equal((app.match(/S\.hunger - /g) || []).length, 1);
 });
 
+test("by the lava at night there is a pleasant band: neither cold nor heat damage", () => {
+  const { HeatRules } = require("../assets/js/core.js");
+  // A cold night: day 3 is spring before the warm spell, hour 0 is night.
+  const at = (heat) => {
+    const s = { health: 80, hunger: 90, thirst: 90, stamina: 50, hour: 0, day: 3, speedNow: 0, grounded: true, announced: {} };
+    SurvivalSystem.tick(s, 10, { heat });
+    return s;
+  };
+  const away = at(0);
+  assert.equal(away.cold, true, "away from the lava the night is cold");
+  assert.ok(away.health < 80, "and it hurts: " + away.health);
+  for (const heat of [0.06, 0.2, 0.405]) {
+    const pleasant = at(heat);
+    assert.equal(pleasant.cold, false, "heat " + heat + " warms against the cold");
+    assert.ok(pleasant.health >= 80, "heat " + heat + " does not hurt: " + pleasant.health);
+    assert.equal(HeatRules.damage(heat), 0);
+  }
+  const close = at(0.6);
+  assert.equal(close.cold, false);
+  assert.ok(close.health < 80, "too close hurts again: " + close.health);
+  assert.equal(HeatRules.warms(0.05), false, "a trace of heat does not warm yet");
+});
+
 test("lava heat hurts by proximity, and touching lava is death", () => {
   const { HeatRules } = require("../assets/js/core.js");
   assert.equal(HeatRules.fromDistance(0, 12), 1);
