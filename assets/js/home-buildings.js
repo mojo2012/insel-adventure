@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - campfire, hut, mat, bed, well, fish trap, cabinet and chest
+ * Insel Adventure - campfire, hut, well, fish trap, cabinet and chest
  * in the world: putting up their models (assets/models) and what one does with
  * them. Workshops are in workshops.js.
  */
@@ -13,7 +13,7 @@
   function create(THREE, game) {
     var {
       clamp, mulberry, reducedMotion, waterLevelAt, waterDepthAt, groundH, groundNormal, groundBaseY, shoreDistance, scene, atmosphere,
-      photoScans, models, addCollider, collisionGrid, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
+      photoScans, models, addCollider, bankedGroundH, wrecks, seaLife, raisedFloorAt, stoneFloorAt,
       controlHeading, softSprite, places, S, workshops, recordDiscovery, canAfford, payCost, toast, refreshHUD, bumpChip, absHours
     } = game;
 
@@ -186,28 +186,6 @@
       made.group.position.set(x, y, z);
       made.group.rotation.y = rotY;
       return made;
-    }
-    /** Sleeping mat of bound reeds; every stalk follows the ground. */
-    function matModel(x, z, rotY, floor) {
-      var made = standing("mat", x, z, rotY, floor, 0, 0), y = made.group.position.y, c = Math.cos(rotY), s = Math.sin(rotY);
-      made.group.position.y += 0.015;
-      if (floor == null) made.group.traverse(function (o) {
-        if (!o.isMesh) return;
-        var at = (o.geometry = o.geometry.clone()).attributes.position;
-        for (var i = 0; i < at.count; i++) at.setY(i, at.getY(i) + groundH(x + at.getX(i) * c + at.getZ(i) * s, z - at.getX(i) * s + at.getZ(i) * c) - y);
-        o.geometry.computeBoundingSphere();
-      });
-      return { x: x, z: z, y: floor, rot: rotY, group: made.group, kind: "mat" };
-    }
-    function buildMat(x, z, rotY, floor) { return raise(matModel(x, z, rotY, floor), game.mats, 0); }
-    function bedModel(x, z, rotY, floor) {
-      var made = standing("bed", x, z, rotY, floor, 1.5, 0.7);
-      return { x: x, z: z, rot: rotY, group: made.group, body: made.collider, kind: "bed", y: floor };
-    }
-    function buildBed(x, z, rotY, floor) {
-      var bed = raise(bedModel(x, z, rotY, floor), game.beds, 0), half = bed.body.hz - bed.body.hx, dx = Math.sin(rotY) * half, dz = Math.cos(rotY) * half;
-      bed.collider = collisionGrid.addCapsule(x - dx, z - dz, x + dx, z + dz, bed.body.hx, { built: true, floor: floor });
-      return bed;
     }
     function wellModel(x, z, rotY) {
       var made = standing("well", x, z, rotY, null, 1.7, 0);
@@ -436,24 +414,22 @@
     /* What the code does for the buildings of data/buildings.js. at: { x, z, rot, y },
        y only for furniture on a floor. model: made, but not standing there yet (also
        the preview of a site); build: puts it up; list: all that stand. A new building
-       needs a line here; the workshops bring theirs. */
+       needs a line here; the workshops and the classes of entities/ bring theirs. */
     var KINDS = {
       fire: { model: function (at) { return campfireModel(at.x, at.z); }, build: function (at) { return buildCampfire(at.x, at.z); }, list: function () { return game.campfires; } },
-      mat: furniture(matModel, buildMat, function () { return game.mats; }),
-      bed: furniture(bedModel, buildBed, function () { return game.beds; }),
       cabinet: storage("cabinet", cabinetModel, buildCabinet),
       chest: storage("chest", chestModel, buildChest),
       well: { model: function (at) { return wellModel(at.x, at.z, at.rot); }, build: function (at) { return buildWell(at.x, at.z, at.rot); }, list: function () { return game.wells; } },
       hut: hut("hut"),
       house: hut("house")
     };
+    InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
+      KINDS[Kind.id] = { model: function (at) { return game.entities.make(Kind.id, at); }, build: function (at) { return game.entities.place(Kind.id, at); }, list: function () { return game.entities.of(Kind.id); } };
+    });
     workshops.KINDS.forEach(function (kind) {
       KINDS[kind] = { model: function (at) { return workshops.model(kind, at.x, at.z, at.rot); },
         build: function (at) { return workshops.build(kind, at.x, at.z, at.rot); }, list: function () { return workshops.lists[kind]; } };
     });
-    function furniture(model, build, list) {
-      return { model: function (at) { return model(at.x, at.z, at.rot, at.y); }, build: function (at) { return build(at.x, at.z, at.rot, at.y); }, list: list };
-    }
     function storage(kind, model, build) {
       return { model: function (at) { return model(at.x, at.z, at.rot, null, at.y); }, build: function (at) { return build(at.x, at.z, at.rot, null, at.y); },
         list: function () { return game.cabinets.filter(function (c) { return c.kind === kind; }); } };
@@ -463,8 +439,8 @@
         list: function () { return game.huts.filter(function (h) { return h.kind === kind; }); } };
     }
     return {
-      KINDS, raise, campfireModel, buildCampfire, hutModel, buildHut, hutInside, playerInHut, hutGroundAt, standingHeight, collideHutWalls, matModel,
-      buildMat, bedModel, buildBed, wellModel, buildWell, nearSea, craftContext, buildFishTrap, refreshFishTrapVisual, updateFishTraps, nearFishTrap,
+      KINDS, raise, campfireModel, buildCampfire, hutModel, buildHut, hutInside, playerInHut, hutGroundAt, standingHeight, collideHutWalls,
+      wellModel, buildWell, nearSea, craftContext, buildFishTrap, refreshFishTrapVisual, updateFishTraps, nearFishTrap,
       fishTrapSpot, placeFishTrap, collectFishTrap, repairFishTrap, takeFishTrap, cabinetModel, buildCabinet, chestModel, buildChest
     };
   }

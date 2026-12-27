@@ -140,9 +140,9 @@ test("trees grow from the youngest age to the oldest, and what is planted has a 
 test("digging, needs and sleep: chances stay chances, and sleep has a name for every choice", () => {
   for (const { chance } of [digging.groundwater, digging.clay]) assert.ok(chance[0] > 0 && chance[0] < chance[1] && chance[1] < 1);
   assert.ok(digging.boulder.stones[0] <= digging.boulder.stones[1] && digging.boulder.range[0] < digging.boulder.range[1]);
-  const { sleep, day, share } = needs;
+  const { sleep, day, share } = needs, { of } = globalThis.InselAdventure.Abilities.SleepingPlace;
   assert.ok(day.warm[0] < day.warm[1] && day.warm[1] <= day.season * 4 && day.night[1] < day.night[0]);
   assert.ok(share.needs > 0 && share.needs <= 1 && share.effort > 0 && share.effort <= 1);
   for (const choice of sleep.choices) assert.ok((choice.hour == null) !== (choice.hours == null) && Languages.de.ui.core.sleep[choice.id], choice.id);
-  assert.ok(sleep.on.bed.health > sleep.on.mat.health && sleep.on.hut);
+  assert.ok(of("bed").health > of("mat").health && sleep.on.hut);
 });

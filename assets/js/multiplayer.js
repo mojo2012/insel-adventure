@@ -17,6 +17,7 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var phrase = (InselAdventure.phrase ? InselAdventure : require("./texts.js")).phrase;
+  if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
 
   var PROTOCOL = 1;
   var MAX_PLAYERS = 4;
@@ -37,10 +38,11 @@
      A delta carries exactly these; applying one is additive/idempotent,
      so receiving the same delta twice changes nothing. */
   var WORLD_KEYS = ["day", "hour", "felled", "forestFelled", "nodes",
-    "fires", "huts", "mats", "beds", "wells", "furnaces", "kilns",
+    "fires", "huts", "wells", "furnaces", "kilns",
     "forges", "smokehouses", "saltPans", "cabinets", "chests", "treeGear", "bases", "holes",
     "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
-    "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut", "trenches"];
+    "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut", "trenches"]
+    .concat(InselAdventure.Entities.all().map(function (/** @type {any} */ Kind) { return Kind.saveAs; }));
 
   function randomCode(random) {
     var rnd = typeof random === "function" ? random : Math.random;

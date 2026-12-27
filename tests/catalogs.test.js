@@ -5,9 +5,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const IA = require("../assets/js/core.js");
+const IA = /** @type {any} */ (require("../assets/js/core.js"));
 const { Catalogs, GameData, Languages, ItemCatalog } = IA;
 const { items, tools, recipes, buildings, workshops } = Catalogs;
+const { Portable } = IA.Abilities, things = /** @type {any[]} */ (IA.Entities.all());
+/** Things that are classes have their names among the buildings, too. */
+const /** @type {Record<string, string[]>} */ classes = { buildings: things.map((Kind) => Kind.id) };
 
 const ALLOWED = {
   items: ["category", "give", "respawn", "food", "treeFruit", "hidden", "rare", "poisonous", "single", "use", "craft"],
@@ -31,7 +34,7 @@ for (const table of Object.keys(ALLOWED)) {
       for (const field of Object.keys(entry)) assert.ok(ALLOWED[table].includes(field), `${table}.${key}: unknown field "${field}"`);
     }
     for (const [name, language] of Object.entries(Languages)) {
-      assert.deepEqual(Object.keys(language[table]).sort(), Object.keys(GameData[table]).sort(), `${name}.${table}`);
+      assert.deepEqual(Object.keys(language[table]).sort(), Object.keys(GameData[table]).concat(classes[table] || []).sort(), `${name}.${table}`);
       for (const [key, texts] of Object.entries(language[table])) {
         for (const field of TEXTS[table]) assert.ok(texts[field], `${name}.${table}.${key} has no "${field}"`);
         for (const field of Object.keys(texts)) assert.ok(!ALLOWED[table].includes(field), `${name}.${table}.${key}: "${field}" is a field of the data`);
@@ -60,6 +63,17 @@ test("everything is made of things that exist", () => {
   }
 });
 
+test("a thing of entities/ has every text its abilities ask for, a model and items that exist", () => {
+  for (const Kind of things) {
+    for (const [name, language] of Object.entries(Languages)) {
+      for (const text of IA.Entities.texts(Kind)) assert.ok(language.buildings[Kind.id][text], `${name}.buildings.${Kind.id} has no "${text}"`);
+    }
+    assert.ok(fs.existsSync(path.join(__dirname, "../assets/models", Kind.model + ".glb")), Kind.id + ": there is no model " + Kind.model);
+    const carried = IA.Entities.settings(Kind.id, Portable);
+    if (carried) assert.equal(items[carried.item].use, "layOut", Kind.id);
+  }
+});
+
 test("items are complete: tab of the inventory, food and its texts", () => {
   const tabs = ItemCatalog.CATEGORIES.map((tab) => tab.id);
   for (const [key, item] of Object.entries(items)) {
@@ -73,7 +87,7 @@ test("items are complete: tab of the inventory, food and its texts", () => {
 
 test("what a button of the inventory offers has its word", () => {
   for (const [key, item] of Object.entries(items)) {
-    if (item.craft) assert.ok(recipes[key] || key === "sleepMat", `items.${key}: craft without a recipe`);
+    if (item.craft) assert.ok(recipes[key] || Portable.thingOf(key), `items.${key}: craft without a recipe`);
     for (const language of Object.values(Languages)) {
       if (GameData.items[key].use) assert.ok(language.items[key].useText, `items.${key} has no text "useText"`);
       if (GameData.items[key].craft) assert.ok(language.items[key].makeText, `items.${key} has no text "makeText"`);
@@ -107,12 +121,12 @@ test("dishes are eaten and have their words", () => {
   }
 });
 
-test("index.html loads every data and language file before the catalogs", () => {
+test("index.html loads every class, data and language file before the catalogs", () => {
   const root = path.join(__dirname, "..");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8"), last = html.indexOf('"assets/js/catalogs.js"');
-  for (const dir of ["data", "lang"]) {
+  for (const dir of ["data", "lang", "entities"]) {
     for (const file of fs.readdirSync(path.join(root, "assets/js", dir))) {
-      const at = html.indexOf(dir === "lang" ? '"assets/js/lang/' : `"assets/js/data/${file}"`);
+      const at = html.indexOf(dir === "lang" ? '"assets/js/lang/' : `"assets/js/${dir}/${file}"`);
       assert.ok(at > 0 && at < last, dir + "/" + file);
     }
   }

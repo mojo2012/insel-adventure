@@ -14,7 +14,7 @@
     var {
       showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
       reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
-      setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, buildMat, buildBed, buildWell, buildCabinet, buildChest,
+      setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, entities, buildWell, buildCabinet, buildChest,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
       plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm, buildHole,
       leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
@@ -275,7 +275,7 @@
         x: S.px, y: S.py, z: S.pz, face: S.face, speed: S.speedNow || 0,
         tool: S.tools.equipped, low: stance.low,
         swim: S.swimming, dive: S.diving, rest: S.resting && !(game.restMove && game.restMove.walk),
-        bed: S.restingOn === "bed", lay: S.resting && game.restMove ? game.restMove.lay : 0,
+        bed: (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge", lay: S.resting && game.restMove ? game.restMove.lay : 0,
         ground: S.grounded, skid: S.skid,
         act: bowDrawing() ? (bowAim.kind === "spear" ? "throw" : "shoot")
           : game.playerAction && game.playerAction.t > 0 ? game.playerAction.type : null,
@@ -396,7 +396,7 @@
             var c = Math.cos(s.face), n = Math.sin(s.face);
             return groundH(s.x + c * x + n * z, s.z - n * x + c * z) - s.y;
           },
-          rest: s.rest ? { t: 99, leaving: false, asleep: s.lay === 1 ? 1 : 0, lay: s.lay || 0, on: s.bed ? "bed" : "ground" } : null, low: s.low,
+          rest: s.rest ? { t: 99, leaving: false, asleep: s.lay === 1 ? 1 : 0, lay: s.lay || 0, on: s.bed ? "edge" : "ground" } : null, low: s.low,
           action: s.aim > 0.02
             ? { type: s.tool === "spear" ? "throw" : "shoot",
                 t: 0.15 + s.aim * 0.45, walk: 0 }
@@ -454,13 +454,8 @@
       buildMissing(game.huts, w.huts, 2.5, function (h) {
         buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
       });
-      buildMissing(game.mats, w.mats, 1.2, function (m) {
-        buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20),
-          typeof m[3] === "number" ? m[3] : undefined);
-      });
-      buildMissing(game.beds, w.beds, 1.2, function (b) {
-        buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20),
-          typeof b[3] === "number" ? b[3] : undefined);
+      InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
+        buildMissing(entities.of(Kind.id), w[Kind.saveAs], 1.2, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(entry)); });
       });
       buildMissing(game.wells, w.wells, 1.5, function (e) {
         buildWell(e[0], e[1], saveNum(e[2], 0, -20, 20));

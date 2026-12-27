@@ -14,8 +14,8 @@
       clamp, saveRepository, config, terrain, waterDepthAt, groundH, scene, waterLook, hammerRocks, updateHammerRock, writeEntry,
       updateChunkVisibility, forestStreamer, treeRegistry, isTreeFruit, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
       tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
-      raisedFloorAt, places, SIGHTS, S, workshops, everyBuilding, parts, hunt, buildCampfire, buildHut, hutGroundAt, standingHeight, buildMat,
-      buildBed, buildWell, buildFishTrap, refreshFishTrapVisual, buildCabinet, buildChest, saveStorage, storagesOf, BUILDINGS, TOOLS, TOOL_ORDER,
+      raisedFloorAt, places, SIGHTS, S, workshops, everyBuilding, parts, hunt, buildCampfire, buildHut, hutGroundAt, standingHeight, entities,
+      buildWell, buildFishTrap, refreshFishTrapVisual, buildCabinet, buildChest, saveStorage, storagesOf, BUILDINGS, TOOLS, TOOL_ORDER,
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
       refreshCraftPanel, toast, MAP_RANGE, refreshAllCracks, projectileMesh, isNight, palmNuts, appleCrop, isPlantedAppleHole, plantedAppleTree,
       appleKeyOf, appleCapacity, showApples, showAllWildApples, serializeFallenApples, restoreFallenApples, TORCH_SECONDS, setTorch, absHours,
@@ -113,8 +113,7 @@
         waypoint: S.waypoint ? { x: r1(S.waypoint.x), z: r1(S.waypoint.z) } : null,
         fires: game.campfires.map(function (f) { return [r1(f.x), r1(f.z)]; }),
         huts: game.huts.map(function (h) { return [r1(h.x), r1(h.z), r3(h.rot), h.kind]; }),
-        mats: game.mats.map(function (m) { return [r2(m.x), r2(m.z), r3(m.rot)].concat(m.y != null ? r2(m.y) : []); }),
-        beds: game.beds.map(function (b) { return [r2(b.x), r2(b.z), r3(b.rot)].concat(b.y != null ? r2(b.y) : []); }),
+        ...entities.save(),
         wells: game.wells.map(function (w) { return [r1(w.x), r1(w.z), r3(w.rot)]; }),
         fishTraps: game.fishTraps.map(function (trap) {
           InselAdventure.FishTrapRules.advance(trap, absHours());
@@ -326,8 +325,9 @@
       restore(d.huts, BUILDINGS.hut.clear, function (h) {
         buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
       });
-      restore(d.mats, BUILDINGS.mat.clear, function (m) { buildMat(m[0], m[1], saveNum(m[2], 0, -20, 20), savedFloor(m[3])); });
-      restore(d.beds, BUILDINGS.bed.clear, function (b) { buildBed(b[0], b[1], saveNum(b[2], 0, -20, 20), savedFloor(b[3])); });
+      InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
+        restore(d[Kind.saveAs], BUILDINGS[Kind.id].clear, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(entry)); });
+      });
       restore(d.wells, BUILDINGS.well.clear, function (w) { buildWell(w[0], w[1], saveNum(w[2], 0, -20, 20)); });
       workshops.restore(d, function (kind, x, z, rot, heat) {
         forestStreamer.addExclusion(x, z, BUILDINGS[kind].clear);
@@ -530,7 +530,7 @@
       });
       /* In a world that has changed since, no tree may stand in a building. */
       if (!sameWorld) treeRegistry.forEach(function (tree) {
-        if (tree.removed || tree.felled || !game.huts.concat(game.beds, game.wells, game.cabinets, game.campfires, game.mats, workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
+        if (tree.removed || tree.felled || !game.huts.concat(entities.all(), game.wells, game.cabinets, game.campfires, workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
         tree.removed = true;
         setTreeVisible(tree, false);
         nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });

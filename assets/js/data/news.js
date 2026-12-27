@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Die Matte kommt wieder mit",
+      text: "Beim Einrollen verschwand die Schilfmatte, ohne im Inventar anzukommen. Jetzt lässt sie sich wieder mitnehmen und woanders auslegen.",
+      en: { title: "The mat comes along again",
+        text: "When rolled up, the reed mat vanished without reaching the inventory. Now it can be taken along again and laid out somewhere else." } },
     { tag: "Neu", title: "Im Debug-Modus unsterblich",
       text: "Mit aktivem Debug-Modus kann man weiterhin Schaden nehmen, aber die Gesundheit sinkt nie auf null: Man stirbt nicht, auch nicht in der Lava.",
       en: { title: "Undying in debug mode",

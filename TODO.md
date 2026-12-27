@@ -21,51 +21,83 @@ In this order, because each step makes the next one easier.
 
 ### 1. One system for everything built and placed
 
-Today every kind has a list of its own (`wells`, `beds`, `cabinets`, `mats`, ...), and saving,
-loading, starting over, collision, multiplayer and `world-edits.js` know each of them: "bed" is
-in 20 files, "mat" in 22.
+Before, every kind had a list of its own (`wells`, `cabinets`, ...), and saving, loading, starting
+over, collision, multiplayer and `world-edits.js` knew each of them. Mat and bed are moved over
+(`entity.js`, `abilities.js`, `entities/`), the others follow one at a time.
 
-- [ ] One registry (`Entities`) of all placed things, each with a fixed id, a type and a place.
-- [ ] Classes: `Entity` can do what everything needs (put up, save, load, remove, show to others),
-      below it two or three levels at most (`Furniture`, `Workshop`, ...). What a thing can do are objects
-      in it (`SleepingPlace`, `Container`, `Fire`), each a class with its numbers and its code, because a
-      smokehouse is a workshop and a fire, a cabinet furniture and a container. Unity and
-      Godot work like it.
-- [ ] Every class says once which fields it has, of what type and in what range. The base class checks
-      each thing against it when the game loads, mods too, and names thing, field and value.
-- [ ] Texts stay in the language files, models and textures stay files; the class refers to them.
+How it is built, agreed with the owner of the game:
+
+```js
+class Bed extends Entity {
+  static id = "bed";
+  static model = "bed";
+  static abilities = [
+    new BuildPlan({ page: "furniture", cost: { wood: 10 }, buildTime: 8, hammer: true }),
+    new Solid({ shape: "capsule" }),
+    new SleepingPlace({ reach: 3.4, stamina: 15, health: 2.9, ... })
+  ];
+}
+```
+
+- `Entity` is the base of all things and holds only what every one has: name, model, place, turn.
+- `Ability` is the base of all a thing can do and does nothing by itself. Whether something can
+  be destroyed or holds items is no flag on the thing but an ability: `entity.has(Destructible)`.
+- Rule 1: abilities know each other as little as possible. They talk through **events** of their
+  thing: `Health` says "destroyed", and `Container` drops what is in it.
+- Rule 2: shallow families, two or three levels at most (`Entity` → `Workshop` → `Forge`). What
+  two things have in common becomes an ability, not another level.
+- Rule 3: kind and specimen are apart. Model, cost and reach are there once per kind, place and
+  state once per thing. The thousands of trees stay plain entries that refer to their class.
+- Texts stay in the language files, models and textures stay files; the class refers to them.
+
+Steps:
+
+- [x] `Entity`, `Ability`, one registry (`Entities`) and one list of all that stands (`EntityWorld`)
+- [x] Every ability says once which fields it has, of what type and in what range. Each thing is
+      checked when the game loads; the error names thing, field and value, also for typing errors.
+      A missing text is named, too
+- [x] Events (`on`, `emit`); the first ability that needs one is `Container` or `Health`
+- [ ] Hooks of `Ability` still to come, each with the first ability that needs it: `update(dt)`
+      (campfire), `save()` and `load()` for a state of its own (chest)
+- [ ] A fixed id for every single thing, not only for its kind (step 2)
 - [ ] Move the kinds over one at a time (list below), each with old saves and multiplayer still working.
 - [ ] Mods: a folder with classes, texts and models that registers more of them. Not before the
       list is done; decide then what a mod may do.
 
 #### Everything that becomes a class
 
-Ticked means: the thing is one class, and no other file knows its name any more. Nothing is done yet.
+Ticked means: the thing is one class, and no other file knows its name any more.
 
 Base:
 
-- [ ] `Entity`, the registry of all things, the check of the fields
-- [ ] Saving, loading, starting over, multiplayer and `world-edits.js` go through the registry
+- [x] `Entity`, `Ability`, the registry of all things, the check of the fields, events
+- [x] Saving, loading, starting over, multiplayer and `world-edits.js` go through the registry for
+      every thing that is a class
 
 Abilities (each written once, used by many):
 
-- [ ] `BuildPlan`: cost, time, tool, page of the building book
-- [ ] `Placement`: room, ground, floor of a base, distance, preview
-- [ ] `Solid`: what one bumps into and stands on
+- [x] `BuildPlan`: cost, time, tool, page of the building book
+- [x] `Placement`: room, ground, floor of a base, distance, preview
+- [x] `Solid`: what one bumps into; so far long round shapes like the bed
+- [x] `LiesFlat`: soft things that follow the ground
+- [x] `Portable`: roll it up, carry it as an item, lay it out again
+- [x] `MapSign`: its sign on the map
 - [ ] `Interaction`: what `E` does here, from how far, with which text (now `interaction-prompt.js`, about 55 kinds)
-- [ ] `SleepingPlace`: bed, mat, hut
+- [x] `SleepingPlace`: bed and mat; the hut follows with its class
 - [ ] `Container`: chest, cabinet
 - [ ] `Fire`: fuel, light, warmth, smoke, cooking
 - [ ] `Production`: what a workshop makes, from what, how long
 - [ ] `WaterSource`: well, pit with water, river, lake
 - [ ] `Growth`: age, stages, harvest, coming back
 - [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
+- [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
+      buildings would be new to the game; ask first
 - [ ] `Food`: hunger, thirst, raw or cooked
 
 Furniture and buildings (8):
 
-- [ ] Mat (first, as a trial)
-- [ ] Bed
+- [x] Mat
+- [x] Bed
 - [ ] Chest
 - [ ] Cabinet
 - [ ] Well

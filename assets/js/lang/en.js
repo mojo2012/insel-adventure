@@ -587,11 +587,26 @@
       mat: {
         label: "Reed mat", one: "a reed mat", built: "Reed mat bound",
         desc: "A sleeping mat bound from reeds. Roll it up and take it with you — cut reeds with the knife along lakes and rivers",
-        finished: "Your mat is ready. Sleep with E, roll it up and take it with G."
+        finished: "Your mat is ready. Sleep with E, roll it up and take it with G.",
+        prompt: "<b>E</b> — sleep on the mat: how long do you want to sleep?",
+        sleep: "Sleep on the mat",
+        sleeping: "You are sleeping on the mat.",
+        sitting: "You are sitting on the mat and recovering.",
+        wake: "Don't worry: you will wake up on your mat — your things, buildings and discovered places are still there.",
+        pack: "Roll up mat",
+        packHint: "Puts the mat in your inventory. You can lay it out again somewhere else.",
+        packed: "Mat rolled up and packed. Lay it out from the inventory (key I).",
+        laidOut: "Mat rolled out. You can sleep here.",
+        noRoom: "There is no room for the mat here — find a clear, level spot on land."
       },
       bed: {
         label: "Bed", one: "a bed", built: "Bed built", desc: "Sleep comfortably and recover well",
-        finished: "Your bed is ready! You'll sleep especially well here."
+        finished: "Your bed is ready! You'll sleep especially well here.",
+        prompt: "<b>E</b> — sleep in bed: how long do you want to sleep?",
+        sleep: "Sleep",
+        sleeping: "You are sleeping in bed.",
+        sitting: "You are sitting on the bed and recovering quickly.",
+        wake: "Don't worry: you will wake up in your bed — your things, buildings and discovered places are still there."
       },
       chest: {
         label: "Chest", one: "a chest", built: "Chest built",
@@ -607,13 +622,21 @@
         label: "Hut", one: "a hut", built: "Hut built",
         desc: "Big enough to walk in and sleep",
         finished: "Your hut is ready! Go inside and get a good night's sleep.",
-        finishedAgain: "Another hut! Your network of outposts is growing."
+        finishedAgain: "Another hut! Your network of outposts is growing.",
+        prompt: "<b>E</b> — sleep in the hut: how long do you want to sleep?",
+        sleep: "Sleep",
+        sleeping: "You are sleeping in the hut.",
+        wake: "Don't worry: you will wake up by your hut — your things, buildings and discovered places are still there."
       },
       house: {
         label: "House", one: "a house", built: "House built",
         desc: "A proper house with windows, a chimney and a porch",
         finished: "Your house is ready! Go in through the door — it's warm and safe inside.",
-        finishedAgain: "Another house! The island is starting to feel like home."
+        finishedAgain: "Another house! The island is starting to feel like home.",
+        prompt: "<b>E</b> — sleep in the house: how long do you want to sleep?",
+        sleep: "Sleep",
+        sleeping: "You are sleeping in the house.",
+        wake: "Don't worry: you will wake up in your house — your things, buildings and discovered places are still there."
       },
       well: {
         label: "Well", one: "a well", built: "Well built",
@@ -715,9 +738,7 @@
         ancientGiantTooThickAxe: "This ancient giant is too thick for axe, saw and machete. Make a band saw (3 wood, 2 branches, 2 iron ore).",
         cutReeds: "Cut reeds",
         knifeBuildingMaterialMat: "With the knife. Building material, for a mat for example.",
-        sleepMat: "Sleep on the mat",
         chooseHowLongNext: "Choose how long in the next step.",
-        sleep: "Sleep",
         closeDoor: "Close the door",
         openDoor: "Open the door",
         partMakeChanges: "{part}: make changes",
@@ -1059,8 +1080,8 @@
       fieldWork: {
         cutReedsNeedKnife: "To cut reeds you need a knife (1 wood, 1 stone — key B).",
         exhaustedRestSitDown: "You are exhausted. Rest or sit down (key X).",
-        gotGotNeedNeed: "+{got} {got|reed|reeds} — you need {need} for a mat (you have {reed}).",
-        gotGotReedEnough: "+{got} {got|reed|reeds} ({reed}) — enough for a mat, key B.",
+        gotGotNeedNeed: "+{got} {got|reed|reeds} — you need {need} for {one} (you have {reed}).",
+        gotGotReedEnough: "+{got} {got|reed|reeds} ({reed}) — enough for {one}, key B.",
         gotGrassGot1: "+{got} grass {got|tuft|tufts} and +1 branch — the way through the tall grass is clear. It grows back in a few days.",
         gotGrassGotWay: "+{got} grass {got|tuft|tufts} — the way through the tall grass is clear. It grows back in a few days.",
         harvest: "Harvest",
@@ -1143,13 +1164,7 @@
       },
       game: {
         quality: { low: "low", medium: "medium", high: "high" },
-        wake: {
-          beach: "Don't worry: you will wake up on the starting beach — your things, buildings and discovered places are still there.",
-          house: "Don't worry: you will wake up in your house — your things, buildings and discovered places are still there.",
-          hut: "Don't worry: you will wake up by your hut — your things, buildings and discovered places are still there.",
-          bed: "Don't worry: you will wake up in your bed — your things, buildings and discovered places are still there.",
-          mat: "Don't worry: you will wake up on your mat — your things, buildings and discovered places are still there."
-        },
+        wakeBeach: "Don't worry: you will wake up on the starting beach — your things, buildings and discovered places are still there.",
         errorMsg: "Error: {msg}",
         unknownError: "unknown",
         free: "free",
@@ -2081,8 +2096,6 @@
       resting: {
         cantSitDownWater: "You can't sit down in the water.",
         tooSteepSitDown: "It is too steep to sit down here. Find a flatter spot.",
-        sittingBedRecoveringQuickly: "You are sitting on the bed and recovering quickly.",
-        sittingMatRecovering: "You are sitting on the mat and recovering.",
         sitDownRestGet: "You sit down and rest. Get up with key X."
       },
       rockWork: {
@@ -2153,18 +2166,6 @@
         numSlice: "Num {slice}"
       },
       sleeping: {
-        prompt: {
-          mat: "<b>E</b> — sleep on the mat: how long do you want to sleep?",
-          bed: "<b>E</b> — sleep in bed: how long do you want to sleep?",
-          house: "<b>E</b> — sleep in the house: how long do you want to sleep?",
-          hut: "<b>E</b> — sleep in the hut: how long do you want to sleep?"
-        },
-        where: {
-          mat: "You are sleeping on the mat.",
-          bed: "You are sleeping in bed.",
-          house: "You are sleeping in the house.",
-          hut: "You are sleeping in the hut."
-        },
         hhMmMin: "{hh} h {mm} min",
         hhHh: "{hh} {hh|hour|hours}",
         mmMin: "{mm} min",
@@ -2247,11 +2248,6 @@
         tree: "Tree"
       },
       treeWork: {
-        noRoomMatFind: "There is no room for the mat here — find a clear, level spot on land.",
-        matRolledOutCan: "Mat rolled out. You can sleep here.",
-        matRolledUpPacked: "Mat rolled up and packed. Lay it out from the inventory (key I).",
-        rollUpMat: "Roll up mat",
-        putsMatInventoryCan: "Puts the mat in your inventory. You can lay it out again somewhere else.",
         needKnifeBirchBark: "You need a knife for birch bark (1 wood, 1 stone — key B).",
         exhaustedTakeRestSit: "You are exhausted. Take a rest or sit down (key X).",
         labelAlreadyStrippedBark: "{label} is already stripped — the bark grows back in a few days.",

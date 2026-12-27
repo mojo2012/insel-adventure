@@ -963,11 +963,13 @@ Every change has to keep to these three rules.
    effects such as fire, smoke, rain and water.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
-   `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
+   `assets/js/entities/`, `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
    not check for a certain id; formats are plain, and explained at the head of the
    table or in the README of the folder; tests name the wrong entry when a table has a mistake.
+   A thing in the world is a class (`Entity`) with a list of what it can do (`Ability`); it is
+   checked when the game loads, and what is wrong with it is said by thing, field and value.
 
 Not all of the code is there yet; what is missing is in `TODO.md` under "Code structure and
 tests" and "World and objects as data". Code that breaks a rule is moved over when it is
@@ -983,6 +985,17 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/` — the things of the game as plain tables: `items.js`,
   `tools.js`, `recipes.js` and `buildings.js` (with the workshops). One line
   is one thing; what the fields mean is explained at the top of each file
+- `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`.
+  A class says its name, its model and what it can do with which numbers. A new thing
+  needs such a file (also in `index.html` and `catalogs.js`), a model and its texts under
+  `buildings.<id>` in every language. So far mat and bed; the others follow (`TODO.md`)
+- `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
+  `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `SleepingPlace`, `Portable`, `MapSign`.
+  `static fields` says which numbers an ability takes, with unit and range
+- `assets/js/entity.js` — `Entity`, `Ability` and the kinds of `fields`; `Entities`: all
+  kinds of things, checked; `EntityWorld`: all that stand in the world, with placing,
+  removing, starting over and the lists for the save game. Abilities talk through the
+  events of their thing. `tests/entity.test.js` shows it all
 - `assets/js/lang/de.js`, `lang/en.js` — everything the player reads: names and
   descriptions of these things under the same keys, and the texts of the UI by
   section (`ui`). Always whole sentences with placeholders: `{name}` is filled
@@ -1322,7 +1335,7 @@ Three.js dependency and can be tested in Node.
   smokehouse and salt pan: fire and smoke, glow, reach, saving and loading.
   All numbers are in `data/buildings.js`, the models in `assets/models`; a new
   place needs lines there, its names and a model, but no code
-- `assets/js/home-buildings.js` — `HomeBuildings`: campfire, hut, mat, bed, well,
+- `assets/js/home-buildings.js` — `HomeBuildings`: campfire, hut, well,
   fish trap, cabinet and chest in the world: putting up their models and what one
   does with them. Workshops are in workshops.js
 - `assets/js/crafting.js` — `Crafting`: the queue of hand crafting, building

@@ -6,7 +6,9 @@
 - Keep to the three principles in `README.md` (Architecture): everything localized,
   everything visible as a `.glb` file that Blender can edit, engine and content apart so that
   the game stays easy to mod, also by hand. New objects start as model files, new
-  numbers and lists as data tables in `assets/js/data/`.
+  numbers and lists as data tables in `assets/js/data/`. A thing in the world is a class in
+  `assets/js/entities/` (`Entity` with a list of `Ability`, see `assets/js/entity.js`); no
+  other file asks for its name, but for what it can do.
 - Everything the player reads goes into both `assets/js/lang/de.js` and `en.js`,
   as whole sentences with placeholders (`phrase("section.key", { name })`).
   Never glue sentences together from pieces in the code. News entries in

@@ -48,8 +48,8 @@
         bumpChip("reed");
         noiseBurst(0.18, 3200, 0.14);
         chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 9, 1.2, 1.4);
-        var need = BUILDINGS.mat.cost.reed;
-        toast((S.inv.reed < need ? phrase("fieldWork.gotGotNeedNeed", { got, need, reed: S.inv.reed }) : phrase("fieldWork.gotGotReedEnough", { got, reed: S.inv.reed })));
+        var thing = BUILDINGS[InselAdventure.Catalogs.buildOrder.find(function (/** @type {string} */ key) { return BUILDINGS[key].cost.reed; })], need = thing.cost.reed, one = thing.one;
+        toast((S.inv.reed < need ? phrase("fieldWork.gotGotNeedNeed", { got, need, one, reed: S.inv.reed }) : phrase("fieldWork.gotGotReedEnough", { got, one, reed: S.inv.reed })));
         refreshHUD();
         game.saving.saveGame("action");
       });

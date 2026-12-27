@@ -1,7 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { besideBed, SHAPES } = require("../assets/js/resting.js");
+const { besideBed } = require("../assets/js/resting.js");
+const { SleepingPlace } = globalThis.InselAdventure.Abilities;
 
 const bed = { x: 10, z: 20, rot: 0 };
 const all = () => true;
@@ -15,7 +16,7 @@ test("never on the side of a wall, whichever way the bed is turned", () => {
     const across = (s) => (s.x - 10) * Math.cos(rot) - (s.z - 20) * Math.sin(rot);
     const at = besideBed({ x: 10, z: 20, rot }, "bed", null, (s) => across(s) * side > 0.5);
     assert.equal(at.side, side);
-    assert.ok(Math.abs(across(at) - side * SHAPES.bed.stand) < 1e-9);
+    assert.ok(Math.abs(across(at) - side * SleepingPlace.of("bed").stand) < 1e-9);
   }
 });
 test("both long sides walled in: over the foot end, not over the pillow", () => {

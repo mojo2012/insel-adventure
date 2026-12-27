@@ -480,8 +480,8 @@
   }
   var RESTS = {
     ground: { sit: SIT_DOWN, lie: lieDown(0, sit()), top: 0 },
-    mat: { sit: SIT_DOWN, lie: lieDown(MAT_TOP, sit()), top: MAT_TOP },
-    bed: { sit: SIT_ON_BED, lie: lieDown(BED_TOP, pose(EDGE)), top: BED_TOP }
+    flat: { sit: SIT_DOWN, lie: lieDown(MAT_TOP, sit()), top: MAT_TOP },
+    edge: { sit: SIT_ON_BED, lie: lieDown(BED_TOP, pose(EDGE)), top: BED_TOP }
   };
 
   var timing = {
@@ -970,7 +970,7 @@
     /**
      * input: time, speed, face, grounded, vy, wading, swimming, diving,
      * carrying (tool type or null), ground(x, z) height below a point of the
-     * body frame, rest {t, leaving, asleep, lay (0 sitting, 1 lying), on ("bed", "mat")} or null, action {type, t, height,
+     * body frame, rest {t, leaving, asleep, lay (0 sitting, 1 lying), on ("edge", "flat": pose of a SleepingPlace)} or null, action {type, t, height,
      * distance, left} or null, low (0 upright, 1 crouched, 2 lying),
      * brake and wobble (0..1, going down steep ground), skid (null, "slide", "tumble", "up"), fishing (rod in use), landed (fall speed).
      */

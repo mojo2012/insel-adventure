@@ -15,7 +15,7 @@
       placeFishTrap, repairFishTrap, takeFishTrap, initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText, canAfford,
       equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
       pruneBranches, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
-      barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, takeMatChoice, cutBark, isGiantTree, chopTree, holeAgeDays, pitWaterAmount, digSpot,
+      barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, cutBark, isGiantTree, chopTree, holeAgeDays, pitWaterAmount, digSpot,
       digBlockReason, digHole, pitSite, plantFruit, digForWater, fillInPit, openSleepMenu, drinkDirect, fillVessel
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -124,13 +124,10 @@
             : S.stamina < 2 ? phrase("actionMenu.tooExhausted") : phrase("actionMenu.knifeBuildingMaterialMat"),
           enabled: S.tools.knife && S.stamina >= 2, run: function () { cutReed(clump); } });
       }
-      if (S.nearSleep && S.nearSleep.kind === "mat") {
-        var bedroll = S.nearSleep;
-        list.push({ icon: ICONS.mat, title: phrase("actionMenu.sleepMat"), desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () { openSleepMenu(bedroll); } });
-        list.push(takeMatChoice(bedroll.ref));
-      } else if (S.nearSleep) {
-        var sleepSpot = S.nearSleep;
-        if (parts.aimed) list.push({ icon: ICONS.bed, title: phrase("actionMenu.sleep"), desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () { openSleepMenu(sleepSpot); } });
+      if (S.nearSleep) {
+        var sleepSpot = S.nearSleep, more = sleepSpot.ref.actions ? sleepSpot.ref.actions() : [];
+        if (more.length || parts.aimed) list.push({ icon: ICONS[sleepSpot.kind] || ICONS.bed, title: InselAdventure.Catalogs.buildings[sleepSpot.kind].sleep, desc: phrase("actionMenu.chooseHowLongNext"), enabled: true, run: function () { openSleepMenu(sleepSpot); } });
+        list = list.concat(more);
       }
       if (parts.aimed) {
         var hit = parts.aimed, near = parts.nearestDoor(S.px, S.py, S.pz, S.face);
