@@ -698,8 +698,8 @@
       state.lavaTouch = !!context.lavaTouch;
       if (state.lavaTouch) {
         state.heat = 1;
-        state.health = 0;
-        flags.lavaDeath = true;
+        state.health = context.undying ? 1 : 0;
+        if (!context.undying) flags.lavaDeath = true;
         return flags;
       }
 
@@ -735,6 +735,8 @@
       if (state.hunger > healing.hunger && state.thirst > healing.thirst && !state.cold && state.heat < healing.heat) {
         state.health = clamp(state.health + dt * healing.health, 0, 100);
       }
+      /* Debug mode: hurt, but never dead. */
+      if (context.undying && state.health < 1) state.health = 1;
       return flags;
     }
   }

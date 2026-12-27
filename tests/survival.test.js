@@ -78,3 +78,17 @@ test("lava heat hurts by proximity, and touching lava is death", () => {
   assert.match(app, /S\.heat > NEEDS\.heat\.warns \?[^:]*"Die Lava glüht!/);
   assert.match(app, /if \(S\.lavaTouch\) return "Die Lava hat dich erwischt/);
 });
+
+test("undying (debug mode) hurts but never reaches zero, not even in lava", () => {
+  const base = { health: 5, hunger: 0, thirst: 0, stamina: 50, hour: 0, day: 3, speedNow: 0, grounded: true, announced: {} };
+  const hurt = { ...base, announced: {} };
+  SurvivalSystem.tick(hurt, 1000, { heat: 1, undying: true });
+  assert.equal(hurt.health, 1);
+  const lava = { ...base, announced: {} };
+  const flags = SurvivalSystem.tick(lava, 1, { lavaTouch: true, undying: true });
+  assert.equal(lava.health, 1);
+  assert.equal(flags.lavaDeath, undefined);
+  const mortal = { ...base, announced: {} };
+  SurvivalSystem.tick(mortal, 1000, { heat: 1 });
+  assert.ok(mortal.health <= 0, "without debug one still dies: " + mortal.health);
+});
