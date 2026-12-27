@@ -19,7 +19,7 @@
    * @param {string} input @returns {{weather?: string, hour?: number, help?: boolean, error?: boolean} | null}
    */
   function parse(input) {
-    var m = /^\/debug(?:\s+(.*))?$/i.exec(typeof input === "string" ? input.trim() : "");
+    var /** @type {RegExpExecArray | null} */ m = /^\/debug(?:\s+(.*))?$/i.exec(typeof input === "string" ? input.trim() : "");
     if (!m) return null;
     var arg = (m[1] || "help").trim().toLowerCase();
     if (arg === "help" || arg === "?") return { help: true };
@@ -27,18 +27,21 @@
     if (arg === "night") return { hour: 0 };
     var kv = /^(weather|time|hour)\s*=\s*(.+)$/.exec(arg);
     if (!kv) return { error: true };
+    var value = String(kv[2]);
     if (kv[1] === "weather") {
-      var kinds = { sunny: "clear", clear: "clear", fair: "fair", overcast: "overcast", mist: "mist", fog: "mist", drizzle: "drizzle", rain: "rain", storm: "storm", natural: "natural" };
-      return kinds[kv[2]] ? { weather: kinds[kv[2]] } : { error: true };
+      var /** @type {Record<string, string>} */ kinds = { sunny: "clear", clear: "clear", fair: "fair", overcast: "overcast", mist: "mist", fog: "mist", drizzle: "drizzle", rain: "rain", storm: "storm", natural: "natural" };
+      var kind = kinds[value];
+      return kind ? { weather: kind } : { error: true };
     }
-    var t = /^(\d{1,2})(?::(\d{2}))?$/.exec(kv[2]);
+    var t = /^(\d{1,2})(?::(\d{2}))?$/.exec(value);
     if (!t || Number(t[1]) > 23 || Number(t[2] || 0) > 59) return { error: true };
     return { hour: Number(t[1]) + Number(t[2] || 0) / 60 };
   }
 
+  /** @param {any} game */
   function create(game) {
     var { S, sky, toast, refreshHUD } = game;
-    /** Runs a debug command; true when the text was one. */
+    /** Runs a debug command; true when the text was one. @param {string} text */
     function handle(text) {
       var cmd = game.debug ? parse(text) : null;
       if (!cmd) return false;

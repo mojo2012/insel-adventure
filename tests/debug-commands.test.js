@@ -1,8 +1,11 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-require("../assets/js/texts.js");
-const DebugCommands = require("../assets/js/debug-commands.js");
+const path = require("node:path");
+/** @param {string} file @returns {any} */
+const asset = (file) => require(path.join(__dirname, "..", "assets", file));
+asset("js/texts.js");
+const DebugCommands = asset("js/debug-commands.js");
 
 test("debug chat commands parse weather and time", () => {
   const parse = DebugCommands.parse;
