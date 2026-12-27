@@ -261,3 +261,19 @@ test("Enter opens the MMO chat line above the tool belt", () => {
   assert.match(session, /mpChatLine\(feed, name, text, system, "chatLine"\)/);
   assert.match(session, /feed\.classList\.remove\("show"\)/);
 });
+
+test("debug chat commands parse weather and time", () => {
+  const parse = MP.parseDebugCommand;
+  assert.deepEqual(parse("/debug weather=sunny"), { weather: "clear" });
+  assert.deepEqual(parse("/debug weather=rain"), { weather: "rain" });
+  assert.deepEqual(parse("/debug weather=natural"), { weather: "natural" });
+  assert.deepEqual(parse("/debug time=8:30"), { hour: 8.5 });
+  assert.deepEqual(parse("/debug time=10"), { hour: 10 });
+  assert.deepEqual(parse("/debug day"), { hour: 10 });
+  assert.deepEqual(parse("/debug night"), { hour: 0 });
+  assert.deepEqual(parse("/debug"), { help: true });
+  assert.deepEqual(parse("/debug weather=banana"), { error: true });
+  assert.deepEqual(parse("/debug time=25:00"), { error: true });
+  assert.equal(parse("hello"), null);
+  assert.equal(parse("/debugger"), null);
+});

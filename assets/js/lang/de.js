@@ -1717,6 +1717,9 @@
         waypointReached: "Wegpunkt erreicht",
         waypointDist: "Wegpunkt · {dist} m"
       },
+      debug: {
+        help: "Debug: /debug weather=sunny|fair|overcast|fog|drizzle|rain|storm|natural, /debug time=8:30, /debug day, /debug night"
+      },
       multiplayer: {
         chatNeedsRoom: "Chat gibt es im Multiplayer: oben rechts ein Spiel hosten oder mit Raumcode beitreten, dann öffnet Enter die Chatzeile.",
         host: "Gastgeber",

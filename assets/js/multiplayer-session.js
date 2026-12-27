@@ -190,7 +190,7 @@
       mpRefreshUI();
     }
     function mpChatOpen() {
-      if (!mp.role) return;
+      if (!mp.role && !game.debug) return;
       mpEl("chatWho").textContent = (mp.name || mpMyName()) + ":";
       mpEl("chatForm").hidden = false;
       document.body.classList.add("chatOpen");
@@ -892,7 +892,9 @@
     function mpSendChat(from) {
       var input = from || mpEl("mpChatInput");
       var text = MP.sanitizeChat(input.value);
-      if (!text || !mp.role) return false;
+      if (!text) return false;
+      if (game.debugCommands.handle(text)) { input.value = ""; mpChat("", text, true); return true; }
+      if (!mp.role) return false;
       input.value = "";
       if (mp.chatHistory[mp.chatHistory.length - 1] !== text) mp.chatHistory.push(text);
       if (mp.chatHistory.length > 20) mp.chatHistory.shift();
@@ -968,7 +970,7 @@
       if ((e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat && mpChatCanOpen(e)) {
         e.preventDefault();
         e.stopPropagation();
-        if (mp.role) mpChatOpen();
+        if (mp.role || game.debug) mpChatOpen();
         else if (Date.now() - mp.chatHintAt > 60000) {
           mp.chatHintAt = Date.now();
           toast(phrase("multiplayer.chatNeedsRoom"));
