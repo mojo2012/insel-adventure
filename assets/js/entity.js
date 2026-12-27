@@ -68,6 +68,13 @@
     size: function (most) { return field("[half width, half depth] in metres", function (v) { return Array.isArray(v) && v.length === 2 && v.every(function (n) { return n > 0 && n <= most; }); }); },
     /** So many of each item; tests/catalogs.test.js follows the names. */
     items: function () { return field("items with whole numbers", function (v) { return !!v && typeof v === "object" && Object.keys(v).every(function (key) { return Number.isInteger(v[key]) && v[key] >= 0; }); }); },
+    /** One or more groups with the same fields. @param {FieldList} list @returns {Field} */
+    list: function (list) {
+      return { what: "a list of groups of fields", take: function (value, where) {
+        if (!Array.isArray(value) || !value.length) wrong(where, "a list of groups of fields", value);
+        return Object.freeze(value.map(function (/** @type {any} */ one, /** @type {number} */ i) { return checked(list, one, where + "[" + i + "]"); }));
+      } };
+    },
     /** @param {FieldList} list @returns {Field} */
     group: function (list) { return { what: "a group of fields", take: function (value, where) { return checked(list, value, where); } }; },
     /** May be left out; then it is `otherwise`. @param {Field} one @param {any} [otherwise] @returns {Field} */
@@ -86,19 +93,37 @@
     }
     /** What the thing says about it in the language files, under buildings.<id>. @returns {string[]} */
     static get texts() { return []; }
+    /**
+     * An ability with a state of its own to be saved says here what a new one saves, {} or 0;
+     * it then has save() and load(). The others leave it undefined. @returns {any}
+     */
+    static get fresh() { return undefined; }
     /** The parts of the running game, from the EntityWorld. */
     get game() { return this.entity.world.game; }
     /** Its texts and numbers for the player, from Catalogs. */
     get words() { return InselAdventure.Catalogs.buildings[this.entity.kind]; }
+    /** One of its `static texts` with everything in braces filled in. @param {string} key @param {Record<string, any>} [values] @returns {string} */
+    says(key, values) { return InselAdventure.fillText(this.words[key], values || {}); }
 
+    /** Its state for the save game: plain data. @returns {any} */
+    save() {}
+    /** Takes a saved state, before anything else; undefined for a new thing. It may be damaged. @param {any} _saved */
+    load(_saved) {}
+    /** In multiplayer: the state of the same thing with another player. It may be damaged. @param {any} _saved */
+    merge(_saved) {}
     /** The model is there, but not in the world yet; also for the preview of a building. */
     shaped() {}
     /** The thing stands in the world now. */
     placed() {}
     /** The thing goes away, also when the game starts over. */
     removed() {}
-    /** What the player can choose here with G: [{ icon, title, desc, enabled, run }]. @returns {any[]} */
-    actions() { return []; }
+    /** For every picture while it stands there. @param {number} _dt seconds */
+    update(_dt) {}
+    /**
+     * What the player can choose here with G: [{ icon, title, desc, enabled, run }].
+     * @param {"floor"} [_from] asked by the menu of the floor it stands on @returns {any[]}
+     */
+    actions(_from) { return []; }
   }
   /** What the ability can be told: { name: field }. @type {FieldList} */
   Ability.fields = {};
@@ -114,7 +139,7 @@
 
   /** A thing in the world: where it stands, its model and what it can do. */
   class Entity {
-    /** @param {any} world EntityWorld @param {{ x: number, z: number, rot?: number, y?: number }} at y only on the floor of a base */
+    /** @param {any} world EntityWorld @param {{ x: number, z: number, rot?: number, y?: number, saved?: any[] }} at y only on the floor of a base; saved: states of its abilities, see Entities.savers */
     constructor(world, at) {
       var self = this, Kind = /** @type {typeof Entity} */ (this.constructor);
       this.world = world;
@@ -125,6 +150,8 @@
       this.group = null;
       /** Shape of the model to bump into, or null. @type {any} */
       this.body = null;
+      /** One part of its model by name. @type {(name: string) => any} */
+      this.part = function () { return null; };
       /** @type {Record<string, ((detail?: any) => void)[]>} */
       this.listeners = {};
       this.abilities = Kind.abilities.map(function (ability) {
@@ -132,7 +159,12 @@
         own.entity = self;
         return own;
       });
+      this.savers().forEach(function (ability, i) { ability.load((at.saved || [])[i]); });
     }
+    /** Its abilities with something to save, in the order of the save game. */
+    savers() { return this.abilities.filter(saves); }
+    /** Takes the states the same thing has with another player. @param {any[]} saved */
+    merge(saved) { this.savers().forEach(function (ability, i) { ability.merge(saved[i]); }); }
     /** Name of the kind, "bed". */
     get kind() { return /** @type {typeof Entity} */ (this.constructor).id; }
     /** Its ability of this class, or null. @param {typeof Ability} Kind @returns {any} */
@@ -143,8 +175,8 @@
     on(event, heard) { (this.listeners[event] = this.listeners[event] || []).push(heard); }
     /** Says that something happened. @param {string} event @param {any} [detail] */
     emit(event, detail) { (this.listeners[event] || []).slice().forEach(function (heard) { heard(detail); }); }
-    /** What all its abilities offer the player. @returns {any[]} */
-    actions() { return this.abilities.reduce(function (/** @type {any[]} */ list, ability) { return list.concat(ability.actions()); }, []); }
+    /** What all its abilities offer the player. @param {"floor"} [from] asked by the menu of the floor it stands on @returns {any[]} */
+    actions(from) { return this.abilities.reduce(function (/** @type {any[]} */ list, ability) { return list.concat(ability.actions(from)); }, []); }
   }
   /** Its name, everywhere: in the save game, the language files (buildings.<id>) and for icons. */
   Entity.id = "";
@@ -156,6 +188,9 @@
   Entity.foot = { reach: 0, deeper: 0 };
   /** @type {Ability[]} */
   Entity.abilities = [];
+
+  /** Does it have a state for the save game? @param {Ability} ability */
+  function saves(ability) { return /** @type {typeof Ability} */ (ability.constructor).fresh !== undefined; }
 
   /* ---------- All kinds ---------- */
   var /** @type {Map<string, typeof Entity>} */ kinds = new Map();
@@ -180,6 +215,7 @@
         var Skill = /** @type {typeof Ability} */ (ability.constructor);
         if (seen.indexOf(Skill) >= 0) throw new Error(name + " has the ability " + Skill.name + " twice.");
         seen.push(Skill);
+        if (saves(ability) !== (Skill.prototype.save !== Ability.prototype.save)) throw new Error("Ability " + Skill.name + " needs both, save() and static fresh, or none.");
         ability.settings = checked(Skill.fields, ability.settings, name + ": " + Skill.name);
       });
       Object.freeze(Kind.abilities);
@@ -195,6 +231,8 @@
       var Kind = id && kinds.get(id), ability = Kind && Kind.abilities.find(function (a) { return a instanceof Skill; });
       return ability ? ability.settings : null;
     },
+    /** The abilities of a kind with something to save. Their states follow place and turn: [x, z, rot, state, ..., (floor)]. @param {typeof Entity} Kind */
+    savers: function (Kind) { return Kind.abilities.filter(saves); },
     /** Texts under buildings.<id> the abilities of a kind ask for. @param {typeof Entity} Kind @returns {string[]} */
     texts: function (Kind) { return Kind.abilities.reduce(function (/** @type {string[]} */ list, a) { return list.concat(/** @type {typeof Ability} */ (a.constructor).texts); }, []); }
   };
@@ -240,6 +278,8 @@
       this.game.hide(entity);
       return true;
     }
+    /** @param {number} dt seconds */
+    update(dt) { this.list.forEach(function (e) { e.abilities.forEach(function (ability) { ability.update(dt); }); }); }
     reset() { this.list.slice().forEach(this.remove, this); }
     /** Does it still stand there? @param {any} entity */
     holds(entity) { return this.list.indexOf(entity) >= 0; }
@@ -250,22 +290,23 @@
     /** All that can do this. @param {typeof Ability} Skill */
     with(Skill) { return this.list.filter(function (e) { return e.has(Skill); }); }
 
-    /** The lists for the save game: { beds: [[x, z, rot] or [x, z, rot, floor]] }. */
+    /** The lists for the save game: { beds: [[x, z, rot] or [x, z, rot, floor]] }, with the states of the abilities after rot. */
     save() {
-      var /** @type {Record<string, number[][]>} */ out = {};
+      var /** @type {Record<string, any[][]>} */ out = {};
       Entities.all().forEach(function (Kind) { out[Kind.saveAs] = []; });
       this.list.forEach(function (e) {
-        var entry = [round(e.x, 100), round(e.z, 100), round(e.rot, 1000)];
+        var /** @type {any[]} */ entry = [round(e.x, 100), round(e.z, 100), round(e.rot, 1000)];
+        e.savers().forEach(function (ability) { entry.push(ability.save()); });
         if (e.y != null) entry.push(round(e.y, 100));
-        /** @type {number[][]} */ (out[/** @type {typeof Entity} */ (e.constructor).saveAs]).push(entry);
+        /** @type {any[][]} */ (out[/** @type {typeof Entity} */ (e.constructor).saveAs]).push(entry);
       });
       return out;
     }
-    /** Where an entry of the save game puts its thing; null for a damaged one. @param {any} entry */
-    static read(entry) {
+    /** Where an entry of the save game puts its thing, and its states; null for a damaged one. @param {typeof Entity} Kind @param {any} entry */
+    static read(Kind, entry) {
       if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) return null;
-      var turned = Number.isFinite(entry[2]) ? Math.min(20, Math.max(-20, entry[2])) : 0;
-      return { x: entry[0], z: entry[1], rot: turned, y: Number.isFinite(entry[3]) ? entry[3] : undefined };
+      var turned = Number.isFinite(entry[2]) ? Math.min(20, Math.max(-20, entry[2])) : 0, floor = 3 + Entities.savers(Kind).length;
+      return { x: entry[0], z: entry[1], rot: turned, y: Number.isFinite(entry[floor]) ? entry[floor] : undefined, saved: entry.slice(3, floor) };
     }
   }
 

@@ -20,6 +20,8 @@
     require("./texts.js");
     require("./entities/mat.js");
     require("./entities/bed.js");
+    require("./entities/chest.js");
+    require("./entities/cabinet.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */

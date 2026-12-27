@@ -14,7 +14,7 @@
     var {
       showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
       reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
-      setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, entities, buildWell, buildCabinet, buildChest,
+      setNodeScale, palmTrees, trenches, S, workshops, parts, buildCampfire, buildHut, entities, buildWell,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
       plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm, buildHole,
       leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
@@ -455,7 +455,14 @@
         buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
       });
       InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
-        buildMissing(entities.of(Kind.id), w[Kind.saveAs], 1.2, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(entry)); });
+        var read = InselAdventure.EntityWorld.read, entries = w[Kind.saveAs], saves = InselAdventure.Entities.savers(Kind).length > 0;
+        buildMissing(entities.of(Kind.id), entries, 1.2, function (entry) { entities.place(Kind.id, read(Kind, entry)); });
+        /* States travel with the delta, like what is in a chest, tools included. The host then
+           broadcasts the merged world back, which settles every copy. */
+        if (saves && Array.isArray(entries)) entries.slice(0, 200).forEach(function (/** @type {any} */ entry) {
+          var sent = read(Kind, entry), mine = sent && entities.of(Kind.id).find(function (/** @type {any} */ e) { return Math.hypot(e.x - sent.x, e.z - sent.z) < 1.2; });
+          if (mine) mine.merge(sent.saved);
+        });
       });
       buildMissing(game.wells, w.wells, 1.5, function (e) {
         buildWell(e[0], e[1], saveNum(e[2], 0, -20, 20));
@@ -464,33 +471,6 @@
         if (mpNear(workshops.lists[kind], x, z, 1.5)) return;
         forestStreamer.addExclusion(x, z, 1.9);
         workshops.build(kind, x, z, rot, heat);
-      });
-      buildMissing(game.cabinets, w.cabinets, 1.2, function (c) {
-        buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
-          typeof c[4] === "number" ? c[4] : undefined);
-      });
-      buildMissing(game.cabinets, w.chests, 1.2, function (c) {
-        buildChest(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3],
-          typeof c[4] === "number" ? c[4] : undefined);
-      });
-      /* Storage contents travel with the delta, tools included: the
-         received copy replaces the local one of the same cabinet or
-         chest, so a tool put away by one player is there for all and
-         one taken out is gone for all. The host then broadcasts the
-         merged world back, which settles every copy. */
-      [["cabinets", "cabinet"], ["chests", "chest"]].forEach(function (pair) {
-        if (!Array.isArray(w[pair[0]])) return;
-        w[pair[0]].slice(0, 200).forEach(function (entry) {
-          if (!Array.isArray(entry) || !entry[3] || typeof entry[3] !== "object") return;
-          var near = game.cabinets.filter(function (c) {
-            return c.kind === pair[1] &&
-              Math.hypot(c.x - entry[0], c.z - entry[1]) < 1.2;
-          })[0];
-          if (near) {
-            near.storage.contents = InselAdventure.CabinetStorage.normalize(
-              entry[3], near.storage.slots);
-          }
-        });
       });
       if (Array.isArray(w.holes)) {
         w.holes.slice(0, 400).forEach(function (h) {

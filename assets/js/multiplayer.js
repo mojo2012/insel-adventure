@@ -39,7 +39,7 @@
      so receiving the same delta twice changes nothing. */
   var WORLD_KEYS = ["day", "hour", "felled", "forestFelled", "nodes",
     "fires", "huts", "wells", "furnaces", "kilns",
-    "forges", "smokehouses", "saltPans", "cabinets", "chests", "treeGear", "bases", "holes",
+    "forges", "smokehouses", "saltPans", "treeGear", "bases", "holes",
     "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
     "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut", "trenches"]
     .concat(InselAdventure.Entities.all().map(function (/** @type {any} */ Kind) { return Kind.saveAs; }));

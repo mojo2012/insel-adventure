@@ -34,7 +34,7 @@
           var lx = (n % 3 - 1) * size[0], lz = (Math.floor(n / 3) - 1) * size[1], x = spot.x + lx * c + lz * sn, z = spot.z - lx * sn + lz * c, there = parts.deckAt(x, z, deck.y);
           if (!there || there.base !== deck.base || !places.boxes.open(x, deck.y + 0.3, z, 0.02) || !places.boxes.open(x, deck.y + 1.2, z, 0.02)) return false;
         }
-        return !game.pits.anyNear(game.entities.all().concat(game.cabinets).filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, floor.room);
+        return !game.pits.anyNear(game.entities.all().filter(function (f) { return f.y != null && Math.abs(f.y - deck.y) < 1; }), spot, floor.room);
       }
       for (var d = 2.2; d >= floor.nearest; d -= 0.2) {
         spot = { x: S.px + Math.sin(S.face) * d, z: S.pz + Math.cos(S.face) * d, y: deck.y, rot: rot };
@@ -92,7 +92,6 @@
       }), spot, radius + 1.6)) return false;
       if (game.pits.anyNear(game.wells, spot, radius + 2.1)) return false;
       if (workshops.KINDS.some(function (kind) { return game.pits.anyNear(workshops.lists[kind], spot, radius + workshops.TABLE[kind].room); })) return false;
-      if (game.pits.anyNear(game.cabinets, spot, radius + 1.9)) return false;
       for (i = 0; i < boulders.length; i++) {
         if (boulders[i].hitsLeft > 0 &&
             Math.hypot(spot.x - boulders[i].x, spot.z - boulders[i].z) <

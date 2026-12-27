@@ -119,7 +119,7 @@
         }
       });
     }
-    /** Roofs, cabinet doors and fires; boulders shudder after a hammer hit. */
+    /** Roofs and fires; boulders shudder after a hammer hit. */
     function animateBuildings(dt, tNow) {
       /* Roof fades when standing inside a hut so the camera stays clear. */
       var insideHut = home.playerInHut();
@@ -141,16 +141,6 @@
         b.main.position.x = off;
         b.main.rotation.z = off * 0.35;
         if (b.shake === 0) { b.main.position.x = 0; b.main.rotation.z = 0; }
-      });
-      /* Cabinet doors swing open while its storage panel is shown. */
-      game.cabinets.forEach(function (cab) {
-        var target = cab === game.openCabinet ? 1 : 0;
-        if (Math.abs(cab.doorOpen - target) > 0.005) {
-          cab.doorOpen += (target - cab.doorOpen) * Math.min(1, dt * 6);
-          if (cab.lid) { cab.lid.rotation.x = -cab.doorOpen * 1.75; return; }
-          cab.doors[0].rotation.y = -cab.doorOpen * 1.85;
-          cab.doors[1].rotation.y = cab.doorOpen * 1.85;
-        }
       });
       /* Campfires: shader flames lean with the weather wind, sparks
          and smoke drift downwind, and the light flickers with the

@@ -14,7 +14,7 @@
   function create(game) {
     var {
       waterLevelAt, isBirch, forestStreamer, treeGrid, reedBeds, seaLife, forage, ITEMS, nodes, controlHeading, markerGoal, hideActionSector,
-      updateActionSector, places, S, workshops, parts, craftContext, refreshFishTrapVisual, nearFishTrap, fishTrapSpot, storageText, TOOLS,
+      updateActionSector, places, S, workshops, parts, craftContext, refreshFishTrapVisual, nearFishTrap, fishTrapSpot, TOOLS,
       nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, stuckArrowNear,
       nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, frogAction, butterflyAction, fishing, castSpot, nearestCabinet,
       absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree, holeAgeDays, holeFruitInfo,
@@ -22,6 +22,7 @@
       boundCode, isCollect
     } = game;
     var $ = function (id) { return document.getElementById(id); };
+    var Container = InselAdventure.Abilities.Container;
 
     /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
@@ -32,7 +33,7 @@
     /** What lies in reach in front of the player: S.nearNode, S.nearTree, S.nearHole, ... */
     function findTargets(heading, forward) {
       S.nearNode = null; S.nearTree = null; S.nearHole = null;
-      S.nearCabinet = nearestCabinet(3.4);
+      S.nearCabinet = nearestCabinet();
       if (S.nearCabinet && !forward(S.nearCabinet.x, S.nearCabinet.z)) S.nearCabinet = null;
       S.nearBoulder = nearestBoulder();
       S.nearSleep = nearestSleepSpot();
@@ -106,7 +107,7 @@
           x: S.px, z: S.pz, markerScale: 1 };
       } else if (game.openCabinet) {
         act = { kind: "cabinet", cabinet: game.openCabinet, label: phrase("prompt.close"),
-          prompt: storageText(game.openCabinet.kind, "isOpen"),
+          prompt: game.openCabinet.get(Container).says("isOpen"),
           x: game.openCabinet.x, z: game.openCabinet.z, markerScale: 1.8 };
       } else if (S.resting) {
         act = S.restingOn === "cart" ? { kind: "stand", label: phrase("prompt.getOut"), prompt: phrase("prompt.rollGetOut"), x: S.px, z: S.pz, markerScale: 1.6 } : { kind: "stand", label: phrase("prompt.standUp"),
@@ -171,10 +172,10 @@
         act = { kind: "climb", spot: wall, label: wall.down ? phrase("prompt.climbDown2") : phrase("prompt.climb"), x: S.px, z: S.pz, markerScale: 1,
           prompt: wall.down ? phrase("prompt.climbDownVines") : phrase("prompt.pushAgainstWallPress") };
       } else if (S.nearCabinet) {
-        var cabUsed = S.nearCabinet.storage.usedSlots();
-        act = { kind: "cabinet", cabinet: S.nearCabinet, label: storageText(S.nearCabinet.kind, "open"),
-          prompt: storageText(S.nearCabinet.kind, "openPrompt", { used: cabUsed, slots: S.nearCabinet.storage.slots }),
-          x: S.nearCabinet.x, z: S.nearCabinet.z, markerScale: S.nearCabinet.kind === "chest" ? 1.0 : 1.8 };
+        var holds = S.nearCabinet.get(Container);
+        act = { kind: "cabinet", cabinet: S.nearCabinet, label: holds.says("open"),
+          prompt: holds.says("openPrompt", { used: holds.storage.usedSlots(), slots: holds.storage.slots }),
+          x: S.nearCabinet.x, z: S.nearCabinet.z, markerScale: holds.settings.mark };
       } else return undefined;
       return act;
     }

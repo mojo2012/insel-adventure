@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - campfire, hut, well, fish trap, cabinet and chest
+ * Insel Adventure - campfire, hut, well and fish trap
  * in the world: putting up their models (assets/models) and what one does with
  * them. Workshops are in workshops.js.
  */
@@ -179,16 +179,10 @@
       }
       return { x: px, z: pz };
     }
-    /** A model from a file on its spot; margin: how much deeper than the lowest ground its foot goes on a slope. */
-    function standing(name, x, z, rotY, floor, reach, margin) {
-      var y = floor != null ? floor : groundH(x, z);
-      var made = models.make(name, floor != null ? 0 : Math.max(0, y - groundBaseY(x, z, reach)) + margin);
+    function wellModel(x, z, rotY) {
+      var y = groundH(x, z), made = models.make("well", Math.max(0, y - groundBaseY(x, z, 1.7)));
       made.group.position.set(x, y, z);
       made.group.rotation.y = rotY;
-      return made;
-    }
-    function wellModel(x, z, rotY) {
-      var made = standing("well", x, z, rotY, null, 1.7, 0);
       return { x: x, z: z, rot: rotY, group: made.group, body: made.collider, kind: "well" };
     }
     function buildWell(x, z, rotY) {
@@ -384,41 +378,12 @@
       game.saving.saveGame("action");
     }
 
-    /** Furniture that holds things. In the open a round collider, on a floor a box on its own storey only. */
-    function putStorage(made, floor) {
-      var body = made.body, scale = made.group.scale;
-      raise(made, game.cabinets, floor != null ? 0 : body.radius);
-      if (floor != null) made.box = places.boxes.add({ x: made.x, z: made.z, hx: body.hx * scale.x, hz: body.hz * scale.z, rot: made.rot, y0: floor, y1: floor + body.height * scale.y });
-      return made;
-    }
-    /**
-     * Wooden wardrobe ("Schrank") with two hinged doors and shelves.
-     * The front (+z) faces the player who built it, like the hut door.
-     * Each cabinet owns its own CabinetStorage contents.
-     */
-    function cabinetModel(x, z, rotY, contents, floor) {
-      var made = standing("cabinet", x, z, rotY, floor, 1.35, 0);
-      /* Lower below a ceiling. */
-      if (floor != null) made.group.scale.set(0.85, 0.70, 0.85);
-      return { box: null, x: x, z: z, y: floor, rot: rotY, group: made.group, body: made.collider, kind: "cabinet",
-        storage: new InselAdventure.CabinetStorage(contents), doors: [made.part("doorLeft"), made.part("doorRight")], doorOpen: 0 };
-    }
-    function buildCabinet(x, z, rotY, contents, floor) { return putStorage(cabinetModel(x, z, rotY, contents, floor), floor); }
-    /** Wooden chest ("Kiste") with a lid that opens with the storage panel. Lives in the list of cabinets. */
-    function chestModel(x, z, rotY, contents, floor) {
-      var made = standing("chest", x, z, rotY, floor, 0.8, 0);
-      return { box: null, x: x, z: z, y: floor, rot: rotY, group: made.group, body: made.collider, kind: "chest", lid: made.part("lid"), doorOpen: 0,
-        storage: new InselAdventure.CabinetStorage(contents, InselAdventure.CabinetStorage.CHEST_SLOTS) };
-    }
-    function buildChest(x, z, rotY, contents, floor) { return putStorage(chestModel(x, z, rotY, contents, floor), floor); }
     /* What the code does for the buildings of data/buildings.js. at: { x, z, rot, y },
        y only for furniture on a floor. model: made, but not standing there yet (also
        the preview of a site); build: puts it up; list: all that stand. A new building
        needs a line here; the workshops and the classes of entities/ bring theirs. */
     var KINDS = {
       fire: { model: function (at) { return campfireModel(at.x, at.z); }, build: function (at) { return buildCampfire(at.x, at.z); }, list: function () { return game.campfires; } },
-      cabinet: storage("cabinet", cabinetModel, buildCabinet),
-      chest: storage("chest", chestModel, buildChest),
       well: { model: function (at) { return wellModel(at.x, at.z, at.rot); }, build: function (at) { return buildWell(at.x, at.z, at.rot); }, list: function () { return game.wells; } },
       hut: hut("hut"),
       house: hut("house")
@@ -430,10 +395,6 @@
       KINDS[kind] = { model: function (at) { return workshops.model(kind, at.x, at.z, at.rot); },
         build: function (at) { return workshops.build(kind, at.x, at.z, at.rot); }, list: function () { return workshops.lists[kind]; } };
     });
-    function storage(kind, model, build) {
-      return { model: function (at) { return model(at.x, at.z, at.rot, null, at.y); }, build: function (at) { return build(at.x, at.z, at.rot, null, at.y); },
-        list: function () { return game.cabinets.filter(function (c) { return c.kind === kind; }); } };
-    }
     function hut(kind) {
       return { model: function (at) { return hutModel(at.x, at.z, at.rot, kind); }, build: function (at) { return buildHut(at.x, at.z, at.rot, kind); },
         list: function () { return game.huts.filter(function (h) { return h.kind === kind; }); } };
@@ -441,7 +402,7 @@
     return {
       KINDS, raise, campfireModel, buildCampfire, hutModel, buildHut, hutInside, playerInHut, hutGroundAt, standingHeight, collideHutWalls,
       wellModel, buildWell, nearSea, craftContext, buildFishTrap, refreshFishTrapVisual, updateFishTraps, nearFishTrap,
-      fishTrapSpot, placeFishTrap, collectFishTrap, repairFishTrap, takeFishTrap, cabinetModel, buildCabinet, chestModel, buildChest
+      fishTrapSpot, placeFishTrap, collectFishTrap, repairFishTrap, takeFishTrap
     };
   }
 

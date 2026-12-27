@@ -15,7 +15,7 @@
       updateChunkVisibility, forestStreamer, treeRegistry, isTreeFruit, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
       tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
       raisedFloorAt, places, SIGHTS, S, workshops, everyBuilding, parts, hunt, buildCampfire, buildHut, hutGroundAt, standingHeight, entities,
-      buildWell, buildFishTrap, refreshFishTrapVisual, buildCabinet, buildChest, saveStorage, storagesOf, BUILDINGS, TOOLS, TOOL_ORDER,
+      buildWell, buildFishTrap, refreshFishTrapVisual, BUILDINGS, TOOLS, TOOL_ORDER,
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
       refreshCraftPanel, toast, MAP_RANGE, refreshAllCracks, projectileMesh, isNight, palmNuts, appleCrop, isPlantedAppleHole, plantedAppleTree,
       appleKeyOf, appleCapacity, showApples, showAllWildApples, serializeFallenApples, restoreFallenApples, TORCH_SECONDS, setTorch, absHours,
@@ -121,8 +121,6 @@
           entry[0] = r2(entry[0]); entry[1] = r2(entry[1]); entry[2] = r3(entry[2]);
           return entry;
         }),
-        cabinets: storagesOf("cabinet").map(saveStorage),
-        chests: storagesOf("chest").map(saveStorage),
         treeGear: game.climbing.gearBook.serialize(),
         bases: parts.serialize(),
         boulders: boulders.filter(function (b) { return b.hitsLeft < b.maxHits; })
@@ -326,7 +324,7 @@
         buildHut(h[0], h[1], saveNum(h[2], 0, -20, 20), h[3] === "house" ? "house" : "hut");
       });
       InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
-        restore(d[Kind.saveAs], BUILDINGS[Kind.id].clear, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(entry)); });
+        restore(d[Kind.saveAs], BUILDINGS[Kind.id].clear, function (entry) { entities.place(Kind.id, InselAdventure.EntityWorld.read(Kind, entry)); });
       });
       restore(d.wells, BUILDINGS.well.clear, function (w) { buildWell(w[0], w[1], saveNum(w[2], 0, -20, 20)); });
       workshops.restore(d, function (kind, x, z, rot, heat) {
@@ -338,15 +336,10 @@
         InselAdventure.FishTrapRules.advance(trap, absHours());
         refreshFishTrapVisual(trap);
       });
-      restore(d.cabinets, BUILDINGS.cabinet.clear, function (c) {
-        buildCabinet(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
-      });
-      restore(d.chests, BUILDINGS.chest.clear, function (c) {
-        buildChest(c[0], c[1], saveNum(c[2], 0, -20, 20), c[3], savedFloor(c[4]));
-      });
+      var Container = InselAdventure.Abilities.Container;
       /* Discovery visibility migrates from what is carried/stored. */
       S.knownItems = InselAdventure.ItemCatalog.normalizeKnown(d.knownItems, S.inv,
-        game.cabinets.map(function (c) { return c.storage.contents; }));
+        entities.with(Container).map(function (/** @type {any} */ e) { return e.get(Container).storage.contents; }));
     }
     /** Mined rock faces, cut branches and a spear left in the world. */
     function restoreMining(d, sameWorld) {
@@ -530,7 +523,7 @@
       });
       /* In a world that has changed since, no tree may stand in a building. */
       if (!sameWorld) treeRegistry.forEach(function (tree) {
-        if (tree.removed || tree.felled || !game.huts.concat(entities.all(), game.wells, game.cabinets, game.campfires, workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
+        if (tree.removed || tree.felled || !game.huts.concat(entities.all(), game.wells, game.campfires, workshops.all()).some(function (b) { return Math.hypot(b.x - tree.x, b.z - tree.z) < 4.5; })) return;
         tree.removed = true;
         setTreeVisible(tree, false);
         nodes.forEach(function (n) { if (n.tree === tree) { n.available = false; n.timer = 1e9; } });

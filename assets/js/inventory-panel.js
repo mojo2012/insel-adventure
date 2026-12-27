@@ -131,12 +131,11 @@
         : phrase("inventoryPanel.tapEquip");
       return { title: tool.label + " · " + toolKey(type), text: InselAdventure.sentences(tool.desc + ".", status) };
     }
-    /** How many of this tool lie in a cabinet or chest. */
+    /** How many of this tool lie in chests and cabinets. */
     function storedTool(type) {
       var n = 0;
-      (game.cabinets || []).forEach(function (c) {
-        n += (c.storage && c.storage.contents[type]) || 0;
-      });
+      var Container = InselAdventure.Abilities.Container;
+      game.entities.with(Container).forEach(function (/** @type {any} */ e) { n += e.get(Container).storage.contents[type] || 0; });
       return n;
     }
     function attachToolTip(el, type) {

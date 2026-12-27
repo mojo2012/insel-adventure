@@ -307,7 +307,7 @@ var meadow = IA.Meadow.create(THREE, {
   get forage() { return forage; }, get resources() { return resources; }, rockNear, get riverside() { return riverside; },
   get shore() { return shore; }, get cliffs() { return cliffs; }, get places() { return places; }, get oldPaths() { return oldPaths; },
   get S() { return S; }, get campfires() { return campfires; }, get huts() { return huts; }, get entities() { return entities; },
-  get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; },
+  get holes() { return holes; }, get wells() { return wells; },
   get workshops() { return workshops; }, everyBuilding, get parts() { return parts; }, get home() { return home; }, absHours,
   get fields() { return fields; }
 });
@@ -547,7 +547,7 @@ var S = freshState();
 var inventory = new IA.Inventory(S), toolBelt = new IA.ToolBelt(S);
 
 /* On an island this large you may build repeatedly, e.g. a waystation at the lake. */
-var campfires = [], huts = [], holes = [], wells = [], cabinets = [], fishTraps = [];
+var campfires = [], huts = [], holes = [], wells = [], fishTraps = [];
 /* What stone and water are called in the files of assets/models. */
 models.look("stone", (mesh, given) => { mesh.material = stones.builtStoneMaterial(mesh.material.color.getHex(), given.moss == null ? 0.6 : given.moss); });
 models.look("water", (mesh) => {
@@ -560,7 +560,7 @@ var workshops = IA.Workshops.create(THREE, {
 });
 /* The things of assets/js/entities/ that stand in the world, and what their abilities need of the game. */
 var entities = new IA.EntityWorld({
-  S, groundH, collisionGrid: instancing.collisionGrid, get sfx() { return sound.sfx; }, get ICONS() { return bag.ICONS; },
+  S, groundH, collisionGrid: instancing.collisionGrid, boxes: places.boxes, get sfx() { return sound.sfx; }, get ICONS() { return bag.ICONS; },
   toast: (...args) => hud.toast(...args), refreshHUD: (...args) => hud.refreshHUD(...args), bumpChip: (...args) => hud.bumpChip(...args),
   beginAction: (...args) => work.beginAction(...args), saveGame: (...args) => saving.saveGame(...args), climbs: () => !!climbing.climb,
   endResting: () => resting.endResting(), floorSpot: (...args) => placing.floorSpot(...args), spotValid: (...args) => placing.spotValid(...args),
@@ -571,13 +571,13 @@ var entities = new IA.EntityWorld({
     var made = models.make(entity.constructor.model, (floor != null ? 0 : Math.max(0, y - groundBaseY(entity.x, entity.z, foot.reach))) + foot.deeper);
     made.group.position.set(entity.x, y, entity.z);
     made.group.rotation.y = entity.rot;
-    entity.group = made.group; entity.body = made.collider;
+    entity.group = made.group; entity.body = made.collider; entity.part = made.part;
   },
   show(entity) { if (photoScans) photoScans.surfaces.dress(THREE, entity.group); scene.add(entity.group); },
   hide(entity) { scene.remove(entity.group); }
 });
 /** Everything that was built or dug, without the pieces of modular bases. */
-function everyBuilding() { return /** @type {any[]} */ ([]).concat(huts, entities.all(), wells, cabinets, campfires, holes, workshops.all()); }
+function everyBuilding() { return /** @type {any[]} */ ([]).concat(huts, entities.all(), wells, campfires, holes, workshops.all()); }
 /* Bases built piece by piece; their boxes lie with those of the old places,
    so walking, camera, animals and shelter know them already. */
 var parts = IA.BuildingMode.create(THREE, {
@@ -597,7 +597,7 @@ function partBlocked(x, z, y, radius) {
   if (sights.wrecks.some(function (w) { return Math.hypot(w.x - x, w.z - z) < radius + 4.8; })) return phrase("game.tooCloseBoatWreck");
   if (huts.some(function (h) { return Math.hypot(h.x - x, h.z - z) < radius + Math.max(h.w, h.d) * 0.62; }) ||
       pits.anyNear(campfires, spot, radius + 1.6) || pits.anyNear(wells, spot, radius + 1.6) || pits.anyNear(workshops.all(), spot, radius + 1.6)) return phrase("game.tooCloseAnotherBuilding");
-  if (pits.anyNear(entities.all().concat(cabinets).filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return phrase("game.furnitureWay");
+  if (pits.anyNear(entities.all().filter(function (f) { return f.y == null; }), spot, radius + 1.4)) return phrase("game.furnitureWay");
   if (pits.anyNear(holes.filter(function (h) { return !IA.PitRules.isPatch(h); }), spot, radius + 1.2)) return phrase("game.pitWay");
   for (var n = 0; n < 9; n++) {
     var old = places.boxes.some(x + (n % 3 - 1) * 1.4, z + (Math.floor(n / 3) - 1) * 1.4, function (b, lx, lz) { return !b.piece && Math.abs(lx) < b.hx && Math.abs(lz) < b.hz; });
@@ -622,16 +622,11 @@ var home = IA.HomeBuildings.create(THREE, {
   bankedGroundH: meadow.bankedGroundH, wrecks: sights.wrecks, seaLife, raisedFloorAt: riverside.raisedFloorAt, stoneFloorAt: riverside.stoneFloorAt,
   controlHeading: aiming.controlHeading, softSprite, places, S, get campfires() { return campfires; }, get huts() { return huts; },
   entities, get holes() { return holes; }, get wells() { return wells; },
-  get cabinets() { return cabinets; }, get fishTraps() { return fishTraps; }, workshops, get sfx() { return sound.sfx; },
+  get fishTraps() { return fishTraps; }, workshops, get sfx() { return sound.sfx; },
   recordDiscovery: (...args) => logbook.recordDiscovery(...args), canAfford, payCost, get crafting() { return crafting; },
   toast: (...args) => hud.toast(...args), refreshHUD: (...args) => hud.refreshHUD(...args), bumpChip: (...args) => hud.bumpChip(...args), absHours,
   get saving() { return saving; }
 });
-/** Cabinets and chests share one list; this is one kind of it. */
-function saveStorage(c) { return [saving.r2(c.x), saving.r2(c.z), saving.r3(c.rot), c.storage.serialize()].concat(c.y != null ? saving.r2(c.y) : []); }
-function storagesOf(kind) { return cabinets.filter(function (c) { return c.kind === kind; }); }
-/** What is said about the open or near storage; whole sentences for each kind, in lang/. */
-function storageText(kind, key, values) { return phrase("storage." + kind + "." + key, values); }
 var BUILDINGS = IA.Catalogs.buildings;
 var BUILD_ORDER = IA.Catalogs.buildOrder;
 var TOOLS = IA.Catalogs.tools;
@@ -643,7 +638,6 @@ var bag = IA.InventoryPanel.create({
   entities, ITEMS: resources.ITEMS, S, home, TOOLS, TOOL_ORDER, initAudio: sound.initAudio, sfx: sound.sfx,
   get dialogs() { return dialogs; }, get logbook() { return logbook; }, costText, equipTool, get hud() { return hud; },
   get buildMenu() { return buildMenu; }, get building() { return building; }, get gathering() { return gathering; }, get finds() { return finds; },
-  get cabinets() { return cabinets; },
   get treeWork() { return treeWork; }, get drinking() { return drinking; }, get climbing() { return climbing; }
 });
 var dialogs = IA.DialogDesk.create({
@@ -744,8 +738,8 @@ var buildMenu = IA.BuildMenu.create({
   get sfx() { return sound.sfx; }, toggleBuild: (...args) => work.toggleBuild(...args)
 });
 var building = IA.PartBuilding.create({
-  scene, tire, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, places, S, entities,
-  get cabinets() { return cabinets; }, parts, BUILDINGS, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, ICONS: bag.ICONS, costText,
+  tire, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer, S, entities,
+  parts, BUILDINGS, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, ICONS: bag.ICONS, costText,
   canAfford, payCost, equipTool, crafting, toast: hud.toast, buildMenu, refreshHUD: hud.refreshHUD, get placing() { return placing; },
   get work() { return work; }, get felling() { return felling; }, get treeWork() { return treeWork; }, get pits() { return pits; },
   get menus() { return menus; }, get saving() { return saving; }, get climbing() { return climbing; }
@@ -754,7 +748,7 @@ var building = IA.PartBuilding.create({
 var minimap = IA.Minimap.create({
   clamp, D, LAKES, RIVERS, SPAWN, treeRegistry: planting.treeRegistry, groundH, riverCourses: riverside.riverCourses, softGround: shore.softGround,
   SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; }, entities,
-  get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, get fishTraps() { return fishTraps; },
+  get holes() { return holes; }, get wells() { return wells; }, get fishTraps() { return fishTraps; },
   workshops, parts, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged, toast: hud.toast,
   gameSettings, get saving() { return saving; }
 });
@@ -809,7 +803,7 @@ var placing = IA.BuildPlacing.create({
   riverInfo, waterLevelAt, coastDist, groundH, groundSlope, tire, collisionGrid: instancing.collisionGrid, forestStreamer: forest.forestStreamer,
   boulders: stones.boulders, wrecks: sights.wrecks, rockArches, rockNear, bridgeNear: riverside.bridgeNear, get crags() { return cliffs.crags; },
   places, S, get campfires() { return campfires; }, get huts() { return huts; }, entities,
-  get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, workshops, parts, BUILDINGS, TOOLS,
+  get holes() { return holes; }, get wells() { return wells; }, workshops, parts, BUILDINGS, TOOLS,
   sfx: sound.sfx, costText, canAfford, payCost, equipTool, crafting, toast: hud.toast, buildMenu, stopPlacing: building.stopPlacing,
   refreshHUD: hud.refreshHUD, get work() { return work; }, get felling() { return felling; }, get pits() { return pits; },
   get saving() { return saving; }, get resting() { return resting; }
@@ -821,7 +815,7 @@ var work = IA.WorkMoves.create({
   get prompt() { return prompt; }, get movement() { return movement; }, get climbing() { return climbing; }
 });
 var storage = IA.StoragePanel.create({
-  ITEMS: resources.ITEMS, TOOLS, TOOL_ORDER, S, get cabinets() { return cabinets; }, sameLevel, storageText, initAudio: sound.initAudio, sfx: sound.sfx,
+  ITEMS: resources.ITEMS, TOOLS, TOOL_ORDER, S, entities, sameLevel, initAudio: sound.initAudio, sfx: sound.sfx,
   get thrownSpear() { return hunting.thrownSpear; },
   ICONS: bag.ICONS, knownItems: bag.knownItems, closeOtherDialogs: dialogs.closeOtherDialogs, dialogsChanged: dialogs.dialogsChanged,
   toast: hud.toast, refreshHUD: hud.refreshHUD, get saving() { return saving; }
@@ -882,7 +876,7 @@ var pits = IA.PitWork.create(THREE, {
   get fixtures() { return riverside.fixtures; }, bridgeNear: riverside.bridgeNear, raisedFloorAt: riverside.raisedFloorAt,
   softGround: shore.softGround, get crags() { return cliffs.crags; }, controlHeading: aiming.controlHeading, places, S,
   get campfires() { return campfires; }, get huts() { return huts; }, entities,
-  get holes() { return holes; }, get wells() { return wells; }, get cabinets() { return cabinets; }, workshops, parts, sfx: sound.sfx, equipTool,
+  get holes() { return holes; }, get wells() { return wells; }, workshops, parts, sfx: sound.sfx, equipTool,
   toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, isPlantedAppleHole: apples.isPlantedAppleHole,
   plantedAppleTree: apples.plantedAppleTree, applesLeft: apples.applesLeft, showApples: apples.showApples, shakeAppleTree: apples.shakeAppleTree,
   get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst: puffs.chipBurst, farm: fields.farm,
@@ -930,11 +924,9 @@ function resetGame() {
   holes.forEach(function (h) { scene.remove(h.group); });
   wells.forEach(function (w) { scene.remove(w.group); });
   fishTraps.forEach(function (f) { scene.remove(f.group); });
-  cabinets.forEach(function (c) { scene.remove(c.group); });
-  cabinets.forEach(function (c) { if (c.box) places.boxes.remove(c.box); });
   parts.reset();
   Array.from(felling.felledTrees.values()).forEach(function (rec) { felling.removeFelledTree(rec.tree); });
-  campfires = []; huts = []; holes = []; wells = []; cabinets = []; fishTraps = [];
+  campfires = []; huts = []; holes = []; wells = []; fishTraps = [];
   workshops.reset(function (place) { scene.remove(place.group); });
   storage.openCabinet = null;
   $("storagePanel").classList.remove("open");
@@ -1059,10 +1051,10 @@ var saving = IA.SaveGame.create({
   riverCourses: riverside.riverCourses, get riverView() { return riverside.riverView; }, raisedFloorAt: riverside.raisedFloorAt,
   get crags() { return cliffs.crags; }, places, SIGHTS, S, get campfires() { return campfires; }, get huts() { return huts; },
   entities, get holes() { return holes; }, get wells() { return wells; },
-  get cabinets() { return cabinets; }, get fishTraps() { return fishTraps; }, workshops, everyBuilding, parts, hunt,
+  get fishTraps() { return fishTraps; }, workshops, everyBuilding, parts, hunt,
   buildCampfire: home.buildCampfire, buildHut: home.buildHut, hutGroundAt: home.hutGroundAt, standingHeight: home.standingHeight,
   buildWell: home.buildWell, buildFishTrap: home.buildFishTrap,
-  refreshFishTrapVisual: home.refreshFishTrapVisual, buildCabinet: home.buildCabinet, buildChest: home.buildChest, saveStorage, storagesOf,
+  refreshFishTrapVisual: home.refreshFishTrapVisual,
   BUILDINGS, TOOLS, TOOL_ORDER, refreshToolBelt: bag.refreshToolBelt, knownItems: bag.knownItems, syncDiscoveries: logbook.syncDiscoveries,
   syncSwimTool, get craftQueue() { return crafting.craftQueue; }, set craftQueue(value) { crafting.craftQueue = value; },
   get activeBuild() { return crafting.activeBuild; }, queuedCraft: crafting.queuedCraft, refundCost: crafting.refundCost,
@@ -1161,7 +1153,7 @@ var prompt = IA.InteractionPrompt.create({
   seaLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, controlHeading: aiming.controlHeading, markerGoal: aiming.markerGoal,
   hideActionSector: aiming.hideActionSector, updateActionSector: aiming.updateActionSector, places, S, get holes() { return holes; }, workshops,
   parts, craftContext: home.craftContext, refreshFishTrapVisual: home.refreshFishTrapVisual, nearFishTrap: home.nearFishTrap,
-  fishTrapSpot: home.fishTrapSpot, storageText, TOOLS, nearCampfire: crafting.nearCampfire, partName: building.partName,
+  fishTrapSpot: home.fishTrapSpot, TOOLS, nearCampfire: crafting.nearCampfire, partName: building.partName,
   placingAction: building.placingAction, sitingAction: building.sitingAction, get siting() { return building.siting; },
   get mineCart() { return mineCart; }, get mineSpots() { return mining.mineSpots; }, rockFaceHere: mining.rockFaceHere, pruneLeft: mining.pruneLeft,
   get thrownSpear() { return hunting.thrownSpear; }, bowAim: hunting.bowAim, nearestAnimal: hunting.nearestAnimal, GAME_NAMES: hunting.GAME_NAMES,
@@ -1217,7 +1209,7 @@ var motion = IA.WorldMotion.create({
   updateButterflies: butterflyLife.updateButterflies, lava: sights.lava, lavaContact, windDir: sky.windDir, get volcanoSmoke() { return sights.volcanoSmoke; },
   get volcanoEmbers() { return sights.volcanoEmbers; }, seaLife, pondLife, forage, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   seaRocks, get riverView() { return riverside.riverView; }, riverLook: riverside.riverLook, S, get campfires() { return campfires; },
-  get huts() { return huts; }, get cabinets() { return cabinets; }, workshops, parts, wildlife, home, noiseBurst: sound.noiseBurst, crafting,
+  get huts() { return huts; }, workshops, parts, wildlife, home, noiseBurst: sound.noiseBurst, crafting,
   isNight, apples, get openCabinet() { return storage.openCabinet; }, absHours, get grassHold() { return fields.grassHold; }, input,
   get weatherNow() { return sky.weatherNow; }, weatherView: sky.weatherView, updateWeather: sky.updateWeather
 });
@@ -1292,6 +1284,7 @@ function update(dt, tNow) {
     climbing.checkTreeGear();
   }
   motion.animateBuildings(dt, tNow);
+  entities.update(dt);
   motion.regrowNodes(dt);
   refreshSurroundings(dt);
   pits.growPit(dt);
@@ -1416,7 +1409,7 @@ var session = IA.MultiplayerSession.create(THREE, {
   pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS: resources.ITEMS, nodes: resources.nodes, setNodeScale: resources.setNodeScale,
   palmTrees: resources.palmTrees, trenches: riverside.trenches, S, get restMove() { return resting.restMove; }, get campfires() { return campfires; }, get huts() { return huts; },
   entities, get holes() { return holes; }, get wells() { return wells; },
-  get cabinets() { return cabinets; }, workshops, parts, buildCampfire: home.buildCampfire, buildHut: home.buildHut, buildWell: home.buildWell, buildCabinet: home.buildCabinet, buildChest: home.buildChest, initAudio: sound.initAudio,
+  workshops, parts, buildCampfire: home.buildCampfire, buildHut: home.buildHut, buildWell: home.buildWell, initAudio: sound.initAudio,
   refreshToolBelt: bag.refreshToolBelt, toast: hud.toast, refreshHUD: hud.refreshHUD, bowAim: hunting.bowAim, bowDrawing: hunting.bowDrawing,
   remoteShot: hunting.remoteShot, palmNuts: gathering.palmNuts, showNuts: gathering.showNuts, appleCrop: apples.appleCrop,
   isPlantedAppleHole: apples.isPlantedAppleHole, plantedAppleTree: apples.plantedAppleTree, showApples: apples.showApples,
@@ -1571,7 +1564,6 @@ claude.link.look();
    console inspect live state without reaching into the closure. */
 window.InselAdventureGame = {
   get state() { return S; },
-  get cabinets() { return cabinets; },
   get entities() { return entities; },
   get buildingKinds() { return home.KINDS; },
   get caves() { return places.caves; },

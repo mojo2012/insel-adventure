@@ -21,17 +21,19 @@
   if (typeof require === "function" && !InselAdventure.Catalogs) require("./catalogs.js");
   var DEG = Math.PI / 180, MOST = 200, FAR = 400;   // buildings of a kind in a save; metres a change may be away
 
-  /* Where a kind of building is in the save. rot, y: place in its entry; extra: what a new one holds there. */
+  /* Where a kind of building is in the save. rot, y: place in its entry; extra: what a new one holds there, holds: place of what is inside. */
   var /** @type {Record<string, any>} */ LISTS = {
     fire: { list: "fires" }, hut: { list: "huts", rot: 2, old: true }, well: { list: "wells", rot: 2 },
-    cabinet: { list: "cabinets", rot: 2, y: 4, extra: {} }, chest: { list: "chests", rot: 2, y: 4, extra: {} },
     fishTrap: { list: "fishTraps", fixed: true }, hole: { list: "holes", fixed: true },
     base: { list: "bases", rot: 3, old: true }
   };
   var workshops = (InselAdventure.GameData || {}).workshops || {};
-  Object.keys(workshops).forEach(function (kind) { LISTS[kind] = { list: workshops[kind].list, rot: 2, extra: 0 }; });
+  Object.keys(workshops).forEach(function (kind) { LISTS[kind] = { list: workshops[kind].list, rot: 2, extra: [0] }; });
 
-  InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) { LISTS[Kind.id] = { list: Kind.saveAs, rot: 2, y: 3 }; });
+  InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
+    var states = InselAdventure.Entities.savers(Kind), inside = states.findIndex(function (/** @type {any} */ a) { return a instanceof InselAdventure.Abilities.Container; });
+    LISTS[Kind.id] = { list: Kind.saveAs, rot: 2, y: 3 + states.length, extra: states.map(function (/** @type {any} */ a) { return a.constructor.fresh; }), holds: inside < 0 ? 0 : 3 + inside };
+  });
 
   function finite(v) { return typeof v === "number" && isFinite(v); }
   function round(v, f) { return Math.round(v * f) / f; }
@@ -182,7 +184,7 @@
         return id + " removed";
       }
       var b = WorldEdits.find(data, id), row = LISTS[b.kind];
-      if (row.list === "cabinets" || row.list === "chests") empty(data, b.entry[3], out);
+      if (row.holds) empty(data, b.entry[row.holds], out);
       data[row.list] = without(data[row.list], function (e) { return e === b.entry; });
       /* What stood on its floor now stands on the ground. */
       if (b.kind === "base") WorldEdits.built(data).forEach(function (o) {
@@ -225,7 +227,7 @@
       if (list.length >= MOST) no("There are too many of them already.");
       /* Without a turn it faces the player. */
       if (row.rot) e.push(round(finite(c.turn) ? -c.turn * DEG : Math.atan2(world.from.x - c.x, world.from.z - c.z), 1000));
-      if (row.extra !== undefined) e.push(typeof row.extra === "object" ? {} : row.extra);
+      if (row.extra) e.push.apply(e, JSON.parse(JSON.stringify(row.extra)));
       stand(row, e, world, null);
       list.push(e);
       out.rebuild = true;

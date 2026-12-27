@@ -505,9 +505,6 @@
       game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) {
         list.push({ kind: "building", x: e.x, z: e.z, r: e.get(InselAdventure.Abilities.Placement).settings.pit });
       });
-      game.cabinets.forEach(function (c) {
-        list.push({ kind: "building", x: c.x, z: c.z, r: 1.28 });
-      });
       game.wells.forEach(function (w) {
         list.push({ kind: "building", x: w.x, z: w.z, r: 1.7 });
       });

@@ -212,7 +212,8 @@ test("the game applies every world field it sends", () => {
   require("../assets/js/core.js");
   const { workshops, toolOrder } = globalThis.InselAdventure.Catalogs, made = Object.values(workshops).map((row) => row.list);
   assert.match(body, /workshops\.restore\(w,/);
-  assert.match(body, /buildMissing\(entities\.of\(Kind\.id\), w\[Kind\.saveAs\]/);
+  assert.match(body, /entries = w\[Kind\.saveAs\]/);
+  assert.match(body, /buildMissing\(entities\.of\(Kind\.id\), entries,/);
   made.push(...globalThis.InselAdventure.Entities.all().map((/** @type {any} */ Kind) => Kind.saveAs));
   assert.deepEqual(made.filter((key) => !MP.WORLD_KEYS.includes(key)), []);
   assert.deepEqual(MP.WORLD_KEYS.filter((key) => !made.includes(key) && !new RegExp("w\\." + key + "\\b").test(body)), []);

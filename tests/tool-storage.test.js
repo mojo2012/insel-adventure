@@ -63,8 +63,6 @@ test("stored tools survive saving and stay out of the carried counts", () => {
     assert.ok(!CabinetStorage.ITEMS.includes(type), type);
   }
   const app = require("./app-source.js").appSource;
-  assert.match(app, /cabinets: storagesOf\("cabinet"\)/);
-  assert.match(app, /chests: storagesOf\("chest"\)/);
   /* Loading with the equipped tool stored falls back to a belt tool
      or the bare hand, never to a tool that is not there. */
   assert.match(app, /TOOL_ORDER\.filter\(function \(type\) \{ return S\.tools\[type\]; \}\)\[0\] \|\| "hand"/);
@@ -85,10 +83,4 @@ test("panel, belt and inventory know the stored tool", () => {
   assert.match(inventory, /el\.style\.display = !S\.tools\[type\] && storedTool\(type\) \? "none" : ""/,
     "stored tool has no belt slot");
   assert.match(inventory, /liegt im Schrank oder in einer Truhe/);
-});
-
-test("multiplayer carries storage contents, tools included", () => {
-  const session = read("assets/js/multiplayer-session.js");
-  assert.match(session, /\[\["cabinets", "cabinet"\], \["chests", "chest"\]\]/);
-  assert.match(session, /near\.storage\.contents = InselAdventure\.CabinetStorage\.normalize\(/);
 });

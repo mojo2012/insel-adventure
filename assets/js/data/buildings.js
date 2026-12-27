@@ -6,12 +6,10 @@
  * it is in the building book; hammer, shovel: tools that are needed; old: only in
  * older saves, can no longer be built.
  * In metres: distance: how far ahead of the player it is placed; radius: the room it
- * takes; clear: around it no streamed forest. floor: furniture that may also stand
- * on the floor of a base; size: half width and depth, room: distance to other
- * furniture, nearest: how close to the player, freeSide: one long side stays free.
+ * takes; clear: around it no streamed forest.
  * What it looks like is in assets/models, what building it does in KINDS in
  * home-buildings.js; workshops need no code. The parts of the building system are in
- * building-grid.js. Mat and bed are classes already (entities/), the others follow.
+ * building-grid.js. The furniture is a class each already (entities/), the others follow.
  */
 (function (global) {
   "use strict";
@@ -22,8 +20,6 @@
 
   data.buildings = {
     fire: { page: "supplies", distance: 4.6, radius: 1.6, clear: 3.2, cost: { wood: 5, stone: 3 }, buildTime: 5 },
-    chest: { page: "furniture", distance: 2.8, radius: 1.0, floor: { size: [0.65, 0.42], room: 1.35, nearest: 1.1 }, clear: 2.4, cost: { wood: 6, stone: 0 }, buildTime: 5 },
-    cabinet: { page: "furniture", distance: 4.2, radius: 1.6, floor: { size: [1.0, 0.5], room: 1.5, nearest: 1.1 }, clear: 3.4, cost: { wood: 12, stone: 0 }, buildTime: 10, hammer: true },
     /* Hut and house can no longer be built (building-mode.js does that now);
        older saves still have them, also half finished. */
     hut: { radius: 5.6, clear: 8.6, cost: { wood: 10, stone: 4 }, buildTime: 14, hammer: true, old: true },

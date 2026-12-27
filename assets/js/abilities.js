@@ -39,14 +39,111 @@
 
   /** One bumps into it. Its measures come from the object "collider" of the model. */
   class Solid extends Ability {
-    static fields = { shape: f.oneOf(["capsule"]) };   // capsule: round at both ends, along its length
+    /* capsule: round at both ends, along its length; round: a circle in the open and, where it
+       is narrow on the floor of a base, a box that is in the way on this storey only. */
+    static fields = { shape: f.oneOf(["capsule", "round"]) };
     /** @type {any} */
     collider = null;
+    /** @type {any} */
+    box = null;
     placed() {
-      var e = this.entity, body = e.body, half = body.hz - body.hx, dx = Math.sin(e.rot) * half, dz = Math.cos(e.rot) * half;
+      var e = this.entity, body = e.body, scale = e.group.scale;
+      if (this.settings.shape === "round") {
+        if (e.y == null) this.collider = this.game.collisionGrid.add(e.x, e.z, body.radius, true);
+        else this.box = this.game.boxes.add({ x: e.x, z: e.z, hx: body.hx * scale.x, hz: body.hz * scale.z, rot: e.rot, y0: e.y, y1: e.y + body.height * scale.y });
+        return;
+      }
+      var half = body.hz - body.hx, dx = Math.sin(e.rot) * half, dz = Math.cos(e.rot) * half;
       this.collider = this.game.collisionGrid.addCapsule(e.x - dx, e.z - dz, e.x + dx, e.z + dz, body.hx, { built: true, floor: e.y });
     }
-    removed() { this.game.collisionGrid.remove(this.collider); }
+    removed() {
+      if (this.collider) this.game.collisionGrid.remove(this.collider);
+      if (this.box) this.game.boxes.remove(this.box);
+    }
+  }
+
+  /** On the floor of a base it is smaller, to fit under the ceiling. */
+  class SmallerIndoors extends Ability {
+    static fields = { width: f.number(0.3, 1), height: f.number(0.3, 1) };   // shares of its size in the open
+    shaped() { if (this.entity.y != null) this.entity.group.scale.set(this.settings.width, this.settings.height, this.settings.width); }
+  }
+
+  /** Doors, lids and drawers: parts of the model turn when the thing says "opened", and back when it says "closed". */
+  class Opens extends Ability {
+    /* part: name in the model; axis it turns around; angle: how far, in radians. */
+    static fields = { parts: f.list({ part: f.text(), axis: f.oneOf(["x", "y", "z"]), angle: f.number(-3.2, 3.2) }) };
+    /** 0 shut, 1 open. */
+    open = 0;
+    target = 0;
+    /** @type {any[]} */
+    moving = [];
+    shaped() {
+      var e = this.entity;
+      this.moving = this.settings.parts.map(function (/** @type {any} */ one) {
+        var part = e.part(one.part);
+        if (!part) throw new Error("Thing \"" + e.kind + "\": the model has no part \"" + one.part + "\" to open.");
+        return part;
+      });
+    }
+    placed() {
+      var self = this;
+      this.entity.on("opened", function () { self.target = 1; });
+      this.entity.on("closed", function () { self.target = 0; });
+    }
+    /** @param {number} dt */
+    update(dt) {
+      if (Math.abs(this.open - this.target) <= 0.005) return;
+      var open = this.open += (this.target - this.open) * Math.min(1, dt * 6), moving = this.moving;
+      this.settings.parts.forEach(function (/** @type {any} */ one, /** @type {number} */ i) { moving[i].rotation[one.axis] = open * one.angle; });
+    }
+  }
+
+  /** Holds things and tools of the player, every one its own. storage-panel.js shows what is inside. */
+  class Container extends Ability {
+    /* slots: compartments of 20 pieces or one tool; reach: to open it; mark: size of the sign on the ground. */
+    static fields = { slots: f.number(1, 200), reach: f.metres(0.5, 10), mark: f.metres(0.3, 5) };
+    /* With E: open, openPrompt, and while it is open close, isOpen. What does not go: full, none,
+       noTool. What happened: put, taken, toolPut, toolTaken. Lines of the panel: used, allUsed,
+       count, toolOnBelt, toolNotOnBelt. emptyFirst: why it cannot be dismantled. */
+    static texts = ["open", "openPrompt", "close", "isOpen", "full", "none", "noTool", "put", "taken", "toolPut", "toolTaken",
+      "used", "allUsed", "count", "toolOnBelt", "toolNotOnBelt", "emptyFirst"];
+    static fresh = {};
+    /** What is inside: CabinetStorage. @type {any} */
+    storage = null;
+    save() { return this.storage.serialize(); }
+    /** @param {any} saved */
+    load(saved) { this.storage = new InselAdventure.CabinetStorage(saved, this.settings.slots); }
+    /** The received state replaces the own one, so a tool one player takes out is gone for all. @param {any} saved */
+    merge(saved) { if (saved && typeof saved === "object") this.load(saved); }
+    placed() {
+      var self = this;
+      this.entity.on("dismantling", function (/** @type {{ against: string }} */ asked) { if (self.storage.usedSlots()) asked.against = self.words.emptyFirst; });
+    }
+  }
+
+  /** From the menu of the floor it stands on it can be taken apart; half of its wood comes back. */
+  class Dismantle extends Ability {
+    /** Why it has to stay, asked of the other abilities with the event "dismantling"; "" when it can go. */
+    against() {
+      var asked = { against: "" };
+      this.entity.emit("dismantling", asked);
+      return asked.against;
+    }
+    /** @param {"floor"} [from] */
+    actions(from) {
+      if (from !== "floor") return [];
+      var self = this, against = this.against(), phrase = InselAdventure.phrase;
+      return [{ icon: this.game.ICONS[this.entity.kind], title: phrase("partBuilding.dismantleLabel", { label: this.words.label }), desc: against || phrase("partBuilding.getHalfWoodBack"), enabled: !against,
+        run: function () { self.dismantle(); } }];
+    }
+    dismantle() {
+      var game = this.game, e = this.entity;
+      if (this.against() || !e.world.remove(e)) return;
+      game.S.inv.wood += Math.round(this.words.cost.wood / 2);
+      game.sfx.build();
+      game.refreshHUD();
+      game.saveGame("action");
+    }
   }
 
   /** Something soft and flat: every corner follows the ground, lift metres above it. */
@@ -138,6 +235,9 @@
     static fields = { symbol: f.text() };
   }
 
-  InselAdventure.Abilities = { BuildPlan: BuildPlan, Placement: Placement, Solid: Solid, LiesFlat: LiesFlat, SleepingPlace: SleepingPlace, Portable: Portable, MapSign: MapSign };
+  InselAdventure.Abilities = {
+    BuildPlan: BuildPlan, Placement: Placement, Solid: Solid, LiesFlat: LiesFlat, SmallerIndoors: SmallerIndoors, Opens: Opens,
+    Container: Container, SleepingPlace: SleepingPlace, Portable: Portable, Dismantle: Dismantle, MapSign: MapSign
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.Abilities;
 })(typeof window !== "undefined" ? window : globalThis);

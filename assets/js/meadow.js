@@ -239,7 +239,7 @@
       var list = game.huts.map(function (h) {
         return { x: h.x, z: h.z, r: Math.max(h.w, h.d), covers: function (x, z) { return game.home.hutInside(h, x, z, 0.35); } };
       });
-      [[game.campfires, 1.6], [game.wells, 1.7], [game.cabinets, 1.0], [game.holes, 1.35]].forEach(function (kind) {
+      [[game.campfires, 1.6], [game.wells, 1.7], [game.holes, 1.35]].forEach(function (kind) {
         kind[0].forEach(function (b) { list.push({ x: b.x, z: b.z, r: kind[1] }); });
       });
       game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) { list.push({ x: e.x, z: e.z, r: e.get(InselAdventure.Abilities.Placement).settings.grass }); });

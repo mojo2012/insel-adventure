@@ -1,5 +1,5 @@
 /**
- * Insel Adventure - the panel of chests and cabinets, tools included.
+ * Insel Adventure - the panel of everything that holds things (Container in abilities.js), tools included.
  */
 (function (global) {
   "use strict";
@@ -10,33 +10,38 @@
 
   function create(game) {
     var {
-      ITEMS, TOOLS, TOOL_ORDER, S, sameLevel, storageText, initAudio, sfx, ICONS, knownItems, closeOtherDialogs, dialogsChanged, toast, refreshHUD
+      ITEMS, TOOLS, TOOL_ORDER, S, sameLevel, initAudio, sfx, ICONS, knownItems, closeOtherDialogs, dialogsChanged, toast, refreshHUD
     } = game;
     var $ = function (id) { return document.getElementById(id); };
 
 
-    /* ================= Cabinet storage UI =================
-       One panel for the cabinet the player opened. Deposit/withdraw go
+    /* ================= Storage UI =================
+       One panel for the chest or cabinet the player opened. Deposit/withdraw go
        through CabinetStorage, which computes the movable amount first
        (carried/stored amount and free capacity), so a full cabinet can
        never swallow or duplicate items. Every transfer saves at once. */
-    var openCabinet = null;
-    function nearestCabinet(maxDist) {
-      var best = null, bestD = maxDist || 3.4;
-      for (var i = 0; i < game.cabinets.length; i++) {
-        var d = sameLevel(game.cabinets[i]) ? Math.hypot(game.cabinets[i].x - S.px, game.cabinets[i].z - S.pz) : 1e9;
-        if (d < bestD) { bestD = d; best = game.cabinets[i]; }
-      }
+    var Container = InselAdventure.Abilities.Container;
+    var /** @type {any} */ openCabinet = null;
+    /** The container of the open thing. @returns {any} */
+    function open() { return openCabinet.get(Container); }
+    /** The nearest thing that holds things and is in reach, or null. */
+    function nearestCabinet() {
+      var /** @type {any} */ best = null, bestD = Infinity;
+      game.entities.with(Container).forEach(function (/** @type {any} */ e) {
+        var d = sameLevel(e) ? Math.hypot(e.x - S.px, e.z - S.pz) : Infinity;
+        if (d < bestD && d < e.get(Container).settings.reach) { bestD = d; best = e; }
+      });
       return best;
     }
     function openStorage(cabinet) {
       if (!cabinet || S.mode !== "playing" || S.sleeping) return;
       closeOtherDialogs("storage");
       openCabinet = cabinet;
-      var name = storageText(cabinet.kind, "name");
+      cabinet.emit("opened");
+      var name = InselAdventure.Catalogs.buildings[cabinet.kind].label;
       $("storageTitle").textContent = name;
       $("storagePanel").setAttribute("aria-label", name);
-      $("btnStorageClose").setAttribute("aria-label", storageText(cabinet.kind, "close"));
+      $("btnStorageClose").setAttribute("aria-label", open().says("close"));
       /* Face the cabinet while rummaging in it. */
       S.face = Math.atan2(cabinet.x - S.px, cabinet.z - S.pz);
       $("storagePanel").classList.add("open");
@@ -46,6 +51,7 @@
     }
     function closeStorage() {
       if (!openCabinet) return;
+      openCabinet.emit("closed");
       openCabinet = null;
       $("storagePanel").classList.remove("open");
       dialogsChanged();
@@ -53,18 +59,17 @@
     }
     function storageTransfer(type, direction, amount) {
       if (!openCabinet) return;
-      var storage = openCabinet.storage;
-      var label = ITEMS[type].plural, kind = openCabinet.kind;
+      var held = open(), storage = held.storage, label = ITEMS[type].plural;
       var moved = direction === "in"
         ? storage.deposit(S.inv, type, amount)
         : storage.withdraw(S.inv, type, amount);
       if (moved <= 0) {
         if (direction === "in" && S.inv[type] > 0) {
-          toast(storageText(kind, "full", { label }));
+          toast(held.says("full", { label }));
         } else if (direction === "in") {
           toast(phrase("storagePanel.haveNoLabelStore", { label }));
         } else {
-          toast(storageText(kind, "none", { label }));
+          toast(held.says("none", { label }));
         }
         sfx.denied();
         refreshStoragePanel();
@@ -72,8 +77,8 @@
       }
       sfx.pickup();
       toast(direction === "in"
-        ? storageText(kind, "put", { moved, label })
-        : storageText(kind, "taken", { moved, label }));
+        ? held.says("put", { moved, label })
+        : held.says("taken", { moved, label }));
       refreshHUD();
       refreshStoragePanel();
       game.saving.saveGame("action");
@@ -81,8 +86,7 @@
     /** A tool or weapon: off the belt into storage, or back onto it. */
     function storageToolTransfer(type, direction) {
       if (!openCabinet) return;
-      var storage = openCabinet.storage;
-      var label = TOOLS[type].label, kind = openCabinet.kind;
+      var held = open(), storage = held.storage, label = TOOLS[type].label;
       if (direction === "in" && type === "spear" && game.thrownSpear) {
         toast(phrase("storagePanel.spearStillStuckOut"));
         sfx.denied();
@@ -93,13 +97,13 @@
         : storage.withdrawTool(S.tools, type);
       if (moved <= 0) {
         if (direction === "in" && S.tools[type]) {
-          toast(storageText(kind, "full", { label }));
+          toast(held.says("full", { label }));
         } else if (direction === "in") {
           toast(phrase("storagePanel.labelNotBelt", { label }));
         } else if (S.tools[type]) {
           toast(phrase("storagePanel.labelAlreadyBelt", { label }));
         } else {
-          toast(storageText(kind, "noTool", { label }));
+          toast(held.says("noTool", { label }));
         }
         sfx.denied();
         refreshStoragePanel();
@@ -107,17 +111,16 @@
       }
       sfx.pickup();
       toast(direction === "in"
-        ? storageText(kind, "toolPut", { label })
-        : storageText(kind, "toolTaken", { label }));
+        ? held.says("toolPut", { label })
+        : held.says("toolTaken", { label }));
       refreshHUD();
       refreshStoragePanel();
       game.saving.saveGame("action");
     }
     function refreshStoragePanel() {
       if (!openCabinet) return;
-      var storage = openCabinet.storage;
-      var used = storage.usedSlots(), kind = openCabinet.kind;
-      $("storageCapacity").textContent = storageText(kind, used >= storage.slots ? "allUsed" : "used", { used, slots: storage.slots });
+      var held = open(), storage = held.storage, used = storage.usedSlots();
+      $("storageCapacity").textContent = held.says(used >= storage.slots ? "allUsed" : "used", { used, slots: storage.slots });
       var wrap = $("storageRows");
       wrap.innerHTML = "";
       InselAdventure.CabinetStorage.ITEMS.forEach(function (type) {
@@ -130,7 +133,7 @@
         var info = document.createElement("div");
         info.className = "storageItem";
         info.innerHTML = ICONS[type] + "<span><b>" + ITEMS[type].plural + "</b>" +
-          "<span>" + storageText(kind, "count", { stored, carried }) + "</span></span>";
+          "<span>" + held.says("count", { stored, carried }) + "</span></span>";
         row.appendChild(info);
         function makeBtns(direction, available) {
           var box = document.createElement("div");
@@ -169,7 +172,7 @@
         var info = document.createElement("div");
         info.className = "storageItem";
         info.innerHTML = ICONS[type] + "<span><b>" + TOOLS[type].label + "</b>" +
-          "<span>" + storageText(kind, carried ? "toolOnBelt" : "toolNotOnBelt", { stored }) + "</span></span>";
+          "<span>" + held.says(carried ? "toolOnBelt" : "toolNotOnBelt", { stored }) + "</span></span>";
         row.appendChild(info);
         [["in", phrase("storagePanel.store"), carried && storage.freeCapacityFor(type) > 0],
          ["out", phrase("storagePanel.takeOut"), stored > 0 && !carried]].forEach(function (cfg) {

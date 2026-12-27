@@ -70,10 +70,30 @@ test("things are saved as short lists, and damaged entries are not read", () => 
   const w = world();
   w.place("crate", { x: 1.23456, z: 2, rot: 1.23456 }); w.place("crate", { x: 3, z: 4, rot: 0, y: 5.678 });
   assert.deepEqual(w.save().crates, [[1.23, 2, 1.235], [3, 4, 0, 5.68]]);
-  assert.deepEqual(EntityWorld.read([3, 4, 0, 5.68]), { x: 3, z: 4, rot: 0, y: 5.68 });
-  assert.deepEqual(EntityWorld.read([3, 4, "x"]), { x: 3, z: 4, rot: 0, y: undefined });
-  assert.equal(EntityWorld.read([3, 4, 99])?.rot, 20);
-  for (const bad of [null, 5, [], [1], ["a", 2]]) assert.equal(EntityWorld.read(bad), null);
+  assert.deepEqual(EntityWorld.read(Crate, [3, 4, 0, 5.68]), { x: 3, z: 4, rot: 0, y: 5.68, saved: [] });
+  assert.deepEqual(EntityWorld.read(Crate, [3, 4, "x"]), { x: 3, z: 4, rot: 0, y: undefined, saved: [] });
+  assert.equal(EntityWorld.read(Crate, [3, 4, 99])?.rot, 20);
+  for (const bad of [null, 5, [], [1], ["a", 2]]) assert.equal(EntityWorld.read(Crate, bad), null);
+});
+
+test("an ability with a state of its own is saved, loaded, merged and kept up to date", () => {
+  const Heat = /** @type {any} */ (class Heat extends Ability {
+    static fresh = 0;
+    warm = 0;
+    save() { return this.warm; }
+    load(/** @type {any} */ saved) { this.warm = saved > 0 ? saved : 0; }
+    merge(/** @type {any} */ saved) { this.warm = Math.max(this.warm, saved || 0); }
+    update(/** @type {number} */ dt) { this.warm = Math.max(0, this.warm - dt); }
+  });
+  class Oven extends Entity { static id = "oven"; static model = "oven"; static saveAs = "ovens"; static abilities = [new Glow(), new Heat()]; }
+  Entities.add(Oven);
+  const w = world(), a = w.place("oven", { x: 1, z: 2 }), b = w.place("oven", EntityWorld.read(Oven, [3, 4, 0, 9, 1.5]));
+  a.merge([5]);
+  w.update(2);
+  assert.deepEqual(w.save().ovens, [[1, 2, 0, 3], [3, 4, 0, 7, 1.5]]);
+  assert.deepEqual([b.y, Entities.savers(Oven).length], [1.5, 1]);
+  class Half extends Entity { static id = "half"; static model = "half"; static abilities = [new /** @type {any} */ (class Forgets extends Ability { save() { return 1; } })()]; }
+  assert.throws(() => Entities.add(Half), /Ability Forgets needs both, save\(\) and static fresh/);
 });
 
 test("a wrong thing says what is wrong with it", () => {
@@ -109,6 +129,7 @@ test("kinds of fields", () => {
   };
   takes(f.items(), { wood: 3, stone: 0 }, [null, { wood: 1.5 }, { wood: -1 }, 4]);
   takes(f.size(3), [0.5, 2], [[1], [0, 1], [1, 4], 2]);
+  takes(f.list({ side: f.oneOf(["left"]) }), [{ side: "left" }], [[], {}, [{ side: "top" }], [{}]]);
   takes(f.text(), "a", ["", 3, null]);
   takes(f.flag(), false, [0, "true", null]);
   takes(f.metres(0.5, 10), 0.5, [0.4, 11, "3", null]);

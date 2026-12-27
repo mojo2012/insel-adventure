@@ -985,16 +985,20 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/` — the things of the game as plain tables: `items.js`,
   `tools.js`, `recipes.js` and `buildings.js` (with the workshops). One line
   is one thing; what the fields mean is explained at the top of each file
-- `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`.
+- `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`,
+  `chest.js`, `cabinet.js`.
   A class says its name, its model and what it can do with which numbers. A new thing
   needs such a file (also in `index.html` and `catalogs.js`), a model and its texts under
-  `buildings.<id>` in every language. So far mat and bed; the others follow (`TODO.md`)
+  `buildings.<id>` in every language. So far the furniture; the others follow (`TODO.md`)
 - `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
-  `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `SleepingPlace`, `Portable`, `MapSign`.
+  `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `SmallerIndoors`, `Opens`, `Container`,
+  `SleepingPlace`, `Portable`, `Dismantle`, `MapSign`.
   `static fields` says which numbers an ability takes, with unit and range
 - `assets/js/entity.js` — `Entity`, `Ability` and the kinds of `fields`; `Entities`: all
   kinds of things, checked; `EntityWorld`: all that stand in the world, with placing,
-  removing, starting over and the lists for the save game. Abilities talk through the
+  removing, starting over and the lists for the save game. An ability with a state of its own
+  (what is in a chest) has `static fresh`, `save()` and `load()`, for multiplayer `merge()`;
+  `update(dt)` runs for every picture. Abilities talk through the
   events of their thing. `tests/entity.test.js` shows it all
 - `assets/js/lang/de.js`, `lang/en.js` — everything the player reads: names and
   descriptions of these things under the same keys, and the texts of the UI by
@@ -1335,8 +1339,8 @@ Three.js dependency and can be tested in Node.
   smokehouse and salt pan: fire and smoke, glow, reach, saving and loading.
   All numbers are in `data/buildings.js`, the models in `assets/models`; a new
   place needs lines there, its names and a model, but no code
-- `assets/js/home-buildings.js` — `HomeBuildings`: campfire, hut, well,
-  fish trap, cabinet and chest in the world: putting up their models and what one
+- `assets/js/home-buildings.js` — `HomeBuildings`: campfire, hut, well
+  and fish trap in the world: putting up their models and what one
   does with them. Workshops are in workshops.js
 - `assets/js/crafting.js` — `Crafting`: the queue of hand crafting, building
   sites and cooking
@@ -1437,8 +1441,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/build-placing.js` — `BuildPlacing`: where a building may stand
 - `assets/js/work-moves.js` — `WorkMoves`: the movements of work: begin, hit,
   repeat while E is held
-- `assets/js/storage-panel.js` — `StoragePanel`: the panel of chests and
-  cabinets
+- `assets/js/storage-panel.js` — `StoragePanel`: the panel of everything that is a
+  `Container`
 - `assets/js/field-work.js` — `FieldWork`: reeds, tall grass, fields and grain,
   and soft ground under the feet
 - `assets/js/tree-work.js` — `TreeWork`: chopping, sawing, bark, regrowth and
