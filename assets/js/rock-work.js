@@ -23,6 +23,7 @@
        machete join the belt (7/8/9, then Q cycles to trowel/machete);
        tall grass slows walking until cut, branches prune off living
        trees without felling them. */
+    var Tools = InselAdventure.Tools, { Breaks, Mines } = InselAdventure.ToolAbilities;
     var mineSpots = [];
     var crackMeshes = new Map();
     var mineCooldownUntil = 0;
@@ -80,12 +81,13 @@
      * Exposed steep rock face in front of the player, or null.
      * Buildings, caves, ruins, wrecks, decks and vine rocks are
      * excluded, as are gentle slopes; swimming/climbing never mine.
+     * breaks: with which tool, the one in the hand when left out.
      */
-    function rockFaceHere() {
-      if (S.swimming || S.diving || game.climbing.climb || S.resting || !S.grounded) return null;
-      if (!S.tools[S.tools.equipped] || S.tools.equipped !== "hammer" && S.tools.equipped !== "pickaxe") return null;
+    function rockFaceHere(/** @type {any} */ breaks) {
+      breaks = breaks || Tools.held(S, Breaks);
+      if (!breaks || S.swimming || S.diving || game.climbing.climb || S.resting || !S.grounded) return null;
       /* Veins and the fall of rock underground. */
-      var work = S.tools.equipped === "pickaxe" && places.workHere(S.px, S.py, S.pz, controlHeading());
+      var work = Tools.skill(breaks.tool, Mines) && places.workHere(S.px, S.py, S.pz, controlHeading());
       if (work) return work;
       if (places.floorAt(S.px, S.pz, S.py + 0.2) !== null ||
           raisedFloorAt(S.px, S.pz, S.py + 0.2) !== null) return null;
@@ -137,7 +139,8 @@
       game.saving.saveGame("action");
     }
     function mineRock(face) {
-      if (!face) return;
+      var breaks = Tools.held(S, Breaks);
+      if (!face || !breaks) return;
       if (performance.now() < mineCooldownUntil) return;
       if (S.stamina < 4) {
         toast(phrase("rockWork.exhaustedTakeRestSit"));
@@ -147,11 +150,10 @@
       mineCooldownUntil = performance.now() + 900;
       game.work.beginAction("smash", { x: face.x, z: face.z, r: 0.4, stay: true }, function () {
         if (face.ore || face.fall) { strikeVein(face); return; }
-        var now = absHours(), pickaxe = S.tools.equipped === "pickaxe";
+        var now = absHours();
         var spot = InselAdventure.MiningRules.spotNear(mineSpots, face.x, face.y, face.z);
         var result = InselAdventure.MiningRules.yieldFor(spot, now, Math.random(), Math.random());
-        /* The point of a pickaxe breaks more loose than a hammer. */
-        if (pickaxe && result.stone > 0) result.stone += 1;
+        if (result.stone > 0) result.stone += breaks.settings.extra;
         spot = InselAdventure.MiningRules.recordHit(mineSpots, face, now);
         refreshCrack(spot);
         tire(2.2);
@@ -182,8 +184,7 @@
     }
 
     /* Tall grass itself lives in tall-grass.js (fields that can be
-       mown, cut state and regrowth); sickle and machete are registered
-       in TallGrass.TOOLS and yield grass tufts when cutting. */
+       mown, cut state and regrowth); a tool with CutsGrass cuts it. */
     /* ---------- Pruning branches ---------- */
     var pruneCuts = {};
     function pruneLeft(tree) {

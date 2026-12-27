@@ -15,7 +15,10 @@
       absHours, chipBurst
     } = game;
 
-    var Hunt = InselAdventure.Hunt, HUNTING = InselAdventure.GameData.hunting, WEAPONS = HUNTING.weapons, BODY = HUNTING.body;
+    var Hunt = InselAdventure.Hunt, HUNTING = InselAdventure.GameData.hunting, BODY = HUNTING.body;
+    var Tools = InselAdventure.Tools, { Butchers, Throws, Weapon } = InselAdventure.ToolAbilities;
+    /** The weapon this flies from. @param {string} kind "arrow", "spear" */
+    function weaponOf(kind) { return Tools.able(Weapon).find(function (weapon) { return weapon.missile === kind; }); }
 
     /* ---------- Hunting: bow, spear, projectiles ---------- */
     var projectiles = [];
@@ -51,7 +54,7 @@
         mesh: projectileMesh(kind), life: 6, stuck: false, remote: !!remote,
         /* Past its carrying range the shot is spent and falls. */
         ox: 0, oz: 0, spent: false,
-        range: InselAdventure.BowAim.maxRange(kind === "spear" ? "spear" : "bow")
+        weapon: weaponOf(kind), range: weaponOf(kind).settings.range
       };
       p.ox = p.x; p.oz = p.z;
       p.mesh.position.set(p.x, p.y, p.z);
@@ -74,27 +77,28 @@
        without spending anything. A spear still thrusts in melee
        when game stands close in front (interaction-prompt). */
     var /** @type {any} */ bowAim = {
-      draw: new InselAdventure.BowAim.Draw(), source: null, kind: null,
+      draw: new InselAdventure.BowAim.Draw(), source: null, kind: null, weapon: null,
       elevation: 0.05, releasedAt: 0, loose: false
     };
     function bowDrawing() { return bowAim.draw.drawing; }
     function canAim(kind) {
-      return S.mode === "playing" && !S.sleeping && S.tools[kind] &&
+      return S.mode === "playing" && !S.sleeping && S.tools[kind] && !!Tools.skill(kind, Weapon) &&
         S.tools.equipped === kind && !S.swimming && !S.diving && !game.climbing.climb && !S.skid &&
         !S.resting && S.grounded && game.input.stance.want < 2 &&
         !document.body.classList.contains("dialogOpen") && !game.menus.choiceMenuOpen() &&
         !game.openCabinet && !S.inventoryOpen && !S.logbookOpen &&
-        (kind !== "spear" || !thrownSpear);
+        !(thrownSpear && thrownSpear.kind === kind);
     }
     /** Begin drawing/winding up; source: "key" | "mouse" | "touch" | "pad". */
     function startAim(kind, source) {
       if (bowDrawing() || !canAim(kind)) return false;
-      if (kind === "bow" && (S.inv.arrow || 0) < 1) {
-        toast(phrase("huntingActions.noArrowsLeftMake"));
+      var weapon = Tools.skill(kind, Weapon);
+      if (weapon.missile !== kind && (S.inv[weapon.missile] || 0) < 1) {
+        toast(weapon.says("empty"));
         sfx.denied();
         return false;
       }
-      if (S.stamina < WEAPONS[kind].stamina) {
+      if (S.stamina < weapon.settings.stamina) {
         toast(phrase("huntingActions.exhaustedRestSitDown"));
         sfx.denied();
         return false;
@@ -104,15 +108,16 @@
          already aims with the view, so its direction stays. */
       if (game.inputMode !== "mouse") S.yaw = S.face + Math.PI;
       bowAim.kind = kind;
+      bowAim.weapon = weapon;
       bowAim.elevation = 0.05;
       bowAim.source = source;
       bowAim.loose = false;
       bowAim.draw.start();
-      noiseBurst(0.10, kind === "bow" ? 1500 : 1100, 0.05);
+      noiseBurst(0.10, weapon.settings.sound, 0.05);
       return true;
     }
-    function startBowDraw(source) { return startAim("bow", source); }
-    function startSpearAim(source) { return startAim("spear", source); }
+    /** The same with what is in the hand, for the interact key. */
+    function startBowDraw(source) { return startAim(S.tools.equipped, source || "key"); }
     /** Lower the weapon without a shot; nothing is spent. */
     function cancelAim(quiet) {
       if (!bowAim.draw.cancel()) return false;
@@ -133,7 +138,7 @@
       var yaw = S.yaw + Math.sin(tNow / 0.64) * sway;
       var pitch = -bowAim.elevation + Math.cos(tNow / 0.53) * sway * 0.7;
       var dir = InselAdventure.BowAim.direction(yaw, pitch);
-      var speed = InselAdventure.BowAim.speedFor(bowAim.kind, bowAim.draw.power);
+      var speed = InselAdventure.BowAim.speedFor(bowAim.weapon.settings, bowAim.draw.power);
       var shoulderY = S.py - game.footing.sink + game.input.stance.eye - 0.07;
       return {
         from: { x: S.px + dir.x * 0.45, y: shoulderY + dir.y * 0.45,
@@ -200,12 +205,12 @@
     function updateTrajectory(tNow) {
       var shot = aimShot(tNow);
       var path = InselAdventure.BowAim.trajectory(shot.from, shot.velocity,
-        flightStop, InselAdventure.BowAim.maxRange(bowAim.kind));
+        flightStop, bowAim.weapon.settings.range);
       /* One dot every step of the flight, a little wider apart the
          farther it flies, so the whole arc stays a readable row. */
       var pos = trajGeo.attributes.position.array, count = 0;
       /* The first dot waits until the shot has left the figure. */
-      var spacing = WEAPONS[bowAim.kind].dots, walked = -1.1;
+      var spacing = bowAim.weapon.settings.dots, walked = -1.1;
       for (var i = 1; i < path.points.length && count < TRAJ_MAX; i++) {
         var a = path.points[i - 1], b = path.points[i];
         walked += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
@@ -234,26 +239,26 @@
     /** Loose the arrow / throw the spear along the white dots. */
     function releaseAim() {
       if (!bowDrawing()) return false;
-      var kind = bowAim.kind;
+      var kind = bowAim.kind, weapon = bowAim.weapon, itself = weapon.missile === kind;
       var shot = aimShot(performance.now() / 1000);
       bowAim.draw.release();
       bowAim.source = null;
       bowAim.kind = null;
       bowAim.releasedAt = performance.now();
       hideTrajectory();
-      if (kind === "bow") {
-        if ((S.inv.arrow || 0) < 1) return false;
-        S.inv.arrow -= 1;
+      if (!itself) {
+        if ((S.inv[weapon.missile] || 0) < 1) return false;
+        S.inv[weapon.missile] -= 1;
       } else {
-        tire(WEAPONS.spear.loose);
+        tire(weapon.settings.loose);
         beginAction("throw", { x: S.px + Math.sin(S.face),
           z: S.pz + Math.cos(S.face), r: 0.4, stay: true }, null);
       }
       S.face = Math.atan2(shot.dir.x, shot.dir.z);
-      noiseBurst(0.12, kind === "bow" ? 1800 : 1400, 0.14);
-      var p = launchProjectile(kind === "bow" ? "arrow" : "spear",
+      noiseBurst(0.12, weapon.settings.sound + 300, 0.14);
+      var p = launchProjectile(weapon.missile,
         shot.speed, shot.velocity, shot.from);
-      if (kind === "spear") {
+      if (itself) {
         thrownSpear = p;
         refreshToolVisibility();
       }
@@ -278,7 +283,7 @@
     /** A shot from another player: show the flight, resolve nothing. */
     function remoteShot(shot) {
       if (!shot) return;
-      launchProjectile(shot.kind === "spear" ? "spear" : "arrow", 0,
+      launchProjectile(weaponOf(shot.kind) ? shot.kind : "arrow", 0,
         { x: shot.vx, y: shot.vy, z: shot.vz },
         { x: shot.x, y: shot.y, z: shot.z }, true);
     }
@@ -300,11 +305,9 @@
         bowAim.elevation = clamp(bowAim.elevation, -0.6, 1.0);
       }
       if (S.stamina <= 0) {
-        var tiredKind = bowAim.kind;
+        var tired = bowAim.weapon;
         cancelAim(true);
-        toast(tiredKind === "spear"
-          ? phrase("huntingActions.armsTremblingLowerSpear")
-          : phrase("huntingActions.armsTremblingLowerBow"));
+        toast(tired.says("tired"));
         return;
       }
       if (bowAim.loose && bowAim.draw.held >= HUNTING.draw.click) { releaseAim(); return; }
@@ -351,7 +354,7 @@
         if (a.dead && d < least && Math.abs(a.y - S.py) < 2) { least = d; near = a; }
       });
       if (!near) return null;
-      var name = GAME_NAMES[near.kind], can = S.tools.knife;
+      var name = GAME_NAMES[near.kind], can = Tools.choose(S, Butchers);
       return { kind: can ? "butcher" : "info", animal: near.ref,
         label: can ? phrase("huntingActions.butcherName", { name }) : name, x: near.x, z: near.z, markerScale: 1.2,
         prompt: can ? phrase("huntingActions.butcherName2", { name })
@@ -374,7 +377,7 @@
         game.saving.saveGame("action");
       });
     }
-    /** strike: one of the weapons of data/hunting.js, or the thrust. */
+    /** strike: the numbers of a weapon, or of its thrust. */
     function hitAnimal(a, strike, from) {
       if (!a || a.dead) return;
       /* Horses are not game: a hit only sends the herd galloping away. */
@@ -395,7 +398,7 @@
         if (down) {
           wildlife.fell(a);
           recordDiscovery("milestone", "hunt", phrase("logbook.milestones.hunt"));
-          toast(S.tools.knife ? phrase("huntingActions.animalDownPressButcher", { animal: GAME_NAMES[a.kind] })
+          toast(Tools.choose(S, Butchers) ? phrase("huntingActions.animalDownPressButcher", { animal: GAME_NAMES[a.kind] })
             : phrase("huntingActions.animalDownNeedKnife", { animal: GAME_NAMES[a.kind] }));
         } else {
           if (a.brain && a.brain.startle) a.brain.startle(from || { x: S.px, z: S.pz });
@@ -429,16 +432,15 @@
       refreshHUD();
       game.saving.saveGame("action");
     }
-    /* Throwing is aiming now: hold to wind up along the white dots,
-       release to throw. Kept under its old name for the interact key. */
-    function throwSpear(source) { return startSpearAim(source || "key"); }
     function thrustSpear(a) {
-      if (!a || thrownSpear) return;
+      var throws = Tools.held(S, Throws);
+      if (!a || !throws || thrownSpear) return;
+      var thrust = throws.settings.thrust;
       beginAction("thrust", { x: (a.brain || a).x, z: (a.brain || a).z, r: 0.5 }, function () {
-        tire(WEAPONS.spear.thrust.stamina);
+        tire(thrust.stamina);
         noiseBurst(0.12, 1200, 0.14);
-        if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < WEAPONS.spear.thrust.hits) {
-          hitAnimal(a, WEAPONS.spear.thrust);
+        if (!a.dead && Math.hypot((a.brain || a).x - S.px, (a.brain || a).z - S.pz) < thrust.hits) {
+          hitAnimal(a, thrust);
         } else {
           toast(phrase("huntingActions.missedAnimalAlreadyGone"));
         }
@@ -499,10 +501,10 @@
         scene.remove(p.mesh);
         projectiles = projectiles.filter(function (q) { return q !== p; });
         thrownSpear = null;
-        equipTool("spear", false);
+        equipTool(p.kind, false);
         refreshToolVisibility();
         sfx.pickup();
-        toast(phrase("huntingActions.spearPickedUpAgain"));
+        toast(Tools.skill(p.kind, Throws).says("pickedUp"));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -537,7 +539,7 @@
               if (hitsAnimal(p, a)) hit = a;
             });
             if (hit) {
-              hitAnimal(hit, p.kind === "spear" ? WEAPONS.spear : WEAPONS.bow, { x: S.px, z: S.pz });
+              hitAnimal(hit, p.weapon.settings, { x: S.px, z: S.pz });
               done = true;
               break;
             }
@@ -593,11 +595,11 @@
         p.mesh.position.set(p.x, p.y, p.z);
         p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
         if (done || p.life <= 0) {
-          if (p.kind === "spear" && !p.remote) {
+          if (p === thrownSpear) {
             p.stuck = true;
             p.y = Math.max(p.y, groundH(p.x, p.z) + 0.35);
             p.mesh.position.set(p.x, p.y, p.z);
-            toast(phrase("huntingActions.spearStuckWalkOver"));
+            toast(p.weapon.says("stuck"));
             game.saving.saveGame("action");
           } else if (p.kind === "arrow" && stuckIn && !p.remote) {
             /* The arrow stays where it landed and can be picked back
@@ -626,7 +628,7 @@
     return {
       get projectiles() { return projectiles; }, set projectiles(value) { projectiles = value; },
       get thrownSpear() { return thrownSpear; }, set thrownSpear(value) { thrownSpear = value; }, projectileMesh, bowAim, bowDrawing,
-      startBowDraw, cancelBowDraw, releaseBowDraw, canAim, startAim, cancelAim, releaseAim, releaseClick, startSpearAim, remoteShot, updateBowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, butcher, throwSpear,
+      startBowDraw, cancelBowDraw, releaseBowDraw, canAim, startAim, cancelAim, releaseAim, releaseClick, remoteShot, updateBowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, butcher,
       thrustSpear, stuckArrowNear, retrieveArrow, retrieveSpear, updateProjectiles
     };
   }

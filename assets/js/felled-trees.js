@@ -578,6 +578,7 @@
       if (dist < 70) toast(struck ? phrase("felledTrees.lightningStrikeHitLabel", { label: tree.label }) : phrase("felledTrees.stormHasBlownDown", { label: tree.label }));
       game.saving.saveGame("action");
     }
+    var Tools = InselAdventure.Tools, { Breaks, CutsLogs } = InselAdventure.ToolAbilities;
     /** Lying trunk within reach (felled, storm-fallen or old deadwood)
         that still has segments, or null. */
     function nearestWindfall() {
@@ -618,16 +619,16 @@
         chipBurst(x, groundH(x, z) + 0.7, z, 0x5d8a3e, 16, 3, 2.2);
       });
     }
-    /** One cut with axe or saw: a segment comes off, wood goes in. */
+    /** One cut with the tool in the hand: a segment comes off, wood goes in. */
     function cutWindfall(at) {
-      var tool = S.tools.equipped === "bandsaw" ? "bandsaw"
-        : S.tools.equipped === "saw" ? "saw" : "axe";
+      var cuts = Tools.held(S, CutsLogs);
+      if (!cuts) return;
       if (S.stamina < 4) {
         toast(phrase("felledTrees.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
-      beginAction(tool === "bandsaw" ? "bandsaw" : "chop", chopSpot(at, at.r), function () {
+      beginAction(cuts.settings.move, chopSpot(at, at.r), function () {
         var left, total, totalWood, label;
         if (at.kind === "tree") {
           var rec = at.rec;
@@ -641,10 +642,10 @@
           totalWood = Math.round(at.log.length * (at.log.kind === "fresh" ? 1.8 : 1.3));
           label = at.label;
         }
-        tire(InselAdventure.LogRules.staminaFor(tool));
+        tire(cuts.settings.stamina);
         sfx.chop();
         chipBurst(game.playerAction.hitX, S.py + 0.5, game.playerAction.hitZ, 0xb08a64, 14, 2.4, 2.2);
-        var gained = InselAdventure.LogRules.yieldFor(totalWood, total, left, tool);
+        var gained = InselAdventure.LogRules.yieldFor(totalWood, total, left, cuts.settings.more);
         left--;
         S.inv.wood += gained;
         S.totals.wood += gained;
@@ -676,14 +677,14 @@
       });
     }
     /**
-     * The hammer target in the sector: a big boulder or a registered
+     * The rock to smash in the sector: a big boulder or a registered
      * stone, whichever fits the centre line (or the mouse aim) best.
      * The body counts, so a rock beside the player whose flank reaches
      * into the sector is a target even when its centre is past the
      * side line. Reach measures to the near edge.
      */
     function nearestBoulder() {
-      var heading = controlHeading(), reach = InselAdventure.ActionSector.reach("hammer");
+      var heading = controlHeading(), reach = InselAdventure.ActionSector.reach(Tools.able(Breaks)[0].tool);
       var best = null, bestScore = Infinity;
       /* Under the ground the rocks up on the hill are out of reach. */
       if (S.py < groundH(S.px, S.pz) - 2.5) return null;
@@ -706,8 +707,9 @@
     }
     function smashBoulder(b) {
       if (!b || b.hitsLeft <= 0) return;
-      if (!S.tools[S.tools.equipped] || S.tools.equipped !== "hammer" && S.tools.equipped !== "pickaxe") {
-        toast(phrase("felledTrees.equipHammerKey3"));
+      var breaks = Tools.held(S, Breaks);
+      if (!breaks) {
+        toast(phrase("prompt.equipHammerKey3"));
         sfx.denied();
         return;
       }
@@ -720,10 +722,11 @@
         if (b.hitsLeft <= 0) return;
         tire(2.2);
         sfx.smash();
-        var gained = InselAdventure.BoulderRules.yieldFor(Math.random());
-        b.hitsLeft--;
-        /* A pickaxe splits off twice as much. */
-        if (S.tools.equipped === "pickaxe" && b.hitsLeft > 0) { b.hitsLeft--; gained += InselAdventure.BoulderRules.yieldFor(Math.random()); }
+        var gained = 0;
+        for (var blow = 0; blow < breaks.settings.blows && b.hitsLeft > 0; blow++) {
+          gained += InselAdventure.BoulderRules.yieldFor(Math.random());
+          b.hitsLeft--;
+        }
         b.shake = 1;
         if (!b.entry) game.shakingBoulders.add(b);
         S.inv.stone += gained;

@@ -179,7 +179,7 @@
       if (S.buildOpen) {
         closeOtherDialogs("build");
         stopPlacing();
-        if (buildMenu.buildTab === "tools" && S.tools.equipped === "hammer") buildMenu.buildTab = "parts";
+        if (buildMenu.buildTab === "tools" && InselAdventure.Tools.held(S, InselAdventure.ToolAbilities.Builds)) buildMenu.buildTab = "parts";
       }
       $("buildPanel").classList.toggle("open", S.buildOpen);
       dialogsChanged();

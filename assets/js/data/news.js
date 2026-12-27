@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Die Bandsäge sägt auch liegende Stämme",
+      text: "Mit der Bandsäge in der Hand hieß es vor einem liegenden Stamm bisher, man solle die Säge nehmen. Jetzt zerlegt sie ihn selbst, und zwar mit dem meisten Holz. Wer nur eine Sichel oder eine Spitzhacke hat, bekommt sie jetzt auch angeboten, wo sie hilft.",
+      en: { title: "The band saw cuts fallen trunks, too",
+        text: "With the band saw in hand, the hint at a fallen trunk used to ask for the saw. Now it cuts the trunk up itself, and with the most wood. Whoever has only a sickle or a pickaxe is now offered it where it helps." } },
     { tag: "Behoben", title: "Trockene Löcher bleiben trocken",
       text: "Ein offenes, trockenes Loch wurde nach dem Laden zum Wasserloch und füllte sich von selbst. Wasser gibt es jetzt nur noch, wo man es beim Tiefergraben findet.",
       en: { title: "Dry holes stay dry",

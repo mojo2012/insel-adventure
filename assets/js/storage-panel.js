@@ -87,8 +87,8 @@
     function storageToolTransfer(type, direction) {
       if (!openCabinet) return;
       var held = open(), storage = held.storage, label = TOOLS[type].label;
-      if (direction === "in" && type === "spear" && game.thrownSpear) {
-        toast(phrase("storagePanel.spearStillStuckOut"));
+      if (direction === "in" && game.thrownSpear && game.thrownSpear.kind === type) {
+        toast(InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Throws).says("stillOut"));
         sfx.denied();
         return;
       }

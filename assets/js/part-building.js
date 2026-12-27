@@ -19,6 +19,7 @@
        The pieces are classes in pieces/, snapping lives in building-grid.js, preview and meshes in
        building-mode.js. Here: the choice of pieces, paying, hammering, the menu
        of a finished piece. */
+    var Tools = InselAdventure.Tools, { Builds } = InselAdventure.ToolAbilities;
     var PARTS_OF = InselAdventure.BuildingGrid, partTier = 0;
     var PIECES = InselAdventure.Catalogs.pieces, { PartPlan, Deck } = InselAdventure.PieceAbilities;
     /** Simple line drawing of a piece. @param {string} kind */
@@ -41,7 +42,7 @@
     function choosePart(type) {
       if (!type || S.mode !== "playing" || S.sleeping) return;
       if (S.swimming || game.climbing.climb || S.skid) { toast(phrase("partBuilding.needFirmFootingBuild")); sfx.denied(); return; }
-      equipTool("hammer", false);
+      equipTool(Tools.needed(S, Builds).tool, false);
       game.work.toggleBuild(false);
       parts.choose(type, partTier);
       document.body.classList.add("placing");
@@ -68,15 +69,12 @@
       return { kind: "site", label: phrase("partBuilding.build"), x: S.px, z: S.pz, markerScale: 1,
         prompt: InselAdventure.hints("<b>" + b.label + "</b> · " + buildMenu.costHtml(b.cost), why ? '<span class="k">' + why + "</span>" : window.matchMedia("(pointer: fine)").matches && phrase("partBuilding.buildSomethingElseStop")) };
     }
-    /** The hammer already in hand opens the choice of pieces. */
+    /** A key of the belt: takes the tool in the hand; what is there already may have more to offer. */
     function takeTool(type) {
-      if (type === "hammer" && S.tools.equipped === "hammer" && S.mode === "playing") buildMenu.openBuildTab("parts");
-      else {
-        if (type === "shovel" && S.tools.equipped === "shovel") game.pits.shovelMode = (game.pits.shovelMode + 1) % game.pits.SHOVEL_MODES.length;
-        equipTool(type, true);
-        if (type === "shovel") toast(phrase("partBuilding.toldPressKey2", { told: game.pits.SHOVEL_MODES[game.pits.shovelMode].told, name: game.pits.SHOVEL_MODES[(game.pits.shovelMode + 1) % game.pits.SHOVEL_MODES.length].name }));
-        if (type === "hammer") toast(phrase("partBuilding.hammerEquippedPressKey"));
-      }
+      var tool = Tools.tool(type), skills = tool ? tool.abilities : [];
+      if (S.tools.equipped === type && skills.some(function (/** @type {any} */ skill) { return skill.again(game); })) return;
+      equipTool(type, true);
+      skills.forEach(function (/** @type {any} */ skill) { skill.taken(game); });
     }
     var sightLine = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, reach: 6.5 };
     /** Preview and aimed piece follow the line of sight. */
@@ -85,7 +83,7 @@
       sightLine.x = S.px; sightLine.y = S.py + 1.55; sightLine.z = S.pz;
       sightLine.dx = -Math.sin(S.yaw) * flat; sightLine.dy = -Math.sin(S.pitch); sightLine.dz = -Math.cos(S.yaw) * flat;
       if (!idle && !parts.job) { parts.hide(); return; }
-      parts.update(dt, sightLine, S.yaw + Math.PI, S.tools.equipped === "hammer");
+      parts.update(dt, sightLine, S.yaw + Math.PI, !!Tools.held(S, Builds));
     }
     /** Prompt and button while a piece is being placed. */
     function placingAction() {
@@ -98,7 +96,7 @@
     /** Hammer strokes for a while, then done(). */
     function workOnPart(base, piece, seconds, done) {
       var at = piece.centre(), far = Math.hypot(at.x - S.px, at.z - S.pz) > 0.3;
-      equipTool("hammer", false);
+      equipTool(Tools.needed(S, Builds).tool, false);
       game.work.beginAction("build", { x: far ? at.x : S.px + Math.sin(S.face), z: far ? at.z : S.pz + Math.cos(S.face), r: 0.4, stay: true });
       parts.begin(base, piece, seconds, done);
     }

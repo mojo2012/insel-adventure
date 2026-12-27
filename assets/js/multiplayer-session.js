@@ -288,7 +288,7 @@
         swim: S.swimming, dive: S.diving, rest: S.resting && !(game.restMove && game.restMove.walk),
         bed: (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge", lay: S.resting && game.restMove ? game.restMove.lay : 0,
         ground: S.grounded, skid: S.skid,
-        act: bowDrawing() ? (bowAim.kind === "spear" ? "throw" : "shoot")
+        act: bowDrawing() ? bowAim.weapon.move
           : game.playerAction && game.playerAction.t > 0 ? game.playerAction.type : null,
         aim: bowDrawing() ? bowAim.draw.power : 0,
         pitch: bowDrawing() ? bowAim.elevation : 0
@@ -409,7 +409,7 @@
           },
           rest: s.rest ? { t: 99, leaving: false, asleep: s.lay === 1 ? 1 : 0, lay: s.lay || 0, on: s.bed ? "edge" : "ground" } : null, low: s.low,
           action: s.aim > 0.02
-            ? { type: s.tool === "spear" ? "throw" : "shoot",
+            ? { type: (InselAdventure.Tools.skill(s.tool, InselAdventure.ToolAbilities.Weapon) || { move: "shoot" }).move,
                 t: 0.15 + s.aim * 0.45, walk: 0 }
             : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
           fishing: false, reeling: false, bite: false

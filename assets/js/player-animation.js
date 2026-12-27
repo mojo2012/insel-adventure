@@ -915,18 +915,13 @@
         .applyQuaternion(q3.copy(parts.spine.quaternion).invert());
       limb(upper, lower, UPPER_ARM, FOREARM, end, pole.set(side * 0.55, -0.8, -0.35), -1, weight);
     }
-    /* How far a tool may lie turned in the fist (radians around the grip). */
-    var FIST = { axe: [0.75, 2.45], hammer: [0.75, 2.2], pickaxe: [0.75, 2.45], rod: [0.8, 2.4], knife: [0.7, 2.3],
-      shovel: [-2.6, -0.35], saw: [0.7, 2.3], bow: [-0.6, 1.2], spear: [0.8, 2.4],
-      sickle: [0.7, 2.3], trowel: [-2.4, -0.3], machete: [0.7, 2.3], bandsaw: [0.7, 2.3],
-      hoe: [0.6, 2.9], scythe: [1.0, 2.9], net: [0.6, 2.9] };
     /**
      * Both arms from the place of the tool; weight fades it in and out. both:
      * place of the left hand on the tool. The handle turns in the fist as far
      * as it can so that the wrist stays straight; slide moves the fist along it.
      */
     function holdTool(type, weight, both, slide) {
-      var held = parts.handTools[type], range = FIST[type], middle = (range[0] + range[1]) / 2, theta = toolRest[type];
+      var held = parts.handTools[type], range = InselAdventure.Tools.get(type).grip, middle = (range[0] + range[1]) / 2, theta = toolRest[type];
       if (!held) return;
       for (var round = 0; round < 3; round++) {
         q2.copy(tool.q).multiply(q3.setFromAxisAngle(v3.set(1, 0, 0), -theta));
@@ -1046,7 +1041,7 @@
       } else if (full && action.type === "build" && type) {
         toolAt(BUILD_TOOL, (action.t % 0.6), tool.p, tool.q);
         want = 1;
-      } else if (input.fishing && type === "rod" && state === "walk") {
+      } else if (input.fishing && InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Fishes) && state === "walk") {
         tool.p.set(-0.12, 1.02 + Math.sin(t * 1.3) * 0.006, 0.34);
         var lift = input.reeling ? 0.95 + Math.sin(t * 5) * 0.10 : input.bite ? 0.70 + Math.sin(t * 21) * 0.03 : 0.52;
         frame([0, 0, [0.04, Math.sin(lift), Math.cos(lift)], [0, -Math.cos(lift), Math.sin(lift)]], tool.q);
@@ -1054,7 +1049,7 @@
         both = input.reeling ? [0.06, -0.13 + Math.sin(t * 14) * 0.035, -0.075 + Math.cos(t * 14) * 0.035] : [0.03, -0.27, 0];
       }
       tool.w += clamp(want - tool.w, -dt / 0.22, dt / 0.16);
-      if (tool.w > 0 && type) holdTool(type, smooth(0, 1, tool.w), want ? both : null, type === "shovel" ? 0.15 : 0);
+      if (tool.w > 0 && type) holdTool(type, smooth(0, 1, tool.w), want ? both : null, InselAdventure.Tools.get(type).slide);
       else if (type) { parts.handTools[type].rotation.x = toolRest[type]; parts.handTools[type].position.set(0.022, -HAND, 0); }
     }
 

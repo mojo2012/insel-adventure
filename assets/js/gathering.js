@@ -10,54 +10,30 @@
 
   function create(game) {
     var {
-      clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, isTreeFruit, reedBeds, seaLife, pondLife, forage, ITEMS, setNodeScale,
+      clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, isTreeFruit, seaLife, pondLife, forage, ITEMS, setNodeScale,
       S, noiseBurst, sfx, recordDiscovery, discoverItem, butterflyLife, toast, refreshHUD, bumpChip, absHours, chipBurst
     } = game;
 
 
-    /* ---------- Sickle, trowel ---------- */
-    function cutReedWith(clump, tool) {
-      if (tool === "sickle") {
-        if (!clump || reedBeds.isCut(clump.id)) return;
-        if (S.stamina < 2) {
-          toast(phrase("gathering.exhaustedRestSitDown"));
-          sfx.denied();
-          return;
-        }
-        game.work.beginAction("swing", { x: clump.x, z: clump.z, r: 0.2 }, function () {
-          var got = reedBeds.cut(clump.id, absHours());
-          if (!got) return;
-          game.fields.showReeds([clump]);
-          tire(1);
-          S.inv.reed = (S.inv.reed || 0) + got + 1;
-          S.inv.grassTuft = (S.inv.grassTuft || 0) + 1;
-          bumpChip("reed");
-          bumpChip("grassTuft");
-          noiseBurst(0.18, 3200, 0.14);
-          chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 10, 1.4, 1.4);
-          toast(phrase("gathering.gotReeds1Grass", { got: got + 1 }));
-          refreshHUD();
-          game.saving.saveGame("action");
-        });
-        return;
-      }
-      game.fields.cutReed(clump);
-    }
+    var Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
+
+    /* ---------- Digging a little ---------- */
     function trowelDig() {
-      if (!S.tools.trowel || S.tools.equipped !== "trowel") return;
+      var digs = Tools.held(S, DigsLittle);
+      if (!digs) return;
       if (S.swimming || game.climbing.climb) {
         toast(phrase("gathering.cantDig"));
         sfx.denied();
         return;
       }
-      if (S.stamina < 2) {
+      if (S.stamina < digs.settings.needs) {
         toast(phrase("gathering.exhaustedRestSitDown"));
         sfx.denied();
         return;
       }
       var spot = game.pits.digSpot("trowel");
       game.work.beginAction("trowel", { x: spot.x, z: spot.z, r: 0 }, function () {
-        tire(1.2);
+        tire(digs.settings.stamina);
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.3, spot.z, 0x5d4226, 12, 2.0, 1.8);
         var clay = game.pits.findClay(spot.x, spot.z, false);
         var worms = game.pits.findWorms(spot.x, spot.z);
@@ -213,21 +189,25 @@
       if (S.swimming || S.diving || game.climbing.climb) return null;
       var frog = pondLife.pond.nearest(S.px, S.pz, InselAdventure.PondLife.REACH, forward);
       if (!frog) return null;
-      if (S.tools.net && S.tools.equipped === "net") {
-        return { kind: "catchFrog", frog: frog, label: phrase("gathering.catchFrog"), prompt: phrase("gathering.catchFrogNet"), x: frog.x, z: frog.z, markerScale: 0.45 };
+      var nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
+      if (nets) {
+        return { kind: "catchFrog", frog: frog, label: phrase("gathering.catchFrog"), prompt: nets.says("frogPrompt"), x: frog.x, z: frog.z, markerScale: 0.45 };
       }
       if (act && act.kind !== "fill" && act.kind !== "drink") return null;
-      if (act) { act.prompt = InselAdventure.hints(act.prompt, S.tools.net ? phrase("gathering.chooseNetCatchFrog") : phrase("gathering.frogCatchNeedNet")); return act; }
-      return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? phrase("gathering.takeNet") : phrase("gathering.makeNet"),
-        prompt: S.tools.net ? phrase("gathering.takeNetCatchFrog") : phrase("gathering.frogCatchNeedNet"), x: frog.x, z: frog.z, markerScale: 0.45 };
+      if (act) { act.prompt = InselAdventure.hints(act.prompt, stowed ? stowed.says("frogSwitch") : phrase("gathering.frogCatchNeedNet")); return act; }
+      return Object.assign({ x: frog.x, z: frog.z, markerScale: 0.45 }, stowed
+        ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: stowed.says("frogTake") }
+        : { kind: "craft", label: phrase("gathering.makeNet"), prompt: phrase("gathering.frogCatchNeedNet") });
     }
     function catchFrog(frog) {
-      if (S.stamina < 2) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
+      var nets = Tools.held(S, Nets);
+      if (!nets) return;
+      if (S.stamina < nets.settings.stamina) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
       /* The net comes down where the frog sat when the stroke began. */
       var x = frog.x, z = frog.z;
       game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
         var got = pondLife.pond.net(x, z), wet = waterDepthAt(x, z) > 0.05;
-        tire(2);
+        tire(nets.settings.stamina);
         noiseBurst(0.12, wet ? 1300 : 2400, 0.2);
         if (wet) chipBurst(x, waterLevelAt(x, z) + 0.05, z, 0xd8ecf2, 12, 1.1, 1.6);
         pondLife.pond.startle(x, z, 3.5);
@@ -255,26 +235,26 @@
       if (S.swimming || S.diving || game.climbing.climb) return null;
       var fly = butterflyLife.nearestButterfly(S.px, S.pz, butterflyLife.NET_REACH, forward);
       if (!fly) return null;
-      if (S.tools.net && S.tools.equipped === "net") {
-        return { kind: "catchButterfly", label: phrase("gathering.catchButterfly"),
-          prompt: fly.rest
-            ? phrase("gathering.catchButterflyNetSitting")
-            : phrase("gathering.catchButterflyNet"),
+      var nets = Tools.held(S, Nets), stowed = nets || Tools.choose(S, Nets);
+      if (nets) {
+        return { kind: "catchButterfly", label: phrase("gathering.catchButterfly"), prompt: nets.says(fly.rest ? "flySits" : "flyPrompt"),
           x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 };
       }
       /* Without the net in hand it only speaks up when nothing else does. */
       if (act) return null;
-      return { kind: S.tools.net ? "equipNet" : "craftKnife", label: S.tools.net ? phrase("gathering.takeNet") : phrase("gathering.makeNet"),
-        prompt: S.tools.net ? phrase("gathering.takeNetCatchButterfly") : phrase("gathering.butterflyCatchNeedNet"),
-        x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 };
+      return Object.assign({ x: fly.x, y: fly.y, z: fly.z, markerScale: 0.4 }, stowed
+        ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: stowed.says("flyTake") }
+        : { kind: "craft", label: phrase("gathering.makeNet"), prompt: phrase("gathering.butterflyCatchNeedNet") });
     }
     function catchButterfly(fly) {
-      if (S.stamina < 2) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
+      var nets = Tools.held(S, Nets);
+      if (!nets) return;
+      if (S.stamina < nets.settings.stamina) { toast(phrase("gathering.exhaustedRestSitDown")); sfx.denied(); return; }
       /* The net comes down where the butterfly was when the stroke began. */
       var x = fly.x, z = fly.z;
       game.work.beginAction("net", { x: x, z: z, r: 0 }, function () {
         var got = butterflyLife.netButterfly(x, z);
-        tire(2);
+        tire(nets.settings.stamina);
         noiseBurst(0.12, 2400, 0.2);
         if (!got) {
           butterflyLife.startleButterflies(x, z, 4);
@@ -323,7 +303,7 @@
     }
 
     return {
-      cutReedWith, trowelDig, collect, smashStonePile, gainItem, palmNuts, nutsLeft, showNuts, pickNut, eat, collectSea, pickupSea, frogAction,
+      trowelDig, collect, smashStonePile, gainItem, palmNuts, nutsLeft, showNuts, pickNut, eat, collectSea, pickupSea, frogAction,
       catchFrog, butterflyAction, catchButterfly, releaseButterfly, pickupForage
     };
   }

@@ -32,7 +32,7 @@
         skid: S.skid, brake: game.downhill.brake, wobble: game.downhill.lost,
         ground: groundBelow, rest: S.resting && !(game.restMove && game.restMove.walk) ? game.restMove : null, low: input.stance.low,
         action: hunting && hunting.bowAim.draw.drawing
-          ? { type: hunting.bowAim.kind === "spear" ? "throw" : "shoot",
+          ? { type: hunting.bowAim.weapon.move,
               t: 0.15 + hunting.bowAim.draw.power * 0.45, walk: 0 }
           : game.playerAction && (game.playerAction.t > 0 || !game.playerAction.walk) ? game.playerAction : null,
         fishing: angling.fishing.phase !== "idle", reeling: angling.fishing.phase === "reeling", bite: angling.fishing.phase === "bite"

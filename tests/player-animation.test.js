@@ -40,10 +40,8 @@ test("work movements take a realistic time and hit before they can be left", () 
 });
 
 test("every tool on the belt has a place in the fist", () => {
-  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/js/player-animation.js"), "utf8");
-  const fist = source.match(/var FIST = \{([\s\S]*?)\};/)[1];
-  const { Catalogs } = require("../assets/js/core.js");
-  for (const tool of Catalogs.toolOrder) assert.ok(fist.includes(tool + ":"), tool);
+  const { Tools } = require("../assets/js/core.js");
+  for (const { id, grip } of Tools.all()) assert.ok(grip[0] < grip[1] && grip[1] - grip[0] < Math.PI, id);
 });
 
 test("turning on the spot: one foot at a time steps, the other stays planted", () => {

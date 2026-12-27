@@ -71,6 +71,7 @@
         enabled: left > reserve && S.stamina >= 2,
         run: function () { shakeAppleTree(target); } };
     }
+    var Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsReed, Digs, Fells, Prunes, TakesBark } = InselAdventure.ToolAbilities;
     /** Everything that can be done right here, whatever is in the hand. */
     function actionsHere() {
       var list = [], node = S.nearNode, tree = S.nearTree, spot;
@@ -93,35 +94,29 @@
         if (spot) list.push({ icon: ICONS.hand, title: game.climbing.climbTitle(tree), desc: !spot.surface.gear && S.stamina < 12 ? phrase("actionMenu.tooExhausted") : tree.type === "apple" ? phrase("actionMenu.upTrunkIntoCrown") : phrase("actionMenu.upTrunkIntoCrownCosts"), enabled: S.stamina >= (spot.surface.gear ? 3 : 12), run: function () { game.climbing.startClimb(spot); } });
         list.push.apply(list, game.climbing.gearChoices(tree, spot));
         if (isBirch(tree)) {
-          var strips = barkStripsLeft(tree);
-          list.push({ icon: ICONS.knife, title: phrase("actionMenu.cutBirchBark"),
-            desc: !S.tools.knife ? phrase("actionMenu.needKnife1Wood")
+          var strips = barkStripsLeft(tree), peels = Tools.choose(S, TakesBark);
+          list.push({ icon: ICONS[Tools.needed(S, TakesBark).tool], title: phrase("actionMenu.cutBirchBark"),
+            desc: !peels ? phrase("actionMenu.needKnife1Wood")
               : strips < 1 ? phrase("actionMenu.birchHasBeenStripped")
               : S.stamina < 3 ? phrase("actionMenu.tooExhausted")
               : phrase("actionMenu.peelOffStripBark", { strips }),
-            enabled: S.tools.knife && strips >= 1 && S.stamina >= 3,
-            run: function () { equipTool("knife", false); cutBark(tree); } });
+            enabled: !!peels && strips >= 1 && S.stamina >= 3,
+            run: function () { equipTool(peels.tool, false); cutBark(tree); } });
         }
-        /* Ancient giants are far too thick for the axe: only the bandsaw
-           entry below is offered for them. */
-        if (!isGiantTree(tree)) list.push({ icon: ICONS.axe, title: phrase("actionMenu.cutDown"), desc: !S.tools.axe ? phrase("actionMenu.needAxeKey") : S.stamina < 4 ? phrase("actionMenu.tooExhausted")
-          : phrase("actionMenu.axeBlowsBlowsGo", { blows: tree.hp }), enabled: S.tools.axe && S.stamina >= 4,
-          run: function () { equipTool("axe", false); chopTree(tree); } });
-      if (tree && isGiantTree(tree)) {
-        list.push({ icon: ICONS.bandsaw, title: phrase("actionMenu.cutDownBandSaw"),
-          desc: S.tools.bandsaw
-            ? phrase("actionMenu.ancientGiantTooThick")
-            : phrase("actionMenu.ancientGiantTooThickAxe"),
-          enabled: !!S.tools.bandsaw && S.stamina >= 8,
-          run: function () { equipTool("bandsaw", false); chopTree(tree); } });
-      }
+        /* Ancient giants are far too thick for the axe: with every tree comes the tool that fells it. */
+        var fits = function (/** @type {any} */ skill) { return skill.can(tree); }, fells = Tools.choose(S, Fells, fits), asked = Tools.needed(S, Fells, fits);
+        list.push({ icon: ICONS[asked.tool], title: asked.says("fell"),
+          desc: !fells ? (isGiantTree(tree) ? phrase("actionMenu.ancientGiantTooThickAxe") : phrase("actionMenu.needAxeKey"))
+            : S.stamina < fells.settings.needs ? phrase("actionMenu.tooExhausted") : fells.says("fellDesc", { blows: fells.left(tree) }),
+          enabled: !!fells && S.stamina >= fells.settings.needs,
+          run: function () { equipTool(fells.tool, false); chopTree(tree); } });
       }
       if (S.nearReed) {
-        var clump = S.nearReed;
+        var clump = S.nearReed, cuts = Tools.choose(S, CutsReed);
         list.push({ icon: ICONS.reed, title: phrase("actionMenu.cutReeds"),
-          desc: !S.tools.knife ? phrase("actionMenu.needKnife1Wood")
-            : S.stamina < 2 ? phrase("actionMenu.tooExhausted") : phrase("actionMenu.knifeBuildingMaterialMat"),
-          enabled: S.tools.knife && S.stamina >= 2, run: function () { cutReed(clump); } });
+          desc: !cuts ? phrase("actionMenu.needKnife1Wood")
+            : S.stamina < 2 ? phrase("actionMenu.tooExhausted") : cuts.says("reedDesc"),
+          enabled: !!cuts && S.stamina >= 2, run: function () { cutReed(clump); } });
       }
       if (S.nearSleep) {
         var sleepSpot = S.nearSleep, more = sleepSpot.ref.actions();
@@ -158,46 +153,39 @@
       else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? phrase("actionMenu.climbVines") : phrase("actionMenu.climbRockFace"), desc: wall.safe ? phrase("actionMenu.vinesHoldWellAlso") : phrase("actionMenu.gripSmootherSlowerClimb", { grip: InselAdventure.Climbing.ClimbRules.gripName(wall.surface.at().grip, false) }),
         enabled: S.stamina >= 12, run: function () { game.climbing.startClimb(wall); } });
       if (wall) list.push.apply(list, game.climbing.rockChoices(wall));
-      if (S.tools.hammer || S.tools.pickaxe) {
-        var breaker = S.tools.pickaxe ? "pickaxe" : "hammer", faceHere = (function () {
-          var keep = S.tools.equipped;
-          S.tools.equipped = breaker;
-          var f = rockFaceHere();
-          S.tools.equipped = keep;
-          return f;
-        })();
-        if (faceHere) list.push({ icon: ICONS[breaker], title: faceHere.fall ? phrase("actionMenu.clearRubble") : faceHere.ore ? phrase("actionMenu.mineOreVein") : phrase("actionMenu.mineRock"),
-          desc: faceHere.fall ? phrase("actionMenu.openUpCollapsedTunnel") : faceHere.ore ? phrase("actionMenu.breakOreOutVein") : (breaker === "pickaxe" ? phrase("actionMenu.breakStoneRareFinds") : phrase("actionMenu.breakStoneRareFindsOut")),
-          enabled: S.stamina >= 4,
-          run: function () { equipTool(breaker, false); mineRock(faceHere); } });
-      }
-      if (tree && S.tools.machete) {
+      /* The one that breaks most at a blow. */
+      var breaks = Tools.owned(S, Breaks).sort(function (/** @type {any} */ a, /** @type {any} */ b) { return b.settings.blows - a.settings.blows; })[0], faceHere = breaks && rockFaceHere(breaks);
+      if (faceHere) list.push({ icon: ICONS[breaks.tool], title: faceHere.fall ? phrase("actionMenu.clearRubble") : faceHere.ore ? phrase("actionMenu.mineOreVein") : phrase("actionMenu.mineRock"),
+        desc: faceHere.fall ? phrase("actionMenu.openUpCollapsedTunnel") : faceHere.ore ? phrase("actionMenu.breakOreOutVein") : breaks.says("breakFace"),
+        enabled: S.stamina >= 4,
+        run: function () { equipTool(breaks.tool, false); mineRock(faceHere); } });
+      var prunes = tree && Tools.choose(S, Prunes);
+      if (prunes) {
         var pruneN2 = pruneLeft(tree);
-        list.push({ icon: ICONS.machete, title: phrase("actionMenu.cutOffBranches"),
-          desc: pruneN2 < 1 ? phrase("actionMenu.treeHasBeenPruned")
-            : phrase("actionMenu.cutOffBranchesMachete", { pruneN2 }),
+        list.push({ icon: ICONS[prunes.tool], title: phrase("actionMenu.cutOffBranches"),
+          desc: pruneN2 < 1 ? phrase("actionMenu.treeHasBeenPruned") : prunes.says("pruneDesc", { pruneN: pruneN2 }),
           enabled: pruneN2 >= 1 && S.stamina >= 3,
-          run: function () { equipTool("machete", false); pruneBranches(tree); } });
+          run: function () { equipTool(prunes.tool, false); pruneBranches(tree); } });
       }
-      if ((S.tools.sickle || S.tools.machete) &&
-          tallGrass.stands(S.px + Math.sin(S.face) * 1.6,
-            S.pz + Math.cos(S.face) * 1.6, absHours())) {
+      var clears = Tools.owned(S, CutsGrass, function (/** @type {any} */ skill) { return skill.settings.paths; })[0];
+      if (clears && tallGrass.stands(S.px + Math.sin(S.face) * 1.6, S.pz + Math.cos(S.face) * 1.6, absHours())) {
         list.push({ icon: ICONS.grassTuft, title: phrase("actionMenu.clearTallGrass"),
           desc: phrase("actionMenu.cutPathSickleMachete"),
           enabled: S.stamina >= 3,
           run: function () {
-            equipTool(S.tools.sickle ? "sickle" : "machete", false);
+            equipTool(clears.tool, false);
             var spot = tallGrassAhead();
             if (spot) cutTallGrass(spot);
           } });
       }
-      if (S.tools.shovel && !tree && !S.nearHole) {
+      var digs = Tools.choose(S, Digs);
+      if (digs && !tree && !S.nearHole) {
         var digReason = digBlockReason(digSpot());
-        list.push({ icon: ICONS.shovel, title: phrase("actionMenu.digHole"),
+        list.push({ icon: ICONS[digs.tool], title: phrase("actionMenu.digHole"),
           desc: digReason || (S.stamina < 8
             ? phrase("actionMenu.tooExhausted") : phrase("actionMenu.shovelCostsStamina")),
           enabled: !digReason && S.stamina >= 8,
-          run: function () { equipTool("shovel", false); digHole(); } });
+          run: function () { equipTool(digs.tool, false); digHole(); } });
       }
       return list;
     }
@@ -254,10 +242,10 @@
       /* Every open pit can be filled in again, seep included; what
          stays is the brown patch of loose earth. */
       function fillInChoice() {
-        var option = hollow.filling({ shovel: S.tools.shovel, stamina: S.stamina });
+        var option = hollow.filling({ shovel: !!Tools.choose(S, Digs), stamina: S.stamina });
         heading(phrase("actionMenu.fillPit"));
         wrap.appendChild(menuChoiceButton({
-          icon: ICONS.shovel,
+          icon: ICONS[Tools.needed(S, Digs).tool],
           title: phrase("actionMenu.fillPit"),
           desc: option.reason === "shovel"
             ? phrase("actionMenu.needShovel")
@@ -333,12 +321,12 @@
           : chance >= 0.3 ? phrase("actionMenu.groundMightYieldWater")
           : phrase("actionMenu.dryHighGroundPoor");
         wrap.appendChild(menuChoiceButton({
-          icon: ICONS.shovel,
+          icon: ICONS[Tools.needed(S, Digs).tool],
           title: phrase("actionMenu.digWater"),
-          desc: !S.tools.shovel ? phrase("actionMenu.needShovel")
-            : S.stamina < 8 ? phrase("actionMenu.tooExhaustedDigGet")
+          desc: !Tools.choose(S, Digs) ? phrase("actionMenu.needShovel")
+            : S.stamina < Tools.choose(S, Digs).settings.water ? phrase("actionMenu.tooExhaustedDigGet")
             : phrase("actionMenu.hintCostsStamina", { hint }),
-          enabled: S.tools.shovel && S.stamina >= 8,
+          enabled: !!Tools.choose(S, Digs) && S.stamina >= Tools.choose(S, Digs).settings.water,
           run: function () { digForWater(hole); }
         }));
       }

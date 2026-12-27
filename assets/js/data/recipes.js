@@ -68,5 +68,8 @@
     islandPan: { cost: { fish: 1, meat: 1, porcini: 1 }, requiresFire: true, requiresItem: "pan", craftTime: 12, yield: 2, dish: true },
     bread: { cost: { flour: 2 }, craftTime: 8, requiresFire: true }
   };
+
+  /* Seconds to make the drinking vessel from a coconut. */
+  data.vesselCraftTime = 2.5;
   if (typeof module !== "undefined" && module.exports) module.exports = data;
 })(typeof window !== "undefined" ? window : globalThis);

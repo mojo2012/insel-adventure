@@ -23,7 +23,7 @@ In this order, because each step makes the next one easier.
 
 Before, every kind had a list of its own (`wells`, `cabinets`, ...), and saving, loading, starting
 over, collision, multiplayer and `world-edits.js` knew each of them. All furniture,
-buildings, workshops, the pieces of a base, ladder and rope are moved over (`entity.js`, `abilities.js`, `entities/`, `pieces/`), the others follow one at a time.
+buildings, workshops, the pieces of a base, ladder and rope and the tools are moved over (`entity.js`, `abilities.js`, `tool.js`, `entities/`, `pieces/`, `tools/`), the others follow one at a time.
 
 How it is built, agreed with the owner of the game:
 
@@ -32,7 +32,7 @@ class Bed extends Entity {
   static id = "bed";
   static model = "bed";
   static abilities = [
-    new BuildPlan({ page: "furniture", cost: { wood: 10 }, buildTime: 8, hammer: true }),
+    new BuildPlan({ page: "furniture", cost: { wood: 10 }, buildTime: 8, tools: ["hammer"] }),
     new Solid({ shape: "capsule" }),
     new SleepingPlace({ reach: 3.4, stamina: 15, health: 2.9, ... })
   ];
@@ -100,6 +100,8 @@ Abilities (each written once, used by many):
 - [x] `CatchesFish`: lies in the water, fills by itself, wears out. A file of its own in `abilities/`
 - [x] `Hollow`: dug in stages, open, planted or filled in again. A file of its own in `abilities/`
 - [x] `Growth`: age, stages, harvest, coming back: planted fruit. Wild plants and crops follow with the plants
+- [x] Tools (`tool.js`): `Craft`, `Fells`, `CutsLogs`, `Breaks`, `Builds`, `Digs`, `Reaps`, `CutsGrass`, `CutsReed`, `Nets`,
+      `Fishes`, `Shoots`, `Throws` and others
 - [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
       buildings would be new to the game; ask first
@@ -134,10 +136,11 @@ Put up elsewhere:
 
 Tools (16):
 
-- [ ] For wood and stone: axe, saw, bandsaw, hammer, pickaxe
-- [ ] For the ground: shovel, trowel, hoe
-- [ ] For plants: knife, sickle, scythe, machete
-- [ ] For hunting and catching: bow, spear, rod, net
+- [x] For wood and stone: axe, saw, bandsaw, hammer, pickaxe
+- [x] For the ground: shovel, trowel, hoe
+- [x] For plants: knife, sickle, scythe, machete
+- [x] For hunting and catching: bow, spear, rod, net. Classes in `tools/`; no other file asks for one by name
+      (`tests/tools.test.js` watches over it)
 
 Items (74) and recipes (30):
 

@@ -147,9 +147,10 @@
       sectorLine.material.opacity = 0.38 * st.shown;
       sectorFill.visible = sectorLine.visible = st.shown > 0.02;
     }
+    var Tools = InselAdventure.Tools, { Digs } = InselAdventure.ToolAbilities;
     /** What is around that the equipped tool could work on. */
     function sectorContext(act, windfall) {
-      var tool = game.S.tools.equipped, reach = InselAdventure.ActionSector.reach(tool), ctx = {};
+      var tool = game.S.tools.equipped, reach = InselAdventure.ActionSector.reach(tool), targets = InselAdventure.ActionSector.targets(tool), ctx = {};
       var heading = controlHeading();
       function inside(x, z, r) {
         return InselAdventure.ActionSector.inSectorRadius(game.S.px, game.S.pz, heading, x, z, reach, r || 0);
@@ -161,8 +162,8 @@
       }
       if (windfall && inside(windfall.x, windfall.z)) ctx.trunk = true;
       if (game.S.nearBoulder && inside(game.S.nearBoulder.x, game.S.nearBoulder.z, game.S.nearBoulder.s * 0.92)) ctx.boulder = true;
-      if (tool === "hammer" || tool === "pickaxe") {
-        /* Stones and rock faces are hammer work: the sector turns green
+      if (targets.indexOf("rockFace") >= 0) {
+        /* Whoever breaks rock breaks all of it: the sector turns green
            for a stone pile and for a cliff wall, not only for boulders. */
         if (game.S.nearNode && game.S.nearNode.type === "stone" && inside(game.S.nearNode.x, game.S.nearNode.z)) ctx.stone = true;
         if (game.mining.rockFaceHere()) ctx.rockFace = true;
@@ -182,18 +183,18 @@
         if (act.kind === "mine") ctx.rockFace = true;
         if (act.kind === "smashStonePile") ctx.stone = true;
       }
-      if (tool === "rod" && game.angling.castSpot()) ctx.water = true;
-      if (tool === "bow" || tool === "spear") {
+      if (targets.indexOf("water") >= 0 && game.angling.castSpot()) ctx.water = true;
+      if (targets.indexOf("animal") >= 0) {
         game.hunting.gameAround().forEach(function (a) {
           if (!a.dead && inside(a.x, a.z)) ctx.animal = true;
         });
       }
-      if (tool === "shovel" || tool === "trowel") {
+      if (targets.indexOf("ground") >= 0) {
         /* An open pit can be deepened, planted or filled in. */
         if (game.S.nearHole && inside(game.S.nearHole.x, game.S.nearHole.z)) ctx.ground = true;
-        else if ((tool === "trowel" || !game.pits.shovelMode) && !game.pits.digBlockReason(game.pits.digSpot())) ctx.ground = true;
+        else if (!(Tools.held(game.S, Digs) && game.pits.shovelMode) && !game.pits.digBlockReason(game.pits.digSpot())) ctx.ground = true;
       }
-      if (!ctx.grass && InselAdventure.TallGrass.TOOLS[tool] && game.fields.tallGrassAhead()) ctx.grass = true;
+      if (!ctx.grass && targets.indexOf("grass") >= 0 && game.fields.tallGrassAhead()) ctx.grass = true;
       return ctx;
     }
     function updateActionSector(act, windfall) {

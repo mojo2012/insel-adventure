@@ -299,14 +299,15 @@
     function digTrench() {
       var spot = digSpot(), filling = shovelMode === 2, why = trenchBlockReason(spot, filling);
       if (why) { toast(why); sfx.denied(); return; }
-      if (tooTiredFor(4)) return;
+      var digs = Tools.held(S, Digs);
+      if (!digs || tooTiredFor(digs.settings.trench.needs)) return;
       setTimeout(function () { if (game.playerAction && game.playerAction.type === "dig") sfx.dig(); }, 720);
       beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
         if (trenchBlockReason(spot, filling)) return;
         var dam = filling && !(trenches.near(spot.x, spot.z, InselAdventure.Trenches.BLADE * 0.8) && !riverCourses.inStream(spot.x, spot.z, 0));
         var changed = !filling ? trenches.dig(spot.x, spot.z) : dam ? trenches.heap(spot.x, spot.z, damTop(spot)) : trenches.fill(spot.x, spot.z);
         if (!changed.size) { toast(filling ? phrase("pitWork.everythingAlreadyFilled") : phrase("pitWork.cantGoAnyDeeper")); return; }
-        tire(2);
+        tire(digs.settings.trench.stamina);
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
         leadRivers(changed, true);
         showTrenches(changed);
@@ -319,7 +320,7 @@
     }
     /** With the shovel set to trenches, digging goes before drinking and fishing. */
     function trenchAction(act) {
-      if (!shovelMode || !S.tools.shovel || S.tools.equipped !== "shovel" || S.swimming || game.climbing.climb || S.resting) return null;
+      if (!shovelMode || !Tools.held(S, Digs) || S.swimming || game.climbing.climb || S.resting) return null;
       if (act && ["fill", "drink", "saltDrink", "dig", "info", "climb", "placeFishTrap", "cutGrass"].indexOf(act.kind) < 0) return null;
       var spot = digSpot(), why = trenchBlockReason(spot, shovelMode === 2), mode = SHOVEL_MODES[shovelMode], hint = phrase("pitWork.name", { name: SHOVEL_MODES[(shovelMode + 1) % 3].name });
       return { kind: why ? "info" : "trench", label: mode.name, prompt: InselAdventure.hints(why || phrase("pitWork.name2", { name: mode.name }), hint), info: why, x: spot.x, z: spot.z, markerScale: 1.05 };
@@ -408,8 +409,11 @@
       }
       return found;
     }
+    var Tools = InselAdventure.Tools, { Digs } = InselAdventure.ToolAbilities;
     function digHole() {
-      if (S.stamina < 5) {
+      var digs = Tools.held(S, Digs);
+      if (!digs) return;
+      if (S.stamina < digs.settings.hole.needs) {
         toast(phrase("pitWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
@@ -424,7 +428,7 @@
       setTimeout(function () { if (game.playerAction && game.playerAction.type === "dig") sfx.dig(); }, 720);
       beginAction("dig", { x: spot.x, z: spot.z, r: 0 }, function () {
         if (!digValid(spot)) return;   // blocked meanwhile: no pit, no clay
-        tire(3);
+        tire(digs.settings.hole.stamina);
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.35, spot.z, 0x5d4226, 18, 2.6, 2.4);
         /* Digging where a filled-in patch lies replaces the patch. */
         var patch = Hollow.patchNear(game.entities, spot.x, spot.z, 1.6);
@@ -492,20 +496,21 @@
     }
     function digForWater(hole) {
       if (!hole.get(Hollow).open || hole.get(Seep).sips() !== null) return;
-      if (!S.tools.shovel) {
+      var digs = Tools.choose(S, Digs);
+      if (!digs) {
         toast(phrase("pitWork.needShovelDig"));
         sfx.denied();
         return;
       }
-      if (S.stamina < 8) {
+      if (S.stamina < digs.settings.water) {
         toast(phrase("pitWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
-      if (S.tools.equipped !== "shovel") equipTool("shovel", false);
+      if (S.tools.equipped !== digs.tool) equipTool(digs.tool, false);
       setTimeout(function () { if (game.playerAction && game.playerAction.type === "dig") sfx.dig(); }, 720);
       beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-        tire(8);
+        tire(digs.settings.water);
         var hollow = hole.get(Hollow);
         hollow.deepen();
         var outcome = InselAdventure.PitRules.waterOutcome(
@@ -542,7 +547,7 @@
      * Planted pits never reach this (see Hollow.filling).
      */
     function fillInPit(hole) {
-      var option = hole.get(Hollow).filling({ shovel: S.tools.shovel, stamina: S.stamina });
+      var digs = Tools.choose(S, Digs), option = hole.get(Hollow).filling({ shovel: !!digs, stamina: S.stamina });
       if (!option.enabled) {
         toast(option.reason === "shovel"
           ? phrase("pitWork.needShovelFill")
@@ -552,10 +557,10 @@
         sfx.denied();
         return;
       }
-      if (S.tools.equipped !== "shovel") equipTool("shovel", false);
+      if (S.tools.equipped !== digs.tool) equipTool(digs.tool, false);
       setTimeout(function () { if (game.playerAction && game.playerAction.type === "dig") sfx.dig(); }, 720);
       beginAction("dig", { x: hole.x, z: hole.z, r: 0.1 }, function () {
-        var hollow = hole.get(Hollow), work = hollow.filling({ shovel: S.tools.shovel, stamina: S.stamina }), losesWater = hole.get(Seep).sips() !== null;
+        var hollow = hole.get(Hollow), work = hollow.filling({ shovel: !!Tools.choose(S, Digs), stamina: S.stamina }), losesWater = hole.get(Seep).sips() !== null;
         if (!work.enabled || !game.entities.holds(hole)) return;
         tire(work.stamina);
         hollow.fillIn();

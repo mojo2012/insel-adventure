@@ -32,7 +32,7 @@
       if (places.log.has(relic.id)) return;
       if (relic.id === InselAdventure.RelicLog.FALL) {
         sfx.denied();
-        toast(S.tools.pickaxe ? phrase("findsAndTorch.tunnelHasCollapsedTake")
+        toast(InselAdventure.Tools.choose(S, InselAdventure.ToolAbilities.Mines) ? phrase("findsAndTorch.tunnelHasCollapsedTake")
           : phrase("findsAndTorch.tunnelHasCollapsedPickaxe"));
         return;
       }

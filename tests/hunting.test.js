@@ -6,7 +6,8 @@ const Hunt = require("../assets/js/hunting.js");
 
 const animal = (kind, x, z, more) => Object.assign({ kind, x, z, y: 0, size: 1, heading: 1, speed: 0 }, more);
 const { hunting } = globalThis.InselAdventure.GameData;
-const { bow, spear } = hunting.weapons;
+const { Tools, ToolAbilities: { Weapon } } = /** @type {any} */ (globalThis).InselAdventure;
+const bow = Tools.settings("bow", Weapon), spear = Tools.settings("spear", Weapon);
 
 test("small game is picked up at once and needs one arrow, but two thrusts for a monkey", () => {
   for (const kind of ["monkey", "macaw"]) {
@@ -36,9 +37,9 @@ test("a calm deer falls at once, a startled one needs two hits", () => {
 
 test("only game in front and in reach is aimed at", () => {
   const from = { x: 0, y: 0, z: 0 }, near = animal("deer", 1, 10), list = [animal("monkey", 0, 5), animal("deer", 0, -5), animal("deer", 0, 90), near];
-  assert.equal(Hunt.pick(from, 0, "spear", list), near);
+  assert.equal(Hunt.pick(from, 0, spear.sees, list), near);
   near.dead = true;
-  assert.equal(Hunt.pick(from, 0, "spear", list), null);
+  assert.equal(Hunt.pick(from, 0, spear.sees, list), null);
 });
 
 test("herds recover after a while and hunting survives saving", () => {

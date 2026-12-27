@@ -23,7 +23,7 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
   if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.hunting)) require("./data/hunting.js");
-  var HUNTING = InselAdventure.GameData.hunting, WEAPONS = HUNTING.weapons, GRAVITY = HUNTING.gravity, DRAW = HUNTING.draw;
+  var HUNTING = InselAdventure.GameData.hunting, GRAVITY = HUNTING.gravity, DRAW = HUNTING.draw;
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
@@ -43,15 +43,10 @@
     return DRAW.tap + (1 - DRAW.tap) * (1 - (1 - t) * (1 - t));
   }
 
-  /** Flight speed of a weapon ("bow" | "spear") at a hold power. */
-  function speedFor(kind, power) {
-    var speed = WEAPONS[kind].speed;
+  /** Flight speed of a weapon at a hold power. @param {{ speed: number[] }} weapon its numbers @param {number} power */
+  function speedFor(weapon, power) {
+    var speed = weapon.speed;
     return speed[0] + (speed[1] - speed[0]) * clamp(power, 0, 1);
-  }
-
-  /** Carrying range of a weapon ("bow" | "spear"), in metres. */
-  function maxRange(kind) {
-    return WEAPONS[kind].range;
   }
 
   /**
@@ -80,9 +75,9 @@
     return { points: points, impact: points[points.length - 1], hit: hit };
   }
 
-  /** Arrow velocity along the marker for the given draw power. */
-  function velocity(yaw, pitch, power) {
-    var dir = direction(yaw, pitch), speed = speedFor("bow", power);
+  /** Velocity of a shot along the marker for the given draw power. */
+  function velocity(/** @type {{ speed: number[] }} */ weapon, yaw, pitch, power) {
+    var dir = direction(yaw, pitch), speed = speedFor(weapon, power);
     return { x: dir.x * speed, y: dir.y * speed, z: dir.z * speed };
   }
 
@@ -143,7 +138,7 @@
   }
 
   var api = {
-    direction: direction, powerAt: powerAt, speedFor: speedFor, maxRange: maxRange,
+    direction: direction, powerAt: powerAt, speedFor: speedFor,
     trajectory: trajectory, velocity: velocity, dropAt: dropAt, Draw: Draw
   };
 

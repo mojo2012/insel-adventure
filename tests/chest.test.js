@@ -8,7 +8,7 @@ const app = require("./app-source.js").appSource;
 test("the chest is cheaper than the cabinet and needs no hammer", () => {
   const { chest, cabinet } = Catalogs.buildings;
   assert.ok(chest.cost.wood < cabinet.cost.wood);
-  assert.ok(!chest.hammer && cabinet.hammer);
+  assert.ok(!chest.tools && cabinet.tools.includes("hammer"));
   assert.ok(Catalogs.buildOrder.includes("chest"));
 });
 

@@ -53,7 +53,7 @@ test("E does what the prompt says, with what it is about", () => {
   const run = (act, state, source) => { const g = fakeGame({ nearAction: act, ...state }); g.actions.interact(source); return g.calls; };
   assert.deepEqual(run({ kind: "chop", tree: "oak" }), [["treeWork.chopTree", "oak"]]);
   assert.deepEqual(run({ kind: "shoot" }, {}, "mouse"), [["hunting.startBowDraw", "mouse"]]);
-  assert.deepEqual(run({ kind: "equipSaw" }), [["equip", "saw"]]);
+  assert.deepEqual(run({ kind: "equip", tool: "saw" }), [["equip", "saw"]]);
   assert.deepEqual(run({ kind: "info", info: "Zu tief" }), [["toast", "Zu tief"]]);
   assert.deepEqual(run({ kind: "chop", tree: "oak" }, { sleeping: true }), []);
 });
@@ -75,13 +75,17 @@ test("with nothing in front the tool in hand is used", () => {
   assert.deepEqual(use("shovel"), ["pits.digHole"]);
   assert.deepEqual(use("shovel", { pits: { shovelMode: 1 } }), ["pits.digTrench"]);
   assert.deepEqual(use("rod"), ["angling.startCast"]);
-  assert.deepEqual(use("spear"), ["hunting.throwSpear"]);
+  assert.deepEqual(use("spear"), ["hunting.startBowDraw"]);
   assert.deepEqual(use("spear", { hunting: { thrownSpear: {} } }), ["work.beginAction"], "the spear is gone: an empty swing");
   assert.deepEqual(use("scythe", { fields: { tallGrassAhead: () => "spot" } }), ["fields.cutTallGrass"]);
   assert.deepEqual(use("axe"), ["work.beginAction"]);
   assert.deepEqual(use("axe", {}, { swimming: true }), []);
   assert.deepEqual(use("hand"), []);
-  for (const tool of Object.keys(fakeGame().actions.TOOL_USES)) assert.ok(Catalogs.tools[tool], tool);
+  const { Tools } = /** @type {any} */ (globalThis).InselAdventure, { ACTIONS } = fakeGame().actions;
+  for (const tool of Catalogs.toolOrder) for (const skill of Tools.tool(tool).abilities) {
+    const kind = skill.use(fakeGame().game);
+    assert.ok(kind === null || ACTIONS[kind], `${tool}: ${kind}`);
+  }
 });
 
 test("the work carries its kind, so holding E repeats it", () => {

@@ -3,7 +3,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const BowAim = require("../assets/js/bow-aim.js");
 const Hunt = require("../assets/js/hunting.js");
-const { weapons: { bow, spear: throwing }, draw: hold } = globalThis.InselAdventure.GameData.hunting;
+["core"].forEach((name) => require("../assets/js/" + name + ".js"));
+const { Tools, ToolAbilities: { Weapon }, GameData } = /** @type {any} */ (globalThis).InselAdventure;
+const bow = Tools.settings("bow", Weapon), throwing = Tools.settings("spear", Weapon), { draw: hold } = GameData.hunting;
 
 test("the marker direction is the camera view direction", () => {
   // yaw 0 looks towards -z, level.
@@ -24,15 +26,15 @@ test("holding draws power up to full, a tap stays weak", () => {
   assert.equal(BowAim.powerAt(hold.full), 1);
   assert.equal(BowAim.powerAt(99), 1);
   assert.ok(BowAim.powerAt(0.2) > BowAim.powerAt(0.05));
-  assert.ok(BowAim.speedFor("bow", 1) > BowAim.speedFor("bow", hold.tap));
-  const v = BowAim.velocity(0, 0, 1);
+  assert.ok(BowAim.speedFor(bow, 1) > BowAim.speedFor(bow, hold.tap));
+  const v = BowAim.velocity(bow, 0, 0, 1);
   assert.ok(Math.abs(Math.hypot(v.x, v.y, v.z) - bow.speed[1]) < 1e-9);
   assert.equal(v.z, -bow.speed[1]);
 });
 
 test("a full-draw arrow drops with gravity and must be aimed above", () => {
   // Simulate the game's own projectile step: level shot, 20 m out.
-  const v0 = BowAim.velocity(Math.PI, 0, 1);
+  const v0 = BowAim.velocity(bow, Math.PI, 0, 1);
   const p = { x: 0, y: 1.6, z: 0, vx: v0.x, vy: v0.y, vz: v0.z };
   // yaw PI faces +z.
   let guard = 0;
@@ -41,13 +43,13 @@ test("a full-draw arrow drops with gravity and must be aimed above", () => {
   assert.ok(dropped > 1.2 && dropped < 1.9, "drop " + dropped);
   assert.ok(Math.abs(dropped - BowAim.dropAt(bow.speed[1], 20)) < 0.1);
   // Aiming slightly up compensates and lands near eye height again.
-  const v1 = BowAim.velocity(Math.PI, -0.075, 1);
+  const v1 = BowAim.velocity(bow, Math.PI, -0.075, 1);
   const q = { x: 0, y: 1.6, z: 0, vx: v1.x, vy: v1.y, vz: v1.z };
   guard = 0;
   while (q.z < 20 && guard++ < 10000) Hunt.fly(q, 1 / 240);
   assert.ok(Math.abs(q.y - 1.6) < 0.35, "compensated height " + q.y);
   // A weak tap drops far more over the same distance.
-  assert.ok(BowAim.dropAt(BowAim.speedFor("bow", hold.tap), 20) >
+  assert.ok(BowAim.dropAt(BowAim.speedFor(bow, hold.tap), 20) >
     BowAim.dropAt(bow.speed[1], 20) * 2);
 });
 
@@ -85,16 +87,16 @@ test("a long full hold sways, a fresh draw is steady", () => {
 });
 
 test("spear wind-up speed grows with the hold, below the bow", () => {
-  assert.equal(BowAim.speedFor("spear", 1), throwing.speed[1]);
-  assert.ok(BowAim.speedFor("spear", hold.tap) > throwing.speed[0]);
-  assert.ok(BowAim.speedFor("spear", 1) < BowAim.speedFor("bow", 1));
-  assert.equal(BowAim.speedFor("bow", 1), bow.speed[1]);
+  assert.equal(BowAim.speedFor(throwing, 1), throwing.speed[1]);
+  assert.ok(BowAim.speedFor(throwing, hold.tap) > throwing.speed[0]);
+  assert.ok(BowAim.speedFor(throwing, 1) < BowAim.speedFor(bow, 1));
+  assert.equal(BowAim.speedFor(bow, 1), bow.speed[1]);
 });
 
 test("the white line ends where the projectile lands", () => {
   // Level full-draw shot from shoulder height over flat ground.
   const from = { x: 0, y: 1.6, z: 0 };
-  const vel = BowAim.velocity(Math.PI, 0, 1); // faces +z
+  const vel = BowAim.velocity(bow, Math.PI, 0, 1); // faces +z
   const path = BowAim.trajectory(from, vel, (p) => (p.y <= 0.05 ? "ground" : null));
   assert.equal(path.hit, "ground");
   assert.ok(path.points.length > 10);
@@ -106,13 +108,13 @@ test("the white line ends where the projectile lands", () => {
   assert.ok(Math.abs(p.z - path.impact.z) < 0.2, p.z + " vs " + path.impact.z);
   // More power flies farther and flatter; aiming up carries farther.
   const weak = BowAim.trajectory(from,
-    { x: 0, y: 0, z: BowAim.speedFor("spear", hold.tap) },
+    { x: 0, y: 0, z: BowAim.speedFor(throwing, hold.tap) },
     (q) => (q.y <= 0.05 ? "ground" : null));
   const strong = BowAim.trajectory(from,
-    { x: 0, y: 0, z: BowAim.speedFor("spear", 1) },
+    { x: 0, y: 0, z: BowAim.speedFor(throwing, 1) },
     (q) => (q.y <= 0.05 ? "ground" : null));
   assert.ok(strong.impact.z > weak.impact.z);
-  const lobbed = BowAim.trajectory(from, BowAim.velocity(Math.PI, -0.35, 1),
+  const lobbed = BowAim.trajectory(from, BowAim.velocity(bow, Math.PI, -0.35, 1),
     (q) => (q.y <= 0.05 ? "ground" : null));
   assert.ok(lobbed.impact.z > path.impact.z);
   // A wall stops the line at the wall, not behind it.
@@ -133,33 +135,31 @@ test("aiming never takes the camera into the figure's eyes", () => {
   // The white line and its impact ring are drawn while aiming.
   const hunting = read("assets/js/hunting-actions.js");
   assert.ok(hunting.includes("trajLine") && hunting.includes("impactMark"));
-  assert.ok(hunting.includes("startSpearAim") && hunting.includes("thrustSpear"));
+  assert.ok(hunting.includes("thrustSpear"));
 });
 
 test("a shot carries only so far: bow about 70 m, spear about 30 m", () => {
   assert.ok(bow.range >= 60 && bow.range <= 80);
   assert.ok(throwing.range >= 25 && throwing.range <= 35);
-  assert.equal(BowAim.maxRange("bow"), bow.range);
-  assert.equal(BowAim.maxRange("spear"), throwing.range);
   const from = { x: 0, y: 1.6, z: 0 };
   const ground = (p) => (p.y <= 0.05 ? "ground" : null);
   // A lobbed full-draw arrow would fly well past its range uncapped...
-  const lobbed = BowAim.velocity(Math.PI, -0.6, 1);
+  const lobbed = BowAim.velocity(bow, Math.PI, -0.6, 1);
   const free = BowAim.trajectory(from, lobbed, ground);
   assert.ok(free.impact.z > bow.range + 20, "uncapped " + free.impact.z);
   // ...but capped, the dots end at the range, still in the air.
-  const capped = BowAim.trajectory(from, lobbed, ground, BowAim.maxRange("bow"));
+  const capped = BowAim.trajectory(from, lobbed, ground, bow.range);
   assert.equal(capped.hit, "range");
   assert.ok(Math.abs(capped.impact.z - bow.range) < 0.5);
   assert.ok(capped.impact.y > 1, "ends where it starts to fall, not on the ground");
   // The spear is capped much sooner.
   const spearVel = { x: 0, y: throwing.speed[1] * 0.6, z: throwing.speed[1] * 0.8 };
-  const spear = BowAim.trajectory(from, spearVel, ground, BowAim.maxRange("spear"));
+  const spear = BowAim.trajectory(from, spearVel, ground, throwing.range);
   assert.equal(spear.hit, "range");
   assert.ok(Math.abs(spear.impact.z - throwing.range) < 0.5);
   // A level shot lands long before its range and is not cut short.
-  const level = BowAim.trajectory(from, BowAim.velocity(Math.PI, 0, 1),
-    ground, BowAim.maxRange("bow"));
+  const level = BowAim.trajectory(from, BowAim.velocity(bow, Math.PI, 0, 1),
+    ground, bow.range);
   assert.equal(level.hit, "ground");
   assert.ok(level.impact.z < bow.range);
 });
@@ -170,8 +170,8 @@ test("the spent shot falls and cannot hit, the dots are capped too", () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   const hunting = read("assets/js/hunting-actions.js");
   // Trajectory preview and real projectile share the same range.
-  assert.ok(hunting.includes("BowAim.maxRange(bowAim.kind)"));
-  assert.ok(hunting.includes("range: InselAdventure.BowAim.maxRange("));
+  assert.ok(hunting.includes("flightStop, bowAim.weapon.settings.range)"));
+  assert.ok(hunting.includes("range: weaponOf(kind).settings.range"));
   assert.ok(hunting.includes("p.spent = true"));
   assert.ok(hunting.includes("if (!p.remote && !p.spent)"),
     "a spent shot hits no game");

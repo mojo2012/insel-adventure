@@ -5,8 +5,8 @@
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. How to add one: a line in the data file and one
  * under the same key in every language; its icon is in inventory-panel.js. A new
- * building is a class in entities/, a new piece of a base one in pieces/; both need a
- * model, see README.md.
+ * building is a class in entities/, a new piece of a base one in pieces/, a new tool one in
+ * tools/; they need a model, see README.md.
  */
 (function (global) {
   "use strict";
@@ -15,7 +15,6 @@
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.items)) {
     require("./data/items.js");
-    require("./data/tools.js");
     require("./data/recipes.js");
     require("./texts.js");
     require("./entities/mat.js");
@@ -47,6 +46,22 @@
     require("./pieces/roof.js");
     require("./pieces/roof-corner.js");
     require("./pieces/gable.js");
+    require("./tools/axe.js");
+    require("./tools/shovel.js");
+    require("./tools/hammer.js");
+    require("./tools/rod.js");
+    require("./tools/knife.js");
+    require("./tools/saw.js");
+    require("./tools/bow.js");
+    require("./tools/spear.js");
+    require("./tools/sickle.js");
+    require("./tools/trowel.js");
+    require("./tools/machete.js");
+    require("./tools/bandsaw.js");
+    require("./tools/hoe.js");
+    require("./tools/scythe.js");
+    require("./tools/net.js");
+    require("./tools/pickaxe.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -80,7 +95,19 @@
 
   function build(data, texts) {
     var items = joined(data.items, texts.items, { give: 1, respawn: 0 });
-    var tools = joined(data.tools, texts.tools), recipes = joined(data.recipes, texts.recipes), 
+    /* The tools in the order of the belt, with what they cost and their names. */
+    var /** @type {Record<string, any>} */ made = {}, Tools = InselAdventure.Tools, Craft = InselAdventure.ToolAbilities.Craft;
+    Tools.all().forEach(function (/** @type {any} */ Kind) {
+      worded(Tools, Kind, "tools", texts.tools[Kind.id]);
+      made[Kind.id] = Tools.settings(Kind.id, Craft);
+      if (!made[Kind.id]) throw new Error("Thing \"" + Kind.id + "\": a tool needs the ability Craft, which says what it is made of.");
+    });
+    InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
+      ((InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.BuildPlan) || {}).tools || []).forEach(function (/** @type {string} */ type) {
+        if (!made[type]) throw new Error("Thing \"" + Kind.id + "\": there is no tool \"" + type + "\" to build it with.");
+      });
+    });
+    var tools = joined(made, texts.tools), recipes = joined(data.recipes, texts.recipes), 
       buildings = joined(built(InselAdventure.Entities.all(), texts.buildings), texts.buildings);
     var all = function () { return true; };
     /* Every class of things, also what is not in the building book. */

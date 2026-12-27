@@ -298,7 +298,7 @@
         return;
       }
       if (e.button === 0 && lastPointer === "mouse" && typeof bowAim !== "undefined" &&
-          (canAim("bow") || canAim("spear")) &&
+          canAim(S.tools.equipped) &&
           !(S.nearAction && S.nearAction.kind === "thrustSpear")) {
         setInputMode("mouseLook");
         startAim(S.tools.equipped, "mouse");
@@ -390,7 +390,7 @@
       if (rx || ry) look(rx * dt * 430, ry * dt * 300);
       function tapped(n) { return pressed[n] && !padButtons[n]; }
       if (typeof bowAim !== "undefined" && pressed[7] && !bowDrawing() &&
-          (canAim("bow") || canAim("spear")) &&
+          canAim(S.tools.equipped) &&
           !(S.nearAction && S.nearAction.kind === "thrustSpear")) startAim(S.tools.equipped, "pad");
       else if (typeof bowAim !== "undefined" && !pressed[7] && bowDrawing() &&
           bowAim.source === "pad") releaseAim();

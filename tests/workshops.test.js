@@ -43,7 +43,7 @@ test("workshops, recipes and the room they take belong together", () => {
   assert.deepEqual(KINDS, ["furnace", "kiln", "forge", "smokehouse", "saltPan"]);
   for (const kind of KINDS) {
     const of = (/** @type {any} */ Skill) => Entities.settings(kind, Skill), shop = of(Workshop), solid = of(Solid).radius;
-    assert.ok(of(BuildPlan).hammer && of(Placement).clear > solid, kind);
+    assert.ok(of(BuildPlan).tools.includes("hammer") && of(Placement).clear > solid, kind);
     assert.ok(Catalogs.buildOrder.includes(kind));
     assert.ok(shop.reach > solid + 1, "the player gets close enough to " + kind);
     for (const product of shop.makes) assert.equal(IA.BirchRules.missingPlace(Catalogs.recipes[product], { nearSea: true }), kind, product);

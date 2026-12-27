@@ -32,13 +32,12 @@
     /* Blows and wood, times those of the grown tree. none, one: below this size no wood, or one piece. */
     blows: { size: [0.22, 4.4] },
     wood: { none: 0.25, one: 0.42, square: [0.18, 8] },
-    /* Only for the bandsaw: from this size or height in metres. blows: one pass of it counts as so many. */
-    giant: { size: 2.3, height: 48, blows: 3 },
+    /* Too thick for an axe: from this size or height in metres. */
+    giant: { size: 2.3, height: 48 },
     /* A lying trunk is cut into pieces: one per so much wood or so many metres. times: every tree gives so much more
-       wood; more: pieces a better tool adds to each cut. */
+       wood. */
     logs: {
-      times: 3, perWood: 3, perMetres: 5, pieces: [2, 8],
-      tools: { axe: { more: 0, stamina: 2.2 }, saw: { more: 1, stamina: 1.2 }, bandsaw: { more: 2, stamina: 0.9 } }
+      times: 3, perWood: 3, perMetres: 5, pieces: [2, 8]
     },
     /* Branches cut from a living tree, and bark from a birch. strips: [below this size, how many]; grown: what a
        felled one still gives at most, young and grown. backHours: until they have grown again. */

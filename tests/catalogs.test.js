@@ -10,14 +10,14 @@ const { Catalogs, GameData, Languages, ItemCatalog } = IA;
 const { items, tools, recipes, buildings, workshops } = Catalogs;
 const { Portable, Workshop } = IA.Abilities, things = /** @type {any[]} */ (IA.Entities.all());
 /** Things that are classes have their names among the buildings, too. */
-const /** @type {Record<string, string[]>} */ classes = { buildings: things.map((Kind) => Kind.id) };
+const /** @type {Record<string, string[]>} */ classes = { buildings: things.map((Kind) => Kind.id), tools: IA.Tools.all().map((/** @type {any} */ Kind) => Kind.id) };
 
 const ALLOWED = {
   items: ["category", "give", "respawn", "food", "treeFruit", "hidden", "rare", "poisonous", "single", "use", "craft"],
   tools: ["cost", "craftTime", "found"],
   recipes: ["cost", "altCost", "fuel", "yield", "bonus", "craftTime", "requiresItem", "leadsTo", "dish", "requiresFire", "requiresSea",
     ...Object.keys(workshops).map((place) => "requires" + place[0].toUpperCase() + place.slice(1))],
-  buildings: ["cost", "buildTime", "clear", "hammer", "shovel", "old", "page", "distance", "radius", "floor"]
+  buildings: ["cost", "buildTime", "clear", "tools", "old", "page", "distance", "radius", "floor"]
 };
 const TEXTS = { items: ["label", "plural", "verb", "desc"], tools: ["label", "desc"], recipes: ["label", "desc", "made", "finished"], buildings: ["label", "one", "built", "desc", "finished"] };
 
@@ -130,7 +130,8 @@ test("every place and borrowed item can say what is missing", () => {
 });
 
 test("texts ask only for what the game fills in", () => {
-  const known = ["name", "count", "fuel", "cost", "hunger", "yield", "used", "slots", "label", "moved", "stored", "carried", "list", "fish", "crab", "durability"];
+  const known = ["name", "count", "fuel", "cost", "hunger", "yield", "used", "slots", "label", "moved", "stored", "carried", "list", "fish", "crab", "durability",
+    "blows", "left", "arrows", "animal", "meters", "got", "told", "pruneN"];
   const things = Object.values(Languages).map((language) => ({ ...language, ui: null }));
   for (const [, name] of JSON.stringify(things).matchAll(/\{(\w+)\}/g)) assert.ok(known.includes(name), name);
   assert.equal(IA.fillText("{count} {name}, {other}", { count: 2, name: "Seil" }), "2 Seil, {other}");
@@ -145,7 +146,7 @@ test("dishes are eaten and have their words", () => {
 test("index.html loads every class, data and language file before the catalogs", () => {
   const root = path.join(__dirname, "..");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8"), last = html.indexOf('"assets/js/catalogs.js"');
-  for (const dir of ["data", "lang", "entities", "pieces"]) {
+  for (const dir of ["data", "lang", "entities", "pieces", "tools"]) {
     for (const file of fs.readdirSync(path.join(root, "assets/js", dir))) {
       const at = html.indexOf(dir === "lang" ? '"assets/js/lang/' : `"assets/js/${dir}/${file}"`);
       assert.ok(at > 0 && at < last, dir + "/" + file);

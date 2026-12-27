@@ -80,9 +80,8 @@
         state: have ? phrase("buildMenu.haveHave", { have }) : "", desc: recipe.desc, facts: facts, need: need, act: phrase("buildMenu.make"), able: option.enabled, run: function () { craftItem(type); } };
     }
     function buildingEntry(key) {
-      var b = BUILDINGS[key], built = buildCount(key), missing = [];
-      if (b.hammer && !S.tools.hammer) missing.push(phrase("buildMenu.hammer"));
-      if (b.shovel && !S.tools.shovel) missing.push(phrase("buildMenu.shovel"));
+      var b = BUILDINGS[key], built = buildCount(key), /** @type {string[]} */ missing = [];
+      (b.tools || []).forEach(function (/** @type {string} */ type) { if (!S.tools[type]) missing.push(InselAdventure.inside(TOOLS[type].label)); });
       var underWay = game.activeBuild && game.activeBuild.key === key;
       return { id: key, icon: ICONS[key], name: b.label, cost: b.cost, have: built > 0, state: underWay ? phrase("buildMenu.underConstruction") : built ? phrase("buildMenu.builtBuilt", { built }) : "", desc: b.desc,
         facts: [phrase("buildMenu.buildTimeSecondsBuild", { buildTime: b.buildTime })], need: missing.length ? phrase("buildMenu.toolsNeededList", { list: InselAdventure.listed(missing) }) : "", act: phrase("buildMenu.chooseSpot"),

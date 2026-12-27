@@ -1,6 +1,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+["core"].forEach((name) => require("../assets/js/" + name + ".js"));
+const { toolOrder } = /** @type {any} */ (globalThis).InselAdventure.Catalogs;
 const Sector = require("../assets/js/action-sector.js");
 
 test("the sector is a 120-degree forward sector, not a full circle", () => {
@@ -18,10 +20,9 @@ test("the sector is a 120-degree forward sector, not a full circle", () => {
 });
 
 test("every tool has its own reach", () => {
-  for (const tool of ["axe", "shovel", "hammer", "rod", "knife", "saw",
-    "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net"]) {
+  for (const tool of toolOrder) {
     assert.ok(Sector.reach(tool) > 0, tool);
-    assert.ok(Sector.TARGETS[tool].length > 0, tool);
+    assert.ok(Sector.targets(tool).length > 0, tool);
   }
   assert.ok(Sector.reach("rod") > Sector.reach("axe"), "the cast flies farther");
   assert.ok(Sector.reach("bow") > Sector.reach("spear"));

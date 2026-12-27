@@ -9,7 +9,7 @@ test("smokehouse building: stone, wood, clay and hammer", () => {
   const smokehouse = Catalogs.buildings.smokehouse;
   assert.equal(smokehouse.label, "Räucherofen");
   assert.deepEqual(smokehouse.cost, { stone: 6, wood: 6, clay: 3 });
-  assert.equal(smokehouse.hammer, true);
+  assert.deepEqual(smokehouse.tools, ["hammer"]);
   assert.ok(Catalogs.buildOrder.includes("smokehouse"));
   assert.match(smokehouse.desc, /Räucherkammer/);
 });

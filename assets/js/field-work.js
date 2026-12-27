@@ -15,6 +15,8 @@
       oldPaths, S, BUILDINGS, tone, noiseBurst, sfx, equipTool, toast, refreshHUD, bumpChip, beginAction, absHours, chipBurst
     } = game;
 
+    var Tools = InselAdventure.Tools, { CutsReed, CutsGrass, Reaps, Tills } = InselAdventure.ToolAbilities;
+
     /* ================= Reeds and the mat made of them ================= */
     var REED_REACH = 2.4;
     /** Shows clumps as they are: full grown, or cut down to the stubble. */
@@ -26,65 +28,66 @@
         });
       });
     }
+    /** Cuts a clump with the tool that can; the hand reaches for it by itself. */
     function cutReed(clump) {
       if (!clump || reedBeds.isCut(clump.id)) return;
-      if (!S.tools.knife) {
+      var cuts = Tools.choose(S, CutsReed);
+      if (!cuts) {
         toast(phrase("fieldWork.cutReedsNeedKnife"));
         sfx.denied();
         return;
       }
-      if (S.stamina < 2) {
-        toast(phrase("fieldWork.exhaustedRestSitDown"));
-        sfx.denied();
-        return;
-      }
-      if (S.tools.equipped !== "knife") equipTool("knife", false);
-      beginAction("cut", { x: clump.x, z: clump.z, r: 0.2 }, function () {
-        var got = reedBeds.cut(clump.id, absHours());
-        if (!got) return;
+      if (tooTiredFor(2)) return;
+      if (S.tools.equipped !== cuts.tool) equipTool(cuts.tool, false);
+      beginAction(cuts.settings.move, { x: clump.x, z: clump.z, r: 0.2 }, function () {
+        var cut = reedBeds.cut(clump.id, absHours());
+        if (!cut) return;
+        var got = cuts.yields(cut);
         showReeds([clump]);
-        tire(2);
-        S.inv.reed = (S.inv.reed || 0) + got;
+        tire(cuts.settings.stamina);
+        S.inv.reed = (S.inv.reed || 0) + got.reed;
         bumpChip("reed");
+        if (got.grassTuft) {
+          S.inv.grassTuft = (S.inv.grassTuft || 0) + got.grassTuft;
+          bumpChip("grassTuft");
+        }
         noiseBurst(0.18, 3200, 0.14);
         chipBurst(clump.x, groundH(clump.x, clump.z) + 0.7, clump.z, 0xa8b060, 9, 1.2, 1.4);
-        var thing = BUILDINGS[InselAdventure.Catalogs.buildOrder.find(function (/** @type {string} */ key) { return BUILDINGS[key].cost.reed; })], need = thing.cost.reed, one = thing.one;
-        toast((S.inv.reed < need ? phrase("fieldWork.gotGotNeedNeed", { got, need, one, reed: S.inv.reed }) : phrase("fieldWork.gotGotReedEnough", { got, one, reed: S.inv.reed })));
+        toast(cuts.praise(got.reed) || reedWords(got.reed));
         refreshHUD();
         game.saving.saveGame("action");
       });
     }
+    /** How far the reeds go: what the first thing made of them needs. */
+    function reedWords(/** @type {number} */ got) {
+      var thing = BUILDINGS[InselAdventure.Catalogs.buildOrder.find(function (/** @type {string} */ key) { return BUILDINGS[key].cost.reed; })], need = thing.cost.reed, one = thing.one;
+      return S.inv.reed < need ? phrase("fieldWork.gotGotNeedNeed", { got, need, one, reed: S.inv.reed }) : phrase("fieldWork.gotGotReedEnough", { got, one, reed: S.inv.reed });
+    }
     /* ================= Cutting tall grass ================= */
     /** Where the next stroke of the tool in hand would cut tall grass, or null. */
     function tallGrassAhead() {
-      var tool = InselAdventure.TallGrass.TOOLS[S.tools.equipped];
-      if (!tool || S.swimming || game.climbing.climb) return null;
-      var d = 0.5 + tool.radius, heading = controlHeading();
+      var cuts = Tools.held(S, CutsGrass);
+      if (!cuts || S.swimming || game.climbing.climb) return null;
+      var radius = cuts.settings.radius, d = 0.5 + radius, heading = controlHeading();
       var x = S.px + Math.sin(heading) * d, z = S.pz + Math.cos(heading) * d;
-      return tallGrass.stands(x, z, absHours()) ? { x: x, z: z, r: tool.radius } : null;
+      return tallGrass.stands(x, z, absHours()) ? { x: x, z: z, r: radius } : null;
     }
     function cutTallGrass(spot) {
-      var tool = InselAdventure.TallGrass.TOOLS[S.tools.equipped];
-      if (!tool) return;
-      if (S.stamina < tool.stamina) {
-        toast(phrase("fieldWork.exhaustedRestSitDown"));
-        sfx.denied();
-        return;
-      }
-      var toolName = S.tools.equipped;
-      beginAction(toolName === "scythe" ? "mow" : toolName === "knife" ? "cut" : "swing",
-          { x: spot.x, z: spot.z, r: 0.3, stay: true }, function () {
+      var cuts = Tools.held(S, CutsGrass);
+      if (!cuts || tooTiredFor(cuts.settings.stamina)) return;
+      var tool = cuts.settings;
+      beginAction(tool.move, { x: spot.x, z: spot.z, r: 0.3, stay: true }, function () {
         var area = tallGrass.cut(spot.x, spot.z, tool.radius, absHours());
         if (!area) return;
         tallGrassView.replant(spot.x, spot.z, tool.radius);
         tire(tool.stamina);
         noiseBurst(0.18, 3200, 0.14);
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.6, spot.z, 0xb0a860, 12, 1.4, 1.5);
-        var got = Math.max(1, Math.round(area / (toolName === "sickle" ? 2.2 : 3.2)));
+        var got = Math.max(1, Math.round(area / tool.tuft));
         S.inv.grassTuft = (S.inv.grassTuft || 0) + got;
         bumpChip("grassTuft");
         var branch = false;
-        if (toolName === "machete" && Math.random() < 0.3) {
+        if (tool.branch && Math.random() < tool.branch) {
           S.inv.branch = (S.inv.branch || 0) + 1;
           bumpChip("branch");
           branch = true;
@@ -128,15 +131,15 @@
     /** What can be done with the ground or grain ahead; act: what E would do otherwise. */
     function fieldAction(act) {
       if (S.swimming || game.climbing.climb || S.resting || !S.grounded) return null;
-      var now = absHours(), tool = InselAdventure.Farm.TOOLS[S.tools.equipped], hoe = S.tools.equipped === "hoe";
-      var yields = ["choose", "climb", "equipAxe", "craftAxe", "equipHammer", "info", "cutGrass", "drink", "fill", "saltDrink"];
-      if (tool || hoe) yields.push("foragePickup");   // flowers are ploughed in or mown
-      if (act && yields.indexOf(act.kind) < 0) return null;
+      var now = absHours(), reaps = Tools.held(S, Reaps), tills = Tools.held(S, Tills);
+      var yields = ["choose", "climb", "info", "cutGrass", "drink", "fill", "saltDrink"];
+      if (reaps || tills) yields.push("foragePickup");   // flowers are ploughed in or mown
+      if (act && !act.aside && yields.indexOf(act.kind) < 0) return null;
       var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading), found;
-      if (tool) {
-        var d = 0.4 + tool.radius;
-        found = farm.ripeNear(S.px + fx * d, S.pz + fz * d, tool.radius, now);
-        if (found) return { kind: "reap", found: found, label: phrase("fieldWork.harvest"), prompt: phrase("fieldWork.harvestGrain"), x: S.px + fx * d, z: S.pz + fz * d, markerScale: tool.radius };
+      if (reaps) {
+        var radius = reaps.settings.radius, d = 0.4 + radius;
+        found = farm.ripeNear(S.px + fx * d, S.pz + fz * d, radius, now);
+        if (found) return { kind: "reap", found: found, label: phrase("fieldWork.harvest"), prompt: phrase("fieldWork.harvestGrain"), x: S.px + fx * d, z: S.pz + fz * d, markerScale: radius };
       }
       var spot = farm.spotAt(S.px + fx * 1.35, S.pz + fz * 1.35), info = { kind: "info", x: spot.x, z: spot.z, markerScale: 0.9 };
       function tell(label, text) { info.label = label; info.prompt = info.info = text; return info; }
@@ -152,13 +155,14 @@
           return tell(phrase("fieldWork.grain"), (left > 24 ? phrase("fieldWork.grainGrowingRipeAbout", { decimal: InselAdventure.decimal(Math.round(left / 24 * 2) / 2) }) : phrase("fieldWork.grainGrowingRipeLeft", { left })));
         }
       }
-      if (!tool && (found = farm.ripeNear(S.px + fx, S.pz + fz, 1.2, now))) {
+      if (!reaps && (found = farm.ripeNear(S.px + fx, S.pz + fz, 1.2, now))) {
         if (act && act.kind !== "info") return null;
-        return { kind: S.tools.scythe ? "equipScythe" : "info", label: S.tools.scythe ? phrase("fieldWork.takeScythe") : phrase("fieldWork.ripeGrain"), x: found.x, z: found.z, markerScale: 0.9,
-          prompt: S.tools.scythe ? phrase("fieldWork.takeScytheHarvestGrain") : phrase("fieldWork.ripeGrainHarvestNeed"),
-          info: phrase("fieldWork.harvestNeedScythe3") };
+        var stowed = Tools.choose(S, Reaps);
+        return Object.assign({ x: found.x, z: found.z, markerScale: 0.9 }, stowed
+          ? { kind: "equip", tool: stowed.tool, label: stowed.says("take"), prompt: stowed.says("reapTake") }
+          : { kind: "info", label: phrase("fieldWork.ripeGrain"), prompt: phrase("fieldWork.ripeGrainHarvestNeed"), info: phrase("fieldWork.harvestNeedScythe3") });
       }
-      if (!hoe) return null;
+      if (!tills) return null;
       var why = tillBlockReason(spot);
       return why ? tell(phrase("fieldWork.till"), why)
         : { kind: "till", spot: spot, label: phrase("fieldWork.till"), prompt: phrase("fieldWork.tillSoil"), x: spot.x, z: spot.z, markerScale: 0.9 };
@@ -178,10 +182,11 @@
       return true;
     }
     function tillField(spot) {
-      if (tooTiredFor(2.5)) return;
+      var tills = Tools.held(S, Tills);
+      if (!tills || tooTiredFor(tills.settings.stamina)) return;
       beginAction("hoe", { x: spot.x, z: spot.z, r: 0, stay: true }, function () {
         if (tillBlockReason(spot) || !farm.till(spot.x, spot.z, absHours())) return;
-        tire(2.5);
+        tire(tills.settings.stamina);
         sfx.dig();
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.2, spot.z, 0x5d4226, 14, 1.8, 2.0);
         if (!S.announced.field) {
@@ -207,15 +212,15 @@
       });
     }
     function reapGrain() {
-      var tool = InselAdventure.Farm.TOOLS[S.tools.equipped];
-      if (!tool || tooTiredFor(tool.stamina)) return;
-      var radius = tool.radius, d = 0.4 + radius, heading = controlHeading();
+      var reaps = Tools.held(S, Reaps);
+      if (!reaps || tooTiredFor(reaps.settings.stamina)) return;
+      var radius = reaps.settings.radius, d = 0.4 + radius, heading = controlHeading();
       var x = S.px + Math.sin(heading) * d, z = S.pz + Math.cos(heading) * d;
       beginAction("mow", { x: x, z: z, r: 0.3, stay: true }, function () {
         var ripe = farm.ripeNear(x, z, radius, absHours()), got = ripe ? farm.harvest(ripe, absHours()) : 0;
         if (!got) return;
         if (tallGrass.cut(x, z, radius, absHours())) tallGrassView.replant(x, z, radius);
-        tire(tool.stamina);
+        tire(reaps.settings.stamina);
         S.inv.grain = (S.inv.grain || 0) + got;
         bumpChip("grain");
         noiseBurst(0.22, 3000, 0.16);

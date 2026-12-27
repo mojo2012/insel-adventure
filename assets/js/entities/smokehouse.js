@@ -13,7 +13,7 @@
     static saveAs = "smokehouses";
     static foot = { reach: 1.75, deeper: 0 };
     static abilities = [
-      new BuildPlan({ page: "supplies", cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, hammer: true }),
+      new BuildPlan({ page: "supplies", cost: { stone: 6, wood: 6, clay: 3 }, buildTime: 14, tools: ["hammer"] }),
       new Placement({ distance: 5.4, radius: 2.1, clear: 3.9, room: 2.1, grass: 1.8, pit: 1.7, base: 1.6 }),
       new Solid({ shape: "round", radius: 1.55 }),
       new Workshop({ makes: ["smokedFish", "smokedMeat", "smokedCrab"], reach: 5, mark: 2 }),

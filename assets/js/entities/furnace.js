@@ -13,7 +13,7 @@
     static saveAs = "furnaces";
     static foot = { reach: 1.65, deeper: 0 };
     static abilities = [
-      new BuildPlan({ page: "supplies", cost: { stone: 10, clay: 2 }, buildTime: 12, hammer: true }),
+      new BuildPlan({ page: "supplies", cost: { stone: 10, clay: 2 }, buildTime: 12, tools: ["hammer"] }),
       new Placement({ distance: 5, radius: 1.9, clear: 3.6, room: 2, grass: 1.7, pit: 1.5, base: 1.6 }),
       new Solid({ shape: "round", radius: 1.45 }),
       new Workshop({ makes: ["brick"], reach: 4.6, mark: 1.9 }),

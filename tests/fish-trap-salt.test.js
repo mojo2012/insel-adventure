@@ -109,7 +109,7 @@ test("salt pan building and salt recipe need pan, sea and fuel", () => {
   const pan = Catalogs.buildings.saltPan;
   assert.equal(pan.label, "Salzsiedepfanne");
   assert.deepEqual(pan.cost, { stone: 6, clay: 4, wood: 2 });
-  assert.equal(pan.hammer, true);
+  assert.deepEqual(pan.tools, ["hammer"]);
   assert.ok(Catalogs.buildOrder.includes("saltPan"));
   const recipe = Catalogs.recipes.salt;
   assert.equal(recipe.requiresSaltPan, true);

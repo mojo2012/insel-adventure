@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const IA = require("../assets/js/core.js");
 const { Catalogs, LogRules, StarterKit } = IA;
+const cuts = (/** @type {string} */ tool) => IA.Tools.settings(tool, IA.ToolAbilities.CutsLogs);
 
 test("the saw is a queueable tool on the belt (key 6)", () => {
   assert.equal(Catalogs.toolOrder[5], "saw");
@@ -27,9 +28,9 @@ test("lying trunks are cut segment by segment, saw yields more", () => {
   for (const [wood, segs] of [[12, 4], [10, 4], [3, 2], [25, 8]]) {
     let axe = 0, saw = 0, bandsaw = 0;
     for (let left = segs; left >= 1; left--) {
-      const a = LogRules.yieldFor(wood, segs, left, "axe");
-      const s = LogRules.yieldFor(wood, segs, left, "saw");
-      const b = LogRules.yieldFor(wood, segs, left, "bandsaw");
+      const a = LogRules.yieldFor(wood, segs, left, cuts("axe").more);
+      const s = LogRules.yieldFor(wood, segs, left, cuts("saw").more);
+      const b = LogRules.yieldFor(wood, segs, left, cuts("bandsaw").more);
       assert.ok(a >= 3 && s === a + 3 && b === a + 6);
       axe += a; saw += s; bandsaw += b;
     }
@@ -37,7 +38,7 @@ test("lying trunks are cut segment by segment, saw yields more", () => {
     assert.equal(saw, axe + 3 * segs);
     assert.equal(bandsaw, axe + 6 * segs);
   }
-  assert.ok(LogRules.staminaFor("saw") < LogRules.staminaFor("axe"));
+  assert.ok(cuts("saw").stamina < cuts("axe").stamina);
   assert.equal(LogRules.normalizeLeft(null, 4), null, "old save: absent");
   assert.equal(LogRules.normalizeLeft(99, 4), 4);
   assert.equal(LogRules.normalizeLeft(-2, 4), 0);

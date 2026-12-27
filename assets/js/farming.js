@@ -5,7 +5,7 @@
  * where wild grain was cut. Times are absolute game hours. It is pure and runs
  * without Three.js. create() draws the furrows and stalks around the player.
  *
- * Farm.TOOLS lists the tools that harvest; a new blade only needs a line there.
+ * Which tools harvest, and how wide, say their ability Reaps (tool.js).
  */
 (function (global) {
   "use strict";
@@ -126,11 +126,6 @@
   Farm.FALLOW_HOURS = 240;
   Farm.YIELD = 3;             // grains from a cell sown with one
   Farm.WILD_YIELD = 1;
-  /** Tools that harvest: reach of one stroke in metres and the strength it takes. */
-  Farm.TOOLS = {
-    scythe: { radius: 1.7, stamina: 2 },
-    sickle: { radius: 0.9, stamina: 1.5 }
-  };
 
   /* ---------- Presentation ---------- */
 

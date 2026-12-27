@@ -33,7 +33,7 @@ test("standing grass slows and forbids sprinting, a cut path does not", () => {
   assert.equal(grass.resistance(10, 0, 0), 1);
   assert.equal(TallGrass.pace(1), 0.5);
   assert.equal(TallGrass.canSprint(1), false);
-  grass.cut(10, 0, TallGrass.TOOLS.machete.radius, 0);
+  grass.cut(10, 0, 1.4, 0);
   assert.equal(TallGrass.pace(grass.resistance(10, 0, 0)), 1);
   assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 0)), true);
   assert.equal(grass.resistance(10, 3, 0), 1);

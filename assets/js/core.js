@@ -1738,8 +1738,7 @@
    * included) are worked segment by segment: every cut removes one
    * visible segment and yields wood, until nothing is left. Trees and
    * palms yield three times the wood they used to, on every path that
-   * cuts a trunk up; the saw and bandsaw bonus counts threefold too.
-   * The saw costs less stamina than the axe.
+   * cuts a trunk up; what a better tool gives more counts threefold too.
    */
   class LogRules {
     /** Every tree and palm gives three times its wood. */
@@ -1751,19 +1750,16 @@
       return MathUtils.clamp(Math.max(byWood, byHeight), FORESTRY.logs.pieces[0], FORESTRY.logs.pieces[1]);
     }
     /** Wood one cut gives: the trunk's total spread over its
-        segments (never zero), plus the saw bonus. leftBefore is the
-        segment count before this cut. */
-    static yieldFor(totalWood, totalSegments, leftBefore, tool) {
+        segments (never zero), plus what the tool gets more out of it. leftBefore
+        is the segment count before this cut. */
+    static yieldFor(totalWood, totalSegments, leftBefore, /** @type {number} */ more) {
       var segs = Math.max(1, Math.floor(totalSegments) || 1);
       var total = Math.max(segs, Math.floor(totalWood) || 0);
       var base = Math.floor(total / segs);
       var index = segs - Math.max(1, Math.floor(leftBefore) || 1);
       var gained = base + (index < total % segs ? 1 : 0);
-      return LogRules.YIELD_FACTOR * (gained + LogRules.cutting(tool).more);
+      return LogRules.YIELD_FACTOR * (gained + more);
     }
-    /** Anything but a saw cuts like the axe. */
-    static cutting(tool) { return FORESTRY.logs.tools[tool] || FORESTRY.logs.tools.axe; }
-    static staminaFor(tool) { return LogRules.cutting(tool).stamina; }
     /** Clean a stored segment count; null when absent (old save). */
     static normalizeLeft(value, total) {
       if (value == null || !isFinite(Number(value))) return null;
@@ -2083,7 +2079,7 @@
   /**
    * Ancient giant trees (the ~55 m deciduous / ~65 m pine class and
    * the landmark giants) are far too thick for axe, saw or machete:
-   * only the bandsaw fells them, slowly. Normal trees are unaffected.
+   * only a tool that says so fells them, slowly (Fells in tool.js).
    */
   class GiantTreeRules {
     static isGiant(tree) {
@@ -2091,11 +2087,7 @@
       return !!tree.giant || tree.ageClass === "ancient" ||
         (tree.ageFactor || 0) > FORESTRY.giant.size || (tree.height || 0) >= FORESTRY.giant.height;
     }
-    static canFell(tool, tree) {
-      return !GiantTreeRules.isGiant(tree) || tool === "bandsaw";
-    }
   }
-  GiantTreeRules.BANDSAW_DAMAGE = FORESTRY.giant.blows;
 
   class GameState {
     static create(spawn, groundY) {

@@ -64,9 +64,9 @@
       cast: function () { angling.startCast(); },
       reel: function () { angling.reelIn(); },
       diveSearch: function () { angling.diveSearch(); },
-      shoot: function (_act, source) { hunting.startBowDraw(source || "key"); },
+      shoot: function (_act, source) { hunting.startBowDraw(source); },
       retrieveArrow: function (act) { hunting.retrieveArrow(act.arrow); },
-      throwSpear: function (_act, source) { hunting.throwSpear(source || "key"); },
+      throwSpear: function (_act, source) { hunting.startBowDraw(source); },
       thrustSpear: function (act) { hunting.thrustSpear(act.animal); },
       retrieveSpear: function () { hunting.retrieveSpear(); },
       butcher: function (act) { hunting.butcher(act.animal); },
@@ -78,7 +78,7 @@
       prune: function (act) { mining.pruneBranches(act.tree); },
       cutBark: function (act) { treeWork.cutBark(act.tree); },
       giantInfo: function (act) { treeWork.giantReject(act.tree); },
-      cutReed: function (act) { gathering.cutReedWith(act.clump, S.tools.equipped); },
+      cutReed: function (act) { fields.cutReed(act.clump); },
       cutGrass: function (act) { fields.cutTallGrass(act.spot); },
       till: function (act) { fields.tillField(act.spot); },
       sow: function (act) { fields.sowField(act.spot); },
@@ -98,30 +98,17 @@
       sleep: function (act) { sleeping.openSleepMenu(act.spot); },
       stand: function () { game.resting.standUp(); },
       climb: function (act) { game.climbing.startClimb(act.spot); },
-      equipAxe: function () { equipTool("axe", true); },
-      equipHammer: function () { equipTool("hammer", true); },
-      equipKnife: function () { equipTool("knife", true); },
-      equipNet: function () { equipTool("net", true); },
-      equipSaw: function () { equipTool("saw", true); },
-      equipScythe: function () { equipTool("scythe", true); },
-      craftAxe: function () { work.toggleBuild(true); },
-      craftKnife: function () { buildMenu.openBuildTab("tools"); },
+      equip: function (/** @type {any} */ act) { equipTool(act.tool, true); },
+      craft: function () { buildMenu.openBuildTab("tools"); },
       workshop: function (act) { act.workshop.use(); },
       choose: function () { menus.openActionMenu(); },
       info: function (act) { toast(act.info); }
     };
 
-    /** Tool in hand: the kind of action it does with nothing in front, or null. */
-    var TOOL_USES = {
-      shovel: function () { return pits.shovelMode ? "trench" : "dig"; },
-      rod: function () { return "cast"; },
-      bow: function () { return "shoot"; },
-      spear: function () { return hunting.thrownSpear ? null : "throwSpear"; },
-      trowel: function () { return "trowelDig"; }
-    };
     /** What E means with nothing in front: use the tool, cut the grass, or null. */
     function openGround() {
-      var tool = S.tools.equipped, kind = TOOL_USES[tool] && S.tools[tool] ? TOOL_USES[tool]() : null;
+      var tool = S.tools[S.tools.equipped] && InselAdventure.Tools.tool(S.tools.equipped), /** @type {string | null} */ kind = null;
+      if (tool) tool.abilities.some(function (/** @type {any} */ skill) { kind = skill.use(game); return !!kind; });
       if (kind) return { kind: kind };
       var grass = fields.tallGrassAhead();
       return grass ? { kind: "cutGrass", spot: grass } : null;
@@ -182,7 +169,7 @@
     }
 
     return {
-      ACTIONS, TOOL_USES, interact, collect, isCollect, COLLECT_KINDS
+      ACTIONS, interact, collect, isCollect, COLLECT_KINDS
     };
   }
 

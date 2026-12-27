@@ -12,7 +12,7 @@
     static model = "hut";
     static saveAs = "huts";
     static abilities = [
-      new BuildPlan({ old: true, cost: { wood: 10, stone: 4 }, buildTime: 14, hammer: true }),
+      new BuildPlan({ old: true, cost: { wood: 10, stone: 4 }, buildTime: 14, tools: ["hammer"] }),
       new Placement({ radius: 5.6, clear: 8.6, room: 5.332, grass: 0.35, pit: 0, base: 5.332, area: [4.3, 3.7] }),
       new House({
         width: 8.6, depth: 7.4, wall: 3.6, door: 2.0, roof: 2.2, floor: 0.24, above: 0.12, ramp: 1.7,

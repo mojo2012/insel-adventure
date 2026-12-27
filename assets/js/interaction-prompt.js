@@ -24,6 +24,8 @@
     var $ = function (id) { return document.getElementById(id); };
     var { CatchesFish, Container, House, Workshop } = InselAdventure.Abilities;
 
+    var Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsLogs, CutsReed, Digs, DigsLittle, Fells, Mines, Prunes, Shoots, TakesBark, Throws } = InselAdventure.ToolAbilities;
+
     /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
       if (el.__html === html) return;
@@ -96,13 +98,8 @@
     function busyPrompt() {
       var act = null;
       if (bowAim.draw.drawing) {
-        var spear = bowAim.kind === "spear";
-        act = { kind: spear ? "throwSpear" : "shoot",
-          label: spear ? phrase("prompt.throw") : phrase("prompt.shoot"),
-          prompt: spear
-            ? phrase("prompt.whiteDotsShowFlight")
-            : phrase("prompt.whiteDotsShowFlightPath", { arrows: S.inv.arrow || 0 }),
-          x: S.px, z: S.pz, markerScale: 1 };
+        act = { kind: bowAim.weapon.action, label: bowAim.weapon.says("loose"),
+          prompt: bowAim.weapon.says("flight", { arrows: S.inv.arrow || 0 }), x: S.px, z: S.pz, markerScale: 1 };
       } else if (game.openCabinet) {
         act = { kind: "cabinet", cabinet: game.openCabinet, label: phrase("prompt.close"),
           prompt: game.openCabinet.get(Container).says("isOpen"),
@@ -187,38 +184,26 @@
     /** Traps, rocks, arrows, beds and pieces of the base. */
     function workPrompt(here) {
       var { heading } = here;
-      var act = null, pickaxe = S.tools.pickaxe && S.tools.equipped === "pickaxe";
+      var act = null, breaks = Tools.held(S, Breaks);
       var trap = CatchesFish.near(game.entities);
       if (trap) {
         var catches = trap.get(CatchesFish), full = catches.total > 0;
         act = { kind: "fishTrap", trap: trap, trapTotal: catches.total, label: catches.says(full ? "empty" : "label"), prompt: catches.prompt(), x: trap.x, z: trap.z, markerScale: 1.0 };
-      } else if ((pickaxe || S.tools.hammer && S.tools.equipped === "hammer") &&
-          S.nearNode && S.nearNode.type === "stone" &&
+      } else if (breaks && S.nearNode && S.nearNode.type === "stone" &&
           (!S.nearBoulder || InselAdventure.ActionSector.score(S.px, S.pz, heading, S.nearNode.x, S.nearNode.z, 0) <=
             InselAdventure.ActionSector.score(S.px, S.pz, heading, S.nearBoulder.x, S.nearBoulder.z, S.nearBoulder.s * 0.92))) {
-        act = { kind: "smashStonePile", node: S.nearNode, label: phrase("prompt.smashStonePile"),
-          prompt: pickaxe ? phrase("prompt.smashPileStonesPickaxe") : phrase("prompt.smashPileStonesHammer"),
+        act = { kind: "smashStonePile", node: S.nearNode, label: phrase("prompt.smashStonePile"), prompt: breaks.says("breakPile"),
           x: S.nearNode.x, z: S.nearNode.z, markerScale: 0.72 };
       } else if (S.nearBoulder) {
-        var bd = S.nearBoulder;
-        if (pickaxe || S.tools.hammer && S.tools.equipped === "hammer") {
-          act = { kind: "smash", boulder: bd, label: phrase("prompt.smash"),
-            prompt: pickaxe ? phrase("prompt.smashRockPickaxeBlows", { blows: bd.hitsLeft }) : phrase("prompt.smashRockHammerBlows", { blows: bd.hitsLeft }),
-            x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
-        } else if (S.tools.hammer && !S.swimming) {
-          act = { kind: "equipHammer", boulder: bd, label: phrase("prompt.equipHammer"),
-            prompt: phrase("prompt.equipHammerThenSmash"),
-            x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
-        } else {
-          act = { kind: "info", boulder: bd, label: phrase("prompt.rock"),
-            prompt: phrase("prompt.equipHammerThenSmash"),
-            info: phrase("prompt.equipHammerKey3"),
-            x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 };
-        }
+        var bd = S.nearBoulder, breaker = Tools.needed(S, Breaks);
+        act = Object.assign({ boulder: bd, x: bd.x, z: bd.z, markerScale: 1.1 + bd.s * 0.75 },
+          breaks ? { kind: "smash", label: phrase("prompt.smash"), prompt: breaks.says("breakRock", { blows: bd.hitsLeft }) }
+          : Tools.choose(S, Breaks) && !S.swimming ? { kind: "equip", tool: breaker.tool, aside: true, label: breaker.says("take"), prompt: breaker.says("breakTake") }
+          : { kind: "info", label: phrase("prompt.rock"), prompt: breaker.says("breakTake"), info: phrase("prompt.equipHammerKey3") });
       } else if (game.thrownSpear && game.thrownSpear.stuck &&
           Math.hypot(game.thrownSpear.x - S.px, game.thrownSpear.z - S.pz) < 3.2) {
-        act = { kind: "retrieveSpear", label: phrase("prompt.pickUpSpear"),
-          prompt: phrase("prompt.pickUpSpearAgain"),
+        var thrown = Tools.skill(game.thrownSpear.kind, Throws);
+        act = { kind: "retrieveSpear", label: thrown.says("pickUp"), prompt: thrown.says("pickUpPrompt"),
           x: game.thrownSpear.x, z: game.thrownSpear.z, markerScale: 0.8 };
       } else if (stuckArrowNear() && !S.swimming && !game.climbing.climb) {
         var stuckArrow = stuckArrowNear();
@@ -230,7 +215,7 @@
         var spotHere = InselAdventure.MiningRules.spotNear(game.mineSpots, face.x, face.y, face.z);
         var tiredHere = spotHere && InselAdventure.MiningRules.exhausted(spotHere, absHours());
         act = { kind: "mine", face: face, label: face.fall ? phrase("prompt.clearRubble") : face.ore ? phrase("prompt.mineVein") : phrase("prompt.mineRock"),
-          prompt: face.fall ? phrase("prompt.clearRubblePickaxeLeft", { left: face.left })
+          prompt: face.fall ? Tools.held(S, Mines).says("clearFall", { left: face.left })
             : face.ore ? (tiredHere ? phrase("prompt.breakLabelOutVein", { label: ITEMS[face.ore].label }) : phrase("prompt.breakLabelOutVein2", { label: ITEMS[face.ore].label }))
             : tiredHere
             ? phrase("prompt.mineRockSpotExhausted")
@@ -293,7 +278,7 @@
     /** The rod, and what lies about to be picked up or cut. */
     function pickupPrompt(here) {
       var { windfall, seaPickup, foragePickup } = here;
-      var act = null;
+      var act = null, reeds = Tools.held(S, CutsReed);
       if (fishing.phase === "bite") {
         act = { kind: "reel", label: phrase("prompt.reelNow"),
           prompt: phrase("prompt.biteQuickReel"),
@@ -320,29 +305,18 @@
         act = { kind: "foragePickup", pickup: foragePickup, label: phrase("prompt.pick"),
           prompt: InselAdventure.ForageRules.isPoisonous(foragePickup.type) ? phrase("prompt.pickForageLabelPoisonous", { forageLabel }) : phrase("prompt.pickForageLabel", { forageLabel }),
           x: foragePickup.x, z: foragePickup.z, markerScale: 0.55 };
-      } else if (S.nearReed && ((S.tools.knife && S.tools.equipped === "knife") ||
-          (S.tools.sickle && S.tools.equipped === "sickle"))) {
-        act = { kind: "cutReed", clump: S.nearReed, label: phrase("prompt.cutReeds"),
-          prompt: S.tools.equipped === "sickle"
-            ? phrase("prompt.cutReedsSickleYields")
-            : phrase("prompt.cutReeds2"),
+      } else if (S.nearReed && reeds) {
+        act = { kind: "cutReed", clump: S.nearReed, label: phrase("prompt.cutReeds"), prompt: reeds.says("reedPrompt"),
           x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 };
       } else if (S.diving) {
         act = { kind: "diveSearch", label: phrase("prompt.searchBottom"),
           prompt: phrase("prompt.searchBottomShellsStarfish"),
           x: S.px, z: S.pz, markerScale: 1.1 };
       } else if (windfall && (!S.nearTree || windfall.reach < Math.hypot(S.nearTree.x - S.px, S.nearTree.z - S.pz) - 0.6)) {
-        var withSaw = S.tools.saw && S.tools.equipped === "saw";
-        var withAxe = S.tools.axe && S.tools.equipped === "axe";
-        var canCut = withSaw || withAxe;
-        act = { kind: canCut ? "cutUp" : "equipSaw", windfall: windfall, tree: windfall.tree,
-          label: canCut ? (withSaw ? phrase("prompt.saw") : phrase("prompt.cutUp")) : phrase("prompt.equipSaw"),
-          x: windfall.x, z: windfall.z, markerScale: 0.9,
-          prompt: canCut
-            ? withSaw
-              ? phrase("prompt.sawUpLabelLeft", { label: windfall.label, left: windfall.left })
-              : phrase("prompt.chopUpLabelLeft", { label: windfall.label, left: windfall.left })
-            : phrase("prompt.equipSawAxeThen") };
+        var cuts = Tools.held(S, CutsLogs), cutter = cuts || Tools.needed(S, CutsLogs);
+        act = Object.assign({ windfall: windfall, tree: windfall.tree, x: windfall.x, z: windfall.z, markerScale: 0.9 },
+          cuts ? { kind: "cutUp", label: cuts.says("cut"), prompt: cuts.says("cutPrompt", { label: windfall.label, left: windfall.left }) }
+          : { kind: "equip", tool: cutter.tool, label: cutter.says("take"), prompt: cutter.says("cutTake") });
       } else return undefined;
       return act;
     }
@@ -379,20 +353,21 @@
           x: S.nearNode.x, z: S.nearNode.z,
           markerScale: S.nearNode.type === "berry" ? 1.25 : 0.72 };
       } else if (S.nearTree) {
-        /* The hand decides: the axe fells, the empty hand climbs, with any other
-           tool one has to choose. */
-        var t = S.nearTree, trunk = game.climbing.treeClimbSpot(t);
-        if (S.tools.machete && S.tools.equipped === "machete") {
+        /* The hand decides: what fells trees fells, the empty hand climbs, with any
+           other tool one has to choose. */
+        var t = S.nearTree, trunk = game.climbing.treeClimbSpot(t), prunes = Tools.held(S, Prunes), fells = Tools.held(S, Fells);
+        var feller = Tools.choose(S, Fells, function (/** @type {any} */ skill) { return skill.can(t); });
+        if (prunes) {
           var pruneN = pruneLeft(t);
           act = pruneN >= 1
             ? { kind: "prune", tree: t, label: phrase("prompt.cutOffBranches"),
-                prompt: phrase("prompt.labelCutOffBranches", { label: t.label, pruneN }),
+                prompt: prunes.says("prunePrompt", { label: t.label, pruneN }),
                 x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 }
             : { kind: "info", tree: t, label: t.label,
                 prompt: phrase("prompt.labelHasBeenPruned", { label: t.label }),
                 info: phrase("prompt.treeHasBeenPruned"),
                 x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-        } else if (isBirch(t) && S.tools.knife && S.tools.equipped === "knife") {
+        } else if (isBirch(t) && Tools.held(S, TakesBark)) {
           var strips = barkStripsLeft(t);
           act = strips >= 1
             ? { kind: "cutBark", tree: t, label: phrase("prompt.cutBark"),
@@ -402,18 +377,12 @@
                 prompt: phrase("prompt.labelHasBeenStripped", { label: t.label }),
                 info: phrase("prompt.birchHasBeenStripped"),
                 x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-        } else if (isGiantTree(t) && S.tools.bandsaw && S.tools.equipped === "bandsaw") {
-          act = { kind: "chop", tree: t, label: phrase("prompt.cutDownBandSaw"),
-            prompt: phrase("prompt.labelCutDownBand", { label: t.label, blows: Math.max(1, Math.ceil(t.hp / InselAdventure.GiantTreeRules.BANDSAW_DAMAGE)) }),
+        } else if (fells && fells.can(t)) {
+          act = { kind: "chop", tree: t, label: fells.says("fell"), prompt: fells.says("fellPrompt", { label: t.label, blows: fells.left(t) }),
             x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-        } else if (isGiantTree(t) &&
-            ["axe", "saw", "machete"].indexOf(S.tools.equipped) >= 0) {
+        } else if (isGiantTree(t) && (fells || Tools.held(S, CutsLogs))) {
           act = { kind: "giantInfo", tree: t, label: t.label,
             prompt: phrase("prompt.labelAncientGiantFar", { label: t.label, tool: TOOLS[S.tools.equipped].label }),
-            x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-        } else if (S.tools.axe && S.tools.equipped === "axe") {
-          act = { kind: "chop", tree: t, label: phrase("prompt.cutDown"),
-            prompt: phrase("prompt.labelCutDownBlows", { label: t.label, blows: t.hp }),
             x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
         } else if (trunk && S.tools.equipped === "hand") {
           act = { kind: "climb", spot: trunk, label: game.climbing.climbTitle(t), prompt: trunk.surface.gear ? phrase("prompt.labelClimbTitle", { label: t.label, climbTitle: game.climbing.climbTitle(t) }) : phrase("prompt.climbLabel", { label: t.label }),
@@ -421,12 +390,11 @@
         } else if (trunk) {
           act = { kind: "choose", label: phrase("prompt.chooseAction"), prompt: phrase("prompt.labelChooseAction", { label: t.label }),
             x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
-        } else if (S.tools.axe && !S.swimming) {
-          act = { kind: "equipAxe", tree: t, label: phrase("prompt.equipAxe"),
-            prompt: phrase("prompt.equipAxeThenCut", { label: t.label }),
+        } else if (feller && !S.swimming) {
+          act = { kind: "equip", tool: feller.tool, aside: true, tree: t, label: feller.says("take"), prompt: feller.says("fellTake", { label: t.label }),
             x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
         } else {
-          act = { kind: "craftAxe", tree: t, label: phrase("prompt.makeAxe"),
+          act = { kind: "craft", tree: t, aside: true, label: phrase("prompt.makeAxe"),
             prompt: phrase("prompt.treeNeedAxeKey"),
             x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
         }
@@ -501,32 +469,26 @@
     /** Nothing here: what the tool in hand could do. */
     function toolPrompt() {
       var act = null;
-      if (S.tools.bow && S.tools.equipped === "bow" && !S.swimming) {
-        act = { kind: "shoot", label: phrase("prompt.aim"),
-          prompt: phrase("prompt.holdDrawBowCamera", { arrows: S.inv.arrow || 0 }),
+      var shoots = Tools.held(S, Shoots), throws = Tools.held(S, Throws), little = Tools.held(S, DigsLittle), digs = Tools.held(S, Digs);
+      if (shoots && !S.swimming) {
+        act = { kind: "shoot", label: shoots.says("aim"), prompt: shoots.says("holdPrompt", { arrows: S.inv[shoots.missile] || 0 }),
           x: S.px, z: S.pz, markerScale: 1 };
-      } else if (S.tools.spear && S.tools.equipped === "spear" && !S.swimming && !game.thrownSpear) {
-        var prey = nearestAnimal(InselAdventure.GameData.hunting.weapons.spear.thrust.reach, true);
+      } else if (throws && !S.swimming && !game.thrownSpear) {
+        var prey = nearestAnimal(throws.settings.thrust.reach, true);
+        var target = !prey && InselAdventure.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), throws.settings.sees, gameAround());
         act = prey
-          ? { kind: "thrustSpear", animal: prey, label: phrase("prompt.thrust"),
-              prompt: phrase("prompt.thrustSpear"),
+          ? { kind: "thrustSpear", animal: prey, label: throws.says("thrust"), prompt: throws.says("thrustPrompt"),
               x: (prey.brain || prey).x, z: (prey.brain || prey).z, markerScale: 0.9 }
-          : (function () {
-              var target = InselAdventure.Hunt.pick({ x: S.px, y: S.py, z: S.pz }, controlHeading(), "spear", gameAround());
-              return target
-                ? { kind: "throwSpear", label: phrase("prompt.throwSpear"),
-                    prompt: phrase("prompt.holdThrowSpearAnimal", { animal: GAME_NAMES[target.kind], meters: Math.round(Math.hypot(target.x - S.px, target.z - S.pz)) }),
-                    x: target.x, z: target.z, markerScale: 1.1 }
-                : { kind: "throwSpear", label: phrase("prompt.throwSpear"),
-                    prompt: phrase("prompt.holdThrowSpearPick"),
-                    x: S.px, z: S.pz, markerScale: 1 };
-            })();
-      } else if (S.tools.trowel && S.tools.equipped === "trowel" && !S.swimming) {
+          : target
+          ? { kind: "throwSpear", label: throws.says("aim"),
+              prompt: throws.says("holdAt", { animal: GAME_NAMES[target.kind], meters: Math.round(Math.hypot(target.x - S.px, target.z - S.pz)) }),
+              x: target.x, z: target.z, markerScale: 1.1 }
+          : { kind: "throwSpear", label: throws.says("aim"), prompt: throws.says("holdPrompt"), x: S.px, z: S.pz, markerScale: 1 };
+      } else if (little && !S.swimming) {
         var small = digSpot("trowel");
-        act = { kind: "trowelDig", label: phrase("prompt.digLittle"),
-          prompt: phrase("prompt.digLittleTrowelLook"),
+        act = { kind: "trowelDig", label: phrase("prompt.digLittle"), prompt: little.says("digPrompt"),
           x: small.x, z: small.z, markerScale: 0.45 };
-      } else if (S.tools.shovel && S.tools.equipped === "shovel") {
+      } else if (digs) {
         var spot = digSpot();
         var digReason = digBlockReason(spot);
         act = digReason
@@ -579,15 +541,15 @@
       });
       if (S.nearReed && (!act || act.kind === "fill" || act.kind === "drink")) {
         /* Reeds stand where one drinks: mention them, but leave the water first. */
-        var reedHint = S.tools.knife ? phrase("prompt.takeKnifeCutReeds") : phrase("prompt.reedsCutThemNeed");
+        var blade = Tools.choose(S, CutsReed), reedHint = blade ? blade.says("reedTake") : phrase("prompt.reedsCutThemNeed");
         if (act) act.prompt += " · " + reedHint;
-        else act = { kind: S.tools.knife ? "equipKnife" : "craftKnife", label: S.tools.knife ? phrase("prompt.takeKnife") : phrase("prompt.makeKnife"), prompt: reedHint,
-          x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 };
+        else act = Object.assign({ prompt: reedHint, x: S.nearReed.x, z: S.nearReed.z, markerScale: 0.9 },
+          blade ? { kind: "equip", tool: blade.tool, label: blade.says("take") } : { kind: "craft", label: phrase("prompt.makeKnife") });
       }
       /* Whoever mows a path is not stopped by every tree beside it; G still offers the rest. */
-      var grassSpot = !act || ["choose", "climb", "equipAxe", "equipHammer", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
+      var grassSpot = !act || act.aside || ["choose", "climb", "info"].indexOf(act.kind) >= 0 ? tallGrassAhead() : null;
       if (grassSpot) act = { kind: "cutGrass", spot: grassSpot, label: phrase("prompt.cutGrass"),
-        prompt: S.tools.equipped === "sickle" ? phrase("prompt.cutTallGrassSickle") : S.tools.equipped === "machete" ? phrase("prompt.cutTallGrassMachete") : S.tools.equipped === "scythe" ? phrase("prompt.cutTallGrassScythe") : phrase("prompt.cutTallGrassKnife"),
+        prompt: Tools.held(S, CutsGrass).says("grassPrompt"),
         x: grassSpot.x, z: grassSpot.z, markerScale: grassSpot.r };
       act = huntAction() || fieldAction(act) || act;
       act = trenchAction(act) || act;
@@ -649,7 +611,7 @@
             ? waterLevelAt(act.x, act.z) + 0.07 : null;
       } else {
         prompt.classList.remove("show");
-        setHtml(actBtn, (S.tools.equipped === "shovel" && S.tools.shovel ? phrase("prompt.dig") : phrase("prompt.action")) + " <small>" + interactKey + "</small>");
+        setHtml(actBtn, (Tools.held(S, Digs) ? phrase("prompt.dig") : phrase("prompt.action")) + " <small>" + interactKey + "</small>");
         actBtn.classList.remove("ready");
         if (collectBtn) {
           setHtml(collectBtn, phrase("prompt.gather") + " <small>" + collectKey + "</small>");

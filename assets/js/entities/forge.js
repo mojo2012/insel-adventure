@@ -13,7 +13,7 @@
     static saveAs = "forges";
     static foot = { reach: 2.1, deeper: 0 };
     static abilities = [
-      new BuildPlan({ page: "supplies", cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, hammer: true }),
+      new BuildPlan({ page: "supplies", cost: { stone: 8, wood: 6, clay: 4 }, buildTime: 16, tools: ["hammer"] }),
       new Placement({ distance: 5.8, radius: 2.4, clear: 4.2, room: 2.4, grass: 2, pit: 1.9, base: 1.6 }),
       new Solid({ shape: "round", radius: 1.9 }),
       new Workshop({ makes: ["ironBar", "copperBar", "metalParts", "pan"], reach: 5.2, mark: 2.2 }),

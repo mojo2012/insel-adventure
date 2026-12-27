@@ -92,7 +92,7 @@
         }),
         pruneCuts: game.pruneCuts,
         thrownSpear: game.thrownSpear && game.thrownSpear.stuck
-          ? { x: r2(game.thrownSpear.x), y: r2(game.thrownSpear.y), z: r2(game.thrownSpear.z) } : null,
+          ? { kind: game.thrownSpear.kind, x: r2(game.thrownSpear.x), y: r2(game.thrownSpear.y), z: r2(game.thrownSpear.z) } : null,
         hour: r3(S.hour), day: S.day, playTime: Math.round(S.playTime),
         cam: r1(game.camDist),
         inv: InselAdventure.SeaLifeRules.migrateInventory(S.inv).inv,
@@ -317,10 +317,11 @@
       game.projectiles.forEach(function (pr) { scene.remove(pr.mesh); });
       game.projectiles = [];
       if (sameWorld && d.thrownSpear && isFinite(d.thrownSpear.x)) {
+        var { Throws } = InselAdventure.ToolAbilities, thrown = (InselAdventure.Tools.skill(d.thrownSpear.kind, Throws) || InselAdventure.Tools.able(Throws)[0]).tool;
         game.thrownSpear = {
-          kind: "spear", x: d.thrownSpear.x, y: d.thrownSpear.y,
+          kind: thrown, x: d.thrownSpear.x, y: d.thrownSpear.y,
           z: d.thrownSpear.z, vx: 0, vy: 0, vz: 1,
-          mesh: projectileMesh("spear"), life: 0, stuck: true
+          mesh: projectileMesh(thrown), life: 0, stuck: true
         };
         game.thrownSpear.mesh.position.set(game.thrownSpear.x, game.thrownSpear.y, game.thrownSpear.z);
         game.projectiles.push(game.thrownSpear);

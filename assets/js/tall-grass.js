@@ -6,8 +6,7 @@
  * are drawn by GroundCover.Grass.
  *
  * A tool cuts with cut(x, z, radius, now) and gets the square metres back.
- * TallGrass.TOOLS lists the tools that can do it; a new blade only needs a
- * line there.
+ * Which tools can do it, and how wide, say their ability CutsGrass (tool.js).
  */
 (function (global) {
   "use strict";
@@ -88,13 +87,6 @@
   TallGrass.REGROW_HOURS = 96;
   /** Cuts that are remembered; the oldest go first. */
   TallGrass.MOST = 1500;
-  /** Tools that cut grass: radius of one stroke in metres and the strength it takes. */
-  TallGrass.TOOLS = {
-    knife: { radius: 0.8, stamina: 2 },
-    sickle: { radius: 1.7, stamina: 1 },
-    machete: { radius: 1.4, stamina: 1.5 },
-    scythe: { radius: 1.9, stamina: 1.5 }
-  };
 
   InselAdventure.TallGrass = TallGrass;
   if (typeof module !== "undefined" && module.exports) module.exports = { TallGrass: TallGrass };

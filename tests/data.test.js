@@ -117,7 +117,12 @@ test("every animal is known, has a file, a place to live and sizes that fit", ()
 test("game lives on the island, and every weapon and its missile are things of the game", () => {
   const { Catalogs } = globalThis.InselAdventure, up = (range) => range[0] < range[1];
   for (const [kind, game] of Object.entries(hunting.game)) assert.ok((animals.land[kind] || kind === "macaw") && game.life > 0 && game.meat > 0, kind);
-  for (const [name, weapon] of Object.entries(hunting.weapons)) assert.ok(Catalogs.tools[name] && up(weapon.speed) && weapon.damage > 0 && weapon.unaware >= 1 && weapon.range > 0, name);
+  const { Tools, ToolAbilities: { Weapon } } = /** @type {any} */ (globalThis).InselAdventure, weapons = Tools.able(Weapon);
+  assert.ok(weapons.length > 1);
+  for (const weapon of weapons) {
+    assert.ok(up(weapon.settings.speed) && file("models/tools/" + weapon.missile + ".glb"), weapon.tool);
+    assert.ok(weapon.missile === weapon.tool || Catalogs.items[weapon.missile], "what flies is the weapon itself or an item");
+  }
   assert.ok(hunting.draw.tap < 1 && hunting.draw.click < hunting.draw.full);
   const { rod, worms, trap, dive } = fishing;
   for (const range of [rod.cast.away, ...Object.values(rod.wait), worms.height, worms.moist, worms.chance, trap.depth]) assert.ok(up(range), String(range));
@@ -127,10 +132,9 @@ test("game lives on the island, and every weapon and its missile are things of t
 });
 
 test("trees grow from the youngest age to the oldest, and what is planted has a name in the catalogue", () => {
-  const { Catalogs, PitRules } = globalThis.InselAdventure, { ages, logs, planted } = forestry;
+  const { Catalogs, PitRules } = globalThis.InselAdventure, { ages, planted } = forestry;
   ages.forEach((age, i) => assert.ok(age.size[0] < age.size[1] && (!i || age.upTo > ages[i - 1].upTo && age.size[0] >= ages[i - 1].size[1]), age.age));
   for (const line of [forestry.trunk, forestry.crown]) line.slice(1).forEach((point, i) => assert.ok(point[0] > line[i][0] && point[1] > line[i][1]));
-  for (const tool of Object.keys(logs.tools)) assert.ok(Catalogs.tools[tool], tool);
   for (const [type, fruit] of Object.entries(planted)) {
     assert.ok(Catalogs.items[type] && fruit.sproutDays < fruit.matureDays && fruit.harvest > 0 && fruit.regrowHours > 0, type);
     for (const name of ["plantLabel", "treeLabel", "ownLabel"]) assert.doesNotMatch(PitRules.fruitInfo(type)[name], /^core\./, type);

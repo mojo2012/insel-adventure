@@ -15,10 +15,13 @@
       beginAction, absHours, chipBurst, felling, showReeds, regrowTallGrass, models
     } = game;
 
-    /** Cut one strip of bark from a living birch with the knife. */
+    var Tools = InselAdventure.Tools, { Fells, TakesBark } = InselAdventure.ToolAbilities;
+
+    /** Cut one strip of bark from a living birch. */
     function cutBark(tree) {
       if (!tree || tree.felled || !isBirch(tree)) return;
-      if (!S.tools.knife) {
+      var peels = Tools.choose(S, TakesBark);
+      if (!peels) {
         toast(phrase("treeWork.needKnifeBirchBark"));
         sfx.denied();
         return;
@@ -33,7 +36,7 @@
         sfx.denied();
         return;
       }
-      if (S.tools.equipped !== "knife") equipTool("knife", false);
+      if (S.tools.equipped !== peels.tool) equipTool(peels.tool, false);
       beginAction("cut", { x: tree.x, z: tree.z, r: felling.trunkRadiusOf(tree) }, function () {
         var key = felling.felledKey(tree);
         var state = felling.barkCuts[key] || (felling.barkCuts[key] = {
@@ -43,7 +46,7 @@
         var result = InselAdventure.BirchRules.cutBark({
           birch: isBirch(tree), felled: tree.felled,
           ageFactor: tree.ageFactor || 1, cuts: state.cuts
-        }, { knife: S.tools.knife, stamina: S.stamina, now: absHours() });
+        }, { knife: !!Tools.choose(S, TakesBark), stamina: S.stamina, now: absHours() });
         if (!result.ok) return;
         tire(result.stamina);
         S.inv.birchBark = (S.inv.birchBark || 0) + result.bark;
@@ -86,23 +89,21 @@
       }
     }
     function chopTree(tree) {
-      if (tree && !tree.felled && !InselAdventure.GiantTreeRules.canFell(S.tools.equipped, tree)) { giantReject(tree); return; }
-      if (tree && !tree.felled && S.tools.equipped === "bandsaw") {
-        bandsawTree(tree);
-        return;
-      }
       if (!tree || tree.felled) return;
-      if (tree.streamed) { chopStreamedTree(tree); return; }
-      if (S.stamina < 4) {
+      var fells = Tools.held(S, Fells);
+      if (!fells || !fells.can(tree)) { if (isGiantTree(tree)) giantReject(tree); return; }
+      if (isGiantTree(tree)) { fellGiant(tree, fells); return; }
+      if (tree.streamed) { chopStreamedTree(tree, fells); return; }
+      if (S.stamina < fells.settings.needs) {
         toast(phrase("treeWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
-      beginAction("chop", chopSpot(tree, tree.collider ? tree.collider.r : 0.3), function () {
+      beginAction(fells.settings.move, chopSpot(tree, tree.collider ? tree.collider.r : 0.3), function () {
         if (tree.felled) return;
-        tire(2.2);
+        tire(fells.settings.stamina);
         sfx.chop();
-        tree.hp--;
+        tree.hp -= fells.settings.blows;
         tree.shake = 1;
         game.motion.shakingTrees.add(tree);
         chipBurst(game.playerAction.hitX, S.py + 1.08, game.playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);
@@ -112,9 +113,9 @@
     }
     /** Target of an axe blow at a trunk of radius r. */
     function chopSpot(tree, r) { return { x: tree.x, z: tree.z, r: clamp(r, 0.08, 3.2) }; }
-    function bandsawTree(tree) {
-      if (!S.tools.bandsaw) { giantReject(tree); return; }
-      if (S.stamina < 8) {
+    /** An ancient giant is sawn through, pass by pass. */
+    function fellGiant(/** @type {any} */ tree, /** @type {any} */ fells) {
+      if (S.stamina < fells.settings.needs) {
         toast(phrase("treeWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
@@ -122,16 +123,16 @@
       var spot = chopSpot(tree, tree.streamed
         ? forestStreamer.trunkRadius(tree)
         : (tree.collider ? tree.collider.r : 0.3));
-      beginAction("bandsaw", spot, function () {
+      beginAction(fells.settings.move, spot, function () {
         if (tree.felled) return;
-        tire(4.5);
+        tire(fells.settings.stamina);
         noiseBurst(0.5, 2600, 0.16);
         tone(180, 0.4, "sawtooth", 140, 0.05);
         var gy = groundH(tree.x, tree.z);
         chipBurst(game.playerAction.hitX, gy + 1.05, game.playerAction.hitZ, 0xd8b878, 22, 2.0, 1.6);
         refreshGiantNotch(tree);
         if (tree.streamed) {
-          tree.hp -= InselAdventure.GiantTreeRules.BANDSAW_DAMAGE - 1;
+          tree.hp -= fells.settings.blows - 1;
           if (forestStreamer.chop(tree, absHours())) {
             clearGiantNotch(tree);
             var dir = felling.fallDirection(tree);
@@ -145,11 +146,11 @@
             refreshHUD();
             game.saving.saveGame("action");
           } else {
-            toast(phrase("treeWork.bandSawEatsWay", { blows: Math.max(1, Math.ceil(tree.hp / InselAdventure.GiantTreeRules.BANDSAW_DAMAGE)) }));
+            toast(phrase("treeWork.bandSawEatsWay", { blows: fells.left(tree) }));
           }
           return;
         }
-        tree.hp -= InselAdventure.GiantTreeRules.BANDSAW_DAMAGE;
+        tree.hp -= fells.settings.blows;
         tree.shake = 1;
         game.motion.shakingTrees.add(tree);
         if (tree.hp <= 0) {
@@ -159,19 +160,20 @@
           recordDiscovery("milestone", "giant", phrase("logbook.milestones.giant"));
         } else {
           refreshGiantNotch(tree);
-          toast(phrase("treeWork.bandSawEatsWayThrough", { blows: Math.max(1, Math.ceil(tree.hp / InselAdventure.GiantTreeRules.BANDSAW_DAMAGE)) }));
+          toast(phrase("treeWork.bandSawEatsWayThrough", { blows: fells.left(tree) }));
         }
       });
     }
-    function chopStreamedTree(tree) {
-      if (S.stamina < 4) {
+    function chopStreamedTree(/** @type {any} */ tree, /** @type {any} */ fells) {
+      if (S.stamina < fells.settings.needs) {
         toast(phrase("treeWork.exhaustedTakeRestSit"));
         sfx.denied();
         return;
       }
-      beginAction("chop", chopSpot(tree, forestStreamer.trunkRadius(tree)), function () {
+      beginAction(fells.settings.move, chopSpot(tree, forestStreamer.trunkRadius(tree)), function () {
         if (tree.felled || forestStreamer.felled.has(tree.id)) return;
-        tire(2.2);
+        tire(fells.settings.stamina);
+        tree.hp -= fells.settings.blows - 1;
         sfx.chop();
         var gy = groundH(tree.x, tree.z);
         chipBurst(game.playerAction.hitX, S.py + 1.08, game.playerAction.hitZ, 0xb08a64, 12, 2.4, 2.2);

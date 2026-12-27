@@ -107,9 +107,10 @@
         sfx.denied();
         return;
       }
-      var missingTools = [];
-      if (b.hammer && !S.tools.hammer) missingTools.push(phrase("buildPlacing.hammerCost", { cost: costText(TOOLS.hammer.cost) }));
-      if (b.shovel && !S.tools.shovel) missingTools.push(phrase("buildPlacing.shovelCost", { cost: costText(TOOLS.shovel.cost) }));
+      var /** @type {string[]} */ missingTools = [];
+      (b.tools || []).forEach(function (/** @type {string} */ type) {
+        if (!S.tools[type]) missingTools.push(phrase("buildPlacing.toolCost", { tool: InselAdventure.inside(TOOLS[type].label), cost: costText(TOOLS[type].cost) }));
+      });
       if (missingTools.length) {
         toast(phrase("buildPlacing.oneStillNeedList", { one: b.one, list: InselAdventure.listed(missingTools) }));
         sfx.denied();
@@ -133,8 +134,9 @@
         b.clear);
       var rotToPlayer = spot.y != null ? spot.rot : Math.atan2(S.px - spot.x, S.pz - spot.z);
       crafting.startLargeBuild(key, spot, rotToPlayer);
-      if (b.hammer) {
-        equipTool("hammer", false);
+      var hammer = (b.tools || []).find(function (/** @type {string} */ type) { return InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Builds); });
+      if (hammer) {
+        equipTool(hammer, false);
         game.work.beginAction("build", { x: spot.x, z: spot.z, r: Math.max(0.9, BUILDINGS[key].radius * 0.82) });
         tire(4);
       }

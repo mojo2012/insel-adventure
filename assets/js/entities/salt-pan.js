@@ -13,7 +13,7 @@
     static saveAs = "saltPans";
     static foot = { reach: 1.8, deeper: 0 };
     static abilities = [
-      new BuildPlan({ page: "supplies", cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, hammer: true }),
+      new BuildPlan({ page: "supplies", cost: { stone: 6, clay: 4, wood: 2 }, buildTime: 12, tools: ["hammer"] }),
       new Placement({ distance: 5.2, radius: 2, clear: 3.8, room: 2, grass: 1.8, pit: 1.7, base: 1.6 }),
       new Solid({ shape: "round", radius: 1.6 }),
       new Workshop({ makes: ["salt"], also: ["saltedFish", "saltedMeat"], reach: 5, mark: 2 }),

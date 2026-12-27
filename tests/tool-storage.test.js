@@ -76,7 +76,7 @@ test("panel, belt and inventory know the stored tool", () => {
   assert.match(panel, /"Einlagern"/);
   assert.match(panel, /"Entnehmen"/);
   assert.match(panel, /carried \? "toolOnBelt" : "toolNotOnBelt"/);
-  assert.match(panel, /type === "spear" && game\.thrownSpear/,
+  assert.match(panel, /game\.thrownSpear && game\.thrownSpear\.kind === type/,
     "a thrown spear cannot be stored from afar");
   const inventory = require("./app-source.js").spoken(read("assets/js/inventory-panel.js"));
   assert.match(inventory, /function storedTool\(type\)/);

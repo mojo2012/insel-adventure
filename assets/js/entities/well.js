@@ -13,7 +13,7 @@
     static saveAs = "wells";
     static foot = { reach: 1.7, deeper: 0 };
     static abilities = [
-      new BuildPlan({ page: "supplies", cost: { stone: 12, rope: 1 }, buildTime: 12, hammer: true, shovel: true }),
+      new BuildPlan({ page: "supplies", cost: { stone: 12, rope: 1 }, buildTime: 12, tools: ["hammer", "shovel"] }),
       new Placement({ distance: 5.4, radius: 2.1, clear: 3.8, room: 2.1, grass: 1.7, pit: 1.7, base: 1.6 }),
       new Solid({ shape: "round" }),
       new WaterSource({ reach: 3.6 }),

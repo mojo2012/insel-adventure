@@ -28,6 +28,9 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
 
+  if (typeof require === "function" && !InselAdventure.Tools) require("./tool.js");
+  var Tools = InselAdventure.Tools;
+
   var ActionSector = {
     /* Switched off for now: true draws the sector on the ground again. Where
        E acts does not depend on it. */
@@ -36,40 +39,17 @@
     HALF: 60 * Math.PI / 180,      // half of it, in radians
     FEET: 0.9,                     // this close counts, whichever way
 
-    /* How far each tool acts, in metres. */
-    REACH: {
-      axe: 3.4, bandsaw: 3.4, saw: 2.6,
-      shovel: 2.2, trowel: 1.8, hoe: 2.2,
-      hammer: 3.2, pickaxe: 3.2, knife: 2.4, sickle: 2.6,
-      machete: 2.8, scythe: 3.0, net: 2.6,
-      rod: 16, bow: 20, spear: 9
-    },
-
-    /* Pure weapons: no ground sector, the flight dots are the hint. */
-    WEAPONS: { bow: true, spear: true },
-
-    /* Contexts in which each tool can do its work. */
-    TARGETS: {
-      axe: ["tree", "trunk"],
-      bandsaw: ["tree", "giantTree", "trunk"],
-      saw: ["trunk"],
-      shovel: ["ground"],
-      trowel: ["ground"],
-      hoe: ["fieldGround", "sowField"],
-      hammer: ["boulder", "rockFace", "stone", "building"],
-      pickaxe: ["boulder", "rockFace", "stone"],
-      knife: ["reed", "birch", "carcass", "grass"],
-      sickle: ["reed", "grass", "grain"],
-      machete: ["grass", "tree"],
-      scythe: ["grass", "grain"],
-      net: ["frog", "butterfly"],
-      rod: ["water"],
-      bow: ["animal"],
-      spear: ["animal"]
-    },
-
+    /** How far a tool acts, in metres. @param {string} tool */
     reach: function (tool) {
-      return ActionSector.REACH[tool] || 0;
+      var Kind = Tools.get(tool);
+      return Kind ? Kind.reach : 0;
+    },
+
+    /** The contexts in which a tool can do its work, from its abilities. @param {string} tool @returns {string[]} */
+    targets: function (tool) {
+      var made = Tools.tool(tool), /** @type {string[]} */ all = [];
+      if (made) made.abilities.forEach(function (/** @type {any} */ skill) { all = all.concat(skill.targets); });
+      return all;
     },
 
     /** Smallest signed difference between two headings, in radians. */
@@ -180,8 +160,8 @@
      * maps context names to truthy values for what is in the sector.
      */
     applicable: function (tool, context) {
-      var targets = ActionSector.TARGETS[tool];
-      if (!targets || !context) return null;
+      var targets = ActionSector.targets(tool);
+      if (!context) return null;
       for (var i = 0; i < targets.length; i++) {
         if (context[targets[i]]) return targets[i];
       }
@@ -194,8 +174,8 @@
      */
     shown: function (state) {
       if (!state || !state.tool || state.tool === "hand" || !state.owned) return false;
-      if (ActionSector.WEAPONS[state.tool]) return false;
-      if (!ActionSector.REACH[state.tool]) return false;
+      if (Tools.skill(state.tool, InselAdventure.ToolAbilities.Weapon)) return false;
+      if (!ActionSector.reach(state.tool)) return false;
       if (state.mode !== "playing") return false;
       return !(state.swimming || state.diving || state.climbing ||
         state.resting || state.sleeping || state.dialogOpen);

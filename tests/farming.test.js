@@ -1,7 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { Catalogs, StarterKit, SeaLifeRules, GameState } = require("../assets/js/core.js");
+const { Catalogs, StarterKit, SeaLifeRules, GameState, Tools, ToolAbilities } = require("../assets/js/core.js");
 const { Farm } = require("../assets/js/farming.js");
 
 test("a cell is tilled, sown, ripens and gives more than was sown", () => {
@@ -23,7 +23,7 @@ test("a cell is tilled, sown, ripens and gives more than was sown", () => {
 test("the scythe takes several cells with one stroke, the sickle fewer", () => {
   const farm = new Farm();
   for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { farm.till((i + 0.5) * 1.5, (j + 0.5) * 1.5, 0); farm.sow(farm.cells.get(i + "," + j), 0); }
-  const n = (tool) => farm.ripeNear(4, 4, Farm.TOOLS[tool].radius, 500).cells.length;
+  const n = (tool) => farm.ripeNear(4, 4, Tools.skill(tool, ToolAbilities.Reaps).settings.radius, 500).cells.length;
   assert.ok(n("scythe") >= 3 && n("scythe") > n("sickle"));
 });
 

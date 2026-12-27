@@ -8,10 +8,10 @@ const { Catalogs, BirchRules, ItemCatalog, CabinetStorage,
 test("kiln and forge buildings: sensible costs, hammer required", () => {
   assert.deepEqual(Catalogs.buildings.kiln.cost, { wood: 8, stone: 4, clay: 2 });
   assert.equal(Catalogs.buildings.kiln.label, "Köhlerei");
-  assert.equal(Catalogs.buildings.kiln.hammer, true);
+  assert.deepEqual(Catalogs.buildings.kiln.tools, ["hammer"]);
   assert.deepEqual(Catalogs.buildings.forge.cost, { stone: 8, wood: 6, clay: 4 });
   assert.equal(Catalogs.buildings.forge.label, "Schmiede");
-  assert.equal(Catalogs.buildings.forge.hammer, true);
+  assert.deepEqual(Catalogs.buildings.forge.tools, ["hammer"]);
   for (const key of ["kiln", "forge"]) {
     assert.ok(Catalogs.buildOrder.includes(key), key);
   }

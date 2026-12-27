@@ -26,8 +26,8 @@
     static isGame(kind) { return !!rulesOf(kind).carcass; }
 
     /** The animal somebody looks at: inside the cone and in reach, or null. */
-    static pick(from, face, weapon, animals) {
-      var reach = HUNTING.weapons[weapon].sees, best = null, least = Infinity;
+    static pick(from, face, /** @type {number} */ reach, animals) {
+      var best = null, least = Infinity;
       animals.forEach(function (a) {
         if (!Hunt.isGame(a.kind) || a.dead) return;
         var dx = a.x - from.x, dz = a.z - from.z, d = Math.hypot(dx, dz);

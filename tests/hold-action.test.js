@@ -24,7 +24,7 @@ test("work repeats while held: sawing, chopping, hammering, gathering", () => {
 test("one-shot actions and the bow never repeat", () => {
   for (const kind of ["shoot", "sleep", "cabinet", "door", "place",
       "part", "choose", "pitMenu", "cast", "reel", "throwSpear",
-      "equipSaw", "climb", "drink", "info", "emptySwing", null]) {
+      "equip", "climb", "drink", "info", "emptySwing", null]) {
     const state = HoldAction.create();
     HoldAction.press(state, "key");
     assert.equal(HoldAction.arm(state, kind, "bow"), false, String(kind));

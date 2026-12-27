@@ -537,8 +537,8 @@ and lakes. Standing grass halves the walking speed and nobody can sprint in
 it; a mown path is free. With the knife in hand, `E` mows a narrow swath, the
 sickle (`9`) and the machete (via `Q`) wider ones that also yield grass
 tufts; it grows back over four days and is kept in the save (optional field
-`tallGrass`). Tools that mow are listed in `TallGrass.TOOLS` (radius of a
-stroke, stamina); `tallGrass.cut()` returns the square metres that were cut.
+`tallGrass`). Tools that mow have the ability `CutsGrass` (radius of a
+stroke, stamina, yield); `tallGrass.cut()` returns the square metres that were cut.
 
 ## Stone and stone fields
 
@@ -963,7 +963,7 @@ Every change has to keep to these three rules.
    effects such as fire, smoke, rain and water.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
-   `assets/js/entities/`, `assets/js/pieces/`, `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
+   `assets/js/entities/`, `assets/js/pieces/`, `assets/js/tools/`, `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
    not check for a certain id; formats are plain, and explained at the head of the
@@ -982,8 +982,8 @@ Three.js dependency and can be tested in Node.
 
 - `index.html` — markup, styles and HUD shell; its texts are
   named by `data-text` attributes and come from `lang/`
-- `assets/js/data/` — the things of the game as plain tables: `items.js`,
-  `tools.js` and `recipes.js`. One line
+- `assets/js/data/` — the things of the game as plain tables: `items.js`
+  and `recipes.js`. One line
   is one thing; what the fields mean is explained at the top of each file
 - `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`,
   `chest.js`, `cabinet.js`, `campfire.js`, `well.js`, `fish-trap.js`,
@@ -1000,6 +1000,15 @@ Three.js dependency and can be tested in Node.
   that grid, and what pieces can do. Where one belongs and what holds it is one of the slots
   `Founds`, `OnWalls`, `OnDeck`, `OnEdge`, `UnderRoof`, `InFrame`, `ToEdge`; the others are `PartPlan`,
   `Bears`, `Deck`, `Frame`, `EitherWay`, `Posts`, `Blocks`, `Footing`, `Rises`, `Flight`, `Slopes`, `FillsGable`, `Swings`
+- `assets/js/tools/` — the same for the tools and weapons: `axe.js`, `shovel.js`, `hammer.js`, `rod.js`,
+  `knife.js`, `saw.js`, `bow.js`, `spear.js`, `sickle.js`, `trowel.js`, `machete.js`, `bandsaw.js`, `hoe.js`, `scythe.js`,
+  `net.js`, `pickaxe.js`. Their order in `index.html` and `catalogs.js` is the order of the belt. A new tool needs such
+  a file, a model in `assets/models/tools`, the objects `hold-<id>` and `stow-<id>` in the file of the figure, an icon in
+  `tool-icons.js` and its texts under `tools.<id>`
+- `assets/js/tool.js` — `Tool`, an `Entity` for the hand, and what tools can do: `Craft` (what it costs), `Fells`,
+  `CutsLogs`, `Prunes`, `TakesBark`, `Breaks`, `Mines`, `Builds`, `Digs`, `DigsLittle`, `Tills`, `Reaps`, `CutsGrass`,
+  `CutsReed`, `Nets`, `Butchers`, `Fishes`, `Shoots`, `Throws`. The game never asks for the axe, but
+  `Tools.held(S, Fells)`: what is in the hand that fells trees; `Tools.choose` also looks on the belt
 - `assets/js/abilities.js` — `Abilities`: what things can do, each once for all of them:
   `BuildPlan`, `Placement`, `Solid`, `LiesFlat`, `Heap`, `SmallerIndoors`, `Opens`, `Container`,
   `Fire`, `WaterSource`, `SleepingPlace`, `Portable`, `Dismantle`, `MapSign`.
@@ -1043,7 +1052,7 @@ Three.js dependency and can be tested in Node.
 - `assets/js/data/finds.js` — piles of coconuts, berries, wood and stones, mushrooms, flowers and
   trunks that fell long ago, shells and starfish: how many, how large and where
 - `assets/js/data/animals.js` — the animals: how fast, how shy, in what groups, and where they live
-- `assets/js/data/hunting.js` — bow and spear, how they are drawn and fly, life and meat of the game
+- `assets/js/data/hunting.js` — how bow and spear are drawn and fly (their own numbers are in `tools/`), life and meat of the game
 - `assets/js/data/fishing.js` — rod, fish trap, worms for bait and diving for finds
 - `assets/js/data/forestry.js` — age and size of trees, blows, wood and bark, and the fruit that is planted
 - `assets/js/data/digging.js` — pits, groundwater, clay, boulders and rock faces

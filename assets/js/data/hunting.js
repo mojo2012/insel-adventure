@@ -1,5 +1,6 @@
 /**
- * Insel Adventure - data: hunting. The weapons, how they are drawn and fly, and the game.
+ * Insel Adventure - data: hunting. How weapons are drawn and fly, and the game. Their own numbers are with
+ * the tools, assets/js/tools/.
  *
  * How the animals live and flee is in data/animals.js. Metres, seconds, metres per second;
  * stamina out of 100. Life and damage are on one scale: a deer has 100.
@@ -13,17 +14,6 @@
 
   data.hunting = {
     gravity: 9.8,
-    /* speed: of a tap and of a full draw; range: after so many metres the shot is spent and falls; unaware: damage times
-       this on game that has noticed nothing; stamina: needed to begin; loose: spent by throwing; dots: metres between
-       the white dots; sees: how far the prompt names game. */
-    weapons: {
-      bow: { speed: [15, 36], range: 70, damage: 45, unaware: 1.7, stamina: 2, dots: 1.0 },
-      spear: {
-        speed: [13, 27], range: 30, damage: 62, unaware: 1.7, stamina: 3, loose: 2, dots: 0.7, sees: 24,
-        /* Close by it is thrust. reach: offered; hits: still met when the thrust lands. */
-        thrust: { damage: 30, unaware: 1, stamina: 1.6, reach: 2.8, hits: 3.2 }
-      }
-    },
     /* full: seconds to a full draw; tap: power of the shortest one, 1 is full; click: a mouse click draws so long by
        itself; stamina: per second; then the aim sways: after so many seconds, by radians per second, at most. */
     draw: { full: 0.85, tap: 0.3, click: 0.45, stamina: 2.0, sway: { after: 2.2, grows: 0.004, most: 0.012 } },

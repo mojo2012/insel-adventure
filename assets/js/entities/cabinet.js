@@ -13,7 +13,7 @@
     static saveAs = "cabinets";
     static foot = { reach: 1.35, deeper: 0 };
     static abilities = [
-      new BuildPlan({ page: "furniture", cost: { wood: 12 }, buildTime: 10, hammer: true }),
+      new BuildPlan({ page: "furniture", cost: { wood: 12 }, buildTime: 10, tools: ["hammer"] }),
       new Placement({ distance: 4.2, radius: 1.6, clear: 3.4, room: 1.9, grass: 1.0, pit: 1.28, base: 1.4, floor: { size: [1.0, 0.5], room: 1.5, nearest: 1.1, reach: 0.9 } }),
       new Solid({ shape: "round" }),
       new SmallerIndoors({ width: 0.85, height: 0.70 }),

@@ -80,9 +80,10 @@
       r.mesh.position.set(x, y + 0.03, z);
       r.mesh.visible = true;
     }
+    var Tools = InselAdventure.Tools, { Fishes } = InselAdventure.ToolAbilities;
     /** Water spot the rod can cast into from here, or null. */
     function castSpot() {
-      if (!S.tools.rod || S.tools.equipped !== "rod" || S.swimming || S.resting) return null;
+      if (!Tools.held(S, Fishes) || S.swimming || S.resting) return null;
       var cast = ROD.cast;
       if (coastDist(S.px, S.pz) < cast.coast && !inLake(S.px, S.pz, cast.lake)) {
         var ri = riverInfo(S.px, S.pz);
@@ -169,7 +170,7 @@
         r.mesh.material.opacity = 0.55 * (1 - f);
       });
       if (fishing.phase === "idle") return;
-      if (S.swimming || S.tools.equipped !== "rod" ||
+      if (S.swimming || !Tools.held(S, Fishes) ||
           Math.hypot(S.px - fishing.castX, S.pz - fishing.castZ) > ROD.cast.leave) {
         endFishing();
         toast(phrase("fishing.lineReeled"));

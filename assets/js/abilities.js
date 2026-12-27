@@ -19,7 +19,7 @@
     static fields = {
       page: f.optional(f.oneOf(["furniture", "supplies"])), old: f.optional(f.flag()),   // old: no longer in the book, only in old saves
       cost: f.items(), buildTime: f.number(0.5, 120),
-      hammer: f.optional(f.flag()), shovel: f.optional(f.flag())
+      tools: f.optional(f.names())   // one has to have them; tools/
     };
   }
 

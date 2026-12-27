@@ -32,8 +32,7 @@
      clothing is tinted, never skin or hair. */
   var GARMENT_TINTS = ["#c0392b", "#2471a3", "#229954", "#b7950b",
     "#7d3c98", "#ca6f1e", "#148f77", "#a9326e"];
-  var TOOLS = ["hand", "axe", "shovel", "hammer", "rod", "knife", "saw",
-    "bow", "spear", "sickle", "trowel", "machete", "bandsaw", "hoe", "scythe", "net", "pickaxe"];
+  var TOOLS = ["hand"].concat(InselAdventure.Catalogs.toolOrder);
   /* Save-game fields that describe the shared world (not one player).
      A delta carries exactly these; applying one is additive/idempotent,
      so receiving the same delta twice changes nothing. */

@@ -340,7 +340,7 @@ function refreshToolVisibility() {
   TOOL_ORDER.forEach(function (type) {
     var owned = !!S.tools[type];
     var equipped = owned && S.tools.equipped === type &&
-      !(type === "spear" && hunting && hunting.thrownSpear);
+      !(hunting && hunting.thrownSpear && hunting.thrownSpear.kind === type);
     if (pParts.handTools[type]) pParts.handTools[type].visible = equipped;
     if (pParts.beltTools[type]) pParts.beltTools[type].visible = owned && !equipped;
   });
@@ -710,7 +710,7 @@ function equipTool(type, announce) {
      only remembered and takes effect back on land (see ToolBelt). */
   if (!toolBelt.select(type, inDeepWater())) return false;
   IA.HoldAction.stop(work.holdState);   // switching tools ends a held repeat
-  if (type !== "hammer") building.stopPlacing();
+  if (!IA.Tools.skill(type, IA.ToolAbilities.Builds)) building.stopPlacing();
   if (work.playerAction && !work.MOVES[work.playerAction.type].upper && work.playerAction.type !== "build") work.playerAction = null;
   bag.refreshToolBelt();
   refreshToolVisibility();

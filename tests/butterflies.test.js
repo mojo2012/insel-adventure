@@ -6,6 +6,7 @@ const path = require("node:path");
 const IA = require("../assets/js/core.js");
 const { Catalogs, CabinetStorage, GameState, ItemCatalog,
   SeaLifeRules, StarterKit } = IA;
+["action-sector"].forEach((name) => require("../assets/js/" + name + ".js"));
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
 test("butterfly item: hidden until caught, storable, saved, never in the kit", () => {
@@ -35,7 +36,7 @@ test("the net catches butterflies: prompt, stroke, miss, release", () => {
   assert.match(app, /function butterflyAction\(act, forward\)/);
   assert.match(app, /nearestButterfly\(S\.px, S\.pz, NET_REACH, forward\)/);
   assert.match(app, /kind: "catchButterfly"/);
-  assert.match(app, /Schmetterling mit dem Kescher fangen/);
+  assert.match(Catalogs.tools.net.flyPrompt, /Schmetterling mit dem Kescher fangen/);
   /* The stroke lands where it began; a miss startles the meadow. */
   assert.match(app, /function catchButterfly\(fly\)/);
   assert.match(app, /netButterfly\(x, z\)/);
@@ -51,7 +52,7 @@ test("the net catches butterflies: prompt, stroke, miss, release", () => {
   assert.equal(Catalogs.items.butterfly.useText, "Freilassen");
   assert.match(panel, /releaseButterfly/);
   /* The net's sector and hold-to-repeat know the new target. */
-  assert.match(read("assets/js/action-sector.js"), /net: \["frog", "butterfly"\]/);
+  assert.deepEqual(/** @type {any} */ (globalThis).InselAdventure.ActionSector.targets("net"), ["frog", "butterfly"]);
   assert.match(read("assets/js/hold-action.js"), /catchButterfly: true/);
   assert.match(read("assets/js/aim-view.js"), /ctx\.butterfly = true/);
   /* The meadow side: reachable height, hoop, startle, release. */

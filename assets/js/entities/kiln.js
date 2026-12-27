@@ -13,7 +13,7 @@
     static saveAs = "kilns";
     static foot = { reach: 2.05, deeper: 0 };
     static abilities = [
-      new BuildPlan({ page: "supplies", cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, hammer: true }),
+      new BuildPlan({ page: "supplies", cost: { wood: 8, stone: 4, clay: 2 }, buildTime: 12, tools: ["hammer"] }),
       new Placement({ distance: 5.6, radius: 2.2, clear: 4, room: 2.2, grass: 1.9, pit: 1.8, base: 1.6 }),
       new Solid({ shape: "round", radius: 1.85 }),
       new Workshop({ makes: ["charcoal"], reach: 5, mark: 2.1 }),

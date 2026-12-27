@@ -175,7 +175,7 @@
       held.visible = stowed.visible = false;
       parts.handTools[type] = held;
       parts.beltTools[type] = stowed;
-      if (type === "rod") {
+      if (InselAdventure.Tools.skill(type, InselAdventure.ToolAbilities.Fishes)) {
         parts.rodTip = tool.part("tip");
         parts.rodIdleLine = tool.part("idleLine");
       }
