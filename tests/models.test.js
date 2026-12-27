@@ -230,7 +230,7 @@ test("equal stones are drawn in one go, each where the file has it", async () =>
 
 test("the pieces of ladder, rope and bridge fit together, and the songbird has wings", async () => {
   const models = await store(), box = (g) => { g.computeBoundingBox(); return g.boundingBox; }, near = (a, b, text) => assert.ok(Math.abs(a - b) < 0.01, text + ": " + a);
-  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("parts/")), ["bridge-log", "cracks", "cuts", "embers", "ladder", "litter", "path-stones", "rope", "soil"].map((name) => "parts/" + name));
+  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("parts/")), ["bridge-log", "cracks", "cuts", "embers", "ivy", "ladder", "litter", "path-stones", "rope", "soil"].map((name) => "parts/" + name));
   const { pole, rung } = models.shapes("parts/ladder"), { wrap, line, knotted } = models.shapes("parts/rope"), { skin, ends } = models.shapes("parts/bridge-log");
   for (const [name, shape] of Object.entries({ pole, line })) { near(box(shape).min.y, 0, name); near(box(shape).max.y, 1, name); }
   near(box(rung).max.x, 0.32, "a rung reaches over the poles");

@@ -12,7 +12,7 @@
       lerp, smooth, mulberry, config, terrain, VOLCANO, SPAWN, TERRAIN_SIZE, TERRAIN_SEG, terrainHeights, vnoise, riverInfo, coastDist, inLake,
       groundH, groundSlope, groundBaseY, siteTaken, waterLook, qEuler, qDir, limbWidth, instanceBatcher, writeEntry, collisionGrid, forestStreamer, LEAF_COLS,
       PINE_COLS, pick, moundAt, rockWithin, treeRegistry, treeGrid, addLeafy, addPine, addRock, boulders, trailDist, landmarkDist, groundSkin, nodes, nodeCells, nodeCovers, vineRocks,
-      rockArches, filledPits, trenches, bridgeNear, lava
+      rockArches, cragShapes, filledPits, trenches, bridgeNear, lava
     } = game;
 
     /* ================= Crags =================
@@ -21,7 +21,7 @@
        last and draws its own random numbers, so everything else stays in place. */
     var crags = null, charred = [];   // charred: { x, y, z, height, r } of burnt trunks at the lava
     (function raiseCrags() {
-      var shapes = InselAdventure.Crags.build(), lift = config.heightScale;
+      var shapes = cragShapes, lift = config.heightScale;
       function blocked(x, z, reach) {
         /* The way through a rock arch stays open. */
         if (rockArches.arches.some(function (a) { return Math.hypot(a.x - x, a.z - z) < reach + 14; })) return true;
@@ -80,11 +80,11 @@
         return out;
       }
       var list = InselAdventure.Crags.plan({
-        size: TERRAIN_SIZE * 0.86, ground: groundH, low: 14 * lift, count: config.areaCount(2700), seed: 8181,
+        shapes: shapes, size: TERRAIN_SIZE * 0.86, ground: groundH, low: 14 * lift, count: config.areaCount(2700), seed: 8181,
         noise: function (x, z) { return 0.7 * vnoise(x * 0.006 + 3.7, z * 0.006 + 8.1) + 0.5 * vnoise(x * 0.021 + 1.3, z * 0.021 + 5.9); },
         free: function (x, z, reach) { return !blocked(x, z, reach); }
       });
-      crags = new InselAdventure.Crags.CragField(list);
+      crags = new InselAdventure.Crags.CragField(list, shapes);
       /* Bushes and ferns that grew here before the rock came. */
       var kept = new Set(), undergrowth;
       treeRegistry.forEach(function (tree) { tree.entries.forEach(function (e) { kept.add(e); }); });
@@ -96,7 +96,7 @@
         list.forEach(function (c) {
           var shape = shapes[c.shape], skin = groundSkin(c.x, c.z), basalt = Math.hypot(c.x - VOLCANO.x, c.z - VOLCANO.z) < VOLCANO.r, light = 0.92 + random() * 0.22;
           var tint = [grey.r, grey.g, grey.b].map(function (v, k) { return lerp(skin[k], v, basalt ? 0.12 : 0.5) * light; }), s = c.size;
-          c.entry = instanceBatcher.add("crag:" + shape.kind.id, c.x, c.y, c.z, qEuler(0, c.face, 0), s, s, s, tint);
+          c.entry = instanceBatcher.add(shape.kind.model, c.x, c.y, c.z, qEuler(0, c.face, 0), s, s, s, tint);
           treesWithin(c.x, c.z, c.reach + 1).forEach(function (tree) { if (crags.covers(tree.x, tree.z, groundH(tree.x, tree.z), 0.8)) lost.add(tree); });
           var alive = smooth(168 * lift, 120 * lift, c.y) * (basalt ? 0.25 : 1);
           shape.ledges.forEach(function (p) {
@@ -110,7 +110,7 @@
           });
           /* What broke off lies at the foot. */
           for (var n = 2 + Math.floor(random() * 6); n > 0; n--) {
-            var foot = InselAdventure.Crags.CragField.outOf(c, (random() - 0.5) * shape.kind.width, 5 + random() * 8);
+            var foot = InselAdventure.Crags.CragField.outOf(c, (random() - 0.5) * shape.kind.wide, 5 + random() * 8);
             if (!crags.covers(foot.x, foot.z, groundH(foot.x, foot.z), 0.5) && !nodeCovers(foot.x, foot.z) && trailDist(foot.x, foot.z) > 4) addRock(foot.x, foot.z, 0.35 + random() * random() * 1.3);
           }
           /* Trees beside and above, where the rock holds water and wind breaks. */

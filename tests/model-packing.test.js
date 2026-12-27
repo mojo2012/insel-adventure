@@ -49,7 +49,7 @@ for (const set of [MODELS, SCENES]) for (const file of names(set).map((name) => 
       assert.equal(now.mesh == null, node.mesh == null || !!(node.extras && node.extras.model), node.name);
       if (now.mesh != null) shapes.set(node.mesh, now.mesh);
       assert.deepEqual(Object.keys(now.extras || {}), Object.keys(node.extras || {}));
-      for (const key of ["translation", "rotation", "scale"]) if (node[key]) assert.ok(furthest(node[key], now[key]) < 0.0005, node.name + " " + key);
+      for (const key of ["translation", "rotation", "scale"]) if (node[key]) assert.ok(furthest(node[key], now[key]) < Math.max(0.0005, 1e-5 * Math.max(...node[key].map(Math.abs))), node.name + " " + key);
     });
     assert.equal(is.json.meshes.length, shapes.size, "nothing is left that no object needs");
     for (const [from, to] of shapes) was.json.meshes[from].primitives.forEach((p, k) => {

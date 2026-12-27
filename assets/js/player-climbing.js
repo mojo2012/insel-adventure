@@ -209,7 +209,7 @@
     function rockLadders() { return gearBook.pieces().filter(function (e) { return e.tree[0] === "w"; }); }
     /** The rock where a ladder ends: a tall rock, else the slope of the land. */
     function wallAtLadder(at) {
-      var c = Math.cos(at.a), s = Math.sin(at.a), rock = vineRocks.near(at.tx, at.tz, 1.6);
+      var c = Math.cos(at.a), s = Math.sin(at.a), rock = vineRocks.at(at.tx, at.tz, 1.6);
       if (rock && at.ty < rock.y + rock.h + 0.6) return new InselAdventure.VineRocks.TowerSurface(rock, Math.atan2(at.tz - rock.z, at.tx - rock.x), at.ty - rock.y - 0.9, groundH);
       /* A bulge may hold the ladder off: go in until the slope is met. */
       for (var d = 0; d < 1.6 && groundH(at.tx - c * d, at.tz - s * d) < at.ty - 0.08; d += 0.1);

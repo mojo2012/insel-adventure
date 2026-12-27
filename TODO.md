@@ -117,7 +117,7 @@ water and shaders stay rules, with their numbers as data.
 - [x] The shape for the distance is in the same file as the model (shape key `far`): places, ships, balloon,
       animals, figure, rocks in the sea, crowns.
 - [x] Roofs, gables, ridges, posts, skirting and steps of a base (`building`), cut and repeated by the game.
-- [ ] All models out of the code, see the list below.
+- [x] All models out of the code, see the list below.
 - [x] The shape of the caves (`data/caves.js`), the kinds of trees and what grows on the ground (`data/trees.js`, `data/meadow.js`) as data.
 - [x] How dense the woods, tall grass, reeds and stones are (`data/planting.js`).
 - [x] What can be gathered on land and fallen trees (`data/finds.js`).
@@ -145,6 +145,9 @@ In files:
 - [x] Loose rock: scree, rocks, boulders for the hammer and their rubble (`nature/rock`, `nature/boulder-*`)
 - [x] Rocks in and by the sea: stacks, arch, reefs, blocks on the beach (`nature/sea-*`)
 - [x] Rock arches in the mountains (`nature/arch-*`), what stops people is measured from the shape
+- [x] Tall rocks with vines (`nature/vine-rock-*`, vines from the pieces in `parts/ivy`), climbing is measured from the shape
+- [x] Crags on the mountain sides (`nature/crag-*`), one object for every block
+- [x] The great cliff at the sea with its shrubs (`scenes/cliff`)
 - [x] Distant islands with woods, stacks and foam (`horizon`)
 - [x] Coals and bed of embers in the campfire (`parts/embers`)
 - [x] Planted seedling (`plants/seedling`), clods and torn roots of a pit (`parts/soil`)
@@ -155,12 +158,6 @@ In files:
 - [x] Trunks, limbs and reeds further away, as the key `far` of their files
 - [x] Key `far` for the pieces of a base. Furniture and workshops have none: tried, it left
       out only a fifth of their triangles, and few stand about
-
-Large:
-
-- [ ] Tall rocks with vines (`vine-rocks.js`): rock and vines; climbing has to follow the shape
-- [ ] Crags on the mountain sides (`crags.js`): try one wall first
-- [ ] The great cliff at the sea (`cliff-model.js`)
 
 Stays in the code, because it follows the ground, is dug while playing or is no object: terrain,
 rock of the caves, paths in the ground, pits and trenches, fields, sea, lakes, rivers, waterfalls, lava,

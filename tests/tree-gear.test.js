@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { aVineRock } = require("./a-vine-rock.js");
 const { Catalogs, BirchRules } = require("../assets/js/core.js");
 require("../assets/js/terrain-model.js");
 const { ClimbRules, TreeSurface, SlopeSurface } = require("../assets/js/climbing.js");
@@ -126,7 +127,7 @@ test("on a high face ladders stand on one another", () => {
 });
 
 test("ladders reach the edge whatever the height of the face", () => {
-  const { TowerRock, TowerSurface } = require("../assets/js/vine-rocks.js");
+  const VineRocks = require("../assets/js/vine-rocks.js"), { TowerSurface } = VineRocks;
   for (let high = 4.8; high < 14; high += 0.37) {
     const { world, book, find } = onSlope(high), wall = SlopeSurface.find(world, -0.5, 0, 1, 0, false);
     let below = null, way = null;
@@ -137,7 +138,7 @@ test("ladders reach the edge whatever the height of the face", () => {
     }
     assert.ok(way.leadsUp, "face of " + high);
     assert.ok(Math.abs(way.exit("top").y - 5 - high) < 0.4);
-    const rock = new TowerRock({ x: 0, z: 0, y: 5, r: 5, h: 5 + high, seed: 61, vine: 0, spread: 0.4 });
+    const rock = aVineRock(VineRocks, { x: 0, z: 0, y: 5, vine: 0 }, 5 + high);
     let tower = new TowerSurface(rock, 1, 0, flat), last = null;
     for (let i = 0; i < 6 && !(last && tower.atTop); i++) {
       last = TreeGear.ladderOnRock(tower, flat, last);
@@ -149,8 +150,8 @@ test("ladders reach the edge whatever the height of the face", () => {
 });
 
 test("a ladder stands off an upright tower and touches it above", () => {
-  const { TowerRock, TowerSurface } = require("../assets/js/vine-rocks.js");
-  const rock = new TowerRock({ x: 0, z: 0, y: 5, r: 5, h: 12, seed: 61, vine: 0, spread: 0.4 });
+  const VineRocks = require("../assets/js/vine-rocks.js"), { TowerSurface } = VineRocks;
+  const rock = aVineRock(VineRocks, { x: 0, z: 0, y: 5, vine: 0 }, 12);
   for (const a of [0, 1.5, 3, 4.4]) {
     const at = TreeGear.ladderOnRock(new TowerSurface(rock, a, 0, flat), flat, null);
     assert.ok(at, "holds at " + a);

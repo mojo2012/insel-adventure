@@ -1078,9 +1078,9 @@ Three.js dependency and can be tested in Node.
   walkable ground and decides which stones are left; no DOM, no Three.js
 - `assets/js/old-paths-model.js` — `OldPathsModel`: builds their stones piece
   by piece as the player comes near
-- `assets/js/place-parts.js`, `places.js`, `cliff-model.js` — building parts
+- `assets/js/place-parts.js`, `places.js` — building parts
   (materials, hewn stone, reliefs, paintings), the furnished places and
-  the rock face of the cliff. The ground shader leaves cave mouths open
+  the rock face of the cliff (`assets/scenes/cliff.glb`). The ground shader leaves cave mouths open
   (`uDoors` in `ground-cover.js`)
 - `assets/js/building-grid.js` — `BuildingGrid`: modular building without DOM
   or Three.js: pieces, prices, snapping, support, the boxes one walks on, saving
@@ -1290,15 +1290,14 @@ Three.js dependency and can be tested in Node.
   chips a tree leaves behind when its trunk is cut up, and how they wither
   (domain, no DOM); `FellingLitter` draws them. Derived from the tree, so
   nothing is saved
-- `assets/js/crags.js` — `Crags`: `build` makes the shapes out of blocks (from
-  which mesh, collision, floor and ledges come), `plan` finds the places,
-  `CragField` answers what stands where (all domain, no DOM); `geometry` builds
-  a detailed mesh for close by, and for farther away one uneven skin over all
-  blocks that takes fewer triangles than plain boxes would
-- `assets/js/vine-rocks.js` — tall rocks overgrown with vines: stacked
-  block sectors in height bands with overhangs, fissures, strata,
-  shoulders, a broken crest and scree; `TowerRock` is one table of radii
-  that mesh (near and far), collision, ground and climbing share
+- `assets/js/crags.js` — `Crags`: `read` takes the shapes from their files
+  (`assets/models/nature/crag-*`, one object for every block; mesh, collision, floor and
+  ledges come from the blocks), `plan` finds the places, `CragField` answers what stands
+  where (both domain, no DOM). Farther away one uneven skin over all blocks is drawn, the
+  object `far` of the file (`tools/models/crag-skin.js`)
+- `assets/js/vine-rocks.js` — tall rocks overgrown with vines (shapes in
+  `assets/models/nature/vine-rock-*`, places in `data/world.js`): `TowerRock` measures the
+  shape once, and collision, ground, climbing and the vines (pieces in `parts/ivy`) follow it
 - `assets/js/rock-arches.js` — `RockArch`: natural arches in the mountains to walk
   through (shapes in `assets/models/nature`, places in `data/world.js`); collision, camera and
   the ground on top come from the shape of the file

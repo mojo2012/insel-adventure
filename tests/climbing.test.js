@@ -4,9 +4,10 @@ const assert = require("node:assert/strict");
 require("../assets/js/core.js");
 require("../assets/js/terrain-model.js");
 const { ClimbRules, SlopeSurface, TreeSurface } = require("../assets/js/climbing.js");
-const { TowerRock, TowerSurface, VineRockField } = require("../assets/js/vine-rocks.js");
+const VineRocks = require("../assets/js/vine-rocks.js"), { TowerSurface, VineRockField } = VineRocks;
+const { aVineRock } = require("./a-vine-rock.js");
 
-const rock = () => new TowerRock({ x: 100, z: -40, y: 5, r: 5, h: 12, seed: 3, vine: 0, spread: 0.45 });
+const rock = () => aVineRock(VineRocks, { x: 100, z: -40, y: 5, vine: 0 }, 12);
 const flat = () => 5;
 
 test("bare rock is dangerous, more so when tired or in rain", () => {

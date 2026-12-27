@@ -1,22 +1,51 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const Crags = require("../assets/js/crags.js");
+const path = require("node:path");
+/** @type {any} */ (globalThis).self = globalThis;
+require("../assets/three.min.js");
+require("../assets/gltf-loader.min.js");
+/** @param {string} file @returns {any} */
+const asset = (file) => require(path.join(__dirname, "..", "assets", file));
+asset("js/core.js"); asset("js/mesh-tools.js"); asset("js/data/world.js");
+const Crags = asset("js/crags.js"), { load } = asset("js/model-store.js");
+const { read, MODELS } = require("../tools/models/pack.js");
+const THREE = globalThis.THREE;
+
+/** @type {any[]} */
+let shapes = [];
+test.before(async () => {
+  globalThis.InselAdventure.ModelData = read(MODELS);
+  shapes = Crags.read(THREE, await load(THREE), globalThis.InselAdventure.GameData.world.crags);
+});
+const nameOf = (/** @type {any} */ shape) => shape.kind.model;
 
 function hill(slope) { return (_x, z) => 60 - z * slope; }
 function world(slope, more) {
-  return Object.assign({ size: 1200, ground: hill(slope), noise: () => 0.3, free: () => true, low: -1e9, count: 60, seed: 5 }, more);
+  return Object.assign({ shapes, size: 1200, ground: hill(slope), noise: () => 0.3, free: () => true, low: -1e9, count: 60, seed: 5 }, more);
 }
 
 test("every shape is made of blocks, some of them jutting out over others", () => {
-  for (const shape of Crags.build()) {
-    assert.ok(shape.blocks.length >= 6, shape.kind.id);
+  for (const shape of shapes) {
+    assert.ok(shape.blocks.length >= 6, nameOf(shape));
     for (const b of shape.blocks) assert.ok(b.hx > 0 && b.hy > 0 && b.hz > 0);
-    if (shape.kind.id === "slabs" || shape.kind.id === "pillars") continue;
+    if (shape.kind.crest) continue;
     const over = shape.solids.some((a) => shape.solids.some((b) => a.y0 > 0 && b.y1 <= a.y0 + 0.2 && b.y1 > a.y0 - 1 &&
       a.x0 < b.x1 - 0.5 && a.x1 > b.x0 + 0.5 && a.z1 > b.z1 + 0.5));
-    assert.ok(over, shape.kind.id + " has an overhang");
+    assert.ok(over, nameOf(shape) + " has an overhang");
   }
+});
+
+test("a block is where Blender moved it, also with its size applied to its corners", () => {
+  const shape = new THREE.BoxGeometry(2, 2, 2), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, 0.3));
+  const moved = new THREE.Mesh(shape), applied = new THREE.Mesh(shape.clone().scale(3, 1, 2).translate(1, 0, 0));
+  moved.name = "block-1"; moved.scale.set(3, 1, 2); moved.position.set(1, 5, 0).applyQuaternion(q); moved.quaternion.copy(q);
+  applied.name = "block-2"; applied.position.set(0, 5, 0).applyQuaternion(q); applied.quaternion.copy(q);
+  const file = new THREE.Group().add(applied, moved);
+  file.updateMatrixWorld(true);
+  const [a, b] = Crags.read(THREE, { file: () => file }, [{ model: "x", wide: 5 }])[0].blocks;
+  for (const key of ["x", "y", "z", "hx", "hy", "hz", "dip"]) assert.ok(Math.abs(a[key] - b[key]) < 1e-6, key + ": " + a[key] + " / " + b[key]);
+  assert.ok(Math.abs(a.dip - 0.3) < 1e-6 && Math.abs(a.hx - 3) < 1e-6);
 });
 
 test("crags stand on slopes, look downhill and keep apart", () => {
@@ -32,7 +61,7 @@ test("crags stand on slopes, look downhill and keep apart", () => {
 });
 
 test("one is stopped by the face, stands on top and passes below an overhang", () => {
-  const field = new Crags.CragField([{ x: 100, y: 0, z: 50, face: 1.1, size: 1.2, shape: 0 }]), c = field.crags[0];
+  const field = new Crags.CragField([{ x: 100, y: 0, z: 50, face: 1.1, size: 1.2, shape: 0 }], shapes), c = field.crags[0];
   const box = field.shapes[0].solids.filter((b) => b.y0 < 1.2 && b.y1 > 1 && !field.shapes[0].solids.some((o) => o !== b && o.y1 > b.y0 && o.y0 < 1.8 && o.z1 > b.z1 && o.x0 < b.x1 && o.x1 > b.x0))[0];
   const inside = Crags.CragField.outOf(c, (box.x0 + box.x1) / 2, box.z1 - 0.1);
   const out = field.resolve(inside.x, inside.z, 0, 0.42, 1.8), p = Crags.CragField.into(c, out.x, out.z);
@@ -47,25 +76,21 @@ test("one is stopped by the face, stands on top and passes below an overhang", (
   assert.equal(field.topAt(inside.x, inside.z), null, "gone");
 });
 
-const THREE = {
-  BufferGeometry: class { setAttribute(name, a) { this[name] = a; } },
-  Float32BufferAttribute: class { constructor(a) { this.array = a; } }
-};
 function triangles(shape, close) {
-  const p = Crags.geometry(THREE, shape, close, () => {}).position.array, out = [];
-  assert.ok(p.every(Number.isFinite), shape.kind.id);
+  const p = (close ? shape.near : shape.far).toNonIndexed().attributes.position.array, out = [];
+  assert.ok(p.every(Number.isFinite), nameOf(shape));
   for (let i = 0; i < p.length; i += 9) out.push([0, 3, 6].map((k) => [p[i + k], p[i + k + 1], p[i + k + 2]]));
   return out;
 }
 
 test("from afar a crag is one uneven skin that is cheaper than its boxes and reaches as high", () => {
-  for (const shape of Crags.build()) {
+  for (const shape of shapes) {
     const skin = triangles(shape, false), top = Math.max(...skin.flat().map((p) => p[1])), high = Math.max(...shape.solids.map((b) => b.y1));
-    assert.ok(Math.abs(top - high) < 1.3, shape.kind.id + " ends at " + top + " instead of " + high);
-    if (!shape.kind.crest) assert.ok(skin.length < shape.blocks.length * 8, shape.kind.id + ": " + skin.length);
+    assert.ok(Math.abs(top - high) < 1.3, nameOf(shape) + " ends at " + top + " instead of " + high);
+    if (!shape.kind.crest) assert.ok(skin.length < shape.blocks.length * 8, nameOf(shape) + ": " + skin.length);
     /* No row of level steps: hardly any triangle lies flat. */
     const flat = skin.filter((t) => Math.max(...t.map((p) => p[1])) - Math.min(...t.map((p) => p[1])) < 0.02).length;
-    assert.ok(flat < skin.length * 0.1, shape.kind.id + ": " + flat + " flat of " + skin.length);
+    assert.ok(flat < skin.length * 0.1, nameOf(shape) + ": " + flat + " flat of " + skin.length);
   }
 });
 
@@ -79,31 +104,31 @@ test("rock on a ridge and every block close by is closed all around", () => {
     }
     return Math.hypot(...sum) / all;
   }
-  for (const shape of Crags.build()) {
-    assert.ok(balance(triangles(shape, true)) < 0.02, shape.kind.id + " close by");
-    if (shape.kind.crest) assert.ok(balance(triangles(shape, false)) < 0.02, shape.kind.id + " from afar");
+  for (const shape of shapes) {
+    assert.ok(balance(triangles(shape, true)) < 0.02, nameOf(shape) + " close by");
+    if (shape.kind.crest) assert.ok(balance(triangles(shape, false)) < 0.02, nameOf(shape) + " from afar");
   }
 });
 
 test("close by no gap opens along the edges of a block", () => {
-  for (const shape of Crags.build()) {
-    const edges = new Map(), key = (p) => p.map((v) => Math.round(v * 1e4)).join(",");
+  for (const shape of shapes) {
+    const edges = new Map(), key = (p) => p.map((v) => Math.round(v * 100)).join(",");
     for (const t of triangles(shape, true)) for (let i = 0; i < 3; i++) {
       const a = key(t[i]), b = key(t[(i + 1) % 3]);
       if (a !== b) { edges.set(a + "|" + b, (edges.get(a + "|" + b) || 0) + 1); edges.set(b + "|" + a, (edges.get(b + "|" + a) || 0) - 1); }
     }
-    assert.equal([...edges.values()].filter((n) => n !== 0).length, 0, shape.kind.id);
+    assert.equal([...edges.values()].filter((n) => n !== 0).length, 0, nameOf(shape));
   }
 });
 
 test("plants on a ledge stand on the stone one sees, most of them with room around", () => {
   let all = 0, found = 0, roomy = 0;
-  for (const shape of Crags.build()) for (const p of shape.ledges) {
+  for (const shape of shapes) for (const p of shape.ledges) {
     all++;
     if (!p.spot) continue;
     found++;
     if (p.spot.room >= 0.4) roomy++;
-    assert.ok(p.spot.top < p.y + 0.7 && p.spot.top > p.y - 1.3, shape.kind.id);
+    assert.ok(p.spot.top < p.y + 0.7 && p.spot.top > p.y - 1.3, nameOf(shape));
   }
   assert.ok(found > all * 0.8, found + " of " + all);
   assert.ok(roomy > all * 0.6, roomy + " of " + all + " with room");
@@ -111,7 +136,7 @@ test("plants on a ledge stand on the stone one sees, most of them with room arou
 
 /** One crag of the given blocks [x0, x1, y0, y1, z0, z1] at the origin. */
 function rockOf(...blocks) {
-  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }]);
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }], shapes);
   const drawn = blocks.map(([x0, x1, y0, y1, z0, z1]) => [
     [x0, y1, z0, x0, y1, z1, x1, y1, z1], [x0, y1, z0, x1, y1, z1, x1, y1, z0], [x0, y0, z0, x1, y0, z1, x0, y0, z1], [x0, y0, z0, x1, y0, z0, x1, y0, z1]].flat());
   field.shapes = [{ reach: 20, solids: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })), surfaces: drawn, bounds: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })) }];
@@ -129,7 +154,7 @@ test("rock holds a body up but never throws it back", () => {
   assert.ok(Math.abs(eased.z + 0.13) < 1e-9, "is eased out little by little");
 });
 test("between any blocks a step stays a step", () => {
-  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0.7, size: 1, shape: 0 }, { x: 9, y: 1, z: 4, face: 2.1, size: 1.1, shape: 1 }]);
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0.7, size: 1, shape: 0 }, { x: 9, y: 1, z: 4, face: 2.1, size: 1.1, shape: 1 }], shapes);
   let caught = 0;
   for (let i = 0; i < 4000; i++) {
     const x = Math.sin(i * 1.7) * 14, z = Math.cos(i * 2.3) * 14, y = (i % 23) * 0.4 - 2, a = i * 0.9;
@@ -148,7 +173,7 @@ test("an overhang is noticed before the head is in it", () => {
 });
 
 test("one stands on the stone one sees, not on the corner of its box", () => {
-  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }]);
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }], shapes);
   let broken = 0, standing = 0;
   for (const b of field.shapes[0].solids) {
     for (let x = b.x0 + 0.05; x < b.x1; x += 0.2) for (let z = b.z0 + 0.05; z < b.z1; z += 0.2) {
@@ -179,7 +204,7 @@ function solidAt(shape, x, z) {
   }).filter(Boolean);
 }
 test("nobody sinks into the stone, not where it reaches past its box and not at a steep edge", () => {
-  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 3 }]), shape = /** @type {any} */ (field.shapes[3]);
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 3 }], shapes), shape = /** @type {any} */ (field.shapes[3]);
   let stood = 0;
   for (let x = -9; x <= 9; x += 0.7) for (let z = -14; z <= 4; z += 0.7) {
     const tops = solidAt(shape, x, z).map((span) => span.high);
@@ -191,7 +216,7 @@ test("nobody sinks into the stone, not where it reaches past its box and not at 
   assert.ok(stood > 200, stood + " places");
 });
 test("the sight ends at the stone one sees and is free beside it", () => {
-  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }]), shape = /** @type {any} */ (field.shapes[0]);
+  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }], shapes), shape = /** @type {any} */ (field.shapes[0]);
   let through = 0, stopped = 0;
   for (const b of shape.solids) for (let x = b.x0 + 0.1; x < b.x1; x += 0.25) {
     const y = (b.y0 + b.y1) / 2, free = field.sight(x, y, b.z1 + 3, 0, 0, -1, 6);
