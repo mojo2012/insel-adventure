@@ -11,7 +11,7 @@ const THREE = loaded.Color ? loaded : globalThis.THREE;
 ["gltf-loader.min.js", "js/core.js", "js/mesh-tools.js"].forEach(asset);
 const { load } = asset("js/model-store.js");
 const { read, MODELS } = require("../tools/models/pack.js");
-const { CROWNS, DIR, withFar } = require("../tools/models/far.js");
+const { CROWNS, place, withFar } = require("../tools/models/far.js");
 const { takeKey, reached, frameOf, standIn, sitting } = asset("js/crown-levels.js");
 const source = (/** @type {string} */ name) => fs.readFileSync(path.join(__dirname, "../assets/js", name + ".js"), "utf8");
 
@@ -21,7 +21,7 @@ test.before(async () => {
   globalThis.InselAdventure.ModelData = read(MODELS);
   models = await load(THREE);
 });
-const crown = (/** @type {string} */ name) => takeKey(THREE, models.shape("nature/" + name));
+const crown = (/** @type {string} */ name) => takeKey(THREE, models.shape(name));
 
 test("a crown further away is the same crown with fewer leaves", () => {
   for (const name of Object.keys(CROWNS)) {
@@ -54,12 +54,12 @@ test("what the crown leaves out on reaching its key had no size any more, so nob
 });
 test("writing the shape key again changes nothing", () => {
   for (const [name, how] of Object.entries(CROWNS)) {
-    const file = fs.readFileSync(path.join(DIR, name + ".glb"));
+    const file = fs.readFileSync(place(name));
     assert.ok(withFar(file, how).equals(file), name);
   }
 });
 test("the flat crown shows on each plane the photograph from that side", () => {
-  const near = reached(THREE, crown("pine-crown")), flat = standIn(THREE, near, 0.32, false), sit = sitting(THREE, near, new THREE.MeshBasicMaterial());
+  const near = reached(THREE, crown("nature/pine-crown")), flat = standIn(THREE, near, 0.32, false), sit = sitting(THREE, near, new THREE.MeshBasicMaterial());
   const frame = frameOf(near), p = flat.attributes.position, uv = flat.attributes.uv;
   assert.equal(flat.index.count, 24);
   sit.scene.updateMatrixWorld(true);

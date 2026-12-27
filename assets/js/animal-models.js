@@ -24,6 +24,8 @@
     horse: { gait: { walk: 1.95, trot: 2.7, run: 5.4, lift: 0.17, bob: 0.028, graze: [1.55, -0.42], alert: -0.14, trotPhase: [0, 0.5, 0.5, 0] } }
   };
 
+  var FAR = 35;   // metres; from there the simpler shape in the file differs by less than a pixel
+
   /* ---------- Coat ---------- */
   function coatTexture(THREE, seed, stretch, contrast) {
     var n = 128, data = new Uint8Array(n * n * 4);
@@ -55,11 +57,14 @@
       if (built[kind]) return built[kind];
       /** @type {any} */
       var made = built[kind] = { coats: {} };
-      options.models.file("animals/" + kind + (low && KINDS[kind] ? "-low" : "")).traverse(function (o) {
+      options.models.file("animals/" + kind).traverse(function (o) {
         if (o.isSkinnedMesh) { made.geometry = o.geometry; made.material = o.material; made.order = o.skeleton.bones.map(function (b) { return b.name; }); made.first = o.skeleton.bones[0]; }
         if (o.isMesh) { finish(o.material); o.castShadow = o.name === "antlers"; }
       });
+      var simpler = InselAdventure.FarShapes.of(THREE, made.geometry);
+      if (low) made.geometry = simpler;
       made.geometry.computeBoundingSphere();
+      made.far = { geometry: simpler, coats: {} };
       return made;
     }
     /** The body in another coat: colours of its own (_COLOR_<coat> in the file), all else shared. */
@@ -79,14 +84,17 @@
       make: function (kind, variant) {
         var b = build(kind), root = new THREE.Group(), body = new THREE.Group(), first = b.first.clone(true);
         var bones = b.order.map(function (name) { return first.getObjectByName(name); });
-        var mesh = new THREE.SkinnedMesh(coatGeometry(b, variant.coat), b.material), antlers = first.getObjectByName("antlers");
+        var near = coatGeometry(b, variant.coat), far = coatGeometry(b.far, variant.coat);
+        var mesh = new THREE.SkinnedMesh(near, b.material), antlers = first.getObjectByName("antlers");
         mesh.add(first); mesh.bind(new THREE.Skeleton(bones));
         mesh.castShadow = true; mesh.receiveShadow = !low;
         /* Room for every pose, so that nothing vanishes at the edge of the picture. */
         mesh.boundingSphere = b.geometry.boundingSphere.clone(); mesh.boundingSphere.radius *= 1.9;
         if (antlers && !variant.male) antlers.removeFromParent();
         body.add(mesh); root.add(body); root.scale.setScalar(variant.size || 1);
-        return { root: root, body: body, bones: bones, mesh: mesh, rest: bones.map(function (q) { return q.position.clone(); }), spec: KINDS[kind], kind: kind };
+        return { root: root, body: body, bones: bones, mesh: mesh, rest: bones.map(function (q) { return q.position.clone(); }), spec: KINDS[kind], kind: kind,
+          /** Takes the simpler shape when it is that many metres away. */
+          look: function (/** @type {number} */ d) { mesh.geometry = d > FAR ? far : near; } };
       }
     };
   }

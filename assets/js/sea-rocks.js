@@ -127,7 +127,7 @@
     /** With the simple one for far away. */
     function both(name) {
       var g = shape(name);
-      g.userData.far = shape(name + "-far");
+      g.userData.far = InselAdventure.FarShapes.of(THREE, g);
       return g;
     }
     var stacks = [1, 2, 3, 4].map(function (n) { return both("stack-" + n); }), arch = both("arch"), edges = stacks.map(waterline);

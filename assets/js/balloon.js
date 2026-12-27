@@ -96,7 +96,6 @@
     mesh.customDepthMaterial = windy(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), wind);
     mesh.castShadow = mesh.receiveShadow = true;
     geometry.computeBoundingSphere(); geometry.boundingSphere.radius += 3;
-    site.root.add(mesh);
     return mesh;
   }
 
@@ -144,15 +143,18 @@
   /* ---------- The whole ---------- */
   /** Hangs the parts of the file of the place (assets/scenes/balloon.glb) into the oak and lets the wind at them. */
   function hang(site) {
-    var THREE = site.THREE, parts = site.scene.parts, swing = new Swing(), place = site.place, basket = parts.basket.group;
+    var THREE = site.THREE, parts = site.scene.parts, swing = new Swing(), place = site.place, basket = new THREE.Group();
     var wind = { uDrag: { value: new THREE.Vector4(0, 0, 1, 0) }, uBlow: { value: new THREE.Vector2(0, 0) } };
     /* Free of tall grass, so that the finds are seen. */
     site.glade = [0.6, 6.8, 5.0];
     oak(site);
     function blown(name, way) {
-      var mesh = parts[name].group.children[0], material = mesh.material.clone();
-      if (name === "envelope") { tear(THREE, mesh.geometry); material.alphaTest = 0.5; }
-      moving(site, mesh.geometry, material, wind, way(mesh.geometry));
+      var levels = [parts[name].group, parts[name].far].map(function (group) {
+        var mesh = group.children[0], material = mesh.material.clone();
+        if (name === "envelope") { tear(THREE, mesh.geometry); material.alphaTest = 0.5; }
+        return moving(site, mesh.geometry, material, wind, way(mesh.geometry));
+      });
+      site.root.add(site.levels(levels[0], levels[1]));
     }
     blown("envelope", function () { return give; });
     blown("net", function () { return give; });
@@ -162,7 +164,9 @@
     blown("line", function () { return function (x, y) { return [y < 7 ? 0 : smooth(4.4, 0.8, x), 0]; }; });
 
     /* The basket hangs from the ring and swings with it. */
-    basket.traverse(function (m) { m.castShadow = m.receiveShadow = true; });
+    [parts.basket.group, parts.basket.far].forEach(function (g) { g.position.set(0, 0, 0); g.quaternion.identity(); });
+    basket.add(site.levels(parts.basket.group, parts.basket.far));
+    basket.traverse(function (/** @type {any} */ m) { m.castShadow = m.receiveShadow = true; });
     site.root.add(basket);
     /** blow: strength of the wind; dx, dz: where it blows to in the world. */
     site.sway = function (dt, blow, dx, dz) {

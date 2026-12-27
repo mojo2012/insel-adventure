@@ -1191,8 +1191,8 @@
       if (twigs) geometry.userData.twigs = twigs.map(function (_v, i) { return i % 3 ? null : twigs.slice(i, i + 3); }).filter(Boolean);
       return geometry;
     }
-    function stone(name) {
-      var geometry = shape(name).toNonIndexed();
+    function stone(/** @type {string} */ name, /** @type {boolean} */ far) {
+      var whole = shape(name), geometry = (far ? InselAdventure.FarShapes.of(THREE, whole) : whole).toNonIndexed();
       geometry.deleteAttribute("uv"); geometry.deleteAttribute("color");
       return geometry;
     }
@@ -1206,9 +1206,9 @@
       shrub: shape("shrub"),
       frond: shape("palm-frond"),
       palmHeart: shape("palm-heart"),
-      rock: stone("rock"),
-      rockFar: stone("rock-far"),
-      boulders: [1, 2, 3, 4].map(function (n) { return stone("boulder-" + n); })
+      rock: stone("rock", false),
+      rockFar: stone("rock", true),
+      boulders: [1, 2, 3, 4].map(function (n) { return stone("boulder-" + n, false); })
     };
     var maps = { foliage: atlas, leaflet: leafletTexture(THREE, stamps) };
     /* Further away: the crown when its shape key is reached, and photographs of that. Of each: height

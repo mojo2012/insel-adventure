@@ -9,8 +9,8 @@ buildings, and in folders:
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
 | `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `branch`, the wood of the piles, along x | the same |
 | `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered, `-far` the simpler one for the distance | the same |
-| `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones; `-low` is for low graphics. The songbird is seen from far below, its wings span 4.2 m. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
-| `figure` | The player, and `figure-low` for others and slow machines | skins over one skeleton |
+| `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones. The songbird is seen from far below, its wings span 4.2 m. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
+| `figure` | The player | skins over one skeleton |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
 | `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
@@ -39,7 +39,7 @@ the pictures the game paints; keep them. What a crown
 or frond looks like further away is in the same file, as the shape key `far`: most cards
 shrink to a point, the others grow wider in their places. The game follows the key little
 by little with the distance, then leaves out what has shrunk to nothing, and takes the
-pictures for far away from what is left. `node tools/models/far.js tree-crown` writes the
+pictures for far away from what is left. `node tools/models/far.js nature/tree-crown` writes the
 key anew after the leaves were changed; it can also be edited in Blender. The property
 `farLight` of the mesh is how bright the leaves are then, 1 is as before.
 
@@ -54,7 +54,20 @@ Plants with the surface `leaves` lie on the sheet of photographed leaves and blo
 Rocks in the sea (`sea-*`) have the waterline at y = 0, there the weed is painted on and
 the foam lies around the cut. A stack is 1 high and about 1 in radius, the legs of the arch
 stand at x = -1 and 1. The game stretches them and sinks what is below into the sea.
-`sea-boulder-*` and `sea-rock` have their origin in the middle; `-far` is for the distance.
+`sea-boulder-*` and `sea-rock` have their origin in the middle.
+
+## Further away
+
+Animals, the figure, the rocks and arch in the sea, the loose rock and the props of the
+places hold their simpler shape themselves, as the shape key `far`: corners move onto their
+neighbours, and the game leaves out every triangle that has no area then. The places in
+`assets/scenes` do the same. How much may be lost is in the table `SHAPES` of
+`tools/models/far.js`.
+
+After changing such a model, write the key anew: `node tools/models/far.js animals/deer`
+(without a name: all of them), then pack. To simplify by hand, choose the key in Blender and
+merge corners by moving them to the very same spot. Without a key the model simply looks the
+same at every distance.
 
 ## Bones
 
@@ -86,7 +99,7 @@ their grain from the game, `bump` says how deep.
 | `wing-left`, `wing-right` | Butterfly, songbird: beat; those of a butterfly get their colours from the game |
 | `claw-left`, `leg-left-1` ... | Crab: turn about their own origin |
 | shape key `leap` | Frog: stretched out in the leap |
-| shape key `far` | Crown, shrub, palm frond: as it looks further away |
+| shape key `far` | As it looks further away, see "Further away" and "Trees and rocks" |
 | `catch1` to `catch4` | Fish trap: there once so much is caught |
 | `lamp` | Lighthouse: brighter at night |
 | `flame`, `light` | Torch: where the flame is. Lamp: what glows |

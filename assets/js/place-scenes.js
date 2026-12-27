@@ -20,7 +20,8 @@
  *
  * All else is to look at. A material with the property surface is drawn with that
  * material of the places, tinted to the colour in the file, and everything of one
- * surface becomes a single mesh, no matter how many objects it is in the editor.
+ * surface becomes a single mesh, no matter how many objects it is in the editor. The
+ * shape key "far" is what an object looks like further away (far-shapes.js).
  */
 (function (global) {
   "use strict";
@@ -28,14 +29,15 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var MeshTools = InselAdventure.MeshTools || require("./mesh-tools.js").MeshTools;
+  var FarShapes = InselAdventure.FarShapes || require("./far-shapes.js");
 
   /** Triangles of one surface out of many meshes, as one mesh. */
   class Heap {
     constructor() { this.parts = []; this.corners = this.indices = 0; }
-    /** tint: rgb of these triangles as a share of the colour of the material, times the paint of the corners. */
-    add(mesh, tint, world) {
-      var g = mesh.geometry, corners = g.attributes.position.count;
-      this.parts.push({ mesh: mesh, tint: tint, world: world });
+    /** g: the shape; tint: rgb of these triangles as a share of the colour of the material, times the paint of the corners. */
+    add(/** @type {any} */ g, tint, world) {
+      var corners = g.attributes.position.count;
+      this.parts.push({ shape: g, tint: tint, world: world });
       this.corners += corners;
       this.indices += g.index ? g.index.count : corners;
     }
@@ -44,7 +46,7 @@
       var pos = new Float32Array(this.corners * 3), nor = new Float32Array(this.corners * 3), col = new Float32Array(this.corners * 3), uv = new Float32Array(this.corners * 2);
       var idx = this.corners > 65535 ? new Uint32Array(this.indices) : new Uint16Array(this.indices), used = 0, next = 0, normals = new THREE.Matrix3();
       this.parts.forEach(function (part) {
-        var world = part.world, g = part.mesh.geometry, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, paint = g.attributes.color, order = g.index;
+        var world = part.world, g = part.shape, at = g.attributes.position, normal = g.attributes.normal, own = g.attributes.uv, paint = g.attributes.color, order = g.index;
         var m = world.elements, n = normals.getNormalMatrix(world).elements, flip = world.determinant() < 0, count = (order || at).count, taken = new Int32Array(at.count).fill(-1);
         for (var i = 0; i < count; i++) {
           /* A mirrored object has its corners the other way round. */
@@ -71,32 +73,40 @@
   }
 
   /**
-   * Things that are there together: { group, obstacles [x, z, radius], solids, signs },
-   * drawn in one mesh for every surface. frame: matrix of what moves as a whole; all in
+   * Things that are there together: { group, far, obstacles [x, z, radius], solids, signs },
+   * drawn in one mesh for every surface; far is the same with the simpler shapes for
+   * further away, or null if levels was not asked for. frame: matrix of what moves as a whole; all in
    * it counts from there, and the group stands in its place.
    */
   class Stock {
-    constructor(THREE, mats, frame) {
+    constructor(THREE, mats, levels, frame) {
       this.THREE = THREE; this.mats = mats; this.group = new THREE.Group(); this.obstacles = []; this.solids = []; this.signs = []; this.heaps = {};
+      this.far = levels ? new THREE.Group() : null; this.farHeaps = {};
       this.inner = frame ? frame.clone().invert() : null;
       if (frame) frame.decompose(this.group.position, this.group.quaternion, this.group.scale);
+      if (this.far) { this.far.position.copy(this.group.position); this.far.quaternion.copy(this.group.quaternion); this.far.scale.copy(this.group.scale); }
     }
     /** world: where it stands. */
     add(mesh, world) {
       if (this.inner) world = new this.THREE.Matrix4().multiplyMatrices(this.inner, world);
-      var THREE = this.THREE, surface = mesh.material.userData.surface, like = this.mats[surface];
+      this.put(this.group, this.heaps, mesh.geometry, mesh.material, world);
+      if (this.far) this.put(this.far, this.farHeaps, FarShapes.of(this.THREE, mesh.geometry), mesh.material, world);
+    }
+    put(/** @type {any} */ group, /** @type {any} */ heaps, /** @type {any} */ shape, /** @type {any} */ material, /** @type {any} */ world) {
+      var THREE = this.THREE, surface = material.userData.surface, like = this.mats[surface];
       if (!like) {
-        var own = new THREE.Mesh(mesh.geometry, mesh.material);
+        var own = new THREE.Mesh(shape, material);
         world.decompose(own.position, own.quaternion, own.scale);
-        this.group.add(own);
+        group.add(own);
         return;
       }
-      var c = mesh.material.color, base = like.color;
-      (this.heaps[surface] = this.heaps[surface] || new Heap()).add(mesh, [c.r / base.r, c.g / base.g, c.b / base.b], world);
+      var c = material.color, base = like.color;
+      (heaps[surface] = heaps[surface] || new Heap()).add(shape, [c.r / base.r, c.g / base.g, c.b / base.b], world);
     }
     finish() {
       Object.keys(this.heaps).forEach((surface) => { this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface])); });
-      return { group: this.group, obstacles: this.obstacles, solids: this.solids, signs: this.signs };
+      Object.keys(this.farHeaps).forEach((surface) => { if (this.farHeaps[surface].indices) this.far.add(this.farHeaps[surface].mesh(this.THREE, this.mats[surface])); });
+      return { group: this.group, far: this.far, obstacles: this.obstacles, solids: this.solids, signs: this.signs };
     }
   }
 
@@ -117,17 +127,17 @@
   }
 
   /**
-   * What the file of a place holds: { group, obstacles [x, z, radius],
+   * What the file of a place holds: { group, far (see Stock), obstacles [x, z, radius],
    * finds { id: { x, y, z, rot } }, paintings { picture, at, rot, width, height },
    * veins { ore, x, y, z, nx, nz }, solids (see boxOf), signs { phrase, at, turn, width,
    * height, dark }, plants { kind, matrix, tint }, until { event: { group, obstacles, solids, signs,
    * x, y, z } }, parts { name: the same } }.
    * mats: materials of the places by the name of their surface. models: ModelStore, for
    * files that refer to models. ground(x, z): height of the ground, for files that stand
-   * in more than one place.
+   * in more than one place. levels: with the simpler shapes for further away.
    */
-  function read(THREE, root, mats, models, ground) {
-    var all = new Stock(THREE, mats), finds = {}, paintings = [], veins = [], plants = [], until = {}, parts = {};
+  function read(THREE, root, mats, models, ground, /** @type {boolean | undefined} */ levels) {
+    var all = new Stock(THREE, mats, levels), finds = {}, paintings = [], veins = [], plants = [], until = {}, parts = {};
     var at = new THREE.Vector3(), out = new THREE.Vector3();
     /* lift: how much higher the ground is here than in the file. */
     function visit(o, stock, lift) {
@@ -138,11 +148,11 @@
       out.setFromMatrixColumn(world, 2);
       var rot = Math.atan2(out.x, out.z);
       if (given.until) {
-        stock = new Stock(THREE, mats);
+        stock = new Stock(THREE, mats, false);
         until[given.until] = { stock: stock, x: at.x, y: at.y, z: at.z };
       }
       if (given.part) {
-        stock = new Stock(THREE, mats, world);
+        stock = new Stock(THREE, mats, levels, world);
         parts[given.part] = { stock: stock, x: at.x, y: at.y, z: at.z };
       }
       if (given.radius) stock.obstacles.push([at.x, at.z, given.radius]);

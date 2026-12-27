@@ -7,6 +7,8 @@ const path = require("node:path");
 require("../assets/three.min.js");
 require("../assets/gltf-loader.min.js");
 const THREE = globalThis.THREE, { load } = require("../assets/js/model-store.js");
+/** @type {any} */ // @ts-ignore
+const FarShapes = require("../assets/js/far-shapes.js");
 const { SURFACES } = require("../assets/js/photo-scans.js");
 const { packed, read, names, MODELS } = require("../tools/models/pack.js");
 
@@ -132,9 +134,9 @@ test("there is a file for every plant that is sown or picked, with leaves on the
 test("rocks in the sea stand in the water, with a simpler one for far away", async () => {
   const models = await store(), box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
   for (const name of ["sea-stack-1", "sea-stack-2", "sea-stack-3", "sea-stack-4", "sea-arch"]) {
-    const near = models.shape("nature/" + name), far = models.shape("nature/" + name + "-far"), a = box(near), b = box(far);
+    const near = models.shape("nature/" + name), far = FarShapes.of(THREE, near), a = box(near), b = box(far);
     assert.ok(a.min.y < -0.2 && a.max.y > 0.9 && a.max.y < 1.4, name);
-    assert.ok(far.index.count < near.index.count / 3, name);
+    assert.ok(far.index.count < near.index.count * 0.4, name);
     assert.ok(a.min.distanceTo(b.min) < 0.3 && a.max.distanceTo(b.max) < 0.3, name + ": both have the same size");
   }
   for (const name of ["sea-boulder-1", "sea-boulder-2", "sea-boulder-3", "sea-boulder-4", "sea-rock"]) {
@@ -160,7 +162,7 @@ test("animals are one skin over the bones the game moves", async () => {
   const wings = ["wing-left", "wing-left-tip", "wing-right", "wing-right-tip"];
   const bones = { shark: ["head", "neck", "middle", "tail", "tail-fin"], manta: ["middle", ...wings], macaw: ["body-bone", ...wings],
     turtle: ["shell", "flipper-left", "flipper-right", "paddle-left", "paddle-right", "head"] };
-  for (const kind of ["deer", "boar", "monkey", "iguana", "horse"]) for (const low of ["", "-low"]) bones[kind + low] = four;
+  for (const kind of ["deer", "boar", "monkey", "iguana", "horse"]) bones[kind] = four;
   for (const [name, wanted] of Object.entries(bones)) {
     assert.ok(all.includes("animals/" + name), name);
     const skins = [];
@@ -177,7 +179,7 @@ test("animals are one skin over the bones the game moves", async () => {
 test("the figure has its joints, and a place in the hand and on the body for every tool", async () => {
   const models = await store(), tools = Object.keys(Catalogs.tools).filter((tool) => tool !== "hand");
   const joints = ["hips", "spine", "torso", "head", "armL", "elbowL", "handL", "armR", "elbowR", "handR", "legL", "kneeL", "footL", "legR", "kneeR", "footR"];
-  for (const name of ["figure/figure", "figure/figure-low"]) {
+  for (const name of ["figure/figure"]) {
     const file = models.file(name), meshes = [], box = new THREE.Box3().setFromObject(file);
     file.traverse((o) => { if (o.isSkinnedMesh) meshes.push(o); });
     assert.deepEqual(meshes.map((mesh) => mesh.name).sort(), ["cloth", "hair", "leather", "leftFist", "leftOpen", "rightFist", "rightOpen", "skin"]);

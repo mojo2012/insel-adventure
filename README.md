@@ -1023,6 +1023,9 @@ Three.js dependency and can be tested in Node.
   with its obstacles, finds and paintings
 - `assets/js/model-packing.js` — `ModelPacking`: glTF files made small for the download
   and back again
+- `assets/js/far-shapes.js` — `FarShapes`: the simpler shape of a model for the distance,
+  from the shape key `far` in its file. `tools/models/far.js` writes the keys
+  (`simplify.js` moves the corners together, `glb-file.js` reads and writes the file)
 - `assets/js/model-store.js` — `ModelStore`: these files as Three.js objects, with
   collider and moving parts. `assets/gltf-loader.min.js` is the loader of Three.js,
   bundled from `tools/models/loader-entry.js`

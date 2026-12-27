@@ -299,6 +299,7 @@
               a.wait = 0;
             }
             a.model.mesh.castShadow = d < 60;
+            a.model.look(d);
             if (a.kind === "horse") {
               if (!seenHorse && d < 65) { seenHorse = true; if (o.onSee) o.onSee("horse"); }
               /* Hoofbeats: loud in the gallop, soft at walk and trot. */

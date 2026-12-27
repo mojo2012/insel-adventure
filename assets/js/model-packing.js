@@ -55,7 +55,7 @@
       if (first) mesh.primitives.forEach(function (p) {
         p.material = keep("materials", p.material);
         p.indices = keep("accessors", p.indices);
-        Object.keys(p.attributes).forEach(function (name) { p.attributes[name] = keep("accessors", p.attributes[name]); });
+        [p.attributes].concat(p.targets || []).forEach(function (/** @type {any} */ list) { Object.keys(list).forEach(function (name) { list[name] = keep("accessors", list[name]); }); });
       });
     });
     Object.keys(kept).forEach(function (list) { if (kept[list].length) json[list] = kept[list]; else delete json[list]; });

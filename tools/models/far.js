@@ -1,31 +1,53 @@
 "use strict";
 /*
- * Writes the shape key "far" into crowns and fronds of assets/models/nature:
+ * Writes the shape key "far" into models and scenes, what they look like further away:
  *
- *   node tools/models/far.js              all of them
- *   node tools/models/far.js tree-crown   only this one
+ *   node tools/models/far.js                      all of them
+ *   node tools/models/far.js nature/tree-crown    only this one
+ *   node tools/models/far.js scenes/village
  *
- * It is what the leaves become with the distance: most shrink to a point, the others
- * grow wider in their places, inside the same outline. The game follows it little by
- * little (tree-fading.js), so nobody sees a change. It can be edited in Blender like
- * any shape key; this tool then would write over it. Run it after changing the leaves
- * of a crown, and tools/models/pack.js afterwards.
+ * Crowns and fronds: most leaves shrink to a point, the others grow wider in their
+ * places, inside the same outline. The game follows the key little by little
+ * (tree-fading.js), so nobody sees a change. All else (SHAPES): corners move onto their
+ * neighbours (simplify.js) as long as no surface moves by more than about a pixel at the
+ * distance where the game takes the simpler shape (far-shapes.js). The key can be
+ * edited in Blender like any shape key; this tool then would write over it. Run it after
+ * changing a shape, and tools/models/pack.js afterwards.
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const { GlbFile } = require("./glb-file.js");
+const { simplify } = require("./simplify.js");
 
-const DIR = path.join(__dirname, "..", "..", "assets", "models", "nature");
+const ASSETS = path.join(__dirname, "..", "..", "assets"), MODELS = path.join(ASSETS, "models");
 /** keep: cards of leaves that stay; wider: how much they grow; light: brightness then, so that it looks the same. */
 /** @type {Record<string, { keep: number, wider: number, light: number }>} */
 const CROWNS = {
-  "tree-crown": { keep: 62, wider: 1.34, light: 0.90 },
-  "tree-crown-big": { keep: 180, wider: 1.6, light: 0.88 },
-  "birch-crown": { keep: 36, wider: 1.36, light: 0.99 },
-  "willow-crown": { keep: 34, wider: 1.5, light: 1 },
-  "pine-crown": { keep: 46, wider: 1.4, light: 1 },
-  "shrub": { keep: 30, wider: 1.3, light: 1 },
-  "palm-frond": { keep: 24, wider: 1.9, light: 1 }
+  "nature/tree-crown": { keep: 62, wider: 1.34, light: 0.90 },
+  "nature/tree-crown-big": { keep: 180, wider: 1.6, light: 0.88 },
+  "nature/birch-crown": { keep: 36, wider: 1.36, light: 0.99 },
+  "nature/willow-crown": { keep: 34, wider: 1.5, light: 1 },
+  "nature/pine-crown": { keep: 46, wider: 1.4, light: 1 },
+  "nature/shrub": { keep: 30, wider: 1.3, light: 1 },
+  "nature/palm-frond": { keep: 24, wider: 1.9, light: 1 }
 };
+/**
+ * error: metres a surface may move; tiny: loose pieces smaller than that vanish; paint:
+ * metres that a corner of quite another colour counts like (eyes and markings stay);
+ * skins: only what bends over bones, the rest of the file is small anyway.
+ * The first line that fits counts. Interiors have none, nobody sees them from afar.
+ * @type {[RegExp, { error: number, tiny?: number, paint?: number, skins?: boolean }][]}
+ */
+const SHAPES = [
+  [/^scenes\/(cave|cliffCave|mine|colliery|firetemple)/, { error: 0 }],
+  [/^scenes\//, { error: 0.12, tiny: 0.2, paint: 0.5 }],
+  [/^props\/(barrel|crate|hull|pot|lorry|lantern|pickaxe|beast|stone)/, { error: 0.12, tiny: 0.2, paint: 0.5 }],
+  [/^animals\/(deer|boar|monkey|iguana|horse)$/, { error: 0.012, paint: 0.07, skins: true }],
+  [/^figure\//, { error: 0.006, paint: 0.02, skins: true }],
+  /* Up to 40 times as large in the game. */
+  [/^nature\/sea-(stack|arch)/, { error: 0.07 }],
+  [/^nature\/rock$/, { error: 0.12 }]
+];
 const CARD = 10;   // corners of the largest card of leaves; pieces with more are core or stem
 
 /** @typedef {[number, number, number]} Point */
@@ -99,54 +121,79 @@ function farther(shape, keep, wider) {
   return moved;
 }
 
-const WIDTHS = /** @type {Record<number, number>} */ ({ 5121: 1, 5123: 2, 5125: 4, 5126: 4 }), ITEMS = /** @type {Record<string, number>} */ ({ SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 });
-/** The file with its key. @param {Buffer} file @param {{ keep: number, wider: number, light: number }} how */
+/** The file with the key of its leaves. @param {Buffer} file @param {{ keep: number, wider: number, light: number }} how */
 function withFar(file, how) {
-  const length = file.readUInt32LE(12), json = JSON.parse(file.toString("utf8", 20, 20 + length)), body = file.subarray(28 + length);
-  if (json.meshes.length !== 1 || json.meshes[0].primitives.length !== 1) throw new Error("only one mesh of one material can have the key");
-  const mesh = json.meshes[0], shape = mesh.primitives[0];
-  /** @param {number} number @returns {number[][]} */
-  const read = (number) => {
-    const a = json.accessors[number], view = json.bufferViews[a.bufferView], width = WIDTHS[a.componentType] ?? 4, items = ITEMS[a.type] ?? 1;
-    const from = (view.byteOffset || 0) + (a.byteOffset || 0), stride = view.byteStride || width * items;
-    return Array.from({ length: a.count }, (_, i) => Array.from({ length: items }, (_n, k) => {
-      const place = from + i * stride + k * width;
-      return width === 1 ? body.readUInt8(place) : width === 2 ? body.readUInt16LE(place) : a.componentType === 5126 ? body.readFloatLE(place) : body.readUInt32LE(place);
-    }));
-  };
-  const moved = farther({ position: read(shape.attributes.POSITION), uv: read(shape.attributes.TEXCOORD_0), color: read(shape.attributes.COLOR_0), index: read(shape.indices).flat() }, how.keep, how.wider);
-  const low = [0, 1, 2].map((k) => moved.reduce((m, v, i) => i % 3 === k ? Math.min(m, v) : m, Infinity)), high = [0, 1, 2].map((k) => moved.reduce((m, v, i) => i % 3 === k ? Math.max(m, v) : m, -Infinity));
-  let data = body.subarray(0, json.buffers[0].byteLength);
-  const bytes = Buffer.from(moved.buffer), old = (mesh.extras?.targetNames || []).indexOf("far");
-  if (old < 0) {
-    data = Buffer.concat([data, Buffer.alloc(-data.length & 3), bytes]);
-    json.bufferViews.push({ buffer: 0, byteOffset: data.length - bytes.length, byteLength: bytes.length, target: 34962 });
-    json.accessors.push({ bufferView: json.bufferViews.length - 1, componentType: 5126, count: moved.length / 3, type: "VEC3", min: low, max: high });
-    shape.targets = [...(shape.targets || []), { POSITION: json.accessors.length - 1 }];
-    mesh.extras = { ...mesh.extras, targetNames: [...(mesh.extras?.targetNames || []), "far"] };
-    mesh.weights = shape.targets.map(() => 0);
-  } else {
-    const a = json.accessors[shape.targets[old].POSITION], view = json.bufferViews[a.bufferView];
-    data = Buffer.from(data);
-    bytes.copy(data, (view.byteOffset || 0) + (a.byteOffset || 0));
-    a.min = low; a.max = high;
-  }
+  const glb = new GlbFile(file), mesh = glb.json.meshes[0], shape = mesh.primitives[0];
+  if (glb.json.meshes.length !== 1 || mesh.primitives.length !== 1) throw new Error("a crown is one mesh of one material");
+  const { POSITION, TEXCOORD_0, COLOR_0 } = shape.attributes;
+  glb.setKey(mesh, "far", [farther({ position: glb.read(POSITION), uv: glb.read(TEXCOORD_0), color: glb.read(COLOR_0), index: glb.corners(shape) }, how.keep, how.wider)]);
   mesh.extras.farLight = how.light;
-  json.buffers[0].byteLength = data.length;
-  const text = Buffer.from(JSON.stringify(json)), head = Buffer.concat([text, Buffer.alloc(-text.length & 3, 32)]), rest = Buffer.concat([data, Buffer.alloc(-data.length & 3)]);
-  const start = Buffer.alloc(20), middle = Buffer.alloc(8);
-  [0x46546C67, 2, 28 + head.length + rest.length, head.length, 0x4E4F534A].forEach((v, i) => start.writeUInt32LE(v, i * 4));
-  [rest.length, 0x004E4942].forEach((v, i) => middle.writeUInt32LE(v, i * 4));
-  return Buffer.concat([start, head, middle, rest]);
+  return glb.pack();
 }
 
-module.exports = { withFar, CROWNS, DIR };
+/** @typedef {[Point, Point, Point]} Axes */
+/** @param {[number, number, number, number]} q @param {Point} v @returns {Point} */
+function turned([x, y, z, w], v) {
+  const a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]);
+  return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a];
+}
+/** How long the axes of every mesh are where it is drawn largest. @param {any} json */
+function largest(json) {
+  /** @type {Map<number, Point>} */
+  const sizes = new Map();
+  const visit = (/** @type {number} */ i, /** @type {Axes} */ axes) => {
+    const node = json.nodes[i], scale = node.scale || [1, 1, 1], turn = node.rotation || [0, 0, 0, 1];
+    const own = /** @type {Axes} */ (/** @type {Point[]} */ ([[scale[0], 0, 0], [0, scale[1], 0], [0, 0, scale[2]]]).map((v) => {
+      const t = turned(turn, v);
+      return [0, 1, 2].map((k) => axes.reduce((sum, axis, n) => sum + (axis[k] ?? 0) * (t[n] ?? 0), 0));
+    }));
+    if (node.mesh != null && !node.extras?.solid && !node.extras?.model) {
+      const before = sizes.get(node.mesh) || [0, 0, 0];
+      sizes.set(node.mesh, /** @type {Point} */ (own.map((v, k) => Math.max(before[k] ?? 0, Math.hypot(...v)))));
+    }
+    for (const child of node.children || []) visit(child, own);
+  };
+  for (const root of json.scenes[json.scene || 0].nodes) visit(root, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+  return sizes;
+}
+/**
+ * The file with simpler shapes for further away; a mesh that hardly gets simpler has none.
+ * @param {Buffer} file @param {{ error: number, tiny?: number, paint?: number, skins?: boolean }} how
+ */
+function withSimpler(file, { error, tiny = 0, paint = 0, skins = false }) {
+  const glb = new GlbFile(file), sizes = largest(glb.json);
+  glb.json.meshes.forEach((/** @type {any} */ mesh, /** @type {number} */ i) => {
+    const size = sizes.get(i);
+    let before = 0, after = 0;
+    const bends = glb.json.nodes.some((/** @type {any} */ node) => node.mesh === i && node.skin != null);
+    const moves = size && error && (bends || !skins) ? mesh.primitives.map((/** @type {any} */ shape) => {
+      const position = glb.read(shape.attributes.POSITION).map((p) => p.map((v, k) => v * (size[k] ?? 1))), corners = glb.corners(shape);
+      const made = simplify(position, corners, { error, tiny, keep: paint, paint: paint && shape.attributes.COLOR_0 != null ? glb.read(shape.attributes.COLOR_0) : undefined });
+      before += corners.length / 3; after += made.left;
+      return made.moves.map((v, n) => v / (size[n % 3] || 1));
+    }) : null;
+    glb.setKey(mesh, "far", moves && after < before * 0.8 ? moves : null);
+  });
+  return glb.pack();
+}
+
+/** Where the file of that name is. @param {string} name */
+function place(name) { return path.join(name.startsWith("scenes/") ? ASSETS : MODELS, name + ".glb"); }
+/** The file with its key as this tool writes it, or null if it gets none. @param {string} name */
+function written(name) {
+  const crown = CROWNS[name], shape = SHAPES.find(([fits]) => fits.test(name))?.[1];
+  if (!crown && !shape) return null;
+  const file = fs.readFileSync(place(name));
+  return crown ? withFar(file, crown) : shape ? withSimpler(file, shape) : null;
+}
+
+module.exports = { withFar, withSimpler, written, place, CROWNS, SHAPES };
 if (require.main === module) {
-  const asked = process.argv.slice(2);
-  for (const name of asked.length ? asked : Object.keys(CROWNS)) {
-    const how = CROWNS[name], file = path.join(DIR, name + ".glb");
-    if (!how) throw new Error(`${name} has no line in the table of tools/models/far.js`);
-    fs.writeFileSync(file, withFar(fs.readFileSync(file), how));
-    console.log(name, fs.statSync(file).size, "bytes");
+  const { names, MODELS: models, SCENES: scenes } = require("./pack.js"), asked = process.argv.slice(2);
+  for (const name of asked.length ? asked : [...names(models), ...names(scenes).map((/** @type {string} */ scene) => "scenes/" + scene)]) {
+    const file = written(name);
+    if (!file) { if (asked.length) throw new Error(`${name} has no line in the tables of tools/models/far.js`); continue; }
+    fs.writeFileSync(place(name), file);
+    console.log(name, file.length, "bytes");
   }
 }

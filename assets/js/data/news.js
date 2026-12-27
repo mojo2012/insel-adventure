@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Leistung", title: "Weniger Arbeit für die Grafikkarte",
+      text: "Siedlung, Tempel, Dorf, Schiffe, Ballon und Tiere werden aus der Ferne einfacher gezeichnet und bekommen ihre Einzelheiten, sobald du näher kommst.",
+      en: { title: "Less work for the graphics card",
+        text: "The settlement, temples, village, ships, balloon and animals are drawn more simply from afar and get their details as you come closer." } },
     { tag: "Aussehen", title: "Bäume verändern sich nicht mehr beim Gehen",
       text: "Wer auf einen Baum zuging, sah ihn auf einmal anders: andere Äste, andere Farbe, andere Lücken im Laub. Jetzt bleibt es derselbe Baum: Beim Näherkommen wachsen ihm nach und nach mehr Blätter, ohne dass etwas springt. Das gilt auch für Büsche und Palmwedel.",
       en: { title: "Trees no longer change as you walk",

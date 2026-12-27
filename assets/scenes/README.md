@@ -40,6 +40,10 @@ great mine. The ground of the settlement is in
 `assets/js/data/world.js` (`yards`); heights in the file are above the door sill of the
 mine, and the ground falls 1.8 cm a metre.
 
+Places in the open are drawn with fewer triangles from afar, by the shape key `far` of
+their meshes. After a change `node tools/models/far.js scenes/village` writes it anew, before
+packing; see "Further away" in `assets/models/README.md`.
+
 ## Properties of objects
 
 Names are free. What an object is for says a custom property:

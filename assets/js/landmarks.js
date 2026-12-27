@@ -18,8 +18,8 @@
     /** id: its scene, in the frame of the boat, with the heights of just this beach. */
     function makeWreck(id, x, z, rotY) {
       var baseY = groundH(x, z), cos = Math.cos(rotY), sin = Math.sin(rotY), mats = InselAdventure.WreckModel.materials(THREE, groundTex.sand);
-      var g = InselAdventure.PlaceScenes.read(THREE, game.scenes[id], mats, models).group;
-      g.children.forEach(function (mesh) {
+      var made = InselAdventure.PlaceScenes.read(THREE, game.scenes[id], mats, models, null, true), g = InselAdventure.FarShapes.both(THREE, made.group, made.far, 110);
+      made.group.children.concat(made.far.children).forEach(function (mesh) {
         mesh.castShadow = mesh.material !== mats.sand;
         mesh.receiveShadow = mesh.material !== mats.cloth;   // it lies in many folds
       });

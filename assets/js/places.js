@@ -123,13 +123,20 @@
     /** What stands at a site, from its file. */
     function furnishSite(site) {
       var scene = site.scene, root = site.root;
-      scene.group.traverse(function (m) { m.castShadow = m.receiveShadow = true; });
-      root.add(scene.group);
+      [scene.group, scene.far].forEach(function (g) { g.traverse(function (/** @type {any} */ m) { m.castShadow = m.receiveShadow = true; }); });
+      root.add(levelsOf(scene.group, scene.far));
       scene.solids.forEach(site.solid);
       writeSigns(scene.signs, root);
       if (scene.plants.length) root.add(Parts.bushes(THREE, o.nature.geo.shrub, mats.leaf, scene.plants));
     }
 
+    /** Simpler from so many metres beyond its edge, there it differs by about a pixel. */
+    var SIMPLER = low ? 60 : 100;
+    /** Two groups of a site, or of a part of it that moves, of which the nearer or the simpler one is drawn. */
+    function levelsOf(/** @type {any} */ near, /** @type {any} */ far) {
+      var ball = new THREE.Box3().setFromObject(near).getBoundingSphere(new THREE.Sphere());
+      return InselAdventure.FarShapes.both(THREE, near, far, SIMPLER + ball.center.length() + ball.radius);
+    }
     /* Temple, fortress, village, ship and the settlement of the miners. */
     var sites = [], /** @type {any} */ gate = null, SIGHT = { relic: [160, 380], flotsam: [220, 480], capsized: [1100, 2000], balloon: [340, 900], other: [420, 1300] };   // seen from: low, better
     terrain.places.list.forEach(function (place) {
@@ -142,8 +149,8 @@
       root.rotation.y = place.rot;
       var site = {
         /* What the people of the sun left in the woods is of a few forms only, each a file. */
-        scene: InselAdventure.PlaceScenes.read(THREE, o.scenes[place.kind === "relic" ? "relic-" + place.form : place.id], mats, o.models, groundAt),
-        place: place, base: base, root: root, world: world, low: low, THREE: THREE, tree: o.tree, ground: groundAt,
+        scene: InselAdventure.PlaceScenes.read(THREE, o.scenes[place.kind === "relic" ? "relic-" + place.form : place.id], mats, o.models, groundAt, true),
+        levels: levelsOf, place: place, base: base, root: root, world: world, low: low, THREE: THREE, tree: o.tree, ground: groundAt,
         solid: function (b) { var p = world(b.x, b.z); return boxes.add({ x: p.x, z: p.z, hx: b.hx, hz: b.hz, rot: place.rot + b.rot, y0: base + b.y0, y1: base + b.y1, y2: b.y2 == null ? null : base + b.y2 }); }
       };
       furnishSite(site);

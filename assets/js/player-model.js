@@ -130,7 +130,7 @@
   /* ---------- Assembly ---------- */
   /** options: models (ModelStore), coarse: the simple figure, for others and slow machines. */
   function create(THREE, options) {
-    var file = options.models.file("figure/" + (options.coarse ? "figure-low" : "figure"));
+    var file = options.models.file("figure/figure");
     var root = new THREE.Group(), body = new THREE.Group(), parts = { body: body }, triangles = 0;
     root.add(body);
     var hips = file.getObjectByName("hips").clone(true);
@@ -152,8 +152,9 @@
     file.traverse(function (o) {
       if (!o.isSkinnedMesh) return;
       skeleton = skeleton || new THREE.Skeleton(o.skeleton.bones.map(function (bone) { return parts[bone.name]; }));
-      var mesh = new THREE.SkinnedMesh(o.geometry, materials[o.material.name]);
-      triangles += o.geometry.index.count / 3;
+      var simpler = InselAdventure.FarShapes.of(THREE, o.geometry), shape = options.coarse ? simpler : o.geometry;
+      var mesh = new THREE.SkinnedMesh(shape, materials[o.material.name]);
+      triangles += shape.index.count / 3;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;   // always on screen; bounds ignore the pose

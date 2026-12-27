@@ -21,6 +21,7 @@
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
   var Packing = InselAdventure.ModelPacking || require("./model-packing.js");
+  var FarShapes = InselAdventure.FarShapes || require("./far-shapes.js");
   var MeshTools = InselAdventure.MeshTools || (require("./core.js"), require("./mesh-tools.js"), InselAdventure.MeshTools);
 
   /** The box of the part named collider, in the frame of the model: { hx, hz, height, radius } or null. */
@@ -127,12 +128,13 @@
       return this.file(name).children.reduce(function (made, part) { made[part.name] = self.shapeOf(part); return made; }, {});
     }
     shapeOf(root) {
+      /** @type {any[]} */
       var meshes = [];
       root.traverse(function (o) { if (o.isMesh) meshes.push(o); });
       var geometry = joined(this.THREE, meshes);
       geometry.userData = Object.assign({}, ...meshes.map(function (mesh) { return mesh.userData; }));
       geometry.userData.surface = meshes[0].material.userData.surface;
-      if (meshes.length === 1) geometry.morphAttributes = meshes[0].geometry.morphAttributes;
+      if (meshes.length === 1) { geometry.morphAttributes = meshes[0].geometry.morphAttributes; FarShapes.pass(geometry, meshes[0].geometry); }
       return geometry;
     }
     /**
@@ -195,7 +197,7 @@
   function parse(data) {
     var loader = new InselAdventure.GLTFLoader(), scenes = {};
     return Promise.all(Object.keys(data).map(function (name) {
-      return loader.parseAsync(Packing.unpack(data[name]), "").then(function (gltf) { scenes[name] = gltf.scene; });
+      return loader.parseAsync(Packing.unpack(data[name]), "").then(function (gltf) { scenes[name] = FarShapes.take(gltf.scene); });
     })).then(function () { return scenes; });
   }
   /** Resolves to the store with every model of assets/models. */
