@@ -83,7 +83,6 @@ function frameOf(data, kind) {
 }
 /** Feeds bytes in, gets whole messages out: hear(kind, Buffer) with 1 text, 8 close, 9 ping. False when the sender breaks the rules. */
 function reader(hear) {
-  /** @type {any} */
   let kept = [], size = 0, parts = [], partSize = 0;
   return (chunk) => {
     kept.push(chunk); size += chunk.length;
@@ -108,25 +107,36 @@ function reader(hear) {
 }
 
 /* ---------- Who is calling: the sessions in the key file ---------- */
-/** The sessions written in the key file; an old file holds a single one. */
+/** @typedef {{ port: number, key: string, pid?: number, who?: string }} Session */
+/**
+ * The sessions written in the key file; an old file holds a single one.
+ * @returns {Session[]}
+ */
 function listed() {
   try {
     const found = /^InselAdventure\.ClaudeLink\.found\((.*)\);\n$/.exec(fs.readFileSync(KEY_FILE, "utf8"));
-    const at = found ? JSON.parse(found[1]) : [];
+    const at = found ? JSON.parse(String(found[1])) : [];
     return (Array.isArray(at) ? at : [at]).filter((one) => one && one.port && one.key);
   } catch (e) { return []; }
 }
+/** @param {Session[]} at */
 function writeListed(at) {
   const tmp = KEY_FILE + "." + process.pid + ".tmp";
   fs.writeFileSync(tmp, `InselAdventure.ClaudeLink.found(${JSON.stringify(at)});\n`, { mode: 0o600 });
   fs.renameSync(tmp, KEY_FILE);
 }
-/** Is that session's process still there? Entries without one are kept. @param {number | undefined} pid */
+/**
+ * Is that session's process still there? Entries without one are kept.
+ * @param {number} [pid]
+ */
 function alive(pid) {
   if (!pid || pid === process.pid) return true;
   try { process.kill(pid, 0); return true; } catch (/** @type {any} */ e) { return e.code === "EPERM"; }
 }
-/** Runs fn while no other session writes the key file. @param {() => any} fn */
+/**
+ * Runs fn while no other session writes the key file.
+ * @param {() => void} fn
+ */
 function withLock(fn) {
   const lock = KEY_FILE + ".lock", until = Date.now() + 5000;
   for (;;) {
@@ -278,7 +288,10 @@ async function answer(line, request) {
   return reply;
 }
 
-/** The name a client introduces itself with, fit for the sign in the game. @param {unknown} name */
+/**
+ * The name a client introduces itself with, fit for the sign in the game.
+ * @param {unknown} name
+ */
 function nameOf(name) {
   const clean = typeof name === "string" ? name.replace(/\p{Cc}/gu, " ").trim().slice(0, 40) : "";
   return clean || "Claude";
@@ -286,7 +299,8 @@ function nameOf(name) {
 function main() {
   const line = new GameLine();
   /* Keeps this session in the file even if an older server overwrote it. */
-  /** @type {any} */ (setInterval(() => { try { line.claim(); } catch (e) { /* the folder may be gone */ } }, 15000)).unref();
+  const /** @type {any} */ keeping = setInterval(() => { try { line.claim(); } catch (e) { /* the folder may be gone */ } }, 15000);
+  keeping.unref();
   let rest = "";
   const leave = () => { line.release(); process.exit(0); };
   process.stdin.setEncoding("utf8");

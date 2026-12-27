@@ -118,7 +118,7 @@
       return to.toDataURL("image/jpeg", 0.85);
     }
     function around(input) {
-      var radius = limit(input.radius, 1, 200, 20), /** @type {any[]} */ found = [];
+      var radius = limit(input.radius, 1, 200, 20), found = [];
       function add(what, x, z, more) {
         var d = Math.hypot(x - S.px, z - S.pz);
         if (d <= radius) found.push(Object.assign({ what: what, distance: round(d), heading: wayTo(x - S.px, z - S.pz), x: round(x), z: round(z) }, more));
@@ -151,7 +151,7 @@
         .sort(function (a, b) { return a.metresBeside - b.metresBeside; }).slice(0, 6);
     }
     function point(input) {
-      var ray = new THREE.Raycaster(), /** @type {any[]} */ hits = [];
+      var ray = new THREE.Raycaster(), hits = [];
       camera.updateMatrixWorld();
       ray.setFromCamera(new THREE.Vector2(limit(input.u, 0, 1, 0.5) * 2 - 1, 1 - limit(input.v, 0, 1, 0.5) * 2), camera);
       ray.camera = camera;
@@ -233,7 +233,8 @@
     /* The hands of the player come first. */
     ["keydown", "pointerdown"].forEach(function (type) { global.addEventListener(type, function (e) { if (e.isTrusted) letGo("the user took over"); }, true); });
     global.addEventListener("blur", function () { letGo("the window lost the focus"); });
-    async function press(input, /** @type {string | undefined} */ who) {
+    /** @param {any} input @param {string} [who] name of the helper */
+    async function press(input, who) {
       mustRun();
       if (held) throw new Error("Keys are already being held.");
       var codes = (Array.isArray(input.actions) ? input.actions : []).map(codeOf), from = place(), x = S.px, z = S.pz;
@@ -263,7 +264,8 @@
       if (!hit) throw new Error("No such place. There are: " + all.map(function (p) { return p.name; }).join(", "));
       return hit;
     }
-    function teleport(input, /** @type {string | undefined} */ who) {
+    /** @param {any} input @param {string} [who] name of the helper */
+    function teleport(input, who) {
       mustPlay();
       var to = input.place ? placeNamed(String(input.place)) : { x: Number(input.x), z: Number(input.z) };
       if (!isFinite(to.x) || !isFinite(to.z)) throw new Error("Give x and z, or the name of a place.");
@@ -293,13 +295,15 @@
       refreshHUD();
       return settled().then(function () { var s = state(); return { clock: s.clock, weather: s.weather, graphics: s.graphics }; });
     }
-    function edit(input, /** @type {string | undefined} */ who) {
+    /** @param {any} input @param {string} [who] name of the helper */
+    function edit(input, who) {
       mustPlay();
       var out = worldEdits.change(input.changes, input.why, who || link.who);
       skipNext = true;
       return settled().then(function () { return out; });
     }
-    function undo(input, /** @type {string | undefined} */ who) {
+    /** @param {any} input @param {string} [who] name of the helper */
+    function undo(input, who) {
       mustPlay();
       if (input.list) return { backups: worldEdits.listed() };
       var out = worldEdits.undo(input.backup, input.anyway === true, who || link.who);
@@ -324,16 +328,22 @@
     }
 
     /* ---------- The line ---------- */
-    /** The names on the sign; the same name twice counts its sessions. */
+    /**
+     * The names on the sign; the same name twice counts its sessions.
+     * @param {string[]} names
+     */
     function listed(names) {
-      var counted = [];
+      var /** @type {{ name: string, times: number }[]} */ counted = [];
       names.forEach(function (name) {
         var at = counted.filter(function (one) { return one.name === name; })[0];
         if (at) at.times++; else counted.push({ name: name, times: 1 });
       });
       return counted.map(function (one) { return one.times > 1 ? one.name + " \u00d7" + one.times : one.name; }).join(" + ");
     }
-    /** The small plate that tells the player who is looking. */
+    /**
+     * The small plate that tells the player who is looking.
+     * @param {string} [text]
+     */
     function show(text) {
       var plate = $("claudeNote"), names = link.names;
       plate.hidden = !link.connected;
