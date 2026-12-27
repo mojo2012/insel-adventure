@@ -21,7 +21,8 @@ test("the final pass calms sub-pixel detail with the last picture", () => {
   const atmosphere = read("atmosphere.js");
   assert.match(atmosphere, /uniform sampler2D tHistory; uniform mat4 uPrevViewProj;/);
   assert.match(atmosphere, /vec3 calm\(vec3 c\)/);
-  assert.match(atmosphere, /clamp\(before, c - 0\.09, c \+ 0\.09\)/);
+  assert.match(atmosphere, /float room = mix\(0\.09, 0\.05, far\);/);
+  assert.match(atmosphere, /clamp\(before, c - room, c \+ room\)/);
   assert.match(atmosphere, /t\.history = \[target\(w, h/);
   assert.match(atmosphere, /u\.uPrevViewProj\.value\.multiplyMatrices\(camera\.projectionMatrix, camera\.matrixWorldInverse\)/);
 });

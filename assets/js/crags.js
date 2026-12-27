@@ -121,8 +121,12 @@
       return !boxes.some(function (o) { return o.y1 > p.y + 0.3 && o.y0 < p.y + 4 && p.x > o.x0 - 0.3 && p.x < o.x1 + 0.3 && p.z > o.z0 && p.z < o.z1 + 0.35; });
     });
   }
-  /** Height of what is seen of the rock at (x, z) near height y, or null: edges are worn and corners broke off. */
-  function surfaceAt(corners, x, z, y) {
+  /**
+   * Height of what is seen of the rock at (x, z) near height y, or null: edges
+   * are worn and corners broke off. With floor, the highest surface one can
+   * stand on instead: nothing above y, however far below, and no steep face.
+   */
+  function surfaceAt(corners, x, z, y, floor) {
     var best = null;
     for (var i = 0; i < corners.length; i += 9) {
       var ax = corners[i], az = corners[i + 2], bx = corners[i + 3], bz = corners[i + 5], cx = corners[i + 6], cz = corners[i + 8];
@@ -132,7 +136,14 @@
       var u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / area, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / area;
       if (u < 0 || v < 0 || u + v > 1) continue;
       var h = u * corners[i + 1] + v * corners[i + 4] + (1 - u - v) * corners[i + 7];
-      if (h < y + 0.7 && h > y - 1.3 && (best === null || h > best)) best = h;
+      if (floor) {
+        /* Only a face that looks up enough to stand on, not a wall or a roof. */
+        var abx = bx - ax, aby = corners[i + 4] - corners[i + 1], abz = bz - az;
+        var acx = cx - ax, acy = corners[i + 7] - corners[i + 1], acz = cz - az;
+        var ny = abz * acx - abx * acz;
+        if (ny < 0.35 * Math.hypot(abx, aby, abz) * Math.hypot(acx, acy, acz)) continue;
+        if (h <= y && (best === null || h > best)) best = h;
+      } else if (h < y + 0.7 && h > y - 1.3 && (best === null || h > best)) best = h;
     }
     return best;
   }
@@ -176,10 +187,14 @@
     return made || (made = KINDS.map(function (kind) {
       var list = kind.shape(kind, source(kind.seed)), boxes = solids(list), reach = 0;
       boxes.forEach(function (b) { reach = Math.max(reach, Math.hypot(Math.max(-b.x0, b.x1), Math.max(Math.abs(b.z0), Math.abs(b.z1)))); });
-      var spots = ledges(list, boxes), corners = [];
-      list.forEach(function (b, i) { blockTriangles(b, i, !!kind.crest, corners); });
+      var spots = ledges(list, boxes), corners = [], surfaces = list.map(function (b, i) {
+        var own = [];
+        blockTriangles(b, i, !!kind.crest, own);
+        corners.push.apply(corners, own);
+        return own;
+      });
       spots.forEach(function (p) { settle(p, corners); });
-      return { kind: kind, blocks: list, solids: boxes, ledges: spots, reach: reach, spread: Math.min(reach, kind.width / 2) };
+      return { kind: kind, blocks: list, solids: boxes, surfaces: surfaces, ledges: spots, reach: reach, spread: Math.min(reach, kind.width / 2) };
     }));
   }
 
@@ -305,12 +320,21 @@
     covers(x, z, y, margin) { return this.touching(x, z, margin || 0, function (c, b) { return c.y + b.y1 * c.size > y + 0.05; }); }
     /** Highest rock here, or null. */
     topAt(x, z) { return this.floorAt(x, z, Infinity); }
-    /** Rock that carries someone at height y, or null. */
+    /**
+     * Rock that carries someone at height y, or null. The boxes only say which
+     * blocks to ask; what carries is the surface one sees, turned and worn as
+     * drawn, so nobody stands on the corner of a box that broke away.
+     */
     floorAt(x, z, y) {
-      var best = null;
-      this.touching(x, z, 0, function (c, b) {
-        var top = c.y + b.y1 * c.size;
-        if (top <= y + 0.6 && (best === null || top > best)) best = top;
+      var best = null, shapes = this.shapes;
+      this.touching(x, z, 0, function (c, b, p) {
+        var cap = (y + 0.6 - c.y) / c.size;
+        if (b.y0 > cap) return false;
+        var h = surfaceAt(shapes[c.shape].surfaces[b.of], p.x, p.z, cap, true);
+        if (h === null) return false;
+        var top = c.y + h * c.size;
+        if (best === null || top > best) best = top;
+        return false;
       });
       return best;
     }
