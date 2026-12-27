@@ -9,7 +9,7 @@
   function create(THREE, game) {
     var {
       PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, nature, groundTex, glowTexture, treeTex,
-      treeGeo, collisionGrid, addCollider, LEAF_COLS, pick, boulderMaterials, addTreeFade, registerFadeUniformTree
+      treeGeo, collisionGrid, addCollider, LEAF_COLS, pick, H, boulderMaterials, addTreeFade, registerFadeUniformTree
     } = game;
 
     /* ================= Wrecks and landmarks ================= */
@@ -51,26 +51,17 @@
 
     var lighthouseLamp, lighthouseBeam;
     (function landmarks() {
-      var i, a, x, z;
+      var i, a;
       /* Stone circle in the east. */
-      var sc = LANDMARKS[2];
-      for (i = 0; i < 9; i++) {
-        a = (i / 9) * Math.PI * 2;
-        x = sc.x + Math.cos(a) * 17; z = sc.z + Math.sin(a) * 17;
-        var stone = new THREE.Mesh(new THREE.BoxGeometry(2.6, 6.5 + (i % 3) * 1.3, 1.5),
-          boulderMaterials()[i % boulderMaterials().length]);
-        stone.position.set(x, groundBaseY(x, z, 1.3) + 2.75, z);
-        stone.rotation.y = -a + Math.PI / 2;
-        stone.rotation.z = (game.rng() - 0.5) * 0.1;
-        stone.castShadow = true;
-        scene.add(stone);
-        addCollider(x, z, 1.7);
-      }
-      var altar = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.4, 3.4), boulderMaterials()[3]);
-      altar.position.set(sc.x, groundBaseY(sc.x, sc.z, 2.4) + 0.55, sc.z);
-      altar.castShadow = true;
-      scene.add(altar);
-      addCollider(sc.x, sc.z, 2.9);
+      var sc = LANDMARKS[2], boulder = nature.rockMaterial(0xffffff, H(118), { object: false });
+      boulder.vertexColors = true;
+      var circle = InselAdventure.PlaceScenes.read(THREE, game.scenes.stonecircle, { boulder: boulder }, models, function (x, z) { return groundH(sc.x + x, sc.z + z); });
+      circle.group.position.set(sc.x, 0, sc.z);
+      circle.group.children.forEach(function (mesh) { mesh.castShadow = true; });
+      scene.add(circle.group);
+      circle.obstacles.forEach(function (o) { addCollider(sc.x + o[0], sc.z + o[1], o[2]); });
+      /* Once the lean of the stones; what comes next in the sequence shall stay the same. */
+      for (i = 0; i < 9; i++) game.rng();
 
       /* Landmark giant tree in the west: same construction as small trees, only huge. */
       var gt = LANDMARKS[4];

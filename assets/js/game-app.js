@@ -439,7 +439,7 @@ var sights = IA.Landmarks.create(THREE, {
   get rng() { return rng; }, PEAKS, VOLCANO, SPAWN, LIGHTHOUSE, NW_WRECK, LANDMARKS, groundH, groundBaseY, scene, models, scenes, nature,
   groundTex: ground.groundTex, glowTexture: waters.glowTexture, treeTex: shapes.treeTex, treeGeo: shapes.treeGeo,
   collisionGrid: instancing.collisionGrid, addCollider: instancing.addCollider, LEAF_COLS: planting.LEAF_COLS, pick: planting.pick,
-  boulderMaterials: stones.boulderMaterials, addTreeFade: fading.addTreeFade, registerFadeUniformTree: fading.registerFadeUniformTree
+  H, boulderMaterials: stones.boulderMaterials, addTreeFade: fading.addTreeFade, registerFadeUniformTree: fading.registerFadeUniformTree
 });
 
 /* ================= Player character =================
@@ -542,7 +542,7 @@ var seaRocks = IA.SeaRocks.create(THREE, {
       resources.nodes.every(function (n) { return Math.abs(n.x - x) > r + 1.5 || Math.abs(n.z - z) > r + 1.5; }) &&
       stones.boulders.every(function (b) { return Math.hypot(b.x - x, b.z - z) > r + b.s; });
   } },
-  boulders: nature.geo.boulders, rock: nature.geo.rock,
+  models,
   rockMaterial: nature.rockMaterial(0x8b867c, H(118), { mossScale: 0.45 }),
   surf: terrain.places.find("capsized").map(function (p) { return { x: p.x, z: p.z, turn: p.rot, long: 36, wide: 9 }; }),
   addSolid: function (ax, az, bx, bz, r) { instancing.collisionGrid.addCapsule(ax, az, bx, bz, r, { rock: true }); }

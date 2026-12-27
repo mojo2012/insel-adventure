@@ -7,7 +7,7 @@ buildings, and in folders:
 |---|---|---|
 | `tools` | What is held, thrown or cast. The grip is at the origin, the handle along y, the edge towards +z | one mesh |
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
-| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `branch`, the wood of the piles, along x | the same |
+| `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `branch`, the wood of the piles, along x | the same |
 | `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered, `-far` the simpler one for the distance | the same |
 | `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones; `-low` is for low graphics. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
 | `figure` | The player, and `figure-low` for others and slow machines | skins over one skeleton |
@@ -44,6 +44,11 @@ them. Change them along with the shape; a test compares both.
 
 Plants with the surface `leaves` lie on the sheet of photographed leaves and blossoms
 (`assets/js/photo-scans.js`); keep their texture coordinates.
+
+Rocks in the sea (`sea-*`) have the waterline at y = 0, there the weed is painted on and
+the foam lies around the cut. A stack is 1 high and about 1 in radius, the legs of the arch
+stand at x = -1 and 1. The game stretches them and sinks what is below into the sea.
+`sea-boulder-*` and `sea-rock` have their origin in the middle; `-far` is for the distance.
 
 ## Bones
 

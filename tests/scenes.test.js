@@ -18,7 +18,7 @@ const { load, loadScenes } = require("../assets/js/model-store.js");
 const { read } = require("../assets/js/place-scenes.js");
 const { packed, read: files, names, SCENES, MODELS } = require("../tools/models/pack.js");
 
-const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "pages", "gold", "quartz", "shimmer", "gills", "fungus", "sand", "basalt", "mossy", "ember", "thatch", "silk"];
+const SURFACES = ["stone", "rock", "carved", "wood", "iron", "cloth", "clay", "leather", "pages", "gold", "quartz", "shimmer", "gills", "fungus", "sand", "basalt", "mossy", "ember", "thatch", "silk", "boulder"];
 const PICTURES = ["voyage", "hands", "mountain", "hunt"];
 const terrain = new TerrainModel(new GameConfig(GameConfig.ISLAND));
 terrain.places.open();
@@ -41,9 +41,9 @@ test("the page gets the scenes as they are in the files (node tools/models/pack.
   assert.equal(fs.readFileSync(path.join(SCENES.dir, SCENES.file), "utf8"), packed(SCENES));
 });
 
-test("every place of the island and the stranded boats have a scene, with surfaces and pictures the game knows", async () => {
+test("every place of the island and the stranded boats and the stone circle have a scene, with surfaces and pictures the game knows", async () => {
   const all = await scenes();
-  assert.deepEqual(Object.keys(all).sort(), [...new Set(terrain.places.list.map((p) => p.kind === "relic" ? "relic-" + p.form : p.id)), "wreck1", "wreck2"].sort());
+  assert.deepEqual(Object.keys(all).sort(), [...new Set(terrain.places.list.map((p) => p.kind === "relic" ? "relic-" + p.form : p.id)), "wreck1", "wreck2", "stonecircle"].sort());
   for (const [id, root] of Object.entries(all)) {
     root.traverse((o) => { if (o.isMesh && o.material.userData.surface) assert.ok(SURFACES.includes(o.material.userData.surface), id + ": " + o.material.userData.surface); });
     const scene = read(THREE, root, materials(), await store());
@@ -231,4 +231,15 @@ test("things on the ground follow it where a file is used in several places, par
   const part = scene.parts.basket;
   assert.ok(Math.abs(part.group.position.y - 8) < 1e-5 && Math.abs(part.group.children[0].geometry.attributes.position.getY(0)) < 0.51);
   assert.ok(Math.abs(part.signs[0].at[2] - 0.7) < 1e-5 && scene.signs.length === 0);
+});
+
+test("the stones of the circle stand in the ground and in the way", async () => {
+  const root = (await scenes()).stonecircle, scene = read(THREE, root, materials(), null, (x, z) => x + z);
+  assert.equal(scene.obstacles.length, 10);
+  assert.equal(scene.group.children.length, 1);
+  for (const stone of root.children[0].children.length ? root.children[0].children : root.children) {
+    assert.ok(stone.userData.ground && stone.userData.radius > 0, stone.name);
+    const box = new THREE.Box3().setFromObject(stone);
+    assert.ok(box.min.y < 0 && box.max.y > 1, stone.name + " from " + box.min.y + " to " + box.max.y);
+  }
 });

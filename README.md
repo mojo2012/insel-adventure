@@ -1256,8 +1256,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/rock-arches.js` — `RockArch`: natural arches in the mountains,
   among cliffs only, all open to walk through; one solid field is shared by mesh,
   collision, camera and the ground on top (domain, no DOM)
-- `assets/js/sea-rocks.js` — `SeaRocks`: places and models the rocks in
-  and by the sea; own random sequence, instanced in sectors
+- `assets/js/sea-rocks.js` — `SeaRocks`: places the rocks in and by the
+  sea (shapes in `assets/models/nature`); own random sequence, instanced in sectors
 - `assets/js/distant-islands.js` — `DistantIslands`: the horizon
   archipelago as merged vertex-coloured terrain (irregular coastlines,
   beach/cliff shores, foam ribbons, forest canopy masses, sea stacks)

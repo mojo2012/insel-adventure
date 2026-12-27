@@ -20,6 +20,7 @@ goes in towards +y.
 | `village` | The fishing village. Heights are above the sea |
 | `ship`, `capsized` | The "Morgenstern" at the shore and the "Albatros" on her side, heights above the sea |
 | `flotsam` … `flotsam2` | What came ashore from the "Albatros", heights above the sea |
+| `stonecircle` | The stone circle in the east, around its altar; each stone has the property `ground` |
 | `balloon` | The "Aurora": cloth, net, basket and load. The oak is one of the trees of the game |
 | `relic-head`, `relic-gate` … | What stands in the woods, by its form. Each file is used in several places, so what is on the ground has the property `ground` |
 
@@ -45,7 +46,7 @@ Names are free. What an object is for says a custom property:
 
 | Property | Meaning |
 |---|---|
-| `radius` | Underground, stands in the way: a round obstacle of that many metres at the origin of the object |
+| `radius` | Underground and in `stonecircle`, stands in the way: a round obstacle of that many metres at the origin of the object |
 | `find` | An empty where the find with this id lies (`assets/js/relics.js`); it also gives the find its turn. Leave each in its place's file, once |
 | `vein` | Ore for the pickaxe: `coal`, `ironOre`, `copperOre`, `goldNugget` or `quartz`. The object sits in the wall at breast height, its front looks into the gallery; the lumps below it are only to look at |
 | `model` | A model of `assets/models` stands here, for example `props/barrel`: moved, turned and scaled like the object. The mesh the object itself has is only for the editor and is not packed; change `props/barrel.glb`, and every barrel changes. Any other property still works |
@@ -62,6 +63,6 @@ Names are free. What an object is for says a custom property:
 The property `surface` gives a material the look of the game, tinted to its base colour:
 `stone` (hewn), `rock`, `carved` (reliefs, by texture coordinates), `wood`, `iron`,
 `cloth`, `clay`, `leather`, `pages` (books), `gold`, `quartz` and `shimmer` (crystals), `gills` and `fungus` (glowing mushrooms),
-`basalt`, `mossy` (overgrown stone), `ember`, `thatch` and `silk`. Without
+`basalt`, `mossy` (overgrown stone), `ember`, `thatch`, `silk` and, only in `stonecircle`, `boulder` (loose rock). Without
 it a material looks as it does in the editor. All objects of one surface are drawn in one
 go, so there may be many.

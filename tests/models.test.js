@@ -129,6 +129,20 @@ test("there is a file for every plant that is sown or picked, with leaves on the
   }
 });
 
+test("rocks in the sea stand in the water, with a simpler one for far away", async () => {
+  const models = await store(), box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
+  for (const name of ["sea-stack-1", "sea-stack-2", "sea-stack-3", "sea-stack-4", "sea-arch"]) {
+    const near = models.shape("nature/" + name), far = models.shape("nature/" + name + "-far"), a = box(near), b = box(far);
+    assert.ok(a.min.y < -0.2 && a.max.y > 0.9 && a.max.y < 1.4, name);
+    assert.ok(far.index.count < near.index.count / 3, name);
+    assert.ok(a.min.distanceTo(b.min) < 0.3 && a.max.distanceTo(b.max) < 0.3, name + ": both have the same size");
+  }
+  for (const name of ["sea-boulder-1", "sea-boulder-2", "sea-boulder-3", "sea-boulder-4", "sea-rock"]) {
+    const b = box(models.shape("nature/" + name));
+    assert.ok(b.min.y < -0.5 && b.max.y > 0.5, name + " has its origin in the middle");
+  }
+});
+
 test("small animals have the parts that move", async () => {
   const models = await store();
   const legs = ["left", "right"].flatMap((side) => [1, 2, 3, 4].map((i) => "leg-" + side + "-" + i));
