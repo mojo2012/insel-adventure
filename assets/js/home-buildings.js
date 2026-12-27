@@ -303,7 +303,7 @@
       var habitat = wl > 0.05 ? "fresh" : "sea";
       var spot = { x: x, z: z, rot: S.face, depth: depth, habitat: habitat,
         quality: InselAdventure.FishTrapRules.canPlace(depth)
-          ? seaLife.visibleFishNear(x, z, 6.5).score : 0 };
+          ? seaLife.visibleFishNear(x, z, InselAdventure.GameData.fishing.seen).score : 0 };
       spot.valid = InselAdventure.FishTrapRules.canPlace(depth) &&
         !game.fishTraps.some(function (trap) {
           return Math.hypot(trap.x - x, trap.z - z) < 4;

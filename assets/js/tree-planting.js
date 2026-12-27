@@ -30,7 +30,7 @@
       0x8d7d6d, 0x9a8f7c, 0x707b82, 0xa8a294, 0x8d7a68];
     var BASALT_COLS = [0x4a4540, 0x3a3633, 0x5d5850, 0x55483e, 0x46484a];
     function pick(arr) { return arr[Math.floor(game.rng() * arr.length)]; }
-    var PLANTING = InselAdventure.GameData.planting;
+    var PLANTING = InselAdventure.GameData.planting, PALM_BEACH = PLANTING.palmBeach;
     /** A random number, and a whole one, out of [from, to] of the data. */
     function within(range) { return range[0] + game.rng() * (range[1] - range[0]); }
     function countOf(range) { return range[0] + Math.floor(game.rng() * (range[1] - range[0] + 1)); }
@@ -182,8 +182,8 @@
          broadleaf elsewhere), so removing inland palms does not thin
          the forest; a spot in the surf or a lake gets no tree at all. */
       if (!palmHabitatAt(x, z)) {
-        if (shoreDistance(x, z) < InselAdventure.PalmHabitatRules.MIN_SHORE_DISTANCE ||
-            groundH(x, z) < InselAdventure.PalmHabitatRules.MIN_HEIGHT || inLake(x, z) ||
+        if (shoreDistance(x, z) < PALM_BEACH.shore[0] ||
+            groundH(x, z) < PALM_BEACH.height[0] || inLake(x, z) ||
             coastalPalmBandAt(x, z)) {
           /* In the surf, in a lake, or in the beach band but too high,
              steep or close to a river mouth for a palm: no replacement

@@ -180,7 +180,7 @@
     function collect(pickup, absHours) {
       if (!pickup || !pickup.item) return null;
       var respawn = pickup.kind === "mushroom"
-        ? rules.RESPAWN_HOURS.mushroom : rules.RESPAWN_HOURS.flower;
+        ? MUSHROOMS.backHours : FLOWERS.backHours;
       collected[pickup.item.id] = absHours + respawn;
       pickup.item.available = false;
       findsDirty = true;
@@ -218,7 +218,7 @@
         if (!item.available) return;
         if (item.kind === "mushroom") {
           mushrooms++;
-          if (item.forest >= rules.DENSE_FOREST) dense++;
+          if (item.forest >= MUSHROOMS.forest) dense++;
         } else flowers++;
       });
       return {

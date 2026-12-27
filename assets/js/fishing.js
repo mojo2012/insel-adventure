@@ -14,14 +14,16 @@
       noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, beginAction, chipBurst
     } = game;
 
+    var RULES = InselAdventure.GameData.fishing, ROD = RULES.rod, DIVE = RULES.dive;
+    function between(range) { return range[0] + Math.random() * (range[1] - range[0]); }
     var diveSearchCooldown = 0;
     function diveSearch() {
       var now = performance.now() / 1000;
       if (now < diveSearchCooldown) return;
-      diveSearchCooldown = now + 1.1;
-      tire(1.2);
+      diveSearchCooldown = now + DIVE.every;
+      tire(DIVE.stamina);
       /* Something visible within a short swim: very likely to get it. */
-      var visible = seaLife.nearestPickup(S.px, S.py, S.pz, 3.1, true);
+      var visible = seaLife.nearestPickup(S.px, S.py, S.pz, DIVE.reach, true);
       var chance = InselAdventure.SeaLifeRules.diveFindChance(visible ? 1 : 0);
       if (Math.random() < chance) {
         if (visible) pickupSea(visible);
@@ -81,19 +83,20 @@
     /** Water spot the rod can cast into from here, or null. */
     function castSpot() {
       if (!S.tools.rod || S.tools.equipped !== "rod" || S.swimming || S.resting) return null;
-      if (coastDist(S.px, S.pz) < 0.90 && !inLake(S.px, S.pz, 42)) {
+      var cast = ROD.cast;
+      if (coastDist(S.px, S.pz) < cast.coast && !inLake(S.px, S.pz, cast.lake)) {
         var ri = riverInfo(S.px, S.pz);
-        if ((!ri || ri.dry || ri.dist > 26) && !riverCourses.inStream(S.px, S.pz, 14)) return null;
+        if ((!ri || ri.dry || ri.dist > cast.river) && !riverCourses.inStream(S.px, S.pz, cast.stream)) return null;
       }
       var heading = controlHeading(), fx = Math.sin(heading), fz = Math.cos(heading);
       var best = null;
-      for (var d = 5; d <= 16; d += 1) {
+      for (var d = cast.away[0]; d <= cast.away[1]; d += 1) {
         var x = S.px + fx * d, z = S.pz + fz * d;
         var depth = waterDepthAt(x, z);
-        if (depth < 0.55) continue;
+        if (depth < cast.depth) continue;
         var wl = waterLevelAt(x, z);
-        if (S.py - wl > 7.5 || S.py < wl - 0.6) return null;
-        var score = Math.abs(d - 10.5) - Math.min(depth, 3) * 0.7;
+        if (S.py - wl > cast.bank || S.py < wl - 0.6) return null;
+        var score = Math.abs(d - cast.best) - Math.min(depth, 3) * 0.7;
         if (!best || score < best.score) best = { x: x, z: z, wl: wl, depth: depth, score: score };
       }
       return best;
@@ -123,7 +126,7 @@
         fishLine.visible = true;
         if (pParts.rodIdleLine) pParts.rodIdleLine.visible = false;
         noiseBurst(0.18, 2400, 0.10);
-        var seen = seaLife.visibleFishNear(spot.x, spot.z, 6.5);
+        var seen = seaLife.visibleFishNear(spot.x, spot.z, RULES.seen);
         toast(!fishing.bait
           ? phrase("fishing.lineCastButNo")
           : seen.count > 0
@@ -167,7 +170,7 @@
       });
       if (fishing.phase === "idle") return;
       if (S.swimming || S.tools.equipped !== "rod" ||
-          Math.hypot(S.px - fishing.castX, S.pz - fishing.castZ) > 4.5) {
+          Math.hypot(S.px - fishing.castX, S.pz - fishing.castZ) > ROD.cast.leave) {
         endFishing();
         toast(phrase("fishing.lineReeled"));
         return;
@@ -182,7 +185,7 @@
         if (cf >= 1) {
           fishing.phase = "waiting";
           fishing.timer = 0;
-          fishing.window = 2.6 + Math.random() * 2.4;
+          fishing.window = between(ROD.wait.first);
           sfx.splash();
           spawnRipple(fishing.x, fishing.wl, fishing.z, true);
           seaLife.scatterFish(fishing.x, fishing.z, 2.2, false, tNow);
@@ -204,8 +207,8 @@
         if (Math.random() < dt * 0.35) spawnRipple(fishing.x, fishing.wl, fishing.z, false);
         if (fishing.timer >= fishing.window) {
           fishing.timer = 0;
-          fishing.window = 2.8 + Math.random() * 2.6;
-          var seen = seaLife.visibleFishNear(fishing.x, fishing.z, 6.5);
+          fishing.window = between(ROD.wait.again);
+          var seen = seaLife.visibleFishNear(fishing.x, fishing.z, RULES.seen);
           var chance = InselAdventure.SeaLifeRules.fishingChance(seen.score, fishing.bait);
           if (Math.random() < chance) {
             fishing.phase = "bite";
@@ -227,10 +230,10 @@
           fishing.wl - 0.10 + Math.abs(Math.sin(tNow * 9)) * 0.05, fishing.z);
         bobber.rotation.z = Math.sin(tNow * 15) * 0.5;
         if (Math.random() < dt * 6) spawnRipple(fishing.x, fishing.wl, fishing.z, false);
-        if (fishing.timer > 1.7) {
+        if (fishing.timer > ROD.bite) {
           fishing.phase = "waiting";
           fishing.timer = 0;
-          fishing.window = 3 + Math.random() * 2.5;
+          fishing.window = between(ROD.wait.missed);
           seaLife.scatterFish(fishing.x, fishing.z, 6, false, tNow);
           toast(worms() > 0
             ? phrase("fishing.tooLateFishGone", { worms: worms() })

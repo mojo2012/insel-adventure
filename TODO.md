@@ -113,7 +113,8 @@ water and shaders stay rules, with their numbers as data.
 - [x] How dense the woods, tall grass, reeds and stones are (`data/planting.js`).
 - [x] What can be gathered on land and fallen trees (`data/finds.js`).
 - [x] Finds at the sea (`data/finds.js`), the animals and where they live (`data/animals.js`).
-- [ ] Hunting (`hunting.js`), the songbirds in the sky and the rules in `core.js` (fishing, worms, dense forest) are still numbers in the code.
+- [x] Hunting (`data/hunting.js`), fishing, worms and traps (`data/fishing.js`), the songbirds, where mushrooms and palms grow.
+- [ ] Still numbers in `core.js`: fruit that is planted, groundwater, clay and birch bark, mining, age and size of trees, hunger, thirst and sleep.
 - [ ] Optional: the ground as a height map. Felled trees and gathered things are saved by
       the order of planting, so the first change of the ground needs a way
       to carry over old saves.

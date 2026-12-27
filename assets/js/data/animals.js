@@ -2,7 +2,7 @@
  * Insel Adventure - data: the animals, how they move and where they live.
  *
  * What an animal looks like is in assets/models/animals, what hunting it brings in
- * hunting.js. Metres, seconds, metres per second. [from, to] is a range; chance and share
+ * data/hunting.js. Metres, seconds, metres per second. [from, to] is a range; chance and share
  * run from 0 to 1. A place, for land animals: height above the sea, shore: metres from the
  * sea, forest: how dense the wood is, 0 to 1, slope: metres of rise per metre, river: metres
  * from its bank, moist: -1 dry to 1 wet.
@@ -58,6 +58,9 @@
     },
     /* Macaws circle over the woods; count: birds; radius, above: of the round and over the ground. */
     macaws: { chance: 0.30, height: [1, 90], forest: 0.25, count: [3, 5], radius: [34, 56], above: [15, 22] },
+    /* Small birds that circle over the player by day. above: metres over the ground; rounds: per second; chirp: seconds
+       between two calls. */
+    birds: { number: 7, radius: [55, 110], above: [27, 47], rounds: [0.028, 0.050], chirp: [3, 10] },
     /* An open meadow by a river; near: so far from a river it is worth looking for one. coats: share of each colour. */
     horses: {
       chance: 0.85, near: 150, meadow: { height: [2.5, 65], slope: 0.30, forest: 0.24, shore: 28, river: [10, 90], moist: -0.45 },

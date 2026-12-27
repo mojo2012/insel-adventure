@@ -4,15 +4,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-["core", "data/world", "data/caves", "data/trees", "data/meadow", "data/planting", "data/finds", "data/animals", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
+["core", "data/world", "data/caves", "data/trees", "data/meadow", "data/planting", "data/finds", "data/animals", "data/hunting", "data/fishing", "lang/de"].forEach((name) => require("../assets/js/" + name + ".js"));
 const Habitat = require("../assets/js/habitat.js");
 const { SoftGround } = require("../assets/js/soft-ground.js");
 const { GameData, Languages } = globalThis.InselAdventure;
-const { caves, trees, meadow, planting, finds, animals } = GameData;
+const { caves, trees, meadow, planting, finds, animals, hunting, fishing } = GameData;
 const file = (name) => fs.existsSync(path.join(__dirname, "../assets", name));
 
 test("caves, trees and plants are plain JSON, no code in them", () => {
-  for (const data of [caves, trees, meadow, planting, finds, animals]) assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
+  for (const data of [caves, trees, meadow, planting, finds, animals, hunting, fishing]) assert.deepEqual(JSON.parse(JSON.stringify(data)), data);
 });
 
 test("the passages of a cave hang together", () => {
@@ -76,6 +76,7 @@ test("woods, stones and grass: ranges run upwards, shares stay shares, every woo
   walk(planting, "planting");
   walk(finds, "finds");
   walk(animals, "animals");
+  walk(fishing, "fishing");
   const words = ["mountain", "height", "moist", "damp", "lake", "river", "start", "volcano", "thin", "beach", "north", "dryLand"];
   for (const name of ["broadleaf", "pine", "savanna", "fruit"]) {
     const wood = planting[name];
@@ -88,11 +89,10 @@ test("woods, stones and grass: ranges run upwards, shares stay shares, every woo
 });
 
 test("finds are things of the catalogue, made of files, and the shares of their kinds add up", () => {
-  const { Catalogs, ForageRules } = globalThis.InselAdventure, { piles } = finds;
+  const { Catalogs } = globalThis.InselAdventure, { piles } = finds;
   const sum = (list) => list.reduce((all, share) => all + share, 0);
   for (const type of [...piles.start, ...piles.sights].map((o) => o[0]).concat(piles.lakes.map((o) => o[1]))) assert.ok(piles[type], type);
-  for (const [group, known] of [[finds.mushrooms, ForageRules.MUSHROOMS], [finds.flowers, ForageRules.FLOWERS]]) {
-    assert.deepEqual(group.kinds.map((kind) => kind.type).sort(), [...known].sort());
+  for (const group of [finds.mushrooms, finds.flowers]) {
     assert.ok(Math.abs(sum(group.kinds.map((kind) => kind.weight)) - 1) < 1e-9);
     for (const kind of group.kinds) assert.ok(Catalogs.items[kind.type] && file("models/plants/" + kind.model + ".glb"), kind.type);
   }
@@ -102,7 +102,7 @@ test("finds are things of the catalogue, made of files, and the shares of their 
 });
 
 test("every animal is known, has a file, a place to live and sizes that fit", () => {
-  const { SeaLifeRules } = globalThis.InselAdventure, { seaInhabitant } = require("../assets/js/wildlife-rules.js");
+  const { seaInhabitant } = require("../assets/js/wildlife-rules.js");
   const { land, sea } = animals, living = animals.onLand.kinds.map((k) => k.kind).concat(animals.inSea.kinds.map((k) => k.kind), "horse", "macaw");
   for (const kind of living) assert.ok((land[kind] || sea[kind] || kind === "macaw") && file("models/animals/" + kind + ".glb"), kind);
   for (const kind of Object.keys(land).concat(Object.keys(sea))) assert.ok(living.includes(kind), kind + " lives nowhere");
@@ -112,5 +112,16 @@ test("every animal is known, has a file, a place to live and sizes that fit", ()
   assert.ok(Math.abs(animals.horses.coats.reduce((all, coat) => all + coat[1], 0) - 1) < 1e-9);
   assert.deepEqual([[5, 0.1], [5, 0.5], [3.5, 0.5], [5, 0.7], [5, 0.9]].map(([depth, roll]) => seaInhabitant(depth, roll)), ["shark", "manta", "turtle", "turtle", null]);
   for (const flower of animals.butterflies.flowers) assert.ok(meadow.some((plant) => plant.kind === flower), flower);
-  assert.deepEqual({ fish: animals.fish.size, crab: animals.crabs.size, ...finds.shore.size }, { fish: [...SeaLifeRules.SIZES.fish], crab: [...SeaLifeRules.SIZES.crab], starfish: [...SeaLifeRules.SIZES.starfish], shell: [...SeaLifeRules.SIZES.shell] });
+});
+
+test("game lives on the island, and every weapon and its missile are things of the game", () => {
+  const { Catalogs } = globalThis.InselAdventure, up = (range) => range[0] < range[1];
+  for (const [kind, game] of Object.entries(hunting.game)) assert.ok((animals.land[kind] || kind === "macaw") && game.life > 0 && game.meat > 0, kind);
+  for (const [name, weapon] of Object.entries(hunting.weapons)) assert.ok(Catalogs.tools[name] && up(weapon.speed) && weapon.damage > 0 && weapon.unaware >= 1 && weapon.range > 0, name);
+  assert.ok(hunting.draw.tap < 1 && hunting.draw.click < hunting.draw.full);
+  const { rod, worms, trap, dive } = fishing;
+  for (const range of [rod.cast.away, ...Object.values(rod.wait), worms.height, worms.moist, worms.chance, trap.depth]) assert.ok(up(range), String(range));
+  for (const rule of [rod.chance, trap.seen]) assert.ok(rule.none < rule.most && rule.score > 0);
+  assert.ok(rod.chance.most < 1 && dive.chance.most <= 1 && worms.found.at(-1)[1] === 1);
+  for (const item of Object.keys(trap.repair)) assert.ok(Catalogs.items[item], item);
 });

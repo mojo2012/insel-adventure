@@ -34,6 +34,10 @@
     /* Groves along the coast; coast: metres from the sea to the middle of a grove. */
     palms: { number: 150, coast: [26, 56], count: [18, 37], spread: 34, height: [0.65, 9], shore: 2, river: 13, start: 44, size: [0.88, 1.28] },
 
+    /* The only ground for a palm, wherever it is planted or grows again: shore: metres from the sea. In the belt, a little
+       wider and higher, no other tree stands either. */
+    palmBeach: { shore: [3, 75], height: [0.65, 7], slope: 0.6, river: 10, belt: { shore: 82, height: 8.5 } },
+
     /* In the order in which they are planted. */
     broadleaf: {
       number: 170, inland: [0, 0.92], count: [74, 121], spread: 84, size: [0.9, 1.5],
