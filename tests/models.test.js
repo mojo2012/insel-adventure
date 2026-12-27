@@ -12,7 +12,7 @@ const FarShapes = require("../assets/js/far-shapes.js");
 const { SURFACES } = require("../assets/js/photo-scans.js");
 const { packed, read, names, MODELS } = require("../tools/models/pack.js");
 
-["data/meadow", "data/finds", "data/animals", "catalogs", "fruit-trees", "relics", "building-grid", "cooking-model"].forEach((name) => require("../assets/js/" + name + ".js"));
+["data/world", "data/meadow", "data/finds", "data/animals", "catalogs", "fruit-trees", "relics", "building-grid", "cooking-model"].forEach((name) => require("../assets/js/" + name + ".js"));
 const { Catalogs, FishTrapRules, BuildingGrid } = globalThis.InselAdventure;
 
 /* Parts the game asks for by name, see home-buildings.js and workshops.js. */
@@ -132,6 +132,18 @@ test("there is a file for every plant that is sown or picked, with leaves on the
     if (plant.userData.surface !== "leaves") continue;
     assert.ok(uv.every((v) => v >= 0 && v <= 1), name + " lies beside the sheet");
     assert.ok(Math.max(...uv) > 0, name + " is not on the sheet");
+  }
+});
+
+test("every island on the horizon has land, woods and foam at the shore", async () => {
+  const models = await store(), places = globalThis.InselAdventure.GameData.world.horizon;
+  assert.deepEqual(names(MODELS).filter((/** @type {string} */ name) => name.startsWith("horizon/")), places.map((/** @type {any} */ place) => place.model).sort());
+  for (const place of places) {
+    const root = models.file(place.model), box = new THREE.Box3().setFromObject(root);
+    for (const part of ["land", "woods", "foam"]) assert.ok(root.getObjectByName(part), place.model + ": " + part);
+    assert.equal(root.getObjectByName("foam").material.userData.surface, "surf");
+    assert.ok(box.min.y < -5 && box.max.y > 15, place.model + " reaches from the seabed to its peak");
+    assert.ok(Math.hypot(place.x, place.z) - Math.max(box.max.x, box.max.z, -box.min.x, -box.min.z) > 2600, place.model + " is far out");
   }
 });
 

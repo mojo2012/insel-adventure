@@ -22,6 +22,8 @@ function open(file) {
   });
   return { json, numbers };
 }
+/** How wide a shape is; a whole island is not kept to the millimetre. @param {number[]} a */
+const span = (a) => a.reduce((most, v) => v > most ? v : most, -Infinity) - a.reduce((least, v) => v < least ? v : least, Infinity);
 const furthest = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
 
 for (const set of [MODELS, SCENES]) for (const file of names(set).map((name) => name + ".glb")) {
@@ -32,7 +34,7 @@ for (const set of [MODELS, SCENES]) for (const file of names(set).map((name) => 
     assert.equal(is.json.nodes.length, was.json.nodes.length);
     const shapes = new Map(), wide = { NORMAL: 0.005, COLOR_0: 0.0021, WEIGHTS_0: 0.0021, REST: 0 };
     const same = (from, to, name) => {
-      const a = was.numbers[from], b = is.numbers[to], most = name in wide ? wide[name] : name.startsWith("_COLOR_") ? wide.COLOR_0 : name === "POSITION" ? 0.001 : 0.0005;
+      const a = was.numbers[from], b = is.numbers[to], most = name in wide ? wide[name] : name.startsWith("_COLOR_") ? wide.COLOR_0 : name === "POSITION" ? Math.max(0.001, span(a) / 100000) : 0.0005;
       assert.equal(b.length, a.length);
       assert.ok(furthest(a, b) <= most, name + " is off by " + furthest(a, b));
     };

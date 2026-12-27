@@ -236,14 +236,8 @@ var shapes = IA.TreeShapes.create(THREE, {
   lerp, nature, models
 });
 
-/* Distant islands on the horizon: real coarse terrain with irregular
-   coastlines, beaches and cliffs, ridges, forest masses and sea stacks
-   (distant-islands.js), merged into two draw calls. The built-in
-   material picks up the atmosphere haze and day/night light, so the
-   islands fade into the horizon like real land across the sea. */
-var distantIslands = IA.DistantIslands.create(THREE, {
-  quality: atmosphere.quality, distance: D, height: H
-});
+/* The islands on the horizon (distant-islands.js). */
+var distantIslands = IA.DistantIslands.create(THREE, { places: IA.GameData.world.horizon, models });
 scene.add(distantIslands);
 
 /* Clouds are part of the sky shader now. World generation shares one random
@@ -461,16 +455,7 @@ scene.add(vineRocks.group);
 vineRocks.rocks.forEach(function (rock) { forest.forestStreamer.exclusions.push({ x: rock.x, z: rock.z, r: rock.reach + 3.5 }); });
 /* Natural arches in the mountains to walk through (rock-arches.js). */
 var rockArches = IA.RockArches.create(THREE, {
-  world: {
-    ground: groundH, slope: groundSlope, peaks: PEAKS, trails: terrain.trails, least: H(24), count: Math.max(4, Math.min(10, config.areaCount(6))),
-    free: function (x, z, radius, foot) {
-      var ri = riverInfo(x, z), free = true;
-      if (inLake(x, z, 8 + radius) || ri && ri.dist < 14 + radius || foot && stones.trailDist(x, z) < 1.2 + radius || stones.landmarkDist(x, z) < 45 ||
-          ground.siteTaken(x, z, 8 + radius) || vineRocks.near(x, z, 10) || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < D(330)) return false;
-      instancing.collisionGrid.near(x, z, function (c) { if (IA.CollisionGrid.distance(c, x, z) < radius + 0.8) free = false; });
-      return free && resources.nodes.every(function (n) { return Math.hypot(n.x - x, n.z - z) > radius + 0.8; });
-    }
-  },
+  places: IA.GameData.world.arches, models, ground: groundH,
   rockMaterial: nature.rockMaterial(0x9a9184, H(118), { mossScale: 0.8 })
 });
 scene.add(rockArches.group);

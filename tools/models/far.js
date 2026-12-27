@@ -46,6 +46,7 @@ const SHAPES = [
   [/^figure\//, { error: 0.006, paint: 0.02, skins: true }],
   /* Up to 40 times as large in the game. */
   [/^nature\/sea-(stack|arch)/, { error: 0.07 }],
+  [/^nature\/arch-/, { error: 0.2, paint: 0.5 }],
   [/^nature\/rock$/, { error: 0.12 }]
 ];
 const CARD = 10;   // corners of the largest card of leaves; pieces with more are core or stem

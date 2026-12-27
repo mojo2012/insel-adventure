@@ -426,11 +426,11 @@ trails is moved along with it (`TerrainModel.place`).
   terrain, not silhouettes — five main islands (a tall cliff-bound
   mountain island, a dry ochre ridge island, a lush twin-peak island
   with a bay, a low meadow island and an old volcano) plus rocky
-  satellite islets and sea stacks. Each has its own irregular coastline
+  satellite islets and sea stacks, a file each (`assets/models/horizon`). Each has its own irregular coastline
   with bays and headlands, beach or cliff shores with a foam line at
   the waterline, ridges, peaks and drainage gullies, forest canopy
   masses, meadow and dry patches, and grey/brown/ochre rock with strata
-  and moss. They are baked into two merged draw calls at boot and take
+  and moss. An island is two draw calls and takes
   the same atmosphere haze and day/night light as the home island, so
   nearer islands keep their contrast while farther ones fade naturally
   into the horizon.
@@ -1299,16 +1299,15 @@ Three.js dependency and can be tested in Node.
   block sectors in height bands with overhangs, fissures, strata,
   shoulders, a broken crest and scree; `TowerRock` is one table of radii
   that mesh (near and far), collision, ground and climbing share
-- `assets/js/rock-arches.js` — `RockArch`: natural arches in the mountains,
-  among cliffs only, all open to walk through; one solid field is shared by mesh,
-  collision, camera and the ground on top (domain, no DOM)
+- `assets/js/rock-arches.js` — `RockArch`: natural arches in the mountains to walk
+  through (shapes in `assets/models/nature`, places in `data/world.js`); collision, camera and
+  the ground on top come from the shape of the file
+- `assets/js/mesh-solid.js` — `MeshSolid`: how far a point is from the surface of a shape, inside or
+  outside, measured once on a grid (no Three.js)
 - `assets/js/sea-rocks.js` — `SeaRocks`: places the rocks in and by the
   sea (shapes in `assets/models/nature`); own random sequence, instanced in sectors
-- `assets/js/distant-islands.js` — `DistantIslands`: the horizon
-  archipelago as merged vertex-coloured terrain (irregular coastlines,
-  beach/cliff shores, foam ribbons, forest canopy masses, sea stacks)
-  with a shared procedural grain texture; seeded independently of the
-  world RNG, so saves and tree placement are unaffected
+- `assets/js/distant-islands.js` — `DistantIslands`: the islands on the horizon from
+  `assets/models/horizon`, land and woods in one draw call, the foam in another; places in `data/world.js`
 - `assets/js/pond-life.js` — `PondLife`: where water lilies and frogs live, how
   frogs hop, flee and are caught with the net, and their models
 - `assets/js/sea-life.js` — `SeaLife`: life-size fish schools, crabs,
