@@ -66,7 +66,7 @@
     }
     var PARTS = {};
     (function defineParts() {
-      var reedMat = sheetMaterial();
+      var reedMat = sheetMaterial(), reed = models.shape("plants/reed");
       var foamGeo = new THREE.CircleGeometry(1, 10);
       foamGeo.rotateX(-Math.PI / 2);
       var barkMat = new THREE.MeshLambertMaterial({ map: treeTex.bark, bumpMap: nature.bark.bump, bumpScale: 3 });
@@ -94,7 +94,7 @@
          distance (see TREE_LOD). far: twin for whole distant chunks. */
       PARTS = {
         trunk:    { geo: treeGeo.trunk, material: barkMat, cast: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: barkFarMat }] },
-        pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.trunkFar, material: pineFarMat }] },
+        pineTrunk:{ geo: treeGeo.pineTrunk, material: pineMat, cast: true, wide: 2.6, lods: [{ role: "rest", geo: treeGeo.pineTrunkFar, material: pineFarMat }] },
         palmTrunk:{ geo: treeGeo.palmTrunk, material: palmMaterial(true), cast: true, lods: [{ role: "rest", geo: treeGeo.palmTrunkFar, material: palmMaterial(true) }] },
         birchTrunk:{ geo: treeGeo.birchTrunk, material: birchMat, cast: true, wide: 1.6, lods: [{ role: "rest", geo: treeGeo.birchTrunkFar, material: birchFarMat }] },
         birchBranch:{ geo: treeGeo.birchBranch, material: birchLimbMat, cast: true, lods: [{ role: "rest", geo: treeGeo.birchBranchFar, material: birchLimbFarMat }] },
@@ -120,7 +120,7 @@
         coconut:  { geo: treeGeo.coconut, material: new THREE.MeshLambertMaterial({ vertexColors: true }), cast: true },
         berry:    { geo: treeGeo.berry, material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 }) },
         log:      { geo: treeGeo.log, material: new THREE.MeshLambertMaterial({ map: treeTex.bark, vertexColors: true, color: 0xc7a87f }), cast: true, receive: true },
-        reed:     { geo: models.shape("plants/reed"), material: reedMat, receive: true, far: { geo: models.shape("plants/reed-far"), material: reedMat } },
+        reed:     { geo: reed, material: reedMat, receive: true, far: { geo: InselAdventure.FarShapes.of(THREE, reed), material: reedMat } },
         foam:     { geo: foamGeo, material: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, depthWrite: false }) }
       };
       var fruitMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0 });

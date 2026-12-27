@@ -6,6 +6,8 @@
  *   node tools/models/far.js nature/tree-crown    only this one
  *   node tools/models/far.js scenes/village
  *
+ * Trunks and limbs (TRUNKS): only some of their rows and columns of corners stay, twigs
+ * vanish. Reeds (REEDS): some blades and heads stay.
  * Crowns and fronds: most leaves shrink to a point, the others grow wider in their
  * places, inside the same outline. The game follows the key little by little
  * (tree-fading.js), so nobody sees a change. All else (SHAPES): corners move onto their
@@ -31,6 +33,19 @@ const CROWNS = {
   "nature/shrub": { keep: 30, wider: 1.3, light: 1 },
   "nature/palm-frond": { keep: 24, wider: 1.9, light: 1 }
 };
+/** around: corners around that stay; rows: the heights that stay, underground and the point inside the crown too. */
+/** @type {Record<string, { around: number, rows: number[] }>} */
+const TRUNKS = {
+  "nature/tree-trunk": { around: 5, rows: [-0.35, 0.24, 1, 1.14] },
+  "nature/pine-trunk": { around: 5, rows: [-0.35, 0.24, 1, 1.14] },
+  "nature/birch-trunk": { around: 5, rows: [-0.35, 0.28, 0.64, 1, 1.14] },
+  "nature/palm-trunk": { around: 6, rows: [0, 0.167, 0.333, 0.5, 0.75, 1] },
+  "nature/tree-limb": { around: 4, rows: [0, 1] },
+  "nature/birch-limb": { around: 3, rows: [0, 0.4, 1] }
+};
+/** blades and heads: how many stay; wider: how much blades grow. */
+/** @type {Record<string, { blades: number, heads: number, wider: number }>} */
+const REEDS = { "plants/reed": { blades: 6, heads: 1, wider: 1.3 } };
 /**
  * error: metres a surface may move; tiny: loose pieces smaller than that vanish; paint:
  * metres that a corner of quite another colour counts like (eyes and markings stay);
@@ -47,7 +62,9 @@ const SHAPES = [
   /* Up to 40 times as large in the game. */
   [/^nature\/sea-(stack|arch)/, { error: 0.07 }],
   [/^nature\/arch-/, { error: 0.2, paint: 0.5 }],
-  [/^nature\/rock$/, { error: 0.12 }]
+  [/^nature\/rock$/, { error: 0.12 }],
+  /* Pieces of a base from about 45 m on, see building-models.js; boards and beams have no corner too many. */
+  [/^building\//, { error: 0.045, tiny: 0.06, paint: 0.3 }]
 ];
 const CARD = 10;   // corners of the largest card of leaves; pieces with more are core or stem
 
@@ -122,6 +139,57 @@ function farther(shape, keep, wider) {
   return moved;
 }
 
+/** The closest of some numbers. @param {number[]} list @param {number} v */
+function closest(list, v) { return list.reduce((best, one) => Math.abs(one - v) < Math.abs(best - v) ? one : best); }
+/**
+ * How far the corners of a trunk move: each to the closest row and column that stays.
+ * @param {{ position: number[][], uv: number[][], index: number[] }} shape @param {{ around: number, rows: number[] }} how
+ */
+function slimmer({ position, uv, index }, { around, rows }) {
+  const moved = new Float32Array(position.length * 3), all = pieces(index, position.length).sort((a, b) => b.length - a.length), trunk = all[0] ?? [];
+  const u = (/** @type {number} */ c) => uv[c]?.[0] ?? 0, y = (/** @type {number} */ c) => position[c]?.[1] ?? 0;
+  const put = (/** @type {number} */ c, /** @type {number[]} */ to) => to.forEach((v, k) => { moved[c * 3 + k] = v - (position[c]?.[k] ?? 0); });
+  const columns = [...new Set(trunk.map((c) => Math.round(u(c) * 1000)))].sort((a, b) => a - b), step = (columns.length - 1) / around;
+  const stay = Array.from({ length: around + 1 }, (_, i) => (columns[Math.round(i * step)] ?? 0) / 1000);
+  for (const c of trunk) {
+    const row = closest(rows, y(c)), column = closest(stay, u(c));
+    /** @param {number} o */
+    const off = (o) => Math.abs(y(o) - row) + Math.abs(u(o) - column);
+    put(c, position[trunk.reduce((best, o) => off(o) < off(best) ? o : best)] ?? []);
+  }
+  for (const twig of all.slice(1)) for (const c of twig) put(c, position[twig[0] ?? 0] ?? []);
+  return moved;
+}
+/** @param {Buffer} file @param {{ around: number, rows: number[] }} how */
+function withSlimmer(file, how) {
+  const glb = new GlbFile(file), mesh = glb.json.meshes[0], shape = mesh.primitives[0], { POSITION, TEXCOORD_0 } = shape.attributes;
+  glb.setKey(mesh, "far", [slimmer({ position: glb.read(POSITION), uv: glb.read(TEXCOORD_0), index: glb.corners(shape) }, how)]);
+  mesh.extras.farRound = true;
+  return glb.pack();
+}
+/** @param {Buffer} file @param {{ blades: number, heads: number, wider: number }} how */
+function withFewer(file, { blades, heads, wider }) {
+  const glb = new GlbFile(file), mesh = glb.json.meshes[0], shape = mesh.primitives[0], position = glb.read(shape.attributes.POSITION), uv = glb.read(shape.attributes.TEXCOORD_0);
+  const moved = new Float32Array(position.length * 3), at = (/** @type {number} */ c) => position[c] ?? [0, 0, 0];
+  const put = (/** @type {number} */ c, /** @type {number[]} */ to) => at(c).forEach((v, k) => { moved[c * 3 + k] = (to[k] ?? 0) - v; });
+  const sets = pieces(glb.corners(shape), position.length), v = (/** @type {number} */ c) => uv[c]?.[1] ?? 0;
+  let leaves = blades, parts = heads * 3;
+  for (const corners of sets) {
+    const low = Math.min(...corners.map((c) => at(c)[1] ?? 0));
+    if (low > 0.5) { if (parts-- <= 0) for (const c of corners) put(c, at(corners[0] ?? 0)); continue; }   // a head is three pieces on a stem
+    const levels = [...new Set(corners.map((c) => Math.round(v(c) * 1000)))].sort((a, b) => a - b), rows = levels.map((l) => corners.filter((c) => Math.round(v(c) * 1000) === l));
+    if (rows.length < 5 || leaves-- <= 0) { for (const c of corners) put(c, at(corners[0] ?? 0)); continue; }
+    /* Of five rows the first, the middle and the last stay. */
+    const last = rows.length - 1, to = [0, 0, last >> 1, last, last];
+    rows.forEach((row, i) => {
+      const goal = rows[to[i] ?? i] ?? row, mid = middleOf(goal.map(at));
+      row.forEach((c, k) => put(c, at(goal[k] ?? 0).map((p, n) => (mid[n] ?? 0) + (p - (mid[n] ?? 0)) * wider)));
+    });
+  }
+  glb.setKey(mesh, "far", [moved]);
+  return glb.pack();
+}
+
 /** The file with the key of its leaves. @param {Buffer} file @param {{ keep: number, wider: number, light: number }} how */
 function withFar(file, how) {
   const glb = new GlbFile(file), mesh = glb.json.meshes[0], shape = mesh.primitives[0];
@@ -182,13 +250,15 @@ function withSimpler(file, { error, tiny = 0, paint = 0, skins = false }) {
 function place(name) { return path.join(name.startsWith("scenes/") ? ASSETS : MODELS, name + ".glb"); }
 /** The file with its key as this tool writes it, or null if it gets none. @param {string} name */
 function written(name) {
-  const crown = CROWNS[name], shape = SHAPES.find(([fits]) => fits.test(name))?.[1];
-  if (!crown && !shape) return null;
+  const crown = CROWNS[name], trunk = TRUNKS[name], reed = REEDS[name], shape = SHAPES.find(([fits]) => fits.test(name))?.[1];
+  if (!crown && !trunk && !reed && !shape) return null;
   const file = fs.readFileSync(place(name));
+  if (trunk) return withSlimmer(file, trunk);
+  if (reed) return withFewer(file, reed);
   return crown ? withFar(file, crown) : shape ? withSimpler(file, shape) : null;
 }
 
-module.exports = { withFar, withSimpler, written, place, CROWNS, SHAPES };
+module.exports = { withFar, withSimpler, written, place, CROWNS, TRUNKS, REEDS, SHAPES };
 if (require.main === module) {
   const { names, MODELS: models, SCENES: scenes } = require("./pack.js"), asked = process.argv.slice(2);
   /* Crowns, shrub and frond also go by their bare name: tree-crown is nature/tree-crown. */

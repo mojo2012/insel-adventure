@@ -10,7 +10,7 @@ test("particle counts step down for medium, low and software rendering", () => {
   const medium = CampfireModel.qualityCounts("medium", false);
   const low = CampfireModel.qualityCounts("low", false);
   const software = CampfireModel.qualityCounts("high", true);
-  for (const key of ["sparks", "smoke", "coals"]) {
+  for (const key of ["sparks", "smoke"]) {
     assert.ok(high[key] > medium[key], `${key} high > medium`);
     assert.ok(medium[key] > low[key], `${key} medium > low`);
     assert.strictEqual(software[key], low[key]);

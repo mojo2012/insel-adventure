@@ -34,6 +34,8 @@
       group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), groundNormal(x, z).clone());
       return { x: x, z: z, group: group, embers: made.part("embers") };
     }
+    /** Coals and bed of embers, the same for all fires. @type {any} */
+    var emberShapes = null;
     function buildCampfire(x, z) {
       var made = campfireModel(x, z), g = made.group;
       /* The fire itself: layered shader flames, ember bed, charred log
@@ -42,6 +44,7 @@
          and two campfires never flicker in step. */
       var fireSeed = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
       var fire = InselAdventure.CampfireModel.create(THREE, {
+        shapes: emberShapes = emberShapes || models.shapes("parts/embers"),
         quality: atmosphere.quality, software: game.softwareRenderer,
         seed: fireSeed, softTexture: softSprite,
         reducedMotion: reducedMotion, embers: made.embers

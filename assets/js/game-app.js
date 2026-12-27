@@ -286,7 +286,7 @@ var planting = IA.TreePlanting.create(THREE, {
 await loadStep(58, phrase("game.rocksStones"));
 var stones = IA.StonePlanting.create(THREE, {
   smooth, mulberry, get rng() { return rng; }, set rng(value) { rng = value; }, config, terrain, D, H, PEAKS, VOLCANO, RIVERS, SPAWN, LANDMARKS,
-  coastRadius, vnoise, moisture, riverInfo, coastDist, inLake, groundH, groundSlope, groundBaseY, scene, phone,
+  coastRadius, vnoise, moisture, riverInfo, coastDist, inLake, groundH, groundSlope, groundBaseY, scene, phone, models,
   get softwareRenderer() { return softwareRenderer; }, nature, siteTaken: ground.siteTaken, qEuler: instancing.qEuler,
   addInstance: instancing.addInstance, collisionGrid: instancing.collisionGrid, stoneTop: instancing.stoneTop, forestStreamer: forest.forestStreamer,
   within: planting.within, countOf: planting.countOf, ROCK_COLS: planting.ROCK_COLS, BASALT_COLS: planting.BASALT_COLS, pick: planting.pick, addRock: planting.addRock, get sights() { return sights; },
@@ -536,6 +536,7 @@ var oldPaths = IA.OldPaths.onIsland(terrain, function (x, z, r) {
   return free && !cliffs.crags.near(x, z, r);
 }, function (x, z) { var c = meadow.groundSkin(x, z); return smooth(0.45, 0.75, Math.min(c[0], c[1], c[2])); });
 var oldPathsView = IA.OldPathsModel.create(THREE, {
+  shapes: models.shapes("parts/path-stones"),
   paths: oldPaths, materials: IA.PlaceParts.materials(THREE, nature, H(118), ground.groundTex.sand), boxes: places.boxes,
   soil: ground.groundMaterial, skin: meadow.groundSkin, shrub: nature.geo.shrub, bareAbove: H(95), low: softwareRenderer || atmosphere.quality === "low"
 });
@@ -856,13 +857,13 @@ var treeWork = IA.TreeWork.create(THREE, {
   ICONS: bag.ICONS, recordDiscovery: logbook.recordDiscovery, equipTool, toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip,
   showNuts: gathering.showNuts, apples, floorSpot: placing.floorSpot, spotValid: placing.spotValid,
   get playerAction() { return work.playerAction; }, beginAction: work.beginAction, absHours, chipBurst: puffs.chipBurst, felling, showReeds: fields.showReeds,
-  regrowTallGrass: fields.regrowTallGrass, get saving() { return saving; }, get resting() { return resting; }, get motion() { return motion; },
+  regrowTallGrass: fields.regrowTallGrass, models, get saving() { return saving; }, get resting() { return resting; }, get motion() { return motion; },
   get climbing() { return climbing; }
 });
 
 var pits = IA.PitWork.create(THREE, {
   lava: sights.lava, clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope, shoreDistance,
-  palmHabitatAt, scene, camera, tire, nature, groundTex: ground.groundTex, pitUniform: ground.pitUniform, pitSizes: ground.pitSizes,
+  palmHabitatAt, scene, camera, tire, nature, models, groundTex: ground.groundTex, pitUniform: ground.pitUniform, pitSizes: ground.pitSizes,
   siteTaken: ground.siteTaken, get groundMaterial() { return ground.groundMaterial; }, get trenchView() { return ground.trenchView; },
   updateGroundTiles: ground.updateGroundTiles, waterLook: waters.waterLook, treeTex: shapes.treeTex, TRUNK_SHAPES: shapes.TRUNK_SHAPES,
   treeGeo: shapes.treeGeo, get PARTS() { return instancing.PARTS; }, _up: instancing._up, qEuler: instancing.qEuler,

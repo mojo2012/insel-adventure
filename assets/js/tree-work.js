@@ -12,7 +12,7 @@
     var {
       clamp, groundH, palmHabitatAt, scene, tire, isBirch, forestStreamer, treeRegistry, reedBeds, nodes, setNodeScale, palmTrees, S, home, tone,
       noiseBurst, sfx, ICONS, recordDiscovery, equipTool, toast, refreshHUD, bumpChip, showNuts, apples, floorSpot, spotValid,
-      beginAction, absHours, chipBurst, felling, showReeds, regrowTallGrass
+      beginAction, absHours, chipBurst, felling, showReeds, regrowTallGrass, models
     } = game;
 
     function clearForMat(spot) {
@@ -108,8 +108,7 @@
       if (!tree || tree.felled) return;
       var done = 1 - Math.max(0, tree.hp) / Math.max(1, tree.maxHp || tree.hp);
       if (!tree._notch) {
-        tree._notch = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.3),
-          new THREE.MeshLambertMaterial({ color: 0x2e2015 }));
+        tree._notch = new THREE.Mesh(models.shapes("parts/cuts").notch, new THREE.MeshLambertMaterial({ vertexColors: true }));
         scene.add(tree._notch);
       }
       var fx = S.px - tree.x, fz = S.pz - tree.z;

@@ -120,7 +120,7 @@ test("fruit is white where the tree gives it a colour", async () => {
 
 test("there is a file for every plant that is sown or picked, with leaves on the sheet of photographs", async () => {
   const models = await store();
-  const wanted = new Set(["reed", "reed-far", "lily-pad", "water-lily", "wheat"]);
+  const wanted = new Set(["reed", "seedling", "lily-pad", "water-lily", "wheat"]);
   for (const plant of globalThis.InselAdventure.GameData.meadow) wanted.add(plant.kind);
   const { mushrooms, flowers } = globalThis.InselAdventure.GameData.finds;
   for (const found of mushrooms.kinds.concat(flowers.kinds)) wanted.add(found.model);
@@ -230,7 +230,7 @@ test("equal stones are drawn in one go, each where the file has it", async () =>
 
 test("the pieces of ladder, rope and bridge fit together, and the songbird has wings", async () => {
   const models = await store(), box = (g) => { g.computeBoundingBox(); return g.boundingBox; }, near = (a, b, text) => assert.ok(Math.abs(a - b) < 0.01, text + ": " + a);
-  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("parts/")), ["parts/bridge-log", "parts/ladder", "parts/rope"]);
+  assert.deepEqual(names(MODELS).filter((name) => name.startsWith("parts/")), ["bridge-log", "cracks", "cuts", "embers", "ladder", "litter", "path-stones", "rope", "soil"].map((name) => "parts/" + name));
   const { pole, rung } = models.shapes("parts/ladder"), { wrap, line, knotted } = models.shapes("parts/rope"), { skin, ends } = models.shapes("parts/bridge-log");
   for (const [name, shape] of Object.entries({ pole, line })) { near(box(shape).min.y, 0, name); near(box(shape).max.y, 1, name); }
   near(box(rung).max.x, 0.32, "a rung reaches over the poles");
@@ -238,6 +238,34 @@ test("the pieces of ladder, rope and bridge fit together, and the songbird has w
   assert.ok(box(wrap).max.x > 1 && box(wrap).max.y < 0.05);
   for (const shape of [skin, ends]) { near(box(shape).min.y, -0.5, "log"); near(box(shape).max.y, 0.5, "log"); }
   for (const part of ["body", "wing-left", "wing-right"]) assert.ok(models.file("animals/songbird").getObjectByName(part), "songbird: " + part);
+});
+
+test("what is dug, cut, burnt and laid has its shapes", async () => {
+  const models = await store(), wanted = {
+    embers: ["bed", "coals"], cuts: ["cut", "torn", "bare", "notch"], litter: ["leaves", "chips", "twigs", "twigs-birch"], cracks: ["crack-1"],
+    soil: ["clod-1", "root"], "path-stones": ["flag-1", "step-1", "kerb-1", "rubble-1", "post-1"]
+  };
+  for (const [file, parts] of Object.entries(wanted)) for (const part of parts) assert.ok(models.shapes("parts/" + file)[part], file + " has no " + part);
+  const { cut, torn } = models.shapes("parts/cuts"), wide = (/** @type {any} */ g) => { const at = g.attributes.position; return Math.max(...Array.from({ length: at.count }, (_, i) => Math.hypot(at.getX(i), at.getZ(i)))); };
+  assert.ok(Math.abs(wide(cut) - 1) < 0.001, "a cut reaches to the bark");
+  assert.ok(wide(torn) <= 1.05 && wide(torn) > 0.95);
+});
+
+test("trunks, limbs and reeds are much simpler far away, and as high", async () => {
+  const models = await store(), high = (/** @type {any} */ g) => { g.computeBoundingBox(); return g.boundingBox.max.y; };
+  /** @type {[string, number][]} */
+  const most = [["nature/tree-trunk", 30], ["nature/pine-trunk", 30], ["nature/birch-trunk", 40], ["nature/palm-trunk", 60], ["nature/tree-limb", 8], ["nature/birch-limb", 12], ["plants/reed", 54]];
+  for (const [name, count] of most) {
+    const near = models.shape(name), far = FarShapes.of(THREE, near), uv = far.attributes.uv;
+    assert.ok(far.index.count / 3 <= count && far.index.count / 3 > count / 2, name + ": " + far.index.count / 3 + " triangles");
+    assert.ok(Math.abs(high(near) - high(far)) < 0.11, name);
+    if (!/trunk/.test(name)) continue;
+    /* Bark runs once around: no triangle takes it back from the end to the beginning. */
+    for (let i = 0; i < far.index.count; i += 3) {
+      const u = [0, 1, 2].map((k) => uv.getX(far.index.getX(i + k)));
+      assert.ok(Math.max(...u) - Math.min(...u) < 0.35, name + " has torn bark");
+    }
+  }
 });
 
 test("a ladder and a rope reach from the ground to where they are tied", async () => {

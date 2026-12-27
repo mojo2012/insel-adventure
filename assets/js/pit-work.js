@@ -12,7 +12,7 @@
   function create(THREE, game) {
     var {
       lava, clamp, smooth, mulberry, config, terrain, LAKES, moisture, riverInfo, waterLevelAt, waterDepthAt, coastDist, groundH, groundSlope,
-      shoreDistance, palmHabitatAt, scene, camera, tire, nature, groundTex, pitUniform, pitSizes, siteTaken, updateGroundTiles, waterLook, treeTex,
+      shoreDistance, palmHabitatAt, scene, camera, tire, nature, models, groundTex, pitUniform, pitSizes, siteTaken, updateGroundTiles, waterLook, treeTex,
       TRUNK_SHAPES, treeGeo, _up, qEuler, collisionGrid, addCollider, forestStreamer, axisPoint, qYawPitch, treeRegistry, isTreeFruit, leafBall,
       boulders, addTreeFade, registerFadeUniformTree, groundSkin, grass, tallGrassView, forage, ITEMS, nodeCovers, rockNear, trenches, riverCourses,
       bridgeNear, raisedFloorAt, softGround, controlHeading, places, S, workshops, parts, sfx, equipTool, toast, refreshHUD, bumpChip,
@@ -31,6 +31,8 @@
        it is. Rules live in InselAdventure.PitRules; this layer measures the site
        and shows the result. */
     var plantedLeafMat = null, plantedBarkMat = null;
+    /** Clods, roots and the young shoot, read when the first pit is dug. @type {any} */
+    var soilShapes = null, /** @type {any} */ seedlingShape = null;
     function holeAgeDays(hole) {
       if (hole.plantedAt == null) return -1;
       return Math.max(0, (absHours() - hole.plantedAt) / 24);
@@ -309,6 +311,7 @@
         hole.pitFilled = filled;
         hole.pitDepth = hole.depth || 1;
         hole.pit = InselAdventure.PitModel.create(THREE, {
+          shapes: soilShapes = soilShapes || models.shapes("parts/soil"),
           seed: Math.round(hole.x * 10) * 7919 + Math.round(hole.z * 10),
           side: hole.side,
           origin: hole,
@@ -322,7 +325,7 @@
         updatePitCutouts(true);
       }
       if (stage === "sprout") {
-        hole.stageGroup = InselAdventure.PitModel.seedling(THREE);
+        hole.stageGroup = InselAdventure.PitModel.seedling(THREE, seedlingShape = seedlingShape || models.shape("plants/seedling"));
         hole.stageGroup.position.set(hole.x, hole.y + 0.14, hole.z);
         hole.group.add(hole.stageGroup);
       } else if (stage === "tree") {

@@ -146,21 +146,15 @@ In files:
 - [x] Rocks in and by the sea: stacks, arch, reefs, blocks on the beach (`nature/sea-*`)
 - [x] Rock arches in the mountains (`nature/arch-*`), what stops people is measured from the shape
 - [x] Distant islands with woods, stacks and foam (`horizon`)
-
-Small:
-
-- [ ] Coals and bed of embers in the campfire (`campfire-model.js`)
-- [ ] Planted seedling, clods and torn roots of a pit (`pit-model.js`)
-- [ ] Felled trees: cut faces, the patch without bark (`felled-trees.js`), the notch (`tree-work.js`)
-- [ ] Wood chips and leaves that fly and lie about (`felling-litter.js`)
-- [ ] Cracks of a boulder (`stone-planting.js`)
-
-Pieces that the game puts together:
-
-- [ ] Stones of the old paths: flags, steps, kerbs, rubble, waymarks (`old-paths-model.js`)
-- [ ] Trunks and limbs further away (`tree-shapes.js`) as the key `far` of the trunks and limbs
-- [ ] `plants/reed-far` as the key `far` of `plants/reed`
-- [ ] Key `far` for buildings, furniture and whatever is built in numbers
+- [x] Coals and bed of embers in the campfire (`parts/embers`)
+- [x] Planted seedling (`plants/seedling`), clods and torn roots of a pit (`parts/soil`)
+- [x] Felled trees: cut faces, torn wood, the patch without bark, the notch (`parts/cuts`)
+- [x] Wood chips, leaves and twigs that lie about (`parts/litter`)
+- [x] Cracks of a boulder (`parts/cracks`)
+- [x] Stones of the old paths: flags, steps, kerbs, rubble, waymarks (`parts/path-stones`)
+- [x] Trunks, limbs and reeds further away, as the key `far` of their files
+- [x] Key `far` for the pieces of a base. Furniture and workshops have none: tried, it left
+      out only a fifth of their triangles, and few stand about
 
 Large:
 
@@ -170,7 +164,7 @@ Large:
 
 Stays in the code, because it follows the ground, is dug while playing or is no object: terrain,
 rock of the caves, paths in the ground, pits and trenches, fields, sea, lakes, rivers, waterfalls, lava,
-foam, fire, smoke, light, weather, sky, tracks, marks for aiming and building.
+foam, fire, smoke, flying chips and sparks, light, weather, sky, tracks, marks for aiming and building.
 
 ## Option: one flow model for water and lava
 

@@ -41,7 +41,7 @@
     }
     /* Trunk shapes: radii at tip and base, root flare, sideways bend of the tip,
        ribs; properties of the trunk in its file. The numbers are for what is cut from a
-       trunk, stands far away or climbs it. Unit height, base at y = 0. */
+       trunk or climbs it. Unit height, base at y = 0. */
     var TRUNK_SHAPES = {}, files = {
       trunk: "tree-trunk", pineTrunk: "pine-trunk", palmTrunk: "palm-trunk", birchTrunk: "birch-trunk",
       branch: "tree-limb", birchBranch: "birch-limb"
@@ -142,6 +142,7 @@
       return { x: mx, y: ground(mx, mz), z: mz, r: r,
         q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dx, 1, -dz).normalize()) };
     }
+    function simpler(/** @type {string} */ part) { return InselAdventure.FarShapes.of(THREE, wooden[part]); }
     var treeGeo = {
       // Trunks are about 20% slimmer than the previous build, with a much
       // smaller root flare so the base no longer looks bulky. Every tree
@@ -155,9 +156,9 @@
       roots: wood("tree-roots"),
       branch: wooden.branch,
       birchTrunk: wooden.birchTrunk,
-      birchTrunkFar: trunkPiece(TRUNK_SHAPES.birchTrunk, 0, 1, 5, [-FOOT, 0, 0.5, 1, 1 + TIP]),
+      birchTrunkFar: simpler("birchTrunk"),
       birchBranch: wooden.birchBranch,
-      birchBranchFar: InselAdventure.MeshTools.mergeParts(THREE, [{ geo: trunkPiece(TRUNK_SHAPES.birchBranch, 0, 1, 3, 2) }]),
+      birchBranchFar: simpler("birchBranch"),
       canopyBirch: nature.geo.canopyBirch,
       canopyWillow: nature.geo.canopyWillow,
       canopy: nature.geo.canopy,
@@ -175,10 +176,11 @@
       shrubMid: nature.geo.shrubMid,
       shrubFar: nature.geo.shrubFar,
       pine: nature.geo.pine,
-      // Far twins with the same bend, flare and outline, fewer triangles.
-      trunkFar: trunkPiece(Object.assign({}, TRUNK_SHAPES.trunk, { flare: 0.10, roots: 0 }), 0, 1, 5, [-FOOT, 0, 1, 1 + TIP]),
-      palmTrunkFar: trunkPiece(TRUNK_SHAPES.palmTrunk, 0, 1, 6, 5),
-      branchFar: trunkPiece(TRUNK_SHAPES.branch, 0, 1, 4, 1),
+      // What they look like further away, from their files.
+      trunkFar: simpler("trunk"),
+      pineTrunkFar: simpler("pineTrunk"),
+      palmTrunkFar: simpler("palmTrunk"),
+      branchFar: simpler("branch"),
       shrub: nature.geo.shrub,
       frondMid: nature.geo.frondMid,
       frondFar: nature.geo.frondFar,

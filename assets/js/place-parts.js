@@ -186,6 +186,25 @@
     });
     for (k = 0; k < 8; k++) face([P(k, 0), P(k, 1), P(k, 2)], 0.94);
   };
+  /**
+   * A stone from a file at that place, in a tint of its own like those of block().
+   * @param {any} shape @param {any} matrix not mirrored @param {string} mat @param {number} tone
+   */
+  Kit.prototype.stoneOf = function (shape, matrix, mat, tone) {
+    var THREE = this.THREE, out = /** @type {any} */ (this.part(mat)), first = out.pos.length / 3, own = shape.attributes, v = new THREE.Vector3(), turn = new THREE.Matrix3().getNormalMatrix(matrix), i;
+    var warm = (this.r() - 0.5) * 0.08;
+    /* How light each colour is: warm stones have more red, cool ones more blue. */
+    var light = tone * (0.84 + this.r() * 0.30), red = light * (1 + warm), blue = light * (1 - warm);
+    for (i = 0; i < own.position.count; i++) {
+      v.fromBufferAttribute(own.position, i).applyMatrix4(matrix);
+      out.pos.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(own.normal, i).applyMatrix3(turn).normalize();
+      out.nor.push(v.x, v.y, v.z);
+      out.uv.push(own.uv.getX(i), own.uv.getY(i));
+      out.col.push(own.color.getX(i) * red, own.color.getY(i) * light, own.color.getZ(i) * blue);
+    }
+    for (i = 0; i < shape.index.count; i++) out.idx.push(first + shape.index.getX(i));
+  };
   /** Panel with reliefs: center of the face, width, height, facing direction. */
   Kit.prototype.relief = function (x, y, z, w, h, rot, cells) {
     var c = Math.cos(rot), s = Math.sin(rot), u = Math.floor(this.r() * 4) / 4, v = Math.floor(this.r() * 4) / 4, n = cells / 4;

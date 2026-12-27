@@ -7,8 +7,9 @@
  * transparent edges - leaning with the weather wind. Around them a
  * glowing ember bed with coals, heat glow, rising sparks and smoke
  * that drifts downwind. The caller owns the light, the collider and
- * the stone ring with the logs (assets/models/campfire.glb); this
- * module is only the fire itself and its animation.
+ * the stone ring with the logs (assets/models/campfire.glb); coals and
+ * bed of embers are in assets/models/parts/embers.glb. This module is
+ * only the fire itself and its animation.
  */
 (function (global) {
   "use strict";
@@ -18,9 +19,9 @@
 
   /* Particle counts by quality; software rendering stays cheapest. */
   function qualityCounts(quality, software) {
-    if (software || quality === "low") return { sparks: 26, smoke: 12, coals: 16 };
-    if (quality === "medium") return { sparks: 54, smoke: 22, coals: 24 };
-    return { sparks: 88, smoke: 34, coals: 32 };
+    if (software || quality === "low") return { sparks: 26, smoke: 12 };
+    if (quality === "medium") return { sparks: 54, smoke: 22 };
+    return { sparks: 88, smoke: 34 };
   }
 
   var NOISE = [
@@ -274,7 +275,8 @@
   }
 
   /**
-   * options: { quality, software, seed, softTexture, reducedMotion, embers }
+   * options: { shapes, quality, software, seed, softTexture, reducedMotion, embers }
+   * shapes: bed and coals, from parts/embers.
    * embers: the charred log ends of the model, they glow with the fire.
    * Returns { group, update(dt, env) -> flicker } with env
    * { wind: 0..1, windDir: {x, z}, night: 0..1, rain: 0..1,
@@ -307,7 +309,7 @@
     group.add(flames);
 
     /* Ember bed under the logs. */
-    var emberBed = new THREE.Mesh(new THREE.CircleGeometry(0.68, 26),
+    var emberBed = new THREE.Mesh(options.shapes.bed,
       new THREE.ShaderMaterial({
         uniforms: uniforms,
         vertexShader: "varying vec2 vUv; void main() { vUv = uv;" +
@@ -315,34 +317,16 @@
         fragmentShader: EMBER_FRAGMENT, transparent: true,
         depthWrite: false, fog: false
       }));
-    emberBed.rotation.x = -Math.PI / 2;
-    emberBed.position.y = 0.10;
     emberBed.renderOrder = 2;
     group.add(emberBed);
 
-    /* Coals: dark lumps, some of them glowing. */
+    /* Coals: dark lumps, some of them glowing; no two fires have them turned alike. */
     var coalMat = new THREE.MeshStandardMaterial({
-      roughness: 1, metalness: 0, flatShading: true,
+      roughness: 1, metalness: 0, vertexColors: true,
       emissive: new THREE.Color(0xff4400), emissiveIntensity: 0.35
     });
-    var coals = new THREE.InstancedMesh(
-      new THREE.DodecahedronGeometry(1, 0), coalMat, counts.coals);
-    var dummy = new THREE.Object3D(), color = new THREE.Color();
-    for (var i = 0; i < counts.coals; i++) {
-      var a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 0.52;
-      var s = 0.07 + rand() * 0.10;
-      dummy.position.set(Math.cos(a) * r, 0.13 + rand() * 0.10, Math.sin(a) * r);
-      dummy.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-      dummy.scale.set(s, s * 0.62, s);
-      dummy.updateMatrix();
-      coals.setMatrixAt(i, dummy.matrix);
-      var hot = rand();
-      if (hot > 0.72) color.setRGB(1.0, 0.36 + rand() * 0.25, 0.05);
-      else if (hot > 0.45) color.setRGB(0.42, 0.13, 0.05);
-      else color.setRGB(0.05, 0.04, 0.035);
-      coals.setColorAt(i, color);
-    }
-    if (coals.instanceColor) coals.instanceColor.needsUpdate = true;
+    var coals = new THREE.Mesh(options.shapes.coals, coalMat);
+    coals.rotation.y = rand() * Math.PI * 2;
     coals.castShadow = true;
     group.add(coals);
 

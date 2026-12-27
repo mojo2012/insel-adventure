@@ -8,14 +8,14 @@ buildings, and in folders:
 | `tools` | What is held, thrown or cast. The grip is at the origin, the handle along y, the edge towards +z | one mesh |
 | `food` | Fruit as it hangs: the twig is at the origin (coconut and berries: the middle) | one shape, drawn hundreds of times |
 | `nature` | Trunks, limbs and crowns of the trees, palm fronds, shrub, rocks and boulders, all one unit high or wide; `log-*`, old trunks along z; `sea-*`, the rocks in the sea; `arch-*`, the rock arches in the mountains, life size; `branch`, the wood of the piles, along x | the same |
-| `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered, `-far` the simpler one for the distance | the same |
+| `plants` | Flowers, ferns, reeds, water plants, mushrooms and wheat, standing on y = 0. `-picked` is the one that can be gathered; `seedling`, a young tree just planted | the same |
 | `animals` | Looking along +z. Deer, boar, monkey, iguana, horse, shark, manta, turtle and macaw in life size, one skin over bones. The songbird is seen from far below, its wings span 4.2 m. Fish, frog, crab, shells and starfish are about 1 m, the game makes them small | bones moved by the game; small ones one shape, crab and butterfly by their parts |
 | `figure` | The player | skins over one skeleton |
 | `finds` | What lies in the old places | one mesh for every surface |
 | `cooking` | Spit, skewer, rack and pan over the campfire, and what is cooked, lying along x | one mesh, food one shape |
 | `props` | What stands about in several places: barrel, crate (0.8 m), lorry, lantern ... Scenes refer to them, see `model` in `assets/scenes/README.md` | one mesh with the scene |
 | `horizon` | The islands far out at sea, life size, the sea at y = 0, north towards -z. `land`, `stacks` and `woods` may be cut and named freely, the material `foam` (surface `surf`) is the line of foam at the shore. Where they lie: `horizon` in `assets/js/data/world.js` | land in one mesh, foam in another |
-| `parts` | What the game puts together to the length a place needs. `ladder`: `pole` (1 m along y, stretched) and `rung` (lashings 0.26 m from the middle, one every 0.34 m); `rope`: `wrap` around a trunk of radius 1, `line` (1 m, stretched) and `knotted` (0.75 m, its knot at 0.35 m); `bridge-log`: `skin` and `ends`, 1 m long and 1 m in radius, the game paints bark and rings | every object of a file one shape, drawn many times |
+| `parts` | What the game puts together to the length a place needs. `ladder`: `pole` (1 m along y, stretched) and `rung` (lashings 0.26 m from the middle, one every 0.34 m); `rope`: `wrap` around a trunk of radius 1, `line` (1 m, stretched) and `knotted` (0.75 m, its knot at 0.35 m); `bridge-log`: `skin` and `ends`, 1 m long and 1 m in radius, the game paints bark and rings; `cuts`: a `cut` across a trunk and `torn` wood, radius 1, the game fits the rim to the bark, `bare` where bark was taken (radius 1, 1.1 m high), `notch` of the axe; `litter`: `leaves`, `chips` and the `twigs` of a bough of length 1 along +z; `embers`: `bed` and `coals` of the campfire; `soil`: clods of about 1 (`clod-*`) and a torn `root` of length 1 along +z; `cracks` of a boulder, 1 m along y; `path-stones`: `flag`, `step`, `kerb`, `rubble` and `post`, stretched to the size of each stone. Of what is numbered (`clod-1`, `clod-2` ...) there may be more or fewer | every object of a file one shape, drawn many times |
 | `building` | Pieces of a base, `<piece>-<material>`: 3 m wide, the middle at the origin, the floor at y = 0. A door has its hinge there | copied into one mesh for every surface of a base |
 
 One object is one glTF file (`.glb`): metres, y up, the origin on the ground in the
@@ -46,7 +46,7 @@ key anew after the leaves were changed; it can also be edited in Blender. The pr
 
 Properties: `twigs` of a crown, three numbers for each spot where fruit can hang. `top`,
 `base` (radii), `flare`, `bend`, `ridge`, `roots`, `palm` of a trunk or limb describe its
-outline once more in numbers: what is felled, climbed or stands far away is made from
+outline once more in numbers: what is felled or climbed is made from
 them. Change them along with the shape; a test compares both.
 
 Plants with the surface `leaves` lie on the sheet of photographed leaves and blossoms
@@ -65,11 +65,13 @@ place, see `arches` in `assets/js/data/world.js`.
 
 ## Further away
 
-Animals, the figure, the rocks and arches, the loose rock and the props of the
-places hold their simpler shape themselves, as the shape key `far`: corners move onto their
+Animals, the figure, the rocks and arches, the loose rock, the props of the places and the
+pieces of a base hold their simpler shape themselves, as the shape key `far`: corners move onto their
 neighbours, and the game leaves out every triangle that has no area then. The places in
 `assets/scenes` do the same. How much may be lost is in the table `SHAPES` of
-`tools/models/far.js`.
+`tools/models/far.js`. Trunks and limbs keep only some of their rows and columns of corners
+(`TRUNKS`), reeds some of their blades (`REEDS`). The property `farRound` of the mesh says that
+the light still sees a round trunk, however few its sides are.
 
 After changing such a model, write the key anew: `node tools/models/far.js animals/deer`
 (without a name: all of them), then pack. To simplify by hand, choose the key in Blender and

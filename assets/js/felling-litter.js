@@ -58,72 +58,19 @@
     }
   };
 
-  /** Many small flat pieces within radius 1; each one a little folded and tilted. */
-  function scatter(THREE, count, long, wide, colors, seed) {
-    var random = InselAdventure.SeededRandom.source(seed), pos = [], col = [];
-    for (var i = 0; i < count; i++) {
-      var a = random() * 6.283, r = Math.pow(random(), 0.7), x = Math.cos(a) * r, z = Math.sin(a) * r, y = 0.015 + random() * 0.05;
-      var turn = random() * 6.283, l = long * (0.6 + random() * 0.7) / 2, w = wide * (0.7 + random() * 0.6) / 2;
-      var c = Math.cos(turn), s = Math.sin(turn), tilt = (random() - 0.5) * 0.9 * l, fold = random() * w * 0.8;
-      var color = colors[i % colors.length], tone = 0.75 + random() * 0.4;
-      [[-l, 0, -tilt], [0, w, fold], [l, 0, tilt], [-l, 0, -tilt], [l, 0, tilt], [0, -w, fold]].forEach(function (p) {
-        pos.push(x + p[0] * c - p[1] * s, y + Math.max(p[2], -0.01), z - p[0] * s - p[1] * c);
-        col.push(color[0] * tone, color[1] * tone, color[2] * tone);
-      });
-    }
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    /* Lit like the ground they lie on, whichever way they are turned. */
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map(function (_v, i) { return i % 3 === 1 ? 1 : 0; }), 3));
-    return g;
-  }
-
   /**
-   * Leafy twigs along a bough of length 1 that lies along +Z: cards with the
-   * leaves of the crown, some flat on the ground, some sticking up.
-   * tall: how much of the height of the leaf picture one twig takes.
-   */
-  function twigs(THREE, tall, seed) {
-    var random = InselAdventure.SeededRandom.source(seed), pos = [], uv = [], col = [], index = [];
-    for (var i = 0; i < 42; i++) {
-      var from = 0.22 + 0.74 * i / 41, hand = i % 2 ? 1 : -1, turn = hand * mix(1.15, 0.25, i / 41) + (random() - 0.5) * 0.6;
-      var long = mix(0.29, 0.20, i / 41) * (0.8 + random() * 0.4), half = long * 0.42, rise = i % 3 ? random() * 0.25 : 0.35 + random() * 0.5, roll = (random() - 0.5) * 1.1;
-      var dx = Math.sin(turn), dz = Math.cos(turn), u0 = random() < 0.5 ? 0 : 0.5, at = pos.length / 3;
-      for (var k = 0; k <= 2; k++) {
-        /* Rises from the bough and sinks again towards its tip. */
-        var f = k / 2, y = 0.03 + long * rise * Math.sin(f * 2.4), tone = mix(0.55, 1, f) * (0.85 + random() * 0.2);
-        for (var q = -1; q <= 1; q += 2) {
-          pos.push(dx * long * f + dz * half * q, Math.max(0.01, y + q * half * Math.sin(roll) * 0.6), from + dz * long * f - dx * half * q);
-          uv.push(u0 + (q + 1) / 4, 0.002 + f * tall);
-          col.push(tone, tone, tone);
-        }
-        if (k) index.push(at + k * 2 - 2, at + k * 2 - 1, at + k * 2 + 1, at + k * 2 - 2, at + k * 2 + 1, at + k * 2);
-      }
-    }
-    var g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map(function (_v, i) { return i % 3 === 1 ? 1 : 0; }), 3));
-    g.setIndex(index);
-    return g;
-  }
-
-  /**
-   * options: scene, height(x, z), hours(), distance, clearings(x, z, r) (nothing lies there),
+   * options: shapes (the objects of parts/litter: leaves, chips, and twigs along a bough of length 1 that lies along +z), scene, height(x, z), hours(), distance, clearings(x, z, r) (nothing lies there),
    * part(name) -> geometry, material(name) of tree parts.
    */
   function create(THREE, options) {
     var places = new Map(), up = new THREE.Vector3(), side = new THREE.Vector3(), ahead = new THREE.Vector3();
     var loose = {
-      leaves: { geometry: scatter(THREE, 70, 0.13, 0.07, [[0.24, 0.33, 0.09], [0.33, 0.36, 0.11], [0.19, 0.28, 0.08]], 31) },
-      chips: { geometry: scatter(THREE, 80, 0.075, 0.035, [[0.62, 0.45, 0.26], [0.72, 0.56, 0.35], [0.50, 0.35, 0.19]], 37) }
+      leaves: { geometry: options.shapes.leaves },
+      chips: { geometry: options.shapes.chips }
     };
-    /* Birch and willow have twigs over the full height of their picture, the others over half of it. */
-    var leafy = { full: twigs(THREE, 0.99, 41), half: twigs(THREE, 0.48, 43) };
     function shapeOf(name) {
-      if (name.indexOf("twigs:") === 0) return /Birch|Willow/.test(name) ? leafy.full : leafy.half;
+      /* Birch and willow have twigs over the full height of their picture, the others over half of it. */
+      if (name.indexOf("twigs:") === 0) return options.shapes[/Birch|Willow/.test(name) ? "twigs-birch" : "twigs"];
       return options.part(name);
     }
     Object.keys(loose).forEach(function (name) { loose[name].material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); });

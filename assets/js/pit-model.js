@@ -3,7 +3,7 @@
  *
  * A pit is a real hollow: the terrain shader leaves out the ground inside it
  * (see GroundCover.surface) and this model fills the gap with an earth bowl,
- * a crumbly rim, the heap of dug-out soil, clods and torn roots. A planted
+ * a crumbly rim, the heap of dug-out soil, clods and torn roots (parts/soil). A planted
  * pit is filled in again and shows a low mound of loose earth; a pit the
  * player filled in without planting leaves a flat brown patch of loose
  * earth with clods, so the spot stays visible for good.
@@ -146,17 +146,25 @@
       }
     }
   }
-  function clod(soup, r, at, size, tone) {
-    var base = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(function (d) {
-      var s = size * (0.65 + r() * 0.6);
-      return [at[0] + d[0] * s, at[1] + d[1] * s * 0.7, at[2] + d[2] * s];
-    });
-    [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]].forEach(function (f) {
-      var light = f[1] === 2 ? 1 : 0.6, u = r();
-      soup.idx.push.apply(soup.idx, f.map(function (j, k) {
-        return soup.point(base[j], [u + k * 0.05, u * 3 + (k === 1 ? 0.06 : 0)], tone.map(function (c) { return c * light; }));
-      }));
-    });
+  /**
+   * A shape from parts/soil at that place. side: metres of its unit in every direction,
+   * tone: its colour, shift: moves the picture of the soil, so that no two look alike.
+   * @param {any} soup @param {any} shape @param {number[]} at @param {number} turn @param {number[]} side
+   * @param {number[]} tone @param {number} shift
+   */
+  function put(soup, shape, at, turn, side, tone, shift) {
+    var place = shape.attributes.position, uv = shape.attributes.uv, paint = shape.attributes.color, first = soup.pos.length / 3, c = Math.cos(turn), s = Math.sin(turn);
+    for (var i = 0; i < place.count; i++) {
+      var x = place.getX(i) * side[0], z = place.getZ(i) * side[2];
+      soup.point([at[0] + x * c + z * s, at[1] + place.getY(i) * side[1], at[2] - x * s + z * c], [uv.getX(i) + shift, uv.getY(i) + shift * 3],
+        [tone[0] * paint.getX(i), tone[1] * paint.getY(i), tone[2] * paint.getZ(i)]);
+    }
+    for (i = 0; i < shape.index.count; i++) soup.idx.push(first + shape.index.getX(i));
+  }
+  /** One of the clods of the file, turned at random. @param {any} soup @param {any} shapes @param {() => number} r @param {number[]} at @param {number} size @param {number[]} tone */
+  function clod(soup, shapes, r, at, size, tone) {
+    var names = Object.keys(shapes).filter(function (name) { return name.indexOf("clod") === 0; });
+    put(soup, shapes[names[Math.floor(r() * names.length)]], at, r() * 6.283, [size, size, size], tone, r());
   }
 
   /**
@@ -196,7 +204,7 @@
    * options: { seed, groundAt(x, z), depthScale, side, patch } with ground
    * height relative to the pit's origin. On sand and gravel also origin
    * { x, y, z } and loose { material (terrain), skin(x, z), textures }: then
-   * the pit is made of the ground it lies in. The group's userData.heightAt gives the walkable height
+   * the pit is made of the ground it lies in. shapes: the objects of parts/soil. The group's userData.heightAt gives the walkable height
    * above the ground.
    */
   function create(THREE, options, filled) {
@@ -234,7 +242,7 @@
         var pz = Math.sin(ca) * shape.patchEdge(ca) * cd;
         var size = 0.018 + r() * r() * 0.062;
         var shade = 0.72 + r() * 0.55;
-        clod(patchClods, r,
+        clod(patchClods, options.shapes, r,
           [px, ground(px, pz) + shape.patch(px, pz) + size * 0.35, pz],
           size, brown.map(function (c, i) {
             return mix(c, paleBrown[i], r() * 0.7) * shade;
@@ -278,24 +286,16 @@
       for (i = 0; i < (options.loose ? 34 : 70); i++) {
         var a = r() * 6.283, d = i < 7 ? r() * 0.4 : RADIUS * (1.02 + r() * 1.25); px = Math.cos(a) * d; pz = Math.sin(a) * d; size = 0.012 + r() * r() * r() * 0.055;
         shade = (i < 7 ? 0.4 : 0.75) + r() * 0.3; var pebble = r() < 0.18;
-        clod(clods, r, [px, ground(px, pz) + shape.open(px, pz) + size * 0.4 + 0.01, pz], size, (pebble ? [0.44, 0.42, 0.38] : clay).map(function (c) { return c * shade; }));
+        clod(clods, options.shapes, r, [px, ground(px, pz) + shape.open(px, pz) + size * 0.4 + 0.01, pz], size, (pebble ? [0.44, 0.42, 0.38] : clay).map(function (c) { return c * shade; }));
       }
       var crumbs = clods.mesh(THREE, surface);
       crumbs.castShadow = true;
       group.add(crumbs);
       /* Torn roots sticking out of the wall below the turf. */
       for (i = 0; !options.loose && i < 6; i++) {
-        var ra = r() * 6.283, from = shape.edge(ra) * 0.96, len = 0.12 + r() * 0.16, turn = (r() - 0.5) * 0.9, points = [];
-        for (k = 0; k <= 4; k++) {
-          var f = k / 4, rd = from - f * len, rr = ra + turn * f * f * 0.4;
-          points.push([Math.cos(rr) * rd, ground(0, 0) - 0.13 - f * f * 0.12 - i % 3 * 0.05, Math.sin(rr) * rd]);
-        }
-        for (k = 0; k < 4; k++) {
-          var w0 = 0.011 * (1 - k / 5), w1 = 0.011 * (1 - (k + 1) / 5), p = points[k], s = points[k + 1], c = [0.36, 0.25, 0.15];
-          var j = soup.point([p[0], p[1] - w0, p[2]], [0, 0], c); soup.point([p[0], p[1] + w0, p[2]], [0, 0.02], c);
-          soup.point([s[0], s[1] + w1, s[2]], [0.1, 0.02], c); soup.point([s[0], s[1] - w1, s[2]], [0.1, 0], c);
-          soup.idx.push(j, j + 1, j + 2, j, j + 2, j + 3);
-        }
+        /* Its length lies along +z, here towards the middle of the pit. */
+        var ra = r() * 6.283, from = shape.edge(ra) * 0.96, len = 0.12 + r() * 0.16, hand = r() < 0.5 ? -1 : 1;
+        put(soup, options.shapes.root, [Math.cos(ra) * from, ground(0, 0) - 0.13 - i % 3 * 0.05, Math.sin(ra) * from], -ra - Math.PI / 2 + (r() - 0.5) * 0.5, [len * hand, 0.2, len], [1, 1, 1], 0);
       }
     }
     group.add(soup.mesh(THREE, surface));
@@ -306,25 +306,10 @@
     return group;
   }
 
-  /** Young apple shoot with folded leaves. */
-  function seedling(THREE) {
-    var soup = new Soup(), r = tools.randomSource(771), stem = [0.16, 0.20, 0.07];
-    function leaf(y, a, len) {
-      var out = [Math.cos(a), 0, Math.sin(a)], side = [-out[2], 0, out[0]], w = len * 0.27, dark = [0.07, 0.15, 0.03], light = [0.17, 0.30, 0.06];
-      function at(f, s, lift) { return [out[0] * len * f + side[0] * s, y + lift, out[2] * len * f + side[2] * s]; }
-      var b = [at(0.05, 0, 0), at(0.45, -w, len * 0.42), at(0.45, 0, len * 0.33), at(0.45, w, len * 0.42), at(1, 0, len * 0.30)];
-      [[0, 1, 2], [0, 2, 3], [1, 4, 2], [2, 4, 3]].forEach(function (f) {
-        soup.idx.push.apply(soup.idx, f.map(function (k) { return soup.point(b[k], [0, 0], k === 0 || k === 2 ? dark : light); }));
-      });
-    }
-    for (var k = 0; k < 3; k++) {
-      var a = k * 2.094, c = Math.cos(a) * 0.009, s = Math.sin(a) * 0.009, c2 = Math.cos(a + 2.094) * 0.009, s2 = Math.sin(a + 2.094) * 0.009;
-      var j = soup.point([c, 0, s], [0, 0], stem); soup.point([c2, 0, s2], [0, 0], stem); soup.point([0.02, 0.36, 0], [0, 0], stem);
-      soup.idx.push(j, j + 2, j + 1);
-    }
-    for (k = 0; k < 8; k++) leaf(0.10 + k * 0.034, k * 2.4, 0.15 - k * 0.008 + r() * 0.02);
-    var m = soup.mesh(THREE, materials(THREE).leaf);
-    m.castShadow = true;
+  /** Young apple shoot. shape: plants/seedling. @param {any} THREE @param {any} shape */
+  function seedling(THREE, shape) {
+    var m = new THREE.Mesh(shape, materials(THREE).leaf);
+    m.castShadow = m.receiveShadow = true;
     m.position.y = 0.08;
     return m;
   }

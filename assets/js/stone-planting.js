@@ -10,7 +10,7 @@
   function create(THREE, game) {
     var {
       smooth, mulberry, config, terrain, D, H, PEAKS, VOLCANO, RIVERS, SPAWN, LANDMARKS, coastRadius, vnoise, moisture, riverInfo, coastDist, inLake,
-      groundH, groundSlope, groundBaseY, scene, phone, nature, siteTaken, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer, within, countOf, ROCK_COLS,
+      groundH, groundSlope, groundBaseY, scene, phone, models, nature, siteTaken, qEuler, addInstance, collisionGrid, stoneTop, forestStreamer, within, countOf, ROCK_COLS,
       BASALT_COLS, pick, addRock
     } = game;
 
@@ -75,6 +75,7 @@
         b.collider.top = stoneTop(b.main.geometry, function () { b.main.updateWorldMatrix(true, false); return b.main.matrixWorld; });
       }
     }
+    var crackShapes = Object.values(models.shapes("parts/cracks")), crackMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
     function addBoulder(x, z, s) {
       var geos = boulderGeometries();
       var mats = boulderMaterials();
@@ -92,10 +93,10 @@
       main.updateMatrix();
       var crackRay = new THREE.Ray(), crackTri = new THREE.Triangle();
       var crackInverse = main.matrix.clone().invert();
-      var crackMat = new THREE.MeshBasicMaterial({ color: 0x2e2b27 });
       for (var ci = 0; ci < 7; ci++) {
         var len = s * (0.5 + game.rng() * 0.8);
-        var crack = new THREE.Mesh(new THREE.BoxGeometry(0.045, len, 0.045), crackMat);
+        var crack = new THREE.Mesh(crackShapes[ci % crackShapes.length], crackMat);
+        crack.scale.y = len;
         var ca = game.rng() * Math.PI * 2;
         crack.position.set(Math.cos(ca) * s * 0.92, (game.rng() - 0.5) * s * 0.7,
           Math.sin(ca) * s * 0.92);

@@ -11,7 +11,7 @@
 
   function create(THREE, game) {
     var {
-      cutWoodTexture, clamp, lerp, smooth, mulberry, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, models, TRUNK_SHAPES, stumpPiece,
+      cutWoodTexture, clamp, lerp, smooth, terrain, groundH, scene, camera, tire, photoScans, nature, siteTaken, treeTex, models, TRUNK_SHAPES, stumpPiece,
       trunkBend, trunkPiece, trunkRadius, isBirch, hammerRockGrid, updateHammerRock, writeEntry, collisionGrid, rockWithin, forestStreamer,
       treeRegistry, treeGrid, isTreeFruit, boulders, updateBoulderVisual, FADE_PARTS, ITEMS, nodes, palmTrees, controlHeading, S, everyBuilding,
       noiseBurst, sfx, gainRare, toast, refreshHUD, bumpChip, appleCrop, appleKeyOf, appleCapacity, showApples, beginAction, absHours, chipBurst,
@@ -30,6 +30,7 @@
     var barkPatches = {};
     /* What the crown leaves on the ground once a trunk is being cut up. */
     var litter = InselAdventure.FellingLitter.create(THREE, {
+      shapes: models.shapes("parts/litter"),
       scene: scene, height: groundH, hours: absHours, distance: game.softwareRenderer ? 60 : 110, clearings: grassClearings,
       part: function (name) { return game.PARTS[name].geo; }, material: felledMaterial
     });
@@ -37,6 +38,8 @@
        Cut-up deadwood keeps its remaining segments in deadwoodCut
        (key -> segments left), saved with the game. */
     var deadwoodCut = {};
+    /** Cut face, torn wood and patch without bark. */
+    var woodShapes = models.shapes("parts/cuts");
     function deadwoodKey(log) {
       return log.kind + ":" + Math.round(log.x * 10) + "," + Math.round(log.z * 10);
     }
@@ -132,29 +135,28 @@
       mesh.name = part;
       return mesh;
     }
-    /** Torn wood on the stump of a tree that broke, in the space of its trunk. */
-    function splinters(shape, cut, size, seed) {
-      var random = mulberry(Math.floor(seed * 100)), r = trunkRadius(shape, cut), wide = r * size.x, pos = [], uv = [];
-      function at(a, f, up) {
-        pos.push(trunkBend(shape, cut) + Math.cos(a) * r * f, cut + up / size.y, Math.sin(a) * r * f);
-        uv.push(0.5 + Math.cos(a) * f * 0.5, 0.5 + Math.sin(a) * f * 0.5);
+    /**
+     * A face of wood across a trunk at a height f (0..1) of it, from a shape of radius 1 (parts/cuts).
+     * Its rim gets the very outline of the bark there, so the wood is closed all round.
+     * @param {any} face @param {any} shape the numbers of the trunk @param {number} f @param {{ x: number, y: number }} size of the trunk
+     * @param {number} radial corners of the trunk around @param {boolean} up @param {number} turn
+     */
+    function across(face, shape, f, size, radial, up, turn) {
+      var rim = trunkPiece(shape, f, f + 0.001, radial, 1).attributes.position, mid = trunkBend(shape, f), first = rim.count - 1 - radial, made = face.clone(), at = made.attributes.position;
+      var high = trunkRadius(shape, f) * size.x / size.y;
+      function out(/** @type {number} */ a) {
+        /* Where the ray in this direction meets the straight line between two corners of the bark. */
+        var part = (a / (Math.PI * 2) % 1 + 1) % 1 * radial, i = Math.floor(part) % radial, j = i + 1;
+        var x0 = rim.getX(first + i) - mid, z0 = rim.getZ(first + i), x1 = rim.getX(first + j) - mid, z1 = rim.getZ(first + j), s = Math.sin(a), c = Math.cos(a);
+        return (x0 * z1 - x1 * z0) / (s * (z1 - z0) - c * (x1 - x0));
       }
-      for (var i = 0; i < 17; i++) {
-        /* Wedges from the rim to the middle, longest on one side. */
-        var a = i / 17 * Math.PI * 2 + random() * 0.3, f = 0.3 + (i % 3) * 0.27, w = (0.16 + random() * 0.16) / f;
-        var up = wide * (0.3 + Math.pow(random(), 2) * 2.2) * (0.6 + 0.4 * Math.cos(a - 1)), tip = a + (random() - 0.5) * 0.3;
-        var ring = [[a - w, f], [a, f + 0.13], [a + w, f], [a, f - 0.22]];
-        for (var k = 0; k < 4; k++) {
-          var p = ring[k], q = ring[(k + 1) % 4];
-          at(q[0], q[1], -0.02); at(p[0], p[1], -0.02); at(tip, f * 0.9, up);
-        }
+      for (var i = 0; i < at.count; i++) {
+        var x = at.getX(i), z = at.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z) + turn, wide = r > 1e-5 ? r * out(a) : 0;
+        at.setXYZ(i, mid + Math.sin(a) * wide, f + at.getY(i) * high * (up ? 1 : -1), Math.cos(a) * wide);
       }
-      for (i = 0; i < 14; i++) { at((i + 1) / 14 * Math.PI * 2, 0.99, 0); at(i / 14 * Math.PI * 2, 0.99, 0); at(0, 0, 0); }
-      var geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-      geo.computeVertexNormals();
-      return geo;
+      if (!up) for (var k = 0, index = made.index; k < index.count; k += 3) { var b = index.getX(k + 1); index.setX(k + 1, index.getX(k + 2)); index.setX(k + 2, b); }
+      made.computeVertexNormals();
+      return made;
     }
     /* Direction away from the player with the fewest standing trees in the way. */
     function fallDirection(tree) {
@@ -211,7 +213,6 @@
       var barkPatch = barkPatches[felledKey(tree)];
       if (barkPatch) {
         scene.remove(barkPatch);
-        barkPatch.children.forEach(function (m) { m.geometry.dispose(); });
         delete barkPatches[felledKey(tree)];
       }
       var parts = treePartsOf(tree), trunk = parts.filter(function (p) { return /trunk/i.test(p.part); })[0];
@@ -224,28 +225,13 @@
       var cutRadius = trunkRadius(shape, cut) * wide, /** @type {any} */ rec = { tree: tree, dir: dir, stump: new THREE.Group(), log: null, colliders: [], t: 0, blows: InselAdventure.StormRules.BLOWS };
       var wild = windfallOf(tree);
       var radial = 20;
-      function cutFace(up, f) {
-        f = f == null ? cut : f;
-        /* Its rim is the very outline of the bark there, so the wood is closed all round. */
-        var rim = trunkPiece(shape, f, f + 0.001, radial, 1).attributes.position, mid = trunkBend(shape, f), wideAt = 0, pos = [], uv = [], i;
-        for (i = 0; i < radial; i++) wideAt = Math.max(wideAt, Math.hypot(rim.getX(rim.count - 1 - i) - mid, rim.getZ(rim.count - 1 - i)));
-        function at(i) {
-          var x = i == null ? 0 : rim.getX(rim.count - 1 - i) - mid, z = i == null ? 0 : rim.getZ(rim.count - 1 - i);
-          pos.push(mid + x, f, z); uv.push(0.5 + x / wideAt * 0.495, 0.5 + z / wideAt * 0.495);
-        }
-        for (i = 0; i < radial; i++) { at(null); at(up ? i + 1 : i); at(up ? i : i + 1); }
-        var disc = new THREE.BufferGeometry();
-        disc.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-        disc.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-        disc.computeVertexNormals();
-        return disc;
-      }
+      function cutFace(/** @type {boolean} */ up, /** @type {number | undefined} */ f = undefined) { return across(woodShapes.cut, shape, f == null ? cut : f, size, radial, up, 0); }
       rec.cutFace = cutFace;
       var white = new THREE.Color(0xffffff);
       /* Lightning leaves the wood charred. */
       if (wild === STRUCK) { trunk.color.multiplyScalar(0.34); white.multiplyScalar(0.42); }
       rec.stump.add(felledMesh(trunk.part, stumpPiece(shape, cut, radial, 6), [trunk.matrix], [trunk.color]),
-        felledMesh("cut", wild ? splinters(shape, cut, size, tree.x) : cutFace(true), [trunk.matrix], [white]));
+        felledMesh("cut", wild ? across(woodShapes.torn, shape, cut, size, radial, true, tree.x) : cutFace(true), [trunk.matrix], [white]));
       scene.add(rec.stump);
       rec.colliders.push(collisionGrid.addShape({ x: hinge.x, z: hinge.z, r: cutRadius, fallen: true, dead: size.y * cut < 0.3, top: function () { return hinge.y; } }));
       felledTrees.set(felledKey(tree), rec);
@@ -775,13 +761,13 @@
       return InselAdventure.BirchRules.stripsLeft(tree.ageFactor || 1,
         state ? state.cuts : [], absHours());
     }
+    var bareMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     /** Tan patch where bark strips were cut from this birch. */
     function refreshBarkPatch(key) {
       var old = barkPatches[key];
       if (old) {
         scene.remove(old);
-        old.children.forEach(function (m) { m.geometry.dispose(); m.material.dispose(); });
-        delete barkPatches[key];
+        delete barkPatches[key];   // shape and material are shared
       }
       var state = barkCuts[key];
       if (!state) return;
@@ -789,16 +775,14 @@
       if (!cuts.length) { delete barkCuts[key]; return; }
       state.cuts = cuts;
       var group = new THREE.Group();
-      var mat = new THREE.MeshLambertMaterial({
-        color: 0xb98a5e, side: THREE.DoubleSide });
       cuts.forEach(function (_at, i) {
         var angle = state.angle + (i - (cuts.length - 1) / 2) * 0.95;
         /* Slightly proud of the trunk surface so the stripped patch
            never sinks into the tapered, ridged birch trunk. */
         var r = Math.max(0.12, state.r * 1.18) + 0.015;
-        var geo = new THREE.CylinderGeometry(r * 0.92, r, 1.1, 7, 1, true,
-          angle - 0.52, 1.04);
-        var mesh = new THREE.Mesh(geo, mat);
+        var mesh = new THREE.Mesh(woodShapes.bare, bareMaterial);
+        mesh.rotation.y = angle;
+        mesh.scale.set(r, 1, r);
         mesh.position.set(state.x, groundH(state.x, state.z) + 1.28, state.z);
         group.add(mesh);
       });

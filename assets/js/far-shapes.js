@@ -70,6 +70,7 @@
     }
     /** @type {number[][]} */
     var there = [], /** @type {number[]} */ corners = [], /** @type {[number, number[] | null][]} corner of the file, and its light if that is another */ used = [];
+    var uv = geometry.attributes.uv, round = geometry.userData.farRound;   // round: a trunk stays round to the light, however few its sides
     var a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3(), side = new THREE.Vector3(), corner = new THREE.Vector3(), other = new THREE.Vector3(), skin = !!geometry.attributes.skinIndex, known = new Map(), total = index ? index.count : count;
     for (var i = 0; i < total; i += 3) {
       var t = [0, 1, 2].map(function (k) { return index ? index.getX(i + k) : i + k; });
@@ -80,13 +81,15 @@
       t.forEach(function (c) {
         /* Of the corners in one place the one whose light fits this triangle, for the edges
            of a stone stay sharp; texture, paint and bones are right there as well. */
-        var best = c, like = -Infinity;
+        var best = c, like = -Infinity, apart = Infinity;
         (there[c] || (there[c] = placed(c))).forEach(function (o) {
           var same = normal.getX(o) * out.x + normal.getY(o) * out.y + normal.getZ(o) * out.z - (moves[o] ? 1 : 0) + (o === c ? 0.02 : 0);
-          if (same > like) { like = same; best = o; }
+          /* Where the ends of a texture meet, two are alike but for their place in it. */
+          var way = uv ? Math.abs(uv.getX(o) - uv.getX(c)) + Math.abs(uv.getY(o) - uv.getY(c)) : 0;
+          if (same > like + 0.02 || same > like - 0.02 && way < apart - 0.001 || same > like && way <= apart + 0.001) { like = same; best = o; apart = way; }
         });
         var fits = like + (moves[best] ? 1 : 0) - (best === c ? 0.02 : 0), was = normal.getX(c) * flat.x + normal.getY(c) * flat.y + normal.getZ(c) * flat.z;
-        var bent = !skin && fits < was - FLATTER, key = best + (bent ? "|" + [out.x, out.y, out.z].map(function (v) { return Math.round(v * 20); }).join() : ""), n = known.get(key);
+        var bent = !skin && !round && fits < was - FLATTER, key = best + (bent ? "|" + [out.x, out.y, out.z].map(function (v) { return Math.round(v * 20); }).join() : ""), n = known.get(key);
         if (n == null) { known.set(key, n = used.length); used.push([best, bent ? out.toArray() : null]); }
         corners.push(n);
       });
