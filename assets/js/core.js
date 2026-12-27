@@ -1567,12 +1567,7 @@
     }
   }
 
-  /**
-   * Furnace rules: bricks are fired from clay with one piece of
-   * fuel (wood before rare coal) at a built furnace. The furnace
-   * keeps its heat for a while after a batch, so it visibly glows
-   * and the heat state persists in the save as seconds left.
-   */
+  /** Fuel: a recipe takes one piece of the first that is carried, wood before rare coal. */
   class FurnaceRules {
     /** First fuel of the recipe the inventory carries, or null. */
     static fuelFor(recipe, inv) {
@@ -1581,26 +1576,6 @@
         if (((inv || {})[fuels[i]] || 0) >= 1) return fuels[i];
       }
       return null;
-    }
-    /** Seconds a furnace stays hot after one batch. */
-    static get HEAT_SECONDS() { return 90; }
-    /** Clean a loaded furnace list: [{x, z, rot, heat}] bounded. */
-    static normalizeFurnaces(list) {
-      var out = [];
-      (Array.isArray(list) ? list : []).slice(0, 200).forEach(function (f) {
-        if (!Array.isArray(f) || !isFinite(f[0]) || !isFinite(f[1])) return;
-        var rot = Number(f[2]), heat = Number(f[3]);
-        out.push({ x: f[0], z: f[1],
-          rot: isFinite(rot) ? MathUtils.clamp(rot, -20, 20) : 0,
-          heat: isFinite(heat) ? MathUtils.clamp(heat, 0, 600) : 0 });
-      });
-      return out;
-    }
-    /** Save form of one furnace with its remaining heat. */
-    static serializeFurnace(furnace, playTime) {
-      var left = Math.max(0, (furnace.heatUntil || 0) - (playTime || 0));
-      return [furnace.x, furnace.z, furnace.rot || 0,
-        Math.round(Math.min(left, 600) * 10) / 10];
     }
   }
 

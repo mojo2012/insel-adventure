@@ -60,7 +60,7 @@
 
   function create(game) {
     var {
-      clamp, D, LAKES, RIVERS, SPAWN, treeRegistry, groundH, riverCourses, softGround, SIGHTS, S, workshops, parts,
+      clamp, D, LAKES, RIVERS, SPAWN, treeRegistry, groundH, riverCourses, softGround, SIGHTS, S, parts,
       closeOtherDialogs, dialogsChanged, toast, gameSettings
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -112,7 +112,6 @@
           text: lm.found || debug ? phrase("sights.titles." + lm.id) : "", tip: tip });
       });
       own(parts.houses(), "house", phrase("minimap.myHouse"));
-      workshops.each(function (f) { own([f], "work"); });
       game.entities.with(InselAdventure.Abilities.MapSign).forEach(function (/** @type {any} */ e) { own([e], e.get(InselAdventure.Abilities.MapSign).settings.symbol, InselAdventure.Catalogs.things[e.kind].onMap); });
       own(game.holes.filter(function (h) { return h.plantedAt != null; }), "plant");
       own(game.holes.filter(function (h) { return h.plantedAt == null && h.water != null; }), "pond");

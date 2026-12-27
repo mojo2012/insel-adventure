@@ -245,7 +245,6 @@
           return Math.abs(dx * c - dz * s) < area[0] + grass && Math.abs(dx * s + dz * c) < area[1] + grass;
         } } : { x: e.x, z: e.z, r: grass });
       });
-      game.workshops.each(function (b, kind) { list.push({ x: b.x, z: b.z, r: kind.grass }); });
       game.fields.farm.cells.forEach(function (c) {
         var half = InselAdventure.Farm.CELL / 2 + 0.05;
         list.push({ x: c.x, z: c.z, r: half, covers: function (x, z) { return Math.abs(x - c.x) < half && Math.abs(z - c.z) < half; } });

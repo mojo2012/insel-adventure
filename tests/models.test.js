@@ -13,15 +13,18 @@ const { SURFACES } = require("../assets/js/photo-scans.js");
 const { packed, read, names, MODELS } = require("../tools/models/pack.js");
 
 ["data/world", "data/meadow", "data/finds", "data/animals", "catalogs", "fruit-trees", "relics", "building-grid", "cooking-model"].forEach((name) => require("../assets/js/" + name + ".js"));
-const { Catalogs, FishTrapRules, BuildingGrid } = globalThis.InselAdventure;
+const { Catalogs, FishTrapRules, BuildingGrid, Entities, Abilities } = globalThis.InselAdventure;
 
-/* Parts the game asks for by name, see home-buildings.js and workshops.js. */
+/* Parts the game asks for by name, see abilities/. */
 const PARTS = { bed: ["foot"], cabinet: ["foot", "doorLeft", "doorRight"], chest: ["foot", "lid"], well: ["foot"],
   campfire: ["embers"], mat: [], hut: ["foot", "ramp", "roof"], house: ["foot", "ramp", "roof"],
   fishTrap: ["stake", "rope", "buoy", "catch1", "catch" + FishTrapRules.MAX_CATCH] };
 /* What the game knows the size of by itself. */
 const NO_COLLIDER = Object.keys(Catalogs.workshops).concat("campfire", "mat", "hut", "house", "fishTrap");
-for (const [kind, row] of Object.entries(Catalogs.workshops)) PARTS[kind] = ["foot", "light", ...Object.keys(row.fire.glow), ...(row.smoke ? ["smoke"] : [])];
+for (const kind of Object.keys(Catalogs.workshops)) {
+  const hearth = Entities.settings(kind, Abilities.Hearth);
+  PARTS[kind] = ["foot", "light", ...hearth.glow.map((/** @type {{ part: string }} */ row) => row.part), ...(hearth.smoke ? ["smoke"] : [])];
+}
 /* Surfaces that are no photographs, see models.look in game-app.js. */
 const LOOKS = ["stone", "water"];
 

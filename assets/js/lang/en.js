@@ -723,28 +723,52 @@
       furnace: {
         label: "Furnace", one: "a furnace", built: "Furnace built",
         desc: "A furnace of stone and clay: fire clay into bricks with wood, charcoal or coal (press E at the furnace). Bricks are the material for stone foundations and walls",
-        finished: "Your furnace is ready! Press E here to fire bricks from 2 clay and 1 wood, 1 charcoal or 1 coal."
+        finished: "Your furnace is ready! Press E here to fire bricks from 2 clay and 1 wood, 1 charcoal or 1 coal.",
+        use: "Fire bricks",
+        ready: "<b>E</b> — fire bricks at the furnace (2 clay + 1 wood = 2 bricks)",
+        readyCharcoal: "<b>E</b> — fire bricks at the furnace (2 clay + 1 charcoal = 3 bricks)",
+        readyCoal: "<b>E</b> — fire bricks at the furnace (2 clay + 1 coal = 2 bricks)",
+        need: "<b>E</b> — fire bricks at the furnace — for this you need 2 clay (dig near water)",
+        needFuel: "<b>E</b> — fire bricks at the furnace — for this you need 1 wood, 1 charcoal or 1 coal as fuel",
+        stillHot: "The furnace is still glowing."
       },
       kiln: {
         label: "Charcoal kiln", one: "a charcoal kiln", built: "Charcoal kiln built",
         desc: "A kiln of wood, earth and stone: wood slowly chars into charcoal inside (press E at the kiln) — a hot fuel for the furnace and forge",
-        finished: "Your charcoal kiln is ready! Press E here to char 3 wood into 2 charcoal."
+        finished: "Your charcoal kiln is ready! Press E here to char 3 wood into 2 charcoal.",
+        use: "Make charcoal",
+        ready: "<b>E</b> — make charcoal at the kiln (3 wood = 2 charcoal, takes a while)",
+        need: "<b>E</b> — make charcoal at the kiln — for this you need 3 wood",
+        stillHot: "The kiln is still smoking."
       },
       forge: {
         label: "Forge", one: "a forge", built: "Forge built",
         desc: "A forge of stone, wood and clay with hearth, bellows and anvil: smelt iron ore and copper ore into bars with charcoal or coal, and forge metal parts (press E at the forge)",
-        finished: "Your forge is ready! Press E here to smelt ore into bars and forge metal parts."
+        finished: "Your forge is ready! Press E here to smelt ore into bars and forge metal parts.",
+        use: "Open the forge",
+        ready: "<b>E</b> — smelt ore and forge metal parts at the forge (recipes in the Supplies menu)",
+        stillHot: "The hearth is still glowing."
       },
       smokehouse: {
         label: "Smokehouse", one: "a smokehouse", built: "Smokehouse built",
         desc: "A smoking chamber of stone, wood and clay with a hearth below and hanging poles above: wood or charcoal smoke turns raw fish, meat and crabs into long-lasting, extra-filling supplies (press E at the smokehouse)",
-        finished: "Your smokehouse is ready! Press E here to hang fish, meat and crabs in the smoke — smoked, they are far more filling and keep in the cabinet."
+        finished: "Your smokehouse is ready! Press E here to hang fish, meat and crabs in the smoke — smoked, they are far more filling and keep in the cabinet.",
+        use: "Open the smokehouse",
+        ready: "<b>E</b> — smoke fish, meat and crabs at the smokehouse (recipes in the Supplies menu)",
+        stillHot: "The chimney is still smoking."
       },
       saltPan: {
         label: "Salt pan", one: "a salt pan", built: "Salt pan built",
         desc: "A shallow pan of stone and clay over its own hearth: build it close to the sea and boil seawater down to salt with wood or charcoal (press E at the pan). Salt preserves fish and meat",
         finished: "Your salt pan is ready! Press E here to boil seawater down to salt with wood or charcoal.",
-        finishedInland: "Your salt pan is ready — but there's no seawater here. You can only boil salt close to the sea; build another pan there."
+        finishedInland: "Your salt pan is ready — but there's no seawater here. You can only boil salt close to the sea; build another pan there.",
+        use: "Boil salt",
+        ready: "<b>E</b> — boil salt at the salt pan (seawater + 1 wood = 2 salt)",
+        readyCharcoal: "<b>E</b> — boil salt at the salt pan (seawater + 1 charcoal = 2 salt)",
+        need: "<b>E</b> — boil salt at the salt pan — for this you need 1 wood or 1 charcoal",
+        needSea: "<b>E</b> — boil salt at the salt pan — there is no seawater here, the pan has to stand close to the sea",
+        stillHot: "The pan is still steaming.",
+        alsoHere: "<b>G</b> — cure fish and meat"
       }
     },
     places: {
@@ -1479,30 +1503,6 @@
         climb: "Climb",
         climbDownVines: "<b>E</b> — climb down the vines",
         pushAgainstWallPress: "<b>Push against the wall</b> or press <b>E</b> — climb up the vines",
-        fireBricks: "Fire bricks",
-        fireBricksFurnace2: "<b>E</b> — fire bricks at the furnace (2 clay + 1 coal = 2 bricks)",
-        furnaceStillGlowing: "The furnace is still glowing.",
-        fireBricksFurnace2Clay: "<b>E</b> — fire bricks at the furnace (2 clay + 1 charcoal = 3 bricks)",
-        fireBricksFurnace2Clay1: "<b>E</b> — fire bricks at the furnace (2 clay + 1 wood = 2 bricks)",
-        fireBricksFurnaceNeed: "<b>E</b> — fire bricks at the furnace — for this you need 1 wood, 1 charcoal or 1 coal as fuel",
-        fireBricksFurnaceNeed2: "<b>E</b> — fire bricks at the furnace — for this you need 2 clay (dig near water)",
-        makeCharcoal: "Make charcoal",
-        makeCharcoalKiln3: "<b>E</b> — make charcoal at the kiln (3 wood = 2 charcoal, takes a while)",
-        kilnStillSmoking: "The kiln is still smoking.",
-        makeCharcoalKilnNeed: "<b>E</b> — make charcoal at the kiln — for this you need 3 wood",
-        openForge: "Open the forge",
-        smeltOreForgeMetal: "<b>E</b> — smelt ore and forge metal parts at the forge (recipes in the Supplies menu)",
-        hearthStillGlowing: "The hearth is still glowing.",
-        openSmokehouse: "Open the smokehouse",
-        smokeFishMeatCrabs: "<b>E</b> — smoke fish, meat and crabs at the smokehouse (recipes in the Supplies menu)",
-        chimneyStillSmoking: "The chimney is still smoking.",
-        boilSalt: "Boil salt",
-        boilSaltSaltPan: "<b>E</b> — boil salt at the salt pan (seawater + 1 charcoal = 2 salt)",
-        panStillSteaming: "The pan is still steaming.",
-        cureFishMeat: "<b>G</b> — cure fish and meat",
-        boilSaltSaltPanSeawater: "<b>E</b> — boil salt at the salt pan (seawater + 1 wood = 2 salt)",
-        boilSaltSaltPanNo: "<b>E</b> — boil salt at the salt pan — there is no seawater here, the pan has to stand close to the sea",
-        boilSaltSaltPanNeed: "<b>E</b> — boil salt at the salt pan — for this you need 1 wood or 1 charcoal",
         smashStonePile: "Smash the stone pile",
         smashPileStonesPickaxe: "<b>E</b> — smash the pile of stones with the pickaxe",
         smashPileStonesHammer: "<b>E</b> — smash the pile of stones with the hammer",

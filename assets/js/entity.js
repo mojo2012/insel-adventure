@@ -68,6 +68,8 @@
     size: function (most) { return field("[half width, half depth] in metres", function (v) { return Array.isArray(v) && v.length === 2 && v.every(function (n) { return n > 0 && n <= most; }); }); },
     /** So many of each item; tests/catalogs.test.js follows the names. */
     items: function () { return field("items with whole numbers", function (v) { return !!v && typeof v === "object" && Object.keys(v).every(function (key) { return Number.isInteger(v[key]) && v[key] >= 0; }); }); },
+    /** One or more names. */
+    names: function () { return field("a list of names", function (v) { return Array.isArray(v) && v.length > 0 && v.every(function (name) { return typeof name === "string" && name !== ""; }); }); },
     /** One or more groups with the same fields. @param {FieldList} list @returns {Field} */
     list: function (list) {
       return { what: "a list of groups of fields", take: function (value, where) {

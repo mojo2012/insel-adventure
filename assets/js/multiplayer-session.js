@@ -14,7 +14,7 @@
     var {
       showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
       reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
-      setNodeScale, palmTrees, trenches, S, workshops, parts, entities,
+      setNodeScale, palmTrees, trenches, S, parts, entities,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
       plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm, buildHole,
       leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
@@ -462,11 +462,6 @@
           var sent = read(Kind, entry), mine = sent && entities.of(Kind.id).find(function (/** @type {any} */ e) { return Math.hypot(e.x - sent.x, e.z - sent.z) < 1.2; });
           if (mine) mine.merge(sent.saved);
         });
-      });
-      workshops.restore(w, function (kind, x, z, rot, heat) {
-        if (mpNear(workshops.lists[kind], x, z, 1.5)) return;
-        forestStreamer.addExclusion(x, z, 1.9);
-        workshops.build(kind, x, z, rot, heat);
       });
       if (Array.isArray(w.holes)) {
         w.holes.slice(0, 400).forEach(function (h) {

@@ -27,9 +27,6 @@
     hole: { list: "holes", fixed: true },
     base: { list: "bases", rot: 3, old: true }
   };
-  var workshops = (InselAdventure.GameData || {}).workshops || {};
-  Object.keys(workshops).forEach(function (kind) { LISTS[kind] = { list: workshops[kind].list, rot: 2, extra: [0] }; });
-
   InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
     var states = InselAdventure.Entities.savers(Kind), inside = states.findIndex(function (/** @type {any} */ a) { return a instanceof InselAdventure.Abilities.Container; });
     /* y only for what may stand on the floor of a base. */

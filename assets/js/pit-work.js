@@ -15,7 +15,7 @@
       shoreDistance, palmHabitatAt, scene, camera, tire, nature, models, groundTex, pitUniform, pitSizes, siteTaken, updateGroundTiles, waterLook, treeTex,
       TRUNK_SHAPES, treeGeo, _up, qEuler, collisionGrid, addCollider, forestStreamer, axisPoint, qYawPitch, treeRegistry, isTreeFruit, leafBall,
       boulders, addTreeFade, registerFadeUniformTree, groundSkin, grass, tallGrassView, forage, ITEMS, nodeCovers, rockNear, trenches, riverCourses,
-      bridgeNear, raisedFloorAt, softGround, controlHeading, places, S, workshops, parts, sfx, equipTool, toast, refreshHUD, bumpChip,
+      bridgeNear, raisedFloorAt, softGround, controlHeading, places, S, parts, sfx, equipTool, toast, refreshHUD, bumpChip,
       isPlantedAppleHole, plantedAppleTree, applesLeft, showApples, shakeAppleTree, beginAction, absHours, chipBurst, farm, tooTiredFor,
       discoverItem
     } = game;
@@ -503,7 +503,6 @@
         var { pit, area } = e.get(InselAdventure.Abilities.Placement).settings;
         list.push(area ? { kind: "building", x: e.x, z: e.z, rot: e.rot, hw: area[0] + pit, hd: area[1] + pit } : { kind: "building", x: e.x, z: e.z, r: pit });
       });
-      workshops.each(function (f, kind) { list.push({ kind: "building", x: f.x, z: f.z, r: kind.pit }); });
       boulders.forEach(function (b) {
         if (b.hitsLeft > 0) list.push({ kind: "rock", x: b.x, z: b.z, r: b.s + 0.25 });
       });

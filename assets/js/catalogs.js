@@ -5,7 +5,7 @@
  * Whoever needs an item, tool, recipe or building asks here and gets one object
  * with its numbers and its names. How to add one: a line in the data file and one
  * under the same key in every language; its icon is in inventory-panel.js. A new
- * building also needs its model, see workshops.js and game-app.js.
+ * building is a class in entities/ and needs a model, see README.md.
  */
 (function (global) {
   "use strict";
@@ -16,7 +16,6 @@
     require("./data/items.js");
     require("./data/tools.js");
     require("./data/recipes.js");
-    require("./data/buildings.js");
     require("./texts.js");
     require("./entities/mat.js");
     require("./entities/bed.js");
@@ -27,6 +26,11 @@
     require("./entities/fish-trap.js");
     require("./entities/hut.js");
     require("./entities/house.js");
+    require("./entities/furnace.js");
+    require("./entities/kiln.js");
+    require("./entities/forge.js");
+    require("./entities/smokehouse.js");
+    require("./entities/salt-pan.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -58,11 +62,14 @@
   function build(data, texts) {
     var items = joined(data.items, texts.items, { give: 1, respawn: 0 });
     var tools = joined(data.tools, texts.tools), recipes = joined(data.recipes, texts.recipes), 
-      buildings = joined(Object.assign(built(InselAdventure.Entities.all(), texts.buildings), data.buildings), texts.buildings);
+      buildings = joined(built(InselAdventure.Entities.all(), texts.buildings), texts.buildings);
     var all = function () { return true; };
     /* Every class of things, also what is not in the building book. */
     var /** @type {Record<string, any>} */ things = {};
     InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) { things[Kind.id] = /** @type {any} */ (buildings)[Kind.id] || Object.freeze(texts.buildings[Kind.id]); });
+    /* What is made where: { forge: { makes: ["ironBar", ...] } }. */
+    var /** @type {Record<string, any>} */ workshops = {}, Workshop = InselAdventure.Abilities.Workshop;
+    Workshop.kinds().forEach(function (/** @type {string} */ id) { workshops[id] = InselAdventure.Entities.settings(id, Workshop); });
     return Object.freeze({
       items: items,
       eatOrder: Object.freeze(data.eatOrder),
@@ -74,7 +81,7 @@
       buildings: buildings,
       things: Object.freeze(things),
       buildOrder: pick(buildings, function (building) { return !building.old; }),
-      workshops: Object.freeze(data.workshops),
+      workshops: Object.freeze(workshops),
       /* Words about being at a fire or workshop, and those every recipe may use. */
       places: Object.freeze(texts.places),
       work: Object.freeze(texts.work),

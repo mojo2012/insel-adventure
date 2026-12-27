@@ -107,8 +107,6 @@ test("new products hidden until made, stored and migrated", () => {
 
 test("kiln and forge are wired into the game", () => {
   const app = require("./app-source.js").appSource;
-  assert.match(app, /kind: "kiln"/, "E prompt at the kiln");
-  assert.match(app, /kind: "forge"/, "E prompt at the forge");
   for (const icon of ["charcoal", "ironBar", "copperBar", "metalParts", "kiln", "forge"]) {
     assert.match(app, new RegExp(icon + ": '<svg"), icon + " icon");
   }

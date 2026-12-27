@@ -180,7 +180,6 @@ test("trap and salt are wired into the game", () => {
   const app = require("./app-source.js").appSource;
   assert.match(app, /kind: "fishTrap"/, "E prompt at the trap");
   assert.match(app, /kind: "placeFishTrap"/, "E prompt to lay a trap");
-  assert.match(app, /kind: "saltPan"/, "E prompt at the salt pan");
   assert.match(app, /Fischreuse ausgelegt/, "logbook milestone");
   assert.equal(Catalogs.recipes.salt.made, "Salz gesiedet", "logbook recipe");
   for (const type of ["fishTrap", "salt", "saltedFish", "saltedMeat",

@@ -32,10 +32,10 @@
 
   function create(game) {
     var {
-      S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, workshops, places, sights, home, resting, prompt,
+      S, SIGHTS, parts, hud, logbook, pits, treeWork, round, sound, saving, places, sights, home, resting, prompt,
       camera, atmosphere, groundH
     } = game;
-    var Fire = InselAdventure.Abilities.Fire;
+    var { Fire, Hearth } = InselAdventure.Abilities;
     var $ = function (id) { return document.getElementById(id); };
 
     var landmarkTimer = 0, NEEDS = InselAdventure.GameData.needs;
@@ -83,7 +83,7 @@
     /** Hunger, thirst, cold and what the player is told about it. */
     function survive(dt, sprint) {
       // Survival rules live in SurvivalSystem; this layer only presents them.
-      var nearFire = Fire.warms(game.entities) || workshops.warms(NEEDS.cold.workshop) || places.log.has("heart");
+      var nearFire = Fire.warms(game.entities) || Hearth.warms(game.entities) || places.log.has("heart");
       /* Lava heat: the crater lake and its streams, and the lakes in the
          hall of the fire temple. Nearer is hotter; touching is death. */
       var lavaHeat = sights.lava.plan.heatAt(S.px, S.pz, S.py);

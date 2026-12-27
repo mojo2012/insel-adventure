@@ -10,7 +10,7 @@
 
   function create(THREE, game) {
     var {
-      clamp, scene, models, addCollider, softSprite, S, toolBelt, workshops, home, nearSea, craftContext, BUILDINGS, TOOLS, ITEMS, noiseBurst, sfx,
+      clamp, scene, models, addCollider, softSprite, S, toolBelt, home, nearSea, craftContext, BUILDINGS, TOOLS, ITEMS, noiseBurst, sfx,
       ICONS, discoverItem, recordDiscovery, costText, canAfford, payCost, inDeepWater, equipTool, toast, buildCount, refreshHUD, bumpChip,
       vesselAction
     } = game;
@@ -270,7 +270,7 @@
         if (canProgress) {
           job.progress += dt;
           /* Work heats its workplace; it stays hot a while after. */
-          workshops.heat(job.type);
+          InselAdventure.Abilities.Workshop.work(game.entities, job.type);
         }
         changed = true;
         if (job.progress >= job.duration) {
