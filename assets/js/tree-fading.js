@@ -374,6 +374,9 @@
       aimPeek();
       var ax = camera.position.x, ay = camera.position.y, az = camera.position.z;
       var bx = game.S.px, by = game.S.py + 1.35, bz = game.S.pz;
+      /* Through the own eyes nothing stands between camera and figure:
+         a tree in front must stay solid, not fade for a figure behind it. */
+      var ownEyes = Math.hypot(ax - bx, az - bz) < 1.5;
       fadeSearchTimer -= dt;
       var searching = fadeSearchTimer <= 0;
       if (searching) fadeSearchTimer = 0.05;
@@ -386,7 +389,7 @@
         var state = fadedTrees.get(tree) || { list: null };
         if (aimPieces(tree, state, spec, ax, ay, az, bx, by, bz)) { targets.add(tree); fadedTrees.set(tree, state); }
       }
-      if (searching) {
+      if (searching && !ownEyes) {
       // Detailed trees near the sight segment (grid cells around its bounds).
       var pad = 30;
       var gx0 = Math.floor((Math.min(ax, bx) - pad) / 40);
@@ -414,7 +417,7 @@
       // Smooth every fading/restoring tree toward its target; no popping.
       var step = 1 - Math.exp(-dt * 6.5);
       fadedTrees.forEach(function (state, tree) {
-        if (searching && !targets.has(tree)) state.goal.fill(1);
+        if ((searching || ownEyes) && !targets.has(tree)) state.goal.fill(1);
         if (state.list !== piecesOf(tree)) aimPieces(tree, state, tree.streamed ? streamedTreeFadeSpec(tree) : detailedTreeFadeSpec(tree), ax, ay, az, bx, by, bz);
         if (!movePieces(state, step) && !targets.has(tree)) fadedTrees.delete(tree);
       });
@@ -423,7 +426,7 @@
         var goals = new Map();
         tree.meshes().forEach(function (mesh) {
           var e = mesh.matrixWorld.elements, goal = 1, wood = mesh.material.userData.fadeWood;
-          if (Math.hypot(e[12] - bx, e[14] - bz) < 90) goal = pieceFade(mesh.matrixWorld, boxOf(mesh.geometry), wood, ax, ay, az, bx, by, bz);
+          if (!ownEyes && Math.hypot(e[12] - bx, e[14] - bz) < 90) goal = pieceFade(mesh.matrixWorld, boxOf(mesh.geometry), wood, ax, ay, az, bx, by, bz);
           goals.set(mesh.material, Math.min(goal, goals.has(mesh.material) ? goals.get(mesh.material) : 1));
         });
         goals.forEach(function (goal, material) {
