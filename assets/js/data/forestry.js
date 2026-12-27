@@ -45,18 +45,19 @@
     prune: { times: 3, branches: 6, backHours: 72 },
     bark: { strips: [[0.5, 1], [1, 2]], most: 3, felled: { young: 1, grown: 2 }, stamina: 3, backHours: 72 },
 
-    /* Days until the sprout shows and the first harvest, pieces of one harvest, hours to the next. Names are in lang/. */
+    /* Days until the sprout shows and the first harvest, pieces of one harvest, hours to the next. grows: like a tree,
+       a palm or a bush; beach: only near the sea. Names are in lang/. */
     planted: {
-      apple: { sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24 },
-      pear: { sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24 },
-      plum: { sproutDays: 0.4, matureDays: 4, harvest: 4, regrowHours: 24 },
-      cherry: { sproutDays: 0.4, matureDays: 4, harvest: 6, regrowHours: 24 },
-      orange: { sproutDays: 0.4, matureDays: 5, harvest: 3, regrowHours: 24 },
-      walnut: { sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24 },
-      chestnut: { sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24 },
-      hazelnut: { sproutDays: 0.4, matureDays: 3, harvest: 6, regrowHours: 24 },
-      berry: { sproutDays: 0.4, matureDays: 2, harvest: 3, regrowHours: 24 },
-      coconut: { sproutDays: 1, matureDays: 6, harvest: 2, regrowHours: 48 }
+      apple: { grows: "tree", sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24 },
+      pear: { grows: "tree", sproutDays: 0.4, matureDays: 4, harvest: 3, regrowHours: 24 },
+      plum: { grows: "tree", sproutDays: 0.4, matureDays: 4, harvest: 4, regrowHours: 24 },
+      cherry: { grows: "tree", sproutDays: 0.4, matureDays: 4, harvest: 6, regrowHours: 24 },
+      orange: { grows: "tree", sproutDays: 0.4, matureDays: 5, harvest: 3, regrowHours: 24 },
+      walnut: { grows: "tree", sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24 },
+      chestnut: { grows: "tree", sproutDays: 0.4, matureDays: 6, harvest: 5, regrowHours: 24 },
+      hazelnut: { grows: "tree", sproutDays: 0.4, matureDays: 3, harvest: 6, regrowHours: 24 },
+      berry: { grows: "bush", sproutDays: 0.4, matureDays: 2, harvest: 3, regrowHours: 24 },
+      coconut: { grows: "palm", beach: true, sproutDays: 1, matureDays: 6, harvest: 2, regrowHours: 48 }
     }
   };
   if (typeof module !== "undefined" && module.exports) module.exports = data;

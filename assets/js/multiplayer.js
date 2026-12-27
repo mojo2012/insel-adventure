@@ -38,7 +38,7 @@
      A delta carries exactly these; applying one is additive/idempotent,
      so receiving the same delta twice changes nothing. */
   var WORLD_KEYS = ["day", "hour", "felled", "forestFelled", "nodes",
-    "treeGear", "bases", "holes",
+    "treeGear", "bases",
     "boulders", "rocks", "seaCollected", "forageCollected", "frogs", "reeds",
     "tallGrass", "farm", "appleCrop", "palmNuts", "deadwoodCut", "trenches"]
     .concat(InselAdventure.Entities.all().filter(function (/** @type {any} */ Kind) { return Kind.shared; }).map(function (/** @type {any} */ Kind) { return Kind.saveAs; }));

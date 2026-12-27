@@ -154,7 +154,6 @@ test("dialog, world advance and season HUD are wired in the game", () => {
   assert.doesNotMatch(app, /schlafen geht erst in der Nacht/);
   // The world keeps living: regrowth, seeps, weather, timers, autosave.
   assert.match(app, /function advanceWorldForSleep\(plan\)/);
-  assert.match(app, /pitWaterAmount\(hole\)/);
   assert.match(app, /updatePlanted\(\);\s+regrowCheck\(\);\s+regrowNodes\(seconds\)/);
   assert.match(app, /seaLife\.setNowHours\(absHours\(\)\)/);
   assert.match(app, /forage\.setNowHours\(absHours\(\)\)/);

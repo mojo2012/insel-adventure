@@ -1187,7 +1187,7 @@
       return Object.keys(PitRules.FRUITS).map(function (type) {
         var count = Math.max(0, Math.floor(Number(inv && inv[type]) || 0));
         var reason = count <= 0 ? "none"
-          : type === "coconut" && !palmHabitat ? "palmHabitat" : null;
+          : PitRules.FRUITS[type].beach && !palmHabitat ? "palmHabitat" : null;
         return { type: type, count: count, enabled: !reason, reason: reason };
       });
     }
@@ -1241,169 +1241,10 @@
       return PitRules.isSaltSite(site) ? "salt" : "fresh";
     }
 
-    /** Seep water (sips) after refilling for `hours`, capped. */
-    static refill(amount, hours) {
-      return MathUtils.clamp(
-        amount + Math.max(0, hours) / DIGGING.seep.sipHours,
-        0, PitRules.WATER_CAPACITY);
-    }
-
-    /**
-     * True for the brown loose-earth patch a filled-in pit leaves
-     * behind. A patch is not a pit any more: nothing to plant,
-     * drink from or fill in, but it stays in the save for good.
-     */
-    static isPatch(hole) {
-      return !!hole && hole.filledIn === true && hole.plantedAt == null;
-    }
-
-    /**
-     * True while a pit is still open and may be filled in again:
-     * fresh, deepened dry, or a seep with water. Planted and
-     * covered pits are never fillable, so no fruit can be lost,
-     * and a patch cannot be filled in a second time.
-     */
-    static canFillIn(hole) {
-      return !!hole && hole.plantedAt == null && !hole.fruit &&
-        !PitRules.isPatch(hole);
-    }
-
-    /** Stamina filling a pit in costs; deeper pits take more work. */
-    static fillInStamina(hole) {
-      var depth = Math.floor(MathUtils.clamp(
-        hole && isFinite(hole.depth) ? hole.depth : 1,
-        1, PitRules.MAX_DEPTH));
-      return DIGGING.pit.fill.stamina + DIGGING.pit.fill.perStage * depth;
-    }
-
-    /**
-     * The pit menu's fill-in option for one pit.
-     * @param ctx {{shovel:boolean, stamina:number}}
-     * @returns {{enabled:boolean, reason:string|null,
-     *   stamina:number, losesWater:boolean}} reason is "planted",
-     *   "shovel" or "stamina" when disabled; losesWater warns that
-     *   a seep and its water disappear with the pit.
-     */
-    static fillInOption(hole, ctx) {
-      var cost = PitRules.fillInStamina(hole);
-      var reason = !PitRules.canFillIn(hole) ? "planted"
-        : !ctx || !ctx.shovel ? "shovel"
-        : !(ctx.stamina >= cost) ? "stamina" : null;
-      return {
-        enabled: !reason, reason: reason, stamina: cost,
-        losesWater: !!hole && hole.water != null
-      };
-    }
-
-    /**
-     * Fill one pit in: on success the hole becomes a permanent
-     * loose-earth patch in place (same entry, so it persists in
-     * the save; a seep's water is lost). On failure nothing
-     * changes. The caller plays the shovel work, swaps the pit
-     * meshes for the patch and deducts the stamina cost.
-     * @returns the fillInOption() result plus {ok:boolean}
-     */
-    static fillIn(holes, hole, ctx) {
-      var option = PitRules.fillInOption(hole, ctx);
-      if (!option.enabled || !Array.isArray(holes) ||
-          holes.indexOf(hole) < 0) {
-        return {
-          ok: false, enabled: false,
-          reason: option.reason || "gone",
-          stamina: option.stamina, losesWater: option.losesWater
-        };
-      }
-      hole.plantedAt = null;
-      hole.fruit = null;
-      hole.water = null;
-      hole.waterAt = 0;
-      hole.filledIn = true;
-      return {
-        ok: true, enabled: true, reason: null,
-        stamina: option.stamina, losesWater: option.losesWater
-      };
-    }
-
-    /** The loose-earth patch within `radius` of a spot, or null. */
-    static patchNear(holes, x, z, radius) {
-      if (!Array.isArray(holes)) return null;
-      for (var i = 0; i < holes.length; i++) {
-        var hole = holes[i];
-        if (PitRules.isPatch(hole) &&
-            Math.hypot(hole.x - x, hole.z - z) < radius) return hole;
-      }
-      return null;
-    }
-
-    /**
-     * Digging again where a patch lies replaces it: removes the
-     * patch within `radius` of the new pit and returns it, so the
-     * caller can take its meshes out of the world. Open pits and
-     * planted holes are never touched.
-     */
-    static clearPatch(holes, x, z, radius) {
-      var patch = PitRules.patchNear(holes, x, z, radius);
-      if (patch) holes.splice(holes.indexOf(patch), 1);
-      return patch;
-    }
-
-    /**
-     * Save entry for one pit. The first four fields are the old
-     * format ([x, z, plantedAt, lastHarvest]); fruit, depth, seep
-     * water, its refill timestamp and the filled-in patch flag
-     * follow, so older builds ignore the tail and older saves
-     * migrate through migrateHole().
-     */
-    static serializeHole(hole) {
-      return [hole.x, hole.z,
-        hole.plantedAt == null ? null : hole.plantedAt,
-        hole.lastHarvest || 0,
-        hole.fruit || null,
-        hole.depth || 1,
-        hole.water == null ? null : hole.water,
-        hole.waterAt || 0,
-        PitRules.isPatch(hole) ? 1 : null].concat(hole.side == null ? [] : [hole.side]);
-    }
-
-    /**
-     * Read a save entry of any age into pit state, or null when the
-     * entry is unusable. Old open pits migrate to the menu state
-     * (depth 1, no fruit, no water); old planted pits are apple
-     * trees, the only fruit that could be planted then.
-     */
-    static migrateHole(entry) {
-      if (!Array.isArray(entry) ||
-          !isFinite(entry[0]) || !isFinite(entry[1])) return null;
-      var plantedAt = entry[2] == null || !isFinite(entry[2])
-        ? null : Math.max(0, entry[2]);
-      /* A fruit only exists in a planted pit; a stray fruit field
-         on an open pit is dropped, never protected or planted. */
-      var fruit = plantedAt == null ? null
-        : PitRules.FRUITS[entry[4]] ? entry[4] : "apple";
-      /* A filled-in patch carries no fruit and no water, whatever
-         the tail says; a planted pit is never a patch. */
-      var filledIn = plantedAt == null && entry[8] === 1;
-      var water = plantedAt == null && !filledIn && isFinite(entry[6])
-        ? MathUtils.clamp(entry[6], 0, PitRules.WATER_CAPACITY) : null;
-      return Object.assign({
-        x: entry[0], z: entry[1],
-        plantedAt: plantedAt,
-        lastHarvest: isFinite(entry[3]) ? Math.max(0, entry[3]) : 0,
-        fruit: filledIn ? null : fruit,
-        depth: Math.floor(MathUtils.clamp(
-          isFinite(entry[5]) ? entry[5] : 1, 1, PitRules.MAX_DEPTH)),
-        water: water,
-        waterAt: isFinite(entry[7]) ? Math.max(0, entry[7]) : 0,
-        filledIn: filledIn
-      /* Newer entries know to which side the soil was thrown. */
-      }, typeof entry[9] === "number" && isFinite(entry[9]) ? { side: entry[9] } : null);
-    }
   }
   PitRules.MAX_DEPTH = DIGGING.pit.deepest;
   /* Radius of a pit with its spoil heap, for overlap checks. */
   PitRules.FOOTPRINT = DIGGING.pit.room;
-  /* Sips a seep holds at most; one sip is one drink or one vessel sip. */
-  PitRules.WATER_CAPACITY = DIGGING.seep.holds;
   /* What is planted, with its names. */
   PitRules.FRUITS = Object.freeze(Object.keys(FORESTRY.planted).reduce(function (fruits, type) {
     fruits[type] = Object.freeze(Object.assign({

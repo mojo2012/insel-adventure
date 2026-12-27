@@ -987,7 +987,8 @@ Three.js dependency and can be tested in Node.
   is one thing; what the fields mean is explained at the top of each file
 - `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`,
   `chest.js`, `cabinet.js`, `campfire.js`, `well.js`, `fish-trap.js`,
-  `hut.js`, `house.js` and the workshops `furnace.js`, `kiln.js`, `forge.js`, `smokehouse.js`, `salt-pan.js`.
+  `hut.js`, `house.js` and the workshops `furnace.js`, `kiln.js`, `forge.js`, `smokehouse.js`, `salt-pan.js`,
+  and `hole.js`, what the shovel digs.
   A class says its name, its model and what it can do with which numbers. A new thing
   needs such a file (also in `index.html` and `catalogs.js`), a model and its texts under
   `buildings.<id>` in every language. So far everything that is built; the others follow (`TODO.md`)
@@ -1005,7 +1006,11 @@ Three.js dependency and can be tested in Node.
   `static fields` says which numbers an ability takes, with unit and range.
   A larger one has its own file in `assets/js/abilities/`: `catches-fish.js` (`CatchesFish`),
   `house.js` (`House`), `workshop.js` (`Workshop`: something is made here),
-  `hearth.js` (`Hearth`: hot while one works and a while after; drawn by `hearth-model.js`)
+  `hearth.js` (`Hearth`: hot while one works and a while after; drawn by `hearth-model.js`),
+  `hollow.js` (`Hollow`: dug in stages, open, planted or filled in again; `Seep`: a `WaterSource`
+  that runs dry and refills) and `growth.js` (`Growth`: a planted fruit, its age, stages and harvest).
+  A thing whose file holds only parts says `static loose = true`; its abilities put it together.
+  One with an old line of its own in the save game has its own `entry()` and `static read()`
 - `assets/js/entity.js` — `Entity`, `Ability` and the kinds of `fields`; `Entities`: all
   kinds of things, checked; `EntityWorld`: all that stand in the world, with placing,
   removing, starting over and the lists for the save game. An ability with a state of its own
@@ -1230,8 +1235,8 @@ Three.js dependency and can be tested in Node.
   or soil), deepened stages, the soil mound over a planted
   fruit, the seep water surface and the flat brown loose-earth patch a
   filled-in pit leaves behind; the terrain shader leaves out the ground
-  inside open pits. Planting, groundwater, filling-in and
-  save-migration rules live in `core.js` (`PitRules`)
+  inside open pits. Where one can dig, what can be
+  planted and where ground water is lives in `core.js` (`PitRules`), the rest in `entities/hole.js`
 - `assets/js/cooking-model.js` — `CookingModel`: spit, pan and food over the
   campfire while cooking (rules: `CookRules` in `core.js`)
 - `assets/js/campfire-model.js` — `CampfireModel`: the campfire's fire -
@@ -1369,7 +1374,10 @@ Three.js dependency and can be tested in Node.
 - `assets/js/felled-trees.js` — `FelledTrees`: felled and fallen trees, their
   logs, storms that bring trees down, big rocks and bark
 - `assets/js/pit-work.js` — `PitWork`: the shovel: pits, planting, wells of
-  ground water, trenches, dams and what is harvested from a planted pit
+  ground water, trenches, dams and what is harvested from a planted pit. The holes themselves
+  are things (`entities/hole.js`); trenches and fields are ground, kept as cells of a grid
+- `assets/js/planted-models.js` — `PlantedModels`: the tree, palm or bush that grows from a
+  planted fruit, put together from the parts of the wild ones
 - `assets/js/action-menu.js` — `ActionMenu`: the choice menu (G) and the pit
   menu: everything that can be done at this spot
 - `assets/js/save-game.js` — `SaveGame`: what a save game holds: collecting it

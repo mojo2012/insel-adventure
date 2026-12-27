@@ -30,10 +30,7 @@
       if (inside !== null && (inside > h || places.caveAt(x, z, y))) return inside;
       var rockTop = y == null ? null : raisedFloorAt(x, z, y);
       if (rockTop !== null) return Math.max(h, rockTop);
-      for (var i = 0; i < game.holes.length; i++) {
-        var hole = game.holes[i], dx = x - hole.x, dz = z - hole.z;
-        if (hole.pit && dx * dx + dz * dz < 6) h += hole.pit.userData.heightAt(dx, dz);
-      }
+      game.entities.with(InselAdventure.Abilities.Hollow).forEach(function (/** @type {any} */ e) { h += e.get(InselAdventure.Abilities.Hollow).heightAt(x - e.x, z - e.z); });
       wrecks.forEach(function (w) { h = Math.max(h, w.floorAt(x, z)); });
       var stone = y == null ? null : stoneFloorAt(x, z, y);
       return Math.max(h, hutGroundAt(x, z, y), stone === null ? h : stone);

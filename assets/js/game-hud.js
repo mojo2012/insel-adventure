@@ -36,19 +36,21 @@
     function foundLandmarks() {
       return SIGHTS.filter(function (lm) { return lm.found; }).length;
     }
+    /** Did the player ever plant something that still stands? */
+    function planted() { return game.entities.with(InselAdventure.Abilities.Growth).some(function (/** @type {any} */ e) { return e.get(InselAdventure.Abilities.Growth).fruit !== null; }); }
     function objectives() {
       return [
         { text: phrase("gameHud.gatherFoodCoconutsApples"), prog: Math.min(S.totals.food, 3) + "/3", done: S.totals.food >= 3 },
         { text: phrase("gameHud.gatherWoodStoneAxe"), prog: Math.min(S.totals.wood, 5) + "/5 · " + Math.min(S.totals.stone, 3) + "/3", done: S.totals.wood >= 5 && S.totals.stone >= 3 },
         { text: phrase("gameHud.buildCampfire5Wood"), prog: "", done: game.entities.with(InselAdventure.Abilities.Fire).length > 0 },
-        { text: phrase("gameHud.digHoleShovelKey"), prog: Math.min(game.holes.filter(function (h) { return h.plantedAt != null; }).length, 1) + "/1", done: game.holes.some(function (h) { return h.plantedAt != null; }) },
+        { text: phrase("gameHud.digHoleShovelKey"), prog: (planted() ? 1 : 0) + "/1", done: planted() },
         { text: phrase("gameHud.makeDrinkingVesselCoconut"), prog: "", done: S.vessel.owned },
         { text: phrase("gameHud.makeBirchGlueKnife"), prog: "", done: (S.inv.birchGlue || 0) > 0 || (S.inv.torch || 0) > 0 },
         { text: phrase("gameHud.makeTorchesBirchGlue"), prog: "", done: (S.inv.torch || 0) > 0 || S.torch > 0 },
         { text: phrase("gameHud.harvestGrainScytheGrind"), prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "bread"; }) },
         { text: phrase("gameHud.catchFishFishingRod"), prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
         { text: phrase("gameHud.pickFlowersMeadowMushrooms"), prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
-        { text: phrase("gameHud.digWell12Stone"), prog: "", done: game.entities.with(InselAdventure.Abilities.WaterSource).length > 0 },
+        { text: phrase("gameHud.digWell12Stone"), prog: "", done: game.entities.with(InselAdventure.Abilities.WaterSource).some(function (/** @type {any} */ e) { return e.get(InselAdventure.Abilities.WaterSource).endless; }) },
         { text: phrase("gameHud.buildFurnace10Stone"), prog: "", done: (S.inv.brick || 0) > 0 },
         { text: phrase("gameHud.buildCharcoalKilnForge"), prog: "", done: (S.inv.metalParts || 0) > 0 },
         { text: phrase("gameHud.buildSmokehouse6Stone"), prog: "", done: (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) > 0 },

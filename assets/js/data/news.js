@@ -13,6 +13,10 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Behoben", title: "Trockene Löcher bleiben trocken",
+      text: "Ein offenes, trockenes Loch wurde nach dem Laden zum Wasserloch und füllte sich von selbst. Wasser gibt es jetzt nur noch, wo man es beim Tiefergraben findet.",
+      en: { title: "Dry holes stay dry",
+        text: "After loading, an open dry hole turned into a water hole and filled by itself. Now there is only water where one finds it by digging deeper." } },
     { tag: "Neu", title: "Weichere Ferne",
       text: "Was einige hundert Meter weit weg ist, wird jetzt ein wenig weich gezeichnet, wie durch Dunst gesehen. Das Flimmern ferner Bäume und Felsen wird ruhiger, Nahes bleibt scharf.",
       en: { title: "A softer distance",

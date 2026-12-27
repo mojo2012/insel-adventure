@@ -93,12 +93,13 @@ Abilities (each written once, used by many):
 - [x] `Heap`: leans with the slope, every one turned another way
 - [x] `Workshop`: what is made here, what else is offered, what the game says. From what and how long is in the recipes
 - [x] `Hearth`: hot while one works and a while after: glow, flames, smoke, light, warmth. Files of their own in `abilities/`
-- [x] `WaterSource`: well. Pits with water follow with the pits; river and lake are ground, not things
+- [x] `WaterSource`: well; `Seep`, one that runs dry and refills: pits with water. River and lake are ground, not things
 - [x] Pieces of a base (`piece.js`): `PartPlan`, where one belongs (`Founds`, `OnWalls`, `OnEdge`, `InFrame` and others),
       `Bears`, `Deck`, `Blocks`, `Slopes`, `Swings` and others
 - [x] Ladder and rope (`tree-gear.js`): `Leans`, `Hangs`, both an `Aid` to climb by
 - [x] `CatchesFish`: lies in the water, fills by itself, wears out. A file of its own in `abilities/`
-- [ ] `Growth`: age, stages, harvest, coming back
+- [x] `Hollow`: dug in stages, open, planted or filled in again. A file of its own in `abilities/`
+- [x] `Growth`: age, stages, harvest, coming back: planted fruit. Wild plants and crops follow with the plants
 - [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
       buildings would be new to the game; ask first
@@ -127,7 +128,9 @@ Pieces of a base (12, in branches, planks and stone):
 Put up elsewhere:
 
 - [x] Ladder and climbing rope: `Gear` in `tree-gear.js` with `Leans` and `Hangs`, saved by tree as before
-- [ ] Pits, trenches and fields, as far as they are things: saving, reach, water
+- [x] Pits: `entities/hole.js` with `Hollow`, `Seep` and `Growth`, saved as before
+- [x] Trenches and fields stay what they are: ground, kept as cells of a grid (`Trenches`, `Farm`) with their own
+      saving, reach and water. What grows on a field follows with the plants
 
 Tools (16):
 

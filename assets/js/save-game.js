@@ -19,7 +19,7 @@
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
       refreshCraftPanel, toast, MAP_RANGE, refreshAllCracks, projectileMesh, isNight, palmNuts, appleCrop, isPlantedAppleHole, plantedAppleTree,
       appleKeyOf, appleCapacity, showApples, showAllWildApples, serializeFallenApples, restoreFallenApples, TORCH_SECONDS, setTorch, absHours,
-      barkCuts, deadwood, setTreeVisible, restoreFelled, refreshBarkPatch, showReeds, farm, regrowCheck, pitWaterAmount, buildHole,
+      barkCuts, deadwood, setTreeVisible, restoreFelled, refreshBarkPatch, showReeds, farm, regrowCheck,
       updatePlanted, clearStreamBeds, leadRivers, forgetRivers, showTrenches, cleanupOverlappingPits, resetGame
     } = game;
     var Placement = InselAdventure.Abilities.Placement;
@@ -131,17 +131,6 @@
           ? [game.activeBuild.key, r1(game.activeBuild.x), r1(game.activeBuild.z),
              r3(game.activeBuild.rot), r2(game.activeBuild.progress)].concat(game.activeBuild.y != null ? r2(game.activeBuild.y) : [])
           : null,
-        holes: game.holes.map(function (h) {
-          pitWaterAmount(h);
-          var entry = InselAdventure.PitRules.serializeHole(h);
-          entry[0] = r1(entry[0]); entry[1] = r1(entry[1]);
-          if (entry[2] != null) entry[2] = r1(entry[2]);
-          entry[3] = r1(entry[3]);
-          if (entry[6] != null) entry[6] = r2(entry[6]);
-          if (entry[9] != null) entry[9] = r2(entry[9]);
-          entry[7] = r1(entry[7]);
-          return entry;
-        }),
         felled: treeRegistry.filter(function (t) { return t.felled && !t.cleared; })
           .map(function (t) { return [t.id, r1(t.felledAt), t.fallDir == null ? null : r2(t.fallDir),
             t.windfall || 0, t.logLeft == null ? null : t.logLeft]; }),
@@ -304,7 +293,7 @@
     function restoreBuildings(d) {
       function restore(list, radius, build) {
         if (!Array.isArray(list)) return;
-        list.slice(0, 200).forEach(function (item) {
+        list.slice(0, 400).forEach(function (item) {
           if (!Array.isArray(item) || !isFinite(item[0]) || !isFinite(item[1])) return;
           if (radius) forestStreamer.addExclusion(item[0], item[1], radius);
           build(item);
@@ -400,7 +389,7 @@
       }
       refreshCraftPanel(true);
     }
-    /** Smashed rocks and dug pits. */
+    /** Smashed rocks. */
     function restoreRocks(d, sameWorld) {
       if (sameWorld && Array.isArray(d.boulders)) {
         d.boulders.slice(0, 2000).forEach(function (entry) {
@@ -418,15 +407,6 @@
           if (!rock) return;
           rock.hitsLeft = Math.floor(saveNum(entry[1], rock.maxHits, 0, rock.maxHits));
           updateHammerRock(rock);
-        });
-      }
-      if (Array.isArray(d.holes)) {
-        /* Old entries ([x, z, plantedAt, lastHarvest]) migrate to the
-           pit-menu state; new ones also carry fruit, depth, seep water
-           and the filled-in patch flag. See InselAdventure.PitRules.migrateHole. */
-        d.holes.slice(0, 400).forEach(function (h) {
-          var state = InselAdventure.PitRules.migrateHole(h);
-          if (state) buildHole(state.x, state.z, state);
         });
       }
     }
@@ -469,13 +449,14 @@
       /* Old saves harvested a planted apple tree wholesale: its apples
          come back one by one from when they would have regrown. */
       if (sameWorld && !d.appleCrop) {
-        game.holes.forEach(function (hole) {
-          if (!isPlantedAppleHole(hole) || !hole.lastHarvest) return;
-          var since = absHours() - hole.lastHarvest;
+        entities.with(InselAdventure.Abilities.Growth).forEach(function (/** @type {any} */ hole) {
+          var { lastHarvest } = hole.get(InselAdventure.Abilities.Growth);
+          if (!isPlantedAppleHole(hole) || !lastHarvest) return;
+          var since = absHours() - lastHarvest;
           if (since < 0 || since >= 24) return;
           var target = plantedAppleTree(hole);
           appleCrop.takeAll(appleKeyOf(target), appleCapacity(target),
-            hole.lastHarvest + 24 - InselAdventure.AppleCrop.REGROW_HOURS);
+            lastHarvest + 24 - InselAdventure.AppleCrop.REGROW_HOURS);
         });
       }
       showAllWildApples();

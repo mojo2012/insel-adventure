@@ -11,11 +11,11 @@
 
   function create(game) {
     var {
-      palmHabitatAt, isBirch, isTreeFruit, tallGrass, ITEMS, S, parts, craftContext,
+      palmHabitatAt, isBirch, tallGrass, ITEMS, S, parts, craftContext,
       initAudio, ICONS, closeOtherDialogs, dialogsChanged, costText,
       equipTool, nearCampfire, craftItem, fuelText, toast, openBuildTab, partName, toggleDoor, openPartMenu, rockFaceHere, mineRock, pruneLeft,
       pruneBranches, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, shakeAppleTree, fishing, actionBusy, absHours,
-      barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, cutBark, isGiantTree, chopTree, holeAgeDays, pitWaterAmount, digSpot,
+      barkStripsLeft, cutReed, tallGrassAhead, cutTallGrass, cutBark, isGiantTree, chopTree, digSpot,
       digBlockReason, digHole, pitSite, plantFruit, digForWater, fillInPit, openSleepMenu, drinkDirect, fillVessel
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -77,8 +77,7 @@
       if (game.climbing.climb || S.skid || S.resting || S.swimming || game.openCabinet || fishing.phase !== "idle" && fishing.phase) return list;
       if (node && node.type === "apple") list.push(shakeChoice(node.tree));
       /* What lies there is collected with F, never from this menu. */
-      if (isPlantedAppleHole(S.nearHole) && S.nearHole.stage === "tree" &&
-          holeAgeDays(S.nearHole) >= InselAdventure.PitRules.fruitInfo("apple").matureDays) {
+      if (isPlantedAppleHole(S.nearHole) && S.nearHole.get(InselAdventure.Abilities.Growth).mature) {
         var ownTree = plantedAppleTree(S.nearHole);
         list.push(shakeChoice(ownTree));
         var ownSpot = game.climbing.plantedClimbSpot(S.nearHole);
@@ -245,6 +244,7 @@
       return btn;
     }
     function fillPitMenu(wrap, hole) {
+      var hollow = hole.get(InselAdventure.Abilities.Hollow), seep = hole.get(InselAdventure.Abilities.Seep), amount = seep.sips();
       function heading(text) {
         var h = document.createElement("div");
         h.className = "pitHeading";
@@ -254,9 +254,7 @@
       /* Every open pit can be filled in again, seep included; what
          stays is the brown patch of loose earth. */
       function fillInChoice() {
-        var option = InselAdventure.PitRules.fillInOption(hole, {
-          shovel: S.tools.shovel, stamina: S.stamina
-        });
+        var option = hollow.filling({ shovel: S.tools.shovel, stamina: S.stamina });
         heading(phrase("actionMenu.fillPit"));
         wrap.appendChild(menuChoiceButton({
           icon: ICONS.shovel,
@@ -265,17 +263,16 @@
             ? phrase("actionMenu.needShovel")
             : option.reason === "stamina"
               ? phrase("actionMenu.tooExhaustedFillGet")
-              : option.losesWater
+              : amount !== null
                 ? phrase("actionMenu.fillShovelCarefulWater")
                 : phrase("actionMenu.fillShovelPatchBrown"),
           enabled: option.enabled,
           run: function () { fillInPit(hole); }
         }));
       }
-      if (hole.water != null) {
-        var amount = pitWaterAmount(hole);
+      if (amount !== null) {
         $("pitTitle").textContent = phrase("actionMenu.waterHole");
-        $("pitSub").textContent = phrase("actionMenu.waterLevelDecimalMost", { decimal: InselAdventure.decimal(amount, 1), most: InselAdventure.PitRules.WATER_CAPACITY });
+        $("pitSub").textContent = phrase("actionMenu.waterLevelDecimalMost", { decimal: InselAdventure.decimal(amount, 1), most: seep.settings.holds });
         heading(phrase("actionMenu.whatWouldLikeDo"));
         wrap.appendChild(menuChoiceButton({
           icon: ICONS.vessel,
@@ -285,7 +282,7 @@
             : phrase("actionMenu.takeSipFreshWater"),
           enabled: amount >= 1 && S.thirst <= 96,
           run: function () {
-            drinkDirect({ kind: "seep", place: "seep", hole: hole, x: hole.x, z: hole.z });
+            drinkDirect({ kind: "source", place: "seep", source: hole, x: hole.x, z: hole.z });
           }
         }));
         wrap.appendChild(menuChoiceButton({
@@ -297,26 +294,26 @@
             : phrase("actionMenu.fillVesselMuchWater"),
           enabled: S.vessel.owned && S.vessel.water < 3 && amount >= 1,
           run: function () {
-            fillVessel({ kind: "seep", place: "seep", hole: hole, x: hole.x, z: hole.z });
+            fillVessel({ kind: "source", place: "seep", source: hole, x: hole.x, z: hole.z });
           }
         }));
       } else {
         $("pitTitle").textContent = phrase("actionMenu.hole");
-        $("pitSub").textContent = phrase("actionMenu.depthLevelDepthMost", { depth: hole.depth || 1, most: InselAdventure.PitRules.MAX_DEPTH });
+        $("pitSub").textContent = phrase("actionMenu.depthLevelDepthMost", { depth: hollow.depth, most: hollow.settings.deepest });
         heading(phrase("actionMenu.plantFruitFillHole"));
         var palmOk = palmHabitatAt(hole.x, hole.z);
         InselAdventure.PitRules.fruitOptions(S.inv, palmOk).filter(function (option) {
           /* Of the many kinds only those at hand; the first shows where to look. */
-          return option.count > 0 || !isTreeFruit(option.type) || option.type === "apple";
+          return option.count > 0 || InselAdventure.PitRules.fruitInfo(option.type).grows !== "tree" || option.type === "apple";
         }).forEach(function (option) {
           var info = InselAdventure.PitRules.fruitInfo(option.type);
           var desc = option.reason === "none"
-            ? (option.type === "apple" ? phrase("actionMenu.noneFirstGatherApples") : option.type === "berry" ? phrase("actionMenu.noneFirstPickBerries") : phrase("actionMenu.noneFirstGatherCoconuts"))
+            ? (info.grows === "tree" ? phrase("actionMenu.noneFirstGatherApples") : info.grows === "bush" ? phrase("actionMenu.noneFirstPickBerries") : phrase("actionMenu.noneFirstGatherCoconuts"))
             : option.reason === "palmHabitat"
               ? phrase("actionMenu.palmOnlyGrowsBeach")
-              : isTreeFruit(option.type)
+              : info.grows === "tree"
                 ? phrase("actionMenu.growsIntoOwnTree", { treeLabel: info.treeLabel, days: info.matureDays, plural: ITEMS[option.type].plural })
-                : option.type === "berry"
+                : info.grows === "bush"
                   ? phrase("actionMenu.growsIntoBerryBush")
                   : phrase("actionMenu.growsIntoPalmBeach");
           wrap.appendChild(menuChoiceButton({
@@ -328,7 +325,7 @@
           }));
         });
         heading(phrase("actionMenu.digWater"));
-        var site = pitSite(hole, Math.min(InselAdventure.PitRules.MAX_DEPTH, (hole.depth || 1) + 1));
+        var site = pitSite(hole, Math.min(hollow.settings.deepest, hollow.depth + 1));
         var chance = InselAdventure.PitRules.waterChance(site);
         var hint = InselAdventure.PitRules.isSaltSite(site)
           ? phrase("actionMenu.beachWaterTurnsSalty")
@@ -349,7 +346,7 @@
       wrap.appendChild(menuChoiceButton({
         icon: "",
         title: phrase("actionMenu.cancel"),
-        desc: hole.water != null ? phrase("actionMenu.leaveWaterHole")
+        desc: amount !== null ? phrase("actionMenu.leaveWaterHole")
           : phrase("actionMenu.leaveHole"),
         enabled: true,
         run: function () {}

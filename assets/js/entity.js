@@ -151,6 +151,7 @@
     model: field("the name of a file in assets/models, without .glb", function (v) { return /^[a-z][\w-]*(\/[\w-]+)*$/i.test(v); }),
     saveAs: field("a name in the save game", function (v) { return /^[a-z][A-Za-z0-9]*$/.test(v); }),
     shared: fields.flag(),
+    loose: fields.flag(),
     foot: fields.group({ reach: fields.metres(0, 5), deeper: fields.metres(0, 3) })
   };
 
@@ -194,6 +195,19 @@
     emit(event, detail) { (this.listeners[event] || []).slice().forEach(function (heard) { heard(detail); }); }
     /** How it stands when one of its abilities knows better than `foot`, else undefined. */
     stands() { return this.abilities.map(function (ability) { return ability.stands(); }).find(Boolean); }
+    /** Its line in the save game: [x, z, rot, ...states of its abilities, (floor)]. @returns {any[]} */
+    entry() {
+      var /** @type {any[]} */ entry = [round(this.x, 100), round(this.z, 100), round(this.rot, 1000)];
+      this.savers().forEach(function (ability) { entry.push(ability.save()); });
+      if (this.y != null) entry.push(round(this.y, 100));
+      return entry;
+    }
+    /** Where a line of the save game puts such a thing, and its states; null for a damaged one. @param {any} entry @returns {{ x: number, z: number, rot?: number, y?: number, saved: any[] } | null} */
+    static read(entry) {
+      if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) return null;
+      var turned = Number.isFinite(entry[2]) ? Math.min(20, Math.max(-20, entry[2])) : 0, floor = 3 + Entities.savers(this).length;
+      return { x: entry[0], z: entry[1], rot: turned, y: Number.isFinite(entry[floor]) ? entry[floor] : undefined, saved: entry.slice(3, floor) };
+    }
     /** Brings what older saves say about its kind into today's form, in the data itself. @param {any} _data the save game */
     static upgrade(_data) {}
     /** What all its abilities offer the player. @param {"floor"} [from] asked by the menu of the floor it stands on @returns {any[]} */
@@ -203,6 +217,8 @@
   Entity.id = "";
   /** File in assets/models, without .glb. */
   Entity.model = "";
+  /** Does the file hold only parts, from which the abilities put it together? */
+  Entity.loose = false;
   /** List in the save game; its id when left out. */
   Entity.saveAs = "";
   /** In multiplayer: is it there for all, or does everyone have their own? */
@@ -349,21 +365,14 @@
       var /** @type {Record<string, any[][]>} */ out = {};
       Entities.all().forEach(function (Kind) { out[Kind.saveAs] = []; });
       this.list.forEach(function (e) {
-        var /** @type {any[]} */ entry = [round(e.x, 100), round(e.z, 100), round(e.rot, 1000)];
-        e.savers().forEach(function (ability) { entry.push(ability.save()); });
-        if (e.y != null) entry.push(round(e.y, 100));
-        /** @type {any[][]} */ (out[/** @type {typeof Entity} */ (e.constructor).saveAs]).push(entry);
+        /** @type {any[][]} */ (out[/** @type {typeof Entity} */ (e.constructor).saveAs]).push(e.entry());
       });
       return out;
     }
     /** Brings the things of an older save game into today's form. @param {any} data */
     static upgrade(data) { Entities.all().forEach(function (Kind) { Kind.upgrade(data); }); }
     /** Where an entry of the save game puts its thing, and its states; null for a damaged one. @param {typeof Entity} Kind @param {any} entry */
-    static read(Kind, entry) {
-      if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) return null;
-      var turned = Number.isFinite(entry[2]) ? Math.min(20, Math.max(-20, entry[2])) : 0, floor = 3 + Entities.savers(Kind).length;
-      return { x: entry[0], z: entry[1], rot: turned, y: Number.isFinite(entry[floor]) ? entry[floor] : undefined, saved: entry.slice(3, floor) };
-    }
+    static read(Kind, entry) { return Kind.read(entry); }
   }
 
   InselAdventure.fields = fields;

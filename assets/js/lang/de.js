@@ -720,6 +720,10 @@
         finished: "Dein Brunnen steht! Hier kannst du jederzeit trinken und dein Trinkgefäß füllen.",
         drunk: "Frisches Brunnenwasser — der Durst ist gelöscht."
       },
+      hole: {
+        drunk: "Du trinkst aus dem Wasserloch. Der Durst ist gelöscht.",
+        nearlyEmpty: "Das Wasserloch ist fast leer — es füllt sich langsam wieder."
+      },
       furnace: {
         label: "Schmelzofen", one: "einen Schmelzofen", built: "Schmelzofen gebaut",
         desc: "Ofen aus Stein und Lehm: Darin brennst du Ziegel aus Lehm mit Holz, Holzkohle oder Kohle (am Ofen E drücken). Ziegel sind Baustoff für Fundamente und Wände aus Stein",
@@ -1213,8 +1217,6 @@
         },
         cantDrinkSaltWater: "Salzwasser kannst du nicht trinken. Suche Fluss, See oder Brunnen.",
         notThirsty: "Du bist nicht durstig.",
-        waterHoleAlmostEmpty: "Das Wasserloch ist fast leer — es füllt sich langsam wieder.",
-        drinkWaterHoleThirst: "Du trinkst aus dem Wasserloch. Der Durst ist gelöscht.",
         drinkCoolFreshWater: "Du trinkst kühles Frischwasser. Der Durst ist gelöscht.",
         dontHaveDrinkingVessel: "Du hast noch kein Trinkgefäß. Bastle eines aus 1 Kokosnuss (Taste B).",
         drinkingVesselAlreadyFull: "Dein Trinkgefäß ist schon voll (3/3).",

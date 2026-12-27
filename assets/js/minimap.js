@@ -113,8 +113,8 @@
       });
       own(parts.houses(), "house", phrase("minimap.myHouse"));
       game.entities.with(InselAdventure.Abilities.MapSign).forEach(function (/** @type {any} */ e) { own([e], e.get(InselAdventure.Abilities.MapSign).settings.symbol, InselAdventure.Catalogs.things[e.kind].onMap); });
-      own(game.holes.filter(function (h) { return h.plantedAt != null; }), "plant");
-      own(game.holes.filter(function (h) { return h.plantedAt == null && h.water != null; }), "pond");
+      own(game.entities.with(InselAdventure.Abilities.Growth).filter(function (/** @type {any} */ h) { return h.get(InselAdventure.Abilities.Growth).fruit !== null; }), "plant");
+      own(game.entities.with(InselAdventure.Abilities.Seep).filter(function (/** @type {any} */ h) { return h.get(InselAdventure.Abilities.Seep).sips() !== null; }), "pond");
       return marks;
     }
     /** Rivers the player led away: dry game.beds first, then the new courses. */

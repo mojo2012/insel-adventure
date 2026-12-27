@@ -17,8 +17,8 @@
       updateActionSector, places, S, parts, craftContext, TOOLS,
       nearCampfire, partName, placingAction, sitingAction, rockFaceHere, pruneLeft, bowAim, nearestAnimal, GAME_NAMES, gameAround, huntAction, stuckArrowNear,
       nutsLeft, isPlantedAppleHole, plantedAppleTree, applesLeft, appleReserve, nearestFallenApple, frogAction, butterflyAction, fishing, castSpot, nearestCabinet,
-      absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree, holeAgeDays, holeFruitInfo,
-      holeFruitReady, digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
+      absHours, nearestWindfall, nearestBoulder, barkStripsLeft, REED_REACH, tallGrassAhead, fieldAction, isGiantTree,
+      digSpot, digBlockReason, trenchAction, choiceMenuOpen, actionsHere, nearestSleepSpot, freshWaterNear, drinkContext,
       boundCode, isCollect
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -30,6 +30,7 @@
       el.__html = html;
       el.innerHTML = html;
     }
+    var { Growth, Hollow, Seep } = InselAdventure.Abilities;
     /** What lies in reach in front of the player: S.nearNode, S.nearTree, S.nearHole, ... */
     function findTargets(heading, forward) {
       S.nearNode = null; S.nearTree = null; S.nearHole = null;
@@ -57,16 +58,13 @@
         if (nodeScore < bestNode) { bestNode = nodeScore; S.nearNode = n; }
       }
       var bestHole = Infinity;
-      for (i = 0; i < game.holes.length; i++) {
-        /* A filled-in patch is no pit: no menu, no prompt, and it
-           does not block digging a new hole there. */
-        if (InselAdventure.PitRules.isPatch(game.holes[i])) continue;
-        dx = game.holes[i].x - S.px; dz = game.holes[i].z - S.pz;
-        d = Math.hypot(dx, dz);
-        if (d > 3.1) continue;
-        var holeScore = InselAdventure.ActionSector.score(S.px, S.pz, heading, game.holes[i].x, game.holes[i].z, 0.6);
-        if (holeScore < bestHole) { bestHole = holeScore; S.nearHole = game.holes[i]; }
-      }
+      game.entities.with(Hollow).forEach(function (/** @type {any} */ e) {
+        /* A filled-in patch is no hole: no menu, no prompt, and it does not block digging there. */
+        var hollow = e.get(Hollow);
+        if (hollow.filled || Math.hypot(e.x - S.px, e.z - S.pz) > hollow.settings.reach) return;
+        var holeScore = InselAdventure.ActionSector.score(S.px, S.pz, heading, e.x, e.z, 0.6);
+        if (holeScore < bestHole) { bestHole = holeScore; S.nearHole = e; }
+      });
       var cellX = Math.floor(S.px / 40), cellZ = Math.floor(S.pz / 40);
       var bestTree = 1e9;
       for (var gx = cellX - 1; gx <= cellX + 1; gx++) {
@@ -257,8 +255,7 @@
         act = { kind: "fallenApple", apple: fallen, label: phrase("prompt.pickUpApple"),
           prompt: phrase("prompt.pickUpApple2"),
           x: fallen.x, z: fallen.z, markerScale: 0.55 };
-      } else if (hole && isPlantedAppleHole(hole) && hole.stage === "tree" &&
-          holeAgeDays(hole) >= InselAdventure.PitRules.fruitInfo("apple").matureDays) {
+      } else if (hole && isPlantedAppleHole(hole) && hole.get(Growth).mature) {
         var own = plantedAppleTree(hole);
         var ownLeft = applesLeft(own), ownSpot = game.climbing.plantedClimbSpot(hole);
         if (ownLeft > appleReserve(own)) {
@@ -279,16 +276,16 @@
             info: phrase("prompt.appleTreeHasNoApples"),
             x: hole.x, z: hole.z, markerScale: 1.5 };
         }
-      } else if (hole && holeFruitReady(hole)) {
-        var harvestType = hole.fruit || "apple";
+      } else if (hole && hole.get(Growth).ripe) {
+        var harvestType = hole.get(Growth).fruit;
         act = { kind: "harvest", hole: hole,
           label: phrase("prompt.pickPlural", { plural: ITEMS[harvestType].plural }),
           prompt: phrase("prompt.pickPlural2", { plural: ITEMS[harvestType].plural }),
           x: hole.x, z: hole.z, markerScale: 1.5 };
-      } else if (hole && hole.plantedAt == null) {
+      } else if (hole && hole.get(Growth).fruit === null) {
         /* Neutral prompt only: the choices appear in the pit menu. */
         act = { kind: "pitMenu", hole: hole, label: phrase("prompt.chooseAction"),
-          prompt: hole.water != null ? phrase("prompt.waterHoleChooseAction") : phrase("prompt.holeChooseAction"),
+          prompt: hole.get(Seep).sips() !== null ? phrase("prompt.waterHoleChooseAction") : phrase("prompt.holeChooseAction"),
           x: hole.x, z: hole.z, markerScale: 1.3 };
       } else return undefined;
       return act;
@@ -351,7 +348,7 @@
     }
     /** How long until a planted tree or bush bears. */
     function ripensText(hole, days) {
-      return phrase("prompt.ownLabelGrowingWill", { ownLabel: holeFruitInfo(hole).ownLabel, days, plural: ITEMS[hole.fruit || "apple"].plural });
+      return phrase("prompt.ownLabelGrowingWill", { ownLabel: hole.get(Growth).info.ownLabel, days, plural: ITEMS[hole.get(Growth).fruit].plural });
     }
     /** Fruit, gathered things, trees and pits. */
     function treePrompt(here) {
@@ -434,13 +431,12 @@
             x: t.x, z: t.z, markerScale: 0.75 + t.s * 0.28 };
         }
       } else if (hole) {
-        var age = holeAgeDays(hole);
-        var fruitInfo = holeFruitInfo(hole);
+        var { age, info: fruitInfo } = hole.get(Growth);
         var info = age < fruitInfo.matureDays
           ? ripensText(hole, Math.max(1, Math.ceil(fruitInfo.matureDays - age)))
           : isPlantedAppleHole(hole)
             ? phrase("prompt.ownLabelHasNo", { ownLabel: fruitInfo.ownLabel })
-            : (fruitInfo.regrowHours > 24 ? phrase("prompt.ownLabelWillBear", { ownLabel: fruitInfo.ownLabel, plural: ITEMS[hole.fruit || "apple"].plural }) : phrase("prompt.ownLabelWillBearPlural", { ownLabel: fruitInfo.ownLabel, plural: ITEMS[hole.fruit || "apple"].plural }));
+            : (fruitInfo.regrowHours > 24 ? phrase("prompt.ownLabelWillBear", { ownLabel: fruitInfo.ownLabel, plural: ITEMS[hole.get(Growth).fruit].plural }) : phrase("prompt.ownLabelWillBearPlural", { ownLabel: fruitInfo.ownLabel, plural: ITEMS[hole.get(Growth).fruit].plural }));
         act = { kind: "info", hole: hole, label: fruitInfo.treeLabel,
           prompt: info, info: info, x: hole.x, z: hole.z, markerScale: 1.5 };
       } else return undefined;

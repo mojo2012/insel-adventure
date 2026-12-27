@@ -16,7 +16,7 @@
       reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
       setNodeScale, palmTrees, trenches, S, parts, entities,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
-      plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm, buildHole,
+      plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm,
       leadRivers, showTrenches, startGame, saveGame, saveNum, applySave, stance, gearBook, tracks
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -451,12 +451,12 @@
           setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
         });
       }
-      function buildMissing(list, entries, dist, build) {
+      function buildMissing(list, entries, dist, room, build) {
         if (!Array.isArray(entries)) return;
-        entries.slice(0, 200).forEach(function (entry) {
+        entries.slice(0, 400).forEach(function (entry) {
           if (!Array.isArray(entry) || !isFinite(entry[0]) || !isFinite(entry[1])) return;
           if (mpNear(list, entry[0], entry[1], dist)) return;
-          forestStreamer.addExclusion(entry[0], entry[1], dist + 0.4);
+          if (room) forestStreamer.addExclusion(entry[0], entry[1], dist + 0.4);
           build(entry);
         });
       }
@@ -465,8 +465,8 @@
       InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
         if (!Kind.shared) return;
         var read = InselAdventure.EntityWorld.read, entries = w[Kind.saveAs], saves = InselAdventure.Entities.savers(Kind).length > 0;
-        var apart = (InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement) || {}).area ? 2.5 : 1.2;   // no two of a kind so close
-        buildMissing(entities.of(Kind.id), entries, apart, function (entry) { entities.place(Kind.id, read(Kind, entry)); });
+        var room = InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement), apart = room && room.area ? 2.5 : 1.2;   // no two of a kind so close
+        buildMissing(entities.of(Kind.id), entries, apart, !!room, function (entry) { entities.place(Kind.id, read(Kind, entry)); });
         /* States travel with the delta, like what is in a chest, tools included. The host then
            broadcasts the merged world back, which settles every copy. */
         if (saves && Array.isArray(entries)) entries.slice(0, 200).forEach(function (/** @type {any} */ entry) {
@@ -474,13 +474,6 @@
           if (mine) mine.merge(sent.saved);
         });
       });
-      if (Array.isArray(w.holes)) {
-        w.holes.slice(0, 400).forEach(function (h) {
-          var state = InselAdventure.PitRules.migrateHole(h);
-          if (!state || mpNear(game.holes, state.x, state.z, 1.2)) return;
-          buildHole(state.x, state.z, state);
-        });
-      }
       if (Array.isArray(w.bases) && w.bases.length) {
         var known = {};
         parts.serialize().forEach(function (entry) { known[JSON.stringify(entry)] = 1; });
@@ -529,7 +522,7 @@
       mpJoinState(MP.mergeApples, appleCrop.serialize(), w.appleCrop, function (list) {
         appleCrop.restore(list, absHours());
         showAllWildApples();
-        game.holes.forEach(function (hole) { if (isPlantedAppleHole(hole)) showApples(plantedAppleTree(hole)); });
+        entities.with(InselAdventure.Abilities.Growth).forEach(function (/** @type {any} */ hole) { if (isPlantedAppleHole(hole)) showApples(plantedAppleTree(hole)); });
       });
       mpJoinState(MP.mergeNuts, palmNuts.serialize(), w.palmNuts, function (list) {
         palmNuts.restore(list, absHours());

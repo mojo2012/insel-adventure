@@ -103,19 +103,19 @@
         }
       });
       /* A shaken planted apple tree sways around its root. */
-      apples.shakingHoles.forEach(function (hole) {
-        if (!hole.shake || !hole.stageGroup) {
-          if (hole.stageGroup) hole.stageGroup.rotation.set(0, 0, 0);
-          apples.shakingHoles.delete(hole);
+      apples.shakingHoles.forEach(function (/** @type {any} */ growth) {
+        if (!growth.shake || !growth.model) {
+          if (growth.model) growth.model.rotation.set(0, 0, 0);
+          apples.shakingHoles.delete(growth);
           return;
         }
-        hole.shake = Math.max(0, hole.shake - dt * 1.5);
-        var sway = Math.min(1, hole.shake);
-        hole.stageGroup.rotation.z = Math.sin(tNow * 30 + hole.x) * 0.035 * sway;
-        hole.stageGroup.rotation.x = Math.cos(tNow * 26 + hole.z) * 0.025 * sway;
-        if (hole.shake === 0) {
-          hole.stageGroup.rotation.set(0, 0, 0);
-          apples.shakingHoles.delete(hole);
+        growth.shake = Math.max(0, growth.shake - dt * 1.5);
+        var sway = Math.min(1, growth.shake);
+        growth.model.rotation.z = Math.sin(tNow * 30 + growth.entity.x) * 0.035 * sway;
+        growth.model.rotation.x = Math.cos(tNow * 26 + growth.entity.z) * 0.025 * sway;
+        if (growth.shake === 0) {
+          growth.model.rotation.set(0, 0, 0);
+          apples.shakingHoles.delete(growth);
         }
       });
     }

@@ -103,9 +103,6 @@
      */
     function advanceWorldForSleep(plan) {
       var seconds = plan.hours * 50;
-      game.holes.forEach(function (hole) {
-        if (hole.water != null) pits.pitWaterAmount(hole);
-      });
       pits.updatePlanted();
       regrowCheck();
       game.motion.regrowNodes(seconds);

@@ -32,6 +32,7 @@
     require("./entities/forge.js");
     require("./entities/smokehouse.js");
     require("./entities/salt-pan.js");
+    require("./entities/hole.js");
     require("./entities/ladder.js");
     require("./entities/rope.js");
     require("./pieces/foundation.js");

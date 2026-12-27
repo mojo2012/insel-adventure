@@ -22,17 +22,20 @@
        never the reserve; climbing into the crown and pressing E picks
        every apple that is still hanging. */
     var appleCrop = new InselAdventure.AppleCrop();
+    /** Growth of the planted trees that sway. */
     var shakingHoles = new Set();
     function isPlantedAppleHole(hole) {
-      return !!hole && hole.plantedAt != null && (hole.fruit === "apple" || !hole.fruit);
+      return !!hole && hole.get(InselAdventure.Abilities.Growth).fruit === "apple";
     }
+    var /** @type {WeakMap<any, any>} */ appleTreesOf = new WeakMap();
     /** The planted apple tree of a pit as a climbable, shakeable target. */
     function plantedAppleTree(hole) {
-      var tree = hole._appleTree || (hole._appleTree = {
+      var tree = appleTreesOf.get(hole);
+      if (!tree) appleTreesOf.set(hole, tree = {
         type: "apple", planted: true, hole: hole, label: phrase("appleHarvest.appleTree")
       });
       tree.x = hole.x; tree.z = hole.z;
-      tree.s = (hole.scale || 1) * config.treeScale;
+      tree.s = (hole.get(InselAdventure.Abilities.Growth).scale || 1) * config.treeScale;
       tree.height = 5.2 * tree.s;
       return tree;
     }
@@ -51,8 +54,7 @@
     /** Apples still hanging on this tree. */
     function applesLeft(target) {
       if (!target) return 0;
-      if (target.planted && game.pits.holeAgeDays(target.hole) <
-          InselAdventure.PitRules.fruitInfo("apple").matureDays) return 0;
+      if (target.planted && !target.hole.get(InselAdventure.Abilities.Growth).mature) return 0;
       return appleCrop.left(appleKeyOf(target), appleCapacity(target), absHours());
     }
     /** Apples shaking can never bring down on this tree. */
@@ -66,7 +68,7 @@
       appleCrop.present(appleKeyOf(target), appleCapacity(target), absHours())
         .forEach(function (index) { present[index] = true; });
       if (target.planted) {
-        (target.hole.appleMeshes || []).forEach(function (mesh, index) {
+        target.hole.get(InselAdventure.Abilities.Growth).apples.forEach(function (mesh, index) {
           mesh.visible = !!present[index];
         });
         return;
@@ -85,7 +87,7 @@
     function applePositions(target) {
       if (target.planted) {
         var at = new THREE.Vector3(), size = new THREE.Vector3();
-        return (target.hole.appleMeshes || []).map(function (mesh) {
+        return target.hole.get(InselAdventure.Abilities.Growth).apples.map(function (mesh) {
           mesh.getWorldPosition(at);
           mesh.getWorldScale(size);
           return { x: at.x, y: at.y, z: at.z, scale: size.x, color: 0xd92323 };
@@ -261,9 +263,10 @@
           }
           tire(2);
           if (target.planted) {
-            target.hole.lastHarvest = absHours();
-            target.hole.shake = 1.6;
-            shakingHoles.add(target.hole);
+            var growth = target.hole.get(InselAdventure.Abilities.Growth);
+            growth.lastHarvest = absHours();
+            growth.shake = 1.6;
+            shakingHoles.add(growth);
           } else {
             target.shake = 1.6;
             target.shakeAmp = 1.9;
@@ -289,7 +292,7 @@
       var taken = appleCrop.takeAll(appleKeyOf(target),
         appleCapacity(target), absHours());
       if (!taken.length) return false;
-      if (target.planted) target.hole.lastHarvest = absHours();
+      if (target.planted) target.hole.get(InselAdventure.Abilities.Growth).lastHarvest = absHours();
       showApples(target);
       gainItem("apple", taken.length);
       toast(phrase("appleHarvest.countApplesPickedAll", { count: taken.length }));

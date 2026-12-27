@@ -720,6 +720,10 @@
         finished: "Your well is ready! Here you can drink and fill your drinking vessel at any time.",
         drunk: "Fresh well water — your thirst is quenched."
       },
+      hole: {
+        drunk: "You drink from the water hole. Your thirst is quenched.",
+        nearlyEmpty: "The water hole is almost empty — it slowly refills."
+      },
       furnace: {
         label: "Furnace", one: "a furnace", built: "Furnace built",
         desc: "A furnace of stone and clay: fire clay into bricks with wood, charcoal or coal (press E at the furnace). Bricks are the material for stone foundations and walls",
@@ -1213,8 +1217,6 @@
         },
         cantDrinkSaltWater: "You can't drink salt water. Look for a river, lake or well.",
         notThirsty: "You are not thirsty.",
-        waterHoleAlmostEmpty: "The water hole is almost empty — it slowly refills.",
-        drinkWaterHoleThirst: "You drink from the water hole. Your thirst is quenched.",
         drinkCoolFreshWater: "You drink cool fresh water. Your thirst is quenched.",
         dontHaveDrinkingVessel: "You don't have a drinking vessel yet. Make one from 1 coconut (key B).",
         drinkingVesselAlreadyFull: "Your drinking vessel is already full (3/3).",

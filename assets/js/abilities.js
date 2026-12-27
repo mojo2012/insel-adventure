@@ -207,12 +207,23 @@
     static warms(world) { return !!world.nearest(Fire, { x: world.game.S.px, z: world.game.S.pz }, function (/** @type {Fire} */ fire) { return fire.settings.warms; }); }
   }
 
-  /** One can drink from it and fill the drinking vessel, as often as one likes. */
+  /** One can drink from it and fill the drinking vessel; this one as often as one likes. */
   class WaterSource extends Ability {
     static fields = { reach: f.metres(0.5, 10) };
     static texts = ["drunk"];   // after drinking
-    /** The nearest one in reach of the player, or null. @param {any} world */
-    static near(world) { return world.nearest(WaterSource, { x: world.game.S.px, z: world.game.S.pz }, function (/** @type {WaterSource} */ source) { return source.settings.reach; }); }
+    /** Does it never run out? */
+    get endless() { return true; }
+    /** Sips that are in it now; null: no water at all. @returns {number | null} */
+    sips() { return Infinity; }
+    /** @param {number} _sips */
+    take(_sips) {}
+    /** The nearest one with water in reach of the player, those that never run out first; or null. @param {any} world */
+    static near(world) {
+      var S = world.game.S, find = function (/** @type {boolean} */ endless) {
+        return world.nearest(WaterSource, { x: S.px, z: S.pz }, function (/** @type {WaterSource} */ source) { return source.endless === endless && source.sips() !== null ? source.settings.reach : 0; });
+      };
+      return find(true) || find(false);
+    }
   }
 
   /** One can sit, rest and sleep on it. Hunger, thirst, stamina and health are per hour of sleep. */

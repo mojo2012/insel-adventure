@@ -11,7 +11,7 @@
   function create(game) {
     var {
       clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches, riverCourses, logBridges, places, S, sfx, syncSwimTool, crafting, toast,
-      refreshHUD, beginAction, toggleBuild, pits, saving
+      refreshHUD, beginAction, toggleBuild, saving
     } = game;
 
 
@@ -41,21 +41,14 @@
        once per explicit drink attempt - selecting the neutral context
        "Trinken" action (E / action button) or trying to drink/fill via
        the vessel action (R, inventory, build panel) with an empty vessel. */
+    var { WaterSource } = InselAdventure.Abilities;
     function freshWaterNear() {
       var i, d;
       var pool = places.poolNear(S.px, S.pz, S.py);
       if (pool) return { kind: "water", place: "caveLake", x: S.px, z: S.pz };
       if (places.caveAt(S.px, S.pz, S.py) || logBridges.some(function (b) { return b.floorAt(S.px, S.pz, S.py) !== null; })) return null;
-      var source = InselAdventure.Abilities.WaterSource.near(game.entities);
-      if (source) return { kind: "source", place: "well", source: source, x: source.x, z: source.z };
-      /* A seep pit is fresh water too, but only a few sips (see
-         drinkDirect/fillVessel); a built well stays unlimited. */
-      for (i = 0; i < game.holes.length; i++) {
-        if (game.holes[i].water == null) continue;
-        d = Math.hypot(game.holes[i].x - S.px, game.holes[i].z - S.pz);
-        if (d < 3.4) return { kind: "seep", place: "seep",
-          hole: game.holes[i], x: game.holes[i].x, z: game.holes[i].z };
-      }
+      var source = WaterSource.near(game.entities);
+      if (source) return { kind: "source", place: source.get(WaterSource).endless ? "well" : "seep", source: source, x: source.x, z: source.z };
       var gH = groundH(S.px, S.pz);
       var wl = waterLevelAt(S.px, S.pz);
       if (wl > 0.3 && wl - gH > 0.18) {
@@ -101,53 +94,46 @@
       toast(phrase("drinking.cantDrinkSaltWater"));
       sfx.denied();
     }
-    function drinkDirect(src) {
+    function drinkDirect(/** @type {any} */ src) {
       if (S.thirst > 96) { toast(phrase("drinking.notThirsty")); return; }
-      if (src && src.kind === "seep" && pits.pitWaterAmount(src.hole) < 1) {
-        toast(phrase("drinking.waterHoleAlmostEmpty"));
+      var well = src && src.source ? src.source.get(WaterSource) : null;
+      if (well && well.sips() < 1) {
+        toast(well.says("nearlyEmpty"));
         sfx.denied();
         return;
       }
-      beginAction("scoop", src && (src.kind === "source" || src.kind === "seep")
+      beginAction("scoop", well
         ? { x: src.x, z: src.z, r: 1.0, height: 0.75 } : null, function () {
-        if (src && src.kind === "seep") {
-          if (pits.pitWaterAmount(src.hole) < 1) return;
-          src.hole.water -= 1;
-          src.hole.visualKey = "";
-          pits.refreshHoleVisual(src.hole);
+        if (well) {
+          if (!(well.sips() >= 1)) return;
+          well.take(1);
         }
         S.thirst = clamp(S.thirst + 58, 0, 100);
         sfx.drink();
-        toast(src && src.kind === "source"
-          ? src.source.get(InselAdventure.Abilities.WaterSource).says("drunk")
-          : src && src.kind === "seep"
-            ? phrase("drinking.drinkWaterHoleThirst")
-            : phrase("drinking.drinkCoolFreshWater"));
+        toast(well ? well.says("drunk") : phrase("drinking.drinkCoolFreshWater"));
         refreshHUD();
         saving.saveGame("action");
       });
     }
-    function fillVessel(src) {
+    function fillVessel(/** @type {any} */ src) {
       if (!S.vessel.owned) {
         toast(phrase("drinking.dontHaveDrinkingVessel"));
         sfx.denied();
         return;
       }
       if (S.vessel.water >= 3) { toast(phrase("drinking.drinkingVesselAlreadyFull")); return; }
-      if (src && src.kind === "seep" && pits.pitWaterAmount(src.hole) < 1) {
-        toast(phrase("drinking.waterHoleAlmostEmpty"));
+      var well = src && src.source ? src.source.get(WaterSource) : null;
+      if (well && well.sips() < 1) {
+        toast(well.says("nearlyEmpty"));
         sfx.denied();
         return;
       }
       beginAction("fill", null, function () {
-        if (src && src.kind === "seep") {
-          /* Only as many whole sips as the seep currently holds. */
-          var sips = Math.min(3 - S.vessel.water,
-            Math.floor(pits.pitWaterAmount(src.hole)));
-          if (sips < 1) return;
-          src.hole.water -= sips;
-          src.hole.visualKey = "";
-          pits.refreshHoleVisual(src.hole);
+        if (well) {
+          /* Only as many whole sips as there are. */
+          var sips = Math.min(3 - S.vessel.water, Math.floor(well.sips()));
+          if (!(sips >= 1)) return;
+          well.take(sips);
           S.vessel.water += sips;
         } else {
           S.vessel.water = 3;

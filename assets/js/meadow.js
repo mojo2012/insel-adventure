@@ -237,7 +237,7 @@
     function buildingClearings() {
       if (!game.entities) return [];   // first planting happens before any building exists
       var /** @type {any[]} */ list = [];
-      game.holes.forEach(function (b) { list.push({ x: b.x, z: b.z, r: 1.35 }); });
+      game.entities.with(InselAdventure.Abilities.Hollow).forEach(function (/** @type {any} */ e) { list.push({ x: e.x, z: e.z, r: e.get(InselAdventure.Abilities.Hollow).settings.grass }); });
       game.entities.with(InselAdventure.Abilities.Placement).forEach(function (/** @type {any} */ e) {
         var { grass, area } = e.get(InselAdventure.Abilities.Placement).settings, c = Math.cos(e.rot), s = Math.sin(e.rot);
         list.push(area ? { x: e.x, z: e.z, r: 2 * Math.max(area[0], area[1]), covers: function (/** @type {number} */ x, /** @type {number} */ z) {

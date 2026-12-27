@@ -24,14 +24,13 @@
   /* Where a kind of building is in the save. rot, y: place in its entry; extra: what a new one holds there, holds: place of what is inside,
      heap: it has no front, so it cannot be turned. */
   var /** @type {Record<string, any>} */ LISTS = {
-    hole: { list: "holes", fixed: true },
     base: { list: "bases", rot: 3, old: true }
   };
   InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) {
     var states = InselAdventure.Entities.savers(Kind), inside = states.findIndex(function (/** @type {any} */ a) { return a instanceof InselAdventure.Abilities.Container; });
     /* y only for what may stand on the floor of a base. */
     var room = InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Placement);
-    LISTS[Kind.id] = { list: Kind.saveAs, rot: 2, fixed: !room, old: !!(InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.BuildPlan) || {}).old, y: room && room.floor ? 3 + states.length : 0, extra: states.map(function (/** @type {any} */ a) { return a.constructor.fresh; }), holds: inside < 0 ? 0 : 3 + inside,
+    LISTS[Kind.id] = { list: Kind.saveAs, rot: Kind.read === InselAdventure.Entity.read ? 2 : 0, fixed: !room, old: !!(InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.BuildPlan) || {}).old, y: room && room.floor ? 3 + states.length : 0, extra: states.map(function (/** @type {any} */ a) { return a.constructor.fresh; }), holds: inside < 0 ? 0 : 3 + inside,
       heap: !!InselAdventure.Entities.settings(Kind.id, InselAdventure.Abilities.Heap) };
   });
 

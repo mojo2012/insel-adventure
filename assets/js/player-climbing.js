@@ -130,7 +130,7 @@
       if (key[0] === "w") return false;   // on rock
       if (key[0] === "r") { var tree = treeRegistry[key.slice(1)]; return !tree || tree.felled || !!tree.removed; }
       if (key[0] === "s") return forestStreamer.felled.has(key.slice(1));
-      return !game.holes.some(function (h) { return h.stage === "tree" && isPlantedAppleHole(h) && appleKeyOf(plantedAppleTree(h)) === key; });
+      return !game.entities.with(InselAdventure.Abilities.Growth).some(function (/** @type {any} */ h) { return h.get(InselAdventure.Abilities.Growth).stage === "plant" && isPlantedAppleHole(h) && appleKeyOf(plantedAppleTree(h)) === key; });
     }
     function checkTreeGear() {
       gearBook.pieces().forEach(function (e) {
@@ -323,8 +323,8 @@
     /** The trunk of a planted apple tree as something to climb, or null. */
     function plantedClimbSpot(hole) {
       if (climb || S.swimming || S.diving || !S.grounded || S.resting) return null;
-      if (!isPlantedAppleHole(hole) || hole.stage !== "tree") return null;
-      var scale = hole.scale || 0;
+      if (!isPlantedAppleHole(hole) || hole.get(InselAdventure.Abilities.Growth).stage !== "plant") return null;
+      var { scale } = hole.get(InselAdventure.Abilities.Growth);
       if (scale < 0.55) return null;   // still too young and thin
       var shape = TRUNK_SHAPES.trunk, wide = 1.2 * scale * config.treeScale;
       var trunk = {
@@ -332,7 +332,7 @@
         radius: function (t) { return trunkRadius(shape, t) * wide; },
         axis: function (t) {
           return { x: hole.x + trunkBend(shape, t) * wide,
-            y: hole.y + t * 2.6 * scale * config.treeScale, z: hole.z };
+            y: hole.group.position.y + t * 2.6 * scale * config.treeScale, z: hole.z };
         }
       };
       var surface = new InselAdventure.Climbing.TreeSurface(trunk, S.px, S.pz, groundH, 0).equip(gearBook.on(gearKey(plantedAppleTree(hole))));

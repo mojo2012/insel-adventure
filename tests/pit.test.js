@@ -1,7 +1,23 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert");
-const { PitRules } = require("../assets/js/core.js");
+const { PitRules, Abilities, Entities, EntityWorld } = /** @type {any} */ (require("../assets/js/core.js"));
+const { Growth, Hollow, Seep, WaterSource } = Abilities, Hole = Entities.get("hole");
+
+/** Pits without pictures. */
+function ground() {
+  const clock = { now: 100 }, S = { px: 0, pz: 0 };
+  const group = () => ({ position: { x: 0, y: 5, z: 0 }, scale: { setScalar() {} }, userData: { heightAt: () => -0.5 }, add() {}, remove() {}, geometry: { dispose() {} }, material: { dispose() {} } });
+  const world = new EntityWorld({
+    S, absHours: () => clock.now, collisionGrid: { remove() {} },
+    pits: { depthScale: () => 1, reachesSea: () => false, hollow: group, dropModel() {}, pool: group, shoot: group, plant: group, trunk: () => ({}), hanging: () => null, showFruit() {}, forget() {}, updatePitCutouts() {} },
+    shape: (/** @type {any} */ e) => { e.group = group(); }, show() {}, hide() {}
+  });
+  /** @param {any[]} line of a save game */
+  const read = (line) => world.place("hole", EntityWorld.read(Hole, line));
+  return { world, clock, S, read };
+}
+const spade = { shovel: true, stamina: 100 };
 
 function inv(values) {
   return Object.assign({ apple: 0, berry: 0, coconut: 0 }, values);
@@ -111,155 +127,124 @@ test("water outcome: fresh seep, salt at the beach, or dry deeper hole", () => {
 });
 
 test("seep refills slowly and stays weaker than a well", () => {
-  assert.strictEqual(PitRules.WATER_CAPACITY, 3);
-  assert.ok(Math.abs(PitRules.refill(0, 3) - 1) < 1e-9);
-  assert.ok(Math.abs(PitRules.refill(2, 3) - 3) < 1e-9);
-  assert.strictEqual(PitRules.refill(2.5, 100), 3);
-  assert.strictEqual(PitRules.refill(1, -5), 1);
+  const { world, clock, S, read } = ground();
+  const seep = read([2, 0, null, 0, null, 2, 0, 100, null]).get(Seep);
+  assert.equal(seep.settings.holds, 3);
+  clock.now = 103;
+  assert.ok(Math.abs(seep.sips() - 1) < 1e-9);
+  seep.take(1);
+  assert.ok(Math.abs(seep.sips()) < 1e-9);
+  clock.now = 1000;
+  assert.equal(seep.sips(), 3);
+  clock.now = 900;
+  assert.equal(seep.sips(), 3);
+  // One drinks from it, but it is no endless source like a well; a dry hole is none at all.
+  assert.equal(seep.endless, false);
+  assert.equal(WaterSource.near(world), seep.entity);
+  world.remove(seep.entity);
+  read([2, 0, null, 0]);
+  assert.equal(WaterSource.near(world), null);
+  S.px = 50;
+  read([2, 9, null, 0, null, 2, 2, 900, null]);
+  assert.equal(WaterSource.near(world), null);
 });
 
-test("old pits migrate to the menu state, planted pits stay apple trees", () => {
-  assert.deepStrictEqual(PitRules.migrateHole([10, 20, null, 0]), {
-    x: 10, z: 20, plantedAt: null, lastHarvest: 0,
-    fruit: null, depth: 1, water: null, waterAt: 0, filledIn: false
-  });
-  const planted = PitRules.migrateHole([10, 20, 100, 150]);
-  assert.deepStrictEqual(
-    [planted.plantedAt, planted.fruit, planted.water], [100, "apple", null]);
-  assert.strictEqual(PitRules.migrateHole(null), null);
-  assert.strictEqual(PitRules.migrateHole(["x", 20]), null);
-  assert.strictEqual(PitRules.migrateHole([10]), null);
+test("old pits come back open, planted ones as apple trees, broken ones not at all", () => {
+  const { read } = ground();
+  const open = read([10, 20, null, 0]);
+  assert.deepEqual([open.x, open.z, open.get(Hollow).open, open.get(Hollow).depth, open.get(Growth).fruit, open.get(Seep).sips()], [10, 20, true, 1, null, null]);
+  const planted = read([30, 20, 100, 150]);
+  assert.deepEqual([planted.get(Growth).plantedAt, planted.get(Growth).fruit, planted.get(Seep).sips(), planted.get(Hollow).open], [100, "apple", null, false]);
+  for (const line of [null, ["x", 20], [10]]) assert.equal(EntityWorld.read(Hole, line), null);
 });
 
-test("new pit state round-trips through the save entry", () => {
-  const seep = {
-    x: 12.5, z: -40, plantedAt: null, lastHarvest: 0,
-    fruit: null, depth: 3, water: 1.5, waterAt: 220, filledIn: false
-  };
-  assert.deepStrictEqual(
-    PitRules.migrateHole(PitRules.serializeHole(seep)), seep);
-  const palm = {
-    x: 1, z: 2, plantedAt: 300, lastHarvest: 0,
-    fruit: "coconut", depth: 2, water: null, waterAt: 0, filledIn: false
-  };
-  assert.deepStrictEqual(
-    PitRules.migrateHole(PitRules.serializeHole(palm)), palm);
-  // Corrupt tails are clamped, never trusted.
-  const clamped = PitRules.migrateHole([1, 2, null, 0, "stone", 99, 50, -3]);
-  assert.deepStrictEqual(
-    [clamped.fruit, clamped.depth, clamped.water, clamped.waterAt],
-    [null, PitRules.MAX_DEPTH, PitRules.WATER_CAPACITY, 0]);
-});
-
-function hole(values) {
-  return Object.assign({
-    x: 10, z: 20, plantedAt: null, lastHarvest: 0,
-    fruit: null, depth: 1, water: null, waterAt: 0, filledIn: false
-  }, values);
-}
-
-test("every open pit can be filled in, planted pits and patches cannot", () => {
-  // Fresh, deepened dry, and a seep holding water.
-  assert.strictEqual(PitRules.canFillIn(hole({})), true);
-  assert.strictEqual(PitRules.canFillIn(hole({ depth: 3 })), true);
-  assert.strictEqual(PitRules.canFillIn(hole({ depth: 2, water: 2.5 })), true);
-  // Planted and covered: the fruit in it is safe.
-  assert.strictEqual(PitRules.canFillIn(
-    hole({ plantedAt: 100, fruit: "apple" })), false);
-  assert.strictEqual(PitRules.canFillIn(
-    hole({ plantedAt: 100, fruit: "coconut", depth: 2 })), false);
-  // Already filled in: the brown patch stays as it is.
-  assert.strictEqual(PitRules.canFillIn(hole({ filledIn: true })), false);
-  assert.strictEqual(PitRules.isPatch(hole({ filledIn: true })), true);
-  assert.strictEqual(PitRules.isPatch(hole({})), false);
-  assert.strictEqual(PitRules.canFillIn(null), false);
-});
-
-test("fill-in option needs the shovel and stamina, warns about seep water", () => {
-  const fresh = PitRules.fillInOption(hole({}), { shovel: true, stamina: 100 });
-  assert.deepStrictEqual(
-    [fresh.enabled, fresh.reason, fresh.losesWater], [true, null, false]);
-  const seep = PitRules.fillInOption(
-    hole({ depth: 3, water: 1.5 }), { shovel: true, stamina: 100 });
-  assert.deepStrictEqual(
-    [seep.enabled, seep.losesWater], [true, true]);
-  // Deeper pits cost more stamina to fill in.
-  assert.ok(seep.stamina > fresh.stamina);
-  assert.strictEqual(PitRules.fillInOption(
-    hole({}), { shovel: false, stamina: 100 }).reason, "shovel");
-  assert.strictEqual(PitRules.fillInOption(
-    hole({}), { shovel: true, stamina: fresh.stamina - 1 }).reason, "stamina");
-  assert.strictEqual(PitRules.fillInOption(
-    hole({ plantedAt: 5, fruit: "berry" }),
-    { shovel: true, stamina: 100 }).reason, "planted");
-});
-
-test("filling in leaves a permanent patch entry, water and fruit untouched", () => {
-  const seep = hole({ depth: 2, water: 2, waterAt: 300 });
-  const planted = hole({ x: 40, plantedAt: 100, fruit: "apple" });
-  const holes = [seep, planted];
-  const carried = inv({ apple: 2 });
-  const result = PitRules.fillIn(holes, seep, { shovel: true, stamina: 100 });
-  assert.deepStrictEqual(
-    [result.ok, result.losesWater], [true, true]);
-  // The entry stays in the list as a patch: no pit, no water.
-  assert.strictEqual(holes.length, 2);
-  assert.strictEqual(PitRules.isPatch(seep), true);
-  assert.deepStrictEqual(
-    [seep.plantedAt, seep.fruit, seep.water], [null, null, null]);
-  // Nothing else changed: planted pit and inventory are intact.
-  assert.deepStrictEqual(
-    [planted.plantedAt, planted.fruit], [100, "apple"]);
-  assert.deepStrictEqual(carried, { apple: 2, berry: 0, coconut: 0 });
-  // A second fill-in, or one without a shovel, changes nothing.
-  assert.strictEqual(PitRules.fillIn(
-    holes, seep, { shovel: true, stamina: 100 }).ok, false);
-  const dry = hole({ x: -5, depth: 3 });
-  holes.push(dry);
-  assert.strictEqual(PitRules.fillIn(
-    holes, dry, { shovel: false, stamina: 100 }).reason, "shovel");
-  assert.strictEqual(PitRules.isPatch(dry), false);
-  assert.strictEqual(PitRules.fillIn(
-    holes, planted, { shovel: true, stamina: 100 }).reason, "planted");
-  assert.strictEqual(planted.fruit, "apple");
-});
-
-test("the brown patch persists through the save, several at once", () => {
-  const holes = [
-    hole({ x: 1, z: 2, filledIn: true, depth: 2 }),
-    hole({ x: 30, z: -8, filledIn: true }),
-    hole({ x: 60, z: 60, depth: 3, water: 1, waterAt: 90 })
+test("a hole keeps its line in the save game", () => {
+  const { world, read } = ground();
+  const lines = [
+    [12.5, -40, null, 0, null, 3, 1.5, 100, null],         // water
+    [1, 2, 90, 0, "coconut", 2, null, 0, null],            // planted
+    [30, -8, null, 0, null, 2, null, 0, 1],                // a patch
+    [60, 60, null, 0, null, 3, null, 0, null],             // dry: it has to stay dry
+    [80, 60, null, 0, null, 1, null, 0, null, 0.5]         // knows the side of its heap
   ];
-  const restored = holes.map((h) =>
-    PitRules.migrateHole(PitRules.serializeHole(h)));
-  assert.deepStrictEqual(restored, holes);
-  assert.deepStrictEqual(
-    restored.map((h) => PitRules.isPatch(h)), [true, true, false]);
-  // A patch flag on a planted pit or with stray water is not trusted.
-  const stray = PitRules.migrateHole([1, 2, null, 0, "apple", 2, 3, 50, 1]);
-  assert.deepStrictEqual(
-    [PitRules.isPatch(stray), stray.fruit, stray.water], [true, null, null]);
-  const plantedPatch = PitRules.migrateHole([1, 2, 100, 0, "apple", 1, null, 0, 1]);
-  assert.deepStrictEqual(
-    [PitRules.isPatch(plantedPatch), plantedPatch.fruit], [false, "apple"]);
-  // Older saves without the flag have no patches.
-  assert.strictEqual(
-    PitRules.migrateHole([1, 2, null, 0, null, 1, null, 0]).filledIn, false);
+  lines.forEach(read);
+  assert.deepEqual(JSON.parse(JSON.stringify(world.save())).holes, lines);
 });
 
-test("digging again at a patch replaces it, other holes stay", () => {
-  const patch = hole({ x: 10, z: 20, filledIn: true });
-  const farPatch = hole({ x: 80, z: 80, filledIn: true });
-  const planted = hole({ x: 11, z: 21, plantedAt: 5, fruit: "berry" });
-  const open = hole({ x: 9, z: 19, depth: 2 });
-  const holes = [patch, farPatch, planted, open];
-  assert.strictEqual(PitRules.patchNear(holes, 10.4, 20.2, 1.6), patch);
-  assert.strictEqual(PitRules.clearPatch(holes, 10.4, 20.2, 1.6), patch);
-  assert.deepStrictEqual(holes, [farPatch, planted, open]);
-  // Nothing to replace away from a patch; open and planted holes
-  // near the spot are never cleared.
-  assert.strictEqual(PitRules.clearPatch(holes, 10, 20, 1.6), null);
-  assert.deepStrictEqual(holes, [farPatch, planted, open]);
+test("nothing in a line of the save game is trusted", () => {
+  const { read } = ground();
+  const wild = read([1, 2, null, 0, "stone", 99, 50, -3]);
+  assert.deepEqual([wild.get(Growth).fruit, wild.get(Hollow).depth, wild.get(Seep).sips()], [null, 3, 3]);
+  const stray = read([20, 2, null, 0, "apple", 2, 3, 50, 1]);
+  assert.deepEqual([stray.get(Hollow).filled, stray.get(Growth).fruit, stray.get(Seep).sips()], [true, null, null]);
+  const both = read([40, 2, 100, 0, "apple", 1, null, 0, 1]);
+  assert.deepEqual([both.get(Hollow).filled, both.get(Growth).fruit], [false, "apple"]);
+});
+
+test("filling in needs an open hole, the shovel and stamina; deeper costs more", () => {
+  const { read } = ground();
+  const fresh = read([0, 0, null, 0]).get(Hollow), deep = read([10, 0, null, 0, null, 3, 1.5, 100]).get(Hollow);
+  assert.deepEqual([fresh.filling(spade).enabled, fresh.filling(spade).reason], [true, null]);
+  assert.ok(deep.filling(spade).enabled && deep.filling(spade).stamina > fresh.filling(spade).stamina);
+  assert.equal(fresh.filling({ shovel: false, stamina: 100 }).reason, "shovel");
+  assert.equal(fresh.filling({ shovel: true, stamina: fresh.filling(spade).stamina - 1 }).reason, "stamina");
+  // What is planted is safe, and a patch stays as it is.
+  const planted = read([20, 0, 5, 0, "berry"]), patch = read([30, 0, null, 0, null, 1, null, 0, 1]);
+  for (const e of [planted, patch]) {
+    assert.equal(e.get(Hollow).filling(spade).reason, "planted");
+    assert.equal(e.get(Hollow).fillIn(), false);
+  }
+  assert.equal(planted.get(Growth).fruit, "berry");
+});
+
+test("filling in leaves a patch without water, for good", () => {
+  const { world, clock, read } = ground();
+  const e = read([0, 0, null, 0, null, 2, 2, 100]), other = read([40, 0, 100, 0, "apple"]);
+  assert.equal(e.get(Hollow).fillIn(), true);
+  clock.now = 500;
+  assert.deepEqual([e.get(Hollow).filled, e.get(Seep).sips(), e.get(Growth).fruit], [true, null, null]);
+  assert.equal(world.with(Hollow).length, 2);
+  assert.equal(other.get(Growth).fruit, "apple");
+  assert.equal(world.save().holes[0][8], 1);
+});
+
+test("digging deeper stops at the last stage, and water that is struck stays", () => {
+  const { read } = ground();
+  const e = read([0, 0, null, 0]);
+  e.get(Hollow).deepen();
+  e.get(Seep).strike();
+  for (let i = 0; i < 4; i++) e.get(Hollow).deepen();
+  assert.deepEqual([e.get(Hollow).depth, e.get(Seep).sips()], [3, 2]);
+});
+
+test("planting covers the hole; it grows from a shoot to a plant that bears again and again", () => {
+  const { clock, read } = ground();
+  const e = read([0, 0, null, 0]), growth = e.get(Growth);
+  assert.deepEqual([growth.stage, growth.age, growth.ripe], [null, -1, false]);
+  growth.plant("berry");
+  assert.deepEqual([e.get(Hollow).open, growth.stage, growth.ripe], [false, "shoot", false]);
+  clock.now += growth.info.sproutDays * 24 + 1;
+  e.emit("later");
+  assert.deepEqual([growth.stage, growth.ripe], ["plant", false]);
+  clock.now += growth.info.matureDays * 24;
+  e.emit("later");
+  assert.deepEqual([growth.ripe, growth.scale, !!growth.collider], [true, 1, true]);
+  growth.harvested();
+  assert.equal(growth.ripe, false);
+  clock.now += growth.info.regrowHours;
+  assert.equal(growth.ripe, true);
+});
+
+test("digging finds the patch it replaces, never an open or planted hole", () => {
+  const { world, read } = ground();
+  const patch = read([10, 20, null, 0, null, 1, null, 0, 1]);
+  read([80, 80, null, 0, null, 1, null, 0, 1]);
+  read([11, 21, 5, 0, "berry"]);
+  read([9, 19, null, 0, null, 2]);
+  assert.equal(Hollow.patchNear(world, 10.4, 20.2, 1.6), patch);
+  world.remove(patch);
+  assert.equal(Hollow.patchNear(world, 10, 20, 1.6), null);
+  assert.equal(world.with(Hollow).length, 3);
 });
 
 test("digging is blocked by stumps, trunks, buildings and rocks, not by a brown patch", () => {
@@ -288,29 +273,10 @@ test("digging is blocked by stumps, trunks, buildings and rocks, not by a brown 
   assert.equal(PitRules.digBlock(spot, []), null);
 });
 
-test("save cleanup converts an overlapping open pit to the brown patch", () => {
+test("save cleanup turns an overlapping open pit into the brown patch", () => {
   const app = require("./app-source.js").appSource;
   assert.match(app, /function cleanupOverlappingPits\(\)/);
   assert.match(app, /cleanupOverlappingPits\(\);/);
-  assert.match(app, /hole\.plantedAt != null \|\| IA\.PitRules\.isPatch\(hole\)/);
+  assert.match(app, /if \(!hole\.get\(Hollow\)\.open\) return;/);
   assert.match(app, /Hier ist ein Baumstumpf im Weg\./);
-  // A converted patch is a normal filled-in patch: refill rules and
-  // re-digging treat it like any other, and it round-trips the save.
-  const hole = { x: 0, z: 0, plantedAt: null, fruit: null, depth: 1,
-    water: 2, waterAt: 5, filledIn: true, lastHarvest: 0 };
-  assert.equal(PitRules.isPatch(hole), true);
-  assert.equal(PitRules.canFillIn(hole), false);
-  const restored = PitRules.migrateHole(PitRules.serializeHole(hole));
-  assert.equal(restored.filledIn, true);
-  assert.equal(restored.water, null);
-});
-
-test("a pit remembers to which side the soil was thrown", () => {
-  const hole = PitRules.migrateHole([1, 2, null, 0, null, 1, null, 0, null, 0.5]);
-  assert.strictEqual(hole.side, 0.5);
-  assert.strictEqual(PitRules.migrateHole(PitRules.serializeHole(hole)).side, 0.5);
-  /* Older saves know nothing about it. */
-  const old = PitRules.migrateHole([1, 2, null, 0]);
-  assert.ok(!("side" in old));
-  assert.strictEqual(PitRules.serializeHole(old).length, 9);
 });

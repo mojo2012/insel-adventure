@@ -120,7 +120,7 @@ test("shaking, falling apples and crown harvest are wired into the game", () => 
   // tree type, so shaking and crown harvest apply to it alone.
   assert.ok(app.includes('kind === "apple" ? count'));
   assert.ok(app.includes('registerTree(kind === "apple" ? "apple" : "fruit"'));
-  assert.ok(app.includes("hangPlantedApples("));
+  assert.ok(require("node:fs").readFileSync(require("node:path").join(__dirname, "../assets/js/planted-models.js"), "utf8").includes("hangPlantedApples("));
   // Ground interact shakes, fallen apples bounce, roll and are picked up.
   assert.ok(app.includes("function shakeAppleTree("));
   assert.ok(app.includes("spawnFallenApple("));
