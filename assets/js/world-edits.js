@@ -106,7 +106,8 @@
   function takeGear(data, tree) {
     (data.treeGear || []).forEach(function (e) {
       if (e[0] !== tree || e.length < 4) return;
-      var item = e[1] === 0 ? "ladder" : "rope";
+      var Kind = InselAdventure.TreeGear.numbered(e[1]), item = Kind && Kind.id;
+      if (!item) return;
       data.inv[item] = (data.inv[item] || 0) + 1;
       e.length = 3;
     });

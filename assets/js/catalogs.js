@@ -32,6 +32,8 @@
     require("./entities/forge.js");
     require("./entities/smokehouse.js");
     require("./entities/salt-pan.js");
+    require("./entities/ladder.js");
+    require("./entities/rope.js");
     require("./pieces/foundation.js");
     require("./pieces/wall.js");
     require("./pieces/window.js");
@@ -92,6 +94,9 @@
       worded(Pieces, Kind, "pieces", texts.pieces[Kind.id]);
       pieces[Kind.id] = Object.freeze(Object.assign({}, Pieces.settings(Kind.id, InselAdventure.PieceAbilities.PartPlan), texts.pieces[Kind.id]));
     });
+    /* What the player reads about ladders and ropes that are put up. */
+    var Gears = InselAdventure.Gears;
+    Gears.all().forEach(function (/** @type {any} */ Kind) { worded(Gears, Kind, "gear", texts.gear[Kind.id]); });
     return Object.freeze({
       items: items,
       eatOrder: Object.freeze(data.eatOrder),
@@ -105,6 +110,7 @@
       buildOrder: pick(buildings, function (building) { return !building.old; }),
       workshops: Object.freeze(workshops),
       pieces: Object.freeze(pieces),
+      gear: Object.freeze(texts.gear),
       /* Words about being at a fire or workshop, and those every recipe may use. */
       places: Object.freeze(texts.places),
       work: Object.freeze(texts.work),

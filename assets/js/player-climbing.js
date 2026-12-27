@@ -82,7 +82,7 @@
         autoSpot = climbSpot(Math.atan2(mx, mz));
       }
       var spot = autoSpot;
-      if (!spot || spot.down || spot.surface.ladder || spot.tree) { autoDwell = 0; return false; }
+      if (!spot || spot.down || spot.surface.gearOnly || spot.tree) { autoDwell = 0; return false; }
       var at = spot.surface.at(), into = -(mx * at.nx + mz * at.nz);
       var rise = spot.surface.wallRise ? spot.surface.wallRise() : 0;
       if (into < InselAdventure.Climbing.ClimbRules.autoPush || rise < InselAdventure.Climbing.ClimbRules.autoRise) {
@@ -91,7 +91,7 @@
       autoDwell += dt;
       if (!InselAdventure.Climbing.ClimbRules.wantsAutoClimb({
         push: into, dwell: autoDwell, rise: rise, down: spot.down,
-        ladder: !!spot.surface.ladder, grounded: S.grounded, swimming: S.swimming,
+        gear: !!spot.surface.gearOnly, grounded: S.grounded, swimming: S.swimming,
         resting: S.resting, busy: busy, stamina: S.stamina, cooldown: autoCooldown
       })) {
         if (autoDwell >= InselAdventure.Climbing.ClimbRules.autoDwell && S.stamina < 12 && !(autoCooldown > 0)) {
@@ -114,6 +114,7 @@
     /* ================= Ladders and ropes on trees =================
        What is put up lives in tree-gear.js, by tree. Taking a ladder down or
        losing the tree gives the thing back. */
+    var Gears = InselAdventure.Gears, { Aid, Leans, Hangs } = InselAdventure.GearAbilities, WORDS = InselAdventure.Catalogs.gear;
     var gearModels = InselAdventure.TreeGear.models(THREE, models), gearGroups = {}, gearMine = {};
     var gearBook = new InselAdventure.TreeGear.GearBook(function (id, entry) {
       if (gearGroups[id]) {
@@ -121,7 +122,7 @@
         gearModels.dispose(gearGroups[id]);
         delete gearGroups[id];
       }
-      if (entry.at) scene.add(gearGroups[id] = gearModels[entry.kind](entry.at));
+      if (entry.at) scene.add(gearGroups[id] = gearModels.draw(entry));
     });
     function gearKey(tree) { return tree.gearKey || (tree.planted ? appleKeyOf(tree) : felledKey(tree)); }
     /** Is the tree of this key no longer standing? */
@@ -139,71 +140,92 @@
         /* Among several players only the owner gets it back. */
         if (game.session.mp.role && !gearMine[id]) return;
         gainGear(e.kind);
-        toast(e.kind === "ladder" ? phrase("playerClimbing.treeGoneHaveLadder") : phrase("playerClimbing.treeGoneHaveRope"));
+        toast(e.get(Aid).says("gone"));
       });
     }
+    /** Kinds of gear that can do this. @param {any} Skill @returns {string[]} */
+    function kindsWith(Skill) { return Gears.all().map(function (/** @type {any} */ Kind) { return Kind.id; }).filter(function (/** @type {string} */ kind) { return Gears.ability(kind, Skill); }); }
+    /** Those the player has with them that lean on something. */
+    function carried() { return kindsWith(Leans).filter(function (kind) { return S.inv[kind] > 0; }); }
     function gainGear(kind) { S.inv[kind] = (S.inv[kind] || 0) + 1; bumpChip(kind); refreshHUD(); }
     function putGear(tree, kind, at, text) {
       S.inv[kind]--;
       gearMine[kind + ":" + gearKey(tree)] = true;
-      gearBook.set(gearKey(tree), kind, at, absHours());
-      noiseBurst(0.12, kind === "rope" ? 2400 : 520, 0.2);
+      var put = gearBook.set(gearKey(tree), kind, at, absHours());
+      noiseBurst(0.12, Gears.settings(kind, Aid).pitch, 0.2);
       toast(text);
       refreshHUD(); saveGame("action");
+      return put;
     }
-    function takeGear(tree, kind, text) {
+    function takeGear(tree, kind) {
       if (!gearBook.get(gearKey(tree), kind)) return;
       gearBook.set(gearKey(tree), kind, null, absHours());
       gainGear(kind);
       noiseBurst(0.10, 700, 0.16);
-      toast(text);
+      toast(WORDS[kind].taken);
       saveGame("action");
     }
-    /** Where the ladder would stand on the player's side of the trunk, or null. */
-    function ladderPlace(tree, trunk) {
-      var foot = trunk.axis(0), rope = gearBook.get(gearKey(tree), "rope");
+    /** Where this kind would stand on the player's side of the trunk, or null. @param {string} kind @param {any} tree @param {any} trunk */
+    function treePlace(kind, tree, trunk) {
+      var foot = trunk.axis(0), there = gearBook.on(gearKey(tree));
       /* Preferably below the rope, else on the side of the player. */
-      var a = rope ? rope.a : Math.atan2(S.pz - foot.z, S.px - foot.x), turns = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
+      var a = there ? /** @type {any} */ (there[0]).at.a : Math.atan2(S.pz - foot.z, S.px - foot.x), turns = [0, 0.5, -0.5, 1, -1, 1.6, -1.6];
       /* On a slope the foot may only find hold a little to the side. */
       for (var i = 0; i < turns.length; i++) {
-        var at = InselAdventure.TreeGear.ladderAt(trunk, a + turns[i], groundH);
+        var at = Gears.ability(kind, Leans).atTree(trunk, a + /** @type {number} */ (turns[i]), groundH);
         if (at && waterDepthAt(at.x, at.z) < 0.5) return at;
       }
       return null;
     }
-    function leanLadder(tree, trunk) {
-      var at = S.inv.ladder > 0 && !gearBook.get(gearKey(tree), "ladder") && ladderPlace(tree, trunk);
-      if (at) putGear(tree, "ladder", at, phrase("playerClimbing.ladderLeaningAgainstTree"));
+    /** What leans on the tree already. @param {any} tree @returns {any[]} */
+    function leaningOn(tree) { return (gearBook.on(gearKey(tree)) || []).filter(function (gear) { return gear.has(Leans); }); }
+    /** @param {string} kind @param {any} tree @param {any} trunk */
+    function leanOnTree(kind, tree, trunk) {
+      var at = S.inv[kind] > 0 && !leaningOn(tree).length && treePlace(kind, tree, trunk);
+      if (at) putGear(tree, kind, at, WORDS[kind].put);
+    }
+    /** Leans it on the tree or rock in front of the player; false when there is none. @param {string} kind */
+    function leanHere(kind) {
+      var tree = S.nearTree, spot = tree && treeClimbSpot(tree);
+      if (spot && !spot.surface.gear && treePlace(kind, tree, spot.surface.trunk)) { leanOnTree(kind, tree, spot.surface.trunk); return true; }
+      var wall = tree ? null : climbSpot();
+      return !!wall && !wall.down && !wall.surface.gearOnly && leanOnRock(kind, wall);
     }
     /** From the ground: put up or take down a ladder. spot: from treeClimbSpot. */
     function gearChoices(tree, spot) {
-      if (gearBook.get(gearKey(tree), "ladder")) return [{ icon: ICONS.ladder, title: phrase("playerClimbing.takeLadderDown"), desc: phrase("playerClimbing.takeBack"), enabled: true,
-        run: function () { takeGear(tree, "ladder", phrase("playerClimbing.ladderTakenDown")); } }];
-      if (!spot || !(S.inv.ladder > 0)) return [];
-      var fits = !!ladderPlace(tree, spot.surface.trunk);
-      return [{ icon: ICONS.ladder, title: phrase("playerClimbing.leanLadder"), enabled: fits,
-        desc: fits ? phrase("playerClimbing.againstTrunkSideClimb") : phrase("playerClimbing.ladderFindsNoHold"),
-        run: function () { leanLadder(tree, spot.surface.trunk); } }];
+      var there = leaningOn(tree);
+      if (there.length) return there.map(function (gear) {
+        return { icon: ICONS[gear.kind], title: WORDS[gear.kind].take, desc: WORDS[gear.kind].takeDesc, enabled: true, run: function () { takeGear(tree, gear.kind); } };
+      });
+      return !spot ? [] : carried().map(function (kind) {
+        var fits = !!treePlace(kind, tree, spot.surface.trunk);
+        return { icon: ICONS[kind], title: WORDS[kind].lean, enabled: fits, desc: fits ? WORDS[kind].fits : WORDS[kind].noHold, run: function () { leanOnTree(kind, tree, spot.surface.trunk); } };
+      });
     }
     /** Up in the crown: tie a rope or untie it. */
-    function ropeChoice() {
+    function crownChoices() {
       var tree = climb.tree, surface = climb.surface, key = gearKey(tree), up = surface.atCrown;
-      if (gearBook.get(key, "rope")) return { icon: ICONS.rope, title: phrase("playerClimbing.untieRope"), enabled: up,
-        desc: up ? phrase("playerClimbing.takeRopeBackClimb") : phrase("playerClimbing.onlyUpCrownKnot"),
-        run: function () { takeGear(tree, "rope", phrase("playerClimbing.ropeUntied")); surface.gear = gearBook.on(key); } };
-      return { icon: ICONS.rope, title: phrase("playerClimbing.tieRope"), enabled: up && S.inv.rope > 0,
-        desc: !(S.inv.rope > 0) ? phrase("playerClimbing.needRope4Grass")
-          : up ? phrase("playerClimbing.thenHangsDownGround") : phrase("playerClimbing.onlyUpCrown"),
-        run: function () {
-          var ladder = gearBook.get(key, "ladder");
-          putGear(tree, "rope", InselAdventure.TreeGear.ropeAt(surface.trunk, ladder ? ladder.a : surface.a, surface.top + 1.35, groundH), phrase("playerClimbing.ropeHangsDownGround"));
-          surface.gear = gearBook.on(key);
-        } };
+      return kindsWith(Hangs).map(function (kind) {
+        var words = WORDS[kind], has = S.inv[kind] > 0;
+        if (gearBook.get(key, kind)) return { icon: ICONS[kind], title: words.untie, enabled: up, desc: up ? words.untieDesc : words.onlyKnot,
+          run: function () { takeGear(tree, kind); surface.gear = gearBook.on(key); } };
+        return { icon: ICONS[kind], title: words.tie, enabled: up && has, desc: !has ? words.need : up ? words.tieDesc : words.onlyCrown,
+          run: function () {
+            var there = gearBook.on(key);
+            putGear(tree, kind, Gears.ability(kind, Hangs).inCrown(surface.trunk, there ? /** @type {any} */ (there[0]).at.a : surface.a, surface.top + 1.35, groundH), words.put);
+            surface.gear = gearBook.on(key);
+          } };
+      });
     }
     /** How climbing this tree is called, by what helps. */
     function climbTitle(tree) {
       var gear = gearBook.on(gearKey(tree));
-      return !gear ? phrase("playerClimbing.climbUp") : gear.ladder ? phrase("playerClimbing.climbLadder") : phrase("playerClimbing.climbRope");
+      return gear ? /** @type {any} */ (gear[0]).get(Aid).says("climb") : phrase("playerClimbing.climbUp");
+    }
+    /** What sliding down the trunk is like, by what hangs there. */
+    function slideText() {
+      var rope = (climb.surface.gear || []).find(function (/** @type {any} */ gear) { return gear.has(Hangs); });
+      return rope ? rope.get(Hangs).says("slideDesc") : phrase("playerClimbing.slideDownTrunkPurpose");
     }
     /* ---------- Ladders on rock faces ---------- */
     function rockLadders() { return gearBook.pieces().filter(function (e) { return e.tree[0] === "w"; }); }
@@ -215,10 +237,10 @@
       for (var d = 0; d < 1.6 && groundH(at.tx - c * d, at.tz - s * d) < at.ty - 0.08; d += 0.1);
       return new InselAdventure.Climbing.SlopeSurface(slopeWorld, at.tx - c * d, at.tz - s * d);
     }
-    /** Where a ladder would stand on this wall, or null; way: the LadderWay it goes on top of. */
-    function rockLadderPlace(wall, way) {
+    /** Where this kind would stand on a wall, or null; way: the LadderWay it goes on top of. @param {string} kind @param {any} wall @param {any} way */
+    function rockPlace(kind, wall, way) {
       if (S.swimming || !wall) return null;
-      var at = InselAdventure.TreeGear.ladderOnRock(wall, groundH, way ? way.last : null);
+      var at = Gears.ability(kind, Leans).atRock(wall, groundH, way ? way.last : null);
       if (!at || waterDepthAt(at.x, at.z) > 0.5 && !way) return null;
       if (!wall.drops && !way) {
         /* The great cliff stands before the terrain; the ladder leans on the cliff. */
@@ -228,58 +250,64 @@
       }
       return at;
     }
-    function putRockLadder(at, text) {
+    /** @param {string} kind @param {any} at @param {string} text */
+    function putOnRock(kind, at, text) {
       var key = "w" + [at.x, at.y, at.z].map(function (n) { return n.toFixed(2); }).join();
-      putGear({ gearKey: key }, "ladder", at, text);
+      return putGear({ gearKey: key }, kind, at, text);
     }
-    function leanOnRock(wall) {
-      var at = S.inv.ladder > 0 && rockLadderPlace("leans" in wall ? wall.leans : wall.surface, null);
+    /** @param {string} kind @param {any} wall from climbSpot */
+    function leanOnRock(kind, wall) {
+      var at = S.inv[kind] > 0 && rockPlace(kind, "leans" in wall ? wall.leans : wall.surface, null);
       if (!at) return false;
-      putRockLadder(at, phrase("playerClimbing.ladderLeaningAgainstRock"));
+      putOnRock(kind, at, WORDS[kind].putRock);
       return true;
     }
-    /** Take down all ladders of a way, from the top. */
-    function takeRockLadders(way) {
-      way.entries.forEach(function (e) { gearBook.set(e.tree, "ladder", null, absHours()); });
-      S.inv.ladder = (S.inv.ladder || 0) + way.entries.length - 1;
-      gainGear("ladder");
+    /** Take down all ladders of a way, from the top. @param {any} way LadderWay */
+    function takeWay(way) {
+      way.gear.forEach(function (/** @type {any} */ gear) {
+        gearBook.set(gear.tree, gear.kind, null, absHours());
+        gainGear(gear.kind);
+      });
       noiseBurst(0.10, 700, 0.16);
-      toast(way.entries.length > 1 ? phrase("playerClimbing.countLaddersTakenDown", { count: way.entries.length }) : phrase("playerClimbing.ladderTakenDown"));
+      var words = way.upper.get(Leans), count = way.gear.length;
+      toast(count > 1 ? words.says("takenMany", { count: count }) : words.says("taken"));
       saveGame("action");
     }
-    /** At the foot of a rock: what can be done with ladders. */
-    function rockLadderChoices(wall) {
-      if (wall.surface.ladder) return wall.down ? [] : [{ icon: ICONS.ladder, title: phrase("playerClimbing.takeLadderDown"), desc: wall.surface.parts.length > 1 ? phrase("playerClimbing.takeAllCountLadders", { count: wall.surface.parts.length }) : phrase("playerClimbing.takeBack"), enabled: true,
-        run: function () { takeRockLadders(wall.surface); } }];
-      if (wall.down || !(S.inv.ladder > 0)) return [];
-      var fits = !!rockLadderPlace("leans" in wall ? wall.leans : wall.surface, null);
-      return [{ icon: ICONS.ladder, title: phrase("playerClimbing.leanLadder"), enabled: fits,
-        desc: fits ? phrase("playerClimbing.thenGoUpSafely") : phrase("playerClimbing.ladderFindsNoHoldTry"),
-        run: function () { leanOnRock(wall); } }];
+    /** At the foot of a rock: what can be done with ladders. @param {any} wall from climbSpot */
+    function rockChoices(wall) {
+      if (wall.down) return [];
+      if (wall.surface.gearOnly) {
+        var gear = wall.surface.upper, count = wall.surface.gear.length;
+        return [{ icon: ICONS[gear.kind], title: gear.get(Leans).says("take"), desc: count > 1 ? gear.get(Leans).says("takeMany", { count: count }) : gear.get(Leans).says("takeDesc"), enabled: true,
+          run: function () { takeWay(wall.surface); } }];
+      }
+      return carried().map(function (kind) {
+        var fits = !!rockPlace(kind, "leans" in wall ? wall.leans : wall.surface, null);
+        return { icon: ICONS[kind], title: WORDS[kind].lean, enabled: fits, desc: fits ? WORDS[kind].fitsRock : WORDS[kind].noHoldRock, run: function () { leanOnRock(kind, wall); } };
+      });
     }
     /** G while standing on ladders at a rock. */
     function openLadderMenu() {
-      var way = climb.surface, end = way.perched;
+      var way = climb.surface, end = way.perched, kind = carried()[0] || way.upper.kind, words = WORDS[way.upper.kind], next = WORDS[kind];
       climb.slide = false;
       openChoiceMenu({ x: S.px + Math.sin(S.face), z: S.pz + Math.cos(S.face) }, function (wrap) {
-        $("pitTitle").textContent = phrase("playerClimbing.ladder");
-        $("pitSub").textContent = way.leadsUp ? phrase("playerClimbing.reachesUpEdge") : end ? phrase("playerClimbing.ladderEndsButRock") : phrase("playerClimbing.endsBeforeRockDoes");
+        $("pitTitle").textContent = words.title;
+        $("pitSub").textContent = way.leadsUp ? words.toEdge : end ? words.rockGoesOn : words.tooShort;
         if (!way.leadsUp) {
-          var at = end && S.inv.ladder > 0 ? rockLadderPlace(way.wall, way) : null;
-          wrap.appendChild(menuChoiceButton({ icon: ICONS.ladder, title: phrase("playerClimbing.addAnotherLadder"), enabled: !!at,
-            desc: !end ? phrase("playerClimbing.onlyVeryTopLadder") : at ? phrase("playerClimbing.willStandTopOne", { ladder: S.inv.ladder }) : S.inv.ladder > 0 ? phrase("playerClimbing.findsNoHold") : phrase("playerClimbing.needAnotherLadder3"),
+          var at = end && S.inv[kind] > 0 ? rockPlace(kind, way.wall, way) : null;
+          wrap.appendChild(menuChoiceButton({ icon: ICONS[kind], title: next.add, enabled: !!at,
+            desc: !end ? words.onlyTop : at ? InselAdventure.fillText(next.stacks, { count: S.inv[kind] }) : S.inv[kind] > 0 ? next.stackNoHold : next.needOne,
             run: function () {
-              putRockLadder(at, phrase("playerClimbing.nextLadderPlaceKeep"));
-              var key = rockLadders().filter(function (e) { return e.at === at; });
-              climb.surface = new InselAdventure.TreeGear.LadderWay(way.entries.concat(key), wallAtLadder(at));
+              var put = putOnRock(kind, at, next.added);
+              climb.surface = new InselAdventure.TreeGear.LadderWay(way.gear.concat(put), wallAtLadder(at));
               climb.surface.y = way.y;
             } }));
           wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: phrase("playerClimbing.climbUpRock"), enabled: end && S.stamina >= 12,
-            desc: !end ? phrase("playerClimbing.onlyVeryTopLadder") : way.wall.at().safe ? phrase("playerClimbing.vinesWillHold") : phrase("playerClimbing.dangerousBareRockAny"),
+            desc: !end ? words.onlyTop : way.wall.at().safe ? phrase("playerClimbing.vinesWillHold") : phrase("playerClimbing.dangerousBareRockAny"),
             run: function () { startClimb({ surface: way.wall, safe: way.wall.at().safe, down: true }); } }));
         }
-        wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: phrase("playerClimbing.slideDown"), desc: phrase("playerClimbing.downRailsAllWay"), enabled: true, run: function () { climb.slide = true; } }));
-        wrap.appendChild(menuChoiceButton({ icon: "", title: phrase("playerClimbing.cancel"), desc: phrase("playerClimbing.stayLadder"), enabled: true, run: function () {} }));
+        wrap.appendChild(menuChoiceButton({ icon: ICONS.hand, title: phrase("playerClimbing.slideDown"), desc: words.slideDesc, enabled: true, run: function () { climb.slide = true; } }));
+        wrap.appendChild(menuChoiceButton({ icon: "", title: phrase("playerClimbing.cancel"), desc: words.stay, enabled: true, run: function () {} }));
       });
     }
     /** The trunk of a standing tree as something to climb, or null. */
@@ -326,7 +354,7 @@
       };
     }
     function startClimb(spot) {
-      if (S.stamina < (spot.surface.gear || spot.surface.ladder ? 3 : 12)) { toast(phrase("playerClimbing.tooExhaustedRestFirst")); sfx.denied(); return; }
+      if (S.stamina < (spot.surface.gear ? 3 : 12)) { toast(phrase("playerClimbing.tooExhaustedRestFirst")); sfx.denied(); return; }
       game.playerAction = null;
       climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4 };
       /* From farther off it takes a few steps to get there. */
@@ -335,7 +363,7 @@
       if (spot.surface.y != null && !spot.down) spot.surface.y = Math.max(spot.surface.y, spot.surface.floor() + 0.15);
       fallFrom = null;
       /* Say once what this wall feels like; smooth stone warns louder. */
-      if (!spot.tree && !spot.surface.ladder) {
+      if (!spot.tree && !spot.surface.gearOnly) {
         var grip = hold.grip == null ? (hold.safe ? 1 : 0.5) : hold.grip;
         var name = InselAdventure.Climbing.ClimbRules.gripName(grip, hold.safe);
         if (!S.announced["climb_" + name]) {
@@ -406,12 +434,12 @@
     }
     /** Deliberately slide down a trunk; never bound to E on a palm. */
     function descendTree() {
-      if (!climb || !climb.surface.tree && !climb.surface.ladder || climb.pick || climb.done || climb.fall) return;
+      if (!climb || !climb.surface.tree && !climb.surface.gearOnly || climb.pick || climb.done || climb.fall) return;
       climb.slide = true;
     }
     /** G while on a trunk: harvest (palms) or descend, chosen on purpose. */
     function openClimbMenu() {
-      if (climb && climb.surface.ladder && !climb.done) { openLadderMenu(); return; }
+      if (climb && climb.surface.gearOnly && !climb.done) { openLadderMenu(); return; }
       if (!climb || !climb.surface.tree || climb.pick || climb.done || climb.fall) return;
       climb.slide = false;
       var tree = climb.tree, palm = tree && tree.type === "palm";
@@ -459,11 +487,11 @@
             run: function () { harvestPalmNuts(); }
           }));
         }
-        if (tree) wrap.appendChild(menuChoiceButton(ropeChoice()));
+        if (tree) crownChoices().forEach(function (choice) { wrap.appendChild(menuChoiceButton(choice)); });
         wrap.appendChild(menuChoiceButton({
           icon: ICONS.hand,
           title: phrase("playerClimbing.slideDown"),
-          desc: climb.surface.gear && climb.surface.gear.rope ? phrase("playerClimbing.glideDownRopeQuickly") : phrase("playerClimbing.slideDownTrunkPurpose"),
+          desc: slideText(),
           enabled: true,
           run: function () { descendTree(); }
         }));
@@ -542,7 +570,7 @@
         return false;
       }
       if (c.t < c.reach) wish = { x: 0, z: 0 };
-      var kind = rules[at.kind || (at.safe ? "vine" : "rock")], up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
+      var kind = at.rule || rules[at.kind || (at.safe ? "vine" : "rock")], up = clamp(wish.z, -1, 1), side = clamp(wish.x, -1, 1), n = Math.max(1, Math.hypot(up, side));
       var tired = S.stamina <= 0.5, steady = kind.hold === 0;
       /* Bare rock: smooth stretches are slow going, good holds quicker. */
       var grip = at.grip == null ? (at.safe ? 1 : 0.5) : at.grip;
@@ -561,7 +589,7 @@
         if (c.pick.t >= 1) c.pick = null;
       }
       /* Choosing with G holds the climber still; the menu must not slide. */
-      var choosing = choiceMenuOpen() && (c.surface.tree || c.surface.ladder);
+      var choosing = choiceMenuOpen() && (c.surface.tree || c.surface.gearOnly);
       if (choosing) { up = side = 0; c.slide = false; }
       var perched = c.surface.perched && up >= 0 && !c.slide;
       /* At the fruit one can hold on and harvest without sagging away,
@@ -619,8 +647,8 @@
     return {
       get climb() { return climb; }, set climb(value) { climb = value; },
       get fallFrom() { return fallFrom; }, set fallFrom(value) { fallFrom = value; }, climbSpot, autoClimb,
-      get gearMine() { return gearMine; }, set gearMine(value) { gearMine = value; }, gearBook, checkTreeGear, ladderPlace, leanLadder, gearChoices,
-      climbTitle, leanOnRock, rockLadderChoices, treeClimbSpot, plantedClimbSpot, startClimb, startLedge, harvestPalmNuts, harvestTreeApples, descendTree,
+      get gearMine() { return gearMine; }, set gearMine(value) { gearMine = value; }, gearBook, checkTreeGear, leanHere, gearChoices,
+      climbTitle, rockChoices, treeClimbSpot, plantedClimbSpot, startClimb, startLedge, harvestPalmNuts, harvestTreeApples, descendTree,
       openClimbMenu, letGo, climbHurt, stepClimb
     };
   }

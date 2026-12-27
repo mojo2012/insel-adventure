@@ -1269,9 +1269,11 @@ Three.js dependency and can be tested in Node.
   shaking, ripening again
 - `assets/js/tooltips.js` — `Tooltips`: names of the buttons on hover and long
   press
-- `assets/js/tree-gear.js` — `TreeGear`: where a ladder leans and a rope hangs on
-  a trunk, `GearBook` (what is put up on which tree, saved and shared, the
-  latest change wins); puts them together from the pieces in `assets/models/parts`
+- `assets/js/tree-gear.js` — `Gear`, an `Entity` put up to climb by, with the abilities `Leans`
+  (ladder: on trunks and rocks) and `Hangs` (rope: from a crown), and `Gears`, the list of its
+  kinds (`entities/ladder.js`, `entities/rope.js`; texts under `gear.<id>`). `GearBook` holds what
+  is put up on which tree (saved and shared, the latest change wins), `LadderWay` strings ladders on
+  a rock together. Puts them together from the pieces in `assets/models/parts`
 - `assets/js/reeds.js` — `ReedBeds`: which reed clumps were cut and when they
   have grown back
 - `assets/js/tall-grass.js` — `TallGrass`: where tall grass was cut, how far it

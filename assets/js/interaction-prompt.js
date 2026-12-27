@@ -135,9 +135,8 @@
               ? phrase("prompt.pickApplesHangingStill", { hanging })
               : phrase("prompt.noApplesLeftTree"))
             : phrase("prompt.climbCrownPickApples") }
-        : game.climbing.climb.surface.ladder ? { kind: "climbing", label: phrase("prompt.slide"), x: S.px, z: S.pz, markerScale: 1,
-          prompt: game.climbing.climb.done ? "" : game.climbing.climb.surface.perched ? phrase("prompt.ladderEndsAddAnother")
-            : phrase("prompt.upDownLadderSlide") }
+        : game.climbing.climb.surface.gearOnly ? { kind: "climbing", label: phrase("prompt.slide"), x: S.px, z: S.pz, markerScale: 1,
+          prompt: game.climbing.climb.done ? "" : game.climbing.climb.surface.upper.get(Leans).says(game.climbing.climb.surface.perched ? "endPrompt" : "ridePrompt") }
         : game.climbing.climb.surface.tree ? { kind: "climbing", label: phrase("prompt.slide"), x: S.px, z: S.pz, markerScale: 1,
           prompt: game.climbing.climb.done ? "" : (game.climbing.climb.surface.perched ? phrase("prompt.canCatchBreathCrown") : phrase("prompt.climbAroundTrunkSlide")) }
         : { kind: "climbing", label: phrase("prompt.letGo"), x: S.px, z: S.pz, markerScale: 1,
@@ -145,6 +144,7 @@
       } else return undefined;
       return act;
     }
+    var { Leans } = InselAdventure.GearAbilities;
     /** Finds, doors, ladders and storage right in front. */
     function doorPrompt(here) {
       var { wall, find, door } = here;
@@ -165,9 +165,9 @@
         /* With the hammer the piece looked at comes first, a door only when meant. */
         act = { kind: "door", door: door, label: door.piece.get(InselAdventure.PieceAbilities.Swings).open ? phrase("prompt.closeDoor") : phrase("prompt.openDoor"),
           prompt: door.piece.get(InselAdventure.PieceAbilities.Swings).open ? phrase("prompt.closeDoor2") : phrase("prompt.openDoor2"), x: S.px, z: S.pz, markerScale: 1 };
-      } else if (wall && wall.surface.ladder) {
+      } else if (wall && wall.surface.gearOnly) {
         act = { kind: "climb", spot: wall, label: wall.down ? phrase("prompt.climbDown") : phrase("prompt.climbUp"), x: S.px, z: S.pz, markerScale: 1,
-          prompt: wall.down ? phrase("prompt.climbDownLadder") : phrase("prompt.climbUpLadder") };
+          prompt: wall.surface.upper.get(Leans).says(wall.down ? "downPrompt" : "upPrompt") };
       } else if (wall && wall.safe) {
         act = { kind: "climb", spot: wall, label: wall.down ? phrase("prompt.climbDown2") : phrase("prompt.climb"), x: S.px, z: S.pz, markerScale: 1,
           prompt: wall.down ? phrase("prompt.climbDownVines") : phrase("prompt.pushAgainstWallPress") };
@@ -608,7 +608,7 @@
       S.nearAction = act;
       updateActionSector(act, windfall);
       var climbChoice = !!(act && act.kind === "climbing" && game.climbing.climb &&
-        (game.climbing.climb.surface.tree || game.climbing.climb.surface.ladder) && !game.climbing.climb.done && !game.climbing.climb.pick);
+        (game.climbing.climb.surface.tree || game.climbing.climb.surface.gearOnly) && !game.climbing.climb.done && !game.climbing.climb.pick);
       var more = climbChoice || act && ["choose", "pitMenu", "climbing"].indexOf(act.kind) < 0 && (S.nearTree || S.nearNode || isPlantedAppleHole(S.nearHole) || wall || S.nearReed || act.kind === "sleep" || act.kind === "bake" || act.kind === "mine" || act.kind === "cutGrass" || act.kind === "fishTrap" || act.kind === "workshop" && act.workshop.settings.also.length || act.kind === "placeFishTrap" || act.kind === "door" && parts.aimed) && actionsHere().length > 1;
       $("btnMore").style.display = more ? "" : "none";
       /* Descending gets its own touch button; jump/rest make room for it. */

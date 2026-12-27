@@ -167,7 +167,7 @@ test("the smoother the wall, the slower, harder and more slippery the climb", ()
 });
 
 test("pushing at a continuous wall starts the climb, a ledge never does", () => {
-  const pushing = { push: 1, dwell: 0.3, rise: 9, down: false, ladder: false,
+  const pushing = { push: 1, dwell: 0.3, rise: 9, down: false, gear: false,
     grounded: true, swimming: false, resting: false, busy: false, stamina: 80, cooldown: 0 };
   assert.equal(ClimbRules.wantsAutoClimb(pushing), true);
   /* A ledge one pulls oneself onto by jumping: too little wall above. */
@@ -178,7 +178,7 @@ test("pushing at a continuous wall starts the climb, a ledge never does", () => 
   /* A brush past the wall is not a decision to climb it. */
   assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, dwell: 0.05 }), false);
   assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, down: true }), false, "not down from the top");
-  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, ladder: true }), false, "ladders stay a choice");
+  assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, gear: true }), false, "ladders stay a choice");
   assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, swimming: true }), false);
   assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, grounded: false }), false, "jumping keeps the ledge grab");
   assert.equal(ClimbRules.wantsAutoClimb({ ...pushing, busy: true }), false, "work and aiming are not interrupted");

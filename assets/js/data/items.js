@@ -92,7 +92,7 @@
     panFrog: { category: "food", hidden: true, food: { hunger: 32, thirst: 0, health: 9 } },
     islandPan: { category: "food", hidden: true, food: { hunger: 80, thirst: 0, health: 20 } },
     rope: { category: "materials", craft: "supplies" },
-    ladder: { category: "tools", use: "leanLadder", craft: "supplies" }
+    ladder: { category: "tools", use: "lean", craft: "supplies" }
   };
 
   /* What is eaten first when no food is chosen. */

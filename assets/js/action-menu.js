@@ -155,10 +155,10 @@
       if (trap) list = list.concat(trap.actions());
       else if (layable) list.push({ icon: ICONS[layable.id], title: layable.words.lay, desc: layable.words.layHint, enabled: true, run: function () { CatchesFish.lay(game.entities, layable.id); } });
       var wall = game.climbing.climbSpot();
-      if (wall && wall.surface.ladder) list.push({ icon: ICONS.ladder, title: wall.down ? phrase("actionMenu.climbDownLadder") : phrase("actionMenu.climbUpLadder"), desc: phrase("actionMenu.safeAlmostEffortless"), enabled: S.stamina >= 3, run: function () { game.climbing.startClimb(wall); } });
+      if (wall && wall.surface.gearOnly) list.push({ icon: ICONS[wall.surface.upper.kind], title: wall.surface.upper.get(InselAdventure.GearAbilities.Leans).says(wall.down ? "down" : "up"), desc: phrase("actionMenu.safeAlmostEffortless"), enabled: S.stamina >= 3, run: function () { game.climbing.startClimb(wall); } });
       else if (wall) list.push({ icon: ICONS.hand, title: wall.safe ? phrase("actionMenu.climbVines") : phrase("actionMenu.climbRockFace"), desc: wall.safe ? phrase("actionMenu.vinesHoldWellAlso") : phrase("actionMenu.gripSmootherSlowerClimb", { grip: InselAdventure.Climbing.ClimbRules.gripName(wall.surface.at().grip, false) }),
         enabled: S.stamina >= 12, run: function () { game.climbing.startClimb(wall); } });
-      if (wall) list.push.apply(list, game.climbing.rockLadderChoices(wall));
+      if (wall) list.push.apply(list, game.climbing.rockChoices(wall));
       if (S.tools.hammer || S.tools.pickaxe) {
         var breaker = S.tools.pickaxe ? "pickaxe" : "hammer", faceHere = (function () {
           var keep = S.tools.equipped;

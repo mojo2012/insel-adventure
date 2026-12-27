@@ -272,10 +272,10 @@ test("trunks, limbs and reeds are much simpler far away, and as high", async () 
 });
 
 test("a ladder and a rope reach from the ground to where they are tied", async () => {
-  const { TreeGear } = (require("../assets/js/tree-gear.js"), globalThis.InselAdventure), gear = TreeGear.models(THREE, await store());
+  const { TreeGear } = /** @type {any} */ (require("../assets/js/catalogs.js"), globalThis.InselAdventure), gear = TreeGear.models(THREE, await store());
   const at = { a: 0.6, x: 1, y: 2, z: 3, tx: 0.5, ty: 7, tz: 2.7 };
   for (const kind of ["ladder", "rope"]) {
-    const made = gear[kind](at), box = new THREE.Box3().setFromObject(made);
+    const made = gear.draw(new TreeGear.GearBook().set("r1", kind, at, 1)), box = new THREE.Box3().setFromObject(made);
     assert.ok(made.children.length <= 3, kind + " takes few draw calls");
     assert.ok(Math.abs(box.min.y - at.y) < 0.2 && box.max.y > at.ty && box.max.y < at.ty + 0.5, kind + " " + box.min.y + " " + box.max.y);
     gear.dispose(made);

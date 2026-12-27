@@ -255,19 +255,14 @@
       layOut: function (/** @type {string} */ type) { InselAdventure.Abilities.Portable.layOut(game.entities, type); },
       lightTorch: function () { game.finds.toggleTorch(); },
       layFishTrap: function (/** @type {string} */ type) { var CatchesFish = InselAdventure.Abilities.CatchesFish; CatchesFish.lay(game.entities, CatchesFish.thingOf(type)); },
-      leanLadder: leanLadderHere
+      lean: function (/** @type {string} */ type) {
+        if (game.climbing.leanHere(type)) return;
+        game.hud.toast(phrase("inventoryPanel.standFrontTreeRock")); sfx.denied();
+      }
     };
     /** Closes the inventory first. @param {(type?: any) => void} work @param {string} [type] */
     function leaving(work, type) { return function () { game.dialogs.toggleInventory(false); work(type); }; }
     function toBook(page) { return leaving(function () { game.buildMenu.openBuildTab(page); }); }
-    function leanLadderHere() {
-      var tree = S.nearTree, spot = tree && game.climbing.treeClimbSpot(tree);
-      if (spot && !spot.surface.gear && game.climbing.ladderPlace(tree, spot.surface.trunk)) { game.climbing.leanLadder(tree, spot.surface.trunk); return; }
-      var wall = tree ? null : game.climbing.climbSpot();
-      if (!wall || wall.down || wall.surface.ladder || !game.climbing.leanOnRock(wall)) {
-        game.hud.toast(phrase("inventoryPanel.standFrontTreeRock")); sfx.denied();
-      }
-    }
     /** { name, count, owned, desc, action: label of the button, run: what it does, null: nothing now }. */
     function invItemInfo(type) {
       if (type === "vessel") {

@@ -144,7 +144,7 @@
       /* On a fruit tree E only ever means the fruit, never sliding down. */
       if (game.climbing.climb.tree && game.climbing.climb.tree.type === "palm") game.climbing.harvestPalmNuts();
       else if (game.climbing.climb.tree && game.climbing.climb.tree.type === "apple") game.climbing.harvestTreeApples();
-      else if (game.climbing.climb.surface.tree || game.climbing.climb.surface.ladder) game.climbing.climb.slide = !game.climbing.climb.slide;
+      else if (game.climbing.climb.surface.tree || game.climbing.climb.surface.gearOnly) game.climbing.climb.slide = !game.climbing.climb.slide;
       else if (!game.climbing.climb.fall) game.climbing.letGo("");
     }
 

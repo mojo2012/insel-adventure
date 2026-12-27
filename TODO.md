@@ -23,7 +23,7 @@ In this order, because each step makes the next one easier.
 
 Before, every kind had a list of its own (`wells`, `cabinets`, ...), and saving, loading, starting
 over, collision, multiplayer and `world-edits.js` knew each of them. All furniture,
-buildings, workshops and the pieces of a base are moved over (`entity.js`, `abilities.js`, `entities/`, `pieces/`), the others follow one at a time.
+buildings, workshops, the pieces of a base, ladder and rope are moved over (`entity.js`, `abilities.js`, `entities/`, `pieces/`), the others follow one at a time.
 
 How it is built, agreed with the owner of the game:
 
@@ -96,6 +96,7 @@ Abilities (each written once, used by many):
 - [x] `WaterSource`: well. Pits with water follow with the pits; river and lake are ground, not things
 - [x] Pieces of a base (`piece.js`): `PartPlan`, where one belongs (`Founds`, `OnWalls`, `OnEdge`, `InFrame` and others),
       `Bears`, `Deck`, `Blocks`, `Slopes`, `Swings` and others
+- [x] Ladder and rope (`tree-gear.js`): `Leans`, `Hangs`, both an `Aid` to climb by
 - [x] `CatchesFish`: lies in the water, fills by itself, wears out. A file of its own in `abilities/`
 - [ ] `Growth`: age, stages, harvest, coming back
 - [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
@@ -125,7 +126,7 @@ Pieces of a base (12, in branches, planks and stone):
 
 Put up elsewhere:
 
-- [ ] Ladder and climbing rope
+- [x] Ladder and climbing rope: `Gear` in `tree-gear.js` with `Leans` and `Hangs`, saved by tree as before
 - [ ] Pits, trenches and fields, as far as they are things: saving, reach, water
 
 Tools (16):
