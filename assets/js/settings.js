@@ -96,6 +96,8 @@
       debug: source.debug === true,
       /* The softened far distance; only an explicit false turns it off. */
       softDistance: source.softDistance !== false,
+      /* The richer ground detail; only an explicit false turns it off. */
+      groundDetail: source.groundDetail !== false,
       bindings: bindings
     };
   }

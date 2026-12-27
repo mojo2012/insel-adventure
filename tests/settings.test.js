@@ -17,7 +17,7 @@ test("defaults bind every action exactly once", () => {
 
 test("normalize repairs corrupt stored settings", () => {
   assert.deepEqual(GameSettings.normalize(null), {
-    quality: "auto", renderer: "webgl", debug: false, softDistance: true, language: null, bindings: GameSettings.defaults()
+    quality: "auto", renderer: "webgl", debug: false, softDistance: true, groundDetail: true, language: null, bindings: GameSettings.defaults()
   });
   const repaired = GameSettings.normalize({
     quality: "ultra",
@@ -71,7 +71,7 @@ test("the settings menu is wired into the page and the game", () => {
   assert.ok(html.includes('src="assets/js/settings.js"'));
   assert.match(html, /<nav id="topBar"[^>]*>[\s\S]*?id="btnSettings"[\s\S]*?id="btnHelp"/);
   const panel = html.slice(html.indexOf('id="settingsOverlay"'), html.indexOf('id="endOverlay"'));
-  for (const id of ["btnSettingsClose", "settingsTabs", "qualityRow", "softRow", "keyBindList",
+  for (const id of ["btnSettingsClose", "settingsTabs", "qualityRow", "softRow", "groundRow", "keyBindList",
       "btnKeysReset", "btnSettingsHelp", "btnRestart", "btnQuit"]) {
     assert.ok(panel.includes('id="' + id + '"'), id);
   }
@@ -91,6 +91,8 @@ test("the settings menu is wired into the page and the game", () => {
   for (const tab of ["general", "graphics", "keys"]) assert.ok(panel.includes('data-tab="' + tab + '"'), tab);
   assert.equal(GameSettings.normalize({ softDistance: false }).softDistance, false);
   assert.equal(GameSettings.normalize({}).softDistance, true);
+  assert.equal(GameSettings.normalize({ groundDetail: false }).groundDetail, false);
+  assert.equal(GameSettings.normalize({}).groundDetail, true);
 });
 
 test("settings survive a reload under their own key, broken ones and private mode do no harm", () => {

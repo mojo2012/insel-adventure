@@ -200,9 +200,10 @@
    * minus gravel (soft-ground.js). Geometry without aSoft reads (0, 0, 0, 1),
    * which is none of them.
    */
-  function surface(material, tex, pits, doors, treeShade, pitSizes) {
+  function surface(material, tex, pits, doors, treeShade, pitSizes, groundDetail) {
     material.onBeforeCompile = function (shader) {
       shader.uniforms.uTreeShade = treeShade;
+      shader.uniforms.uGroundDetail = groundDetail || { value: 1 };
       shader.uniforms.uMeadow = { value: tex.meadow };
       shader.uniforms.uLitter = { value: tex.litter };
       shader.uniforms.uSand = { value: tex.sand };
@@ -227,6 +228,7 @@
           "uniform float uPitSizes[" + pits.value.length + "];",
           "uniform vec4 uDoors[" + doors.value.length + "];",
           "uniform float uTreeShade;",
+          "uniform float uGroundDetail;",
           "float gSurfaceHeight = 0.0, gWoods = 0.0, gPool = 0.0, gDamp = 0.0, gSnow = 0.0;",
           "const vec3 MOSS = vec3(0.050, 0.070, 0.022);"].join("\n"))
         .replace("#include <clipping_planes_fragment>", [
@@ -362,6 +364,27 @@
           "    slopeTone *= 1.0 - steep * strata * 0.28;",
           "    diffuseColor.rgb = mix(diffuseColor.rgb, slopeTone, alpine * 0.62);",
           "    gSurfaceHeight = mix(gSurfaceHeight, m2 * 0.05, alpine * steep);",
+          "  }",
+          "  /* Richer ground (a setting, to compare): fine grain near by, dry and",
+          "     damp patches over whole slopes, and more relief in the light.",
+          "     All in this shader, no new geometry. */",
+          "  if (uGroundDetail > 0.5) {",
+          "    /* Coarse enough to stay put: finer grain is smaller than a pixel",
+          "       and crawls as the camera moves, like noise over the ground. */",
+          "    float grain = texture2D(uGravel, xz / 1.7).a * 0.55 + texture2D(uSand, turned / 2.3).a * 0.45;",
+          "    float grainNear = exp(-dist * 0.035);",
+          "    float fine = texture2D(uMeadow, turned / 2.6).a;",
+          "    float macro = texture2D(uLitter, xz / 145.0 + 0.31).a;",
+          "    float macro2 = texture2D(uSand, turned / 260.0 + 0.73).a;",
+          "    float dryPatch = smoothstep(0.42, 0.72, macro * 0.6 + macro2 * 0.4);",
+          "    float dampPatch = smoothstep(0.58, 0.30, macro * 0.5 + macro2 * 0.5);",
+          "    vec3 tint = mix(vec3(1.0), vec3(1.14, 1.05, 0.82), dryPatch * 0.55);",
+          "    tint *= mix(vec3(1.0), vec3(0.72, 0.76, 0.70), dampPatch * 0.6);",
+          "    diffuseColor.rgb *= tint;",
+          "    diffuseColor.rgb *= 0.88 + 0.24 * mix(0.5, grain, grainNear);",
+          "    diffuseColor.rgb *= 0.93 + 0.14 * mix(0.5, fine, grainNear);",
+          "    gSurfaceHeight += (grain - 0.5) * 0.028 * grainNear + (fine - 0.5) * 0.014 * grainNear;",
+          "    gDamp = max(gDamp, dampPatch * 0.45);",
           "  }",
           "  /* Snow: drifts shaped by the wind, thin at the edges where stones show through. */",
           "  float white = smoothstep(0.30, 0.68, vColor.b) * smoothstep(55.0, 80.0, vSurface.y);",

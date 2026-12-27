@@ -2569,6 +2569,8 @@
         general: "Allgemein",
         softDistance: "Weiche Ferne",
         softDistanceNote: "Was einige hundert Meter weit weg ist, wird ein wenig weich gezeichnet, wie durch Dunst gesehen. Das Flimmern ferner Bäume und Felsen wird ruhiger; Nahes bleibt scharf. Aus heißt: alles gleich scharf, dafür kann die Ferne flimmern.",
+        groundDetail: "Bodendetails",
+        groundDetailNote: "Feine Körnung, trockene und feuchte Flecken und mehr Relief im Licht auf Wiesen, Erde und Stein. Zum Vergleichen ein- und ausschaltbar; kostet praktisch keine Leistung, weil es im vorhandenen Shader mitläuft.",
         testingOnlyDebugMode: "Nur zum Testen: Mit Debug-Modus stehen auf der großen Karte oben links das Feld „Ort“ und der Knopf „Zum Kreuz“, an der Maus siehst du die Koordinaten des Ortes darunter, alle findbaren Orte und Ruinen stehen auf der Karte (die noch nicht entdeckten rot geschrieben, mit Zettel samt Koordinaten), und [F12] springt direkt zum roten Kreuz. Läuft auf diesem Computer ein Helfer wie Claude oder Flauschi im Ordner des Spiels, kann er dann auch mitschauen und mitspielen; unten links steht sein Name, wenn er dabei ist. Ohne Debug-Modus ist davon nichts zu sehen und F12 bleibt die Taste deines Browsers. Außerdem stirbst du im Debug-Modus nicht: Schaden geht, aber die Gesundheit sinkt nie auf null. Und Enter öffnet auch im Einzelspiel die Chatzeile, in der du mit /debug weather=sunny und /debug time=8:30 Wetter und Uhrzeit setzen kannst (/debug day, /debug night und /debug help gehen auch).",
         off: "Aus",
         on: "Ein",

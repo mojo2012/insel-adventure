@@ -27,6 +27,7 @@
     var groundColors, groundAttrs, groundSoft, groundGeo, groundMaterial, groundTiles = [], trenchView = null;
     /* Metres from the camera at which the shadows of trees end and painted shade takes over. */
     var treeShade = { value: game.softwareRenderer ? -30 : 52 };
+    var groundDetail = { value: game.groundDetail === false ? 0 : 1 };
 
     /* Island terrain: a fine mesh so ridges, gorges, cliffs and river banks read as real shapes. */
     (function island() {
@@ -222,7 +223,7 @@
       /* The hillside around a cave mouth is outside, see CAVE_GLSL. */
       terrainMat.defines = Object.assign({ OPEN_GROUND: "" }, terrainMat.defines);
       groundMaterial = terrainMat;
-      InselAdventure.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade, pitSizes);
+      InselAdventure.GroundCover.surface(terrainMat, groundTex, pitUniform, doorUniform, treeShade, pitSizes, groundDetail);
       /* Cliffs get the same rock surface as the boulders. */
       InselAdventure.NatureModels.rock(terrainMat, nature.rockTextures,
         "(1.0 - smoothstep(0.80, 0.94, worldN.y)) * (1.0 - smoothstep(0.5, 0.9, vSoft.x))", H(118), { object: false });
@@ -287,7 +288,7 @@
       groundTex, pitUniform, pitSizes, doorUniform, siteTaken, get groundColors() { return groundColors; },
       get groundAttrs() { return groundAttrs; }, get groundSoft() { return groundSoft; }, get groundGeo() { return groundGeo; },
       get groundMaterial() { return groundMaterial; }, get trenchView() { return trenchView; }, set trenchView(value) { trenchView = value; },
-      cutGround, updateGroundTiles, terrainNormals
+      cutGround, updateGroundTiles, terrainNormals, groundDetail
     };
   }
 

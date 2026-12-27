@@ -223,7 +223,7 @@ var nature = IA.NatureModels.create(THREE, renderer, {
 await loadStep(20, phrase("game.coastMountainsRivers"));
 var ground = IA.IslandGround.create(THREE, {
   clamp, lerp, smooth, terrain, H, VOLCANO, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_STEP, terrainHeights, vnoise, moisture, riverInfo, scene,
-  get softwareRenderer() { return softwareRenderer; }, photoScans, nature
+  get softwareRenderer() { return softwareRenderer; }, photoScans, nature, groundDetail: gameSettings.groundDetail
 });
 
 await loadStep(32, phrase("game.seaLakesWaterfalls"));
@@ -675,7 +675,7 @@ var bag = IA.InventoryPanel.create({
 });
 var dialogs = IA.DialogDesk.create({
   get existingSave() { return existingSave; }, gameSettings, saveSettings, boundCode, atmosphere, setTreeLod: instancing.setTreeLod,
-  forestStreamer: forest.forestStreamer, grass: meadow.grass, tallGrassView: meadow.tallGrassView, seaLife, S, initAudio: sound.initAudio,
+  forestStreamer: forest.forestStreamer, groundDetail: ground.groundDetail, grass: meadow.grass, tallGrassView: meadow.tallGrassView, seaLife, S, initAudio: sound.initAudio,
   get invSignature() { return bag.invSignature; }, set invSignature(value) { bag.invSignature = value; },
   refreshInventoryPanel: bag.refreshInventoryPanel, get logbook() { return logbook; }, get hud() { return hud; }, get minimap() { return minimap; },
   get hunting() { return hunting; }, get finds() { return finds; }, get work() { return work; }, get storage() { return storage; },

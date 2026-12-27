@@ -10,7 +10,7 @@
 
   function create(game) {
     var {
-      gameSettings, saveSettings, boundCode, atmosphere, setTreeLod, forestStreamer, grass, tallGrassView, seaLife, S, initAudio,
+      gameSettings, saveSettings, boundCode, atmosphere, setTreeLod, forestStreamer, groundDetail, grass, tallGrassView, seaLife, S, initAudio,
       refreshInventoryPanel
     } = game;
     var $ = function (id) { return document.getElementById(id); };
@@ -111,6 +111,10 @@
         btn.setAttribute("aria-pressed",
           (btn.getAttribute("data-soft") === "on") === (gameSettings.softDistance !== false) ? "true" : "false");
       });
+      document.querySelectorAll("#groundRow .qualityBtn").forEach(function (btn) {
+        btn.setAttribute("aria-pressed",
+          (btn.getAttribute("data-ground") === "on") === (gameSettings.groundDetail !== false) ? "true" : "false");
+      });
       document.querySelectorAll("#debugRow .qualityBtn").forEach(function (btn) {
         btn.setAttribute("aria-pressed",
           (btn.getAttribute("data-debug") === "on") === !!gameSettings.debug ? "true" : "false");
@@ -187,6 +191,13 @@
     function applySoft(on) {
       gameSettings.softDistance = on;
       atmosphere.softDistance = on;
+      saveSettings();
+      renderSettings();
+    }
+        /** The richer ground detail, on or off at once, to compare. */
+    function applyGround(on) {
+      gameSettings.groundDetail = on;
+      if (groundDetail) groundDetail.value = on ? 1 : 0;
       saveSettings();
       renderSettings();
     }
@@ -289,6 +300,9 @@
     });
     document.querySelectorAll("#softRow .qualityBtn").forEach(function (btn) {
       btn.addEventListener("click", function () { applySoft(btn.getAttribute("data-soft") === "on"); });
+    });
+    document.querySelectorAll("#groundRow .qualityBtn").forEach(function (btn) {
+      btn.addEventListener("click", function () { applyGround(btn.getAttribute("data-ground") === "on"); });
     });
     /* Settings tabs: general, graphics, key bindings. */
     var /** @type {string | null} */ settingsTab = "general";
