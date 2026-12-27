@@ -126,8 +126,24 @@ own from `fruit-trees.js`, what is painted lighter or darker than the example st
 Colours in a file end at 1; the property `bright` makes them that many times as bright.
 Lines (bowstring, net) are edges without faces; tick *Loose Edges* when exporting them.
 Finds, props and the pieces of a base use the surfaces of `assets/scenes`; a base knows `wood`,
-`thatch`, `stone` and `clay`. Roofs, gables, posts and steps are no files: their shape
-depends on the neighbours and on the ground (`assets/js/building-models.js`).
+`thatch`, `stone` and `clay`.
+
+## Pieces of a base that must fit
+
+The neighbours and the ground decide how some pieces of `building` look. Their files hold
+the whole piece, the game puts it together (`assets/js/building-models.js`):
+
+| File | In the file | In the game |
+|---|---|---|
+| `roof` | One cell, rising towards +z, with its overhang below (-z), left and right | What reaches past x or z = 1.5 m is cut off where another roof follows. Every other one is mirrored |
+| `corner` | The two slopes with the ridge between them | As it is |
+| `ridge` | Cap of a ridge, along x, 12 cm longer than a cell at both ends | As it is |
+| `gable` | A panel 3 m wide and a little more than 1.8 m high | Stacked every 1.8 m and cut off along the roof |
+| `post`, `halfpost` | Where walls or half walls meet | As it is |
+| `skirt` | What closes the front (+z) of a foundation, 1 m of its height | Repeated downwards every metre, cut off below the ground, on every free side |
+| `steps` | One step: its top at y = 0, from z = 0 to 0.2875. The object with the property `part` = `side` holds what runs along beside it, four steps long | Repeated, a little longer or shorter as needed; the sides are tilted to the slope and cut off at the top |
+
+So let boards and logs run through to the edges, and rows of tiles end at z = -1.5.
 
 ## A new building
 

@@ -82,12 +82,16 @@ test("props stand on the ground, for scenes to refer to", async () => {
 
 test("the pieces of a base fit into their cell in every material", async () => {
   const models = await store(), half = BuildingGrid.CELL / 2, sizes = {
-    foundation: [half, 0], floor: [half, 0], wall: [half, 3], window: [half, 3], doorway: [half, 3], halfwall: [half, 1.1], stairs: [half, 3], door: [BuildingGrid.DOOR_W, BuildingGrid.DOOR_H]
+    foundation: [half, 0], floor: [half, 0], wall: [half, 3], window: [half, 3], doorway: [half, 3], halfwall: [half, 1.1], stairs: [half, 3], door: [BuildingGrid.DOOR_W, BuildingGrid.DOOR_H],
+    /* What the game cuts to size or repeats. */
+    roof: [half + 0.24, BuildingGrid.RISE + 0.2], corner: [half + 0.12, BuildingGrid.RISE + 0.35], ridge: [half + 0.16, 0.1], gable: [half, BuildingGrid.RISE + 0.1], skirt: [half, 0],
+    post: [0.1, 3], halfpost: [0.13, 1.1], steps: [BuildingGrid.STEPS_W / 2, 0]
   };
   const files = Object.keys(sizes).flatMap((type) => ["branches", "planks", "stone"].map((tier) => "building/" + type + "-" + tier));
   assert.deepEqual(names(MODELS).filter((name) => name.startsWith("building/")), files.sort());
   for (const name of files) {
-    const [wide, high] = sizes[name.split("/")[1].split("-")[0]], box = new THREE.Box3().setFromObject(models.file(name));
+    const [wide, high] = sizes[name.split("/")[1].split("-")[0]], box = new THREE.Box3();
+    models.file(name).traverse((/** @type {any} */ o) => { if (o.isMesh && o.parent.userData.part !== "side") box.expandByObject(o); });
     assert.ok(box.max.x <= wide + 0.03 && box.max.x > wide - 0.3, name + " " + box.max.x);
     assert.ok(box.max.y <= high + 0.15 && box.max.y > high - 0.35, name + " " + box.max.y);
     models.file(name).traverse((o) => { if (o.isMesh) assert.ok(["wood", "thatch", "stone", "clay"].includes(o.material.userData.surface), name); });

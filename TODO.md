@@ -116,9 +116,9 @@ water and shaders stay rules, with their numbers as data.
 - [x] Songbirds, ladders, climbing ropes and the logs of the bridges (`animals/songbird`, `parts`).
 - [x] The shape for the distance is in the same file as the model (shape key `far`): places, ships, balloon,
       animals, figure, rocks in the sea, crowns.
+- [x] Roofs, gables, ridges, posts, skirting and steps of a base (`building`), cut and repeated by the game.
 - [ ] All models out of the code. Still made there: crags, cliffs and rock arches, vines on rocks, the
-      distant islands, roofs, gables, posts and steps of a base, trunks and limbs further away, the cut faces of felled
-      trees, coals of the campfire. What must fit its place becomes pieces in files that the game puts together.
+      distant islands, trunks and limbs further away, the cut faces of felled trees, coals of the campfire. What must fit its place becomes pieces in files that the game puts together.
 - [ ] `plants/reed-far` as a key of `plants/reed`; keys for buildings, furniture and what is built in numbers.
 - [x] The shape of the caves (`data/caves.js`), the kinds of trees and what grows on the ground (`data/trees.js`, `data/meadow.js`) as data.
 - [x] How dense the woods, tall grass, reeds and stones are (`data/planting.js`).

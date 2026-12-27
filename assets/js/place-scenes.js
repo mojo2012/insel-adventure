@@ -100,8 +100,9 @@
         group.add(own);
         return;
       }
-      var c = material.color, base = like.color;
-      (heaps[surface] = heaps[surface] || new Heap()).add(shape, [c.r / base.r, c.g / base.g, c.b / base.b], world);
+      /* Paint in a file ends at 1. */
+      var c = material.color, base = like.color, bright = material.userData.bright || 1;
+      (heaps[surface] = heaps[surface] || new Heap()).add(shape, [c.r / base.r * bright, c.g / base.g * bright, c.b / base.b * bright], world);
     }
     finish() {
       Object.keys(this.heaps).forEach((surface) => { this.group.add(this.heaps[surface].mesh(this.THREE, this.mats[surface])); });

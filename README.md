@@ -959,7 +959,7 @@ Every change has to keep to these three rules.
 2. **What can be seen is a file, not code.** Models, scenes and their parts are glTF files
    (`.glb`) that Blender opens and writes: single objects in `assets/models/`, places in
    `assets/scenes/`. A new object starts as such a file. The code may only shape
-   what depends on its surroundings (ground, cliffs, rivers, roofs over any floor plan) and
+   what depends on its surroundings (ground, cliffs, rivers) and
    effects such as fire, smoke, rain and water.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
@@ -1085,8 +1085,8 @@ Three.js dependency and can be tested in Node.
 - `assets/js/building-grid.js` — `BuildingGrid`: modular building without DOM
   or Three.js: pieces, prices, snapping, support, the boxes one walks on, saving
 - `assets/js/building-models.js` — `BuildingModels`: the look of the pieces in
-  three materials, from files (`assets/models/building`) or, like roofs, made to
-  fit; every base is merged into one mesh per material, doors apart
+  three materials, from files (`assets/models/building`); roofs, gables, skirting and
+  steps are cut and repeated to fit; every base is merged into one mesh per material, doors apart
 - `assets/js/build-ghost.js` — `BuildGhost`: a building to see through, for
   choosing its spot and while it is being built
 - `assets/js/building-mode.js` — `BuildingMode`: all bases in the world, the
