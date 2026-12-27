@@ -1457,7 +1457,7 @@ npx eslint@9.39.5 .
 ```
 
 ```bash
-npx -p typescript@5.9.3 tsc -p .
+npx -p typescript@6.0.3 tsc -p .
 ```
 
 ```bash

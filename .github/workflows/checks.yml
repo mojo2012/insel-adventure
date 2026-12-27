@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npx --yes -p typescript@5.9.3 tsc -p .
+      - run: npx --yes -p typescript@6.0.3 tsc -p .
   smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

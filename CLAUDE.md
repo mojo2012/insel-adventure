@@ -8,5 +8,5 @@
   Never glue sentences together from pieces in the code. News entries in
   `assets/js/data/news.js` need their English text under `en`.
 - The code is plain JavaScript without a build, but it is type-checked
-  (`npx -p typescript@5.9.3 tsc -p .`) and has to stay without errors. Where the
+  (`npx -p typescript@6.0.3 tsc -p .`) and has to stay without errors. Where the
   check cannot guess a type, say it in a comment: `/** @type {any} */`, better the real one.
