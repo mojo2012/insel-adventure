@@ -1833,8 +1833,6 @@
         chatNeedsRoom: "Chat gibt es im Multiplayer: oben rechts ein Spiel hosten oder mit Raumcode beitreten, dann öffnet Enter die Chatzeile.",
         host: "Gastgeber",
         guest: "Gast",
-        multiplayerCountMaxPlayers: "Multiplayer · {count}/{MAX_PLAYERS}",
-        multiplayer: "Multiplayer",
         roomCodeCountMax: "Raum {code} · {count}/{MAX_PLAYERS} Spieler",
         guestNameCountMax: "Zu Gast bei {name} · {count}/{MAX_PLAYERS} Spieler",
         noGameFoundRoom: "Kein Spiel mit diesem Raumcode gefunden. Läuft das Spiel beim Gastgeber noch, und stimmt der Code?",
@@ -2402,8 +2400,6 @@
         languageAuto: "Automatisch",
         languageNote: "„Automatisch“ nimmt die Sprache deines Browsers. Beim Umschalten wird gespeichert und das Spiel neu geladen.",
         menuBar: "Menüleiste",
-        openMultiplayer: "Multiplayer öffnen",
-        playTogetherMultiplayer: "Zusammen spielen (Multiplayer)",
         openSettings: "Einstellungen öffnen",
         settings: "Einstellungen",
         openHelpControls: "Hilfe und Steuerung öffnen",
@@ -2601,7 +2597,6 @@
         messageEveryone: "Nachricht an alle …",
         send: "Senden",
         disconnect: "Verbindung trennen",
-        close: "Schließen",
         newVersionReload: "Neue Version — <b>neu laden</b>"
       },
       sights: {

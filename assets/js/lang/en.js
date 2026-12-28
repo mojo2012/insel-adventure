@@ -1833,8 +1833,6 @@
         chatNeedsRoom: "Chat is for multiplayer: host a game at the top right or join with a room code, then Enter opens the chat line.",
         host: "Host",
         guest: "Guest",
-        multiplayerCountMaxPlayers: "Multiplayer · {count}/{MAX_PLAYERS}",
-        multiplayer: "Multiplayer",
         roomCodeCountMax: "Room {code} · {count}/{MAX_PLAYERS} players",
         guestNameCountMax: "Guest of {name} · {count}/{MAX_PLAYERS} players",
         noGameFoundRoom: "No game found with this room code. Is the host's game still running, and is the code correct?",
@@ -2402,8 +2400,6 @@
         languageAuto: "Automatic",
         languageNote: "“Automatic” uses the language of your browser. Switching saves and reloads the game.",
         menuBar: "Menu bar",
-        openMultiplayer: "Open multiplayer",
-        playTogetherMultiplayer: "Play together (multiplayer)",
         openSettings: "Open settings",
         settings: "Settings",
         openHelpControls: "Open help and controls",
@@ -2601,7 +2597,6 @@
         messageEveryone: "Message to everyone …",
         send: "Send",
         disconnect: "Disconnect",
-        close: "Close",
         newVersionReload: "New version — <b>reload</b>"
       },
       sights: {

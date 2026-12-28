@@ -104,10 +104,6 @@
     }
     function mpRefreshUI() {
       var live = !!mp.role;
-      mpEl("btnMultiplayer").classList.toggle("live", live);
-      mpEl("btnMultiplayer").textContent = live
-        ? phrase("multiplayer.multiplayerCountMaxPlayers", { count: Object.keys(mp.players).length, MAX_PLAYERS: MP.MAX_PLAYERS })
-        : phrase("multiplayer.multiplayer");
       mpEl("mpSetup").style.display = live ? "none" : "";
       mpEl("mpCodeBox").classList.toggle("show", mp.role === "host" && !!mp.code);
       if (mp.code) mpEl("mpCode").textContent = mp.code;
@@ -229,7 +225,7 @@
       if (e.target && e.target.isContentEditable) return false;
       if (S.mode !== "playing" || S.buildOpen || S.inventoryOpen || S.logbookOpen) return false;
       if (document.body.classList.contains("dialogOpen")) return false;
-      if (mpEl("mpOverlay").classList.contains("open")) return false;
+      if (document.getElementById("settingsOverlay").classList.contains("open")) return false;
       if (mpEl("minimap").classList.contains("expanded")) return false;
       if (game.settingsOpen || game.helpOpen || game.restartDialogOpen || game.bindingCapture) return false;
       if (game.choiceMenuOpen && game.choiceMenuOpen()) return false;
@@ -237,12 +233,15 @@
       if (game.openCabinet) return false;
       return true;
     }
+    /* Multiplayer lives in the settings, on its own tab. */
     function mpOpen() {
-      mpEl("mpOverlay").classList.add("open");
+      var settings = document.getElementById("btnSettings");
+      if (settings && !document.getElementById("settingsOverlay").classList.contains("open")) settings.click();
+      var tab = document.querySelector('#settingsTabs button[data-tab="multiplayer"]');
+      if (tab) tab.click();
       mpRefreshUI();
     }
     function mpClose() {
-      mpEl("mpOverlay").classList.remove("open");
       /* No focus left behind in the hidden dialog: keys typed into the
          chat or code field would otherwise never reach the game. */
       var /** @type {any} */ active = document.activeElement;
@@ -927,12 +926,7 @@
     }
 
     /* ---- wiring ---- */
-    mpEl("btnMultiplayer").addEventListener("click", function () { mpOpen(); initAudio(); });
     mpEl("btnMenuMultiplayer").addEventListener("click", function () { mpOpen(); initAudio(); });
-    mpEl("btnMpClose").addEventListener("click", mpClose);
-    mpEl("mpOverlay").addEventListener("click", function (e) {
-      if (e.target === mpEl("mpOverlay")) mpClose();
-    });
     mpEl("btnMpHost").addEventListener("click", function () { mpHost(0); });
     mpEl("btnMpJoin").addEventListener("click", function () {
       mpJoin(mpEl("mpCodeInput").value);
@@ -961,7 +955,7 @@
        player it points at the multiplayer instead, at most once a
        minute, so nobody wonders where the chat is. */
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && mpEl("mpOverlay").classList.contains("open")) {
+      if (e.key === "Escape" && document.getElementById("settingsOverlay").classList.contains("open")) {
         e.stopPropagation();
         mpClose();
         return;
