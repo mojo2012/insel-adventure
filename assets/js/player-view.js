@@ -85,7 +85,10 @@
       /* On the feet the eyes keep their height; climbing and in the water they go with the head. */
       var inBed = (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge" || game.restMove && game.restMove.lay > 0, free = climbing.climb || S.swimming || S.diving || inBed, follow = headAt.known ? 1 - Math.exp(-dt * (free ? 14 : 9)) : 1;
       var y = free ? head.y - S.py + 0.10 : (S.resting ? 1.0 : input.stance.eye) - footing.sink;
-      headAt.x += (clamp(head.x - S.px, -0.9, 0.9) - headAt.x) * follow; headAt.z += (clamp(head.z - S.pz, -0.9, 0.9) - headAt.z) * follow;
+      /* Sideways and forward the head bobs with every stride; the eyes
+         follow that only faintly and slowly, or the picture pumps. */
+      var calm = headAt.known ? 1 - Math.exp(-dt * 1.5) : 1;
+      headAt.x += (clamp(head.x - S.px, -0.9, 0.9) * 0.15 - headAt.x) * calm; headAt.z += (clamp(head.z - S.pz, -0.9, 0.9) * 0.15 - headAt.z) * calm;
       headAt.y += (y - headAt.y) * follow;
       headAt.known = true;
     }
@@ -112,6 +115,30 @@
       followHead(dt);
       var share = smooth(0, 1, ownEyes.share), flat = Math.cos(S.pitch);
       var stride = S.grounded && !S.resting && S.speedNow > 0.1 && !reducedMotion ? Math.sin(tNow * 9) * 0.02 : 0, ahead = 0.07 + 0.17 * Math.max(0, Math.sin(S.pitch));   // looking down past the chest
+      /* The head is a box and the camera sits on its front face, just
+         ahead of the nose. Collision is checked against that face: if
+         stone meets it, the figure gives way backwards instead of the
+         camera slipping into the rock or back through the head, where
+         one would see one's own eyeballs from behind. */
+      var fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw);
+      ahead = Math.max(ahead, 0.19);
+      /* The whole front face is probed, corners included and well past
+         the face: a slanted rock meets a corner of the view long before
+         the middle, and the head bobs forward while running, so stopping
+         exactly at the face would still flash the inside. */
+      function faceInStone() {
+        for (var side = -1; side <= 1; side++) for (var up = -1; up <= 1; up++) {
+          var px = S.px + headAt.x + fx * (ahead + 0.44) - fz * side * 0.34;
+          var pz = S.pz + headAt.z + fz * (ahead + 0.44) + fx * side * 0.34;
+          /* headIn asks knees-to-head, so the feet height passed here puts
+             that span exactly over this row of the face. */
+          if (game.crags.headIn(px, pz, S.py + headAt.y - 0.88 + up * 0.34, 1.16)) return true;
+        }
+        return false;
+      }
+      for (var guard = 0; guard < 60 && faceInStone(); guard++) {
+        S.px -= fx * 0.02; S.pz -= fz * 0.02;
+      }
       var eyes = places.eyesAt({ x: S.px + headAt.x - Math.sin(S.yaw) * ahead, y: S.py + headAt.y + stride, z: S.pz + headAt.z - Math.cos(S.yaw) * ahead }, S.px, S.pz, S.py);
       camera.position.set(lerp(camera.position.x, eyes.x, share), lerp(camera.position.y, eyes.y, share), lerp(camera.position.z, eyes.z, share));
       camera.lookAt(camera.position.x - Math.sin(S.yaw) * flat, camera.position.y - Math.sin(S.pitch), camera.position.z - Math.cos(S.yaw) * flat);

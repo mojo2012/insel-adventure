@@ -353,6 +353,29 @@
       });
       return inside;
     }
+    /**
+     * Lowest underside of drawn stone over a body at height y, sampled
+     * around the head as floorSpan samples around the feet, or null.
+     * Only stone that would meet the head counts, not a roof far above.
+     */
+    ceilingSpan(x, z, y, height, radius) {
+      var best = null, self = this;
+      function probe(px, pz) {
+        self.drawn(px, pz, 0, function (c, b, p, corners) {
+          if (c.y + b.y1 * c.size < y + 0.6 || c.y + b.y0 * c.size > y + height + 0.4) return;
+          var span = spanAt(corners, p.x, p.z);
+          if (!span) return;
+          var under = c.y + Number(span[0]) * c.size, top = c.y + Number(span[1]) * c.size;
+          if (top > y + 0.6 && under < y + height + 0.4 && under > y + 0.3 && (best === null || under < best)) best = under;
+        });
+      }
+      probe(x, z);
+      for (var i = 0; i < 8; i++) {
+        var a = i * Math.PI / 4;
+        probe(x + Math.cos(a) * radius, z + Math.sin(a) * radius);
+      }
+      return best;
+    }
     /** Visits the blocks a circle touches until visit(crag, box, point) returns true. */
     touching(x, z, radius, visit) {
       var near = this.at(x, z);
@@ -408,6 +431,28 @@
         if (h !== null && (best === null || c.y + h * c.size > best)) best = c.y + h * c.size;
       });
       return best;
+    }
+    /**
+     * Floor under a body, not a point: a narrow crack between blocks does
+     * not swallow whoever stands across it. Samples around the feet; when
+     * stone on two sides holds at about one height and the middle is lower,
+     * the feet rest a little below that height instead of falling in.
+     */
+    floorSpan(x, z, y, radius) {
+      var center = this.floorAt(x, z, y), best = center, sides = [];
+      for (var i = 0; i < 8; i++) {
+        var a = i * Math.PI / 4, h = this.floorAt(x + Math.cos(a) * radius, z + Math.sin(a) * radius, y);
+        sides.push(h);
+        if (h !== null && (best === null || h > best)) best = h;
+      }
+      if (best === null) return null;
+      if (center !== null && center >= best - 0.05) return center;
+      var held = 0;
+      for (var j = 0; j < 4; j++) {
+        var one = sides[j], other = sides[j + 4];
+        if (one !== null && other !== null && one >= best - 0.5 && other >= best - 0.5) held++;
+      }
+      return held ? Math.max(center === null ? -Infinity : center, best - 0.18) : center;
     }
     /**
      * Pushes a body of a radius out of the stone one sees between its knees and

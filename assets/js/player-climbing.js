@@ -627,7 +627,10 @@
       at = c.surface.at(); c.radius = at.radius || 0;
       S.face = Math.atan2(-at.nx, -at.nz);
       c.out += (cliffFace(at) - c.out) * Math.min(1, dt * 6);
-      S.px = at.x + at.nx * (0.30 + c.out); S.pz = at.z + at.nz * (0.30 + c.out); S.py = at.y;
+      /* On rock the hands reach into cracks; a little more room, or
+         the reaching hand ends inside the stone one sees. */
+      var hang = at.safe || c.tree ? 0.30 : 0.46;
+      S.px = at.x + at.nx * (hang + c.out); S.pz = at.z + at.nz * (hang + c.out); S.py = at.y;
       /* Look at the wall at first; after that the view is free. */
       if (c.t < 1.3) S.yaw += InselAdventure.MathUtils.turn(S.yaw, Math.atan2(at.nx, at.nz)) * Math.min(1, dt * 4);
       if (end) c.done = { t: 0, up: end === "top", from: { x: S.px, y: S.py, z: S.pz }, to: c.surface.exit(end) };
@@ -641,7 +644,12 @@
       _cliffRay.ray.origin.set(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7);
       _cliffRay.ray.direction.set(-at.nx, 0, -at.nz);
       var hit = _cliffRay.intersectObject(places.cliffMesh, false)[0];
-      return hit ? clamp(7 - hit.distance, 0, 5) : 0;
+      var out = hit ? clamp(7 - hit.distance, 0, 5) : 0;
+      /* Crag blocks stand out of the slope the same way, turned and worn
+         as drawn: the climber hangs before the stone one sees, not in it. */
+      var stone = game.crags.sight(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7, -at.nx, 0, -at.nz, 7);
+      if (stone < 7) out = Math.max(out, clamp(7 - stone, 0, 5));
+      return out;
     }
 
     return {

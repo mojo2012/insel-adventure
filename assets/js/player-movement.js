@@ -295,6 +295,10 @@
       var fatalFall = false;
       game.playerView.landedWith = 0;
       var gHeight = home.standingHeight(S.px, S.pz, S.py), stoneTop = stoneFloorAt(S.px, S.pz, S.py);
+      /* The head gets the same span as the feet: stone overhanging the body
+         caps how high the feet may rest, so the head never ends in rock. */
+      var ceiling = game.crags.ceilingSpan(S.px, S.pz, Math.min(S.py, gHeight), input.stance.height, 0.38);
+      if (ceiling !== null) gHeight = Math.max(groundH(S.px, S.pz), Math.min(gHeight, ceiling - input.stance.height));
       var wLevel = waterLevelAt(S.px, S.pz);
       // A hut floor above the water keeps the player dry inside.
       var depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);

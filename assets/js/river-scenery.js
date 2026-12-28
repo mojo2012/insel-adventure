@@ -93,7 +93,7 @@
     function raisedFloorAt(x, z, y) {
       var floor = vineRocks.floorAt(x, z, y), arch = rockArches.floorAt(x, z, y);
       if (arch !== null && (floor === null || arch > floor)) floor = arch;
-      var rock = game.cliffs.crags ? game.cliffs.crags.floorAt(x, z, y) : null;
+      var rock = game.cliffs.crags ? game.cliffs.crags.floorSpan(x, z, y, 0.38) : null;
       if (rock !== null && rock > groundH(x, z) && (floor === null || rock > floor)) floor = rock;
       logBridges.forEach(function (b) {
         var deck = b.floorAt(x, z, y);
