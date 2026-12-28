@@ -1279,6 +1279,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/ledge-pull.js` — `LedgePull`: finds the edge of a ledge in front of
   somebody who jumps and moves the body over it, also for climbers who reach
   the edge of their wall (no DOM, no Three.js)
+- `assets/js/climb-feel.js` — `ClimbFeel`: what those hands and feet feel around a
+  climber: drawn stone, rungs and edges. The own player and every other one has a
+  `Feeler`; the multiplayer messages say only what is climbed
 - `assets/js/climbing.js` — `ClimbRules` (speed, stamina, grip and the
   risk of slipping on smooth or mossy rock, when pushing at a wall
   starts the climb, fall damage), `SlopeSurface`, the rock faces of

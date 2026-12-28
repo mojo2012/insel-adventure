@@ -103,6 +103,16 @@
 
   /* Off the feet on a steep slope (player-downhill.js). */
   var SKIDS = ["slide", "tumble", "up"];
+  /* What somebody climbs (player-climbing.js), going over a ledge, or on the way without a hold. */
+  var CLIMBS = ["rock", "trunk", "ladder", "ledge", "free"];
+  /** The climb in a player state: kind, radius of a trunk, on a tree or not, lean of the body, edge: { x, y, z, a (way over it) }; or null. @param {any} raw */
+  function encodeClimb(raw) {
+    if (!raw || typeof raw !== "object" || CLIMBS.indexOf(raw.kind) < 0) return null;
+    function cut(/** @type {any} */ value, /** @type {number} */ most) { return Math.round(num(value, 0, -most, most) * 1000) / 1000; }
+    var e = raw.kind === "ledge" ? raw.edge : null;
+    if (raw.kind === "ledge" && (!e || typeof e !== "object" || ![e.x, e.y, e.z, e.a].every(Number.isFinite))) return null;
+    return { kind: raw.kind, radius: Math.max(0, cut(raw.radius, 3)), tree: !!raw.tree, lean: cut(raw.lean, 1.4), edge: e && { x: cut(e.x, 4000), y: cut(e.y, 4000), z: cut(e.z, 4000), a: cut(e.a, 7) } };
+  }
   /** The per-player state broadcast at 10-20 Hz. */
   function encodeState(state) {
     return {
@@ -117,6 +127,7 @@
       bed: !!state.bed, lay: Math.round(num(state.lay, 0, 0, 1) * 100) / 100,
       ground: state.ground !== false,
       skid: SKIDS.indexOf(state.skid) >= 0 ? state.skid : null,
+      climb: encodeClimb(state.climb),
       act: typeof state.act === "string" ? state.act.slice(0, 24) : null,
       /* Bow aiming: draw power 0..1 and view pitch, so the others
          see the bow come up and follow where it points. */
@@ -348,6 +359,7 @@
             swim: b.s.swim, dive: b.s.dive, rest: b.s.rest,
             bed: b.s.bed, lay: (a.s.lay || 0) + ((b.s.lay || 0) - (a.s.lay || 0)) * t,
             ground: b.s.ground, skid: b.s.skid, act: b.s.act,
+            climb: b.s.climb && a.s.climb ? Object.assign({}, b.s.climb, { lean: a.s.climb.lean + (b.s.climb.lean - a.s.climb.lean) * t }) : b.s.climb,
             aim: (a.s.aim || 0) + ((b.s.aim || 0) - (a.s.aim || 0)) * t,
             pitch: (a.s.pitch || 0) + ((b.s.pitch || 0) - (a.s.pitch || 0)) * t
           };

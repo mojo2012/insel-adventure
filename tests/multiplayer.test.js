@@ -45,7 +45,7 @@ test("player state encodes compactly and rejects garbage", () => {
     speed: 4.2, tool: "axe", low: 1, swim: true, act: "chop" });
   assert.deepEqual(s, { x: 1.23, y: 2, z: -3.46, face: 1.5, speed: 4.2,
     tool: "axe", low: 1, swim: true, dive: false, rest: false, bed: false, lay: 0,
-    ground: true, skid: null, act: "chop", aim: 0, pitch: 0 });
+    ground: true, skid: null, climb: null, act: "chop", aim: 0, pitch: 0 });
   assert.equal(MP.encodeState({ x: 0, y: 0, z: 0, face: 0, tool: "laser" }).tool, "hand");
   assert.equal(MP.decodeState({ x: "a", y: 0, z: 0 }), null);
   assert.equal(MP.decodeState(null), null);
@@ -265,4 +265,19 @@ test("Enter opens the MMO chat line above the tool belt", () => {
   assert.match(bar, /var live = !!mp\.role \|\| !!game\.debug;/);
   assert.match(bar, /mpEl\("chatBar"\)\.classList\.toggle\("live", live\)/);
   assert.match(session.slice(session.indexOf("function mpChatOpen")), /^[^}]*?mpChatBarShow\(\);/);
+});
+
+test("the others are told what somebody climbs, and nothing odd gets through", () => {
+  const at = { x: 0, y: 0, z: 0, face: 0 }, climb = (/** @type {any} */ c) => MP.decodeState(Object.assign({ climb: c }, at)).climb;
+  assert.equal(climb(undefined), null);
+  assert.equal(climb({ kind: "moon" }), null);
+  assert.deepEqual(climb({ kind: "trunk", radius: 0.31, tree: true, lean: 0.1, more: 1 }), { kind: "trunk", radius: 0.31, tree: true, lean: 0.1, edge: null });
+  assert.equal(climb({ kind: "rock", radius: -5, lean: "x" }).radius, 0);
+  assert.equal(climb({ kind: "ledge" }), null);
+  assert.equal(climb({ kind: "ledge", edge: { x: 1, y: NaN, z: 0, a: 0 } }), null);
+  assert.deepEqual(climb({ kind: "ledge", edge: { x: 1, y: 2, z: 3, a: 0.5 } }).edge, { x: 1, y: 2, z: 3, a: 0.5 });
+  const it = new MP.Interpolator(0);
+  it.push(MP.encodeState(Object.assign({ climb: { kind: "rock", lean: 0 } }, at)), 0);
+  it.push(MP.encodeState(Object.assign({ climb: { kind: "rock", lean: 0.4 } }, at)), 100);
+  assert.ok(Math.abs(it.sample(50).climb.lean - 0.2) < 1e-9);
 });

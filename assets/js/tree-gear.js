@@ -67,6 +67,7 @@
     get words() { return InselAdventure.Catalogs.gear[this.entity.kind]; }
     /** Is it of use for someone at this height on the trunk? @param {any} _surface TreeSurface @returns {boolean} */
     reaches(_surface) { return false; }
+    get leans() { return false; }
     /** 0 to 1: how far one is over to the bare trunk already. @param {any} _surface @param {Gear[]} _lower what is used before it @returns {number} */
     trunk(_surface, _lower) { return 0; }
     /** Where one holds on at a height. @param {number} _y @returns {{ x: number, z: number, lean: number, radius: number }} */
@@ -129,6 +130,8 @@
       bulge = Math.min(bulge, 1.2);
       return { a: Math.atan2(n.z, n.x), x: foot.x, y: foot.y, z: foot.z, tx: top.x + n.x * bulge, ty: top.y, tz: top.z + n.z * bulge };
     }
+    /** One climbs it by rungs. @override */
+    get leans() { return true; }
     /** @param {any} surface @override */
     reaches(surface) { return surface.y < this.entity.at.ty - 0.9; }
     /** @param {any} surface @override */
@@ -181,6 +184,20 @@
   var Gears = InselAdventure.kindsOf(Gear, "Gears", { id: InselAdventure.About.id, model: InselAdventure.About.model, number: f.whole(0, 99) }, "number");
   /** Kind with this number in the save game, or undefined. @param {any} number @returns {any} */
   function numbered(number) { return Gears.all().find(function (Kind) { return Kind.number === number; }); }
+
+  /** Of the ladder one sees, metres: how far its foot is in the ground and its poles stand out above, the first rung, from one to the next, and half as wide as a rung at the foot and how much less at the top. */
+  var LADDER = { sunk: 0.12, out: 0.35, first: 0.42, every: 0.34, half: 0.29, less: 0.06 };
+  /**
+   * The rungs of a ladder at a place: middle, direction (sx, sz) and half length, for the picture and for hands and feet.
+   * @param {GearPlace} at
+   */
+  function rungs(at) {
+    var y0 = at.y - LADDER.sunk, vx = at.tx - at.x, vy = at.ty - y0, vz = at.tz - at.z, l = Math.hypot(vx, vy, vz), long = l + LADDER.out, list = [];
+    for (var d = LADDER.first; d < long - 0.1; d += LADDER.every) {
+      list.push({ x: at.x + vx * d / l, y: y0 + vy * d / l, z: at.z + vz * d / l, sx: -Math.sin(at.a), sz: Math.cos(at.a), half: LADDER.half - LADDER.less * d / long });
+    }
+    return list;
+  }
 
   /** @param {any[]} list */
   function finite(list) { return list.every(function (n) { return typeof n === "number" && isFinite(n); }); }
@@ -337,17 +354,16 @@
     }
     /** @param {GearPlace} at @param {any} ladderParts pole and rung */
     function ladder(at, ladderParts) {
-      var g = new THREE.Group(), foot = new THREE.Vector3(at.x, at.y - 0.12, at.z), top = new THREE.Vector3(at.tx, at.ty, at.tz);
+      var g = new THREE.Group(), foot = new THREE.Vector3(at.x, at.y - LADDER.sunk, at.z), top = new THREE.Vector3(at.tx, at.ty, at.tz);
       var way = new THREE.Vector3().subVectors(top, foot).normalize(), side = new THREE.Vector3(-Math.sin(at.a), 0, Math.cos(at.a));
-      top.addScaledVector(way, 0.35);
-      var long = foot.distanceTo(top), rungs = [], front = new THREE.Vector3().crossVectors(side, way);
+      top.addScaledVector(way, LADDER.out);
+      var long = foot.distanceTo(top), front = new THREE.Vector3().crossVectors(side, way);
       function on(d, s) { return foot.clone().addScaledVector(way, d).addScaledVector(side, s); }
-      drawn(g, ladderParts.pole, [-1, 1].map(function (s) { return stretched(on(0, s * 0.29), on(long, s * 0.23)); }));
-      for (var d = 0.42; d < long - 0.1; d += 0.34) {
-        /* The lashings of the piece are 0.26 from its middle; the poles draw together towards the top. */
-        rungs.push(new THREE.Matrix4().makeBasis(side, way, front).scale(new THREE.Vector3((0.29 - 0.06 * d / long) / 0.26, 1, 1)).setPosition(on(d, 0)));
-      }
-      drawn(g, ladderParts.rung, rungs);
+      drawn(g, ladderParts.pole, [-1, 1].map(function (s) { return stretched(on(0, s * LADDER.half), on(long, s * (LADDER.half - LADDER.less))); }));
+      /* The lashings of the piece are 0.26 from its middle; the poles draw together towards the top. */
+      drawn(g, ladderParts.rung, rungs(at).map(function (r) {
+        return new THREE.Matrix4().makeBasis(side, way, front).scale(new THREE.Vector3(r.half / 0.26, 1, 1)).setPosition(r.x, r.y, r.z);
+      }));
       return g;
     }
     /** @param {GearPlace} at @param {any} ropeParts wrap, knotted and line */
@@ -376,6 +392,6 @@
   InselAdventure.Gear = Gear;
   InselAdventure.Gears = Gears;
   InselAdventure.GearAbilities = { Aid: Aid, Leans: Leans, Hangs: Hangs };
-  InselAdventure.TreeGear = { GearBook: GearBook, LadderWay: LadderWay, models: models, numbered: numbered };
+  InselAdventure.TreeGear = { GearBook: GearBook, LadderWay: LadderWay, models: models, numbered: numbered, rungs: rungs };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.TreeGear;
 })(typeof window !== "undefined" ? window : globalThis);

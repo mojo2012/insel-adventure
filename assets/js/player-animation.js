@@ -746,7 +746,7 @@
       }
       /* The right hand picks something above. */
       var pick = climb.pick ? Math.sin(Math.PI * clamp(climb.pick.t, 0, 1)) : 0;
-      if (holds) return holdingOn(climb, holds, breath, pick, torch);
+      if (holds) return holdingOn(holds, breath, pick, torch);
       return pose({
         hx: -sway * 0.035, hy: 0.93, hz: -0.10, hrx: 0.10, hrz: sway * 0.09, srx: 0.06, srz: -sway * 0.07, nrx: -0.34, nry: sway * 0.12,
         lx: foot, ly: 0.04 + b.y * 0.50, lz: footZ - b.off * 0.10, lp: -0.10, lt: 0.35, kl: 0.75,
@@ -759,9 +759,9 @@
 
     /**
      * Every hand and foot on its own hold, the hips over the lower foot and close to the stone.
-     * @param {any} climb @param {any} holds @param {number} breath @param {number} pick @param {boolean} [torch] in the left hand
+     * @param {any} holds @param {number} breath @param {number} pick @param {boolean} [torch] in the left hand
      */
-    function holdingOn(climb, holds, breath, pick, torch) {
+    function holdingOn(holds, breath, pick, torch) {
       var a = holds.handL, b = holds.handR, l = holds.footL, r = holds.footR, sway = clamp(a.at.y - b.at.y, -0.5, 0.5), feet = clamp((l.at.y + r.at.y) / 2 - 0.42, -0.12, 0.12);
       var turned = InselAdventure.HoldRays.pitch;
       if (a.n) palms.L.copy(a.n);
@@ -770,7 +770,7 @@
         hx: clamp((l.at.x + r.at.x) * 0.25, -0.06, 0.06) - sway * 0.035, hy: 0.93 + feet * 0.4, hz: holds.hips, hrx: 0.10, hrz: sway * 0.10, srx: holds.pitch - 0.10, srz: -sway * 0.09,
         nrx: -0.30 - holds.pitch * 0.5, nry: sway * 0.16,
         lx: l.at.x, ly: l.at.y - ANKLE, lz: l.at.z, lp: l.n ? turned(l.n) : -0.10, lt: 0.35, kl: 0.95,
-        rx: r.at.x, ry: r.at.y - ANKLE, rz: r.at.z, rp: r.n ? turned(r.n) : -0.10, rt: 0.35, kr: 0.95, stick: 0, frog: climb.surface && climb.surface.tree ? 0 : 1,
+        rx: r.at.x, ry: r.at.y - ANKLE, rz: r.at.z, rp: r.n ? turned(r.n) : -0.10, rt: 0.35, kr: 0.95, stick: 0, frog: holds.frog,
         ihl: 1, hlx: a.at.x, hly: a.at.y, hlz: a.at.z, wl: -0.5,
         /* The right hand picks something above. */
         ihr: 1, hrx_: mix(b.at.x, b.at.x - 0.12, pick), hry_: mix(b.at.y, 2.05, pick), hrz_: b.at.z - pick * 0.05, wr: -0.5,
@@ -781,19 +781,23 @@
     /**
      * Over a ledge: hanging by the hands, then propped on them, then a foot
      * is on top. h: height of the edge above the feet, d: distance to it.
+     * grips: where hands and feet find the edge (LedgePull.grips) in the space of the body; without them it is straight.
      */
-    function pullingUp(pull) {
+    function pullingUp(/** @type {any} */ pull, /** @type {any} */ grips) {
       var h = pull.h, d = pull.d, propped = smooth(1.25, 0.90, h), step = smooth(0.96, 0.66, h), follow = smooth(0.40, 0.04, h);
       var bent = propped * smooth(-0.05, 0.40, h), kick = Math.sin(h * 9) * (1 - step), hands = smooth(0.22, 0.60, h);
+      var a = grips ? grips.handL : { x: 0.23, y: h, z: d }, b = grips ? grips.handR : { x: -0.23, y: h, z: d };
+      var left = Math.max(grips ? grips.footL.y : h, 0), right = Math.max(grips ? grips.footR.y : h, 0), up = grips ? 0 : mix(-0.05, 0.08, propped), over = grips ? 0 : mix(-0.03, 0.08, propped);
+      if (grips) { palms.L.copy(grips.up); palms.R.copy(grips.up); }
       return pose({
         hy: 0.93 - bent * 0.10, hz: -0.06 - bent * 0.10, hrx: bent * 0.35, hrz: step * (1 - follow) * -0.08, srx: 0.04 + bent * 0.62, sry: (step - follow) * 0.12,
         nrx: mix(-0.55, -0.42, propped) * smooth(0, 0.5, h),
         /* The left foot climbs the rock and is set onto the edge, the right one is drawn after it. */
-        lx: 0.13, ly: mix(0.22 + kick * 0.14, Math.max(h, 0), step) + Math.sin(Math.PI * step) * 0.10, lz: mix(d - 0.17, d + 0.28, step), lp: mix(0.35, 0, step), lt: 0.2, kl: 0.45,
-        rx: -0.13, ry: mix(0.12 - kick * 0.12, Math.max(h, 0), follow) + Math.sin(Math.PI * follow) * 0.20, rz: mix(Math.max(d - 0.18, -0.35), d + 0.44, smooth(0.35, 1, follow)),
+        lx: 0.13, ly: mix(0.22 + kick * 0.14, left, step) + Math.sin(Math.PI * step) * 0.10, lz: mix(d - 0.17, d + 0.28, step), lp: mix(0.35, 0, step), lt: 0.2, kl: 0.45,
+        rx: -0.13, ry: mix(0.12 - kick * 0.12, right, follow) + Math.sin(Math.PI * follow) * 0.20, rz: mix(Math.max(d - 0.18, -0.35), d + 0.44, smooth(0.35, 1, follow)),
         rp: 0.45 + step * 0.5 - follow * 0.95, rt: 0.2, kr: 0.35, stick: 0,
-        ihl: hands, hlx: 0.23, hly: h + mix(-0.05, 0.08, propped), hlz: d + mix(-0.03, 0.08, propped), wl: mix(-0.3, -1.1, propped) * hands,
-        ihr: hands, hrx_: -0.23, hry_: h + mix(-0.05, 0.08, propped), hrz_: d + mix(-0.03, 0.08, propped), wr: mix(-0.3, -1.1, propped) * hands,
+        ihl: hands, hlx: a.x, hly: a.y + up, hlz: a.z + over, pl: grips ? hands : 0, pr: grips ? hands : 0, wl: mix(-0.3, -1.1, propped) * hands,
+        ihr: hands, hrx_: b.x, hry_: b.y + up, hrz_: b.z + over, wr: mix(-0.3, -1.1, propped) * hands,
         breath: 0.6
       });
     }
@@ -1037,7 +1041,7 @@
       var p;
       if (state === "swim") p = swimming(t, input);
       else if (state === "climb" || state === "hold") p = climbing(input.climb, t, input.holds, input.torch);
-      else if (state === "pull") p = pullingUp(input.climb.ledge);
+      else if (state === "pull") p = pullingUp(input.climb.ledge, input.holds);
       else if (skidding) p = skidding === "slide" ? sliding(t) : skidding === "tumble" ? tumbling(t) : along(RISE[risen], skidTime);
       else if (state === "rest") p = sitting(input.rest, t);
       else if (state === "air") p = airborne(input.vy);

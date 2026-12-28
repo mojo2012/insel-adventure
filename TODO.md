@@ -893,8 +893,9 @@ or foot aims at decides whether it looks right.
 - [x] Climbing: every hand and foot on its own hold on the drawn stone, kept while the body
       moves past, hips and chest close to the rock (`climb-holds.js`)
 - [x] Climbing takes both hands: the tool hangs on the belt meanwhile
-- [ ] Pulling up over a ledge: hands on the edge as it is, not on a straight one
-- [ ] Hands on the rungs of ladders
-- [ ] Others see one climb: the multiplayer messages do not say so yet
+- [x] Pulling up over a ledge: hands on the edge as it is, not on a straight one (`grips` in `ledge-pull.js`)
+- [x] Hands and feet on the rungs of ladders, above them on the trunk or the rock
+- [x] Others see one climb: the player state says what is climbed (`climb` in `multiplayer.js`), the holds are
+      found anew on the other side (`climb-feel.js`)
 
 The body itself stays where the collision puts it; this only places the limbs.

@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-const { find, passes, Pull, HIGH } = require("../assets/js/ledge-pull.js");
+const { find, grips: gripsOf, passes, Pull, HIGH } = require("../assets/js/ledge-pull.js");
 
 /** Boxes [x0, x1, z0, z1, bottom, top] on level ground. */
 function world(...boxes) {
@@ -98,4 +98,20 @@ test("the way over an edge leads through no stone", () => {
   assert.ok(passes(l, me, 0, (/** @type {any} */ at) => { way.push(at); return at.y < 1.4 ? 0.24 : 0; }), "the chest lies on the edge");
   assert.ok(way.length > 10 && way[way.length - 1].y === 1.6, "looked at all the way up");
   assert.ok(!passes(l, me, 0, (/** @type {any} */ at) => at.y > 1 ? 0.35 : 0), "a block in the way");
+});
+
+test("each hand lies on the edge as it runs", () => {
+  /* An edge along x that steps back on the right and is higher on the left. */
+  const edge = { x: 0, y: 2, z: 0, nx: 0, nz: 1 };
+  const top = (/** @type {number} */ x, /** @type {number} */ z) => (z < (x < 0 ? 0.15 : 0) ? 0 : x > 0 ? 2.1 : 2);
+  const grips = gripsOf(edge, top);
+  assert.ok(Math.abs(grips.handL.x - 0.23) < 1e-9 && Math.abs(grips.handL.y - 2.1) < 1e-9 && Math.abs(grips.handL.z) < 0.031);
+  assert.ok(Math.abs(grips.handR.x + 0.23) < 1e-9 && grips.handR.y === 2 && Math.abs(grips.handR.z - 0.15) < 0.031);
+  assert.equal(grips.footL.y, 2.1);
+  /* Where there is nothing, the straight edge. */
+  const none = gripsOf(edge, () => 0);
+  assert.deepEqual(none.handL, { x: 0.23, y: 2, z: 0 });
+  assert.equal(none.footR.y, 2);
+  /* A narrow edge: closer together. */
+  assert.ok(Math.abs(gripsOf(edge, (/** @type {number} */ x) => (Math.abs(x) < 0.18 ? 2 : 0)).handL.x - 0.16) < 1e-9);
 });

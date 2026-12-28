@@ -27,7 +27,8 @@
   /** @typedef {(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number) => HoldHit | null} HoldFeel */
   /** at: wrist or ankle, n: way out of the stone. @typedef {{ at: HoldPoint, n: HoldPoint | null }} Hold */
   /** @typedef {{ hand: boolean, side: number, pair: number, home: HoldPoint, hold: Hold | null, from: Hold | null, t: number, time: number }} HoldLimb */
-  /** @typedef {{ radius?: number, feel?: HoldFeel | null }} HoldWall */
+  /** middle, direction and half length of a rung, in the world. @typedef {{ x: number, y: number, z: number, sx: number, sz: number, half: number }} HoldRung */
+  /** @typedef {{ radius?: number, feel?: HoldFeel | null, rungs?: HoldRung[] | null }} HoldWall */
 
   /** Metres the body moves past one hold, up and to the side. */
   var STRIDE = { y: 0.50, x: 0.34 };
@@ -41,6 +42,10 @@
   var SHOULDER = { x: 0.19, y: 1.36, far: 0.53 }, HIP = { x: 0.10, y: 0.90, far: 0.80 };
   /** From the wrist to the middle of the palm, and half as thick as the hand; from the ankle to the ball of the foot, forward and down. */
   var PALM = 0.085, THICK = 0.028, BALL = 0.12, SOLE = 0.09;
+  /** Half as thick as a rung, and how far off the wished height one may be. */
+  var RUNG = 0.021, RUNG_OFF = 0.24;
+  /** How far behind an edge the palm lies. */
+  var OVER = 0.07;
   /** Most a foot is pitched up against the wall. */
   var PITCH = 0.55;
 
@@ -154,14 +159,30 @@
       }
       return { at: outOf(f, point(x, y, z)), n: n };
     }
+    /** The nearest rung of a ladder, or null beyond its ends. @param {HoldLimb} limb @param {HoldRung[]} rungs @param {HoldFrame} f @param {number} y @returns {Hold | null} */
+    rung(limb, rungs, f, y) {
+      var /** @type {Hold | null} */ best = null, least = RUNG_OFF, n = limb.hand ? unit(point(0, 0.35, -1)) : point(0, 1, 0);
+      for (var i = 0; i < rungs.length; i++) {
+        var r = /** @type {HoldRung} */ (rungs[i]), at = into(f, r), off = Math.abs(at.y - y);
+        if (off >= least) continue;
+        least = off;
+        var way = into(f, point(r.sx, 0, r.sz), true), s = (way.x < 0 ? -1 : 1) * limb.side * Math.min(limb.hand ? 0.17 : 0.13, r.half - 0.07);
+        var joint = this.joint(limb, point(at.x + way.x * s + n.x * RUNG, at.y + way.y * s + n.y * RUNG, at.z + way.z * s + n.z * RUNG + (limb.hand ? 0 : 0.02)), n);
+        best = { at: outOf(f, joint), n: outOf(f, n, true) };
+      }
+      return best;
+    }
     /** Sends a limb to its next hold, in seconds. @param {HoldLimb} limb @param {HoldFrame} f @param {HoldWall} wall @param {number} time */
     reach(limb, f, wall, time) {
       var v = this.speed, l = Math.max(Math.abs(v.x) / STRIDE.x, Math.abs(v.y) / STRIDE.y);
       /* Half a stride ahead of where the body will be by then. */
       var lead = l > 0.05 ? 0.5 / l + time : 0, x = limb.home.x + clamp(v.x * lead, -0.24, 0.24), y = limb.home.y + clamp(v.y * lead, -0.4, 0.4);
-      var next = wall.feel ? this.search(limb, f, wall.feel, x, y) : this.around(limb, wall.radius || 0, f, x, y);
+      var next = wall.rungs ? this.rung(limb, wall.rungs, f, y) : null;
+      if (!next) next = wall.feel ? this.search(limb, f, wall.feel, x, y) : this.around(limb, wall.radius || 0, f, x, y);
       /* Nothing to hold on to: the hand stays near the body. */
       if (!next) next = { at: outOf(f, limb.hand ? point(limb.side * 0.18, 1.25, this.body.hips + 0.26) : point(limb.side * 0.13, 0.22, this.body.hips + 0.02)), n: null };
+      /* The best one is where it is already. */
+      if (limb.hold && Math.hypot(next.at.x - limb.hold.at.x, next.at.y - limb.hold.at.y, next.at.z - limb.hold.at.z) < 0.02) return;
       limb.from = limb.hold || next; limb.hold = next; limb.t = 0; limb.time = time;
     }
     /** How far a limb is behind, in strides: 0.5 is time for the next hold. @param {HoldLimb} limb @param {HoldFrame} f */
@@ -172,7 +193,7 @@
     }
     /** Hips and chest follow the stone. @param {number} dt @param {HoldFrame} f @param {HoldWall} wall */
     lie(dt, f, wall) {
-      var feel = wall.feel, hips = -0.10, pitch = 0.16;
+      var feel = wall.rungs ? null : wall.feel, hips = -0.10, pitch = 0.16;   // a ladder is between the body and the stone
       if (feel) {
         var self = this, near = function (/** @type {number[]} */ heights, /** @type {number} */ wide) {
           var z = Infinity;
@@ -212,7 +233,7 @@
           this.all.forEach(function (l) { if (l.pair === next) self.reach(l, f, wall, time); });
         }
       }
-      return this.seen(f);
+      return Object.assign(this.seen(f), { frog: wall.feel && !wall.rungs ? 1 : 0 });
     }
     /** Where a limb is right now, in the frame: { at, n }. @param {HoldLimb} limb @param {HoldFrame} f @returns {Hold} */
     place(limb, f) {
@@ -228,6 +249,37 @@
       return { handL: this.place(l.handL, f), handR: this.place(l.handR, f), footL: this.place(l.footL, f), footR: this.place(l.footR, f), hips: this.body.hips, pitch: this.body.pitch };
     }
   }
+
+  /** @param {any} root the figure @returns {HoldFrame} */
+  function frameOf(root) { var p = root.position, r = root.rotation; return { x: p.x, y: p.y, z: p.z, face: r.y, lean: r.x }; }
+  /** Hands and feet of one figure in the world, on a wall or over an edge. feeler: what it feels (climb-feel.js). */
+  class Grasp {
+    constructor(/** @type {any} */ feeler) {
+      this.feeler = feeler; this.holds = new ClimbHolds();
+      /** The ledge the hands are on and where. @type {any} */ this.ledge = null;
+      /** @type {any} */ this.grips = null;
+    }
+    /** What the animation needs, or null. root: the figure; on: what is climbed; ledge: what it pulls itself over. @param {number} dt @param {any} root @param {any} on @param {any} ledge */
+    update(dt, root, on, ledge) {
+      var p = root.position, f = frameOf(root);
+      if (on) return this.holds.update(dt, f, this.feeler.wall(on, p));
+      this.holds.release();
+      if (!ledge) { this.ledge = null; return null; }
+      if (!this.ledge || this.ledge.x !== ledge.x || this.ledge.y !== ledge.y || this.ledge.z !== ledge.z) { this.ledge = ledge; this.grips = this.feeler.grips(ledge); }
+      var g = this.grips;
+      var up = into(f, point(0, 1, 0), true), self = this;
+      /* The palms lie flat on top, a little behind the edge. */
+      function lies(/** @type {HoldLimb} */ limb, /** @type {HoldPoint} */ at) {
+        var c = into(f, at);
+        c.z += OVER;
+        return self.holds.joint(limb, c, up);
+      }
+      return { up: up, handL: lies(this.holds.limbs.handL, g.handL), handR: lies(this.holds.limbs.handR, g.handR), footL: into(f, g.footL), footR: into(f, g.footR) };
+    }
+  }
+  ClimbHolds.Grasp = Grasp;
+  /** A place of the world in the space of a figure. @param {any} root @param {HoldPoint} p */
+  ClimbHolds.into = function (root, p) { return into(frameOf(root), p); };
 
   /**
    * A ray against triangles (nine numbers each, wound to face outwards): the first

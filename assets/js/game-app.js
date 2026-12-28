@@ -1444,7 +1444,7 @@ var session = IA.MultiplayerSession.create(THREE, {
   restoreFelled: felling.restoreFelled, showReeds: fields.showReeds,
   farm: fields.farm, leadRivers: pits.leadRivers, showTrenches: pits.showTrenches,
   get leavingPage() { return leavingPage; }, set leavingPage(value) { leavingPage = value; }, startGame, saveGame: saving.saveGame,
-  saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook, tracks,
+  saveNum: saving.saveNum, applySave: saving.applySave, stance: input.stance, gearBook: climbing.gearBook, climbing, player, tracks,
   /* The MMO chat line asks these before Enter may open it. */
   get settingsOpen() { return dialogs.settingsOpen; }, get helpOpen() { return dialogs.helpOpen; },
   get restartDialogOpen() { return restart.restartDialogOpen; }, get bindingCapture() { return dialogs.bindingCapture; },

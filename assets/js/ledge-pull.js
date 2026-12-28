@@ -133,6 +133,41 @@
     }
   }
 
+  /** Where hands and feet want to be: metres to the left of the middle and behind the edge. */
+  var HANDS = [[0.23, 0], [0.16, 0], [0.10, 0]], FEET = { left: [0.13, 0.28], right: [-0.13, 0.44] };
+  /**
+   * Where the hands lie on the edge as it really runs, each for itself, and the
+   * heights the feet are set down at. top(x, z): highest surface there, not
+   * much above the edge. Where a hand finds no edge it takes the straight one.
+   * @param {{ x: number, y: number, z: number, nx: number, nz: number }} ledge @param {(x: number, z: number) => number} top
+   */
+  function grips(ledge, top) {
+    function on(/** @type {number} */ side, /** @type {number} */ deep) {
+      var x = ledge.x + ledge.nz * side + ledge.nx * deep, z = ledge.z - ledge.nx * side + ledge.nz * deep;
+      return { x: x, y: top(x, z), z: z };
+    }
+    function holds(/** @type {{ y: number }} */ p) { return Math.abs(p.y - ledge.y) < 0.3; }
+    function hand(/** @type {number} */ side) {
+      for (var i = 0; i < HANDS.length; i++) {
+        var x = side * Number((HANDS[i] || [])[0]);
+        for (var deep = -0.25; deep < 0.36; deep += 0.03) {
+          var here = on(x, deep), behind = on(x, deep + 0.07);
+          /* The fingers need something level to lie on. */
+          if (holds(here) && holds(behind) && Math.abs(behind.y - here.y) < 0.09) return here;
+        }
+      }
+      var straight = on(side * 0.23, 0);
+      straight.y = ledge.y;
+      return straight;
+    }
+    function foot(/** @type {number[]} */ place) {
+      var p = on(Number(place[0]), Number(place[1]));
+      if (Math.abs(p.y - ledge.y) > 0.4) p.y = ledge.y;
+      return p;
+    }
+    return { handL: hand(1), handR: hand(-1), footL: foot(FEET.left), footR: foot(FEET.right) };
+  }
+
   /** On the way over the edge the chest lies on it; the middle of the body stays this far out of the stone, metres. */
   var CORE = 0.1;
   /**
@@ -144,6 +179,6 @@
     return true;
   }
 
-  InselAdventure.LedgePull = { LOW: LOW, HIGH: HIGH, STAMINA: STAMINA, find: find, passes: passes, Pull: Pull };
+  InselAdventure.LedgePull = { LOW: LOW, HIGH: HIGH, STAMINA: STAMINA, find: find, grips: grips, passes: passes, Pull: Pull };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.LedgePull;
 })(typeof window !== "undefined" ? window : globalThis);

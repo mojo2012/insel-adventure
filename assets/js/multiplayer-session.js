@@ -287,7 +287,7 @@
         tool: S.tools.equipped, low: stance.low,
         swim: S.swimming, dive: S.diving, rest: S.resting && !(game.restMove && game.restMove.walk),
         bed: (InselAdventure.Abilities.SleepingPlace.of(S.restingOn) || {}).pose === "edge", lay: S.resting && game.restMove ? game.restMove.lay : 0,
-        ground: S.grounded, skid: S.skid,
+        ground: S.grounded, skid: S.skid, climb: game.climbing.shown(game.player.rotation.x),
         act: bowDrawing() ? bowAim.weapon.move
           : game.playerAction && game.playerAction.t > 0 ? game.playerAction.type : null,
         aim: bowDrawing() ? bowAim.draw.power : 0,
@@ -368,7 +368,7 @@
         parts: model.parts, sprite: sprite,
         animation: InselAdventure.PlayerAnimation.create(THREE, model.parts,
           { reducedMotion: reducedMotion }),
-        walker: new tracks.Walker(), interp: new MP.Interpolator(140), lastSeen: 0, tool: "hand"
+        walker: new tracks.Walker(), grasp: new InselAdventure.ClimbHolds.Grasp(game.climbing.climber()), way: 0, interp: new MP.Interpolator(140), lastSeen: 0, tool: "hand"
       };
       mp.remotes[id] = remote;
       return remote;
@@ -379,6 +379,13 @@
       scene.remove(remote.root);
       delete mp.remotes[id];
     }
+    /** The edge somebody else goes over. @param {any} e */
+    function ledgeOf(e) { return { x: e.x, y: e.y, z: e.z, nx: Math.sin(e.a), nz: Math.cos(e.a) }; }
+    /** The climb of somebody else as the animation wants it (see pullingUp there for h and d). @param {any} remote @param {any} c */
+    function climbOf(remote, c) {
+      var edge = c.edge && InselAdventure.ClimbHolds.into(remote.root, c.edge);
+      return { way: remote.way, side: 0, radius: c.kind === "trunk" ? c.radius : 0, ledge: edge && { h: edge.y, d: edge.z } };
+    }
     function mpUpdateRemotes(dt, tNow) {
       var now = performance.now();
       Object.keys(mp.remotes).forEach(function (id) {
@@ -386,21 +393,24 @@
         var s = remote.interp.sample(now);
         if (!s || now - remote.lastSeen > 6000) { remote.root.visible = false; return; }
         remote.root.visible = true;
+        var c = s.climb, tool = c ? "hand" : s.tool;   // climbing takes both hands
+        remote.way += Math.abs(s.y - remote.root.position.y) < 1 ? s.y - remote.root.position.y : 0;
         remote.root.position.set(s.x, s.y, s.z);
-        remote.root.rotation.y = s.face;
-        if (remote.tool !== s.tool) {
-          remote.tool = s.tool;
+        remote.root.rotation.set(c ? c.lean : 0, s.face, 0, "YXZ");
+        if (remote.tool !== tool) {
+          remote.tool = tool;
           Object.keys(remote.parts.handTools).forEach(function (type) {
-            remote.parts.handTools[type].visible = type === s.tool;
+            remote.parts.handTools[type].visible = type === tool;
           });
-          remote.parts.rightFistMesh.visible = s.tool !== "hand";
-          remote.parts.rightOpenMesh.visible = s.tool === "hand";
+          remote.parts.rightFistMesh.visible = tool !== "hand";
+          remote.parts.rightOpenMesh.visible = tool === "hand";
         }
         remote.animation.update(dt, {
           time: tNow, speed: s.speed, face: s.face, grounded: s.ground,
           vy: 0, landed: 0, wading: false, swimming: s.swim, diving: s.dive,
-          torch: false, climb: null,
-          carrying: s.tool !== "hand" ? s.tool : null,
+          torch: false, climb: c && climbOf(remote, c),
+          holds: remote.grasp.update(dt, remote.root, c && c.kind !== "ledge" && c.kind !== "free" ? c : null, c && c.edge ? ledgeOf(c.edge) : null),
+          carrying: tool !== "hand" ? tool : null,
           skid: s.skid,
           ground: function (x, z) {
             if (!s.skid) return 0;
@@ -414,7 +424,7 @@
             : s.act ? { type: s.act, t: tNow % 0.7, walk: 0 } : null,
           fishing: false, reeling: false, bite: false
         });
-        if (!s.swim && !s.dive && !s.rest && !s.skid) {
+        if (!s.swim && !s.dive && !s.rest && !s.skid && !c) {
           tracks.follow(remote.walker, { parts: remote.parts, animation: remote.animation, x: s.x, y: s.y, z: s.z, face: s.face, grounded: s.ground, low: s.low });
         }
       });

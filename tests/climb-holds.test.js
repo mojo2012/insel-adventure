@@ -85,3 +85,36 @@ test("rays find the first face that looks at them, and nothing from inside", () 
   assert.equal(HoldRays.strike(face, 0, 0, 0, 0, 0, 1, 1.5), null);
   assert.equal(HoldRays.march(flat, 0, 0, 1, 0, 0, 1, 1), null);
 });
+
+test("on a ladder every hand and foot takes a rung", () => {
+  ["entity", "abilities", "tree-gear"].forEach((name) => require("../assets/js/" + name + ".js"));
+  const { TreeGear } = /** @type {any} */ (globalThis).InselAdventure;
+  /* It leans away along +z, whoever climbs it looks that way. */
+  const at = { a: -Math.PI / 2, x: 0, y: 0, z: 0, tx: 0, ty: 5, tz: 1 }, rungs = TreeGear.rungs(at), lean = Math.atan(1 / 5);
+  assert.ok(rungs.length > 12);
+  const holds = new ClimbHolds();
+  for (let i = 0; i < 160; i++) {
+    const y = 0.4 + i / 60, seen = holds.update(1 / 60, { x: 0, y, z: y / 5 - 0.35, face: 0, lean }, { feel: null, rungs });
+    assert.equal(seen.frog, 0);
+  }
+  holds.all.forEach((/** @type {any} */ limb) => {
+    const lies = Math.min(...rungs.map((/** @type {any} */ r) => Math.hypot(r.y - (limb.hold.at.y + (limb.hand ? 0.085 : -0.11)), r.z - limb.hold.at.z - (limb.hand ? 0 : 0.10))));
+    assert.ok(lies < 0.11, (limb.hand ? "hand " : "foot ") + limb.side + " is " + lies.toFixed(3) + " off a rung");
+    assert.equal(Math.sign(limb.hold.at.x), limb.side);
+  });
+  assert.ok(Math.abs(holds.limbs.handL.hold.at.y - holds.limbs.handR.hold.at.y) > 0.2, "not both hands on one rung");
+});
+
+test("nothing moves on a ladder while the climber rests", () => {
+  const { TreeGear } = /** @type {any} */ (globalThis).InselAdventure;
+  const rungs = TreeGear.rungs({ a: -Math.PI / 2, x: 0, y: 0, z: 0, tx: 0, ty: 5, tz: 0 });
+  for (let y = 0.5; y < 1; y += 0.07) {
+    const holds = new ClimbHolds(), frame = { x: 0, y, z: -0.3, face: 0, lean: 0 };
+    let moved = 0;
+    for (let i = 0; i < 240; i++) {
+      holds.update(1 / 60, frame, { feel: null, rungs });
+      if (i > 90 && holds.all.some((/** @type {any} */ l) => l.t < 1)) moved++;
+    }
+    assert.equal(moved, 0, "at " + y);
+  }
+});
