@@ -20,8 +20,8 @@ test("cut grass grows back slowly", () => {
   grass.cut(10, 0, 1, 0);
   assert.equal(grass.grown(10, 0, 0), 0);
   assert.equal(grass.grown(12, 0, 0), 1);
-  assert.equal(grass.stands(10, 0, 40), false);
-  assert.equal(grass.stands(10, 0, 50), true);
+  assert.equal(grass.stands(10, 0, 20), false);
+  assert.equal(grass.stands(10, 0, 25), true);
   grass.prune(TallGrass.REGROW_HOURS - 1); assert.equal(grass.cuts.length, 1);
   grass.prune(TallGrass.REGROW_HOURS); assert.equal(grass.cuts.length, 0);
   assert.equal(grass.grown(10, 0, 96), 1);
@@ -37,7 +37,7 @@ test("standing grass slows and forbids sprinting, a cut path does not", () => {
   assert.equal(TallGrass.pace(grass.resistance(10, 0, 0)), 1);
   assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 0)), true);
   assert.equal(grass.resistance(10, 3, 0), 1);
-  assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 60)), true);   // below the chest again
+  assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 60)), false);
   assert.equal(TallGrass.canSprint(grass.resistance(10, 0, 96)), false);
 });
 

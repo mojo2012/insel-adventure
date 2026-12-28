@@ -1,7 +1,7 @@
 /**
- * Insel Adventure - fields of tall grass that can be cut.
+ * Insel Adventure - one grass, one height, everywhere it grows.
  *
- * TallGrass remembers where grass was cut and how far it has grown back.
+ * Grass remembers where grass was cut and how far it has grown back.
  * Times are absolute game hours. No DOM, no Three.js; the blades themselves
  * are drawn by GroundCover.Grass.
  *
@@ -13,10 +13,14 @@
 
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  var CELL = 4, EDGE = 0.4;
+  var CELL = 4;
+  var MAX_HEIGHT = 1.3;   // metres, where the field is full
+  var SLOW_FROM = 0.05;   // metres: below this grass does not hold back
+  var SLOW_FULL = 0.6;    // metres: full resistance from here
+  var CUT_FROM = 0.3;     // metres: worth cutting from here
 
   class TallGrass {
-    /** field(x, z): how much tall grass belongs there, 0..1. */
+    /** field(x, z): how much grass belongs there, 0..1. */
     constructor(field) {
       /** @type {any[]} */ this.cuts;
       /** @type {Map<any, any>} */ this.grid;
@@ -46,19 +50,19 @@
         stands there (0..1.3 m), grown says how far it is back after
         cutting. Drawing and walking both read this height. */
     heightAt(/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ now) {
-      return Math.max(0, this.field(x, z)) * 1.3 * this.grown(x, z, now);
+      return Math.sqrt(Math.max(0, this.field(x, z))) * MAX_HEIGHT * this.grown(x, z, now);
     }
     /** How much the grass holds back whoever walks there, 0..1: nothing
-        below chest height (0.8 m), full at 1.2 m. */
+        below SLOW_FROM, full at SLOW_FULL. */
     resistance(x, z, now) {
       var height = this.heightAt(x, z, now);
-      return Math.max(0, Math.min(1, (height - 0.8) / 0.4));
+      return Math.max(0, Math.min(1, (height - SLOW_FROM) / (SLOW_FULL - SLOW_FROM)));
     }
     /** Walking speed left at a resistance. */
     static pace(resistance) { return 1 - 0.5 * resistance; }
     static canSprint(resistance) { return resistance < 0.4; }
     /** Is there grass to cut? */
-    stands(x, z, now) { return this.field(x, z) > EDGE && this.grown(x, z, now) >= 0.5; }
+    stands(x, z, now) { return this.heightAt(x, z, now) > CUT_FROM; }
     /** Cuts everything within the radius; returns the square metres of grass it gave. */
     cut(x, z, radius, now) {
       var hit = 0, all = 0, step = radius / 3;

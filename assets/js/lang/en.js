@@ -140,11 +140,11 @@
       },
       branch: {
         label: "Branch", plural: "Branches", verb: "cut off",
-        desc: "A branch from a living tree (machete, key Q) or from tall grass. Material for the bow, spear, sickle, trowel, machete and arrows. Can be stored in a cabinet."
+        desc: "A branch from a living tree (machete, key Q) or from grass. Material for the bow, spear, sickle, trowel, machete and arrows. Can be stored in a cabinet."
       },
       grassTuft: {
         label: "Grass tuft", plural: "Grass tufts", verb: "cut",
-        desc: "Cut from tall grass with the sickle (9) or machete (Q). Fletching for arrows and material for the bow. Can be stored in a cabinet."
+        desc: "Cut from grass with the sickle (9) or machete (Q). Fletching for arrows and material for the bow. Can be stored in a cabinet."
       },
       arrow: {
         label: "Arrow", plural: "Arrows", verb: "make", makeText: "Make arrows",
@@ -386,7 +386,7 @@
         reedTake: "<b>5</b> — take the knife and cut reeds",
         reedPrompt: "<b>E</b> — cut reeds",
         reedDesc: "With the knife. Building material, for a mat for example.",
-        grassPrompt: "<b>E</b> — cut the tall grass with the knife (gives grass tufts, clears the way)"
+        grassPrompt: "<b>E</b> — cut the grass with the knife (gives grass tufts, clears the way)"
       },
       saw: {
         label: "Saw",
@@ -425,13 +425,13 @@
       },
       sickle: {
         label: "Sickle",
-        desc: "Cut reeds and tall grass quickly (key 9, then E): more yield, less stamina",
+        desc: "Cut reeds and grass quickly (key 9, then E): more yield, less stamina",
         take: "Take the sickle",
         reedTake: "<b>9</b> — take the sickle and cut reeds",
         reedPrompt: "<b>E</b> — cut reeds with the sickle (yields more)",
         reedDesc: "With the sickle: more reeds and a grass tuft as well.",
         reedMore: "+{got} reeds and +1 grass tuft — the sickle cuts faster and yields more.",
-        grassPrompt: "<b>E</b> — cut the tall grass with the sickle (gives grass tufts, clears the way)",
+        grassPrompt: "<b>E</b> — cut the grass with the sickle (gives grass tufts, clears the way)",
         reapTake: "<b>E</b> — take the sickle and harvest the grain"
       },
       trowel: {
@@ -441,8 +441,8 @@
       },
       machete: {
         label: "Machete",
-        desc: "Clear tall grass and cut branches from living trees (key Q or inventory) without felling the tree",
-        grassPrompt: "<b>E</b> — cut the tall grass with the machete (gives grass tufts, clears the way)",
+        desc: "Clear grass and cut branches from living trees (key Q or inventory) without felling the tree",
+        grassPrompt: "<b>E</b> — cut the grass with the machete (gives grass tufts, clears the way)",
         prunePrompt: "<b>E</b> — {label}: cut off branches with the machete (cuts left: {pruneN}, the tree stays standing)",
         pruneDesc: "Cut off branches with the machete without felling the tree (cuts left: {pruneN})."
       },
@@ -464,10 +464,10 @@
       },
       scythe: {
         label: "Scythe",
-        desc: "Harvest ripe grain and mow tall grass (key Q or inventory, then E)",
+        desc: "Harvest ripe grain and mow grass (key Q or inventory, then E)",
         take: "Take the scythe",
         reapTake: "<b>E</b> — take the scythe and harvest the grain",
-        grassPrompt: "<b>E</b> — cut the tall grass with the scythe (gives grass tufts, clears the way)"
+        grassPrompt: "<b>E</b> — cut the grass with the scythe (gives grass tufts, clears the way)"
       },
       net: {
         label: "Net",
@@ -1062,7 +1062,7 @@
         breakOreOutVein: "Break ore out of the vein with the pickaxe.",
         cutOffBranches: "Cut off branches",
         treeHasBeenPruned: "This tree has been pruned — the branches grow back.",
-        clearTallGrass: "Clear the tall grass",
+        clearTallGrass: "Clear the grass",
         cutPathSickleMachete: "Cut a path with the sickle or machete and collect grass tufts.",
         digHole: "Dig a hole",
         shovelCostsStamina: "With the shovel. Costs stamina.",
@@ -1343,8 +1343,8 @@
         exhaustedRestSitDown: "You are exhausted. Rest or sit down (key X).",
         gotGotNeedNeed: "+{got} {got|reed|reeds} — you need {need} for {one} (you have {reed}).",
         gotGotReedEnough: "+{got} {got|reed|reeds} ({reed}) — enough for {one}, key B.",
-        gotGrassGot1: "+{got} grass {got|tuft|tufts} and +1 branch — the way through the tall grass is clear. It grows back in a few days.",
-        gotGrassGotWay: "+{got} grass {got|tuft|tufts} — the way through the tall grass is clear. It grows back in a few days.",
+        gotGrassGot1: "+{got} grass {got|tuft|tufts} and +1 branch — the way through the grass is clear. It grows back in a few days.",
+        gotGrassGotWay: "+{got} grass {got|tuft|tufts} — the way through the grass is clear. It grows back in a few days.",
         harvest: "Harvest",
         harvestGrain: "<b>E</b> — harvest grain",
         sow: "Sow",
@@ -1369,7 +1369,7 @@
         sownCanHarvestAbout: "Sown. You can harvest in about {decimal} days.",
         gotGrain: "+{got} grain",
         gotGrainHoeKey: "+{got} grain — with the hoe (key Q or inventory) you can start a field of your own.",
-        cantRunTallGrass: "You can't run in tall grass. Cut yourself a path with the sickle (9) or machete (Q).",
+        cantRunTallGrass: "You can't run in grass. Cut yourself a path with the sickle (9) or machete (Q).",
         mudSlowGoing: "Mud! It's slow going here, and jumps stay low.",
         mireSinkPastKnees: "Mire! You sink in past your knees. Stand still and you sink deeper — jumping hardly works here any more.",
         bogGroundGivingWay: "A bog! The ground is giving way and holds your feet fast — you can't jump here. Keep moving or find a way around it."
@@ -1433,7 +1433,7 @@
         treesGrowing: "Trees are growing …",
         plantingForest: "Planting the forest …",
         rocksStones: "Rocks and stones …",
-        meadowsFlowersTallGrass: "Meadows, flowers and tall grass …",
+        meadowsFlowersTallGrass: "Meadows, flowers and grass …",
         wrecksSpecialPlaces: "Wrecks and special places …",
         handingOutSupplies: "Handing out supplies …",
         shoresReedsRockArches: "Shores, reeds and rock arches …",
@@ -2500,7 +2500,7 @@
         leftStickWalkRight: "[Gamepad] left stick = walk, right stick = look around, [A] = action, [LT] = collect, [B] = jump, [X] = options, [Y] = eat, [LB/RB] = switch tool, press the right stick = switch view",
         keysGamepadTouchTarget: "With keys, gamepad or touch, the target in front of you is selected automatically and subtly highlighted; the controls you used last decide whether the dot or the highlight applies",
         runCostsStaminaJump: "[Shift|sprint] run (costs stamina) · [␣|jump] jump; when walking you land on stones, stumps and logs, when running you leap over them. In front of a ledge, a wall or a large rock (up to just under three meters) you grab the edge as you jump and pull yourself up. In mud and mire, jumps stay as low as the ground makes you slow; in a bog your feet are stuck and jumping does not work at all",
-        crouchSneakLieDown: "[C|crouch] crouch and sneak · [H|prone] lie down and crawl · press again or [␣|jump] = stand up. When you crouch, animals notice you much later, and later still in tall grass and on your belly — that is how you get close to deer, wild boars and iguanas",
+        crouchSneakLieDown: "[C|crouch] crouch and sneak · [H|prone] lie down and crawl · press again or [␣|jump] = stand up. When you crouch, animals notice you much later, and later still in grass and on your belly — that is how you get close to deer, wild boars and iguanas",
         waterHoldDiveSurface: "In the water: hold [C|crouch] = dive · [␣|jump] = surface (watch your air!)",
         steepUnbrokenRockFace: "On a steep, unbroken rock face you grab hold by yourself when you press against it (or with [E|interact]): [W]/[S] climb, [A]/[D] sideways, [E|interact] let go. Vines, moss and cracks hold well; smooth rock is slow, costs more stamina and you slip easily — even more so when tired or in the rain. A low ledge is still a matter of jumping: jump in front of it and you pull yourself up by the edge",
         climbTrunkTopPalm: "[W S|climb] climb a trunk; at the top of a palm [E|interact] picks the coconuts, at the top of an apple tree all the apples still hanging there — [E|interact] never makes you slide down; you go down on purpose with [S] or the options [G|choice]",
@@ -2514,7 +2514,7 @@
         trunkGroundFelledBlown: "[E|interact] at a trunk on the ground (felled, blown over or old deadwood): cut it up piece by piece with the saw (6) or axe (1) — each piece gives wood and the trunk gets visibly shorter; the saw gives more wood per piece",
         hammer3StonesStone: "[E|interact] with the hammer (3) at stones, stone piles and large rocks: smash them and get stone; at a steep rock face: mine rock — stone and rare bonus materials (coal, quartz, ores, sulfur, very rarely gold). Cracks stay in the face; a worn-out spot gives hardly anything more and recovers over several days. Smashed rocks also yield such finds now and then",
         holdBow7Spear: "Hold [E|interact] with the bow (7) or spear (8): the camera moves to the side over your shoulder, and white dots show the flight path, with a ring where the arrow or spear will hit. Aim with the mouse, arrow keys, gamepad (right stick, right trigger draws) or a finger — up/down raises and lowers the shot —, and let go to shoot or throw: the longer you hold, the faster and flatter it flies. [Esc] or the right mouse button lowers the weapon without a shot; you can't aim in the water, while climbing or lying down. Arrows stick in the ground and in trees and can be picked up again with [F|collect] (arrows are made from a branch, a stone and a grass tuft, key B). With the spear you stab at an animal that is very close instead of throwing; after a throw, pick it up again with [F|collect]. Deer, wild boars and iguanas stay on the ground as game: butcher them with [E|interact] (knife needed) to get raw meat — the campfire turns it into a roast, the smokehouse into smoked meat. A hit does more damage to unsuspecting animals, so sneak up crouched ([C|crouch]). You can hit fish in the water, too",
-        sickle9CutReeds: "[E|interact] with the sickle (9): cut reeds and tall grass quickly. Tall grass slows you down until you clear it with a sickle or machete. With the machete ([Q|toolCycle]) at a tree: cut off branches without felling it. With the trowel ([Q|toolCycle]): dig small and look for clay — a large hole and a well need the shovel (2)",
+        sickle9CutReeds: "[E|interact] with the sickle (9): cut reeds and grass quickly. Grass slows you down until you clear it with a sickle or machete. With the machete ([Q|toolCycle]) at a tree: cut off branches without felling it. With the trowel ([Q|toolCycle]): dig small and look for clay — a large hole and a well need the shovel (2)",
         veryLargeAncientGiant: "The very large, ancient giant trees are too thick for an axe, an ordinary saw or a machete — only the <b>band saw</b> (cycle with [Q|toolCycle], craft it from 3 wood, 2 branches and 2 iron ore) fells them, pass by pass with a visible notch. It also gets the most wood out of a giant trunk on the ground.",
         optionsMenuWhenMore: "[G|choice] options menu when more than one action is possible (for example climbing or mining rock)",
         collectAndEat: "[F|collect] collect (see above); eating happens in the inventory ([I|inventory]), or with the eat button on a phone and gamepad",
@@ -2525,7 +2525,7 @@
         menusMap: "Menus and map",
         openCloseInventoryTabs: "[I|inventory] open / close the inventory, with tabs: All, Food, Materials, Tools, Building materials, Other. Rare finds only appear once you have found them for the first time",
         buildCraftIconLeft: "[B|build] build & craft (or the icon on the left); number keys 1–7 build in the menu",
-        chooseHoeTillsField: "[Q|toolCycle] choose the hoe: [E|interact] tills a field, [E|interact] again sows a grain; [Q|toolCycle] choose the scythe: harvest ripe grain and mow tall grass. You find grain in wild cereals and old clay jars",
+        chooseHoeTillsField: "[Q|toolCycle] choose the hoe: [E|interact] tills a field, [E|interact] again sows a grain; [Q|toolCycle] choose the scythe: harvest ripe grain and mow grass. You find grain in wild cereals and old clay jars",
         hammerChoosePartsPlaces: "[3 3] with the hammer: choose parts; [E|interact] places the part, [R|drink] rotates it, [Esc] ends building; [E|interact] on a finished part: upgrade it or tear it down",
         openCloseLogbookTasks: "[L|logbook] open / close the logbook: tasks with progress, discoveries and your own notes, which are saved with your game",
         enlargeCloseIslandMap: "[M|map] enlarge / close the island map; clicking on the large map sets a waypoint (clicking again moves it, the marker or “Delete waypoint” removes it) — at the top an arrow and the distance in meters show the way to the waypoint. Only in debug mode (settings), [F12] or the “To the cross” button on the map takes you straight to the red cross for testing, at ground level (in deep water you swim there); without a cross nothing happens. The top left then also shows the “Place” field, where two numbers such as 979 / −183 take you straight there, the mouse shows the coordinates of the spot below it, and all places and ruins that can be found are on the map, the undiscovered ones written in red with a label and coordinates",
