@@ -225,8 +225,9 @@ test("Esc closes the multiplayer dialog wherever the focus sits", () => {
   const session = fs.readFileSync(__dirname + "/../assets/js/multiplayer-session.js", "utf8");
   const handler = session.slice(session.indexOf('document.addEventListener("keydown"'));
   /* No input-field restriction: a button, the chat, the code field or
-     no focus at all all close it, and the game behind stays untouched. */
-  assert.match(handler, /e\.key === "Escape" && mpEl\("mpOverlay"\)\.classList\.contains\("open"\)\) \{\s*e\.stopPropagation\(\);\s*mpClose\(\);/);
+     no focus at all all close it. It is a tab of the settings, which hear the
+     key after it: swallowed here, Esc would close neither. */
+  assert.match(handler, /e\.key === "Escape" && document\.getElementById\("settingsOverlay"\)\.classList\.contains\("open"\)\) \{ mpClose\(\); return; \}/);
   assert.doesNotMatch(handler.slice(0, handler.indexOf("});")), /tagName/);
   /* Closing leaves no focus in the hidden dialog, or typed keys would
      keep landing in the chat field instead of the game. */
@@ -248,7 +249,7 @@ test("Enter opens the MMO chat line above the tool belt", () => {
   const canOpen = session.slice(session.indexOf("function mpChatCanOpen"),
     session.indexOf("function mpOpen()"));
   for (const guard of ["S.buildOpen", "S.inventoryOpen", "S.logbookOpen",
-    "dialogOpen", "mpOverlay", "choiceMenuOpen", "findOpen", "INPUT"]) {
+    "dialogOpen", "settingsOverlay", "choiceMenuOpen", "findOpen", "INPUT"]) {
     assert.ok(canOpen.includes(guard), guard);
   }
   assert.match(session, /e\.code === "Enter" \|\| e\.code === "NumpadEnter"\) && !e\.repeat && mpChatCanOpen\(e\)/);

@@ -960,16 +960,12 @@
     });
     /* Esc closes the dialog like every other, wherever the focus sits:
        on a button, in the chat, the code or the name field, or nowhere.
-       It stops here, so the game behind does not also react to the key.
+       The settings themselves are closed in player-input.js.
        Enter opens the MMO chat line above the tool belt; in single
        player it points at the multiplayer instead, at most once a
        minute, so nobody wonders where the chat is. */
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && document.getElementById("settingsOverlay").classList.contains("open")) {
-        e.stopPropagation();
-        mpClose();
-        return;
-      }
+      if (e.key === "Escape" && document.getElementById("settingsOverlay").classList.contains("open")) { mpClose(); return; }
       if ((e.code === "Enter" || e.code === "NumpadEnter") && !e.repeat && mpChatCanOpen(e)) {
         e.preventDefault();
         e.stopPropagation();

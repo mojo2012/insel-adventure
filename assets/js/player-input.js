@@ -44,7 +44,6 @@
         if (f12Tag === "SELECT" || f12Tag === "INPUT" || f12Tag === "TEXTAREA") return;
         var openDialog = document.body.dataset.dialog;
         if (openDialog && openDialog !== "map") return;
-        if ($("mpOverlay").classList.contains("open")) return;
         keys[e.code] = false;
         teleportToWaypoint();
         return;
