@@ -10,6 +10,7 @@
 
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
+  if (typeof require === "function" && !InselAdventure.Capsule) require("./capsule.js");
   var MathUtils = InselAdventure.MathUtils, clamp = MathUtils.clamp, mix = MathUtils.lerp, smooth = MathUtils.smooth;
 
   var LOW = 0.6, HIGH = 1.9;      // metres of the edge above the feet: what is lower is stepped onto
@@ -22,7 +23,7 @@
    * The edge in front of somebody. at: { x, y, z } of the feet, dir: { x, z }.
    * world: floorAt(x, z, cap): highest top of a solid thing not above cap, or null;
    * fits(x, y, z): is there room for a standing body?
-   * Returns { x, y, z (the edge), nx, nz (into the ledge), to: { x, y, z } } or null.
+   * Returns { x, y, z (the edge), nx, nz (into the ledge), tan (lean of the face), to: { x, y, z } } or null.
    */
   function find(world, at, dir) {
     var l = Math.hypot(dir.x, dir.z);
@@ -40,7 +41,11 @@
     }
     return null;
   }
-  /** Distance and height of the first edge ahead, side metres to the left. */
+  /**
+   * Distance and height of the first edge ahead, side metres to the left; tan:
+   * how far the face below it leans back. A leaning face is no edge yet: the
+   * hands go on along it to where one could stand.
+   */
   function edgeAlong(world, at, dir, side, cap) {
     var x = at.x + dir.z * side, z = at.z - dir.x * side;
     function top(s) {
@@ -52,10 +57,17 @@
       if (top(s) === null) continue;
       var from = s - 0.1, to = s;
       for (var i = 0; i < 4; i++) { var half = (from + to) / 2; if (top(half) === null) from = half; else to = half; }
-      return { s: to, y: top(to) };
+      var foot = { s: to, y: Number(top(to)) }, y = foot.y;
+      for (var next = top(to + 0.05); next === null || next - y > 0.05; next = top(to + 0.05)) {
+        if (next === null || to >= REACH) return null;
+        to += 0.05; y = next;
+      }
+      return { s: to, y: y, tan: y - foot.y > 0.15 ? (to - foot.s) / (y - foot.y) : 0 };
     }
     return null;
   }
+  /** How far off the edge a body hangs with its feet h below it, on a face that leans by tan. */
+  function hanging(/** @type {number} */ h, /** @type {number} */ tan) { return tan ? Math.max(STAND, 0.30 + tan * h) : STAND; }
   function over(world, at, dir, edge, cap) {
     /* Turn square to the edge. */
     var left = edgeAlong(world, at, dir, 0.22, cap), right = edgeAlong(world, at, dir, -0.22, cap);
@@ -65,15 +77,21 @@
       if (straight) { dir = square; edge = straight; }
     }
     var ex = at.x + dir.x * edge.s, ez = at.z + dir.z * edge.s;
-    /* Free all the way up, in front of the edge. */
-    var bx = ex - dir.x * STAND, bz = ez - dir.z * STAND;
-    for (var i = 0; i < 3; i++) if (!world.fits(bx, mix(at.y + 0.05, edge.y - 0.65, i / 2), bz)) return null;
+    /* Free all the way up, in front of the edge; farther off below, where the
+       face leans or is uneven. */
+    var tan = [0, 0.15, 0.3].map(function (more) { return edge.tan + more; }).find(function (lean) {
+      return [0, 0.5, 1].every(function (part) {
+        var y = mix(at.y + 0.05, edge.y - 0.65, part), off = hanging(edge.y - y, lean);
+        return world.fits(ex - dir.x * off, y, ez - dir.z * off);
+      });
+    });
+    if (tan === undefined) return null;
     /* A place to stand on top. */
     var places = [0.5, 0.65, 0.38];
-    for (i = 0; i < places.length; i++) {
+    for (var i = 0; i < places.length; i++) {
       var tx = ex + dir.x * places[i], tz = ez + dir.z * places[i], ty = world.floorAt(tx, tz, edge.y + 0.35);
       if (ty !== null && Math.abs(ty - edge.y) < 0.36 && world.fits(tx, ty, tz)) {
-        return { x: ex, y: edge.y, z: ez, nx: dir.x, nz: dir.z, to: { x: tx, y: ty, z: tz } };
+        return { x: ex, y: edge.y, z: ez, nx: dir.x, nz: dir.z, tan: tan, to: { x: tx, y: ty, z: tz } };
       }
     }
     return null;
@@ -115,6 +133,17 @@
     }
   }
 
-  InselAdventure.LedgePull = { LOW: LOW, HIGH: HIGH, STAMINA: STAMINA, find: find, Pull: Pull };
+  /** On the way over the edge the chest lies on it; the middle of the body stays this far out of the stone, metres. */
+  var CORE = 0.1;
+  /**
+   * Does the way over this ledge lead through no stone? depth(at): how deep a standing body would be in it.
+   * @param {any} ledge @param {{ x: number, y: number, z: number }} from @param {number} tan @param {(at: { x: number, y: number, z: number }) => number} depth
+   */
+  function passes(ledge, from, tan, depth) {
+    for (var pull = new Pull(ledge, from, tan); !pull.done;) if (depth(pull.step(0.05)) > InselAdventure.Capsule.RADIUS - CORE) return false;
+    return true;
+  }
+
+  InselAdventure.LedgePull = { LOW: LOW, HIGH: HIGH, STAMINA: STAMINA, find: find, passes: passes, Pull: Pull };
   if (typeof module !== "undefined" && module.exports) module.exports = InselAdventure.LedgePull;
 })(typeof window !== "undefined" ? window : globalThis);

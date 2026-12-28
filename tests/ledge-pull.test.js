@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 require("../assets/js/core.js");
-const { find, Pull, HIGH } = require("../assets/js/ledge-pull.js");
+const { find, passes, Pull, HIGH } = require("../assets/js/ledge-pull.js");
 
 /** Boxes [x0, x1, z0, z1, bottom, top] on level ground. */
 function world(...boxes) {
@@ -18,6 +18,23 @@ test("a ledge in reach is found, with room to stand on it", () => {
   const l = find(world([-3, 3, 0.7, 4, 0, 1.6]), me, ahead);
   assert.ok(Math.abs(l.z - 0.7) < 0.02 && l.y === 1.6);
   assert.ok(l.to.z > 1 && l.to.y === 1.6);
+});
+
+test("on a face that leans back the hands go on to its edge, and the body stays before it", () => {
+  /* From 0.4 m ahead the face rises to 1.7 m over this many metres. */
+  for (const run of [0.2, 0.4, 0.6]) {
+    const face = (/** @type {number} */ z) => z < 0.4 ? null : Math.min(1.7, (z - 0.4) / run * 1.7);
+    const /** @type {any} */ slab = {
+      floorAt: (/** @type {number} */ _x, /** @type {number} */ z, /** @type {number} */ cap) => { const h = face(z); return h !== null && h <= cap ? h : null; },
+      fits: (/** @type {number} */ _x, /** @type {number} */ y, /** @type {number} */ z) => (face(z + 0.1) || 0) < y + 0.6
+    };
+    const l = find(slab, { x: 0, y: 0, z: 0 }, ahead);
+    assert.ok(l, "found with a run of " + run);
+    assert.ok(Math.abs(l.y - 1.7) < 0.1 && Math.abs(l.z - 0.4 - run) < 0.1, "at the edge, not on the face: " + l.y + " / " + l.z);
+    assert.ok(l.tan >= run / 1.7 - 0.05, "leans with it");
+  }
+  const steep = { floorAt: (/** @type {number} */ _x, /** @type {number} */ z, /** @type {number} */ cap) => z > 0.4 && (z - 0.4) * 3 <= cap ? (z - 0.4) * 3 : null, fits: () => true };
+  assert.equal(find(steep, me, ahead), null, "a face without an edge in reach");
 });
 
 test("too low, too high, too far or too narrow is no ledge", () => {
@@ -73,4 +90,12 @@ test("a climber goes over the edge without a leap and without passing through th
     }
     assert.ok(Math.abs(last.y - 5) < 1e-6 && Math.abs(last.z - 0.5) < 1e-6 && pull.lean < 1e-9);
   }
+});
+
+test("the way over an edge leads through no stone", () => {
+  const l = find(world([-3, 3, 0.7, 4, 0, 1.6]), me, ahead);
+  /** @type {any[]} */ const way = [];
+  assert.ok(passes(l, me, 0, (/** @type {any} */ at) => { way.push(at); return at.y < 1.4 ? 0.24 : 0; }), "the chest lies on the edge");
+  assert.ok(way.length > 10 && way[way.length - 1].y === 1.6, "looked at all the way up");
+  assert.ok(!passes(l, me, 0, (/** @type {any} */ at) => at.y > 1 ? 0.35 : 0), "a block in the way");
 });

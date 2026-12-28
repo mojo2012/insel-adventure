@@ -9,7 +9,8 @@
  *
  * world: column(x, z) -> [ground, bottom, top, bottom, top, ...] of the rock there,
  *        rocky(x, z)  -> blocks rather than bare slope?
- *        grip(x, z)   -> optional, better or worse holds.
+ *        grip(x, z)   -> optional, better or worse holds,
+ *        fits(place)  -> optional, can the body stand at { x, y, z }?
  * Same interface as the other surfaces in climbing.js. No DOM, no Three.js.
  */
 (function (global) {
@@ -151,7 +152,8 @@
         var p = d + places[i], here = column(p), top = floorOf(here, y + 0.35);
         if (Math.abs(top - y) > 0.36 || !room(here, top) || !room(column(p - 0.25), Math.max(top, y)) || !room(column(p + 0.3), top)) continue;
         if (Math.abs(floorOf(column(p + 0.4), top + 0.6) - top) > 0.6) continue;
-        return { x: this.x + this.ux * p, y: top, z: this.z + this.uz * p };
+        var place = { x: this.x + this.ux * p, y: top, z: this.z + this.uz * p };
+        if (this.fits(place)) return place;
       }
       return null;
     }
@@ -163,10 +165,12 @@
         var here = column(d), y = floorOf(here, this.y + PULL);
         if (y - this.y > Math.min(PULL, d) || y < this.y - 0.3 || !room(here, y) || !room(column(d - 0.25), y) || !room(column(d + 0.3), y)) continue;
         if (Math.abs(floorOf(column(d + 0.4), y + 0.6) - y) > 0.6) continue;
-        return { x: this.x + this.ux * d, y: y, z: this.z + this.uz * d };
+        var place = { x: this.x + this.ux * d, y: y, z: this.z + this.uz * d };
+        if (this.fits(place)) return place;
       }
       return null;
     }
+    fits(/** @type {{ x: number, y: number, z: number }} */ place) { return !this.world.fits || this.world.fits(place); }
     exit(end) {
       var top = end === "top" && this.over();
       if (top) return top;

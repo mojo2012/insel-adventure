@@ -10,7 +10,7 @@ const asset = (file) => require(path.join(__dirname, "..", "assets", file));
 asset("js/core.js"); asset("js/mesh-tools.js"); asset("js/data/world.js");
 const Crags = asset("js/crags.js"), { load } = asset("js/model-store.js");
 const { read, MODELS } = require("../tools/models/pack.js");
-const THREE = globalThis.THREE;
+const THREE = globalThis.THREE, Capsule = asset("js/capsule.js");
 
 /** @type {any[]} */
 let shapes = [];
@@ -64,12 +64,14 @@ test("one is stopped by the face, stands on top and passes below an overhang", (
   const field = new Crags.CragField([{ x: 100, y: 0, z: 50, face: 1.1, size: 1.2, shape: 0 }], shapes), c = field.crags[0];
   const box = field.shapes[0].solids.filter((b) => b.y0 < 1.2 && b.y1 > 1 && !field.shapes[0].solids.some((o) => o !== b && o.y1 > b.y0 && o.y0 < 1.8 && o.z1 > b.z1 && o.x0 < b.x1 && o.x1 > b.x0))[0];
   const inside = Crags.CragField.outOf(c, (box.x0 + box.x1) / 2, box.z1 - 0.1);
-  const out = field.resolve(inside.x, inside.z, 0, 0.42, 1.8), p = Crags.CragField.into(c, out.x, out.z);
+  const out = Capsule.settle(field, inside.x, inside.z, 3, () => 0, () => 1.8), p = Crags.CragField.into(c, out.x, out.z);
   assert.ok(p.z > box.z1 + 0.2 || p.x < box.x0 || p.x > box.x1, "pushed out in front of the drawn stone");
   const top = field.topAt(inside.x, inside.z);
   assert.ok(top > 1);
   assert.equal(field.floorAt(inside.x, inside.z, top + 0.1), top);
-  assert.deepEqual(field.resolve(inside.x, inside.z, top, 0.42, 1.8), { x: inside.x, z: inside.z });
+  const up = field.standAt(inside.x, inside.z, top);
+  assert.ok(up !== null && Math.abs(up - top) < 0.4);
+  assert.equal(Capsule.contact(field, inside.x, up, inside.z, up + 1.8), null, "free on top");
   assert.equal(field.floorAt(200, 200, 50), null);
   assert.ok(field.sight(out.x, 1, out.z, inside.x - out.x, 0, inside.z - out.z, 6) < 6);
   assert.equal(field.giveWay([{ x: 100, z: 50 }], 1).length, 1);
@@ -137,50 +139,44 @@ test("plants on a ledge stand on the stone one sees, most of them with room arou
 /** One crag of the given blocks [x0, x1, y0, y1, z0, z1] at the origin. */
 function rockOf(...blocks) {
   const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0, size: 1, shape: 0 }], shapes);
-  const drawn = blocks.map(([x0, x1, y0, y1, z0, z1]) => [
-    [x0, y1, z0, x0, y1, z1, x1, y1, z1], [x0, y1, z0, x1, y1, z1, x1, y1, z0], [x0, y0, z0, x1, y0, z1, x0, y0, z1], [x0, y0, z0, x1, y0, z0, x1, y0, z1],
-    [x0, y0, z0, x1, y0, z0, x1, y1, z0], [x0, y0, z0, x1, y1, z0, x0, y1, z0], [x0, y0, z1, x1, y1, z1, x1, y0, z1], [x0, y0, z1, x0, y1, z1, x1, y1, z1],
-    [x0, y0, z0, x0, y1, z0, x0, y1, z1], [x0, y0, z0, x0, y1, z1, x0, y0, z1], [x1, y0, z0, x1, y1, z1, x1, y1, z0], [x1, y0, z0, x1, y0, z1, x1, y1, z1]].flat());
+  /* Corners numbered 1 for x, 2 for y, 4 for z; every face looks outwards. */
+  const faces = [[2, 6, 7, 3], [0, 1, 5, 4], [0, 2, 3, 1], [4, 5, 7, 6], [0, 4, 6, 2], [1, 3, 7, 5]];
+  const drawn = blocks.map(([x0, x1, y0, y1, z0, z1]) => faces.flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flatMap((/** @type {any} */ k) => [k & 1 ? x1 : x0, k & 2 ? y1 : y0, k & 4 ? z1 : z0])));
   field.shapes = [{ reach: 20, solids: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })), surfaces: drawn, bounds: blocks.map(([x0, x1, y0, y1, z0, z1]) => ({ x0, x1, y0, y1, z0, z1 })) }];
   return field;
 }
-test("rock holds a body up but never throws it back", () => {
-  const field = rockOf([-3, 3, 0, 2, 0, 3]);
-  /* A shoulder is in the block after climbing down: no push, no way deeper, free along and away. */
-  const from = { x: 0, z: -0.1 };
-  assert.deepEqual(field.resolve(0, -0.1, 0, 0.42, 1.7, from), { x: 0, z: -0.1 });
-  const deeper = field.resolve(0.1, 0, 0, 0.42, 1.7, from);
-  assert.ok(Math.abs(deeper.x - 0.1) < 1e-9 && Math.abs(deeper.z + 0.1) < 1e-9, "slides along the wall");
-  assert.deepEqual(field.resolve(0, -0.2, 0, 0.42, 1.7, from), { x: 0, z: -0.2 });
-  const eased = field.resolve(0, -0.1, 0, 0.42, 1.7, { x: 0, z: -0.1, ease: 0.03 });
-  assert.ok(Math.abs(eased.z + 0.13) < 1e-9, "is eased out little by little");
-});
-test("between any blocks a step stays a step", () => {
-  const field = new Crags.CragField([{ x: 0, y: 0, z: 0, face: 0.7, size: 1, shape: 0 }, { x: 9, y: 1, z: 4, face: 2.1, size: 1.1, shape: 1 }], shapes);
-  let caught = 0;
-  for (let i = 0; i < 4000; i++) {
-    const x = Math.sin(i * 1.7) * 14, z = Math.cos(i * 2.3) * 14, y = (i % 23) * 0.4 - 2, a = i * 0.9;
-    const inside = field.touching(x, z, 0, (c, b) => c.y + b.y1 * c.size > y + 0.6 && c.y + b.y0 * c.size < y + 0.6);
-    if (inside) { caught++; continue; }
-    const to = field.resolve(x + Math.sin(a) * 0.15, z + Math.cos(a) * 0.15, y, 0.42, 1.7, { x, z });
-    assert.ok(Math.hypot(to.x - x, to.z - z) < 0.32, "thrown " + Math.hypot(to.x - x, to.z - z));
-  }
-  assert.ok(caught < 3000);
-});
 test("a broken corner is no invisible wall", () => {
   /* Drawn stone only in the back half of its box: the front half is air. */
   const field = rockOf([-3, 3, 0, 2, 0, 3]);
   field.shapes[0].surfaces = field.shapes[0].surfaces.map((/** @type {number[]} */ corners) => corners.map((v, i) => i % 3 === 2 ? v - 1.5 : v));
   field.shapes[0].bounds = [{ x0: -3, x1: 3, y0: 0, y1: 2, z0: -1.5, z1: 1.5 }];
-  assert.deepEqual(field.resolve(0, 2, 0, 0.42, 1.7, { x: 0, z: 2.2 }), { x: 0, z: 2 }, "free where the box is, but no stone");
-  const stopped = field.resolve(0, 1.8, 0, 0.42, 1.7, { x: 0, z: 2.2 });
-  assert.ok(stopped.z > 1.8, "stopped by the drawn face, got " + stopped.z);
+  assert.equal(Capsule.contact(field, 0, 0, 2, 1.7), null, "free where the box is, but no stone");
+  assert.ok(Capsule.contact(field, 0, 0, 1.8, 1.7), "stopped by the drawn face");
 });
-test("an overhang is noticed before the head is in it", () => {
-  const field = rockOf([-3, 3, 1.9, 4, 0, 3]);
-  assert.equal(field.headIn(0, 1, 0, 1.7), false);
-  assert.equal(field.headIn(0, 1, 0.5, 1.7), true);
-  assert.deepEqual(field.resolve(0, 1.1, 0.5, 0.42, 1.7, { x: 0, z: 1 }), { x: 0, z: 1.1 });
+test("stone is found up to the border of a cell and over it", () => {
+  const field = new Crags.CragField([{ x: 25.9, y: 0, z: 5, face: 0, size: 1, shape: 0 }], [{ reach: 6, surfaces: [], bounds: [] }]);
+  assert.equal(field.at(31.9, 5).length, 1);
+  assert.equal(field.at(32.3, 5).length, 1, "a body just past it still touches");
+});
+test("the blocks of the files are closed and look outwards all over", () => {
+  for (const shape of shapes) for (const c of shape.surfaces) {
+    const edges = new Map(), at = (/** @type {number} */ i) => [0, 1, 2].map((k) => Math.round(c[i + k] * 200)).join();
+    let volume = 0;
+    for (let i = 0; i < c.length; i += 9) {
+      const p = [at(i), at(i + 3), at(i + 6)];
+      p.forEach((a, k) => { const b = p[(k + 1) % 3]; if (a !== b) { edges.set(a + "|" + b, (edges.get(a + "|" + b) || 0) + 1); edges.set(b + "|" + a, (edges.get(b + "|" + a) || 0) - 1); } });
+      volume += c[i] * (c[i + 4] * c[i + 8] - c[i + 5] * c[i + 7]) + c[i + 1] * (c[i + 5] * c[i + 6] - c[i + 3] * c[i + 8]) + c[i + 2] * (c[i + 3] * c[i + 7] - c[i + 4] * c[i + 6]);
+    }
+    assert.ok([...edges.values()].every((n) => n === 0), nameOf(shape) + " has a face the wrong way round");
+    assert.ok(volume > 0, nameOf(shape) + " is inside out");
+  }
+});
+test("turned the wrong way round a block is still solid from outside", () => {
+  const field = rockOf([-3, 3, 0, 2, 0, 3]), right = field.standAt(0, 1.5, 2.5);
+  const turned = rockOf([-3, 3, 0, 2, 0, 3]);
+  turned.shapes[0].surfaces = turned.shapes[0].surfaces.map((/** @type {number[]} */ c) => c.map((_, i) => Number(c[i % 9 < 3 ? i : i % 9 < 6 ? i + 3 : i - 3])));
+  assert.ok(right !== null && Math.abs(right - 2) < 0.02);
+  assert.equal(turned.standAt(0, 1.5, 2.5), right);
 });
 
 test("one stands on the stone one sees, not on the corner of its box", () => {

@@ -13,6 +13,14 @@
   var data = InselAdventure.GameData || (InselAdventure.GameData = {});
 
   data.news = [
+    { tag: "Verbessert", title: "Im Sprung an die Kante",
+      text: "Wer gegen einen Felsen springt, hält sich jetzt auch dann an der Oberkante fest und zieht sich hoch, wenn die Wand darunter schräg oder uneben ist. Bisher griffen die Hände dort oft ins Leere.",
+      en: { title: "Grabbing the edge in mid-jump",
+        text: "Jumping at a rock, you now hold on to its upper edge and pull yourself up even where the face below leans back or is uneven. Until now the hands often found nothing there." } },
+    { tag: "Behoben", title: "Felsen sind jetzt wirklich fest",
+      text: "In Felsen kann man nicht mehr hineinrutschen und nicht mehr durch sie hindurchhüpfen: Die Figur hat jetzt einen richtigen Körper, der genau am sichtbaren Stein anstößt. Sprünge enden an der Unterseite, über Kanten rollt man sauber ab, und unter niedrigen Vorsprüngen kommt man geduckt durch. Auch beim Klettern bleibt sie vor dem Fels und über dem Boden.",
+      en: { title: "Rocks are really solid now",
+        text: "You can no longer slip into rocks or jump right through them: the figure now has a proper body that meets exactly the stone you see. Jumps end at its underside, you roll cleanly over edges, and below low overhangs you get through by crouching. While climbing, too, it stays in front of the rock and above the ground." } },
     { tag: "Aussehen", title: "Der Vulkan sieht aus wie ein Vulkan",
       text: "Oben am Vulkan liegt jetzt dunkler Lavakies mit losen Brocken, dazwischen rostrote Schlacke und Aschefelder. Rinnen ziehen sich vom Krater den Hang hinunter, um den Krater leuchten gelbe Schwefelkrusten, und die Felsen dort sind dunkler.",
       en: { title: "The volcano looks like a volcano",

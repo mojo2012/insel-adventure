@@ -1268,6 +1268,9 @@ Three.js dependency and can be tested in Node.
 - `assets/js/volcano-ground.js` — `VolcanoGround`: the bare ground of the volcano,
   lava gravel, red slag, ash, rills and sulfur, one more piece of the ground
   shader; its colours and measures are in `assets/js/data/volcano-ground.js`
+- `assets/js/capsule.js` — `Capsule`: the body of the player as an upright
+  capsule against drawn triangles: where it touches, what it stands on, the
+  ceiling above it and the nearest free place. Crags are solid through it
 - `assets/js/ledge-pull.js` — `LedgePull`: finds the edge of a ledge in front of
   somebody who jumps and moves the body over it, also for climbers who reach
   the edge of their wall (no DOM, no Three.js)

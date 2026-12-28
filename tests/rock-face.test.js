@@ -97,3 +97,11 @@ test("a leaning wall that bends into level ground has an edge too, an even slope
   assert.ok(edge && edge.y > 5.85 && edge.to.y === 6);
   assert.ok(up(slope(1e9)) === null);
 });
+
+test("only where the body fits does the climb end on top", () => {
+  const blocks = [[10, -1, 2.5], [11.2, 2, 6]], face = start(blocks);
+  assert.ok(face);
+  face.world.fits = (/** @type {any} */ place) => place.y > 5;
+  assert.equal(climb(face, blocks, 40), "top", "climbs on past a step too narrow to stand on");
+  assert.equal(face.exit("top").y, 6);
+});

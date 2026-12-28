@@ -15,6 +15,14 @@
       refreshHUD, hunting, findOpen, MOVES, stepAction, wadeThroughGrass, footing, sinkIn, menus, input, windDir, updateSwimState, standUp
     } = game;
 
+    var Capsule = InselAdventure.Capsule || require("./capsule.js");
+    /** Height of somebody who stands upright. */
+    var STANDING = new (InselAdventure.Stance || require("./stance.js"))().height;
+    /** Longest way between two looks at what is around, well below the half width of the body. */
+    var STRIDE = 0.18;
+    /** Off a crag a step down of this much is still walked, more is a fall. */
+    var DROP = 0.65;
+
     /* Walk to a spot in short steps, so no thin wall is ever jumped over.
        Trees and stones on the hill above do not matter down here. */
     function moveInCave(toX, toZ) {
@@ -25,20 +33,27 @@
       }
       return { x: x, z: z };
     }
-    /** Pushes a body at height y out of everything built, grown and fallen but bushes. */
-    function pushOut(at, y, from) {
+    /** Pushes a body at height y out of everything built, grown and fallen but bushes; crags are for stoneFree(). */
+    function pushOut(at, y) {
       at = forestStreamer.collide(at.x, at.z);
       at = home.collideHutWalls(at.x, at.z);
       at = places.resolve(at.x, at.z, y, 0.42, input.stance.height);
       at = vineRocks.resolve(at.x, at.z, y, 0.42);
       at = rockArches.resolve(at.x, at.z, y, 0.42, input.stance.height);
-      at = game.crags.resolve(at.x, at.z, y, 0.42, input.stance.height, from);
       logBridges.forEach(function (b) { at = b.resolve(at.x, at.z, y, 0.35, S.swimming ? 1.2 : 1.7); });
       return at;
     }
-    /** Would stepping up here put the head into an overhanging rock? */
-    function headIn(x, z) {
-      return game.crags.at(x, z).length > 0 && game.crags.headIn(x, z, home.standingHeight(x, z, S.py), input.stance.height);
+    /** Height of the feet at (x, z): on what is stepped onto there, else where they are. */
+    function feetAt(/** @type {number} */ x, /** @type {number} */ z) {
+      if (S.swimming) return S.py;
+      var floor = home.standingHeight(x, z, S.py);
+      return S.grounded && floor > S.py - DROP ? floor : Math.max(S.py, floor);
+    }
+    /* Going down a step the head is still up where it was. */
+    function headAt(/** @type {number} */ x, /** @type {number} */ z) { return Math.max(S.py, feetAt(x, z)) + input.stance.height + Capsule.HAIR; }
+    /** The place out of all crags nearest to (x, z), at most some metres away, or null. */
+    function stoneFree(/** @type {number} */ x, /** @type {number} */ z, /** @type {number} */ most) {
+      return game.crags.at(x, z).length ? Capsule.settle(game.crags, x, z, most, feetAt, headAt) : { x: x, z: z };
     }
     /** The lava lake: nobody walks in. The same depth that counts as
         touching it (volcano-lava.js) stops the step, shore pockets too. */
@@ -54,12 +69,13 @@
       var start = collisionGrid.resolve(x, z, 0.42, S.py), drag = 1 - 0.68 * start.depth;
       var dx = (toX - x) * drag, dz = (toZ - z) * drag;
       S.speedNow *= drag;
-      var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.18));
+      var steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / STRIDE));
       for (var i = 0; i < steps; i++) {
         var at = collisionGrid.resolve(x + dx / steps, z + dz / steps, 0.42, S.py);
         if (at.depth > depth) { depth = at.depth; soft = at.soft; }
-        at = pushOut(at, S.py, { x: x, z: z, ease: dt * 1.5 });
-        if (S.grounded && !S.swimming && headIn(at.x, at.z) && !headIn(x, z)) at = !headIn(at.x, z) ? { x: at.x, z: z } : !headIn(x, at.z) ? { x: x, z: at.z } : { x: x, z: z };
+        at = pushOut(at, S.py);
+        /* Last of all: whatever pushed the body, it never ends up in stone. */
+        at = stoneFree(at.x, at.z, STRIDE * 2) || { x: x, z: z };
         if (tooHot(at.x, at.z) && !tooHot(x, z)) at = !tooHot(at.x, z) ? { x: at.x, z: z } : !tooHot(x, at.z) ? { x: x, z: at.z } : { x: x, z: z };
         x = at.x; z = at.z;
       }
@@ -85,14 +101,15 @@
     var ledgeWorld = {
       floorAt: function (x, z, cap) {
         var /** @type {number | null} */ best = null;
-        [raisedFloorAt(x, z, cap - 0.6), stoneFloorAt(x, z, cap - 0.4), places.floorAt(x, z, cap - 0.4)].forEach(function (h) {
+        [game.crags.floorAt(x, z, cap - 0.6), raisedFloorAt(x, z, cap - 0.6), stoneFloorAt(x, z, cap - 0.4), places.floorAt(x, z, cap - 0.4)].forEach(function (h) {
           if (h !== null && h <= cap && (best === null || h > best)) best = h;
         });
         return best !== null && best > groundH(x, z) ? best : null;
       },
       fits: function (x, y, z) {
         var at = pushOut(collisionGrid.resolve(x, z, 0.42, y), y), roof = places.boxes.ceilingAt(x, z, y + 0.9);
-        return Math.hypot(at.x - x, at.z - z) < 0.12 && groundH(x, z) < y + 0.5 && (roof === null || roof > y + 1.7);
+        /* A gap lower than the body is no place to stand. */
+        return Math.hypot(at.x - x, at.z - z) < 0.12 && !Capsule.contact(game.crags, x, y, z, y + STANDING + Capsule.HAIR) && groundH(x, z) < y + 0.5 && (roof === null || roof > y + 1.7);
       }
     };
     /** Can one get from a to b with the feet at height y, past walls and down no edge? The last step must be free of everything. */
@@ -102,19 +119,21 @@
         var x = a.x + (b.x - a.x) * i / steps, z = a.z + (b.z - a.z) * i / steps, at = { x: x, z: z };
         if (i === steps) at = collisionGrid.resolve(x, z, 0.42, y);
         at = pushOut(at, y);
-        if (Math.hypot(at.x - x, at.z - z) > 0.12) return false;
+        if (Math.hypot(at.x - x, at.z - z) > 0.12 || Capsule.contact(game.crags, x, y, z, y + input.stance.height)) return false;
       }
       return Math.abs(home.standingHeight(b.x, b.z, y) - y) < 0.7;
     }
+    /** How deep somebody who stands there would be in a crag. */
+    function depthAt(/** @type {{ x: number, y: number, z: number }} */ p) { var hit = Capsule.contact(game.crags, p.x, p.y, p.z, p.y + STANDING + Capsule.HAIR); return hit ? hit.depth : 0; }
     /** Jumping in front of a ledge: the hands grab its edge. True if they do. */
     function grabLedge() {
       if (S.pulled !== false || S.swimming || S.vy > 2.5 || places.caveAt(S.px, S.pz, S.py)) return false;
       var ledge = InselAdventure.LedgePull.find(ledgeWorld, { x: S.px, y: S.py, z: S.pz }, heading || { x: Math.sin(S.face), z: Math.cos(S.face) });
-      if (!ledge) return false;
+      if (!ledge || !InselAdventure.LedgePull.passes(ledge, { x: S.px, y: S.py, z: S.pz }, ledge.tan, depthAt)) return false;
       S.pulled = true;
       if (S.stamina < InselAdventure.LedgePull.STAMINA) { toast(phrase("playerMovement.tooExhaustedPullYourself")); return false; }
       tire(InselAdventure.LedgePull.STAMINA);
-      game.climbing.startLedge(ledge);
+      game.climbing.startLedge(ledge, ledge.tan);
       return true;
     }
     var heading = null;   // where the player is walking, null at rest
@@ -290,18 +309,22 @@
         toast(phrase("playerMovement.galeForceGustsWalking"));
       }
     }
+    /** Out of the stone somebody was put into, by a save, a jump on the map or letting go of a wall. */
+    function freeBody() {
+      if (!game.crags.at(S.px, S.pz).length || stoneFree(S.px, S.pz, 0) && !game.crags.inside(S.px, S.py + input.stance.height / 2, S.pz)) return;
+      for (var r = 0.1; r < 4; r += 0.1) for (var i = 0; i < 16; i++) {
+        var x = S.px + Math.cos(i * Math.PI / 8) * r, z = S.pz + Math.sin(i * Math.PI / 8) * r;
+        if (!stoneFree(x, z, 0) || game.crags.inside(x, S.py + input.stance.height / 2, z)) continue;
+        S.px = x; S.pz = z;
+        return;
+      }
+    }
     /** Gravity, ground, swimming and diving. True after a deadly fall. */
     function settleBody(dt, tNow) {
       var fatalFall = false;
       game.playerView.landedWith = 0;
+      freeBody();
       var gHeight = home.standingHeight(S.px, S.pz, S.py), stoneTop = stoneFloorAt(S.px, S.pz, S.py);
-      /* The head gets the same span as the feet: stone overhanging the body
-         caps how high the feet may rest, so the head never ends in rock.
-         Never far below the floor itself, though: whoever falls onto a
-         stone under an overhang lands on it, and the sideways push-out
-         eases the body out from under the stone instead of sinking in. */
-      var ceiling = game.crags.ceilingSpan(S.px, S.pz, Math.min(S.py, gHeight), input.stance.height, 0.38);
-      if (ceiling !== null) gHeight = Math.max(gHeight - 0.35, Math.min(gHeight, ceiling - input.stance.height));
       var wLevel = waterLevelAt(S.px, S.pz);
       // A hut floor above the water keeps the player dry inside.
       var depth = Math.min(waterDepthAt(S.px, S.pz), wLevel - gHeight);
@@ -315,15 +338,23 @@
       } else if (!S.grounded) {
         if (grabLedge()) return false;
         S.vy -= 19 * dt;
+        var before = S.py, top = S.py + input.stance.height + Capsule.HAIR;
         S.py += S.vy * dt;
+        /* A jump ends at the underside of a rock, as it does at a roof. */
+        var room = S.vy > 0 ? Capsule.rise(game.crags, S.px, top, S.pz) - top : Infinity;
+        if (S.py - before > room) { S.py = before + Math.max(0, room); S.vy = 0; }
         /* Sliding down the side of a stone or trunk, not into it. */
         if (S.vy < 0 && !S.swimming) {
           var beside = movePlayer(S.px, S.pz, dt);
           S.px = beside.x; S.pz = beside.z;
+          /* Between two steep faces there is no way down: held fast there. */
+          if (S.py > floorY && !stoneFree(S.px, S.pz, STRIDE * 2)) { S.py = floorY = before; }
         }
         var ceiling = S.vy > 0 ? places.boxes.ceilingAt(S.px, S.pz, S.py + 0.9) : null;
         if (ceiling !== null && S.py + 1.72 > ceiling) { S.py = ceiling - 1.72; S.vy = 0; }
-        if (S.py <= floorY) {
+        /* On the way up a step only lifts the feet; one lands on the way down. */
+        if (S.vy > 0 && !S.swimming) S.py = Math.max(S.py, floorY);
+        else if (S.py <= floorY) {
           var impact = -S.vy;
           S.py = floorY; S.vy = 0; S.grounded = true;
           game.playerView.landedWith = impact;
@@ -383,7 +414,7 @@
           S.breath = clamp(S.breath + dt * 34, 0, 100);
           if (S.breath > 40) S.announced.breath = false;
         }
-      } else if (gHeight < S.py - (S.onStone ? 0.3 : S.onCrag ? 0.65 : 1.35) && !home.playerInHut()) {
+      } else if (gHeight < S.py - (S.onStone ? 0.3 : S.onCrag ? DROP : 1.35) && !home.playerInHut()) {
         // Walked off a ledge or cliff edge: fall instead of snapping down.
         S.grounded = false;
         S.vy = Math.min(S.vy, -0.5);
@@ -394,7 +425,7 @@
         /* Stepping onto a stone takes a moment. */
         var onStone = !S.swimming && stoneTop !== null && stoneTop >= gHeight - 0.01 && stoneTop > groundH(S.px, S.pz) + 0.05;
         /* Steps of a crag are taken smoothly, up and down. */
-        var onCrag = !S.swimming && !onStone && game.crags.floorAt(S.px, S.pz, Math.max(S.py, gHeight)) === gHeight, pace = dt * Math.max(4.5, S.speedNow * 1.8);
+        var onCrag = !S.swimming && !onStone && game.crags.standAt(S.px, S.pz, S.py) === gHeight, pace = dt * Math.max(4.5, S.speedNow * 1.8);
         S.py = onStone ? Math.min(gHeight, S.py + dt * 3.6) : onCrag || S.onCrag ? clamp(gHeight, S.py - pace, S.py + pace) : gHeight;
         S.onCrag = onCrag || S.onCrag && Math.abs(S.py - gHeight) > 0.01;
         S.onStone = onStone;

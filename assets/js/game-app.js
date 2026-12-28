@@ -1128,7 +1128,7 @@ window.addEventListener("pageshow", function (e) {
 var input = IA.PlayerInput.create({
   holdState: work.holdState, holdPress: work.holdPress, holdRelease: work.holdRelease, armHold: work.armHold, workAct: work.act, clamp, camera, renderer,
   get softwareRenderer() { return softwareRenderer; }, isBound, gameSettings, atmosphere, hungerBy, updateChunkVisibility: instancing.updateChunkVisibility,
-  refreshLocalGround: meadow.refreshLocalGround, player, setInputMode: aiming.setInputMode, places, S, parts, TOOLS, TOOL_ORDER,
+  refreshLocalGround: meadow.refreshLocalGround, player, setInputMode: aiming.setInputMode, places, get crags() { return cliffs.crags; }, S, parts, TOOLS, TOOL_ORDER,
   initAudio: sound.initAudio, noiseBurst: sound.noiseBurst, sfx: sound.sfx, get helpOpen() { return dialogs.helpOpen; },
   toggleHelp: dialogs.toggleHelp, get settingsOpen() { return dialogs.settingsOpen; }, get bindingCapture() { return dialogs.bindingCapture; },
   captureBinding: dialogs.captureBinding, toggleSettings: dialogs.toggleSettings, toggleInventory: dialogs.toggleInventory,

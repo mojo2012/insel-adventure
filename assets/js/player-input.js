@@ -193,7 +193,8 @@
     /** Free height above the feet. */
     function roomAbove() {
       var above = places.boxes.ceilingAt(S.px, S.pz, S.py + 0.3);
-      return above === null ? Infinity : above - S.py;
+      var top = S.py + stance.height + InselAdventure.Capsule.HAIR, rock = InselAdventure.Capsule.rise(game.crags, S.px, top, S.pz) - InselAdventure.Capsule.HAIR;
+      return Math.min(above === null ? Infinity : above, rock) - S.py;
     }
     function stepStance(dt) {
       if (S.swimming || game.climbing.climb || S.resting) { if (stance.low) { stance.reset(); refreshHUD(); } return; }

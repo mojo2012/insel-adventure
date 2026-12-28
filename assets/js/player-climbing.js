@@ -18,12 +18,13 @@
       nutsLeft, pickNut, isPlantedAppleHole, plantedAppleTree, appleKeyOf, applesLeft, pickAllApples, absHours, felledKey, treePartsOf,
       choiceMenuOpen, openChoiceMenu, menuChoiceButton, saveGame, movePlayer, wishedDirection, hunting, input
     } = game;
+    var Capsule = InselAdventure.Capsule || require("./capsule.js");
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Climbing =================
        Rules and surfaces live in climbing.js and vine-rocks.js. climb.fall is the
        tumble down a rock face; off a tower the player simply drops. */
-    var climb = null, fallFrom = null;
+    var /** @type {any} */ climb = null, /** @type {number | null} */ fallFrom = null;
     var slopeWorld = {
       ground: function (x, z) {
         var h = groundH(x, z), rock = game.crags.topAt(x, z);
@@ -33,7 +34,8 @@
          than a worn-smooth face of the terrain itself. */
       grip: function (x, z) { return game.crags.near(x, z, 0.6) ? 0.22 : 0; },
       rocky: function (x, z) { return game.crags.near(x, z, 0.6); },
-      column: function (x, z) { return game.crags.column(x, z, [groundH(x, z)]); }
+      column: function (x, z) { return game.crags.column(x, z, [groundH(x, z)]); },
+      fits: function (/** @type {{ x: number, y: number, z: number }} */ place) { return !!landing(place); }
     };
     /**
      * What could be climbed from here: { surface, safe, down } or null.
@@ -48,7 +50,7 @@
       var fx = Math.sin(heading), fz = Math.cos(heading);
       var spot = vineRocks.climbFrom(S.px, S.py, S.pz, fx, fz);
       var deck = raisedFloorAt(S.px, S.pz, S.py);
-      if (spot || deck !== null && deck !== game.crags.floorAt(S.px, S.pz, S.py) || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
+      if (spot || deck !== null && deck !== game.crags.standAt(S.px, S.pz, S.py) || places.floorAt(S.px, S.pz, S.py) !== null) return spot;
       var face = InselAdventure.RockFace.find(slopeWorld, S.px, S.py + (S.swimming ? 0.95 : 0), S.pz, fx, fz, S.swimming ? 6 : 1.2);
       /* leans: the wall as a ladder leans on it. */
       return face ? { surface: face, safe: false, down: false, get leans() { return InselAdventure.Climbing.SlopeSurface.find(slopeWorld, S.px, S.pz, fx, fz, S.swimming); } } : null;
@@ -356,9 +358,20 @@
     function startClimb(spot) {
       if (S.stamina < (spot.surface.gear ? 3 : 12)) { toast(phrase("playerClimbing.tooExhaustedRestFirst")); sfx.denied(); return; }
       game.playerAction = null;
-      climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4 };
+      climb = { surface: spot.surface, tree: spot.tree || null, t: 0, way: 0, side: 0, fall: null, low: S.py, from: player.position.clone(), out: 0, done: null, slide: false, pick: null, radius: 0, reach: 0.4, hang: HANG };
       /* From farther off it takes a few steps to get there. */
       var hold = spot.surface.at();
+      climb.hang = Math.max(HANG, (S.px - hold.x) * hold.nx + (S.pz - hold.z) * hold.nz);
+      /* Ducked below a roof nobody can stretch out on the wall. */
+      if (!spot.tree && !hold.safe) {
+        var x = S.px, y = S.py, z = S.pz;
+        if (!hangOn(spot.surface.at(), 1, null) || Math.hypot(S.px - x, S.pz - z) > UNEVEN.out) {
+          place({ x: x, y: y, z: z });
+          climb = null; autoCooldown = 2;
+          toast(phrase("playerClimbing.cantGetAnyHigher"));
+          return;
+        }
+      }
       climb.reach = Math.max(0.4, Math.hypot(hold.x - S.px, hold.z - S.pz) / 3.5);
       if (spot.surface.y != null && !spot.down) spot.surface.y = Math.max(spot.surface.y, spot.surface.floor() + 0.15);
       fallFrom = null;
@@ -510,7 +523,8 @@
       if (text) { toast(text); sfx.denied(); }
       noiseBurst(0.16, 900, 0.22);
       if (climb.surface.drops) {
-        S.px = at.x + at.nx * 0.75; S.pz = at.z + at.nz * 0.75; S.py = at.y;
+        /* On bare rock the body hangs in the open already and drops from there. */
+        if (at.safe) { S.px = at.x + at.nx * 0.75; S.pz = at.z + at.nz * 0.75; S.py = at.y; }
         S.vy = -0.5; S.grounded = false; fallFrom = S.py; climb = null;
         return;
       }
@@ -552,6 +566,61 @@
       S.grounded = true;
       return climbHurt(height);
     }
+    /* How far the middle of the body hangs before the wall, metres: on rock as far as it is
+       wide, on vines, trunks and ladders closer. */
+    var HANG = Capsule.RADIUS, HANG_CLOSE = 0.3;
+    /** Height of the body on the wall. */
+    var STANDING = new (InselAdventure.Stance || require("./stance.js"))().height;
+    /** The wall one feels may lie this far before or behind the drawn stone. */
+    var UNEVEN = { out: 1.5, in: 3 };
+    /** From this height one steps down off the wall, metres. */
+    var STEP_OFF = 0.8;
+    /** Way between two looks at the stone, and how fast the body follows rock that steps back, metres per second. */
+    var LOOK = 0.05, FOLLOW = 3;
+    /** The body d metres before the wall: never lower than the ground there. */
+    function hanging(/** @type {any} */ at, /** @type {number} */ d) {
+      var x = at.x + at.nx * d, z = at.z + at.nz * d;
+      return { x: x, y: Math.max(at.y, groundH(x, z)), z: z };
+    }
+    function place(/** @type {{ x: number, y: number, z: number }} */ p) { S.px = p.x; S.py = p.y; S.pz = p.z; }
+    /** How deep the body would be in a crag there. */
+    function depthAt(/** @type {{ x: number, y: number, z: number }} */ p) { var hit = Capsule.contact(game.crags, p.x, p.y, p.z, p.y + STANDING + Capsule.HAIR); return hit ? hit.depth : 0; }
+    function free(/** @type {{ x: number, y: number, z: number }} */ p) { return !depthAt(p); }
+    /** Hangs the body before the rock it climbs, close to the stone but never in it, nor in the ground.
+        held: where it held on before this step. False if the step has to wait or there is no room. */
+    function hangOn(/** @type {any} */ at, /** @type {number} */ dt, /** @type {any} */ held) {
+      var c = climb, close = HANG + c.out, d = Math.max(c.hang, close), last = d + UNEVEN.out;
+      while (!free(hanging(at, d))) if ((d += LOOK) > last) return false;
+      /* What juts out is climbed around: first out, then on. */
+      if (d > Math.max(c.hang, close) + FOLLOW * dt + LOOK) {
+        var out = Math.max(c.hang, close) + FOLLOW * dt;
+        if (held && free(hanging(held, out))) { c.hang = out; place(hanging(held, out)); }
+        return false;
+      }
+      /* In to the stone, or without any before the bare slope. */
+      var touch = d;
+      while (touch > close - UNEVEN.in && groundH(at.x + at.nx * (touch - LOOK), at.z + at.nz * (touch - LOOK)) < at.y + 0.3 && free(hanging(at, touch - LOOK))) touch -= LOOK;
+      if (free(hanging(at, touch - LOOK))) touch = Math.min(d, close);
+      c.hang = Math.max(touch, d - FOLLOW * dt);
+      var body = hanging(at, c.hang);
+      place(body);
+      /* Sideways up a slope the ground lifts the climber. */
+      if (body.y > at.y && c.surface.y != null) c.surface.y = body.y;
+      return true;
+    }
+    /** Where one stands after the climb, next to p: free of stone, or null. */
+    function landing(/** @type {{ x: number, y: number, z: number }} */ p) {
+      function feet(/** @type {number} */ x, /** @type {number} */ z) { return Math.max(groundH(x, z), standingHeight(x, z, p.y)); }
+      var to = Capsule.settle(game.crags, p.x, p.z, HANG, feet, function (x, z) { return feet(x, z) + STANDING + Capsule.HAIR; });
+      return to && Math.abs(feet(to.x, to.z) - p.y) < 1.2 ? { x: to.x, y: feet(to.x, to.z), z: to.z } : null;
+    }
+    /** Where one steps off bare rock: over the edge, or down onto what is right below the feet. Null as long as there is no such place. @param {string | null} end */
+    function leave(end) {
+      var to = end && landing(climb.surface.exit(end));
+      if (to && (end === "top" || to.y > S.py - STEP_OFF)) return to;
+      var floor = standingHeight(S.px, S.pz, S.py);
+      return end !== "top" && S.py - floor < (end ? STEP_OFF : 0.05) ? { x: S.px, y: floor, z: S.pz } : null;
+    }
     /** One step on the wall; true after a deadly fall. */
     function stepClimb(dt) {
       var rules = InselAdventure.Climbing.ClimbRules, c = climb, wish = wishedDirection(), at = c.surface.at();
@@ -566,10 +635,7 @@
         if (c.done.up) c.way += dt * 1.3;   // hands and feet go on
         var k = Math.min(1, c.done.t), a = c.done.from, b = c.done.to, rise = smooth(0, 0.65, k), go = smooth(0.35, 1, k);
         S.px = lerp(a.x, b.x, go); S.pz = lerp(a.z, b.z, go); S.py = lerp(a.y, b.y, rise);
-        /* Standing height is asked from above the exit point: asked from
-           below the drawn top, the floor check misses the stone one just
-           climbed onto and drops the figure through it. */
-        if (k >= 1) { climb = null; S.py = Math.max(b.y, standingHeight(S.px, S.pz, b.y + 2)); }
+        if (k >= 1) { climb = null; S.py = Math.max(b.y, standingHeight(S.px, S.pz, b.y + 0.3)); }
         return false;
       }
       if (c.t < c.reach) wish = { x: 0, z: 0 };
@@ -618,9 +684,11 @@
       /* The edge is within reach of the hands: over it as after a jump. */
       if (up > 0 && c.surface.edge && c.out < 0.25) {
         var ledge = c.surface.edge();
-        if (ledge) { tire(2); startLedge(ledge, Math.tan(Math.max(0, at.lean))); return false; }
+        if (ledge && !at.safe) { var stand = landing(ledge.to); ledge = stand && Object.assign(ledge, { to: stand }); }
+        var tan = Math.tan(Math.max(0, at.lean));
+        if (ledge && (at.safe || InselAdventure.LedgePull.passes(ledge, { x: S.px, y: S.py, z: S.pz }, tan, depthAt))) { tire(2); startLedge(ledge, tan); return false; }
       }
-      var before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
+      var was = Object.assign({}, c.surface), holdBefore = at, /** @type {any} */ to = null, before = Math.floor(c.way / 0.8), end = c.surface.move(up, side);
       c.way += up; c.side += side;
       if (c.surface.blocked && up > 0 && !S.announced.roof) {
         S.announced.roof = true;
@@ -632,29 +700,17 @@
       /* Out follows the measured face quickly both ways; a slow decay
          would keep the climber hanging away from a face already clear. */
       c.out += (cliffFace(at) - c.out) * Math.min(1, dt * 18);
-      /* On rock the hands reach into cracks; a little more room, or
-         the reaching hand ends inside the stone one sees. Where a block
-         still meets the body, the body gives way along the wall normal
-         until it is in the open: measured at the body itself, not at one
-         ray height, so a protruding block above does not push the whole
-         climber away from a face that is clear below. */
-      var hang = at.safe || c.tree ? 0.30 : 0.40;
-      /* The surface point comes from the terrain slope and can sit well
-         away from the drawn face. Walk it toward the wall until stone
-         meets the body, then hang before that face. */
-      var base = 0;
-      if (!at.safe && !c.tree) {
-        for (var probe = 0; probe <= 3; probe += 0.1) {
-          if (game.crags.headIn(at.x - at.nx * probe, at.z - at.nz * probe, at.y, 1.7)) { base = -probe; break; }
-        }
-      }
-      S.px = at.x + at.nx * (base + hang + c.out); S.pz = at.z + at.nz * (base + hang + c.out); S.py = at.y;
-      for (var guard = 0; guard < 20 && game.crags.headIn(S.px, S.pz, S.py, 1.7); guard++) {
-        S.px += at.nx * 0.05; S.pz += at.nz * 0.05;
-      }
+      if (at.safe || c.tree) {
+        S.px = at.x + at.nx * (HANG_CLOSE + c.out); S.pz = at.z + at.nz * (HANG_CLOSE + c.out); S.py = at.y;
+      } else if (!hangOn(at, dt, holdBefore)) {
+        /* No room for the body there: back to where it hung before. */
+        Object.assign(c.surface, was); end = null;
+        at = c.surface.at();
+      } else if (end || up < 0) to = leave(end);
       /* Look at the wall at first; after that the view is free. */
       if (c.t < 1.3) S.yaw += InselAdventure.MathUtils.turn(S.yaw, Math.atan2(at.nx, at.nz)) * Math.min(1, dt * 4);
-      if (end) c.done = { t: 0, up: end === "top", from: { x: S.px, y: S.py, z: S.pz }, to: c.surface.exit(end) };
+      if (end && (at.safe || c.tree)) to = c.surface.exit(end);
+      if (to) c.done = { t: 0, up: end === "top", from: { x: S.px, y: S.py, z: S.pz }, to: to };
       return false;
     }
     /** How far the sheet of rock at the great cliff stands before the terrain. */
