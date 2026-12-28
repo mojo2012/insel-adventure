@@ -11,7 +11,7 @@
   function create(THREE, game) {
     var {
       lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex, siteTaken, writeEntry, collisionGrid,
-      reedBeds, addWind, sampleGround, tallGrassAt, tallGrass, grassClearings, tallGrassView, raisedFloorAt, softGround, controlHeading, places,
+      reedBeds, addWind, sampleGround, tallGrassAt, tallGrass, grassClearings, tallGrassView, grass, raisedFloorAt, softGround, controlHeading, places,
       oldPaths, S, BUILDINGS, tone, noiseBurst, sfx, equipTool, toast, refreshHUD, bumpChip, beginAction, absHours, chipBurst
     } = game;
 
@@ -79,7 +79,7 @@
       beginAction(tool.move, { x: spot.x, z: spot.z, r: 0.3, stay: true }, function () {
         var area = tallGrass.cut(spot.x, spot.z, tool.radius, absHours());
         if (!area) return;
-        tallGrassView.replant(spot.x, spot.z, tool.radius);
+        tallGrassView.replant(spot.x, spot.z, tool.radius); grass.replant(spot.x, spot.z, tool.radius);
         tire(tool.stamina);
         noiseBurst(0.18, 3200, 0.14);
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.6, spot.z, 0xb0a860, 12, 1.4, 1.5);
@@ -219,7 +219,7 @@
       beginAction("mow", { x: x, z: z, r: 0.3, stay: true }, function () {
         var ripe = farm.ripeNear(x, z, radius, absHours()), got = ripe ? farm.harvest(ripe, absHours()) : 0;
         if (!got) return;
-        if (tallGrass.cut(x, z, radius, absHours())) tallGrassView.replant(x, z, radius);
+        if (tallGrass.cut(x, z, radius, absHours())) { tallGrassView.replant(x, z, radius); grass.replant(x, z, radius); }
         tire(reaps.settings.stamina);
         S.inv.grain = (S.inv.grain || 0) + got;
         bumpChip("grain");
@@ -236,8 +236,14 @@
       grassHoldTimer -= dt;
       if (grassHoldTimer <= 0) {
         grassHoldTimer = 0.1;
-        var above = S.swimming || S.onStone || places.floorAt(S.px, S.pz, S.py) !== null || raisedFloorAt(S.px, S.pz, S.py) !== null;
-        grassHold = above ? 0 : tallGrass.resistance(S.px, S.pz, absHours()) * (1 - oldPaths.cover(S.px, S.pz));
+        /* Raised floors are stone and decks; grass grows on neither, so
+           the height field itself says zero there. No extra gate. */
+        var above = S.swimming || S.onStone || places.floorAt(S.px, S.pz, S.py) !== null;
+        /* Averaged around the body, so a patch edge does not switch the
+           pace in one step while the grass looks the same. */
+        var hold = 0;
+        [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].forEach(function (o) { hold += tallGrass.resistance(S.px + o[0], S.pz + o[1], absHours()); });
+        grassHold = above ? 0 : hold / 5 * (1 - oldPaths.cover(S.px, S.pz));
         if (grassHold && grassClearings(S.px, S.pz, 0).some(function (c) { return !c.covers || c.covers(S.px, S.pz); })) grassHold = 0;
       }
       if (!grassHold || !moving) return;

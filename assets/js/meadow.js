@@ -237,7 +237,15 @@
     function tallGrassDryness(x, z) {
       return clamp(0.55 - moisture(x, z) * 0.7 + 0.35 * vnoise(x * 0.02 + 8, z * 0.02 + 61), 0.05, 1);
     }
-    var tallGrass = new InselAdventure.TallGrass(function (x, z) { return tallGrassAt(x, z); });
+    /* One grass: the field is the height everywhere. Tall patches stand
+       up to 1.3 m, ordinary meadow is the same grass at ankle height,
+       so the sickle works wherever grass grows. */
+    function grassFieldAt(x, z) {
+      var tall = tallGrassAt(x, z), cover = {};
+      sampleGround(x, z, cover);
+      return Math.max(tall, (cover.meadow || 0) * 0.08);
+    }
+    var tallGrass = new InselAdventure.TallGrass(grassFieldAt);
     function buildingClearings() {
       if (!game.entities) return [];   // first planting happens before any building exists
       var /** @type {any[]} */ list = [];
@@ -283,7 +291,7 @@
     }
     var grass = new InselAdventure.GroundCover.Grass(THREE, scene, {
       /* Little grows in the shade of tall grass. */
-      sample: function (x, z, out) { sampleGround(x, z, out); if (out.meadow > 0) out.meadow *= (1 - 0.72 * tallGrassAt(x, z)) * (1 - 0.8 * game.oldPaths.cover(x, z)); },
+      sample: function (x, z, out) { sampleGround(x, z, out); if (out.meadow > 0) out.meadow *= (1 - 0.72 * tallGrassAt(x, z)) * (1 - 0.8 * game.oldPaths.cover(x, z)); out.grown = typeof game.S === "undefined" || !game.S ? 1 : tallGrass.grown(x, z, absHours()); },
       heightAt: bankedGroundH, wind: windTime, sway: reducedMotion ? 0.3 : 1,
       quality: atmosphere.quality, software: game.softwareRenderer, clearings: grassClearings
     });

@@ -386,7 +386,7 @@
         reedTake: "<b>5</b> — Messer nehmen und Schilf schneiden",
         reedPrompt: "<b>E</b> — Schilf schneiden",
         reedDesc: "Mit dem Messer. Baumaterial, zum Beispiel für eine Matte.",
-        grassPrompt: "<b>E</b> — hohes Gras mit dem Messer schneiden (Grasbüschel sammeln, Weg wird frei)"
+        grassPrompt: "<b>E</b> — Gras mit dem Messer schneiden (Grasbüschel sammeln, Weg wird frei)"
       },
       saw: {
         label: "Säge",
@@ -425,13 +425,13 @@
       },
       sickle: {
         label: "Sichel",
-        desc: "Schilf und hohes Gras schnell schneiden (Taste 9, dann E): mehr Ertrag, weniger Ausdauer",
+        desc: "Schilf und Gras schnell schneiden (Taste 9, dann E): mehr Ertrag, weniger Ausdauer",
         take: "Sichel nehmen",
         reedTake: "<b>9</b> — Sichel nehmen und Schilf schneiden",
         reedPrompt: "<b>E</b> — Schilf mit der Sichel schneiden (mehr Ertrag)",
         reedDesc: "Mit der Sichel: mehr Schilf und ein Grasbüschel dazu.",
         reedMore: "+{got} Schilf und +1 Grasbüschel — die Sichel schneidet schneller und gibt mehr.",
-        grassPrompt: "<b>E</b> — hohes Gras mit der Sichel schneiden (Grasbüschel sammeln, Weg wird frei)",
+        grassPrompt: "<b>E</b> — Gras mit der Sichel schneiden (Grasbüschel sammeln, Weg wird frei)",
         reapTake: "<b>E</b> — Sichel nehmen und Getreide ernten"
       },
       trowel: {
@@ -441,8 +441,8 @@
       },
       machete: {
         label: "Machete",
-        desc: "Hohes Gras freischneiden und Äste von lebenden Bäumen abschneiden (Taste Q oder Inventar), ohne den Baum zu fällen",
-        grassPrompt: "<b>E</b> — hohes Gras mit der Machete schneiden (Grasbüschel sammeln, Weg wird frei)",
+        desc: "Gras freischneiden und Äste von lebenden Bäumen abschneiden (Taste Q oder Inventar), ohne den Baum zu fällen",
+        grassPrompt: "<b>E</b> — Gras mit der Machete schneiden (Grasbüschel sammeln, Weg wird frei)",
         prunePrompt: "<b>E</b> — {label}: Äste mit der Machete abschneiden (noch {pruneN} Mal, Baum bleibt stehen)",
         pruneDesc: "Mit der Machete Äste abschneiden, ohne den Baum zu fällen (noch {pruneN} Mal)."
       },
@@ -464,10 +464,10 @@
       },
       scythe: {
         label: "Sense",
-        desc: "Reifes Getreide ernten und hohes Gras mähen (Taste Q oder Inventar, dann E)",
+        desc: "Reifes Getreide ernten und Gras mähen (Taste Q oder Inventar, dann E)",
         take: "Sense nehmen",
         reapTake: "<b>E</b> — Sense nehmen und Getreide ernten",
-        grassPrompt: "<b>E</b> — hohes Gras mit der Sense schneiden (Grasbüschel sammeln, Weg wird frei)"
+        grassPrompt: "<b>E</b> — Gras mit der Sense schneiden (Grasbüschel sammeln, Weg wird frei)"
       },
       net: {
         label: "Kescher",
@@ -1062,7 +1062,7 @@
         breakOreOutVein: "Mit der Spitzhacke Erz aus der Ader schlagen.",
         cutOffBranches: "Äste abschneiden",
         treeHasBeenPruned: "Dieser Baum ist ausgelichtet — die Äste wachsen nach.",
-        clearTallGrass: "Hohes Gras freischneiden",
+        clearTallGrass: "Gras freischneiden",
         cutPathSickleMachete: "Mit Sichel oder Machete einen Weg freischneiden und Grasbüschel sammeln.",
         digHole: "Loch graben",
         shovelCostsStamina: "Mit der Schaufel. Kostet Ausdauer.",
@@ -1433,7 +1433,7 @@
         treesGrowing: "Bäume wachsen …",
         plantingForest: "Wald wird gepflanzt …",
         rocksStones: "Felsen und Steine …",
-        meadowsFlowersTallGrass: "Wiesen, Blumen und hohes Gras …",
+        meadowsFlowersTallGrass: "Wiesen, Blumen und Gras …",
         wrecksSpecialPlaces: "Wracks und besondere Orte …",
         handingOutSupplies: "Vorräte werden verteilt …",
         shoresReedsRockArches: "Ufer, Schilf und Felsbögen …",
@@ -2514,7 +2514,7 @@
         trunkGroundFelledBlown: "[E|interact] an einem liegenden Stamm (gefällt, umgestürzt oder altes Totholz): mit Säge (6) oder Axt (1) Stück für Stück zerlegen — jedes Stück gibt Holz und der Stamm wird sichtbar kürzer, die Säge gibt mehr Holz je Stück",
         hammer3StonesStone: "[E|interact] mit Hammer (3) an Steinen, Steinhaufen und großen Felsen: zertrümmern und Stein gewinnen; an einer steilen Felswand: Felsen abbauen — Stein und seltene Bonusmaterialien (Kohle, Quarz, Erze, Schwefel, sehr selten Gold). Risse bleiben an der Wand; eine ausgelaugte Stelle gibt kaum noch etwas und erholt sich über Tage. Auch zertrümmerte Felsen geben selten solche Funde",
         holdBow7Spear: "[E|interact] mit Bogen (7) oder Speer (8) gedrückt halten: Die Kamera rückt zur Seite über die Schulter, und weiße Punkte zeigen die Flugbahn samt Ring an der Stelle, wo Pfeil oder Speer einschlagen wird. Mit Maus, Pfeiltasten, Gamepad (rechter Stick, rechter Trigger spannt) oder Finger zielen — hoch/runter hebt und senkt den Schuss —, Loslassen schießt beziehungsweise wirft: Je länger du hältst, desto schneller und flacher fliegt es. [Esc] oder rechte Maustaste senkt die Waffe ohne Schuss; im Wasser, beim Klettern und im Liegen geht Zielen nicht. Pfeile stecken in Boden und Bäumen und lassen sich mit [F|collect] wieder aufheben (Pfeile aus Ast, Stein und Grasbüschel, Taste B). Mit dem Speer stößt du bei einem Tier ganz nah zu, statt zu werfen; nach einem Wurf hebst du ihn mit [F|collect] wieder auf. Hirsche, Wildschweine und Leguane bleiben als Beute liegen: mit [E|interact] zerlegst du sie (Messer nötig) und bekommst rohes Fleisch — am Lagerfeuer wird daraus ein Braten, im Räucherofen geräuchertes Fleisch. Bei ahnungslosen Tieren wirkt ein Treffer stärker, also schleiche dich geduckt an ([C|crouch]). Fische im Wasser kannst du auch treffen",
-        sickle9CutReeds: "[E|interact] mit Sichel (9): Schilf und hohes Gras schnell schneiden. Hohes Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete ([Q|toolCycle]) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel ([Q|toolCycle]): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)",
+        sickle9CutReeds: "[E|interact] mit Sichel (9): Schilf und Gras schnell schneiden. Gras bremst dich, bis du es mit Sichel oder Machete freischneidest. Mit Machete ([Q|toolCycle]) an einem Baum: Äste abschneiden, ohne ihn zu fällen. Mit Handschaufel ([Q|toolCycle]): klein graben und Lehm suchen — großes Loch und Brunnen gehen nur mit der Schaufel (2)",
         veryLargeAncientGiant: "Die ganz großen, uralten Riesenbäume sind zu dick für Axt, normale Säge und Machete — nur die <b>Bandsäge</b> ([Q|toolCycle] durchwechseln, herstellen aus 3 Holz, 2 Ästen und 2 Eisenerz) fällt sie, Durchgang für Durchgang mit sichtbarer Kerbe. Am liegenden Riesenstamm gibt sie am meisten Holz.",
         optionsMenuWhenMore: "[G|choice] Auswahlmenü, wenn mehr als eine Aktion möglich ist (zum Beispiel Klettern oder Felsen abbauen)",
         collectAndEat: "[F|collect] sammeln (siehe oben); gegessen wird im Inventar ([I|inventory]) oder am Handy und Gamepad mit dem Essen-Knopf",
@@ -2525,7 +2525,7 @@
         menusMap: "Menüs und Karte",
         openCloseInventoryTabs: "[I|inventory] Inventar öffnen / schließen, mit Reitern: Alle, Nahrung, Materialien, Werkzeuge, Baustoffe, Sonstiges. Seltene Funde erscheinen erst, wenn du sie zum ersten Mal gefunden hast",
         buildCraftIconLeft: "[B|build] bauen & herstellen (oder Symbol links); Zahlentasten 1–7 bauen im Menü",
-        chooseHoeTillsField: "[Q|toolCycle] Hacke wählen: mit [E|interact] ein Feld umackern, nochmal [E|interact] sät ein Korn; [Q|toolCycle] Sense wählen: reifes Getreide ernten und hohes Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen",
+        chooseHoeTillsField: "[Q|toolCycle] Hacke wählen: mit [E|interact] ein Feld umackern, nochmal [E|interact] sät ein Korn; [Q|toolCycle] Sense wählen: reifes Getreide ernten und Gras mähen. Körner gibt es in wildem Getreide und alten Tonkrügen",
         hammerChoosePartsPlaces: "[3 3] mit dem Hammer: Bauteile wählen; [E|interact] setzt das Teil, [R|drink] dreht es, [Esc] beendet das Bauen; [E|interact] auf ein fertiges Teil: ausbauen oder abreißen",
         openCloseLogbookTasks: "[L|logbook] Logbuch öffnen / schließen: Aufgaben mit Fortschritt, Entdeckungen und eigene Notizen, die im Spielstand gespeichert werden",
         enlargeCloseIslandMap: "[M|map] Inselkarte groß / schließen; auf der großen Karte klicken setzt einen Wegpunkt (erneut klicken verschiebt ihn, Marker oder „Wegpunkt löschen“ entfernt ihn) — oben zeigen Pfeil und Meterzahl die Richtung zum Wegpunkt. Nur mit Debug-Modus (Einstellungen) bringt dich zum Testen [F12] oder der Knopf „Zum Kreuz“ auf der Karte direkt zum roten Kreuz, auf Bodenniveau (im tiefen Wasser schwimmst du dort); ohne Kreuz passiert nichts. Dann steht oben links auch das Feld „Ort“, in dem du mit zwei Zahlen wie 979 / −183 direkt dorthin springst, an der Maus stehen die Koordinaten des Ortes darunter, und alle findbaren Orte und Ruinen stehen auf der Karte, die noch nicht entdeckten rot geschrieben und mit Zettel samt Koordinaten",

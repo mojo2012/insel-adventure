@@ -705,10 +705,12 @@
       /* Higher up the grass grows shorter and less lush. */
       var alpine = 1 - 0.30 * smooth(45, 145, y);
       var tall = (0.55 + 0.75 * out.tall) * (0.65 + 0.7 * size) * alpine, sandy = dune > lawn;
+      /* Cut meadow is short until it grows back, like tall grass. */
+      if (!o.tallGrass && !sandy) tall *= 0.15 + 0.85 * (out.grown == null ? 1 : out.grown);
       if (sandy) tall = 0.34 + 0.30 * size;
       /* One grass height in metres, the same the walking reads:
            field 0..1 is 0..1.3 m, grown is the regrowth after cutting. */
-        if (o.tallGrass) tall = Math.max(0.05, out.high * 1.3 * out.grown) * (0.85 + 0.3 * size);
+        if (o.tallGrass) tall = Math.max(0.05, Math.sqrt(out.high) * 1.3 * out.grown) * (0.85 + 0.3 * size);
       var /** @type {any} */ item = { order: turn * 37 % 1 * 0.8, tuft: [lx, y - baseY, lz, tall], tint: null, slope: [sx, sz] };
       low = Math.min(low, y - baseY); high = Math.max(high, y - baseY);
       var bright = (0.80 + shade * 0.40) * (1 - 0.35 * smooth(0.12, 0.6, out.forest)), dry = sandy ? 0.6 : smooth(0.84, 1, turn) * 0.7;

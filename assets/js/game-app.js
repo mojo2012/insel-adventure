@@ -878,7 +878,7 @@ var fields = IA.FieldWork.create(THREE, {
   lava: sights.lava, mulberry, H, SPAWN, TERRAIN_SIZE, waterDepthAt, groundH, groundSlope, scene, models, tire, photoScans, groundTex: ground.groundTex,
   siteTaken: ground.siteTaken, writeEntry: instancing.writeEntry, collisionGrid: instancing.collisionGrid, reedBeds: planting.reedBeds,
   addWind: fading.addWind, sampleGround: meadow.sampleGround, tallGrassAt: meadow.tallGrassAt, tallGrass: meadow.tallGrass,
-  grassClearings: meadow.grassClearings, tallGrassView: meadow.tallGrassView, raisedFloorAt: riverside.raisedFloorAt, softGround: shore.softGround,
+  grassClearings: meadow.grassClearings, tallGrassView: meadow.tallGrassView, grass: meadow.grass, raisedFloorAt: riverside.raisedFloorAt, softGround: shore.softGround,
   controlHeading: aiming.controlHeading, places, oldPaths, S, BUILDINGS, tone: sound.tone, noiseBurst: sound.noiseBurst, sfx: sound.sfx, equipTool,
   toast: hud.toast, refreshHUD: hud.refreshHUD, bumpChip: hud.bumpChip, beginAction: work.beginAction, absHours, chipBurst: puffs.chipBurst,
   get pits() { return pits; }, get saving() { return saving; }, get input() { return input; }, get sky() { return sky; },
