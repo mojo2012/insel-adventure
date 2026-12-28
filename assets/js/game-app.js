@@ -1546,9 +1546,12 @@ function frame(now) {
       fpsFrames = 0;
       fpsWindowStart = now;
     }
-    /* Everything stands still behind this dialog, so the last picture stays good. */
-    if (restart.restartDialogOpen && (stillFrames = (stillFrames + 1) % 20)) { lastRenderT = now; return; }
-    if (!restart.restartDialogOpen) update(dt, now / 1000);
+    /* Everything stands still behind this dialog, so the last picture stays good.
+       The settings pause the game the same way in single player; in a
+       room the world keeps running for the others. */
+    var paused = restart.restartDialogOpen || (dialogs.settingsOpen && !session.mp.role);
+    if (paused && (stillFrames = (stillFrames + 1) % 20)) { lastRenderT = now; return; }
+    if (!paused) update(dt, now / 1000);
     fading.updateTreeFading(dt);
     instancing.instanceBatcher.flush();
     /* End screens and the large map do with half the pictures; a machine
