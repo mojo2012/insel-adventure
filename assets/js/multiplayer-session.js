@@ -898,11 +898,14 @@
       var input = from || mpEl("mpChatInput");
       var text = MP.sanitizeChat(input.value);
       if (!text) return false;
+      /* Every sent line can be called back with cursor up, debug
+         commands included. */
+      if (mp.chatHistory[mp.chatHistory.length - 1] !== text) mp.chatHistory.push(text);
+      if (mp.chatHistory.length > 20) mp.chatHistory.shift();
+      mp.chatHistAt = -1;
       if (game.debugCommands.handle(text)) { input.value = ""; mpChat("", text, true); return true; }
       if (!mp.role) return false;
       input.value = "";
-      if (mp.chatHistory[mp.chatHistory.length - 1] !== text) mp.chatHistory.push(text);
-      if (mp.chatHistory.length > 20) mp.chatHistory.shift();
       mpChat(mp.name || mpMyName(), text);
       var msg = { t: "chat", id: mp.myId, name: mp.name || mpMyName(), text: text };
       if (mp.role === "host") mpBroadcast(msg);
