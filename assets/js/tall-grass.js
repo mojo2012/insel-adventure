@@ -42,10 +42,17 @@
       }
       return Math.max(0, age / TallGrass.REGROW_HOURS);
     }
-    /** How much the grass at a spot holds back whoever walks there, 0..1. */
+    /** One grass, one height in metres: the field says how high it
+        stands there (0..1.3 m), grown says how far it is back after
+        cutting. Drawing and walking both read this height. */
+    heightAt(x, z, now) {
+      return Math.max(0, this.field(x, z)) * 1.3 * this.grown(x, z, now);
+    }
+    /** How much the grass holds back whoever walks there, 0..1: nothing
+        below chest height (0.8 m), full at 1.2 m. */
     resistance(x, z, now) {
-      var amount = this.field(x, z);
-      return amount > 0 ? Math.min(1, amount / 0.7) * this.grown(x, z, now) : 0;
+      var height = this.heightAt(x, z, now);
+      return Math.max(0, Math.min(1, (height - 0.8) / 0.4));
     }
     /** Walking speed left at a resistance. */
     static pace(resistance) { return 1 - 0.5 * resistance; }
