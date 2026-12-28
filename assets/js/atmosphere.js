@@ -908,7 +908,7 @@
       u.uAoOn.value = this.quality === "high" && !plain ? 1 : 0;
       u.uBloom.value = plain ? 0 : BLOOM;
       u.uShaftColor.value.copy(this.sun.color).multiplyScalar(0.55 * shaft * Math.min(1, this.sun.intensity));
-      u.uExposure.value = renderer.toneMappingExposure * (1 + 0.38 * this.canopy);
+      u.uExposure.value = renderer.toneMappingExposure * (1 - 0.18 * this.canopy);
       /* Into the history picture, then enlarged to the screen; the other
          history picture is what calm() looks into. */
       u.tHistory.value = t.history[this.historyAt].texture;

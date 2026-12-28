@@ -57,7 +57,10 @@
       if (data[i + 3] > 200) { r += data[i]; g += data[i + 1]; b += data[i + 2]; n++; }
     }
     for (i = 0; i < data.length; i += 4) {
-      if (data[i + 3] < 60) { data[i] = r / n; data[i + 1] = g / n; data[i + 2] = b / n; }
+      /* Dark rim, not white scan fringe: transparent and half-transparent
+         texels carry a dark green, so mip edges darken instead of glow. */
+      if (data[i + 3] < 60) { data[i] = r / n * 0.35; data[i + 1] = g / n * 0.35; data[i + 2] = b / n * 0.35; }
+      else if (data[i + 3] < 230) { data[i] *= 0.55; data[i + 1] *= 0.55; data[i + 2] *= 0.55; }
     }
   }
 
@@ -802,6 +805,9 @@
           "  vec2 texels = vMapUv * vec2(textureSize(map, 0));",
           "  float level = 0.5 * log2(max(dot(dFdx(texels), dFdx(texels)), dot(dFdy(texels), dFdy(texels))));",
           "  diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + max(level, 0.0) * 0.28));",
+          "  diffuseColor.rgb *= mix(0.35, 1.0, smoothstep(0.42, 0.9, diffuseColor.a));",
+          "  float crownUp = clamp(normalize(vNormal).y * 0.5 + 0.5, 0.0, 1.0);",
+          "  diffuseColor.rgb *= mix(vec3(0.42, 0.48, 0.38), vec3(1.18, 1.12, 0.82), crownUp);",
           /* A spray seen edge-on is a line, not leaves: let it go. */
           sprays ? "  vec3 flat_ = cross(dFdx(vViewPosition), dFdy(vViewPosition));\n" +
             "  " + (sprays === "sprays" ? "if (vMapUv.y < 0.5) " : "") + "diffuseColor.a *= smoothstep(" + (sprays === "planes" ? "0.36, 0.62" : "0.10, 0.34") + ", abs(dot(normalize(flat_), normalize(vViewPosition))));" : "",
@@ -812,8 +818,8 @@
         .replace("#include <opaque_fragment>", [
           "#if NUM_DIR_LIGHTS > 0",
           "{",
-          "  float through = pow(max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0), 3.0);",
-          "  outgoingLight += diffuseColor.rgb * directionalLights[0].color * through * vec3(0.34, 0.30, 0.10);",
+          "  float through = pow(max(dot(-normalize(vViewPosition), directionalLights[0].direction), 0.0), 5.0);",
+          "  outgoingLight += diffuseColor.rgb * directionalLights[0].color * through * vec3(0.15, 0.13, 0.04);",
           "}",
           "#endif",
           "#include <opaque_fragment>"].join("\n"));

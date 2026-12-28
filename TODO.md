@@ -901,3 +901,8 @@ or foot aims at decides whether it looks right.
       found anew on the other side (`climb-feel.js`)
 
 The body itself stays where the collision puts it; this only places the limbs.
+
+## Tree deformation (noted 2026-12-28)
+Bend trunk, branches and crown as one mesh per seed (demo: baum-demo space).
+Needs per-seed tree variants so collision and climbing stay on the drawn
+shape; do not shift branches separately, they detach from the trunk.
