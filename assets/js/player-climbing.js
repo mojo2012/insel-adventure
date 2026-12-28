@@ -566,7 +566,10 @@
         if (c.done.up) c.way += dt * 1.3;   // hands and feet go on
         var k = Math.min(1, c.done.t), a = c.done.from, b = c.done.to, rise = smooth(0, 0.65, k), go = smooth(0.35, 1, k);
         S.px = lerp(a.x, b.x, go); S.pz = lerp(a.z, b.z, go); S.py = lerp(a.y, b.y, rise);
-        if (k >= 1) { climb = null; S.py = standingHeight(S.px, S.pz, b.y + 0.3); }
+        /* Standing height is asked from above the exit point: asked from
+           below the drawn top, the floor check misses the stone one just
+           climbed onto and drops the figure through it. */
+        if (k >= 1) { climb = null; S.py = Math.max(b.y, standingHeight(S.px, S.pz, b.y + 2)); }
         return false;
       }
       if (c.t < c.reach) wish = { x: 0, z: 0 };
@@ -626,11 +629,29 @@
       if (Math.floor(c.way / 0.8) !== before) noiseBurst(0.05, at.safe ? 2200 : 700, 0.06);
       at = c.surface.at(); c.radius = at.radius || 0;
       S.face = Math.atan2(-at.nx, -at.nz);
-      c.out += (cliffFace(at) - c.out) * Math.min(1, dt * 6);
+      /* Out follows the measured face quickly both ways; a slow decay
+         would keep the climber hanging away from a face already clear. */
+      c.out += (cliffFace(at) - c.out) * Math.min(1, dt * 18);
       /* On rock the hands reach into cracks; a little more room, or
-         the reaching hand ends inside the stone one sees. */
-      var hang = at.safe || c.tree ? 0.30 : 0.46;
-      S.px = at.x + at.nx * (hang + c.out); S.pz = at.z + at.nz * (hang + c.out); S.py = at.y;
+         the reaching hand ends inside the stone one sees. Where a block
+         still meets the body, the body gives way along the wall normal
+         until it is in the open: measured at the body itself, not at one
+         ray height, so a protruding block above does not push the whole
+         climber away from a face that is clear below. */
+      var hang = at.safe || c.tree ? 0.30 : 0.40;
+      /* The surface point comes from the terrain slope and can sit well
+         away from the drawn face. Walk it toward the wall until stone
+         meets the body, then hang before that face. */
+      var base = 0;
+      if (!at.safe && !c.tree) {
+        for (var probe = 0; probe <= 3; probe += 0.1) {
+          if (game.crags.headIn(at.x - at.nx * probe, at.z - at.nz * probe, at.y, 1.7)) { base = -probe; break; }
+        }
+      }
+      S.px = at.x + at.nx * (base + hang + c.out); S.pz = at.z + at.nz * (base + hang + c.out); S.py = at.y;
+      for (var guard = 0; guard < 20 && game.crags.headIn(S.px, S.pz, S.py, 1.7); guard++) {
+        S.px += at.nx * 0.05; S.pz += at.nz * 0.05;
+      }
       /* Look at the wall at first; after that the view is free. */
       if (c.t < 1.3) S.yaw += InselAdventure.MathUtils.turn(S.yaw, Math.atan2(at.nx, at.nz)) * Math.min(1, dt * 4);
       if (end) c.done = { t: 0, up: end === "top", from: { x: S.px, y: S.py, z: S.pz }, to: c.surface.exit(end) };
@@ -644,12 +665,10 @@
       _cliffRay.ray.origin.set(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7);
       _cliffRay.ray.direction.set(-at.nx, 0, -at.nz);
       var hit = _cliffRay.intersectObject(places.cliffMesh, false)[0];
-      var out = hit ? clamp(7 - hit.distance, 0, 5) : 0;
-      /* Crag blocks stand out of the slope the same way, turned and worn
-         as drawn: the climber hangs before the stone one sees, not in it. */
-      var stone = game.crags.sight(at.x + at.nx * 7, at.y + 1, at.z + at.nz * 7, -at.nx, 0, -at.nz, 7);
-      if (stone < 7) out = Math.max(out, clamp(7 - stone, 0, 5));
-      return out;
+      /* Crag blocks are not measured here: offset stones above and below
+         each other would each claim the whole body. The body itself is
+         pushed out of drawn stone where it hangs (stepClimb). */
+      return hit ? clamp(7 - hit.distance, 0, 5) : 0;
     }
 
     return {

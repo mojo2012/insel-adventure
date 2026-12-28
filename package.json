@@ -1,0 +1,9 @@
+{
+  "name": "insel-adventure",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A 3D browser survival game: stranded on an island, collect, survive and build.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
