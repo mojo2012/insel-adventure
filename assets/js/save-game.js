@@ -13,7 +13,7 @@
     var {
       clamp, saveRepository, config, terrain, waterDepthAt, groundH, scene, waterLook, hammerRocks, updateHammerRock, writeEntry,
       updateChunkVisibility, forestStreamer, treeRegistry, isTreeFruit, reedBeds, boulders, updateBoulderVisual, refreshLocalGround, tallGrass,
-      tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
+      tallGrassView, refreshToolVisibility, seaLife, pondLife, forage, nodes, setNodeScale, vineRocks, rockArches, trenches, riverCourses,
       raisedFloorAt, places, SIGHTS, S, everyBuilding, parts, hunt, hutGroundAt, standingHeight, entities,
       BUILDINGS, TOOLS, TOOL_ORDER,
       refreshToolBelt, knownItems, syncDiscoveries, syncSwimTool, queuedCraft, refundCost, updateConstructionVisual, startLargeBuild,
@@ -23,6 +23,8 @@
       updatePlanted, clearStreamBeds, leadRivers, forgetRivers, showTrenches, cleanupOverlappingPits, resetGame
     } = game;
     var Placement = InselAdventure.Abilities.Placement;
+    /** Seconds until something gathered is there again. @param {string} type */
+    function respawnOf(type) { return InselAdventure.Items.settings(type, InselAdventure.ItemAbilities.Gathered).respawn; }
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Autosave =================
@@ -122,9 +124,8 @@
         craftQueue: game.craftQueue.map(function (job) {
           var entry = [job.kind, job.type, r2(job.progress)];
           /* A firing remembers which fuel was reserved for it. */
-          if (job.cost && (job.cost.coal || job.cost.charcoal)) {
-            entry.push(job.cost.coal ? "coal" : "charcoal");
-          } else if (job.type === "brick" || InselAdventure.SmokeRules.isSmoked(job.type) || job.type === "salt") entry.push("wood");
+          var fuels = job.kind === "item" && InselAdventure.Catalogs.recipes[job.type].fuel;
+          if (fuels) entry.push(fuels.find(function (/** @type {string} */ fuel) { return job.cost[fuel]; }) || fuels[0]);
           return entry;
         }),
         activeBuild: game.activeBuild
@@ -369,8 +370,8 @@
               !queuedCraft("vessel", "vessel")) {
             game.craftQueue.push({
               kind: "vessel", type: "vessel",
-              duration: InselAdventure.Catalogs.vesselCraftTime,
-              progress: saveNum(entry[2], 0, 0, InselAdventure.Catalogs.vesselCraftTime),
+              duration: InselAdventure.Catalogs.vessel.craftTime,
+              progress: saveNum(entry[2], 0, 0, InselAdventure.Catalogs.vessel.craftTime),
               cost: { coconut: 1 }
             });
           }
@@ -504,7 +505,7 @@
                by one from when the node would have respawned (the timer
                counted real seconds, fifty to a game hour). */
             if (n.tree && !n.tree.felled && !d.appleCrop) {
-              var timer = saveNum(nd[1], ITEMS.apple.respawn, 1, 3600);
+              var timer = saveNum(nd[1], respawnOf(n.type), 1, 3600);
               appleCrop.takeAll(appleKeyOf(n.tree), appleCapacity(n.tree),
                 absHours() + timer / 50 - InselAdventure.AppleCrop.REGROW_HOURS);
               showApples(n.tree);
@@ -512,7 +513,7 @@
             return;
           }
           n.available = false;
-          n.timer = saveNum(nd[1], ITEMS[n.type].respawn, 1, 3600);
+          n.timer = saveNum(nd[1], respawnOf(n.type), 1, 3600);
           setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
         });
       }

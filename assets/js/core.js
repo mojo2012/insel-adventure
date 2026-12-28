@@ -188,6 +188,7 @@
   var FISHING = InselAdventure.GameData.fishing, FINDS = InselAdventure.GameData.finds, PALM_BEACH = InselAdventure.GameData.planting.palmBeach;
   var FORESTRY = InselAdventure.GameData.forestry, DIGGING = InselAdventure.GameData.digging, NEEDS = InselAdventure.GameData.needs;
   var Catalogs = InselAdventure.Catalogs;
+  var Items = InselAdventure.Items, Traits = InselAdventure.ItemAbilities;
 
   /** How far a value is on the way [none, full], 0 to 1; the range may run downwards. */
   function along(range, value) { return MathUtils.clamp((value - range[0]) / (range[1] - range[0]), 0, 1); }
@@ -996,9 +997,9 @@
       return forestMask >= like.forest && moisture > like.moist && slope < like.slope;
     }
     static isEdible(type) {
-      return ForageRules.isMushroom(type) && !!Catalogs.items[type].food;
+      return ForageRules.isMushroom(type) && !!Items.trait(type, Traits.Food);
     }
-    static isPoisonous(type) { return !!Catalogs.items[type].poisonous; }
+    static isPoisonous(type) { return !!Items.trait(type, Traits.Poisonous); }
     static isMushroom(type) {
       return ForageRules.MUSHROOMS.indexOf(type) >= 0;
     }
@@ -1355,10 +1356,7 @@
 
     /** The first place a recipe needs ("fire", "kiln", "sea", ...) that is not near, or null. */
     static missingPlace(recipe, ctx) {
-      return ["fire"].concat(Object.keys(Catalogs.workshops), "sea").filter(function (place) {
-        var name = place.charAt(0).toUpperCase() + place.slice(1);
-        return recipe["requires" + name] && !ctx["near" + name];
-      })[0] || null;
+      return (recipe.at || []).find(function (/** @type {string} */ place) { return !ctx["near" + place.charAt(0).toUpperCase() + place.slice(1)]; }) || null;
     }
 
     /**
@@ -1372,8 +1370,8 @@
       var inv = ctx.inv || {};
       var missing = BirchRules.missingPlace(recipe, ctx);
       if (missing) return { enabled: false, reason: missing, recipe: recipe };
-      if (recipe.requiresItem && (inv[recipe.requiresItem] || 0) < 1) {
-        return { enabled: false, reason: recipe.requiresItem === "pan" ? "pan" : "vessel", recipe: recipe };
+      if (recipe.using && (inv[recipe.using] || 0) < 1) {
+        return { enabled: false, reason: recipe.using, recipe: recipe };
       }
       /* Some things can be made of either of two materials. */
       var chosen = [recipe.cost, recipe.altCost].filter(function (cost) {
@@ -1403,7 +1401,7 @@
       if (!recipe) return true;
       ctx = ctx || {};
       if (BirchRules.missingPlace(recipe, ctx)) return false;
-      if (recipe.requiresItem && ((ctx.inv || {})[recipe.requiresItem] || 0) < 1) return false;
+      if (recipe.using && ((ctx.inv || {})[recipe.using] || 0) < 1) return false;
       return true;
     }
   }
@@ -1429,6 +1427,9 @@
     return Object.freeze(raw);
   }
 
+  /** Hunger one piece stills. @param {string} type */
+  function filling(type) { return Items.trait(type, Traits.Food).settings.hunger; }
+
   /**
    * Smokehouse rules: raw fish, meat and crab hang over wood or
    * charcoal smoke and come out much more filling than raw. There
@@ -1441,11 +1442,11 @@
     }
     /** Hunger restored by eating one piece, raw or smoked. */
     static hunger(type) {
-      return SmokeRules.isSmoked(type) || Object.values(SmokeRules.RAW).indexOf(type) >= 0 ? Catalogs.items[type].food.hunger : 0;
+      return SmokeRules.isSmoked(type) || Object.values(SmokeRules.RAW).indexOf(type) >= 0 ? filling(type) : 0;
     }
   }
   /* What comes out of the smokehouse, and the raw piece it is made from. */
-  SmokeRules.RAW = rawOf(function (recipe) { return recipe.requiresSmokehouse; });
+  SmokeRules.RAW = rawOf(function (recipe) { return (recipe.at || []).indexOf("smokehouse") >= 0; });
 
   /**
    * Cooking at the campfire: fish, meat, crab and frogs are grilled on a
@@ -1453,12 +1454,12 @@
    */
   class CookRules {
     static isCooked(type) {
-      return Object.prototype.hasOwnProperty.call(Catalogs.recipes, type) && !!Catalogs.recipes[type].dish;
+      return Object.prototype.hasOwnProperty.call(Catalogs.recipes, type) && Catalogs.recipes[type].fireside === "dish";
     }
-    static hunger(type) { return CookRules.isCooked(type) ? Catalogs.items[type].food.hunger : 0; }
-    static needsPan(type) {
-      return CookRules.isCooked(type) && Catalogs.recipes[type].requiresItem === "pan";
-    }
+    static hunger(type) { return CookRules.isCooked(type) ? filling(type) : 0; }
+    static needsPan(type) { return CookRules.isCooked(type) && !!Catalogs.recipes[type].using; }
+    /** What the campfire offers besides the dishes. @param {"always" | "book"} how see Recipe.fireside @returns {string[]} */
+    static besides(how) { return Object.keys(Catalogs.recipes).filter(function (type) { return Catalogs.recipes[type].fireside === how; }); }
     /** Raw pieces that go into a dish. */
     static ingredients(type) { return Object.keys(Catalogs.recipes[type].cost); }
     /** Dishes for which everything raw is at hand, with or without a pan. */
@@ -1482,7 +1483,7 @@
       return Object.prototype.hasOwnProperty.call(SaltRules.RAW, type);
     }
     /** Hunger restored by eating one salted piece. */
-    static hunger(type) { return SaltRules.isSalted(type) ? Catalogs.items[type].food.hunger : 0; }
+    static hunger(type) { return SaltRules.isSalted(type) ? filling(type) : 0; }
   }
   SaltRules.RAW = rawOf(function (recipe) { return recipe.cost.salt; });
 
@@ -1838,9 +1839,9 @@
     }
   }
 
-  ItemCatalog.RARE = Object.freeze(CabinetStorage.ITEMS.filter(function (type) { return Catalogs.items[type].rare; }));
+  ItemCatalog.RARE = Object.freeze(CabinetStorage.ITEMS.filter(function (type) { return !!Items.trait(type, Traits.Rare); }));
   ItemCatalog.HIDDEN_UNTIL_FOUND = Object.freeze(CabinetStorage.ITEMS.filter(function (type) {
-    return Catalogs.items[type].rare || Catalogs.items[type].hidden;
+    return !!(Items.trait(type, Traits.Rare) || Items.trait(type, Traits.Secret));
   }));
 
   /**
@@ -1863,7 +1864,7 @@
     }
   }
 
-  RareDropRules.TABLE = Object.freeze(ItemCatalog.RARE.map(function (type) { return [type, Catalogs.items[type].rare]; }));
+  RareDropRules.TABLE = Object.freeze(ItemCatalog.RARE.map(function (type) { return [type, Items.trait(type, Traits.Rare).settings.chance]; }));
 
   /**
    * Mining exposed rock faces with the hammer. The terrain never
@@ -2011,8 +2012,7 @@
        test kit never grants them, so they only appear once found. */
     static items() {
       return CabinetStorage.ITEMS.filter(function (type) {
-        /* One pan is enough. */
-        return !Catalogs.items[type].single && ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
+        return !Items.trait(type, Traits.Lasting) && ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(type) < 0;
       });
     }
     static tools() { return Catalogs.toolOrder.filter(function (type) { return Catalogs.foundTools.indexOf(type) < 0; }); }
@@ -2092,7 +2092,7 @@
   class GameState {
     static create(spawn, groundY) {
       var inv = {}, tools = { equipped: "axe", stowed: null }, kit = StarterKit.items();
-      CabinetStorage.ITEMS.forEach(function (type) { inv[type] = Catalogs.items[type].single ? 1 : kit.indexOf(type) >= 0 ? StarterKit.AMOUNT : 0; });
+      CabinetStorage.ITEMS.forEach(function (type) { inv[type] = Items.trait(type, Traits.Lasting) ? 1 : kit.indexOf(type) >= 0 ? StarterKit.AMOUNT : 0; });
       StarterKit.tools().forEach(function (type) { tools[type] = true; });
       return {
         mode: "menu",

@@ -13,6 +13,7 @@
       reducedMotion, models, _up, pParts, ITEMS, places, S, initAudio, noiseBurst, sfx, closeOtherDialogs, dialogsChanged, recordDiscovery, toast,
       refreshHUD, bumpChip, isNight
     } = game;
+    var Items = InselAdventure.Items, { GivesLight } = InselAdventure.ItemAbilities;
     var $ = function (id) { return document.getElementById(id); };
 
     /* ================= Finds and torch ================= */
@@ -105,8 +106,8 @@
     }
     $("btnFindClose").addEventListener("click", closeFind);
 
-    /* A crafted torch in the left hand burns for five minutes. */
-    var TORCH_SECONDS = 300, torchModel = (function () {
+    /* A crafted torch in the left hand burns for as long as its item says. */
+    var TORCH_SECONDS = Math.max.apply(null, Items.able(GivesLight).map(function (/** @type {any} */ light) { return light.settings.seconds; })), torchModel = (function () {
       var made = models.piece("tools/torch"), g = made.group, flame = InselAdventure.TorchFlame.create(THREE, { reducedMotion: reducedMotion });
       made.part("flame").add(flame.mesh);
       g.position.set(-0.022, -0.108, 0);   // in the fist
@@ -139,13 +140,15 @@
       if (S.torch > 0) { setTorch(false); return; }
       if (S.swimming) { toast(lampOwned() ? phrase("findsAndTorch.lampGoesOutWater") : phrase("findsAndTorch.noTorchBurnsWater")); return; }
       if (lampOwned()) { setTorch(true); noiseBurst(0.22, 2600, 0.08); refreshHUD(); return; }
-      if (!((S.inv.torch || 0) > 0)) {
+      var torch = Items.carried(S, GivesLight);
+      if (!torch) {
         sfx.denied();
         toast(phrase("findsAndTorch.haveNoTorchMake"));
         return;
       }
-      S.inv.torch -= 1;
+      S.inv[torch.item]--;
       setTorch(true);
+      S.torch = torch.settings.seconds;
       noiseBurst(0.35, 1400, 0.10);
       refreshHUD();
     }
@@ -182,8 +185,8 @@
         out[0] = torchAt.x; out[1] = torchAt.y + 0.2; out[2] = torchAt.z; out[3] = 3.4 * flicker * power;
       } else out[3] = 0;
       var dark = places.daylight() < 0.16;
-      if (dark && !darkHint && !(S.torch > 0)) toast(lampOwned() ? phrase("findsAndTorch.pitchDarkPressLight") : (S.inv.torch || 0) > 0
-        ? phrase("findsAndTorch.pitchDarkPressLightOne", { torch: S.inv.torch })
+      if (dark && !darkHint && !(S.torch > 0)) toast(lampOwned() ? phrase("findsAndTorch.pitchDarkPressLight") : Items.carried(S, GivesLight)
+        ? phrase("findsAndTorch.pitchDarkPressLightOne", { torch: Items.count(S, GivesLight) })
         : phrase("findsAndTorch.pitchDarkHaveNo"));
       darkHint = dark;
     }

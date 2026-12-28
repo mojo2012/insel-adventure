@@ -15,7 +15,7 @@ test("furnace building: stone, clay and hammer", () => {
 
 test("firing bricks needs furnace, clay and fuel; wood before coal", () => {
   const recipe = Catalogs.recipes.brick;
-  assert.equal(recipe.requiresFurnace, true);
+  assert.deepEqual(recipe.at, ["furnace"]);
   assert.equal(recipe.yield, 2);
   assert.deepEqual(recipe.cost, { clay: 2 });
   const inv = { clay: 4, wood: 1, coal: 1 };

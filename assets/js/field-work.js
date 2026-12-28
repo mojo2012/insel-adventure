@@ -16,6 +16,7 @@
     } = game;
 
     var Tools = InselAdventure.Tools, { CutsReed, CutsGrass, Reaps, Tills } = InselAdventure.ToolAbilities;
+    var Items = InselAdventure.Items, { Seed } = InselAdventure.ItemAbilities;
 
     /* ================= Reeds and the mat made of them ================= */
     var REED_REACH = 2.4;
@@ -146,8 +147,8 @@
       if (spot.cell) {
         var grown = InselAdventure.Farm.growth(spot.cell, now);
         if (grown === null) {
-          return S.inv.grain > 0
-            ? { kind: "sow", spot: spot, label: phrase("fieldWork.sow"), prompt: phrase("fieldWork.sowGrainHaveGrain", { grain: S.inv.grain }), x: spot.x, z: spot.z, markerScale: 0.9 }
+          return Items.carried(S, Seed)
+            ? { kind: "sow", spot: spot, label: phrase("fieldWork.sow"), prompt: phrase("fieldWork.sowGrainHaveGrain", { grain: Items.count(S, Seed) }), x: spot.x, z: spot.z, markerScale: 0.9 }
             : tell(phrase("fieldWork.field"), phrase("fieldWork.tilledSowNeedGrain"));
         }
         if (grown < 1) {
@@ -191,17 +192,18 @@
         chipBurst(spot.x, groundH(spot.x, spot.z) + 0.2, spot.z, 0x5d4226, 14, 1.8, 2.0);
         if (!S.announced.field) {
           S.announced.field = true;
-          toast(S.inv.grain > 0 ? phrase("fieldWork.tilledPressNowSow") : phrase("fieldWork.tilledFindGrainWild"));
+          toast(Items.carried(S, Seed) ? phrase("fieldWork.tilledPressNowSow") : phrase("fieldWork.tilledFindGrainWild"));
         }
         refreshHUD();
         game.saving.saveGame("action");
       });
     }
     function sowField(spot) {
-      if (!(S.inv.grain > 0)) return;
+      if (!Items.carried(S, Seed)) return;
       beginAction("plant", { x: spot.x, z: spot.z, r: 0.2, stay: true }, function () {
-        if (!(S.inv.grain > 0) || !farm.sow(farm.spotAt(spot.x, spot.z).cell, absHours())) return;
-        S.inv.grain--;
+        var seed = Items.carried(S, Seed);
+        if (!seed || !farm.sow(farm.spotAt(spot.x, spot.z).cell, absHours())) return;
+        S.inv[seed.item]--;
         sfx.plant();
         if (!S.announced.sown) {
           S.announced.sown = true;

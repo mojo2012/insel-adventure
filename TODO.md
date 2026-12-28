@@ -105,7 +105,7 @@ Abilities (each written once, used by many):
 - [ ] `Health`: life, blows, what is left of it: trees, boulders, animals
 - [ ] `Destructible`: taking a building down and what one gets back. That blows or animals destroy
       buildings would be new to the game; ask first
-- [ ] `Food`: hunger, thirst, raw or cooked
+- [x] Items (`item.js`): `Recipe`, `Food`, `Poisonous`, `Gathered`, `Rare`, `Bait`, `Seed`, `GivesLight` and others
 
 Furniture and buildings (8):
 
@@ -144,10 +144,12 @@ Tools (16):
 
 Items (74) and recipes (30):
 
-- [ ] Materials: wood, stone, clay, ores, bars, coal, rope and others
-- [ ] Food, raw and cooked, with what eating it does
-- [ ] Carried things with a use: torch, clay pot, pan, arrows, sleeping mat, bait
-- [ ] Recipes
+- [x] Materials: wood, stone, clay, ores, bars, coal, rope and others
+- [x] Food, raw and cooked, with what eating it does
+- [x] Carried things with a use: torch, clay pot, pan, arrows, sleeping mat, bait
+- [x] Recipes: what an item is made of is its ability `Recipe`. Classes in `items/`; no other file asks whether one
+      carries a certain item (`tests/items.test.js` watches over it). What a find on the ground is, is still asked by
+      name in some files; that goes with the plants and animals
 
 Animals:
 
@@ -230,7 +232,7 @@ Goal: the engine reads files, the game is in the files. Objects as glTF, which
 Blender and others can edit; the hand-made part of the world as JSON; grass, forest,
 water and shaders stay rules, with their numbers as data.
 
-- [x] Items, tools, recipes, buildings (`assets/js/data/`) and texts (`assets/js/lang/`).
+- [x] Items, tools, recipes, buildings (classes in `assets/js/items/`, `tools/`, `entities/`) and texts (`assets/js/lang/`).
 - [x] The plan of the island and its places: `assets/js/data/world.js`.
 - [x] Models from `.glb` files (`assets/models/`, `model-store.js`): bed, chest,
       cabinet, well and workshops. Flames, smoke and light sit on named points in the

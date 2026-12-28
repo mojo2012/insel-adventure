@@ -23,7 +23,7 @@ test("smoking needs the smokehouse, raw food and wood or charcoal", () => {
   for (const [type, raw, label] of cases) {
     const recipe = Catalogs.recipes[type];
     assert.equal(recipe.label, label, type);
-    assert.equal(recipe.requiresSmokehouse, true, type);
+    assert.deepEqual(recipe.at, ["smokehouse"], type);
     assert.deepEqual(recipe.cost, { [raw]: 2 }, type);
     assert.equal(recipe.yield, 2, type);
     assert.ok(recipe.craftTime >= 16, type + " takes its time in the smoke");
@@ -88,7 +88,7 @@ test("smokehouse is wired into the game: build, smoke, eat, help", () => {
   for (const type of ["smokedFish", "smokedMeat", "smokedCrab"]) {
     assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
   }
-  for (const type of Object.keys(SmokeRules.RAW)) assert.ok(Catalogs.items[type].food, "smoked food is edible");
+  for (const type of Object.keys(SmokeRules.RAW)) assert.ok(IA.Items.trait(type, IA.ItemAbilities.Food), "smoked food is edible");
   const html = require("./page-source.js").html;
   assert.match(html, /Räucherofen/, "help mentions the smokehouse");
   assert.match(html, /Räucherkammer/, "help mentions the smoking chamber");

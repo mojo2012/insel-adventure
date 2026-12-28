@@ -674,6 +674,7 @@
         finished: "{count}× {name} finished! Eat it warm (key I) or store it in the cabinet."
       },
       bread: {
+        prompt: "<b>E</b> — bake bread at the campfire (2 flour)",
         label: "Bread", made: "Bread baked", title: "Bake bread", menu: "From 2 flour, over the fire.",
         desc: "Baked at a campfire. Really filling, and it keeps in the cabinet",
         missing: "Bread is baked at a campfire — go to a fire.",
@@ -1719,7 +1720,6 @@
         ownLabelWillBearPlural: "{ownLabel} will bear {plural} again tomorrow.",
         cook: "Cook",
         grillCookCampfire: "<b>E</b> — grill and cook at the campfire",
-        bakeBreadCampfire2: "<b>E</b> — bake bread at the campfire (2 flour)",
         campfireTitle: "<b>E</b> — at the campfire: {title}",
         birchGlue: "Birch glue",
         makeBirchGlueCampfire: "<b>E</b> — make birch glue at the campfire (2 birch bark in the clay pot)",

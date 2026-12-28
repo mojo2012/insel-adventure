@@ -13,6 +13,7 @@
       clamp, lerp, models, riverInfo, waterLevelAt, waterDepthAt, coastDist, inLake, scene, tire, pParts, seaLife, riverCourses, controlHeading, S, tone,
       noiseBurst, sfx, toast, refreshHUD, collectSea, pickupSea, beginAction, chipBurst
     } = game;
+    var Items = InselAdventure.Items, { Bait } = InselAdventure.ItemAbilities;
 
     var RULES = InselAdventure.GameData.fishing, ROD = RULES.rod, DIVE = RULES.dive;
     function between(range) { return range[0] + Math.random() * (range[1] - range[0]); }
@@ -47,7 +48,7 @@
     /* Earthworms are the bait: one hangs on the hook by itself
        when you cast, and the fish that bites eats it. Without a
        worm in the inventory nothing bites at all. */
-    function worms() { return S.inv.worm || 0; }
+    function worms() { return Items.count(S, Bait); }
     var NO_BAIT = phrase("fishing.noFishBitesWithout");
     var bobber = (function () {
       var g = models.piece("tools/float").group;
@@ -215,7 +216,8 @@
             fishing.phase = "bite";
             fishing.timer = 0;
             /* The fish takes the worm: one bait per bite. */
-            S.inv.worm = Math.max(0, worms() - 1);
+            var eaten = Items.carried(S, Bait);
+            if (eaten) S.inv[eaten.item]--;
             fishing.bait = worms() > 0;
             refreshHUD();
             game.saving.saveGame("action");

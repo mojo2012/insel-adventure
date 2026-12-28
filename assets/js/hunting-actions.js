@@ -451,7 +451,7 @@
     function stuckArrowNear() {
       var best = null, least = 2.0;
       projectiles.forEach(function (p) {
-        if (p.kind !== "arrow" || !p.stuck || p.remote) return;
+        if (!ITEMS[p.kind] || !p.stuck || p.remote) return;
         var d = Math.hypot(p.x - S.px, p.z - S.pz);
         if (d < least && Math.abs(p.y - S.py) < 2.4) { least = d; best = p; }
       });
@@ -462,10 +462,10 @@
       beginAction("pick", { x: p.x, z: p.z, r: 0.2 }, function () {
         scene.remove(p.mesh);
         projectiles = projectiles.filter(function (q) { return q !== p; });
-        S.inv.arrow = (S.inv.arrow || 0) + 1;
-        bumpChip("arrow");
+        S.inv[p.kind] = (S.inv[p.kind] || 0) + 1;
+        bumpChip(p.kind);
         sfx.pickup();
-        toast(phrase("huntingActions.arrowPickedUpAgain", { arrows: S.inv.arrow }));
+        toast(phrase("huntingActions.arrowPickedUpAgain", { arrows: S.inv[p.kind] }));
         refreshHUD();
         game.saving.saveGame("action");
       });
@@ -550,7 +550,7 @@
               chipBurst(p.x, p.y, p.z, solid === "tree" ? 0x8a6544 : 0x9a8a72,
                 6, 1.2, 1.0);
               noiseBurst(0.08, solid === "tree" ? 700 : 420, 0.10);
-              if (p.kind === "arrow") {
+              if (ITEMS[p.kind]) {
                 toast(solid === "tree"
                   ? phrase("huntingActions.arrowStuckTreeGet")
                   : phrase("huntingActions.arrowBouncesOffRock"));
@@ -576,7 +576,7 @@
               } else {
                 sfx.splash();
                 chipBurst(p.x, wl + 0.1, p.z, 0x9fd4e8, 8, 1.4, 1.6);
-                if (p.kind === "arrow") toast(phrase("huntingActions.arrowSinksIntoWater"));
+                if (ITEMS[p.kind]) toast(phrase("huntingActions.arrowSinksIntoWater"));
               }
             }
             done = true;
@@ -601,7 +601,7 @@
             p.mesh.position.set(p.x, p.y, p.z);
             toast(p.weapon.says("stuck"));
             game.saving.saveGame("action");
-          } else if (p.kind === "arrow" && stuckIn && !p.remote) {
+          } else if (ITEMS[p.kind] && stuckIn && !p.remote) {
             /* The arrow stays where it landed and can be picked back
                up; only the newest few are kept. */
             p.stuck = true;
@@ -609,7 +609,7 @@
             if (stuckIn === "rock") p.y = Math.max(p.y, groundH(p.x, p.z) + 0.12);
             p.mesh.position.set(p.x, p.y, p.z);
             var stuck = projectiles.filter(function (q) {
-              return q.kind === "arrow" && q.stuck && !q.remote;
+              return ITEMS[q.kind] && q.stuck && !q.remote;
             });
             while (stuck.length > HUNTING.arrowsKept) {
               var oldest = stuck.shift();

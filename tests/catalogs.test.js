@@ -8,15 +8,15 @@ const path = require("node:path");
 const IA = /** @type {any} */ (require("../assets/js/core.js"));
 const { Catalogs, GameData, Languages, ItemCatalog } = IA;
 const { items, tools, recipes, buildings, workshops } = Catalogs;
-const { Portable, Workshop } = IA.Abilities, things = /** @type {any[]} */ (IA.Entities.all());
+const { Portable, Workshop } = IA.Abilities, { Food, InBook, LaysOut, Poisonous, Recipe, Used } = IA.ItemAbilities, things = /** @type {any[]} */ (IA.Entities.all());
 /** Things that are classes have their names among the buildings, too. */
-const /** @type {Record<string, string[]>} */ classes = { buildings: things.map((Kind) => Kind.id), tools: IA.Tools.all().map((/** @type {any} */ Kind) => Kind.id) };
+const /** @type {Record<string, string[]>} */ classes = { buildings: things.map((Kind) => Kind.id), tools: IA.Tools.all().map((/** @type {any} */ Kind) => Kind.id),
+  items: IA.Items.all().map((/** @type {any} */ Kind) => Kind.id), recipes: IA.Items.able(Recipe).map((/** @type {any} */ recipe) => recipe.item) };
 
 const ALLOWED = {
-  items: ["category", "give", "respawn", "food", "treeFruit", "hidden", "rare", "poisonous", "single", "use", "craft"],
+  items: ["category"],
   tools: ["cost", "craftTime", "found"],
-  recipes: ["cost", "altCost", "fuel", "yield", "bonus", "craftTime", "requiresItem", "leadsTo", "dish", "requiresFire", "requiresSea",
-    ...Object.keys(workshops).map((place) => "requires" + place[0].toUpperCase() + place.slice(1))],
+  recipes: Object.keys(Recipe.fields),
   buildings: ["cost", "buildTime", "clear", "tools", "old", "page", "distance", "radius", "floor"]
 };
 const TEXTS = { items: ["label", "plural", "verb", "desc"], tools: ["label", "desc"], recipes: ["label", "desc", "made", "finished"], buildings: ["label", "one", "built", "desc", "finished"] };
@@ -53,7 +53,7 @@ test("everything is made of things that exist", () => {
     checkCost(recipe.bonus || {}, "recipes." + key);
     for (const fuel of recipe.fuel || []) assert.ok(items[fuel], `recipes.${key}: fuel "${fuel}"`);
     for (const fuel of Object.keys(recipe.bonus || {})) assert.ok(recipe.fuel.includes(fuel), `recipes.${key}: bonus "${fuel}"`);
-    if (recipe.requiresItem) assert.ok(items[recipe.requiresItem], `recipes.${key}: requiresItem "${recipe.requiresItem}"`);
+    if (recipe.using) assert.ok(items[recipe.using], `recipes.${key}: using "${recipe.using}"`);
     if (recipe.leadsTo) assert.ok(recipes[recipe.leadsTo] && recipe.tooFew, `recipes.${key}: leadsTo "${recipe.leadsTo}"`);
     assert.ok(recipe.craftTime > 0, key);
   }
@@ -75,11 +75,11 @@ test("a thing of entities/ has every text its abilities ask for, a model and ite
       for (const type of shop.also) assert.ok(recipes[type] && words.alsoHere, Kind.id + ": " + type);
       if (shop.makes.length === 1) assert.ok(words.need, Kind.id + " does not say what its product needs");
       /* A word for a fuel or a reason that does not exist would never be shown. */
-      const said = ["Fuel", "Material", "Pan", "Vessel", "Sea", ...recipes[shop.makes[0]].fuel || []].map((name) => name[0].toUpperCase() + name.slice(1));
+      const said = ["Fuel", "Material", "Sea", ...recipes[shop.makes[0]].fuel || []].map((name) => name[0].toUpperCase() + name.slice(1));
       for (const text of Object.keys(words)) if (/^(ready|need)./.test(text)) assert.ok(said.includes(text.replace(/^ready|^need/, "")), Kind.id + "." + text);
     }
     const carried = IA.Entities.settings(Kind.id, Portable);
-    if (carried) assert.equal(items[carried.item].use, "layOut", Kind.id);
+    if (carried) assert.ok(IA.Items.trait(carried.item, LaysOut), Kind.id);
   }
 });
 
@@ -99,19 +99,21 @@ test("items are complete: tab of the inventory, food and its texts", () => {
   const tabs = ItemCatalog.CATEGORIES.map((tab) => tab.id);
   for (const [key, item] of Object.entries(items)) {
     assert.ok(tabs.includes(item.category), `items.${key}: category "${item.category}"`);
-    if (item.food) for (const need of ["hunger", "thirst", "health"]) assert.equal(typeof item.food[need], "number", `items.${key}.food.${need}`);
-    if (item.food || item.poisonous) assert.ok(item.eaten, `items.${key} has no "eaten"`);
+    assert.ok(!IA.Items.trait(key, Food) || !IA.Items.trait(key, Poisonous), key);
   }
-  const food = Object.keys(items).filter((key) => items[key].food);
-  assert.deepEqual([...Catalogs.eatOrder].sort(), food.sort(), "eatOrder names every food once");
+  const food = Object.keys(items).filter((key) => IA.Items.trait(key, Food));
+  assert.deepEqual([...GameData.eatOrder].sort(), food.sort(), "eatOrder names every food once");
+  assert.deepEqual([...GameData.itemOrder].sort(), Object.keys(items).sort(), "itemOrder names every item once");
+  assert.deepEqual([...GameData.recipeOrder].sort(), Object.keys(recipes).sort(), "recipeOrder names every recipe once");
 });
 
 test("what a button of the inventory offers has its word", () => {
-  for (const [key, item] of Object.entries(items)) {
-    if (item.craft) assert.ok(recipes[key] || Portable.thingOf(key), `items.${key}: craft without a recipe`);
+  for (const key of Object.keys(items)) {
+    const book = IA.Items.trait(key, InBook), use = IA.Items.trait(key, Used);
+    if (book) assert.ok(recipes[key] || Portable.thingOf(key), `items.${key}: craft without a recipe`);
     for (const language of Object.values(Languages)) {
-      if (GameData.items[key].use) assert.ok(language.items[key].useText, `items.${key} has no text "useText"`);
-      if (GameData.items[key].craft) assert.ok(language.items[key].makeText, `items.${key} has no text "makeText"`);
+      if (use) assert.ok(language.items[key].useText, `items.${key} has no text "useText"`);
+      if (book) assert.ok(language.items[key].makeText, `items.${key} has no text "makeText"`);
     }
   }
 });
@@ -121,7 +123,7 @@ test("every place and borrowed item can say what is missing", () => {
   for (const language of Object.values(Languages)) {
     for (const place of asked) for (const field of ["missing", "need", "wait"]) assert.ok(language.places[place][field], `places.${place}.${field}`);
     for (const recipe of Object.values(recipes)) {
-      if (recipe.requiresItem) for (const field of ["missing", "need", "wait"]) assert.ok(language.items[recipe.requiresItem][field], recipe.requiresItem + "." + field);
+      if (recipe.using) for (const field of ["missing", "need", "wait"]) assert.ok(language.items[recipe.using][field], recipe.using + "." + field);
     }
     for (const recipe of Object.keys(recipes).filter((key) => Object.values(workshops).some((place) => place.makes.includes(key)))) {
       assert.ok(language.recipes[recipe].title, `recipes.${recipe} has no "title" for the choice menu`);
@@ -139,14 +141,15 @@ test("texts ask only for what the game fills in", () => {
 
 test("dishes are eaten and have their words", () => {
   for (const [key, recipe] of Object.entries(recipes)) {
-    if (recipe.dish) assert.ok(items[key].food && recipe.title && recipe.made, key);
+    if (recipe.fireside) assert.ok(recipe.at.includes("fire") && recipe.title, key);
+    if (recipe.fireside === "dish") assert.ok(IA.Items.trait(key, Food), key);
   }
 });
 
 test("index.html loads every class, data and language file before the catalogs", () => {
   const root = path.join(__dirname, "..");
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8"), last = html.indexOf('"assets/js/catalogs.js"');
-  for (const dir of ["data", "lang", "entities", "pieces", "tools"]) {
+  for (const dir of ["data", "lang", "entities", "pieces", "tools", "items"]) {
     for (const file of fs.readdirSync(path.join(root, "assets/js", dir))) {
       const at = html.indexOf(dir === "lang" ? '"assets/js/lang/' : `"assets/js/${dir}/${file}"`);
       assert.ok(at > 0 && at < last, dir + "/" + file);

@@ -109,13 +109,13 @@ test("clay is common in moist low ground near fresh water, rare elsewhere", () =
 test("clay pot from clay; glue needs fire, pot and bark, pot not consumed", () => {
   assert.deepEqual(Catalogs.recipes.clayPot.cost, { clay: 3 });
   assert.deepEqual(Catalogs.recipes.birchGlue.cost, { birchBark: 2 });
-  assert.equal(Catalogs.recipes.birchGlue.requiresItem, "clayPot");
+  assert.equal(Catalogs.recipes.birchGlue.using, "clayPot");
   const inv = { clay: 3, birchBark: 2, clayPot: 0 };
   assert.equal(BirchRules.recipeOption("clayPot", { inv }).enabled, true);
   assert.equal(BirchRules.recipeOption("birchGlue",
     { inv, nearFire: false }).reason, "fire");
   assert.equal(BirchRules.recipeOption("birchGlue",
-    { inv, nearFire: true }).reason, "vessel");
+    { inv, nearFire: true }).reason, "clayPot");
   inv.clayPot = 1;
   assert.equal(BirchRules.recipeOption("birchGlue",
     { inv, nearFire: true }).enabled, true);

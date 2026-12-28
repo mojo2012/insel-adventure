@@ -44,13 +44,13 @@ test("the net catches butterflies: prompt, stroke, miss, release", () => {
   assert.match(app, /S\.inv\.butterfly = \(S\.inv\.butterfly \|\| 0\) \+ 1/);
   assert.match(app, /discoverItem\("butterfly"\)/, "first catch is discovered");
   /* Collection, not food: released from the inventory, never eaten. */
-  assert.match(app, /function releaseButterfly\(\)/);
-  assert.match(app, /S\.inv\.butterfly--/);
+  assert.match(app, /function releaseButterfly\(item\)/);
+  assert.match(app, /S\.inv\[item\]--/);
   const panel = read("assets/js/inventory-panel.js");
   assert.match(panel, /butterfly: '<svg[^']*#f07818/, "orange-blue butterfly icon");
   assert.match(Catalogs.items.butterfly.desc, /^Auf einer Blumenwiese mit dem Kescher gefangen/);
   assert.equal(Catalogs.items.butterfly.useText, "Freilassen");
-  assert.match(panel, /releaseButterfly/);
+  assert.ok(IA.Items.trait("butterfly", IA.ItemAbilities.FliesOff));
   /* The net's sector and hold-to-repeat know the new target. */
   assert.deepEqual(/** @type {any} */ (globalThis).InselAdventure.ActionSector.targets("net"), ["frog", "butterfly"]);
   assert.match(read("assets/js/hold-action.js"), /catchButterfly: true/);

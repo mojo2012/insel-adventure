@@ -10,12 +10,13 @@
 
   function create(game) {
     var {
-      clamp, waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, isTreeFruit, seaLife, pondLife, forage, ITEMS, setNodeScale,
+      waterLevelAt, waterDepthAt, groundH, tire, RIPE_NUT, writeEntry, isTreeFruit, seaLife, pondLife, forage, ITEMS, setNodeScale,
       S, noiseBurst, sfx, recordDiscovery, discoverItem, butterflyLife, toast, refreshHUD, bumpChip, absHours, chipBurst
     } = game;
 
 
     var Tools = InselAdventure.Tools, { DigsLittle, Nets } = InselAdventure.ToolAbilities;
+    var Items = InselAdventure.Items, { Counts, Food, Gathered, Poisonous } = InselAdventure.ItemAbilities;
 
     /* ---------- Digging a little ---------- */
     function trowelDig() {
@@ -67,11 +68,11 @@
       if (node.type === "apple") { game.apples.shakeAppleTree(node.tree); return; }
       game.work.beginAction("pick", { x: node.x, z: node.z, r: isTreeFruit(node.type) ? 0.3 : 0, height: nodeHeight(node) }, function () {
         if (!node.available) return;
-        var item = ITEMS[node.type];
+        var found = Items.trait(node.type, Gathered).settings;
         node.available = false;
-        node.timer = item.respawn;
+        node.timer = found.respawn;
         setNodeScale(node, 0.0001, node.type === "berry" || isTreeFruit(node.type));
-        gainItem(node.type, item.give);
+        gainItem(node.type, found.give);
       });
     }
     /** A stone pile under the hammer: smashed apart, a little more stone. */
@@ -85,21 +86,20 @@
       game.work.beginAction("smash", { x: node.x, z: node.z, r: 0.35 }, function () {
         if (!node.available) return;
         node.available = false;
-        node.timer = ITEMS.stone.respawn;
+        node.timer = Items.trait(node.type, Gathered).settings.respawn;
         setNodeScale(node, 0.0001, false);
         tire(2);
         sfx.smash();
         chipBurst(game.work.playerAction.hitX, S.py + 0.6, game.work.playerAction.hitZ, 0x8d8a80, 12, 2.6, 2.2);
-        gainItem("stone", ITEMS.stone.give + (Math.random() < 0.5 ? 1 : 0));
+        gainItem(node.type, Items.trait(node.type, Gathered).settings.give + (Math.random() < 0.5 ? 1 : 0));
       });
     }
     /** Gathered: into the inventory, with sound and message. */
     function gainItem(type, give) {
-      var item = ITEMS[type];
+      var item = ITEMS[type], counts = Items.trait(type, Counts);
       S.inv[type] += give;
-      if (type === "coconut" || type === "berry" || isTreeFruit(type)) S.totals.food += give;
-      if (type === "wood") S.totals.wood += give;
-      if (type === "stone") S.totals.stone += give;
+      if (Items.trait(type, Food)) S.totals.food += give;
+      if (counts) S.totals[counts.settings.as] += give;
       sfx.pickup();
       bumpChip(type);
       toast("+" + give + " " + (give > 1 ? item.plural : item.label));
@@ -128,15 +128,15 @@
     function pickNut(palm) {
       if (!palmNuts.take(palm.id, ripeNutsOf(palm).length, absHours())) return false;
       showNuts(palm);
-      gainItem("coconut", ITEMS.coconut.give);
+      gainItem("coconut", Items.trait("coconut", Gathered).settings.give);
       return true;
     }
 
 
     function eat(type) {
       if (S.mode !== "playing" || S.sleeping) return;
-      if (type && !ITEMS[type].food) {
-        if (ITEMS[type].poisonous) toast(ITEMS[type].eaten);
+      if (type && !Items.trait(type, Food)) {
+        if (Items.trait(type, Poisonous)) toast(ITEMS[type].eaten);
         sfx.denied();
         return;
       }
@@ -145,10 +145,7 @@
       if (S.hunger > 96) { toast(phrase("gathering.completelyFull")); return; }
       S.inv[type]--;
       S.totals.eaten++;
-      var food = ITEMS[type].food;
-      S.hunger = clamp(S.hunger + food.hunger, 0, 100);
-      S.thirst = clamp(S.thirst + food.thirst, 0, 100);
-      S.health = clamp(S.health + food.health, 0, 100);
+      Items.trait(type, Food).nourish(S);
       sfx.eat();
       game.work.beginAction("eat");
       toast(ITEMS[type].eaten);
@@ -167,7 +164,7 @@
     function collectSea(type, quiet) {
       S.inv[type] = (S.inv[type] || 0) + 1;
       S.totals.sea = (S.totals.sea || 0) + 1;
-      if (type === "fish" || type === "crab") S.totals.food += 1;
+      if (Items.trait(type, Food)) S.totals.food += 1;
       sfx.pickup();
       bumpChip(type);
       if (!quiet) toast(ITEMS[type].got);
@@ -273,13 +270,13 @@
         game.saving.saveGame("action");
       });
     }
-    /** Let one from the collection go again, right here. */
-    function releaseButterfly() {
-      if (!(S.inv.butterfly > 0)) return;
-      S.inv.butterfly--;
+    /** Let one from the collection go again, right here. @param {string} item the butterfly in the inventory */
+    function releaseButterfly(item) {
+      if (!(S.inv[item] > 0)) return;
+      S.inv[item]--;
       var x = S.px + Math.sin(S.face || 0) * 1.2, z = S.pz + Math.cos(S.face || 0) * 1.2;
       butterflyLife.releaseButterfly(x, z);
-      toast(phrase("gathering.letButterflyGoFlutters", { butterfly: S.inv.butterfly }));
+      toast(phrase("gathering.letButterflyGoFlutters", { butterfly: S.inv[item] }));
       refreshHUD();
       game.saving.saveGame("action");
     }

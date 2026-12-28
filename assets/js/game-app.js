@@ -1163,7 +1163,7 @@ var camDist = IA.CameraDistance.START;
 var hudTimer = 0, chirpTimer = 4, chunkTimer = 0, saveTimer = 8, plantedTimer = 2;
 var drinking = IA.Drinking.create({
   entities, clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches: riverside.trenches, riverCourses: riverside.riverCourses,
-  logBridges: riverside.logBridges, places, S, sfx: sound.sfx, syncSwimTool, crafting,
+  logBridges: riverside.logBridges, places, S, sfx: sound.sfx, syncSwimTool, crafting, canAfford,
   toast: hud.toast, refreshHUD: hud.refreshHUD, beginAction: work.beginAction, toggleBuild: work.toggleBuild, pits, saving,
   get resting() { return resting; }
 });

@@ -1,21 +1,20 @@
 /**
  * Insel Adventure - the things of the game: the data of data/ and the texts of
- * lang/ put together in Catalogs, with the classes of entities/ among the buildings.
+ * lang/ put together in Catalogs, with the classes of entities/, tools/ and items/.
  *
  * Whoever needs an item, tool, recipe or building asks here and gets one object
- * with its numbers and its names. How to add one: a line in the data file and one
- * under the same key in every language; its icon is in inventory-panel.js. A new
- * building is a class in entities/, a new piece of a base one in pieces/, a new tool one in
- * tools/; they need a model, see README.md.
+ * with its numbers and its names. A new item is a class in items/ and needs its texts in
+ * every language and an icon in inventory-panel.js. A new building is a class in entities/,
+ * a new piece of a base one in pieces/, a new tool one in tools/; they need a model, see
+ * README.md.
  */
 (function (global) {
   "use strict";
 
   /** @type {GameParts} */
   var InselAdventure = global.InselAdventure || (global.InselAdventure = {});
-  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.items)) {
+  if (typeof require === "function" && !(InselAdventure.GameData && InselAdventure.GameData.itemOrder)) {
     require("./data/items.js");
-    require("./data/recipes.js");
     require("./texts.js");
     require("./entities/mat.js");
     require("./entities/bed.js");
@@ -62,6 +61,17 @@
     require("./tools/scythe.js");
     require("./tools/net.js");
     require("./tools/pickaxe.js");
+    require("./items/fruit.js");
+    require("./items/mushrooms.js");
+    require("./items/flowers.js");
+    require("./items/catch.js");
+    require("./items/materials.js");
+    require("./items/ores.js");
+    require("./items/crafted.js");
+    require("./items/smelted.js");
+    require("./items/grain.js");
+    require("./items/preserved.js");
+    require("./items/dishes.js");
   }
 
   /** Every entry of a table with its texts. An unknown text is left out here and found by the test. */
@@ -93,8 +103,46 @@
     return out;
   }
 
+  /** The names in the order of the list, those it leaves out at the end. @param {string[]} list @param {string[]} names @param {string} where */
+  function ordered(list, names, where) {
+    list.forEach(function (name) { if (names.indexOf(name) < 0) throw new Error(where + " in data/items.js: there is no \"" + name + "\"."); });
+    return list.concat(names.filter(function (name) { return list.indexOf(name) < 0; }));
+  }
+  /**
+   * What the classes of items/ say: { items: their tab, recipes: what they are made of }, each in the
+   * order of the inventory and the building book. Fails when a text is missing or a recipe asks for
+   * something that does not exist.
+   * @param {any} data @param {any} texts
+   */
+  function carried(data, texts) {
+    var { Items, ItemAbilities: { Recipe, Used } } = InselAdventure, /** @type {Record<string, any>} */ items = {}, /** @type {Record<string, any>} */ recipes = {};
+    function named(/** @type {(Kind: any) => any} */ test) { return Items.all().filter(test).map(function (/** @type {any} */ Kind) { return Kind.id; }); }
+    var all = named(function () { return true; }), made = named(function (Kind) { return Items.settings(Kind.id, Recipe); });
+    ordered(data.itemOrder, all, "itemOrder").forEach(function (id) {
+      var Kind = Items.get(id);
+      worded(Items, Kind, "items", texts.items[id]);
+      if (Kind.abilities.filter(function (/** @type {any} */ a) { return a instanceof Used; }).length > 1) throw new Error("Thing \"" + id + "\": there is only one button in the inventory, so it can have only one use.");
+      items[id] = { category: Kind.category };
+    });
+    ordered(data.recipeOrder, made, "recipeOrder").forEach(function (id) {
+      var recipe = recipes[id] = Items.settings(id, Recipe), who = "Thing \"" + id + "\": Recipe";
+      function there(/** @type {string} */ field, /** @type {string[]} */ names, /** @type {string[]} */ known, /** @type {string} */ what) {
+        names.forEach(function (name) { if (known.indexOf(name) < 0) throw new Error(who + "." + field + ": there is no " + what + " \"" + name + "\"."); });
+      }
+      ["cost", "altCost", "bonus"].forEach(function (field) { there(field, Object.keys(recipe[field] || {}), all, "item"); });
+      there("fuel", recipe.fuel || [], all, "item");
+      there("using", recipe.using ? [recipe.using] : [], all, "item");
+      there("leadsTo", recipe.leadsTo ? [recipe.leadsTo] : [], made, "recipe");
+      there("at", recipe.at || [], Object.keys(texts.places), "place");
+      Recipe.said.forEach(function (/** @type {string} */ name) {
+        if (!(texts.recipes[id] || {})[name]) throw new Error("Thing \"" + id + "\": the text \"" + name + "\" is missing under recipes." + id + " in the language file.");
+      });
+    });
+    return { items: items, recipes: recipes, eaten: ordered(data.eatOrder, named(function (Kind) { return Items.settings(Kind.id, InselAdventure.ItemAbilities.Food); }), "eatOrder") };
+  }
+
   function build(data, texts) {
-    var items = joined(data.items, texts.items, { give: 1, respawn: 0 });
+    var things = carried(data, texts), items = joined(things.items, texts.items);
     /* The tools in the order of the belt, with what they cost and their names. */
     var /** @type {Record<string, any>} */ made = {}, Tools = InselAdventure.Tools, Craft = InselAdventure.ToolAbilities.Craft;
     Tools.all().forEach(function (/** @type {any} */ Kind) {
@@ -107,12 +155,12 @@
         if (!made[type]) throw new Error("Thing \"" + Kind.id + "\": there is no tool \"" + type + "\" to build it with.");
       });
     });
-    var tools = joined(made, texts.tools), recipes = joined(data.recipes, texts.recipes), 
+    var tools = joined(made, texts.tools), recipes = joined(things.recipes, texts.recipes),
       buildings = joined(built(InselAdventure.Entities.all(), texts.buildings), texts.buildings);
     var all = function () { return true; };
     /* Every class of things, also what is not in the building book. */
-    var /** @type {Record<string, any>} */ things = {};
-    InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) { things[Kind.id] = /** @type {any} */ (buildings)[Kind.id] || Object.freeze(texts.buildings[Kind.id]); });
+    var /** @type {Record<string, any>} */ standing = {};
+    InselAdventure.Entities.all().forEach(function (/** @type {any} */ Kind) { standing[Kind.id] = /** @type {any} */ (buildings)[Kind.id] || Object.freeze(texts.buildings[Kind.id]); });
     /* What is made where: { forge: { makes: ["ironBar", ...] } }. */
     var /** @type {Record<string, any>} */ workshops = {}, Workshop = InselAdventure.Abilities.Workshop;
     Workshop.kinds().forEach(function (/** @type {string} */ id) { workshops[id] = InselAdventure.Entities.settings(id, Workshop); });
@@ -127,14 +175,14 @@
     Gears.all().forEach(function (/** @type {any} */ Kind) { worded(Gears, Kind, "gear", texts.gear[Kind.id]); });
     return Object.freeze({
       items: items,
-      eatOrder: Object.freeze(data.eatOrder),
+      eatOrder: Object.freeze(things.eaten),
       tools: tools,
       toolOrder: pick(tools, all),
       foundTools: pick(tools, function (tool) { return tool.found; }),
       recipes: recipes,
       recipeOrder: pick(recipes, all),
       buildings: buildings,
-      things: Object.freeze(things),
+      things: Object.freeze(standing),
       buildOrder: pick(buildings, function (building) { return !building.old; }),
       workshops: Object.freeze(workshops),
       pieces: Object.freeze(pieces),
@@ -142,7 +190,7 @@
       /* Words about being at a fire or workshop, and those every recipe may use. */
       places: Object.freeze(texts.places),
       work: Object.freeze(texts.work),
-      vesselCraftTime: data.vesselCraftTime
+      vessel: Object.freeze(data.vessel)
     });
   }
 

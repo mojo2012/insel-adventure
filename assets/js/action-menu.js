@@ -37,7 +37,7 @@
       else if (place) desc = place.need + ".";
       else if (option.reason === "fuel") desc = InselAdventure.fillText(recipe.fuelNeed || InselAdventure.Catalogs.work.fuelMissing, { fuel: fuelText(recipe) });
       else if (option.reason === "material") desc = recipe.material || phrase("actionMenu.missingMaterialsCost", { cost: costText(recipe.cost) });
-      else desc = InselAdventure.fillText(ITEMS[recipe.requiresItem].missing, { name: recipe.label });
+      else desc = InselAdventure.fillText(ITEMS[recipe.using].missing, { name: recipe.label });
       return { icon: ICONS[type], title: recipe.title, desc: desc, enabled: option.enabled, run: function () { craftItem(type); } };
     }
     function choiceMenuOpen() { return choiceMenuIsOpen; }
@@ -129,16 +129,18 @@
         list.push({ icon: ICONS.hammer, title: phrase("actionMenu.partMakeChanges", { part: partName(hit.piece) }), desc: phrase("actionMenu.upgradeTearDownHammer"), enabled: true, run: function () { openPartMenu(hit); } });
       }
       if (nearCampfire()) {
-        InselAdventure.CookRules.possible(S.inv).forEach(function (type) {
-          var inPan = InselAdventure.CookRules.needsPan(type), able = !inPan || S.inv.pan > 0, dish = InselAdventure.Catalogs.recipes[type];
+        InselAdventure.CookRules.possible(S.inv).forEach(function (/** @type {string} */ type) {
+          var dish = InselAdventure.Catalogs.recipes[type], able = !dish.using || S.inv[dish.using] > 0;
           list.push({ icon: ICONS[type], title: dish.title,
             desc: able ? (dish.yield ? phrase("actionMenu.listYieldServingsHunger", { list: Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", "), yield: dish.yield, hunger: InselAdventure.CookRules.hunger(type) }) : phrase("actionMenu.listHungerHunger", { list: Object.keys(dish.cost).map(function (raw) { return dish.cost[raw] + "× " + ITEMS[raw].label; }).join(", "), hunger: InselAdventure.CookRules.hunger(type) }))
-              : ITEMS.pan.missing,
+              : ITEMS[dish.using].missing,
             enabled: able, run: function () { craftItem(type); } });
         });
-        list.push(recipeChoice("bread"));
+        InselAdventure.CookRules.besides("always").forEach(function (/** @type {string} */ type) { list.push(recipeChoice(type)); });
         /* Glue is not made at once: the page of the book shows what it is for. */
-        list.push(Object.assign(recipeChoice("birchGlue"), { enabled: true, run: function () { openBuildTab("supplies"); } }));
+        InselAdventure.CookRules.besides("book").forEach(function (/** @type {string} */ type) {
+          list.push(Object.assign(recipeChoice(type), { enabled: true, run: function () { openBuildTab("supplies"); } }));
+        });
       }
       var Workshop = InselAdventure.Abilities.Workshop;
       Workshop.here(game.entities).forEach(function (/** @type {any} */ e) {

@@ -13,7 +13,7 @@
   function create(THREE, game) {
     var {
       showLoading, reducedMotion, config, models, terrain, groundH, scene, hammerRocks, updateHammerRock, forestStreamer, isTreeFruit,
-      reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, ITEMS, nodes,
+      reedBeds, boulders, updateBoulderVisual, tallGrass, tallGrassView, pParts, refreshToolVisibility, seaLife, pondLife, forage, nodes,
       setNodeScale, palmTrees, trenches, S, parts, entities,
       initAudio, refreshToolBelt, toast, refreshHUD, bowAim, bowDrawing, remoteShot, palmNuts, showNuts, appleCrop, isPlantedAppleHole,
       plantedAppleTree, showApples, showAllWildApples, absHours, deadwood, restoreFelled, showReeds, farm,
@@ -457,7 +457,7 @@
           var n = nodes[nd[0]];
           if (!n || !n.available || n.type === "apple") return;
           n.available = false;
-          n.timer = saveNum(nd[1], ITEMS[n.type] ? ITEMS[n.type].respawn : 600, 1, 3600);
+          n.timer = saveNum(nd[1], (InselAdventure.Items.settings(n.type, InselAdventure.ItemAbilities.Gathered) || { respawn: 600 }).respawn, 1, 3600);
           setNodeScale(n, 0.0001, n.type === "berry" || isTreeFruit(n.type));
         });
       }

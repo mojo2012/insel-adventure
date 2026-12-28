@@ -19,7 +19,7 @@ test("kiln and forge buildings: sensible costs, hammer required", () => {
 
 test("charcoal: wood carbonises in the kiln over time", () => {
   const recipe = Catalogs.recipes.charcoal;
-  assert.equal(recipe.requiresKiln, true);
+  assert.deepEqual(recipe.at, ["kiln"]);
   assert.deepEqual(recipe.cost, { wood: 3 });
   assert.equal(recipe.yield, 2);
   assert.ok(recipe.craftTime >= 15, "carbonising takes time");
@@ -39,7 +39,7 @@ test("charcoal: wood carbonises in the kiln over time", () => {
 test("smelting needs forge, ore and hot fuel - wood is not enough", () => {
   for (const [type, ore] of [["ironBar", "ironOre"], ["copperBar", "copperOre"]]) {
     const recipe = Catalogs.recipes[type];
-    assert.equal(recipe.requiresForge, true, type);
+    assert.deepEqual(recipe.at, ["forge"], type);
     assert.deepEqual(recipe.cost, { [ore]: 2 }, type);
     assert.deepEqual(recipe.fuel, ["charcoal", "coal"], type);
     const inv = { [ore]: 2, wood: 9 };
@@ -61,7 +61,7 @@ test("smelting needs forge, ore and hot fuel - wood is not enough", () => {
 
 test("metal parts are forged from both bars and spent in building", () => {
   const recipe = Catalogs.recipes.metalParts;
-  assert.equal(recipe.requiresForge, true);
+  assert.deepEqual(recipe.at, ["forge"]);
   assert.deepEqual(recipe.cost, { ironBar: 1, copperBar: 1 });
   assert.equal(recipe.yield, 4);
   const state = GameState.create({ x: 0, z: 0 }, 1);

@@ -1,6 +1,6 @@
 /**
  * Insel Adventure - an ability of its own file: something is made here. What a recipe is
- * made of and how long it takes is in data/recipes.js; there `requiresForge` asks for the
+ * made of and how long it takes says the item (Recipe in item.js); there `at` asks for the
  * thing "forge". What the player reads about being there or not is under places.<id> in lang/.
  */
 (function (global) {

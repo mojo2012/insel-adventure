@@ -112,8 +112,7 @@ test("salt pan building and salt recipe need pan, sea and fuel", () => {
   assert.deepEqual(pan.tools, ["hammer"]);
   assert.ok(Catalogs.buildOrder.includes("saltPan"));
   const recipe = Catalogs.recipes.salt;
-  assert.equal(recipe.requiresSaltPan, true);
-  assert.equal(recipe.requiresSea, true);
+  assert.deepEqual(recipe.at, ["saltPan", "sea"]);
   assert.deepEqual(recipe.fuel, ["wood", "charcoal"]);
   assert.equal(recipe.yield, 2);
   const inv = { wood: 1, charcoal: 1 };
@@ -186,7 +185,7 @@ test("trap and salt are wired into the game", () => {
       "saltPan"]) {
     assert.match(app, new RegExp(type + ": '<svg"), type + " icon");
   }
-  for (const type of Object.keys(SaltRules.RAW)) assert.ok(Catalogs.items[type].food, "salted food is edible");
+  for (const type of Object.keys(SaltRules.RAW)) assert.ok(IA.Items.trait(type, IA.ItemAbilities.Food), "salted food is edible");
   const html = require("./page-source.js").html;
   assert.match(html, /Fischreuse/, "help mentions the fish trap");
   assert.match(html, /Salzsiedepfanne/, "help mentions the salt pan");

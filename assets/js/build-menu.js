@@ -58,11 +58,11 @@
         able: owned ? !worn : !queued && canAfford(t.cost), run: function () { craftTool(type); } };
     }
     function vesselEntry() {
-      var owned = S.vessel.owned, queued = queuedCraft("vessel", "vessel"), cost = { coconut: 1 };
+      var owned = S.vessel.owned, queued = queuedCraft("vessel", "vessel"), cost = InselAdventure.Catalogs.vessel.cost;
       return { id: "vessel", icon: ICONS.vessel, name: phrase("buildMenu.drinkingVessel"), cost: cost, have: owned, state: owned ? phrase("buildMenu.water3Sips", { water: S.vessel.water }) : queued ? phrase("buildMenu.progress") : "",
         desc: phrase("buildMenu.madeCoconutFillRiver"),
-        facts: [phrase("buildMenu.noToolsNeeded"), phrase("buildMenu.vesselCraftTimeSeconds", { vesselCraftTime: InselAdventure.Catalogs.vesselCraftTime })], act: owned ? phrase("buildMenu.fillDrink") : queued ? phrase("buildMenu.progress2") : phrase("buildMenu.make"),
-        able: owned || !queued && S.inv.coconut >= 1, run: function () { craftVessel(); } };
+        facts: [phrase("buildMenu.noToolsNeeded"), phrase("buildMenu.vesselCraftTimeSeconds", { vesselCraftTime: InselAdventure.Catalogs.vessel.craftTime })], act: owned ? phrase("buildMenu.fillDrink") : queued ? phrase("buildMenu.progress2") : phrase("buildMenu.make"),
+        able: owned || !queued && canAfford(cost), run: function () { craftVessel(); } };
     }
     function recipeEntry(type) {
       var recipe = InselAdventure.Catalogs.recipes[type], option = InselAdventure.BirchRules.recipeOption(type, craftContext()), have = S.inv[type] || 0;
@@ -71,7 +71,7 @@
       if (place) need = place.need;
       else if (option.reason === "fuel") need = phrase("buildMenu.fuelNeededFuel", { fuel: fuelText(recipe) });
       else if (option.reason === "material") need = recipe.need || "";
-      else if (option.reason) need = InselAdventure.Catalogs.items[recipe.requiresItem].need;
+      else if (option.reason) need = InselAdventure.Catalogs.items[recipe.using].need;
       if (recipe.extra) facts.unshift(recipe.extra);
       if (recipe.altCost && !option.cost) facts.unshift(phrase("buildMenu.cost", { cost: costText(recipe.altCost) }));
       if (recipe.fuel && !option.cost) facts.unshift(phrase("buildMenu.plusFuel", { fuel: fuelText(recipe) }));

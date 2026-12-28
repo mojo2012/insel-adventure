@@ -12,6 +12,7 @@
     var {
       ITEMS, S, TOOLS, TOOL_ORDER, initAudio, sfx, costText, equipTool
     } = game;
+    var Items = InselAdventure.Items, { Food, InBook, Lasting, Poisonous, Used } = InselAdventure.ItemAbilities;
     var $ = function (id) { return document.getElementById(id); };
 
 
@@ -249,19 +250,8 @@
     }
     var invSignature = "";
     var invSlotEls = {};
-    /* What the button in the inventory does with an item: "use" in data/items.js. */
-    var USES = {
-      setFree: function () { game.gathering.releaseButterfly(); },
-      layOut: function (/** @type {string} */ type) { InselAdventure.Abilities.Portable.layOut(game.entities, type); },
-      lightTorch: function () { game.finds.toggleTorch(); },
-      layFishTrap: function (/** @type {string} */ type) { var CatchesFish = InselAdventure.Abilities.CatchesFish; CatchesFish.lay(game.entities, CatchesFish.thingOf(type)); },
-      lean: function (/** @type {string} */ type) {
-        if (game.climbing.leanHere(type)) return;
-        game.hud.toast(phrase("inventoryPanel.standFrontTreeRock")); sfx.denied();
-      }
-    };
-    /** Closes the inventory first. @param {(type?: any) => void} work @param {string} [type] */
-    function leaving(work, type) { return function () { game.dialogs.toggleInventory(false); work(type); }; }
+    /** Closes the inventory first. @param {() => void} work */
+    function leaving(work) { return function () { game.dialogs.toggleInventory(false); work(); }; }
     function toBook(page) { return leaving(function () { game.buildMenu.openBuildTab(page); }); }
     /** { name, count, owned, desc, action: label of the button, run: what it does, null: nothing now }. */
     function invItemInfo(type) {
@@ -289,13 +279,14 @@
           run: owned ? !equipped && function () { equipTool(type, true); refreshInventoryPanel(true); } : stored ? null : toBook("tools")
         };
       }
-      var item = ITEMS[type], have = S.inv[type] > 0, use = have && USES[item.use], craft = !use && !item.food && item.craft && !(have && item.single);
+      var item = ITEMS[type], have = S.inv[type] > 0, food = Items.trait(type, Food), use = have && Items.trait(type, Used);
+      var craft = !use && !food && !(have && Items.trait(type, Lasting)) && Items.trait(type, InBook);
       return {
         name: item.plural, count: String(S.inv[type] || 0), owned: true,
-        desc: InselAdventure.fillText(item.desc, { hunger: item.food && item.food.hunger, yield: InselAdventure.Farm.YIELD }),
-        action: item.food ? phrase("inventoryPanel.eat") : craft ? item.makeText : use || item.poisonous ? item.useText : "",
-        run: item.food ? have && function () { game.gathering.eat(type); refreshInventoryPanel(true); }
-          : use ? leaving(use, type) : craft ? toBook(item.craft) : null
+        desc: InselAdventure.fillText(item.desc, { hunger: food && food.settings.hunger, yield: InselAdventure.Farm.YIELD }),
+        action: food ? phrase("inventoryPanel.eat") : craft ? item.makeText : use || Items.trait(type, Poisonous) ? item.useText : "",
+        run: food ? have && function () { game.gathering.eat(type); refreshInventoryPanel(true); }
+          : use ? leaving(function () { use.use(game); }) : craft ? toBook(craft.settings.page) : null
       };
     }
     /* Health, hunger, thirst and stamina in the book itself, updated on

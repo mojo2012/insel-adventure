@@ -90,16 +90,16 @@
         sfx.denied();
         return;
       }
-      if (S.inv.coconut < 1) {
+      if (!canAfford(InselAdventure.Catalogs.vessel.cost)) {
         toast(phrase("crafting.drinkingVesselNeed1"));
         sfx.denied();
         return;
       }
-      S.inv.coconut -= 1;
+      payCost(InselAdventure.Catalogs.vessel.cost);
       enqueueCraft({
         kind: "vessel", type: "vessel",
-        duration: InselAdventure.Catalogs.vesselCraftTime, progress: 0,
-        cost: { coconut: 1 }
+        duration: InselAdventure.Catalogs.vessel.craftTime, progress: 0,
+        cost: Object.assign({}, InselAdventure.Catalogs.vessel.cost)
       });
       toast(craftQueue.length > 1
         ? phrase("crafting.drinkingVesselQueuedWill")
@@ -115,7 +115,7 @@
       var recipe = option.recipe, values = { name: recipe.label };
       if (PLACES[option.reason]) return fillText(recipe.missing || PLACES[option.reason].missing, values);
       if (option.reason === "fuel") return fillText(recipe.fuelNeed || WORDS.fuelMissing, { fuel: fuelText(recipe) });
-      if (option.reason !== "material") return fillText(ITEMS[recipe.requiresItem].missing, values);
+      if (option.reason !== "material") return fillText(ITEMS[recipe.using].missing, values);
       values.cost = InselAdventure.listed([costText(recipe.cost)].concat(recipe.altCost ? costText(recipe.altCost) : []), "disjunction");
       return fillText(WORDS.missing, values);
     }
@@ -162,7 +162,7 @@
         recordDiscovery("recipe", job.type, recipe.made);
         var made = InselAdventure.BirchRules.yieldOf(recipe, (recipe.fuel || []).find(function (fuel) { return job.cost[fuel]; }));
         S.inv[job.type] = (S.inv[job.type] || 0) + made;
-        if (ITEMS[job.type].hidden) discoverItem(job.type);
+        if (InselAdventure.ItemCatalog.HIDDEN_UNTIL_FOUND.indexOf(job.type) >= 0) discoverItem(job.type);
         bumpChip(job.type);
         var tooFew = recipe.leadsTo && !canAfford(RECIPES[recipe.leadsTo].cost);
         toast(fillText(tooFew ? recipe.tooFew : recipe.finished, { name: recipe.label, count: made }));
@@ -299,7 +299,7 @@
       if (job.kind !== "item" || !RECIPES[job.type]) return "";
       var recipe = RECIPES[job.type], context = craftContext(), place = InselAdventure.BirchRules.missingPlace(recipe, context);
       if (place) return PLACES[place].wait;
-      return InselAdventure.BirchRules.jobCanProgress(job.type, context) ? "" : ITEMS[recipe.requiresItem].wait;
+      return InselAdventure.BirchRules.jobCanProgress(job.type, context) ? "" : ITEMS[recipe.using].wait;
     }
     function craftJobRow(job, index, isCurrent) {
       var row = document.createElement("div");

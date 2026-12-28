@@ -674,6 +674,7 @@
         finished: "{count}× {name} fertig! Iss es warm (Taste I) oder lagere es im Schrank ein."
       },
       bread: {
+        prompt: "<b>E</b> — Am Lagerfeuer Brot backen (2 Mehl)",
         label: "Brot", made: "Brot gebacken", title: "Brot backen", menu: "Aus 2 Mehl über dem Feuer.",
         desc: "Am Lagerfeuer gebacken. Macht richtig satt und lässt sich im Schrank als Vorrat einlagern",
         missing: "Brot bäckst du am Lagerfeuer — geh zu einem Feuer.",
@@ -1719,7 +1720,6 @@
         ownLabelWillBearPlural: "{ownLabel} trägt morgen wieder {plural}.",
         cook: "Kochen",
         grillCookCampfire: "<b>E</b> — Am Lagerfeuer grillen und kochen",
-        bakeBreadCampfire2: "<b>E</b> — Am Lagerfeuer Brot backen (2 Mehl)",
         campfireTitle: "<b>E</b> — Am Lagerfeuer {title}",
         birchGlue: "Birkenkleber",
         makeBirchGlueCampfire: "<b>E</b> — Am Lagerfeuer Birkenkleber herstellen (2 Birkenrinde im Tongefäß)",

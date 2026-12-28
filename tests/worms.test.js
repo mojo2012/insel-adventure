@@ -77,7 +77,7 @@ test("digging and fishing wire the bait through, with messages", () => {
   assert.match(app, /fishing\.bait = worms\(\) > 0/);
   assert.match(app, /Regenwurm als Köder am Haken/);
   assert.match(app, /fishingChance\(seen\.score, fishing\.bait\)/);
-  assert.match(app, /S\.inv\.worm = Math\.max\(0, worms\(\) - 1\)/,
+  assert.match(app, /eaten = Items\.carried\(S, Bait\);\s*if \(eaten\) S\.inv\[eaten\.item\]--/,
     "one worm per bite");
   assert.match(app, /Es beißt! Der Schwimmer tanzt — jetzt schnell mit E einholen!/);
   /* Without bait the player is told, at cast, prompt and reel-in. */

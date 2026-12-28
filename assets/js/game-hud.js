@@ -12,6 +12,7 @@
     var {
       clamp, refreshToolVisibility, places, SIGHTS, S, home, parts, refreshToolBelt, refreshInventoryPanel, renderLogbook, isNight
     } = game;
+    var Items = InselAdventure.Items;
     var $ = function (id) { return document.getElementById(id); };
 
     (function buildCompass() {
@@ -38,6 +39,8 @@
     }
     /** Did the player ever plant something that still stands? */
     function planted() { return game.entities.with(InselAdventure.Abilities.Growth).some(function (/** @type {any} */ e) { return e.get(InselAdventure.Abilities.Growth).fruit !== null; }); }
+    /** The goals of the start are about certain things, so they ask for them by name. @param {string} item */
+    function have(item) { return S.inv[item] || 0; }
     function objectives() {
       return [
         { text: phrase("gameHud.gatherFoodCoconutsApples"), prog: Math.min(S.totals.food, 3) + "/3", done: S.totals.food >= 3 },
@@ -45,21 +48,21 @@
         { text: phrase("gameHud.buildCampfire5Wood"), prog: "", done: game.entities.with(InselAdventure.Abilities.Fire).length > 0 },
         { text: phrase("gameHud.digHoleShovelKey"), prog: (planted() ? 1 : 0) + "/1", done: planted() },
         { text: phrase("gameHud.makeDrinkingVesselCoconut"), prog: "", done: S.vessel.owned },
-        { text: phrase("gameHud.makeBirchGlueKnife"), prog: "", done: (S.inv.birchGlue || 0) > 0 || (S.inv.torch || 0) > 0 },
-        { text: phrase("gameHud.makeTorchesBirchGlue"), prog: "", done: (S.inv.torch || 0) > 0 || S.torch > 0 },
+        { text: phrase("gameHud.makeBirchGlueKnife"), prog: "", done: have("birchGlue") > 0 || have("torch") > 0 },
+        { text: phrase("gameHud.makeTorchesBirchGlue"), prog: "", done: have("torch") > 0 || S.torch > 0 },
         { text: phrase("gameHud.harvestGrainScytheGrind"), prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "bread"; }) },
         { text: phrase("gameHud.catchFishFishingRod"), prog: Math.min(S.totals.sea || 0, 1) + "/1", done: (S.totals.sea || 0) >= 1 },
         { text: phrase("gameHud.pickFlowersMeadowMushrooms"), prog: Math.min(S.totals.forage || 0, 1) + "/1", done: (S.totals.forage || 0) >= 1 },
         { text: phrase("gameHud.digWell12Stone"), prog: "", done: game.entities.with(InselAdventure.Abilities.WaterSource).some(function (/** @type {any} */ e) { return e.get(InselAdventure.Abilities.WaterSource).endless; }) },
-        { text: phrase("gameHud.buildFurnace10Stone"), prog: "", done: (S.inv.brick || 0) > 0 },
-        { text: phrase("gameHud.buildCharcoalKilnForge"), prog: "", done: (S.inv.metalParts || 0) > 0 },
-        { text: phrase("gameHud.buildSmokehouse6Stone"), prog: "", done: (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) > 0 },
-        { text: phrase("gameHud.weaveFishTrap4"), prog: "", done: (S.inv.saltedFish || 0) + (S.inv.saltedMeat || 0) > 0 },
-        { text: phrase("gameHud.startFieldChooseHoe"), prog: "", done: (S.inv.grain || 0) > 5 || game.fields.farm.cells.size > 0 },
+        { text: phrase("gameHud.buildFurnace10Stone"), prog: "", done: have("brick") > 0 },
+        { text: phrase("gameHud.buildCharcoalKilnForge"), prog: "", done: have("metalParts") > 0 },
+        { text: phrase("gameHud.buildSmokehouse6Stone"), prog: "", done: have("smokedFish") + have("smokedMeat") + have("smokedCrab") > 0 },
+        { text: phrase("gameHud.weaveFishTrap4"), prog: "", done: have("saltedFish") + have("saltedMeat") > 0 },
+        { text: phrase("gameHud.startFieldChooseHoe"), prog: "", done: have("grain") > 5 || game.fields.farm.cells.size > 0 },
         { text: phrase("gameHud.buildOwnHouseParts"), prog: "", done: game.entities.with(InselAdventure.Abilities.House).length > 0 || parts.hasRoof() },
         { text: phrase("gameHud.surviveNightSleepBed"), prog: "", done: S.day > 1 },
         { text: phrase("gameHud.mineSteepRockFace"), prog: "", done: InselAdventure.ItemCatalog.RARE.some(function (t) { return (S.inv[t] || 0) > 0; }) },
-        { text: phrase("gameHud.sneakUpCrouchedHunt"), prog: "", done: (S.inv.roast || 0) > 0 || S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },
+        { text: phrase("gameHud.sneakUpCrouchedHunt"), prog: "", done: have("roast") > 0 || S.discoveries.some(function (d) { return d.kind === "recipe" && d.key === "roast"; }) },
         { text: phrase("gameHud.grillCatchStickCampfire"), prog: "", done: S.discoveries.some(function (d) { return d.kind === "recipe" && InselAdventure.CookRules.isCooked(d.key); }) },
         { text: phrase("gameHud.exploreIslandLakeMountains"), prog: foundLandmarks() + "/" + SIGHTS.length, done: foundLandmarks() >= SIGHTS.length },
         { text: phrase("gameHud.findOutWhatHappened"), prog: places.log.count() + "/" + places.log.total(), done: places.log.count() >= places.log.total() }
@@ -83,11 +86,12 @@
       $("staminaNum").textContent = Math.round(S.stamina);
       $("thirstRow").classList.toggle("low", S.thirst < 22);
       $("staminaRow").classList.toggle("low", S.stamina < 20);
+      var torches = Items.count(S, InselAdventure.ItemAbilities.GivesLight);
       $("btnTorch").innerHTML = S.torch > 0 ? phrase("gameHud.putOut")
-        : places.log.has("carbide") ? phrase("gameHud.lamp") : S.inv.torch > 0 ? phrase("gameHud.torchCount", { count: S.inv.torch }) : phrase("gameHud.torch");
+        : places.log.has("carbide") ? phrase("gameHud.lamp") : torches > 0 ? phrase("gameHud.torchCount", { count: torches }) : phrase("gameHud.torch");
       $("btnTorch").title = S.torch > 0 ? (places.log.has("carbide") ? phrase("gameHud.putOutLamp") : phrase("gameHud.putOutTorch"))
         : places.log.has("carbide") ? phrase("gameHud.lightCarbideLampNever")
-        : (S.inv.torch || 0) > 0 ? phrase("gameHud.lightTorchUses1")
+        : torches > 0 ? phrase("gameHud.lightTorchUses1")
         : phrase("gameHud.noTorchMakeSome");
       $("btnTorch").style.display = S.torch > 0 || places.daylight() < 0.4 || isNight() ? "" : "none";
       $("btnRest").innerHTML = S.resting ? phrase("gameHud.standUp") : phrase("gameHud.sitDown");
@@ -98,11 +102,7 @@
       var hh = Math.floor(S.hour), mm = Math.floor((S.hour - hh) * 60);
       $("clockTxt").textContent = phrase("gameHud.dayDaySeasonClock", { day: S.day, season: InselAdventure.TimeSystem.seasonForDay(S.day), clock: String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0"), label: game.sky.weatherNow.label });
       $("clock").classList.toggle("night", isNight());
-      $("btnEat").disabled = S.inv.coconut + S.inv.berry + InselAdventure.FruitTrees.NAMES.reduce(function (sum, kind) { return sum + (S.inv[kind] || 0); }, 0) +
-        S.inv.fish + S.inv.crab + (S.inv.meat || 0) + (S.inv.frog || 0) + (S.inv.bread || 0) +
-        InselAdventure.CookRules.TYPES.reduce(function (sum, type) { return sum + (S.inv[type] || 0); }, 0) +
-        (S.inv.smokedFish || 0) + (S.inv.smokedMeat || 0) + (S.inv.smokedCrab || 0) +
-        (S.inv.saltedFish || 0) + (S.inv.saltedMeat || 0) === 0;
+      $("btnEat").disabled = !Items.carried(S, InselAdventure.ItemAbilities.Food);
       var breathRow = $("breathRow");
       if (breathRow) {
         breathRow.style.display = S.swimming || S.diving ? "flex" : "none";

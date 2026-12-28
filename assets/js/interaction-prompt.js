@@ -25,6 +25,7 @@
     var { CatchesFish, Container, House, Workshop } = InselAdventure.Abilities;
 
     var Tools = InselAdventure.Tools, { Breaks, CutsGrass, CutsLogs, CutsReed, Digs, DigsLittle, Fells, Mines, Prunes, Shoots, TakesBark, Throws } = InselAdventure.ToolAbilities;
+    var Items = InselAdventure.Items, { Bait } = InselAdventure.ItemAbilities;
 
     /** Write markup only when it changed: the browser lays out every write again. */
     function setHtml(el, html) {
@@ -99,7 +100,7 @@
       var act = null;
       if (bowAim.draw.drawing) {
         act = { kind: bowAim.weapon.action, label: bowAim.weapon.says("loose"),
-          prompt: bowAim.weapon.says("flight", { arrows: S.inv.arrow || 0 }), x: S.px, z: S.pz, markerScale: 1 };
+          prompt: bowAim.weapon.says("flight", { arrows: S.inv[bowAim.weapon.missile] || 0 }), x: S.px, z: S.pz, markerScale: 1 };
       } else if (game.openCabinet) {
         act = { kind: "cabinet", cabinet: game.openCabinet, label: phrase("prompt.close"),
           prompt: game.openCabinet.get(Container).says("isOpen"),
@@ -288,7 +289,7 @@
         act = { kind: "reel", label: phrase("prompt.reel"),
           prompt: fishing.phase === "casting"
             ? phrase("prompt.castingLine")
-            : !(S.inv.worm > 0)
+            : !Items.carried(S, Bait)
               ? phrase("prompt.noFishBitesWithout")
               : (seenFish.count > 0
                 ? phrase("prompt.fishFloatNibblingEarthworm")
@@ -297,8 +298,8 @@
       } else if (seaPickup) {
         var seaLabel = ITEMS[seaPickup.type].label;
         act = { kind: "seaPickup", pickup: seaPickup,
-          label: seaPickup.type === "fish" ? phrase("prompt.catchFish") : phrase("prompt.pickUp"),
-          prompt: seaPickup.type === "fish" ? phrase("prompt.catchSeaLabel", { seaLabel }) : phrase("prompt.pickUpSeaLabel", { seaLabel }),
+          label: seaPickup.fish ? phrase("prompt.catchFish") : phrase("prompt.pickUp"),
+          prompt: seaPickup.fish ? phrase("prompt.catchSeaLabel", { seaLabel }) : phrase("prompt.pickUpSeaLabel", { seaLabel }),
           x: seaPickup.x, z: seaPickup.z, markerScale: 0.55 };
       } else if (foragePickup) {
         var forageLabel = ITEMS[foragePickup.type].label;
@@ -421,25 +422,25 @@
           inv: S.inv, nearFire: true
         });
         /* One dish possible: E makes it. Several: E asks which. */
-        var meals = InselAdventure.CookRules.possible(S.inv).filter(function (type) { return !InselAdventure.CookRules.needsPan(type) || S.inv.pan > 0; })
-          .concat(S.inv.flour >= 2 ? ["bread"] : []);
+        var meals = InselAdventure.CookRules.possible(S.inv).concat(InselAdventure.CookRules.besides("always"))
+          .filter(function (type) { return InselAdventure.BirchRules.recipeOption(type, { inv: S.inv, nearFire: true }).enabled; });
         if (meals.length > 1) {
           act = { kind: "choose", cooking: true, label: phrase("prompt.cook"), prompt: phrase("prompt.grillCookCampfire"),
             x: fire.x, z: fire.z, markerScale: 1.6 };
         } else if (meals.length) {
           act = { kind: "bake", meal: meals[0], label: InselAdventure.Catalogs.recipes[meals[0]].label,
-            prompt: meals[0] === "bread" ? phrase("prompt.bakeBreadCampfire2") : phrase("prompt.campfireTitle", { title: InselAdventure.Catalogs.recipes[meals[0]].title }),
+            prompt: InselAdventure.Catalogs.recipes[meals[0]].prompt || phrase("prompt.campfireTitle", { title: InselAdventure.Catalogs.recipes[meals[0]].title }),
             x: fire.x, z: fire.z, markerScale: 1.6 };
         } else act = { kind: "glue", label: phrase("prompt.birchGlue"),
-          prompt: glueOpt.enabled ? phrase("prompt.makeBirchGlueCampfire") : glueOpt.reason === "vessel" ? phrase("prompt.makeBirchGlueCampfireNeed") : phrase("prompt.makeBirchGlueCampfireNeed2"),
+          prompt: glueOpt.enabled ? phrase("prompt.makeBirchGlueCampfire") : glueOpt.reason === glueOpt.recipe.using ? phrase("prompt.makeBirchGlueCampfireNeed") : phrase("prompt.makeBirchGlueCampfireNeed2"),
           x: fire.x, z: fire.z, markerScale: 1.6 };
       } else if ((layable = S.tools.equipped === "hand" && !S.swimming && CatchesFish.offer(game.entities))) {
         act = { kind: "placeFishTrap", trap: { world: game.entities, id: layable.id }, label: layable.words.layShort, prompt: layable.prompt, x: layable.x, z: layable.z, markerScale: 0.9 };
       } else if (castSpot()) {
-        var castSeen = seaLife.visibleFishNear(
+        var worms = Items.count(S, Bait), castSeen = seaLife.visibleFishNear(
           S.px + Math.sin(controlHeading()) * 10, S.pz + Math.cos(controlHeading()) * 10, 7);
         act = { kind: "cast", label: phrase("prompt.castLine"),
-          prompt: !(S.inv.worm > 0) ? phrase("prompt.castFishingRodBut") : (castSeen.count > 0 ? phrase("prompt.castFishingRodEarthworm", { worms: S.inv.worm }) : phrase("prompt.castFishingRodEarthwormBait", { worms: S.inv.worm })),
+          prompt: !worms ? phrase("prompt.castFishingRodBut") : (castSeen.count > 0 ? phrase("prompt.castFishingRodEarthworm", { worms: worms }) : phrase("prompt.castFishingRodEarthwormBait", { worms: worms })),
           x: S.px + Math.sin(controlHeading()) * 9, z: S.pz + Math.cos(controlHeading()) * 9,
           markerScale: 0.9 };
       } else if (waterAct === "fill") {

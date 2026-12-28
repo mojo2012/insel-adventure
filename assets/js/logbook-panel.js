@@ -52,6 +52,7 @@
     var {
       boundCode, places, SIGHTS, S, home, parts, BUILDINGS, TOOLS, initAudio, ICONS, closeOtherDialogs, dialogsChanged, toggleInventory
     } = game;
+    var Items = InselAdventure.Items, { GivesLight, Secret } = InselAdventure.ItemAbilities;
     var RECIPES = InselAdventure.Catalogs.recipes;
     var $ = function (id) { return document.getElementById(id); };
 
@@ -102,11 +103,11 @@
       /* What stays hidden until it is found can only have been made; the rest
          is also in the kit everybody starts with. */
       Object.keys(RECIPES).forEach(function (type) {
-        if (S.inv[type] > 0 && (InselAdventure.Catalogs.items[type].hidden || ["clayPot", "birchGlue", "torch"].indexOf(type) >= 0)) {
+        if (S.inv[type] > 0 && (Items.trait(type, Secret) || ["clayPot", "birchGlue", "torch"].indexOf(type) >= 0)) {
           recordDiscovery("recipe", type, RECIPES[type].made, day);
         }
       });
-      if (S.inv.torch > 0) recordDiscovery("recipe", "birchGlue", RECIPES.birchGlue.made, day);
+      if (Items.carried(S, GivesLight)) recordDiscovery("recipe", "birchGlue", RECIPES.birchGlue.made, day);
       Object.keys(BUILDINGS).forEach(function (key) {
         if (home.KINDS[key].list().length || S.inv[(InselAdventure.Entities.settings(key, InselAdventure.Abilities.Portable) || {}).item] > 0) recordDiscovery("milestone", key, BUILDINGS[key].built, day);
       });

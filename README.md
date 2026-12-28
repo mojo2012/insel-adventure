@@ -963,7 +963,8 @@ Every change has to keep to these three rules.
    effects such as fire, smoke, rain and water.
 3. **The game stays easy to mod: engine and content are kept apart.** The engine knows how
    things work, the content says what there is. Content is `assets/js/data/`, `assets/js/lang/`,
-   `assets/js/entities/`, `assets/js/pieces/`, `assets/js/tools/`, `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
+   `assets/js/entities/`, `assets/js/pieces/`, `assets/js/tools/`, `assets/js/items/`,
+   `assets/models/` and `assets/scenes/`, and each can be maintained without the engine, also by
    hand with a text editor or Blender. So numbers, names and lists belong in the
    data tables and not in the code; the engine asks for properties of a thing and does
    not check for a certain id; formats are plain, and explained at the head of the
@@ -982,9 +983,17 @@ Three.js dependency and can be tested in Node.
 
 - `index.html` — markup, styles and HUD shell; its texts are
   named by `data-text` attributes and come from `lang/`
-- `assets/js/data/` — the things of the game as plain tables: `items.js`
-  and `recipes.js`. One line
-  is one thing; what the fields mean is explained at the top of each file
+- `assets/js/data/` — numbers and lists as plain tables; what the fields mean is explained at the
+  top of each file. `items.js` is only the order in the inventory, in the building book and for eating
+- `assets/js/items/` — everything that can be carried and stacked, one class each, several to a file:
+  `fruit.js`, `mushrooms.js`, `flowers.js`, `catch.js`, `materials.js`, `ores.js`, `crafted.js`, `smelted.js`,
+  `grain.js`, `preserved.js`, `dishes.js`. What it is made of is there, too. A new item needs such a class, its
+  texts under `items.<id>` (and `recipes.<id>`) in every language and an icon in `inventory-panel.js`; a new
+  file also a line in `index.html` and `catalogs.js`
+- `assets/js/item.js` — `Item`, an `Entity` of which only the number is known, and what items can do:
+  `Recipe` (cost, fuel, place, yield), `Food`, `Poisonous`, `Gathered`, `Rare`, `Secret`, `Counts`, `Bait`, `Seed`,
+  `Lasting`, `InBook`, and one button in the inventory: `GivesLight`, `LaysOut`, `LaysInWater`, `LeansOn`, `FliesOff`.
+  The game never asks for the earthworm, but `Items.carried(S, Bait)`: what one has that can be put on the hook
 - `assets/js/entities/` — the things in the world, one class per file: `mat.js`, `bed.js`,
   `chest.js`, `cabinet.js`, `campfire.js`, `well.js`, `fish-trap.js`,
   `hut.js`, `house.js` and the workshops `furnace.js`, `kiln.js`, `forge.js`, `smokehouse.js`, `salt-pan.js`,

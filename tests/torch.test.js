@@ -42,12 +42,12 @@ test("torches live in inventory, cabinet, save and old-save migration", () => {
 test("lighting consumes a crafted torch, never a piece of wood", () => {
   const app = require("./app-source.js").appSource;
   const toggle = app.match(/function toggleTorch\(\) \{[\s\S]*?\n\}/)[0];
-  assert.match(toggle, /S\.inv\.torch -= 1/);
+  assert.match(toggle, /Items\.carried\(S, GivesLight\)[\s\S]*S\.inv\[torch\.item\]--/);
   assert.doesNotMatch(toggle, /S\.inv\.wood/);
   assert.match(toggle, /keine Fackel dabei/);
   assert.match(toggle, /1 Birkenkleber und 1 Holz/);
   // Burn time, water and sleep behaviour stay as they were.
-  assert.match(app, /var TORCH_SECONDS = 300/);
+  assert.equal(IA.Items.settings("torch", IA.ItemAbilities.GivesLight).seconds, 300);
   assert.match(app, /Deine Fackel ist im Wasser erloschen/);
   assert.doesNotMatch(app, /1 Holz\)|Mit 1 Holz|brauchst du 1 Holz\."\)/);
   assert.match(require("./page-source.js").html, /hergestellte Fackel anzünden/);

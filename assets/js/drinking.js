@@ -10,7 +10,7 @@
 
   function create(game) {
     var {
-      clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches, riverCourses, logBridges, places, S, sfx, syncSwimTool, crafting, toast,
+      clamp, terrain, LAKES, riverInfo, waterLevelAt, groundH, trenches, riverCourses, logBridges, places, S, sfx, syncSwimTool, crafting, canAfford, toast,
       refreshHUD, beginAction, toggleBuild, saving
     } = game;
 
@@ -169,7 +169,7 @@
       var outcome = InselAdventure.DrinkRules.vesselOutcome(drinkContext());
       if (outcome === "standUp") { game.resting.standUp(); return; }
       if (outcome === "craftVessel") {
-        if (S.inv.coconut >= 1) crafting.craftVessel();
+        if (canAfford(InselAdventure.Catalogs.vessel.cost)) crafting.craftVessel();
         else {
           toggleBuild(true);
           toast(phrase("drinking.drinkingVesselNeed1"));

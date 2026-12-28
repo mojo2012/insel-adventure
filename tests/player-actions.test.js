@@ -96,11 +96,8 @@ test("the work carries its kind, so holding E repeats it", () => {
 
 test("every building can be put up, every item in the bag has a picture and its button", () => {
   assert.deepEqual(Object.keys(Catalogs.buildings).filter((key) => !globalThis.InselAdventure.Entities.get(key)), []);
-  const icons = [...keysOf("inventory-panel.js", "ICONS"), ...Object.keys(require("../assets/js/tool-icons.js"))], uses = keysOf("inventory-panel.js", "USES");
+  const icons = [...keysOf("inventory-panel.js", "ICONS"), ...Object.keys(require("../assets/js/tool-icons.js"))];
   assert.deepEqual([...Object.keys(Catalogs.items), ...Object.keys(Catalogs.tools)].filter((key) => !icons.includes(key)), []);
-  const named = Object.values(Catalogs.items).map((item) => item.use).filter(Boolean);
-  assert.deepEqual(named.filter((use) => !uses.includes(use)), []);
-  assert.deepEqual(uses.filter((use) => !named.includes(use)), [], "buttons no item uses");
 });
 
 test("collecting and interacting are separate: E never collects, F never interacts", () => {
